@@ -214,10 +214,11 @@ function warInfoHtml(w, P, i) {
 /* wires the tab, the planet column picker and the mission-tab alert; called from showStart */
 function bindWar() {
   const w = warState(), P = warPlanets(w.s), cv = $('warMap');
+  if (cv && cv._stop) cv._stop(); // re-bound on the same canvas (planet switch): stop the old draw loop first
   const pick = (lvl, viaKey) => {
     if (lvl === SAVE.level && !G.daily) return;
     if (!warPick(lvl)) { AU.init(); AU.play('err'); return; }
-    AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart();
+    AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true);
     if (viaKey) { const c = $('warMap'); if (c) c.focus(); }
   };
   for (const b of document.querySelectorAll('.wm-alert')) b.onclick = () => pick(+b.dataset.lvl);
@@ -271,6 +272,7 @@ function bindWar() {
     drawWarMap(cv.getContext('2d'), dpr, view(), w, P, now / 1000, stars, hov >= 0 ? hov : hi, document.activeElement === cv);
   };
   raf = requestAnimationFrame(loop);
+  cv._stop = () => cancelAnimationFrame(raf);
 }
 function drawWarMap(g, dpr, v, w, P, t, stars, hi, focus) {
   const { s, ox, oy, cw, ch } = v, X = pl => ox + pl.x * s, Y = pl => oy + pl.y * s, R = Math.max(10, 19 * s);

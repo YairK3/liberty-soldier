@@ -485,14 +485,48 @@ function lockPrimPrev() {
 addEventListener('resize', () => { if (G.state === 'menu') lockPrimPrev(); });
 /* a brand-new player: no Major Order, ship modules or campaign restart to read through (briefing and HUD alike) */
 function isRookie() { return !SAVE.wins && (SAVE.best || 1) <= 1 && !(SAVE.samples && (SAVE.samples.c || SAVE.samples.r)); }
-function showStart() {
+/* in-place update of the open briefing: the frame, tabs, footer, planet canvas and war map canvas stay; only changed text and nodes are touched */
+function morphNode(a, b) {
+  if (a.nodeType === 1 && (a.tagName === 'CANVAS' || a.classList.contains('slogan'))) return; // live canvases and the slogan are kept as they are
+  if (a.nodeType === 1) {
+    for (const at of Array.from(a.attributes)) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+    for (const at of Array.from(b.attributes)) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+    if (a.tagName === 'INPUT') { a.value = b.value; a.checked = b.checked; }
+  }
+  const ac = a.childNodes, bc = b.childNodes;
+  for (let i = 0; i < bc.length; i++) {
+    const x = ac[i], y = bc[i];
+    if (!x) a.appendChild(y.cloneNode(true));
+    else if (x.nodeType === 3 && y.nodeType === 3) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; }
+    else if (x.nodeType === 1 && y.nodeType === 1 && x.tagName === y.tagName) morphNode(x, y);
+    else a.replaceChild(y.cloneNode(true), x);
+  }
+  while (a.childNodes.length > bc.length) a.removeChild(a.lastChild);
+}
+function briefPatch(html) {
+  const live = document.querySelector('#screen .panel.brief .war'); if (!live || !$('planet') || !$('screen').firstChild) return false;
+  const tmp = document.createElement('div'); tmp.innerHTML = html;
+  const nl = tmp.querySelector('.war-l'), pairs = [['.war-l', nl], ['.br-tab[data-tab="mission"]', tmp.querySelector('.br-tab[data-tab="mission"]')], ['.br-tab[data-tab="war"]', tmp.querySelector('.br-tab[data-tab="war"]')]];
+  MTIP.hide(); const sy = $('screen').scrollTop;
+  for (const [sel, src] of pairs) { const dst = live.querySelector(sel); if (!dst || !src) return false; morphNode(dst, src); }
+  setBriefTab(G.briefTab); // the patched sections come back without their hidden class
+  $('screen').scrollTop = sy;
+  startPlanet(); // swaps the globe's surface, same canvas and animation
+  const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
+  $('mPrev').onclick = () => goMission(SAVE.level - 1);
+  $('mNext').onclick = () => goMission(SAVE.level + 1);
+  bindMissionSetup();
+  if (typeof bindWar === 'function') bindWar();
+  return true;
+}
+function showStart(partial) { // partial: a mission or planet switch on the open briefing; only what changed is updated
   const rookie = isRookie();
   G.state = 'menu';
   if (typeof warValidate === 'function' && warValidate()) startMission(SAVE.level); // the picked mission must be a reachable planet of this sector
   const w = G.world, med = !G.daily && SAVE.medals && SAVE.medals[SAVE.level];
   if (!G.briefTab) G.briefTab = 'mission';
   const objRow = (cls, icon, title, tip, tag) => '<div class="br-obj ' + cls + '" data-tip="' + tip + '"><i>' + objIcon(icon) + '</i><b>' + title + '</b>' + (tag ? '<em>' + tag + '</em>' : '') + '</div>';
-  showScreen(
+  const html =
     '<div class="br-head">' +
       '<div class="br-logo">' + EMBLEM + '<div><div class="ship">' + SHIP_NAME.toUpperCase() + ' · LIBERTY COMMAND</div><h1>LIBERTY <span>SOLDIER</span></h1></div></div>' +
       '<div class="br-bank"><span class="lo-samples" id="bankSamples" data-tip="Sample bank: common and rare samples to spend on unlocks and ship modules."></span><span class="br-stats"><span class="vet" data-tip="Veteran rank. Details on the Settings tab.">★ ' + (SAVE.prestige ? 'P' + SAVE.prestige + ' · ' : '') + 'R' + vetRank() + '</span><span data-tip="Missions won">🏆 ' + SAVE.wins + '</span><span data-tip="Bugs killed">' + SKULL + ' ' + SAVE.kills + '</span></span></div>' +
@@ -532,7 +566,9 @@ function showStart() {
       '</div>' +
     '</div>' +
     '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
-  , 'wide brief', 'war-bg');
+;
+  if (partial && briefPatch(html)) return;
+  showScreen(html  , 'wide brief', 'war-bg');
   document.querySelector('.br-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; AU.init(); AU.play('beep', 1); setBriefTab(b.dataset.tab); };
   bindLoadout();
   bindShip();
@@ -541,7 +577,7 @@ function showStart() {
   setBriefTab(G.briefTab);
   bindHoldDeploy();
   startPlanet();
-  const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(); };
+  const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
   $('mPrev').onclick = () => goMission(SAVE.level - 1);
   $('mNext').onclick = () => goMission(SAVE.level + 1);
   if (typeof bindWar === 'function') bindWar(); // war map tab, mission-tab alerts; the ◀ ▶ picker browses open planets
@@ -605,15 +641,23 @@ function bindHoldDeploy() {
 /* slowly rotating planet in the biome's colours, lit from the left */
 function startPlanet() {
   const cv2 = $('planet'); if (!cv2) return;
-  const g = cv2.getContext('2d'), pal = G.world.pal, r = mulberry32(G.level * 97 + 3);
-  const tex = makeCanvas(512, 240), tg = tex.getContext('2d');
-  tg.fillStyle = pal.ground; tg.fillRect(0, 0, 512, 240);
-  for (let i = 0; i < 260; i++) { tg.fillStyle = pal.speck[(r() * pal.speck.length) | 0]; tg.globalAlpha = 0.5 + r() * 0.5; tg.beginPath(); tg.arc(r() * 512, r() * 240, 2 + r() * r() * 22, 0, TAU); tg.fill(); }
-  tg.globalAlpha = 0.5; tg.fillStyle = 'rgb(' + pal.haze + ')'; for (let i = 0; i < 10; i++) { tg.beginPath(); tg.ellipse(r() * 512, r() * 240, 30 + r() * 50, 8 + r() * 12, 0, 0, TAU); tg.fill(); }
-  tg.globalAlpha = 0.8; tg.strokeStyle = 'rgb(' + pal.crack + ')'; tg.lineWidth = 1.2;
-  for (let i = 0; i < 12; i++) { let x = r() * 512, y = r() * 240; tg.beginPath(); tg.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 20; tg.lineTo(x, y); } tg.stroke(); }
-  tg.globalAlpha = 1;
-  const tex2 = makeCanvas(1024, 240), t2 = tex2.getContext('2d'); t2.drawImage(tex, 0, 0); t2.drawImage(tex, 512, 0); // two copies so a strip never wraps
+  if (cv2._planetSet) { cv2._planetSet(); return; } // already running (mission/planet switch): swap the surface, keep the loop and canvas
+  const g = cv2.getContext('2d');
+  let pal = G.world.pal, tex2 = null, prevTex = null, fade = 0, lastNow = 0;
+  const buildTex = () => {
+    pal = G.world.pal; const r = mulberry32(G.level * 97 + 3);
+    const tex = makeCanvas(512, 240), tg = tex.getContext('2d');
+    tg.fillStyle = pal.ground; tg.fillRect(0, 0, 512, 240);
+    for (let i = 0; i < 260; i++) { tg.fillStyle = pal.speck[(r() * pal.speck.length) | 0]; tg.globalAlpha = 0.5 + r() * 0.5; tg.beginPath(); tg.arc(r() * 512, r() * 240, 2 + r() * r() * 22, 0, TAU); tg.fill(); }
+    tg.globalAlpha = 0.5; tg.fillStyle = 'rgb(' + pal.haze + ')'; for (let i = 0; i < 10; i++) { tg.beginPath(); tg.ellipse(r() * 512, r() * 240, 30 + r() * 50, 8 + r() * 12, 0, 0, TAU); tg.fill(); }
+    tg.globalAlpha = 0.8; tg.strokeStyle = 'rgb(' + pal.crack + ')'; tg.lineWidth = 1.2;
+    for (let i = 0; i < 12; i++) { let x = r() * 512, y = r() * 240; tg.beginPath(); tg.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 20; tg.lineTo(x, y); } tg.stroke(); }
+    tg.globalAlpha = 1;
+    const t2c = makeCanvas(1024, 240), t2 = t2c.getContext('2d'); t2.drawImage(tex, 0, 0); t2.drawImage(tex, 512, 0); // two copies so a strip never wraps
+    return { t2c, r };
+  };
+  const first = buildTex(); tex2 = first.t2c; const r = first.r;
+  cv2._planetSet = () => { prevTex = tex2; tex2 = buildTex().t2c; fade = 1; }; // old surface fades out over ~0.4 s
   const H = 300, dpr = Math.min(2, window.devicePixelRatio || 1); cv2.width = Math.round(240 * dpr); cv2.height = Math.round(H * dpr);
   const stars = []; for (let i = 0; i < 70; i++) stars.push([r() * 240, r() * 200, 0.4 + r() * 1.1, r() * TAU]);
   const rays = []; for (let i = 0; i < 9; i++) rays.push([r() * 2 - 1, r() * TAU, 0.6 + r() * 0.8]);
@@ -667,11 +711,16 @@ function startPlanet() {
     orbit(false); oring(false); if (!shipFront) ship();
     g.save(); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip();
     const off = (now * 0.012) % 512, sw = (2 * R) / N;
-    for (let k = 0; k < N; k++) { // each vertical strip samples the texture at its longitude: the surface bends round the sphere
-      const x0 = -R + k * sw, l0 = Math.asin(clamp(x0 / R, -1, 1)), l1 = Math.asin(clamp((x0 + sw) / R, -1, 1));
-      const u0 = off + (l0 / Math.PI + 0.5) * 256, u1 = off + (l1 / Math.PI + 0.5) * 256;
-      g.drawImage(tex2, u0, 0, Math.max(0.5, u1 - u0), 240, cx + x0, cy - R, sw + 0.6, R * 2);
+    const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0; lastNow = now; if (fade > 0) { fade = Math.max(0, fade - dt / 0.4); if (!fade) prevTex = null; }
+    for (let pass = 0; pass < 2; pass++) { // pass 0: the surface; pass 1: the previous surface fading out on top (only while switching)
+      const tex = pass ? prevTex : tex2; if (!tex) continue; g.globalAlpha = pass ? fade : 1;
+      for (let k = 0; k < N; k++) { // each vertical strip samples the texture at its longitude: the surface bends round the sphere
+        const x0 = -R + k * sw, l0 = Math.asin(clamp(x0 / R, -1, 1)), l1 = Math.asin(clamp((x0 + sw) / R, -1, 1));
+        const u0 = off + (l0 / Math.PI + 0.5) * 256, u1 = off + (l1 / Math.PI + 0.5) * 256;
+        g.drawImage(tex, u0, 0, Math.max(0.5, u1 - u0), 240, cx + x0, cy - R, sw + 0.6, R * 2);
+      }
     }
+    g.globalAlpha = 1;
     const sh = g.createRadialGradient(cx - 42, cy - 34, R * 0.15, cx - 10, cy, R * 1.22); sh.addColorStop(0, 'rgba(255,255,255,.16)'); sh.addColorStop(0.5, 'rgba(0,0,10,0)'); sh.addColorStop(1, 'rgba(0,0,10,.9)');
     g.fillStyle = sh; g.fillRect(0, 0, 240, 240);
     const dz = 0.5 + 0.5 * Math.sin(t * 5); // drop zone
@@ -795,7 +844,7 @@ function dailyHtml() {
     '<small class="dbest">' + (best ? 'Best today <b>' + best.score + '</b> · ' + best.kills + ' kills' : G.daily ? 'No score yet today' : '') + '</small>';
 }
 function bindMods() {
-  $('dailyBtn').onclick = () => { G.daily = !G.daily; AU.init(); AU.play('beep', 2); startMission(missionLevel()); showStart(); };
+  $('dailyBtn').onclick = () => { G.daily = !G.daily; AU.init(); AU.play('beep', 2); startMission(missionLevel()); showStart(true); };
   $('modRow').onclick = e => {
     const b = e.target.closest('[data-mod]'); if (!b || G.daily) return; const id = b.dataset.mod;
     SAVE.mods = SAVE.mods.includes(id) ? SAVE.mods.filter(x => x !== id) : SAVE.mods.concat(id); saveGame(); AU.init(); AU.play('beep', 3);
@@ -923,6 +972,13 @@ function bindLockSeg(el, attr, key, label, done) {
     } else AU.play(attr === 'side' ? 'equip' : 'nade');
     SAVE[key] = id; saveGame(); done();
   };
+}
+function bindMissionSetup() { // the Mission tab's own controls (difficulty, tutorial, modifiers, Daily Op)
+  const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
+  $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc;
+  $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); const dd = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)]; $('diffName').textContent = dd.name; $('diff').dataset.tip = dd.desc; $('diffName').dataset.tip = dd.desc; const bd = $('bfDiff'); if (bd) { bd.textContent = dd.name; bd.dataset.d = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); } };
+  $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
+  bindMods();
 }
 function bindSetup() {
   const show = () => {

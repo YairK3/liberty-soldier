@@ -707,7 +707,7 @@ try {
   console.log('Third faction: the Coda (04h-coda)');
   {
     const r = await page.evaluate(() => {
-      const o = {}; window.__faction = null;
+      const o = {}; CODA_ON = true; window.__faction = null;
       const n = { bugs: 0, tithe: 0, coda: 0 }; o.early = true;
       for (let L = 1; L < 401; L++) { const f = factionFor(L); n[f] = (n[f] || 0) + 1; if (L < 4 && f === CODA_ID) o.early = false; }
       o.shares = { bugs: n.bugs / 400, tithe: n.tithe / 400, coda: n.coda / 400 };
@@ -749,7 +749,7 @@ try {
       o.spire = ns.dead && nestsLeft() === n0 - 1;
       G.aliens.length = 0; const m = spawnAlien('murmur', p.x + 300, p.y, true, true); damageAlien(m, 999, 1, 0, true, 1); o.kills = G.kills === k0 + 1;
       const ord0 = SAVE.order; SAVE.order = { k: 'hunter', goal: 60, prog: 0, n: 0, reward: 1 }; G.ord = 0; const fl = spawnAlien('flicker', p.x + 300, p.y, true, true); damageAlien(fl, 999, 1, 0, true, 1); o.order = G.ord === 1; SAVE.order = ord0; G.ord = 0;
-      window.__faction = null;
+      window.__faction = null; CODA_ON = false;
       startMission(1); o.bugsBack = G.faction === 'bugs' && G.world.nests.every(n => !n.spire);
       return o;
     });
@@ -768,7 +768,7 @@ try {
   console.log('Full Coda mission in the real loop');
   {
     const r = await page.evaluate(async () => {
-      window.__faction = 'coda'; SAVE.level = 6; SAVE.best = Math.max(SAVE.best, 6);
+      CODA_ON = true; window.__faction = 'coda'; SAVE.level = 6; SAVE.best = Math.max(SAVE.best, 6);
       deploy(); __g.god();
       await new Promise(res => { const t0 = performance.now(), iv = setInterval(() => { if ((G.state === 'play' && G.player.dropT <= 0 && !G.intro) || performance.now() - t0 > 15000) { clearInterval(iv); res(); } }, 100); });
       const p = G.player, o = { fac: G.faction, hud: (document.getElementById('mission') || {}).textContent || '' };
@@ -782,12 +782,31 @@ try {
       o.phase = G.phase; o.nests = nestsLeft();
       startExtraction(); await tick(120);
       o.bad = bad; o.n = G.aliens.length; o.great = G.aliens.some(a => a.big && a.type === 'requiem');
-      window.__faction = null;
+      window.__faction = null; CODA_ON = false;
       return o;
     });
     check(r.fac === 'coda' && /CODA/.test(r.hud), 'the HUD names the Coda on a Coda mission');
     check(r.bad === 0 && r.n > 0 && r.great, 'a Coda firefight, rift and extraction (with a Great Requiem) stay finite (' + JSON.stringify(r) + ')');
     check(r.nests === 0 && r.phase !== 'obj', 'shattering the spires and the objectives moves on to extraction (' + r.phase + ')');
+  }
+
+  console.log('Coda switched off (CODA_ON = false)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}; CODA_ON = false; window.__faction = null;
+      o.never = true; for (let L = 1; L < 401; L++) if (factionFor(L) === CODA_ID) o.never = false;
+      window.__faction = 'coda'; o.override = factionFor(6) === 'bugs'; window.__faction = null;
+      o.worlds = true; for (let L = 1; L <= 30; L++) { const w = genWorld(L); if (w.faction === CODA_ID || w.nests.some(n => n.spire)) o.worlds = false; }
+      o.labels = nestWord(genWorld(6), 2) === 'Nests' && !enemyChip(genWorld(6)).includes('CODA');
+      // a sector/save from before the switch: its planets now fall back to bugs and load without errors
+      SAVE.level = 6; SAVE.best = 8; warValidate(); startMission(6); G.state = 'play'; G.maxAliens = 2000; G.aliens.length = 0;
+      for (let i = 0; i < 12; i++) spawnAlien(alienType(), G.player.x + Math.cos(i) * 300, G.player.y + Math.sin(i) * 300, true, true);
+      o.fallback = G.faction === 'bugs' && G.aliens.length > 0 && G.aliens.every(a => !a.d.coda) && G.world.nests.every(n => !n.spire);
+      return o;
+    });
+    check(r.never && r.override, 'Coda off: factionFor never picks the Coda and window.__faction = "coda" falls back to the bugs');
+    check(r.worlds && r.labels, 'Coda off: no spires or Coda chips on missions 1-30, nest labels stay Nests');
+    check(r.fallback, 'Coda off: a sector saved at a Coda level falls back to bugs and loads cleanly');
   }
 
   // ---- Day/night cycle and visibility weather (08b-daynight) ----

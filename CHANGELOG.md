@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-10
+- Briefing: switching mission or planet (the ◀ ▶ picker, the War tab, Daily Op) no longer rebuilds the whole screen. The frame, tabs, footer, planet projector and war map stay put; only the planet name, objectives, chips, Major Order and war info update, and the globe fades to the new surface without restarting its spin.
+- The Coda (glass-shelled psions) are off for now. They no longer appear in missions, the war map, briefings or Daily Ops. Their code stays in the game, and `CODA_ON` in js/04h-coda.js brings them back. Sectors saved at Coda levels just load as Swarm missions.
 - Aim zoom: long-range guns pull the camera far out while you hold them or man them, so you can see where you're aiming: Charge Cannon and Anchor Cannon the most, then Railgun, Marksman, Gavel, Rocket Launcher, Autocannon, Grenade Launcher and the HMG nest, smoothly in and out when you swap.
 - Rover and Oathkeeper walker steer like a top-down game: W/A/S/D drive up/left/down/right on the screen and the vehicle swings round toward the key (no more reverse gear or slow legs). The walker's guns still aim with the mouse; Shift still drifts the rover.
 - Stratagem tooltips no longer get cut off at the right edge of the loadout panel. The tooltip now sits above the panel, follows the hovered card, flips to the card's right edge near the right side and above it near the bottom, and stays inside the war table.

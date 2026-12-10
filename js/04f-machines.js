@@ -14,10 +14,10 @@ function factionFor(level) {
   const o = typeof window !== 'undefined' ? window.__faction : null;
   if (o === 'bugs') return 'bugs';
   if (o === MACH_ID || o === 'machines') return MACH_ID;
-  if (o === 'coda') return 'coda';
+  if (o === 'coda') return CODA_ON ? 'coda' : 'bugs'; // CODA_ON (04h-coda) is the master switch
   if (!(level > 2)) return 'bugs';
   if (mulberry32(((level | 0) * 15013) ^ 0x7e7b0)() < 0.35) return MACH_ID;
-  return level >= 4 && mulberry32(((level | 0) * 26759) ^ 0x0c0da)() < 0.32 ? 'coda' : 'bugs'; // the Coda (04h-coda): ~21% of missions from 4
+  return CODA_ON && level >= 4 && mulberry32(((level | 0) * 26759) ^ 0x0c0da)() < 0.32 ? 'coda' : 'bugs'; // the Coda (04h-coda): ~21% of missions from 4, when on
 }
 const isMach = () => G.faction === MACH_ID;
 const facInfo = f => FACTIONS[f] || FACTIONS.bugs;

@@ -6,6 +6,9 @@
    breaches become warp rifts, bug spawns are swapped by codaSwap() in spawnAlien. Vigils and Requiems carry a regenerating shield
    (a.shp) that damageAlien drains first (codaShieldHit): small arms do half to it, explosives, arc, lasers and heavy rounds 1.5x. */
 const CODA_ID = 'coda';
+/* switch: false keeps the Coda out of every mission, war map, briefing and Daily Op (factionFor never picks them, and
+   window.__faction = 'coda' is ignored). Their code stays loaded; set it to true to bring them back. Tests flip it too. */
+let CODA_ON = false;
 FACTIONS.coda = { name: 'The Coda', short: 'CODA', col: '#c08cff', tip: 'Glass-shelled psions. Murmur swarms, Lyres (slow orbs: sidestep), shielded Vigils, blinking Flickers, Requiem tripods (heart opens after the beam). Shields shrug off small arms: use explosives, arc or lasers. Spires replace nests.' };
 const isCoda = () => G.faction === CODA_ID;
 G.codaRifts = [];

@@ -348,7 +348,7 @@ try {
   console.log('The Coda (third faction, high and low graphics)');
   {
     const page = await open({ level: 6, best: 6, tutDone: true });
-    const b = await page.evaluate(() => { window.__faction = 'coda'; startMission(SAVE.level); showStart(); const t = document.body.textContent; return { chip: /ENEMY: THE CODA/.test(t), spires: /Spire/.test(t) }; });
+    const b = await page.evaluate(() => { CODA_ON = true; window.__faction = 'coda'; startMission(SAVE.level); showStart(); const t = document.body.textContent; return { chip: /ENEMY: THE CODA/.test(t), spires: /Spire/.test(t) }; });
     check(b.chip && b.spires, 'the briefing names the Coda and their spires');
     await deploy(page);
     const r = await page.evaluate(async () => {
@@ -361,7 +361,7 @@ try {
       return o;
     });
     check(r.hud && r.units && r.spires, 'a Coda firefight with a rift draws without errors on high and low graphics');
-    await page.evaluate(() => { window.__faction = null; });
+    await page.evaluate(() => { window.__faction = null; CODA_ON = false; });
     await page.close();
   }
   console.log('Phone');
