@@ -1,0 +1,101 @@
+/* ===================== core: utils, save, input, audio ===================== */
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const d2 = (ax, ay, bx, by) => { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; };
+function angDiff(a, b) { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------- save ---------- */
+const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
+const SAVE_VER = 2;
+const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null });
+/* Turns anything (a damaged, hand-edited, imported or old save) into a save the game can run on: every field the code
+   relies on gets the right type and range, unknown fields are dropped. Never throws. */
+function sanitizeSave(s) {
+  const def = SAVE_DEFAULTS();
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return def;
+  const num = (v, d, lo, hi) => { v = +v; return Number.isFinite(v) ? clamp(v, lo, hi) : d; };
+  const int = (v, d, lo, hi) => Math.floor(num(v, d, lo, hi));
+  const str = (v, d) => (typeof v === 'string' && v.length < 40 ? v : d);
+  def.level = int(s.level, 1, 1, 9999);
+  def.best = Math.max(def.level, int(s.best, 1, 1, 9999)); // the mission picker allows 1..best
+  def.wins = int(s.wins, 0, 0, 1e9); def.kills = int(s.kills, 0, 0, 1e12); def.deaths = int(s.deaths, 0, 0, 1e9);
+  def.xp = int(s.xp, 0, 0, 1e9); def.prestige = int(s.prestige, 0, 0, 99);
+  def.sound = s.sound !== false;
+  def.vol = num(s.vol, 1, 0, 1); def.sfxVol = num(s.sfxVol, 1, 0, 1); def.musVol = num(s.musVol, 0.8, 0, 1);
+  def.gfx = s.gfx === 'low' ? 'low' : 'high';
+  def.difficulty = int(s.difficulty, 1, 0, 3);
+  def.melee = str(s.melee, 'knife'); def.primary = str(s.primary, 'rifle'); def.booster = str(s.booster, 'vitals');
+  def.armour = str(s.armour, 'oathline'); // an unknown or locked id falls back to the Oath Line in armourId()
+  def.sidearm = str(s.sidearm, 'pistol'); def.nade = str(s.nade, 'frag'); // validated against SIDEARMS / THROWABLES (and unlocks) when used
+  def.tutDone = !!s.tutDone;
+  def.wpn = {}; // weapon XP and attachments (04g-attachments.js): { id: { k: kills, a: { slot: attachment id } } }; ids are checked when used
+  if (s.wpn && typeof s.wpn === 'object') { for (const id of Object.keys(s.wpn).slice(0, 24)) { const r = s.wpn[id]; if (id.length < 20 && r && typeof r === 'object') { const a = {}; if (r.a && typeof r.a === 'object') for (const k of ['optic', 'muzzle', 'mag', 'under']) if (typeof r.a[k] === 'string' && r.a[k].length < 20) a[k] = r.a[k]; def.wpn[id] = { k: int(r.k, 0, 0, 1e9), a }; } } }
+  else if (def.kills) def.wpn[def.primary] = { k: Math.floor(def.kills / 2), a: {} }; // old saves: half the lifetime kills go to the primary in use
+  def.lib = int(s.lib, 0, 0, 99); def.sector = int(s.sector, 1, 1, 9999);
+  const wr = s.war; // sector war map (10b-warmap.js): null = old save, migrated from lib/best on first use
+  if (wr && typeof wr === 'object' && Array.isArray(wr.p)) def.war = { s: int(wr.s, 1, 1, 9999), p: wr.p.slice(0, 12).map(v => int(v, 0, 0, 100)), a: (Array.isArray(wr.a) ? wr.a : []).filter(e => e && typeof e === 'object').slice(0, 4).map(e => ({ i: int(e.i, 0, 0, 11), left: int(e.left, 1, 1, 9) })), n: int(wr.n, 0, 0, 1e6) };
+  const sm = s.samples && typeof s.samples === 'object' ? s.samples : {};
+  def.samples = { c: int(sm.c, 0, 0, 1e9), r: int(sm.r, 0, 0, 1e9) };
+  def.loadout = Array.isArray(s.loadout) ? s.loadout.filter(x => typeof x === 'string').slice(0, 12) : null;
+  def.unlocked = Array.isArray(s.unlocked) ? s.unlocked.filter(x => typeof x === 'string').slice(0, 200) : null;
+  if (Array.isArray(s.ship)) { const o = {}; for (const id of s.ship) if (typeof id === 'string') o[id] = id === 'bridge' ? 2 : 1; def.ship = o; } // old saves: one-off modules become tier 1 (the old bridge already gave 90 s, tier 2)
+  else if (s.ship && typeof s.ship === 'object') for (const id in s.ship) { const t = int(s.ship[id], 0, 0, 3); if (t) def.ship[id] = t; }
+  const medals = s.medals && typeof s.medals === 'object' ? s.medals : {};
+  for (const k in medals) if (/^\d{1,4}$/.test(k) && ['bronze', 'silver', 'gold'].includes(medals[k])) def.medals[k] = medals[k];
+  const o = s.order;
+  if (o && typeof o === 'object' && typeof o.k === 'string' && o.reward && typeof o.reward === 'object') {
+    def.order = { k: o.k, goal: Math.max(1, int(o.goal, 1, 1, 1e6)), prog: int(o.prog, 0, 0, 1e6), n: Math.max(1, int(o.n, 1, 1, 1e6)), reward: { c: int(o.reward.c, 0, 0, 1e6), r: int(o.reward.r, 0, 0, 1e6) } };
+    for (const k in o) if (!(k in def.order) && (typeof o[k] === 'string' || typeof o[k] === 'number' || typeof o[k] === 'boolean') && String(o[k]).length < 60) def.order[k] = o[k]; // keep extra order details
+  }
+  const ac = s.acc && typeof s.acc === 'object' ? s.acc : {};
+  def.acc = { shake: [0, 0.5, 1].includes(+ac.shake) ? +ac.shake : 1, flash: [0, 0.5, 1].includes(+ac.flash) ? +ac.flash : 1, stop: ac.stop !== false, kick: [0, 0.5, 1].includes(+ac.kick) ? +ac.kick : 1, sticky: ac.sticky === true };
+  def.mods = Array.isArray(s.mods) ? s.mods.filter(x => typeof x === 'string').slice(0, 8) : [];
+  const dl = s.daily && typeof s.daily === 'object' ? s.daily : {};
+  for (const k of Object.keys(dl).slice(-60)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && dl[k] && typeof dl[k] === 'object') def.daily[k] = { score: int(dl[k].score, 0, 0, 1e9), win: !!dl[k].win, kills: int(dl[k].kills, 0, 0, 1e9), time: int(dl[k].time, 0, 0, 1e6) };
+  // reduced motion is the default for players who ask their system for it (until they pick something themselves)
+  if (!s.acc && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) def.acc = { shake: 0.5, flash: 0.5, stop: false, kick: 0.5, sticky: false };
+  return def;
+}
+let saveFailed = false; // shown on the settings tab when the browser refuses to store the save (private mode, full disk)
+const SAVE = (() => {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { /* ignore: a broken save starts fresh */ }
+  return sanitizeSave(raw);
+})();
+function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); saveFailed = false; } catch (e) { saveFailed = true; } }
+/* replace the whole save in place (import, reset): the SAVE object itself must stay the same one */
+function replaceSave(s) { const n = sanitizeSave(s); for (const k of Object.keys(SAVE)) delete SAVE[k]; Object.assign(SAVE, n); saveGame(); }
+function exportSave() { return JSON.stringify(Object.assign({ game: 'liberty-soldier' }, SAVE), null, 1); }
+
+/* ---------- input ---------- */
+const keys = Object.create(null);
+const mouse = { sx: 0, sy: 0, down: false, consumed: false, moved: false };
+const input = { onDown: null, onUp: null, onClear: null, onHide: null, active: false };
+function clearKeys() {
+  for (const k in keys) keys[k] = false;
+  mouse.down = false; mouse.rdown = false;
+  if (input.onClear) input.onClear();
+}
+const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
+addEventListener('keydown', e => {
+  if (e.metaKey) { clearKeys(); return; }
+  if (input.active && (GAME_KEYS.has(e.code) || (e.ctrlKey && /^Key[A-Z]$/.test(e.code)))) e.preventDefault(); // Ctrl is the dive key: Ctrl+S/D/A/F mid-fight must not open browser dialogs
+  const was = keys[e.code];
+  keys[e.code] = true;
+  if (!was && input.onDown) input.onDown(e.code, e);
+});
+addEventListener('keyup', e => { keys[e.code] = false; if (input.onUp) input.onUp(e.code, e); });
+addEventListener('blur', () => { clearKeys(); if (input.onHide) input.onHide(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearKeys(); if (input.onHide) input.onHide(); } });
+
+/* audio: AU lives in 01a-audio.js */

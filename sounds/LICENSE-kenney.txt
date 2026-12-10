@@ -1,0 +1,8 @@
+Sound files in this folder come from two packs by Kenney (www.kenney.nl):
+  - Sci-Fi Sounds (1.0), 2020
+  - Impact Sounds (1.0), 2019 (impactMetal_* files renamed hitMetal_* here)
+They were converted to mono Ogg Vorbis for the web.
+
+License: Creative Commons Zero (CC0)
+http://creativecommons.org/publicdomain/zero/1.0/
+Free to use in personal, educational and commercial projects. Credit is not required; thanks, Kenney.

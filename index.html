@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14171c">
+<title>Liberty Soldier</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=2026-12-10c5">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" class="hidden">
+  <div id="strat">
+    <div class="sh"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="2.6"/></svg><span class="sh-t">STRATAGEMS</span></div>
+    <div id="callins"></div>
+    <div id="callHint"></div>
+  </div>
+  <div id="wpn">
+    <div class="w-top"><span id="callsign">LIBERTY-1</span><span id="slot">W1</span><span id="wPack"></span></div>
+    <div class="w-main">
+      <div class="w-gun"><div id="wName"></div><span id="wSil"></span></div>
+      <div class="w-ammo"><div id="roundTxt"></div><div id="magPips"></div></div>
+    </div>
+    <div class="w-bar" id="ammoBar"><i id="ammoFill"></i></div>
+    <div class="w-vit">
+      <svg class="vi" viewBox="0 0 16 16"><path d="M6 1.5h4v4.5h4.5v4H10v4.5H6V10H1.5V6H6z"/></svg>
+      <div class="hpb2" id="hpBar"><i id="shFill"></i><i id="hpTrail"></i><i id="hpFill"></i><span id="hpNum"></span></div>
+      <svg id="doll" class="doll" viewBox="0 0 20 30"><circle class="d-h" cx="10" cy="3.6" r="2.9"/><path class="d-t" d="M6.3 7.6h7.4l.6 9.6H5.7z"/><path class="d-a" d="M5.6 7.8l-2.4 1-1.6 8.4 2 .4 1.7-6.4zM14.4 7.8l2.4 1 1.6 8.4-2 .4-1.7-6.4z"/><path class="d-l" d="M5.8 17.8h3.8l-.5 11.2H6zM10.4 17.8h3.8l-.2 11.2h-3.1z"/></svg>
+    </div>
+    <div class="w-stam"><i id="stFill"></i></div>
+    <div class="w-kit"><span id="nadeTxt" class="it"></span><span id="stimTxt" class="it"></span><span id="wAlt"></span></div>
+  </div>
+  <canvas id="compass" width="420" height="46"></canvas>
+  <canvas id="mini" width="150" height="150"></canvas>
+  <div id="miniFrame"></div>
+  <div id="mission"></div>
+  <div id="streak"></div>
+  <div id="objectives"></div>
+  <div id="msg"></div>
+  <div id="center"></div>
+  <div id="tut" class="hidden"></div>
+  <div id="term" class="hidden"></div>
+  <div id="bark"></div>
+</div>
+<div id="screen" class="hidden"></div>
+<div id="loading"><img class="ld-em" src="logo.svg" alt=""><b class="ld-logo">LIBERTY <span>SOLDIER</span></b><i class="ld-bar"><u id="loadBar"></u></i><span id="loadTxt">Loading…</span></div>
+<div id="pcOnly" style="position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#14171c;color:#e8e2d0;font:600 20px/1.35 'Barlow Condensed',sans-serif">
+  <img width="96" height="96" src="logo.svg" alt=""><b style="font-size:34px;letter-spacing:1px;color:#ffd23c">LIBERTY SOLDIER</b>
+  <span>This game needs a keyboard and mouse.<br>Open this page on a computer to play.</span>
+  <a href="https://yairk3.github.io/projects.html" style="color:#ffd23c">Back to projects</a>
+  <button id="pcOnlyGo" style="font:inherit;font-size:16px;padding:6px 14px;background:none;color:#a9a390;border:1px solid #555;border-radius:4px">Show it anyway</button>
+</div>
+<script>
+/* phones and tablets (touch only, no mouse): say it's a PC game instead of showing a briefing nobody can play */
+if(matchMedia('(hover: none) and (pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches){const o=document.getElementById("pcOnly");o.style.display='flex';document.getElementById('pcOnlyGo').onclick=()=>o.remove();}
+else document.getElementById('pcOnly').remove();
+</script>
+<script>
+const $=id=>document.getElementById(id);
+let failed=false;
+window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
+(async function(){
+ const BASE='js/',VER='2026-12-10c5';window.__VER=VER;/* bump VER (and the style.css tag) whenever any js/ or css file changes */
+ const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['02b-story.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['04c-injury.js'],['04e-weapons2.js'],['04f-machines.js'],['04g-attachments.js'],['04h-coda.js'],['05-callins.js'],['05b-walker.js'],['05c-rover.js'],['05c-emplace.js'],['06-mission.js'],['06b-objectives.js'],['06c-missions2.js'],['06d-poi.js'],['07-art.js'],['08-fx.js'],['08b-daynight.js'],['09-render.js'],['10-hud.js'],['10b-warmap.js'],['11-main.js','Preparing drop…']];
+ for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
+ let n=0;
+ for(const[f,msg]of FILES){
+  $('loadBar').style.width=(++n/FILES.length*100)+'%';
+  if(msg){$('loadTxt').textContent=msg;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}
+  await new Promise((ok,bad)=>{const s=document.createElement('script');s.src=BASE+f+'?v='+VER;s.async=false;s.onload=ok;s.onerror=()=>bad(new Error('Could not load '+f));document.body.appendChild(s);})
+   .catch(e=>{failed=true;$('loading').textContent=e.message;});
+  if(failed)return;
+ }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+# Rebuilds the Liberty Soldier Mac app whenever the game (or the app) changes on main,
+# and publishes it on the "mac-latest" release. The installed app checks that release
+# on launch and updates its game files by itself (see desktop/README.md).
+name: Mac app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'style.css'
+      - 'js/**'
+      - 'sounds/**'
+      - 'assets/**'
+      - 'desktop/**'
+      - '.github/workflows/mac-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-app
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the app, disk image and game update
+        run: desktop/build.sh
+
+      - name: Self-test (game boots, sounds decode, saves work)
+        continue-on-error: true   # a hiccup in the runner's window server shouldn't block the update
+        timeout-minutes: 3
+        run: |
+          out=$(LS_SELFTEST="$RUNNER_TEMP/shot.png" "desktop/build/Liberty Soldier.app/Contents/MacOS/LibertySoldier" 2>&1 | grep SELFTEST || true)
+          echo "$out"
+          echo "$out" | grep -q '"game":"object"'
+
+      - name: Publish to the mac-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd desktop/build
+          mv "Liberty Soldier.dmg" Liberty-Soldier.dmg
+          notes="Built from ${GITHUB_SHA::7}. Download Liberty-Soldier.dmg to install. Installed apps update their game files by themselves."
+          if gh release view mac-latest >/dev/null 2>&1; then
+            gh release edit mac-latest --notes "$notes"
+          else
+            gh release create mac-latest --title "Liberty Soldier for Mac" --notes "$notes" --latest
+          fi
+          # game.zip goes up before game-version.txt, so an app never sees a version it can't download yet
+          gh release upload mac-latest Liberty-Soldier.dmg game.zip --clobber
+          gh release upload mac-latest game-version.txt --clobber

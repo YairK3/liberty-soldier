@@ -1,0 +1,47 @@
+# Plays Liberty Soldier in headless Chromium on every pull request and push that touches the game:
+# briefing, 20 s of fighting, point-blank shots, a full win with extraction, a loss and the phone note.
+# Fails on any page or console error. Run it locally with: node tests/smoke.mjs
+name: Liberty Soldier smoke test
+
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'style.css'
+      - 'js/**'
+      - 'sounds/**'
+      - 'assets/**'
+      - 'tests/**'
+      - '.github/workflows/liberty-soldier-smoke.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'style.css'
+      - 'js/**'
+      - 'sounds/**'
+      - 'assets/**'
+      - 'tests/**'
+      - '.github/workflows/liberty-soldier-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright and Chromium
+        run: |
+          npm i --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Play the game
+        run: node tests/smoke.mjs
+      - name: Logic tests
+        run: node tests/logic.mjs

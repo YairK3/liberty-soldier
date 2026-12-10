@@ -1,0 +1,172 @@
+/* ===================== main: input wiring, loop ===================== */
+const ARROW_OF = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', KeyW: 'U', KeyS: 'D', KeyA: 'L', KeyD: 'R' };
+
+input.onDown = (code, e) => {
+  if (code === 'Escape') {
+    if (G.state === 'play') { if (G.termPanel) G.termPanel = null; else if (CM.ready) cancelReady(); else if (CM.open) closeMenu(); else pauseGame(); }
+    else if (G.state === 'pause') resumeGame();
+    return;
+  }
+  if (G.state !== 'play') return;
+  const p = G.player;
+  if (code === 'Enter' && G.tut) { G.tut.next = true; return; }
+  if (G.termPanel && ARROW_OF[code]) { termArrow(ARROW_OF[code]); return; }
+  if (code === 'Space') { if (SAVE.acc.sticky && CM.open) closeMenu(); else openMenu(); return; } // Toggle mode: Space opens and closes the menu
+  if (CM.open && ARROW_OF[code]) { menuArrow(ARROW_OF[code], code); if (!(CM.via === 'arrows' && !code.startsWith('Arrow'))) return; }
+  if (walkerKey(code)) return; // piloting: E climbs out, kit keys do nothing
+  if (roverKey(code)) return; // driving: E gets out (05c-rover)
+  if (empKey(code)) return; // manning a gun: E leaves, kit keys do nothing (05c)
+  if (code === 'KeyR') startReload();
+  else if (code === 'KeyG') throwGrenade();
+  else if (code === 'KeyF') useStim();
+  else if (code === 'KeyE') interact();
+  else if (code === 'KeyV') meleeAttack();
+  else if (code === 'KeyC' || code === 'ControlLeft' || code === 'ControlRight') startDive();
+  else if (code === 'Digit1') swapWeapon(0);
+  else if (code === 'Digit2') swapWeapon(1);
+  else if (code === 'Digit3') swapWeapon(2); // sidearm
+  else if (code === 'KeyQ') swapWeapon();
+  else if (code === 'KeyX') usePack();
+  else if (code === 'KeyZ') ping(); // mark the ground or tag a bug (05c)
+  else if (code === 'Tab') { /* held: tactical map (drawn while keys.Tab) */ }
+  else if (code === 'KeyM') { SAVE.sound = !SAVE.sound; saveGame(); msg('Sound ' + (SAVE.sound ? 'on' : 'off')); }
+  if (p.dead) return;
+};
+input.onUp = code => { if (code === 'Space' && CM.open && !SAVE.acc.sticky) closeMenu(); };
+input.onClear = () => { if (CM.open) closeMenu(); };
+// Ctrl+W (Ctrl is the dive key, W walks) or a stray close would end a mission silently: ask first while one is running
+addEventListener('beforeunload', e => { if (G.state === 'play' || G.state === 'pause') { e.preventDefault(); e.returnValue = ''; } });
+input.onHide = () => { if (G.state === 'play') pauseGame(); };
+
+addEventListener('mousemove', e => { mouse.sx = e.clientX; mouse.sy = e.clientY; mouse.moved = true; });
+cv.addEventListener('mousedown', e => {
+  mouse.sx = e.clientX; mouse.sy = e.clientY;
+  if (G.state !== 'play') return;
+  if (e.button === 2) { if (!CM.ready && G.player.mech) mouse.rdown = true; cancelReady(); return; } // RMB: walker rockets
+  if (e.button === 1) { e.preventDefault(); if (!G.player.mech && !G.player.car && !G.player.emp) meleeAttack(); return; }
+  if (e.button !== 0) return;
+  if (CM.ready) { throwBeacon(); mouse.down = true; mouse.consumed = true; return; }
+  mouse.down = true; mouse.consumed = false;
+});
+addEventListener('mouseup', e => { if (e.button === 0) { mouse.down = false; mouse.consumed = false; } if (e.button === 2) mouse.rdown = false; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+$('tut').addEventListener('click', e => { if (e.target.id === 'tutSkip') { endTutorial(true); e.stopPropagation(); } });
+/* wheel: one swap per scroll gesture. A trackpad swipe (and its momentum) sends dozens of small events, so add them up
+   to a notch's worth, swap once, then ignore the wheel until it has been still for 200 ms. */
+const WHEEL = { acc: 0, last: 0, locked: false };
+cv.addEventListener('wheel', e => {
+  if (G.state !== 'play') return;
+  e.preventDefault();
+  const now = performance.now();
+  if (now - WHEEL.last > 200) { WHEEL.acc = 0; WHEEL.locked = false; }
+  WHEEL.last = now;
+  if (WHEEL.locked) return;
+  WHEEL.acc += Math.abs(e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1);
+  if (WHEEL.acc >= 40) { swapWeapon(); WHEEL.locked = true; }
+}, { passive: false });
+
+/* ---------- auto quality ----------
+   Judges the median of the last 120 frame times, never single frames. Ignores 4 s after a mission
+   starts, after resuming and after the tab comes back, and skips clamped (hitch) frames.
+   Steps: median > 26 ms for 4 s lowers resolution (min 0.5); then median > 30 ms for 6 s turns
+   lighting off (FX.autoLow). If it then runs < 14 ms for 10 s, lighting comes back once per mission.
+   A resolution that proved too slow is never climbed back to (AQ.ceil) until the window is resized. */
+const AQ = { buf: new Float32Array(120), tmp: new Float32Array(120), n: 0, i: 0, grace: 4, med: 0, tick: 0, slow: 0, vslow: 0, fast: 0, retried: false, warned: false, ceil: 1 };
+function aqReset(newMission) { AQ.n = 0; AQ.i = 0; AQ.grace = 4; AQ.slow = AQ.vslow = AQ.fast = 0; if (newMission) AQ.retried = false; }
+document.addEventListener('visibilitychange', () => aqReset(false));
+addEventListener('resize', () => { AQ.ceil = 1; }); // a different window size: let every resolution be tried again
+function autoQuality(rawDt, dt, work) {
+  if (work != null) AQ.work = (AQ.work == null ? work : AQ.work * 0.95 + work * 0.05) ; // ms of CPU work per frame (smoothed)
+  if (G.state !== 'play' || document.hidden) return;
+  if (AQ.grace > 0) { AQ.grace -= dt; return; }
+  if (rawDt >= 0.05) return; // hitch, not a speed problem
+  AQ.buf[AQ.i] = rawDt; AQ.i = (AQ.i + 1) % AQ.buf.length; AQ.n = Math.min(AQ.buf.length, AQ.n + 1);
+  if (AQ.n < 60) return;
+  if (++AQ.tick % 10 === 0) { AQ.tmp.set(AQ.buf); const v = AQ.tmp.subarray(0, AQ.n).sort(); AQ.med = v[AQ.n >> 1]; }
+  const med = AQ.med;
+  AQ.slow = med > 0.026 ? AQ.slow + dt : 0;
+  AQ.vslow = med > 0.030 && QUALITY <= 0.5 ? AQ.vslow + dt : 0;
+  AQ.fast = med < 0.014 || (AQ.work != null && AQ.work < 7 && med < 0.0185) ? AQ.fast + dt : 0; // a 60 Hz screen never reports < 14 ms, so cheap frames count as fast
+  if (AQ.slow > 4 && QUALITY > 0.5) { AQ.ceil = QUALITY - 0.25; QUALITY = Math.max(0.5, QUALITY - 0.25); resize(); aqReset(false); AQ.grace = 1; } // remember: this resolution was too slow
+  else if (AQ.vslow > 6 && fxOn()) {
+    FX.autoLow = true; AQ.vslow = 0;
+    if (!AQ.warned) { AQ.warned = true; msg('Lighting reduced for speed. Esc to change.', '#ffd23c'); }
+  } else if (AQ.fast > 10 && FX.autoLow && !AQ.retried && SAVE.gfx !== 'low') { FX.autoLow = false; AQ.retried = true; AQ.fast = 0; }
+  // never climb back to a resolution that was already too slow (a GPU-bound laptop looked fast at the lower one and flipped back and forth)
+  else if (AQ.fast > 8 && QUALITY < AQ.ceil && !FX.autoLow) { QUALITY = Math.min(AQ.ceil, QUALITY + 0.25); resize(); aqReset(false); AQ.grace = 1; }
+}
+
+/* ---------- loop ---------- */
+/* what the music should feel right now: stealth tension, a boss nearby, the final seconds of extraction */
+function musicMood() {
+  const p = G.player; let ten = 0, boss = false;
+  for (let i = 0; i < G.aliens.length; i++) {
+    const a = G.aliens[i];
+    if (!a.aggro && a.sus > ten) ten = a.sus;
+    if (!boss && (a.alpha || a.type === 'titan' || a.big) && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 1000 * 1000) boss = true;
+  }
+  let nest = null;
+  if (G.world) for (const n of G.world.nests) if (!n.dead) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (nest == null || d < nest) nest = d; }
+  return { tension: (G.aggroN || 0) > 3 ? 0 : Math.min(1, ten), boss, final: G.extractT >= 0 && G.extractT <= 10, left: G.extractT, biome: G.world ? { spores: 'hive', ash: 'ash', snow: 'frost' }[G.world.pal.weather] : null, live: true, nest };
+}
+/* footfalls while you walk or sprint: one every 44 units walking, 34 sprinting; none while diving, jumping, prone or in the drop */
+let stepD = 0;
+function footsteps(dt) {
+  const p = G.player; if (!p || p.dead || p.dropT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0 || p.mech || p.car) return; // the walker has its own footfalls
+  const sp = Math.hypot(p.vx || 0, p.vy || 0); if (sp < 40) { stepD = 0; return; }
+  stepD += sp * dt;
+  if (stepD > (p.sprint ? 34 : 44)) { stepD = 0; AU.play('step', p.sprint ? 1.5 : 1); }
+}
+let lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame); const fT0 = performance.now();
+  const rawDt = (now - lastT) / 1000; lastT = now;
+  let dt = rawDt > 0.05 ? 0.05 : rawDt;
+  if (dt <= 0) return;
+  if (G.stop > 0) { G.stop -= dt; if (SAVE.acc.stop) dt *= 0.15; } // hitstop (can be switched off in the settings)
+  G.t += dt;
+  updateZoom(dt);
+  if (G.state === 'play') {
+    buildAlienGrid();
+    updatePlayer(dt);
+    updateAliens(dt);
+    buildAlienGrid();
+    updateBullets(dt);
+    updateCallins(dt);
+    updateEffects(dt);
+    updateMission(dt);
+    updateHUD(dt);
+  } else if (G.state === 'menu' && G.world) {
+    // slow pan over the landing zone behind the menu
+    G.cam.x = G.world.start.x + Math.cos(G.t * 0.1) * 200; G.cam.y = G.world.start.y + Math.sin(G.t * 0.1) * 120;
+  }
+  if (G.state === 'play' || G.state === 'over') {
+    const p = G.player;
+    const m = screenToWorld(mouse.sx, mouse.sy);
+    const tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18;
+    const k = 1 - Math.exp(-dt * 6);
+    G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
+  }
+  if (G.state === 'play') footsteps(dt);
+  G.shake = Math.max(0, G.shake - dt * 30);
+  G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
+  { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35, play ? musicMood() : G.state === 'pause' || G.state === 'over' ? { live: false } : null); }
+  if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
+  autoQuality(rawDt, dt, performance.now() - fT0);
+}
+
+/* ---------- boot ---------- */
+resize();
+mouse.sx = VW / 2; mouse.sy = VH / 2;
+startMission(SAVE.level);
+showStart();
+$('loading').remove();
+requestAnimationFrame(frame);
+
+window.__g = {
+  G, SAVE, CM, startMission, spawnAlien, spawnGroup, explode, menuArrow,
+  win() { const w0 = G.world; if (w0.gen) { w0.gen.cells = 3; w0.gen.done = true; w0.cells.forEach(c => { c.carried = false; c.delivered = true; }); } if (w0.main === 'alpha') { w0.alphaDead = true; if (G.alpha) G.alpha.hp = 0; } m2Win(w0); G.world.terminals.forEach(t => { t.done = true; t.progress = 1; t.unlocked = true; }); G.world.nests.forEach(n => { n.dead = true; n.hp = 0; n.holes.forEach(h => { h.dead = true; }); }); checkObjectives(); },
+  tp(x, y) { G.player.x = x; G.player.y = y; },
+  god() { G.player.hp = 1e9; },
+  AQ, FX,
+};
