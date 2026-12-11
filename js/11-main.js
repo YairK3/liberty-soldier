@@ -115,7 +115,7 @@ function footsteps(dt) {
   const p = G.player; if (!p || p.dead || p.dropT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0 || p.mech || p.car) return; // the walker has its own footfalls
   const sp = Math.hypot(p.vx || 0, p.vy || 0); if (sp < 40) { stepD = 0; return; }
   stepD += sp * dt;
-  if (stepD > (p.sprint ? 34 : 44)) { stepD = 0; AU.play('step', p.sprint ? 1.5 : 1); }
+  if (stepD > (p.sprint ? 34 : p.sneak ? 30 : 44)) { stepD = 0; AU.play('step', p.sprint ? 1.5 : p.sneak ? 0.45 : 1); }
 }
 let lastT = performance.now();
 function frame(now) {

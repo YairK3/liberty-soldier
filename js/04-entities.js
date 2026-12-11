@@ -191,12 +191,15 @@ function meleeAttack() {
     MELEE_HITS.push(a);
   }
   if (G.tut && MELEE_HITS.some(a => a.tut)) G.tut.melee = (G.tut.melee || 0) + 1; // the tutorial's melee step wants a hit on its target
+  let tdN = 0;
   for (const a of MELEE_HITS) { // act after the NEAR loop (damageAlien never queries, but keep the rule)
+    if (tryTakedown(a, p)) { tdN++; continue; } // an unaware bug: silent takedown (04i-stealth)
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
     damageAlien(a, m.dmg, dx / d * m.knock, dy / d * m.knock, false, m.pen);
     if (a.hp > 0 && m.stun) { a.stun = Math.max(a.stun || 0, m.stun); a.vx = dx / d * m.knock * 0.4; a.vy = dy / d * m.knock * 0.4; }
     burst(a.x - dx / d * a.r, a.y - dy / d * a.r, 6, SAVE.melee === 'fists' ? '#fff1c0' : a.d.color, 120, 0.25, 2.5);
   }
+  if (tdN && tdN === MELEE_HITS.length) return; // a clean takedown makes no other sound
   AU.play(MELEE_HITS.length ? (SAVE.melee === 'fists' ? 'punch' : 'slash') : 'swing');
   if (MELEE_HITS.length) G.shake = Math.max(G.shake, SAVE.melee === 'fists' ? 3 : 2);
 }
@@ -385,12 +388,13 @@ function updatePlayer(dt) {
   if (len > 1) { mx /= len; my /= len; }
   const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && len > 0.1;
   const wantFire = mouse.down && !mouse.consumed && !G.menu.ready && !G.menu.open && p.reloadT <= 0 && !(carrying() && !curWeapon().def.oneHand); // pulling the trigger ends a sprint
-  p.sprint = wantSprint && p.stam > 0.02 && !wantFire;
+  p.sneak = !!(keys.AltLeft || keys.AltRight); // Alt: sneak (04i-stealth)
+  p.sprint = wantSprint && p.stam > 0.02 && !wantFire && !p.sneak;
   const lungs = hasBooster('lungs'), heat = G.hz && G.hz.k === 'heat' ? 0.5 : 1;
   if (p.sprint) p.stam = Math.max(0, p.stam - dt * (lungs ? 0.18 : 0.28) * (injured('leg') ? 1.6 : 1)); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22) * (lungs ? 1.4 : 1) * heat * envStam() * armourWt().stam);
   const wcur = curWeapon(), held = carrying();
   const slow = (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 ? 0.55 : 1);
-  const sp = 165 * (p.sprint ? (injured('leg') ? INJ.legSprint : 1.55) : 1) * slow * injSpeed(p, slow) * armourWt().spd; // a hurt leg limps (capped against the other slows)
+  const sp = 165 * (p.sprint ? (injured('leg') ? INJ.legSprint : 1.55) : p.sneak ? STEALTH.sneakSpd : 1) * slow * injSpeed(p, slow) * armourWt().spd; // a hurt leg limps (capped against the other slows)
   const k = 1 - Math.exp(-dt * 14);
   p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
   p.x += p.vx * dt; p.y += p.vy * dt;
@@ -636,13 +640,13 @@ function lineOfSight(x0, y0, x1, y1) {
   return true;
 }
 /* how far bugs can see you: crouched behind cover helps, sprinting gives you away. Shots make noise. */
-const SIGHT = { still: 170, walk: 280, sprint: 380 };
+const SIGHT = { still: 170, sneak: 200, walk: 280, sprint: 380 };
 function sightRange() {
   const p = G.player;
   if (p.mech || p.car) return SIGHT.sprint * 1.15; // a walker or a rover is hard to miss
   if (p.proneT > 0 || p.diveT > 0) return SIGHT.still * (hasModule('scramblers', 2) ? 0.85 : 1);
   const sp = Math.hypot(p.vx, p.vy);
-  return (p.sprint ? SIGHT.sprint : sp > 30 ? SIGHT.walk : SIGHT.still) * (hasModule('scramblers', 2) ? 0.85 : 1);
+  return (p.sprint ? SIGHT.sprint : sp > 30 ? (p.sneak ? SIGHT.sneak : SIGHT.walk) : SIGHT.still) * (hasModule('scramblers', 2) ? 0.85 : 1);
 }
 /* a patrol that spots you turns on you, and one bug calls for help: kill it within 3 s or the bugs breach */
 function alertPatrol(pt, spotter) {
@@ -808,6 +812,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     }
     if (pen === arm) { dmg *= 0.5; kind = 'half'; }
   }
+  if (!a.aggro && !quiet && !G.ally && !a.tut && pen != null) { dmg *= STEALTH.ambush; kind = 'crit'; } // caught unaware (04i-stealth)
   a.hp -= dmg; if (!quiet) a.flash = 0.08; a.aggro = true; if (a.stalk && !quiet) a.reveal = 1.5;
   if (!quiet) hitReact(a, dmg, kx, ky);
   const kb = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 0.02 : a.type === 'spewer' ? 0.06 : 0.12;
@@ -830,7 +835,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     ichor(a.x, a.y, kx || 1, ky, a.r > 16 ? 16 : 9, '#e09a24', 260); ichor(a.x, a.y, -(kx || 1), -ky, 5, '#9a5a10', 140); // gush of ichor
     decal(a.x, a.y, a.r * 1.5, 'rgba(230,160,30,.45)', 1); // bile splat
     const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; corpseKick(cd, a, kx, ky); // corpse, stays 20 s; slides along the killing blow
-    AU.play('die', 0, a.x, a.y); }
+    if (!G.tdQuiet) AU.play('die', 0, a.x, a.y); } // a silent takedown (04i-stealth) skips the death shriek
     if (a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.type === 'titan' || a.d.hvy) { G.stop = 0.06; G.shake = Math.max(G.shake, 8); } // a beat of hitstop on heavy kills
   } else if (!quiet) AU.play(kind === 'crit' ? 'crit' : 'hit', 0, a.x, a.y);
   return kind;
@@ -840,6 +845,7 @@ function updateAliens(dt) {
   const pAlive = !p.dead && p.dropT <= 0;
   let nearN2 = 0, aggroN = 0;
   const stealth = armourHas('quiet') ? 0.75 : 1, sight = sightRange() * stealth * envSight(p.x, p.y) * attSight(), noise = (G.noise || 0) * stealth; G.noise = 0; // Low Profile armour
+  STL.sight = sight; stealthReset();
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     if (a.hp <= 0) continue;
@@ -863,19 +869,22 @@ function updateAliens(dt) {
     a.losT = (a.losT || 0) - dt; a.alertT = Math.max(0, (a.alertT || 0) - dt);
     if (!a.aggro && pAlive && !G.tut) { // suspicion builds while a bug can see you; it turns on you when it fills
       let seen = false;
-      if (dist < sight) { if (a.losT <= 0) { a.losT = 0.25; a.los = lineOfSight(a.x, a.y, p.x, p.y); } seen = a.los; }
-      if (seen) a.sus = (a.sus || 0) + dt * (0.8 + 2.2 * (1 - dist / sight)) * (hasModule('scramblers') ? 0.8 : 1);
-      else a.sus = Math.max(0, (a.sus || 0) - dt * 0.4);
+      const sightA = sight * coneMul(a, dx, dy); // it sees far ahead, less to the sides, little behind (04i-stealth)
+      if (dist < sightA) { if (a.losT <= 0) { a.losT = 0.25; a.los = lineOfSight(a.x, a.y, p.x, p.y); } seen = a.los; }
+      if (seen) a.sus = (a.sus || 0) + dt * (0.8 + 2.2 * (1 - dist / sightA)) * (hasModule('scramblers') ? 0.8 : 1);
+      else if (!(p.sprint && dist < STEALTH.steps)) a.sus = Math.max(0, (a.sus || 0) - dt * 0.4);
+      stealthHear(a, dist, dt, p, dx, dy);
       if (noise > 0 && dist < noise) { a.sus = Math.max(a.sus || 0, dist < noise * 0.55 ? 1 : 0.7); if (!a.patrol) { a.wx = p.x; a.wy = p.y; a.wanderT = 5; } } // gunfire: close bugs turn on you, others come to look
       if (a.sus >= 1) { a.sus = 0; a.spotted = true; a.alertT = 0.8; a.unseen = 0; if (a.patrol) alertPatrol(a.patrol, a); else { a.aggro = true; queryAliens(a.x, a.y, 160); for (let n = 0; n < nearN; n++) { const b = A[NEAR[n]]; if (b.hp > 0 && !b.aggro && !b.patrol && !b.tut) { b.aggro = true; b.spotted = true; b.alertT = 0.8; b.unseen = 0; } } } } // its group joins in
     }
     if (a.aggro && a.spotted && pAlive) { // bugs that only spotted you lose you if you break line of sight for long enough
       if (a.losT <= 0) { a.losT = 0.3; a.los = dist < 900 && lineOfSight(a.x, a.y, p.x, p.y); }
       a.unseen = a.los ? 0 : (a.unseen || 0) + dt;
-      if (a.unseen > 6 && dist > 320 && !a.calling) { a.aggro = false; a.spotted = false; a.sus = 0.3; a.wx = p.x; a.wy = p.y; a.wanderT = 6; } // goes to look where it last saw you
+      if (a.unseen > 6 && dist > 320 && !a.calling) { stealthLost(); a.aggro = false; a.spotted = false; a.sus = 0.3; a.wx = p.x; a.wy = p.y; a.wanderT = 6; } // goes to look where it last saw you
     }
     if (a.aggro && dist > 1600) a.aggro = false; // a death doesn't make the swarm forget you: it waits where you fell and meets the reinforcement pod
     if (a.aggro) aggroN++;
+    if (pAlive) stealthTally(a, dist);
     if (dist < 400) nearN2++;
     if (a.calling > 0) { // calling for help: stands still in an orange spore plume
       a.calling -= dt; spd = 0;
@@ -1032,6 +1041,7 @@ function updateAliens(dt) {
     else if (a.aggro && a.d.coda) codaFace(a, dt, dx, dy);
     else if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
+    if (!a.aggro && pAlive && !G.tut) stealthLook(a, dt, dx, dy, sp > 25); // look around, turn toward what it noticed
   }
   G.aggroN = aggroN; // drives the music
   G.chitT = (G.chitT || 0) - dt;

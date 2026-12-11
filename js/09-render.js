@@ -355,7 +355,7 @@ function draw(dt) {
   drawHitMarkers(dt); // after the grade so the red stays red at low health
   drawIntro(dt);
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
-  if (G.state === 'play') { drawThreatGlints(); drawTelegraphs(); drawBugAlerts(); drawPings(); drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
+  if (G.state === 'play') { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawPings(); drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
 }
 
 function jetShape() { // the strike jet; the lit pass (fillStyle #c8d0d8) also gets shading, canopy, panel lines, nav lights and engine glow
