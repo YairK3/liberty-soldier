@@ -22,8 +22,8 @@ function addLight(x, y, r, col, life, a, sh) { // sh: casts rock shadows (explos
 }
 /* shadows in the light map: quads behind rocks (and big bugs) facing a light, filled with the ambient colour so that light is taken back out */
 const SHROCKS = []; let SHK = -1;
-function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf) {
-  lg.globalCompositeOperation = 'source-over'; lg.fillStyle = amb; lg.globalAlpha = alpha;
+function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, cut) { // cut: erase the shadows (destination-out) instead of filling them with ambient
+  lg.globalCompositeOperation = cut ? 'destination-out' : 'source-over'; lg.fillStyle = cut ? '#000' : amb; lg.globalAlpha = alpha;
   lg.beginPath();
   const quad = (ox, oy, rr, len) => {
     const dx = ox - lx, dy = oy - ly, d = Math.hypot(dx, dy); if (d < rr + 4 || d > R + rr) return;
@@ -56,9 +56,19 @@ function buildFxSprites() {
   // flashlight cone pointing right from (0,128), soft edges built from stacked wedges
   FX.cone = fxCanvas(512, 256);
   { const g = FX.cone.getContext('2d');
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 8; i++) { // stacked wedges: soft edges; each a multi-stop falloff (hot near the lens, a long even throw, a soft end)
       const half = 0.2 + i * 0.045, gr = g.createRadialGradient(0, 128, 0, 0, 128, 512);
-      gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(0.55, 'rgba(255,255,255,.09)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      gr.addColorStop(0, 'rgba(255,255,255,.2)'); gr.addColorStop(0.12, 'rgba(255,255,255,.15)'); gr.addColorStop(0.4, 'rgba(255,255,255,.11)'); gr.addColorStop(0.7, 'rgba(255,255,255,.06)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, 128); g.lineTo(512 * Math.cos(half), 128 - 512 * Math.sin(half)); g.lineTo(512 * Math.cos(half), 128 + 512 * Math.sin(half)); g.closePath(); g.fill();
+    }
+    const hot = g.createRadialGradient(0, 128, 0, 0, 128, 300); hot.addColorStop(0, 'rgba(255,255,255,.22)'); hot.addColorStop(0.5, 'rgba(255,255,255,.07)'); hot.addColorStop(1, 'rgba(255,255,255,0)'); // the hot centre of the beam
+    g.fillStyle = hot; g.beginPath(); g.moveTo(0, 128); g.lineTo(300, 128 - 300 * Math.tan(0.13)); g.lineTo(300, 128 + 300 * Math.tan(0.13)); g.closePath(); g.fill(); }
+  // volumetric beam: light scattered by dust in the air, warm white, brightest along the axis (glow map, additive)
+  FX.beam = fxCanvas(512, 256);
+  { const g = FX.beam.getContext('2d');
+    for (let i = 0; i < 6; i++) {
+      const half = 0.12 + i * 0.07, gr = g.createRadialGradient(0, 128, 0, 0, 128, 512);
+      gr.addColorStop(0, 'rgba(255,240,215,.34)'); gr.addColorStop(0.2, 'rgba(255,236,205,.2)'); gr.addColorStop(0.6, 'rgba(255,230,200,.07)'); gr.addColorStop(1, 'rgba(255,230,200,0)');
       g.fillStyle = gr; g.beginPath(); g.moveTo(0, 128); g.lineTo(512 * Math.cos(half), 128 - 512 * Math.sin(half)); g.lineTo(512 * Math.cos(half), 128 + 512 * Math.sin(half)); g.closePath(); g.fill();
     } }
   // fog cloud: lumpy soft blob
@@ -153,7 +163,12 @@ function renderLighting(w, sx, sy, vis, dt) {
     lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.95;
     const AL = attLight(); lg.drawImage(FX.cone, 0, -260, 560 * AL, 520); if (AL > 1) { lg.globalAlpha = 0.45; lg.drawImage(FX.cone, 0, -180, 620 * AL, 360); } lg.restore(); // rail light (04g)
     castShadows(lg, w, p.x, p.y, 520 * AL, 0.75, amb, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62)); // rocks block the flashlight
-    gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = 0.1; gg.drawImage(FX.cone, 0, -150, 330, 300); gg.restore(); // faint beam haze for the bloom
+    { // volumetric beam: dust in the air catches the light, stronger at night and in fog; rocks cut it off (a shadow wedge is erased
+      // from the glow map, so this goes first, before any other glow is drawn into it)
+      const dk = typeof DN !== 'undefined' ? DN.dark : 0, fogK = typeof WX !== 'undefined' && w.weather ? WX.dens : 0, vk = 0.12 + dk * 0.2 + fogK * 0.14;
+      gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = vk; gg.drawImage(FX.beam, 4, -200 * AL, 470 * AL, 400 * AL); gg.restore();
+      castShadows(gg, w, p.x, p.y, 470 * AL, 1, null, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62), true);
+      gg.globalCompositeOperation = 'lighter'; }
     E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor
     if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12, 26, catRgb(G.menu.ready), 1); // beacon in hand
     const ld = aimPoint(attLaser()); L(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
@@ -185,6 +200,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (n.dead) continue;
     for (const h of n.holes) if (!h.dead) { const gl = 0.6 + 0.4 * Math.sin(t * 2 + h.rot); L(h.x, h.y, 80, '255,140,50', 0.45 * gl); E(h.x, h.y, 16, '255,150,60', 0.8 * gl); }
     for (const s of n.stalks) { const pu = 0.6 + 0.4 * Math.sin(t * 3 + s.ph); L(s.x, s.y - 14, 90, '170,255,80', 0.5 * pu); E(s.x, s.y - 14, 14, '190,255,100', pu); }
+    if (n.sacs) { L(n.x, n.y, 230, '140,255,80', 0.22); for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(t * 2.4 + q.ph); E(q.x, q.y, q.s * 3.2, '160,255,90', 0.45 + 0.45 * pu); } } // spore sacs in the web
     if (w.pal.creep) for (const s of n.spores) E(n.x + s.x + Math.sin(t * 0.6 + s.ph) * 8, n.y + s.y + Math.cos(t * 0.5 + s.ph) * 6, 16, '120,255,235', 0.7);
   }
   if (w.deco && w.deco.kind === 'ash') {
@@ -227,7 +243,8 @@ function renderLighting(w, sx, sy, vis, dt) {
     E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', a.stalk && !stalkerSeen(a) ? 0.25 : 0.75); // a cloaked Stalker only shows faint eyes
     if (a.type === 'spitter') { L(a.x, a.y, 70, '255,170,40', 0.35); E(a.x - Math.cos(a.ang) * a.r * 0.8, a.y - Math.sin(a.ang) * a.r * 0.8, 26, '255,178,30', 0.55); }
     if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5);
-    if (a.d.rear) E(a.x - Math.cos(a.ang) * a.r * 0.9, a.y - Math.sin(a.ang) * a.r * 0.9, 14, '255,150,50', 0.5 + 0.3 * Math.sin(G.t * 6 + a.leg)); // the weak spot glows
+    if (a.d.rear) E(a.x - Math.cos(a.ang) * a.r * 0.9, a.y - Math.sin(a.ang) * a.r * 0.9, 16, '140,255,80', 0.55 + 0.3 * Math.sin(G.t * 6 + a.leg)); // the weak spot glows
+    else if (a.type === 'skitter' || a.type === 'hunter') E(a.x - Math.cos(a.ang) * a.r * 1.35, a.y - Math.sin(a.ang) * a.r * 1.35, 9, '140,255,80', 0.35 + 0.15 * Math.sin(G.t * 5 + a.leg)); // breathing vents
     if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4);
   }
   // projectiles
@@ -301,6 +318,22 @@ function compositeLighting() {
 }
 
 /* fog banks drift over the world, dust motes float in front of the camera */
+/* dust motes drifting through the flashlight beam (world space, additive): a fixed field that wraps round the soldier, each
+   mote drawn only inside the cone, fading with distance; brighter at night and in fog. High graphics only (drawAtmosphere). */
+const MOTES_B = []; for (let i = 0; i < 70; i++) { const r = mulberry32(900 + i); MOTES_B.push({ x: r() * 900, y: r() * 900, vx: (r() - 0.5) * 14, vy: (r() - 0.5) * 10 - 4, s: 0.6 + r() * 1.3, ph: r() * TAU }); }
+function beamMotes() {
+  const p = G.player; if (!p || p.dead || p.dropT > 0 || p.mech || p.car) return;
+  const dk = typeof DN !== 'undefined' ? DN.dark : 0, fogK = typeof WX !== 'undefined' && G.world.weather ? WX.dens : 0, k = 0.35 + dk * 0.55 + fogK * 0.3;
+  const ca = Math.cos(p.ang), sa = Math.sin(p.ang), go = ctx.globalCompositeOperation, spr = lightSprite('255,240,215'); ctx.globalCompositeOperation = 'lighter';
+  for (const m of MOTES_B) {
+    const x = p.x + ((((m.x + G.t * m.vx + Math.sin(G.t * 0.7 + m.ph) * 6) - p.x) % 900) + 900) % 900 - 450, y = p.y + ((((m.y + G.t * m.vy) - p.y) % 900) + 900) % 900 - 450;
+    const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (d < 30 || d > 440) continue;
+    const c = (dx * ca + dy * sa) / d; if (c < 0.83) continue; // outside the ~34° cone
+    const a = k * (1 - d / 440) * clamp((c - 0.83) / 0.08, 0, 1) * (0.55 + 0.45 * Math.sin(G.t * 2.2 + m.ph)); if (a < 0.03) continue;
+    ctx.globalAlpha = Math.min(1, a); const r = m.s * 3; ctx.drawImage(spr, x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = go;
+}
 function drawAtmosphere(sx, sy, dt) {
   const cx = G.cam.x, cy = G.cam.y;
   ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy);
@@ -310,6 +343,7 @@ function drawAtmosphere(sx, sy, dt) {
     if (Math.abs(x - cx) > hw || Math.abs(c.y - cy) > hh) continue;
     ctx.globalAlpha = c.a; ctx.drawImage(FX.cloud, x - c.s, c.y - c.s * 0.7, c.s * 2, c.s * 1.4);
   }
+  beamMotes();
   ctx.restore();
   // weather: spores drift up (hive), ash falls with the wind (ash), snow falls fast in gusts (frost)
   const pal = G.world.pal, wx = pal.weather === 'snow' ? 70 + Math.sin(G.t * 0.7) * 60 : pal.weather === 'ash' ? 30 : 8, wy = pal.weather === 'spores' ? -14 : pal.weather === 'snow' ? 90 : 34;
@@ -559,7 +593,7 @@ function drawParticles(vis, emis) {
       let qp;
       if (k === 2) qp = lf > 0.93 ? 2 : lf > 0.4 ? 1 : 0; // white-hot start, burning puffs, then dark smoke
       else if (k === 4 || k === 5 || k === 7) qp = 2;
-      else if (k === 1 || k === 3 || k === 6) qp = 0;
+      else if (k === 1 || k === 3 || k === 6 || k === 8) qp = 0;
       else { if (q.add < 0) q.add = colorInfo(q.color).add ? 2 : 0; qp = q.add; }
       if (qp !== pass || !vis(q.x, q.y, q.size * 3)) continue;
       const a = lf > 1 ? 1 : lf;
@@ -567,6 +601,17 @@ function drawParticles(vis, emis) {
         ctx.globalAlpha = a;
         if (q.size < 2.2 && !pass && k === 0) { ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size, q.y - q.size * 0.5, q.size * 2, q.size); continue; } // casings and grit
         const s = q.size * 2.4; ctx.drawImage(softSprite(q.color), q.x - s, q.y - s, s * 2, s * 2); continue;
+      }
+      if (k === 8) { // brass casing: shadow on the ground, a spinning bright cylinder above it with a glint that flickers as it turns
+        ctx.globalAlpha = Math.min(1, lf * 3); const L = q.size, c = Math.cos(q.ang), s = Math.sin(q.ang);
+        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(q.x - L * 0.5 + q.h * 0.25, q.y - 0.4 + q.h * 0.3, L, 1);
+        ctx.translate(q.x, q.y - q.h); ctx.transform(c, s, -s, c, 0, 0);
+        const W = Math.max(1, L * 0.4);
+        ctx.fillStyle = '#5a3c10'; ctx.fillRect(-L * 0.5, -W * 0.5, L, W);
+        ctx.fillStyle = q.color; ctx.fillRect(-L * 0.5, -W * 0.5, L, W * 0.7);
+        ctx.fillStyle = q.color === '#d9a441' ? '#ffe9a0' : '#e8c070'; ctx.fillRect(L * 0.22, -W * 0.5, L * 0.28, W); // the base / brass head
+        if (Math.abs(s) > 0.7) { ctx.fillStyle = 'rgba(255,252,225,.95)'; ctx.fillRect(-L * 0.42, -W * 0.5, L * 0.55, W * 0.32); }
+        ctx.setTransform(base); continue;
       }
       if (k === 1) { // debris chunk with a ground shadow; hot chunks glow
         ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(q.x - q.size, q.y - q.size * 0.4, q.size * 2, q.size * 0.8);

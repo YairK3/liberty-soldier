@@ -175,7 +175,7 @@ function walkerGuns(p, wk, dt) {
       if (b) { b.pen = 3; b.pb = 40; }
       G.shots++;
       muzzleFx(m.x, m.y, a, true); addLight(m.x, m.y, 230, '255,200,120', 0.06, 1.3);
-      { const c = at(10, -24), ea = wk.torsoA - Math.PI / 2 + rand(-0.4, 0.4); part(c.x, c.y, Math.cos(ea) * rand(90, 150), Math.sin(ea) * rand(90, 150), 0.8, 2.4, '#c9a14a', 0.86); }
+      { const c = at(10, -24), ea = wk.torsoA - Math.PI / 2 + rand(-0.4, 0.4); brass(c.x, c.y, ea, 3.36); }
       G.shake = Math.max(G.shake, 2); G.kick.x -= ca * 1.4; G.kick.y -= sa * 1.4; G.bloom = Math.min(14, G.bloom + 1.1);
       AU.play('mechgun');
       G.noise = Math.max(G.noise || 0, 520 * (hasModule('scramblers', 3) ? 0.7 : 1));

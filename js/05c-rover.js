@@ -282,7 +282,7 @@ function roverGun(p, c, dt) {
       if (b) { b.pen = g.pen; b.pb = 26; }
       G.shots++;
       muzzleFx(mx, my, a, false); addLight(mx, my, 170, '255,210,120', 0.05, 1.1);
-      { const ea = c.gunA + Math.PI / 2 + rand(-0.4, 0.4); part(bx, by, Math.cos(ea) * rand(70, 120), Math.sin(ea) * rand(70, 120), 0.6, 2, '#c9a14a', 0.86); }
+      { const ea = c.gunA + Math.PI / 2 + rand(-0.4, 0.4); brass(bx, by, ea, 2.8); }
       G.shake = Math.max(G.shake, 1.2); G.kick.x -= ca * 0.6; G.kick.y -= sa * 0.6; G.bloom = Math.min(10, G.bloom + 0.6);
       AU.play('rovergun');
       G.noise = Math.max(G.noise || 0, 480 * (hasModule('scramblers', 3) ? 0.7 : 1));
