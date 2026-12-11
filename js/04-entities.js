@@ -41,6 +41,10 @@ function part(x, y, vx, vy, life, size, color, drag, grow) {
   p.kind = 0; p.h = 0; p.vh = 0; p.bounced = false; p.ang = 0; p.sp = 0; p.add = -1; // add: additive blend, looked up lazily when drawn
   return p;
 }
+function brass(x, y, ea, len, col) { // an ejected casing (kind 8): thrown sideways and up, spinning; shotgun hulls are red
+  const sp = rand(110, 170), q = part(x, y, Math.cos(ea) * sp, Math.sin(ea) * sp, rand(1.4, 2), len, col || '#d9a441', 0.97);
+  q.kind = 8; q.h = 6; q.vh = rand(150, 230); q.ang = Math.random() * TAU; q.sp = rand(-28, 28); return q;
+}
 const DECALS = [];
 for (let i = 0; i < 400; i++) DECALS.push({ on: false, x: 0, y: 0, r: 0, color: '', rot: 0, kind: 0 });
 let decalIdx = 0;
@@ -434,7 +438,7 @@ function updatePlayer(dt) {
         addLight(mx2, my2, d.flame ? 110 : d.pierce ? 240 : 190, d.flame ? '255,140,60' : d.pierce ? '150,225,255' : '255,200,120', d.flame ? 0.08 : 0.06, d.flame ? 1 : 1.3);
         if (!d.flame && !d.blast) { // ejected shell casing
           const ea = p.ang + Math.PI / 2 + rand(-0.3, 0.3);
-          part(p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, Math.cos(ea) * rand(90, 150), Math.sin(ea) * rand(90, 150), 0.7, 1.6, '#c9a14a', 0.86);
+          brass(p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, ea, d.pellets ? 3.2 : d.pierce ? 3 : 2.4, d.pellets ? '#b8342a' : null);
         }
         if (d.backblast) { for (let i = 0; i < 6; i++) part(p.x - Math.cos(p.ang) * 14, p.y - Math.sin(p.ang) * 14, -Math.cos(p.ang + rand(-0.5, 0.5)) * 120, -Math.sin(p.ang + rand(-0.5, 0.5)) * 120, 0.5, 6, 'rgba(200,200,200,.6)', 0.9, 14); }
         G.shake = Math.max(G.shake, d.backblast || d.pierce ? 5 : d.flame ? 0.5 : 1.5);
@@ -1222,6 +1226,9 @@ function updateEffects(dt) {
     if (p.kind === 1) { // debris with fake height: falls, bounces once, rests
       p.vh -= 900 * dt; p.h += p.vh * dt;
       if (p.h < 0) { if (!p.bounced) { p.h = 0; p.vh = -p.vh * 0.35; p.bounced = true; p.vx *= 0.5; p.vy *= 0.5; } else { p.h = 0; p.vh = 0; p.vx = p.vy = 0; } }
+    } else if (p.kind === 8) { // brass casing: tumbles up, rings off the ground, rolls to a stop and lies there a while
+      p.vh -= 1100 * dt; p.h += p.vh * dt; p.ang += p.sp * dt;
+      if (p.h < 0) { p.h = 0; if (p.vh < -60) { p.vh = -p.vh * 0.32; p.vx *= 0.55; p.vy *= 0.55; p.sp *= 0.5; } else { p.vh = 0; p.vx *= 0.8; p.vy *= 0.8; p.sp *= 0.85; } }
     } else if (p.kind === 3) { p.x += G.wind.x * dt; p.y += G.wind.y * dt; p.ang += p.sp * dt; } // smoke drifts with the wind
     else if (p.kind === 2) p.ang += p.sp * dt;
     else if (p.kind === 7) { p.x += G.wind.x * 2 * dt; p.y += (G.wind.y * 2 - 18) * dt; p.vx += Math.sin(G.t * 3 + i) * 40 * dt; } // embers ride the wind

@@ -58,6 +58,46 @@ const BIOME_FX = {
   frost: { alt: [236, 242, 248], alt2: [134, 160, 186], fleck: [255, 255, 255], moss: [210, 226, 240] },
 };
 
+/* periodic Voronoi edge distance (F2 - F1) on a T×T grid of n×n jittered cells; fills out[] (pixels) */
+function voronoiEdge(T, n, seed, out, wx, wy, amp) {
+  const r = mulberry32(seed), px = new Float32Array(n * n), py = new Float32Array(n * n), c = T / n;
+  for (let i = 0; i < n * n; i++) { px[i] = ((i % n) + 0.12 + r() * 0.76) * c; py[i] = (((i / n) | 0) + 0.12 + r() * 0.76) * c; }
+  for (let y = 0; y < T; y++) {
+    for (let x0 = 0; x0 < T; x0++) {
+      const wi = y * T + x0, x = ((x0 + (wx ? (wx[wi] - 0.5) * amp : 0)) % T + T) % T, yy = ((y + (wy ? (wy[wi] - 0.5) * amp : 0)) % T + T) % T;
+      const cx = (x / c) | 0, cy = (yy / c) | 0; let f1 = 1e9, f2 = 1e9;
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        let gx = cx + ox, gy = cy + oy, sx = 0, sy = 0;
+        if (gx < 0) { gx += n; sx = -T; } else if (gx >= n) { gx -= n; sx = T; }
+        if (gy < 0) { gy += n; sy = -T; } else if (gy >= n) { gy -= n; sy = T; }
+        const k = gy * n + gx, dx = px[k] + sx - x, dy = py[k] + sy - yy, dd = dx * dx + dy * dy;
+        if (dd < f1) { f2 = f1; f1 = dd; } else if (dd < f2) f2 = dd;
+      }
+      out[wi] = Math.sqrt(f2) - Math.sqrt(f1);
+    }
+  }
+  return out;
+}
+/* multi-octave dried-mud / frost cracks: a groove where two Voronoi cells meet (big plates and fine crazing), a lit far lip toward
+   the bottom-right, strength varied by the broad noise n1 so some patches are cracked and others smooth. Runs once per biome. */
+const VCRACK = { hive: [1, 0.85, [40, 20, 8]], ash: [0.8, 0.6, [12, 10, 10]], frost: [0.55, 0.45, [60, 96, 132]] };
+function voronoiCracks(d, T, n1, deco, gb) {
+  const wx = fbm(T, 16, 3, 931), wy = fbm(T, 16, 3, 947), wx2 = fbm(T, 32, 2, 953), wy2 = fbm(T, 32, 2, 967);
+  const cfg = VCRACK[deco] || VCRACK.hive, A = voronoiEdge(T, 8, 911, new Float32Array(T * T), wx, wy, 34), B = voronoiEdge(T, 22, 922, new Float32Array(T * T), wx2, wy2, 14);
+  const gr = new Float32Array(T * T);
+  for (let i = 0; i < T * T; i++) {
+    const patch = clamp((n1[i] - 0.36) * 3.2, 0, 1), wide = 1.2 + wx2[i] * 1.4; // crack width wanders along its length
+    gr[i] = Math.max(clamp(1 - A[i] / wide, 0, 1) * cfg[0] * (0.35 + patch * 0.65), clamp(1 - B[i] / 0.95, 0, 1) * cfg[1] * patch * 0.6);
+  }
+  const dc = cfg[2], lt = mixC(gb, [255, 246, 226], 0.45);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const i = y * T + x, j = i * 4, g0 = gr[i], up = gr[((y + T - 1) % T) * T + ((x + T - 1) % T)], up2 = gr[((y + T - 2) % T) * T + ((x + T - 2) % T)];
+    if (g0 > 0.01) { const k = g0 * 0.78; d[j] = d[j] + (dc[0] - d[j]) * k; d[j + 1] = d[j + 1] + (dc[1] - d[j + 1]) * k; d[j + 2] = d[j + 2] + (dc[2] - d[j + 2]) * k; }
+    const lip = clamp(Math.max(up, up2 * 0.7) - g0 * 1.4, 0, 1) * 0.42;
+    if (lip > 0.01) { d[j] += (lt[0] - d[j]) * lip; d[j + 1] += (lt[1] - d[j + 1]) * lip; d[j + 2] += (lt[2] - d[j + 2]) * lip; }
+  }
+}
+
 /* ground texture, crater sprite and haze blobs, rebuilt for each biome */
 function buildSprites(pal) {
   if (ART.pal === pal) return;
@@ -72,6 +112,7 @@ function buildSprites(pal) {
       const c0 = gb[0] + (bf.alt[0] - gb[0]) * a1 * 0.55 + (bf.alt2[0] - gb[0]) * a2 * 0.4, c1 = gb[1] + (bf.alt[1] - gb[1]) * a1 * 0.55 + (bf.alt2[1] - gb[1]) * a2 * 0.4, c2 = gb[2] + (bf.alt[2] - gb[2]) * a1 * 0.55 + (bf.alt2[2] - gb[2]) * a2 * 0.4;
       d[j] = c0 * l; d[j + 1] = c1 * l; d[j + 2] = c2 * l; d[j + 3] = 255;
     }
+    voronoiCracks(d, T, n1, pal.deco, gb);
     g.putImageData(id, 0, 0);
   }
   const wrap = (x, y, s, fn) => { for (let ox = -T; ox <= T; ox += T) for (let oy = -T; oy <= T; oy += T) { if (x + ox + s < 0 || x + ox - s > T || y + oy + s < 0 || y + oy - s > T) continue; fn(x + ox, y + oy); } };
@@ -225,6 +266,36 @@ function nestTendrils(g, c, rr, R, cnt, dark, mid, hi) { // tapered fleshy roots
     }
   }
 }
+/* glowing green organic webbing over a bug nest (baked): sagging silk strands between the holes, radial guy lines out to the
+   dirt, knotted nodes and wet beads. c = canvas centre (the nest), so hole positions are relative to n.x, n.y. */
+function bakeNestWeb(g, n, c, rr, R, cold) {
+  const H = n.holes.map(h => [h.x - n.x, h.y - n.y]), dark = cold ? 'rgba(20,40,30,.32)' : 'rgba(22,34,8,.32)', mid = cold ? 'rgba(120,220,170,.38)' : 'rgba(140,230,70,.4)', hi = cold ? 'rgba(220,255,240,.5)' : 'rgba(225,255,170,.55)';
+  const strand = (x0, y0, x1, y1, sag, w) => {
+    const mx = (x0 + x1) / 2 + (y1 - y0) * sag * 0.25, my = (y0 + y1) / 2 - (x1 - x0) * sag * 0.25 + Math.abs(sag) * 10;
+    for (let pass = 0; pass < 3; pass++) { g.beginPath(); g.moveTo(c + x0 + (pass === 0 ? 1 : 0), c + y0 + (pass === 0 ? 1.4 : 0)); g.quadraticCurveTo(c + mx + (pass === 0 ? 1 : 0), c + my + (pass === 0 ? 1.4 : 0), c + x1 + (pass === 0 ? 1 : 0), c + y1 + (pass === 0 ? 1.4 : 0));
+      g.strokeStyle = pass === 0 ? dark : pass === 1 ? mid : hi; g.lineWidth = pass === 0 ? w * 1.8 : pass === 1 ? w : w * 0.35; g.stroke(); }
+  };
+  g.lineCap = 'round';
+  for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { // hole to hole: two or three sagging strands each
+    const d = Math.hypot(H[i][0] - H[j][0], H[i][1] - H[j][1]); if (d > 150) continue;
+    for (let k = 0; k < 2 + ((rr() * 2) | 0); k++) strand(H[i][0] + (rr() - 0.5) * 10, H[i][1] + (rr() - 0.5) * 10, H[j][0] + (rr() - 0.5) * 10, H[j][1] + (rr() - 0.5) * 10, (rr() - 0.5) * 1.6, 0.5 + rr() * 0.7);
+  }
+  const knots = [];
+  for (const [hx, hy] of H) { // a spider-web around each hole: guy lines fanning out, then sagging rings threaded between them
+    const sp = []; for (let k = 0; k < 13; k++) sp.push([rr() * TAU, 30 + rr() * (R * 0.42)]); sp.sort((p, q) => p[0] - q[0]);
+    for (const [a, l] of sp) { const x1 = hx + Math.cos(a) * l, y1 = hy + Math.sin(a) * l; strand(hx + Math.cos(a) * 12, hy + Math.sin(a) * 12, x1, y1, (rr() - 0.5) * 0.6, 0.35 + rr() * 0.6); knots.push([x1, y1]); }
+    for (const f of [0.32, 0.5, 0.72]) for (let k = 0; k < sp.length; k++) {
+      const p = sp[k], q = sp[(k + 1) % sp.length], gap = ((q[0] - p[0]) + TAU) % TAU; if (gap > 1.3 || rr() < 0.2) continue;
+      const lp = Math.max(18, p[1] * f), lq = Math.max(18, q[1] * f); strand(hx + Math.cos(p[0]) * lp, hy + Math.sin(p[0]) * lp, hx + Math.cos(q[0]) * lq, hy + Math.sin(q[0]) * lq, 0.35, 0.3 + rr() * 0.3);
+    }
+  }
+  for (const [x, y] of knots) if (rr() < 0.6) { // anchor knots: a small glossy bead of resin
+    const sz = 0.8 + rr() * 1.4; g.fillStyle = dark; g.beginPath(); g.arc(c + x + 0.6, c + y + 0.9, sz, 0, TAU); g.fill();
+    g.fillStyle = mid; g.beginPath(); g.arc(c + x, c + y, sz, 0, TAU); g.fill(); g.fillStyle = hi; g.beginPath(); g.arc(c + x - sz * 0.3, c + y - sz * 0.35, sz * 0.4, 0, TAU); g.fill();
+  }
+  n.sacs = []; // spore sacs hung in the web (drawn live, pulsing)
+  for (let k = 0; k < Math.min(10, 3 + H.length * 1.5); k++) { const h = H[(rr() * H.length) | 0], a = rr() * TAU, d = 22 + rr() * 50; n.sacs.push({ x: n.x + h[0] + Math.cos(a) * d, y: n.y + h[1] + Math.sin(a) * d, s: 4 + rr() * 4, ph: rr() * TAU }); }
+}
 /* ash worlds: a living purple creep membrane with cells, pustules, dark-lined glowing veins, tendrils and egg clusters */
 function bakeCreep(n, pal) {
   const K = 1.25, R = n.creepR, S = (R * 1.1 + 30) * 2, cv2 = makeCanvas(S * K, S * K), g = cv2.getContext('2d'), rr = mulberry32((n.x * 7 + n.y) | 0), c = S / 2;
@@ -262,6 +333,7 @@ function bakeCreep(n, pal) {
     g.beginPath(); smoothLine(g, v, c, c); g.strokeStyle = 'rgba(220,255,250,.6)'; g.lineWidth = 0.8; g.stroke();
     for (let k = 4; k < v.length - 2; k += 4) if (rr() < 0.6) { const a = Math.atan2(v[k + 1], v[k]) + (rr() < 0.5 ? 1 : -1) * (0.5 + rr() * 0.6), l = 12 + rr() * 16; g.beginPath(); g.moveTo(c + v[k], c + v[k + 1]); g.lineTo(c + v[k] + Math.cos(a) * l, c + v[k + 1] + Math.sin(a) * l); g.strokeStyle = 'rgba(' + pal.vein + ',.45)'; g.lineWidth = 1.1; g.stroke(); }
   }
+  bakeNestWeb(g, n, c, rr, R, false);
   for (const e of n.eggs) for (let k = 0; k < 3; k++) { const a = e.rot + k * 2.1; bakeEgg(g, c + e.x + Math.cos(a) * 7, c + e.y + Math.sin(a) * 7, a, 8.5, true); }
   n.creepCv = cv2; n.creepS = S;
 }
@@ -302,6 +374,7 @@ function bakeNestDirt(n, pal) {
     g.fillStyle = 'rgba(255,230,190,.22)'; g.beginPath(); g.ellipse(x - s * 0.3, y - s * 0.3, s * 0.4, s * 0.15, -0.6, 0, TAU); g.fill(); }
   if (frost) for (let i = 0; i < 160; i++) { const a = rr() * TAU, d = R * (0.5 + rr() * 0.45); g.fillStyle = 'rgba(240,248,255,.5)'; g.fillRect(c + Math.cos(a) * d, c + Math.sin(a) * d, 1.4, 1.4); } // frost dusting at the edge
   for (let i = 0; i < 260; i++) { const a = rr() * TAU, d = rr() * R * 0.9; g.fillStyle = rr() < 0.5 ? 'rgba(20,12,6,.25)' : 'rgba(255,240,210,.12)'; g.fillRect(c + Math.cos(a) * d, c + Math.sin(a) * d, 1.6, 1.6); }
+  bakeNestWeb(g, n, c, rr, R, frost);
   for (const e of n.eggs) for (let k = 0; k < 4; k++) { const a = e.rot + k * 1.6; bakeEgg(g, c + e.x * 0.6 + Math.cos(a) * 7, c + e.y * 0.6 + Math.sin(a) * 7, a, 7.5, false); }
   n.creepCv = cv2; n.creepS = S;
 }
@@ -312,6 +385,7 @@ function bakeNestDirt(n, pal) {
    animated or changing layers (lava cracks, pools, bones, maws, creep) are drawn live on top. Tiles are baked at
    GT.k pixels per world unit (screen density without the zoom, 1–2.5), kept in an LRU map and rebuilt when the world
    or the density changes. A few tiles bake per frame; a tile not baked yet shows the bare ground pattern. */
+const ROCK_SHADOW = 1.7; // sun shadow length in rock radii (baked into the ground tiles)
 const GT = { S: 256, P: 2, k: 0, w: null, map: new Map(), free: [], frame: 0 };
 function groundReset(w, k) { for (const t of GT.map.values()) GT.free.push(t.cv); GT.map.clear(); GT.w = w; GT.k = k; if (GT.free.length > 8) GT.free.length = 8; }
 function bakeGroundTile(w, tx, ty) {
@@ -432,11 +506,16 @@ function bakeGroundTile(w, tx, ty) {
   }
   for (const b of w.bones) if (near(b.x, b.y, b.len)) drawBones(b, g);
   // contact shadows / ambient occlusion: everything that stands on the ground darkens it, softly, offset away from the light
+  const SHX = -LIGHT_X, SHY = -LIGHT_Y; // long sun shadows fall away from the key light (toward the bottom-right)
   for (const rk of w.rocks) {
-    if (!near(rk.x, rk.y, rk.r * 2.4)) continue;
+    const sl = rk.r * ROCK_SHADOW;
+    if (!near(rk.x + SHX * sl * 0.5, rk.y + SHY * sl * 0.5, rk.r * 1.3 + sl * 0.6)) continue;
     const o = rk.out, n = o.length / 2;
     g.globalAlpha = 0.45; g.drawImage(ART.hazeTint, rk.x - rk.r * 1.5, rk.y - rk.r * 1.3, rk.r * 3.4, rk.r * 3.2); g.globalAlpha = 1;
-    softShadow(g, k, rk.r * 0.45, rk.r * 0.3, rk.r * 0.38, 'rgba(10,8,6,.55)', () => { for (let s = 0; s <= 1; s += 0.34) polyPath(g, o, rk.x + rk.r * 0.32 * s, rk.y + rk.r * 0.4 * s); });
+    // long cast shadow: the outline swept along the light direction, a soft faint far end and a darker core near the foot
+    softShadow(g, k, rk.r * 0.55, 0, 0, 'rgba(14,10,8,.32)', () => { for (let s = 0; s <= 1.001; s += 0.125) polyPath(g, o, rk.x + SHX * sl * s, rk.y + SHY * sl * s, 1 - s * 0.22); });
+    softShadow(g, k, rk.r * 0.3, 0, 0, 'rgba(10,8,6,.38)', () => { for (let s = 0; s <= 1.001; s += 0.2) polyPath(g, o, rk.x + SHX * sl * 0.45 * s, rk.y + SHY * sl * 0.45 * s, 1 - s * 0.08); });
+    softShadow(g, k, rk.r * 0.45, rk.r * 0.3, rk.r * 0.38, 'rgba(10,8,6,.35)', () => { for (let s = 0; s <= 1; s += 0.34) polyPath(g, o, rk.x + rk.r * 0.32 * s, rk.y + rk.r * 0.4 * s); });
     softShadow(g, k, Math.max(3, rk.r * 0.1), 1, 1.5, 'rgba(6,4,2,.75)', () => polyPath(g, o, rk.x, rk.y, 1.04));
     if (rk.rub) for (const q of rk.rub) bakeChunk(g, q);
   }
@@ -627,6 +706,24 @@ function drawMaw(m) {
 }
 
 /* ---------- bug nest: holes on raised dirt mounds + spore stalks ---------- */
+function sacSprite() { // a translucent green spore sac: dark membrane, glowing core, veins and a wet highlight
+  if (ART.sac) return ART.sac;
+  const U = 24, K = 3, c = makeCanvas(U * K, U * K), m = c.getContext('2d'), C = U / 2; m.scale(K, K);
+  m.fillStyle = 'rgba(8,14,2,.45)'; m.beginPath(); m.ellipse(C + 1.4, C + 2, 9, 8, 0, 0, TAU); m.fill();
+  const g = m.createRadialGradient(C - 1.5, C - 2, 0.5, C, C, 9.5); g.addColorStop(0, '#f6ffc8'); g.addColorStop(0.35, '#a6f04a'); g.addColorStop(0.75, '#3c8a16'); g.addColorStop(1, '#173a06');
+  m.fillStyle = g; m.beginPath(); m.ellipse(C, C, 9, 8.4, 0, 0, TAU); m.fill();
+  m.strokeStyle = 'rgba(24,60,6,.6)'; m.lineWidth = 0.7; for (let i = 0; i < 5; i++) { const a = i * 1.26; m.beginPath(); m.moveTo(C + Math.cos(a) * 8.6, C + Math.sin(a) * 8); m.quadraticCurveTo(C + Math.cos(a + 0.5) * 4, C + Math.sin(a + 0.5) * 4, C, C); m.stroke(); }
+  m.fillStyle = 'rgba(255,255,240,.75)'; m.beginPath(); m.ellipse(C - 3.4, C - 3.6, 2.6, 1.4, -0.7, 0, TAU); m.fill();
+  return (ART.sac = c);
+}
+function drawNestSacs(n) { // spore sacs breathe in and out; the glow sits in the glow map (renderLighting) so it blooms
+  const sp = sacSprite(), go = ctx.globalCompositeOperation;
+  for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(G.t * 2.4 + q.ph), s = q.s * (0.9 + pu * 0.18); ctx.drawImage(sp, q.x - s * 1.25, q.y - s * 1.25, s * 2.5, s * 2.5); }
+  if (fxOn()) return;
+  ctx.globalCompositeOperation = 'lighter'; // low graphics has no glow map: a cheap additive halo instead
+  for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(G.t * 2.4 + q.ph), s = q.s * 2.6; ctx.globalAlpha = 0.25 + pu * 0.25; ctx.drawImage(lightSprite('150,255,80'), q.x - s, q.y - s, s * 2, s * 2); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = go;
+}
 function drawNest(n) {
   if (n.fab) { drawFab(n); return; } // a Tithe fabricator (04f-machines)
   if (n.spire) { drawSpire(n); return; } // a Coda spire (04h-coda)
@@ -638,6 +735,7 @@ function drawNest(n) {
     ctx.drawImage(n.dead ? ART.bulbDead : ART.bulb, bx - br * 1.18, by - br * 1.18, br * 2.36, br * 2.36);
     if (!n.dead) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 * pu; ctx.drawImage(lightSprite('170,255,80'), bx - br * 1.6, by - br * 1.6, br * 3.2, br * 3.2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   }
+  if (n.sacs && !n.dead) drawNestSacs(n);
   for (const h of n.holes) {
     if (h.dead) continue; // a sealed hole is just its scorch crater (decal)
     const M = h.r * 3.64, img = ART.holes[((h.rot * 10) | 0) % 3];
@@ -694,6 +792,20 @@ function bakeRock(rk, k) {
   tg.addColorStop(0, rgbS(mixC(top, [255, 250, 238], 0.22))); tg.addColorStop(0.55, rgbS(top)); tg.addColorStop(1, rgbS(mulC(top, 0.8)));
   g.beginPath(); polyPath(g, t, 0, 0); g.fillStyle = tg; g.fill();
   g.save(); g.clip();
+  { // multi-plane top: a fan of bevelled facets around an off-centre peak, each lit by its own slope, with specular ridges
+    const ax = tcx - R * (0.08 + rr() * 0.1), ay = tcy - R * (0.1 + rr() * 0.1);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, mx = (t[i * 2] + t[j * 2]) / 2 - ax, my = (t[i * 2 + 1] + t[j * 2 + 1]) / 2 - ay, ml = Math.hypot(mx, my) || 1, dot = (mx / ml) * LIGHT_X + (my / ml) * LIGHT_Y;
+      g.beginPath(); g.moveTo(ax, ay); g.lineTo(t[i * 2], t[i * 2 + 1]); g.lineTo(t[j * 2], t[j * 2 + 1]); g.closePath();
+      g.fillStyle = dot > 0 ? 'rgba(255,250,236,' + (dot * 0.2) + ')' : 'rgba(16,12,8,' + (-dot * 0.26) + ')'; g.fill();
+    }
+    for (let i = 0; i < n; i++) { // ridge from the peak to each corner: bright when it splits a lit facet from a dark one
+      const x = t[i * 2] - ax, y = t[i * 2 + 1] - ay, l = Math.hypot(x, y) || 1, side = (-y / l) * LIGHT_X + (x / l) * LIGHT_Y;
+      g.beginPath(); g.moveTo(ax, ay); g.lineTo(t[i * 2], t[i * 2 + 1]);
+      g.strokeStyle = side > 0 ? 'rgba(255,252,240,' + (0.12 + side * 0.3) + ')' : 'rgba(18,12,8,' + (0.1 - side * 0.18) + ')'; g.lineWidth = side > 0 ? 1.1 : 0.9; g.stroke();
+    }
+    g.fillStyle = 'rgba(255,255,248,.35)'; g.beginPath(); g.arc(ax, ay, Math.max(0.8, R * 0.03), 0, TAU); g.fill(); // specular glint on the peak
+  }
   for (let q = 0; q < 10 + R * 0.6; q++) { const x = tcx + (rr() - 0.5) * R, y = tcy + (rr() - 0.5) * R; g.fillStyle = rr() < 0.5 ? 'rgba(20,14,8,.18)' : 'rgba(255,252,240,.18)'; g.fillRect(x, y, 0.8 + rr() * 1.6, 0.8 + rr() * 1.6); }
   for (let q = 0; q < 1 + R / 25; q++) { const x = tcx + (rr() - 0.5) * R * 0.6, y = tcy + (rr() - 0.5) * R * 0.6, s = 1.2 + rr() * R * 0.05; g.fillStyle = 'rgba(10,8,6,.3)'; g.beginPath(); g.arc(x, y, s, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,250,236,.3)'; g.beginPath(); g.arc(x + s * 0.35, y + s * 0.4, s * 0.7, 0.2, Math.PI * 0.9); g.fill(); } // weathering pits
   if (pal.deco === 'hive') for (let q = 0; q < 2 + R / 18; q++) { // lichen dabs
@@ -713,6 +825,18 @@ function bakeRock(rk, k) {
     g.beginPath(); g.moveTo(t[i * 2], t[i * 2 + 1]); g.lineTo(t[j * 2], t[j * 2 + 1]);
     if (d > 0) { g.strokeStyle = 'rgba(255,248,228,' + (0.25 + d * 0.5) + ')'; g.lineWidth = 1 + d * 0.6; } else { g.strokeStyle = 'rgba(20,14,10,' + (0.25 - d * 0.3) + ')'; g.lineWidth = 1.1; }
     g.stroke();
+  }
+  if (pal.deco !== 'ash') { // moss (hive) or rime (frost) creeping along the lit top rim and down the lit side edges
+    const mc = pal.deco === 'frost' ? [236, 246, 255] : bf.moss;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, ex = t[j * 2] - t[i * 2], ey = t[j * 2 + 1] - t[i * 2 + 1], el = Math.hypot(ex, ey) || 1, d = (ey / el) * LIGHT_X + (-ex / el) * LIGHT_Y;
+      if (d < 0.15) continue;
+      for (let q = 0; q < 3 + el * 0.25; q++) {
+        const u = rr(), x = t[i * 2] + ex * u + (ey / el) * rr() * 2.5, y = t[i * 2 + 1] + ey * u - (ex / el) * rr() * 2.5, sz = 0.8 + rr() * R * 0.04;
+        g.fillStyle = rgbS(mulC(mc, 0.6), 0.5 * d); g.beginPath(); g.arc(x + 0.5, y + 0.6, sz, 0, TAU); g.fill();
+        g.fillStyle = rgbS(mixC(mc, [255, 250, 210], 0.35), 0.75 * d); g.beginPath(); g.arc(x, y, sz * 0.7, 0, TAU); g.fill();
+      }
+    }
   }
   if (det && pal.deco === 'ash') { // the dark bed of the fissure (glow is live)
     g.beginPath(); polyLine(g, det, 0, 0); g.strokeStyle = 'rgba(16,8,4,.85)'; g.lineWidth = 3.4; g.stroke();
@@ -782,7 +906,9 @@ function litPath(g, cx, cy, rx, ry, c, lx, ly, u, gloss) {
     const sx = cx + lx * rx * 0.48, sy = cy + ly * ry * 0.48, sr = Math.min(rx, ry) * 0.62 * gloss;
     g.save(); g.translate(sx, sy); g.rotate(Math.atan2(ly, lx) + Math.PI / 2); g.scale(1, 0.4);
     const sg = g.createRadialGradient(0, 0, 0, 0, 0, sr); sg.addColorStop(0, 'rgba(255,252,236,.8)'); sg.addColorStop(0.5, 'rgba(255,248,220,.25)'); sg.addColorStop(1, 'rgba(255,248,220,0)');
-    g.fillStyle = sg; g.fillRect(-sr, -sr, sr * 2, sr * 2); g.restore();
+    g.fillStyle = sg; g.fillRect(-sr, -sr, sr * 2, sr * 2);
+    const hr = sr * 0.32; g.fillStyle = 'rgba(255,255,248,.85)'; g.beginPath(); g.ellipse(0, 0, hr, hr * 0.7, 0, 0, TAU); g.fill(); // sharp specular hot spot
+    g.restore();
   }
   g.restore();
   g.strokeStyle = 'rgba(28,10,2,.92)'; g.lineWidth = 1.3 * u; g.stroke();
@@ -790,6 +916,19 @@ function litPath(g, cx, cy, rx, ry, c, lx, ly, u, gloss) {
 function bPlate(g, x, y, rx, ry, c, L, u, gloss) { // ambient-occluded plate: a soft dark copy behind it first
   g.fillStyle = 'rgba(10,4,0,.32)'; bE(g, x - rx * 0.18 - L[0] * 1.6 * u, y - L[1] * 1.6 * u, rx * 1.05, ry * 1.04); g.fill();
   bE(g, x, y, rx, ry); litPath(g, x, y, rx, ry, c, L[0], L[1], u, gloss);
+  if (rx < ry * 1.3) { // segment banding: each overlapping plate darkens toward its rear edge and has a pale front lip, so a row reads as stripes
+    g.save(); bE(g, x, y, rx, ry); g.clip();
+    const sg = g.createLinearGradient(x - rx, 0, x + rx, 0); sg.addColorStop(0, 'rgba(26,10,2,.62)'); sg.addColorStop(0.38, 'rgba(26,10,2,0)'); sg.addColorStop(0.82, 'rgba(255,236,190,0)'); sg.addColorStop(1, 'rgba(255,236,190,' + (BUG_SPR.dk ? 0.08 : 0.3) + ')');
+    g.fillStyle = sg; g.fillRect(x - rx, y - ry, rx * 2, ry * 2); g.restore();
+  }
+}
+function bVent(g, x, y, rx, ry, rot, u) { // a breathing vent: a dark slit with a glowing green core (the live glow is added in drawAlien / the glow map)
+  g.save(); g.translate(x, y); g.rotate(rot || 0);
+  g.fillStyle = 'rgba(10,4,0,.7)'; bE(g, 0, 0, rx * 1.25, ry * 1.5); g.fill();
+  if (BUG_SPR.dk) { g.fillStyle = '#2a3018'; bE(g, 0, 0, rx, ry); g.fill(); g.restore(); return; }
+  const vg = g.createRadialGradient(0, 0, 0, 0, 0, Math.max(rx, ry)); vg.addColorStop(0, '#f4ffc0'); vg.addColorStop(0.4, '#8cf046'); vg.addColorStop(1, '#2a6a10');
+  g.fillStyle = vg; bE(g, 0, 0, rx, ry); g.fill();
+  g.strokeStyle = 'rgba(30,14,4,.8)'; g.lineWidth = 0.8 * u; g.stroke(); g.restore();
 }
 function bSpike(g, x, y, ang, len, w, c, L, u) { // small lit horn
   const ca = Math.cos(ang), sa = Math.sin(ang);
@@ -824,12 +963,14 @@ const BUG_ART = {
   skitter: { a: [-1.55, -0.78, 0.05, 0.78], f: [-0.32, -0.52, 1.08, 0.52], piv: -0.1,
     abd(g, C, L, u) { bE(g, -0.6, 0, 0.86, 0.6); litPath(g, -0.6, 0, 0.86, 0.6, C.c, L[0], L[1], u, 0);
       for (let k = 0; k < 3; k++) bPlate(g, -1.08 + k * 0.3, 0, 0.32, 0.42 + k * 0.07, C.p, L, u, 0.9);
-      for (let s = -1; s <= 1; s += 2) for (let k = 0; k < 3; k++) bSpike(g, -1.05 + k * 0.3, s * (0.4 + k * 0.06), s * 1.9, 0.16, 0.06, C.p, L, u); },
+      for (let s = -1; s <= 1; s += 2) for (let k = 0; k < 3; k++) bSpike(g, -1.05 + k * 0.3, s * (0.4 + k * 0.06), s * 1.9, 0.16, 0.06, C.p, L, u);
+      for (let s = -1; s <= 1; s += 2) bVent(g, -1.3, s * 0.22, 0.1, 0.05, s * 0.5, u); },
     front(g, C, L, u) { bPlate(g, 0.18, 0, 0.42, 0.4, C.p, L, u, 1); bPlate(g, 0.68, 0, 0.32, 0.3, C.h, L, u, 0.8); bEyes(g, 0.84, 0, 0.15, 0.07, u); } },
   hunter: { a: [-1.7, -0.62, 0.05, 0.62], f: [-0.3, -0.45, 1.12, 0.45], piv: -0.1,
     abd(g, C, L, u) { bE(g, -0.65, 0, 0.92, 0.45); litPath(g, -0.65, 0, 0.92, 0.45, C.c, L[0], L[1], u, 0);
       for (let k = 0; k < 4; k++) bPlate(g, -1.25 + k * 0.25, 0, 0.26, 0.3 + k * 0.04, C.p, L, u, 0.9);
-      for (let k = 0; k < 4; k++) bSpike(g, -1.15 + k * 0.25, 0, Math.PI, 0.3, 0.07, [230, 170, 110], L, u); },
+      for (let k = 0; k < 4; k++) bSpike(g, -1.15 + k * 0.25, 0, Math.PI, 0.3, 0.07, [230, 170, 110], L, u);
+      for (let s = -1; s <= 1; s += 2) bVent(g, -1.42, s * 0.17, 0.09, 0.04, s * 0.4, u); },
     front(g, C, L, u) { bPlate(g, 0.15, 0, 0.4, 0.3, C.p, L, u, 1);
       g.fillStyle = 'rgba(10,4,0,.3)'; bE(g, 0.6, 0, 0.36, 0.3); g.fill();
       g.beginPath(); g.moveTo(0.38, -0.26); g.quadraticCurveTo(0.86, -0.32, 1.05, 0); g.quadraticCurveTo(0.86, 0.32, 0.38, 0.26); g.closePath(); litPath(g, 0.68, 0, 0.36, 0.28, C.h, L[0], L[1], u, 0.8);
@@ -846,7 +987,7 @@ const BUG_ART = {
       g.fillStyle = '#1a0a02'; bE(g, 1.02, 0, 0.12, 0.15); g.fill(); g.fillStyle = '#ffb21e'; bE(g, 1.03, 0, 0.07, 0.09); g.fill(); bEyes(g, 0.8, 0, 0.18, 0.06, u); } },
   brute: { a: [-1.4, -0.98, 0.78, 0.98], f: [0.3, -0.6, 1.3, 0.6], piv: 0.45,
     abd(g, C, L, u) { bE(g, -0.22, 0, 1.02, 0.84); litPath(g, -0.22, 0, 1.02, 0.84, C.c, L[0], L[1], u, 0);
-      g.fillStyle = 'rgba(10,4,0,.35)'; bE(g, -1.0, 0, 0.34, 0.4); g.fill(); bE(g, -1.0, 0, 0.3, 0.36); litPath(g, -1.0, 0, 0.3, 0.36, [214, 104, 40], L[0], L[1], u, 1.2); // soft weak spot
+      g.fillStyle = 'rgba(10,4,0,.35)'; bE(g, -1.0, 0, 0.34, 0.4); g.fill(); bE(g, -1.0, 0, 0.3, 0.36); litPath(g, -1.0, 0, 0.3, 0.36, [110, 210, 60], L[0], L[1], u, 1.2); for (let s = -1; s <= 1; s += 2) bVent(g, -1.0, s * 0.13, 0.13, 0.045, 0, u); // soft weak spot with glowing vents
       for (let k = 0; k < 4; k++) { const x = -0.74 + k * 0.33, ry = 0.66 + (k === 1 || k === 2 ? 0.1 : 0); bPlate(g, x, 0, 0.27, ry, C.p, L, u, 0.9);
         for (let s = -1; s <= 1; s += 2) bSpike(g, x - 0.04, s * (ry - 0.12), s * 2.2, 0.26, 0.07, C.s, L, u);
         bSpike(g, x + 0.05, 0, Math.PI, 0.2, 0.06, C.s, L, u); } },
@@ -855,7 +996,7 @@ const BUG_ART = {
       bEyes(g, 1.02, 0, 0.15, 0.065, u); } },
   charger: { a: [-1.42, -0.95, 0.78, 0.95], f: [0.3, -0.96, 1.52, 0.96], piv: 0.45,
     abd(g, C, L, u) { bE(g, -0.25, 0, 1.06, 0.82); litPath(g, -0.25, 0, 1.06, 0.82, C.c, L[0], L[1], u, 0);
-      g.fillStyle = 'rgba(10,4,0,.35)'; bE(g, -1.02, 0, 0.32, 0.38); g.fill(); bE(g, -1.02, 0, 0.28, 0.34); litPath(g, -1.02, 0, 0.28, 0.34, [214, 104, 40], L[0], L[1], u, 1.2);
+      g.fillStyle = 'rgba(10,4,0,.35)'; bE(g, -1.02, 0, 0.32, 0.38); g.fill(); bE(g, -1.02, 0, 0.28, 0.34); litPath(g, -1.02, 0, 0.28, 0.34, [110, 210, 60], L[0], L[1], u, 1.2); for (let s = -1; s <= 1; s += 2) bVent(g, -1.02, s * 0.12, 0.12, 0.04, 0, u);
       for (let k = 0; k < 5; k++) { const x = -0.82 + k * 0.28, ry = 0.5 + k * 0.06; bPlate(g, x, 0, 0.24, ry, C.p, L, u, 0.9); bSpike(g, x + 0.04, 0, Math.PI, 0.16, 0.05, C.s, L, u); } },
     front(g, C, L, u) { bPlate(g, 0.8, 0, 0.36, 0.4, C.h, L, u, 0.8);
       g.fillStyle = 'rgba(10,4,0,.4)'; g.beginPath(); g.moveTo(0.48, -0.9); g.quadraticCurveTo(1.4, 0, 0.48, 0.9); g.quadraticCurveTo(0.98, 0, 0.48, -0.9); g.fill();
@@ -1012,7 +1153,7 @@ function drawAlien(a) {
     else { bE(ctx, -R * 0.66, 0, R * 0.7, R * 0.56); ctx.fill(); }
     ctx.globalCompositeOperation = go;
   }
-  if (a.d && a.d.rear) { const pu = 0.6 + 0.4 * Math.sin(G.t * 4 + a.leg); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,140,40,' + (0.18 + 0.32 * pu) + ')'; bE(ctx, -R * 1.0, 0, R * 0.26, R * 0.32); ctx.fill(); ctx.globalCompositeOperation = go; } // soft weak spot pulses
+  if (a.d && a.d.rear) { const pu = 0.6 + 0.4 * Math.sin(G.t * 4 + a.leg); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(130,255,80,' + (0.16 + 0.3 * pu) + ')'; bE(ctx, -R * 1.0, 0, R * 0.26, R * 0.32); ctx.fill(); ctx.globalCompositeOperation = go; } // soft weak spot pulses
   if (fl) { const si = BUG_SPR.sil[t + 'a']; ctx.globalAlpha = fl; ctx.drawImage(si, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R); ctx.globalAlpha = 1; }
   ctx.restore();
   const open = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(G.t * (a.aggro ? 11 : 4) + a.leg * 5)) + (a.state === 1 ? 0.25 : 0);
@@ -1299,6 +1440,26 @@ function drawLobs() {
     ctx.fillStyle = '#ffb21e'; ctx.beginPath(); ctx.arc(x + Math.sin(G.t * 20) * 3, y - h + 7, 2, 0, TAU); ctx.fill(); // drip
   }
 }
+/* the orbital laser: an additive beam built from multi-stop gradients across its width (red haze, orange body, white-hot core),
+   a flickering scorch pool where it touches down and a ring of heat shimmer */
+function drawOrbitalLaser(L) {
+  const go = ctx.globalCompositeOperation, ang = Math.atan2(-900, 260), len = Math.hypot(260, 900), fl = 1 + Math.sin(G.t * 47) * 0.08 + Math.sin(G.t * 29) * 0.05;
+  ctx.fillStyle = 'rgba(30,6,2,.4)'; ctx.beginPath(); ctx.arc(L.x, L.y, 34, 0, TAU); ctx.fill(); // scorched ground under it
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.save(); ctx.translate(L.x, L.y); ctx.rotate(ang);
+  for (const [w, a] of [[46 * fl, 0.35], [16 * fl, 0.9]]) {
+    const gr = ctx.createLinearGradient(0, -w, 0, w);
+    gr.addColorStop(0, 'rgba(255,40,20,0)'); gr.addColorStop(0.3, 'rgba(255,60,30,' + a * 0.35 + ')'); gr.addColorStop(0.44, 'rgba(255,150,80,' + a * 0.8 + ')'); gr.addColorStop(0.5, 'rgba(255,250,240,' + a + ')');
+    gr.addColorStop(0.56, 'rgba(255,150,80,' + a * 0.8 + ')'); gr.addColorStop(0.7, 'rgba(255,60,30,' + a * 0.35 + ')'); gr.addColorStop(1, 'rgba(255,40,20,0)');
+    ctx.fillStyle = gr; ctx.fillRect(-6, -w, len, w * 2);
+  }
+  ctx.restore();
+  const pr = 70 * fl, pg = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, pr); // impact pool
+  pg.addColorStop(0, 'rgba(255,255,245,1)'); pg.addColorStop(0.18, 'rgba(255,220,170,.9)'); pg.addColorStop(0.4, 'rgba(255,110,50,.55)'); pg.addColorStop(0.7, 'rgba(220,40,20,.18)'); pg.addColorStop(1, 'rgba(200,30,10,0)');
+  ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(L.x, L.y, pr, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,160,90,' + (0.25 + 0.15 * Math.sin(G.t * 20)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(L.x, L.y, 52 + ((G.t * 60) % 24), 0, TAU); ctx.stroke(); // heat shimmer ring
+  ctx.globalCompositeOperation = go;
+}
 function drawAreaOver(vis) { // drawn over the aliens
   for (const s of G.shields) {
     if (!vis(s.x, s.y, s.r)) continue;
@@ -1310,13 +1471,7 @@ function drawAreaOver(vis) { // drawn over the aliens
     ctx.fillStyle = 'rgba(255,255,255,' + 0.12 * blink + ')'; ctx.beginPath(); ctx.ellipse(s.x - s.r * 0.35, s.y - s.r * 0.4, s.r * 0.35, s.r * 0.15, -0.6, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(200,245,255,' + 0.8 * blink + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(s.x, s.y, s.r + 5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(s.life / s.max, 0, 1)); ctx.stroke(); // time left
   }
-  for (const L of G.lasers) {
-    ctx.strokeStyle = 'rgba(255,70,50,.3)'; ctx.lineWidth = 16; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(L.x + 260, L.y - 900); ctx.lineTo(L.x, L.y); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,220,210,.9)'; ctx.lineWidth = 4; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,60,40,.35)'; ctx.beginPath(); ctx.arc(L.x, L.y, 40 + Math.sin(G.t * 30) * 4, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(L.x, L.y, 14, 0, TAU); ctx.fill();
-  }
+  for (const L of G.lasers) drawOrbitalLaser(L);
   for (const b of G.beams) {
     const f = b.t / b.max;
     ctx.fillStyle = 'rgba(200,240,255,' + (1 - f) * 0.8 + ')'; ctx.fillRect(b.x - b.w * (1 - f) / 2, b.y - 900, b.w * (1 - f), 900);

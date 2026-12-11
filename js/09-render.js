@@ -452,6 +452,17 @@ function drawSmokes(vis) {
     }
   }
 }
+/* cape spring: the hem lags behind the body's turn and swings away from the way you move. Returns { o: bend (rad, in the
+   soldier's frame), str: stretch 0..1 }. Pure per-frame state on the player, advanced by the real frame time. */
+function soldierCape(p, ra, sp) {
+  const dt = clamp(G.t - (p.capeT == null ? G.t : p.capeT), 0, 0.05); p.capeT = G.t;
+  if (p.capeO == null) { p.capeO = 0; p.capeV = 0; p.capeA = ra; }
+  let tgt = 0; const mv = Math.hypot(p.vx, p.vy);
+  if (mv > 20) { const back = Math.atan2(-p.vy, -p.vx), d = Math.atan2(Math.sin(back - (ra + Math.PI)), Math.cos(back - (ra + Math.PI))); tgt = clamp(d, -1.1, 1.1) * Math.min(1, mv / 160); }
+  const turn = Math.atan2(Math.sin(ra - p.capeA), Math.cos(ra - p.capeA)); p.capeA = ra; // turning flicks the hem the other way
+  p.capeV += (-turn * 22) + ((tgt - p.capeO) * 60 - p.capeV * 9) * dt; p.capeO = clamp(p.capeO + p.capeV * dt, -1.3, 1.3);
+  return { o: p.capeO, str: Math.min(1, sp) };
+}
 function drawPlayer(p) {
   if (p.dropT > 0) { // drop pod (mission start and reinforcements: a blue beam marks the spot first)
     if (p.reinforce) drawBeam(p.x, p.y, '90,170,255', 1);
@@ -488,16 +499,22 @@ function drawPlayer(p) {
   for (let s = -1; s <= 1; s += 2) { const by = s * 7, bxx = s < 0 ? -1 + st : -1 - st * (limp ? 0.45 : 1);
     ctx.fillStyle = '#16191d'; ctx.beginPath(); ctx.ellipse(bxx, by, 5.8, 3.6, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(160,170,180,.35)'; ctx.beginPath(); ctx.ellipse(bxx + 2.4, by + ly * 1.2, 2.2, 1.6, 0, 0, TAU); ctx.fill(); }
-  // cape: dark navy, shaded along its length, with folds, a yellow border and our own chevron emblem; flutters more when moving fast
-  const fl = Math.sin(G.t * 9 + p.walk) * (2 + sp * 3 + (p.diveT > 0 ? 4 : 0)), fl2 = Math.sin(G.t * 9 + p.walk - 1.3) * (1.5 + sp * 2.5), len = 21 + sp * 6;
-  { const cg = ctx.createLinearGradient(-5, 0, -len - 2, 0); cg.addColorStop(0, '#2c3650'); cg.addColorStop(0.5, '#1c2233'); cg.addColorStop(1, '#0e1119'); ctx.fillStyle = cg; }
-  ctx.beginPath(); ctx.moveTo(-5, -11); ctx.quadraticCurveTo(-len * 0.6, -13 + fl, -len, -9 + fl * 1.5); ctx.quadraticCurveTo(-len - 3, fl2, -len - 2, 9 - fl); ctx.quadraticCurveTo(-len * 0.6, 13 - fl, -5, 11); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 1.4; ctx.beginPath(); // folds
-  ctx.moveTo(-8, -5); ctx.quadraticCurveTo(-len * 0.6, -6 + fl * 0.6, -len + 1, -5 + fl * 1.1); ctx.moveTo(-8, 5); ctx.quadraticCurveTo(-len * 0.6, 6 - fl * 0.4, -len + 1, 5 - fl * 0.7); ctx.stroke();
-  ctx.strokeStyle = 'rgba(140,165,220,.22)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-9, -3.5); ctx.quadraticCurveTo(-len * 0.6, -4.5 + fl * 0.6, -len + 2, -3.5 + fl * 1.1); ctx.stroke(); // fold sheen
-  { const ex = -len * 0.55, ey = fl * 0.4; ctx.fillStyle = '#f2c230'; // emblem: three stacked chevrons
-    for (let k = 0; k < 3; k++) { const o = ex + k * 2.6; ctx.beginPath(); ctx.moveTo(o + 2, ey); ctx.lineTo(o - 1, ey - 3.2 + k * 0.6); ctx.lineTo(o, ey); ctx.lineTo(o - 1, ey + 3.2 - k * 0.6); ctx.closePath(); ctx.fill(); } }
+  // cape: charcoal cloth on a spring that trails behind the way you move (it swings out when you strafe or turn), shaded along
+  // its length with folds, a yellow border and our own chevron emblem; flutters more when moving fast
+  const cp = soldierCape(p, ra, sp), fl = Math.sin(G.t * 9 + p.walk) * (1.5 + sp * 2.5 + (p.diveT > 0 ? 4 : 0)), fl2 = Math.sin(G.t * 9 + p.walk - 1.3) * (1.2 + sp * 2), len = 21 + sp * 7 + cp.str * 3;
+  { const bend = cp.o, cr = (x, y, f) => { const a = bend * f, c = Math.cos(a), sn = Math.sin(a), dx = x + 5; return [-5 + dx * c - y * sn, dx * sn + y * c]; }; // rotate around the shoulders, more toward the hem
+    const A = cr(-5, -11, 0), B = cr(-len * 0.6, -13 + fl, 0.55), C = cr(-len, -9 + fl * 1.5, 1), D = cr(-len - 3, fl2, 1), E = cr(-len - 2, 9 - fl, 1), F = cr(-len * 0.6, 13 - fl, 0.55), H = cr(-5, 11, 0);
+    const cg = ctx.createLinearGradient(-5, 0, C[0], C[1]); cg.addColorStop(0, '#3a3d44'); cg.addColorStop(0.45, '#24272d'); cg.addColorStop(1, '#101216'); ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.quadraticCurveTo(B[0], B[1], C[0], C[1]); ctx.quadraticCurveTo(D[0], D[1], E[0], E[1]); ctx.quadraticCurveTo(F[0], F[1], H[0], H[1]); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.save(); ctx.clip();
+    const f1 = cr(-8, -5, 0), f2 = cr(-len * 0.6, -6 + fl * 0.6, 0.55), f3 = cr(-len + 1, -5 + fl * 1.1, 1), g1 = cr(-8, 5, 0), g2 = cr(-len * 0.6, 6 - fl * 0.4, 0.55), g3 = cr(-len + 1, 5 - fl * 0.7, 1);
+    ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(f1[0], f1[1]); ctx.quadraticCurveTo(f2[0], f2[1], f3[0], f3[1]); ctx.moveTo(g1[0], g1[1]); ctx.quadraticCurveTo(g2[0], g2[1], g3[0], g3[1]); ctx.stroke(); // folds
+    ctx.strokeStyle = 'rgba(200,205,220,' + (0.14 + lx * -0.06) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f1[0] - 1, f1[1] + 1.5); ctx.quadraticCurveTo(f2[0] - 1, f2[1] + 1.5, f3[0] + 1, f3[1] + 1.5); ctx.stroke(); // fold sheen
+    ctx.restore();
+    const em = cr(-len * 0.55, fl * 0.4, 0.55); ctx.save(); ctx.translate(em[0], em[1]); ctx.rotate(bend * 0.55); ctx.fillStyle = '#f2c230'; // emblem: three stacked chevrons
+    for (let k = 0; k < 3; k++) { const o = k * 2.6; ctx.beginPath(); ctx.moveTo(o + 2, 0); ctx.lineTo(o - 1, -3.2 + k * 0.6); ctx.lineTo(o, 0); ctx.lineTo(o - 1, 3.2 - k * 0.6); ctx.closePath(); ctx.fill(); }
+    ctx.restore(); }
   // backpack with a swaying antenna whip (a bigger, coloured one when a stratagem backpack is equipped)
   if (p.pack) { const pc = { jump: '#5a6470', dog: '#3a5a7a', supplypack: '#4c6a4e', shieldpack: '#2e5f86' }[p.pack.id]; ctx.fillStyle = pc; ctx.beginPath(); ctx.rect(-17, -9, 12, 18); ctx.fill(); soldierLit(-11, 0, 6, 9, lx, ly, 0.35); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.strokeRect(-17, -9, 12, 18);
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-16, -3.5, 10, 1); ctx.fillRect(-16, 2.5, 10, 1);
@@ -505,9 +522,14 @@ function drawPlayer(p) {
       if (jh > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; for (const yy of [-6, 6]) { const fl2 = 10 + Math.random() * 7; const g2 = ctx.createLinearGradient(-20, 0, -20 - fl2, 0); g2.addColorStop(0, 'rgba(255,230,160,.95)'); g2.addColorStop(0.4, 'rgba(255,150,60,.7)'); g2.addColorStop(1, 'rgba(255,90,30,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(-20, yy - 2.5); ctx.lineTo(-20 - fl2, yy); ctx.lineTo(-20, yy + 2.5); ctx.closePath(); ctx.fill(); } ctx.globalCompositeOperation = go; } }
     if (p.pack.id === 'supplypack') { ctx.fillStyle = '#7dff8a'; ctx.fillRect(-12, -4, 2, 8); ctx.fillRect(-15, -1, 8, 2); }
     if (p.pack.id === 'shieldpack') { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(-14, -2, 6, 4); ctx.fillStyle = 'rgba(160,235,255,' + (0.3 + 0.3 * Math.sin(G.t * 5)) + ')'; ctx.fillRect(-15, -3, 8, 6); } }
-  ctx.fillStyle = '#2c3036'; ctx.beginPath(); ctx.rect(-13, -7, 8, 14); ctx.fill(); soldierLit(-9, 0, 4, 7, lx, ly, 0.3); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.strokeRect(-13, -7, 8, 14);
-  ctx.fillStyle = '#1a1d22'; ctx.fillRect(-12.5, -6.5, 7, 2); ctx.fillRect(-12.5, 4.5, 7, 2); // radio pouches
-  ctx.fillStyle = '#f2c230'; ctx.fillRect(-12, -1, 2, 2);
+  { // segmented field pack: three ribbed cells, lit tops, a yellow ID tab and side pouches
+    ctx.fillStyle = '#16181c'; ctx.beginPath(); ctx.roundRect(-14, -8, 10, 16, 2); ctx.fill();
+    for (let k = 0; k < 3; k++) { const y0 = -7.2 + k * 4.9; ctx.fillStyle = k === 1 ? '#3a3e45' : '#30343a'; ctx.beginPath(); ctx.roundRect(-13.4, y0, 8.8, 4.2, 1.2); ctx.fill();
+      ctx.fillStyle = 'rgba(220,226,235,' + (0.1 + Math.max(0, -lx) * 0.12) + ')'; ctx.fillRect(-13, y0 + 0.3, 8, 0.8); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-13, y0 + 3.4, 8, 0.7); }
+    soldierLit(-9, 0, 5, 8, lx, ly, 0.3); ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(-14, -8, 10, 16, 2); ctx.stroke();
+    ctx.fillStyle = '#1e2126'; ctx.fillRect(-12.5, -10, 6, 2.4); ctx.fillRect(-12.5, 7.6, 6, 2.4); // side pouches
+  }
+  ctx.fillStyle = '#f2c230'; ctx.fillRect(-12.6, -1.2, 2.4, 2.4);
   ctx.fillStyle = Math.sin(G.t * 3) > 0.6 ? '#7dff5a' : '#2a5a1a'; ctx.fillRect(-7.5, -5.5, 1.4, 1.4); // radio blink
   { const sw = Math.sin(p.walk * 4) * 3 - p.vx * 0.01; ctx.strokeStyle = '#15171a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-12, -6); ctx.quadraticCurveTo(-18, -10 + sw, -26 + sw, -15); ctx.stroke(); }
   // weapon
@@ -539,13 +561,13 @@ function drawPlayer(p) {
     ctx.globalCompositeOperation = go;
   }
   // arms: sleeves with lit gloves
-  ctx.fillStyle = '#cfc6a6'; ctx.beginPath(); ctx.ellipse(10, 5.5, 4, 3, 0, 0, TAU); ctx.ellipse(4, -6, 4, 3.2, 0.6, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#4a4f57'; ctx.beginPath(); ctx.ellipse(10, 5.5, 4, 3, 0, 0, TAU); ctx.ellipse(4, -6, 4, 3.2, 0.6, 0, TAU); ctx.fill();
   if (side) { // both arms out to the pistol
-    ctx.strokeStyle = '#cfc6a6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(bx + 1, 4); ctx.moveTo(10, 5.5); ctx.lineTo(bx, 6.5); ctx.stroke();
+    ctx.strokeStyle = '#4a4f57'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(bx + 1, 4); ctx.moveTo(10, 5.5); ctx.lineTo(bx, 6.5); ctx.stroke();
     ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(5, -4); ctx.lineTo(bx, 5.5); ctx.stroke();
     ctx.fillStyle = '#2a2d30'; ctx.beginPath(); ctx.arc(bx + 1.5, 5.2, 2.2, 0, TAU); ctx.arc(bx + 0.5, 7.4, 2, 0, TAU); ctx.fill();
   } else {
-  ctx.strokeStyle = '#cfc6a6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(16, 4); ctx.stroke();
+  ctx.strokeStyle = '#4a4f57'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(16, 4); ctx.stroke(); ctx.strokeStyle = 'rgba(230,235,245,.16)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(4, -7.5); ctx.lineTo(16, 2.6); ctx.stroke();
   ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(5, -4); ctx.lineTo(15, 5.5); ctx.stroke();
   ctx.fillStyle = '#2a2d30'; ctx.beginPath(); ctx.arc(16, 4.5, 2.2, 0, TAU); ctx.arc(11.5, 6.5, 2, 0, TAU); ctx.fill();
   }
@@ -553,29 +575,31 @@ function drawPlayer(p) {
   // torso: shaded bone armour, black webbing with pouches, yellow-trimmed pauldrons (sways with the stride)
   ctx.rotate(Math.sin(p.walk * 6) * 0.05 * wk);
   const AR = armour(), awt = AR.wt, trx = awt === 'light' ? 9 : awt === 'heavy' ? 11 : 10, try_ = awt === 'light' ? 11.5 : awt === 'heavy' ? 13.5 : 12.5; // armour set: slimmer or bulkier torso
-  ctx.fillStyle = awt === 'heavy' ? '#c2b896' : '#cdc3a2'; ctx.beginPath(); ctx.ellipse(0, 0, trx, try_, 0, 0, TAU); ctx.fill(); soldierLit(0, 0, trx, try_, lx, ly, 0.55);
-  ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, trx, try_, 0, 0, TAU); ctx.stroke();
-  if (awt === 'heavy') { ctx.fillStyle = '#9d9478'; ctx.beginPath(); ctx.ellipse(3, 0, 5.5, 9.5, 0, -1.4, 1.4); ctx.closePath(); ctx.fill(); ctx.strokeStyle = AR.col; ctx.lineWidth = 1; ctx.stroke(); } // heavy chest plate
-  ctx.strokeStyle = 'rgba(90,80,60,.6)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(-1, 0, 7, 9.5, 0, -1.2, 1.2); ctx.stroke(); // chest plate seam
+  ctx.fillStyle = awt === 'heavy' ? '#3a3e45' : '#43474f'; ctx.beginPath(); ctx.ellipse(0, 0, trx, try_, 0, 0, TAU); ctx.fill(); soldierLit(0, 0, trx, try_, lx, ly, 0.75);
+  ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, trx, try_, 0, 0, TAU); ctx.stroke();
+  if (awt === 'heavy') { ctx.fillStyle = '#30343a'; ctx.beginPath(); ctx.ellipse(3, 0, 5.5, 9.5, 0, -1.4, 1.4); ctx.closePath(); ctx.fill(); ctx.strokeStyle = AR.col; ctx.lineWidth = 1; ctx.stroke(); } // heavy chest plate
+  ctx.strokeStyle = 'rgba(210,215,225,.22)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(-1, 0, 7, 9.5, 0, -1.2, 1.2); ctx.stroke(); // chest plate seam
+  ctx.strokeStyle = AR.col; ctx.globalAlpha = 0.85; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(0, 0, trx - 1.2, try_ - 1.2, 0, -0.55, 0.55); ctx.stroke(); ctx.globalAlpha = 1; // yellow collar trim
   ctx.strokeStyle = '#1c1e22'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-7, -9); ctx.lineTo(6, 8); ctx.moveTo(-7, 9); ctx.lineTo(6, -8); ctx.stroke();
   ctx.fillStyle = '#1c1e22'; ctx.fillRect(-3, -12, 3, 24);
   ctx.fillStyle = '#3a3e36'; ctx.fillRect(3, -4.5, 3, 3); ctx.fillRect(3, 1.5, 3, 3); // chest pouches
   { const pw = awt === 'light' ? 3.8 : awt === 'heavy' ? 6.2 : 5.2, ph = awt === 'light' ? 2.6 : awt === 'heavy' ? 4.3 : 3.5, py = awt === 'light' ? 9.5 : awt === 'heavy' ? 11.8 : 10.5; // pauldrons sized by weight, trimmed in the set colour
     for (let s = -1; s <= 1; s += 2) {
-      if (awt === 'heavy') { ctx.fillStyle = '#7d765f'; ctx.beginPath(); ctx.ellipse(-4, s * (py + 0.8), pw * 0.8, ph * 0.85, -s * 0.35, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.stroke(); } // a second plate layered behind
-      ctx.fillStyle = '#d9d0b2'; ctx.beginPath(); ctx.ellipse(1, s * py, pw, ph, -s * 0.2, 0, TAU); ctx.fill(); soldierLit(1, s * py, pw, ph, lx, ly, 0.6);
+      if (awt === 'heavy') { ctx.fillStyle = '#25282d'; ctx.beginPath(); ctx.ellipse(-4, s * (py + 0.8), pw * 0.8, ph * 0.85, -s * 0.35, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.stroke(); } // a second plate layered behind
+      ctx.fillStyle = '#353940'; ctx.beginPath(); ctx.ellipse(1, s * py, pw, ph, -s * 0.2, 0, TAU); ctx.fill(); soldierLit(1, s * py, pw, ph, lx, ly, 0.9);
       ctx.strokeStyle = AR.col; ctx.lineWidth = awt === 'heavy' ? 1.6 : 1.2; ctx.beginPath(); ctx.ellipse(1, s * py, pw, ph, -s * 0.2, 0, TAU); ctx.stroke();
       if (awt === 'heavy') { ctx.strokeStyle = 'rgba(60,52,36,.6)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(1, s * py, pw * 0.62, ph * 0.55, -s * 0.2, 0, TAU); ctx.stroke(); } } } // raised inner plate
   if (p.inj && (p.inj.arm || p.inj.leg)) { ctx.fillStyle = '#c42a1e'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.8; // red field dressings: on the left shoulder for an arm, the right hip for a leg
     if (p.inj.arm) { ctx.beginPath(); ctx.rect(-0.6, -14.2, 2.6, 7.4); ctx.fill(); ctx.stroke(); }
     if (p.inj.leg) { ctx.beginPath(); ctx.ellipse(-7.5, 9.5, 2.8, 2.2, 0.5, 0, TAU); ctx.fill(); ctx.stroke(); } }
   // angular helmet with a black T-visor and a glint that sweeps across it (blue glow stays in the glow map)
-  ctx.fillStyle = '#d4cbad'; ctx.beginPath();
+  ctx.fillStyle = '#3c4048'; ctx.beginPath();
   for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + Math.PI / 6, rr = k === 0 || k === 5 ? 7.8 : 7; if (k) ctx.lineTo(1 + Math.cos(a) * rr, Math.sin(a) * rr); else ctx.moveTo(1 + Math.cos(a) * rr, Math.sin(a) * rr); }
-  ctx.closePath(); ctx.fill(); soldierLit(1, 0, 7.5, 7.5, lx, ly, 0.7); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.strokeStyle = AR.id === DEFAULT_ARMOUR ? 'rgba(120,110,90,.7)' : AR.col; ctx.lineWidth = AR.id === DEFAULT_ARMOUR ? 0.9 : 1.6; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(3, 0); ctx.stroke(); // crest ridge (set colour)
+  ctx.closePath(); ctx.fill(); soldierLit(1, 0, 7.5, 7.5, lx, ly, 1); ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = AR.id === DEFAULT_ARMOUR ? 'rgba(242,194,48,.75)' : AR.col; ctx.lineWidth = AR.id === DEFAULT_ARMOUR ? 0.9 : 1.6; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(3, 0); ctx.stroke(); // crest ridge (set colour)
   ctx.fillStyle = '#0b0d10'; ctx.fillRect(4.2, -4.6, 2.4, 9.2); ctx.fillRect(5.5, -1.1, 3.4, 2.2);
-  ctx.fillStyle = '#6ff0ff'; ctx.fillRect(5, -3.6, 0.9, 7.2);
+  ctx.fillStyle = '#6ff0ff'; ctx.fillRect(5, -3.6, 1.2, 7.2); ctx.fillRect(6, -0.6, 2.4, 1.2);
+  { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(90,230,255,.35)'; ctx.beginPath(); ctx.ellipse(6, 0, 3.4, 5.6, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go; } // visor glow
   { const gt = (G.t * 0.45 + p.walk * 0.05) % 1.6; if (gt < 0.5) { ctx.fillStyle = 'rgba(255,255,255,' + Math.sin(gt / 0.5 * Math.PI) * 0.95 + ')'; ctx.fillRect(4.6, -4 + gt / 0.5 * 7, 1.6, 1.2); } } // visor glint
   { const cr = carrying(); if (cr === G.world.blackbox) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } else if (cr && cr.shell) drawShellHeld(); else if (cr) drawCell(-14, 0, 0.8); } // carrying the black box or a power cell
   if (CM.ready) { // holding the beacon

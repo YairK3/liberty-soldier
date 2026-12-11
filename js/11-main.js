@@ -153,6 +153,7 @@ function frame(now) {
   { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35, play ? musicMood() : G.state === 'pause' || G.state === 'over' ? { live: false } : null); }
   if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
   autoQuality(rawDt, dt, performance.now() - fT0);
+  { const low = !fxOn() || QUALITY < 1; if (low !== AQ.glassOff) { AQ.glassOff = low; document.body.classList.toggle('fx-low', low); } } // frosted-glass HUD blur off with the lighting or at reduced resolution
 }
 
 /* ---------- boot ---------- */

@@ -139,7 +139,7 @@ function empFire(p, e, dt, trig) {
       if (nb) nb.pen = d.pen;
       G.shots++; e.rec = 1;
       muzzleFx(mx, my, e.gun, false); addLight(mx, my, 230, '255,200,120', 0.06, 1.3);
-      { const ea = e.gun + Math.PI / 2 + rand(-0.3, 0.3); part(e.x + ca * 4, e.y + sa * 4, Math.cos(ea) * rand(90, 150), Math.sin(ea) * rand(90, 150), 0.7, 2, '#c9a14a', 0.86); }
+      { const ea = e.gun + Math.PI / 2 + rand(-0.3, 0.3); brass(e.x + ca * 4, e.y + sa * 4, ea, 2.8); }
       G.shake = Math.max(G.shake, 1.8); G.kick.x -= ca * 1.3; G.kick.y -= sa * 1.3; G.bloom = Math.min(10, G.bloom + 1.2);
       AU.play(d.sound); G.noise = Math.max(G.noise || 0, 450 * (hasModule('scramblers', 3) ? 0.7 : 1));
     }
