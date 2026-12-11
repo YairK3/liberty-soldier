@@ -160,7 +160,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   if (!p.dead && p.dropT <= 0 && !(G.shuttle && G.shuttle.state === 'leave')) {
     L(p.x, p.y, 430, '150,140,130', 0.35);
     L(p.x, p.y, 210, '255,225,190', 0.6);
-    lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.95;
+    lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.95 * (typeof DN !== 'undefined' ? 0.4 + 0.6 * DN.dark : 1); // the torch barely matters in daylight
     const AL = attLight(); lg.drawImage(FX.cone, 0, -260, 560 * AL, 520); if (AL > 1) { lg.globalAlpha = 0.45; lg.drawImage(FX.cone, 0, -180, 620 * AL, 360); } lg.restore(); // rail light (04g)
     castShadows(lg, w, p.x, p.y, 520 * AL, 0.75, amb, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62)); // rocks block the flashlight
     { // volumetric beam: dust in the air catches the light, stronger at night and in fog; rocks cut it off (a shadow wedge is erased
@@ -184,7 +184,9 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
-  for (const cr of w.cracks) {
+  const PGR = paintGround(w);
+  if (PGR) { for (const cr of w.cracks) if (vis(cr.x, cr.y, cr.r + 200)) for (const q of lavaPatches(cr)) L(q.x, q.y, q.s * 0.9, PGR.b === 'frost' ? '90,190,255' : '255,130,50', 0.42 + 0.08 * Math.sin(t * 1.7 + q.ph)); paintGlow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  for (const cr of (PGR ? [] : w.cracks)) {
     if (!vis(cr.x, cr.y, cr.r + 60)) continue;
     const pulse = 0.8 + 0.2 * Math.sin(t * 2 + cr.ph);
     const J = crackJag(cr), path = (g) => { g.beginPath(); for (const l of J) { g.moveTo(l[0], l[1]); for (let k = 2; k < l.length; k += 2) g.lineTo(l[k], l[k + 1]); } };
@@ -240,6 +242,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (a.d.coda) { if (vis(a.x, a.y, 80)) codaLight(a, L, E); continue; }
     if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40)) continue;
     const hx = a.x + Math.cos(a.ang) * a.r * 1.1, hy = a.y + Math.sin(a.ang) * a.r * 1.1;
+    if (PGR && PB.bugs[a.type] && pimg('bug-' + a.type)) { if (a.type === 'spitter') L(a.x, a.y, 70, '255,170,40', 0.25); if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
     E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', a.stalk && !stalkerSeen(a) ? 0.25 : 0.75); // a cloaked Stalker only shows faint eyes
     if (a.type === 'spitter') { L(a.x, a.y, 70, '255,170,40', 0.35); E(a.x - Math.cos(a.ang) * a.r * 0.8, a.y - Math.sin(a.ang) * a.r * 0.8, 26, '255,178,30', 0.55); }
     if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5);
