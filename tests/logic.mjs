@@ -1092,6 +1092,52 @@ try {
     check(r.kill && r.poolReset && r.hud, 'only primary bullet kills level the weapon; pooled bullets reset the flag; the HUD shows the glyphs');
     check(r.panel && r.click && r.clear && r.lockClick && r.lockFit, 'the customise panel lists every slot and stat and fits, clears and refuses attachments');
   }
+
+  console.log('Stealth: cones, sneaking, takedowns');
+  {
+    const r = await page.evaluate(() => {
+      const o = {};
+      SAVE.difficulty = 1; window.__faction = 'bugs'; startMission(3); G.state = 'play'; G.tut = null; G.intro = 0;
+      const p = G.player; p.dropT = 0; p.dead = false; p.vx = p.vy = 0;
+      const clear = (x, y) => !rockHit(x, y, 30);
+      let ox = 0; for (let k = 0; k < 40 && !(clear(p.x + 120, p.y) && clear(p.x + 60, p.y) && clear(p.x, p.y)); k++) { p.x += 80; ox++; }
+      G.aliens.length = 0;
+      // cones: the same bug, 120 away, facing toward vs away from the soldier
+      o.front = coneMul({ d: {}, ang: Math.PI }, -120, 0); o.back = coneMul({ d: {}, ang: 0 }, -120, 0); o.fly = coneMul({ d: { fly: 1 }, ang: 0 }, -120, 0);
+      const run = (ang, n) => { G.aliens.length = 0; const a = spawnAlien('skitter', p.x + 80, p.y, false, true); a.emerge = 0; a.ang = ang; a.wx = a.x; a.wy = a.y; a.wanderT = 99; a.lookT = 99;
+        for (let i = 0; i < n; i++) { buildAlienGrid(); a.ang = ang; a.lookA = null; updateAliens(1 / 60); } return a; };
+      const seenFront = run(Math.PI, 90), seenBack = run(0, 90);
+      o.frontSus = seenFront.aggro || seenFront.sus > 0.5; o.backSus = !seenBack.aggro && seenBack.sus === 0;
+      // sneaking: slower and seen closer than walking
+      keys.KeyD = true; keys.AltLeft = true; for (let i = 0; i < 30; i++) updatePlayer(1 / 60);
+      o.sneak = p.sneak && !p.sprint; const vS = Math.hypot(p.vx, p.vy); const sS = sightRange();
+      keys.AltLeft = false; for (let i = 0; i < 30; i++) updatePlayer(1 / 60);
+      const vW = Math.hypot(p.vx, p.vy), sW = sightRange(); keys.KeyD = false;
+      o.slower = vS < vW * 0.7; o.closer = sS < sW;
+      // takedown: an unaware spewer dies to one knife swing, silently; an aware one doesn't
+      SAVE.melee = 'knife'; p.vx = p.vy = 0;
+      G.aliens.length = 0; const s1 = spawnAlien('spewer', p.x + 30, p.y, false, true); s1.emerge = 0; s1.sus = 0; p.ang = 0; p.meleeT = 0; buildAlienGrid();
+      o.prompt = takedownTarget() === s1;
+      meleeAttack(); o.td = s1.hp <= 0;
+      G.aliens.length = 0; const s2 = spawnAlien('spewer', p.x + 30, p.y, true, true); s2.emerge = 0; p.meleeT = 0; buildAlienGrid();
+      meleeAttack(); o.noTd = s2.hp > 0;
+      // a brute is only backstabbed: hurt and dazed, not killed
+      G.aliens.length = 0; const b = spawnAlien('brute', p.x + 40, p.y, false, true); b.emerge = 0; b.sus = 0; p.meleeT = 0; buildAlienGrid();
+      meleeAttack(); o.brute = b.hp > 0 && b.hp < b.d.hp * G.diff.hp && b.stun > 1;
+      // ambush: a shot on an unaware bug hits harder than on an aware one
+      G.aliens.length = 0; const u = spawnAlien('spitter', p.x + 300, p.y, false, true), w = spawnAlien('spitter', p.x + 300, p.y + 80, true, true);
+      const hu = u.hp, hw = w.hp; damageAlien(u, 20, 1, 0, false, 1); damageAlien(w, 20, 1, 0, false, 1);
+      o.ambush = (hu - u.hp) > (hw - w.hp) * 1.4;
+      G.aliens.length = 0; window.__faction = undefined; startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.front === 1 && r.back < 0.3 && r.fly === 1, 'bugs see full range ahead, a quarter behind; flyers see all round');
+    check(r.frontSus && r.backSus, 'a bug facing you notices you; the same bug facing away does not');
+    check(r.sneak && r.slower && r.closer, 'Alt sneaks: slower, and bugs see you closer than walking');
+    check(r.prompt && r.td && r.noTd, 'melee on an unaware bug is a silent takedown (with a prompt); an aware bug just takes a hit');
+    check(r.brute, 'heavies are backstabbed (hurt and dazed), not killed outright');
+    check(r.ambush, 'shots on a bug that has not noticed you do more damage');
+  }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
   console.log('  FAIL crashed: ' + (e && e.stack || e));

@@ -86,7 +86,7 @@ function clearKeys() {
   mouse.down = false; mouse.rdown = false;
   if (input.onClear) input.onClear();
 }
-const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
+const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight']); // Alt = sneak: keep the browser menu bar from taking it
 addEventListener('keydown', e => {
   if (e.metaKey) { clearKeys(); return; }
   if (input.active && (GAME_KEYS.has(e.code) || (e.ctrlKey && /^Key[A-Z]$/.test(e.code)))) e.preventDefault(); // Ctrl is the dive key: Ctrl+S/D/A/F mid-fight must not open browser dialogs

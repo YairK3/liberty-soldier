@@ -1,6 +1,11 @@
 # Changelog
 
 ## 2026-12-11
+- Stealth is a real option now. Bugs and machines see far ahead but only a little to the sides and very little behind, so you can creep up from behind. Idle ones look around now and then, and a suspicious one turns toward you.
+- Hold Alt to sneak: slower, quieter footsteps, and you're seen from closer. While sneaking or lying prone, nearby unaware enemies show their vision cones (a bright wedge where they look). Sprinting close by makes them suspicious even without seeing you.
+- Silent takedowns: press V on an enemy that hasn't noticed you. Small and medium ones die without a sound; big ones (Brutes, Chargers, Assessors) take a deep backstab and a long daze. A V prompt marks who you'd take down, and enemies close by that see the body get suspicious.
+- Shots on an enemy that hasn't noticed you do 50% more damage.
+- A detection meter at the bottom of the screen shows how visible you are (in metres) and whether you're unseen, suspected, hunted or spotted. Yellow ? arrows at the screen edge point to suspicious enemies off screen, and a message tells you when hunters lose your trail.
 - The edge of the mission area no longer shows as a hard dark stripe across the screen. The ground now darkens smoothly toward the edge and past it, and a faint marching amber line marks the boundary itself.
 - Bugs and machines hunting you inside fog, a storm gust or the dark now show a pair of glowing eyes (orange for bugs, red for the Tithe), so a threat is never invisible. Up close, where you can already see them, nothing changes.
 - The planet line, destroyer clock and kill counters under the minimap sit on a soft dark plate, so they stay readable on snow and in fog.
