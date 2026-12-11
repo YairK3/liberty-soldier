@@ -19,10 +19,18 @@ function fireBullet(x, y, ang, speed, dmg, from, life, blast, color) {
     bulletIdx = (bulletIdx + 1) % BULLETS.length;
     if (b.on) continue;
     b.on = true; b.x = x; b.y = y; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed;
-    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.att = false;
+    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.att = false; b.tx = null;
     return b;
   }
   return null;
+}
+/* explosive shots (rockets, grenade launcher, Gavel, autocannon, walker rockets) go off at the crosshair: b.tx/ty is the aim
+   point's distance along the shot's own heading, at least minD out (so it never bursts in your face) and at most the range.
+   updateBullets detonates the round there unless it hits something first. */
+function armAt(b, x0, y0, minD, maxD) {
+  if (!b) return;
+  const l = Math.hypot(b.vx, b.vy) || 1, t = aimPoint(maxD), d = clamp(Math.hypot(t.x - x0, t.y - y0), minD, b.life * l);
+  b.tx = x0 + b.vx / l * d; b.ty = y0 + b.vy / l * d;
 }
 const PARTS = [];
 for (let i = 0; i < 1000; i++) PARTS.push({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 1, color: '#fff', drag: 0.9, grow: 0, kind: 0, h: 0, vh: 0, bounced: false, ang: 0, sp: 0, add: -1 });
@@ -40,8 +48,14 @@ const SCAR_DUMMY = { on: false, x: 0, y: 0, r: 0, rot: 0 };
 function decal(x, y, r, color, kind) {
   if ((kind === 2 || kind === 4) && G.world && G.world.scars) { addScar({ x, y, r, k: kind, rot: Math.random() * TAU, t0: G.t }); return SCAR_DUMMY; } // lasting, baked into the ground tiles
   const d = DECALS[decalIdx]; decalIdx = (decalIdx + 1) % DECALS.length;
-  d.on = true; d.x = x; d.y = y; d.r = r; d.color = color; d.kind = kind || 0; d.rot = Math.random() * TAU; d.t0 = G.t;
+  d.on = true; d.x = x; d.y = y; d.r = r; d.color = color; d.kind = kind || 0; d.rot = Math.random() * TAU; d.t0 = G.t; d.vx = 0; d.vy = 0; d.spin = 0;
   return d;
+}
+/* a kill shoves the corpse along the killing blow: it slides (and spins a little) and settles in ~0.3 s. Drawn by corpseOff (07-art). */
+function corpseKick(cd, a, kx, ky) {
+  const k = Math.hypot(kx, ky); if (!k || !cd || cd === SCAR_DUMMY) return;
+  const v = Math.min(k * 0.4, 380) * Math.pow(11 / Math.max(11, a.r), (a.d && a.d.hvy) || a.r > 24 ? 1.1 : 0.7);
+  cd.vx = kx / k * v; cd.vy = ky / k * v; cd.spin = rand(-1, 1) * v / 120;
 }
 function burst(x, y, n, color, speed, life, size) {
   for (let i = 0; i < n; i++) {
@@ -244,7 +258,7 @@ function killPlayer() {
   if (p.jumpT > 0) { pushOut(p, p.r, 380); p.jumpT = 0; } // killed mid-jump: drop onto free ground so the gear can be picked up
   p.deadX = p.x; p.deadY = p.y; p.deadAng = p.ragT > 0 ? p.ragAng : p.ang; p.deadT = G.t;
   p.dead = true; p.hp = 0; G.deaths++;
-  const own = G.lastHit && G.lastHit !== 'the bugs' && G.lastHit !== 'a meteor'; if (own) G.ffDeaths = (G.ffDeaths || 0) + 1;
+  const own = G.lastHit && (/^your /.test(G.lastHit) || !/^(the bugs|the Tithe|the Coda|a meteor|leaving the mission area)$| (bolt|orb|beam|rocket)$/.test(G.lastHit)); if (own) G.ffDeaths = (G.ffDeaths || 0) + 1; // enemy fire on Tithe/Coda maps isn't friendly fire
   msg('KIA: killed by ' + (G.lastHit || 'the bugs'), own ? '#ffb21e' : '#ff6b5a'); G.lastCause = G.lastHit || 'the bugs';
   G.shake = Math.max(G.shake, 12); p.hurtT = 1.2; AU.muffle(1.5); AU.play('pdeath');
   burst(p.x, p.y, 30, '#b22', 160, 0.8, 4);
@@ -319,6 +333,7 @@ function updatePlayer(dt) {
   }
   p.inv = Math.max(0, p.inv - dt);
   w2Tick(p, dt); // charge cool-downs, beam heat, spent tubes (04e-weapons2)
+  { const mu = CM.mute; if (mu) for (const k in mu) if (!keys[k]) delete mu[k]; } // un-mute released code keys before any branch: the walker, rover and gun seats return early, and a key left muted there stopped them moving that way
   if (p.mech && pilotWalker(p, dt)) return; // piloting the walker: its own movement and weapons
   if (p.car && driveRover(p, dt)) return; // driving the rover (05c-rover)
   if (p.emp && manEmplace(p, dt)) return; // manning an emplacement (05c-emplace)
@@ -356,7 +371,7 @@ function updatePlayer(dt) {
 
   // move
   let mx = 0, my = 0;
-  const mu = CM.mute || {}; for (const k in mu) if (!keys[k]) delete mu[k];
+  const mu = CM.mute || {};
   const kd = k => keys[k] && !mu[k], typingArrows = G.menu.open && CM.via === 'arrows';
   if ((!G.menu.open || typingArrows) && !G.termPanel) { // while typing a code with the arrows, WASD still moves (slower)
     const ar = !typingArrows;
@@ -407,6 +422,7 @@ function updatePlayer(dt) {
         else for (let pi = 0; pi < (d.pellets || 1); pi++) { // the scattergun fires several pellets
           a = p.ang + (Math.random() - 0.5) * d.spread * (injured('arm') ? INJ.armSpread : 1);
           const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : d.pellets ? rand(0.85, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
+          if (nb && d.blast) armAt(nb, mx2, my2, d.blast.r + 20, d.range); // explosive rounds burst at the crosshair
           if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; nb.impact = d.impact || 0; if (d.pierce) nb.hits = []; nb.pb = 16; nb.att = p.cur === 0; } // pb: also checks the 16 units between the body and the muzzle
           if (!d.flame) G.shots++;
         }
@@ -751,6 +767,22 @@ function updateBurrower(a, dt, p, dx, dy, dist, pAlive) {
 /* bile spewer artillery: an arcing glob with a ground marker, splash damage and a lingering puddle */
 function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); AU.play('acid', 0, x, y); }
 /* armour: pen below armour bounces off with sparks, equal pen does half damage, higher pen full. pen undefined = ignores armour (fire, lasers, crushing). */
+/* hit reactions: every hit jolts the sprite back along the shot (a.jolt, drawn by drawAlien); hits that add up to STAG.dmg
+   within STAG.win s stagger a light bug (a.stag: slowed, can't attack, a leaping hunter drops out of its leap), then it can't
+   be staggered again for STAG.cd s, so heavy guns punch without stun-locking. Heavies only jolt. */
+const STAG = { dmg: 45, win: 0.06, cd: 0.55, min: 0.14, max: 0.32 };
+function hitReact(a, dmg, kx, ky) {
+  const kl = Math.hypot(kx, ky);
+  if (kl > 0) { a.jx = kx / kl; a.jy = ky / kl; a.jolt = 0.09; }
+  if (a.d.hvy || a.d.fly || a.under || a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer' || a.big) return;
+  if (G.t - (a.hitT0 || -9) > STAG.win) { a.hitT0 = G.t; a.hitSum = 0; }
+  a.hitSum += dmg;
+  if (a.hitSum >= STAG.dmg && G.t >= (a.stagCd || 0)) {
+    a.stag = clamp(STAG.min + (a.hitSum / a.max) * 0.2, STAG.min, STAG.max); a.stagCd = G.t + a.stag + STAG.cd; a.hitSum = -1e9; // once per window
+    a.atkT = Math.max(a.atkT, a.stag); a.bite = 0;
+    if (a.type === 'hunter' && a.state >= 1) { a.state = 0; a.stT = 1.2; } // knocked out of the crouch or leap
+  }
+}
 function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) return;
   if (a.under) dmg *= 0.5; // a tunnelling Undertone: only blasts reach it, at half
@@ -777,6 +809,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     if (pen === arm) { dmg *= 0.5; kind = 'half'; }
   }
   a.hp -= dmg; if (!quiet) a.flash = 0.08; a.aggro = true; if (a.stalk && !quiet) a.reveal = 1.5;
+  if (!quiet) hitReact(a, dmg, kx, ky);
   const kb = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 0.02 : a.type === 'spewer' ? 0.06 : 0.12;
   a.vx += kx * kb; a.vy += ky * kb;
   if (!quiet && a.d.mach) machHitFx(a, kx, ky);
@@ -796,7 +829,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     burst(a.x, a.y, 6, a.d.dark, 80, 0.8, 4);
     ichor(a.x, a.y, kx || 1, ky, a.r > 16 ? 16 : 9, '#e09a24', 260); ichor(a.x, a.y, -(kx || 1), -ky, 5, '#9a5a10', 140); // gush of ichor
     decal(a.x, a.y, a.r * 1.5, 'rgba(230,160,30,.45)', 1); // bile splat
-    const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; // corpse, stays 20 s
+    const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; corpseKick(cd, a, kx, ky); // corpse, stays 20 s; slides along the killing blow
     AU.play('die', 0, a.x, a.y); }
     if (a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.type === 'titan' || a.d.hvy) { G.stop = 0.06; G.shake = Math.max(G.shake, 8); } // a beat of hitstop on heavy kills
   } else if (!quiet) AU.play(kind === 'crit' ? 'crit' : 'hit', 0, a.x, a.y);
@@ -810,7 +843,7 @@ function updateAliens(dt) {
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     if (a.hp <= 0) continue;
-    a.flash = Math.max(0, a.flash - dt); if (a.reveal > 0) a.reveal -= dt;
+    a.flash = Math.max(0, a.flash - dt); if (a.reveal > 0) a.reveal -= dt; if (a.jolt > 0) a.jolt -= dt; if (a.lunge > 0) a.lunge -= dt;
     if (a.emerge > 0) { a.emerge -= dt; continue; }
     if (a.burn > 0) { // burning: damage over time, ignores armour
       a.burn -= dt; damageAlien(a, 18 * dt, 0, 0, true);
@@ -872,7 +905,9 @@ function updateAliens(dt) {
       // slight weave so swarms don't move in single file
       const s = Math.sin(a.leg * 3) * 0.35 * a.side;
       wantX += -dy / dist * s; wantY += dx / dist * s;
-      if (dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); }
+      // bite: a short rear-back (0.16 s, a.bite) then the snap; it only lands if you're still in reach, so a dodge beats it
+      if (a.bite > 0) { a.bite -= dt; spd *= 0.3; if (a.bite <= 0) { a.lunge = 0.12; if (pAlive && dist < a.r + p.r + 14) bugHit(a.d.dmg, a); } }
+      else if (pAlive && dist < a.r + p.r + 6 && a.atkT <= 0) { a.atkT = a.d.atk; a.bite = 0.16; }
     } else if (a.type === 'spitter') {
       const keep = a.d.keep;
       if (dist > keep + 40) { wantX = dx / dist; wantY = dy / dist; }
@@ -962,6 +997,7 @@ function updateAliens(dt) {
       }
     }
     if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
+    if (a.stag > 0) { a.stag -= dt; spd *= 0.12; } // staggered by a heavy hit (hitReact)
     const k = 1 - Math.exp(-dt * (a.d.fly ? (a.state === 2 ? 40 : 4) : a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
     a.vx = lerp(a.vx, wantX * spd, k); a.vy = lerp(a.vy, wantY * spd, k);
     // separation
@@ -1036,6 +1072,7 @@ function updateBullets(dt) {
     }
     for (let s = 0; s < steps && !dead; s++) {
       b.x += b.vx * sdt; b.y += b.vy * sdt;
+      if (b.tx != null && (b.tx - b.x) * b.vx + (b.ty - b.y) * b.vy <= 0) { b.x = b.tx; b.y = b.ty; dead = true; break; } // reached the crosshair (armAt)
       if (b.blast && Math.random() < 0.6) part(b.x, b.y, rand(-20, 20), rand(-20, 20), 0.5, 4, 'rgba(200,200,200,.5)', 0.9, 10);
       if (b.x < 0 || b.y < 0 || b.x > w.W || b.y > w.H || rockHit(b.x, b.y, 0)) { dead = true; if (!b.blast && !b.flame) sparkHit(b.x, b.y, b.vx, b.vy, 4); break; }
       if (G.faction === MACH_ID && bulletFab(b)) { dead = true; break; } // fabricator walls
