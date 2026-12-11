@@ -960,3 +960,6 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .brief .ship-card:hover .ship-bp { opacity: .7; }
 .brief .ship-card small { max-width: calc(100% - 70px); position: relative; }
 .brief .ship-card b, .brief .ship-card .sc-foot { position: relative; }
+/* mission block: a soft plate fading to the left so the planet line and clock read on snow and fog (no layout change) */
+#mission { isolation: isolate; }
+#mission::before { content: ''; position: absolute; z-index: -1; inset: -4px -6px -3px -24px; pointer-events: none; background: linear-gradient(270deg, rgba(12,15,20,.8), rgba(12,15,20,.6) 55%, rgba(12,15,20,0)); -webkit-mask-image: linear-gradient(transparent, #000 7px, #000 calc(100% - 7px), transparent); mask-image: linear-gradient(transparent, #000 7px, #000 calc(100% - 7px), transparent); }

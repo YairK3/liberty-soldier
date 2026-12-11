@@ -8,6 +8,9 @@
 - SMG-9 Ranger: 17 damage (was 14) and a tighter spread. It cost samples but did less than the free rifle.
 - Fixed: the walker (and the rover and gun seats) could stop moving one way for good after you called a stratagem with WASD while inside, usually up, since many codes end on ↑.
 - Deaths from leaving the mission area now say so (they were blamed on "your own stratagem"), and deaths to Tithe fire no longer count as friendly fire on the results.
+- The edge of the mission area no longer shows as a hard dark stripe across the screen. The ground now darkens smoothly toward the edge and past it, and a faint marching amber line marks the boundary itself.
+- Bugs and machines hunting you inside fog, a storm gust or the dark now show a pair of glowing eyes (orange for bugs, red for the Tithe), so a threat is never invisible. Up close, where you can already see them, nothing changes.
+- The planet line, destroyer clock and kill counters under the minimap sit on a soft dark plate, so they stay readable on snow and in fog.
 
 ## 2026-12-10
 - Briefing: switching mission or planet (the ◀ ▶ picker, the War tab, Daily Op) no longer rebuilds the whole screen. The frame, tabs, footer, planet projector and war map stay put; only the planet name, objectives, chips, Major Order and war info update, and the globe fades to the new surface without restarting its spin.

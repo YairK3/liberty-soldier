@@ -1542,17 +1542,28 @@ function drawProp(pr) {
 }
 /* outside the mission area: darkened ground fading into fog */
 function drawOutside(w, L, T, R, B) {
-  const F = 160;
-  ctx.fillStyle = 'rgba(8,8,10,.6)';
-  if (L < 0) ctx.fillRect(L, T, -L, B - T);
-  if (R > w.W) ctx.fillRect(w.W, T, R - w.W, B - T);
-  if (T < 0) ctx.fillRect(Math.max(0, L), T, Math.min(w.W, R) - Math.max(0, L), -T);
-  if (B > w.H) ctx.fillRect(Math.max(0, L), w.H, Math.min(w.W, R) - Math.max(0, L), B - w.H);
-  const band = (x0, y0, x1, y1, rx, ry, rw, rh) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(8,8,10,0)'); g.addColorStop(1, 'rgba(8,8,10,.35)'); ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh); };
-  if (L < F) band(F, 0, 0, 0, 0, T, F, B - T);
-  if (R > w.W - F) band(w.W - F, 0, w.W, 0, w.W - F, T, F, B - T);
-  if (T < F) band(0, F, 0, 0, L, 0, R - L, F);
-  if (B > w.H - F) band(0, w.H - F, 0, w.H, L, w.H - F, R - L, F);
+  const F = 160, D = 240, IN = 0.35, OUT = 0.72; // darkening ramps up to the edge, keeps ramping past it, then holds: no hard step at the boundary
+  const band = (x0, y0, x1, y1, a0, a1, rx, ry, rw, rh) => { if (rw <= 0 || rh <= 0) return; const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(8,8,10,' + a0 + ')'); g.addColorStop(1, 'rgba(8,8,10,' + a1 + ')'); ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh); };
+  const x0 = Math.max(0, L), x1 = Math.min(w.W, R);
+  ctx.fillStyle = 'rgba(8,8,10,' + OUT + ')';
+  if (L < -D) ctx.fillRect(L, T, -D - L, B - T);
+  if (R > w.W + D) ctx.fillRect(w.W + D, T, R - w.W - D, B - T);
+  if (T < -D) ctx.fillRect(x0, T, x1 - x0, -D - T);
+  if (B > w.H + D) ctx.fillRect(x0, w.H + D, x1 - x0, B - w.H - D);
+  if (L < 0) band(0, 0, -D, 0, IN, OUT, -D, T, D, B - T);
+  if (R > w.W) band(w.W, 0, w.W + D, 0, IN, OUT, w.W, T, D, B - T);
+  if (T < 0) band(0, 0, 0, -D, IN, OUT, x0, -D, x1 - x0, D);
+  if (B > w.H) band(0, w.H, 0, w.H + D, IN, OUT, x0, w.H, x1 - x0, D);
+  if (L < F) band(F, 0, 0, 0, 0, IN, 0, T, F, B - T);
+  if (R > w.W - F) band(w.W - F, 0, w.W, 0, 0, IN, w.W - F, T, F, B - T);
+  if (T < F) band(0, F, 0, 0, 0, IN, x0, 0, x1 - x0, F);
+  if (B > w.H - F) band(0, w.H - F, 0, w.H, 0, IN, x0, w.H - F, x1 - x0, F);
+  if (L < 0 || T < 0 || R > w.W || B > w.H) { // the mission-area boundary itself: a faint marching hazard line
+    ctx.save(); ctx.lineWidth = 3; ctx.setLineDash([26, 18]); ctx.lineDashOffset = -G.t * 14;
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.strokeRect(2, 2, w.W - 4, w.H - 4);
+    ctx.strokeStyle = 'rgba(255,196,70,' + (0.26 + 0.08 * Math.sin(G.t * 2.4)).toFixed(3) + ')'; ctx.strokeRect(0, 0, w.W, w.H);
+    ctx.restore();
+  }
   ctx.globalAlpha = 0.5;
   for (let k = 0; k < 14; k++) { // fog banks hugging the edge
     const s = 260, t = (k / 14) * (w.W + w.H) * 2 + G.t * 12;
