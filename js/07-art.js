@@ -965,6 +965,19 @@ function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the 
     ctx.stroke();
   }
 }
+/* sprite offsets from hitReact / the skitter bite (04-entities): a jolt back along the hit, a wobble while staggered, a
+   rear-back and snap forward for the bite. Shared object, read at once. */
+const JOLT = { x: 0, y: 0, r: 0, sx: 1, sy: 1 };
+function bugJolt(a, R) {
+  const J = JOLT; J.x = J.y = J.r = 0; J.sx = J.sy = 1;
+  const big = (a.d && a.d.hvy) || a.type === 'brute' || a.type === 'charger' || a.type === 'titan';
+  if (a.jolt > 0) { const k = a.jolt / 0.09, m = R * (big ? 0.07 : 0.26) * k; J.x += a.jx * m; J.y += a.jy * m; J.sx = 1 - 0.08 * k; J.sy = 1 + 0.06 * k; }
+  if (a.stag > 0) J.r = Math.sin(G.t * 40) * 0.12;
+  const c = Math.cos(a.ang), sn = Math.sin(a.ang);
+  if (a.bite > 0) { const m = -R * 0.22 * (1 - a.bite / 0.16); J.x += c * m; J.y += sn * m; J.sy *= 1.06; }
+  else if (a.lunge > 0) { const m = R * 0.45 * (a.lunge / 0.12); J.x += c * m; J.y += sn * m; J.sx *= 1.1; }
+  return J;
+}
 function drawAlien(a) {
   if (a.d && a.d.mach) { drawMachine(a); return; }
   if (a.d && a.d.coda) { drawCoda(a); return; }
@@ -981,8 +994,9 @@ function drawAlien(a) {
   ctx.save(); ctx.translate(a.x + R * 0.22, a.y + R * 0.32); ctx.rotate(ang); // soft contact shadow, offset away from the light
   ctx.drawImage(BUG_SPR.shadow, -R * 1.55 * s * vs, -R * 1.05 * s * vs, R * 3.1 * s * vs, R * 2.1 * s * vs);
   ctx.restore();
-  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(ang);
-  ctx.scale(s * vs * (crouch ? 0.85 : 1), s * vs * (crouch ? 1.12 : 1)); // hunters crouch before a leap
+  const jo = bugJolt(a, R);
+  ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(ang + jo.r);
+  ctx.scale(s * vs * (crouch ? 0.85 : 1) * jo.sx, s * vs * (crouch ? 1.12 : 1) * jo.sy); // hunters crouch before a leap
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   { const ph = (a.gait != null ? a.gait * 1.4 : a.leg * 13) / TAU * BUG_LF, lf = bugLegFrame(t, R, ((Math.round(ph) % BUG_LF) + BUG_LF) % BUG_LF); ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R); }
   let la = (BUG_LA - ang) / TAU * BUG_NB; la = ((Math.round(la) % BUG_NB) + BUG_NB) % BUG_NB;
@@ -1015,7 +1029,7 @@ function drawAlien(a) {
   ctx.restore();
   if (a.calling > 0) { bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff9a3a'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26); }
   if (a.shield) { // Shield Skitter: a plate across its front (shots from the front bounce; flank it or use a blast)
-    ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang); ctx.lineCap = 'round';
+    ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(a.ang); ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(110,150,190,.55)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, R * 1.4, -1, 1); ctx.stroke();
     ctx.strokeStyle = '#d6dee8'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
   }
@@ -1136,7 +1150,15 @@ function bugCorpse(type, R) {
   CORPSE_STUB.type = type; bugLegs(g, CORPSE_STUB, R, LW[0] * 0.9, LW[1], 1, C);
   return c;
 }
+/* a corpse slides along its killing blow (corpseKick in 04-entities) and settles: pure in age, so nothing to update */
 function drawCorpse(d) {
+  if (!d.vx && !d.vy) { drawCorpse0(d); return; }
+  const f = (1 - Math.exp(-9 * Math.min(G.t - d.t0, 1))) / 9, r0 = d.rot;
+  d.rot = r0 + d.spin * f; ctx.save(); ctx.translate(d.vx * f, d.vy * f);
+  drawCorpse0(d);
+  ctx.restore(); d.rot = r0;
+}
+function drawCorpse0(d) {
   const age = G.t - d.t0;
   if (age > 20) { d.on = false; return; }
   if (ALIENS[d.type] && ALIENS[d.type].mach) { drawMachWreck(d); return; }

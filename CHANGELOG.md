@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-11
+- Rockets, grenade launcher rounds, Gavel tubes, autocannon shells and the walker's rockets now burst where you aim instead of flying on until they hit something, so you can drop them straight into a bug hole or fabricator vent. They still go off early on a bug in the way, and never closer than a safe distance from you.
+- Hits feel heavier: every hit jolts a bug back along the shot, and a big hit (Marksman, Magistrate, a close scattergun blast) staggers light bugs for a moment, which also knocks a leaping hunter out of its leap. Heavies don't stagger, and a short cooldown stops stun-locking.
+- Kills shove the body: corpses slide back along the killing shot or blast and settle, bigger bodies less.
+- Skitters rear back for a split second before they bite, and the bite misses if you've stepped away.
+- SMG-9 Ranger: 17 damage (was 14) and a tighter spread. It cost samples but did less than the free rifle.
+- Fixed: the walker (and the rover and gun seats) could stop moving one way for good after you called a stratagem with WASD while inside, usually up, since many codes end on ↑.
+- Deaths from leaving the mission area now say so (they were blamed on "your own stratagem"), and deaths to Tithe fire no longer count as friendly fire on the results.
+
 ## 2026-12-10
 - Briefing: switching mission or planet (the ◀ ▶ picker, the War tab, Daily Op) no longer rebuilds the whole screen. The frame, tabs, footer, planet projector and war map stay put; only the planet name, objectives, chips, Major Order and war info update, and the globe fades to the new surface without restarting its spin.
 - The Coda (glass-shelled psions) are off for now. They no longer appear in missions, the war map, briefings or Daily Ops. Their code stays in the game, and `CODA_ON` in js/04h-coda.js brings them back. Sectors saved at Coda levels just load as Swarm missions.

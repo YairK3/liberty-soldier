@@ -232,7 +232,7 @@ function codaDeath(a, kx, ky) {
   codaShatter(a.x, a.y, a.r * 0.6, big ? 18 : 8);
   ichor(a.x, a.y, kx || 1, ky, big ? 10 : 5, '#8a50e0', 200);
   decal(a.x, a.y, a.r * 1.3, 'rgba(150,90,230,.3)', 1);
-  const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; // husk, stays 20 s
+  const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; corpseKick(cd, a, kx, ky); // husk, stays 20 s
   if (big) blastFx(a.x, a.y, a.big ? 90 : 50);
   if (a.big) { G.shake = Math.max(G.shake, 16); msg('Great Requiem down!', CODA_COL); }
   AU.play('cdie', big ? 1 : 0, a.x, a.y);

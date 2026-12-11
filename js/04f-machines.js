@@ -226,7 +226,7 @@ function machDeath(a, kx, ky) {
   for (let i = 0; i < (big ? 14 : 7); i++) { const an = Math.random() * TAU, sp = rand(150, 420); const q = part(a.x, a.y, Math.cos(an) * sp, Math.sin(an) * sp, rand(0.2, 0.45), rand(1, 1.6), i % 2 ? '#ffd890' : '#ff6a40', 0.88); q.kind = 5; } // sparks
   ichor(a.x, a.y, kx || 1, ky, big ? 10 : 5, '#151311', 200);
   decal(a.x, a.y, a.r * 1.3, 'rgba(14,12,10,.45)', 1); // oil
-  const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; cd.big = !!a.big; // wreck, stays 20 s
+  const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; cd.big = !!a.big; corpseKick(cd, a, kx, ky); // wreck, stays 20 s
   if (big) blastFx(a.x, a.y, a.big ? 90 : 46);
   if (a.big) { G.shake = Math.max(G.shake, 16); msg('Assessor Prime down!', '#ff5a48'); }
   AU.play('mdie', big ? 1 : 0, a.x, a.y);

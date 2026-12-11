@@ -211,7 +211,7 @@ function updateMission(dt) {
   }
   // leaving the mission area: 10 s warning, then an orbital strike on you
   G.oob = alive && (p.x < 0 || p.y < 0 || p.x > w.W || p.y > w.H);
-  if (G.oob) { G.oobT -= dt; if (G.oobT <= 0) { G.strikes.push({ x: p.x, y: p.y, r: 75, dmg: 1100, t: 0.05, warn: false }); G.beams.push({ x: p.x, y: p.y, t: 0, max: 0.35, w: 22 }); G.oobT = 10; } }
+  if (G.oob) { G.oobT -= dt; if (G.oobT <= 0) { G.strikes.push({ x: p.x, y: p.y, r: 75, dmg: 1100, t: 0.05, warn: false, src: 'leaving the mission area' }); G.beams.push({ x: p.x, y: p.y, t: 0, max: 0.35, w: 22 }); G.oobT = 10; } }
   else G.oobT = 10;
   if (G.overT > 0) { G.overT -= dt; if (G.overT <= 0) endMission(); }
   // story lines (queued 1.8 s after progress, on the game clock so a pause doesn't lose them)
