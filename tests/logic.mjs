@@ -888,6 +888,38 @@ try {
       G.player.x = H.x + 150; G.player.y = H.y; G.player.dead = false; G.player.dropT = 0; G.player.inv = 0;
       buildAlienGrid(); chargeLand(H.x + 120, H.y); o.code = G.charge.code.length === 6 && /^[UDLR]+$/.test(G.charge.code);
       buildAlienGrid(); chargeBlast(G.charge); o.hit = H.dead && mainDone() && !G.charge; o.killsInside = G.player.dead;
+      // a charge thrown right onto the heart slides off its flank, within reach of the soldier
+      G.result = null; startMission(Ld); G.state = 'play'; G.result = null;
+      { const H2 = G.world.heart, p = G.player; p.dead = false; p.dropT = 0; p.x = H2.x + 200; p.y = H2.y; buildAlienGrid(); chargeLand(H2.x + 3, H2.y);
+        const C = G.charge; o.onHeart = Math.hypot(C.x - H2.x, C.y - H2.y) >= H2.r + p.r + 4 && C.reach;
+        // armed, it draws nearby bugs in (but not the ones fighting the soldier)
+        G.aliens.length = 0; C.unlocked = C.armed = true; C.t = SUNDER_T;
+        const far = spawnAlien('skitter', C.x - 400, C.y, true, true), near = spawnAlien('skitter', p.x + 40, p.y, true, true); far.emerge = near.emerge = 0;
+        buildAlienGrid(); chargeLure(C); o.lure = far.lure === C && !near.lure;
+        const d0 = Math.hypot(far.x - C.x, far.y - C.y); for (let i = 0; i < 30; i++) { buildAlienGrid(); updateAliens(1 / 30); }
+        o.lureMoves = Math.hypot(far.x - C.x, far.y - C.y) < d0 - 60; G.charge = null; }
+      // evacuation pacing: the next group waits for the soldier at the door, and never comes out into bugs
+      G.result = null; startMission(Le); G.state = 'play'; G.result = null; SAVE.difficulty = 1;
+      { E = G.world.evac; const p = G.player, door = E.path[0]; p.dead = false; p.dropT = 0; G.aliens.length = 0;
+        p.x = E.con.x; p.y = E.con.y + 12; E.unlocked = true; buildAlienGrid(); updateEvac(0.1, true); E.doorT = 1; E.relT = 0; buildAlienGrid(); updateEvac(0.1, true);
+        o.first = E.group === 1;
+        E.queue = 0; E.left = 16; E.cols.length = 0; E.relT = 0; p.x = door.x + 900; p.y = door.y; buildAlienGrid(); updateEvac(0.1, true);
+        o.waits = E.group === 1 && E.waiting && objPoints().some(q => /WAITING/.test(q[3]));
+        p.x = door.x + 100; const bug = spawnAlien('skitter', door.x - 60, door.y, false, true); bug.emerge = 0; buildAlienGrid(); updateEvac(0.1, true);
+        o.hot = E.group === 1 && E.hot;
+        bug.hp = 0; G.aliens.length = 0; buildAlienGrid(); updateEvac(0.1, true); o.goes = E.group === 2 && !E.waiting;
+        // colonists step out of the line of fire
+        const c = newColonist(E); E.cols.push(c); c.x = p.x + 100; c.y = p.y + 2; c.st = 'run'; p.ang = 0;
+        for (let i = 0; i < 20; i++) { buildAlienGrid(); evacStep(c, E, 1 / 30, p, true); }
+        o.dodge = Math.abs(c.y - p.y) > 20;
+        // bug bites on colonists follow the difficulty like hits on the soldier
+        const v = newColonist(E); E.cols.push(v); v.st = 'run'; v.x = p.x + 600; v.y = p.y + 300; const a = spawnAlien('skitter', v.x + 5, v.y, true, true); a.emerge = 0; a.prey = v; a.atkT = 0;
+        p.x += 3000; preyMove(a, 0.01); o.biteDiff = Math.abs((50 - v.hp) - a.d.dmg * G.diff.dmg) < 0.01 && G.diff.dmg < 1; }
+      // carrying a core draws the sidearm, putting it down goes back to the gun
+      { const Lc = lvl('cells'); G.result = null; startMission(Lc); G.state = 'play'; G.result = null;
+        const p = G.player, cell = G.world.cells[0]; p.dead = false; p.dropT = 0; G.aliens.length = 0; p.cur = 0;
+        p.x = cell.x; p.y = cell.y; buildAlienGrid(); updateObjectives(0.016); o.drawn = cell.carried && p.cur === 2;
+        interact(); updateObjectives(0.016); o.holstered = !cell.carried && p.cur === 0; }
       G.result = null; startMission(1); G.state = 'menu';
       return o;
     });
@@ -902,6 +934,12 @@ try {
     check(r.sunder && r.heartTough, 'a brood heart map hands out one Sunder Charge and the heart shrugs off bullets');
     check(r.farFlag && r.refund, 'a charge that blows up out of reach refunds the stratagem');
     check(r.code && r.hit && r.killsInside, 'a charge in reach breaks the heart, completes the objective and kills the soldier inside the blast');
+    check(r.onHeart, 'a Sunder Charge thrown onto the heart lands on its flank, where it can be armed');
+    check(r.lure && r.lureMoves, 'an armed charge draws nearby bugs in, but not the ones fighting the soldier');
+    check(r.first && r.waits && r.hot && r.goes, 'evacuation groups wait at the door for the soldier and stay inside while bugs are there');
+    check(r.dodge, 'colonists step out of the soldier\'s line of fire');
+    check(r.biteDiff, 'bug bites on colonists are scaled by difficulty');
+    check(r.drawn && r.holstered, 'carrying a Warden core draws the sidearm; dropping it goes back to the gun');
   }
 
   // ===== Points of interest (06d-poi.js) =====
@@ -912,13 +950,14 @@ try {
       for (let L = 1; L <= 40; L++) {
         const w = genWorld(L), w2 = genWorld(L), ks = w.pois.map(q => q.k); G.world = w;
         if (!['battery', 'mast', 'vault'].every(k => ks.includes(k)) || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
+        { const m = w.pois.find(q => q.k === 'mast'), d = m && Math.hypot(m.x - w.start.x, m.y - w.start.y); if (!m || d > RADAR_NEAR[1] * 2.5) o.far = (o.far || []).concat(L + ':' + (d | 0)); }
         for (const q of w.pois) { if (!freeSpot(q.x, q.y, 40)) o.free = false; if (q.shells && (q.shells.length !== SHELLS || q.shells.some(s => !freeSpot(s.x, s.y, 12)))) o.free = false; }
       }
       const sc = SALVO.code; o.code = CALLINS.every(c => c.id === 'salvo' || (!c.code.startsWith(sc) && !sc.startsWith(c.code)));
       startMission(4); G.state = 'play'; G.result = null;
       const p = G.player, w = G.world, P = w.pois, bat = P.find(q => q.k === 'battery'), mast = P.find(q => q.k === 'mast'), vault = P.find(q => q.k === 'vault');
       p.dropT = 0; p.dead = false; p.inv = 999; p.diveT = 0; p.ragT = 0;
-      o.hidden = P.every(q => !q.found && !q.done) && !G.poiScan && G.poiDone === 0;
+      o.hidden = P.every(q => q.found === (q.k === 'mast') && !q.done) && !G.poiScan && G.poiDone === 0 && objPoints().some(q => q[5] === 'radar');
       const at = (x, y) => { p.x = x; p.y = y; buildAlienGrid(); updatePoi(0.016, true); };
       at(bat.x + 300, bat.y); o.found = bat.found && !vault.found;
       // battery: carry shells one at a time to the gun
@@ -936,7 +975,7 @@ try {
       // mast: E starts it, holding near it finishes the scan and reveals every site
       at(mast.x + 50, mast.y); poiInteract(p); o.mastOn = mast.on;
       for (let i = 0; i < 1000 && !mast.done; i++) updatePoi(0.05, true);
-      o.scan = mast.done && G.poiScan && P.every(q => q.found);
+      o.scan = mast.done && G.poiScan && P.every(q => q.found) && G.radarT > 0 && !objPoints().some(q => q[5] === 'radar');
       o.rows = poiRows()[0][1] === G.poiDone && G.poiDone === 3;
       // with a mast online the strongbox takes its code
       startMission(4); G.state = 'play'; G.result = null; G.poiScan = true;
@@ -948,13 +987,14 @@ try {
       G.result = null; startMission(1); G.state = 'menu';
       return o;
     });
-    check(r.gen.length === 0 && r.free, 'every map has a gun battery, a sounding mast and a strongbox on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
+    check(r.gen.length === 0 && r.free, 'every map has a gun battery, a radar tower and a strongbox on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
+    check(!r.far, 'the radar tower stands near the landing zone on every map' + (r.far ? ' ' + r.far : ''));
     check(r.code, 'the Battery Salvo code is unique and no other code is a prefix of it, or it of them');
-    check(r.hidden && r.found, 'sites start hidden and are found by walking near them');
+    check(r.hidden && r.found, 'sites start hidden and are found by walking near them; the radar tower is marked from the start');
     check(r.carry && r.oneAtATime && r.load1, 'shells are carried one at a time and load into the gun');
     check(r.armed && r.salvo, 'a fully loaded battery grants two Battery Salvos and the gun fires at the beacon');
     check(r.sealed && r.blast, 'the strongbox stays sealed without a code and a blast breaks it open for samples');
-    check(r.mastOn && r.scan, 'powering the sounding mast reveals every site');
+    check(r.mastOn && r.scan, 'powering the radar tower reveals every site and shows every bug for a while');
     check(r.rows, 'cleared sites are counted for the results screen');
     check(r.code6 && r.codeOpen, 'with a mast online the strongbox opens with its code');
     check(r.tithe, 'Tithe maps get points of interest too');

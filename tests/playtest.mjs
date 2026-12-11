@@ -1,0 +1,195 @@
+// Liberty Soldier playtest bot: plays whole missions in headless Chromium, faster than real time, and prints
+// a timeline (messages, deaths, objective steps) plus a summary per mission. A tuning aid, not a pass/fail test.
+//
+//   node tests/playtest.mjs [level ...] [--diff=1] [--runs=1] [--shots=dir]
+//
+// The bot walks to the objective, shoots the nearest bug it can see, uses stims, types terminal codes, throws the
+// mission stratagems it needs (Sunder Charge, extraction) and boards the Heron. Two shortcuts: it seals a bug hole
+// when it stands on it (as if it dropped a grenade in), and it refills a weapon that runs completely dry.
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { extname, join, normalize, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ogg': 'audio/ogg', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
+const server = createServer(async (req, res) => {
+  let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
+  if (p.includes('..')) { res.writeHead(403).end(); return; }
+  if (p === '' || p.endsWith('/')) p += 'index.html';
+  try { res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(await readFile(join(ROOT, p))); } catch { res.writeHead(404).end(); }
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
+
+const args = process.argv.slice(2), opt = k => (args.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
+const levels = args.filter(a => /^\d+$/.test(a)).map(Number);
+const TOUGH = +(opt('tough') || 1), DIFF = +(opt('diff') || 1), RUNS = +(opt('runs') || 1), SHOTS = opt('shots'), FACTION = opt('faction');
+if (SHOTS) await mkdir(SHOTS, { recursive: true });
+const browser = await chromium.launch();
+
+/* everything below runs inside the page */
+function stopLoop() { window.requestAnimationFrame = () => 0; } // no real-time loop: the bot steps the game itself
+function installBot() {
+  {
+    window.requestAnimationFrame = () => 0;
+    const _hc = window.hurtCol; window.hurtCol = function (c, dmg, src) { const was = c.st; const r = _hc.apply(this, arguments); if (was === 'run' && c.st === 'dead') BOT.log.push([+(G.clock || 0).toFixed(1), '  (colonist died: ' + src + ', blast ' + (G.blastSrc || '-') + ')']); return r; };
+    const _cb = window.chargeBlast; window.chargeBlast = function (C) { const n0 = G.aliens.filter(a => a.hp > 0).length, lured = G.aliens.filter(a => a.lure && a.hp > 0).length; const r = _cb.apply(this, arguments); BOT.log.push([+(G.clock || 0).toFixed(1), '  (charge blast: ' + (n0 - G.aliens.filter(a => a.hp > 0).length) + ' killed, ' + lured + ' lured)']); return r; };
+    const B = window.BOT = { log: [], t: 0, stuck: 0, lastX: 0, lastY: 0, side: 0, sideT: 0, refills: 0, seals: 0, deaths: 0, stage: '', stageT: {}, aggroPeak: 0, aggroSum: 0, n: 0, fight: 0 };
+    const _msg = window.msg;
+    window.msg = function (t, c) { B.log.push([+(G.clock || 0).toFixed(1), String(t)]); return _msg.apply(this, arguments); };
+    const toScreen = (x, y) => ({ x: (x - G.cam.x) * SCALE + VW / 2, y: (y - G.cam.y) * SCALE + VH / 2 });
+    function step(dt) {
+      if (G.stop > 0) G.stop -= dt;
+      G.t += dt; updateZoom(dt);
+      if (G.state !== 'play') return;
+      buildAlienGrid(); updatePlayer(dt); updateAliens(dt); buildAlienGrid(); updateBullets(dt); updateCallins(dt); updateEffects(dt); updateMission(dt); updateHUD(dt);
+      const p = G.player, m = screenToWorld(mouse.sx, mouse.sy), k = 1 - Math.exp(-dt * 6);
+      G.cam.x = lerp(G.cam.x, p.x + (m.x - p.x) * 0.18, k); G.cam.y = lerp(G.cam.y, p.y + (m.y - p.y) * 0.18, k);
+    }
+    function typeCode(code) { for (const ch of code) termArrow(ch); }
+    function callStrat(id, x, y) { // type a stratagem code and throw the beacon at (x, y)
+      const c = CALLIN_BY_ID[id]; if (!c || !callinReady(c)) return false;
+      openMenu(); for (const ch of c.code) menuArrow(ch);
+      if (!G.menu.ready) { closeMenu && closeMenu(); return false; }
+      const s = toScreen(x, y); mouse.sx = s.x; mouse.sy = s.y; throwBeacon(); return true;
+    }
+    function target() { // where the bot wants to go, and what it wants to do there
+      const w = G.world, p = G.player;
+      if (G.phase === 'exfil') {
+        const e = w.extract;
+        if (G.shuttle && G.shuttle.state === 'wait') return { x: e.x - 79, y: e.y, why: 'board', tight: true };
+        if (G.extractT < 0 && !G.shuttle) return { x: e.term.x, y: e.term.y, why: 'call', tight: true };
+        return { x: e.x, y: e.y + 60, why: 'hold' };
+      }
+      const main = mainTarget(w, p); if (main) return main;
+      let best = null, bd = 1e18; // then the nests
+      for (const n of w.nests) if (!n.dead) for (const h of n.holes) if (!h.dead) { const d = d2(p.x, p.y, h.x, h.y); if (d < bd) { bd = d; best = { x: h.x, y: h.y, why: 'nest', n, h, tight: true }; } }
+      return best || { x: w.extract.x, y: w.extract.y, why: 'wait' };
+    }
+    function mainTarget(w, p) {
+      if (mainDone()) return null;
+      if (w.main === 'uplink') {
+        let best = null, bd = 1e18;
+        for (const t of w.terminals) if (!t.done) { const d = d2(p.x, p.y, t.x, t.y); if (t.unlocked && t.inside) return { x: t.x, y: t.y, why: 'upload' }; if (d < bd) { bd = d; best = { x: t.x, y: t.y, why: 'uplink', t, tight: true }; } }
+        return best;
+      }
+      if (w.main === 'cells') {
+        const g = w.gen, held = carrying();
+        if (held && held !== w.blackbox) return { x: g.x, y: g.y, why: 'deliver', tight: true };
+        if (g.cells >= 3) return { x: g.x, y: g.y, why: 'spin' };
+        let best = null, bd = 1e18; for (const c of w.cells) if (!c.delivered) { const d = d2(p.x, p.y, c.x, c.y); if (d < bd) { bd = d; best = { x: c.x, y: c.y, why: 'core', tight: true }; } }
+        return best;
+      }
+      if (w.main === 'alpha') {
+        const a = G.alpha;
+        if (G.alphaSeen && a) return { x: a.x, y: a.y, why: 'cantor', keep: 220 };
+        if (G.alphaPing) return { x: G.alphaPing.x, y: G.alphaPing.y, why: 'ping' };
+        return { x: w.den.x, y: w.den.y, why: 'den' };
+      }
+      if (w.main === 'evac') {
+        const E = w.evac;
+        if (!E.unlocked) return { x: E.con.x, y: E.con.y + 10, why: 'console', tight: true };
+        const run = E.cols.filter(c => c.st === 'run');
+        if (run.length) { let sx = 0, sy = 0; for (const c of run) { sx += c.x; sy += c.y; } return { x: sx / run.length, y: sy / run.length, why: 'escort', keep: 60 }; }
+        if (E.left > 0) return { x: E.path[0].x, y: E.path[0].y, why: 'door' };
+        const m = E.path[E.path.length > 2 ? 1 : 0]; return { x: (m.x + E.pad.x) / 2, y: (m.y + E.pad.y) / 2, why: 'guard' };
+      }
+      if (w.main === 'demo') {
+        const H = w.heart, C = G.charge;
+        if (C && C.armed) { const dx = p.x - C.x, dy = p.y - C.y, l = Math.hypot(dx, dy) || 1; return { x: C.x + dx / l * (SUNDER_R + 200), y: C.y + dy / l * (SUNDER_R + 200), why: 'flee', run: true }; }
+        if (C && !C.unlocked) return { x: C.x, y: C.y, why: 'arm', tight: true, C };
+        return { x: H.x, y: H.y, why: 'heart', keep: 200 };
+      }
+      return null;
+    }
+    function bot(dt) {
+      const p = G.player, w = G.world;
+      for (const k in keys) keys[k] = false;
+      mouse.down = false;
+      if (p.dead || p.dropT > 0) return;
+      const T = target(); B.stage = T.why; B.stageT[T.why] = (B.stageT[T.why] || 0) + dt;
+      const d = Math.hypot(T.x - p.x, T.y - p.y);
+      // actions at the target
+      if (T.why === 'uplink' && d < 40 && !G.termPanel) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
+      if (T.why === 'console' && d < 40) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
+      if (T.why === 'arm' && d < 40) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
+      if (T.why === 'call' && d < 40) callStrat('extract', p.x, p.y);
+      if (T.why === 'nest' && d < 70) { killHole(T.n, T.h); B.seals++; }
+      if (T.why === 'heart' && d < 260 && !G.charge) callStrat('sunder', w.heart.x, w.heart.y);
+      if (p.hp < 45 && p.stims > 0 && p.healT <= 0) useStim();
+      // combat: the nearest bug in reach it can see
+      let foe = null, fd = 1e18;
+      for (const a of G.aliens) {
+        if (a.hp <= 0 || a.emerge > 0 || a.under || a.tut || (a.stalk && !stalkerSeen(a))) continue;
+        const dd = d2(a.x, a.y, p.x, p.y); if (dd > 420 * 420) continue;
+        const s = dd * (a.aggro ? 1 : 2.5) * (a.alpha ? 0.3 : 1);
+        if (s < fd && lineOfSight(p.x, p.y, a.x, a.y)) { fd = s; foe = a; }
+      }
+      const wpn = curWeapon();
+      if (wpn && wpn.mag <= 0 && wpn.mags <= 0 && p.reloadT <= 0) { wpn.mags = wpn.def.maxMags || 3; B.refills++; }
+      if (wpn && wpn.mag <= 0 && p.reloadT <= 0) startReload();
+      let aimX = T.x, aimY = T.y;
+      if (foe) { const lead = 0.12; aimX = foe.x + (foe.vx || 0) * lead; aimY = foe.y + (foe.vy || 0) * lead; mouse.down = !carrying() || (wpn && wpn.def.oneHand); B.fight += dt; }
+      const s = toScreen(aimX, aimY); mouse.sx = s.x; mouse.sy = s.y;
+      // movement: to the target, backing off a bug that's too close, sidestepping when stuck
+      let mx = 0, my = 0;
+      const keep = T.keep || 0;
+      if (d > (T.tight ? 6 : Math.max(keep, 50))) { mx = (T.x - p.x) / d; my = (T.y - p.y) / d; }
+      else if (keep && d < keep * 0.7) { mx = -(T.x - p.x) / d; my = -(T.y - p.y) / d; }
+      if (foe && !T.run && !T.tight) { const fx = foe.x - p.x, fy = foe.y - p.y, fl = Math.hypot(fx, fy) || 1; if (fl < 90 + foe.r) { mx -= fx / fl * 1.2; my -= fy / fl * 1.2; } }
+      B.n++;
+      if (B.n % 30 === 0) { const mv = Math.hypot(p.x - B.lastX, p.y - B.lastY); if ((mx || my) && mv < 25 && !p.emp && !G.termPanel) { B.side = Math.random() < 0.5 ? 1 : -1; B.sideT = 0.9; } B.lastX = p.x; B.lastY = p.y; }
+      if (B.sideT > 0) { B.sideT -= dt; const ox = mx, oy = my; mx = -oy * B.side + ox * 0.2; my = ox * B.side + oy * 0.2; }
+      if (mx > 0.3) keys.KeyD = true; if (mx < -0.3) keys.KeyA = true; if (my > 0.3) keys.KeyS = true; if (my < -0.3) keys.KeyW = true;
+      if ((T.run || (!foe && d > 400)) && p.stam > 0.3 && !carrying()) keys.ShiftLeft = true;
+    }
+    window.simRun = function (sec, dt = 1 / 30) {
+      const end = B.t + sec;
+      while (B.t < end && G.state === 'play') {
+        const wasDead = G.player.dead;
+        bot(dt); step(dt); B.t += dt;
+        if (!wasDead && G.player.dead) { B.deaths++; B.log.push([+(G.clock || 0).toFixed(1), 'DEATH (' + (G.lastHit || '?') + ', stage ' + B.stage + ')']); }
+        const ag = G.aggroN || 0; B.aggroPeak = Math.max(B.aggroPeak, ag); B.aggroSum += ag * dt;
+      }
+      return { state: G.state, t: B.t, clock: G.clock, result: G.result, phase: G.phase, stage: B.stage };
+    };
+    window.simDraw = () => { draw(1 / 60); };
+  }
+}
+
+async function play(level, run) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  await page.addInitScript(([s, f]) => { localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; }, [{ level, best: level, wins: level - 1, difficulty: DIFF, tutDone: true }, FACTION]);
+  await page.goto(URL_GAME);
+  await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 20000 });
+  await page.evaluate(installBot);
+  await page.evaluate(k => { const h = window.hurtPlayer; window.hurtPlayer = function (d, ...r) { return h.call(this, d * k, ...r); }; }, TOUGH);
+  const info = await page.evaluate(() => { deploy(); G.intro = null; const w = G.world; return { main: w.main, opt: w.optional, faction: w.faction, nests: w.nests.length, hazard: w.hazard, tod: w.tod, weather: w.weather, size: w.W + 'x' + w.H }; });
+  let r, shot = 0;
+  const t0 = Date.now();
+  for (let i = 0; i < 400; i++) {
+    r = await page.evaluate(() => simRun(10));
+    if (SHOTS && i % 12 === 6) { await page.evaluate(() => simDraw()); await page.screenshot({ path: `${SHOTS}/L${level}-r${run}-${String(shot++).padStart(2, '0')}-${r.stage}.png` }); }
+    if (r.state !== 'play') break;
+  }
+  const out = await page.evaluate(() => ({ log: BOT.log, deaths: BOT.deaths, refills: BOT.refills, seals: BOT.seals, stageT: BOT.stageT, aggroPeak: BOT.aggroPeak, aggroAvg: BOT.aggroSum / Math.max(1, BOT.t), fight: BOT.fight, kills: G.kills, lives: G.lives, liberation: G.libGain }));
+  console.log(`\n=== Level ${level} run ${run}: ${info.main} / ${info.opt} / ${info.faction} / ${info.nests} nests / ${info.hazard || 'no hazard'} / ${info.tod} ${info.weather || ''} ===`);
+  for (const [t, m] of out.log) console.log(String(t).padStart(7) + '  ' + m);
+  console.log(`RESULT ${r.result} at clock ${r.clock && r.clock.toFixed(0)} s (sim ${r.t.toFixed(0)} s, real ${((Date.now() - t0) / 1000).toFixed(0)} s); deaths ${out.deaths}, kills ${out.kills}, fight ${out.fight.toFixed(0)} s, aggro peak ${out.aggroPeak} avg ${out.aggroAvg.toFixed(1)}, refills ${out.refills}, seals ${out.seals}`);
+  console.log('stage time: ' + Object.entries(out.stageT).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '));
+  if (errs.length) console.log('PAGE ERRORS:\n  ' + [...new Set(errs)].join('\n  '));
+  await page.close();
+  return { level, main: info.main, result: r.result, clock: r.clock, deaths: out.deaths, errs: errs.length };
+}
+
+const res = [];
+for (const L of levels.length ? levels : [1, 2, 3]) for (let k = 0; k < RUNS; k++) res.push(await play(L, k));
+console.log('\nSUMMARY');
+for (const r of res) console.log(`  L${r.level} ${r.main.padEnd(7)} ${String(r.result).padEnd(5)} ${(r.clock / 60).toFixed(1)} min, ${r.deaths} deaths${r.errs ? ', ' + r.errs + ' page errors' : ''}`);
+await browser.close(); server.close();

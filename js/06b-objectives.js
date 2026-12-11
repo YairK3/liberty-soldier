@@ -69,6 +69,7 @@ function storyLine(t) { if (t) (G.storyQ = G.storyQ || []).push({ t, at: (G.time
 /* runtime setup, called at the end of startMission */
 function objStart() {
   const w = G.world;
+  G.carryWas = false; G.player.carrySwap = null;
   G.alpha = null; G.alphaPing = null; G.alphaPingT = 3; G.alphaSeen = false; G.intel = false;
   roostStart(w); // first: its flock fills the room startMission kept for it under the idle cap
   if (w.main === 'alpha') spawnAlphaPack(w);
@@ -197,6 +198,20 @@ function updateObjectives(dt) {
   updateMissions2(dt, alive); // 06c
   updatePoi(dt, alive); // 06d
   updateRoost(dt, alive);
+  carryHands(p);
+}
+/* picking up a core, the black box or a shell draws the sidearm (one-handed, so you can still shoot); putting it down goes back to the gun you had */
+function carryHands(p) {
+  const held = !!carrying() && !p.dead && !p.mech && !p.car && !p.emp;
+  if (p.dead) p.carrySwap = null;
+  if (held && !G.carryWas) {
+    const w = curWeapon();
+    if (w && !w.def.oneHand && p.weapons[2]) { p.carrySwap = p.cur; swapWeapon(2); msg('Sidearm drawn: it fires one-handed', '#ffd23c'); }
+  } else if (!held && G.carryWas && p.carrySwap != null) {
+    if (p.cur === 2 && p.weapons[p.carrySwap]) swapWeapon(p.carrySwap);
+    p.carrySwap = null;
+  }
+  G.carryWas = held;
 }
 function alphaDown(a) {
   const w = G.world; w.alphaDead = true;
@@ -296,6 +311,7 @@ function objPoints() {
     }
   }
   m2Points(out); // 06c
+  for (const q of w.pois || []) if (q.k === 'mast' && !q.done) out.push([q.x, q.y, POI_DEF.mast.col, 'RADAR TOWER', 1, 'radar']); // 06d: on the compass and the screen edge until it's online (poiMini/poiTactical draw its glyph)
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
   const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
@@ -307,7 +323,7 @@ function objMini(c, k, pulse) {
   m2Mini(c, k, pulse); // 06c: colonists, the evac route, the blast zone
   poiMini(c, k, pulse); // 06d: sites (? until found), scanned caches and samples
   for (const q of objPoints()) {
-    if (q[5] === 'ping') continue;
+    if (q[5] === 'ping' || q[5] === 'radar') continue;
     const x = q[0] * k, y = q[1] * k; c.fillStyle = q[2];
     if (q[5] === 'gen') { c.fillRect(x - 4.5, y - 4.5, 9, 9); c.strokeStyle = 'rgba(79,195,255,' + (0.25 + 0.5 * pulse) + ')'; c.lineWidth = 1; c.strokeRect(x - 6 - pulse * 2, y - 6 - pulse * 2, 12 + pulse * 4, 12 + pulse * 4); }
     else if (q[5] === 'alpha') { c.beginPath(); c.arc(x, y, 3.5 + pulse, 0, TAU); c.fill(); }
@@ -318,6 +334,7 @@ function objTactical(c, ox, oy, k, label, pulse) {
   const pg = G.alphaPing;
   if (G.world.main === 'alpha' && !G.world.alphaDead && !G.alphaSeen && pg) { const f = clamp(pg.t / 15, 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 2; c.setLineDash([6, 5]); c.beginPath(); c.arc(ox + pg.x * k, oy + pg.y * k, Math.max(6, pg.r * k), 0, TAU); c.stroke(); c.setLineDash([]); }
   for (const q of objPoints()) {
+    if (q[5] === 'radar') continue; // poiTactical draws it
     const x = ox + q[0] * k, y = oy + q[1] * k;
     c.fillStyle = q[2];
     if (q[5] === 'gen') c.fillRect(x - 6, y - 6, 12, 12);

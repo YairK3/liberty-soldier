@@ -10,7 +10,7 @@
    drawObjectives / objLights / objInteract / updateObjectives (06b), doneCount (06-mission), updateAliens (preyMove) /
    updateBullets (m2Bullet) / explode (m2Blast) (04-entities), buildActive (bonus list), drawTelegraphs (m2Marks, 09-render),
    ocIcon and the code panel header (10-hud), __g.win (11-main), sounds doors/rescue/yelp/armed/chargetick (01a-audio). */
-const EVAC_TOTAL = 20, EVAC_GROUP = 4, EVAC_GAP = 40;
+const EVAC_TOTAL = 20, EVAC_GROUP = 4, EVAC_GAP = 40, EVAC_CALL = 320, EVAC_HOT = 230; // EVAC_HOT: no group comes out with a bug this close to the door; EVAC_CALL: the next group leaves only with the soldier this close to the door
 const EVAC_NEED = [10, 12, 14, 15]; // colonists you must get out, by difficulty (Easy .. Extreme)
 function evacNeed(di) { return EVAC_NEED[clamp(di | 0, 0, EVAC_NEED.length - 1)]; }
 function evacLossMax(di) { return EVAC_TOTAL - evacNeed(di); } // one more loss than this fails the mission
@@ -123,6 +123,7 @@ function hurtCol(c, dmg, src) {
   c.st = 'dead'; c.deadT = 0; E.dead++;
   burst(c.x, c.y, 10, '#a02a22', 90, 0.5, 3); decal(c.x, c.y, 12, 'rgba(110,20,16,.5)', 1); AU.play('yelp', 0, c.x, c.y);
   const left = evacLossMax(G.diffIdx) - E.dead;
+  if (E.failed) return;
   if (src === 'ff') { G.evacFF++; msg('Colonist killed by friendly fire' + (E.done ? '' : ' (' + Math.max(0, left) + ' more and we fail)'), '#ffb21e'); if (G.evacFF === 1) storyLine('Varga: "That was a civilian. Check your fire."'); }
   else msg('Colonist lost' + (E.done ? '' : ' (' + Math.max(0, left) + ' more and we fail)'), '#ff8a6a');
   evacCheck(E);
@@ -177,7 +178,7 @@ function preyMove(a, dt) {
   if (!p.dead && p.dropT <= 0 && d2(a.x, a.y, p.x, p.y) < 80 * 80) { a.prey = null; a.aggro = true; return false; } // the soldier is in its face: it turns on him
   PREY.x = dx / d; PREY.y = dy / d; PREY.s = a.d.speed * G.diff.speed;
   if (a.type === 'brute' || a.type === 'charger') heavyTurn(a, dx, dy, dt, HEAVY_TURN * 1.5);
-  if (d < a.r + c.r + 5 && a.atkT <= 0) { a.atkT = a.d.atk; hurtCol(c, a.d.dmg * (a.type === 'spitter' ? 0.6 : 1), 'bug'); burst(c.x, c.y, 4, '#a02a22', 60, 0.3, 2); }
+  if (d < a.r + c.r + 5 && a.atkT <= 0) { a.atkT = a.d.atk; hurtCol(c, a.d.dmg * (a.type === 'spitter' ? 0.6 : 1) * G.diff.dmg, 'bug'); burst(c.x, c.y, 4, '#a02a22', 60, 0.3, 2); } // scaled by difficulty like hits on the soldier (it was Hard damage on every difficulty)
   return true;
 }
 function evacStep(c, E, dt, p, alive) {
@@ -198,8 +199,12 @@ function evacStep(c, E, dt, p, alive) {
     if (c.calm <= 0 && Math.random() < 0.35) { c.scare = rand(1, 1.8); c.calm = 4; spd = 0; if (Math.random() < 0.5) AU.play('yelp', 0, c.x, c.y); }
     else { const bx = c.x - bug.x, by = c.y - bug.y, bl = Math.hypot(bx, by) || 1; wx = bx / bl * 0.8 + wx * 0.45; wy = by / bl * 0.8 + wy * 0.45; spd = 150; c.calm = Math.max(c.calm, 0.6); }
   } else if (alive && pd < 170 && pv > 40 && !p.mech) { // follow the soldier while he moves close by
-    const fx = p.x - p.vx / pv * 34 + c.ox - c.x, fy = p.y - p.vy / pv * 34 + c.oy - c.y, fl = Math.hypot(fx, fy);
+    const fx = p.x - Math.cos(p.ang) * 40 + c.ox - c.x, fy = p.y - Math.sin(p.ang) * 40 + c.oy - c.y, fl = Math.hypot(fx, fy); // they huddle behind his back, not in front of his gun
     if (fl > 14) { wx = fx / fl; wy = fy / fl; spd = Math.min(165, 60 + fl * 1.6); } else spd = 0;
+  }
+  if (alive && !p.mech && !p.car) { // never stand in the soldier's line of fire: step out of it, even when cowering
+    const ax = Math.cos(p.ang), ay = Math.sin(p.ang), rx = c.x - p.x, ry = c.y - p.y, along = rx * ax + ry * ay, perp = ry * ax - rx * ay;
+    if (along > -6 && along < 320 && Math.abs(perp) < 26) { const sd = perp >= 0 ? 1 : -1; wx = -ay * sd * 1.6 + wx * 0.3; wy = ax * sd * 1.6 + wy * 0.3; spd = Math.max(spd, 150); c.scare = Math.min(c.scare, 0); }
   }
   const wl = Math.hypot(wx, wy) || 1, k = 1 - Math.exp(-dt * 8);
   c.vx = lerp(c.vx, wx / wl * spd, k); c.vy = lerp(c.vy, wy / wl * spd, k);
@@ -230,9 +235,18 @@ function updateEvac(dt, alive) {
   }
   E.doorT = Math.min(1, E.doorT + dt / 1.4);
   let out = 0; for (const c of E.cols) if (c.st === 'run') out++;
-  // groups leave the shelter one after another: when the last group is through (or after EVAC_GAP s)
   E.relT -= dt;
-  if (E.left > 0 && E.queue === 0 && E.doorT >= 1 && (E.relT <= 0 || (out === 0 && E.relT < EVAC_GAP - 5))) {
+  // groups leave the shelter one after another: when the last group is through (or after EVAC_GAP s), and only once the soldier
+  // is back at the door to lead them, so a group never walks out alone while he is dead or fighting across the map
+  const door = E.path[0], near = alive && d2(p.x, p.y, door.x, door.y) < EVAC_CALL * EVAC_CALL;
+  const ready = !E.failed && E.left > 0 && E.queue === 0 && E.doorT >= 1 && (E.relT <= 0 || (out === 0 && E.relT < EVAC_GAP - 5));
+  let hot = false; // and never into a fight: bugs at the door keep it shut
+  if (ready) for (const a of G.aliens) if (a.hp > 0 && a.emerge <= 0 && !a.under && !a.tut && !(a.h > 20) && d2(a.x, a.y, door.x, door.y) < EVAC_HOT * EVAC_HOT) { hot = true; break; }
+  E.waiting = ready && (hot || (!near && E.group > 0));
+  E.hot = ready && hot;
+  if (E.waiting && !E.waitMsg) { E.waitMsg = true; msg(hot ? 'Bugs at the shelter door: clear them so the colonists can come out' : 'Next colonists are waiting: come back to the shelter door', '#9ad8ff'); AU.play('beep', 0); }
+  if (ready && !hot && (near || E.group === 0)) {
+    E.waitMsg = false;
     E.queue = Math.min(EVAC_GROUP, E.left); E.relT = EVAC_GAP; E.group++; E.spawnT = 0;
     msg('Colonists coming out (group ' + E.group + '/' + Math.ceil(EVAC_TOTAL / EVAC_GROUP) + ')', '#9ad8ff');
     if (E.group > 1) { const c = E.path[E.path.length - 1]; spawnGroup(c.x, c.y, (2 + L * 0.6) * hiveFactor(), 500, 700, true); }
@@ -262,6 +276,10 @@ function updateEvac(dt, alive) {
 /* ---------- the brood heart and the Sunder Charge ---------- */
 function chargeLand(x, y) {
   const H = G.world.heart, L = lvlScale(G.level);
+  if (H && !H.dead) { // thrown right onto the heart: the pod slides off its flank, so its arming panel stays in reach (it sat inside the heart's solid ring)
+    const dx = x - H.x, dy = y - H.y, dl = Math.hypot(dx, dy), rr = H.r + 26;
+    if (dl < rr) { const p = G.player, a = dl > 1 ? Math.atan2(dy, dx) : Math.atan2(p.y - H.y, p.x - H.x); x = H.x + Math.cos(a) * rr; y = H.y + Math.sin(a) * rr; }
+  }
   let code = ''; for (let k = 0; k < 6; k++) code += 'UDLR'[(Math.random() * 4) | 0];
   const reach = H && !H.dead && d2(x, y, H.x, H.y) < (SUNDER_R + H.r * 0.5) ** 2;
   G.charge = { x, y, code, head: 'ARM SUNDER CHARGE', label: '', unlocked: false, armed: false, t: SUNDER_T, beepT: 0, reach };
@@ -282,6 +300,29 @@ function chargeBlast(C) {
   G.charge = null;
   if (H && !H.dead && d2(C.x, C.y, H.x, H.y) < (SUNDER_R + H.r * 0.5) ** 2) heartDown(H);
   else if (H && !H.dead) { G.bonus.sunder = (G.bonus.sunder || 0) + 1; G.cd.sunder = 20; buildActive(); msg('The blast missed the brood heart. Another charge in 20 s', '#ff8a6a'); storyLine('Varga: "Missed the heart. Command is sending another charge. Put it closer."'); }
+}
+/* an armed charge hums: bugs near it that aren't on top of the soldier walk in to it (a.lure, moved by lureMove from updateAliens), so the blast pays off */
+const LURE_R = 560;
+function chargeLure(C) {
+  const p = G.player, pAlive = !p.dead && p.dropT <= 0;
+  queryAliens(C.x, C.y, LURE_R);
+  for (let i = 0; i < nearN; i++) {
+    const a = G.aliens[NEAR[i]];
+    if (a.lure || a.hp <= 0 || a.emerge > 0 || a.tut || a.alpha || a.calling > 0 || a.d.fly || a.d.under || a.type === 'titan' || a.d.mach || a.d.coda || (a.state | 0) !== 0) continue;
+    if (d2(a.x, a.y, C.x, C.y) > LURE_R * LURE_R || (pAlive && d2(a.x, a.y, p.x, p.y) < 150 * 150)) continue;
+    a.lure = C; a.prey = null;
+  }
+}
+const LURE = { x: 0, y: 0, s: 0 };
+function lureMove(a, dt) {
+  const C = a.lure, p = G.player;
+  if (C !== G.charge || !C.armed) { a.lure = null; return false; }
+  if (!p.dead && p.dropT <= 0 && d2(a.x, a.y, p.x, p.y) < 90 * 90) { a.lure = null; a.aggro = true; return false; } // the soldier is in its face: it turns on him
+  const dx = C.x - a.x, dy = C.y - a.y, d = Math.hypot(dx, dy) || 1;
+  if (d < 26 + a.r) { LURE.x = -dy / d; LURE.y = dx / d; LURE.s = a.d.speed * 0.25; return true; } // circling the pod
+  LURE.x = dx / d; LURE.y = dy / d; LURE.s = a.d.speed * G.diff.speed * (a.type === 'brute' || a.type === 'charger' ? 0.8 : 1);
+  if (a.type === 'brute' || a.type === 'charger') heavyTurn(a, dx, dy, dt, HEAVY_TURN * 1.5);
+  return true;
 }
 function heartDown(H) {
   const w = G.world; H.dead = true;
@@ -311,8 +352,10 @@ function updateDemo(dt, alive) {
   }
   const C = G.charge; if (!C) return;
   if (G.termPanel && G.termPanel.t === C && (!alive || d2(p.x, p.y, C.x, C.y) > 70 * 70)) G.termPanel = null;
-  if (C.unlocked && !C.armed) { C.armed = true; C.t = SUNDER_T; AU.play('armed', 0, C.x, C.y); AU.play('siren'); msg('Sunder Charge armed: GET CLEAR!', '#ff5a3c'); storyLine('Varga: "Charge is live. Run now, admire it later."'); }
+  if (C.unlocked && !C.armed) { C.armed = true; C.t = SUNDER_T; AU.play('armed', 0, C.x, C.y); AU.play('siren'); msg('Sunder Charge armed: GET CLEAR! Its hum draws the bugs in', '#ff5a3c'); storyLine('Varga: "Charge is live. Run now, admire it later."'); }
   if (!C.armed) return;
+  C.lureT = (C.lureT || 0) - dt;
+  if (C.lureT <= 0 && C.t > 1.2) { C.lureT = 0.5; chargeLure(C); }
   C.t -= dt; C.beepT -= dt;
   if (C.beepT <= 0) { C.beepT = C.t > 5 ? 1 : C.t > 2 ? 0.5 : 0.2; AU.play('chargetick', C.t < 3 ? 1 : 0, C.x, C.y); }
   if (C.t <= 0) chargeBlast(C);
@@ -347,7 +390,7 @@ function m2Cards(card, pips) {
   if (w.main === 'evac') {
     const E = w.evac, out = E.cols.filter(c => c.st === 'run').length, lost = evacLossMax(G.diffIdx);
     let h = card('b' + (E.done ? ' ok' : ''), 'EVACUATE COLONISTS', E.saved + '/' + E.need,
-      !E.open ? 'Open the shelter · E at the console' : (out ? out + ' on the run · ' : '') + 'Lost ' + E.dead + '/' + lost, E.done ? null : E.saved / E.need);
+      !E.open ? 'Open the shelter · E at the console' : E.waiting && !out ? (E.hot ? 'Clear the bugs from the door' : 'Next group waiting at the door') : (out ? out + ' on the run · ' : '') + 'Lost ' + E.dead + '/' + lost, E.done ? null : E.saved / E.need);
     return h;
   }
   if (w.main === 'demo') {
@@ -373,8 +416,8 @@ function m2Stat() {
 }
 function m2Brief(objRow) {
   const w = G.world; m2Icons();
-  if (w.main === 'evac') { const n = evacNeed(SAVE.difficulty); return objRow('b', 'evac', 'Evacuate ' + n + ' colonists', 'Open the shelter at its console, then guard the colonists on the run to the lifter pad. Get ' + n + ' of ' + EVAC_TOTAL + ' out; lose more than ' + (EVAC_TOTAL - n) + ' and the mission fails. Your fire and strikes hurt them too.'); }
-  if (w.main === 'demo') return objRow('o', 'heart', 'Brood heart', 'Only the Sunder Charge breaks it. Call the charge next to the heart, type the arming code at the pod, then get clear: 10 s later it levels everything nearby, you included.');
+  if (w.main === 'evac') { const n = evacNeed(SAVE.difficulty); return objRow('b', 'evac', 'Evacuate ' + n + ' colonists', 'Open the shelter at its console, then lead them to the lifter pad in groups of four: each group waits at the door until you come back for it. Get ' + n + ' of ' + EVAC_TOTAL + ' out; lose more than ' + (EVAC_TOTAL - n) + ' and the mission fails. Your fire and strikes hurt them too.'); }
+  if (w.main === 'demo') return objRow('o', 'heart', 'Brood heart', 'Only the Sunder Charge breaks it. Call the charge next to the heart, type the arming code at the pod, then get clear: its hum draws nearby bugs in, and 10 s later it levels everything around it, you included.');
   return '';
 }
 function m2Points(out) {
@@ -383,6 +426,7 @@ function m2Points(out) {
     const busy = E.left + E.queue > 0 || E.cols.some(c => c.st === 'run');
     if (G.phase === 'obj' && !E.open) out.push([E.con.x, E.con.y, '#4fc3ff', 'SHELTER', 2, 'shelter']);
     if (E.open && busy) out.push([E.pad.x, E.pad.y, '#9ad8ff', 'LIFTER PAD', G.phase === 'obj' ? 2 : 1, 'evacpad']);
+    if (E.waiting) out.push([E.path[0].x, E.path[0].y, '#ffd23c', 'COLONISTS WAITING', 2, 'shelter']);
   }
   if (H && !H.dead && G.phase === 'obj') out.push([H.x, H.y, '#ff7a4a', 'BROOD HEART', 2, 'heart']);
   if (C) out.push([C.x, C.y, '#ff4a2a', C.armed ? 'CHARGE ' + Math.ceil(C.t) : 'SUNDER CHARGE', 2, 'charge']);

@@ -1,6 +1,11 @@
 # Changelog
 
 ## 2026-12-11
+- Radar tower (was the sounding mast): on every map, a short walk from the landing zone, and marked from the drop on the minimap (with a pulse), the tactical map, the compass, the screen edge and the briefing. Switch it on early: once online it marks every site, cache and sample as before and now also shows every bug on the maps for 30 s.
+- Evacuation: each group of colonists now waits at the shelter door until you come back to lead it out (a COLONISTS WAITING marker and a card line tell you), and no group comes out while bugs are at the door. Colonists huddle behind your back instead of in front of your gun and step out of your line of fire, so friendly fire is much rarer. Bug bites on colonists now follow the difficulty (they used to hit as hard as on Hard on every difficulty).
+- Brood heart: an armed Sunder Charge hums and draws nearby bugs in (not the ones already on you), so the blast wipes out the swarm that came for it. Fixed: a charge thrown straight onto the heart landed inside it and could never be armed; it now lands on the heart's flank.
+- Picking up a Warden core, the black box or a battery shell draws your sidearm, which fires one-handed; putting it down or delivering it switches back to your gun.
+- `tests/playtest.mjs`: a bot that plays whole missions faster than real time and prints a timeline per mission (for tuning).
 - Rockets, grenade launcher rounds, Gavel tubes, autocannon shells and the walker's rockets now burst where you aim instead of flying on until they hit something, so you can drop them straight into a bug hole or fabricator vent. They still go off early on a bug in the way, and never closer than a safe distance from you.
 - Hits feel heavier: every hit jolts a bug back along the shot, and a big hit (Marksman, Magistrate, a close scattergun blast) staggers light bugs for a moment, which also knocks a leaping hunter out of its leap. Heavies don't stagger, and a short cooldown stops stun-locking.
 - Kills shove the body: corpses slide back along the killing shot or blast and settle, bigger bodies less.

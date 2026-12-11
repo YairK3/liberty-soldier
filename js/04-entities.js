@@ -887,6 +887,8 @@ function updateAliens(dt) {
     } else if (a.d.coda && a.aggro) { // the Coda: their own AI (04h-coda), writes FLY
       updateCoda(a, dt, p, dx, dy, dist, pAlive);
       wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
+    } else if (a.lure && lureMove(a, dt)) { // drawn to an armed Sunder Charge (06c)
+      wantX = LURE.x; wantY = LURE.y; spd = LURE.s;
     } else if (a.prey && preyMove(a, dt)) { // hunting a colonist (06c)
       wantX = PREY.x; wantY = PREY.y; spd = PREY.s;
     } else if (a.d.fly || a.d.under) { // Descant / Undertone: their own movers (below), write FLY
