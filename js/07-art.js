@@ -395,16 +395,17 @@ function bakeGroundTile(w, tx, ty) {
   const g = cv.getContext('2d'), x0 = tx * S - P, y0 = ty * S - P, x1 = x0 + S + P * 2, y1 = y0 + S + P * 2;
   const near = (x, y, r) => x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1;
   g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  g.fillStyle = ART.groundPat; g.fillRect(x0, y0, S + P * 2, S + P * 2); // the pattern is anchored to world space, so tiles line up
+  const PT = paintGround(w); // painted ground (07c), or null while it loads / if it failed
+  g.fillStyle = PT ? PT.pat : ART.groundPat; g.fillRect(x0, y0, S + P * 2, S + P * 2); // the pattern is anchored to world space, so tiles line up
   if (ART.macroPat) { // broad light/dark undulation and biome tint patches, so the 512-unit texture never reads as a repeat
-    g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.55; g.fillStyle = ART.macroPat; g.fillRect(x0, y0, S + P * 2, S + P * 2);
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = ART.tintPat; g.fillRect(x0, y0, S + P * 2, S + P * 2);
+    g.globalCompositeOperation = 'overlay'; g.globalAlpha = PT ? 0.3 : 0.55; g.fillStyle = ART.macroPat; g.fillRect(x0, y0, S + P * 2, S + P * 2);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = PT ? 0.4 : 1; g.fillStyle = ART.tintPat; g.fillRect(x0, y0, S + P * 2, S + P * 2); g.globalAlpha = 1;
   }
   for (const h of w.haze) { if (!near(h.x, h.y, h.r)) continue; g.globalAlpha = h.a * (h.warm ? 0.85 : 0.7); g.drawImage(h.warm ? ART.hazeWarm : ART.hazeTint, h.x - h.r, h.y - h.r, h.r * 2, h.r * 2); }
   g.globalAlpha = 1;
   const dc = w.deco, pal = w.pal, gb = hexRgb(pal.ground), gdk = rgbS(mulC(gb, 0.38), 0.5), glt = rgbS(mixC(gb, [255, 250, 235], 0.3), 0.35);
   g.lineCap = 'round'; g.lineJoin = 'round';
-  if (dc) {
+  if (dc && !PT) {
     for (const ln of dc.lanes) { // ash: dark basalt flows
       if (!near(ln.x, ln.y, ln.r)) continue;
       const b = ln.blobs;
@@ -438,7 +439,8 @@ function bakeGroundTile(w, tx, ty) {
       g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = fw * 0.4; g.stroke();
     }
   }
-  for (const cr of w.cracks) { // lava cracks: scorched halo and charred lips (the glow is drawn live)
+  if (PT) for (const cr of w.cracks) paintLava(g, PT, cr, near);
+  else for (const cr of w.cracks) { // lava cracks: scorched halo and charred lips (the glow is drawn live)
     if (!near(cr.x, cr.y, cr.r + 20)) continue;
     const J = crackJag(cr), path = (ox, oy) => { g.beginPath(); for (const l of J) polyLine(g, l, ox, oy); };
     g.lineJoin = 'miter'; g.miterLimit = 3;
@@ -461,19 +463,21 @@ function bakeGroundTile(w, tx, ty) {
     smoothBlob(g, p.x, p.y, p.r, p.edge); g.strokeStyle = 'rgba(' + pc[3] + ',.55)'; g.lineWidth = 1.2; g.stroke();
   }
   // pebbles: cast shadow, body, lit cap
+  if (PT) { for (const p of w.pebbles) if (near(p.x, p.y, 20)) paintPebble(g, PT, p.x, p.y, 8 + p.r * 2.6, pHash(p.x, p.y)); if (dc && dc.stones) for (const q of dc.stones) if (near(q.x, q.y, 16)) paintPebble(g, PT, q.x, q.y, 6 + q.s * 3, pHash(q.x, q.y)); } else {
   g.fillStyle = 'rgba(12,10,8,.35)';
   for (const p of w.pebbles) { if (!near(p.x, p.y, p.r + 2)) continue; g.beginPath(); g.ellipse(p.x + p.r * 0.35, p.y + p.r * 0.45, p.r, p.r * 0.7, p.rot, 0, TAU); g.fill(); }
   g.fillStyle = pal.pebble;
   for (const p of w.pebbles) { if (!near(p.x, p.y, p.r)) continue; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * 0.7, p.rot, 0, TAU); g.fill(); }
   g.fillStyle = 'rgba(' + pal.rockLight.join(',') + ',.6)';
   for (const p of w.pebbles) { if (!near(p.x, p.y, p.r)) continue; g.beginPath(); g.ellipse(p.x - p.r * 0.2, p.y - p.r * 0.25, p.r * 0.55, p.r * 0.35, p.rot, 0, TAU); g.fill(); }
-  if (dc && dc.stones) for (const q of dc.stones) if (near(q.x, q.y, q.s + 2)) bakeChunk(g, q);
+  if (dc && dc.stones) for (const q of dc.stones) if (near(q.x, q.y, q.s + 2)) bakeChunk(g, q); }
   for (const c of w.craters) {
     if (!near(c.x, c.y, c.r * 1.35)) continue;
+    if (PT && paintCrater(g, PT, c.x, c.y, c.r * 1.05, c.v | 0, c.sq, 0)) { if (c.rub) for (const q of c.rub) paintPebble(g, PT, q.x, q.y, 8 + q.s * 3, pHash(q.x, q.y)); continue; }
     const s = c.r / 94 * 128, sq = c.sq || 1; g.drawImage(ART.craters[c.v | 0], c.x - s, c.y - s * sq, s * 2, s * 2 * sq);
     if (c.rub) for (const q of c.rub) bakeChunk(g, q);
   }
-  if (dc) {
+  if (dc && !PT) {
     for (const d of dc.drifts) { // frost: wind-blown snow drifts with a blue shadow on the lee side
       if (!near(d.x, d.y, d.rx * 1.2)) continue;
       g.save(); g.translate(d.x, d.y); g.rotate(d.a);
@@ -519,7 +523,7 @@ function bakeGroundTile(w, tx, ty) {
     softShadow(g, k, rk.r * 0.45, rk.r * 0.3, rk.r * 0.38, 'rgba(6,5,5,.38)', () => { for (let s = 0; s <= 1; s += 0.34) polyPath(g, o, rk.x + rk.r * 0.32 * s, rk.y + rk.r * 0.4 * s); });
     softShadow(g, k, rk.r * 0.18, 0, 0, 'rgba(4,3,3,.5)', () => polyPath(g, o, rk.x, rk.y, 1.18)); // AO grime ring all round where the rock meets the ground
     softShadow(g, k, Math.max(3, rk.r * 0.08), 1, 1.5, 'rgba(3,2,2,.85)', () => polyPath(g, o, rk.x, rk.y, 1.05));
-    if (rk.rub) for (const q of rk.rub) bakeChunk(g, q);
+    if (rk.rub) for (const q of rk.rub) { if (PT) paintPebble(g, PT, q.x, q.y, 8 + q.s * 3.2, pHash(q.x, q.y)); else bakeChunk(g, q); }
   }
   for (const pr of w.props) {
     if (!near(pr.x, pr.y, 70)) continue;
@@ -536,7 +540,7 @@ function bakeGroundTile(w, tx, ty) {
   { const e = w.extract; if (near(e.x, e.y, 150)) softShadow(g, k, 10, 0, 0, 'rgba(4,3,3,.5)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 104, e.y + Math.sin(a) * 104); } g.closePath(); }); }
   for (const pr of w.props) if (near(pr.x, pr.y, 70)) softShadow(g, k, 8, 0, 0, 'rgba(4,3,3,.4)', () => g.arc(pr.x, pr.y, pr.kind === 'bunker' ? 30 : 20, 0, TAU));
   for (const n of w.nests) if (n.holes) for (const h of n.holes) if (near(h.x, h.y, 60)) softShadow(g, k, 10, 0, 0, 'rgba(4,3,3,.55)', () => g.arc(h.x, h.y, h.r * 1.7, 0, TAU)); // grime where the mounds meet the ground
-  if (w.scars) for (const s of w.scars) if (near(s.x, s.y, s.r * 1.5)) stampScar(g, s);
+  if (w.scars) for (const s of w.scars) if (near(s.x, s.y, s.r * 1.5)) stampScar(g, s, PT);
   g.globalAlpha = 1;
   return cv;
 }
@@ -568,7 +572,10 @@ function bakeChunk(g, q) { // a small lit stone: soft shadow, dark body, mid fac
   poly(-q.s * 0.1, -q.s * 0.12, 0.78); g.fillStyle = ART.rubble[2]; g.fill();
   poly(-q.s * 0.22, -q.s * 0.26, 0.45); g.fillStyle = ART.rubble[1]; g.fill();
 }
-function stampScar(g, s) {
+function stampScar(g, s, PT) {
+  if (PT === undefined && GT.w) PT = paintGround(GT.w);
+  if (PT && s.k === 4 && paintCrater(g, PT, s.x, s.y, s.r * 0.9, pHash(s.x, s.y) % 3, 1, s.rot)) return;
+  if (PT && s.k === 2) { const im = pimg('scorch'); if (im) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot || 0); g.globalAlpha = 0.85; g.drawImage(im, -s.r * 1.4, -s.r * 1.4, s.r * 2.8, s.r * 2.8); g.restore(); g.globalAlpha = 1; return; } }
   if (s.k === 2) { g.globalAlpha = 0.85; g.drawImage(ART.hazeDark, s.x - s.r * 1.5, s.y - s.r * 1.5, s.r * 3, s.r * 3); } // soft scorch
   else if (s.k === 4) { if (!FX.craters) return; const img = FX.craters[s.r < 40 ? 0 : s.r < 90 ? 1 : 2]; g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.globalAlpha = 0.9; g.drawImage(img, -s.r, -s.r, s.r * 2, s.r * 2); g.restore(); }
   else if (s.k === 8) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.fillStyle = s.c; g.beginPath(); g.ellipse(-2, 0, s.r * 0.75, s.r * 0.55, 0, 0, TAU); g.fill(); for (const a of [-0.5, 0, 0.5]) { g.beginPath(); g.ellipse(s.r * 0.55 + Math.cos(a) * s.r * 0.35, Math.sin(a) * s.r * 0.7, s.r * 0.38, s.r * 0.18, a, 0, TAU); g.fill(); } g.restore(); } // walker footprint: pad + three toes
@@ -617,7 +624,7 @@ function drawGround(w, vis, L, T, R, B) {
   }
   // glowing lava cracks
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const cr of w.cracks) {
+  for (const cr of (paintGround(w) ? [] : w.cracks)) {
     if (!vis(cr.x, cr.y, cr.r)) continue;
     const pulse = 0.75 + 0.25 * Math.sin(G.t * 2 + cr.ph), J = crackJag(cr);
     const pass = (width, style) => { ctx.strokeStyle = style; ctx.lineWidth = width; ctx.beginPath(); for (const l of J) { ctx.moveTo(l[0], l[1]); for (let k = 2; k < l.length; k += 2) ctx.lineTo(l[k], l[k + 1]); } ctx.stroke(); };
@@ -644,7 +651,7 @@ function drawGround(w, vis, L, T, R, B) {
   // hive creep (baked), with drifting spores on top
   for (const n of w.nests) {
     if (!vis(n.x, n.y, n.creepS / 2)) continue;
-    ctx.globalAlpha = n.dead ? 0.55 : 1;
+    ctx.globalAlpha = (n.dead ? 0.55 : 1) * (paintGround(w) ? 0.55 : 1);
     ctx.drawImage(n.creepCv, n.x - n.creepS / 2, n.y - n.creepS / 2, n.creepS, n.creepS);
     ctx.globalAlpha = 1;
     if (n.dead || !w.pal.creep || n.fab) continue;
@@ -743,6 +750,7 @@ function drawNestSacs(n) { // spore sacs breathe in and out; the glow sits in th
 function drawNest(n) {
   if (n.fab) { drawFab(n); return; } // a Tithe fabricator (04f-machines)
   if (n.spire) { drawSpire(n); return; } // a Coda spire (04h-coda)
+  paintNestWeb(n);
   for (const s of n.stalks) { // veined bulb on a fleshy stalk, breathing
     const pu = 0.6 + 0.4 * Math.sin(G.t * 3 + s.ph), sway = Math.sin(G.t * 1.2 + s.ph) * 2, bx = s.x + sway * 1.5, by = s.y - 16, br = 9 + pu * 1.5;
     ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(s.x + 9, s.y + 6, 13, 6, 0.4, 0, TAU); ctx.fill();
@@ -753,9 +761,8 @@ function drawNest(n) {
   }
   if (n.sacs && !n.dead) drawNestSacs(n);
   for (const h of n.holes) {
-    if (h.dead) continue; // a sealed hole is just its scorch crater (decal)
-    const M = h.r * 3.64, img = ART.holes[((h.rot * 10) | 0) % 3];
-    ctx.drawImage(img, h.x - M / 2, h.y - M / 2, M, M);
+    if (h.dead) { paintHole(h, true); continue; } // a sealed hole is just its scorch crater (decal)
+    if (!paintHole(h, false)) { const M = h.r * 3.64, img = ART.holes[((h.rot * 10) | 0) % 3]; ctx.drawImage(img, h.x - M / 2, h.y - M / 2, M, M); }
     const gl = 0.6 + 0.4 * Math.sin(G.t * 2 + h.rot), gs = h.r * (1.1 + gl * 0.25);
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 * gl; ctx.drawImage(lightSprite('255,120,30'), h.x + 1 - gs / 2, h.y + 2 - gs / 2, gs, gs); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; // something glows down in the throat
     if (h.flash > 0) { h.flash -= 1 / 60; ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill(); }
@@ -865,6 +872,7 @@ function bakeRock(rk, k) {
   rk.spr = cv; rk.sprK = k; rk.sprH = H;
 }
 function drawRock(rk) {
+  if (paintRock(rk)) return;
   const k = GT.k || 2;
   if (!rk.spr || rk.sprK !== k) {
     if (!rk.spr) { RS.list.push(rk); if (RS.list.length > RS.cap) { RS.list.sort((a, b) => a.sprU - b.sprU); const old = RS.list.shift(); RS.free.push(old.spr); old.spr = null; if (RS.free.length > 6) RS.free.length = 6; } }
@@ -1102,7 +1110,7 @@ function bugLegFrame(type, R, f) { // legs baked per gait frame (BUG_LF per stri
   LEG_STUB.gait = f / BUG_LF * TAU / 1.4; bugLegs(g, LEG_STUB, R, LW[0], LW[1], 0, BUG_COL[type]);
   return c;
 }
-const BUG_LEGW = { skitter: [2.2, 1.75], hunter: [1.9, 2.15], spitter: [2.6, 1.55], spewer: [3.2, 1.5], brute: [4.4, 1.3], charger: [4.6, 1.28], titan: [7, 1.25], flyer: [1.5, 1.1], burrower: [3.6, 1.35] };
+const BUG_LEGW = { skitter: [1.4, 1.75], hunter: [1.2, 2.15], spitter: [1.7, 1.55], spewer: [2.1, 1.5], brute: [2.9, 1.3], charger: [3, 1.28], titan: [4.6, 1.25], flyer: [1.5, 1.1], burrower: [2.4, 1.35] }; // thin jointed legs (the painted bodies carry the bulk)
 function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the small ones)
   const t = a.type, big = t === 'brute' || t === 'charger' || t === 'titan';
   const hx = R * (t === 'skitter' ? 0.92 : t === 'hunter' ? 0.98 : t === 'spitter' ? 0.92 : t === 'spewer' ? 0.98 : t === 'charger' ? 1.12 : t === 'titan' ? 1.18 : 1.1);
@@ -1162,7 +1170,8 @@ function drawAlien(a) {
   const go = ctx.globalCompositeOperation;
   ctx.save(); ctx.translate(pv, 0); ctx.rotate(sway); ctx.translate(-pv, 0);
   if (t === 'spitter' || t === 'spewer') { const br = 1 + Math.sin(G.t * 3 + a.leg) * 0.025; ctx.translate(-R * 0.6, 0); ctx.scale(br, br); ctx.translate(R * 0.6, 0); } // breathing sac
-  ctx.drawImage(sa, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R);
+  const PBUG = paintBug(a, t, R, vs, fl);
+  if (!PBUG) ctx.drawImage(sa, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R);
   if (t === 'spitter' || t === 'spewer' || t === 'titan') { // the bile glows and throbs
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,170,40,' + (0.14 + 0.12 * Math.sin(G.t * 5 + a.leg)) + ')';
     if (t === 'titan') { for (let sd = -1; sd <= 1; sd += 2) { bE(ctx, -R * 0.4, sd * R * 0.64, R * 0.3, R * 0.18); ctx.fill(); } }
@@ -1170,12 +1179,12 @@ function drawAlien(a) {
     ctx.globalCompositeOperation = go;
   }
   if (a.d && a.d.rear) { const pu = 0.6 + 0.4 * Math.sin(G.t * 4 + a.leg); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(130,255,80,' + (0.16 + 0.3 * pu) + ')'; bE(ctx, -R * 1.0, 0, R * 0.26, R * 0.32); ctx.fill(); ctx.globalCompositeOperation = go; } // soft weak spot pulses
-  if (fl) { const si = BUG_SPR.sil[t + 'a']; ctx.globalAlpha = fl; ctx.drawImage(si, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R); ctx.globalAlpha = 1; }
+  if (fl && !PBUG) { const si = BUG_SPR.sil[t + 'a']; ctx.globalAlpha = fl; ctx.drawImage(si, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R); ctx.globalAlpha = 1; }
   ctx.restore();
   const open = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(G.t * (a.aggro ? 11 : 4) + a.leg * 5)) + (a.state === 1 ? 0.25 : 0);
-  bugJaws(a, R, open, false);
-  ctx.drawImage(sf, sf.ox * R, sf.oy * R, sf.w * R, sf.h * R);
-  if (fl) { const si = BUG_SPR.sil[t + 'f']; ctx.globalAlpha = fl; ctx.drawImage(si, sf.ox * R, sf.oy * R, sf.w * R, sf.h * R); ctx.globalAlpha = 1; }
+  if (!PBUG) { bugJaws(a, R, open, false);
+  ctx.drawImage(sf, sf.ox * R, sf.oy * R, sf.w * R, sf.h * R); }
+  if (fl && !PBUG) { const si = BUG_SPR.sil[t + 'f']; ctx.globalAlpha = fl; ctx.drawImage(si, sf.ox * R, sf.oy * R, sf.w * R, sf.h * R); ctx.globalAlpha = 1; }
   if (t === 'titan' && a.state >= 1) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,220,120,.9)'; bE(ctx, R * 1.16, 0, R * (a.state === 1 ? 0.1 + 0.05 * Math.sin(G.t * 30) : 0.16), R * (a.state === 1 ? 0.16 + 0.06 * Math.sin(G.t * 30) : 0.24)); ctx.fill(); ctx.globalCompositeOperation = go; }
   if ((t === 'brute' || t === 'charger') && a.state === 1 && Math.sin(G.t * 40) > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,110,50,.35)'; bE(ctx, 0, 0, R * 1.1, R * 0.85); ctx.fill(); ctx.globalCompositeOperation = go; } // winding up
   if (a.burn > 0 || a.slow > 0) { // on fire: charred with a flicker; gassed: sickly green

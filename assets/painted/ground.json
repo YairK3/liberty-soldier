@@ -1,0 +1,1 @@
+{"tile":{"size":2048,"world":512},"pebbles":{"cols":8,"rows":4,"cell":96,"worldPerCell":24},"crater":{"variants":3,"radiusFrac":0.4},"lava":{"variants":3,"size":768},"biomes":["hive","ash","frost"]}

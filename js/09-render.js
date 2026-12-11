@@ -34,6 +34,7 @@ function gunZoom(p) {
   const w = p.weapons && (p.weapons[p.cur] || null);
   return (w && ZOOM_GUN[w.id]) || 1;
 }
+const VIEW_ZOOM = 1.2;
 function updateZoom(dt) {
   const p = G.player;
   let target = 1;
@@ -44,6 +45,7 @@ function updateZoom(dt) {
       else if (p.sprint || G.extractT >= 0 || G.shuttle) target = 0.88;
       else if (p.mech || p.emp) target = 0.78; // see more around the walker or a manned gun
       else if (p.car) target = 0.88 - Math.min(0.08, roverSpeed(p.car) / 4000); // and further at the wheel
+      target *= VIEW_ZOOM; // closer camera for the painted art (long-range guns still pull out as far as before)
       if (!p.dead) target = Math.min(target, gunZoom(p));
     }
   }
@@ -502,7 +504,8 @@ function drawPlayer(p) {
   // cape: charcoal cloth on a spring that trails behind the way you move (it swings out when you strafe or turn), shaded along
   // its length with folds, a yellow border and our own chevron emblem; flutters more when moving fast
   const cp = soldierCape(p, ra, sp), fl = Math.sin(G.t * 9 + p.walk) * (1.5 + sp * 2.5 + (p.diveT > 0 ? 4 : 0)), fl2 = Math.sin(G.t * 9 + p.walk - 1.3) * (1.2 + sp * 2), len = 21 + sp * 7 + cp.str * 3;
-  { const bend = cp.o, cr = (x, y, f) => { const a = bend * f, c = Math.cos(a), sn = Math.sin(a), dx = x + 5; return [-5 + dx * c - y * sn, dx * sn + y * c]; }; // rotate around the shoulders, more toward the hem
+  const PS = paintSoldier(p, w, ra);
+  if (PS) paintCape(p, PS, cp); else { const bend = cp.o, cr = (x, y, f) => { const a = bend * f, c = Math.cos(a), sn = Math.sin(a), dx = x + 5; return [-5 + dx * c - y * sn, dx * sn + y * c]; }; // rotate around the shoulders, more toward the hem
     const A = cr(-5, -11, 0), B = cr(-len * 0.6, -13 + fl, 0.55), C = cr(-len, -9 + fl * 1.5, 1), D = cr(-len - 3, fl2, 1), E = cr(-len - 2, 9 - fl, 1), F = cr(-len * 0.6, 13 - fl, 0.55), H = cr(-5, 11, 0);
     const cg = ctx.createLinearGradient(-5, 0, C[0], C[1]); cg.addColorStop(0, '#3a3d44'); cg.addColorStop(0.45, '#24272d'); cg.addColorStop(1, '#101216'); ctx.fillStyle = cg;
     ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.quadraticCurveTo(B[0], B[1], C[0], C[1]); ctx.quadraticCurveTo(D[0], D[1], E[0], E[1]); ctx.quadraticCurveTo(F[0], F[1], H[0], H[1]); ctx.closePath(); ctx.fill();
@@ -515,6 +518,7 @@ function drawPlayer(p) {
     const em = cr(-len * 0.55, fl * 0.4, 0.55); ctx.save(); ctx.translate(em[0], em[1]); ctx.rotate(bend * 0.55); ctx.fillStyle = '#f2c230'; // emblem: three stacked chevrons
     for (let k = 0; k < 3; k++) { const o = k * 2.6; ctx.beginPath(); ctx.moveTo(o + 2, 0); ctx.lineTo(o - 1, -3.2 + k * 0.6); ctx.lineTo(o, 0); ctx.lineTo(o - 1, 3.2 - k * 0.6); ctx.closePath(); ctx.fill(); }
     ctx.restore(); }
+  if (PS) paintSoldierBody(p, PS, w, ra, jh); else {
   // backpack with a swaying antenna whip (a bigger, coloured one when a stratagem backpack is equipped)
   if (p.pack) { const pc = { jump: '#5a6470', dog: '#3a5a7a', supplypack: '#4c6a4e', shieldpack: '#2e5f86' }[p.pack.id]; ctx.fillStyle = pc; ctx.beginPath(); ctx.rect(-17, -9, 12, 18); ctx.fill(); soldierLit(-11, 0, 6, 9, lx, ly, 0.35); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; ctx.strokeRect(-17, -9, 12, 18);
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-16, -3.5, 10, 1); ctx.fillRect(-16, 2.5, 10, 1);
@@ -603,6 +607,7 @@ function drawPlayer(p) {
   ctx.fillStyle = '#6ff0ff'; ctx.fillRect(5, -3.6, 1.2, 7.2); ctx.fillRect(6, -0.6, 2.4, 1.2);
   { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(90,230,255,.35)'; ctx.beginPath(); ctx.ellipse(6, 0, 3.4, 5.6, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go; } // visor glow
   { const gt = (G.t * 0.45 + p.walk * 0.05) % 1.6; if (gt < 0.5) { ctx.fillStyle = 'rgba(255,255,255,' + Math.sin(gt / 0.5 * Math.PI) * 0.95 + ')'; ctx.fillRect(4.6, -4 + gt / 0.5 * 7, 1.6, 1.2); } } // visor glint
+  } // end procedural soldier body
   { const cr = carrying(); if (cr === G.world.blackbox) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } else if (cr && cr.shell) drawShellHeld(); else if (cr) drawCell(-14, 0, 0.8); } // carrying the black box or a power cell
   if (CM.ready) { // holding the beacon
     ctx.fillStyle = 'rgb(' + catRgb(CM.ready) + ')'; ctx.beginPath(); ctx.arc(6, -10, 3.6, 0, TAU); ctx.fill();
