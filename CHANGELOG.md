@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-11
+- Radar tower (was the sounding mast): on every map, a short walk from the landing zone, and marked from the drop on the minimap (with a pulse), the tactical map, the compass, the screen edge and the briefing. Switch it on early: once online it marks every site, cache and sample as before and now also shows every bug on the maps for 30 s.
+- Evacuation: each group of colonists now waits at the shelter door until you come back to lead it out (a COLONISTS WAITING marker and a card line tell you), and no group comes out while bugs are at the door. Colonists huddle behind your back instead of in front of your gun and step out of your line of fire, so friendly fire is much rarer. Bug bites on colonists now follow the difficulty (they used to hit as hard as on Hard on every difficulty).
+- Brood heart: an armed Sunder Charge hums and draws nearby bugs in (not the ones already on you), so the blast wipes out the swarm that came for it. Fixed: a charge thrown straight onto the heart landed inside it and could never be armed; it now lands on the heart's flank.
+- Picking up a Warden core, the black box or a battery shell draws your sidearm, which fires one-handed; putting it down or delivering it switches back to your gun.
+- `tests/playtest.mjs`: a bot that plays whole missions faster than real time and prints a timeline per mission (for tuning).
+
 ## 2026-12-10
 - Briefing: switching mission or planet (the ◀ ▶ picker, the War tab, Daily Op) no longer rebuilds the whole screen. The frame, tabs, footer, planet projector and war map stay put; only the planet name, objectives, chips, Major Order and war info update, and the globe fades to the new surface without restarting its spin.
 - The Coda (glass-shelled psions) are off for now. They no longer appear in missions, the war map, briefings or Daily Ops. Their code stays in the game, and `CODA_ON` in js/04h-coda.js brings them back. Sectors saved at Coda levels just load as Swarm missions.

@@ -1,11 +1,13 @@
 /* ===================== points of interest (added 2026-12-10) =====================
    Side sites scattered on every map (w.pois, placed by genPoi at the end of genWorld with its own RNG, so the seeded layout never
-   shifts). Each is a faint "?" on the minimap and tactical map until you come within POI_SEE (or a sounding mast is online),
+   shifts). Each is a faint "?" on the minimap and tactical map until you come within POI_SEE (or the radar tower is online),
    then it gets its own glyph there and a compass mark until it is cleared.
    'battery'  Old gun battery: 3 shells lie around it; carry them to the gun one at a time (like the black box, carrying()).
               Fully loaded, it grants the Battery Salvo stratagem (bonus, SALVO): throw the beacon and the gun itself turns and
               shells the spot.
-   'mast'     Sounding mast: E starts it, then stay within MAST_HOLD while it spins up (bugs come). Online: every site, cache and
+   'mast'     Radar tower: on every map, placed first RADAR_NEAR from the landing zone and known from the drop (map glyph with a pulse,
+              compass and edge marker via objPoints kind 'radar', briefing tile radarBrief). E starts it, then stay within MAST_HOLD
+              while it spins up (bugs come). Online: every bug shows on the maps for RADAR_SWEEP s (G.radarT), and every site, cache and
               sample shows on the maps (G.poiScan), and it decodes the strongbox lock.
    'vault'    Warden strongbox: sealed. A blast (grenade, strike) breaks the door, or type its code at the door once a mast is
               online. Holds 2 samples, 1 rare, and refills grenades and stims.
@@ -14,10 +16,11 @@
    drawObjectives (drawPoi), objLights (poiLights), objMini (poiMini), objTactical (poiTactical) in 06b; explode (poiBlast) in
    04-entities; triggerCallinRaw / strikeShape (kind 'battery') and the drop message in 05-callins; drawPlayer (held shell) in
    09-render; compassMarks (poiCompass), ocIcon (poiIconKey), HUD cards (poiCard) and the result rows (poiRows) in 10-hud. */
+const RADAR_NEAR = [520, 1000], RADAR_SWEEP = 30; // the radar tower stands this far from the landing zone; online, it shows every bug for RADAR_SWEEP s
 const POI_SEE = 520, MAST_T = 14, MAST_HOLD = 190, WRECK_T = 5, VAULT_HP = 220, SHELLS = 3;
 const POI_DEF = {
   battery: { name: 'Gun battery', col: '#ffb24a', solid: 30 },
-  mast: { name: 'Sounding mast', col: '#7fe0ff', solid: 22 },
+  mast: { name: 'Radar tower', col: '#7fe0ff', solid: 22 },
   vault: { name: 'Strongbox', col: '#e0b8ff', solid: 42 },
   wreck: { name: 'Downed courier', col: '#b8e08a', solid: 26 }
 };
@@ -39,14 +42,15 @@ function poiIcons() {
   }
 }
 const POI_ICON_KEY = { battery: 'poibat', mast: 'poimast', vault: 'poivault', wreck: 'poiwreck' };
-function poiIconKey(text) { const t = text.toUpperCase(); return /BATTERY|SHELL/.test(t) ? 'poibat' : /MAST/.test(t) ? 'poimast' : /STRONGBOX/.test(t) ? 'poivault' : 'poiwreck'; }
+function poiIconKey(text) { const t = text.toUpperCase(); return /BATTERY|SHELL/.test(t) ? 'poibat' : /MAST|RADAR/.test(t) ? 'poimast' : /STRONGBOX/.test(t) ? 'poivault' : 'poiwreck'; }
 
 /* ---------- generation (end of genWorld, own RNG) ---------- */
 function genPoi(w, level) {
   const rnd = mulberry32((level * 15731) ^ 0x9015a1), W = w.W, H = w.H;
-  const kinds = ['battery', 'mast', 'vault'];
+  const kinds = ['battery', 'vault'];
   if (level >= 2 && rnd() < 0.5) kinds.push('wreck');
   for (let i = kinds.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  kinds.unshift('mast'); // the radar tower goes first, a short walk from the landing zone (RADAR_NEAR), so it can be switched on early
   const clear = (x, y, pad) => x > 260 && y > 260 && x < W - 260 && y < H - 260 &&
     !w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + pad) ** 2) && !w.pools.some(q => d2(x, y, q.x, q.y) < (q.r + pad) ** 2) &&
     !w.maws.some(m => d2(x, y, m.x, m.y) < (m.r + pad) ** 2) && !w.props.some(o => d2(x, y, o.x, o.y) < (pad + 60) ** 2);
@@ -56,7 +60,8 @@ function genPoi(w, level) {
   for (const k of kinds) {
     for (let i = 0; i < 1200; i++) {
       const x = 320 + rnd() * (W - 640), y = 320 + rnd() * (H - 640), f = i < 300 ? 1 : i < 600 ? 0.75 : i < 900 ? 0.55 : 0.4; // late tries relax the spacing
-      if (d2(x, y, w.start.x, w.start.y) < (950 * f) ** 2) continue;
+      const ds = d2(x, y, w.start.x, w.start.y);
+      if (k === 'mast' ? ds < (RADAR_NEAR[0] * f) ** 2 || ds > (RADAR_NEAR[1] / f) ** 2 : ds < (950 * f) ** 2) continue;
       if (keys.some(q => d2(x, y, q.x, q.y) < (460 * f) ** 2) || w.caches.some(c => d2(x, y, c.x, c.y) < 220 * 220)) continue;
       if (w.pois.some(q => d2(x, y, q.x, q.y) < (1150 * f) ** 2) || !clear(x, y, f < 0.5 ? 75 : 95)) continue;
       const q = { k, x, y, ang: rnd() * TAU, found: false, done: false };
@@ -77,9 +82,9 @@ function genPoi(w, level) {
 /* ---------- runtime setup (from objStart) ---------- */
 function poiStart(w) {
   poiIcons();
-  G.poiScan = false; G.poiDone = 0;
+  G.poiScan = false; G.poiDone = 0; G.radarT = 0;
   for (const q of w.pois || []) {
-    Object.assign(q, { found: false, done: false, flash: 0 });
+    Object.assign(q, { found: q.k === 'mast', done: false, flash: 0 }); // the radar tower is on the map from the drop
     if (q.k === 'battery') { q.loaded = 0; q.touched = false; q.aim = q.ang; q.aimTo = q.ang; q.kick = 0; q.salvo = []; }
     if (q.k === 'mast') { q.on = false; q.prog = 0; q.wave = 0; }
     if (q.k === 'vault') { q.hp = VAULT_HP; q.open = false; q.unlocked = false; q.openT = 0; q.head = 'STRONGBOX LOCK'; q.poi = true; q.code = ''; for (let i = 0; i < 6; i++) q.code += 'UDLR'[(Math.random() * 4) | 0]; }
@@ -103,11 +108,11 @@ function poiInteract(p) {
   const P = G.world.pois; if (!P) return false;
   for (const q of P) {
     const dd = d2(p.x, p.y, q.x, q.y);
-    if (q.k === 'mast' && !q.done && !q.on && dd < 64 * 64) { q.on = true; poiFind(q); msg('Mast spinning up: stay close', POI_DEF.mast.col); AU.play('spinup', 0, q.x, q.y); poiWave(q, 1); return true; }
+    if (q.k === 'mast' && !q.done && !q.on && dd < 64 * 64) { q.on = true; poiFind(q); msg('Radar tower spinning up: stay close', POI_DEF.mast.col); AU.play('spinup', 0, q.x, q.y); poiWave(q, 1); return true; }
     if (q.k === 'wreck' && !q.done && !q.on && dd < 70 * 70) { q.on = true; poiFind(q); msg('Searching the wreck: stay close', POI_DEF.wreck.col); AU.play('beep', 0); poiWave(q, 0.6); return true; }
     if (q.k === 'vault' && !q.open && dd < 82 * 82) {
       if (G.poiScan) { G.termPanel = { t: q, input: '', err: 0 }; AU.play('beep', 0); }
-      else { msg('Sealed. Blast it open, or get the code from a mast', POI_DEF.vault.col); AU.play('err'); }
+      else { msg('Sealed. Blast it open, or get the code from the radar tower', POI_DEF.vault.col); AU.play('err'); }
       return true;
     }
   }
@@ -119,6 +124,7 @@ function poiWave(q, f) { if (!G.tut) spawnGroup(q.x, q.y, (2 + lvlScale(G.level)
 function updatePoi(dt, alive) {
   const w = G.world, P = w.pois; if (!P) return;
   const p = G.player;
+  if (G.radarT > 0) G.radarT -= dt;
   for (const q of P) {
     const dd = d2(p.x, p.y, q.x, q.y);
     if (!q.found && alive && dd < POI_SEE * POI_SEE) poiFind(q, true);
@@ -131,8 +137,8 @@ function updatePoi(dt, alive) {
         if (((b * 10) | 0) !== ((q.prog * 10) | 0)) AU.play('upload');
         if (b < 0.5 && q.prog >= 0.5) poiWave(q, 0.8);
         if (q.prog >= 1) {
-          q.on = false; G.poiScan = true; for (const o of P) poiFind(o);
-          poiClear(q, 'Mast online: sites, caches and samples marked');
+          q.on = false; G.poiScan = true; G.radarT = RADAR_SWEEP; for (const o of P) poiFind(o);
+          poiClear(q, 'Radar online: sites, caches and samples marked, bugs shown for ' + RADAR_SWEEP + ' s');
         }
       }
     } else if (q.k === 'wreck' && q.on && !q.done) {
@@ -218,13 +224,15 @@ function poiCard(card) {
   let h = '';
   const s = poiCarried(); if (s) { const q = P.find(o => o.shells && o.shells.includes(s)); h += card('y poi act', 'GUN BATTERY', q.loaded + '/' + SHELLS, 'Carry the shell to the gun'); }
   for (const q of P) {
-    if (q.k === 'mast' && q.on && !q.done) h += card('b poi act', 'SOUNDING MAST', Math.floor(q.prog * 100) + '%', d2(G.player.x, G.player.y, q.x, q.y) < MAST_HOLD * MAST_HOLD ? 'Stay near the mast' : 'Get back to the mast', q.prog);
+    if (q.k === 'mast' && q.on && !q.done) h += card('b poi act', 'RADAR TOWER', Math.floor(q.prog * 100) + '%', d2(G.player.x, G.player.y, q.x, q.y) < MAST_HOLD * MAST_HOLD ? 'Stay near the tower' : 'Get back to the tower', q.prog);
     if (q.k === 'wreck' && q.on && !q.done) h += card('g poi act', 'DOWNED COURIER', Math.floor(q.prog * 100) + '%', 'Stay near the wreck', q.prog);
   }
   return h;
 }
+/* briefing tile: the radar tower is on every map, close to the drop */
+function radarBrief(objRow) { poiIcons(); return objRow('b opt', 'poimast', 'Radar tower', 'Near the landing zone and on your map from the start. Switch it on (E, then hold the area ' + MAST_T + ' s) to mark every site, cache and sample and show every bug for ' + RADAR_SWEEP + ' s.', 'Intel'); }
 function poiRows() { const P = G.world && G.world.pois; return P && P.length ? [['Sites cleared', G.poiDone || 0, '']] : []; }
-function poiCompass(add) { for (const q of G.world.pois || []) if (q.found && !q.done) add(q.x, q.y, POI_DEF[q.k].col, 0); }
+function poiCompass(add) { for (const q of G.world.pois || []) if (q.found && !q.done && q.k !== 'mast') add(q.x, q.y, POI_DEF[q.k].col, 0); }
 
 /* ---------- map glyphs: faint ? until found, an icon after, dim once cleared ---------- */
 function poiGlyph(c, k, x, y, s, col) {
@@ -248,6 +256,7 @@ function poiMini(c, k, pulse) {
     c.globalAlpha = q.done ? 0.4 : 1;
     c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(x, y, 4.6, 0, TAU); c.fill();
     poiGlyph(c, q.k, x, y, 2.6, q.done ? '#9aa2aa' : POI_DEF[q.k].col);
+    if (q.k === 'mast' && !q.done) { c.strokeStyle = 'rgba(127,224,255,' + (0.25 + 0.5 * pulse) + ')'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 6 + pulse * 3, 0, TAU); c.stroke(); } // the radar tower stands out until it's online
     c.globalAlpha = 1;
   }
 }
