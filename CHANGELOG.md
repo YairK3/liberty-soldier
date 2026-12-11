@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11
+- The edge of the mission area no longer shows as a hard dark stripe across the screen. The ground now darkens smoothly toward the edge and past it, and a faint marching amber line marks the boundary itself.
+- Bugs and machines hunting you inside fog, a storm gust or the dark now show a pair of glowing eyes (orange for bugs, red for the Tithe), so a threat is never invisible. Up close, where you can already see them, nothing changes.
+- The planet line, destroyer clock and kill counters under the minimap sit on a soft dark plate, so they stay readable on snow and in fog.
+
 ## 2026-12-10
 - Briefing: switching mission or planet (the ◀ ▶ picker, the War tab, Daily Op) no longer rebuilds the whole screen. The frame, tabs, footer, planet projector and war map stay put; only the planet name, objectives, chips, Major Order and war info update, and the globe fades to the new surface without restarting its spin.
 - The Coda (glass-shelled psions) are off for now. They no longer appear in missions, the war map, briefings or Daily Ops. Their code stays in the game, and `CODA_ON` in js/04h-coda.js brings them back. Sectors saved at Coda levels just load as Swarm missions.
