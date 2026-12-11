@@ -162,6 +162,32 @@ function dnLights(L, E, lg, gg, amb, w, vis) {
   if (best) castShadows(lg, w, best.x, best.y, FLARE_R * 0.8, 0.3 * bi, amb, vis, true); // rocks and big bugs throw long shadows
 }
 
+/* screen space, after the veil and the grade: hunting enemies hidden by fog, storms or the dark show a pair of glinting eyes,
+   so a threat is never invisible. Only aggro units between the clear radius and 640 units; nothing in the tutorial. */
+function drawThreatGlints() {
+  const w = G.world, p = G.player; if (!w || w.hour == null || G.tut || p.dead || p.dropT > 0) return;
+  const k = w.weather, W = k ? WEATHER[k] : null, veil = W ? W.veil * WX.dens : 0, dark = DN.dark || 0;
+  const hide = Math.max(veil, dark * 0.6); if (hide < 0.2) return;
+  const near = Math.max(W && veil >= dark * 0.6 ? W.clear * (1.25 - 0.25 * WX.dens) * 0.85 : 0, dark > 0.2 ? 240 : 0), FAR = 640;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'lighter';
+  for (const a of G.aliens) {
+    if (!a.aggro || a.hp <= 0 || a.tut || a.under || a.emerge > 0 || (a.stalk && !stalkerSeen(a))) continue;
+    const dd = Math.hypot(a.x - p.x, a.y - p.y); if (dd < near || dd > FAR) continue;
+    const ca = Math.cos(a.ang), sa = Math.sin(a.ang), hx = a.x + ca * a.r * 0.9, hy = a.y + sa * a.r * 0.9 - (a.h || 0);
+    const sx = VW / 2 + (hx - G.cam.x) * SCALE, sy = VH / 2 + (hy - G.cam.y) * SCALE;
+    if (sx < -20 || sy < -20 || sx > VW + 20 || sy > VH + 20) continue;
+    const f = hide * clamp((dd - near) / 90, 0, 1) * clamp((FAR - dd) / 140, 0, 1) * (0.8 + 0.2 * Math.sin(G.t * 9 + a.x * 0.1));
+    if (f < 0.03) continue;
+    const col = a.d && a.d.mach ? '255,64,52' : a.d && a.d.coda ? '120,220,255' : '255,120,40';
+    const e = a.r * 0.3 * SCALE, ex = -sa * e, ey = ca * e, R = (5 + a.r * 0.22) * SCALE, r = R * 0.35;
+    ctx.globalAlpha = f * 0.9; const halo = lightSprite(col);
+    ctx.drawImage(halo, sx + ex - R, sy + ey - R, R * 2, R * 2); ctx.drawImage(halo, sx - ex - R, sy - ey - R, R * 2, R * 2);
+    ctx.globalAlpha = f; const core = lightSprite('255,236,210');
+    ctx.drawImage(core, sx + ex - r, sy + ey - r, r * 2, r * 2); ctx.drawImage(core, sx - ex - r, sy - ey - r, r * 2, r * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+}
+
 /* screen space: low-graphics night, weather veil, fog banks, driving snow/grit, flare heads. Called after the light map. */
 const ENV_P = [];
 { const r = mulberry32(911); for (let i = 0; i < 260; i++) ENV_P.push({ x: r(), y: r(), d: 0.5 + r() * 1.1, s: 0.6 + r() * 1.2, ph: r() * TAU }); }

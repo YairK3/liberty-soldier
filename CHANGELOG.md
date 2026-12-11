@@ -6,6 +6,9 @@
 - Brood heart: an armed Sunder Charge hums and draws nearby bugs in (not the ones already on you), so the blast wipes out the swarm that came for it. Fixed: a charge thrown straight onto the heart landed inside it and could never be armed; it now lands on the heart's flank.
 - Picking up a Warden core, the black box or a battery shell draws your sidearm, which fires one-handed; putting it down or delivering it switches back to your gun.
 - `tests/playtest.mjs`: a bot that plays whole missions faster than real time and prints a timeline per mission (for tuning).
+- The edge of the mission area no longer shows as a hard dark stripe across the screen. The ground now darkens smoothly toward the edge and past it, and a faint marching amber line marks the boundary itself.
+- Bugs and machines hunting you inside fog, a storm gust or the dark now show a pair of glowing eyes (orange for bugs, red for the Tithe), so a threat is never invisible. Up close, where you can already see them, nothing changes.
+- The planet line, destroyer clock and kill counters under the minimap sit on a soft dark plate, so they stay readable on snow and in fog.
 
 ## 2026-12-10
 - Briefing: switching mission or planet (the ◀ ▶ picker, the War tab, Daily Op) no longer rebuilds the whole screen. The frame, tabs, footer, planet projector and war map stay put; only the planet name, objectives, chips, Major Order and war info update, and the globe fades to the new surface without restarting its spin.
