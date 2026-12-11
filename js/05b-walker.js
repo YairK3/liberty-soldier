@@ -191,6 +191,7 @@ function walkerGuns(p, wk, dt) {
     wk.salvoT = WALKER.gap; wk.salvoN--; wk.rockets--; wk.tube = (wk.tube + 1) % 4; wk.recR = 1;
     const m = at(28, wk.tube % 2 ? 30 : 20), a = aimFrom(m, 650, 0.06);
     const b = fireBullet(m.x, m.y, a, 640, 0, 0, 1.05, WALKER.blast, '#ff8a3a');
+    armAt(b, m.x, m.y, WALKER.blast.r + 40, 650); // the salvo bursts round the crosshair (04-entities)
     if (b) { b.pen = 4; b.impact = WALKER.impact; b.ff = 0.35; b.src = 'your own walker rockets'; }
     G.shots++;
     for (let i = 0; i < 4; i++) { const q = part(m.x - ca * 26, m.y - sa * 26, -ca * rand(60, 140) + rand(-30, 30), -sa * rand(60, 140) + rand(-30, 30), 0.6, 8, 'rgba(200,200,200,.45)', 0.9, 14); q.kind = 3; }

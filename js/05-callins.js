@@ -199,7 +199,7 @@ function updateCallins(dt) {
     s.t -= dt;
     if (s.warn && !s.whistled && s.t <= (s.meteor ? 1.3 : 0.8)) { s.whistled = true; AU.play(s.meteor ? 'meteorfall' : 'whistle', 0, s.x, s.y); }
     if (s.t <= 0) {
-      G.blastSrc = s.meteor ? 'a meteor' : s.sentry ? 'your mortar sentry' : 'your own stratagem'; if (s.meteor) G.boomSnd = 'meteorhit'; G.ally = !!(s.sentry || s.meteor); explode(s.x, s.y, s.r, s.dmg, true, false, s.ffMul); G.ally = false; G.blastSrc = null; G.boomSnd = null;
+      G.blastSrc = s.src || (s.meteor ? 'a meteor' : s.sentry ? 'your mortar sentry' : 'your own stratagem'); if (s.meteor) G.boomSnd = 'meteorhit'; G.ally = !!(s.sentry || s.meteor); explode(s.x, s.y, s.r, s.dmg, true, false, s.ffMul); G.ally = false; G.blastSrc = null; G.boomSnd = null;
       if (s.fire) G.fires.push({ x: s.x, y: s.y, r: s.fire, life: 8, max: 8 });
       if (s.stunR) stunArea(s.x, s.y, s.stunR, 1.5, 1.5, 1.5); // heavy bomb after-shock
       G.strikes.splice(i, 1);

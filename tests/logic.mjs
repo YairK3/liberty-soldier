@@ -331,7 +331,7 @@ try {
     check(r.blast, 'an empty rover takes blast damage');
     { // aim zoom + walker steering
       const z = await page.evaluate(() => {
-        const o = {}; startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; G.intro = null;
+        const o = {}, fac0 = window.__faction; window.__faction = 'bugs'; startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; G.intro = null;
         const run = () => { for (let i = 0; i < 200; i++) updateZoom(0.05); return G.zoom; };
         p.weapons[1] = makeWeapon('ccannon'); p.cur = 1; o.cc = run();
         p.cur = 0; o.rifle = run();
@@ -1091,6 +1091,61 @@ try {
     check(r.fitted && r.night && r.day && r.side, 'a mission fits the attachments: magazine, laser, flashlight and night sight (primary only)');
     check(r.kill && r.poolReset && r.hud, 'only primary bullet kills level the weapon; pooled bullets reset the flag; the HUD shows the glyphs');
     check(r.panel && r.click && r.clear && r.lockClick && r.lockFit, 'the customise panel lists every slot and stat and fits, clears and refuses attachments');
+  }
+
+  console.log('Combat feel: hit reactions, stagger, bite, corpse slide');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, fac0 = window.__faction; window.__faction = 'bugs'; startMission(3); G.state = 'play'; G.aliens.length = 0; const p = G.player; p.dropT = 0; G.intro = 0;
+      // a heavy hit staggers a light bug once, then the cooldown stops a stun-lock; small hits only jolt
+      const s = spawnAlien('spitter', p.x + 600, p.y, true, true); s.emerge = 0;
+      damageAlien(s, 10, 900, 0, false, 1); o.jolt = s.jolt > 0 && s.jx === 1 && !(s.stag > 0);
+      G.t += 1; damageAlien(s, 50, 900, 0, false, 1); o.stag = s.stag >= STAG.min && s.stag <= STAG.max && s.atkT >= s.stag;
+      const st = s.stag; damageAlien(s, 50, 900, 0, false, 1); o.noLock = s.stag === st;
+      // shotgun pellets in one frame add up
+      const s2 = spawnAlien('spitter', p.x + 600, p.y + 80, true, true); s2.emerge = 0; G.t += 1;
+      for (let i = 0; i < 3; i++) damageAlien(s2, 16, 900, 0, false, 1); o.sum = s2.stag > 0;
+      // heavies never stagger, and a leaping hunter is knocked out of its leap
+      const b = spawnAlien('brute', p.x + 600, p.y - 120, true, true); G.t += 1; damageAlien(b, 200, 900, 0, false, 5); o.heavy = !(b.stag > 0) && b.jolt > 0;
+      const h = spawnAlien('hunter', p.x + 600, p.y + 160, true, true); h.hp = h.max = 500; h.state = 2; G.t += 1; damageAlien(h, 50, 900, 0, false, 1); o.leap = h.state === 0 && h.stag > 0;
+      // the skitter rears back before it bites, and misses if you step out of reach
+      G.aliens.length = 0; const k = spawnAlien('skitter', p.x + p.r + 14, p.y, true, true); k.emerge = 0; k.atkT = 0; p.inv = 0; const hp = p.hp = 100;
+      updateAliens(0.016); o.wind = k.bite > 0 && p.hp === hp;
+      p.x -= 200; for (let i = 0; i < 12; i++) updateAliens(0.016); o.miss = p.hp === hp && !(k.bite > 0) && k.lunge > 0;
+      p.x += 200; k.x = p.x + p.r + 12; k.y = p.y; k.atkT = 0; for (let i = 0; i < 14; i++) { k.x = p.x + p.r + 12; k.y = p.y; updateAliens(0.016); } o.bite = p.hp < hp;
+      // a kill shoves the corpse along the blow; bigger bodies slide less; pooled decals start still
+      const c = spawnAlien('skitter', p.x + 600, p.y + 300, true, true), cb = spawnAlien('brute', p.x + 600, p.y - 300, true, true);
+      damageAlien(c, 1e6, 950, 0, true); damageAlien(cb, 1e6, 950, 0, true);
+      const cs = DECALS.filter(d => d.on && d.kind === 3 && G.t - d.t0 < 0.01), sk = cs.find(d => d.type === 'skitter'), br = cs.find(d => d.type === 'brute');
+      o.slide = !!sk && !!br && sk.vx > 300 && Math.abs(sk.vy) < 1 && br.vx > 0 && br.vx < sk.vx * 0.5;
+      o.reset = decal(0, 0, 5, '#fff', 0).vx === 0;
+      // deaths: leaving the area is named, and Tithe fire is not friendly fire
+      G.ffDeaths = 0; G.lastHit = 'the Tithe'; p.dead = false; p.hp = 1; killPlayer(); o.tithe = G.ffDeaths === 0;
+      G.lastHit = 'your own stratagem'; p.dead = false; killPlayer(); o.own = G.ffDeaths === 1;
+      G.lastHit = 'a Bailiff bolt'; p.dead = false; killPlayer(); o.bolt = G.ffDeaths === 1;
+      // explosive rounds burst at the crosshair (armAt), never closer than the minimum, and still stop on a bug in the way
+      { G.aliens.length = 0; buildAlienGrid(); const ex = explode, booms = []; window.explode = (x, y, ...r) => { booms.push([x, y]); };
+        const shoot = (sx, sy) => { mouse.sx = VW / 2 + sx * SCALE; mouse.sy = VH / 2 + sy * SCALE; const b = fireBullet(p.x + 20, p.y, 0, 560, 0, 0, 900 / 560, { r: 85, dmg: 1 }); armAt(b, p.x + 20, p.y, 105, 900); for (let i = 0; i < 200 && b.on; i++) updateBullets(0.016); return booms.pop(); };
+        G.cam.x = p.x; G.cam.y = p.y; p.sway = 0;
+        const b1 = shoot(320, 0); o.armFar = !!b1 && Math.abs(b1[0] - (p.x + 320)) < 4 && Math.abs(b1[1] - p.y) < 4;
+        const b2 = shoot(30, 0); o.armMin = !!b2 && Math.abs(b2[0] - (p.x + 125)) < 4;
+        const bug = spawnAlien('spitter', p.x + 200, p.y, true, true); bug.emerge = 0; buildAlienGrid();
+        const b3 = shoot(400, 0); o.armHit = !!b3 && b3[0] < p.x + 220; bug.hp = 0; G.aliens.length = 0;
+        window.explode = ex; }
+      // a stratagem code key left muted must not stop the walker walking that way once it's released
+      { G.aliens.length = 0; p.dead = false; p.hp = 100; p.ragT = 0; G.menu.open = false; G.termPanel = null; const wk = spawnWalker(p.x, p.y); if (wk) wk.deploy = 0; walkerInteract(p);
+        CM.mute = { KeyW: 1 }; keys.KeyW = false; updatePlayer(0.016); const y0 = p.y; keys.KeyW = true; for (let i = 0; i < 40; i++) updatePlayer(0.016); keys.KeyW = false;
+        o.unmute = !!p.mech && !CM.mute.KeyW && p.y < y0 - 5; if (p.mech) exitWalker(p, false); }
+      window.__faction = fac0; startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.jolt && r.stag && r.noLock && r.sum, 'hits jolt bugs; a heavy hit (or a frame of pellets) staggers a light bug once, with a cooldown');
+    check(r.heavy && r.leap, 'heavies only jolt; a staggered hunter drops out of its leap');
+    check(r.wind && r.miss && r.bite, 'a skitter rears back before it bites and misses if you step away');
+    check(r.slide && r.reset, 'kills slide the corpse along the blow, bigger bodies less');
+    check(r.armFar && r.armMin && r.armHit, 'rockets and grenades burst at the crosshair, not in your face, and still stop on a bug in the way');
+    check(r.unmute, 'a released code key is un-muted even while piloting a vehicle');
+    check(r.tithe && r.own && r.bolt, 'Tithe and enemy fire deaths are not counted as friendly fire');
   }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
