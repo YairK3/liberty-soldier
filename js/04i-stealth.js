@@ -67,8 +67,7 @@ function tryTakedown(a, p) {
     damageAlien(a, Math.max(MELEE.knife.dmg, a.d.hp * 0.45 * G.diff.hp), dx / d * 40, dy / d * 40, true);
     if (a.hp > 0) { a.stun = Math.max(a.stun || 0, 2); a.state = 0; }
   } else {
-    damageAlien(a, a.hp + 1, dx / d * 20, dy / d * 20, true); // quiet: no kill tick, no death shriek
-    const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang;
+    G.tdQuiet = true; damageAlien(a, a.hp + 1, dx / d * 20, dy / d * 20, true); G.tdQuiet = false; // quiet: no kill tick, no death shriek
   }
   burst(a.x, a.y, 5, a.d.mach ? '#9aa4ae' : a.d.color, 70, 0.3, 2);
   AU.play('slash', 0); STL.tdN++; G.takedowns = (G.takedowns || 0) + 1;

@@ -205,7 +205,7 @@ try {
       await page.evaluate(() => { const g = G.world.gen; G.aliens.length = 0; __g.tp(g.x, g.y); }); await sleep(250);
       check(await page.evaluate(i => G.world.cells[i].delivered, i), 'carrying it to the generator installs it');
     }
-    await page.evaluate(() => { G.world.gen.spin = 0.98; G.world.nests.forEach(n => { n.dead = true; n.holes.forEach(h => { h.dead = true; }); }); }); await sleep(800);
+    await page.evaluate(() => { G.world.gen.spin = 0.98; G.world.nests.forEach(n => { n.dead = true; n.holes.forEach(h => { h.dead = true; }); }); }); await page.waitForFunction(() => G.world.gen.done && G.phase === 'exfil', null, { timeout: 4000 }).catch(() => {}); // game time can lag real time on a slow runner
     check(await page.evaluate(() => G.world.gen.done && G.phase === 'exfil'), 'the generator spins up and the mission moves to extraction');
     await page.close();
     await lvl(pick.alpha);

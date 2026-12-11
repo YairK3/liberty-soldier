@@ -331,7 +331,7 @@ try {
     check(r.blast, 'an empty rover takes blast damage');
     { // aim zoom + walker steering
       const z = await page.evaluate(() => {
-        const o = {}; startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; G.intro = null;
+        const o = {}, fac0 = window.__faction; window.__faction = 'bugs'; startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; G.intro = null;
         const run = () => { for (let i = 0; i < 200; i++) updateZoom(0.05); return G.zoom; };
         p.weapons[1] = makeWeapon('ccannon'); p.cur = 1; o.cc = run();
         p.cur = 0; o.rifle = run();
@@ -888,6 +888,38 @@ try {
       G.player.x = H.x + 150; G.player.y = H.y; G.player.dead = false; G.player.dropT = 0; G.player.inv = 0;
       buildAlienGrid(); chargeLand(H.x + 120, H.y); o.code = G.charge.code.length === 6 && /^[UDLR]+$/.test(G.charge.code);
       buildAlienGrid(); chargeBlast(G.charge); o.hit = H.dead && mainDone() && !G.charge; o.killsInside = G.player.dead;
+      // a charge thrown right onto the heart slides off its flank, within reach of the soldier
+      G.result = null; startMission(Ld); G.state = 'play'; G.result = null;
+      { const H2 = G.world.heart, p = G.player; p.dead = false; p.dropT = 0; p.x = H2.x + 200; p.y = H2.y; buildAlienGrid(); chargeLand(H2.x + 3, H2.y);
+        const C = G.charge; o.onHeart = Math.hypot(C.x - H2.x, C.y - H2.y) >= H2.r + p.r + 4 && C.reach;
+        // armed, it draws nearby bugs in (but not the ones fighting the soldier)
+        G.aliens.length = 0; C.unlocked = C.armed = true; C.t = SUNDER_T;
+        const far = spawnAlien('skitter', C.x - 400, C.y, true, true), near = spawnAlien('skitter', p.x + 40, p.y, true, true); far.emerge = near.emerge = 0;
+        buildAlienGrid(); chargeLure(C); o.lure = far.lure === C && !near.lure;
+        const d0 = Math.hypot(far.x - C.x, far.y - C.y); for (let i = 0; i < 30; i++) { buildAlienGrid(); updateAliens(1 / 30); }
+        o.lureMoves = Math.hypot(far.x - C.x, far.y - C.y) < d0 - 60; G.charge = null; }
+      // evacuation pacing: the next group waits for the soldier at the door, and never comes out into bugs
+      G.result = null; startMission(Le); G.state = 'play'; G.result = null; SAVE.difficulty = 1;
+      { E = G.world.evac; const p = G.player, door = E.path[0]; p.dead = false; p.dropT = 0; G.aliens.length = 0;
+        p.x = E.con.x; p.y = E.con.y + 12; E.unlocked = true; buildAlienGrid(); updateEvac(0.1, true); E.doorT = 1; E.relT = 0; buildAlienGrid(); updateEvac(0.1, true);
+        o.first = E.group === 1;
+        E.queue = 0; E.left = 16; E.cols.length = 0; E.relT = 0; p.x = door.x + 900; p.y = door.y; buildAlienGrid(); updateEvac(0.1, true);
+        o.waits = E.group === 1 && E.waiting && objPoints().some(q => /WAITING/.test(q[3]));
+        p.x = door.x + 100; const bug = spawnAlien('skitter', door.x - 60, door.y, false, true); bug.emerge = 0; buildAlienGrid(); updateEvac(0.1, true);
+        o.hot = E.group === 1 && E.hot;
+        bug.hp = 0; G.aliens.length = 0; buildAlienGrid(); updateEvac(0.1, true); o.goes = E.group === 2 && !E.waiting;
+        // colonists step out of the line of fire
+        const c = newColonist(E); E.cols.push(c); c.x = p.x + 100; c.y = p.y + 2; c.st = 'run'; p.ang = 0;
+        for (let i = 0; i < 20; i++) { buildAlienGrid(); evacStep(c, E, 1 / 30, p, true); }
+        o.dodge = Math.abs(c.y - p.y) > 20;
+        // bug bites on colonists follow the difficulty like hits on the soldier
+        const v = newColonist(E); E.cols.push(v); v.st = 'run'; v.x = p.x + 600; v.y = p.y + 300; const a = spawnAlien('skitter', v.x + 5, v.y, true, true); a.emerge = 0; a.prey = v; a.atkT = 0;
+        p.x += 3000; preyMove(a, 0.01); o.biteDiff = Math.abs((50 - v.hp) - a.d.dmg * G.diff.dmg) < 0.01 && G.diff.dmg < 1; }
+      // carrying a core draws the sidearm, putting it down goes back to the gun
+      { const Lc = lvl('cells'); G.result = null; startMission(Lc); G.state = 'play'; G.result = null;
+        const p = G.player, cell = G.world.cells[0]; p.dead = false; p.dropT = 0; G.aliens.length = 0; p.cur = 0;
+        p.x = cell.x; p.y = cell.y; buildAlienGrid(); updateObjectives(0.016); o.drawn = cell.carried && p.cur === 2;
+        interact(); updateObjectives(0.016); o.holstered = !cell.carried && p.cur === 0; }
       G.result = null; startMission(1); G.state = 'menu';
       return o;
     });
@@ -902,6 +934,12 @@ try {
     check(r.sunder && r.heartTough, 'a brood heart map hands out one Sunder Charge and the heart shrugs off bullets');
     check(r.farFlag && r.refund, 'a charge that blows up out of reach refunds the stratagem');
     check(r.code && r.hit && r.killsInside, 'a charge in reach breaks the heart, completes the objective and kills the soldier inside the blast');
+    check(r.onHeart, 'a Sunder Charge thrown onto the heart lands on its flank, where it can be armed');
+    check(r.lure && r.lureMoves, 'an armed charge draws nearby bugs in, but not the ones fighting the soldier');
+    check(r.first && r.waits && r.hot && r.goes, 'evacuation groups wait at the door for the soldier and stay inside while bugs are there');
+    check(r.dodge, 'colonists step out of the soldier\'s line of fire');
+    check(r.biteDiff, 'bug bites on colonists are scaled by difficulty');
+    check(r.drawn && r.holstered, 'carrying a Warden core draws the sidearm; dropping it goes back to the gun');
   }
 
   // ===== Points of interest (06d-poi.js) =====
@@ -912,13 +950,14 @@ try {
       for (let L = 1; L <= 40; L++) {
         const w = genWorld(L), w2 = genWorld(L), ks = w.pois.map(q => q.k); G.world = w;
         if (!['battery', 'mast', 'vault'].every(k => ks.includes(k)) || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
+        { const m = w.pois.find(q => q.k === 'mast'), d = m && Math.hypot(m.x - w.start.x, m.y - w.start.y); if (!m || d > RADAR_NEAR[1] * 2.5) o.far = (o.far || []).concat(L + ':' + (d | 0)); }
         for (const q of w.pois) { if (!freeSpot(q.x, q.y, 40)) o.free = false; if (q.shells && (q.shells.length !== SHELLS || q.shells.some(s => !freeSpot(s.x, s.y, 12)))) o.free = false; }
       }
       const sc = SALVO.code; o.code = CALLINS.every(c => c.id === 'salvo' || (!c.code.startsWith(sc) && !sc.startsWith(c.code)));
       startMission(4); G.state = 'play'; G.result = null;
       const p = G.player, w = G.world, P = w.pois, bat = P.find(q => q.k === 'battery'), mast = P.find(q => q.k === 'mast'), vault = P.find(q => q.k === 'vault');
       p.dropT = 0; p.dead = false; p.inv = 999; p.diveT = 0; p.ragT = 0;
-      o.hidden = P.every(q => !q.found && !q.done) && !G.poiScan && G.poiDone === 0;
+      o.hidden = P.every(q => q.found === (q.k === 'mast') && !q.done) && !G.poiScan && G.poiDone === 0 && objPoints().some(q => q[5] === 'radar');
       const at = (x, y) => { p.x = x; p.y = y; buildAlienGrid(); updatePoi(0.016, true); };
       at(bat.x + 300, bat.y); o.found = bat.found && !vault.found;
       // battery: carry shells one at a time to the gun
@@ -936,7 +975,7 @@ try {
       // mast: E starts it, holding near it finishes the scan and reveals every site
       at(mast.x + 50, mast.y); poiInteract(p); o.mastOn = mast.on;
       for (let i = 0; i < 1000 && !mast.done; i++) updatePoi(0.05, true);
-      o.scan = mast.done && G.poiScan && P.every(q => q.found);
+      o.scan = mast.done && G.poiScan && P.every(q => q.found) && G.radarT > 0 && !objPoints().some(q => q[5] === 'radar');
       o.rows = poiRows()[0][1] === G.poiDone && G.poiDone === 3;
       // with a mast online the strongbox takes its code
       startMission(4); G.state = 'play'; G.result = null; G.poiScan = true;
@@ -948,13 +987,14 @@ try {
       G.result = null; startMission(1); G.state = 'menu';
       return o;
     });
-    check(r.gen.length === 0 && r.free, 'every map has a gun battery, a sounding mast and a strongbox on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
+    check(r.gen.length === 0 && r.free, 'every map has a gun battery, a radar tower and a strongbox on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
+    check(!r.far, 'the radar tower stands near the landing zone on every map' + (r.far ? ' ' + r.far : ''));
     check(r.code, 'the Battery Salvo code is unique and no other code is a prefix of it, or it of them');
-    check(r.hidden && r.found, 'sites start hidden and are found by walking near them');
+    check(r.hidden && r.found, 'sites start hidden and are found by walking near them; the radar tower is marked from the start');
     check(r.carry && r.oneAtATime && r.load1, 'shells are carried one at a time and load into the gun');
     check(r.armed && r.salvo, 'a fully loaded battery grants two Battery Salvos and the gun fires at the beacon');
     check(r.sealed && r.blast, 'the strongbox stays sealed without a code and a blast breaks it open for samples');
-    check(r.mastOn && r.scan, 'powering the sounding mast reveals every site');
+    check(r.mastOn && r.scan, 'powering the radar tower reveals every site and shows every bug for a while');
     check(r.rows, 'cleared sites are counted for the results screen');
     check(r.code6 && r.codeOpen, 'with a mast online the strongbox opens with its code');
     check(r.tithe, 'Tithe maps get points of interest too');
@@ -1137,6 +1177,61 @@ try {
     check(r.prompt && r.td && r.noTd, 'melee on an unaware bug is a silent takedown (with a prompt); an aware bug just takes a hit');
     check(r.brute, 'heavies are backstabbed (hurt and dazed), not killed outright');
     check(r.ambush, 'shots on a bug that has not noticed you do more damage');
+  }
+
+  console.log('Combat feel: hit reactions, stagger, bite, corpse slide');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, fac0 = window.__faction; window.__faction = 'bugs'; startMission(3); G.state = 'play'; G.aliens.length = 0; const p = G.player; p.dropT = 0; G.intro = 0;
+      // a heavy hit staggers a light bug once, then the cooldown stops a stun-lock; small hits only jolt
+      const s = spawnAlien('spitter', p.x + 600, p.y, true, true); s.emerge = 0;
+      damageAlien(s, 10, 900, 0, false, 1); o.jolt = s.jolt > 0 && s.jx === 1 && !(s.stag > 0);
+      G.t += 1; damageAlien(s, 50, 900, 0, false, 1); o.stag = s.stag >= STAG.min && s.stag <= STAG.max && s.atkT >= s.stag;
+      const st = s.stag; damageAlien(s, 50, 900, 0, false, 1); o.noLock = s.stag === st;
+      // shotgun pellets in one frame add up
+      const s2 = spawnAlien('spitter', p.x + 600, p.y + 80, true, true); s2.emerge = 0; G.t += 1;
+      for (let i = 0; i < 3; i++) damageAlien(s2, 16, 900, 0, false, 1); o.sum = s2.stag > 0;
+      // heavies never stagger, and a leaping hunter is knocked out of its leap
+      const b = spawnAlien('brute', p.x + 600, p.y - 120, true, true); G.t += 1; damageAlien(b, 200, 900, 0, false, 5); o.heavy = !(b.stag > 0) && b.jolt > 0;
+      const h = spawnAlien('hunter', p.x + 600, p.y + 160, true, true); h.hp = h.max = 500; h.state = 2; G.t += 1; damageAlien(h, 50, 900, 0, false, 1); o.leap = h.state === 0 && h.stag > 0;
+      // the skitter rears back before it bites, and misses if you step out of reach
+      G.aliens.length = 0; const k = spawnAlien('skitter', p.x + p.r + 14, p.y, true, true); k.emerge = 0; k.atkT = 0; p.inv = 0; const hp = p.hp = 100;
+      updateAliens(0.016); o.wind = k.bite > 0 && p.hp === hp;
+      p.x -= 200; for (let i = 0; i < 12; i++) updateAliens(0.016); o.miss = p.hp === hp && !(k.bite > 0) && k.lunge > 0;
+      p.x += 200; k.x = p.x + p.r + 12; k.y = p.y; k.atkT = 0; for (let i = 0; i < 14; i++) { k.x = p.x + p.r + 12; k.y = p.y; updateAliens(0.016); } o.bite = p.hp < hp;
+      // a kill shoves the corpse along the blow; bigger bodies slide less; pooled decals start still
+      const c = spawnAlien('skitter', p.x + 600, p.y + 300, true, true), cb = spawnAlien('brute', p.x + 600, p.y - 300, true, true);
+      damageAlien(c, 1e6, 950, 0, true); damageAlien(cb, 1e6, 950, 0, true);
+      const cs = DECALS.filter(d => d.on && d.kind === 3 && G.t - d.t0 < 0.01), sk = cs.find(d => d.type === 'skitter'), br = cs.find(d => d.type === 'brute');
+      o.slide = !!sk && !!br && sk.vx > 300 && Math.abs(sk.vy) < 1 && br.vx > 0 && br.vx < sk.vx * 0.5;
+      o.reset = decal(0, 0, 5, '#fff', 0).vx === 0;
+      // deaths: leaving the area is named, and Tithe fire is not friendly fire
+      G.ffDeaths = 0; G.lastHit = 'the Tithe'; p.dead = false; p.hp = 1; killPlayer(); o.tithe = G.ffDeaths === 0;
+      G.lastHit = 'your own stratagem'; p.dead = false; killPlayer(); o.own = G.ffDeaths === 1;
+      G.lastHit = 'a Bailiff bolt'; p.dead = false; killPlayer(); o.bolt = G.ffDeaths === 1;
+      // explosive rounds burst at the crosshair (armAt), never closer than the minimum, and still stop on a bug in the way
+      { G.aliens.length = 0; buildAlienGrid(); const ex = explode, booms = []; window.explode = (x, y, ...r) => { booms.push([x, y]); };
+        const shoot = (sx, sy) => { mouse.sx = VW / 2 + sx * SCALE; mouse.sy = VH / 2 + sy * SCALE; const b = fireBullet(p.x + 20, p.y, 0, 560, 0, 0, 900 / 560, { r: 85, dmg: 1 }); armAt(b, p.x + 20, p.y, 105, 900); for (let i = 0; i < 200 && b.on; i++) updateBullets(0.016); return booms.pop(); };
+        G.cam.x = p.x; G.cam.y = p.y; p.sway = 0;
+        const b1 = shoot(320, 0); o.armFar = !!b1 && Math.abs(b1[0] - (p.x + 320)) < 4 && Math.abs(b1[1] - p.y) < 4;
+        const b2 = shoot(30, 0); o.armMin = !!b2 && Math.abs(b2[0] - (p.x + 125)) < 4;
+        const bug = spawnAlien('spitter', p.x + 200, p.y, true, true); bug.emerge = 0; buildAlienGrid();
+        const b3 = shoot(400, 0); o.armHit = !!b3 && b3[0] < p.x + 220; bug.hp = 0; G.aliens.length = 0;
+        window.explode = ex; }
+      // a stratagem code key left muted must not stop the walker walking that way once it's released
+      { G.aliens.length = 0; p.dead = false; p.hp = 100; p.ragT = 0; G.menu.open = false; G.termPanel = null; const wk = spawnWalker(p.x, p.y); if (wk) wk.deploy = 0; walkerInteract(p);
+        CM.mute = { KeyW: 1 }; keys.KeyW = false; updatePlayer(0.016); const y0 = p.y; keys.KeyW = true; for (let i = 0; i < 40; i++) updatePlayer(0.016); keys.KeyW = false;
+        o.unmute = !!p.mech && !CM.mute.KeyW && p.y < y0 - 5; if (p.mech) exitWalker(p, false); }
+      window.__faction = fac0; startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.jolt && r.stag && r.noLock && r.sum, 'hits jolt bugs; a heavy hit (or a frame of pellets) staggers a light bug once, with a cooldown');
+    check(r.heavy && r.leap, 'heavies only jolt; a staggered hunter drops out of its leap');
+    check(r.wind && r.miss && r.bite, 'a skitter rears back before it bites and misses if you step away');
+    check(r.slide && r.reset, 'kills slide the corpse along the blow, bigger bodies less');
+    check(r.armFar && r.armMin && r.armHit, 'rockets and grenades burst at the crosshair, not in your face, and still stop on a bug in the way');
+    check(r.unmute, 'a released code key is un-muted even while piloting a vehicle');
+    check(r.tithe && r.own && r.bolt, 'Tithe and enemy fire deaths are not counted as friendly fire');
   }
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
