@@ -17,10 +17,10 @@ const TOD_KEYS = ['dawn', 'day', 'dusk', 'night'];
 const TOD_START = { dawn: 5.2, day: 9.5, dusk: 17.2, night: 21.5 }; // first hour of each start (plus up to 1.4 h)
 const TOD_SPAN = 8; // game hours that pass over the 25-minute mission clock
 const WEATHER = { // sight: bug sight multiplier at full density; clear: radius (units) you can see well; veil: fog alpha past it
-  fog: { name: 'Fog Banks', icon: '≋', desc: 'Thick rolling fog. You see little past a short range, and so do the bugs.', col: '#b8c6cc', rgb: [176, 186, 192], sight: 0.6, clear: 170, veil: 0.97 },
-  blizzard: { name: 'Blizzard', icon: '❄', desc: 'Driving snow. Short sight both ways, the wind pushes you and stamina recovers slower.', col: '#cfe6ff', rgb: [214, 226, 240], sight: 0.65, clear: 235, veil: 0.92 },
-  ashstorm: { name: 'Ash Storms', icon: '≋', desc: 'Ash gusts come and go, with a warning. In a gust you and the bugs are half blind.', col: '#e0915a', rgb: [150, 104, 78], sight: 0.5, clear: 190, veil: 0.9 },
-  duststorm: { name: 'Dust Storms', icon: '≋', desc: 'Dust gusts come and go, with a warning. In a gust you and the bugs are half blind.', col: '#e0b46e', rgb: [196, 156, 104], sight: 0.5, clear: 190, veil: 0.9 },
+  fog: { name: 'Fog Banks', icon: '≋', desc: 'Thick rolling fog. You see little past a short range, and so do the bugs.', col: '#b8c6cc', rgb: [44, 50, 56], sight: 0.6, clear: 170, veil: 0.8 },
+  blizzard: { name: 'Blizzard', icon: '❄', desc: 'Driving snow. Short sight both ways, the wind pushes you and stamina recovers slower.', col: '#cfe6ff', rgb: [100, 114, 132], sight: 0.65, clear: 235, veil: 0.8 },
+  ashstorm: { name: 'Ash Storms', icon: '≋', desc: 'Ash gusts come and go, with a warning. In a gust you and the bugs are half blind.', col: '#e0915a', rgb: [56, 42, 36], sight: 0.5, clear: 190, veil: 0.82 },
+  duststorm: { name: 'Dust Storms', icon: '≋', desc: 'Dust gusts come and go, with a warning. In a gust you and the bugs are half blind.', col: '#e0b46e', rgb: [74, 58, 44], sight: 0.5, clear: 190, veil: 0.82 },
 };
 const WEATHER_BY_BIOME = { spores: ['fog', 'duststorm'], ash: ['fog', 'ashstorm'], snow: ['fog', 'blizzard'] };
 function isStorm(k) { return k === 'ashstorm' || k === 'duststorm'; }
@@ -131,8 +131,8 @@ function envAmbient(base) {
   const d = DN, out = [0, 0, 0];
   out[0] = base[0] * d.k * (1 - d.m) + d.r * d.m; out[1] = base[1] * d.k * (1 - d.m) + d.g * d.m; out[2] = base[2] * d.k * (1 - d.m) + d.b * d.m;
   const k = G.tut ? null : G.world && G.world.weather, dens = WX.dens;
-  if (k === 'fog') { const gy = (out[0] + out[1] + out[2]) / 3; for (let i = 0; i < 3; i++) out[i] = lerp(out[i], gy + 10, 0.35 * dens); } // flat grey light
-  else if (k === 'blizzard') { const c = [214, 226, 245], l = d.k / 1.32; for (let i = 0; i < 3; i++) out[i] = lerp(out[i], c[i] * l, 0.25 * dens); }
+  if (k === 'fog') { const gy = (out[0] + out[1] + out[2]) / 3; for (let i = 0; i < 3; i++) out[i] = lerp(out[i], gy * 0.8, 0.3 * dens); } // flat, dim grey light
+  else if (k === 'blizzard') { const c = [190, 204, 228], l = d.k / 1.32; for (let i = 0; i < 3; i++) out[i] = lerp(out[i], c[i] * l, 0.18 * dens); }
   else if (isStorm(k)) { const c = WEATHER[k].rgb; for (let i = 0; i < 3; i++) out[i] = lerp(out[i], c[i] * (0.4 + 0.6 * d.k / 1.32), 0.45 * dens) * (1 - 0.15 * dens); } // brownout
   for (let i = 0; i < 3; i++) out[i] = clamp(out[i], 0, 255);
   return out;

@@ -419,15 +419,15 @@ function drawFootprint(c, x, y, ang, alpha, dashed) {
 
 function drawDeadSoldier(p) { // the fallen soldier lies where they died until the pod comes
   const k = Math.min(1, (G.t - p.deadT) / 0.25), ra = p.deadAng, lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra);
-  ctx.save(); ctx.translate(p.deadX, p.deadY); ctx.rotate(ra); ctx.scale(1.2 * (1 + 0.15 * k), 1.2 * (1 - 0.15 * k));
+  ctx.save(); ctx.translate(p.deadX, p.deadY); ctx.rotate(ra); ctx.scale(1.38 * (1 + 0.15 * k), 1.38 * (1 - 0.15 * k));
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(3, 4, 17, 13, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = '#141820'; ctx.beginPath(); ctx.moveTo(-5, -11); ctx.quadraticCurveTo(-16, -15, -24, -12); ctx.lineTo(-26, 3); ctx.quadraticCurveTo(-22, 14, -5, 11); ctx.closePath(); ctx.fill(); // cape laid flat, rumpled
   ctx.strokeStyle = '#8a7020'; ctx.lineWidth = 1; ctx.stroke(); ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.moveTo(-8, -4); ctx.lineTo(-22, -6); ctx.moveTo(-8, 4); ctx.lineTo(-21, 7); ctx.stroke();
   ctx.strokeStyle = '#8e8770'; ctx.lineWidth = 3.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(2, 9); ctx.quadraticCurveTo(9, 16, 15, 14); ctx.stroke(); // flung arm
   ctx.fillStyle = '#16191e'; ctx.save(); ctx.translate(14, -12); ctx.rotate(0.7); ctx.fillRect(0, -2, 22, 4); ctx.restore(); // dropped rifle
-  ctx.fillStyle = '#9a9378'; ctx.beginPath(); ctx.ellipse(0, 0, 10, 12.5, 0, 0, TAU); ctx.fill(); soldierLit(0, 0, 10, 12.5, lx, ly, 0.5); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#9a9378'; ctx.beginPath(); ctx.ellipse(0, 0, 10, 12.5, 0, 0, TAU); ctx.fill(); soldierLit(0, 0, 10, 12.5, lx, ly, 0.5); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.strokeStyle = '#1c1e22'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-7, -9); ctx.lineTo(6, 8); ctx.moveTo(-7, 9); ctx.lineTo(6, -8); ctx.stroke();
-  ctx.fillStyle = '#a49d82'; ctx.beginPath(); ctx.arc(2, 0, 7, 0, TAU); ctx.fill(); soldierLit(2, 0, 7, 7, lx, ly, 0.6); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#a49d82'; ctx.beginPath(); ctx.arc(2, 0, 7, 0, TAU); ctx.fill(); soldierLit(2, 0, 7, 7, lx, ly, 0.6); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.fillStyle = '#333'; ctx.fillRect(5, -4, 2.4, 8);
   ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(5.4, -3); ctx.lineTo(6.6, 1); ctx.moveTo(6.2, -1); ctx.lineTo(5.4, 3); ctx.stroke(); // cracked visor
   ctx.restore();
@@ -481,7 +481,7 @@ function drawPlayer(p) {
   const climb = p.climbT > 0 ? 0.6 + 0.4 * (1 - p.climbT / 0.4) : 1; // pops out of the pod
   const jh = p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0; // jump pack arc
   if (jh > 0) { ctx.fillStyle = 'rgba(0,0,0,' + (0.35 - jh * 0.15) + ')'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 6, 17 * (1 - jh * 0.3), 13 * (1 - jh * 0.3), 0, 0, TAU); ctx.fill(); }
-  ctx.save(); ctx.translate(p.x, p.y - jh * 34); ctx.scale(1.2 * climb * (1 + jh * 0.3), 1.2 * climb * (1 + jh * 0.3)); // drawn bigger than the hitbox so you can find yourself
+  ctx.save(); ctx.translate(p.x, p.y - jh * 34); ctx.scale(1.38 * climb * (1 + jh * 0.3), 1.38 * climb * (1 + jh * 0.3)); // drawn bigger than the hitbox so you can find yourself
   ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(4, 6, 17, 13, 0, 0, TAU); ctx.fill();
   ctx.strokeStyle = 'rgba(255,210,60,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 2, 22, 17, 0, 0, TAU); ctx.stroke(); // ground ring
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) ctx.globalAlpha = 0.5;
@@ -516,7 +516,7 @@ function drawPlayer(p) {
     for (let k = 0; k < 3; k++) { const o = k * 2.6; ctx.beginPath(); ctx.moveTo(o + 2, 0); ctx.lineTo(o - 1, -3.2 + k * 0.6); ctx.lineTo(o, 0); ctx.lineTo(o - 1, 3.2 - k * 0.6); ctx.closePath(); ctx.fill(); }
     ctx.restore(); }
   // backpack with a swaying antenna whip (a bigger, coloured one when a stratagem backpack is equipped)
-  if (p.pack) { const pc = { jump: '#5a6470', dog: '#3a5a7a', supplypack: '#4c6a4e', shieldpack: '#2e5f86' }[p.pack.id]; ctx.fillStyle = pc; ctx.beginPath(); ctx.rect(-17, -9, 12, 18); ctx.fill(); soldierLit(-11, 0, 6, 9, lx, ly, 0.35); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.strokeRect(-17, -9, 12, 18);
+  if (p.pack) { const pc = { jump: '#5a6470', dog: '#3a5a7a', supplypack: '#4c6a4e', shieldpack: '#2e5f86' }[p.pack.id]; ctx.fillStyle = pc; ctx.beginPath(); ctx.rect(-17, -9, 12, 18); ctx.fill(); soldierLit(-11, 0, 6, 9, lx, ly, 0.35); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; ctx.strokeRect(-17, -9, 12, 18);
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-16, -3.5, 10, 1); ctx.fillRect(-16, 2.5, 10, 1);
     if (p.pack.id === 'jump') { ctx.fillStyle = '#2a2d33'; ctx.fillRect(-20, -9, 4, 6); ctx.fillRect(-20, 3, 4, 6); ctx.fillStyle = '#6a3a1c'; ctx.fillRect(-21, -8, 1.5, 4); ctx.fillRect(-21, 4, 1.5, 4);
       if (jh > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; for (const yy of [-6, 6]) { const fl2 = 10 + Math.random() * 7; const g2 = ctx.createLinearGradient(-20, 0, -20 - fl2, 0); g2.addColorStop(0, 'rgba(255,230,160,.95)'); g2.addColorStop(0.4, 'rgba(255,150,60,.7)'); g2.addColorStop(1, 'rgba(255,90,30,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(-20, yy - 2.5); ctx.lineTo(-20 - fl2, yy); ctx.lineTo(-20, yy + 2.5); ctx.closePath(); ctx.fill(); } ctx.globalCompositeOperation = go; } }
@@ -526,7 +526,7 @@ function drawPlayer(p) {
     ctx.fillStyle = '#16181c'; ctx.beginPath(); ctx.roundRect(-14, -8, 10, 16, 2); ctx.fill();
     for (let k = 0; k < 3; k++) { const y0 = -7.2 + k * 4.9; ctx.fillStyle = k === 1 ? '#3a3e45' : '#30343a'; ctx.beginPath(); ctx.roundRect(-13.4, y0, 8.8, 4.2, 1.2); ctx.fill();
       ctx.fillStyle = 'rgba(220,226,235,' + (0.1 + Math.max(0, -lx) * 0.12) + ')'; ctx.fillRect(-13, y0 + 0.3, 8, 0.8); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-13, y0 + 3.4, 8, 0.7); }
-    soldierLit(-9, 0, 5, 8, lx, ly, 0.3); ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(-14, -8, 10, 16, 2); ctx.stroke();
+    soldierLit(-9, 0, 5, 8, lx, ly, 0.3); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(-14, -8, 10, 16, 2); ctx.stroke();
     ctx.fillStyle = '#1e2126'; ctx.fillRect(-12.5, -10, 6, 2.4); ctx.fillRect(-12.5, 7.6, 6, 2.4); // side pouches
   }
   ctx.fillStyle = '#f2c230'; ctx.fillRect(-12.6, -1.2, 2.4, 2.4);
@@ -575,8 +575,9 @@ function drawPlayer(p) {
   // torso: shaded bone armour, black webbing with pouches, yellow-trimmed pauldrons (sways with the stride)
   ctx.rotate(Math.sin(p.walk * 6) * 0.05 * wk);
   const AR = armour(), awt = AR.wt, trx = awt === 'light' ? 9 : awt === 'heavy' ? 11 : 10, try_ = awt === 'light' ? 11.5 : awt === 'heavy' ? 13.5 : 12.5; // armour set: slimmer or bulkier torso
-  ctx.fillStyle = awt === 'heavy' ? '#3a3e45' : '#43474f'; ctx.beginPath(); ctx.ellipse(0, 0, trx, try_, 0, 0, TAU); ctx.fill(); soldierLit(0, 0, trx, try_, lx, ly, 0.75);
-  ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, trx, try_, 0, 0, TAU); ctx.stroke();
+  ctx.fillStyle = awt === 'heavy' ? '#30343a' : '#383c43'; ctx.beginPath(); ctx.ellipse(0, 0, trx, try_, 0, 0, TAU); ctx.fill(); soldierLit(0, 0, trx, try_, lx, ly, 0.75);
+  ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 0, trx, try_, 0, 0, TAU); ctx.stroke();
+  { const la = Math.atan2(ly, lx); ctx.strokeStyle = 'rgba(214,224,238,.38)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(0, 0, trx - 0.5, try_ - 0.5, 0, la - 1, la + 1); ctx.stroke(); } // sun-side edge light instead of an outline
   if (awt === 'heavy') { ctx.fillStyle = '#30343a'; ctx.beginPath(); ctx.ellipse(3, 0, 5.5, 9.5, 0, -1.4, 1.4); ctx.closePath(); ctx.fill(); ctx.strokeStyle = AR.col; ctx.lineWidth = 1; ctx.stroke(); } // heavy chest plate
   ctx.strokeStyle = 'rgba(210,215,225,.22)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(-1, 0, 7, 9.5, 0, -1.2, 1.2); ctx.stroke(); // chest plate seam
   ctx.strokeStyle = AR.col; ctx.globalAlpha = 0.85; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(0, 0, trx - 1.2, try_ - 1.2, 0, -0.55, 0.55); ctx.stroke(); ctx.globalAlpha = 1; // yellow collar trim
@@ -585,17 +586,18 @@ function drawPlayer(p) {
   ctx.fillStyle = '#3a3e36'; ctx.fillRect(3, -4.5, 3, 3); ctx.fillRect(3, 1.5, 3, 3); // chest pouches
   { const pw = awt === 'light' ? 3.8 : awt === 'heavy' ? 6.2 : 5.2, ph = awt === 'light' ? 2.6 : awt === 'heavy' ? 4.3 : 3.5, py = awt === 'light' ? 9.5 : awt === 'heavy' ? 11.8 : 10.5; // pauldrons sized by weight, trimmed in the set colour
     for (let s = -1; s <= 1; s += 2) {
-      if (awt === 'heavy') { ctx.fillStyle = '#25282d'; ctx.beginPath(); ctx.ellipse(-4, s * (py + 0.8), pw * 0.8, ph * 0.85, -s * 0.35, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.stroke(); } // a second plate layered behind
-      ctx.fillStyle = '#353940'; ctx.beginPath(); ctx.ellipse(1, s * py, pw, ph, -s * 0.2, 0, TAU); ctx.fill(); soldierLit(1, s * py, pw, ph, lx, ly, 0.9);
+      if (awt === 'heavy') { ctx.fillStyle = '#25282d'; ctx.beginPath(); ctx.ellipse(-4, s * (py + 0.8), pw * 0.8, ph * 0.85, -s * 0.35, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; ctx.stroke(); } // a second plate layered behind
+      ctx.fillStyle = '#2c3036'; ctx.beginPath(); ctx.ellipse(1, s * py, pw, ph, -s * 0.2, 0, TAU); ctx.fill(); soldierLit(1, s * py, pw, ph, lx, ly, 0.9);
       ctx.strokeStyle = AR.col; ctx.lineWidth = awt === 'heavy' ? 1.6 : 1.2; ctx.beginPath(); ctx.ellipse(1, s * py, pw, ph, -s * 0.2, 0, TAU); ctx.stroke();
       if (awt === 'heavy') { ctx.strokeStyle = 'rgba(60,52,36,.6)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(1, s * py, pw * 0.62, ph * 0.55, -s * 0.2, 0, TAU); ctx.stroke(); } } } // raised inner plate
   if (p.inj && (p.inj.arm || p.inj.leg)) { ctx.fillStyle = '#c42a1e'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.8; // red field dressings: on the left shoulder for an arm, the right hip for a leg
     if (p.inj.arm) { ctx.beginPath(); ctx.rect(-0.6, -14.2, 2.6, 7.4); ctx.fill(); ctx.stroke(); }
     if (p.inj.leg) { ctx.beginPath(); ctx.ellipse(-7.5, 9.5, 2.8, 2.2, 0.5, 0, TAU); ctx.fill(); ctx.stroke(); } }
   // angular helmet with a black T-visor and a glint that sweeps across it (blue glow stays in the glow map)
-  ctx.fillStyle = '#3c4048'; ctx.beginPath();
+  ctx.fillStyle = '#33373e'; ctx.beginPath();
   for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + Math.PI / 6, rr = k === 0 || k === 5 ? 7.8 : 7; if (k) ctx.lineTo(1 + Math.cos(a) * rr, Math.sin(a) * rr); else ctx.moveTo(1 + Math.cos(a) * rr, Math.sin(a) * rr); }
-  ctx.closePath(); ctx.fill(); soldierLit(1, 0, 7.5, 7.5, lx, ly, 1); ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.closePath(); ctx.fill(); soldierLit(1, 0, 7.5, 7.5, lx, ly, 1); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1.5; ctx.stroke();
+  { const la = Math.atan2(ly, lx); ctx.strokeStyle = 'rgba(220,230,244,.42)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(1, 0, 6.8, la - 0.9, la + 0.9); ctx.stroke(); }
   ctx.strokeStyle = AR.id === DEFAULT_ARMOUR ? 'rgba(242,194,48,.75)' : AR.col; ctx.lineWidth = AR.id === DEFAULT_ARMOUR ? 0.9 : 1.6; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(3, 0); ctx.stroke(); // crest ridge (set colour)
   ctx.fillStyle = '#0b0d10'; ctx.fillRect(4.2, -4.6, 2.4, 9.2); ctx.fillRect(5.5, -1.1, 3.4, 2.2);
   ctx.fillStyle = '#6ff0ff'; ctx.fillRect(5, -3.6, 1.2, 7.2); ctx.fillRect(6, -0.6, 2.4, 1.2);
@@ -632,7 +634,7 @@ function drawPlayer(p) {
   if (pk && pk.id === 'dog') { // guard dog drone circling
     const dx = p.x + Math.cos(pk.dogA) * 34, dy = p.y + Math.sin(pk.dogA) * 34 - 10;
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(dx + 3, dy + 16, 7, 4, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#3a4048'; ctx.beginPath(); ctx.arc(dx, dy, 6, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#3a4048'; ctx.beginPath(); ctx.arc(dx, dy, 6, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; ctx.stroke();
     ctx.strokeStyle = 'rgba(200,210,220,.55)'; ctx.lineWidth = 1.2; const ra = G.t * 40; ctx.beginPath(); ctx.moveTo(dx + Math.cos(ra) * 9, dy + Math.sin(ra) * 9); ctx.lineTo(dx - Math.cos(ra) * 9, dy - Math.sin(ra) * 9); ctx.stroke();
     ctx.fillStyle = pk.ammo > 0 ? '#9fe8ff' : '#ff5a3c'; ctx.beginPath(); ctx.arc(dx + 2, dy, 1.8, 0, TAU); ctx.fill();
   }
@@ -816,7 +818,7 @@ function drawMarkers() {
   const p = G.player;
   // keep markers inside a frame that leaves room for the compass on top and the weapon panel at the bottom
   const mL = 40, mR = 40, mT = 74, mB = 46;
-  ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
+  ctx.font = '600 10.5px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
   for (const q of pts) q.push(Math.hypot(q[0] - p.x, q[1] - p.y)); // nearest first, so it keeps its label when two crowd together
   pts.sort((a, b) => a[4] - b[4]);
   const boxes = [];
@@ -843,17 +845,17 @@ function drawMarkers() {
     }
     const ex = e[0], ey = e[1];
     const dist = Math.round(Math.hypot(x - p.x, y - p.y) / 10);
-    ctx.save(); ctx.translate(ex, ey); ctx.rotate(a);
-    ctx.globalAlpha = 0.9; ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineWidth = 2;
+    ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.scale(0.72, 0.72); // smaller, quieter callouts
+    ctx.globalAlpha = 0.72; ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-5, -9); ctx.lineTo(-1, 0); ctx.lineTo(-5, 9); ctx.closePath(); ctx.stroke(); ctx.fill();
     ctx.restore();
     if (label === 'NEST' || label === 'FAB') { if (nestLbl) continue; nestLbl = true; }
-    const txt = (label ? label + ' ' : '') + dist + 'm', lx = ex - ca * 26, ly = ey - sa * 22 + 4, tw = ctx.measureText(txt).width;
+    const txt = (label ? label + ' ' : '') + dist + 'm', lx = ex - ca * 22, ly = ey - sa * 18 + 4, tw = ctx.measureText(txt).width;
     if (boxes.some(b => Math.abs(b[0] - lx) < (b[2] + tw) / 2 + 8 && Math.abs(b[1] - ly) < 17)) continue; // the arrow stays, the crowded label goes
     boxes.push([lx, ly, tw]);
-    ctx.globalAlpha = 0.8; ctx.fillStyle = 'rgba(8,11,16,.7)'; ctx.fillRect(lx - tw / 2 - 5, ly - 11, tw + 10, 15);
-    ctx.fillStyle = col; ctx.fillRect(lx - tw / 2 - 5, ly - 11, 2, 15);
-    ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.fillText(txt, lx, ly);
+    ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,14,20,.42)'; ctx.fillRect(lx - tw / 2 - 4, ly - 9.5, tw + 8, 13);
+    ctx.globalAlpha = 0.55; ctx.fillStyle = col; ctx.fillRect(lx - tw / 2 - 4, ly - 9.5, 1.5, 13);
+    ctx.globalAlpha = 0.78; ctx.fillText(txt, lx, ly); ctx.globalAlpha = 1;
   }
 }
 /* crosshair: blooms with recoil; a ring around it shows the magazine (red when low) or the reload filling up */

@@ -187,11 +187,11 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const cr of w.cracks) {
     if (!vis(cr.x, cr.y, cr.r + 60)) continue;
     const pulse = 0.8 + 0.2 * Math.sin(t * 2 + cr.ph);
-    const path = (g) => { g.beginPath(); for (const l of cr.lines) { g.moveTo(l[0], l[1]); for (let k = 2; k < l.length; k += 2) g.lineTo(l[k], l[k + 1]); } };
-    const cc = w.pal.crack;
-    lg.globalAlpha = 1; lg.strokeStyle = 'rgba(' + cc + ',' + 0.16 * pulse + ')'; lg.lineWidth = 90; path(lg); lg.stroke();
-    lg.strokeStyle = 'rgba(' + cc + ',' + 0.3 * pulse + ')'; lg.lineWidth = 30; lg.stroke();
-    gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + cc + ',' + 0.5 * pulse + ')'; gg.lineWidth = 10; path(gg); gg.stroke();
+    const J = crackJag(cr), path = (g) => { g.beginPath(); for (const l of J) { g.moveTo(l[0], l[1]); for (let k = 2; k < l.length; k += 2) g.lineTo(l[k], l[k + 1]); } };
+    const cc = w.pal.crack; // a low warm spill on the ground and a tight bloom on the core, no wide neon ribbon
+    lg.globalAlpha = 1; lg.strokeStyle = 'rgba(' + cc + ',' + 0.1 * pulse + ')'; lg.lineWidth = 46; path(lg); lg.stroke();
+    lg.strokeStyle = 'rgba(' + cc + ',' + 0.22 * pulse + ')'; lg.lineWidth = 14; lg.stroke();
+    gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + cc + ',' + 0.45 * pulse + ')'; gg.lineWidth = 3.5; path(gg); gg.stroke();
   }
   // hives: glowing bug-hole throats and pulsing spore stalks (cyan creep light only on creep worlds)
   for (const n of w.nests) {
@@ -205,7 +205,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   if (w.deco && w.deco.kind === 'ash') {
     for (const e of w.deco.embers) E(e.x, e.y, 7, '255,120,40', 0.45 + 0.3 * Math.sin(t * 3 + e.ph));
-    for (const rk of w.rocks) if (rk.det && vis(rk.x, rk.y, rk.r)) { L(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 1.3, '255,110,40', 0.18); E(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 0.45, '255,110,40', 0.3); }
+    for (const rk of w.rocks) if (rk.det && vis(rk.x, rk.y, rk.r)) { L(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 1.1, '255,110,40', 0.12); E(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 0.3, '255,110,40', 0.16); }
   }
   if (w.scars) for (let i = w.scars.length - 1; i >= 0; i--) { // fresh craters glow as they cool
     const s = w.scars[i]; if (s.t0 == null) continue; const age = t - s.t0; if (age > 2.5 || age < 0) break;
@@ -260,7 +260,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   // stratagem effects
   for (const g of G.gas) { const f = Math.min(1, g.life / 1.5); L(g.x, g.y, g.r * 1.5, '130,220,90', 0.16 * f); E(g.x, g.y, g.r * 0.9, '140,230,90', 0.18 * f); } // toxic glow on the ground
   for (const f of G.fires) { const fl = 0.78 + 0.12 * Math.sin(t * 13 + f.x) + 0.1 * Math.sin(t * 31 + f.y); L(f.x, f.y, f.r * 3.5, '255,120,40', 0.55 * fl * Math.min(1, f.life / 1.5)); E(f.x, f.y, f.r * 0.9, '255,150,60', 0.3 * fl); }
-  for (const bm of G.booms) { const f = 1 - bm.t / bm.max; L(bm.x, bm.y, bm.r * 4, bm.color || '255,170,90', f * f * 1.2); E(bm.x, bm.y, bm.r * 1.2, bm.color || '255,150,70', f * f * 0.8); }
+  for (const bm of G.booms) { const f = 1 - bm.t / bm.max; L(bm.x, bm.y, bm.r * 2.8, bm.color || '255,170,90', f * f * f * 1.1); E(bm.x, bm.y, bm.r * 0.75, bm.color || '255,150,70', f * f * f * 0.75); }
   for (const s of G.strikes) if (s.warn) { const f = clamp(1 - s.t / 1.2, 0, 1); L(s.x, s.y, s.r * 1.6, '255,60,40', 0.25 + 0.35 * f); }
   for (const s of G.strikes) { // falling meteors and ordnance glow, and light the ground as they come in
     if (s.meteor && s.t < 0.9) { const k = s.t / 0.9; E(s.x - 260 * k, s.y - 420 * k, 30, '255,190,90', 1); L(s.x, s.y, 60 + 140 * (1 - k), '255,150,60', 0.5 * (1 - k)); }
@@ -731,7 +731,7 @@ function blastFx(x, y, r) {
     const q = part(x + rand(-r, r) * 0.35, y + rand(-r, r) * 0.35, rand(-15, 15), -rand(10, 35), big ? rand(3.5, 6) : rand(1.8, 3), r * rand(0.18, 0.27), i % 3 ? 'rgba(74,66,60,.6)' : 'rgba(118,108,98,.5)', 0.97, r * 0.07);
     q.kind = 3; q.ang = Math.random() * TAU; q.sp = rand(-0.5, 0.5);
   }
-  addLight(x, y, r * 5.5, '255,190,120', big ? 0.75 : 0.5, 1.35, true); // the blast lights the ground and throws rock shadows
+  addLight(x, y, r * 3.4, '255,180,110', big ? 0.62 : 0.42, 0.9, true); // the blast lights the ground and throws rock shadows
   const near = clamp(1.2 - pd / 800, 0.15, 1.2);
   G.kick.x += (pl.x - x) / pd * Math.min(9, r / 12) * near; G.kick.y += (pl.y - y) / pd * Math.min(9, r / 12) * near; // the camera is shoved away from the blast
   G.kick.x = clamp(G.kick.x, -14, 14); G.kick.y = clamp(G.kick.y, -14, 14);

@@ -230,15 +230,15 @@ const ALIENS = {
 
 /* biomes, by mission: 1 hive, 2 ash, 3 frost, 4 hive ... Each has its own ground, rocks, haze, cracks, pools, light and weather. */
 const PALETTES = [
-  { name: 'Hive world', ground: '#8a6a3e', speck: ['#7a5c34', '#9a7848', '#6e5230'], rockDark: [92, 70, 44], rockLight: [176, 142, 96], rockTop: '#b39064', rim: '#a88a5c', bowl: ['#2e2216', '#4a3826', '#8a6e48'],
+  { name: 'Hive world', ground: '#6a4630', speck: ['#5e3e2a', '#7a5238', '#523624'], rockDark: [56, 50, 46], rockLight: [150, 142, 132], rockTop: '#9c948a', rim: '#7c5a3e', bowl: ['#1e1610', '#33261c', '#6a5038'],
     haze: '200,120,40', hazeDark: '40,26,12', crack: '232,162,30', crackCore: '255,230,150', crackDark: '#3a2410', pool: ['#b07a10', '#e8a21e', 'rgba(255,230,150,.55)', '255,190,60'],
-    dirt: '#6e5232', creep: false, ambient: 'rgb(176,146,124)', grade: ['rgba(70,90,120,1)', 'rgba(140,110,90,1)', 'rgba(240,150,50,1)'], weather: 'spores', mote: '210,226,110', pebble: '#5e4a30', deco: 'hive' },
-  { name: 'Ash world', ground: '#5a5754', speck: ['#68645f', '#4a4744', '#73706a'], rockDark: [44, 42, 42], rockLight: [124, 118, 112], rockTop: '#8a857e', rim: '#958f86', bowl: ['#2c2a28', '#3f3c39', '#7f7b73'],
+    dirt: '#45301f', creep: false, ambient: 'rgb(166,136,118)', grade: ['rgba(70,90,120,1)', 'rgba(140,110,90,1)', 'rgba(240,150,50,1)'], weather: 'spores', mote: '210,226,110', pebble: '#463428', deco: 'hive' },
+  { name: 'Ash world', ground: '#3d3a39', speck: ['#46423f', '#33302e', '#4e4a46'], rockDark: [30, 28, 28], rockLight: [108, 102, 98], rockTop: '#76716b', rim: '#66615b', bowl: ['#171615', '#252321', '#55514b'],
     haze: '160,80,34', hazeDark: '22,20,18', crack: '232,104,30', crackCore: '255,224,160', crackDark: '#2e1608', pool: ['#4fae1e', '#86f03a', 'rgba(220,255,160,.55)', '130,255,70'],
-    dirt: '#4a4540', creep: true, creepRim: '#6c3a8c', vein: '80,230,215', ambient: 'rgb(146,138,166)', grade: ['rgba(40,110,160,1)', 'rgba(120,110,120,1)', 'rgba(235,120,45,1)'], weather: 'ash', mote: '205,200,195', pebble: '#3e3c39', deco: 'ash' },
-  { name: 'Frost world', ground: '#b9c4cc', speck: ['#c8d2da', '#a8b4bc', '#d6dee4'], rockDark: [80, 92, 104], rockLight: [168, 180, 192], rockTop: '#c8d2da', rim: '#dfe6ec', bowl: ['#56646e', '#7d8a94', '#c0ccd4'],
+    dirt: '#332f2c', creep: true, creepRim: '#6c3a8c', vein: '80,230,215', ambient: 'rgb(146,138,166)', grade: ['rgba(40,110,160,1)', 'rgba(120,110,120,1)', 'rgba(235,120,45,1)'], weather: 'ash', mote: '205,200,195', pebble: '#2a2826', deco: 'ash' },
+  { name: 'Frost world', ground: '#6f7d8a', speck: ['#7a8894', '#606e7a', '#8694a0'], rockDark: [50, 58, 70], rockLight: [136, 148, 162], rockTop: '#a2aebb', rim: '#9aa6b2', bowl: ['#2c3640', '#46525e', '#8a98a6'],
     haze: '170,200,230', hazeDark: '60,80,100', crack: '90,200,255', crackCore: '220,250,255', crackDark: '#1c3a4c', pool: ['#3a8ab0', '#6cc8ee', 'rgba(230,250,255,.6)', '120,210,255'],
-    dirt: '#5a5048', creep: false, ambient: 'rgb(150,168,200)', grade: ['rgba(60,120,180,1)', 'rgba(130,150,170,1)', 'rgba(200,220,240,1)'], weather: 'snow', mote: '255,255,255', pebble: '#7d8a94', deco: 'frost' },
+    dirt: '#3e3832', creep: false, ambient: 'rgb(140,156,188)', grade: ['rgba(60,120,180,1)', 'rgba(130,150,170,1)', 'rgba(200,220,240,1)'], weather: 'snow', mote: '255,255,255', pebble: '#4c5864', deco: 'frost' },
 ];
 
 const NAME_A = ['Ka', 'Vor', 'Tel', 'Mar', 'Zeph', 'Ul', 'Dra', 'Hes', 'Nyx', 'Or', 'Qua', 'Sil', 'Thal', 'Ixa'];
