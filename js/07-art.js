@@ -1350,6 +1350,7 @@ function drawTurret(t) {
     if (D.minR) { ctx.strokeStyle = 'rgba(255,120,80,' + 0.3 * a + ')'; ctx.beginPath(); ctx.arc(t.x, t.y, D.minR, 0, TAU); ctx.stroke(); }
     ctx.setLineDash([]);
   }
+  if (!paintTurret(t)) { // painted art (07j) or the procedural turret
   bugCheck(); ctx.drawImage(BUG_SPR.shadow, t.x - 22, t.y - 18, 52, 44); // soft contact shadow
   ctx.lineCap = 'round';
   for (let pass = 0; pass < 2; pass++) { // tripod legs with a lit edge and foot pads
@@ -1394,6 +1395,7 @@ function drawTurret(t) {
       ctx.fillStyle = 'rgba(255,250,220,' + kick + ')'; ctx.beginPath(); ctx.arc(29.5, yy, 1.8, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go; }
   }
   ctx.restore();
+  }
   const low = (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1)) && Math.sin(G.t * 14) > 0; // ammo bar (colour) over time bar (grey); blinks near the end
   bar(t.x, t.y - 31, 34, t.ammo / t.maxAmmo, low ? '#ff5a3c' : t.type === 'mortar' ? '#7dff5a' : t.type === 'rsentry' ? '#ff9a3a' : '#4fc3ff');
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(t.x - 18, t.y - 25, 36, 3); ctx.fillStyle = low ? '#ff9a7a' : '#aab4c0'; ctx.fillRect(t.x - 17, t.y - 24.5, 34 * clamp(t.life / t.maxLife, 0, 1), 2);

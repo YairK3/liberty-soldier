@@ -185,7 +185,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
   const PGR = paintGround(w);
-  if (PGR) { for (const cr of w.cracks) if (vis(cr.x, cr.y, cr.r + 200)) for (const q of lavaPatches(cr)) L(q.x, q.y, q.s * 0.9, PGR.b === 'frost' ? '90,190,255' : '255,130,50', 0.42 + 0.08 * Math.sin(t * 1.7 + q.ph)); paintGlow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  if (PGR) { for (const cr of w.cracks) if (vis(cr.x, cr.y, cr.r + 200)) for (const q of lavaPatches(cr)) L(q.x, q.y, q.s * 0.9, PGR.b === 'frost' ? '90,190,255' : '255,130,50', 0.42 + 0.08 * Math.sin(t * 1.7 + q.ph)); paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   for (const cr of (PGR ? [] : w.cracks)) {
     if (!vis(cr.x, cr.y, cr.r + 60)) continue;
     const pulse = 0.8 + 0.2 * Math.sin(t * 2 + cr.ph);

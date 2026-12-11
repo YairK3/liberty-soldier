@@ -324,6 +324,7 @@ function drawEmplace(vis, top) {
 function drawWall(e) {
   const d = e.d, k = 1 - clamp(e.deploy / 0.7, 0, 1), H = 11 * k * k, L = d.len, th = d.th, n = 5, pw = L / n;
   const dmg = 1 - e.hp / e.maxHp;
+  if (!paintWall(e)) { // painted art (07j) or the procedural wall
   ctx.save(); ctx.translate(e.x, e.y);
   ctx.save(); ctx.translate(5, 7); ctx.rotate(e.ang); ctx.fillStyle = 'rgba(0,0,0,' + (0.32 * k) + ')'; ctx.fillRect(-L / 2 - 2, -th - 2, L + 4, th * 2 + 4); ctx.restore(); // shadow
   for (let i = 0; i < n; i++) {
@@ -353,6 +354,7 @@ function drawWall(e) {
     ctx.fillStyle = e.hp < e.maxHp * 0.3 ? (Math.sin(G.t * 10) > 0 ? '#ff4a32' : '#5a1a14') : '#7dff6a'; ctx.beginPath(); ctx.arc(px, py, 2.2, 0, TAU); ctx.fill();
   }
   ctx.restore();
+  }
   if (e.hp < e.maxHp) empBar(e.x, Math.min(e.y1, e.y2) - 18 - H, e.hp / e.maxHp, 40); // above the top end
 }
 function empBar(x, y, f, w) {
@@ -361,6 +363,7 @@ function empBar(x, y, f, w) {
 }
 function drawGunNest(e) {
   const d = e.d, at = d.kind === 'cannon', k = 1 - clamp(e.deploy / 1.1, 0, 1), R = d.r;
+  if (!paintGunNest(e)) { // painted art (07j) or the procedural nest
   ctx.save(); ctx.translate(e.x, e.y); ctx.scale(EMP_VS, EMP_VS); // drawn larger than the hitbox, like the bugs
   // base: shadow, sandbag crescent toward the facing, plate and legs
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(4, 6, R + 10, R + 6, 0, 0, TAU); ctx.fill();
@@ -407,6 +410,7 @@ function drawGunNest(e) {
   ctx.fillStyle = hit ? '#fff' : '#6b7650'; ctx.beginPath(); ctx.moveTo(sx0, -sh); ctx.quadraticCurveTo(sx0 + 8, 0, sx0, sh); ctx.lineTo(sx0 - 3, sh); ctx.quadraticCurveTo(sx0 + 5, 0, sx0 - 3, -sh); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#e0b030'; ctx.fillRect(sx0 - 1, -sh, 3, 3); ctx.fillRect(sx0 - 1, sh - 3, 3, 3);
   ctx.restore();
+  }
   // labels and bars (not rotated)
   ctx.textAlign = 'center'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif';
   if (e.near) { ctx.fillStyle = '#c8ffb8'; ctx.fillText((at ? 'CANNON' : 'HMG') + ' [E]', e.x, e.y - R * EMP_VS - 22); }
