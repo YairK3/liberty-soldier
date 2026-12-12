@@ -7,4 +7,5 @@ Done:
 Left:
 - [x] runtime js/07e-paint-bugs.js: bodies, painted legs along IK (paintLegs), flyer wings (paintFlyer), mound (paintMound), corpses (paintCorpse), bile (paintPuddle/paintGlob), shield plate (paintShield), glow (paintGlowBugs from 08-fx); 07c paintBug/pSil delegate
 - screenshot harness: /tmp/bugs/shots.mjs (copy of /home/user/shots/shots2.mjs with bug scenes; zoom forced by overriding updateZoom)
-- [ ] screenshots, tests, CLAUDE.md paragraph
+- [x] screenshots (/mnt/project-files/painted-art-2/bugs/), logic + smoke pass, CLAUDE.md paragraph
+Possible follow-ups: bile splats (cells 4-7) unused; flyer shadow still procedural (soft blobs).
