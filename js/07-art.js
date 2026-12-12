@@ -1170,7 +1170,7 @@ function drawAlien(a) {
   ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(ang + jo.r);
   ctx.scale(s * vs * (crouch ? 0.85 : 1) * jo.sx, s * vs * (crouch ? 1.12 : 1) * jo.sy); // hunters crouch before a leap
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  { const ph = (a.gait != null ? a.gait * 1.4 : a.leg * 13) / TAU * BUG_LF, lf = bugLegFrame(t, R, ((Math.round(ph) % BUG_LF) + BUG_LF) % BUG_LF); ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R); }
+  if (!paintLegs(a, t, R)) { const ph = (a.gait != null ? a.gait * 1.4 : a.leg * 13) / TAU * BUG_LF, lf = bugLegFrame(t, R, ((Math.round(ph) % BUG_LF) + BUG_LF) % BUG_LF); ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R); }
   let la = (BUG_LA - ang) / TAU * BUG_NB; la = ((Math.round(la) % BUG_NB) + BUG_NB) % BUG_NB;
   const sa = bugSprite(t, R, 'a', la), sf = bugSprite(t, R, 'f', la), fl = a.flash > 0 ? Math.min(1, a.flash / 0.06) * 0.9 : 0;
   const ph = a.gait != null ? a.gait * 1.4 : a.leg * 13, sway = Math.sin(ph) * (t === 'titan' || t === 'brute' || t === 'charger' ? 0.035 : 0.07), pv = A.piv * R;
@@ -1179,13 +1179,13 @@ function drawAlien(a) {
   if (t === 'spitter' || t === 'spewer') { const br = 1 + Math.sin(G.t * 3 + a.leg) * 0.025; ctx.translate(-R * 0.6, 0); ctx.scale(br, br); ctx.translate(R * 0.6, 0); } // breathing sac
   const PBUG = paintBug(a, t, R, vs, fl);
   if (!PBUG) ctx.drawImage(sa, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R);
-  if (t === 'spitter' || t === 'spewer' || t === 'titan') { // the bile glows and throbs
+  if (!PBUG && (t === 'spitter' || t === 'spewer' || t === 'titan')) { // the bile glows and throbs (painted sacs carry their own glow)
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,170,40,' + (0.14 + 0.12 * Math.sin(G.t * 5 + a.leg)) + ')';
     if (t === 'titan') { for (let sd = -1; sd <= 1; sd += 2) { bE(ctx, -R * 0.4, sd * R * 0.64, R * 0.3, R * 0.18); ctx.fill(); } }
     else { bE(ctx, -R * 0.66, 0, R * 0.7, R * 0.56); ctx.fill(); }
     ctx.globalCompositeOperation = go;
   }
-  if (a.d && a.d.rear) { const pu = 0.6 + 0.4 * Math.sin(G.t * 4 + a.leg); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(130,255,80,' + (0.16 + 0.3 * pu) + ')'; bE(ctx, -R * 1.0, 0, R * 0.26, R * 0.32); ctx.fill(); ctx.globalCompositeOperation = go; } // soft weak spot pulses
+  if (a.d && a.d.rear && !PBUG) { const pu = 0.6 + 0.4 * Math.sin(G.t * 4 + a.leg); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(130,255,80,' + (0.16 + 0.3 * pu) + ')'; bE(ctx, -R * 1.0, 0, R * 0.26, R * 0.32); ctx.fill(); ctx.globalCompositeOperation = go; } // soft weak spot pulses
   if (fl && !PBUG) { const si = BUG_SPR.sil[t + 'a']; ctx.globalAlpha = fl; ctx.drawImage(si, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R); ctx.globalAlpha = 1; }
   ctx.restore();
   const open = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(G.t * (a.aggro ? 11 : 4) + a.leg * 5)) + (a.state === 1 ? 0.25 : 0);
@@ -1201,7 +1201,7 @@ function drawAlien(a) {
   }
   ctx.restore();
   if (a.calling > 0) { bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff9a3a'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26); }
-  if (a.shield) { // Shield Skitter: a plate across its front (shots from the front bounce; flank it or use a blast)
+  if (a.shield && !paintShield(a, jo)) { // Shield Skitter: a plate across its front (shots from the front bounce; flank it or use a blast)
     ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(a.ang); ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(110,150,190,.55)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, R * 1.4, -1, 1); ctx.stroke();
     ctx.strokeStyle = '#d6dee8'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
@@ -1243,6 +1243,7 @@ function flyerWing(R, side, len, wid, sw, flap) { // one membrane wing in the bu
   ctx.closePath();
 }
 function drawFlyer(a) {
+  if (paintFlyer(a)) return;
   bugCheck();
   const ga0 = ctx.globalAlpha, t = 'flyer', R = a.r, h = a.h || 0, vs = BUG_VS[t], dive = a.state === 2;
   const s = (a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1) * (1 + h / 260); // a little bigger the higher (closer) it is
@@ -1275,6 +1276,7 @@ function drawFlyer(a) {
 }
 /* Undertone underground: a dirt mound that ripples along; swelling (about to burst) it grows, cracks and glows */
 function drawMound(a) {
+  if (paintMound(a)) return;
   const R = a.r, sw = a.state === 1 ? 1 - clamp(a.stT / 0.7, 0, 1) : 0, still = !a.aggro, pal = G.world ? G.world.pal : null;
   const rx = R * (1.25 + sw * 0.5), ry = R * (0.95 + sw * 0.4), bob = Math.sin(G.t * 14 + a.leg) * (still ? 0.3 : 1.2);
   ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang);
@@ -1336,7 +1338,7 @@ function drawCorpse0(d) {
   if (age > 20) { d.on = false; return; }
   if (ALIENS[d.type] && ALIENS[d.type].mach) { drawMachWreck(d); return; }
   if (ALIENS[d.type] && ALIENS[d.type].coda) { drawCodaHusk(d); return; }
-  if (!BUG_ART[d.type]) return;
+  if (!BUG_ART[d.type] || paintCorpse(d, age)) return;
   bugCheck();
   const c = bugCorpse(d.type, d.r), vs = BUG_VS[d.type], sink = 1 - Math.min(1, age / 20) * 0.12; // slowly settles
   ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot + 0.4); ctx.scale(vs * sink, -vs * sink);
@@ -1442,7 +1444,7 @@ function drawAreaUnder(vis) { // drawn under the aliens
 }
 function drawBile(vis) {
   for (const pu of G.puddles) {
-    if (!vis(pu.x, pu.y, pu.r)) continue;
+    if (!vis(pu.x, pu.y, pu.r) || paintPuddle(pu)) continue;
     const f = Math.min(1, pu.life / 1), r = pu.r, sd = (pu.x * 7 + pu.y * 3) % 6.28;
     ctx.fillStyle = 'rgba(90,50,4,' + 0.5 * f + ')'; ctx.beginPath(); ctx.ellipse(pu.x + 2, pu.y + 2, r * 1.04, r * 0.84, sd, 0, TAU); ctx.fill(); // wet dark edge
     ctx.fillStyle = 'rgba(214,128,12,' + 0.55 * f + ')'; ctx.beginPath(); ctx.ellipse(pu.x, pu.y, r, r * 0.8, sd, 0, TAU);
@@ -1467,6 +1469,7 @@ function drawLobs() {
     const sh = 1 - h / 260;
     ctx.fillStyle = 'rgba(0,0,0,' + 0.35 * sh + ')'; ctx.beginPath(); ctx.ellipse(x, y, 8 * sh, 4.5 * sh, 0, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(255,160,30,.45)'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y - h); ctx.stroke();
+    if (paintGlob(x, y - h, l)) continue;
     const g = ctx.createRadialGradient(x - 2.5, y - h - 2.5, 0.5, x, y - h, 8); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.35, '#ffb21e'); g.addColorStop(1, '#a85a08');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - h, 7.5, 0, TAU); ctx.fill();
     ctx.fillStyle = '#ffb21e'; ctx.beginPath(); ctx.arc(x + Math.sin(G.t * 20) * 3, y - h + 7, 2, 0, TAU); ctx.fill(); // drip

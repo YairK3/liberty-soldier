@@ -4,7 +4,7 @@
    than half an angle step: 32-angle atlases are picked by facing and drawn with only the small remainder of rotation. */
 const PAINT = { img: {}, base: 'assets/painted/', tint: {}, sil: {}, biome: null, groundPat: null, groundFor: null };
 const PB = { // atlas layouts (see tools/bake/*.js and the json manifests next to the images)
-  bugs: { skitter: [160, 3.4, 1], hunter: [160, 3.4, 1], spitter: [208, 3.4, 1], burrower: [208, 3.4, 0], spewer: [256, 3.4, 1], brute: [288, 3.4, 1], charger: [288, 3.4, 1], titan: [448, 3.4, 1] }, // type: [cell px, world per R, glow]
+  bugs: { skitter: [288, 3.4, 1], hunter: [240, 3.4, 1], spitter: [384, 3.4, 1], burrower: [448, 3.4, 0], spewer: [544, 3.4, 1], brute: [704, 3.4, 1], charger: [768, 3.4, 1], titan: [1536, 3.4, 1] }, // type: [cell px, world per R, glow]; full layout in PBT (07e-paint-bugs)
   bugGlow: { skitter: '130,255,90', hunter: '130,255,90', brute: '130,255,90', charger: '130,255,90', spitter: '210,255,90', spewer: '210,255,90', titan: '255,200,80' },
   sol: { cell: 224, world: 72, muzzle: { rifle: 35, shotgun: 34, smg: 27.5, dmr: 36.5, heavy: 36 }, my: 7.2 },
   rock: { cell: 768, cols: 4, n: 16, frac: 0.4 }, nest: { cell: 768, cols: 3, frac: 0.46 },
@@ -23,7 +23,7 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
   for (const n of ['ground-' + b, 'pebbles-' + b, 'rocks-' + b, 'nest-' + b, 'nestweb-' + b, 'scorch', 'nestglow', 'nestwebglow']) pimg(n);
   for (let v = 0; v < 3; v++) { pimg('crater-' + b + '-' + v); pimg('lava-' + b + '-' + v); pimg('lavaglow-' + b + '-' + v); }
   if (b === 'ash') pimg('rocksglow-ash');
-  for (const t in PB.bugs) { pimg('bug-' + t); if (PB.bugs[t][2]) pimg('bugglow-' + t); }
+  if (window.pBugPreload) pBugPreload();
   if (typeof sol2Preload === 'function') sol2Preload(); // the soldier (07f)
 }
 const pIdx = a => { let i = Math.round(a / TAU * 32) % 32; return i < 0 ? i + 32 : i; };
@@ -75,20 +75,11 @@ function paintNestWeb(n) {
   const S = (n.creepR || 260) * 2.3, ga = ctx.globalAlpha; ctx.globalAlpha = ga * (n.dead ? 0.55 : 0.9); ctx.drawImage(im, n.x - S / 2, n.y - S / 2, S, S); ctx.globalAlpha = ga;
 }
 /* ---------- bugs (called inside drawAlien's rotated + scaled body frame) ---------- */
-function paintBug(a, t, R, vs, fl) {
-  if (!paintOn()) return false;
-  const B = PB.bugs[t]; if (!B) return false; const im = pimg('bug-' + t); if (!im) return false;
-  const i = pIdx(a.ang), S = B[1] * R * PB.bugK;
-  ctx.save(); ctx.rotate(-i / 32 * TAU); ctx.scale(1 / vs, 1 / vs);
-  pCell(ctx, im, B[0], 8, i, 0, 0, S);
-  if (fl) { const s = pSil('bug-' + t, B[0], i); if (s) { ctx.globalAlpha *= fl; ctx.drawImage(s, -S / 2, -S / 2, S, S); } }
-  ctx.restore(); return true;
+function paintBug(a, t, R, vs, fl) { // body atlas + hurt flash (layout and drawing in 07e-paint-bugs)
+  if (!paintOn()) return false; return paintBugBody(a, t, R, vs, fl);
 }
-function pSil(name, cell, i) { // white silhouette of one cell, for the hurt flash
-  const key = name + i; let c = PAINT.sil[key]; if (c) return c; const im = pimg(name); if (!im) return null;
-  c = document.createElement('canvas'); c.width = c.height = cell; const g = c.getContext('2d');
-  g.drawImage(im, (i % 8) * cell, ((i / 8) | 0) * cell, cell, cell, 0, 0, cell, cell); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, cell, cell);
-  return PAINT.sil[key] = c;
+function pSil(name, cell, i) { // white silhouette of one cell of an 8-column atlas, for the hurt flash
+  const im = pimg(name); if (!im) return null; return pSilCell(name + ':' + i, im, (i % 8) * cell, ((i / 8) | 0) * cell, cell);
 }
 /* ---------- soldier: painted by 07f-paint-soldier.js (part 2); these keep the names drawPlayer calls ---------- */
 function paintSoldier(p, w, ra) { return paintOn() && typeof paintSoldier2 === 'function' ? paintSoldier2(p, w, ra) : null; }
@@ -107,9 +98,7 @@ function paintGlow(gg, w, vis) {
   if (pimg('nest-' + b)) { const c = pTint('nestglow', '255,140,40'); if (c) for (const n of w.nests) { if (n.fab || n.spire || !vis(n.x, n.y, 300)) continue; for (const h of n.holes) if (!h.dead) { gg.globalAlpha = 0.7 + 0.3 * Math.sin(t * 2 + h.rot); pCell(gg, c, PB.nest.cell, PB.nest.cols, ((h.rot * 10) | 0) % 3, h.x, h.y, h.r * 1.85 / PB.nest.frac); } }
     const wc = pTint('nestwebglow', '140,255,90'); if (wc && pimg('nestweb-' + b)) for (const n of w.nests) { if (n.fab || n.spire || n.dead || !vis(n.x, n.y, 320)) continue; const S = (n.creepR || 260) * 2.3; gg.globalAlpha = 0.3 + 0.12 * Math.sin(t * 1.3 + n.x); gg.drawImage(wc, n.x - S / 2, n.y - S / 2, S, S); } }
   gg.globalAlpha = 1;
-  for (const a of G.aliens) { const B = PB.bugs[a.type]; if (!B || !B[2] || a.dead || a.under || (a.d && (a.d.mach || a.d.coda)) || !vis(a.x, a.y, a.r * 2)) continue;
-    const c = pTint('bugglow-' + a.type, PB.bugGlow[a.type]); if (!c || !pimg('bug-' + a.type)) continue; const i = pIdx(a.ang), S = B[1] * a.r * PB.bugK;
-    gg.save(); gg.translate(a.x, a.y); gg.rotate(a.ang - i / 32 * TAU); gg.globalAlpha = a.stalk ? 0.12 : 0.55; pCell(gg, c, B[0], 8, i, 0, 0, S); gg.restore(); }
+  // bug glow masks: paintGlowBugs (07e-paint-bugs)
   const p = G.player;
   if (p && !p.dead && p.dropT <= 0 && !p.mech && !p.car && !p.emp && typeof paintGlowSoldier === 'function') paintGlowSoldier(gg, p);
   gg.globalAlpha = 1;
