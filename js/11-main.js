@@ -151,12 +151,15 @@ function frame(now) {
   G.shake = Math.max(0, G.shake - dt * 30);
   G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
   { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35, play ? musicMood() : G.state === 'pause' || G.state === 'over' ? { live: false } : null); }
+  // Terrain images invalidate the tile cache as they arrive. Wait for the opaque loader to leave.
+  if (paintingWorld) return;
   if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
   autoQuality(rawDt, dt, performance.now() - fT0);
   { const low = !fxOn() || QUALITY < 1; if (low !== AQ.glassOff) { AQ.glassOff = low; document.body.classList.toggle('fx-low', low); } } // frosted-glass HUD blur off with the lighting or at reduced resolution
 }
 
 /* ---------- boot ---------- */
+let paintingWorld = true;
 resize();
 mouse.sx = VW / 2; mouse.sy = VH / 2;
 startMission(SAVE.level);
@@ -165,7 +168,7 @@ showStart();
   const lt = $('loadTxt'), lb = $('loadBar');
   if (lt) lt.textContent = 'Painting the world…';
   paintLoadAll(paintBiomeOf(G.world), (d, n) => { if (lb) lb.style.width = (n ? d / n * 100 : 100) + '%'; if (lt) lt.textContent = 'Painting the world… ' + Math.round(n ? d / n * 100 : 100) + '%'; }, 120000)
-    .then(() => { const l = $('loading'); if (l) l.remove(); GT.w = null; });
+    .then(() => { paintingWorld = false; const l = $('loading'); if (l) l.remove(); GT.w = null; });
 }
 requestAnimationFrame(frame);
 

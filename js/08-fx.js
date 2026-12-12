@@ -585,23 +585,36 @@ function smokeSprite(col, v) { // shaded puff: lit from the upper left, dark und
 /* particle kinds: 0 soft dot, 1 debris (fake height), 2 fireball (burns out into smoke), 3 smoke puff, 4 muzzle flash, 5 spark streak, 6 ichor droplet, 7 floating ember */
 /* classes: 0 lit by the light map (smoke, dust, debris, ichor, burnt-out fireballs), 1 emissive opaque (burning fireball puffs), 2 emissive additive (flash, sparks, embers, glowing dots).
    On high, drawParticles(vis, false) draws class 0 in the world pass and drawParticles(vis, true) classes 1-2 after the light map, so fire is never darkened by dusk. */
+// Preserve pool order and the sprite variant chosen by pool index across both lighting passes.
+const particlePasses = [[], [], []];
+function groupParticles(vis) {
+  for (const pass of particlePasses) pass.length = 0;
+  for (let i = 0; i < PARTS.length; i++) {
+    const q = PARTS[i];
+    if (q.life <= 0 || !vis(q.x, q.y, q.size * 3)) continue;
+    let pass = 0;
+    if (q.kind === 2) {
+      const life = q.life / q.max;
+      pass = life > 0.93 ? 2 : life > 0.4 ? 1 : 0;
+    } else if (q.kind === 4 || q.kind === 5 || q.kind === 7) {
+      pass = 2;
+    } else if (q.kind === 0) {
+      if (q.add < 0) q.add = colorInfo(q.color).add ? 2 : 0;
+      pass = q.add;
+    }
+    particlePasses[pass].push(i);
+  }
+}
 function drawParticles(vis, emis) {
+  if (!emis) groupParticles(vis);
   buildBlastSprites();
   const hi = fxOn(), base = ctx.getTransform();
   let nb = 0; for (const b of G.booms) if (b.t < 0.5) nb++;
   const fireK = 1 / Math.sqrt(Math.max(1, nb / 2)); // many blasts at once: keep the additive fire from blowing out to white
   for (let pass = emis ? 1 : 0; pass < (emis || !hi ? 3 : 1); pass++) {
     ctx.globalCompositeOperation = pass === 2 ? 'lighter' : 'source-over';
-    for (let i = 0; i < PARTS.length; i++) {
-      const q = PARTS[i];
-      if (q.life <= 0) continue;
-      const k = q.kind, lf = q.life / q.max;
-      let qp;
-      if (k === 2) qp = lf > 0.93 ? 2 : lf > 0.4 ? 1 : 0; // white-hot start, burning puffs, then dark smoke
-      else if (k === 4 || k === 5 || k === 7) qp = 2;
-      else if (k === 1 || k === 3 || k === 6 || k === 8) qp = 0;
-      else { if (q.add < 0) q.add = colorInfo(q.color).add ? 2 : 0; qp = q.add; }
-      if (qp !== pass || !vis(q.x, q.y, q.size * 3)) continue;
+    for (const i of particlePasses[pass]) {
+      const q = PARTS[i], k = q.kind, lf = q.life / q.max;
       const a = lf > 1 ? 1 : lf;
       if (k === 0) {
         ctx.globalAlpha = a;

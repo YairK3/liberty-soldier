@@ -1,6 +1,6 @@
 /* ===================== render: canvas, world drawing, minimap ===================== */
 const cv = $('cv');
-let ctx = cv.getContext('2d'); // swapped briefly by withCtx() so the game's art can draw into menu canvases
+let ctx = cv.getContext('2d', { alpha: false }); // swapped briefly by withCtx() so the game's art can draw into menu canvases
 function withCtx(g, fn) { const o = ctx; ctx = g; try { fn(); } finally { ctx = o; } }
 let VW = 1, VH = 1, DPR = 1, SCALE = 1, BASE_SCALE = 1, QUALITY = 1, vignette = null, hurtVig = null, statVig = null;
 function resize() {
@@ -148,7 +148,9 @@ function draw(dt) {
   ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy);
 
   // ground layer: texture, haze, craters, lava cracks, bones, acid, maws, hive creep
-  drawGround(w, vis, L, T, R, B);
+  // Include camera shake in the terrain bounds. Other layers retain their effects margin.
+  const viewX = cx - sx / SCALE, viewY = cy - sy / SCALE;
+  drawGround(w, vis, viewX - hw, viewY - hh, viewX + hw, viewY + hh);
   for (const pr of w.props) if (vis(pr.x, pr.y, 60)) drawProp(pr);
   drawOutside(w, L, T, R, B); // no map rectangle: outside is darkened and fogged
   // decals
@@ -479,7 +481,7 @@ function drawPlayer(p) {
   }
   if (p.mech) { drawWalker(p.mech); return; }
   if (p.car) { drawRover(p.car); return; }
-  const w = curWeapon(); bugCheck(); // (keeps the bug sprite cache baking in the background)
+  const w = curWeapon();
   // laser sight from the muzzle to the aim point
   { const t = aimPoint(attLaser()), mx = p.x + Math.cos(p.ang) * 30, my = p.y + Math.sin(p.ang) * 30;
     const gr = ctx.createLinearGradient(mx, my, t.x, t.y);
