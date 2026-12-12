@@ -20,7 +20,7 @@ const server = createServer(async (req, res) => {
   let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
   if (p.includes('..')) { res.writeHead(403).end(); return; }
   if (p === '' || p.endsWith('/')) p += 'index.html';
-  try { res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(await readFile(join(ROOT, p))); } catch { res.writeHead(404).end(); }
+  let body; try { body = await readFile(join(ROOT, p)); } catch { res.writeHead(404).end(); return; } res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(body);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const URL_GAME = `http://127.0.0.1:${server.address().port}/`;

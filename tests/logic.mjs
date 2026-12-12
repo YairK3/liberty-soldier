@@ -17,7 +17,7 @@ const server = createServer(async (req, res) => {
   let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
   if (p.includes('..')) { res.writeHead(403).end(); return; }
   if (p === '' || p.endsWith('/')) p += 'index.html';
-  try { res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(await readFile(join(ROOT, p))); } catch { res.writeHead(404).end(); }
+  let body; try { body = await readFile(join(ROOT, p)); } catch { if (process.env.LOG404) console.error("404", p); res.writeHead(404).end(); return; } res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(body);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
@@ -331,7 +331,7 @@ try {
     check(r.blast, 'an empty rover takes blast damage');
     { // aim zoom + walker steering
       const z = await page.evaluate(() => {
-        const o = {}, fac0 = window.__faction; window.__faction = 'bugs'; startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; G.intro = null;
+        const o = {}, fac0 = window.__faction; window.__faction = 'bugs'; startMission(3); G.state = 'play'; G.aliens.length = 0; buildAlienGrid(); G.tut = null; const p = G.player; p.dropT = 0; G.intro = null;
         const run = () => { for (let i = 0; i < 200; i++) updateZoom(0.05); return G.zoom; };
         p.weapons[1] = makeWeapon('ccannon'); p.cur = 1; o.cc = run();
         p.cur = 0; o.rifle = run();
