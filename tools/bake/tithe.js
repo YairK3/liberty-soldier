@@ -42,7 +42,7 @@ function CORE() {
     amber: { c: hex('#3a1a04'), r: 0.1, m: 0.2, e: [2.6, 1.0, 0.18], w: 'glass' },
     core: { c: hex('#4a1a04'), r: 0.15, m: 0.1, e: [3.0, 1.15, 0.22], w: 'glass' },
     hot: { c: hex('#3a0a04'), r: 0.2, m: 0.5, e: [2.6, 0.35, 0.1], w: 'glass' },
-    molten: { c: hex('#5a1a04'), r: 0.3, m: 0.1, e: [2.3, 0.62, 0.1], w: 'glass' },
+    molten: { c: hex('#5a1a04'), r: 0.3, m: 0.1, e: [1.5, 0.36, 0.06], w: 'glass' },
     lens: { c: hex('#101418'), r: 0.04, m: 0.4, w: 'glass' },
   };
   const MN = Object.keys(M);
@@ -644,14 +644,14 @@ async function bakePad(q) {
     AL[k] = smooth(0, -0.6, d);
     let h = 1.6 * smooth(0, -2.2, d);
     const jx = ((x + Hh) % 37 + 37) % 37, jy = ((y + Hh) % 37 + 37) % 37, joint = Math.min(Math.min(jx, 37 - jx), Math.min(jy, 37 - jy));
-    h -= 0.5 * Math.exp(-(joint * joint) / 0.12);
+    h -= 0.3 * Math.exp(-(joint * joint) / 0.08);
     const n1 = nz(x, y, 3), n2 = nz(x * 3, y * 3, 7, 3), crack = Math.abs(nz(x * 1.5 + 50, y * 1.5, 11, 4) - 0.5); h -= crack < 0.008 ? 0.4 * (1 - crack / 0.008) * smooth(0.45, 0.6, nz(x, y, 13, 2)) : 0;
     h += (n2 - 0.5) * 0.25;
     let col = [0.47, 0.46, 0.43].map(v => v * (0.82 + 0.3 * n1));
     const oil = smooth(0.62, 0.72, nz(x * 0.8 + 9, y * 0.8, 17, 4)); col = col.map((v, ch) => mix(v, [0.06, 0.055, 0.05][ch], oil * 0.8)); R[k] = mix(0.85, 0.35, oil);
     const scuff = smooth(0.55, 0.85, nz(x * 0.3 + y * 0.9, y * 0.12, 19, 3)) * 0.25; col = col.map(v => v * (1 - scuff));
     const ed = -d; if (ed > 2 && ed < 15) { const st = Math.floor((x + y + 1000) / 9) % 2; const wear = smooth(0.5, 0.7, nz(x * 2, y * 2, 23, 3)); const yc = st ? [0.62, 0.47, 0.08] : [0.06, 0.055, 0.05]; col = col.map((v, ch) => mix(yc[ch] * (0.85 + 0.25 * n1), v, wear * 0.7)); R[k] = 0.6; }
-    if (joint < 0.7) col = col.map(v => v * 0.55);
+    if (joint < 0.5) col = col.map(v => v * (0.72 + 0.2 * n2));
     for (const [bx, by] of [[-Hh + 12, -Hh + 30], [Hh - 12, -Hh + 30], [-Hh + 12, Hh - 30], [Hh - 12, Hh - 30], [-Hh + 30, -Hh + 12], [Hh - 30, -Hh + 12], [-Hh + 30, Hh - 12], [Hh - 30, Hh - 12]]) { const dd = Math.hypot(x - bx, y - by); if (dd < 2.2) { h += 0.8 * Math.sqrt(1 - (dd / 2.2) ** 2); col = [0.2, 0.2, 0.21]; R[k] = 0.35; } }
     H[k] = h * 2.2; for (let ch2 = 0; ch2 < 3; ch2++) A[k * 3 + ch2] = lin(Math.min(1, col[ch2]) ) ** (1 / 2.2) * 0.95; }
   const rgba = shadeHeight(H, A, S, S, { wrap: false, strength: 1.0, ao: 0.7, aoR: 4, spec: 0.08, shine: 18, rough: R, alpha: AL, amb: 0.42 });
