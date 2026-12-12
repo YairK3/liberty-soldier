@@ -32,7 +32,7 @@ function VCORE() {
     lensO: { c: hex('#2a1606'), r: 0.05, m: 0.2, e: [1.0, 0.45, 0.1], g: 1 }, lensC: { c: hex('#062026'), r: 0.05, m: 0.2, e: [0.12, 0.7, 0.85], g: 1 },
     lamp: { c: hex('#cfc8a8'), r: 0.1, m: 0.1 }, tail: { c: hex('#4a0e0a'), r: 0.1, m: 0.1 },
     brass: { c: hex('#b88c3c'), r: 0.25, m: 0.95 }, sand: { c: hex('#77684b'), r: 0.9, m: 0, cloth: 1 }, sand2: { c: hex('#6a5c42'), r: 0.9, m: 0, cloth: 1 },
-    canvas: { c: hex('#3a3a2c'), r: 0.85, m: 0, cloth: 1 }, conc: { c: hex('#5a5f63'), r: 0.6, m: 0.3, p: 1 }, bore: { c: hex('#050505'), r: 0.9, m: 0 },
+    canvas: { c: hex('#3a3a2c'), r: 0.85, m: 0, cloth: 1 }, conc: { c: hex('#41464a'), r: 0.78, m: 0.2, p: 1 }, bore: { c: hex('#050505'), r: 0.9, m: 0 },
     hot: { c: hex('#1a0d06'), r: 0.6, m: 0.4, e: [0.5, 0.16, 0.03], g: 1 }, helmet: { c: hex('#24384e'), r: 0.12, m: 0.6 },
     seat: { c: hex('#2a2620'), r: 0.8, m: 0 }, white: { c: hex('#c8c8c0'), r: 0.5, m: 0.1, p: 1 },
   };
