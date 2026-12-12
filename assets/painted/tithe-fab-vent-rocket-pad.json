@@ -1,0 +1,1 @@
+{"angles":32,"cols":8,"units":{},"objects":{"fab":{"cell":1152,"world":160},"vent":{"cell":256,"world":40,"ang":16,"frames":["closed","half","open","dead"]},"rocket":{"cell":128,"world":24},"pad":{"world":360}}}

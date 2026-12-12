@@ -464,7 +464,7 @@ function drawMachine(a) {
   const h = drop ? (a.emerge / 0.55) * 220 : a.d.fly ? (a.h || 0) : 0;
   a.ph = (a.gait != null ? a.gait * 1.4 : a.leg * 10);
   // ground shadow (falls away from the light; farther and softer the higher)
-  ctx.fillStyle = 'rgba(0,0,0,' + (0.32 - Math.min(0.18, h / 900)) + ')'; bE(ctx, a.x + R * 0.25 + h * 0.4, a.y + R * 0.35 + h * 0.6, R * 1.15 * s * vs * (1 - Math.min(0.4, h / 500)), R * 0.85 * s * vs * (1 - Math.min(0.4, h / 500)), a.ang); ctx.fill();
+  if (!paintMachShadow(a, s, h)) { ctx.fillStyle = 'rgba(0,0,0,' + (0.32 - Math.min(0.18, h / 900)) + ')'; bE(ctx, a.x + R * 0.25 + h * 0.4, a.y + R * 0.35 + h * 0.6, R * 1.15 * s * vs * (1 - Math.min(0.4, h / 500)), R * 0.85 * s * vs * (1 - Math.min(0.4, h / 500)), a.ang); ctx.fill(); }
   if (drop) { // falling in on a red thruster
     const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
     const g = ctx.createLinearGradient(a.x, a.y - h, a.x, a.y - h - 70); g.addColorStop(0, 'rgba(255,120,60,.8)'); g.addColorStop(1, 'rgba(255,60,40,0)');
@@ -472,9 +472,10 @@ function drawMachine(a) {
   }
   const la = Math.atan2(LIGHT_Y, LIGHT_X) - a.ang, lx = Math.cos(la), ly = Math.sin(la), sc = s * vs * (1 + h / 600);
   ctx.save(); ctx.translate(a.x, a.y - h); ctx.rotate(a.ang); ctx.scale(sc, sc); ctx.lineJoin = 'round';
-  (MACH_BODY[t] || drawBailiffBody)(a, R, MP, lx, ly);
+  const pm = paintMachBody(a, R, vs); // painted art (07g-paint-tithe)
+  if (!pm) (MACH_BODY[t] || drawBailiffBody)(a, R, MP, lx, ly);
   const go = ctx.globalCompositeOperation;
-  if (a.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.7, a.flash * 9) + ')'; bE(ctx, 0, 0, R * 1.05, R * 0.85); ctx.fill(); ctx.globalCompositeOperation = go; }
+  if (a.flash > 0 && !pm) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.7, a.flash * 9) + ')'; bE(ctx, 0, 0, R * 1.05, R * 0.85); ctx.fill(); ctx.globalCompositeOperation = go; }
   if (a.burn > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,30,' + (0.22 + 0.12 * Math.sin(G.t * 25 + a.leg * 7)) + ')'; bE(ctx, 0, 0, R * 1.05, R * 0.8); ctx.fill(); ctx.globalCompositeOperation = go; }
   else if (a.slow > 0) { ctx.fillStyle = 'rgba(140,220,80,.2)'; bE(ctx, 0, 0, R, R * 0.75); ctx.fill(); }
   ctx.restore();
@@ -489,15 +490,18 @@ function drawMachine(a) {
 const WRECK_STUB = { state: 0, ph: 0.6, leg: 0, fireT: 0, burstN: 0 };
 function drawMachWreck(d) {
   const age = G.t - d.t0, t = d.type, vs = MACH_VS[t] || 1.4, R = d.r;
-  ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot + 0.25); ctx.scale(vs * 0.95, vs * 0.95);
-  ctx.globalAlpha = Math.min(1, (20 - age) / 3) * 0.95;
-  const la = Math.atan2(LIGHT_Y, LIGHT_X) - d.rot; (MACH_BODY[t] || drawBailiffBody)(WRECK_STUB, R, MPW, Math.cos(la), Math.sin(la));
-  ctx.restore(); ctx.globalAlpha = 1;
+  if (!paintMachWreck(d, age)) {
+    ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot + 0.25); ctx.scale(vs * 0.95, vs * 0.95);
+    ctx.globalAlpha = Math.min(1, (20 - age) / 3) * 0.95;
+    const la = Math.atan2(LIGHT_Y, LIGHT_X) - d.rot; (MACH_BODY[t] || drawBailiffBody)(WRECK_STUB, R, MPW, Math.cos(la), Math.sin(la));
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
   if (age < 6 && Math.random() < 0.05) { const q = part(d.x + rand(-R, R) * 0.4, d.y + rand(-R, R) * 0.4, rand(-60, 60), rand(-60, 60), 0.25, 1.2, '#ffd890', 0.85); q.kind = 5; } // dying sparks
 }
 /* fabricator: an armoured octagon on its pad, vent hatches on the rim, a forge glowing in its roof */
 function fabOct(x, y, R) { const o = []; for (let k = 0; k < 8; k++) { const an = Math.PI / 8 + k * Math.PI / 4; o.push(x + Math.cos(an) * R, y + Math.sin(an) * R); } return o; }
 function drawFab(n) {
+  if (paintFab(n)) return; // painted art (07g-paint-tithe)
   const x = n.x, y = n.y, H = 16, base = fabOct(x, y, FAB_R + 2), top = fabOct(x, y - H, FAB_R - 8), dead = n.dead;
   ctx.fillStyle = 'rgba(0,0,0,.4)'; mPoly(fabOct(x + 16, y + 20, FAB_R + 6)); ctx.fill(); // shadow
   for (let k = 0; k < 8; k++) { // walls, lit by facing
@@ -575,12 +579,13 @@ function drawMachAir(vis) {
     ctx.fillStyle = 'rgba(0,0,0,.25)'; bE(ctx, r.x + r.h * 0.4, r.y + r.h * 0.6, 6, 3, an); ctx.fill();
     ctx.save(); ctx.translate(r.x, r.y - r.h); ctx.rotate(an - tilt * Math.sign(Math.cos(an)));
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,140,60,.8)'; bE(ctx, -12, 0, 10, 3.5); ctx.fill(); ctx.globalCompositeOperation = go;
-    ctx.fillStyle = '#3a4046'; ctx.fillRect(-7, -2.5, 14, 5); ctx.fillStyle = '#ff3b2e'; ctx.fillRect(5, -2.5, 3, 5);
+    if (!paintRocket()) { ctx.fillStyle = '#3a4046'; ctx.fillRect(-7, -2.5, 14, 5); ctx.fillStyle = '#ff3b2e'; ctx.fillRect(5, -2.5, 3, 5); }
     ctx.restore();
   }
   for (const d of G.machDrops) { // Collector dropship
     const s = dropShip(d); if (!vis(s.x, s.y, 300)) continue;
     const ang = Math.atan2(d.dy, d.dx), k = 1 + s.h / 500;
+    if (!paintShip(d, s, ang, k)) {
     ctx.save(); ctx.globalAlpha = 0.35; ctx.translate(s.x + s.h * 0.45, s.y + s.h * 0.7); ctx.rotate(ang + s.spin); ctx.fillStyle = '#000'; collectorShape(1); ctx.fill(); ctx.restore(); // shadow
     ctx.save(); ctx.translate(s.x, s.y - s.h * 0.35); ctx.rotate(ang + s.spin); ctx.scale(k, k);
     const la = Math.atan2(LIGHT_Y, LIGHT_X) - ang, lx = Math.cos(la), ly = Math.sin(la);
@@ -594,6 +599,7 @@ function drawMachAir(vis) {
     mEye(58, 0, 4, 5, MP, 1.5);
     if (d.flash > 0) { collectorShape(1); ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.7, d.flash * 7) + ')'; ctx.fill(); }
     ctx.restore();
+    }
     if (!d.down && d.hp < d.maxHp && d.t > 0.5 && d.t < (d.end || 1e9) + 1.5) { // hull bar
       const bx = s.x, by = s.y - s.h * 0.35 - 62 * k, f = Math.max(0, d.hp / d.maxHp);
       ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(bx - 32, by, 64, 6); ctx.fillStyle = f > 0.5 ? '#ffd34a' : '#ff5a48'; ctx.fillRect(bx - 31, by + 1, 62 * f, 4);

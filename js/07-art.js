@@ -654,7 +654,7 @@ function drawGround(w, vis, L, T, R, B) {
   // hive creep (baked), with drifting spores on top
   for (const n of w.nests) {
     if (!vis(n.x, n.y, n.creepS / 2)) continue;
-    ctx.globalAlpha = (n.dead ? 0.55 : 1) * (paintGround(w) ? 0.55 : 1);
+    ctx.globalAlpha = (n.dead && !n.padP ? 0.55 : 1) * (paintGround(w) && !n.padP ? 0.55 : 1);
     ctx.drawImage(n.creepCv, n.x - n.creepS / 2, n.y - n.creepS / 2, n.creepS, n.creepS);
     ctx.globalAlpha = 1;
     if (w.pal.creep) paintCreep(n);
