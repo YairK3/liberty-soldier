@@ -385,7 +385,7 @@ function bakeNestDirt(n, pal) {
    GT.k pixels per world unit (screen density without the zoom, 1–2.5), kept in an LRU map and rebuilt when the world
    or the density changes. A few tiles bake per frame; a tile not baked yet shows the bare ground pattern. */
 const ROCK_SHADOW = 1.7; // sun shadow length in rock radii (baked into the ground tiles)
-const GT = { S: 256, P: 2, k: 0, w: null, map: new Map(), free: [], frame: 0 };
+const GT = { S: 256, P: 2, k: 0, cap: 4, w: null, map: new Map(), free: [], frame: 0 }; // cap: max px per unit (painted ground is 8 px/unit)
 function groundReset(w, k) { for (const t of GT.map.values()) GT.free.push(t.cv); GT.map.clear(); GT.w = w; GT.k = k; if (GT.free.length > 8) GT.free.length = 8; }
 function bakeGroundTile(w, tx, ty) {
   const S = GT.S, P = GT.P, k = GT.k, px = Math.ceil((S + P * 2) * k);
@@ -608,10 +608,10 @@ function crackJag(cr) {
 }
 function drawGround(w, vis, L, T, R, B) {
   if (ART.world !== w) buildWorldArt(w);
-  const k = clamp(Math.round(BASE_SCALE * DPR * 4) / 4, 1, 2.5);
+  const k = clamp(Math.round(BASE_SCALE * DPR * (typeof VIEW_ZOOM === 'number' ? VIEW_ZOOM : 1) * 4) / 4, 1, GT.cap); // the screen's density at the default zoom
   if (GT.w !== w || GT.k !== k) groundReset(w, k);
   const S = GT.S, P = GT.P, tx0 = Math.floor(L / S), tx1 = Math.floor(R / S), ty0 = Math.floor(T / S), ty1 = Math.floor(B / S);
-  let budget = GT.map.size === 0 ? 999 : 3; // first frame bakes everything in view, then a few per frame
+  let budget = GT.map.size === 0 ? 999 : k > 2.5 ? 2 : 3; // first frame bakes everything in view, then a few per frame (fewer at high density)
   GT.frame++;
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const key = tx * 100003 + ty; let t = GT.map.get(key);
@@ -619,7 +619,7 @@ function drawGround(w, vis, L, T, R, B) {
     if (t) { t.used = GT.frame; ctx.drawImage(t.cv, (P - 0.5) * k, (P - 0.5) * k, (S + 1) * k, (S + 1) * k, tx * S - 0.5, ty * S - 0.5, S + 1, S + 1); } // 0.5-unit overlap hides seams
     else { ctx.fillStyle = ART.groundPat; ctx.fillRect(tx * S, ty * S, S, S); }
   }
-  const nv = (tx1 - tx0 + 1) * (ty1 - ty0 + 1), cap = nv + Math.max(8, nv >> 1); // what's in view plus a margin (memory ≈ 1.5 screens)
+  const nv = (tx1 - tx0 + 1) * (ty1 - ty0 + 1), cap = nv + (k > 2.5 ? Math.max(4, nv >> 2) : Math.max(8, nv >> 1)); // what's in view plus a margin (memory ≈ 1.5 screens)
   if (GT.map.size > cap) { // evict the least recently used tiles
     const arr = [...GT.map.entries()].sort((a, b) => a[1].used - b[1].used);
     for (let i = 0; i < GT.map.size - cap; i++) { GT.free.push(arr[i][1].cv); GT.map.delete(arr[i][0]); }
