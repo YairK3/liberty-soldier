@@ -296,14 +296,15 @@ function shellShape(len) { // a brass shell along +x with a grey nose
   ctx.fillStyle = '#c83a28'; ctx.fillRect(len * 0.16, -3.2, 2, 6.4);
 }
 function drawShell(s) {
-  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(s.x + 2, s.y + 4, 11, 4.5, s.rot, 0, TAU); ctx.fill();
-  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); shellShape(22); ctx.restore();
+  if (!paintShell(s)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(s.x + 2, s.y + 4, 11, 4.5, s.rot, 0, TAU); ctx.fill();
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); shellShape(22); ctx.restore(); }
   const p = G.player, pu = 0.5 + 0.5 * Math.sin(G.t * 4 + s.rot);
   ctx.strokeStyle = 'rgba(255,178,74,' + (0.25 + 0.35 * pu) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.x, s.y, 16 + pu * 2, 0, TAU); ctx.stroke();
   if (!carrying() && d2(p.x, p.y, s.x, s.y) < 200 * 200) { ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#ffb24a'; ctx.fillText('SHELL', s.x, s.y - 20); }
 }
-function drawShellHeld() { ctx.save(); ctx.translate(-13, 0); ctx.rotate(Math.PI / 2); shellShape(18); ctx.restore(); } // in drawPlayer's frame
+function drawShellHeld() { if (paintShellHeld()) return; ctx.save(); ctx.translate(-13, 0); ctx.rotate(Math.PI / 2); shellShape(18); ctx.restore(); } // in drawPlayer's frame
 function drawBattery(q) {
+  if (paintBattery(q)) return;
   const t = G.t, p = G.player;
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(q.x + 6, q.y + 8, 58, 50, 0, 0, TAU); ctx.fill();
   // concrete emplacement with a sandbag lip on the back
@@ -339,6 +340,7 @@ function drawBattery(q) {
   if (dd < 340 * 340) poiLabel(q, q.done ? (G.bonus.salvo > 0 ? 'BATTERY READY · SALVO ' + G.bonus.salvo : 'GUN BATTERY') : 'GUN BATTERY ' + q.loaded + '/' + SHELLS + (poiCarried() ? ' · LOAD IT' : ' · FIND SHELLS'), -66);
 }
 function drawMast(q) {
+  if (paintMast(q)) return;
   const t = G.t, p = G.player, live = q.on || q.done, spin = q.done ? t * 1.6 : q.on ? t * (0.5 + q.prog * 3) : 0.6;
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(q.x + 10, q.y + 10, 44, 36, 0, 0, TAU); ctx.fill();
   if (q.on && !q.done) { // hold zone and progress
@@ -362,6 +364,7 @@ function drawMast(q) {
   else if (q.done && dd < 300 * 300) poiLabel(q, 'MAST ONLINE', -44);
 }
 function drawVault(q) {
+  if (paintVault(q)) return;
   const t = G.t, p = G.player;
   ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.ang);
   ctx.fillStyle = 'rgba(70,58,44,.55)'; ctx.beginPath(); ctx.ellipse(-6, 0, 66, 56, 0, 0, TAU); ctx.fill(); // earth berm
@@ -394,6 +397,7 @@ function drawVault(q) {
   }
 }
 function drawWreck(q) {
+  if (paintWreck(q)) return;
   const t = G.t, p = G.player;
   ctx.fillStyle = 'rgba(20,16,12,.45)'; ctx.beginPath(); ctx.ellipse(q.x - Math.cos(q.ang) * 50, q.y - Math.sin(q.ang) * 50, 70, 30, q.ang, 0, TAU); ctx.fill(); // the furrow it dug
   ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.ang);
