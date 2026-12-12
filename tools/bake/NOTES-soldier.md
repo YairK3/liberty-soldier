@@ -11,6 +11,9 @@ Done
 - js/07f-paint-soldier.js: runtime (paintSoldier2, paintCape2, paintSoldierBody2, paintDeadSoldier, paintGlowSoldier);
   07c paintSoldier/paintCape/paintSoldierBody dispatch to it, paintGlow calls paintGlowSoldier; 09 drawDeadSoldier hook.
 
+- Full bakes done (20 MB), merged into sol2.json; part-1 soldier files removed. In-game checked (screenshots in
+  /mnt/project-files/painted-art-2/soldier/); logic + smoke tests pass.
+
 Left / ideas
-- In-game check of scale (SOL2.k = 1.25 world per model unit), trim tint brightness, cape frames.
-- Old part-1 soldier files (soldier-*.webp, cape.webp, soldierglow.webp, soldier.json) can go once part 2 is confirmed.
+- Sprint "port arms" and the arm-only reload pose are not separate atlases (the whole body tilts a little on reload).
+- Gun is drawn under the arms, so long rifles show mostly the barrel from above; could bake per-gun arm overlays.
