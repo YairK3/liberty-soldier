@@ -354,7 +354,12 @@ function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); retu
 
 /* ---------- screens ---------- */
 function showScreen(html, cls, bg) { MTIP.hide(); const s = $('screen'); s.innerHTML = '<div class="panel ' + (cls || '') + '">' + html + '</div>'; s.className = bg || ''; s.scrollTop = 0; }
-function hideScreen() { $('screen').classList.add('hidden'); }
+function hideScreen() {
+  const screen = $('screen');
+  screen.classList.add('hidden');
+  // Each screen is rebuilt on entry. Disconnect canvases so their animation loops stop on deployment.
+  screen.replaceChildren();
+}
 function codesTable(list) {
   return '<div class="codes">' + list.map(c => '<div>' + iconBox(c.icon, c.cat) + '<span>' + c.name + '</span><span class="code">' + arrowsHtml(c.code) + '</span></div>').join('') + '</div>';
 }
@@ -472,6 +477,7 @@ function setBriefTab(id) {
   for (const t of document.querySelectorAll('.br-tab')) t.classList.toggle('hidden', t.dataset.tab !== id);
   const tip = $('lo-tip'); if (tip) tip.classList.add('hidden');
   if (id === 'loadout') lockPrimPrev();
+  else WP_DEMO++; // cancel the preview while another tab is open
 }
 /* the weapon preview keeps one height for every primary, so hovering a longer one doesn't push the panel */
 function lockPrimPrev() {
@@ -819,7 +825,7 @@ function primPrevHtml(id) {
 function showPrimaryPreview(id) {
   const box = $('primPrev'); if (!box) return;
   box.innerHTML = primPrevHtml(id); box.dataset.id = id;
-  startWeaponDemo(box.querySelector('.wp-cv'), id);
+  if (G.briefTab === 'loadout') startWeaponDemo(box.querySelector('.wp-cv'), id);
 }
 /* briefing: difficulty slider, melee choice, tutorial toggle */
 function setupMissionHtml() {

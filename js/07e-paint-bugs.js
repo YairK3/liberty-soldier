@@ -26,32 +26,65 @@ function pBugCell(t, i) { // fills PBC with the body cell for angle index i, or 
   PBC.im = im; PBC.c = B.c; PBC.sx = (j % cols) * B.c; PBC.sy = ((j / cols) | 0) * B.c; PBC.key = 'bug-' + t + (B.split ? (i < 16 ? '-0' : '-1') : '') + ':' + j; return true;
 }
 function pSilCell(key, im, sx, sy, c) { // white silhouette of one atlas cell, for the hurt flash (cached)
-  let s = PAINT.sil[key]; if (s) return s;
+  // A Titan flash alone uses 9 MiB. Keep recent full-resolution masks within 36 MiB of RGBA.
+  const cache = PAINT.sil;
+  let s = cache.get(key);
+  if (s) {
+    cache.delete(key);
+    cache.set(key, s);
+    return s;
+  }
+  while (cache.size && PAINT.silPixels + c * c > 9 * 1024 * 1024) {
+    const oldest = cache.keys().next().value;
+    const old = cache.get(oldest);
+    PAINT.silPixels -= old.width * old.height;
+    cache.delete(oldest);
+    old.width = 0;
+  }
   s = document.createElement('canvas'); s.width = s.height = c; const g = s.getContext('2d');
   g.drawImage(im, sx, sy, c, c, 0, 0, c, c); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c, c);
-  return PAINT.sil[key] = s;
+  cache.set(key, s);
+  PAINT.silPixels += c * c;
+  return s;
 }
 /* ---------- legs: femur/tibia sprites along the same IK as bugLegs (07-art), in the bug's rotated + scaled frame ---------- */
 const PLEG = new Float32Array(36);
 function paintLegs(a, t, R, tuck) {
   if (!paintOn() || !PBL[t]) return false; const im = pimg('buglegs-' + PBL[t]); if (!im) return false;
   const LW = BUG_LEGW[t], spread = LW[1] * (tuck ? 0.62 : 1), ph0 = tuck ? 0.6 : a.gait != null ? a.gait * 1.4 : a.leg * 13, L1 = R * spread * 0.45, L2 = R * spread * 0.56, P = PLEG;
+  const swing = Math.sin(ph0), rise = Math.cos(ph0);
   for (let i = 0; i < 6; i++) {
-    const k = (i >> 1) - 1, side = i & 1 ? 1 : -1, ph = ph0 + ((k === 0) !== (side > 0) ? 0 : Math.PI);
-    const sw = Math.sin(ph), lift = Math.max(0, Math.cos(ph)), hx = k * R * 0.3, hy = side * R * 0.26;
+    const k = (i >> 1) - 1, side = i & 1 ? 1 : -1;
+    const phase = (k === 0) !== (side > 0) ? 1 : -1;
+    const sw = swing * phase, lift = Math.max(0, rise * phase);
+    const hx = k * R * 0.3, hy = side * R * 0.26;
     let fx = hx + k * R * spread * 0.4 + sw * R * spread * 0.2, fy = hy + side * R * spread * (0.6 - Math.abs(k) * 0.06 + lift * 0.1);
     if (tuck) fx -= R * 0.25 * (k + 1.4);
     let dx = fx - hx, dy = fy - hy, d = Math.hypot(dx, dy) || 1; const dm = (L1 + L2) * 0.97;
     if (d > dm) { fx = hx + dx / d * dm; fy = hy + dy / d * dm; dx = fx - hx; dy = fy - hy; d = dm; }
-    const bend = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)) * (k < 0 ? side : -side), ka = Math.atan2(dy, dx) + bend;
-    const o = i * 6; P[o] = hx; P[o + 1] = hy; P[o + 2] = hx + Math.cos(ka) * L1; P[o + 3] = hy + Math.sin(ka) * L1; P[o + 4] = fx; P[o + 5] = fy;
+    // Project the knee onto the hip-to-foot axis and offset along its perpendicular.
+    const along = clamp((L1 * L1 + d * d - L2 * L2) / (2 * d), -L1, L1);
+    const across = Math.sqrt(Math.max(0, L1 * L1 - along * along)) * (k < 0 ? side : -side);
+    const o = i * 6;
+    P[o] = hx; P[o + 1] = hy;
+    P[o + 2] = hx + (dx * along - dy * across) / d;
+    P[o + 3] = hy + (dy * along + dx * across) / d;
+    P[o + 4] = fx; P[o + 5] = fy;
   }
+  const base = ctx.getTransform();
   const C = PBX.leg, ang = a.ang, lk = PBX.legW * (PLK[t] || 1);
   for (let seg = 1; seg >= 0; seg--) for (let i = 0; i < 6; i++) { // tibias first, so the femur's knee sits on top
     const o = i * 6 + seg * 2, x0 = P[o], y0 = P[o + 1], x1 = P[o + 2], y1 = P[o + 3], sa = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0) || 1;
     const ci = pIdx(ang + sa), r = sa - ci / 32 * TAU, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, S = L * lk, n = seg * 32 + ci;
-    ctx.translate(mx, my); ctx.rotate(r); ctx.drawImage(im, (n % 8) * C, ((n / 8) | 0) * C, C, C, -S / 2, -S / 2, S, S); ctx.rotate(-r); ctx.translate(-mx, -my);
+    const cos = Math.cos(r), sin = Math.sin(r);
+    ctx.setTransform(
+      base.a * cos + base.c * sin, base.b * cos + base.d * sin,
+      base.c * cos - base.a * sin, base.d * cos - base.b * sin,
+      base.e + base.a * mx + base.c * my, base.f + base.b * mx + base.d * my
+    );
+    ctx.drawImage(im, (n % 8) * C, ((n / 8) | 0) * C, C, C, -S / 2, -S / 2, S, S);
   }
+  ctx.setTransform(base);
   return true;
 }
 /* ---------- body (drawAlien's rotated + scaled body frame; called from paintBug in 07c) ---------- */

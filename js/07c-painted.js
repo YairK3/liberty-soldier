@@ -2,7 +2,7 @@
    Everything here is optional: an image that hasn't loaded (or failed) returns null and the procedural art in 07-art / 09-render
    draws instead. All painted art is lit from the top-left in SCREEN space, so turning things never rotates a baked image by more
    than half an angle step: 32-angle atlases are picked by facing and drawn with only the small remainder of rotation. */
-const PAINT = { img: {}, base: 'assets/painted/', tint: {}, sil: {}, biome: null, groundPat: null, groundFor: null };
+const PAINT = { img: {}, base: 'assets/painted/', tint: {}, sil: new Map(), silPixels: 0, biome: null, groundPat: null, groundFor: null };
 const PB = { // atlas layouts (see tools/bake/*.js and the json manifests next to the images)
   bugs: { skitter: [288, 3.4, 1], hunter: [240, 3.4, 1], spitter: [384, 3.4, 1], burrower: [448, 3.4, 0], spewer: [544, 3.4, 1], brute: [704, 3.4, 1], charger: [768, 3.4, 1], titan: [1536, 3.4, 1] }, // type: [cell px, world per R, glow]; full layout in PBT (07e-paint-bugs)
   bugGlow: { skitter: '130,255,90', hunter: '130,255,90', brute: '130,255,90', charger: '130,255,90', spitter: '210,255,90', spewer: '210,255,90', titan: '255,200,80' },
@@ -14,7 +14,23 @@ const PB = { // atlas layouts (see tools/bake/*.js and the json manifests next t
 };
 function pimg(name) { // the loaded image or null (starts the load on first ask)
   let im = PAINT.img[name];
-  if (!im) { im = PAINT.img[name] = new Image(); im.decoding = 'async'; im.onload = () => { im.ok = true; if (/^(ground|pebbles|crater|lava|pool|ice|drift|resin|clumps|bones)-|^(scorch|basalt|ember|tufts)$/.test(name)) GT.w = null; }; im.onerror = () => { im.bad = true; }; im.src = PAINT.base + name + '.webp?v=' + (window.__VER || 1); }
+  if (!im) {
+    im = PAINT.img[name] = new Image();
+    im.decoding = 'async';
+    im.onload = () => {
+      im.ok = true;
+      if (!GT.w || !/^(ground|pebbles|crater|lava|pool|ice|drift|resin|clumps|bones)-|^(scorch|basalt|ember|tufts)$/.test(name)) return;
+      // A biome switch can finish dozens of tile textures across successive frames.
+      // Rebuild once after the burst, and only if those tiles are still in use.
+      const world = GT.w;
+      clearTimeout(PAINT.refresh);
+      PAINT.refresh = setTimeout(() => {
+        if (GT.w === world) GT.w = null;
+      }, 120);
+    };
+    im.onerror = () => { im.bad = true; };
+    im.src = PAINT.base + name + '.webp?v=' + (window.__VER || 1);
+  }
   return im.ok ? im : null;
 }
 const paintOn = () => !(SAVE && SAVE.gfx === 'painted-off');
@@ -23,6 +39,8 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
   for (const n of ['ground-' + b, 'pebbles-' + b, 'rocks-' + b, 'nest-' + b, 'nestweb-' + b, 'scorch', 'nestglow', 'nestwebglow']) pimg(n);
   for (let v = 0; v < 3; v++) { pimg('crater-' + b + '-' + v); pimg('lava-' + b + '-' + v); pimg('lavaglow-' + b + '-' + v); }
   if (b === 'ash') pimg('rocksglow-ash');
+  const terrain = window.PAINT_SETS.find(set => set.name === 'terrain');
+  if (terrain) for (const name of terrain.files(b)) pimg(name);
   if (window.pBugPreload) pBugPreload();
   if (typeof sol2Preload === 'function') sol2Preload(); // the soldier (07f)
 }

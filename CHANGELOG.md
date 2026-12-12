@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-12
+- Reduced rendering work during loading, camera movement and swarm fights while keeping the full painted artwork and lighting.
 - Painted look, part 2: everything is now detailed pre-rendered art at about twice the resolution. Sharper ground, 16 boulder shapes per world, painted acid pools, maws, bones, spore stalks, snow drifts and ash creep; bugs with painted legs, flapping flyer wings, cracked corpses and bile; your soldier with three armour weights, every gun drawn on its own, backpacks, a lying-down pose and a fallen body; the machine faction, its fabricators and dropship; uplinks, the extraction pad and shuttle, every objective and point of interest; props, caches, drop pods, beacons, mines and samples; sentries, the walker, the rover, gun nests, the barrier wall, the guard drone and strike jets.
 - The game now loads the art for your next world before it starts, with a progress bar (a bigger download, about 100 MB in total).
 
