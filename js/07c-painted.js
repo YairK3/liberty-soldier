@@ -93,10 +93,11 @@ function pSil(name, cell, i) { // white silhouette of one cell, for the hurt fla
 /* ---------- soldier (called inside drawPlayer's rotated frame, which is scaled ×1.38) ---------- */
 function paintGunKey(w) { const id = w && w.id; if (id === 'rifle' || id === 'shotgun' || id === 'smg' || id === 'dmr') return id; if (w && w.def && (w.def.side || w.def.oneHand)) return 'smg'; return 'heavy'; }
 function paintSoldier(p, w, ra) {
-  if (!paintOn()) return null; const gk = paintGunKey(w), im = pimg('soldier-' + gk); if (!im) return null;
+  if (!paintOn()) return null; const P2 = typeof paintSoldier2 === 'function' && paintSoldier2(p, w, ra); if (P2) return P2; // part 2 (07f) const gk = paintGunKey(w), im = pimg('soldier-' + gk); if (!im) return null;
   return { im, gk, i: pIdx(ra), ra };
 }
 function paintCape(p, PS, cp) {
+  if (PS.v2) return paintCape2(p, PS, cp);
   const im = pimg('cape'); if (!im) return;
   const f = cp.o < -0.3 ? 1 : cp.o > 0.3 ? 2 : 0, C = PB.sol;
   ctx.save(); ctx.rotate(-PS.i / 32 * TAU); ctx.scale(PB.solK / 1.38, PB.solK / 1.38);
@@ -104,6 +105,7 @@ function paintCape(p, PS, cp) {
   ctx.restore();
 }
 function paintSoldierBody(p, PS, w, ra, jh) {
+  if (PS.v2) return paintSoldierBody2(p, PS, w, ra, jh);
   const C = PB.sol, d = w.def, rk = d.rate ? clamp((p.fireT - d.rate + 0.06) / 0.06, 0, 1) : 0, sp = Math.hypot(p.vx, p.vy) / 165;
   const tilt = p.reloadT > 0 ? -0.22 * Math.sin((1 - p.reloadT / (p.reloadMax || d.reload)) * Math.PI) : 0;
   ctx.save(); ctx.translate(-rk * (1.2 + (d.recoil || 1) * 0.3), 0); if (tilt) ctx.rotate(tilt);
@@ -137,7 +139,7 @@ function paintGlow(gg, w, vis) {
     const c = pTint('bugglow-' + a.type, PB.bugGlow[a.type]); if (!c || !pimg('bug-' + a.type)) continue; const i = pIdx(a.ang), S = B[1] * a.r * PB.bugK;
     gg.save(); gg.translate(a.x, a.y); gg.rotate(a.ang - i / 32 * TAU); gg.globalAlpha = a.stalk ? 0.12 : 0.55; pCell(gg, c, B[0], 8, i, 0, 0, S); gg.restore(); }
   const p = G.player;
-  if (p && !p.dead && p.dropT <= 0 && !p.mech && !p.car && !p.emp) { const PS = paintSoldier(p, curWeapon(), p.ang); const c = PS && pTint('soldierglow', '90,230,255');
+  if (p && !p.dead && p.dropT <= 0 && !p.mech && !p.car && !p.emp && !(typeof paintGlowSoldier === 'function' && paintGlowSoldier(gg, p))) { const PS = paintSoldier(p, curWeapon(), p.ang); const c = PS && pTint('soldierglow', '90,230,255');
     if (c) { const ra = p.ragT > 0 ? p.ragAng : (p.diveT > 0 || p.proneT > 0) ? p.diveA : p.ang, i = pIdx(ra); gg.save(); gg.translate(p.x, p.y); gg.rotate(ra - i / 32 * TAU); gg.globalAlpha = 0.5; pCell(gg, c, PB.sol.cell, 8, i, 0, 0, PB.sol.world * PB.solK); gg.restore(); } }
   gg.globalAlpha = 1;
 }

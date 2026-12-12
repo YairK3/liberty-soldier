@@ -420,6 +420,7 @@ function drawFootprint(c, x, y, ang, alpha, dashed) {
 }
 
 function drawDeadSoldier(p) { // the fallen soldier lies where they died until the pod comes
+  if (typeof paintDeadSoldier === 'function' && paintDeadSoldier(p)) return;
   const k = Math.min(1, (G.t - p.deadT) / 0.25), ra = p.deadAng, lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra);
   ctx.save(); ctx.translate(p.deadX, p.deadY); ctx.rotate(ra); ctx.scale(1.38 * (1 + 0.15 * k), 1.38 * (1 - 0.15 * k));
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(3, 4, 17, 13, 0, 0, TAU); ctx.fill();

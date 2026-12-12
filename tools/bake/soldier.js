@@ -42,8 +42,8 @@ function CORE() {
     trim: { c: hex('#e2ac2c'), r: 0.42, m: 0.1, k: 'paint', trim: 1 },
     helmet: { c: hex('#263d52'), r: 0.16, m: 0.55, k: 'gloss' },
     visor: { c: hex('#04161d'), r: 0.04, m: 0.3, e: [0.03, 0.5, 0.68], k: 'none' },
-    fabric: { c: hex('#2b2d29'), r: 0.86, m: 0.02, k: 'cloth' },
-    canvas: { c: hex('#34322a'), r: 0.9, m: 0, k: 'cloth' },
+    fabric: { c: hex('#27282a'), r: 0.86, m: 0.02, k: 'cloth' },
+    canvas: { c: hex('#33312b'), r: 0.9, m: 0, k: 'cloth' },
     strap: { c: hex('#1e1f1b'), r: 0.8, m: 0, k: 'web' },
     buckle: { c: hex('#5b5f63'), r: 0.3, m: 0.9, k: 'metal' },
     glove: { c: hex('#1c1c1b'), r: 0.62, m: 0.08, k: 'leather' },
@@ -582,7 +582,7 @@ function CORE() {
       let al = [ALB[k * 3], ALB[k * 3 + 1], ALB[k * 3 + 2]], ro = RO[k], me = ME[k];
       // edge wear: convex edges of hard materials show bare metal; cloth/leather just lighten
       const hard = m.k === 'plate' || m.k === 'metal' || m.k === 'gloss' || m.k === 'paint', wear = smooth(0.1, 0.35, cv) * smooth(0.45, 0.7, wn + cv * 0.5);
-      if (hard && wear > 0) { al = al.map((v, ch) => mix(v, BARE[ch] * 0.6, wear * 0.75)); ro = mix(ro, 0.22, wear); me = mix(me, 0.95, wear); }
+      if (hard && wear > 0) { const wk = m.k === 'gloss' ? 0.3 : 0.5; al = al.map((v, ch) => mix(v, BARE[ch] * 0.55, wear * wk)); ro = mix(ro, 0.25, wear * wk); me = mix(me, 0.95, wear * wk); }
       else if (wear > 0) al = al.map(v => v * (1 + 0.25 * wear));
       // grime and dust in cavities and low AO
       const grime = clamp(smooth(-0.04, -0.2, cv) * 0.8 + (1 - AO[k]) * 0.5, 0, 0.85) * (0.6 + 0.6 * wn);
