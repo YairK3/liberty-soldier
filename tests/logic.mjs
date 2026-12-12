@@ -29,7 +29,7 @@ page.on('pageerror', e => errors.push('page error: ' + e.message));
 page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) errors.push('console error: ' + m.text()); });
 await page.addInitScript(() => localStorage.clear());
 await page.goto(URL_GAME);
-await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 20000 });
+await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
 
 try {
   console.log('Stratagem codes');

@@ -37,7 +37,7 @@ async function open(save, viewport = { width: 1280, height: 720 }) {
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) errors.push('console error: ' + m.text()); });
   await page.addInitScript(s => { localStorage.clear(); if (s) localStorage.setItem('hive_drop_v1', JSON.stringify(s)); }, save);
   await page.goto(URL_GAME);
-  await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 20000 });
+  await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   return page;
 }
 const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 15000 }); };

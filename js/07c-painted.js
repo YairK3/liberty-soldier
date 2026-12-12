@@ -26,6 +26,20 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
   if (window.pBugPreload) pBugPreload();
   if (typeof sol2Preload === 'function') sol2Preload(); // the soldier (07f)
 }
+/* every painted file a biome needs (part 1 + the PAINT_SETS registered by 07d-07j), for the boot loading bar */
+function paintSetFiles(b) {
+  const out = new Set();
+  for (const S of (window.PAINT_SETS || [])) { try { for (const n of S.files(b)) out.add(n); } catch (e) { /* a set that can't list yet loads on first use */ } }
+  return [...out];
+}
+function paintLoadAll(b, prog, maxMs) { // resolves when every file has loaded or failed (or after maxMs); prog(done, total)
+  if (!paintOn()) return Promise.resolve();
+  PAINT.biome = b; paintPreload(b);
+  const names = paintSetFiles(b); for (const n of names) pimg(n);
+  const ims = Object.values(PAINT.img), t0 = performance.now();
+  return new Promise(res => { const tick = () => { let d = 0; for (const im of ims) if (im.ok || im.bad) d++; prog && prog(d, ims.length);
+    if (d >= ims.length || performance.now() - t0 > (maxMs || 120000)) res(); else setTimeout(tick, 100); }; tick(); });
+}
 const pIdx = a => { let i = Math.round(a / TAU * 32) % 32; return i < 0 ? i + 32 : i; };
 const pHash = (x, y) => { let h = (Math.round(x) * 73856093) ^ (Math.round(y) * 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
 function pCell(g, img, cell, cols, i, x, y, S) { g.drawImage(img, (i % cols) * cell, ((i / cols) | 0) * cell, cell, cell, x - S / 2, y - S / 2, S, S); }
