@@ -43,6 +43,67 @@ async function open(save, viewport = { width: 1280, height: 720 }) {
 const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 15000 }); };
 
 try {
+  // Keep the graphics level fixed so the comparison measures rendering, including compositor stalls.
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
+    await page.addInitScript(() => {
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = callback => callback.name === 'frame' ? 0 : raf(callback);
+    });
+    await page.goto(URL_GAME);
+    await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
+    const metrics = await page.evaluate(async () => {
+      Math.random = mulberry32(47);
+      SAVE.gfx = 'high';
+      G.wantTut = false;
+      deploy();
+      G.intro = null;
+      G.player.dropT = 0;
+      G.zoom = VIEW_ZOOM;
+      SCALE = BASE_SCALE * G.zoom;
+      const { x, y } = G.player;
+      G.aliens.length = 0;
+      for (let i = 0; i < 40; i++) {
+        const type = ['skitter', 'skitter', 'hunter', 'spitter', 'brute'][i % 5];
+        const a = spawnAlien(type, x + i % 8 * 70 - 240, y + Math.floor(i / 8) * 75 - 150, true, true);
+        a.emerge = 0;
+      }
+      buildAlienGrid();
+      const results = { width: cv.width, height: cv.height, bugs: G.aliens.length, painted: !!pimg('bug-skitter') };
+      const post = postProcess, alien = drawAlien, light = renderLighting, composite = compositeLighting;
+      for (const mode of ['full', 'noPost', 'noLight', 'noBugs', 'repeat']) {
+        postProcess = mode === 'noPost' ? () => {} : post;
+        drawAlien = mode === 'noBugs' ? () => {} : alien;
+        renderLighting = mode === 'noLight' ? () => {} : light;
+        compositeLighting = mode === 'noLight' ? () => {} : composite;
+        const intervals = [], work = [];
+        let last;
+        for (let i = -12; i < 60; i++) {
+          const now = await new Promise(requestAnimationFrame);
+          if (i >= 0) intervals.push(now - last);
+          last = now;
+          const start = performance.now();
+          G.t = 20 + i / 60;
+          G.cam.x = x + 95 * Math.sin(i / 32);
+          G.cam.y = y + 25 * Math.cos(i / 18);
+          for (const a of G.aliens) { a.gait = i / 9 + a.x; a.ang = i * 0.024 + a.y; }
+          updateHUD(1 / 60);
+          draw(1 / 60);
+          if (i >= 0) work.push(performance.now() - start);
+        }
+        intervals.sort((a, b) => a - b);
+        work.sort((a, b) => a - b);
+        results[mode] = {
+          fps: +(60000 / intervals.reduce((a, b) => a + b)).toFixed(1),
+          p95: +intervals[56].toFixed(1),
+          cpu: +work[29].toFixed(1)
+        };
+      }
+      return results;
+    });
+    console.log('RENDER_BENCH', JSON.stringify(metrics));
+    await page.close();
+  }
   console.log('Briefing');
   {
     const page = await open(null);
