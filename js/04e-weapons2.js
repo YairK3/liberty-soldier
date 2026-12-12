@@ -233,6 +233,7 @@ function w2PodTxt(wp, pod) {
 function drawW2Pod(pod) { // the rack of spare tubes next to the pod
   if (!pod.stock) return;
   for (let k = 0; k < pod.stock; k++) {
+    if (paintRackTube(pod.x + 4 + k * 6, pod.y + 9 + k * 4)) continue;
     ctx.save(); ctx.translate(pod.x + 4 + k * 6, pod.y + 9 + k * 4); ctx.rotate(-0.3);
     ctx.fillStyle = '#2e3640'; ctx.fillRect(-17, -4.5, 34, 9); ctx.fillStyle = '#6e7a4e'; ctx.fillRect(-14, -3, 28, 6); ctx.fillStyle = '#e0c84a'; ctx.fillRect(10, -3, 2, 6);
     ctx.restore();
@@ -244,6 +245,7 @@ function drawW2Ground(vis) { // spent tubes on the ground (and in the air for a 
   for (const tb of W2.tubes) {
     if (!vis(tb.x, tb.y, 30)) continue;
     const a = Math.min(1, tb.life / 3);
+    if (paintGroundTube(tb, a)) continue;
     ctx.globalAlpha = a * 0.35; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(tb.x, tb.y + 4, 19, 6, tb.rot, 0, TAU); ctx.fill();
     ctx.globalAlpha = a; ctx.save(); ctx.translate(tb.x, tb.y - tb.h); ctx.rotate(tb.rot);
     ctx.fillStyle = '#16191e'; ctx.fillRect(-18, -5.5, 36, 11); // dark outline so it reads on any ground

@@ -185,7 +185,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
   const PGR = paintGround(w);
-  if (PGR) { for (const cr of w.cracks) if (vis(cr.x, cr.y, cr.r + 200)) for (const q of lavaPatches(cr)) L(q.x, q.y, q.s * 0.9, PGR.b === 'frost' ? '90,190,255' : '255,130,50', 0.42 + 0.08 * Math.sin(t * 1.7 + q.ph)); paintGlow(gg, w, vis); paintGlowTithe(gg, w, vis); paintGlowObjectives(gg, w, vis); paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  if (PGR) { for (const cr of w.cracks) if (vis(cr.x, cr.y, cr.r + 200)) for (const q of lavaPatches(cr)) L(q.x, q.y, q.s * 0.9, PGR.b === 'frost' ? '90,190,255' : '255,130,50', 0.42 + 0.08 * Math.sin(t * 1.7 + q.ph)); paintGlow(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); paintGlowObjectives(gg, w, vis); paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   for (const cr of (PGR ? [] : w.cracks)) {
     if (!vis(cr.x, cr.y, cr.r + 60)) continue;
     const pulse = 0.8 + 0.2 * Math.sin(t * 2 + cr.ph);
@@ -442,6 +442,7 @@ function drawBeam(x, y, rgb, a) {
 
 /* drop pods: a dark capsule falling at an angle with a fiery trail; shadow grows and sharpens */
 function podBody(x, y, s) {
+  if (paintPodBody(x, y, s)) return;
   ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(1, Math.sin(POD_TILT))); ctx.scale(s, s);
   ctx.fillStyle = '#1b1e23';
   for (let sd = -1; sd <= 1; sd += 2) { ctx.beginPath(); ctx.moveTo(-12, sd * 5); ctx.lineTo(-22, sd * 12); ctx.lineTo(-7, sd * 6); ctx.closePath(); ctx.fill(); }
@@ -484,6 +485,7 @@ for (let i = 0; i < 24; i++) POD_PROPS.push({ on: false, x: 0, y: 0, rot: 0, kin
 let podPropIdx = 0;
 function addPodProp(x, y, kind) { const pr = POD_PROPS[podPropIdx]; podPropIdx = (podPropIdx + 1) % POD_PROPS.length; pr.on = true; pr.x = x; pr.y = y; pr.kind = kind; pr.rot = Math.random() * TAU; }
 function drawPodProp(pr) {
+  if (paintPodProp(pr)) return;
   ctx.save(); ctx.translate(pr.x, pr.y);
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(3, 4, 18, 15, 0, 0, TAU); ctx.fill();
   if (pr.kind === 'petal') {

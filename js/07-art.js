@@ -1435,12 +1435,14 @@ function drawAreaUnder(vis) { // drawn under the aliens
   ctx.globalAlpha = 1;
   for (const m of G.mines) {
     if (!vis(m.x, m.y, 10)) continue;
+    if (!paintMine(m)) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(m.x + 1.5, m.y + 2, 7, 0, TAU); ctx.fill();
     ctx.fillStyle = '#3e4246'; ctx.beginPath(); ctx.arc(m.x, m.y, 6.5, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#6e7276'; ctx.beginPath(); ctx.arc(m.x - 1, m.y - 1, 3.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#6e7276'; ctx.beginPath(); ctx.arc(m.x - 1, m.y - 1, 3.5, 0, TAU); ctx.fill(); }
     const on = m.arm > 0 ? Math.sin(m.blink * 20) > 0 : Math.sin(m.blink * 4) > 0.3;
     ctx.fillStyle = m.arm > 0 ? '#ffd23c' : on ? '#ff3a32' : '#5a1410'; ctx.beginPath(); ctx.arc(m.x, m.y, 1.8, 0, TAU); ctx.fill();
   }
+  paintEmitters(vis); // shield dome emitters (07i)
 }
 function drawBile(vis) {
   for (const pu of G.puddles) {
@@ -1719,9 +1721,9 @@ function drawHeron(s) {
 function drawProp(pr) {
   buildObjArt();
   ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(pr.rot);
-  ctx.drawImage(ART.props[pr.kind] || ART.props.flag, -50, -50, 100, 100);
+  if (!paintProp(pr)) ctx.drawImage(ART.props[pr.kind] || ART.props.flag, -50, -50, 100, 100);
   if (pr.kind === 'flag') {
-    ctx.rotate(-pr.rot);
+    ctx.rotate(-pr.rot); ppFlagShift(pr);
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.moveTo(21, 1); ctx.lineTo(48, 4); ctx.lineTo(48, 7); ctx.lineTo(21, 3); ctx.fill(); // pole + flag shadow
     ctx.strokeStyle = '#1e2024'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(20, -40); ctx.stroke();
     ctx.strokeStyle = 'rgba(200,206,212,.5)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(19.4, -1); ctx.lineTo(19.4, -39); ctx.stroke();
@@ -1791,12 +1793,14 @@ function drawTower(t) {
 function drawSamples(w, vis) {
   for (const sm of w.samples) {
     if (sm.taken || !vis(sm.x, sm.y, 20)) continue;
+    if (paintSample(sm)) continue;
     const pu = 0.7 + 0.3 * Math.sin(G.t * 4 + sm.x), col = sm.rare ? '#ff9a3a' : '#7dff8a';
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(sm.x + 2, sm.y + 3, 6, 3.5, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#2a2d33'; ctx.fillRect(sm.x - 4, sm.y - 6, 8, 10);
     ctx.fillStyle = col; ctx.globalAlpha = pu; ctx.fillRect(sm.x - 2.5, sm.y - 4.5, 5, 7); ctx.globalAlpha = 1;
   }
   for (const sd of G.sampleDrops) {
+    paintSampleDrop(sd);
     const pu = 0.5 + 0.5 * Math.sin(G.t * 6);
     ctx.strokeStyle = 'rgba(125,255,138,' + (0.4 + 0.5 * pu) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sd.x, sd.y, 18 + pu * 4, 0, TAU); ctx.stroke();
     ctx.fillStyle = '#7dff8a'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SAMPLES', sd.x, sd.y - 26);
@@ -1813,7 +1817,7 @@ function drawSamples(w, vis) {
       for (const [bx, by] of [[-12, -7], [12, -7], [-12, 7], [12, 7]]) { g.fillStyle = '#2a2e20'; g.fillRect(bx - 1.2, by - 1.2, 2.4, 2.4); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(bx - 1.2, by - 1.2, 2.4, 0.6); }
       return cv; });
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
-    ctx.drawImage(ART.crate[c.open ? 1 : 0], -20, -20, 40, 40);
+    if (!paintCrate(c)) ctx.drawImage(ART.crate[c.open ? 1 : 0], -20, -20, 40, 40);
     if (!c.open) { ctx.fillStyle = Math.sin(G.t * 4 + c.x) > 0 ? '#9dff6a' : '#2e4a1e'; ctx.fillRect(7, -7, 4, 3); }
     ctx.restore();
     if (!c.open) glint(c.x - 10, c.y - 8, 2.4, 0.4 + 0.4 * Math.sin(G.t * 1.5 + c.y));
