@@ -225,7 +225,7 @@ const MAN = {};
 
 /* ---- uplink terminal: pad 100x100 units around (x,y); dish separate (32 angles) ---- */
 OBJ.uplink = () => {
-  const K = 7, U = 112, m = new M(U, U, K, 101), P = 38;
+  const K = 9, U = 112, m = new M(U, U, K, 101), P = 38;
   const pad = rect(-P, -P, P * 2, P * 2);
   m.part(pad, { h: 1.6, bev: 1.2, col: '#74726b', spec: 0.08, gloss: 0.25, noise: 0.15 }); concreteTex(m, pad, '#6f6d66', 5);
   // slab seams + grooves
@@ -259,10 +259,10 @@ OBJ.uplink = () => {
   m.noiseH(0.25, 0.8);
   m.weather({ wear: 0.8, dust: 0.55, grime: 0.35, rust: 0.12, scratch: 260 });
   m.bake();
-  const [S] = single(m, 784, 784, 7, { shStr: 0.5 });
+  const [S] = single(m, 1008, 1008, 9, { shStr: 0.5 });
   MAN.uplink = { file: 'obj/uplink', world: 112 };
   // the dish: 40 units, 32 angles
-  const d = new M(44, 44, 7, 202);
+  const d = new M(44, 44, 9, 202);
   d.part(ellp(0, 0, 15, 12), { h: 5, bev: 4, col: '#a4a8ac', spec: 0.55, gloss: 0.7, metal: 0.5, prof: 'round' });
   d.raise(ellp(1, 1, 11.5, 9.2), 3.5, 9, { mode: 'sub', prof: 'round' }); // the bowl
   d.paint(ellp(1, 1, 11.5, 9.2), '#b4b8bb');
@@ -273,14 +273,14 @@ OBJ.uplink = () => {
   for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; d.rivet(Math.cos(a) * 13.5, Math.sin(a) * 10.8, 0.4, '#9a9ea2'); }
   d.weather({ wear: 0.5, dust: 0.4, grime: 0.3, rust: 0.1, bare: '#d8d8d2', scratch: 80 });
   d.bake();
-  const [DA, DG] = atlas(d, 32, 320, 7, 8, { shStr: 0.45 });
-  MAN.dish = { file: 'obj/dish', cell: 320, cols: 8, world: 320 / 7 };
+  const [DA, DG] = atlas(d, 32, 412, 9, 8, { shStr: 0.45 });
+  MAN.dish = { file: 'obj/dish', cell: 412, cols: 8, world: 412 / 9 };
   return [out('uplink', S), out('dish', DA), out('dishglow', DG, 0.8)];
 };
 
 /* ---- extraction pad: hex R 96; one painted pad, lamp lenses and runway lights go in the glow mask ---- */
 OBJ.pad = () => {
-  const K = 6, U = 232, R = 96, m = new M(U, U, K, 303);
+  const K = 8, U = 232, R = 96, m = new M(U, U, K, 303);
   const hexp = r => ngon(0, 0, r, 6, 0);
   m.part(hexp(R + 4), { h: 2.2, bev: 2, col: '#2b2b2a', spec: 0.15, gloss: 0.4, metal: 0.3 }); // steel rim
   m.part(hexp(R - 1), { h: 2.8, bev: 1.2, col: '#6c6a64', spec: 0.08, gloss: 0.25, base: 0 }); concreteTex(m, hexp(R - 1), '#686660', 31);
@@ -307,7 +307,7 @@ OBJ.pad = () => {
     for (const [dx, dy] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) m.rivet(fx + dx, fy + dy, 0.5); }
   m.noiseH(0.3, 1.5);
   m.weather({ wear: 0.7, dust: 0.6, grime: 0.4, rust: 0.12, scratch: 700 });
-  m.bake(); const [S, Gl] = single(m, 1392, 1392, 6, { shStr: 0.45, aoR: [0.5, 1.5, 4] });
+  m.bake(); const [S, Gl] = single(m, 1856, 1856, 8, { shStr: 0.45, aoR: [0.5, 1.5, 4] });
   MAN.pad = { file: 'obj/pad', world: 232 };
   // extraction console (22 x 18 at e.term)
   const t = new M(34, 30, 9, 304);
@@ -324,7 +324,7 @@ OBJ.pad = () => {
 
 /* ---- the Heron dropship: nose +x; body, ramp, ground shadow silhouette, glow ---- */
 OBJ.heron = () => {
-  const K = 6, m = new M(176, 140, K, 404); // x -88..88 (origin = ship centre)
+  const K = 8, m = new M(176, 140, K, 404); // x -88..88 (origin = ship centre)
   const hull = poly([80, 0, 66, -13, 50, -22, -40, -24, -64, -20, -70, -10, -70, 10, -64, 20, -40, 24, 50, 22, 66, 13]);
   // wings + nacelles first
   for (const sd of [-1, 1]) {
@@ -332,6 +332,7 @@ OBJ.heron = () => {
     panelLines(m, [-10, sd * 30, 18, sd * 28, 0, sd * 44, 22, sd * 44], 0.4, 0.4);
     m.paint(poly([14, sd * 50, 24, sd * 51, 23, sd * 56, 12, sd * 55]), '#c8a024');
     m.part(rrect(8, sd * 48 - 8, 34, 16, 7), { h: 13, bev: 6, col: '#2e3338', spec: 0.5, gloss: 0.65, metal: 0.8, base: 'top' }); // nacelle
+    { const g = m.a, gr = g.createLinearGradient(10, 0, -16, 0); gr.addColorStop(0, 'rgba(14,10,8,.7)'); gr.addColorStop(1, 'rgba(14,10,8,0)'); g.save(); g.beginPath(); poly([-34, sd * 18, 8, sd * 58, 26, sd * 60, 28, sd * 52, 20, sd * 18])(g); g.clip(); g.fillStyle = gr; g.beginPath(); g.ellipse(-2, sd * 48, 14, 6, 0, 0, TAU); g.fill(); g.restore(); }
     m.raise(circ(10, sd * 48, 5.5), 6, 3, { mode: 'sub' }); m.paint(circ(10, sd * 48, 5.5), '#120c08'); m.wear(circ(10, sd * 48, 6), 0); // exhaust
     m.paint(circ(10, sd * 48, 3.2), '#2a1608'); m.emis(circ(10, sd * 48, 2.4), 'rgba(255,120,40,.55)'); m.glow(circ(10, sd * 48, 4.6), 1);
     for (let i = 0; i < 5; i++) m.groove(g => { g.moveTo(22 + i * 3.4, sd * 48 - 6); g.lineTo(22 + i * 3.4, sd * 48 + 6); }, 0.6, 0.6);
@@ -339,7 +340,11 @@ OBJ.heron = () => {
   }
   m.part(hull, { h: 20, bev: 9, col: '#47505a', spec: 0.4, gloss: 0.6, metal: 0.6, prof: 'round', base: 0 });
   m.raise(poly([70, 0, 56, -10, -60, -9, -66, 0, -60, 9, 56, 10]), 3, 6, { mode: 'add', prof: 'round' }); // dorsal spine
-  panelLines(m, [-50, -24, -50, 24, -20, -24, -20, 24, 20, -23, 20, 23, -60, 0, 40, 0, -40, -12, 10, -12, -40, 12, 10, 12], 0.45, 0.6);
+  panelLines(m, [-50, -22.5, -50, 22.5, -20, -23, -20, 23, 20, -22, 20, 22, -60, 0, 40, 0, -40, -12, 10, -12, -40, 12, 10, 12], 0.45, 0.6);
+  { const hc = g => { hull(g); }; const g = m.a; g.save(); g.beginPath(); hull(g); g.clip(); // panel tone variation, soot and streaks, clipped to the hull
+    const rr = rng(4041); for (let k = 0; k < 26; k++) { const x = -64 + rr() * 120, y = -22 + rr() * 44, w = 8 + rr() * 22, h = 5 + rr() * 9; g.fillStyle = rr() < 0.5 ? 'rgba(255,255,255,' + (0.03 + rr() * 0.05) + ')' : 'rgba(0,0,0,' + (0.05 + rr() * 0.08) + ')'; g.fillRect(x, y, w, h); }
+    for (let k = 0; k < 40; k++) { const y = -22 + rr() * 44, x = -66 + rr() * 110, l = 6 + rr() * 26; const gr = g.createLinearGradient(x, 0, x - l, 0); gr.addColorStop(0, 'rgba(20,16,12,' + (0.12 + rr() * 0.2) + ')'); gr.addColorStop(1, 'rgba(20,16,12,0)'); g.fillStyle = gr; g.fillRect(x - l, y, l, 0.5 + rr() * 1.2); }
+    const sg = g.createRadialGradient(-70, 0, 2, -70, 0, 26); sg.addColorStop(0, 'rgba(10,8,6,.55)'); sg.addColorStop(1, 'rgba(10,8,6,0)'); g.fillStyle = sg; g.fillRect(-72, -24, 30, 48); g.restore(); }
   m.paint(rect(-22, -24, 6, 48), '#d0a428'); m.paint(rect(-14, -24, 2, 48), '#d0a428');
   hazard(m, rect(-70, -20, 6, 40), -70, -20, 40, 6, Math.PI / 2, 3);
   // cockpit canopy (glossy glass)
@@ -353,13 +358,13 @@ OBJ.heron = () => {
   for (let i = 0; i < 6; i++) m.groove(g => { g.moveTo(-44 + i * 3, -8); g.lineTo(-44 + i * 3, 8); }, 0.7, 0.8);
   m.part(rrect(-8, -17, 14, 8, 1), { h: 1.2, bev: 0.6, col: '#3c444c', base: 'top', spec: 0.4, gloss: 0.6, metal: 0.6 });
   m.part(rrect(-8, 9, 14, 8, 1), { h: 1.2, bev: 0.6, col: '#3c444c', base: 'top', spec: 0.4, gloss: 0.6, metal: 0.6 });
-  for (let x = -66; x < 76; x += 6) { m.rivet(x, -21.5 + Math.max(0, x - 40) * 0.25, 0.35, '#70767c'); m.rivet(x, 21.5 - Math.max(0, x - 40) * 0.25, 0.35, '#70767c'); }
+  for (let x = -62; x < 56; x += 6) { m.rivet(x, -21.5 + Math.max(0, x - 40) * 0.25, 0.35, '#70767c'); m.rivet(x, 21.5 - Math.max(0, x - 40) * 0.25, 0.35, '#70767c'); }
   m.paint(g => { g.font = 'bold 7px sans-serif'; g.textAlign = 'center'; g.fillText('H-7', 2, 3); }, 'rgba(210,205,190,.55)');
   lamp(m, -66, -15, 1, '#ff3a2a', 1, '#222'); lamp(m, -66, 15, 1, '#5aff7a', 1, '#222');
   m.noiseH(0.2, 1);
   m.weather({ wear: 0.75, dust: 0.35, grime: 0.45, rust: 0.08, scratch: 600 });
   m.bake();
-  const [S, Gl] = single(m, 1056, 840, 6, { ground: false });
+  const [S, Gl] = single(m, 1408, 1120, 8, { ground: false });
   // shadow silhouette (blurred black), drawn on the ground by the game
   const sh = canvas(264, 210), sg = sh.getContext('2d'); sg.filter = 'blur(3px)'; sg.drawImage(S, 0, 0, 264, 210); sg.filter = 'none'; sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#000'; sg.fillRect(0, 0, 264, 210);
   // the ramp (34 x 26 units, hinge at +x)
@@ -376,7 +381,7 @@ OBJ.heron = () => {
 
 /* ---- Warden relay (generator) + turbine + Warden core ---- */
 OBJ.relay = () => {
-  const K = 7, m = new M(104, 96, K, 505);
+  const K = 9, m = new M(104, 96, K, 505);
   const oct = ngon(0, 0, 34, 8, Math.PI / 8, 28);
   m.part(ngon(0, 0, 38, 8, Math.PI / 8, 32), { h: 2, bev: 2, col: '#3c3a34', spec: 0.1, gloss: 0.3, noise: 0.5 }); // plinth
   m.part(oct, { h: 9, bev: 3, col: '#5a5246', spec: 0.25, gloss: 0.45, metal: 0.3, base: 'top' });
@@ -393,7 +398,7 @@ OBJ.relay = () => {
   for (let k = 0; k < 3; k++) { const sx = -20 + k * 20, sy = 18; m.part(rrect(sx - 6.5, sy - 5.5, 13, 11, 1.5), { h: 2, bev: 1, col: '#3e4044', spec: 0.4, gloss: 0.6, metal: 0.7, base: 'top' }); m.raise(rect(sx - 5, sy - 4, 10, 8), 2.5, 0.5, { mode: 'sub' }); m.paint(rect(sx - 5, sy - 4, 10, 8), '#0e1113'); m.wear(rect(sx - 5, sy - 4, 10, 8), 0); }
   m.noiseH(0.3, 1.2);
   m.weather({ wear: 0.6, dust: 0.6, grime: 0.45, rust: 0.2, bare: '#9a927e', scratch: 200, rustCol: '#5a3a20' });
-  m.bake(); const [S, Gl] = single(m, 728, 672, 7, { shStr: 0.55 });
+  m.bake(); const [S, Gl] = single(m, 936, 864, 9, { shStr: 0.55 });
   // turbine (3 blades, 30 units)
   const t = new M(32, 32, 9, 506);
   t.part(circ(0, 0, 4), { h: 6, bev: 2, col: '#7a838c', spec: 0.6, gloss: 0.7, metal: 0.9 });
@@ -554,7 +559,7 @@ OBJ.small = () => {
 /* ---- evacuation: shelter (32 angles), doors, lift pad, lifter (32 angles), colonists (16 angles x 5 frames x hood, one atlas per suit) ---- */
 OBJ.evac = () => {
   const res = [];
-  { const K = 3.6, m = new M(150, 150, K * 1.0, 800);
+  { const K = 5, m = new M(150, 150, K * 1.0, 800);
     for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; if (Math.cos(a) > 0.8) continue; sandbag(m, Math.cos(a) * 56, Math.sin(a) * 46, a + Math.PI / 2, 22, 13, k % 2 ? '#7a6a4a' : '#8a7a56'); }
     const body = rrect(-46, -38, 92, 76, 14); m.part(body, { h: 12, bev: 4, col: '#86867e', spec: 0.1, gloss: 0.3, base: 0, prof: 'round' }); concreteTex(m, body, '#82827a', 801);
     const roof = rrect(-34, -26, 56, 52, 10); m.part(roof, { h: 3, bev: 2, col: '#6c6c66', base: 'top', spec: 0.1, gloss: 0.3 });
@@ -567,8 +572,8 @@ OBJ.evac = () => {
     m.part(circ(44, -25, 2.2), { h: 13, bev: 1, col: '#2a2a2a', base: 0, wear: 0 });
     m.noiseH(0.6, 2);
     m.weather({ wear: 0.6, dust: 0.6, grime: 0.45, rust: 0.15, scratch: 300 }); m.bake();
-    const [A, Gl] = atlas(m, 32, 540, K, 8, { shStr: 0.55 }); res.push(out('shelter', A));
-    MAN.shelter = { cell: 540, world: 150 }; }
+    const [A, Gl] = atlas(m, 16, 750, K, 4, { shStr: 0.55 }); res.push(out('shelter', A));
+    MAN.shelter = { cell: 750, world: 150, n: 16, cols: 4 }; }
   { const K = 10, m = new M(12, 22, K, 802); // one door leaf, 9 x 20 (x 38..47, y -20..0 in the shelter frame)
     m.part(rect(-4.5, -10, 9, 20), { h: 3, bev: 0.6, col: '#7c7e78', spec: 0.3, gloss: 0.5, metal: 0.6 }); for (let k = 0; k < 4; k++) m.ridge(g => { g.moveTo(-3.5, -8 + k * 5); g.lineTo(3.5, -8 + k * 5); }, 0.8, 0.5);
     m.weather({ wear: 0.8, dust: 0.4, grime: 0.4, rust: 0.2, scratch: 30 }); m.bake(); res.push(out('door', single(m, 120, 220, K, { ground: false })[0])); }
@@ -579,7 +584,7 @@ OBJ.evac = () => {
     for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; m.part(circ(Math.cos(a) * 57, Math.sin(a) * 57, 2.8), { h: 1, bev: 0.6, col: '#2a2a28', base: 'top', spec: 0.5, gloss: 0.7, metal: 0.7 }); }
     m.part(circ(0, 0, 10), { h: 0.6, bev: 1, col: '#3a3c3e', base: 'top', spec: 0.4, gloss: 0.6, metal: 0.8 }); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; m.rivet(Math.cos(a) * 8, Math.sin(a) * 8, 0.6); }
     m.weather({ wear: 0.6, dust: 0.6, grime: 0.4, rust: 0.12, scratch: 300 }); m.bake(); res.push(out('liftpad', single(m, 804, 804, K, { shStr: 0.45 })[0])); }
-  { const K = 4.6, m = new M(100, 100, K, 805); // the lifter: stubby shuttle, nose +x
+  { const K = 6, m = new M(100, 100, K, 805); // the lifter: stubby shuttle, nose +x
     for (const ey of [-17, 17]) { m.part(rrect(4, ey - 7, 32, 14, 6), { h: 10, bev: 5, col: '#5a6066', spec: 0.5, gloss: 0.6, metal: 0.8, prof: 'round' }); m.raise(circ(6, ey, 4), 4, 2, { mode: 'sub' }); m.paint(circ(6, ey, 4), '#140c08'); m.wear(circ(6, ey, 4), 0); for (let i = 0; i < 4; i++) m.groove(g => { g.moveTo(16 + i * 4, ey - 6); g.lineTo(16 + i * 4, ey + 6); }, 0.6, 0.6); }
     const hull = g => { g.moveTo(-36, -10); g.lineTo(24, -13); g.quadraticCurveTo(40, 0, 24, 13); g.lineTo(-36, 10); g.closePath(); };
     m.part(hull, { h: 15, bev: 7, col: '#c4c8c2', spec: 0.35, gloss: 0.55, metal: 0.4, base: 0, prof: 'round' });
@@ -588,9 +593,9 @@ OBJ.evac = () => {
     for (let x = -32; x < 22; x += 5) { m.rivet(x, -9.6 - Math.max(0, x) * 0.1, 0.3, '#8a8e8a'); m.rivet(x, 9.6 + Math.max(0, x) * 0.1, 0.3, '#8a8e8a'); }
     m.part(rect(-30, -5, 10, 10), { h: 1.5, bev: 0.6, col: '#9a9e98', base: 'top', spec: 0.3, gloss: 0.5, metal: 0.5 });
     m.weather({ wear: 0.7, dust: 0.3, grime: 0.45, rust: 0.12, scratch: 200 }); m.bake();
-    const [A] = atlas(m, 32, 460, K, 8, { ground: false }); res.push(out('lifter', A));
+    const [A] = atlas(m, 16, 600, K, 4, { ground: false }); res.push(out('lifter', A));
     const sh = canvas(A.width / 4, A.height / 4), sg = sh.getContext('2d'); sg.filter = 'blur(2px)'; sg.drawImage(A, 0, 0, sh.width, sh.height); sg.filter = 'none'; sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#000'; sg.fillRect(0, 0, sh.width, sh.height); res.push(out('liftersh', sh, 0.8));
-    MAN.lifter = { cell: 460, world: 100, shCell: 115 }; }
+    MAN.lifter = { cell: 600, world: 100, shCell: 150, n: 16, cols: 4 }; }
   { const K = 8, r = new M(16, 16, K, 806); r.part(rect(-6.5, -7, 13, 14), { h: 1.5, bev: 0.5, col: '#6a7074', spec: 0.4, gloss: 0.5, metal: 0.7 }); for (let i = 0; i < 4; i++) r.ridge(g => { g.moveTo(-5 + i * 3.4, -6); g.lineTo(-5 + i * 3.4, 6); }, 0.6, 0.4);
     r.weather({ wear: 0.8, dust: 0.4, grime: 0.3, rust: 0.1 }); r.bake(); res.push(out('lifterramp', single(r, 128, 128, K, { ground: false })[0])); }
   // colonists
@@ -630,7 +635,7 @@ OBJ.poi = () => {
     for (let k = 0; k < 24; k++) { const a = k / 24 * TAU; m.rivet(Math.cos(a) * 26, Math.sin(a) * 26, 0.5); }
     for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, x = Math.cos(a) * 46, y = Math.sin(a) * 46; m.rivet(x, y, 1.1, '#5a5a56'); }
     m.weather({ wear: 0.5, dust: 0.6, grime: 0.4, rust: 0.12, scratch: 200 }); m.bake(); res.push(out('batbase', single(m, 650, 650, K, { shStr: 0.45 })[0])); }
-  { const K = 3.65, m = new M(140, 140, K, 1002); // the gun, pivot at the origin, barrel +x
+  { const K = 4.4, m = new M(140, 140, K, 1002); // the gun, pivot at the origin, barrel +x
     m.part(circ(0, 0, 24), { h: 6, bev: 2.5, col: '#3c4234', spec: 0.35, gloss: 0.55, metal: 0.6 });
     for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; m.rivet(Math.cos(a) * 20, Math.sin(a) * 20, 1.2, '#22261e'); }
     m.part(rect(8, -5, 54, 10), { h: 6, bev: 5, col: '#2e3328', base: 8, spec: 0.6, gloss: 0.7, metal: 0.9, prof: 'round' });
@@ -640,7 +645,7 @@ OBJ.poi = () => {
     m.part(rrect(-16, -11, 22, 22, 4), { h: 13, bev: 3, col: '#4c5440', base: 0, spec: 0.35, gloss: 0.55, metal: 0.7 }); m.raise(circ(-10, 0, 3.2), 1, 0.6, { mode: 'sub' }); m.paint(circ(-10, 0, 3), '#2a1a10'); m.wear(circ(-10, 0, 3.2), 0);
     panelLines(m, [-16, -4, 6, -4, -16, 4, 6, 4], 0.4, 0.5); m.paint(rect(-4, -11, 2, 22), 'rgba(216,168,40,.8)');
     m.weather({ wear: 0.8, dust: 0.45, grime: 0.4, rust: 0.18, bare: '#7a7a6e', scratch: 300 }); m.bake();
-    const [A] = atlas(m, 32, 512, K, 8, { shStr: 0.55 }); res.push(out('batgun', A)); MAN.batgun = { cell: 512, world: 512 / K }; }
+    const [A] = atlas(m, 32, 616, K, 8, { shStr: 0.55 }); res.push(out('batgun', A)); MAN.batgun = { cell: 616, world: 616 / K }; }
   { const K = 10, m = new M(16, 12, K, 1003); sandbag(m, 0, 0, 0, 13, 8, '#86744f'); m.weather({ wear: 0, dust: 0.4, grime: 0.3, rust: 0 }); m.bake(); res.push(out('sandbag', single(m, 160, 120, K, { shStr: 0.4 })[0])); }
   { const K = 10, m = new M(12, 22, K, 1004); m.part(rect(-4.5, -9, 9, 18), { h: 2.5, bev: 0.6, col: '#26282a', spec: 0.4, gloss: 0.5, metal: 0.8 }); m.raise(rect(-3.5, -8, 7, 16), 2, 0.5, { mode: 'sub' }); m.paint(rect(-3.5, -8, 7, 16), '#101112');
     m.weather({ wear: 0.6, dust: 0.4, grime: 0.3, rust: 0.1 }); m.bake(); res.push(out('rackslot', single(m, 120, 220, K, { shStr: 0.4 })[0])); }
@@ -663,7 +668,7 @@ OBJ.poi = () => {
     m.part(circ(0, -18, 3), { h: 4, bev: 2, col: '#33454e', base: 32, wear: 0, prof: 'round' }); m.glow(circ(0, -18, 3), 1);
     m.weather({ wear: 0.5, dust: 0.3, grime: 0.3, rust: 0.08, bare: '#c8c8c0', scratch: 60 }); m.bake();
     const [A, Gl] = atlas(m, 32, 320, K, 8, { shStr: 0.45 }); res.push(out('mastdish', A), out('mastdishglow', Gl, 0.8)); MAN.mastdish = { cell: 320, world: 64 }; }
-  { const K = 3.6, m = new M(160, 160, K, 1008); // vault (Warden strongbox), door face at +x
+  { const K = 5, m = new M(160, 160, K, 1008); // vault (Warden strongbox), door face at +x
     mound(m, -6, 0, 68, 58, 5, 1009, ['#5a4a38', '#352a20']);
     const body = rrect(-46, -38, 88, 76, 10); m.part(body, { h: 16, bev: 4, col: '#6e6e74', base: 0, spec: 0.25, gloss: 0.5, metal: 0.4, prof: 'round' }); concreteTex(m, body, '#6a6a70', 1010);
     for (let k = 0; k < 6; k++) { const y = -26 + k * 10, p = g => { g.moveTo(-36, y); g.lineTo(-30, y + 4); g.lineTo(-24, y); }; m.groove(p, 1.4, 0.8); m.paint(p, '#3a2a48', { stroke: 1.2 }); m.glow(p, 1, { stroke: 1.4 }); m.wear(p, 0, { stroke: 1.6 }); }
@@ -673,13 +678,13 @@ OBJ.poi = () => {
     m.ridge(circ(44, 0, 20), 2, 2, { mode: 'max', base: 'top' }); m.paint(circ(44, 0, 20), '#4a4a50', { stroke: 2 });
     m.part(circ(36, -24, 2.4), { h: 1, bev: 0.8, col: '#1a1a1a', base: 'top', wear: 0 });
     m.weather({ wear: 0.6, dust: 0.6, grime: 0.45, rust: 0.12, scratch: 300 }); m.bake();
-    const [A, Gl] = atlas(m, 32, 576, K, 8, { shStr: 0.55 }); res.push(out('vault', A), out('vaultglow', Gl, 0.8)); MAN.vault = { cell: 576, world: 160 }; }
+    const [A, Gl] = atlas(m, 16, 800, K, 4, { shStr: 0.55 }); res.push(out('vault', A), out('vaultglow', Gl, 0.8)); MAN.vault = { cell: 800, world: 160, n: 16, cols: 4 }; }
   { const K = 10, m = new M(40, 40, K, 1011); // vault door r 17
     m.part(circ(0, 0, 17), { h: 4, bev: 3, col: '#a4a6ac', spec: 0.6, gloss: 0.7, metal: 0.9, prof: 'round' });
     for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3; m.ridge(g => { g.moveTo(Math.cos(a) * 5, Math.sin(a) * 5); g.lineTo(Math.cos(a) * 14, Math.sin(a) * 14); }, 2.5, 1.2); m.paint(g => { g.moveTo(Math.cos(a) * 5, Math.sin(a) * 5); g.lineTo(Math.cos(a) * 14, Math.sin(a) * 14); }, '#4a4a50', { stroke: 2.5 }); }
     m.part(circ(0, 0, 5), { h: 2, bev: 2, col: '#2a2a2e', base: 'top', spec: 0.6, gloss: 0.7, metal: 0.9 }); for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; m.rivet(Math.cos(a) * 15.5, Math.sin(a) * 15.5, 0.5); }
     m.weather({ wear: 0.6, dust: 0.3, grime: 0.35, rust: 0.1, scratch: 60 }); m.bake(); res.push(out('vaultdoor', single(m, 400, 400, K, { ground: false })[0])); }
-  { const K = 4.2, m = new M(120, 120, K, 1012); // downed courier, nose +x
+  { const K = 5.5, m = new M(120, 120, K, 1012); // downed courier, nose +x
     m.part(poly([-8, -14, -30, -40, -20, -42, 10, -14]), { h: 3, bev: 1.5, col: '#5c6a5a', spec: 0.3, gloss: 0.5, metal: 0.6 }); panelLines(m, [-10, -18, -24, -36], 0.4, 0.5);
     { const p = poly([-6, 14, -18, 30, -12, 34, 2, 16]); m.part(p, { h: 2, bev: 1, col: '#4a5648' }); } // a torn wing stub
     const hull = g => { g.moveTo(-36, -12); g.lineTo(18, -15); g.quadraticCurveTo(36, 0, 18, 15); g.lineTo(-36, 12); g.closePath(); };
@@ -693,7 +698,7 @@ OBJ.poi = () => {
     m.part(rect(-6, 18, 18, 12), { h: 7, bev: 1, col: '#5c6440', spec: 0.2, gloss: 0.4, metal: 0.3 }); m.paint(rect(-6, 23, 18, 2), '#d8c048'); m.groove(g => { g.moveTo(3, 18); g.lineTo(3, 30); }, 0.5, 0.5);
     const rnd = rng(1013); for (let k = 0; k < 10; k++) { const x = -40 + rnd() * 70, y = (rnd() - 0.5) * 70; if (Math.abs(y) < 18 && x > -36 && x < 30) continue; const p = poly([x, y, x + 3 + rnd() * 4, y + rnd() * 2, x + rnd() * 3, y + 3 + rnd() * 3]); m.part(p, { h: 1, bev: 0.6, col: rnd() < 0.5 ? '#5c6a5a' : '#3a3c38', spec: 0.4, gloss: 0.6, metal: 0.8 }); }
     m.weather({ wear: 0.9, dust: 0.6, grime: 0.6, rust: 0.25, scratch: 300, dustCol: '#3a2e24' }); m.bake();
-    const [A, Gl] = atlas(m, 32, 504, K, 8, { shStr: 0.55 }); res.push(out('wreck', A)); MAN.wreck = { cell: 504, world: 120 }; }
+    const [A, Gl] = atlas(m, 16, 660, K, 4, { shStr: 0.55 }); res.push(out('wreck', A)); MAN.wreck = { cell: 660, world: 120, n: 16, cols: 4 }; }
   return res;
 };
 

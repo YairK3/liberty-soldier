@@ -11,15 +11,16 @@ const POBJ = {
     'postcase', 'postplanted', 'blackbox', 'charge', 'shell', 'shelter', 'door', 'liftpad', 'lifter', 'liftersh', 'lifterramp',
     'colonist0', 'colonist1', 'colonist2', 'colonist3', 'colonist4', 'colonist5',
     'batbase', 'batgun', 'sandbag', 'rackslot', 'mastbase', 'mastdish', 'mastdishglow', 'vault', 'vaultdoor', 'vaultglow', 'wreck'],
-  dish: [320, 8, 320 / 7], shell: [210, 8, 30], shelter: [540, 8, 150], lifter: [460, 8, 100], liftersh: [115, 8, 100], batgun: [512, 8, 512 / 3.65],
-  mastdish: [320, 8, 64], vault: [576, 8, 160], wreck: [504, 8, 120], col: [80, 16, 20],
+  // [cell px, columns, world units across a cell, angles]
+  dish: [412, 8, 412 / 9, 32], shell: [210, 8, 30, 32], shelter: [750, 4, 150, 16], lifter: [600, 4, 100, 16], liftersh: [150, 4, 100, 16], batgun: [616, 8, 616 / 4.4, 32],
+  mastdish: [320, 8, 64, 32], vault: [800, 4, 160, 16], wreck: [660, 4, 120, 16], col: [80, 16, 20, 16],
   sil: {},
 };
 function pob(n) { return paintOn() ? pimg('obj/' + n) : null; }
 function pobImg(g, im, x, y, w, h) { g.drawImage(im, x - w / 2, y - h / 2, w, h); }
 /* one cell of an n-angle atlas at world angle ang, centred on (x, y), S world units wide */
-function pobAng(g, im, L, ang, x, y, S, n = 32) {
-  const cell = L[0], cols = L[1]; let i = Math.round(ang / TAU * n) % n; if (i < 0) i += n;
+function pobAng(g, im, L, ang, x, y, S) {
+  const cell = L[0], cols = L[1], n = L[3]; let i = Math.round(ang / TAU * n) % n; if (i < 0) i += n;
   g.save(); g.translate(x, y); g.rotate(ang - i / n * TAU);
   g.drawImage(im, (i % cols) * cell, ((i / cols) | 0) * cell, cell, cell, -S / 2, -S / 2, S, S); g.restore();
 }
