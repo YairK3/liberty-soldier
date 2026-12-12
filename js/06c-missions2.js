@@ -463,6 +463,7 @@ function drawEvacRoute(E) { // painted chevrons along the evac route
   }
 }
 function drawShelter(E) {
+  if (paintShelter(E)) return;
   const t = G.t, p = G.player;
   ctx.save(); ctx.translate(E.x, E.y); ctx.rotate(E.ang);
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(8, 10, 62, 50, 0, 0, TAU); ctx.fill();
@@ -493,6 +494,7 @@ function drawShelter(E) {
   if (E.open && E.left > 0 && d2(p.x, p.y, E.x, E.y) < 400 * 400) { ctx.fillStyle = '#9ad8ff'; ctx.fillText(E.left + ' INSIDE', E.x, E.y - 52); }
 }
 function drawLiftPad(E) {
+  if (paintLiftPad(E)) return;
   const t = G.t, P = E.pad, lf = E.lift;
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(P.x + 4, P.y + 5, 62, 0, TAU); ctx.fill();
   ctx.fillStyle = '#4a4c4e'; ctx.beginPath(); ctx.arc(P.x, P.y, 60, 0, TAU); ctx.fill();
@@ -522,6 +524,7 @@ function drawLiftPad(E) {
   function label() { if (d2(G.player.x, G.player.y, P.x, P.y) < 450 * 450 && E.open) { ctx.fillStyle = '#9ad8ff'; ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.fillText('LIFTER PAD', P.x, P.y - 70); } }
 }
 function drawColonist(c) {
+  if (paintColonist(c)) return;
   const t = G.t;
   if (c.st === 'dead') { // lying where they fell, fading
     const f = clamp(1 - (c.deadT - 20) / 10, 0, 1); if (f <= 0) return;
@@ -549,6 +552,7 @@ function drawColonist(c) {
   if (cower) { ctx.fillStyle = '#fff2a0'; ctx.textAlign = 'center'; ctx.font = '800 12px "Barlow Condensed", sans-serif'; ctx.fillText('!', x, y - 17); }
 }
 function drawHeart(H) {
+  if (paintHeart(H)) return;
   const t = G.t, beat = Math.pow(Math.max(0, Math.sin(t * 3.2 + H.ph)), 6), s = 1 + beat * 0.07, fl = H.flash > 0;
   ctx.drawImage(ART.mound, H.x - 90, H.y - 80, 180, 170);
   if (H.dead) { // a burst, collapsed husk
@@ -574,12 +578,13 @@ function drawHeart(H) {
 }
 function drawCharge(C) {
   const t = G.t, p = G.player, blink = C.armed ? Math.sin(t * (C.t < 3 ? 40 : 16)) > 0 : Math.sin(t * 4) > 0;
+  if (!paintObj('charge', C.x, C.y, 62, 62)) {
   ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(C.x + 5, C.y + 7, 26, 18, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = '#2e3236'; ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + Math.PI / 8; ctx.lineTo(C.x + Math.cos(a) * 24, C.y + Math.sin(a) * 24); } ctx.closePath(); ctx.fill();
   for (let k = 0; k < 16; k++) { ctx.strokeStyle = k % 2 ? '#e0b030' : '#161616'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(C.x, C.y, 19, k / 16 * TAU, (k + 1) / 16 * TAU); ctx.stroke(); } // hazard band
   const g = ctx.createRadialGradient(C.x - 5, C.y - 5, 2, C.x, C.y, 15); g.addColorStop(0, '#9aa2a8'); g.addColorStop(1, '#3e454a');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(C.x, C.y, 15, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#1a1c1e'; ctx.fillRect(C.x - 9, C.y + 2, 18, 8);
+  ctx.fillStyle = '#1a1c1e'; ctx.fillRect(C.x - 9, C.y + 2, 18, 8); }
   ctx.fillStyle = C.armed ? '#ff4a2a' : '#ffb21e'; ctx.font = '800 9px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(C.armed ? '0:' + String(Math.max(0, Math.ceil(C.t))).padStart(2, '0') : 'SAFE', C.x, C.y + 9);
   ctx.fillStyle = blink ? (C.armed ? '#ff2a1a' : '#ffb21e') : '#3a1a10'; ctx.beginPath(); ctx.arc(C.x, C.y - 5, 4, 0, TAU); ctx.fill();
   if (!C.armed && !G.termPanel && d2(p.x, p.y, C.x, C.y) < 220 * 220) { ctx.fillStyle = '#ffb21e'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.fillText(d2(p.x, p.y, C.x, C.y) < 48 * 48 ? '[E] ARM THE CHARGE' : 'SUNDER CHARGE', C.x, C.y - 32); }

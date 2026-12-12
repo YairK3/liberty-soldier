@@ -385,7 +385,7 @@ function bakeNestDirt(n, pal) {
    GT.k pixels per world unit (screen density without the zoom, 1–2.5), kept in an LRU map and rebuilt when the world
    or the density changes. A few tiles bake per frame; a tile not baked yet shows the bare ground pattern. */
 const ROCK_SHADOW = 1.7; // sun shadow length in rock radii (baked into the ground tiles)
-const GT = { S: 256, P: 2, k: 0, w: null, map: new Map(), free: [], frame: 0 };
+const GT = { S: 256, P: 2, k: 0, cap: 4, w: null, map: new Map(), free: [], frame: 0 }; // cap: max px per unit (painted ground is 8 px/unit)
 function groundReset(w, k) { for (const t of GT.map.values()) GT.free.push(t.cv); GT.map.clear(); GT.w = w; GT.k = k; if (GT.free.length > 8) GT.free.length = 8; }
 function bakeGroundTile(w, tx, ty) {
   const S = GT.S, P = GT.P, k = GT.k, px = Math.ceil((S + P * 2) * k);
@@ -439,6 +439,7 @@ function bakeGroundTile(w, tx, ty) {
       g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = fw * 0.4; g.stroke();
     }
   }
+  if (dc && PT) paintDecoLow(g, PT, w, dc, near); // painted basalt lanes, embers, ice (07d)
   if (PT) for (const cr of w.cracks) paintLava(g, PT, cr, near);
   else for (const cr of w.cracks) { // lava cracks: scorched halo and charred lips (the glow is drawn live)
     if (!near(cr.x, cr.y, cr.r + 20)) continue;
@@ -451,6 +452,7 @@ function bakeGroundTile(w, tx, ty) {
   }
   for (const p of w.pools) { // acid pool basin: wet dark rim, sunken depth, the bright liquid (ripples are live)
     if (!near(p.x, p.y, p.r * 1.6)) continue;
+    if (PT && paintPool(g, PT, p)) continue;
     const pc = pal.pool;
     smoothBlob(g, p.x, p.y, p.r * 1.45, p.edge); g.fillStyle = 'rgba(' + pc[3] + ',.12)'; g.fill();
     smoothBlob(g, p.x, p.y, p.r * 1.15, p.edge); g.fillStyle = 'rgba(16,12,8,.4)'; g.fill();
@@ -509,6 +511,7 @@ function bakeGroundTile(w, tx, ty) {
     }
     if (dc.clumps) for (const c of dc.clumps) if (near(c.x, c.y, c.s * 1.5)) bakeClump(g, c, dc.kind);
   }
+  if (dc && PT) paintDecoHigh(g, PT, w, dc, near); // painted drifts, tufts, resin, clumps (07d)
   for (const b of w.bones) if (near(b.x, b.y, b.len)) drawBones(b, g);
   // contact shadows / ambient occlusion: everything that stands on the ground darkens it, softly, offset away from the light
   const SHX = -LIGHT_X, SHY = -LIGHT_Y; // long sun shadows fall away from the key light (toward the bottom-right)
@@ -605,10 +608,10 @@ function crackJag(cr) {
 }
 function drawGround(w, vis, L, T, R, B) {
   if (ART.world !== w) buildWorldArt(w);
-  const k = clamp(Math.round(BASE_SCALE * DPR * 4) / 4, 1, 2.5);
+  const k = clamp(Math.round(BASE_SCALE * DPR * (typeof VIEW_ZOOM === 'number' ? VIEW_ZOOM : 1) * 4) / 4, 1, GT.cap); // the screen's density at the default zoom
   if (GT.w !== w || GT.k !== k) groundReset(w, k);
   const S = GT.S, P = GT.P, tx0 = Math.floor(L / S), tx1 = Math.floor(R / S), ty0 = Math.floor(T / S), ty1 = Math.floor(B / S);
-  let budget = GT.map.size === 0 ? 999 : 3; // first frame bakes everything in view, then a few per frame
+  let budget = GT.map.size === 0 ? 999 : k > 2.5 ? 2 : 3; // first frame bakes everything in view, then a few per frame (fewer at high density)
   GT.frame++;
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const key = tx * 100003 + ty; let t = GT.map.get(key);
@@ -616,7 +619,7 @@ function drawGround(w, vis, L, T, R, B) {
     if (t) { t.used = GT.frame; ctx.drawImage(t.cv, (P - 0.5) * k, (P - 0.5) * k, (S + 1) * k, (S + 1) * k, tx * S - 0.5, ty * S - 0.5, S + 1, S + 1); } // 0.5-unit overlap hides seams
     else { ctx.fillStyle = ART.groundPat; ctx.fillRect(tx * S, ty * S, S, S); }
   }
-  const nv = (tx1 - tx0 + 1) * (ty1 - ty0 + 1), cap = nv + Math.max(8, nv >> 1); // what's in view plus a margin (memory ≈ 1.5 screens)
+  const nv = (tx1 - tx0 + 1) * (ty1 - ty0 + 1), cap = nv + (k > 2.5 ? Math.max(4, nv >> 2) : Math.max(8, nv >> 1)); // what's in view plus a margin (memory ≈ 1.5 screens)
   if (GT.map.size > cap) { // evict the least recently used tiles
     const arr = [...GT.map.entries()].sort((a, b) => a[1].used - b[1].used);
     for (let i = 0; i < GT.map.size - cap; i++) { GT.free.push(arr[i][1].cv); GT.map.delete(arr[i][0]); }
@@ -651,9 +654,10 @@ function drawGround(w, vis, L, T, R, B) {
   // hive creep (baked), with drifting spores on top
   for (const n of w.nests) {
     if (!vis(n.x, n.y, n.creepS / 2)) continue;
-    ctx.globalAlpha = (n.dead ? 0.55 : 1) * (paintGround(w) ? 0.55 : 1);
+    ctx.globalAlpha = (n.dead && !n.padP ? 0.55 : 1) * (paintGround(w) && !n.padP ? 0.55 : 1);
     ctx.drawImage(n.creepCv, n.x - n.creepS / 2, n.y - n.creepS / 2, n.creepS, n.creepS);
     ctx.globalAlpha = 1;
+    if (w.pal.creep) paintCreep(n);
     if (n.dead || !w.pal.creep || n.fab) continue;
     for (const s of n.spores) {
       const x = n.x + s.x + Math.sin(G.t * 0.6 + s.ph) * 8, y = n.y + s.y + Math.cos(G.t * 0.5 + s.ph) * 6, a = G.t * 0.8 + s.ph;
@@ -668,6 +672,7 @@ function drawGround(w, vis, L, T, R, B) {
 }
 
 function drawBones(b, g) { // baked into the ground tiles: a bleached spine with ribs and a skull, shaded with a cast shadow
+  if (paintBones(b, g)) return;
   g.save(); g.translate(b.x, b.y); g.rotate(b.rot);
   const n = Math.floor(b.len / 8), half = b.len / 2;
   const at = i => { const t = i / n, x = -half + t * b.len; return [x, Math.sin(t * Math.PI) * b.bend * b.len * 0.4]; };
@@ -692,6 +697,7 @@ function drawBones(b, g) { // baked into the ground tiles: a bleached spine with
 }
 
 function drawMaw(m) {
+  if (paintMaw(m)) return;
   const R = m.r, s = R / 94 * 128 * 1.35;
   ctx.drawImage(ART.crater, m.x - s, m.y - s, s * 2, s * 2);
   if (!ART.maw) { // flesh ring with depth, baked once (unit radius 50, 3 px/unit)
@@ -741,7 +747,7 @@ function sacSprite() { // a translucent green spore sac: dark membrane, glowing 
 }
 function drawNestSacs(n) { // spore sacs breathe in and out; the glow sits in the glow map (renderLighting) so it blooms
   const sp = sacSprite(), go = ctx.globalCompositeOperation;
-  for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(G.t * 2.4 + q.ph), s = q.s * (0.9 + pu * 0.18); ctx.drawImage(sp, q.x - s * 1.25, q.y - s * 1.25, s * 2.5, s * 2.5); }
+  if (!paintSacs(n)) for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(G.t * 2.4 + q.ph), s = q.s * (0.9 + pu * 0.18); ctx.drawImage(sp, q.x - s * 1.25, q.y - s * 1.25, s * 2.5, s * 2.5); }
   if (fxOn()) return;
   ctx.globalCompositeOperation = 'lighter'; // low graphics has no glow map: a cheap additive halo instead
   for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(G.t * 2.4 + q.ph), s = q.s * 2.6; ctx.globalAlpha = 0.25 + pu * 0.25; ctx.drawImage(lightSprite('150,255,80'), q.x - s, q.y - s, s * 2, s * 2); }
@@ -752,6 +758,7 @@ function drawNest(n) {
   if (n.spire) { drawSpire(n); return; } // a Coda spire (04h-coda)
   paintNestWeb(n);
   for (const s of n.stalks) { // veined bulb on a fleshy stalk, breathing
+    if (paintStalk(n, s)) continue;
     const pu = 0.6 + 0.4 * Math.sin(G.t * 3 + s.ph), sway = Math.sin(G.t * 1.2 + s.ph) * 2, bx = s.x + sway * 1.5, by = s.y - 16, br = 9 + pu * 1.5;
     ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(s.x + 9, s.y + 6, 13, 6, 0.4, 0, TAU); ctx.fill();
     ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(s.x, s.y + 2); ctx.quadraticCurveTo(s.x + sway, s.y - 8, bx, by + 4);
@@ -1163,7 +1170,7 @@ function drawAlien(a) {
   ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(ang + jo.r);
   ctx.scale(s * vs * (crouch ? 0.85 : 1) * jo.sx, s * vs * (crouch ? 1.12 : 1) * jo.sy); // hunters crouch before a leap
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  { const ph = (a.gait != null ? a.gait * 1.4 : a.leg * 13) / TAU * BUG_LF, lf = bugLegFrame(t, R, ((Math.round(ph) % BUG_LF) + BUG_LF) % BUG_LF); ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R); }
+  if (!paintLegs(a, t, R)) { const ph = (a.gait != null ? a.gait * 1.4 : a.leg * 13) / TAU * BUG_LF, lf = bugLegFrame(t, R, ((Math.round(ph) % BUG_LF) + BUG_LF) % BUG_LF); ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R); }
   let la = (BUG_LA - ang) / TAU * BUG_NB; la = ((Math.round(la) % BUG_NB) + BUG_NB) % BUG_NB;
   const sa = bugSprite(t, R, 'a', la), sf = bugSprite(t, R, 'f', la), fl = a.flash > 0 ? Math.min(1, a.flash / 0.06) * 0.9 : 0;
   const ph = a.gait != null ? a.gait * 1.4 : a.leg * 13, sway = Math.sin(ph) * (t === 'titan' || t === 'brute' || t === 'charger' ? 0.035 : 0.07), pv = A.piv * R;
@@ -1172,13 +1179,13 @@ function drawAlien(a) {
   if (t === 'spitter' || t === 'spewer') { const br = 1 + Math.sin(G.t * 3 + a.leg) * 0.025; ctx.translate(-R * 0.6, 0); ctx.scale(br, br); ctx.translate(R * 0.6, 0); } // breathing sac
   const PBUG = paintBug(a, t, R, vs, fl);
   if (!PBUG) ctx.drawImage(sa, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R);
-  if (t === 'spitter' || t === 'spewer' || t === 'titan') { // the bile glows and throbs
+  if (!PBUG && (t === 'spitter' || t === 'spewer' || t === 'titan')) { // the bile glows and throbs (painted sacs carry their own glow)
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,170,40,' + (0.14 + 0.12 * Math.sin(G.t * 5 + a.leg)) + ')';
     if (t === 'titan') { for (let sd = -1; sd <= 1; sd += 2) { bE(ctx, -R * 0.4, sd * R * 0.64, R * 0.3, R * 0.18); ctx.fill(); } }
     else { bE(ctx, -R * 0.66, 0, R * 0.7, R * 0.56); ctx.fill(); }
     ctx.globalCompositeOperation = go;
   }
-  if (a.d && a.d.rear) { const pu = 0.6 + 0.4 * Math.sin(G.t * 4 + a.leg); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(130,255,80,' + (0.16 + 0.3 * pu) + ')'; bE(ctx, -R * 1.0, 0, R * 0.26, R * 0.32); ctx.fill(); ctx.globalCompositeOperation = go; } // soft weak spot pulses
+  if (a.d && a.d.rear && !PBUG) { const pu = 0.6 + 0.4 * Math.sin(G.t * 4 + a.leg); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(130,255,80,' + (0.16 + 0.3 * pu) + ')'; bE(ctx, -R * 1.0, 0, R * 0.26, R * 0.32); ctx.fill(); ctx.globalCompositeOperation = go; } // soft weak spot pulses
   if (fl && !PBUG) { const si = BUG_SPR.sil[t + 'a']; ctx.globalAlpha = fl; ctx.drawImage(si, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R); ctx.globalAlpha = 1; }
   ctx.restore();
   const open = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(G.t * (a.aggro ? 11 : 4) + a.leg * 5)) + (a.state === 1 ? 0.25 : 0);
@@ -1194,7 +1201,7 @@ function drawAlien(a) {
   }
   ctx.restore();
   if (a.calling > 0) { bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff9a3a'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26); }
-  if (a.shield) { // Shield Skitter: a plate across its front (shots from the front bounce; flank it or use a blast)
+  if (a.shield && !paintShield(a, jo)) { // Shield Skitter: a plate across its front (shots from the front bounce; flank it or use a blast)
     ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(a.ang); ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(110,150,190,.55)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, R * 1.4, -1, 1); ctx.stroke();
     ctx.strokeStyle = '#d6dee8'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
@@ -1236,6 +1243,7 @@ function flyerWing(R, side, len, wid, sw, flap) { // one membrane wing in the bu
   ctx.closePath();
 }
 function drawFlyer(a) {
+  if (paintFlyer(a)) return;
   bugCheck();
   const ga0 = ctx.globalAlpha, t = 'flyer', R = a.r, h = a.h || 0, vs = BUG_VS[t], dive = a.state === 2;
   const s = (a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1) * (1 + h / 260); // a little bigger the higher (closer) it is
@@ -1268,6 +1276,7 @@ function drawFlyer(a) {
 }
 /* Undertone underground: a dirt mound that ripples along; swelling (about to burst) it grows, cracks and glows */
 function drawMound(a) {
+  if (paintMound(a)) return;
   const R = a.r, sw = a.state === 1 ? 1 - clamp(a.stT / 0.7, 0, 1) : 0, still = !a.aggro, pal = G.world ? G.world.pal : null;
   const rx = R * (1.25 + sw * 0.5), ry = R * (0.95 + sw * 0.4), bob = Math.sin(G.t * 14 + a.leg) * (still ? 0.3 : 1.2);
   ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang);
@@ -1329,7 +1338,7 @@ function drawCorpse0(d) {
   if (age > 20) { d.on = false; return; }
   if (ALIENS[d.type] && ALIENS[d.type].mach) { drawMachWreck(d); return; }
   if (ALIENS[d.type] && ALIENS[d.type].coda) { drawCodaHusk(d); return; }
-  if (!BUG_ART[d.type]) return;
+  if (!BUG_ART[d.type] || paintCorpse(d, age)) return;
   bugCheck();
   const c = bugCorpse(d.type, d.r), vs = BUG_VS[d.type], sink = 1 - Math.min(1, age / 20) * 0.12; // slowly settles
   ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot + 0.4); ctx.scale(vs * sink, -vs * sink);
@@ -1350,6 +1359,7 @@ function drawTurret(t) {
     if (D.minR) { ctx.strokeStyle = 'rgba(255,120,80,' + 0.3 * a + ')'; ctx.beginPath(); ctx.arc(t.x, t.y, D.minR, 0, TAU); ctx.stroke(); }
     ctx.setLineDash([]);
   }
+  if (!paintTurret(t)) { // painted art (07j) or the procedural turret
   bugCheck(); ctx.drawImage(BUG_SPR.shadow, t.x - 22, t.y - 18, 52, 44); // soft contact shadow
   ctx.lineCap = 'round';
   for (let pass = 0; pass < 2; pass++) { // tripod legs with a lit edge and foot pads
@@ -1394,6 +1404,7 @@ function drawTurret(t) {
       ctx.fillStyle = 'rgba(255,250,220,' + kick + ')'; ctx.beginPath(); ctx.arc(29.5, yy, 1.8, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go; }
   }
   ctx.restore();
+  }
   const low = (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1)) && Math.sin(G.t * 14) > 0; // ammo bar (colour) over time bar (grey); blinks near the end
   bar(t.x, t.y - 31, 34, t.ammo / t.maxAmmo, low ? '#ff5a3c' : t.type === 'mortar' ? '#7dff5a' : t.type === 'rsentry' ? '#ff9a3a' : '#4fc3ff');
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(t.x - 18, t.y - 25, 36, 3); ctx.fillStyle = low ? '#ff9a7a' : '#aab4c0'; ctx.fillRect(t.x - 17, t.y - 24.5, 34 * clamp(t.life / t.maxLife, 0, 1), 2);
@@ -1426,16 +1437,18 @@ function drawAreaUnder(vis) { // drawn under the aliens
   ctx.globalAlpha = 1;
   for (const m of G.mines) {
     if (!vis(m.x, m.y, 10)) continue;
+    if (!paintMine(m)) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(m.x + 1.5, m.y + 2, 7, 0, TAU); ctx.fill();
     ctx.fillStyle = '#3e4246'; ctx.beginPath(); ctx.arc(m.x, m.y, 6.5, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#6e7276'; ctx.beginPath(); ctx.arc(m.x - 1, m.y - 1, 3.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#6e7276'; ctx.beginPath(); ctx.arc(m.x - 1, m.y - 1, 3.5, 0, TAU); ctx.fill(); }
     const on = m.arm > 0 ? Math.sin(m.blink * 20) > 0 : Math.sin(m.blink * 4) > 0.3;
     ctx.fillStyle = m.arm > 0 ? '#ffd23c' : on ? '#ff3a32' : '#5a1410'; ctx.beginPath(); ctx.arc(m.x, m.y, 1.8, 0, TAU); ctx.fill();
   }
+  paintEmitters(vis); // shield dome emitters (07i)
 }
 function drawBile(vis) {
   for (const pu of G.puddles) {
-    if (!vis(pu.x, pu.y, pu.r)) continue;
+    if (!vis(pu.x, pu.y, pu.r) || paintPuddle(pu)) continue;
     const f = Math.min(1, pu.life / 1), r = pu.r, sd = (pu.x * 7 + pu.y * 3) % 6.28;
     ctx.fillStyle = 'rgba(90,50,4,' + 0.5 * f + ')'; ctx.beginPath(); ctx.ellipse(pu.x + 2, pu.y + 2, r * 1.04, r * 0.84, sd, 0, TAU); ctx.fill(); // wet dark edge
     ctx.fillStyle = 'rgba(214,128,12,' + 0.55 * f + ')'; ctx.beginPath(); ctx.ellipse(pu.x, pu.y, r, r * 0.8, sd, 0, TAU);
@@ -1460,6 +1473,7 @@ function drawLobs() {
     const sh = 1 - h / 260;
     ctx.fillStyle = 'rgba(0,0,0,' + 0.35 * sh + ')'; ctx.beginPath(); ctx.ellipse(x, y, 8 * sh, 4.5 * sh, 0, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(255,160,30,.45)'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y - h); ctx.stroke();
+    if (paintGlob(x, y - h, l)) continue;
     const g = ctx.createRadialGradient(x - 2.5, y - h - 2.5, 0.5, x, y - h, 8); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.35, '#ffb21e'); g.addColorStop(1, '#a85a08');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - h, 7.5, 0, TAU); ctx.fill();
     ctx.fillStyle = '#ffb21e'; ctx.beginPath(); ctx.arc(x + Math.sin(G.t * 20) * 3, y - h + 7, 2, 0, TAU); ctx.fill(); // drip
@@ -1647,6 +1661,7 @@ function glint(x, y, s, a) { // a small additive specular twinkle on metal
 }
 /* uplink: concrete pad with hazard edges, a dish that turns while uploading, console, blinking lights, cables to a generator */
 function drawTerminal(t) {
+  if (paintTerminal(t)) return;
   buildObjArt();
   const x = t.x, y = t.y, P = 38;
   ctx.drawImage(ART.term, x - 50, y - 50, 100, 100);
@@ -1671,6 +1686,7 @@ function drawTerminal(t) {
 }
 /* extraction: hexagonal landing pad with hazard edges, 4 floodlights and a terminal at the edge */
 function drawExtractPad(e, on) {
+  if (paintExtractPad(e, on)) return;
   buildObjArt();
   const R = 96;
   ctx.drawImage(on ? ART.padOn : ART.padOff, e.x - 106, e.y - 106, 212, 212);
@@ -1688,6 +1704,7 @@ function drawExtractPad(e, on) {
 }
 /* the Heron dropship: shadow sweeps in, then the ship with engine glows; the ramp drops when it has landed */
 function drawHeron(s) {
+  if (paintHeron(s)) return;
   const x = s.x, y = s.y, h = s.h, lift = h * 0.35, sc = 1 + h / 1500;
   ctx.globalAlpha = clamp(0.5 - h / 1600, 0.12, 0.5); ctx.fillStyle = '#000';
   ctx.beginPath(); ctx.ellipse(x + h * 0.3, y + h * 0.4 + 6, 85 * sc, 40 * sc, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
@@ -1706,9 +1723,9 @@ function drawHeron(s) {
 function drawProp(pr) {
   buildObjArt();
   ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(pr.rot);
-  ctx.drawImage(ART.props[pr.kind] || ART.props.flag, -50, -50, 100, 100);
+  if (!paintProp(pr)) ctx.drawImage(ART.props[pr.kind] || ART.props.flag, -50, -50, 100, 100);
   if (pr.kind === 'flag') {
-    ctx.rotate(-pr.rot);
+    ctx.rotate(-pr.rot); ppFlagShift(pr);
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.moveTo(21, 1); ctx.lineTo(48, 4); ctx.lineTo(48, 7); ctx.lineTo(21, 3); ctx.fill(); // pole + flag shadow
     ctx.strokeStyle = '#1e2024'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(20, -40); ctx.stroke();
     ctx.strokeStyle = 'rgba(200,206,212,.5)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(19.4, -1); ctx.lineTo(19.4, -39); ctx.stroke();
@@ -1760,6 +1777,7 @@ function drawTower(t) {
   const pu = 0.6 + 0.4 * Math.sin(G.t * 3 + t.ph);
   const p = G.player;
   if (!t.dead && d2(p.x, p.y, t.x, t.y) < 800 * 800) { ctx.strokeStyle = 'rgba(255,90,40,.25)'; ctx.lineWidth = 2; ctx.setLineDash([14, 12]); ctx.beginPath(); ctx.arc(t.x, t.y, 500, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } // jamming range
+  if (paintTower(t)) return;
   ctx.drawImage(ART.mound, t.x - 50, t.y - 50, 100, 100);
   if (t.dead) { ctx.fillStyle = 'rgba(20,10,4,.7)'; ctx.beginPath(); ctx.arc(t.x, t.y, 22, 0, TAU); ctx.fill(); return; }
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(t.x + 18, t.y + 16, 30, 16, 0.5, 0, TAU); ctx.fill();
@@ -1777,12 +1795,14 @@ function drawTower(t) {
 function drawSamples(w, vis) {
   for (const sm of w.samples) {
     if (sm.taken || !vis(sm.x, sm.y, 20)) continue;
+    if (paintSample(sm)) continue;
     const pu = 0.7 + 0.3 * Math.sin(G.t * 4 + sm.x), col = sm.rare ? '#ff9a3a' : '#7dff8a';
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(sm.x + 2, sm.y + 3, 6, 3.5, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#2a2d33'; ctx.fillRect(sm.x - 4, sm.y - 6, 8, 10);
     ctx.fillStyle = col; ctx.globalAlpha = pu; ctx.fillRect(sm.x - 2.5, sm.y - 4.5, 5, 7); ctx.globalAlpha = 1;
   }
   for (const sd of G.sampleDrops) {
+    paintSampleDrop(sd);
     const pu = 0.5 + 0.5 * Math.sin(G.t * 6);
     ctx.strokeStyle = 'rgba(125,255,138,' + (0.4 + 0.5 * pu) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sd.x, sd.y, 18 + pu * 4, 0, TAU); ctx.stroke();
     ctx.fillStyle = '#7dff8a'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SAMPLES', sd.x, sd.y - 26);
@@ -1799,7 +1819,7 @@ function drawSamples(w, vis) {
       for (const [bx, by] of [[-12, -7], [12, -7], [-12, 7], [12, 7]]) { g.fillStyle = '#2a2e20'; g.fillRect(bx - 1.2, by - 1.2, 2.4, 2.4); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(bx - 1.2, by - 1.2, 2.4, 0.6); }
       return cv; });
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
-    ctx.drawImage(ART.crate[c.open ? 1 : 0], -20, -20, 40, 40);
+    if (!paintCrate(c)) ctx.drawImage(ART.crate[c.open ? 1 : 0], -20, -20, 40, 40);
     if (!c.open) { ctx.fillStyle = Math.sin(G.t * 4 + c.x) > 0 ? '#9dff6a' : '#2e4a1e'; ctx.fillRect(7, -7, 4, 3); }
     ctx.restore();
     if (!c.open) glint(c.x - 10, c.y - 8, 2.4, 0.4 + 0.4 * Math.sin(G.t * 1.5 + c.y));
@@ -1807,8 +1827,8 @@ function drawSamples(w, vis) {
   }
   const bb = w.blackbox;
   if (bb && !bb.delivered && !bb.carried && vis(bb.x, bb.y, 20)) {
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bb.x - 8, bb.y - 4, 20, 14);
-    ctx.fillStyle = '#16181b'; ctx.fillRect(bb.x - 10, bb.y - 7, 20, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(bb.x - 10, bb.y - 1, 20, 2);
+    if (!paintObj('blackbox', bb.x, bb.y, 28, 22)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bb.x - 8, bb.y - 4, 20, 14);
+    ctx.fillStyle = '#16181b'; ctx.fillRect(bb.x - 10, bb.y - 7, 20, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(bb.x - 10, bb.y - 1, 20, 2); }
     ctx.fillStyle = Math.sin(G.t * 5) > 0 ? '#ff3a2a' : '#5a1410'; ctx.beginPath(); ctx.arc(bb.x + 6, bb.y - 4, 1.8, 0, TAU); ctx.fill();
     ctx.fillStyle = '#ffd23c'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BLACK BOX', bb.x, bb.y - 14);
   }

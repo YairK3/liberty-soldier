@@ -241,6 +241,7 @@ function drawWalkers(vis) { if (G.walkers) for (const wk of G.walkers) if (!wk.p
 function drawWalker(wk) {
   const t = G.t, dep = wk.deploy > 0 ? 1 - wk.deploy : 1, e = 1 - (1 - dep) * (1 - dep), sc = (0.72 + 0.28 * e) * 1.25; // drawn bigger than the hitbox, like the soldier
   const dark = wk.doom > 0 || wk.spent > 0, flash = wk.hitT > 0 ? wk.hitT / 0.12 : 0;
+  if (!paintWalker(wk)) { // painted art (07j) or the procedural walker
   ctx.save(); ctx.translate(wk.x, wk.y);
   if (wk.pilot) { ctx.strokeStyle = 'rgba(255,210,60,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 3, 40, 34, 0, 0, TAU); ctx.stroke(); } // ground ring: you are here
   bugCheck(); ctx.globalAlpha = 0.9; ctx.drawImage(BUG_SPR.shadow, -38 * sc + 6, -32 * sc + 8, 80 * sc, 68 * sc); ctx.globalAlpha = 1; // soft contact shadow
@@ -305,6 +306,7 @@ function drawWalker(wk) {
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(12, -6); ctx.lineTo(17, -6); ctx.lineTo(13, -2); ctx.closePath(); ctx.fill(); // glint
   ctx.fillStyle = (Math.sin(t * 3) > 0.5) ? (wk.pilot ? '#7dff5a' : '#ffd23c') : '#2a3a1a'; ctx.fillRect(-4, -12, 2, 2); // status blink
   ctx.restore();
+  }
   if (wk.pilot) { // laser sight from the cannon to the aim point
     const ca = Math.cos(wk.torsoA), sa = Math.sin(wk.torsoA), mx = wk.x + ca * 60 + sa * 24, my = wk.y + sa * 60 - ca * 24, tp = aimPoint(700);
     const gr = ctx.createLinearGradient(mx, my, tp.x, tp.y); gr.addColorStop(0, 'rgba(255,60,40,.35)'); gr.addColorStop(0.7, 'rgba(255,60,40,.3)'); gr.addColorStop(1, 'rgba(255,60,40,0)');

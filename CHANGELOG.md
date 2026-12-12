@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12
+- Painted look, part 2: everything is now detailed pre-rendered art at about twice the resolution. Sharper ground, 16 boulder shapes per world, painted acid pools, maws, bones, spore stalks, snow drifts and ash creep; bugs with painted legs, flapping flyer wings, cracked corpses and bile; your soldier with three armour weights, every gun drawn on its own, backpacks, a lying-down pose and a fallen body; the machine faction, its fabricators and dropship; uplinks, the extraction pad and shuttle, every objective and point of interest; props, caches, drop pods, beacons, mines and samples; sentries, the walker, the rover, gun nests, the barrier wall, the guard drone and strike jets.
+- The game now loads the art for your next world before it starts, with a progress bar (a bigger download, about 100 MB in total).
+
 ## 2026-12-11
 - Painted look: the ground, boulders, bug nests, the Swarm bugs and your soldier are now detailed pre-rendered art (glossy banded bugs, faceted mossy boulders, toothed nest mounds with glowing throats and root webs, molten lava fields, pebbles and craters), and the camera sits a little closer to show it off.
 - Moodier, more cinematic battlefield: no more black cartoon outlines (edges are lit instead), darker slate and charcoal ground so glowing things pop, deeper rock shadows with grime where things meet the ground, jagged charred lava cracks with a thin hot core instead of wide neon ribbons, dark fog instead of a beige wash, smaller explosion glows, a bigger darker soldier and glossy dark bugs, dark glass HUD panels and smaller, quieter map callouts.

@@ -350,8 +350,8 @@ function drawObjectives(vis) {
   ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif';
   if (w.gen && vis(w.gen.x, w.gen.y, 160)) drawGenerator(w.gen);
   if (w.cells) for (const c of w.cells) if (!c.carried && !c.delivered && vis(c.x, c.y, 30)) {
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(c.x + 3, c.y + 7, 10, 5, 0, 0, TAU); ctx.fill();
-    drawCell(c.x, c.y, 1);
+    if (!paintCell(c.x, c.y, 1)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(c.x + 3, c.y + 7, 10, 5, 0, 0, TAU); ctx.fill();
+    drawCell(c.x, c.y, 1); }
     ctx.fillStyle = '#5affc8'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText('WARDEN CORE', c.x, c.y - 18);
   }
   if (G.alpha && G.alpha.hp > 0 && vis(G.alpha.x, G.alpha.y, 80)) { // a red ring marks the alpha
@@ -360,8 +360,9 @@ function drawObjectives(vis) {
   const cl = w.clutch;
   if (cl && vis(cl.x, cl.y, 90)) {
     ctx.fillStyle = 'rgba(60,70,20,.35)'; ctx.beginPath(); ctx.ellipse(cl.x, cl.y, 70, 58, 0, 0, TAU); ctx.fill();
-    { const bx = cl.x + 58, by = cl.y + 30; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bx - 11, by - 6, 26, 18); ctx.fillStyle = '#5a4a32'; ctx.fillRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#2e2418'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#e0b040'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, TAU); ctx.stroke(); } // Tollmen bait crate with its toll seal
+    { const bx = cl.x + 58, by = cl.y + 30; if (!paintObj('baitcrate', bx, by, 40, 32)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bx - 11, by - 6, 26, 18); ctx.fillStyle = '#5a4a32'; ctx.fillRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#2e2418'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#e0b040'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, TAU); ctx.stroke(); } } // Tollmen bait crate with its toll seal
     for (const e of cl.eggs) {
+      if (paintEgg(e, t, cl)) { if (e.flash > 0) e.flash -= 1 / 60; continue; }
       if (e.dead) { ctx.fillStyle = 'rgba(120,150,60,.6)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 0.6, 0, TAU); ctx.fill(); continue; }
       const s = 1 + 0.06 * Math.sin(t * 3 + e.ph) * (cl.warned ? 2.5 : 1);
       ctx.fillStyle = e.flash > 0 ? '#ffffff' : '#d8d2a0'; ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r * s, e.r * 1.2 * s, e.ph, 0, TAU); ctx.fill();
@@ -373,12 +374,12 @@ function drawObjectives(vis) {
   }
   const po = w.post;
   if (po && vis(po.x, po.y, 60)) {
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(po.x + 3, po.y + 5, 12, 5, 0, 0, TAU); ctx.fill();
+    const pp = paintPost(po); if (!pp) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(po.x + 3, po.y + 5, 12, 5, 0, 0, TAU); ctx.fill(); }
     if (po.done) { // planted spike with a little dish
-      ctx.fillStyle = '#3a4048'; ctx.fillRect(po.x - 2, po.y - 26, 4, 28); ctx.fillStyle = '#9aa4ae'; ctx.beginPath(); ctx.ellipse(po.x, po.y - 26, 9, 4, -0.3, 0, TAU); ctx.fill();
+      if (!pp) { ctx.fillStyle = '#3a4048'; ctx.fillRect(po.x - 2, po.y - 26, 4, 28); ctx.fillStyle = '#9aa4ae'; ctx.beginPath(); ctx.ellipse(po.x, po.y - 26, 9, 4, -0.3, 0, TAU); ctx.fill(); }
       ctx.fillStyle = Math.sin(t * 6) > 0 ? '#9fd0ff' : '#2a4a6a'; ctx.beginPath(); ctx.arc(po.x, po.y - 30, 2, 0, TAU); ctx.fill();
     } else { // the case on the ground
-      ctx.fillStyle = '#2c3238'; ctx.fillRect(po.x - 11, po.y - 6, 22, 12); ctx.fillStyle = '#9fd0ff'; ctx.fillRect(po.x - 11, po.y - 1, 22, 2);
+      if (!pp) { ctx.fillStyle = '#2c3238'; ctx.fillRect(po.x - 11, po.y - 6, 22, 12); ctx.fillStyle = '#9fd0ff'; ctx.fillRect(po.x - 11, po.y - 1, 22, 2); }
       if (po.planting) { ctx.strokeStyle = '#9fd0ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(po.x, po.y, 26, -Math.PI / 2, -Math.PI / 2 + po.prog * TAU); ctx.stroke(); }
       const dd = d2(p.x, p.y, po.x, po.y);
       if (dd < 120 * 120) { ctx.fillStyle = '#9fd0ff'; ctx.fillText(po.planting ? 'PLANTING… STAY HIDDEN' : dd < 40 * 40 ? '[E] PLANT LISTENING POST' : 'LISTENING POST', po.x, po.y - 16); }
@@ -389,6 +390,7 @@ function drawObjectives(vis) {
   drawPoi(vis); // 06d
 }
 function drawCell(x, y, s) {
+  if (paintCell(x, y, s)) return;
   ctx.fillStyle = '#1c2228'; ctx.fillRect(x - 6 * s, y - 9 * s, 12 * s, 18 * s);
   ctx.fillStyle = 'rgba(90,255,200,' + (0.6 + 0.3 * Math.sin(G.t * 5)) + ')'; ctx.fillRect(x - 4 * s, y - 6 * s, 8 * s, 12 * s);
   ctx.fillStyle = '#c8ccd0'; ctx.fillRect(x - 7 * s, y - 10 * s, 14 * s, 3 * s); ctx.fillRect(x - 7 * s, y + 7 * s, 14 * s, 3 * s);
@@ -398,6 +400,7 @@ function drawGenerator(g) {
   ctx.strokeStyle = 'rgba(' + col + ',.35)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 20;
   ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   if (g.active && !g.done) { ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(g.x, g.y, g.r + 8, -Math.PI / 2, -Math.PI / 2 + g.spin * TAU); ctx.stroke(); }
+  if (paintGenerator(g)) return;
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(g.x + 5, g.y + 8, 40, 26, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = '#4c463c'; ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + Math.PI / 8; ctx.lineTo(g.x + Math.cos(a) * 34, g.y + Math.sin(a) * 28); } ctx.closePath(); ctx.fill();
   ctx.strokeStyle = '#26221c'; ctx.lineWidth = 2; ctx.stroke();
@@ -499,6 +502,7 @@ function roostBrief(objRow) {
   return objRow('o opt', 'roost', 'Belfry', 'Optional. A spire that keeps loosing Descants while you are near. Only explosives and heavy rounds (pen 3+) hurt it.', 'Optional');
 }
 function drawRoost(ro) {
+  if (paintRoost(ro)) return;
   const t = G.t, pu = 0.6 + 0.4 * Math.sin(t * 2.6 + ro.ph), lean = 0.06;
   ctx.drawImage(ART.mound, ro.x - 62, ro.y - 62, 124, 124);
   if (ro.dead) { // a broken stump

@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-11r3">
+<link rel="stylesheet" href="style.css?v=2026-12-12a">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -63,8 +63,8 @@ const $=id=>document.getElementById(id);
 let failed=false;
 window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
 (async function(){
- const BASE='js/',VER='2026-12-11r3';window.__VER=VER;/* bump VER (and the style.css tag) whenever any js/ or css file changes */
- const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['02b-story.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['04c-injury.js'],['04e-weapons2.js'],['04f-machines.js'],['04g-attachments.js'],['04h-coda.js'],['04i-stealth.js'],['05-callins.js'],['05b-walker.js'],['05c-rover.js'],['05c-emplace.js'],['06-mission.js'],['06b-objectives.js'],['06c-missions2.js'],['06d-poi.js'],['07-art.js'],['07c-painted.js'],['08-fx.js'],['08b-daynight.js'],['09-render.js'],['10-hud.js'],['10b-warmap.js'],['11-main.js','Preparing drop…']];
+ const BASE='js/',VER='2026-12-12a';window.__VER=VER;/* bump VER (and the style.css tag) whenever any js/ or css file changes */
+ const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['02b-story.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['04c-injury.js'],['04e-weapons2.js'],['04f-machines.js'],['04g-attachments.js'],['04h-coda.js'],['04i-stealth.js'],['05-callins.js'],['05b-walker.js'],['05c-rover.js'],['05c-emplace.js'],['06-mission.js'],['06b-objectives.js'],['06c-missions2.js'],['06d-poi.js'],['07-art.js'],['07c-painted.js'],['07d-paint-terrain.js'],['07e-paint-bugs.js'],['07f-paint-soldier.js'],['07g-paint-tithe.js'],['07h-paint-objectives.js'],['07i-paint-props.js'],['07j-paint-vehicles.js'],['08-fx.js'],['08b-daynight.js'],['09-render.js'],['10-hud.js'],['10b-warmap.js'],['11-main.js','Preparing drop…']];
  for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
  let n=0;
  for(const[f,msg]of FILES){

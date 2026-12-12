@@ -195,27 +195,30 @@ function draw(dt) {
     if (!vis(pod.x, pod.y, 40) && pod.landed) continue;
     if (!pod.landed) { drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' || EMP_DEF[pod.kind] ? '120,255,110' : '90,190,255'); continue; }
     if (pod.kind === 'weapon') {
+      if (!paintPickup(pod)) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 4, 32, 14);
       ctx.save(); ctx.translate(pod.x, pod.y); ctx.rotate(-0.3);
       ctx.fillStyle = '#2e3640'; ctx.fillRect(-16, -5, 32, 10);
       ctx.fillStyle = pod.weap.id === 'rocket' || pod.weap.id === 'tube' ? '#7a8a5a' : '#5a6878'; ctx.fillRect(-12, -3, 26, 6);
-      ctx.restore();
+      ctx.restore(); }
       ctx.strokeStyle = 'rgba(79,195,255,' + (0.5 + 0.4 * Math.sin(G.t * 5)) + ')'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(pod.x, pod.y, 24, 0, TAU); ctx.stroke();
       if (pod.weap.def.w2) drawW2Pod(pod);
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
       ctx.fillText((pod.weap.def.w2 ? w2PodTxt(pod.weap, pod) : pod.weap.def.short + ' ' + (pod.weap.ammo + pod.weap.mags * pod.weap.def.mag)) + (pod.near && p.weapons[1] ? ' [E]' : ''), pod.x, pod.y - 30);
     } else if (pod.kind === 'pack') { // a backpack waiting to be picked up
+      if (!paintPickup(pod)) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 8, pod.y - 6, 20, 18);
       ctx.fillStyle = '#3a5a7a'; ctx.fillRect(pod.x - 10, pod.y - 9, 20, 18); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.strokeRect(pod.x - 10, pod.y - 9, 20, 18);
-      ctx.fillStyle = '#9fe8ff'; ctx.fillRect(pod.x - 4, pod.y - 3, 8, 3);
+      ctx.fillStyle = '#9fe8ff'; ctx.fillRect(pod.x - 4, pod.y - 3, 8, 3); }
       ctx.strokeStyle = 'rgba(79,195,255,' + (0.5 + 0.4 * Math.sin(G.t * 5)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pod.x, pod.y, 22, 0, TAU); ctx.stroke();
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(pod.pack.def.short + (pod.near && p.pack ? ' [E]' : ''), pod.x, pod.y - 28);
     } else if (pod.kind === 'supply') {
+      if (!paintPickup(pod)) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 10, 32, 28);
       ctx.fillStyle = pod.used ? '#3a4a3c' : '#4c6a4e'; ctx.fillRect(pod.x - 16, pod.y - 14, 32, 28);
-      ctx.fillStyle = pod.used ? '#4a5a4c' : '#7dff8a'; ctx.fillRect(pod.x - 3, pod.y - 10, 6, 20); ctx.fillRect(pod.x - 10, pod.y - 3, 20, 6);
+      ctx.fillStyle = pod.used ? '#4a5a4c' : '#7dff8a'; ctx.fillRect(pod.x - 3, pod.y - 10, 6, 20); ctx.fillRect(pod.x - 10, pod.y - 3, 20, 6); }
     }
   }
   // sentries
@@ -230,9 +233,10 @@ function draw(dt) {
   // grenades
   for (const n of G.nades) {
     if (n.hole) continue; // dropped into a bug hole
+    if (!paintNade(n)) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(n.x, n.y, 4, 0, TAU); ctx.fill();
     ctx.fillStyle = n.fuse < 0.5 && Math.sin(G.t * 40) > 0 ? '#ff4' : THROWABLES[n.k || 'frag'].col; ctx.beginPath(); ctx.arc(n.x, n.y - (n.h || 0), 5, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(230,230,210,.5)'; ctx.fillRect(n.x - 1.5, n.y - (n.h || 0) - 6, 3, 2.5); // cap
+    ctx.fillStyle = 'rgba(230,230,210,.5)'; ctx.fillRect(n.x - 1.5, n.y - (n.h || 0) - 6, 3, 2.5); } // cap
   }
 
   // aliens
@@ -328,6 +332,7 @@ function draw(dt) {
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
     const x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
+    if (paintJet(j, x, y)) continue; // painted (07j)
     ctx.save(); ctx.translate(x + 60, y + 90); ctx.rotate(j.ang);
     ctx.fillStyle = 'rgba(0,0,0,.25)'; jetShape(); ctx.restore();
     ctx.save(); ctx.translate(x, y); ctx.rotate(j.ang);
@@ -420,6 +425,7 @@ function drawFootprint(c, x, y, ang, alpha, dashed) {
 }
 
 function drawDeadSoldier(p) { // the fallen soldier lies where they died until the pod comes
+  if (typeof paintDeadSoldier === 'function' && paintDeadSoldier(p)) return;
   const k = Math.min(1, (G.t - p.deadT) / 0.25), ra = p.deadAng, lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra);
   ctx.save(); ctx.translate(p.deadX, p.deadY); ctx.rotate(ra); ctx.scale(1.38 * (1 + 0.15 * k), 1.38 * (1 - 0.15 * k));
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(3, 4, 17, 13, 0, 0, TAU); ctx.fill();
@@ -636,7 +642,7 @@ function drawPlayer(p) {
     ctx.beginPath(); ctx.arc(p.x, p.y - jh * 34, 27, 0, TAU); ctx.stroke();
     ctx.fillStyle = 'rgba(110,200,255,' + (0.05 + 0.06 * f + (hit ? 0.15 : 0)) + ')'; ctx.fill();
   }
-  if (pk && pk.id === 'dog') { // guard dog drone circling
+  if (pk && pk.id === 'dog' && !paintDog(p, pk)) { // guard dog drone circling (painted in 07j)
     const dx = p.x + Math.cos(pk.dogA) * 34, dy = p.y + Math.sin(pk.dogA) * 34 - 10;
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(dx + 3, dy + 16, 7, 4, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#3a4048'; ctx.beginPath(); ctx.arc(dx, dy, 6, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; ctx.stroke();
@@ -671,11 +677,12 @@ function drawBeacon(b) {
   }
   const lt = b.landed ? b.t - b.flight : 0, bounce = b.landed && lt < 0.3 ? Math.sin(lt / 0.3 * Math.PI) * 8 : 0, hy = b.h + bounce;
   if (b.landed) { const pr = (G.t * 1.6) % 1; ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.6 * (1 - pr) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(b.x, b.y, 6 + pr * 22, (6 + pr * 22) * 0.6, 0, 0, TAU); ctx.stroke(); } // signal pulse on the ground
+  if (!paintBeacon(b, hy, rgb)) {
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(b.x + 1, b.y + 1, 5, 3, 0, 0, TAU); ctx.fill();
   { const g = ctx.createLinearGradient(b.x - 3, 0, b.x + 3, 0); g.addColorStop(0, '#5a606a'); g.addColorStop(0.4, '#3a3e46'); g.addColorStop(1, '#181a1e'); ctx.fillStyle = g; }
   ctx.fillRect(b.x - 3, b.y - hy - 9, 6, 9);
   ctx.fillStyle = 'rgb(' + rgb + ')'; ctx.globalAlpha = 0.7; ctx.fillRect(b.x - 3, b.y - hy - 5, 6, 1.2); ctx.globalAlpha = 1; // coloured band
-  ctx.fillStyle = '#6a707a'; ctx.beginPath(); ctx.ellipse(b.x, b.y - hy - 9, 3, 1.4, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#6a707a'; ctx.beginPath(); ctx.ellipse(b.x, b.y - hy - 9, 3, 1.4, 0, 0, TAU); ctx.fill(); }
   if (!b.landed || Math.sin(G.t * (b.timer < 1 ? 30 : 12)) > 0) { ctx.fillStyle = 'rgba(' + rgb + ',.35)'; ctx.beginPath(); ctx.arc(b.x, b.y - hy - 11, 5, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgb(' + rgb + ')'; ctx.beginPath(); ctx.arc(b.x, b.y - hy - 11, 2.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x - 0.6, b.y - hy - 11.6, 0.9, 0, TAU); ctx.fill(); }
 }
 

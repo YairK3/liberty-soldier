@@ -1,0 +1,1 @@
+{"angles":32,"cols":8,"units":{"assessor":{"cell":704,"world":110,"glowCell":352,"frames":1,"legs":{"cell":320,"world":84,"frames":6,"ang":16},"shadow":{"cell":160,"world":160},"wreck":{"cell":576,"world":110,"ang":16}},"prime":{"cell":896,"world":150,"glowCell":448,"frames":1,"legs":"assessor","shadow":{"cell":192,"world":220},"wreck":"assessor"}},"objects":{}}

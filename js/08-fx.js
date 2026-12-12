@@ -169,7 +169,7 @@ function renderLighting(w, sx, sy, vis, dt) {
       gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = vk; gg.drawImage(FX.beam, 4, -200 * AL, 470 * AL, 400 * AL); gg.restore();
       castShadows(gg, w, p.x, p.y, 470 * AL, 1, null, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62), true);
       gg.globalCompositeOperation = 'lighter'; }
-    E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor
+    if (!(typeof SOL2 !== 'undefined' && SOL2.t === G.t)) E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor (the painted soldier has its own visor glow)
     if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12, 26, catRgb(G.menu.ready), 1); // beacon in hand
     const ld = aimPoint(attLaser()); L(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
   }
@@ -185,7 +185,8 @@ function renderLighting(w, sx, sy, vis, dt) {
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
   const PGR = paintGround(w);
-  if (PGR) { for (const cr of w.cracks) if (vis(cr.x, cr.y, cr.r + 200)) for (const q of lavaPatches(cr)) L(q.x, q.y, q.s * 0.9, PGR.b === 'frost' ? '90,190,255' : '255,130,50', 0.42 + 0.08 * Math.sin(t * 1.7 + q.ph)); paintGlow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  if (PGR) { for (const cr of w.cracks) if (vis(cr.x, cr.y, cr.r + 200)) for (const q of lavaPatches(cr)) L(q.x, q.y, q.s * 0.9, PGR.b === 'frost' ? '90,190,255' : '255,130,50', 0.42 + 0.08 * Math.sin(t * 1.7 + q.ph)); paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  paintGlowObjectives(gg, w, vis);
   for (const cr of (PGR ? [] : w.cracks)) {
     if (!vis(cr.x, cr.y, cr.r + 60)) continue;
     const pulse = 0.8 + 0.2 * Math.sin(t * 2 + cr.ph);
@@ -242,7 +243,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (a.d.coda) { if (vis(a.x, a.y, 80)) codaLight(a, L, E); continue; }
     if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40)) continue;
     const hx = a.x + Math.cos(a.ang) * a.r * 1.1, hy = a.y + Math.sin(a.ang) * a.r * 1.1;
-    if (PGR && PB.bugs[a.type] && pimg('bug-' + a.type)) { if (a.type === 'spitter') L(a.x, a.y, 70, '255,170,40', 0.25); if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
+    if (PGR && PB.bugs[a.type] && pBugOk(a.type)) { if (a.type === 'spitter') L(a.x, a.y, 70, '255,170,40', 0.25); if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
     E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', a.stalk && !stalkerSeen(a) ? 0.25 : 0.75); // a cloaked Stalker only shows faint eyes
     if (a.type === 'spitter') { L(a.x, a.y, 70, '255,170,40', 0.35); E(a.x - Math.cos(a.ang) * a.r * 0.8, a.y - Math.sin(a.ang) * a.r * 0.8, 26, '255,178,30', 0.55); }
     if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5);
@@ -442,6 +443,7 @@ function drawBeam(x, y, rgb, a) {
 
 /* drop pods: a dark capsule falling at an angle with a fiery trail; shadow grows and sharpens */
 function podBody(x, y, s) {
+  if (paintPodBody(x, y, s)) return;
   ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(1, Math.sin(POD_TILT))); ctx.scale(s, s);
   ctx.fillStyle = '#1b1e23';
   for (let sd = -1; sd <= 1; sd += 2) { ctx.beginPath(); ctx.moveTo(-12, sd * 5); ctx.lineTo(-22, sd * 12); ctx.lineTo(-7, sd * 6); ctx.closePath(); ctx.fill(); }
@@ -484,6 +486,7 @@ for (let i = 0; i < 24; i++) POD_PROPS.push({ on: false, x: 0, y: 0, rot: 0, kin
 let podPropIdx = 0;
 function addPodProp(x, y, kind) { const pr = POD_PROPS[podPropIdx]; podPropIdx = (podPropIdx + 1) % POD_PROPS.length; pr.on = true; pr.x = x; pr.y = y; pr.kind = kind; pr.rot = Math.random() * TAU; }
 function drawPodProp(pr) {
+  if (paintPodProp(pr)) return;
   ctx.save(); ctx.translate(pr.x, pr.y);
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(3, 4, 18, 15, 0, 0, TAU); ctx.fill();
   if (pr.kind === 'petal') {
