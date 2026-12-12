@@ -1657,6 +1657,7 @@ function glint(x, y, s, a) { // a small additive specular twinkle on metal
 }
 /* uplink: concrete pad with hazard edges, a dish that turns while uploading, console, blinking lights, cables to a generator */
 function drawTerminal(t) {
+  if (paintTerminal(t)) return;
   buildObjArt();
   const x = t.x, y = t.y, P = 38;
   ctx.drawImage(ART.term, x - 50, y - 50, 100, 100);
@@ -1681,6 +1682,7 @@ function drawTerminal(t) {
 }
 /* extraction: hexagonal landing pad with hazard edges, 4 floodlights and a terminal at the edge */
 function drawExtractPad(e, on) {
+  if (paintExtractPad(e, on)) return;
   buildObjArt();
   const R = 96;
   ctx.drawImage(on ? ART.padOn : ART.padOff, e.x - 106, e.y - 106, 212, 212);
@@ -1698,6 +1700,7 @@ function drawExtractPad(e, on) {
 }
 /* the Heron dropship: shadow sweeps in, then the ship with engine glows; the ramp drops when it has landed */
 function drawHeron(s) {
+  if (paintHeron(s)) return;
   const x = s.x, y = s.y, h = s.h, lift = h * 0.35, sc = 1 + h / 1500;
   ctx.globalAlpha = clamp(0.5 - h / 1600, 0.12, 0.5); ctx.fillStyle = '#000';
   ctx.beginPath(); ctx.ellipse(x + h * 0.3, y + h * 0.4 + 6, 85 * sc, 40 * sc, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
@@ -1770,6 +1773,7 @@ function drawTower(t) {
   const pu = 0.6 + 0.4 * Math.sin(G.t * 3 + t.ph);
   const p = G.player;
   if (!t.dead && d2(p.x, p.y, t.x, t.y) < 800 * 800) { ctx.strokeStyle = 'rgba(255,90,40,.25)'; ctx.lineWidth = 2; ctx.setLineDash([14, 12]); ctx.beginPath(); ctx.arc(t.x, t.y, 500, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } // jamming range
+  if (paintTower(t)) return;
   ctx.drawImage(ART.mound, t.x - 50, t.y - 50, 100, 100);
   if (t.dead) { ctx.fillStyle = 'rgba(20,10,4,.7)'; ctx.beginPath(); ctx.arc(t.x, t.y, 22, 0, TAU); ctx.fill(); return; }
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(t.x + 18, t.y + 16, 30, 16, 0.5, 0, TAU); ctx.fill();
@@ -1817,8 +1821,8 @@ function drawSamples(w, vis) {
   }
   const bb = w.blackbox;
   if (bb && !bb.delivered && !bb.carried && vis(bb.x, bb.y, 20)) {
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bb.x - 8, bb.y - 4, 20, 14);
-    ctx.fillStyle = '#16181b'; ctx.fillRect(bb.x - 10, bb.y - 7, 20, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(bb.x - 10, bb.y - 1, 20, 2);
+    if (!paintObj('blackbox', bb.x, bb.y, 28, 22)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bb.x - 8, bb.y - 4, 20, 14);
+    ctx.fillStyle = '#16181b'; ctx.fillRect(bb.x - 10, bb.y - 7, 20, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(bb.x - 10, bb.y - 1, 20, 2); }
     ctx.fillStyle = Math.sin(G.t * 5) > 0 ? '#ff3a2a' : '#5a1410'; ctx.beginPath(); ctx.arc(bb.x + 6, bb.y - 4, 1.8, 0, TAU); ctx.fill();
     ctx.fillStyle = '#ffd23c'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BLACK BOX', bb.x, bb.y - 14);
   }
