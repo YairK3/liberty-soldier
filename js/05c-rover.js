@@ -315,6 +315,7 @@ function drawRovers(vis) { if (G.rovers) for (const c of G.rovers) if (!c.driver
 function drawRover(c) {
   const t = G.t, dep = c.deploy > 0 ? 1 - c.deploy : 1, e = 1 - (1 - dep) * (1 - dep), sc = (0.8 + 0.2 * e) * 1.25, flash = c.hitT > 0 ? c.hitT / 0.12 : 0;
   const wreck = c.hp < c.maxHp * 0.3;
+  if (!paintRover(c)) { // painted art (07j) or the procedural rover
   ctx.save(); ctx.translate(c.x, c.y);
   if (c.driver) { ctx.strokeStyle = 'rgba(255,210,60,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 3, 46, 40, 0, 0, TAU); ctx.stroke(); } // you are here
   ctx.rotate(c.a); ctx.scale(sc, sc); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -375,6 +376,7 @@ function drawRover(c) {
   }
   ctx.restore();
   ctx.restore();
+  }
   if (c.driver) { // laser sight from the gun to the aim point
     const ca = Math.cos(c.gunA), sa = Math.sin(c.gunA), bx = c.x - Math.cos(c.a) * 11 + ca * 33, by = c.y - Math.sin(c.a) * 11 + sa * 33, tp = aimPoint(700);
     const gr = ctx.createLinearGradient(bx, by, tp.x, tp.y); gr.addColorStop(0, 'rgba(255,60,40,.35)'); gr.addColorStop(0.7, 'rgba(255,60,40,.3)'); gr.addColorStop(1, 'rgba(255,60,40,0)');

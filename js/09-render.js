@@ -332,6 +332,7 @@ function draw(dt) {
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
     const x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
+    if (paintJet(j, x, y)) continue; // painted (07j)
     ctx.save(); ctx.translate(x + 60, y + 90); ctx.rotate(j.ang);
     ctx.fillStyle = 'rgba(0,0,0,.25)'; jetShape(); ctx.restore();
     ctx.save(); ctx.translate(x, y); ctx.rotate(j.ang);
@@ -641,7 +642,7 @@ function drawPlayer(p) {
     ctx.beginPath(); ctx.arc(p.x, p.y - jh * 34, 27, 0, TAU); ctx.stroke();
     ctx.fillStyle = 'rgba(110,200,255,' + (0.05 + 0.06 * f + (hit ? 0.15 : 0)) + ')'; ctx.fill();
   }
-  if (pk && pk.id === 'dog') { // guard dog drone circling
+  if (pk && pk.id === 'dog' && !paintDog(p, pk)) { // guard dog drone circling (painted in 07j)
     const dx = p.x + Math.cos(pk.dogA) * 34, dy = p.y + Math.sin(pk.dogA) * 34 - 10;
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(dx + 3, dy + 16, 7, 4, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#3a4048'; ctx.beginPath(); ctx.arc(dx, dy, 6, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; ctx.stroke();
