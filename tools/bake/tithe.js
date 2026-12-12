@@ -42,7 +42,7 @@ function CORE() {
     amber: { c: hex('#3a1a04'), r: 0.1, m: 0.2, e: [2.6, 1.0, 0.18], w: 'glass' },
     core: { c: hex('#4a1a04'), r: 0.15, m: 0.1, e: [3.0, 1.15, 0.22], w: 'glass' },
     hot: { c: hex('#3a0a04'), r: 0.2, m: 0.5, e: [2.6, 0.35, 0.1], w: 'glass' },
-    molten: { c: hex('#5a1a04'), r: 0.3, m: 0.1, e: [3.2, 1.3, 0.3], w: 'glass' },
+    molten: { c: hex('#5a1a04'), r: 0.3, m: 0.1, e: [2.3, 0.62, 0.1], w: 'glass' },
     lens: { c: hex('#101418'), r: 0.04, m: 0.4, w: 'glass' },
   };
   const MN = Object.keys(M);
@@ -361,7 +361,7 @@ function CORE() {
     // roof plating with brass ledger plates
     for (const [x, y, a] of [[-20, -28, 0.4], [26, 18, -0.3], [-30, 18, 2.0]]) P.push(box(x, y, 26.6, 9, 4.2, 0.5, a, 'brass', { det: (u, v) => ledger(u, v, 9, 4.2, (x * 7) | 0, 1.1, 0.22) - cave(x, y) * 10 }));
     // forge pit with grate
-    P.push(cyl(-4, -2, 30, 18, 2.5, 'gun2', { det: (u, v, dd) => (dd > 4 ? -9 : 0) + rivetPts(octP(15.5, 0, 0), 0.8)(u, v), mat: (u, v, dd) => dd > 4 ? (dead ? 'black' : 'molten') : null }));
+    P.push(cyl(-4, -2, 30, 18, 2.5, 'gun2', { det: (u, v, dd) => (dd > 4 ? -2.6 : 0) + rivetPts(octP(15.5, 0, 0), 0.8)(u, v), mat: (u, v, dd) => dd > 4 ? (dead ? 'black' : 'molten') : null }));
     for (let g = -2; g <= 2; g++) P.push(box(-4, -2 + g * 5.2, 29, 14.5, 0.9, 0.4, 0, 'dark'));
     P.push(box(-4, -2, 29.3, 0.9, 14, 0.4, 0, 'dark'));
     // stacks
@@ -557,11 +557,11 @@ function pool() {
 const TL = {
   bailiff: { cell: 384, world: 58, legs: { cell: 192, world: 30, frames: 8, ang: 16 }, shadow: { cell: 128, world: 100 }, wreck: { cell: 320, world: 58, ang: 16 } },
   shear: { cell: 384, world: 58, hot: true, legs: { cell: 192, world: 32, frames: 8, ang: 16 }, shadow: { cell: 128, world: 100 }, wreck: { cell: 320, world: 58, ang: 16 } },
-  assessor: { cell: 544, world: 86, legs: { cell: 288, world: 74, frames: 6, ang: 16 }, shadow: { cell: 160, world: 150 }, wreck: { cell: 448, world: 86, ang: 16 } },
-  prime: { cell: 640, world: 116, legs: 'assessor', shadow: { cell: 192, world: 200 }, wreck: 'assessor' },
+  assessor: { cell: 704, world: 110, legs: { cell: 320, world: 84, frames: 6, ang: 16 }, shadow: { cell: 160, world: 160 }, wreck: { cell: 576, world: 110, ang: 16 } },
+  prime: { cell: 896, world: 150, legs: 'assessor', shadow: { cell: 192, world: 220 }, wreck: 'assessor' },
   levy: { cell: 384, world: 60, legs: { cell: 256, world: 48, frames: 4, ang: 16 }, shadow: { cell: 128, world: 100 }, wreck: { cell: 320, world: 60, ang: 16 } },
   lien: { cell: 288, world: 44, shadow: { cell: 96, world: 50, zk: 0.15 }, wreck: { cell: 256, world: 44, ang: 16 } },
-  ship: { cell: 704, world: 152, ang: 32, shadow: { cell: 160, world: 160, zk: 0.05, ang: 32 } },
+  ship: { cell: 960, world: 152, ang: 32, shadow: { cell: 160, world: 160, zk: 0.05, ang: 32 } },
 };
 window.bake = async (opts = {}) => {
   const parts = (opts.parts || 'bailiff').split(','), q = +(opts.q || 0.88), SS = 2, outs = [], P = pool(), t0 = performance.now(), manifest = { angles: 32, cols: 8, units: {}, objects: {} };
