@@ -7,10 +7,10 @@ const PB = { // atlas layouts (see tools/bake/*.js and the json manifests next t
   bugs: { skitter: [160, 3.4, 1], hunter: [160, 3.4, 1], spitter: [208, 3.4, 1], burrower: [208, 3.4, 0], spewer: [256, 3.4, 1], brute: [288, 3.4, 1], charger: [288, 3.4, 1], titan: [448, 3.4, 1] }, // type: [cell px, world per R, glow]
   bugGlow: { skitter: '130,255,90', hunter: '130,255,90', brute: '130,255,90', charger: '130,255,90', spitter: '210,255,90', spewer: '210,255,90', titan: '255,200,80' },
   sol: { cell: 224, world: 72, muzzle: { rifle: 35, shotgun: 34, smg: 27.5, dmr: 36.5, heavy: 36 }, my: 7.2 },
-  rock: { cell: 384, cols: 4, frac: 0.4 }, nest: { cell: 384, cols: 3, frac: 0.46 },
+  rock: { cell: 768, cols: 4, n: 16, frac: 0.4 }, nest: { cell: 768, cols: 3, frac: 0.46 },
   bugK: 1.3, solK: 1.25, // the soldier too
  // painted bug bodies drawn a bit larger than the baked cell spec, to match the reference proportions
-  peb: { cell: 96, cols: 8, n: 32, world: 24 },
+  peb: { cell: 192, cols: 8, n: 32, world: 24 },
 };
 function pimg(name) { // the loaded image or null (starts the load on first ask)
   let im = PAINT.img[name];
@@ -62,7 +62,7 @@ function paintLava(g, PT, cr, near) { for (const q of lavaPatches(cr)) { if (!ne
 function paintRock(rk) {
   if (!paintOn()) return false;
   const im = pimg('rocks-' + paintBiomeOf(G.world)); if (!im) return false;
-  const R = PB.rock, S = rk.r / R.frac; pCell(ctx, im, R.cell, R.cols, (rk.seed >>> 0) % 12, rk.x, rk.y, S); return true;
+  const R = PB.rock, S = rk.r / R.frac; pCell(ctx, im, R.cell, R.cols, (rk.seed >>> 0) % PB.rock.n, rk.x, rk.y, S); return true;
 }
 /* ---------- nests ---------- */
 function paintHole(h, dead) {
@@ -129,7 +129,7 @@ function paintGlow(gg, w, vis) {
     for (const q of lavaPatches(cr)) { if (!vis(q.x, q.y, q.s / 2)) continue; const c = pTint('lavaglow-' + b + '-' + q.v, b === 'frost' ? '90,200,255' : '255,140,50'); if (!c) continue;
       gg.globalAlpha = 0.75 + 0.2 * Math.sin(t * 1.7 + q.ph); gg.drawImage(c, q.x - q.s / 2, q.y - q.s / 2, q.s, q.s); } }
   gg.globalAlpha = 1;
-  if (b === 'ash' && pimg('rocks-ash')) { const c = pTint('rocksglow-ash', '255,120,40'); if (c) for (const rk of w.rocks) if (vis(rk.x, rk.y, rk.r * 1.3)) pCell(gg, c, PB.rock.cell, PB.rock.cols, (rk.seed >>> 0) % 12, rk.x, rk.y, rk.r / PB.rock.frac); }
+  if (b === 'ash' && pimg('rocks-ash')) { const c = pTint('rocksglow-ash', '255,120,40'); if (c) for (const rk of w.rocks) if (vis(rk.x, rk.y, rk.r * 1.3)) pCell(gg, c, PB.rock.cell, PB.rock.cols, (rk.seed >>> 0) % PB.rock.n, rk.x, rk.y, rk.r / PB.rock.frac); }
   if (pimg('nest-' + b)) { const c = pTint('nestglow', '255,140,40'); if (c) for (const n of w.nests) { if (n.fab || n.spire || !vis(n.x, n.y, 300)) continue; for (const h of n.holes) if (!h.dead) { gg.globalAlpha = 0.7 + 0.3 * Math.sin(t * 2 + h.rot); pCell(gg, c, PB.nest.cell, PB.nest.cols, ((h.rot * 10) | 0) % 3, h.x, h.y, h.r * 1.85 / PB.nest.frac); } }
     const wc = pTint('nestwebglow', '140,255,90'); if (wc && pimg('nestweb-' + b)) for (const n of w.nests) { if (n.fab || n.spire || n.dead || !vis(n.x, n.y, 320)) continue; const S = (n.creepR || 260) * 2.3; gg.globalAlpha = 0.3 + 0.12 * Math.sin(t * 1.3 + n.x); gg.drawImage(wc, n.x - S / 2, n.y - S / 2, S, S); } }
   gg.globalAlpha = 1;
