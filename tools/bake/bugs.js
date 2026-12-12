@@ -47,7 +47,7 @@ function CORE() {
   };
   const HEAD = c3('#3e2210'), HEADL = c3('#6a4020'), BONE = c3('#d8c49a'), HORN = c3('#a8865a'), DK = c3('#1c0e06');
   const GREEN = [0.5, 1.0, 0.22], YEL = [0.85, 1.0, 0.2], AMBER = [1.0, 0.72, 0.22];
-  const charP = P => { const d = c => [c[0] * 0.42 + 0.02, c[1] * 0.36 + 0.015, c[2] * 0.32 + 0.01]; const o = {}; for (const k in P) o[k] = k === 'leg' ? P.leg.map(d) : d(P[k]); return o; };
+  const charP = P => { const d = c => [c[0] * 0.3 + 0.015, c[1] * 0.25 + 0.012, c[2] * 0.22 + 0.01]; const o = {}; for (const k in P) o[k] = k === 'leg' ? P.leg.map(d) : d(P[k]); return o; };
   let DEAD = false; // set while building a corpse
 
   /* ---------------- parts: { x, y, rad, h(bx, by) -> height in R units or -1, m(bx, by, h, o) } ---------------- */
@@ -264,7 +264,7 @@ function CORE() {
     DEAD = true; const P = bodyModel(type); const lp = charP(PAL[LEGPAL[type]]).leg, sp = HIPS[type][0], w = LEGW[type];
     for (let i = 0; i < 6; i++) { const k = (i >> 1) - 1, sd = i & 1 ? 1 : -1, hx = k * 0.3, hy = sd * 0.26, j = hash2(i, type.length, 5) - 0.5;
       const kx = hx + 0.1 + k * 0.25 + j * 0.1, ky = hy + sd * (0.3 + sp * 0.36), fx = kx + 0.12 - k * 0.1 + j * 0.15, fy = ky - sd * (0.16 + sp * 0.12);
-      P.push(tube([[hx, hy], [kx, ky], [fx, fy]], w * 0.6, w * 0.28, lp[1], { base: 0.3, b0: 0.1, b1: 0.35, root: lp[0], tip: lp[2], tipA: 0.5, rings: 4 })); }
+      P.push(tube([[hx, hy], [kx, ky], [fx, fy]], w * 0.85, w * 0.4, lp[1], { base: 0.3, b0: 0.1, b1: 0.35, root: lp[0], tip: lp[2], tipA: 0.5, rings: 4 })); }
     const seed = type.length * 7;
     P.push({ x: -0.2, y: 0, rad: 1.75, h(bx, by) { const r = Math.hypot((bx + 0.2) / 1.25, by / 0.95), n = fb5(bx * 1.6, by * 1.6, seed); if (r > 0.95 + (n - 0.5) * 0.9) return -1; return 0.008 + 0.01 * n; },
       m(bx, by, h, o) { const r = Math.hypot((bx + 0.2) / 1.25, by / 0.95); let c = lerp3(c3('#a8701a'), c3('#3a2408'), sm(0.2, 1.1, r)); c = mul3(c, 0.8 + 0.3 * fb(bx * 6, by * 6, 3));
@@ -327,11 +327,11 @@ function CORE() {
         let R = kind ? 0.42 + 0.22 * Math.pow(vn(a * 2.5 + 10, 0, sd + 1), 3) * 1.6 : 0.78 + (n - 0.5) * 0.55; // splats: spiky lobes
         let d = r0 / R;
         if (kind) { for (let i = 0; i < 9; i++) { const da = hash2(i, v, sd) * TAU, dd = 0.55 + hash2(i, v, sd + 1) * 0.38, dr = 0.025 + hash2(i, v, sd + 2) * 0.05; const q = Math.hypot(bx - Math.cos(da) * dd, by - Math.sin(da) * dd) / dr; if (q < 1 && q < d) d = q; } }
-        if (d >= 1) return -1; s.d = d; const bub = voro(bx * 9, by * 9, sd + 4); s.bub = !kind && bub[2] > 0.8 ? 1 - sm(0.12, 0.3, bub[0]) : 0;
+        if (d >= 1) return -1; s.d = d; const bub = voro(bx * 9, by * 9, sd + 4); s.bub = !kind && bub[2] > 0.93 ? 1 - sm(0.12, 0.3, bub[0]) : 0;
         return (kind ? 0.03 : 0.06) * Math.pow(1 - d * d, 0.5) + 0.03 * s.bub; },
-      m(bx, by, h, o) { const d = s.d; let c = kind ? lerp3(c3('#e09a28'), c3('#6a3a08'), sm(0.3, 1, d)) : lerp3(c3('#f0a828'), c3('#6e3606'), sm(0.45, 1, d));
-        c = lerp3(c, c3('#ffd870'), (1 - d) * 0.35 * fb(bx * 5, by * 5, sd + 7)); c = mul3(c, 0.85 + 0.25 * fb(bx * 12, by * 12, sd + 8));
-        setM(o, c, 1.5, 0.05); o.wr = 0.6; o.wear = 0; o.cav = 0.2; o.a = (kind ? 0.82 : 0.92) * (1 - sm(0.85, 1, d) * 0.4); } }];
+      m(bx, by, h, o) { const d = s.d; let c = kind ? lerp3(c3('#9a6216'), c3('#3a1e04'), sm(0.3, 1, d)) : lerp3(c3('#a8701a'), c3('#3e2004'), sm(0.45, 1, d));
+        c = lerp3(c, c3('#d8a040'), (1 - d) * 0.3 * fb(bx * 5, by * 5, sd + 7)); c = mul3(c, 0.85 + 0.25 * fb(bx * 12, by * 12, sd + 8));
+        setM(o, c, 1.5, 0.05); o.wr = 0.6; o.wear = 0; o.cav = 0.2; o.a = (kind ? 0.75 : 0.8) * (0.7 + 0.3 * sm(0.3, 0.9, d)) * (1 - sm(0.85, 1, d) * 0.4); } }];
   }
 
   /* ---------------- renderer ---------------- */
@@ -390,7 +390,7 @@ function CORE() {
       const ndl = nx * LT[0] + ny * LT[1] + nz * LT[2], wr = WR[i], diff = Math.max(0, (ndl + wr * 0.6) / (1 + wr * 0.6)) * sh;
       const ndh = Math.max(0, nx * HV[0] + ny * HV[1] + nz * HV[2]), rg = Math.max(0.04, RG[i] * (1 - wear * 0.3)), a2 = rg * rg * rg * rg, dd = ndh * ndh * (a2 - 1) + 1;
       const D = a2 / (Math.PI * dd * dd), sp = SP[i], cc = 0.0016, dc = ndh * ndh * (cc - 1) + 1, Dc = cc / (Math.PI * dc * dc);
-      const spec = sp * sh * Math.min(4, D * 0.09 + Dc * 0.0035 * (1 - rg)) * Math.max(0, ndl) * (0.5 + 0.5 * ao);
+      const spec = (job.kind === 'corpse' ? 0.45 : 1) * sp * sh * Math.min(4, D * 0.09 + Dc * 0.0035 * (1 - rg)) * Math.max(0, ndl) * (0.5 + 0.5 * ao);
       const fres = Math.pow(1 - nz, 3), back = Math.max(0, -(nx * LT[0] + ny * LT[1]) / Math.max(1e-4, Math.hypot(nx, ny)));
       const amb = (0.12 + 0.16 * (nz * 0.5 + 0.5)) * ao, bnc = (1 - nz) * 0.12 * ao, key = diff * 1.32;
       const tr = wr * (0.3 + 0.25 * sh) * ao; const rim = fres * (0.18 + 0.25 * back) * sp * ao;

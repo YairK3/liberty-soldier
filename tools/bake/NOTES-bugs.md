@@ -5,5 +5,6 @@ Done:
 - [x] bake script (bugs.js): bodies 32 angles (titan split into bug-titan-0/1, 4x4 each), glow masks, corpses 16 angles, leg segments, shield plate, wings, mounds, bile.
 - [x] full bake committed
 Left:
-- [ ] runtime js/07e-paint-bugs.js: bodies (new layout from bugs.json), painted legs along IK, flyer wings, mound, corpses, bile/lobs, shield plate; update paintBug/paintGlow in 07c
+- [x] runtime js/07e-paint-bugs.js: bodies, painted legs along IK (paintLegs), flyer wings (paintFlyer), mound (paintMound), corpses (paintCorpse), bile (paintPuddle/paintGlob), shield plate (paintShield), glow (paintGlowBugs from 08-fx); 07c paintBug/pSil delegate
+- screenshot harness: /tmp/bugs/shots.mjs (copy of /home/user/shots/shots2.mjs with bug scenes; zoom forced by overriding updateZoom)
 - [ ] screenshots, tests, CLAUDE.md paragraph
