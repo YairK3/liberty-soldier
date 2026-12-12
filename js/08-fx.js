@@ -93,6 +93,8 @@ function fxResize() {
   buildFxSprites();
   FX.light = fxCanvas(VW * FX.lk, VH * FX.lk); FX.lctx = FX.light.getContext('2d');
   FX.glow = fxCanvas(VW * FX.gk, VH * FX.gk); FX.gctx = FX.glow.getContext('2d');
+  FX.grainTile = null;
+  FX.vigPal = null;
   FX.gradePal = null; // rebuilt with the biome's colours on the next lighting pass
   FX.grade = ctx.createLinearGradient(0, 0, VW, VH);
   FX.grade.addColorStop(0, 'rgba(40,110,160,1)'); FX.grade.addColorStop(1, 'rgba(235,120,45,1)');
@@ -380,21 +382,43 @@ function biomeLook(pal) {
     FX.vigPal = pal; FX.vigW = VW; FX.vigH = VH;
     const g = ctx.createRadialGradient(VW / 2, VH * 0.48, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.62);
     g.addColorStop(0, 'rgba(' + L.vig + ',0)'); g.addColorStop(0.55, 'rgba(' + L.vig + ',' + L.vigA * 0.35 + ')'); g.addColorStop(1, 'rgba(' + L.vig + ',' + L.vigA + ')');
-    FX.vig = g;
+    // Cache the exact gradient at output resolution instead of evaluating it per pixel each frame.
+    FX.vig = fxCanvas(cv.width, cv.height);
+    const v = FX.vig.getContext('2d');
+    v.scale(DPR, DPR);
+    v.fillStyle = g;
+    v.fillRect(0, 0, VW, VH);
   }
   return L;
 }
 function postProcess(dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const pal = G.world.pal, L = biomeLook(pal);
-  ctx.fillStyle = FX.vig; ctx.fillRect(0, 0, VW, VH);
+  ctx.drawImage(FX.vig, 0, 0, VW, VH);
   ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.36 * envGradeK(); ctx.fillStyle = FX.grade; ctx.fillRect(0, 0, VW, VH);
   ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.7; ctx.fillStyle = L.lift; ctx.fillRect(0, 0, VW, VH); // lifted, tinted blacks (filmic)
   const p = G.player;
   if (p && !p.dead && p.hp < 35) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = 0.15 + 0.35 * (1 - p.hp / 35); ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, VW, VH); } // low HP: colour drains away
   ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 0.045; ctx.save(); ctx.translate((Math.random() * 128) | 0, (Math.random() * 128) | 0);
-  ctx.fillStyle = FX.grainPat; ctx.fillRect(-128, -128, VW + 128, VH + 128); ctx.restore();
+  // A repeating CanvasPattern can trigger a full-screen software sampling pass.
+  // Expand an integer number of repeats once. Copy aligned pixels at a new phase each frame.
+  if (!FX.grainTile) {
+    const side = Math.round(512 * DPR);
+    FX.grainTile = fxCanvas(side, side);
+    const grain = FX.grainTile.getContext('2d', { alpha: false });
+    grain.scale(side / 512, side / 512);
+    grain.fillStyle = FX.grainPat;
+    grain.fillRect(0, 0, 512, 512);
+  }
+  const tile = FX.grainTile;
+  const x0 = Math.round(((Math.random() * 128) | 0) * DPR) - tile.width;
+  const y0 = Math.round(((Math.random() * 128) | 0) * DPR) - tile.height;
+  ctx.globalAlpha = 0.045;
+  ctx.resetTransform();
+  for (let y = y0; y < cv.height; y += tile.height) {
+    for (let x = x0; x < cv.width; x += tile.width) ctx.drawImage(tile, x, y);
+  }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.globalAlpha = 1;
 }
 

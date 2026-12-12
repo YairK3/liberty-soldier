@@ -17,13 +17,19 @@ const PBL = { skitter: 'tan', hunter: 'red', spitter: 'amb', spewer: 'dark', bru
 const PLK = { brute: 1.35, charger: 1.35, titan: 1.5, spewer: 1.2, burrower: 1.2 }; // painted legs drawn thicker on the heavies (and that much longer past the joints)
 const PBX = { leg: 192, legW: 1.2, wing: 256, wingW: 1.1, wingRoot: [0.3364, 0.0455], shield: 192, shieldW: 3.6, mound: 256, moundW: 3, moundG: 128, bile: 256 };
 const PBC = { im: null, sx: 0, sy: 0, c: 0, key: '' }; // scratch result of pBugCell
-function pBugPreload() { for (const t in PBT) { pBugImg(t, 0); pBugImg(t, 16); if (PBT[t].g) pimg('bugglow-' + t); } }
 function pBugImg(t, i) { return PBT[t].split ? pimg('bug-' + t + '-' + (i < 16 ? 0 : 1)) : pimg('bug-' + t); }
 function pBugOk(t) { const B = PBT[t]; return !!(B && paintOn() && pBugImg(t, 0) && (!B.split || pBugImg(t, 16))); }
-function pBugCell(t, i) { // fills PBC with the body cell for angle index i, or returns false
+function pBugCell(t, i, size) { // fills PBC with the body cell for angle index i, or returns false
   const B = PBT[t]; if (!B) return false; const im = pBugImg(t, i); if (!im) return false;
   const cols = B.split ? 4 : 8, j = B.split ? i % 16 : i;
-  PBC.im = im; PBC.c = B.c; PBC.sx = (j % cols) * B.c; PBC.sy = ((j / cols) | 0) * B.c; PBC.key = 'bug-' + t + (B.split ? (i < 16 ? '-0' : '-1') : '') + ':' + j; return true;
+  const mip = im.mip, cell = mip && mip.width / cols;
+  const useMip = cell >= size * SCALE * DPR * 1.16;
+  PBC.im = useMip ? mip : im;
+  PBC.c = useMip ? cell : B.c;
+  PBC.sx = (j % cols) * PBC.c;
+  PBC.sy = ((j / cols) | 0) * PBC.c;
+  PBC.key = t + ':' + i + ':' + PBC.c;
+  return true;
 }
 function pSilCell(key, im, sx, sy, c) { // white silhouette of one atlas cell, for the hurt flash (cached)
   // A Titan flash alone uses 9 MiB. Keep recent full-resolution masks within 36 MiB of RGBA.
@@ -72,7 +78,10 @@ function paintLegs(a, t, R, tuck) {
     P[o + 4] = fx; P[o + 5] = fy;
   }
   const base = ctx.getTransform();
-  const C = PBX.leg, ang = a.ang, lk = PBX.legW * (PLK[t] || 1);
+  const ang = a.ang, lk = PBX.legW * (PLK[t] || 1);
+  const scale = Math.max(Math.hypot(base.a, base.b), Math.hypot(base.c, base.d));
+  const useMip = im.mip && L2 * lk * scale * 1.15 <= PBX.leg / 2;
+  const sheet = useMip ? im.mip : im, C = useMip ? PBX.leg / 2 : PBX.leg;
   for (let seg = 1; seg >= 0; seg--) for (let i = 0; i < 6; i++) { // tibias first, so the femur's knee sits on top
     const o = i * 6 + seg * 2, x0 = P[o], y0 = P[o + 1], x1 = P[o + 2], y1 = P[o + 3], sa = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0) || 1;
     const ci = pIdx(ang + sa), r = sa - ci / 32 * TAU, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, S = L * lk, n = seg * 32 + ci;
@@ -82,14 +91,16 @@ function paintLegs(a, t, R, tuck) {
       base.c * cos - base.a * sin, base.d * cos - base.b * sin,
       base.e + base.a * mx + base.c * my, base.f + base.b * mx + base.d * my
     );
-    ctx.drawImage(im, (n % 8) * C, ((n / 8) | 0) * C, C, C, -S / 2, -S / 2, S, S);
+    ctx.drawImage(sheet, (n % 8) * C, ((n / 8) | 0) * C, C, C, -S / 2, -S / 2, S, S);
   }
   ctx.setTransform(base);
   return true;
 }
 /* ---------- body (drawAlien's rotated + scaled body frame; called from paintBug in 07c) ---------- */
 function paintBugBody(a, t, R, vs, fl) {
-  const i = pIdx(a.ang); if (!pBugCell(t, i)) return false; const S = PBT[t].w * R * PB.bugK;
+  if (!PBT[t]) return false;
+  const i = pIdx(a.ang), S = PBT[t].w * R * PB.bugK;
+  if (!pBugCell(t, i, S)) return false;
   ctx.save(); ctx.rotate(-i / 32 * TAU); ctx.scale(1 / vs, 1 / vs);
   ctx.drawImage(PBC.im, PBC.sx, PBC.sy, PBC.c, PBC.c, -S / 2, -S / 2, S, S);
   if (fl) { const s = pSilCell(PBC.key, PBC.im, PBC.sx, PBC.sy, PBC.c); ctx.globalAlpha *= fl; ctx.drawImage(s, -S / 2, -S / 2, S, S); }
@@ -108,7 +119,7 @@ function pWing(im, cell, R, side, len, sw, flap, alpha) {
   ctx.drawImage(im, cell * C, 0, C, C, -PBX.wingRoot[0] * W, -PBX.wingRoot[1] * W, W, W); ctx.restore();
 }
 function paintFlyer(a) {
-  if (!paintOn()) return false; const wi = pimg('bugwings'), i = pIdx(a.ang); if (!wi || !pBugCell('flyer', i)) return false;
+  if (!paintOn()) return false; const wi = pimg('bugwings'), i = pIdx(a.ang); if (!wi || !pBugCell('flyer', i, PBT.flyer.w * a.r * PB.bugK * (1 + (a.h || 0) / 260))) return false;
   const ga0 = ctx.globalAlpha, R = a.r, h = a.h || 0, vs = BUG_VS.flyer, dive = a.state === 2;
   const s = (a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1) * (1 + h / 260);
   ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang); ctx.scale(s * vs, s * vs);

@@ -9,25 +9,33 @@
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'soldier', files: () => SOL2.files() });
 const SOL2 = {
   man: null, k: 1.25, tc: new Map(), tcMax: 72,
-  poses: ['rifle', 'heavy', 'shoulder', 'pistol'], wts: ['l', 'm', 'h'],
+  poses: ['rifle', 'heavy', 'shoulder', 'pistol'],
   guns: ['rifle', 'shotgun', 'smg', 'dmr', 'gl', 'arc', 'rail', 'flame', 'beam', 'mg', 'acannon', 'ccannon', 'rocket', 'tube', 'pistol', 'revolver', 'mpistol'],
-  packs: ['jump', 'supplypack', 'shieldpack', 'dog'],
-  files() { const f = []; for (const p of this.poses) for (const w of this.wts) f.push('sol2-' + p + '-' + w, 'sol2-' + p + '-' + w + '-glow');
-    for (const g of this.guns) f.push('gun-' + g); for (const p of this.packs) f.push('pack-' + p); for (let i = 0; i < 5; i++) f.push('cape2-' + i);
-    f.push('sol2-prone', 'sol2-dead'); return f; },
+  files() {
+    const weight = SOL2_WT[armour().wt] || 'm';
+    const files = ['sol2-prone', 'sol2-dead'];
+    for (const pose of this.poses) {
+      const body = 'sol2-' + pose + '-' + weight;
+      files.push(body, body + '-glow');
+      if (armour().col !== '#f2c230') files.push(body + '-trim');
+    }
+    for (const weapon of G.player.weapons) if (weapon) files.push('gun-' + sol2Gun(weapon));
+    for (let i = 0; i < 5; i++) files.push('cape2-' + i);
+    return files;
+  },
 };
 fetch(PAINT.base + 'sol2.json').then(r => r.ok ? r.json() : null).then(m => { if (m && m.atlases) SOL2.man = m; }).catch(() => {});
-function sol2Preload() { // what the soldier needs right away: every body atlas, capes, the current guns
-  for (const p of SOL2.poses) for (const w of SOL2.wts) pimg('sol2-' + p + '-' + w); for (let i = 0; i < 5; i++) pimg('cape2-' + i);
-  pimg('sol2-prone'); pimg('sol2-dead'); const P = G.player; if (P) for (const w of P.weapons) if (w) pimg('gun-' + sol2Gun(w));
-}
 const SOL2_WT = { light: 'l', medium: 'm', heavy: 'h' };
 function sol2A(name) { const m = SOL2.man; return m && m.atlases[name]; }
 /* draw cell i of atlas `name` in the current frame (units = model units, already rotated so only the remainder applies) */
 function sol2Cell(g, name, i, im) {
   const A = sol2A(name); if (!A) return false; im = im || pimg(name); if (!im) return false;
   const c = A.cells[i]; if (!c) return false; const s = A.s;
-  g.drawImage(im, c[0], c[1], c[2], c[3], c[4] / s, c[5] / s, c[2] / s, c[3] / s); return true;
+  const sheet = im.mip && SCALE * DPR * SOL2.k * 1.1 <= s / 2 && !G.player.jumpT ? im.mip : im;
+  const sx = sheet === im ? 1 : sheet.width / im.naturalWidth;
+  const sy = sheet === im ? 1 : sheet.height / im.naturalHeight;
+  g.drawImage(sheet, c[0] * sx, c[1] * sy, c[2] * sx, c[3] * sy, c[4] / s, c[5] / s, c[2] / s, c[3] / s);
+  return true;
 }
 /* one trim cell tinted with the armour colour: neutral shaded paint × colour, alpha = trim coverage. Small LRU of cell canvases. */
 function sol2Trim(name, i, col) {
