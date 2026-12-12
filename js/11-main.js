@@ -66,34 +66,64 @@ cv.addEventListener('wheel', e => {
 }, { passive: false });
 
 /* ---------- auto quality ----------
-   Judges the median of the last 120 frame times, never single frames. Ignores 4 s after a mission
-   starts, after resuming and after the tab comes back, and skips clamped (hitch) frames.
-   Steps: median > 26 ms for 4 s lowers resolution (min 0.5); then median > 30 ms for 6 s turns
-   lighting off (FX.autoLow). If it then runs < 14 ms for 10 s, lighting comes back once per mission.
-   A resolution that proved too slow is never climbed back to (AQ.ceil) until the window is resized. */
-const AQ = { buf: new Float32Array(120), tmp: new Float32Array(120), n: 0, i: 0, grace: 4, med: 0, tick: 0, slow: 0, vslow: 0, fast: 0, retried: false, warned: false, ceil: 1 };
-function aqReset(newMission) { AQ.n = 0; AQ.i = 0; AQ.grace = 4; AQ.slow = AQ.vslow = AQ.fast = 0; if (newMission) AQ.retried = false; }
+   Judge real display intervals, including sustained frames slower than the simulation's
+   50 ms cap. Ignore isolated stalls and leave headroom for explosions and camera motion. */
+const AQ = {
+  buf: new Float32Array(24), n: 0, grace: 0, med: 0, fast: 0,
+  ceil: 1, simpleLegs: false, warned: false, glassOff: false
+};
+function aqReset(newMission) {
+  AQ.n = AQ.fast = 0;
+  AQ.grace = newMission ? 0.45 : 0.25;
+  if (newMission) AQ.ceil = 1;
+}
 document.addEventListener('visibilitychange', () => aqReset(false));
-addEventListener('resize', () => { AQ.ceil = 1; }); // a different window size: let every resolution be tried again
-function autoQuality(rawDt, dt, work) {
-  if (work != null) AQ.work = (AQ.work == null ? work : AQ.work * 0.95 + work * 0.05) ; // ms of CPU work per frame (smoothed)
+addEventListener('resize', () => { AQ.ceil = 1; aqReset(false); });
+
+function autoQuality(rawDt, work) {
   if (G.state !== 'play' || document.hidden) return;
-  if (AQ.grace > 0) { AQ.grace -= dt; return; }
-  if (rawDt >= 0.05) return; // hitch, not a speed problem
-  AQ.buf[AQ.i] = rawDt; AQ.i = (AQ.i + 1) % AQ.buf.length; AQ.n = Math.min(AQ.buf.length, AQ.n + 1);
-  if (AQ.n < 60) return;
-  if (++AQ.tick % 10 === 0) { AQ.tmp.set(AQ.buf); const v = AQ.tmp.subarray(0, AQ.n).sort(); AQ.med = v[AQ.n >> 1]; }
-  const med = AQ.med;
-  AQ.slow = med > 0.026 ? AQ.slow + dt : 0;
-  AQ.vslow = med > 0.030 && QUALITY <= 0.5 ? AQ.vslow + dt : 0;
-  AQ.fast = med < 0.014 || (AQ.work != null && AQ.work < 7 && med < 0.0185) ? AQ.fast + dt : 0; // a 60 Hz screen never reports < 14 ms, so cheap frames count as fast
-  if (AQ.slow > 4 && QUALITY > 0.5) { AQ.ceil = QUALITY - 0.25; QUALITY = Math.max(0.5, QUALITY - 0.25); resize(); aqReset(false); AQ.grace = 1; } // remember: this resolution was too slow
-  else if (AQ.vslow > 6 && fxOn()) {
-    FX.autoLow = true; AQ.vslow = 0;
-    if (!AQ.warned) { AQ.warned = true; msg('Lighting reduced for speed. Esc to change.', '#ffd23c'); }
-  } else if (AQ.fast > 10 && FX.autoLow && !AQ.retried && SAVE.gfx !== 'low') { FX.autoLow = false; AQ.retried = true; AQ.fast = 0; }
-  // never climb back to a resolution that was already too slow (a GPU-bound laptop looked fast at the lower one and flipped back and forth)
-  else if (AQ.fast > 8 && QUALITY < AQ.ceil && !FX.autoLow) { QUALITY = Math.min(AQ.ceil, QUALITY + 0.25); resize(); aqReset(false); AQ.grace = 1; }
+  if (AQ.grace > 0) { AQ.grace -= Math.min(rawDt, 0.1); return; }
+  AQ.buf[AQ.n++] = rawDt;
+  // Respond to a severe slowdown before a whole second of slow frames has gone by.
+  if (AQ.n === 8 && AQ.buf.every((v, i) => i >= 8 || v > 0.05)) {
+    AQ.med = AQ.buf.subarray(0, 8).sort()[4];
+  } else if (AQ.n === AQ.buf.length) {
+    AQ.buf.sort();
+    AQ.med = AQ.buf[12];
+  } else return;
+  const count = AQ.n;
+  AQ.n = 0;
+  const slow = AQ.med > 0.034 || AQ.buf[count - 3] > 0.034;
+  const nativeHeight = Math.min(VW, VH) * Math.min(2, window.devicePixelRatio || 1);
+  const floor = Math.min(1, Math.max(0.25, 360 / nativeHeight));
+  if (slow) {
+    AQ.fast = 0;
+    // Simplify tiny moving limbs and lighting before shrinking below 720p.
+    if (QUALITY * nativeHeight <= 720 && !AQ.simpleLegs) {
+      AQ.simpleLegs = true;
+    } else if (QUALITY * nativeHeight <= 720 && fxOn()) {
+      FX.autoLow = true;
+      if (!AQ.warned) {
+        AQ.warned = true;
+        msg('Lighting reduced for speed. Esc to change.', '#ffd23c');
+      }
+    } else if (QUALITY > floor) {
+      const step = Math.floor(QUALITY * Math.sqrt(0.026 / Math.max(0.034, AQ.med)) * 8) / 8;
+      QUALITY = Math.max(floor, step);
+      AQ.ceil = QUALITY;
+      resize();
+    } else return;
+    AQ.grace = 0.2;
+  } else {
+    AQ.fast = AQ.med < 0.019 && AQ.buf[count - 3] < 0.024 && work < 10 ? AQ.fast + count * AQ.med : 0;
+    if (AQ.fast < 8) return;
+    AQ.fast = 0;
+    if (QUALITY < AQ.ceil) {
+      QUALITY = Math.min(AQ.ceil, QUALITY + 0.125);
+      resize();
+    } else if (FX.autoLow && SAVE.gfx !== 'low') FX.autoLow = false;
+    else if (AQ.simpleLegs) AQ.simpleLegs = false;
+  }
 }
 
 /* ---------- loop ---------- */
@@ -154,7 +184,7 @@ function frame(now) {
   // Terrain images invalidate the tile cache as they arrive. Wait for the opaque loader to leave.
   if (paintingWorld) return;
   if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
-  autoQuality(rawDt, dt, performance.now() - fT0);
+  autoQuality(rawDt, performance.now() - fT0);
   { const low = !fxOn() || QUALITY < 1; if (low !== AQ.glassOff) { AQ.glassOff = low; document.body.classList.toggle('fx-low', low); } } // frosted-glass HUD blur off with the lighting or at reduced resolution
 }
 

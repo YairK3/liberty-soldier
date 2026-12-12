@@ -12,6 +12,50 @@ const PB = { // atlas layouts (see tools/bake/*.js and the json manifests next t
  // painted bug bodies drawn a bit larger than the baked cell spec, to match the reference proportions
   peb: { cell: 192, cols: 8, n: 32, world: 24 },
 };
+// Keep a filtered copy for heavily minified sheets. The original stays available for
+// zooms, large variants and browsers without bitmap resizing. One resize at a time.
+const paintMips = { pending: [], busy: false, pixels: 0 };
+function queuePaintMip(name, im) {
+  if (typeof createImageBitmap !== 'function' || paintMips.pixels >= 24 * 1024 * 1024) return;
+  let ratio;
+  const density = BASE_SCALE * DPR * VIEW_ZOOM;
+  if (name.startsWith('bug-')) {
+    const type = name.split('-')[1], layout = PBT[type];
+    if (!layout) return;
+    const size = ALIENS[type].r * layout.w * PB.bugK;
+    const cell = Math.ceil(size * density * 1.22 / 8) * 8;
+    ratio = cell / layout.c;
+  } else if (name.startsWith('buglegs-')) {
+    // Shared by multiple sizes. Large segments use the original.
+    ratio = 0.5;
+  } else if (/^(sol2|cape2|gun|pack)-/.test(name) && !/-(glow|trim)$/.test(name)) {
+    ratio = 0.5;
+    if (density * SOL2.k > 4) return;
+  } else return;
+  if (ratio > 0.75) return;
+  const width = Math.round(im.naturalWidth * ratio), height = Math.round(im.naturalHeight * ratio);
+  if (paintMips.pixels + width * height > 24 * 1024 * 1024) return;
+  paintMips.pixels += width * height;
+  paintMips.pending.push({ im, width, height });
+  if (!paintMips.busy) buildPaintMips();
+}
+async function buildPaintMips() {
+  paintMips.busy = true;
+  while (paintMips.pending.length) {
+    const { im, width, height } = paintMips.pending.shift();
+    try {
+      const bitmap = await createImageBitmap(im, {
+        resizeWidth: width, resizeHeight: height, resizeQuality: 'high'
+      });
+      if (bitmap.width === width && bitmap.height === height) im.mip = bitmap;
+      else bitmap.close();
+    } catch {
+      // Some engines can draw a large image but cannot resize it into a bitmap.
+    }
+    if (!im.mip) paintMips.pixels -= width * height;
+  }
+  paintMips.busy = false;
+}
 function pimg(name) { // the loaded image or null (starts the load on first ask)
   let im = PAINT.img[name];
   if (!im) {
@@ -19,6 +63,7 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
     im.decoding = 'async';
     im.onload = () => {
       im.ok = true;
+      queuePaintMip(name, im);
       if (!GT.w || !/^(ground|pebbles|crater|lava|pool|ice|drift|resin|clumps|bones)-|^(scorch|basalt|ember|tufts)$/.test(name)) return;
       // A biome switch can finish dozens of tile textures across successive frames.
       // Rebuild once after the burst, and only if those tiles are still in use.
@@ -41,19 +86,23 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
   if (b === 'ash') pimg('rocksglow-ash');
   const terrain = window.PAINT_SETS.find(set => set.name === 'terrain');
   if (terrain) for (const name of terrain.files(b)) pimg(name);
-  if (window.pBugPreload) pBugPreload();
-  if (typeof sol2Preload === 'function') sol2Preload(); // the soldier (07f)
-}
-/* every painted file a biome needs (part 1 + the PAINT_SETS registered by 07d-07j), for the boot loading bar */
-function paintSetFiles(b) {
-  const out = new Set();
-  for (const S of (window.PAINT_SETS || [])) { try { for (const n of S.files(b)) out.add(n); } catch (e) { /* a set that can't list yet loads on first use */ } }
-  return [...out];
+  // Mission selection can change faction without changing biome.
+  const faction = G.faction === MACH_ID ? 'tithe' : 'bugs';
+  for (const set of window.PAINT_SETS) {
+    if (set.name === faction || set.name === 'soldier') {
+      for (const name of set.files(b)) pimg(name);
+    }
+  }
+  PAINT.faction = G.faction;
 }
 function paintLoadAll(b, prog, maxMs) { // resolves when every file has loaded or failed (or after maxMs); prog(done, total)
   if (!paintOn()) return Promise.resolve();
   PAINT.biome = b; paintPreload(b);
-  const names = paintSetFiles(b); for (const n of names) pimg(n);
+  for (const set of window.PAINT_SETS) {
+    if (set.name === 'props' || set.name === 'objectives' || set.name === 'vehicles') {
+      for (const name of set.files(b)) pimg(name);
+    }
+  }
   const ims = Object.values(PAINT.img), t0 = performance.now();
   return new Promise(res => { const tick = () => { let d = 0; for (const im of ims) if (im.ok || im.bad) d++; prog && prog(d, ims.length);
     if (d >= ims.length || performance.now() - t0 > (maxMs || 120000)) res(); else setTimeout(tick, 100); }; tick(); });
@@ -72,7 +121,7 @@ function pTint(name, rgb) {
 /* ---------- ground ---------- */
 function paintGround(w) { // the painted ground pattern for this world, or null
   if (!paintOn()) return null;
-  const b = paintBiomeOf(w); if (PAINT.biome !== b) { PAINT.biome = b; paintPreload(b); }
+  const b = paintBiomeOf(w); if (PAINT.biome !== b || PAINT.faction !== G.faction) { PAINT.biome = b; paintPreload(b); }
   const im = pimg('ground-' + b); if (!im) return null;
   if (PAINT.groundFor !== im) { const c = document.createElement('canvas').getContext('2d'); PAINT.groundPat = c.createPattern(im, 'repeat'); PAINT.groundPat.setTransform(new DOMMatrix().scale(512 / im.naturalWidth)); PAINT.groundFor = im; }
   return { b, pat: PAINT.groundPat };
