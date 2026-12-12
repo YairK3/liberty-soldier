@@ -127,15 +127,15 @@ function CORE() {
   }
   function sac(cx, cy, rx, ry, hz, op = {}) { // glossy translucent bile sac with veins (burst and dull on corpses)
     const seed = op.seed || 5, kE = DEAD ? 0 : op.glow ?? 1, gc = op.gc || YEL, dead = DEAD;
-    const col0 = op.col0 || c3('#3c3a0a'), col1 = op.col1 || c3('#a6a42a');
+    const col0 = op.col0 || c3('#181c06'), col1 = op.col1 || c3('#4c5814');
     return ell(cx, cy, rx, ry, hz * (DEAD ? 0.55 : 1), [0, 0, 0], { base: op.base, rot: op.rot, sp: 1.3, rg: 0.08, keep: true,
       bump: (bx, by, lx, ly, q) => 0.012 * hz * (fb(bx * 3, by * 3, seed + 2) - 0.5) - (dead ? 0.05 * hz * sm(0.6, 0.9, fb(bx * 4, by * 4, seed + 8)) : 0),
       mat(bx, by, lx, ly, q, o) {
         const th = Math.sqrt(1 - q), vn1 = Math.abs(fb(bx * 4, by * 4, seed) - 0.5), vein = 1 - sm(0.006, 0.026, vn1), vn2 = 1 - sm(0.004, 0.014, Math.abs(fb(bx * 10 + 3, by * 10, seed + 4) - 0.5));
         let c = lerp3(col0, col1, th); c = lerp3(c, c3('#3a1c08'), Math.max(vein * 0.75, vn2 * 0.4));
         if (dead) c = lerp3(mul3(c, 0.45), c3('#4a3a10'), 0.3);
-        setM(o, c, 1.4, 0.07); o.wr = dead ? 0.1 : 0.7; o.wear = 0; o.cav = 0.5;
-        const e = kE * (0.06 + 0.3 * th * th) * (1 - vein * 0.85) * (0.75 + 0.5 * fb(bx * 2, by * 2, seed + 11)); emit(o, gc, e);
+        setM(o, c, 1.4, 0.07); o.wr = dead ? 0.1 : 0.45; o.wear = 0; o.cav = 0.5;
+        const e = kE * (0.04 + 0.2 * th * th) * (1 - vein * 0.85) * (0.75 + 0.5 * fb(bx * 2, by * 2, seed + 11)); emit(o, gc, e);
       } });
   }
   /* head: dark glossy dome with a ridged brow, faceted eyes, glowing maw, mandibles, palps, optional antennae */
@@ -177,8 +177,8 @@ function CORE() {
   function crescent(cx, rx, ry, hz, ix, irx, iry, col, base) { // charger's pale front shield (outer ellipse minus inner), ridged, chipped
     const s = {}, dead = DEAD;
     return { x: cx, y: 0, rad: Math.max(rx, ry) + 0.02, s,
-      h(bx, by) { const lx = (bx - cx) / rx, ly = by / ry, q = lx * lx + ly * ly; if (q >= 1) return -1; const qi = ((bx - ix) / irx) ** 2 + (by / iry) ** 2; if (qi < 1) return -1;
-        s.q = q; s.qi = qi; const ridge = Math.sin(Math.sqrt(q) * 28) * 0.014 * hz, chip = (fb(bx * 7, by * 7, 44) - 0.5) * 0.03 * hz;
+      h(bx, by) { const lx = (bx - cx) / rx, ly = by / ry, q = lx * lx + ly * ly; if (q >= 1) return -1; const qi = 1.4 + 0 * (((bx - ix) / irx) ** 2 + (by / iry) ** 2);
+        s.q = q; s.qi = qi; const ridge = Math.sin(Math.sqrt(q) * 11) * 0.007 * hz, chip = (fb(bx * 7, by * 7, 44) - 0.5) * 0.03 * hz;
         return base + hz * (dead ? 0.85 : 1) * Math.pow(1 - q, 0.4) * sm(1, 1.35, qi) + (ridge + chip) * sm(1, 1.3, qi); },
       m(bx, by, h, o) { let c = lerp3(col, c3('#6e5232'), sm(0.6, 1, s.q) * 0.5); c = lerp3(c, c3('#4a321c'), (1 - sm(1, 1.12, s.qi)) * 0.65);
         const n = fb(bx * 7, by * 7, 44); c = mul3(c, 0.82 + 0.3 * n); const scr = 1 - sm(0.004, 0.02, Math.abs(fb(bx * 4, by * 14, 45) - 0.5)); c = lerp3(c, c3('#5a4028'), scr * 0.4);
@@ -225,7 +225,7 @@ function CORE() {
         head(P, 1.3, 0.13, 0.22, 0.3, { seed: 35, mandL: 0.26, mandW: 0.3, eyeR: 0.05, eyeY: 0.17, eyeX: 0.1, palps: false });
         for (const s of [-1, 1]) P.push(tube([[0.95, s * 0.36], [1.25, s * 0.52], [1.5, s * 0.3]], 0.12, 0.015, HORN, { b0: 0.35, b1: 0.2, tip: BONE }));
       } else {
-        P.push(crescent(1.0, 0.5, 1.0, 0.7, 0.62, 0.28, 0.6, hm.plate, 0.28));
+        P.push(crescent(0.82, 0.5, 0.92, 0.62, 0.5, 0.28, 0.6, hm.plate, 0.22));
         for (const k of [-0.8, 0.8]) P.push(tube([[1.1, k * 0.9], [1.32, k * 0.98]], 0.065, 0.008, HORN, { b0: 0.5, b1: 0.3, tip: BONE }));
         head(P, 1.36, 0.12, 0.22, 0.3, { seed: 36, mandL: 0.2, mandW: 0.26, eyeR: 0.045, eyeY: 0.15, eyeX: 0.1, palps: false });
         for (const s of [-1, 1]) P.push(tube([[1.18, s * 0.62], [1.44, s * 0.4]], 0.075, 0.012, HORN, { b0: 0.5, b1: 0.3, tip: BONE }));
@@ -233,8 +233,8 @@ function CORE() {
     } else if (type === 'titan') {
       const pl = pal('dark');
       P.push(band(-0.5, 1.05, 0.74, 0.82, 8, pl, { base: 0.08, seed: 18, seam: 0.5, flare: 0.1, spir: 0.8 }));
-      for (const s of [-1, 1]) { P.push(sac(-0.35, s * 0.7, 0.46, 0.24, 0.34, { base: 0.36, rot: s * 0.12, seed: 19, gc: AMBER, col0: c3('#4a2c08'), col1: c3('#d08a22') }));
-        P.push(sac(-1.05, s * 0.5, 0.3, 0.2, 0.3, { base: 0.36, rot: -s * 0.5, seed: 20, gc: AMBER, col0: c3('#4a2c08'), col1: c3('#d08a22') })); }
+      for (const s of [-1, 1]) { P.push(sac(-0.35, s * 0.7, 0.46, 0.24, 0.34, { base: 0.36, rot: s * 0.12, seed: 19, gc: AMBER, col0: c3('#3a2006'), col1: c3('#9a5e16') }));
+        P.push(sac(-1.05, s * 0.5, 0.3, 0.2, 0.3, { base: 0.36, rot: -s * 0.5, seed: 20, gc: AMBER, col0: c3('#3a2006'), col1: c3('#9a5e16') })); }
       for (let k = 0; k < 6; k++) P.push(spike(-1.25 + k * 0.28, 0, 0.09, 0.2, 0.88));
       P.push(band(0.55, 0.4, 0.62, 0.8, 3, pl, { base: 0.1, seed: 21, keel: 0.05 }));
       P.push(band(1.08, 0.36, 0.52, 0.66, 2, pal('helm'), { base: 0.12, seed: 37, keel: 0.08, seam: 0.5 }));
@@ -316,7 +316,7 @@ function CORE() {
         let vein = Math.max(1 - sm(0, 0.1, c) , 1 - sm(0.01, 0.035, Math.abs(c - 0.32 - 0.05 * u)), 1 - sm(0.01, 0.03, Math.abs(c - 0.62 + 0.1 * u)) * 0.8, cell * 0.75, 1 - sm(0, 0.06, 1 - c) * 0.9, 1 - sm(0, 0.08, u) );
         const irid = 0.5 + 0.5 * Math.sin(u * 9 + c * 4);
         let col = lerp3(c3('#d0c4a0'), c3('#9ab8c4'), irid * 0.55); col = lerp3(col, c3('#3a1e0c'), vein * 0.9);
-        setM(o, col, 1.2, 0.1); o.a = mix(0.3, 0.95, vein) * (1 - sm(0.97, 1, u) * 0.3); o.wr = 0.6; o.wear = 0; o.cav = 0; } }];
+        setM(o, col, 1.2, 0.1); o.a = mix(0.16, 0.85, vein) * (1 - sm(0.97, 1, u) * 0.3); o.wr = 0.6; o.wear = 0; o.cav = 0; } }];
   }
   function bileModel(kind, v) { // 0 puddle, 1 splat, 2 glob
     const sd = 200 + v * 13 + kind * 101, s = {};
@@ -430,8 +430,8 @@ const TAU = Math.PI * 2;
 /* body cells: world = span of the cell in R units (runtime draws world * R * 1.3); per = cells per file (titan splits in two) */
 const TYPES = {
   skitter: { cell: 288, world: 3.4 }, hunter: { cell: 240, world: 3.4 }, flyer: { cell: 288, world: 4.0 },
-  spitter: { cell: 384, world: 3.4 }, burrower: { cell: 416, world: 3.4, noglow: 1 }, spewer: { cell: 512, world: 3.4 },
-  brute: { cell: 640, world: 3.4 }, charger: { cell: 672, world: 3.4 }, titan: { cell: 1024, world: 3.4, per: 16, cols: 4 },
+  spitter: { cell: 384, world: 3.4 }, burrower: { cell: 448, world: 3.4, noglow: 1 }, spewer: { cell: 544, world: 3.4 },
+  brute: { cell: 704, world: 3.4 }, charger: { cell: 768, world: 3.4 }, titan: { cell: 1536, world: 3.4, per: 16, cols: 4 },
 };
 const LEGPALS = ['tan', 'red', 'amb', 'dark', 'grub'], LEG = { cell: 192, world: 1.2 }, SHIELD = { cell: 192, world: 3.6 }, MOUND = { cell: 256, world: 3.0 }, BILE = { cell: 256 };
 function sheet(cells, cell, cols, rows) { const cv = canvas(cols * cell, rows * cell), g = cv.getContext('2d');
