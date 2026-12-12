@@ -14,7 +14,7 @@ const PB = { // atlas layouts (see tools/bake/*.js and the json manifests next t
 };
 function pimg(name) { // the loaded image or null (starts the load on first ask)
   let im = PAINT.img[name];
-  if (!im) { im = PAINT.img[name] = new Image(); im.decoding = 'async'; im.onload = () => { im.ok = true; if (name.startsWith('ground-') || name.startsWith('pebbles-') || name.startsWith('crater-') || name.startsWith('lava-') || name === 'scorch') GT.w = null; }; im.onerror = () => { im.bad = true; }; im.src = PAINT.base + name + '.webp?v=' + (window.__VER || 1); }
+  if (!im) { im = PAINT.img[name] = new Image(); im.decoding = 'async'; im.onload = () => { im.ok = true; if (/^(ground|pebbles|crater|lava|pool|ice|drift|resin|clumps|bones)-|^(scorch|basalt|ember|tufts)$/.test(name)) GT.w = null; }; im.onerror = () => { im.bad = true; }; im.src = PAINT.base + name + '.webp?v=' + (window.__VER || 1); }
   return im.ok ? im : null;
 }
 const paintOn = () => !(SAVE && SAVE.gfx === 'painted-off');

@@ -439,6 +439,7 @@ function bakeGroundTile(w, tx, ty) {
       g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = fw * 0.4; g.stroke();
     }
   }
+  if (dc && PT) paintDecoLow(g, PT, w, dc, near); // painted basalt lanes, embers, ice (07d)
   if (PT) for (const cr of w.cracks) paintLava(g, PT, cr, near);
   else for (const cr of w.cracks) { // lava cracks: scorched halo and charred lips (the glow is drawn live)
     if (!near(cr.x, cr.y, cr.r + 20)) continue;
@@ -451,6 +452,7 @@ function bakeGroundTile(w, tx, ty) {
   }
   for (const p of w.pools) { // acid pool basin: wet dark rim, sunken depth, the bright liquid (ripples are live)
     if (!near(p.x, p.y, p.r * 1.6)) continue;
+    if (PT && paintPool(g, PT, p)) continue;
     const pc = pal.pool;
     smoothBlob(g, p.x, p.y, p.r * 1.45, p.edge); g.fillStyle = 'rgba(' + pc[3] + ',.12)'; g.fill();
     smoothBlob(g, p.x, p.y, p.r * 1.15, p.edge); g.fillStyle = 'rgba(16,12,8,.4)'; g.fill();
@@ -509,6 +511,7 @@ function bakeGroundTile(w, tx, ty) {
     }
     if (dc.clumps) for (const c of dc.clumps) if (near(c.x, c.y, c.s * 1.5)) bakeClump(g, c, dc.kind);
   }
+  if (dc && PT) paintDecoHigh(g, PT, w, dc, near); // painted drifts, tufts, resin, clumps (07d)
   for (const b of w.bones) if (near(b.x, b.y, b.len)) drawBones(b, g);
   // contact shadows / ambient occlusion: everything that stands on the ground darkens it, softly, offset away from the light
   const SHX = -LIGHT_X, SHY = -LIGHT_Y; // long sun shadows fall away from the key light (toward the bottom-right)
@@ -654,6 +657,7 @@ function drawGround(w, vis, L, T, R, B) {
     ctx.globalAlpha = (n.dead ? 0.55 : 1) * (paintGround(w) ? 0.55 : 1);
     ctx.drawImage(n.creepCv, n.x - n.creepS / 2, n.y - n.creepS / 2, n.creepS, n.creepS);
     ctx.globalAlpha = 1;
+    if (w.pal.creep) paintCreep(n);
     if (n.dead || !w.pal.creep || n.fab) continue;
     for (const s of n.spores) {
       const x = n.x + s.x + Math.sin(G.t * 0.6 + s.ph) * 8, y = n.y + s.y + Math.cos(G.t * 0.5 + s.ph) * 6, a = G.t * 0.8 + s.ph;
@@ -668,6 +672,7 @@ function drawGround(w, vis, L, T, R, B) {
 }
 
 function drawBones(b, g) { // baked into the ground tiles: a bleached spine with ribs and a skull, shaded with a cast shadow
+  if (paintBones(b, g)) return;
   g.save(); g.translate(b.x, b.y); g.rotate(b.rot);
   const n = Math.floor(b.len / 8), half = b.len / 2;
   const at = i => { const t = i / n, x = -half + t * b.len; return [x, Math.sin(t * Math.PI) * b.bend * b.len * 0.4]; };
@@ -692,6 +697,7 @@ function drawBones(b, g) { // baked into the ground tiles: a bleached spine with
 }
 
 function drawMaw(m) {
+  if (paintMaw(m)) return;
   const R = m.r, s = R / 94 * 128 * 1.35;
   ctx.drawImage(ART.crater, m.x - s, m.y - s, s * 2, s * 2);
   if (!ART.maw) { // flesh ring with depth, baked once (unit radius 50, 3 px/unit)
@@ -741,7 +747,7 @@ function sacSprite() { // a translucent green spore sac: dark membrane, glowing 
 }
 function drawNestSacs(n) { // spore sacs breathe in and out; the glow sits in the glow map (renderLighting) so it blooms
   const sp = sacSprite(), go = ctx.globalCompositeOperation;
-  for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(G.t * 2.4 + q.ph), s = q.s * (0.9 + pu * 0.18); ctx.drawImage(sp, q.x - s * 1.25, q.y - s * 1.25, s * 2.5, s * 2.5); }
+  if (!paintSacs(n)) for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(G.t * 2.4 + q.ph), s = q.s * (0.9 + pu * 0.18); ctx.drawImage(sp, q.x - s * 1.25, q.y - s * 1.25, s * 2.5, s * 2.5); }
   if (fxOn()) return;
   ctx.globalCompositeOperation = 'lighter'; // low graphics has no glow map: a cheap additive halo instead
   for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(G.t * 2.4 + q.ph), s = q.s * 2.6; ctx.globalAlpha = 0.25 + pu * 0.25; ctx.drawImage(lightSprite('150,255,80'), q.x - s, q.y - s, s * 2, s * 2); }
@@ -752,6 +758,7 @@ function drawNest(n) {
   if (n.spire) { drawSpire(n); return; } // a Coda spire (04h-coda)
   paintNestWeb(n);
   for (const s of n.stalks) { // veined bulb on a fleshy stalk, breathing
+    if (paintStalk(n, s)) continue;
     const pu = 0.6 + 0.4 * Math.sin(G.t * 3 + s.ph), sway = Math.sin(G.t * 1.2 + s.ph) * 2, bx = s.x + sway * 1.5, by = s.y - 16, br = 9 + pu * 1.5;
     ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(s.x + 9, s.y + 6, 13, 6, 0.4, 0, TAU); ctx.fill();
     ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(s.x, s.y + 2); ctx.quadraticCurveTo(s.x + sway, s.y - 8, bx, by + 4);

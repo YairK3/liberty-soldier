@@ -398,8 +398,8 @@ const POOL = { hive: { deep: hexC('#6a3a04'), mid: hexC('#b07a10'), hi: hexC('#f
   ash: { deep: hexC('#163c0a'), mid: hexC('#4fae1e'), hi: hexC('#9cf048'), crust: [0.7, 0.78, 0.55], scum: [0.25, 0.32, 0.12] },
   frost: { deep: hexC('#0e3650'), mid: hexC('#3a8ab0'), hi: hexC('#8adcff'), crust: [0.85, 0.92, 0.97], scum: [0.6, 0.72, 0.8] } };
 function bakePool(bio, v) { // acid pool basin: liquid radius 0.28 N, crust lip, wet stain fading out by 0.48 N
-  const N = 768, C = N / 2, P = BIO[bio], K = POOL[bio], sd = 700 + v * 37 + P.seed, Rl = 0.28 * N, ang = makeFbm(3, 4, sd), fb = makeFbm(8, 5, sd + 1), fn = makeFbm(40, 3, sd + 2), crust = makeVor(48, sd + 3, 1), rip = makeFbm(14, 3, sd + 4);
-  const rb = rng(sd), bubs = []; for (let k = 0; k < 14; k++) { const a = rb() * TAU, d = Math.sqrt(rb()) * Rl * 0.8; bubs.push([C + Math.cos(a) * d, C + Math.sin(a) * d, (2 + rb() * 7) * (k < 4 ? 1.6 : 1)]); }
+  const N = 1024, Z = N / 768, C = N / 2, P = BIO[bio], K = POOL[bio], sd = 700 + v * 37, Rl = 0.28 * N, ang = makeFbm(3, 4, sd), fb = makeFbm(8, 5, sd + 1), fn = makeFbm(40, 3, sd + 2), crust = makeVor(48, sd + 3, 1), rip = makeFbm(14, 3, sd + 4);
+  const rb = rng(sd), bubs = []; for (let k = 0; k < 14; k++) { const a = rb() * TAU, d = Math.sqrt(rb()) * Rl * 0.8; bubs.push([C + Math.cos(a) * d, C + Math.sin(a) * d, (2 + rb() * 7) * (k < 4 ? 1.6 : 1) * Z]); }
   return fieldBake(N, N, (F, i, x, y) => {
     const dx = x - C, dy = y - C, a = Math.atan2(dy, dx), u = x / N, vv = y / N, pr = 1 + 0.16 * ang(0.5 + 0.25 * Math.cos(a), 0.5 + 0.25 * Math.sin(a)) + 0.03 * fb(u, vv), rn = Math.hypot(dx, dy) / (Rl * pr);
     let h, col, rough = 0.85, al = 1, g = 0, e = 0;
@@ -408,11 +408,11 @@ function bakePool(bio, v) { // acid pool basin: liquid radius 0.28 N, crust lip,
       h = -6 - 0.25 * rp; col = [0, 1, 2].map(c => mix(mix(K.hi[c], K.mid[c], sm(0.75, 1, 1 - rn) * 0 + dep * 0.6), K.deep[c], dep * dep * 0.85));
       const sc = sm(0.25, 0.5, fn(u * 0.5, vv * 0.5) + 0.3 * sm(0.75, 1, rn)) * sm(0.55, 1, rn); col = col.map((q, c) => mix(q, K.scum[c], sc * 0.7)); h += sc * 1.2 * (0.5 + fn(u, vv)); rough = mix(0.04, 0.6, sc);
       for (const [bx, by, br] of bubs) { const d = Math.hypot(x - bx, y - by) / br; if (d < 1) { h += Math.sqrt(1 - d * d) * br * 0.7; col = col.map((q, c) => mix(q, K.hi[c], 0.35)); rough = 0.02; } }
-      g = (0.45 + 0.55 * dep) * (1 - sc * 0.6); e = 0.16 * g;
+      g = (0.45 + 0.55 * dep) * (1 - sc * 0.6); e = 0.04 * g; col = col.map(q => q * 0.72);
     } else if (rn < 1.3) { // mineral crust lip
       const t = (rn - 1) / 0.3, o = crust(u * 48, vv * 48), cell = sm(0.0, 0.12, o.e), lip = Math.exp(-(((t - 0.25) / 0.3) ** 2));
       h = -2 + 5 * lip + 1.6 * cell * lip + 1.2 * fb(u * 3, vv * 3) + 0.3 * (hash2(x | 0, y | 0, sd) - 0.5);
-      const ck = sm(0.9, 0.2, t) * (0.6 + 0.4 * cell); col = [0, 1, 2].map(c => mix(P.base[c] * 0.55, K.crust[c] * (0.75 + 0.25 * hash2(o.id, c, sd)), ck));
+      const ck = sm(0.9, 0.2, t) * (0.6 + 0.4 * cell); col = [0, 1, 2].map(c => mix(P.base[c] * 0.55, K.crust[c] * (0.75 + 0.25 * hash2(o.id, 0, sd)), ck));
       if (t < 0.12) { col = col.map((q, c) => mix(q, K.mid[c] * 0.5, sm(0.12, 0, t))); g = 0.25 * sm(0.12, 0, t); }
       rough = mix(0.7, 0.35, ck); al = 1;
     } else { // wet, stained ground fading into the tile
@@ -422,7 +422,7 @@ function bakePool(bio, v) { // acid pool basin: liquid radius 0.28 N, crust lip,
     }
     F.H[i] = h; F.R[i] = rough; F.AL[i] = al; F.A[i * 3] = col[0]; F.A[i * 3 + 1] = col[1]; F.A[i * 3 + 2] = col[2]; F.G[i] = g;
     if (e) { F.E[i * 3] = K.hi[0] * e; F.E[i * 3 + 1] = K.hi[1] * e; F.E[i * 3 + 2] = K.hi[2] * e; }
-  }, { str: 1.2, amb: 0.5, ao: [[2, 0.3], [8, 0.1], [24, 0.03]], shLen: 40, shSoft: 0.15, shStr: 0.8, spec: 0.55, shine: 70, emis: 1, glow: 1 });
+  }, { str: 1.2, amb: 0.5, ao: [[1, 0.1], [2 * Z, 0.3], [8 * Z, 0.1], [24 * Z, 0.03]], shLen: 40 * Z, shSoft: 0.15, shStr: 0.8, spec: 0.55, shine: 70, emis: 1, glow: 1 });
 }
 function bakeIce(v) { // frost ice sheet: radius 0.42 N
   const N = 1024, C = N / 2, sd = 950 + v * 53, ang = makeFbm(3, 4, sd), fb = makeFbm(6, 5, sd + 1), crk = makeVor(9, sd + 2, 0.9), crk2 = makeVor(26, sd + 3, 0.9), fn = makeFbm(30, 3, sd + 4), mot = makeFbm(12, 4, sd + 5), Rl = 0.4 * N;
@@ -441,7 +441,7 @@ function bakeIce(v) { // frost ice sheet: radius 0.42 N
     col = col.map((q, c) => mix(q, [0.86, 0.9, 0.95][c], snow)); rough = mix(rough, 0.6, snow); h += snow * 0.8;
     const rim = sm(0.92, 1.02, rn); // frosted, raised rim where the sheet meets the snow
     col = col.map((q, c) => mix(q, [0.88, 0.92, 0.97][c], rim)); h += rim * (2.5 + fn(u * 2, vv * 2)) - sm(1.02, 1.12, rn) * 3; rough = mix(rough, 0.7, rim);
-    F.AL[i] = sm(1.12, 1.03, rn); F.H[i] = h; F.R[i] = rough; F.A[i * 3] = col[0]; F.A[i * 3 + 1] = col[1]; F.A[i * 3 + 2] = col[2];
+    col = col.map(q => q * 0.84); F.AL[i] = sm(1.12, 1.03, rn); F.H[i] = h; F.R[i] = rough; F.A[i * 3] = col[0]; F.A[i * 3 + 1] = col[1]; F.A[i * 3 + 2] = col[2];
   }, { str: 1.4, amb: 0.55, ao: [[2, 0.2], [8, 0.06]], shLen: 30, shSoft: 0.15, shStr: 0.6, spec: 0.7, shine: 90 });
 }
 function bakeDrift(v) { // snow drift along +x, baked with the light turned by -0.25 rad (drifts lie at about +0.25 rad)
@@ -545,6 +545,100 @@ function bakeBones(v) { // a bleached skeleton (spine + ribs + skull) along +x, 
     F.H[i] = best + 0.6 * fn(u * 2, vv * 2) - (fb(u * 4, vv * 4) > 0.55 ? 1.2 : 0); F.AL[i] = clamp(best * 0.8, 0, 1); F.R[i] = 0.55; F.A[i * 3] = col[0]; F.A[i * 3 + 1] = col[1]; F.A[i * 3 + 2] = col[2];
   }, { str: 0.8, amb: 0.55, ao: [[2, 0.2], [6, 0.08]], shLen: 30, shSoft: 0.15, shStr: 0.5, spec: 0.15, shine: 30 });
 }
+/* ---------- nest decor: sinkhole maw, tentacle strip, spore stalk bulbs + stem, ash creep membrane, ember ---------- */
+function bakeMaw() { // 1024 px = 3.6 maw radii: pushed-up crater rim, wet flesh lips with folds, 14 inward teeth, black throat
+  const N = 1024, C = N / 2, R = N / 3.6, sd = 2101, fb = makeFbm(6, 5, sd), fn = makeFbm(40, 3, sd + 1), ang = makeFbm(3, 4, sd + 2), rays = makeFbm(16, 3, sd + 3), chunk = makeVor(30, sd + 4, 1), NT = 14, ph = 0.13;
+  const res = fieldBake(N, N, (F, i, x, y) => {
+    const dx = x - C, dy = y - C, a = Math.atan2(dy, dx), u = x / N, v = y / N, pr = 1 + 0.06 * ang(0.5 + 0.25 * Math.cos(a), 0.5 + 0.25 * Math.sin(a)), r = Math.hypot(dx, dy) / pr, rn = r / R;
+    if (rn > 1.8) return;
+    let h, col, rough = 0.85, al = 1;
+    if (rn > 1.18) { // crater rim of torn ground
+      const t = (rn - 1.18) / 0.62, ry = Math.max(0, rays(0.5 + 0.3 * Math.cos(a), 0.5 + 0.3 * Math.sin(a)));
+      h = 26 * Math.exp(-(((rn - 1.3) / 0.16) ** 2)) + 14 * ry * sm(1.8, 1.25, rn) + 4 * fb(u * 2, v * 2) + 1.2 * fn(u, v);
+      const o = chunk(u * 30, v * 30), ck = hash2(o.id, 1, sd) < 0.3 * sm(1.75, 1.3, rn) ? sm(0.02, 0.12, o.e) : 0; h += ck * (5 + 6 * hash2(o.id, 2, sd));
+      const k = 0.8 + 0.25 * fb(u * 3, v * 3) + 0.08 * (hash2(x | 0, y | 0, sd) - 0.5); col = [0.44 * k, 0.27 * k, 0.2 * k];
+      col = col.map((q, c) => mix(q, [0.26, 0.08, 0.1][c], sm(1.45, 1.18, rn) * 0.6)); // stained red near the lips
+      if (ck > 0.1) col = col.map(q => q * 0.75);
+      al = sm(1.8, 1.5, rn + 0.1 * fb(u * 2, v * 2)) ; if (rn > 1.45) al = Math.max(al * 0.9, ry * sm(1.8, 1.45, rn));
+    } else if (rn > 0.86) { // flesh lips, radial folds
+      const t = (rn - 0.86) / 0.32, fold = Math.cos(a * 18 + 2.5 * fb(u, v)) * 0.5 + 0.5, fine = Math.cos(a * 61 + 6 * fn(u, v));
+      h = 22 * Math.sin(Math.PI * t) ** 0.7 + 5 * fold * Math.sin(Math.PI * t) + 0.8 * fine + 1.2 * fn(u * 2, v * 2);
+      const m = 0.5 + 0.5 * fb(u * 4, v * 4); col = [mix(0.42, 0.75, m) * (0.8 + 0.25 * fold), mix(0.05, 0.14, m), mix(0.1, 0.22, m)]; rough = 0.25;
+      if (fn(u * 3, v * 3) > 0.35) { col = col.map((q, c) => mix(q, [0.85, 0.42, 0.5][c], 0.35)); rough = 0.12; } // slimy patches
+    } else if (rn > 0.47) { // gum + teeth
+      let tooth = 0; for (let k = 0; k < NT; k++) { const ta = (k / NT) * TAU + ph; let da = a - ta; da = Math.atan2(Math.sin(da), Math.cos(da)); const tt = (rn - 0.47) / 0.42, hw = 0.11 * tt * (0.9 + 0.2 * hash2(k, 3, sd)); const q = Math.abs(da) * rn / (hw + 1e-4); if (q < 1) tooth = Math.max(tooth, (1 - q * q) * (0.4 + 0.6 * tt)); }
+      h = -10 * sm(0.86, 0.47, rn) + 3 * fn(u * 2, v * 2); col = [0.3, 0.03, 0.07]; rough = 0.2;
+      if (tooth > 0) { h += 26 * Math.sqrt(tooth); const yel = sm(0.86, 0.6, rn); col = [mix(0.55, 0.92, tooth) * mix(1, 0.92, yel), mix(0.45, 0.86, tooth) * mix(1, 0.85, yel), mix(0.35, 0.74, tooth) * mix(1, 0.7, yel)]; rough = 0.35; if (hash2(x >> 1, y >> 1, sd + 5) > 0.97) col = col.map(q => q * 0.8); }
+    } else { // throat
+      const t = rn / 0.47; h = -10 - 70 * (1 - t) ** 0.6 + 2 * Math.cos(rn * 60 + 4 * fb(u, v)) * t; const k = t * t; col = [0.28 * k + 0.01, 0.02 * k, 0.04 * k]; rough = mix(0.97, 0.2, sm(0.3, 1, t));
+    }
+    F.H[i] = h; F.R[i] = rough; F.AL[i] = al; F.A[i * 3] = col[0]; F.A[i * 3 + 1] = col[1]; F.A[i * 3 + 2] = col[2];
+  }, { str: 1.2, amb: 0.45, ao: [[1, 0.1], [3, 0.3], [10, 0.1], [30, 0.03]], shLen: 60, shSoft: 0.12, shStr: 0.85, spec: 0.8, shine: 60 });
+  return toCanvas(res.rgba, N, N);
+}
+function bakeTentacle() { // 512 x 192: row 0 = a tapered fleshy tentacle along +x (base left), lit from straight above so it can turn; row 1 = its soft shadow
+  const W = 512, Hh = 96, sd = 2201, fn = makeFbm(30, 3, sd), L0 = GB.L; GB.L = [-0.18, -0.24, 0.95].map((q, _, a) => q / Math.hypot(...a));
+  const hw = x => 34 * Math.pow(1 - x / W, 0.8) + 3;
+  const res = fieldBake(W, Hh, (F, i, x, y) => {
+    const w = hw(x), dy = (y - Hh / 2) / w; if (Math.abs(dy) >= 1 || x > W - 2) return;
+    const z = Math.sqrt(1 - dy * dy), ring = Math.cos(x * 0.5 + 1.5 * fn(x / W, y / Hh)) * 0.5 + 0.5, suck = dy > 0.15 && dy < 0.75 ? Math.max(0, 1 - Math.hypot(((x % 22) - 11) / 6, (dy - 0.45) * w / 6)) : 0;
+    F.H[i] = z * w * 0.8 + ring * 1.5 * z - suck * 4; F.AL[i] = sm(1, 0.85, Math.abs(dy)); F.R[i] = 0.2;
+    const k = 0.8 + 0.2 * ring; let col = [0.72 * k, 0.16 * k, 0.3 * k]; col = col.map((q, c) => mix(q, [0.4, 0.05, 0.12][c], sm(0.3, 1, Math.abs(dy)) * 0.5)); if (suck > 0) col = col.map((q, c) => mix(q, [0.95, 0.65, 0.7][c], suck * 0.7));
+    F.A[i * 3] = col[0]; F.A[i * 3 + 1] = col[1]; F.A[i * 3 + 2] = col[2];
+  }, { str: 0.9, amb: 0.5, ao: [[2, 0.2]], spec: 0.9, shine: 50 });
+  GB.L = L0;
+  const out = canvas(W, Hh * 2), g = out.getContext('2d'); g.putImageData(new ImageData(res.rgba, W, Hh), 0, 0);
+  const M = new Float32Array(W * Hh); for (let i = 0; i < W * Hh; i++) M[i] = res.F.AL[i]; const B = boxBlur(M, W, Hh, 5, false, 2), d = new Uint8ClampedArray(W * Hh * 4);
+  for (let i = 0; i < W * Hh; i++) { d[i * 4] = 8; d[i * 4 + 1] = 4; d[i * 4 + 2] = 4; d[i * 4 + 3] = 255 * clamp(B[i] * 0.55, 0, 1); }
+  g.putImageData(new ImageData(d, W, Hh), 0, Hh); return out;
+}
+function bakeBulbs() { // 768 x 256: live spore bulb, dead bulb, live glow mask (grey); then a 256 x 64 stem strip below (row 2 of a 1024-wide canvas)
+  const CW = 256, C = CW / 2, R0 = 0.42 * CW, out = canvas(CW * 4, CW), og = out.getContext('2d');
+  for (let n = 0; n < 2; n++) {
+    const dead = n === 1, sd = 2301 + n, fb = makeFbm(6, 4, sd), fn = makeFbm(24, 3, sd + 1), vein = makeVor(7, sd + 2, 0.9);
+    const res = fieldBake(CW, CW, (F, i, x, y) => {
+      const dx = x - C, dy = y - C, a = Math.atan2(dy, dx), u = x / CW, v = y / CW, rr = R0 * (1 + (dead ? 0.12 : 0.05) * fb(0.5 + 0.3 * Math.cos(a), 0.5 + 0.3 * Math.sin(a))), rn = Math.hypot(dx, dy) / rr; if (rn > 1.04) return;
+      const z = Math.sqrt(Math.max(0, 1 - rn * rn)), o = vein(u * 7 + 0.2 * fn(u, v), v * 7), ve = 1 - sm(0.01, 0.05, o.e);
+      let h = z * rr * 0.75 + 1.5 * fn(u, v) + ve * 2.5, col, rough = 0.15, e = null, gl = 0;
+      if (!dead) { const core = Math.pow(z, 1.5); col = [mix(0.1, 0.62, core), mix(0.28, 0.95, core), mix(0.04, 0.3, core)]; col = col.map((q, c) => mix(q, [0.1, 0.22, 0.03][c], ve * 0.8)); e = [0.25 * core * (1 - ve), 0.45 * core * (1 - ve), 0.08 * core]; gl = core * (1 - 0.6 * ve); }
+      else { const wr = Math.cos(a * 9 + rn * 14 + 3 * fb(u, v)) * 0.5 + 0.5; h += -3 * wr * z; col = [0.3 + 0.08 * wr, 0.24 + 0.06 * wr, 0.15]; rough = 0.7; }
+      F.H[i] = h; F.AL[i] = sm(1.04, 0.97, rn); F.R[i] = rough; F.A[i * 3] = col[0]; F.A[i * 3 + 1] = col[1]; F.A[i * 3 + 2] = col[2]; if (e) { F.E[i * 3] = e[0]; F.E[i * 3 + 1] = e[1]; F.E[i * 3 + 2] = e[2]; } F.G[i] = gl;
+    }, { str: 1.0, amb: 0.5, ao: [[2, 0.15], [6, 0.05]], spec: dead ? 0.1 : 1.0, shine: 70, emis: 1, glow: 1 });
+    og.putImageData(new ImageData(res.rgba, CW, CW), n * CW, 0);
+    if (!dead) og.drawImage(glowCanvas(res.F.G, CW, CW), 2 * CW, 0);
+  }
+  { // stem: a fleshy sinew along +x, 256 x 64, top-lit
+    const W = 256, Hh = 64, fn = makeFbm(16, 3, 2311), L0 = GB.L; GB.L = [-0.18, -0.24, 0.95].map((q, _, a) => q / Math.hypot(...a));
+    const res = fieldBake(W, Hh, (F, i, x, y) => { const w = 20 - 6 * (x / W), dy = (y - Hh / 2) / w; if (Math.abs(dy) >= 1) return; const z = Math.sqrt(1 - dy * dy), sin = Math.cos(dy * 9 + 2 * fn(x / W, y / Hh)) * 0.5 + 0.5;
+      F.H[i] = z * w * 0.7 + sin * 1.2; F.AL[i] = sm(1, 0.8, Math.abs(dy)); F.R[i] = 0.45; const k = 0.75 + 0.3 * sin; F.A[i * 3] = 0.43 * k; F.A[i * 3 + 1] = 0.35 * k; F.A[i * 3 + 2] = 0.17 * k; }, { str: 0.9, amb: 0.5, ao: [[2, 0.2]], spec: 0.4, shine: 30 });
+    GB.L = L0; og.putImageData(new ImageData(res.rgba, W, Hh), 3 * CW, 0);
+  }
+  return out;
+}
+function bakeCreep() { // tileable 2048 px (= 256 world units): purple living membrane, domed cells, pustules, dark-lined cyan veins; + vein glow mask
+  const N = 2048, sd = 2401, fb = makeFbm(4, 5, sd), fn = makeFbm(64, 3, sd + 1), wa = makeFbm(4, 3, sd + 2), wb = makeFbm(4, 3, sd + 3), cell = makeVor(22, sd + 4, 0.95), vein = makeVor(5, sd + 5, 0.9), vein2 = makeVor(13, sd + 6, 0.9), pus = makeVor(90, sd + 7, 1);
+  const res = fieldBake(N, N, (F, i, x, y) => {
+    const u = x / N, v = y / N, wx = u + 0.05 * wa(u, v), wy = v + 0.05 * wb(u, v);
+    let o = cell(wx * 22, wy * 22); const ce = o.e / 22 * N, cid = o.id; let h = 6 * sm(0, 30, ce) + 2 * fb(u * 2, v * 2) + 0.6 * fn(u, v);
+    const m = hash2(cid, 1, sd); let col = [mix(0.26, 0.42, m), mix(0.12, 0.2, m), mix(0.32, 0.5, m)], rough = 0.3, e = 0, g = 0;
+    const groove = 1 - sm(0, 6, ce); h -= groove * 3; col = col.map((q, c) => q * (1 - groove * 0.55));
+    o = pus(u * 90, v * 90); if (hash2(o.id, 2, sd) < 0.18) { const pd = Math.max(0, 1 - o.f1 / 0.32); if (pd > 0) { h += pd * pd * 6; col = col.map((q, c) => mix(q, [0.72, 0.5, 0.78][c], pd * 0.6)); rough = 0.1; } }
+    o = vein(wx * 5 + 0.08 * fn(u, v), wy * 5); const e1 = o.e / 5 * N, k1 = edgeHash(o.id, o.nid, sd) < 0.8;
+    o = vein2(wx * 13, wy * 13); const e2 = o.e / 13 * N, k2 = edgeHash(o.id, o.nid, sd + 1) < 0.45;
+    const vw1 = k1 ? 1 - sm(4, 9, e1) : 0, vw2 = k2 ? 1 - sm(2, 5, e2) : 0, vw = Math.max(vw1, vw2 * 0.8);
+    if (vw > 0) { h += vw * (k1 && vw1 >= vw2 ? 7 : 4); const core = k1 && vw1 >= vw2 ? 1 - sm(0.5, 3, e1) : 1 - sm(0.3, 1.6, e2); col = col.map((q, c) => mix(q, [0.08, 0.04, 0.1][c], vw * 0.8)); col = col.map((q, c) => mix(q, [0.35, 0.95, 0.9][c], core * 0.85)); e = core * 0.5; g = core; rough = 0.1; }
+    F.H[i] = h; F.R[i] = rough; F.AL[i] = 1; F.A[i * 3] = col[0]; F.A[i * 3 + 1] = col[1]; F.A[i * 3 + 2] = col[2]; F.E[i * 3] = 0.3 * e; F.E[i * 3 + 1] = 0.9 * e; F.E[i * 3 + 2] = 0.85 * e; F.G[i] = g;
+  }, { wrap: true, str: 1.1, amb: 0.5, ao: [[2, 0.25], [8, 0.08], [24, 0.03]], shLen: 30, shSoft: 0.15, shStr: 0.6, spec: 0.35, shine: 45, emis: 1, glow: 1 });
+  return [toCanvas(res.rgba, N, N), glowCanvas(res.F.G, N, N)];
+}
+function bakeEmber() { // 128 px: a charred clinker with glowing cracks (+ glow mask in the right half)
+  const N = 128, C = N / 2, sd = 2501, fb = makeFbm(4, 3, sd), cr = makeVor(5, sd + 1, 0.9);
+  const res = fieldBake(N, N, (F, i, x, y) => { const dx = x - C, dy = y - C, a = Math.atan2(dy, dx), rn = Math.hypot(dx, dy) / (N * 0.3 * (1 + 0.25 * fb(0.5 + 0.3 * Math.cos(a), 0.5 + 0.3 * Math.sin(a)))); if (rn > 1.05) return;
+    const z = Math.sqrt(Math.max(0, 1 - rn * rn)), o = cr(x / N * 5, y / N * 5), c = 1 - sm(0.01, 0.06, o.e), hot = c * sm(1, 0.3, rn);
+    F.H[i] = z * 14 - c * 3; F.AL[i] = sm(1.05, 0.95, rn); F.R[i] = 0.6; F.A[i * 3] = 0.08 + 0.9 * hot; F.A[i * 3 + 1] = 0.06 + 0.35 * hot; F.A[i * 3 + 2] = 0.05 + 0.05 * hot; F.E[i * 3] = 0.9 * hot; F.E[i * 3 + 1] = 0.35 * hot; F.E[i * 3 + 2] = 0.05 * hot; F.G[i] = hot; },
+    { str: 1, amb: 0.45, ao: [[2, 0.2]], spec: 0.2, shine: 30, emis: 1, glow: 1 });
+  const out = canvas(N * 2, N), g = out.getContext('2d'); g.putImageData(new ImageData(res.rgba, N, N), 0, 0); g.drawImage(glowCanvas(res.F.G, N, N), N, 0); return out;
+}
 /* ---------- entry ---------- */
 window.bake = async (opts = {}) => {
   const only = (opts.only || 'tile,pebbles,crater,scorch,lava,manifest').split(','), biomes = (opts.biomes || 'hive,ash,frost').split(','), out = [], t0 = performance.now();
@@ -560,7 +654,7 @@ window.bake = async (opts = {}) => {
   if (only.includes('decor')) { // pools per biome, ice + drifts (frost), basalt (ash), tufts + resin (hive), clumps per biome, bones
     const pv = (name, c, bg) => { if (!opts.prev) return; const p = canvas(c.width, c.height), g = p.getContext('2d'); g.fillStyle = bg || '#6e4129'; g.fillRect(0, 0, p.width, p.height); g.drawImage(c, 0, 0); out.push({ file: `_prev-${name}.png`, url: p.toDataURL('image/png') }); };
     const BGc = { hive: '#7a4228', ash: '#3a3634', frost: '#bcc8d2' };
-    for (const b of biomes) { for (let v = 0; v < 2; v++) { const r = bakePool(b, v), c = toCanvas(r.rgba, 768, 768); out.push({ file: `pool-${b}-${v}.webp`, url: webp(c, q) }); if (b === 'hive') out.push({ file: `poolglow-${v}.webp`, url: webp(glowCanvas(r.F.G, 768, 768), 0.8) }); pv(`pool-${b}-${v}`, c, BGc[b]); } log('pools ' + b);
+    for (const b of biomes) { for (let v = 0; v < 2; v++) { const r = bakePool(b, v), c = toCanvas(r.rgba, 1024, 1024); out.push({ file: `pool-${b}-${v}.webp`, url: webp(c, q) }); if (b === 'hive') out.push({ file: `poolglow-${v}.webp`, url: webp(glowCanvas(r.F.G, 1024, 1024), 0.8) }); pv(`pool-${b}-${v}`, c, BGc[b]); } log('pools ' + b);
       const cl = bakeClumps(b); out.push({ file: `clumps-${b}.webp`, url: webp(cl, 0.9) }); pv('clumps-' + b, cl, BGc[b]); log('clumps ' + b); }
     if (biomes.includes('frost')) { for (let v = 0; v < 3; v++) { const r = bakeIce(v), c = toCanvas(r.rgba, 1024, 1024); out.push({ file: `ice-${v}.webp`, url: webp(c, q) }); pv('ice-' + v, c, BGc.frost); }
       for (let v = 0; v < 3; v++) { const r = bakeDrift(v), c = toCanvas(r.rgba, 1024, 384); out.push({ file: `drift-${v}.webp`, url: webp(c, q) }); pv('drift-' + v, c, BGc.frost); } log('ice + drifts'); }
@@ -568,6 +662,14 @@ window.bake = async (opts = {}) => {
     if (biomes.includes('hive')) { const t = bakeTufts(); out.push({ file: 'tufts.webp', url: webp(t, 0.9) }); pv('tufts', t, BGc.hive);
       for (let v = 0; v < 3; v++) { const c = toCanvas(bakeResin(v), 256, 256); out.push({ file: `resin-${v}.webp`, url: webp(c, 0.9) }); pv('resin-' + v, c, BGc.hive); } log('tufts + resin'); }
     for (let v = 0; v < 2; v++) { const r = bakeBones(v), c = toCanvas(r.rgba, 1024, 512); out.push({ file: `bones-${v}.webp`, url: webp(c, 0.88) }); pv('bones-' + v, c); } log('bones');
+  }
+  if (only.includes('nestdeco')) {
+    const pv = (name, c, bg) => { if (!opts.prev) return; const p = canvas(c.width, c.height), g = p.getContext('2d'); g.fillStyle = bg || '#6e4129'; g.fillRect(0, 0, p.width, p.height); g.drawImage(c, 0, 0); out.push({ file: `_prev-${name}.png`, url: p.toDataURL('image/png') }); };
+    const m = bakeMaw(); out.push({ file: 'maw.webp', url: webp(m, q) }); pv('maw', m); log('maw');
+    const t = bakeTentacle(); out.push({ file: 'mawtent.webp', url: webp(t, 0.9) }); pv('mawtent', t); log('tentacle');
+    const b = bakeBulbs(); out.push({ file: 'bulbs.webp', url: webp(b, 0.9) }); pv('bulbs', b); log('bulbs');
+    const e = bakeEmber(); out.push({ file: 'ember.webp', url: webp(e, 0.9) }); pv('ember', e, '#222');
+    if (biomes.includes('ash')) { const [c, gl] = bakeCreep(); out.push({ file: 'creep.webp', url: webp(c, 0.8) }, { file: 'creepglow.webp', url: webp(gl, 0.8) }); if (opts.prev) { const p = canvas(1024, 1024); p.getContext('2d').drawImage(c, 0, 0); out.push({ file: '_prev-creep.png', url: p.toDataURL('image/png') }); } log('creep'); }
   }
   if (only.includes('scorch')) out.push({ file: 'scorch.webp', url: webp(bakeScorch(), 0.86) });
   if (only.includes('manifest')) out.push({ file: 'ground.json', json: { tile: { size: 4096, world: 512 }, pebbles: { cols: 8, rows: 4, cell: 192, worldPerCell: 24 }, crater: { variants: 3, radiusFrac: 0.4, size: 1024 }, lava: { variants: 3, size: 1536 }, scorch: 512, biomes: ['hive', 'ash', 'frost'] } });
