@@ -56,6 +56,7 @@ function pSilCell(key, im, sx, sy, c) { // white silhouette of one atlas cell, f
 /* ---------- legs: femur/tibia sprites along the same IK as bugLegs (07-art), in the bug's rotated + scaled frame ---------- */
 const PLEG = new Float32Array(36);
 function paintLegs(a, t, R, tuck) {
+  if (AQ.simpleLegs && !tuck) return false; // Use the cached gait frames in drawAlien.
   if (!paintOn() || !PBL[t]) return false; const im = pimg('buglegs-' + PBL[t]); if (!im) return false;
   const LW = BUG_LEGW[t], spread = LW[1] * (tuck ? 0.62 : 1), ph0 = tuck ? 0.6 : a.gait != null ? a.gait * 1.4 : a.leg * 13, L1 = R * spread * 0.45, L2 = R * spread * 0.56, P = PLEG;
   const swing = Math.sin(ph0), rise = Math.cos(ph0);

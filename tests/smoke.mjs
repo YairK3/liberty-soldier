@@ -43,7 +43,7 @@ async function open(save, viewport = { width: 1280, height: 720 }) {
 const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 15000 }); };
 
 try {
-  // Keep the graphics level fixed so the comparison measures rendering, including compositor stalls.
+  // Measure native output first, then let the normal controller adapt to the same swarm.
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
     await page.addInitScript(() => {
@@ -70,17 +70,15 @@ try {
       }
       buildAlienGrid();
       const results = { width: cv.width, height: cv.height, bugs: G.aliens.length, painted: !!pimg('bug-skitter') };
-      const post = postProcess, alien = drawAlien, light = renderLighting, composite = compositeLighting;
-      for (const mode of ['full', 'noPost', 'noLight', 'noBugs', 'repeat']) {
-        postProcess = mode === 'noPost' ? () => {} : post;
-        drawAlien = mode === 'noBugs' ? () => {} : alien;
-        renderLighting = mode === 'noLight' ? () => {} : light;
-        compositeLighting = mode === 'noLight' ? () => {} : composite;
+      for (const mode of ['full', 'repeat', 'adaptive', 'steady']) {
+        const adaptive = mode === 'adaptive' || mode === 'steady';
+        const frames = adaptive ? 180 : 60;
         const intervals = [], work = [];
         let last;
-        for (let i = -12; i < 60; i++) {
+        for (let i = mode === 'adaptive' ? -96 : -12; i < frames; i++) {
           const now = await new Promise(requestAnimationFrame);
           if (i >= 0) intervals.push(now - last);
+          const elapsed = (now - last) / 1000;
           last = now;
           const start = performance.now();
           G.t = 20 + i / 60;
@@ -89,14 +87,25 @@ try {
           for (const a of G.aliens) { a.gait = i / 9 + a.x; a.ang = i * 0.024 + a.y; }
           updateHUD(1 / 60);
           draw(1 / 60);
-          if (i >= 0) work.push(performance.now() - start);
+          const ms = performance.now() - start;
+          if (adaptive && elapsed > 0) {
+            autoQuality(elapsed, ms);
+            document.body.classList.toggle('fx-low', !fxOn() || QUALITY < 1);
+          }
+          if (i >= 0) work.push(ms);
+        }
+        let worst = 0;
+        for (let i = 30; i <= frames; i++) {
+          worst = Math.max(worst, intervals.slice(i - 30, i).reduce((a, b) => a + b));
         }
         intervals.sort((a, b) => a - b);
         work.sort((a, b) => a - b);
         results[mode] = {
-          fps: +(60000 / intervals.reduce((a, b) => a + b)).toFixed(1),
-          p95: +intervals[56].toFixed(1),
-          cpu: +work[29].toFixed(1)
+          slowest30: +(30000 / worst).toFixed(1),
+          fps: +(frames * 1000 / intervals.reduce((a, b) => a + b)).toFixed(1),
+          p95: +intervals[Math.ceil(frames * 0.95) - 1].toFixed(1),
+          cpu: +work[frames / 2 - 1].toFixed(1),
+          width: cv.width, height: cv.height, lighting: fxOn(), simpleLegs: AQ.simpleLegs
         };
       }
       return results;
@@ -162,6 +171,12 @@ try {
     await deploy(page);
     await page.evaluate(() => {
       __g.god();
+      const start = performance.now();
+      window.fightFrames = [];
+      requestAnimationFrame(function sample(now) {
+        if (now - start >= 3000) window.fightFrames.push(now);
+        if (now - start < 20000) requestAnimationFrame(sample);
+      });
       const near = n => { for (let i = 0; i < n; i++) { const t = Math.random() * 6.28, r = 260 + Math.random() * 140, x = G.player.x + Math.cos(t) * r, y = G.player.y + Math.sin(t) * r; if (freeSpot(x, y, 16)) spawnAlien(i % 4 ? 'skitter' : 'hunter', x, y, true, true); } };
       near(10); setInterval(() => { if (G.state === 'play') near(4); }, 4000); // something to fight (forced past the bug cap, which the planet's own bugs already fill)
       setInterval(() => {
@@ -184,6 +199,15 @@ try {
     });
     await sleep(20000);
     const s = await page.evaluate(() => ({ state: G.state, strat: G.stratUsed, shots: G.shots }));
+    console.log('FIGHT_BENCH', await page.evaluate(() => {
+      const times = window.fightFrames;
+      let worst = 0;
+      for (let i = 30; i < times.length; i++) worst = Math.max(worst, times[i] - times[i - 30]);
+      return JSON.stringify({
+        fps: (1000 * (times.length - 1) / (times.at(-1) - times[0])).toFixed(1),
+        slowest30: (30000 / worst).toFixed(1), width: cv.width, height: cv.height, lighting: fxOn()
+      });
+    }));
     check(s.state === 'play', 'still playing after 20 s of fighting');
     check(s.shots > 20, 'the soldier fired (' + s.shots + ' shots)');
     check(s.strat >= 3, 'stratagems were called in (' + s.strat + ')');
