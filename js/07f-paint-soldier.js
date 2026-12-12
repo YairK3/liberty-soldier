@@ -17,6 +17,10 @@ const SOL2 = {
     f.push('sol2-prone', 'sol2-dead'); return f; },
 };
 fetch(PAINT.base + 'sol2.json').then(r => r.ok ? r.json() : null).then(m => { if (m && m.atlases) SOL2.man = m; }).catch(() => {});
+function sol2Preload() { // what the soldier needs right away: every body atlas, capes, the current guns
+  for (const p of SOL2.poses) for (const w of SOL2.wts) pimg('sol2-' + p + '-' + w); for (let i = 0; i < 5; i++) pimg('cape2-' + i);
+  pimg('sol2-prone'); pimg('sol2-dead'); const P = G.player; if (P) for (const w of P.weapons) if (w) pimg('gun-' + sol2Gun(w));
+}
 const SOL2_WT = { light: 'l', medium: 'm', heavy: 'h' };
 function sol2A(name) { const m = SOL2.man; return m && m.atlases[name]; }
 /* draw cell i of atlas `name` in the current frame (units = model units, already rotated so only the remainder applies) */
@@ -53,7 +57,7 @@ function paintSoldier2(p, w, ra) {
   const gid = sol2Gun(w), lie = p.diveT > 0 || p.proneT > 0, pose = sol2Pose(gid), AR = armour(), wt = SOL2_WT[AR.wt] || 'm';
   const body = lie ? 'sol2-prone' : 'sol2-' + pose + '-' + wt, bim = pimg(body), gim = pimg('gun-' + gid);
   if (!bim || !gim || !sol2A(body) || !sol2A('gun-' + gid)) return null;
-  return { v2: 1, i: pIdx(ra), ra, gid, body, bim, gim, lie, col: AR.col, pose };
+  SOL2.t = G.t; return { v2: 1, i: pIdx(ra), ra, gid, body, bim, gim, lie, col: AR.col, pose };
 }
 function paintCape2(p, PS, cp) {
   if (PS.lie) return; // the prone atlas has the cape laid over the legs
@@ -61,7 +65,7 @@ function paintCape2(p, PS, cp) {
   const i0 = pimg('cape2-' + f0), i1 = pimg('cape2-' + f1); if (!i0) return;
   const K = SOL2.k / 1.38, sp = Math.hypot(p.vx, p.vy) / 165, fl = Math.sin(G.t * 9 + p.walk) * 0.02 * (1 + sp * 2), st = 1 + 0.07 * cp.str + fl;
   const rem = (o - (f0 - 2) / 2 - t * 0.5) * 0.25; // the leftover bend between two frames, as a small turn about the shoulders
-  ctx.save(); ctx.rotate(-PS.i / 32 * TAU); ctx.scale(K, K); ctx.translate(-3, 0); ctx.rotate(-rem); ctx.scale(st, 1); ctx.translate(3, 0);
+  ctx.save(); ctx.rotate(-PS.i / 32 * TAU); ctx.scale(K, K); ctx.translate(-3, 0); ctx.rotate(-rem); ctx.scale(st * 0.8, 0.86); ctx.translate(3, 0);
   const ga = ctx.globalAlpha; sol2Cell(ctx, 'cape2-' + f0, PS.i, i0);
   if (t > 0.02 && i1) { ctx.globalAlpha = ga * t; sol2Cell(ctx, 'cape2-' + f1, PS.i, i1); ctx.globalAlpha = ga; }
   ctx.restore();
@@ -113,8 +117,8 @@ function paintDeadSoldier(p) {
 function paintGlowSoldier(gg, p) {
   const PS = paintSoldier2(p, curWeapon(), 0); if (!PS) return false;
   const ra = p.ragT > 0 ? p.ragAng : PS.lie ? p.diveA : p.ang, i = pIdx(ra), K = SOL2.k, jh = p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0;
-  gg.save(); gg.translate(p.x, p.y - jh * 34); gg.rotate(ra - i / 32 * TAU); gg.scale(K, K); gg.globalAlpha = 0.6;
+  gg.save(); gg.translate(p.x, p.y - jh * 34); gg.rotate(ra - i / 32 * TAU); gg.scale(K, K); gg.globalAlpha = 0.3;
   const bg = pimg(PS.body + '-glow'); if (bg && sol2A(PS.body).glow) sol2Cell(gg, PS.body, i, bg);
-  const gn = 'gun-' + PS.gid, gG = pimg(gn + '-glow'); if (gG && sol2A(gn).glow) { if (PS.lie) gg.translate((SOL2.man.proneDx || 4) * Math.cos(i / 32 * TAU), (SOL2.man.proneDx || 4) * Math.sin(i / 32 * TAU)); gg.globalAlpha = 0.5; sol2Cell(gg, gn, i, gG); }
+  const gn = 'gun-' + PS.gid, gG = pimg(gn + '-glow'); if (gG && sol2A(gn).glow) { if (PS.lie) gg.translate((SOL2.man.proneDx || 4) * Math.cos(i / 32 * TAU), (SOL2.man.proneDx || 4) * Math.sin(i / 32 * TAU)); gg.globalAlpha = 0.4; sol2Cell(gg, gn, i, gG); }
   gg.restore(); gg.globalAlpha = 1; return true;
 }

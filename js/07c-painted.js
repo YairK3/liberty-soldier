@@ -6,8 +6,8 @@ const PAINT = { img: {}, base: 'assets/painted/', tint: {}, sil: {}, biome: null
 const PB = { // atlas layouts (see tools/bake/*.js and the json manifests next to the images)
   bugs: { skitter: [160, 3.4, 1], hunter: [160, 3.4, 1], spitter: [208, 3.4, 1], burrower: [208, 3.4, 0], spewer: [256, 3.4, 1], brute: [288, 3.4, 1], charger: [288, 3.4, 1], titan: [448, 3.4, 1] }, // type: [cell px, world per R, glow]
   bugGlow: { skitter: '130,255,90', hunter: '130,255,90', brute: '130,255,90', charger: '130,255,90', spitter: '210,255,90', spewer: '210,255,90', titan: '255,200,80' },
-  sol: { cell: 224, world: 72, muzzle: { rifle: 35, shotgun: 34, smg: 27.5, dmr: 36.5, heavy: 36 }, my: 7.2 },
   rock: { cell: 384, cols: 4, frac: 0.4 }, nest: { cell: 384, cols: 3, frac: 0.46 },
+  sol: { cell: 224, world: 72, muzzle: { rifle: 35, shotgun: 34, smg: 27.5, dmr: 36.5, heavy: 36 }, my: 7.2 },
   bugK: 1.3, solK: 1.25, // the soldier too
  // painted bug bodies drawn a bit larger than the baked cell spec, to match the reference proportions
   peb: { cell: 96, cols: 8, n: 32, world: 24 },
@@ -24,7 +24,7 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
   for (let v = 0; v < 3; v++) { pimg('crater-' + b + '-' + v); pimg('lava-' + b + '-' + v); pimg('lavaglow-' + b + '-' + v); }
   if (b === 'ash') pimg('rocksglow-ash');
   for (const t in PB.bugs) { pimg('bug-' + t); if (PB.bugs[t][2]) pimg('bugglow-' + t); }
-  for (const g in PB.sol.muzzle) pimg('soldier-' + g); pimg('cape'); pimg('soldierglow');
+  if (typeof sol2Preload === 'function') sol2Preload(); // the soldier (07f)
 }
 const pIdx = a => { let i = Math.round(a / TAU * 32) % 32; return i < 0 ? i + 32 : i; };
 const pHash = (x, y) => { let h = (Math.round(x) * 73856093) ^ (Math.round(y) * 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
@@ -90,38 +90,10 @@ function pSil(name, cell, i) { // white silhouette of one cell, for the hurt fla
   g.drawImage(im, (i % 8) * cell, ((i / 8) | 0) * cell, cell, cell, 0, 0, cell, cell); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, cell, cell);
   return PAINT.sil[key] = c;
 }
-/* ---------- soldier (called inside drawPlayer's rotated frame, which is scaled ×1.38) ---------- */
-function paintGunKey(w) { const id = w && w.id; if (id === 'rifle' || id === 'shotgun' || id === 'smg' || id === 'dmr') return id; if (w && w.def && (w.def.side || w.def.oneHand)) return 'smg'; return 'heavy'; }
-function paintSoldier(p, w, ra) {
-  if (!paintOn()) return null; const P2 = typeof paintSoldier2 === 'function' && paintSoldier2(p, w, ra); if (P2) return P2; // part 2 (07f) const gk = paintGunKey(w), im = pimg('soldier-' + gk); if (!im) return null;
-  return { im, gk, i: pIdx(ra), ra };
-}
-function paintCape(p, PS, cp) {
-  if (PS.v2) return paintCape2(p, PS, cp);
-  const im = pimg('cape'); if (!im) return;
-  const f = cp.o < -0.3 ? 1 : cp.o > 0.3 ? 2 : 0, C = PB.sol;
-  ctx.save(); ctx.rotate(-PS.i / 32 * TAU); ctx.scale(PB.solK / 1.38, PB.solK / 1.38);
-  ctx.drawImage(im, (PS.i % 8) * C.cell, (f * 4 + ((PS.i / 8) | 0)) * C.cell, C.cell, C.cell, -C.world / 2, -C.world / 2, C.world, C.world);
-  ctx.restore();
-}
-function paintSoldierBody(p, PS, w, ra, jh) {
-  if (PS.v2) return paintSoldierBody2(p, PS, w, ra, jh);
-  const C = PB.sol, d = w.def, rk = d.rate ? clamp((p.fireT - d.rate + 0.06) / 0.06, 0, 1) : 0, sp = Math.hypot(p.vx, p.vy) / 165;
-  const tilt = p.reloadT > 0 ? -0.22 * Math.sin((1 - p.reloadT / (p.reloadMax || d.reload)) * Math.PI) : 0;
-  ctx.save(); ctx.translate(-rk * (1.2 + (d.recoil || 1) * 0.3), 0); if (tilt) ctx.rotate(tilt);
-  ctx.save(); ctx.rotate(-PS.i / 32 * TAU); ctx.scale(PB.solK / 1.38, PB.solK / 1.38);
-  pCell(ctx, PS.im, C.cell, 8, PS.i, 0, 0, C.world);
-  ctx.restore();
-  if (rk > 0.2 && !d.flame && !d.arc && w.id !== 'rocket') { // muzzle flash at the baked muzzle
-    const mx = C.muzzle[PS.gk] * PB.solK / 1.38, my = C.my * PB.solK / 1.38, fk = rk * (d.mag <= 1 || w.id === 'shotgun' || w.id === 'rail' || w.id === 'dmr' ? 1.5 : 1), go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
-    const f1 = (7 + Math.random() * 6) * fk, f2 = (3 + Math.random() * 2.5) * fk;
-    ctx.fillStyle = 'rgba(255,170,60,' + 0.75 * rk + ')'; ctx.beginPath(); ctx.moveTo(mx, my - 2.2 * fk); ctx.lineTo(mx + f1, my); ctx.lineTo(mx, my + 2.2 * fk); ctx.lineTo(mx + f2 * 0.7, my + f2); ctx.lineTo(mx - 0.5, my); ctx.lineTo(mx + f2 * 0.7, my - f2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,250,215,' + rk + ')'; ctx.beginPath(); ctx.ellipse(mx + f1 * 0.25, my, f1 * 0.3, 1.5 * fk, 0, 0, TAU); ctx.fill();
-    ctx.globalCompositeOperation = go;
-  }
-  if (p.pack && p.pack.id === 'jump' && jh > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; for (const yy of [-6, 6]) { const l = 10 + Math.random() * 7, g2 = ctx.createLinearGradient(-14, 0, -14 - l, 0); g2.addColorStop(0, 'rgba(255,230,160,.9)'); g2.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.ellipse(-14 - l / 2, yy, l / 2, 2.6, 0, 0, TAU); ctx.fill(); } ctx.globalCompositeOperation = go; }
-  ctx.restore();
-}
+/* ---------- soldier: painted by 07f-paint-soldier.js (part 2); these keep the names drawPlayer calls ---------- */
+function paintSoldier(p, w, ra) { return paintOn() && typeof paintSoldier2 === 'function' ? paintSoldier2(p, w, ra) : null; }
+function paintCape(p, PS, cp) { paintCape2(p, PS, cp); }
+function paintSoldierBody(p, PS, w, ra, jh) { paintSoldierBody2(p, PS, w, ra, jh); }
 /* ---------- glow-map contributions (from renderLighting; gg is in world units) ---------- */
 function paintGlow(gg, w, vis) {
   if (!paintOn()) return;
@@ -139,7 +111,6 @@ function paintGlow(gg, w, vis) {
     const c = pTint('bugglow-' + a.type, PB.bugGlow[a.type]); if (!c || !pimg('bug-' + a.type)) continue; const i = pIdx(a.ang), S = B[1] * a.r * PB.bugK;
     gg.save(); gg.translate(a.x, a.y); gg.rotate(a.ang - i / 32 * TAU); gg.globalAlpha = a.stalk ? 0.12 : 0.55; pCell(gg, c, B[0], 8, i, 0, 0, S); gg.restore(); }
   const p = G.player;
-  if (p && !p.dead && p.dropT <= 0 && !p.mech && !p.car && !p.emp && !(typeof paintGlowSoldier === 'function' && paintGlowSoldier(gg, p))) { const PS = paintSoldier(p, curWeapon(), p.ang); const c = PS && pTint('soldierglow', '90,230,255');
-    if (c) { const ra = p.ragT > 0 ? p.ragAng : (p.diveT > 0 || p.proneT > 0) ? p.diveA : p.ang, i = pIdx(ra); gg.save(); gg.translate(p.x, p.y); gg.rotate(ra - i / 32 * TAU); gg.globalAlpha = 0.5; pCell(gg, c, PB.sol.cell, 8, i, 0, 0, PB.sol.world * PB.solK); gg.restore(); } }
+  if (p && !p.dead && p.dropT <= 0 && !p.mech && !p.car && !p.emp && typeof paintGlowSoldier === 'function') paintGlowSoldier(gg, p);
   gg.globalAlpha = 1;
 }
