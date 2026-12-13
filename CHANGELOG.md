@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-13
+- Mounted HMG nests and Anchor Cannons can now turn and fire in any direction.
 - Tune graphics from Settings or Pause, choose a preset or your own mix, and see your frame rate. Changes apply immediately and stay saved in this browser.
 - Adaptive graphics now keep the flashlight and world lighting on during heavy fights and restore detail when performance improves.
 - Darker basalt and slate worlds, recessed glowing fractures, weathered faction armour and a more compact glass HUD.

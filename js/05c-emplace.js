@@ -1,6 +1,6 @@
 /* ===================== emplacements and pings (added 2026-12-10) =====================
-   hmgnest  Holdfast HMG Nest     a heavy machine gun you man with E; 120° arc, overheats, front gun shield, exposed from behind
-   atnest   Anchor AT Cannon      a slow-turning anti-armour cannon you man with E; 90° arc, 14 shells, one loads every 1.5 s
+   hmgnest  Holdfast HMG Nest     a heavy machine gun you man with E; 360° traverse, overheats, front gun shield, exposed from behind
+   atnest   Anchor AT Cannon      a slow-turning anti-armour cannon you man with E; 360° traverse, 14 shells, one loads every 1.5 s
    barrier  Breakwater Wall       a row of armoured panels: blocks bugs, machines and enemy shots until its HP runs out
    Ping (Z): on a bug it tags it (outline through fog and night, minimap, compass, edge marker), on the ground it sets one
    waypoint (compass, minimap, edge marker with distance). Ping the same thing again to clear it; both expire on their own.
@@ -8,9 +8,9 @@
    updateAliens → empPush, updateBullets → empBullet), 04f machBlast → empBlast, 05-callins (pod landing, updateCallins, interact),
    06-mission startMission → empReset, 09-render (drawEmplace ×2, drawPings, zoom), 10-hud (ICON, controls), 11-main (keys). */
 const EMP_DEF = {
-  hmgnest: { name: 'Holdfast HMG', kind: 'gun', hp: 700, life: 150, r: 20, seat: 30, muz: 62, arc: 1.05, turn: 3.2, rate: 0.07, dmg: 55, pen: 3, spread: 0.035, speed: 1300, range: 900,
+  hmgnest: { name: 'Holdfast HMG', kind: 'gun', hp: 700, life: 150, r: 20, seat: 30, muz: 62, turn: 3.2, rate: 0.07, dmg: 55, pen: 3, spread: 0.035, speed: 1300, range: 900,
     heatPer: 1 / 55, cool: 0.4, overCool: 0.42, color: '#ffcf5a', sound: 'hmg' },
-  atnest: { name: 'Anchor Cannon', kind: 'cannon', hp: 900, life: 150, r: 22, seat: 33, muz: 80, arc: 0.78, turn: 1.5, rate: 1.5, ammo: 14, impact: 900, blast: { r: 48, dmg: 220 }, speed: 950, range: 1050,
+  atnest: { name: 'Anchor Cannon', kind: 'cannon', hp: 900, life: 150, r: 22, seat: 33, muz: 80, turn: 1.5, rate: 1.5, ammo: 14, impact: 900, blast: { r: 48, dmg: 220 }, speed: 950, range: 1050,
     color: '#ffb347', sound: 'atgun' },
   barrier: { name: 'Breakwater Wall', kind: 'wall', hp: 1600, life: 90, len: 170, th: 9 },
 };
@@ -57,10 +57,9 @@ function shellStep(e, d, dt, trig) {
   if (trig && e.load <= 0 && e.ammo > 0) { e.ammo--; e.load = d.rate; return true; }
   return false;
 }
-/* the barrel turns toward want at d.turn rad/s, never more than d.arc from the facing it landed with */
+/* the barrel takes the shortest path toward want at up to d.turn rad/s */
 function empAim(e, d, want, dt) {
-  const tgt = e.base + clamp(angDiff(e.base, want), -d.arc, d.arc);
-  e.gun += clamp(angDiff(e.gun, tgt), -d.turn * dt, d.turn * dt);
+  e.gun += clamp(angDiff(e.gun, want), -d.turn * dt, d.turn * dt);
   return e.gun;
 }
 
@@ -368,7 +367,7 @@ function drawGunNest(e) {
   // base: shadow, sandbag crescent toward the facing, plate and legs
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(4, 6, R + 10, R + 6, 0, 0, TAU); ctx.fill();
   ctx.save(); ctx.rotate(e.base);
-  const span = d.arc + 0.35, nb = at ? 9 : 8;
+  const span = at ? 1.13 : 1.4, nb = at ? 9 : 8;
   for (let i = 0; i < nb; i++) {
     const a = -span + (2 * span) * (i + 0.5) / nb, rr = R + 9;
     ctx.save(); ctx.translate(Math.cos(a) * rr, Math.sin(a) * rr); ctx.rotate(a + Math.PI / 2);
@@ -415,11 +414,6 @@ function drawGunNest(e) {
   ctx.textAlign = 'center'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif';
   if (e.near) { ctx.fillStyle = '#c8ffb8'; ctx.fillText((at ? 'CANNON' : 'HMG') + ' [E]', e.x, e.y - R * EMP_VS - 22); }
   if (e.hp < e.maxHp) empBar(e.x, e.y - R * EMP_VS - 16, e.hp / e.maxHp, 34);
-  if (e.man) { // the traverse limits
-    ctx.strokeStyle = 'rgba(125,255,106,.28)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 6]); ctx.beginPath();
-    for (const s of [-1, 1]) { const a = e.base + d.arc * s; ctx.moveTo(e.x + Math.cos(a) * (R + 22), e.y + Math.sin(a) * (R + 22)); ctx.lineTo(e.x + Math.cos(a) * 150, e.y + Math.sin(a) * 150); }
-    ctx.stroke(); ctx.beginPath(); ctx.arc(e.x, e.y, 150, e.base - d.arc, e.base + d.arc); ctx.stroke(); ctx.setLineDash([]);
-  }
 }
 
 /* ---------- screen space (after the lighting, fog and night, so tags show through them) ---------- */
