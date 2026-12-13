@@ -632,7 +632,9 @@ function drawGround(w, vis, L, T, R, B) {
   const ty0 = Math.floor((T - 100) / S), ty1 = Math.floor((B + 100) / S);
   const left = Math.floor((L - 1) / S), right = Math.floor((R + 1) / S);
   const top = Math.floor((T - 1) / S), bottom = Math.floor((B + 1) / S);
-  let budget = GT.map.size === 0 ? Infinity : k > 2.5 ? 2 : 3;
+  // On constrained devices keep cold camera moves within the same one-tile
+  // budget as a density refresh. The initial view is built under the intro.
+  let budget = GT.map.size === 0 ? Infinity : AQ.simpleLegs || QUALITY < 1 ? 1 : k > 2.5 ? 2 : 3;
   const initialBudget = budget;
   GT.frame++;
   for (let ty = top; ty <= bottom; ty++) for (let tx = left; tx <= right; tx++) {

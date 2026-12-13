@@ -70,12 +70,12 @@ cv.addEventListener('wheel', e => {
    50 ms cap. Ignore isolated stalls and leave headroom for explosions and camera motion. */
 const AQ = {
   buf: new Float32Array(24), n: 0, grace: 0, med: 0, fast: 0,
-  ceil: 1, lightDrops: 0, legDrops: 0, simpleLegs: false, warned: false, glassOff: false
+  ceil: 1, lightDropped: false, legsDropped: false, simpleLegs: false, warned: false, glassOff: false
 };
 function aqReset(newMission) {
   AQ.n = AQ.fast = 0;
   AQ.grace = newMission ? 0.45 : 0.25;
-  if (newMission) { AQ.ceil = 1; AQ.lightDrops = AQ.legDrops = 0; }
+  if (newMission) { AQ.ceil = 1; AQ.lightDropped = AQ.legsDropped = false; }
 }
 document.addEventListener('visibilitychange', () => aqReset(false));
 addEventListener('resize', () => { AQ.ceil = 1; aqReset(false); });
@@ -86,7 +86,9 @@ function autoQuality(rawDt, work) {
   AQ.buf[AQ.n++] = rawDt;
   // React within eight frames to sustained overload. A single long frame
   // (e.g. a tab switch) must never lower quality on its own.
-  if (AQ.n === 8) {
+  if (AQ.n === 4) {
+    for (let i = 0; i < 4; i++) if (AQ.buf[i] <= 0.05) return;
+  } else if (AQ.n === 8) {
     let misses = 0;
     for (let i = 0; i < 8; i++) if (AQ.buf[i] > 0.032) misses++;
     if (misses < 6) return;
@@ -108,10 +110,10 @@ function autoQuality(rawDt, work) {
     // Simplify tiny moving limbs and lighting before shrinking below 720p.
     if (QUALITY * nativeHeight <= 720 && !AQ.simpleLegs) {
       AQ.simpleLegs = true;
-      AQ.legDrops++;
+      AQ.legsDropped = true;
     } else if (QUALITY * nativeHeight <= 720 && fxOn()) {
       FX.autoLow = true;
-      AQ.lightDrops++;
+      AQ.lightDropped = true;
       if (!AQ.warned) {
         AQ.warned = true;
         msg('Lighting reduced for speed. Esc to change.', '#ffd23c');
@@ -131,11 +133,10 @@ function autoQuality(rawDt, work) {
       QUALITY = Math.min(AQ.ceil, QUALITY + 0.125);
       resize();
     } else if (FX.autoLow && SAVE.gfx !== 'low') {
-      // Try restoring each effect once. If it fails again, keep it off
-      // until the next mission instead of cycling every eight seconds.
-      if (AQ.lightDrops < 2) FX.autoLow = false;
-    }
-    else if (AQ.simpleLegs && AQ.legDrops < 2) AQ.simpleLegs = false;
+      // Avoid bringing a costly lighting pass back mid-fight after a quiet
+      // stretch. The next mission can probe again, or the player can opt in.
+      if (!AQ.lightDropped) FX.autoLow = false;
+    } else if (AQ.simpleLegs && !AQ.legsDropped) AQ.simpleLegs = false;
   }
 }
 
