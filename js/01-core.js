@@ -17,12 +17,35 @@ function mulberry32(a) {
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
 const SAVE_VER = 2;
-const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null });
+// Graphics share the campaign save, including export/import. Shake and flash live in acc.
+const GRAPHICS_PRESETS = {
+  Auto:   { lighting: 'High', shadows: 'On', particles: 'High', weather: 'Full', scale: 100, cap: 'Unlimited', fps: 'Off', terrain: 'Normal' },
+  Low:    { lighting: 'Off', shadows: 'Off', particles: 'Low', weather: 'Off', scale: 50, cap: '30', fps: 'Off', terrain: 'Near' },
+  Medium: { lighting: 'Low', shadows: 'Off', particles: 'Medium', weather: 'Reduced', scale: 75, cap: '60', fps: 'Off', terrain: 'Normal' },
+  High:   { lighting: 'High', shadows: 'On', particles: 'High', weather: 'Full', scale: 90, cap: '60', fps: 'Off', terrain: 'Normal' },
+  Ultra:  { lighting: 'High', shadows: 'On', particles: 'High', weather: 'Full', scale: 100, cap: 'Unlimited', fps: 'Off', terrain: 'Far' }
+};
+function graphicsPreset(preset) { return { preset, ...GRAPHICS_PRESETS[preset] }; }
+function readGraphics(s) {
+  const g = s.graphics;
+  if (!g) return graphicsPreset(s.gfx === 'low' ? 'Low' : 'Auto');
+  if (typeof g.preset === 'string' && Object.hasOwn(GRAPHICS_PRESETS, g.preset)) return graphicsPreset(g.preset);
+  const out = graphicsPreset('Auto');
+  if (g.preset !== 'Custom') return out;
+  out.preset = 'Custom';
+  for (const key of ['lighting', 'shadows', 'particles', 'weather', 'cap', 'terrain']) {
+    if (Object.values(GRAPHICS_PRESETS).some(p => p[key] === g[key])) out[key] = g[key];
+  }
+  if (g.fps === 'On') out.fps = 'On';
+  if (Number.isInteger(g.scale)) out.scale = clamp(g.scale, 50, 100);
+  return out;
+}
+const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, gfx: 'high', graphics: graphicsPreset('Auto'), difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null });
 /* Turns anything (a damaged, hand-edited, imported or old save) into a save the game can run on: every field the code
    relies on gets the right type and range, unknown fields are dropped. Never throws. */
 function sanitizeSave(s) {
   const def = SAVE_DEFAULTS();
-  if (!s || typeof s !== 'object' || Array.isArray(s)) return def;
+  if (!s || typeof s !== 'object' || Array.isArray(s)) s = {};
   const num = (v, d, lo, hi) => { v = +v; return Number.isFinite(v) ? clamp(v, lo, hi) : d; };
   const int = (v, d, lo, hi) => Math.floor(num(v, d, lo, hi));
   const str = (v, d) => (typeof v === 'string' && v.length < 40 ? v : d);
@@ -32,7 +55,8 @@ function sanitizeSave(s) {
   def.xp = int(s.xp, 0, 0, 1e9); def.prestige = int(s.prestige, 0, 0, 99);
   def.sound = s.sound !== false;
   def.vol = num(s.vol, 1, 0, 1); def.sfxVol = num(s.sfxVol, 1, 0, 1); def.musVol = num(s.musVol, 0.8, 0, 1);
-  def.gfx = s.gfx === 'low' ? 'low' : 'high';
+  def.graphics = readGraphics(s);
+  def.gfx = def.graphics.lighting === 'Off' ? 'low' : 'high';
   def.difficulty = int(s.difficulty, 1, 0, 3);
   def.melee = str(s.melee, 'knife'); def.primary = str(s.primary, 'rifle'); def.booster = str(s.booster, 'vitals');
   def.armour = str(s.armour, 'oathline'); // an unknown or locked id falls back to the Oath Line in armourId()
@@ -58,7 +82,7 @@ function sanitizeSave(s) {
     for (const k in o) if (!(k in def.order) && (typeof o[k] === 'string' || typeof o[k] === 'number' || typeof o[k] === 'boolean') && String(o[k]).length < 60) def.order[k] = o[k]; // keep extra order details
   }
   const ac = s.acc && typeof s.acc === 'object' ? s.acc : {};
-  def.acc = { shake: [0, 0.5, 1].includes(+ac.shake) ? +ac.shake : 1, flash: [0, 0.5, 1].includes(+ac.flash) ? +ac.flash : 1, stop: ac.stop !== false, kick: [0, 0.5, 1].includes(+ac.kick) ? +ac.kick : 1, sticky: ac.sticky === true };
+  def.acc = { shake: num(ac.shake, 1, 0, 1), flash: num(ac.flash, 1, 0, 1), stop: ac.stop !== false, kick: [0, 0.5, 1].includes(+ac.kick) ? +ac.kick : 1, sticky: ac.sticky === true };
   def.mods = Array.isArray(s.mods) ? s.mods.filter(x => typeof x === 'string').slice(0, 8) : [];
   const dl = s.daily && typeof s.daily === 'object' ? s.daily : {};
   for (const k of Object.keys(dl).slice(-60)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && dl[k] && typeof dl[k] === 'object') def.daily[k] = { score: int(dl[k].score, 0, 0, 1e9), win: !!dl[k].win, kills: int(dl[k].kills, 0, 0, 1e9), time: int(dl[k].time, 0, 0, 1e6) };
@@ -74,7 +98,7 @@ const SAVE = (() => {
 })();
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); saveFailed = false; } catch (e) { saveFailed = true; } }
 /* replace the whole save in place (import, reset): the SAVE object itself must stay the same one */
-function replaceSave(s) { const n = sanitizeSave(s); for (const k of Object.keys(SAVE)) delete SAVE[k]; Object.assign(SAVE, n); saveGame(); }
+function replaceSave(s) { const n = sanitizeSave(s); for (const k of Object.keys(SAVE)) delete SAVE[k]; Object.assign(SAVE, n); applyGraphics(); saveGame(); }
 function exportSave() { return JSON.stringify(Object.assign({ game: 'liberty-soldier' }, SAVE), null, 1); }
 
 /* ---------- input ---------- */

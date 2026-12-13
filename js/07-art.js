@@ -701,9 +701,10 @@ function drawGround(w, vis, L, T, R, B) {
   GT.k = k;
   let refresh = null, refreshX, refreshY;
   const S = GT.S, P = GT.P;
-  // Draw only visible tiles. Keep the old 100-unit margin warm one tile at a time.
-  const tx0 = Math.floor((L - 100) / S), tx1 = Math.floor((R + 100) / S);
-  const ty0 = Math.floor((T - 100) / S), ty1 = Math.floor((B + 100) / S);
+  // Draw only visible tiles. Keep the selected margin warm one tile at a time.
+  const margin = GT.margin;
+  const tx0 = Math.floor((L - margin) / S), tx1 = Math.floor((R + margin) / S);
+  const ty0 = Math.floor((T - margin) / S), ty1 = Math.floor((B + margin) / S);
   const left = Math.floor((L - 1) / S), right = Math.floor((R + 1) / S);
   const top = Math.floor((T - 1) / S), bottom = Math.floor((B + 1) / S);
   // On constrained devices keep cold camera moves within the same one-tile

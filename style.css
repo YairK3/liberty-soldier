@@ -978,3 +978,19 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 #hud #objectives .oc { box-shadow: inset 2px 0 var(--oc, #94a3b8); }
 body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc, body.fx-low #hud #compass, body.fx-low #hud #mini { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
+
+/* Shared graphics dialog */
+#graphics { width: min(460px, 90vw); max-height: 92vh; box-sizing: border-box; padding: 18px 24px; background: linear-gradient(140deg,#252c34,#10141a 75%); color: #e8ecf1; border: 1px solid #515b68; border-top: 3px solid var(--y); box-shadow: 0 16px 54px #000b; }
+#graphics::backdrop { background: #05080eb8; }
+#graphics h2 { margin: 0 0 10px; color: var(--y); text-transform: uppercase; letter-spacing: .08em; }
+#graphics label { display: flex; align-items: center; gap: 8px; min-height: 38px; border-top: 1px solid #ffffff12; font-size: 17px; }
+#graphics label span { flex: 1; }
+#graphics label:focus-within { color: var(--y); }
+#graphics select, #graphics input { width: 36%; margin: 0; font: inherit; accent-color: var(--y); }
+#graphics select { padding: 2px 8px; border: 1px solid #59636f; background: #14191f; color: #fff; }
+#graphics input { width: 24%; }
+#graphics output { width: 10%; text-align: right; font-variant-numeric: tabular-nums; }
+#graphics footer { display: flex; justify-content: space-between; margin-top: 14px; gap: 10px; }
+#graphics footer button { font-size: 16px; padding: 9px 14px; }
+#graphics :focus-visible, #graphicsBtn:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
+#fpsCounter { position: fixed; right: 8px; top: 6px; background: #000b; color: #fff; font: bold 12px monospace; padding: 3px 6px; pointer-events: none; z-index: 9999; }
