@@ -90,7 +90,7 @@ try {
           const ms = performance.now() - start;
           if (adaptive && elapsed > 0) {
             autoQuality(elapsed, ms);
-            document.body.classList.toggle('fx-low', !fxOn() || QUALITY < 1);
+            syncGlass();
           }
           if (i >= 0) work.push(ms);
         }
@@ -111,6 +111,15 @@ try {
       return results;
     });
     console.log('RENDER_BENCH', JSON.stringify(metrics));
+    check(metrics.steady.lighting, 'adaptive mode keeps high graphics lighting enabled');
+    const recovered = await page.evaluate(() => {
+      aqReset(false);
+      for (let i = 0; i < 150; i++) autoQuality(0.08, 60);
+      const reduced = fxOn() && AQ.simpleLegs && QUALITY < 1;
+      for (let i = 0; i < 5100; i++) autoQuality(1 / 60, 5);
+      return reduced && fxOn() && !AQ.simpleLegs && QUALITY === 1 && !AQ.glassOff;
+    });
+    check(recovered, 'sustained headroom restores all quality levels within the mission');
     await page.close();
   }
   // Keep the real game loop running long enough for patrols, waves and caches

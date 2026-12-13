@@ -399,6 +399,26 @@ function groundPattern(painted) {
   if (!ART.groundPat) ART.groundPat = ART.makeGround();
   return ART.groundPat;
 }
+// Index static scatter once, preserving paint order in every padded square.
+function scatterTiles(w) {
+  const tiles = new Map(), pad = GT.P + 20;
+  function index(items, kind) {
+    for (const item of items) {
+      for (let y = Math.floor((item.y - pad) / GT.S); y <= Math.floor((item.y + pad) / GT.S); y++) {
+        for (let x = Math.floor((item.x - pad) / GT.S); x <= Math.floor((item.x + pad) / GT.S); x++) {
+          const key = x * 100003 + y;
+          let tile = tiles.get(key);
+          if (!tile) tiles.set(key, tile = { pebbles: [], stones: [] });
+          tile[kind].push(item);
+        }
+      }
+    }
+  }
+  index(w.pebbles, 'pebbles');
+  if (w.deco && w.deco.stones) index(w.deco.stones, 'stones');
+  return tiles;
+}
+const emptyScatter = { pebbles: [], stones: [] };
 function bakeGroundTile(w, tx, ty) {
   const S = GT.S, P = GT.P, k = GT.k, px = Math.ceil((S + P * 2) * k);
   let cv = GT.free.pop();
@@ -529,14 +549,16 @@ function bakeGroundTile(w, tx, ty) {
     smoothBlob(g, p.x, p.y, p.r, p.edge); g.strokeStyle = 'rgba(' + pc[3] + ',.55)'; g.lineWidth = 1.2; g.stroke();
   }
   // pebbles: cast shadow, body, lit cap
-  if (PT) { for (const p of w.pebbles) if (near(p.x, p.y, 20)) paintPebble(g, PT, p.x, p.y, 8 + p.r * 2.6, pHash(p.x, p.y)); if (dc && dc.stones) for (const q of dc.stones) if (near(q.x, q.y, 16)) paintPebble(g, PT, q.x, q.y, 6 + q.s * 3, pHash(q.x, q.y)); } else {
+  if (!w.scatter) w.scatter = scatterTiles(w);
+  const scatter = w.scatter.get(tx * 100003 + ty) || emptyScatter;
+  if (PT) { for (const p of scatter.pebbles) if (near(p.x, p.y, 20)) paintPebble(g, PT, p.x, p.y, 8 + p.r * 2.6, pHash(p.x, p.y)); for (const q of scatter.stones) if (near(q.x, q.y, 16)) paintPebble(g, PT, q.x, q.y, 6 + q.s * 3, pHash(q.x, q.y)); } else {
   g.fillStyle = 'rgba(12,10,8,.35)';
-  for (const p of w.pebbles) { if (!near(p.x, p.y, p.r + 2)) continue; g.beginPath(); g.ellipse(p.x + p.r * 0.35, p.y + p.r * 0.45, p.r, p.r * 0.7, p.rot, 0, TAU); g.fill(); }
+  for (const p of scatter.pebbles) { if (!near(p.x, p.y, p.r + 2)) continue; g.beginPath(); g.ellipse(p.x + p.r * 0.35, p.y + p.r * 0.45, p.r, p.r * 0.7, p.rot, 0, TAU); g.fill(); }
   g.fillStyle = pal.pebble;
-  for (const p of w.pebbles) { if (!near(p.x, p.y, p.r)) continue; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * 0.7, p.rot, 0, TAU); g.fill(); }
+  for (const p of scatter.pebbles) { if (!near(p.x, p.y, p.r)) continue; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * 0.7, p.rot, 0, TAU); g.fill(); }
   g.fillStyle = 'rgba(' + pal.rockLight.join(',') + ',.6)';
-  for (const p of w.pebbles) { if (!near(p.x, p.y, p.r)) continue; g.beginPath(); g.ellipse(p.x - p.r * 0.2, p.y - p.r * 0.25, p.r * 0.55, p.r * 0.35, p.rot, 0, TAU); g.fill(); }
-  if (dc && dc.stones) for (const q of dc.stones) if (near(q.x, q.y, q.s + 2)) bakeChunk(g, q); }
+  for (const p of scatter.pebbles) { if (!near(p.x, p.y, p.r)) continue; g.beginPath(); g.ellipse(p.x - p.r * 0.2, p.y - p.r * 0.25, p.r * 0.55, p.r * 0.35, p.rot, 0, TAU); g.fill(); }
+  for (const q of scatter.stones) if (near(q.x, q.y, q.s + 2)) bakeChunk(g, q); }
   for (const c of w.craters) {
     if (!near(c.x, c.y, c.r * 1.35)) continue;
     if (PT && paintCrater(g, PT, c.x, c.y, c.r * 1.05, c.v | 0, c.sq, 0)) { if (c.rub) for (const q of c.rub) paintPebble(g, PT, q.x, q.y, 8 + q.s * 3, pHash(q.x, q.y)); continue; }
@@ -677,7 +699,7 @@ function drawGround(w, vis, L, T, R, B) {
   // Resolution changes don't invalidate the terrain. Draw each cached tile at its
   // own density and refresh one at a time after the camera's path is covered.
   GT.k = k;
-  let refresh = null;
+  let refresh = null, refreshX, refreshY;
   const S = GT.S, P = GT.P;
   // Draw only visible tiles. Keep the old 100-unit margin warm one tile at a time.
   const tx0 = Math.floor((L - 100) / S), tx1 = Math.floor((R + 100) / S);
@@ -700,7 +722,7 @@ function drawGround(w, vis, L, T, R, B) {
     if (tile) {
       tile.used = GT.frame;
       const density = tile.k;
-      if ((density !== k || tile.stale) && !refresh) refresh = { tile, tx, ty };
+      if ((density !== k || tile.stale) && !refresh) { refresh = tile; refreshX = tx; refreshY = ty; }
       // Half-unit overlap hides seams.
       ctx.drawImage(tile.cv, (P - 0.5) * density, (P - 0.5) * density, (S + 1) * density, (S + 1) * density,
         tx * S - 0.5, ty * S - 0.5, S + 1, S + 1);
@@ -718,7 +740,7 @@ function drawGround(w, vis, L, T, R, B) {
       }
     }
   }
-  let prefetch = budget === initialBudget && Number.isFinite(budget);
+  let prefetch = performance.now() < AQ.deadline && budget === initialBudget && Number.isFinite(budget);
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tx >= left && tx <= right && ty >= top && ty <= bottom) continue;
     const key = tx * 100003 + ty;
@@ -730,7 +752,7 @@ function drawGround(w, vis, L, T, R, B) {
     }
   }
   if (prefetch && refresh) {
-    const { tile, tx, ty } = refresh;
+    const tile = refresh, tx = refreshX, ty = refreshY;
     const old = tile.cv;
     tile.cv = bakeGroundTile(w, tx, ty);
     tile.k = k;
@@ -1596,10 +1618,11 @@ function drawBile(vis) {
     ctx.beginPath(); ctx.arc(l.tx, l.ty, 60 * (1.3 - 0.3 * f), 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   }
 }
-function drawLobs() {
+function drawLobs(vis) {
   for (const l of G.lobs) {
     const f = l.t / l.flight, x = lerp(l.sx, l.tx, f), y = lerp(l.sy, l.ty, f), h = Math.sin(f * Math.PI) * 140;
     const f0 = Math.max(0, f - 0.05), x0 = lerp(l.sx, l.tx, f0), y0 = lerp(l.sy, l.ty, f0) - Math.sin(f0 * Math.PI) * 140; // where it was a moment ago: the trail
+    if (!vis(x, y, 180)) continue;
     const sh = 1 - h / 260;
     ctx.fillStyle = 'rgba(0,0,0,' + 0.35 * sh + ')'; ctx.beginPath(); ctx.ellipse(x, y, 8 * sh, 4.5 * sh, 0, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(255,160,30,.45)'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y - h); ctx.stroke();
@@ -1985,8 +2008,9 @@ function drawSamples(w, vis) {
     ctx.fillStyle = '#ffd23c'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BLACK BOX', bb.x, bb.y - 14);
   }
 }
-function drawBreaches() {
+function drawBreaches(vis) {
   for (const b of G.breachEv) {
+    if (!vis(b.x, b.y, 130)) continue;
     const f = Math.min(1, b.t / 1.5), R = 70 * f, rr = mulberry32((b.x * 13 + b.y) | 0);
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * f; ctx.drawImage(lightSprite('255,120,30'), b.x - R * 1.8, b.y - R * 1.8, R * 3.6, R * 3.6); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.strokeStyle = '#ffb04a'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();

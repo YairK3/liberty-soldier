@@ -51,7 +51,7 @@ async function buildPaintMips() {
       const bitmap = await createImageBitmap(im, {
         resizeWidth: width, resizeHeight: height, resizeQuality: 'high'
       });
-      if (bitmap.width === width && bitmap.height === height) {
+      if (!im.retired && bitmap.width === width && bitmap.height === height) {
         if (ground) {
           const sheet = document.createElement('canvas');
           sheet.width = width;
@@ -76,7 +76,13 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
   if (!im) {
     im = PAINT.img[name] = new Image();
     im.decoding = 'async';
-    im.onload = () => {
+    im.onload = async () => {
+      // Decode common sheets under the loader. Avoid expanding every large
+      // atlas (particularly the Titan and vehicles) just to enter a mission.
+      if (im.decode && /^(ground-|bug-(skitter|hunter|spitter)$|buglegs-(tan|red|amb)$)/.test(name)) {
+        try { await im.decode(); } catch { /* onload still permits drawing */ }
+      }
+      if (im.retired) return;
       im.ok = true;
       queuePaintMip(name, im);
       if (!GT.w || !/^(ground|pebbles|crater|lava|pool|ice|drift|resin|clumps|bones)-|^(scorch|basalt|ember|tufts)$/.test(name)) return;
@@ -99,6 +105,25 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
 const paintOn = () => !(SAVE && SAVE.gfx === 'painted-off');
 function paintBiomeOf(w) { const d = w && w.pal && w.pal.deco; return d === 'ash' || d === 'frost' ? d : 'hive'; }
 function paintPreload(b) { // ask for everything a biome needs, and the shared sprites
+  // Drop previous biome sheets and derived textures, including pending mips.
+  for (const [name, im] of Object.entries(PAINT.img)) {
+    const match = /^(?:ground|pebbles|rocks|nest|nestweb|clumps|mound|crater|pool)-(hive|ash|frost)\b/.exec(name);
+    if (!match || match[1] === b) continue;
+    im.retired = true;
+    delete PAINT.img[name];
+    const cells = reliefCache.get(im);
+    if (cells) {
+      for (const tile of cells.values()) reliefPixels -= tile.width * tile.height;
+      reliefCache.delete(im);
+    }
+    if (im.scenery) im.scenery.close();
+    if (im.mip) {
+      paintMips.pixels -= im.mip.width * im.mip.height;
+      if (im.mip.close) im.mip.close();
+    }
+    delete PT2.shadow[name];
+    delete PT2.pat[name];
+  }
   for (const n of ['ground-' + b, 'pebbles-' + b, 'rocks-' + b, 'nest-' + b, 'nestweb-' + b, 'scorch', 'nestglow', 'nestwebglow']) pimg(n);
   for (let v = 0; v < 3; v++) { pimg('crater-' + b + '-' + v); }
   if (b === 'ash') pimg('rocksglow-ash');
@@ -108,10 +133,47 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
   const faction = G.faction === MACH_ID ? 'tithe' : 'bugs';
   for (const set of window.PAINT_SETS) {
     if (set.name === faction || set.name === 'soldier') {
-      for (const name of set.files(b)) pimg(name);
+      for (const name of set.files(b)) {
+        if (!/^(bugdead-|bug-titan-|bugglow-titan)/.test(name)) pimg(name);
+      }
     }
   }
   PAINT.faction = G.faction;
+}
+// Cold props and rotating objective sheets can stall the first pan for
+// hundreds of milliseconds. Prepare smaller sheets under the loader.
+// Keep this budget separate so these never crowd out the soldier or bugs.
+async function prepareScenery(b) {
+  let remaining = 12 * 1024 * 1024;
+  const sheets = ['props-wreckpod', 'props-brokensentry', 'props-misc', 'nest-' + b, 'nestweb-' + b];
+  const siteSheet = { battery: 'batgun', mast: 'mastdish', vault: 'vault', wreck: 'wreck' };
+  for (const site of G.world.pois) {
+    const sheet = siteSheet[site.k];
+    if (sheet) sheets.push('obj/' + sheet);
+  }
+  if (G.world.terminals.length) sheets.push('obj/dish');
+  sheets.push('props-bunker-a', 'props-bunker-b');
+  for (const name of sheets) {
+    const im = PAINT.img[name];
+    if (!im || !im.ok || im.scenery || typeof createImageBitmap !== 'function') continue;
+    const divisor = name.startsWith('obj/') && name !== 'obj/mastdish' ? 4 : 2;
+    const width = im.naturalWidth / divisor, height = im.naturalHeight / divisor;
+    if (width * height > remaining) continue;
+    try {
+      const bitmap = await createImageBitmap(im, { resizeWidth: width, resizeHeight: height, resizeQuality: 'high' });
+      if (bitmap.width !== width || bitmap.height !== height || im.retired) bitmap.close();
+      else { im.scenery = bitmap; remaining -= width * height; }
+    } catch { /* retain original image */ }
+  }
+  // Warm masks used by common wrecks, nests and mission sites.
+  for (const name of ['propsglow-wreckpod', 'propsglow-brokensentry', 'obj/mastdishglow',
+    'obj/mastbase', 'creep', 'bulbs', 'sac', 'nestglow', 'nestwebglow',
+    'pool-' + b + '-0', 'pool-' + b + '-1', 'obj/batbase', 'obj/sandbag', 'obj/rackslot', 'obj/shell']) {
+    const im = PAINT.img[name];
+    if (im && im.ok && im.decode) {
+      try { await im.decode(); } catch { /* onload still permits drawing */ }
+    }
+  }
 }
 function paintLoadAll(b, prog, maxMs) { // resolves when every file has loaded or failed (or after maxMs); prog(done, total)
   if (!paintOn()) return Promise.resolve();
@@ -121,9 +183,20 @@ function paintLoadAll(b, prog, maxMs) { // resolves when every file has loaded o
       for (const name of set.files(b)) pimg(name);
     }
   }
-  const ims = Object.values(PAINT.img), t0 = performance.now();
-  return new Promise(res => { const tick = () => { let d = 0; for (const im of ims) if (im.ok || im.bad) d++; prog && prog(d, ims.length);
-    if (d >= ims.length || performance.now() - t0 > (maxMs || 120000)) res(); else setTimeout(tick, 100); }; tick(); });
+  const ims = Object.values(PAINT.img);
+  return new Promise(resolve => {
+    let pending;
+    const timeout = setTimeout(() => { clearTimeout(pending); resolve(); }, maxMs || 120000);
+    const tick = () => {
+      let done = 0;
+      for (const im of ims) if (im.ok || im.bad || im.retired) done++;
+      if (prog) prog(done, ims.length);
+      if (done === ims.length && !paintMips.busy) {
+        prepareScenery(b).finally(() => { clearTimeout(timeout); resolve(); });
+      } else pending = setTimeout(tick, 100);
+    };
+    tick();
+  });
 }
 const pIdx = a => { let i = Math.round(a / TAU * 32) % 32; return i < 0 ? i + 32 : i; };
 const pHash = (x, y) => { let h = (Math.round(x) * 73856093) ^ (Math.round(y) * 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
@@ -166,7 +239,7 @@ function paintRock(rk) {
 function paintHole(h, dead) {
   if (!paintOn()) return false;
   const im = pimg('nest-' + paintBiomeOf(G.world)); if (!im) return false;
-  const v = ((h.rot * 10) | 0) % 3, S = h.r * 1.85 / PB.nest.frac; pCell(ctx, im, PB.nest.cell, PB.nest.cols, dead ? v + 3 : v, h.x, h.y, S);
+  const v = ((h.rot * 10) | 0) % 3, S = h.r * 1.85 / PB.nest.frac; pCell(ctx, im.scenery || im, im.scenery ? PB.nest.cell / 2 : PB.nest.cell, PB.nest.cols, dead ? v + 3 : v, h.x, h.y, S);
   if (!dead) {
     ctx.fillStyle = 'rgba(3,5,10,.9)';
     ctx.beginPath();
@@ -180,7 +253,7 @@ function paintNestWeb(n) {
   const S = (n.creepR || 260) * 2.3;
   ctx.save();
   ctx.globalAlpha *= n.dead ? 0.42 : 0.95;
-  ctx.drawImage(im, n.x - S/2, n.y - S/2, S, S);
+  ctx.drawImage(im.scenery || im, n.x - S/2, n.y - S/2, S, S);
   const strands = !n.dead && pTint('nestwebglow', '140,255,90');
   if (strands) {
     ctx.globalCompositeOperation = 'lighter';

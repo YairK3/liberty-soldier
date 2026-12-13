@@ -8,8 +8,8 @@ function drawRelief(g, material, image, sx, sy, sw, sh, x, y, w, h) {
   if (!cells) { cells = new Map(); reliefCache.set(image, cells); }
   const key = sy * image.width + sx;
   let tile = cells.get(key);
-  if (!tile && reliefBudget > 0) {
-    const scale = Math.min(1, 384 / Math.max(sw, sh), Math.max(96, Math.max(w,h) * 3) / Math.max(sw, sh));
+  if (!tile && reliefBudget > 0 && performance.now() < AQ.deadline) {
+    const scale = Math.min(1, 384 / Math.max(sw, sh), Math.max(64, Math.max(w,h) * (AQ.glassOff ? 1.5 : 3)) / Math.max(sw, sh));
     const width = Math.max(1, Math.round(sw * scale)), height = Math.max(1, Math.round(sh * scale));
     reliefBudget -= width * height;
     tile = document.createElement('canvas');
@@ -24,6 +24,7 @@ function drawRelief(g, material, image, sx, sy, sw, sh, x, y, w, h) {
         for (const [id, old] of group) {
           group.delete(id);
           reliefPixels -= old.width * old.height;
+          old.width = 0;
           if (reliefPixels < 10 * 1024 * 1024) break;
         }
         if (reliefPixels < 10 * 1024 * 1024) break;

@@ -22,12 +22,14 @@ function ppSrc(L, i) { const per = 32 / L[2], k = i % per; return [(k % L[3]) * 
 function ppRot(g, name, ang, x, y, glowImg) {
   const L = PPROP.rot[name], i = pIdx(ang), [sx, sy, page] = ppSrc(L, i);
   const im = glowImg || ppImg('props-' + name + (L[2] === 2 ? (page ? '-b' : '-a') : '')); if (!im) return false;
-  const c = glowImg ? L[0] / 2 : L[0], k = glowImg ? 0.5 : 1;
-  g.save(); g.translate(x, y); g.rotate(ang - i / 32 * TAU); g.drawImage(im, sx * k, sy * k, c, c, -L[1] / 2, -L[1] / 2, L[1], L[1]); g.restore(); return true;
+  const k = glowImg || im.scenery ? 0.5 : 1, c = L[0] * k;
+  g.save(); g.translate(x, y); g.rotate(ang - i / 32 * TAU); g.drawImage(im.scenery || im, sx * k, sy * k, c, c, -L[1] / 2, -L[1] / 2, L[1], L[1]); g.restore(); return true;
 }
 /* a single-angle item from the misc sheet (k = which sheet scale: 1 colour/trim, 0.5 glow) */
 function ppMisc(g, name, x, y, sc = 1, im, k = 1) {
-  im = im || ppImg('props-misc'); if (!im) return false; const M = PPROP.misc[name], ox = (M[0] % 4) * 512 + (512 - M[2]) / 2, oy = ((M[0] / 4) | 0) * 512 + (512 - M[2]) / 2, S = M[1] * sc;
+  im = im || ppImg('props-misc'); if (!im) return false;
+  if (im.scenery) { im = im.scenery; k *= 0.5; }
+  const M = PPROP.misc[name], ox = (M[0] % 4) * 512 + (512 - M[2]) / 2, oy = ((M[0] / 4) | 0) * 512 + (512 - M[2]) / 2, S = M[1] * sc;
   g.drawImage(im, ox * k, oy * k, M[2] * k, M[2] * k, x - S / 2, y - S / 2, S, S); return true;
 }
 /* lit grey paint (trim mask) multiplied by a colour, alpha kept; misc items are cut out one at a time so a tint costs only that item */

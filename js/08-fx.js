@@ -8,15 +8,16 @@
   4. fog, drifting dust, colour grading, film grain and impact flashes finish the frame.
 */
 const FX = { light: null, lctx: null, glow: null, gctx: null, lk: 0.5, gk: 0.25, lightSprites: {}, softSprites: {}, colorInfo: {},
-  soft: null, fire: null, cone: null, cloud: null, grainPat: null, grade: null, clouds: null, motes: null, autoLow: false, ready: false };
+  soft: null, fire: null, cone: null, cloud: null, grainPat: null, grade: null, clouds: null, motes: null, ready: false };
 const AMBIENT = 'rgb(146,138,166)'; // dusk: everything outside a light is darkened and cooled
-function fxOn() { return SAVE.gfx !== 'low' && !FX.autoLow; }
+function fxOn() { return SAVE.gfx !== 'low'; }
 
 /* short-lived lights from events (muzzle flashes, explosions) */
 const LIGHTS = [];
 for (let i = 0; i < 64; i++) LIGHTS.push({ life: 0, max: 1, x: 0, y: 0, r: 0, col: '255,255,255', a: 1, sh: false });
 let lightIdx = 0;
 function addLight(x, y, r, col, life, a, sh) { // sh: casts rock shadows (explosions)
+  FX.reuse = false;
   const L = LIGHTS[lightIdx]; lightIdx = (lightIdx + 1) % LIGHTS.length;
   L.x = x; L.y = y; L.r = r; L.col = col; L.life = L.max = life; L.a = a == null ? 1 : a; L.sh = !!sh;
 }
@@ -91,6 +92,10 @@ function buildFxSprites() {
 }
 function fxResize() {
   buildFxSprites();
+  FX.halfRate = AQ.level >= 8;
+  FX.lk = Math.min(FX.halfRate ? 0.25 : 0.5, DPR * 0.5);
+  FX.gk = FX.lk * 0.5;
+  FX.reuse = false;
   FX.light = fxCanvas(VW * FX.lk, VH * FX.lk); FX.lctx = FX.light.getContext('2d');
   FX.glow = fxCanvas(VW * FX.gk, VH * FX.gk); FX.gctx = FX.glow.getContext('2d');
   FX.grainTile = null;
@@ -139,6 +144,32 @@ function ambientNow(pal) {
   return (AMB_CACHE[key] = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')');
 }
 /* ---------- light + glow maps ---------- */
+// Only reuse the finished maps for small movements. A new flash, zoom,
+// camera jump or quick turn needs a fresh map even at the lowest setting.
+function updateLighting(w, sx, sy, vis, dt) {
+  const x = G.cam.x - sx / SCALE, y = G.cam.y - sy / SCALE;
+  if (FX.reuse && FX.world === w && (Math.abs(x - FX.x) + Math.abs(y - FX.y)) * SCALE < 6 &&
+      Math.abs(G.player.ang - FX.angle) < 0.025 && Math.abs(FX.scale - SCALE) < 0.001) {
+    FX.reuse = false;
+    for (const l of LIGHTS) if (l.life > 0) l.life -= dt;
+    return;
+  }
+  FX.world = w; FX.x = x; FX.y = y; FX.angle = G.player.ang; FX.scale = SCALE;
+  renderLighting(w, sx, sy, vis, dt);
+  bloomGlow();
+  FX.reuse = FX.halfRate;
+}
+
+function lightDisc(x, y, r, rgb, a) {
+  if (!inView(x, y, r)) return;
+  FX.lctx.globalAlpha = Math.min(1, a);
+  FX.lctx.drawImage(lightSprite(rgb), x - r, y - r, r * 2, r * 2);
+}
+function glowDisc(x, y, r, rgb, a) {
+  if (!inView(x, y, r)) return;
+  FX.gctx.globalAlpha = Math.min(1, a);
+  FX.gctx.drawImage(lightSprite(rgb), x - r, y - r, r * 2, r * 2);
+}
 function renderLighting(w, sx, sy, vis, dt) {
   if (!FX.light) fxResize();
   const lg = FX.lctx, gg = FX.gctx, p = G.player, cx = G.cam.x, cy = G.cam.y;
@@ -152,8 +183,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   gg.clearRect(0, 0, FX.glow.width, FX.glow.height);
   setT(lg, FX.lk); setT(gg, FX.gk);
   lg.globalCompositeOperation = 'lighter'; gg.globalCompositeOperation = 'lighter';
-  const L = (x, y, r, rgb, a) => { if (!vis(x, y, r)) return; lg.globalAlpha = Math.min(1, a); lg.drawImage(lightSprite(rgb), x - r, y - r, r * 2, r * 2); };
-  const E = (x, y, r, rgb, a) => { if (!vis(x, y, r)) return; gg.globalAlpha = Math.min(1, a); gg.drawImage(lightSprite(rgb), x - r, y - r, r * 2, r * 2); };
+  const L = lightDisc, E = glowDisc;
   const t = G.t;
 
   // the soldier: flashlight cone + a warm fill around them
@@ -176,10 +206,11 @@ function renderLighting(w, sx, sy, vis, dt) {
     const ld = aimPoint(attLaser()); L(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
   }
   // event lights (muzzle flashes, explosions)
-  let nSh = 0;
+  let nSh = 0, events = 0;
   for (const l of LIGHTS) {
     if (l.life <= 0) continue;
     l.life -= dt;
+    if (l.life <= 0 || !vis(l.x, l.y, l.r) || ++events > (FX.halfRate ? 16 : 48)) continue;
     const f = Math.max(0, l.life / l.max);
     L(l.x, l.y, l.r, l.col, l.a * f); E(l.x, l.y, Math.min(l.r * 0.5, 70), l.col, l.a * f * 0.7); // the glow stays tight: big lights only light the ground
     if (l.sh && f > 0.15 && nSh < 2 && vis(l.x, l.y, l.r)) { nSh++; castShadows(lg, w, l.x, l.y, l.r * 0.8, Math.min(0.85, l.a * f * 0.8), amb, vis, false); }
@@ -304,7 +335,7 @@ function renderLighting(w, sx, sy, vis, dt) {
 }
 function bloomGlow() { // three blurred levels of the glow map summed back in: tight halo + wide soft bloom
   const gw = FX.glow.width, gh = FX.glow.height;
-  if (!FX.g2 || FX.g2.width !== Math.max(1, gw >> 1)) { FX.g2 = fxCanvas(gw >> 1, gh >> 1); FX.g4 = fxCanvas(gw >> 2, gh >> 2); FX.g8 = fxCanvas(gw >> 3, gh >> 3); }
+  if (!FX.g2 || FX.g2.width !== Math.max(1, gw >> 1) || FX.g2.height !== Math.max(1, gh >> 1)) { FX.g2 = fxCanvas(gw >> 1, gh >> 1); FX.g4 = fxCanvas(gw >> 2, gh >> 2); FX.g8 = fxCanvas(gw >> 3, gh >> 3); }
   const c2 = FX.g2.getContext('2d'), c4 = FX.g4.getContext('2d'), c8 = FX.g8.getContext('2d');
   c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalCompositeOperation = 'copy'; c2.drawImage(FX.glow, 0, 0, FX.g2.width, FX.g2.height);
   c4.setTransform(1, 0, 0, 1, 0, 0); c4.globalCompositeOperation = 'copy'; c4.drawImage(FX.g2, 0, 0, FX.g4.width, FX.g4.height);
@@ -315,7 +346,6 @@ function bloomGlow() { // three blurred levels of the glow map summed back in: t
   gg.drawImage(FX.g2, 0, 0, gw, gh); gg.globalAlpha = 1;
 }
 function compositeLighting() {
-  if (SAVE.gfx !== 'low' && !FX.autoLow) bloomGlow(); // wide soft halo around bright things
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FX.light, 0, 0, VW, VH);
   let nb = 0; for (const b of G.booms) if (b.t < 0.4) nb++;
@@ -354,7 +384,7 @@ function drawAtmosphere(sx, sy, dt) {
   // weather: spores drift up (hive), ash falls with the wind (ash), snow falls fast in gusts (frost)
   const pal = G.world.pal, wx = pal.weather === 'snow' ? 70 + Math.sin(G.t * 0.7) * 60 : pal.weather === 'ash' ? 30 : 8, wy = pal.weather === 'spores' ? -14 : pal.weather === 'snow' ? 90 : 34;
   ctx.fillStyle = 'rgb(' + pal.mote + ')'; ctx.strokeStyle = 'rgb(' + pal.mote + ')'; ctx.lineCap = 'round';
-  const lo = SAVE.gfx === 'low', n = pal.weather === 'snow' ? FX.motes.length : pal.weather === 'ash' ? (lo ? 55 : 90) : (lo ? 40 : 60);
+  const lo = AQ.level >= 5 || SAVE.gfx === 'low', n = pal.weather === 'snow' ? FX.motes.length : pal.weather === 'ash' ? (lo ? 55 : 90) : (lo ? 40 : 60);
   const go = ctx.globalCompositeOperation;
   for (let i = 0; i < n; i++) {
     const m = FX.motes[i % FX.motes.length], near = !lo && i % 2 === 0, dd = m.d * (near ? 1.8 : 1); // half the motes are a closer, bigger, faster layer
@@ -367,7 +397,7 @@ function drawAtmosphere(sx, sy, dt) {
     else if (pal.weather === 'spores' || i % 4 === 0) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = i % 3 ? '#ff8531' : '#ffcf73';
-      ctx.fillRect(x, y, 0.65 + m.s * 0.35, 1 + m.s);
+      ctx.fillRect(Math.round(x), Math.round(y), 0.65 + m.s * 0.35, 1 + m.s);
       ctx.globalCompositeOperation = go;
       ctx.fillStyle = 'rgb(' + pal.mote + ')';
       if (i % 24 === 0 && fxOn()) {
@@ -404,11 +434,15 @@ function postProcess(dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const pal = G.world.pal, L = biomeLook(pal);
   ctx.drawImage(FX.vig, 0, 0, VW, VH);
-  ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.36 * envGradeK(); ctx.fillStyle = FX.grade; ctx.fillRect(0, 0, VW, VH);
+  if (AQ.level < 3) {
+    ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.36 * envGradeK(); ctx.fillStyle = FX.grade; ctx.fillRect(0, 0, VW, VH);
+  }
   ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.19; ctx.fillStyle = L.lift; ctx.fillRect(0, 0, VW, VH); // lifted, tinted blacks (filmic)
   const p = G.player;
   if (p && !p.dead && p.hp < 35) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = 0.15 + 0.35 * (1 - p.hp / 35); ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, VW, VH); } // low HP: colour drains away
   ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  if (AQ.level >= 2) return;
   // A repeating CanvasPattern can trigger a full-screen software sampling pass.
   // Expand an integer number of repeats once. Copy aligned pixels at a new phase each frame.
   if (!FX.grainTile) {
@@ -625,6 +659,8 @@ function groupParticles(vis) {
   for (let i = 0; i < PARTS.length; i++) {
     const q = PARTS[i];
     if (q.life <= 0 || !vis(q.x, q.y, q.size * 3)) continue;
+    // Thin only decorative debris, sparks and embers, with stable pool indices.
+    if (AQ.level >= 5 && (i & 1) && (q.kind === 1 || q.kind === 5 || q.kind === 7)) continue;
     let pass = 0;
     if (q.kind === 2) {
       const life = q.life / q.max;
