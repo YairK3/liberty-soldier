@@ -1062,7 +1062,6 @@ function pauseGame() {
         volHtml() +
         '<div class="pz-opt"><span>Graphics</span><span class="seg"><button id="gHi" class="' + (SAVE.gfx !== 'low' ? 'on' : '') + '">High</button><button id="gLo" class="' + (SAVE.gfx === 'low' ? 'on' : '') + '">Low</button></span></div>' +
         '<details class="fold"><summary>ACCESSIBILITY</summary><div class="foldin">' + accessHtml() + '</div></details>' +
-        (FX.autoLow && SAVE.gfx !== 'low' ? '<p class="note">Lighting was turned off because the game ran slowly.</p>' : '') +
         '<button class="big alt" id="restartMis">Restart mission</button>' +
         '<button class="big alt" id="quitBtn">Abandon mission</button>' +
       '</div>' +
@@ -1081,7 +1080,7 @@ function pauseGame() {
   $('sOn').onclick = () => { SAVE.sound = true; saveGame(); pauseGame.refresh(); };
   $('sOff').onclick = () => { SAVE.sound = false; saveGame(); pauseGame.refresh(); };
   bindVol(); bindAccess();
-  $('gHi').onclick = () => { SAVE.gfx = 'high'; FX.autoLow = false; saveGame(); pauseGame.refresh(); };
+  $('gHi').onclick = () => { SAVE.gfx = 'high'; saveGame(); pauseGame.refresh(); };
   $('gLo').onclick = () => { SAVE.gfx = 'low'; saveGame(); pauseGame.refresh(); };
   let rarmed = 0; // restarting needs a second click within 3 s as well
   $('restartMis').onclick = e => {

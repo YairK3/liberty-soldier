@@ -20,9 +20,9 @@ function pob(n) { return paintOn() ? pimg('obj/' + n) : null; }
 function pobImg(g, im, x, y, w, h) { g.drawImage(im, x - w / 2, y - h / 2, w, h); }
 /* one cell of an n-angle atlas at world angle ang, centred on (x, y), S world units wide */
 function pobAng(g, im, L, ang, x, y, S) {
-  const cell = L[0], cols = L[1], n = L[3]; let i = Math.round(ang / TAU * n) % n; if (i < 0) i += n;
+  const cols = L[1], cell = im.scenery ? im.scenery.width / cols : L[0], n = L[3]; let i = Math.round(ang / TAU * n) % n; if (i < 0) i += n;
   g.save(); g.translate(x, y); g.rotate(ang - i / n * TAU);
-  g.drawImage(im, (i % cols) * cell, ((i / cols) | 0) * cell, cell, cell, -S / 2, -S / 2, S, S); g.restore();
+  g.drawImage(im.scenery || im, (i % cols) * cell, ((i / cols) | 0) * cell, cell, cell, -S / 2, -S / 2, S, S); g.restore();
 }
 function pobSil(n) { // white silhouette of a whole image, for hit flashes
   let c = POBJ.sil[n]; if (c) return c; const im = pob(n); if (!im) return null;

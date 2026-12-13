@@ -5,7 +5,9 @@ function withCtx(g, fn) { const o = ctx; ctx = g; try { fn(); } finally { ctx = 
 let VW = 1, VH = 1, DPR = 1, SCALE = 1, BASE_SCALE = 1, QUALITY = 1, vignette = null, hurtVig = null, statVig = null;
 function resize() {
   VW = Math.max(1, innerWidth); VH = Math.max(1, innerHeight);
-  DPR = Math.min(window.devicePixelRatio || 1, 2) * QUALITY;
+  // Bound fill cost even on ultrawide and high-DPI displays. HUD stays native.
+  const native = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1440000 / (VW * VH)));
+  DPR = Math.min(native, Math.max(native * QUALITY, 320 / Math.min(VW, VH)));
   cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
   cv.style.width = VW + 'px'; cv.style.height = VH + 'px';
   BASE_SCALE = clamp(Math.min(VW, VH) / 600, 0.5, 2.4);
@@ -135,6 +137,10 @@ function drawMinimap() {
 
 /* ---------- world ---------- */
 const TRACE = [];
+let viewLeft, viewRight, viewTop, viewBottom;
+function inView(x, y, r) {
+  return x + r > viewLeft && x - r < viewRight && y + r > viewTop && y - r < viewBottom;
+}
 function draw(dt) {
   reliefBudget = AQ.glassOff ? 12000 : 36000;
   const w = G.world, p = G.player;
@@ -146,14 +152,14 @@ function draw(dt) {
   { const kd = Math.exp(-dt * 14); G.kick.x *= kd; G.kick.y *= kd; G.bloom = Math.max(0, G.bloom - dt * 25); }
   const cx = G.cam.x, cy = G.cam.y;
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
-  const L = cx - hw - 100, R = cx + hw + 100, T = cy - hh - 100, B = cy + hh + 100;
-  const vis = (x, y, r) => x + r > L && x - r < R && y + r > T && y - r < B;
+  const viewX = cx - sx / SCALE, viewY = cy - sy / SCALE;
+  viewLeft = viewX - hw - 24; viewRight = viewX + hw + 24;
+  viewTop = viewY - hh - 24; viewBottom = viewY + hh + 24;
+  const vis = inView;
   ctx.save();
   ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy);
 
   // ground layer: texture, haze, craters, lava cracks, bones, acid, maws, hive creep
-  // Include camera shake in the terrain bounds. Other layers retain their effects margin.
-  const viewX = cx - sx / SCALE, viewY = cy - sy / SCALE;
   drawGround(w, vis, viewX - hw, viewY - hh, viewX + hw, viewY + hh);
   for (const pr of w.props) if (vis(pr.x, pr.y, 60)) drawProp(pr);
   // Use actual bounds plus a stroke margin so a nearby offscreen edge doesn't
@@ -189,7 +195,7 @@ function draw(dt) {
   for (const n of w.nests) if (vis(n.x, n.y, 200)) drawNest(n);
   drawAreaUnder(vis);
   drawBile(vis);
-  drawBreaches();
+  drawBreaches(vis);
   drawMachWorld(vis); // Tithe drop zones and rocket target rings
   drawCodaWorld(vis); // Coda rifts and blink marks
   drawSamples(w, vis);
@@ -248,9 +254,9 @@ function draw(dt) {
   }
 
   // aliens
-  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 2.2)) { if (a.type === 'flyer') drawFlyerShadow(a); else drawAlien(a); } // Descants: shadow now, body after the soldier
+  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else drawAlien(a); } // Descants: shadow now, body after the soldier
   drawAreaOver(vis);
-  drawLobs();
+  drawLobs(vis);
   drawSmokes(vis);
   // player
   if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) drawPlayer(p);
@@ -303,7 +309,17 @@ function draw(dt) {
     ctx.strokeStyle = 'rgba(255,170,70,.28)'; ctx.lineWidth = 5; ctx.beginPath();
     for (const b of TRACE) { const fl = Math.min(1, (b.max - b.life) * 40); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.04 * fl, b.y - b.vy * 0.04 * fl); }
     ctx.stroke();
-    for (const b of TRACE) { const fl = Math.min(1, (b.max - b.life) * 40); ctx.strokeStyle = b.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.026 * fl, b.y - b.vy * 0.026 * fl); ctx.stroke(); }
+    ctx.lineWidth = 2;
+    for (let i = 0; i < TRACE.length; i++) {
+      const b = TRACE[i], fl = Math.min(1, (b.max - b.life) * 40);
+      if (!i || TRACE[i - 1].color !== b.color) {
+        ctx.strokeStyle = b.color;
+        ctx.beginPath();
+      }
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - b.vx * 0.026 * fl, b.y - b.vy * 0.026 * fl);
+      if (i + 1 === TRACE.length || TRACE[i + 1].color !== b.color) ctx.stroke();
+    }
     ctx.strokeStyle = 'rgba(255,255,240,.95)'; ctx.lineWidth = 1.3; ctx.beginPath();
     for (const b of TRACE) { ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.009, b.y - b.vy * 0.009); }
     ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; TRACE.length = 0;
@@ -340,7 +356,7 @@ function draw(dt) {
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
     const x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
-    if (paintJet(j, x, y)) continue; // painted (07j)
+    if (!vis(x, y, 320) || paintJet(j, x, y)) continue; // painted (07j)
     ctx.save(); ctx.translate(x + 60, y + 90); ctx.rotate(j.ang);
     ctx.fillStyle = 'rgba(0,0,0,.25)'; jetShape(); ctx.restore();
     ctx.save(); ctx.translate(x, y); ctx.rotate(j.ang);
@@ -351,7 +367,7 @@ function draw(dt) {
   ctx.restore();
 
   // lighting, bloom and atmosphere (graphics: high); fire, flashes and sparks go on after the light map so dusk never dims them
-  if (hi) { renderLighting(w, sx, sy, vis, dt); compositeLighting();
+  if (hi) { updateLighting(w, sx, sy, vis, dt); compositeLighting();
     ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy); drawParticles(vis, true); drawBooms(vis); ctx.restore();
     drawAtmosphere(sx, sy, dt); fxChroma(dt); }
   else { for (const l of LIGHTS) if (l.life > 0) l.life -= dt; G.ca = 0; }
@@ -785,7 +801,8 @@ function drawTelegraphs() {
     else if (a.type === 'hunter') { len = 540 * 0.35; w = a.r * 2; ang = Math.atan2(a.chy || 0, a.chx || 1); } // the leap lane: 0.4 s of warning
     else continue;
     const sx = (a.x - G.cam.x) * z + VW / 2, sy = (a.y - G.cam.y) * z + VH / 2;
-    if (sx < -700 || sy < -700 || sx > VW + 700 || sy > VH + 700) continue;
+    const reach = (len + w + a.r) * z;
+    if (sx < -reach || sy < -reach || sx > VW + reach || sy > VH + reach) continue;
     const pulse = 0.5 + 0.5 * Math.sin(G.t * 22);
     ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
     ctx.fillStyle = a.type === 'titan' ? 'rgba(255,178,30,' + (0.12 + 0.1 * pulse) + ')' : 'rgba(255,90,40,' + (0.1 + 0.1 * pulse) + ')';

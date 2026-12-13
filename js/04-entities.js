@@ -873,7 +873,7 @@ function updateAliens(dt) {
     a.losT = (a.losT || 0) - dt; a.alertT = Math.max(0, (a.alertT || 0) - dt);
     if (!a.aggro && pAlive && !G.tut) { // suspicion builds while a bug can see you; it turns on you when it fills
       let seen = false;
-      const sightA = sight * coneMul(a, dx, dy); // it sees far ahead, less to the sides, little behind (04i-stealth)
+      const sightA = dist < sight ? sight * coneMul(a, dx, dy) : 0; // it sees far ahead, less to the sides, little behind (04i-stealth)
       if (dist < sightA) { if (a.losT <= 0) { a.losT = 0.25; a.los = lineOfSight(a.x, a.y, p.x, p.y); } seen = a.los; }
       if (seen) a.sus = (a.sus || 0) + dt * (0.8 + 2.2 * (1 - dist / sightA)) * (hasModule('scramblers') ? 0.8 : 1);
       else if (!(p.sprint && dist < STEALTH.steps)) a.sus = Math.max(0, (a.sus || 0) - dt * 0.4);
@@ -1220,6 +1220,9 @@ function updateEffects(dt) {
     const p = PARTS[i];
     if (p.life <= 0) continue;
     p.life -= dt;
+    // Expire remote cosmetic particles without integrating invisible debris.
+    if (p.life <= 0 || Math.abs(p.x - G.cam.x) > VW / SCALE / 2 + 900 ||
+        Math.abs(p.y - G.cam.y) > VH / SCALE / 2 + 900) { p.life = 0; continue; }
     const f = Math.pow(p.drag, dt * 60);
     p.vx *= f; p.vy *= f;
     p.x += p.vx * dt; p.y += p.vy * dt; p.size += p.grow * dt;

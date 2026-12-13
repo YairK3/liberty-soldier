@@ -70,16 +70,17 @@ cv.addEventListener('wheel', e => {
    50 ms cap. Ignore isolated stalls and leave headroom for explosions and camera motion. */
 const AQ = {
   buf: new Float32Array(24), n: 0, grace: 0, med: 0, fast: 0,
-  ceil: 1, lightDropped: false, legsDropped: false, simpleLegs: false, warned: false, glassOff: false
+  deadline: Infinity, level: 0, simpleLegs: false, glassOff: false
 };
 function aqReset(newMission) {
   AQ.n = AQ.fast = 0;
   AQ.grace = newMission ? 0.45 : 0.25;
-  if (newMission) { AQ.ceil = 1; AQ.lightDropped = AQ.legsDropped = false; }
+  stepDebt = 0;
 }
 document.addEventListener('visibilitychange', () => aqReset(false));
-addEventListener('resize', () => { AQ.ceil = 1; aqReset(false); });
+addEventListener('resize', () => { aqReset(false); });
 
+const WORLD_SCALE = [1, 1, 1, 1, 1, 1, 0.8, 0.67, 0.67, 0.56, 0.5, 0.4];
 function autoQuality(rawDt, work) {
   if (G.state !== 'play' || document.hidden) return;
   if (AQ.grace > 0) { AQ.grace -= Math.min(rawDt, 0.1); return; }
@@ -103,40 +104,34 @@ function autoQuality(rawDt, work) {
   let total = 0;
   for (let i = 0; i < count - 1; i++) total += Math.min(samples[i], 0.1);
   const slow = AQ.med > 0.032 || total > 0.029 * (count - 1) || samples[count - 3] > 0.034;
-  const nativeHeight = Math.min(VW, VH) * Math.min(2, window.devicePixelRatio || 1);
-  const floor = Math.min(1, Math.max(0.25, 360 / nativeHeight));
+  // One change per window. Allow several seconds of headroom before probing
+  // the next level up, including in the same mission.
   if (slow) {
     AQ.fast = 0;
-    // Simplify tiny moving limbs and lighting before shrinking below 720p.
-    if (QUALITY * nativeHeight <= 720 && !AQ.simpleLegs) {
-      AQ.simpleLegs = true;
-      AQ.legsDropped = true;
-    } else if (QUALITY * nativeHeight <= 720 && fxOn()) {
-      FX.autoLow = true;
-      AQ.lightDropped = true;
-      if (!AQ.warned) {
-        AQ.warned = true;
-        msg('Lighting reduced for speed. Esc to change.', '#ffd23c');
-      }
-    } else if (QUALITY > floor) {
-      const step = Math.floor(QUALITY * Math.sqrt(0.026 / Math.max(0.034, AQ.med)) * 8) / 8;
-      QUALITY = Math.max(floor, step);
-      AQ.ceil = QUALITY;
-      resize();
-    } else return;
-    AQ.grace = 0.2;
+    if (AQ.level === WORLD_SCALE.length - 1) return;
+    AQ.level++;
   } else {
-    AQ.fast = AQ.med < 0.019 && AQ.buf[count - 3] < 0.024 && work < 10 ? AQ.fast + count * AQ.med : 0;
-    if (AQ.fast < 8) return;
+    AQ.fast = AQ.med < 0.020 && samples[count - 3] < 0.025 && work < 14 ? AQ.fast + count * AQ.med : 0;
+    if (AQ.fast < 6 || !AQ.level) return;
     AQ.fast = 0;
-    if (QUALITY < AQ.ceil) {
-      QUALITY = Math.min(AQ.ceil, QUALITY + 0.125);
-      resize();
-    } else if (FX.autoLow && SAVE.gfx !== 'low') {
-      // Avoid bringing a costly lighting pass back mid-fight after a quiet
-      // stretch. The next mission can probe again, or the player can opt in.
-      if (!AQ.lightDropped) FX.autoLow = false;
-    } else if (AQ.simpleLegs && !AQ.legsDropped) AQ.simpleLegs = false;
+    AQ.level--;
+  }
+  AQ.grace = 0.15;
+  // HUD blur, grain, colour grading, cached gait, particles, then smaller buffers.
+  AQ.simpleLegs = AQ.level >= 4;
+  const quality = WORLD_SCALE[AQ.level];
+  if (QUALITY !== quality) {
+    QUALITY = quality;
+    resize();
+  } else if (FX.halfRate !== (AQ.level >= 8)) fxResize();
+  syncGlass();
+}
+
+function syncGlass() {
+  const low = !fxOn() || AQ.level > 0;
+  if (low !== AQ.glassOff) {
+    AQ.glassOff = low;
+    document.body.classList.toggle('fx-low', low);
   }
 }
 
@@ -161,26 +156,37 @@ function footsteps(dt) {
   stepD += sp * dt;
   if (stepD > (p.sprint ? 34 : p.sneak ? 30 : 44)) { stepD = 0; AU.play('step', p.sprint ? 1.5 : p.sneak ? 0.45 : 1); }
 }
-let lastT = performance.now();
+const STEP = 1 / 60;
+let stepDebt = 0, lastT = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const fT0 = performance.now();
   const rawDt = (now - lastT) / 1000; lastT = now;
   let dt = rawDt > 0.05 ? 0.05 : rawDt;
   if (dt <= 0) return;
   if (G.stop > 0) { G.stop -= dt; if (SAVE.acc.stop) dt *= 0.15; } // hitstop (can be switched off in the settings)
-  G.t += dt;
-  updateZoom(dt);
   if (G.state === 'play') {
-    buildAlienGrid();
-    updatePlayer(dt);
-    updateAliens(dt);
-    buildAlienGrid();
-    updateBullets(dt);
-    updateCallins(dt);
-    updateEffects(dt);
-    updateMission(dt);
-    updateHUD(dt);
-  } else if (G.state === 'menu' && G.world) {
+    // Keep the existing 50 ms catch-up ceiling. Hitstop scales game time,
+    // while rendering and input remain responsive between simulation ticks.
+    stepDebt += dt;
+    while (stepDebt >= STEP && G.state === 'play') {
+      stepDebt -= STEP;
+      G.t += STEP;
+      updateZoom(STEP);
+      buildAlienGrid();
+      updatePlayer(STEP);
+      updateAliens(STEP);
+      buildAlienGrid();
+      updateBullets(STEP);
+      updateCallins(STEP);
+      updateEffects(STEP);
+      updateMission(STEP);
+    }
+    if (G.state === 'play') updateHUD(dt);
+  } else {
+    G.t += dt;
+    updateZoom(dt);
+  }
+  if (G.state === 'menu' && G.world) {
     // slow pan over the landing zone behind the menu
     G.cam.x = G.world.start.x + Math.cos(G.t * 0.1) * 200; G.cam.y = G.world.start.y + Math.sin(G.t * 0.1) * 120;
   }
@@ -197,9 +203,10 @@ function frame(now) {
   { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35, play ? musicMood() : G.state === 'pause' || G.state === 'over' ? { live: false } : null); }
   // Terrain images invalidate the tile cache as they arrive. Wait for the opaque loader to leave.
   if (paintingWorld) return;
+  AQ.deadline = fT0 + 1000 / 30 - 10; // reserve raster time before optional tile and material work
   if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
   autoQuality(rawDt, performance.now() - fT0);
-  { const low = !fxOn() || AQ.simpleLegs || QUALITY < 1; if (low !== AQ.glassOff) { AQ.glassOff = low; document.body.classList.toggle('fx-low', low); } } // frosted-glass HUD blur off with the lighting or at reduced resolution
+  syncGlass();
 }
 
 /* ---------- boot ---------- */

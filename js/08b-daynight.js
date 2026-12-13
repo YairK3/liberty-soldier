@@ -59,6 +59,7 @@ const FLARES = []; // { x, y, t, life, h }
 const FLARE_R = 540, FLARE_LIFE = 25, FLARE_UP = 0.9; // light radius, seconds lit, seconds climbing before it pops
 function envStart() {
   const w = G.world;
+  WX.layer = null; WX.reuse = false;
   WX.t = 0; WX.on = 0; WX.gust = 0; WX.warned = false; WX.next = rand(35, 55); WX.sndT = 2; WX.ang = w.windA || 0; WX.px = WX.py = 0;
   WX.dens = w.weather === 'fog' ? 0.9 : w.weather === 'blizzard' ? 0.8 : w.weather ? 0.15 : 0;
   FLARES.length = 0;
@@ -215,17 +216,31 @@ function drawEnvOverlay(dt, hi) {
   if (k && dens > 0.03) {
     const W = WEATHER[k], c = W.rgb, cr = (c[0] * air) | 0, cg = (c[1] * air) | 0, cb = (c[2] * air) | 0;
     const A = 0.53 * W.veil * dens, R0 = W.clear * (1.25 - 0.25 * dens) * SCALE, R1 = R0 + (k === 'fog' ? 95 : 130) * SCALE, cx = psx + ca * 50 * SCALE, cy = psy + sa * 50 * SCALE;
-    const g = ctx.createRadialGradient(cx, cy, R0 * 0.5, cx, cy, R1), col = 'rgba(' + cr + ',' + cg + ',' + cb + ',';
-    g.addColorStop(0, col + (A * 0.06).toFixed(3) + ')'); g.addColorStop(0.55, col + (A * 0.62).toFixed(3) + ')'); g.addColorStop(1, col + A.toFixed(3) + ')');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-    if (hi && FX.cloud && k !== 'blizzard') { // rolling banks drift through, anchored to the ground
-      const spr = fogSprite(cr, cg, cb), span = VW * 1.8;
-      for (const b of FOG_BANKS) {
-        const s = b.s * Math.max(VW, VH), x = ((b.x * span - G.cam.x * SCALE + WX.t * b.v * SCALE * (isStorm(k) ? 6 : 1)) % span + span) % span - s * 0.6, y = ((b.y * VH * 1.6 - G.cam.y * SCALE) % (VH * 1.6) + VH * 1.6) % (VH * 1.6) - s * 0.4;
-        ctx.globalAlpha = 0.12 * dens * b.a * clamp(Math.hypot(x - psx, y - psy) / (s * 0.55), 0.2, 1); ctx.drawImage(spr, x - s * 0.5, y - s * 0.35, s, s * 0.7);
-      }
-      ctx.globalAlpha = 1;
+    // Cache only the soft veil and banks. Snow streaks and flare heads stay live.
+    const scale = Math.min(0.5, DPR / 2);
+    const width = Math.ceil(VW * scale), height = Math.ceil(VH * scale);
+    if (!WX.layer || WX.layer.width !== width || WX.layer.height !== height) {
+      WX.layer = fxCanvas(width, height);
+      WX.reuse = false;
     }
+    if (!WX.reuse || WX.kind !== k || Math.abs(cx - WX.x) + Math.abs(cy - WX.y) > 6) {
+      WX.x = cx; WX.y = cy; WX.kind = k; WX.reuse = true;
+      const fog = WX.layer.getContext('2d');
+      fog.setTransform(scale, 0, 0, scale, 0, 0);
+      fog.clearRect(0, 0, VW, VH);
+      const g = fog.createRadialGradient(cx, cy, R0 * 0.5, cx, cy, R1), col = 'rgba(' + cr + ',' + cg + ',' + cb + ',';
+      g.addColorStop(0, col + (A * 0.06).toFixed(3) + ')'); g.addColorStop(0.55, col + (A * 0.62).toFixed(3) + ')'); g.addColorStop(1, col + A.toFixed(3) + ')');
+      fog.fillStyle = g; fog.fillRect(0, 0, VW, VH);
+      if (hi && FX.cloud && k !== 'blizzard') { // rolling banks drift through, anchored to the ground
+        const spr = fogSprite(cr, cg, cb), span = VW * 1.8;
+        for (const b of FOG_BANKS) {
+          const s = b.s * Math.max(VW, VH), x = ((b.x * span - G.cam.x * SCALE + WX.t * b.v * SCALE * (isStorm(k) ? 6 : 1)) % span + span) % span - s * 0.6, y = ((b.y * VH * 1.6 - G.cam.y * SCALE) % (VH * 1.6) + VH * 1.6) % (VH * 1.6) - s * 0.4;
+          fog.globalAlpha = 0.12 * dens * b.a * clamp(Math.hypot(x - psx, y - psy) / (s * 0.55), 0.2, 1); fog.drawImage(spr, x - s * 0.5, y - s * 0.35, s, s * 0.7);
+        }
+        fog.globalAlpha = 1;
+      }
+    } else WX.reuse = false;
+    ctx.drawImage(WX.layer, 0, 0, VW, VH);
     if (k !== 'fog') { // driving snow or grit along the wind, two depth layers, one stroke each
       const n = Math.round((hi ? 260 : 90) * dens), wx = Math.cos(WX.ang), wy = Math.sin(WX.ang), spd = k === 'blizzard' ? 520 : 760;
       ctx.lineCap = 'round';
