@@ -70,7 +70,7 @@ function shadeRelief(g, w, h, material, pivotX, pivotY) {
     if ((metal || cloth) && r > 105 && green > b * 1.65 && green > r * 0.65) {
       data[j] = r * 1.08; data[j+1] = green * 1.07; data[j+2] = b * 0.65;
     } else if (stone) {
-      const d = v - luma + shine * .5 + wear * 1.8;
+      const d = v - luma + (w > 512 ? shine * .5 + wear * 1.8 : 7 - shine * .35);
       data[j] += d; data[j+1] += d; data[j+2] += d + 4;
     } else if (shell) {
       data[j] = v * 1.09 + (r - luma) * 0.25;

@@ -350,7 +350,7 @@ const MP = { hull: '#5f6973', hullL: '#a7b1bb', hullD: '#252b31', plate: '#8e98a
 const MPW = { hull: '#2a2826', hullL: '#4a4642', hullD: '#141210', plate: '#3a3633', plateL: '#5a5450', ink: 'rgba(6,5,4,.85)', red: '#3a1c16', glow: false }; // a burnt wreck
 function mPoly(pts) { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); }
 function mGrad(R, lx, ly, c0, c1) { const g = ctx.createLinearGradient(lx * R, ly * R, -lx * R, -ly * R); g.addColorStop(0, c0); g.addColorStop(1, c1); return g; }
-function mFill(pts, fill, lw) { mPoly(pts); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = MP.ink; ctx.lineWidth = lw || 1; ctx.stroke(); }
+function mFill(pts, fill) { mPoly(pts); ctx.fillStyle = fill; ctx.fill(); }
 function mEye(x, y, rx, ry, P, k) { // a red sensor: dark socket, hot core and an additive glow
   ctx.fillStyle = '#0c0d0f'; bE(ctx, x, y, rx * 1.5, ry * 1.5); ctx.fill();
   ctx.fillStyle = P.red; bE(ctx, x, y, rx, ry); ctx.fill();
@@ -360,7 +360,7 @@ function mEye(x, y, rx, ry, P, k) { // a red sensor: dark socket, hot core and a
   ctx.fillStyle = 'rgba(255,220,200,.8)'; bE(ctx, x, y, rx * 0.45, ry * 0.45); ctx.fill();
   ctx.globalCompositeOperation = go;
 }
-function mFoot(x, y, w, h, P) { ctx.fillStyle = P.hullD; ctx.fillRect(x - w / 2, y - h / 2, w, h); ctx.fillStyle = P.hull; ctx.fillRect(x - w / 2 + 1, y - h / 2 + 1, w - 2, h * 0.4); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.8; ctx.strokeRect(x - w / 2, y - h / 2, w, h); }
+function mFoot(x, y, w, h, P) { ctx.fillStyle = P.hullD; ctx.fillRect(x - w / 2, y - h / 2, w, h); ctx.fillStyle = P.hull; ctx.fillRect(x - w / 2 + 1, y - h / 2 + 1, w - 2, h * 0.4);  }
 
 /* bodies in the unit's frame (forward = +x), R = hit radius. a may be a stub for wrecks (no animation). */
 function drawBailiffBody(a, R, P, lx, ly) {
@@ -370,7 +370,7 @@ function drawBailiffBody(a, R, P, lx, ly) {
   if (P.glow) { ctx.fillStyle = P.red; ctx.fillRect(-R * 0.9, -R * 0.1, R * 0.12, R * 0.2); }
   mFill([R * 0.45, -R * 0.55, R * 0.12, -R * 0.78, -R * 0.5, -R * 0.62, -R * 0.66, 0, -R * 0.5, R * 0.62, R * 0.12, R * 0.78, R * 0.45, R * 0.55, R * 0.62, 0], mGrad(R, lx, ly, P.hullL, P.hullD));
   ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-R * 0.1, -R * 0.6); ctx.lineTo(-R * 0.1, R * 0.6); ctx.stroke(); // chest seam
-  for (let s = -1; s <= 1; s += 2) { ctx.fillStyle = mGrad(R * 0.4, lx, ly, P.plateL, P.hull); bE(ctx, -R * 0.05, s * R * 0.68, R * 0.36, R * 0.27); ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.8; ctx.stroke(); } // pauldrons
+  for (let s = -1; s <= 1; s += 2) { ctx.fillStyle = mGrad(R * 0.4, lx, ly, P.plateL, P.hull); bE(ctx, -R * 0.05, s * R * 0.68, R * 0.36, R * 0.27); ctx.fill();  } // pauldrons
   // rifle along the right side
   ctx.fillStyle = '#16191c'; ctx.fillRect(-R * 0.1, R * 0.32, R * 1.65, R * 0.2); ctx.fillStyle = '#3a4046'; ctx.fillRect(R * 0.15, R * 0.27, R * 0.6, R * 0.3);
   if (P.glow) { ctx.fillStyle = P.red; ctx.fillRect(R * 1.35, R * 0.35, R * 0.18, R * 0.14); }
@@ -390,7 +390,7 @@ function drawShearBody(a, R, P, lx, ly) {
     const sw = hot ? 0.25 : Math.sin(ph * 0.5) * 0.1, bx = R * 1.75, by = s * R * (0.75 - sw);
     ctx.strokeStyle = P.hullD; ctx.lineWidth = R * 0.22; ctx.beginPath(); ctx.moveTo(R * 0.1, s * R * 0.45); ctx.lineTo(R * 0.7, s * R * 0.8); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(R * 0.6, s * R * 0.7); ctx.quadraticCurveTo(R * 1.3, s * R * 1.15, bx, by); ctx.quadraticCurveTo(R * 1.2, s * R * 0.8, R * 0.7, s * R * 0.55); ctx.closePath();
-    ctx.fillStyle = P.glow ? '#cfd6dd' : P.plate; ctx.fill(); ctx.strokeStyle = P.ink; ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.fillStyle = P.glow ? '#cfd6dd' : P.plate; ctx.fill();
     if (hot && P.glow) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,70,40,.9)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(R * 0.7, s * R * 0.72); ctx.quadraticCurveTo(R * 1.3, s * R * 1.15, bx, by); ctx.stroke(); ctx.globalCompositeOperation = go; }
   }
   mFill([R * 0.85, 0, R * 0.25, -R * 0.45, -R * 0.75, -R * 0.32, -R * 0.95, 0, -R * 0.75, R * 0.32, R * 0.25, R * 0.45], mGrad(R, lx, ly, P.hullL, P.hullD));
@@ -404,7 +404,7 @@ function drawAssessorBody(a, R, P, lx, ly) {
     const kick = a.fireT > 0 && ((a.burstN % 2 ? 1 : -1) === s) ? -R * 0.12 : 0;
     ctx.fillStyle = P.hullD; ctx.fillRect(-R * 0.3 + kick, s * R * 0.95 - R * 0.22, R * 1.0, R * 0.44);
     ctx.fillStyle = '#15181b'; ctx.fillRect(R * 0.6 + kick, s * R * 0.95 - R * 0.17, R * 0.6, R * 0.13); ctx.fillRect(R * 0.6 + kick, s * R * 0.95 + R * 0.04, R * 0.6, R * 0.13);
-    ctx.strokeStyle = P.ink; ctx.lineWidth = 1; ctx.strokeRect(-R * 0.3 + kick, s * R * 0.95 - R * 0.22, R * 1.0, R * 0.44);
+
     if (spin && P.glow) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,50,' + (0.5 + 0.4 * Math.sin(G.t * 40)) + ')'; bE(ctx, R * 1.22 + kick, s * R * 0.95, R * 0.14, R * 0.22); ctx.fill(); ctx.globalCompositeOperation = go; }
   }
   // hull
@@ -430,12 +430,12 @@ function drawLevyBody(a, R, P, lx, ly) {
   for (let s = -1; s <= 1; s += 2) { // treads
     ctx.fillStyle = '#1a1d20'; ctx.fillRect(-R * 0.85, s * R * 0.72 - R * 0.22, R * 1.7, R * 0.44);
     ctx.strokeStyle = 'rgba(120,128,136,.5)'; ctx.lineWidth = 1; for (let k = 0; k < 7; k++) { const x = -R * 0.85 + ((k + tr) / 7) * R * 1.7; ctx.beginPath(); ctx.moveTo(x, s * R * 0.72 - R * 0.2); ctx.lineTo(x, s * R * 0.72 + R * 0.2); ctx.stroke(); }
-    ctx.strokeStyle = P.ink; ctx.strokeRect(-R * 0.85, s * R * 0.72 - R * 0.22, R * 1.7, R * 0.44);
+
   }
   mFill([R * 0.75, -R * 0.5, -R * 0.7, -R * 0.55, -R * 0.82, 0, -R * 0.7, R * 0.55, R * 0.75, R * 0.5, R * 0.9, 0], mGrad(R, lx, ly, P.hullL, P.hullD), 1.2);
   // rocket pod: 2 x 3 tubes
   const px = -R * 0.55, pw = R * 0.95, ph = R * 0.8;
-  ctx.fillStyle = mGrad(R * 0.6, lx, ly, P.plateL, P.plate); ctx.fillRect(px, -ph / 2, pw, ph); ctx.strokeStyle = P.ink; ctx.lineWidth = 1; ctx.strokeRect(px, -ph / 2, pw, ph);
+  ctx.fillStyle = mGrad(R * 0.6, lx, ly, P.plateL, P.plate); ctx.fillRect(px, -ph / 2, pw, ph);
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
     const cx = px + pw * (0.2 + i * 0.3), cy = (j ? 0.2 : -0.2) * ph * 1.1;
     ctx.fillStyle = '#0d0f11'; ctx.beginPath(); ctx.arc(cx, cy, R * 0.11, 0, TAU); ctx.fill();
@@ -508,10 +508,10 @@ function drawFab(n) {
     const j = (k + 1) % 8, an = Math.PI / 8 + (k + 0.5) * Math.PI / 4, f = clamp(0.5 + 0.5 * (Math.cos(an) * LIGHT_X + Math.sin(an) * LIGHT_Y), 0, 1);
     const c = dead ? 30 + f * 24 : 58 + f * 70;
     ctx.beginPath(); ctx.moveTo(base[k * 2], base[k * 2 + 1]); ctx.lineTo(base[j * 2], base[j * 2 + 1]); ctx.lineTo(top[j * 2], top[j * 2 + 1]); ctx.lineTo(top[k * 2], top[k * 2 + 1]); ctx.closePath();
-    ctx.fillStyle = 'rgb(' + (c | 0) + ',' + ((c * 1.04) | 0) + ',' + ((c * 1.1) | 0) + ')'; ctx.fill(); ctx.strokeStyle = MP.ink; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = 'rgb(' + (c | 0) + ',' + ((c * 1.04) | 0) + ',' + ((c * 1.1) | 0) + ')'; ctx.fill();
   }
-  mPoly(top); const tg = ctx.createLinearGradient(x - 40, y - H - 40, x + 40, y - H + 40); tg.addColorStop(0, dead ? '#3a3633' : '#a2acb6'); tg.addColorStop(1, dead ? '#1c1a18' : '#4e5760'); ctx.fillStyle = tg; ctx.fill(); ctx.strokeStyle = MP.ink; ctx.lineWidth = 1.4; ctx.stroke();
-  ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1; ctx.strokeRect(x - 28, y - H - 28, 56, 56);
+  mPoly(top); const tg = ctx.createLinearGradient(x - 40, y - H - 40, x + 40, y - H + 40); tg.addColorStop(0, dead ? '#3a3633' : '#a2acb6'); tg.addColorStop(1, dead ? '#1c1a18' : '#4e5760'); ctx.fillStyle = tg; ctx.fill();
+  ctx.fillStyle = 'rgba(215,224,231,.48)'; ctx.fillRect(x - 28, y - H - 28, 56, 1);
   // hazard band on the roof edge
   ctx.save(); mPoly(top); ctx.clip(); ctx.strokeStyle = dead ? 'rgba(80,70,40,.6)' : 'rgba(201,162,39,.85)'; ctx.lineWidth = 5; mPoly(top); ctx.stroke(); ctx.restore();
   // forge in the roof
@@ -523,14 +523,14 @@ function drawFab(n) {
   }
   ctx.strokeStyle = dead ? '#2a2725' : '#30363c'; ctx.lineWidth = 2; for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(fx - 12, fy + k * 6); ctx.lineTo(fx + 12, fy + k * 6); ctx.stroke(); } // grate
   for (const sx of [-22, 24]) { // stacks
-    ctx.fillStyle = dead ? '#1e1c1a' : '#3c434a'; ctx.beginPath(); ctx.ellipse(x + sx, y - H - 18, 6, 5, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = MP.ink; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = dead ? '#1e1c1a' : '#3c434a'; ctx.beginPath(); ctx.ellipse(x + sx, y - H - 18, 6, 5, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#0c0d0e'; ctx.beginPath(); ctx.ellipse(x + sx, y - H - 18, 3.5, 3, 0, 0, TAU); ctx.fill();
   }
   if (!dead) { const an = G.t * 1.6 + (n.rot || 0), ex = x + 18, ey = y - H + 16; mEye(ex, ey, 3.4, 3.4, MP, 1.3); ctx.strokeStyle = 'rgba(255,60,40,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + Math.cos(an) * 26, ey + Math.sin(an) * 26); ctx.stroke(); } // sensor sweeping
   for (const h of n.holes) { // vent hatches
     ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.ang);
     if (h.dead) { ctx.fillStyle = '#141210'; ctx.fillRect(-9, -13, 14, 26); ctx.fillStyle = 'rgba(255,120,40,' + (0.2 + 0.15 * Math.sin(G.t * 6 + h.ang)) + ')'; ctx.fillRect(-6, -4, 6, 8); ctx.restore(); continue; }
-    ctx.fillStyle = '#2a2f34'; ctx.fillRect(-12, -15, 18, 30); ctx.strokeStyle = MP.ink; ctx.lineWidth = 1; ctx.strokeRect(-12, -15, 18, 30);
+    ctx.fillStyle = '#2a2f34'; ctx.fillRect(-12, -15, 18, 30);
     const op = h.open > 0 ? Math.min(1, h.open * 4) : 0;
     ctx.fillStyle = '#0a0b0c'; ctx.fillRect(-8, -11, 10, 22);
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,70,40,' + (0.45 + 0.35 * op + 0.15 * Math.sin(G.t * 3 + h.ang)) + ')'; ctx.fillRect(-6, -9 - op * 2, 6, 18 + op * 4); ctx.globalCompositeOperation = 'source-over';
@@ -589,11 +589,11 @@ function drawMachAir(vis) {
     ctx.save(); ctx.globalAlpha = 0.35; ctx.translate(s.x + s.h * 0.45, s.y + s.h * 0.7); ctx.rotate(ang + s.spin); ctx.fillStyle = '#000'; collectorShape(1); ctx.fill(); ctx.restore(); // shadow
     ctx.save(); ctx.translate(s.x, s.y - s.h * 0.35); ctx.rotate(ang + s.spin); ctx.scale(k, k);
     const la = Math.atan2(LIGHT_Y, LIGHT_X) - ang, lx = Math.cos(la), ly = Math.sin(la);
-    collectorShape(1); ctx.fillStyle = mGrad(70, lx, ly, '#9aa4ae', '#2a3036'); ctx.fill(); ctx.strokeStyle = MP.ink; ctx.lineWidth = 1.5; ctx.stroke();
+    collectorShape(1); ctx.fillStyle = mGrad(70, lx, ly, '#9aa4ae', '#2a3036'); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-40, -6, 70, 12); ctx.fillStyle = '#1a1d20'; ctx.fillRect(-26, -14, 30, 28); // cargo bay (open while dropping)
     if (d.t >= DROP_ARRIVE && d.spawned < d.n) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,70,40,.5)'; ctx.fillRect(-24, -12, 26, 24); ctx.globalCompositeOperation = go; }
     for (const [ex, ey] of [[-46, -34], [-46, 34], [10, -46], [10, 46]]) { // engine pods
-      ctx.fillStyle = '#20252a'; bE(ctx, ex, ey, 11, 8); ctx.fill(); ctx.strokeStyle = MP.ink; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#20252a'; bE(ctx, ex, ey, 11, 8); ctx.fill();
       ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,60,' + (0.55 + 0.25 * Math.sin(G.t * 30 + ex)) + ')'; bE(ctx, ex, ey, 6, 5); ctx.fill(); ctx.globalCompositeOperation = go;
     }
     mEye(58, 0, 4, 5, MP, 1.5);

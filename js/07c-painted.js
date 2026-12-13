@@ -181,7 +181,7 @@ function paintNestWeb(n) {
   ctx.save();
   ctx.globalAlpha *= n.dead ? 0.42 : 0.95;
   ctx.drawImage(im, n.x - S/2, n.y - S/2, S, S);
-  const strands = !n.dead && pTint('nestwebglow', '165,240,55');
+  const strands = !n.dead && pTint('nestwebglow', '140,255,90');
   if (strands) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha *= .46 + .12 * Math.sin(G.t * 2);

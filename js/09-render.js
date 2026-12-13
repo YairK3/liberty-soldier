@@ -438,12 +438,12 @@ function drawDeadSoldier(p) { // the fallen soldier lies where they died until t
   ctx.save(); ctx.translate(p.deadX, p.deadY); ctx.rotate(ra); ctx.scale(1.38 * (1 + 0.15 * k), 1.38 * (1 - 0.15 * k));
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(3, 4, 17, 13, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = '#141820'; ctx.beginPath(); ctx.moveTo(-5, -11); ctx.quadraticCurveTo(-16, -15, -24, -12); ctx.lineTo(-26, 3); ctx.quadraticCurveTo(-22, 14, -5, 11); ctx.closePath(); ctx.fill(); // cape laid flat, rumpled
-  ctx.strokeStyle = '#8a7020'; ctx.lineWidth = 1; ctx.stroke(); ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.moveTo(-8, -4); ctx.lineTo(-22, -6); ctx.moveTo(-8, 4); ctx.lineTo(-21, 7); ctx.stroke();
+  ctx.strokeStyle = '#8a7020'; ctx.lineWidth = 1; ctx.stroke(); ctx.strokeStyle = 'rgba(197,214,226,.25)'; ctx.beginPath(); ctx.moveTo(-8, -4); ctx.lineTo(-22, -6); ctx.moveTo(-8, 4); ctx.lineTo(-21, 7); ctx.stroke();
   ctx.strokeStyle = '#8e8770'; ctx.lineWidth = 3.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(2, 9); ctx.quadraticCurveTo(9, 16, 15, 14); ctx.stroke(); // flung arm
   ctx.fillStyle = '#16191e'; ctx.save(); ctx.translate(14, -12); ctx.rotate(0.7); ctx.fillRect(0, -2, 22, 4); ctx.restore(); // dropped rifle
-  ctx.fillStyle = '#9a9378'; ctx.beginPath(); ctx.ellipse(0, 0, 10, 12.5, 0, 0, TAU); ctx.fill(); soldierLit(0, 0, 10, 12.5, lx, ly, 0.5); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#9a9378'; ctx.beginPath(); ctx.ellipse(0, 0, 10, 12.5, 0, 0, TAU); ctx.fill(); soldierLit(0, 0, 10, 12.5, lx, ly, 0.5); ctx.strokeStyle = 'rgba(197,214,226,.25)'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.strokeStyle = '#1c1e22'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-7, -9); ctx.lineTo(6, 8); ctx.moveTo(-7, 9); ctx.lineTo(6, -8); ctx.stroke();
-  ctx.fillStyle = '#a49d82'; ctx.beginPath(); ctx.arc(2, 0, 7, 0, TAU); ctx.fill(); soldierLit(2, 0, 7, 7, lx, ly, 0.6); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#a49d82'; ctx.beginPath(); ctx.arc(2, 0, 7, 0, TAU); ctx.fill(); soldierLit(2, 0, 7, 7, lx, ly, 0.6); ctx.strokeStyle = 'rgba(197,214,226,.25)'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.fillStyle = '#333'; ctx.fillRect(5, -4, 2.4, 8);
   ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(5.4, -3); ctx.lineTo(6.6, 1); ctx.moveTo(6.2, -1); ctx.lineTo(5.4, 3); ctx.stroke(); // cracked visor
   ctx.restore();

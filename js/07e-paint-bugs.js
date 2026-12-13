@@ -92,7 +92,7 @@ function paintLegs(a, t, R, tuck) {
       base.c * cos - base.a * sin, base.d * cos - base.b * sin,
       base.e + base.a * mx + base.c * my, base.f + base.b * mx + base.d * my
     );
-    ctx.drawImage(sheet, (n % 8) * C, ((n / 8) | 0) * C, C, C, -S / 2, -S / 2, S, S);
+    drawRelief(ctx, 'brood', sheet, (n % 8) * C, ((n / 8) | 0) * C, C, C, -S / 2, -S / 2, S, S);
   }
   ctx.setTransform(base);
   return true;

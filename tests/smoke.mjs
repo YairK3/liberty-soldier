@@ -182,6 +182,20 @@ try {
     });
     await sleep(1700);
     await snap('nest');
+    await page.evaluate(async () => {
+      window.__faction = 'tithe';
+      startMission(3);
+      G.state = 'play';
+      G.intro = null;
+      G.player.dropT = 0;
+      __g.god();
+      await paintLoadAll(paintBiomeOf(G.world), null, 30000);
+      const n = G.world.nests[0];
+      __g.tp(n.x - 130, n.y + 80);
+      spawnAlien('assessor', n.x - 80, n.y + 130, true, true);
+    });
+    await sleep(2300);
+    await snap('tithe');
     console.log('EDGE_BENCH', JSON.stringify(metrics));
     check(metrics.crossed && metrics.returned, 'crossed the mission boundary and returned after 90 s');
     await page.close();

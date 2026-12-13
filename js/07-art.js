@@ -465,6 +465,33 @@ function bakeGroundTile(w, tx, ty) {
     path(1.2, 1.5); g.strokeStyle = glt; g.lineWidth = 6; g.stroke(); // lit far lip
     path(0, 0); g.strokeStyle = 'rgba(6,3,2,.95)'; g.lineWidth = 7.4; g.stroke(); // the recessed, charred channel
     path(-0.6, -0.7); g.strokeStyle = 'rgba(30,14,6,.9)'; g.lineWidth = 2.2; g.stroke(); g.lineJoin = 'round';
+    // Alternate hot pockets with narrow seams. Taper branches to their tips.
+    for (let branch = 0; branch < J.length; branch++) {
+      const line = J[branch];
+      let lastX = 0, lastY = 0;
+      for (let j = 0; j < line.length; j += 2) {
+        const x = line[j], y = line[j+1];
+        const dx = line[Math.min(j+2,line.length-2)] - line[Math.max(0,j-2)];
+        const dy = line[Math.min(j+3,line.length-1)] - line[Math.max(1,j-1)];
+        const pocket = 0.5 + 0.5 * Math.sin(j * .16 + cr.ph);
+        const taper = branch ? .58 * (1 - j / line.length) : Math.min(1,j/12,(line.length-j)/12);
+        const radius = (.75 + taper * (1.4 + pocket * 3.8)) * (.6 + (pHash(x,y) % 100) * .007);
+        const offset = radius / (Math.hypot(dx,dy) || 1);
+        const nx = -dy*offset, ny = dx*offset;
+        if (j && near(x,y,30)) {
+          const px = line[j-2], py = line[j-1];
+          g.beginPath();
+          g.moveTo(px-lastX,py-lastY);
+          g.lineTo(x-nx,y-ny);
+          g.lineTo(x+nx,y+ny);
+          g.lineTo(px+lastX,py+lastY);
+          g.closePath();
+          g.fillStyle = 'rgba(' + pal.crack + ',' + (.48 + pocket*.44) + ')';
+          g.fill();
+        }
+        lastX = nx; lastY = ny;
+      }
+    }
     // Fractured shelves on either side of the throat. Use world coordinates
     // for the chips so every tile agrees across its padded edge.
     for (const line of J) for (let j = 2; j < line.length; j += 2) {
@@ -475,9 +502,9 @@ function bakeGroundTile(w, tx, ty) {
       const reach = side * (3 + bits % 7) / (Math.hypot(dx,dy) || 1);
       const tx = x + dx * .35 - dy * reach, ty = y + dy * .35 + dx * reach;
       g.beginPath();
-      g.moveTo(x,y);
+      g.moveTo(x - dy * reach * .45, y + dx * reach * .45);
       g.lineTo(tx,ty);
-      g.lineTo(x+dx,y+dy);
+      g.lineTo(x + dx - dy * reach * .4, y + dy + dx * reach * .4);
       g.fillStyle = side > 0 ? '#100f14' : '#1c1e25';
       g.fill();
       if (tx + ty > x + y) {
@@ -724,7 +751,7 @@ function drawGround(w, vis, L, T, R, B) {
     const pass = (width, style) => { ctx.strokeStyle = style; ctx.lineWidth = width; ctx.beginPath(); for (const l of J) { ctx.moveTo(l[0], l[1]); for (let k = 2; k < l.length; k += 2) ctx.lineTo(l[k], l[k + 1]); } ctx.stroke(); };
     const cc = w.pal.crack; // the charred channel is baked into the tiles; only a tight hot core burns live, added
     ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'miter'; ctx.miterLimit = 3;
-    pass(2.1, 'rgba(' + cc + ',' + 0.35 * pulse + ')');
+    pass(4.2, 'rgba(' + cc + ',' + 0.24 * pulse + ')');
     pass(1.5, 'rgba(' + cc + ',' + 0.9 * pulse + ')');
     pass(0.7, 'rgba(' + w.pal.crackCore + ',' + pulse + ')');
     ctx.globalCompositeOperation = 'source-over'; ctx.lineJoin = 'round';
@@ -996,6 +1023,7 @@ function drawRock(rk) {
 const BUG = { body: '#c9822e', edge: '#6e3c12', hi: '#f2c45a', head: '#8e4a1a', bile: '#ffb21e', mand: '#efe2c4' };
 const BUG_NB = 24, BUG_LA = Math.atan2(LIGHT_Y, LIGHT_X);
 const BUG_SPR = { px: 0, c: {}, sil: {}, corpse: {}, legs: {}, shadow: null }, BUG_LF = 16, LEG_STUB = { gait: 0, leg: 0 };
+const CHITIN_JOINT = ['#18181e', '#50453e', '#bdac91'];
 const BUG_LEG = new Float32Array(36);
 const BUG_COL = { // c chitin, p plates, h head, leg colours
   skitter: { c: [176, 104, 38], p: [212, 142, 56], h: [130, 66, 24], lg: ['#2c1608', '#a8682a', '#e0a860'] },
@@ -1192,7 +1220,7 @@ function bugLegs(g, a, R, w, spread, mode, C) {
   }
   const passes = 3;
   for (let pass = 0; pass < passes; pass++) {
-    g.strokeStyle = C.lg[pass]; const ww = pass === 0 ? w + 1.6 : pass === 1 ? w : w * 0.32;
+    g.strokeStyle = CHITIN_JOINT[pass]; const ww = pass === 0 ? w + 0.65 : pass === 1 ? w : w * 0.32;
     for (let seg = 0; seg < 2; seg++) {
       g.lineWidth = seg ? ww * 0.62 : ww; g.beginPath();
       for (let i = 0; i < 6; i++) { const o = i * 6 + seg * 2; g.moveTo(P[o] + (pass === 2 ? -0.3 : 0), P[o + 1] - (pass === 2 ? 0.3 : 0)); g.lineTo(P[o + 2] + (pass === 2 ? -0.3 : 0), P[o + 3] - (pass === 2 ? 0.3 : 0)); }
