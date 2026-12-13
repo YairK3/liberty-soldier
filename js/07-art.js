@@ -648,7 +648,7 @@ function drawGround(w, vis, L, T, R, B) {
     if (tile) {
       tile.used = GT.frame;
       const density = tile.k;
-      if (density !== k && !refresh) refresh = { tile, tx, ty };
+      if ((density !== k || tile.stale) && !refresh) refresh = { tile, tx, ty };
       // Half-unit overlap hides seams.
       ctx.drawImage(tile.cv, (P - 0.5) * density, (P - 0.5) * density, (S + 1) * density, (S + 1) * density,
         tx * S - 0.5, ty * S - 0.5, S + 1, S + 1);
@@ -673,6 +673,7 @@ function drawGround(w, vis, L, T, R, B) {
     const old = tile.cv;
     tile.cv = bakeGroundTile(w, tx, ty);
     tile.k = k;
+    tile.stale = false;
     if (GT.free.length < 8) GT.free.push(old);
   }
   const nv = (tx1 - tx0 + 1) * (ty1 - ty0 + 1), cap = nv + (k > 2.5 ? Math.max(4, nv >> 2) : Math.max(8, nv >> 1)); // what's in view plus a margin (memory ≈ 1.5 screens)

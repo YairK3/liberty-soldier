@@ -19,7 +19,11 @@ function queuePaintMip(name, im) {
   if (typeof createImageBitmap !== 'function' || paintMips.pixels >= 24 * 1024 * 1024) return;
   let ratio;
   const density = BASE_SCALE * DPR * VIEW_ZOOM;
-  if (name.startsWith('bug-')) {
+  if (name.startsWith('ground-')) {
+    // A 512-unit repeat needs at most 1024 pixels at two pixels per unit.
+    // Filter it once instead of sampling a full sheet for every cold tile.
+    ratio = 1024 / im.naturalWidth;
+  } else if (name.startsWith('bug-')) {
     const type = name.split('-')[1], layout = PBT[type];
     if (!layout) return;
     const size = ALIENS[type].r * layout.w * PB.bugK;
@@ -70,7 +74,10 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
       const world = GT.w;
       clearTimeout(PAINT.refresh);
       PAINT.refresh = setTimeout(() => {
-        if (GT.w === world) GT.w = null;
+        if (GT.w === world) {
+          // Keep displaying valid terrain while drawGround refreshes visible tiles.
+          for (const tile of GT.map.values()) tile.stale = true;
+        }
       }, 120);
     };
     im.onerror = () => { im.bad = true; };
@@ -123,7 +130,13 @@ function paintGround(w) { // the painted ground pattern for this world, or null
   if (!paintOn()) return null;
   const b = paintBiomeOf(w); if (PAINT.biome !== b || PAINT.faction !== G.faction) { PAINT.biome = b; paintPreload(b); }
   const im = pimg('ground-' + b); if (!im) return null;
-  if (PAINT.groundFor !== im) { const c = document.createElement('canvas').getContext('2d'); PAINT.groundPat = c.createPattern(im, 'repeat'); PAINT.groundPat.setTransform(new DOMMatrix().scale(512 / im.naturalWidth)); PAINT.groundFor = im; }
+  const source = im.mip && GT.k <= 2 ? im.mip : im;
+  if (PAINT.groundFor !== source) {
+    const c = document.createElement('canvas').getContext('2d');
+    PAINT.groundPat = c.createPattern(source, 'repeat');
+    PAINT.groundPat.setTransform(new DOMMatrix().scale(512 / (source.naturalWidth || source.width)));
+    PAINT.groundFor = source;
+  }
   return { b, pat: PAINT.groundPat };
 }
 function paintPebble(g, PT, x, y, size, seed) { const im = pimg('pebbles-' + PT.b); if (!im) return; const P = PB.peb; pCell(g, im, P.cell, P.cols, seed % P.n, x, y, size); }

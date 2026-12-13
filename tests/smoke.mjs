@@ -127,6 +127,7 @@ try {
       const results = {};
       for (const [phase, until] of [['warmup', 78], ['interior', 90], ['approach', 96], ['edge', 108]]) {
         const times = [last], gaps = [];
+        let longest = 0, spike;
         while (last - start < until * 1000) {
           const t = (last - start) / 1000;
           // Traverse the interior, head west at 90 s, then weave across x=0.
@@ -141,6 +142,11 @@ try {
           if (G.state !== 'play' || G.player.dead) throw new Error('Edge benchmark left gameplay');
           if (G.oob) crossed = true;
           else if (crossed) returned = true;
+          if (now - last > longest) {
+            longest = now - last;
+            spike = { at: +t.toFixed(2), ms: +longest.toFixed(1), tiles: GT.map.size,
+              bugs: G.aliens.length, height: cv.height, lighting: fxOn() };
+          }
           gaps.push(now - last);
           times.push(now);
           last = now;
@@ -152,7 +158,7 @@ try {
           fps: +(1000 * gaps.length / (last - times[0])).toFixed(1),
           slowest30: worst ? +(30000 / worst).toFixed(1) : null,
           p95: +gaps[Math.ceil(gaps.length * 0.95) - 1].toFixed(1),
-          over50ms: gaps.filter(ms => ms > 50).length,
+          over50ms: gaps.filter(ms => ms > 50).length, spike,
           width: cv.width, height: cv.height, bugs: G.aliens.length, lighting: fxOn()
         };
       }
