@@ -137,7 +137,7 @@ function paintGround(w) { // the painted ground pattern for this world, or null
     PAINT.groundPat.setTransform(new DOMMatrix().scale(512 / (source.naturalWidth || source.width)));
     PAINT.groundFor = source;
   }
-  return { b, pat: PAINT.groundPat };
+  return { b, pat: PAINT.groundPat, source };
 }
 function paintPebble(g, PT, x, y, size, seed) { const im = pimg('pebbles-' + PT.b); if (!im) return; const P = PB.peb; pCell(g, im, P.cell, P.cols, seed % P.n, x, y, size); }
 function paintCrater(g, PT, x, y, r, v, sq, rot) {

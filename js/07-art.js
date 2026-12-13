@@ -653,8 +653,17 @@ function drawGround(w, vis, L, T, R, B) {
       ctx.drawImage(tile.cv, (P - 0.5) * density, (P - 0.5) * density, (S + 1) * density, (S + 1) * density,
         tx * S - 0.5, ty * S - 0.5, S + 1, S + 1);
     } else {
-      ctx.fillStyle = groundPattern(paintGround(w));
-      ctx.fillRect(tx * S, ty * S, S, S);
+      // A 512-unit repeat contains exactly four tiles. Blit the corresponding
+      // quadrant directly while the detailed terrain catches up with the camera.
+      const painted = paintGround(w);
+      if (painted && S === 256) {
+        const im = painted.source, half = (im.naturalWidth || im.width) / 2;
+        ctx.drawImage(im, (tx & 1) * half, (ty & 1) * half, half, half,
+          tx * S - 0.5, ty * S - 0.5, S + 1, S + 1);
+      } else {
+        ctx.fillStyle = groundPattern(painted);
+        ctx.fillRect(tx * S, ty * S, S, S);
+      }
     }
   }
   let prefetch = budget === initialBudget && Number.isFinite(budget);
