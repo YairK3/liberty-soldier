@@ -164,6 +164,18 @@ try {
       }
       return { ...results, crossed, returned, gameSeconds: Math.round(G.time) };
     });
+    const snap = async name => {
+      const data = (await page.screenshot({type: 'jpeg', quality: 84})).toString('base64');
+      for (const part of data.match(/.{1,6000}/g)) console.log('CAPTURE_' + name + ' ' + part);
+    };
+    await snap('edge');
+    await page.evaluate(() => {
+      const n = G.world.nests[0];
+      __g.tp(n.x - 100, n.y + 60);
+      for (let i = 0; i < 6; i++) spawnAlien(i % 2 ? 'charger' : 'skitter', n.x - 50 + i * 18, n.y + 120, true, true);
+    });
+    await sleep(1700);
+    await snap('nest');
     console.log('EDGE_BENCH', JSON.stringify(metrics));
     check(metrics.crossed && metrics.returned, 'crossed the mission boundary and returned after 90 s');
     await page.close();

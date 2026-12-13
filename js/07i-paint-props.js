@@ -55,7 +55,7 @@ function paintCrate(c) { ctx.rotate(-c.rot); const ok = ppRot(ctx, c.open ? 'cra
 function paintSample(sm) { return ppMisc(ctx, sm.rare ? 'sampler' : 'samplec', sm.x, sm.y, 1.4); }
 function paintSampleDrop(sd) { ppMisc(ctx, 'sampledrop', sd.x, sd.y); }
 /* ---------- drop pods ---------- */
-function paintPodBody(x, y, s) { return ppMisc(ctx, 'podbody', x, y, s); }
+function paintPodBody(x, y, s) { podDoor(x, y, s); return true; }
 function ppPodTint(pr) { // petals take the colour of the pod that landed there (supply yellow, weapon/pack blue)
   if (pr.ppx === pr.x && pr.ppy === pr.y) return pr.ppc; pr.ppx = pr.x; pr.ppy = pr.y; pr.ppc = '255,206,80';
   for (const pod of G.pods) if (Math.abs(pod.x - pr.x) < 2 && Math.abs(pod.y - pr.y) < 2) { pr.ppc = pod.kind === 'supply' ? '255,206,80' : '90,180,255'; break; }
@@ -71,7 +71,12 @@ function paintPodProp(pr) {
 function paintPickup(pod) {
   if (pod.kind === 'weapon') { const o = pod.weap.id === 'rocket' || pod.weap.id === 'tube'; return ppMisc(ctx, o ? 'caseo' : 'caseb', pod.x, pod.y); }
   if (pod.kind === 'pack') return ppMisc(ctx, 'pack', pod.x, pod.y, 0.9);
-  if (pod.kind === 'supply') return ppMisc(ctx, pod.used ? 'supply1' : 'supply0', pod.x, pod.y);
+  if (pod.kind === 'supply') {
+    ctx.drawImage(ART.hazeDark, pod.x - 31, pod.y - 28, 62, 58);
+    if (pod.used) return ppMisc(ctx, 'supply1', pod.x, pod.y);
+    podDoor(pod.x, pod.y, 1.25);
+    return true;
+  }
   return false;
 }
 /* Gavel: spare tubes in the pod rack and spent tubes on the ground */

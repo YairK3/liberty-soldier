@@ -34,7 +34,10 @@ function sol2Cell(g, name, i, im) {
   const sheet = im.mip && SCALE * DPR * SOL2.k * 1.1 <= s / 2 && !G.player.jumpT ? im.mip : im;
   const sx = sheet === im ? 1 : sheet.width / im.naturalWidth;
   const sy = sheet === im ? 1 : sheet.height / im.naturalHeight;
-  g.drawImage(sheet, c[0] * sx, c[1] * sy, c[2] * sx, c[3] * sy, c[4] / s, c[5] / s, c[2] / s, c[3] / s);
+  if (g === ctx) {
+    drawRelief(g, name.startsWith('cape2-') ? 'cape' : 'steel', sheet,
+      c[0] * sx, c[1] * sy, c[2] * sx, c[3] * sy, c[4] / s, c[5] / s, c[2] / s, c[3] / s);
+  } else g.drawImage(sheet, c[0] * sx, c[1] * sy, c[2] * sx, c[3] * sy, c[4] / s, c[5] / s, c[2] / s, c[3] / s);
   return true;
 }
 /* one trim cell tinted with the armour colour: neutral shaded paint × colour, alpha = trim coverage. Small LRU of cell canvases. */
@@ -65,7 +68,7 @@ function paintSoldier2(p, w, ra) {
   const gid = sol2Gun(w), lie = p.diveT > 0 || p.proneT > 0, pose = sol2Pose(gid), AR = armour(), wt = SOL2_WT[AR.wt] || 'm';
   const body = lie ? 'sol2-prone' : 'sol2-' + pose + '-' + wt, bim = pimg(body), gim = pimg('gun-' + gid);
   if (!bim || !gim || !sol2A(body) || !sol2A('gun-' + gid)) return null;
-  SOL2.t = G.t; return { v2: 1, i: pIdx(ra), ra, gid, body, bim, gim, lie, col: AR.col, pose };
+  SOL2.t = G.t; return { v2: 1, i: pIdx(ra), ra, gid, body, bim, gim, lie, col: AR.col === '#f2c230' ? '#facc15' : AR.col, pose };
 }
 function paintCape2(p, PS, cp) {
   if (PS.lie) return; // the prone atlas has the cape laid over the legs
@@ -91,6 +94,15 @@ function paintSoldierBody2(p, PS, w, ra, jh) {
   sol2Cell(ctx, PS.body, PS.i, PS.bim); sol2TrimDraw(ctx, PS.body, PS.i, PS.col);
   if (p.pack && !PS.lie) { const pn = 'pack-' + p.pack.id, pim = pimg(pn); if (pim) sol2Cell(ctx, pn, PS.i, pim); }
   ctx.restore();
+  if (!PS.lie) {
+    ctx.save();
+    ctx.scale(K, K);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(4, -4); ctx.lineTo(6.5, 0); ctx.lineTo(4, 4);
+    ctx.lineTo(5, 0); ctx.fill();
+    ctx.restore();
+  }
   if (over) drawGun();
   if (rk > 0.2 && !d.flame && !d.arc && !d.w2 && w.id !== 'rocket') { // muzzle flash at the baked muzzle
     const mx = (G2.muzzle[0] + gx) * K - kick, my = G2.muzzle[1] * K, fk = rk * (d.mag <= 1 || w.id === 'shotgun' || w.id === 'rail' || w.id === 'dmr' ? 1.5 : 1), go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';

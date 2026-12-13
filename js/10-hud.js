@@ -319,7 +319,7 @@ function drawCompass() {
     cctx.fillStyle = 'rgba(232,236,241,' + (major ? 0.9 : mid ? 0.5 : 0.28) * fade + ')'; cctx.fillRect(x - 0.5, H - h, 1, h);
     const under = lbl.some(m => Math.abs(m.sx - x) < 16);
     if (under) { /* a distance label sits here */ }
-    else if (major) { cctx.font = '700 14px "Barlow Condensed", sans-serif'; cctx.fillStyle = d === 0 ? 'rgba(255,90,60,' + fade + ')' : 'rgba(240,243,246,' + fade + ')'; cctx.fillText(COMPASS_LBL[d / 45], x, H - 13); }
+    else if (major) { cctx.font = '700 13px "Barlow Condensed", sans-serif'; cctx.fillStyle = d === 0 ? 'rgba(255,90,60,' + fade + ')' : 'rgba(240,243,246,' + fade + ')'; cctx.fillText(COMPASS_LBL[d / 45], x, H - 13); }
     else if (mid && Math.abs(rel) > 0.12) { cctx.font = '600 10px "Barlow Condensed", sans-serif'; cctx.fillStyle = 'rgba(200,208,218,' + 0.55 * fade + ')'; cctx.fillText(d, x, H - 13); }
   }
   for (const m of CMP_MARKS) {
@@ -330,7 +330,7 @@ function drawCompass() {
     cctx.strokeStyle = 'rgba(0,0,0,.6)'; cctx.lineWidth = 2; cctx.stroke(); cctx.fill();
     if (m.lbl) {
       cctx.font = (isNear ? '700 12px' : '600 10px') + ' "Barlow Condensed", sans-serif';
-      cctx.fillStyle = isNear ? '#fff' : 'rgba(220,226,232,.8)'; cctx.fillText(Math.round(m.dist / 10) + 'm', m.sx, 28);
+      cctx.fillStyle = isNear ? '#fff' : 'rgba(220,226,232,.72)'; cctx.fillText(Math.round(m.dist / 10) + 'm', m.sx, 28);
     }
   }
   cctx.globalAlpha = 1;

@@ -103,9 +103,23 @@ function paintBugBody(a, t, R, vs, fl) {
   const i = pIdx(a.ang), S = PBT[t].w * R * PB.bugK;
   if (!pBugCell(t, i, S)) return false;
   ctx.save(); ctx.rotate(-i / 32 * TAU); ctx.scale(1 / vs, 1 / vs);
-  ctx.drawImage(PBC.im, PBC.sx, PBC.sy, PBC.c, PBC.c, -S / 2, -S / 2, S, S);
+  drawRelief(ctx, 'brood', PBC.im, PBC.sx, PBC.sy, PBC.c, PBC.c, -S / 2, -S / 2, S, S);
   if (fl) { const s = pSilCell(PBC.key, PBC.im, PBC.sx, PBC.sy, PBC.c); ctx.globalAlpha *= fl; ctx.drawImage(s, -S / 2, -S / 2, S, S); }
-  ctx.restore(); return true;
+  ctx.restore();
+  if (!fl) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(112,245,43,.83)';
+    ctx.beginPath();
+    for (const side of [-1, 1]) for (let j = 0; j < 3; j++) {
+      const x = R * (-0.91 + j * .26), y = side * R * (.31 + j * .045);
+      ctx.moveTo(x, y);
+      ctx.ellipse(x, y, R * .065, R * .15, side * .45, 0, TAU);
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+  return true;
 }
 /* ---------- Shield Skitter plate (world frame) ---------- */
 function paintShield(a, jo) {

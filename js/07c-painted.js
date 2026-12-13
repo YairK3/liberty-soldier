@@ -89,7 +89,7 @@ const paintOn = () => !(SAVE && SAVE.gfx === 'painted-off');
 function paintBiomeOf(w) { const d = w && w.pal && w.pal.deco; return d === 'ash' || d === 'frost' ? d : 'hive'; }
 function paintPreload(b) { // ask for everything a biome needs, and the shared sprites
   for (const n of ['ground-' + b, 'pebbles-' + b, 'rocks-' + b, 'nest-' + b, 'nestweb-' + b, 'scorch', 'nestglow', 'nestwebglow']) pimg(n);
-  for (let v = 0; v < 3; v++) { pimg('crater-' + b + '-' + v); pimg('lava-' + b + '-' + v); pimg('lavaglow-' + b + '-' + v); }
+  for (let v = 0; v < 3; v++) { pimg('crater-' + b + '-' + v); }
   if (b === 'ash') pimg('rocksglow-ash');
   const terrain = window.PAINT_SETS.find(set => set.name === 'terrain');
   if (terrain) for (const name of terrain.files(b)) pimg(name);
@@ -142,27 +142,27 @@ function paintGround(w) { // the painted ground pattern for this world, or null
 function paintPebble(g, PT, x, y, size, seed) { const im = pimg('pebbles-' + PT.b); if (!im) return; const P = PB.peb; pCell(g, im, P.cell, P.cols, seed % P.n, x, y, size); }
 function paintCrater(g, PT, x, y, r, v, sq, rot) {
   const im = pimg('crater-' + PT.b + '-' + (v % 3)); if (!im) return false;
-  const W = r / 0.4; g.save(); g.translate(x, y); if (rot) g.rotate(rot * 0.15); g.drawImage(im, -W / 2, -W / 2 * (sq || 1), W, W * (sq || 1)); g.restore(); return true;
+  const W = r / 0.4; g.save(); g.translate(x, y); if (rot) g.rotate(rot * 0.15); drawRelief(g, 'stone', im, 0, 0, im.width, im.height, -W / 2, -W / 2 * (sq || 1), W, W * (sq || 1)); g.restore(); return true;
 }
-function lavaBlocked(q) { const w = G.world; if (!w) return false; for (const rk of w.rocks) if (Math.hypot(rk.x - q.x, rk.y - q.y) < rk.r + q.s * 0.42) return true; return false; }
-function lavaPatches(cr) { // molten patches along a crack line, placed deterministically
-  if (cr.lp) return cr.lp; const l = cr.lines[0], out = []; let acc = 120;
-  for (let i = 2; i < l.length; i += 2) { const dx = l[i] - l[i - 2], dy = l[i + 1] - l[i - 1], d = Math.hypot(dx, dy); acc += d;
-    if (acc > 210) { acc = 0; const h = pHash(l[i], l[i + 1]), q = { x: l[i] - dx * 0.4, y: l[i + 1] - dy * 0.4, s: 150 + (h % 70), v: h % 3, ph: (h % 628) / 100 }; if (!lavaBlocked(q)) out.push(q); } }
-  return cr.lp = out;
-}
-function paintLava(g, PT, cr, near) { for (const q of lavaPatches(cr)) { if (!near(q.x, q.y, q.s / 2)) continue; const im = pimg('lava-' + PT.b + '-' + q.v); if (im) g.drawImage(im, q.x - q.s / 2, q.y - q.s / 2, q.s, q.s); } }
 /* ---------- rocks ---------- */
 function paintRock(rk) {
   if (!paintOn()) return false;
   const im = pimg('rocks-' + paintBiomeOf(G.world)); if (!im) return false;
-  const R = PB.rock, S = rk.r / R.frac; pCell(ctx, im, R.cell, R.cols, (rk.seed >>> 0) % PB.rock.n, rk.x, rk.y, S); return true;
+  const R = PB.rock, S = rk.r / R.frac; const i = (rk.seed >>> 0) % R.n;
+  drawRelief(ctx, 'stone', im, i % R.cols * R.cell, Math.floor(i / R.cols) * R.cell, R.cell, R.cell, rk.x - S/2, rk.y - S/2, S, S); return true;
 }
 /* ---------- nests ---------- */
 function paintHole(h, dead) {
   if (!paintOn()) return false;
   const im = pimg('nest-' + paintBiomeOf(G.world)); if (!im) return false;
-  const v = ((h.rot * 10) | 0) % 3, S = h.r * 1.85 / PB.nest.frac; pCell(ctx, im, PB.nest.cell, PB.nest.cols, dead ? v + 3 : v, h.x, h.y, S); return true;
+  const v = ((h.rot * 10) | 0) % 3, S = h.r * 1.85 / PB.nest.frac; pCell(ctx, im, PB.nest.cell, PB.nest.cols, dead ? v + 3 : v, h.x, h.y, S);
+  if (!dead) {
+    ctx.fillStyle = 'rgba(3,5,10,.9)';
+    ctx.beginPath();
+    ctx.ellipse(h.x, h.y, h.r * .73, h.r * .62, h.rot, 0, TAU);
+    ctx.fill();
+  }
+  return true;
 }
 function paintNestWeb(n) {
   if (!paintOn() || n.fab || n.spire) return; const im = pimg('nestweb-' + paintBiomeOf(G.world)); if (!im) return;
@@ -184,10 +184,7 @@ function paintGlow(gg, w, vis) {
   if (!paintOn()) return;
   const b = paintBiomeOf(w), t = G.t;
   gg.globalAlpha = 1;
-  if (pimg('ground-' + b)) for (const cr of w.cracks) { if (!vis(cr.x, cr.y, cr.r + 140)) continue; // molten patches
-    for (const q of lavaPatches(cr)) { if (!vis(q.x, q.y, q.s / 2)) continue; const c = pTint('lavaglow-' + b + '-' + q.v, b === 'frost' ? '90,200,255' : '255,140,50'); if (!c) continue;
-      gg.globalAlpha = 0.75 + 0.2 * Math.sin(t * 1.7 + q.ph); gg.drawImage(c, q.x - q.s / 2, q.y - q.s / 2, q.s, q.s); } }
-  gg.globalAlpha = 1;
+
   if (b === 'ash' && pimg('rocks-ash')) { const c = pTint('rocksglow-ash', '255,120,40'); if (c) for (const rk of w.rocks) if (vis(rk.x, rk.y, rk.r * 1.3)) pCell(gg, c, PB.rock.cell, PB.rock.cols, (rk.seed >>> 0) % PB.rock.n, rk.x, rk.y, rk.r / PB.rock.frac); }
   if (pimg('nest-' + b)) { const c = pTint('nestglow', '255,140,40'); if (c) for (const n of w.nests) { if (n.fab || n.spire || !vis(n.x, n.y, 300)) continue; for (const h of n.holes) if (!h.dead) { gg.globalAlpha = 0.7 + 0.3 * Math.sin(t * 2 + h.rot); pCell(gg, c, PB.nest.cell, PB.nest.cols, ((h.rot * 10) | 0) % 3, h.x, h.y, h.r * 1.85 / PB.nest.frac); } }
     const wc = pTint('nestwebglow', '140,255,90'); if (wc && pimg('nestweb-' + b)) for (const n of w.nests) { if (n.fab || n.spire || n.dead || !vis(n.x, n.y, 320)) continue; const S = (n.creepR || 260) * 2.3; gg.globalAlpha = 0.3 + 0.12 * Math.sin(t * 1.3 + n.x); gg.drawImage(wc, n.x - S / 2, n.y - S / 2, S, S); } }

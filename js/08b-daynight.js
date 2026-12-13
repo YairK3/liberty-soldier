@@ -214,7 +214,7 @@ function drawEnvOverlay(dt, hi) {
   }
   if (k && dens > 0.03) {
     const W = WEATHER[k], c = W.rgb, cr = (c[0] * air) | 0, cg = (c[1] * air) | 0, cb = (c[2] * air) | 0;
-    const A = W.veil * dens, R0 = W.clear * (1.25 - 0.25 * dens) * SCALE, R1 = R0 + (k === 'fog' ? 95 : 130) * SCALE, cx = psx + ca * 50 * SCALE, cy = psy + sa * 50 * SCALE;
+    const A = 0.53 * W.veil * dens, R0 = W.clear * (1.25 - 0.25 * dens) * SCALE, R1 = R0 + (k === 'fog' ? 95 : 130) * SCALE, cx = psx + ca * 50 * SCALE, cy = psy + sa * 50 * SCALE;
     const g = ctx.createRadialGradient(cx, cy, R0 * 0.5, cx, cy, R1), col = 'rgba(' + cr + ',' + cg + ',' + cb + ',';
     g.addColorStop(0, col + (A * 0.06).toFixed(3) + ')'); g.addColorStop(0.55, col + (A * 0.62).toFixed(3) + ')'); g.addColorStop(1, col + A.toFixed(3) + ')');
     ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
@@ -222,7 +222,7 @@ function drawEnvOverlay(dt, hi) {
       const spr = fogSprite(cr, cg, cb), span = VW * 1.8;
       for (const b of FOG_BANKS) {
         const s = b.s * Math.max(VW, VH), x = ((b.x * span - G.cam.x * SCALE + WX.t * b.v * SCALE * (isStorm(k) ? 6 : 1)) % span + span) % span - s * 0.6, y = ((b.y * VH * 1.6 - G.cam.y * SCALE) % (VH * 1.6) + VH * 1.6) % (VH * 1.6) - s * 0.4;
-        ctx.globalAlpha = 0.32 * dens * b.a * clamp(Math.hypot(x - psx, y - psy) / (s * 0.55), 0.2, 1); ctx.drawImage(spr, x - s * 0.5, y - s * 0.35, s, s * 0.7);
+        ctx.globalAlpha = 0.12 * dens * b.a * clamp(Math.hypot(x - psx, y - psy) / (s * 0.55), 0.2, 1); ctx.drawImage(spr, x - s * 0.5, y - s * 0.35, s, s * 0.7);
       }
       ctx.globalAlpha = 1;
     }

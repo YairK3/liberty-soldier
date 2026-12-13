@@ -187,15 +187,15 @@ function renderLighting(w, sx, sy, vis, dt) {
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
   const PGR = paintGround(w);
-  if (PGR) { for (const cr of w.cracks) if (vis(cr.x, cr.y, cr.r + 200)) for (const q of lavaPatches(cr)) L(q.x, q.y, q.s * 0.9, PGR.b === 'frost' ? '90,190,255' : '255,130,50', 0.42 + 0.08 * Math.sin(t * 1.7 + q.ph)); paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  if (PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   paintGlowObjectives(gg, w, vis);
-  for (const cr of (PGR ? [] : w.cracks)) {
+  for (const cr of w.cracks) {
     if (!vis(cr.x, cr.y, cr.r + 60)) continue;
     const pulse = 0.8 + 0.2 * Math.sin(t * 2 + cr.ph);
     const J = crackJag(cr), path = (g) => { g.beginPath(); for (const l of J) { g.moveTo(l[0], l[1]); for (let k = 2; k < l.length; k += 2) g.lineTo(l[k], l[k + 1]); } };
     const cc = w.pal.crack; // a low warm spill on the ground and a tight bloom on the core, no wide neon ribbon
-    lg.globalAlpha = 1; lg.strokeStyle = 'rgba(' + cc + ',' + 0.1 * pulse + ')'; lg.lineWidth = 46; path(lg); lg.stroke();
-    lg.strokeStyle = 'rgba(' + cc + ',' + 0.22 * pulse + ')'; lg.lineWidth = 14; lg.stroke();
+    lg.globalAlpha = 1; lg.strokeStyle = 'rgba(' + cc + ',' + 0.1 * pulse + ')'; lg.lineWidth = 20; path(lg); lg.stroke();
+    lg.strokeStyle = 'rgba(' + cc + ',' + 0.22 * pulse + ')'; lg.lineWidth = 7; lg.stroke();
     gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + cc + ',' + 0.45 * pulse + ')'; gg.lineWidth = 3.5; path(gg); gg.stroke();
   }
   // hives: glowing bug-hole throats and pulsing spore stalks (cyan creep light only on creep worlds)
@@ -347,7 +347,7 @@ function drawAtmosphere(sx, sy, dt) {
   for (const c of FX.clouds) {
     const x = ((c.x + G.t * c.v) % 4300) - 350;
     if (Math.abs(x - cx) > hw || Math.abs(c.y - cy) > hh) continue;
-    ctx.globalAlpha = c.a; ctx.drawImage(FX.cloud, x - c.s, c.y - c.s * 0.7, c.s * 2, c.s * 1.4);
+    ctx.globalAlpha = c.a * 0.32; ctx.drawImage(FX.cloud, x - c.s, c.y - c.s * 0.7, c.s * 2, c.s * 1.4);
   }
   beamMotes();
   ctx.restore();
@@ -364,8 +364,17 @@ function drawAtmosphere(sx, sy, dt) {
     const sz = m.s * (pal.weather === 'snow' ? 1.5 : pal.weather === 'spores' ? 1.8 : 1.1) * (near ? 2.4 : 1);
     ctx.globalAlpha = a0;
     if (pal.weather === 'snow') { const l = Math.hypot(wx, wy) || 1; ctx.lineWidth = sz * 0.8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - wx / l * sz * 2.5, y - wy / l * sz * 2.5); ctx.stroke(); } // streaks along the wind
-    else if (pal.weather === 'spores') { ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.arc(x + Math.sin(G.t * 1.3 + m.ph) * (near ? 6 : 2), y, sz, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go; }
-    else if (i % 8 === 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,140,50,' + (0.5 + 0.5 * Math.sin(G.t * 9 + m.ph)) + ')'; ctx.fillRect(x, y, sz * 1.2, sz * 1.2); ctx.fillStyle = 'rgb(' + pal.mote + ')'; ctx.globalCompositeOperation = go; } // embers in the ash
+    else if (pal.weather === 'spores' || i % 4 === 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = i % 3 ? '#ff8531' : '#ffcf73';
+      ctx.fillRect(x, y, 0.65 + m.s * 0.35, 1 + m.s);
+      ctx.globalCompositeOperation = go;
+      ctx.fillStyle = 'rgb(' + pal.mote + ')';
+      if (i % 24 === 0 && fxOn()) {
+        ctx.globalAlpha = 0.08;
+        ctx.drawImage(FX.cloud, x - 32, y - 16, 70, 22);
+      }
+    }
     else ctx.fillRect(x, y, sz, sz);
   }
   ctx.globalAlpha = 1; ctx.lineCap = 'butt';
@@ -396,7 +405,7 @@ function postProcess(dt) {
   const pal = G.world.pal, L = biomeLook(pal);
   ctx.drawImage(FX.vig, 0, 0, VW, VH);
   ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.36 * envGradeK(); ctx.fillStyle = FX.grade; ctx.fillRect(0, 0, VW, VH);
-  ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.7; ctx.fillStyle = L.lift; ctx.fillRect(0, 0, VW, VH); // lifted, tinted blacks (filmic)
+  ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.19; ctx.fillStyle = L.lift; ctx.fillRect(0, 0, VW, VH); // lifted, tinted blacks (filmic)
   const p = G.player;
   if (p && !p.dead && p.hp < 35) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = 0.15 + 0.35 * (1 - p.hp / 35); ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, VW, VH); } // low HP: colour drains away
   ctx.globalCompositeOperation = 'source-over';
