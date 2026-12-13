@@ -40,18 +40,29 @@ function queuePaintMip(name, im) {
   const width = Math.round(im.naturalWidth * ratio), height = Math.round(im.naturalHeight * ratio);
   if (paintMips.pixels + width * height > 24 * 1024 * 1024) return;
   paintMips.pixels += width * height;
-  paintMips.pending.push({ im, width, height });
+  paintMips.pending.push({ im, width, height, ground: name.startsWith('ground-') });
   if (!paintMips.busy) buildPaintMips();
 }
 async function buildPaintMips() {
   paintMips.busy = true;
   while (paintMips.pending.length) {
-    const { im, width, height } = paintMips.pending.shift();
+    const { im, width, height, ground } = paintMips.pending.shift();
     try {
       const bitmap = await createImageBitmap(im, {
         resizeWidth: width, resizeHeight: height, resizeQuality: 'high'
       });
-      if (bitmap.width === width && bitmap.height === height) im.mip = bitmap;
+      if (bitmap.width === width && bitmap.height === height) {
+        if (ground) {
+          const sheet = document.createElement('canvas');
+          sheet.width = width;
+          sheet.height = height;
+          const g = sheet.getContext('2d', { willReadFrequently: true });
+          g.drawImage(bitmap, 0, 0);
+          shadeRelief(g, width, height, 'stone');
+          im.mip = sheet;
+          bitmap.close();
+        } else im.mip = bitmap;
+      }
       else bitmap.close();
     } catch {
       // Some engines can draw a large image but cannot resize it into a bitmap.
@@ -166,7 +177,17 @@ function paintHole(h, dead) {
 }
 function paintNestWeb(n) {
   if (!paintOn() || n.fab || n.spire) return; const im = pimg('nestweb-' + paintBiomeOf(G.world)); if (!im) return;
-  const S = (n.creepR || 260) * 2.3, ga = ctx.globalAlpha; ctx.globalAlpha = ga * (n.dead ? 0.55 : 0.9); ctx.drawImage(im, n.x - S / 2, n.y - S / 2, S, S); ctx.globalAlpha = ga;
+  const S = (n.creepR || 260) * 2.3;
+  ctx.save();
+  ctx.globalAlpha *= n.dead ? 0.42 : 0.95;
+  ctx.drawImage(im, n.x - S/2, n.y - S/2, S, S);
+  const strands = !n.dead && pTint('nestwebglow', '165,240,55');
+  if (strands) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha *= .46 + .12 * Math.sin(G.t * 2);
+    ctx.drawImage(strands, n.x - S/2, n.y - S/2, S, S);
+  }
+  ctx.restore();
 }
 /* ---------- bugs (called inside drawAlien's rotated + scaled body frame) ---------- */
 function paintBug(a, t, R, vs, fl) { // body atlas + hurt flash (layout and drawing in 07e-paint-bugs)
@@ -186,7 +207,7 @@ function paintGlow(gg, w, vis) {
   gg.globalAlpha = 1;
 
   if (b === 'ash' && pimg('rocks-ash')) { const c = pTint('rocksglow-ash', '255,120,40'); if (c) for (const rk of w.rocks) if (vis(rk.x, rk.y, rk.r * 1.3)) pCell(gg, c, PB.rock.cell, PB.rock.cols, (rk.seed >>> 0) % PB.rock.n, rk.x, rk.y, rk.r / PB.rock.frac); }
-  if (pimg('nest-' + b)) { const c = pTint('nestglow', '255,140,40'); if (c) for (const n of w.nests) { if (n.fab || n.spire || !vis(n.x, n.y, 300)) continue; for (const h of n.holes) if (!h.dead) { gg.globalAlpha = 0.7 + 0.3 * Math.sin(t * 2 + h.rot); pCell(gg, c, PB.nest.cell, PB.nest.cols, ((h.rot * 10) | 0) % 3, h.x, h.y, h.r * 1.85 / PB.nest.frac); } }
+  if (pimg('nest-' + b)) { const c = pTint('nestglow', '145,255,56'); if (c) for (const n of w.nests) { if (n.fab || n.spire || !vis(n.x, n.y, 300)) continue; for (const h of n.holes) if (!h.dead) { gg.globalAlpha = 0.7 + 0.3 * Math.sin(t * 2 + h.rot); pCell(gg, c, PB.nest.cell, PB.nest.cols, ((h.rot * 10) | 0) % 3, h.x, h.y, h.r * 1.85 / PB.nest.frac); } }
     const wc = pTint('nestwebglow', '140,255,90'); if (wc && pimg('nestweb-' + b)) for (const n of w.nests) { if (n.fab || n.spire || n.dead || !vis(n.x, n.y, 320)) continue; const S = (n.creepR || 260) * 2.3; gg.globalAlpha = 0.3 + 0.12 * Math.sin(t * 1.3 + n.x); gg.drawImage(wc, n.x - S / 2, n.y - S / 2, S, S); } }
   gg.globalAlpha = 1;
   // bug glow masks: paintGlowBugs (07e-paint-bugs)

@@ -454,7 +454,7 @@ function bakeGroundTile(w, tx, ty) {
   if (dc && PT) paintDecoLow(g, PT, w, dc, near); // painted basalt lanes, embers, ice (07d)
   // Colour the diffuse layers before stamping the hot fissures and props.
   g.globalCompositeOperation = 'multiply';
-  g.fillStyle = pal.deco === 'frost' ? '#637f9e' : pal.deco === 'ash' ? '#a5a5ad' : '#96877e';
+  g.fillStyle = pal.deco === 'frost' ? '#6888ac' : pal.deco === 'ash' ? '#b6bdc8' : '#ab998a';
   g.fillRect(x0, y0, S + P * 2, S + P * 2);
   g.globalCompositeOperation = 'source-over';
   for (const cr of w.cracks) { // lava cracks: scorched halo and charred lips (the glow is drawn live)
@@ -465,6 +465,27 @@ function bakeGroundTile(w, tx, ty) {
     path(1.2, 1.5); g.strokeStyle = glt; g.lineWidth = 6; g.stroke(); // lit far lip
     path(0, 0); g.strokeStyle = 'rgba(6,3,2,.95)'; g.lineWidth = 7.4; g.stroke(); // the recessed, charred channel
     path(-0.6, -0.7); g.strokeStyle = 'rgba(30,14,6,.9)'; g.lineWidth = 2.2; g.stroke(); g.lineJoin = 'round';
+    // Fractured shelves on either side of the throat. Use world coordinates
+    // for the chips so every tile agrees across its padded edge.
+    for (const line of J) for (let j = 2; j < line.length; j += 2) {
+      const x = line[j], y = line[j + 1];
+      if (!near(x, y, 16)) continue;
+      const dx = line[j-2] - x, dy = line[j-1] - y;
+      const bits = pHash(x,y), side = bits & 1 ? 1 : -1;
+      const reach = side * (3 + bits % 7) / (Math.hypot(dx,dy) || 1);
+      const tx = x + dx * .35 - dy * reach, ty = y + dy * .35 + dx * reach;
+      g.beginPath();
+      g.moveTo(x,y);
+      g.lineTo(tx,ty);
+      g.lineTo(x+dx,y+dy);
+      g.fillStyle = side > 0 ? '#100f14' : '#1c1e25';
+      g.fill();
+      if (tx + ty > x + y) {
+        g.strokeStyle = 'rgba(212,224,235,.38)';
+        g.lineWidth = .85;
+        g.stroke();
+      }
+    }
   }
   for (const p of w.pools) { // acid pool basin: wet dark rim, sunken depth, the bright liquid (ripples are live)
     if (!near(p.x, p.y, p.r * 1.6)) continue;
@@ -724,7 +745,7 @@ function drawGround(w, vis, L, T, R, B) {
   // hive creep (baked), with drifting spores on top
   for (const n of w.nests) {
     if (!vis(n.x, n.y, n.creepS / 2)) continue;
-    ctx.globalAlpha = (n.dead && !n.padP ? 0.55 : 1) * (paintGround(w) && !n.padP ? 0.55 : 1);
+    ctx.globalAlpha = (n.dead && !n.padP ? 0.55 : 1) * (paintGround(w) && !n.padP ? 0.21 : 1);
     ctx.drawImage(n.creepCv, n.x - n.creepS / 2, n.y - n.creepS / 2, n.creepS, n.creepS);
     ctx.globalAlpha = 1;
     if (w.pal.creep) paintCreep(n);
@@ -841,7 +862,7 @@ function drawNest(n) {
     if (h.dead) { paintHole(h, true); continue; } // a sealed hole is just its scorch crater (decal)
     if (!paintHole(h, false)) { const M = h.r * 3.64, img = ART.holes[((h.rot * 10) | 0) % 3]; ctx.drawImage(img, h.x - M / 2, h.y - M / 2, M, M); }
     const gl = 0.6 + 0.4 * Math.sin(G.t * 2 + h.rot), gs = h.r * (1.1 + gl * 0.25);
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 * gl; ctx.drawImage(lightSprite('255,120,30'), h.x + 1 - gs / 2, h.y + 2 - gs / 2, gs, gs); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; // something glows down in the throat
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.33 * gl; ctx.drawImage(lightSprite('134,244,62'), h.x + 1 - gs / 2, h.y + 2 - gs / 2, gs, gs); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; // something glows down in the throat
     if (h.flash > 0) { h.flash -= 1 / 60; ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill(); }
     if (h.hp < h.max) bar(h.x, h.y - h.r - 10, 34, h.hp / h.max, '#d59cff');
   }
@@ -922,7 +943,9 @@ function bakeRock(rk, k) {
   for (let i = 0; i < n; i++) { // top rim: bright where the edge faces the light, dark lip where it faces away
     const j = (i + 1) % n, ex = t[j * 2] - t[i * 2], ey = t[j * 2 + 1] - t[i * 2 + 1], el = Math.hypot(ex, ey) || 1, nx = ey / el, ny = -ex / el, d = nx * LIGHT_X + ny * LIGHT_Y;
     g.beginPath(); g.moveTo(t[i * 2], t[i * 2 + 1]); g.lineTo(t[j * 2], t[j * 2 + 1]);
-    if (d > 0) { g.strokeStyle = 'rgba(255,248,228,' + (0.25 + d * 0.5) + ')'; g.lineWidth = 1 + d * 0.6; } else { g.strokeStyle = 'rgba(20,14,10,' + (0.25 - d * 0.3) + ')'; g.lineWidth = 1.1; }
+    if (d <= 0) continue;
+    g.strokeStyle = 'rgba(255,248,228,' + (0.25 + d * 0.5) + ')';
+    g.lineWidth = 1 + d * .6;
     g.stroke();
   }
   if (pal.deco !== 'ash') { // moss (hive) or rime (frost) creeping along the lit top rim and down the lit side edges
@@ -1131,7 +1154,7 @@ function bugCheck() {
   if (BUG_SPR.px === px) return;
   BUG_SPR.px = px; BUG_SPR.c = {}; BUG_SPR.sil = {}; BUG_SPR.corpse = {}; BUG_SPR.legs = {};
   if (!BUG_SPR.shadow) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(0.55, 'rgba(0,0,0,.36)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); BUG_SPR.shadow = c; }
+    gr.addColorStop(0, 'rgba(3,5,10,.78)'); gr.addColorStop(0.55, 'rgba(3,5,10,.44)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); BUG_SPR.shadow = c; }
 }
 function bakeBugPart(type, R, part, la, dark) { // part 'a' or 'f'; la = light angle in the bug's frame
   const A = BUG_ART[type], b = A[part], k = BUG_SPR.px * BUG_VS[type] * R, pad = 2;
@@ -1466,7 +1489,7 @@ function drawTurret(t) {
     const rc = kick * 4;
     ctx.fillStyle = M(-12, -12, 22, 24); ctx.fillRect(-12, -12, 22, 24); ctx.strokeRect(-12, -12, 22, 24);
     ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(-12, -12, 22, 3);
-    for (const yy of [-10, 2]) { ctx.fillStyle = M(4 - rc, yy, 20, 8); ctx.fillRect(4 - rc, yy, 20, 8); ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeRect(4 - rc, yy, 20, 8); ctx.fillStyle = '#1a1c20'; ctx.fillRect(8 - rc, yy + 0.5, 1.5, 7); } // twin launch tubes
+    for (const yy of [-10, 2]) { ctx.fillStyle = M(4 - rc, yy, 20, 8); ctx.fillRect(4 - rc, yy, 20, 8); ctx.fillStyle = '#aab4bf'; ctx.fillRect(4 - rc, yy, 20, 0.8); ctx.fillStyle = '#1a1c20'; ctx.fillRect(8 - rc, yy + 0.5, 1.5, 7); } // twin launch tubes
     ctx.fillStyle = '#ff8a3a'; ctx.fillRect(22 - rc, -9, 3, 6); ctx.fillRect(22 - rc, 3, 3, 6);
     if (kick > 0.3) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,170,80,' + kick * 0.6 + ')'; ctx.beginPath(); ctx.arc(-14, -6, 5 * kick, 0, TAU); ctx.arc(-14, 6, 5 * kick, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go; } // backblast
     ctx.fillStyle = (Math.sin(G.t * 4) > 0) ? '#ffb070' : '#7a3a10'; ctx.beginPath(); ctx.arc(-6, 0, 3, 0, TAU); ctx.fill();
@@ -1862,7 +1885,7 @@ function drawOutside(w, L, T, R, B) {
     ctx.strokeStyle = 'rgba(255,196,70,' + (0.26 + 0.08 * Math.sin(G.t * 2.4)).toFixed(3) + ')'; strokeBoundary(w, L, T, R, B, 0);
     ctx.restore();
   }
-  ctx.globalAlpha = 0.5;
+  ctx.globalAlpha = 0.09;
   for (let k = 0; k < 14; k++) { // fog banks hugging the edge
     const s = 260, t = (k / 14) * (w.W + w.H) * 2 + G.t * 12;
     let x, y; const per = (w.W + w.H) * 2, u = ((t % per) + per) % per;

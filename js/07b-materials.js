@@ -17,7 +17,7 @@ function drawRelief(g, material, image, sx, sy, sw, sh, x, y, w, h) {
     tile.height = height;
     const painter = tile.getContext('2d', { willReadFrequently: true });
     painter.drawImage(image, sx, sy, sw, sh, 0, 0, width, height);
-    shadeRelief(painter, width, height, material);
+    shadeRelief(painter, width, height, material, -x / w, -y / h);
     // Retire oldest cells in batches to keep atlas memory bounded.
     if (reliefPixels + width * height > 12 * 1024 * 1024) {
       for (const group of reliefCache.values()) {
@@ -36,7 +36,7 @@ function drawRelief(g, material, image, sx, sy, sw, sh, x, y, w, h) {
   else g.drawImage(image, sx, sy, sw, sh, x, y, w, h);
 }
 
-function shadeRelief(g, w, h, material) {
+function shadeRelief(g, w, h, material, pivotX, pivotY) {
   const frame = g.getImageData(0, 0, w, h), data = frame.data;
   const height = new Uint8Array(w * h);
   for (let i = 0, j = 0; i < height.length; i++, j += 4) {
@@ -48,16 +48,29 @@ function shadeRelief(g, w, h, material) {
     const j = i * 4;
     if (data[j+3] < 65) continue;
     const r = data[j], green = data[j+1], b = data[j+2];
+    // Follow the trailing alpha edge of each bent cape frame. The attachment
+    // pivot is outside some cropped cells, so measure in the cell's own axes.
+    if (cloth) {
+      const x = i % w, y = Math.floor(i / w);
+      const dx = x - pivotX * w, dy = y - pivotY * h;
+      const radius = Math.hypot(dx,dy);
+      const reach = Math.max(2, Math.round(Math.max(w,h) * .035)) / (radius || 1);
+      const ex = x + Math.round(dx * reach), ey = y + Math.round(dy * reach);
+      if (radius > Math.max(w,h) * .62 && (ex < 0 || ey < 0 || ex >= w || ey >= h || data[4 * (ex + ey * w) + 3] < 100)) {
+        data[j] = 230; data[j+1] = 177; data[j+2] = 28;
+        continue;
+      }
+    }
     const luma = (r + green * 2 + b) / 4;
     const slope = height[i+w+1] - height[i-w-1];
     const wear = ((Math.imul(i, 2654435761) >>> 28) - 7) * (metal ? 0.8 : 0.45);
     const shine = Math.max(-28, Math.min(76, slope * (cloth ? 0.14 : 0.63)));
     const v = (luma - 85) * 1.23 + (cloth ? 42 : shell ? 56 : 74) + shine + wear;
-    if (shell && green > r * 1.18 && green > b * 1.3 || metal && r > 125 && r > green * 1.5 && green < 95) continue;
+    if ((shell && green > r * 1.18 && green > b * 1.3) || (metal && r > 125 && r > green * 1.5 && green < 95)) continue;
     if ((metal || cloth) && r > 105 && green > b * 1.65 && green > r * 0.65) {
       data[j] = r * 1.08; data[j+1] = green * 1.07; data[j+2] = b * 0.65;
     } else if (stone) {
-      const d = v - luma;
+      const d = v - luma + shine * .5 + wear * 1.8;
       data[j] += d; data[j+1] += d; data[j+2] += d + 4;
     } else if (shell) {
       data[j] = v * 1.09 + (r - luma) * 0.25;

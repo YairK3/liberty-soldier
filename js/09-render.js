@@ -498,8 +498,12 @@ function drawPlayer(p) {
   const jh = p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0; // jump pack arc
   if (jh > 0) { ctx.fillStyle = 'rgba(0,0,0,' + (0.35 - jh * 0.15) + ')'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 6, 17 * (1 - jh * 0.3), 13 * (1 - jh * 0.3), 0, 0, TAU); ctx.fill(); }
   ctx.save(); ctx.translate(p.x, p.y - jh * 34); ctx.scale(1.38 * climb * (1 + jh * 0.3), 1.38 * climb * (1 + jh * 0.3)); // drawn bigger than the hitbox so you can find yourself
-  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(4, 6, 17, 13, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,210,60,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 2, 22, 17, 0, 0, TAU); ctx.stroke(); // ground ring
+  if (jh === 0) {
+    ctx.fillStyle = 'rgba(3,5,10,.78)';
+    ctx.beginPath();
+    ctx.ellipse(3, 5, 14, 11, 0.48, 0, TAU);
+    ctx.fill();
+  }
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) ctx.globalAlpha = 0.5;
   const ra = p.ragT > 0 ? p.ragAng : (p.diveT > 0 || p.proneT > 0) ? p.diveA : p.ang; ctx.rotate(ra); // ragdoll spin / dive direction
   const lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra); // light in the soldier's frame

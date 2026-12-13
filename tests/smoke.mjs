@@ -170,6 +170,12 @@ try {
     };
     await snap('edge');
     await page.evaluate(() => {
+      const c = G.world.cracks[0].lines[0];
+      __g.tp(c[2], c[3] + 80);
+    });
+    await sleep(1500);
+    await snap('basalt');
+    await page.evaluate(() => {
       const n = G.world.nests[0];
       __g.tp(n.x - 100, n.y + 60);
       for (let i = 0; i < 6; i++) spawnAlien(i % 2 ? 'charger' : 'skitter', n.x - 50 + i * 18, n.y + 120, true, true);

@@ -203,7 +203,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (!vis(n.x, n.y, 260) || n.fab || n.spire) continue; // fabricators light themselves in machLights
     if (w.pal.creep) L(n.x, n.y, n.creepR * 1.25, '90,200,220', n.dead ? 0.12 : 0.32);
     if (n.dead) continue;
-    for (const h of n.holes) if (!h.dead) { const gl = 0.6 + 0.4 * Math.sin(t * 2 + h.rot); L(h.x, h.y, 80, '255,140,50', 0.45 * gl); E(h.x, h.y, 16, '255,150,60', 0.8 * gl); }
+    for (const h of n.holes) if (!h.dead) { const gl = 0.6 + 0.4 * Math.sin(t * 2 + h.rot); const color = n.fab ? '255,90,30' : '138,231,45'; L(h.x, h.y, 48, color, 0.28 * gl); E(h.x, h.y, 9, color, 0.25 * gl); }
     for (const s of n.stalks) { const pu = 0.6 + 0.4 * Math.sin(t * 3 + s.ph); L(s.x, s.y - 14, 90, '170,255,80', 0.5 * pu); E(s.x, s.y - 14, 14, '190,255,100', pu); }
     if (n.sacs) { L(n.x, n.y, 230, '140,255,80', 0.22); for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(t * 2.4 + q.ph); E(q.x, q.y, q.s * 3.2, '160,255,90', 0.45 + 0.45 * pu); } } // spore sacs in the web
     if (w.pal.creep) for (const s of n.spores) E(n.x + s.x + Math.sin(t * 0.6 + s.ph) * 8, n.y + s.y + Math.cos(t * 0.5 + s.ph) * 6, 16, '120,255,235', 0.7);

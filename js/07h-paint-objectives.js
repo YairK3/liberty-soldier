@@ -32,7 +32,16 @@ function pobSil(n) { // white silhouette of a whole image, for hit flashes
 }
 function pobFlash(n, x, y, w, h, a) { if (a <= 0) return; const s = pobSil(n); if (!s) return; const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(1, a); pobImg(ctx, s, x, y, w, h); ctx.globalAlpha = ga; }
 function paintObj(n, x, y, w, h) { const im = pob(n); if (!im) return false; pobImg(ctx, im, x, y, w, h); return true; }
-function pobLabel(txt, x, y, col, px = 12) { ctx.textAlign = 'center'; ctx.font = '700 ' + px + 'px "Barlow Condensed", sans-serif'; ctx.fillStyle = col; ctx.fillText(txt, x, y); }
+function pobLabel(txt, x, y, col, px = 12) {
+  const active = txt.startsWith('[E]') || txt.startsWith('CALL ');
+  ctx.save();
+  ctx.globalAlpha *= active ? 1 : 0.72;
+  ctx.textAlign = 'center';
+  ctx.font = '700 ' + (active ? px : px * 0.82) + 'px "Barlow Condensed", sans-serif';
+  ctx.fillStyle = col;
+  ctx.fillText(txt, x, y);
+  ctx.restore();
+}
 
 /* ---------- uplink terminal ---------- */
 function paintTerminal(t) {

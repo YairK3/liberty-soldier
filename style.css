@@ -975,6 +975,6 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
   -webkit-backdrop-filter: blur(12px);
 }
 #hud #wpn, #hud #strat { box-shadow: inset 2px 0 #facc15; }
-#hud #objectives .oc { box-shadow: inset 2px 0 var(--c, #94a3b8); }
+#hud #objectives .oc { box-shadow: inset 2px 0 var(--oc, #94a3b8); }
 body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc, body.fx-low #hud #compass, body.fx-low #hud #mini { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
