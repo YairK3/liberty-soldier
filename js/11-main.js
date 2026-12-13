@@ -188,8 +188,14 @@ function frame(now) {
     const p = G.player;
     const m = screenToWorld(mouse.sx, mouse.sy);
     const tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18;
-    const k = 1 - Math.exp(-dt * 6);
-    G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
+    // A distant respawn or teleport can sweep several screens of uncached
+    // terrain through the camera. Snap to the player on those jumps only.
+    if (Math.abs(p.x - G.cam.x) * SCALE > VW || Math.abs(p.y - G.cam.y) * SCALE > VH) {
+      G.cam.x = p.x; G.cam.y = p.y;
+    } else {
+      const k = 1 - Math.exp(-dt * 6);
+      G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
+    }
   }
   if (G.state === 'play') footsteps(dt);
   G.shake = Math.max(0, G.shake - dt * 30);
