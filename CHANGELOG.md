@@ -4,6 +4,7 @@
 - Tune graphics from Settings or Pause, choose a preset or your own mix, and see your frame rate. Changes apply immediately and stay saved in this browser.
 - Adaptive graphics now keep the flashlight and world lighting on during heavy fights and restore detail when performance improves.
 - Darker basalt and slate worlds, recessed glowing fractures, weathered faction armour and a more compact glass HUD.
+- Cleaner menus highlight your first steps. Reopen How to play from the briefing or pause menu at any time.
 - Smoother movement near map edges and fewer hitches when the game adjusts graphics during a mission.
 
 ## 2026-12-12

@@ -15,10 +15,10 @@ Object.assign(WEAPONS, {
 { // new stratagems go in after the other support weapons (before the walker), so the loadout picker groups them
   const at = CALLINS.findIndex(c => c.id === 'walker');
   CALLINS.splice(at < 0 ? CALLINS.length - 1 : at, 0,
-    { id: 'ccannon', name: 'Charge Cannon', code: 'DRLUR', cd: 140, delay: 1.5, kind: 'pod', pod: 'ccannon', icon: 'ccannon', cat: 'weapon', tint: '#4fc3ff', desc: 'Hold fire to charge, let go to shoot a bolt through a whole line. Never runs dry; cools after each shot.' },
-    { id: 'tube', name: 'Gavel Tubes', code: 'DLLRU', cd: 60, delay: 1.5, kind: 'pod', pod: 'tube', icon: 'tube', cat: 'weapon', tint: '#4fc3ff', desc: 'Two one-shot anti-tank tubes. Fire, drop it, grab the other. Short cooldown.' },
-    { id: 'acannon', name: 'Autocannon', code: 'DLDRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'acannon', icon: 'acannon', cat: 'weapon', tint: '#4fc3ff', desc: 'Heavy flak shells that crack brutes and bug holes. Reload before it runs dry.' },
-    { id: 'beam', name: 'Heat Beam', code: 'DRRLD', cd: 110, delay: 1.5, kind: 'pod', pod: 'beam', icon: 'beam', cat: 'weapon', tint: '#4fc3ff', desc: 'A short beam that burns hotter on one bug. Swap heat sinks when it overheats.' });
+    { id: 'ccannon', name: 'Charge Cannon', code: 'DRLUR', cd: 140, delay: 1.5, kind: 'pod', pod: 'ccannon', icon: 'ccannon', cat: 'weapon', tint: '#4fc3ff', desc: 'Hold to charge · unlimited ammo' },
+    { id: 'tube', name: 'Gavel Tubes', code: 'DLLRU', cd: 60, delay: 1.5, kind: 'pod', pod: 'tube', icon: 'tube', cat: 'weapon', tint: '#4fc3ff', desc: '2 single-use anti-tank tubes' },
+    { id: 'acannon', name: 'Autocannon', code: 'DLDRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'acannon', icon: 'acannon', cat: 'weapon', tint: '#4fc3ff', desc: 'Flak · reload before empty' },
+    { id: 'beam', name: 'Heat Beam', code: 'DRRLD', cd: 110, delay: 1.5, kind: 'pod', pod: 'beam', icon: 'beam', cat: 'weapon', tint: '#4fc3ff', desc: 'Sustained damage · swap heat sinks' });
 }
 Object.assign(UNLOCK_COST, { ccannon: { c: 8, r: 1 }, tube: { c: 5, r: 0 }, acannon: { c: 8, r: 1 }, beam: { c: 7, r: 0 } });
 

@@ -180,36 +180,38 @@ function warColHtml() {
   if (G.daily) return '';
   const w = warState(), P = warPlanets(w.s), k = warIndexOf(SAVE.level); if (k < 0) return '';
   const st = warStateOf(w, P, k), a = warAtk(w, k);
-  return '<div class="lib wp" data-tip="This planet\'s liberation. Win here to raise it. At 100% the lanes to its neighbours open."><span style="color:' + WAR_COL[st] + '">' + (st === 'attack' ? '⚠ ' : '') + WAR_WORD[st] + '</span><div class="lib-bar"><i style="width:' + w.p[k] + '%"></i></div><b>' + w.p[k] + '%</b></div>' +
+  return '<div class="lib wp" data-tip="100% liberation opens nearby routes"><span style="color:' + WAR_COL[st] + '">' + (st === 'attack' ? '⚠ ' : '') + WAR_WORD[st] + '</span><div class="lib-bar"><i style="width:' + w.p[k] + '%"></i></div><b>' + w.p[k] + '%</b></div>' +
     (a ? '<div class="wm-due">Defend within ' + a.left + ' mission' + (a.left > 1 ? 's' : '') + '</div>' : '');
 }
 function warAlertHtml() {
   if (G.daily) return '';
   const w = warState(), P = warPlanets(w.s);
   return w.a.map(e => { const pl = P[e.i], here = pl.level === SAVE.level;
-    return '<button class="wm-alert' + (here ? ' here' : '') + '" data-lvl="' + pl.level + '" data-tip="A liberated planet is under attack. Win a mission there before the count runs out, or it falls back to contested.">⚠ <b>' + warInfo(pl.level).name.toUpperCase() + ' UNDER ATTACK</b><span>' + e.left + ' mission' + (e.left > 1 ? 's' : '') + ' left</span><em>' + (here ? 'Selected' : 'Defend') + '</em></button>'; }).join('');
+    return '<button class="wm-alert' + (here ? ' here' : '') + '" data-lvl="' + pl.level + '" data-tip="Win here before the deadline to keep control">⚠ <b>' + warInfo(pl.level).name.toUpperCase() + ' UNDER ATTACK</b><span>' + e.left + ' mission' + (e.left > 1 ? 's' : '') + ' left</span><em>' + (here ? 'Selected' : 'Defend') + '</em></button>'; }).join('');
 }
 function warTabHtml() {
-  const w = warState(), P = warPlanets(w.s), libN = P.filter(pl => w.p[pl.i] >= 100).length, ch = typeof chapter === 'function' ? chapter() : null;
+  const w = warState(), P = warPlanets(w.s), libN = P.filter(pl => w.p[pl.i] >= 100).length;
   const sw = (cls, t, tip) => '<span class="wm-key ' + cls + '" data-tip="' + tip + '"><i></i>' + t + '</span>';
-  return '<div class="lo-head"><h3>Sector ' + w.s + (ch ? ' <small>' + ch.title + '</small>' : '') + '</h3><span class="wm-count">' + libN + '/' + P.length + ' liberated</span></div>' +
+  return '<div class="lo-head"><h3>Sector ' + w.s + '</h3><span class="wm-count">' + libN + '/' + P.length + ' liberated</span></div>' +
     '<div class="wm-wrap"><canvas id="warMap" tabindex="0" aria-label="Sector war map. Arrow keys browse planets, Enter picks one."></canvas></div>' +
-    '<div class="wm-legend">' + sw('k-lib', 'Liberated', 'Fully freed. Lanes from it open the neighbours.') + sw('k-con', 'Contested', 'Open to fight on. Each win raises its liberation.') + sw('k-atk', 'Under attack', 'Win there before the count runs out, or it falls back to contested.') + sw('k-lock', 'Locked', 'Liberate a planet next to it first.') + sw('k-sup', 'Supply lane', 'A lane between two liberated planets.') +
-    '<span class="wm-hint">Click a planet to fight there · ←→ browse · Enter pick</span></div>' +
+    '<div class="wm-legend">' + sw('k-lib', 'Liberated', 'Opens nearby routes') + sw('k-con', 'Contested', 'Win here to raise liberation') + sw('k-atk', 'Under attack', 'Win before the deadline to keep control') + sw('k-lock', 'Locked', 'Liberate a neighbour first') + sw('k-sup', 'Supply lane', 'Links liberated planets') +
+    '<span class="wm-hint">← → Browse · Enter Select</span></div>' +
     '<div class="wm-info" id="wmInfo"></div>';
 }
 function warTipText(w, P, i) {
-  const pl = P[i], inf = warInfo(pl.level), st = warStateOf(w, P, i), a = warAtk(w, i), f = warFaction(pl.level);
-  return inf.name + ' · ' + WAR_WORD[st] + (st === 'locked' ? '' : ' ' + w.p[i] + '%') + '\n' + inf.biome + (inf.hazard ? ' · ' + HAZARDS[inf.hazard].name : '') + ' · Mission ' + pl.level + '\nEnemy: ' + warFactionName(f) +
-    (a ? '\nDefend within ' + a.left + ' mission' + (a.left > 1 ? 's' : '') : '') + (st === 'locked' ? '\nLiberate a neighbour first' : st === 'liberated' ? '\nNo liberation gain here' : '') + (SAVE.medals && SAVE.medals[pl.level] ? '\nBest medal: ' + SAVE.medals[pl.level] : '');
+  const pl = P[i], st = warStateOf(w, P, i), a = warAtk(w, i);
+  const action = a ? 'Defend within ' + a.left + (a.left === 1 ? ' mission' : ' missions')
+    : st === 'locked' ? 'Liberate a neighbour first' : st === 'liberated' ? 'No liberation gain' : 'Win to raise liberation';
+  const medal = SAVE.medals && SAVE.medals[pl.level];
+  return warInfo(pl.level).name + ' · ' + action + (medal ? ' · Best ' + medal : '');
 }
 function warInfoHtml(w, P, i) {
   const pl = P[i], inf = warInfo(pl.level), st = warStateOf(w, P, i), a = warAtk(w, i), f = warFaction(pl.level), sel = pl.level === SAVE.level && !G.daily;
   return '<div class="wm-card" style="--wc:' + WAR_COL[st] + '"><b>' + inf.name.toUpperCase() + '</b><span class="wm-st">' + WAR_WORD[st] + '</span>' +
     '<span>' + inf.biome + (inf.hazard ? ' · <i style="color:' + HAZARDS[inf.hazard].col + '">⚠ ' + HAZARDS[inf.hazard].name + '</i>' : '') + ' · Mission ' + pl.level + (f !== 'bugs' ? ' · ' + warFactionName(f) : '') + '</span>' +
-    (st === 'locked' ? '<span class="wm-note">Liberate a neighbour to open it.</span>' : '<div class="lib-bar"><i style="width:' + w.p[i] + '%"></i></div><span class="wm-pct">' + w.p[i] + '%</span>') +
+    (st === 'locked' ? '<span class="wm-note">Liberate a neighbour first</span>' : '<div class="lib-bar"><i style="width:' + w.p[i] + '%"></i></div><span class="wm-pct">' + w.p[i] + '%</span>') +
     (a ? '<span class="wm-note r">Defend within ' + a.left + ' mission' + (a.left > 1 ? 's' : '') + '</span>' : '') +
-    (sel ? '<em class="wm-sel">✔ Deploying here</em>' : st === 'locked' ? '' : '<button class="wm-go" data-lvl="' + pl.level + '">Fight here <kbd>Enter</kbd></button>') + '</div>';
+    (sel ? '<em class="wm-sel">✔ Selected</em>' : st === 'locked' ? '' : '<button class="wm-go" data-lvl="' + pl.level + '">Select <kbd>Enter</kbd></button>') + '</div>';
 }
 /* wires the tab, the planet column picker and the mission-tab alert; called from showStart */
 function bindWar() {
@@ -243,14 +245,19 @@ function bindWar() {
     return { s, ox: (cw - WAR_W * s) / 2, oy: (ch - WAR_H * s) / 2, cw, ch };
   };
   const at = (mx, my) => { const v = view(); let best = -1, bd = 1e9; for (const pl of P) { const d = Math.hypot(v.ox + pl.x * v.s - mx, v.oy + pl.y * v.s - my); if (d < bd) { bd = d; best = pl.i; } } return bd < Math.max(22, 34 * v.s) ? best : -1; };
+  const showTip = (i, r) => {
+    tip.textContent = warTipText(w, P, i); tip.style.borderLeftColor = WAR_COL[warStateOf(w, P, i)]; tip.classList.remove('hidden');
+    const v = view(), px = r.left + v.ox + P[i].x * v.s, py = r.top + v.oy + P[i].y * v.s, tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = clamp(px + 26, 8, innerWidth - tw - 8) + 'px'; tip.style.top = clamp(py - th / 2, 8, innerHeight - th - 8) + 'px';
+  };
+  cv.onfocus = () => showTip(hi, cv.getBoundingClientRect());
+  cv.onblur = () => tip.classList.add('hidden');
   cv.onmousemove = e => {
     const r = cv.getBoundingClientRect(), i = at(e.clientX - r.left, e.clientY - r.top);
     cv.style.cursor = i >= 0 && warStateOf(w, P, i) !== 'locked' ? 'pointer' : 'default';
     if (i !== hov) { hov = i; if (i >= 0) showInfo(i); else showInfo(hi); }
     if (i < 0) { tip.classList.add('hidden'); return; }
-    tip.textContent = warTipText(w, P, i); tip.style.borderLeftColor = WAR_COL[warStateOf(w, P, i)]; tip.classList.remove('hidden');
-    const v = view(), px = r.left + v.ox + P[i].x * v.s, py = r.top + v.oy + P[i].y * v.s, tw = tip.offsetWidth, th = tip.offsetHeight;
-    tip.style.left = clamp(px + 26, 8, innerWidth - tw - 8) + 'px'; tip.style.top = clamp(py - th / 2, 8, innerHeight - th - 8) + 'px';
+    showTip(i, r);
   };
   cv.onmouseleave = () => { hov = -1; tip.classList.add('hidden'); showInfo(hi); };
   cv.onclick = e => { const r = cv.getBoundingClientRect(), i = at(e.clientX - r.left, e.clientY - r.top); if (i >= 0) { tip.classList.add('hidden'); hi = i; pick(P[i].level); } };
@@ -260,7 +267,7 @@ function bindWar() {
     else if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') hi = order[Math.max(0, o - 1)];
     else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); pick(P[hi].level, true); return; }
     else return;
-    e.preventDefault(); AU.init(); AU.play('tick'); showInfo(hi);
+    e.preventDefault(); AU.init(); AU.play('tick'); showInfo(hi); showTip(hi, cv.getBoundingClientRect());
   };
   const stars = []; { const r = mulberry32(w.s * 31 + 7); for (let i = 0; i < 140; i++) stars.push([r(), r(), 0.4 + r() * 1.2, r() * TAU]); }
   const loop = now => {
@@ -351,11 +358,11 @@ function warFactionIcon(g, x, y, r, f) {
 function warResHtml() {
   const r = G.warRes; if (!r || G.daily) return '';
   const ev = [];
-  if (r.freed) ev.push('<small class="up">Every planet free!</small>');
-  else if (r.from < 100 && r.to >= 100) ev.push('<small class="up">Planet liberated!' + (r.opened.length ? ' Lanes open to ' + r.opened.join(', ') : '') + '</small>');
+  if (r.freed) ev.push('<small class="up">Sector liberated</small>');
+  else if (r.from < 100 && r.to >= 100) ev.push('<small class="up">Planet liberated' + (r.opened.length ? ' · Routes to ' + r.opened.join(', ') : '') + '</small>');
   if (r.defended) ev.push('<small class="up">Defence held</small>');
-  for (const n of r.lost) ev.push('<small class="down">' + n + ' fell back to contested</small>');
-  if (r.attack) ev.push('<small class="down">⚠ ' + r.attack.name + ' under attack · defend within ' + r.attack.left + ' missions</small>');
+  for (const n of r.lost) ev.push('<small class="down">' + n + ' contested</small>');
+  if (r.attack) ev.push('<small class="down">⚠ ' + r.attack.name + ' · Defend within ' + r.attack.left + ' missions</small>');
   return '<div class="res-bar wm-res"><div><span>' + r.name + '</span><b class="' + (r.gain > 0 ? 'up' : r.gain < 0 ? 'down' : '') + '">' + (r.gain >= 0 ? '+' : '') + r.gain + '%</b></div><div class="lib-bar"><i id="warFill" style="width:' + r.from + '%" data-to="' + r.to + '"></i></div>' + (ev.length ? ev.join('') : '<small>' + r.to + '%</small>') + '</div>';
 }
 function warResAnim(ms) { setTimeout(() => { const f = $('warFill'); if (f) f.style.width = f.dataset.to + '%'; }, ms); }

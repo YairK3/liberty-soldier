@@ -34,6 +34,7 @@ try {
   const ready = () => page.waitForFunction(() => !$('loading'), null, { timeout: 90000 });
   await page.goto(URL_GAME);
   await ready();
+  await page.click('#guideSkip');
   await key('6');
   await capture('menu');
   await page.click('#graphicsBtn');
@@ -76,6 +77,14 @@ try {
     await page.evaluate(() => { window.pad.buttons = []; });
     await page.waitForTimeout(150);
   };
+  await page.click('#howBtn');
+  await press(0);
+  assert.equal(await page.textContent('#guideCount'), '2 / 6');
+  await press(1);
+  assert.equal(await page.textContent('#guideCount'), '1 / 6');
+  await press(9);
+  assert.equal(await page.isVisible('#guide[open]'), false);
+  assert.equal(await page.evaluate(() => G.state), 'pause');
   await press(0);
   await press(13);
   await press(15);

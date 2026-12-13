@@ -416,8 +416,8 @@ function m2Stat() {
 }
 function m2Brief(objRow) {
   const w = G.world; m2Icons();
-  if (w.main === 'evac') { const n = evacNeed(SAVE.difficulty); return objRow('b', 'evac', 'Evacuate ' + n + ' colonists', 'Open the shelter at its console, then lead them to the lifter pad in groups of four: each group waits at the door until you come back for it. Get ' + n + ' of ' + EVAC_TOTAL + ' out; lose more than ' + (EVAC_TOTAL - n) + ' and the mission fails. Your fire and strikes hurt them too.'); }
-  if (w.main === 'demo') return objRow('o', 'heart', 'Brood heart', 'Only the Sunder Charge breaks it. Call the charge next to the heart, type the arming code at the pod, then get clear: its hum draws nearby bugs in, and 10 s later it levels everything around it, you included.');
+  if (w.main === 'evac') { const n = evacNeed(SAVE.difficulty); return objRow('b', 'evac', 'Evacuate ' + n + ' colonists', 'Open shelter · Escort 4 at a time · Friendly fire · Max losses ' + (EVAC_TOTAL - n)); }
+  if (w.main === 'demo') return objRow('o', 'heart', 'Brood heart', 'Call and arm a Sunder Charge at the heart · Clear the blast in 10 s');
   return '';
 }
 function m2Points(out) {

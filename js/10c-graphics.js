@@ -88,14 +88,14 @@ function openGraphics() {
   const dialog = document.createElement('dialog');
   dialog.id = 'graphics';
   dialog.setAttribute('aria-labelledby', 'graphicsTitle');
-  dialog.innerHTML = '<h2 id="graphicsTitle">Graphics</h2>' +
+  dialog.innerHTML = '<h2 id="graphicsTitle">Graphics</h2><div class="gfx-purpose">Adjust detail and frame rate</div>' +
     GRAPHICS_ROWS.map(([key, label, options]) => {
       const control = Array.isArray(options)
         ? '<select>' + options.map(v => '<option' + (v === 'Custom' ? ' disabled' : '') + '>' + v + '</option>').join('') + '</select>'
         : '<input type="range" min="' + options + '" max="100" step="5"><output></output>';
       return '<label><span>' + label + '</span>' + control + '</label>';
     }).join('') +
-    '<footer><button class="big alt">Reset to defaults</button><button class="big">Back</button></footer>';
+    '<footer><button class="big alt">Reset graphics</button><button class="big">Back</button></footer>';
   document.body.append(dialog);
   const controls = [...dialog.querySelectorAll('select,input,button')];
   const [reset, back] = controls.slice(-2);
@@ -169,7 +169,9 @@ function watchGraphicsPad() {
   if (controllerPoll) return;
   let previous = '';
   controllerPoll = setInterval(() => {
-    const pad = Array.from(navigator.getGamepads()).find(Boolean);
+    let pad;
+    try { pad = Array.from(navigator.getGamepads()).find(Boolean); }
+    catch { /* gamepad access blocked in an embedded page */ }
     if (!pad) { clearInterval(controllerPoll); controllerPoll = null; return; }
     const held = n => pad.buttons[n]?.pressed;
     const key = held(9) ? 'Start' : held(1) ? 'Escape' : held(0) ? 'Enter'
@@ -178,7 +180,12 @@ function watchGraphicsPad() {
     const changed = previous !== key;
     previous = key;
     if (!changed || !key || document.hidden || paintingWorld) return;
-    if ($('graphics')?.open) {
+    if ($('guide')?.open) {
+      // Consume the same button edge once, even when closing over Pause.
+      if (key === 'Start') $('guideSkip').click();
+      else if (key === 'Escape' || key === 'ArrowLeft') $('guideBack').click();
+      else if (key === 'Enter' || key === 'ArrowRight') $('guideNext').click();
+    } else if ($('graphics')?.open) {
       if (key === 'Enter') {
         if (document.activeElement.tagName === 'BUTTON') document.activeElement.click();
         else graphicsKey('ArrowRight');

@@ -284,16 +284,16 @@ function mainStat() { // pause screen tile: [label, value]
 function mainBrief(objRow) {
   const w = G.world;
   if (w.main === 'evac' || w.main === 'demo') return m2Brief(objRow);
-  if (w.main === 'cells') return objRow('b', 'relay', 'Warden relay', 'Carry 3 Warden cores to the old relay, then hold it while it wakes. You can\'t shoot while carrying a core.');
-  if (w.main === 'alpha') return objRow('o', 'cantor', 'The Cantor', 'Kill the Cantor, the huge brute that leads the Chorus here. Follow its song on the map and hit its back.');
-  return objRow('b', 'uplink', '3 Uplinks', 'Upload data at 3 uplinks: type each one\'s code, then hold it for 16 s.');
+  if (w.main === 'cells') return objRow('b', 'relay', 'Warden relay', 'Deliver 3 cores unarmed, then defend the relay');
+  if (w.main === 'alpha') return objRow('o', 'cantor', 'The Cantor', 'Follow its song on the map and target its back');
+  return objRow('b', 'uplink', '3 Uplinks', 'Enter each code and hold for 16 s');
 }
 function optBrief(objRow) {
   const w = G.world;
-  if (w.optional === 'tower') return objRow('o opt', 'tower', 'Spore tower', 'Optional. It jams stratagems nearby; explosives or heavy rounds bring it down.', 'Optional');
-  if (w.optional === 'eggs') return objRow('g opt', 'eggs', 'Brood farm', 'Optional. Tollmen bait eggs. Destroy them before they hatch into a breach.', 'Optional');
-  if (w.optional === 'post') return objRow('b opt', 'post', 'Listening post', 'Optional. Plant it near a nest without being hunted. Oath Actual then tracks every bug.', 'Optional');
-  return objRow('y opt', 'blackbox', 'Black box', 'Optional. Carry it to the landing pad.', 'Optional');
+  if (w.optional === 'tower') return objRow('o opt', 'tower', 'Spore tower', 'Destroy the jammer with explosives or heavy rounds', 'Optional');
+  if (w.optional === 'eggs') return objRow('g opt', 'eggs', 'Brood farm', 'Destroy the eggs before they hatch', 'Optional');
+  if (w.optional === 'post') return objRow('b opt', 'post', 'Listening post', 'Plant near a nest undetected to track enemies', 'Optional');
+  return objRow('y opt', 'blackbox', 'Black box', 'Carry to the landing pad', 'Optional');
 }
 
 /* ---------- markers: [x, y, colour, label, compass priority] for the minimap, tactical map, edge markers and compass ---------- */
@@ -499,7 +499,7 @@ function roostCard(card) {
 }
 function roostBrief(objRow) {
   if (!G.world.roost) return '';
-  return objRow('o opt', 'roost', 'Belfry', 'Optional. A spire that keeps loosing Descants while you are near. Only explosives and heavy rounds (pen 3+) hurt it.', 'Optional');
+  return objRow('o opt', 'roost', 'Belfry', 'Stop Descants with explosives or penetration 3+', 'Optional');
 }
 function drawRoost(ro) {
   if (paintRoost(ro)) return;

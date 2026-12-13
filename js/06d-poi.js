@@ -230,7 +230,7 @@ function poiCard(card) {
   return h;
 }
 /* briefing tile: the radar tower is on every map, close to the drop */
-function radarBrief(objRow) { poiIcons(); return objRow('b opt', 'poimast', 'Radar tower', 'Near the landing zone and on your map from the start. Switch it on (E, then hold the area ' + MAST_T + ' s) to mark every site, cache and sample and show every bug for ' + RADAR_SWEEP + ' s.', 'Intel'); }
+function radarBrief(objRow) { poiIcons(); return objRow('b opt', 'poimast', 'Radar tower', 'E + hold ' + MAST_T + ' s to reveal sites, samples and enemies (' + RADAR_SWEEP + ' s)', 'Optional'); }
 function poiRows() { const P = G.world && G.world.pois; return P && P.length ? [['Sites cleared', G.poiDone || 0, '']] : []; }
 function poiCompass(add) { for (const q of G.world.pois || []) if (q.found && !q.done && q.k !== 'mast') add(q.x, q.y, POI_DEF[q.k].col, 0); }
 

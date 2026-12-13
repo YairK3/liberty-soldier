@@ -360,8 +360,9 @@ function compassMarks(p, w, head, span, px) {
 function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + (s < 10 ? '0' : '') + s; }
 
 /* ---------- screens ---------- */
-function showScreen(html, cls, bg) { MTIP.hide(); const s = $('screen'); s.innerHTML = '<div class="panel ' + (cls || '') + '">' + html + '</div>'; s.className = bg || ''; s.scrollTop = 0; }
+function showScreen(html, cls, bg) { MTIP.hide(); const s = $('screen'); s.innerHTML = '<div class="panel ' + (cls || '') + '">' + html + '</div>'; s.className = bg || ''; s.scrollTop = 0; MTIP.prepare(); }
 function hideScreen() {
+  MTIP.hide();
   const screen = $('screen');
   screen.classList.add('hidden');
   // Each screen is rebuilt on entry. Disconnect canvases so their animation loops stop on deployment.
@@ -379,9 +380,9 @@ function isUnlocked(id) {
 /* the 5-slot tray docks at the bottom of the Loadout tab (sticky), so it is always on screen above the deploy bar */
 function loadoutTrayHtml() {
   const sel = SAVE.loadout;
-  let h = '<div class="lo-head"><h3>Choose your stratagems</h3><span class="lo-count' + (sel.length === MAX_LOADOUT ? ' full' : '') + '">' + sel.length + '/' + MAX_LOADOUT + '</span></div>';
+  let h = '<div class="lo-head"><h3>Stratagems</h3><span class="lo-count' + (sel.length === MAX_LOADOUT ? ' full' : '') + '">' + sel.length + '/' + MAX_LOADOUT + '</span></div>';
   h += '<div class="lo-slots">';
-  for (let i = 0; i < MAX_LOADOUT; i++) { const c = CALLIN_BY_ID[sel[i]]; h += c ? '<button class="lo-slot" data-id="' + c.id + '" title="Remove ' + c.name + '">' + iconBox(c.icon, c.cat) + '<span>' + c.name + '</span></button>' : '<div class="lo-slot empty"><span>Empty</span></div>'; }
+  for (let i = 0; i < MAX_LOADOUT; i++) { const c = CALLIN_BY_ID[sel[i]]; h += c ? '<button class="lo-slot" data-id="' + c.id + '" data-tip="Remove ' + c.name + '" aria-label="Remove ' + c.name + '">' + iconBox(c.icon, c.cat) + '<span>' + c.name + '</span></button>' : '<div class="lo-slot empty"><span>Empty</span></div>'; }
   h += '</div>';
   return h;
 }
@@ -407,31 +408,45 @@ function bindLoadout() {
   box.innerHTML = loadoutHtml();
   // the tooltip lives on <body>: .panel.brief has a backdrop-filter, which would make it the containing block and clip the box at the panel edge
   if (!$('lo-tip')) { const t = document.createElement('div'); t.id = 'lo-tip'; t.className = 'hidden'; document.body.appendChild(t); }
+  $('lo-tip').classList.add('hidden');
   const tray = $('loTray'); if (tray) tray.innerHTML = loadoutTrayHtml();
   $('playBtn').disabled = SAVE.loadout.length === 0;
   { const bs = $('bfSlots'); // the deploy bar mirrors your picks; the sample count lives only in the header
-    if (bs) bs.innerHTML = SAVE.loadout.map(id => { const c = CALLIN_BY_ID[id]; return c ? iconBox(c.icon, c.cat) : ''; }).join('') || '<small>No stratagems picked</small>';
+    if (bs) bs.innerHTML = SAVE.loadout.map(id => { const c = CALLIN_BY_ID[id]; return c ? iconBox(c.icon, c.cat) : ''; }).join('') || '<small>Pick a stratagem</small>';
     const bk = $('bankSamples'); if (bk) bk.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r;
     const lc = $('loCount'); if (lc) { lc.textContent = SAVE.loadout.length + '/' + MAX_LOADOUT; lc.className = SAVE.loadout.length === MAX_LOADOUT ? 'full' : ''; } }
-  box.onmouseover = e => { // tooltip: name, code, what it does, cooldown
-    const b = e.target.closest('.lo-card'), tip = $('lo-tip'); if (!b) { tip.classList.add('hidden'); return; }
+  const showTip = b => {
+    const tip = $('lo-tip'); if (!b) { tip.classList.add('hidden'); return; }
     const c = CALLIN_BY_ID[b.dataset.id];
-    const cost = UNLOCK_COST[c.id], locked = !isUnlocked(c.id);
-    tip.innerHTML = '<b>' + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + c.desc + '</small><small>' + (c.falcon ? 'Falcon-1: ' + falconMax(c) + ' uses, then a ' + Math.round(falconRearm() * briefCdMul()) + ' s rearm' : (c.uses ? c.uses + ' per mission, ' : '') + Math.round(callinCd(c) * briefCdMul()) + ' s cooldown') + '</small>' + (locked ? '<small class="lk">Locked · click to unlock for ' + cost.c + ' samples' + (cost.r ? ' + ' + cost.r + ' rare' : '') + '</small>' : '') + (c.pod && WEAPONS[c.pod] ? weaponPreviewHtml(c.pod, false) : '');
+    const description = c.id === 'flare' ? '25 s illumination' : c.desc;
+    const cooldown = c.falcon ? falconMax(c) + ' uses · ' + Math.round(falconRearm() * briefCdMul()) + ' s rearm'
+      : (c.uses ? c.uses + ' per mission · ' : '') + Math.round(callinCd(c) * briefCdMul()) + ' s cooldown';
+    const action = b.classList.contains('locked') ? 'Unlock ' : b.classList.contains('blocked') ? 'Free a slot · ' : '';
+    tip.innerHTML = '<b>' + action + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + description + ' · ' + cooldown + '</small>';
     tip.classList.remove('hidden');
     // fixed to the window, so it never changes the tab's scroll height (that made the cards jump under the cursor).
     // Keep it inside the war-table panel (and the window): below the card, flipping above near the bottom;
     // aligned to the card's left edge, flipping to its right edge near the right side.
-    const r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    const r = b.getBoundingClientRect();
     const pn = b.closest('.panel') || document.body, pr = pn.getBoundingClientRect();
     const L = Math.max(8, pr.left + 8), R = Math.min(innerWidth - 8, pr.right - 8);
     const T = Math.max(8, pr.top + 8), B = Math.min(innerHeight - 8, pr.bottom - 8);
+    tip.style.maxWidth = (R - L) + 'px';
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
     let x = r.left; if (x + tw > R) x = r.right - tw; // flip left when it would run off the right edge
     tip.style.left = clamp(x, L, Math.max(L, R - tw)) + 'px';
     let y = r.bottom + 6; if (y + th > B) y = r.top - 6 - th; // flip above near the bottom
     tip.style.top = clamp(y, T, Math.max(T, B - th)) + 'px';
   };
+  box.onmouseover = e => showTip(e.target.closest('.lo-card'));
   box.onmouseleave = () => $('lo-tip').classList.add('hidden');
+  for (const card of box.querySelectorAll('.lo-card')) {
+    // Focus can scroll the tab. Measure after that scroll has settled.
+    card.onfocus = () => requestAnimationFrame(() => {
+      if (document.activeElement === card) showTip(card);
+    });
+    card.onblur = box.onmouseleave;
+  }
   { const tab = box.closest('.br-tab'); if (tab) tab.onscroll = () => $('lo-tip').classList.add('hidden'); } // a fixed tooltip would drift off its card while scrolling
   box.onclick = e => {
     const b = e.target.closest('[data-id]'); if (!b) return;
@@ -449,40 +464,68 @@ function bindLoadout() {
     saveGame(); buildActive(); bindLoadout();
   };
   if (tray) tray.onclick = box.onclick; // clicking a tray slot removes that stratagem
+  GUIDE.step(G.briefTab);
 }
-function controlsHtml() { // grouped key cards: Move, Fight, Stratagems & more
+function controlsHtml() {
   const k = (...keys) => keys.map(x => '<kbd>' + x + '</kbd>').join('');
   const grp = (t, rows) => '<div class="ctl-g"><h4>' + t + '</h4>' + rows.map(([keys, what]) => '<div><span>' + keys + '</span><em>' + what + '</em></div>').join('') + '</div>';
   return '<div class="ctrls">' +
-    grp('Move', [[k('W', 'A', 'S', 'D'), 'Move'], [k('Shift'), 'Sprint'], [k('Alt'), 'Sneak (hold)'], [k('C'), 'Dive'], [k('Tab'), 'Map (hold)']]) +
+    grp('Movement', [[k('W', 'A', 'S', 'D'), 'Move'], [k('Shift'), 'Sprint'], [k('Alt'), 'Sneak (hold)'], [k('C'), 'Dive'], [k('Tab'), 'Map (hold)']]) +
     grp('Fight', [[k('Mouse'), 'Aim'], [k('Click'), 'Shoot'], [k('R'), 'Reload'], [k('G'), 'Grenade'], [k('V'), 'Melee / takedown'], [k('1', '2') + ' ' + k('Q'), 'Switch weapon'], [k('3'), 'Sidearm']]) +
-    grp('Stratagems & more', [[k('Space') + ' + ' + k('↑', '↓', '←', '→'), 'Call stratagem'], [k('E'), 'Use'], [k('F'), 'Stim (heal)'], [k('X'), 'Backpack'], [k('Z'), 'Ping (mark / tag)'], [k('Esc'), 'Pause']]) +
+    grp('Actions', [[k('Space') + ' + ' + k('Arrows'), 'Stratagem'], [k('E'), 'Use / board / exit'], [k('F'), 'Heal'], [k('X'), 'Backpack'], [k('Z'), 'Ping'], [k('Esc'), 'Pause']]) +
   '</div>';
 }
-/* menu tooltips: any element with data-tip shows it in one floating box (fixed, so it never moves the layout); '&#10;' breaks lines */
+/* Keep tooltips outside the scrolling panel and inside the viewport. */
 const MTIP = (() => {
   const el = document.createElement('div'); el.id = 'mtip'; el.className = 'hidden'; document.body.appendChild(el);
+  el.setAttribute('role', 'tooltip');
   let cur = null;
   const hide = () => { cur = null; el.classList.add('hidden'); };
-  addEventListener('mouseover', e => {
+  const show = e => {
     const t = e.target.closest && e.target.closest('#screen [data-tip]');
-    if (!t || !t.dataset.tip) { if (cur) hide(); return; }
-    if (t === cur) return;
+    if (!t || !t.dataset.tip) return hide();
+    if (t === cur && el.textContent === t.dataset.tip) return;
     cur = t; el.textContent = t.dataset.tip; el.classList.remove('hidden');
     const r = t.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
     el.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
     el.style.top = (r.bottom + 8 + h <= innerHeight - 8 ? r.bottom + 8 : Math.max(8, r.top - 8 - h)) + 'px';
-  });
+  };
+  addEventListener('mouseover', show);
+  addEventListener('focusin', e => requestAnimationFrame(() => {
+    if (document.activeElement === e.target) show(e);
+  }));
+  addEventListener('focusout', hide);
   addEventListener('scroll', hide, true); addEventListener('mousedown', hide, true);
-  return { hide };
+  const hideAll = () => {
+    hide();
+    for (const id of ['lo-tip', 'wmtip']) $(id)?.classList.add('hidden');
+  };
+  addEventListener('resize', hideAll);
+  function prepare() {
+    for (const t of document.querySelectorAll('#screen [data-tip]')) {
+      if (t.tabIndex < 0 && !t.closest('button, label')) t.tabIndex = 0;
+    }
+  }
+  return { hide: hideAll, prepare };
 })();
-const BRIEF_TABS = [['mission', 'Mission'], ['war', 'War'], ['loadout', 'Loadout'], ['ship', 'Ship'], ['controls', 'Controls'], ['settings', 'Settings']];
+const PURPOSE = {
+  mission: 'Review objectives and deploy',
+  war: 'Choose a planet to liberate',
+  loadout: 'Choose gear and stratagems',
+  ship: 'Spend samples on upgrades',
+  controls: 'Check your controls',
+  settings: 'Adjust graphics, sound and play',
+};
+const BRIEF_TABS = [['mission', 'Mission'], ['war', 'War map'], ['loadout', 'Loadout'], ['ship', 'Ship'], ['controls', 'Controls'], ['settings', 'Settings']];
 const missionLevel = () => (G.daily ? dailyLevel(dayKey()) : SAVE.level); // the mission that Deploy starts
 function setBriefTab(id) {
   G.briefTab = id;
+  MTIP.hide();
+  MTIP.prepare();
+  $('purpose').textContent = PURPOSE[id];
+  GUIDE.step(id);
   for (const b of document.querySelectorAll('.br-tabs button')) b.classList.toggle('on', b.dataset.tab === id);
   for (const t of document.querySelectorAll('.br-tab')) t.classList.toggle('hidden', t.dataset.tab !== id);
-  const tip = $('lo-tip'); if (tip) tip.classList.add('hidden');
   if (id === 'loadout') lockPrimPrev();
   else WP_DEMO++; // cancel the preview while another tab is open
 }
@@ -500,7 +543,7 @@ addEventListener('resize', () => { if (G.state === 'menu') lockPrimPrev(); });
 function isRookie() { return !SAVE.wins && (SAVE.best || 1) <= 1 && !(SAVE.samples && (SAVE.samples.c || SAVE.samples.r)); }
 /* in-place update of the open briefing: the frame, tabs, footer, planet canvas and war map canvas stay; only changed text and nodes are touched */
 function morphNode(a, b) {
-  if (a.nodeType === 1 && (a.tagName === 'CANVAS' || a.classList.contains('slogan'))) return; // live canvases and the slogan are kept as they are
+  if (a.nodeType === 1 && a.tagName === 'CANVAS') return; // keep live canvases
   if (a.nodeType === 1) {
     for (const at of Array.from(a.attributes)) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
     for (const at of Array.from(b.attributes)) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
@@ -541,39 +584,37 @@ function showStart(partial) { // partial: a mission or planet switch on the open
   const objRow = (cls, icon, title, tip, tag) => '<div class="br-obj ' + cls + '" data-tip="' + tip + '"><i>' + objIcon(icon) + '</i><b>' + title + '</b>' + (tag ? '<em>' + tag + '</em>' : '') + '</div>';
   const html =
     '<div class="br-head">' +
-      '<div class="br-logo">' + EMBLEM + '<div><div class="ship">' + SHIP_NAME.toUpperCase() + ' · LIBERTY COMMAND</div><h1>LIBERTY <span>SOLDIER</span></h1></div></div>' +
-      '<div class="br-bank"><span class="lo-samples" id="bankSamples" data-tip="Sample bank: common and rare samples to spend on unlocks and ship modules."></span><span class="br-stats"><span class="vet" data-tip="Veteran rank. Details on the Settings tab.">★ ' + (SAVE.prestige ? 'P' + SAVE.prestige + ' · ' : '') + 'R' + vetRank() + '</span><span data-tip="Missions won">🏆 ' + SAVE.wins + '</span><span data-tip="Bugs killed">' + SKULL + ' ' + SAVE.kills + '</span></span></div>' +
+      '<div class="br-logo">' + EMBLEM + '<div><div class="ship" id="purpose"></div><h1>LIBERTY <span>SOLDIER</span></h1></div></div>' +
+      '<div class="br-bank"><span class="lo-samples" id="bankSamples" data-tip="Common and rare samples buy gear and upgrades"></span><button id="howBtn">How to play</button></div>' +
     '</div>' +
     '<div class="war">' +
       '<div class="war-l">' +
         '<canvas id="planet" width="240" height="300"></canvas>' +
         '<div class="pl-name">' + w.name.toUpperCase() + '</div>' +
-        '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + envTag(w) + '</div>' +
+        '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + '</div>' +
         '<div class="msel-row"><button class="msel" id="mPrev" title="Previous mission"' + (!G.daily && SAVE.level > 1 ? '' : ' disabled') + '>◀</button><span>' + (G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + '</span>' +
           '<button class="msel" id="mNext" title="Next mission"' + (!G.daily && SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button></div>' +
         dailyHtml() + (med ? '<div><span class="mmed ' + med + '" title="Best medal on this mission">' + med.toUpperCase() + ' MEDAL</span></div>' : '') +
         (typeof warColHtml === 'function' ? warColHtml() : '') +
         '<div class="lib"><span>Sector ' + (SAVE.sector || 1) + '</span><div class="lib-bar"><i style="width:' + (SAVE.lib || 0) + '%"></i></div><b>' + (SAVE.lib || 0) + '%</b></div>' +
-        '<p class="slogan">\u201C' + SLOGANS[(Math.random() * SLOGANS.length) | 0] + '\u201D</p>' +
       '</div>' +
       '<div class="war-r">' +
         '<nav class="br-tabs">' + BRIEF_TABS.map(([id, n], i) => '<button data-tab="' + id + '"><em>' + (i + 1) + '</em>' + n + (id === 'ship' ? '<b id="shipCount"></b>' : id === 'loadout' ? '<b id="loCount"></b>' : '') + '</button>').join('') + '</nav>' +
         '<section class="br-tab" data-tab="mission">' + (typeof warAlertHtml === 'function' ? warAlertHtml() : '') +
           '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
             mainBrief(objRow) +
-            (w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Shatter every spire. Explosives break the prongs round it.') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Destroy every fabricator. Throw a grenade into each vent, or hit it with a big blast.') : objRow('o', 'nest', w.nests.length + ' Nests', 'Destroy every hive nest. Grenades and explosives seal the holes.')) +
-            optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) +
-            objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s.') +
+            (w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', w.nests.length + ' Nests', 'Seal every nest hole with explosives')) +
+            objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
+          '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) +
           '</div>' +
-          '<div class="br-chips"><span class="chip" data-tip="The Super Destroyer leaves orbit after ' + (MISSION_LIMIT / 60) + ' minutes. After that: no stratagems, and dying ends the mission.">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +
+          '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +
             enemyChip(w) + envChips(w) + '</div>' +
           setupMissionHtml() +
-          (rookie ? '' : '<div class="intel"><b>' + chapter().sub.toUpperCase() + ' · ' + chapter().title.toUpperCase() + '</b><span>' + (w.faction === MACH_ID ? titheIntel(SAVE.level) : w.faction === CODA_ID ? codaIntel(SAVE.level) : storyIntel()) + '</span></div>') +
           (rookie ? '' : orderHtml()) +
         '</section>' +
         '<section class="br-tab" data-tab="war">' + (typeof warTabHtml === 'function' ? warTabHtml() : '') + '</section>' +
         '<section class="br-tab" data-tab="loadout">' + setupLoadoutHtml() + '<div id="loTray" class="lo-tray"></div><div id="loadout"></div></section>' +
-        '<section class="br-tab" data-tab="ship">' + (rookie ? '<h3 class="br-h">Super Destroyer modules</h3><p class="br-time">🔒 Extract with samples to unlock.</p>' : '<div id="ship"></div>') + '</section>' +
+        '<section class="br-tab" data-tab="ship">' + (rookie ? '<h3 class="br-h">Ship modules</h3><p class="br-time">🔒 Extract with samples</p>' : '<div id="ship"></div>') + '</section>' +
         '<section class="br-tab" data-tab="controls">' + controlsHtml() + '</section>' +
         '<section class="br-tab" data-tab="settings">' + settingsHtml(rookie) + '</section>' +
       '</div>' +
@@ -589,6 +630,7 @@ function showStart(partial) { // partial: a mission or planet switch on the open
   bindSettings();
   setBriefTab(G.briefTab);
   bindHoldDeploy();
+  GUIDE.bind();
   startPlanet();
   const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
   $('mPrev').onclick = () => goMission(SAVE.level - 1);
@@ -597,20 +639,20 @@ function showStart(partial) { // partial: a mission or planet switch on the open
   let armed = 0; // restart needs a second click within 4 s
   if ($('restartBtn')) $('restartBtn').onclick = e => {
     const b = e.currentTarget;
-    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Click again: wipes missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
+    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Confirm reset · lose missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(armed);
     Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null });
     saveGame(); G.briefTab = 'mission'; startMission(1); showStart();
   };
 }
-/* number keys 1-4 switch briefing tabs */
+/* number keys 1-6 switch briefing tabs */
 addEventListener('keydown', e => {
   if (G.state !== 'menu' || !document.querySelector('.br-tabs') || e.target.tagName === 'INPUT') return;
   const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code); if (i >= 0) { setBriefTab(BRIEF_TABS[i][0]); AU.init(); AU.play('beep', 1); }
 });
 function orderHtml() {
   ensureOrder(); const o = SAVE.order;
-  return '<div class="mo-card"' + (ORDER_FLAVOR[o.k] ? ' data-tip="' + ORDER_FLAVOR[o.k].replace(/"/g, '&quot;') + '"' : '') + '><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
+  return '<div class="mo-card"><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
 }
 /* Super Destroyer modules: permanent upgrades bought with samples */
 function bindShip() {
@@ -618,13 +660,12 @@ function bindShip() {
   const tiers = SHIP_MODULES.reduce((n, m) => n + moduleLvl(m.id), 0), all = SHIP_MODULES.length * 3;
   { const sc = $('shipCount'), up = SHIP_MODULES.some(m => moduleLvl(m.id) < 3 && SAVE.samples.c >= SHIP_TIER_COST[moduleLvl(m.id)].c && SAVE.samples.r >= SHIP_TIER_COST[moduleLvl(m.id)].r);
     if (sc) { sc.textContent = tiers + '/' + all; sc.className = up ? 'up' : ''; sc.title = up ? 'Upgrade available' : ''; } }
-  box.innerHTML = '<div class="lo-head"><h3>Super Destroyer modules <small>' + tiers + '/' + all + '</small></h3></div><div class="ship-grid">' +
+  box.innerHTML = '<div class="ship-grid">' +
     SHIP_MODULES.map(m => {
       const L = moduleLvl(m.id), max = L >= 3, cost = SHIP_TIER_COST[L], afford = !max && SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r;
-      const tip = m.tiers.map((d, i) => (i < L ? '✔ ' : '') + ['I', 'II', 'III'][i] + ' · ' + d).join('&#10;');
+      const tip = (max ? 'Active' : 'Next tier') + ' · ' + m.tiers[max ? 2 : L];
       return '<button class="ship-card' + (max ? ' own' : '') + (afford ? ' can' : '') + '" data-mod="' + m.id + '" data-tip="' + tip + '">' + shipBpHtml(m.id) + '<b>' + m.name + '</b>' +
-        '<small class="' + (max ? 'got' : 'next') + '">' + m.tiers[max ? 2 : L] + '</small>' +
-        '<span class="sc-foot"><span class="sc-tier"><span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span>' + (max ? 'MAXED' : 'TIER ' + L + '/3') + '</span>' +
+        '<span class="sc-foot"><span class="sc-tier"><span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span>' + (max ? 'MAX' : L + '/3') + '</span>' +
         (max ? '' : '<em class="sc-cost">' + (L ? 'UPGRADE ' : 'INSTALL ') + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '') + '</em>') + '</span></button>';
     }).join('') + '</div>';
   box.onclick = e => {
@@ -772,7 +813,7 @@ function weaponStats(d) {
 function weaponPreviewHtml(id, demo) {
   const d = WEAPONS[id];
   return '<div class="wp">' + (demo ? '<div class="wp-top">' + (weaponArtHtml(id) || '<svg class="wp-sil" viewBox="0 0 64 20">' + WSIL[id] + '</svg>') + '<canvas class="wp-cv" width="440" height="80"></canvas></div>' : '<svg class="wp-sil sm" viewBox="0 0 64 20">' + WSIL[id] + '</svg>') +
-    '<div class="wp-stats">' + weaponStats(d).map(s => '<div><span>' + s[0] + '</span><i><u style="width:' + Math.round(s[2] * 100) + '%"></u></i><em>' + s[1] + '</em></div>').join('') + '</div>' +
+    '<div class="wp-stats">' + weaponStats(d).filter(s => !demo || ['Damage', 'Magazine', 'Armour pen'].includes(s[0])).map(s => '<div><span>' + s[0] + '</span><i><u style="width:' + Math.round(s[2] * 100) + '%"></u></i><em>' + s[1] + '</em></div>').join('') + '</div>' +
     (d.flags ? '<small class="wp-tag">' + d.flags + '</small>' : '') + '</div>';
 }
 /* the demo: the weapon fires at three dummy bugs at its own rate, spread and effect */
@@ -827,7 +868,7 @@ function startWeaponDemo(cv, id) {
   requestAnimationFrame(loop);
 }
 function primPrevHtml(id) {
-  return '<b class="wp-name">' + WEAPONS[id].name + (isUnlocked(id) ? '' : ' <span class="lk">🔒 ' + UNLOCK_COST[id].c + ' samples' + (UNLOCK_COST[id].r ? ' + ' + UNLOCK_COST[id].r + ' rare' : '') + '</span>') + '</b>' + weaponPreviewHtml(id, true);
+  return '<b class="wp-name">' + WEAPONS[id].name + '</b>' + weaponPreviewHtml(id, true);
 }
 function showPrimaryPreview(id) {
   const box = $('primPrev'); if (!box) return;
@@ -838,7 +879,7 @@ function showPrimaryPreview(id) {
 function setupMissionHtml() {
   return '<div class="setup">' +
     '<div class="set"><div class="set-h">Difficulty <b id="diffName"></b></div>' +
-    '<input type="range" id="diff" min="0" max="' + (DIFFS.length - 1) + '" step="1" value="' + clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1) + '">' +
+    '<input type="range" aria-label="Difficulty" id="diff" min="0" max="' + (DIFFS.length - 1) + '" step="1" value="' + clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1) + '">' +
     '<div class="ticks">' + DIFFS.map(d => '<span>' + d.name + '</span>').join('') + '</div></div>' +
     '<div class="set-col">' + modsHtml() + '</div>' +
     '</div>';
@@ -853,8 +894,8 @@ function modsHtml() {
 /* the Daily Op button sits under the mission picker in the planet column */
 function dailyHtml() {
   const best = SAVE.daily[dayKey()];
-  return '<button class="daily' + (G.daily ? ' on' : '') + '" id="dailyBtn" data-tip="A new planet every day, Hard difficulty and two set modifiers, the same for everyone. Your best score is kept for each day. It does not change your campaign.">' + (G.daily ? '✔ DAILY OP · back to campaign' : 'DAILY OP · ' + dayKey()) + '</button>' +
-    '<small class="dbest">' + (best ? 'Best today <b>' + best.score + '</b> · ' + best.kills + ' kills' : G.daily ? 'No score yet today' : '') + '</small>';
+  return '<button class="daily' + (G.daily ? ' on' : '') + '" id="dailyBtn" data-tip="Daily challenge · Hard · 2 modifiers · separate score">' + (G.daily ? 'Back to campaign' : 'Daily Op') + '</button>' +
+    '<small class="dbest">' + (best ? 'Best today <b>' + best.score + '</b> · ' + best.kills + ' kills' : '') + '</small>';
 }
 function bindMods() {
   $('dailyBtn').onclick = () => { G.daily = !G.daily; AU.init(); AU.play('beep', 2); startMission(missionLevel()); showStart(true); };
@@ -866,7 +907,7 @@ function bindMods() {
   };
 }
 /* accessibility options (screen shake, flashes, camera kick, hitstop): shared by the briefing Settings tab and the pause screen */
-const ACC_ROWS = [['shake', 'Screen shake', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['flash', 'Screen flashes', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['kick', 'Camera kick', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['stop', 'Hitstop on big kills', [['Off', false], ['On', true]]], ['sticky', 'Stratagem menu (Space)', [['Hold', false], ['Toggle', true]]]];
+const ACC_ROWS = [['shake', 'Screen shake', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['flash', 'Flashes', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['kick', 'Camera kick', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['stop', 'Hitstop', [['Off', false], ['On', true]]], ['sticky', 'Stratagems (Space)', [['Hold', false], ['Toggle', true]]]];
 function accessHtml() {
   return ACC_ROWS.map(([k, label, opts]) => '<div class="pz-opt"><span>' + label + '</span><span class="seg" data-acc="' + k + '">' + opts.map(([n, v]) => '<button data-v="' + v + '" class="' + (SAVE.acc[k] === v ? 'on' : '') + '">' + n + '</button>').join('') + '</span></div>').join('');
 }
@@ -883,11 +924,11 @@ function bindAccess() {
 /* Settings tab: accessibility, volume, save tools (export, import, reset) */
 function settingsHtml(rookie) {
   if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
-  return '<div class="setcols"><div><button class="big alt" id="graphicsBtn">Graphics</button><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial on the next drop</label>' +
-    '<h3 class="br-h">Accessibility</h3>' + accessHtml() + '<p class="note">Players whose system asks for reduced motion start with half shake and flashes and no hitstop.</p>' +
+  return '<div class="setcols"><div><button class="big alt" id="graphicsBtn">Graphics</button><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Tutorial on next drop</label>' +
+    '<h3 class="br-h" data-tip="Reduced motion starts with half shake and flashes, no hitstop">Accessibility</h3>' + accessHtml() +
     '<h3 class="br-h">Sound</h3>' + volHtml() + '</div>' +
-    '<div>' + vetHtml() + '<h3 class="br-h">Save data</h3><p class="note">Your progress lives in this browser. Export it to keep a copy or move it to another computer.</p>' +
-    '<div class="savebtns"><button class="big alt" id="svExport">Export save</button><button class="big alt" id="svImport">Import save</button><input type="file" id="svFile" accept=".json,application/json" hidden></div>' +
+    '<div>' + vetHtml() + '<h3 class="br-h">Save data</h3>' +
+    '<div class="savebtns"><button class="big alt" id="svExport" data-tip="Back up your browser save">Export save</button><button class="big alt" id="svImport" data-tip="Replace your progress with a saved file">Import save</button><input type="file" id="svFile" accept=".json,application/json" hidden></div>' +
     '<div class="savebtns danger">' + (rookie ? '' : '<button class="restart" id="restartBtn">Restart campaign</button>') + '<button class="restart" id="svReset">Reset all progress</button></div><p class="note" id="svMsg"></p></div></div>';
 }
 /* veteran rank panel (Settings tab) */
@@ -895,18 +936,18 @@ function vetHtml() {
   const r = rankOf(SAVE.xp), max = r.rank >= VET_MAX;
   return '<h3 class="br-h">Veteran rank</h3><div class="vetbox"><div class="vet-top"><b>' + (SAVE.prestige ? 'PRESTIGE ' + SAVE.prestige + ' · ' : '') + 'RANK ' + r.rank + '</b><span>' + (max ? 'MAX' : r.into + ' / ' + r.need + ' XP') + '</span></div>' +
     '<div class="lib-bar"><i style="width:' + (max ? 100 : Math.round(r.into / r.need * 100)) + '%"></i></div>' +
-    '<ul class="perks">' + VET_PERKS.map(p => '<li class="' + (r.rank >= p.r ? 'on' : '') + '"><em>R' + p.r + '</em>' + p.text + '</li>').join('') + (SAVE.prestige ? '<li class="on"><em>★</em>+' + SAVE.prestige * 5 + '% samples from prestige</li>' : '') + '</ul>' +
-    '<button class="restart' + (max ? '' : ' off') + '" id="vetPrestige"' + (max ? '' : ' disabled') + '>' + (max ? 'Prestige: back to rank 1, +5% samples for good' : 'Prestige unlocks at rank ' + VET_MAX) + '</button></div>';
+    '<details class="fold"><summary>Rank perks</summary><ul class="perks">' + VET_PERKS.map(p => '<li class="' + (r.rank >= p.r ? 'on' : '') + '"><em>R' + p.r + '</em>' + p.text + '</li>').join('') + (SAVE.prestige ? '<li class="on"><em>★</em>+' + SAVE.prestige * 5 + '% samples from prestige</li>' : '') + '</ul></details>' +
+    '<button class="restart' + (max ? '' : ' off') + '" id="vetPrestige"' + (max ? '' : ' disabled') + '>' + (max ? 'Prestige · rank 1, +5% samples' : 'Prestige · rank ' + VET_MAX) + '</button></div>';
 }
 function bindSettings() {
   bindAccess(); bindVol();
   { let pa = 0; const pb = $('vetPrestige'); pb.onclick = () => {
     if (vetRank() < VET_MAX) return;
-    if (!pa) { pa = setTimeout(() => { pa = 0; pb.textContent = 'Prestige: back to rank 1, +5% samples for good'; pb.classList.remove('armed'); }, 4000); pb.textContent = 'Click again: rank and XP reset'; pb.classList.add('armed'); AU.init(); AU.play('err'); return; }
+    if (!pa) { pa = setTimeout(() => { pa = 0; pb.textContent = 'Prestige · rank 1, +5% samples'; pb.classList.remove('armed'); }, 4000); pb.textContent = 'Confirm rank and XP reset'; pb.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(pa); SAVE.xp = 0; SAVE.prestige = Math.min(99, SAVE.prestige + 1); saveGame(); AU.play('done'); G.briefTab = 'settings'; showStart();
   }; }
   const msg = (t, bad) => { const m = $('svMsg'); m.textContent = t; m.className = 'note' + (bad ? ' err' : ''); };
-  if (saveFailed) msg('This browser would not store the save (private mode or no space). Export it to keep your progress.', true);
+  if (saveFailed) msg('Save failed · export to keep progress', true);
   $('svExport').onclick = () => {
     const url = URL.createObjectURL(new Blob([exportSave()], { type: 'application/json' })), a = document.createElement('a');
     a.href = url; a.download = 'liberty-soldier-save-' + dayKey() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -927,22 +968,22 @@ function bindSettings() {
   let armed = 0;
   $('svReset').onclick = e => {
     const b = e.currentTarget;
-    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Reset all progress'; b.classList.remove('armed'); }, 4000); b.textContent = 'Click again: wipes everything, settings included'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
+    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Reset all progress'; b.classList.remove('armed'); }, 4000); b.textContent = 'Confirm reset of progress and settings'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(armed); replaceSave(null); G.daily = false; G.briefTab = 'mission'; G.wantTut = null; AU.applyVol(); startMission(1); showStart();
   };
 }
 function setupLoadoutHtml() {
   return '<div class="setup lo-setup">' +
     '<div class="set-col">' +
-    '<div class="set set-prim"><div class="set-h">Primary weapon</div><span class="seg" id="primSeg">' +
-    PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '" data-tip="' + WEAPONS[k].name + ': ' + PRIMARY_DESC[k] + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
+    '<div class="set set-prim"><div class="set-h">Primary</div><span class="seg" id="primSeg">' +
+    PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '" data-tip="' + WEAPONS[k].name + ' · ' + PRIMARY_DESC[k] + ' · ' + Math.round(60 / WEAPONS[k].rate) + '/min · ' + Math.round(WEAPONS[k].range / 10) + ' m' + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
     '</span><small id="primDesc" class="err"></small><div id="primPrev"></div><div id="attPanel"></div></div>' +
     armourSetHtml() + '</div>' +
     '<div class="set-col">' +
     '<div class="set"><div class="set-h">Melee <kbd>V</kbd></div><span class="seg" id="meleeSeg">' +
     Object.keys(MELEE).map(k => '<button data-melee="' + k + '" data-tip="' + MELEE[k].desc + '">' + MELEE[k].name + '</button>').join('') + '</span></div>' +
-    '<div class="set"><div class="set-h">Sidearm <kbd>3</kbd></div><span class="seg" id="sideSeg">' + lockSeg(SIDEARMS, 'side', k => WEAPONS[k].short, k => WEAPONS[k].name + ': ' + SIDEARM_DESC[k]) + '</span></div>' +
-    '<div class="set"><div class="set-h">Throwable <kbd>G</kbd></div><span class="seg" id="nadeSeg">' + lockSeg(Object.keys(THROWABLES), 'nade', k => THROWABLES[k].short, k => { const T = THROWABLES[k]; return T.name + ': ' + T.desc + '&#10;Carry ' + (4 + T.extra) + (T.extra ? ' (' + (T.extra > 0 ? '+' : '') + T.extra + ' vs. frag)' : '') + '.'; }) + '</span></div>' +
+    '<div class="set"><div class="set-h">Sidearm <kbd>3</kbd></div><span class="seg" id="sideSeg">' + lockSeg(SIDEARMS, 'side', k => WEAPONS[k].short, k => WEAPONS[k].name + ' · ' + SIDEARM_DESC[k]) + '</span></div>' +
+    '<div class="set"><div class="set-h">Throwable <kbd>G</kbd></div><span class="seg" id="nadeSeg">' + lockSeg(Object.keys(THROWABLES), 'nade', k => THROWABLES[k].short, k => { const T = THROWABLES[k]; return T.desc + (T.seal ? ' · seals holes' : ' · cannot seal holes') + ' · carry ' + (4 + T.extra); }) + '</span></div>' +
     '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
     Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '" data-tip="' + BOOSTERS[k].desc + '">' + BOOSTERS[k].name + '</button>').join('') + '</span></div>' +
     '</div></div>';
@@ -951,7 +992,7 @@ function setupLoadoutHtml() {
 function armourCardHtml(a) {
   const w = ARMOUR_WT[a.wt], lk = !isUnlocked(a.id), c = UNLOCK_COST[a.id];
   let pips = ''; for (let i = 0; i < 3; i++) pips += '<i' + (i < w.pips ? ' class="on"' : '') + '></i>';
-  return '<button class="arm' + (lk ? ' locked' : '') + '" data-arm="' + a.id + '" style="--ac:' + a.col + '" data-tip="' + armourTip(a) + (lk ? '&#10;Locked: click to unlock for ' + c.c + ' samples' + (c.r ? ' + ' + c.r + ' rare' : '') : '') + '">' +
+  return '<button class="arm' + (lk ? ' locked' : '') + '" data-arm="' + a.id + '" style="--ac:' + a.col + '" data-tip="' + armourTip(a) + '">' +
     armourArtHtml(a) + '<b>' + a.name.replace(/^\S+ /, '') + '</b><span class="arm-w"><span class="pips">' + pips + '</span></span>' +
     '<em>' + (lk ? '🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') : ARMOUR_PAS[a.pas].name) + '</em></button>';
 }
@@ -960,7 +1001,7 @@ function bindArmour() {
   const grid = $('armGrid'); if (!grid) return;
   const show = () => { const id = armourId(), a = ARMOUR_BY_ID[id];
     for (const b of grid.children) b.classList.toggle('on', b.dataset.arm === id);
-    const bf = $('bfArm'); if (bf) { bf.innerHTML = '<i style="background:' + a.col + '"></i>' + a.name.replace(/^\S+ /, ''); bf.dataset.tip = armourTip(a).replace(/&#10;/g, '\n'); } };
+    const bf = $('bfArm'); if (bf) { bf.innerHTML = '<i style="background:' + a.col + '"></i>' + a.name.replace(/^\S+ /, ''); bf.dataset.tip = armourTip(a); } };
   grid.onclick = e => {
     const b = e.target.closest('[data-arm]'); if (!b) return; const id = b.dataset.arm; AU.init();
     if (!isUnlocked(id)) {
@@ -1025,8 +1066,11 @@ function bindSetup() {
     } else AU.play('reload');
     SAVE.primary = id; saveGame(); show();
   };
-  $('primSeg').onmouseover = e => { const b = e.target.closest('[data-prim]'); if (b) showPrimaryPreview(b.dataset.prim); };
-  $('primSeg').onmouseleave = () => showPrimaryPreview(primaryId());
+  const preview = e => { const b = e.target.closest('[data-prim]'); if (b) showPrimaryPreview(b.dataset.prim); };
+  const restore = () => showPrimaryPreview(primaryId());
+  $('primSeg').onmouseover = preview;
+  $('primSeg').onmouseleave = restore;
+  for (const b of $('primSeg').children) { b.onfocus = preview; b.onblur = restore; }
   $('boostSeg').onclick = e => { const b = e.target.closest('[data-boost]'); if (!b) return; SAVE.booster = b.dataset.boost; saveGame(); AU.init(); AU.play('beep', 3); show(); };
   $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
   $('meleeSeg').onclick = e => { const b = e.target.closest('[data-melee]'); if (!b) return; SAVE.melee = b.dataset.melee; saveGame(); AU.init(); AU.play('swing'); show(); };
@@ -1036,6 +1080,7 @@ function bindSetup() {
   show();
 }
 function deploy() {
+  GUIDE.end();
   AU.init();
   try { window.focus(); } catch (e) { /* ignore */ }
   hideScreen();
@@ -1059,8 +1104,10 @@ function pauseGame() {
   showScreen(
     '<div class="pz">' +
       '<div class="pz-l">' +
-        '<h2>' + EMBLEM + 'PAUSED</h2><div class="pz-sub">' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</div>' +
+        '<h2>' + EMBLEM + 'PAUSED</h2><div class="pz-sub">Resume or adjust settings</div>' +
+        '<div class="pz-mission">' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</div>' +
         '<button class="big" id="resumeBtn">Resume <kbd>Esc</kbd></button>' +
+        '<button class="big alt" id="howBtn">How to play</button>' +
         '<div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
         volHtml() +
         '<button class="big alt" id="graphicsBtn">Graphics</button>' +
@@ -1071,14 +1118,15 @@ function pauseGame() {
       '<div class="pz-r">' +
         '<h3 class="br-h">Mission status</h3><div class="pz-stats">' +
           stat('Destroyer', G.departed ? 'GONE' : fmtTime(Math.ceil(left)), G.departed || left < 180 ? 'bad' : '') +
-          (G.phase === 'obj' ? stat(mainStat()[0], mainStat()[1], 'b') + stat('Nests', (w.nests.length - nestsLeft()) + '/' + w.nests.length, 'o') : stat('Objective', 'EXTRACT', 'y')) +
+          (G.phase === 'obj' ? stat(mainStat()[0], mainStat()[1], 'b') + stat(nestWord(w, 2), (w.nests.length - nestsLeft()) + '/' + w.nests.length, 'o') : stat('Objective', 'EXTRACT', 'y')) +
           stat('Kills', G.kills) + stat('Reinforcements', G.lives) + stat('Samples', G.carried.c + (G.carried.r ? ' + ' + G.carried.r + 'R' : ''), 'g') +
         '</div>' +
-        '<h3 class="br-h">Your stratagems</h3>' + codesTable(G.active) +
+        '<h3 class="br-h">Stratagems</h3>' + codesTable(G.active) +
         '<details class="fold"><summary>CONTROLS</summary>' + controlsHtml() + '</details>' +
       '</div>' +
     '</div>'
   , 'wide pause');
+  GUIDE.bind();
   $('resumeBtn').onclick = resumeGame;
   $('sOn').onclick = () => { SAVE.sound = true; saveGame(); pauseGame.refresh(); };
   $('sOff').onclick = () => { SAVE.sound = false; saveGame(); pauseGame.refresh(); };
@@ -1086,13 +1134,13 @@ function pauseGame() {
   let rarmed = 0; // restarting needs a second click within 3 s as well
   $('restartMis').onclick = e => {
     const b = e.currentTarget; AU.init();
-    if (!rarmed) { rarmed = setTimeout(() => { rarmed = 0; b.textContent = 'Restart mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Click again to restart' + (quitCounts() ? ' (counts as a loss)' : ''); b.classList.add('armed'); AU.play('err'); return; }
+    if (!rarmed) { rarmed = setTimeout(() => { rarmed = 0; b.textContent = 'Restart mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Confirm restart' + (quitCounts() ? ' · counts as loss' : ''); b.classList.add('armed'); AU.play('err'); return; }
     clearTimeout(rarmed); quitPenalty(); G.state = 'menu'; deploy(); // same planet, fresh drop, same loadout
   };
   let armed = 0; // abandoning needs a second click within 3 s
   $('quitBtn').onclick = e => {
     const b = e.currentTarget; AU.init();
-    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Abandon mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Click again to abandon' + (quitCounts() ? ' (counts as a loss)' : ''); b.classList.add('armed'); AU.play('err'); return; }
+    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Abandon mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Confirm abandon' + (quitCounts() ? ' · counts as loss' : ''); b.classList.add('armed'); AU.play('err'); return; }
     clearTimeout(armed); quitPenalty();
     G.state = 'menu'; startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart();
   };
@@ -1114,18 +1162,23 @@ function resumeGame() { hideScreen(); G.state = 'play'; input.active = true; AU.
 function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, w = G.world, di = G.diffIdx;
-  const rows = [['Bugs killed', G.kills, ''], ['Accuracy', Math.min(100, acc), '%'], ['Stratagems used', G.stratUsed, ''], ['Reinforcements used', G.deaths, ''], ['Killed by own fire', G.ffDeaths || 0, ''],
-    win ? ['Samples extracted', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', G.samples || 0, ''], ...poiRows(), ['Mission time', Math.round(G.clock || 0), 'time']].filter(r => r[0] !== 'Killed by own fire' || r[1]); // only show friendly-fire deaths when there were some
+  const rows = [
+    ['Kills', G.kills, '', Math.min(100, acc) + '% accuracy · ' + G.stratUsed + ' stratagems used'],
+    ['Deaths', G.deaths, '', G.ffDeaths ? 'Own fire · ' + G.ffDeaths : ''],
+    win ? ['Samples earned', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', (G.samples || 0) - (G.salvage || 0), ''],
+    ['Time', Math.round(G.clock || 0), 'time', poiRows().map(r => r[0] + ' · ' + r[1]).join(' · ')],
+  ];
   const medal = G.medal || '';
   const why = win ? '<p class="lib-res' + (G.earn && G.earn.mult > 1 ? ' up' : '') + '">' + (G.earn && G.earn.mult !== 1 ? 'Pay ×' + G.earn.mult + ' · ' : '') + (G.dayScore ? 'Daily score ' + G.dayScore.score + (G.dayScore.best ? ' (best today)' : '') + ' · ' : '') + 'Bank <i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</p>'
-    : '<p class="lib-res down">' + (G.dayScore ? 'Daily score ' + G.dayScore.score + (G.dayScore.best ? ' (best today)' : '') + ' · ' : '') + (G.failWhy || 'Mission failed') + (G.lastCause ? ' · last killed by ' + G.lastCause : '') + (G.salvage ? ' · ' + G.salvage + ' samples salvaged' : G.samples ? ' · samples lost' : '') + '</p>';
+    : '<p class="lib-res down">' + (G.dayScore ? 'Daily score ' + G.dayScore.score + (G.dayScore.best ? ' (best today)' : '') + ' · ' : '') + (G.failWhy || 'Extraction failed') + (G.lastCause ? ' · ' + G.lastCause : '') + (G.salvage ? ' · ' + G.salvage + ' samples salvaged' : '') + '</p>';
   const libFrom = G.libDone ? 0 : clamp((SAVE.lib || 0) - (G.libGain || 0), 0, 100), libTo = G.libDone ? 100 : (SAVE.lib || 0);
   const o = SAVE.order;
   showScreen(
     '<div class="res-head">' + EMBLEM + '<small>' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</small>' +
-    '<h2 class="big-res ' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2></div>' +
+    '<h2 class="big-res ' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2>' +
+      '<div class="res-purpose">' + (G.daily ? 'Review your daily score' : win ? 'Review rewards and progress' : 'Review losses and progress') + '</div></div>' +
     '<div class="res-grid">' +
-      '<div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
+      '<div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"' + (r[3] ? ' data-tip="' + r[3] + '"' : '') + '><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
       '<div class="res-side">' +
         '<div id="medal">' + (win ? '' : '<div class="res-x">✕</div>') + '</div>' + why +
         '<p class="lib-res up">+' + (G.xpGain || 0) + ' XP · rank ' + vetRank() + (G.rankUp ? ' · <b>RANK UP!</b>' + (VET_PERKS.find(p => p.r === G.rankUp) ? ' ' + VET_PERKS.find(p => p.r === G.rankUp).text : '') : '') + '</p>' +
@@ -1135,9 +1188,7 @@ function showResult(win) {
           : o && G.ord ? '<div class="res-bar mo"><div><span>Major order</span><b class="up">+' + G.ord + '</b></div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + orderText(o) + ' · ' + o.prog + '/' + o.goal + '</small></div>' : '') +
       '</div>' +
     '</div>' +
-    '<button class="big" id="againBtn">' + (G.daily ? (win ? 'Back to briefing' : 'Retry Daily Op') : win ? 'Next mission (' + SAVE.level + ')' : 'Retry mission') + ' <kbd>Enter</kbd></button>' +
-    (G.libDone ? '<p class="debrief end"><b>' + storyEnd().sub.toUpperCase() + ' COMPLETE · ' + storyEnd().title.toUpperCase() + '</b> ' + storyEnd().end + '</p>' : '') +
-    '<p class="debrief">' + storyDebrief(win) + '</p>'
+    '<button class="big" id="againBtn">' + (G.daily ? 'Daily briefing' : (win ? 'Mission ' + SAVE.level + ' briefing' : 'Back to briefing')) + ' <kbd>Enter</kbd></button>'
   , 'wide result', 'war-bg');
   rows.forEach((r, i) => setTimeout(() => { // count each row up in turn
     const el = $('rr' + i); if (!el) return;
