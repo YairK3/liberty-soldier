@@ -6,22 +6,28 @@ permissions:
   contents: read
 jobs:
   chromium:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [graphics, smoke, logic, scenes]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: npm i --no-save playwright && npx playwright install chromium
-      - run: node tests/smoke.mjs
-      - run: node tests/logic.mjs
-        if: always()
-      - run: node tests/scenes.mjs
-        if: always()
-      - run: node tests/graphics.mjs
-        if: always() && hashFiles('tests/graphics.mjs') != ''
+      - run: node tests/${{ matrix.suite }}.mjs
+      - name: Capture images for review
+        if: always() && matrix.suite == 'graphics'
+        run: |
+          for f in docs/graphics/*.jpg; do
+            echo "IMAGE $f"
+            base64 -w 1024 "$f"
+            echo ENDIMAGE
+          done
       - uses: actions/upload-artifact@v4
-        if: always() && hashFiles('docs/graphics/*.jpg') != ''
+        if: always() && matrix.suite == 'graphics'
         with:
           name: graphics
           path: docs/graphics/*.jpg

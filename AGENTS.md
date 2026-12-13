@@ -24,3 +24,8 @@ Several AI agents (Claude threads, OpenAI Codex) and people can work in this rep
 
 - Work on your own `claude/...` branch and push only to it. Never force-push someone else's branch.
 - Use the PR template if the repo has one, and follow the project's attribution rules.
+
+## Graphics
+
+- `js/10c-graphics.js` shares the Graphics dialog between Settings and Pause. Resolve preferences on change and keep DOM and storage access out of the render loop. Presets and save validation live in `js/01-core.js`.
+- Run `node tests/graphics.mjs` for controls, persistence and paired captures in `docs/graphics/`. Run `node tests/scenes.mjs` for the six-scene benchmark.

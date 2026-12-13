@@ -82,7 +82,7 @@ addEventListener('resize', () => { aqReset(false); });
 
 const WORLD_SCALE = [1, 1, 1, 1, 1, 1, 0.8, 0.67, 0.67, 0.56, 0.5, 0.4];
 function autoQuality(rawDt, work) {
-  if (G.state !== 'play' || document.hidden) return;
+  if (!AQ.auto || G.state !== 'play' || document.hidden) return;
   if (AQ.grace > 0) { AQ.grace -= Math.min(rawDt, 0.1); return; }
   AQ.buf[AQ.n++] = rawDt;
   // React within eight frames to sustained overload. A single long frame
@@ -119,6 +119,7 @@ function autoQuality(rawDt, work) {
   AQ.grace = 0.15;
   // HUD blur, grain, colour grading, cached gait, particles, then smaller buffers.
   AQ.simpleLegs = AQ.level >= 4;
+  FX.thinParticles = FX.reducedWeather = AQ.level >= 5;
   const quality = WORLD_SCALE[AQ.level];
   if (QUALITY !== quality) {
     QUALITY = quality;
@@ -159,10 +160,11 @@ function footsteps(dt) {
 const STEP = 1 / 60;
 let stepDebt = 0, lastT = performance.now();
 function frame(now) {
-  requestAnimationFrame(frame); const fT0 = performance.now();
+  requestAnimationFrame(nextFrame); const fT0 = performance.now();
   const rawDt = (now - lastT) / 1000; lastT = now;
   let dt = rawDt > 0.05 ? 0.05 : rawDt;
   if (dt <= 0) return;
+  if (G.state === 'pause') dt = 0;
   if (G.stop > 0) { G.stop -= dt; if (SAVE.acc.stop) dt *= 0.15; } // hitstop (can be switched off in the settings)
   if (G.state === 'play') {
     // Keep the existing 50 ms catch-up ceiling. Hitstop scales game time,
@@ -182,7 +184,7 @@ function frame(now) {
       updateMission(STEP);
     }
     if (G.state === 'play') updateHUD(dt);
-  } else {
+  } else if (G.state !== 'pause') {
     G.t += dt;
     updateZoom(dt);
   }
@@ -211,7 +213,7 @@ function frame(now) {
 
 /* ---------- boot ---------- */
 let paintingWorld = true;
-resize();
+applyGraphics();
 mouse.sx = VW / 2; mouse.sy = VH / 2;
 startMission(SAVE.level);
 showStart();
@@ -221,7 +223,7 @@ showStart();
   paintLoadAll(paintBiomeOf(G.world), (d, n) => { if (lb) lb.style.width = (n ? d / n * 100 : 100) + '%'; if (lt) lt.textContent = 'Painting the world… ' + Math.round(n ? d / n * 100 : 100) + '%'; }, 120000)
     .then(() => { paintingWorld = false; const l = $('loading'); if (l) l.remove(); GT.w = null; });
 }
-requestAnimationFrame(frame);
+requestAnimationFrame(nextFrame);
 
 window.__g = {
   G, SAVE, CM, startMission, spawnAlien, spawnGroup, explode, menuArrow,

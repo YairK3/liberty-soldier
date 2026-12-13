@@ -871,16 +871,19 @@ function accessHtml() {
   return ACC_ROWS.map(([k, label, opts]) => '<div class="pz-opt"><span>' + label + '</span><span class="seg" data-acc="' + k + '">' + opts.map(([n, v]) => '<button data-v="' + v + '" class="' + (SAVE.acc[k] === v ? 'on' : '') + '">' + n + '</button>').join('') + '</span></div>').join('');
 }
 function bindAccess() {
+  $('graphicsBtn').onclick = openGraphics;
   for (const seg of document.querySelectorAll('[data-acc]')) seg.onclick = e => {
     const b = e.target.closest('[data-v]'); if (!b) return; const k = seg.dataset.acc, v = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : +b.dataset.v;
-    SAVE.acc[k] = v; saveGame(); AU.init(); AU.play('beep', 3);
+    SAVE.acc[k] = v;
+    if (k === 'shake' || k === 'flash') { SAVE.graphics.preset = 'Custom'; applyGraphics(); }
+    saveGame(); AU.init(); AU.play('beep', 3);
     for (const x of seg.children) x.classList.toggle('on', x === b);
   };
 }
 /* Settings tab: accessibility, volume, save tools (export, import, reset) */
 function settingsHtml(rookie) {
   if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
-  return '<div class="setcols"><div><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial on the next drop</label>' +
+  return '<div class="setcols"><div><button class="big alt" id="graphicsBtn">Graphics</button><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Play the tutorial on the next drop</label>' +
     '<h3 class="br-h">Accessibility</h3>' + accessHtml() + '<p class="note">Players whose system asks for reduced motion start with half shake and flashes and no hitstop.</p>' +
     '<h3 class="br-h">Sound</h3>' + volHtml() + '</div>' +
     '<div>' + vetHtml() + '<h3 class="br-h">Save data</h3><p class="note">Your progress lives in this browser. Export it to keep a copy or move it to another computer.</p>' +
@@ -1060,7 +1063,7 @@ function pauseGame() {
         '<button class="big" id="resumeBtn">Resume <kbd>Esc</kbd></button>' +
         '<div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
         volHtml() +
-        '<div class="pz-opt"><span>Graphics</span><span class="seg"><button id="gHi" class="' + (SAVE.gfx !== 'low' ? 'on' : '') + '">High</button><button id="gLo" class="' + (SAVE.gfx === 'low' ? 'on' : '') + '">Low</button></span></div>' +
+        '<button class="big alt" id="graphicsBtn">Graphics</button>' +
         '<details class="fold"><summary>ACCESSIBILITY</summary><div class="foldin">' + accessHtml() + '</div></details>' +
         '<button class="big alt" id="restartMis">Restart mission</button>' +
         '<button class="big alt" id="quitBtn">Abandon mission</button>' +
@@ -1080,8 +1083,6 @@ function pauseGame() {
   $('sOn').onclick = () => { SAVE.sound = true; saveGame(); pauseGame.refresh(); };
   $('sOff').onclick = () => { SAVE.sound = false; saveGame(); pauseGame.refresh(); };
   bindVol(); bindAccess();
-  $('gHi').onclick = () => { SAVE.gfx = 'high'; saveGame(); pauseGame.refresh(); };
-  $('gLo').onclick = () => { SAVE.gfx = 'low'; saveGame(); pauseGame.refresh(); };
   let rarmed = 0; // restarting needs a second click within 3 s as well
   $('restartMis').onclick = e => {
     const b = e.currentTarget; AU.init();

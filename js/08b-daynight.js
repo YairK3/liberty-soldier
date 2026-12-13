@@ -213,11 +213,11 @@ function drawEnvOverlay(dt, hi) {
     g.addColorStop(0, 'rgba(6,10,24,0)'); g.addColorStop(1, 'rgba(6,10,24,' + a.toFixed(3) + ')');
     ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
   }
-  if (k && dens > 0.03) {
+  if (FX.weather && k && dens > 0.03) {
     const W = WEATHER[k], c = W.rgb, cr = (c[0] * air) | 0, cg = (c[1] * air) | 0, cb = (c[2] * air) | 0;
     const A = 0.53 * W.veil * dens, R0 = W.clear * (1.25 - 0.25 * dens) * SCALE, R1 = R0 + (k === 'fog' ? 95 : 130) * SCALE, cx = psx + ca * 50 * SCALE, cy = psy + sa * 50 * SCALE;
     // Cache only the soft veil and banks. Snow streaks and flare heads stay live.
-    const scale = Math.min(0.5, DPR / 2);
+    const scale = FX.lk;
     const width = Math.ceil(VW * scale), height = Math.ceil(VH * scale);
     if (!WX.layer || WX.layer.width !== width || WX.layer.height !== height) {
       WX.layer = fxCanvas(width, height);
@@ -231,7 +231,7 @@ function drawEnvOverlay(dt, hi) {
       const g = fog.createRadialGradient(cx, cy, R0 * 0.5, cx, cy, R1), col = 'rgba(' + cr + ',' + cg + ',' + cb + ',';
       g.addColorStop(0, col + (A * 0.06).toFixed(3) + ')'); g.addColorStop(0.55, col + (A * 0.62).toFixed(3) + ')'); g.addColorStop(1, col + A.toFixed(3) + ')');
       fog.fillStyle = g; fog.fillRect(0, 0, VW, VH);
-      if (hi && FX.cloud && k !== 'blizzard') { // rolling banks drift through, anchored to the ground
+      if (!FX.reducedWeather && FX.cloud && k !== 'blizzard') { // rolling banks drift through, anchored to the ground
         const spr = fogSprite(cr, cg, cb), span = VW * 1.8;
         for (const b of FOG_BANKS) {
           const s = b.s * Math.max(VW, VH), x = ((b.x * span - G.cam.x * SCALE + WX.t * b.v * SCALE * (isStorm(k) ? 6 : 1)) % span + span) % span - s * 0.6, y = ((b.y * VH * 1.6 - G.cam.y * SCALE) % (VH * 1.6) + VH * 1.6) % (VH * 1.6) - s * 0.4;
@@ -242,7 +242,7 @@ function drawEnvOverlay(dt, hi) {
     } else WX.reuse = false;
     ctx.drawImage(WX.layer, 0, 0, VW, VH);
     if (k !== 'fog') { // driving snow or grit along the wind, two depth layers, one stroke each
-      const n = Math.round((hi ? 260 : 90) * dens), wx = Math.cos(WX.ang), wy = Math.sin(WX.ang), spd = k === 'blizzard' ? 520 : 760;
+      const n = Math.round((FX.reducedWeather ? 90 : 260) * dens), wx = Math.cos(WX.ang), wy = Math.sin(WX.ang), spd = k === 'blizzard' ? 520 : 760;
       ctx.lineCap = 'round';
       for (let layer = 0; layer < 2; layer++) {
         ctx.beginPath();

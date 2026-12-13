@@ -24,6 +24,7 @@ function addLight(x, y, r, col, life, a, sh) { // sh: casts rock shadows (explos
 /* shadows in the light map: quads behind rocks (and big bugs) facing a light, filled with the ambient colour so that light is taken back out */
 const SHROCKS = []; let SHK = -1;
 function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, cut) { // cut: erase the shadows (destination-out) instead of filling them with ambient
+  if (!FX.shadows) return;
   lg.globalCompositeOperation = cut ? 'destination-out' : 'source-over'; lg.fillStyle = cut ? '#000' : amb; lg.globalAlpha = alpha;
   lg.beginPath();
   const quad = (ox, oy, rr, len) => {
@@ -92,8 +93,8 @@ function buildFxSprites() {
 }
 function fxResize() {
   buildFxSprites();
-  FX.halfRate = AQ.level >= 8;
-  FX.lk = Math.min(FX.halfRate ? 0.25 : 0.5, DPR * 0.5);
+  FX.halfRate = AQ.level >= 8 || SAVE.graphics.lighting === 'Low';
+  FX.lk = Math.min(FX.halfRate || !fxOn() ? 0.25 : 0.5, DPR * 0.5);
   FX.gk = FX.lk * 0.5;
   FX.reuse = false;
   FX.light = fxCanvas(VW * FX.lk, VH * FX.lk); FX.lctx = FX.light.getContext('2d');
@@ -156,7 +157,7 @@ function updateLighting(w, sx, sy, vis, dt) {
   }
   FX.world = w; FX.x = x; FX.y = y; FX.angle = G.player.ang; FX.scale = SCALE;
   renderLighting(w, sx, sy, vis, dt);
-  bloomGlow();
+  if (FX.glowStrength) bloomGlow();
   FX.reuse = FX.halfRate;
 }
 
@@ -218,8 +219,8 @@ function renderLighting(w, sx, sy, vis, dt) {
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
   const PGR = paintGround(w);
-  if (PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
-  paintGlowObjectives(gg, w, vis);
+  if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  if (FX.glowStrength) paintGlowObjectives(gg, w, vis);
   for (const cr of w.cracks) {
     if (!vis(cr.x, cr.y, cr.r + 60)) continue;
     const pulse = 0.8 + 0.2 * Math.sin(t * 2 + cr.ph);
@@ -348,8 +349,9 @@ function bloomGlow() { // three blurred levels of the glow map summed back in: t
 function compositeLighting() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FX.light, 0, 0, VW, VH);
+  if (!FX.glowStrength) { ctx.globalCompositeOperation = 'source-over'; return; }
   let nb = 0; for (const b of G.booms) if (b.t < 0.4) nb++;
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9 / (1 + nb * 0.12); ctx.drawImage(FX.glow, 0, 0, VW, VH); // exposure falls as blasts pile up
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = FX.glowStrength / (1 + nb * 0.12); ctx.drawImage(FX.glow, 0, 0, VW, VH); // exposure falls as blasts pile up
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 
@@ -379,12 +381,12 @@ function drawAtmosphere(sx, sy, dt) {
     if (Math.abs(x - cx) > hw || Math.abs(c.y - cy) > hh) continue;
     ctx.globalAlpha = c.a * 0.32; ctx.drawImage(FX.cloud, x - c.s, c.y - c.s * 0.7, c.s * 2, c.s * 1.4);
   }
-  beamMotes();
+  if (fxOn() && !FX.reducedWeather) beamMotes();
   ctx.restore();
   // weather: spores drift up (hive), ash falls with the wind (ash), snow falls fast in gusts (frost)
   const pal = G.world.pal, wx = pal.weather === 'snow' ? 70 + Math.sin(G.t * 0.7) * 60 : pal.weather === 'ash' ? 30 : 8, wy = pal.weather === 'spores' ? -14 : pal.weather === 'snow' ? 90 : 34;
   ctx.fillStyle = 'rgb(' + pal.mote + ')'; ctx.strokeStyle = 'rgb(' + pal.mote + ')'; ctx.lineCap = 'round';
-  const lo = AQ.level >= 5 || SAVE.gfx === 'low', n = pal.weather === 'snow' ? FX.motes.length : pal.weather === 'ash' ? (lo ? 55 : 90) : (lo ? 40 : 60);
+  const lo = FX.reducedWeather, n = pal.weather === 'snow' ? (lo ? 55 : FX.motes.length) : pal.weather === 'ash' ? (lo ? 55 : 90) : (lo ? 40 : 60);
   const go = ctx.globalCompositeOperation;
   for (let i = 0; i < n; i++) {
     const m = FX.motes[i % FX.motes.length], near = !lo && i % 2 === 0, dd = m.d * (near ? 1.8 : 1); // half the motes are a closer, bigger, faster layer
@@ -660,7 +662,7 @@ function groupParticles(vis) {
     const q = PARTS[i];
     if (q.life <= 0 || !vis(q.x, q.y, q.size * 3)) continue;
     // Thin only decorative debris, sparks and embers, with stable pool indices.
-    if (AQ.level >= 5 && (i & 1) && (q.kind === 1 || q.kind === 5 || q.kind === 7)) continue;
+    if (FX.thinParticles && (i & 1) && (q.kind === 1 || q.kind === 5 || q.kind === 7)) continue;
     let pass = 0;
     if (q.kind === 2) {
       const life = q.life / q.max;
