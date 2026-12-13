@@ -131,7 +131,7 @@ function paintRover(c) {
   return true;
 }
 
-/* ---------- emplacements (from drawGunNest / drawWall; labels, bars and arc lines stay procedural) ---------- */
+/* ---------- emplacements (from drawGunNest / drawWall; labels and bars stay procedural) ---------- */
 function paintGunNest(e) {
   const at = e.d.kind === 'cannon', base = at ? 'v-atbase' : 'v-hmgbase', gun = at ? 'v-atgun' : 'v-hmg';
   if (!pvOk(base, gun)) return false;

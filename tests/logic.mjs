@@ -356,11 +356,22 @@ try {
       const o = {};
       startMission(3); G.state = 'play'; G.aliens.length = 0; G.tut = null; const p = G.player; p.dropT = 0; p.inv = 0; G.cd = {};
       o.defs = ['hmgnest', 'atnest', 'barrier'].every(id => CALLIN_BY_ID[id] && ICON[CALLIN_BY_ID[id].icon] && UNLOCK_COST[id] && CALLIN_BY_ID[id].cat === 'defense');
-      // HMG: man, aim limits, heat, shield, leave
+      // HMG: man, heat, shield, leave
       const e = spawnEmplace('hmgnest', p.x + 40, p.y); e.deploy = 0; e.base = e.gun = 0;
       o.man = empInteract(p) && p.emp === e && e.man && Math.hypot(p.x - (e.x - e.d.seat), p.y - e.y) < 1;
-      for (let i = 0; i < 200; i++) empAim(e, e.d, Math.PI, 0.05); o.arc = Math.abs(e.gun) <= e.d.arc + 1e-6 && Math.abs(e.gun) > e.d.arc - 0.01;
-      e.gun = 0;
+      o.traverse = ['hmgnest', 'atnest'].map(id => {
+        const mount = { base: 0, gun: 0 }, d = EMP_DEF[id], dt = 0.05;
+        const aim = direction => {
+          const want = Math.atan2(Math.sin(direction), Math.cos(direction));
+          for (let i = 0; i < 20; i++) empAim(mount, d, want, dt);
+          return Math.abs(angDiff(mount.gun, want)) < 1e-6;
+        };
+        const rate = Math.abs(empAim(mount, d, Math.PI / 4, dt) - d.turn * dt) < 1e-6;
+        const steps = Array.from({ length: 8 }, (_, i) => (i + 1) * Math.PI / 4);
+        const clockwise = steps.every(aim) && Math.abs(mount.gun - TAU) < 1e-6;
+        const counterclockwise = steps.every(step => aim(TAU - step)) && Math.abs(mount.gun) < 1e-6;
+        return { id, rate, clockwise, counterclockwise };
+      });
       const h = { heat: 0, over: false, fireT: 0, coolT: 0 }; let shots = 0, t = 0;
       while (!h.over && t < 20) { if (heatStep(h, e.d, 0.016, true)) shots++; t += 0.016; }
       o.over = h.over && shots > 40 && shots < 70;
@@ -395,7 +406,10 @@ try {
       return o;
     });
     check(r.defs, 'HMG nest, Anchor cannon and Breakwater wall are defense stratagems with icons and unlock costs');
-    check(r.man && r.arc, 'E mans a landed gun from its seat; the barrel stops at its traverse limit');
+    check(r.man, 'E mans a landed gun from its seat');
+    for (const { id, rate, clockwise, counterclockwise } of r.traverse) {
+      check(rate && clockwise && counterclockwise, id + ' turns a full circle in both directions at its configured speed');
+    }
     check(r.over && r.locked && r.cooled, 'the HMG overheats after about 55 rounds, locks until it has cooled right down');
     check(r.shield && r.back, 'frontal hits land on the gun shield, hits from behind reach the gunner');
     check(r.swallow && r.leave, 'kit keys do nothing while manning; E leaves');
