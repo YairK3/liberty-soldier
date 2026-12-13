@@ -152,7 +152,9 @@ function draw(dt) {
   const viewX = cx - sx / SCALE, viewY = cy - sy / SCALE;
   drawGround(w, vis, viewX - hw, viewY - hh, viewX + hw, viewY + hh);
   for (const pr of w.props) if (vis(pr.x, pr.y, 60)) drawProp(pr);
-  drawOutside(w, L, T, R, B); // no map rectangle: outside is darkened and fogged
+  // Use actual bounds plus a stroke margin so a nearby offscreen edge doesn't
+  // submit dashes for the entire perimeter. Account for camera shake as above.
+  drawOutside(w, viewX - hw - 4, viewY - hh - 4, viewX + hw + 4, viewY + hh + 4);
   // decals
   for (const d of DECALS) {
     if (!d.on || !vis(d.x, d.y, d.r)) continue;

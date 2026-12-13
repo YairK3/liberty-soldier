@@ -602,10 +602,10 @@ function addScar(s) { // remember it (so re-baked tiles get it) and stamp it int
   const w = G.world;
   w.scars.push(s); if (w.scars.length > 4000) w.scars.splice(0, 1000);
   if (GT.w !== w) return;
-  const S = GT.S, P = GT.P, k = GT.k, e = s.r * 1.5 + P;
+  const S = GT.S, P = GT.P, e = s.r * 1.5 + P;
   for (let ty = Math.floor((s.y - e) / S); ty <= Math.floor((s.y + e) / S); ty++) for (let tx = Math.floor((s.x - e) / S); tx <= Math.floor((s.x + e) / S); tx++) {
     const t = GT.map.get(tx * 100003 + ty); if (!t) continue;
-    const g = t.cv.getContext('2d'), x0 = tx * S - P, y0 = ty * S - P;
+    const k = t.k, g = t.cv.getContext('2d'), x0 = tx * S - P, y0 = ty * S - P;
     g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); stampScar(g, s);
   }
 }
@@ -621,14 +621,20 @@ function crackJag(cr) {
 function drawGround(w, vis, L, T, R, B) {
   if (ART.world !== w) buildWorldArt(w);
   const k = clamp(Math.round(BASE_SCALE * DPR * (typeof VIEW_ZOOM === 'number' ? VIEW_ZOOM : 1) * 4) / 4, 1, GT.cap); // the screen's density at the default zoom
-  if (GT.w !== w || GT.k !== k) groundReset(w, k);
+  if (GT.w !== w) groundReset(w, k);
+  // Resolution changes don't invalidate the terrain. Draw each cached tile at its
+  // own density and refresh one at a time after the camera's path is covered.
+  GT.k = k;
+  let refresh = null;
   const S = GT.S, P = GT.P;
   // Draw only visible tiles. Keep the old 100-unit margin warm one tile at a time.
   const tx0 = Math.floor((L - 100) / S), tx1 = Math.floor((R + 100) / S);
   const ty0 = Math.floor((T - 100) / S), ty1 = Math.floor((B + 100) / S);
   const left = Math.floor((L - 1) / S), right = Math.floor((R + 1) / S);
   const top = Math.floor((T - 1) / S), bottom = Math.floor((B + 1) / S);
-  let budget = GT.map.size === 0 ? Infinity : k > 2.5 ? 2 : 3;
+  // On constrained devices keep cold camera moves within the same one-tile
+  // budget as a density refresh. The initial view is built under the intro.
+  let budget = GT.map.size === 0 ? Infinity : AQ.simpleLegs || QUALITY < 1 ? 1 : k > 2.5 ? 2 : 3;
   const initialBudget = budget;
   GT.frame++;
   for (let ty = top; ty <= bottom; ty++) for (let tx = left; tx <= right; tx++) {
@@ -636,17 +642,28 @@ function drawGround(w, vis, L, T, R, B) {
     let tile = GT.map.get(key);
     if (!tile && budget > 0) {
       budget--;
-      tile = { cv: bakeGroundTile(w, tx, ty), used: GT.frame };
+      tile = { cv: bakeGroundTile(w, tx, ty), k, used: GT.frame };
       GT.map.set(key, tile);
     }
     if (tile) {
       tile.used = GT.frame;
+      const density = tile.k;
+      if ((density !== k || tile.stale) && !refresh) refresh = { tile, tx, ty };
       // Half-unit overlap hides seams.
-      ctx.drawImage(tile.cv, (P - 0.5) * k, (P - 0.5) * k, (S + 1) * k, (S + 1) * k,
+      ctx.drawImage(tile.cv, (P - 0.5) * density, (P - 0.5) * density, (S + 1) * density, (S + 1) * density,
         tx * S - 0.5, ty * S - 0.5, S + 1, S + 1);
     } else {
-      ctx.fillStyle = groundPattern(paintGround(w));
-      ctx.fillRect(tx * S, ty * S, S, S);
+      // A 512-unit repeat contains exactly four tiles. Blit the corresponding
+      // quadrant directly while the detailed terrain catches up with the camera.
+      const painted = paintGround(w);
+      if (painted && S === 256) {
+        const im = painted.source, half = (im.naturalWidth || im.width) / 2;
+        ctx.drawImage(im, (tx & 1) * half, (ty & 1) * half, half, half,
+          tx * S - 0.5, ty * S - 0.5, S + 1, S + 1);
+      } else {
+        ctx.fillStyle = groundPattern(painted);
+        ctx.fillRect(tx * S, ty * S, S, S);
+      }
     }
   }
   let prefetch = budget === initialBudget && Number.isFinite(budget);
@@ -656,9 +673,17 @@ function drawGround(w, vis, L, T, R, B) {
     const tile = GT.map.get(key);
     if (tile) tile.used = GT.frame;
     else if (prefetch) {
-      GT.map.set(key, { cv: bakeGroundTile(w, tx, ty), used: GT.frame });
+      GT.map.set(key, { cv: bakeGroundTile(w, tx, ty), k, used: GT.frame });
       prefetch = false;
     }
+  }
+  if (prefetch && refresh) {
+    const { tile, tx, ty } = refresh;
+    const old = tile.cv;
+    tile.cv = bakeGroundTile(w, tx, ty);
+    tile.k = k;
+    tile.stale = false;
+    if (GT.free.length < 8) GT.free.push(old);
   }
   const nv = (tx1 - tx0 + 1) * (ty1 - ty0 + 1), cap = nv + (k > 2.5 ? Math.max(4, nv >> 2) : Math.max(8, nv >> 1)); // what's in view plus a margin (memory ≈ 1.5 screens)
   if (GT.map.size > cap) { // evict the least recently used tiles
@@ -1787,8 +1812,30 @@ function drawProp(pr) {
   } else if (pr.kind === 'wreckpod') { ctx.rotate(-pr.rot); glint(-4, -6, 3, 0.5 + 0.5 * Math.sin(G.t * 1.1 + pr.y)); }
   ctx.restore();
 }
+// Keep the clockwise dash phase of strokeRect but skip the unseen perimeter.
+function strokeBoundary(w, L, T, R, B, inset) {
+  const width = w.W - inset * 2, height = w.H - inset * 2;
+  const x = w.W - inset, y = w.H - inset;
+  let skipped = 0;
+  ctx.beginPath();
+  if (L > inset && R < x && (T < 0) !== (B > w.H)) {
+    if (T < 0) { ctx.moveTo(L, inset); ctx.lineTo(R, inset); skipped = L - inset; }
+    else { ctx.moveTo(R, y); ctx.lineTo(L, y); skipped = width + height + x - R; }
+  } else if (T > inset && B < y && (L < 0) !== (R > w.W)) {
+    if (R > w.W) { ctx.moveTo(x, T); ctx.lineTo(x, B); skipped = width + T - inset; }
+    else { ctx.moveTo(inset, B); ctx.lineTo(inset, T); skipped = width * 2 + height + y - B; }
+  } else { // corners need the original joins
+    ctx.lineDashOffset = -G.t * 14;
+    ctx.strokeRect(inset, inset, width, height);
+    return;
+  }
+  ctx.lineDashOffset = skipped - G.t * 14;
+  ctx.stroke();
+}
 /* outside the mission area: darkened ground fading into fog */
 function drawOutside(w, L, T, R, B) {
+  // The fog sprites extend 260 units from centres 90 units outside the map.
+  if (L >= 170 && T >= 170 && R <= w.W - 170 && B <= w.H - 170) return;
   const F = 160, D = 240, IN = 0.35, OUT = 0.72; // darkening ramps up to the edge, keeps ramping past it, then holds: no hard step at the boundary
   const band = (x0, y0, x1, y1, a0, a1, rx, ry, rw, rh) => { if (rw <= 0 || rh <= 0) return; const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(8,8,10,' + a0 + ')'); g.addColorStop(1, 'rgba(8,8,10,' + a1 + ')'); ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh); };
   const x0 = Math.max(0, L), x1 = Math.min(w.W, R);
@@ -1806,9 +1853,9 @@ function drawOutside(w, L, T, R, B) {
   if (T < F) band(0, F, 0, 0, 0, IN, x0, 0, x1 - x0, F);
   if (B > w.H - F) band(0, w.H - F, 0, w.H, 0, IN, x0, w.H - F, x1 - x0, F);
   if (L < 0 || T < 0 || R > w.W || B > w.H) { // the mission-area boundary itself: a faint marching hazard line
-    ctx.save(); ctx.lineWidth = 3; ctx.setLineDash([26, 18]); ctx.lineDashOffset = -G.t * 14;
-    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.strokeRect(2, 2, w.W - 4, w.H - 4);
-    ctx.strokeStyle = 'rgba(255,196,70,' + (0.26 + 0.08 * Math.sin(G.t * 2.4)).toFixed(3) + ')'; ctx.strokeRect(0, 0, w.W, w.H);
+    ctx.save(); ctx.lineWidth = 3; ctx.setLineDash([26, 18]);
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; strokeBoundary(w, L, T, R, B, 2);
+    ctx.strokeStyle = 'rgba(255,196,70,' + (0.26 + 0.08 * Math.sin(G.t * 2.4)).toFixed(3) + ')'; strokeBoundary(w, L, T, R, B, 0);
     ctx.restore();
   }
   ctx.globalAlpha = 0.5;

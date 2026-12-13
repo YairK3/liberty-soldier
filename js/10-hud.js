@@ -241,7 +241,13 @@ function updateHUD(dt) {
   if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Recover dropped samples' : '');
   if ((G.breachBanner || 0) > 0) obj = card('o act', G.breachName || 'BUG BREACH', '') + obj;
   setCards(obj);
-  drawCompass();
+  // Keep the compass at native pixel density. Limit label layout and
+  // rasterization to 30 Hz under load, independent of simulation hitstop.
+  const now = performance.now();
+  if (!AQ.glassOff || now >= nextCompass) {
+    drawCompass();
+    nextCompass = now + 32;
+  }
 
   // messages
   if (G.msgDirty) {
@@ -298,6 +304,7 @@ HUD_DPR = 0; hudDpr(); // size the compass now that it exists
 const COMPASS_LBL = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 function wrapAng(a) { return ((a + Math.PI) % TAU + TAU) % TAU - Math.PI; }
 const CMP_MARKS = [];
+let nextCompass = 0;
 function drawCompass() {
   const W = 420, H = 46, p = G.player, w = G.world, head = p.ang + Math.PI / 2, span = Math.PI / 2;
   const px = rel => W / 2 + rel / span * (W / 2 - 14);

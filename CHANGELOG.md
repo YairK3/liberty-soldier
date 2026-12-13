@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-13
+- Smoother movement near map edges and fewer hitches when the game adjusts graphics during a mission.
+
 ## 2026-12-12
 - The game now responds to sustained drops below 30 FPS by adapting world resolution and effects while keeping the HUD sharp.
 - Reduced rendering work during loading, camera movement and swarm fights while keeping the full painted artwork and lighting.

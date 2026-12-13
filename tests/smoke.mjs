@@ -113,6 +113,61 @@ try {
     console.log('RENDER_BENCH', JSON.stringify(metrics));
     await page.close();
   }
+  // Keep the real game loop running long enough for patrols, waves and caches
+  // to build up. Drive the same route even if collisions or dropped frames vary.
+  {
+    const page = await open({ level: 5, best: 5, difficulty: 2, tutDone: true });
+    await page.evaluate(() => { Math.random = mulberry32(47); });
+    await deploy(page);
+    const metrics = await page.evaluate(async () => {
+      __g.god();
+      const frameTime = () => new Promise(requestAnimationFrame);
+      const start = await frameTime();
+      let last = start, prevX = G.player.x, crossed = false, returned = false;
+      const results = {};
+      for (const [phase, until] of [['warmup', 78], ['interior', 90], ['approach', 96], ['edge', 108]]) {
+        const times = [last], gaps = [];
+        let longest = 0, spike;
+        while (last - start < until * 1000) {
+          const t = (last - start) / 1000;
+          // Traverse the interior, head west at 90 s, then weave across x=0.
+          const x = t < 90 ? 900 + 160 * Math.abs(t % 12 - 6)
+            : t < 96 ? 900 - 160 * (t - 90)
+            : -60 + 160 * Math.abs((t - 94) % 4 - 2);
+          keys.KeyA = x < prevX;
+          keys.KeyD = !keys.KeyA;
+          prevX = x;
+          __g.tp(x, G.world.H / 2);
+          const now = await frameTime();
+          if (G.state !== 'play' || G.player.dead) throw new Error('Edge benchmark left gameplay');
+          if (G.oob) crossed = true;
+          else if (crossed) returned = true;
+          if (now - last > longest) {
+            longest = now - last;
+            spike = { at: +t.toFixed(2), ms: +longest.toFixed(1), tiles: GT.map.size,
+              bugs: G.aliens.length, height: cv.height, lighting: fxOn() };
+          }
+          gaps.push(now - last);
+          times.push(now);
+          last = now;
+        }
+        let worst = 0;
+        for (let i = 30; i < times.length; i++) worst = Math.max(worst, times[i] - times[i - 30]);
+        gaps.sort((a, b) => a - b);
+        results[phase] = {
+          fps: +(1000 * gaps.length / (last - times[0])).toFixed(1),
+          slowest30: worst ? +(30000 / worst).toFixed(1) : null,
+          p95: +gaps[Math.ceil(gaps.length * 0.95) - 1].toFixed(1),
+          over50ms: gaps.filter(ms => ms > 50).length, spike,
+          width: cv.width, height: cv.height, bugs: G.aliens.length, lighting: fxOn()
+        };
+      }
+      return { ...results, crossed, returned, gameSeconds: Math.round(G.time) };
+    });
+    console.log('EDGE_BENCH', JSON.stringify(metrics));
+    check(metrics.crossed && metrics.returned, 'crossed the mission boundary and returned after 90 s');
+    await page.close();
+  }
   console.log('Briefing');
   {
     const page = await open(null);
