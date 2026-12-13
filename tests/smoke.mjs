@@ -164,38 +164,6 @@ try {
       }
       return { ...results, crossed, returned, gameSeconds: Math.round(G.time) };
     });
-    const snap = async name => {
-      const data = (await page.screenshot({type: 'jpeg', quality: 84})).toString('base64');
-      for (const part of data.match(/.{1,6000}/g)) console.log('CAPTURE_' + name + ' ' + part);
-    };
-    await snap('edge');
-    await page.evaluate(() => {
-      const c = G.world.cracks[0].lines[0];
-      __g.tp(c[2], c[3] + 80);
-    });
-    await sleep(1500);
-    await snap('basalt');
-    await page.evaluate(() => {
-      const n = G.world.nests[0];
-      __g.tp(n.x - 100, n.y + 60);
-      for (let i = 0; i < 6; i++) spawnAlien(i % 2 ? 'charger' : 'skitter', n.x - 50 + i * 18, n.y + 120, true, true);
-    });
-    await sleep(1700);
-    await snap('nest');
-    await page.evaluate(async () => {
-      window.__faction = 'tithe';
-      startMission(3);
-      G.state = 'play';
-      G.intro = null;
-      G.player.dropT = 0;
-      __g.god();
-      await paintLoadAll(paintBiomeOf(G.world), null, 30000);
-      const n = G.world.nests[0];
-      __g.tp(n.x - 130, n.y + 80);
-      spawnAlien('assessor', n.x - 80, n.y + 130, true, true);
-    });
-    await sleep(2300);
-    await snap('tithe');
     console.log('EDGE_BENCH', JSON.stringify(metrics));
     check(metrics.crossed && metrics.returned, 'crossed the mission boundary and returned after 90 s');
     await page.close();
