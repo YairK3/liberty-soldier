@@ -1,0 +1,27 @@
+name: Graphics branch checks
+on:
+  push:
+    branches: [claude/live-graphics]
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm i --no-save playwright && npx playwright install chromium
+      - run: node tests/smoke.mjs
+      - run: node tests/logic.mjs
+        if: always()
+      - run: node tests/scenes.mjs
+        if: always()
+      - run: node tests/graphics.mjs
+        if: always() && hashFiles('tests/graphics.mjs') != ''
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('docs/graphics/*.jpg') != ''
+        with:
+          name: graphics
+          path: docs/graphics/*.jpg
