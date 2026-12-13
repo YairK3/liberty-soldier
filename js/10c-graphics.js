@@ -5,8 +5,11 @@ function resizePool(active, pool, count, field) {
   while (active.length < count) active.push(pool[active.length]);
 }
 
-let nextFrame, fpsTimer;
+let nextFrame, fpsTimer, activeCap, countingFPS;
 function configureFrames(cap, showFPS) {
+  if (cap === activeCap && showFPS === countingFPS) return;
+  activeCap = cap;
+  countingFPS = showFPS;
   clearInterval(fpsTimer);
   let counter = $('fpsCounter');
   if (counter) counter.remove();
@@ -79,7 +82,9 @@ const GRAPHICS_ROWS = [
 ];
 
 function openGraphics() {
-  if ($('graphics')) return;
+  const old = $('graphics');
+  if (old?.open) return;
+  old?.remove();
   const dialog = document.createElement('dialog');
   dialog.id = 'graphics';
   dialog.setAttribute('aria-labelledby', 'graphicsTitle');
@@ -123,7 +128,7 @@ function openGraphics() {
   });
   reset.onclick = () => preset('Auto');
   back.onclick = () => dialog.close();
-  dialog.onclose = () => { dialog.remove(); };
+  dialog.onclose = () => dialog.remove();
   refresh();
   dialog.showModal();
   controls[0].focus();
@@ -133,7 +138,7 @@ function openGraphics() {
    Poll only while a controller is connected, independently of the draw loop. */
 function graphicsKey(code) {
   const dialog = $('graphics');
-  if (!dialog || !dialog.open) return false;
+  if (!dialog?.open) return false;
   if (code === 'Escape') { dialog.close(); return true; }
   const list = [...dialog.querySelectorAll('select,input,button')];
   const el = document.activeElement, i = list.indexOf(el);
@@ -145,7 +150,7 @@ function graphicsKey(code) {
     else {
       if (el.tagName === 'SELECT') {
         const count = el.options.length - Number(el.lastElementChild.disabled);
-        el.selectedIndex = (el.selectedIndex + dir + count) % count;
+        el.selectedIndex = (el.selectedIndex === count && dir > 0) ? 0 : (el.selectedIndex + dir + count) % count;
       } else if (dir > 0) el.stepUp();
       else el.stepDown();
       el.dispatchEvent(new Event('input'));
@@ -154,7 +159,7 @@ function graphicsKey(code) {
   return true;
 }
 addEventListener('keydown', e => {
-  if (!$('graphics')) return;
+  if (!$('graphics')?.open) return;
   e.stopImmediatePropagation();
   if (graphicsKey(e.code) || /^Digit/.test(e.code)) e.preventDefault();
 }, true);
@@ -173,7 +178,7 @@ function watchGraphicsPad() {
     const changed = previous !== key;
     previous = key;
     if (!changed || !key || document.hidden || paintingWorld) return;
-    if ($('graphics')) {
+    if ($('graphics')?.open) {
       if (key === 'Enter') {
         if (document.activeElement.tagName === 'BUTTON') document.activeElement.click();
         else graphicsKey('ArrowRight');
@@ -181,8 +186,12 @@ function watchGraphicsPad() {
     } else if (G.state === 'play' && key === 'Start') pauseGame();
     else if (G.state === 'pause' && (key === 'Escape' || key === 'Start')) resumeGame();
     else if (G.state === 'pause' || (G.state === 'menu' && document.querySelector('.br-tabs'))) {
-      if (G.state === 'menu' && G.briefTab !== 'settings') setBriefTab('settings');
-      else if (key === 'Enter') $('graphicsBtn').click();
+      if (G.state === 'menu' && G.briefTab !== 'settings') {
+        if (key === 'Escape') return;
+        setBriefTab('settings');
+        $('graphicsBtn').focus();
+      } else if (key === 'Enter') $('graphicsBtn').click();
+      else if (key === 'Escape') setBriefTab('mission');
       else $('graphicsBtn').focus();
     }
   }, 50);

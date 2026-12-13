@@ -35,6 +35,7 @@ try {
   await page.goto(URL_GAME);
   await ready();
   await key('6');
+  await capture('menu');
   await page.click('#graphicsBtn');
   await capture('settings');
   await key('ArrowRight');
@@ -63,6 +64,24 @@ try {
     pauseGame();
   });
   const clock = await page.evaluate(() => G.t);
+  // Exercise the same polling path as a connected standard controller.
+  await page.evaluate(() => {
+    window.pad = { buttons: [], axes: [0, 0] };
+    navigator.getGamepads = () => [window.pad];
+    window.dispatchEvent(new Event('gamepadconnected'));
+  });
+  const press = async index => {
+    await page.evaluate(i => { window.pad.buttons[i] = { pressed: true }; }, index);
+    await page.waitForTimeout(150);
+    await page.evaluate(() => { window.pad.buttons = []; });
+    await page.waitForTimeout(150);
+  };
+  await press(0);
+  await press(13);
+  await press(15);
+  assert.equal(await page.evaluate(() => SAVE.graphics.lighting), 'High');
+  await press(1);
+  assert.equal(await page.evaluate(() => G.state), 'pause');
   await page.click('#graphicsBtn');
   await page.click('#graphics footer button:first-child');
   assert.equal(await page.evaluate(() => AQ.auto && !$('fpsCounter')), true);
