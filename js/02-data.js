@@ -21,33 +21,33 @@ const WEAPONS = {
 
 /* Stratagems. Pick up to 5 on the briefing screen; extraction is always added. No code may be a prefix of another. */
 const CALLINS = [
-  { id: 'strafe', name: 'Strafing Run', code: 'URR', cd: 15, delay: 0.35, kind: 'strafe', icon: 'strafe', cat: 'strike', falcon: 4, tint: '#ff5a3c', desc: 'A jet strafes a line across your throw.' },
-  { id: 'precision', name: 'Precision Strike', code: 'RRU', cd: 25, delay: 0.8, kind: 'precision', icon: 'precision', cat: 'strike', tint: '#ff5a3c', desc: 'One heavy orbital shell. Kills brutes and nests.' },
-  { id: 'cluster', name: 'Cluster Bomb', code: 'URDDR', cd: 30, delay: 0.5, kind: 'cluster', icon: 'cluster', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Scatters bomblets over a wide area.' },
-  { id: 'napalm', name: 'Napalm Strike', code: 'URDU', cd: 35, delay: 0.4, kind: 'napalm', icon: 'napalm', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Firebombs a line; the ground burns for 8 s.' },
-  { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, delay: 0.5, kind: 'heavy', icon: 'heavy', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Breaks Bile Titans and whole nests, and stuns what survives. Stand well back.' },
-  { id: 'barrage', name: 'Orbital Barrage', code: 'RDLUU', cd: 70, delay: 1.0, kind: 'barrage', icon: 'barrage', cat: 'strike', tint: '#ff5a3c', desc: 'Shells rain on a big area for 6 s. Throw it far.' },
-  { id: 'laser', name: 'Orbital Laser', code: 'RDURD', cd: 90, delay: 0.8, kind: 'laser', icon: 'laser', cat: 'strike', tint: '#ff5a3c', desc: 'A beam that hunts nearby aliens for 8 s. It keeps away from you.' },
-  { id: 'gas', name: 'Gas Strike', code: 'RRDL', cd: 45, delay: 0.5, kind: 'gas', icon: 'gas', cat: 'strike', tint: '#9dff6a', desc: 'A toxic cloud for 10 s. Bugs inside choke and slow down. Don\'t stand in it.' },
-  { id: 'stun', name: 'Stun Field', code: 'RUDLR', cd: 40, delay: 0.4, kind: 'stun', icon: 'stun', cat: 'strike', tint: '#9fe8ff', desc: 'Freezes every alien in the area for 6 s.' },
-  { id: 'sentry', name: 'Sentry Turret', code: 'DURRU', cd: 75, delay: 1.2, kind: 'pod', pod: 'sentry', icon: 'sentry', cat: 'defense', tint: '#7dd65a', desc: 'Automatic machine gun for 45 s.' },
-  { id: 'mortar', name: 'Mortar Sentry', code: 'DURRR', cd: 90, delay: 1.2, kind: 'pod', pod: 'mortar', icon: 'mortar', cat: 'defense', tint: '#7dd65a', desc: 'Shells distant aliens for 60 s. Won\'t aim near you, but keep clear.' },
-  { id: 'rsentry', name: 'Rocket Sentry', code: 'DURRL', cd: 100, delay: 1.2, kind: 'pod', pod: 'rsentry', icon: 'rsentry', cat: 'defense', tint: '#7dd65a', desc: 'Fires rockets at armoured bugs for 60 s. Cracks brutes and chargers.' },
-  { id: 'mines', name: 'Minefield', code: 'DLUR', cd: 60, delay: 0.6, kind: 'mines', icon: 'mines', cat: 'defense', tint: '#7dd65a', desc: '14 mines that only bugs set off. Keep clear of the blasts.' },
-  { id: 'shield', name: 'Shield Dome', code: 'DULRR', cd: 80, delay: 1.0, kind: 'pod', pod: 'shield', icon: 'shield', cat: 'defense', tint: '#7dd65a', desc: 'Aliens, acid and bile cannot pass it for 30 s. Heals you while you stand inside.' },
-  { id: 'mg', name: 'Machine Gun', code: 'DLDUR', cd: 120, delay: 1.5, kind: 'pod', pod: 'mg', icon: 'mg', cat: 'weapon', tint: '#4fc3ff', desc: '100-round belt, high fire rate.' },
-  { id: 'rocket', name: 'Rocket Launcher', code: 'DLRRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'rocket', icon: 'rocket', cat: 'weapon', tint: '#4fc3ff', desc: 'Big blasts for brutes and nests.' },
-  { id: 'flame', name: 'Flamethrower', code: 'DLUDU', cd: 110, delay: 1.5, kind: 'pod', pod: 'flame', icon: 'flame', cat: 'weapon', tint: '#4fc3ff', desc: 'Short-range fire stream that melts swarms.' },
-  { id: 'rail', name: 'Railgun', code: 'DRDULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'rail', icon: 'rail', cat: 'weapon', tint: '#4fc3ff', desc: 'Pierces every alien in a line.' },
-  { id: 'gl', name: 'Grenade Launcher', code: 'DLULD', cd: 110, delay: 1.5, kind: 'pod', pod: 'gl', icon: 'gl', cat: 'weapon', tint: '#4fc3ff', desc: 'Explosive rounds, 8 per magazine.' },
-  { id: 'arc', name: 'Arc Thrower', code: 'DRULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'arc', icon: 'arc', cat: 'weapon', tint: '#4fc3ff', desc: 'Lightning that chains through up to 5 bugs. Great against swarms.' },
-  { id: 'walker', name: 'Oathkeeper Walker', code: 'LDRDU', cd: 300, delay: 2.0, kind: 'pod', pod: 'walker', icon: 'walker', cat: 'weapon', uses: 2, tint: '#4fc3ff', desc: 'A two-legged combat walker. E to board. Autocannon and a rocket pod; it soaks the hits until it breaks.' },
+  { id: 'strafe', name: 'Strafing Run', code: 'URR', cd: 15, delay: 0.35, kind: 'strafe', icon: 'strafe', cat: 'strike', falcon: 4, tint: '#ff5a3c', desc: 'Jet attack across your throw' },
+  { id: 'precision', name: 'Precision Strike', code: 'RRU', cd: 25, delay: 0.8, kind: 'precision', icon: 'precision', cat: 'strike', tint: '#ff5a3c', desc: 'Breaks brutes and nests' },
+  { id: 'cluster', name: 'Cluster Bomb', code: 'URDDR', cd: 30, delay: 0.5, kind: 'cluster', icon: 'cluster', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Wide blast' },
+  { id: 'napalm', name: 'Napalm Strike', code: 'URDU', cd: 35, delay: 0.4, kind: 'napalm', icon: 'napalm', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: '8 s fire trail' },
+  { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, delay: 0.5, kind: 'heavy', icon: 'heavy', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Titans and nests · keep clear' },
+  { id: 'barrage', name: 'Orbital Barrage', code: 'RDLUU', cd: 70, delay: 1.0, kind: 'barrage', icon: 'barrage', cat: 'strike', tint: '#ff5a3c', desc: '6 s barrage · keep clear' },
+  { id: 'laser', name: 'Orbital Laser', code: 'RDURD', cd: 90, delay: 0.8, kind: 'laser', icon: 'laser', cat: 'strike', tint: '#ff5a3c', desc: 'Tracks aliens for 8 s' },
+  { id: 'gas', name: 'Gas Strike', code: 'RRDL', cd: 45, delay: 0.5, kind: 'gas', icon: 'gas', cat: 'strike', tint: '#9dff6a', desc: '10 s slow and damage · keep clear' },
+  { id: 'stun', name: 'Stun Field', code: 'RUDLR', cd: 40, delay: 0.4, kind: 'stun', icon: 'stun', cat: 'strike', tint: '#9fe8ff', desc: 'Freezes aliens for 6 s' },
+  { id: 'sentry', name: 'Sentry Turret', code: 'DURRU', cd: 75, delay: 1.2, kind: 'pod', pod: 'sentry', icon: 'sentry', cat: 'defense', tint: '#7dd65a', desc: '45 s auto fire' },
+  { id: 'mortar', name: 'Mortar Sentry', code: 'DURRR', cd: 90, delay: 1.2, kind: 'pod', pod: 'mortar', icon: 'mortar', cat: 'defense', tint: '#7dd65a', desc: '60 s long range · keep clear' },
+  { id: 'rsentry', name: 'Rocket Sentry', code: 'DURRL', cd: 100, delay: 1.2, kind: 'pod', pod: 'rsentry', icon: 'rsentry', cat: 'defense', tint: '#7dd65a', desc: '60 s anti-armour' },
+  { id: 'mines', name: 'Minefield', code: 'DLUR', cd: 60, delay: 0.6, kind: 'mines', icon: 'mines', cat: 'defense', tint: '#7dd65a', desc: '14 bug-triggered mines · keep clear' },
+  { id: 'shield', name: 'Shield Dome', code: 'DULRR', cd: 80, delay: 1.0, kind: 'pod', pod: 'shield', icon: 'shield', cat: 'defense', tint: '#7dd65a', desc: '30 s barrier and healing' },
+  { id: 'mg', name: 'Machine Gun', code: 'DLDUR', cd: 120, delay: 1.5, kind: 'pod', pod: 'mg', icon: 'mg', cat: 'weapon', tint: '#4fc3ff', desc: '100-round belt · rapid fire' },
+  { id: 'rocket', name: 'Rocket Launcher', code: 'DLRRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'rocket', icon: 'rocket', cat: 'weapon', tint: '#4fc3ff', desc: 'Brutes and nests' },
+  { id: 'flame', name: 'Flamethrower', code: 'DLUDU', cd: 110, delay: 1.5, kind: 'pod', pod: 'flame', icon: 'flame', cat: 'weapon', tint: '#4fc3ff', desc: 'Short range · ignores armour' },
+  { id: 'rail', name: 'Railgun', code: 'DRDULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'rail', icon: 'rail', cat: 'weapon', tint: '#4fc3ff', desc: 'Pierces lines of enemies' },
+  { id: 'gl', name: 'Grenade Launcher', code: 'DLULD', cd: 110, delay: 1.5, kind: 'pod', pod: 'gl', icon: 'gl', cat: 'weapon', tint: '#4fc3ff', desc: '8 explosive rounds' },
+  { id: 'arc', name: 'Arc Thrower', code: 'DRULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'arc', icon: 'arc', cat: 'weapon', tint: '#4fc3ff', desc: 'Chains to 5 enemies' },
+  { id: 'walker', name: 'Oathkeeper Walker', code: 'LDRDU', cd: 300, delay: 2.0, kind: 'pod', pod: 'walker', icon: 'walker', cat: 'weapon', uses: 2, tint: '#4fc3ff', desc: 'E to board · cannon and rockets' },
   /* backpacks: one on your back at a time (X uses it); dropped where you die */
-  { id: 'jump', name: 'Jump Pack', code: 'DUUDU', cd: 90, delay: 1.5, kind: 'pod', pod: 'jump', icon: 'jump', cat: 'pack', tint: '#4fc3ff', desc: 'X: leap over bugs and rocks; landing knocks small bugs away. Recharges in 5 s.' },
-  { id: 'dog', name: 'Guard Dog', code: 'DUULR', cd: 120, delay: 1.5, kind: 'pod', pod: 'dog', icon: 'dog', cat: 'pack', tint: '#4fc3ff', desc: 'A drone circles you and shoots nearby bugs.' },
-  { id: 'supplypack', name: 'Supply Pack', code: 'DLDDR', cd: 120, delay: 1.5, kind: 'pod', pod: 'supplypack', icon: 'supplypack', cat: 'pack', tint: '#4fc3ff', desc: 'X: refill ammo, a grenade and a stim. 4 uses.' },
-  { id: 'shieldpack', name: 'Shield Pack', code: 'DULRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'shieldpack', icon: 'shieldpack', cat: 'pack', tint: '#4fc3ff', desc: 'A bubble soaks up 150 damage and recharges when you stop getting hit.' },
-  { id: 'resupply', name: 'Resupply', code: 'DDRU', cd: 80, delay: 1.5, kind: 'pod', pod: 'supply', icon: 'supply', cat: 'supply', tint: '#e0c84a', desc: 'Refills ammo, grenades and stims.' },
+  { id: 'jump', name: 'Jump Pack', code: 'DUUDU', cd: 90, delay: 1.5, kind: 'pod', pod: 'jump', icon: 'jump', cat: 'pack', tint: '#4fc3ff', desc: 'X to leap · 5 s recharge' },
+  { id: 'dog', name: 'Guard Dog', code: 'DUULR', cd: 120, delay: 1.5, kind: 'pod', pod: 'dog', icon: 'dog', cat: 'pack', tint: '#4fc3ff', desc: 'Automatic defence drone' },
+  { id: 'supplypack', name: 'Supply Pack', code: 'DLDDR', cd: 120, delay: 1.5, kind: 'pod', pod: 'supplypack', icon: 'supplypack', cat: 'pack', tint: '#4fc3ff', desc: 'X for ammo, grenade and stim · 4 uses' },
+  { id: 'shieldpack', name: 'Shield Pack', code: 'DULRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'shieldpack', icon: 'shieldpack', cat: 'pack', tint: '#4fc3ff', desc: '150 damage shield · recharges' },
+  { id: 'resupply', name: 'Resupply', code: 'DDRU', cd: 80, delay: 1.5, kind: 'pod', pod: 'supply', icon: 'supply', cat: 'supply', tint: '#e0c84a', desc: 'Ammo, grenades and stims' },
   /* uplink rewards: not in the loadout picker, limited uses (G.bonus[id]) */
   { id: 'napalm2', name: 'Napalm Barrage', code: 'LRLRD', cd: 4, delay: 0.4, kind: 'napalm2', icon: 'napalm', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Uplink reward. Carpets a wide area in fire.' },
   { id: 'nuke', name: 'Tactical Nuke', code: 'UUDDRL', cd: 4, delay: 2.5, kind: 'nuke', icon: 'nuke', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Uplink reward. Wipes out everything in a huge radius, nests included.' },
@@ -70,16 +70,16 @@ const UNLOCK_COST = { napalm: { c: 6, r: 0 }, heavy: { c: 6, r: 0 }, laser: { c:
   revolver: { c: 6, r: 1 }, mpistol: { c: 5, r: 0 }, contact: { c: 4, r: 0 }, firebrand: { c: 6, r: 0 }, stunnade: { c: 5, r: 0 }, smokecan: { c: 4, r: 0 }, // sidearms and throwables (Steward and frag are free)
   walker: { c: 10, r: 2 }, jump: { c: 5, r: 0 }, dog: { c: 8, r: 1 }, shieldpack: { c: 6, r: 1 } }; // backpacks (the supply pack is free)
 const PRIMARIES = ['rifle', 'shotgun', 'smg', 'dmr'];
-const PRIMARY_DESC = { rifle: 'All-rounder. 30 rounds.', shotgun: 'Eight incendiary pellets. Deadly up close; bugs keep burning.', smg: 'Fast and one-handed: shoots while carrying the black box.', dmr: 'Slow, accurate, hard-hitting. Pierces light armour.' };
+const PRIMARY_DESC = { rifle: '30 rounds', shotgun: '8 incendiary pellets · close range', smg: 'One-handed · works with black box', dmr: 'Accurate · pierces light armour' };
 const SIDEARMS = ['pistol', 'revolver', 'mpistol'];
-const SIDEARM_DESC = { pistol: 'Service pistol. Fast, quiet, never runs dry.', revolver: 'Six slow, heavy rounds. Punches through light armour.', mpistol: 'Three-round bursts. Hoses down small bugs.' };
+const SIDEARM_DESC = { pistol: 'Quiet · unlimited ammo', revolver: '6 rounds · pierces light armour', mpistol: '3-round bursts' };
 /* throwables (G), one type per mission, picked on the briefing. extra = carried count vs. frag; seal = drops into bug holes and seals them */
 const THROWABLES = {
-  frag: { name: 'HG-1 Frag', short: 'FRAG', extra: 0, seal: true, col: '#3a4a2a', desc: 'Big blast after a 1.6 s fuse. Seals bug holes.' },
-  contact: { name: 'HG-3 Contact', short: 'CONTACT', extra: 0, seal: true, col: '#7a3328', desc: 'Goes off the moment it touches a bug or the ground. Smaller blast. Seals bug holes.' },
-  firebrand: { name: 'HG-5 Firebrand', short: 'FIREBRAND', extra: -1, seal: true, col: '#b4502a', desc: 'Small blast, then the ground burns for 8 s. Seals bug holes.' },
-  stunnade: { name: 'HG-7 Stun', short: 'STUN', extra: -1, seal: false, col: '#2f6a8c', desc: 'Freezes bugs nearby: small ones 4 s, heavies 2 s. Harmless to you. Bounces off bug holes.' },
-  smokecan: { name: 'HG-2 Smoke', short: 'SMOKE', extra: 1, seal: false, col: '#8a8f94', desc: 'A cloud for 12 s. Bugs can\'t see through it. Lose a hunt or slip past a patrol.' },
+  frag: { name: 'HG-1 Frag', short: 'FRAG', extra: 0, seal: true, col: '#3a4a2a', desc: '1.6 s fuse · large blast' },
+  contact: { name: 'HG-3 Contact', short: 'CONTACT', extra: 0, seal: true, col: '#7a3328', desc: 'Impact · small blast' },
+  firebrand: { name: 'HG-5 Firebrand', short: 'FIREBRAND', extra: -1, seal: true, col: '#b4502a', desc: '8 s fire' },
+  stunnade: { name: 'HG-7 Stun', short: 'STUN', extra: -1, seal: false, col: '#2f6a8c', desc: 'Stuns for 4 s · heavies 2 s' },
+  smokecan: { name: 'HG-2 Smoke', short: 'SMOKE', extra: 1, seal: false, col: '#8a8f94', desc: 'Blocks vision for 12 s' },
 };
 
 /* boosters: one passive perk per mission, picked on the briefing screen */
@@ -98,12 +98,12 @@ const ARMOUR_WT = {
   heavy: { name: 'Heavy', spd: 0.88, stam: 0.75, dmg: 0.78, pips: 3 },
 };
 const ARMOUR_PAS = {
-  quiet: { name: 'Low Profile', desc: 'Bugs spot you 25% closer and hear your shots 25% less far.' },
-  hands: { name: 'Fast Hands', desc: 'Reload 25% faster.' },
-  none: { name: 'Standard Issue', desc: 'No passive. No surprises.' },
+  quiet: { name: 'Low Profile', desc: 'Detection −25%' },
+  hands: { name: 'Fast Hands', desc: 'Reload time −25%' },
+  none: { name: 'Standard Issue', desc: 'No bonus' },
   medkit: { name: 'Field Kit', desc: '+2 stims.' },
   bandolier: { name: 'Bandolier', desc: '+2 grenades.' },
-  lining: { name: 'Blast Lining', desc: 'Explosions do half damage to you and never knock you down.' },
+  lining: { name: 'Blast Lining', desc: 'Half blast damage, no knockdown' },
 };
 const ARMOURS = [
   { id: 'skein', name: 'LC-11 Skein', wt: 'light', pas: 'quiet', col: '#4fd1c5' },
@@ -117,7 +117,7 @@ const ARMOUR_BY_ID = Object.fromEntries(ARMOURS.map(a => [a.id, a]));
 const DEFAULT_ARMOUR = 'oathline';
 Object.assign(UNLOCK_COST, { skein: { c: 5, r: 0 }, courier: { c: 5, r: 0 }, bulwark: { c: 6, r: 0 }, anvil: { c: 8, r: 1 }, mender: { c: 4, r: 0 } }); // the Oath Line is free
 function armourTip(a) { const w = ARMOUR_WT[a.wt], pc = v => (v > 1 ? '+' : '') + Math.round((v - 1) * 100) + '%';
-  return a.name + ' · ' + w.name + '&#10;' + (a.wt === 'medium' ? 'Speed, stamina and damage taken: standard' : 'Speed ' + pc(w.spd) + ' · Stamina regen ' + pc(w.stam) + ' · Damage taken ' + pc(w.dmg)) + '&#10;' + ARMOUR_PAS[a.pas].name + ': ' + ARMOUR_PAS[a.pas].desc; }
+  return w.name + (a.wt === 'medium' ? '' : ' · Speed ' + pc(w.spd) + ' · Regen ' + pc(w.stam) + ' · Damage taken ' + pc(w.dmg)) + ' · ' + ARMOUR_PAS[a.pas].name + ' · ' + ARMOUR_PAS[a.pas].desc; }
 
 /* planet hazards: one per mission from mission 2 (frost worlds never get heat) */
 const HAZARDS = {
@@ -209,8 +209,8 @@ function dailyScore(win, kills, samples, deaths, clock, pay) { return Math.max(0
 
 /* Melee (V or middle mouse). Picked on the briefing screen. */
 const MELEE = {
-  knife: { name: 'Combat Knife', short: 'KNIFE', dmg: 75, range: 36, arc: 1.7, cd: 0.45, knock: 160, stun: 0, pen: 1, desc: 'Fast, deadly slash.' },
-  fists: { name: 'Fists', short: 'FISTS', dmg: 30, range: 30, arc: 1.4, cd: 0.3, knock: 650, stun: 0.9, pen: 0, desc: 'Weaker, but knocks aliens back and dazes them.' },
+  knife: { name: 'Combat Knife', short: 'KNIFE', dmg: 75, range: 36, arc: 1.7, cd: 0.45, knock: 160, stun: 0, pen: 1, desc: 'Fast slash' },
+  fists: { name: 'Fists', short: 'FISTS', dmg: 30, range: 30, arc: 1.4, cd: 0.3, knock: 650, stun: 0.9, pen: 0, desc: 'Stun and knockback' },
 };
 
 /* armor: compared with a weapon's pen (lower = bounces off, equal = half damage). front/back override armor

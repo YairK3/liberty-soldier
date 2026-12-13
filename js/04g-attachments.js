@@ -6,15 +6,15 @@
 const ATT_SLOTS = [['optic', 'Optic'], ['muzzle', 'Muzzle'], ['mag', 'Magazine'], ['under', 'Underbarrel']];
 /* m: multipliers on def fields; mag: magazine size ×; mags: spare mags +; noise ×; laser ×; light ×; night: bug sight × at full dark */
 const ATTACH = {
-  reflex: { slot: 'optic', name: 'Pinprick Reflex', short: 'REFLEX', lvl: 2, m: { spread: 0.75, reload: 1.05 }, laser: 1.2, tip: 'Spread −25%, laser +20%.&#10;Reload +5%.' },
-  scope: { slot: 'optic', name: 'Farcry 3× Scope', short: '3× SCOPE', lvl: 4, m: { spread: 0.45, range: 1.25, rate: 1.12 }, laser: 1.5, tip: 'Spread −55%, range +25%, laser +50%.&#10;Fire rate −11%.' },
-  brake: { slot: 'muzzle', name: 'Brakeline Compensator', short: 'BRAKE', lvl: 1, m: { recoil: 0.6 }, noise: 1.25, tip: 'Recoil −40%.&#10;Louder: bugs hear shots 25% further.' },
-  hush: { slot: 'muzzle', name: 'Hushcan Suppressor', short: 'HUSH', lvl: 3, m: { dmg: 0.9, speed: 0.9 }, noise: 0.5, tip: 'Bugs hear shots 50% less far.&#10;Damage −10%, slower rounds.' },
-  hider: { slot: 'muzzle', name: 'Cinder Flash Hider', short: 'HIDER', lvl: 5, m: { recoil: 1.1 }, noise: 0.85, night: 0.85, tip: 'At night bugs spot you 15% closer. Noise −15%.&#10;Recoil +10%.' },
-  quick: { slot: 'mag', name: 'Snapline Quick Mag', short: 'QUICK', lvl: 2, mag: 0.7, mags: 1, m: { reload: 0.65 }, tip: 'Reload −35%, +1 spare mag.&#10;Magazine −30%.' },
-  drum: { slot: 'mag', name: 'Rattler Drum', short: 'DRUM', lvl: 4, mag: 1.5, mags: -1, m: { reload: 1.35 }, tip: 'Magazine +50%.&#10;Reload +35%, −1 spare mag.' },
-  grip: { slot: 'under', name: 'Steadfast Grip', short: 'GRIP', lvl: 1, m: { recoil: 0.65, reload: 1.1 }, tip: 'Recoil −35%.&#10;Reload +10%.' },
-  lantern: { slot: 'under', name: 'Lantern Rail Light', short: 'LIGHT', lvl: 3, light: 1.45, night: 1.15, tip: 'Flashlight 45% longer and brighter.&#10;At night bugs spot you 15% further.' },
+  reflex: { slot: 'optic', name: 'Pinprick Reflex', short: 'REFLEX', lvl: 2, m: { spread: 0.75, reload: 1.05 }, laser: 1.2, tip: 'Spread −25%, laser +20% · Reload +5%.' },
+  scope: { slot: 'optic', name: 'Farcry 3× Scope', short: '3× SCOPE', lvl: 4, m: { spread: 0.45, range: 1.25, rate: 1.12 }, laser: 1.5, tip: 'Spread −55%, range +25%, laser +50% · Fire rate −11%.' },
+  brake: { slot: 'muzzle', name: 'Brakeline Compensator', short: 'BRAKE', lvl: 1, m: { recoil: 0.6 }, noise: 1.25, tip: 'Recoil −40% · Noise +25%' },
+  hush: { slot: 'muzzle', name: 'Hushcan Suppressor', short: 'HUSH', lvl: 3, m: { dmg: 0.9, speed: 0.9 }, noise: 0.5, tip: 'Noise −50% · Damage −10%, slower rounds.' },
+  hider: { slot: 'muzzle', name: 'Cinder Flash Hider', short: 'HIDER', lvl: 5, m: { recoil: 1.1 }, noise: 0.85, night: 0.85, tip: 'Night detection and noise −15% · Recoil +10%.' },
+  quick: { slot: 'mag', name: 'Snapline Quick Mag', short: 'QUICK', lvl: 2, mag: 0.7, mags: 1, m: { reload: 0.65 }, tip: 'Reload −35%, +1 spare mag · Magazine −30%.' },
+  drum: { slot: 'mag', name: 'Rattler Drum', short: 'DRUM', lvl: 4, mag: 1.5, mags: -1, m: { reload: 1.35 }, tip: 'Magazine +50% · Reload +35%, −1 spare mag.' },
+  grip: { slot: 'under', name: 'Steadfast Grip', short: 'GRIP', lvl: 1, m: { recoil: 0.65, reload: 1.1 }, tip: 'Recoil −35% · Reload +10%.' },
+  lantern: { slot: 'under', name: 'Lantern Rail Light', short: 'LIGHT', lvl: 3, light: 1.45, night: 1.15, tip: 'Flashlight +45% · Night detection +15%' },
 };
 const ATT_XP = [0, 20, 60, 140, 260, 450]; // kills needed for weapon level 1..6
 /* original glyphs, 24×24, drawn like the weapon silhouettes */
@@ -104,13 +104,13 @@ function attPanelHtml(wid, hover) {
   const f = nx == null ? 1 : (rec.k - pv) / (nx - pv);
   const eq = attEquipped(wid), sel = {}; for (const id of eq) sel[ATTACH[id].slot] = id;
   const pre = Object.assign({}, sel); if (hover) { if (hover[1] === 'none') delete pre[hover[0]]; else pre[hover[0]] = hover[1]; }
-  let h = '<div class="att-h"><span class="set-h">Customize</span><b>LV ' + lv + '</b><i class="att-xp"><u style="width:' + Math.round(f * 100) + '%"></u></i><small>' + (nx == null ? 'MAX' : rec.k + '/' + nx + ' kills') + '</small></div><div class="att-body"><div class="att-slots">';
+  let h = '<div class="att-h"><span class="set-h">Attachments</span><b>LV ' + lv + '</b><i class="att-xp"><u style="width:' + Math.round(f * 100) + '%"></u></i><small>' + (nx == null ? 'MAX' : rec.k + '/' + nx + ' kills') + '</small></div><div class="att-body"><div class="att-slots">';
   for (const [s, nm] of ATT_SLOTS) {
     h += '<div class="att-row"><span>' + nm + '</span>';
     const ids = ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === s));
     for (const id of ids) {
       const a = ATTACH[id], lk = a && lv < a.lvl, on = id === 'none' ? !sel[s] : sel[s] === id;
-      h += '<button class="att-b' + (on ? ' on' : '') + (lk ? ' locked' : '') + '" data-slot="' + s + '" data-att="' + id + '" data-tip="' + (a ? a.name + ': ' + a.tip + (lk ? '&#10;Unlocks at ' + WEAPONS[wid].short + ' level ' + a.lvl + ' (' + ATT_XP[a.lvl - 1] + ' kills).' : '') : 'Nothing fitted.') + '">' + attSvg(id) + '<small>' + (lk ? 'LV ' + a.lvl : a ? a.short : 'NONE') + '</small></button>';
+      h += '<button class="att-b' + (on ? ' on' : '') + (lk ? ' locked' : '') + '" data-slot="' + s + '" data-att="' + id + '" data-tip="' + (a ? a.name + ' · ' + a.tip + (lk ? ' · ' + ATT_XP[a.lvl - 1] + ' kills' : '') : 'Remove attachment') + '">' + attSvg(id) + '<small>' + (lk ? 'LV ' + a.lvl : a ? a.short : 'NONE') + '</small></button>';
     }
     h += '</div>';
   }

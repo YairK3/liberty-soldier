@@ -18,7 +18,7 @@ const ROVER_SWALLOW = ['KeyR', 'KeyG', 'KeyV', 'KeyC', 'ControlLeft', 'ControlRi
 const RV_HITS = [];
 
 { // the stratagem: after the walker in the loadout picker; own code (no code may be a prefix of another)
-  const RC = { id: 'rover', name: 'Dustjack Rover', code: 'LDUDR', cd: 150, delay: 1.5, kind: 'pod', pod: 'rover', icon: 'rover', cat: 'weapon', uses: 3, tint: '#4fc3ff', desc: 'A fast two-seat buggy with a roof gun. E to drive. Rams small bugs; big ones dent it.' };
+  const RC = { id: 'rover', name: 'Dustjack Rover', code: 'LDUDR', cd: 150, delay: 1.5, kind: 'pod', pod: 'rover', icon: 'rover', cat: 'weapon', uses: 3, tint: '#4fc3ff', desc: 'E to drive · roof gun' };
   const at = CALLINS.findIndex(c => c.id === 'walker');
   CALLINS.splice(at < 0 ? CALLINS.length - 1 : at + 1, 0, RC);
   CALLIN_BY_ID.rover = RC;

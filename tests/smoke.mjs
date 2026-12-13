@@ -31,11 +31,14 @@ const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 
-async function open(save, viewport = { width: 1280, height: 720 }) {
+async function open(save, viewport = { width: 1280, height: 720 }, firstVisit = false) {
   const page = await browser.newPage({ viewport });
   page.on('pageerror', e => errors.push('page error: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) errors.push('console error: ' + m.text()); });
-  await page.addInitScript(s => { localStorage.clear(); if (s) localStorage.setItem('hive_drop_v1', JSON.stringify(s)); }, save);
+  await page.addInitScript(({ save, firstVisit }) => {
+    if (!firstVisit) localStorage.setItem('liberty.guide.seen', '1');
+    if (save) localStorage.setItem('hive_drop_v1', JSON.stringify(save));
+  }, { save, firstVisit });
   await page.goto(URL_GAME);
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   return page;
@@ -47,6 +50,7 @@ try {
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
     await page.addInitScript(() => {
+      localStorage.setItem('liberty.guide.seen', '1');
       const raf = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = callback => callback.name === 'frame' ? 0 : raf(callback);
     });
@@ -179,7 +183,22 @@ try {
   }
   console.log('Briefing');
   {
-    const page = await open(null);
+    const page = await open(null, { width: 800, height: 600 }, true);
+    check(await page.isVisible('#guide[open]'), 'first visit opens How to play');
+    await page.keyboard.press('ArrowRight');
+    check(await page.textContent('#guideCount') === '2 / 6', 'keyboard advances the guide');
+    await page.keyboard.press('ArrowLeft');
+    check(await page.isDisabled('#guideBack'), 'Back stops at the first card');
+    await page.click('#guideSkip');
+    check(await page.isVisible('.br-tabs .guide-step[data-tab="loadout"]'), 'first visit highlights Loadout');
+    await page.click('.br-tabs [data-tab="loadout"]');
+    check(await page.isVisible('#playBtn.guide-step'), 'Loadout highlights deployment');
+    await page.reload();
+    await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
+    check(!await page.isVisible('#guide[open]') && !await page.isVisible('.guide-step'), 'return visits skip the guide and highlights');
+    await page.click('#howBtn');
+    for (let i = 0; i < 6; i++) await page.click('#guideNext');
+    check(!await page.isVisible('#guide[open]'), 'the briefing reopens the full guide');
     check(await page.evaluate(() => G.state === 'menu' && !!document.getElementById('playBtn')), 'a new player lands on the briefing with a deploy button');
     check(await page.evaluate(() => !document.getElementById('restartBtn')), 'a new player sees no Restart campaign button');
     await page.close();
@@ -285,6 +304,9 @@ try {
     await page.keyboard.down('Tab'); await sleep(400); await page.keyboard.up('Tab');
     await page.keyboard.press('Escape'); await sleep(300);
     check(await page.evaluate(() => G.state === 'pause' && !document.getElementById('screen').classList.contains('hidden')), 'Esc pauses and shows the pause screen');
+    await page.click('#howBtn');
+    await page.keyboard.press('Escape');
+    check(await page.evaluate(() => G.state === 'pause' && !document.querySelector('#guide[open]')), 'Escape closes How to play without resuming');
     await page.keyboard.press('Escape'); await sleep(300);
     check(await page.evaluate(() => G.state === 'play'), 'Esc again resumes');
     await page.close();

@@ -20,9 +20,9 @@ const EMP_SWALLOW = ['KeyR', 'KeyG', 'KeyV', 'Digit1', 'Digit2', 'Digit3', 'KeyQ
 const EMP = { list: [] };
 { // defense stratagems go in after the shield dome, so the loadout picker groups them
   const NEW = [
-    { id: 'hmgnest', name: 'HMG Nest', code: 'DRUDL', cd: 150, delay: 1.2, kind: 'pod', pod: 'hmgnest', icon: 'hmgnest', cat: 'defense', tint: '#7dd65a', desc: 'A heavy machine gun nest. E to man it. Fast and armour-piercing, but it overheats and your back is open.' },
-    { id: 'atnest', name: 'Anchor Cannon', code: 'DRUUL', cd: 180, delay: 1.2, kind: 'pod', pod: 'atnest', icon: 'atnest', cat: 'defense', tint: '#7dd65a', desc: 'A heavy anti-armour cannon. E to man it. 14 shells, slow to turn. Cracks brutes and chargers.' },
-    { id: 'barrier', name: 'Breakwater Wall', code: 'DDLRL', cd: 75, delay: 0.8, kind: 'pod', pod: 'barrier', icon: 'barrier', cat: 'defense', tint: '#7dd65a', desc: 'Armoured panels across your throw. Blocks bugs and enemy fire until it breaks. You can shoot over it.' },
+    { id: 'hmgnest', name: 'HMG Nest', code: 'DRUDL', cd: 150, delay: 1.2, kind: 'pod', pod: 'hmgnest', icon: 'hmgnest', cat: 'defense', tint: '#7dd65a', desc: 'E to mount · overheats' },
+    { id: 'atnest', name: 'Anchor Cannon', code: 'DRUUL', cd: 180, delay: 1.2, kind: 'pod', pod: 'atnest', icon: 'atnest', cat: 'defense', tint: '#7dd65a', desc: 'E to mount · 14 anti-armour shells' },
+    { id: 'barrier', name: 'Breakwater Wall', code: 'DDLRL', cd: 75, delay: 0.8, kind: 'pod', pod: 'barrier', icon: 'barrier', cat: 'defense', tint: '#7dd65a', desc: 'Blocks enemies and incoming fire' },
   ];
   const at = CALLINS.findIndex(c => c.id === 'shield');
   CALLINS.splice(at < 0 ? CALLINS.length - 1 : at + 1, 0, ...NEW);
