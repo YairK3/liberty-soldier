@@ -27,7 +27,7 @@ function paintMachShadow(a, s, h) {
   if (!paintOn()) return false;
   const k = pKey(a), T = PTI[k]; if (!T) return false; const im = pimg('tithe-' + k + '-shadow'); if (!im || !pimg('tithe-' + k)) return false;
   const Sd = T.shadow, i = pIdx(a.ang), S = Sd.world * (a.r / T.r0) * s * (1 + h / 400);
-  ctx.save(); ctx.globalAlpha = (a.d.fly ? 0.55 : 0.85) * Math.max(0.25, 1 - h / 320);
+  ctx.save(); ctx.globalAlpha = (a.d.fly ? 0.63 : 0.96) * Math.max(0.25, 1 - h / 320);
   ctx.translate(a.x + h * 0.4, a.y + h * 0.6); ctx.rotate(a.ang - i / 32 * TAU);
   pCell(ctx, im, Sd.cell, 8, i, 0, 0, S); ctx.restore(); return true;
 }
@@ -45,9 +45,12 @@ function paintMachBody(a, R, vs) {
   }
   const hot = T.hot && (a.state === 1 || a.state === 4) ? 32 : 0, i = pIdx(a.ang), S = T.world * m, kick = t === 'assessor' && a.fireT > 0 ? -R * 0.04 : 0;
   ctx.save(); ctx.rotate(-i / 32 * TAU);
-  pCell(ctx, im, T.cell, 8, hot + i, kick, 0, S);
+  drawRelief(ctx, 'steel', im, i % 8 * T.cell, Math.floor((hot + i) / 8) * T.cell,
+    T.cell, T.cell, kick - S/2, -S/2, S, S);
   if (a.flash > 0) { const sl = pSil('tithe-' + k, T.cell, hot + i); if (sl) { ctx.globalAlpha *= Math.min(0.8, a.flash * 9); ctx.drawImage(sl, -S / 2 + kick, -S / 2, S, S); } }
   ctx.restore();
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(R * .39, -R * .32, R * .15, R * .64);
   // live accents in the procedural frame (R units)
   const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
   if (t === 'assessor' && (a.state === 1 || a.state === 3)) { ctx.fillStyle = 'rgba(255,120,50,' + (0.45 + 0.35 * Math.sin(G.t * 40)) + ')'; for (const sd of [-1, 1]) { bE(ctx, R * 1.24, sd * R * 0.95, R * 0.13, R * 0.2); ctx.fill(); } }
@@ -78,8 +81,23 @@ function paintFab(n) {
     ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.ang - vi / 16 * TAU); ctx.drawImage(vim, vi * V.cell, st * V.cell, V.cell, V.cell, -V.world / 2, -V.world / 2, V.world, V.world); ctx.restore();
     if (h.flash > 0) { h.flash -= 1 / 60; ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill(); }
   }
-  ctx.drawImage(im, n.x - F.world / 2, n.y - F.world / 2, F.world, F.world);
+  drawRelief(ctx, 'steel', im, 0, 0, im.width, im.height, n.x - F.world / 2, n.y - F.world / 2, F.world, F.world);
   if (!dead) { // sensor sweep and forge shimmer
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    for (const side of [-1,1]) {
+      hazardBand(side * 42, 34, 18, side * 0.27);
+      if (fxOn() && FX.blastReady) for (let j = 0; j < 4; j++) {
+        const age = (G.t * .45 + j / 4) % 1;
+        ctx.globalAlpha = .46 * (1-age);
+        ctx.drawImage(smokeSprite('#1f242b', j % 3), side * 23 - 14 + age * 14, -47 - age * 45, 26 + age * 18, 30 + age * 22);
+      }
+    }
+    ctx.fillStyle = '#211a19';
+    ctx.fillRect(-14, -10, 28, 19);
+    ctx.fillStyle = '#ff5722';
+    for (let i = -11; i <= 11; i += 4) ctx.fillRect(i, -8, 2, 15);
+    ctx.restore();
     const an = G.t * 1.6 + (n.rot || 0), ex = n.x + 25, ey = n.y + 12, go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = 'rgba(255,60,40,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + Math.cos(an) * 26, ey + Math.sin(an) * 26); ctx.stroke();
     ctx.globalAlpha = 0.12 + 0.1 * Math.sin(n.pulse || 0); ctx.drawImage(lightSprite('255,110,40'), n.x - 4 - 24, n.y - 2 - 24, 48, 48); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go;

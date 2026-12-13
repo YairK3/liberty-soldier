@@ -112,7 +112,7 @@ function genWorld(level) {
 
   // ground decoration (no collision)
   for (let i = 0; i < 70; i++) w.craters.push({ x: rnd() * W, y: rnd() * H, r: 28 + rnd() * rnd() * 90, rot: rnd() * TAU });
-  for (let i = 0; i < 60; i++) w.haze.push({ x: rnd() * W, y: rnd() * H, r: 250 + rnd() * 450, warm: rnd() < 0.65, a: 0.25 + rnd() * 0.35 });
+  for (let i = 0; i < 60; i++) w.haze.push({ x: rnd() * W, y: rnd() * H, r: 250 + rnd() * 450, warm: rnd() < 0.65, a: 0.055 + rnd() * 0.095 });
   for (let i = 0; i < 420; i++) w.pebbles.push({ x: rnd() * W, y: rnd() * H, r: 2 + rnd() * 6, rot: rnd() * TAU });
   for (let i = 0; i < 14; i++) { // glowing lava cracks
     let x = rnd() * W, y = rnd() * H, a = rnd() * TAU;

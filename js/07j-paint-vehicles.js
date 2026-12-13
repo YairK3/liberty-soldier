@@ -17,7 +17,10 @@ const PV_GLOW = ['v-sentryg', 'v-mortarg', 'v-rsentryg', 'v-rtubeg', 'v-wtorsog'
 const PVS = { sil: new Map() };
 function pvOk(...names) { if (!paintOn()) return false; let ok = true; for (const n of names) if (!pimg(n)) ok = false; return ok; } // asks for every image, true when all are in
 /* draw cell i of an atlas centred at (x, y), size S (world units), on context g */
-function pvCell(g, name, i, x, y, S, img) { const P = PV[name], im = img || pimg(name); if (!im) return; const c = P[0]; g.drawImage(im, (i % P[2]) * c, ((i / P[2]) | 0) * c, c, c, x - S / 2, y - S / 2, S, S); }
+function pvCell(g, name, i, x, y, S, img) { const P = PV[name], im = img || pimg(name); if (!im) return; const c = P[0];
+  if (!img && g === ctx) {
+    drawRelief(g, 'steel', im, i % P[2] * c, Math.floor(i / P[2]) * c, c, c, x - S/2, y - S/2, S, S);
+  } else g.drawImage(im, (i % P[2]) * c, ((i / P[2]) | 0) * c, c, c, x - S / 2, y - S / 2, S, S); }
 /* a part turned to `ang` around (x, y), offset (ox, oy) in its own frame, scaled by s; base = first cell (variants, frames) */
 function pvRot(g, name, x, y, ang, ox, oy, s, base, img) {
   const i = pIdx(ang), P = PV[name]; g.save(); g.translate(x, y); g.rotate(ang); if (ox || oy) g.translate(ox, oy); g.rotate(-i / 32 * TAU);
@@ -50,6 +53,7 @@ function paintTurret(t) {
   if (!pvOk('v-tbase', tp[0], tp[1])) return false;
   const per = TURRET_PER[t.type] * (hasModule('robotics', 3) ? 0.77 : 1), dur = Math.min(0.07, per * 0.6), kick = clamp((t.fireT - per + dur) / dur, 0, 1), K = PV_TK, a = t.ang, ca = Math.cos(a), sa = Math.sin(a);
   pvCell(ctx, 'v-tbase', 0, t.x, t.y, PV['v-tbase'][1]);
+  hazardBand(t.x, t.y + 15, 14, 0);
   if (t.type === 'mortar') {
     pvRot(ctx, 'v-mortar', t.x, t.y, a, 0, 0, 1);
     pvRot(ctx, 'v-mtube', t.x, t.y, a, (11 - kick * 5) * K, 0, 1);
@@ -88,10 +92,12 @@ function paintWalker(wk) {
     ctx.save(); ctx.translate((A[0] + B[0]) / 2, (A[1] + B[1]) / 2); ctx.rotate(th); ctx.scale(Math.max(0.3, len / L0), 1); ctx.rotate(-i / 32 * TAU); pvCell(ctx, 'v-wstrut', i, 0, 0, PV['v-wstrut'][1] * s); ctx.restore();
   }
   for (const L of legs) pvCell(ctx, 'v-wknee', 0, L.knee[0], L.knee[1], PV['v-wknee'][1] * s);
+  for (const leg of legs) hazardBand(...leg.knee, 10 * s, la);
   pvRot(ctx, 'v-whip', wk.x, wk.y, la, 0, 0, s);
   const ta = wk.torsoA, ct = Math.cos(ta), st = Math.sin(ta);
   pvRot(ctx, body, wk.x, wk.y, ta, 0, 0, s);
   pvRot(ctx, 'v-wgun', wk.x, wk.y, ta, (28 - wk.recC * 5) * PV_WK * s, -19.5 * PV_WK * s, s);
+  if (!dark) pvRot(ctx, 'v-wgun', wk.x, wk.y, ta, (28 - wk.recC * 5) * K, 19.5 * K, s);
   if (flash > 0) { pvFlash(body, wk.x, wk.y, ta, 0, 0, s, '#fff', 0.45 * flash); }
   if (wk.doom > 0 && Math.sin(t * 30) > 0) pvFlash(body, wk.x, wk.y, ta, 0, 0, s, '#ff3c1e', 0.35);
   const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';

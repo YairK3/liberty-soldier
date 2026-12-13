@@ -286,8 +286,7 @@ function drawPoi(vis) {
   }
 }
 function poiLabel(q, txt, dy, col) {
-  ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif';
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(txt, q.x, q.y + dy); ctx.fillStyle = col || POI_DEF[q.k].col; ctx.fillText(txt, q.x, q.y + dy);
+  pobLabel(txt, q.x, q.y + dy, col || POI_DEF[q.k].col);
 }
 function shellShape(len) { // a brass shell along +x with a grey nose
   ctx.fillStyle = '#b98a3a'; ctx.beginPath(); ctx.roundRect(-len / 2, -3.2, len * 0.72, 6.4, 1.5); ctx.fill();

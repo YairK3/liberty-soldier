@@ -965,10 +965,16 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 #mission::before { content: ''; position: absolute; z-index: -1; inset: -4px -6px -3px -24px; pointer-events: none; background: linear-gradient(270deg, rgba(12,15,20,.8), rgba(12,15,20,.6) 55%, rgba(12,15,20,0)); -webkit-mask-image: linear-gradient(transparent, #000 7px, #000 calc(100% - 7px), transparent); mask-image: linear-gradient(transparent, #000 7px, #000 calc(100% - 7px), transparent); }
 
 /* ---------- frosted-glass HUD (Dec 2026 rendering pass) ----------
-   The in-game panels blur the world behind them (8px) with a crisp 1px edge and a faint top highlight. body.fx-low (set in
+   The in-game panels blur the world behind them (12px) with a crisp 1px edge and a faint top highlight. body.fx-low (set in
    11-main when lighting is off or auto quality lowered the resolution) drops the blur and goes back to the solid plate. */
-#hud #strat, #hud #wpn, #hud #objectives .oc { background: rgba(10,14,20,.72); border-top: 1px solid rgba(255,255,255,.12); border-right: 1px solid rgba(255,255,255,.12); border-bottom: 1px solid rgba(255,255,255,.12); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); backdrop-filter: blur(10px) saturate(1.15); -webkit-backdrop-filter: blur(10px) saturate(1.15); } /* dark translucent glass; the coloured left edge stays */
-#hud #compass { background: linear-gradient(90deg, rgba(10,14,20,0), rgba(10,14,20,.62) 18%, rgba(10,14,20,.62) 82%, rgba(10,14,20,0)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(8px); -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); }
-#hud #mini { border: 1px solid rgba(255,255,255,.12); box-shadow: 0 0 0 1px rgba(0,0,0,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+#hud #strat, #hud #wpn, #hud #objectives .oc, #hud #compass, #hud #mini {
+  background: rgba(9, 13, 20, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: inset 0 1px rgba(255,255,255,.06), 0 3px 12px rgba(3,5,10,.22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+#hud #wpn, #hud #strat { box-shadow: inset 2px 0 #facc15; }
+#hud #objectives .oc { box-shadow: inset 2px 0 var(--oc, #94a3b8); }
 body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc, body.fx-low #hud #compass, body.fx-low #hud #mini { backdrop-filter: none; -webkit-backdrop-filter: none; }
-body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc { background: var(--plate); }
+

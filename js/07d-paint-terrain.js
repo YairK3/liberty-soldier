@@ -89,18 +89,31 @@ function paintSacs(n) { // the painted sac sprite (rocks.js bakeSac, 256 px, rad
   return true;
 }
 function paintCreep(n) { // ash worlds: the living membrane, clipped to the creep blob, over the faded procedural creep (which gives the soft rim)
-  if (!paintOn() || n.fab || n.spire) return; const pat = t2Pat('creep', 256); if (!pat) return;
+  if (!paintOn() || n.fab || n.spire) return;
+  const membrane = pimg('creep');
+  if (!membrane) return;
+  if (!PT2.pat.membrane) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 512;
+    const g = c.getContext('2d');
+    g.drawImage(membrane, 0, 0, 512, 512);
+    g.globalCompositeOperation = 'color';
+    g.fillStyle = '#708b31';
+    g.fillRect(0, 0, 512, 512);
+    PT2.pat.membrane = g.createPattern(c, 'repeat');
+    PT2.pat.membrane.setTransform(new DOMMatrix().scale(.5));
+  }
+  const pat = PT2.pat.membrane;
   const R = n.creepR, ga = ctx.globalAlpha; ctx.save(); smoothBlob(ctx, n.x, n.y, R * 0.97, n.creepEdge); ctx.clip();
-  ctx.globalAlpha = ga * (n.dead ? 0.45 : 0.92); ctx.fillStyle = pat; ctx.fillRect(n.x - R * 1.1, n.y - R * 1.1, R * 2.2, R * 2.2);
+  ctx.globalAlpha = ga * (n.dead ? 0.21 : 0.62); ctx.fillStyle = pat; ctx.fillRect(n.x - R * 1.1, n.y - R * 1.1, R * 2.2, R * 2.2);
   ctx.restore(); ctx.globalAlpha = ga;
-  smoothBlob(ctx, n.x, n.y, R * 0.97, n.creepEdge); ctx.strokeStyle = 'rgba(30,8,40,.45)'; ctx.lineWidth = 4; ctx.stroke();
 }
 /* ---------- glow map (from renderLighting, right after paintGlow) ---------- */
 function paintGlowTerrain(gg, w, vis) {
   if (!paintOn() || !paintGround(w)) return;
   const b = paintBiomeOf(w), t = G.t;
   if (pimg('pool-' + b + '-0')) for (const p of w.pools) { if (!vis(p.x, p.y, p.r * 2)) continue; const c = pTint('poolglow-' + (t2Hash(p.x, p.y) & 1), w.pal.pool[3]); if (!c) continue; const S = p.r / PT2.pool; gg.globalAlpha = 0.15; gg.drawImage(c, p.x - S / 2, p.y - S / 2, S, S); }
-  if (w.pal.creep && pimg('creep')) { const im = pimg('creepglow'); if (im) { let p = PT2.pat.cg; if (!p || p.im !== im) { const c = pTint('creepglow', '90,255,230'); if (c) { p = PT2.pat.cg = { im, pat: gg.createPattern(c, 'repeat') }; p.pat.setTransform(new DOMMatrix().scale(256 / im.naturalWidth)); } }
+  if (w.pal.creep && pimg('creep')) { const im = pimg('creepglow'); if (im) { let p = PT2.pat.cg; if (!p || p.im !== im) { const c = pTint('creepglow', '154,234,54'); if (c) { p = PT2.pat.cg = { im, pat: gg.createPattern(c, 'repeat') }; p.pat.setTransform(new DOMMatrix().scale(256 / im.naturalWidth)); } }
     if (p) for (const n of w.nests) { if (n.dead || n.fab || n.spire || !vis(n.x, n.y, n.creepR)) continue; gg.save(); smoothBlob(gg, n.x, n.y, n.creepR * 0.97, n.creepEdge); gg.clip(); gg.globalAlpha = 0.35 + 0.1 * Math.sin(t * 1.4 + n.x); gg.fillStyle = p.pat; gg.fillRect(n.x - n.creepR * 1.1, n.y - n.creepR * 1.1, n.creepR * 2.2, n.creepR * 2.2); gg.restore(); } } }
   if (pimg('bulbs')) { const c = pTint('bulbs', '170,255,80'); if (c) for (const n of w.nests) { if (n.dead || n.fab || n.spire || !n.stalks || !vis(n.x, n.y, 260)) continue;
     for (const s of n.stalks) { const pu = 0.6 + 0.4 * Math.sin(t * 3 + s.ph), bx = s.x + Math.sin(t * 1.2 + s.ph) * 3, by = s.y - 16, S = (9 + pu * 1.5) * 2.36 / 0.84; gg.globalAlpha = 0.5 + 0.4 * pu; gg.drawImage(c, 2 * PT2.bulb, 0, PT2.bulb, PT2.bulb, bx - S / 2, by - S / 2, S, S); } } }

@@ -260,16 +260,16 @@ function drawWalker(wk) {
     ctx.fillStyle = '#2c3036'; ctx.beginPath(); ctx.arc(kx, ky, 4.2, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(200,210,220,.3)'; ctx.beginPath(); ctx.arc(kx - 1, ky - 1, 1.6, 0, TAU); ctx.fill(); // knee actuator
     ctx.save(); ctx.translate(off, fy - lift * 3); ctx.scale(1 + lift * 0.18, 1 + lift * 0.18);
     ctx.fillStyle = '#23262b'; ctx.beginPath(); ctx.moveTo(-7, -5); ctx.lineTo(4, -6); ctx.lineTo(11, -7); ctx.lineTo(12, -4); ctx.lineTo(7, -1); ctx.lineTo(13, 0); ctx.lineTo(7, 1); ctx.lineTo(12, 4); ctx.lineTo(11, 7); ctx.lineTo(4, 6); ctx.lineTo(-7, 5); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = 'rgba(170,180,190,.28)'; ctx.fillRect(-5, -4.5, 9, 2);
+    ctx.strokeStyle = 'rgba(197,214,226,.25)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = 'rgba(170,180,190,.28)'; ctx.fillRect(-5, -4.5, 9, 2);
     ctx.restore();
   }
-  { const g = metalFill(-10, -12, 8, 12, '#4a5058', '#30353b', '#1a1d21'); ctx.fillStyle = g; ctx.beginPath(); ctx.rect(-10, -13, 18, 26); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1; ctx.stroke(); } // hip block
+  { const g = metalFill(-10, -12, 8, 12, '#4a5058', '#30353b', '#1a1d21'); ctx.fillStyle = g; ctx.beginPath(); ctx.rect(-10, -13, 18, 26); ctx.fill(); ctx.strokeStyle = 'rgba(197,214,226,.25)'; ctx.lineWidth = 1; ctx.stroke(); } // hip block
   ctx.restore();
   // torso (torso frame, x = forward)
   ctx.rotate(wk.torsoA);
   const ra = wk.torsoA, lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra);
   const M = (x0, y0, w, h) => metalFill(x0 + w / 2 + lx * w / 2, y0 + h / 2 + ly * h / 2, x0 + w / 2 - lx * w / 2, y0 + h / 2 - ly * h / 2, '#a8aeb6', '#5c6168', '#2a2d32');
-  ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(197,214,226,.25)'; ctx.lineWidth = 1.2;
   // left arm: autocannon (recoils along the barrel)
   { const rc = wk.recC * 5;
     ctx.fillStyle = '#16191d'; ctx.fillRect(12 - rc, -21.5, 32, 5); ctx.fillStyle = 'rgba(190,200,210,.4)'; ctx.fillRect(13 - rc, -21.4, 30, 1);
@@ -290,10 +290,10 @@ function drawWalker(wk) {
   // hull: angular khaki armour with a lit edge, side plates and seams
   ctx.beginPath(); ctx.moveTo(24, -10); ctx.lineTo(28, 0); ctx.lineTo(24, 10); ctx.lineTo(8, 16); ctx.lineTo(-12, 15); ctx.lineTo(-19, 8); ctx.lineTo(-19, -8); ctx.lineTo(-12, -15); ctx.lineTo(8, -16); ctx.closePath();
   { const g = ctx.createLinearGradient(lx * 22, ly * 18, -lx * 22, -ly * 18); g.addColorStop(0, dark ? '#5a5648' : '#b4ae8c'); g.addColorStop(0.45, dark ? '#46433a' : '#8f8a6e'); g.addColorStop(1, dark ? '#2a2822' : '#5a5644'); ctx.fillStyle = g; }
-  ctx.fill(); soldierLit(4, 0, 24, 16, lx, ly, 0.45); ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fill(); soldierLit(4, 0, 24, 16, lx, ly, 0.45); ctx.strokeStyle = 'rgba(197,214,226,.25)'; ctx.lineWidth = 1.4; ctx.stroke();
   if (flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + 0.45 * flash + ')'; ctx.fill(); }
   if (wk.doom > 0 && Math.sin(t * 30) > 0) { ctx.fillStyle = 'rgba(255,60,30,.35)'; ctx.fill(); }
-  ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-6, -15); ctx.lineTo(-8, 15); ctx.moveTo(8, -16); ctx.lineTo(6, -9); ctx.moveTo(8, 16); ctx.lineTo(6, 9); ctx.stroke(); // panel seams
+  ctx.strokeStyle = 'rgba(197,214,226,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-6, -15); ctx.lineTo(-8, 15); ctx.moveTo(8, -16); ctx.lineTo(6, -9); ctx.moveTo(8, 16); ctx.lineTo(6, 9); ctx.stroke(); // panel seams
   ctx.strokeStyle = 'rgba(255,250,230,.22)'; ctx.beginPath(); ctx.moveTo(-12, -14.5); ctx.lineTo(8, -15.5); ctx.lineTo(24, -9.5); ctx.stroke(); // lit top edge
   // back: twin exhaust vents, antenna whip, Liberty chevrons
   ctx.fillStyle = '#1a1d21'; ctx.fillRect(-20, -7, 4, 5); ctx.fillRect(-20, 2, 4, 5); ctx.fillStyle = dark ? '#3a2010' : 'rgba(255,140,60,' + (0.35 + 0.25 * Math.sin(t * 6)) + ')'; ctx.fillRect(-20.5, -6, 1.5, 3); ctx.fillRect(-20.5, 3, 1.5, 3);
@@ -301,7 +301,7 @@ function drawWalker(wk) {
   ctx.fillStyle = '#f2c230'; for (let k = 0; k < 3; k++) { const o = -12 + k * 3.2; ctx.beginPath(); ctx.moveTo(o + 2.6, 0); ctx.lineTo(o - 1, -4 + k * 0.6); ctx.lineTo(o + 0.2, 0); ctx.lineTo(o - 1, 4 - k * 0.6); ctx.closePath(); ctx.fill(); }
   // cockpit canopy: dark glass, a glowing visor strip when someone is inside
   ctx.beginPath(); ctx.moveTo(21, -7); ctx.lineTo(25, 0); ctx.lineTo(21, 7); ctx.lineTo(11, 8); ctx.lineTo(8, 0); ctx.lineTo(11, -8); ctx.closePath();
-  { const g = ctx.createLinearGradient(8 + lx * 6, ly * 6, 24 - lx * 6, -ly * 6); g.addColorStop(0, '#2f6a78'); g.addColorStop(1, '#0f2228'); ctx.fillStyle = g; } ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
+  { const g = ctx.createLinearGradient(8 + lx * 6, ly * 6, 24 - lx * 6, -ly * 6); g.addColorStop(0, '#2f6a78'); g.addColorStop(1, '#0f2228'); ctx.fillStyle = g; } ctx.fill(); ctx.strokeStyle = 'rgba(197,214,226,.25)'; ctx.lineWidth = 1.2; ctx.stroke();
   ctx.fillStyle = wk.pilot ? '#8ff4ff' : dark ? '#1a2a2e' : 'rgba(120,200,220,' + (0.25 + 0.2 * Math.sin(t * 2)) + ')'; ctx.fillRect(18, -5, 2.4, 10);
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(12, -6); ctx.lineTo(17, -6); ctx.lineTo(13, -2); ctx.closePath(); ctx.fill(); // glint
   ctx.fillStyle = (Math.sin(t * 3) > 0.5) ? (wk.pilot ? '#7dff5a' : '#ffd23c') : '#2a3a1a'; ctx.fillRect(-4, -12, 2, 2); // status blink

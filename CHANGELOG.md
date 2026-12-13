@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-13
+- Darker basalt and slate worlds, recessed glowing fractures, weathered faction armour and a more compact glass HUD.
 - Smoother movement near map edges and fewer hitches when the game adjusts graphics during a mission.
 
 ## 2026-12-12
