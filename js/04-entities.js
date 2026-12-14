@@ -602,6 +602,8 @@ function spawnAlien(type, x, y, aggro, force) {
     if (type === 'hunter' && L >= 5 && Math.random() < Math.min(0.3, (L - 4) * 0.04)) { a.stalk = true; a.reveal = 0; }
     else if (type === 'skitter' && L >= 4 && Math.random() < Math.min(0.18, (L - 3) * 0.03)) { a.shield = true; a.hp = a.max = hp * 2.5; a.front = 4; }
   }
+  // An explicit pursuit spawn starts with the location supplied by the alert.
+  if (aggro && G.player) { a.lastX = G.player.x; a.lastY = G.player.y; }
   if (d.fly) { a.h = 0; a.orbR = rand(150, 210); a.stT = rand(1.5, 3); }
   if (d.under) { a.under = true; a.stT = 1.5; }
   if (d.mach) machInit(a, was);
@@ -666,6 +668,7 @@ function requestHelp(caller) {
 function spotted(a) {
   const alert = b => {
     b.aggro = b.spotted = true;
+    b.lastX = G.player.x; b.lastY = G.player.y; b.losT = 0;
     b.alertT = 0.8;
     b.unseen = b.sus = 0;
     b.rally = null;
@@ -867,6 +870,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   return kind;
 }
 function updateAliens(dt) {
+  navBegin();
   const p = G.player, A = G.aliens;
   const pAlive = !p.dead && p.dropT <= 0;
   let nearN2 = 0, aggroN = 0;
@@ -887,15 +891,20 @@ function updateAliens(dt) {
       if (Math.random() < dt * 18) part(a.x + rand(-a.r, a.r) * 0.6, a.y + rand(-a.r, a.r) * 0.6, rand(-10, 10), rand(-50, -20), rand(0.25, 0.5), rand(3, 6), Math.random() < 0.5 ? '#ff8a2a' : '#ffd25a', 0.92);
       if (a.hp <= 0) continue;
     }
+    const ground = !a.d.fly && !a.d.under && !a.d.coda;
+    const oldX = a.x, oldY = a.y;
     if (a.stun > 0) { // stunned: drift to a stop, no attacks
       a.stun -= dt; a.vx *= 0.85; a.vy *= 0.85; a.x += a.vx * dt; a.y += a.vy * dt; if (a.d.fly || a.under) { a.h = Math.max(6, (a.h || 0) - dt * 60); } else pushOut(a, a.r);
+      if (ground) navCheckContact(a, oldX, oldY);
       if (Math.random() < dt * 6) part(a.x + rand(-a.r, a.r), a.y + rand(-a.r, a.r), 0, -20, 0.3, 2, '#9fe8ff', 0.9);
       continue;
     }
     a.atkT -= dt; a.leg += dt; a.gait = (a.gait || 0) + dt * (0.4 + Math.hypot(a.vx, a.vy) / (a.r * 0.9));
     const away = (p.dead || p.dropT > 0) && p.deadX != null; // while you're down, hunting bugs gather where you fell (not on the steerable pod)
     let tx = away ? p.deadX : p.x, ty = away ? p.deadY : p.y;
-    const dx = tx - a.x, dy = ty - a.y, dist = Math.hypot(dx, dy) || 1;
+    let dx = tx - a.x, dy = ty - a.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const committed = a.state || a.bite > 0 || a.lunge > 0;
     let wantX = 0, wantY = 0, spd = a.d.speed * G.diff.speed;
     a.losT = (a.losT || 0) - dt; a.alertT = Math.max(0, (a.alertT || 0) - dt);
     if (!a.aggro && pAlive && !G.tut) { // suspicion builds while a bug can see you; it turns on you when it fills
@@ -908,13 +917,32 @@ function updateAliens(dt) {
       if (noise > 0 && dist < noise) { a.sus = Math.max(a.sus || 0, dist < noise * 0.55 ? 1 : 0.7); if (!a.patrol) { a.wx = p.x; a.wy = p.y; a.wanderT = 5; } } // gunfire: close bugs turn on you, others come to look
       if (a.sus >= 1) spotted(a);
     }
-    if (a.aggro && a.spotted && pAlive) { // bugs that only spotted you lose you if you break line of sight for long enough
-      if (a.losT <= 0) { a.losT = 0.3; a.los = dist < 900 && lineOfSight(a.x, a.y, p.x, p.y); }
+    // Only refresh a pursuit on a sight check or audible shot. Never copy the
+    // player's live position between checks while searching behind cover.
+    if (a.aggro && pAlive && (ground || a.spotted)) {
+      if (a.losT <= 0) {
+        a.losT = 0.3; a.los = dist < 900 && lineOfSight(a.x, a.y, p.x, p.y);
+        if (a.los) { a.lastX = tx; a.lastY = ty; }
+      }
+      if (dist < noise) { a.lastX = tx; a.lastY = ty; }
+      if (a.lastX == null) { a.lastX = a.wx; a.lastY = a.wy; }
+    }
+    if (a.aggro && a.spotted && pAlive) {
       a.unseen = a.los ? 0 : (a.unseen || 0) + dt;
-      if (a.unseen > 6 && dist > 320 && !a.calling) { stealthLost(); a.aggro = false; a.spotted = false; a.sus = 0.3; a.wx = p.x; a.wy = p.y; a.wanderT = 6; } // goes to look where it last saw you
+      if (a.unseen > 6 && dist > 320 && !a.calling) { stealthLost(); a.aggro = false; a.spotted = false; a.sus = 0.3; a.wx = a.lastX; a.wy = a.lastY; a.wanderT = 6; } // goes to look where it last saw you
     }
     if (a.aggro && dist > 1600) a.aggro = false; // a death doesn't make the swarm forget you: it waits where you fell and meets the reinforcement pod
     if (a.aggro) aggroN++;
+    else a.lastX = a.lastY = null;
+    const searching = ground && a.aggro && pAlive && !a.los && !G.tut;
+    if (searching) {
+      tx = a.lastX; ty = a.lastY; dx = tx - a.x; dy = ty - a.y;
+      // Wind-ups use a direction scaled to the real contact distance.
+      if (committed) {
+        const scale = dist / (Math.hypot(dx, dy) || 1);
+        dx *= scale; dy *= scale;
+      }
+    }
     if (pAlive) stealthTally(a, dist);
     if (dist < 400) nearN2++;
     if (a.calling > 0) { // calling for help: stands still in an orange spore plume
@@ -930,8 +958,13 @@ function updateAliens(dt) {
       const rx = a.rally.x - a.x, ry = a.rally.y - a.y, r = Math.hypot(rx, ry);
       if (r < 60) a.rally = null;
       else { wantX = rx / r; wantY = ry / r; }
+    } else if (searching && !committed && !a.prey && !a.lure) {
+      const range = Math.hypot(dx, dy);
+      if (range > 12) { wantX = dx / range; wantY = dy / range; }
+      a.stT -= dt;
+      if (tdHeavy(a)) heavyTurn(a, dx, dy, dt, HEAVY_TURN);
     } else if (a.d.mach && (a.aggro || a.d.fly)) { // Tithe machines: their own AI (04f-machines), writes FLY
-      updateMachine(a, dt, p, dx, dy, dist, pAlive);
+      updateMachine(a, dt, p, dx, dy, dist, pAlive, searching);
       wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
     } else if (a.d.coda && a.aggro) { // the Coda: their own AI (04h-coda), writes FLY
       updateCoda(a, dt, p, dx, dy, dist, pAlive);
@@ -974,7 +1007,7 @@ function updateAliens(dt) {
       a.stT -= dt;
       if (a.state === 0) {
         wantX = dx / dist; wantY = dy / dist;
-        const s2 = Math.sin(a.leg * 4) * 0.4 * a.side; wantX += -dy / dist * s2; wantY += dx / dist * s2;
+        const s2 = (dist > 200 ? 0.48 : Math.sin(a.leg * 4) * 0.4) * a.side; wantX += -dy / dist * s2; wantY += dx / dist * s2;
         if (dist < 190 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.4; a.chx = dx / dist; a.chy = dy / dist; AU.play('growl', 0, a.x, a.y); }
         if (dist < a.r + p.r + 5 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.7, a); }
       } else if (a.state === 1) { spd = 0; a.chx = dx / dist; a.chy = dy / dist; if (a.stT <= 0) { a.state = 2; a.stT = 0.35; a.hitDone = false; } } // crouch
@@ -1045,6 +1078,18 @@ function updateAliens(dt) {
         if (a.stT <= 0) { a.state = 0; a.stT = 2.2; a.stun = 1.1; } // winded after a charge
       }
     }
+    if (ground && !G.tut && !committed && !a.state && !(a.bite > 0) && spd > 0 && (wantX || wantY)) {
+      const goal = a.lure || a.prey || (!a.aggro && a.rally);
+      const gx = goal ? goal.x : a.aggro ? tx : a.wx, gy = goal ? goal.y : a.aggro ? ty : a.wy;
+      // Preserve strafing and retreats when a ranged unit has a clear shot.
+      if (d2(a.x, a.y, gx, gy) > 36 ** 2 && (gx - a.x) * wantX + (gy - a.y) * wantY > 1) {
+        const q = navWaypoint(a, gx, gy, dt, spd);
+        if (q) {
+          const len = Math.hypot(q.x - a.x, q.y - a.y) || 1;
+          wantX = (q.x - a.x) / len; wantY = (q.y - a.y) / len;
+        }
+      }
+    }
     if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
     if (a.stag > 0) { a.stag -= dt; spd *= 0.12; } // staggered by a heavy hit (hitReact)
     const k = 1 - Math.exp(-dt * (a.d.fly ? (a.state === 2 ? 40 : 4) : a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
@@ -1056,10 +1101,20 @@ function updateAliens(dt) {
       const b = A[j]; if (b.hp <= 0 || !a.d.fly !== !b.d.fly || a.under || b.under) continue; // flyers only shove flyers, tunnellers nobody
       const sx = a.x - b.x, sy = a.y - b.y, rr = a.r + b.r;
       const dd = sx * sx + sy * sy;
-      if (dd < rr * rr && dd > 0.01) {
+      if (ground && dd <= 0.01) {
+        a.y += i < j ? -1 : 1;
+      } else if (ground && !committed && dd >= rr * rr && dd < (rr + 7) ** 2) {
+        const spread = (rr + 7 - Math.sqrt(dd)) * .035 / rr;
+        a.x += sx * spread; a.y += sy * spread;
+      } else if (dd < rr * rr && dd > 0.01) {
         const dl = Math.sqrt(dd), push = (rr - dl) * 0.5 * (b.r / rr) * 2;
         a.x += (sx / dl) * push * 0.5; a.y += (sy / dl) * push * 0.5;
       }
+    }
+    // Limit the combined crowd shove so a dense spawn cannot jump a thin wall.
+    if (ground && d2(a.x, a.y, oldX, oldY) > 8 ** 2) {
+      const ratio = 8 / Math.hypot(a.x - oldX, a.y - oldY);
+      a.x = lerp(oldX, a.x, ratio); a.y = lerp(oldY, a.y, ratio);
     }
     a.x += a.vx * dt; a.y += a.vy * dt;
     const bx = a.x, by = a.y;
@@ -1075,6 +1130,7 @@ function updateAliens(dt) {
       if (dd < rr * rr) { const dl = Math.sqrt(dd) || 1; a.x = sh.x + sx / dl * rr; a.y = sh.y + sy / dl * rr; }
     }
     empPush(a); // walls and emplacements are solid; hunting bugs attack them (05c)
+    if (ground) navCheckContact(a, oldX, oldY);
     const sp = a.vx * a.vx + a.vy * a.vy;
     if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
     else if (a.aggro && a.d.mach) machFace(a, dt, dx, dy);

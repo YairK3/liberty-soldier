@@ -115,7 +115,7 @@ function fabDown(n) {
 
 /* ---------- AI ---------- */
 /* called from updateAliens for aggressive machines (and every Lien). Writes FLY = { x, y, s } (direction and speed), like the flyer. */
-function updateMachine(a, dt, p, dx, dy, dist, pAlive) {
+function updateMachine(a, dt, p, dx, dy, dist, pAlive, searching) {
   const t = a.type; let spd = a.d.speed * G.diff.speed, wx = 0, wy = 0;
   a.stT -= dt; a.fireT = Math.max(0, a.fireT - dt);
   a.mlosT -= dt; if (a.mlosT <= 0) { a.mlosT = 0.3; a.mlos = pAlive && dist < 820 && lineOfSight(a.x, a.y, p.x, p.y); }
@@ -127,10 +127,10 @@ function updateMachine(a, dt, p, dx, dy, dist, pAlive) {
     if (a.state === 0) {
       keepAt(a.d.keep);
       if (a.atkT <= 0 && pAlive && a.mlos && dist < 620 && !G.tut) { a.state = 1; a.stT = 0.45; a.aimX = p.x; a.aimY = p.y; }
-    } else if (a.state === 1) { spd *= 0.15; wx = ux; wy = uy; a.aimX = p.x; a.aimY = p.y; if (a.stT <= 0) { a.state = 3; a.burstN = 3; a.stT = 0; } }
+    } else if (a.state === 1) { spd *= 0.15; wx = ux; wy = uy; if (!searching) { a.aimX = p.x; a.aimY = p.y; } if (a.stT <= 0) { a.state = 3; a.burstN = 3; a.stT = 0; } }
     else { // firing
       spd = 0;
-      if (a.stT <= 0 && a.burstN > 0) { a.stT = 0.12; a.burstN--; machBolt(a, a.r * 1.5, a.r * 0.3, 560, a.d.dmg, 0.07, BOLT_COL); AU.play('bolt', 0, a.x, a.y); }
+      if (a.stT <= 0 && a.burstN > 0) { a.stT = 0.12; a.burstN--; machBolt(a, a.r * 1.5, a.r * 0.3, 560, a.d.dmg, 0.07, BOLT_COL, searching ? dx : undefined, searching ? dy : undefined); AU.play('bolt', 0, a.x, a.y); }
       if (a.burstN <= 0 && a.stT <= 0) { a.state = 0; a.atkT = a.d.atk * rand(0.8, 1.25); }
     }
     if (dist < a.r + p.r + 4 && a.atkT <= 0 && pAlive) { a.atkT = 1.2; bugHit(a.d.dmg, a); } // rifle butt
@@ -168,7 +168,7 @@ function updateMachine(a, dt, p, dx, dy, dist, pAlive) {
       if (a.atkT <= 0 && pAlive && dist < 760 && !G.tut) { a.state = 1; a.stT = 1.1; a.tx = p.x + p.vx * 0.5; a.ty = p.y + p.vy * 0.5; a.beepT = 0; }
     } else {
       spd = 0;
-      if (a.stT > 0.35) { a.tx += (p.x - a.tx) * Math.min(1, dt * 2); a.ty += (p.y - a.ty) * Math.min(1, dt * 2); } // the mark drifts after you, then locks
+      if (!searching && a.stT > 0.35) { a.tx += (p.x - a.tx) * Math.min(1, dt * 2); a.ty += (p.y - a.ty) * Math.min(1, dt * 2); } // the mark drifts after you, then locks
       a.beepT -= dt; if (a.beepT <= 0) { a.beepT = 0.25; AU.play('lockon', 0, a.tx, a.ty); }
       if (a.stT <= 0) {
         a.state = 0; a.atkT = a.d.atk * rand(0.85, 1.15); a.fireT = 0.3;

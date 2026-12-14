@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-14
+- Bugs and Tithe squads spread out around cover and search your last known position when you break sight.
 - Calling the Heron brings three large waves to the extraction pad, even if you cleared every nest and patrol.
 - Sneak past larger patrols to avoid reinforcements. Stop a signalling guard or patrol member within three seconds to cancel the call. Random breaches no longer follow you.
 

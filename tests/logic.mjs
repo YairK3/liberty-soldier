@@ -1323,6 +1323,87 @@ try {
     check(r.unmute, 'a released code key is un-muted even while piloting a vehicle');
     check(r.tithe && r.own && r.bolt, 'Tithe and enemy fire deaths are not counted as friendly fire');
   }
+  console.log('Ground navigation');
+  {
+    const results = await page.evaluate(() => {
+      const random = Math.random, faction = window.__faction;
+      const results = {};
+      try {
+        for (const kind of ['rocks', 'wall', 'wreck', 'gap', 'open', 'vehicle', 'fire']) {
+          Math.random = mulberry32(4701);
+          window.__faction = kind === 'wall' ? MACH_ID : 'bugs';
+          startMission(3); G.diff = { speed: 1, ...DIFFS[1] }; G.tut = G.intro = null; G.aliens.length = 0;
+          const w = G.world, p = G.player;
+          Object.assign(p, { x: 2400, y: 1000, dropT: 0 });
+          w.props = []; w.pois = []; w.evac = w.heart = null;
+          const rocks = [];
+          if (kind === 'rocks') for (const y of [935, 1000, 1065]) rocks.push({ x: 1200, y, r: 51 });
+          if (kind === 'gap') for (const y of [920, 1060]) rocks.push({ x: 1200, y, r: 54 });
+          w.grid.fill(rocks);
+          if (kind === 'wreck') w.pois.push({ k: 'wreck', x: 1200, y: 1000 });
+          if (kind === 'vehicle') G.rovers.push({ x: 1200, y: 1000, a: 0, deploy: 0 });
+          if (kind === 'fire') G.fires.push({ x: 1200, y: 1000, r: 50, life: 8 });
+          const wall = ['wall', 'open'].includes(kind) && spawnEmplace('barrier', 1200, 1000);
+          for (let i = 0; i < 8; i++) {
+            const a = spawnAlien(kind === 'wall' ? 'shear' : 'skitter', 1050 - 26 * i, 1000, false, true);
+            a.emerge = 0; a.rally = { x: 1400, y: 1000 }; a.wanderT = 20; a.wx = 1400;
+          }
+          // Simulate a completed bite. Its countdown can end just below zero.
+          if (kind === 'rocks') for (const a of G.aliens) a.bite = -0.01;
+          let clips = 0, through = 0, searches = 0;
+          for (let tick = 0; tick < 420; tick++) {
+            if (kind === 'open' && tick === 70) EMP.list.length = 0;
+            if (kind === 'vehicle' && tick < 100) G.rovers[0].y += 0.25;
+            buildAlienGrid(); updateAliens(STEP);
+            searches = Math.max(searches, 2 - NAV.budget);
+            for (const a of G.aliens) {
+              if (rocks.some(r => Math.hypot(a.x - r.x, a.y - r.y) < r.r * .95 + a.r - .01)) clips++;
+              if (EMP.list.length && empDist2(wall, a.x, a.y) < (a.r + wall.d.th - .01) ** 2) clips++;
+              if (kind === 'wreck' && Math.hypot(a.x - 1200, a.y - 1000) < 26 + a.r - .01) clips++;
+              if (kind === 'vehicle' && Math.hypot(a.x - 1200, a.y - G.rovers[0].y) < 32) clips++;
+              if (kind === 'fire' && Math.hypot(a.x - 1200, a.y - 1000) < 50) clips++;
+              if (kind === 'gap' && Math.abs(a.x - 1200) < 2 && Math.abs(a.y - 990) < 10) through++;
+              if (kind === 'open' && tick > 70 && Math.abs(a.x - 1200) < 2 && Math.abs(a.y - 1000) < 65) through++;
+            }
+            if (kind === 'wreck') solidRing(1200, 1000, 26);
+          }
+          results[kind] = { reached: G.aliens.filter(a => !a.rally).length, clips, through, searches };
+        }
+      } finally { Math.random = random; window.__faction = faction; }
+      return results;
+    });
+    for (const [kind, r] of Object.entries(results))
+      check(r.reached === 8 && !r.clips && r.searches <= 2 && (!['gap', 'open'].includes(kind) || r.through), kind + ' ' + JSON.stringify(r));
+  }
+  {
+    const pursuit = await page.evaluate(() => {
+      const random = Math.random, faction = window.__faction;
+      try {
+        Math.random = mulberry32(4702);
+        window.__faction = MACH_ID;
+        startMission(4); G.diff = { speed: 1, ...DIFFS[1] }; G.tut = null; G.aliens.length = 0;
+        const p = G.player, w = G.world;
+        w.grid.fill([]); w.props = []; w.pois = []; w.evac = w.heart = null;
+        Object.assign(p, { x: 1400, y: 1000, dropT: 0 });
+        const a = spawnAlien('bailiff', 1000, 1000, true, true);
+        a.emerge = a.atkT = 0;
+        const tick = () => { buildAlienGrid(); updateAliens(STEP); };
+        tick();
+        const warned = a.state === 1;
+        G.smokes.push({ x: 1400, y: 1000, r: 240, life: 10 });
+        a.losT = 0; p.y += 150;
+        for (let i = 0; i < 20; i++) tick();
+        const locked = a.state === 1 && a.aimY === 1000 && a.lastY === 1000;
+        for (let i = 0; i < 80; i++) tick();
+        const searched = a.x > 1040 && Math.abs(a.y - 1000) < 10;
+        G.smokes.length = 0;
+        for (let i = 0; i < 22; i++) tick();
+        return { warned, locked, searched, reacquired: a.lastY === 1150 };
+      } finally { Math.random = random; window.__faction = faction; }
+    });
+    check(Object.values(pursuit).every(Boolean), 'Tithe warning, last seen position and reacquisition ' + JSON.stringify(pursuit));
+  }
+
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
   console.log('  FAIL crashed: ' + (e && e.stack || e));
