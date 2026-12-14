@@ -527,6 +527,34 @@ try {
     check(r.cooldown && r.limit && r.reset, 'shared cooldown and mission limit apply and reset on deployment');
   }
 
+  console.log('Extraction on a cleared map');
+  {
+    const r = await page.evaluate(() => {
+      SAVE.difficulty = 1;
+      startMission(1);
+      G.state = 'play'; G.player.dropT = 0; G.intro = null;
+      __g.win();
+      G.aliens.length = 0;
+      const pad = G.world.extract, size = G.diff.extractWave;
+      __g.tp(pad.x, pad.y);
+      G.cam.x = pad.x; G.cam.y = pad.y;
+      updateZoom(1); draw(STEP);
+      const counts = [G.aliens.length];
+      startExtraction();
+      counts.push(G.aliens.length);
+      const offscreen = G.aliens.every(a => !inView(a.x, a.y, a.r) && a.rally.x === pad.x && a.rally.y === pad.y);
+      for (const seconds of [35, 10, 0]) {
+        G.extractT = seconds + STEP / 2;
+        updateMission(STEP);
+        updateMission(STEP);
+        counts.push(G.aliens.length);
+      }
+      return { counts, size, offscreen, landed: G.shuttle.state === 'wait', quiet: !G.calls.used && !G.breachEv.length };
+    });
+    check(r.counts.join() === [0, r.size, 2 * r.size, 3 * r.size, 3 * r.size].join(), 'three fresh extraction waves, once each (' + r.counts + ')');
+    check(r.offscreen && r.landed && r.quiet, 'squads approach the pad from offscreen without a breach and stop spawning on landing');
+  }
+
   console.log('Spawn room, extraction, aggro and targeting');
   {
     const r = await page.evaluate(() => {
