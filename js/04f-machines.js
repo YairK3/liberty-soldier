@@ -5,8 +5,8 @@
    same nest object, its holes are vents), breaches become Collector drops, and bug spawns are swapped by machSwap() in spawnAlien. */
 const MACH_ID = 'tithe';
 const FACTIONS = {
-  bugs: { name: 'The Brood', short: 'BROOD', col: '#ff9a3a', tip: 'Bugs. Swarms, armoured heavies and hive nests.' },
-  tithe: { name: 'The Tithe', short: 'TITHE', col: '#ff5a48', tip: 'War machines. Riflemen that keep their distance, blade runners, armoured Assessors (weak rear core), Levy rocket carriers and Lien drones. Fabricators replace nests.' },
+  bugs: { name: 'The Brood', short: 'BROOD', col: '#ff9a3a', tip: 'Swarms and armoured heavies. Break contact with smoke. Seal holes to slow the Brood.' },
+  tithe: { name: 'The Tithe', short: 'TITHE', col: '#ff5a48', tip: 'Bailiffs stand off and fire in sequence. Cross their aim lines or break sight. Flank armoured Assessors. Destroy vents on fabricators.' },
 };
 /* which enemy holds a mission: 1-2 always bugs, then a seeded ~35% are machines and, from mission 4, ~32% of the rest are the Coda.
    window.__faction ('bugs' / 'tithe' / 'coda') overrides it. */
@@ -39,8 +39,8 @@ Object.assign(BARKS, { killsM: ['Scrap!', 'Account closed!', 'Paid in full!', 'N
 
 /* unit mix on machine maps (normalised weights, like alienType) */
 function machType() {
-  const L = G.level;
-  const w = [['bailiff', 40], ['shear', Math.max(22, 34 - L)], ['assessor', Math.min(10, 2 + L * 0.8)], ['levy', L >= 3 ? Math.min(9, 2 + L * 0.7) : 0], ['lien', L >= 3 ? Math.min(10, 3 + (L - 3) * 0.7) : 0]];
+  const L = lvlScale(G.level), heavy = G.diff.heavy || 1;
+  const w = [['bailiff', 40], ['shear', Math.max(22, 34 - L)], ['assessor', heavy * Math.min(10, 2 + L * 0.8)], ['levy', L >= 3 ? heavy * Math.min(9, 2 + L * 0.7) : 0], ['lien', L >= 3 ? Math.min(10, 3 + (L - 3) * 0.7) : 0]];
   let tot = 0; for (const e of w) tot += e[1];
   let r = Math.random() * tot;
   for (const e of w) { r -= e[1]; if (r < 0) return e[0]; }
@@ -125,8 +125,14 @@ function updateMachine(a, dt, p, dx, dy, dist, pAlive, searching) {
   };
   if (t === 'bailiff') { // rifleman: keeps distance, aims (red laser) then fires a 3-bolt burst
     if (a.state === 0) {
-      keepAt(a.d.keep);
-      if (a.atkT <= 0 && pAlive && a.mlos && dist < 620 && !G.tut) { a.state = 1; a.stT = 0.45; a.aimX = p.x; a.aimY = p.y; }
+      // A patrol forms two staggered ranks, with one shared firing cadence.
+      // The window gates the next wind-up only. Smoke still breaks tracking.
+      const squad = a.patrol;
+      keepAt(a.d.keep + (squad && a.offX > 0 ? 55 : 0));
+      if (a.atkT <= 0 && pAlive && a.mlos && dist < 620 && !G.tut && (!squad || !(squad.volleyAt > G.time))) {
+        a.state = 1; a.stT = 0.45; a.aimX = p.x; a.aimY = p.y;
+        if (squad) squad.volleyAt = G.time + 0.38;
+      }
     } else if (a.state === 1) { spd *= 0.15; wx = ux; wy = uy; if (!searching) { a.aimX = p.x; a.aimY = p.y; } if (a.stT <= 0) { a.state = 3; a.burstN = 3; a.stT = 0; } }
     else { // firing
       spd = 0;
@@ -281,9 +287,10 @@ function shipDown(d) {
 }
 function shipCrash(d) {
   const s = dropShip(d); // h is 0 now: x, y is the crash site
-  G.boomSnd = 'bigboom'; explode(s.x, s.y, 120, 420, true, false, 0.8); G.boomSnd = null;
+  G.blastSrc = 'a Tithe dropship crash'; G.boomSnd = 'bigboom';
+  explode(s.x, s.y, 120, 420, true, false, 0.8); G.boomSnd = G.blastSrc = null;
   blastFx(s.x, s.y, 140); G.shake = Math.max(G.shake, 14);
-  G.fires.push({ x: s.x, y: s.y, r: 95, life: 8, max: 8 });
+  G.fires.push({ src: 'Tithe wreck fire', x: s.x, y: s.y, r: 95, life: 8, max: 8 });
   for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, sp = rand(90, 300); const q = part(s.x, s.y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.2, 2.2), rand(2, 4), i % 3 ? '#4a4f55' : '#ff7a3a', 0.97); q.kind = 1; q.h = 6; q.vh = rand(260, 560); }
   for (let i = 0; i < 8; i++) { const q = part(s.x, s.y, rand(-40, 40), rand(-40, 40), rand(2, 3.5), 18, 'rgba(40,40,40,.5)', 0.96, 24); q.kind = 3; }
   decal(s.x, s.y, 80, '', 4);
@@ -634,7 +641,7 @@ function machLights(L, E, vis) {
 /* briefing / HUD words */
 const nestWord = (w, n) => w && w.faction === MACH_ID ? (n === 1 ? 'Fabricator' : 'Fabricators') : w && w.faction === 'coda' ? (n === 1 ? 'Spire' : 'Spires') : (n === 1 ? 'Nest' : 'Nests');
 const nestTag = () => G.world && G.world.faction === MACH_ID ? 'FAB' : G.world && G.world.faction === 'coda' ? 'SPIRE' : 'NEST';
-function enemyChip(w) { const f = facInfo(w && w.faction); return '<span class="chip fac" style="--hz:' + f.col + '" data-tip="' + f.tip + '">◆ ENEMY: ' + f.name.toUpperCase() + '</span>'; }
+function enemyChip(w) { const f = facInfo(w && w.faction); return '<span class="chip fac" style="--hz:' + f.col + '" data-tip="' + f.tip + ' Sneak and tag a patrol (' + controlLabel('KeyZ') + ') to track its heading.">◆ ENEMY: ' + f.name.toUpperCase() + '</span>'; }
 /* a Tithe bolt: a hot red slug with a short streak (09-render bullet pass) */
 function drawBolt(b) {
   const big = b.color === HBOLT_COL, go = ctx.globalCompositeOperation, l = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / l, uy = b.vy / l, L = big ? 26 : 20;

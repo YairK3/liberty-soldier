@@ -1836,7 +1836,7 @@ function drawTerminal(t) {
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.font = 'bold 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(t.label, x - 10, y + 37);
   ctx.fillStyle = '#e8ecf1'; ctx.fillText(t.label, x - 11, y + 36);
   if (t.done) drawBeam(x + 12, y - 10, '120,255,170', 0.35); // data beam
-  else if (t.inside && !t.unlocked && !G.termPanel) { ctx.fillStyle = '#ffd23c'; ctx.font = 'bold 14px "Barlow Condensed", sans-serif'; ctx.fillText('[E] ACTIVATE UPLINK', x, y - P - 12); }
+  else if (t.inside && !t.unlocked && !G.termPanel) { ctx.fillStyle = '#ffd23c'; ctx.font = 'bold 14px "Barlow Condensed", sans-serif'; ctx.fillText(usePrompt() + ' ACTIVATE UPLINK', x, y - P - 12); }
 }
 /* extraction: hexagonal landing pad with hazard edges, 4 floodlights and a terminal at the edge */
 function drawExtractPad(e, on) {
@@ -1999,7 +1999,7 @@ function drawSamples(w, vis) {
     if (!c.open) { ctx.fillStyle = Math.sin(G.t * 4 + c.x) > 0 ? '#9dff6a' : '#2e4a1e'; ctx.fillRect(7, -7, 4, 3); }
     ctx.restore();
     if (!c.open) glint(c.x - 10, c.y - 8, 2.4, 0.4 + 0.4 * Math.sin(G.t * 1.5 + c.y));
-    if (!c.open && d2(p.x, p.y, c.x, c.y) < 90 * 90) { ctx.fillStyle = '#e0c84a'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(d2(p.x, p.y, c.x, c.y) < 40 * 40 ? '[E] OPEN CACHE' : 'SUPPLY CACHE', c.x, c.y - 18); }
+    // The cache preview is drawn in screen space after the lighting pass.
   }
   const bb = w.blackbox;
   if (bb && !bb.delivered && !bb.carried && vis(bb.x, bb.y, 20)) {

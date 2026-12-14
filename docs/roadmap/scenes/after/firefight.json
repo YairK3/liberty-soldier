@@ -1,0 +1,19 @@
+{
+  "scene": "firefight",
+  "ms": 22.96,
+  "fps": 43.6,
+  "slowest30": 36,
+  "p95": 33.4,
+  "over50": 2,
+  "work": 5.22,
+  "calls": 280,
+  "sprites": 138,
+  "bugs": 15,
+  "height": 576,
+  "lighting": true,
+  "painted": true,
+  "raster": {},
+  "canvases": 469,
+  "sceneryMiB": 45.9,
+  "MiB": 73.2
+}

@@ -4,6 +4,7 @@
 //   npm i --no-save playwright && npx playwright install chromium   (once)
 //   node tests/logic.mjs
 import { createServer } from 'node:http';
+import { missionPaths } from './mission-paths.mjs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -73,6 +74,12 @@ try {
       return bad;
     });
     check(r.length === 0, 'every map is deterministic, has free start and extraction, nests inside the map' + (r.length ? ' ' + JSON.stringify(r.slice(0, 5)) : ''));
+  }
+
+  {
+    const r = await page.evaluate(missionPaths, {to: 40});
+    check(!r.bad.length && Object.keys(r.types).length === 6,
+      'all six objective types, terminals, pickup radii and ramps reachable · ' + r.checks + ' routes ' + JSON.stringify(r.bad.slice(0,5)));
   }
 
   console.log('Bug mix and armour');
@@ -1207,7 +1214,7 @@ try {
       // briefing panel
       G.state = 'menu'; showStart(); setBriefTab('loadout');
       const box = document.getElementById('attPanel');
-      o.panel = !!box && box.querySelectorAll('.att-b').length === 4 + Object.keys(ATTACH).length && box.querySelectorAll('.att-stats div').length === 6;
+      o.panel = !!box && box.querySelectorAll('.att-b').length === 4 + Object.keys(ATTACH).length && box.querySelectorAll('.att-stats div').length === 8;
       box.querySelector('[data-att="quick"]').click(); o.click = SAVE.wpn.rifle.a.mag === 'quick';
       box.querySelector('[data-slot="mag"][data-att="none"]').click(); o.clear = !SAVE.wpn.rifle.a.mag;
       box.querySelector('[data-att="hider"]').click(); o.lockClick = SAVE.wpn.rifle.a.muzzle === 'hider'; // level 4: hider (lv 5) stays as saved but is not fitted

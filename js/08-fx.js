@@ -298,7 +298,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   // stratagem effects
   for (const g of G.gas) { const f = Math.min(1, g.life / 1.5); L(g.x, g.y, g.r * 1.5, '130,220,90', 0.16 * f); E(g.x, g.y, g.r * 0.9, '140,230,90', 0.18 * f); } // toxic glow on the ground
   for (const f of G.fires) { const fl = 0.78 + 0.12 * Math.sin(t * 13 + f.x) + 0.1 * Math.sin(t * 31 + f.y); L(f.x, f.y, f.r * 3.5, '255,120,40', 0.55 * fl * Math.min(1, f.life / 1.5)); E(f.x, f.y, f.r * 0.9, '255,150,60', 0.3 * fl); }
-  for (const bm of G.booms) { const f = 1 - bm.t / bm.max; L(bm.x, bm.y, bm.r * 2.8, bm.color || '255,170,90', f * f * f * 1.1); E(bm.x, bm.y, bm.r * 0.75, bm.color || '255,150,70', f * f * f * 0.75); }
+  for (const bm of G.booms) { const f = (1 - bm.t / bm.max) * Math.cbrt(SAVE.controls.blast); L(bm.x, bm.y, bm.r * 2.8, bm.color || '255,170,90', f * f * f * 1.1); E(bm.x, bm.y, bm.r * 0.75, bm.color || '255,150,70', f * f * f * 0.75); }
   for (const s of G.strikes) if (s.warn) { const f = clamp(1 - s.t / 1.2, 0, 1); L(s.x, s.y, s.r * 1.6, '255,60,40', 0.25 + 0.35 * f); }
   for (const s of G.strikes) { // falling meteors and ordnance glow, and light the ground as they come in
     if (s.meteor && s.t < 0.9) { const k = s.t / 0.9; E(s.x - 260 * k, s.y - 420 * k, 30, '255,190,90', 1); L(s.x, s.y, 60 + 140 * (1 - k), '255,150,60', 0.5 * (1 - k)); }
@@ -681,7 +681,7 @@ function drawParticles(vis, emis) {
   buildBlastSprites();
   const hi = fxOn(), base = ctx.getTransform();
   let nb = 0; for (const b of G.booms) if (b.t < 0.5) nb++;
-  const fireK = 1 / Math.sqrt(Math.max(1, nb / 2)); // many blasts at once: keep the additive fire from blowing out to white
+  const fireK = SAVE.controls.blast / Math.sqrt(Math.max(1, nb / 2)); // many blasts at once: keep the additive fire from blowing out to white
   for (let pass = emis ? 1 : 0; pass < (emis || !hi ? 3 : 1); pass++) {
     ctx.globalCompositeOperation = pass === 2 ? 'lighter' : 'source-over';
     for (const i of particlePasses[pass]) {
@@ -709,7 +709,7 @@ function drawParticles(vis, emis) {
       }
       if (k === 2) { // fireball: white-hot → yellow → orange → red, then dark smoke (drawn in the normal pass)
         const age = 1 - lf, st = Math.min(7, (age * 8.5 + q.h) | 0), s2 = q.size * (pass === 2 ? 2 : 2.3);
-        ctx.globalAlpha = pass === 2 ? 0.45 * fireK : pass === 1 ? Math.min(1, (lf - 0.4) * 4) * 0.95 : Math.min(1, lf * 2.5) * 0.85;
+        ctx.globalAlpha = pass === 2 ? 0.45 * fireK : pass === 1 ? clamp((lf - 0.4) * 4, 0, 1) * 0.95 * SAVE.controls.blast : Math.min(1, lf * 2.5) * 0.85;
         if (ctx.globalAlpha < 0.03) continue;
         const spr = fireSprite(st, i % 3);
         if (hi) { ctx.translate(q.x, q.y); ctx.rotate(q.ang); ctx.drawImage(spr, -s2, -s2, s2 * 2, s2 * 2); ctx.setTransform(base); }
@@ -752,7 +752,7 @@ const SPARKB = [[], [], [], []];
 function drawBooms(vis) {
   buildBlastSprites();
   if (!G.booms.length) return;
-  const n = G.booms.length, k0 = 1 / Math.sqrt(Math.max(1, n / 2));
+  const n = G.booms.length, k0 = SAVE.controls.blast / Math.sqrt(Math.max(1, n / 2));
   for (const b of G.booms) { // dark band inside the ring first, normal blending
     if (!vis(b.x, b.y, b.r * 2.6)) continue;
     const rf = Math.min(1, b.t / 0.3); if (rf >= 1 || b.r < 30) continue;
@@ -763,7 +763,7 @@ function drawBooms(vis) {
     if (!vis(b.x, b.y, b.r * 2.6)) continue;
     const f = b.t / b.max, k = 1 - f, col = b.color || '255,236,200';
     if (!b.color && b.t < 0.07) { // white-hot flash core, ~4 frames
-      const fk = 1 - b.t / 0.07; ctx.globalAlpha = fk * k0; const s = b.r * (0.7 + 0.5 * (1 - fk));
+      const fk = SAVE.acc.flash * (1 - b.t / 0.07); ctx.globalAlpha = fk * k0; const s = b.r * (0.7 + 0.5 * (1 - fk));
       ctx.drawImage(lightSprite('255,252,235'), b.x - s, b.y - s, s * 2, s * 2);
       ctx.globalAlpha = fk * 0.6 * k0; ctx.drawImage(lightSprite('255,250,240'), b.x - s * 2.2, b.y - s * 0.25, s * 4.4, s * 0.5); // anamorphic streak
     }
@@ -821,7 +821,7 @@ function blastFx(x, y, r) {
     const q = part(x + rand(-r, r) * 0.35, y + rand(-r, r) * 0.35, rand(-15, 15), -rand(10, 35), big ? rand(3.5, 6) : rand(1.8, 3), r * rand(0.18, 0.27), i % 3 ? 'rgba(74,66,60,.6)' : 'rgba(118,108,98,.5)', 0.97, r * 0.07);
     q.kind = 3; q.ang = Math.random() * TAU; q.sp = rand(-0.5, 0.5);
   }
-  addLight(x, y, r * 3.4, '255,180,110', big ? 0.62 : 0.42, 0.9, true); // the blast lights the ground and throws rock shadows
+  addLight(x, y, r * 3.4, '255,180,110', big ? 0.62 : 0.42, 0.9 * SAVE.controls.blast, true); // the blast lights the ground and throws rock shadows
   const near = clamp(1.2 - pd / 800, 0.15, 1.2);
   G.kick.x += (pl.x - x) / pd * Math.min(9, r / 12) * near; G.kick.y += (pl.y - y) / pd * Math.min(9, r / 12) * near; // the camera is shoved away from the blast
   G.kick.x = clamp(G.kick.x, -14, 14); G.kick.y = clamp(G.kick.y, -14, 14);

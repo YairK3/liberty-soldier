@@ -162,18 +162,23 @@ function genWorld(level) {
   w.gw = Math.ceil(W / ROCK_CELL); w.gh = Math.ceil(H / ROCK_CELL);
   w.grid = [];
   for (let i = 0; i < w.gw * w.gh; i++) w.grid.push([]);
-  w.rocks.forEach(rk => {
-    const x0 = clamp(Math.floor((rk.x - rk.r - ROCK_PAD) / ROCK_CELL), 0, w.gw - 1), x1 = clamp(Math.floor((rk.x + rk.r + ROCK_PAD) / ROCK_CELL), 0, w.gw - 1);
-    const y0 = clamp(Math.floor((rk.y - rk.r - ROCK_PAD) / ROCK_CELL), 0, w.gh - 1), y1 = clamp(Math.floor((rk.y + rk.r + ROCK_PAD) / ROCK_CELL), 0, w.gh - 1);
-    for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) w.grid[gx + gy * w.gw].push(rk);
-  });
+  w.rocks.forEach(rk => indexRock(w, rk));
   w.faction = factionFor(level); if (w.faction === MACH_ID) machWorld(w, level); else if (w.faction === CODA_ID) codaWorld(w, level); // a second enemy faction (04f-machines)
   genDeco(w, level);
   genEnv(w, level); // time of day and weather (08b-daynight, own RNG)
   genObjectives(w, level); // main objective rotation and extra optionals (06b), own RNG
   genPoi(w, level); // points of interest (06d), own RNG
+  genDeckGates(w);
+  securePickups(w);
   return w;
 }
+
+function indexRock(w, rk) {
+    const x0 = clamp(Math.floor((rk.x - rk.r - ROCK_PAD) / ROCK_CELL), 0, w.gw - 1), x1 = clamp(Math.floor((rk.x + rk.r + ROCK_PAD) / ROCK_CELL), 0, w.gw - 1);
+    const y0 = clamp(Math.floor((rk.y - rk.r - ROCK_PAD) / ROCK_CELL), 0, w.gh - 1), y1 = clamp(Math.floor((rk.y + rk.r + ROCK_PAD) / ROCK_CELL), 0, w.gh - 1);
+    for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) w.grid[gx + gy * w.gw].push(rk);
+}
+
 
 function rocksAt(x, y) {
   const w = G.world;

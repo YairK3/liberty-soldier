@@ -1,0 +1,15 @@
+G10/G11 · equipped stats, preset restore, invalid and locked slots
+G27 · stock, fitted and support kit, armour, damage, reset, isolated quit and reward handling
+G16 · 1 Patrol bypassed. Their cones are shorter behind them.
+G16 · 2 Clean takedown. Nearby witnesses can still investigate.
+G16 · 3 Call stopped. No reinforcements arrived.
+G16 · 4 Contact broken. A patrol will return to its route.
+G16 · 5 A rear hit bypassed the plate and dealt bonus damage.
+G16 · 6 Nest sealed. Close every hole on a real drop.
+G16 · 7 Cache opened. Supply drops also refill missing items.
+G16 · 8 Recovered. In a campaign, board to bank the full amount.
+G16 · 9 Upload complete. Real uplinks take longer and draw nearby guards.
+G16 · 10 Boarded. You are ready for deployment.
+G16/G27 · live group, lethal damage, tutorial skip, replay and handoff
+G11 · preview, wall rotation, cancellation, departure, refund, charges and sentry safety
+G10 · 24 measured direct-hit timings against the comparison

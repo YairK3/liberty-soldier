@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-14 · Roadmap build r1
+
+- Open **Operations** in the briefing for a target range, ten field drills, extraction defense, two-window local co-op and more. Defense scores stay separate from campaign progress.
+- Explore industrial decks in **Dead Circuit** every seventh mission. Cut two fuses quietly or override the hub under pressure. Break striped gates to open new routes.
+- Follow the recon lines from landing, track patrols, recover displaced mission items and see how many civilians can still escape. Extraction now brings three distinct pushes.
+- Watch attack warnings through overlapping effects, see why shots bounced and read the damage recap after death. Steer your replacement pod and collect marked drops.
+- Rebalanced supplies, difficulty, machine formations, the Cantor hunt and rewards. Cache prompts list what you can recover. Enemy calls and warning sounds cut through loud fights.
+- Compare gear, keep named presets, practise with unlocked equipment and preview blocked deployments. Movement and vehicle exits now account for nearby cover.
+- Rebind controls, resize the HUD and minimap separately, adjust visual effects or try the experimental standard gamepad mapping.
+- Follow new planet assignments and reward receipts, earn proficiency on extraction, unlock armour trims and try Last Light after mission 10. Merge weekly results from trusted friends in Joint front.
+- Auto graphics reduce distant animation work in large swarms. Fonts load locally. Added launchers for offline play and protection against older windows overwriting newer saves.
+
 ## 2026-12-14
 - Patrols investigate noises and search where they last saw you. Watch the highlighted spotter and stun or kill callers to stop reinforcements. Extract for 10 XP per objective completed before detection and 5 XP each for your first silent kill and first stopped call.
 - Bugs and Tithe squads spread out around cover and search your last known position when you break sight.

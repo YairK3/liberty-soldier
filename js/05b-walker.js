@@ -5,7 +5,7 @@ const WALKER = {
   rockets: 12, salvo: 4, gap: 0.14, salvoCd: 1.5, blast: { r: 62, dmg: 220 }, impact: 450, // rocket pod: 3 salvos of 4, pen 4 blast / 5 direct
   doom: 1.8, // seconds from breach to blast
 };
-const WALKER_SWALLOW = ['KeyR', 'KeyG', 'KeyF', 'KeyV', 'KeyC', 'ControlLeft', 'ControlRight', 'Digit1', 'Digit2', 'KeyQ', 'KeyX']; // no grenades, stims, melee, dives, swaps or packs inside
+const WALKER_SWALLOW = ['KeyR', 'KeyG', 'KeyF', 'KeyV', 'KeyC', 'ControlLeft', 'ControlRight', 'Digit1', 'Digit2', 'Digit3', 'KeyQ', 'KeyX']; // no grenades, stims, melee, dives, swaps or packs inside
 const WK_HITS = [];
 
 function walkerReset() { G.walkers = []; G.uses = {}; }
@@ -26,11 +26,12 @@ function walkerInteract(p) {
   let best = null, bd = (WALKER.r + 36) ** 2;
   for (const wk of G.walkers) if (wk.deploy <= 0 && walkerAlive(wk)) { const d = d2(p.x, p.y, wk.x, wk.y); if (d < bd) { bd = d; best = wk; } }
   if (!best) return false;
+  if (!reachableSeat(p.x,p.y,best)) { msg('Boarding blocked. Approach the walker from another side.'); return true; }
   boardWalker(p, best);
   return true;
 }
 function boardWalker(p, wk) {
-  p.mech = wk; wk.pilot = true; p.x = wk.x; p.y = wk.y; p.r = WALKER.r; p.vx = p.vy = 0;
+  seatReset(p); p.mech = wk; wk.pilot = true; p.x = wk.x; p.y = wk.y; p.r = WALKER.r; p.vx = p.vy = 0;
   p.reloadT = 0; p.sprint = false; p.diveT = p.proneT = p.jumpT = 0; p.swing = 0;
   wk.vx = wk.vy = 0; wk.fireT = 0.3;
   msg('Oathkeeper online. RMB: rockets. E: climb out', '#4fc3ff');
@@ -39,19 +40,15 @@ function boardWalker(p, wk) {
 }
 /* step out behind the torso (or wherever there is room); eject = thrown clear of a breached walker */
 function exitWalker(p, eject) {
-  const wk = p.mech; p.mech = null; p.r = 13; p.vx = p.vy = 0;
-  if (wk) {
-    wk.pilot = false; wk.vx = wk.vy = 0; wk.salvoN = 0;
-    const d = eject ? 62 : 44;
-    for (let k = 0; k < 12; k++) {
-      const a = wk.torsoA + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.5, x = wk.x + Math.cos(a) * d, y = wk.y + Math.sin(a) * d;
-      if (freeSpot(x, y, 16)) { p.x = x; p.y = y; break; }
-      if (k === 11) { p.x = x; p.y = y; }
-    }
-    pushOut(p, p.r, 380);
-  }
+  const wk = p.mech; if (!wk) return false;
+  const pos = findSeatExit(wk,wk.torsoA + Math.PI,44,eject);
+  if (!pos) return false;
+  seatReset(p); p.mech = null; p.r = 13; p.vx = p.vy = 0;
+  wk.pilot = false; wk.vx = wk.vy = 0; wk.salvoN = 0;
+  p.x = pos.x; p.y = pos.y;
+  if (wk.ammo === 0 && wk.rockets === 0) wk.spent = 5;
   if (eject) { p.inv = Math.max(p.inv, 0.6); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } }
-  AU.play('equip');
+  AU.play('equip'); return true;
 }
 /* keys while piloting: E climbs out; kit keys do nothing (RMB or F fires rockets, read in walkerGuns) */
 function walkerKey(code) {
@@ -70,6 +67,14 @@ function walkerHurt(wk, dmg, quiet, sx, sy) {
     if (sx != null) { const h = HITDIR[hitIdx]; hitIdx = (hitIdx + 1) % HITDIR.length; h.ang = Math.atan2(sy - p.y, sx - p.x); h.t = 0.8; }
   }
   if (!quiet && sx != null) { const a = Math.atan2(sy - wk.y, sx - wk.x); burst(wk.x + Math.cos(a) * WALKER.r, wk.y + Math.sin(a) * WALKER.r, 4, '#ffd27a', 110, 0.25, 2); }
+  if (wk.hp > 0 && wk.hp <= wk.maxHp * .55 && !wk.driveHit) {
+    wk.driveHit = true;
+    if (wk.pilot) msg('Leg actuator damaged · movement −15%', '#ffbd65');
+  }
+  if (wk.hp > 0 && wk.hp <= wk.maxHp * .3 && !wk.feedHit) {
+    wk.feedHit = true;
+    if (wk.pilot) msg('Feed damaged · slower cannon cycle', '#ffbd65');
+  }
   if (!wk.lowWarn && wk.hp < wk.maxHp * 0.3 && wk.hp > 0) { wk.lowWarn = true; if (wk.pilot) { msg('Walker armour critical', '#ff9a3a'); AU.play('beep', 1); } }
   if (wk.hp <= 0) walkerDown(wk);
 }
@@ -113,18 +118,22 @@ function pilotWalker(p, dt) {
     const dir = Math.atan2(my, mx);
     wk.legA += clamp(angDiff(wk.legA, dir), -WALKER.legTurn * dt, WALKER.legTurn * dt);
     const f = Math.max(0.35, Math.cos(angDiff(wk.legA, dir))); // a sharp turn slows it, but it never stalls
-    spd = WALKER.speed * f * len * (G.hz && G.hz.quake > 0 ? 0.7 : 1);
+    spd = WALKER.speed * (wk.driveHit ? .85 : 1) * f * len * (G.hz && G.hz.quake > 0 ? 0.7 : 1);
   }
   const k = 1 - Math.exp(-dt * 5), ox = wk.x, oy = wk.y;
   wk.vx = lerp(wk.vx, Math.cos(wk.legA) * spd, k); wk.vy = lerp(wk.vy, Math.sin(wk.legA) * spd, k);
-  p.x = wk.x + wk.vx * dt; p.y = wk.y + wk.vy * dt; pushOut(p, p.r, 380); wk.x = p.x; wk.y = p.y;
+  p.x = wk.x; p.y = wk.y;
+  moveOnFoot(p,wk.vx*dt,wk.vy*dt,len > .1);
+  wk.x = p.x; wk.y = p.y;
   p.vx = wk.vx; p.vy = wk.vy; // bugs lead their shots off this
   const moved = Math.hypot(wk.x - ox, wk.y - oy);
   walkerStride(wk, moved + Math.abs(angDiff(la0, wk.legA)) * 16, dt);
   p.walk += moved * 0.06;
   if (moved > 0.3) walkerCrush(wk);
   walkerGuns(p, wk, dt);
-  if (wk.ammo <= 0 && wk.rockets <= 0 && wk.salvoN <= 0) { msg('Walker dry. Climbing out', '#9fb6c8'); wk.spent = 5; exitWalker(p, false); }
+  if (wk.ammo <= 0 && wk.rockets <= 0 && wk.salvoN <= 0 && !wk.dry) {
+    wk.dry = true; if (exitWalker(p, false)) msg('Walker dry. Climbing out', '#9fb6c8');
+  }
   return true;
 }
 function walkerStride(wk, dist, dt) {
@@ -165,11 +174,14 @@ function walkerGuns(p, wk, dt) {
   wk.fireT -= dt; wk.salvoCd -= dt; wk.recC = Math.max(0, wk.recC - dt * 9); wk.recR = Math.max(0, wk.recR - dt * 6);
   const busy = G.menu.ready || G.menu.open || G.termPanel, ca = Math.cos(wk.torsoA), sa = Math.sin(wk.torsoA);
   const at = (ox, oy) => ({ x: wk.x + ca * ox - sa * oy, y: wk.y + sa * ox + ca * oy });
-  const aimFrom = (m, maxD, spread) => { const t = aimPoint(maxD); return (d2(t.x, t.y, wk.x, wk.y) < 80 * 80 ? wk.torsoA : Math.atan2(t.y - m.y, t.x - m.x)) + rand(-spread, spread); };
+  const aimFrom = (m, maxD, spread) => {
+    const t = aimPoint(maxD), a = Math.atan2(t.y - m.y, t.x - m.x);
+    return wk.torsoA + clamp(angDiff(wk.torsoA, a), -.38, .38) + rand(-spread, spread);
+  };
   // left arm: autocannon
   if (mouse.down && !mouse.consumed && !busy && wk.fireT <= 0) {
     if (wk.ammo > 0) {
-      wk.ammo--; wk.fireT = WALKER.rate; wk.recC = 1;
+      wk.ammo--; if (wk.ammo === 20) msg('Walker · 20 rounds left', '#ffb351'); wk.fireT = WALKER.rate * (wk.feedHit ? 1.25 : 1); wk.recC = 1;
       const m = at(58, -24), a = aimFrom(m, 700, 0.03);
       const b = fireBullet(m.x, m.y, a, 1150, WALKER.dmg, 0, WALKER.range / 1150, null, '#ffd27a');
       if (b) { b.pen = 3; b.pb = 40; }
@@ -188,7 +200,7 @@ function walkerGuns(p, wk, dt) {
     else if (!wk.dryT || G.t > wk.dryT) { wk.dryT = G.t + 1; AU.play('empty'); }
   }
   if (wk.salvoN > 0 && (wk.salvoT -= dt) <= 0) {
-    wk.salvoT = WALKER.gap; wk.salvoN--; wk.rockets--; wk.tube = (wk.tube + 1) % 4; wk.recR = 1;
+    wk.salvoT = WALKER.gap; wk.salvoN--; wk.rockets--; if (wk.rockets === 0) msg('Walker · rockets empty', '#ffb351'); wk.tube = (wk.tube + 1) % 4; wk.recR = 1;
     const m = at(28, wk.tube % 2 ? 30 : 20), a = aimFrom(m, 650, 0.06);
     const b = fireBullet(m.x, m.y, a, 640, 0, 0, 1.05, WALKER.blast, '#ff8a3a');
     armAt(b, m.x, m.y, WALKER.blast.r + 40, 650); // the salvo bursts round the crosshair (04-entities)
@@ -318,7 +330,7 @@ function drawWalker(wk) {
       bar(wk.x, wk.y - 56, 44, wk.hp / wk.maxHp, wk.hp < wk.maxHp * 0.3 ? '#ff5a3c' : '#4fc3ff');
       ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(wk.x - 22, wk.y - 50, 44, 3); ctx.fillStyle = '#ffd27a'; ctx.fillRect(wk.x - 21, wk.y - 49.5, 42 * clamp(wk.ammo / WALKER.ammo, 0, 1), 2);
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      const lb = 'OATHKEEPER' + (wk.near ? ' [E] BOARD' : ''); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineJoin = 'round'; ctx.strokeText(lb, wk.x, wk.y - 62); ctx.fillText(lb, wk.x, wk.y - 62);
+      const lb = 'OATHKEEPER' + (wk.near ? ' ' + usePrompt() + ' BOARD' : ''); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineJoin = 'round'; ctx.strokeText(lb, wk.x, wk.y - 62); ctx.fillText(lb, wk.x, wk.y - 62);
     }
   }
 }

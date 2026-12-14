@@ -1,0 +1,1 @@
+{"frames":30,"drawImage":1482.5,"legSegments":145.5,"median":70.20000000018626,"p95":100.5}

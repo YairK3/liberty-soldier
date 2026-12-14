@@ -50,7 +50,19 @@ function genEvac(w, slots, rnd, clear, around) {
     const b = (rnd() < 0.5 ? -1 : 1) * (120 + rnd() * 200), mx = (door.x + x) / 2 - dy * b, my = (door.y + y) / 2 + dx * b;
     if (clear(mx, my, 20) && segClear(w, door.x, door.y, mx, my, 20) && segClear(w, mx, my, x, y, 20)) { pad = { x, y }; path = [door, { x: mx, y: my }, { x, y }]; }
   }
-  if (!path) { pad = around(s.x, s.y, 650, 900, 80); const a = Math.atan2(pad.y - s.y, pad.x - s.x); path = [{ x: s.x + Math.cos(a) * 64, y: s.y + Math.sin(a) * 64 }, { x: pad.x, y: pad.y }]; }
+  // An unchecked straight segment can cut through a rock. Search closer clear
+  // approaches before falling back to the guaranteed clear shelter reserve.
+  for (let d = 600; !path && d >= 140; d -= 20) for (let k = 0; k < 40; k++) {
+    const a = k * TAU / 40, dx = Math.cos(a), dy = Math.sin(a);
+    const x = s.x + dx * d, y = s.y + dy * d;
+    if (!clear(x, y, d > 180 ? 62 : 24) || !segClear(w, s.x, s.y, x, y, 20)) continue;
+    pad = { x, y }; path = [{x: s.x + 64 * dx, y: s.y + 64 * dy}, pad]; break;
+  }
+  if (!path) {
+    const dx = s.x < w.W / 2 ? 1 : -1;
+    pad = { x: s.x + dx * 140, y: s.y };
+    path = [{x: s.x + 64 * dx, y: s.y}, pad];
+  }
   const a = Math.atan2(path[1].y - s.y, path[1].x - s.x);
   w.evac = { x: s.x, y: s.y, ang: a, pad, path, con: { x: s.x + Math.cos(a) * 52 - Math.sin(a) * 58, y: s.y + Math.sin(a) * 52 + Math.cos(a) * 58 } };
   w.terminals = [];
@@ -99,6 +111,7 @@ function m2Done3(w) { // progress out of 3 for doneCount
 function m2Win(w) { // debug helper (__g.win)
   if (w.evac) { w.evac.done = true; w.evac.saved = Math.max(w.evac.saved || 0, w.evac.need || 12); }
   if (w.heart) w.heart.dead = true;
+  if (w.sabotage) w.sabotage.done = true;
 }
 
 /* ---------- interaction ---------- */
@@ -122,7 +135,7 @@ function hurtCol(c, dmg, src) {
   if (c.hp > 0) { if (Math.random() < 0.3) AU.play('yelp', 0, c.x, c.y); return; }
   c.st = 'dead'; c.deadT = 0; E.dead++;
   burst(c.x, c.y, 10, '#a02a22', 90, 0.5, 3); decal(c.x, c.y, 12, 'rgba(110,20,16,.5)', 1); AU.play('yelp', 0, c.x, c.y);
-  const left = evacLossMax(G.diffIdx) - E.dead;
+  const left = 1 + evacLossMax(G.diffIdx) - E.dead;
   if (E.failed) return;
   if (src === 'ff') { G.evacFF++; msg('Colonist killed by friendly fire' + (E.done ? '' : ' (' + Math.max(0, left) + ' more and we fail)'), '#ffb21e'); if (G.evacFF === 1) storyLine('Varga: "That was a civilian. Check your fire."'); }
   else msg('Colonist lost' + (E.done ? '' : ' (' + Math.max(0, left) + ' more and we fail)'), '#ff8a6a');
@@ -193,16 +206,30 @@ function evacStep(c, E, dt, p, alive) {
   const tg = E.path[c.wp], tx = tg.x - c.x, ty = tg.y - c.y, td = Math.hypot(tx, ty) || 1;
   if (td < 30 && c.wp < last) c.wp++;
   let wx = tx / td, wy = ty / td, spd = 112;
+  // A frightened civilian may leave the clear route or get pulled behind
+  // cover. Budget detours with the same local planner as the escort's enemies.
+  if (c.goal !== tg) { c.goal = tg; c.best = Infinity; c.stuck = 0; c.nav = null; c.side = c.ox < 0 ? 1 : -1; }
+  if (td < c.best - 10) { c.best = td; c.stuck = 0; }
+  else if (!bug && c.scare <= 0) c.stuck += dt;
+  const recovering = c.stuck > 1.4 || c.reroute > 0;
+  if (recovering && !bug) {
+    c.reroute = c.stuck > 1.4 ? 1.6 : c.reroute - dt;
+    const next = navWaypoint(c, tg.x, tg.y, dt, spd);
+    if (next) {
+      const dist = Math.hypot(next.x - c.x, next.y - c.y) || 1;
+      wx = (next.x - c.x) / dist; wy = (next.y - c.y) / dist;
+    }
+  }
   const pv = Math.hypot(p.vx, p.vy), pd = Math.hypot(p.x - c.x, p.y - c.y);
   if (c.scare > 0) { c.scare -= dt; spd = 0; } // frozen: cowering, hands over the head
   else if (bug) {
     if (c.calm <= 0 && Math.random() < 0.35) { c.scare = rand(1, 1.8); c.calm = 4; spd = 0; if (Math.random() < 0.5) AU.play('yelp', 0, c.x, c.y); }
     else { const bx = c.x - bug.x, by = c.y - bug.y, bl = Math.hypot(bx, by) || 1; wx = bx / bl * 0.8 + wx * 0.45; wy = by / bl * 0.8 + wy * 0.45; spd = 150; c.calm = Math.max(c.calm, 0.6); }
-  } else if (alive && pd < 170 && pv > 40 && !p.mech) { // follow the soldier while he moves close by
+  } else if (!recovering && alive && pd < 170 && pv > 40 && !p.mech && (p.vx * tx + p.vy * ty) > 0) { // follow the soldier while he moves close by
     const fx = p.x - Math.cos(p.ang) * 40 + c.ox - c.x, fy = p.y - Math.sin(p.ang) * 40 + c.oy - c.y, fl = Math.hypot(fx, fy); // they huddle behind his back, not in front of his gun
     if (fl > 14) { wx = fx / fl; wy = fy / fl; spd = Math.min(165, 60 + fl * 1.6); } else spd = 0;
   }
-  if (alive && !p.mech && !p.car) { // never stand in the soldier's line of fire: step out of it, even when cowering
+  if (!recovering && alive && !p.mech && !p.car) { // never stand in the soldier's line of fire: step out of it, even when cowering
     const ax = Math.cos(p.ang), ay = Math.sin(p.ang), rx = c.x - p.x, ry = c.y - p.y, along = rx * ax + ry * ay, perp = ry * ax - rx * ay;
     if (along > -6 && along < 320 && Math.abs(perp) < 26) { const sd = perp >= 0 ? 1 : -1; wx = -ay * sd * 1.6 + wx * 0.3; wy = ax * sd * 1.6 + wy * 0.3; spd = Math.max(spd, 150); c.scare = Math.min(c.scare, 0); }
   }
@@ -231,7 +258,7 @@ function updateEvac(dt, alive) {
     E.open = true; E.relT = 2.2; AU.play('doors', 0, E.x, E.y); AU.play('alarm');
     msg('Shelter open: guard the colonists to the lifter pad', '#4fc3ff');
     storyLine('Oath Actual: "Shelter reports twenty souls. I intend to report twenty back."');
-    const m = E.path[E.path.length > 2 ? 1 : 0]; spawnGroup((m.x + E.pad.x) / 2, (m.y + E.pad.y) / 2, (3 + L) * hiveFactor());
+    const m = E.path[E.path.length > 2 ? 1 : 0]; spawnGroup((m.x + E.pad.x) / 2, (m.y + E.pad.y) / 2, (3 + L) * hiveFactor(), 9);
   }
   E.doorT = Math.min(1, E.doorT + dt / 1.4);
   let out = 0; for (const c of E.cols) if (c.st === 'run') out++;
@@ -242,16 +269,16 @@ function updateEvac(dt, alive) {
   const ready = !E.failed && E.left > 0 && E.queue === 0 && E.doorT >= 1 && (E.relT <= 0 || (out === 0 && E.relT < EVAC_GAP - 5));
   let hot = false; // and never into a fight: bugs at the door keep it shut
   if (ready) for (const a of G.aliens) if (a.hp > 0 && a.emerge <= 0 && !a.under && !a.tut && !(a.h > 20) && d2(a.x, a.y, door.x, door.y) < EVAC_HOT * EVAC_HOT) { hot = true; break; }
-  E.waiting = ready && (hot || (!near && E.group > 0));
+  E.waiting = ready && (hot || !near);
   E.hot = ready && hot;
-  if (E.waiting && !E.waitMsg) { E.waitMsg = true; msg(hot ? 'Bugs at the shelter door: clear them so the colonists can come out' : 'Next colonists are waiting: come back to the shelter door', '#9ad8ff'); AU.play('beep', 0); }
-  if (ready && !hot && (near || E.group === 0)) {
+  if (E.waiting && !E.waitMsg) { E.waitMsg = true; msg(hot ? 'Clear enemies from the shelter door' : 'Next colonists are waiting: come back to the shelter door', '#9ad8ff'); AU.play('beep', 0); }
+  if (ready && !hot && near) {
     E.waitMsg = false;
     E.queue = Math.min(EVAC_GROUP, E.left); E.relT = EVAC_GAP; E.group++; E.spawnT = 0;
     msg('Colonists coming out (group ' + E.group + '/' + Math.ceil(EVAC_TOTAL / EVAC_GROUP) + ')', '#9ad8ff');
-    spawnGroup(door.x, door.y, (3 + L * 0.8) * Math.max(0.6, hiveFactor()));
+    spawnGroup(door.x, door.y, (3 + L * 0.8) * Math.max(0.6, hiveFactor()), 7);
   }
-  if (E.queue > 0) { E.spawnT -= dt; if (E.spawnT <= 0) { E.cols.push(newColonist(E)); E.queue--; E.left--; E.spawnT = 0.5; } }
+  if (E.queue > 0 && alive) { E.spawnT -= dt; if (E.spawnT <= 0) { E.cols.push(newColonist(E)); E.queue--; E.left--; E.spawnT = 0.5; } }
   G.preyT -= dt; if (G.preyT <= 0) { G.preyT = 0.3; evacPreyScan(E); }
   for (const c of E.cols) if (c.st === 'run') evacStep(c, E, dt, p, alive); else if (c.st === 'dead') c.deadT += dt;
   if (E.cols.length > 40) E.cols = E.cols.filter(c => c.st !== 'dead' || c.deadT < 30);
@@ -266,19 +293,24 @@ function updateEvac(dt, alive) {
 }
 
 /* ---------- the brood heart and the Sunder Charge ---------- */
-function chargeLand(x, y) {
-  const H = G.world.heart, L = lvlScale(G.level);
+function sunderTarget(x, y) {
+  const H = G.world.heart;
   if (H && !H.dead) { // thrown right onto the heart: the pod slides off its flank, so its arming panel stays in reach (it sat inside the heart's solid ring)
     const dx = x - H.x, dy = y - H.y, dl = Math.hypot(dx, dy), rr = H.r + 26;
     if (dl < rr) { const p = G.player, a = dl > 1 ? Math.atan2(dy, dx) : Math.atan2(p.y - H.y, p.x - H.x); x = H.x + Math.cos(a) * rr; y = H.y + Math.sin(a) * rr; }
   }
+  return {x, y, reach: !!H && !H.dead && d2(x, y, H.x, H.y) < (SUNDER_R + H.r * .5) ** 2};
+}
+function chargeLand(x, y) {
+  const L = lvlScale(G.level);
+  const target = sunderTarget(x, y); x = target.x; y = target.y;
   let code = ''; for (let k = 0; k < 6; k++) code += 'UDLR'[(Math.random() * 4) | 0];
-  const reach = H && !H.dead && d2(x, y, H.x, H.y) < (SUNDER_R + H.r * 0.5) ** 2;
+  const reach = target.reach;
   G.charge = { x, y, code, head: 'ARM SUNDER CHARGE', label: '', unlocked: false, armed: false, t: SUNDER_T, beepT: 0, reach };
   msg(reach ? 'Sunder Charge down: E to arm it' : 'Sunder Charge down, but too far from the brood heart', reach ? '#ffb21e' : '#ff8a6a');
   G.shake = Math.max(G.shake, 8);
   // the swarm feels it land
-  spawnGroup(x, y, (4 + L * 1.2) * Math.max(0.6, hiveFactor()));
+  spawnGroup(x, y, (4 + L * 1.2) * Math.max(0.6, hiveFactor()), 9);
 }
 function chargeBlast(C) {
   const w = G.world, H = w.heart, p = G.player;
@@ -290,7 +322,7 @@ function chargeBlast(C) {
   G.flash = Math.max(G.flash || 0, 0.7); G.shake = Math.max(G.shake, 28);
   G.charge = null;
   if (H && !H.dead && d2(C.x, C.y, H.x, H.y) < (SUNDER_R + H.r * 0.5) ** 2) heartDown(H);
-  else if (H && !H.dead) { G.bonus.sunder = (G.bonus.sunder || 0) + 1; G.cd.sunder = 20; buildActive(); msg('The blast missed the brood heart. Another charge in 20 s', '#ff8a6a'); storyLine('Varga: "Missed the heart. Command is sending another charge. Put it closer."'); }
+  else if (H && !H.dead && !G.departed) { G.bonus.sunder = (G.bonus.sunder || 0) + 1; G.cd.sunder = 20; buildActive(); msg('The blast missed the brood heart. Another charge in 20 s', '#ff8a6a'); storyLine('Varga: "Missed the heart. Command is sending another charge. Put it closer."'); }
 }
 /* an armed charge hums: bugs near it that aren't on top of the soldier walk in to it (a.lure, moved by lureMove from updateAliens), so the blast pays off */
 const LURE_R = 560;
@@ -341,9 +373,17 @@ function updateDemo(dt, alive) {
       }
     }
   }
-  const C = G.charge; if (!C) return;
+  const C = G.charge;
+  // Losing orbital access before dispatch would leave an impossible objective.
+  // A beacon already thrown or a deployed charge is still usable after departure.
+  if (G.departed && !H.dead && !C && G.result == null &&
+      !G.pods.some(o => o.kind === 'sunder') && !G.beacons.some(b => b.c.id === 'sunder')) {
+    G.result = 'lose'; G.failWhy = 'Destroyer departed without a Sunder Charge in the field'; G.overT = 3;
+    msg('No Sunder Charge in the field · mission failed', '#ff6b5a'); AU.play('alarm');
+  }
+  if (!C) return;
   if (G.termPanel && G.termPanel.t === C && (!alive || d2(p.x, p.y, C.x, C.y) > 70 * 70)) G.termPanel = null;
-  if (C.unlocked && !C.armed) { C.armed = true; spawnGroup(C.x, C.y, 5 + lvlScale(G.level)); C.t = SUNDER_T; AU.play('armed', 0, C.x, C.y); AU.play('siren'); msg('Sunder Charge armed: GET CLEAR! Its hum draws the bugs in', '#ff5a3c'); storyLine('Varga: "Charge is live. Run now, admire it later."'); }
+  if (C.unlocked && !C.armed) { C.armed = true; spawnGroup(C.x, C.y, 5 + lvlScale(G.level), 9); C.t = SUNDER_T; AU.play('armed', 0, C.x, C.y); AU.play('siren'); msg('Sunder Charge armed: GET CLEAR! Its hum draws the bugs in', '#ff5a3c'); storyLine('Varga: "Charge is live. Run now, admire it later."'); }
   if (!C.armed) return;
   C.lureT = (C.lureT || 0) - dt;
   if (C.lureT <= 0 && C.t > 1.2) { C.lureT = 0.5; chargeLure(C); }
@@ -380,15 +420,23 @@ function m2Cards(card, pips) {
   const w = G.world;
   if (w.main === 'evac') {
     const E = w.evac, out = E.cols.filter(c => c.st === 'run').length, lost = evacLossMax(G.diffIdx);
+    const status = E.failed ? 'QUOTA LOST' : E.done ? 'QUOTA MET' : !E.open ? 'Open shelter · E at console' :
+      E.hot ? 'Clear shelter entrance' : E.waiting ? 'Return to shelter door' :
+      E.queue ? 'Group ' + E.group + ' departing' : out ? out + ' en route' : E.left ? 'Next group preparing' : 'All groups released';
     let h = card('b' + (E.done ? ' ok' : ''), 'EVACUATE COLONISTS', E.saved + '/' + E.need,
-      !E.open ? 'Open the shelter · E at the console' : E.waiting && !out ? (E.hot ? 'Clear the bugs from the door' : 'Next group waiting at the door') : (out ? out + ' on the run · ' : '') + 'Lost ' + E.dead + '/' + lost, E.done ? null : E.saved / E.need);
+      status, E.done ? null : E.saved / E.need);
+    if (E.open && !E.done && !E.failed) h += card('b sub', 'LOST ' + E.dead + '/' + lost, 'Group ' + E.group + '/5',
+      E.dead === lost ? 'Next loss fails the mission' : (lost + 1 - E.dead) + ' losses to failure');
     return h;
   }
   if (w.main === 'demo') {
     const H = w.heart, C = G.charge;
     if (H.dead) return card('o ok', 'BREAK THE BROOD HEART', '✔');
-    let h = card('o', 'BREAK THE BROOD HEART', '', C ? (C.armed ? 'Get clear of the blast!' : 'Arm the charge · E') : 'Call the Sunder Charge · <span class="code">' + arrowsHtml(SUNDER.code) + '</span>');
-    if (C && C.armed) h += card('o sub act', 'SUNDER CHARGE', Math.ceil(Math.max(0, C.t)) + ' s', '', C.t / SUNDER_T);
+    let h = card('o', 'BREAK THE BROOD HEART', '', C ? (C.armed ? 'Clear the striped ring' : C.reach ? 'Arm the charge · E' : 'Miss · E to arm and retry') : 'Call the Sunder Charge · <span class="code">' + arrowsHtml(SUNDER.code) + '</span>');
+    if (C && C.armed) {
+      const safe = Math.hypot(G.player.x - C.x, G.player.y - C.y) - SUNDER_R - G.player.r;
+      h += card('o sub act', 'SUNDER CHARGE', Math.ceil(Math.max(0, C.t)) + ' s', safe >= 0 ? 'Outside blast radius' : 'Run ' + Math.ceil(-safe / 10) + ' m farther out', C.t / SUNDER_T);
+    } else if (C && G.termPanel && G.termPanel.t === C) h += card('o sub act', 'ARMING', G.termPanel.input.length + '/' + C.code.length, C.reach ? 'Heart in range' : 'Too far · retries in 20 s', G.termPanel.input.length / C.code.length);
     return h;
   }
   return '';
@@ -423,10 +471,10 @@ function m2Points(out) {
   if (C) out.push([C.x, C.y, '#ff4a2a', C.armed ? 'CHARGE ' + Math.ceil(C.t) : 'SUNDER CHARGE', 2, 'charge']);
 }
 function m2Mini(c, k, pulse) { // colonists as small white dots on the minimap
-  const E = G.world.evac; if (!E) return;
+  const E = G.world.evac;
   c.fillStyle = '#f2f0e0';
-  for (const q of E.cols) if (q.st === 'run') c.fillRect(q.x * k - 1.2, q.y * k - 1.2, 2.4, 2.4);
-  if (E.open && !E.failed) { c.strokeStyle = 'rgba(154,216,255,.45)'; c.lineWidth = 1; c.setLineDash([2, 2]); c.beginPath(); E.path.forEach((q, i) => i ? c.lineTo(q.x * k, q.y * k) : c.moveTo(q.x * k, q.y * k)); c.stroke(); c.setLineDash([]); }
+  if (E) for (const q of E.cols) if (q.st === 'run') c.fillRect(q.x * k - 1.2, q.y * k - 1.2, 2.4, 2.4);
+  if (E && E.open && !E.failed) { c.strokeStyle = 'rgba(154,216,255,.45)'; c.lineWidth = 1; c.setLineDash([2, 2]); c.beginPath(); E.path.forEach((q, i) => i ? c.lineTo(q.x * k, q.y * k) : c.moveTo(q.x * k, q.y * k)); c.stroke(); c.setLineDash([]); }
   const C = G.charge; if (C && C.armed) { c.strokeStyle = 'rgba(255,60,30,' + (0.5 + 0.4 * pulse) + ')'; c.lineWidth = 1.2; c.beginPath(); c.arc(C.x * k, C.y * k, SUNDER_R * k, 0, TAU); c.stroke(); }
 }
 
@@ -481,7 +529,7 @@ function drawShelter(E) {
   ctx.fillStyle = '#3a4048'; ctx.fillRect(c.x - 9, c.y - 8, 18, 16); ctx.strokeStyle = '#1a1e22'; ctx.lineWidth = 1.5; ctx.strokeRect(c.x - 9, c.y - 8, 18, 16);
   ctx.fillStyle = E.open ? '#5aff8a' : E.unlocked ? '#9ad8ff' : (Math.sin(t * 5) > 0 ? '#ffd23c' : '#8a6a1a'); ctx.fillRect(c.x - 6, c.y - 5, 12, 6);
   ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif';
-  if (!E.open && !G.termPanel && d2(p.x, p.y, E.x, E.y) < 300 * 300) { ctx.fillStyle = '#ffd23c'; ctx.fillText(near ? '[E] OPEN THE SHELTER' : 'SHELTER CONSOLE', c.x, c.y - 16); }
+  if (!E.open && !G.termPanel && d2(p.x, p.y, E.x, E.y) < 300 * 300) { ctx.fillStyle = '#ffd23c'; ctx.fillText(near ? usePrompt() + ' OPEN THE SHELTER' : 'SHELTER CONSOLE', c.x, c.y - 16); }
   if (E.open && E.left > 0 && d2(p.x, p.y, E.x, E.y) < 400 * 400) { ctx.fillStyle = '#9ad8ff'; ctx.fillText(E.left + ' INSIDE', E.x, E.y - 52); }
 }
 function drawLiftPad(E) {
@@ -578,14 +626,14 @@ function drawCharge(C) {
   ctx.fillStyle = '#1a1c1e'; ctx.fillRect(C.x - 9, C.y + 2, 18, 8); }
   ctx.fillStyle = C.armed ? '#ff4a2a' : '#ffb21e'; ctx.font = '800 9px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(C.armed ? '0:' + String(Math.max(0, Math.ceil(C.t))).padStart(2, '0') : 'SAFE', C.x, C.y + 9);
   ctx.fillStyle = blink ? (C.armed ? '#ff2a1a' : '#ffb21e') : '#3a1a10'; ctx.beginPath(); ctx.arc(C.x, C.y - 5, 4, 0, TAU); ctx.fill();
-  if (!C.armed && !G.termPanel && d2(p.x, p.y, C.x, C.y) < 220 * 220) { ctx.fillStyle = '#ffb21e'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.fillText(d2(p.x, p.y, C.x, C.y) < 48 * 48 ? '[E] ARM THE CHARGE' : 'SUNDER CHARGE', C.x, C.y - 32); }
+  if (!C.armed && !G.termPanel && d2(p.x, p.y, C.x, C.y) < 220 * 220) { ctx.fillStyle = '#ffb21e'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.fillText(d2(p.x, p.y, C.x, C.y) < 48 * 48 ? usePrompt() + ' ARM THE CHARGE' : 'SUNDER CHARGE', C.x, C.y - 32); }
 }
 /* screen-space warnings after lighting (from drawTelegraphs): the armed charge's blast zone and countdown, and the throw preview */
 function m2Marks() {
   const z = SCALE, sx = x => (x - G.cam.x) * z + VW / 2, sy = y => (y - G.cam.y) * z + VH / 2, t = G.t;
   const C = G.charge, H = G.world.heart;
   if (C && C.armed) {
-    const x = sx(C.x), y = sy(C.y), R = SUNDER_R * z, urg = 1 - C.t / SUNDER_T, pulse = 0.5 + 0.5 * Math.sin(t * (6 + urg * 18));
+    const x = sx(C.x), y = sy(C.y), R = (SUNDER_R + G.player.r) * z, urg = 1 - C.t / SUNDER_T, pulse = 0.5 + 0.5 * Math.sin(t * (6 + urg * 18));
     ctx.fillStyle = 'rgba(255,40,20,' + (0.06 + 0.08 * pulse * (0.4 + urg)) + ')'; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
     ctx.lineWidth = Math.max(4, 7 * z / 1.4);
     for (let k = 0; k < 48; k++) { ctx.strokeStyle = (k + ((t * 6) | 0)) % 2 ? 'rgba(255,200,40,.85)' : 'rgba(20,10,8,.8)'; ctx.beginPath(); ctx.arc(x, y, R, k / 48 * TAU, (k + 1) / 48 * TAU); ctx.stroke(); }
@@ -594,13 +642,13 @@ function m2Marks() {
     ctx.textAlign = 'center'; ctx.font = '900 ' + fs + 'px "Barlow Condensed", sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.75)';
     const txt = Math.max(0, C.t).toFixed(1); ctx.strokeText(txt, x, y - 40 * z); ctx.fillStyle = C.t < 3 ? '#ff4a2a' : '#ffd23c'; ctx.fillText(txt, x, y - 40 * z);
     const p = G.player;
-    if (!p.dead && d2(p.x, p.y, C.x, C.y) < SUNDER_R * SUNDER_R && Math.sin(t * 14) > -0.4) { ctx.font = '800 ' + Math.round(fs * 0.5) + 'px "Barlow Condensed", sans-serif'; ctx.strokeText('GET CLEAR!', sx(p.x), sy(p.y) - 40 * z); ctx.fillStyle = '#ff5a3c'; ctx.fillText('GET CLEAR!', sx(p.x), sy(p.y) - 40 * z); }
+    if (!p.dead && d2(p.x, p.y, C.x, C.y) < (SUNDER_R + p.r) ** 2) { ctx.font = '800 ' + Math.round(fs * 0.5) + 'px "Barlow Condensed", sans-serif'; ctx.strokeText('GET CLEAR!', sx(p.x), sy(p.y) - 40 * z); ctx.fillStyle = '#ff5a3c'; ctx.fillText('GET CLEAR!', sx(p.x), sy(p.y) - 40 * z); }
   }
   if (CM.ready && CM.ready.id === 'sunder' && H && !H.dead) { // throw preview: does the blast reach the heart from here?
-    const a = aimPoint(throwRange(CM.ready)), ok = d2(a.x, a.y, H.x, H.y) < (SUNDER_R + H.r * 0.5) ** 2;
+    const a = beaconTarget(CM.ready), ok = !a.reason && sunderTarget(a.x, a.y).reach;
     ctx.strokeStyle = ok ? 'rgba(120,255,140,.8)' : 'rgba(255,170,60,.8)'; ctx.lineWidth = 2; ctx.setLineDash([12, 8]);
     ctx.beginPath(); ctx.arc(sx(a.x), sy(a.y), SUNDER_R * z, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = ok ? '#7dff8a' : '#ffb21e'; ctx.textAlign = 'center'; ctx.font = '700 14px "Barlow Condensed", sans-serif'; ctx.fillText(ok ? 'REACHES THE HEART' : 'TOO FAR FROM THE HEART', sx(a.x), sy(a.y) - SUNDER_R * z - 8);
+    ctx.fillStyle = ok ? '#7dff8a' : '#ffb21e'; ctx.textAlign = 'center'; ctx.font = '700 14px "Barlow Condensed", sans-serif'; if (!a.reason) deckLabel(ok ? 'REACHES THE HEART' : 'TOO FAR FROM THE HEART', clamp(sx(a.x), 100, VW - 100), clamp(sy(a.y) - 52, 72, VH - 40), ok ? '#7dff8a' : '#ffb21e');
   }
 }
 function m2Lights(L, E) {

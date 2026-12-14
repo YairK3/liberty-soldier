@@ -134,7 +134,7 @@ function w2Fire(p, w, d, dt, held) {
   } else if (d.w2 === 'clip') {
     if (!trig || p.fireT > 0) return;
     if (w.needBolt && w.ammo > 0) { w2StartReload(p, w); return; } // a reload was cut short before the bolt
-    if (w.ammo > 0) { w.ammo--; w2Shot(p, w, d); if (w.ammo === 0 && w.mags > 0) w2StartReload(p, w); }
+    if (w.ammo > 0) { w.ammo--; COMBAT.lowMag(w); w2Shot(p, w, d); if (w.ammo === 0 && w.mags > 0) w2StartReload(p, w); }
     else if (w.mags > 0) w2StartReload(p, w);
     else { AU.play('empty'); p.fireT = 0.3; msg('Out of ammo'); const pw = p.weapons[0]; swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); }
   } else if (d.w2 === 'beam') {
@@ -392,7 +392,7 @@ function w2Hud(p, w, d) {
 function w2Stats(d) {
   if (d.w2 === 'charge') return [['Damage', d.dmg + ' · pierces', Math.min(1, Math.sqrt(d.dmg / 450))], ['Fire rate', d.charge + ' s charge', 0.25], ['Ammo', 'None · cools ' + d.cool + ' s', 1], ['Range', Math.round(d.range / 10) + ' m', Math.min(1, d.range / 1000)], ['Armour pen', 'Anti-tank', 1]];
   if (d.w2 === 'tube') return [['Damage', (d.impact + d.blast.dmg) + ' (direct hit)', 1], ['Fire rate', 'One shot', 0.1], ['Ammo', d.stock + ' tubes per pod', 0.2], ['Range', Math.round(d.range / 10) + ' m', d.range / 1000], ['Armour pen', 'Anti-tank (direct hit)', 1]];
-  if (d.w2 === 'clip') return [['Damage', d.impact + ' + flak ' + d.blast.dmg, Math.min(1, Math.sqrt((d.impact + d.blast.dmg) / 450))], ['Fire rate', Math.round(60 / d.rate) + '/min', Math.min(1, 1 / d.rate / 15)], ['Magazine', d.mag + ' · ' + d.mags + ' clips of ' + d.clip, 0.1], ['Range', Math.round(d.range / 10) + ' m', d.range / 1000], ['Armour pen', PEN_NAME[d.pen], d.pen / 4]];
+  if (d.w2 === 'clip') return [['Damage', d.impact + ' + flak ' + d.blast.dmg, Math.min(1, Math.sqrt((d.impact + d.blast.dmg) / 450))], ['Fire rate', shotRate(d) + '/min', Math.min(1, 1 / d.rate / 15)], ['Magazine', d.mag + ' · ' + d.mags + ' clips of ' + d.clip, 0.1], ['Range', Math.round(d.range / 10) + ' m', d.range / 1000], ['Armour pen', PEN_NAME[d.pen], d.pen / 4]];
   return [['Damage', d.dmg + '→' + d.dmgMax + '/s on one bug', Math.min(1, Math.sqrt(d.dmgMax / 450))], ['Fire rate', 'Continuous', 1], ['Heat', d.heatT + ' s · ' + d.mags + ' spare sinks', 0.35], ['Range', Math.round(d.range / 10) + ' m', d.range / 1000], ['Armour pen', PEN_NAME[d.pen], d.pen / 4]];
 }
 /* each new weapon gets its own little demo loop at the same three dummy bugs */

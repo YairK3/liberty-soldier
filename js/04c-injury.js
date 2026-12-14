@@ -59,7 +59,7 @@ function updateInjury(p, dt) {
   } else p.sway = 0;
   if (p.bleed > 0) {
     p.bleed -= dt;
-    if (p.hp > 5) { p.hp = Math.max(5, p.hp - INJ.bleedDps * dt); p.calmT = 0; }
+    if (p.hp > 5) { const lost = Math.min(p.hp - 5, INJ.bleedDps * dt); p.hp -= lost; COMBAT.damage(p, 'Bleeding', lost); p.calmT = 0; }
     if (Math.random() < dt * 5) decal(p.x + rand(-6, 6), p.y + rand(-6, 6), rand(2, 4), 'rgba(140,14,14,.55)', 1);
   }
   if (p.ragLand && p.ragT <= 0) { p.ragLand = 0; injure('leg', 0.3 * injScale()); } // landed hard after being flung

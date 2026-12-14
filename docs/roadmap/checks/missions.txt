@@ -1,0 +1,71 @@
+Paths natural 1825 { uplink: 10, demo: 6, evac: 8, alpha: 3, sabotage: 5, cells: 8 }
+Paths bugs 1875 { uplink: 7, demo: 7, evac: 7, alpha: 6, sabotage: 5, cells: 8 }
+Paths tithe 1743 { uplink: 11, evac: 10, cells: 14, sabotage: 5 }
+Objectives { saved: 12, losses: 0, visibleRelay: true }
+Sabotage 7 tithe quiet, loud, timeout, retry, two flanks, gate and streaming
+Sabotage 14 bugs quiet, loud, timeout, retry, two flanks, gate and streaming
+Sabotage 28 bugs quiet, loud, timeout, retry, two flanks, gate and streaming
+Normal defender arrival {
+  uplink: { dispatched: 5, first: 1.22, budget: 14 },
+  relay: { dispatched: 5, first: 2.07, budget: 17 },
+  shelter: { dispatched: 5, first: 1.7, budget: 7 },
+  Sunder: { dispatched: 5, first: 0, budget: 9 }
+}
+clear {
+  n: 14,
+  max: 42,
+  cap: 92,
+  count: [ 14, 14, 14 ],
+  times: [ 1.12, 26.17, 51.03 ],
+  heavy: 51.98,
+  shots: 86,
+  hits: 59,
+  kills: 37,
+  bearings: [ [ 'SE', 'S', 'NE' ], [ 'S', 'NE' ], [ 'SE', 'S', 'NE' ] ],
+  kinds: [
+    [ 'skitter', 'hunter' ],
+    [ 'spitter', 'hunter', 'skitter' ],
+    [ 'brute', 'hunter', 'skitter' ]
+  ],
+  win: true,
+  expected: 14
+}
+busy {
+  n: 42,
+  max: 70,
+  cap: 92,
+  count: [ 14, 14, 14 ],
+  times: [ 0.97, 26, 50.98 ],
+  heavy: 51.97,
+  shots: 86,
+  hits: 44,
+  kills: 22,
+  bearings: [ [ 'SE', 'S', 'NE' ], [ 'S', 'NE' ], [ 'SE', 'S', 'NE' ] ],
+  kinds: [
+    [ 'bailiff', 'shear' ],
+    [ 'levy', 'shear', 'bailiff' ],
+    [ 'assessor', 'shear', 'bailiff' ]
+  ],
+  win: true,
+  expected: 14
+}
+late {
+  n: 14,
+  max: 42,
+  cap: 92,
+  count: [ 14, 14, 14 ],
+  times: [ 1.12, 26.08, 51.13 ],
+  heavy: 51.73,
+  shots: 86,
+  hits: 60,
+  kills: 32,
+  bearings: [ [ 'SE', 'S', 'NE' ], [ 'E', 'S', 'NE' ], [ 'W', 'E', 'SE' ] ],
+  kinds: [
+    [ 'skitter', 'hunter' ],
+    [ 'spitter', 'hunter', 'skitter' ],
+    [ 'brute', 'hunter', 'skitter' ]
+  ],
+  win: true,
+  expected: 14
+}
+Mission scenarios passed

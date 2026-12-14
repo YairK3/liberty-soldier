@@ -11,7 +11,7 @@
               sample shows on the maps (G.poiScan), and it decodes the strongbox lock.
    'vault'    Warden strongbox: sealed. A blast (grenade, strike) breaks the door, or type its code at the door once a mast is
               online. Holds 2 samples, 1 rare, and refills grenades and stims.
-   'wreck'    Downed courier (from mission 2, half the maps): search it (E, hold nearby) for ammo and 2 samples.
+   'wreck'    Downed courier (from mission 2, half the maps): search nearby for reserve ammo, one stim and two samples.
    Hooks: genWorld (genPoi), objStart (poiStart), carrying (poiCarried), objInteract (poiInteract), updateObjectives (updatePoi),
    drawObjectives (drawPoi), objLights (poiLights), objMini (poiMini), objTactical (poiTactical) in 06b; explode (poiBlast) in
    04-entities; triggerCallinRaw / strikeShape (kind 'battery') and the drop message in 05-callins; drawPlayer (held shell) in
@@ -55,7 +55,7 @@ function genPoi(w, level) {
     !w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + pad) ** 2) && !w.pools.some(q => d2(x, y, q.x, q.y) < (q.r + pad) ** 2) &&
     !w.maws.some(m => d2(x, y, m.x, m.y) < (m.r + pad) ** 2) && !w.props.some(o => d2(x, y, o.x, o.y) < (pad + 60) ** 2);
   const E = w.evac, keys = [w.start, w.extract, w.tower, w.blackbox, w.gen, w.den, w.clutch, w.post, w.roost, w.heart, E, E && E.pad, E && E.path[1]]
-    .concat(w.terminals, w.cells || [], w.nests).filter(Boolean);
+    .concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests).filter(Boolean);
   w.pois = [];
   for (const k of kinds) {
     for (let i = 0; i < 1200; i++) {
@@ -146,8 +146,9 @@ function updatePoi(dt, alive) {
         q.prog = Math.min(1, q.prog + dt / WRECK_T);
         if (q.prog >= 1) {
           q.on = false; G.carried.c += 2;
-          for (const wp of p.weapons) if (wp) wp.mags = Math.min(wp.def.maxMags, wp.mags + Math.ceil(wp.def.maxMags / 2));
-          AU.play('pickup'); poiClear(q, 'Courier salvaged: ammo, +2 samples');
+          replenish(p, 0.75);
+          p.stims = Math.min(maxStims(), p.stims + 1);
+          AU.play('pickup'); poiClear(q, 'Courier salvaged · ammo, medical kit, +2 samples');
         }
       }
     } else if (q.k === 'vault' && !q.open) {
@@ -359,7 +360,7 @@ function drawMast(q) {
   ctx.fillStyle = '#3a4048'; ctx.fillRect(q.x + 32, q.y - 4, 14, 16); ctx.fillStyle = q.done ? '#5aff8a' : q.on ? '#7fe0ff' : (Math.sin(t * 5) > 0 ? '#ffd23c' : '#6a5a1a'); ctx.fillRect(q.x + 35, q.y - 1, 8, 5); // power box
   if (q.done && live) { const r = ((t * 120) % 420); ctx.strokeStyle = 'rgba(127,224,255,' + (0.6 * (1 - r / 420)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.stroke(); } // sweep rings
   const dd = d2(p.x, p.y, q.x, q.y);
-  if (!q.on && !q.done && dd < 300 * 300) poiLabel(q, dd < 64 * 64 ? '[E] POWER THE MAST' : 'SOUNDING MAST', -44);
+  if (!q.on && !q.done && dd < 300 * 300) poiLabel(q, dd < 64 * 64 ? usePrompt() + ' POWER THE MAST' : 'SOUNDING MAST', -44);
   else if (q.done && dd < 300 * 300) poiLabel(q, 'MAST ONLINE', -44);
 }
 function drawVault(q) {
@@ -392,7 +393,7 @@ function drawVault(q) {
   const dd = d2(p.x, p.y, q.x, q.y);
   if (dd < 320 * 320 && !G.termPanel) {
     if (q.open) poiLabel(q, 'STRONGBOX · OPEN', -56);
-    else poiLabel(q, dd < 82 * 82 ? (G.poiScan ? '[E] ENTER THE CODE' : 'SEALED · USE EXPLOSIVES') : 'WARDEN STRONGBOX', -56);
+    else poiLabel(q, dd < 82 * 82 ? (G.poiScan ? usePrompt() + ' ENTER THE CODE' : 'SEALED · USE EXPLOSIVES') : 'WARDEN STRONGBOX', -56);
   }
 }
 function drawWreck(q) {
@@ -413,7 +414,7 @@ function drawWreck(q) {
   if (!q.done && Math.sin(t * 9 + q.ang) > 0.3) { ctx.fillStyle = '#ffb04a'; ctx.beginPath(); ctx.arc(q.x - Math.cos(q.ang) * 28, q.y - Math.sin(q.ang) * 28, 2, 0, TAU); ctx.fill(); } // sparks
   if (q.on && !q.done) { ctx.strokeStyle = '#b8e08a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(q.x, q.y, 48, -Math.PI / 2, -Math.PI / 2 + q.prog * TAU); ctx.stroke(); }
   const dd = d2(p.x, p.y, q.x, q.y);
-  if (dd < 300 * 300) poiLabel(q, q.done ? 'COURIER · EMPTY' : q.on ? 'SEARCHING…' : dd < 70 * 70 ? '[E] SEARCH THE WRECK' : 'DOWNED COURIER', -48);
+  if (dd < 300 * 300) poiLabel(q, q.done ? 'COURIER · EMPTY' : q.on ? 'SEARCHING…' : dd < 70 * 70 ? usePrompt() + ' SEARCH THE WRECK' : 'DOWNED COURIER', -48);
 }
 /* lights for renderLighting (from objLights) */
 function poiLights(L, E) {

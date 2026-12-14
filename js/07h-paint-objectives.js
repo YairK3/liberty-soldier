@@ -33,7 +33,7 @@ function pobSil(n) { // white silhouette of a whole image, for hit flashes
 function pobFlash(n, x, y, w, h, a) { if (a <= 0) return; const s = pobSil(n); if (!s) return; const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(1, a); pobImg(ctx, s, x, y, w, h); ctx.globalAlpha = ga; }
 function paintObj(n, x, y, w, h) { const im = pob(n); if (!im) return false; pobImg(ctx, im, x, y, w, h); return true; }
 function pobLabel(txt, x, y, col, px = 12) {
-  const active = txt.startsWith('[E]') || txt.startsWith('CALL ');
+  const active = txt.startsWith(usePrompt()) || txt.startsWith('CALL ');
   ctx.save();
   ctx.globalAlpha *= active ? 1 : 0.72;
   ctx.textAlign = 'center';
@@ -61,7 +61,7 @@ function paintTerminal(t) {
   ctx.font = 'bold 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(t.label, x - 10, y + 37); ctx.fillStyle = '#e8ecf1'; ctx.fillText(t.label, x - 11, y + 36);
   if (t.done) drawBeam(x + 12, y - 10, '120,255,170', 0.35);
-  else if (t.inside && !t.unlocked && !G.termPanel) pobLabel('[E] ACTIVATE UPLINK', x, y - P - 12, '#ffd23c', 14);
+  else if (t.inside && !t.unlocked && !G.termPanel) pobLabel(usePrompt() + ' ACTIVATE UPLINK', x, y - P - 12, '#ffd23c', 14);
   return true;
 }
 /* ---------- extraction pad ---------- */
@@ -153,7 +153,7 @@ function paintShelter(E) {
   ctx.drawImage(con, c.x - 14, c.y - 12.5, 28, 25);
   ctx.fillStyle = E.open ? '#5aff8a' : E.unlocked ? '#9ad8ff' : (Math.sin(t * 5) > 0 ? '#ffd23c' : '#8a6a1a'); ctx.fillRect(c.x - 6.5, c.y - 5, 13, 6.5);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (let k = 0; k < 3; k++) ctx.fillRect(c.x - 6.5, c.y - 4.2 + k * 2.2, 13, 0.45);
-  if (!E.open && !G.termPanel && d2(p.x, p.y, E.x, E.y) < 300 * 300) pobLabel(near ? '[E] OPEN THE SHELTER' : 'SHELTER CONSOLE', c.x, c.y - 16, '#ffd23c');
+  if (!E.open && !G.termPanel && d2(p.x, p.y, E.x, E.y) < 300 * 300) pobLabel(near ? usePrompt() + ' OPEN THE SHELTER' : 'SHELTER CONSOLE', c.x, c.y - 16, '#ffd23c');
   if (E.open && E.left > 0 && d2(p.x, p.y, E.x, E.y) < 400 * 400) pobLabel(E.left + ' INSIDE', E.x, E.y - 52, '#9ad8ff');
   return true;
 }
@@ -242,7 +242,7 @@ function paintMast(q) {
   if (q.on && !q.done) { ctx.strokeStyle = '#7fe0ff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(q.x, q.y, 44, -Math.PI / 2, -Math.PI / 2 + q.prog * TAU); ctx.stroke(); }
   if (q.done && live) { const r = ((t * 120) % 420); ctx.strokeStyle = 'rgba(127,224,255,' + (0.6 * (1 - r / 420)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.stroke(); }
   const dd = d2(p.x, p.y, q.x, q.y);
-  if (!q.on && !q.done && dd < 300 * 300) poiLabel(q, dd < 64 * 64 ? '[E] POWER THE MAST' : 'SOUNDING MAST', -44);
+  if (!q.on && !q.done && dd < 300 * 300) poiLabel(q, dd < 64 * 64 ? usePrompt() + ' POWER THE MAST' : 'SOUNDING MAST', -44);
   else if (q.done && dd < 300 * 300) poiLabel(q, 'MAST ONLINE', -44);
   return true;
 }
@@ -262,7 +262,7 @@ function paintVault(q) {
   ctx.fillStyle = q.open ? '#5aff8a' : G.poiScan ? (Math.sin(t * 5) > 0 ? '#e0b8ff' : '#5a3a6a') : '#ff4a3a'; ctx.beginPath(); ctx.arc(36, -24, 2, 0, TAU); ctx.fill();
   ctx.restore();
   const dd = d2(p.x, p.y, q.x, q.y);
-  if (dd < 320 * 320 && !G.termPanel) { if (q.open) poiLabel(q, 'STRONGBOX · OPEN', -56); else poiLabel(q, dd < 82 * 82 ? (G.poiScan ? '[E] ENTER THE CODE' : 'SEALED · USE EXPLOSIVES') : 'WARDEN STRONGBOX', -56); }
+  if (dd < 320 * 320 && !G.termPanel) { if (q.open) poiLabel(q, 'STRONGBOX · OPEN', -56); else poiLabel(q, dd < 82 * 82 ? (G.poiScan ? usePrompt() + ' ENTER THE CODE' : 'SEALED · USE EXPLOSIVES') : 'WARDEN STRONGBOX', -56); }
   return true;
 }
 function paintWreck(q) {
@@ -273,7 +273,7 @@ function paintWreck(q) {
   if (!q.done && Math.sin(t * 9 + q.ang) > 0.3) { ctx.fillStyle = '#ffb04a'; ctx.beginPath(); ctx.arc(q.x - Math.cos(q.ang) * 28, q.y - Math.sin(q.ang) * 28, 1.6, 0, TAU); ctx.fill(); }
   if (q.on && !q.done) { ctx.strokeStyle = '#b8e08a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(q.x, q.y, 48, -Math.PI / 2, -Math.PI / 2 + q.prog * TAU); ctx.stroke(); }
   const dd = d2(p.x, p.y, q.x, q.y);
-  if (dd < 300 * 300) poiLabel(q, q.done ? 'COURIER · EMPTY' : q.on ? 'SEARCHING…' : dd < 70 * 70 ? '[E] SEARCH THE WRECK' : 'DOWNED COURIER', -48);
+  if (dd < 300 * 300) poiLabel(q, q.done ? 'COURIER · EMPTY' : q.on ? 'SEARCHING…' : dd < 70 * 70 ? usePrompt() + ' SEARCH THE WRECK' : 'DOWNED COURIER', -48);
   return true;
 }
 /* ---------- glow-map contributions (from renderLighting; gg is in world units, additive) ---------- */

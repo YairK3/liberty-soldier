@@ -1,0 +1,19 @@
+{
+  "scene": "fog",
+  "ms": 19.26,
+  "fps": 51.9,
+  "slowest30": 40.9,
+  "p95": 33.4,
+  "over50": 1,
+  "work": 4.67,
+  "calls": 286,
+  "sprites": 143,
+  "bugs": 15,
+  "height": 482,
+  "lighting": true,
+  "painted": true,
+  "raster": {},
+  "canvases": 463,
+  "sceneryMiB": 45.9,
+  "MiB": 66.4
+}

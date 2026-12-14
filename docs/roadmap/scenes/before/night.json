@@ -1,0 +1,19 @@
+{
+  "scene": "night",
+  "ms": 22.59,
+  "fps": 44.3,
+  "slowest30": 38.3,
+  "p95": 33.4,
+  "over50": 1,
+  "work": 3.97,
+  "calls": 264,
+  "sprites": 126,
+  "bugs": 15,
+  "height": 482,
+  "lighting": true,
+  "painted": true,
+  "raster": {},
+  "canvases": 424,
+  "sceneryMiB": 45.9,
+  "MiB": 67.7
+}

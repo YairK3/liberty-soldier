@@ -1,0 +1,3 @@
+Passed moving patrol, cover, smoke, investigation and melee
+Passed caller arbitration, interruption, search, reset and both faction responses
+Loud / quiet XP [ 250, 260 ]

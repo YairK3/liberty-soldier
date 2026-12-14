@@ -1,0 +1,19 @@
+{
+  "scene": "swarm",
+  "ms": 32.78,
+  "fps": 30.5,
+  "slowest30": 20.5,
+  "p95": 83.3,
+  "over50": 9,
+  "work": 7.81,
+  "calls": 593,
+  "sprites": 404,
+  "bugs": 96,
+  "height": 320,
+  "lighting": true,
+  "painted": true,
+  "raster": {},
+  "canvases": 387,
+  "sceneryMiB": 45.9,
+  "MiB": 66.2
+}

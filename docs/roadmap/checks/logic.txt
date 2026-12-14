@@ -1,0 +1,263 @@
+Stratagem codes
+  ok   no stratagem code is a prefix of another
+Save repair
+  ok   null, strings and arrays give a default save
+  ok   huge levels are clamped and bad samples become 0
+  ok   only valid medals survive
+  ok   an old array ship list becomes tiers (bridge 2, others 1)
+  ok   a Major Order with the wrong shape is dropped
+  ok   out-of-range numbers are clamped
+  ok   a good save survives a sanitise round trip
+World generation, levels 1-40
+  ok   every map is deterministic, has free start and extraction, nests inside the map
+  ok   all six objective types, terminals, pickup radii and ramps reachable · 1825 routes []
+Bug mix and armour
+  ok   every level only picks real bugs, and level 1 has no chargers or spewers
+  ok   a rifle hit on a skitter is a plain hit (hit)
+  ok   a rifle bounces off a brute’s front (bounce)
+  ok   a rocket does not bounce off a brute (hit)
+  ok   a hit on a brute’s back is a weak-spot hit (crit)
+  ok   fire ignores armour (hit)
+Veteran rank
+  ok   ranks climb at the XP thresholds and stop at 20
+  ok   perks unlock at their rank (grenade at rank 3, not before)
+  ok   a mission pays XP, a win with 20 kills pays 288
+  ok   prestige and high-rank perks add up in the sample bonus
+Bug variants and music
+  ok   no variants before mission 4
+  ok   later missions mix in Stalkers (hunters) and Shield Skitters (74 and 60 of 300 each)
+  ok   a Shield Skitter bounces rifle fire from the front, not from behind, and not a blast
+  ok   a Stalker is hidden until it burns, comes close or is hurt
+  ok   every music mood runs without errors (ok)
+Feedback, caps and menu options
+  ok   the fire patch list is capped (80 of 200)
+  ok   a hunter crouches before its leap (the warning lane is drawn from that state)
+  ok   status washes fade out
+  ok   Toggle mode: Space opens the stratagem menu, releasing keeps it open, Space again closes it
+  ok   Hold mode: releasing Space closes the menu
+  ok   the menu option is saved and defaults to Hold
+Armour sets
+  ok   the default armour is the Oath Line with no stat change or passive
+  ok   six armour sets, two per weight class, with valid passives, colours and unique ids
+  ok   a locked or unknown armour falls back to the default
+  ok   Bandolier gives +2 grenades and Field Kit +2 stims
+  ok   heavy is slower and tougher, light faster and frailer
+  ok   every armour tooltip names its passive
+Sidearms and throwables
+  ok   sidearm and throwable picks survive sanitizeSave, with defaults
+  ok   locked picks fall back to the Steward and frag
+  ok   the sidearm sits in slot 3 and the throwable changes the grenade count
+  ok   key 3 draws the sidearm fast and puts it away again
+  ok   the Hornet fires a three-round burst per click (3)
+  ok   sidearm reloads never use up spare magazines
+  ok   every sidearm is one-handed, endless and has its own sound
+  ok   an empty primary falls back to the sidearm
+  ok   a smoke cloud blocks line of sight
+  ok   a stun grenade stuns a brute
+  ok   smoke bounces off a bug hole, a frag seals it
+Walker
+  ok   the walker stratagem has an icon and 2 uses
+  ok   E next to a landed walker boards it (bigger hitbox)
+  ok   damage goes to the walker, not the pilot
+  ok   walking into skitters crushes them
+  ok   E climbs out
+  ok   a breached walker ejects the pilot alive and counts down to its blast
+  ok   no third walker in one mission
+  ok   walkers and uses do not carry over to the next mission
+Dustjack rover (05c-rover)
+  ok   the rover stratagem has an icon, 3 uses, an unlock cost and sits after the walker
+  ok   it accelerates to top speed along its nose; W/A/S/D drive up/left/down/right on the screen
+  ok   pushing the other way swings the rover round and drives that way (no reverse gear)
+  ok   the handbrake keeps sideways speed: it drifts
+  ok   E boards it; hits land on the rover and only a share reaches the driver
+  ok   slow bumps shove a skitter, a fast hit runs it over
+  ok   ramming a brute hurts both and stops the rover
+  ok   a fast rock hit bounces it off and dents it
+  ok   E gets out; a wrecked rover ejects the driver alive and explodes
+  ok   an empty rover takes blast damage
+  ok   long-range guns and manned emplacements pull the camera far out, the rifle does not
+  ok   the walker walks up the screen on W with its legs swung round
+  ok   three per mission, nothing carries over
+Emplacements, barrier wall and pings (05c-emplace)
+  ok   HMG nest, Anchor cannon and Breakwater wall are defense stratagems with icons and unlock costs
+  ok   E mans a landed gun from its seat
+  ok   hmgnest turns a full circle in both directions at its configured speed
+  ok   atnest turns a full circle in both directions at its configured speed
+  ok   the HMG overheats after about 55 rounds, locks until it has cooled right down
+  ok   frontal hits land on the gun shield, hits from behind reach the gunner
+  ok   kit keys do nothing while manning; E leaves
+  ok   the cannon fires exactly its 14 shells
+  ok   the wall blocks and is chewed by hunting bugs, stops enemy shots and takes blast damage
+  ok   a wall at 0 HP is removed
+  ok   a ground ping sets a waypoint marker; pinging near it clears it
+  ok   pinging a bug tags it (on the markers), pinging it again untags it
+  ok   tags and waypoints expire on their own
+  ok   emplacements and pings do not carry over to the next mission
+Descants, Belfry and Undertones
+  ok   Descants join the mix from mission 3, Undertones from 4, both at modest weights
+  ok   a Belfry stands on some maps from mission 3, never before, always in the same free spot
+  ok   a Belfry starts with Descants circling it (4)
+  ok   only pen 3+ rounds and blasts hurt a Belfry; destroying it pays samples
+  ok   a Descant screeches, hovers, then dives at a marked spot
+  ok   a tunnelling Undertone ignores bullets and takes half from blasts
+Carry-over between missions
+  ok   a new mission starts clean
+Stealth and reinforcement sources
+  ok   no timer or quake ambush in 90 seconds without active sources
+  ok   patrol takedown is silent and killing a signalling spotter stops the call
+  ok   a guard can finish one call for a breach
+  ok   shared cooldown and mission limit apply and reset on deployment
+Extraction on a cleared map
+  ok   three fresh extraction waves, once each (0,14,28,42,42)
+  ok   squads approach the pad from offscreen without a breach and stop spawning on landing
+Spawn room, extraction, aggro and targeting
+  ok   sleeping bugs leave room under the cap (69 of 120)
+  ok   an objective mobilises a full wave on a fresh map (18 of 18)
+  ok   at most 5 nests (5)
+  ok   hunting bugs keep hunting through a death
+  ok   turret targeting sees the Shield Skitter plate (front 4, side 0)
+  ok   pulling the trigger ends a sprint
+  ok   story lines are queued on the game clock
+NaN sweep
+  ok   positions and health stay finite through a 4 s brawl ({"bad":0,"n":72})
+Limb injuries
+  ok   no injuries in the tutorial
+  ok   legs and arms can be injured independently
+  ok   a hurt leg slows you, capped against other slows
+  ok   light hits never injure, heavy ones can
+  ok   a stim at full health cures injuries
+  ok   bleeding stops and never kills
+Support weapons: charge cannon, Gavel tubes, autocannon, heat beam
+  ok   the 4 new support weapons have unique codes that are no prefix of any other, icons and costs
+  ok   they have sounds and loadout previews
+  ok   charge cannon: an early release winds down, a full release fires
+  ok   charge cannon: holding past full fires by itself
+  ok   charge cannon: trigger path fires a piercing shot, then cools for 10 s
+  ok   heat beam: overheats after its heat time and cools when idle
+  ok   heat beam: overheating uses a spare sink, or vents when there are none
+  ok   heat beam: damage climbs while it stays on one bug
+  ok   autocannon: clip top-up, clip-clip-bolt when empty, a cut reload still needs the bolt
+  ok   Gavel: the pod holds two tubes, a fired tube is dropped and the next is picked up
+  ok   resupply rules: sinks and clips refill, the cannon and tubes need none
+Second faction: the Tithe (04f-machines)
+  ok   factionFor: missions 1-2 are always bugs, later ones are fixed per level
+  ok   about 35% of later missions are Tithe (35.0%)
+  ok   window.__faction overrides the pick
+  ok   Tithe maps: fabricators with 2-4 vents, no Cantor, Belfry, brood farm or spore tower
+  ok   bug spawns become machines on Tithe maps (the extraction titan becomes an Assessor Prime)
+  ok   the Tithe unit mix uses all 5 machine types and nothing else
+  ok   Assessor: front plate bounces medium rounds, the rear core takes crits
+  ok   a breach becomes a Collector drop that lands machines
+  ok   the dropship hovers while it drops units, is armoured against rifles and hurt by blasts
+  ok   a shot-down dropship stops its drop and crashes
+  ok   every machine type moves and fires bolts and rockets with no NaN ({"bad":0,"bolts":13,"rockets":1})
+  ok   explosives in the vents destroy a fabricator, which counts as a nest
+  ok   the next bug mission is back to normal
+Full Tithe mission in the real loop
+  ok   the HUD names the Tithe on a machine mission
+  ok   a Tithe firefight, drop and extraction stay finite ({"fac":"tithe","hud":"ULKAR MINOR · M5 · ASH WORLD · TITHEDESTROYER25:000 6","phase":"exfil","nests":0,"bad":0,"n":78,"prime":false})
+  ok   clearing the fabricators and objectives moves on to extraction (exfil)
+Third faction: the Coda (04h-coda)
+  ok   factionFor: the Coda hold ~20% of missions from 4, bugs stay the most common, the Tithe keep their share ({"bugs":0.465,"tithe":0.3475,"coda":0.1875})
+  ok   window.__faction = "coda" overrides the pick
+  ok   Coda maps: spires with 3-4 prongs, no Cantor, brood heart, evacuation, Belfry, brood farm or spore tower
+  ok   bug spawns become Coda units (the extraction titan a Great Requiem), the mix uses all 5 types
+  ok   shields: half from small arms, 1.5x from blasts, guard the body until broken, then regenerate
+  ok   Requiem: armour bounces medium rounds, the open heart takes double damage
+  ok   a breach becomes a warp rift that brings Coda units
+  ok   every Coda type acts: orbs, blinks and beams with no NaN ({"bad":0,"orbs":3,"blinks":57,"beams":338})
+  ok   explosives at the prongs shatter a spire, which counts as a nest; kills count, a Flicker kill counts for a hunter Major Order
+  ok   the next bug mission is back to normal after a Coda one
+Full Coda mission in the real loop
+  ok   the HUD names the Coda on a Coda mission
+  ok   a Coda firefight, rift and extraction (with a Great Requiem) stay finite ({"fac":"coda","hud":"VORRA VII · M6 · FROST WORLD · CODADESTROYER25:000 6","phase":"exfil","nests":0,"bad":0,"n":87,"great":true})
+  ok   shattering the spires and the objectives moves on to extraction (exfil)
+Coda switched off (CODA_ON = false)
+  ok   Coda off: factionFor never picks the Coda and window.__faction = "coda" falls back to the bugs
+  ok   Coda off: no spires or Coda chips on missions 1-30, nest labels stay Nests
+  ok   Coda off: a sector saved at a Coda level falls back to bugs and loads cleanly
+Day/night and weather
+  ok   the time of day and weather are seeded by the level (stable across calls and in genWorld)
+  ok   mission 1 starts in daylight, has no weather and never reaches night
+  ok   every time of day and weather turns up, and weather fits the biome
+  ok   night is dark and noon is the brightest
+  ok   bugs see about 40% less far at night (0.60)
+  ok   standing in a flare's light cancels the night bonus (1.00)
+  ok   fog cuts bug sight (0.66)
+  ok   the tutorial ignores time of day and weather
+  ok   the Lantern Flare code is unique (no prefix either way) and has an icon
+Evacuation and brood heart
+  ok   evacuation and brood heart are in the main objective rotation, never twice in a row ({"demo":6,"evac":5,"uplink":6,"alpha":3,"sabotage":4,"cells":5})
+  ok   the Sunder Charge code is unique and no other code is a prefix of it, or it of them
+  ok   colonists needed rise with difficulty and losses allowed match (10,12,14,15)
+  ok   an evacuation map has a shelter, a route and a free lifter pad away from the shelter
+  ok   an evacuation starts with 20 colonists in the shelter and no Sunder Charge
+  ok   getting the needed colonists out completes it; extra colonists pay a sample
+  ok   blasts and bullets hurt colonists and count as friendly fire
+  ok   losing too many colonists fails the mission
+  ok   a brood heart map hands out one Sunder Charge and the heart shrugs off bullets
+  ok   a charge that blows up out of reach refunds the stratagem
+  ok   a charge in reach breaks the heart, completes the objective and kills the soldier inside the blast
+  ok   a Sunder Charge thrown onto the heart lands on its flank, where it can be armed
+  ok   an armed charge draws nearby bugs in, but not the ones fighting the soldier
+  ok   evacuation groups wait at the door for the soldier and stay inside while bugs are there
+  ok   colonists step out of the soldier's line of fire
+  ok   bug bites on colonists are scaled by difficulty
+  ok   carrying a Warden core draws the sidearm; dropping it goes back to the gun
+Points of interest
+  ok   every map has a gun battery, a radar tower and a strongbox on free ground, the same each time
+  ok   the radar tower stands near the landing zone on every map
+  ok   the Battery Salvo code is unique and no other code is a prefix of it, or it of them
+  ok   sites start hidden and are found by walking near them; the radar tower is marked from the start
+  ok   shells are carried one at a time and load into the gun
+  ok   a fully loaded battery grants two Battery Salvos and the gun fires at the beacon
+  ok   the strongbox stays sealed without a code and a blast breaks it open for samples
+  ok   powering the radar tower reveals every site and shows every bug for a while
+  ok   cleared sites are counted for the results screen
+  ok   with a mast online the strongbox opens with its code
+  ok   Tithe maps get points of interest too
+Sector war map
+  ok   every sector has 6-9 planets, connected by lanes, with levels following on from the sector before
+  ok   the planet to mission level mapping stays stable
+  ok   the war save is repaired, old saves have none
+  ok   old saves migrate: won missions and the sector % become liberated planets, never a free sector
+  ok   a new sector opens only the landing planet; locked planets can not be picked
+  ok   wins raise the planet, liberating it opens its neighbours and moves on
+  ok   a loss lowers a contested planet; the sector bar is the planet average
+  ok   defence events hit a liberated planet, are suggested first and count down per mission
+  ok   winning there defends it, running out drops it to contested
+  ok   liberating every planet frees the sector and starts the next one
+  ok   an abandoned mission never starts a defence event
+Weapon attachments
+  ok   weapon save data is repaired, old saves seed the primary with half their kills, and it survives a round trip
+  ok   weapon levels follow kills; locked or misplaced attachments are never fitted
+  ok   every attachment changes the numbers with a trade-off and the base weapon is untouched
+  ok   a mission fits the attachments: magazine, laser, flashlight and night sight (primary only)
+  ok   only primary bullet kills level the weapon; pooled bullets reset the flag; the HUD shows the glyphs
+  ok   the customise panel lists every slot and stat and fits, clears and refuses attachments
+Stealth: cones, sneaking, takedowns
+  ok   bugs see full range ahead, a quarter behind; flyers see all round
+  ok   a bug facing you notices you; the same bug facing away does not
+  ok   Alt sneaks: slower, and bugs see you closer than walking
+  ok   melee on an unaware bug is a silent takedown (with a prompt); an aware bug just takes a hit
+  ok   heavies are backstabbed (hurt and dazed), not killed outright
+  ok   shots on a bug that has not noticed you do more damage
+Combat feel: hit reactions, stagger, bite, corpse slide
+  ok   hits jolt bugs; a heavy hit (or a frame of pellets) staggers a light bug once, with a cooldown
+  ok   heavies only jolt; a staggered hunter drops out of its leap
+  ok   a skitter rears back before it bites and misses if you step away
+  ok   kills slide the corpse along the blow, bigger bodies less
+  ok   rockets and grenades burst at the crosshair, not in your face, and still stop on a bug in the way
+  ok   a released code key is un-muted even while piloting a vehicle
+  ok   Tithe and enemy fire deaths are not counted as friendly fire
+Ground navigation
+  ok   rocks {"reached":8,"clips":0,"through":0,"searches":1}
+  ok   wall {"reached":8,"clips":0,"through":0,"searches":2}
+  ok   wreck {"reached":8,"clips":0,"through":0,"searches":1}
+  ok   gap {"reached":8,"clips":0,"through":14,"searches":2}
+  ok   open {"reached":8,"clips":0,"through":9,"searches":2}
+  ok   vehicle {"reached":8,"clips":0,"through":0,"searches":1}
+  ok   fire {"reached":8,"clips":0,"through":0,"searches":1}
+  ok   Tithe warning, last seen position and reacquisition {"warned":true,"locked":true,"searched":true,"reacquired":true}
+
+All good.

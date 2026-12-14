@@ -215,8 +215,8 @@ function drawStealthMeter() {
 function drawStealthFocus(a, calling) {
   if (!a || a.hp <= 0 || a.tut || G.player.dead || G.tut) return;
   let [x, y] = stealthScr(a.x, a.y);
-  const color = calling ? '#ff9a3a' : a.aggro ? '#ff6752' : '#ffd23c';
-  const label = calling ? 'CALL ' + a.calling.toFixed(1) + 's' : a.aggro ? 'SPOTTER' : a.inspectT > 0 ? 'INVESTIGATING' : 'SUSPICIOUS';
+  const color = calling ? a.d.mach ? '#ff807b' : a.d.coda ? '#c08cff' : '#ffb14a' : a.aggro ? '#ff6752' : '#ffd23c';
+  const label = calling ? (a.d.mach ? 'DROP ' : a.d.coda ? 'RIFT ' : 'BREACH ') + a.calling.toFixed(1) + 's' : a.aggro ? 'SPOTTER' : a.inspectT > 0 ? 'INVESTIGATING' : 'SUSPICIOUS';
   const off = x < 65 || x > VW - 65 || y < 95 || y > VH - 55;
   ctx.save();
   if (off) {
@@ -245,9 +245,9 @@ function drawTakedown(dt) {
     const [sx, sy] = stealthScr(a.x, a.y - a.r - 14), pulse = 0.75 + 0.25 * Math.sin(G.t * 9);
     ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.globalAlpha = pulse;
-    ctx.fillStyle = 'rgba(10,12,16,.8)'; ctx.fillRect(sx - 9, sy - 9, 18, 18);
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.strokeRect(sx - 9, sy - 9, 18, 18);
-    ctx.font = '800 13px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('V', sx, sy + 1);
+    ctx.fillStyle = 'rgba(10,12,16,.8)'; ctx.fillRect(sx - 17, sy - 9, 34, 18);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.strokeRect(sx - 17, sy - 9, 34, 18);
+    ctx.font = '800 13px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(controlLabel('KeyV'), sx, sy + 1, 31);
     ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)';
     const t = tdHeavy(a) ? 'BACKSTAB' : 'TAKEDOWN';
     ctx.strokeText(t, sx, sy - 17); ctx.fillStyle = '#e8f4ff'; ctx.fillText(t, sx, sy - 17);

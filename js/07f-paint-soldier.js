@@ -17,7 +17,7 @@ const SOL2 = {
     for (const pose of this.poses) {
       const body = 'sol2-' + pose + '-' + weight;
       files.push(body, body + '-glow');
-      if (armour().col !== '#f2c230') files.push(body + '-trim');
+      if (armourTrim() !== '#f2c230') files.push(body + '-trim');
     }
     for (const weapon of G.player.weapons) if (weapon) files.push('gun-' + sol2Gun(weapon));
     for (let i = 0; i < 5; i++) files.push('cape2-' + i);
@@ -68,7 +68,7 @@ function paintSoldier2(p, w, ra) {
   const gid = sol2Gun(w), lie = p.diveT > 0 || p.proneT > 0, pose = sol2Pose(gid), AR = armour(), wt = SOL2_WT[AR.wt] || 'm';
   const body = lie ? 'sol2-prone' : 'sol2-' + pose + '-' + wt, bim = pimg(body), gim = pimg('gun-' + gid);
   if (!bim || !gim || !sol2A(body) || !sol2A('gun-' + gid)) return null;
-  SOL2.t = G.t; return { v2: 1, i: pIdx(ra), ra, gid, body, bim, gim, lie, col: AR.col === '#f2c230' ? '#facc15' : AR.col, pose };
+  SOL2.t = G.t; return { v2: 1, i: pIdx(ra), ra, gid, body, bim, gim, lie, col: armourTrim(AR), pose };
 }
 function paintCape2(p, PS, cp) {
   if (PS.lie) return; // the prone atlas has the cape laid over the legs
@@ -130,7 +130,7 @@ function paintDeadSoldier(p) {
   ctx.save(); ctx.translate(p.deadX, p.deadY);
   ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(3, 5, 30, 24, ra, 0, TAU); ctx.fill();
   ctx.rotate(ra - i / 32 * TAU); ctx.scale(K, K); ctx.globalAlpha *= 0.4 + 0.6 * k;
-  sol2Cell(ctx, 'sol2-dead', i, im); sol2TrimDraw(ctx, 'sol2-dead', i, armour().col);
+  sol2Cell(ctx, 'sol2-dead', i, im); sol2TrimDraw(ctx, 'sol2-dead', i, armourTrim());
   ctx.restore(); return true;
 }
 /* visor and gun lights into the glow map (from paintGlow) */
