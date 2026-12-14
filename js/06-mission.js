@@ -35,44 +35,49 @@ function startMission(level) {
   G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
   envStart(); // day/night and weather (08b-daynight)
-  G.phase = 'obj'; G.waveT = Math.max(28, 55 - lvlScale(level) * 3) * G.diff.wave; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
+  G.phase = 'obj'; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
   G.maxAliens = Math.round((50 + lvlScale(level) * 7) * G.diff.cap);
-  G.msgs = []; G.msgDirty = true; G.storyQ = []; G.exBreach = 0;
+  G.msgs = []; G.msgDirty = true; G.storyQ = []; G.breachBanner = 0; G.calls = { used: 0, ready: 0, caller: null };
   // the bugs placed now fill at most 60% of the cap: the rest is room for nest spawns (objective waves may pass the cap)
   const idleCap = Math.round(G.maxAliens * 0.6) - (G.world.roost ? 4 : 0), room = () => G.aliens.length < idleCap;
   // nest guards first, so every nest keeps its guard
-  for (const n of w.nests) for (let i = 0; i < Math.max(1, Math.round((2 + lvlScale(level)) * G.diff.group)) && room(); i++) {
+  for (const n of w.nests) for (let i = 0; i < G.diff.guards && room(); i++) {
     const a = spawnAlien(i === 0 && level > 1 ? 'spitter' : 'skitter', n.x + rand(-90, 90), n.y + rand(-90, 90), false);
-    if (a) { a.emerge = 0; pushOut(a, a.r); }
+    if (a) { a.guard = n; a.emerge = 0; pushOut(a, a.r); }
   }
-  // patrols: groups of 4-8 walking between points; when they spot you, one calls for help
-  const npat = Math.max(2, Math.round((4 + lvlScale(level)) * G.diff.group));
-  for (let g = 0; g < npat && room(); g++) {
-    for (let tries = 0; tries < 30; tries++) {
-      const x = rand(300, w.W - 300), y = rand(300, w.H - 300);
-      if (d2(x, y, w.start.x, w.start.y) < 1000 * 1000 || !freeSpot(x, y, 30)) continue;
-      const pt = { wx: x, wy: y, members: [], alerted: false };
-      const n = 4 + ((Math.random() * 5) | 0);
-      for (let i = 0; i < n && room(); i++) {
-        const a = spawnAlien(i < 2 ? 'skitter' : alienType(), x + rand(-50, 50), y + rand(-50, 50), false);
-        if (a) { a.emerge = 0; a.patrol = pt; a.offX = rand(-45, 45); a.offY = rand(-45, 45); pushOut(a, a.r); pt.members.push(a); }
-      }
-      if (pt.members.length) G.patrols.push(pt);
+  // The extraction heavy can be scouted and killed before calling the shuttle.
+  if (level >= 4 && (level >= 6 || Math.random() < 0.6)) {
+    const e = w.extract;
+    for (let k = 0; k < 30; k++) {
+      const a = Math.random() * TAU, x = e.x + Math.cos(a) * 800, y = e.y + Math.sin(a) * 800;
+      if (!freeSpot(x, y, 64) || d2(x, y, w.start.x, w.start.y) < 900 ** 2) continue;
+      e.titan = spawnAlien('titan', x, y, false);
+      if (e.titan) { e.titan.emerge = 0; e.titan.stT = 4; }
       break;
     }
   }
-  // idle groups scattered around the planet (not near the landing zone)
-  const groups = Math.round((6 + lvlScale(level)) * G.diff.group);
-  for (let g = 0; g < groups && room(); g++) {
+  // Keep patrols within the idle budget. Seed a route near each defence site so alarms
+  // can draw local attackers even after the player seals the last hole.
+  const sites = w.evac ? [w.evac, w.evac.pad] : w.heart ? [w.heart] : w.gen ? [w.gen] : w.terminals;
+  const slots = idleCap - G.aliens.length;
+  const npat = Math.min(G.diff.patrols + Math.floor(lvlScale(level) / 3), Math.floor(slots / (G.diff.patrolSize - 1)));
+  for (let g = 0; g < npat && room(); g++) {
     for (let tries = 0; tries < 30; tries++) {
-      const x = rand(200, w.W - 200), y = rand(200, w.H - 200);
-      if (d2(x, y, w.start.x, w.start.y) < 900 * 900 || !freeSpot(x, y, 30)) continue;
-      const n = 2 + ((Math.random() * (2 + lvlScale(level) * 0.5)) | 0);
+      const site = tries < 20 ? sites[g] : null;
+      const angle = Math.random() * TAU, radius = rand(400, 620);
+      const x = site ? site.x + Math.cos(angle) * radius : rand(300, w.W - 300);
+      const y = site ? site.y + Math.sin(angle) * radius : rand(300, w.H - 300);
+      if (site && !lineOfSight(x, y, site.x, site.y)) continue;
+      if (d2(x, y, w.start.x, w.start.y) < 1000 * 1000 || !freeSpot(x, y, 30)) continue;
+      const pt = { wx: x, wy: y, site, members: [] };
+      const remaining = idleCap - G.aliens.length;
+      const n = Math.min(G.diff.patrolSize + Math.floor(Math.random() * 3) - 1, Math.floor(remaining / (npat - g)));
       for (let i = 0; i < n && room(); i++) {
-        const a = spawnAlien(alienType(), x + rand(-50, 50), y + rand(-50, 50), false);
-        if (a) { a.emerge = 0; pushOut(a, a.r); }
+        const a = spawnAlien(i < 2 ? 'skitter' : groundType(), x + rand(-50, 50), y + rand(-50, 50), false);
+        if (a) { a.emerge = 0; a.patrol = pt; a.offX = rand(-45, 45); a.offY = rand(-45, 45); pushOut(a, a.r); pt.members.push(a); }
       }
+      if (pt.members.length) G.patrols.push(pt);
       break;
     }
   }
@@ -80,27 +85,41 @@ function startMission(level) {
   buildMinimapBase();
 }
 
-/* spawn a group of aliens digging out around (cx,cy), between minR and maxR away from it, and out of the player's sight when possible */
-function spawnGroup(cx, cy, n, minR, maxR, aggro) {
-  n = Math.max(1, Math.round(n * G.diff.group));
-  const p = G.player, w = G.world;
-  let spawned = 0;
-  for (let tries = 0; tries < 40 && spawned < n; tries++) {
-    const a = Math.random() * TAU, r = rand(minR, maxR);
-    const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-    if (!freeSpot(x, y, 30)) continue;
-    if (d2(x, y, p.x, p.y) < 380 * 380) continue;
-    if (G.faction === MACH_ID) { decal(x, y, 30, '', 4); } else if (G.faction === CODA_ID) { codaBlinkFx(x, y); } else { G.breaches.push({ x, y, t: 1.2 }); decal(x, y, 34, 'rgba(50,35,20,.5)', 2); } // machines fall from above instead of digging out
-    const t0 = alienType(), pack = t0 === 'hunter'; // hunters come in packs of 3-5
-    const k = Math.min(n - spawned, pack ? 3 + ((Math.random() * 3) | 0) : 2 + ((Math.random() * 3) | 0));
-    for (let i = 0; i < k; i++) {
-      const al = spawnAlien(pack ? 'hunter' : i === 0 ? t0 : alienType(), x + rand(-25, 25), y + rand(-25, 25), aggro, true); // objective waves may pass the cap (up to 2x), sleeping bugs must not starve them
-      if (al) { al.emerge = 0.4 + i * 0.25; if (al.d.mach) { al.dropIn = true; al.emerge = Math.min(0.55, 0.3 + i * 0.08); } else if (al.d.coda) al.warp = true; pushOut(al, al.r); spawned++; }
-    }
-  }
-  return spawned;
+// Walking units can follow routes, show vision cones and be intercepted on foot.
+function groundType() {
+  const type = alienType();
+  return ALIENS[type].fly || ALIENS[type].under ? 'hunter' : type;
 }
-/* fewer and smaller breaches as hive nests die: 1 with all nests alive, 0.3 with none left */
+
+// Objective alarms draw nearby units first. Extra defenders must leave a live hole or vent.
+function spawnGroup(cx, cy, n) {
+  const count = Math.max(1, Math.round(n * G.diff.group));
+  const distance = a => d2(a.x, a.y, cx, cy);
+  const nearby = G.aliens.filter(a => a.hp > 0 && !a.aggro && !a.rally && !a.under && !a.d.fly && !a.tut && !a.alpha && !a.prey && !a.lure && distance(a) < 1400 ** 2);
+  nearby.sort((a, b) => distance(a) - distance(b));
+  const source = G.world.nests.filter(n => !n.dead && n.holes.some(h => !h.dead))
+    .sort((a, b) => distance(a) - distance(b))[0];
+  let sent = 0;
+  for (; sent < count; sent++) {
+    const a = nearby[sent] || (source && spawnGuard(source, groundType(), true));
+    if (!a) break;
+    a.rally = { x: cx, y: cy };
+  }
+  return sent;
+}
+
+function spawnGuard(n, type, force = false) {
+  const live = n.holes.filter(h => !h.dead), h = live[(Math.random() * live.length) | 0];
+  const a = h && spawnAlien(type, h.x + rand(-4, 4), h.y + rand(-4, 4), false, force);
+  if (a) {
+    a.guard = n;
+    if (n.fab) fabSpawned(n, h, a);
+    else if (n.spire) spireSpawned(n, h, a);
+    else burst(a.x, a.y, 6, '#5a4028', 60, 0.4, 3);
+  }
+  return a;
+}
+/* smaller reinforcements as hive nests die: 1 with all nests alive, 0.3 with none left */
 function hiveFactor() { const n = G.world.nests.length; return n ? 0.3 + 0.7 * nestsLeft() / n : 1; }
 function doneCount() { const w = G.world; return w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
 function nestsLeft() { return G.world.nests.filter(n => !n.dead).length; }
@@ -132,14 +151,13 @@ function updateMission(dt) {
     if (!t.active) {
       t.active = true;
       msg('Uplink ' + t.label + ': uploading…', '#4fc3ff');
-      spawnGroup(t.x, t.y, (3 + lvlScale(G.level) * 1.5) * hiveFactor(), 500, 700, true);
+      spawnGroup(t.x, t.y, (3 + lvlScale(G.level) * 1.5) * hiveFactor());
       AU.play('alarm');
     }
     const before = t.progress;
     t.progress = Math.min(1, t.progress + dt / 16);
     if (((before * 20) | 0) !== ((t.progress * 20) | 0)) AU.play('upload');
-    t.spawnT -= dt;
-    if (t.spawnT <= 0) { t.spawnT = Math.max(5, 9 - lvlScale(G.level) * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(t.x, t.y, (2 + lvlScale(G.level) * 0.7) * hiveFactor(), 480, 680, true); }
+    if (before < 0.5 && t.progress >= 0.5) spawnGroup(t.x, t.y, (3 + lvlScale(G.level)) * hiveFactor());
     if (t.progress >= 1) {
       t.done = true;
       const left = w.terminals.length - doneCount();
@@ -159,30 +177,12 @@ function updateMission(dt) {
     n.spawnT -= dt;
     if (n.spawnT <= 0) {
       n.spawnT = Math.max(2.5, 6 - lvlScale(G.level) * 0.4) * rand(0.8, 1.2) * G.diff.nest;
-      const live = n.holes.filter(h => !h.dead), h = live[(Math.random() * live.length) | 0]; // bugs crawl out of a random living hole
-      const al = h && spawnAlien(Math.random() < 0.15 + lvlScale(G.level) * 0.03 ? 'spitter' : 'skitter', h.x + rand(-4, 4), h.y + rand(-4, 4), dd < 650 * 650);
-      if (al) { al.emerge = 0.5; if (n.fab) fabSpawned(n, h, al); else if (n.spire) spireSpawned(n, h, al); else burst(al.x, al.y, 6, '#5a4028', 60, 0.4, 3); }
-    }
-  }
-  // roaming breaches
-  if (alive && !G.tut) {
-    G.waveT -= dt;
-    if (G.waveT <= 0) {
-      G.waveT = Math.max(30, 60 - lvlScale(G.level) * 3) * rand(0.8, 1.2) * G.diff.wave / hiveFactor();
-      const size = (4 + lvlScale(G.level) * 1.5 + doneCount()) * hiveFactor();
-      for (let k = 0; k < 20; k++) { const a = Math.random() * TAU, d = rand(560, 760), bx = p.x + Math.cos(a) * d, by = p.y + Math.sin(a) * d; if (freeSpot(bx, by, 40)) { startBreach(bx, by, Math.round(size)); break; } } // breach waves crack open the ground
+      spawnGuard(n, Math.random() < 0.15 + lvlScale(G.level) * 0.03 ? 'spitter' : 'skitter');
     }
   }
   // extraction
   if (G.extractT >= 0) {
     G.extractT -= dt;
-    G.extractSpawnT -= dt;
-    // every nest is dead by now, so hiveFactor() would always be at its 0.3 minimum: extraction keeps 80% strength instead
-    if (G.extractSpawnT <= 0) { G.extractSpawnT = Math.max(4.5, 8 - lvlScale(G.level) * 0.4) * G.diff.wave / 0.8; spawnGroup(w.extract.x, w.extract.y, (2 + lvlScale(G.level) * 0.8) * 0.8, 520, 720, true); }
-    if ((G.exBreach < 1 && G.extractT <= 40) || (G.exBreach < 2 && G.extractT <= 20)) { // two breaches near the pad make the wait a real fight
-      G.exBreach++;
-      for (let k = 0; k < 20; k++) { const a = Math.random() * TAU, d = rand(480, 640), bx = w.extract.x + Math.cos(a) * d, by = w.extract.y + Math.sin(a) * d; if (freeSpot(bx, by, 40)) { startBreach(bx, by, Math.round((6 + lvlScale(G.level) * 1.2) * G.diff.group)); break; } }
-    }
     if (G.extractT <= 10 && !G.shuttle) { G.shuttle = { t: 0, state: 'approach', board: 0, ramp: 0, x: w.extract.x - 1500, y: w.extract.y - 500, h: 600 }; msg('Heron on approach', '#ffd23c'); AU.play('heron', 0, w.extract.x, w.extract.y); }
     if (G.extractT <= 0) { G.extractT = -1; G.shuttle.state = 'wait'; msg('Heron landed. Board the ramp!', '#ffd23c'); }
   }
@@ -194,9 +194,15 @@ function updateMission(dt) {
   if (w.tower && !w.tower.dead && Math.random() < dt * 5) { const q = part(w.tower.x + 12 + rand(-6, 6), w.tower.y - 46, rand(-15, 15), -rand(20, 45), rand(1.5, 2.5), rand(5, 9), 'rgba(255,140,40,.35)', 0.97, 12); q.kind = 3; }
   // patrols pick a new point when they reach theirs
   for (const pt of G.patrols) {
-    if (pt.alerted) continue;
+    if (pt.members.some(m => m.hp > 0 && (m.aggro || m.rally))) continue;
     const lead = pt.members.find(m => m.hp > 0); if (!lead) continue;
-    if (d2(lead.x, lead.y, pt.wx, pt.wy) < 80 * 80) for (let k = 0; k < 10; k++) { const a = Math.random() * TAU, d = rand(500, 900), nx = clamp(pt.wx + Math.cos(a) * d, 200, w.W - 200), ny = clamp(pt.wy + Math.sin(a) * d, 200, w.H - 200); if (freeSpot(nx, ny, 30)) { pt.wx = nx; pt.wy = ny; break; } }
+    if (d2(lead.x, lead.y, pt.wx, pt.wy) >= 80 * 80) continue;
+    for (let k = 0; k < 10; k++) {
+      const a = Math.random() * TAU, d = pt.site ? rand(350, 700) : rand(500, 900);
+      const nx = clamp((pt.site ? pt.site.x : pt.wx) + Math.cos(a) * d, 200, w.W - 200);
+      const ny = clamp((pt.site ? pt.site.y : pt.wy) + Math.sin(a) * d, 200, w.H - 200);
+      if (freeSpot(nx, ny, 30) && lineOfSight(lead.x, lead.y, nx, ny)) { pt.wx = nx; pt.wy = ny; break; }
+    }
   }
   // samples: walk over them; they're lost on death unless you recover the drop
   if (alive) {
@@ -278,7 +284,6 @@ function updateHazard(dt) {
     else if (h.t <= 0 && alive) {
       h.t = rand(45, 70); h.quake = 2.5;
       msg('Tremor!', '#c8a070'); AU.play('bigboom'); AU.muffle(0.8);
-      spawnGroup(p.x, p.y, (2 + lvlScale(G.level)) * hiveFactor(), 420, 620, true); // the ground shakes bugs loose
     }
   }
 }

@@ -118,7 +118,7 @@ function poiInteract(p) {
   }
   return false;
 }
-function poiWave(q, f) { if (!G.tut) spawnGroup(q.x, q.y, (2 + lvlScale(G.level) * 0.5) * f * hiveFactor(), 460, 640, true); }
+function poiWave(q, f) { if (!G.tut) spawnGroup(q.x, q.y, (2 + lvlScale(G.level) * 0.5) * f * hiveFactor()); }
 
 /* ---------- per frame (from updateObjectives) ---------- */
 function updatePoi(dt, alive) {

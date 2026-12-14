@@ -614,10 +614,11 @@ function termArrow(dir) {
 
 /* ---------- extraction ---------- */
 function startExtraction() {
-  G.extractT = 60; G.extractSpawnT = 3; G.stratUsed++; bark('extract');
-  if (G.level >= 4 && (G.level >= 6 || Math.random() < 0.6)) { // a Bile Titan comes for the pad
-    const e = G.world.extract;
-    for (let k = 0; k < 30; k++) { const a = Math.random() * TAU, x = e.x + Math.cos(a) * 800, y = e.y + Math.sin(a) * 800; if (!freeSpot(x, y, 64)) continue; const t = spawnAlien('titan', x, y, true, true); if (t) { t.emerge = 0; t.stT = 4; } break; }
+  G.extractT = 60; G.stratUsed++; bark('extract');
+  const { x, y, titan } = G.world.extract;
+  spawnGroup(x, y, 12 + lvlScale(G.level));
+  if (titan && titan.hp > 0) {
+    titan.rally = { x, y };
     if (G.faction === MACH_ID) { msg('ASSESSOR PRIME DETECTED', '#ff5a48'); AU.play('dropalarm'); } else if (G.faction === CODA_ID) { msg('GREAT REQUIEM DETECTED', CODA_COL); AU.play('riftopen'); } else { msg('BILE TITAN DETECTED', '#ffb21e'); AU.play('alarm'); }
   }
   msg('Heron inbound. Hold the pad!', '#ffd23c');

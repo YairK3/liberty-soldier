@@ -5,7 +5,7 @@ const G = {
   aliens: [], beacons: [], pods: [], turrets: [], strikes: [], zones: [], booms: [], nades: [], jets: [], breaches: [],
   fires: [], gas: [], arcs: [], beams: [], lasers: [], mines: [], shields: [], active: [],
   shake: 0, cam: { x: 0, y: 0 }, kills: 0, deaths: 0, lives: 5, maxLives: 5,
-  phase: 'obj', waveT: 45, extractT: -1, extractSpawnT: 0, shuttle: null, overT: -1, result: null,
+  phase: 'obj', calls: null, extractT: -1, shuttle: null, overT: -1, result: null,
   cd: {}, menu: { open: false, input: '', ready: null, err: 0 }, maxAliens: 80, diff: DIFFS[1], tut: null, bonus: {}, wind: { x: 10, y: -4 }, stat: { fire: 0, gas: 0, bile: 0, stim: 0 }, windA: 0, lobs: [], puddles: [], patrols: [], breachEv: [], kick: { x: 0, y: 0 }, bloom: 0, falcon: { uses: {}, rearm: 0, re: {} }, carried: { c: 0, r: 0 }, sampleDrops: [], optDone: false, intro: null, zoom: 1, shots: 0, hits: 0, stratUsed: 0, hitMark: { t: 0, kill: false },
 };
 
@@ -652,14 +652,36 @@ function sightRange() {
   const sp = Math.hypot(p.vx, p.vy);
   return (p.sprint ? SIGHT.sprint : sp > 30 ? (p.sneak ? SIGHT.sneak : SIGHT.walk) : SIGHT.still) * (hasModule('scramblers', 2) ? 0.85 : 1);
 }
-/* a patrol that spots you turns on you, and one bug calls for help: kill it within 3 s or the bugs breach */
-function alertPatrol(pt, spotter) {
-  if (pt.alerted) return;
-  pt.alerted = true;
-  for (const m of pt.members) if (m.hp > 0) m.aggro = true;
-  const caller = pt.members.find(m => m.hp > 0 && (m.type === 'skitter' || m.type === 'hunter')) || spotter;
-  caller.calling = 3; caller.callMax = 3;
+// A shared mission budget prevents nearby squads and newly produced guards chaining calls.
+function requestHelp(caller) {
+  const calls = G.calls;
+  if (calls.used >= G.diff.callLimit || G.time < calls.ready || calls.caller || G.tut) return;
+  if (caller.under || caller.d.fly || caller.emerge > 0 || caller.hp <= 0) return;
+  calls.caller = caller;
+  calls.ready = G.time + G.diff.callCooldown;
+  caller.calling = caller.callMax = G.diff.callWindup;
+  if (caller.stalk) caller.reveal = caller.callMax;
   if (G.faction === MACH_ID) { msg('A ' + caller.d.name + ' is calling a drop: kill it!', '#ff5a48'); AU.play('lockon'); } else if (G.faction === CODA_ID) { msg('A ' + caller.d.name + ' is opening a rift: kill it!', CODA_COL); AU.play('orbcharge'); } else { msg('A bug is calling for help: kill it!', '#ff9a3a'); AU.play('roar'); }
+}
+function spotted(a) {
+  const alert = b => {
+    b.aggro = b.spotted = true;
+    b.alertT = 0.8;
+    b.unseen = b.sus = 0;
+    b.rally = null;
+  };
+  alert(a);
+  if (a.patrol) {
+    for (const m of a.patrol.members) if (m.hp > 0) alert(m);
+    requestHelp(a);
+  } else {
+    if (a.guard && !a.guard.dead) requestHelp(a);
+    queryAliens(a.x, a.y, 160);
+    for (let i = 0; i < nearN; i++) {
+      const b = G.aliens[NEAR[i]];
+      if (b.hp > 0 && !b.aggro && !b.patrol && !b.tut) alert(b);
+    }
+  }
 }
 /* bug breach: the ground cracks open with an orange glow, then 10-20 bugs climb out one after another */
 function startBreach(x, y, n) {
@@ -849,6 +871,11 @@ function updateAliens(dt) {
   const pAlive = !p.dead && p.dropT <= 0;
   let nearN2 = 0, aggroN = 0;
   const stealth = armourHas('quiet') ? 0.75 : 1, sight = sightRange() * stealth * envSight(p.x, p.y) * attSight(), noise = (G.noise || 0) * stealth; G.noise = 0; // Low Profile armour
+  if (G.calls.caller && G.calls.caller.hp <= 0) {
+    G.calls.caller.calling = 0;
+    G.calls.caller = null;
+    msg('Reinforcement call stopped', '#9fd8ff');
+  }
   STL.sight = sight; stealthReset();
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
@@ -879,7 +906,7 @@ function updateAliens(dt) {
       else if (!(p.sprint && dist < STEALTH.steps)) a.sus = Math.max(0, (a.sus || 0) - dt * 0.4);
       stealthHear(a, dist, dt, p, dx, dy);
       if (noise > 0 && dist < noise) { a.sus = Math.max(a.sus || 0, dist < noise * 0.55 ? 1 : 0.7); if (!a.patrol) { a.wx = p.x; a.wy = p.y; a.wanderT = 5; } } // gunfire: close bugs turn on you, others come to look
-      if (a.sus >= 1) { a.sus = 0; a.spotted = true; a.alertT = 0.8; a.unseen = 0; if (a.patrol) alertPatrol(a.patrol, a); else { a.aggro = true; queryAliens(a.x, a.y, 160); for (let n = 0; n < nearN; n++) { const b = A[NEAR[n]]; if (b.hp > 0 && !b.aggro && !b.patrol && !b.tut) { b.aggro = true; b.spotted = true; b.alertT = 0.8; b.unseen = 0; } } } } // its group joins in
+      if (a.sus >= 1) spotted(a);
     }
     if (a.aggro && a.spotted && pAlive) { // bugs that only spotted you lose you if you break line of sight for long enough
       if (a.losT <= 0) { a.losT = 0.3; a.los = dist < 900 && lineOfSight(a.x, a.y, p.x, p.y); }
@@ -893,7 +920,16 @@ function updateAliens(dt) {
     if (a.calling > 0) { // calling for help: stands still in an orange spore plume
       a.calling -= dt; spd = 0;
       if (Math.random() < dt * 20) { const q = part(a.x + rand(-8, 8), a.y + rand(-8, 8), rand(-15, 15), -rand(30, 60), rand(1, 1.6), rand(6, 10), a.d.mach ? 'rgba(255,70,50,.4)' : 'rgba(255,140,40,.45)', 0.96, 14); q.kind = 3; }
-      if (a.calling <= 0) { startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group)); }
+      if (a.calling <= 0) {
+        G.calls.caller = null;
+        G.calls.used++;
+        startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group));
+      }
+    } else if (a.rally && !a.aggro && !a.prey && !a.lure) {
+      // Search the alarm location at full speed. The player still has to be detected.
+      const rx = a.rally.x - a.x, ry = a.rally.y - a.y, r = Math.hypot(rx, ry);
+      if (r < 60) a.rally = null;
+      else { wantX = rx / r; wantY = ry / r; }
     } else if (a.d.mach && (a.aggro || a.d.fly)) { // Tithe machines: their own AI (04f-machines), writes FLY
       updateMachine(a, dt, p, dx, dy, dist, pAlive);
       wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
