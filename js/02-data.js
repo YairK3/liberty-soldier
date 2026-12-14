@@ -168,13 +168,13 @@ const MISSION_LIMIT = 25 * 60; // seconds until the destroyer leaves orbit
 /* Difficulty multipliers. "Hard" is the original balance; "Normal" is the default. */
 const DIFFS = [
   { name: 'Easy', desc: 'Aliens hit softer, die faster and come in small groups. 8 reinforcements.', dmg: 0.45, hp: 0.7, group: 0.55, wave: 1.6, cap: 0.6, nest: 1.5,
-    patrols: 3, patrolSize: 5, guards: 1, callWindup: 3, callCooldown: 55, callLimit: 3, lives: 8, cd: 0.8 },
+    extractWave: 10, patrols: 3, patrolSize: 5, guards: 1, callWindup: 3, callCooldown: 55, callLimit: 3, lives: 8, cd: 0.8 },
   { name: 'Normal', desc: 'A fair fight for most players. 6 reinforcements.', dmg: 0.7, hp: 0.85, group: 0.75, wave: 1.25, cap: 0.8, nest: 1.15,
-    patrols: 4, patrolSize: 6, guards: 1, callWindup: 3, callCooldown: 45, callLimit: 5, lives: 6, cd: 0.9 },
+    extractWave: 14, patrols: 4, patrolSize: 6, guards: 1, callWindup: 3, callCooldown: 45, callLimit: 5, lives: 6, cd: 0.9 },
   { name: 'Hard', desc: 'The original balance: big swarms, hard hits. 5 reinforcements.', dmg: 1, hp: 1, group: 1, wave: 1, cap: 1, nest: 0.9,
-    patrols: 5, patrolSize: 7, guards: 2, callWindup: 3, callCooldown: 35, callLimit: 7, lives: 5, cd: 1 },
+    extractWave: 18, patrols: 5, patrolSize: 7, guards: 2, callWindup: 3, callCooldown: 35, callLimit: 7, lives: 5, cd: 1 },
   { name: 'Extreme', desc: 'Even bigger swarms and harder hits. 3 reinforcements.', dmg: 1.3, hp: 1.2, group: 1.3, wave: 0.85, cap: 1.2, nest: 0.7,
-    patrols: 6, patrolSize: 8, guards: 2, callWindup: 3, callCooldown: 25, callLimit: 9, lives: 3, cd: 1.1 },
+    extractWave: 22, patrols: 6, patrolSize: 8, guards: 2, callWindup: 3, callCooldown: 25, callLimit: 9, lives: 3, cd: 1.1 },
 ];
 
 /* Mission modifiers: optional risk for extra sample pay. They edit a per-mission copy of the difficulty (startMission), so

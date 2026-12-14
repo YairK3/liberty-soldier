@@ -616,7 +616,7 @@ function termArrow(dir) {
 function startExtraction() {
   G.extractT = 60; G.stratUsed++; bark('extract');
   const { x, y, titan } = G.world.extract;
-  spawnGroup(x, y, 12 + lvlScale(G.level));
+  extractionWave();
   if (titan && titan.hp > 0) {
     titan.rally = { x, y };
     if (G.faction === MACH_ID) { msg('ASSESSOR PRIME DETECTED', '#ff5a48'); AU.play('dropalarm'); } else if (G.faction === CODA_ID) { msg('GREAT REQUIEM DETECTED', CODA_COL); AU.play('riftopen'); } else { msg('BILE TITAN DETECTED', '#ffb21e'); AU.play('alarm'); }

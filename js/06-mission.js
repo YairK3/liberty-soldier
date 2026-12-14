@@ -91,6 +91,27 @@ function groundType() {
   return ALIENS[type].fly || ALIENS[type].under ? 'hunter' : type;
 }
 
+// The Heron signal brings in fresh squads even after every nest is sealed.
+// Enter on foot outside the camera, never through the detection-only breach system.
+function extractionWave() {
+  const pad = G.world.extract, p = G.player;
+  const count = G.diff.extractWave + Math.floor(lvlScale(G.level) / 2);
+  let sent = 0;
+  for (let i = 0; i < 120 && sent < count; i++) {
+    const angle = Math.random() * TAU, r = rand(540, 820);
+    const x = pad.x + Math.cos(angle) * r, y = pad.y + Math.sin(angle) * r;
+    if (inView(x, y, 90) || !freeSpot(x, y, 75) || d2(x, y, p.x, p.y) < 460 ** 2) continue;
+    if (i < 80 && !lineOfSight(x, y, pad.x, pad.y)) continue;
+    for (let j = 0; j < 5 && sent < count; j++) {
+      const a = spawnAlien(j < 2 ? 'skitter' : groundType(), x + rand(-35, 35), y + rand(-35, 35), false, true);
+      if (!a) return; // respect the existing hard cap
+      a.emerge = 0;
+      a.rally = { x: pad.x, y: pad.y };
+      sent++;
+    }
+  }
+}
+
 // Objective alarms draw nearby units first. Extra defenders must leave a live hole or vent.
 function spawnGroup(cx, cy, n) {
   const count = Math.max(1, Math.round(n * G.diff.group));
@@ -182,7 +203,11 @@ function updateMission(dt) {
   }
   // extraction
   if (G.extractT >= 0) {
+    const before = G.extractT;
     G.extractT -= dt;
+    // One push midway to approach, then a final push as the Heron arrives.
+    if (before > 35 && G.extractT <= 35) extractionWave();
+    if (before > 10 && G.extractT <= 10) extractionWave();
     if (G.extractT <= 10 && !G.shuttle) { G.shuttle = { t: 0, state: 'approach', board: 0, ramp: 0, x: w.extract.x - 1500, y: w.extract.y - 500, h: 600 }; msg('Heron on approach', '#ffd23c'); AU.play('heron', 0, w.extract.x, w.extract.y); }
     if (G.extractT <= 0) { G.extractT = -1; G.shuttle.state = 'wait'; msg('Heron landed. Board the ramp!', '#ffd23c'); }
   }
