@@ -7,6 +7,9 @@ function startMission(level) {
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
   G.smokes.length = 0; // smoke grenade clouds
   G.lobs.length = 0; G.puddles.length = 0; G.patrols.length = 0; G.breachEv.length = 0; G.sampleDrops.length = 0;
+  stealthReset(); STL.detector = STL.td = null; STL.pops.length = 0; STL.lostT = -99;
+  G.detected = G.quietOptional = false;
+  G.quietObjectives = G.takedowns = G.interruptions = G.stealthXP = 0;
   G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
   falconReset(); walkerReset(); roverReset();
@@ -147,6 +150,12 @@ function nestsLeft() { return G.world.nests.filter(n => !n.dead).length; }
 
 function checkObjectives() {
   if (G.phase !== 'obj') return;
+  // Count completed sites only, never partial progress or repeat checks.
+  if (!G.detected && !G.tut) {
+    const w = G.world;
+    const primary = ['cells', 'alpha', 'evac', 'demo'].includes(w.main) ? Number(mainDone()) : doneCount();
+    G.quietObjectives = primary + w.nests.length - nestsLeft();
+  }
   if (mainDone() && nestsLeft() === 0) {
     G.phase = 'exfil';
     msg('Objectives complete. Go to extraction!', '#ffd23c');
@@ -219,7 +228,7 @@ function updateMission(dt) {
   if (w.tower && !w.tower.dead && Math.random() < dt * 5) { const q = part(w.tower.x + 12 + rand(-6, 6), w.tower.y - 46, rand(-15, 15), -rand(20, 45), rand(1.5, 2.5), rand(5, 9), 'rgba(255,140,40,.35)', 0.97, 12); q.kind = 3; }
   // patrols pick a new point when they reach theirs
   for (const pt of G.patrols) {
-    if (pt.members.some(m => m.hp > 0 && (m.aggro || m.rally))) continue;
+    if (pt.members.some(m => m.hp > 0 && (m.aggro || m.rally || m.inspectT > 0))) continue;
     const lead = pt.members.find(m => m.hp > 0); if (!lead) continue;
     if (d2(lead.x, lead.y, pt.wx, pt.wy) >= 80 * 80) continue;
     for (let k = 0; k < 10; k++) {
@@ -247,6 +256,7 @@ function updateMission(dt) {
   if (G.overT > 0) { G.overT -= dt; if (G.overT <= 0) endMission(); }
   // story lines (queued 1.8 s after progress, on the game clock so a pause doesn't lose them)
   if (G.storyQ && G.storyQ.length && G.storyQ[0].at <= G.time) msg(G.storyQ.shift().t, '#9ad8ff');
+  if (G.optDone && !G.detected && !G.tut) G.quietOptional = true;
   // messages expire
   if (G.msgs) for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) { G.msgs.splice(i, 1); G.msgDirty = true; } }
 }
@@ -346,6 +356,10 @@ function updateHeron(dt) {
     else s.board = Math.max(0, s.board - dt);
   } else if (s.state === 'leave') { s.ramp = Math.max(0, s.ramp - dt * 2); s.h = s.t * s.t * 160; s.x = e.x + s.t * s.t * 220; }
 }
+// One award per category per successful deployment. Repeated alarms pay nothing.
+function stealthBonus() {
+  return (G.quietObjectives + Number(G.quietOptional)) * 10 + (G.takedowns ? 5 : 0) + (G.interruptions ? 5 : 0);
+}
 function endMission() {
   const win = G.result === 'win';
   // a loss always comes from dying, which drops the carried samples on the ground: count those too
@@ -367,7 +381,8 @@ function endMission() {
   } else G.medal = '';
   { // veteran XP: a win pays most, but a loss still counts; harder difficulty pays more
     const before = vetRank();
-    G.xpGain = Math.round(((win ? 150 : 40) + G.kills * 1.5 + (win && G.medal === 'gold' ? 50 : 0)) * (1 + 0.25 * G.diffIdx));
+    G.stealthXP = win ? stealthBonus() : 0;
+    G.xpGain = G.stealthXP + Math.round(((win ? 150 : 40) + G.kills * 1.5 + (win && G.medal === 'gold' ? 50 : 0)) * (1 + 0.25 * G.diffIdx));
     SAVE.xp += G.xpGain; G.rankUp = vetRank() > before ? vetRank() : 0;
   }
   G.dayScore = null;

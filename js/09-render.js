@@ -391,7 +391,7 @@ function draw(dt) {
   drawHitMarkers(dt); // after the grade so the red stays red at low health
   drawIntro(dt);
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
-  if (G.state === 'play') { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawPings(); drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
+  if (G.state === 'play') { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawMarkers(); drawCrosshair(); if (keys.Tab) drawTacticalMap(); }
 }
 
 function jetShape() { // the strike jet; the lit pass (fillStyle #c8d0d8) also gets shading, canopy, panel lines, nav lights and engine glow
@@ -823,6 +823,7 @@ function drawBugAlerts() {
   ctx.textAlign = 'center';
   for (const a of G.aliens) {
     if (a.hp <= 0 || a.tut) continue;
+    if (a === G.calls.caller || a === (STL.target || STL.susA)) continue;
     const sus = !a.aggro && a.sus > 0.12, al = a.alertT > 0;
     if (!sus && !al) continue;
     const sx = (a.x - G.cam.x) * SCALE + VW / 2, sy = (a.y - a.r - 10 - G.cam.y) * SCALE + VH / 2 - (al ? (0.8 - a.alertT) * 14 : 0);

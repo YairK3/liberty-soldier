@@ -237,7 +237,7 @@ function driveRover(p, dt) {
   // engine: pitch follows speed and throttle; loud enough to draw bugs
   c.rpm = lerp(c.rpm, clamp(roverSpeed(c) / ROVER.maxSpd * 0.8 + Math.abs(c.thr) * 0.3, 0, 1.1), 1 - Math.exp(-dt * 4));
   AU.loop('engine', 0.7 + c.rpm * 0.5, c.x, c.y); AU.tune('engine', c.rpm);
-  G.noise = Math.max(G.noise || 0, 180 + c.rpm * 260);
+  recordNoise(180 + c.rpm * 260, c);
   return true;
 }
 /* moves a rover by its velocity, then rocks, ramming, tyre marks and dust (driven or coasting) */
@@ -285,7 +285,7 @@ function roverGun(p, c, dt) {
       { const ea = c.gunA + Math.PI / 2 + rand(-0.4, 0.4); brass(bx, by, ea, 2.8); }
       G.shake = Math.max(G.shake, 1.2); G.kick.x -= ca * 0.6; G.kick.y -= sa * 0.6; G.bloom = Math.min(10, G.bloom + 0.6);
       AU.play('rovergun');
-      G.noise = Math.max(G.noise || 0, 480 * (hasModule('scramblers', 3) ? 0.7 : 1));
+      recordNoise(480 * (hasModule('scramblers', 3) ? 0.7 : 1), c);
       if (c.heat >= 1) { c.heat = 1; c.hot = g.lock; msg('Gun overheated', '#ff9a3a'); AU.play('roverhot', 0, c.x, c.y); }
     }
   } else if (c.fireT < -0.3) c.heat = Math.max(0, c.heat - g.cool * dt);

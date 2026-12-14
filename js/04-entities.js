@@ -445,7 +445,7 @@ function updatePlayer(dt) {
         G.kick.x -= Math.cos(p.ang) * (d.recoil || 0); G.kick.y -= Math.sin(p.ang) * (d.recoil || 0); G.bloom = Math.min(injured('arm') ? 20 : 14, G.bloom + (d.recoil || 0) * (injured('arm') ? 1.6 : 0.9) + (injured('arm') ? 1.5 : 0)); p.heat = (p.heat || 0) + 1; // recoil
         const kick = d.backblast || d.pierce ? 120 : d.flame ? 1 : 8; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
         if (d.flame) AU.loop('flame'); else AU.play(d.sound);
-        G.noise = Math.max(G.noise || 0, (d.noise || (d.flame ? 220 : d.blast || d.backblast ? 520 : d.pierce ? 480 : d.oneHand ? 300 : 380)) * (hasModule('scramblers', 3) ? 0.7 : 1)); // bugs hear gunfire
+        recordNoise((d.noise || (d.flame ? 220 : d.blast || d.backblast ? 520 : d.pierce ? 480 : d.oneHand ? 300 : 380)) * (hasModule('scramblers', 3) ? 0.7 : 1), p); // bugs hear gunfire
         if (w.ammo === 0 && w.mags > 0) startReload();
       } else if (w.mags > 0) startReload();
       else { AU.play('empty'); p.fireT = 0.3; if (p.cur !== 2) { const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); } } // fall back to the primary, then the sidearm
@@ -463,7 +463,7 @@ function nadeBlast(n) {
     const R = 150 * wide; stunArea(n.x, n.y, R, 4, 2, 0.8);
     G.booms.push({ x: n.x, y: n.y, r: R, t: 0, max: 0.6, color: '120,200,255', stun: 1 }); addLight(n.x, n.y, R * 1.6, '150,215,255', 0.25, 1.6);
     for (let i = 0; i < 28; i++) { const a = Math.random() * TAU, r = Math.random() * R; part(n.x + Math.cos(a) * r, n.y + Math.sin(a) * r, 0, 0, rand(0.3, 0.8), 3, '#9fe8ff', 0.9); }
-    AU.play('stun', 0, n.x, n.y); G.noise = Math.max(G.noise || 0, 200);
+    AU.play('stun', 0, n.x, n.y); recordNoise(200, n);
   } else if (k === 'smokecan') { G.smokes.push({ x: n.x, y: n.y, r: 0, R: 115 * wide, life: 12, max: 12 }); AU.play('smoke', 0, n.x, n.y); }
   if (n.hole) killHole(n.hole.n, n.hole.h); // only blast types ever drop into a hole
 }
@@ -663,16 +663,20 @@ function requestHelp(caller) {
   calls.ready = G.time + G.diff.callCooldown;
   caller.calling = caller.callMax = G.diff.callWindup;
   if (caller.stalk) caller.reveal = caller.callMax;
-  if (G.faction === MACH_ID) { msg('A ' + caller.d.name + ' is calling a drop: kill it!', '#ff5a48'); AU.play('lockon'); } else if (G.faction === CODA_ID) { msg('A ' + caller.d.name + ' is opening a rift: kill it!', CODA_COL); AU.play('orbcharge'); } else { msg('A bug is calling for help: kill it!', '#ff9a3a'); AU.play('roar'); }
+  if (G.faction === MACH_ID) { msg('A ' + caller.d.name + ' is calling a drop: kill or stun it!', '#ff5a48'); AU.play('lockon'); } else if (G.faction === CODA_ID) { msg('A ' + caller.d.name + ' is opening a rift: kill or stun it!', CODA_COL); AU.play('orbcharge'); } else { msg('A bug is calling for help: kill or stun it!', '#ff9a3a'); AU.play('roar'); }
 }
 function spotted(a) {
+  G.detected = true;
+  STL.detector = a;
   const alert = b => {
     b.aggro = b.spotted = true;
-    b.lastX = G.player.x; b.lastY = G.player.y; b.losT = 0;
     b.alertT = 0.8;
+    b.lastX = a.lastX; b.lastY = a.lastY;
+    b.inspectT = b.losT = 0;
     b.unseen = b.sus = 0;
     b.rally = null;
   };
+  if (a.lastX == null) { a.lastX = G.player.x; a.lastY = G.player.y; }
   alert(a);
   if (a.patrol) {
     for (const m of a.patrol.members) if (m.hp > 0) alert(m);
@@ -875,10 +879,13 @@ function updateAliens(dt) {
   const pAlive = !p.dead && p.dropT <= 0;
   let nearN2 = 0, aggroN = 0;
   const stealth = armourHas('quiet') ? 0.75 : 1, sight = sightRange() * stealth * envSight(p.x, p.y) * attSight(), noise = (G.noise || 0) * stealth; G.noise = 0; // Low Profile armour
-  if (G.calls.caller && G.calls.caller.hp <= 0) {
-    G.calls.caller.calling = 0;
+  const caller = G.calls.caller;
+  if (caller && (caller.hp <= 0 || caller.stun > 0)) {
+    caller.calling = 0;
     G.calls.caller = null;
-    msg('Reinforcement call stopped', '#9fd8ff');
+    G.interruptions++;
+    msg(caller.hp <= 0 ? 'Caller down · call stopped' : 'Caller stunned · call stopped', '#9fd8ff');
+    AU.play('done');
   }
   STL.sight = sight; stealthReset();
   for (let i = 0; i < A.length; i++) {
@@ -907,35 +914,12 @@ function updateAliens(dt) {
     const committed = a.state || a.bite > 0 || a.lunge > 0;
     let wantX = 0, wantY = 0, spd = a.d.speed * G.diff.speed;
     a.losT = (a.losT || 0) - dt; a.alertT = Math.max(0, (a.alertT || 0) - dt);
-    if (!a.aggro && pAlive && !G.tut) { // suspicion builds while a bug can see you; it turns on you when it fills
-      let seen = false;
-      const sightA = dist < sight ? sight * coneMul(a, dx, dy) : 0; // it sees far ahead, less to the sides, little behind (04i-stealth)
-      if (dist < sightA) { if (a.losT <= 0) { a.losT = 0.25; a.los = lineOfSight(a.x, a.y, p.x, p.y); } seen = a.los; }
-      if (seen) a.sus = (a.sus || 0) + dt * (0.8 + 2.2 * (1 - dist / sightA)) * (hasModule('scramblers') ? 0.8 : 1);
-      else if (!(p.sprint && dist < STEALTH.steps)) a.sus = Math.max(0, (a.sus || 0) - dt * 0.4);
-      stealthHear(a, dist, dt, p, dx, dy);
-      if (noise > 0 && dist < noise) { a.sus = Math.max(a.sus || 0, dist < noise * 0.55 ? 1 : 0.7); if (!a.patrol) { a.wx = p.x; a.wy = p.y; a.wanderT = 5; } } // gunfire: close bugs turn on you, others come to look
-      if (a.sus >= 1) spotted(a);
-    }
-    // Only refresh a pursuit on a sight check or audible shot. Never copy the
-    // player's live position between checks while searching behind cover.
-    if (a.aggro && pAlive && (ground || a.spotted)) {
-      if (a.losT <= 0) {
-        a.losT = 0.3; a.los = dist < 900 && lineOfSight(a.x, a.y, p.x, p.y);
-        if (a.los) { a.lastX = tx; a.lastY = ty; }
-      }
-      if (dist < noise) { a.lastX = tx; a.lastY = ty; }
-      if (a.lastX == null) { a.lastX = a.wx; a.lastY = a.wy; }
-    }
-    if (a.aggro && a.spotted && pAlive) {
-      a.unseen = a.los ? 0 : (a.unseen || 0) + dt;
-      if (a.unseen > 6 && dist > 320 && !a.calling) { stealthLost(); a.aggro = false; a.spotted = false; a.sus = 0.3; a.wx = a.lastX; a.wy = a.lastY; a.wanderT = 6; } // goes to look where it last saw you
-    }
-    if (a.aggro && dist > 1600) a.aggro = false; // a death doesn't make the swarm forget you: it waits where you fell and meets the reinforcement pod
+    if (pAlive && !G.tut) updateAwareness(a, dt, p, dx, dy, dist, sight, noise, ground);
+    if (a.aggro && dist > 1600 && !a.calling) a.aggro = a.spotted = false;
     if (a.aggro) aggroN++;
-    else a.lastX = a.lastY = null;
-    const searching = ground && a.aggro && pAlive && !a.los && !G.tut;
-    if (searching) {
+    const inspecting = !a.aggro && a.inspectT > 0;
+    const searching = (ground || a.spotted) && a.aggro && pAlive && !a.los && !G.tut;
+    if (searching || inspecting) {
       tx = a.lastX; ty = a.lastY; dx = tx - a.x; dy = ty - a.y;
       // Wind-ups use a direction scaled to the real contact distance.
       if (committed) {
@@ -953,15 +937,16 @@ function updateAliens(dt) {
         G.calls.used++;
         startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group));
       }
-    } else if (a.rally && !a.aggro && !a.prey && !a.lure) {
+    } else if (a.rally && !inspecting && !a.aggro && !a.prey && !a.lure) {
       // Search the alarm location at full speed. The player still has to be detected.
       const rx = a.rally.x - a.x, ry = a.rally.y - a.y, r = Math.hypot(rx, ry);
       if (r < 60) a.rally = null;
       else { wantX = rx / r; wantY = ry / r; }
-    } else if (searching && !committed && !a.prey && !a.lure) {
+    } else if ((searching || inspecting) && !committed && !a.prey && !a.lure) {
       const range = Math.hypot(dx, dy);
       if (range > 12) { wantX = dx / range; wantY = dy / range; }
       a.stT -= dt;
+      if (inspecting) spd *= 0.62;
       if (tdHeavy(a)) heavyTurn(a, dx, dy, dt, HEAVY_TURN);
     } else if (a.d.mach && (a.aggro || a.d.fly)) { // Tithe machines: their own AI (04f-machines), writes FLY
       updateMachine(a, dt, p, dx, dy, dist, pAlive, searching);
@@ -1079,8 +1064,8 @@ function updateAliens(dt) {
       }
     }
     if (ground && !G.tut && !committed && !a.state && !(a.bite > 0) && spd > 0 && (wantX || wantY)) {
-      const goal = a.lure || a.prey || (!a.aggro && a.rally);
-      const gx = goal ? goal.x : a.aggro ? tx : a.wx, gy = goal ? goal.y : a.aggro ? ty : a.wy;
+      const goal = a.lure || a.prey || (!a.aggro && !inspecting && a.rally);
+      const gx = goal ? goal.x : a.aggro || inspecting ? tx : a.wx, gy = goal ? goal.y : a.aggro || inspecting ? ty : a.wy;
       // Preserve strafing and retreats when a ranged unit has a clear shot.
       if (d2(a.x, a.y, gx, gy) > 36 ** 2 && (gx - a.x) * wantX + (gy - a.y) * wantY > 1) {
         const q = navWaypoint(a, gx, gy, dt, spd);
@@ -1137,8 +1122,9 @@ function updateAliens(dt) {
     else if (a.aggro && a.d.coda) codaFace(a, dt, dx, dy);
     else if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
-    if (!a.aggro && pAlive && !G.tut) stealthLook(a, dt, dx, dy, sp > 25); // look around, turn toward what it noticed
+    if (!a.aggro && pAlive && !G.tut) stealthLook(a, dt, sp > 25); // look around, turn toward what it noticed
   }
+  if (STL.lost && !STL.hunt) stealthLost();
   G.aggroN = aggroN; // drives the music
   G.chitT = (G.chitT || 0) - dt;
   if (nearN2 > 0 && G.chitT <= 0) { AU.play(G.faction === MACH_ID ? 'servo' : G.faction === CODA_ID ? 'chime' : 'chitter', nearN2); G.chitT = rand(0.2, 0.55) / Math.sqrt(nearN2); } // chittering scales with how many are close

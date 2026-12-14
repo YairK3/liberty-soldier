@@ -1178,7 +1178,10 @@ function showResult(win) {
     '<h2 class="big-res ' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2>' +
       '<div class="res-purpose">' + (G.daily ? 'Review your daily score' : win ? 'Review rewards and progress' : 'Review losses and progress') + '</div></div>' +
     '<div class="res-grid">' +
-      '<div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"' + (r[3] ? ' data-tip="' + r[3] + '"' : '') + '><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
+      '<div><div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"' + (r[3] ? ' data-tip="' + r[3] + '"' : '') + '><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
+      '<div class="res-bar"><div><span>Stealth</span><b class="up">+' + G.stealthXP + ' XP</b></div>' +
+        '<small>Quiet objectives ' + (G.quietObjectives + Number(G.quietOptional)) + ' · Silent kills ' + G.takedowns +
+        ' · Calls stopped ' + G.interruptions + '</small></div></div>' +
       '<div class="res-side">' +
         '<div id="medal">' + (win ? '' : '<div class="res-x">✕</div>') + '</div>' + why +
         '<p class="lib-res up">+' + (G.xpGain || 0) + ' XP · rank ' + vetRank() + (G.rankUp ? ' · <b>RANK UP!</b>' + (VET_PERKS.find(p => p.r === G.rankUp) ? ' ' + VET_PERKS.find(p => p.r === G.rankUp).text : '') : '') + '</p>' +
