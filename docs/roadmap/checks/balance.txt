@@ -1,0 +1,13 @@
+Supply quotes, partial and empty inventories, upgrades, departure and boarding access passed
+Patrol recon, same-map distance and bolts, Coda and cleanup [ [ 'bugs', 121, 0 ], [ 'tithe', 266, 4 ] ]
+Cantor charge, open core, second phase, dodge, rewards and retry passed
+Largest adjacent planet jumps in heavy share [faction, tier, level, percentage points] [
+  [ 'bugs', 'Easy', 3, 2.98 ],
+  [ 'bugs', 'Normal', 3, 4.29 ],
+  [ 'bugs', 'Hard', 3, 4.87 ],
+  [ 'bugs', 'Extreme', 3, 5.23 ],
+  [ 'tithe', 'Easy', 3, 3.27 ],
+  [ 'tithe', 'Normal', 3, 4.82 ],
+  [ 'tithe', 'Hard', 3, 5.54 ],
+  [ 'tithe', 'Extreme', 3, 6.01 ]
+]

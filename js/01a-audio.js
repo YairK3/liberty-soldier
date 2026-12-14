@@ -1,7 +1,8 @@
-/* ---------- audio (synthesised in Web Audio, no sound files) ----------
+/* ---------- audio (Web Audio and bundled CC0 effects) ----------
    Mix: each sound -> its own gain + stereo pan (by where it happens on screen) -> sfx bus
         and a small send into a generated reverb (more for far-away sounds).
    sfx bus + reverb + music bus -> lowpass (muffle) -> compressor -> master.
+   Priority warnings bypass the muffle filter, sharing SFX and master controls.
    AU.play(name, arg, x, y): a one-shot; x, y (world units) make it quieter with distance and panned.
    AU.loop(name, vol, x, y): a continuous sound (flamethrower, fire, laser, gas, shield hum); call it every
    frame while it should be heard, the loudest call of the frame wins, and it fades out once nobody calls it.
@@ -9,8 +10,33 @@
 const AU = (() => {
   let ctx = null, master = null, noise = null, sfx = null, musBus = null, revIn = null, lp = null, muffleUntil = 0, mus = null, curve = null, crackleBuf = null, ambBed = null, nextClick = 0, nextThrob = 0;
   let OUT = null; // where the current one-shot's layers go (its positional gain)
+  let alerts, shots, warnings, wet, alertUntil = 0, paused = false;
+  const priority = new Set(['chargewarn', 'hurt', 'injury', 'pdeath', 'siren', 'alarm', 'shieldbreak', 'minetrip',
+    'bugcall', 'machinecall', 'codacall', 'dropalarm', 'lockon', 'screech', 'growl', 'roar', 'orbcharge', 'chargetick',
+    'meteorfall', 'landwarn', 'lowmag', 'fracture', 'heavyservo', 'heavygrowl']);
+  // One-shot gates prevent delayed blasts, tails and reload clacks from
+  // following the player into another deployment. Loop graphs stay shared.
+  function resetField() {
+    if (!ctx) return;
+    if (shots) { shots.disconnect(); warnings.disconnect(); wet.disconnect(); }
+    shots = ctx.createGain(); shots.connect(sfx);
+    warnings = ctx.createGain(); warnings.connect(alerts);
+    wet = ctx.createGain(); wet.connect(revIn);
+    const now = ctx.currentTime;
+    for (const k in LOOPS) {
+      const L = LOOPS[k];
+      L.on = false; L.v = 0; L.out.gain.cancelScheduledValues(now);
+      L.out.gain.setTargetAtTime(0, now, .01);
+    }
+    for (const key in last) delete last[key];
+    if (mus) mus.ten = mus.boss = mus.fin = mus.rhythm = mus.ext = 0;
+    lp.frequency.cancelScheduledValues(now); lp.frequency.setTargetAtTime(20000, now, .05);
+    muffleUntil = alertUntil = nextThrob = nextClick = 0;
+  }
   const last = Object.create(null);
-  const GAP = { flameon: 0.3, cannon: 0.05, shieldhit: 0.08, minetrip: 0.05, dog: 0.07, sentry: 0.06, hit: 0.03, die: 0.04, boom: 0.04, killtick: 0.04, crit: 0.05, growl: 0.12, screech: 0.15, rumble: 0.5, step: 0.12 };
+  const GAP = { heavyservo: 2, heavygrowl: 2, landwarn: 1.2, lowmag: 1, metalhit: .07, stonehit: .12, stagger: .24,
+    bigboom: .13, lockon: .16, shieldbreak: .3, fracture: .32, roar: .24, alarm: .75, chitter: .24, bolt: .085,
+    flameon: 0.3, cannon: 0.05, shieldhit: 0.08, minetrip: 0.05, dog: 0.07, sentry: 0.06, hit: 0.03, die: 0.04, boom: 0.04, killtick: 0.04, crit: 0.05, growl: 0.12, screech: 0.15, rumble: 0.5, step: 0.12 };
   function init() {
     if (ctx) { if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume(); return; } // 'interrupted' is Safari after a call or lock screen
     try {
@@ -19,6 +45,7 @@ const AU = (() => {
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.22; comp.connect(master);
       lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.connect(comp);
       sfx = ctx.createGain(); sfx.connect(lp);
+      alerts = ctx.createGain(); alerts.connect(comp);
       musBus = ctx.createGain(); musBus.connect(lp);
       const len = ctx.sampleRate;
       noise = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -35,7 +62,7 @@ const AU = (() => {
       // fire crackle: sparse random pops, looped
       const cl = ctx.sampleRate * 2; crackleBuf = ctx.createBuffer(1, cl, ctx.sampleRate); const cd = crackleBuf.getChannelData(0);
       for (let n = 0; n < 70; n++) { const at = (Math.random() * (cl - 900)) | 0, a = Math.random() * 0.9 + 0.1, L = 40 + ((Math.random() * 500) | 0); for (let i = 0; i < L; i++) cd[at + i] += (Math.random() * 2 - 1) * a * Math.pow(1 - i / L, 2); }
-      applyVol(true);
+      resetField(); applyVol(true);
       loadSamples();
     } catch (e) { ctx = null; }
   }
@@ -44,8 +71,15 @@ const AU = (() => {
     const t = ctx.currentTime, k = now ? 0.001 : 0.05;
     const v = (x, def) => clamp(x == null ? def : +x, 0, 1);
     master.gain.setTargetAtTime(SAVE.sound ? 0.3 * v(SAVE.vol, 1) : 0, t, k);
-    sfx.gain.setTargetAtTime(v(SAVE.sfxVol, 1), t, k);
-    musBus.gain.setTargetAtTime(v(SAVE.musVol, 0.8), t, k);
+    const level = paused ? 0 : v(SAVE.sfxVol, 1);
+    const duck = level > 0 && t < alertUntil;
+    alerts.gain.setTargetAtTime(level, t, paused ? .025 : k);
+    sfx.gain.setTargetAtTime(level * (duck ? .46 : 1), t, duck ? .012 : paused ? .025 : k);
+    // The supplied score already responds to combat and extraction.
+    // Give final-life warnings extra headroom without changing the score.
+    const lastLife = G.state === 'play' && (G.departed || G.lives === 0);
+    const mix = paused ? 0 : (lastLife ? .58 : 1) * (duck ? .42 : 1);
+    musBus.gain.setTargetAtTime(v(SAVE.musVol, .8) * mix, t, paused || duck ? .025 : .22);
   }
   const dest = out => out || OUT || sfx;
   function tone(f, dur, type, vol, slide, delay, out, att) {
@@ -244,6 +278,18 @@ const AU = (() => {
     swing() { hiss(0.12, 0.18, 2600, 2, 0.4); },
     slash() { hiss(0.14, 0.3, 4200, 2, 0.3); tone(rand(300, 380), 0.08, 'sawtooth', 0.1, 0.4); },
     punch() { tone(110, 0.12, 'sine', 0.45, 0.5); hiss(0.08, 0.3, 900, 1, 0.5); },
+    /* Perceptually different textures, including on browsers without Ogg. */
+    metalhit() { if (!smp('metL', .23, 1.05)) clank(430, .09); },
+    stonehit() { hiss(.075, .19, 1900, 1.8, .32, 0, 'bandpass'); if (!smp('tap', .17, .72)) hiss(.08, .14, 500, 1, .4); },
+    fracture() { if (!smp('plate', .47, .85)) clank(320, .18); hiss(.23, .27, 3800, 1.4, .35, .01, 'bandpass'); },
+    stagger() { if (!smp('punchH', .35, .7)) thump(98, .14, .32); hiss(.12, .19, 680, 1, .28); },
+    lowmag() { if (!smp('tin', .36, 1.48, 0, 0, .12)) clank(1500, .15); click(900, .1, .068); },
+    landwarn() { hiss(.28, .27, 2100, 4, .32, 0, 'bandpass'); click(650, .16); },
+    heavyservo() { if (!smp('plate', .44, .54)) clank(135, .32); hiss(.63, .35, 200, 3, 6, .04, 'bandpass'); },
+    heavygrowl() { hiss(.64, .42, 425, 3, .18, 0, 'bandpass', grit(2.4)); thump(68, .55, .37); },
+    bugcall() { S.screech(); hiss(.52, .28, 720, 3, 3, 0, 'bandpass'); },
+    machinecall() { S.spinup(); if (!smp('comp', .56, 1.4, 0, 0, .58)) hiss(.55, .28, 2900, 3, .4, 0, 'bandpass'); },
+    codacall() { S.orbcharge(2); if (!smp('glass', .32, .62)) hiss(.5, .25, 4600, 2, .4); },
     /* ---- hits and bugs ---- */
     hit() { hiss(0.08, 0.3, rand(550, 650), 4, 0.7, 0, 'bandpass'); hiss(0.05, 0.1, 2500, 2, 0.5, 0.01, 'bandpass'); }, // wet thud
     die() { hiss(0.25, 0.25, 1200, 4, 0.2); tone(rand(200, 300), 0.2, 'sawtooth', 0.08, 0.3); hiss(0.18, 0.12, 400, 3, 0.5, 0.05, 'bandpass'); },
@@ -462,11 +508,20 @@ const AU = (() => {
   }
   /* music: a low drone always; a pulsing 110 Hz rhythm with a tom each bar when the fight is on; a rising line during extraction */
   const ARP = [220, 261.6, 329.6, 392, 440, 392, 329.6, 261.6];
+  // Hidden documents may stop receiving animation frames immediately.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && ctx) update(0, false, false, 0, false, { live: false });
+  });
   function update(dt, fight, extract, extractProg, lowHP, mood) {
     mood = mood || {};
     if (!ctx) return;
     const now = ctx.currentTime;
+    const stopped = G.state === 'pause' || document.hidden;
+    if (stopped && !paused) resetField();
+    paused = stopped;
     applyVol(false);
+    if (paused && ambBed) ambBed.g.gain.setTargetAtTime(0, now, .02);
+    if (paused) return;
     updateLoops();
     if (now > muffleUntil) lp.frequency.setTargetAtTime(lowHP ? 2200 : 20000, now, 0.3);
     if (!mus) {
@@ -480,6 +535,12 @@ const AU = (() => {
       const b = { hive: [1900, 0.7, 0.012], ash: [260, 0.6, 0.05], frost: [850, 0.5, 0.035] }[mood.biome], on = !!b && mood.live;
       if (b) { ambBed.f.frequency.setTargetAtTime(b[0] * (1 + 0.25 * Math.sin(now * 0.37)), now, 0.5); ambBed.f.Q.value = b[1]; }
       ambBed.g.gain.setTargetAtTime(on ? b[2] * (0.65 + 0.35 * Math.sin(now * 0.23 + 1)) * (mood.biome === 'frost' ? 0.6 + 0.6 * Math.max(0, Math.sin(now * 0.31)) : 1) : 0, now, 0.8);
+      if (on && mood.biome === 'ash' && now > nextClick) { // blown grit
+        nextClick = now + 5 + Math.random() * 6; hiss(.45, .045, 4500, 1.4, .4, 0, 'highpass', sfx, .13);
+      }
+      if (on && mood.biome === 'frost' && now > nextClick) { // dry ice fracture
+        nextClick = now + 5 + Math.random() * 9; hiss(.16, .12, 1650, 2.6, .15, 0, 'bandpass', sfx);
+      }
       if (on && mood.biome === 'hive' && now > nextClick) { nextClick = now + 3 + Math.random() * 6; for (let i = 0; i < 3; i++) hiss(0.02, 0.025, 3000 + Math.random() * 1500, 8, 1, i * 0.06 + Math.random() * 0.05, 'bandpass'); }
       if (on && mood.nest != null && mood.nest < 750 && now > nextThrob) { nextThrob = now + 1.15; tone(52, 0.3, 'sine', 0.22 * (1 - mood.nest / 750), 0.6); } // nearer = louder
     }
@@ -513,16 +574,21 @@ const AU = (() => {
   function play(name, arg, x, y) {
     if (!ctx || !SAVE.sound || !S[name]) return;
     const now = ctx.currentTime;
-    if (last[name] && now - last[name] < (GAP[name] || 0.035)) return;
+    if (last[name] != null && now - last[name] < (GAP[name] || 0.035)) return;
     let v = 1, pn = 0;
     if (x != null) { const r = spatial(x, y); if (!r) return; v = r.v; pn = r.p; }
     last[name] = now;
     const g = ctx.createGain(), pan = ctx.createStereoPanner(), send = ctx.createGain();
     g.gain.value = v; pan.pan.value = pn; send.gain.value = 0.1 + 0.45 * (1 - v); // far sounds are wetter
-    g.connect(pan); pan.connect(sfx); g.connect(send); send.connect(revIn);
+    const urgent = priority.has(name);
+    if (urgent && v > .4) {
+      alertUntil = Math.max(alertUntil, now + (name.endsWith('call') ? .78 : .26));
+      applyVol(false);
+    }
+    g.connect(pan); pan.connect(urgent ? warnings : shots); g.connect(send); send.connect(wet);
     OUT = g;
     try { if (!K[name] || K[name](arg) === false) S[name](arg); } catch (e) { if (window.__auDebug) console.warn('sound ' + name + ':', e.message); }
     OUT = null;
   }
-  return { init, play, loop, tune, muffle, update, applyVol, names: () => Object.keys(S), loaded: () => Object.keys(SMP).length + '/' + Object.keys(BANK).length, get ctx() { return ctx; } };
+  return { init, resetField, play, loop, tune, muffle, update, applyVol, names: () => Object.keys(S), loaded: () => Object.keys(SMP).length + '/' + Object.keys(BANK).length, get ctx() { return ctx; } };
 })();

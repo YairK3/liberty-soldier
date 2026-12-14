@@ -1,0 +1,7 @@
+G26 · trim, access, fallback, reload, three biomes and unchanged kit
+G14/G15 · duplicate settlement, loss salvage, field credit, stage payouts and replay
+G15 · expired defence, abandonment, retained lanes, sector handoff, saved report
+G25 · veteran save, one-life branch, one reserve only, best time and no duplicate bonus
+G14 · scripted first ten deployments {"r":[[1,1,"bugs",3,1,6,"SMG",1,1,2],[2,1,"bugs",3,1,4,"",4,2,3],[3,2,"bugs",4,1,7,"armory 1",4,3,3],[4,3,"tithe",5,1,8,"armory 2",1,3,4],[5,3,"tithe",5,1,6,"",6,4,4],[6,4,"bugs",5,1,8,"",13,5,4],[7,5,"bugs",5,1,8,"armory 3",4,3,5],[8,1,"bugs",3,1,4,"",7,4,5],[9,2,"bugs",4,1,5,"",11,5,5],[10,4,"bugs",5,1,6,"",16,6,5]],"cost":{"c":352,"r":44},"gear":{"c":227,"r":15}}
+G14 · role ledger [["stealth",267,15,20],["support",288,0,20],["vehicle",288,0,20],["rifle",288,0,40]]
+G29 · offline queue, idempotent retry and merge, season rollover, pruning, invalid ID, personal save isolation

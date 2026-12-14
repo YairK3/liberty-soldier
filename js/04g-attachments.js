@@ -1,13 +1,13 @@
 /* ===================== weapon attachments (armory customisation for primaries) =====================
    Each primary has 4 slots (optic, muzzle, magazine, underbarrel). Attachments change the weapon's numbers through a
    modified copy of its WEAPONS entry (attDef), which makeWeapon uses, so every place that reads w.def sees them.
-   Unlocks come from weapon level: kills with that primary (SAVE.wpn[id].k), counted in damageAlien via G.attB.
+   Unlocks come from weapon level: proficiency (SAVE.wpn[id].k), from primary kills and campaign extractions.
    Extra effects outside the def: laser length (attLaser), flashlight throw (attLight), how far bugs see you at night (attSight). */
 const ATT_SLOTS = [['optic', 'Optic'], ['muzzle', 'Muzzle'], ['mag', 'Magazine'], ['under', 'Underbarrel']];
 /* m: multipliers on def fields; mag: magazine size ×; mags: spare mags +; noise ×; laser ×; light ×; night: bug sight × at full dark */
 const ATTACH = {
   reflex: { slot: 'optic', name: 'Pinprick Reflex', short: 'REFLEX', lvl: 2, m: { spread: 0.75, reload: 1.05 }, laser: 1.2, tip: 'Spread −25%, laser +20% · Reload +5%.' },
-  scope: { slot: 'optic', name: 'Farcry 3× Scope', short: '3× SCOPE', lvl: 4, m: { spread: 0.45, range: 1.25, rate: 1.12 }, laser: 1.5, tip: 'Spread −55%, range +25%, laser +50% · Fire rate −11%.' },
+  scope: { slot: 'optic', name: 'Farcry 3× Scope', short: '3× SCOPE', lvl: 4, m: { spread: 0.45, range: 1.25, rate: 1.2 }, laser: 1.5, tip: 'Spread −55%, range +25%, laser +50% · Shot interval +20%.' },
   brake: { slot: 'muzzle', name: 'Brakeline Compensator', short: 'BRAKE', lvl: 1, m: { recoil: 0.6 }, noise: 1.25, tip: 'Recoil −40% · Noise +25%' },
   hush: { slot: 'muzzle', name: 'Hushcan Suppressor', short: 'HUSH', lvl: 3, m: { dmg: 0.9, speed: 0.9 }, noise: 0.5, tip: 'Noise −50% · Damage −10%, slower rounds.' },
   hider: { slot: 'muzzle', name: 'Cinder Flash Hider', short: 'HIDER', lvl: 5, m: { recoil: 1.1 }, noise: 0.85, night: 0.85, tip: 'Night detection and noise −15% · Recoil +10%.' },
@@ -16,7 +16,7 @@ const ATTACH = {
   grip: { slot: 'under', name: 'Steadfast Grip', short: 'GRIP', lvl: 1, m: { recoil: 0.65, reload: 1.1 }, tip: 'Recoil −35% · Reload +10%.' },
   lantern: { slot: 'under', name: 'Lantern Rail Light', short: 'LIGHT', lvl: 3, light: 1.45, night: 1.15, tip: 'Flashlight +45% · Night detection +15%' },
 };
-const ATT_XP = [0, 20, 60, 140, 260, 450]; // kills needed for weapon level 1..6
+const ATT_XP = [0, 20, 60, 140, 260, 450]; // proficiency for weapon levels 1..6
 /* original glyphs, 24×24, drawn like the weapon silhouettes */
 const ATT_ICON = {
   none: '<path d="M6 12h12" stroke="currentColor" stroke-width="2" fill="none" opacity=".5"/>',
@@ -34,7 +34,7 @@ function attSvg(id, cls) { return '<svg class="' + (cls || 'att-i') + '" viewBox
 
 /* ---------- weapon level ---------- */
 function wpnRec(id) { const w = SAVE.wpn || (SAVE.wpn = {}); return w[id] || (w[id] = { k: 0, a: {} }); }
-function wpnLevelOf(k) { let l = 1; while (l < ATT_XP.length && k >= ATT_XP[l]) l++; return l; } // pure: kills → level 1..6
+function wpnLevelOf(k) { let l = 1; while (l < ATT_XP.length && k >= ATT_XP[l]) l++; return l; } // pure: proficiency → level 1..6
 function wpnLevel(id) { return wpnLevelOf((SAVE.wpn && SAVE.wpn[id] && SAVE.wpn[id].k) || 0); }
 function attUnlocked(wid, aid) { const a = ATTACH[aid]; return !!a && wpnLevel(wid) >= a.lvl; }
 /* the equipped ids for a primary, dropping unknown, misplaced or locked ones */
@@ -81,6 +81,7 @@ function attSight() { const f = attProd('night'); if (f === 1) return 1; const d
 
 /* ---------- kills → weapon XP (from damageAlien, while G.attB is set by a primary bullet) ---------- */
 function attKill() {
+  if (G.arcade || G.range) return;
   const p = G.player, w = p && p.weapons[0]; if (!w || !PRIMARIES.includes(w.id) || G.tut) return;
   const rec = wpnRec(w.id), l0 = wpnLevelOf(rec.k); rec.k = Math.min(1e9, rec.k + 1);
   const l1 = wpnLevelOf(rec.k);
@@ -93,7 +94,7 @@ function attHudTag() { const ids = attHeld(); return ids && ids.length ? '<span 
 /* ---------- briefing: customise panel under the primary preview (Loadout tab) ---------- */
 function attRows(b, m) {
   const sh = d => d.dmg * (d.pellets || 1);
-  const r = [['Damage', sh(b), sh(m), 0, 1], ['Magazine', b.mag, m.mag, 0, 1], ['Reload', b.reload, m.reload, 1, -1], ['Recoil', b.recoil, m.recoil, 1, -1], ['Spread', b.spread * 100, m.spread * 100, 1, -1], ['Noise', baseNoise(b), m.noise || baseNoise(m), 0, -1]];
+  const r = [['Range m', b.range / 10, m.range / 10, 1, 1], ['RPM', shotRate(b), shotRate(m), 0, 1], ['Damage', sh(b), sh(m), 0, 1], ['Magazine', b.mag, m.mag, 0, 1], ['Reload', kitReload(primaryId(), b), kitReload(primaryId(), m), 2, -1], ['Recoil', b.recoil, m.recoil, 1, -1], ['Arc °', b.spread * 180 / Math.PI, m.spread * 180 / Math.PI, 2, -1], ['Noise', baseNoise(b), m.noise || baseNoise(m), 0, -1]];
   return r.map(([n, x, y, dp, good]) => {
     const dl = Math.round((y - x) * 10 ** dp) / 10 ** dp, c = dl === 0 ? '' : (dl > 0) === (good > 0) ? 'up' : 'dn';
     return '<div><span>' + n + '</span><b>' + (+y).toFixed(dp) + (n === 'Reload' ? 's' : n === 'Noise' ? 'u' : '') + '</b><em class="' + c + '">' + (dl ? (dl > 0 ? '+' : '') + dl.toFixed(dp) : '') + '</em></div>';
@@ -104,13 +105,13 @@ function attPanelHtml(wid, hover) {
   const f = nx == null ? 1 : (rec.k - pv) / (nx - pv);
   const eq = attEquipped(wid), sel = {}; for (const id of eq) sel[ATTACH[id].slot] = id;
   const pre = Object.assign({}, sel); if (hover) { if (hover[1] === 'none') delete pre[hover[0]]; else pre[hover[0]] = hover[1]; }
-  let h = '<div class="att-h"><span class="set-h">Attachments</span><b>LV ' + lv + '</b><i class="att-xp"><u style="width:' + Math.round(f * 100) + '%"></u></i><small>' + (nx == null ? 'MAX' : rec.k + '/' + nx + ' kills') + '</small></div><div class="att-body"><div class="att-slots">';
+  let h = '<div class="att-h" data-tip="1 proficiency per primary kill · 20 per successful campaign extraction"><span class="set-h">Attachments</span><b>LV ' + lv + '</b><i class="att-xp"><u style="width:' + Math.round(f * 100) + '%"></u></i><small>' + (nx == null ? 'MAX' : rec.k + '/' + nx + ' pts') + '</small></div><div class="att-body"><div class="att-slots">';
   for (const [s, nm] of ATT_SLOTS) {
     h += '<div class="att-row"><span>' + nm + '</span>';
     const ids = ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === s));
     for (const id of ids) {
       const a = ATTACH[id], lk = a && lv < a.lvl, on = id === 'none' ? !sel[s] : sel[s] === id;
-      h += '<button class="att-b' + (on ? ' on' : '') + (lk ? ' locked' : '') + '" data-slot="' + s + '" data-att="' + id + '" data-tip="' + (a ? a.name + ' · ' + a.tip + (lk ? ' · ' + ATT_XP[a.lvl - 1] + ' kills' : '') : 'Remove attachment') + '">' + attSvg(id) + '<small>' + (lk ? 'LV ' + a.lvl : a ? a.short : 'NONE') + '</small></button>';
+      h += '<button class="att-b' + (on ? ' on' : '') + (lk ? ' locked' : '') + '" data-slot="' + s + '" data-att="' + id + '" data-tip="' + (a ? a.name + ' · ' + a.tip + (lk ? ' · ' + ATT_XP[a.lvl - 1] + ' points' : '') : 'Remove attachment') + '">' + attSvg(id) + '<small>' + (lk ? 'LV ' + a.lvl : a ? a.short : 'NONE') + '</small></button>';
     }
     h += '</div>';
   }
@@ -125,7 +126,7 @@ function attBind() {
   box.onclick = e => {
     const b = e.target.closest('[data-att]'); if (!b) return; AU.init();
     if (b.classList.contains('locked')) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); return; }
-    attSet(wid, b.dataset.slot, b.dataset.att); saveGame(); AU.play('equip'); draw([b.dataset.slot, b.dataset.att]);
+    attSet(wid, b.dataset.slot, b.dataset.att); saveGame(); AU.play('equip'); draw([b.dataset.slot, b.dataset.att]); showPrimaryPreview(wid);
   };
   box.onmouseover = e => { const b = e.target.closest('[data-att]'); if (!b || b.classList.contains('hov')) return; draw([b.dataset.slot, b.dataset.att]); const nb = box.querySelector('[data-slot="' + b.dataset.slot + '"][data-att="' + b.dataset.att + '"]'); if (nb) nb.classList.add('hov'); };
   box.onmouseleave = () => draw();

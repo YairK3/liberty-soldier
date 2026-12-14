@@ -172,17 +172,18 @@ function watchGraphicsPad() {
     let pad;
     try { pad = Array.from(navigator.getGamepads()).find(Boolean); }
     catch { /* gamepad access blocked in an embedded page */ }
-    if (!pad) { clearInterval(controllerPoll); controllerPoll = null; return; }
+    if (!pad) { padReleased(); PAD_INPUT.last = 0; useDevice(false); clearInterval(controllerPoll); controllerPoll = null; return; }
     const held = n => pad.buttons[n]?.pressed;
     const key = held(9) ? 'Start' : held(1) ? 'Escape' : held(0) ? 'Enter'
       : held(12) || pad.axes[1] < -0.6 ? 'ArrowUp' : held(13) || pad.axes[1] > 0.6 ? 'ArrowDown'
       : held(14) || pad.axes[0] < -0.6 ? 'ArrowLeft' : held(15) || pad.axes[0] > 0.6 ? 'ArrowRight' : '';
     const changed = previous !== key;
     previous = key;
-    if (!changed || !key || document.hidden || paintingWorld) return;
+    if (controlPad(pad, held)) return;
+    if (!changed || !key) return;
     if ($('guide')?.open) {
       // Consume the same button edge once, even when closing over Pause.
-      if (key === 'Start') $('guideSkip').click();
+      if (key === 'Start') { $('guideSkip').click(); if (G.state === 'pause') $('graphicsBtn')?.focus(); }
       else if (key === 'Escape' || key === 'ArrowLeft') $('guideBack').click();
       else if (key === 'Enter' || key === 'ArrowRight') $('guideNext').click();
     } else if ($('graphics')?.open) {
@@ -190,17 +191,8 @@ function watchGraphicsPad() {
         if (document.activeElement.tagName === 'BUTTON') document.activeElement.click();
         else graphicsKey('ArrowRight');
       } else graphicsKey(key === 'Start' ? 'Escape' : key);
-    } else if (G.state === 'play' && key === 'Start') pauseGame();
-    else if (G.state === 'pause' && (key === 'Escape' || key === 'Start')) resumeGame();
-    else if (G.state === 'pause' || (G.state === 'menu' && document.querySelector('.br-tabs'))) {
-      if (G.state === 'menu' && G.briefTab !== 'settings') {
-        if (key === 'Escape') return;
-        setBriefTab('settings');
-        $('graphicsBtn').focus();
-      } else if (key === 'Enter') $('graphicsBtn').click();
-      else if (key === 'Escape') setBriefTab('mission');
-      else $('graphicsBtn').focus();
-    }
-  }, 50);
+    } else menuPad(key);
+  }, 16);
+
 }
 addEventListener('gamepadconnected', watchGraphicsPad);

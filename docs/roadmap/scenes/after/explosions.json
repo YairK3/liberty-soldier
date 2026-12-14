@@ -1,0 +1,19 @@
+{
+  "scene": "explosions",
+  "ms": 22.22,
+  "fps": 45,
+  "slowest30": 40,
+  "p95": 33.4,
+  "over50": 0,
+  "work": 3.37,
+  "calls": 656,
+  "sprites": 409,
+  "bugs": 15,
+  "height": 320,
+  "lighting": true,
+  "painted": true,
+  "raster": {},
+  "canvases": 414,
+  "sceneryMiB": 45.9,
+  "MiB": 66.2
+}

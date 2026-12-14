@@ -7,12 +7,17 @@ const HUD = (() => {
     cache[key] = val;
     const el = $(id);
     if (prop === 'text') el.textContent = val;
-    else if (prop === 'html') el.innerHTML = val;
+    else if (prop === 'html') el.innerHTML = /^(wAlt|wPack|tut|term|callHint|callins)$/.test(id) ? promptText(val) : val;
     else if (prop === 'width') el.style.width = val;
     else if (prop === 'cls') el.className = val;
   }
-  function reset() { for (const k in cache) delete cache[k]; cardsHtml = null; H.trail = 100; H.trailT = 0; H.lastHp = null; H.kills = 0; H.streak = 0; H.streakT = 0; const s = $('streak'); if (s) s.className = ''; }
-  const H = { set, reset, trail: 100, trailT: 0, lastHp: null, kills: 0, streak: 0, streakT: 0 };
+  function invalidate() {
+    for (const k in cache) delete cache[k];
+    cardsHtml = null;
+    if (G.msgs?.length) { for (const m of G.msgs) m.shown = null; G.msgDirty = true; }
+  }
+  function reset() { invalidate(); H.trail = 100; H.trailT = 0; H.lastHp = null; H.kills = 0; H.streak = 0; H.streakT = 0; const s = $('streak'); if (s) s.className = ''; }
+  const H = { set, reset, invalidate, trail: 100, trailT: 0, lastHp: null, kills: 0, streak: 0, streakT: 0 };
   return H;
 })();
 
@@ -21,7 +26,7 @@ const HUD = (() => {
 let cardsHtml = null;
 function setCards(html) {
   if (html === cardsHtml) return;
-  cardsHtml = html;
+  cardsHtml = html; html = promptText(html);
   const box = $('objectives'), t = document.createElement('template'); t.innerHTML = html;
   const nw = [...t.content.children], old = [...box.children], title = el => (el.querySelector('span') || el).textContent;
   if (nw.length !== old.length || nw.some((el, i) => title(el) !== title(old[i]))) { box.replaceChildren(...nw); return; }
@@ -118,7 +123,7 @@ function ocIcon(cls, text) {
   if (/\benv\b/.test(cls)) return envIconKey(); // 08b-daynight
   if (/\bpoi\b/.test(cls)) return poiIconKey(text); // 06d
   const t = text.toUpperCase();
-  for (const [re, k] of [[/FABRICATOR|DROP/, 'fab'], [/SPIRE|RIFT/, 'spire'], [/EVACUATE|COLONIST/, 'evac'], [/HEART|SUNDER/, 'heart'], [/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/BELFRY/, 'roost'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
+  for (const [re, k] of [[/FABRICATOR|DROP/, 'fab'], [/SPIRE|RIFT/, 'spire'], [/EVACUATE|COLONIST/, 'evac'], [/HEART|SUNDER/, 'heart'], [/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE|GRID|FUSE|HUB/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/BELFRY/, 'roost'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
   return 'order';
 }
 const SMALL = {
@@ -152,9 +157,11 @@ function walkerHud(p, dt) {
 
 let callT = 0;
 function updateHUD(dt) {
+  if (G.range) rangeStatus();
   const p = G.player, w = G.world;
   // weapon panel (bottom-left): weapon, big round count, magazine pips, ammo/reload bar, health with a damage trail, stamina, kit
-  if (p.mech) walkerHud(p, dt); else if (p.car) roverHud(p, dt); else { // piloting: the panel shows the walker
+  statusHud(p, dt);
+  if (p.emp) mountedHud(p); else if (p.mech) walkerHud(p, dt); else if (p.car) roverHud(p, dt); else { // piloting: the panel shows the walker
   const wpn = curWeapon(), d = wpn.def;
   HUD.set('slot', 'text', 'W' + (p.cur + 1));
   HUD.set('wName', 'text', d.name.toUpperCase());
@@ -205,7 +212,7 @@ function updateHUD(dt) {
   if (G.termPanel) {
     const P = G.termPanel;
     P.err = Math.max(0, P.err - dt);
-    HUD.set('term', 'html', '<div class="term-h">' + (P.t.head || 'UPLINK ' + P.t.label) + ' · ENTER CODE</div><div class="term-c">' + arrowsHtml(P.t.code, P.input) + '</div><div class="term-f"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd> · <kbd>Esc</kbd> close</div>');
+    HUD.set('term', 'html', '<div class="term-h">' + (P.t.head || 'UPLINK ' + P.t.label) + ' · ENTER CODE</div><div class="term-c">' + arrowsHtml(P.t.code, P.input) + '</div><div class="term-f">' + (BIND.pad ? 'D-pad · B to close' : '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd> · <kbd>Esc</kbd> close') + '</div>');
   }
   HUD.set('bark', 'text', G.bark && G.bark.t > 0 ? '\u201C' + G.bark.text + '\u201D' : '');
   HUD.set('term', 'cls', G.termPanel ? (G.termPanel.err > 0 ? 'err' : '') : 'hidden');
@@ -216,13 +223,15 @@ function updateHUD(dt) {
   HUD.set('mission', 'html', '<b>' + w.name.toUpperCase() + '</b> · M' + G.level + ' · ' + w.pal.name.toUpperCase() + ' · <b class="fac" style="color:' + facInfo(w.faction).col + '">' + facInfo(w.faction).short + '</b>' +
     '<span class="' + (G.departed || left < 180 ? 'late' : '') + '"><small>DESTROYER</small>' + (G.departed ? 'LEFT ORBIT' : fmtTime(Math.ceil(left))) + '</span>' +
     '<i class="tbar"><u style="width:' + (left / MISSION_LIMIT * 100).toFixed(1) + '%"></u></i>' +
-    '<em>' + SKULL + G.kills + (G.lives != null ? ' <svg viewBox="0 0 48 48">' + ICON.reinforce + '</svg>' + G.lives : '') + '</em>');
+    '<em>' + SKULL + G.kills + (G.lives != null ? ' <svg viewBox="0 0 48 48">' + ICON.reinforce + '</svg>' + (G.departed || G.lives === 0 ? 'FINAL LIFE' : G.lives) : '') + '</em>');
   const done = doneCount(), nl = nestsLeft();
   let obj = '';
   // a card: diamond, text, count, optional sub line and progress bar (0..1)
   const card = (cls, text, cnt, sub, f) => '<div class="oc ' + cls + '">' + objIcon(ocIcon(cls, text)) + '<span>' + text + '</span>' + (cnt ? '<b>' + cnt + '</b>' : '') + (sub ? '<small>' + sub + '</small>' : '') + (f != null ? '<q><u style="width:' + (clamp(f, 0, 1) * 100).toFixed(1) + '%"></u></q>' : '') + '</div>';
   const pips = (n, of) => { let h = '<span class="opips">'; for (let i = 0; i < of; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h + '</span>'; };
-  if (G.phase === 'obj') {
+  if (G.arcade) obj += Arcade.cards(card);
+  if (G.arcade && G.arcade.prep > 0) { /* the pad link replaces campaign objectives */ }
+  else if (G.phase === 'obj') {
     obj += mainCards(card, pips);
     obj += card('o' + (nl === 0 ? ' ok' : ''), 'DESTROY ' + nestWord(w, 2).toUpperCase(), (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
     if (w.optional === 'tower') obj += card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', G.optDone ? '✔' : '', '');
@@ -231,12 +240,13 @@ function updateHUD(dt) {
     obj += roostCard(card);
     obj += poiCard(card); // 06d: shell carry, mast, wreck
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
-  else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stand on the ramp', G.shuttle.board || 0);
-  else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', '', 'The Heron is landing');
-  else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), '', 1 - G.extractT / 60);
-  else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml('ULDRU') + '</span>');
-  if (SAVE.order && !G.tut && !isRookie()) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
+  else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stay in the ramp box · 1 s', G.shuttle.board || 0);
+  else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + .99), w.extract.signal || 'The Heron is landing');
+  else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), w.extract.signal || '', 1 - G.extractT / 60);
+  else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml(CALLIN_BY_ID.extract.code) + '</span> · 3 waves');
+  if (SAVE.order && !G.tut && !G.arcade && !isRookie()) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
   if (G.hz) { const hz = HAZARDS[G.hz.k], hn = G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + (G.hz.on > 0 || G.hz.quake > 0 ? ' act' : ''), hz.name.toUpperCase(), '', hn); }
+  obj += frontCard(card);
   obj += envCard(card); // time of day and weather (08b-daynight)
   if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Recover dropped samples' : '');
   if ((G.breachBanner || 0) > 0) obj = card('o act', G.breachName || 'BUG BREACH', '') + obj;
@@ -254,7 +264,13 @@ function updateHUD(dt) {
     G.msgDirty = false;
     const box = $('msg'), live = G.msgs || [];
     for (const el of [...box.children]) if (!el.classList.contains('out') && !live.includes(el._m)) { el.classList.add('out'); setTimeout(() => el.remove(), 320); }
-    for (const m of live) if (!m.el || !m.el.isConnected) { const el = document.createElement('div'); el.style.color = m.color; el.innerHTML = m.text; el._m = m; m.el = el; box.appendChild(el); }
+    for (const m of live) {
+      if (!m.el || !m.el.isConnected) {
+        const el = document.createElement('div'); el.style.color = m.color; el._m = m; m.el = el;
+        el.classList.toggle('urgent', !!m.priority); el.style.order = -m.priority; box.appendChild(el);
+      }
+      if (m.count !== m.shown) { m.shown = m.count; m.el.innerHTML = promptText(m.text) + (m.count > 1 ? ' ×' + m.count : ''); }
+    }
   }
 
   // stratagem panel (top-left, throttled)
@@ -262,12 +278,14 @@ function updateHUD(dt) {
   if (callT <= 0 || CM.open !== HUD.lastOpen || CM.input !== HUD.lastInput || CM.ready !== HUD.lastReady) {
     callT = 0.12; HUD.lastOpen = CM.open; HUD.lastInput = CM.input; HUD.lastReady = CM.ready;
     const typing = CM.open && CM.input;
-    let reinf = G.lives > 0 ? 'Ready' : 'None left';
-    if (!G.departed && G.lives < G.maxLives && !G.tut) reinf += ' · +1 in ' + fmtTime(Math.ceil(reinforceTime() - (G.reinfT || 0)));
+    let reinf = G.departed ? 'No orbital support' : G.lives > 0 ? 'Ready' : 'Final life';
+    if (!G.elite && !G.departed && G.lives < G.maxLives && !G.tut) reinf += ' · +1 in ' + fmtTime(Math.ceil(reinforceTime() - (G.reinfT || 0)));
     if (p.dead && G.result == null) reinf = 'Inbound ' + Math.max(0, Math.ceil(p.respawnT)) + 's';
-    let h = '<div class="ci info' + (CM.open ? ' off' : '') + '">' + iconBox('reinforce', 'supply', G.lives) + '<div class="tx"><div class="nm">Reinforce</div><div class="sq">' + reinf + '</div></div></div>';
+    let h = '<div class="ci info' + (CM.open ? ' off' : '') + '">' + iconBox('reinforce', 'supply', G.departed ? 0 : G.lives) + '<div class="tx"><div class="nm">Reinforce</div><div class="sq">' + reinf + '</div></div></div>';
+    let slot = 0;
     for (const c of G.active) {
       if (!callinVisible(c)) continue;
+      slot++;
       const cd = G.cd[c.id] || 0, rdy = callinReady(c);
       const match = typing && rdy && c.code.startsWith(CM.input);
       const isReady = CM.ready === c;
@@ -281,20 +299,20 @@ function updateHUD(dt) {
       else sq = arrowsHtml(c.code, match ? CM.input : '', false);
       const cls = (CM.flashT > 0 && CM.flashId === c.id ? ' flash' : '') + (rdy ? '' : ' cd') + (!rdy && cd <= 0 ? ' na' : '') + (jammed() && c.kind !== 'extract' ? ' jam' : '') + ((typing && !match) || (CM.ready && !isReady) ? ' off' : '') + (match ? ' on' : '') + (isReady ? ' rdy' : '');
       const fr = c.falcon && G.falcon.re[c.id], cdMax = fr ? falconRearm() : c.falcon ? 2 : callinCd(c), cdv = cd;
-      h += '<div class="ci' + cls + '">' + iconBox(c.icon, c.cat, c.bonus ? G.bonus[c.id] : c.falcon ? (G.falcon.uses[c.id] || 0) : c.uses ? usesLeft(c) : null, cdv > 0 && cdMax > 0 ? cdv / cdMax : 0, Math.ceil(cdv)) + '<div class="tx"><div class="nm">' + c.name + '</div><div class="sq">' + sq + '</div></div></div>';
+      h += '<div class="ci' + cls + '">' + iconBox(c.icon, c.cat, c.bonus ? G.bonus[c.id] : c.falcon ? (G.falcon.uses[c.id] || 0) : c.uses ? usesLeft(c) : null, cdv > 0 && cdMax > 0 ? cdv / cdMax : 0, Math.ceil(cdv)) + '<div class="tx"><div class="nm">' + (CM.open && !BIND.pad && SAVE.controls.quick && slot <= 10 ? '<kbd class="quick">' + slot % 10 + '</kbd> ' : '') + c.name + '</div><div class="sq">' + sq + '</div></div></div>';
     }
     HUD.set('callins', 'html', h);
     HUD.set('strat', 'cls', (CM.open || CM.ready ? 'open' : '') + (CM.err > 0 ? ' err' : '')); // collapsed to icons unless Space is held
   }
-  HUD.set('callHint', 'html', CM.open ? '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd>' + (CM.via === 'arrows' && CM.input ? ' · WASD moves' : '') : '');
+  HUD.set('callHint', 'html', CM.open ? BIND.pad ? 'D-pad · enter code' : (SAVE.controls.quick ? 'Digits select · ' : '') + '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd>' + (CM.via === 'arrows' && CM.input ? ' · WASD moves' : '') : '');
   // center banner
   let c = '';
-  if (p.dead && G.result == null) c = 'REINFORCING IN ' + Math.max(0, Math.ceil(p.respawnT));
+  if (p.dead) c = ''; // countdown and remaining lives on the death recap
   else if (G.oob) c = 'LEAVING MISSION AREA ' + Math.ceil(G.oobT);
   else if (G.extractT >= 0) c = 'HERON INBOUND ' + fmtTime(G.extractT + 0.99);
   HUD.set('center', 'text', c);
 
-  $('hud').classList.toggle('map', !!keys.Tab);
+  if (HUD.mapHeld !== !!keys.Tab) { HUD.mapHeld = !!keys.Tab; $('hud').classList.toggle('map', HUD.mapHeld); }
   miniT -= dt;
   if (miniT <= 0) { miniT = 0.1; drawMinimap(); }
 }
@@ -402,7 +420,12 @@ function loadoutHtml() {
   }
   return h;
 }
-function briefCdMul() { return DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)].cd / ((G.diff && G.diff.cd) || 1); } // the slider may differ from the running mission
+function briefCdMul() {
+  // Both the slider and modifiers can change without regenerating the map.
+  const diff = { ...DIFFS[G.daily ? 2 : clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)] };
+  for (const id of G.daily ? dailyMods(dayKey()) : SAVE.mods) modById(id)?.apply(diff);
+  return diff.cd / (G.diff?.cd || 1);
+}
 function bindLoadout() {
   const box = $('loadout');
   box.innerHTML = loadoutHtml();
@@ -418,8 +441,8 @@ function bindLoadout() {
   const showTip = b => {
     const tip = $('lo-tip'); if (!b) { tip.classList.add('hidden'); return; }
     const c = CALLIN_BY_ID[b.dataset.id];
-    const description = c.id === 'flare' ? '25 s illumination' : c.desc;
-    const cooldown = c.falcon ? falconMax(c) + ' uses · ' + Math.round(falconRearm() * briefCdMul()) + ' s rearm'
+    const description = c.id === 'flare' ? '25 s illumination' : promptText(c.desc);
+    const cooldown = c.falcon ? falconMax(c) + ' uses · 2 s apart · ' + Math.round(falconRearm() * briefCdMul()) + ' s rearm'
       : (c.uses ? c.uses + ' per mission · ' : '') + Math.round(callinCd(c) * briefCdMul()) + ' s cooldown';
     const action = b.classList.contains('locked') ? 'Unlock ' : b.classList.contains('blocked') ? 'Free a slot · ' : '';
     tip.innerHTML = '<b>' + action + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + description + ' · ' + cooldown + '</small>';
@@ -467,11 +490,11 @@ function bindLoadout() {
   GUIDE.step(G.briefTab);
 }
 function controlsHtml() {
-  const k = (...keys) => keys.map(x => '<kbd>' + x + '</kbd>').join('');
+  const k = (...keys) => promptText(keys.map(x => '<kbd>' + x + '</kbd>').join(''));
   const grp = (t, rows) => '<div class="ctl-g"><h4>' + t + '</h4>' + rows.map(([keys, what]) => '<div><span>' + keys + '</span><em>' + what + '</em></div>').join('') + '</div>';
   return '<div class="ctrls">' +
-    grp('Movement', [[k('W', 'A', 'S', 'D'), 'Move'], [k('Shift'), 'Sprint'], [k('Alt'), 'Sneak (hold)'], [k('C'), 'Dive'], [k('Tab'), 'Map (hold)']]) +
-    grp('Fight', [[k('Mouse'), 'Aim'], [k('Click'), 'Shoot'], [k('R'), 'Reload'], [k('G'), 'Grenade'], [k('V'), 'Melee / takedown'], [k('1', '2') + ' ' + k('Q'), 'Switch weapon'], [k('3'), 'Sidearm']]) +
+    grp('Movement', [[BIND.pad ? k('WASD') : k('W', 'A', 'S', 'D'), 'Move'], [k('Shift'), SAVE.controls.sprint ? 'Sprint (toggle)' : 'Sprint (hold)'], [k('Alt'), SAVE.controls.sneak ? 'Sneak (toggle)' : 'Sneak (hold)'], [k('C'), 'Dive'], [k('Tab'), 'Map (hold)']]) +
+    grp('Fight', [[k('Mouse'), 'Aim'], [k('RMB'), SAVE.controls.focus ? 'Focus (toggle)' : 'Focus (hold)'], [k('Click'), 'Shoot'], [k('R'), 'Reload'], [k('G'), 'Grenade'], [k('V'), 'Melee / takedown'], [BIND.pad ? k('Q') : k('1', '2') + ' ' + k('Q'), 'Switch weapon'], [k('3'), 'Sidearm']]) +
     grp('Actions', [[k('Space') + ' + ' + k('Arrows'), 'Stratagem'], [k('E'), 'Use / board / exit'], [k('F'), 'Heal'], [k('X'), 'Backpack'], [k('Z'), 'Ping'], [k('Esc'), 'Pause']]) +
   '</div>';
 }
@@ -585,7 +608,7 @@ function showStart(partial) { // partial: a mission or planet switch on the open
   const html =
     '<div class="br-head">' +
       '<div class="br-logo">' + EMBLEM + '<div><div class="ship" id="purpose"></div><h1>LIBERTY <span>SOLDIER</span></h1></div></div>' +
-      '<div class="br-bank"><span class="lo-samples" id="bankSamples" data-tip="Common and rare samples buy gear and upgrades"></span><button id="howBtn">How to play</button></div>' +
+      '<div class="br-bank"><span class="lo-samples" id="bankSamples" data-tip="Common and rare samples buy gear and upgrades"></span><button id="opsBtn">Operations</button><button id="howBtn">How to play</button></div>' +
     '</div>' +
     '<div class="war">' +
       '<div class="war-l">' +
@@ -608,7 +631,7 @@ function showStart(partial) { // partial: a mission or planet switch on the open
           '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) +
           '</div>' +
           '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +
-            enemyChip(w) + envChips(w) + '</div>' +
+            enemyChip(w) + envChips(w) + (w.sabotage ? '<span class="chip" data-tip="Sprint on metal and patrols hear you. Sneak around the gates or blast a shortcut. Unseen fuse overrides grant a rare sample.">INDUSTRIAL DECKS</span>' : '') + supplyBrief(w) + '</div>' +
           setupMissionHtml() +
           (rookie ? '' : orderHtml()) +
         '</section>' +
@@ -630,6 +653,7 @@ function showStart(partial) { // partial: a mission or planet switch on the open
   bindSettings();
   setBriefTab(G.briefTab);
   bindHoldDeploy();
+  $('opsBtn').onclick = openOperations;
   GUIDE.bind();
   startPlanet();
   const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
@@ -641,7 +665,7 @@ function showStart(partial) { // partial: a mission or planet switch on the open
     const b = e.currentTarget;
     if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Confirm reset · lose missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(armed);
-    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null });
+    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null, trim: 'issued', elite: {}, lastFront: null });
     saveGame(); G.briefTab = 'mission'; startMission(1); showStart();
   };
 }
@@ -804,14 +828,14 @@ function weaponStats(d) {
   const shot = d.blast ? d.blast.dmg + (d.impact || 0) : d.dmg * (d.pellets || 1);
   return [
     ['Damage', shot + (d.pellets ? ' (' + d.pellets + '×' + d.dmg + ')' : d.arc ? ' ×' + d.arc.chain + ' bugs' : ''), Math.min(1, Math.sqrt(shot / 450))],
-    ['Fire rate', Math.round(60 / d.rate) + '/min', Math.min(1, 1 / d.rate / 15)],
+    ['Fire rate', shotRate(d) + '/min', Math.min(1, 1 / d.rate / 15)],
     ['Magazine', d.mag + ' · ' + d.mags + ' spare', Math.min(1, d.mag / 100)],
     ['Range', Math.round(d.range / 10) + ' m', d.range / 1000],
     ['Armour pen', d.pen == null ? 'Ignores armour' : d.impact ? 'Anti-tank (direct hit)' : PEN_NAME[d.blast ? (d.blast.r < 60 ? 3 : d.blast.r < 100 ? 4 : 5) : d.pen], d.pen == null || d.impact ? 1 : (d.blast ? (d.blast.r < 60 ? 3 : 4) : d.pen) / 4],
   ];
 }
 function weaponPreviewHtml(id, demo) {
-  const d = WEAPONS[id];
+  const d = attDef(id);
   return '<div class="wp">' + (demo ? '<div class="wp-top">' + (weaponArtHtml(id) || '<svg class="wp-sil" viewBox="0 0 64 20">' + WSIL[id] + '</svg>') + '<canvas class="wp-cv" width="440" height="80"></canvas></div>' : '<svg class="wp-sil sm" viewBox="0 0 64 20">' + WSIL[id] + '</svg>') +
     '<div class="wp-stats">' + weaponStats(d).filter(s => !demo || ['Damage', 'Magazine', 'Armour pen'].includes(s[0])).map(s => '<div><span>' + s[0] + '</span><i><u style="width:' + Math.round(s[2] * 100) + '%"></u></i><em>' + s[1] + '</em></div>').join('') + '</div>' +
     (d.flags ? '<small class="wp-tag">' + d.flags + '</small>' : '') + '</div>';
@@ -820,7 +844,7 @@ function weaponPreviewHtml(id, demo) {
 let WP_DEMO = 0;
 function startWeaponDemo(cv, id) {
   if (WEAPONS[id].w2) { startW2Demo(cv, id, ++WP_DEMO); return; } // their own demo loops (04e-weapons2)
-  const g = cv.getContext('2d'), d = WEAPONS[id], W = cv.width, H = cv.height, my = H / 2, tgt = [[W * 0.62, my - 14], [W * 0.78, my + 12], [W * 0.92, my - 4]];
+  const g = cv.getContext('2d'), d = attDef(id), W = cv.width, H = cv.height, my = H / 2, tgt = [[W * 0.62, my - 14], [W * 0.78, my + 12], [W * 0.92, my - 4]];
   const shots = [], fx = []; let fireT = 0.3, last = 0; const run = ++WP_DEMO;
   const bugs = tgt.map((p, i) => ({ x: p[0], y: p[1], hx: p[0], r: 10, ang: Math.PI, type: ['skitter', 'spitter', 'hunter'][i], emerge: 0, flash: 0, burn: 0, slow: 0, leg: i, state: 0, kx: 0 }));
   const hitBug = (x, y, burn) => { const b = bugs.find(q => Math.abs(q.x - x) < 14 && Math.abs(q.y - y) < 12); if (b) { b.flash = 0.07; b.kx = Math.min(10, b.kx + (d.blast ? 9 : 3)); if (burn) b.burn = 0.8; } };
@@ -870,7 +894,14 @@ function startWeaponDemo(cv, id) {
 function primPrevHtml(id) {
   return '<b class="wp-name">' + WEAPONS[id].name + '</b>' + weaponPreviewHtml(id, true);
 }
+function primaryTip(id) {
+  const d = attDef(id);
+  const desc = id === 'rifle' ? d.mag + ' rounds' : PRIMARY_DESC[id];
+  return d.name + ' · ' + desc + ' · ' + shotRate(d) + '/min · ' + Math.round(d.range / 10) + ' m';
+}
 function showPrimaryPreview(id) {
+  const button = document.querySelector('[data-prim="' + id + '"]');
+  if (button) button.dataset.tip = primaryTip(id);
   const box = $('primPrev'); if (!box) return;
   box.innerHTML = primPrevHtml(id); box.dataset.id = id;
   if (G.briefTab === 'loadout') startWeaponDemo(box.querySelector('.wp-cv'), id);
@@ -907,12 +938,13 @@ function bindMods() {
   };
 }
 /* accessibility options (screen shake, flashes, camera kick, hitstop): shared by the briefing Settings tab and the pause screen */
-const ACC_ROWS = [['shake', 'Screen shake', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['flash', 'Flashes', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['kick', 'Camera kick', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['stop', 'Hitstop', [['Off', false], ['On', true]]], ['sticky', 'Stratagems (Space)', [['Hold', false], ['Toggle', true]]]];
+const ACC_ROWS = [['shake', 'Screen shake', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['flash', 'Flashes', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['kick', 'Camera kick', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['stop', 'Hitstop', [['Off', false], ['On', true]]], ['sticky', 'Stratagems', [['Hold', false], ['Toggle', true]]]];
 function accessHtml() {
-  return ACC_ROWS.map(([k, label, opts]) => '<div class="pz-opt"><span>' + label + '</span><span class="seg" data-acc="' + k + '">' + opts.map(([n, v]) => '<button data-v="' + v + '" class="' + (SAVE.acc[k] === v ? 'on' : '') + '">' + n + '</button>').join('') + '</span></div>').join('');
+  return ACC_ROWS.map(([k, label, opts]) => '<div class="pz-opt"><span>' + label + (k === 'sticky' ? ' <kbd data-binding="Space">' + controlLabel('Space') + '</kbd>' : '') + '</span><span class="seg" data-acc="' + k + '">' + opts.map(([n, v]) => '<button data-v="' + v + '" class="' + (SAVE.acc[k] === v ? 'on' : '') + '">' + n + '</button>').join('') + '</span></div>').join('');
 }
 function bindAccess() {
   $('graphicsBtn').onclick = openGraphics;
+  $('controlsBtn').onclick = openControls;
   for (const seg of document.querySelectorAll('[data-acc]')) seg.onclick = e => {
     const b = e.target.closest('[data-v]'); if (!b) return; const k = seg.dataset.acc, v = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : +b.dataset.v;
     SAVE.acc[k] = v;
@@ -924,7 +956,7 @@ function bindAccess() {
 /* Settings tab: accessibility, volume, save tools (export, import, reset) */
 function settingsHtml(rookie) {
   if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
-  return '<div class="setcols"><div><button class="big alt" id="graphicsBtn">Graphics</button><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Tutorial on next drop</label>' +
+  return '<div class="setcols"><div><button class="big alt" id="graphicsBtn">Graphics</button><button class="big alt" id="controlsBtn">Controls &amp; HUD</button><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Tutorial on next drop</label>' +
     '<h3 class="br-h" data-tip="Reduced motion starts with half shake and flashes, no hitstop">Accessibility</h3>' + accessHtml() +
     '<h3 class="br-h">Sound</h3>' + volHtml() + '</div>' +
     '<div>' + vetHtml() + '<h3 class="br-h">Save data</h3>' +
@@ -961,7 +993,7 @@ function bindSettings() {
     r.onload = () => {
       let o = null; try { o = JSON.parse(r.result); } catch (x) { /* handled below */ }
       if (!o || typeof o !== 'object' || Array.isArray(o) || !('level' in o || 'samples' in o)) { msg('That file is not a Liberty Soldier save.', true); return; }
-      replaceSave(o); G.daily = false; G.briefTab = 'settings'; AU.applyVol(); startMission(SAVE.level); showStart(); const m = $('svMsg'); if (m) m.textContent = 'Save imported.';
+      replaceSave(o); G.wantTut = null; G.daily = false; G.briefTab = 'settings'; AU.applyVol(); startMission(SAVE.level); showStart(); const m = $('svMsg'); if (m) m.textContent = 'Save imported.';
     };
     r.readAsText(f);
   };
@@ -973,17 +1005,17 @@ function bindSettings() {
   };
 }
 function setupLoadoutHtml() {
-  return '<div class="setup lo-setup">' +
+  return '<div class="kit-tools"><button id="compareKit">Compare weapons</button><button id="presetKit">Loadout presets</button><button id="practiceKit">Training range</button></div><div class="setup lo-setup">' +
     '<div class="set-col">' +
     '<div class="set set-prim"><div class="set-h">Primary</div><span class="seg" id="primSeg">' +
-    PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '" data-tip="' + WEAPONS[k].name + ' · ' + PRIMARY_DESC[k] + ' · ' + Math.round(60 / WEAPONS[k].rate) + '/min · ' + Math.round(WEAPONS[k].range / 10) + ' m' + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
+    PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '" data-tip="' + primaryTip(k) + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
     '</span><small id="primDesc" class="err"></small><div id="primPrev"></div><div id="attPanel"></div></div>' +
     armourSetHtml() + '</div>' +
     '<div class="set-col">' +
-    '<div class="set"><div class="set-h">Melee <kbd>V</kbd></div><span class="seg" id="meleeSeg">' +
+    '<div class="set"><div class="set-h">Melee <kbd data-binding="KeyV">' + controlLabel('KeyV') + '</kbd></div><span class="seg" id="meleeSeg">' +
     Object.keys(MELEE).map(k => '<button data-melee="' + k + '" data-tip="' + MELEE[k].desc + '">' + MELEE[k].name + '</button>').join('') + '</span></div>' +
-    '<div class="set"><div class="set-h">Sidearm <kbd>3</kbd></div><span class="seg" id="sideSeg">' + lockSeg(SIDEARMS, 'side', k => WEAPONS[k].short, k => WEAPONS[k].name + ' · ' + SIDEARM_DESC[k]) + '</span></div>' +
-    '<div class="set"><div class="set-h">Throwable <kbd>G</kbd></div><span class="seg" id="nadeSeg">' + lockSeg(Object.keys(THROWABLES), 'nade', k => THROWABLES[k].short, k => { const T = THROWABLES[k]; return T.desc + (T.seal ? ' · seals holes' : ' · cannot seal holes') + ' · carry ' + (4 + T.extra); }) + '</span></div>' +
+    '<div class="set"><div class="set-h">Sidearm <kbd data-binding="Digit3">' + controlLabel('Digit3') + '</kbd></div><span class="seg" id="sideSeg">' + lockSeg(SIDEARMS, 'side', k => WEAPONS[k].short, k => WEAPONS[k].name + ' · ' + SIDEARM_DESC[k]) + '</span></div>' +
+    '<div class="set"><div class="set-h">Throwable <kbd data-binding="KeyG">' + controlLabel('KeyG') + '</kbd></div><span class="seg" id="nadeSeg">' + lockSeg(Object.keys(THROWABLES), 'nade', k => THROWABLES[k].short, k => { const T = THROWABLES[k]; return T.desc + (T.seal ? ' · seals holes' : ' · cannot seal holes') + ' · carry ' + (4 + T.extra); }) + '</span></div>' +
     '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
     Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '" data-tip="' + BOOSTERS[k].desc + '">' + BOOSTERS[k].name + '</button>').join('') + '</span></div>' +
     '</div></div>';
@@ -992,7 +1024,7 @@ function setupLoadoutHtml() {
 function armourCardHtml(a) {
   const w = ARMOUR_WT[a.wt], lk = !isUnlocked(a.id), c = UNLOCK_COST[a.id];
   let pips = ''; for (let i = 0; i < 3; i++) pips += '<i' + (i < w.pips ? ' class="on"' : '') + '></i>';
-  return '<button class="arm' + (lk ? ' locked' : '') + '" data-arm="' + a.id + '" style="--ac:' + a.col + '" data-tip="' + armourTip(a) + '">' +
+  return '<button class="arm' + (lk ? ' locked' : '') + '" data-arm="' + a.id + '" style="--ac:' + armourTrim(a) + '" data-tip="' + armourTip(a) + '">' +
     armourArtHtml(a) + '<b>' + a.name.replace(/^\S+ /, '') + '</b><span class="arm-w"><span class="pips">' + pips + '</span></span>' +
     '<em>' + (lk ? '🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') : ARMOUR_PAS[a.pas].name) + '</em></button>';
 }
@@ -1038,6 +1070,9 @@ function bindMissionSetup() { // the Mission tab's own controls (difficulty, tut
   bindMods();
 }
 function bindSetup() {
+  $('compareKit').onclick = compareGear;
+  $('presetKit').onclick = presetMenu;
+  $('practiceKit').onclick = () => startRange(0);
   const show = () => {
     const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
     $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc;
@@ -1089,15 +1124,25 @@ function deploy() {
   startMission(missionLevel()); // fresh mission with the chosen difficulty
   G.started = true;
   buildActive();
-  if (G.wantTut) { startTutorial(); G.wantTut = false; } // once; the box is unticked for the next briefing
+  if (G.wantTut && !G.arcade && !G.elite) { startTutorial(); G.wantTut = false; } // once; the box is unticked for the next briefing
   G.intro = { t: 0 }; G.player.dropT = 2.4; G.zoom = 0.7; // fade in, ship and planet name, then the drop
   G.state = 'play'; input.active = true;
 }
 /* restarting or abandoning a campaign mission after 2 minutes counts as a loss for sector liberation (as dying out would) */
-function quitCounts() { return !G.daily && !G.tut && (G.clock || 0) > 120 && G.result == null; }
-function quitPenalty() { if (!quitCounts()) return; if (typeof warQuit === 'function') warQuit(G.level); else SAVE.lib = Math.max(0, (SAVE.lib || 0) - 3); SAVE.kills += G.kills; SAVE.deaths += G.deaths; saveGame(); }
+function quitCounts() { return !G.range && !G.arcade && !G.daily && !G.tut && (G.clock || 0) > 120 && G.result == null; }
+function quitPenalty() {
+  if (!quitCounts() || G.settled) return;
+  G.settled = true;
+  if (typeof warQuit === 'function') warQuit(G.level); else SAVE.lib = Math.max(0, (SAVE.lib || 0) - 3);
+  SAVE.kills += G.kills; SAVE.deaths += G.deaths;
+  saveGame();
+  communityRecord('quit');
+}
 function pauseGame() {
   if (G.state !== 'play') return;
+  // A decided result must settle even if focus changes during the outro.
+  if (G.result && !G.tut && !G.range) return endMission();
+  if (G.arcade?.duo) Wing.clearHost();
   G.state = 'pause'; input.active = false; clearKeys(); closeMenu();
   const w = G.world, left = Math.max(0, MISSION_LIMIT - (G.clock || 0)), di = G.diffIdx;
   const stat = (k, v, cls) => '<div class="pz-st' + (cls ? ' ' + cls : '') + '"><small>' + k + '</small><b>' + v + '</b></div>';
@@ -1110,7 +1155,7 @@ function pauseGame() {
         '<button class="big alt" id="howBtn">How to play</button>' +
         '<div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
         volHtml() +
-        '<button class="big alt" id="graphicsBtn">Graphics</button>' +
+        '<button class="big alt" id="graphicsBtn">Graphics</button><button class="big alt" id="controlsBtn">Controls &amp; HUD</button>' +
         '<details class="fold"><summary>ACCESSIBILITY</summary><div class="foldin">' + accessHtml() + '</div></details>' +
         '<button class="big alt" id="restartMis">Restart mission</button>' +
         '<button class="big alt" id="quitBtn">Abandon mission</button>' +
@@ -1119,7 +1164,7 @@ function pauseGame() {
         '<h3 class="br-h">Mission status</h3><div class="pz-stats">' +
           stat('Destroyer', G.departed ? 'GONE' : fmtTime(Math.ceil(left)), G.departed || left < 180 ? 'bad' : '') +
           (G.phase === 'obj' ? stat(mainStat()[0], mainStat()[1], 'b') + stat(nestWord(w, 2), (w.nests.length - nestsLeft()) + '/' + w.nests.length, 'o') : stat('Objective', 'EXTRACT', 'y')) +
-          stat('Kills', G.kills) + stat('Reinforcements', G.lives) + stat('Samples', G.carried.c + (G.carried.r ? ' + ' + G.carried.r + 'R' : ''), 'g') +
+          stat('Kills', G.kills) + stat('Reinforcements', G.departed ? 'Offline' : G.lives || 'Final life') + stat('Samples', G.carried.c + (G.carried.r ? ' + ' + G.carried.r + 'R' : ''), 'g') +
         '</div>' +
         '<h3 class="br-h">Stratagems</h3>' + codesTable(G.active) +
         '<details class="fold"><summary>CONTROLS</summary>' + controlsHtml() + '</details>' +
@@ -1132,16 +1177,23 @@ function pauseGame() {
   $('sOff').onclick = () => { SAVE.sound = false; saveGame(); pauseGame.refresh(); };
   bindVol(); bindAccess();
   let rarmed = 0; // restarting needs a second click within 3 s as well
+  if (G.range) {
+    $('restartMis').textContent = 'Reset practice';
+    $('quitBtn').textContent = 'Return to briefing';
+    $('restartMis').onclick = () => startRange(G.range.lane);
+    $('quitBtn').onclick = leaveRange;
+    return;
+  }
   $('restartMis').onclick = e => {
     const b = e.currentTarget; AU.init();
     if (!rarmed) { rarmed = setTimeout(() => { rarmed = 0; b.textContent = 'Restart mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Confirm restart' + (quitCounts() ? ' · counts as loss' : ''); b.classList.add('armed'); AU.play('err'); return; }
-    clearTimeout(rarmed); quitPenalty(); G.state = 'menu'; deploy(); // same planet, fresh drop, same loadout
+    clearTimeout(rarmed); if (G.arcade) return Arcade.restart(); quitPenalty(); eliteNext = !!G.elite; G.state = 'menu'; deploy(); // same planet, fresh drop, same loadout
   };
   let armed = 0; // abandoning needs a second click within 3 s
   $('quitBtn').onclick = e => {
     const b = e.currentTarget; AU.init();
     if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Abandon mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Confirm abandon' + (quitCounts() ? ' · counts as loss' : ''); b.classList.add('armed'); AU.play('err'); return; }
-    clearTimeout(armed); quitPenalty();
+    clearTimeout(armed); if (G.arcade) return Arcade.exit(); quitPenalty();
     G.state = 'menu'; startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart();
   };
 }
@@ -1165,7 +1217,7 @@ function showResult(win) {
   const rows = [
     ['Kills', G.kills, '', Math.min(100, acc) + '% accuracy · ' + G.stratUsed + ' stratagems used'],
     ['Deaths', G.deaths, '', G.ffDeaths ? 'Own fire · ' + G.ffDeaths : ''],
-    win ? ['Samples earned', G.earn ? G.earn.c + G.earn.r : 0, ''] : ['Samples lost', (G.samples || 0) - (G.salvage || 0), ''],
+    win ? ['Samples earned', G.receipt?.total ?? 0, ''] : ['Samples lost', (G.samples || 0) - (G.salvage || 0), ''],
     ['Time', Math.round(G.clock || 0), 'time', poiRows().map(r => r[0] + ' · ' + r[1]).join(' · ')],
   ];
   const medal = G.medal || '';
@@ -1181,7 +1233,7 @@ function showResult(win) {
       '<div><div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"' + (r[3] ? ' data-tip="' + r[3] + '"' : '') + '><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
       '<div class="res-bar"><div><span>Stealth</span><b class="up">+' + G.stealthXP + ' XP</b></div>' +
         '<small>Quiet objectives ' + (G.quietObjectives + Number(G.quietOptional)) + ' · Silent kills ' + G.takedowns +
-        ' · Calls stopped ' + G.interruptions + '</small></div></div>' +
+        ' · Calls stopped ' + G.interruptions + '</small></div>' + receiptHtml(win) + '</div>' +
       '<div class="res-side">' +
         '<div id="medal">' + (win ? '' : '<div class="res-x">✕</div>') + '</div>' + why +
         '<p class="lib-res up">+' + (G.xpGain || 0) + ' XP · rank ' + vetRank() + (G.rankUp ? ' · <b>RANK UP!</b>' + (VET_PERKS.find(p => p.r === G.rankUp) ? ' ' + VET_PERKS.find(p => p.r === G.rankUp).text : '') : '') + '</p>' +
@@ -1193,7 +1245,11 @@ function showResult(win) {
     '</div>' +
     '<button class="big" id="againBtn">' + (G.daily ? 'Daily briefing' : (win ? 'Mission ' + SAVE.level + ' briefing' : 'Back to briefing')) + ' <kbd>Enter</kbd></button>'
   , 'wide result', 'war-bg');
+  // Rendering the receipt again supersedes pending timers and the old Enter listener.
+  const button = $('againBtn');
+  if (showResult.onEnter) removeEventListener('keydown', showResult.onEnter);
   rows.forEach((r, i) => setTimeout(() => { // count each row up in turn
+    if (!button.isConnected) return;
     const el = $('rr' + i); if (!el) return;
     el.classList.add('in'); AU.play('tick');
     const t0 = performance.now(), fmt = v => r[2] === 'time' ? fmtTime(v) : v + r[2];
@@ -1201,13 +1257,14 @@ function showResult(win) {
     requestAnimationFrame(step);
   }, 300 + i * 380));
   const tEnd = 300 + rows.length * 380;
-  setTimeout(() => { const f = $('libFill'); if (f) f.style.width = libTo + '%'; }, tEnd - 200);
+  setTimeout(() => { if (!button.isConnected) return; const f = $('libFill'); if (f) f.style.width = libTo + '%'; }, tEnd - 200);
   if (typeof warResAnim === 'function') warResAnim(tEnd - 400); // liberation bar slides to its new value
-  if (medal) setTimeout(() => { const m = $('medal'); if (!m) return; m.innerHTML = '<div class="medal ' + medal + '"><i></i><span>' + medal.toUpperCase() + ' MEDAL' + (G.medalNew ? '<small>NEW BEST</small>' : '') + '</span></div>'; AU.play('done'); }, tEnd + 200);
+  if (medal) setTimeout(() => { if (!button.isConnected) return; const m = $('medal'); if (!m) return; m.innerHTML = '<div class="medal ' + medal + '"><i></i><span>' + medal.toUpperCase() + ' MEDAL' + (G.medalNew ? '<small>NEW BEST</small>' : '') + '</span></div>'; AU.play('done'); }, tEnd + 200);
   let gone = false;
   const go = () => { gone = true; removeEventListener('keydown', onKey); startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart(); };
   const onKey = e => { if (e.code === 'Enter' && G.state === 'over' && $('againBtn')) { e.preventDefault(); go(); } };
-  setTimeout(() => { if (!gone) addEventListener('keydown', onKey); }, 600); // a held key from the fight doesn't skip the screen
+  showResult.onEnter = onKey;
+  setTimeout(() => { if (!gone && button.isConnected) addEventListener('keydown', onKey); }, 600); // a held key from the fight doesn't skip the screen
   $('againBtn').onclick = go;
 }
 /* ---------- war-table artwork (Dec 2026): metallic primary renders, armour plates, ship blueprints ---------- */

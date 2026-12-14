@@ -1,0 +1,28 @@
+Solo · real wave timer, restart, forced loss, protected full countdown + assisted boarding, score, exit and save isolation OK {
+  state: 'over',
+  prep: 0,
+  n: 5,
+  score: 2131,
+  win: true,
+  clock: 72.99999999999714,
+  phase: 'exfil'
+}
+Wing motion 3012.8834207272157 3084.5500873938854
+Outside circle held the link. Pilot returned with guest controls.
+Return to link {
+  dx: -196.848201325256,
+  dy: 105.82548037168556,
+  prep: 1.483333333333258,
+  droneHP: 80
+}
+Team · 2 clients, motion, fire, damage, one reserve, disconnect, rejoin, objective, extraction, score agreement OK {
+  state: 'over',
+  prep: 0,
+  n: 5,
+  score: 2138,
+  win: true,
+  clock: 73.7499999999971,
+  phase: 'exfil'
+}
+Normal deployment restored.
+Stale second window prevented from overwriting host progress.

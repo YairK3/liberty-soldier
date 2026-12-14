@@ -1,0 +1,61 @@
+// Run from the unpacked folder. Uses the packaged Python launcher and the
+// real-time loop, checking all HTTP responses and rejecting external requests.
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {once} from 'node:events';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const port=process.env.TEST_PORT||'17865';
+const server=spawn(process.env.PYTHON||'python3',['play.py','--no-browser','--port',port],{
+  cwd:fileURLToPath(new URL('..',import.meta.url)),stdio:['ignore','pipe','inherit']});
+let browser;
+try {
+  const lines=createInterface({input:server.stdout});
+  const [ready]=await Promise.race([once(lines,'line'),once(server,'exit').then(()=>{throw Error('Could not start play.py');})]);
+  const origin='http://127.0.0.1:'+port;
+  assert(ready.includes(origin));
+  browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:1280,height:720}});
+  const mistakes=[], assets=new Set();
+  page.on('pageerror',e=>mistakes.push(e.message));
+  page.on('response',r=>{if(r.status()>=400)mistakes.push([r.status(),r.url()]);else assets.add(r.url());});
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(url.origin===origin || ['data:','blob:'].includes(url.protocol))return route.continue();
+    mistakes.push('External request '+url.href);
+    return route.abort();
+  });
+  await page.goto(origin+'/');
+  await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:90000});
+  if(await page.locator('#guideSkip').isVisible())await page.click('#guideSkip');
+  await page.click('#opsBtn');
+  assert.equal(await page.locator('.ops-choice').count(),7);
+  assert(await page.evaluate(async()=>{await document.fonts.ready;return document.fonts.check('bold 19px "Barlow Condensed"');}));
+  await page.click('#ops-defense');
+  await page.waitForFunction(()=>G.state==='play'&&G.arcade.prep<11);
+  await page.keyboard.press('Escape');
+  await page.click('#quitBtn');await page.click('#quitBtn');
+  await page.waitForFunction(()=>G.state==='menu'&&!G.arcade);
+  await page.setViewportSize({width:840,height:510});
+  await page.click('#opsBtn');
+  await page.click('#ops-range');
+  await page.waitForFunction(()=>!!G.range);
+  await page.click('#rangeExit');
+  await page.waitForFunction(()=>G.state==='menu'&&!G.range);
+  await page.evaluate(()=>setBriefTab('settings'));
+  assert.equal(await page.isChecked('#tutChk'),true);
+  await page.setInputFiles('#svFile',{name:'veteran.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({level:3,best:4,wins:3,tutDone:true,samples:{c:5,r:1}}))});
+  await page.waitForFunction(()=>SAVE.wins===3);
+  assert.equal(await page.isChecked('#tutChk'),false);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(SAVE_KEY)).samples.c),5);
+  const version=await page.evaluate(()=>window.__VER);
+  await page.waitForTimeout(250);
+  assert.deepEqual(mistakes,[]);
+  console.log('Launch, local assets, seven activities, live solo clock, pause, exit, small range, return and veteran import OK.',version,assets.size,'resource URLs.',browser.version());
+}finally{
+  await browser?.close();
+  server.kill();
+}

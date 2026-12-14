@@ -90,6 +90,10 @@ function warState() {
     w = SAVE.war = { s: sec, p: warMigrate(P, w ? 0 : SAVE.lib || 0, w ? 1 : SAVE.best || 1), a: [], n: 0 };
   } else if (fresh) w.p = P.map(() => 0);
   w.a = (w.a || []).filter(e => e && P[e.i] && w.p[e.i] >= 100 && e.left > 0);
+  if (!Array.isArray(w.tasks)) w.tasks = [];
+  w.routes = w.routes || 0;
+  // Once scouted, a route stays accessible even when a neighbouring defence falls.
+  for (const pl of P) if (warOpen(w, P, pl.i)) w.routes |= 1 << pl.i;
   SAVE.lib = Math.min(99, warLib(w)); // the sector bar is the planet average
   return w;
 }
@@ -102,7 +106,7 @@ function warMigrate(P, lib, best) {
   if (p.every(v => v >= 100)) p[p.length - 1] = 50;
   return p;
 }
-function warOpen(w, P, i) { return i === 0 || w.p[i] > 0 || P[i].adj.some(j => w.p[j] >= 100); }
+function warOpen(w, P, i) { return i === 0 || !!(w.routes & (1 << i)) || w.p[i] > 0 || P[i].adj.some(j => w.p[j] >= 100); }
 function warAtk(w, i) { return (w.a || []).find(e => e.i === i) || null; }
 function warStateOf(w, P, i) { return w.p[i] >= 100 ? (warAtk(w, i) ? 'attack' : 'liberated') : warOpen(w, P, i) ? 'contested' : 'locked'; }
 function warLib(w) { return w.p.length ? Math.floor(w.p.reduce((a, b) => a + b, 0) / w.p.length) : 0; }
@@ -137,20 +141,23 @@ function warPick(level) {
 function warAfterMission(level, win, di, opt, rnd, quit) {
   rnd = rnd || Math.random;
   const w = warState(), P = warPlanets(w.s), k = warIndexOf(level, w.s), libBefore = warLib(w);
-  const rep = { i: k, name: k >= 0 ? warInfo(level).name : '', from: k >= 0 ? w.p[k] : 0, to: 0, gain: 0, freed: false, opened: [], defended: false, lost: [], attack: null, libBefore };
+  const rep = { i: k, name: k >= 0 ? warInfo(level).name : '', from: k >= 0 ? w.p[k] : 0, to: 0, gain: 0, freed: false, opened: [], defended: false, lost: [], lostLevels: [], attack: null, libBefore };
   if (k < 0) { rep.libGain = 0; return rep; } // not a planet of this sector: no war change
   w.n = (w.n || 0) + 1;
+  const held = w.p.filter(v => v >= 100).length;
   const wasOpen = P.map(pl => warOpen(w, P, pl.i));
   for (const e of w.a.slice()) { // defence deadlines tick down with every mission
     if (win && e.i === k) { rep.defended = true; w.a.splice(w.a.indexOf(e), 1); continue; }
-    if (--e.left <= 0) { w.a.splice(w.a.indexOf(e), 1); w.p[e.i] = 50; rep.lost.push(warInfo(P[e.i].level).name); }
+    if (--e.left <= 0) { w.a.splice(w.a.indexOf(e), 1); w.p[e.i] = 50; rep.lost.push(warInfo(P[e.i].level).name); rep.lostLevels.push(P[e.i].level); }
   }
-  if (w.p[k] < 100) w.p[k] = win ? Math.min(100, w.p[k] + warGain(di, opt)) : Math.max(0, w.p[k] - 10);
+  if (rep.from < 100) w.p[k] = win ? Math.min(100, w.p[k] + warGain(di, opt)) : Math.max(0, w.p[k] - 10);
   rep.to = w.p[k]; rep.gain = rep.to - rep.from;
   if (rep.from < 100 && rep.to >= 100) for (const pl of P) if (!wasOpen[pl.i] && warOpen(w, P, pl.i)) rep.opened.push(warInfo(pl.level).name);
-  if (w.p.every(v => v >= 100)) { // sector free: the next sector's war starts fresh
+  rep.foothold = held * 2 < P.length && w.p.filter(v => v >= 100).length * 2 >= P.length;
+  if (!w.a.length && w.p.every(v => v >= 100)) { // sector free: the next sector's war starts fresh
     rep.freed = true; SAVE.sector = (SAVE.sector || 1) + 1; SAVE.war = { s: SAVE.sector, p: [], a: [], n: 0 }; SAVE.lib = 0;
     rep.libGain = 100 - libBefore;
+    frontReport(rep, level, win, quit);
     if (win) { SAVE.level = warPlanets(SAVE.sector)[0].level; SAVE.best = Math.max(SAVE.best, SAVE.level); }
     return rep;
   }
@@ -163,6 +170,7 @@ function warAfterMission(level, win, di, opt, rnd, quit) {
   SAVE.lib = Math.min(99, warLib(w)); rep.libGain = SAVE.lib - libBefore;
   if (win && rep.to >= 100) { SAVE.level = warSuggest(k); SAVE.best = Math.max(SAVE.best, SAVE.level); } // planet won (or defended): on to the next
   else if (warStateOf(w, P, warIndexOf(SAVE.level, w.s) < 0 ? 0 : warIndexOf(SAVE.level, w.s)) === 'locked' || warIndexOf(SAVE.level, w.s) < 0) SAVE.level = warSuggest(k);
+  frontReport(rep, level, win, quit);
   return rep;
 }
 /* endMission hook: fills G.libGain / G.libDone like the old sector bar did, plus G.warRes for the results screen */
@@ -171,7 +179,9 @@ function warEndMission(win) {
   G.warRes = rep.i >= 0 ? rep : null;
   G.libGain = rep.libGain; G.libDone = rep.freed;
 }
-function warQuit(level) { warAfterMission(level, false, 0, false, null, true); }
+function warQuit(level) {
+  warAfterMission(level, false, 0, false, null, true);
+}
 
 /* ---------- briefing: planet column line, mission-tab alert, War map tab ---------- */
 const WAR_COL = { liberated: '#4fc3ff', contested: '#ffd23c', attack: '#ff4a3a', locked: '#59606b' };
@@ -186,17 +196,17 @@ function warColHtml() {
 function warAlertHtml() {
   if (G.daily) return '';
   const w = warState(), P = warPlanets(w.s);
-  return w.a.map(e => { const pl = P[e.i], here = pl.level === SAVE.level;
-    return '<button class="wm-alert' + (here ? ' here' : '') + '" data-lvl="' + pl.level + '" data-tip="Win here before the deadline to keep control">⚠ <b>' + warInfo(pl.level).name.toUpperCase() + ' UNDER ATTACK</b><span>' + e.left + ' mission' + (e.left > 1 ? 's' : '') + ' left</span><em>' + (here ? 'Selected' : 'Defend') + '</em></button>'; }).join('');
+  return frontOrdersHtml(w, warIndexOf(SAVE.level)) + w.a.map(e => { const pl = P[e.i], here = pl.level === SAVE.level;
+    return '<button class="wm-alert' + (here ? ' here' : '') + '" data-lvl="' + pl.level + '" data-tip="Win here before the deadline or fall to 50%. Every completed campaign mission or penalised quit uses a turn.">⚠ <b>' + warInfo(pl.level).name.toUpperCase() + ' UNDER ATTACK · 50% if lost</b><span>' + e.left + ' mission' + (e.left > 1 ? 's' : '') + ' left</span><em>' + (here ? 'Selected' : 'Defend') + '</em></button>'; }).join('');
 }
 function warTabHtml() {
   const w = warState(), P = warPlanets(w.s), libN = P.filter(pl => w.p[pl.i] >= 100).length;
   const sw = (cls, t, tip) => '<span class="wm-key ' + cls + '" data-tip="' + tip + '"><i></i>' + t + '</span>';
-  return '<div class="lo-head"><h3>Sector ' + w.s + '</h3><span class="wm-count">' + libN + '/' + P.length + ' liberated</span></div>' +
+  return '<div class="lo-head"><h3>Sector ' + w.s + '</h3><span class="wm-count">' + libN + '/' + P.length + ' liberated · ' + (libN * 2 < P.length ? 'Hold ' + Math.ceil(P.length / 2) + ' for a foothold' : 'Hold every world for sector ' + (w.s + 1)) + '</span></div>' +
     '<div class="wm-wrap"><canvas id="warMap" tabindex="0" aria-label="Sector war map. Arrow keys browse planets, Enter picks one."></canvas></div>' +
     '<div class="wm-legend">' + sw('k-lib', 'Liberated', 'Opens nearby routes') + sw('k-con', 'Contested', 'Win here to raise liberation') + sw('k-atk', 'Under attack', 'Win before the deadline to keep control') + sw('k-lock', 'Locked', 'Liberate a neighbour first') + sw('k-sup', 'Supply lane', 'Links liberated planets') +
     '<span class="wm-hint">← → Browse · Enter Select</span></div>' +
-    '<div class="wm-info" id="wmInfo"></div>';
+    '<div class="wm-info" id="wmInfo"></div>' + frontLastHtml();
 }
 function warTipText(w, P, i) {
   const pl = P[i], st = warStateOf(w, P, i), a = warAtk(w, i);
@@ -211,7 +221,7 @@ function warInfoHtml(w, P, i) {
     '<span>' + inf.biome + (inf.hazard ? ' · <i style="color:' + HAZARDS[inf.hazard].col + '">⚠ ' + HAZARDS[inf.hazard].name + '</i>' : '') + ' · Mission ' + pl.level + (f !== 'bugs' ? ' · ' + warFactionName(f) : '') + '</span>' +
     (st === 'locked' ? '<span class="wm-note">Liberate a neighbour first</span>' : '<div class="lib-bar"><i style="width:' + w.p[i] + '%"></i></div><span class="wm-pct">' + w.p[i] + '%</span>') +
     (a ? '<span class="wm-note r">Defend within ' + a.left + ' mission' + (a.left > 1 ? 's' : '') + '</span>' : '') +
-    (sel ? '<em class="wm-sel">✔ Selected</em>' : st === 'locked' ? '' : '<button class="wm-go" data-lvl="' + pl.level + '">Select <kbd>Enter</kbd></button>') + '</div>';
+    (sel ? '<em class="wm-sel">✔ Selected</em>' : st === 'locked' ? '' : '<button class="wm-go" data-lvl="' + pl.level + '">Select <kbd>Enter</kbd></button>') + '</div>' + frontRoutes(w, P, i);
 }
 /* wires the tab, the planet column picker and the mission-tab alert; called from showStart */
 function bindWar() {
@@ -239,15 +249,23 @@ function bindWar() {
   const info = $('wmInfo');
   const showInfo = i => { if (info) info.innerHTML = warInfoHtml(w, P, i); const g = info && info.querySelector('.wm-go'); if (g) g.onclick = () => pick(+g.dataset.lvl); };
   showInfo(hi);
+  const diff = $('diff');
+  if (diff && diff._frontListener) diff.removeEventListener('input', diff._frontListener);
+  if (diff) diff.addEventListener('input', diff._frontListener = () => {
+    const output = $('frontForecast'), i = warIndexOf(SAVE.level);
+    if (output && i >= 0) output.textContent = frontGain(w, i);
+    showInfo(hi);
+  });
   let tip = $('wmtip'); if (!tip) { tip = document.createElement('div'); tip.id = 'wmtip'; tip.className = 'hidden'; document.body.appendChild(tip); }
-  const view = () => { // fit the map units into the canvas (letterboxed)
-    const cw = cv.clientWidth || 600, ch = cv.clientHeight || 300, s = Math.min(cw / WAR_W, ch / WAR_H);
-    return { s, ox: (cw - WAR_W * s) / 2, oy: (ch - WAR_H * s) / 2, cw, ch };
+  const view = () => { // Reserve space below the last row for two-line labels.
+    const cw = cv.clientWidth || 600, ch = cv.clientHeight || 300, s = Math.min(cw / WAR_W, (ch - 22) / WAR_H);
+    const sx = Math.min(cw / WAR_W, s * 1.4);
+    return { s, sx, ox: (cw - WAR_W * sx) / 2, oy: (ch - 22 - WAR_H * s) / 2, cw, ch };
   };
-  const at = (mx, my) => { const v = view(); let best = -1, bd = 1e9; for (const pl of P) { const d = Math.hypot(v.ox + pl.x * v.s - mx, v.oy + pl.y * v.s - my); if (d < bd) { bd = d; best = pl.i; } } return bd < Math.max(22, 34 * v.s) ? best : -1; };
+  const at = (mx, my) => { const v = view(); let best = -1, bd = 1e9; for (const pl of P) { const d = Math.hypot(v.ox + pl.x * v.sx - mx, v.oy + pl.y * v.s - my); if (d < bd) { bd = d; best = pl.i; } } return bd < Math.max(22, 34 * v.s) ? best : -1; };
   const showTip = (i, r) => {
     tip.textContent = warTipText(w, P, i); tip.style.borderLeftColor = WAR_COL[warStateOf(w, P, i)]; tip.classList.remove('hidden');
-    const v = view(), px = r.left + v.ox + P[i].x * v.s, py = r.top + v.oy + P[i].y * v.s, tw = tip.offsetWidth, th = tip.offsetHeight;
+    const v = view(), px = r.left + v.ox + P[i].x * v.sx, py = r.top + v.oy + P[i].y * v.s, tw = tip.offsetWidth, th = tip.offsetHeight;
     tip.style.left = clamp(px + 26, 8, innerWidth - tw - 8) + 'px'; tip.style.top = clamp(py - th / 2, 8, innerHeight - th - 8) + 'px';
   };
   cv.onfocus = () => showTip(hi, cv.getBoundingClientRect());
@@ -282,7 +300,7 @@ function bindWar() {
   cv._stop = () => cancelAnimationFrame(raf);
 }
 function drawWarMap(g, dpr, v, w, P, t, stars, hi, focus) {
-  const { s, ox, oy, cw, ch } = v, X = pl => ox + pl.x * s, Y = pl => oy + pl.y * s, R = Math.max(10, 19 * s);
+  const { s, ox, oy, cw, ch } = v, X = pl => ox + pl.x * v.sx, Y = pl => oy + pl.y * s, R = Math.max(10, 19 * s);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
   const bg = g.createRadialGradient(cw * 0.3, ch * 0.4, 10, cw * 0.5, ch * 0.5, cw * 0.8); bg.addColorStop(0, '#0e1a2e'); bg.addColorStop(1, '#05080f');
   g.fillStyle = bg; g.fillRect(0, 0, cw, ch);
@@ -329,7 +347,8 @@ function drawWarMap(g, dpr, v, w, P, t, stars, hi, focus) {
     g.font = '700 ' + fs + 'px "Barlow Condensed", sans-serif';
     g.fillStyle = st === 'locked' ? 'rgba(160,168,180,.55)' : '#eef2f6';
     g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 3; g.lineJoin = 'round';
-    const ny = y + R + 8 + fs; g.strokeText(inf.name.toUpperCase(), x, ny); g.fillText(inf.name.toUpperCase(), x, ny);
+    // On short displays the two-line label would cross the lower edge.
+    const ny = y + R + 9 + 2 * fs > ch ? y - R - 10 - fs : y + R + 8 + fs; g.strokeText(inf.name.toUpperCase(), x, ny); g.fillText(inf.name.toUpperCase(), x, ny);
     g.font = '600 ' + (fs - 2) + 'px "Barlow Condensed", sans-serif';
     const sub = st === 'locked' ? 'LOCKED' : st === 'attack' ? '⚠ ' + warAtk(w, i).left + ' LEFT' : w.p[i] + '%';
     g.fillStyle = st === 'locked' ? 'rgba(140,150,165,.55)' : col; g.strokeText(sub, x, ny + fs - 1); g.fillText(sub, x, ny + fs - 1);
@@ -358,8 +377,9 @@ function warFactionIcon(g, x, y, r, f) {
 function warResHtml() {
   const r = G.warRes; if (!r || G.daily) return '';
   const ev = [];
-  if (r.freed) ev.push('<small class="up">Sector liberated</small>');
+  if (r.freed) ev.push('<small class="up">Sector liberated' + (SAVE.sector === 2 ? ' · Pearl trim unlocked' : '') + '</small>');
   else if (r.from < 100 && r.to >= 100) ev.push('<small class="up">Planet liberated' + (r.opened.length ? ' · Routes to ' + r.opened.join(', ') : '') + '</small>');
+  if (r.foothold) ev.push('<small class="up">Foothold secured · half the sector held</small>');
   if (r.defended) ev.push('<small class="up">Defence held</small>');
   for (const n of r.lost) ev.push('<small class="down">' + n + ' contested</small>');
   if (r.attack) ev.push('<small class="down">⚠ ' + r.attack.name + ' · Defend within ' + r.attack.left + ' missions</small>');

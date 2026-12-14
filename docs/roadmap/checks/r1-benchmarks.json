@@ -1,0 +1,132 @@
+{
+  "RENDER_BENCH": {
+    "width": 1600,
+    "height": 900,
+    "bugs": 40,
+    "painted": true,
+    "full": {
+      "slowest30": 13,
+      "fps": 13.6,
+      "p95": 133.3,
+      "cpu": 36.4,
+      "width": 1600,
+      "height": 900,
+      "lighting": true,
+      "simpleLegs": false
+    },
+    "repeat": {
+      "slowest30": 12.2,
+      "fps": 13.2,
+      "p95": 149.9,
+      "cpu": 6.4,
+      "width": 1600,
+      "height": 900,
+      "lighting": true,
+      "simpleLegs": false
+    },
+    "adaptive": {
+      "slowest30": 31.6,
+      "fps": 48.7,
+      "p95": 49.9,
+      "cpu": 2.5,
+      "width": 640,
+      "height": 360,
+      "lighting": true,
+      "simpleLegs": true
+    },
+    "steady": {
+      "slowest30": 35.3,
+      "fps": 53.5,
+      "p95": 33.4,
+      "cpu": 2.3,
+      "width": 640,
+      "height": 360,
+      "lighting": true,
+      "simpleLegs": true
+    }
+  },
+  "EDGE_BENCH": {
+    "warmup": {
+      "fps": 51.6,
+      "slowest30": 16.7,
+      "p95": 33.4,
+      "over50ms": 82,
+      "spike": {
+        "at": 0.8,
+        "ms": 433.3,
+        "tiles": 37,
+        "bugs": 57,
+        "height": 403,
+        "lighting": true
+      },
+      "width": 569,
+      "height": 320,
+      "bugs": 97,
+      "lighting": true
+    },
+    "interior": {
+      "fps": 51.3,
+      "slowest30": 38.3,
+      "p95": 33.4,
+      "over50ms": 4,
+      "spike": {
+        "at": 84.91,
+        "ms": 100.1,
+        "tiles": 34,
+        "bugs": 97,
+        "height": 320,
+        "lighting": true
+      },
+      "width": 569,
+      "height": 320,
+      "bugs": 106,
+      "lighting": true
+    },
+    "approach": {
+      "fps": 52.8,
+      "slowest30": 45,
+      "p95": 33.3,
+      "over50ms": 2,
+      "spike": {
+        "at": 95.75,
+        "ms": 66.7,
+        "tiles": 34,
+        "bugs": 109,
+        "height": 320,
+        "lighting": true
+      },
+      "width": 569,
+      "height": 320,
+      "bugs": 109,
+      "lighting": true
+    },
+    "edge": {
+      "fps": 44,
+      "slowest30": 32.1,
+      "p95": 33.4,
+      "over50ms": 7,
+      "spike": {
+        "at": 98.5,
+        "ms": 83.4,
+        "tiles": 30,
+        "bugs": 109,
+        "height": 320,
+        "lighting": true
+      },
+      "width": 569,
+      "height": 320,
+      "bugs": 109,
+      "lighting": true
+    },
+    "crossed": true,
+    "returned": true,
+    "gameSeconds": 107
+  },
+  "FIGHT_BENCH": {
+    "fps": "51.7",
+    "slowest30": "30.0",
+    "width": 569,
+    "height": 320,
+    "lighting": true
+  }
+}

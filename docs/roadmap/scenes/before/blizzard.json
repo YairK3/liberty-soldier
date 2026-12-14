@@ -1,0 +1,19 @@
+{
+  "scene": "blizzard",
+  "ms": 19.63,
+  "fps": 50.9,
+  "slowest30": 39.1,
+  "p95": 33.3,
+  "over50": 1,
+  "work": 4.57,
+  "calls": 285,
+  "sprites": 140,
+  "bugs": 15,
+  "height": 482,
+  "lighting": true,
+  "painted": true,
+  "raster": {},
+  "canvases": 467,
+  "sceneryMiB": 45.9,
+  "MiB": 70.4
+}

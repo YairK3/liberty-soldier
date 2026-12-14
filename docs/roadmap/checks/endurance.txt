@@ -1,0 +1,14 @@
+{"label":"initial","t":0,"level":1,"preset":"Low","tiles":35,"decals":100,"effects":250,"reliefMiB":0.2,"scarCount":0,"actors":25,"cap":92,"clock":0,"departed":false,"heapMiB":5.33,"backingMiB":2.69}
+{"interval":1,"peak":36,"largest":64}
+{"label":"long","t":301,"level":1,"preset":"Low","tiles":23,"decals":100,"effects":250,"reliefMiB":2.8,"scarCount":85,"actors":64,"cap":92,"clock":301.0000000000549,"departed":false,"heapMiB":8.33,"backingMiB":2.7}
+{"interval":2,"peak":26,"largest":70}
+{"label":"long","t":601,"level":1,"preset":"Low","tiles":25,"decals":100,"effects":250,"reliefMiB":5.1,"scarCount":161,"actors":64,"cap":92,"clock":601.9999999997812,"departed":false,"heapMiB":8.56,"backingMiB":2.7}
+{"interval":3,"peak":27,"largest":63}
+{"label":"long","t":902,"level":1,"preset":"Low","tiles":26,"decals":100,"effects":250,"reliefMiB":6.2,"scarCount":246,"actors":61,"cap":92,"clock":902.9999999995074,"departed":false,"heapMiB":8.81,"backingMiB":2.7}
+{"interval":4,"peak":28,"largest":61}
+{"label":"long","t":1203,"level":1,"preset":"Low","tiles":25,"decals":100,"effects":250,"reliefMiB":7,"scarCount":323,"actors":53,"cap":92,"clock":1203.9999999992338,"departed":false,"heapMiB":8.9,"backingMiB":2.7}
+{"interval":5,"peak":28,"largest":53}
+{"label":"long","t":1504,"level":1,"preset":"Low","tiles":25,"decals":100,"effects":250,"reliefMiB":7.9,"scarCount":411,"actors":53,"cap":92,"clock":1504.99999999896,"departed":true,"heapMiB":9,"backingMiB":2.7}
+{"label":"six deployments and extraction 800x600","t":61,"level":1,"preset":"Low","tiles":24,"decals":100,"effects":250,"reliefMiB":6.5,"scarCount":2,"actors":36,"cap":92,"clock":61.49999999999779,"departed":false,"heapMiB":8.65,"backingMiB":2.7}
+{"label":"six deployments and extraction 1920x800","t":61,"level":1,"preset":"Auto","tiles":42,"decals":400,"effects":1000,"reliefMiB":10.4,"scarCount":1,"actors":34,"cap":92,"clock":61.49999999999779,"departed":false,"heapMiB":9.62,"backingMiB":7.71}
+{"label":"six deployments and extraction 1280x720","t":61,"level":1,"preset":"High","tiles":36,"decals":400,"effects":1000,"reliefMiB":11.1,"scarCount":1,"actors":35,"cap":92,"clock":61.49999999999779,"departed":false,"heapMiB":9.7,"backingMiB":2.71}

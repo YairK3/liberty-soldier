@@ -47,7 +47,7 @@ const CALLINS = [
   { id: 'dog', name: 'Guard Dog', code: 'DUULR', cd: 120, delay: 1.5, kind: 'pod', pod: 'dog', icon: 'dog', cat: 'pack', tint: '#4fc3ff', desc: 'Automatic defence drone' },
   { id: 'supplypack', name: 'Supply Pack', code: 'DLDDR', cd: 120, delay: 1.5, kind: 'pod', pod: 'supplypack', icon: 'supplypack', cat: 'pack', tint: '#4fc3ff', desc: 'X for ammo, grenade and stim · 4 uses' },
   { id: 'shieldpack', name: 'Shield Pack', code: 'DULRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'shieldpack', icon: 'shieldpack', cat: 'pack', tint: '#4fc3ff', desc: '150 damage shield · recharges' },
-  { id: 'resupply', name: 'Resupply', code: 'DDRU', cd: 80, delay: 1.5, kind: 'pod', pod: 'supply', icon: 'supply', cat: 'supply', tint: '#e0c84a', desc: 'Ammo, grenades and stims' },
+  { id: 'resupply', name: 'Resupply', code: 'DDRU', cd: 70, delay: 1.5, kind: 'pod', pod: 'supply', icon: 'supply', cat: 'supply', tint: '#e0c84a', desc: 'Ammo, grenades and stims' },
   /* uplink rewards: not in the loadout picker, limited uses (G.bonus[id]) */
   { id: 'napalm2', name: 'Napalm Barrage', code: 'LRLRD', cd: 4, delay: 0.4, kind: 'napalm2', icon: 'napalm', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Uplink reward. Carpets a wide area in fire.' },
   { id: 'nuke', name: 'Tactical Nuke', code: 'UUDDRL', cd: 4, delay: 2.5, kind: 'nuke', icon: 'nuke', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Uplink reward. Wipes out everything in a huge radius, nests included.' },
@@ -146,7 +146,7 @@ const SHIP_MODULES = [
   { id: 'medical', name: 'Medical Bay', tiers: ['Stims also refill your stamina, even at full health.', 'Slowly heal to 50 HP after 5 s without damage.', 'Carry 1 more stim.'] },
   { id: 'logistics', name: 'Logistics Deck', tiers: ['Resupply cooldown −25%.', 'Resupply pods also heal you to full.', 'Supply caches give double.'] },
   { id: 'scramblers', name: 'Signal Scramblers', tiers: ['Bugs take 25% longer to spot you.', 'Bugs see 15% less far.', 'Your gunfire is heard 30% less far.'] },
-  { id: 'bridge', name: 'Command Bridge', tiers: ['Reinforcements recharge every 120 s.', 'Reinforcements recharge every 90 s.', 'Reinforcements recharge every 60 s.'] },
+  { id: 'bridge', name: 'Command Bridge', tiers: ['Base reinforcement time falls to 120 s before difficulty and perks.', 'Base reinforcement time falls to 90 s before difficulty and perks.', 'Base reinforcement time falls to 60 s before difficulty and perks.'] },
 ];
 /* Major Orders: a campaign goal across missions, paid out in samples */
 const ORDER_TYPES = [
@@ -165,16 +165,16 @@ const SCALE_CAP = 10;
 function lvlScale(level) { return Math.min(level, SCALE_CAP); }
 const MISSION_LIMIT = 25 * 60; // seconds until the destroyer leaves orbit
 
-/* Difficulty multipliers. "Hard" is the original balance; "Normal" is the default. */
+/* Difficulty multipliers. Hard sets the reference enemy stats and Normal is the default. */
 const DIFFS = [
   { name: 'Easy', desc: 'Aliens hit softer, die faster and come in small groups. 8 reinforcements.', dmg: 0.45, hp: 0.7, group: 0.55, wave: 1.6, cap: 0.6, nest: 1.5,
-    extractWave: 10, patrols: 3, patrolSize: 5, guards: 1, callWindup: 3, callCooldown: 55, callLimit: 3, lives: 8, cd: 0.8 },
-  { name: 'Normal', desc: 'A fair fight for most players. 6 reinforcements.', dmg: 0.7, hp: 0.85, group: 0.75, wave: 1.25, cap: 0.8, nest: 1.15,
-    extractWave: 14, patrols: 4, patrolSize: 6, guards: 1, callWindup: 3, callCooldown: 45, callLimit: 5, lives: 6, cd: 0.9 },
-  { name: 'Hard', desc: 'The original balance: big swarms, hard hits. 5 reinforcements.', dmg: 1, hp: 1, group: 1, wave: 1, cap: 1, nest: 0.9,
-    extractWave: 18, patrols: 5, patrolSize: 7, guards: 2, callWindup: 3, callCooldown: 35, callLimit: 7, lives: 5, cd: 1 },
-  { name: 'Extreme', desc: 'Even bigger swarms and harder hits. 3 reinforcements.', dmg: 1.3, hp: 1.2, group: 1.3, wave: 0.85, cap: 1.2, nest: 0.7,
-    extractWave: 22, patrols: 6, patrolSize: 8, guards: 2, callWindup: 3, callCooldown: 25, callLimit: 9, lives: 3, cd: 1.1 },
+    extractWave: 10, patrols: 3, patrolSize: 5, guards: 1, callWindup: 3, callCooldown: 55, callLimit: 3, lives: 8, heavy: 0.55, recover: 0.8, cacheKit: 2, cacheAmmo: 0.45, pay: 1, xp: 1, cd: 0.8 },
+  { name: 'Normal', desc: 'Balanced patrols. 6 reinforcements, each recharges in 135 s before upgrades.', dmg: 0.7, hp: 0.85, group: 0.75, wave: 1.25, cap: 0.8, nest: 1.15,
+    extractWave: 14, patrols: 4, patrolSize: 6, guards: 1, callWindup: 3, callCooldown: 45, callLimit: 5, lives: 6, heavy: 0.85, recover: 0.9, cacheKit: 2, cacheAmmo: 0.34, pay: 1, xp: 1.25, cd: 0.9 },
+  { name: 'Hard', desc: 'Big swarms and lean caches. 5 reinforcements. Samples ×1.45.', dmg: 1, hp: 1, group: 1, wave: 1, cap: 1, nest: 0.9,
+    extractWave: 18, patrols: 5, patrolSize: 7, guards: 2, callWindup: 3, callCooldown: 35, callLimit: 7, lives: 5, heavy: 1, recover: 1, cacheKit: 1, cacheAmmo: 0.3, pay: 1.45, xp: 1.5, cd: 1 },
+  { name: 'Extreme', desc: 'More heavies and lean caches. 3 reinforcements. Samples ×1.9.', dmg: 1.3, hp: 1.2, group: 1.3, wave: 0.85, cap: 1.2, nest: 0.7,
+    extractWave: 22, patrols: 6, patrolSize: 8, guards: 2, callWindup: 3, callCooldown: 25, callLimit: 9, lives: 3, heavy: 1.1, recover: 1, cacheKit: 1, cacheAmmo: 0.25, pay: 1.9, xp: 1.75, cd: 1.1 },
 ];
 
 /* Mission modifiers: optional risk for extra sample pay. They edit a per-mission copy of the difficulty (startMission), so

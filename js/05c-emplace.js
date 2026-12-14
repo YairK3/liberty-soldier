@@ -64,9 +64,9 @@ function empAim(e, d, want, dt) {
 }
 
 /* ---------- spawning ---------- */
-function spawnEmplace(k, x, y) {
+function spawnEmplace(k, x, y, throwAngle) {
   const d = EMP_DEF[k], p = G.player;
-  let a = p && !p.dead && d2(p.x, p.y, x, y) > 30 * 30 ? Math.atan2(y - p.y, x - p.x) : p ? p.ang : -Math.PI / 2; // faces the way it was thrown
+  const a = Number.isFinite(throwAngle) ? throwAngle : p && !p.dead && d2(p.x, p.y, x, y) > 30 * 30 ? Math.atan2(y - p.y, x - p.x) : p ? p.ang : -Math.PI / 2; // faces the way it was thrown
   const e = { k, d, x, y, base: a, gun: a, hp: d.hp, maxHp: d.hp, life: d.life, maxLife: d.life, deploy: d.kind === 'wall' ? 0.7 : 1.1, man: false,
     heat: 0, over: false, coolT: 0, fireT: 0, ammo: d.ammo || 0, load: 0, hitT: 0, rec: 0, near: false, warn: false, smokeT: 0, sndT: 0, seed: Math.random() * 100 };
   if (d.kind === 'wall') {
@@ -90,33 +90,35 @@ function empInteract(p) {
     const dd = d2(p.x, p.y, e.x, e.y); if (dd < (e.d.r + 30) ** 2 && dd < bd) { bd = dd; best = e; }
   }
   if (!best) return false;
+  if (!reachableSeat(p.x,p.y,best)) { msg('Mount blocked. Approach from another side.'); return true; }
   manOn(p, best); return true;
 }
 function manOn(p, e) {
-  p.emp = e; e.man = true; p.vx = p.vy = 0; p.reloadT = 0; p.sprint = false; p.swing = 0; p.burstN = 0;
-  const s = empSeat(e); p.x = s.x; p.y = s.y;
+  seatReset(p); p.emp = e; e.man = true; p.vx = p.vy = 0; p.reloadT = 0; p.sprint = false; p.swing = 0; p.burstN = 0;
+  const s = empSeat(e); if (seatRoom(s.x,s.y,e)) { p.x = s.x; p.y = s.y; }
   msg(e.d.kind === 'gun' ? 'HMG manned. E: leave' : 'Cannon manned. E: leave', '#7dd65a');
   AU.play('empmount', 1);
 }
-function leaveEmplace(p) {
-  const e = p.emp; p.emp = null; if (!e) return;
-  e.man = false;
-  const s = empSeat(e), bx = Math.cos(e.gun) * 8, by = Math.sin(e.gun) * 8; p.x = s.x - bx; p.y = s.y - by; // a step back off the gun
-  pushOut(p, p.r, 380);
-  AU.play('equip');
+function leaveEmplace(p, forced = false) {
+  const e = p.emp; if (!e) return false;
+  const pos = findSeatExit(e, e.gun + Math.PI, e.d.seat+8, forced);
+  if (!pos) return false;
+  seatReset(p); p.emp = null; e.man = false;
+  p.x = pos.x; p.y = pos.y;
+  AU.play('equip'); return true;
 }
 /* keys while manning: E leaves; C/Ctrl leaves and the dive goes ahead; kit keys do nothing */
 function empKey(code) {
   const p = G.player; if (!p || !p.emp) return false;
   if (code === 'KeyE') { leaveEmplace(p); return true; }
-  if (code === 'KeyC' || code === 'ControlLeft' || code === 'ControlRight') { leaveEmplace(p); return false; }
+  if (code === 'KeyC' || code === 'ControlLeft' || code === 'ControlRight') { return !leaveEmplace(p); }
   return EMP_SWALLOW.includes(code);
 }
 /* called from updatePlayer instead of movement and weapons */
 function manEmplace(p, dt) {
   const e = p.emp;
-  if (!e || e.hp <= 0 || !EMP.list.includes(e)) { p.emp = null; return false; }
-  if (p.ragT > 0) { leaveEmplace(p); return false; } // a blast throws you off the gun
+  if (!e || e.hp <= 0 || !EMP.list.includes(e)) { if (e) leaveEmplace(p, true); return false; }
+  if (p.ragT > 0) { leaveEmplace(p, true); return false; } // a blast throws you off the gun
   p.hurtT = Math.max(0, p.hurtT - dt); p.meleeT = Math.max(0, p.meleeT - dt); p.swing = 0; p.climbT = 0;
   if (p.healT > 0) { p.healT -= dt; p.hp = Math.min(100, p.hp + 100 * dt); }
   if (p.hp < 35) { p.heartT = (p.heartT || 0) - dt; if (p.heartT <= 0) { p.heartT = 0.9; AU.play('heart'); } }
@@ -125,7 +127,7 @@ function manEmplace(p, dt) {
   updateInjury(p, dt);
   const m = screenToWorld(mouse.sx, mouse.sy);
   p.ang = empAim(e, e.d, Math.atan2(m.y - e.y, m.x - e.x) + (p.sway || 0), dt);
-  const s = empSeat(e); p.x = s.x; p.y = s.y;
+  const s = empSeat(e); if (seatRoom(s.x,s.y,e)) { p.x = s.x; p.y = s.y; }
   empFire(p, e, dt, mouse.down && !mouse.consumed && !G.menu.ready && !G.menu.open && e.deploy <= 0);
   return true;
 }
@@ -241,12 +243,12 @@ function updateEmplace(dt) {
     if (d.kind === 'gun' && e.over && Math.random() < dt * 22) { const q = part(e.x + Math.cos(e.gun) * rand(14, 40), e.y + Math.sin(e.gun) * rand(14, 40), rand(-10, 10), -rand(20, 45), 0.8, 4, 'rgba(225,225,225,.35)', 0.95, 10); q.kind = 3; } // steam off the jacket
     if (e.hp < e.maxHp * 0.4 && e.smokeT <= 0) { e.smokeT = e.hp < e.maxHp * 0.2 ? 0.08 : 0.2; const q = part(e.x + rand(-12, 12), e.y + rand(-12, 12), G.wind.x * 2 + rand(-8, 8), -rand(20, 40), 1.4, 7, 'rgba(40,36,34,.4)', 0.97, 16); q.kind = 3; }
     e.near = d.kind !== 'wall' && !e.man && e.deploy <= 0 && !p.dead && !p.mech && !p.emp && p.dropT <= 0 && d2(p.x, p.y, e.x, e.y) < (d.r + 30) ** 2;
-    if (!p.dead && p.dropT <= 0 && p.emp !== e && !p.mech && !(p.jumpT > 0)) empPushBody(p, e, p.r); // solid for the soldier too
+    if (!p.dead && p.dropT <= 0 && p.emp !== e && !p.mech && !p.car && !(p.jumpT > 0)) empPushBody(p, e, p.r); // solid for the soldier too
   }
 }
 function empRemove(e, i, broke) {
   const p = G.player;
-  if (p.emp === e) leaveEmplace(p);
+  if (p.emp === e) leaveEmplace(p, true);
   EMP.list.splice(i, 1);
   if (broke) {
     blastFx(e.x, e.y, e.d.kind === 'wall' ? 50 : 40); AU.play('boom', 0, e.x, e.y);
@@ -412,7 +414,7 @@ function drawGunNest(e) {
   }
   // labels and bars (not rotated)
   ctx.textAlign = 'center'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif';
-  if (e.near) { ctx.fillStyle = '#c8ffb8'; ctx.fillText((at ? 'CANNON' : 'HMG') + ' [E]', e.x, e.y - R * EMP_VS - 22); }
+  if (e.near) { ctx.fillStyle = '#c8ffb8'; ctx.fillText((at ? 'CANNON' : 'HMG') + ' ' + usePrompt(), e.x, e.y - R * EMP_VS - 22); }
   if (e.hp < e.maxHp) empBar(e.x, e.y - R * EMP_VS - 16, e.hp / e.maxHp, 34);
 }
 
@@ -422,6 +424,7 @@ function drawPings() {
   ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif';
   for (const t of PING.tags) {
     const a = t.a, x = sx(a.x), y = sy(a.y); if (x < -60 || y < -60 || x > VW + 60 || y > VH + 60) continue;
+    drawReconTrack(t,x,y);
     const pop = Math.max(0, 1 - (G.t - t.t0) * 4), R = (a.r * 1.5 + 6) * Z * (1 + pop * 0.6), al = Math.min(1, t.t), c = R * 0.45;
     ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(G.t * 1.5) * 0.25); ctx.globalAlpha = al;
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.beginPath();

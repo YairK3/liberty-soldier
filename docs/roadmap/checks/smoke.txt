@@ -1,0 +1,94 @@
+RENDER_BENCH {"width":1600,"height":900,"bugs":40,"painted":true,"full":{"slowest30":13,"fps":13.6,"p95":133.3,"cpu":36.4,"width":1600,"height":900,"lighting":true,"simpleLegs":false},"repeat":{"slowest30":12.2,"fps":13.2,"p95":149.9,"cpu":6.4,"width":1600,"height":900,"lighting":true,"simpleLegs":false},"adaptive":{"slowest30":31.6,"fps":48.7,"p95":49.9,"cpu":2.5,"width":640,"height":360,"lighting":true,"simpleLegs":true},"steady":{"slowest30":35.3,"fps":53.5,"p95":33.4,"cpu":2.3,"width":640,"height":360,"lighting":true,"simpleLegs":true}}
+  ok   adaptive mode keeps high graphics lighting enabled
+  ok   sustained headroom restores all quality levels within the mission
+EDGE_BENCH {"warmup":{"fps":51.6,"slowest30":16.7,"p95":33.4,"over50ms":82,"spike":{"at":0.8,"ms":433.3,"tiles":37,"bugs":57,"height":403,"lighting":true},"width":569,"height":320,"bugs":97,"lighting":true},"interior":{"fps":51.3,"slowest30":38.3,"p95":33.4,"over50ms":4,"spike":{"at":84.91,"ms":100.1,"tiles":34,"bugs":97,"height":320,"lighting":true},"width":569,"height":320,"bugs":106,"lighting":true},"approach":{"fps":52.8,"slowest30":45,"p95":33.3,"over50ms":2,"spike":{"at":95.75,"ms":66.7,"tiles":34,"bugs":109,"height":320,"lighting":true},"width":569,"height":320,"bugs":109,"lighting":true},"edge":{"fps":44,"slowest30":32.1,"p95":33.4,"over50ms":7,"spike":{"at":98.5,"ms":83.4,"tiles":30,"bugs":109,"height":320,"lighting":true},"width":569,"height":320,"bugs":109,"lighting":true},"crossed":true,"returned":true,"gameSeconds":107}
+  ok   crossed the mission boundary and returned after 90 s
+Briefing
+  ok   first visit opens How to play
+  ok   keyboard advances the guide
+  ok   Back stops at the first card
+  ok   first visit highlights Loadout
+  ok   Loadout highlights deployment
+  ok   return visits skip the guide and highlights
+  ok   the briefing reopens the full guide
+  ok   a new player lands on the briefing with a deploy button
+  ok   a new player sees no Restart campaign button
+  ok   the Loadout tab shows six armour sets with the Oath Line picked
+  ok   clicking a locked set buys and wears it; one you cannot afford stays locked
+  ok   the briefing shows the sample bank once, no hazard pill and no Major Order boilerplate
+  ok   the tutorial toggle and Restart campaign live on the Settings tab
+  ok   the stratagem tray sits fully above the deploy bar and clicking a slot removes it
+  ok   the mission starts in the bought armour with its extra grenades
+Weapon attachments
+  ok   the customise panel fits unlocked parts, refuses locked ones and saves
+  ok   the mission starts with the fitted rifle and the HUD shows its parts
+Fighting (mission 5, Hard, a bot shoots and throws stratagems for 20 s)
+FIGHT_BENCH {"fps":"51.7","slowest30":"30.0","width":569,"height":320,"lighting":true}
+  ok   still playing after 20 s of fighting
+  ok   the soldier fired (90 shots)
+  ok   stratagems were called in (8)
+Pause, tactical map
+  ok   Esc pauses and shows the pause screen
+  ok   Escape closes How to play without resuming
+  ok   Esc again resumes
+Points of interest: carry a shell, fire the battery, map with sites
+  ok   walking over a shell picks it up
+  ok   carrying it to the gun loads it
+  ok   the Battery Salvo code readies a beacon
+  ok   the salvo lands and the tactical map draws the sites without errors
+Point-blank shots
+  ok   a bug overlapping the soldier takes damage (30)
+Win: objectives, extraction, boarding, results, next mission
+  ok   objectives done switches to extraction
+  ok   the extraction code calls the Heron
+  ok   boarding wins, the save moves to mission 5 and the result screen shows
+  ok   the result screen goes back to the briefing for mission 5
+Objectives: power cells, alpha hunt, egg clutch, listening post
+  ok   missions 2-30 include every new objective ({"demo":2,"blackbox":2,"evac":3,"post":3,"uplink":4,"eggs":4,"alpha":5,"tower":5,"sabotage":7,"cells":8})
+  ok   walking over power cell 1 picks it up
+  ok   carrying it to the generator installs it
+  ok   walking over power cell 2 picks it up
+  ok   carrying it to the generator installs it
+  ok   walking over power cell 3 picks it up
+  ok   carrying it to the generator installs it
+  ok   the generator spins up and the mission moves to extraction
+  ok   an alpha mission spawns a big brute
+  ok   killing the alpha completes it and drops samples
+  ok   a blast on the egg clutch destroys it
+  ok   planting the listening post unseen completes it
+  ok   typing the shelter code opens it and colonists run out
+Loss: out of reinforcements with samples carried
+  ok   dying with no reinforcements loses the mission
+  ok   lost samples are counted and half the common ones salvaged ({"result":"lose","lost":11,"salvage":4,"bank":14})
+Save hardening
+  ok   a save full of wrong types still boots with sane numbers
+  ok   bad samples, unlocks, orders and difficulty are repaired
+  ok   bad medals, accessibility, mods and daily scores are repaired
+  ok   a repaired save deploys and saves
+Settings: accessibility, export, import, reset
+  ok   accessibility options change and are saved
+  ok   shake and hitstop can be set
+  ok   an exported save imports into a fresh browser
+  ok   a file that is not a save is refused and changes nothing
+  ok   reset progress needs two clicks and wipes the save
+Modifiers and Daily Op
+  ok   modifiers change a copy of the difficulty and add pay ({"speed":1.25,"dmg":1.1199999999999999,"pay":0.45,"base":0.7})
+  ok   modifier pay raises the sample multiplier
+  ok   Daily Op loads the day’s planet with two modifiers ({"lvl":15,"daily":true,"mods":2,"again":true,"hud":true})
+  ok   a Daily Op is always Hard
+  ok   a Daily Op keeps its own score and leaves the campaign alone ({"lvl":4,"wins":1,"lib":33,"medals":0,"day":{"score":6067,"win":true,"kills":12,"time":0}})
+Sector war map
+  ok   the War map tab draws its map and keeps the briefing height
+  ok   picking an open planet sets the mission
+  ok   a win raises the planet and shows it on the results ({"res":true,"gain":60,"lib":28})
+Night, weather and the Lantern Flare (high and low graphics)
+  ok   the HUD shows the time-of-day card
+  ok   the Lantern Flare code readies a beacon
+  ok   a flare climbs, pops and lights the ground; low graphics draws without errors
+The Coda (third faction, high and low graphics)
+  ok   the briefing names the Coda and their spires
+  ok   a Coda firefight with a rift draws without errors on high and low graphics
+Phone
+  ok   a touch-only device sees the keyboard-and-mouse note
+
+All good.

@@ -1,0 +1,7 @@
+Bindings, mouse conflict and swap, persistence, repair, layout, toggles, blur, Shift + Tab and quick call passed
+Movement at 30/60/120 groupings, one dive, fatigue and reload overlap, corner, 27-unit gap and close aim passed
+Walker / rover / HMG / cannon clearance, ejection, full traversal, braking, rubble, high speed and reset passed
+Simulated pad sticks, trigger, D-pad codes, call-ins and rover entry/exit passed
+Scripted M1 using IJKL, U and H for all three uplinks, full mission countdown and boarding passed
+Polled simulated gamepad pause, settings navigation, select, cancel and resume passed
+Multisize alerts, priority, grouping, pause, reset and resume passed

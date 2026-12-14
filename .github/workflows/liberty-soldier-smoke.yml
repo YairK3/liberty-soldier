@@ -7,7 +7,7 @@ on:
   pull_request:
     paths:
       - 'index.html'
-      - 'style.css'
+      - '*.css'
       - 'js/**'
       - 'sounds/**'
       - 'assets/**'
@@ -17,7 +17,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
-      - 'style.css'
+      - '*.css'
       - 'js/**'
       - 'sounds/**'
       - 'assets/**'

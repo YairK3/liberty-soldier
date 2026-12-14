@@ -1,10 +1,12 @@
 # Liberty Soldier
 
-A top-down sci-fi squad shooter that runs in your browser. Drop onto an alien world, complete the mission, burn the nests, call in orbital firepower with arrow-key codes and get out alive before the destroyer leaves orbit. Inspired by the classic "dive, fight, extract" co-op shooter formula, but a single-player game with its own story, enemies and art.
+**[Start this build](START-HERE.md)** · [Roadmap and evidence](docs/verification.md) · [Change log](CHANGELOG.md)
 
-<p align="center">
-  <a href="https://yairk3.github.io/liberty-soldier/"><img src="https://img.shields.io/badge/%E2%96%B6%20PLAY%20IN%20BROWSER-yairk3.github.io%2Fliberty--soldier-f5c518?style=for-the-badge&labelColor=1b1f24" alt="Play in browser" height="48"></a>
-</p>
+Clone the repository or extract its ZIP, then run `python3 play.py` from the folder, or use **Play.command** on macOS and **Play.bat** on Windows. The **Operations** button opens the range, field drills, local co-op, extraction defense, armour trim, Joint front and the late-game Last Light challenge.
+
+Liberty Soldier is a top-down sci-fi shooter with a solo campaign. Drop onto an alien world, complete the mission, destroy the nests, and board the Heron before your last life runs out.
+
+![Operations in the local build](docs/roadmap/operations.jpg)
 
 ![Briefing screen on the bridge war table](docs/briefing.jpg)
 
@@ -12,7 +14,9 @@ A top-down sci-fi squad shooter that runs in your browser. Drop onto an alien wo
 |---|---|
 | ![Fighting off a swarm at night with the rifle](docs/firefight.jpg) | ![An airstrike landing among the bugs](docs/blast.jpg) |
 
-## Play
+## Published releases
+
+Use the local launcher above to test this branch. Published releases may differ.
 
 - **In the browser:** https://yairk3.github.io/liberty-soldier/ (PC with keyboard and mouse; touch-only devices get a note instead).
 - **Mac app:** download `Liberty-Soldier.dmg` from the [mac-latest release](https://github.com/YairK3/liberty-soldier/releases/tag/mac-latest). It is a small native wrapper around the same game, plays offline and updates itself.
@@ -58,7 +62,7 @@ A top-down sci-fi squad shooter that runs in your browser. Drop onto an alien wo
 
 ```bash
 # run locally
-npx serve .            # or any static file server, then open the printed URL
+python3 play.py
 
 # tests
 npm i --no-save playwright && npx playwright install chromium
@@ -72,4 +76,4 @@ Designed and directed by the repository owner and built together with AI coding 
 
 ## Credits
 
-Game design, code and art are original. Sound samples from Kenney's Sci-Fi and Impact packs (CC0). Fonts: Barlow Condensed via Google Fonts.
+Game design, code and art are original. Sound samples from Kenney's Sci-Fi and Impact packs (CC0). Barlow Condensed is bundled locally via Fontsource under the [SIL Open Font License](assets/fonts/OFL.txt).

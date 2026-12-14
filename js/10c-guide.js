@@ -45,7 +45,7 @@ const GUIDE = (() => {
       $('guideCount').textContent = (i + 1) + ' / ' + cards.length;
       dialog.querySelector('path').setAttribute('d', icon);
       dialog.querySelector('h2').textContent = title;
-      dialog.querySelector('p').innerHTML = typeof line === 'function' ? line() : line;
+      dialog.querySelector('p').innerHTML = promptText(typeof line === 'function' ? line() : line);
       back.disabled = !i;
       next.textContent = i === cards.length - 1 ? 'Done' : 'Next';
       if (dialog.open) next.focus();

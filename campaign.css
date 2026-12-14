@@ -1,0 +1,96 @@
+/* The war planner, field report and briefing submenus share the bridge palette. */
+.front-orders, .front-routes, .front-last, .campaign-receipt {
+  font-size: 14px; line-height: 1.38; color: #c7d2de; text-align: left;
+}
+.front-orders {
+  background: linear-gradient(90deg, #58d1ff14, #16253538); border-left: 2px solid #70c8f7;
+  padding: 7px 11px; margin: 0 0 12px;
+}
+.front-orders > div { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
+.front-orders strong, .front-last b, .campaign-receipt strong {
+  color: #95dcff; text-transform: uppercase; letter-spacing: .08em; font-size: 13px;
+}
+.front-orders p { margin: 3px 0 0; }
+.front-orders p b { color: #8eeba0; }
+.front-orders #frontForecast { color: #b3c0ce; font-size: 13px; }
+.front-routes, .front-last { padding: 6px 12px; background: rgba(255,255,255,.035); }
+.front-last { margin-top: 6px; }
+.front-last b { padding-right: 8px; }
+.campaign-receipt { border-left-color: #85d1ff; margin-top: 8px; }
+.campaign-receipt strong { display: block; margin-top: 6px; }
+.campaign-receipt small { color: #d9e0ea; font-size: 13px; margin-top: 2px; }
+#campaignDialog {
+  --blue: #86d7ff; --line: #435365;
+  box-sizing: border-box; width: min(632px, 94vw); max-height: 90vh; padding: clamp(16px, 3vw, 28px);
+  color: #edf4fc; background: radial-gradient(ellipse at 0 0, #22354b88, transparent 70%), #101720;
+  box-shadow: 0 22px 100px #000a; border: 1px solid var(--line); border-top: 3px solid #ffd23c;
+  font-size: 16px; text-align: left; scrollbar-width: thin; scrollbar-color: #52647c #101720;
+}
+#campaignDialog::backdrop { background: rgb(3 7 13 / 82%); }
+#campaignDialog header, #campaignDialog footer, #campaignDialog .front-week,
+#campaignDialog .campaign-banner strong { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#campaignDialog header { margin-bottom: 20px; }
+#campaignDialog h2 { margin: 4px 0 0; letter-spacing: .05em; text-transform: uppercase; font-size: 30px; color: #f1f5f9; }
+#campaignDialog small { color: var(--blue); font-size: 12px; letter-spacing: .13em; text-transform: uppercase; }
+#campaignDialog p { color: #c0cfdf; line-height: 1.5; font-size: 15px; margin: 14px 0; }
+#campaignDialog footer { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 16px; color: #80ea98; }
+#campaignDialog button {
+  font: inherit; font-size: 15px; font-weight: 600; letter-spacing: .04em; cursor: pointer; padding: 9px 12px;
+  color: #ecf4fc; border: 1px solid var(--line); background: #1a2634;
+}
+#campaignDialog button:hover:enabled { border-color: #9fb8d3; background: #2a3b51; }
+#campaignDialog button:disabled { color: #99a5b5; background: #17202a; cursor: default; }
+#campaignDialog button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+#campaignDialog button.campaign-apply { background: #ffd23c; border-color: #ffe992; color: #131922; text-transform: uppercase; }
+#campaignDialog button.campaign-apply:hover { background: #fff0b6; color: #131922; }
+#campaignDialog .campaign-banner {
+  padding: 16px; background: linear-gradient(110deg, #1c3448, #122232);
+  border: 1px solid #324d63; border-left: 3px solid var(--blue);
+}
+#campaignDialog .campaign-banner strong { color: #f1f7ff; font-size: 22px; margin: 5px 0; }
+#campaignDialog .campaign-banner p { margin: 6px 0 0; }
+#campaignDialog progress { display: block; width: 100%; height: 13px; margin: 6px 0; accent-color: #59c7ff; }
+#campaignDialog .front-week { padding: 10px 16px; color: #f6d87b; background: #e8b12615; }
+#campaignDialog .front-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+#campaignDialog #frontErase { color: #ff9986; margin-left: auto; }
+#campaignDialog #frontStatus { font-size: 14px; color: var(--blue); margin: 8px 0 0; }
+#campaignDialog .campaign-fit { display: grid; grid-template-columns: 1.18fr 1fr; gap: 16px; }
+#campaignDialog .campaign-colours { display: grid; gap: 5px; }
+#campaignDialog button[data-trim] { display: flex; align-items: center; text-align: left; gap: 8px; padding: 8px 10px; }
+#campaignDialog button[data-trim] i { width: 23px; height: 16px; background: var(--t); transform: skew(-18deg); }
+#campaignDialog button[data-trim] small { margin-left: auto; text-transform: none; letter-spacing: 0; color: #a0b1c1; }
+#campaignDialog button[data-trim][aria-pressed=true] { border-color: var(--t); color: #fff; }
+#campaignDialog button[data-trim][aria-pressed=true]::after { content: '✓'; color: var(--t); margin-left: auto; }
+#campaignDialog .campaign-rig {
+  position: relative; display: grid; place-items: center; border: 1px solid var(--line);
+  background: linear-gradient(#a4e0ff08 1px,transparent 1px),linear-gradient(90deg,#a4e0ff08 1px,transparent 1px),
+    radial-gradient(ellipse at center,#354c63,#0b131d 80%);
+  background-size: 16px 16px, 16px 16px, auto;
+}
+#campaignDialog .campaign-rig canvas { position: static; width: 100%; height: auto; max-height: 100%; cursor: default; }
+#campaignDialog #trimLabel { position: absolute; bottom: 12px; color: var(--ac); letter-spacing: .18em; text-transform: uppercase; }
+#campaignDialog #trimFallback { position: absolute; inset: 18% 24%; }
+#campaignDialog #trimFallback .arm-art { width: 100%; height: 100%; }
+@media (max-width: 580px) {
+  #campaignDialog .campaign-fit { grid-template-columns: 1fr; }
+  #campaignDialog .campaign-rig { max-height: 185px; }
+  #campaignDialog .campaign-rig canvas { width: auto; height: 160px; }
+  #campaignDialog footer { flex-wrap: wrap; }
+}
+/* Keep the selected route's consequences in view on short desktop screens. */
+@media (min-width: 760px) and (max-height: 850px) {
+  #warMap { height: clamp(210px, calc(100vh - 515px), 300px); }
+  .brief .wm-wrap { margin: 4px 0; }
+  .brief .wm-legend { font-size: 12px; }
+  .brief .wm-info { margin-top: 4px; }
+  .brief .wm-card, .front-routes, .front-last { padding: 4px 10px; }
+  .brief .wm-card > b { font-size: 16px; }
+  .front-routes, .front-last { font-size: 13px; }
+}
+@media (min-width: 700px) and (max-height: 800px) {
+  .panel.result { padding-block: 14px; }
+  .result .res-head .emblem { width: 35px; height: 35px; }
+  .result .res-head .big-res { font-size: 38px; margin-block: 0; }
+  .result .res-side #medal { min-height: 62px; }
+  .result #againBtn { margin-top: 12px; }
+}

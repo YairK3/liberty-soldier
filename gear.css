@@ -1,0 +1,50 @@
+.kit-tools, .kit-dialog header, #kitStore, #kitList > div { display:flex; align-items:center; gap:6px; }
+.kit-tools { margin:0 0 8px; flex-wrap:wrap; }
+.kit-tools button, .kit-dialog button, .kit-dialog input, #rangeBox button, #rangeBox select {
+  padding:6px 11px; border:1px solid #54606c; background:#222c37; color:#f6f5eb;
+  font:600 14px/1.15 "Barlow Condensed",sans-serif; letter-spacing:.025em; cursor:pointer;
+}
+.kit-tools button:hover, .kit-dialog button:enabled:hover, #rangeBox button:hover { border-color:#ffd23c; color:#ffdf75; background:#353533; }
+.kit-tools #practiceKit { color:#ffd23c; margin-left:auto; }
+.kit-dialog { max-width:min(1000px,94vw); max-height:90vh; width:fit-content; padding:20px; color:#eef2f7; background:linear-gradient(135deg,#212a35,#121820); border:1px solid #53616f; border-top:3px solid #ffd23c; }
+.kit-dialog::backdrop { background:rgba(6,10,16,.8); }
+.kit-dialog h2 { font-size:24px; letter-spacing:.06em; color:#ffd23c; margin:0 auto 0 0; text-transform:uppercase; }
+.kit-dialog p { margin:10px 0; color:#b9ccdb; font-size:15px; }
+.kit-dialog table { border-collapse:collapse; width:100%; font-size:14px; font-variant-numeric:tabular-nums; }
+.kit-scroll { overflow:auto; }
+.kit-dialog :is(th,td) { padding:6px 7px; text-align:right; border-bottom:1px solid #3b4651; white-space:nowrap; font-weight:500; }
+.kit-dialog th:first-child { text-align:left; font-weight:700; }
+.kit-dialog th small, .kit-use small { display:block; color:#b7c9d7; margin-top:4px; }
+.kit-dialog thead, .kit-dialog tr.picked { background:#ffffff0b; color:#ffdd72; }
+.kit-roles { margin-top:12px; display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:5px 16px; font-size:14px; }
+.kit-roles b { color:#abdafa; }
+#kitStore input { cursor:text; flex:1; min-width:0; font-size:16px; }
+#kitNote { color:#ffda70; min-height:26px; padding-top:5px; }
+#kitList { display:grid; gap:6px; }
+#kitList .kit-use { flex:1; text-align:left; }
+#kitList .kit-use:disabled { opacity:.6; cursor:default; }
+@media(max-width:900px){.kit-tools button{padding:5px 7px;font-size:12px}}
+#hud.in-range :is(#mission,#objectives,#mini,#miniFrame,#compass,#bark,#streak) { display:none; }
+#rangeBox { position:absolute; top:12px; left:50%; transform:translateX(-50%); width:min(750px,75vw); padding:9px 14px; text-align:center; pointer-events:auto; background:linear-gradient(#18212bf7,#0b121be6); border:1px solid #485563; border-top:3px solid #ffd23c; }
+#rangeBox .range-label { font-size:13px; letter-spacing:.11em; color:#ffdb61; margin-bottom:6px; text-transform:uppercase; }
+#rangeBox .range-options { display:flex; flex-wrap:wrap; justify-content:center; align-items:stretch; gap:6px; }
+#rangeBox select { max-width:185px; }
+#rangeHint { color:#f2f4f8; font-size:16px; line-height:1.25; margin-top:7px; letter-spacing:.015em; }
+#rangeBox[data-status="pass"] { border-top-color:#92e6ae; }
+#rangeBox[data-status="pass"] #rangeHint { color:#a3f5b5; }
+#rangeBox[data-status="pass"] #rangeNext { background:#ffda53; color:#121721; }
+#rangeBox[data-status="retry"] #rangeHint { color:#ffb393; }
+@media(max-width:1000px),(max-height:630px){
+  #rangeBox{ width:calc(100vw - 126px); left:auto; right:10px; transform:none; padding:6px; top:4px; }
+  #rangeBox button,#rangeBox select { font-size:12px; padding:4px; max-width:150px; }
+  #rangeBox .range-label { display:none; }
+  #rangeHint { font-size:14px; }
+}
+.kit-dialog summary { cursor:pointer; color:#ffd23c; padding:12px 0 0; font-weight:600; }
+.kit-dialog details :is(th,td):last-child { text-align:left; white-space:normal; min-width:170px; }
+#rangeBox #rangeCode { width:165px; }
+#rangeBox #rangeGun { max-width:112px; }
+@media(max-width:1090px){#rangeBox .range-options { gap:4px; } #rangeBox :is(button,select){ font-size:13px; padding:5px; }}
+@media(min-width:1001px) and (max-width:1340px){
+  #rangeBox{ left:auto; right:calc((100vw - 830px) * .4); transform:none; width:min(750px,72vw); }
+}

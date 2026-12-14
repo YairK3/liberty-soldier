@@ -10,12 +10,14 @@ input.onDown = (code, e) => {
   if (G.state !== 'play') return;
   const p = G.player;
   if (code === 'Enter' && G.tut) { G.tut.next = true; return; }
-  if (G.termPanel && ARROW_OF[code]) { termArrow(ARROW_OF[code]); return; }
+  if (G.termPanel) { if (ARROW_OF[code]) { termArrow(ARROW_OF[code]); (CM.mute ||= {})[code] = 1; } return; }
   if (code === 'Space') { if (SAVE.acc.sticky && CM.open) closeMenu(); else openMenu(); return; } // Toggle mode: Space opens and closes the menu
   if (CM.open && ARROW_OF[code]) { menuArrow(ARROW_OF[code], code); if (!(CM.via === 'arrows' && !code.startsWith('Arrow'))) return; }
+  if (CM.open || (p.dead && code !== 'KeyM')) return;
   if (walkerKey(code)) return; // piloting: E climbs out, kit keys do nothing
   if (roverKey(code)) return; // driving: E gets out (05c-rover)
   if (empKey(code)) return; // manning a gun: E leaves, kit keys do nothing (05c)
+  if (code === 'KeyE' && (p.dropT > 0 || p.ragT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0)) return;
   if (code === 'KeyR') startReload();
   else if (code === 'KeyG') throwGrenade();
   else if (code === 'KeyF') useStim();
@@ -33,22 +35,13 @@ input.onDown = (code, e) => {
   if (p.dead) return;
 };
 input.onUp = code => { if (code === 'Space' && CM.open && !SAVE.acc.sticky) closeMenu(); };
-input.onClear = () => { if (CM.open) closeMenu(); };
+input.onClear = () => { BIND.down.clear(); CM.mute = {}; if (CM.open) closeMenu(); };
 // Ctrl+W (Ctrl is the dive key, W walks) or a stray close would end a mission silently: ask first while one is running
 addEventListener('beforeunload', e => { if (G.state === 'play' || G.state === 'pause') { e.preventDefault(); e.returnValue = ''; } });
-input.onHide = () => { if (G.state === 'play') pauseGame(); };
+input.onHide = () => { if (G.state === 'play' && (document.hidden || !G.arcade?.duo)) pauseGame(); };
 
 addEventListener('mousemove', e => { mouse.sx = e.clientX; mouse.sy = e.clientY; mouse.moved = true; });
-cv.addEventListener('mousedown', e => {
-  mouse.sx = e.clientX; mouse.sy = e.clientY;
-  if (G.state !== 'play') return;
-  if (e.button === 2) { if (!CM.ready && G.player.mech) mouse.rdown = true; cancelReady(); return; } // RMB: walker rockets
-  if (e.button === 1) { e.preventDefault(); if (!G.player.mech && !G.player.car && !G.player.emp) meleeAttack(); return; }
-  if (e.button !== 0) return;
-  if (CM.ready) { throwBeacon(); mouse.down = true; mouse.consumed = true; return; }
-  mouse.down = true; mouse.consumed = false;
-});
-addEventListener('mouseup', e => { if (e.button === 0) { mouse.down = false; mouse.consumed = false; } if (e.button === 2) mouse.rdown = false; });
+installControls();
 cv.addEventListener('contextmenu', e => e.preventDefault());
 $('tut').addEventListener('click', e => { if (e.target.id === 'tutSkip') { endTutorial(true); e.stopPropagation(); } });
 /* wheel: one swap per scroll gesture. A trackpad swipe (and its momentum) sends dozens of small events, so add them up
@@ -57,6 +50,7 @@ const WHEEL = { acc: 0, last: 0, locked: false };
 cv.addEventListener('wheel', e => {
   if (G.state !== 'play') return;
   e.preventDefault();
+  if (G.termPanel || CM.open || G.player.dead || G.player.mech || G.player.car || G.player.emp) return;
   const now = performance.now();
   if (now - WHEEL.last > 200) { WHEEL.acc = 0; WHEEL.locked = false; }
   WHEEL.last = now;
@@ -73,6 +67,7 @@ const AQ = {
   deadline: Infinity, level: 0, simpleLegs: false, glassOff: false
 };
 function aqReset(newMission) {
+  if (newMission) AQ.crowd = false;
   AQ.n = AQ.fast = 0;
   AQ.grace = newMission ? 0.45 : 0.25;
   stepDebt = 0;
@@ -159,9 +154,24 @@ function footsteps(dt) {
 }
 const STEP = 1 / 60;
 let stepDebt = 0, lastT = performance.now();
+// Single simulation authority for both solo and local team operations.
+function simulationStep() {
+  G.t += STEP;
+  updateZoom(STEP);
+  buildAlienGrid();
+  updatePlayer(STEP);
+  if (G.arcade) Arcade.step(STEP);
+  updateAliens(STEP);
+  buildAlienGrid();
+  updateBullets(STEP);
+  updateCallins(STEP);
+  updateEffects(STEP);
+  updateMission(STEP);
+}
 function frame(now) {
   requestAnimationFrame(nextFrame); const fT0 = performance.now();
   const rawDt = (now - lastT) / 1000; lastT = now;
+  if (G.state === 'wing') return; // second window paints the host snapshots only
   let dt = rawDt > 0.05 ? 0.05 : rawDt;
   if (dt <= 0) return;
   if (G.state === 'pause') dt = 0;
@@ -172,16 +182,7 @@ function frame(now) {
     stepDebt += dt;
     while (stepDebt >= STEP && G.state === 'play') {
       stepDebt -= STEP;
-      G.t += STEP;
-      updateZoom(STEP);
-      buildAlienGrid();
-      updatePlayer(STEP);
-      updateAliens(STEP);
-      buildAlienGrid();
-      updateBullets(STEP);
-      updateCallins(STEP);
-      updateEffects(STEP);
-      updateMission(STEP);
+      simulationStep();
     }
     if (G.state === 'play') updateHUD(dt);
   } else if (G.state !== 'pause') {
