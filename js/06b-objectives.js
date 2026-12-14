@@ -1,7 +1,7 @@
 /* ===================== extra objectives =====================
    Main objective rotation (w.main): 'uplink' (3 uplinks, 06-mission), 'cells' (carry 3 power cells to a generator, then hold it
    while it spins up) or 'alpha' (track and kill one big armoured brute that roams with a guard; a signal ping shows roughly where it is).
-   Extra optionals (w.optional): 'eggs' (destroy an egg clutch before it hatches into a breach) and 'post' (plant a listening post
+   Extra optionals (w.optional): 'eggs' (destroy an egg clutch before it hatches) and 'post' (plant a listening post
    near a nest without being hunted; reward: every bug shows on the minimap). Mission 1 is always uplinks. Placement uses its own RNG,
    so the seeded layout in genWorld never shifts. Nests stay on every map (hiveFactor and the breach pacing depend on them). */
 const MAINS = ['uplink', 'cells', 'alpha', 'evac', 'demo']; // evac and demo: 06c-missions2.js
@@ -24,7 +24,7 @@ function genObjectives(w, level) {
   if (w.main === 'cells') { // the generator takes the uplink spot nearest the middle, two cells the other two, the third sits by the farthest nest
     slots.sort((a, b) => d2(a.x, a.y, W / 2, H / 2) - d2(b.x, b.y, W / 2, H / 2));
     const g = slots[0];
-    w.gen = { x: g.x, y: g.y, r: 85, cells: 0, spin: 0, active: false, done: false, spawnT: 3 };
+    w.gen = { x: g.x, y: g.y, r: 85, cells: 0, spin: 0, active: false, done: false };
     const far = w.nests.slice().sort((a, b) => d2(b.x, b.y, g.x, g.y) - d2(a.x, a.y, g.x, g.y))[0];
     const c3 = far ? around(far.x, far.y, 200, 270, 30) : around(g.x, g.y, 900, 1300, 30);
     w.cells = [slots[1], slots[2], c3].map(s => ({ x: s.x, y: s.y, carried: false, delivered: false, cool: 0, touched: false }));
@@ -77,7 +77,7 @@ function objStart() {
   poiStart(w); // 06d: points of interest
 }
 function spawnAlphaPack(w) {
-  const pt = { wx: w.den.x, wy: w.den.y, members: [], alerted: false };
+  const pt = { wx: w.den.x, wy: w.den.y, members: [] };
   const a = spawnAlien('brute', w.den.x, w.den.y, false, true);
   if (!a) return;
   a.alpha = true; a.emerge = 0; a.r = 34; a.hp = a.max = a.hp * Math.min(6, 3 + G.level * 0.4); a.patrol = pt; a.offX = 0; a.offY = 0; pt.members.push(a);
@@ -130,22 +130,21 @@ function updateObjectives(dt) {
         if (d2(p.x, p.y, g.x, g.y) < g.r * g.r) {
           c.carried = false; c.delivered = true; c.x = g.x; c.y = g.y; g.cells++;
           msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('done'); storyLine(RELAY_LINES[g.cells - 1]);
-          if (g.cells < 3) { grantBonus('napalm2', 2); spawnGroup(g.x, g.y, (2 + L * 0.6) * hiveFactor(), 480, 680, true); }
+          if (g.cells < 3) { grantBonus('napalm2', 2); spawnGroup(g.x, g.y, (2 + L * 0.6) * hiveFactor()); }
         }
       } else if (alive && !p.mech && !p.car && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !c.cool && d2(p.x, p.y, c.x, c.y) < 28 * 28) {
         c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('pickup');
-        if (!c.touched) { c.touched = true; spawnGroup(c.x, c.y, (2 + L * 0.8) * hiveFactor(), 480, 680, true); } // the bugs feel it move
+        if (!c.touched) { c.touched = true; spawnGroup(c.x, c.y, (2 + L * 0.8) * hiveFactor()); } // the bugs feel it move
       }
     }
     if (g.cells >= 3 && !g.done) {
       const inside = alive && d2(p.x, p.y, g.x, g.y) < 150 * 150;
-      if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('alarm'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 500, 700, true); }
+      if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('alarm'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor()); }
       if (inside) {
         const before = g.spin; g.spin = Math.min(1, g.spin + dt / 20);
         if (((before * 20) | 0) !== ((g.spin * 20) | 0)) AU.play('upload');
+        if (before < 0.5 && g.spin >= 0.5) spawnGroup(g.x, g.y, (3 + L) * hiveFactor());
       }
-      g.spawnT -= dt;
-      if (g.spawnT <= 0) { g.spawnT = Math.max(5, 9 - L * 0.4) * G.diff.wave / hiveFactor(); spawnGroup(g.x, g.y, (2 + L * 0.7) * hiveFactor(), 480, 680, true); }
       if (g.spin >= 1) { g.done = true; msg('Warden relay online', '#4fc3ff'); storyLine('Oath Actual: "The relay is answering the Chorus. In a voice I do not know."'); grantBonus('nuke', 1); AU.play('done'); checkObjectives(); }
     }
   }
@@ -166,10 +165,10 @@ function updateObjectives(dt) {
         }
       }
       if (G.alphaPing) G.alphaPing.t += dt;
-      if (!a.roared && a.hp < a.max * 0.5) { a.roared = true; startBreach(a.x + rand(-80, 80), a.y + rand(-80, 80), Math.round((4 + L) * hiveFactor())); msg('The Cantor calls the swarm!', '#ff6a3a'); }
+      if (!a.roared && a.hp < a.max * 0.5) { a.roared = true; spawnGroup(a.x, a.y, (4 + L) * hiveFactor()); msg('The Cantor calls the swarm!', '#ff6a3a'); }
     }
   }
-  // egg clutch: hatches into a breach at a set mission time unless every egg is destroyed
+  // egg clutch: hatches at a set mission time unless every egg is destroyed
   const cl = w.clutch;
   if (cl && !cl.done && !cl.hatched && !G.tut) {
     for (const f of G.fires) if (d2(f.x, f.y, cl.x, cl.y) < (f.r + 60) ** 2) damageEggs(f.x, f.y, f.r, 60 * dt, true);
@@ -178,8 +177,8 @@ function updateObjectives(dt) {
     if (left <= 30 && cl.warned < 2) { cl.warned = 2; msg('The brood farm is about to hatch!', '#c8ff6a'); AU.play('alarm'); }
     if (left <= 0 && !cl.done) {
       cl.hatched = true;
-      for (const e of cl.eggs) if (!e.dead) { e.dead = true; burst(e.x, e.y, 10, '#b8e05a', 120, 0.6, 3); }
-      startBreach(cl.x, cl.y, Math.round(8 + L * 1.5)); msg('The brood farm hatched', '#ff9a3a');
+      for (const e of cl.eggs) if (!e.dead) { e.dead = true; spawnAlien('skitter', e.x, e.y, false); burst(e.x, e.y, 10, '#b8e05a', 120, 0.6, 3); }
+      msg('The brood farm hatched', '#ff9a3a');
     }
   }
   // listening post: plant it (6 s) without a hunting bug close by
@@ -231,7 +230,7 @@ function damageEggs(x, y, r, dmg, quiet) {
     hit = true; e.hp -= dmg; e.flash = 0.08;
     if (e.hp <= 0) { e.dead = true; burst(e.x, e.y, 14, '#b8e05a', 140, 0.6, 3); decal(e.x, e.y, 16, 'rgba(150,200,60,.45)', 1); AU.play('die', 0, e.x, e.y); }
   }
-  if (hit && !cl.touched) { cl.touched = true; spawnGroup(cl.x, cl.y, (2 + lvlScale(G.level) * 0.6) * hiveFactor(), 420, 600, true); }
+  if (hit && !cl.touched) { cl.touched = true; spawnGroup(cl.x, cl.y, (2 + lvlScale(G.level) * 0.6) * hiveFactor()); }
   if (hit && cl.eggs.every(e => e.dead)) { cl.done = true; G.optDone = true; G.carried.c += 2; G.carried.r += 1; msg('Brood farm destroyed (+2 samples, +1 rare)', '#7dff8a'); AU.play('sting'); storyLine('Varga: "Tollmen bait, burned. Put it on their invoice."'); }
   return hit && !quiet;
 }
@@ -460,9 +459,9 @@ function updateRoost(dt, alive) {
   ro.spawnT -= dt;
   if (ro.spawnT > 0) return;
   ro.spawnT = Math.max(3.5, 7 - lvlScale(G.level) * 0.25) * G.diff.wave;
-  let n = 0; for (const a of G.aliens) if (a.home === ro && a.aggro && a.hp > 0) n++;
-  if (n >= 2 + G.diffIdx) return; // Easy 2 ... Extreme 5 hunting you at once
-  const a = spawnAlien('flyer', ro.x + 4, ro.y - 90, true, true);
+  let n = 0; for (const a of G.aliens) if (a.home === ro && a.hp > 0) n++;
+  if (n >= 4 + G.diffIdx) return; // Include unaware circling flyers in the limit.
+  const a = spawnAlien('flyer', ro.x + 4, ro.y - 90, false);
   if (a) { a.home = ro; a.hr = rand(45, 110); a.h = 70; a.emerge = 0.3; a.stT = rand(1.5, 2.5); burst(ro.x + 4, ro.y - 90, 8, '#ffb08a', 90, 0.5, 2.5); AU.play('screech', 0, ro.x, ro.y); }
 }
 /* the spire is a capsule from its base up to its crown (where it is drawn) */

@@ -479,6 +479,54 @@ try {
     check(r.length === 0, 'a new mission starts clean' + (r.length ? ' ' + JSON.stringify(r) : ''));
   }
 
+  console.log('Stealth and reinforcement sources');
+  {
+    const r = await page.evaluate(() => {
+      const out = {};
+      SAVE.difficulty = 1;
+      startMission(1);
+      G.state = 'play'; G.player.dropT = 0; G.intro = null;
+      const p = G.player, patrol = G.patrols[0], guard = G.aliens.find(a => a.guard);
+      const [caller, victim] = patrol.members;
+      // A source-free map must remain quiet past the former wave interval, even during tremors.
+      G.aliens.length = 0;
+      for (const n of G.world.nests) n.dead = true;
+      G.hz = { k: 'tremor', t: 0, quake: 0 };
+      for (let i = 0; i < 90 * 60; i++) updateMission(STEP);
+      out.quiet = !G.aliens.length && !G.breachEv.length && !G.calls.used;
+      G.aliens.push(victim, caller);
+      Object.assign(victim, { x: p.x + 18, y: p.y, ang: 0 });
+      buildAlienGrid();
+      out.silent = tryTakedown(victim, p) && victim.hp <= 0 && !G.calls.caller;
+      Object.assign(caller, { x: p.x + 60, y: p.y, ang: Math.PI, sus: 0.99 });
+      const tick = () => { buildAlienGrid(); updateAliens(STEP); };
+      tick();
+      out.warning = G.calls.caller === caller && caller.calling > 2 && !G.breachEv.length;
+      damageAlien(caller, 1e6, 0, 0, true);
+      for (let i = 0; i < 200; i++) tick();
+      out.cancel = !G.calls.caller && !G.calls.used && !G.breachEv.length;
+      guard.guard.dead = false;
+      G.aliens.push(guard);
+      spotted(guard);
+      out.cooldown = !G.calls.caller;
+      G.time = G.calls.ready;
+      spotted(guard);
+      out.guard = G.calls.caller === guard;
+      for (let i = 0; i < 181; i++) tick();
+      out.complete = G.calls.used === 1 && G.breachEv.length === 1;
+      G.time = G.calls.ready; G.calls.used = G.diff.callLimit;
+      spotted(guard);
+      out.limit = !G.calls.caller;
+      startMission(1);
+      out.reset = !G.calls.used && !G.calls.caller && !G.calls.ready;
+      return out;
+    });
+    check(r.quiet, 'no timer or quake ambush in 90 seconds without active sources');
+    check(r.silent && r.warning && r.cancel, 'patrol takedown is silent and killing a signalling spotter stops the call');
+    check(r.guard && r.complete, 'a guard can finish one call for a breach');
+    check(r.cooldown && r.limit && r.reset, 'shared cooldown and mission limit apply and reset on deployment');
+  }
+
   console.log('Spawn room, extraction, aggro and targeting');
   {
     const r = await page.evaluate(() => {
@@ -486,7 +534,7 @@ try {
       SAVE.difficulty = 2; startMission(10); G.state = 'play'; G.tut = null;
       o.idle = G.aliens.length; o.cap = G.maxAliens;
       const p = G.player, n0 = G.aliens.length;
-      o.wave = spawnGroup(p.x, p.y, 18, 500, 700, true); // an uplink-sized wave on a fresh map
+      o.wave = spawnGroup(p.x, p.y, 18); // an uplink-sized wave on a fresh map
       o.nests = Math.max(...[1, 4, 6, 10, 30].map(L => genWorld(L).nests.length));
       // a death keeps the swarm on you
       G.aliens.length = 0; const h = spawnAlien('hunter', p.x + 200, p.y, true, true); h.emerge = 0; buildAlienGrid();
@@ -504,7 +552,7 @@ try {
       return o;
     });
     check(r.idle <= Math.round(r.cap * 0.6), 'sleeping bugs leave room under the cap (' + r.idle + ' of ' + r.cap + ')');
-    check(r.wave >= 18, 'an objective wave spawns in full on a fresh map (' + r.wave + ' of 18)');
+    check(r.wave >= 18, 'an objective mobilises a full wave on a fresh map (' + r.wave + ' of 18)');
     check(r.nests <= 5, 'at most 5 nests (' + r.nests + ')');
     check(r.aggroWhileDead, 'hunting bugs keep hunting through a death');
     check(r.plate === 4 && r.side < 4, 'turret targeting sees the Shield Skitter plate (front ' + r.plate + ', side ' + r.side + ')');

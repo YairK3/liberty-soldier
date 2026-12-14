@@ -70,7 +70,7 @@ function m2Start(w) {
   const E = w.evac;
   if (E) {
     E.code = ''; for (let k = 0; k < 5; k++) E.code += 'UDLR'[(Math.random() * 4) | 0];
-    Object.assign(E, { head: 'SHELTER DOORS', label: '', unlocked: false, open: false, doorT: 0, left: EVAC_TOTAL, queue: 0, spawnT: 0, relT: 0, group: 0, waveT: 12,
+    Object.assign(E, { head: 'SHELTER DOORS', label: '', unlocked: false, open: false, doorT: 0, left: EVAC_TOTAL, queue: 0, spawnT: 0, relT: 0, group: 0,
       saved: 0, dead: 0, need: evacNeed(G.diffIdx), done: false, failed: false, cols: [], half: false, seen: false,
       lift: { st: 'down', t: 0, waitT: 0 } });
   }
@@ -80,7 +80,7 @@ function m2Start(w) {
     G.bonus.sunder = 1; buildActive();
     if (!G.tut) for (let i = 0; i < 4 + Math.min(4, G.level >> 1); i++) { // the heart keeps a guard
       const a = Math.random() * TAU, d = rand(110, 220), g = spawnAlien(i % 3 ? 'skitter' : alienType(), H.x + Math.cos(a) * d, H.y + Math.sin(a) * d, false, true);
-      if (g) { g.emerge = 0; pushOut(g, g.r); }
+      if (g) { g.guard = H; g.emerge = 0; pushOut(g, g.r); }
     }
   }
 }
@@ -91,7 +91,7 @@ function m2MainDone(w) {
   if (w.main === 'demo') return !!w.heart.dead;
   return false;
 }
-function m2Done3(w) { // progress out of 3 for doneCount (breach sizes)
+function m2Done3(w) { // progress out of 3 for doneCount
   if (w.main === 'evac') { const E = w.evac; return E.done ? 3 : Math.min(2, Math.floor(3 * (E.saved || 0) / (E.need || 12))); }
   if (w.main === 'demo') return w.heart.dead ? 3 : G.charge ? (G.charge.armed ? 2 : 1) : 0;
   return 0;
@@ -231,7 +231,7 @@ function updateEvac(dt, alive) {
     E.open = true; E.relT = 2.2; AU.play('doors', 0, E.x, E.y); AU.play('alarm');
     msg('Shelter open: guard the colonists to the lifter pad', '#4fc3ff');
     storyLine('Oath Actual: "Shelter reports twenty souls. I intend to report twenty back."');
-    const m = E.path[E.path.length > 2 ? 1 : 0]; spawnGroup((m.x + E.pad.x) / 2, (m.y + E.pad.y) / 2, (3 + L) * hiveFactor(), 520, 720, true);
+    const m = E.path[E.path.length > 2 ? 1 : 0]; spawnGroup((m.x + E.pad.x) / 2, (m.y + E.pad.y) / 2, (3 + L) * hiveFactor());
   }
   E.doorT = Math.min(1, E.doorT + dt / 1.4);
   let out = 0; for (const c of E.cols) if (c.st === 'run') out++;
@@ -249,17 +249,9 @@ function updateEvac(dt, alive) {
     E.waitMsg = false;
     E.queue = Math.min(EVAC_GROUP, E.left); E.relT = EVAC_GAP; E.group++; E.spawnT = 0;
     msg('Colonists coming out (group ' + E.group + '/' + Math.ceil(EVAC_TOTAL / EVAC_GROUP) + ')', '#9ad8ff');
-    if (E.group > 1) { const c = E.path[E.path.length - 1]; spawnGroup(c.x, c.y, (2 + L * 0.6) * hiveFactor(), 500, 700, true); }
+    spawnGroup(door.x, door.y, (3 + L * 0.8) * Math.max(0.6, hiveFactor()));
   }
   if (E.queue > 0) { E.spawnT -= dt; if (E.spawnT <= 0) { E.cols.push(newColonist(E)); E.queue--; E.left--; E.spawnT = 0.5; } }
-  if (out > 0) { // the swarm smells them
-    E.waveT -= dt;
-    if (E.waveT <= 0) {
-      E.waveT = Math.max(13, 22 - L * 0.5) * G.diff.wave / hiveFactor();
-      const run = E.cols.filter(c => c.st === 'run'), c = run[(Math.random() * run.length) | 0];
-      spawnGroup(c.x, c.y, (2 + L * 0.6) * hiveFactor(), 460, 640, true);
-    }
-  }
   G.preyT -= dt; if (G.preyT <= 0) { G.preyT = 0.3; evacPreyScan(E); }
   for (const c of E.cols) if (c.st === 'run') evacStep(c, E, dt, p, alive); else if (c.st === 'dead') c.deadT += dt;
   if (E.cols.length > 40) E.cols = E.cols.filter(c => c.st !== 'dead' || c.deadT < 30);
@@ -286,8 +278,7 @@ function chargeLand(x, y) {
   msg(reach ? 'Sunder Charge down: E to arm it' : 'Sunder Charge down, but too far from the brood heart', reach ? '#ffb21e' : '#ff8a6a');
   G.shake = Math.max(G.shake, 8);
   // the swarm feels it land
-  spawnGroup(x, y, (4 + L * 1.2) * Math.max(0.6, hiveFactor()), 460, 660, true);
-  for (let k = 0; k < 20; k++) { const a = Math.random() * TAU, d = rand(480, 620), bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d; if (freeSpot(bx, by, 40)) { startBreach(bx, by, Math.round((5 + L) * G.diff.group)); break; } }
+  spawnGroup(x, y, (4 + L * 1.2) * Math.max(0.6, hiveFactor()));
 }
 function chargeBlast(C) {
   const w = G.world, H = w.heart, p = G.player;
@@ -346,13 +337,13 @@ function updateDemo(dt, alive) {
       H.spawnT -= dt;
       if (H.spawnT <= 0) {
         H.spawnT = Math.max(5, 10 - lvlScale(G.level) * 0.35) * G.diff.wave;
-        for (let k = 0; k < 2 + (Math.random() < 0.5 ? 1 : 0); k++) { const a = Math.random() * TAU, g = spawnAlien(Math.random() < 0.3 ? 'hunter' : 'skitter', H.x + Math.cos(a) * (H.r + 14), H.y + Math.sin(a) * (H.r + 14), true); if (g) { g.emerge = 0.4; burst(g.x, g.y, 6, '#7a2a3a', 70, 0.4, 3); } }
+        for (let k = 0; k < 2 + (Math.random() < 0.5 ? 1 : 0); k++) { const a = Math.random() * TAU, g = spawnAlien(Math.random() < 0.3 ? 'hunter' : 'skitter', H.x + Math.cos(a) * (H.r + 14), H.y + Math.sin(a) * (H.r + 14), false); if (g) { g.guard = H; g.emerge = 0.4; burst(g.x, g.y, 6, '#7a2a3a', 70, 0.4, 3); } }
       }
     }
   }
   const C = G.charge; if (!C) return;
   if (G.termPanel && G.termPanel.t === C && (!alive || d2(p.x, p.y, C.x, C.y) > 70 * 70)) G.termPanel = null;
-  if (C.unlocked && !C.armed) { C.armed = true; C.t = SUNDER_T; AU.play('armed', 0, C.x, C.y); AU.play('siren'); msg('Sunder Charge armed: GET CLEAR! Its hum draws the bugs in', '#ff5a3c'); storyLine('Varga: "Charge is live. Run now, admire it later."'); }
+  if (C.unlocked && !C.armed) { C.armed = true; spawnGroup(C.x, C.y, 5 + lvlScale(G.level)); C.t = SUNDER_T; AU.play('armed', 0, C.x, C.y); AU.play('siren'); msg('Sunder Charge armed: GET CLEAR! Its hum draws the bugs in', '#ff5a3c'); storyLine('Varga: "Charge is live. Run now, admire it later."'); }
   if (!C.armed) return;
   C.lureT = (C.lureT || 0) - dt;
   if (C.lureT <= 0 && C.t > 1.2) { C.lureT = 0.5; chargeLure(C); }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-14
+- Sneak past larger patrols to avoid reinforcements. Stop a signalling guard or patrol member within three seconds to cancel the call. Random breaches no longer follow you.
+
 ## 2026-12-13
 - Mounted HMG nests and Anchor Cannons can now turn and fire in any direction.
 - Tune graphics from Settings or Pause, choose a preset or your own mix, and see your frame rate. Changes apply immediately and stay saved in this browser.
