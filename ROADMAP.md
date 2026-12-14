@@ -8,11 +8,11 @@
 
 ## Start a new chat
 
-Paste the following prompt. Replace G02 with the ID you want. You can also select a specific bullet, such as “G06, evacuation only.”
+Paste the following prompt. Replace `TASK_ID` with an available task ID. You can also select a specific bullet, such as “G06, evacuation only.”
 
-> Work on YairK3/liberty-soldier. Implement G02 from the repository’s ROADMAP.md. Claim the task, update its checkboxes and record the PR and test evidence. Read AGENTS.md first and follow the shared instructions in this file. Check the latest main and open PRs. Verify what already works, implement the missing behavior, add regression tests, and run the required checks. Use one new branch and one PR. Do not merge. Report the PR link, tested commit, evidence against each acceptance check, and anything you could not verify. Leave all unrelated tasks alone.
+> Work on YairK3/liberty-soldier. Implement TASK_ID from the repository’s ROADMAP.md. Claim the task, update its checkboxes and record the PR and test evidence. Read AGENTS.md first and follow the shared instructions in this file. Check the latest main and open PRs. Verify what already works, implement the missing behavior, add regression tests, and run the required checks. Use one new branch and one PR. Do not merge. Report the PR link, tested commit, evidence against each acceptance check, and anything you could not verify. Leave all unrelated tasks alone.
 
-If a request arrives without a task ID or a clear assignment, ask which task to work on. If the user asks what to do next, recommend the first unfinished P0 task that does not conflict with open work. If a selected task is already complete, show the evidence and identify any remaining gap before changing code.
+If a request arrives without a task ID or a clear assignment, ask which task to work on. If the user asks what to do next, recommend the first unclaimed TODO P0 task that does not conflict with open work. If a selected task is already complete, show the evidence and identify any remaining gap before changing code.
 
 ## Task tracker
 
@@ -21,7 +21,7 @@ Read the row and the [tracking rules](#tracking-rules) before starting. The tabl
 | ID | Priority | Task | Status | Owner / branch | PR and verification |
 |---|---|---|---|---|---|
 | G01 | P0 | [Enemy navigation and tactics](#g01--enemy-navigation-and-tactics) | 🟢 DONE | `claude/g01-navigation` | [#21](https://github.com/YairK3/liberty-soldier/pull/21) · [CI passed](https://github.com/YairK3/liberty-soldier/actions/runs/49323133161) · `7b97ad9` |
-| G02 | P0 | [Stealth, detection and rewards](#g02--stealth-detection-and-rewards) | ⬜ TODO | — | [#19](https://github.com/YairK3/liberty-soldier/pull/19) added calls · detection and rewards remain |
+| G02 | P0 | [Stealth, detection and rewards](#g02--stealth-detection-and-rewards) | 🟡 IN PROGRESS | Assigned by user · branch pending | [#19](https://github.com/YairK3/liberty-soldier/pull/19) added calls · detection and rewards remain |
 | G03 | P0 | [Combat clarity and death feedback](#g03--combat-clarity-and-death-feedback) | ⬜ TODO | — | — |
 | G04 | P0 | [Difficulty and balance](#g04--difficulty-and-balance) | ⬜ TODO | — | — |
 | G05 | P0 | [Mission pacing and extraction](#g05--mission-pacing-and-extraction) | ⬜ TODO | — | [#20](https://github.com/YairK3/liberty-soldier/pull/20) added three waves · pacing and balance remain |
@@ -56,7 +56,7 @@ Read the row and the [tracking rules](#tracking-rules) before starting. The tabl
 Use the branch name as the owner so two chats using the same GitHub login can distinguish their work. Only change the assigned row and its task section, except when recording a verified prior merge. Keep previous PR links and checked items.
 
 1. **⬜ TODO** means available work remains. Fetch origin and check this table, remote `claude/gNN*` branches, and open and merged PRs mentioning the ID. Read the remote branch’s `ROADMAP.md` if it differs from main. An active claim takes precedence over TODO on main. Never take over another chat’s work without checking with the user.
-2. **🟡 IN PROGRESS** means claimed. Use one predictable branch per task, for example `claude/g02`. Before gameplay edits, update the row with status, branch and scope. Commit the claim and push the new branch. Confirm the remote points to your claim commit. If another agent won the push, stop and coordinate. Do not force-push. For a later slice, use a new suffix if the old branch was already merged.
+2. **🟡 IN PROGRESS** means claimed. Use one predictable branch per task, using the pattern `claude/gNN`. Before gameplay edits, update the row with status, branch and scope. Commit the claim and push the new branch. Confirm the remote points to your claim commit. If another agent won the push, stop and coordinate. Do not force-push. For a later slice, use a new suffix if the old branch was already merged.
 3. Check each completed subtask with `[x]` as you verify it. Split a partly completed bullet into finished and remaining work. Keep untested items unchecked. Record a short dated note under the task with scope, tested SHA, commands, results and any limitations. Put detailed evidence in the PR.
 4. **🔴 BLOCKED** means work cannot proceed. Record the precise blocker, completed checks and next action. Push that update to the task branch when possible. If pushing fails, report that the claim is local only. Resume with IN PROGRESS when resolved.
 5. **🔵 IN REVIEW** means the selected work is tested and the PR is open. Put the ID in the PR title. After opening it, add the linked PR number and test summary to the row, then commit and push that documentation change to the same branch. Check CI on the final head. If the PR closes unmerged, release the claim or record the blocker. Never mark an unmerged task DONE.
