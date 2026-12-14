@@ -8,6 +8,10 @@ Several AI agents (Claude threads, OpenAI Codex) and people can work in this rep
 4. **Avoid collisions.** Don't edit files an open PR is changing unless your task needs it. If it does, say so in your PR and expect a rebase.
 5. **Only change what the task asks for.** No drive-by refactors or unrelated fixes.
 
+## Gameplay roadmap
+
+For G01–G30 assignments, follow the [ROADMAP.md tracking rules](ROADMAP.md#tracking-rules). Check current main, remote claims and open PRs before taking work. Push a claim on your own task branch before implementation. Check off verified subtasks and record the owner branch, PR link, test results and blockers. Keep the task IN REVIEW until the merge is verified on main. Reconcile merged work before the next assignment. Only mark the full task DONE after all required acceptance checks pass. Keep partial work open and preserve other agents’ rows.
+
 ## Merging
 
 - Merge PRs one at a time. Rebase the next PR on the new main before merging it.
