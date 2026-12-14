@@ -164,7 +164,7 @@ function w2Shot(p, w, d) {
   G.kick.x -= Math.cos(p.ang) * d.recoil; G.kick.y -= Math.sin(p.ang) * d.recoil; G.bloom = Math.min(14, G.bloom + d.recoil * 0.9);
   const kick = d.backblast ? 120 : 40; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
   AU.play(d.sound);
-  G.noise = Math.max(G.noise || 0, 520 * (hasModule('scramblers', 3) ? 0.7 : 1));
+  recordNoise(520 * (hasModule('scramblers', 3) ? 0.7 : 1), p);
 }
 /* the end of a straight line from the muzzle: the first rock (or the range) */
 function w2RayEnd(x0, y0, ca, sa, range) { for (let s = 8; s < range; s += 8) if (rockHit(x0 + ca * s, y0 + sa * s, 0)) return s; return range; }
@@ -180,7 +180,7 @@ function w2FireCharge(p, w, d) {
   for (let i = 0; i < 14; i++) { const s = Math.random() * L; part(mx + ca * s, my + sa * s, rand(-40, 40), rand(-40, 40), rand(0.2, 0.5), 2, '#bff6ff', 0.85); }
   G.shake = Math.max(G.shake, 7); G.kick.x -= ca * d.recoil; G.kick.y -= sa * d.recoil; G.bloom = Math.min(14, G.bloom + 9);
   p.vx -= ca * 150; p.vy -= sa * 150;
-  AU.play('chargefire'); G.noise = Math.max(G.noise || 0, 520 * (hasModule('scramblers', 3) ? 0.7 : 1));
+  AU.play('chargefire'); recordNoise(520 * (hasModule('scramblers', 3) ? 0.7 : 1), p);
 }
 /* the heat beam: a hitscan each frame to the first bug (or rock); damage lands in 0.1 s ticks and climbs while the target stays the same */
 function w2Beam(p, w, d, dt) {
@@ -207,7 +207,7 @@ function w2Beam(p, w, d, dt) {
   addLight(x1, y1, 80 + 60 * ramp, '255,120,60', 0.05, 0.9);
   G.bloom = Math.min(6, G.bloom + dt * 4);
   AU.loop('beam', 0.6 + 0.4 * ramp); AU.tune('beam', ramp);
-  G.noise = Math.max(G.noise || 0, 260 * (hasModule('scramblers', 3) ? 0.7 : 1));
+  recordNoise(260 * (hasModule('scramblers', 3) ? 0.7 : 1), p);
 }
 function w2Steam(p, k) { const a = p.ang + Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1), q = part(p.x + Math.cos(p.ang) * 14, p.y + Math.sin(p.ang) * 14, Math.cos(a) * rand(30, 70), Math.sin(a) * rand(30, 70) - 20, rand(0.6, 1.1), rand(5, 8), 'rgba(225,225,230,' + (0.35 * k) + ')', 0.94, 18); q.kind = 3; }
 function w2Sparks(p, col, n) { for (let i = 0; i < n; i++) { const mx = p.x + Math.cos(p.ang) * 36, my = p.y + Math.sin(p.ang) * 36; part(mx, my, rand(-60, 60), rand(-60, 60), 0.2, 1.6, col, 0.85); } }

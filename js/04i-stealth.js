@@ -14,7 +14,7 @@ const STEALTH = {
   tdSus: 0.7,      // a takedown works while the bug's suspicion is below this
   witness: 150,    // bugs this close that can see the body get suspicious
 };
-const STL = { sus: 0, susA: null, hunt: 0, see: 0, sight: 280, lostT: -99, td: null, tdN: 0, pops: [] };
+const STL = { sus: 0, susA: null, hunt: 0, see: 0, sight: 280, lostT: -99, td: null, pops: [] };
 
 /* how far an unaware bug can see you from where it's looking: 1 ahead, sideMul at its flanks, backMul behind. Flyers see all round. */
 function coneMul(a, dx, dy) {
@@ -26,16 +26,65 @@ function coneMul(a, dx, dy) {
 }
 function sneakOn(p) { return !!(p.sneak && !p.sprint && !p.mech && !p.car && !p.emp); }
 
-/* the part of updateAliens that is about one unaware bug: footsteps it hears and where it looks */
-function stealthHear(a, dist, dt, p, dx, dy) {
-  if (p.sprint && !p.mech && !p.car && dist < STEALTH.steps * (armourHas('quiet') ? 0.75 : 1)) { // pounding boots
-    a.sus = Math.min(0.95, (a.sus || 0) + dt * 1.1);
+// Keep the strongest sound per simulation step, at its actual source.
+function recordNoise(radius, source) {
+  if (radius < G.noise) return;
+  G.noise = radius; G.noiseX = source.x; G.noiseY = source.y;
+}
+function investigate(a, x, y) {
+  a.lastX = x; a.lastY = y; a.inspectT = 5;
+}
+function updateAwareness(a, dt, p, dx, dy, dist, sight, noise, ground) {
+  const heard = noise > 0 && d2(a.x, a.y, G.noiseX, G.noiseY) < noise * noise;
+  if (!a.aggro) {
+    if (a.inspectT > 0) a.inspectT -= dt;
+    const range = dist < sight ? sight * coneMul(a, dx, dy) : 0;
+    if (dist < range && a.losT <= 0) {
+      a.losT = 0.25; a.los = lineOfSight(a.x, a.y, p.x, p.y);
+      if (a.los) { a.lastX = p.x; a.lastY = p.y; }
+    }
+    const seen = dist < range && a.los;
+    const steps = p.sprint && !p.mech && !p.car && dist < STEALTH.steps * (armourHas('quiet') ? 0.75 : 1);
+    let sus = a.sus || 0;
+    if (seen) sus += dt * (0.8 + 2.2 * (1 - dist / range)) * (hasModule('scramblers') ? 0.8 : 1);
+    else if (!steps) sus = Math.max(0, sus - dt * 0.4);
+    if (steps && sus < 0.95) {
+      sus = Math.min(0.95, sus + dt * 1.1);
+      investigate(a, p.x, p.y);
+    }
+    if (heard && !seen) { investigate(a, G.noiseX, G.noiseY); sus = Math.max(sus, 0.7); }
+    a.sus = sus;
+    if (seen && sus >= 1) {
+      // Recheck before committing a call if cover changed during the sight cache.
+      if (lineOfSight(a.x, a.y, p.x, p.y)) {
+        a.lastX = p.x; a.lastY = p.y; spotted(a);
+      } else { a.los = false; a.sus = 0.95; }
+    } else if (seen && sus >= 0.6) a.inspectT = 5;
+  }
+  // A wounded patrol member can also lose contact. Scripted assault waves
+  // retain their orders. Only a visual detection can initiate a call.
+  if (!a.aggro || !(ground || a.spotted)) return;
+  if (a.guard || a.patrol) a.spotted = true;
+  if (a.losT <= 0 || a.lastX == null) {
+    a.losT = 0.3; a.los = dist < (a.spotted ? Math.max(sight, 420) : 900) && lineOfSight(a.x, a.y, p.x, p.y);
+    if (a.los) { a.lastX = p.x; a.lastY = p.y; G.detected = true; }
+    else if (a.lastX == null) { a.lastX = a.wx; a.lastY = a.wy; }
+  }
+  if (!a.los && heard) { a.lastX = G.noiseX; a.lastY = G.noiseY; }
+  if (!a.spotted) return;
+  a.unseen = a.los || heard ? 0 : (a.unseen || 0) + dt;
+  if (a.unseen > 6 && !a.calling && !a.state && !(a.bite > 0)) {
+    STL.lost = true;
+    a.aggro = a.spotted = false; a.inspectT = a.sus = a.losT = 0;
+    a.wanderT = 0;
   }
 }
-/* facing of a bug that isn't hunting you: turns toward you while suspicious, otherwise looks around now and then while it stands */
-function stealthLook(a, dt, dx, dy, moving) {
+function stealthLook(a, dt, moving) {
   if (a.tut || a.d.fly || a.d.under) return;
-  if ((a.sus || 0) > 0.3) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -3 * dt, 3 * dt); return; }
+  if ((a.sus > 0.3 || a.inspectT > 0) && a.lastX != null) {
+    const d = angDiff(a.ang, Math.atan2(a.lastY - a.y, a.lastX - a.x));
+    a.ang += clamp(d, -3 * dt, 3 * dt); return;
+  }
   if (moving) return;
   a.lookT = (a.lookT || rand(1, 3)) - dt;
   if (a.lookT <= 0) { a.lookT = rand(2, 4.5); a.lookA = a.ang + rand(-1.7, 1.7); }
@@ -44,10 +93,13 @@ function stealthLook(a, dt, dx, dy, moving) {
 /* tally for the HUD meter: the most suspicious bug, and how many are hunting you nearby */
 function stealthTally(a, dist) {
   if (a.tut) return;
-  if (!a.aggro) { if ((a.sus || 0) > STL.sus) { STL.sus = a.sus; STL.susA = a; } }
-  else if (dist < 750) { STL.hunt++; if (a.spotted && a.los) STL.see++; }
+  if (!a.aggro) {
+    const k = Math.max(a.sus || 0, a.inspectT > 0 ? 0.15 : 0);
+    if (k > STL.sus) { STL.sus = k; STL.susA = a; }
+  }
+  else if (dist < 750) { STL.hunt++; if (a.los) { STL.see++; if (a.spotted && (!STL.target || a === STL.detector)) STL.target = a; } }
 }
-function stealthReset() { STL.sus = 0; STL.susA = null; STL.hunt = 0; STL.see = 0; }
+function stealthReset() { STL.lost = false; STL.target = null; STL.sus = 0; STL.susA = null; STL.hunt = 0; STL.see = 0; }
 /* a hunting bug lost you: tell the player once in a while */
 function stealthLost() {
   if (G.t - STL.lostT < 8) return;
@@ -70,7 +122,7 @@ function tryTakedown(a, p) {
     G.tdQuiet = true; damageAlien(a, a.hp + 1, dx / d * 20, dy / d * 20, true); G.tdQuiet = false; // quiet: no kill tick, no death shriek
   }
   burst(a.x, a.y, 5, a.d.mach ? '#9aa4ae' : a.d.color, 70, 0.3, 2);
-  AU.play('slash', 0); STL.tdN++; G.takedowns = (G.takedowns || 0) + 1;
+  AU.play('slash', 0); if (a.hp <= 0 && !G.tut) G.takedowns++;
   STL.pops.push({ x: a.x, y: a.y - a.r - 6, t: 0, heavy: tdHeavy(a) && a.hp > 0 });
   // anyone close that can see the body gets suspicious and looks over (never an instant alarm)
   const vx = a.x, vy = a.y;
@@ -81,7 +133,7 @@ function tryTakedown(a, p) {
     const bx = vx - b.x, by = vy - b.y, bd = Math.hypot(bx, by);
     if (bd > STEALTH.witness * coneMul(b, bx, by)) continue;
     if (!lineOfSight(b.x, b.y, vx, vy)) continue;
-    b.sus = Math.max(b.sus || 0, 0.6); b.wx = vx; b.wy = vy; b.wanderT = 4;
+    b.sus = Math.max(b.sus || 0, 0.6); investigate(b, vx, vy);
   }
   return true;
 }
@@ -94,7 +146,7 @@ function takedownTarget() {
   for (const a of G.aliens) {
     if (!canTakedown(a)) continue;
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
-    if (d > m.range + a.r + p.r + 14) continue;
+    if (d > m.range + a.r + p.r) continue;
     if (d > a.r + 6 && Math.abs(angDiff(p.ang, Math.atan2(dy, dx))) > m.arc / 2) continue;
     if (d < bd) { bd = d; best = a; }
   }
@@ -114,7 +166,7 @@ function drawCones() {
     const dd = d2(a.x, a.y, p.x, p.y); if (dd > 700 * 700) continue;
     const [sx, sy] = stealthScr(a.x, a.y), R = S * SCALE;
     if (sx < -R || sy < -R || sx > VW + R || sy > VH + R) continue;
-    const fade = clamp((700 - Math.sqrt(dd)) / 200, 0, 1) * (show ? 1 : clamp(sus * 2, 0, 1));
+    const fade = (a === STL.susA ? 1 : STL.susA ? 0.16 : 0.43) * clamp((700 - Math.sqrt(dd)) / 200, 0, 1) * (show ? 1 : clamp(sus * 2, 0, 1));
     const col = sus > 0.12 ? '255,200,60' : '255,255,255';
     ctx.save(); ctx.translate(sx, sy); ctx.rotate(a.ang || 0);
     ctx.beginPath(); ctx.moveTo(0, 0);
@@ -136,46 +188,55 @@ function coneMulAt(off) { return off <= STEALTH.full ? 1 : off <= STEALTH.side ?
 function drawStealthMeter() {
   const p = G.player; if (!p || p.dead || p.dropT > 0 || G.tut || G.intro > 0) return;
   let word, col, k = STL.sus;
-  if (STL.hunt > 0) { word = STL.see > 0 ? 'SPOTTED' : 'HUNTED'; col = STL.see > 0 ? '#ff4a32' : '#ff9a3a'; k = 1; }
-  else if (STL.sus > 0.12) { word = STL.sus > 0.6 ? 'ALERT' : 'SUSPICIOUS'; col = '#ffd23c'; }
+  if (STL.hunt > 0) { word = STL.see > 0 ? 'SPOTTED' : 'SEARCHING'; col = STL.see > 0 ? '#ff4a32' : '#ff9a3a'; k = 1; }
+  else if (STL.sus > 0.12) { word = STL.susA.inspectT > 0 ? 'INVESTIGATING' : 'SUSPICIOUS'; col = '#ffd23c'; }
   else { word = sneakOn(p) ? 'SNEAKING' : p.proneT > 0 ? 'HIDDEN' : 'UNSEEN'; col = '#9fd8ff'; }
   const vis = clamp(STL.sight / 380, 0.3, 1.2); // how open the eye is: your visibility right now
   const cx = VW / 2, cy = VH - 24; // bottom centre, below the edge-marker frame
   ctx.save();
   ctx.globalAlpha = STL.hunt > 0 || STL.sus > 0.12 || sneakOn(p) ? 0.95 : 0.55;
-  ctx.fillStyle = 'rgba(10,12,16,.62)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - 74, cy - 13, 148, 30, 5) : ctx.rect(cx - 74, cy - 13, 148, 30); ctx.fill();
+  ctx.fillStyle = 'rgba(10,12,16,.62)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - 97, cy - 13, 194, 30, 5) : ctx.rect(cx - 97, cy - 13, 194, 30); ctx.fill();
   // eye
-  const ex = cx - 52, ey = cy + 1, ew = 15, eh = 8 * vis;
+  const ex = cx - 75, ey = cy + 1, ew = 15, eh = 8 * vis;
   ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
   ctx.moveTo(ex - ew, ey); ctx.quadraticCurveTo(ex, ey - eh * 1.6, ex + ew, ey); ctx.quadraticCurveTo(ex, ey + eh * 1.6, ex - ew, ey); ctx.stroke();
   ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ex, ey, Math.max(1.5, 4 * vis), 0, Math.PI * 2); ctx.fill();
   // word
   ctx.font = '700 14px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = col; ctx.fillText(word, cx - 30, cy - 3);
+  ctx.fillStyle = col; ctx.fillText(word, cx - 53, cy - 3, 103);
   ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(200,208,218,.7)'; ctx.font = '600 11px "Barlow Condensed", sans-serif';
-  ctx.fillText(Math.round(STL.sight / 10) + ' m', cx + 66, cy - 3);
+  ctx.fillText(Math.round(STL.sight / 10) + ' m', cx + 88, cy - 3);
   // bar
-  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(cx - 30, cy + 8, 96, 3);
-  ctx.fillStyle = col; ctx.fillRect(cx - 30, cy + 8, 96 * clamp(k, 0, 1), 3);
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(cx - 53, cy + 8, 141, 3);
+  ctx.fillStyle = col; ctx.fillRect(cx - 53, cy + 8, 141 * clamp(k, 0, 1), 3);
   ctx.restore();
 }
-/* yellow / red wedges at the screen edge toward suspicious bugs you can't see on screen */
-function drawStealthEdges() {
-  const p = G.player; if (!p || p.dead || G.tut) return;
-  for (const a of G.aliens) {
-    if (a.hp <= 0 || a.tut || a.aggro || (a.sus || 0) < 0.2) continue;
-    const [sx, sy] = stealthScr(a.x, a.y);
-    if (sx > 20 && sy > 20 && sx < VW - 20 && sy < VH - 20) continue;
-    const ang = Math.atan2(sy - VH / 2, sx - VW / 2), ca = Math.cos(ang), sa = Math.sin(ang);
-    const [ex, ey] = walkFrame(ca, sa, [30, 30, 84, 56]);
-    ctx.save(); ctx.translate(ex, ey); ctx.rotate(ang);
-    ctx.globalAlpha = clamp(0.4 + a.sus, 0.4, 1);
-    ctx.fillStyle = a.sus > 0.6 ? '#ffb02a' : '#ffd23c'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -8); ctx.lineTo(-2, 0); ctx.lineTo(-6, 8); ctx.closePath(); ctx.stroke(); ctx.fill();
-    ctx.rotate(-ang); ctx.font = '800 15px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.strokeText('?', -ca * 16, -sa * 16); ctx.fillText('?', -ca * 16, -sa * 16);
-    ctx.restore();
+// Keep one focus marker and a separate countdown when another unit calls.
+function drawStealthFocus(a, calling) {
+  if (!a || a.hp <= 0 || a.tut || G.player.dead || G.tut) return;
+  let [x, y] = stealthScr(a.x, a.y);
+  const color = calling ? '#ff9a3a' : a.aggro ? '#ff6752' : '#ffd23c';
+  const label = calling ? 'CALL ' + a.calling.toFixed(1) + 's' : a.aggro ? 'SPOTTER' : a.inspectT > 0 ? 'INVESTIGATING' : 'SUSPICIOUS';
+  const off = x < 65 || x > VW - 65 || y < 95 || y > VH - 55;
+  ctx.save();
+  if (off) {
+    const angle = Math.atan2(y - VH / 2, x - VW / 2);
+    [x, y] = walkFrame(Math.cos(angle), Math.sin(angle), [70, 70, 95, 65]);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -8); ctx.lineTo(-6, 8); ctx.fill(); ctx.restore();
+    y -= 20;
+  } else {
+    const r = a.r * SCALE + 6;
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    y -= r + (calling ? 39 : 22);
   }
+  ctx.font = '800 13px "Barlow Condensed", sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const width = ctx.measureText(label).width + 14;
+  ctx.fillStyle = 'rgba(10,12,16,.92)'; ctx.fillRect(x - width / 2, y - 10, width, 20);
+  ctx.fillStyle = color; ctx.fillText(label, x, y + 1);
+  ctx.restore();
 }
 /* "V TAKEDOWN" over the bug you'd finish, and the pop-up after one */
 function drawTakedown(dt) {
@@ -206,5 +267,11 @@ let stealthLastT = 0;
 function drawStealth() {
   const dt = Math.min(0.05, Math.max(0, G.t - stealthLastT)); stealthLastT = G.t;
   if (G.state !== 'play') return;
-  drawCones(); drawTakedown(dt); drawStealthEdges(); drawStealthMeter();
+  drawCones(); drawTakedown(dt);
+  drawStealthMeter();
+}
+function drawStealthMarkers() {
+  const focus = STL.target || (STL.sus > 0.12 ? STL.susA : null);
+  if (focus !== G.calls.caller && focus !== STL.td) drawStealthFocus(focus, false);
+  drawStealthFocus(G.calls.caller, true);
 }

@@ -137,7 +137,7 @@ function walkerFootfall(wk, side) {
   const ca = Math.cos(wk.legA), sa = Math.sin(wk.legA), fx = wk.x + ca * 18 - sa * side * 36, fy = wk.y + sa * 18 + ca * side * 36;
   AU.play('mechstep', 0, fx, fy);
   if (wk.pilot) { G.shake = Math.max(G.shake, 3); G.kick.x += ca * 0.6; G.kick.y += 1.4; }
-  G.noise = Math.max(G.noise || 0, 240);
+  recordNoise(240, wk);
   for (let i = 0; i < 4; i++) { const q = part(fx + rand(-6, 6), fy + rand(-6, 6), rand(-50, 50), rand(-50, 50), 0.7, 6, 'rgba(150,130,110,.35)', 0.9, 12); q.kind = 3; }
   addScar({ x: fx, y: fy, r: 9, k: 8, rot: wk.legA, t0: G.t, c: G.world.pal.deco === 'frost' ? 'rgba(62,78,104,.55)' : 'rgba(26,16,8,.38)' });
   WK_HITS.length = 0;
@@ -178,7 +178,7 @@ function walkerGuns(p, wk, dt) {
       { const c = at(10, -24), ea = wk.torsoA - Math.PI / 2 + rand(-0.4, 0.4); brass(c.x, c.y, ea, 3.36); }
       G.shake = Math.max(G.shake, 2); G.kick.x -= ca * 1.4; G.kick.y -= sa * 1.4; G.bloom = Math.min(14, G.bloom + 1.1);
       AU.play('mechgun');
-      G.noise = Math.max(G.noise || 0, 520 * (hasModule('scramblers', 3) ? 0.7 : 1));
+      recordNoise(520 * (hasModule('scramblers', 3) ? 0.7 : 1), wk);
     } else { AU.play('empty'); wk.fireT = 0.4; }
   }
   // right shoulder: rocket salvo (RMB or F), aimed live so a salvo can be swept
@@ -198,7 +198,7 @@ function walkerGuns(p, wk, dt) {
     addLight(m.x, m.y, 200, '255,170,90', 0.1, 1.2);
     G.shake = Math.max(G.shake, 4); G.kick.x -= ca * 2.5; G.kick.y -= sa * 2.5;
     AU.play('rocket');
-    G.noise = Math.max(G.noise || 0, 520);
+    recordNoise(520, wk);
     if (wk.salvoN <= 0) wk.salvoCd = WALKER.salvoCd;
   }
 }
