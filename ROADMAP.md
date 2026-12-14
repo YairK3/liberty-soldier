@@ -21,7 +21,7 @@ Read the row and the [tracking rules](#tracking-rules) before starting. The tabl
 | ID | Priority | Task | Status | Owner / branch | PR and verification |
 |---|---|---|---|---|---|
 | G01 | P0 | [Enemy navigation and tactics](#g01--enemy-navigation-and-tactics) | 🟢 DONE | `claude/g01-navigation` | [#21](https://github.com/YairK3/liberty-soldier/pull/21) · [CI passed](https://github.com/YairK3/liberty-soldier/actions/runs/49323133161) · `7b97ad9` |
-| G02 | P0 | [Stealth, detection and rewards](#g02--stealth-detection-and-rewards) | 🟡 IN PROGRESS | Assigned by user · branch pending | [#19](https://github.com/YairK3/liberty-soldier/pull/19) added calls · detection and rewards remain |
+| G02 | P0 | [Stealth, detection and rewards](#g02--stealth-detection-and-rewards) | 🟢 DONE | `claude/g02-stealth` | [#19](https://github.com/YairK3/liberty-soldier/pull/19) · [#23](https://github.com/YairK3/liberty-soldier/pull/23) · `0372b11` · all five suites passed |
 | G03 | P0 | [Combat clarity and death feedback](#g03--combat-clarity-and-death-feedback) | ⬜ TODO | — | — |
 | G04 | P0 | [Difficulty and balance](#g04--difficulty-and-balance) | ⬜ TODO | — | — |
 | G05 | P0 | [Mission pacing and extraction](#g05--mission-pacing-and-extraction) | ⬜ TODO | — | [#20](https://github.com/YairK3/liberty-soldier/pull/20) added three waves · pacing and balance remain |
@@ -139,14 +139,18 @@ node tests/scenes.mjs /tmp/liberty-scenes
 
 **Start with** `04i-stealth.js`, `04-entities.js`, `08b-daynight.js`, `06-mission.js`, `10-hud.js`.
 
-- [ ] Make unaware, suspicious, investigating, alerted and searching behavior distinguishable. Store sound origins and last known positions. Resume patrols after unsuccessful searches.
-- [ ] Check sight cones, smoke, cover, darkness and weather. Improve overlapping cone readability and identify the detecting enemy and active caller in a crowd.
+- [x] Make unaware, suspicious, investigating, alerted and searching behavior distinguishable. Store sound origins and last known positions. Resume patrols after unsuccessful searches.
+- [x] Check sight cones, smoke, cover, darkness and weather. Improve overlapping cone readability and identify the detecting enemy and active caller in a crowd.
 - [x] Show interrupted-call feedback and test caller death, cooldown, mission cap and reset ([#19](https://github.com/YairK3/liberty-soldier/pull/19), logic and smoke passed).
-- [ ] Check simultaneous spotters, stun behavior and readability of the cancellation cue during large fights.
-- [ ] Track undetected objectives, takedowns and interrupted calls. Reward distinct accomplishments once. Compare quiet and loud progression without encouraging repeated alarm farming.
+- [x] Check simultaneous spotters, stun behavior and readability of the cancellation cue during large fights.
+- [x] Track undetected objectives, takedowns and interrupted calls. Reward distinct accomplishments once. Compare quiet and loud progression without encouraging repeated alarm farming.
 - [ ] Optional follow-up after baseline tuning: prototype a suppressor, decoy, quiet armor or recon tool. Keep temporary camouflage as a separate experiment.
 
 **Accept when** A player can bypass a moving group, perform a silent takedown, escape pursuit and cancel a call. A completed call still produces the correct faction response. Compare quiet and loud runs on the same map.
+
+**14 December 2026 · G02 completed.** [PR #23](https://github.com/YairK3/liberty-soldier/pull/23) merged into main as [0372b11](https://github.com/YairK3/liberty-soldier/commit/0372b1155b49cb79bd6c32aa9466f1a9c4ad5734). The merged files match tested commit `8d0215e`. All five Node suites passed, including `tests/stealth.mjs`, `tests/logic.mjs` (227 checks), `tests/smoke.mjs` (73 checks), `tests/graphics.mjs` and `tests/scenes.mjs` (six scenes).
+
+Seeded scenarios verified patrol bypass, silent melee, escape through smoke, patrol resumption, call interruption and both faction responses. The cancellation message remained readable with 56 staged enemies. On the same mission 1 uplink, the quiet run earned 260 XP and the loud run earned 250 XP. Both used a teleport and forced extraction to isolate scoring. Full unassisted balance remains unmeasured. Equipment experiments are optional.
 
 ### G03 — Combat clarity and death feedback
 
