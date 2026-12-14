@@ -12,6 +12,8 @@ The tracking table preserves the G01 and G02 merges. The remaining rows cover th
 
 **Purpose** Give each Codex chat a self-contained assignment. This document is a backlog. Only implement the task the user selects.
 
+[PR #25](https://github.com/YairK3/liberty-soldier/pull/25) covers the r1 additions, including G02 recon. On 14 December 2026, all 487 runtime checksums matched at `09a3d93`. Local headless Chrome passed 73 smoke and 228 logic checks, graphics controls and the offline release test. All six benchmark scenes completed.
+
 ## Start a new chat
 
 Paste the following prompt. Replace `TASK_ID` with an available task ID. You can also select a specific bullet, such as “G06, evacuation only.”
@@ -28,34 +30,34 @@ Read the row and the [tracking rules](#tracking-rules) before starting. The tabl
 |---|---|---|---|---|---|
 | G01 | P0 | [Enemy navigation and tactics](#g01--enemy-navigation-and-tactics) | 🟢 DONE | `claude/g01-navigation` | [#21](https://github.com/YairK3/liberty-soldier/pull/21) · [CI passed](https://github.com/YairK3/liberty-soldier/actions/runs/49323133161) · `7b97ad9` |
 | G02 | P0 | [Stealth, detection and rewards](#g02--stealth-detection-and-rewards) | 🟢 DONE | `claude/g02-stealth` | [#19](https://github.com/YairK3/liberty-soldier/pull/19) · [#23](https://github.com/YairK3/liberty-soldier/pull/23) · `0372b11` · all five suites passed |
-| G03 | P0 | [Combat clarity and death feedback](#g03--combat-clarity-and-death-feedback) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/combat.md) |
-| G04 | P0 | [Difficulty and balance](#g04--difficulty-and-balance) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/balance.md) |
-| G05 | P0 | [Mission pacing and extraction](#g05--mission-pacing-and-extraction) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/missions.md) · [Prior wave work #20](https://github.com/YairK3/liberty-soldier/pull/20) |
-| G06 | P0 | [Objective reliability and procedural maps](#g06--objective-reliability-and-procedural-maps) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/missions.md) |
-| G07 | P0 | [Movement, aiming and interaction](#g07--movement-aiming-and-interaction) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/controls.md) |
-| G08 | P0 | [Death, respawning and recovery](#g08--death-respawning-and-recovery) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/combat.md) |
-| G09 | P0 | [Performance and stability](#g09--performance-and-stability) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/verification.md) |
-| G10 | P1 | [Weapon identity and attachments](#g10--weapon-identity-and-attachments) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/gear.md) |
-| G11 | P1 | [Stratagem balance and usability](#g11--stratagem-balance-and-usability) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/gear.md) |
-| G12 | P1 | [Supplies and logistics](#g12--supplies-and-logistics) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/balance.md) |
-| G13 | P1 | [Vehicles and mounted equipment](#g13--vehicles-and-mounted-equipment) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/controls.md) |
-| G14 | P1 | [Progression and rewards](#g14--progression-and-rewards) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/campaign.md) |
-| G15 | P1 | [War map and campaign decisions](#g15--war-map-and-campaign-decisions) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/campaign.md) |
-| G16 | P1 | [Practical onboarding](#g16--practical-onboarding) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/gear.md) |
-| G17 | P1 | [HUD and information priority](#g17--hud-and-information-priority) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/controls.md) |
-| G18 | P1 | [Audio and atmosphere](#g18--audio-and-atmosphere) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/combat.md) |
-| G19 | P1 | [Controls and accessibility](#g19--controls-and-accessibility) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/controls.md) |
-| G20 | P2 | [Mission variety](#g20--mission-variety) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/missions.md) |
-| G21 | P2 | [Faction differentiation](#g21--faction-differentiation) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/balance.md) |
-| G22 | P2 | [Environments with gameplay impact](#g22--environments-with-gameplay-impact) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/missions.md) |
-| G23 | P2 | [Interactive environments](#g23--interactive-environments) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/missions.md) |
-| G24 | P2 | [Elite encounters and bosses](#g24--elite-encounters-and-bosses) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/balance.md) |
-| G25 | P2 | [Endgame and replayability](#g25--endgame-and-replayability) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/campaign.md) |
-| G26 | P2 | [Player identity and customization](#g26--player-identity-and-customization) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/campaign.md) |
-| G27 | P2 | [Training range](#g27--training-range) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/gear.md) |
-| G28 | P3 | [Online co-op](#g28--online-co-op) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/operations.md) |
-| G29 | P3 | [Persistent community war](#g29--persistent-community-war) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/campaign.md) |
-| G30 | P3 | [Additional modes](#g30--additional-modes) | 🟡 IN PROGRESS | `claude/roadmap-r1` | [Local checks](docs/operations.md) |
+| G03 | P0 | [Combat clarity and death feedback](#g03--combat-clarity-and-death-feedback) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/combat.md) |
+| G04 | P0 | [Difficulty and balance](#g04--difficulty-and-balance) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/balance.md) |
+| G05 | P0 | [Mission pacing and extraction](#g05--mission-pacing-and-extraction) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/missions.md) · [Prior wave work #20](https://github.com/YairK3/liberty-soldier/pull/20) |
+| G06 | P0 | [Objective reliability and procedural maps](#g06--objective-reliability-and-procedural-maps) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/missions.md) |
+| G07 | P0 | [Movement, aiming and interaction](#g07--movement-aiming-and-interaction) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/controls.md) |
+| G08 | P0 | [Death, respawning and recovery](#g08--death-respawning-and-recovery) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/combat.md) |
+| G09 | P0 | [Performance and stability](#g09--performance-and-stability) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/verification.md) |
+| G10 | P1 | [Weapon identity and attachments](#g10--weapon-identity-and-attachments) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/gear.md) |
+| G11 | P1 | [Stratagem balance and usability](#g11--stratagem-balance-and-usability) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/gear.md) |
+| G12 | P1 | [Supplies and logistics](#g12--supplies-and-logistics) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/balance.md) |
+| G13 | P1 | [Vehicles and mounted equipment](#g13--vehicles-and-mounted-equipment) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/controls.md) |
+| G14 | P1 | [Progression and rewards](#g14--progression-and-rewards) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/campaign.md) |
+| G15 | P1 | [War map and campaign decisions](#g15--war-map-and-campaign-decisions) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/campaign.md) |
+| G16 | P1 | [Practical onboarding](#g16--practical-onboarding) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/gear.md) |
+| G17 | P1 | [HUD and information priority](#g17--hud-and-information-priority) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/controls.md) |
+| G18 | P1 | [Audio and atmosphere](#g18--audio-and-atmosphere) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/combat.md) |
+| G19 | P1 | [Controls and accessibility](#g19--controls-and-accessibility) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/controls.md) |
+| G20 | P2 | [Mission variety](#g20--mission-variety) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/missions.md) |
+| G21 | P2 | [Faction differentiation](#g21--faction-differentiation) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/balance.md) |
+| G22 | P2 | [Environments with gameplay impact](#g22--environments-with-gameplay-impact) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/missions.md) |
+| G23 | P2 | [Interactive environments](#g23--interactive-environments) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/missions.md) |
+| G24 | P2 | [Elite encounters and bosses](#g24--elite-encounters-and-bosses) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/balance.md) |
+| G25 | P2 | [Endgame and replayability](#g25--endgame-and-replayability) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/campaign.md) |
+| G26 | P2 | [Player identity and customization](#g26--player-identity-and-customization) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/campaign.md) |
+| G27 | P2 | [Training range](#g27--training-range) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/gear.md) |
+| G28 | P3 | [Online co-op](#g28--online-co-op) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/operations.md) |
+| G29 | P3 | [Persistent community war](#g29--persistent-community-war) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/campaign.md) |
+| G30 | P3 | [Additional modes](#g30--additional-modes) | 🔵 IN REVIEW | `claude/roadmap-r1` | [#25](https://github.com/YairK3/liberty-soldier/pull/25) · smoke & logic passed · [Local checks](docs/operations.md) |
 
 ### Tracking rules
 
