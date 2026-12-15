@@ -327,7 +327,7 @@
   function startPreview(canvas, spec) { return PREVIEW ? PREVIEW.start(canvas, spec) : { set() {}, stop() {} }; }
 
   const MENU_ART = {
-    INK, FAM, ICONS, MODS, BOOS, uid, esc, paint, iconSvg,
+    INK, FAM, ICONS, MODS, BOOS, FALLBACK, uid, esc, paint, iconSvg,
     stratagemIds() { return (typeof CALLINS !== 'undefined' ? CALLINS.map(c => c.id) : Object.keys(ICONS)).concat('reinforce'); },
     moduleIds() { return typeof SHIP_MODULES !== 'undefined' ? SHIP_MODULES.map(m => m.id) : Object.keys(MODS); },
     boosterIds() { return typeof BOOSTERS !== 'undefined' ? Object.keys(BOOSTERS) : Object.keys(BOOS); },
@@ -337,4 +337,369 @@
     hasIcon(id) { return !!ICONS[id] || !!ICONS[(CB()[id] || {}).icon || '']; },
   };
   Object.assign(window, { MENU_ART, stratagemFamily, getStratagemIcon, getModuleIcon, getBoosterIcon, getEmblem, getUiGlyph, arrowGlyphs, getWeaponRender, weaponRenderHtml: getWeaponRender, startPreview });
+})();
+
+/* ===================== weapon renders: layered metal, polymer and paint, lit from the top ===================== */
+(() => {
+  'use strict';
+  const A = MENU_ART;
+  /* materials: vertical gradients per part (objectBoundingBox), so every block shades on its own like a bevelled plate */
+  const MAT = {
+    gm: [[0, '#79848f'], [0.1, '#4c5661'], [0.48, '#272d34'], [1, '#0c0f12']], // gunmetal
+    st: [[0, '#f0f4f7'], [0.18, '#b2bcc6'], [0.52, '#5f6974'], [1, '#232930']], // bright steel (barrels, slides)
+    bk: [[0, '#4a525c'], [0.12, '#2c3239'], [0.6, '#16191d'], [1, '#07080a']], // black polymer
+    gr: [[0, '#3c424a'], [0.5, '#1b1e22'], [1, '#08090b']], // rubber grip
+    yl: [[0, '#fff0a6'], [0.22, '#f8c63c'], [0.68, '#c98a12'], [1, '#6e4604']], // industrial yellow
+    ol: [[0, '#97a668'], [0.28, '#66733c'], [0.72, '#3d4623'], [1, '#1a1f0d']], // olive drab
+    rd: [[0, '#ff9a7c'], [0.28, '#dc4a30'], [0.72, '#8c2213'], [1, '#430d06']], // signal red
+    og: [[0, '#ffc08a'], [0.28, '#e66f2c'], [0.72, '#96380e'], [1, '#481805']], // incendiary orange
+    bl: [[0, '#9ad9ff'], [0.28, '#3d98cf'], [0.72, '#1a5580'], [1, '#0a253a']], // blue enamel
+    wt: [[0, '#ffffff'], [0.25, '#e1e7ec'], [0.7, '#99a4ae'], [1, '#4c5661']], // white ceramic
+    sg: [[0, '#c3cad1'], [0.3, '#8a939d'], [0.72, '#545c66'], [1, '#262b31']], // smoke grey paint
+    cu: [[0, '#ffe6b8'], [0.3, '#dca35a'], [0.72, '#8a5a22'], [1, '#3a240b']], // brass / copper
+    gl: [[0, '#d8f6ff'], [0.4, '#3d8db5'], [1, '#062436']], // optic glass
+    cy: [[0, '#f2fdff'], [0.4, '#8ae8ff'], [1, '#1aa3d4']], // emissive cyan
+    or: [[0, '#fff4cc'], [0.4, '#ffba4a'], [1, '#e0560c']], // emissive orange
+  };
+  const n2 = v => Math.round(v * 10) / 10;
+  /* path builders */
+  const rr = (x, y, w, h, r = 0) => { r = Math.min(r, w / 2, h / 2); return r ? `M${n2(x + r)} ${y}H${n2(x + w - r)}A${r} ${r} 0 0 1 ${x + w} ${n2(y + r)}V${n2(y + h - r)}A${r} ${r} 0 0 1 ${n2(x + w - r)} ${y + h}H${n2(x + r)}A${r} ${r} 0 0 1 ${x} ${n2(y + h - r)}V${n2(y + r)}A${r} ${r} 0 0 1 ${n2(x + r)} ${y}Z` : `M${x} ${y}H${x + w}V${y + h}H${x}Z`; };
+  const ch = (x, y, w, h, c = 2) => `M${x + c} ${y}H${x + w - c}L${x + w} ${y + c}V${y + h - c}L${x + w - c} ${y + h}H${x + c}L${x} ${y + h - c}V${y + c}Z`;
+  const pg = (...p) => { let d = ''; for (let i = 0; i < p.length; i += 2) d += (i ? 'L' : 'M') + p[i] + ' ' + p[i + 1]; return d + 'Z'; };
+  const el = (cx, cy, rx, ry) => `M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}Z`;
+  /* detail builders (raw svg with explicit colours) */
+  const DK = '#06080a';
+  const ln = (x1, y1, x2, y2, c = DK, w = 0.9, o = 1) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" stroke-opacity="${o}" stroke-linecap="round"/>`;
+  const pth = (d, c = DK, w = 0.9, o = 1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${o}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const fl = (d, c, o = 1) => `<path d="${d}" fill="${c}"${o < 1 ? ` fill-opacity="${o}"` : ''}/>`;
+  const slots = (x, y, n, gap, w, h, vert) => { let s = ''; for (let i = 0; i < n; i++) { const X = vert ? x : x + i * gap, Y = vert ? y + i * gap : y; s += fl(rr(X, Y, w, h, Math.min(w, h) / 2), DK) + ln(X + 0.6, Y + h, X + w - 0.6, Y + h, '#ffffff', 0.5, 0.22); } return s; };
+  const holes = (x, y, n, gap, r) => { let s = ''; for (let i = 0; i < n; i++) s += `<circle cx="${x + i * gap}" cy="${y}" r="${r}" fill="${DK}"/><path d="M${x + i * gap - r * 0.7} ${y + r * 0.75}A${r} ${r} 0 0 0 ${x + i * gap + r * 0.7} ${y + r * 0.75}" stroke="#fff" stroke-opacity=".25" stroke-width=".5" fill="none"/>`; return s; };
+  const bolt = (x, y, r = 1.5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#1a1f25"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.3}" r="${r * 0.45}" fill="#c9d2db" fill-opacity=".8"/>`;
+  const txt = (x, y, s, fs = 5, c = '#e8edf3', o = 0.75, a = 'start') => `<text x="${x}" y="${y}" fill="${c}" fill-opacity="${o}" font-family="'JetBrains Mono','Barlow Condensed',monospace" font-weight="700" font-size="${fs}" letter-spacing=".4" text-anchor="${a}">${s}</text>`;
+  const hz = (x, y, w, h) => { const id = A.uid('h'); let s = `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#${id})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f5b82e"/>`;
+    for (let i = -h; i < w + h; i += 7) s += `<path d="M${n2(x + i)} ${y + h}L${n2(x + i + h)} ${y}H${n2(x + i + h + 3.2)}L${n2(x + i + 3.2)} ${y + h}Z" fill="#14110a" fill-opacity=".9"/>`; return s + '</g>'; };
+  const shine = (x1, y1, x2, o = 0.45) => ln(x1, y1, x2, y1, '#ffffff', 0.7, o); // a lit top edge
+  const glow = (cx, cy, r, c) => `<circle cx="${cx}" cy="${cy}" r="${r * 2.2}" fill="${c}" fill-opacity=".18"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}"/><circle cx="${cx - r * 0.25}" cy="${cy - r * 0.25}" r="${r * 0.4}" fill="#fff"/>`;
+
+  /* ---------- the weapons: parts [d, material, slot tag], det = details, det2 = details per slot tag, anchors for attachments ---------- */
+  const W = {};
+  /* AR-7 Rifle: skeleton stock, slab receiver with a yellow side plate, vented handguard */
+  W.rifle = { box: [0, 6, 282, 102], parts: [
+    [rr(1, 32, 8, 36, 2.5), 'gr'],
+    [pg(7, 34, 50, 29, 62, 29, 62, 58, 48, 58, 14, 67, 7, 67) + pg(17, 42, 47, 38, 47, 50, 19, 57), 'bk', 0, 1],
+    [ch(58, 23, 100, 20, 3), 'gm'],
+    [pg(60, 42, 152, 42, 152, 58, 130, 62, 100, 62, 88, 58, 60, 58), 'gm'],
+    [ch(76, 27, 46, 11, 2), 'yl'],
+    [rr(68, 18, 80, 5, 1), 'bk'],
+    [pg(90, 58, 106, 58, 101, 93, 87, 93, 84, 87), 'gr'],
+    [ch(158, 25, 68, 25, 3), 'bk'],
+    [rr(204, 19, 14, 6, 1.5), 'gm'],
+    [rr(226, 33, 40, 6.5, 1), 'st'],
+    [pg(119, 58, 137, 58, 142, 91, 143, 97, 136, 99, 125, 101, 121, 99, 120, 94), 'bk', 'mag'],
+    [ch(76, 11, 11, 8, 1.5) + ch(138, 11, 6, 8, 1), 'bk', 'optic'],
+    [ch(264, 30, 15, 12.5, 2), 'gm', 'muzzle'],
+  ], det: () => slots(166, 31, 5, 11, 7, 3) + slots(166, 40, 5, 11, 7, 3) + fl(rr(126, 28, 22, 8, 1), DK) + ln(127, 35, 147, 35, '#fff', 0.5, 0.2) + fl(rr(148, 30, 9, 4, 1), '#f5b82e') +
+    txt(80, 35.5, 'AR-7', 6, '#1a1405', 0.9) + bolt(66, 48) + bolt(146, 48) + bolt(170, 46) + bolt(218, 46) + pth('M88 62Q95 74 110 70L114 62', '#2a3038', 2) + ln(71, 20.5, 146, 20.5, '#0a0c0f', 1.2, 1) +
+    [74, 80, 86, 92, 98, 104, 110, 116, 122, 128, 134, 140].map(x => ln(x, 18.6, x, 22.4, '#05070a', 1.2)).join('') + shine(60, 23.8, 156) + shine(160, 25.8, 224) + shine(227, 33.8, 264, 0.6) + fl(rr(205.5, 20.5, 11, 2, 1), '#f5b82e', 0.8),
+  det2: { mag: pth('M120 70L141 69M121 80L142 79', DK, 0.8, 0.8) + fl(pg(122, 95, 141, 93, 142, 97, 136, 99, 125, 100.5, 122, 99), '#f5b82e', 0.85), muzzle: ln(268, 33, 268, 39, DK, 1.4) + ln(272, 33, 272, 39, DK, 1.4) + ln(276, 33, 276, 39, DK, 1.4), optic: fl(rr(80, 13, 3, 3, 0.5), '#ff7a3a') },
+  anchor: { rail: [68, 148, 18, 108], muz: [266, 36], mag: [119, 58], und: [196, 50] } };
+
+  /* SG-8 Scattergun: pump action, barrel over a magazine tube, shell carrier with red shells */
+  W.shotgun = { box: [0, 12, 288, 94], parts: [
+    [rr(1, 33, 8, 36, 2.5), 'gr'],
+    [pg(7, 35, 62, 29, 68, 29, 68, 56, 58, 56, 12, 70, 7, 70), 'bk'],
+    [ch(66, 24, 72, 29, 3), 'gm'],
+    [ch(78, 30, 40, 14, 2), 'yl'],
+    [pg(86, 52, 102, 52, 96, 88, 82, 88, 79, 82), 'gr'],
+    [rr(136, 37, 104, 9.5, 4.5), 'gm'],
+    [rr(136, 27, 142, 9, 1.5), 'st'],
+    [ch(170, 33, 50, 17, 4), 'bk'],
+    [rr(120, 20, 12, 5, 1.5), 'bk', 'optic'],
+    [ch(273, 25, 9, 13, 1.5), 'gm', 'muzzle'],
+  ], det: () => [0, 1, 2, 3].map(i => fl(rr(81 + i * 9, 32, 7, 10, 2), '#b8321e') + fl(rr(81 + i * 9, 39, 7, 3, 1), '#e1b064')).join('') +
+    [176, 182, 188, 194, 200, 206, 212].map(x => ln(x, 35, x, 48, '#05070a', 1.6) + ln(x + 1.4, 35, x + 1.4, 48, '#fff', 0.5, 0.18)).join('') +
+    holes(146, 31.5, 9, 13, 1.4) + fl(rr(70, 27, 14, 6, 1), DK) + txt(120, 50, 'SG-8', 5.5, '#c8d0d8', 0.6) + bolt(74, 48) + bolt(130, 48) + bolt(232, 41.5) +
+    pth('M84 53Q90 65 104 62L108 53', '#2a3038', 2) + shine(68, 24.8, 136) + shine(137, 27.8, 276, 0.65) + ln(137, 37.8, 238, 37.8, '#fff', 0.6, 0.35) + `<circle cx="276" cy="25.5" r="1.6" fill="#ffd36b"/>`,
+  det2: { muzzle: ln(276, 28, 276, 35, DK, 1.2) },
+  anchor: { rail: [96, 134, 24, 116], muz: [280, 31.5], mag: [106, 53], und: [195, 50] } };
+
+  /* SMG-9 Ranger: compact receiver, perforated shroud, long straight magazine, folding wire stock */
+  W.smg = { box: [0, 8, 208, 108], parts: [
+    [rr(6, 33, 7, 28, 2), 'gr'],
+    [rr(10, 35, 34, 4.5, 1) + rr(10, 52, 34, 4.5, 1), 'bk'],
+    [ch(40, 25, 94, 27, 3), 'gm'],
+    [pg(60, 45, 122, 45, 118, 53, 64, 53), 'yl'],
+    [rr(52, 20, 72, 5, 1), 'bk'],
+    [pg(64, 52, 80, 52, 74, 88, 60, 88, 57, 82), 'gr'],
+    [ch(134, 27, 42, 21, 3), 'bk'],
+    [rr(176, 34, 16, 6.5, 1), 'st'],
+    [pg(98, 52, 113, 52, 115, 106, 100, 106), 'bk', 'mag'],
+    [ch(58, 13, 9, 8, 1.5) + ch(116, 13, 6, 8, 1), 'bk', 'optic'],
+    [ch(190, 31, 11, 12, 2), 'gm', 'muzzle'],
+  ], det: () => holes(143, 34, 4, 8, 1.8) + holes(143, 41, 4, 8, 1.8) + fl(rr(84, 29, 24, 7, 1), DK) + fl(rr(108, 30, 8, 4, 1), '#f5b82e') + txt(64, 51, 'SMG-9', 5, '#1a1405', 0.85) +
+    bolt(46, 46) + bolt(128, 46) + pth('M66 53Q71 64 84 61L88 53', '#2a3038', 2) + shine(42, 25.8, 132) + shine(136, 27.8, 174) + shine(177, 34.8, 190, 0.6) +
+    [56, 62, 68, 74, 80, 86, 92, 98, 104, 110, 116].map(x => ln(x, 20.6, x, 24.4, '#05070a', 1.1)).join(''),
+  det2: { mag: fl(pg(100, 100, 115, 100, 115, 106, 100, 106), '#f5b82e', 0.85) + pth('M101 62H113M101 74H114M101 86H114', DK, 0.7, 0.7), muzzle: ln(194, 34, 194, 40, DK, 1.3) + ln(197.5, 34, 197.5, 40, DK, 1.3) },
+  anchor: { rail: [52, 124, 20, 88], muz: [192, 37], mag: [98, 52], und: [155, 48] } };
+
+  /* MR-3 Marksman: thumbhole stock, long fluted barrel, scope as standard, folded bipod */
+  W.dmr = { box: [0, 2, 320, 84], parts: [
+    [rr(1, 30, 8, 42, 2.5), 'gr'],
+    [pg(7, 32, 72, 27, 80, 27, 80, 57, 66, 57, 50, 72, 9, 74, 7, 70) + pg(40, 44, 60, 41, 56, 55, 46, 61, 40, 58), 'bk', 0, 1],
+    [ch(28, 24, 32, 6, 2), 'yl'],
+    [ch(78, 25, 86, 23, 3), 'gm'],
+    [rr(82, 41, 78, 3.5, 1), 'yl'],
+    [pg(98, 48, 113, 48, 108, 79, 95, 79, 93, 74), 'gr'],
+    [ch(164, 26, 86, 19, 3), 'bk'],
+    [rr(250, 31.5, 54, 6.5, 1), 'st'],
+    [rr(196, 45, 44, 3.5, 1), 'gm'],
+    [rr(90, 20, 70, 5, 1), 'bk'],
+    [pg(125, 48, 143, 48, 145, 73, 127, 73), 'bk', 'mag'],
+    [rr(98, 7, 56, 8, 4) + rr(92, 5, 10, 12, 2.5) + rr(146, 4.5, 13, 13, 3) + rr(104, 14, 6, 6, 1) + rr(138, 14, 6, 6, 1), 'bk', 'optic'],
+    [ch(302, 28.5, 13, 13, 2), 'gm', 'muzzle'],
+  ], det: () => slots(172, 31, 6, 12, 8, 3) + ln(252, 33.6, 302, 33.6, DK, 0.7, 0.8) + ln(252, 36, 302, 36, DK, 0.7, 0.8) + fl(rr(122, 30, 26, 7, 1), DK) + txt(84, 37, 'MR-3', 6, '#c8d0d8', 0.55) +
+    bolt(86, 50) + bolt(156, 32) + bolt(236, 41) + pth('M98 49Q104 60 118 58L121 49', '#2a3038', 2) + shine(80, 25.8, 162) + shine(166, 26.8, 248) + shine(251, 32.3, 302, 0.65) +
+    pth('M240 47L246 50', '#4c5661', 2),
+  det2: { mag: fl(pg(127, 69, 145, 69, 145, 73, 127, 73), '#f5b82e', 0.85), optic: `<ellipse cx="158.5" cy="11" rx="1.4" ry="5" fill="#7fd8ff" fill-opacity=".9"/>` + fl(rr(118, 7, 3, 8), '#f5b82e', 0.9) + fl(rr(122, 3.5, 6, 3.5, 1), '#2c3239') + shine(100, 7.8, 144, 0.4),
+    muzzle: ln(306, 31.5, 306, 38.5, DK, 1.4) + ln(310, 31.5, 310, 38.5, DK, 1.4) },
+  anchor: { rail: [90, 160, 20, 124], muz: [308, 35], mag: [125, 48], und: [222, 45] } };
+
+  /* PS-4 Steward: slab-sided service pistol */
+  W.pistol = { box: [10, 14, 150, 92], parts: [
+    [pg(36, 44, 66, 44, 58, 96, 24, 96, 19, 90), 'gr'],
+    [pg(28, 43, 132, 43, 132, 51, 72, 53, 34, 51), 'bk'],
+    [ch(98, 43.5, 30, 4.5, 1), 'yl'],
+    [ch(22, 24, 122, 20, 2.5), 'gm'],
+    [rr(144, 29, 6, 9, 1), 'st'],
+    [rr(22, 95, 34, 5, 1.5), 'bk'],
+  ], det: () => [28, 32, 36, 40, 44, 48].map(x => ln(x, 27, x, 41, '#05070a', 1.1) + ln(x + 1.1, 27, x + 1.1, 41, '#fff', 0.4, 0.2)).join('') + fl(rr(84, 28, 24, 7, 1), DK) + txt(112, 40, 'PS-4', 5, '#c8d0d8', 0.6) +
+    fl(rr(26, 21, 5, 3), '#2c3239') + fl(rr(138, 21, 3, 3), '#2c3239') + pth('M66 52Q72 66 88 60L90 52', '#2a3038', 2) + shine(24, 24.8, 142, 0.6) + pth('M30 60L52 58M29 70L51 68M27 80L49 78', DK, 0.8, 0.7) + bolt(128, 47) };
+  /* HR-6 Magistrate: heavy six-shot revolver with a vented rib */
+  W.revolver = { box: [16, 10, 156, 92], parts: [
+    [pg(42, 54, 64, 54, 56, 98, 30, 98, 25, 90), 'gr'],
+    [pg(44, 22, 86, 22, 86, 52, 70, 58, 46, 58, 38, 46), 'gm'],
+    [pg(34, 22, 46, 17, 49, 25, 40, 28), 'gm'],
+    [rr(54, 26, 30, 26, 4), 'st'],
+    [rr(84, 26, 84, 12, 1.5), 'st'],
+    [rr(84, 20, 84, 6, 1), 'gm'],
+    [rr(86, 38, 58, 7, 3), 'gm'],
+    [ch(160, 15, 6, 6, 1), 'bk'],
+  ], det: () => ln(57, 30, 81, 30, DK, 1, 0.7) + ln(57, 37, 81, 37, DK, 1, 0.7) + ln(57, 44, 81, 44, DK, 1, 0.7) + slots(90, 21.5, 9, 8.5, 5, 2.5) + `<circle cx="47" cy="78" r="5" fill="#f5b82e"/><circle cx="47" cy="78" r="2.4" fill="#3a2b08"/>` +
+    txt(120, 35.5, 'HR-6', 5, '#1a1f25', 0.75) + pth('M64 56Q68 70 84 64L86 56', '#2a3038', 2) + shine(85, 26.8, 166, 0.7) + shine(55, 27, 82, 0.6) + bolt(78, 50) };
+  /* MP-3 Hornet: burst-fire machine pistol with an extended magazine and a fold-down grip */
+  W.mpistol = { box: [10, 14, 164, 108], parts: [
+    [pg(38, 48, 64, 48, 58, 90, 32, 90, 27, 84), 'gr'],
+    [pg(28, 45, 122, 45, 116, 54, 42, 54), 'bk'],
+    [ch(22, 26, 104, 20, 2.5), 'gm'],
+    [ch(126, 28, 26, 16, 3), 'bk'],
+    [rr(152, 31.5, 9, 8.5, 1), 'st'],
+    [pg(96, 54, 106, 54, 112, 74, 103, 76), 'bk'],
+    [rr(33, 89, 24, 27, 1.5), 'bk'],
+    [ch(60, 44.5, 30, 5, 1), 'yl'],
+  ], det: () => holes(132, 33, 3, 7, 1.5) + holes(132, 39.5, 3, 7, 1.5) + fl(rr(76, 30, 22, 7, 1), DK) + txt(30, 42, 'MP-3', 5, '#c8d0d8', 0.6) +
+    fl(rr(33, 111, 24, 5, 1), '#f5b82e', 0.9) + pth('M66 54Q71 66 86 60L88 54', '#2a3038', 2) + shine(24, 26.8, 124, 0.6) + pth('M36 96H54M36 103H54', DK, 0.7, 0.7) + bolt(118, 40) };
+
+  /* throwables */
+  W.frag = { box: [6, 4, 86, 104], parts: [
+    [el(45, 66, 27, 31), 'ol'],
+    [rr(36, 23, 18, 13, 2), 'gm'],
+    [rr(33, 33, 24, 6, 2), 'gm'],
+    [pg(54, 24, 62, 26, 71, 52, 70, 76, 66, 76, 66, 52, 56, 30), 'st'],
+  ], det: () => fl(rr(18.5, 59, 53, 7, 2), '#f5b82e', 0.95) + pth('M22 50Q45 46 68 50M20 78Q45 84 70 78M45 36V96', DK, 1.1, 0.6) + `<circle cx="27" cy="22" r="7.5" fill="none" stroke="#d3dbe3" stroke-width="2.4"/><circle cx="27" cy="22" r="7.5" fill="none" stroke="${DK}" stroke-width=".6" stroke-opacity=".6"/>` +
+    ln(33, 26, 37, 28, '#d3dbe3', 1.8) + txt(45, 64.5, 'HG-1', 5.5, '#1a1405', 0.9, 'middle') + `<ellipse cx="34" cy="52" rx="6" ry="9" fill="#fff" fill-opacity=".14"/>` };
+  W.contact = { box: [10, 6, 80, 102], parts: [
+    [rr(26, 38, 38, 60, 6), 'gm'],
+    [`M26 42A19 16 0 0 1 64 42V46H26Z`, 'rd'],
+    [rr(23, 44, 44, 6, 2), 'st'],
+    [rr(36, 20, 18, 8, 2), 'rd'],
+    [rr(28, 92, 34, 8, 2), 'bk'],
+  ], det: () => hz(26, 66, 38, 8) + `<circle cx="45" cy="31" r="3" fill="#ffd2c4"/>` + txt(45, 85, 'HG-3', 5.5, '#c8d0d8', 0.7, 'middle') + ln(45, 28, 45, 26.5, '#8a1d10', 2) + shine(27, 38.8, 63, 0.3) +
+    `<rect x="30" y="52" width="4" height="40" rx="2" fill="#fff" fill-opacity=".12"/>` };
+  W.firebrand = { box: [10, 4, 80, 104], parts: [
+    [rr(25, 30, 40, 66, 6), 'og'],
+    [rr(30, 18, 30, 13, 3), 'gm'],
+    [rr(23, 92, 44, 8, 2), 'bk'],
+    [rr(33, 46, 24, 20, 3), 'or'],
+  ], det: () => hz(25, 74, 40, 8) + fl(rr(36, 48.5, 18, 15, 2), '#fff6da', 0.4) + pth('M45 62C40 58 41 54 45 50C44 55 49 55 47 60', '#ff5a1e', 1.6, 0.9) + `<circle cx="62" cy="14" r="5" fill="none" stroke="#d3dbe3" stroke-width="2"/>` + ln(57, 18, 58, 16, '#d3dbe3', 1.6) +
+    txt(45, 42, 'HG-5', 5.5, '#2a0e02', 0.8, 'middle') + `<rect x="29" y="34" width="4" height="56" rx="2" fill="#fff" fill-opacity=".14"/>` };
+  W.stunnade = { box: [10, 4, 80, 104], parts: [
+    [rr(27, 30, 36, 64, 7), 'bl'],
+    [rr(31, 16, 28, 14, 3), 'gm'],
+    [rr(36, 6, 4, 11, 1.5) + rr(50, 6, 4, 11, 1.5), 'st'],
+    [rr(25, 92, 40, 8, 2), 'bk'],
+    [rr(25, 42, 40, 5, 2) + rr(25, 60, 40, 5, 2) + rr(25, 78, 40, 5, 2), 'cy'],
+  ], det: () => glow(38, 6, 1.6, '#8ae8ff') + glow(52, 6, 1.6, '#8ae8ff') + txt(45, 56, 'HG-7', 5.5, '#e8f8ff', 0.7, 'middle') + pth('M40 6L44 3L46 7L52 5', '#cdf6ff', 0.8, 0.9) + `<rect x="31" y="34" width="4" height="56" rx="2" fill="#fff" fill-opacity=".16"/>` };
+  W.smokecan = { box: [8, 0, 84, 104], parts: [
+    [rr(26, 34, 38, 62, 5), 'sg'],
+    [rr(24, 26, 42, 10, 3), 'gm'],
+    [rr(36, 20, 18, 7, 2), 'gm'],
+    [rr(24, 92, 42, 8, 2), 'bk'],
+  ], det: () => holes(32, 31, 5, 6.5, 1.5) + fl(rr(26, 54, 38, 11, 1), '#e8edf3', 0.9) + txt(45, 62, 'SMOKE', 5.5, '#2a3038', 0.9, 'middle') + txt(45, 82, 'HG-2', 5, '#1a1f25', 0.6, 'middle') +
+    `<g fill="#cfd6dd" fill-opacity=".35"><circle cx="40" cy="16" r="6"/><circle cx="50" cy="11" r="7"/><circle cx="58" cy="5" r="5"/><circle cx="32" cy="9" r="4"/></g>` + `<rect x="29" y="38" width="4" height="52" rx="2" fill="#fff" fill-opacity=".16"/>` };
+  /* melee */
+  W.knife = { box: [0, 18, 212, 42], parts: [
+    [rr(3, 29.5, 12, 19, 4), 'gm'],
+    [rr(12, 31, 52, 16, 6), 'gr'],
+    [rr(62, 23, 8, 32, 2), 'gm'],
+    [pg(70, 30, 182, 30, 206, 37, 194, 46, 70, 46), 'st'],
+  ], det: () => [20, 27, 34, 41, 48, 55].map(x => ln(x, 33, x, 45, '#05070a', 1.6) + ln(x + 1.5, 33, x + 1.5, 45, '#fff', 0.5, 0.16)).join('') + fl(rr(12, 36, 52, 3), '#f5b82e', 0.9) +
+    ln(78, 34.5, 176, 34.5, '#2a3038', 1.6, 0.8) + ln(72, 30.8, 182, 30.8, '#ffffff', 0.8, 0.8) + pth('M72 45.2H193L205 37.4', '#ffffff', 0.9, 0.85) + txt(100, 42, 'LS COMBAT', 4.5, '#1a1f25', 0.55) + bolt(9, 39, 1.6) };
+  W.fists = { box: [4, 12, 150, 78], parts: [
+    [ch(6, 34, 70, 40, 6), 'gm'],
+    [rr(70, 22, 58, 62, 16), 'bk'],
+    [rr(104, 24, 34, 14, 7) + rr(106, 39, 34, 14, 7) + rr(106, 54, 32, 14, 7) + rr(102, 69, 30, 13, 6.5), 'gm'],
+    [ch(86, 16, 15, 12, 3) + ch(103, 15, 15, 12, 3) + ch(120, 18, 13, 12, 3), 'st'],
+    [rr(72, 52, 42, 15, 7.5), 'st'],
+  ], det: () => fl(rr(6, 45, 70, 6), '#f5b82e', 0.95) + ln(12, 60, 72, 60, DK, 0.9, 0.6) + bolt(14, 40) + bolt(14, 68) + bolt(68, 40) + bolt(68, 68) +
+    pth('M110 31H134M112 46H136M112 61H134M108 75H128', DK, 0.8, 0.55) + shine(74, 22.8, 124, 0.35) + shine(88, 16.8, 99, 0.75) + shine(105, 15.8, 116, 0.75) + shine(122, 18.8, 131, 0.75) + shine(76, 52.8, 110, 0.6) + bolt(96, 40, 1.8) };
+
+  /* support weapons */
+  W.mg = { box: [0, 4, 312, 98], parts: [
+    [rr(1, 32, 8, 26, 2.5), 'gr'], [ch(7, 32, 48, 25, 4), 'bk'],
+    [ch(52, 22, 112, 32, 3), 'gm'], [ch(70, 13, 62, 10, 2), 'gm'], [pg(80, 13, 84, 6, 120, 6, 124, 13, 118, 13, 116, 10, 88, 10, 86, 13), 'bk'],
+    [ch(90, 54, 44, 31, 3), 'ol'], [pg(64, 54, 80, 54, 74, 88, 60, 88, 57, 82), 'gr'],
+    [rr(164, 26, 102, 19, 4), 'gm'], [rr(266, 31, 30, 8, 1), 'st'], [ch(294, 28, 14, 14, 2), 'gm'],
+    [pg(238, 45, 243, 45, 233, 92, 228, 92) + pg(250, 45, 255, 45, 263, 92, 258, 92), 'gm'],
+  ], det: () => holes(176, 35.5, 7, 12.5, 3) + txt(112, 73, 'M-90', 7, '#f5f0d0', 0.6, 'middle') + fl(rr(92, 60, 40, 3), '#f5b82e', 0.9) +
+    [0, 1, 2, 3, 4, 5].map(i => fl(rr(118 + i * 7, 46 - i * 1.8, 5, 9, 1.5), '#d8a050') + fl(rr(118 + i * 7, 46 - i * 1.8, 5, 3, 1), '#b37a30')).join('') +
+    fl(rr(140, 30, 18, 8, 1), DK) + bolt(58, 30) + bolt(58, 46) + bolt(160, 30) + bolt(160, 46) + shine(54, 22.8, 162) + shine(166, 26.8, 264) + shine(267, 31.8, 294, 0.6) + ln(298, 31, 298, 39, DK, 1.4) + ln(302, 31, 302, 39, DK, 1.4) };
+  W.rocket = { box: [0, 2, 318, 86], parts: [
+    [pg(0, 20, 16, 28, 16, 58, 0, 66), 'gm'], [rr(12, 28, 266, 30, 6), 'ol'], [ch(270, 22, 24, 42, 3), 'gm'], [pg(294, 30, 314, 43, 294, 56), 'rd'],
+    [ch(118, 7, 46, 17, 3), 'bk'], [rr(126, 22, 8, 7, 1) + rr(150, 22, 8, 7, 1), 'gm'],
+    [pg(100, 58, 116, 58, 112, 84, 98, 84, 96, 80), 'gr'], [pg(190, 58, 204, 58, 202, 80, 190, 80), 'gr'], [rr(48, 56, 44, 10, 4), 'gr'],
+  ], det: () => fl(rr(12, 34, 266, 4), '#fff', 0.07) + hz(30, 28, 22, 30) + fl(rr(230, 28, 8, 30), '#f5b82e', 0.9) + txt(150, 46, 'RL-4  HE-AT', 7, '#eef2d8', 0.55, 'middle') +
+    `<ellipse cx="162" cy="15.5" rx="1.8" ry="5.5" fill="#7fd8ff"/>` + ln(298, 37, 308, 43, '#ffd2c4', 1, 0.7) + shine(14, 28.8, 276, 0.35) + bolt(276, 28) + bolt(276, 58) + bolt(20, 33) + bolt(20, 53) };
+  W.flame = { box: [0, 10, 304, 84], parts: [
+    [rr(1, 32, 8, 24, 2.5), 'gr'], [ch(7, 33, 38, 21, 3), 'bk'], [ch(42, 27, 112, 28, 4), 'gm'],
+    [rr(152, 34, 108, 10, 1.5), 'st'], [ch(162, 26, 80, 10, 2), 'gm'], [ch(258, 29, 20, 20, 3), 'gm'],
+    [rr(78, 54, 86, 26, 13), 'rd'], [pg(64, 55, 80, 55, 74, 88, 60, 88, 57, 82), 'gr'], [rr(198, 44, 12, 18, 3), 'gr'],
+  ], det: () => holes(170, 31, 8, 9.5, 1.6) + fl(rr(96, 54, 6, 26), '#f5b82e', 0.9) + fl(rr(140, 54, 6, 26), '#f5b82e', 0.9) + txt(121, 70, 'FUEL', 7, '#ffe6d8', 0.75, 'middle') + pth('M82 60C76 48 70 46 64 44', '#1a1f25', 3) +
+    glow(281, 51, 2, '#ffb547') + fl(rr(108, 33, 30, 8, 1), DK) + shine(44, 27.8, 152) + shine(153, 34.8, 258, 0.6) + shine(80, 55.8, 162, 0.4) + txt(60, 44, 'F-12', 6, '#c8d0d8', 0.55) };
+  W.rail = { box: [0, 10, 312, 82], parts: [
+    [rr(1, 34, 8, 26, 2.5), 'gr'], [ch(7, 34, 30, 24, 3), 'bk'], [ch(34, 26, 120, 36, 4), 'wt'], [ch(60, 30, 70, 10, 2), 'bl'],
+    [rr(150, 26, 156, 7, 1.5) + rr(150, 52, 156, 7, 1.5), 'gm'], [rr(150, 37, 150, 11, 2), 'cy'],
+    [ch(176, 20, 12, 45, 2) + ch(216, 20, 12, 45, 2) + ch(256, 20, 12, 45, 2), 'bk'],
+    [pg(70, 62, 86, 62, 80, 92, 66, 92, 63, 86), 'gr'], [ch(96, 62, 40, 14, 2), 'yl'],
+  ], det: () => `<rect x="150" y="37" width="150" height="11" fill="#bff4ff" fill-opacity=".35"/>` + ln(152, 42.5, 298, 42.5, '#ffffff', 1.4, 0.9) + [182, 222, 262].map(x => glow(x, 42.5, 1.6, '#8ae8ff')).join('') +
+    txt(66, 37.5, 'RG-2', 6.5, '#e8f6ff', 0.85) + txt(100, 72, 'HV  CELL', 5.5, '#1a1405', 0.8) + shine(36, 26.8, 152, 0.7) + shine(151, 26.8, 304, 0.55) + bolt(42, 34) + bolt(146, 34) + bolt(42, 54) + bolt(146, 54) };
+  W.gl = { box: [0, 12, 270, 84], parts: [
+    [rr(1, 33, 8, 26, 2.5), 'gr'], [ch(7, 34, 36, 22, 3), 'bk'], [ch(40, 28, 92, 26, 4), 'gm'],
+    [rr(82, 46, 56, 38, 9), 'gm'], [rr(128, 25, 112, 27, 5), 'bk'], [ch(238, 21, 13, 35, 2), 'gm'],
+    [pg(58, 54, 74, 54, 69, 88, 55, 88, 52, 82), 'gr'], [ch(160, 52, 22, 20, 3), 'gr'], [rr(150, 19, 40, 6, 1), 'gm'],
+  ], det: () => [0, 1, 2, 3].map(i => ln(90 + i * 12, 48, 90 + i * 12, 82, DK, 1.6, 0.85)).join('') + fl(rr(82, 62, 56, 4), '#f5b82e', 0.9) + fl(rr(128, 34, 112, 4), '#fff', 0.06) +
+    txt(184, 44, 'GL-6', 7, '#c8d0d8', 0.55) + bolt(46, 34) + bolt(124, 34) + shine(42, 28.8, 130) + shine(130, 25.8, 238, 0.35) + ln(244, 24, 244, 53, DK, 1.4) };
+  W.arc = { box: [0, 4, 290, 90], parts: [
+    [rr(1, 34, 8, 26, 2.5), 'gr'], [ch(7, 34, 34, 24, 3), 'bk'], [ch(38, 28, 104, 32, 4), 'gm'], [ch(70, 60, 50, 20, 3), 'yl'],
+    [rr(140, 26, 50, 36, 8), 'cu'], [pg(190, 28, 254, 16, 258, 23, 198, 40) + pg(190, 60, 254, 72, 258, 65, 198, 48), 'st'],
+    [pg(60, 60, 74, 60, 69, 90, 55, 90, 52, 84), 'gr'],
+  ], det: () => [148, 154, 160, 166, 172, 178, 184].map(x => ln(x, 27, x, 61, '#3a1f08', 1.6, 0.85)).join('') + glow(256, 19.5, 3.4, '#8ae8ff') + glow(256, 68.5, 3.4, '#8ae8ff') +
+    pth('M257 22L264 32L258 38L268 46L260 52L257 66', '#bff4ff', 1.6, 0.95) + pth('M257 22L264 32L258 38L268 46L260 52L257 66', '#8ae8ff', 4, 0.25) + txt(74, 73, 'AT-3', 6, '#1a1405', 0.85) +
+    glow(196, 44, 2.6, '#8ae8ff') + bolt(46, 34) + bolt(134, 34) + shine(40, 28.8, 140) + shine(142, 27, 188, 0.6) };
+  W.ccannon = { box: [0, 4, 296, 86], parts: [
+    [rr(1, 34, 8, 28, 2.5), 'gr'], [ch(7, 34, 26, 26, 3), 'bk'], [ch(30, 24, 152, 42, 6), 'wt'], [ch(40, 30, 40, 12, 2), 'bl'],
+    [rr(92, 17, 13, 56, 3) + rr(114, 17, 13, 56, 3) + rr(136, 17, 13, 56, 3) + rr(158, 17, 13, 56, 3), 'bk'],
+    [rr(180, 33, 72, 24, 6), 'gm'], [ch(250, 26, 22, 38, 4), 'gm'], [pg(56, 66, 72, 66, 67, 92, 53, 92, 50, 86), 'gr'],
+  ], det: () => [98.5, 120.5, 142.5, 164.5].map(x => fl(rr(x - 1.6, 22, 3.2, 46, 1.6), '#8ae8ff', 0.95) + fl(rr(x - 4, 22, 8, 46, 3), '#8ae8ff', 0.18)).join('') +
+    glow(272, 45, 5, '#8ae8ff') + `<circle cx="272" cy="45" r="14" fill="#8ae8ff" fill-opacity=".1"/>` + txt(44, 39.5, 'EC-9', 6.5, '#eef8ff', 0.9) + txt(200, 48, 'LODESTAR', 5.5, '#c8d0d8', 0.55) +
+    shine(32, 24.8, 180, 0.75) + shine(182, 33.8, 250, 0.4) + bolt(38, 58) + bolt(176, 58) };
+  W.tube = { box: [0, 6, 312, 80], parts: [
+    [rr(12, 30, 288, 27, 6), 'ol'], [rr(0, 26, 17, 35, 4) + rr(295, 26, 17, 35, 4), 'bk'], [ch(118, 11, 20, 19, 2), 'yl'],
+    [pg(96, 57, 110, 57, 106, 84, 94, 84, 92, 80), 'gr'], [ch(176, 57, 16, 18, 2), 'gr'],
+  ], det: () => hz(36, 30, 26, 27) + txt(160, 47, 'DT-2  GAVEL', 7.5, '#eef2d8', 0.6, 'middle') + txt(250, 40, 'BACKBLAST', 4.5, '#ffe6a0', 0.7, 'middle') + fl(rr(122, 15, 12, 7, 1), DK) + `<circle cx="128" cy="18.5" r="2" fill="#ff5a3a"/>` +
+    pth('M40 57Q160 74 270 57', '#1a1f25', 2.2, 0.8) + shine(14, 30.8, 298, 0.35) + fl(rr(12, 36, 288, 3), '#fff', 0.06) };
+  W.acannon = { box: [0, 0, 318, 90], parts: [
+    [rr(1, 32, 8, 30, 2.5), 'gr'], [ch(7, 32, 56, 28, 4), 'bk'], [ch(60, 22, 122, 42, 4), 'gm'], [ch(100, 6, 44, 17, 2), 'yl'],
+    [rr(182, 34, 112, 12, 1.5), 'st'], [rr(182, 29, 52, 22, 4), 'gm'], [ch(292, 27, 22, 26, 3), 'gm'],
+    [pg(80, 64, 96, 64, 91, 92, 77, 92, 74, 86), 'gr'], [ch(196, 51, 18, 18, 2), 'gr'],
+  ], det: () => [0, 1, 2, 3, 4].map(i => fl(rr(104 + i * 7.6, 9, 5.5, 13, 2), '#d8a050') + fl(rr(104 + i * 7.6, 9, 5.5, 4, 2), '#f2d79a')).join('') + fl(rr(150, 32, 26, 9, 1), DK) +
+    txt(66, 56, 'AC-5 THRESHER', 6, '#c8d0d8', 0.55) + slots(298, 31, 3, 6, 3, 6) + slots(298, 43, 3, 6, 3, 6) + bolt(66, 28) + bolt(176, 28) + bolt(66, 58) + bolt(176, 58) +
+    shine(62, 22.8, 180) + shine(183, 34.8, 292, 0.6) + fl(rr(100, 20, 44, 2.5), '#6e4604', 0.6) };
+  W.beam = { box: [0, 0, 254, 84], parts: [
+    [rr(1, 34, 8, 26, 2.5), 'gr'], [ch(7, 34, 26, 24, 3), 'bk'], [ch(30, 28, 122, 32, 6), 'gm'],
+    [rr(44, 12, 7, 17, 1.5) + rr(58, 12, 7, 17, 1.5) + rr(72, 12, 7, 17, 1.5) + rr(86, 12, 7, 17, 1.5) + rr(100, 12, 7, 17, 1.5) + rr(114, 12, 7, 17, 1.5), 'bk'],
+    [rr(150, 30, 62, 28, 8), 'wt'], [ch(210, 34, 15, 20, 3), 'gm'], [rr(70, 58, 52, 18, 6), 'og'], [pg(50, 60, 64, 60, 59, 88, 45, 88, 42, 82), 'gr'],
+  ], det: () => [47.5, 61.5, 75.5, 89.5, 103.5, 117.5].map(x => fl(rr(x - 1, 12, 2, 4, 1), '#ffb547', 0.95)).join('') + glow(225, 44, 3.6, '#ffba4a') + fl(rr(215, 37, 7, 14, 2), '#ffd27a', 0.9) +
+    `<circle cx="225" cy="44" r="12" fill="#ffba4a" fill-opacity=".12"/>` + txt(160, 48, 'HB-3', 6.5, '#2a3038', 0.7) + txt(96, 70, 'SINK', 5.5, '#2a0e02', 0.8, 'middle') + fl(rr(70, 62, 52, 3), '#ffd27a', 0.6) +
+    shine(32, 28.8, 150) + shine(152, 30.8, 210, 0.7) + bolt(38, 52) + bolt(146, 52) };
+  W.kestrel = { box: [0, 0, 300, 88], parts: [
+    [pg(0, 26, 16, 32, 16, 62, 0, 68), 'gm'], [rr(12, 32, 260, 30, 8), 'gm'], [pg(270, 33, 296, 40, 296, 54, 270, 61), 'wt'],
+    [ch(110, 4, 62, 26, 4), 'bk'], [rr(124, 29, 8, 5, 1) + rr(150, 29, 8, 5, 1), 'gm'],
+    [pg(96, 62, 112, 62, 108, 88, 94, 88, 92, 84), 'gr'], [pg(194, 62, 208, 62, 206, 84, 194, 84), 'gr'],
+  ], det: () => fl(rr(12, 40, 260, 4), '#fff', 0.06) + fl(rr(220, 32, 10, 30), '#f5b82e', 0.95) + fl(rr(40, 32, 6, 30), '#f5b82e', 0.95) + fl(rr(116, 9, 40, 16, 2), '#04141c') +
+    pth('M120 21L128 14L134 18L142 12L150 16', '#8ae8ff', 1.2, 0.9) + `<rect x="135" y="11" width="10" height="10" fill="none" stroke="#ff5a3a" stroke-width="1"/>` + glow(164, 16, 2, '#ff5a3a') +
+    txt(150, 52, 'ML-8 KESTREL', 7, '#c8d0d8', 0.6, 'middle') + `<circle cx="292" cy="47" r="2.4" fill="#1a1f25"/>` + shine(14, 32.8, 270, 0.4) + bolt(22, 36) + bolt(22, 58) };
+
+  /* ---------- attachments (primaries only), drawn at the weapon's anchors ---------- */
+  const ATT_ART = {
+    reflex: (a) => { const x = a.rail[3], y = a.rail[2]; return { parts: [[ch(x - 10, y - 12, 20, 12, 2.5), 'bk'], [rr(x - 9, y - 2, 18, 2.5, 0.5), 'gm']],
+      det: fl(rr(x - 7, y - 10, 11, 7, 1), '#5cc6f0', 0.55) + `<circle cx="${x - 1.5}" cy="${y - 6.5}" r="1.1" fill="#ff4d3a"/>` + shine(x - 9, y - 11.2, x + 9, 0.6) }; },
+    scope: (a) => { const x = a.rail[3], y = a.rail[2]; return { parts: [[rr(x - 24, y - 13, 48, 7.5, 3.6), 'bk'], [rr(x - 28, y - 15, 9, 11.5, 2.5), 'bk'], [rr(x + 18, y - 16.5, 12, 14, 3), 'bk'], [rr(x - 4, y - 17.5, 8, 5, 1), 'gm'], [rr(x - 15, y - 6, 6, 6, 1) + rr(x + 9, y - 6, 6, 6, 1), 'gm']],
+      det: `<ellipse cx="${x + 29.5}" cy="${y - 9.5}" rx="1.4" ry="5.4" fill="#7fd8ff"/>` + fl(rr(x + 12, y - 13, 3, 7.5), '#f5b82e', 0.95) + shine(x - 22, y - 12.2, x + 16, 0.45) }; },
+    brake: (a) => { const [x, y] = a.muz; return { parts: [[ch(x - 1, y - 5.5, 17, 11, 2), 'gm']], det: slots(x + 2, y - 4.2, 4, 3.6, 2, 3) + slots(x + 2, y + 1.4, 4, 3.6, 2, 3) + shine(x, y - 4.8, x + 15, 0.5) }; },
+    hush: (a) => { const [x, y] = a.muz; return { parts: [[rr(x - 1, y - 6, 34, 12, 4), 'bk']], det: ln(x + 6, y - 5.6, x + 6, y + 5.6, '#3a424c', 1.2) + ln(x + 26, y - 5.6, x + 26, y + 5.6, '#3a424c', 1.2) + fl(rr(x + 10, y - 6, 3, 12), '#f5b82e', 0.9) + shine(x + 1, y - 5.2, x + 31, 0.4) }; },
+    hider: (a) => { const [x, y] = a.muz; return { parts: [[rr(x - 1, y - 4.5, 15, 9, 1.5), 'gm']], det: ln(x + 5, y - 1.5, x + 14, y - 1.5, DK, 1.3) + ln(x + 5, y + 1.5, x + 14, y + 1.5, DK, 1.3) + shine(x, y - 3.8, x + 13, 0.5) }; },
+    quick: (a) => { const [x, y] = a.mag; return { parts: [[pg(x, y, x + 17, y, x + 18, y + 30, x + 1, y + 30), 'bk']], det: fl(rr(x - 3, y + 27, 22, 5, 1.5), '#f5b82e') + pth(`M${x + 2} ${y + 10}H${x + 16}M${x + 2} ${y + 18}H${x + 16}`, DK, 0.7, 0.7) }; },
+    drum: (a) => { const [x, y] = a.mag; return { parts: [[rr(x + 1, y, 15, 10, 1), 'bk'], [el(x + 9, y + 22, 15, 15), 'bk']], det: `<circle cx="${x + 9}" cy="${y + 22}" r="11" fill="none" stroke="#f5b82e" stroke-width="2"/><circle cx="${x + 9}" cy="${y + 22}" r="4" fill="#3a424c"/>` + bolt(x + 9, y + 22, 1.6) +
+      `<path d="M${x - 2} ${y + 14}A13 13 0 0 1 ${x + 5} ${y + 8}" stroke="#fff" stroke-opacity=".3" stroke-width="1" fill="none"/>` }; },
+    grip: (a) => { const [x, y] = a.und; return { parts: [[ch(x - 5, y - 1, 10, 22, 2.5), 'gr']], det: pth(`M${x - 3} ${y + 6}H${x + 3}M${x - 3} ${y + 10}H${x + 3}M${x - 3} ${y + 14}H${x + 3}`, DK, 0.9, 0.9) }; },
+    lantern: (a) => { const [x, y] = a.und; return { parts: [[rr(x - 12, y - 1, 22, 9, 2.5), 'bk'], [ch(x + 9, y - 2, 6, 11, 1.5), 'gm']], det: glow(x + 16, y + 3.5, 2.2, '#fff3c4') + `<path d="M${x + 17} ${y + 3.5}L${x + 40} ${y - 5}L${x + 40} ${y + 12}Z" fill="#fff3c4" fill-opacity=".1"/>` }; },
+  };
+
+  /* ---------- assembling an SVG ---------- */
+  const ALIASES = { knife: 'knife', fists: 'fists' };
+  function attList(id, att) {
+    if (!W[id] || !W[id].anchor) return [];
+    if (att == null) return typeof attEquipped === 'function' ? attEquipped(id) : [];
+    const list = Array.isArray(att) ? att : Object.values(att);
+    const bySlot = {};
+    for (const a of list) if (a && ATT_ART[a]) bySlot[typeof ATTACH !== 'undefined' && ATTACH[a] ? ATTACH[a].slot : a] = a;
+    return Object.values(bySlot);
+  }
+  const SLOT = { reflex: 'optic', scope: 'optic', brake: 'muzzle', hush: 'muzzle', hider: 'muzzle', quick: 'mag', drum: 'mag', grip: 'under', lantern: 'under' };
+  function render(id, o) {
+    const size = o.size === 'stage' || o.size === 'thumb' ? o.size : 'card';
+    const def = W[ALIASES[id] || id];
+    if (!def) return A.iconSvg(A.FALLBACK, A.FAM.none, { cls: o.cls }, 'wpn');
+    const p = A.uid('w'), att = attList(id, o.att), taken = new Set(att.map(a => SLOT[a]));
+    const parts = def.parts.filter(q => !q[2] || !taken.has(q[2]));
+    let attDet = '';
+    for (const a of att) { const r = ATT_ART[a](def.anchor); parts.push(...r.parts); attDet += r.det; }
+    const used = new Set(parts.map(q => q[1]));
+    let defs = '';
+    for (const m of used) defs += `<linearGradient id="${p}${m}" x1="0" y1="0" x2="0" y2="1">` + MAT[m].map(s => `<stop offset="${s[0]}" stop-color="${s[1]}"/>`).join('') + '</linearGradient>';
+    const sil = parts.map(q => `<path d="${q[0]}"${q[3] ? ' fill-rule="evenodd"' : ''}/>`).join('');
+    const [bx, by, bw, bh] = def.box, cx = bx + bw / 2, cy = by + bh / 2;
+    /* fit the box into the target aspect with a margin */
+    const asp = size === 'stage' ? 420 / 230 : size === 'thumb' ? 4 : 16 / 9, pad = size === 'thumb' ? 0.04 : bw / bh > asp ? 0.045 : 0.09;
+    let vw = bw * (1 + pad * 2), vh = bh * (1 + pad * 2);
+    if (vw / vh < asp) vw = vh * asp; else vh = vw / asp;
+    if (size === 'stage') vh *= 1.08;
+    const vx = cx - vw / 2, vy = cy - vh / 2 + (size === 'stage' ? vh * 0.03 : 0);
+    let body;
+    if (o.locked) {
+      body = `<g fill="#3a4350" fill-opacity=".55" transform="translate(0 -1.2)">${sil}</g><g fill="#0b0e12">${sil}</g><g fill="none" stroke="#5a6675" stroke-opacity=".35" stroke-width=".8">${sil}</g>`;
+    } else {
+      const paint = parts.map(q => `<path d="${q[0]}" fill="url(#${p}${q[1]})"${q[3] ? ' fill-rule="evenodd"' : ''}/>`).join('');
+      const det = def.det() + Object.keys(def.det2 || {}).filter(k => !taken.has(k)).map(k => def.det2[k]).join('') + attDet;
+      body = `<g fill="#e9f0f7" fill-opacity=".5" transform="translate(0 -1)">${sil}</g><g fill="#000" fill-opacity=".55" transform="translate(0 1.3)">${sil}</g>` + paint + det;
+      /* soft top light and bottom shade over the whole gun, then (stage) a specular sweep, all clipped to the silhouette */
+      defs += `<clipPath id="${p}c">${sil}</clipPath><linearGradient id="${p}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient>`;
+      body += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="url(#${p}v)" clip-path="url(#${p}c)"/>`;
+      if (size === 'stage') {
+        defs += `<linearGradient id="${p}s" x1="0" y1="0" x2="1" y2=".35"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".36" stop-color="#fff" stop-opacity="0"/><stop offset=".43" stop-color="#fff" stop-opacity=".2"/>` +
+          `<stop offset=".455" stop-color="#fff" stop-opacity=".42"/><stop offset=".48" stop-color="#fff" stop-opacity=".1"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+        body += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="url(#${p}s)" clip-path="url(#${p}c)"/>`;
+      }
+    }
+    let under = '';
+    if (size === 'stage') {
+      defs += `<radialGradient id="${p}f"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>`;
+      under = `<ellipse cx="${cx}" cy="${by + bh + vh * 0.06}" rx="${bw * 0.48}" ry="${vh * 0.045}" fill="url(#${p}f)"/>`;
+      body = `<g transform="rotate(-4 ${cx} ${cy})">${body}</g>`;
+    }
+    const name = (typeof WEAPONS !== 'undefined' && WEAPONS[id] && WEAPONS[id].name) || (typeof THROWABLES !== 'undefined' && THROWABLES[id] && THROWABLES[id].name) || (typeof MELEE !== 'undefined' && MELEE[id] && MELEE[id].name) || id;
+    return `<svg class="ma-wpn ma-${size}${o.locked ? ' ma-locked' : ''}${o.cls ? ' ' + A.esc(o.cls) : ''}" viewBox="${n2(vx)} ${n2(vy)} ${n2(vw)} ${n2(vh)}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${A.esc(name)}">` +
+      `<defs>${defs}</defs>${under}${body}</svg>`;
+  }
+  A.setWeaponArt({ render, ids: () => Object.keys(W), has: id => !!W[id], W, ATT_ART });
 })();
