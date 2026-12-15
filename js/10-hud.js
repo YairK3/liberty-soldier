@@ -96,7 +96,7 @@ const WSIL = {
   revolver: '<path d="M22 5h28v3.5H33v3h-3l-4 8h-6l3-8.5h-1zM24 4h2v1h-2z"/><circle cx="30" cy="9" r="3.6"/>',
   mpistol: '<path d="M12 5h34v5H30l-1 1h-3v8h-5v-8h-1l-2.5 7h-5l2-8h-2.5zM46 6h4v2.5h-4z"/>',
 };
-Object.assign(ICON, W2_ICON, EMP_ICON); Object.assign(WSIL, W2_WSIL); // charge cannon, tubes, autocannon, heat beam (04e-weapons2)
+Object.assign(ICON, W2_ICON, EMP_ICON, ARS_ICON); Object.assign(WSIL, W2_WSIL, ARS_WSIL); // charge cannon, tubes, autocannon, heat beam (04e-weapons2)
 const SKULL = '<svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1a6 6 0 0 0-6 6c0 2 1 3.4 2 4.2V14h2v-1.5h1V14h2v-1.5h1V14h2v-2.8c1-.8 2-2.2 2-4.2a6 6 0 0 0-6-6zM5.5 6.2a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zm5 0a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>';
 const OBJ_ICON = { // 48×48 objective glyphs in the stratagem icon style (fill = the objective colour, class h = cream highlight)
   uplink: '<path d="M21 26h6l5 19H16z"/><path d="M8 8a20 20 0 0 0 26 26z"/><path class="h" d="M12 13a14 14 0 0 0 16 16l-4 3a18 18 0 0 1-15-15z"/><path d="M22 20l4-4 3 3-4 4z"/><path class="h" d="M33 6a12 12 0 0 1 9 9l-4 1a8 8 0 0 0-6-6zM31 1a17 17 0 0 1 16 16h-3a14 14 0 0 0-13-13z"/>',
@@ -122,6 +122,8 @@ function ocIcon(cls, text) {
   if (/\bhz\b/.test(cls)) return 'hazard';
   if (/\benv\b/.test(cls)) return envIconKey(); // 08b-daynight
   if (/\bpoi\b/.test(cls)) return poiIconKey(text); // 06d
+  if (/\bcolo\b/.test(cls)) return coloIconKey(); // 04i
+  { const q = qmIconKey(cls, text); if (q) return q; } // 06e: operation, Blitz, Eradication
   const t = text.toUpperCase();
   for (const [re, k] of [[/FABRICATOR|DROP/, 'fab'], [/SPIRE|RIFT/, 'spire'], [/EVACUATE|COLONIST/, 'evac'], [/HEART|SUNDER/, 'heart'], [/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE|GRID|FUSE|HUB/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/BELFRY/, 'roost'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
   return 'order';
@@ -196,7 +198,7 @@ function updateHUD(dt) {
   { let pips = ''; for (let i = 0; i < maxStims(); i++) pips += '<i class="pip' + (i < p.stims ? ' on' : '') + '">' + SMALL.stim + '</i>'; HUD.set('stimTxt', 'html', pips); } // stims as syringe pips
   const other = p.weapons[p.cur === 2 ? p.lastMain : p.cur ? 0 : 1] || (p.cur === 2 ? p.weapons[0] : null), side = p.cur !== 2 && p.weapons[2];
   HUD.set('wAlt', 'html', (other ? '<span><kbd>Q</kbd>' + other.def.short + (other.ammo + other.mags === 0 ? ' <u>EMPTY</u>' : '') + '</span>' : '') + (side ? '<span><kbd>3</kbd>' + side.def.short + '</span>' : '') + '<span><kbd>V</kbd>' + (MELEE[SAVE.melee] || MELEE.knife).short + '</span>');
-  { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 48 48">' + ICON[pk.id] + '</svg>' + (pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : 'SHIELD ' + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
+  { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 48 48">' + ICON[pk.id] + '</svg>' + (pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : (pk.id === 'pavise' ? 'PAVISE ' : 'SHIELD ') + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
   }
 
   // kill streak: kills within 2.5 s of each other chain up
@@ -219,10 +221,10 @@ function updateHUD(dt) {
   HUD.set('tut', 'cls', !G.tut ? 'hidden' : TUT_STEPS[G.tut.i].big ? 'big' : '');
 
   // mission info (top right, under the minimap) and objective cards
-  const left = Math.max(0, MISSION_LIMIT - (G.clock || 0)); // destroyer countdown
+  const lim = missionLimit(), left = Math.max(0, lim - (G.clock || 0)); // destroyer countdown (shorter on Blitz and Eradication maps)
   HUD.set('mission', 'html', '<b>' + w.name.toUpperCase() + '</b> · M' + G.level + ' · ' + w.pal.name.toUpperCase() + ' · <b class="fac" style="color:' + facInfo(w.faction).col + '">' + facInfo(w.faction).short + '</b>' +
     '<span class="' + (G.departed || left < 180 ? 'late' : '') + '"><small>DESTROYER</small>' + (G.departed ? 'LEFT ORBIT' : fmtTime(Math.ceil(left))) + '</span>' +
-    '<i class="tbar"><u style="width:' + (left / MISSION_LIMIT * 100).toFixed(1) + '%"></u></i>' +
+    '<i class="tbar"><u style="width:' + (left / lim * 100).toFixed(1) + '%"></u></i>' +
     '<em>' + SKULL + G.kills + (G.lives != null ? ' <svg viewBox="0 0 48 48">' + ICON.reinforce + '</svg>' + (G.departed || G.lives === 0 ? 'FINAL LIFE' : G.lives) : '') + '</em>');
   const done = doneCount(), nl = nestsLeft();
   let obj = '';
@@ -233,19 +235,20 @@ function updateHUD(dt) {
   if (G.arcade && G.arcade.prep > 0) { /* the pad link replaces campaign objectives */ }
   else if (G.phase === 'obj') {
     obj += mainCards(card, pips);
-    obj += card('o' + (nl === 0 ? ' ok' : ''), 'DESTROY ' + nestWord(w, 2).toUpperCase(), (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
+    obj += card('o' + (nl === 0 ? ' ok' : '') + (w.nestFree ? ' opt' : ''), 'DESTROY ' + nestWord(w, 2).toUpperCase(), (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
     if (w.optional === 'tower') obj += card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', G.optDone ? '✔' : '', '');
     else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', '');
     else obj += extraOptCard(card);
     obj += roostCard(card);
+    obj += coloCard(card); // 04i
     obj += poiCard(card); // 06d: shell carry, mast, wreck
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
   else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stay in the ramp box · 1 s', G.shuttle.board || 0);
   else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + .99), w.extract.signal || 'The Heron is landing');
-  else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), w.extract.signal || '', 1 - G.extractT / 60);
+  else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), w.extract.signal || '', 1 - G.extractT / (G.extractMax || 60));
   else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml(CALLIN_BY_ID.extract.code) + '</span> · 3 waves');
   if (SAVE.order && !G.tut && !G.arcade && !isRookie()) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
-  if (G.hz) { const hz = HAZARDS[G.hz.k], hn = G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + (G.hz.on > 0 || G.hz.quake > 0 ? ' act' : ''), hz.name.toUpperCase(), '', hn); }
+  if (G.hz) { const hz = HAZARDS[G.hz.k], hx = typeof hazardNote === 'function' ? hazardNote(G.hz) : null, hn = hx ? hx.t : G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + ((hx ? hx.act : G.hz.on > 0 || G.hz.quake > 0) ? ' act' : ''), hz.name.toUpperCase(), '', hn); } // acid rain, fire whirls, geysers: hazardNote (06e)
   obj += frontCard(card);
   obj += envCard(card); // time of day and weather (08b-daynight)
   if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Recover dropped samples' : '');
@@ -359,7 +362,7 @@ function drawCompass() {
 function compassMarks(p, w, head, span, px) {
   CMP_MARKS.length = 0;
   const add = (x, y, col, pri) => { const rel = wrapAng(Math.atan2(x - p.x, -(y - p.y)) - head); CMP_MARKS.push({ rel, sx: px(clamp(rel, -span, span)), off: Math.abs(rel) > span, col, dist: Math.hypot(x - p.x, y - p.y), pri }); };
-  if (G.phase === 'obj') { for (const t of w.terminals) if (!t.done) add(t.x, t.y, '#4fc3ff', 2); for (const n of w.nests) if (!n.dead) add(n.x, n.y, '#ff9a3a', 1); }
+  if (G.phase === 'obj') { for (const t of w.terminals) if (!t.done) add(t.x, t.y, '#4fc3ff', 2); for (const n of w.nests) if (!n.dead) add(n.x, n.y, '#ff9a3a', w.main === 'blitz' ? 2 : 1); }
   add(w.extract.x, w.extract.y, G.phase === 'exfil' ? '#ffd23c' : 'rgba(255,210,60,.45)', G.phase === 'exfil' ? 3 : 0);
   if (w.tower && !w.tower.dead) add(w.tower.x, w.tower.y, '#ff6a3a', 1);
   if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) add(w.blackbox.x, w.blackbox.y, 'rgba(255,210,60,.8)', 1);
@@ -623,14 +626,14 @@ function showStart(partial) { // partial: a mission or planet switch on the open
       '</div>' +
       '<div class="war-r">' +
         '<nav class="br-tabs">' + BRIEF_TABS.map(([id, n], i) => '<button data-tab="' + id + '"><em>' + (i + 1) + '</em>' + n + (id === 'ship' ? '<b id="shipCount"></b>' : id === 'loadout' ? '<b id="loCount"></b>' : '') + '</button>').join('') + '</nav>' +
-        '<section class="br-tab" data-tab="mission">' + (typeof warAlertHtml === 'function' ? warAlertHtml() : '') +
+        '<section class="br-tab" data-tab="mission">' + (typeof warAlertHtml === 'function' ? warAlertHtml() : '') + opBriefHtml() + // 06e: operation offer or progress
           '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
             mainBrief(objRow) +
-            (w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', w.nests.length + ' Nests', 'Seal every nest hole with explosives')) +
+            (w.nestFree ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', w.nests.length + ' Nests', 'Seal every nest hole with explosives')) +
             objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
-          '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) +
+          '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + outBrief(objRow) +
           '</div>' +
-          '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (MISSION_LIMIT / 60) + ' MIN</span>' +
+          '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
             enemyChip(w) + envChips(w) + (w.sabotage ? '<span class="chip" data-tip="Sprint on metal and patrols hear you. Sneak around the gates or blast a shortcut. Unseen fuse overrides grant a rare sample.">INDUSTRIAL DECKS</span>' : '') + supplyBrief(w) + '</div>' +
           setupMissionHtml() +
           (rookie ? '' : orderHtml()) +
@@ -660,12 +663,13 @@ function showStart(partial) { // partial: a mission or planet switch on the open
   $('mPrev').onclick = () => goMission(SAVE.level - 1);
   $('mNext').onclick = () => goMission(SAVE.level + 1);
   if (typeof bindWar === 'function') bindWar(); // war map tab, mission-tab alerts; the ◀ ▶ picker browses open planets
+  bindOp(); // 06e: operation buttons
   let armed = 0; // restart needs a second click within 4 s
   if ($('restartBtn')) $('restartBtn').onclick = e => {
     const b = e.currentTarget;
     if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Confirm reset · lose missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(armed);
-    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null, trim: 'issued', elite: {}, lastFront: null });
+    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null, trim: 'issued', elite: {}, lastFront: null, op: null });
     saveGame(); G.briefTab = 'mission'; startMission(1); showStart();
   };
 }
@@ -920,7 +924,7 @@ function modsHtml() {
   const k = dayKey(), on = G.daily ? dailyMods(k) : SAVE.mods;
   const pay = on.reduce((n, id) => n + (modById(id) ? modById(id).pay : 0), 0);
   return '<div class="set"><div class="set-h">' + (G.daily ? 'Daily modifiers' : 'Modifiers') + ' <b id="modPay">' + (pay ? '+' + Math.round(pay * 100) + '% samples' : '') + '</b></div><div class="modrow" id="modRow">' +
-    MODIFIERS.map(m => '<button class="mod' + (on.includes(m.id) ? ' on' : '') + '" data-mod="' + m.id + '"' + (G.daily ? ' disabled' : '') + ' data-tip="' + m.desc + ' +' + Math.round(m.pay * 100) + '% samples.">' + m.name + '</button>').join('') + '</div></div>';
+    MODIFIERS.filter(m => !m.op).map(m => '<button class="mod' + (on.includes(m.id) ? ' on' : '') + '" data-mod="' + m.id + '"' + (G.daily ? ' disabled' : '') + ' data-tip="' + m.desc + ' +' + Math.round(m.pay * 100) + '% samples.">' + m.name + '</button>').join('') + '</div></div>';
 }
 /* the Daily Op button sits under the mission picker in the planet column */
 function dailyHtml() {
@@ -1016,8 +1020,7 @@ function setupLoadoutHtml() {
     Object.keys(MELEE).map(k => '<button data-melee="' + k + '" data-tip="' + MELEE[k].desc + '">' + MELEE[k].name + '</button>').join('') + '</span></div>' +
     '<div class="set"><div class="set-h">Sidearm <kbd data-binding="Digit3">' + controlLabel('Digit3') + '</kbd></div><span class="seg" id="sideSeg">' + lockSeg(SIDEARMS, 'side', k => WEAPONS[k].short, k => WEAPONS[k].name + ' · ' + SIDEARM_DESC[k]) + '</span></div>' +
     '<div class="set"><div class="set-h">Throwable <kbd data-binding="KeyG">' + controlLabel('KeyG') + '</kbd></div><span class="seg" id="nadeSeg">' + lockSeg(Object.keys(THROWABLES), 'nade', k => THROWABLES[k].short, k => { const T = THROWABLES[k]; return T.desc + (T.seal ? ' · seals holes' : ' · cannot seal holes') + ' · carry ' + (4 + T.extra); }) + '</span></div>' +
-    '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' +
-    Object.keys(BOOSTERS).map(k => '<button data-boost="' + k + '" data-tip="' + BOOSTERS[k].desc + '">' + BOOSTERS[k].name + '</button>').join('') + '</span></div>' +
+    '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' + lockSeg(Object.keys(BOOSTERS), 'boost', k => BOOSTERS[k].name, k => BOOSTERS[k].name + ': ' + BOOSTERS[k].desc) + '</span></div>' +
     '</div></div>';
 }
 /* armour picker (Loadout tab): two sets per weight class, locked ones bought with samples like primaries */
@@ -1058,7 +1061,7 @@ function bindLockSeg(el, attr, key, label, done) {
       const c = UNLOCK_COST[id];
       if (SAVE.samples.c >= c.c && SAVE.samples.r >= c.r) { SAVE.samples.c -= c.c; SAVE.samples.r -= c.r; SAVE.unlocked.push(id); AU.play('pickup'); b.classList.remove('locked'); b.textContent = label(id); bindLoadout(); }
       else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); $('primDesc').textContent = 'Not enough samples'; return; }
-    } else AU.play(attr === 'side' ? 'equip' : 'nade');
+    } else AU.play(attr === 'side' ? 'equip' : attr === 'boost' ? 'beep' : 'nade', attr === 'boost' ? 3 : undefined);
     SAVE[key] = id; saveGame(); done();
   };
 }
@@ -1082,7 +1085,7 @@ function bindSetup() {
     for (const b of $('primSeg').children) b.classList.toggle('on', b.dataset.prim === pid);
     $('primDesc').textContent = '';
     showPrimaryPreview(pid); attBind(); // customise panel (04g)
-    if (!BOOSTERS[SAVE.booster]) SAVE.booster = 'vitals';
+    if (!BOOSTERS[SAVE.booster] || !isUnlocked(SAVE.booster)) SAVE.booster = 'vitals';
     for (const b of $('boostSeg').children) b.classList.toggle('on', b.dataset.boost === SAVE.booster);
     const sid = sidearmId(), nid = nadeId();
     for (const b of $('sideSeg').children) b.classList.toggle('on', b.dataset.side === sid);
@@ -1106,7 +1109,7 @@ function bindSetup() {
   $('primSeg').onmouseover = preview;
   $('primSeg').onmouseleave = restore;
   for (const b of $('primSeg').children) { b.onfocus = preview; b.onblur = restore; }
-  $('boostSeg').onclick = e => { const b = e.target.closest('[data-boost]'); if (!b) return; SAVE.booster = b.dataset.boost; saveGame(); AU.init(); AU.play('beep', 3); show(); };
+  bindLockSeg($('boostSeg'), 'boost', 'booster', k => BOOSTERS[k].name, () => show()); // new boosters are bought with samples
   $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
   $('meleeSeg').onclick = e => { const b = e.target.closest('[data-melee]'); if (!b) return; SAVE.melee = b.dataset.melee; saveGame(); AU.init(); AU.play('swing'); show(); };
   $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
@@ -1144,7 +1147,7 @@ function pauseGame() {
   if (G.result && !G.tut && !G.range) return endMission();
   if (G.arcade?.duo) Wing.clearHost();
   G.state = 'pause'; input.active = false; clearKeys(); closeMenu();
-  const w = G.world, left = Math.max(0, MISSION_LIMIT - (G.clock || 0)), di = G.diffIdx;
+  const w = G.world, left = Math.max(0, missionLimit() - (G.clock || 0)), di = G.diffIdx;
   const stat = (k, v, cls) => '<div class="pz-st' + (cls ? ' ' + cls : '') + '"><small>' + k + '</small><b>' + v + '</b></div>';
   showScreen(
     '<div class="pz">' +
@@ -1218,6 +1221,7 @@ function showResult(win) {
     ['Kills', G.kills, '', Math.min(100, acc) + '% accuracy · ' + G.stratUsed + ' stratagems used'],
     ['Deaths', G.deaths, '', G.ffDeaths ? 'Own fire · ' + G.ffDeaths : ''],
     win ? ['Samples earned', G.receipt?.total ?? 0, ''] : ['Samples lost', (G.samples || 0) - (G.salvage || 0), ''],
+    ...outRows(),
     ['Time', Math.round(G.clock || 0), 'time', poiRows().map(r => r[0] + ' · ' + r[1]).join(' · ')],
   ];
   const medal = G.medal || '';
@@ -1237,13 +1241,13 @@ function showResult(win) {
       '<div class="res-side">' +
         '<div id="medal">' + (win ? '' : '<div class="res-x">✕</div>') + '</div>' + why +
         '<p class="lib-res up">+' + (G.xpGain || 0) + ' XP · rank ' + vetRank() + (G.rankUp ? ' · <b>RANK UP!</b>' + (VET_PERKS.find(p => p.r === G.rankUp) ? ' ' + VET_PERKS.find(p => p.r === G.rankUp).text : '') : '') + '</p>' +
-        (typeof warResHtml === 'function' ? warResHtml() : '') +
+        (typeof warResHtml === 'function' ? warResHtml() : '') + opResHtml() + // 06e: operation progress or summary
         '<div class="res-bar"><div><span>Sector ' + (G.libDone ? (SAVE.sector || 2) - 1 : (SAVE.sector || 1)) + ' liberation</span><b class="' + (G.libGain > 0 ? 'up' : G.libGain < 0 ? 'down' : '') + '">' + (G.libGain >= 0 ? '+' : '') + (G.libGain || 0) + '%</b></div><div class="lib-bar"><i id="libFill" style="width:' + libFrom + '%"></i></div>' + (G.libDone ? '<small class="up">SECTOR LIBERATED!</small>' : '<small>' + libTo + '%</small>') + '</div>' +
         (G.orderDone ? '<div class="res-bar mo"><div><span>Major order complete</span><b class="up">✔</b></div><small class="up">' + G.orderDone.text + ' · +' + G.orderDone.reward.c + ' samples, +' + G.orderDone.reward.r + ' rare</small></div>'
           : o && G.ord ? '<div class="res-bar mo"><div><span>Major order</span><b class="up">+' + G.ord + '</b></div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + orderText(o) + ' · ' + o.prog + '/' + o.goal + '</small></div>' : '') +
       '</div>' +
     '</div>' +
-    '<button class="big" id="againBtn">' + (G.daily ? 'Daily briefing' : (win ? 'Mission ' + SAVE.level + ' briefing' : 'Back to briefing')) + ' <kbd>Enter</kbd></button>'
+    '<button class="big" id="againBtn">' + (G.daily ? 'Daily briefing' : (opAgainText() || (win ? 'Mission ' + SAVE.level + ' briefing' : 'Back to briefing'))) + ' <kbd>Enter</kbd></button>'
   , 'wide result', 'war-bg');
   // Rendering the receipt again supersedes pending timers and the old Enter listener.
   const button = $('againBtn');

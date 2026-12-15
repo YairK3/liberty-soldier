@@ -994,3 +994,21 @@ body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc
 #graphics footer button { font-size: 16px; padding: 9px 14px; }
 #graphics :focus-visible, #graphicsBtn:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
 #fpsCounter { position: fixed; right: 8px; top: 6px; background: #000b; color: #fff; font: bold 12px monospace; padding: 3px 6px; pointer-events: none; z-index: 9999; }
+
+/* operations, Blitz and Eradication (06e-ops.js) */
+#objectives .oc.r, .br-obj.r { --oc: #ff6a4a; }
+#objectives .oc.op { --oc: #ffd23c; background: rgba(40,32,6,.78); }
+#objectives .oc.op .opips i.cur { background: rgba(255,210,60,.45); animation: ocPulse .8s infinite alternate; } #objectives .oc.op .opips i.off { background: #ff6a4a; }
+.op-card { margin: 0 0 10px; padding: 8px 12px; border: 1px solid rgba(255,210,60,.35); border-left: 4px solid #ffd23c; background: rgba(255,210,60,.07); }
+.op-card.on { background: rgba(255,210,60,.12); }
+.op-h { display: flex; align-items: center; gap: 8px; } .op-h i svg { width: 22px; height: 22px; fill: #ffd23c; } .op-h i svg .h { fill: #fff3c8; }
+.op-h b { color: #ffd23c; letter-spacing: .12em; font-size: 15px; } .op-h em { margin-left: auto; font-style: normal; color: #cfd8e3; font-size: 13px; letter-spacing: .06em; }
+.op-steps { display: flex; gap: 4px; margin: 6px 0; flex-wrap: wrap; }
+.op-steps i { font-style: normal; font-size: 13px; font-weight: 700; letter-spacing: .06em; padding: 2px 9px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); color: #aab4c0; text-transform: uppercase; }
+.op-steps i.c { border-color: #ffd23c; color: #ffd23c; background: rgba(255,210,60,.12); } .op-steps i.w { border-color: #7dff8a; color: #7dff8a; } .op-steps i.l { border-color: #ff7a6a; color: #ff7a6a; }
+.op-f { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .op-f small { color: #9aa4b0; font-size: 12px; flex: 1 1 160px; }
+.chip.op-mod { border-color: rgba(255,106,74,.6); color: #ffb3a0; font-size: 12px; padding: 1px 8px; }
+.op-btn { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); color: #e8ecf1; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em; padding: 4px 12px; cursor: pointer; }
+.op-btn:hover { background: rgba(255,255,255,.14); } .op-btn.go { border-color: #ffd23c; color: #ffd23c; background: rgba(255,210,60,.14); } .op-btn.x { color: #ff9a8a; border-color: rgba(255,122,106,.5); }
+.wm-card .wm-note.op { color: #ffd23c; } .wm-card .wm-go.wm-op { grid-column: 3; grid-row: auto; }
+.res-bar.op-res { border-left-color: #ffd23c; } .res-bar.op-res .op-steps { margin: 4px 0 0; }

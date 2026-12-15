@@ -154,8 +154,8 @@ function genWorld(level) {
     if (w.nests.some(n => d2(x, y, n.x, n.y) < 300 * 300) || w.terminals.some(t => d2(x, y, t.x, t.y) < 200 * 200)) continue;
     w.caches.push({ x, y, open: false, rot: (rnd() - 0.5) * 0.6 }); k++;
   }
-  // planet hazard: none on mission 1; frost worlds never get heat
-  const hzKeys = Object.keys(HAZARDS).filter(k => k !== 'heat' || w.pal.weather !== 'snow');
+  // planet hazard: none on mission 1; picked by biome (frost worlds never get heat; fire whirls, acid rain and cryo geysers have home biomes)
+  const hzKeys = hazardKeys(w.pal.weather);
   w.hazard = level >= 2 ? hzKeys[(rnd() * hzKeys.length) | 0] : null;
 
   // rock grid
@@ -168,6 +168,8 @@ function genWorld(level) {
   genEnv(w, level); // time of day and weather (08b-daynight, own RNG)
   genObjectives(w, level); // main objective rotation and extra optionals (06b), own RNG
   genPoi(w, level); // points of interest (06d), own RNG
+  if (typeof genTerrain === 'function') genTerrain(w, level); // mud/water/snow patches and cryo vents (06e), own RNG
+  genOutposts(w, level); // enemy installations (06e), own RNG
   genDeckGates(w);
   securePickups(w);
   return w;

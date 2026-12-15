@@ -17,7 +17,7 @@ function startMission(level) {
   G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
   falconReset(); walkerReset(); roverReset();
-  falconReset(); walkerReset(); empReset();
+  falconReset(); walkerReset(); empReset(); arsReset();
   G.fires.length = 0; G.gas.length = 0; G.arcs.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
   if (!SAVE.loadout) SAVE.loadout = DEFAULT_LOADOUT.slice();
   G.bonus = {};
@@ -36,18 +36,20 @@ function startMission(level) {
   G.diff = Object.assign({ speed: 1 }, DIFFS[G.diffIdx]); // a copy: modifiers edit it
   G.mods = (G.daily ? dailyMods(dayKey()) : SAVE.mods).filter(id => modById(id)); G.modPay = 0;
   for (const id of G.mods) { const m = modById(id); m.apply(G.diff); G.modPay += m.pay; }
+  opApplyMods(); // 06e: operation-wide modifiers
   { const h = document.getElementById('hud'); if (h) h.classList.toggle('noMap', G.mods.includes('blackout')); }
   G.shots = 0; G.hits = 0; G.stratUsed = 0;
   G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
   G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
   envStart(); // day/night and weather (08b-daynight)
+  if (typeof terrStart === 'function') terrStart(); // terrain patches, fire whirls, acid rain, cryo geysers (06e)
   G.phase = 'obj'; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
   G.maxAliens = Math.round((50 + lvlScale(level) * 7) * G.diff.cap);
   G.msgs = []; G.msgDirty = true; G.storyQ = []; G.breachBanner = 0; G.calls = { used: 0, ready: 0, caller: null };
   // the bugs placed now fill at most 60% of the cap: the rest is room for nest spawns (objective waves may pass the cap)
-  const idleCap = Math.round(G.maxAliens * 0.6) - (G.world.roost ? 4 : 0), room = () => G.aliens.length < idleCap;
+  const idleCap = Math.round(G.maxAliens * 0.6) - (G.world.roost ? 4 : 0) - (typeof outGuardRoom === 'function' ? outGuardRoom(G.world) : 0), room = () => G.aliens.length < idleCap;
   // nest guards first, so every nest keeps its guard
   for (const n of w.nests) for (let i = 0; i < G.diff.guards && room(); i++) {
     const a = spawnAlien(i === 0 && level > 1 ? 'spitter' : 'skitter', n.x + rand(-90, 90), n.y + rand(-90, 90), false);
@@ -176,7 +178,7 @@ function spawnGuard(n, type, force = false) {
 }
 /* smaller reinforcements as hive nests die: 1 with all nests alive, 0.3 with none left */
 function hiveFactor() { const n = G.world.nests.length; return n ? 0.3 + 0.7 * nestsLeft() / n : 1; }
-function doneCount() { const w = G.world; if (w.sabotage) return w.sabotage.done ? 3 : w.sabotage.active ? Math.floor(w.sabotage.hub.progress * 3) : w.sabotage.count; return w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
+function doneCount() { const w = G.world; if (w.main === 'blitz' || w.main === 'erad') return qmDone3(w); if (w.sabotage) return w.sabotage.done ? 3 : w.sabotage.active ? Math.floor(w.sabotage.hub.progress * 3) : w.sabotage.count; return w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
 function nestsLeft() { return G.world.nests.filter(n => !n.dead).length; }
 
 function checkObjectives() {
@@ -189,7 +191,7 @@ function checkObjectives() {
     const primary = ['cells', 'alpha', 'evac', 'demo', 'sabotage'].includes(w.main) ? Number(mainDone()) : doneCount();
     G.quietObjectives = primary + w.nests.length - nestsLeft();
   }
-  if (mainDone() && nestsLeft() === 0) {
+  if (mainDone() && (nestsLeft() === 0 || G.world.nestFree)) { // nestFree: Eradication (06e), nests are optional
     G.phase = 'exfil';
     msg('Objectives complete. Go to extraction!', '#ffd23c');
     AU.play('done');
@@ -209,6 +211,7 @@ function updateMission(dt) {
   const alive = !p.dead && p.dropT <= 0;
   G.time += dt;
   updateEnv(dt); // weather gusts, wind, flares (08b-daynight)
+  if (typeof updateTerrain === 'function') updateTerrain(dt); // terrain patches, burning, chill, boosters (06e)
   if (G.tut) { expireMessages(dt); updateTutorial(dt); return; }
   if (!G.intro && G.result == null) { updateClock(dt); if (G.hz) updateHazard(dt); updateReinforce(dt); }
   if (keys.Tab && G.phase === 'obj' && !w.routes && !G.tut && !G.arcade) w.routes = planRecon(w);
@@ -329,7 +332,7 @@ function bankOrder() {
 /* mission timer: warnings at 5 and 1 minutes, then the destroyer leaves: no stratagems (extraction still works) and no reinforcements */
 function updateClock(dt) {
   G.clock += dt;
-  const left = MISSION_LIMIT - G.clock;
+  const left = missionLimit() - G.clock; // 06e: Blitz and Eradication run shorter
   if (left <= 300 && G.warned < 1) { G.warned = 1; msg('5 min to departure · stock up on supplies', '#ffd23c'); AU.play('alarm'); }
   if (left <= 60 && G.warned < 2) { G.warned = 2; msg(G.world.heart && !G.world.heart.dead && !G.charge ? '60 s left · deploy Sunder before departure!' : '60 s to departure · final resupply and reinforcement window', '#ff6b5a'); AU.play('alarm'); }
   if (left <= 0 && !G.departed) { G.departed = true; CM.ready = null; closeMenu(); msg('Destroyer gone · no call-ins or lives. Caches and extraction still work.', '#ff6b5a'); AU.play('lose'); }
@@ -338,6 +341,7 @@ function updateClock(dt) {
 function updateHazard(dt) {
   const h = G.hz, p = G.player, alive = !p.dead && p.dropT <= 0;
   if (h.k === 'heat') return;
+  if (typeof updateHazard2 === 'function' && updateHazard2(h, dt)) return; // fire whirls, acid rain, cryo geysers (06e)
   h.t -= dt;
   if (h.k === 'ion') {
     if (h.on > 0) {
@@ -431,7 +435,7 @@ function endMission() {
   { // veteran XP: a win pays most, but a loss still counts; harder difficulty pays more
     const before = vetRank();
     G.stealthXP = win ? stealthBonus() : 0;
-    G.xpGain = G.stealthXP + Math.round((xp.base + xp.kills + xp.medal) * xp.scale);
+    G.xpGain = G.stealthXP + Math.round((xp.base + xp.kills + xp.medal + outXp()) * xp.scale);
     SAVE.xp += G.xpGain; G.rankUp = vetRank() > before ? vetRank() : 0;
   }
   G.dayScore = null;
@@ -456,6 +460,7 @@ function endMission() {
   SAVE.lib = (SAVE.lib || 0) + G.libGain; G.libDone = false;
   if (SAVE.lib >= 100) { SAVE.lib = 0; SAVE.sector = (SAVE.sector || 1) + 1; G.libDone = true; }
   }
+  opAfterMission(win); // 06e: operation progress and its end bonus (after the war map, which may move SAVE.level)
   saveGame();
   if (!G.daily && !G.range && !G.arcade) communityRecord(win ? 'win' : 'lose');
   AU.play(win ? 'victory' : 'lose');

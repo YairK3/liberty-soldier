@@ -221,7 +221,7 @@ function warInfoHtml(w, P, i) {
     '<span>' + inf.biome + (inf.hazard ? ' · <i style="color:' + HAZARDS[inf.hazard].col + '">⚠ ' + HAZARDS[inf.hazard].name + '</i>' : '') + ' · Mission ' + pl.level + (f !== 'bugs' ? ' · ' + warFactionName(f) : '') + '</span>' +
     (st === 'locked' ? '<span class="wm-note">Liberate a neighbour first</span>' : '<div class="lib-bar"><i style="width:' + w.p[i] + '%"></i></div><span class="wm-pct">' + w.p[i] + '%</span>') +
     (a ? '<span class="wm-note r">Defend within ' + a.left + ' mission' + (a.left > 1 ? 's' : '') + '</span>' : '') +
-    (sel ? '<em class="wm-sel">✔ Selected</em>' : st === 'locked' ? '' : '<button class="wm-go" data-lvl="' + pl.level + '">Select <kbd>Enter</kbd></button>') + '</div>' + frontRoutes(w, P, i);
+    (sel ? '<em class="wm-sel">✔ Selected</em>' : st === 'locked' ? '' : '<button class="wm-go" data-lvl="' + pl.level + '">Select <kbd>Enter</kbd></button>') + (typeof opWarHtml === 'function' ? opWarHtml(pl.level) : '') + '</div>' + frontRoutes(w, P, i); // 06e: operation line
 }
 /* wires the tab, the planet column picker and the mission-tab alert; called from showStart */
 function bindWar() {
@@ -247,7 +247,11 @@ function bindWar() {
   if (!cv) return;
   let hi = Math.max(0, warIndexOf(SAVE.level)), hov = -1, raf = 0;
   const info = $('wmInfo');
-  const showInfo = i => { if (info) info.innerHTML = warInfoHtml(w, P, i); const g = info && info.querySelector('.wm-go'); if (g) g.onclick = () => pick(+g.dataset.lvl); };
+  const showInfo = i => {
+    if (info) info.innerHTML = warInfoHtml(w, P, i); const g = info && info.querySelector('.wm-go:not(.wm-op)'); if (g) g.onclick = () => pick(+g.dataset.lvl);
+    const og = info && info.querySelector('.wm-op'); // 06e: start an operation on this planet
+    if (og) og.onclick = () => { AU.init(); if (!opBegin(+og.dataset.lvl)) { AU.play('err'); return; } AU.play('done'); startMission(SAVE.level); G.briefTab = 'mission'; showStart(); };
+  };
   showInfo(hi);
   const diff = $('diff');
   if (diff && diff._frontListener) diff.removeEventListener('input', diff._frontListener);
@@ -352,6 +356,7 @@ function drawWarMap(g, dpr, v, w, P, t, stars, hi, focus) {
     g.font = '600 ' + (fs - 2) + 'px "Barlow Condensed", sans-serif';
     const sub = st === 'locked' ? 'LOCKED' : st === 'attack' ? '⚠ ' + warAtk(w, i).left + ' LEFT' : w.p[i] + '%';
     g.fillStyle = st === 'locked' ? 'rgba(140,150,165,.55)' : col; g.strokeText(sub, x, ny + fs - 1); g.fillText(sub, x, ny + fs - 1);
+    if (typeof opWarMark === 'function') opWarMark(g, pl, x, y, R, fs); // 06e: running operation tag
     if (i === 0) { g.font = '600 ' + (fs - 3) + 'px "Barlow Condensed", sans-serif'; g.fillStyle = 'rgba(160,190,230,.6)'; g.fillText('LANDING', x, y - R - 9); }
   }
 }

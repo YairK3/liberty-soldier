@@ -102,7 +102,7 @@ function msg(text, color) {
 function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && isUnlocked(id) ? id : 'rifle'; }
 function sidearmId() { const id = SAVE.sidearm; return SIDEARMS.includes(id) && isUnlocked(id) ? id : 'pistol'; }
 function nadeId() { if (G.range?.nade) return G.range.nade; const id = SAVE.nade; return THROWABLES[id] && isUnlocked(id) ? id : 'frag'; }
-function hasBooster(id) { return SAVE.booster === id; }
+function hasBooster(id) { return SAVE.booster === id && (!UNLOCK_COST[id] || isUnlocked(id)); } // a locked booster in an edited save does nothing
 function armourId() { const id = SAVE.armour; return ARMOUR_BY_ID[id] && isUnlocked(id) ? id : DEFAULT_ARMOUR; }
 function armour() { return ARMOUR_BY_ID[armourId()]; }
 function armourWt() { return ARMOUR_WT[armour().wt]; }
@@ -181,7 +181,7 @@ function throwGrenade() {
 function useStim() {
   const p = G.player;
   if (p.dead || p.stims <= 0 || (p.hp >= 100 && !(hasModule('medical') && p.stam < 1) && !injNeedsStim(p))) return; // with the Medical Bay a stim at full health still refills stamina; a stim also fixes hurt limbs and bleeding
-  p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); if (hasModule('medical')) p.stam = 1; injStim(p);
+  p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); if (hasModule('medical')) p.stam = 1; injStim(p); if (hasBooster('rush')) { p.rushT = 6; p.stam = 1; } // Adrenal Dose booster (06e)
   burst(p.x, p.y, 12, '#7dff8a', 80, 0.6, 3);
 }
 /* melee: V or middle mouse. Hits every alien in an arc in front of the soldier. */
@@ -250,6 +250,7 @@ function hurtPlayer(dmg, quiet, sx, sy, cause) {
   if (p.mech) { walkerHurt(p.mech, dmg, quiet, sx, sy); return; } // the walker takes the hit
   if (p.car) { dmg = roverHurt(p.car, dmg, quiet, sx, sy); if (dmg <= 0) return; } // the rover soaks most of it (05c-rover)
   if (p.emp && (dmg = empShield(p, dmg, quiet, sx, sy)) <= 0) return; // the gun shield takes frontal hits (05c-emplace)
+  if (p.pack && p.pack.id === 'pavise' && (dmg = pavBlock(p, dmg, quiet, sx, sy)) <= 0) return; // the pavise plate takes frontal hits (05d-arsenal)
   dmg *= armourWt().dmg; // armour weight class (the walker's own armour ignores it)
   const src = cause || G.hitBy || (G.faction === MACH_ID ? 'the Tithe' : G.faction === CODA_ID ? 'the Coda' : 'the bugs');
   const k = p.pack;
@@ -321,7 +322,8 @@ function footprint(p) { // boot prints every 26 units walked, stamped into the g
   const dx = p.x - p.fpX, dy = p.y - p.fpY;
   if (dx * dx + dy * dy < 26 * 26) return;
   const a = Math.atan2(dy, dx), sd = (p.fpS = -(p.fpS || 1)) * 3.5, frost = G.world.pal.deco === 'frost';
-  addScar({ x: p.x - Math.sin(a) * sd, y: p.y + Math.cos(a) * sd, r: 5, k: 5, rot: a, t0: G.t, c: frost ? 'rgba(62,78,104,.5)' : 'rgba(26,16,8,.32)' });
+  const tf = typeof terrFoot === 'function' ? terrFoot(p) : null; // mud and deep snow leave deeper prints, water none (06e)
+  if (tf !== false) addScar({ x: p.x - Math.sin(a) * sd, y: p.y + Math.cos(a) * sd, r: tf ? tf.r : 5, k: 5, rot: a, t0: G.t, c: tf ? tf.c : frost ? 'rgba(62,78,104,.5)' : 'rgba(26,16,8,.32)' });
   p.fpX = p.x; p.fpY = p.y;
 }
 function updatePlayer(dt) {
@@ -405,11 +407,11 @@ function updatePlayer(dt) {
   p.sneak = !!(keys.AltLeft || keys.AltRight); // Alt: sneak (04i-stealth)
   if (p.stam <= 0.02) p.windDown = true;
   else if (p.stam >= 0.20) p.windDown = false; // stop the one-frame sprint/recovery loop at exhaustion
-  p.sprint = wantSprint && !p.windDown && !wantFire && !p.sneak;
+  p.sprint = wantSprint && (!p.windDown || (typeof lastWind === 'function' && lastWind(p, dt))) && !wantFire && !p.sneak; // Last Wind booster burns HP (06e)
   const lungs = hasBooster('lungs'), heat = G.hz && G.hz.k === 'heat' ? 0.5 : 1;
   if (p.sprint) p.stam = Math.max(0, p.stam - dt * (lungs ? 0.18 : 0.28) * (injured('leg') ? 1.6 : 1)); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22) * (lungs ? 1.4 : 1) * heat * envStam() * armourWt().stam);
   const wcur = curWeapon(), held = carrying();
-  const slow = (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 ? 0.55 : 1);
+  const slow = (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 && !hasBooster('surefoot') ? 0.55 : 1) * (typeof terrSpeed === 'function' ? terrSpeed(p) : 1);
   const sp = 165 * (p.sprint ? (injured('leg') ? INJ.legSprint : 1.55) : p.sneak ? STEALTH.sneakSpd : 1) * slow * injSpeed(p, slow) * armourWt().spd; // a hurt leg limps (capped against the other slows)
   const k = 1 - Math.exp(-dt * 14);
   p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
@@ -420,6 +422,7 @@ function updatePlayer(dt) {
   // weapon
   const w = curWeapon(), d = w.def;
   if (d.w2) { w2Fire(p, w, d, dt, held); return; } // charge cannon, tubes, autocannon, heat beam (04e-weapons2)
+  if (d.lock) { lockFire(p, w, d, dt, held); return; } // Kestrel lock-on launcher (05d-arsenal)
   p.fireT -= dt;
   if (p.reloadT > 0) {
     p.reloadT -= dt;
@@ -603,7 +606,7 @@ function queryAliens(x, y, rad) {
 }
 
 function spawnAlien(type, x, y, aggro, force) {
-  if (G.aliens.length >= (force ? G.maxAliens * 2 : G.maxAliens)) return null; // forced spawns (breaches, the titan) may pass the cap, but not without end
+  if (G.aliens.length - (G.coloN || 0) >= (force ? G.maxAliens * 2 : G.maxAliens)) return null; // forced spawns (breaches, the titan) may pass the cap, but not without end
   const was = type; if (G.faction === MACH_ID) type = machSwap(type); else if (G.faction === CODA_ID) type = codaSwap(type); // Tithe / Coda maps: bug types become their units (04f, 04h)
   const d = ALIENS[type];
   const hp = d.hp * (1 + (lvlScale(G.level) - 1) * 0.08) * G.diff.hp;
@@ -677,7 +680,7 @@ function requestHelp(caller) {
   if (caller.under || caller.d.fly || caller.emerge > 0 || caller.hp <= 0) return;
   calls.caller = caller;
   calls.ready = G.time + G.diff.callCooldown;
-  caller.calling = caller.callMax = G.diff.callWindup;
+  caller.calling = caller.callMax = G.diff.callWindup * (hasBooster('muffle') ? 5 / 3 : 1); // Signal Static booster
   if (caller.stalk) caller.reveal = caller.callMax;
   if (G.faction === MACH_ID) { msg('A ' + caller.d.name + ' is calling a drop: kill or stun it!', '#ff5a48'); AU.play('machinecall'); } else if (G.faction === CODA_ID) { msg('A ' + caller.d.name + ' is opening a rift: kill or stun it!', CODA_COL); AU.play('codacall'); } else { msg('A bug is calling for help: kill or stun it!', '#ff9a3a'); AU.play('bugcall'); }
 }
@@ -838,6 +841,7 @@ function hitReact(a, dmg, kx, ky) {
 }
 function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) return;
+  if (a.colo) return coloHit(a, dmg, kx, ky, quiet, pen); // a colossus part: its own armour, damage goes to the boss (04i-colossi)
   if (a.under) dmg *= 0.5; // a tunnelling Undertone: only blasts reach it, at half
   if (a.shp > 0) {
     const hit = codaShieldHit(a, dmg, kx, ky, quiet, pen);
@@ -884,7 +888,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   else if (!quiet) { const kl = Math.hypot(kx, ky) || 1; ichor(a.x + kx / kl * a.r * 0.4, a.y + ky / kl * a.r * 0.4, kx, ky, 3, Math.random() < 0.5 ? '#d8901e' : '#a8620e', 170); } // bile spray
   if (a.hp <= 0) {
     if (G.attB && !a.tut) { G.attB = false; attKill(); } // primary kills level the weapon (04g)
-    G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); // ord: a Coda unit counts as its bug counterpart for Major Orders
+    G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); qmOnKill(a); // 06e: Eradication count; // ord: a Coda unit counts as its bug counterpart for Major Orders
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
     const pk = G.player, mine = !G.ally && d2(a.x, a.y, pk.x, pk.y) < 900 * 900; // sentries, the dog, the Heron gunner and far-off kills don't tick or count toward the streak
     if (mine) { G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t; }
@@ -921,6 +925,7 @@ function updateAliens(dt) {
     const a = A[i];
     if (a.hp <= 0) continue;
     a.flash = Math.max(0, a.flash - dt); if (a.reveal > 0) a.reveal -= dt; if (a.jolt > 0) a.jolt -= dt; if (a.lunge > 0) a.lunge -= dt;
+    if (a.colo) { a.burn = a.stun = a.slow = 0; continue; } // colossus parts are moved by their boss (04i-colossi)
     if (a.emerge > 0) { a.emerge -= dt; continue; }
     if (a.burn > 0) { // burning: damage over time, ignores armour
       a.burn -= dt; damageAlien(a, 18 * dt, 0, 0, true);
@@ -1116,6 +1121,7 @@ function updateAliens(dt) {
     }
     if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
     if (a.stag > 0) { a.stag -= dt; spd *= 0.12; } // staggered by a heavy hit (hitReact)
+    if (TERR.grid && a.r < 16 && !a.d.fly) spd *= terrBugMul(a); // small bugs wade through mud, water and snow (06e)
     const k = 1 - Math.exp(-dt * (a.d.fly ? (a.state === 2 ? 40 : 4) : a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
     a.vx = lerp(a.vx, wantX * spd, k); a.vy = lerp(a.vy, wantY * spd, k);
     // separation
@@ -1217,6 +1223,7 @@ function updateBullets(dt) {
         if ((w.evac || w.heart) && m2Bullet(b)) { dead = true; break; } // colonists (friendly fire) and the brood heart, 06c
         if (w.tower && !w.tower.dead && d2(b.x, b.y, w.tower.x, w.tower.y) < w.tower.r * w.tower.r) { damageTower(b.dmg * (b.pen >= 2 ? 1 : 0.25)); dead = true; break; }
         if (w.roost && !w.roost.dead && bulletRoost(b)) { dead = true; break; }
+        if (w.outposts && w.outposts.length && outBullet(b)) { dead = true; break; } // enemy installations, 06e
         if (b.flame) for (const nst of w.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(b.x, b.y, h.x, h.y) < h.r * h.r) damageHole(nst, h, b.dmg * 0.1, true); // bug holes only fear explosives
       } else if (EMP.list.length && empBullet(b)) { // a wall or emplacement stops enemy shots (05c)
         dead = true; break;
@@ -1311,6 +1318,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (G.world.evac) m2Blast(x, y, r, dmg); // colonists, 06c
   if (G.world.pois) poiBlast(x, y, r, dmg); // strongbox doors, 06d
   if (G.machDrops.length) shipBlast(x, y, r, dmg);
+  if (G.world.outposts) outBlast(x, y, r, dmg); // enemy installations, 06e
   walkerBlast(x, y, r, dmg);
   roverBlast(x, y, r, dmg);
   empBlast(x, y, r, dmg); // walls and emplacements (05c)

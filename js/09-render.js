@@ -18,7 +18,7 @@ function resize() {
   hurtVig = ctx.createRadialGradient(VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5 * 0.55, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5);
   hurtVig.addColorStop(0, 'rgba(200,0,0,0)'); hurtVig.addColorStop(1, 'rgba(200,0,0,1)');
   statVig = {}; // status edge washes: burning, gas, bile, stim
-  for (const [k, c] of [['fire', '255,110,20'], ['gas', '130,210,60'], ['bile', '235,165,20'], ['stim', '90,240,120']]) {
+  for (const [k, c] of [['fire', '255,110,20'], ['gas', '130,210,60'], ['bile', '235,165,20'], ['stim', '90,240,120'], ['acid', '170,230,40'], ['cold', '150,215,255']]) {
     const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5 * 0.5, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.5);
     g.addColorStop(0, 'rgba(' + c + ',0)'); g.addColorStop(1, 'rgba(' + c + ',1)'); statVig[k] = g;
   }
@@ -96,11 +96,13 @@ function drawMinimap() {
   mctx.strokeStyle = 'rgba(255,255,255,.22)'; mctx.lineWidth = 1;
   mctx.strokeRect((G.cam.x - VW / 2 / SCALE) * k, (G.cam.y - VH / 2 / SCALE) * k, VW / SCALE * k, VH / SCALE * k);
   for (const a of G.aliens) {
+    if (a.colo) continue; // colossi have their own marker (coloPoints)
     if (!(G.intel || G.radarT > 0 || a.aggro || d2(a.x, a.y, p.x, p.y) < 700 * 700)) continue;
     const big = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer' || a.d.hvy;
     mctx.fillStyle = a.aggro ? 'rgba(255,70,50,.95)' : 'rgba(255,150,120,.55)';
     const r = big ? 2 : 1.2; mctx.fillRect(a.x * k - r, a.y * k - r, r * 2, r * 2);
   }
+  if (typeof terrMini === 'function') terrMini(mctx, k); // Sample Sense booster, fire whirls (06e)
   for (const c of w.caches) if (!c.open && d2(c.x, c.y, p.x, p.y) < 900 * 900) { mctx.fillStyle = 'rgba(224,200,74,.75)'; mctx.fillRect(c.x * k - 1.5, c.y * k - 1.5, 3, 3); }
   mctx.font = '700 8px "Barlow Condensed", sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
   for (const n of w.nests) {
@@ -195,6 +197,7 @@ function draw(dt) {
   // nests
   for (const n of w.nests) if (vis(n.x, n.y, 200)) drawNest(n);
   drawAreaUnder(vis);
+  if (typeof drawTerrainUnder === 'function') drawTerrainUnder(vis); // ripples, geyser vents and mist (06e)
   drawBile(vis);
   drawBreaches(vis);
   drawMachWorld(vis); // Tithe drop zones and rocket target rings
@@ -208,7 +211,7 @@ function draw(dt) {
   // pods
   for (const pod of G.pods) {
     if (!vis(pod.x, pod.y, 40) && pod.landed) continue;
-    if (!pod.landed) { podDanger(pod.x, pod.y, 1); drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' || EMP_DEF[pod.kind] ? '120,255,110' : '90,190,255'); continue; }
+    if (!pod.landed) { podDanger(pod.x, pod.y, 1); drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' || EMP_DEF[pod.kind] || TOWER_DEF[pod.kind] ? '120,255,110' : '90,190,255'); continue; }
     if (pod.kind === 'weapon') {
       if (!paintPickup(pod)) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 4, 32, 14);
@@ -238,10 +241,12 @@ function draw(dt) {
   }
   // sentries
   for (const t of G.turrets) if (vis(t.x, t.y, 30)) drawTurret(t);
+  drawColoGround(vis); // 04i: worm mounds, holes and shadows, the factory's shadow
   drawWalkers(vis); // parked walkers (the piloted one draws in drawPlayer)
   drawRovers(vis); // parked rovers (05c-rover)
   drawW2Ground(vis); // spent Gavel tubes
   drawEmplace(vis, false); // walls and unmanned guns (05c)
+  drawArsGround(vis); // Stormrod pylons (05d)
   // beacons
   for (const b of G.beacons) drawBeacon(b);
   for (const z of G.zones) drawFootprint(z.c, z.x, z.y, z.ang, Math.min(1, z.life / z.max * 2));
@@ -268,6 +273,7 @@ function draw(dt) {
   // aliens
   for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else drawAlien(a); } // Descants: shadow now, body after the soldier
   drawAreaOver(vis);
+  if (typeof drawHazardOver === 'function') drawHazardOver(vis); // fire whirls, geyser bursts (06e)
   drawLobs(vis);
   drawSmokes(vis);
   // player
@@ -280,6 +286,8 @@ function draw(dt) {
   drawW2Fx(); // charge ring, charge bolts, heat beam
   drawMachAir(vis); // Tithe aim lasers, rockets, dropships
   drawCodaAir(vis); // Requiem beams
+  drawArsAir(vis); // Kestrel exhaust, Orbital Lance (05d)
+  drawOutAir(vis); // 06e: mortar shells, flak
 
   // arc thrower bolts: jagged, flickering lines
   if (G.arcs.length) {
@@ -366,6 +374,7 @@ function draw(dt) {
   if (!hi) drawBooms(vis);
   // rocks (entities can't overlap them)
   for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) drawRock(r);
+  drawColoAir(vis); // 04i: the surfaced worm, the walking factory, the conductor (tall: over the rocks)
   // jets
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
@@ -391,6 +400,7 @@ function draw(dt) {
     if (FX.weather) drawAtmosphere(sx, sy, dt);
   }
   drawEnvOverlay(dt, hi); // night (low gfx), fog, snow, storms, flares (08b-daynight)
+  if (typeof drawHazardScreen === 'function') drawHazardScreen(dt, hi); // acid rain streaks and warning banner (06e)
   if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.9, G.flash) * SAVE.acc.flash + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
 
   // screen space overlays
@@ -408,7 +418,7 @@ function draw(dt) {
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
   if (G.state === 'play') {
     if (p.dead) COMBAT.recap(p);
-    else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawMarkers(); drawCrosshair(); }
+    else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); drawMarkers(); drawCrosshair(); }
     if (keys.Tab) drawTacticalMap();
   }
 }
@@ -460,10 +470,11 @@ function drawFootprint(c, x, y, ang, alpha, dashed) {
   const podClose = c.kind === 'pod' && podDanger(x, y, alpha);
   const sh = strikeShape(c); if (!sh) return podClose;
   const p = G.player, hostile = c.cat === 'strike' || c.kind === 'mines' || c.kind === 'nuke' || c.cat === 'bonus';
-  const danger = hostile && c.kind !== 'stun' && !p.dead && inShape(sh, x, y, ang, p.x, p.y, p.r);
+  const danger = hostile && c.kind !== 'stun' && !c.safe && !p.dead && inShape(sh, x, y, ang, p.x, p.y, p.r);
   const rgb = danger ? '255,60,40' : catRgb(c), pulse = 0.75 + 0.25 * Math.sin(G.t * (danger ? 14 : 8));
   ctx.save(); ctx.translate(x, y);
-  if (!sh.r) ctx.rotate(ang + Math.PI / 2);
+  if (sh.along) { ctx.rotate(ang); ctx.translate(sh.fwd, 0); } // a lane along the throw (05d Creeping Barrage)
+  else if (!sh.r) ctx.rotate(ang + Math.PI / 2);
   ctx.beginPath();
   if (sh.r) ctx.arc(0, 0, sh.r, 0, TAU); else ctx.rect(-sh.len / 2, -sh.half, sh.len, sh.half * 2);
   ctx.fillStyle = 'rgba(' + rgb + ',' + (danger ? 0.14 : 0.09) * alpha + ')'; ctx.fill();
@@ -579,7 +590,7 @@ function drawPlayer(p) {
     ctx.restore(); }
   if (PS) paintSoldierBody(p, PS, w, ra, jh); else {
   // backpack with a swaying antenna whip (a bigger, coloured one when a stratagem backpack is equipped)
-  if (p.pack) { const pc = { jump: '#5a6470', dog: '#3a5a7a', supplypack: '#4c6a4e', shieldpack: '#2e5f86' }[p.pack.id]; ctx.fillStyle = pc; ctx.beginPath(); ctx.rect(-17, -9, 12, 18); ctx.fill(); soldierLit(-11, 0, 6, 9, lx, ly, 0.35); ctx.strokeStyle = 'rgba(196,218,236,.28)'; ctx.lineWidth = 1; ctx.strokeRect(-17, -9, 12, 18);
+  if (p.pack) { const pc = { jump: '#5a6470', dog: '#3a5a7a', supplypack: '#4c6a4e', shieldpack: '#2e5f86', pavise: '#5c6670' }[p.pack.id]; ctx.fillStyle = pc; ctx.beginPath(); ctx.rect(-17, -9, 12, 18); ctx.fill(); soldierLit(-11, 0, 6, 9, lx, ly, 0.35); ctx.strokeStyle = 'rgba(196,218,236,.28)'; ctx.lineWidth = 1; ctx.strokeRect(-17, -9, 12, 18);
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-16, -3.5, 10, 1); ctx.fillRect(-16, 2.5, 10, 1);
     if (p.pack.id === 'jump') { ctx.fillStyle = '#2a2d33'; ctx.fillRect(-20, -9, 4, 6); ctx.fillRect(-20, 3, 4, 6); ctx.fillStyle = '#6a3a1c'; ctx.fillRect(-21, -8, 1.5, 4); ctx.fillRect(-21, 4, 1.5, 4);
       if (jh > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; for (const yy of [-6, 6]) { const fl2 = 10 + Math.random() * 7; const g2 = ctx.createLinearGradient(-20, 0, -20 - fl2, 0); g2.addColorStop(0, 'rgba(255,230,160,.95)'); g2.addColorStop(0.4, 'rgba(255,150,60,.7)'); g2.addColorStop(1, 'rgba(255,90,30,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(-20, yy - 2.5); ctx.lineTo(-20 - fl2, yy); ctx.lineTo(-20, yy + 2.5); ctx.closePath(); ctx.fill(); } ctx.globalCompositeOperation = go; } }
@@ -616,6 +627,7 @@ function drawPlayer(p) {
   if (w.id === 'rail') { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(12, 4, 22, 1.6); }
   if (w.id === 'flame') { ctx.fillStyle = '#b4502a'; ctx.beginPath(); ctx.arc(-12, 0, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(28, 5, 2 + Math.random(), 0, TAU); ctx.fill(); }
   if (w.def.w2) drawW2Gun(p, w, bx, long, gh);
+  if (w.def.lock) drawLockGun(p, w, bx, long, gh); // Kestrel (05d)
   if (rk > 0.2 && !w.def.flame && !w.def.arc && w.id !== 'rocket') { // muzzle flash: a hot core and three uneven tongues
     const mx = bx + long + 1, my = 2.5 + gh / 2, fk = rk * (w.def.mag <= 1 || w.id === 'shotgun' || w.id === 'rail' || w.id === 'dmr' ? 1.5 : 1), go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
     const f1 = (7 + Math.random() * 6) * fk, f2 = (3 + Math.random() * 2.5) * fk;
@@ -635,6 +647,7 @@ function drawPlayer(p) {
   ctx.fillStyle = '#2a2d30'; ctx.beginPath(); ctx.arc(16, 4.5, 2.2, 0, TAU); ctx.arc(11.5, 6.5, 2, 0, TAU); ctx.fill();
   }
   ctx.restore(); // end recoil / reload pose
+  drawPavise(p); // the pavise plate on the off-hand side (05d)
   // torso: shaded bone armour, black webbing with pouches, yellow-trimmed pauldrons (sways with the stride)
   ctx.rotate(Math.sin(p.walk * 6) * 0.05 * wk);
   const AR = armour(), awt = AR.wt, trx = awt === 'light' ? 9 : awt === 'heavy' ? 11 : 10, try_ = awt === 'light' ? 11.5 : awt === 'heavy' ? 13.5 : 12.5; // armour set: slimmer or bulkier torso
@@ -804,7 +817,7 @@ function drawTacticalMap() {
   const gx = String.fromCharCode(65 + clamp(Math.floor(p.x / step), 0, 25)), gy = clamp(Math.floor(p.y / step), 0, 98) + 1;
   ctx.textAlign = 'left'; ctx.font = '700 18px "Barlow Condensed", sans-serif'; label('TACTICAL MAP · ' + w.name.toUpperCase(), ox, oy - 22, '#e8ecf1');
   ctx.textAlign = 'right'; ctx.font = '600 14px "Barlow Condensed", sans-serif';
-  const left = Math.max(0, MISSION_LIMIT - (G.clock || 0));
+  const left = Math.max(0, missionLimit() - (G.clock || 0));
   label('GRID ' + gx + gy + '  ·  ' + (G.phase === 'obj' ? mainShort() + '  ·  NESTS ' + (w.nests.length - nestsLeft()) + '/' + w.nests.length : 'EXTRACT') + '  ·  ' + (G.departed ? 'DESTROYER GONE' : 'DESTROYER ' + fmtTime(Math.ceil(left))), ox + S, oy - 22, '#c8d0da');
   // legend
   const items = [[w.sabotage ? '#5affc8' : '#4fc3ff', 'sq', w.sabotage ? 'Fuse' : 'Objective'], ['#ff9a3a', 'dia', nestWord(w, 1)], ['#ffd23c', 'ring', 'Extraction'], ['#e0c84a', 'sq', 'Supply cache'], ['#7dff6a', 'sq', 'Sentry'], ['#ff4632', 'dot', 'Pursuer']];
@@ -829,6 +842,8 @@ function drawTelegraphs() {
   drawFlyerMarks();
   missionMarks();
   m2Marks(); // 06c: Sunder Charge blast zone and countdown
+  coloMarks(); // 04i: worm lanes, drop rings, the boss health bar
+  qmMarks(); // 06e: Eradication kill bar
   for (const a of G.aliens) {
     if (a.hp <= 0 || a.state !== 1) continue;
     let len, w, ang;
@@ -902,7 +917,7 @@ function drawMarkers() {
   for (const pod of G.pods) if (pod.recovery) pts.push([pod.x, pod.y, '#8fdcff', 'GEAR']);
   const p = G.player;
   // keep markers inside a frame that leaves room for the compass on top and the weapon panel at the bottom
-  const mL = 40, mR = 40, mT = 74, mB = 46;
+  const mL = 40, mR = 40, mT = coloEngaged() ? 116 : 74, mB = 46; // 04i: clear the boss bar
   ctx.font = '600 9.5px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
   for (const q of pts) q.push(Math.hypot(q[0] - p.x, q[1] - p.y)); // nearest first, so it keeps its label when two crowd together
   pts.sort((a, b) => a[4] - b[4]);

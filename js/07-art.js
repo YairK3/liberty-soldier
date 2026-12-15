@@ -548,6 +548,7 @@ function bakeGroundTile(w, tx, ty) {
     g.restore();
     smoothBlob(g, p.x, p.y, p.r, p.edge); g.strokeStyle = 'rgba(' + pc[3] + ',.55)'; g.lineWidth = 1.2; g.stroke();
   }
+  if (w.terr) bakeTerrain(g, w, near); // mud, shallow water, deep snow, cryo vents (06e)
   // pebbles: cast shadow, body, lit cap
   if (!w.scatter) w.scatter = scatterTiles(w);
   const scatter = w.scatter.get(tx * 100003 + ty) || emptyScatter;
@@ -1293,6 +1294,7 @@ function bugJolt(a, R) {
   return J;
 }
 function drawAlien(a) {
+  if (a.colo) return; // colossus parts are drawn by drawColoAir (04i-colossi)
   if (a.d && a.d.mach) { drawMachine(a); return; }
   if (a.d && a.d.coda) { drawCoda(a); return; }
   if (a.type === 'flyer') { drawFlyerShadow(a); drawFlyer(a); return; }
