@@ -304,6 +304,22 @@ const TERM = (() => {
       else if (a.startsWith('key:')) key(a.slice(4));
     }
   }
+  /* gamepad (menuPad in 12-controls): LB/RB tabs, LT/RT categories, X terminals, Y compare, B back, d-pad moves */
+  function pad(key) {
+    if (!opened) return false;
+    const a = document.activeElement;
+    if (/^Arrow/.test(key) && a && (a.type === 'range' || a.tagName === 'SELECT')) return false; // menuPad steps sliders and lists
+    const d = def(), code = { LB: 'KeyQ', RB: 'KeyE', LT: 'KeyZ', RT: 'KeyC', X: 'KeyT', Y: 'Tab' }[key];
+    if (code && d.onKey) { const e = new KeyboardEvent('keydown', { code }); if (d.onKey(e, st.tab, curCat())) return true; }
+    switch (key) {
+      case 'LB': tab(-1); return true; case 'RB': tab(1); return true;
+      case 'LT': cat(-1); return true; case 'RT': cat(1); return true;
+      case 'X': term(1); return true; case 'Y': setCompare(); return true;
+      case 'ArrowUp': return navMove(0, -1); case 'ArrowDown': return navMove(0, 1);
+      case 'ArrowLeft': return navMove(-1, 0); case 'ArrowRight': return navMove(1, 0);
+    }
+    return false;
+  }
   /* send a key to the screen as if pressed (footer hints, clickable keycaps) */
   function key(code) {
     const e = new KeyboardEvent('keydown', { code, key: code.replace(/^Key/, '').toLowerCase(), bubbles: true });
@@ -349,7 +365,7 @@ const TERM = (() => {
     legacyBind(need, true);
   }
 
-  return { add, go, open, close, render, chrome, back, tab, cat, term, setCompare, key, navMove, focusItem, legacyId, ALIAS, defs, st, HOME,
+  return { add, go, open, close, render, chrome, back, tab, cat, term, setCompare, key, pad, navMove, focusItem, legacyId, ALIAS, defs, st, HOME,
     get id() { return st.id; }, get tabId() { return st.tab; }, get catId() { return curCat(); }, get compare() { return st.compare; },
     kc, glyph, emblem, div, ticks, stat, kv, traits, titleBlock, cost, afford, spend, ribbon, owned, btn, catBar, catTabs, stage, code, flash, shake, toast, esc, pad3, CHECK, LOCK };
 })();
