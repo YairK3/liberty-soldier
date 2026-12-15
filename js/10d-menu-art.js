@@ -925,14 +925,11 @@
     sentry: 'turret', mortar: 'turret', rsentry: 'turret', hmgnest: 'turret', atnest: 'turret', stormrod: 'turret', mines: 'turret', shield: 'turret', barrier: 'turret',
     flare: 'flare', extract: 'extract', reinforce: 'reinforce',
   };
+  /* Each scene owns its timing and palette: SC.<key>.meta(id, fam) returns { pal, P, hero } and sits next to the scene's code. */
   function sceneFor(spec) {
-    if (spec.kind === 'module') return { key: 'holo', pal: 'holo', P: 6, hero: 0.35 };
-    if (spec.kind === 'weapon') return { key: 'studio', pal: 'holo', P: 7, hero: 0.3 };
-    const key = SCENE_OF[spec.id] || 'pod', fam = stratagemFamily(spec.id).key;
-    const pal = key === 'flare' ? 'night' : key === 'turret' ? 'teal' : key === 'jet' || key === 'orbital' ? 'dusk' : key === 'extract' || key === 'reinforce' ? 'amber' : fam === 'supply' || fam === 'bonus' ? 'amber' : 'cold';
-    const P = { jet: 4.2, orbital: spec.id === 'nuke' ? 6 : spec.id === 'laser' || spec.id === 'creep' || spec.id === 'barrage' ? 5.5 : 4.4, turret: 4.8, pod: 5.2, flare: 7, extract: 7, reinforce: 5 }[key];
-    const hero = { jet: 0.55, orbital: spec.id === 'laser' ? 0.55 : spec.id === 'nuke' ? 0.3 : spec.id === 'barrage' || spec.id === 'creep' ? 0.6 : 0.5, turret: 0.55, pod: 0.8, flare: 0.45, extract: 0.75, reinforce: 0.72 }[key];
-    return { key, pal, P, hero, rgb: CAT_RGB[fam] || CAT_RGB.none };
+    const key = spec.kind === 'module' ? 'holo' : spec.kind === 'weapon' ? 'studio' : SCENE_OF[spec.id] || 'pod';
+    const fam = spec.kind === 'stratagem' ? stratagemFamily(spec.id).key : 'none', fn = SC[key] || SC.loading;
+    return Object.assign({ key, pal: 'cold', P: 5, hero: 0.5, rgb: CAT_RGB[fam] || CAT_RGB.none }, fn.meta ? fn.meta(spec.id, fam) : {});
   }
 
   /* images (SVG art drawn into the scenes), cached per id and tint */
@@ -979,6 +976,7 @@
     }
     if (u < 0.62) { jetSide(g, x, y, 1.15); if (id === 'napalm2') jetSide(g, x - 70, y - 24, 0.9); }
   };
+  SC.jet.meta = () => ({ pal: 'dusk', P: 4.2, hero: 0.55 });
   SC.orbital = (g, h, t, u) => {
     const w = h.w, id = h.spec.id, P = h.sc.P, cx = w * 0.56, rgb = h.sc.rgb;
     if (u < 0.3 && id !== 'salvo') { const k = 0.5 + 0.5 * Math.sin(t * 20); beam(g, cx - 40, 0, GY, 2.5, '255,70,50', 0.25 + 0.35 * k); radial(g, cx - 40, GY, 5, [[0, 'rgba(255,90,60,.9)'], [1, 'rgba(255,90,60,0)']]); }
@@ -1034,6 +1032,8 @@
     }
     if (id !== 'nuke' && id !== 'lance' && id !== 'stun' && id !== 'gas') for (let i = 0; i < 3; i++) { const bx = (w * 0.9 - ((t * 22 + i * 70) % (w * 0.5))); bug(g, bx, GY + 1, 0.75, t * 9 + i, -1); }
   };
+  SC.orbital.meta = id => ({ pal: 'dusk', P: id === 'nuke' ? 6 : id === 'laser' || id === 'creep' || id === 'barrage' ? 5.5 : 4.4,
+    hero: id === 'laser' ? 0.55 : id === 'nuke' ? 0.3 : id === 'barrage' || id === 'creep' ? 0.6 : 0.5 });
   SC.turret = (g, h, t, u) => {
     const w = h.w, id = h.spec.id, P = h.sc.P, tx = w * 0.24, rgb = h.sc.rgb;
     if (id === 'shield') {
@@ -1085,6 +1085,7 @@
     }
     if (id === 'stormrod') turret(g, id, tx, GY, 0, 0.5 + 0.5 * Math.sin(t * 20));
   };
+  SC.turret.meta = () => ({ pal: 'teal', P: 4.8, hero: 0.55 });
   SC.pod = (g, h, t, u) => {
     const w = h.w, P = h.sc.P, rgb = h.sc.rgb, px = w * 0.5, land = 0.36;
     const beaconOn = u < land + 0.02;
@@ -1111,6 +1112,7 @@
       }
     }
   };
+  SC.pod.meta = (id, fam) => ({ pal: fam === 'supply' || fam === 'bonus' ? 'amber' : 'cold', P: 5.2, hero: 0.8 });
   SC.flare = (g, h, t, u) => {
     const w = h.w, P = h.sc.P, fx = w * 0.5 + Math.sin(t * 0.7) * 30;
     const up = cl(u / 0.12), pop = u > 0.12, fy = pop ? 40 + (u - 0.12) * 120 : GY - up * (GY - 40);
@@ -1128,6 +1130,7 @@
     }
     soldier(g, w * 0.5 - 70, GY, 1.1, -0.6, 'rgba(255,220,160,.6)');
   };
+  SC.flare.meta = () => ({ pal: 'night', P: 7, hero: 0.45 });
   SC.extract = (g, h, t, u) => {
     const w = h.w, px = w * 0.55, dn = sm(u / 0.6), y = 20 + dn * (GY - 40), hov = u > 0.6 ? Math.sin(t * 2) * 2 : 0;
     g.fillStyle = '#1a1f26'; g.fillRect(px - 60, GY - 3, 120, 5); for (let i = 0; i < 6; i++) { if (Math.sin(t * 6 - i) > 0) { g.save(); g.globalCompositeOperation = 'lighter'; radial(g, px - 55 + i * 22, GY - 2, 4, [[0, 'rgba(255,210,80,1)'], [1, 'rgba(255,180,40,0)']]); g.restore(); } }
@@ -1142,6 +1145,7 @@
     g.restore();
     soldier(g, px - 120, GY, 1.1, -0.2);
   };
+  SC.extract.meta = () => ({ pal: 'amber', P: 7, hero: 0.75 });
   SC.reinforce = (g, h, t, u) => {
     const w = h.w, P = h.sc.P, px = w * 0.5, land = 0.4;
     if (u < land + 0.05) beam(g, px, 0, GY, 5, '90,190,255', 0.6 + 0.2 * Math.sin(t * 10));
@@ -1150,6 +1154,7 @@
     const age = (u - land) * P;
     if (age > 0) { blast(g, px, GY, age, 12, 5, true); const up = sm((age - 0.6) / 0.6); pod(g, px - 22, GY - 18, 0.25, 1.2, '90,190,255'); if (up > 0) soldier(g, px + 4, GY, 1.2 * (0.6 + 0.4 * up), -0.15 * up, 'rgba(255,210,150,.7)'); }
   };
+  SC.reinforce.meta = () => ({ pal: 'amber', P: 5, hero: 0.72 });
   SC.holo = (g, h, t, u) => {
     const w = h.w, cx = w * 0.5, cy = 100, art = holoArt(h);
     g.save(); g.globalCompositeOperation = 'lighter';
@@ -1169,6 +1174,7 @@
     for (let i = 0; i < 5; i++) { const bw2 = 20 + 26 * (0.5 + 0.5 * Math.sin(t * (1 + i * 0.3) + i)); g.fillRect(24, 40 + i * 14, bw2, 3); g.fillRect(w - 24 - bw2, 40 + i * 14, bw2, 3); }
     g.fillText('SDV UNBROKEN OATH', 24, 30); g.textAlign = 'right'; g.fillText(('0000' + ((t * 137) | 0) % 10000).slice(-4) + ' // ' + String(h.spec.id).toUpperCase(), w - 24, 30); g.restore();
   };
+  SC.holo.meta = () => ({ pal: 'holo', P: 6, hero: 0.35 });
   SC.studio = (g, h, t, u) => {
     const w = h.w, cx = w * 0.5, art = holoArt(h);
     g.save(); g.globalCompositeOperation = 'lighter';
@@ -1179,6 +1185,7 @@
     g.restore();
     if (art) { const aw = Math.min(w * 0.82, 380), ah = aw * 230 / 420, y = 104 - ah / 2 + Math.sin(t * 1.2) * 2.5; g.drawImage(art, cx - aw / 2, y, aw, ah); }
   };
+  SC.studio.meta = () => ({ pal: 'holo', P: 7, hero: 0.3 });
   SC.loading = (g, h, t) => { g.fillStyle = 'rgba(120,200,255,.4)'; g.fillRect(h.w / 2 - 30 + Math.sin(t * 3) * 25, 118, 12, 3); };
 
   /* ---------- embers that drift through every scene ---------- */
