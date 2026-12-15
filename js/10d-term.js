@@ -20,7 +20,7 @@
      bind(body, tab, cat): wire the rendered body,
      leave(): stop canvases or timers when the screen is left,
      onKey(e, tab, cat): return true when the screen handled the key,
-     compare(tab): true when Tab compare applies (the frame then toggles #term.t-compare and re-renders),
+     compare(tab): true when Tab compare applies (the frame then toggles #shipTerm.t-compare and re-renders),
      hints(tab, cat): extra footer hints on the right, [['R', 'CYCLE CONFIG'], …] (a click sends that key to onKey),
      select(tab): footer label for Enter (default 'SELECT'),
      back(tab): return true when Esc closed something inside the screen,
@@ -127,7 +127,7 @@ const TERM = (() => {
   /* ---------- frame ---------- */
   const RAIL_GLYPH = '<path d="M3 4h18v3H3zm0 6.5h18v3H3zM3 17h18v3H3z"/>';
   function shell() {
-    return '<div id="term" role="application" aria-label="Ship terminal">' +
+    return '<div id="shipTerm" role="application" aria-label="Ship terminal">' +
       '<header class="t-head"><div class="t-id"><div class="t-title"><span class="t-emb">' + emblem() + '</span><h1 id="tTitle"></h1><span class="t-sub" id="tSub"></span></div><nav class="t-tabs" id="tTabs" aria-label="Tabs"></nav></div><div class="t-tele" id="tTele"></div></header>' +
       '<nav class="t-rail" id="tRail" aria-label="Terminals"></nav>' +
       '<main class="t-body" id="tBody"></main>' +
@@ -169,7 +169,7 @@ const TERM = (() => {
   }
   /* (re)draws the active terminal: title, tabs, rail, footer and the body */
   function render(keepScroll) {
-    const d = def(); if (!d || !$('term')) return;
+    const d = def(); if (!d || !$('shipTerm')) return;
     const body = $('tBody'), sc = keepScroll ? [...body.querySelectorAll('.t-scroll, .t-legacy')].map(e => e.scrollTop) : null;
     parkLegacy();
     if (st.rendered && st.rendered.leave) try { st.rendered.leave(); } catch (e) { console.error(e); }
@@ -178,8 +178,8 @@ const TERM = (() => {
     $('tTabs').innerHTML = tabsHtml();
     $('tRail').innerHTML = railHtml();
     $('tFoot').innerHTML = footHtml();
-    $('term').classList.toggle('t-compare', !!(st.compare && d.compare && d.compare(st.tab)));
-    $('term').dataset.term = st.id; $('term').dataset.tab = st.tab;
+    $('shipTerm').classList.toggle('t-compare', !!(st.compare && d.compare && d.compare(st.tab)));
+    $('shipTerm').dataset.term = st.id; $('shipTerm').dataset.tab = st.tab;
     const cat = curCat();
     body.innerHTML = d.render ? d.render(st.tab, cat) : '';
     body.classList.remove('swap'); if (!keepScroll) { void body.offsetWidth; body.classList.add('swap'); }
@@ -222,7 +222,7 @@ const TERM = (() => {
   function setCompare(on) {
     const d = def(); if (!(d.compare && d.compare(st.tab))) return false;
     st.compare = on == null ? !st.compare : on; AU.init(); AU.play('beep', 3);
-    if (d.onCompare) { d.onCompare(st.compare); $('term').classList.toggle('t-compare', st.compare); $('tFoot').innerHTML = footHtml(); }
+    if (d.onCompare) { d.onCompare(st.compare); $('shipTerm').classList.toggle('t-compare', st.compare); $('tFoot').innerHTML = footHtml(); }
     else render(true);
     return true;
   }
@@ -256,8 +256,8 @@ const TERM = (() => {
   function focusItem(e) { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   const typing = t => t && (t.isContentEditable || (t.tagName === 'INPUT' && !/^(checkbox|radio|button|range)$/.test(t.type)) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
   function onKey(e) {
-    if (!opened || G.state !== 'menu' || !$('term') || document.querySelector('dialog[open]') || typing(e.target)) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!opened || G.state !== 'menu' || !$('shipTerm') || document.querySelector('dialog[open]') || typing(e.target)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return; // a focused widget (war map, slider) used the key
     const d = def(); if (!d) return;
     if (d.onKey && d.onKey(e, st.tab, curCat())) { e.preventDefault(); return; }
     const k = e.code, inRange = e.target && e.target.type === 'range';
@@ -288,7 +288,7 @@ const TERM = (() => {
   addEventListener('keydown', onKey);
   /* clicks on the frame: tabs, terminals, categories, keycaps and footer hints */
   function onClick(e) {
-    const t = e.target.closest('[data-ttab],[data-term],[data-tcat],[data-key],[data-act]'); if (!t || !t.closest('#term')) return;
+    const t = e.target.closest('[data-ttab],[data-term],[data-tcat],[data-key],[data-act]'); if (!t || !t.closest('#shipTerm')) return;
     if (t.dataset.ttab) go(st.id, t.dataset.ttab);
     else if (t.dataset.term) go(t.dataset.term);
     else if (t.dataset.tcat) { if (t.dataset.tcat !== curCat()) { st.cats[catKey()] = t.dataset.tcat; AU.init(); AU.play('beep', 2); if (def().onCat) def().onCat(t.dataset.tcat); else render(true); } }
@@ -320,11 +320,11 @@ const TERM = (() => {
   function open(partial) {
     G.state = 'menu';
     if (typeof warValidate === 'function' && warValidate()) startMission(SAVE.level);
-    if (partial && opened && $('term')) { legacyPatch(); chrome(); render(true); return; }
+    if (partial && opened && $('shipTerm')) { legacyPatch(); chrome(); render(true); return; }
     MTIP.hide();
     const s = $('screen'); s.className = 'term-bg'; s.innerHTML = shell(); s.scrollTop = 0;
     opened = true;
-    $('term').addEventListener('click', onClick);
+    $('shipTerm').addEventListener('click', onClick);
     buildLegacy();
     chrome();
     if (!st.id) { const a = ALIAS[G.briefTab || 'mission']; if (a) { st.id = a[0]; st.tab = a[1]; } }
@@ -343,7 +343,7 @@ const TERM = (() => {
     const parts = legacyBriefParts(isRookie()), tmp = document.createElement('div');
     for (const k of ['planet', 'mission', 'war']) {
       if (!need.has(k)) continue;
-      tmp.innerHTML = parts[k]; const src = tmp.firstElementChild, dst = document.querySelector('#term [data-lg="' + k + '"], #termLegacy [data-lg="' + k + '"]');
+      tmp.innerHTML = parts[k]; const src = tmp.firstElementChild, dst = document.querySelector('#shipTerm [data-lg="' + k + '"], #termLegacy [data-lg="' + k + '"]');
       if (src && dst) morphNode(dst, src);
     }
     legacyBind(need, true);
