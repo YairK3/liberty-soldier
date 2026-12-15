@@ -176,7 +176,8 @@ function watchGraphicsPad() {
     const held = n => pad.buttons[n]?.pressed;
     const key = held(9) ? 'Start' : held(1) ? 'Escape' : held(0) ? 'Enter'
       : held(12) || pad.axes[1] < -0.6 ? 'ArrowUp' : held(13) || pad.axes[1] > 0.6 ? 'ArrowDown'
-      : held(14) || pad.axes[0] < -0.6 ? 'ArrowLeft' : held(15) || pad.axes[0] > 0.6 ? 'ArrowRight' : '';
+      : held(14) || pad.axes[0] < -0.6 ? 'ArrowLeft' : held(15) || pad.axes[0] > 0.6 ? 'ArrowRight'
+      : held(4) ? 'LB' : held(5) ? 'RB' : held(6) ? 'LT' : held(7) ? 'RT' : held(3) ? 'Y' : held(2) ? 'X' : ''; // bumpers, triggers, Y and X drive the ship terminal (TERM.pad)
     const changed = previous !== key;
     previous = key;
     if (controlPad(pad, held)) return;

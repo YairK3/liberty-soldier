@@ -288,10 +288,11 @@ function controlPad(pad, held) {
 }
 function menuPad(key) {
   const modal = document.querySelector('dialog[open]');
+  if (!modal && G.state === 'menu' && typeof TERM !== 'undefined' && $('shipTerm') && TERM.pad(key)) return; // tabs, categories, terminals, compare, back, grid moves
   if (key === 'Escape' || key === 'Start') {
     if (modal) { if (modal.id === 'controlDesk' && (BIND.waiting || BIND.swap)) modal.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'})); else modal.close(); }
     else if (G.state === 'pause') resumeGame();
-    else if (G.state === 'menu' && document.querySelector('.br-tabs')) setBriefTab('mission');
+    else if (G.state === 'menu' && $('shipTerm')) TERM.back();
     return;
   }
   const scope = modal || $('screen');
