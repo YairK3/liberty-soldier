@@ -384,6 +384,7 @@ function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); retu
 function showScreen(html, cls, bg) { MTIP.hide(); const s = $('screen'); s.innerHTML = '<div class="panel ' + (cls || '') + '">' + html + '</div>'; s.className = bg || ''; s.scrollTop = 0; MTIP.prepare(); }
 function hideScreen() {
   MTIP.hide();
+  if (typeof TERM !== 'undefined') TERM.close();
   const screen = $('screen');
   screen.classList.add('hidden');
   // Each screen is rebuilt on entry. Disconnect canvases so their animation loops stop on deployment.
@@ -430,13 +431,14 @@ function briefCdMul() {
   return diff.cd / (G.diff?.cd || 1);
 }
 function bindLoadout() {
-  const box = $('loadout');
+  if (typeof TERM !== 'undefined') TERM.chrome(); // the terminal header shows the sample bank
+  const box = $('loadout'); if (!box) return;
   box.innerHTML = loadoutHtml();
   // the tooltip lives on <body>: .panel.brief has a backdrop-filter, which would make it the containing block and clip the box at the panel edge
   if (!$('lo-tip')) { const t = document.createElement('div'); t.id = 'lo-tip'; t.className = 'hidden'; document.body.appendChild(t); }
   $('lo-tip').classList.add('hidden');
   const tray = $('loTray'); if (tray) tray.innerHTML = loadoutTrayHtml();
-  $('playBtn').disabled = SAVE.loadout.length === 0;
+  if ($('playBtn')) $('playBtn').disabled = SAVE.loadout.length === 0;
   { const bs = $('bfSlots'); // the deploy bar mirrors your picks; the sample count lives only in the header
     if (bs) bs.innerHTML = SAVE.loadout.map(id => { const c = CALLIN_BY_ID[id]; return c ? iconBox(c.icon, c.cat) : ''; }).join('') || '<small>Pick a stratagem</small>';
     const bk = $('bankSamples'); if (bk) bk.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r;
@@ -544,17 +546,7 @@ const PURPOSE = {
 };
 const BRIEF_TABS = [['mission', 'Mission'], ['war', 'War map'], ['loadout', 'Loadout'], ['ship', 'Ship'], ['controls', 'Controls'], ['settings', 'Settings']];
 const missionLevel = () => (G.daily ? dailyLevel(dayKey()) : SAVE.level); // the mission that Deploy starts
-function setBriefTab(id) {
-  G.briefTab = id;
-  MTIP.hide();
-  MTIP.prepare();
-  $('purpose').textContent = PURPOSE[id];
-  GUIDE.step(id);
-  for (const b of document.querySelectorAll('.br-tabs button')) b.classList.toggle('on', b.dataset.tab === id);
-  for (const t of document.querySelectorAll('.br-tab')) t.classList.toggle('hidden', t.dataset.tab !== id);
-  if (id === 'loadout') lockPrimPrev();
-  else WP_DEMO++; // cancel the preview while another tab is open
-}
+/* setBriefTab(id) lives in 10d-term.js: old briefing tab ids open the matching terminal */
 /* the weapon preview keeps one height for every primary, so hovering a longer one doesn't push the panel */
 function lockPrimPrev() {
   const box = $('primPrev'); if (!box || !box.offsetParent) return;
@@ -585,99 +577,76 @@ function morphNode(a, b) {
   }
   while (a.childNodes.length > bc.length) a.removeChild(a.lastChild);
 }
-function briefPatch(html) {
-  const live = document.querySelector('#screen .panel.brief .war'); if (!live || !$('planet') || !$('screen').firstChild) return false;
-  const tmp = document.createElement('div'); tmp.innerHTML = html;
-  const nl = tmp.querySelector('.war-l'), pairs = [['.war-l', nl], ['.br-tab[data-tab="mission"]', tmp.querySelector('.br-tab[data-tab="mission"]')], ['.br-tab[data-tab="war"]', tmp.querySelector('.br-tab[data-tab="war"]')]];
-  MTIP.hide(); const sy = $('screen').scrollTop;
-  for (const [sel, src] of pairs) { const dst = live.querySelector(sel); if (!dst || !src) return false; morphNode(dst, src); }
-  setBriefTab(G.briefTab); // the patched sections come back without their hidden class
-  $('screen').scrollTop = sy;
-  startPlanet(); // swaps the globe's surface, same canvas and animation
-  const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
-  $('mPrev').onclick = () => goMission(SAVE.level - 1);
-  $('mNext').onclick = () => goMission(SAVE.level + 1);
-  bindMissionSetup();
-  if (typeof bindWar === 'function') bindWar();
-  return true;
-}
-function showStart(partial) { // partial: a mission or planet switch on the open briefing; only what changed is updated
-  const rookie = isRookie();
-  G.state = 'menu';
-  if (typeof warValidate === 'function' && warValidate()) startMission(SAVE.level); // the picked mission must be a reachable planet of this sector
+/* The briefing is the ship terminal (10d-term.js). The old briefing sections below are kept as
+   building blocks: a terminal whose screen still shows an old section lists it in def.legacyNeeds. */
+function showStart(partial) { TERM.open(partial); }
+const objRow = (cls, icon, title, tip, tag) => '<div class="br-obj ' + cls + '" data-tip="' + tip + '"><i>' + objIcon(icon) + '</i><b>' + title + '</b>' + (tag ? '<em>' + tag + '</em>' : '') + '</div>';
+/* the planet column: projector globe, planet name, hazard, mission picker, Daily Op, medal, war state, sector bar */
+function planetColHtml() {
   const w = G.world, med = !G.daily && SAVE.medals && SAVE.medals[SAVE.level];
-  if (!G.briefTab) G.briefTab = 'mission';
-  const objRow = (cls, icon, title, tip, tag) => '<div class="br-obj ' + cls + '" data-tip="' + tip + '"><i>' + objIcon(icon) + '</i><b>' + title + '</b>' + (tag ? '<em>' + tag + '</em>' : '') + '</div>';
-  const html =
-    '<div class="br-head">' +
-      '<div class="br-logo">' + EMBLEM + '<div><div class="ship" id="purpose"></div><h1>LIBERTY <span>SOLDIER</span></h1></div></div>' +
-      '<div class="br-bank"><span class="lo-samples" id="bankSamples" data-tip="Common and rare samples buy gear and upgrades"></span><button id="opsBtn">Operations</button><button id="howBtn">How to play</button></div>' +
+  return '<canvas id="planet" width="240" height="300"></canvas>' +
+    '<div class="pl-name">' + w.name.toUpperCase() + '</div>' +
+    '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + '</div>' +
+    '<div class="msel-row"><button class="msel" id="mPrev" title="Previous mission"' + (!G.daily && SAVE.level > 1 ? '' : ' disabled') + '>◀</button><span>' + (G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + '</span>' +
+      '<button class="msel" id="mNext" title="Next mission"' + (!G.daily && SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button></div>' +
+    dailyHtml() + (med ? '<div><span class="mmed ' + med + '" title="Best medal on this mission">' + med.toUpperCase() + ' MEDAL</span></div>' : '') +
+    (typeof warColHtml === 'function' ? warColHtml() : '') +
+    '<div class="lib"><span>Sector ' + (SAVE.sector || 1) + '</span><div class="lib-bar"><i style="width:' + (SAVE.lib || 0) + '%"></i></div><b>' + (SAVE.lib || 0) + '%</b></div>';
+}
+/* the mission briefing: defence alerts, operation, objectives, chips, difficulty and modifiers, Major Order */
+function missionBriefHtml(rookie) {
+  const w = G.world;
+  return (typeof warAlertHtml === 'function' ? warAlertHtml() : '') + opBriefHtml() + // 06e: operation offer or progress
+    '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
+      mainBrief(objRow) +
+      (w.nestFree ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', w.nests.length + ' Nests', 'Seal every nest hole with explosives')) +
+      objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
+    '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + outBrief(objRow) +
     '</div>' +
-    '<div class="war">' +
-      '<div class="war-l">' +
-        '<canvas id="planet" width="240" height="300"></canvas>' +
-        '<div class="pl-name">' + w.name.toUpperCase() + '</div>' +
-        '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + '</div>' +
-        '<div class="msel-row"><button class="msel" id="mPrev" title="Previous mission"' + (!G.daily && SAVE.level > 1 ? '' : ' disabled') + '>◀</button><span>' + (G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + '</span>' +
-          '<button class="msel" id="mNext" title="Next mission"' + (!G.daily && SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button></div>' +
-        dailyHtml() + (med ? '<div><span class="mmed ' + med + '" title="Best medal on this mission">' + med.toUpperCase() + ' MEDAL</span></div>' : '') +
-        (typeof warColHtml === 'function' ? warColHtml() : '') +
-        '<div class="lib"><span>Sector ' + (SAVE.sector || 1) + '</span><div class="lib-bar"><i style="width:' + (SAVE.lib || 0) + '%"></i></div><b>' + (SAVE.lib || 0) + '%</b></div>' +
-      '</div>' +
-      '<div class="war-r">' +
-        '<nav class="br-tabs">' + BRIEF_TABS.map(([id, n], i) => '<button data-tab="' + id + '"><em>' + (i + 1) + '</em>' + n + (id === 'ship' ? '<b id="shipCount"></b>' : id === 'loadout' ? '<b id="loCount"></b>' : '') + '</button>').join('') + '</nav>' +
-        '<section class="br-tab" data-tab="mission">' + (typeof warAlertHtml === 'function' ? warAlertHtml() : '') + opBriefHtml() + // 06e: operation offer or progress
-          '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
-            mainBrief(objRow) +
-            (w.nestFree ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', w.nests.length + ' Nests', 'Seal every nest hole with explosives')) +
-            objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
-          '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + outBrief(objRow) +
-          '</div>' +
-          '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
-            enemyChip(w) + envChips(w) + (w.sabotage ? '<span class="chip" data-tip="Sprint on metal and patrols hear you. Sneak around the gates or blast a shortcut. Unseen fuse overrides grant a rare sample.">INDUSTRIAL DECKS</span>' : '') + supplyBrief(w) + '</div>' +
-          setupMissionHtml() +
-          (rookie ? '' : orderHtml()) +
-        '</section>' +
-        '<section class="br-tab" data-tab="war">' + (typeof warTabHtml === 'function' ? warTabHtml() : '') + '</section>' +
-        '<section class="br-tab" data-tab="loadout">' + setupLoadoutHtml() + '<div id="loTray" class="lo-tray"></div><div id="loadout"></div></section>' +
-        '<section class="br-tab" data-tab="ship">' + (rookie ? '<h3 class="br-h">Ship modules</h3><p class="br-time">🔒 Extract with samples</p>' : '<div id="ship"></div>') + '</section>' +
-        '<section class="br-tab" data-tab="controls">' + controlsHtml() + '</section>' +
-        '<section class="br-tab" data-tab="settings">' + settingsHtml(rookie) + '</section>' +
-      '</div>' +
-    '</div>' +
-    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
-;
-  if (partial && briefPatch(html)) return;
-  showScreen(html  , 'wide brief', 'war-bg');
-  document.querySelector('.br-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; AU.init(); AU.play('beep', 1); setBriefTab(b.dataset.tab); };
-  bindLoadout();
-  bindShip();
-  bindSetup();
-  bindSettings();
-  setBriefTab(G.briefTab);
-  bindHoldDeploy();
-  $('opsBtn').onclick = openOperations;
-  GUIDE.bind();
-  startPlanet();
-  const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
-  $('mPrev').onclick = () => goMission(SAVE.level - 1);
-  $('mNext').onclick = () => goMission(SAVE.level + 1);
-  if (typeof bindWar === 'function') bindWar(); // war map tab, mission-tab alerts; the ◀ ▶ picker browses open planets
-  bindOp(); // 06e: operation buttons
-  let armed = 0; // restart needs a second click within 4 s
-  if ($('restartBtn')) $('restartBtn').onclick = e => {
-    const b = e.currentTarget;
-    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Confirm reset · lose missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
-    clearTimeout(armed);
-    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null, trim: 'issued', elite: {}, lastFront: null, op: null });
-    saveGame(); G.briefTab = 'mission'; startMission(1); showStart();
+    '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
+      enemyChip(w) + envChips(w) + (w.sabotage ? '<span class="chip" data-tip="Sprint on metal and patrols hear you. Sneak around the gates or blast a shortcut. Unseen fuse overrides grant a rare sample.">INDUSTRIAL DECKS</span>' : '') + supplyBrief(w) + '</div>' +
+    setupMissionHtml() +
+    (rookie ? '' : orderHtml());
+}
+/* old briefing sections by key (data-lg), for terminals that still show them */
+function legacyBriefParts(rookie) {
+  return {
+    planet: '<div class="war-l" data-lg="planet">' + planetColHtml() + '</div>',
+    mission: '<section class="br-tab" data-tab="mission" data-lg="mission">' + missionBriefHtml(rookie) + '</section>',
+    war: '<section class="br-tab" data-tab="war" data-lg="war">' + (typeof warTabHtml === 'function' ? warTabHtml() : '') + '</section>',
+    loadout: '<section class="br-tab" data-tab="loadout" data-lg="loadout">' + setupLoadoutHtml() + '<div id="loTray" class="lo-tray"></div><div id="loadout"></div></section>',
+    ship: '<section class="br-tab" data-tab="ship" data-lg="ship">' + (rookie ? '<h3 class="br-h">Ship modules</h3><p class="br-time">🔒 Extract with samples</p>' : '<div id="ship"></div>') + '</section>',
+    controls: '<section class="br-tab" data-tab="controls" data-lg="controls">' + controlsHtml() + '</section>',
+    settings: '<section class="br-tab" data-tab="settings" data-lg="settings">' + settingsHtml(rookie) + '</section>',
+    foot: '<div class="brief-foot" data-lg="foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>',
   };
 }
-/* number keys 1-6 switch briefing tabs */
-addEventListener('keydown', e => {
-  if (G.state !== 'menu' || !document.querySelector('.br-tabs') || e.target.tagName === 'INPUT') return;
-  const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code); if (i >= 0) { setBriefTab(BRIEF_TABS[i][0]); AU.init(); AU.play('beep', 1); }
-});
+/* the old binders for whichever sections are built (need: a Set of keys); patch: a mission switch on the open terminal */
+function legacyBind(need, patch) {
+  const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
+  if (!patch) {
+    if (need.has('loadout')) bindLoadout();
+    if (need.has('ship')) bindShip();
+    bindSetup();
+    if (need.has('settings')) bindSettings();
+    if (need.has('foot')) bindHoldDeploy();
+    let armed = 0; // restart needs a second click within 4 s
+    if ($('restartBtn')) $('restartBtn').onclick = e => {
+      const b = e.currentTarget;
+      if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Confirm reset · lose missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
+      clearTimeout(armed);
+      Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null, trim: 'issued', elite: {}, lastFront: null, op: null });
+      saveGame(); G.briefTab = 'mission'; startMission(1); showStart();
+    };
+  } else if (need.has('mission')) bindMissionSetup();
+  if (need.has('planet')) {
+    startPlanet();
+    $('mPrev').onclick = () => goMission(SAVE.level - 1);
+    $('mNext').onclick = () => goMission(SAVE.level + 1);
+  }
+  if (typeof bindWar === 'function') bindWar(); // war map tab, mission-tab alerts; the ◀ ▶ picker browses open planets
+  bindOp(); // 06e: operation buttons
+}
 function orderHtml() {
   ensureOrder(); const o = SAVE.order;
   return '<div class="mo-card"><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
@@ -699,7 +668,7 @@ function bindShip() {
   box.onclick = e => {
     const b = e.target.closest('[data-mod]'); if (!b) return; const m = SHIP_MODULES.find(x => x.id === b.dataset.mod); AU.init();
     const L = moduleLvl(m.id); if (L >= 3) return; const cost = SHIP_TIER_COST[L];
-    if (SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r) { SAVE.samples.c -= cost.c; SAVE.samples.r -= cost.r; SAVE.ship[m.id] = L + 1; saveGame(); AU.play('done'); bindShip(); bindLoadout(); }
+    if (SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r) { SAVE.samples.c -= cost.c; SAVE.samples.r -= cost.r; SAVE.ship[m.id] = L + 1; saveGame(); AU.play('done'); bindShip(); bindLoadout(); TERM.chrome(true); }
     else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); }
   };
 }
@@ -933,6 +902,7 @@ function dailyHtml() {
     '<small class="dbest">' + (best ? 'Best today <b>' + best.score + '</b> · ' + best.kills + ' kills' : '') + '</small>';
 }
 function bindMods() {
+  if (!$('dailyBtn') || !$('modRow')) return;
   $('dailyBtn').onclick = () => { G.daily = !G.daily; AU.init(); AU.play('beep', 2); startMission(missionLevel()); showStart(true); };
   $('modRow').onclick = e => {
     const b = e.target.closest('[data-mod]'); if (!b || G.daily) return; const id = b.dataset.mod;
@@ -1067,18 +1037,22 @@ function bindLockSeg(el, attr, key, label, done) {
 }
 function bindMissionSetup() { // the Mission tab's own controls (difficulty, tutorial, modifiers, Daily Op)
   const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
+  if (!$('diff')) { bindMods(); return; }
   $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc;
   $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); const dd = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)]; $('diffName').textContent = dd.name; $('diff').dataset.tip = dd.desc; $('diffName').dataset.tip = dd.desc; const bd = $('bfDiff'); if (bd) { bd.textContent = dd.name; bd.dataset.d = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); } };
-  $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
+  if ($('tutChk')) $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
   bindMods();
 }
+/* old Loadout and Mission tab controls; each part only runs when its section is built (see legacyBind) */
 function bindSetup() {
+  if ($('tutChk')) $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
+  if (!$('primSeg')) { bindMissionSetup(); return; }
   $('compareKit').onclick = compareGear;
   $('presetKit').onclick = presetMenu;
   $('practiceKit').onclick = () => startRange(0);
   const show = () => {
     const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
-    $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc;
+    if ($('diff')) { $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc; }
     { const bd = $('bfDiff'); if (bd) { bd.textContent = d.name; bd.dataset.d = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); } }
     for (const b of $('meleeSeg').children) b.classList.toggle('on', b.dataset.melee === SAVE.melee);
     const pid = primaryId();
@@ -1110,9 +1084,8 @@ function bindSetup() {
   $('primSeg').onmouseleave = restore;
   for (const b of $('primSeg').children) { b.onfocus = preview; b.onblur = restore; }
   bindLockSeg($('boostSeg'), 'boost', 'booster', k => BOOSTERS[k].name, () => show()); // new boosters are bought with samples
-  $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
+  if ($('diff')) $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
   $('meleeSeg').onclick = e => { const b = e.target.closest('[data-melee]'); if (!b) return; SAVE.melee = b.dataset.melee; saveGame(); AU.init(); AU.play('swing'); show(); };
-  $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
   bindArmour();
   bindMods();
   show();

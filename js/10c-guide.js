@@ -85,9 +85,9 @@ const GUIDE = (() => {
     if (!firstRun) return;
     if (id === 'loadout') checkedKit = true;
     const deploy = $('playBtn');
-    let target = document.querySelector('.br-tabs [data-tab="loadout"]');
-    if (checkedKit && !deploy.disabled) target = deploy;
-    else if (id === 'loadout') target = document.querySelector('#loadout .lo-card:not(.locked)');
+    let target = document.querySelector('#term [data-ttab="squad"]') || document.querySelector('#term [data-term="loadout"]');
+    if (checkedKit && deploy && !deploy.disabled) target = deploy;
+    else if (id === 'loadout') target = document.querySelector('#loadout .lo-card:not(.locked)') || document.querySelector('#tBody [data-nav]:not(.locked)');
     document.querySelector('.guide-step')?.classList.remove('guide-step');
     target?.classList.add('guide-step');
   }
