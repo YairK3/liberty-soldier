@@ -2,6 +2,8 @@
 // the emblem, every weapon render (card, stage, locked) and a frame of each preview scene, laid out on one page.
 //
 //   node tools/menu-art/sheet.mjs [out.png] [--part=icons|weapons|previews|all] [--width=1600]
+//     previews only: [--only=strafe,module:hangar,weapon:rifle] [--frames=0.2,0.5,0.8] (fractions of each loop; default = the hero frame)
+//                    [--pv=316x150] (canvas size in CSS px; the ship screen uses 620x240)
 //
 // It serves the repository on a free port, loads the game page (painted assets are skipped, they aren't needed here),
 // waits for the art kit, builds the sheet over the page and takes a full-page screenshot. Exits 1 on a page error or when
@@ -19,6 +21,8 @@ const args = process.argv.slice(2);
 const opt = k => (args.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const OUT = resolve(args.find(a => !a.startsWith('--')) || join(ROOT, 'docs', 'menu-art', 'contact-sheet.png'));
 const PART = opt('part') || 'all', WIDTH = +(opt('width') || 1600), SCALE = +(opt('scale') || 1);
+const ONLY = (opt('only') || '').split(',').filter(Boolean), FRAMES = (opt('frames') || '').split(',').filter(Boolean).map(Number);
+const [PVW, PVH] = (opt('pv') || '316x150').split('x').map(Number);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 
 const server = createServer(async (req, res) => {
@@ -41,7 +45,7 @@ await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => window.MENU_ART && typeof window.getWeaponRender === 'function' && typeof CALLINS !== 'undefined', null, { timeout: 60000 });
 await page.waitForTimeout(300);
 
-const report = await page.evaluate(async (PART) => {
+const report = await page.evaluate(async ([PART, ONLY, FRAMES, PVW, PVH]) => {
   const A = window.MENU_ART, bad = [];
   const css = `#maSheet{position:fixed;inset:0;z-index:99999;overflow:auto;background:#0a0d11;color:#e8edf3;font:600 13px/1.25 'Barlow Condensed',sans-serif;padding:22px 26px}
     #maSheet h2{font:700 20px 'Barlow Condensed';letter-spacing:.08em;margin:18px 0 10px;color:#f5b82e;border-bottom:1px solid rgba(148,163,184,.18);padding-bottom:6px}
@@ -53,7 +57,7 @@ const report = await page.evaluate(async (PART) => {
     #maSheet .w .card svg{width:100%;height:100%}
     #maSheet .st{width:476px} #maSheet .st .stage{width:460px;height:230px;background:radial-gradient(ellipse at 50% 40%,#27303c,#0b0e12 72%);display:flex}
     #maSheet .st .stage svg{width:100%;height:100%}
-    #maSheet .pv{width:330px} #maSheet canvas{width:316px;height:150px;display:block;background:#000}
+    #maSheet .pv{width:${PVW + 14}px} #maSheet canvas{width:${PVW}px;height:${PVH}px;display:block;background:#000}
     #maSheet .gl{display:flex;gap:14px;align-items:center;font-size:12px;color:#8892b0}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const root = document.createElement('div'); root.id = 'maSheet'; document.body.appendChild(root);
@@ -77,17 +81,20 @@ const report = await page.evaluate(async (PART) => {
     sec('ATTACHMENTS', fits.map(([id, a]) => '<div class="cell st"><div class="stage">' + getWeaponRender(id, { size: 'stage', att: a }) + '</div><small>' + id + ': ' + a.join(', ') + '</small></div>').join(''));
   }
   if (PART === 'all' || PART === 'previews') {
-    const list = [...A.stratagemIds().map(id => ['stratagem', id]), ...A.moduleIds().map(id => ['module', id]), ...A.weaponIds().slice(0, 6).map(id => ['weapon', id])];
-    sec('PREVIEW SCENES (' + list.length + ')', list.map(([k, id], i) => '<div class="cell pv"><canvas id="pv' + i + '"></canvas><small>' + k + ': ' + id + '</small></div>').join(''));
-    window.__pv = list.map(([k, id], i) => startPreview(document.getElementById('pv' + i), { kind: k, id }));
+    let list = [...A.stratagemIds().map(id => ['stratagem', id]), ...A.moduleIds().map(id => ['module', id]), ...(ONLY.length ? A.weaponIds() : A.weaponIds().slice(0, 6)).map(id => ['weapon', id])];
+    if (ONLY.length) list = list.filter(([k, id]) => ONLY.includes(id) && k === 'stratagem' || ONLY.includes(k + ':' + id));
+    const fr = FRAMES.length ? FRAMES : [null], cells = [];
+    for (const [k, id] of list) for (const f of fr) cells.push([k, id, f]);
+    sec('PREVIEW SCENES (' + list.length + (FRAMES.length ? ' × ' + FRAMES.length + ' frames' : '') + ')', cells.map(([k, id, f], i) => '<div class="cell pv"><canvas id="pv' + i + '"></canvas><small>' + k + ': ' + id + (f != null ? ' @ ' + f : '') + '</small></div>').join(''));
+    window.__pv = cells.map(([k, id], i) => startPreview(document.getElementById('pv' + i), { kind: k, id }));
     await new Promise(r => setTimeout(r, 2600));
-    for (const h of window.__pv) if (h.freeze) h.freeze();
+    window.__pv.forEach((h, i) => { const f = cells[i][2]; if (h.freeze) h.freeze(f != null && h.sc ? f * h.sc.P : undefined); });
   }
   await document.fonts.ready;
   root.style.position = 'static'; document.body.style.overflow = 'visible';
   for (const el of [...document.body.children]) if (el !== root && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE') el.style.display = 'none';
   return { bad, h: root.scrollHeight };
-}, PART);
+}, [PART, ONLY, FRAMES, PVW, PVH]);
 await page.setViewportSize({ width: WIDTH, height: Math.min(16000, report.h + 50) });
 await page.waitForTimeout(200);
 await mkdir(dirname(OUT), { recursive: true });
