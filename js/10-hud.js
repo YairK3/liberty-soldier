@@ -621,6 +621,17 @@ function legacyBriefParts(rookie) {
     foot: '<div class="brief-foot" data-lg="foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>',
   };
 }
+/* Restart campaign: needs a second click within 4 s */
+function bindRestart() {
+  let armed = 0;
+  if ($('restartBtn')) $('restartBtn').onclick = e => {
+    const b = e.currentTarget;
+    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Confirm reset · lose missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
+    clearTimeout(armed);
+    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null, trim: 'issued', elite: {}, lastFront: null, op: null });
+    saveGame(); G.briefTab = 'mission'; startMission(1); showStart();
+  };
+}
 /* the old binders for whichever sections are built (need: a Set of keys); patch: a mission switch on the open terminal */
 function legacyBind(need, patch) {
   const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
@@ -630,14 +641,7 @@ function legacyBind(need, patch) {
     bindSetup();
     if (need.has('settings')) bindSettings();
     if (need.has('foot')) bindHoldDeploy();
-    let armed = 0; // restart needs a second click within 4 s
-    if ($('restartBtn')) $('restartBtn').onclick = e => {
-      const b = e.currentTarget;
-      if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Confirm reset · lose missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
-      clearTimeout(armed);
-      Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null, trim: 'issued', elite: {}, lastFront: null, op: null });
-      saveGame(); G.briefTab = 'mission'; startMission(1); showStart();
-    };
+    bindRestart();
   } else if (need.has('mission')) bindMissionSetup();
   if (need.has('planet')) {
     startPlanet();
@@ -917,8 +921,8 @@ function accessHtml() {
   return ACC_ROWS.map(([k, label, opts]) => '<div class="pz-opt"><span>' + label + (k === 'sticky' ? ' <kbd data-binding="Space">' + controlLabel('Space') + '</kbd>' : '') + '</span><span class="seg" data-acc="' + k + '">' + opts.map(([n, v]) => '<button data-v="' + v + '" class="' + (SAVE.acc[k] === v ? 'on' : '') + '">' + n + '</button>').join('') + '</span></div>').join('');
 }
 function bindAccess() {
-  $('graphicsBtn').onclick = openGraphics;
-  $('controlsBtn').onclick = openControls;
+  if ($('graphicsBtn')) $('graphicsBtn').onclick = openGraphics;
+  if ($('controlsBtn')) $('controlsBtn').onclick = openControls;
   for (const seg of document.querySelectorAll('[data-acc]')) seg.onclick = e => {
     const b = e.target.closest('[data-v]'); if (!b) return; const k = seg.dataset.acc, v = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : +b.dataset.v;
     SAVE.acc[k] = v;
@@ -947,13 +951,14 @@ function vetHtml() {
 }
 function bindSettings() {
   bindAccess(); bindVol();
-  { let pa = 0; const pb = $('vetPrestige'); pb.onclick = () => {
+  { let pa = 0; const pb = $('vetPrestige'); if (pb) pb.onclick = () => {
     if (vetRank() < VET_MAX) return;
     if (!pa) { pa = setTimeout(() => { pa = 0; pb.textContent = 'Prestige · rank 1, +5% samples'; pb.classList.remove('armed'); }, 4000); pb.textContent = 'Confirm rank and XP reset'; pb.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(pa); SAVE.xp = 0; SAVE.prestige = Math.min(99, SAVE.prestige + 1); saveGame(); AU.play('done'); G.briefTab = 'settings'; showStart();
   }; }
   const msg = (t, bad) => { const m = $('svMsg'); m.textContent = t; m.className = 'note' + (bad ? ' err' : ''); };
-  if (saveFailed) msg('Save failed · export to keep progress', true);
+  if (saveFailed && $('svMsg')) msg('Save failed · export to keep progress', true);
+  if (!$('svExport')) return;
   $('svExport').onclick = () => {
     const url = URL.createObjectURL(new Blob([exportSave()], { type: 'application/json' })), a = document.createElement('a');
     a.href = url; a.download = 'liberty-soldier-save-' + dayKey() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);

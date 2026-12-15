@@ -1,7 +1,7 @@
 /* ==================================================================================================
    Ship terminal: design tokens, typography, header/footer chrome and shared components.
    Every pre-mission screen (Stratagem Loadout, Weaponry, Ship Management, War Table, Systems) is a
-   "terminal" drawn by js/10d-term.js inside #term. Screen files style only their own body and reuse
+   "terminal" drawn by js/10d-term.js inside #shipTerm. Screen files style only their own body and reuse
    the classes below (see the component index at the bottom of js/10d-term.js).
    ================================================================================================== */
 :root {
@@ -42,15 +42,15 @@
 #screen.term-bg::after { content: ''; position: fixed; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse at 50% 40%, rgba(9,11,15,0) 0%, rgba(9,11,15,.55) 75%), repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px); }
 
-#term { position: fixed; inset: 0; z-index: 1; display: grid; grid-template-rows: var(--t-head) minmax(0, 1fr) var(--t-foot); grid-template-columns: var(--t-rail) minmax(0, 1fr);
+#shipTerm { position: fixed; inset: 0; z-index: 1; display: grid; grid-template-rows: var(--t-head) minmax(0, 1fr) var(--t-foot); grid-template-columns: var(--t-rail) minmax(0, 1fr);
   grid-template-areas: 'head head' 'rail body' 'foot foot';
   background: rgba(9, 11, 15, .88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   color: var(--text-primary); font: 500 15px/1.35 var(--font-head); letter-spacing: .02em; text-align: left; animation: tIn .28s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes tIn { from { opacity: 0; transform: scale(1.012); } to { opacity: 1; transform: none; } }
-#term *, #term *::before, #term *::after { box-sizing: border-box; }
-#term button { font-family: inherit; letter-spacing: inherit; }
-#term h1, #term h2, #term h3, #term h4 { font-family: var(--font-head); }
-body.fx-low #term { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(9, 11, 15, .95); }
+#shipTerm *, #shipTerm *::before, #shipTerm *::after { box-sizing: border-box; }
+#shipTerm button { font-family: inherit; letter-spacing: inherit; }
+#shipTerm h1, #shipTerm h2, #shipTerm h3, #shipTerm h4 { font-family: var(--font-head); }
+body.fx-low #shipTerm { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(9, 11, 15, .95); }
 
 /* ---------- header (76 px) ---------- */
 .t-head { grid-area: head; position: relative; display: flex; align-items: stretch; justify-content: space-between; gap: 24px; padding: 10px 28px 0 22px; border-bottom: 1px solid var(--border-hairline);
@@ -281,9 +281,9 @@ button.kc:hover { border-color: var(--accent-amber); color: var(--accent-amber);
 .t-ticks > i.down { background: #f87171; opacity: .8; }
 .t-delta { visibility: hidden; font-variant-numeric: tabular-nums; }
 .t-delta.up { color: var(--accent-owned-hi); } .t-delta.down { color: #f87171; } .t-delta.same { color: var(--text-dim); }
-#term.t-compare .t-delta { visibility: visible; }
-#term:not(.t-compare) .t-ticks > i.up { background: rgba(82,94,117,.55); box-shadow: none; }
-#term:not(.t-compare) .t-ticks > i.down { background: #f1f5f9; opacity: 1; }
+#shipTerm.t-compare .t-delta { visibility: visible; }
+#shipTerm:not(.t-compare) .t-ticks > i.up { background: rgba(82,94,117,.55); box-shadow: none; }
+#shipTerm:not(.t-compare) .t-ticks > i.down { background: #f1f5f9; opacity: 1; }
 
 /* traits:  | LIGHT ARMOR PENETRATING */
 .t-traits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -327,18 +327,81 @@ button.kc:hover { border-color: var(--accent-amber); color: var(--accent-amber);
 .t-legacy > .brief-foot { grid-row: 2; grid-column: 1 / -1; position: static; margin: 0; }
 #termLegacy { display: none; }
 
+/* ==================================================================================================
+   War Table and Systems terminals (js/10f-bridge.js)
+   ================================================================================================== */
+.wt-view .t-cols { grid-template-columns: minmax(0, 1fr) minmax(300px, 30%); }
+.wt-map { min-height: 0; }
+#shipTerm .wm-wrap { position: relative; flex: 1; min-height: 0; margin: 0; border: 1px solid var(--border-hairline); background: #05080f; overflow: hidden; }
+#shipTerm .wm-wrap::before { content: none; }
+#shipTerm .wm-wrap.t-brk::after { inset: 0; }
+#shipTerm .wm-wrap .t-scan { position: absolute; left: 0; right: 0; height: 60px; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(245,184,46,.05), transparent); animation: tScan 6s linear infinite; }
+#shipTerm #warMap { width: 100%; height: 100%; }
+#shipTerm .wm-legend { gap: 6px 16px; font: 600 11px/1 var(--font-head); letter-spacing: .1em; color: var(--text-muted); }
+.wt-side .t-scroll { display: flex; flex-direction: column; gap: 12px; padding-top: 0; }
+.wt-lib { margin: -4px 0 2px 17px; } .wt-lib .t-ticks { height: 10px; gap: 3px; } .wt-lib .t-ticks i { width: 6px; }
+#shipTerm .wm-info { min-height: 0; margin: 0; }
+#shipTerm .wm-card { padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--border-hairline); border-left: 3px solid var(--wc); gap: 4px 12px; }
+#shipTerm .wm-card > b { font: 700 18px/1.1 var(--font-head); letter-spacing: .1em; }
+#shipTerm .wm-card .wm-st, #shipTerm .wm-card .wm-pct { font: 700 12px/1 var(--font-mono); letter-spacing: .06em; }
+#shipTerm .wm-card > span:nth-of-type(2), #shipTerm .wm-card .wm-note { font: 500 13px/1.3 var(--font-head); color: var(--text-muted); }
+#shipTerm .wm-go { height: 32px; padding: 0 12px; border: 1px solid var(--accent-amber); background: var(--accent-amber-glow); color: var(--accent-amber); font: 700 13px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; }
+#shipTerm .wm-go:hover { background: var(--accent-amber); color: #0b0e13; }
+#shipTerm .wm-go kbd { display: none; }
+#shipTerm .lib-bar { height: 4px; background: rgba(148,163,184,.18); }
+#shipTerm .wm-alert { margin: 0; font: 600 13px/1.2 var(--font-head); }
+.wt-ops p { margin: 0 0 10px; font: 500 13px/1.35 var(--font-head); color: var(--text-muted); }
+.sys-view .t-col > .t-scroll { display: flex; flex-direction: column; gap: 10px; padding-top: 0; }
+.sys-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.sys-row b { display: block; font: 700 15px/1.1 var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--text-primary); }
+.sys-row small { display: block; margin-top: 3px; font: 500 13px/1.25 var(--font-head); color: var(--text-muted); letter-spacing: .02em; }
+.sys-row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent-amber); flex: none; }
+label.sys-row { cursor: pointer; }
+#shipTerm .pz-opt { padding: 6px 0; font: 600 13px/1.2 var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid rgba(148,163,184,.08); }
+#shipTerm .pz-opt:last-child { border-bottom: 0; }
+#shipTerm .seg { display: inline-flex; gap: 4px; }
+#shipTerm .seg button { margin: 0; padding: 0 12px; height: 26px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-muted); font: 700 12px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; transition: background var(--t-ease), color var(--t-ease), border-color var(--t-ease); }
+#shipTerm .seg button:hover { color: #fff; border-color: var(--border-bright); }
+#shipTerm .seg button.on { color: #0b0e13; background: var(--accent-amber); border-color: var(--accent-amber); }
+#shipTerm .vols { margin: 0; gap: 8px; }
+#shipTerm .vol { grid-template-columns: 90px 1fr 52px; font: 600 13px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+#shipTerm .vol b { font: 700 13px/1 var(--font-mono); color: var(--text-primary); }
+#shipTerm input[type=range] { accent-color: var(--accent-amber); }
+.sys-rank { display: flex; flex-direction: column; gap: 12px; }
+.sys-xp { margin-left: 17px; } .sys-xp .t-ticks { height: 10px; gap: 3px; } .sys-xp .t-ticks i { width: 6px; }
+.sys-rank .t-traits em { margin-left: auto; font: 700 10px/1 var(--font-mono); font-style: normal; color: var(--text-dim); }
+.sys-rank .t-traits li { font-size: 12px; }
+.sys-save { display: flex; flex-direction: column; gap: 10px; }
+.sys-save .t-btn, .sys-rank .t-btn { font-size: 14px; height: 36px; }
+#shipTerm .sys-save .note { margin: 0; font: 500 13px/1.3 var(--font-head); color: var(--text-muted); text-align: left; }
+#shipTerm .sys-save .note.err { color: #fca5a5; }
+#shipTerm .t-btn.restart { width: 100%; margin: 0; }
+#shipTerm .t-btn.armed { border-color: var(--accent-danger); background: rgba(239,68,68,.2); color: #fff; }
+.sys-side { gap: 14px; }
+.sys-keys { display: flex; flex-direction: column; }
+.sys-keys > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(148,163,184,.08); }
+.sys-keys > div:last-child { border-bottom: 0; }
+.sys-keys span { display: inline-flex; gap: 4px; }
+.sys-keys em { font: 600 12px/1.2 var(--font-head); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); text-align: right; }
+#shipTerm .ctrls { margin: 0; gap: 12px; }
+#shipTerm .ctl-g { padding: 10px 12px; background: var(--bg-panel); border: 1px solid var(--border-hairline); border-top: 2px solid var(--accent-amber); }
+#shipTerm .ctl-g h4 { font: 700 11px/1 var(--font-head); letter-spacing: .16em; color: var(--accent-amber); }
+#shipTerm .ctl-g div { border-bottom-color: rgba(148,163,184,.08); font: 600 13px/1.2 var(--font-head); letter-spacing: .04em; }
+#shipTerm .ctl-g em { color: var(--text-muted); }
+#shipTerm .ctl-g kbd { border: 1px solid rgba(255,255,255,.35); border-radius: 2px; background: linear-gradient(180deg, #1d232c, #0d1015); font: 700 11px/18px var(--font-mono); min-width: 20px; }
+
 /* short windows (projects-page iframe, small laptops) */
 @media (max-height: 640px) {
-  #term { --t-head: 64px; --t-foot: 38px; }
+  #shipTerm { --t-head: 64px; --t-foot: 38px; }
   .t-title h1 { font-size: 21px; }
   .t-stage { height: 180px; }
   .t-body { padding: 12px 20px 10px; }
 }
 @media (max-width: 900px) {
-  #term { --t-rail: 48px; }
+  #shipTerm { --t-rail: 48px; }
   .t-head, .t-foot { padding-left: 12px; padding-right: 12px; }
   .t-cur { display: none; }
   .t-tab { min-width: 0; padding: 0 10px 10px; font-size: 12px; }
   .t-cols { grid-template-columns: 1fr; overflow-y: auto; }
 }
-@media (prefers-reduced-motion: reduce) { #term, .t-body.swap > .t-view, .t-stage .t-scan, .t-flash, .t-shake, .t-toast { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #shipTerm, .t-body.swap > .t-view, .t-stage .t-scan, .t-flash, .t-shake, .t-toast { animation: none !important; } }

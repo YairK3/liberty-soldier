@@ -190,8 +190,8 @@ try {
     await page.keyboard.press('ArrowLeft');
     check(await page.isDisabled('#guideBack'), 'Back stops at the first card');
     await page.click('#guideSkip');
-    check(await page.isVisible('#term .guide-step[data-ttab="squad"]'), 'first visit highlights Loadout');
-    await page.click('#term [data-ttab="squad"]');
+    check(await page.isVisible('#shipTerm .guide-step[data-ttab="squad"]'), 'first visit highlights Loadout');
+    await page.click('#shipTerm [data-ttab="squad"]');
     check(await page.isVisible('#playBtn.guide-step'), 'Loadout highlights deployment');
     await page.reload();
     await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
@@ -216,7 +216,8 @@ try {
     check(r.bought && r.poor, 'clicking a locked set buys and wears it; one you cannot afford stays locked');
     const d = await page.evaluate(() => {
       const o = { samples: document.querySelectorAll('#screen .t-cur').length + document.querySelectorAll('#screen .lo-samples').length, hzChip: !!document.querySelector('.br-chips .chip.hz'), moWhy: !!document.querySelector('.mo-why') };
-      o.settings = !!document.querySelector('.br-tab[data-tab="settings"] #tutChk') && !!document.querySelector('.br-tab[data-tab="settings"] #restartBtn') && !document.querySelector('.br-tab[data-tab="mission"] #tutChk, .br-tab[data-tab="mission"] #restartBtn');
+      setBriefTab('settings'); o.settings = !!document.querySelector('#shipTerm[data-term="systems"] #tutChk') && !!document.querySelector('#shipTerm #restartBtn');
+      setBriefTab('mission'); o.settings = o.settings && !document.querySelector('#tBody #tutChk, #tBody #restartBtn');
       setBriefTab('loadout'); const t = document.getElementById('loTray').getBoundingClientRect(), f = document.querySelector('.brief-foot').getBoundingClientRect();
       o.tray = t.height > 0 && t.top >= 0 && t.bottom <= f.top + 1 && document.querySelectorAll('#loTray .lo-slot').length === MAX_LOADOUT;
       const n = SAVE.loadout.length; document.querySelector('#loTray .lo-slot[data-id]').click(); o.remove = SAVE.loadout.length === n - 1;
@@ -483,8 +484,8 @@ try {
       setBriefTab('war');
       const cv = document.getElementById('warMap'), o = { tab: !!cv && cv.offsetParent !== null && cv.clientHeight > 100 };
       const P = warPlanets(1), w = warState(), open = P.filter(pl => warStateOf(w, P, pl.i) === 'contested' && pl.level !== SAVE.level)[0];
-      o.panel = document.getElementById('term').offsetHeight;
-      setBriefTab('mission'); o.same = document.getElementById('term').offsetHeight === o.panel;
+      o.panel = document.getElementById('shipTerm').offsetHeight;
+      setBriefTab('mission'); o.same = document.getElementById('shipTerm').offsetHeight === o.panel;
       o.picked = open ? (warPick(open.level), SAVE.level === open.level) : true;
       return o;
     });
