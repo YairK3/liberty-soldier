@@ -66,6 +66,12 @@
     for (let i = 0; i < n * 2; i++) { const a = rot + Math.PI * i / n - Math.PI / 2, rr = i % 2 ? r0 : R0; d += (i ? 'L' : 'M') + r1(cx + Math.cos(a) * rr) + ' ' + r1(cy + Math.sin(a) * rr); }
     return P(d + 'Z', f);
   };
+  /* an explosion: a ragged burst (uneven spikes, so it never reads as a star or a gear) with a hot core */
+  const BK = [1, 0.66, 0.9, 0.58, 1, 0.72, 0.84, 0.6, 0.95, 0.68];
+  const burst = (cx, cy, R0, rot = 0) => {
+    const pts = k => { let d = ''; for (let i = 0; i < 20; i++) { const a = rot + Math.PI * i / 10 - Math.PI / 2, rr = i % 2 ? R0 * k * 0.46 : R0 * k * BK[i >> 1]; d += (i ? 'L' : 'M') + r1(cx + Math.cos(a) * rr) + ' ' + r1(cy + Math.sin(a) * rr); } return d + 'Z'; };
+    return P(pts(1)) + P(pts(0.58), 'H') + C(cx, cy, R0 * 0.2, 'W');
+  };
   /* the Falcon-1 strike jet, top view, nose up, centred on 0,0 (our own design: cranked delta, twin canted fins, canards) */
   const JET = P('M0 -19C1.8 -16 3 -12 3 -8L3.5 -3L18 7L18 11L4.2 8L4.2 12L9.5 16.5L9.5 19L2 17.5L0 20L-2 17.5L-9.5 19L-9.5 16.5L-4.2 12L-4.2 8L-18 11L-18 7L-3.5 -3L-3 -8C-3 -12 -1.8 -16 0 -19Z') +
     P('M3.6 -1L15.5 7.4L15.5 9.2L4 6.4ZM-3.6 -1L-15.5 7.4L-15.5 9.2L-4 6.4Z', 'S') + P('M0 -15C1.3 -13 1.8 -10 1.8 -6.5L-1.8 -6.5C-1.8 -10 -1.3 -13 0 -15Z', 'H') +
@@ -76,13 +82,18 @@
   /* a falling shell, nose down, centred on 0,0 */
   const SHELL = P('M-3.2 -10L3.2 -10L3.2 3L0 10L-3.2 3Z') + R(-3.2, -10, 6.4, 3.2, 'S') + R(-3.2, -1.6, 6.4, 2.4, 'H');
   const shell = (x, y, a, s = 1) => G(`translate(${x} ${y}) rotate(${a}) scale(${s})`, SHELL);
+  /* a mortar bomb, nose up, centred on 0,0: fuse cap, teardrop body, finned tail */
+  const MBOMB = P('M0 -10C3.6 -10 5.4 -6.3 5.4 -2.4C5.4 1.4 3.7 3.9 2.2 5.3H-2.2C-3.7 3.9 -5.4 1.4 -5.4 -2.4C-5.4 -6.3 -3.6 -10 0 -10Z') +
+    P('M0 -10C2.7 -10 4.3 -8 4.9 -5.6H-4.9C-4.3 -8 -2.7 -10 0 -10Z', 'H') + R(-1.6, 5, 3.2, 3, 'S') + P('M-1.6 7.2L-5.4 11H5.4L1.6 7.2Z', 'S');
+  /* a small rocket, nose right, centred on 0,0, with its exhaust */
+  const ROCKET = P('M-10.5 -1.6L-14 0L-10.5 1.6Z', 'W') + R(-8, -2.7, 12, 5.4) + P('M4 -2.7L9.5 0L4 2.7Z', 'H') + P('M-8 -2.7L-11 -6L-4.5 -2.7ZM-8 2.7L-11 6L-4.5 2.7Z', 'S');
   const tripod = R(17, 31, 14, 5, 'B', 1) + P('M13 46L19 34L22.5 35L17.5 46ZM35 46L29 34L25.5 35L30.5 46ZM22.6 46L23 35.5L25 35.5L25.4 46Z', 'S');
 
   /* ---------- stratagem icons, 48×48 ---------- */
   const ICONS = {
     /* air strikes (Falcon-1 jet) */
-    strafe: jet(15, 15, 0.74, 135) + L('M25 31L41.5 47.5', 'H', 2.6, 'butt', '4.5 3') + L('M31 25L47.5 41.5', 'H', 2.6, 'butt', '4.5 3') +
-      star(40, 43, 4.2, 1.6, 4, 'H', 0.4) + star(44.5, 36, 3, 1.2, 4, 'B', 0.2),
+    strafe: L('M24 31.5L37.5 45M31.5 24L45 37.5', 'H', 2.6, 'butt', '4 2.6') + star(38.5, 44, 5.4, 1.7, 6, 'H', 0.3) + star(44, 38.5, 5.4, 1.7, 6, 'H') +
+      C(38.5, 44, 1.6, 'W') + C(44, 38.5, 1.6, 'W') + jet(18.5, 18.5, 0.83, 135),
     cluster: G('translate(14 13) rotate(-45)', P('M-5 -9L5 -9L5 5C5 9 2.5 12 0 13.5C-2.5 12 -5 9 -5 5Z') + P('M-5 -8.5L-9 -13L-3.5 -13L-1.5 -9ZM5 -8.5L9 -13L3.5 -13L1.5 -9Z', 'S') +
       R(-5, -3, 10, 2.6, 'H') + P('M-0.6 -1L0.6 -1L0.6 12L-0.6 12Z', 'K')) +
       C(27, 25, 3.4, 'H') + C(35, 22, 3) + C(24, 34, 3) + C(32, 32, 3.4, 'H') + C(40, 30, 3) + C(29, 41, 3.2) + C(38, 39, 3.4, 'H') + C(44.5, 37.5, 2.4) +
@@ -93,23 +104,24 @@
     heavy: G('rotate(18 24 24)', P('M15 11L33 11L33 25C33 34 28.5 40 24 45C19.5 40 15 34 15 25Z') + R(18, 2, 12, 9, 'S', 1) +
       P('M18 3L12 0L12 9.5L18 10.5ZM30 3L36 0L36 9.5L30 10.5Z', 'B') + R(15, 15, 18, 3.6, 'H') + R(15, 21, 18, 1.8, 'H') + P('M19 29L29 29L24 38Z', 'S')) +
       L('M5 18L5 30M43 14L43 26M9 34L9 40', 'H', 1.8),
-    napalm2: jet(36, 10, 0.5, 120) + G('translate(13 13) rotate(-25) scale(.8)', R(-4.5, -9, 9, 17, 'B', 3) + R(-4.5, -2, 9, 2.6, 'H')) +
-      G('translate(26 18) rotate(-25) scale(.7)', R(-4.5, -9, 9, 17, 'B', 3) + R(-4.5, -2, 9, 2.6, 'H')) +
+    napalm2: [[9, 13], [24, 9.5], [39, 13]].map(([x, y]) => G(`translate(${x} ${y}) rotate(-24) scale(.74)`, R(-4.5, -9, 9, 17, 'B', 3) + P('M-4.5 -7L-8 -11L-2 -9.5ZM4.5 -7L8 -11L2 -9.5Z', 'S') + R(-4.5, -2, 9, 2.6, 'H'))).join('') +
       P('M2 46L2 34C4 31 5 29 6 26C8 29 9 31 11 30C12 27 13 25 15 23C16 27 18 29 20 28C21 25 22 24 24 22C25 26 27 28 29 27.5C30 25 31 24 33 23C34 27 36 28.5 38 28C39 26 40 25 42 24C42 28 44 31 46 33L46 46Z') +
       P('M6 46C6 42 7.5 40 9 37.5C10 40 11.5 41 13 40.5C14 38 15 36 16.5 35C17.5 38 19 40 21.5 39.5C22.5 37 24 35.5 25.5 34C26.5 37.5 28.5 40 31 40C32 37.5 33 36 35 35C36 38 37.5 40 40 41C41 43 41 45 41 46Z', 'H'),
     /* orbital strikes */
     precision: P('M21 1L27 1L27 21L24 29.5L21 21Z') + R(21, 1, 6, 4, 'S') + R(21, 13, 6, 3, 'H') + L('M15.5 3V16M32.5 3V16M11.5 8V13M36.5 8V13', 'H', 1.6) +
       `<ellipse cx="24" cy="39" rx="16.5" ry="5.6" fill="none" stroke="K" stroke-width="6.4"/><ellipse cx="24" cy="39" rx="16.5" ry="5.6" fill="none" stroke="B" stroke-width="3.6"/>` +
       E(24, 39, 6.5, 2.2, 'H') + L('M2.5 39H6M42 39H45.5', 'B', 2.4),
-    barrage: G('translate(12 17) rotate(25) scale(1.15)', SHELL) + G('translate(25 9) rotate(25) scale(1.15)', SHELL) + G('translate(37 18) rotate(25) scale(1.15)', SHELL) +
-      L('M17 7L21 -1M30 0L33 -5M42 8L46 1', 'H', 1.5) +
-      P('M2 47L2 42L6 39.5L9 42L13.5 37.5L18 42L23 39.5L28 42.5L32.5 38L37 42L41 39.5L46 42L46 47Z', 'S') + star(14, 39, 5, 2, 5, 'H') + star(31, 39, 6, 2.2, 5, 'H', 0.3),
+    barrage: P('M2 47V41.5L6.5 38.5L10.5 41L15 37.5L19.5 41L24 38L28.5 41L33 37.5L37.5 41L41.5 38.5L46 41.5V47Z', 'S') +
+      burst(9.5, 38.5, 8, 0.3) + burst(24, 36.5, 9.2) + burst(38.5, 38.5, 8, -0.4) +
+      shell(12, 13.5, 20, 1.05) + shell(25.5, 11.5, 20, 1.05) + shell(39, 13.5, 20, 1.05),
     laser: G('translate(10.5 10.5) rotate(-45)', R(-11, -3, 7, 6, 'S') + R(4, -3, 7, 6, 'S') + R(-2.5, -0.5, 5, 1, 'H') + C(0, 0, 4.5) + R(-1.6, 3, 3.2, 4, 'H')) +
       L('M14 14L36 36', 'B', 7.5, 'butt') + `<path d="M14 14L36 36" stroke="W" stroke-width="3" fill="none"/>` +
       star(37, 37, 9, 3.6, 8, 'B', 0.2) + C(37, 37, 3.4, 'W') + L('M27.5 45.5H46.5', 'S', 2.4),
     gas: G('rotate(-35 14 35)', R(9, 28, 10, 16, 'B', 2) + R(11.5, 24.5, 5, 4, 'S') + R(9, 34, 10, 3, 'H') + R(12.5, 22, 3, 3, 'H')) +
       U('<circle cx="26" cy="19" r="9"/><circle cx="35.5" cy="14" r="8"/><circle cx="39" cy="25" r="7.5"/><circle cx="29.5" cy="28" r="7"/><circle cx="19" cy="25" r="5.5"/>') +
-      C(28.5, 17, 2.4, 'H') + C(36, 12, 1.8, 'H') + C(38, 24, 1.6, 'H') + C(32, 38, 2, 'B') + C(40, 36, 1.5, 'B') + C(25, 39, 1.4, 'B'),
+      P('M30.5 11C26.6 11 24 13.8 24 17.4C24 19.9 25.3 21.6 27 22.4V25H34V22.4C35.7 21.6 37 19.9 37 17.4C37 13.8 34.4 11 30.5 11Z', 'H') +
+      C(28, 17.6, 1.9, 'K') + C(33, 17.6, 1.9, 'K') + P('M30.5 20L31.6 22.2H29.4Z', 'K') + R(29.7, 22.8, 1.6, 2.2, 'K') +
+      C(32, 38, 2, 'B') + C(40, 36, 1.5, 'B') + C(25, 39, 1.4, 'B'),
     stun: `<path d="M12.2 8.6A19 19 0 0 1 35.8 8.6M39.4 12.2A19 19 0 0 1 39.4 35.8M35.8 39.4A19 19 0 0 1 12.2 39.4M8.6 35.8A19 19 0 0 1 8.6 12.2" fill="none" stroke="K" stroke-width="7"/>` +
       `<path d="M12.2 8.6A19 19 0 0 1 35.8 8.6M39.4 12.2A19 19 0 0 1 39.4 35.8M35.8 39.4A19 19 0 0 1 12.2 39.4M8.6 35.8A19 19 0 0 1 8.6 12.2" fill="none" stroke="B" stroke-width="4"/>` +
       P('M27.5 6L15 26L22.5 26L18.5 42L33 21L25.5 21L30 6Z', 'H') + C(5, 5, 1.8, 'H') + C(43, 5, 1.8, 'H') + C(5, 43, 1.8, 'H') + C(43, 43, 1.8, 'H'),
@@ -122,10 +134,10 @@
       P('M6 15C12 6 36 6 42 15C36 24 12 24 6 15Z') + C(24, 15, 5.2, 'H') + C(24, 15, 2.2, 'K') + L('M9 27L39 3', 'H', 2.8),
     /* defensive */
     sentry: tripod + R(21, 26, 6, 6, 'S') + P('M9 13L30 13L34 17L34 27L9 27Z') + R(12, 16, 7, 4.5, 'H') + R(34, 15.5, 12, 3.2, 'H') + R(34, 21.5, 12, 3.2, 'H') + R(26, 15, 3, 10, 'S'),
-    mortar: P('M3 46L7 40.5L29 40.5L33 46Z', 'S') + G('rotate(40 16 40)', R(12, 12, 8, 28) + R(10.5, 11, 11, 4, 'H') + R(12, 30, 8, 2.4, 'S')) +
-      L('M26 26L31 40', 'B', 3) + L('M30 13Q37 1 45 10', 'H', 1.8, 'round', '2.6 2.4') + shell(44, 14, -35, 0.75),
-    rsentry: tripod + R(21, 26, 6, 6, 'S') + P('M7 11L30 11L30 27L7 27Z') + R(10, 14, 6, 4, 'H') + R(29, 12, 8, 6.5, 'S') + R(29, 20.5, 8, 6.5, 'S') +
-      P('M37 12.5L44 15.25L37 18ZM37 21L44 23.75L37 26.5Z', 'H'),
+    mortar: P('M2 46L6 40.5H30L34 46Z', 'S') + L('M25 29L32 41', 'B', 2.8) + G('rotate(36 16 38)', R(11, 15, 10, 25, 'B', 1.5) + R(9.5, 14, 13, 4.6, 'H', 1) + R(11, 31, 10, 2.4, 'S')) +
+      C(16, 38.5, 3, 'S') + G('translate(38.5 10) rotate(36)', MBOMB),
+    rsentry: tripod + R(21, 26, 6, 6, 'S') + P('M5 14L9 12H28V31H5Z') + R(8, 16, 6, 4, 'H') + R(27, 13.5, 8, 7.5, 'S') + R(33, 15, 2, 4.5, 'K') +
+      R(27, 22.5, 8, 7.5, 'S') + P('M35 23.5L41 26.25L35 29Z', 'H') + G('translate(40.5 9.5) rotate(-50)', ROCKET),
     mines: E(10, 21, 6.5, 2.6, 'S') + C(10, 19.5, 1.3, 'H') + E(38, 17, 6.5, 2.6, 'S') + C(38, 15.5, 1.3, 'H') +
       E(24, 38, 18, 7, 'S') + P('M8 37C8 27 40 27 40 37C35 40.5 13 40.5 8 37Z') + R(22, 22.5, 4, 7, 'H') + C(24, 21, 2.4, 'W') +
       P('M12 35L17 32.5L17 34.5L12.5 37ZM36 35L31 32.5L31 34.5L35.5 37Z', 'H') + `<ellipse cx="24" cy="38" rx="22.5" ry="9" fill="none" stroke="B" stroke-width="1.3" stroke-dasharray="2.6 2.4"/>`,
@@ -148,8 +160,8 @@
       R(14, 13, 10, 5, 'H', 1) + R(16, 18, 3, 1.5, 'S') + P('M14 29L19.5 29L17.5 36.5L12 36.5Z', 'S') + R(9, 22, 5, 4, 'H')),
     flame: tilt(R(4, 20.5, 25, 7, 'B', 1) + R(29, 21.5, 6.5, 5, 'S') + R(8, 27.5, 16, 7.5, 'H', 3.5) + R(13, 27.5, 2, 7.5, 'S') + P('M14 34L19 34L17 40L12 40Z', 'S') + P('M2 19L5 20.5L5 27.5L2 29Z', 'S') +
       U('<path d="M35.5 19.5C40 15 44 18 46.5 14.5C46 20 48.5 22 45 26.5C42.5 29.5 39 28.5 35.5 27.5Z"/>') + P('M36 21.5C39 20 42 21.5 44 19.5C43.5 23 44.5 24 42.5 26C40.5 27 38.5 26.5 36 26Z', 'H'), -28),
-    rail: tilt(P('M2 20L8 19L8 29L3 30Z', 'S') + R(7, 18.5, 17, 11, 'B', 1) + R(18, 16.5, 28, 3.2) + R(18, 28.2, 28, 3.2) + R(18, 22.4, 29, 3.2, 'W') +
-      R(21, 15, 2.4, 18, 'S') + R(27, 15, 2.4, 18, 'S') + R(33, 15, 2.4, 18, 'S') + P('M12 29.5L17 29.5L15 37L10 37Z', 'S') + R(10, 21.5, 6, 3, 'H')),
+    rail: tilt(P('M2 20L8 19L8 30L3 31Z', 'S') + R(7, 18, 18, 12.5, 'B', 1.5) + R(10, 14, 11, 4, 'H', 1) + R(22, 15.5, 25, 4) + R(22, 28.5, 25, 4) + R(22, 22.7, 26, 2.6, 'W') +
+      R(25, 13.5, 4.2, 21, 'S', 1) + P('M12 30.5L17 30.5L15 37.5L10 37.5Z', 'S')),
     gl: tilt(P('M2 19.5L9 18.5L9 28L3 29Z', 'S') + R(8, 18.5, 18, 9, 'B', 1) + R(26, 17, 15, 11, 'B', 1.5) + R(40, 16, 4.5, 13, 'H', 1) + C(20, 30.5, 7, 'H') +
       C(20, 27, 1.6, 'K') + C(16.8, 32, 1.6, 'K') + C(23.2, 32, 1.6, 'K') + R(29, 20, 9, 2, 'S') + P('M10 27.5L15 27.5L13.5 34L9 34Z', 'S')),
     arc: tilt(P('M2 20.5L7 20L7 29L2.5 29.5Z', 'S') + R(6, 20.5, 19, 8.5, 'B', 1) + R(9, 29, 10, 6, 'S', 1) + P('M24 19L35 14.5L36.5 17.5L26.5 22.5Z') + P('M24 30.5L35 35L36.5 32L26.5 27Z') +
@@ -175,8 +187,9 @@
     dog: L('M10 10L38 38M38 10L10 38', 'S', 3.2) + C(9.5, 9.5, 6.2, 'H') + C(38.5, 9.5, 6.2, 'H') + C(9.5, 38.5, 6.2, 'H') + C(38.5, 38.5, 6.2, 'H') +
       C(9.5, 9.5, 1.6, 'K') + C(38.5, 9.5, 1.6, 'K') + C(9.5, 38.5, 1.6, 'K') + C(38.5, 38.5, 1.6, 'K') +
       P('M20 15H28L33 20V28L28 33H20L15 28V20Z') + R(30, 22.4, 15, 3.2, 'H') + C(24, 24, 3.6, 'K') + C(24, 24, 1.6, 'W'),
-    supplypack: P('M17 3H31V8.5H28V6H20V8.5H17Z', 'S') + P('M11 8.5H37L40 13V43.5H8V13Z') + R(12, 31, 24, 10, 'S', 1.5) + R(15, 34, 18, 1.6, 'H') +
-      P('M20.5 12H27.5V17.5H33V24.5H27.5V30H20.5V24.5H15V17.5H20.5Z', 'H'),
+    supplypack: P('M14 14C14 6.5 18.5 2.5 24 2.5C29.5 2.5 34 6.5 34 14H30C30 9 27.5 6.5 24 6.5C20.5 6.5 18 9 18 14Z', 'S') + R(3, 21, 7, 18, 'S', 2) + R(38, 21, 7, 18, 'S', 2) +
+      R(7.5, 11, 33, 35, 'B', 4) + R(7.5, 11, 33, 8, 'S', 3) + R(21, 13, 6, 4.5, 'H', 1) +
+      R(12, 22, 24, 20, 'K', 2) + P('M14.5 40V30L17.5 25.5L20.5 30V40ZM21 40V28L24 23L27 28V40ZM27.5 40V30L30.5 25.5L33.5 30V40Z', 'H') + R(14.5, 35, 19, 2.4, 'S'),
     shieldpack: `<path d="M5 33A19 19 0 0 1 43 33" fill="none" stroke="K" stroke-width="6.6"/><path d="M5 33A19 19 0 0 1 43 33" fill="none" stroke="H" stroke-width="3.6"/>` +
       P('M17 16H31L34 21V44H14V21Z') + R(17, 34, 14, 7, 'S', 1) + C(24, 26, 4, 'H') + C(24, 26, 1.8, 'W') + C(5, 33, 2.2, 'B') + C(43, 33, 2.2, 'B') + C(24, 14, 2, 'B'),
     pavise: P('M10 3L38 3L41 8L41 30L24 46L7 30L7 8Z') + P('M14 7L34 7L36.5 10L36.5 28L24 40L11.5 28L11.5 10Z', 'S') + R(13, 13, 22, 4.5, 'K', 1) + R(14.5, 14.2, 19, 1.4, 'B') +
@@ -217,7 +230,7 @@
       P('M34 6L44 3L45 6L37 9L44 12L43 15L33 12Z', 'B'),
     hellpod: P('M24 47C28 42 32 33 32 24V12L28 7H20L16 12V24C16 33 20 42 24 47Z') + R(16, 18, 16, 3, 'H') + R(16, 26, 16, 2, 'S') + P('M16 12L9 8V20L16 22ZM32 12L39 8V20L32 22Z', 'S') +
       P('M20 7L22 1H26L28 7Z', 'S') + L('M10 3L13 0M38 3L35 0', 'H', 1.6) + C(24, 13, 2.4, 'H'),
-    medical: P('M17 4H31V17H44V31H31V44H17V31H4V17H17Z') + P('M20 7H28V20H41V23H25V7Z', 'H') + G('rotate(45 24 24)', R(21.5, 15, 5, 18, 'K', 1) + R(22.5, 17, 3, 13, 'H')),
+    medical: P('M17 4H31V17H44V31H31V44H17V31H4V17H17Z') + L('M2.5 25.5H13L16.5 19L21.5 33L26.5 14L30.5 28.5L33 25.5H45.5', 'H', 2.6),
     logistics: P('M4 22L16 16L28 22L16 28Z', 'H') + P('M4 22V36L16 42V28Z') + P('M28 22V36L16 42V28Z', 'S') + P('M20 12L32 6L44 12L32 18Z', 'H') + P('M20 12V26L32 32V18Z') + P('M44 12V26L32 32V18Z', 'S') +
       L('M10 19L22 25M26 9L38 15', 'K', 1),
     scramblers: P('M7 40A17 17 0 0 1 31 16Z', 'B') + L('M19 28L29 18', 'S', 2.4) + C(30, 17, 2.4, 'H') + P('M12 40L8 47H28L24 40Z', 'S') +
@@ -275,16 +288,17 @@
   function getModuleIcon(id, o) { return iconSvg(MODS[id] || FALLBACK, FAM.module, Object.assign({ title: (typeof SHIP_MODULES !== 'undefined' && (SHIP_MODULES.find(m => m.id === id) || {}).name) || '' }, o), 'mod'); }
   function getBoosterIcon(id, o) { return iconSvg(BOOS[id] || FALLBACK, FAM.booster, Object.assign({ title: (typeof BOOSTERS !== 'undefined' && BOOSTERS[id] && BOOSTERS[id].name) || '' }, o), 'boost'); }
 
-  /* ---------- the terminal emblem: a trooper's helmet, front view, star on the brow (one colour, cut-outs) ---------- */
-  const EMBLEM_D = 'M24 3C13.5 3 7 10 7 20.5V30C7 33.4 9.2 35.4 12 36.4L14 42.6L20 45H28L34 42.6L36 36.4C38.8 35.4 41 33.4 41 30V20.5C41 10 34.5 3 24 3Z' +
-    'M10.6 19.4H37.4L35.2 27.2L28.4 29.4H19.6L12.8 27.2Z' + // visor slit
-    'M24 7.8L25.4 11.6L29.4 11.7L26.2 14.1L27.4 18L24 15.7L20.6 18L21.8 14.1L18.6 11.7L22.6 11.6Z' + // brow star
-    'M19.4 33.4H21.4V39.6H19.4ZM23 33.4H25V40.4H23ZM26.6 33.4H28.6V39.6H26.6Z'; // breathing slots
+  /* ---------- the terminal emblem: a trooper's helmet, front view, star on the brow (one colour, cut-outs) ----------
+     a dome with flared cheek guards, one wide visor band and two seams down to the chin plate: no eye holes or teeth, so it reads as a helmet and not a skull at 28 px */
+  const EMBLEM_D = 'M24 2.5C13.4 2.5 7.2 9.4 7.2 19.4V27.2L3.6 33.6L11 38.6L15.4 45.5H32.6L37 38.6L44.4 33.6L40.8 27.2V19.4C40.8 9.4 34.6 2.5 24 2.5Z' +
+    'M10.4 20.2H37.6L35.4 28.4H12.6Z' + // visor band
+    'M24 6.6L25.6 10.8L30 10.9L26.5 13.6L27.8 17.9L24 15.3L20.2 17.9L21.5 13.6L18 10.9L22.4 10.8Z' + // brow star
+    'M14.2 31.2H16.6L19.8 43.5H17.6ZM33.8 31.2H31.4L28.2 43.5H30.4Z'; // cheek seams
   function getEmblem(o) {
     o = o || {};
     const sz = o.size == null ? 28 : o.size;
     return `<svg class="ma-emblem${o.cls ? ' ' + esc(o.cls) : ''}" viewBox="0 0 48 48" width="${sz}" height="${sz}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
-      `<path fill="currentColor" fill-rule="evenodd" d="${EMBLEM_D}"/><path d="M12 21.2H36" stroke="currentColor" stroke-opacity=".35" stroke-width=".8"/></svg>`;
+      `<path fill="currentColor" fill-rule="evenodd" d="${EMBLEM_D}"/><path d="M12.4 22H35.6" stroke="currentColor" stroke-opacity=".4" stroke-width="1"/></svg>`;
   }
 
   /* ---------- small UI glyphs (24×24) for the header, rows and buttons ---------- */
@@ -292,7 +306,8 @@
     lock: '<path fill="currentColor" fill-rule="evenodd" d="M7 10V7.5a5 5 0 0 1 10 0V10h1.5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2.6 0h4.8V7.5a2.4 2.4 0 0 0-4.8 0zM12 13.2a1.8 1.8 0 0 0-1 3.3V19h2v-2.5a1.8 1.8 0 0 0-1-3.3z"/>',
     check: '<path fill="currentColor" d="M3 12.6l2.6-2.6 4.2 4.2L18.4 5.6 21 8.2 9.8 19.4z"/>',
     req: '<rect x="1" y="1" width="22" height="22" rx="2" fill="#f5b82e"/><path fill="#16120a" fill-rule="evenodd" d="M6 5h9l3 3v11H6zm2 4v1.6h8V9zm0 3.6v1.6h8v-1.6zm0 3.6v1.6h5v-1.6z"/>',
-    medal: '<rect x="1" y="1" width="22" height="22" rx="2" fill="#38bdf8"/><path fill="#06202e" d="M7.5 3h3l1.5 4 1.5-4h3l-2.6 6.2A5.6 5.6 0 1 1 10.1 9.2z"/><path fill="#38bdf8" d="M12 11.2l1 2.2 2.4.2-1.8 1.6.6 2.4-2.2-1.3-2.2 1.3.6-2.4-1.8-1.6 2.4-.2z"/>',
+    medal: '<path fill="#1d6fa3" d="M5 1h5.2L12 6.4 13.8 1H19l-4.4 9.2H9.4z"/><path fill="#7dd3fc" d="M7.6 1h2.6L12 6.4 13.8 1h2.6l-3.4 7.4h-2z" opacity=".55"/>' +
+      '<circle cx="12" cy="15.5" r="7.5" fill="#38bdf8"/><circle cx="12" cy="15.5" r="5.6" fill="#0b4a6e"/><path fill="#e0f2fe" d="M12 10.9l1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4z"/>',
     'sample-c': '<circle cx="12" cy="12" r="10.5" fill="#22c55e"/><path fill="#052e14" d="M10 5h4v1.4h-.8v4.2l3.6 6.4c.6 1.2 0 2-1.2 2H8.4c-1.2 0-1.8-.8-1.2-2l3.6-6.4V6.4H10z"/><path fill="#86efac" d="M9 15.2h6l1 1.8H8z"/>',
     'sample-r': '<path fill="#fb923c" d="M12 1.5l9.5 5.2v10.6L12 22.5l-9.5-5.2V6.7z"/><path fill="#7c2d12" d="M12 12.2l9.5-5.5v10.6L12 22.5z" opacity=".55"/><path fill="#fed7aa" d="M12 1.5l9.5 5.2-9.5 5.5-9.5-5.5z" opacity=".85"/>',
     'sample-s': '<path fill="#e879f9" d="M12 1l3 6-3 9-3-9zM5.5 7l3.5 4-1 8-4-5zM18.5 7l1.5 7-4 5-1-8z"/><path fill="#fdf4ff" d="M12 1l1.4 6L12 11 10.6 7z"/><path fill="#a21caf" d="M5 20h14v2H5z"/>',
