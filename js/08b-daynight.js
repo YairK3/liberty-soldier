@@ -147,7 +147,7 @@ function dnLights(L, E, lg, gg, amb, w, vis) {
     lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.6 * d.dark; lg.drawImage(FX.cone, 0, -150, 780 * attLight(), 300); lg.restore();
   }
   if (d.dark > 0.05) for (const a of G.aliens) { // bug eyes glow in the dark
-    if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40) || (a.stalk && !stalkerSeen(a))) continue;
+    if (a.emerge > 0 || a.under || a.colo || !vis(a.x, a.y, 40) || (a.stalk && !stalkerSeen(a))) continue;
     const hx = a.x + Math.cos(a.ang) * a.r * 1.1, hy = a.y + Math.sin(a.ang) * a.r * 1.1;
     E(hx, hy, 7 + a.r * 0.6, '255,96,40', 0.6 * d.dark); L(hx, hy, 30 + a.r * 1.2, '255,120,60', 0.22 * d.dark);
   }

@@ -138,7 +138,7 @@ function musicMood() {
   for (let i = 0; i < G.aliens.length; i++) {
     const a = G.aliens[i];
     if (!a.aggro && a.sus > ten) ten = a.sus;
-    if (!boss && (a.alpha || a.type === 'titan' || a.big) && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 1000 * 1000) boss = true;
+    if (!boss && (a.alpha || a.type === 'titan' || (a.big && (!a.colo || a.colo.awake))) && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 1000 * 1000) boss = true;
   }
   let nest = null;
   if (G.world) for (const n of G.world.nests) if (!n.dead) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (nest == null || d < nest) nest = d; }
@@ -228,8 +228,9 @@ requestAnimationFrame(nextFrame);
 
 window.__g = {
   G, SAVE, CM, startMission, spawnAlien, spawnGroup, explode, menuArrow,
-  win() { const w0 = G.world; if (w0.gen) { w0.gen.cells = 3; w0.gen.done = true; w0.cells.forEach(c => { c.carried = false; c.delivered = true; }); } if (w0.main === 'alpha') { w0.alphaDead = true; if (G.alpha) G.alpha.hp = 0; } m2Win(w0); G.world.terminals.forEach(t => { t.done = true; t.progress = 1; t.unlocked = true; }); G.world.nests.forEach(n => { n.dead = true; n.hp = 0; n.holes.forEach(h => { h.dead = true; }); }); checkObjectives(); },
+  win() { const w0 = G.world; if (w0.gen) { w0.gen.cells = 3; w0.gen.done = true; w0.cells.forEach(c => { c.carried = false; c.delivered = true; }); } if (w0.main === 'alpha') { w0.alphaDead = true; if (G.alpha) G.alpha.hp = 0; } m2Win(w0); qmWin(w0); G.world.terminals.forEach(t => { t.done = true; t.progress = 1; t.unlocked = true; }); G.world.nests.forEach(n => { n.dead = true; n.hp = 0; n.holes.forEach(h => { h.dead = true; }); }); checkObjectives(); },
   tp(x, y) { G.player.x = x; G.player.y = y; },
   god() { G.player.hp = 1e9; },
   AQ, FX,
+  spawnColossus(kind, x, y) { const p = G.player, B = spawnColossus(kind, x == null ? p.x + 500 : x, y == null ? p.y : y); if (B) coloWake(B); return B; }, // 04i: 'worm' | 'foundry' | 'fermata', awake
 };

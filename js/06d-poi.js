@@ -54,7 +54,7 @@ function genPoi(w, level) {
   const clear = (x, y, pad) => x > 260 && y > 260 && x < W - 260 && y < H - 260 &&
     !w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + pad) ** 2) && !w.pools.some(q => d2(x, y, q.x, q.y) < (q.r + pad) ** 2) &&
     !w.maws.some(m => d2(x, y, m.x, m.y) < (m.r + pad) ** 2) && !w.props.some(o => d2(x, y, o.x, o.y) < (pad + 60) ** 2);
-  const E = w.evac, keys = [w.start, w.extract, w.tower, w.blackbox, w.gen, w.den, w.clutch, w.post, w.roost, w.heart, E, E && E.pad, E && E.path[1]]
+  const E = w.evac, keys = [w.start, w.extract, w.tower, w.blackbox, w.gen, w.den, w.clutch, w.post, w.roost, w.heart, w.camp, E, E && E.pad, E && E.path[1]]
     .concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests).filter(Boolean);
   w.pois = [];
   for (const k of kinds) {

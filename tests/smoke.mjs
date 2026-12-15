@@ -528,11 +528,28 @@ try {
       for (let i = 0; i < 10; i++) { const a = spawnAlien(CODA_TYPES[i % 5], p.x + Math.cos(i) * 300, p.y + Math.sin(i) * 300, true, true); if (a) a.emerge = 0; }
       startBreach(p.x + 400, p.y + 100, 10);
       await new Promise(res => setTimeout(res, 2500)); SAVE.gfx = 'low'; await new Promise(res => setTimeout(res, 800)); SAVE.gfx = 'high';
-      o.units = G.aliens.some(a => a.d.coda) && G.aliens.every(a => a.d.coda); o.spires = G.world.nests.every(n => n.spire);
+      o.units = G.aliens.some(a => a.d.coda) && G.aliens.every(a => a.d.coda || a.colo); o.spires = G.world.nests.every(n => n.spire);
       return o;
     });
     check(r.hud && r.units && r.spires, 'a Coda firefight with a rift draws without errors on high and low graphics');
     await page.evaluate(() => { window.__faction = null; CODA_ON = false; });
+    await page.close();
+  }
+  console.log('Colossi (high and low graphics)');
+  {
+    const page = await open({ level: 7, best: 7, tutDone: true });
+    await page.evaluate(() => { window.__faction = 'bugs'; window.__colossus = 'off'; });
+    await deploy(page);
+    const r = await page.evaluate(async () => {
+      __g.god(); const p = G.player, o = {};
+      const W = __g.spawnColossus('worm', p.x + 300, p.y), F = __g.spawnColossus('foundry', p.x - 350, p.y); F.dropT = 1;
+      await new Promise(res => setTimeout(res, 3000)); SAVE.gfx = 'low'; await new Promise(res => setTimeout(res, 1500)); SAVE.gfx = 'high';
+      o.awake = W.awake && F.awake && !!coloEngaged(); o.moved = W.state !== 'idle';
+      explode(F.x, F.y, 120, 3000); o.hurt = F.hp < F.max;
+      window.__colossus = null;
+      return o;
+    });
+    check(r.awake && r.moved && r.hurt, 'a worm and a walking factory fight, take blast damage and draw without errors on high and low graphics');
     await page.close();
   }
   console.log('Phone');

@@ -88,7 +88,15 @@ const BOOSTERS = {
   lungs: { name: 'Marathon Lungs', desc: 'Sprint longer and get your breath back faster.' },
   packed: { name: 'Packed Pod', desc: 'Reinforce with full ammo, grenades and stims.' },
   budget: { name: 'Extra Reinforcements', desc: '+2 reinforcements every mission.' },
+  // round 6 (wired in 06e-terrain.js and small hooks); bought with samples like primaries
+  surefoot: { name: 'Sure Footing', desc: 'Mud, water, deep snow and quakes no longer slow you.' },
+  lastwind: { name: 'Last Wind', desc: 'Keep sprinting when out of breath: it costs health instead (stops at 25 HP).' },
+  muffle: { name: 'Signal Static', desc: 'Enemies calling for help take 5 s instead of 3.' },
+  sense: { name: 'Sample Sense', desc: 'Samples near you show on the minimap and glow brighter.' },
+  pilot: { name: 'Express Pickup', desc: 'The Heron arrives 15 s sooner when you call extraction.' },
+  rush: { name: 'Adrenal Dose', desc: 'Stims also give 6 s of faster, tireless running.' },
 };
+Object.assign(UNLOCK_COST, { surefoot: { c: 4, r: 0 }, lastwind: { c: 5, r: 0 }, muffle: { c: 6, r: 0 }, sense: { c: 4, r: 0 }, pilot: { c: 6, r: 1 }, rush: { c: 5, r: 0 } });
 
 /* armour sets: picked on the briefing Loadout tab. The weight class trades speed and stamina regen against damage taken;
    each set carries one passive (`pas`, checked with armourHas(k)). 'oathline' is the default and plays exactly like the old soldier. */
@@ -119,13 +127,22 @@ Object.assign(UNLOCK_COST, { skein: { c: 5, r: 0 }, courier: { c: 5, r: 0 }, bul
 function armourTip(a) { const w = ARMOUR_WT[a.wt], pc = v => (v > 1 ? '+' : '') + Math.round((v - 1) * 100) + '%';
   return w.name + (a.wt === 'medium' ? '' : ' · Speed ' + pc(w.spd) + ' · Regen ' + pc(w.stam) + ' · Damage taken ' + pc(w.dmg)) + ' · ' + ARMOUR_PAS[a.pas].name + ' · ' + ARMOUR_PAS[a.pas].desc; }
 
-/* planet hazards: one per mission from mission 2 (frost worlds never get heat) */
+/* planet hazards: one per mission from mission 2, picked by hazardKeys(biome) in genWorld. `only`: biomes it can appear on,
+   `no`: biomes it never appears on, `x2`: biomes where it is twice as likely (its home). The round-6 ones run in 06e-terrain.js. */
 const HAZARDS = {
   ion: { name: 'Ion Storms', desc: 'Storms knock stratagems offline for 15 s at a time.', col: '#7ab8ff' },
   meteor: { name: 'Meteor Showers', desc: 'Burning rocks fall around you. They crush bugs too.', col: '#ff8a3a' },
-  heat: { name: 'Scorching Heat', desc: 'Stamina recovers half as fast.', col: '#ff5a3c' },
-  tremor: { name: 'Tremors', desc: 'Quakes shake the ground and slow you down.', col: '#c8a070' },
+  heat: { name: 'Scorching Heat', desc: 'Stamina recovers half as fast.', col: '#ff5a3c', no: ['snow'] },
+  tremor: { name: 'Tremors', desc: 'Quakes slow you down and shake bugs out of the ground.', col: '#c8a070' },
+  firewhirl: { name: 'Fire Whirls', desc: 'Pillars of fire wander the land. They set you and bugs alight and leave the ground burning. Dive or find water to put yourself out.', col: '#ff7a2a', only: ['ash', 'spores'], x2: ['ash'] },
+  acidrain: { name: 'Acid Rain', desc: 'Corrosive downpours eat at you in the open. Shelter by big rocks or under a shield dome. A warning comes first.', col: '#b6e04a', only: ['spores'], x2: ['spores'] },
+  cryo: { name: 'Cryo Geysers', desc: 'Vents burst with freezing mist. Caught in one, you crawl for a few seconds. Watch for the hiss and the ring.', col: '#8fe0ff', only: ['snow'], x2: ['snow'] },
 };
+function hazardKeys(biome) { // biome = pal.weather ('spores' hive, 'ash', 'snow' frost); home hazards count twice
+  const out = [];
+  for (const k of Object.keys(HAZARDS)) { const h = HAZARDS[k]; if ((h.only && !h.only.includes(biome)) || (h.no && h.no.includes(biome))) continue; out.push(k); if (h.x2 && h.x2.includes(biome)) out.push(k); }
+  return out;
+}
 const PACKS = { // backpack stats (Engineering Bay adds the bonus in brackets)
   jump: { name: 'Jump Pack', short: 'JUMP', cd: 5, dist: 270 },
   dog: { name: 'Guard Dog', short: 'DOG', ammo: 400, range: 280, rate: 0.12, dmg: 20 }, // (+100 ammo)
@@ -164,6 +181,8 @@ const ORDER_TYPES = [
 const SCALE_CAP = 10;
 function lvlScale(level) { return Math.min(level, SCALE_CAP); }
 const MISSION_LIMIT = 25 * 60; // seconds until the destroyer leaves orbit
+/* this map's limit: Blitz and Eradication maps set a shorter w.limit (06e-ops.js) */
+function missionLimit() { return (typeof G !== 'undefined' && G.world && G.world.limit) || MISSION_LIMIT; }
 
 /* Difficulty multipliers. Hard sets the reference enemy stats and Normal is the default. */
 const DIFFS = [
@@ -185,6 +204,9 @@ const MODIFIERS = [
   { id: 'swarm', name: 'Swarming', desc: 'Bigger groups and faster nest spawns.', pay: 0.3, apply: d => { d.group *= 1.3; d.nest *= 0.8; d.wave *= 0.8; } },
   { id: 'slow', name: 'Long cooldowns', desc: 'Stratagem cooldowns are 40% longer.', pay: 0.15, apply: d => { d.cd *= 1.4; } },
   { id: 'blackout', name: 'Blackout', desc: 'No minimap.', pay: 0.2, apply: () => {} },
+  // op: operation-wide only (06e-ops.js): never a briefing toggle or a Daily Op pick
+  { id: 'thin', name: 'Thin ranks', desc: '2 fewer reinforcements.', pay: 0.15, op: true, apply: d => { d.lives = Math.max(1, d.lives - 2); } },
+  { id: 'patrol', name: 'Heavy patrols', desc: '50% more patrols.', pay: 0.15, op: true, apply: d => { d.patrol = (d.patrol || 1) * 1.5; } },
 ];
 const modById = id => MODIFIERS.find(m => m.id === id);
 /* Veteran rank: XP from every mission (win or loss) raises the rank (1..VET_MAX); some ranks add a small permanent perk.
@@ -208,7 +230,7 @@ const vetPay = () => (hasPerk('pay1') ? 0.05 : 0) + (hasPerk('pay2') ? 0.1 : 0) 
 function dayKey() { return new Date().toISOString().slice(0, 10); }
 function daySeed(k) { let h = 7; for (let i = 0; i < k.length; i++) h = (Math.imul(h, 31) + k.charCodeAt(i)) >>> 0; return h; }
 function dailyLevel(k) { return 3 + ((mulberry32(daySeed(k))() * 14) | 0); }
-function dailyMods(k) { const r = mulberry32(daySeed(k) ^ 0xda11), pool = MODIFIERS.map(m => m.id), out = []; while (out.length < 2) out.push(pool.splice((r() * pool.length) | 0, 1)[0]); return out; }
+function dailyMods(k) { const r = mulberry32(daySeed(k) ^ 0xda11), pool = MODIFIERS.filter(m => !m.op).map(m => m.id), out = []; while (out.length < 2) out.push(pool.splice((r() * pool.length) | 0, 1)[0]); return out; }
 function dailyScore(win, kills, samples, deaths, clock, pay) { return Math.max(0, Math.round((kills * 10 + samples * 25 + (win ? 2000 + Math.max(0, 1500 - clock) : 0) - deaths * 150) * (1 + pay))); }
 
 /* Melee (V or middle mouse). Picked on the briefing screen. */

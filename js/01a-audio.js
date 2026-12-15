@@ -388,6 +388,16 @@ const AU = (() => {
     sentry() { gun(0.32, 3400, 2400, 110, 0.8, 0.2, 2); }, // sentry: lighter automatic fire
     mortar() { tone(85, 0.35, 'sine', 0.5, 0.45); hiss(0.25, 0.3, 450, 6, 0.4, 0, 'bandpass'); hiss(0.1, 0.3, 1200, 1, 0.3, 0, 'lowpass', grit(2)); clank(260, 0.06, 0.05); }, // hollow tube thoomp
     rsentry() { tone(1200, 0.06, 'square', 0.05); S.rocket(); }, // lock tone, then the rocket
+    /* round-6 stratagems (05d-arsenal) */
+    kestrel() { tone(1500, 0.05, 'square', 0.06); tone(1900, 0.05, 'square', 0.06, 1, 0.05); S.rocket(); }, // seeker chirp, then the launch
+    locktone(k) { tone(700 + (k || 0) * 900, 0.05, 'square', 0.05); }, // climbs as the lock builds
+    locked() { tone(1800, 0.25, 'square', 0.07); tone(2400, 0.25, 'sine', 0.05); },
+    arczap() { hiss(0.22, 0.4, 5500, 0.8, 0.3, 0, 'bandpass', grit(3)); tone(rand(120, 160), 0.2, 'sawtooth', 0.12, 0.6); tone(rand(1400, 2000), 0.12, 'sawtooth', 0.05, 0.3); },
+    lance() { tone(2400, 0.12, 'sawtooth', 0.08, 0.2); hiss(0.05, 0.7, 6000, 1, 0.4, 0, 'lowpass', grit(5)); thump(40, 0.8, 0.6); tone(50, 1.2, 'sine', 0.5, 0.5, 0.02); hiss(1.6, 0.25, 700, 1, 0.2, 0.05); }, // a crack from orbit and a deep boom
+    creep() { for (let i = 0; i < 2; i++) { tone(560, 0.3, 'square', 0.07, 1, i * 0.6); tone(420, 0.3, 'square', 0.07, 1, i * 0.6 + 0.3); } for (let i = 0; i < 9; i++) { const t = 0.2 + i * 0.9; tone(42, 0.4, 'sine', 0.2, 0.6, t); hiss(0.4, 0.08, 300, 1, 0.5, t); } }, // klaxon, then the guns walk
+    veil() { for (let i = 0; i < 5; i++) { tone(46, 0.3, 'sine', 0.18, 0.6, i * 0.09); } hiss(1.2, 0.12, 2200, 0.8, 0.5, 0.1, 'lowpass'); },
+    pavise() { clank(rand(300, 420), 0.09, 0); thump(110, 0.12, 0.3); },
+    pavbreak() { clank(200, 0.12, 0); clank(160, 0.1, 0.06); hiss(0.4, 0.2, 1500, 1, 0.4); tone(90, 0.3, 'sawtooth', 0.1, 0.5); },
     dog() { gun(0.18, 4500, 3200, 160, 0.5, 0.1, 1.5); }, // guard dog: small-calibre pops
     mines() { hiss(0.2, 0.3, 600, 1, 0.4); for (let i = 0; i < 14; i++) clank(rand(900, 2200), 0.04, 0.15 + Math.random() * 0.6); }, // scattered mines clinking down
     minearm() { tone(2400, 0.04, 'square', 0.03); },
