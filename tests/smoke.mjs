@@ -203,6 +203,41 @@ try {
     check(await page.evaluate(() => !document.getElementById('restartBtn')), 'a new player sees no Restart campaign button');
     await page.close();
   }
+  console.log('Ship terminal keys');
+  {
+    const page = await open({ level: 2, best: 2, wins: 1, tutDone: true });
+    const now = () => page.evaluate(() => ({ id: TERM.id, tab: TERM.tabId, cmp: document.getElementById('shipTerm').classList.contains('t-compare'), state: G.state }));
+    const press = async (...ks) => { for (const k of ks) await page.keyboard.press(k); return now(); };
+    const f = await page.evaluate(() => {
+      const t = document.getElementById('shipTerm');
+      TERM.go('loadout', null, null, true); document.activeElement?.blur?.();
+      return { frame: !!t && ['tTabs', 'tRail', 'tBody', 'tFoot'].every(id => t.contains(document.getElementById(id))), order: Object.values(TERM.defs).sort((a, b) => a.order - b.order).map(d => d.id) };
+    });
+    check(f.frame, 'the ship terminal has header tabs, a terminal rail, a body and a footer');
+    const L = f.order, h = L.indexOf('loadout'), t = [await press('KeyT'), await press('Shift+KeyT'), await press('Shift+KeyT')];
+    check(t[0].id === L[(h + 1) % L.length] && t[1].id === 'loadout' && t[2].id === L[(h + L.length - 1) % L.length], 'T steps to the next terminal and Shift+T goes back');
+    let s = await press('Escape'), s2 = await press('Escape');
+    check(s.id === 'loadout' && s2.id === 'loadout' && s.state === 'menu' && s2.state === 'menu' && await page.isVisible('#shipTerm'), 'Esc returns to the loadout terminal and never leaves the menu');
+    await page.evaluate(() => { // temporary terminals: one with compare info, one without
+      const render = () => '<div class="t-view"><button data-nav>x</button></div>', tabs = [['a', 'A'], ['b', 'B']];
+      TERM.add('ztest', { title: 'ZTEST', short: 'Z', order: 99, tabs, compare: () => true, render });
+      TERM.add('zplain', { title: 'ZPLAIN', short: 'P', order: 98, tabs, render });
+      TERM.go('ztest', 'a', null, true);
+    });
+    const e = [await press('KeyE'), await press('KeyE'), await press('KeyQ')];
+    check(e.every(x => x.id === 'ztest') && e.map(x => x.tab).join() === 'b,a,b', 'E and Q switch the header tabs and wrap');
+    const d = [await press('Digit1'), await press('Digit2'), await press('Digit3')];
+    check(d.map(x => x.tab).join() === 'a,b,b', 'digit keys pick a tab; a missing one does nothing');
+    const c = [await press('Tab'), await press('Escape'), await press('Tab'), await press('Tab')];
+    await page.evaluate(() => TERM.go('zplain', 'a', null, true));
+    const p = await press('Tab');
+    check(c[0].cmp && c[1].id === 'ztest' && !c[1].cmp && c[2].cmp && !c[3].cmp && !p.cmp && !await page.evaluate(() => TERM.compare), 'Tab toggles compare only where the screen has it, and Esc closes compare first');
+    await page.evaluate(() => { TERM.go('ztest', 'a', null, true); const g = document.createElement('dialog'); g.id = 'zdlg'; g.textContent = 'test'; document.body.appendChild(g); g.showModal(); });
+    s = await press('KeyE', 'Digit2', 'KeyT', 'Tab', 'Escape');
+    check(s.id === 'ztest' && s.tab === 'a' && !s.cmp && s.state === 'menu', 'terminal keys do nothing while a dialog is open');
+    check(await page.evaluate(() => { document.getElementById('zdlg').remove(); delete TERM.defs.ztest; delete TERM.defs.zplain; TERM.go('loadout'); return TERM.id === 'loadout' && !document.querySelector('[data-term^="z"]'); }), 'the temporary terminals are removed');
+    await page.close();
+  }
   {
     const page = await open({ level: 2, best: 2, wins: 1, tutDone: true, samples: { c: 10, r: 0 } });
     const r = await page.evaluate(() => {
