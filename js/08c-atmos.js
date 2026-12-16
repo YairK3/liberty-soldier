@@ -77,14 +77,58 @@ function atmPat(slot, tex, rgb) { // a repeating pattern of one mask tinted with
 }
 /* fill a buffer with a pattern layer anchored in the world. k: buffer pixels per screen pixel; par: parallax (1 = on the ground,
    more = nearer the camera); th: rotation; ux, uy: world units per texel along and across; dx, dy: drift so far (world units). */
-function atmLayer(g, pat, k, par, th, ux, uy, dx, dy, alpha) {
+function atmLayer(g, pat, k, par, th, ux, uy, dx, dy, alpha, m) { // m: extra margin in buffer pixels round the view (atmLayerC)
   if (alpha < 0.004) return;
+  m = m || 0;
   const S = SCALE * k, cx = G.cam.x * par, cy = G.cam.y * par, c = Math.cos(th), s = Math.sin(th), T = ATM.T;
   const qx = ((c * dx + s * dy) / ux) % T, qy = ((-s * dx + c * dy) / uy) % T;
-  g.setTransform(S, 0, 0, S, (VW / 2 + ATM.sx) * k - cx * S, (VH / 2 + ATM.sy) * k - cy * S);
+  g.setTransform(S, 0, 0, S, (VW / 2 + ATM.sx) * k + m - cx * S, (VH / 2 + ATM.sy) * k + m - cy * S);
   g.rotate(th); g.scale(ux, uy); g.translate(qx, qy);
-  const lx = (c * cx + s * cy) / ux - qx, ly = (-s * cx + c * cy) / uy - qy, L = Math.hypot(VW, VH) * 0.5 / SCALE / Math.min(ux, uy) + 2;
+  const lx = (c * cx + s * cy) / ux - qx, ly = (-s * cx + c * cy) / uy - qy, L = (Math.hypot(VW, VH) * 0.5 / SCALE + m * 1.5 / S) / Math.min(ux, uy) + 2;
   g.globalAlpha = Math.min(1, alpha); g.fillStyle = pat; g.fillRect(lx - L, ly - L, L * 2, L * 2);
+}
+/* The same layer through a cache: a rotated, stretched pattern fill is the costly part (several ms a layer in software raster), and
+   every layer is a rigid function of the camera, the zoom and its own drift. So each slot keeps the layer rendered once, at full
+   strength, over the view plus a margin, and every frame draws that buffer back moved by how far the camera and the drift went
+   since (and scaled by the zoom change), at this frame's alpha and blend mode. Content and alpha are exactly those of atmLayer up to
+   one bilinear resample of very soft noise. A slot re-renders when its pattern or shape changes, when the zoom has changed by more
+   than 2%, or when the margin runs short; at most one slot that is merely running short re-renders per frame (ATM.cf). */
+const ATM_C = {}, ATM_CM = 40; // slots; margin in buffer pixels
+function atmLayerC(g, slot, pat, k, par, th, ux, uy, dx, dy, alpha) {
+  if (alpha < 0.004) return;
+  const bw = Math.ceil(VW * k), bh = Math.ceil(VH * k), S1 = SCALE * k;
+  let L = ATM_C[slot];
+  if (!L) L = ATM_C[slot] = { c: null, g: null, m: ATM_CM, pat: null, k: 0, par: 0, th: 0, ux: 0, uy: 0, S0: 0, ox: 0, oy: 0, cx: 0, cy: 0, dx: 0, dy: 0, used: 0, at: 0 };
+  let m = L.m;
+  L.used = ATM.frame;
+  const O1x = (VW / 2 + ATM.sx) * k, O1y = (VH / 2 + ATM.sy) * k;
+  let fresh = !L.c || L.c.width !== bw + m * 2 || L.c.height !== bh + m * 2 || L.pat !== pat || L.k !== k || L.par !== par || L.th !== th || L.ux !== ux || L.uy !== uy;
+  let r = 0, e = 0, f = 0;
+  if (!fresh) {
+    r = S1 / L.S0;
+    const Dx = G.cam.x * par - L.cx - (dx - L.dx), Dy = G.cam.y * par - L.cy - (dy - L.dy);
+    e = O1x - r * (L.ox + L.S0 * Dx); f = O1y - r * (L.oy + L.S0 * Dy);
+    const sl = Math.min(-e, -f, e + L.c.width * r - bw, f + L.c.height * r - bh); // spare margin left on the tightest side
+    if (sl < 0 || Math.abs(r - 1) > 0.02) { fresh = true; if (sl < 0 && ATM.frame - L.at < 12 && m < 192) m = L.m = Math.round(m * 1.5); } // a fast layer (storm sheets) gets a wider margin
+    else if (sl < m * 0.4 && ATM.cf !== ATM.frame) { ATM.cf = ATM.frame; fresh = true; } // running short: re-render, one slot a frame
+  }
+  if (fresh) {
+    if (!L.c || L.c.width !== bw + m * 2 || L.c.height !== bh + m * 2) { L.c = fxCanvas(bw + m * 2, bh + m * 2); L.g = L.c.getContext('2d'); }
+    const cg = L.g; cg.setTransform(1, 0, 0, 1, 0, 0); cg.globalCompositeOperation = 'source-over'; cg.globalAlpha = 1; cg.clearRect(0, 0, L.c.width, L.c.height);
+    atmLayer(cg, pat, k, par, th, ux, uy, dx, dy, 1, m);
+    L.pat = pat; L.k = k; L.par = par; L.th = th; L.ux = ux; L.uy = uy; L.S0 = S1; L.ox = O1x + m; L.oy = O1y + m;
+    L.cx = G.cam.x * par; L.cy = G.cam.y * par; L.dx = dx; L.dy = dy; L.at = ATM.frame;
+    r = 1; e = O1x - L.ox; f = O1y - L.oy;
+  }
+  // At half resolution and finer, an unscaled redraw snaps to whole pixels (an aligned copy instead of a filtered resample, a third of
+  // the cost in software raster); the soft layers land at most a pixel of a half-size buffer from where they belong.
+  if (k >= 0.5 && Math.abs(r - 1) < 0.0005) { r = 1; e = Math.round(e); f = Math.round(f); }
+  g.setTransform(r, 0, 0, r, e, f); g.globalAlpha = Math.min(1, alpha); g.drawImage(L.c, 0, 0);
+}
+function atmCacheTrim() { // from atmTick: drop the buffers of layers not drawn for a few seconds (weather ended, time of day moved on)
+  ATM.frame = (ATM.frame || 0) + 1;
+  if (ATM.frame % 120) return;
+  for (const k in ATM_C) if (ATM.frame - ATM_C[k].used > 240) delete ATM_C[k];
 }
 
 /* ---------- the sky: sunlit and shadow colours for this hour, biome and weather ---------- */
@@ -113,6 +157,7 @@ function atmSky(pal) {
   ATM.ambS = 'rgb(' + (((lit[0] * 0.7 + shd[0] * 0.3) * 255) | 0) + ',' + (((lit[1] * 0.7 + shd[1] * 0.3) * 255) | 0) + ',' + (((lit[2] * 0.7 + shd[2] * 0.3) * 255) | 0) + ')';
 }
 function atmTick(dt, sx, sy) { // once a frame, from draw(): wind drift (integrated, so a turning wind never makes the layers jump)
+  atmCacheTrim();
   const g = 1 + 2.2 * (WX.gust || 0) + (G.world && G.world.weather === 'blizzard' ? 1.2 * WX.dens : 0), a = WX.ang || 0;
   ATM.dx += Math.cos(a) * dt * g; ATM.dy += Math.sin(a) * dt * g; ATM.wt += dt; ATM.sx = sx; ATM.sy = sy;
   if (ATM.bolt.t < 9) ATM.bolt.t += dt;
@@ -125,8 +170,8 @@ function atmSkyLight(lg) { // right after the light map is filled with the sunli
   const K = ATM.cloudK; if (K < 0.04 || FX.reducedWeather) return;
   const pat = atmPat('cs', 'cloud', ATM.shdS), st = ATM.sky.stretch, U = 3.4, go = lg.globalCompositeOperation;
   lg.save(); lg.globalCompositeOperation = 'source-over';
-  atmLayer(lg, pat, FX.lk, 1, SUN_TH, U * st, U, ATM.dx * 15, ATM.dy * 15, 0.9 * K);           // high, slow deck
-  atmLayer(lg, pat, FX.lk, 1, SUN_TH, U * 0.52 * st, U * 0.52, ATM.dx * 27 + 370, ATM.dy * 27 + 140, 0.34 * K); // lower, faster scud
+  atmLayerC(lg, 'L1', pat, FX.lk, 1, SUN_TH, U * st, U, ATM.dx * 15, ATM.dy * 15, 0.9 * K);           // high, slow deck
+  atmLayerC(lg, 'L2', pat, FX.lk, 1, SUN_TH, U * 0.52 * st, U * 0.52, ATM.dx * 27 + 370, ATM.dy * 27 + 140, 0.34 * K); // lower, faster scud
   lg.restore(); lg.globalAlpha = 1; lg.globalCompositeOperation = go;
 }
 function atmGlow(gg) { // from dnLights (after the flashlight beam): light shafts hanging in the air where the sun gets through
@@ -135,8 +180,8 @@ function atmGlow(gg) { // from dnLights (after the flashlight beam): light shaft
   const st = S.stretch, U = 3.4, go = gg.globalCompositeOperation;
   gg.save(); gg.globalCompositeOperation = 'lighter';
   // skylight: where a cloud hides the sun, the blue of the sky is what is left (it is this that makes the shadows cool on red ground)
-  if (f > 0.05) atmLayer(gg, atmPat('fill', 'cloud', (ATM_BIOME[w.pal.weather] || ATM_BIOME.ash).sky), FX.gk, 1, SUN_TH, U * st, U, ATM.dx * 15, ATM.dy * 15, f * 0.3);
-  if (a >= 0.012) atmLayer(gg, atmPat('gap', 'gap', atmRgb(S.sun, ATM.lum > 0.4 ? 0.9 : 0.55)), FX.gk, 1.06, SUN_TH, U * st, U, ATM.dx * 15 - 26, ATM.dy * 15 - 34, a);
+  if (f > 0.05) atmLayerC(gg, 'L3', atmPat('fill', 'cloud', (ATM_BIOME[w.pal.weather] || ATM_BIOME.ash).sky), FX.gk, 1, SUN_TH, U * st, U, ATM.dx * 15, ATM.dy * 15, f * 0.3);
+  if (a >= 0.012) atmLayerC(gg, 'L4', atmPat('gap', 'gap', atmRgb(S.sun, ATM.lum > 0.4 ? 0.9 : 0.55)), FX.gk, 1.06, SUN_TH, U * st, U, ATM.dx * 15 - 26, ATM.dy * 15 - 34, a);
   gg.restore(); gg.globalAlpha = 1; gg.globalCompositeOperation = go;
 }
 function atmVig() { // lens vignette: soft, neutral, a little cool; multiplied into the light map
@@ -181,20 +226,20 @@ function atmLightPost(lg, w, vis) { // from updateLighting, after every light is
    compositeLighting then draws once. No extra full-screen pass. */
 function atmBloom() {
   const gw = FX.glow.width, gh = FX.glow.height;
-  if (!ATM.b4 || ATM.b4.width !== gw || ATM.b4.height !== gh) { ATM.b4 = fxCanvas(gw, gh); ATM.b8 = fxCanvas(gw >> 1, gh >> 1); ATM.b16 = fxCanvas(gw >> 2, gh >> 2); ATM.gfin = fxCanvas(gw, gh); }
-  const c4 = ATM.b4.getContext('2d'), c8 = ATM.b8.getContext('2d'), c16 = ATM.b16.getContext('2d'), gf = ATM.gfin.getContext('2d');
+  if (!ATM.b4 || ATM.b4.lw !== gw || ATM.b4.lh !== gh) { ATM.b4 = fxSurf(gw, gh); ATM.b8 = fxSurf(gw >> 1, gh >> 1); ATM.b16 = fxSurf(gw >> 2, gh >> 2); ATM.gfin = fxSurf(gw, gh); }
+  const b4 = ATM.b4, b8 = ATM.b8, b16 = ATM.b16, c4 = b4.getContext('2d'), c8 = b8.getContext('2d'), c16 = b16.getContext('2d'), gf = ATM.gfin.getContext('2d');
   c4.globalCompositeOperation = 'copy'; c4.globalAlpha = 1; c4.drawImage(cv, 0, 0, gw, gh);
   c4.globalCompositeOperation = 'color-burn'; c4.fillStyle = 'rgb(66,70,78)'; c4.fillRect(0, 0, gw, gh); // keep what is brighter than ~0.72
-  c8.globalCompositeOperation = 'copy'; c8.drawImage(ATM.b4, 0, 0, ATM.b8.width, ATM.b8.height);
-  c16.globalCompositeOperation = 'copy'; c16.drawImage(ATM.b8, 0, 0, ATM.b16.width, ATM.b16.height);
-  c8.globalCompositeOperation = 'lighter'; c8.globalAlpha = 0.8; c8.drawImage(ATM.b16, 0, 0, ATM.b8.width, ATM.b8.height); c8.globalAlpha = 1;
-  c8.globalCompositeOperation = 'multiply'; c8.fillStyle = 'rgb(255,226,196)'; c8.fillRect(0, 0, ATM.b8.width, ATM.b8.height); // halation: the spill is warm
+  c8.globalCompositeOperation = 'copy'; c8.drawImage(b4, 0, 0, gw, gh, 0, 0, b8.lw, b8.lh);
+  c16.globalCompositeOperation = 'copy'; c16.drawImage(b8, 0, 0, b8.lw, b8.lh, 0, 0, b16.lw, b16.lh);
+  c8.globalCompositeOperation = 'lighter'; c8.globalAlpha = 0.8; c8.drawImage(b16, 0, 0, b16.lw, b16.lh, 0, 0, b8.lw, b8.lh); c8.globalAlpha = 1;
+  c8.globalCompositeOperation = 'multiply'; c8.fillStyle = 'rgb(255,226,196)'; c8.fillRect(0, 0, b8.lw, b8.lh); // halation: the spill is warm
   gf.globalCompositeOperation = 'copy'; gf.globalAlpha = 1; gf.drawImage(FX.glow, 0, 0);
-  gf.globalCompositeOperation = 'lighter'; gf.globalAlpha = 0.3 + 0.16 * ATM.sky.shaft; gf.imageSmoothingQuality = 'high'; gf.drawImage(ATM.b8, 0, 0, gw, gh); gf.globalAlpha = 1;
+  gf.globalCompositeOperation = 'lighter'; gf.globalAlpha = 0.3 + 0.16 * ATM.sky.shaft; gf.imageSmoothingQuality = 'high'; gf.drawImage(b8, 0, 0, b8.lw, b8.lh, 0, 0, gw, gh); gf.globalAlpha = 1;
   // lights glow in murk: the veil drawn later dims everything under it, so the blurred glow is put back in ahead of it. (It cannot go
   // into the air buffer itself: glow masks carry alpha where they are black, and that alpha would show as dark boxes in the fog.)
   const wd = G.world && G.world.weather && !G.tut ? WX.dens * WEATHER[G.world.weather].veil : ATM.sky.mist * 0.4;
-  if (wd > 0.05 && FX.g2) { gf.globalAlpha = Math.min(1, 0.75 * wd); gf.drawImage(FX.g2, 0, 0, gw, gh); gf.globalAlpha = 1; }
+  if (wd > 0.05 && FX.g2) { gf.globalAlpha = Math.min(1, 0.75 * wd); gf.drawImage(FX.g2, 0, 0, FX.g2.lw, FX.g2.lh, 0, 0, gw, gh); gf.globalAlpha = 1; }
   return ATM.gfin;
 }
 
@@ -214,40 +259,48 @@ function atmAir(hi, k, dens, psx, psy, ca, sa, air) {
     g.globalAlpha = A * (k === 'fog' ? 0.5 : 0.42); g.fillStyle = 'rgb(' + col + ')'; g.fillRect(0, 0, bw, bh);
     if (!lo) {
       if (k === 'fog') {
-        atmLayer(g, atmPat('a1', 'puff', col), sc, 1, 0.3, 2.7, 2.7, dx * 9, dy * 9, A * 0.62);
-        atmLayer(g, atmPat('a2', 'cloud', col), sc, 1.3, 1.1, 1.7, 1.7, dx * 21 + 90, dy * 21 + 310, A * 0.5);
+        atmLayerC(g, 'L5', atmPat('a1', 'puff', col), sc, 1, 0.3, 2.7, 2.7, dx * 9, dy * 9, A * 0.62);
+        atmLayerC(g, 'L6', atmPat('a2', 'cloud', col), sc, 1.3, 1.1, 1.7, 1.7, dx * 21 + 90, dy * 21 + 310, A * 0.5);
       } else if (k === 'blizzard') {
-        atmLayer(g, atmPat('a1', 'puff', col), sc, 1.15, wa, 5.2, 2.2, dx * 150, dy * 150, A * 0.6);       // gust fronts sweeping through
-        atmLayer(g, atmPat('a2', 'sheet', atmRgb([236, 242, 252], air)), sc, 1.45, wa, 2.6, 2.2, dx * 330 + 200, dy * 330, 0.4 * dens);
+        atmLayerC(g, 'L7', atmPat('a1', 'puff', col), sc, 1.15, wa, 5.2, 2.2, dx * 150, dy * 150, A * 0.6);       // gust fronts sweeping through
+        atmLayerC(g, 'L8', atmPat('a2', 'sheet', atmRgb([236, 242, 252], air)), sc, 1.45, wa, 2.6, 2.2, dx * 330 + 200, dy * 330, 0.4 * dens);
       } else {
-        atmLayer(g, atmPat('a1', 'puff', col), sc, 1.2, wa, 6, 2.2, dx * 120, dy * 120, A * 0.75);         // rolling dust walls
-        atmLayer(g, atmPat('a2', 'sheet', atmRgb(c, air * 1.25)), sc, 1.5, wa, 3, 2.4, dx * 260 + 120, dy * 260 + 60, 0.45 * dens);
+        atmLayerC(g, 'L9', atmPat('a1', 'puff', col), sc, 1.2, wa, 6, 2.2, dx * 120, dy * 120, A * 0.75);         // rolling dust walls
+        atmLayerC(g, 'L10', atmPat('a2', 'sheet', atmRgb(c, air * 1.25)), sc, 1.5, wa, 3, 2.4, dx * 260 + 120, dy * 260 + 60, 0.45 * dens);
       }
       if (S.shaft > 0.25 && ATM.cloudK < 0.9) { g.globalCompositeOperation = 'lighter'; // low sun through the murk
-        atmLayer(g, atmPat('a3', 'gap', atmRgb(S.sun, 0.5)), sc, 1.1, SUN_TH, 3.4 * S.stretch, 3.4, dx * 15 - 40, dy * 15 - 52, 0.3 * S.shaft * dens * (1 - ATM.cloudK)); g.globalCompositeOperation = 'source-over'; }
+        atmLayerC(g, 'L11', atmPat('a3', 'gap', atmRgb(S.sun, 0.5)), sc, 1.1, SUN_TH, 3.4 * S.stretch, 3.4, dx * 15 - 40, dy * 15 - 52, 0.3 * S.shaft * dens * (1 - ATM.cloudK)); g.globalCompositeOperation = 'source-over'; }
     }
     // the clear pocket round the soldier (the same radii and falloff as the visibility rules: W.clear, W.veil)
     const R0 = W.clear * (1.25 - 0.25 * dens) * SCALE, R1 = R0 + (k === 'fog' ? 95 : 130) * SCALE, cx = psx + ca * 50 * SCALE, cy = psy + sa * 50 * SCALE;
     const keep = 0.06 + (isStorm(k) ? 0.2 * WX.gust : 0);
     g.setTransform(sc, 0, 0, sc, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out';
-    const gr = g.createRadialGradient(cx, cy, R0 * 0.5, cx, cy, R1);
-    gr.addColorStop(0, 'rgba(0,0,0,' + (1 - keep).toFixed(3) + ')'); gr.addColorStop(0.55, 'rgba(0,0,0,.36)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, VW, VH); g.globalCompositeOperation = 'source-over';
+    g.drawImage(atmPocket(R0 * 0.5 / R1, keep), cx - R1, cy - R1, R1 * 2, R1 * 2); g.globalCompositeOperation = 'source-over'; // nothing changes beyond R1
   } else if (mist >= 0.06) { // no weather: thin ground mist at dawn, dusk and night, lit by whatever shines through it
     const lt = ATM.lit, mc = [B.mistC[0] * (0.45 + 0.55 * lt[0]), B.mistC[1] * (0.45 + 0.55 * lt[1]), B.mistC[2] * (0.45 + 0.55 * lt[2])], col = atmRgb(mc, 1); // mist takes the colour of the light on it
-    atmLayer(g, atmPat('a1', 'puff', col), sc, 1, 0.3, 2.4, 2.4, dx * 7, dy * 7, mist * 0.3);
-    atmLayer(g, atmPat('a2', 'wisp', col), sc, 1.25, 0.9, 3.2, 1.8, dx * 16 + 200, dy * 16 + 80, mist * 0.34);
+    atmLayerC(g, 'L12', atmPat('a1', 'puff', col), sc, 1, 0.3, 2.4, 2.4, dx * 7, dy * 7, mist * 0.3);
+    atmLayerC(g, 'L13', atmPat('a2', 'wisp', col), sc, 1.25, 0.9, 3.2, 1.8, dx * 16 + 200, dy * 16 + 80, mist * 0.34);
   }
   if (snow) { // spindrift: snow snaking low over the ground along the wind (also inside the clear pocket: it is at your feet)
     const bz = k === 'blizzard' ? dens : 0, col = atmRgb([232, 240, 252], 0.2 + 0.8 * air);
     const sp = atmPat('s1', 'drift', col);
-    atmLayer(g, sp, sc, 1, wa, 1.5, 1.5, dx * (64 + bz * 70), dy * (64 + bz * 70), 0.24 + 0.22 * bz);
-    atmLayer(g, sp, sc, 1.03, wa + 0.05, 0.9, 0.9, dx * 96 + 160, dy * 96 + 420, 0.2 + 0.22 * bz);
+    atmLayerC(g, 'L14', sp, sc, 1, wa, 1.5, 1.5, dx * (64 + bz * 70), dy * (64 + bz * 70), 0.24 + 0.22 * bz);
+    atmLayerC(g, 'L15', sp, sc, 1.03, wa + 0.05, 0.9, 0.9, dx * 96 + 160, dy * 96 + 420, 0.2 + 0.22 * bz);
   } else if (isStorm(k) && !lo && W) { // grit racing over the ground in a gust
-    atmLayer(g, atmPat('s1', 'drift', atmRgb(W.rgb, air * 1.3)), sc, 1, wa, 2, 1.6, dx * 140, dy * 140, 0.4 * WX.gust);
+    atmLayerC(g, 'L16', atmPat('s1', 'drift', atmRgb(W.rgb, air * 1.3)), sc, 1, wa, 2, 1.6, dx * 140, dy * 140, 0.4 * WX.gust);
   }
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   ctx.drawImage(ATM.air, 0, 0, VW, VH);
+}
+
+/* the clear pocket's falloff as a sprite (the radial gradient atmAir used to fill the whole buffer with every frame): alpha 1 - keep
+   inside q of the radius, .36 at 55% of the way out, 0 at the edge and beyond. Rebuilt only when q or keep moves by a hundredth. */
+const ATM_POCKET = { key: -1, c: null };
+function atmPocket(q, keep) {
+  const key = Math.round(q * 100) * 1000 + Math.round(keep * 100); if (ATM_POCKET.key === key) return ATM_POCKET.c;
+  const c = ATM_POCKET.c || (ATM_POCKET.c = fxCanvas(256, 256)), g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 128 * Math.round(q * 100) / 100, 128, 128, 128);
+  gr.addColorStop(0, 'rgba(0,0,0,' + (1 - Math.round(keep * 100) / 100).toFixed(3) + ')'); gr.addColorStop(0.55, 'rgba(0,0,0,.36)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalCompositeOperation = 'copy'; g.fillStyle = gr; g.fillRect(0, 0, 256, 256); ATM_POCKET.key = key; return c;
 }
 
 /* ---------- particles in three depth layers ---------- */
