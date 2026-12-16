@@ -93,7 +93,7 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
       PAINT.refresh = setTimeout(() => {
         if (GT.w === world) {
           // Keep displaying valid terrain while drawGround refreshes visible tiles.
-          for (const tile of GT.map.values()) tile.stale = true;
+          gtStaleAll();
         }
       }, 120);
     };

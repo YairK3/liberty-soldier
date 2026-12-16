@@ -391,8 +391,9 @@ function bakeNestDirt(n, pal) {
    GT.k pixels per world unit (screen density at default zoom, 1–4), kept in an LRU map and rebuilt when the world
    or the density changes. A few tiles bake per frame; a tile not baked yet shows the bare ground pattern. */
 const ROCK_SHADOW = 1.7; // sun shadow length in rock radii (baked into the ground tiles)
-const GT = { S: 256, P: 2, k: 0, cap: 4, w: null, map: new Map(), free: [], frame: 0 }; // cap: max px per unit (painted ground is 8 px/unit)
-function groundReset(w, k) { for (const t of GT.map.values()) GT.free.push(t.cv); GT.map.clear(); GT.w = w; GT.k = k; if (GT.free.length > 8) GT.free.length = 8; }
+const GT = { S: 256, P: 2, k: 0, cap: 4, w: null, map: new Map(), free: [], frame: 0, job: null, stepMs: 2, lx: null, ly: 0, vx: 0, vy: 0 }; // cap: max px per unit (painted ground is 8 px/unit)
+function gtStaleAll() { for (const tile of GT.map.values()) tile.stale = true; if (GT.job) GT.job.stale = true; } // images changed: re-bake what is cached or in the oven
+function groundReset(w, k) { for (const t of GT.map.values()) GT.free.push(t.cv); GT.map.clear(); GT.job = null; GT.lx = null; GT.w = w; GT.k = k; if (GT.free.length > 8) GT.free.length = 8; }
 // The procedural texture includes several full noise passes. Only build it if the painted tile is missing.
 function groundPattern(painted) {
   if (painted) return painted.pat;
@@ -419,16 +420,29 @@ function scatterTiles(w) {
   return tiles;
 }
 const emptyScatter = { pebbles: [], stones: [] };
-function bakeGroundTile(w, tx, ty) {
+/* A tile is baked as a job so drawGround can spread it over frames: bakeTileJob takes a canvas and starts the layered ground
+   (gkTileJob, 07k), bakeTileStep runs one masked material layer per call and, once they are all in, everything else in one go
+   (bakeTileRest: decor, pebbles, craters, scenery, shadows, scars). bakeGroundTile does it all at once. */
+function bakeGroundTile(w, tx, ty) { const J = bakeTileJob(w, tx, ty); while (!bakeTileStep(J)); return J.cv; }
+function bakeTileJob(w, tx, ty, cv) {
   const S = GT.S, P = GT.P, k = GT.k, px = Math.ceil((S + P * 2) * k);
-  let cv = GT.free.pop();
+  if (!cv) cv = GT.free.pop();
   if (!cv) cv = document.createElement('canvas');
   if (cv.width !== px) { cv.width = px; cv.height = px; }
-  const g = cv.getContext('2d'), x0 = tx * S - P, y0 = ty * S - P, x1 = x0 + S + P * 2, y1 = y0 + S + P * 2;
-  const near = (x, y, r) => x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1;
+  const g = cv.getContext('2d'), x0 = tx * S - P, y0 = ty * S - P;
   g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   const PT = paintGround(w); // painted ground (07c), or null while it loads / if it failed
-  const GKT = PT && PT.gk && gkTile(g, w, PT, x0, y0, S + P * 2, k); // layered materials + macro relief (07k-ground)
+  return { w, tx, ty, k, cv, g, PT, gk: PT && PT.gk ? gkTileJob(g, w, PT, x0, y0, S + P * 2, k) : null, done: false }; // layered materials + macro relief (07k-ground)
+}
+function bakeTileStep(J) { // true once the tile is finished
+  if (J.done) return true;
+  if (J.gk && !J.gk.done) { gkTileStep(J.gk); return false; }
+  bakeTileRest(J); J.done = true; return true;
+}
+function bakeTileRest(J) {
+  const { w, tx, ty, k, cv, g, PT } = J, S = GT.S, P = GT.P, x0 = tx * S - P, y0 = ty * S - P, x1 = x0 + S + P * 2, y1 = y0 + S + P * 2;
+  const near = (x, y, r) => x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1;
+  const GKT = !!J.gk;
   if (!GKT) {
   g.fillStyle = groundPattern(PT); g.fillRect(x0, y0, S + P * 2, S + P * 2); // the pattern is anchored to world space, so tiles line up
   if (ART.macroPat) { // broad light/dark undulation and biome tint patches, so the 512-unit texture never reads as a repeat
@@ -652,35 +666,36 @@ function drawGround(w, vis, L, T, R, B) {
   // Resolution changes don't invalidate the terrain. Draw each cached tile at its
   // own density and refresh one at a time after the camera's path is covered.
   GT.k = k;
-  let refresh = null, refreshX, refreshY;
-  const S = GT.S, P = GT.P;
-  // Draw only visible tiles. Keep the selected margin warm one tile at a time.
-  const margin = GT.margin;
-  const tx0 = Math.floor((L - margin) / S), tx1 = Math.floor((R + margin) / S);
-  const ty0 = Math.floor((T - margin) / S), ty1 = Math.floor((B + margin) / S);
+  const S = GT.S, P = GT.P, margin = GT.margin;
+  // Where the camera is heading (smoothed per-frame motion): tiles are prefetched along it, about half a second ahead.
+  const mx = (L + R) / 2, my = (T + B) / 2;
+  if (GT.lx == null || Math.abs(mx - GT.lx) + Math.abs(my - GT.ly) > 300) GT.vx = GT.vy = 0;
+  else { GT.vx += (mx - GT.lx - GT.vx) * 0.2; GT.vy += (my - GT.ly - GT.vy) * 0.2; }
+  GT.lx = mx; GT.ly = my;
+  const ax = clamp(GT.vx * 30, -2 * S, 2 * S), ay = clamp(GT.vy * 30, -2 * S, 2 * S);
+  const tx0 = Math.floor((Math.min(L, L + ax) - margin) / S), tx1 = Math.floor((Math.max(R, R + ax) + margin) / S);
+  const ty0 = Math.floor((Math.min(T, T + ay) - margin) / S), ty1 = Math.floor((Math.max(B, B + ay) + margin) / S);
   const left = Math.floor((L - 1) / S), right = Math.floor((R + 1) / S);
   const top = Math.floor((T - 1) / S), bottom = Math.floor((B + 1) / S);
-  // On constrained devices keep cold camera moves within the same one-tile
-  // budget as a density refresh. The initial view is built under the intro.
-  let budget = GT.map.size === 0 ? Infinity : AQ.simpleLegs || QUALITY < 1 ? 1 : k > 2.5 || GK.w === w ? 2 : 3; // layered tiles (07k) cost more to bake
-  const initialBudget = budget;
+  // The first view is baked at once (under the drop intro); after that tiles are baked as jobs a step at a time (bakeTileStep),
+  // so a tile never costs more than one masked material layer per step. A tile still in the oven shows the bare base material.
+  const first = GT.map.size === 0;
   GT.frame++;
+  let urgent = null, ud = Infinity, refresh = null, rd = Infinity;
   for (let ty = top; ty <= bottom; ty++) for (let tx = left; tx <= right; tx++) {
     const key = tx * 100003 + ty;
     let tile = GT.map.get(key);
-    if (!tile && budget > 0) {
-      budget--;
-      tile = { cv: bakeGroundTile(w, tx, ty), k, used: GT.frame };
-      GT.map.set(key, tile);
-    }
+    if (!tile && first) { tile = { cv: bakeGroundTile(w, tx, ty), k, used: GT.frame }; GT.map.set(key, tile); }
+    const d = Math.abs((tx + 0.5) * S - mx) + Math.abs((ty + 0.5) * S - my);
     if (tile) {
       tile.used = GT.frame;
       const density = tile.k;
-      if ((density !== k || tile.stale) && !refresh) { refresh = tile; refreshX = tx; refreshY = ty; }
+      if ((density !== k || tile.stale) && d < rd) { refresh = key; rd = d; }
       // Half-unit overlap hides seams.
       ctx.drawImage(tile.cv, (P - 0.5) * density, (P - 0.5) * density, (S + 1) * density, (S + 1) * density,
         tx * S - 0.5, ty * S - 0.5, S + 1, S + 1);
     } else {
+      if (d < ud && !(GT.job && GT.job.key === key)) { urgent = key; ud = d; }
       // A 512-unit repeat contains exactly four tiles. Blit the corresponding
       // quadrant directly while the detailed terrain catches up with the camera.
       const painted = paintGround(w);
@@ -694,24 +709,45 @@ function drawGround(w, vis, L, T, R, B) {
       }
     }
   }
-  let prefetch = performance.now() < AQ.deadline && budget === initialBudget && Number.isFinite(budget);
+  // Keep the prefetch area warm; pick the missing tile nearest to where the camera will be.
+  let ahead = null, ad = Infinity;
+  const hx = mx + ax, hy = my + ay;
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tx >= left && tx <= right && ty >= top && ty <= bottom) continue;
-    const key = tx * 100003 + ty;
-    const tile = GT.map.get(key);
-    if (tile) tile.used = GT.frame;
-    else if (prefetch) {
-      GT.map.set(key, { cv: bakeGroundTile(w, tx, ty), k, used: GT.frame });
-      prefetch = false;
-    }
+    const key = tx * 100003 + ty, tile = GT.map.get(key);
+    if (tile) { tile.used = GT.frame; continue; }
+    if (GT.job && GT.job.key === key) continue;
+    const d = Math.abs((tx + 0.5) * S - hx) + Math.abs((ty + 0.5) * S - hy);
+    if (d < ad) { ahead = key; ad = d; }
   }
-  if (prefetch && refresh) {
-    const tile = refresh, tx = refreshX, ty = refreshY;
-    const old = tile.cv;
-    tile.cv = bakeGroundTile(w, tx, ty);
-    tile.k = k;
-    tile.stale = false;
-    if (GT.free.length < 8) GT.free.push(old);
+  let J = GT.job;
+  if (J && (J.w !== w || (!J.vis && (J.tx < tx0 - 1 || J.tx > tx1 + 1 || J.ty < ty0 - 1 || J.ty > ty1 + 1)))) { // left behind: drop it
+    if (GT.free.length < 8) GT.free.push(J.cv);
+    J = GT.job = null;
+  }
+  if (!first) {
+    // Visible holes get a bigger slice of the frame; prefetch and refreshes only run while the frame has time to spare.
+    const t0 = performance.now(), slow = AQ.simpleLegs || QUALITY < 1;
+    for (let n = 0; n < 12; n++) {
+      if (!J) {
+        const spare = performance.now() < AQ.deadline;
+        const key = urgent != null ? urgent : spare ? (ahead != null ? ahead : refresh) : null;
+        if (key == null) break;
+        const tx = Math.round(key / 100003), ty = key - tx * 100003, old = GT.map.get(key);
+        J = GT.job = bakeTileJob(w, tx, ty);
+        J.key = key; J.vis = key === urgent; J.old = old || null;
+        if (key === urgent) urgent = null; else if (key === ahead) ahead = null; else refresh = null;
+      }
+      const ts = performance.now(), fin = bakeTileStep(J);
+      GT.stepMs += (performance.now() - ts - GT.stepMs) * 0.2; // what a step costs here, so the next one only starts if it should fit
+      if (fin) {
+        if (J.old) { if (GT.map.get(J.key) === J.old) { if (GT.free.length < 8) GT.free.push(J.old.cv); J.old.cv = J.cv; J.old.k = J.k; J.old.stale = !!J.stale; } else if (GT.free.length < 8) GT.free.push(J.cv); }
+        else GT.map.set(J.key, { cv: J.cv, k: J.k, used: GT.frame, stale: !!J.stale });
+        J = GT.job = null;
+      }
+      const used = performance.now() - t0, vis = urgent != null || (J ? J.vis : false);
+      if (used + GT.stepMs > (vis ? (slow ? 4 : 7) : slow ? 1.5 : 3) || (!vis && performance.now() > AQ.deadline)) break;
+    }
   }
   const nv = (tx1 - tx0 + 1) * (ty1 - ty0 + 1), cap = nv + (k > 2.5 ? Math.max(4, nv >> 2) : Math.max(8, nv >> 1)); // what's in view plus a margin (memory ≈ 1.5 screens)
   if (GT.map.size > cap) { // evict the least recently used tiles
