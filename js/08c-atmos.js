@@ -335,7 +335,7 @@ function atmStreak(col) { if (ATM_STREAK.key === col) return ATM_STREAK.c; const
 const BIOME_LOOK = {
   spores: { toe: [96, 96, 101], sho: [174, 163, 146], lift: [6, 9, 17], sat: 0 },   // hive: warm earth, teal-blue shadow
   ash: { toe: [98, 98, 100], sho: [176, 169, 160], lift: [8, 8, 11], sat: 0.06 },    // ash: hard, nearly neutral, embers carry the colour
-  snow: { toe: [92, 92, 92], sho: [162, 162, 164], lift: [5, 9, 16], sat: 0.16 },  // frost: cold and crisp, held back from pure blue
+  snow: { toe: [92, 92, 92], sho: [164, 162, 160], lift: [5, 9, 16], sat: 0.2 },  // frost: cold and crisp, held back from pure blue
 };
 const LOOK_NIGHT = { toe: [8, 6, 0], sho: [-14, -10, -4], lift: [-1, 0, 5], sat: 0 }, LOOK_GOLD = { toe: [-2, 0, 4], sho: [5, 0, -6], lift: [5, 0, 6], sat: 0 };
 function atmGrade(pal) {

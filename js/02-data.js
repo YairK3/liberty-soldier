@@ -264,7 +264,7 @@ const PALETTES = [
     dirt: '#332f2c', creep: true, creepRim: '#6c3a8c', vein: '80,230,215', ambient: 'rgb(238,236,242)', grade: ['rgba(40,110,160,1)', 'rgba(120,110,120,1)', 'rgba(235,120,45,1)'], weather: 'ash', mote: '205,200,195', pebble: '#2a2826', deco: 'ash' },
   { name: 'Frost world', ground: '#273c51', speck: ['#7a8894', '#606e7a', '#8694a0'], rockDark: [50, 58, 70], rockLight: [136, 148, 162], rockTop: '#a2aebb', rim: '#9aa6b2', bowl: ['#2c3640', '#46525e', '#8a98a6'],
     haze: '170,200,230', hazeDark: '60,80,100', crack: '90,200,255', crackCore: '220,250,255', crackDark: '#1c3a4c', pool: ['#3a8ab0', '#6cc8ee', 'rgba(230,250,255,.6)', '120,210,255'],
-    dirt: '#3e3832', creep: false, ambient: 'rgb(228,238,250)', grade: ['rgba(60,120,180,1)', 'rgba(130,150,170,1)', 'rgba(200,220,240,1)'], weather: 'snow', mote: '255,255,255', pebble: '#4c5864', deco: 'frost' },
+    dirt: '#3e3832', creep: false, ambient: 'rgb(246,242,234)', grade: ['rgba(60,120,180,1)', 'rgba(130,150,170,1)', 'rgba(200,220,240,1)'], weather: 'snow', mote: '255,255,255', pebble: '#4c5864', deco: 'frost' },
 ];
 
 const NAME_A = ['Ka', 'Vor', 'Tel', 'Mar', 'Zeph', 'Ul', 'Dra', 'Hes', 'Nyx', 'Or', 'Qua', 'Sil', 'Thal', 'Ixa'];
