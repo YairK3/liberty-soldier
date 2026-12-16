@@ -130,7 +130,7 @@ function paintGlowTithe(gg, w, vis) {
     const k = pKey(a), T = PTI[k]; if (!T || !pimg('tithe-' + k)) continue; const c = pTint('tithe-' + k + '-glow', PTI.glow); if (!c) continue;
     const i = pIdx(a.ang), hot = T.hot && (a.state === 1 || a.state === 4) ? 32 : 0, h = a.dropIn && a.emerge > 0 ? (a.emerge / 0.55) * 220 : a.d.fly ? (a.h || 0) : 0;
     const S = T.world * (a.r / T.r0) * (1 + h / 600);
-    gg.save(); gg.translate(a.x, a.y - h); gg.rotate(a.ang - i / 32 * TAU); gg.globalAlpha = a.state === 1 ? 0.95 : 0.7; pCell(gg, c, T.cell / 2, 8, hot + i, 0, 0, S); gg.restore();
+    gg.save(); gg.translate(a.x, a.y - h); gg.rotate(a.ang - i / 32 * TAU); gg.globalAlpha = a.state === 1 ? 0.85 : 0.5; pCell(gg, c, T.cell / 2, 8, hot + i, 0, 0, S); gg.restore();
   }
   gg.globalAlpha = 1;
   for (const n of w.nests) {
