@@ -81,31 +81,94 @@ const GRAPHICS_ROWS = [
   ['terrain', 'Terrain distance', ['Near', 'Normal', 'Far']]
 ];
 
+/* Dialog chrome shared by How to play, Operations, Graphics and Controls (dialogs.css):
+     DLG.head({ id, title, sub, glyph | emblem, right, close, closeId, closeCls, closeAria })   header strip with an [Esc] close button
+     DLG.hint(keys, label, code)   footer key hint; with a code a click presses that key in the dialog (spans, so pads and Tab skip them)
+     DLG.foot(hints, actions)      footer strip: hints left, action buttons right
+     DLG.wire(dialog)              hint clicks
+     DLG.grid(dialog, items, e)    arrow keys move focus to the nearest item in that direction */
+const DLG = {
+  kc: k => typeof TERM !== 'undefined' ? TERM.kc(k) : '<kbd class="kc">' + k + '</kbd>',
+  head(o) {
+    const mark = o.emblem ? '<span class="dlg-emb">' + (typeof TERM !== 'undefined' ? TERM.emblem() : '<img src="logo.svg" alt="">') + '</span>'
+      : '<span class="dlg-glyph" aria-hidden="true"><svg viewBox="0 0 24 24">' + (o.glyph || '') + '</svg></span>';
+    return '<header class="dlg-head">' + mark + '<div class="dlg-tt"><h2 id="' + o.id + '">' + o.title + '</h2>' + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</div>' +
+      (o.right || '') + '<button type="button" class="dlg-x' + (o.closeCls ? ' ' + o.closeCls : '') + '"' + (o.closeId ? ' id="' + o.closeId + '"' : '') +
+      ' aria-label="' + (o.closeAria || 'Close') + '">' + DLG.kc('Escape') + '<span>' + (o.close || 'Close') + '</span></button></header>';
+  },
+  hint(keys, label, code) {
+    return '<span class="t-hint' + (code ? '' : ' ro') + '"' + (code ? ' role="button" data-dk="' + code + '"' : '') + '>' + [].concat(keys).map(DLG.kc).join('') + '<span>' + label + '</span></span>';
+  },
+  foot: (hints, actions) => '<footer class="dlg-foot"><div class="dlg-keys">' + hints + '</div>' + (actions ? '<div class="dlg-acts">' + actions + '</div>' : '') + '</footer>',
+  press(dialog, code) {
+    const key = { Escape: 'Escape', Enter: 'Enter', Space: ' ' }[code] || (/^Arrow/.test(code) ? code : code.replace(/^(Key|Digit)/, '').toLowerCase());
+    const e = new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true });
+    dialog.dispatchEvent(e);
+    if (code === 'Escape' && !e.defaultPrevented && dialog.open) dialog.close();
+  },
+  wire(dialog) {
+    dialog.addEventListener('click', e => { const h = e.target.closest('[data-dk]'); if (h && dialog.contains(h)) DLG.press(dialog, h.dataset.dk); });
+  },
+  grid(dialog, items, e) {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!d || !items.length) return false;
+    const cur = document.activeElement;
+    if (!items.includes(cur)) { items[0].focus(); return true; }
+    const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    let best = null, bs = Infinity;
+    for (const el of items) {
+      if (el === cur) continue;
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const along = d[0] ? (x - ax) * d[0] : (y - ay) * d[1], across = d[0] ? Math.abs(y - ay) : Math.abs(x - ax);
+      if (along <= 2) continue;
+      const s = along + across * 2.5;
+      if (s < bs) { bs = s; best = el; }
+    }
+    if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
+    return true;
+  }
+};
+const DLG_GLYPH = {
+  graphics: '<path d="M2 4h20v13H2zm2 2v9h16V6zM9 19h6v2H9z"/><path d="M6 13l3.5-4 2.5 3 2-2 4 3z"/>',
+  controls: '<path d="M2 7h20v11H2zm2 2v7h16V9zm1 1h2v2H5zm3 0h2v2H8zm3 0h2v2h-2zm3 0h2v2h-2zm3 0h2v2h-2zM6 13h12v2H6z"/>',
+  ops: '<path d="M12 2l3 3h-2v4.1A5 5 0 0 1 16.9 13H21v-2l3 3-3 3v-2h-4.1A5 5 0 0 1 13 18.9V21h2l-3 3-3-3h2v-2.1A5 5 0 0 1 7.1 15H3v2l-3-3 3-3v2h4.1A5 5 0 0 1 11 9.1V5H9zm0 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>'
+};
+const GFX_GROUPS = [['Image', 0, 6], ['Performance & comfort', 6, 11]];
+
 function openGraphics() {
   const old = $('graphics');
   if (old?.open) return;
   old?.remove();
   const dialog = document.createElement('dialog');
   dialog.id = 'graphics';
+  dialog.className = 't-dlg t-brk dlg-gfx';
   dialog.setAttribute('aria-labelledby', 'graphicsTitle');
-  dialog.innerHTML = '<h2 id="graphicsTitle">Graphics</h2><div class="gfx-purpose">Adjust detail and frame rate</div>' +
-    GRAPHICS_ROWS.map(([key, label, options]) => {
-      const control = Array.isArray(options)
-        ? '<select>' + options.map(v => '<option' + (v === 'Custom' ? ' disabled' : '') + '>' + v + '</option>').join('') + '</select>'
-        : '<input type="range" min="' + options + '" max="100" step="5"><output></output>';
-      return '<label><span>' + label + '</span>' + control + '</label>';
-    }).join('') +
-    '<footer><button class="big alt">Reset graphics</button><button class="big">Back</button></footer>';
+  const row = ([key, label, options], i) => {
+    const control = Array.isArray(options)
+      ? '<select>' + options.map(v => '<option' + (v === 'Custom' ? ' disabled' : '') + '>' + v + '</option>').join('') + '</select>'
+      : '<span class="gfx-rng"><input type="range" min="' + options + '" max="100" step="5"><output></output></span>';
+    return '<label class="gfx-row" data-gfx="' + key + '"><i class="gfx-n">' + String(i + 1).padStart(2, '0') + '</i><span class="gfx-k">' + label + '</span>' + control + '</label>';
+  };
+  dialog.innerHTML = DLG.head({ id: 'graphicsTitle', title: 'Graphics', sub: 'Display · detail and frame rate', glyph: DLG_GLYPH.graphics, close: 'Back', closeAria: 'Back' }) +
+    '<div class="dlg-body"><div class="gfx-cols">' + GFX_GROUPS.map(([name, a, b]) =>
+      '<section>' + (typeof TERM !== 'undefined' ? TERM.div(name, String(a + 1).padStart(2, '0') + '–' + String(b).padStart(2, '0')) : '<h3>' + name + '</h3>') +
+      GRAPHICS_ROWS.slice(a, b).map((r, j) => row(r, a + j)).join('') + '</section>').join('') + '</div></div>' +
+    DLG.foot(DLG.hint(['ArrowUp', 'ArrowDown'], 'Select', 'ArrowDown') + DLG.hint(['ArrowLeft', 'ArrowRight'], 'Adjust', 'ArrowRight'),
+      '<button class="t-btn slate">Reset graphics</button><button class="t-btn amber">Done</button>');
   document.body.append(dialog);
-  const controls = [...dialog.querySelectorAll('select,input,button')];
-  const [reset, back] = controls.slice(-2);
+  const controls = [...dialog.querySelectorAll('.gfx-row select, .gfx-row input')];
+  const [reset, back] = dialog.querySelectorAll('.dlg-acts button');
   function refresh() {
     GRAPHICS_ROWS.forEach(([key], i) => {
       const el = controls[i];
       el.id = 'graphics-' + key;
       el.value = key in SAVE.acc ? Math.round(SAVE.acc[key] * 100) : SAVE.graphics[key];
-      if (el.type === 'range') el.nextElementSibling.textContent = el.value + '%';
+      if (el.type === 'range') {
+        el.nextElementSibling.textContent = String(el.value).padStart(3, ' ') + '%';
+        el.style.setProperty('--v', (el.value - el.min) / (el.max - el.min) * 100 + '%');
+      }
     });
+    dialog.querySelector('[data-gfx="preset"]').classList.toggle('custom', SAVE.graphics.preset === 'Custom');
     for (const b of document.querySelectorAll('[data-acc="shake"] button,[data-acc="flash"] button'))
       b.classList.toggle('on', SAVE.acc[b.parentNode.dataset.acc] === +b.dataset.v);
   }
@@ -128,6 +191,8 @@ function openGraphics() {
   });
   reset.onclick = () => preset('Auto');
   back.onclick = () => dialog.close();
+  dialog.querySelector('.dlg-x').onclick = () => dialog.close();
+  DLG.wire(dialog);
   dialog.onclose = () => dialog.remove();
   refresh();
   dialog.showModal();
@@ -140,9 +205,10 @@ function graphicsKey(code) {
   const dialog = $('graphics');
   if (!dialog?.open) return false;
   if (code === 'Escape') { dialog.close(); return true; }
-  const list = [...dialog.querySelectorAll('select,input,button')];
+  const list = [...dialog.querySelectorAll('.gfx-row select, .gfx-row input, .dlg-acts button')];
   const el = document.activeElement, i = list.indexOf(el);
   const dir = code === 'ArrowUp' || code === 'ArrowLeft' ? -1 : 1;
+  if (i < 0 && (code === 'ArrowLeft' || code === 'ArrowRight') && el?.tagName !== 'BUTTON') { list[0].focus(); return true; } // focus on the dialog itself
   if (code === 'ArrowUp' || code === 'ArrowDown') {
     list[(i + dir + list.length) % list.length].focus();
   } else if (code === 'ArrowLeft' || code === 'ArrowRight') {

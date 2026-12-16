@@ -5,7 +5,7 @@ canvas#cv { position: fixed; inset: 0; display: block; cursor: none; }
 .hidden { display: none !important; }
 kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; border: 1px solid #5a6472; border-bottom-width: 2px; border-radius: 4px; background: #232830; font: 600 12px/18px 'Barlow Condensed', sans-serif; color: #fff; text-align: center; }
 
-#loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #14171c; font-size: 20px; letter-spacing: 2px; z-index: 20; }
+/* #loading and #pcOnly: see 'Loading screen' below (kept in style.css: the loader paints before the terminal stylesheets are guaranteed) */
 
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; text-shadow: 0 1px 2px #000; letter-spacing: .06em; }
@@ -623,14 +623,51 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 
 /* ---------- UI pass: emblem, loading screen, objective glyphs, key cards, result tiles ---------- */
 .emblem { display: inline-block; flex: none; filter: drop-shadow(0 3px 0 #000) drop-shadow(0 0 14px rgba(255,210,60,.25)); }
-#loading { flex-direction: column; gap: 14px; background: radial-gradient(ellipse at center, #1e242d 0%, #101318 70%); }
-#loading .ld-em { width: 120px; height: 120px; filter: drop-shadow(0 4px 0 #000) drop-shadow(0 0 30px rgba(255,210,60,.3)); animation: ldPulse 1.6s ease-in-out infinite alternate; }
-@keyframes ldPulse { to { transform: scale(1.04); filter: drop-shadow(0 4px 0 #000) drop-shadow(0 0 44px rgba(255,210,60,.45)); } }
-#loading .ld-logo { font-size: 40px; font-style: italic; letter-spacing: .12em; color: #e8ecf1; text-shadow: 0 3px 0 #000; }
-#loading .ld-logo span { color: #ffd23c; }
-#loading .ld-bar { display: block; width: 240px; height: 4px; background: rgba(255,255,255,.1); }
-#loading .ld-bar u { display: block; width: 0; height: 100%; background: #ffd23c; box-shadow: 0 0 8px #ffd23c; transition: width .15s; }
-#loading #loadTxt { font-size: 14px; letter-spacing: .25em; text-transform: uppercase; color: #8a96a4; }
+/* ---------- Loading screen and phone note (ship-terminal identity; colours are the term.css token values, written out) ---------- */
+#loading, #pcOnly { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center;
+  background: radial-gradient(ellipse 70% 60% at 50% 46%, #141a22 0%, #090b0f 72%); color: #f1f5f9; font: 500 14px/1.5 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
+#pcOnly { z-index: 100; }
+#loading::before, #pcOnly::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(241,245,249,.035) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); }
+.ld-box { position: relative; display: flex; flex-direction: column; align-items: center; width: min(440px, 100%); padding: 30px 40px 24px;
+  background: linear-gradient(180deg, rgba(24,29,38,.75), rgba(17,21,28,.82)); border: 1px solid rgba(148,163,184,.18); box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+.ld-box::before { content: ''; position: absolute; left: -1px; top: -1px; width: 96px; height: 2px; background: #f5b82e; }
+.ld-box::after { content: ''; position: absolute; inset: -4px; pointer-events: none; --bc: #f5b82e; --bl: 14px;
+  background:
+    linear-gradient(var(--bc), var(--bc)) 0 0 / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 0 0 / 2px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) 100% 0 / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 100% 0 / 2px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) 0 100% / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 0 100% / 2px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) 100% 100% / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 100% 100% / 2px var(--bl);
+  background-repeat: no-repeat; }
+.ld-em { width: 92px; height: 92px; filter: drop-shadow(0 4px 0 #000) drop-shadow(0 0 22px rgba(245,184,46,.18)); }
+.ld-logo { margin-top: 12px; font: 700 40px/1 'Rajdhani', 'Barlow Condensed', 'Arial Narrow', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #f1f5f9; white-space: nowrap; }
+.ld-logo span { color: #f5b82e; }
+.ld-sub { margin-top: 6px; font: 500 11px/1.4 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .18em; text-transform: uppercase; color: #8892b0; }
+.ld-bar { position: relative; display: block; width: 100%; height: 6px; margin-top: 24px; background: repeating-linear-gradient(90deg, rgba(245,184,46,.14) 0 6px, transparent 6px 8px); }
+.ld-bar u { display: block; width: 0; height: 100%; text-decoration: none; background: repeating-linear-gradient(90deg, #f5b82e 0 6px, transparent 6px 8px); filter: drop-shadow(0 0 4px rgba(245,184,46,.45)); transition: width .15s ease-out; }
+.ld-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; width: 100%; margin-top: 10px; font: 500 12px/1.4 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+#loadTxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8892b0; text-align: left; }
+#loadTxt::before { content: '> '; color: #f5b82e; }
+#loadPct { flex: none; color: #f5b82e; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* the error path replaces everything inside #loading with plain text */
+#loading:not(:has(.ld-box)) { padding: 24px max(24px, 14vw); color: #ef4444; font-size: 15px; letter-spacing: .04em; white-space: pre-line; }
+@media (prefers-reduced-motion: no-preference) {
+  .ld-em { animation: ldPulse 1.6s ease-in-out infinite alternate; }
+  #loadTxt::after { content: '_'; color: #f5b82e; animation: ldCaret 1s steps(1) infinite; }
+}
+@keyframes ldPulse { to { filter: drop-shadow(0 4px 0 #000) drop-shadow(0 0 34px rgba(245,184,46,.32)); } }
+@keyframes ldCaret { 50% { opacity: 0; } }
+/* phone note (#pcOnly; its show/hide script sets display inline) */
+#pcOnly .ld-box { width: min(420px, 100%); padding: 26px 24px 22px; }
+#pcOnly .ld-em { width: 80px; height: 80px; }
+#pcOnly .ld-logo { font-size: 34px; }
+.pc-msg { margin-top: 18px; font: 600 20px/1.35 'Barlow Condensed', sans-serif; letter-spacing: .02em; color: #f1f5f9; }
+.pc-tag { margin-top: 14px; padding: 5px 10px; border: 1px solid rgba(239,68,68,.45); background: rgba(239,68,68,.08); color: #ef4444; font: 700 11px/1.3 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+.pc-acts { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; margin-top: 20px; }
+.pc-acts a, .pc-acts button { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 1px solid rgba(148,163,184,.18); border-radius: 0; background: rgba(24,29,38,.75);
+  font: 700 15px/1 'Rajdhani', 'Barlow Condensed', sans-serif; letter-spacing: .14em; text-transform: uppercase; text-decoration: none; color: #8892b0; cursor: pointer; }
+.pc-acts a { border-color: #f5b82e; background: #f5b82e; color: #090b0f; }
+.pc-acts a:focus-visible, .pc-acts button:focus-visible { outline: 2px solid #f5b82e; outline-offset: 2px; }
 .br-logo { display: flex; align-items: center; gap: 14px; }
 .br-logo .emblem { width: 76px; height: 76px; }
 .pz-l h2 { display: flex; align-items: center; gap: 12px; }
@@ -979,20 +1016,8 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc, body.fx-low #hud #compass, body.fx-low #hud #mini { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 
-/* Shared graphics dialog */
-#graphics { width: min(460px, 90vw); max-height: 92vh; box-sizing: border-box; padding: 18px 24px; background: linear-gradient(140deg,#252c34,#10141a 75%); color: #e8ecf1; border: 1px solid #515b68; border-top: 3px solid var(--y); box-shadow: 0 16px 54px #000b; }
-#graphics::backdrop { background: #05080eb8; }
-#graphics h2 { margin: 0 0 10px; color: var(--y); text-transform: uppercase; letter-spacing: .08em; }
-#graphics label { display: flex; align-items: center; gap: 8px; min-height: 38px; border-top: 1px solid #ffffff12; font-size: 17px; }
-#graphics label span { flex: 1; }
-#graphics label:focus-within { color: var(--y); }
-#graphics select, #graphics input { width: 36%; margin: 0; font: inherit; accent-color: var(--y); }
-#graphics select { padding: 2px 8px; border: 1px solid #59636f; background: #14191f; color: #fff; }
-#graphics input { width: 24%; }
-#graphics output { width: 10%; text-align: right; font-variant-numeric: tabular-nums; }
-#graphics footer { display: flex; justify-content: space-between; margin-top: 14px; gap: 10px; }
-#graphics footer button { font-size: 16px; padding: 9px 14px; }
-#graphics :focus-visible, #graphicsBtn:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
+/* the graphics dialog (#graphics) is styled in dialogs.css */
+#graphicsBtn:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
 #fpsCounter { position: fixed; right: 8px; top: 6px; background: #000b; color: #fff; font: bold 12px monospace; padding: 3px 6px; pointer-events: none; z-index: 9999; }
 
 /* operations, Blitz and Eradication (06e-ops.js) */

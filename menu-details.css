@@ -67,7 +67,6 @@
   .brief .br-obj { flex-direction: row; }
 }
 
-#graphics .gfx-purpose { color: #c8d0da; margin-bottom: 12px; font-size: 16px; }
 
 /* Loadout and upgrades */
 .brief .lo-setup .seg button { padding: 5px 9px; font-size: 15px; }

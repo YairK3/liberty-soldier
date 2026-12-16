@@ -59,12 +59,13 @@
   <div id="bark"></div>
 </div>
 <div id="screen" class="hidden"></div>
-<div id="loading"><img class="ld-em" src="logo.svg" alt=""><b class="ld-logo">LIBERTY <span>SOLDIER</span></b><i class="ld-bar"><u id="loadBar"></u></i><span id="loadTxt">Loading…</span></div>
-<div id="pcOnly" style="position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#14171c;color:#e8e2d0;font:600 20px/1.35 'Barlow Condensed',sans-serif">
-  <img width="96" height="96" src="logo.svg" alt=""><b style="font-size:34px;letter-spacing:1px;color:#ffd23c">LIBERTY SOLDIER</b>
-  <span>This game needs a keyboard and mouse.<br>Open this page on a computer to play.</span>
-  <a href="https://yairk3.github.io/projects.html" style="color:#ffd23c">Back to projects</a>
-  <button id="pcOnlyGo" style="font:inherit;font-size:16px;padding:6px 14px;background:none;color:#a9a390;border:1px solid #555;border-radius:4px">Show it anyway</button>
+<div id="loading"><div class="ld-box"><img class="ld-em" src="logo.svg" alt=""><b class="ld-logo">LIBERTY <span>SOLDIER</span></b><small class="ld-sub">Liberty Command · terminal boot</small><i class="ld-bar"><u id="loadBar"></u></i><span class="ld-row"><span id="loadTxt">Loading…</span><span id="loadPct">0%</span></span></div></div>
+<div id="pcOnly" style="display:none">
+  <div class="ld-box"><img class="ld-em" width="80" height="80" src="logo.svg" alt=""><b class="ld-logo">LIBERTY <span>SOLDIER</span></b><small class="ld-sub">Liberty Command · input check</small>
+  <span class="pc-msg">This game needs a keyboard and mouse.<br>Open this page on a computer to play.</span>
+  <span class="pc-tag">Keyboard + mouse required</span>
+  <span class="pc-acts"><a href="https://yairk3.github.io/projects.html">Back to projects</a>
+  <button id="pcOnlyGo">Show it anyway</button></span></div>
 </div>
 <script>
 /* phones and tablets (touch only, no mouse): say it's a PC game instead of showing a briefing nobody can play */
@@ -75,6 +76,7 @@ else document.getElementById('pcOnly').remove();
 const $=id=>document.getElementById(id);
 let failed=false;
 window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
+new MutationObserver(()=>{const p=$('loadPct'),b=$('loadBar');if(p&&b)p.textContent=Math.round(parseFloat(b.style.width)||0)+'%';}).observe($('loadBar'),{attributes:true,attributeFilter:['style']});
 (async function(){
  const BASE='js/',VER='2026-12-15t1';window.__VER=VER;/* bump VER (and the style.css tag) whenever any js/ or css file changes */
  const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['02b-story.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['04b-navigation.js'],['04c-injury.js'],['04e-weapons2.js'],['04f-machines.js'],['04g-attachments.js'],['04h-coda.js'],['04i-stealth.js'],['04i-colossi.js'],['05-callins.js'],['05b-walker.js'],['05c-rover.js'],['05c-emplace.js'],['05d-arsenal.js'],['06-mission.js'],['06b-objectives.js'],['06c-missions2.js'],['06d-poi.js'],['06e-ops.js'],['06e-outposts.js'],['06e-terrain.js'],['07-art.js'],['07b-materials.js'],['07c-painted.js'],['07d-paint-terrain.js'],['07e-paint-bugs.js'],['07f-paint-soldier.js'],['07g-paint-tithe.js'],['07h-paint-objectives.js'],['07i-paint-props.js'],['07j-paint-vehicles.js'],['08-fx.js'],['08b-daynight.js'],['09-render.js'],['10-hud.js'],['10b-warmap.js'],['10c-graphics.js'],['10c-guide.js'],['12-controls.js'],['12-balance.js'],['12-mission.js'],['12-gear.js'],['12-campaign.js'],['12-combat.js'],['12-operations.js'],['10d-menu-art.js'],['10d-term.js'],['10e-loadout.js'],['10e-weaponry.js'],['10e-ship.js'],['10f-bridge.js'],['11-main.js','Preparing drop…']];

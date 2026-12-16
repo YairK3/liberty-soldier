@@ -26,33 +26,43 @@ const GUIDE = (() => {
     old?.remove();
     const dialog = document.createElement('dialog');
     dialog.id = 'guide';
+    dialog.className = 't-dlg t-brk dlg-guide';
     dialog.setAttribute('aria-labelledby', 'guideTitle');
-    dialog.innerHTML =
-      '<header id="guideTitle">How to play <span id="guideCount"></span></header>' +
-      '<div aria-live="polite" aria-atomic="true">' +
-        '<svg viewBox="0 0 64 64" aria-hidden="true"><path/></svg>' +
-        '<h2></h2><p></p>' +
-      '</div>' +
-      '<footer><button id="guideSkip">Skip</button><button id="guideBack">Back</button>' +
-      '<button id="guideNext" autofocus>Next</button></footer>';
+    const kc = k => typeof DLG !== 'undefined' ? DLG.kc(k) : '<kbd class="kc">' + k + '</kbd>';
+    dialog.innerHTML = DLG.head({ id: 'guideTitle', title: 'How to play', sub: 'Field manual · basic training', emblem: true,
+        right: '<span class="g-count" aria-hidden="true">CARD <b id="guideCount"></b></span>', close: 'Skip', closeId: 'guideSkip', closeAria: 'Skip the guide' }) +
+      '<div class="dlg-body"><ol class="g-steps">' + cards.map((c, i) => '<li data-g="' + i + '"><i>' + String(i + 1).padStart(2, '0') + '</i>' + c[0] + '</li>').join('') + '</ol>' +
+      '<div class="g-card" aria-live="polite" aria-atomic="true">' +
+        '<span class="g-ico t-brk dim"><svg viewBox="0 0 64 64" aria-hidden="true"><path/></svg></span>' +
+        '<div class="g-txt"><small class="g-no"></small><h3 class="g-title"></h3><p class="g-line"></p></div>' +
+      '</div></div>' +
+      DLG.foot(DLG.hint(['ArrowLeft', 'ArrowRight'], 'Browse', 'ArrowRight') + DLG.hint('Enter', 'Next', 'Enter'),
+        '<button id="guideBack" class="t-btn">' + kc('ArrowLeft') + '<b>Back</b></button>' +
+        '<button id="guideNext" class="t-btn amber" autofocus><b>Next</b>' + kc('ArrowRight') + '</button>');
     document.body.appendChild(dialog);
-    const next = $('guideNext'), back = $('guideBack');
+    const next = $('guideNext'), back = $('guideBack'), steps = [...dialog.querySelectorAll('.g-steps li')];
     let index = 0;
     function show(i) {
       if (i === cards.length) return dialog.close();
       index = i;
       const [title, line, icon] = cards[i];
       $('guideCount').textContent = (i + 1) + ' / ' + cards.length;
-      dialog.querySelector('path').setAttribute('d', icon);
-      dialog.querySelector('h2').textContent = title;
-      dialog.querySelector('p').innerHTML = promptText(typeof line === 'function' ? line() : line);
+      dialog.querySelector('.g-ico path').setAttribute('d', icon);
+      dialog.querySelector('.g-no').textContent = 'Card ' + String(i + 1).padStart(2, '0') + ' of ' + String(cards.length).padStart(2, '0');
+      dialog.querySelector('.g-title').textContent = title;
+      dialog.querySelector('.g-line').innerHTML = promptText(typeof line === 'function' ? line() : line);
+      steps.forEach((s, j) => { s.className = j < i ? 'seen' : j === i ? 'on' : ''; });
+      const card = dialog.querySelector('.g-card');
+      card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap');
       back.disabled = !i;
-      next.textContent = i === cards.length - 1 ? 'Done' : 'Next';
+      next.querySelector('b').textContent = i === cards.length - 1 ? 'Done' : 'Next';
       if (dialog.open) next.focus();
     }
     $('guideSkip').onclick = () => dialog.close();
     back.onclick = () => show(index - 1);
     next.onclick = () => show(index + 1);
+    dialog.querySelector('.g-steps').onclick = e => { const s = e.target.closest('[data-g]'); if (s) show(+s.dataset.g); };
+    DLG.wire(dialog);
     dialog.onkeydown = e => {
       if (!dialog.open) return;
       e.stopPropagation(); // keep briefing shortcuts and pause/resume out of the modal
@@ -60,7 +70,7 @@ const GUIDE = (() => {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         (e.key === 'ArrowLeft' ? back : next).click();
-      }
+      } else if (e.key === 'Enter' && e.target === dialog) { e.preventDefault(); next.click(); } // a footer hint click (focused buttons press themselves)
     };
     dialog.onclose = () => dialog.remove();
     show(0);
