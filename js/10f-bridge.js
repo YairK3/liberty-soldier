@@ -1,6 +1,7 @@
 /* War Table (sector war map) and Systems (settings, controls, service record, save data):
    the terminals with no counterpart in the reference, drawn with the shared components (10d-term.js). */
 const wtPad2 = n => String(n).padStart(2, '0');
+const WT = { hi: 0, out: false }; // the war map's highlighted planet (mirrors bindWar's) and a pending exit to the side column
 /* ---------- WAR TABLE ---------- */
 function warLegendHtml() {
   const k = (cls, t, tip) => '<span class="wm-key ' + cls + '" data-tip="' + tip + '"><i></i>' + t + '</span>';
@@ -64,11 +65,23 @@ TERM.add('war', {
     if (typeof bindWar === 'function') bindWar();
     const cv = $('warMap'); if (!cv) return;
     const tip = cv.onfocus; cv.onfocus = () => { if (tip && cv.matches(':focus-visible')) tip(); }; // the planet tip shows for keyboard focus only
+    // the arrows browse planets in map order (10b). Past the last planet, Right and Down leave the map for the side
+    // column instead of doing nothing, so a keyboard or gamepad can reach the alerts, the deploy button and operations.
+    const w = warState(), P = warPlanets(w.s), order = P.slice().sort((a, b) => a.x - b.x || a.y - b.y).map(pl => pl.i), browse = cv.onkeydown;
+    WT.hi = Math.max(0, warIndexOf(SAVE.level));
+    cv.onkeydown = e => {
+      const o = order.indexOf(WT.hi), fwd = e.code === 'ArrowRight' || e.code === 'ArrowDown', back = e.code === 'ArrowLeft' || e.code === 'ArrowUp';
+      if (fwd && o >= order.length - 1) { WT.out = true; return; } // the frame moves focus (onKey below lets it through)
+      WT.out = false; browse(e);
+      if (fwd) WT.hi = order[o + 1]; else if (back) WT.hi = order[Math.max(0, o - 1)];
+    };
     const a = document.activeElement; // the map takes focus when nothing else holds it (opening the terminal, after a pick)
     if (!G.daily && (!a || a === document.body || !a.isConnected)) cv.focus({ preventScroll: true });
   },
-  onKey(e) { // the focused map canvas browses planets with the arrows and picks with Enter itself (cv.onkeydown in 10b)
-    return document.activeElement && document.activeElement.id === 'warMap' && /^(Arrow|Enter$|Space$)/.test(e.code);
+  onKey(e) { // the focused map canvas browses planets with the arrows and picks with Enter itself (cv.onkeydown above and in 10b)
+    if (!(document.activeElement && document.activeElement.id === 'warMap' && /^(Arrow|Enter$|Space$)/.test(e.code))) return false;
+    if (WT.out && /^Arrow(Right|Down)$/.test(e.code)) { WT.out = false; TERM.navMove(1, 0); } // past the last planet: over to the side column
+    return true;
   },
   select: () => 'Pick planet',
   badge: () => { const w = warState(); return w && w.a.length ? '!' + w.a.length : ''; },

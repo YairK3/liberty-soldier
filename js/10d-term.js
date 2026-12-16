@@ -173,7 +173,8 @@ const TERM = (() => {
   function render(keepScroll) {
     const d = def(); if (!d || !$('shipTerm')) return;
     const body = $('tBody'), sc = keepScroll ? [...body.querySelectorAll('.t-scroll, .t-legacy')].map(e => e.scrollTop) : null;
-    const fk = focusKey(), view = st.id + ':' + st.tab, tabMoved = st.shown !== view;
+    const view = st.id + ':' + st.tab, tabMoved = st.shown !== view, fk0 = focusKey();
+    const fk = tabMoved && fk0 ? { none: true } : fk0; // another view: focus its picked (or first) item, not the old item's slot
     st.shown = view;
     parkLegacy();
     if (st.rendered && st.rendered.leave) try { st.rendered.leave(); } catch (e) { console.error(e); }
@@ -251,7 +252,7 @@ const TERM = (() => {
     if (k.sel) try { el = body.querySelector(k.sel); } catch (e) { el = null; }
     if (el && !items.includes(el) && !el.matches('input, select, textarea, button, [tabindex]')) el = null;
     if (!el && k.idx >= 0) el = items[Math.min(k.idx, items.length - 1)] || null;
-    if (!el) el = items.find(e => e.classList.contains('on')) || items[0] || null;
+    if (!el) { const cs = new Map(), on = e => e.classList.contains('on'), vis = items.filter(e => { const b = navBox(e, null, cs); return b && !b.far; }); el = vis.find(on) || vis[0] || items.find(on) || items[0] || null; }
     // a body without nav items (older markup): its first control, else the open terminal's rail button
     if (!el) el = [...body.querySelectorAll('button:not([disabled]), select, input, [tabindex="0"]')].find(e => e.getClientRects().length) || document.querySelector('#tRail .t-term.on');
     if (el) el.focus({ preventScroll: true });
@@ -344,28 +345,83 @@ const TERM = (() => {
   }
   /* arrows / WASD: move focus to the nearest [data-nav] item in that direction */
   function navItems() { const b = $('tBody'); return b ? [...b.querySelectorAll('[data-nav]:not([disabled])')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden') : []; }
+  const SCROLLS = /(auto|scroll)/, CLIPS = /(auto|scroll|hidden|clip)/;
+  /* the nearest ancestor inside the body that scrolls (a .t-scroll, a stacked column list…), or null */
+  function scroller(e) {
+    for (let p = e.parentElement; p && p.id !== 'tBody'; p = p.parentElement) { const s = getComputedStyle(p); if (SCROLLS.test(s.overflowY) || SCROLLS.test(s.overflowX)) return p; }
+    return null;
+  }
+  /* where an item lies for navigation: its box, or, when it is scrolled out of view in a panel that doesn't hold the
+     focused item (cur), its box moved to the nearest edge of that panel (moving there scrolls it in); null when it is cut
+     off by a box that can't scroll (outside the body). An item in the same scroller as cur keeps its real box. */
+  function navBox(e, cur, cs) {
+    let r = e.getBoundingClientRect(), far = 0;
+    for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+      let s = cs.get(p); if (!s) { const c = getComputedStyle(p); s = c.overflowX + ' ' + c.overflowY; cs.set(p, s); }
+      if (cur && SCROLLS.test(s) && p.contains(cur)) break; // the shared scroller brings it into view
+      if (CLIPS.test(s)) {
+        const b = p.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        if (x < b.left || x > b.right || y < b.top || y > b.bottom) {
+          if (!SCROLLS.test(s)) return null;
+          const t = Math.max(b.top, Math.min(r.top, b.bottom - r.height)), l = Math.max(b.left, Math.min(r.left, b.right - r.width));
+          far += Math.abs(t - r.top) + Math.abs(l - r.left);
+          r = { left: l, top: t, right: l + r.width, bottom: t + r.height, width: r.width, height: r.height };
+        }
+      }
+      if (p.id === 'tBody') break;
+    }
+    return { r, far };
+  }
   function navMove(dx, dy) {
     const items = navItems(); if (!items.length) return false;
+    const cs = new Map(), on = e => e.classList.contains('on');
     const cur = items.includes(document.activeElement) ? document.activeElement : null;
-    if (!cur) { const pick = items.find(e => e.classList.contains('on')) || items[0]; focusItem(pick); return true; }
+    if (!cur) { const vis = items.filter(e => { const b = navBox(e, null, cs); return b && !b.far; }); focusItem(vis.find(on) || vis[0] || items.find(on) || items[0]); return true; }
     const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
     let best = null, bs = Infinity;
     for (const e of items) {
-      if (e === cur) continue;
-      const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-      // distance along the move from the near edges (a wide item next to a narrow one is still "right of" it)
+      if (e === cur || e.contains(cur) || cur.contains(e)) continue;
+      const nb = navBox(e, cur, cs); if (!nb) continue;
+      const r = nb.r, x = r.left + r.width / 2, y = r.top + r.height / 2;
+      // distance along the move from the near edges (a wide item next to a narrow one is still "right of" it);
+      // the target must lie past the focused item's edge
       const along = dx ? (dx > 0 ? r.left - a.right : a.left - r.right) : (dy > 0 ? r.top - a.bottom : a.top - r.bottom);
-      const centre = dx ? (x - ax) * dx : (y - ay) * dy;
-      if (centre <= 2 || along < -Math.min(a.width, a.height, r.width, r.height) / 2) continue;
+      if (along < -4) continue;
       const overlap = dx ? (r.bottom > a.top + 2 && r.top < a.bottom - 2) : (r.right > a.left + 2 && r.left < a.right - 2);
       const across = dx ? Math.abs(y - ay) : Math.abs(x - ax);
-      const s = Math.max(0, along) + across * (overlap ? 0.3 : 2.5);
+      if (!overlap && across > Math.max(0, along)) continue; // more beside than ahead: not in this direction
+      // an item scrolled out of view in another panel only wins when nothing visible lies that way
+      const s = Math.max(0, along) + across * (overlap ? 0.3 : 2.5) + (nb.far ? 1e5 + nb.far : 0);
       if (s < bs) { bs = s; best = e; }
     }
     if (best) { focusItem(best); AU.init(); AU.play('beep', 0); }
     return true;
   }
-  function focusItem(e) { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); ring(); }
+  /* focuses a body item and scrolls only its own scroller (scrollIntoView would also shift the clipped body) */
+  function focusItem(e) {
+    e.focus({ preventScroll: true });
+    for (let sc = scroller(e); sc; sc = scroller(sc)) { // inner scroller first, then any that holds it
+      const r = e.getBoundingClientRect(), b = sc.getBoundingClientRect(), s = getComputedStyle(sc), m = 6;
+      const dy = !SCROLLS.test(s.overflowY) ? 0 : r.top < b.top + m ? r.top - b.top - m : r.bottom > b.bottom - m ? Math.min(r.bottom - b.bottom + m, r.top - b.top - m) : 0;
+      const dx = !SCROLLS.test(s.overflowX) ? 0 : r.left < b.left + m ? r.left - b.left - m : r.right > b.right - m ? Math.min(r.right - b.right + m, r.left - b.left - m) : 0;
+      if (dx || dy) sc.scrollBy(dx, dy);
+    }
+    ring();
+  }
+  /* presses an item as Enter would: the item's own key handler first (the war map), then the frame's */
+  function press(el) {
+    const ev = new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', cancelable: true }); // not bubbling: only the element's own handler
+    el.dispatchEvent(ev); if (ev.defaultPrevented) return true;
+    return handle(fake('Enter', el), true);
+  }
+  /* the footer's Enter hint: presses the focused body item, or the one focused last (clicking the hint never takes focus) */
+  function select() {
+    const items = navItems(), a = document.activeElement;
+    const f = items.includes(a) ? a : items.includes(lastNav) ? lastNav : null;
+    if (!f) { const p = items.find(e => e.classList.contains('on')) || items[0]; if (p) focusItem(p); return; }
+    if (f !== a) f.focus({ preventScroll: true });
+    press(f);
+  }
   const typing = t => t && (t.isContentEditable || (t.tagName === 'INPUT' && !/^(checkbox|radio|button|range)$/.test(t.type)) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
   const NATIVE = 'button, a[href], summary, input, select, textarea';
   const REPEATS = /^(Arrow(Up|Down|Left|Right)|Key[WASD])$/; // keys that may auto-repeat when held
@@ -375,7 +431,7 @@ const TERM = (() => {
     const d = def(); if (!d) return false;
     if (d.onKey && d.onKey(e, st.tab, curCat())) return true;
     const k = e.code, a = document.activeElement, inRange = a && a.type === 'range';
-    if (e.repeat && !REPEATS.test(k)) return /^(Key[QETZCHO]|Digit\d|Tab|Escape)$/.test(k); // a held Q, T or Esc fires once
+    if (e.repeat && !REPEATS.test(k)) return /^(Key[QETZCHO]|Digit\d|Tab|Escape|Enter|NumpadEnter|Space)$/.test(k); // a held Q, T, Esc or Enter fires once (no repeat buys)
     if (k === 'KeyQ') return tab(-1);
     if (k === 'KeyE') return tab(1);
     if (/^Digit[1-9]$/.test(k)) { const ts = tabsOf(d), i = +k.slice(5) - 1; if (!ts[i] || ts.length < 2) return false; go(st.id, ts[i][0]); return true; }
@@ -426,10 +482,16 @@ const TERM = (() => {
       else if (a === 'compare') setCompare();
       else if (a === 'how') { /* #howBtn's own onclick (GUIDE.bind) opens the guide */ }
       else if (a === 'ops') { if (typeof openOperations === 'function') openOperations(); }
-      else if (a === 'select') { const f = document.activeElement; if (f && f.matches('#tBody [data-nav]')) f.click(); else navMove(0, 1); }
+      else if (a === 'select') select();
       else if (a.startsWith('key:')) key(a.slice(4));
     }
   }
+  /* frame controls (hints, tabs, rail, keycaps) never take focus from a mouse press: focus stays on the body item,
+     so the Enter hint presses what you picked and the next arrow starts from there */
+  function onDown(e) { if (e.button === 0 && e.target.closest && e.target.closest('.t-hint, .t-tab, .t-term, [data-key]')) e.preventDefault(); }
+  /* the last body item that had focus (the Enter hint presses it if focus has moved off the body since) */
+  let lastNav = null;
+  addEventListener('focusin', e => { const t = e.target; if (opened && t && t.matches && t.matches('#tBody [data-nav]')) lastNav = t; });
   /* gamepad (menuPad in 12-controls): LB/RB tabs, LT/RT categories, X terminals, Y compare, B back, d-pad moves,
      A presses. Goes through the same handler as the keyboard; a focused widget with its own key handling (the war
      map) gets the key first. Returns false when menuPad should act (sliders, hold-to-deploy, nothing to move to). */
@@ -443,12 +505,13 @@ const TERM = (() => {
     if (blocked()) return false;
     const code = PAD[key]; if (!code) return false;
     const a = document.activeElement;
+    // the focused body item's own key handler first (the war map browses planets), as a real key would reach it
     if (a && a !== document.body && a.id !== 'playBtn' && a.closest('#tBody') && /^(Arrow|Enter)/.test(code)) {
       const ev = new KeyboardEvent('keydown', { code, key: code, cancelable: true }); // not bubbling: only the element's own handler
       a.dispatchEvent(ev); if (ev.defaultPrevented) { ring(); return true; }
     }
     if (/^Arrow/.test(code) && a && (a.type === 'range' || a.tagName === 'SELECT') && (code === 'ArrowLeft' || code === 'ArrowRight' || a.tagName === 'SELECT')) return false; // menuPad steps sliders and lists
-    const used = handle(fake(code, a), true);
+    const used = handle(fake(code, a), true); // def.onKey first (screens with their own grid navigation), then the frame
     ring();
     return used || /^(LB|RB|LT|RT|X|Y)$/.test(key); // shoulder and face buttons never fall through to menuPad's focus cycling
   }
@@ -473,6 +536,7 @@ const TERM = (() => {
     const s = $('screen'); s.className = 'term-bg'; s.innerHTML = shell(); s.scrollTop = 0;
     opened = true;
     $('shipTerm').addEventListener('click', onClick);
+    $('shipTerm').addEventListener('mousedown', onDown);
     $('shipTerm').addEventListener('mousemove', onHover);
     buildLegacy();
     chrome();

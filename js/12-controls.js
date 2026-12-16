@@ -304,6 +304,11 @@ function menuPad(key) {
   const direction = /Up|Left/.test(key) ? -1 : 1;
   const first = G.state === 'pause' && !modal ? $('graphicsBtn') : !modal && $('playBtn') && !$('playBtn').disabled ? $('playBtn') : options[0];
   if (key === 'Enter') {
+    if (i < 0 && !modal && G.state === 'menu' && $('shipTerm')) { // nothing focused in the ship terminal: focus the picked item first; only a focused deploy button deploys
+      const items = TERM.navItems(), el = items.find(e => e.classList.contains('on')) || items[0] || options.find(o => o.closest('#tBody')) || first;
+      if (items.includes(el)) TERM.focusItem(el); else { el.focus(); el.scrollIntoView({block:'nearest'}); }
+      return;
+    }
     const el = i < 0 ? first : cur;
     if (el.id === 'playBtn') {
       PAD_INPUT.deploy = el;

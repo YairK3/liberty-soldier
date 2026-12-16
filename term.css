@@ -48,7 +48,12 @@
   color: var(--text-primary); font: 500 15px/1.35 var(--font-head); letter-spacing: .02em; text-align: left; animation: tIn .28s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes tIn { from { opacity: 0; transform: scale(1.012); } to { opacity: 1; transform: none; } }
 #shipTerm *, #shipTerm *::before, #shipTerm *::after { box-sizing: border-box; }
-#shipTerm button { font-family: inherit; letter-spacing: inherit; }
+/* style.css gives buttons Barlow and .06em: terminal buttons inherit the terminal font instead. The frame's own
+   components keep the letter-spacing they declare (the old rule also flattened .t-btn, .t-tab and .t-hint to .02em). */
+#shipTerm button { font-family: inherit; }
+#shipTerm button:not(.t-btn, .t-tab, .t-hint, .t-cat, .t-row, .t-term) { letter-spacing: inherit; }
+/* keyboard focus is amber everywhere in the terminal (menu-details.css and controls.css draw white / yellow 2 px rings on #screen) */
+#shipTerm :focus-visible, #shipTerm button:focus-visible { outline: 1px solid var(--accent-amber); outline-offset: 2px; }
 #shipTerm h1, #shipTerm h2, #shipTerm h3, #shipTerm h4 { font-family: var(--font-head); }
 body.fx-low #shipTerm { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(9, 11, 15, .95); }
 
@@ -71,13 +76,13 @@ body.fx-low #shipTerm { backdrop-filter: none; -webkit-backdrop-filter: none; ba
 .t-tab { position: relative; height: 34px; min-width: 104px; padding: 0 16px 10px; border: 1px solid transparent; border-bottom: 0; background: none; color: var(--text-muted);
   font: 600 14px/1 var(--font-head); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: color var(--t-ease), background var(--t-ease); }
 .t-tab::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--border-hairline); transition: background var(--t-ease); }
-.t-tab .t-tabn { position: absolute; right: 6px; bottom: 2px; font: 700 9px/1 var(--font-mono); color: var(--text-dim); }
+.t-tab .t-tabn { position: absolute; right: 7px; bottom: 0; height: 8px; font: 700 9px/8px var(--font-mono); color: var(--text-dim); } /* centred on the hatching (bottom 1, 6 tall) */
 .t-tab:hover { color: var(--text-primary); background: rgba(255,255,255,.03); }
 .t-tab:not(.on):hover::before { background: var(--border-bright); }
 .t-tab.on { color: #fff; border-color: var(--border-hairline); background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0)); }
 .t-tab.on::before { height: 6px; bottom: 1px; left: 6px; right: 22px; background: var(--t-hatch); }
 .t-tab.on .t-tabn { color: var(--accent-amber); }
-.t-tab:focus-visible { outline: 1px solid var(--accent-amber); outline-offset: -1px; }
+#shipTerm .t-tab:focus-visible { outline: 1px solid var(--accent-amber); outline-offset: -1px; }
 .t-tab .t-badge-dot { position: absolute; top: 6px; right: 4px; width: 6px; height: 6px; background: var(--accent-owned-hi); box-shadow: 0 0 6px var(--accent-owned); }
 
 /* telemetry cluster: sample bank, medals, rank badge */
@@ -109,12 +114,12 @@ body.fx-low #shipTerm { backdrop-filter: none; -webkit-backdrop-filter: none; ba
 .t-term b { position: absolute; top: 2px; right: 1px; min-width: 14px; height: 12px; padding: 0 2px; font: 700 8px/12px var(--font-mono); color: #0b0e13; background: var(--text-muted); text-align: center; }
 .t-term b:empty { display: none; }
 .t-term b.full, .t-term b.up { background: var(--accent-owned-hi); }
-.t-term:focus-visible { outline: 1px solid var(--accent-amber); outline-offset: 1px; }
+#shipTerm .t-term:focus-visible { outline: 1px solid var(--accent-amber); outline-offset: 1px; }
 
 /* ---------- body ---------- */
 .t-body { grid-area: body; position: relative; min-height: 0; min-width: 0; overflow: hidden; padding: 18px 28px 14px; }
 .t-body > .t-view { height: 100%; min-height: 0; }
-.t-body.swap > .t-view { animation: tSwap .16s ease-out both; }
+.t-body.swap > .t-view { animation: tSwap var(--t-ease) both; }
 .t-body.swap.l > .t-view { animation-name: tSwapL; }
 @keyframes tSwap { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 @keyframes tSwapL { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
@@ -129,7 +134,7 @@ body.fx-low #shipTerm { backdrop-filter: none; -webkit-backdrop-filter: none; ba
 .t-hint.off, .t-hint:disabled { color: var(--text-dim); cursor: default; }
 .t-hint .t-mouse { width: 12px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 .t-hint span { position: relative; top: 1px; } /* Rajdhani caps sit high in their line box: centre them on the keycap */
-.t-hint:focus-visible, button.kc:focus-visible { outline: 1px solid var(--accent-amber); outline-offset: 2px; }
+#shipTerm .t-hint:focus-visible, button.kc:focus-visible { outline: 1px solid var(--accent-amber); outline-offset: 2px; }
 
 /* ==================================================================================================
    Shared components
@@ -249,6 +254,19 @@ button.kc:hover { border-color: var(--accent-amber); color: var(--accent-amber);
 .t-btn:disabled { opacity: .45; cursor: default; }
 .t-btn .kc { height: 18px; min-width: 18px; font-size: 10px; }
 .t-btn.big { height: 48px; font-size: 19px; }
+/* style.css's old `button.big` (a type + class selector) outranks .t-btn and restyles TERM.btn({ big: true }) as a yellow
+   block with a cut corner: restate the terminal button for it, variants included, without touching style.css */
+button.t-btn.big { display: inline-flex; margin: 0; padding: 0 22px; border: 1px solid var(--border-bright); background: rgba(9,11,15,.55); color: var(--text-primary);
+  font: 700 19px/1 var(--font-head); letter-spacing: .12em; text-transform: uppercase; clip-path: none; cursor: pointer; }
+button.t-btn.big:hover { background: var(--bg-card-hover); border-color: #fff; }
+button.t-btn.big.wide { display: flex; width: 100%; }
+button.t-btn.big.slate { border-color: rgba(148,163,184,.45); background: repeating-linear-gradient(-45deg, rgba(148,163,184,.06) 0 2px, transparent 2px 7px), rgba(9,11,15,.55); }
+button.t-btn.big.amber { border-color: var(--accent-amber); color: var(--accent-amber); }
+button.t-btn.big.green { border-color: rgba(74,222,128,.7); color: var(--accent-owned-hi); background: rgba(22,163,74,.12); }
+button.t-btn.big.red { border-color: rgba(239,68,68,.6); color: #fca5a5; }
+button.t-btn.big.amber:hover:not(:disabled) { background: var(--accent-amber); color: #0b0e13; }
+button.t-btn.big.green:hover:not(:disabled) { background: rgba(34,197,94,.25); border-color: var(--accent-owned-hi); }
+button.t-btn.big:disabled { opacity: .45; cursor: default; }
 .t-btn .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--accent-amber); opacity: .9; pointer-events: none; }
 .t-btn .fill + b, .t-btn .fill ~ b { position: relative; }
 .t-owned { display: flex; align-items: center; justify-content: center; gap: 10px; height: 40px; border: 1px solid rgba(74,222,128,.6); background: rgba(22,163,74,.1); color: var(--accent-owned-hi); font: 700 16px/1 var(--font-head); letter-spacing: .16em; text-transform: uppercase; }
