@@ -36,12 +36,13 @@ the game's top-left sun and blended per planet by a world-space splat. Everythin
 
 ## Code
 - `js/07k-ground.js` (all new): `GK`, `gkGround(b)` (the `PT` object `paintGround` returns, flagged `gk`), `gkLayer(b, i)`,
-  `gkWorld(w)` (macro fields; about 0.5 s once per planet), `gkTile(g, w, PT, x0, y0, size, k)` (composites one tile),
+  `gkWorld(w)` (macro fields; about 0.5 s once per planet), `gkTileJob(g, w, PT, x0, y0, size, k)` + `gkTileStep(J)` (composite
+  one tile as a job: each step does one masked layer, the last step the relief; `gkTile` runs a job to the end),
   `gkWeight(w, li, x, y)`, `gkPebble(w, x, y)`, `GK_N` (layers per biome), `GK_SOFT` (how far each mask moves its edge),
   fissures: `GK_CRACK`, `gkCrackShape(cr)`, `gkCrackPoly`, `gkCrackBake(g, w, cr)`, `gkCrackLive(w, cr)`.
 - `js/07-art.js`: `bakeGroundTile` calls `gkTile` first (`GKT`); when it ran, the old pattern/macro/haze fill and the biome
   multiply are skipped. The crack block is one call to `gkCrackBake`; pebbles ask `gkPebble`; `bakeTerrain` gets `GKT`.
-  `drawGround`: live cracks are `gkCrackLive`; the cold-tile budget is 2 a frame while the layered ground is on.
+  `drawGround`: live cracks are `gkCrackLive`. Tiles bake as jobs (see Tile scheduling below).
   `crackJag` rewritten (still pure, cached in `cr.jag`; 08-fx uses it for the crack light).
 - `js/07c-painted.js`: `paintGround` returns `gkGround(b)`; `paintCrater` draws `crater2-*`; `gm`/`crater2` added to the
   tile-refresh and biome-retire patterns.
@@ -70,6 +71,23 @@ basalt and crater outputs are no longer used.
 - Tile bake: 15-35 ms per tile in headless software rendering on the busy build machine (most of it the layer composites).
   That is why the cold-tile budget went from 3 to 2 per frame. Per-frame drawing is unchanged (tiles + one path fill per
   visible fissure).
+
+## Tile scheduling (fps pass, 2026-12-16)
+- `bakeGroundTile(w, tx, ty)` = `bakeTileJob(w, tx, ty, cv)` + `bakeTileStep(J)` until done; `bakeTileRest(J)` is the old
+  remainder (decor, rocks, terrain, scars). `GT.job` holds the one tile in progress, so a 15-35 ms bake is spread over
+  several frames instead of landing in one.
+- `drawGround` keeps a smoothed camera velocity (`GT.vx/vy`) and prefetches the tiles the camera is about to need (view +
+  margin, shifted up to 512 units ahead). Order: a visible missing tile (nearest the centre; a bare-pattern quadrant shows
+  meanwhile), then a tile ahead when there is time, then a visible tile that is stale or at the wrong density (it is rebuilt
+  into a spare canvas and swapped in, so it never flashes). Budget per frame: 7 ms while a visible tile is missing (4 when
+  auto quality is lowered), else 3 (1.5); the cost of a step is tracked in `GT.stepMs`. The very first view still bakes
+  at once.
+- `gtStaleAll()` marks every tile (and the job) stale instead of dropping them; images that finish loading call it.
+- `GT_SOFT` (software rasteriser detected through WebGL's renderer string): tile canvases get `willReadFrequently` and each
+  step is flushed with a 1-pixel read, so deferred raster cost stays inside the step that caused it.
+- Decor images (`PAINT_BM` in 07c: pools, craters, bones, pebbles, clumps, resin, tufts, embers, scorch, the 4th/5th ground
+  layers and masks) are converted to decoded `ImageBitmap`s on load (`im.bm`, returned by `pimg`), which removes the
+  20-30 ms first-draw decode when they first enter a tile.
 
 ## Known gaps
 - 08-fx still strokes the whole fissure line into the light and glow maps; I only dimmed the colours it uses. The lighting
