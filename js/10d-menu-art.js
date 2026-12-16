@@ -1198,7 +1198,7 @@
       g.beginPath(); g.moveTo(side * 6, -39.6); g.lineTo(side * 10.4, -37.4); g.lineTo(side * 13.2, -34.2); g.lineTo(side * 13.2, -31); g.lineTo(side * 15.5, -28.6); g.lineTo(side * 15.5, 13); g.stroke();
       if (side > 0) { g.strokeStyle = `rgba(${rim},.4)`; g.lineWidth = 0.6; g.beginPath(); g.moveTo(15.5, -25); g.lineTo(22.5, -38.5); g.lineTo(26, -38); g.stroke(); }
       g.globalCompositeOperation = 'source-over';
-      if (side > 0) { const bl = 0.5 + 0.5 * Math.sin(T * 9); g.fillStyle = '#0c0f13'; g.fillRect(-1.6, -43, 3.2, 3.4); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow(rgb), 0, -42.4, 4 + 5 * bl, 0.5 + 0.5 * bl); g.globalCompositeOperation = 'source-over'; }
+      if (side > 0 && !o.noLamp) { const bl = 0.5 + 0.5 * Math.sin(T * 9); g.fillStyle = '#0c0f13'; g.fillRect(-1.6, -43, 3.2, 3.4); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow(rgb), 0, -42.4, 4 + 5 * bl, 0.5 + 0.5 * bl); g.globalCompositeOperation = 'source-over'; }
       g.restore();
     };
     if (!(clip && clip[1] <= -40)) { half(-1); half(1); }
@@ -2154,6 +2154,35 @@
   SC.turret.meta = () => ({ pal: 'teal', P: 4.8, hero: 0.55 });
   /* ======== hellpod deliveries (SC.pod), the Lantern Flare (SC.flare), extraction (SC.extract) and reinforcement (SC.reinforce) ======== */
   const podDust = h => (h.sc.pal === 'amber' || h.sc.pal === 'dusk' ? '132,114,96' : '104,114,128');
+  /* a static part baked once into a sprite at the canvas' density (rs = extra scale it will be drawn at): the box (x0, y0)-(x1, y1) is in
+     design units round the anchor (x, y), draw(cg) paints it in the same units. Cleared when the size or the stratagem changes */
+  function podCache(g, h, key, x, y, x0, y0, x1, y1, draw, rs) {
+    rs = rs || 1; let M = h.podC; if (!M || M.k !== h.k || M.id !== h.spec.id || M.size > 240) { M = h.podC = new Map(); M.k = h.k; M.id = h.spec.id; }
+    let c = M.get(key);
+    if (!c) { const k = h.k * rs; c = off(Math.max(1, Math.ceil((x1 - x0) * k)), Math.max(1, Math.ceil((y1 - y0) * k))); c.__maPrev = g.canvas.__maPrev;
+      const cg = c.getContext('2d'); cg.scale(k, k); cg.translate(-x0, -y0); draw(cg); M.set(key, c); }
+    podBlit(g, c, x + x0, y + y0, x1 - x0, y1 - y0);
+  }
+  /* draws a sprite made at the canvas' density: straight onto the pixels (no resampling, many times cheaper on a CPU canvas) whenever the
+     transform is a plain scale that matches it, else scaled as usual */
+  function podBlit(g, c, x, y, dw, dh) {
+    const m = g.getTransform();
+    if (!m.b && !m.c && m.a > 0 && m.d > 0 && Math.abs(m.a * dw - c.width) < 1.5 && Math.abs(m.d * dh - c.height) < 1.5) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, Math.round(m.a * x + m.e), Math.round(m.d * y + m.f)); g.restore(); }
+    else g.drawImage(c, x, y, dw, dh);
+  }
+  /* soldier() baked per aim (steps of 0.025 rad) and rim: rs = the scale it is drawn at when called inside a scaled frame */
+  function podSol(g, h, x, y, s, aim, rim, rs) {
+    const q = Math.round((aim || 0) / 0.025) * 0.025;
+    podCache(g, h, 'S' + s + '|' + q.toFixed(3) + rim, x, y, -18 * s, -47 * s, 30 * s, 2 * s, cg => soldier(cg, 0, 0, s, q, rim), rs);
+  }
+  /* bug() baked per look, direction and one of 12 leg frames (dark = a colour laid over it for a variant in shadow): one image per bug per frame */
+  function podBug(g, h, x, y, s, ph, dir, col, eye, big, dark) {
+    const N = 12, f = ((Math.round(ph / TAU * N) % N) + N) % N, d = dir < 0 ? -1 : 1;
+    podCache(g, h, 'b' + s.toFixed(2) + (big ? 'B' : '') + d + col + eye + f + (dark || ''), x, y, d > 0 ? -38 * s : -37 * s, -38 * s, d > 0 ? 37 * s : 38 * s, 5 * s, cg => {
+      bug(cg, 0, 0, s, f / N * TAU, d, col, eye, big);
+      if (dark) { cg.globalCompositeOperation = 'source-atop'; cg.fillStyle = dark; cg.fillRect(-40 * s, -40 * s, 80 * s, 50 * s); } // a shadowed variant: the same shape, nearly black
+    });
+  }
   const podR = (i, s) => { const v = Math.sin(i * 91.7 + s * 47.3) * 43758.5453; return v - Math.floor(v); }; // a stable random per index
   /* fade the whole scene back to the clean background (k = 1 shows only the background): keeps every loop seamless */
   function podFade(g, h, k) { if (k <= 0.002 || !h.bg) return; g.save(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = cl(k); g.drawImage(h.bg, 0, 0, h.w, BH); g.restore(); }
@@ -2214,21 +2243,22 @@
   }
   /* the landing: flash, a shock ring on the ground, dust rolling out both ways, a fireball with chunks (blast) and a scorched crater */
   function podImpact(g, h, x, y, age, s, rgb, seed, dk) {
-    if (age < 0 || age > 3.4) return;
-    const dust = podDust(h), cold = h.sc.pal === 'cold' || h.sc.pal === 'night';
-    SA = g.globalAlpha;
+    if (age < 0 || age > 2.3) return;
+    const dust = podDust(h), cold = h.sc.pal === 'cold' || h.sc.pal === 'night', ga = g.globalAlpha, fo = cl((2.3 - age) / 0.8);
+    g.globalAlpha = ga * fo; SA = g.globalAlpha;
     g.save(); g.translate(x, y + 1); g.scale(1, 0.18); spr(g, sprSoft('8,6,5'), 0, 0, 70 * s, 0.75 * cl(age / 0.1)); g.restore();
     g.save(); g.globalCompositeOperation = 'lighter';
-    if (age < 0.7) { const k = (1 - age / 0.7) ** 2; spr(g, sprGlow('255,230,190'), x, y - 14 * s, (60 + 80 * k) * s, k); g.save(); g.translate(x, y); g.scale(3.2, 0.32); spr(g, sprGlow(rgb), 0, 0, 50 * s, k); g.restore(); }
+    if (age < 0.7) { const k = (1 - age / 0.7) ** 2; spr(g, sprGlow('255,230,190'), x, y - 14 * s, (40 + 60 * k) * s, k); g.save(); g.translate(x, y); g.scale(3.2, 0.32); spr(g, sprGlow(rgb), 0, 0, 50 * s, k); g.restore(); }
     if (age < 0.55) { const q = age / 0.55, R = (24 + q * 240) * s; g.strokeStyle = `rgba(255,240,220,${0.75 * (1 - q) ** 1.5})`; g.lineWidth = 2.2 * (1 - q) + 0.4; g.beginPath(); g.ellipse(x, y + 1, R, R * 0.16, 0, 0, TAU); g.stroke();
       g.strokeStyle = `rgba(${rgb},${0.5 * (1 - q)})`; g.lineWidth = 1; g.beginPath(); g.ellipse(x, y + 1, R * 0.7, R * 0.11, 0, 0, TAU); g.stroke(); }
     g.restore();
-    for (let i = 0; i < 12; i++) { // the dust skirt
+    for (let i = 0; i < 6; i++) { // the dust skirt
       const sd = i % 2 ? 1 : -1, v = (90 + podR(i, seed) * 130) * s, dl = podR(i, seed + 1) * 0.08, tt = age - dl; if (tt < 0) continue;
-      const d = v * (1 - Math.exp(-tt * 2.2)) / 2.2, r0 = (9 + tt * 16 + podR(i, seed + 2) * 8) * s, px = x + sd * (14 * s + d), py = y - r0 * 0.4 - tt * (3 + podR(i, seed + 3) * 6);
-      smokePuff(g, px, py, r0, 0.62 * (dk || 1) * cl(tt / 0.06) * cl((3.2 - tt) / 1.7), dust);
+      const d = v * (1 - Math.exp(-tt * 2.2)) / 2.2, r0 = (10 + tt * 9 + podR(i, seed + 2) * 6) * s, px = x + sd * (14 * s + d), py = y - r0 * 0.4 - tt * (3 + podR(i, seed + 3) * 6);
+      smokePuff(g, px, py, r0, 0.66 * (dk || 1) * cl(tt / 0.06) * cl((2.4 - tt) / 1.4), dust);
     }
-    blast(g, x, y - 2, age, 15 * s, seed, cold);
+    blast(g, x, y - 2, age, 12 * s, seed, cold);
+    g.globalAlpha = ga;
   }
   /* a dirt mound in front of the buried nose of a landed pod */
   function podMound(g, h, x, y, s) {
@@ -2239,8 +2269,9 @@
   }
   /* steam venting from the seams of a landed pod */
   function podSteam(g, h, x, y, age, s) {
-    for (let i = 0; i < 6; i++) { const per = 1.1, ph = (age * 0.9 + i / 6) % 1, life = cl(1 - age / 5); if (life <= 0) break;
-      const sd = i % 2 ? 1 : -1, px = x + sd * (14 + ph * 26) * s, py = y - (6 + ph * 34) * s; smokePuff(g, px, py, (5 + ph * 13) * s, 0.3 * (1 - ph) * cl(ph / 0.15) * life * (per > 0 ? 1 : 0), '190,196,204'); }
+    const life = cl(1 - age / 4); if (life <= 0 || age < 0) return;
+    for (let i = 0; i < 4; i++) { const ph = (age * 0.9 + i / 4) % 1, sd = i % 2 ? 1 : -1, px = x + sd * (14 + ph * 22) * s, py = y - (6 + ph * 30) * s;
+      smokePuff(g, px, py, (5 + ph * 11) * s, 0.3 * (1 - ph) * cl(ph / 0.15) * life, '190,196,204'); }
   }
   /* ---- payloads ---- */
   /* the weapon render as a flat silhouette in the category colour, for the hologram's glow and scan band (cached on the handle) */
@@ -2261,18 +2292,32 @@
     if (a <= 0.01) return;
     g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = (g.globalAlpha || 1) * a; g.strokeStyle = `rgba(${rgb},.85)`; g.lineWidth = 1.1; const L = 10;
     for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x0 + bw, y0, -1, 1], [x0, y0 + bh, 1, -1], [x0 + bw, y0 + bh, -1, -1]]) { g.beginPath(); g.moveTo(cx, cy + sy * L); g.lineTo(cx, cy); g.lineTo(cx + sx * L, cy); g.stroke(); }
-    if (cap) {
-      const cy = Math.min(BH - 14, y0 + bh + 14);
-      g.font = "700 12px 'Barlow Condensed', 'Arial Narrow', sans-serif"; g.textBaseline = 'alphabetic'; g.fillStyle = `rgba(${rgb},1)`; g.fillText(cap, x0 + 2, cy);
-      const tw = g.measureText(cap).width; g.fillStyle = `rgba(${rgb},.45)`; g.fillRect(x0 + 2, cy + 3, Math.max(tw, bw - 4), 0.8);
-      if (sub) { g.font = "600 8.5px 'Barlow Condensed', 'Arial Narrow', sans-serif"; g.fillStyle = `rgba(${rgb},.75)`; g.fillText(sub, x0 + 2, cy + 12); }
+    if (cap) { // the caption, set once into a sprite (text is slow to draw every frame)
+      const cy = Math.min(BH - 14, y0 + bh + 14), hh = g.canvas.__maPrev;
+      const put = cg => { cg.font = "700 12px 'Barlow Condensed', 'Arial Narrow', sans-serif"; cg.textBaseline = 'alphabetic'; cg.fillStyle = `rgba(${rgb},1)`; cg.fillText(cap, 0, 0);
+        const tw = cg.measureText(cap).width; cg.fillStyle = `rgba(${rgb},.45)`; cg.fillRect(0, 3, Math.max(tw, bw - 4), 0.8);
+        if (sub) { cg.font = "600 8.5px 'Barlow Condensed', 'Arial Narrow', sans-serif"; cg.fillStyle = `rgba(${rgb},.75)`; cg.fillText(sub, 0, 12); } };
+      const F1 = "700 12px 'Barlow Condensed'", F2 = "600 8.5px 'Barlow Condensed'", fs = document.fonts; // bake only once both weights are in
+      let ok = !!(fs && fs.check(F1) && fs.check(F2)); if (fs && !ok && !podFrame.req) { podFrame.req = 1; fs.load(F1).catch(() => {}); fs.load(F2).catch(() => {}); }
+      if (hh && hh.k && ok) podCache(g, hh, 'T' + cap + sub + rgb + bw, x0 + 2, cy, -2, -12, Math.max(300, bw + 4), 16, put);
+      else { g.save(); g.translate(x0 + 2, cy); put(g); g.restore(); }
     }
     g.restore();
   }
   /* a support weapon as a hologram over the open pod: a projector cone, the render building from the bottom, an outline glow and a scan band.
      The gun's own pixel bounds (podSil) place it: bw wide at most, centred on (cx, cy) */
+  /* the hologram's outline glow (four offset silhouettes) and the render itself, pre-scaled to their drawn size once */
+  function podHoloSpr(h, art, sil, aw, ah) {
+    const key = aw.toFixed(1) + '|' + h.k, c = h.podHS; if (c && c.art === art && c.sil === sil && c.key === key) return c;
+    const bb = sil.bb, gw = (bb[2] - bb[0]) * aw + 6, gh = (bb[3] - bb[1]) * ah + 6, ox = 3 - bb[0] * aw, oy = 3 - bb[1] * ah; // cropped to the gun
+    const k = h.k, c2 = off(Math.ceil(gw * k), Math.ceil(gh * k)), cg = c2.getContext('2d');
+    cg.scale(k, k); cg.globalCompositeOperation = 'lighter'; cg.globalAlpha = 0.7; for (const [dx, dy] of [[-1.8, 0], [1.8, 0], [0, -1.8], [0, 1.8]]) cg.drawImage(sil, ox + dx, oy + dy, aw, ah);
+    cg.globalCompositeOperation = 'source-over'; cg.globalAlpha = 1; cg.drawImage(art, ox, oy, aw, ah);
+    return (h.podHS = { art, sil, key, c: c2, gw, gh });
+  }
   function podHolo(g, h, cx, cy, T, k, rgb, baseY) {
-    const art = holoArt(h); if (!art || k <= 0) return;
+    if (h.podArtId !== h.spec.id || !h.podArt) { h.podArt = holoArt(h); h.podArtId = h.spec.id; } // holoArt rebuilds its SVG text on every call: keep what it gave
+    const art = h.podArt; if (!art || k <= 0) return;
     const sil = podSil(h, art, rgb), bb = sil.bb, sw = sil.width, shh = sil.height, ar = 460 / 840;
     const bw = Math.min(h.w * 0.6, 380), sc = Math.min(bw / (bb[2] - bb[0]), 118 / ((bb[3] - bb[1]) * ar)), aw = sc, ah = sc * ar; // the drawn image box
     const gw = (bb[2] - bb[0]) * aw, gh = (bb[3] - bb[1]) * ah, bob = Math.sin(T * 1.6) * 2.4, gx = cx - gw / 2, gy = cy - gh / 2 + bob, x0 = gx - bb[0] * aw, y0 = gy - bb[1] * ah;
@@ -2280,16 +2325,15 @@
     SA = g.globalAlpha; g.save(); g.globalCompositeOperation = 'lighter';
     let gr = g.createLinearGradient(0, baseY, 0, gy + gh * 0.6); gr.addColorStop(0, `rgba(${rgb},${0.5 * k})`); gr.addColorStop(1, `rgba(${rgb},0)`);
     g.fillStyle = gr; g.beginPath(); g.moveTo(cx - 8, baseY); g.lineTo(cx + 8, baseY); g.lineTo(gx + gw * 0.88, gy + gh * 0.7); g.lineTo(gx + gw * 0.12, gy + gh * 0.7); g.closePath(); g.fill();
-    for (let i = 0; i < 2; i++) { const p = (T * 0.6 + i * 0.5) % 1; g.strokeStyle = `rgba(${rgb},${0.55 * k * (1 - p)})`; g.lineWidth = 0.8; g.beginPath(); g.ellipse(cx, baseY, 12 + p * gw * 0.45, (12 + p * gw * 0.45) * 0.16, 0, 0, TAU); g.stroke(); }
-    g.setLineDash([5, 4]); g.lineDashOffset = -T * 16; g.strokeStyle = `rgba(${rgb},${0.6 * k})`; g.lineWidth = 1; g.beginPath(); g.ellipse(cx, baseY, 30, 5, 0, 0, TAU); g.stroke(); g.setLineDash([]);
-    g.save(); g.translate(cx, cy + bob); g.scale(1, 0.5); spr(g, sprGlow(rgb), 0, 0, gw * 0.62, 0.32 * k); g.restore();
+    { const p = (T * 0.6) % 1; g.strokeStyle = `rgba(${rgb},${0.55 * k * (1 - p)})`; g.lineWidth = 0.8; g.beginPath(); g.ellipse(cx, baseY, 12 + p * gw * 0.45, (12 + p * gw * 0.45) * 0.16, 0, 0, TAU); g.stroke(); }
+    g.strokeStyle = `rgba(${rgb},${0.6 * k})`; g.lineWidth = 1; g.beginPath(); g.ellipse(cx, baseY, 30, 5, 0, 0, TAU); g.stroke();
+    const sa0 = SA, gr2 = Math.round(gw * 0.5); g.globalAlpha = sa0 * 0.4 * k; podCache(g, h, 'hg' + gr2 + rgb, cx, cy + bob, -gr2, -gr2 * 0.42, gr2, gr2 * 0.42, cg => { cg.scale(1, 0.42); SA = 1; spr(cg, sprGlow(rgb), 0, 0, gr2, 1); }); SA = sa0; g.globalAlpha = sa0;
     const cut = gy + gh * (1 - rv);
     g.beginPath(); g.rect(gx - 30, cut, gw + 60, gh + 60); g.clip();
-    g.globalAlpha = SA * 0.55 * fl * k; for (const [dx, dy] of [[-1.8, 0], [1.8, 0], [0, -1.8], [0, 1.8]]) g.drawImage(sil, x0 + dx, y0 + dy, aw, ah);
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = SA * fl * cl(k * 1.3); g.drawImage(art, x0, y0, aw, ah);
+    const hs = podHoloSpr(h, art, sil, aw, ah);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = SA * fl * cl(k * 1.3); podBlit(g, hs.c, gx - 3, gy - 3, hs.gw, hs.gh);
     g.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 2; i++) { const p = ((T * 0.42 + i * 0.5) % 1), by = gy - 4 + p * (gh + 8), bh = 6; g.globalAlpha = SA * 0.6 * k * Math.sin(p * Math.PI); g.drawImage(sil, 0, (by - y0) / ah * shh, sw, bh / ah * shh, x0, by, aw, bh); }
-    g.globalAlpha = SA * 0.08 * k; g.drawImage(sil, x0, y0, aw, ah);
+    { const p = (T * 0.42) % 1, by = gy - 4 + p * (gh + 8), bh = 6; g.globalAlpha = SA * 0.6 * k * Math.sin(p * Math.PI); g.drawImage(sil, bb[0] * sw, (by - y0) / ah * shh, (bb[2] - bb[0]) * sw, bh / ah * shh, gx, by, gw, bh); }
     g.restore();
     if (rv < 1) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(${rgb},.95)`; g.fillRect(gx - 16, cut - 0.7, gw + 32, 1.4); g.translate(cx, cut); g.scale(1, 0.06); spr(g, sprGlow(rgb), 0, 0, gw * 0.6, 0.9); g.restore(); }
     podFrame(g, gx - 12, gy - 10, gw + 24, gh + 20, rgb, sm((k - 0.6) / 0.4), podName(h.spec.id), 'SUPPORT WEAPON  //  PICK UP FROM THE POD');
@@ -2614,7 +2658,7 @@
     let fire = 0;
     for (const b of B) {
       const s = 0.95 + b.z * 0.9, y = GY + 2 + b.z * 26, x = tt => b.x0 - b.v * Math.max(0, tt - b.t0);
-      if (T < b.td) { bug(g, x(T), y, s, T * 9 + b.x0, -1, '#120c08', null, big && b.big); }
+      if (T < b.td) { podBug(g, h, x(T), y, s, T * 9 + b.x0, -1, '#120c08', null, big && b.big); }
       else blast(g, x(b.td), y - 6 * s, T - b.td, (b.big ? 16 : 10) * s, (b.x0 | 0) + 7, false);
       const ts = b.td - 0.08;
       if (T > ts - 0.02 && T < b.td + 0.04) fire = Math.max(fire, 1 - Math.abs(T - ts) / 0.06);
@@ -2675,9 +2719,8 @@
     if (age >= 0) {
       const open = sm((age - 0.45) / 0.55), Tk = age - 0.8;
       g.save(); g.translate(px, GY + 1); g.scale(1, 0.18); spr(g, sprSoft('6,5,4'), 0, 0, 74 * s, 0.7 * cl(age / 0.1)); g.restore();
-      g.save(); g.beginPath(); g.rect(-60, -400, w + 120, GY + 404); g.clip();
-      pod(g, px, yc, 0, s, rgb, { open, T, heat: cl(1 - age / 1.4) ** 2 * 0.8 });
-      g.restore();
+      if (age > 1.42) podCache(g, h, 'pod', px, yc, -80 * s, -50 * s, 80 * s, GY + 1 - yc, cg => pod(cg, 0, 0, 0, s, rgb, { open: 1, noLamp: 1 }));
+      else { g.save(); g.beginPath(); g.rect(-60, -400, w + 120, GY + 404); g.clip(); pod(g, px, yc, 0, s, rgb, { open, T, heat: cl(1 - age / 1.4) ** 2 * 0.8 }); g.restore(); }
       podMound(g, h, px, GY, s);
       if (open > 0 && open < 1) { g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow(rgb), px, yc - 10 * s, 60 * s, 0.5 * Math.sin(open * Math.PI)); g.restore(); }
       podSteam(g, h, px, GY - 8, age - 0.4, s);
@@ -2686,7 +2729,7 @@
       if (kind !== 'weapon' && age > 0.45 && age < 1.4) { g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow(rgb), px, GY - 40, 120, 0.5 * Math.sin(cl((age - 0.45) / 0.95) * Math.PI)); g.restore(); }
       if (kind === 'weapon') podHolo(g, h, px, 84, T, cl(Tk / 0.8), rgb, yc + 10 * s);
       else if (kind === 'walker') {
-        const ws = 1.25, up = sm(Tk / 0.9), B = [{ x0: w + 20, z: 0.1, v: 46, t0: ti + 0.9, td: HT - 0.8 }, { x0: w + 60, z: 0.5, v: 44, t0: ti + 1.0, td: HT + 0.05 }];
+        const ws = 1.15, up = sm(Tk / 0.9), B = [{ x0: w + 20, z: 0.1, v: 46, t0: ti + 0.9, td: HT - 0.8 }, { x0: w + 60, z: 0.5, v: 44, t0: ti + 1.0, td: HT + 0.05 }];
         const fire = Tk > 0 ? podTargets(g, h, T, B, px + 87 * ws, GY - (60 + 15) * ws, '255,210,140', false) : 0;
         podWalker(g, px, GY, ws * (0.85 + 0.15 * up), { up, T, aim: -0.04 + 0.03 * Math.sin(T * 0.9), fire });
         podFrame(g, px - 56, GY - 178, 180, fb - GY + 178, rgb, fr, cap, 'VEHICLE  //  E TO BOARD  //  CANNON AND ROCKETS');
@@ -2716,7 +2759,7 @@
         const ps = 1.8, rise = sm(Tk / 0.8), cy = GY - 30 - rise * 34 + Math.sin(T * 1.6) * 1.5, bk = sm((Tk - 0.7) / 0.6), R = 108, hits = [];
         for (let i = 0; i < 4; i++) { const tt = HT + 0.08 - (2 - i) * 0.95, th = 0.45 + podR(i, 2) * 0.6, hx = px + Math.cos(th) * R, hy = GY - Math.sin(th) * R; if (tt < ti + 2) continue;
           hits.push([hx, hy, podSpit(g, w, hx, hy, tt, T, 0.6)]); }
-        bug(g, w - 30, GY + 6, 1.5, T * 3, -1, '#120c08', 'rgba(170,240,90,.95)');
+        podBug(g, h, w - 30, GY + 6, 1.5, T * 3, -1, '#120c08', 'rgba(170,240,90,.95)');
         podShieldPack(g, px, cy, ps, T, bk, rgb);
         podBubble(g, px, GY, R, bk, T, rgb, hits);
         podFrame(g, px - R - 4, GY - R - 10, R * 2 + 8, fb - GY + R + 10, rgb, fr * 0.7, cap, 'BACKPACK  //  RECHARGING SHIELD');
@@ -2725,7 +2768,7 @@
         for (let i = 0; i < 5; i++) { const tt = HT + 0.08 - (3 - i) * 0.7, hy = GY - (50 + podR(i, 5) * 36) * vs, hx = px + 21 * vs; if (tt < ti + 1.9) continue;
           const hA = podSpit(g, w, hx, hy, tt, T, 0.42); if (hA > 0 && hA < 0.5) { flash = Math.max(flash, 1 - hA / 0.25); g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('190,255,120'), hx, hy, 26 * (1 - hA), 1 - hA / 0.5); g.strokeStyle = `rgba(230,255,200,${1 - hA / 0.5})`; g.lineWidth = 1;
             for (let j = 0; j < 7; j++) { const an = Math.PI * 0.55 + podR(j, i) * Math.PI * 0.9, r1 = 4 + hA * 60 * (0.5 + podR(j, i + 3)); g.beginPath(); g.moveTo(hx + Math.cos(an) * r1 * 0.6, hy + Math.sin(an) * r1 * 0.6 + hA * hA * 60); g.lineTo(hx + Math.cos(an) * r1, hy + Math.sin(an) * r1 + hA * hA * 80); g.stroke(); } g.restore(); } }
-        bug(g, w - 30, GY + 6, 1.5, T * 3, -1, '#120c08', 'rgba(170,240,90,.95)');
+        podBug(g, h, w - 30, GY + 6, 1.5, T * 3, -1, '#120c08', 'rgba(170,240,90,.95)');
         podPavise(g, px, GY - (1 - rise) * 30, vs, T, fk, rgb, cl(flash));
         podFrame(g, px - 56, GY - 166, 112, fb - GY + 166, rgb, fr, cap, 'BACKPACK  //  STOPS HITS FROM THE FRONT');
       } else if (kind === 'crate') {
@@ -2746,6 +2789,18 @@
   };
   SC.pod.meta = (id, fam) => ({ pal: fam === 'supply' || fam === 'bonus' ? 'amber' : fam === 'vehicle' ? 'dusk' : fam === 'pack' ? 'cold' : 'night', P: 6.4, hero: 0.74 });
   /* ---- Lantern Flare ---- */
+  /* the night: a flat dark wash until the flare pops, then the same dark with a lit hole round the flare's pool. The holed layer is baked
+     once, larger than the frame, and moved with the flare (straight onto the pixels: a gradient over the whole frame costs far more) */
+  function flareDark(g, h, cx, cy, on, dA) {
+    if (on < 1) { g.fillStyle = `rgba(2,4,10,${dA * (1 - on)})`; g.fillRect(-10, -10, h.w + 20, BH + 20); }
+    if (on <= 0) return;
+    const M = 100, MY = 34, W = h.w + 2 * M, H = BH + 2 * MY;
+    g.save(); g.globalAlpha = on;
+    podCache(g, h, 'dark' + Math.round(h.w), cx, cy, -W / 2, -H / 2, W / 2, H / 2, cg => {
+      const dg = cg.createRadialGradient(0, 0, 0, 0, 0, 330); dg.addColorStop(0, `rgba(2,4,10,${dA * 0.08})`); dg.addColorStop(0.45, `rgba(2,4,10,${dA * 0.3})`); dg.addColorStop(1, `rgba(2,4,10,${dA})`);
+      cg.fillStyle = dg; cg.fillRect(-W / 2, -H / 2, W, H); });
+    g.restore();
+  }
   /* the bug pack: [x / width, speed, scale, big, shot at (s, -1 = never), ground offset], far ones first */
   const FLARE_PACK = [[0.86, -5, 1.2, 0, -1, -7], [0.66, -4, 1.15, 0, -1, -5], [1.03, -6, 1.2, 0, -1, -4], [0.76, -6, 1.8, 1, -1, 2], [0.5, -6, 1.35, 0, 4.0, 4], [0.585, -7, 1.6, 0, 5.05, 8], [0.95, -8, 1.6, 0, -1, 10]];
   /* the flare's place: thrown beacon at (bx, GY), launched at tl, climbing for 0.9 s to its pop, then sinking slowly and drifting on the wind */
@@ -2755,14 +2810,14 @@
     const a = T - tl - 0.9; return [bx + 14 + a * 11 + Math.sin(a * 0.9) * 4, 46 + a * 5.5 + Math.sin(a * 1.7) * 1.5];
   }
   /* a bug of the pack: walks in the dark, lit by the flare later; returns its x. k: dead since (< 0 = alive) */
-  function flareBug(g, x, y, s, T, dir, big, dk, lit, fx, fy) {
+  function flareBug(g, h, x, y, s, T, dir, big, dk, lit, fx, fy) {
     const pv = (big ? 11 : 9) * s;
     if (lit > 0.02) { // a long soft shadow thrown away from the flare
       const dx = x - fx, L = Math.min(110, Math.abs(dx) * (38 * s) / Math.max(30, y - fy)) + 10 * s;
       g.save(); g.translate(x + Math.sign(dx) * L * 0.5, y + 1); g.scale(1, 0.12); spr(g, sprSoft('0,0,0'), 0, 0, L * 0.7 + 14 * s, 0.75 * lit); g.restore();
     }
-    if (dk < 0) bug(g, x, y, s, T * 5.5, dir, '#140d09', false, big);
-    else { const k = cl(dk / 0.3); g.save(); g.translate(x, y - pv - Math.sin(k * Math.PI) * 8); g.rotate(-dir * k * Math.PI); bug(g, 0, pv, s, 1.3, dir, '#0d0907', false, big); g.restore(); }
+    if (dk < 0) podBug(g, h, x, y, s, T * 5.5, dir, '#140d09', false, big);
+    else { const k = cl(dk / 0.3); g.save(); g.translate(x, y - pv - Math.sin(k * Math.PI) * 8); g.rotate(-dir * k * Math.PI); podBug(g, h, 0, pv, s, 1.3, dir, '#0d0907', false, big); g.restore(); }
   }
   /* the eyes of a bug as two hot points, drawn over the darkness (they are what you see before the flare) */
   function flareEyes(g, x, y, s, dir, big, ph, a) {
@@ -2785,23 +2840,20 @@
       smokePuff(g, qx + age * 7, qy - age * 4, 3 + age * 5, 0.34 * cl(age / 0.1) * cl(1 - age / 4.5), '150,160,176'); }
     // the bugs (shadows, bodies), the trooper with his beacon
     const lightAt = x => on * flick * cl(1.15 - Math.abs(x - fx) / 330);
-    for (const [xf, v, s, big, td, dy] of pack) { const x = w * xf + v * T, dk = td > 0 ? T - td : -1; flareBug(g, x, GY + dy, s, T, -1, !!big, dk, lightAt(x), fx, fy); }
+    for (const [xf, v, s, big, td, dy] of pack) { const x = w * xf + v * T, dk = td > 0 ? T - td : -1; flareBug(g, h, x, GY + dy, s, T, -1, !!big, dk, lightAt(x), fx, fy); }
     const tgt = pack.find(b => b[4] > 0 && T > b[4] - 0.55 && T < b[4]); let aim = 0.35 * cl(1 - (T - 0.6) / 0.4) + 0.02;
     if (T > tp + 0.3) { const b = tgt || pack[3], x = w * b[0] + b[1] * T, pvx = sx + 2 * SS, pvy = GY - 27 * SS; aim = Math.atan2(GY + b[5] - 11 * b[2] - pvy, x - pvx) * sm((T - tp - 0.3) / 0.4); }
-    soldier(g, sx, GY, SS, aim, 'rgba(255,214,150,.65)');
+    podSol(g, h, sx, GY, SS, aim, 'rgba(255,214,150,.65)');
     if (T > tb && T < tl + 1.2) { g.save(); g.globalAlpha *= cl((tl + 1.2 - T) / 0.5); podBeacon(g, bx, GY, T - tb, 1.5, rgb); g.restore(); }
     // the dark: one gradient, open round the flare's pool of light
-    const cx = fx, cy = fy + (GY - fy) * 0.62, R = 330 * (0.25 + 0.75 * on) * flick;
-    const dg = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, R)); const dA = 0.88;
-    dg.addColorStop(0, `rgba(2,4,10,${dA * (1 - on * 0.92)})`); dg.addColorStop(0.45, `rgba(2,4,10,${dA * (1 - on * 0.7)})`); dg.addColorStop(1, `rgba(2,4,10,${dA})`);
-    g.fillStyle = dg; g.fillRect(-10, -10, w + 20, BH + 20);
-    // flare light: warm wash on the ground and in the air, with light shafts under it
+    const cx = fx, cy = fy + (GY - fy) * 0.62;
+    flareDark(g, h, cx, cy, on, 0.86);
+    // flare light: a warm wash on the ground and a halo in the air (both baked once, moved with the flare)
     if (on > 0) {
       g.save(); g.globalCompositeOperation = 'lighter';
-      g.save(); g.translate(fx, GY); g.scale(1, 0.22); spr(g, sprGlow('255,190,110'), 0, 0, 300, 0.42 * on * flick); g.restore();
-      spr(g, sprGlow('255,200,130'), fx, fy, 120 * flick, 0.45 * on);
-      spr(g, sprGlow('255,190,120'), fx, (fy + GY) / 2, 200 * flick, 0.16 * on);
-      g.restore();
+      g.globalAlpha = 0.5 * on * flick; podCache(g, h, 'pool', fx, GY, -300, -66, 300, 66, cg => { cg.scale(1, 0.22); SA = 1; spr(cg, sprGlow('255,190,110'), 0, 0, 300, 1); });
+      g.globalAlpha = 0.5 * on * (0.8 + 0.2 * flick); podCache(g, h, 'halo', fx, fy, -130, -130, 130, 130, cg => { SA = 1; spr(cg, sprGlow('255,200,130'), 0, 0, 130, 1); });
+      g.restore(); SA = 1;
     }
     // eyes in the dark: bright before the flare, dimmer once the bodies show
     for (const [xf, v, s, big, td, dy] of pack) { if (td > 0 && T > td) continue; const x = w * xf + v * T; flareEyes(g, x, GY + dy, s, -1, !!big, T * 5.5, 1 - 0.55 * lightAt(x)); }
@@ -2895,36 +2947,9 @@
     g.restore();
     return [cx - Math.sin(tilt) * 12, cy + Math.cos(tilt) * 12];
   }
-  function exHeron(g, x, y, s, o, pass) {
-    const rim = palRim(g), T = o.T, rp = o.ramp, gear = o.gear, tilt = o.tilt;
-    SA = g.globalAlpha; g.save(); if (o.gy) { g.beginPath(); g.rect(-400, -400, 4000, o.gy + 400); g.clip(); } g.translate(x, y); g.rotate(o.pitch); g.scale(s, s); g.lineJoin = 'round'; g.lineCap = 'round';
-    if (pass === 0) {
-      const [nx, ny] = exPod(g, -9, -19, tilt, true, o); exJet(g, nx, ny, tilt, 30 + 26 * o.thrust, 4.4, o.thrust * 0.85, T + 1.3);
-      g.fillStyle = '#0a0d10'; g.fillRect(-20, -25, 18, 6); // far pylon
-      exLeg(g, 35, gear, true); exLeg(g, -31, gear, true);
-      if (rp > 0.01) { // the hold: lit from inside, ribs, a lamp, the floor
-        const H = EXG.hole, hg = g.createLinearGradient(-70, 0, -56, 0); hg.addColorStop(0, '#2b170e'); hg.addColorStop(1, '#6a3a1c');
-        g.fillStyle = hg; exPath(g, H); g.fill();
-        g.save(); exPath(g, H); g.clip();
-        g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 0.8; for (let i = 0; i < 4; i++) { const q = 0.15 + i * 0.24, x0 = -56.4 + (-64.9 + 56.4) * q, x1 = -60.6 + (-69.4 + 60.6) * q, y0 = -2.2 + (-3.6 + 2.2) * q, y1 = -33.6 + (-32 + 33.6) * q; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
-        g.fillStyle = 'rgba(20,10,6,.8)'; g.beginPath(); g.moveTo(-56.4, -2.2); g.lineTo(-64.9, -3.6); g.lineTo(-64.2, -7); g.lineTo(-57, -5.6); g.closePath(); g.fill(); // floor edge
-        g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,150,70'), -62, -30, 14, 0.85 * rp); spr(g, sprGlow('255,210,150'), -62, -31, 3, rp);
-        g.restore();
-      }
-      if (rp > 0) { // the ramp, folding down from its hinge; its inside face shows once it drops
-        const A = -1.7315 - 1.918 * rp, dx = Math.cos(A) * 36, dy = Math.sin(A) * 36, H0 = [-55.5, -0.6], H1 = [-65.5, -2.6];
-        const Q = [H0[0], H0[1], H1[0], H1[1], H1[0] + dx, H1[1] + dy, H0[0] + dx, H0[1] + dy];
-        if (rp > 0.12) {
-          const rg = g.createLinearGradient(H0[0], H0[1], H0[0] + dx, H0[1] + dy); rg.addColorStop(0, '#4a4036'); rg.addColorStop(1, '#2a241f');
-          g.fillStyle = rg; exPath(g, Q); g.fill();
-          g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 0.5; for (let i = 1; i < 9; i++) { const q = i / 9; g.beginPath(); g.moveTo(H0[0] + dx * q, H0[1] + dy * q); g.lineTo(H1[0] + dx * q, H1[1] + dy * q); g.stroke(); }
-          g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${o.rgb},${0.8 * rp})`; g.lineWidth = 0.8; g.beginPath(); g.moveTo(H0[0], H0[1]); g.lineTo(H0[0] + dx, H0[1] + dy); g.moveTo(H1[0], H1[1]); g.lineTo(H1[0] + dx, H1[1] + dy); g.stroke();
-          for (let i = 0; i < 4; i++) { const q = (i + 0.5) / 4, bl = Math.sin(T * 6 - i * 1.3) > 0.2 ? 1 : 0.3; spr(g, sprGlow(o.rgb), H0[0] + dx * q, H0[1] + dy * q, 2.6, bl * rp); } g.restore();
-        } else { g.fillStyle = '#1b2026'; exPath(g, Q); g.fill(); }
-        g.fillStyle = '#0b0d10'; g.beginPath(); g.moveTo(H0[0] + dx, H0[1] + dy); g.lineTo(H1[0] + dx, H1[1] + dy); g.lineTo(H1[0] + dx * 1.03, H1[1] + dy * 1.03 + 1.2); g.lineTo(H0[0] + dx * 1.03, H0[1] + dy * 1.03 + 1.2); g.closePath(); g.fill(); // its lip
-      }
-      g.restore(); return;
-    }
+  /* the Heron's fixed parts (boom, fin, rear face, hull side with its door, windows and markings, canopy, pylon, rim light), baked once by exHeron */
+  function exHull(g, rgb) {
+    const rim = palRim(g), o = { rgb }; SA = 1; g.lineJoin = 'round'; g.lineCap = 'round';
     // tail boom and fin
     let gr = g.createLinearGradient(0, -45, 0, -35); gr.addColorStop(0, '#47515b'); gr.addColorStop(1, '#151a20');
     g.fillStyle = gr; exPath(g, EXG.boom); g.fill(); exPath(g, EXG.fin); g.fill();
@@ -2964,19 +2989,53 @@
     g.strokeStyle = '#0e1318'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(47, -33.6); g.lineTo(50, -20); g.moveTo(55.5, -28.6); g.lineTo(58, -19.5); g.stroke();
     g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(36, -34.5); g.lineTo(46, -32.4); g.stroke(); g.restore();
     g.strokeStyle = '#1a1f25'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(66, -17); g.lineTo(75, -16.4); g.stroke();
+    g.fillStyle = '#1f252c'; g.beginPath(); g.moveTo(-24, -21); g.lineTo(-19, -28); g.lineTo(-3, -28); g.lineTo(1, -21); g.closePath(); g.fill();
+    // rim light along the top
+    g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${rim},.65)`; g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(-60, -37); g.lineTo(-40, -38); g.lineTo(30, -38); g.lineTo(48, -34); g.moveTo(-50, -44.5); g.lineTo(-97, -43.5); g.moveTo(-91, -56); g.lineTo(-99.5, -56); g.stroke();
+    g.strokeStyle = `rgba(${rim},.25)`; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-60, -37); g.lineTo(-54, 0); g.stroke();
+  }
+  function exHeron(g, x, y, s, o, pass) {
+    const rim = palRim(g), T = o.T, rp = o.ramp, gear = o.gear, tilt = o.tilt;
+    SA = g.globalAlpha; g.save(); if (o.gy) { g.beginPath(); g.rect(-400, -400, 4000, o.gy + 400); g.clip(); } g.translate(x, y); g.rotate(o.pitch); g.scale(s, s); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (pass === 0) {
+      const [nx, ny] = exPod(g, -9, -19, tilt, true, o); exJet(g, nx, ny, tilt, 30 + 26 * o.thrust, 4.4, o.thrust * 0.85, T + 1.3);
+      g.fillStyle = '#0a0d10'; g.fillRect(-20, -25, 18, 6); // far pylon
+      exLeg(g, 35, gear, true); exLeg(g, -31, gear, true);
+      if (rp > 0.01) { // the hold: lit from inside, ribs, a lamp, the floor
+        const H = EXG.hole, hg = g.createLinearGradient(-70, 0, -56, 0); hg.addColorStop(0, '#2b170e'); hg.addColorStop(1, '#6a3a1c');
+        g.fillStyle = hg; exPath(g, H); g.fill();
+        g.save(); exPath(g, H); g.clip();
+        g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 0.8; for (let i = 0; i < 4; i++) { const q = 0.15 + i * 0.24, x0 = -56.4 + (-64.9 + 56.4) * q, x1 = -60.6 + (-69.4 + 60.6) * q, y0 = -2.2 + (-3.6 + 2.2) * q, y1 = -33.6 + (-32 + 33.6) * q; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+        g.fillStyle = 'rgba(20,10,6,.8)'; g.beginPath(); g.moveTo(-56.4, -2.2); g.lineTo(-64.9, -3.6); g.lineTo(-64.2, -7); g.lineTo(-57, -5.6); g.closePath(); g.fill(); // floor edge
+        g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,150,70'), -62, -30, 14, 0.85 * rp); spr(g, sprGlow('255,210,150'), -62, -31, 3, rp);
+        g.restore();
+      }
+      if (rp > 0) { // the ramp, folding down from its hinge; its inside face shows once it drops
+        const A = -1.7315 - 1.918 * rp, dx = Math.cos(A) * 36, dy = Math.sin(A) * 36, H0 = [-55.5, -0.6], H1 = [-65.5, -2.6];
+        const Q = [H0[0], H0[1], H1[0], H1[1], H1[0] + dx, H1[1] + dy, H0[0] + dx, H0[1] + dy];
+        if (rp > 0.12) {
+          const rg = g.createLinearGradient(H0[0], H0[1], H0[0] + dx, H0[1] + dy); rg.addColorStop(0, '#4a4036'); rg.addColorStop(1, '#2a241f');
+          g.fillStyle = rg; exPath(g, Q); g.fill();
+          g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 0.5; for (let i = 1; i < 9; i++) { const q = i / 9; g.beginPath(); g.moveTo(H0[0] + dx * q, H0[1] + dy * q); g.lineTo(H1[0] + dx * q, H1[1] + dy * q); g.stroke(); }
+          g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${o.rgb},${0.8 * rp})`; g.lineWidth = 0.8; g.beginPath(); g.moveTo(H0[0], H0[1]); g.lineTo(H0[0] + dx, H0[1] + dy); g.moveTo(H1[0], H1[1]); g.lineTo(H1[0] + dx, H1[1] + dy); g.stroke();
+          for (let i = 0; i < 4; i++) { const q = (i + 0.5) / 4, bl = Math.sin(T * 6 - i * 1.3) > 0.2 ? 1 : 0.3; spr(g, sprGlow(o.rgb), H0[0] + dx * q, H0[1] + dy * q, 2.6, bl * rp); } g.restore();
+        } else { g.fillStyle = '#1b2026'; exPath(g, Q); g.fill(); }
+        g.fillStyle = '#0b0d10'; g.beginPath(); g.moveTo(H0[0] + dx, H0[1] + dy); g.lineTo(H1[0] + dx, H1[1] + dy); g.lineTo(H1[0] + dx * 1.03, H1[1] + dy * 1.03 + 1.2); g.lineTo(H0[0] + dx * 1.03, H0[1] + dy * 1.03 + 1.2); g.closePath(); g.fill(); // its lip
+      }
+      g.restore(); return;
+    }
+    podCache(g, o.h, 'heron', 0, 0, -106, -60, 80, 6, cg => exHull(cg, o.rgb), s);
+    g.globalCompositeOperation = 'source-over';
     g.save(); g.translate(50, 1.5); g.rotate(o.gun);
     g.fillStyle = '#1c2229'; g.fillRect(2, -1.6, 11, 1.1); g.fillRect(2, 0.5, 11, 1.1);
     if (o.fire > 0) { g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,200,120'), 14, 0, 6 + 5 * o.fire, o.fire); spr(g, sprGlow('255,250,230'), 14.5, 0, 2.4, 1); g.globalCompositeOperation = 'source-over'; }
     g.restore();
     g.fillStyle = '#262d35'; g.beginPath(); g.arc(50, 1.5, 3.6, 0, TAU); g.fill(); g.fillStyle = '#0a0d10'; g.beginPath(); g.arc(51, 1.8, 1.4, 0, TAU); g.fill();
     // near pylon and engine, and its jet
-    g.fillStyle = '#1f252c'; g.beginPath(); g.moveTo(-24, -21); g.lineTo(-19, -28); g.lineTo(-3, -28); g.lineTo(1, -21); g.closePath(); g.fill();
     const [nx, ny] = exPod(g, -14, -14, tilt, false, o); exJet(g, nx, ny, tilt, 34 + 30 * o.thrust, 5, o.thrust, T);
     exLeg(g, 30, gear, false); exLeg(g, -36, gear, false);
-    // rim light along the top, lamps
-    g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${rim},.65)`; g.lineWidth = 0.8;
-    g.beginPath(); g.moveTo(-60, -37); g.lineTo(-40, -38); g.lineTo(30, -38); g.lineTo(48, -34); g.moveTo(-50, -44.5); g.lineTo(-97, -43.5); g.moveTo(-91, -56); g.lineTo(-99.5, -56); g.stroke();
-    g.strokeStyle = `rgba(${rim},.25)`; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-60, -37); g.lineTo(-54, 0); g.stroke();
+    g.globalCompositeOperation = 'lighter';
     const st = (T * 1.1) % 1 < 0.08; spr(g, sprGlow('255,255,255'), 2, 0.5, st ? 9 : 2, st ? 1 : 0.3);
     spr(g, sprGlow('255,60,50'), -99, -56.5, Math.sin(T * 4) > 0 ? 5 : 2.5, Math.sin(T * 4) > 0 ? 1 : 0.4);
     spr(g, sprGlow('255,240,220'), -102.5, -39.5, 3, 0.7);
@@ -2997,14 +3056,17 @@
   /* the landing pad: a raised slab with striped edges, chasing lamps along its front and two floodlight masts */
   function exPad(g, h, x0, x1, T, rgb) {
     const P = PAL[h.sc.pal] || PAL.amber, top = GY - 9, fr = GY - 4;
-    g.fillStyle = '#2b2a27'; g.beginPath(); g.moveTo(x0 + 8, top); g.lineTo(x1 - 8, top); g.lineTo(x1, fr); g.lineTo(x0, fr); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(230,200,120,.35)'; g.lineWidth = 0.8; g.beginPath(); for (let i = 1; i < 6; i++) { const q = i / 6, xa = x0 + 8 + (x1 - x0 - 16) * q, xb = x0 + (x1 - x0) * q; g.moveTo(xa, top + 0.5); g.lineTo(xb, fr - 0.5); } g.stroke();
-    g.fillStyle = '#141414'; g.fillRect(x0, fr, x1 - x0, 5);
-    g.save(); g.beginPath(); g.rect(x0, fr, x1 - x0, 5); g.clip(); g.fillStyle = '#c99a2c'; for (let sx = x0 - 6; sx < x1; sx += 9) { g.beginPath(); g.moveTo(sx, fr + 5); g.lineTo(sx + 4.5, fr + 5); g.lineTo(sx + 9.5, fr); g.lineTo(sx + 5, fr); g.fill(); } g.restore();
-    g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${P.rim},.35)`; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x0 + 8, top); g.lineTo(x1 - 8, top); g.stroke();
+    podCache(g, h, 'pad' + x0 + '|' + x1, 0, 0, x0 - 16, GY - 58, x1 + 16, GY + 2, cg => { // the slab, its stripes and the masts never change
+      cg.fillStyle = '#2b2a27'; cg.beginPath(); cg.moveTo(x0 + 8, top); cg.lineTo(x1 - 8, top); cg.lineTo(x1, fr); cg.lineTo(x0, fr); cg.closePath(); cg.fill();
+      cg.strokeStyle = 'rgba(230,200,120,.35)'; cg.lineWidth = 0.8; cg.beginPath(); for (let i = 1; i < 6; i++) { const q = i / 6, xa = x0 + 8 + (x1 - x0 - 16) * q, xb = x0 + (x1 - x0) * q; cg.moveTo(xa, top + 0.5); cg.lineTo(xb, fr - 0.5); } cg.stroke();
+      cg.fillStyle = '#141414'; cg.fillRect(x0, fr, x1 - x0, 5);
+      cg.save(); cg.beginPath(); cg.rect(x0, fr, x1 - x0, 5); cg.clip(); cg.fillStyle = '#c99a2c'; for (let sx = x0 - 6; sx < x1; sx += 9) { cg.beginPath(); cg.moveTo(sx, fr + 5); cg.lineTo(sx + 4.5, fr + 5); cg.lineTo(sx + 9.5, fr); cg.lineTo(sx + 5, fr); cg.fill(); } cg.restore();
+      cg.globalCompositeOperation = 'lighter'; cg.strokeStyle = `rgba(${P.rim},.35)`; cg.lineWidth = 0.7; cg.beginPath(); cg.moveTo(x0 + 8, top); cg.lineTo(x1 - 8, top); cg.stroke(); cg.globalCompositeOperation = 'source-over';
+      cg.fillStyle = '#121519'; for (const mx of [x0 - 10, x1 + 10]) { cg.fillRect(mx - 1.2, GY - 52, 2.4, 52); cg.fillRect(mx - 4, GY - 55, 8, 4); }
+    });
+    g.save(); g.globalCompositeOperation = 'lighter'; SA = g.globalAlpha;
     const n = Math.max(4, Math.round((x1 - x0) / 34)); for (let i = 0; i <= n; i++) { const lx = x0 + (x1 - x0) * i / n, on = ((T * 1.6 - i / n) % 1 + 1) % 1 < 0.22; spr(g, sprGlow(rgb), lx, fr - 0.5, on ? 9 : 3.5, on ? 1 : 0.45); }
-    for (const [mx, sd] of [[x0 - 10, 1], [x1 + 10, -1]]) { // floodlight masts
-      g.restore(); g.fillStyle = '#121519'; g.fillRect(mx - 1.2, GY - 52, 2.4, 52); g.fillRect(mx - 4, GY - 55, 8, 4); g.save(); g.globalCompositeOperation = 'lighter';
+    for (const [mx, sd] of [[x0 - 10, 1], [x1 + 10, -1]]) { // floodlight cones
       const fg = g.createLinearGradient(mx, GY - 53, mx + sd * 70, GY); fg.addColorStop(0, 'rgba(255,236,190,.24)'); fg.addColorStop(1, 'rgba(255,220,160,0)');
       g.fillStyle = fg; g.beginPath(); g.moveTo(mx, GY - 53); g.lineTo(mx + sd * 120, GY - 4); g.lineTo(mx + sd * 30, GY - 4); g.closePath(); g.fill();
       spr(g, sprGlow('255,240,210'), mx, GY - 53, 8, 0.9);
@@ -3033,7 +3095,7 @@
     const ex = bx - 14 * hs, kd = near * thrust;
     if (kd > 0.02) { g.save(); g.globalCompositeOperation = 'lighter'; g.translate(ex, GY - 6); g.scale(1, 0.16); spr(g, sprGlow('130,190,255'), 0, 0, 90, 0.7 * kd); spr(g, sprGlow('230,245,255'), 0, 0, 26, 0.8 * kd); g.restore();
       for (let i = 0; i < 22; i++) { const sd = i % 2 ? 1 : -1, ph = ((T * 0.8 + podR(i, 3)) % 1 + 1) % 1; smokePuff(g, ex + sd * (14 + ph * 210), GY - 6 - ph * 18 - podR(i, 5) * 8, 8 + ph * 28, 0.6 * (1 - ph) * cl(ph / 0.08) * (0.35 + 0.65 * kd), '196,170,132'); } }
-    const o = { ramp, gear, tilt, thrust, pitch, T, rgb, gun: 0.38, fire: 0, gy: GY + 3 };
+    const o = { ramp, gear, tilt, thrust, pitch, T, rgb, gun: 0.38, fire: 0, gy: GY + 3, h };
     // the two bugs coming at the nose, and the chin gun's bursts
     const gunX = bx + 50 * hs, gunY = by + 1.5 * hs, BUGS = EX_BUGS;
     for (const [t0, td, sp, sc] of BUGS) { if (T < t0) continue; const x = w + 24 - sp * (Math.min(T, td) - t0);
@@ -3049,12 +3111,12 @@
         pose = { hip: [0.6, -14.4 - Math.abs(Math.sin(ph)) * 0.9], feet: [[f1[0], f1[1] + fy(f1[0])], [f2[0], f2[1] + fy(f2[0])]], aim: 0.62, lean: 0.24 }; }
       const gy0 = gyAt(ax), fade = cl((hingeX + 40 - ax) / 26);
       if (fade > 0) { g.save(); g.globalAlpha *= fade; if (ax < tipX) { g.save(); g.translate(ax, gy0); g.scale(1, 0.12); spr(g, sprSoft('0,0,0'), 0, 0, 16 * S, 0.5); g.restore(); }
-        reinTrooper(g, ax, gy0, S, Object.assign(pose, { rim: `rgba(${PAL.amber.rim},.6)` })); g.restore(); }
+        reinTrooper(g, ax, gy0, S, Object.assign(pose, { rim: `rgba(${PAL.amber.rim},.6)`, h })); g.restore(); }
     }
     exHeron(g, bx, by, hs, o, 1);
     for (const [t0, td, sp, sc] of BUGS) { if (T < t0) continue; const xd = w + 24 - sp * (td - t0);
-      if (T < td) bug(g, w + 24 - sp * (T - t0), GY, sc, (T - t0) * 13, -1, '#140d09', 'rgba(255,150,60,.95)');
-      else { const dA = T - td, k = cl(dA / 0.3), pv = 9 * sc; g.save(); g.translate(xd + 5 * k, GY - pv - Math.sin(k * Math.PI) * 9); g.rotate(k * Math.PI); bug(g, 0, pv, sc, 1.3, -1, '#0d0907', false); g.restore();
+      if (T < td) podBug(g, h, w + 24 - sp * (T - t0), GY, sc, (T - t0) * 13, -1, '#140d09', 'rgba(255,150,60,.95)');
+      else { const dA = T - td, k = cl(dA / 0.3), pv = 9 * sc; g.save(); g.translate(xd + 5 * k, GY - pv - Math.sin(k * Math.PI) * 9); g.rotate(k * Math.PI); podBug(g, h, 0, pv, sc, 1.3, -1, '#0d0907', false); g.restore();
         if (dA < 0.35) { g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('190,255,110'), xd, GY - 10 * sc, 28 * (1 - dA / 0.35) + 6, 1 - dA / 0.35); g.restore(); } }
       if (T > td - 0.5 && T < td) { const k = ((td - T) / 0.5 * 6) % 1, q = 1 - k, mx = gunX + Math.cos(o.gun) * 15 * hs, my = gunY + Math.sin(o.gun) * 15 * hs, x = w + 24 - sp * (T - t0), ty = GY - 10 * sc;
         streak(g, mx + (x - mx) * Math.max(0, q - 0.3), my + (ty - my) * Math.max(0, q - 0.3), mx + (x - mx) * q, my + (ty - my) * q, '255,210,140', 1.3); }
@@ -3097,10 +3159,12 @@
     leg(-1.5, o.feet[0], D, false);
     leg(1.8, o.feet[1], M, true);
     g.save(); g.translate(hx, hy); g.rotate(o.lean || 0); g.beginPath(); g.rect(-30, -60, 70, 61); g.clip();
-    soldier(g, 0, 15.5, 1, o.aim || 0, rim);
+    if (o.h) podSol(g, o.h, 0, 15.5, 1, o.aim || 0, rim, s); else soldier(g, 0, 15.5, 1, o.aim || 0, rim);
     g.restore();
     g.restore();
   }
+  /* the fresh trooper's edge light: the pod's blue in the tube, the dusk sky's warm light once he is out (k 0..1, in a few steps so it caches) */
+  const reinRim = k => `rgba(${(160 + 95 * k) | 0},${(215 - 31 * k) | 0},${(255 - 125 * k) | 0},${(0.7 - 0.08 * k).toFixed(2)})`;
   /* where the rifle's muzzle is for a reinTrooper pose (world units) */
   const reinMuzzle = (x, y, s, o) => { const a = o.aim || 0, l = o.lean || 0, px = 2 + Math.cos(a) * 24.6, py = -11.5 + Math.sin(a) * 24.6;
     return [x + s * (o.dir || 1) * (o.hip[0] + px * Math.cos(l) - py * Math.sin(l)), y + s * (o.hip[1] + px * Math.sin(l) + py * Math.cos(l))]; };
@@ -3112,14 +3176,14 @@
   }
   /* a bug that walks in and is thrown by a blast at tb from (bx, GY): returns nothing, draws it flying, then on its back */
   function reinBug(g, h, x0, v, dir, s, T, tb, cx) {
-    if (T < tb) { bug(g, x0 + v * T, GY, s, T * Math.abs(v) * 0.22, dir, '#140d09', 'rgba(255,150,60,.95)'); return; }
+    if (T < tb) { podBug(g, h, x0 + v * T, GY, s, T * Math.abs(v) * 0.22, dir, '#140d09', 'rgba(255,150,60,.95)'); return; }
     const xb = x0 + v * tb, d = xb - cx, sd = d < 0 ? -1 : 1, ad = Math.min(Math.abs(d), 150), vx = sd * (190 - ad * 0.7), vy = -(330 - ad * 1.1), G = 900, tf = 2 * -vy / G, a = T - tb;
     let x, y, rot;
     if (a < tf) { x = xb + vx * a; y = GY + vy * a + G / 2 * a * a; rot = sd * Math.PI * a / tf; }
     else { x = xb + vx * tf + vx * 0.12 * (1 - Math.exp(-(a - tf) * 7)); y = GY; rot = sd * Math.PI; }
     const pv = 9 * s;
     if (a >= tf) { g.save(); g.translate(x, GY + 1); g.scale(1, 0.25); spr(g, sprSoft('40,60,10'), 0, 0, 22 * s, 0.5 * cl((a - tf) / 0.3)); g.restore(); }
-    g.save(); g.translate(x, y - pv); g.rotate(rot); bug(g, 0, pv, s, 1.3, dir, '#0d0907', false); g.restore();
+    g.save(); g.translate(x, y - pv); g.rotate(rot); podBug(g, h, 0, pv, s, 1.3, dir, '#0d0907', false); g.restore();
     if (a < 0.9) { g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,140,50'), x, y - pv, 20 * s, 0.6 * (1 - a / 0.9)); g.restore(); }
   }
   /* the reinforcement readout, top left: reinforcements left as pips (one spent at the landing) and a status line */
@@ -3154,9 +3218,8 @@
     if (age >= 0) {
       g.save(); g.translate(px, GY + 1); g.scale(1, 0.18); spr(g, sprSoft('6,5,4'), 0, 0, 74 * ps, 0.7 * cl(age / 0.1)); g.restore();
       const capOff = T >= tc, heat = cl(1 - age / 1.4) ** 2 * 0.8;
-      g.save(); g.beginPath(); g.rect(-60, -400, w + 120, GY + 404); g.clip();
-      pod(g, px, yc, 0, ps, rgb, capOff ? { T, heat, clip: [-16, 40], hollow: true } : { T, heat });
-      g.restore();
+      if (capOff && heat <= 0) podCache(g, h, 'hull', px, yc, -30 * ps, -22 * ps, 30 * ps, GY + 1 - yc, cg => pod(cg, 0, 0, 0, ps, rgb, { clip: [-16, 40], hollow: true }));
+      else { g.save(); g.beginPath(); g.rect(-60, -400, w + 120, GY + 404); g.clip(); pod(g, px, yc, 0, ps, rgb, capOff ? { T, heat, clip: [-16, 40], hollow: true } : { T, heat }); g.restore(); }
       podMound(g, h, px, GY, ps);
       if (capOff) { // the cap: blown off on its bolts, it tumbles up and out of the frame
         const ca = T - tc, c0 = yc - 30 * ps;
@@ -3187,7 +3250,7 @@
           const hx = ln(a0, 1), hy = ln(a0, 2) - tuck * 6, o1x = (a0[3] - a0[1]) + ((a1[3] - a1[1]) - (a0[3] - a0[1])) * q, o1y = (a0[4] - a0[2]) + ((a1[4] - a1[2]) - (a0[4] - a0[2])) * q, o2x = (a0[5] - a0[1]) + ((a1[5] - a1[1]) - (a0[5] - a0[1])) * q, o2y = (a0[6] - a0[2]) + ((a1[6] - a1[2]) - (a0[6] - a0[2])) * q;
           v = [hx, hy, hx + o1x, hy + o1y * (1 - 0.3 * tuck), hx + o2x + tuck * 2, hy + o2y * (1 - 0.35 * tuck), 0.5, ln(a0, 8)];
         }
-        const o = { hip: [v[0], v[1]], feet: [[v[2], v[3]], [v[4], v[5]]], aim: v[6], lean: v[7], rim: T < tl ? 'rgba(160,215,255,.7)' : `rgba(${(160 + 95 * sm((T - tl) / 0.8)) | 0},${(215 - 31 * sm((T - tl) / 0.8)) | 0},${(255 - 125 * sm((T - tl) / 0.8)) | 0},.62)` };
+        const o = { hip: [v[0], v[1]], feet: [[v[2], v[3]], [v[4], v[5]]], aim: v[6], lean: v[7], rim: T < tl ? 'rgba(160,215,255,.7)' : reinRim(Math.round(sm((T - tl) / 0.8) * 6) / 6), h };
         const fire = T > td - 0.42 && T < td, aimP = [px + S * (Lx - 0.4 + 2), GY + S * (-15.2 - 11.5)], tgt = [bxd + 8, GY - 12];
         const aimF = Math.atan2(tgt[1] - aimP[1], tgt[0] - aimP[0]); if (T > tl + 0.75) o.aim = aimF * sm((T - tl - 0.75) / 0.3);
         if (T > tl - 0.05 && T < tl + 1.2) { const k = T - tl + 0.05; for (let i = 0; i < 4; i++) smokePuff(g, px + S * Lx + (i - 1.5) * (10 + k * 26), GY - 3 - k * 6, 5 + k * 12, 0.5 * cl(1 - k / 1.2), podDust(h)); }
