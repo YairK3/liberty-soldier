@@ -549,16 +549,19 @@ function drawPlayer(p) {
     ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.arc(t.x, t.y, 3 / SCALE * 1.2, 0, TAU); ctx.fill(); }
   const climb = p.climbT > 0 ? 0.6 + 0.4 * (1 - p.climbT / 0.4) : 1; // pops out of the pod
   const jh = p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0; // jump pack arc
-  if (jh > 0) { ctx.fillStyle = 'rgba(0,0,0,' + (0.35 - jh * 0.15) + ')'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 6, 17 * (1 - jh * 0.3), 13 * (1 - jh * 0.3), 0, 0, TAU); ctx.fill(); }
+  const ra = p.ragT > 0 ? p.ragAng : (p.diveT > 0 || p.proneT > 0) ? p.diveA : p.ang; // ragdoll spin / dive direction
+  const PS = paintSoldier(p, w, ra); // painted soldier (07f): its own baked shadow and walking legs replace the ellipses and stick legs below
+  if (jh > 0 && !PS) { ctx.fillStyle = 'rgba(0,0,0,' + (0.35 - jh * 0.15) + ')'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 6, 17 * (1 - jh * 0.3), 13 * (1 - jh * 0.3), 0, 0, TAU); ctx.fill(); }
   ctx.save(); ctx.translate(p.x, p.y - jh * 34); ctx.scale(1.38 * climb * (1 + jh * 0.3), 1.38 * climb * (1 + jh * 0.3)); // drawn bigger than the hitbox so you can find yourself
-  if (jh === 0) {
+  if (jh === 0 && !PS) {
     ctx.fillStyle = 'rgba(3,5,10,.78)';
     ctx.beginPath();
     ctx.ellipse(3, 5, 14, 11, 0.48, 0, TAU);
     ctx.fill();
   }
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) ctx.globalAlpha = 0.5;
-  const ra = p.ragT > 0 ? p.ragAng : (p.diveT > 0 || p.proneT > 0) ? p.diveA : p.ang; ctx.rotate(ra); // ragdoll spin / dive direction
+  if (PS && typeof paintSoldierUnder === 'function') paintSoldierUnder(p, PS, ra, jh); // screen-lit shadow + legs facing the way he walks
+  ctx.rotate(ra);
   const lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra); // light in the soldier's frame
   if (p.diveT > 0) ctx.scale(1.25, 0.82); else if (p.proneT > 0) ctx.scale(1.12, 0.9);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -566,16 +569,17 @@ function drawPlayer(p) {
   if (p.ragT <= 0 && p.diveT <= 0 && p.proneT <= 0) { if (p.sprint && sp > 0.5) ctx.scale(1.06, 0.96); else { const bob = 1 + Math.sin(G.t * 2) * 0.012 + Math.abs(Math.cos(p.walk * 6)) * 0.02 * wk; ctx.scale(bob, bob); } } // sprint lean / breathing and step bob
   const limp = p.inj && p.inj.leg && p.ragT <= 0 && p.diveT <= 0 && p.proneT <= 0 ? wk : 0; // hurt leg: a lurch onto the good leg each step
   if (limp) { const lp = Math.max(0, Math.sin(p.walk * 6)); ctx.translate(-lp * 1.2 * limp, lp * 1.8 * limp); ctx.rotate(lp * 0.08 * limp); }
+  if (!PS) {
   ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0, 0, 14, 15, 0, 0, TAU); ctx.fill(); // dark underlay: readable on snow
   // legs and boots: thighs swing from the hips, toe caps catch the light
   ctx.strokeStyle = '#2a2e26'; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(-2, -5); ctx.lineTo(-1 + st * 0.9, -7); ctx.moveTo(-2, 5); ctx.lineTo(-1 - st * (limp ? 0.4 : 0.9), 7); ctx.stroke();
   for (let s = -1; s <= 1; s += 2) { const by = s * 7, bxx = s < 0 ? -1 + st : -1 - st * (limp ? 0.45 : 1);
     ctx.fillStyle = '#16191d'; ctx.beginPath(); ctx.ellipse(bxx, by, 5.8, 3.6, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(160,170,180,.35)'; ctx.beginPath(); ctx.ellipse(bxx + 2.4, by + ly * 1.2, 2.2, 1.6, 0, 0, TAU); ctx.fill(); }
+  }
   // cape: charcoal cloth on a spring that trails behind the way you move (it swings out when you strafe or turn), shaded along
   // its length with folds, a yellow border and our own chevron emblem; flutters more when moving fast
   const cp = soldierCape(p, ra, sp), fl = Math.sin(G.t * 9 + p.walk) * (1.5 + sp * 2.5 + (p.diveT > 0 ? 4 : 0)), fl2 = Math.sin(G.t * 9 + p.walk - 1.3) * (1.2 + sp * 2), len = 21 + sp * 7 + cp.str * 3;
-  const PS = paintSoldier(p, w, ra);
   if (PS) paintCape(p, PS, cp); else { const bend = cp.o, cr = (x, y, f) => { const a = bend * f, c = Math.cos(a), sn = Math.sin(a), dx = x + 5; return [-5 + dx * c - y * sn, dx * sn + y * c]; }; // rotate around the shoulders, more toward the hem
     const A = cr(-5, -11, 0), B = cr(-len * 0.6, -13 + fl, 0.55), C = cr(-len, -9 + fl * 1.5, 1), D = cr(-len - 3, fl2, 1), E = cr(-len - 2, 9 - fl, 1), F = cr(-len * 0.6, 13 - fl, 0.55), H = cr(-5, 11, 0);
     const cg = ctx.createLinearGradient(-5, 0, C[0], C[1]); cg.addColorStop(0, '#3a3d44'); cg.addColorStop(0.45, '#24272d'); cg.addColorStop(1, '#101216'); ctx.fillStyle = cg;
@@ -690,8 +694,8 @@ function drawPlayer(p) {
     const k = 1 - p.swing / 0.2, side = p.swingSide;
     if (SAVE.melee === 'fists') {
       const ext = Math.sin(k * Math.PI) * 16, fy = side * 6;
-      ctx.strokeStyle = '#b9a36a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(2, fy); ctx.lineTo(10 + ext, fy * 0.6); ctx.stroke();
-      ctx.fillStyle = '#d8c48a'; ctx.beginPath(); ctx.arc(12 + ext, fy * 0.6, 4.5, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#6c6f64'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(2, fy); ctx.lineTo(10 + ext, fy * 0.6); ctx.stroke();
+      ctx.fillStyle = '#33363a'; ctx.beginPath(); ctx.arc(12 + ext, fy * 0.6, 4.5, 0, TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,' + (1 - k) * 0.6 + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(14 + ext, fy * 0.6, 8 + k * 6, -0.8, 0.8); ctx.stroke();
     } else {
       const a0 = -0.9 * side, a = a0 + (1.8 * side) * k, R = 30;
