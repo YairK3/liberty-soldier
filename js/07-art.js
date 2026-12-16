@@ -547,9 +547,11 @@ function bakeGroundTile(w, tx, ty) {
   }
   if (dc && PT) paintDecoHigh(g, PT, w, dc, near); // painted drifts, tufts, resin, clumps (07d)
   for (const b of w.bones) if (near(b.x, b.y, b.len)) drawBones(b, g);
+  if (typeof bakeScenery === 'function') bakeScenery(g, w, near, k); // AAA scenery hook (07l): set dressing baked into the tile, under every shadow
   // contact shadows / ambient occlusion: everything that stands on the ground darkens it, softly, offset away from the light
   const SHX = -LIGHT_X, SHY = -LIGHT_Y; // long sun shadows fall away from the key light (toward the bottom-right)
   for (const rk of w.rocks) {
+    if (typeof sceneryRockGround === 'function' && sceneryRockGround(g, w, rk, near)) continue; // AAA scenery (07l): baked scree skirt, contact AO and cast shadow of the scanned rock
     const sl = rk.r * ROCK_SHADOW;
     if (!near(rk.x + SHX * sl * 0.5, rk.y + SHY * sl * 0.5, rk.r * 1.3 + sl * 0.6)) continue;
     const o = rk.out, n = o.length / 2;
@@ -849,9 +851,10 @@ function drawNest(n) {
   if (n.sacs && !n.dead) drawNestSacs(n);
   for (const h of n.holes) {
     if (h.dead) { paintHole(h, true); continue; } // a sealed hole is just its scorch crater (decal)
-    if (!paintHole(h, false)) { const M = h.r * 3.64, img = ART.holes[((h.rot * 10) | 0) % 3]; ctx.drawImage(img, h.x - M / 2, h.y - M / 2, M, M); }
+    if (!paintHole(h, false)) { const M = h.r * 3.64, img = ART.holes[((h.rot * 10) | 0) % 3]; ctx.drawImage(img, h.x - M / 2, h.y - M / 2, M, M);
     const gl = 0.6 + 0.4 * Math.sin(G.t * 2 + h.rot), gs = h.r * (1.1 + gl * 0.25);
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.33 * gl; ctx.drawImage(lightSprite('134,244,62'), h.x + 1 - gs / 2, h.y + 2 - gs / 2, gs, gs); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; // something glows down in the throat
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.33 * gl; ctx.drawImage(lightSprite('134,244,62'), h.x + 1 - gs / 2, h.y + 2 - gs / 2, gs, gs); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; // something glows down in the throat (the painted mouth carries its own)
+    }
     if (h.flash > 0) { h.flash -= 1 / 60; ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill(); }
     if (h.hp < h.max) bar(h.x, h.y - h.r - 10, 34, h.hp / h.max, '#d59cff');
   }
