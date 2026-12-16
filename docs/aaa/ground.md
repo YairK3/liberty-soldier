@@ -64,7 +64,7 @@ shadow) + specular. Ice, shallow water and powder snow are procedural (`proc_ice
 basalt and crater outputs are no longer used.
 
 ## Cost
-- Download: `gm-*` and `crater2-*` about 17 MB per three biomes (about 6 MB needed per biome); 15 MB of old files removed.
+- Download: `gm-*` and `crater2-*` about 19 MB for the three biomes (about 6.5 MB needed per biome); 15 MB of old files removed.
 - Decoded per biome: four 2048 px sheets + half-size copies at low density + three 1024 px masks (twice: image and alpha
   canvas) + the small patch sheets: about 110 MB. The old 4096 px ground sheet (64 MB + mip) is gone.
 - Tile bake: 15-35 ms per tile in headless software rendering on the busy build machine (most of it the layer composites).
