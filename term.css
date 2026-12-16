@@ -237,7 +237,7 @@ button.kc:hover { border-color: var(--accent-amber); color: var(--accent-amber);
 .t-g.r { background: var(--accent-rare); transform: rotate(45deg) scale(.82); box-shadow: 0 0 6px rgba(251,146,60,.45); }
 .t-g.m { background: var(--accent-cyan); clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%); }
 .t-g.x { background: var(--accent-amber); }
-.t-g:has(svg) { background: none; box-shadow: none; clip-path: none; transform: none; border-radius: 0; }
+.t-g.t-g:has(svg) { background: none; box-shadow: none; clip-path: none; transform: none; border-radius: 0; }
 
 /* buttons */
 .t-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 40px; padding: 0 22px; border: 1px solid var(--border-bright); background: rgba(9,11,15,.55); color: var(--text-primary);
