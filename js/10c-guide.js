@@ -29,12 +29,11 @@ const GUIDE = (() => {
     dialog.className = 't-dlg t-brk dlg-guide';
     dialog.setAttribute('aria-labelledby', 'guideTitle');
     const kc = k => typeof DLG !== 'undefined' ? DLG.kc(k) : '<kbd class="kc">' + k + '</kbd>';
-    dialog.innerHTML = DLG.head({ id: 'guideTitle', title: 'How to play', sub: 'Field manual · basic training', emblem: true,
-        right: '<span class="g-count" aria-hidden="true">CARD <b id="guideCount"></b></span>', close: 'Skip', closeId: 'guideSkip', closeAria: 'Skip the guide' }) +
+    dialog.innerHTML = DLG.head({ id: 'guideTitle', title: 'How to play', sub: 'Field manual · basic training', emblem: true, close: 'Skip', closeId: 'guideSkip', closeAria: 'Skip the guide' }) +
       '<div class="dlg-body"><ol class="g-steps">' + cards.map((c, i) => '<li data-g="' + i + '"><i>' + String(i + 1).padStart(2, '0') + '</i>' + c[0] + '</li>').join('') + '</ol>' +
       '<div class="g-card" aria-live="polite" aria-atomic="true">' +
         '<span class="g-ico t-brk dim"><svg viewBox="0 0 64 64" aria-hidden="true"><path/></svg></span>' +
-        '<div class="g-txt"><small class="g-no"></small><h3 class="g-title"></h3><p class="g-line"></p></div>' +
+        '<div class="g-txt"><small class="g-no">Card <b id="guideCount"></b></small><h3 class="g-title"></h3><p class="g-line"></p></div>' +
       '</div></div>' +
       DLG.foot(DLG.hint(['ArrowLeft', 'ArrowRight'], 'Browse', 'ArrowRight') + DLG.hint('Enter', 'Next', 'Enter'),
         '<button id="guideBack" class="t-btn">' + kc('ArrowLeft') + '<b>Back</b></button>' +
@@ -48,7 +47,6 @@ const GUIDE = (() => {
       const [title, line, icon] = cards[i];
       $('guideCount').textContent = (i + 1) + ' / ' + cards.length;
       dialog.querySelector('.g-ico path').setAttribute('d', icon);
-      dialog.querySelector('.g-no').textContent = 'Card ' + String(i + 1).padStart(2, '0') + ' of ' + String(cards.length).padStart(2, '0');
       dialog.querySelector('.g-title').textContent = title;
       dialog.querySelector('.g-line').innerHTML = promptText(typeof line === 'function' ? line() : line);
       steps.forEach((s, j) => { s.className = j < i ? 'seen' : j === i ? 'on' : ''; });

@@ -83,12 +83,13 @@ const GRAPHICS_ROWS = [
 
 /* Dialog chrome shared by How to play, Operations, Graphics and Controls (dialogs.css):
      DLG.head({ id, title, sub, glyph | emblem, right, close, closeId, closeCls, closeAria })   header strip with an [Esc] close button
-     DLG.hint(keys, label, code)   footer key hint; with a code a click presses that key in the dialog (spans, so pads and Tab skip them)
+     DLG.hint(keys, label, code)   footer key hint; with a code a click presses that key in the dialog (spans: pads and Tab skip them)
      DLG.foot(hints, actions)      footer strip: hints left, action buttons right
-     DLG.wire(dialog)              hint clicks
-     DLG.grid(dialog, items, e)    arrow keys move focus to the nearest item in that direction */
+     DLG.press(dialog, code)       as if the key went to the focused item: Enter/Space press it, Esc closes, unless a handler took the key
+     DLG.wire(dialog)              hint and keycap clicks ([data-dk]); they never take focus from the item they act on
+     DLG.grid(dialog, items, e)    arrow keys move focus to the nearest item in that direction (false at an edge) */
 const DLG = {
-  kc: k => typeof TERM !== 'undefined' ? TERM.kc(k) : '<kbd class="kc">' + k + '</kbd>',
+  kc: (k, attrs) => typeof TERM !== 'undefined' ? TERM.kc(k, attrs) : '<kbd class="kc"' + (attrs || '') + '>' + k + '</kbd>',
   head(o) {
     const mark = o.emblem ? '<span class="dlg-emb">' + (typeof TERM !== 'undefined' ? TERM.emblem() : '<img src="logo.svg" alt="">') + '</span>'
       : '<span class="dlg-glyph" aria-hidden="true"><svg viewBox="0 0 24 24">' + (o.glyph || '') + '</svg></span>';
@@ -97,23 +98,27 @@ const DLG = {
       ' aria-label="' + (o.closeAria || 'Close') + '">' + DLG.kc('Escape') + '<span>' + (o.close || 'Close') + '</span></button></header>';
   },
   hint(keys, label, code) {
-    return '<span class="t-hint' + (code ? '' : ' ro') + '"' + (code ? ' role="button" data-dk="' + code + '"' : '') + '>' + [].concat(keys).map(DLG.kc).join('') + '<span>' + label + '</span></span>';
+    return '<span class="t-hint' + (code ? '' : ' ro') + '"' + (code ? ' role="button" data-dk="' + code + '"' : '') + '>' + [].concat(keys).map(k => DLG.kc(k)).join('') + '<span>' + label + '</span></span>';
   },
   foot: (hints, actions) => '<footer class="dlg-foot"><div class="dlg-keys">' + hints + '</div>' + (actions ? '<div class="dlg-acts">' + actions + '</div>' : '') + '</footer>',
   press(dialog, code) {
     const key = { Escape: 'Escape', Enter: 'Enter', Space: ' ' }[code] || (/^Arrow/.test(code) ? code : code.replace(/^(Key|Digit)/, '').toLowerCase());
+    const f = document.activeElement, t = f && f !== dialog && dialog.contains(f) ? f : dialog;
     const e = new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true });
-    dialog.dispatchEvent(e);
-    if (code === 'Escape' && !e.defaultPrevented && dialog.open) dialog.close();
+    t.dispatchEvent(e);
+    if (e.defaultPrevented || !dialog.open) return;
+    if (code === 'Escape') dialog.close();
+    else if ((code === 'Enter' || code === 'Space') && t !== dialog && t.matches('button:enabled')) t.click(); // a synthetic key presses nothing by itself
   },
   wire(dialog) {
-    dialog.addEventListener('click', e => { const h = e.target.closest('[data-dk]'); if (h && dialog.contains(h)) DLG.press(dialog, h.dataset.dk); });
+    dialog.addEventListener('mousedown', e => { if (e.target.closest('[data-dk]')) e.preventDefault(); });
+    dialog.addEventListener('click', e => { const h = e.target.closest('[data-dk]'); if (h && dialog.contains(h)) { AU.init(); DLG.press(dialog, h.dataset.dk); } });
   },
   grid(dialog, items, e) {
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!d || !items.length) return false;
     const cur = document.activeElement;
-    if (!items.includes(cur)) { items[0].focus(); return true; }
+    if (!items.includes(cur)) { items[0].focus(); items[0].scrollIntoView({ block: 'nearest' }); return true; }
     const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
     let best = null, bs = Infinity;
     for (const el of items) {
@@ -124,7 +129,8 @@ const DLG = {
       const s = along + across * 2.5;
       if (s < bs) { bs = s; best = el; }
     }
-    if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
+    if (!best) return false; // an edge: the pad moves on to the dialog's other buttons (menuPad)
+    best.focus(); best.scrollIntoView({ block: 'nearest' });
     return true;
   }
 };

@@ -9,7 +9,7 @@ const OPS_ART = {
   war:'M5 22a17 17 0 1 0 34 0 17 17 0 1 0-34 0M22 5q-17 17 0 34 17-17 0-34M6 18h32M6 26h32',
   cape:'M14 6l8 4 8-4 7 30-15 4-15-4ZM14 6l-4 7 12 5 12-5-4-7m-13 11-2 12m12-12 2 12'
 };
-const OPS_HINTS = { grid: () => DLG.hint(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], 'Move', 'ArrowDown') + DLG.hint('1–9', 'Quick launch') + DLG.hint('Enter', 'Launch', 'Enter'), lobby: () => DLG.hint('Tab', 'Next field') + DLG.hint('Enter', 'Confirm') };
+const OPS_HINTS = { grid: () => DLG.hint(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], 'Move', 'ArrowDown') + DLG.hint('1–9', 'Quick launch') + DLG.hint('Enter', 'Launch', 'Enter'), lobby: () => DLG.hint('Tab', 'Next field') + DLG.hint('Enter', 'Confirm', 'Enter') };
 const OPS_GLYPH_DUO = '<path d="M2 9h7l3 3.5L15 9h7l-3.5 5.5L12 18l-6.5-3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 2v5M7 4l1.5 3M17 4l-1.5 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
 function opsDialog(title, content, o = {}) {
   const dlg = document.createElement('dialog');

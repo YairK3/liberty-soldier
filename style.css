@@ -609,11 +609,12 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 /* ---------- UI pass: emblem, loading screen, objective glyphs, key cards, result tiles ---------- */
 .emblem { display: inline-block; flex: none; filter: drop-shadow(0 3px 0 #000) drop-shadow(0 0 14px rgba(255,210,60,.25)); }
 /* ---------- Loading screen and phone note (ship-terminal identity; colours are the term.css token values, written out) ---------- */
-#loading, #pcOnly { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center;
-  background: radial-gradient(ellipse 70% 60% at 50% 46%, #141a22 0%, #090b0f 72%); color: #f1f5f9; font: 500 14px/1.5 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
+/* z-index 50: above the menu's tooltips (#mtip 40) and focus brackets (#tFocus 30) that can appear under it while the painted art loads */
+#loading, #pcOnly { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center;
+  background: repeating-linear-gradient(0deg, rgba(241,245,249,.035) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%),
+    radial-gradient(ellipse 70% 60% at 50% 46%, #141a22 0%, #090b0f 72%) #090b0f;
+  color: #f1f5f9; font: 500 14px/1.5 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
 #pcOnly { z-index: 100; }
-#loading::before, #pcOnly::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: repeating-linear-gradient(0deg, rgba(241,245,249,.035) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); }
 .ld-box { position: relative; display: flex; flex-direction: column; align-items: center; width: min(440px, 100%); padding: 30px 40px 24px;
   background: linear-gradient(180deg, rgba(24,29,38,.75), rgba(17,21,28,.82)); border: 1px solid rgba(148,163,184,.18); box-shadow: 0 24px 60px rgba(0,0,0,.55); }
 .ld-box::before { content: ''; position: absolute; left: -1px; top: -1px; width: 96px; height: 2px; background: #f5b82e; }
@@ -634,8 +635,11 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 #loadTxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8892b0; text-align: left; }
 #loadTxt::before { content: '> '; color: #f5b82e; }
 #loadPct { flex: none; color: #f5b82e; font-weight: 700; font-variant-numeric: tabular-nums; }
-/* the error path replaces everything inside #loading with plain text */
-#loading:not(:has(.ld-box)) { padding: 24px max(24px, 14vw); color: #ef4444; font-size: 15px; letter-spacing: .04em; white-space: pre-line; }
+/* the error path replaces everything inside #loading with plain text: a fault header and a reload hint frame it */
+#loading:not(:has(.ld-box)) { padding: 24px max(24px, 12vw); color: #fca5a5; font: 500 14px/1.6 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; white-space: pre-line; overflow-wrap: anywhere; }
+#loading:not(:has(.ld-box))::before { content: 'Boot fault'; display: block; width: min(560px, 100%); margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(239,68,68,.45);
+  font: 700 24px/1 'Rajdhani', 'Barlow Condensed', 'Arial Narrow', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #ef4444; }
+#loading:not(:has(.ld-box))::after { content: '> Reload the page to try again'; display: block; margin-top: 16px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #8892b0; }
 @media (prefers-reduced-motion: no-preference) {
   .ld-em { animation: ldPulse 1.6s ease-in-out infinite alternate; }
   #loadTxt::after { content: '_'; color: #f5b82e; animation: ldCaret 1s steps(1) infinite; }

@@ -153,7 +153,7 @@ function openControls() {
   const dialog = document.createElement('dialog');
   dialog.id = 'controlDesk'; dialog.className = 't-dlg t-brk dlg-ctl'; dialog.setAttribute('aria-labelledby','controlTitle');
   dialog.innerHTML = DLG.head({ id: 'controlTitle', title: 'Controls & HUD', sub: 'Input configuration · saves automatically', glyph: DLG_GLYPH.controls, close: 'Done', closeId: 'controlsClose', closeAria: 'Done' })+
-    '<nav class="t-tabs dlg-tabs" aria-label="Pages">'+DLG.kc('Q')+CONTROL_PAGES.map(([id,name],i)=>'<button class="t-tab" data-page="'+id+'">'+name+'<i class="t-tabn">'+(i+1)+'</i></button>').join('')+DLG.kc('E')+'</nav>'+
+    '<nav class="t-tabs dlg-tabs" aria-label="Pages">'+DLG.kc('Q',' data-dk="KeyQ" title="Previous page"')+CONTROL_PAGES.map(([id,name],i)=>'<button class="t-tab" data-page="'+id+'">'+name+'<i class="t-tabn">'+(i+1)+'</i></button>').join('')+DLG.kc('E',' data-dk="KeyE" title="Next page"')+'</nav>'+
     '<div id="controlPage" class="dlg-body"></div><div class="ctl-status"><span role="status" id="controlNote"></span></div>'+
     DLG.foot('', '<button id="controlSwap" class="t-btn amber" hidden>Swap</button><button id="controlReset" class="t-btn slate">Defaults</button>');
   document.body.appendChild(dialog);
@@ -161,8 +161,8 @@ function openControls() {
   let tab = 'bindings';
   function hints() {
     const listen = BIND.waiting || BIND.swap;
-    keysEl.innerHTML = listen ? DLG.hint('Escape', 'Cancel') + (BIND.swap ? DLG.hint('Enter', 'Swap') : '') :
-      DLG.hint(['Q', 'E'], 'Page', 'KeyE') + (tab === 'bindings' ? DLG.hint(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], 'Move', 'ArrowDown') + DLG.hint('Enter', 'Rebind') :
+    keysEl.innerHTML = listen ? DLG.hint('Escape', 'Cancel', 'Escape') + (BIND.swap ? DLG.hint('Enter', 'Swap', 'Enter') : '') :
+      DLG.hint(['Q', 'E'], 'Page', 'KeyE') + (tab === 'bindings' ? DLG.hint(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], 'Move', 'ArrowDown') + DLG.hint('Enter', 'Rebind', 'Enter') :
         tab === 'assist' ? DLG.hint('Tab', 'Next setting') + DLG.hint(['ArrowUp', 'ArrowDown'], 'Change') : '');
     dialog.classList.toggle('listen', !!BIND.waiting);
   }
@@ -237,7 +237,7 @@ function openControls() {
     if (tab === 'bindings' && !(e.target?.tagName === 'SELECT') && DLG.grid(dialog, [...pane.querySelectorAll('[data-action]')], e)) e.preventDefault();
   };
   dialog.onpointerdown = e => {
-    if (BIND.waiting && e.pointerType === 'mouse') { e.preventDefault(); e.stopPropagation(); capture('Mouse'+e.button); }
+    if (BIND.waiting && e.pointerType === 'mouse' && !e.target.closest('[data-dk]')) { e.preventDefault(); e.stopPropagation(); capture('Mouse'+e.button); }
   };
   dialog.oncontextmenu = e => e.preventDefault();
   dialog.onclick = e => {
@@ -325,6 +325,12 @@ function menuPad(key) {
     else if (G.state === 'pause') resumeGame();
     else if (G.state === 'menu' && $('shipTerm')) TERM.back();
     return;
+  }
+  if (modal?.classList.contains('t-dlg') && /^(Arrow(Up|Down|Left|Right)|LB|RB)$/.test(key)) { // restyled dialogs: the d-pad moves like their arrow keys, bumpers turn pages
+    const code = key === 'LB' ? 'KeyQ' : key === 'RB' ? 'KeyE' : key, f = document.activeElement;
+    const e = new KeyboardEvent('keydown', { code, key: code.startsWith('Key') ? code.slice(3).toLowerCase() : code, bubbles: true, cancelable: true });
+    (f && f !== modal && modal.contains(f) ? f : modal).dispatchEvent(e);
+    if (e.defaultPrevented || key.length === 2) return;
   }
   if (!/^(Arrow(Up|Down|Left|Right)|Enter)$/.test(key)) return; // bumpers, triggers, X and Y only drive the ship terminal
   const scope = modal || $('screen');
