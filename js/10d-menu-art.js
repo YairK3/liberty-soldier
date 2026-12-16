@@ -921,8 +921,10 @@
   /* soft sprites shared by every preview, built once: a hot glow (white centre fading through rgb), a plain soft disc, lumpy top-lit puffs, fire */
   const SPR = new Map();
   function sprite(key, N, draw) { let c = SPR.get(key); if (!c) { c = off(N, N); draw(c.getContext('2d'), N); SPR.set(key, c); } return c; }
-  const sprGlow = rgb => sprite('g' + rgb, 64, (g, N) => { const gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.16, `rgba(${rgb},.85)`); gr.addColorStop(0.45, `rgba(${rgb},.28)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, N, N); });
-  const sprSoft = rgb => sprite('s' + rgb, 64, (g, N) => { const gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2); gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.5, `rgba(${rgb},.5)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, N, N); });
+  /* a sprite that is only a radial gradient (stops [[offset, colour], ...]) keeps its stops, so psDraw can fill the gradient itself when it is drawn big */
+  function gradSprite(key, N, stops) { let c = SPR.get(key); if (c) return c; c = off(N, N); const g = c.getContext('2d'), gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2); for (const s of stops) gr.addColorStop(s[0], s[1]); g.fillStyle = gr; g.fillRect(0, 0, N, N); c.__gs = stops; SPR.set(key, c); return c; }
+  const sprGlow = rgb => SPR.get('g' + rgb) || gradSprite('g' + rgb, 64, [[0, 'rgba(255,255,255,1)'], [0.16, `rgba(${rgb},.85)`], [0.45, `rgba(${rgb},.28)`], [1, `rgba(${rgb},0)`]]);
+  const sprSoft = rgb => SPR.get('s' + rgb) || gradSprite('s' + rgb, 64, [[0, `rgba(${rgb},1)`], [0.5, `rgba(${rgb},.5)`], [1, `rgba(${rgb},0)`]]);
   const sprPuff = rgb => sprite('p' + rgb, 128, (g, N) => {
     const r = rng(77);
     for (let i = 0; i < 10; i++) { const a = r() * TAU, d = i ? N * 0.16 * (0.35 + r() * 0.65) : 0, x = N / 2 + Math.cos(a) * d, y = N / 2 + Math.sin(a) * d * 0.8, rr = N * (i ? 0.2 + r() * 0.12 : 0.34);
@@ -939,9 +941,43 @@
   });
   const BL = []; // scratch: fireball lobes of the blast being drawn
   let SA = 1; // the alpha in effect when the current primitive started: sprites fade with whatever fade the caller set
-  const spr = (g, img, x, y, r, a) => { if (a <= 0.003 || r <= 0) return; g.globalAlpha = SA * (a > 1 ? 1 : a); g.drawImage(img, x - r, y - r, r * 2, r * 2); };
+  const spr = (g, img, x, y, r, a) => { if (a <= 0.003 || r <= 0) return; g.globalAlpha = SA * (a > 1 ? 1 : a); psDraw(g, img, x - r, y - r, r * 2, r * 2); };
   /* the handle frame() is drawing: a stopped handle (cv.__maPrev cleared) that is frozen still draws as itself */
   let CUR_H = null;
+  /* ---------- pre-scaled sprites: a soft sprite stretched over a big area costs about five times as much per pixel through a scaled,
+     filtered blit as through a 1:1 blit on whole pixels. So a sprite drawn over more than PS_MIN device px is resampled once per size
+     (sizes in 3% steps, 5% past PS_BIG px: at most 1.5% / 2.5% off) into a shared LRU and blitted 1:1 with its centre on the nearest
+     device pixel. The LRU is emptied once no preview has drawn for 4 s (psIdle). ---------- */
+  const PS = new Map(), PS_STEP = Math.log(1.03), PS_STEP2 = Math.log(1.05), PS_BIG = 6e4, PS_MIN = 1200, PS_MAX = 6e5, PS_GMAX = 1.6e5, PS_CAP = 64e6; let psBytes = 0;
+  const psQ = (v, st) => Math.max(1, Math.round(Math.exp(Math.round(Math.log(v) / st) * st)));
+  let psT = 0, psLast = 0;
+  function psIdle() {
+    if (performance.now() - psLast < 4000) { psT = setTimeout(psIdle, 4000); return; }
+    psT = 0; for (const [e, c] of PS) c.delete(e.__k); PS.clear(); psBytes = 0;
+  }
+  function psDraw(g, img, x, y, w, hh) {
+    const k = CUR_H ? CUR_H.k : 0;
+    if (w * hh * k * k < PS_MIN || !(g instanceof CanvasRenderingContext2D)) { g.drawImage(img, x, y, w, hh); return; }
+    const m = g.getTransform();
+    if (m.b !== 0 || m.c !== 0 || !(m.a > 0) || !(m.d > 0)) { g.drawImage(img, x, y, w, hh); return; }
+    const st = w * hh * m.a * m.d > PS_BIG ? PS_STEP2 : PS_STEP, W = psQ(w * m.a, st), H = psQ(hh * m.d, st);
+    if (img.__gs && W * H > PS_GMAX) { // a big plain glow: fill its gradient (half the cost of stretching the sprite, nothing to keep)
+      let gr = img.__gr; if (!gr) { gr = img.__gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const s of img.__gs) gr.addColorStop(s[0], s[1]); }
+      const fs = g.fillStyle; g.translate(x + w / 2, y + hh / 2); g.scale(w / 2, hh / 2); g.fillStyle = gr; g.fillRect(-1, -1, 2, 2); g.setTransform(m); g.fillStyle = fs; return;
+    }
+    if (W * H > PS_MAX) { g.drawImage(img, x, y, w, hh); return; }
+    let c = img.__ps; if (!c) c = img.__ps = new Map();
+    const key = W * 65536 + H; let e = c.get(key);
+    if (e) { PS.delete(e); PS.set(e, c); }
+    else {
+      if (!psT) psT = setTimeout(psIdle, 4000);
+      e = off(W, H); e.getContext('2d').drawImage(img, 0, 0, W, H); e.__k = key; c.set(key, e); PS.set(e, c); psBytes += W * H * 4;
+      for (const [o, oc] of PS) { if (psBytes <= PS_CAP || o === e) break; PS.delete(o); oc.delete(o.__k); psBytes -= o.width * o.height * 4; }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(e, Math.round((x + w / 2) * m.a + m.e - W / 2), Math.round((y + hh / 2) * m.d + m.f - H / 2));
+    g.setTransform(m);
+  }
   const curH = g => (g.canvas && g.canvas.__maPrev) || CUR_H;
   /* the light the current palette edges silhouettes with ('r,g,b'), read from the canvas' preview handle */
   const palRim = g => { const hh = curH(g), P = hh && hh.sc && PAL[hh.sc.pal]; return P ? P.rim : '255,190,130'; };
@@ -1327,7 +1363,7 @@
     const gs = sprGlow(rgb); spr(g, gs, x0, y0, 6, 0.8); spr(g, gs, x1, y1, 9, 0.9);
     g.restore();
   }
-  function smokePuff(g, x, y, r0, a, col) { if (a <= 0.003 || r0 <= 0) return; const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, a); g.drawImage(sprPuff(col || '150,156,164'), x - r0, y - r0, r0 * 2, r0 * 2); g.globalAlpha = ga; }
+  function smokePuff(g, x, y, r0, a, col) { if (a <= 0.003 || r0 <= 0) return; const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, a); psDraw(g, sprPuff(col || '150,156,164'), x - r0, y - r0, r0 * 2, r0 * 2); g.globalAlpha = ga; }
 
   /* turrets and emplacements, side view, facing right, standing on (x, y) */
   function turret(g, kind, x, y, aim, fire) {
@@ -1429,10 +1465,8 @@
     g.putImageData(im, 0, 0); return (JET_SPR[key] = c);
   }
   function jetGlow(rgb) {
-    const k = 'g' + rgb; let c = JET_SPR[k]; if (c) return c;
-    c = off(128, 128); const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.16, `rgba(${rgb},.62)`); gr.addColorStop(0.42, `rgba(${rgb},.2)`); gr.addColorStop(0.75, `rgba(${rgb},.05)`); gr.addColorStop(1, `rgba(${rgb},0)`);
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return (JET_SPR[k] = c);
+    const k = 'g' + rgb, c = JET_SPR[k]; if (c) return c;
+    return (JET_SPR[k] = gradSprite('jg' + rgb, 128, [[0, `rgba(${rgb},1)`], [0.16, `rgba(${rgb},.62)`], [0.42, `rgba(${rgb},.2)`], [0.75, `rgba(${rgb},.05)`], [1, `rgba(${rgb},0)`]]));
   }
   function jetSpr(k) { // fH hot fireball, fC cooling fireball, fl flame tongue, s* smoke puffs (JET_SMK); a trailing digit picks a variant
     const c = JET_SPR[k]; if (c) return c;
@@ -1448,7 +1482,7 @@
     if (m) return jetBake(k, 96, (dx, dy, d, n) => { const a = sm((1 - d) / 0.55 - (n - 0.5) * 1.3) * cl((1 - d) * 6), L = 0.5 + 0.9 * cl(0.4 + dx * 0.22 - dy * 0.5 + (n - 0.5) * 0.9); return [m[0] * L, m[1] * L, m[2] * L, 255 * a * (0.6 + 0.4 * n)]; });
     return jetGlow('255,255,255');
   }
-  function jetPut(g, img, x, y, w, hh, a) { if (!(a > 0.004) || w < 0.2 || hh < 0.2) return; g.globalAlpha = a < 1 ? a : 1; g.drawImage(img, x - w / 2, y - hh / 2, w, hh); }
+  function jetPut(g, img, x, y, w, hh, a) { if (!(a > 0.004) || w < 0.2 || hh < 0.2) return; g.globalAlpha = a < 1 ? a : 1; psDraw(g, img, x - w / 2, y - hh / 2, w, hh); }
   function jetPoly(g, a) { g.beginPath(); g.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 2) g.lineTo(a[i], a[i + 1]); g.closePath(); g.fill(); }
   function jetFlash(g, w, rgb, a) { if (a <= 0.005) return; g.globalCompositeOperation = 'lighter'; g.globalAlpha = cl(a); g.fillStyle = `rgb(${rgb})`; g.fillRect(-2, -2, w + 4, BH + 4); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
 
@@ -2191,7 +2225,7 @@
   function defLn(g, col, lw, p) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); }
   function defBox(g, x, y, bw, bh, c) { g.fillStyle = defLG(g, 0, y, 0, y + bh, c); g.fillRect(x, y, bw, bh); }
   function defPt(x, y, s, ox, oy, a, lx, ly) { const c = Math.cos(a), n = Math.sin(a); return [x + (ox + lx * c - ly * n) * s, y + (oy + lx * n + ly * c) * s]; }
-  function defShadow(g, x, y, rx, a) { if (a <= 0.004 || rx <= 0) return; const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, a); g.drawImage(sprSoft('0,0,0'), x - rx, y - rx * 0.18, rx * 2, rx * 0.36); g.globalAlpha = ga; }
+  function defShadow(g, x, y, rx, a) { if (a <= 0.004 || rx <= 0) return; const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, a); psDraw(g, sprSoft('0,0,0'), x - rx, y - rx * 0.18, rx * 2, rx * 0.36); g.globalAlpha = ga; }
   function defBoom(g, x, y, a, R, seed, cut, life) { // the shared blast, cross-faded by cut s into a few cheap drifting smoke puffs (its own late smoke is most of its fill cost)
     if (a < 0) return; const ga = g.globalAlpha; life = life || cut * 2;
     if (a < cut) { g.globalAlpha = ga * cl((cut - a) / (cut * 0.45)); blast(g, x, y, a, R, seed); g.globalAlpha = ga; }
@@ -2200,7 +2234,7 @@
         smokePuff(g, x + ox * (1 + a * 0.3) + a * 5, y - oy - a * R * 0.35, rr * (1 + a * 0.28), 0.6 * k, '40,30,25'); } }
   }
 
-  function defGlow(g, x, y, rx, ry, rgb, a) { if (a <= 0.004) return; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= Math.min(1, a * 0.75); g.drawImage(sprSoft(rgb), x - rx, y - ry, rx * 2, ry * 2); g.restore(); }
+  function defGlow(g, x, y, rx, ry, rgb, a) { if (a <= 0.004) return; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= Math.min(1, a * 0.75); psDraw(g, sprSoft(rgb), x - rx, y - ry, rx * 2, ry * 2); g.restore(); }
   function defLamp(g, x, y, r, rgb, k) {
     g.fillStyle = `rgba(${rgb},${0.22 + 0.78 * k})`; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
     if (k <= 0) return; g.save(); g.globalCompositeOperation = 'lighter';
@@ -2822,7 +2856,7 @@
     radial(g, (x0 + x1) / 2, 0, (x1 - x0) * 0.7, [[0, `rgba(255,130,40,${0.25 * k})`], [1, 'rgba(255,90,20,0)']]);
     for (let i = 0; i < n * 2; i++) {
       const x = x0 + r() * (x1 - x0), per = 0.45 + r() * 0.35, ph = (t / per + r()) % 1, hh = hgt * k * (0.55 + 0.45 * r()), sz = (5 + r() * 6) * (1 - ph * 0.55) * (0.5 + 0.5 * k);
-      g.globalAlpha = (1 - ph) * (0.5 + 0.5 * k); g.drawImage(sprFire(false, ph < 0.35, i % 3), x + Math.sin(t * 5 + i) * 2 - sz, -ph * hh - sz * 0.8, sz * 2, sz * 2);
+      g.globalAlpha = (1 - ph) * (0.5 + 0.5 * k); psDraw(g, sprFire(false, ph < 0.35, i % 3), x + Math.sin(t * 5 + i) * 2 - sz, -ph * hh - sz * 0.8, sz * 2, sz * 2);
     }
     g.restore();
   }
@@ -4423,7 +4457,7 @@
     ctxReset(g); // the canvas may be shared with other drawing (the Ship screen's schematic), so start from a clean state
     g.drawImage(h.bg, 0, 0);
     g.setTransform(h.k, 0, 0, h.k, 0, 0);
-    CUR_H = h;
+    CUR_H = h; psLast = performance.now();
     try { (SC[h.sc.key] || SC.loading)(g, h, t, u); } catch (e) { if (window.__auDebug) console.warn(e); }
     CUR_H = null;
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
