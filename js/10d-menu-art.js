@@ -5253,7 +5253,7 @@
     const cv = h.cv, dpr = Math.min(2, window.devicePixelRatio || 1), cw = cv.clientWidth || cv.width / dpr || 300, chh = cv.clientHeight || cv.height / dpr || 150;
     const W = Math.max(2, Math.round(cw * dpr)), H = Math.max(2, Math.round(chh * dpr));
     if (cv.width !== W || cv.height !== H || !h.bg) { cv.width = W; cv.height = H; h.dpr = dpr; h.k = H / BH; h.w = W / h.k; h.bg = backdrop(h); h.ov = overlay(h); }
-    const g = cv.getContext('2d'), t = h.fixed != null ? h.fixed : (now - h.t0) / 1000, u = (t % h.sc.P) / h.sc.P;
+    const g = cv.getContext('2d'), t = h.fixed != null ? Math.max(0, h.fixed) : Math.max(0, (now - h.t0) / 1000), u = (t % h.sc.P) / h.sc.P; // a rAF stamp can precede t0 by a few ms: never hand a scene negative time
     ctxReset(g); // the canvas may be shared with other drawing (the Ship screen's schematic), so start from a clean state
     g.drawImage(h.bg, 0, 0);
     g.setTransform(h.k, 0, 0, h.k, 0, 0);
