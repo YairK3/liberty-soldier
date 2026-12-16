@@ -3,7 +3,7 @@
    tiles (bakeGroundTile); sinkhole maws, spore-stalk bulbs, spore sacs and the ash creep membrane are drawn live. Every hook
    returns false while its image is loading (or failed) so the procedural art in 07-art draws instead. */
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'terrain', files: b => {
-  const f = ['pool-' + b + '-0', 'pool-' + b + '-1', 'poolglow-0', 'poolglow-1', 'clumps-' + b, 'bones-0', 'bones-1', 'maw', 'mawtent', 'bulbs', 'sac'];
+  const f = ['gm-' + b + '-0', 'gm-' + b + '-1', 'gm-' + b + '-2', 'gm-' + b + '-3', 'gm-' + b + '-1m', 'gm-' + b + '-2m', 'gm-' + b + '-3m', 'pool-' + b + '-0', 'pool-' + b + '-1', 'poolglow-0', 'poolglow-1', 'clumps-' + b, 'bones-0', 'bones-1', 'maw', 'mawtent', 'bulbs', 'sac'];
   if (b === 'frost') f.push('ice-0', 'ice-1', 'ice-2', 'drift-0', 'drift-1', 'drift-2');
   if (b === 'ash') f.push('basalt', 'ember', 'creep', 'creepglow');
   if (b === 'hive') f.push('tufts', 'resin-0', 'resin-1', 'resin-2');

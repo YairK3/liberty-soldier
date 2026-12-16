@@ -428,6 +428,8 @@ function bakeGroundTile(w, tx, ty) {
   const near = (x, y, r) => x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1;
   g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   const PT = paintGround(w); // painted ground (07c), or null while it loads / if it failed
+  const GKT = PT && PT.gk && gkTile(g, w, PT, x0, y0, S + P * 2, k); // layered materials + macro relief (07k-ground)
+  if (!GKT) {
   g.fillStyle = groundPattern(PT); g.fillRect(x0, y0, S + P * 2, S + P * 2); // the pattern is anchored to world space, so tiles line up
   if (ART.macroPat) { // broad light/dark undulation and biome tint patches, so the 512-unit texture never reads as a repeat
     g.globalCompositeOperation = 'overlay'; g.globalAlpha = PT ? 0.3 : 0.55; g.fillStyle = ART.macroPat; g.fillRect(x0, y0, S + P * 2, S + P * 2);
@@ -435,6 +437,7 @@ function bakeGroundTile(w, tx, ty) {
   }
   for (const h of w.haze) { if (!near(h.x, h.y, h.r)) continue; g.globalAlpha = h.a * (h.warm ? 0.85 : 0.7); g.drawImage(h.warm ? ART.hazeWarm : ART.hazeTint, h.x - h.r, h.y - h.r, h.r * 2, h.r * 2); }
   g.globalAlpha = 1;
+  }
   const dc = w.deco, pal = w.pal, gb = hexRgb(pal.ground), gdk = rgbS(mulC(gb, 0.38), 0.5), glt = rgbS(mixC(gb, [255, 250, 235], 0.3), 0.35);
   g.lineCap = 'round'; g.lineJoin = 'round';
   if (dc && !PT) {
@@ -473,10 +476,10 @@ function bakeGroundTile(w, tx, ty) {
   }
   if (dc && PT) paintDecoLow(g, PT, w, dc, near); // painted basalt lanes, embers, ice (07d)
   // Colour the diffuse layers before stamping the hot fissures and props.
-  g.globalCompositeOperation = 'multiply';
+  if (!GKT) { g.globalCompositeOperation = 'multiply';
   g.fillStyle = pal.deco === 'frost' ? '#6888ac' : pal.deco === 'ash' ? '#b6bdc8' : '#ab998a';
   g.fillRect(x0, y0, S + P * 2, S + P * 2);
-  g.globalCompositeOperation = 'source-over';
+  g.globalCompositeOperation = 'source-over'; }
   for (const cr of w.cracks) { // lava cracks: scorched halo and charred lips (the glow is drawn live)
     if (!near(cr.x, cr.y, cr.r + 20)) continue;
     const J = crackJag(cr), path = (ox, oy) => { g.beginPath(); for (const l of J) polyLine(g, l, ox, oy); };
