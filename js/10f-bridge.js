@@ -88,10 +88,10 @@ TERM.add('war', {
 });
 
 /* ---------- SYSTEMS ---------- */
-const MENU_KEYS = [['Previous / next tab', 'Q', 'E'], ['Jump to a tab', '1', '9'], ['Previous / next category', 'Z', 'C'], ['Next terminal (Shift for back)', 'T'], ['Compare info', 'Tab'], ['Back', 'Esc'], ['Move', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], ['Select, equip or buy', 'Enter'], ['How to play', 'H'], ['Operations', 'O']];
+const MENU_KEYS = [['Previous / next tab', 'Q', 'E'], ['Jump to a tab', '1', '-', '9'], ['Previous / next category', 'Z', 'C'], ['Next terminal (Shift for back)', 'T'], ['Compare info', 'Tab'], ['Back', 'Esc'], ['Move', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], ['Select, equip or buy', 'Enter'], ['How to play', 'H'], ['Operations', 'O']];
 const sysRow = (label, desc, ctrl, cls, tag) => '<' + (tag || 'div') + ' class="sys-row' + (cls ? ' ' + cls : '') + '"><span class="sys-l"><b>' + label + '</b>' + (desc ? '<small>' + desc + '</small>' : '') + '</span>' + ctrl + '</' + (tag || 'div') + '>';
 function sysKeysHtml() {
-  return '<div class="t-panel flat sys-keys">' + MENU_KEYS.map(([t, ...k]) => '<div><em>' + t + '</em><span>' + k.map(x => TERM.kc(x)).join('') + '</span></div>').join('') + '</div>';
+  return '<div class="t-panel flat sys-keys">' + MENU_KEYS.map(([t, ...k]) => '<div><em>' + t + '</em><span>' + k.map(x => x === '-' ? '<i class="sys-to">–</i>' : TERM.kc(x)).join('') + '</span></div>').join('') + '</div>';
 }
 function systemsHtml(tab, rookie) {
   if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
@@ -108,7 +108,7 @@ function systemsHtml(tab, rookie) {
   return '<div class="t-view sys-view sys-set"><div class="t-cols t-keep">' +
     '<div class="t-col"><div class="t-scroll">' +
       TERM.div('Display') + '<div class="sys-list">' + sysRow('Graphics', 'Quality preset, effects, resolution and frame rate', TERM.btn('Configure', { kind: 'slate', id: 'graphicsBtn' })) + '</div>' +
-      TERM.div('Accessibility', 'Reduced motion starts at half') + '<div class="sys-list sys-acc" data-tip="Reduced motion starts with half shake and flashes, no hitstop">' + accessHtml() + '</div>' +
+      TERM.div('Accessibility', 'Reduced motion starts at half') + '<div class="sys-list sys-acc">' + accessHtml() + '</div>' +
       TERM.div('Sound') + '<div class="sys-list">' + volHtml() + '</div>' +
       TERM.div('Training') + '<div class="sys-list">' + sysRow('Tutorial on next drop', 'Practice moves and stratagems before the mission', '<input type="checkbox" id="tutChk" data-nav' + (G.wantTut ? ' checked' : '') + '>', 'chk set-tut', 'label') + '</div>' +
     '</div></div>' +

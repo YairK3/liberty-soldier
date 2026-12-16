@@ -45,7 +45,7 @@
 #shipTerm { position: fixed; inset: 0; z-index: 1; display: grid; grid-template-rows: var(--t-head) minmax(0, 1fr) var(--t-foot); grid-template-columns: var(--t-rail) minmax(0, 1fr);
   grid-template-areas: 'head head' 'rail body' 'foot foot';
   background: rgba(9, 11, 15, .88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  color: var(--text-primary); font: 500 15px/1.35 var(--font-head); letter-spacing: .02em; text-align: left; animation: tIn .28s cubic-bezier(.2,.8,.2,1) both; }
+  color: var(--text-primary); font: 500 15px/1.35 var(--font-head); letter-spacing: .02em; text-align: left; animation: tIn var(--t-ease) both; }
 @keyframes tIn { from { opacity: 0; transform: scale(1.012); } to { opacity: 1; transform: none; } }
 #shipTerm *, #shipTerm *::before, #shipTerm *::after { box-sizing: border-box; }
 /* style.css gives buttons Barlow and .06em: terminal buttons inherit the terminal font instead. The frame's own
@@ -523,8 +523,8 @@ label.sys-row { cursor: pointer; }
 
 /* controls: each group is a list, action left and keycaps right */
 .sys-ctl > .t-cols { grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); }
-#shipTerm .ctrls { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-items: start; gap: 12px; margin: 0; font-size: 13px; }
-#shipTerm .ctl-g { padding: 0; background: var(--bg-panel); border: 1px solid var(--border-hairline); border-top: 0; box-shadow: inset 0 2px 0 var(--accent-amber); }
+#shipTerm .ctrls { display: block; columns: 3 240px; column-gap: 12px; margin: 0; font-size: 13px; } /* balanced columns: no gaps under short groups */
+#shipTerm .ctl-g { break-inside: avoid; margin: 0 0 12px; padding: 0; background: var(--bg-panel); border: 1px solid var(--border-hairline); border-top: 0; box-shadow: inset 0 2px 0 var(--accent-amber); }
 #shipTerm .ctl-g h4 { margin: 0; padding: 12px 14px 9px; border-bottom: 1px solid var(--border-hairline); font: 700 11px/1 var(--font-head); letter-spacing: .16em; text-transform: uppercase; color: var(--accent-amber); }
 #shipTerm .ctl-g div, .sys-keys > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin: 0; padding: 4px 14px; border: 0; border-top: 1px solid rgba(148,163,184,.08); }
 #shipTerm .ctl-g h4 + div, .sys-keys > div:first-child { border-top: 0; }
@@ -534,6 +534,7 @@ label.sys-row { cursor: pointer; }
   background: linear-gradient(180deg, #1d232c, #0d1015); box-shadow: inset 0 -2px 0 rgba(0,0,0,.45), 0 1px 0 rgba(0,0,0,.6); font: 700 11px/1 var(--font-mono); color: #fff; }
 .sys-side > .t-scroll { display: flex; flex-direction: column; gap: 12px; }
 .sys-keys { padding: 0; background: var(--bg-panel); }
+.sys-keys .sys-to { font-style: normal; color: var(--text-dim); padding: 0 1px; }
 @media (max-width: 1100px) {
   .wt-view > .t-cols { grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; }
   .sys-ctl > .t-cols { grid-template-columns: minmax(0, 1fr) minmax(260px, .8fr); }
@@ -549,6 +550,9 @@ label.sys-row { cursor: pointer; }
   .sys-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sys-stats .t-kv:nth-child(3) { border-left: 0; }
   .sys-stats .t-kv:nth-child(n+3) { border-top: 1px solid var(--border-hairline); }
+}
+@media (max-height: 760px) {
+  #shipTerm .ctl-g div { min-height: 34px; }
 }
 @media (max-height: 640px) {
   .wt-hud { display: none; }

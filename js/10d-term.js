@@ -5,12 +5,32 @@
    footer with key hints. Styles live in term.css; each screen keeps its body in its own file and
    registers itself with TERM.add(id, def). showStart() (10-hud) opens the frame.
 
-   Keys (menu only, never while a dialog is open or a text field has focus):
+   Keys (menu only: never while a <dialog> is open, a text field or list has focus, Ctrl/Alt/Meta is held, or in play):
      Q / E      previous / next tab          1-9   jump to a tab
      Z / C      previous / next category     T     next terminal (Shift+T back)
-     Tab        compare info on/off          Esc   back (the screen first, then the home terminal)
+     Tab        compare info on/off          Esc   back (compare off, then def.back, then the home terminal)
+     H          how to play                  O     operations
      Arrows / WASD  move between [data-nav] items      Enter / Space  press the focused item
-   A screen's onKey(e) sees every key first and returns true to stop the default.
+   A screen's onKey(e) sees every key first and returns true to stop the default; the gamepad (TERM.pad, from menuPad
+   in 12-controls) goes through the same handler, so onKey gets the d-pad and A as arrows and Enter too.
+   A held Q, T, Esc, Enter… fires once; held arrows repeat.
+
+   Spatial navigation (navMove): the nearest [data-nav] item that lies past the focused item's edge in that direction;
+   items more beside than ahead are skipped, and so are items scrolled out of view in another panel (a panel with
+   nothing visible that way is entered at its nearest item). Moving inside a scroller scrolls it (focusItem scrolls
+   only the item's own scrollers, never the clipped body).
+
+   Focus: a re-render never drops focus to <body> (restoreFocus puts it back on the same item by id or data-* key,
+   else the picked .on item, else the first); a screen that redraws part of its body itself wraps that in
+   TERM.keepFocus(fn). Keyboard focus on a body item shows #tFocus, amber corner brackets that glide to it (ring());
+   .t-card, .t-row, .t-btn, .t-brk and canvases draw their own. Moving the mouse onto an item focuses it silently, so
+   the next arrow starts where the pointer is. Hints, tabs, rail buttons and keycaps never take focus on a click, and
+   the footer's Enter hint presses the focused (or last focused) body item.
+
+   Fit: header and footer stay on one line at any window size. fit() (after every render, chrome() and resize) steps
+   data-fit on .t-head (0-8) and .t-foot (0-4) until nothing overlaps; term.css hides the least important parts per
+   level (medals and sector, tab padding, currency labels, rank progress, subtitle, sample bank, smaller title /
+   footer gaps, frame hint labels, screen hint labels).
 
    def = {
      title: 'WEAPONRY', short: 'ARMORY', order: 20, glyph: '<path …/>' (24×24 rail icon),
@@ -255,7 +275,11 @@ const TERM = (() => {
     if (!el) { const cs = new Map(), on = e => e.classList.contains('on'), vis = items.filter(e => { const b = navBox(e, null, cs); return b && !b.far; }); el = vis.find(on) || vis[0] || items.find(on) || items[0] || null; }
     // a body without nav items (older markup): its first control, else the open terminal's rail button
     if (!el) el = [...body.querySelectorAll('button:not([disabled]), select, input, [tabindex="0"]')].find(e => e.getClientRects().length) || document.querySelector('#tRail .t-term.on');
-    if (el) el.focus({ preventScroll: true });
+    if (el) {
+      el.focus({ preventScroll: true });
+      // a mouse user's click re-rendered the view: no tooltip popping up on the item focus landed on (MTIP shows tips on focusin)
+      if (!el.matches(':focus-visible') && typeof MTIP !== 'undefined') requestAnimationFrame(() => { if (document.activeElement === el) MTIP.hide(); });
+    }
     ring();
   }
   /* runs fn (a screen re-drawing part of its body itself) and keeps keyboard focus on the equivalent item */
@@ -602,4 +626,8 @@ function setBriefTab(id) {
      .t-ico (dark icon box) .t-card (.on = amber frame + brackets) .t-grid (--cols) .t-badge (.eq .amber .lvl)
      .t-brk (corner brackets on anything) .t-hatch .t-cta .t-empty
    Put data-nav on every item arrows/WASD should reach; Enter/Space clicks the focused one.
+   Frame functions: TERM.go(id, tab, cat, quiet)  TERM.render(keepScroll)  TERM.chrome(pop) (header telemetry, badges)
+     TERM.foot() (footer hints only)  TERM.fit() (re-fit header and footer)  TERM.keepFocus(fn) (redraw part of the body
+     without losing focus)  TERM.navItems()  TERM.navMove(dx, dy)  TERM.focusItem(el)  TERM.ring() (re-place the focus
+     brackets after moving something)  TERM.key(code) (as if pressed)  TERM.pad(key)  TERM.reduced() (reduced motion)
    ================================================================================================== */
