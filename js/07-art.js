@@ -600,9 +600,11 @@ function bakeGroundTile(w, tx, ty) {
   }
   if (dc && PT) paintDecoHigh(g, PT, w, dc, near); // painted drifts, tufts, resin, clumps (07d)
   for (const b of w.bones) if (near(b.x, b.y, b.len)) drawBones(b, g);
+  if (typeof bakeScenery === 'function') bakeScenery(g, w, near, k); // AAA scenery hook (07l): set dressing baked into the tile, under every shadow
   // contact shadows / ambient occlusion: everything that stands on the ground darkens it, softly, offset away from the light
   const SHX = -LIGHT_X, SHY = -LIGHT_Y; // long sun shadows fall away from the key light (toward the bottom-right)
   for (const rk of w.rocks) {
+    if (typeof sceneryRockGround === 'function' && sceneryRockGround(g, w, rk, near)) continue; // AAA scenery (07l): baked scree skirt, contact AO and cast shadow of the scanned rock
     const sl = rk.r * ROCK_SHADOW;
     if (!near(rk.x + SHX * sl * 0.5, rk.y + SHY * sl * 0.5, rk.r * 1.3 + sl * 0.6)) continue;
     const o = rk.out, n = o.length / 2;

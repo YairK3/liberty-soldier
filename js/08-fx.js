@@ -221,6 +221,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   const PGR = paintGround(w);
   if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   if (FX.glowStrength) paintGlowObjectives(gg, w, vis);
+  if (FX.glowStrength && typeof sceneryGlow === 'function') { sceneryGlow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; } // AAA scenery hook (07l): rock fissures, nest throats and sacs, set dressing
   for (const cr of w.cracks) {
     if (!vis(cr.x, cr.y, cr.r + 60)) continue;
     const pulse = 0.8 + 0.2 * Math.sin(t * 2 + cr.ph);
