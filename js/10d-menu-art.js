@@ -940,8 +940,69 @@
   const BL = []; // scratch: fireball lobes of the blast being drawn
   let SA = 1; // the alpha in effect when the current primitive started: sprites fade with whatever fade the caller set
   const spr = (g, img, x, y, r, a) => { if (a <= 0.003 || r <= 0) return; g.globalAlpha = SA * (a > 1 ? 1 : a); g.drawImage(img, x - r, y - r, r * 2, r * 2); };
+  /* the handle frame() is drawing: a stopped handle (cv.__maPrev cleared) that is frozen still draws as itself */
+  let CUR_H = null;
+  const curH = g => (g.canvas && g.canvas.__maPrev) || CUR_H;
   /* the light the current palette edges silhouettes with ('r,g,b'), read from the canvas' preview handle */
-  const palRim = g => { const hh = g.canvas && g.canvas.__maPrev, P = hh && hh.sc && PAL[hh.sc.pal]; return P ? P.rim : '255,190,130'; };
+  const palRim = g => { const hh = curH(g), P = hh && hh.sc && PAL[hh.sc.pal]; return P ? P.rim : '255,190,130'; };
+  /* ---------- baked layers: a vector part (a bug, a trooper) drawn once at device resolution and blitted 1:1 on whole pixels.
+     Its normal ops go to S; its additive ops ('lighter') go to L, and every later normal op erases L where it covers it
+     (destination-out), so blitting S and then adding L gives the same pixels as drawing the part straight onto the scene. ---------- */
+  const SL_OPS = ['translate', 'scale', 'rotate', 'beginPath', 'moveTo', 'lineTo', 'closePath', 'ellipse', 'arc', 'quadraticCurveTo', 'bezierCurveTo', 'rect'];
+  function dualCtx(S, L) {
+    const st = []; let op = 'source-over';
+    const paint = k => (...a) => {
+      if (op === 'lighter') { L.globalCompositeOperation = 'lighter'; L[k](...a); return; }
+      S[k](...a); L.globalCompositeOperation = 'destination-out'; L[k](...a);
+    };
+    const F = { fill: paint('fill'), stroke: paint('stroke'), fillRect: paint('fillRect'), drawImage: paint('drawImage'),
+      save() { st.push(op); S.save(); L.save(); }, restore() { if (st.length) op = st.pop(); S.restore(); L.restore(); } };
+    for (const k of SL_OPS) F[k] = (...a) => { S[k](...a); L[k](...a); };
+    return new Proxy(F, {
+      get(t, k) { if (k in t) return t[k]; if (k === 'canvas') return S.canvas; if (k === 'globalCompositeOperation') return op; const v = S[k]; return typeof v === 'function' ? v.bind(S) : v; },
+      set(t, k, v) { if (k === 'globalCompositeOperation') op = v; else { S[k] = v; L[k] = v; } return true; },
+    });
+  }
+  /* per-handle store of baked layers, dropped when the scene, palette or size changes; least recently used out past SL_CAP bytes */
+  const SL_CAP = 40e6;
+  function slStore(h) {
+    const id = h.spec.id + '|' + h.sc.pal + '|' + h.k;
+    if (!h.sl || h.sl.id !== id) h.sl = { id, m: new Map(), bytes: 0 };
+    return h.sl;
+  }
+  function slAlpha(c) { // the opaque bounds of a canvas, or null when it is empty
+    const w = c.width, hh = c.height, d = c.getContext('2d').getImageData(0, 0, w, hh).data; let x0 = w, y0 = hh, x1 = -1, y1 = -1;
+    for (let y = 0; y < hh; y++) { const r = y * w * 4; for (let x = 0; x < w; x++) if (d[r + x * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } }
+    return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1];
+  }
+  /* bake (or fetch) part key at K device px per unit; b = [x0, y0, x1, y1] its box in units about the anchor, draw(cg) draws it at 0, 0 */
+  function slBake(h, key, K, b, draw) {
+    const store = slStore(h), m = store.m; let e = m.get(key);
+    if (e) { m.delete(key); m.set(key, e); return e; }
+    const ox = Math.ceil(-b[0] * K) + 1, oy = Math.ceil(-b[1] * K) + 1, W = ox + Math.ceil(b[2] * K) + 1, H = oy + Math.ceil(b[3] * K) + 1;
+    const S = off(W, H), Lc = off(W, H), sg = S.getContext('2d'), lg = Lc.getContext('2d');
+    S.__maPrev = h; sg.setTransform(K, 0, 0, K, ox, oy); lg.setTransform(K, 0, 0, K, ox, oy);
+    draw(dualCtx(sg, lg));
+    let L = null, lx = 0, ly = 0; const lb = slAlpha(Lc);
+    if (lb) { L = off(lb[2] - lb[0], lb[3] - lb[1]); L.getContext('2d').drawImage(Lc, -lb[0], -lb[1]); lx = lb[0]; ly = lb[1]; }
+    e = { S, L, ox, oy, lx, ly, K, bytes: (W * H + (L ? L.width * L.height : 0)) * 4 };
+    m.set(key, e); store.bytes += e.bytes;
+    for (const [k2, e2] of m) { if (store.bytes <= SL_CAP || e2 === e) break; m.delete(k2); store.bytes -= e2.bytes; }
+    return e;
+  }
+  /* blit a baked part with its anchor at (x, y): 1:1 on whole device pixels under a plain scale, else through the transform */
+  function slBlit(g, e, x, y) {
+    const m = g.getTransform();
+    if (m.b === 0 && m.c === 0 && m.a === m.d && Math.abs(m.a - e.K) < 1e-6) {
+      const X = Math.round(x * m.a + m.e) - e.ox, Y = Math.round(y * m.d + m.f) - e.oy;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(e.S, X, Y);
+      if (e.L) { const op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.drawImage(e.L, X + e.lx, Y + e.ly); g.globalCompositeOperation = op; }
+      g.setTransform(m); return;
+    }
+    const k = 1 / e.K; g.drawImage(e.S, x - e.ox * k, y - e.oy * k, e.S.width * k, e.S.height * k);
+    if (e.L) { const op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.drawImage(e.L, x + (e.lx - e.ox) * k, y + (e.ly - e.oy) * k, e.L.width * k, e.L.height * k); g.globalCompositeOperation = op; }
+  }
+  const slScale = g => { const m = g.getTransform(); return Math.hypot(m.a, m.b); };
   function beam(g, x, top, bot, wd, rgb, a) {
     if (a <= 0) return;
     SA = g.globalAlpha; g.save(); g.globalCompositeOperation = 'lighter';
@@ -1441,16 +1502,25 @@
   /* a Swarm bug on the ground plane (the shared side-view bug), with a sun rim, burning, or flung and dead.
      o: a (alpha), col, rim, eye, big, burn (0..1), dead (seconds since it died, or < 0), fling [vx, vy, spin, flight time], ph0 (legs when it died) */
   const JET_STILL = [0, 0, Math.PI, 0.4];
+  /* jetBug's bug: the rim copy (when rim is set) and the body, baked per look, scale and one of BUG_NF leg frames (still: this exact
+     pose, for a corpse) and blitted; with no preview handle to keep the bake on, drawn as vectors */
+  const BUG_NF = 24;
+  const hexCol = c => (/^#[0-9a-f]{6}$/i.test(c) ? c : 'x'); // bugTone reads #rrggbb only: every other colour string gets the same default tones
+  function bugPair(g, x, y, s, ph, dir, col, rim, eye, big, still) {
+    const h = curH(g), K = h ? slScale(g) : 0;
+    if (!(K > 0)) { if (rim) bug(g, x + 0.5 * s, y - 0.7 * s, s, ph, dir, rim, false, big); bug(g, x, y, s, ph, dir, col, eye, big); return; }
+    const p = still ? ph : Math.round((((ph % TAU) + TAU) % TAU) / TAU * BUG_NF) % BUG_NF * TAU / BUG_NF;
+    const key = 'b' + (big ? 1 : 0) + dir + '|' + s.toFixed(4) + '|' + K.toFixed(4) + '|' + p.toFixed(4) + '|' + hexCol(col || '#140d09') + '|' + (rim ? hexCol(rim) : '-') + '|' + (eye === false ? 'n' : eye || 'd');
+    const b = big ? [-33, -33.5, 33.5, 2.5] : dir < 0 ? [-28, -23.5, 30.5, 2] : [-30.5, -23.5, 28, 2];
+    slBlit(g, slBake(h, key, K, [b[0] * s, b[1] * s, b[2] * s, b[3] * s], cg => { if (rim) bug(cg, 0.5 * s, -0.7 * s, s, p, dir, rim, false, big); bug(cg, 0, 0, s, p, dir, col, eye, big); }), x, y);
+  }
   function jetBug(g, x, y, s, dir, ph, o) {
     const a = o.a == null ? 1 : o.a; if (a <= 0.01) return;
     g.globalAlpha = a;
     if (o.dead != null && o.dead >= 0) {
       const f = o.fling || JET_STILL, T = f[3], tt = Math.min(o.dead, T), q = tt / T, fl = sm((o.dead - T) / 0.16); // flies tilted, rolls over when it lands
-      g.save(); g.translate(x + f[0] * tt, y - f[1] * tt * (1 - q) - 8 * s + fl * 3 * s); g.rotate((f[2] < 0 ? -0.5 : 0.5) * Math.sin(q * Math.PI) + f[2] * fl); bug(g, 0, 8 * s, s, o.ph0 || 0, dir, o.char || '#0b0705', false, o.big); g.restore();
-    } else {
-      if (o.rim) bug(g, x + 0.5 * s, y - 0.7 * s, s, ph, dir, o.rim, false, o.big);
-      bug(g, x, y, s, ph, dir, o.col, o.eye, o.big);
-    }
+      g.save(); g.translate(x + f[0] * tt, y - f[1] * tt * (1 - q) - 8 * s + fl * 3 * s); g.rotate((f[2] < 0 ? -0.5 : 0.5) * Math.sin(q * Math.PI) + f[2] * fl); bugPair(g, 0, 8 * s, s, o.ph0 || 0, dir, o.char || '#0b0705', null, false, o.big, true); g.restore();
+    } else bugPair(g, x, y, s, ph, dir, o.col, o.rim, o.eye, o.big, false);
     if (o.burn > 0) {
       g.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 3; i++) { const f = 0.75 + 0.25 * Math.sin(o.t * 13 + i * 2.1 + x); jetPut(g, jetSpr('fl' + i), x + (i - 1) * 9 * s, y - 12 * s - 9 * s * f, 13 * s, 30 * s * f * o.burn, a * o.burn); }
@@ -4322,14 +4392,23 @@
   SC.loading = (g, h, t) => { g.fillStyle = 'rgba(120,200,255,.4)'; g.fillRect(h.w / 2 - 30 + Math.sin(t * 3) * 25, 118, 12, 3); };
 
   /* ---------- embers that drift through every scene ---------- */
+  /* each ember's seeded constants (the same rng draws, in the same order, as when they were drawn inline) */
+  const EMB = [];
+  function ember(i) {
+    let e = EMB[i]; if (e) return e;
+    const r = rng(i * 7919 + 13), sp = 8 + r() * 18, x0 = r(), xv = 0.6 + r(), y0 = r(), fq = 2 + r() * 4, rad = 1.2 + r() * 1.4, G = 170 + (r() * 60 | 0);
+    return (EMB[i] = { sp, x0, xv, y0, fq, rad, warm: sprite('e' + G, 24, (cg, N) => emberDot(cg, N, `255,${G},90`)) });
+  }
+  /* a soft dot fading from rgb to transparent orange (the fade colour is orange for the cold embers too, as before); its alpha comes from globalAlpha */
+  function emberDot(g, N, rgb) { const gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2); gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = gr; g.beginPath(); g.arc(N / 2, N / 2, N / 2, 0, TAU); g.fill(); }
   function embers(g, h, t) {
-    const n = Math.round(h.w / 22), warm = h.sc.pal !== 'holo' && h.sc.pal !== 'cold' && h.sc.pal !== 'night';
-    g.save(); g.globalCompositeOperation = 'lighter';
+    const n = Math.round(h.w / 22), warm = h.sc.pal !== 'holo' && h.sc.pal !== 'cold' && h.sc.pal !== 'night', cold = warm ? null : sprite('ec', 24, (cg, N) => emberDot(cg, N, '160,210,255'));
+    g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < n; i++) {
-      const r = rng(i * 7919 + 13), sp = 8 + r() * 18, x = (r() * h.w + t * sp * (0.6 + r())) % (h.w + 20) - 10, y = BH - ((r() * BH + t * sp * 0.8) % (BH + 20)), fl = 0.5 + 0.5 * Math.sin(t * (2 + r() * 4) + i);
-      radial(g, x, y, 1.2 + r() * 1.4, [[0, warm ? `rgba(255,${170 + (r() * 60 | 0)},90,${0.55 * fl})` : `rgba(160,210,255,${0.35 * fl})`], [1, 'rgba(255,150,60,0)']]);
+      const e = ember(i), x = (e.x0 * h.w + t * e.sp * e.xv) % (h.w + 20) - 10, y = BH - ((e.y0 * BH + t * e.sp * 0.8) % (BH + 20)), fl = 0.5 + 0.5 * Math.sin(t * e.fq + i);
+      g.globalAlpha = (warm ? 0.55 : 0.35) * fl; g.drawImage(warm ? e.warm : cold, x - e.rad, y - e.rad, e.rad * 2, e.rad * 2);
     }
-    g.restore();
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   }
 
   window.__maPrim = { bug, soldier, blast, flames, bolt, beam, streak, smokePuff, jetSide }; /*DEV*/
@@ -4344,7 +4423,9 @@
     ctxReset(g); // the canvas may be shared with other drawing (the Ship screen's schematic), so start from a clean state
     g.drawImage(h.bg, 0, 0);
     g.setTransform(h.k, 0, 0, h.k, 0, 0);
+    CUR_H = h;
     try { (SC[h.sc.key] || SC.loading)(g, h, t, u); } catch (e) { if (window.__auDebug) console.warn(e); }
+    CUR_H = null;
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     embers(g, h, t);
     g.setTransform(1, 0, 0, 1, 0, 0);
