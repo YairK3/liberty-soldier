@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-16 · Armory rework
+- Melee weapons have their own MELEE tab in the Armory, next to SECONDARY (keys 1-5 now pick the tabs).
+- The Armory shows one weapon type at a time: pick Assault Rifles, Pistols, Heavy armour and so on with Z/C or the category tabs, and only that type's cards are listed.
+- Every armour set has its own emblem: its own badge shape and colour, helmet, build and chest insignia (an eye for the Skein, a bolt for the Courier, the star for the Oath Line, a medic cross, a grenade bandolier, an anvil). Locked sets show their emblem dimmed instead of a black silhouette.
+- The soldier in the armour bay turns smoothly instead of stepping, and turns smoothly when you drag him too.
+
 ## 2026-12-16 · In-game graphics pass: terrain, units, atmosphere
 - The ground of every planet is rebuilt from photo-scanned soil, rock, ash, snow and ice, with scree round boulders, trampled earth round nests and cleared ground at landing pads. The land changes as you walk instead of repeating.
 - Craters have real depth, lava runs in fissures with glowing pockets, and ponds, mud and deep snow look like what they are. The Frost world is a cold, pale snowfield with dark ice instead of a blue cartoon.
