@@ -3,10 +3,9 @@
    tiles (bakeGroundTile); sinkhole maws, spore-stalk bulbs, spore sacs and the ash creep membrane are drawn live. Every hook
    returns false while its image is loading (or failed) so the procedural art in 07-art draws instead. */
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'terrain', files: b => {
-  const f = ['pool-' + b + '-0', 'pool-' + b + '-1', 'poolglow-0', 'poolglow-1', 'clumps-' + b, 'bones-0', 'bones-1', 'maw', 'mawtent', 'bulbs', 'sac'];
-  if (b === 'frost') f.push('ice-0', 'ice-1', 'ice-2', 'drift-0', 'drift-1', 'drift-2');
-  if (b === 'ash') f.push('basalt', 'ember', 'creep', 'creepglow');
-  if (b === 'hive') f.push('tufts', 'resin-0', 'resin-1', 'resin-2');
+  const f = ['gm-' + b + '-0', 'gm-' + b + '-1', 'gm-' + b + '-2', 'gm-' + b + '-3', 'gm-' + b + '-1m', 'gm-' + b + '-2m', 'gm-' + b + '-3m', 'gm-' + b + '-4', 'gm-' + b + '-4m', 'crater2-' + b + '-0', 'crater2-' + b + '-1', 'crater2-' + b + '-2', 'pool-' + b + '-0', 'pool-' + b + '-1', 'poolglow-0', 'poolglow-1', 'clumps-' + b, 'bones-0', 'bones-1', 'maw', 'mawtent', 'bulbs', 'sac'];
+  if (b === 'ash') f.push('ember', 'creep', 'creepglow');
+  if (b === 'hive') f.push('gm-hive-5', 'gm-hive-5m', 'tufts', 'resin-0', 'resin-1', 'resin-2');
   return f;
 } });
 const PT2 = { // layouts (see ground.js): liquid radius / sprite side, etc.
@@ -31,20 +30,10 @@ function paintPool(g, PT, p) {
   const im = pimg('pool-' + PT.b + '-' + (t2Hash(p.x, p.y) & 1)); if (!im) return false;
   const S = p.r / PT2.pool; g.drawImage(im, p.x - S / 2, p.y - S / 2, S, S); return true;
 }
-function paintDecoLow(g, PT, w, dc, near) { // flat layers under pebbles and craters: basalt lanes, embers, ice sheets
-  if (dc.lanes.length) { const pat = t2Pat('basalt', 256);
-    if (pat) for (const ln of dc.lanes) { if (!near(ln.x, ln.y, ln.r)) continue; const b = ln.blobs;
-      g.fillStyle = 'rgba(14,12,12,.16)'; g.beginPath(); for (let k = 0; k < b.length; k += 3) if (near(b[k], b[k + 1], b[k + 2] * 1.35)) { g.moveTo(b[k] + b[k + 2] * 1.35, b[k + 1]); g.arc(b[k], b[k + 1], b[k + 2] * 1.35, 0, TAU); } g.fill(); // soot halo
-      g.fillStyle = pat; g.beginPath(); for (let k = 0; k < b.length; k += 3) if (near(b[k], b[k + 1], b[k + 2])) { g.moveTo(b[k] + b[k + 2], b[k + 1]); g.arc(b[k], b[k + 1], b[k + 2], 0, TAU); } g.fill();
-    }
-    const em = pimg('ember'); if (em) for (const e of dc.embers) { if (!near(e.x, e.y, 6)) continue; const s = 7 + (t2Hash(e.x, e.y) % 5); g.drawImage(em, 0, 0, PT2.ember, PT2.ember, e.x - s / 2, e.y - s / 2, s, s); }
-  }
-  for (const ic of dc.ice) { if (!near(ic.x, ic.y, ic.R * 1.4)) continue; const h = t2Hash(ic.x, ic.y), im = pimg('ice-' + (h % 3)); if (!im) continue;
-    const S = ic.R * 2 / (PT2.ice * 2) * 1.05; g.save(); g.translate(ic.x, ic.y); g.scale(h & 8 ? -1 : 1, h & 16 ? -1 : 1); g.drawImage(im, -S / 2, -S / 2, S, S); g.restore(); }
+function paintDecoLow(g, PT, w, dc, near) { // flat layers under pebbles and craters: embers (basalt lanes and ice sheets are materials of the layered ground, 07k)
+  if (dc.lanes.length) { const em = pimg('ember'); if (em) for (const e of dc.embers) { if (!near(e.x, e.y, 6)) continue; const s = 7 + (t2Hash(e.x, e.y) % 5); g.drawImage(em, 0, 0, PT2.ember, PT2.ember, e.x - s / 2, e.y - s / 2, s, s); } }
 }
-function paintDecoHigh(g, PT, w, dc, near) { // things that stand on the ground: drifts, tufts, resin, clumps
-  for (const d of dc.drifts) { if (!near(d.x, d.y, d.rx * 1.3)) continue; const im = pimg('drift-' + (t2Hash(d.x, d.y) % 3)); if (!im) continue;
-    const W = d.rx / PT2.drift[0], H = d.ry / PT2.drift[1]; g.save(); g.translate(d.x, d.y); g.rotate(d.a - 0.25); g.drawImage(im, -W / 2, -H / 2, W, H); g.restore(); }
+function paintDecoHigh(g, PT, w, dc, near) { // things that stand on the ground: tufts, resin, clumps (snow drifts are shaped by the layered ground, 07k)
   if (dc.tufts.length) { const im = pimg('tufts'); if (im) for (const t of dc.tufts) { if (!near(t.x, t.y, t.s * 2)) continue; const s = t.s * 2.6, i = t2Hash(t.x, t.y) % 8; g.drawImage(im, i * PT2.tuft, 0, PT2.tuft, PT2.tuft, t.x - s / 2, t.y - s * 0.62, s, s); } }
   for (const rs of dc.resin) { if (!near(rs.x, rs.y, rs.R * 1.6)) continue; const im = pimg('resin-' + (t2Hash(rs.x, rs.y) % 3)); if (!im) continue; const S = rs.R / PT2.resin; g.drawImage(im, rs.x - S / 2, rs.y - S / 2, S, S); }
   if (dc.clumps) { const im = pimg('clumps-' + PT.b); if (im) for (const c of dc.clumps) { if (!near(c.x, c.y, c.s * 2)) continue; const s = c.s * 3, i = t2Hash(c.x, c.y) % 8; g.drawImage(im, i * PT2.clump, 0, PT2.clump, PT2.clump, c.x - s / 2, c.y - s / 2, s, s); } }

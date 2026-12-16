@@ -85,7 +85,7 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
       if (im.retired) return;
       im.ok = true;
       queuePaintMip(name, im);
-      if (!GT.w || !/^(ground|pebbles|crater|lava|pool|ice|drift|resin|clumps|bones)-|^(scorch|basalt|ember|tufts)$/.test(name)) return;
+      if (!GT.w || !/^(gm|ground|pebbles|crater2?|lava|pool|ice|drift|resin|clumps|bones)-|^(scorch|basalt|ember|tufts)$/.test(name)) return;
       // A biome switch can finish dozens of tile textures across successive frames.
       // Rebuild once after the burst, and only if those tiles are still in use.
       const world = GT.w;
@@ -107,7 +107,7 @@ function paintBiomeOf(w) { const d = w && w.pal && w.pal.deco; return d === 'ash
 function paintPreload(b) { // ask for everything a biome needs, and the shared sprites
   // Drop previous biome sheets and derived textures, including pending mips.
   for (const [name, im] of Object.entries(PAINT.img)) {
-    const match = /^(?:ground|pebbles|rocks|nest|nestweb|clumps|mound|crater|pool)-(hive|ash|frost)\b/.exec(name);
+    const match = /^(?:gm|ground|pebbles|rocks|nest|nestweb|clumps|mound|crater2?|pool)-(hive|ash|frost)\b/.exec(name);
     if (!match || match[1] === b) continue;
     im.retired = true;
     delete PAINT.img[name];
@@ -124,8 +124,8 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
     delete PT2.shadow[name];
     delete PT2.pat[name];
   }
-  for (const n of ['ground-' + b, 'pebbles-' + b, 'rocks-' + b, 'nest-' + b, 'nestweb-' + b, 'scorch', 'nestglow', 'nestwebglow']) pimg(n);
-  for (let v = 0; v < 3; v++) { pimg('crater-' + b + '-' + v); }
+  for (const n of ['pebbles-' + b, 'rocks-' + b, 'nest-' + b, 'nestweb-' + b, 'scorch', 'nestglow', 'nestwebglow']) pimg(n);
+  for (let v = 0; v < 3; v++) { pimg('crater2-' + b + '-' + v); }
   if (b === 'ash') pimg('rocksglow-ash');
   const terrain = window.PAINT_SETS.find(set => set.name === 'terrain');
   if (terrain) for (const name of terrain.files(b)) pimg(name);
@@ -213,20 +213,13 @@ function pTint(name, rgb) {
 function paintGround(w) { // the painted ground pattern for this world, or null
   if (!paintOn()) return null;
   const b = paintBiomeOf(w); if (PAINT.biome !== b || PAINT.faction !== G.faction) { PAINT.biome = b; paintPreload(b); }
-  const im = pimg('ground-' + b); if (!im) return null;
-  const source = im.mip && GT.k <= 2 ? im.mip : im;
-  if (PAINT.groundFor !== source) {
-    const c = document.createElement('canvas').getContext('2d');
-    PAINT.groundPat = c.createPattern(source, 'repeat');
-    PAINT.groundPat.setTransform(new DOMMatrix().scale(512 / (source.naturalWidth || source.width)));
-    PAINT.groundFor = source;
-  }
-  return { b, pat: PAINT.groundPat, source };
+  return gkGround(b); // layered materials (07k-ground): { b, pat, source }
 }
 function paintPebble(g, PT, x, y, size, seed) { const im = pimg('pebbles-' + PT.b); if (!im) return; const P = PB.peb; pCell(g, im, P.cell, P.cols, seed % P.n, x, y, size); }
 function paintCrater(g, PT, x, y, r, v, sq, rot) {
-  const im = pimg('crater-' + PT.b + '-' + (v % 3)); if (!im) return false;
-  const W = r / 0.4; g.save(); g.translate(x, y); if (rot) g.rotate(rot * 0.15); drawRelief(g, 'stone', im, 0, 0, im.width, im.height, -W / 2, -W / 2 * (sq || 1), W, W * (sq || 1)); g.restore(); return true;
+  const c2 = pimg('crater2-' + PT.b + '-' + (v % 3)); // relit height-field craters (tools/bake/ground2.py): rim crest at 0.3 of the side
+  if (c2) { const W = r / 0.3, q = sq || 1; g.save(); g.translate(x, y); if (rot) g.rotate(rot * 0.15); g.drawImage(c2, -W / 2, -W / 2 * q, W, W * q); g.restore(); return true; }
+  return false;
 }
 /* ---------- rocks ---------- */
 function paintRock(rk) {

@@ -257,13 +257,13 @@ const ALIENS = {
 /* biomes, by mission: 1 hive, 2 ash, 3 frost, 4 hive ... Each has its own ground, rocks, haze, cracks, pools, light and weather. */
 const PALETTES = [
   { name: 'Hive world', ground: '#342e2b', speck: ['#5e3e2a', '#7a5238', '#523624'], rockDark: [56, 50, 46], rockLight: [150, 142, 132], rockTop: '#9c948a', rim: '#7c5a3e', bowl: ['#1e1610', '#33261c', '#6a5038'],
-    haze: '200,120,40', hazeDark: '40,26,12', crack: '112,205,37', crackCore: '211,255,125', crackDark: '#3a2410', pool: ['#b07a10', '#e8a21e', 'rgba(255,230,150,.55)', '255,190,60'],
+    haze: '200,120,40', hazeDark: '40,26,12', crack: '64,72,22', crackCore: '226,232,140', crackDark: '#3a2410', pool: ['#b07a10', '#e8a21e', 'rgba(255,230,150,.55)', '120,86,30'],
     dirt: '#45301f', creep: false, ambient: 'rgb(252,243,228)', grade: ['rgba(70,90,120,1)', 'rgba(140,110,90,1)', 'rgba(240,150,50,1)'], weather: 'spores', mote: '210,226,110', pebble: '#463428', deco: 'hive' },
   { name: 'Ash world', ground: '#242529', speck: ['#46423f', '#33302e', '#4e4a46'], rockDark: [30, 28, 28], rockLight: [108, 102, 98], rockTop: '#76716b', rim: '#66615b', bowl: ['#171615', '#252321', '#55514b'],
-    haze: '160,80,34', hazeDark: '22,20,18', crack: '255,71,9', crackCore: '255,224,160', crackDark: '#2e1608', pool: ['#4fae1e', '#86f03a', 'rgba(220,255,160,.55)', '130,255,70'],
+    haze: '160,80,34', hazeDark: '22,20,18', crack: '255,84,14', crackCore: '255,224,160', crackDark: '#2e1608', pool: ['#4fae1e', '#86f03a', 'rgba(220,255,160,.55)', '62,110,36'],
     dirt: '#332f2c', creep: true, creepRim: '#6c3a8c', vein: '80,230,215', ambient: 'rgb(238,236,242)', grade: ['rgba(40,110,160,1)', 'rgba(120,110,120,1)', 'rgba(235,120,45,1)'], weather: 'ash', mote: '205,200,195', pebble: '#2a2826', deco: 'ash' },
   { name: 'Frost world', ground: '#273c51', speck: ['#7a8894', '#606e7a', '#8694a0'], rockDark: [50, 58, 70], rockLight: [136, 148, 162], rockTop: '#a2aebb', rim: '#9aa6b2', bowl: ['#2c3640', '#46525e', '#8a98a6'],
-    haze: '170,200,230', hazeDark: '60,80,100', crack: '90,200,255', crackCore: '220,250,255', crackDark: '#1c3a4c', pool: ['#3a8ab0', '#6cc8ee', 'rgba(230,250,255,.6)', '120,210,255'],
+    haze: '170,200,230', hazeDark: '60,80,100', crack: '26,54,76', crackCore: '170,214,236', crackDark: '#1c3a4c', pool: ['#3a8ab0', '#6cc8ee', 'rgba(230,250,255,.6)', '48,84,104'],
     dirt: '#3e3832', creep: false, ambient: 'rgb(246,242,234)', grade: ['rgba(60,120,180,1)', 'rgba(130,150,170,1)', 'rgba(200,220,240,1)'], weather: 'snow', mote: '255,255,255', pebble: '#4c5864', deco: 'frost' },
 ];
 
