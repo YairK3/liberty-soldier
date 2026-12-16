@@ -326,6 +326,7 @@ function menuPad(key) {
     else if (G.state === 'menu' && $('shipTerm')) TERM.back();
     return;
   }
+  if (!/^(Arrow(Up|Down|Left|Right)|Enter)$/.test(key)) return; // bumpers, triggers, X and Y only drive the ship terminal
   const scope = modal || $('screen');
   const options = [...scope.querySelectorAll('button,select,summary,input,[tabindex="0"]')].filter(el => el.getClientRects().length && !el.disabled && getComputedStyle(el).visibility !== 'hidden');
   if (!options.length) return;
@@ -334,6 +335,11 @@ function menuPad(key) {
   const direction = /Up|Left/.test(key) ? -1 : 1;
   const first = G.state === 'pause' && !modal ? $('graphicsBtn') : !modal && $('playBtn') && !$('playBtn').disabled ? $('playBtn') : options[0];
   if (key === 'Enter') {
+    if (i < 0 && !modal && G.state === 'menu' && $('shipTerm')) { // nothing focused in the ship terminal: focus the picked item first; only a focused deploy button deploys
+      const items = TERM.navItems(), el = items.find(e => e.classList.contains('on')) || items[0] || options.find(o => o.closest('#tBody')) || first;
+      if (items.includes(el)) TERM.focusItem(el); else { el.focus(); el.scrollIntoView({block:'nearest'}); }
+      return;
+    }
     const el = i < 0 ? first : cur;
     if (el.id === 'playBtn') {
       PAD_INPUT.deploy = el;

@@ -531,24 +531,9 @@ button.big, .ship-card { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px)
 .bf-diff[data-d="1"] { color: #ffd23c; } .bf-diff[data-d="2"] { color: #ff9a3a; } .bf-diff[data-d="3"] { color: #ff5a4a; }
 @media (max-width: 760px) { .brief .war-l { position: static; } .br-objs, .brief .setup, .brief .lo-setup { grid-template-columns: 1fr; } .br-tabs button { font-size: 13px; letter-spacing: .08em; } .br-tabs em { display: none; } }
 
-/* pause: actions on the left, mission status and codes on the right */
-.panel.pause { width: min(900px, 100%); text-align: left; }
-.pz { display: grid; grid-template-columns: 250px 1fr; gap: 26px; }
-.pz-l { display: flex; flex-direction: column; gap: 10px; padding-right: 22px; border-right: 1px solid rgba(255,255,255,.08); }
-.pz-l h2 { margin: 0; font-size: 40px; letter-spacing: .2em; font-style: italic; }
-.pz-sub { font-size: 12px; letter-spacing: .15em; color: #8a96a4; margin-top: -8px; }
-.pz-l button.big { margin: 6px 0 4px; width: 100%; }
-.pz-l button.big kbd { font-size: 11px; vertical-align: 3px; background: rgba(0,0,0,.15); border-color: rgba(0,0,0,.35); color: inherit; }
+/* pause: pause.css (the accessibility rows below are shared with Systems) */
 .pz-opt { display: flex; align-items: center; justify-content: space-between; font-size: 16px; color: #c8d0da; }
-.pz-l button.big.alt { margin-top: auto; }
 button.big.alt.armed { background: #8a2a20; color: #fff; }
-.pz-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
-.pz-st { padding: 6px 10px; background: rgba(255,255,255,.04); border-left: 2px solid var(--sc, #5a6472); }
-.pz-st small { display: block; font-size: 11px; letter-spacing: .15em; text-transform: uppercase; color: #8a96a4; }
-.pz-st b { font-size: 22px; color: #e8ecf1; font-variant-numeric: tabular-nums; }
-.pz-st.b { --sc: #4fc3ff; } .pz-st.o { --sc: #ff9a3a; } .pz-st.y { --sc: #ffd23c; } .pz-st.g { --sc: #7dff8a; } .pz-st.bad { --sc: #ff5a4a; } .pz-st.bad b { color: #ff6b5a; }
-.pause .codes { margin-bottom: 10px; }
-@media (max-width: 760px) { .pz { grid-template-columns: 1fr; } .pz-l { border-right: 0; padding-right: 0; } }
 
 /* results: stats on the left, medal and rewards on the right */
 .panel.result { width: min(820px, 100%); }
