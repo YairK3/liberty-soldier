@@ -158,7 +158,9 @@ function gkPebble(w, x, y) { // loose stones gather on the scree and thin out el
   if (gkWeight(w, 3, x, y) > 0.4 || gkWeight(w, 4, x, y) > 0.4) return false;
   return gkWeight(w, GK_SCREE[GK.b] || 1, x, y) > 0.5 ? h < 85 : h < 22;
 }
-function gkScratch(px) { let c = GK.sc; if (!c) c = GK.sc = document.createElement('canvas'); if (c.width !== px) { c.width = px; c.height = px; } return c; }
+function gkScratch(px) { let c = GK.sc; if (!c) { c = GK.sc = document.createElement('canvas'); c.getContext('2d', { willReadFrequently: true }); } if (c.width !== px) { c.width = px; c.height = px; } return c; }
+const GK_LUT32 = new Uint8ClampedArray(256), GK_LUT16 = new Uint8ClampedArray(256);
+for (let i = 0; i < 256; i++) { GK_LUT32[i] = Math.pow(i / 255, 32) * 255; GK_LUT16[i] = Math.pow(i / 255, 16) * 255; }
 /* composite one ground tile into g (already in world units: g's transform is k, 0, 0, k, -x0 k, -y0 k). size = tile side in world units */
 function gkTile(g, w, PT, x0, y0, size, k) {
   const K = gkWorld(w), C = K.C, M = K.M, px = g.canvas.width;
@@ -175,12 +177,12 @@ function gkTile(g, w, PT, x0, y0, size, k) {
     for (let j = Math.max(sy, cj0 + 1); j < Math.min(ey, cj0 + cn - 1); j++) for (let i = Math.max(sx, ci0 + 1), q = j * K.nx + i; i < Math.min(ex, ci0 + cn - 1); i++, q++) { const v = A[q]; if (v < lo) lo = v; if (v > hi) hi = v; }
     if (hi < 0.4) continue;                                                      // nothing of this material here
     if (lo >= 1) { g.fillStyle = lay.pat; g.fillRect(x0, y0, size, size); continue; } // all of it
-    if (!sc) { sc = gkScratch(px); s = sc.getContext('2d'); s.imageSmoothingEnabled = true; s.imageSmoothingQuality = 'high'; }
+    if (!sc) { sc = gkScratch(px); s = sc.getContext('2d', { willReadFrequently: true }); s.imageSmoothingEnabled = true; s.imageSmoothingQuality = 'low'; }
     s.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); s.globalAlpha = 1;
     s.globalCompositeOperation = 'copy'; s.drawImage(K.wt[li], sx, sy, sw, sh, dx, dy, dw, dh);          // alpha = weight
     s.globalCompositeOperation = 'lighter'; s.fillStyle = lay.mask; s.fillRect(x0, y0, size, size);      // + blend height
-    s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'destination-in';
-    for (let q = PT.b === 'frost' && li === 0 ? 4 : 5; q > 0; q--) s.drawImage(sc, 0, 0);                                                    // squared five times (^32): a crisp edge that follows the material's own relief
+    s.setTransform(1, 0, 0, 1, 0, 0);                                                                     // alpha ^ 32 through a table: a crisp edge that follows the material's own relief
+    { const id = s.getImageData(0, 0, px, px), d = id.data, lut = PT.b === 'frost' && li === 0 ? GK_LUT16 : GK_LUT32; for (let q = 3, n = d.length; q < n; q += 4) d[q] = lut[d[q]]; s.putImageData(id, 0, 0); }
     s.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); s.globalCompositeOperation = 'source-in'; s.fillStyle = lay.pat; s.fillRect(x0, y0, size, size);
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sc, 0, 0); g.restore();
   }

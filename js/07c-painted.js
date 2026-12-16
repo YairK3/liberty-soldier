@@ -219,8 +219,7 @@ function paintPebble(g, PT, x, y, size, seed) { const im = pimg('pebbles-' + PT.
 function paintCrater(g, PT, x, y, r, v, sq, rot) {
   const c2 = pimg('crater2-' + PT.b + '-' + (v % 3)); // relit height-field craters (tools/bake/ground2.py): rim crest at 0.3 of the side
   if (c2) { const W = r / 0.3, q = sq || 1; g.save(); g.translate(x, y); if (rot) g.rotate(rot * 0.15); g.drawImage(c2, -W / 2, -W / 2 * q, W, W * q); g.restore(); return true; }
-  const im = pimg('crater-' + PT.b + '-' + (v % 3)); if (!im) return false;
-  const W = r / 0.4; g.save(); g.translate(x, y); if (rot) g.rotate(rot * 0.15); drawRelief(g, 'stone', im, 0, 0, im.width, im.height, -W / 2, -W / 2 * (sq || 1), W, W * (sq || 1)); g.restore(); return true;
+  return false;
 }
 /* ---------- rocks ---------- */
 function paintRock(rk) {

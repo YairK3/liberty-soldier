@@ -660,7 +660,7 @@ function drawGround(w, vis, L, T, R, B) {
   const top = Math.floor((T - 1) / S), bottom = Math.floor((B + 1) / S);
   // On constrained devices keep cold camera moves within the same one-tile
   // budget as a density refresh. The initial view is built under the intro.
-  let budget = GT.map.size === 0 ? Infinity : AQ.simpleLegs || QUALITY < 1 ? 1 : k > 2.5 ? 2 : 3;
+  let budget = GT.map.size === 0 ? Infinity : AQ.simpleLegs || QUALITY < 1 ? 1 : k > 2.5 || GK.w === w ? 2 : 3; // layered tiles (07k) cost more to bake
   const initialBudget = budget;
   GT.frame++;
   for (let ty = top; ty <= bottom; ty++) for (let tx = left; tx <= right; tx++) {

@@ -39,9 +39,8 @@ def pnoise(n, cells, seed, octaves=4, gain=0.5):
     for o in range(octaves):
         r = np.random.default_rng(seed * 1013 + o * 7919 + c)
         g = r.random((c, c), dtype=np.float32)
-        g = np.pad(g, ((1, 2), (1, 2)), mode='wrap')
-        z = ndi.zoom(g, n / c, order=3, mode='nearest', grid_mode=False)
-        k = n / c; a = int(round(k)); z = z[a:a + n, a:a + n] if z.shape[0] >= a + n else np.resize(z, (n, n))
+        z = ndi.zoom(g, n / c, order=3, mode='grid-wrap', grid_mode=True)   # exactly periodic
+        if z.shape[0] != n: z = np.resize(z, (n, n))
         out += z * amp; tot += amp; amp *= gain; c *= 2
         if c > n: break
     out /= tot
@@ -171,11 +170,11 @@ MATS = {
          pud=(0.17, 0.18, 0.19)),                                                                                                  # 4: wet ash mud with puddles
   ],
   'frost': [
-    dict(src='aerial_beach_01',   reps=1.0, col=(0.86, 0.885, 0.92), keep=0.3, depth=12, nstr=1.6, contrast=0.5, amb=0.56),         # wind-packed snow (sastrugi)
+    dict(src='aerial_beach_01',   reps=1.0, col=(0.875, 0.885, 0.9), keep=0.3, depth=12, nstr=1.6, contrast=0.5, amb=0.56),         # wind-packed snow (sastrugi)
     dict(src='snow_02',           reps=1.0, col=(0.6, 0.7, 0.78),  keep=0.3, depth=3,  nstr=0.5, contrast=0.5, proc='ice', spec=0.3),         # exposed ice
-    dict(src='snow_03',           reps=2.0, col=(0.66, 0.675, 0.69), keep=0.6, depth=9,  nstr=1.3, contrast=0.8),                     # frozen gravel under thin snow
-    dict(src='rock_ground',       reps=2.0, col=(0.47, 0.48, 0.5), keep=0.3, depth=10, nstr=1.3, contrast=0.85),                   # dark rock showing through
-    dict(src='snow_03', n=1024, reps=1.0, col=(0.93, 0.95, 0.98), keep=0.2, depth=16, nstr=0.4, contrast=0.3, proc='powder', amb=0.6), # 4: deep powder snow
+    dict(src='rock_ground_02',    reps=2.0, col=(0.64, 0.65, 0.67), keep=0.3, depth=8,  nstr=1.2, contrast=0.7, snowcap=0.5),                     # frozen gravel under thin snow
+    dict(src='rock_ground',       reps=2.0, col=(0.47, 0.48, 0.5), keep=0.3, depth=10, nstr=1.3, contrast=0.85, snowcap=0.3),                   # dark rock showing through
+    dict(src='snow_03', n=1024, reps=1.0, col=(0.86, 0.872, 0.89), keep=0.2, depth=30, nstr=0.4, contrast=0.3, proc='powder', amb=0.5), # 4: deep powder snow
   ],
 }
 SEED = {'hive': 101, 'ash': 202, 'frost': 303}
@@ -194,6 +193,10 @@ def _bake_material(bio, i, m):
     ao = s['ao']; rough = s['rough']; emis = None; bh_src = h
     if m.get('proc'): alb, h, nor, ao, rough = globals()['proc_' + m['proc']](bio, i, alb, h, nor)
     if m.get('proc'): bh_src = h
+    if m.get('snowcap'):                                # wind-blown snow caught in the hollows between the stones
+        hs = blur(h, 1.5); lvl = np.percentile(hs, m['snowcap'] * 100); sn = (smooth(lvl + 0.04, lvl - 0.03, hs) * (0.6 + 0.4 * pnoise(N, 9, seed + 21, 3)))[..., None]
+        alb = alb * (1 - sn) + srgb2lin(np.array([0.87, 0.895, 0.925], np.float32)) * sn
+        h = np.maximum(h, lvl - 0.02 + 0.3 * (h - lvl)); rough = np.clip(rough + 0.3 * sn[..., 0], 0, 1)
     if m.get('wet'):                                    # standing water in the low ground: flat, dark, mirrors the sky
         hs = blur(h, 2.5); lvl = np.percentile(hs, m['wet'] * 100); pud = smooth(lvl + 0.015, lvl - 0.02, hs)[..., None]
         sky = srgb2lin(np.array(m['pud'], np.float32)) * (0.8 + 0.5 * pnoise(N, 4, seed + 7, 3))[..., None]
@@ -209,7 +212,7 @@ def _bake_material(bio, i, m):
     if i:                                               # blend height: detail from the material, clumps from two noise octaves
         bh = 0.5 * norm01(blur(bh_src, 1.5)) + 0.3 * pnoise(N, 6, SEED[bio] + 40 + i, 4) + 0.2 * pnoise(N, 24, SEED[bio] + 50 + i, 3)
         bh = norm01(bh, 0.5, 99.5); g = np.dstack([bh] * 3)
-        a = (np.clip(g, 0, 1) * 255 + 0.5).astype(np.uint8); im = Image.fromarray(a).resize((N // 2, N // 2), Image.LANCZOS)
+        a = (np.clip(g, 0, 1) * 255 + 0.5).astype(np.uint8); im = Image.fromarray(np.pad(a, ((16, 16), (16, 16), (0, 0)), mode='wrap')).resize((N // 2 + 16, N // 2 + 16), Image.LANCZOS).crop((8, 8, N // 2 + 8, N // 2 + 8))   # resized with wrap-around, so the mask tiles
         p = os.path.join(OUT, f'gm-{bio}-{i}m.webp'); im.save(p, 'WEBP', quality=88, method=6); print('wrote', os.path.basename(p), os.path.getsize(p) // 1024, 'KB', flush=True)
 
 def voronoi_edge(n, cells, seed, warp=0.5):
@@ -271,8 +274,8 @@ def proc_powder(bio, i, alb, h, nor):
     """deep, soft powder snow: rounded pillows with a fine wind crust"""
     seed = SEED[bio] * 10 + i; n = N
     big = 0.7 * pnoise(n, 4, seed + 3, 3) + 0.3 * pnoise(n, 11, seed + 4, 2)
-    hh = norm01(big + 0.06 * h + 0.03 * pnoise(n, 90, seed + 5, 2))
-    a = alb * (0.97 + 0.06 * pnoise(n, 40, seed + 6, 2))[..., None]
+    hh = norm01(big + 0.02 * h + 0.025 * pnoise(n, 90, seed + 5, 2))
+    a = alb.reshape(-1, 3).mean(0) * (0.975 + 0.05 * pnoise(n, 40, seed + 6, 2))[..., None]   # clean snow: no stones showing
     return np.clip(a, 0, 1).astype(np.float32), hh, height_normal(hh * 16 * n / 1024, 1.0), np.ones((n, n), np.float32), np.full((n, n), 0.7, np.float32)
 
 def bake_mats(biomes, only):
