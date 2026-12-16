@@ -768,16 +768,19 @@
   const bgMix = (a, b, k) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), A = p(a), B = p(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',') + ')'; };
   /* one mesa layer, textured (strata, erosion streaks, sun-side glow, fog at its foot) in its own canvas, then a rim of light on its top */
   function bgLayer(G, w, k, pts, col, P, sx, rimA, fogA, r) {
-    const c = off(w * k, BH * k), g = c.getContext('2d'); g.scale(k, k);
+    let top = GY; for (const p of pts) top = Math.min(top, p[1]);
+    // the layer only covers rows top .. GY + 3, so its canvas spans just those device rows (from a row that is a multiple of 8, so the
+    // gradients' dither pattern lines up and it rasterizes as before)
+    const Y0 = Math.max(0, (Math.floor(top * k) - 2) & ~7), Y1 = Math.min(Math.round(BH * k), Math.ceil((GY + 3) * k) + 2);
+    const c = off(w * k, Y1 - Y0), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, -Y0);
     const path = () => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); };
     path(); g.fillStyle = col; g.fill();
-    let top = GY; for (const p of pts) top = Math.min(top, p[1]);
     g.globalCompositeOperation = 'source-atop';
     for (let y = top; y < GY + 2; y += 2 + r() * 4) { const x = r() * w * 0.6 - w * 0.2, l = w * (0.3 + r() * 0.9); g.fillStyle = r() < 0.6 ? `rgba(0,0,0,${0.06 + r() * 0.08})` : `rgba(${P.rim},${0.02 + r() * 0.03})`; g.fillRect(x, y, l, 0.4 + r() * 0.9); }
     const vg = g.createLinearGradient(0, top, 0, GY); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.22)'); g.fillStyle = vg; g.fillRect(0, top, w, GY - top);
     const sg = g.createRadialGradient(sx, GY - 10, 0, sx, GY - 10, w * 0.5); sg.addColorStop(0, ca(P.sun, rimA * 0.35)); sg.addColorStop(1, ca(P.sun, 0)); g.fillStyle = sg; g.fillRect(0, 0, w, BH);
     const fg = g.createLinearGradient(0, top + (GY - top) * 0.25, 0, GY + 2); fg.addColorStop(0, ca(P.haze, 0)); fg.addColorStop(1, ca(P.haze, fogA)); g.fillStyle = fg; g.fillRect(0, top, w, GY + 2 - top);
-    G.drawImage(c, 0, 0, w, BH);
+    G.save(); G.setTransform(1, 0, 0, 1, 0, 0); G.drawImage(c, 0, Y0); G.restore();
     G.save(); G.globalCompositeOperation = 'lighter'; G.lineJoin = 'round';
     const rg = G.createLinearGradient(sx - w * 0.5, 0, sx + w * 0.5, 0); rg.addColorStop(0, `rgba(${P.rim},${rimA * 0.12})`); rg.addColorStop(0.5, `rgba(${P.rim},${rimA * 0.7})`); rg.addColorStop(1, `rgba(${P.rim},${rimA * 0.12})`);
     G.strokeStyle = rg; G.lineWidth = 0.7; G.beginPath();
@@ -855,6 +858,16 @@
     g.restore();
     g.fillStyle = ca(P.haze, 0.25); g.fillRect(0, GY, w, 0.8);
   }
+  /* backdrops and overlays are kept in small module-level LRUs (the Ship screen calls set() on every hover): a backdrop depends only on
+     the palette, the id (its seed) and the pixel size, an overlay only on the pixel size and dpr */
+  const BG_LRU = new Map(), OV_LRU = new Map();
+  function lruGet(m, key, n, make) {
+    let c = m.get(key); if (c) { m.delete(key); m.set(key, c); return c; }
+    c = make(); m.set(key, c); for (const k of m.keys()) { if (m.size <= n) break; m.delete(k); }
+    return c;
+  }
+  const backdrop = h => lruGet(BG_LRU, h.sc.pal + '|' + (h.spec.id || '') + '|' + h.cv.width + 'x' + h.cv.height, 6, () => buildBg(h));
+  const overlay = h => lruGet(OV_LRU, h.cv.width + 'x' + h.cv.height + '|' + Math.max(1, Math.round(h.dpr)), 3, () => buildOv(h));
   function buildBg(h) {
     const P = PAL[h.sc.pal] || PAL.cold, w = h.w, k = h.k, c = off(w * k, BH * k), g = c.getContext('2d'), r = rng(hash(h.sc.pal + ':' + (h.spec.id || '')));
     g.scale(k, k);
@@ -955,7 +968,49 @@
     if (performance.now() - psLast < 4000) { psT = setTimeout(psIdle, 4000); return; }
     psT = 0; for (const [e, c] of PS) c.delete(e.__k); PS.clear(); psBytes = 0;
   }
+  /* the cached size W x H of img (made on a miss) */
+  function psGet(img, W, H) {
+    let c = img.__ps; if (!c) c = img.__ps = new Map();
+    const key = W * 65536 + H; let e = c.get(key);
+    if (e) { PS.delete(e); PS.set(e, c); return e; }
+    if (!psT) psT = setTimeout(psIdle, 4000);
+    e = off(W, H); e.getContext('2d').drawImage(img, 0, 0, W, H); e.__k = key; c.set(key, e); PS.set(e, c); psBytes += W * H * 4;
+    for (const [o, oc] of PS) { if (psBytes <= PS_CAP || o === e) break; PS.delete(o); oc.delete(o.__k); psBytes -= o.width * o.height * 4; }
+    return e;
+  }
+  /* ---------- soft runs: a run of big, overlapping soft sprites (a smoke wall, a gas cloud) between softBegin(g) and softEnd() is
+     drawn at half resolution into one buffer and composited once. The sprites are blurry upscales of small bakes already, so the
+     half-size buffer loses nothing visible, and the run costs about a quarter. Only psDraw sprites in source-over may sit in a run. ---------- */
+  let SOFT = null;
+  function softBegin(g) {
+    const h = CUR_H; if (!h || !(g instanceof CanvasRenderingContext2D) || g.canvas !== h.cv) return;
+    const W = Math.ceil(h.cv.width / 2), H = Math.ceil(h.cv.height / 2);
+    let c = h.softC; if (!c || c.width !== W || c.height !== H) { c = h.softC = off(W, H); c.__g = c.getContext('2d'); }
+    SOFT = { g, c, cg: c.__g, x0: W, y0: H, x1: 0, y1: 0 };
+  }
+  function softEnd() {
+    const S = SOFT; if (!S) return; SOFT = null;
+    const x0 = Math.max(0, S.x0), y0 = Math.max(0, S.y0), x1 = Math.min(S.c.width, S.x1), y1 = Math.min(S.c.height, S.y1);
+    if (x1 <= x0 || y1 <= y0) return;
+    const g = S.g, m = g.getTransform(), ga = g.globalAlpha, op = g.globalCompositeOperation;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.drawImage(S.c, x0, y0, x1 - x0, y1 - y0, x0 * 2, y0 * 2, (x1 - x0) * 2, (y1 - y0) * 2);
+    S.cg.globalAlpha = 1; S.cg.clearRect(x0, y0, x1 - x0, y1 - y0);
+    g.setTransform(m); g.globalAlpha = ga; g.globalCompositeOperation = op;
+  }
+  function softPut(S, img, x, y, w, hh, m) {
+    const Wd = w * m.a / 2, Hd = hh * m.d / 2, cx = ((x + w / 2) * m.a + m.e) / 2, cy = ((y + hh / 2) * m.d + m.f) / 2, cg = S.cg;
+    let X, Y, W, H; cg.globalAlpha = S.g.globalAlpha;
+    if (Wd * Hd < PS_MIN || Wd * Hd > PS_MAX) { X = cx - Wd / 2; Y = cy - Hd / 2; W = Wd; H = Hd; cg.drawImage(img, X, Y, W, H); }
+    else { const st = Wd * Hd > PS_BIG ? PS_STEP2 : PS_STEP; W = psQ(Wd, st); H = psQ(Hd, st); X = Math.round(cx - W / 2); Y = Math.round(cy - H / 2); cg.drawImage(psGet(img, W, H), X, Y); }
+    if (X < S.x0) S.x0 = Math.floor(X); if (Y < S.y0) S.y0 = Math.floor(Y); if (X + W > S.x1) S.x1 = Math.ceil(X + W); if (Y + H > S.y1) S.y1 = Math.ceil(Y + H);
+  }
   function psDraw(g, img, x, y, w, hh) {
+    if (SOFT && SOFT.g === g) {
+      const m = g.getTransform();
+      if (!m.b && !m.c && m.a > 0 && m.d > 0 && g.globalCompositeOperation === 'source-over') { softPut(SOFT, img, x, y, w, hh, m); return; }
+      softEnd();
+    }
     const k = CUR_H ? CUR_H.k : 0;
     if (w * hh * k * k < PS_MIN || !(g instanceof CanvasRenderingContext2D)) { g.drawImage(img, x, y, w, hh); return; }
     const m = g.getTransform();
@@ -966,14 +1021,7 @@
       const fs = g.fillStyle; g.translate(x + w / 2, y + hh / 2); g.scale(w / 2, hh / 2); g.fillStyle = gr; g.fillRect(-1, -1, 2, 2); g.setTransform(m); g.fillStyle = fs; return;
     }
     if (W * H > PS_MAX) { g.drawImage(img, x, y, w, hh); return; }
-    let c = img.__ps; if (!c) c = img.__ps = new Map();
-    const key = W * 65536 + H; let e = c.get(key);
-    if (e) { PS.delete(e); PS.set(e, c); }
-    else {
-      if (!psT) psT = setTimeout(psIdle, 4000);
-      e = off(W, H); e.getContext('2d').drawImage(img, 0, 0, W, H); e.__k = key; c.set(key, e); PS.set(e, c); psBytes += W * H * 4;
-      for (const [o, oc] of PS) { if (psBytes <= PS_CAP || o === e) break; PS.delete(o); oc.delete(o.__k); psBytes -= o.width * o.height * 4; }
-    }
+    const e = psGet(img, W, H);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(e, Math.round((x + w / 2) * m.a + m.e - W / 2), Math.round((y + hh / 2) * m.d + m.f - H / 2));
     g.setTransform(m);
@@ -2096,6 +2144,7 @@
     const B = orbBugs(7, 201, w * 0.42, w * 1.05, 0.02, 0.3, 14);
     for (const b of B) { const s = jetS(b.z), x = b.x0 - b.sp * T; jetBug(g, x, jetY(b.z), s, -1, T * 9 + b.i, { a: vis, col: jetCol(h, b.z), rim: jetRim(h, 0.55), t: T }); }
     for (const sh of S) { const a = T - sh.t; if (a > 0 && a < 0.7) jetBoom(g, sh.x, yw, a, 12, sh.x | 0, { life: 0.7, smoke: 0, lobes: 2, fd: 0.25, sparks: 6, chunks: 3, ring: 1, plume: 0.8 }); }
+    softBegin(g);
     for (let layer = 0; layer < 2; layer++) for (const [si, sh] of S.entries()) { // the wall: puffs stacked up and spreading sideways
       const a = T - sh.t; if (a <= 0) continue;
       const grow = 1 - Math.exp(-a * 1.3), Hh = 120 * grow, n = 11;
@@ -2104,6 +2153,7 @@
         jetPut(g, jetSpr((layer ? 'sV' : 'sG') + (i % 3)), x, y, sz * 2.4, sz * 2, (layer ? 0.7 : 0.95) * cl(a / 0.35) * fade); }
       if (!layer) jetPut(g, jetSpr('sG' + (si % 3)), sh.x, yw - 8, 230 * (0.4 + 0.6 * grow), 50, 0.9 * cl(a / 0.35) * fade);
     }
+    softEnd();
     g.globalCompositeOperation = 'lighter'; // red eyes still glinting through the smoke
     for (const b of B) { const x = b.x0 - b.sp * T, s = jetS(b.z); jetPut(g, jetGlow('255,110,60'), x - 13 * s, jetY(b.z) - 11.5 * s, 7 * s, 7 * s, 0.5 * fade * (0.5 + 0.5 * Math.sin(T * 3 + b.i))); }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -2266,7 +2316,7 @@
      rot/sq bake a turn and a squash into the frame (for corpses at rest) */
   function defBugSpr(h, s, col, eye, big, dir, ph, tint, rot, sq) {
     const f = Math.round(defMod(ph, TAU) / TAU * DEF_BF) % DEF_BF, key = 'bug' + (big ? 1 : 0) + dir + '|' + s.toFixed(3) + '|' + f + '|' + col + '|' + eye + '|' + (rot || 0).toFixed(2) + '|' + (sq || 1).toFixed(2);
-    const R = 38 * s, b = [-R, -R, R, rot ? R : 6 * s];
+    const R = 38 * s, b = rot ? [-R, -R, R, R] : (big ? [-33.5, -33.5, 34, 3] : dir < 0 ? [-28, -24, 31, 2.5] : [-30.5, -24, 29, 2.5]).map(v => v * s); // tight about the bug: blits cost per pixel
     if (tint) return defSpr(h, key + '|' + tint, b[0], b[1], b[2], b[3], cg => { const e = defBugSpr(h, s, col, eye, big, dir, ph, null, rot, sq); cg.drawImage(e.c, e.x0, e.y0, e.w, e.hh); cg.globalCompositeOperation = 'source-in'; cg.fillStyle = tint; cg.fillRect(e.x0, e.y0, e.w, e.hh); });
     return defSpr(h, key, b[0], b[1], b[2], b[3], cg => {
       if (rot || sq) { const by0 = 9.5 * s * (big ? 1.25 : 1); cg.translate(0, -by0); cg.rotate(rot || 0); cg.scale(1, sq || 1); cg.translate(0, by0); }
@@ -4452,14 +4502,14 @@
   function frame(h, now) {
     const cv = h.cv, dpr = Math.min(2, window.devicePixelRatio || 1), cw = cv.clientWidth || cv.width / dpr || 300, chh = cv.clientHeight || cv.height / dpr || 150;
     const W = Math.max(2, Math.round(cw * dpr)), H = Math.max(2, Math.round(chh * dpr));
-    if (cv.width !== W || cv.height !== H || !h.bg) { cv.width = W; cv.height = H; h.dpr = dpr; h.k = H / BH; h.w = W / h.k; h.bg = buildBg(h); h.ov = buildOv(h); }
+    if (cv.width !== W || cv.height !== H || !h.bg) { cv.width = W; cv.height = H; h.dpr = dpr; h.k = H / BH; h.w = W / h.k; h.bg = backdrop(h); h.ov = overlay(h); }
     const g = cv.getContext('2d'), t = h.fixed != null ? h.fixed : (now - h.t0) / 1000, u = (t % h.sc.P) / h.sc.P;
     ctxReset(g); // the canvas may be shared with other drawing (the Ship screen's schematic), so start from a clean state
     g.drawImage(h.bg, 0, 0);
     g.setTransform(h.k, 0, 0, h.k, 0, 0);
     CUR_H = h; psLast = performance.now();
     try { (SC[h.sc.key] || SC.loading)(g, h, t, u); } catch (e) { if (window.__auDebug) console.warn(e); }
-    CUR_H = null;
+    softEnd(); CUR_H = null;
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     embers(g, h, t);
     g.setTransform(1, 0, 0, 1, 0, 0);
