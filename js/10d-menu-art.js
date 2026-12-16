@@ -2126,7 +2126,7 @@
   function defDying(g, h, x, y, s, a, o) {
     o = o || {}; const big = !!o.big, life = o.life || 1.6, fade = cl((life - a) / 0.5); if (a < 0 || fade <= 0) return;
     const fly = o.fly || 0.34, k = cl(a / fly), kx = o.kx != null ? o.kx : 14 * s, up = o.up != null ? o.up : 5 * s;
-    const px = x + kx * (1 - (1 - k) * (1 - k)), lift = up * 4 * k * (1 - k), sp = o.spin || 0, rot = sp * Math.PI * sm(k) + (o.tilt != null ? o.tilt : sp ? 0 : -0.3) * sm(k);
+    const px = x + kx * (1 - (1 - k) * (1 - k)), lift = up * 4 * k * (1 - k), sp = o.spin || 0, rot = sp * Math.PI * sm(o.spinT ? cl(a / o.spinT) : k) + (o.tilt != null ? o.tilt : sp ? 0 : -0.3) * sm(k);
     g.save(); g.globalAlpha *= fade;
     const st = sm((a - fly * 0.7) / 0.7); if (st > 0) { g.fillStyle = 'rgba(44,52,14,.7)'; g.beginPath(); g.ellipse(px - 3 * s, y + 1, 15 * s * st * (big ? 1.5 : 1), 2.4 * s * st, 0, 0, TAU); g.fill(); }
     defShadow(g, px, y + 1, 20 * s * (big ? 1.4 : 1), 0.45 * (1 - cl(lift / (24 * s))));
@@ -2166,6 +2166,13 @@
     if (big && a > th) smokePuff(g, x + 2, y - 6 - (a - th) * 10, 5 + (a - th) * 5, 0.22 * cl(1 - (a - th) / 1.6), '150,150,146');
   }
   /* smoke left along a flight path(τ) (τ = 0 .. dur), a s after launch: dense puffs, each as old as it is since the shot passed */
+  function defTrailLine(g, path, a, dur, life, w0, w1, col, al) { // the continuous core of a smoke trail: short stroked segments, wider and fainter with age
+    g.save(); g.lineCap = 'butt'; const n = 12;
+    for (let i = 0; i < n; i++) { const t0 = dur * i / n; if (t0 >= a) break; const t1 = Math.min(a, dur * (i + 1) / n), ag = a - (t0 + t1) / 2; if (ag > life) continue;
+      const k = ag / life, p0 = path(t0), pm = path((t0 + t1) / 2), p1 = path(t1); g.strokeStyle = `rgba(${col},${al * (1 - k)})`; g.lineWidth = w0 + (w1 - w0) * Math.sqrt(k);
+      g.beginPath(); g.moveTo(p0[0], p0[1] - ag * 4); g.lineTo(pm[0], pm[1] - ag * 4); g.lineTo(p1[0], p1[1] - ag * 4); g.stroke(); }
+    g.restore();
+  }
   function defTrail(g, path, a, dur, n, life, r0, r1, col, al, dx, dy) {
     for (let i = n; i >= 0; i--) {
       const ti = dur * i / n; if (ti > a) continue; const ag = a - ti; if (ag > life) continue;
@@ -2551,9 +2558,9 @@
   }
 
   /* ---- mortar: an automated mortar lobs shells in high arcs that burst among a pack further out ---- */
-  const DEF_MOR = [{ t: 0.1, f: 0.56, y: 205 }, { t: 1.35, f: 0.86, y: 199 }, { t: 2.6, f: 0.36, y: 212 }, { t: 3.85, f: 0.72, y: 202 }];
+  const DEF_MOR = [{ t: 0.1, f: 0.6, y: 205 }, { t: 1.75, f: 0.86, y: 199 }, { t: 3.4, f: 0.4, y: 211 }];
   const DEF_MOR_BUGS = [{ k: 0, dx: -12, dy: -5, v: 70 }, { k: 0, dx: 16, dy: 4, v: 78 }, { k: 1, dx: -16, dy: 2, v: 74 }, { k: 1, dx: 12, dy: -4, v: 66 },
-    { k: 2, dx: -14, dy: 3, v: 80 }, { k: 2, dx: 18, dy: -4, v: 72 }, { k: 3, dx: -10, dy: 5, v: 76 }, { k: 3, dx: 15, dy: -3, v: 70 }];
+    { k: 2, dx: -14, dy: 3, v: 80 }, { k: 2, dx: 18, dy: -4, v: 72 }];
   function defMortarTraj(M, I, F) { // a ballistic arc from M to I in F s that peaks near the top of the frame
     const Ay = 22, H1 = Math.max(4, M[1] - Ay), H2 = Math.max(4, I[1] - Ay), G = ((Math.sqrt(2 * H1) + Math.sqrt(2 * H2)) / F) ** 2, vy = -Math.sqrt(2 * G * H1);
     return tau => [M[0] + (I[0] - M[0]) * tau / F, M[1] + vy * tau + G * tau * tau / 2, Math.atan2(vy + G * tau, (I[0] - M[0]) / F)];
@@ -2571,7 +2578,7 @@
     DEF_X0 = tx + 70 * S;
     const shots = defMortarShots(h, T, tx, gy, S, F);
     let kl = 0, al = 1e9; shots.forEach((o, k) => { if (o.a < al) { al = o.a; kl = k; } });
-    const el = defLerp(shots[kl].e, shots[(kl + 1) % 4].e, sm((al - 0.55) / 0.5)), rec = al < 0.6 ? Math.exp(-al * 9) * cl(al / 0.02) : 0;
+    const el = defLerp(shots[kl].e, shots[(kl + 1) % shots.length].e, sm((al - 0.55) / 0.5)), rec = al < 0.6 ? Math.exp(-al * 9) * cl(al / 0.02) : 0;
     for (const o of shots) { // craters, and the target ring the mortar lays before each shell lands
       const ls = defLane(o.I[1]);
       if (o.ai < 3) { g.fillStyle = `rgba(10,8,6,${0.55 * cl(1 - o.ai / 3)})`; g.beginPath(); g.ellipse(o.I[0], o.I[1] + 1, 26 * ls * cl(o.ai / 0.15), 4.2 * ls, 0, 0, TAU); g.fill(); }
@@ -2585,7 +2592,7 @@
     const bugs = DEF_MOR_BUGS.map((b, i) => ({ b, i, y: shots[b.k].I[1] + b.dy })).sort((p, q) => p.y - q.y);
     for (const { b, i, y } of bugs) { // the pack walks into the bursts and is thrown
       const o = shots[b.k], s = defLane(y), dx = o.I[0] + b.dx * s, d = o.s.t + F, bf = defBefore(T, d, P), af = defAfter(T, d, P), pre = (w + 46 * s - dx) / b.v;
-      if (af < 2.1) defDying(g, h, dx + b.dx * s * 1.2, y, s, af, { kx: Math.sign(b.dx) * (26 + (i % 3) * 8) * s, up: (30 + (i % 3) * 12) * s, spin: 1, fly: 0.75, life: 2.1, seed: 80 + i });
+      if (af < 2.1) defDying(g, h, dx + b.dx * s * 1.2, y, s, af, { kx: Math.sign(b.dx) * (26 + (i % 3) * 8) * s, up: (30 + (i % 3) * 12) * s, spin: 1, spinT: 0.3, fly: 0.75, life: 2.1, seed: 80 + i });
       if (bf < 0 && bf > -pre) { const x = dx - bf * b.v; defBug(g, h, x, y, s, x * 0.17 / s); }
     }
     defMortarGun(g, tx, gy, S, el, { h, rgb, rim, rec, drum: (kl + sm(al / 0.45)) * TAU / 8, blink: 0.5 + 0.5 * Math.sin(t * 5), dip: rec * 1.5, heat: al < 1.2 ? 0.8 * (1 - al / 1.2) : 0 });
@@ -2597,7 +2604,7 @@
         for (let i = 0; i < 4; i++) { const ag = a - i * 0.04; if (ag < 0) continue; const dd = (10 + ag * 30) * (1 + i * 0.35); smokePuff(lg, o.M[0] + Math.cos(e) * dd + ag * 18, o.M[1] + Math.sin(e) * dd - ag * 8, 8 + ag * 20 + i * 2, 0.42 * cl(1 - ag / 1.6), '168,158,146'); }
         if (a < 1) for (let i = 0; i < 7; i++) { const sx = (i - 3) / 3; lg.save(); lg.translate(tx + sx * (40 + a * 70) * S * 0.6, gy - 2); lg.scale(1.5, 0.55); smokePuff(lg, 0, 0, 9 + a * 16, 0.32 * (1 - a), '128,110,94'); lg.restore(); }
       }
-      if (a < F + 1.4) defTrail(lg, o.tr, Math.min(a, F), F, 48, 1.3, 5, 11, '178,170,160', 0.28, 7, -4);
+      if (a < F + 1.4) { defTrailLine(lg, o.tr, Math.min(a, F) + Math.max(0, a - F), F, 1.3, 2.4, 9, '186,178,166', 0.3); defTrail(lg, o.tr, Math.min(a, F), F, 20, 1.3, 5, 12, '178,170,160', 0.22, 7, -4); }
     }
     for (const o of shots) {
       const a = o.a;
@@ -2886,7 +2893,7 @@
           const hgt = 22 * s * Math.sin(Math.min(1, bt / 0.2) * Math.PI / 2); smokePuff(g, o.x, m.y - 3 * s - bt * 20, 6 * s + bt * 30, 0.45, '130,120,104');
           defMine(g, o.x, m.y - hgt, s, 1, true, bt * 22, rgb);
         }
-        if (m.k != null) { const ba = defAfter(T, DEF_MINE_T[m.k] + 0.2, P); if (ba < 3) { const by = m.y - 22 * s; defBoom(g, o.x, by + 10 * s, ba, 13.5 * s, 300 + m.k, 1.2, 2.5); defSparks(g, o.x, by, ba, 50 + m.k, 22, 1.3 * s);
+        if (m.k != null) { const ba = defAfter(T, DEF_MINE_T[m.k] + 0.2, P); if (ba < 3) { const by = m.y - 22 * s; defBoom(g, o.x, by + 10 * s, ba, 12 * s, 300 + m.k, 1.2, 2.5); defSparks(g, o.x, by, ba, 50 + m.k, 22, 1.3 * s);
           if (ba < 0.12) { g.save(); g.globalCompositeOperation = 'lighter'; radial(g, o.x, by, 120 * s, [[0, `rgba(255,236,190,${0.5 * (1 - ba / 0.12)})`], [1, 'rgba(255,150,60,0)']]); g.restore(); } } }
       } else { // the bug that sets it off: walks in, steps over the mine, and is thrown when it bursts
         const b = kind === 1 ? o : null, tb = b.tk + 0.2, bf = defBefore(T, tb, P), af = defAfter(T, tb, P), X = b.o.x - 6 * b.s, pre = (w + 50 * b.s - X) / b.v;
@@ -3086,7 +3093,7 @@
   }
   const DEF_SCN = { sentry: defSentryScene, mortar: defMortarScene, rsentry: defRocketScene, hmgnest: defHmgScene, atnest: defAtScene, stormrod: defStormScene, mines: defMinesScene, shield: defShieldScene, barrier: defBarrierScene };
   SC.turret = (g, h, t, u) => { (DEF_SCN[h.spec.id] || defSentryScene)(g, h, t, u, u * h.sc.P); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
-  SC.turret.meta = id => ({ sentry: { pal: 'teal', P: 4.8, hero: 0.625 }, mortar: { pal: 'amber', P: 5, hero: 0.6 }, rsentry: { pal: 'teal', P: 5.6, hero: 0.545 }, hmgnest: { pal: 'dusk', P: 5.6, hero: 0.4 }, atnest: { pal: 'cold', P: 5.2, hero: 0.53 }, stormrod: { pal: 'night', P: 5, hero: 0.33 }, mines: { pal: 'night', P: 5.4, hero: 0.3 }, shield: { pal: 'dusk', P: 6.2, hero: 0.46 }, barrier: { pal: 'amber', P: 6.6, hero: 0.4 } })[id] || { pal: 'teal', P: 4.8, hero: 0.55 };
+  SC.turret.meta = id => ({ sentry: { pal: 'teal', P: 4.8, hero: 0.625 }, mortar: { pal: 'amber', P: 5, hero: 0.7 }, rsentry: { pal: 'teal', P: 5.6, hero: 0.545 }, hmgnest: { pal: 'dusk', P: 5.6, hero: 0.4 }, atnest: { pal: 'cold', P: 5.2, hero: 0.56 }, stormrod: { pal: 'night', P: 5, hero: 0.33 }, mines: { pal: 'night', P: 5.4, hero: 0.3 }, shield: { pal: 'dusk', P: 6.2, hero: 0.46 }, barrier: { pal: 'amber', P: 6.6, hero: 0.4 } })[id] || { pal: 'teal', P: 4.8, hero: 0.55 };
   SC.pod = (g, h, t, u) => {
     const w = h.w, P = h.sc.P, rgb = h.sc.rgb, px = w * 0.5, land = 0.36;
     const beaconOn = u < land + 0.02;
