@@ -960,19 +960,24 @@
   /* ---------- pre-scaled sprites: a soft sprite stretched over a big area costs about five times as much per pixel through a scaled,
      filtered blit as through a 1:1 blit on whole pixels. So a sprite drawn over more than PS_MIN device px is resampled once per size
      (sizes in 3% steps, 5% past PS_BIG px: at most 1.5% / 2.5% off) into a shared LRU and blitted 1:1 with its centre on the nearest
-     device pixel. The LRU is emptied once no preview has drawn for 4 s (psIdle). ---------- */
+     device pixel. A size is only kept from its second use: a sprite that grows every frame would pay for the resample and then
+     throw it away, so its first use at a size is drawn straight to the same whole-pixel rect. The LRU is emptied once no preview
+     has drawn for 4 s (psIdle). ---------- */
+  const PS_SEEN = new Set(); let psId = 0;
   const PS = new Map(), PS_STEP = Math.log(1.03), PS_STEP2 = Math.log(1.05), PS_BIG = 6e4, PS_MIN = 1200, PS_MAX = 6e5, PS_GMAX = 1.6e5, PS_CAP = 64e6; let psBytes = 0;
   const psQ = (v, st) => Math.max(1, Math.round(Math.exp(Math.round(Math.log(v) / st) * st)));
   let psT = 0, psLast = 0;
   function psIdle() {
     if (performance.now() - psLast < 4000) { psT = setTimeout(psIdle, 4000); return; }
-    psT = 0; for (const [e, c] of PS) c.delete(e.__k); PS.clear(); psBytes = 0;
+    psT = 0; for (const [e, c] of PS) c.delete(e.__k); PS.clear(); PS_SEEN.clear(); psBytes = 0;
   }
   /* the cached size W x H of img (made on a miss) */
   function psGet(img, W, H) {
     let c = img.__ps; if (!c) c = img.__ps = new Map();
     const key = W * 65536 + H; let e = c.get(key);
     if (e) { PS.delete(e); PS.set(e, c); return e; }
+    const sk = (img.__id || (img.__id = ++psId)) * 4294967296 + key;
+    if (!PS_SEEN.has(sk)) { if (PS_SEEN.size > 8192) PS_SEEN.clear(); PS_SEEN.add(sk); return null; }
     if (!psT) psT = setTimeout(psIdle, 4000);
     e = off(W, H); e.getContext('2d').drawImage(img, 0, 0, W, H); e.__k = key; c.set(key, e); PS.set(e, c); psBytes += W * H * 4;
     for (const [o, oc] of PS) { if (psBytes <= PS_CAP || o === e) break; PS.delete(o); oc.delete(o.__k); psBytes -= o.width * o.height * 4; }
@@ -1002,7 +1007,7 @@
     const Wd = w * m.a / 2, Hd = hh * m.d / 2, cx = ((x + w / 2) * m.a + m.e) / 2, cy = ((y + hh / 2) * m.d + m.f) / 2, cg = S.cg;
     let X, Y, W, H; cg.globalAlpha = S.g.globalAlpha;
     if (Wd * Hd < PS_MIN || Wd * Hd > PS_MAX) { X = cx - Wd / 2; Y = cy - Hd / 2; W = Wd; H = Hd; cg.drawImage(img, X, Y, W, H); }
-    else { const st = Wd * Hd > PS_BIG ? PS_STEP2 : PS_STEP; W = psQ(Wd, st); H = psQ(Hd, st); X = Math.round(cx - W / 2); Y = Math.round(cy - H / 2); cg.drawImage(psGet(img, W, H), X, Y); }
+    else { const st = Wd * Hd > PS_BIG ? PS_STEP2 : PS_STEP; W = psQ(Wd, st); H = psQ(Hd, st); X = Math.round(cx - W / 2); Y = Math.round(cy - H / 2); const e = psGet(img, W, H); if (e) cg.drawImage(e, X, Y); else cg.drawImage(img, X, Y, W, H); }
     if (X < S.x0) S.x0 = Math.floor(X); if (Y < S.y0) S.y0 = Math.floor(Y); if (X + W > S.x1) S.x1 = Math.ceil(X + W); if (Y + H > S.y1) S.y1 = Math.ceil(Y + H);
   }
   function psDraw(g, img, x, y, w, hh) {
@@ -1021,9 +1026,9 @@
       const fs = g.fillStyle; g.translate(x + w / 2, y + hh / 2); g.scale(w / 2, hh / 2); g.fillStyle = gr; g.fillRect(-1, -1, 2, 2); g.setTransform(m); g.fillStyle = fs; return;
     }
     if (W * H > PS_MAX) { g.drawImage(img, x, y, w, hh); return; }
-    const e = psGet(img, W, H);
+    const e = psGet(img, W, H), X = Math.round((x + w / 2) * m.a + m.e - W / 2), Y = Math.round((y + hh / 2) * m.d + m.f - H / 2);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.drawImage(e, Math.round((x + w / 2) * m.a + m.e - W / 2), Math.round((y + hh / 2) * m.d + m.f - H / 2));
+    if (e) g.drawImage(e, X, Y); else g.drawImage(img, X, Y, W, H);
     g.setTransform(m);
   }
   const curH = g => (g.canvas && g.canvas.__maPrev) || CUR_H;
@@ -1589,7 +1594,7 @@
   const BUG_NF = 24;
   const hexCol = c => (/^#[0-9a-f]{6}$/i.test(c) ? c : 'x'); // bugTone reads #rrggbb only: every other colour string gets the same default tones
   function bugPair(g, x, y, s, ph, dir, col, rim, eye, big, still) {
-    const h = curH(g), K = h ? slScale(g) : 0;
+    const h = curH(g), K = h && g.globalAlpha > 0.995 ? slScale(g) : 0; // a fading bug is drawn part by part, as its parts show through each other
     if (!(K > 0)) { if (rim) bug(g, x + 0.5 * s, y - 0.7 * s, s, ph, dir, rim, false, big); bug(g, x, y, s, ph, dir, col, eye, big); return; }
     const p = still ? ph : Math.round((((ph % TAU) + TAU) % TAU) / TAU * BUG_NF) % BUG_NF * TAU / BUG_NF;
     const key = 'b' + (big ? 1 : 0) + dir + '|' + s.toFixed(4) + '|' + K.toFixed(4) + '|' + p.toFixed(4) + '|' + hexCol(col || '#140d09') + '|' + (rim ? hexCol(rim) : '-') + '|' + (eye === false ? 'n' : eye || 'd');
@@ -1598,13 +1603,13 @@
   }
   /* a trooper standing still (fixed aim and rim): baked once per look and scale, then blitted */
   function solStill(g, x, y, s, aim, rim) {
-    const h = curH(g), K = h ? slScale(g) : 0;
+    const h = curH(g), K = h && g.globalAlpha > 0.995 ? slScale(g) : 0;
     if (!(K > 0)) { soldier(g, x, y, s, aim, rim); return; }
     slBlit(g, slBake(h, 'sol|' + s + '|' + aim + '|' + rim + '|' + K.toFixed(4), K, [-17 * s, -46 * s, 28.5 * s, 1.5 * s], cg => soldier(cg, 0, 0, s, aim, rim)), x, y);
   }
   /* a corpse at rest: baked already turned (so it blits 1:1 instead of through a rotated, filtered blit); false when it can't be */
   function jetCorpse(g, ax, ay, s, rot, dir, o) {
-    const h = curH(g), K = h ? slScale(g) : 0; if (!(K > 0)) return false;
+    const h = curH(g), K = h && g.globalAlpha > 0.995 ? slScale(g) : 0; if (!(K > 0)) return false;
     const m = g.getTransform(); if (m.b || m.c || m.a !== m.d) return false;
     const big = o.big, b = big ? [-33, -33.5, 33.5, 2.5] : dir < 0 ? [-28, -23.5, 30.5, 2] : [-30.5, -23.5, 28, 2], c = Math.cos(rot), n = Math.sin(rot);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -2180,6 +2185,10 @@
   }
 
   /* ---- Tactical Nuke: a long red warning, a white-out, then a fireball that climbs into a mushroom over a racing shock ring ---- */
+  function nukeSky(g, w, cx, cy, sky) {
+    g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(0, 0, 0, BH); gr.addColorStop(0, 'rgba(255,110,40,0)'); gr.addColorStop(0.5, `rgba(255,120,50,${0.06 * sky})`); gr.addColorStop(0.73, `rgba(255,140,60,${0.3 * sky})`); gr.addColorStop(1, `rgba(255,120,40,${0.08 * sky})`); g.fillStyle = gr; g.fillRect(0, 0, w, BH);
+    jetPut(g, jetGlow('255,160,70'), cx, cy, w * 1.6, 120, 0.7 * sky);
+  }
   function orbNuke(g, h, T) {
     const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, cx = w * 0.56, cz = 0.42, cy = jetY(cz), td = 2.7, a = T - td, end = cl((P - T) / 1.2);
     if (a < 0) { // the warning
@@ -2194,8 +2203,11 @@
     orbIncoming(g, cx, cy, T, td, 0.45, 1.6, '255,190,120', Math.PI / 2 + 0.12, 380);
     if (a <= 0) return;
     const sky = cl(1 - a / 4.5) * end; // the sky burns orange
-    if (sky > 0) { g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(0, 0, 0, BH); gr.addColorStop(0, 'rgba(255,110,40,0)'); gr.addColorStop(0.5, `rgba(255,120,50,${0.06 * sky})`); gr.addColorStop(0.73, `rgba(255,140,60,${0.3 * sky})`); gr.addColorStop(1, `rgba(255,120,40,${0.08 * sky})`); g.fillStyle = gr; g.fillRect(0, 0, w, BH);
-      jetPut(g, jetGlow('255,160,70'), cx, cy, w * 1.6, 120, 0.7 * sky); g.globalCompositeOperation = 'source-over'; }
+    if (sky > 0 && g.globalAlpha === 1 && g.canvas === h.cv) { // both layers only add light, so they are baked together once per size and added at the sky's strength
+      const key = h.cv.width + 'x' + h.cv.height; let L = h.nukeSky;
+      if (!L || L.key !== key) { L = h.nukeSky = off(h.cv.width, h.cv.height); L.key = key; const lg = L.getContext('2d'); lg.setTransform(g.getTransform()); nukeSky(lg, w, cx, cy, 1); }
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = sky; g.drawImage(L, 0, 0); g.restore();
+    } else if (sky > 0) { nukeSky(g, w, cx, cy, sky); g.globalCompositeOperation = 'source-over'; }
     const rise = 1 - Math.exp(-a * 0.6), capY = cy - 26 - 140 * rise, capR = 28 + 52 * (1 - Math.exp(-a * 0.9)), heat = Math.exp(-a * 0.45), A = end;
     const D = 30 + 900 * (1 - Math.exp(-a * 1.6)); // the ground skirt and dust wall racing outward
     for (let k = 0; k < 14; k++) { const sd = k % 2 ? 1 : -1, d = Math.min(D, w) * (0.35 + 0.65 * jetR(k, 231)), sz = 26 + 26 * jetR(k, 232) + a * 14; jetPut(g, jetSpr('sD' + (k % 3)), cx + sd * d, cy + 2 - sz * 0.25, sz * 2.6, sz * 1.1, 0.6 * A * cl(1 - d / (w * 0.9))); }
