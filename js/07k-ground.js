@@ -5,7 +5,7 @@
      gkWorld(w)   macro height field + three weight maps (own seeded noise and the planet's features: rocks, nests, pads,
                   lava, pools, terrain patches, drifts, ice sheets), 8 world units per cell, plus a relief-shading canvas
      gkTile(...)  composites one tile: base pattern, then every layer through its weight map and blend-height mask
-                  (alpha = min(1, weight + mask) ^ 8, so a soft weight turns into a crisp, material-shaped edge), then the
+                  (alpha = min(1, weight + mask) ^ 32, so a soft weight turns into a crisp, material-shaped edge), then the
                   macro relief (sun-facing slopes lighter, lee slopes and hollows darker).
    Everything is cached in the ground tiles, so it costs nothing per frame. Falls back to the procedural ground while the
    base material is loading, and to fewer layers while the others load (tiles re-bake when an image arrives). */
@@ -134,11 +134,11 @@ function gkWorld(w) {
   // canvases: weights as alpha, relief as an overlay grey (128 = no change) with a slight warm/cool split and a broad colour drift
   const mk = () => { const c = document.createElement('canvas'); c.width = nx; c.height = ny; return c; };
   [W1, W2, W3].forEach((A, li) => { const c = mk(), g = c.getContext('2d'), id = g.createImageData(nx, ny), d = id.data; for (let k = 0, j = 0; k < N; k++, j += 4) { d[j] = d[j + 1] = d[j + 2] = 255; d[j + 3] = clamp(A[k], 0, 1) * 255; } g.putImageData(id, 0, 0); GK.wt[li] = c; GK.wa[li] = A; });
-  { const c = mk(), g = c.getContext('2d'), id = g.createImageData(nx, ny), d = id.data, K = b === 'frost' ? 150 : b === 'ash' ? 120 : 110;
+  { const c = mk(), g = c.getContext('2d'), id = g.createImageData(nx, ny), d = id.data, K = b === 'frost' ? 60 : b === 'ash' ? 46 : 42;
     for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
       const hl = H[k - (i > 0 ? 1 : 0)], hr = H[k + (i < nx - 1 ? 1 : 0)], hu = H[k - (j > 0 ? nx : 0)], hd = H[k + (j < ny - 1 ? nx : 0)];
       const s = ((hr - hl) * -LIGHT_X + (hd - hu) * -LIGHT_Y) * -K / C * 8, lo = clamp(H[k], -0.7, 0.7) * 0.07; // slope toward the sun, plus a little height (hollows darker)
-      const v = clamp(0.5 + clamp(s, -0.22, 0.22) + lo, 0.2, 0.8), t = (T[k] - 0.5) * 0.07, wm = (v - 0.5) * 0.12;
+      const v = clamp(0.5 + 0.11 * Math.tanh(s / 0.11) + lo, 0.3, 0.7), t = (T[k] - 0.5) * 0.06, wm = (v - 0.5) * 0.12; // soft-limited, so slopes never flatten into blobs
       const o = k * 4; d[o] = (v + wm + t) * 255; d[o + 1] = (v + t * 0.2) * 255; d[o + 2] = (v - wm - t) * 255; d[o + 3] = 255;
     }
     g.putImageData(id, 0, 0); GK.shade = c; }
@@ -163,14 +163,14 @@ function gkTile(g, w, PT, x0, y0, size, k) {
     const lay = gkLayer(PT.b, li + 1); if (!lay) continue;
     const A = K.wa[li]; let lo = 1, hi = 0;
     for (let j = Math.max(sy, cj0 + 1); j < Math.min(ey, cj0 + cn - 1); j++) for (let i = Math.max(sx, ci0 + 1), q = j * K.nx + i; i < Math.min(ex, ci0 + cn - 1); i++, q++) { const v = A[q]; if (v < lo) lo = v; if (v > hi) hi = v; }
-    if (hi < 0.13) continue;                                                     // nothing of this material here
+    if (hi < 0.4) continue;                                                      // nothing of this material here
     if (lo >= 1) { g.fillStyle = lay.pat; g.fillRect(x0, y0, size, size); continue; } // all of it
     if (!sc) { sc = gkScratch(px); s = sc.getContext('2d'); s.imageSmoothingEnabled = true; s.imageSmoothingQuality = 'high'; }
     s.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); s.globalAlpha = 1;
     s.globalCompositeOperation = 'copy'; s.drawImage(K.wt[li], sx, sy, sw, sh, dx, dy, dw, dh);          // alpha = weight
     s.globalCompositeOperation = 'lighter'; s.fillStyle = lay.mask; s.fillRect(x0, y0, size, size);      // + blend height
     s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'destination-in';
-    s.drawImage(sc, 0, 0); s.drawImage(sc, 0, 0); s.drawImage(sc, 0, 0);                                 // ^8: a crisp edge that follows the material's own relief
+    for (let q = 0; q < 5; q++) s.drawImage(sc, 0, 0);                                                    // squared five times (^32): a crisp edge that follows the material's own relief
     s.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); s.globalCompositeOperation = 'source-in'; s.fillStyle = lay.pat; s.fillRect(x0, y0, size, size);
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sc, 0, 0); g.restore();
   }
