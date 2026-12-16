@@ -18,7 +18,7 @@
    Spatial navigation (navMove): the nearest [data-nav] item that lies past the focused item's edge in that direction;
    items more beside than ahead are skipped, and so are items scrolled out of view in another panel (a panel with
    nothing visible that way is entered at its nearest item). Moving inside a scroller scrolls it (focusItem scrolls
-   only the item's own scrollers, never the clipped body).
+   only the item's own scrollers, never the clipped body). Entering a [role=listbox] from outside lands on its .on row.
 
    Focus: a re-render never drops focus to <body> (restoreFocus puts it back on the same item by id or data-* key,
    else the picked .on item, else the first); a screen that redraws part of its body itself wraps that in
@@ -418,6 +418,9 @@ const TERM = (() => {
       const s = Math.max(0, along) + across * (overlap ? 0.3 : 2.5) + (nb.far ? 1e5 + nb.far : 0);
       if (s < bs) { bs = s; best = e; }
     }
+    // entering a list from outside lands on its picked row ([role=listbox] holding a .on item), not the row level with you
+    const lb = best && best.closest('[role=listbox]');
+    if (lb && !lb.contains(cur)) { const pick = items.find(e => on(e) && lb.contains(e)); if (pick) best = pick; }
     if (best) { focusItem(best); AU.init(); AU.play('beep', 0); }
     return true;
   }
