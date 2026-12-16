@@ -21,13 +21,13 @@ ochre chitin, bone blades and spikes, amber/acid bile, small hot amber eyes and 
 ## Files
 - `tools/bake/swarm.js`: the baker core (model DSL `Model`, GLSL generation, lighting, atlas baking). Self-contained (does not use lib.js).
 - `tools/bake/swarm-models.js`: materials (`mat`), the nine creatures (`SWARM[type] = { r, ppu, rig, build(P) }`), leg segment sets
-  (`LEGSETS` a = light, b = heavy), `bakeSwarm`.
+  (`LEGSETS` a = light, b = heavy, c = titan stilts), `bakeSwarm`.
 - `tools/bake/swarm-run.mjs`: runner. `NODE_PATH=/opt/node-tools/node_modules node tools/bake/swarm-run.mjs [only=skitter,legs,...] [out=dir] [preview=1] [angles=32] [ss=2]`.
   Full bake ~10 min; it rewrites the `SWL` layout table in `js/07m-swarm.js` (between the `/*SWL<*/ ... /*>SWL*/` markers) and
   `assets/painted/swarm.json`. `out=/tmp/x preview=1 angles=8` gives quick contact sheets (`prev-<type>.png` in `/tmp/aaa/swarm/prev`).
 - Assets (`assets/painted/`): per type `sw-<type>-f` (front layer: head + thorax + weapons, 32 angles, 8 columns), `sw-<type>-r`
   (rear layer: abdomen), `sw-<type>-x` (quarter-res: glow-mask rows on top, ground-shadow rows below), `sw-<type>-d` (corpse, 16
-  angles, 4 columns, shadow baked in); `sw-legs-a`, `sw-legs-b` (femur rows 0-3, tibia rows 4-7, 32 angles each).
+  angles, 4 columns, shadow baked in); `sw-legs-a`, `sw-legs-b`, `sw-legs-c` (femur rows 0-3, tibia rows 4-7, 32 angles each).
   Still used from the old set: `bugwings`, `bugshield`, `mound-<biome>`, `moundglow`, `bile`. Removed: `bug-*`, `bugglow-*`,
   `bugdead-*`, `buglegs-*`, `bugs.json` (and their baker is no longer needed for bodies; `tools/bake/bugs.js` still bakes wings, shield, mounds, bile).
 - `js/07m-swarm.js`: `SWL` (layout + rigs from the baker), `SWT` (rig per type), `swGait(a, T, R)` (walk cycle advanced by the
@@ -44,10 +44,23 @@ ochre chitin, bone blades and spikes, amber/acid bile, small hot amber eyes and 
 - No hitbox, speed or AI change. Drawn size follows the model (1 model unit = the hitbox radius).
 
 ## Outside my ownership
+- `js/08-fx.js` `renderLighting`, the painted-bug line: the condition is now `PGR && pBugOk(a.type)` (the flyer used to fall through
+  to the old procedural eye blob) and the spitter's body light is smaller and bile-green.
 - `tests/smoke.mjs`, `tests/scenes.mjs`: `pimg('bug-skitter')` → `pimg('sw-skitter-f')` (the "painted art loaded" probe).
 - `tests/swarm-cost.mjs` (a tuning aid, not in CI) still counts the removed `buglegs-*` sheets; its leg counter now reads 0.
 
+## Status, size, performance
+- All nine types done to the same standard; logic and smoke tests pass. Checked: shield skitter, cloaked stalker, hunter crouch
+  and leap, hurt flash, burning / gassed, surfaced burrower, titan wind-up, corpses of every type, low graphics.
+- Download: new `sw-*` atlases 9.2 MB; the removed `bug*` atlases were about 13.5 MB. Decoded: about 280 MB for all `sw-*`
+  (titan ~75 MB of it), less than the old set (its charger and titan sheets alone were over 200 MB). All of them now load with
+  the mission (the old loader left the titan and corpses lazy, which showed the procedural fallback first).
+- `tests/scenes.mjs` "swarm" scene (96 bugs): 683 draw calls, about 7 per bug (shadow, legs, two layers, glow, marks).
+- Partial rebakes: `only=<types|legs>` and `layers=r,f,x,d` (for example `layers=d` rebakes only corpses).
+
 ## Known gaps / next
+- The burrower's travelling mound and its glow web, the wings, the shield plate and bile puddles are the previous bake.
+- Titan legs are one 256 px segment stretched to about 100 world units: fine at gameplay zoom, soft in extreme close-up.
 - Mandibles are baked closed (the head twitches and lunges as a whole); wings, shield plate, mounds and bile are the previous bake.
 - New atlases have no half-size mips (the old `bug-*` ones had); minification at 1080p is about 2x and looked clean.
 
