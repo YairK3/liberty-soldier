@@ -77,10 +77,10 @@ function legState(p, ra) {
   if (p.legA == null) { p.legA = ra; p.legPh = 0; p.legRun = 0; }
   const sp = Math.hypot(p.vx, p.vy), moving = sp > 14;
   let tgt = p.legA, dir = 1;
-  if (moving) { tgt = Math.atan2(p.vy, p.vx); if (Math.abs(angDiff(tgt, ra)) > 1.9) { tgt += Math.PI; dir = -1; } } // back-pedalling
-  else if (Math.abs(angDiff(ra, p.legA)) > LEGS.plant) { tgt = ra; p.legShuf = 0.22; }
+  if (moving) { tgt = Math.atan2(p.vy, p.vx); if (Math.abs(sol2AngD(tgt, ra)) > 1.9) { tgt += Math.PI; dir = -1; } } // back-pedalling
+  else if (Math.abs(sol2AngD(ra, p.legA)) > LEGS.plant) { tgt = ra; p.legShuf = 0.22; }
   else if (p.legShuf > 0) tgt = ra;
-  const d = angDiff(tgt, p.legA), step = LEGS.turn * dt * (moving ? 1 : 0.8);
+  const d = sol2AngD(tgt, p.legA), step = LEGS.turn * dt * (moving ? 1 : 0.8);
   p.legA += Math.abs(d) < step ? d : Math.sign(d) * step;
   p.legRun = clamp(p.legRun + (p.sprint && sp > 150 ? dt : -dt) * 6, 0, 1);
   if (moving) p.legPh += dir * sp * dt / (p.legRun > 0.5 ? LEGS.run : LEGS.walk);
@@ -89,7 +89,7 @@ function legState(p, ra) {
   p.legPh -= Math.floor(p.legPh);
   return p;
 }
-function angDiff(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
+function sol2AngD(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
 /* shadow and legs, drawn in drawPlayer's scaled frame before it turns to the facing. Returns false while the art is loading. */
 function paintSoldierUnder(p, PS, ra, jh) {
   const K = SOL2.k / 1.38;
