@@ -244,6 +244,15 @@ function bindWar() {
     mp.onclick = () => { if (cur > 0) pick(open[cur - 1]); };
     mn.onclick = () => { if (cur >= 0 && cur < open.length - 1) pick(open[cur + 1]); };
   }
+  // the difficulty slider updates the win forecast on the mission screen even while the war map isn't shown
+  let refresh = null;
+  const diff = $('diff');
+  if (diff && diff._frontListener) diff.removeEventListener('input', diff._frontListener);
+  if (diff) diff.addEventListener('input', diff._frontListener = () => {
+    const output = $('frontForecast'), i = warIndexOf(SAVE.level);
+    if (output && i >= 0) output.textContent = frontGain(w, i);
+    if (refresh) refresh();
+  });
   if (!cv) return;
   let hi = Math.max(0, warIndexOf(SAVE.level)), hov = -1, raf = 0;
   const info = $('wmInfo');
@@ -253,13 +262,7 @@ function bindWar() {
     if (og) og.onclick = () => { AU.init(); if (!opBegin(+og.dataset.lvl)) { AU.play('err'); return; } AU.play('done'); startMission(SAVE.level); G.briefTab = 'mission'; showStart(); };
   };
   showInfo(hi);
-  const diff = $('diff');
-  if (diff && diff._frontListener) diff.removeEventListener('input', diff._frontListener);
-  if (diff) diff.addEventListener('input', diff._frontListener = () => {
-    const output = $('frontForecast'), i = warIndexOf(SAVE.level);
-    if (output && i >= 0) output.textContent = frontGain(w, i);
-    showInfo(hi);
-  });
+  refresh = () => showInfo(hi);
   let tip = $('wmtip'); if (!tip) { tip = document.createElement('div'); tip.id = 'wmtip'; tip.className = 'hidden'; document.body.appendChild(tip); }
   const view = () => { // Reserve space below the last row for two-line labels.
     const cw = cv.clientWidth || 600, ch = cv.clientHeight || 300, s = Math.min(cw / WAR_W, (ch - 22) / WAR_H);
