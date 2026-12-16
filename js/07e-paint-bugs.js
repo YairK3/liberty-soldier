@@ -30,17 +30,22 @@ function pSilCell(key, im, sx, sy, c) { // white silhouette of one atlas cell, f
 /* ---------- legs ---------- */
 /* draws the pose in SWP into g (the bug's own frame: +x = facing). `ang` is the bug's world angle (it picks the lit cells). */
 function swLegsDraw(g, T, R, ang, im, LS, air) {
-  const P = SWP, C = LS.c, wk = T.wk || 1, c = Math.cos(ang), s = Math.sin(ang), ox = (0.09 * c + 0.13 * s) * R, oy = (-0.09 * s + 0.13 * c) * R;
-  if (!air) { g.strokeStyle = 'rgba(5,4,8,.36)'; g.lineWidth = Math.max(0.8, R * 0.085 * wk); g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); // thin cast shadows: the knee stands higher, so its shadow falls further
-  for (let i = 0; i < 6; i++) { const o = i * 6, lf = 1 + SWLIFT[i] * 0.8; g.moveTo(P[o] + ox * 0.6, P[o + 1] + oy * 0.6); g.lineTo(P[o + 2] + ox * 1.9, P[o + 3] + oy * 1.9); g.lineTo(P[o + 4] + ox * 0.35 * lf, P[o + 5] + oy * 0.35 * lf); }
-  g.stroke(); }
+  const P = SWP, C = LS.c, wk = T.wk || 1;
+  if (!air) swLegShadow(g, T, R, ang);
   for (let seg = 1; seg >= 0; seg--) for (let i = 0; i < 6; i++) { // tibias first, so the knee of the femur sits on top
     const o = i * 6 + seg * 2, x0 = P[o], y0 = P[o + 1], x1 = P[o + 2], y1 = P[o + 3], sa = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0) || 1;
     const ci = pIdx(ang + sa), r = sa - ci / 32 * TAU, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, S = L * LS.w, Sw = S * wk, n = seg * 32 + ci, cr = Math.cos(r), sr = Math.sin(r);
     g.transform(cr, sr, -sr, cr, mx, my);
-    g.drawImage(im, (n & 7) * C, (n >> 3) * C, C, C, -S / 2, -Sw / 2, S, Sw);
+    ucCrop(im, C); ucCell(g, im, n, (n & 7) * C, (n >> 3) * C, C, -S / 2, -Sw / 2, S, Sw);
     g.transform(cr, -sr, sr, cr, -(cr * mx + sr * my), sr * mx - cr * my);
   }
+}
+/* thin cast shadows of the legs in the pose in SWP: the knee stands higher, so its shadow falls further */
+function swLegShadow(g, T, R, ang) {
+  const P = SWP, wk = T.wk || 1, c = Math.cos(ang), s = Math.sin(ang), ox = (0.09 * c + 0.13 * s) * R, oy = (-0.09 * s + 0.13 * c) * R;
+  g.strokeStyle = 'rgba(5,4,8,.36)'; g.lineWidth = Math.max(0.8, R * 0.085 * wk); g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
+  for (let i = 0; i < 6; i++) { const o = i * 6, lf = 1 + SWLIFT[i] * 0.8; g.moveTo(P[o] + ox * 0.6, P[o + 1] + oy * 0.6); g.lineTo(P[o + 2] + ox * 1.9, P[o + 3] + oy * 1.9); g.lineTo(P[o + 4] + ox * 0.35 * lf, P[o + 5] + oy * 0.35 * lf); }
+  g.stroke();
 }
 /* far or crowded bugs: the same legs, pre-drawn per gait frame and facing octant */
 const SWLF = { map: new Map(), pixels: 0, tick: -1, built: 0, NF: 8, NQ: 8 };
@@ -60,15 +65,15 @@ function swLegFrame(t, T, cyc, ang) {
 function swCell(im, L, R, wang, key, fl, add) {
   const j = pIdx(wang), C = L.c, S = L.w * R, sx = (j & 7) * C, sy = (j >> 3) * C;
   ctx.rotate(-j / 32 * TAU);
-  ctx.drawImage(im, sx, sy, C, C, -S / 2, -S / 2, S, S);
-  if (add > 0) { const go = ctx.globalCompositeOperation, ga = ctx.globalAlpha; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * add; ctx.drawImage(im, sx, sy, C, C, -S / 2, -S / 2, S, S); ctx.globalCompositeOperation = go; ctx.globalAlpha = ga; }
+  ucCrop(im, C); ucCell(ctx, im, j, sx, sy, C, -S / 2, -S / 2, S, S);
+  if (add > 0) { const go = ctx.globalCompositeOperation, ga = ctx.globalAlpha; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * add; ucCell(ctx, im, j, sx, sy, C, -S / 2, -S / 2, S, S); ctx.globalCompositeOperation = go; ctx.globalAlpha = ga; }
   if (fl > 0) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * fl; ctx.drawImage(pSilCell(key + j, im, sx, sy, C), -S / 2, -S / 2, S, S); ctx.globalAlpha = ga; }
   ctx.rotate(j / 32 * TAU);
 }
 function swShadow(a, t, L, R, s, alpha) { // baked ground shadow of the whole body (rows below the glow rows of the x atlas)
   const im = pimg('sw-' + t + '-x'), X = L.x, i = pIdx(a.ang), C = X.c, S = X.w * R * s, th = i / 32 * TAU, rem = a.ang - th, ga = ctx.globalAlpha;
   ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(rem); ctx.translate(Math.cos(th) * X.x * R * s, Math.sin(th) * X.x * R * s); ctx.globalAlpha = ga * alpha;
-  ctx.drawImage(im, (i & 7) * C, (X.rows + (i >> 3)) * C, C, C, -S / 2, -S / 2, S, S); ctx.restore(); ctx.globalAlpha = ga;
+  ucCrop(im, C, 3); ucCell(ctx, im, X.rows * 8 + i, (i & 7) * C, (X.rows + (i >> 3)) * C, C, -S / 2, -S / 2, S, S, 3); ctx.restore(); ctx.globalAlpha = ga;
 }
 const SWG = {}; // soft tinted discs for status overlays (burning, gassed, winding up)
 function swDisc(rgb) { let c = SWG[rgb]; if (c) return c; c = SWG[rgb] = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -80,6 +85,7 @@ function swarmAlien(a, jo) {
   const s = a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1;
   const crouch = t === 'hunter' && a.state === 1, leap = t === 'hunter' && a.state === 2, wind = (a.state === 1 && (t === 'brute' || t === 'charger'));
   swGait(a, T, R);
+  if (s === 1 && !crouch && Math.abs(jo.sx - jo.sy) < 0.02 && ucBegin(ctx)) return swarmFast(a, jo, t, Ly, T, R, ga0, leap, wind);
   const cyc = a.gc || 0, gm = a.gm || 0, tw = TAU * cyc, leg = a.leg || 0;
   swShadow(a, t, Ly, R, s, leap ? 0.6 : 1);
   ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(ang + jo.r); ctx.scale(s * (crouch ? 0.9 : 1) * jo.sx, s * (crouch ? 1.1 : 1) * jo.sy);
@@ -108,6 +114,76 @@ function swarmAlien(a, jo) {
     const d = swDisc(a.burn > 0 ? '255,120,30' : '120,220,70'), e = R * 1.9; ctx.drawImage(d, -e - R * 0.2, -e * 0.8, e * 2, e * 1.6); ctx.globalAlpha = ga0; ctx.globalCompositeOperation = go; }
   if (t === 'titan' && a.state >= 1) { ctx.globalCompositeOperation = 'lighter'; const e = R * (a.state === 1 ? 0.3 + 0.08 * Math.sin(G.t * 30) : 0.46), mx = (T.mouth || 1.1) * R; ctx.drawImage(swDisc('255,210,110'), mx - e, -e, e * 2, e * 2); ctx.globalCompositeOperation = go; }
   ctx.restore(); ctx.globalAlpha = ga0;
+  return true;
+}
+/* The same bug through the unit sprite cache (07n UC): every atlas cell is drawn pre-rotated at device size and a whole pixel,
+   with the same pose, sway, breathing, bite, hurt flash and glow passes as above. Used whenever the camera transform is a plain
+   scale (always in play) and the bug isn't squashed (emerging, crouching, jolted unevenly); any piece UC can't take (a huge titan
+   shadow, the per-frame build budget) is drawn the old way in place. */
+function swBugXf(ox, oy, th, kx, ky) { swUnXf(); ctx.translate(ox, oy); ctx.rotate(th); ctx.scale(kx, ky); }
+function swUnXf() { ctx.setTransform(UC.ma, UC.mb, -UC.mb, UC.ma, UC.e, UC.f2); }
+/* one body layer: L = layer spec, wang = its world angle, (wx, wy) = its centre in the world, sc = its scale */
+function swLayer(im, L, R, wang, key, fl, add, wx, wy, sc, ga0) {
+  const j = pIdx(wang), C = L.c, S = L.w * R * sc, sx = (j & 7) * C, sy = (j >> 3) * C, rot = wang - j / 32 * TAU;
+  if (ucDraw(im, j, sx, sy, C, S, S, rot, wx, wy, false)) {
+    if (add > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga0 * add; ucDraw(im, j, sx, sy, C, S, S, rot, wx, wy, false); ctx.globalCompositeOperation = go; ctx.globalAlpha = ga0; }
+    if (fl > 0) { ctx.globalAlpha = ga0 * fl; if (!ucDraw(im, j, sx, sy, C, S, S, rot, wx, wy, true)) { swBugXf(wx, wy, rot, sc, sc); ctx.drawImage(pSilCell(key + j, im, sx, sy, C), -L.w * R / 2, -L.w * R / 2, L.w * R, L.w * R); swUnXf(); } ctx.globalAlpha = ga0; }
+    return;
+  }
+  swBugXf(wx, wy, wang, sc, sc); swCell(im, L, R, wang, key, fl, add); swUnXf();
+}
+function swarmFast(a, jo, t, Ly, T, R, ga0, leap, wind) {
+  // the drawn facing only follows a change once its tip would move about a pixel: AI steering jitters by less than that every
+  // frame, which would otherwise ask for a new rotation step of every sprite each frame
+  let ang = a.ang; const hy = Math.min(0.06, 0.8 / (R * UC.a));
+  if (a.ucA != null && Math.abs(Math.atan2(Math.sin(ang - a.ucA), Math.cos(ang - a.ucA))) < hy) ang = a.ucA; else a.ucA = ang;
+  const cyc = a.gc || 0, gm = a.gm || 0, tw = TAU * cyc, leg = a.leg || 0;
+  const k = (jo.sx + jo.sy) / 2, th = ang + jo.r, ct = Math.cos(th), st = Math.sin(th), Ox = a.x + jo.x, Oy = a.y + jo.y;
+  // baked ground shadow (world frame, not jolted)
+  { const X = Ly.x, im = pimg('sw-' + t + '-x'), i = pIdx(ang), C = X.c, S = X.w * R, al = leap ? 0.6 : 1;
+    ctx.globalAlpha = ga0 * al;
+    if (!ucDraw(im, X.rows * 8 + i, (i & 7) * C, (X.rows + (i >> 3)) * C, C, S, S, ang - i / 32 * TAU, a.x + Math.cos(ang) * X.x * R, a.y + Math.sin(ang) * X.x * R, false, 4)) { ctx.globalAlpha = ga0; swShadow(a, t, Ly, R, 1, al); }
+    ctx.globalAlpha = ga0; }
+  // legs
+  const far = AQ.simpleLegs || R * SCALE * DPR < 9 || d2(a.x, a.y, G.player.x, G.player.y) > (AQ.crowd ? 150 * 150 : 420 * 420);
+  const swayY = Math.cos(tw * 2) * 0.025 * R * gm, yaw = Math.sin(tw) * T.sway * gm;
+  let lf = null;
+  if (far && !leap && t !== 'titan' && (lf = swLegFrame(t, T, cyc, ang))) {
+    const E = lf.e * 2 * R * k;
+    if (!ucDraw(lf, 0, 0, 0, lf.width, E, E, th, Ox, Oy, false)) { swBugXf(Ox, Oy, th, k, k); ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R); swUnXf(); }
+  } else {
+    swPose(T, R, cyc, swayY, leap ? 2 : 0);
+    const LS = SWL.legs[T.legs], im = pimg('sw-legs-' + T.legs), C = LS.c, wk = T.wk || 1, P = SWP;
+    swBugXf(Ox, Oy, th, k, k); swLegShadow(ctx, T, R, ang); swUnXf();
+    for (let seg = 1; seg >= 0; seg--) for (let i = 0; i < 6; i++) { // tibias first, so the knee of the femur sits on top
+      const o = i * 6 + seg * 2, x0 = P[o], y0 = P[o + 1], x1 = P[o + 2], y1 = P[o + 3], sa = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0) || 1;
+      const ci = pIdx(ang + sa), n = seg * 32 + ci, S = L * LS.w, mx = (x0 + x1) / 2 * k, my = (y0 + y1) / 2 * k;
+      if (ucDraw(im, n, (n & 7) * C, (n >> 3) * C, C, S * k, S * wk * k, th + sa - ci / 32 * TAU, Ox + ct * mx - st * my, Oy + st * mx + ct * my, false, 1.5)) continue;
+      const r = sa - ci / 32 * TAU; swBugXf(Ox, Oy, th, k, k); ctx.translate((x0 + x1) / 2, (y0 + y1) / 2); ctx.rotate(r);
+      ucCell(ctx, im, n, (n & 7) * C, (n >> 3) * C, C, -S / 2, -S * wk / 2, S, S * wk); swUnXf();
+    }
+  }
+  // body: rear then front, hinged at the waist, swaying over the planted feet
+  const fl = a.flash > 0 ? Math.min(1, a.flash / 0.06) * 0.85 : 0, pv = T.piv * R;
+  const br = Math.sin(G.t * (T.brf || 2.3) + leg * 5) * T.br, twitch = Math.sin(G.t * 1.3 + leg * 9) > 0.94 ? Math.sin(G.t * 41) * 0.05 : 0;
+  const add = wind ? 0.35 + 0.3 * Math.sin(G.t * 40) : a.burn > 0 ? 0.3 + 0.2 * Math.sin(G.t * 25 + leg * 7) : 0;
+  const bob = 1 + Math.abs(Math.sin(tw)) * 0.012 * gm;
+  if (Ly.r) { const ra = -yaw * 1.5 + Math.sin(G.t * 1.9 + leg * 3) * (T.wag || 0.02) + (wind ? Math.sin(G.t * 30) * 0.03 : 0), d = (1 + br) * (Ly.r.x * R - pv);
+    const bx = (pv + Math.cos(ra) * d) * k, by = (swayY + Math.sin(ra) * d) * k;
+    swLayer(pimg('sw-' + t + '-r'), Ly.r, R, th + ra, t + 'r', fl, add, Ox + ct * bx - st * by, Oy + st * bx + ct * by, T.br < 0.02 ? k : k * (1 + 1.2 * br), ga0); }
+  { const fa = yaw * 0.7 + twitch + (a.bite > 0 ? Math.sin(G.t * 60) * 0.03 : 0);
+    const lg = a.lunge > 0 ? 0.3 * R : a.bite > 0 ? -0.14 * R * (1 - a.bite / 0.16) : wind ? -0.08 * R : 0, d = bob * (Ly.f.x * R - pv);
+    const bx = (pv + lg + Math.cos(fa) * d) * k, by = (swayY + Math.sin(fa) * d) * k;
+    swLayer(pimg('sw-' + t + '-f'), Ly.f, R, th + fa, t + 'f', fl, add, Ox + ct * bx - st * by, Oy + st * bx + ct * by, k, ga0); }
+  // status
+  if (a.burn > 0 || a.slow > 0 || (t === 'titan' && a.state >= 1)) {
+    const go = ctx.globalCompositeOperation; swBugXf(Ox, Oy, th, jo.sx, jo.sy);
+    if (a.burn > 0 || a.slow > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga0 * (a.burn > 0 ? 0.5 + 0.2 * Math.sin(G.t * 25 + leg * 7) : 0.3);
+      const dd = swDisc(a.burn > 0 ? '255,120,30' : '120,220,70'), e = R * 1.9; ctx.drawImage(dd, -e - R * 0.2, -e * 0.8, e * 2, e * 1.6); ctx.globalAlpha = ga0; ctx.globalCompositeOperation = go; }
+    if (t === 'titan' && a.state >= 1) { ctx.globalCompositeOperation = 'lighter'; const e = R * (a.state === 1 ? 0.3 + 0.08 * Math.sin(G.t * 30) : 0.46), mx = (T.mouth || 1.1) * R; ctx.drawImage(swDisc('255,210,110'), mx - e, -e, e * 2, e * 2); ctx.globalCompositeOperation = go; }
+    swUnXf();
+  }
+  ctx.globalAlpha = ga0;
   return true;
 }
 /* ---------- Shield Skitter plate (world frame) ---------- */
@@ -156,8 +232,14 @@ function paintMound(a) {
 function paintCorpse(d, age) {
   const L = SWL.types[d.type]; if (!L || !L.d || !paintOn()) return false; const im = pimg('sw-' + d.type + '-d'); if (!im) return false;
   const D = L.d, ang = d.rot + 0.4, i = ((Math.round(ang / TAU * 16) % 16) + 16) % 16, C = D.c, S = D.w * d.r * (1 - Math.min(1, age / 20) * 0.05), ga0 = ctx.globalAlpha;
-  const th = i / 16 * TAU; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(ang - th); ctx.translate(Math.cos(th) * D.x * d.r, Math.sin(th) * D.x * d.r); ctx.globalAlpha = ga0 * Math.min(1, (20 - age) / 3);
-  ctx.drawImage(im, (i & 3) * C, (i >> 2) * C, C, C, -S / 2, -S / 2, S, S); ctx.restore(); ctx.globalAlpha = ga0; return true;
+  const th = i / 16 * TAU;
+  if (ucBegin(ctx)) { // a corpse never turns: one cached sprite each
+    ctx.globalAlpha = ga0 * Math.min(1, (20 - age) / 3);
+    const ok = ucDraw(im, i, (i & 3) * C, (i >> 2) * C, C, S, S, ang - th, d.x + Math.cos(ang) * D.x * d.r, d.y + Math.sin(ang) * D.x * d.r, false);
+    ctx.globalAlpha = ga0; if (ok) return true;
+  }
+  ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(ang - th); ctx.translate(Math.cos(th) * D.x * d.r, Math.sin(th) * D.x * d.r); ctx.globalAlpha = ga0 * Math.min(1, (20 - age) / 3);
+  ucCell(ctx, im, i, (i & 3) * C, (i >> 2) * C, C, -S / 2, -S / 2, S, S); ctx.restore(); ctx.globalAlpha = ga0; return true;
 }
 /* ---------- bile: puddles (cells 0-3) and globs in flight (8-9) ---------- */
 function paintPuddle(pu) {

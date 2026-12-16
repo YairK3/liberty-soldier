@@ -27,7 +27,9 @@ function paintMachShadow(a, s, h) {
   if (!paintOn()) return false;
   const k = pKey(a), T = PTI[k]; if (!T) return false; const im = pimg('tithe-' + k + '-shadow'); if (!im || !pimg('tithe-' + k)) return false;
   const Sd = T.shadow, i = pIdx(a.ang), S = Sd.world * (a.r / T.r0) * s * (1 + h / 400);
-  ctx.save(); ctx.globalAlpha = (a.d.fly ? 0.63 : 0.96) * Math.max(0.25, 1 - h / 320);
+  const ga = ctx.globalAlpha, al = (a.d.fly ? 0.63 : 0.96) * Math.max(0.25, 1 - h / 320);
+  if (ucBegin(ctx)) { ctx.globalAlpha = ga * al; const ok = ucDraw(im, i, (i % 8) * Sd.cell, ((i / 8) | 0) * Sd.cell, Sd.cell, S, S, a.ang - i / 32 * TAU, a.x + h * 0.4, a.y + h * 0.6, false, 3); ctx.globalAlpha = ga; if (ok) return true; }
+  ctx.save(); ctx.globalAlpha = ga * al;
   ctx.translate(a.x + h * 0.4, a.y + h * 0.6); ctx.rotate(a.ang - i / 32 * TAU);
   pCell(ctx, im, Sd.cell, 8, i, 0, 0, S); ctx.restore(); return true;
 }
@@ -38,19 +40,25 @@ function paintMachBody(a, R, vs) {
   const m = a.r / T.r0 / vs, t = a.type;
   // legs / treads under the body
   const LT = T.legs || (T.legsOf && PTI[T.legsOf].legs), lk = T.legs ? k : T.legsOf, lim = LT && pimg('tithe-' + lk + '-legs');
+  const uc = ucBegin(ctx); // drawMachine's frame is a similarity, so the unit sprite cache can take every cell (07n)
   if (lim) {
     const li = pIdx16(a.ang), ph = ((a.ph || 0) * (LT.sp || 1)) % TAU, f = Math.floor((ph < 0 ? ph + TAU : ph) / TAU * LT.frames) % LT.frames, LS = LT.world * a.r / PTI[lk].r0 / vs;
-    ctx.save(); ctx.rotate(-li / 16 * TAU);
-    ctx.drawImage(lim, li * LT.cell, f * LT.cell, LT.cell, LT.cell, -LS / 2, -LS / 2, LS, LS); ctx.restore();
+    if (!uc || !ucDraw(lim, f * 16 + li, li * LT.cell, f * LT.cell, LT.cell, LS, LS, -li / 16 * TAU, 0, 0, false, 1.5)) {
+      ctx.save(); ctx.rotate(-li / 16 * TAU);
+      ctx.drawImage(lim, li * LT.cell, f * LT.cell, LT.cell, LT.cell, -LS / 2, -LS / 2, LS, LS); ctx.restore(); }
   }
   const hot = T.hot && (a.state === 1 || a.state === 4) ? 32 : 0, i = pIdx(a.ang), S = T.world * m, kick = t === 'assessor' && a.fireT > 0 ? -R * 0.04 : 0;
   // weight: the hull lurches onto each footfall (walkers) or shivers on its tracks; drawing only, the hitbox does not move
   const mv = 1, sw = Math.sin(a.ph || 0), heavyK = t === 'assessor' ? 1 : t === 'bailiff' ? 0.7 : t === 'shear' ? 0.5 : 0;
   const lurch = heavyK * mv * Math.abs(sw), roll = heavyK * mv * sw * 0.035, bob = 1 + 0.018 * lurch;
+  const bc = hot + i, bsx = i % 8 * T.cell, bsy = Math.floor((hot + i) / 8) * T.cell, br = roll - i / 32 * TAU, bx = Math.cos(br) * kick * bob, by = Math.sin(br) * kick * bob;
+  if (uc && ucDraw(im, bc, bsx, bsy, T.cell, S * bob, S * bob, br, bx, by, false)) {
+    if (a.flash > 0) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(0.8, a.flash * 9); ucDraw(im, bc, bsx, bsy, T.cell, S * bob, S * bob, br, bx, by, true); ctx.globalAlpha = ga; }
+  } else {
   ctx.save(); if (roll) ctx.rotate(roll); ctx.rotate(-i / 32 * TAU); if (lurch) ctx.scale(bob, bob);
   ctx.drawImage(im, i % 8 * T.cell, Math.floor((hot + i) / 8) * T.cell, T.cell, T.cell, kick - S / 2, -S / 2, S, S); // baked final: no runtime relief pass
   if (a.flash > 0) { const sl = pSil('tithe-' + k, T.cell, hot + i); if (sl) { ctx.globalAlpha *= Math.min(0.8, a.flash * 9); ctx.drawImage(sl, -S / 2 + kick, -S / 2, S, S); } }
-  ctx.restore();
+  ctx.restore(); }
   // live accents in the procedural frame (R units)
   const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
   if (t === 'assessor' && (a.state === 1 || a.state === 3)) { ctx.fillStyle = 'rgba(255,120,50,' + (0.45 + 0.35 * Math.sin(G.t * 40)) + ')'; for (const sd of [-1, 1]) { bE(ctx, R * 1.24, sd * R * 0.95, R * 0.13, R * 0.2); ctx.fill(); } }
@@ -67,6 +75,7 @@ function paintMachWreck(d, age) {
   const k = d.big && d.type === 'assessor' ? 'prime' : d.type, T0 = PTI[k]; if (!T0) return false;
   const wk = T0.wreck ? k : T0.wreckOf, T = PTI[wk], im = pimg('tithe-' + wk + '-wreck'); if (!im) return false;
   const ra = d.rot + 0.25, i = pIdx16(ra), S = T.wreck.world * 0.95 * (d.r / T.r0);
+  if (ucBegin(ctx)) { const ga = ctx.globalAlpha; ctx.globalAlpha = Math.min(1, (20 - age) / 3) * 0.97; const C = T.wreck.cell, ok = ucDraw(im, i, (i % 8) * C, ((i / 8) | 0) * C, C, S, S, ra - i / 16 * TAU, d.x, d.y, false); ctx.globalAlpha = 1; if (ok) return true; ctx.globalAlpha = ga; }
   ctx.save(); ctx.globalAlpha = Math.min(1, (20 - age) / 3) * 0.97; ctx.translate(d.x, d.y); ctx.rotate(ra - i / 16 * TAU);
   pCell(ctx, im, T.wreck.cell, 8, i, 0, 0, S); ctx.restore(); ctx.globalAlpha = 1; return true;
 }
