@@ -161,23 +161,35 @@ function gkPebble(w, x, y) { // loose stones gather on the scree and thin out el
 function gkScratch(px) { let c = GK.sc; if (!c) { c = GK.sc = document.createElement('canvas'); c.getContext('2d', { willReadFrequently: true }); } if (c.width !== px) { c.width = px; c.height = px; } return c; }
 const GK_LUT32 = new Uint8ClampedArray(256), GK_LUT16 = new Uint8ClampedArray(256);
 for (let i = 0; i < 256; i++) { GK_LUT32[i] = Math.pow(i / 255, 32) * 255; GK_LUT16[i] = Math.pow(i / 255, 16) * 255; }
-/* composite one ground tile into g (already in world units: g's transform is k, 0, 0, k, -x0 k, -y0 k). size = tile side in world units */
-function gkTile(g, w, PT, x0, y0, size, k) {
-  const K = gkWorld(w), C = K.C, M = K.M, px = g.canvas.width;
+/* composite one ground tile into g (already in world units: g's transform is k, 0, 0, k, -x0 k, -y0 k). size = tile side in world units.
+   Built as a job (gkTileJob) so drawGround can spread a tile over several frames: begin = base fill and the list of layers this tile
+   needs, then one layer per step (each one a weight upscale, a blend-height fill, a readback through the alpha^32 table and the
+   material fill on a CPU scratch), then the macro relief. gkTile runs the whole job at once. */
+function gkTileJob(g, w, PT, x0, y0, size, k) {
+  const K = gkWorld(w), C = K.C, M = K.M;
   g.fillStyle = PT.pat; g.fillRect(x0, y0, size, size);
   // the cells this tile reads, padded so the smooth upscale is identical on both sides of a tile edge
   const ci0 = Math.floor((x0 + M) / C) - 2, cj0 = Math.floor((y0 + M) / C) - 2, cn = Math.ceil(size / C) + 5;
   const sx = clamp(ci0, 0, K.nx - 1), sy = clamp(cj0, 0, K.ny - 1), ex = clamp(ci0 + cn, 0, K.nx), ey = clamp(cj0 + cn, 0, K.ny), sw = ex - sx, sh = ey - sy;
-  if (sw < 2 || sh < 2) return true; // beyond the macro field: plain base ground
-  const dx = sx * C - M - C / 2, dy = sy * C - M - C / 2, dw = sw * C, dh = sh * C; // a cell's sample sits at its centre
-  let sc = null, s = null;
+  const J = { g, w, PT, x0, y0, size, k, K, sx, sy, sw, sh, dx: sx * C - M - C / 2, dy: sy * C - M - C / 2, dw: sw * C, dh: sh * C, todo: [], done: false }; // a cell's sample sits at its centre
+  if (sw < 2 || sh < 2) { J.done = true; return J; } // beyond the macro field: plain base ground
   for (let li = 0; li < 5; li++) {
-    const lay = gkLayer(PT.b, li + 1); if (!lay) continue;
+    if (!gkLayer(PT.b, li + 1)) continue;
     const A = K.wa[li]; let lo = 1, hi = 0;
     for (let j = Math.max(sy, cj0 + 1); j < Math.min(ey, cj0 + cn - 1); j++) for (let i = Math.max(sx, ci0 + 1), q = j * K.nx + i; i < Math.min(ex, ci0 + cn - 1); i++, q++) { const v = A[q]; if (v < lo) lo = v; if (v > hi) hi = v; }
     if (hi < 0.4) continue;                                                      // nothing of this material here
-    if (lo >= 1) { g.fillStyle = lay.pat; g.fillRect(x0, y0, size, size); continue; } // all of it
-    if (!sc) { sc = gkScratch(px); s = sc.getContext('2d', { willReadFrequently: true }); s.imageSmoothingEnabled = true; s.imageSmoothingQuality = 'low'; }
+    J.todo.push(lo >= 1 ? -1 - li : li);                                         // negative: all of it (a plain fill)
+  }
+  return J;
+}
+function gkTileStep(J) { // one masked layer, or the relief once every layer is in; returns true when the job is finished
+  if (J.done) return true;
+  const { g, PT, x0, y0, size, k, K, sx, sy, sw, sh, dx, dy, dw, dh } = J;
+  while (J.todo.length && J.todo[0] < 0) { const lay = gkLayer(PT.b, -J.todo.shift()); if (lay) { g.fillStyle = lay.pat; g.fillRect(x0, y0, size, size); } } // whole-tile layers, in order
+  if (J.todo.length) {
+    const li = J.todo.shift(), lay = gkLayer(PT.b, li + 1);
+    if (!lay) return false;
+    const px = g.canvas.width, sc = gkScratch(px), s = sc.getContext('2d', { willReadFrequently: true }); s.imageSmoothingEnabled = true; s.imageSmoothingQuality = 'low';
     s.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); s.globalAlpha = 1;
     s.globalCompositeOperation = 'copy'; s.drawImage(K.wt[li], sx, sy, sw, sh, dx, dy, dw, dh);          // alpha = weight
     s.globalCompositeOperation = 'lighter'; s.fillStyle = lay.mask; s.fillRect(x0, y0, size, size);      // + blend height
@@ -185,9 +197,16 @@ function gkTile(g, w, PT, x0, y0, size, k) {
     { const id = s.getImageData(0, 0, px, px), d = id.data, lut = PT.b === 'frost' && li === 0 ? GK_LUT16 : GK_LUT32; for (let q = 3, n = d.length; q < n; q += 4) d[q] = lut[d[q]]; s.putImageData(id, 0, 0); }
     s.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); s.globalCompositeOperation = 'source-in'; s.fillStyle = lay.pat; s.fillRect(x0, y0, size, size);
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sc, 0, 0); g.restore();
+    return false;
   }
   g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalCompositeOperation = 'overlay';
   g.drawImage(K.shade, sx, sy, sw, sh, dx, dy, dw, dh); g.restore();
+  J.done = true;
+  return true;
+}
+function gkTile(g, w, PT, x0, y0, size, k) {
+  const J = gkTileJob(g, w, PT, x0, y0, size, k);
+  while (!gkTileStep(J));
   return true;
 }
 

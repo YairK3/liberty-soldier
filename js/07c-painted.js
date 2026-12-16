@@ -82,6 +82,13 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
       if (im.decode && /^(ground-|sw-(skitter|hunter|spitter)-[fr]$|sw-legs-)/.test(name)) {
         try { await im.decode(); } catch { /* onload still permits drawing */ }
       }
+      // Ground decor (and the mud and water materials) is first drawn when a tile with it bakes, mid-mission: a canvas decodes an
+      // <img> on its first draw (20-30 ms each, and img.decode() does not help a canvas). A decoded ImageBitmap draws at once, so
+      // these are kept as one (im.bm, returned by pimg in place of the image; it carries naturalWidth/Height and src like one).
+      if (PAINT_BM.test(name) && typeof createImageBitmap === 'function') {
+        try { const bm = await createImageBitmap(im); if (im.retired) bm.close(); else { bm.naturalWidth = bm.width; bm.naturalHeight = bm.height; bm.src = im.src; im.bm = bm; } } catch { /* draw the image */ }
+        if (/^bones-/.test(name) && im.bm && typeof t2Shadow === 'function') t2Shadow(name, im.bm); // and its blurred shadow (built once)
+      }
       if (im.retired) return;
       im.ok = true;
       queuePaintMip(name, im);
@@ -93,15 +100,16 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
       PAINT.refresh = setTimeout(() => {
         if (GT.w === world) {
           // Keep displaying valid terrain while drawGround refreshes visible tiles.
-          for (const tile of GT.map.values()) tile.stale = true;
+          gtStaleAll();
         }
       }, 120);
     };
     im.onerror = () => { im.bad = true; };
     im.src = PAINT.base + name + '.webp?v=' + (window.__VER || 1);
   }
-  return im.ok ? im : null;
+  return im.ok ? im.bm || im : null;
 }
+const PAINT_BM = /^((pool|crater2|bones|pebbles|clumps|resin)-|gm-\w+-[45]m?$|(tufts|ember|scorch)$)/;
 const paintOn = () => !(SAVE && SAVE.gfx === 'painted-off');
 function paintBiomeOf(w) { const d = w && w.pal && w.pal.deco; return d === 'ash' || d === 'frost' ? d : 'hive'; }
 function paintPreload(b) { // ask for everything a biome needs, and the shared sprites
@@ -117,6 +125,7 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
       reliefCache.delete(im);
     }
     if (im.scenery) im.scenery.close();
+    if (im.bm) { im.bm.close(); im.bm = null; }
     if (im.mip) {
       paintMips.pixels -= im.mip.width * im.mip.height;
       if (im.mip.close) im.mip.close();
