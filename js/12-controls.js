@@ -295,6 +295,7 @@ function menuPad(key) {
     else if (G.state === 'menu' && $('shipTerm')) TERM.back();
     return;
   }
+  if (!/^(Arrow(Up|Down|Left|Right)|Enter)$/.test(key)) return; // bumpers, triggers, X and Y only drive the ship terminal
   const scope = modal || $('screen');
   const options = [...scope.querySelectorAll('button,select,summary,input,[tabindex="0"]')].filter(el => el.getClientRects().length && !el.disabled && getComputedStyle(el).visibility !== 'hidden');
   if (!options.length) return;
