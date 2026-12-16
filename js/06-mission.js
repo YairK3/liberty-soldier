@@ -178,7 +178,7 @@ function spawnGuard(n, type, force = false) {
 }
 /* smaller reinforcements as hive nests die: 1 with all nests alive, 0.3 with none left */
 function hiveFactor() { const n = G.world.nests.length; return n ? 0.3 + 0.7 * nestsLeft() / n : 1; }
-function doneCount() { const w = G.world; if (w.main === 'blitz' || w.main === 'erad') return qmDone3(w); if (w.sabotage) return w.sabotage.done ? 3 : w.sabotage.active ? Math.floor(w.sabotage.hub.progress * 3) : w.sabotage.count; return w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
+function doneCount() { const w = G.world; if (w.main === 'blitz' || w.main === 'erad') return qmDone3(w); if (w.sabotage) return w.sabotage.done ? 3 : w.sabotage.active ? Math.floor(w.sabotage.hub.progress * 3) : w.sabotage.count; return w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.main === 'boss' ? (mainDone() ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
 function nestsLeft() { return G.world.nests.filter(n => !n.dead).length; }
 
 function checkObjectives() {
@@ -322,10 +322,11 @@ function newOrder(prev) {
 }
 function ensureOrder() { if (!SAVE.order || !ORDER_TYPES.some(o => o.k === SAVE.order.k)) SAVE.order = newOrder(null); }
 function orderText(o) { return ORDER_TYPES.find(t => t.k === o.k).text(o.goal); }
-function orderTick(k, n) { if (!G.range && !G.tut && SAVE.order && SAVE.order.k === k && n > 0) G.ord = (G.ord || 0) + n; }
+let ORDERS_ON = false; // Major Orders are switched off: nothing counts, nothing is paid, no card shows
+function orderTick(k, n) { if (ORDERS_ON && !G.range && !G.tut && SAVE.order && SAVE.order.k === k && n > 0) G.ord = (G.ord || 0) + n; }
 function bankOrder() {
   const o = SAVE.order; G.orderDone = null;
-  if (!o || !G.ord) return;
+  if (!ORDERS_ON || !o || !G.ord) return;
   o.prog = Math.min(o.goal, o.prog + G.ord);
   if (o.prog >= o.goal) { SAVE.samples.c += o.reward.c; SAVE.samples.r += o.reward.r; G.orderDone = { text: orderText(o), reward: o.reward }; SAVE.order = newOrder(o); }
 }
