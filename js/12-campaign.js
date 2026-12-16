@@ -118,22 +118,18 @@ function campaignBank(win, lostC, lostR, xp) {
     } else receipt.extras.push('Last Light · best ' + fmtTime(SAVE.elite[G.level]) + ' · bonus claimed');
   }
 }
+/* results: the primary's proficiency and the campaign extras, under the mission ledger (the XP and sample sums are ledger rows) */
 function receiptHtml(win) {
   const r = G.receipt;
-  if (!r) return '';
-  const x = r.xp;
+  if (!r || !WEAPONS[r.id]) return '';
   const next = r.next ? Object.values(ATTACH).filter(a => a.lvl === r.lv + 1).map(a => a.short).join(' / ') || 'Mastery' : 'Mastered';
-  const primary = WEAPONS[r.id].short + ' · LV ' + r.lv;
-  const skill = (r.credit ? '+' + r.credit + ' field credit · ' : '') + (r.next ? (r.next - r.k) + ' to ' : '') + next;
-  const account = win ? r.lostC + ' common / ' + r.lostR + ' rare × ' + G.earn.mult + ' → ' + G.earn.c + ' / ' + G.earn.r
-    : 'Half of ' + r.lostC + ' common → ' + G.salvage + ' saved · ' + r.lostR + ' rare lost';
-  const xp = '(' + x.base + ' base + ' + x.kills + ' from kills' + (x.medal ? ' + ' + x.medal + ' gold' : '') + ') × ' + x.scale +
-    ' + ' + G.stealthXP + ' stealth';
-  return '<div class="res-bar campaign-receipt"><div><span>Field report</span><b class="up">+' + G.xpGain + ' XP</b></div>' +
-    '<small>' + xp + '</small><small>' + account + '</small>' +
-    (G.optDone ? '<small>Side reward counted on collection' + (win && G.warRes ? ' · up to +10% liberation' : '') + '</small>' : '') +
-    r.extras.map(v => '<small class="up">' + v + '</small>').join('') +
-    '<strong>' + primary + '</strong><small>' + skill + '</small></div>';
+  const lo = ATT_XP[r.lv - 1] || 0, span = r.next ? r.next - lo : 1;
+  const bar = typeof resTicks === 'function' ? resTicks(r.next ? Math.max(0, r.k - r.credit - lo) / span : 1, r.next ? (r.k - lo) / span : 1, 20) : '';
+  return '<div class="rs-prof">' + TERM.div('Field report', 'Primary proficiency') +
+    '<div class="rs-prof-w"><b>' + WEAPONS[r.id].short + '</b><span class="t-badge amber">LV ' + r.lv + '</span>' + bar + '<em>' + (r.next ? r.k + ' / ' + r.next : 'MAX') + '</em></div>' +
+    '<small>' + (r.credit ? '+' + r.credit + ' field credit · ' : '') + (r.next ? (r.next - r.k) + ' to ' + next : 'Mastered') + '</small>' +
+    r.extras.map(v => '<small class="up">✔ ' + v + '</small>').join('') +
+    (G.optDone ? '<small>Side reward counted on collection' + (win && G.warRes ? ' · up to +10% liberation' : '') + '</small>' : '') + '</div>';
 }
 
 /* Local community prototype. A 28-day UTC season comprises four seven-day

@@ -382,12 +382,12 @@ function warFactionIcon(g, x, y, r, f) {
 function warResHtml() {
   const r = G.warRes; if (!r || G.daily) return '';
   const ev = [];
-  if (r.freed) ev.push('<small class="up">Sector liberated' + (SAVE.sector === 2 ? ' · Pearl trim unlocked' : '') + '</small>');
-  else if (r.from < 100 && r.to >= 100) ev.push('<small class="up">Planet liberated' + (r.opened.length ? ' · Routes to ' + r.opened.join(', ') : '') + '</small>');
-  if (r.foothold) ev.push('<small class="up">Foothold secured · half the sector held</small>');
-  if (r.defended) ev.push('<small class="up">Defence held</small>');
-  for (const n of r.lost) ev.push('<small class="down">' + n + ' contested</small>');
+  if (r.freed) ev.push('<small class="up">✔ Sector liberated' + (SAVE.sector === 2 ? ' · Pearl trim unlocked' : '') + '</small>');
+  else if (r.from < 100 && r.to >= 100) ev.push('<small class="up">✔ Planet liberated' + (r.opened.length ? ' · Routes to ' + r.opened.join(', ') : '') + '</small>');
+  if (r.foothold) ev.push('<small class="up">✔ Foothold secured · half the sector held</small>');
+  if (r.defended) ev.push('<small class="up">✔ Defence held</small>');
+  for (const n of r.lost) ev.push('<small class="down">✕ ' + n + ' contested</small>');
   if (r.attack) ev.push('<small class="down">⚠ ' + r.attack.name + ' · Defend within ' + r.attack.left + ' missions</small>');
-  return '<div class="res-bar wm-res"><div><span>' + r.name + '</span><b class="' + (r.gain > 0 ? 'up' : r.gain < 0 ? 'down' : '') + '">' + (r.gain >= 0 ? '+' : '') + r.gain + '%</b></div><div class="lib-bar"><i id="warFill" style="width:' + r.from + '%" data-to="' + r.to + '"></i></div>' + (ev.length ? ev.join('') : '<small>' + r.to + '%</small>') + '</div>';
+  return resLibBar({ id: 'warFill', cls: 'wm-res', k: r.name, sub: 'Planet liberation', from: r.from, to: r.to, gain: r.gain, ev });
 }
-function warResAnim(ms) { setTimeout(() => { const f = $('warFill'); if (f) f.style.width = f.dataset.to + '%'; }, ms); }
+function warResAnim(ms) { setTimeout(() => { const f = $('warFill'); if (!f) return; f.style.width = f.dataset.to + '%'; if (typeof resLibCount === 'function') resLibCount(f); }, ms); }

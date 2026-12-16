@@ -391,12 +391,12 @@ function opCard(card) {
   let pips = '<span class="opips">'; for (let i = 0; i < o.steps.length; i++) pips += '<i class="' + (i < o.res.length ? (o.res[i] ? 'on' : 'off') : i === o.i ? 'cur' : '') + '"></i>'; pips += '</span>';
   return card('op', 'OPERATION ' + (o.i + 1) + '/' + o.steps.length, '', o.name.toUpperCase() + ' · ' + w + ' won · ' + o.mods.map(id => modById(id) ? modById(id).name : '').join(', ') + pips);
 }
-/* results: the operation's progress, or its summary when it ends */
+/* results: the operation's progress, or its summary when it ends (a terminal card; the class keeps "op-res end" for tests) */
 function opResHtml() {
   const r = G.opRes; if (!r) return '';
   const pips = opPips(r.steps, r.res, r.done ? -1 : r.at);
-  if (!r.done) return '<div class="res-bar op-res"><div><span>Operation ' + r.name + '</span><b class="' + (r.win ? 'up' : 'down') + '">' + r.at + '/' + r.steps.length + '</b></div>' + pips + '<small>' + (r.win ? 'Mission won.' : 'Mission lost: the grade drops, the operation goes on.') + ' Next: ' + OP_STEP_NAME[r.steps[r.at]] + '</small></div>';
+  if (!r.done) return '<div class="t-panel rs-card op-res"><div class="rs-card-h"><span>Operation ' + r.name + '</span><b class="' + (r.win ? 'up' : 'down') + '">' + r.at + ' / ' + r.steps.length + '</b></div>' + pips + '<p>' + (r.win ? 'Mission won.' : 'Mission lost: the grade drops, the operation goes on.') + ' Next: ' + OP_STEP_NAME[r.steps[r.at]] + '</p></div>';
   const p = r.pay;
-  return '<div class="res-bar op-res end"><div><span>Operation ' + r.name + ' complete</span><b class="' + (p.wins ? 'up' : 'down') + '">' + p.grade.toUpperCase() + '</b></div>' + pips +
-    '<small class="' + (p.wins ? 'up' : 'down') + '">' + p.wins + ' of ' + p.n + ' won' + (p.wins ? ' · +' + p.c + ' samples' + (p.r ? ', +' + p.r + ' rare' : '') + ', +' + p.xp + ' XP' + (p.libGot ? ', +' + p.libGot + '% liberation' : '') : ' · no bonus') + '</small></div>';
+  return '<div class="t-panel rs-card op-res end"><div class="rs-card-h"><span>Operation ' + r.name + ' complete</span><b class="' + (p.wins ? 'up' : 'down') + '">Grade ' + p.grade.toUpperCase() + '</b></div>' + pips +
+    '<p class="' + (p.wins ? 'up' : 'down') + '">' + p.wins + ' of ' + p.n + ' won' + (p.wins ? ' · +' + p.c + ' samples' + (p.r ? ', +' + p.r + ' rare' : '') + ', +' + p.xp + ' XP' + (p.libGot ? ', +' + p.libGot + '% liberation' : '') : ' · no bonus') + '</p></div>';
 }
