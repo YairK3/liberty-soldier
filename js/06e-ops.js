@@ -296,8 +296,10 @@ function opApplyMods() {
   const o = SAVE.op; if (!o || G.daily || o.lvl !== G.level) return;
   for (const id of o.mods) { const m = modById(id); if (m && !G.mods.includes(id)) { G.mods.push(id); m.apply(G.diff); G.modPay += m.pay; } }
 }
+let OPS_ON = false; // tests switch it on for the operations block
 /* can this planet offer an operation now? */
 function opCanOffer(level) {
+  if (!OPS_ON) return false; // a planet is liberated by one win now, so multi-mission operations are off
   if (G.daily || SAVE.op || (typeof isRookie === 'function' && isRookie()) || typeof warState !== 'function') return false;
   const w = warState(), P = warPlanets(w.s), k = warIndexOf(level);
   if (k < 0) return false;

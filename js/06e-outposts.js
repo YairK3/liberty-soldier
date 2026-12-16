@@ -435,7 +435,7 @@ function drawOutposts(vis) {
   }
 }
 function drawWatchCone(q) {
-  const a = q.sweep, alert = q.lock > 0, m = q.meter, col = q.fac === 'coda' ? (alert ? '255,90,160' : '200,150,255') : alert ? '255,70,50' : '255,230,140';
+  const a = q.sweep, alert = q.lock > 0, m = q.meter || 0, col = q.fac === 'coda' ? (alert ? '255,90,160' : '200,150,255') : alert ? '255,70,50' : '255,230,140';
   const g = ctx.createRadialGradient(q.x, q.y, 10, q.x, q.y, WATCH_R);
   g.addColorStop(0, 'rgba(' + col + ',' + (0.28 + m * 0.2) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.arc(q.x, q.y, WATCH_R, a - WATCH_HALF, a + WATCH_HALF); ctx.closePath(); ctx.fill();

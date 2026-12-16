@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-16 · Campaign: two fronts, one mission per planet, a boss at the end
+- The war map is now two fronts side by side: the Swarm front and the Tithe front, six planets each, joined to your destroyer. Each planet is one mission: win it and it is liberated and the next planet on that front opens. A loss or a quit changes nothing, so just try again.
+- The Tithe front opens once your first Swarm world is free. Each front ends on a boss world: kill the Diapason (Swarm) or the Escheat (Tithe) to liberate the front. Beat both bosses to free the sector and start the next campaign.
+- Removed: the Daily Op, Major Orders, planet orders (First cut, Fieldwork, Holdfast), defence events on liberated planets and multi-mission operations. The giants no longer turn up as optional targets on ordinary planets; they wait for you on the boss worlds.
+- No two planets in a sector share a name any more.
+
 ## 2026-12-16 · In-game graphics pass: terrain, units, atmosphere
 - The ground of every planet is rebuilt from photo-scanned soil, rock, ash, snow and ice, with scree round boulders, trampled earth round nests and cleared ground at landing pads. The land changes as you walk instead of repeating.
 - Craters have real depth, lava runs in fissures with glowing pockets, and ponds, mud and deep snow look like what they are. The Frost world is a cold, pale snowfield with dark ice instead of a blue cartoon.

@@ -555,9 +555,9 @@ try {
     check(await page.evaluate(() => G.extractT > 0), 'the extraction code calls the Heron');
     await page.evaluate(() => { G.extractT = 1.5; setInterval(() => { if (G.state !== 'play') return; __g.god(); const e = G.world.extract; __g.tp(e.x - 79, e.y); }, 100); });
     await page.waitForFunction(() => G.state === 'over', null, { timeout: 25000 });
-    check(await page.evaluate(() => G.result === 'win' && SAVE.level === 5 && !!document.getElementById('againBtn')), 'boarding wins, the save moves to mission 5 and the result screen shows');
+    check(await page.evaluate(() => G.result === 'win' && SAVE.level === 6 && !!document.getElementById('againBtn')), 'boarding wins, the save moves to the next planet on the Tithe front (mission 6) and the result screen shows');
     await page.evaluate(() => document.getElementById('againBtn').click()); await sleep(500);
-    check(await page.evaluate(() => G.state === 'menu' && G.level === 5), 'the result screen goes back to the briefing for mission 5');
+    check(await page.evaluate(() => G.state === 'menu' && G.level === 6), 'the result screen goes back to the briefing for mission 6');
     await page.close();
   }
 
@@ -661,16 +661,9 @@ try {
     await page.close();
   }
   {
-    const page = await open({ level: 4, best: 4, tutDone: true });
-    const lib0 = await page.evaluate(() => SAVE.lib); // the war map migrates an old save's liberation on load
-    await page.click('#dailyBtn');
-    const d = await page.evaluate(() => ({ lvl: G.level, daily: G.daily, mods: G.mods.length, again: dailyLevel(dayKey()) === G.level, hud: document.getElementById('mPrev').disabled }));
-    check(d.daily && d.mods === 2 && d.again && d.hud, 'Daily Op loads the day’s planet with two modifiers (' + JSON.stringify(d) + ')');
-    await deploy(page);
-    check(await page.evaluate(() => G.diffIdx === 2 && G.diff.dmg >= 1), 'a Daily Op is always Hard');
-    await page.evaluate(() => { __g.god(); G.kills = 12; G.carried.c = 8; G.result = 'win'; endMission(); });
-    const e = await page.evaluate(() => ({ lvl: SAVE.level, wins: SAVE.wins, lib: SAVE.lib, medals: Object.keys(SAVE.medals).length, day: SAVE.daily[dayKey()] }));
-    check(e.lvl === 4 && e.lib === lib0 && e.medals === 0 && e.wins === 1 && e.day && e.day.score > 0, 'a Daily Op keeps its own score and leaves the campaign alone (' + JSON.stringify(e) + ')');
+    const page = await open({ level: 4, best: 4, tutDone: true, daily: { '2026-01-01': { score: 5, win: true, kills: 1, time: 9 } } });
+    const d = await page.evaluate(() => ({ btn: !!document.getElementById('dailyBtn'), daily: G.daily, order: !!document.querySelector('.mo-card') }));
+    check(!d.btn && !d.daily && !d.order, 'the Daily Op and Major Orders are gone from the briefing (' + JSON.stringify(d) + ')');
     await page.close();
   }
 
@@ -692,7 +685,17 @@ try {
     await deploy(page);
     await page.evaluate(() => { __g.god(); G.result = 'win'; endMission(); });
     const e = await page.evaluate(() => ({ res: !!document.getElementById('warFill'), gain: G.warRes && G.warRes.gain, lib: SAVE.lib }));
-    check(e.res && e.gain > 0 && e.lib > 0, 'a win raises the planet and shows it on the results (' + JSON.stringify(e) + ')');
+    check(e.res && e.gain === 100 && e.lib > 0, 'one win liberates the planet and shows it on the results (' + JSON.stringify(e) + ')');
+    await page.close();
+  }
+  {
+    // the last planet of each front is a boss world: killing its colossus is the main objective
+    const page = await open({ level: 11, best: 11, wins: 10, tutDone: true, sector: 1, war: { v: 2, s: 1, p: [100, 100, 100, 100, 100, 0, 0, 0, 0, 0, 0, 0], n: 5 } });
+    const b = await page.evaluate(() => ({ lvl: SAVE.level, main: G.world.main, colo: G.world.colo && G.world.colo.kind, boss: !!(G.world.colo && G.world.colo.boss), brief: /Final boss/.test(document.getElementById('tBody').innerText + document.getElementById('termLegacy')?.innerText) }));
+    check(b.lvl === 11 && b.main === 'boss' && b.colo === 'worm' && b.boss, 'the Swarm front ends on a Diapason boss world (' + JSON.stringify(b) + ')');
+    await deploy(page);
+    const f = await page.evaluate(() => { const o = { n: G.colossi.length, card: /KILL THE DIAPASON/.test(document.getElementById('objectives').innerText) }; coloDown(G.colossi[0], 1, 0); checkObjectives(); o.done = mainDone() && G.phase === 'exfil'; __g.god(); G.result = 'win'; endMission(); o.path = G.warRes && G.warRes.pathDone; o.next = SAVE.level; return o; });
+    check(f.n === 1 && f.card && f.done && f.path && f.next === 2, 'killing the boss finishes the front and sends you to the other one (' + JSON.stringify(f) + ')');
     await page.close();
   }
 
@@ -700,7 +703,7 @@ try {
   console.log('Night, weather and the Lantern Flare (high and low graphics)');
   {
     const lvl = await (async () => { const pg = await open({ level: 1, tutDone: true }); const l = await pg.evaluate(() => { for (let l = 2; l < 300; l++) { const e = envFor(l, PALETTES[(l - 1) % PALETTES.length].weather); if (e.tod === 'night' && e.weather === 'blizzard') return l; } return 0; }); await pg.close(); return l; })();
-    const page = await open({ level: lvl, best: lvl, tutDone: true, loadout: ['flare', 'strafe', 'sentry', 'mg', 'resupply'] });
+    const page = await open({ level: lvl, best: lvl, sector: Math.floor((lvl - 1) / 12) + 1, tutDone: true, loadout: ['flare', 'strafe', 'sentry', 'mg', 'resupply'] }); // the campaign sector that holds that planet
     await deploy(page);
     const r = await page.evaluate(async () => {
       __g.god(); G.hz = null; const p = G.player, o = {};

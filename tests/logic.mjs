@@ -131,7 +131,7 @@ try {
   console.log('Bug variants and music');
   {
     const r = await page.evaluate(() => {
-      const o = {};
+      const o = {}; window.__faction = 'bugs'; // campaign paths: even missions are Tithe worlds
       startMission(2); G.maxAliens = 2000; G.aliens.length = 0;
       for (let i = 0; i < 300; i++) { spawnAlien('hunter', 100, 100, false, true); spawnAlien('skitter', 100, 100, false, true); }
       o.earlyVariants = G.aliens.filter(a => a.stalk || a.shield).length;
@@ -143,6 +143,7 @@ try {
       const st = G.aliens.find(a => a.stalk), p = G.player; st.x = p.x + 500; st.y = p.y; st.reveal = 0; st.burn = 0; st.slow = 0; st.stun = 0;
       o.hidden = !stalkerSeen(st); st.burn = 2; o.burning = stalkerSeen(st); st.burn = 0; st.x = p.x + 50; o.close = stalkerSeen(st); st.x = p.x + 500;
       damageAlien(st, 1, 1, 0, false, 5); o.hurt = stalkerSeen(st);
+      window.__faction = null;
       return o;
     });
     check(r.earlyVariants === 0, 'no variants before mission 4');
@@ -493,6 +494,7 @@ try {
   {
     const r = await page.evaluate(() => {
       const o = {};
+      G.faction = 'bugs'; // the mix below is the Swarm's
       const mix = L => { G.level = L; const n = {}; for (let i = 0; i < 4000; i++) { const t = alienType(); n[t] = (n[t] || 0) + 1; } return n; };
       const m2 = mix(2), m4 = mix(4), m12 = mix(12);
       o.early = !m2.flyer && !m2.burrower; o.later = m4.flyer > 0 && m4.burrower > 0 && m12.flyer / 4000 < 0.09 && m12.burrower / 4000 < 0.07;
@@ -775,7 +777,7 @@ try {
   {
     const r = await page.evaluate(() => {
       const o = {}; window.__faction = null;
-      o.early = factionFor(1) === 'bugs' && factionFor(2) === 'bugs';
+      o.early = factionFor(1) === 'bugs' && factionFor(2) === MACH_ID && factionFor(3) === 'bugs';
       let m = 0; for (let L = 3; L < 403; L++) { const f = factionFor(L); if (f !== factionFor(L)) o.notDet = true; if (f === MACH_ID) m++; else if (f !== 'bugs' && f !== CODA_ID) o.badId = true; }
       o.share = m / 400;
       window.__faction = 'tithe'; o.ovr = factionFor(1) === MACH_ID; window.__faction = 'bugs'; o.ovrB = false;
@@ -821,8 +823,8 @@ try {
       startMission(1); o.bugsBack = G.faction === 'bugs' && G.world.nests.every(n => !n.fab) && spawnAlien('skitter', G.player.x + 600, G.player.y, false, true).type === 'skitter';
       return o;
     });
-    check(r.early && !r.notDet && !r.badId, 'factionFor: missions 1-2 are always bugs, later ones are fixed per level');
-    check(r.share > 0.25 && r.share < 0.45, 'about 35% of later missions are Tithe (' + (r.share * 100).toFixed(1) + '%)');
+    check(r.early && !r.notDet && !r.badId, 'factionFor: odd missions are the Swarm front, even ones the Tithe front');
+    check(r.share === 0.5, 'half the missions are Tithe (' + (r.share * 100).toFixed(1) + '%)');
     check(r.ovr && r.ovrB, 'window.__faction overrides the pick');
     check(r.worlds, 'Tithe maps: fabricators with 2-4 vents, no Cantor, Belfry, brood farm or spore tower');
     check(r.gFac && r.swapped && r.prime, 'bug spawns become machines on Tithe maps (the extraction titan becomes an Assessor Prime)');
@@ -866,7 +868,7 @@ try {
     const r = await page.evaluate(() => {
       const o = {}; CODA_ON = true; window.__faction = null;
       const n = { bugs: 0, tithe: 0, coda: 0 }; o.early = true;
-      for (let L = 1; L < 401; L++) { const f = factionFor(L); n[f] = (n[f] || 0) + 1; if (L < 4 && f === CODA_ID) o.early = false; }
+      for (let L = 1; L < 401; L++) { const f = factionFor(L); n[f] = (n[f] || 0) + 1; if (f === CODA_ID) o.early = false; }
       o.shares = { bugs: n.bugs / 400, tithe: n.tithe / 400, coda: n.coda / 400 };
       window.__faction = 'coda'; o.ovr = factionFor(1) === CODA_ID;
       o.worlds = true;
@@ -905,12 +907,12 @@ try {
       for (const h of ns.holes) explode(h.x, h.y, 60, 2000, false);
       o.spire = ns.dead && nestsLeft() === n0 - 1;
       G.aliens.length = 0; const m = spawnAlien('murmur', p.x + 300, p.y, true, true); damageAlien(m, 999, 1, 0, true, 1); o.kills = G.kills === k0 + 1;
-      const ord0 = SAVE.order; SAVE.order = { k: 'hunter', goal: 60, prog: 0, n: 0, reward: 1 }; G.ord = 0; const fl = spawnAlien('flicker', p.x + 300, p.y, true, true); damageAlien(fl, 999, 1, 0, true, 1); o.order = G.ord === 1; SAVE.order = ord0; G.ord = 0;
+      const ord0 = SAVE.order; ORDERS_ON = true; SAVE.order = { k: 'hunter', goal: 60, prog: 0, n: 0, reward: 1 }; G.ord = 0; const fl = spawnAlien('flicker', p.x + 300, p.y, true, true); damageAlien(fl, 999, 1, 0, true, 1); o.order = G.ord === 1; SAVE.order = ord0; G.ord = 0; ORDERS_ON = false;
       window.__faction = null; CODA_ON = false;
       startMission(1); o.bugsBack = G.faction === 'bugs' && G.world.nests.every(n => !n.spire);
       return o;
     });
-    check(r.early && r.shares.bugs > r.shares.tithe && r.shares.coda > 0.12 && r.shares.coda < 0.3 && r.shares.tithe > 0.25, 'factionFor: the Coda hold ~20% of missions from 4, bugs stay the most common, the Tithe keep their share (' + JSON.stringify(r.shares) + ')');
+    check(r.early && r.shares.bugs === 0.5 && r.shares.tithe === 0.5, 'factionFor: the campaign has a Swarm and a Tithe front, the Coda only come by override (' + JSON.stringify(r.shares) + ')');
     check(r.ovr, 'window.__faction = "coda" overrides the pick');
     check(r.worlds && r.labels, 'Coda maps: spires with 3-4 prongs, no Cantor, brood heart, evacuation, Belfry, brood farm or spore tower');
     check(r.gFac && r.swapped && r.great && r.mix, 'bug spawns become Coda units (the extraction titan a Great Requiem), the mix uses all 5 types');
@@ -954,9 +956,9 @@ try {
       o.never = true; for (let L = 1; L < 401; L++) if (factionFor(L) === CODA_ID) o.never = false;
       window.__faction = 'coda'; o.override = factionFor(6) === 'bugs'; window.__faction = null;
       o.worlds = true; for (let L = 1; L <= 30; L++) { const w = genWorld(L); if (w.faction === CODA_ID || w.nests.some(n => n.spire)) o.worlds = false; }
-      o.labels = nestWord(genWorld(6), 2) === 'Nests' && !enemyChip(genWorld(6)).includes('CODA');
+      o.labels = nestWord(genWorld(7), 2) === 'Nests' && !enemyChip(genWorld(7)).includes('CODA');
       // a sector/save from before the switch: its planets now fall back to bugs and load without errors
-      SAVE.level = 6; SAVE.best = 8; warValidate(); startMission(6); G.state = 'play'; G.maxAliens = 2000; G.aliens.length = 0;
+      SAVE.level = 7; SAVE.best = 8; warValidate(); startMission(7); G.state = 'play'; G.maxAliens = 2000; G.aliens.length = 0;
       for (let i = 0; i < 12; i++) spawnAlien(alienType(), G.player.x + Math.cos(i) * 300, G.player.y + Math.sin(i) * 300, true, true);
       o.fallback = G.faction === 'bugs' && G.aliens.length > 0 && G.aliens.every(a => !a.d.coda) && G.world.nests.every(n => !n.spire);
       return o;
@@ -1012,13 +1014,13 @@ try {
     const r = await page.evaluate(() => {
       const o = {}, seen = {};
       let prev = mainFor(1); o.rot = prev === 'uplink';
-      for (let L = 2; L <= 40; L++) { const m = mainFor(L); if (m === prev) o.rot = false; prev = m; if (L <= 30) seen[m] = (seen[m] || 0) + 1; }
+      for (let L = 2; L <= 40; L++) { const m = mainFor(L); if (m === prev && m !== 'boss') o.rot = false; prev = m; seen[m] = (seen[m] || 0) + 1; } // the two fronts end on back-to-back boss levels
       o.seen = seen;
       const sc = CALLIN_BY_ID.sunder.code; o.codeOk = CALLINS.every(c => c.id === 'sunder' || (!c.code.startsWith(sc) && !sc.startsWith(c.code))) && !['DRLUR', 'DLLRU', 'DLDRL', 'DRRLD'].some(k => k.startsWith(sc) || sc.startsWith(k));
       o.need = [0, 1, 2, 3].map(evacNeed); o.loss = [0, 1, 2, 3].map(evacLossMax);
       const lvl = k => { for (let L = 2; L <= 40; L++) if (mainFor(L) === k) return L; };
       const Le = lvl('evac'), Ld = lvl('demo');
-      { const w = genWorld(Le); const E = w.evac; o.evacGen = !!E && w.terminals.length === 0 && E.path.length >= 2 && freeSpot(E.pad.x, E.pad.y, 30) && Math.hypot(E.pad.x - E.x, E.pad.y - E.y) > 500; }
+      { const w = genWorld(Le), w0 = G.world; G.world = w; const E = w.evac; o.evacGen = !!E && w.terminals.length === 0 && E.path.length >= 2 && freeSpot(E.pad.x, E.pad.y, 30) && Math.hypot(E.pad.x - E.x, E.pad.y - E.y) > 500; G.world = w0; }
       // completion: the goal is met when enough colonists reach the pad
       startMission(Le); G.state = 'play'; G.result = null; SAVE.difficulty = 1;
       let E = G.world.evac;
@@ -1239,82 +1241,66 @@ try {
 
   // ===== Sector war map (10b-warmap.js) =====
   await page.evaluate(() => { CODA_ON = false; });
-  console.log('Sector war map');
+  console.log('Campaign war map: two fronts');
   {
     const r = await page.evaluate(() => {
       const o = {}, keep = JSON.stringify(SAVE), daily = G.daily; G.daily = false;
-      // layout: 6-9 planets, connected, levels contiguous across sectors, deterministic
-      let okLayout = true, prevEnd = 0;
-      for (let s = 1; s <= 12; s++) {
+      // layout: two fronts of CAMP_N planets per sector, Swarm on odd levels, Tithe on even, the last one a boss world
+      let okLayout = true;
+      for (let s = 1; s <= 6; s++) {
         const P = warPlanets(s); WAR_MEMO.delete(s); const Q = warPlanets(s);
-        if (P.length < 6 || P.length > 9 || JSON.stringify(P) !== JSON.stringify(Q) || JSON.stringify(P.lanes) !== JSON.stringify(Q.lanes)) okLayout = false;
-        if (P[0].level !== prevEnd + 1) okLayout = false;
-        P.forEach((pl, k) => { if (pl.level !== P[0].level + k || pl.i !== k) okLayout = false; if (k && !pl.adj.some(j => j < k)) okLayout = false; }); // every planet links back toward the landing planet
-        prevEnd = P[P.length - 1].level;
+        if (P.length !== CAMP_N * 2 || JSON.stringify(P) !== JSON.stringify(Q) || JSON.stringify(P.lanes) !== JSON.stringify(Q.lanes)) okLayout = false;
+        if (P[0].level !== warBase(s) || warBase(s + 1) !== warBase(s) + CAMP_N * 2) okLayout = false;
+        P.forEach((pl, i) => {
+          if (pl.i !== i || pl.level !== warBase(s) + 2 * pl.k + pl.path || pl.boss !== (pl.k === CAMP_N - 1) || campBoss(pl.level) !== pl.boss) okLayout = false;
+          if (factionFor(pl.level) !== (pl.path ? 'tithe' : 'bugs')) okLayout = false;
+          if (i && !pl.adj.some(j => j < i)) okLayout = false; // every planet links back toward the landing planet
+        });
       }
       o.layout = okLayout;
-      o.fixed = warPlanets(1)[0].level === 1 && warBase(2) === warPlanets(1).length + 1 && warIndexOf(warPlanets(3)[2].level, 3) === 2;
-      o.stable = JSON.stringify(warPlanets(2).map(p => [p.level, p.x, p.y])) === JSON.stringify([[10, 94, 171], [11, 186, 342], [12, 286, 205], [13, 401, 335], [14, 427, 60], [15, 567, 323], [16, 677, 182], [17, 741, 339], [18, 903, 153]]);
-      o.sig2 = JSON.stringify(warPlanets(2).map(p => [p.level, p.x, p.y]));
+      o.boss = [11, 12].map(L => { const w = genWorld(L); return w.main + ':' + w.colo.kind + ':' + !!w.colo.boss; }).join() === 'boss:worm:true,boss:foundry:true';
+      o.noGiants = [6, 7, 8, 9, 10].every(L => !genWorld(L).colo); // the colossi wait for the boss worlds
+      const names = warPlanets(1).map(pl => warInfo(pl.level).name); o.names = new Set(names).size === names.length && genWorld(12).name === planetName(12);
       // save repair and migration
-      const bad = sanitizeSave({ war: { s: 'x', p: [500, -3, 'a'], a: [{ i: 99, left: 0 }, 7], n: -1 } });
-      o.repair = bad.war.s === 1 && JSON.stringify(bad.war.p) === '[100,0,0]' && bad.war.a.length === 1 && bad.war.a[0].i === 11 && bad.war.a[0].left === 1 && bad.war.n === 0;
+      const bad = sanitizeSave({ war: { s: 'x', p: [500, -3, 'a'], n: -1, v: 2 } });
+      o.repair = bad.war.s === 1 && bad.war.v === 2 && JSON.stringify(bad.war.p) === '[100,0,0]' && bad.war.n === 0;
       o.oldNull = sanitizeSave({ level: 3 }).war === null && sanitizeSave(null).war === null;
-      replaceSave({ level: 4, best: 4, lib: 0, sector: 1 });
-      let w = warState(); o.migBest = w.p[0] === 100 && w.p[1] === 100 && w.p[2] === 100 && w.p[3] === 0 && warStateOf(w, warPlanets(1), 3) === 'contested';
-      replaceSave({ level: 1, best: 1, lib: 50, sector: 1 });
-      w = warState(); const n1 = warPlanets(1).length; o.migLib = w.p.reduce((a, b) => a + b, 0) === Math.round(0.5 * n1 * 100) && w.p[0] === 100;
-      replaceSave({ level: 30, best: 30, lib: 90, sector: 1 });
-      w = warState(); o.migNoFree = w.p.some(v => v < 100);
-      o.migLevel = (warValidate(), warIndexOf(SAVE.level) >= 0);
-      // unlock rules
+      replaceSave({ level: 5, best: 5, sector: 1 });
+      let w = warState(), P = warPlanets(1);
+      o.migBest = w.v === 2 && w.p.join() === '100,100,0,0,0,0,100,100,0,0,0,0' && warStateOf(w, P, 2) === 'contested' && warStateOf(w, P, 8) === 'contested';
+      replaceSave({ level: 30, best: 30, sector: 1, war: { s: 1, p: [100, 50, 100], a: [], n: 3 } });
+      w = warState(); o.migNoFree = w.p.filter(v => v >= 100).length === 10 && !w.p[5] && !w.p[11] && (warValidate(), warIndexOf(SAVE.level) >= 0);
+      // unlock rules: a fresh sector opens only the landing planet; the Tithe front opens after it
       replaceSave({ level: 1, best: 1, sector: 1 });
-      w = warState(); let P = warPlanets(1);
-      o.freshOpen = P.filter(pl => warStateOf(w, P, pl.i) !== 'locked').map(pl => pl.i).join() === '0';
-      o.noPickLocked = !warPick(P[P.length - 1].level);
-      const g1 = warAfterMission(1, true, 1, false, () => 0.99); // Normal: +60
-      o.gain = g1.from === 0 && g1.to === 60 && g1.gain === 60 && SAVE.level === 1;
-      const g2 = warAfterMission(1, true, 1, false, () => 0.99);
-      o.liberate = g2.to === 100 && g2.opened.length === P[0].adj.length && P[0].adj.every(j => warStateOf(warState(), P, j) === 'contested') && SAVE.level !== 1 && warIndexOf(SAVE.level) > 0;
-      const lv = SAVE.level, k = warIndexOf(lv); warAfterMission(lv, true, 1, false, () => 0.99);
-      const before = warState().p[k]; warAfterMission(lv, false, 1, false, () => 0.99);
-      o.loss = warState().p[k] === Math.max(0, before - 10);
-      o.libSync = SAVE.lib === warLib(warState());
-      // defence events: start, tick, defend, fall
-      replaceSave({ level: 1, best: 1, sector: 1, war: { s: 1, p: P.map((_, i) => (i < 3 ? 100 : 0)), a: [], n: 5 } });
-      const ev = warAfterMission(P[3].level, true, 0, false, () => 0); // rnd 0 = an attack always starts
-      w = warState();
-      o.attack = !!ev.attack && w.a.length === 1 && w.a[0].left === WAR_DEF_LEFT && w.p[w.a[0].i] === 100 && warStateOf(w, P, w.a[0].i) === 'attack';
-      o.suggest = SAVE.level === P[w.a[0].i].level || warSuggest() === P[w.a[0].i].level;
-      const ti = w.a[0].i, other = P.find(pl => warStateOf(w, P, pl.i) === 'contested').level;
-      warAfterMission(other, false, 0, false, () => 0.99);
-      o.tick = warState().a[0].left === WAR_DEF_LEFT - 1;
-      const d = warAfterMission(P[ti].level, true, 0, false, () => 0.99);
-      o.defend = d.defended && warState().a.length === 0 && warState().p[ti] === 100;
-      replaceSave({ level: 1, best: 1, sector: 1, war: { s: 1, p: P.map((_, i) => (i < 3 ? 100 : 0)), a: [{ i: 1, left: 1 }], n: 5 } });
-      const f = warAfterMission(P[3].level, false, 0, false, () => 0.99);
-      o.fall = f.lost.length === 1 && warState().p[1] === 50 && warState().a.length === 0 && warStateOf(warState(), P, 1) === 'contested';
-      // sector freedom
-      replaceSave({ level: P[P.length - 1].level, best: 9, sector: 1, war: { s: 1, p: P.map((_, i) => (i < P.length - 1 ? 100 : 90)), a: [], n: 9 } });
-      const fr = warAfterMission(P[P.length - 1].level, true, 1, false, () => 0.99);
-      o.freed = fr.freed && SAVE.sector === 2 && SAVE.lib === 0 && SAVE.level === warPlanets(2)[0].level && warState().p.every(v => v === 0) && warState().s === 2;
-      // quitting never starts a defence event
-      replaceSave({ level: 1, best: 1, sector: 1, war: { s: 1, p: P.map((_, i) => (i < 3 ? 100 : 0)), a: [], n: 5 } });
-      warQuit(P[3].level); o.quit = warState().a.length === 0;
+      w = warState(); P = warPlanets(1);
+      o.freshOpen = P.filter(pl => warStateOf(w, P, pl.i) !== 'locked').map(pl => pl.i).join() === '0' && !warPick(P[1].level) && !warPick(2);
+      const g1 = warAfterMission(1, false, 1, false);
+      o.loss = g1.to === 0 && warState().p[0] === 0;
+      const g2 = warAfterMission(1, true, 1, false);
+      o.win = g2.to === 100 && g2.gain === 100 && g2.opened.length === 2 && warStateOf(warState(), P, 1) === 'contested' && warStateOf(warState(), P, CAMP_N) === 'contested' && SAVE.level === 3;
+      o.replay = warAfterMission(1, true, 1, false).gain === 0 && SAVE.level === 3;
+      o.libSync = SAVE.lib === warLib(warState()) && SAVE.lib === Math.floor(100 / (CAMP_N * 2));
+      // finishing one front sends you to the other; both bosses free the sector
+      replaceSave({ level: 11, best: 11, sector: 1, war: { v: 2, s: 1, p: P.map(pl => (pl.k < CAMP_N - 1 ? 100 : 0)), n: 9 } });
+      const b1 = warAfterMission(11, true, 1, false);
+      o.pathDone = b1.pathDone && b1.boss && !b1.freed && SAVE.level === 12;
+      const b2 = warAfterMission(12, true, 1, false);
+      o.freed = b2.freed && SAVE.sector === 2 && SAVE.lib === 0 && SAVE.level === warBase(2) && warState().p.every(v => v === 0) && warState().s === 2;
+      // quitting changes nothing
+      replaceSave({ level: 3, best: 3, sector: 1, war: { v: 2, s: 1, p: P.map(pl => (pl.i === 0 ? 100 : 0)), n: 1 } });
+      warQuit(3); o.quit = warState().p.join() === P.map(pl => (pl.i === 0 ? 100 : 0)).join();
       replaceSave(JSON.parse(keep)); G.daily = daily;
       return o;
     });
-    check(r.layout, 'every sector has 6-9 planets, connected by lanes, with levels following on from the sector before');
-    check(r.fixed && r.stable, 'the planet to mission level mapping stays stable' + (r.stable ? '' : ' ' + r.sig2));
+    check(r.layout, 'every sector has a Swarm and a Tithe front of ' + 6 + ' planets each, levels following on, the last one a boss world');
+    check(r.boss && r.noGiants && r.names, 'boss worlds have their faction’s colossus as the main objective; no optional giants elsewhere; planet names are unique in a sector');
     check(r.repair && r.oldNull, 'the war save is repaired, old saves have none');
-    check(r.migBest && r.migLib && r.migNoFree && r.migLevel, 'old saves migrate: won missions and the sector % become liberated planets, never a free sector');
-    check(r.freshOpen && r.noPickLocked, 'a new sector opens only the landing planet; locked planets can not be picked');
-    check(r.gain && r.liberate, 'wins raise the planet, liberating it opens its neighbours and moves on');
-    check(r.loss && r.libSync, 'a loss lowers a contested planet; the sector bar is the planet average');
-    check(r.attack && r.suggest && r.tick, 'defence events hit a liberated planet, are suggested first and count down per mission');
-    check(r.defend && r.fall, 'winning there defends it, running out drops it to contested');
-    check(r.freed, 'liberating every planet frees the sector and starts the next one');
-    check(r.quit, 'an abandoned mission never starts a defence event');
+    check(r.migBest && r.migNoFree, 'old saves migrate: won missions become liberated planets, never a boss world');
+    check(r.freshOpen, 'a new sector opens only the landing planet; locked planets can not be picked');
+    check(r.loss && r.win && r.replay, 'a loss changes nothing; one win liberates a planet and opens the next one (and the Tithe front)');
+    check(r.libSync, 'the sector bar is the share of liberated planets');
+    check(r.pathDone && r.freed, 'beating one boss sends you to the other front; both bosses free the sector');
+    check(r.quit, 'an abandoned mission changes nothing on the war');
   }
   // ===== Weapon attachments (04g-attachments.js) =====
   console.log('Weapon attachments');
@@ -1648,7 +1634,7 @@ try {
     const r = await page.evaluate(() => {
       const o = {}; window.__faction = null; window.__colossus = null;
       const kinds = {}; o.early = true; o.match = true;
-      for (let L = 1; L <= 60; L++) { const w = genWorld(L); if (!w.colo) continue; if (L < 6) o.early = false; kinds[w.colo.kind] = 1; if (COLO_KIND[w.faction] !== w.colo.kind) o.match = false; if (d2(w.colo.x, w.colo.y, w.start.x, w.start.y) < 1300 * 1300) o.match = false; }
+      for (let L = 1; L <= 60; L++) { const w = genWorld(L); if (!w.colo) { if (campBoss(L)) o.match = false; continue; } if (!campBoss(L) || !w.colo.boss) o.early = false; kinds[w.colo.kind] = 1; if (COLO_KIND[w.faction] !== w.colo.kind) o.match = false; if (d2(w.colo.x, w.colo.y, w.start.x, w.start.y) < 1300 * 1300) o.match = false; }
       o.kinds = Object.keys(kinds).sort().join();
       window.__colossus = 'off'; o.off = [6, 8, 12, 16, 18].every(L => !genWorld(L).colo);
       window.__colossus = 'worm'; window.__faction = 'bugs'; o.forced = genWorld(2).colo && genWorld(2).colo.kind === 'worm';
@@ -1670,10 +1656,10 @@ try {
       let bad = 0;
       for (let i = 0; i < 600; i++) { buildAlienGrid(); updateColossi(1 / 30); for (const a of B.parts) if (![a.x, a.y, a.h].every(Number.isFinite)) bad++; if (B.state === 'arc') o.surfaced = true; }
       o.bad = bad; o.engaged = coloEngaged() === B;
-      const k0 = G.kills, s0 = G.world.samples.length; G.ord = 0; const ok = SAVE.order; SAVE.order = { k: 'colossus', goal: 2, prog: 0, n: 1, reward: { c: 8, r: 2 } };
+      const k0 = G.kills, s0 = G.world.samples.length; G.ord = 0; const ok = SAVE.order; ORDERS_ON = true; SAVE.order = { k: 'colossus', goal: 2, prog: 0, n: 1, reward: { c: 8, r: 2 } };
       coloDown(B, 1, 0); buildAlienGrid(); updateAliens(0.016);
       o.down = B.dead && G.kills === k0 + 1 && G.world.samples.length === s0 + 4 && G.ord === 1 && !G.aliens.some(a => a.colo) && !coloEngaged();
-      SAVE.order = ok;
+      SAVE.order = ok; ORDERS_ON = false;
       // the walking factory: chin gun shoots off, drops a squad, small arms bounce off the front
       G.aliens.length = 0; G.colossi.length = 0; G.stop = 0;
       const F = spawnColossus('foundry', p.x + 400, p.y); F.ang = Math.PI; foundryPlace(F); coloWake(F);
@@ -1685,7 +1671,7 @@ try {
       G.aliens.length = 0; G.colossi.length = 0; updateColossi(0.016);
       return o;
     });
-    check(r.early && r.match && r.kinds === 'fermata,foundry,worm', 'colossi wait only on missions 6+, one per faction, far from the landing zone (' + r.kinds + ')');
+    check(r.early && r.match && r.kinds === 'foundry,worm', 'colossi wait only on the boss worlds, one per faction, far from the landing zone (' + r.kinds + ')');
     check(r.off && r.forced && r.order, 'window.__colossus forces or blocks it; a Major Order counts giant kills');
     check(r.parts && r.cap && r.asleep, 'a worm is 12 parts in the alien grid that do not count against the bug cap');
     check(r.underSafe && r.armour, 'it cannot be hurt underground; small arms barely scratch it, heavy rounds bite and wake it');
@@ -1762,10 +1748,10 @@ try {
   console.log('Operations, Blitz and Eradication');
   {
     const r = await page.evaluate(() => {
-      const o = {}, keep = JSON.stringify(SAVE), daily = G.daily; G.daily = false;
+      const o = {}, keep = JSON.stringify(SAVE), daily = G.daily; G.daily = false; OPS_ON = true; // operations are off in the campaign; the machinery is still tested
       // quick missions join the rotation from mission 3, never twice in a row
       const ms = []; for (let L = 1; L <= 60; L++) ms.push(mainFor(L));
-      o.rotQuick = ms.includes('blitz') && ms.includes('erad') && ms.slice(0, 2).every(m => !QUICK.includes(m)) && ms.every((m, i) => !i || m !== ms[i - 1]);
+      o.rotQuick = ms.includes('blitz') && ms.includes('erad') && ms.slice(0, 2).every(m => !QUICK.includes(m)) && ms.every((m, i) => !i || m !== ms[i - 1] || m === 'boss');
       // an operation picks the main objective of its planet (never on a Daily Op)
       const fake = steps => ({ lvl: 7, name: 'Test', steps, mods: ['thin'], i: 0, res: [], di: 1 });
       const facs = {};
@@ -1829,7 +1815,7 @@ try {
       if (n === 3) { startMission(L); G.result = 'win'; endMission(); }
       const pr = G.opRes;
       o.end = !SAVE.op && pr && pr.done && pr.pay.wins === n - 1 && pr.pay.grade === opGrade(n - 1, n) && SAVE.samples.c >= pr.pay.c && /op-res end/.test(document.body.innerHTML);
-      replaceSave(JSON.parse(keep)); G.daily = daily; window.__faction = undefined; startMission(SAVE.level); G.state = 'menu';
+      replaceSave(JSON.parse(keep)); G.daily = daily; window.__faction = undefined; OPS_ON = false; startMission(SAVE.level); G.state = 'menu';
       return o;
     });
     check(r.rotQuick, 'Blitz and Eradication join the mission rotation from mission 3, never twice in a row');

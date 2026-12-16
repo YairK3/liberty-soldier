@@ -10,14 +10,18 @@ const FACTIONS = {
 };
 /* which enemy holds a mission: 1-2 always bugs, then a seeded ~35% are machines and, from mission 4, ~32% of the rest are the Coda.
    window.__faction ('bugs' / 'tithe' / 'coda') overrides it. */
+/* the campaign (10b-warmap.js) runs two liberation paths per sector: odd mission levels are the Swarm path, even ones the
+   Tithe path, CAMP_N planets each, the last one a boss world (a colossus is the main objective). */
+const CAMP_N = 6;
+function campPath(level) { return ((Math.max(1, level | 0) - 1) % 2); } // 0 = Swarm, 1 = Tithe
+function campStep(level) { return (((Math.max(1, level | 0) - 1) % (CAMP_N * 2)) / 2) | 0; } // 0..CAMP_N-1 along its path
+function campBoss(level) { return level > 0 && campStep(level) === CAMP_N - 1; }
 function factionFor(level) {
   const o = typeof window !== 'undefined' ? window.__faction : null;
   if (o === 'bugs') return 'bugs';
   if (o === MACH_ID || o === 'machines') return MACH_ID;
   if (o === 'coda') return CODA_ON ? 'coda' : 'bugs'; // CODA_ON (04h-coda) is the master switch
-  if (!(level > 2)) return 'bugs';
-  if (mulberry32(((level | 0) * 15013) ^ 0x7e7b0)() < 0.35) return MACH_ID;
-  return CODA_ON && level >= 4 && mulberry32(((level | 0) * 26759) ^ 0x0c0da)() < 0.32 ? 'coda' : 'bugs'; // the Coda (04h-coda): ~21% of missions from 4, when on
+  return campPath(level) ? MACH_ID : 'bugs';
 }
 const isMach = () => G.faction === MACH_ID;
 const facInfo = f => FACTIONS[f] || FACTIONS.bugs;
