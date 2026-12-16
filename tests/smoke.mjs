@@ -73,7 +73,7 @@ try {
         a.emerge = 0;
       }
       buildAlienGrid();
-      const results = { width: cv.width, height: cv.height, bugs: G.aliens.length, painted: !!pimg('bug-skitter') };
+      const results = { width: cv.width, height: cv.height, bugs: G.aliens.length, painted: !!pimg('sw-skitter-f') };
       for (const mode of ['full', 'repeat', 'adaptive', 'steady']) {
         const adaptive = mode === 'adaptive' || mode === 'steady';
         const frames = adaptive ? 180 : 60;

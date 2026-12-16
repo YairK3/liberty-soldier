@@ -44,13 +44,13 @@ function paintMachBody(a, R, vs) {
     ctx.drawImage(lim, li * LT.cell, f * LT.cell, LT.cell, LT.cell, -LS / 2, -LS / 2, LS, LS); ctx.restore();
   }
   const hot = T.hot && (a.state === 1 || a.state === 4) ? 32 : 0, i = pIdx(a.ang), S = T.world * m, kick = t === 'assessor' && a.fireT > 0 ? -R * 0.04 : 0;
-  ctx.save(); ctx.rotate(-i / 32 * TAU);
-  drawRelief(ctx, 'steel', im, i % 8 * T.cell, Math.floor((hot + i) / 8) * T.cell,
-    T.cell, T.cell, kick - S/2, -S/2, S, S);
+  // weight: the hull lurches onto each footfall (walkers) or shivers on its tracks; drawing only, the hitbox does not move
+  const mv = 1, sw = Math.sin(a.ph || 0), heavyK = t === 'assessor' ? 1 : t === 'bailiff' ? 0.7 : t === 'shear' ? 0.5 : 0;
+  const lurch = heavyK * mv * Math.abs(sw), roll = heavyK * mv * sw * 0.035, bob = 1 + 0.018 * lurch;
+  ctx.save(); if (roll) ctx.rotate(roll); ctx.rotate(-i / 32 * TAU); if (lurch) ctx.scale(bob, bob);
+  ctx.drawImage(im, i % 8 * T.cell, Math.floor((hot + i) / 8) * T.cell, T.cell, T.cell, kick - S / 2, -S / 2, S, S); // baked final: no runtime relief pass
   if (a.flash > 0) { const sl = pSil('tithe-' + k, T.cell, hot + i); if (sl) { ctx.globalAlpha *= Math.min(0.8, a.flash * 9); ctx.drawImage(sl, -S / 2 + kick, -S / 2, S, S); } }
   ctx.restore();
-  ctx.fillStyle = '#ef4444';
-  ctx.fillRect(R * .39, -R * .32, R * .15, R * .64);
   // live accents in the procedural frame (R units)
   const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
   if (t === 'assessor' && (a.state === 1 || a.state === 3)) { ctx.fillStyle = 'rgba(255,120,50,' + (0.45 + 0.35 * Math.sin(G.t * 40)) + ')'; for (const sd of [-1, 1]) { bE(ctx, R * 1.24, sd * R * 0.95, R * 0.13, R * 0.2); ctx.fill(); } }
@@ -130,7 +130,7 @@ function paintGlowTithe(gg, w, vis) {
     const k = pKey(a), T = PTI[k]; if (!T || !pimg('tithe-' + k)) continue; const c = pTint('tithe-' + k + '-glow', PTI.glow); if (!c) continue;
     const i = pIdx(a.ang), hot = T.hot && (a.state === 1 || a.state === 4) ? 32 : 0, h = a.dropIn && a.emerge > 0 ? (a.emerge / 0.55) * 220 : a.d.fly ? (a.h || 0) : 0;
     const S = T.world * (a.r / T.r0) * (1 + h / 600);
-    gg.save(); gg.translate(a.x, a.y - h); gg.rotate(a.ang - i / 32 * TAU); gg.globalAlpha = a.state === 1 ? 0.95 : 0.7; pCell(gg, c, T.cell / 2, 8, hot + i, 0, 0, S); gg.restore();
+    gg.save(); gg.translate(a.x, a.y - h); gg.rotate(a.ang - i / 32 * TAU); gg.globalAlpha = a.state === 1 ? 0.85 : 0.5; pCell(gg, c, T.cell / 2, 8, hot + i, 0, 0, S); gg.restore();
   }
   gg.globalAlpha = 1;
   for (const n of w.nests) {

@@ -36,29 +36,34 @@ function CORE() {
 
   // ---------- materials: albedo (sRGB hex -> linear), rough, metal, micro-relief kind, emissive ----------
   const M = {
-    armour: { c: hex('#24272c'), r: 0.4, m: 0.45, k: 'plate' },
-    armour2: { c: hex('#2e3238'), r: 0.36, m: 0.45, k: 'plate' },
-    dark: { c: hex('#1b1d20'), r: 0.55, m: 0.25, k: 'plate' },
-    trim: { c: hex('#e2ac2c'), r: 0.42, m: 0.1, k: 'paint', trim: 1 },
-    helmet: { c: hex('#263d52'), r: 0.16, m: 0.55, k: 'gloss' },
+    armour: { c: hex('#74776b'), r: 0.46, m: 0.15, k: 'plate' },     // painted composite plate (warm field grey)
+    armour2: { c: hex('#5a5d55'), r: 0.5, m: 0.15, k: 'plate' },   // secondary plates, a shade darker
+    dark: { c: hex('#25272a'), r: 0.55, m: 0.25, k: 'plate' },
+    trim: { c: hex('#d9a52c'), r: 0.45, m: 0.1, k: 'paint', trim: 1 },
+    helmet: { c: hex('#797c70'), r: 0.32, m: 0.15, k: 'gloss' },
     visor: { c: hex('#04161d'), r: 0.04, m: 0.3, e: [0.03, 0.5, 0.68], k: 'none' },
-    fabric: { c: hex('#27282a'), r: 0.86, m: 0.02, k: 'cloth' },
-    canvas: { c: hex('#33312b'), r: 0.9, m: 0, k: 'cloth' },
-    strap: { c: hex('#1e1f1b'), r: 0.8, m: 0, k: 'web' },
-    buckle: { c: hex('#5b5f63'), r: 0.3, m: 0.9, k: 'metal' },
-    glove: { c: hex('#1c1c1b'), r: 0.62, m: 0.08, k: 'leather' },
-    boot: { c: hex('#191a1b'), r: 0.7, m: 0.05, k: 'leather' },
-    gun: { c: hex('#24272b'), r: 0.3, m: 0.85, k: 'metal' },
-    gunlite: { c: hex('#3c4148'), r: 0.34, m: 0.8, k: 'metal' },
-    poly: { c: hex('#17191b'), r: 0.62, m: 0.1, k: 'poly' },
-    pack: { c: hex('#272b30'), r: 0.5, m: 0.3, k: 'plate' },
-    olive: { c: hex('#4b5537'), r: 0.55, m: 0.2, k: 'plate' },
-    olive2: { c: hex('#3c4430'), r: 0.6, m: 0.2, k: 'plate' },
+    visorD: { c: hex('#0a1a22'), r: 0.05, m: 0.5, k: 'none' },      // visor glass around the lit slit
+    fabric: { c: hex('#313437'), r: 0.86, m: 0.02, k: 'cloth' },    // undersuit
+    fabric2: { c: hex('#55533f'), r: 0.9, m: 0, k: 'cloth' },       // trousers (drab)
+    canvas: { c: hex('#505241'), r: 0.9, m: 0, k: 'cloth' },        // pouches, pack
+    canvas2: { c: hex('#434536'), r: 0.9, m: 0, k: 'cloth' },
+    strap: { c: hex('#2a2b25'), r: 0.8, m: 0, k: 'web' },
+    buckle: { c: hex('#7c8085'), r: 0.3, m: 0.9, k: 'metal' },
+    glove: { c: hex('#2a2a29'), r: 0.62, m: 0.08, k: 'leather' },
+    boot: { c: hex('#242322'), r: 0.6, m: 0.05, k: 'leather' },
+    sole: { c: hex('#161616'), r: 0.9, m: 0, k: 'poly' },
+    gun: { c: hex('#33373c'), r: 0.3, m: 0.85, k: 'metal' },
+    gunlite: { c: hex('#565c63'), r: 0.34, m: 0.8, k: 'metal' },
+    poly: { c: hex('#26282b'), r: 0.62, m: 0.1, k: 'poly' },
+    furn: { c: hex('#5d5646'), r: 0.66, m: 0.05, k: 'poly' },       // weapon furniture (stocks, handguards): drab polymer
+    pack: { c: hex('#4b4f54'), r: 0.5, m: 0.3, k: 'plate' },
+    olive: { c: hex('#5b6642'), r: 0.55, m: 0.2, k: 'plate' },
+    olive2: { c: hex('#4a533a'), r: 0.6, m: 0.2, k: 'plate' },
     brass: { c: hex('#b88f3e'), r: 0.25, m: 0.9, k: 'metal' },
     red: { c: hex('#8c2a1f'), r: 0.5, m: 0.05, k: 'poly' },
     copper: { c: hex('#9a5f34'), r: 0.3, m: 0.9, k: 'metal' },
-    steel: { c: hex('#6c7177'), r: 0.28, m: 0.95, k: 'metal' },
-    lens: { c: hex('#0a2a33'), r: 0.03, m: 0.2, e: [0.04, 0.32, 0.42], k: 'none' },
+    steel: { c: hex('#7d838a'), r: 0.28, m: 0.95, k: 'metal' },
+    lens: { c: hex('#0a2a33'), r: 0.03, m: 0.6, e: [0.012, 0.09, 0.12], k: 'none' },
     redlens: { c: hex('#2a0806'), r: 0.03, m: 0.2, e: [0.5, 0.06, 0.03], k: 'none' },
     led: { c: hex('#1a3a12'), r: 0.3, m: 0, e: [0.25, 1.0, 0.3], k: 'none' },
     cyan: { c: hex('#0b3a48'), r: 0.1, m: 0.2, e: [0.15, 0.75, 1.0], k: 'none' },
@@ -68,10 +73,11 @@ function CORE() {
     green: { c: hex('#1a3a12'), r: 0.3, m: 0, e: [0.2, 0.9, 0.25], k: 'none' },
     medic: { c: hex('#2e6b34'), r: 0.5, m: 0.1, k: 'paint' },
     white: { c: hex('#c9c7bd'), r: 0.5, m: 0.1, k: 'paint' },
-    cape: { c: hex('#2d2722'), r: 0.78, m: 0, k: 'cloth' },
-    capeEdge: { c: hex('#26211d'), r: 0.85, m: 0, k: 'cloth' },
-    capeMark: { c: hex('#a98a3a'), r: 0.8, m: 0, k: 'cloth' },
-    wood: { c: hex('#4a3322'), r: 0.6, m: 0, k: 'poly' },
+    cape: { c: hex('#3c4239'), r: 0.82, m: 0, k: 'cloth' },         // weathered ranger-green canvas
+    capeEdge: { c: hex('#2f342c'), r: 0.88, m: 0, k: 'cloth' },
+    capeMark: { c: hex('#9a9478'), r: 0.8, m: 0, k: 'cloth' },
+    capeTrim: { c: hex('#b08a2c'), r: 0.85, m: 0, k: 'cloth', trim: 1 },
+    wood: { c: hex('#5a3d28'), r: 0.6, m: 0, k: 'poly' },
   };
   const BARE = hex('#8e9298'), GRIME = hex('#3a2e22'), DUST = hex('#8a7258');
   const matNames = Object.keys(M), MIDX = Object.fromEntries(matNames.map((n, i) => [n, i]));
@@ -106,33 +112,48 @@ function CORE() {
       h(x, y) { const d = Math.hypot(x - cx, y - cy); if (d >= r) return NONE; const e = r - d; let z = ztop - (e < bv ? bv - Math.sqrt(Math.max(0, bv * bv - (bv - e) * (bv - e))) : 0);
         if (o.det) z += o.det((x - cx) / r, (y - cy) / r, d / r, x, y); return z; } };
   }
+  /* faceted plate: an n-gon (apothem norm, stretched to a x b, turned by rot) whose height follows a piecewise-linear profile
+     prof = [[r, z fraction], ...] from the centre (r 0) to the edge (r 1): every face is a true plane with crisp edges between them.
+     o.n sides, o.off turns the polygon inside its ellipse, o.prof; det/mat get (u, v, r) with r = the polygon norm */
+  function facet(cx, cy, cz, a, b, c, rot = 0, mat = 'armour', o = {}) {
+    const cr = Math.cos(rot), sr = Math.sin(rot), n = o.n || 8, off = o.off || 0, prof = o.prof || [[0, 1], [0.5, 0.94], [0.82, 0.66], [1, 0.12]], D = [];
+    for (let i = 0; i < n; i++) D.push([Math.cos(i / n * TAU + off), Math.sin(i / n * TAU + off)]);
+    const pr = r => { for (let i = 1; i < prof.length; i++) if (r <= prof[i][0]) { const t = (r - prof[i - 1][0]) / (prof[i][0] - prof[i - 1][0]); return prof[i - 1][1] + (prof[i][1] - prof[i - 1][1]) * t; } return prof[prof.length - 1][1]; };
+    const nrm = (u, v) => { let m = -9; for (let i = 0; i < n; i++) { const d = u * D[i][0] + v * D[i][1]; if (d > m) m = d; } return m; };
+    return { bx: cx, by: cy, br: Math.max(a, b) / Math.cos(Math.PI / n) * 1.03, mat, o, uv(x, y) { const dx = x - cx, dy = y - cy; return [(dx * cr + dy * sr) / a, (-dx * sr + dy * cr) / b]; }, nrm,
+      h(x, y) { const [u, v] = this.uv(x, y), r = nrm(u, v); if (r >= 1) return NONE; let z = cz + c * pr(r); if (o.det) z += o.det(u, v, r, x, y); return z; } };
+  }
   const groove = (d, w, depth) => -depth * Math.exp(-(d * d) / (w * w));
   const rivet = (u, v, pts, rr, hgt) => { let z = 0; for (const [a, b] of pts) { const d2 = (u - a) * (u - a) + (v - b) * (v - b); if (d2 < rr * rr) z = Math.max(z, hgt * Math.sqrt(1 - d2 / (rr * rr))); } return z; };
 
   // ---------- the trooper ----------
-  const WT = { // weight classes: torso radii, pauldron size, extras
-    l: { tx: 11.4, ty: 14.2, pa: 7.2, pb: 5.0, pz: 30.5, py: 11.6, lame: 0, chest: 0.85, plate: 0 },
-    m: { tx: 12.4, ty: 15.4, pa: 8.6, pb: 6.0, pz: 32, py: 12.4, lame: 1, chest: 1, plate: 0 },
-    h: { tx: 13.2, ty: 16.6, pa: 10.0, pb: 7.0, pz: 33.5, py: 13.4, lame: 2, chest: 1.12, plate: 1 },
+  /* Read from straight above, a person is a head between two shoulders: the helmet and the pauldrons carry the light plate colour,
+     the undersuit, collar and webbing between them stay dark, so the figure never closes up into one blob. */
+  const WT = { // weight classes: torso radii (tx front-back, ty across), pauldron size, extras
+    l: { tx: 8.4, ty: 12.4, pa: 6.2, pb: 4.2, pz: 29.5, py: 12.9, lame: 0, chest: 0.9, plate: 0 },
+    m: { tx: 9.0, ty: 13.2, pa: 7.0, pb: 4.7, pz: 30.5, py: 13.5, lame: 1, chest: 1, plate: 0 },
+    h: { tx: 9.8, ty: 14.2, pa: 8.2, pb: 5.6, pz: 32, py: 14.2, lame: 2, chest: 1.12, plate: 1 },
   };
-  /* poses: hand positions [x, y, z] for the right (grip) and left (support) hands, elbows, gun line */
+  /* poses: hand positions [x, y, z] for the right (grip) and left (support) hands, elbows, gun line.
+     Guns are z-tested against the body at bake time and drawn over it, so a hand shows only where it really is above the gun. */
   const POSE = {
-    rifle: { gy: 7.2, gz: 39.5, rh: [12.5, 8.8, 41.8], lh: [21, 5.0, 42.2], re: [5.2, 16.8, 34.5], le: [8.5, -9.8, 35.5] },
-    heavy: { gy: 9.2, gz: 37.5, rh: [9.5, 11.4, 40.2], lh: [22.5, 5.6, 42.6], re: [2.5, 18.5, 33.5], le: [10.5, -8.4, 35.5] },
-    shoulder: { gy: 11.8, gz: 47.5, rh: [9.5, 15.2, 42.5], lh: [19.5, 10.8, 43.5], re: [2.5, 19.5, 34.5], le: [9.5, -6.5, 36.5] },
-    pistol: { gy: 2.6, gz: 40.5, rh: [19.2, 3.9, 42.2], lh: [18.2, 0.6, 41.8], re: [9.5, 11.5, 36], le: [9.2, -8.2, 36] },
+    rifle: { gy: 7.2, gz: 39.5, rh: [12, 10.4, 39.6], lh: [22, 4.2, 41.2], re: [4.6, 17.0, 34.5], le: [9.5, -10.4, 35.5] },
+    heavy: { gy: 9.2, gz: 37.5, rh: [8.5, 12.6, 38.6], lh: [21.5, 5.4, 42.4], re: [1.5, 18.6, 33.5], le: [10.5, -8.8, 35.5] },
+    shoulder: { gy: 11.8, gz: 47.5, rh: [9.5, 15.6, 42.5], lh: [19.5, 9.4, 43.5], re: [2.5, 19.5, 34.5], le: [9.5, -6.5, 36.5] },
+    pistol: { gy: 2.6, gz: 40.5, rh: [19.2, 4.4, 41.6], lh: [18.2, 0.4, 41.2], re: [9.5, 12.0, 36], le: [9.2, -8.6, 36] },
   };
-  function armDet(t, d, x, y) { return groove(Math.sin(t * 7 + vn(x * 0.5, y * 0.5, 3) * 2.5), 0.45, 0.14); }
+  function armDet(t, d, x, y) { return groove(Math.sin(t * 7 + vn(x * 0.5, y * 0.5, 3) * 2.5), 0.45, 0.2) + (fbm(x * 0.7, y * 0.7, 61, 2) - 0.5) * 0.35; } // sleeve folds
   function armPrims(P, side, S, E, H) { // shoulder S -> elbow E -> hand H (3D), side -1 left / 1 right
     const out = [];
-    out.push(cap(S[0], S[1], S[2], E[0], E[1], E[2], 4.0, 3.5, 'fabric', { det: armDet }));
-    out.push(cap(E[0], E[1], E[2] + 0.3, H[0] - (H[0] - E[0]) * 0.12, H[1] - (H[1] - E[1]) * 0.12, H[2] - 2.2, 3.4, 2.8, 'fabric', { det: armDet }));
-    const vA = 0.28, vB = 0.74, ax = E[0] + (H[0] - E[0]) * vA, ay = E[1] + (H[1] - E[1]) * vA, bx = E[0] + (H[0] - E[0]) * vB, by = E[1] + (H[1] - E[1]) * vB;
-    out.push(cap(ax, ay, E[2] + 1.8 + (H[2] - E[2]) * vA * 0.6, bx, by, E[2] + 2.2 + (H[2] - E[2]) * vB * 0.7, 3.25, 2.95, 'armour2', { flat: 0.72, det: (t, d) => groove(t - 0.5, 0.05, 0.45) + groove(d - 0.82, 0.05, 0.25) + rivet(t, d, [[0.12, 0], [0.88, 0]], 0.06, 0.25) })); // vambrace
-    out.push(ell(E[0], E[1], E[2] - 0.6, 3.5, 3.1, 3.6, side * 0.6, 'armour', { p: 2.5, q: 0.45, det: (u, v, r) => groove(Math.sqrt(r) - 0.7, 0.04, 0.35) })); // elbow guard
+    out.push(cap(S[0], S[1], S[2], E[0], E[1], E[2], 3.8, 3.4, 'fabric', { det: armDet }));
+    out.push(cap(E[0], E[1], E[2] + 0.3, H[0] - (H[0] - E[0]) * 0.12, H[1] - (H[1] - E[1]) * 0.12, H[2] - 2.2, 3.3, 2.7, 'fabric', { det: armDet }));
+    const vA = 0.3, vB = 0.74, ax = E[0] + (H[0] - E[0]) * vA, ay = E[1] + (H[1] - E[1]) * vA, bx = E[0] + (H[0] - E[0]) * vB, by = E[1] + (H[1] - E[1]) * vB;
+    out.push(cap(ax, ay, E[2] + 1.9 + (H[2] - E[2]) * vA * 0.6, bx, by, E[2] + 2.2 + (H[2] - E[2]) * vB * 0.7, 3.1, 2.8, 'armour2', { flat: 0.74, cut: 1,
+      det: (t, d) => groove(t - 0.5, 0.04, 0.4) + groove(d - 0.8, 0.05, 0.3) + rivet(t, d, [[0.1, 0], [0.9, 0]], 0.05, 0.22) })); // vambrace
+    out.push(facet(E[0], E[1], E[2] - 0.6, 3.3, 3.0, 3.8, side * 0.6, 'armour2', { n: 6, prof: [[0, 1], [0.5, 0.9], [1, 0.25]] })); // elbow guard
     const ga = Math.atan2(H[1] - E[1], H[0] - E[0]);
-    out.push(ell(H[0], H[1], H[2] - 2.0, 3.2, 2.7, 2.7, ga, 'glove', { q: 0.55, det: (u, v) => groove(Math.sin(v * 6.5), 0.35, 0.22) + (u > 0.35 ? 0.15 * Math.sin(v * 9.4) : 0) })); // knuckles
-    out.push(ell(H[0] - Math.cos(ga) * 1.8, H[1] - Math.sin(ga) * 1.8, H[2] - 2.6, 2.0, 2.6, 2.4, ga, 'armour', { p: 2.4, q: 0.45 })); // armoured glove cuff
+    out.push(ell(H[0], H[1], H[2] - 2.0, 3.1, 2.6, 2.7, ga, 'glove', { q: 0.55, det: (u, v) => groove(Math.sin(v * 6.5), 0.35, 0.25) + (u > 0.35 ? 0.18 * Math.sin(v * 9.4) : 0) })); // knuckles
+    out.push(ell(H[0] + Math.cos(ga) * 0.2, H[1] + Math.sin(ga) * 0.2, H[2] - 0.6, 1.7, 1.9, 1.5, ga, 'armour2', { p: 2.6, q: 0.4 })); // knuckle plate
     return out;
   }
   function armsFor(pose, W) {
@@ -142,80 +163,125 @@ function CORE() {
   function chevron(u, v) { const x = u + 0.05, y = v + 0.05; if (Math.abs(x) > 0.32 || Math.abs(y) > 0.3) return false; const a = Math.abs(x) * 1.1 + y; return (a > -0.02 && a < 0.12) || (a > 0.2 && a < 0.3 && y < 0.15); }
   function torsoPrims(wt, o = {}) {
     const W = WT[wt], P = [], zo = o.z || 0;
-    // torso: shoulders/back as a broad dome
-    P.push(ell(-1, 0, 27 + zo, W.tx, W.ty, 15.5, 0, 'armour', { q: 0.55, det: (u, v) => groove(u + 0.05, 0.035, 0.5) }));
-    // back plate in three lames
-    P.push(ell(-4.5, 0, 33.5 + zo, W.tx * 0.7, W.ty * 0.73, 10.6, 0, 'armour2', { p: 2.6, q: 0.45, det: (u, v) => groove(u + 0.25, 0.04, 0.8) + groove(u - 0.22, 0.04, 0.8) + groove(Math.abs(v) - 0.9, 0.05, 0.6) + rivet(u, Math.abs(v), [[-0.55, 0.72], [0, 0.78], [0.5, 0.72]], 0.06, 0.3) }));
-    // chest plate (front), segmented, with a centre ridge and rivets
-    P.push(ell(5.6, 0, 31 + zo, 6.6 * W.chest, 9.6 * W.chest, 11.2, 0, 'armour2', { p: 2.4, q: 0.45,
-      det: (u, v) => groove(v, 0.05, 0.4) + 0.25 * smooth(0.08, 0, Math.abs(v)) + groove(u - 0.3, 0.04, 0.35) + rivet(u, Math.abs(v), [[-0.3, 0.7], [0.3, 0.72], [0.65, 0.4]], 0.06, 0.28),
-      mat: (u, v, r) => W.plate && r > 0.8 && r < 0.92 ? 'trim' : null }));
-    if (W.plate) P.push(ell(7.2, 0, 32.8 + zo, 5.2, 8.0, 10.4, 0, 'armour', { p: 2.8, q: 0.4, det: (u, v) => groove(v, 0.04, 0.5) + rivet(u, Math.abs(v), [[0.4, 0.6], [-0.4, 0.66]], 0.07, 0.3), mat: (u, v, r) => r > 0.84 ? 'trim' : null })); // heavy breastplate
-    // collar / gorget
-    P.push(ell(1, 0, 38.5 + zo, 9.6, 10.6, 6.8, 0, 'dark', { q: 0.5, det: (u, v, r) => groove(Math.sqrt(r) - 0.8, 0.05, 0.4) }));
-    // webbing: shoulder straps to the pack, chest cross strap with a buckle, belt pouches and two grenades
-    for (const s of [-1, 1]) P.push(cap(5.5, s * 7.2, 41.4 + zo, -10, s * 6.8, 41.6 + zo, 1.45, 1.45, 'strap', { flat: 0.45, det: (t) => groove(Math.sin(t * 40), 0.3, 0.05) }));
-    P.push(cap(6.5, -8.4, 40.2 + zo, 6.8, 8.6, 40.4 + zo, 1.2, 1.2, 'strap', { flat: 0.45 }));
-    P.push(box(6.8, 0, 41.2 + zo, 1.3, 1.6, 0.4, 0, 'buckle', { det: (u, v) => groove(Math.max(Math.abs(u) - 0.6, Math.abs(v) - 0.9), 0.15, 0.25) }));
-    for (const s of [-1, 1]) { P.push(box(1.5, s * (W.ty - 0.6), 31.5 + zo, 2.6, 1.9, 0.9, 0, 'canvas', { det: (u, v) => groove(u - 1.2, 0.2, 0.3) }));
-      P.push(box(-3.8, s * (W.ty - 1.0), 31 + zo, 2.0, 1.7, 0.8, 0, 'canvas', { det: (u, v) => groove(u - 0.9, 0.2, 0.3) })); }
-    P.push(ell(4.6, -9.2, 39.6 + zo, 1.6, 1.6, 1.7, 0, 'olive', { det: (u, v) => groove(u, 0.1, 0.2) })); P.push(box(4.6, -9.2, 41.8 + zo, 0.4, 1.3, 0.2, 0, 'steel')); // grenade on the strap
-    // pauldrons: big shells with a set-colour rim and chevron, lower lames
+    // undersuit: shoulders and back as a broad dark dome with cloth folds
+    P.push(ell(-1, 0, 26 + zo, W.tx + 1.6, W.ty, 14.6, 0, 'fabric', { q: 0.52, det: (u, v, r, x, y) => (fbm(x * 0.5, y * 0.5, 67, 3) - 0.5) * 0.9 + groove(Math.sin(v * 5 + u * 2), 0.5, 0.25) }));
+    // back plate: a faceted slab in three lames
+    P.push(facet(-5, 0, 32.5 + zo, 5.4, W.ty * 0.7, 9.4, 0, 'armour2', { n: 6, prof: [[0, 1], [0.6, 0.96], [0.88, 0.8], [1, 0.4]], det: (u, v) => groove(u + 0.25, 0.05, 0.8) + groove(u - 0.3, 0.05, 0.8) + rivet(u, Math.abs(v), [[-0.55, 0.6], [0, 0.68], [0.5, 0.6]], 0.06, 0.3) }));
+    // chest plate (front): faceted, with a centre ridge, panel cuts and rivets
+    P.push(facet(4.6, 0, 30 + zo, 5.6 * W.chest, 9.2 * W.chest, 10.6, 0, 'armour', { n: 8, prof: [[0, 1], [0.5, 0.95], [0.84, 0.72], [1, 0.3]],
+      det: (u, v) => 0.35 * smooth(0.12, 0.02, Math.abs(v)) + groove(u - 0.2, 0.04, 0.5) + groove(Math.abs(v) - 0.52, 0.035, 0.4) + rivet(u, Math.abs(v), [[-0.3, 0.68], [0.3, 0.7], [0.62, 0.36]], 0.06, 0.28),
+      mat: (u, v, r) => W.plate && r > 0.84 ? 'trim' : null }));
+    if (W.plate) P.push(facet(6.2, 0, 31.8 + zo, 4.6, 7.8, 10.0, 0, 'armour2', { n: 6, prof: [[0, 1], [0.55, 0.95], [0.86, 0.75], [1, 0.35]], det: (u, v) => groove(v, 0.04, 0.5) + rivet(u, Math.abs(v), [[0.4, 0.6], [-0.4, 0.66]], 0.07, 0.3) })); // heavy breastplate
+    // chest rig: a row of magazine pouches below the plate's front edge (they show ahead of the helmet)
+    for (const y of [-5.6, 0, 5.6]) { P.push(box(10.6 * (0.55 + 0.45 * W.chest), y, 34.6 + zo, 2.0, 2.3, 0.8, 0, 'canvas', { det: (u, v) => groove(u + 0.4, 0.18, 0.45) + groove(Math.abs(v) - 1.6, 0.2, 0.2) }));
+      P.push(box(10.2 * (0.55 + 0.45 * W.chest), y, 35.1 + zo, 0.35, 0.5, 0.15, 0, 'buckle')); }
+    // collar / gorget: a dark ring that separates the helmet from the shoulders
+    P.push(ell(1.6, 0, 37.6 + zo, 8.6, 9.6, 6.4, 0, 'dark', { q: 0.5, det: (u, v, r) => groove(Math.sqrt(r) - 0.8, 0.05, 0.4) }));
+    // webbing: shoulder straps to the pack, belt pouches, a grenade
+    for (const s of [-1, 1]) P.push(cap(5.5, s * 7.0, 40.6 + zo, -9.5, s * 6.6, 41.0 + zo, 1.4, 1.4, 'strap', { flat: 0.45, det: (t) => groove(Math.sin(t * 40), 0.3, 0.05) }));
+    for (const s of [-1, 1]) { P.push(box(1.5, s * (W.ty - 0.4), 31.5 + zo, 2.6, 1.9, 0.9, 0, 'canvas2', { det: (u, v) => groove(u - 1.2, 0.2, 0.3) }));
+      P.push(box(-4.0, s * (W.ty - 0.8), 31 + zo, 2.0, 1.7, 0.8, 0, 'canvas2', { det: (u, v) => groove(u - 0.9, 0.2, 0.3) })); }
+    P.push(ell(6.6, -8.4, 37.0 + zo, 1.6, 1.6, 1.8, 0, 'olive', { det: (u, v) => groove(u, 0.1, 0.25) + groove(v, 0.1, 0.25) })); P.push(box(6.6, -8.4, 39.2 + zo, 0.4, 1.2, 0.2, 0, 'steel')); // grenade
+    // pauldrons: faceted shells over layered lames, with a set-colour rim and a stencilled chevron
     for (const s of [-1, 1]) {
-      for (let l = W.lame; l >= 1; l--) P.push(ell(-1.2 - l * 0.6, s * (W.py + 1.6 + l * 1.6), W.pz - 5 - l * 2, W.pa * 0.78, W.pb * 0.6, 12.5, -s * 0.12, 'armour2', { p: 2.6, q: 0.42, det: (u, v, r) => groove(v * s - 0.45, 0.06, 0.45) + rivet(u, v * s, [[-0.5, 0.4], [0.5, 0.4]], 0.08, 0.3), mat: (u, v, r) => l === W.lame && r > 0.86 && v * s > 0.2 ? 'trim' : null }));
-      P.push(ell(0.6, s * W.py, W.pz + zo, W.pa, W.pb, 14.2, -s * 0.1, 'armour', { p: 2.6, q: 0.4,
-        det: (u, v, r) => (r > 0.72 && r < 0.92 ? 0.5 * Math.sin((r - 0.72) / 0.2 * Math.PI) : 0) + groove(r - 0.7, 0.02, 0.6) + rivet(u, v, [[-0.6, 0.35 * s], [0.62, 0.3 * s], [0, 0.62 * s]], 0.05, 0.25),
-        mat: (u, v, r) => r > 0.73 && r < 0.93 ? 'trim' : chevron(u * 1.5, v * s * 1.2) ? 'trim' : null }));
+      for (let l = W.lame; l >= 1; l--) P.push(facet(-0.8 - l * 0.5, s * (W.py + 1.9 + l * 1.7), W.pz - 5 - l * 2 + zo, W.pa * 0.8, W.pb * 0.62, 12.5, -s * 0.12, 'armour', { n: 8, off: Math.PI / 8, prof: [[0, 1], [0.6, 0.95], [0.86, 0.78], [1, 0.3]],
+        det: (u, v, r) => rivet(u, v * s, [[-0.5, 0.45], [0.5, 0.45]], 0.08, 0.3), }));
+      P.push(facet(0.6, s * W.py, W.pz + zo, W.pa, W.pb, 13.8, -s * 0.1, 'armour2', { n: 8, off: Math.PI / 8, prof: [[0, 1], [0.44, 0.965], [0.76, 0.78], [0.9, 0.56], [1, 0.16]],
+        det: (u, v, r) => groove(r - 0.79, 0.018, 0.5) + groove(u + 0.42, 0.03, 0.3) * (r < 0.72 ? 1 : 0) + rivet(u, v, [[-0.6, 0.3 * s], [0.6, 0.28 * s]], 0.05, 0.22),
+        mat: (u, v, r) => r > 0.86 ? 'trim' : chevron(u * 1.5 - 0.1, v * s * 1.2) ? 'trim' : null }));
     }
     return P;
   }
-  function fieldPack(zo = 0) { // segmented field pack, side pouches, bedroll, radio with an LED and a stub antenna
+  function fieldPack(zo = 0) { // canvas field pack with a lid, strapped side pouches, a rolled mat, a radio with an LED and a whip antenna
     const P = [];
-    P.push(box(-13.5, 0, 41 + zo, 5.0, 9.2, 2.2, 0, 'pack', { det: (u, v) => groove(v + 3.1, 0.3, 0.9) + groove(v - 3.1, 0.3, 0.9) + groove(u + 2.9, 0.3, 0.5) + rivet(u, Math.abs(v), [[3.6, 7.8], [-3.6, 7.8]], 0.35, 0.3),
-      mat: (u, v) => (Math.abs(u + 0.5) < 1.3 && Math.abs(v) < 1.3) ? 'trim' : null }));
-    for (const s of [-1, 1]) P.push(box(-13, s * 10.4, 38.2 + zo, 3.3, 2.0, 1.1, 0, 'canvas', { det: (u, v) => groove(u - 1.6, 0.25, 0.4) + groove(Math.sin(v * 3), 0.6, 0.05) }));
-    P.push(cap(-18.6, -8.2, 39.5 + zo, -18.6, 8.2, 39.5 + zo, 2.4, 2.4, 'canvas', { det: (t, d) => groove(Math.sin(t * 22), 0.45, 0.25) })); // bedroll
-    for (const s of [-1, 1]) P.push(box(-18.6, s * 5.5, 42.1 + zo, 0.6, 0.6, 0.2, 0, 'strap'));
-    P.push(box(-11.2, -6.6, 42.6 + zo, 1.5, 1.6, 0.5, 0, 'dark'));
-    P.push(box(-11.2, -6.6, 43.0 + zo, 0.45, 0.45, 0.2, 0, 'led'));
-    P.push(cap(-12, -7.5, 42.5 + zo, -22, -10.5, 43.2 + zo, 0.45, 0.3, 'poly')); // antenna
+    P.push(box(-12.6, 0, 40.6 + zo, 4.4, 8.6, 2.2, 0, 'canvas', { det: (u, v) => groove(u - 1.3, 0.25, 0.7) + groove(Math.abs(v) - 4.2, 0.22, 0.35) + (fbm(u * 0.6, v * 0.6, 71, 3) - 0.5) * 0.6,
+      mat: (u, v) => (Math.abs(Math.abs(v) - 4.2) < 0.75) ? 'strap' : (Math.abs(u + 1.6) < 1.1 && Math.abs(v) < 1.1) ? 'trim' : null }));
+    for (const s of [-1, 1]) { P.push(box(-12.2, s * 4.2, 41.0 + zo, 0.6, 0.9, 0.2, 0, 'buckle'));
+      P.push(box(-12.4, s * 10.0, 37.8 + zo, 3.0, 1.9, 1.1, 0, 'canvas2', { det: (u, v) => groove(u - 1.4, 0.25, 0.4) + groove(Math.sin(v * 3), 0.6, 0.05) })); }
+    P.push(cap(-17.6, -7.6, 38.6 + zo, -17.6, 7.6, 38.6 + zo, 2.3, 2.3, 'furn', { det: (t, d) => groove(Math.sin(t * 24), 0.45, 0.22) })); // rolled mat
+    for (const s of [-1, 1]) P.push(cap(-17.6, s * 5.0, 38.9 + zo, -17.6, s * 5.0 + 0.01, 38.9 + zo, 2.45, 2.45, 'strap', { flat: 1, cut: 0 }));
+    P.push(box(-10.4, -6.4, 42.4 + zo, 1.5, 1.6, 0.5, 0, 'dark'));
+    P.push(box(-10.4, -6.4, 42.8 + zo, 0.45, 0.45, 0.2, 0, 'led'));
+    P.push(cap(-11, -7.4, 42.4 + zo, -21, -10.6, 43.2 + zo, 0.42, 0.28, 'poly')); // antenna
     return P;
   }
   function helmetPrims(o = {}) {
-    const zo = o.z || 0, cx = o.x ?? 1.8, cy = o.y || 0, rot = o.rot || 0, P = [];
-    const crack = o.crack;
-    P.push(ell(cx, cy, 42.6 + zo, 8.9, 8.1, 13.2, rot, 'helmet', { p: 2.4, q: 0.47,
-      det: (u, v, r) => groove(Math.abs(v) - 0.11, 0.022, 0.35) + groove(visorD(u, v, r), 0.025, 0.6) + groove(visorD(u, v, r) + 0.1, 0.02, 0.3) + groove(u + 0.62, 0.025, 0.3) + (visorZ(u, v, r) ? -0.4 : 0) + rivet(u, Math.abs(v), [[-0.35, 0.6], [0.15, 0.68]], 0.05, 0.2),
-      mat: (u, v, r) => visorZ(u, v, r) ? (crack && crackAt(u, v) ? 'dark' : 'visor') : (Math.abs(v) < 0.075 && u < 0.38 && u > -0.85) ? 'trim' : null }));
-    for (const s of [-1, 1]) P.push(box(cx - 0.8 * Math.cos(rot) - s * 8.2 * Math.sin(rot), cy - 0.8 * Math.sin(rot) + s * 8.2 * Math.cos(rot), 46 + zo, 2.2, 1.2, 0.6, rot, 'dark', { det: (u, v) => groove(u, 0.2, 0.2) })); // ear modules
-    if (!o.noAnt) P.push(cap(cx - 2.5, cy - 8.8, 47 + zo, cx - 11, cy - 11.5, 48 + zo, 0.35, 0.25, 'poly'));
+    const zo = o.z || 0, cx = o.x ?? 2.6, cy = o.y || 0, rot = o.rot || 0, P = [], cr = Math.cos(rot), sr = Math.sin(rot);
+    const crack = o.crack, at = (dx, dy) => [cx + dx * cr - dy * sr, cy + dx * sr + dy * cr];
+    { const [nx, ny] = at(-5.4, 0); P.push(facet(nx, ny, 39.5 + zo, 4.4, 7.2, 6.5, rot, 'armour2', { n: 6, prof: [[0, 1], [0.6, 0.92], [1, 0.3]], det: (u, v, r) => groove(u - 0.2, 0.06, 0.35) })); } // neck guard
+    // respirator: a short snout under the visor with two filter cans; it gives the head a nose, so the facing reads at any size
+    { const [mx, my] = at(6.3, 0); P.push(facet(mx, my, 36.5 + zo, 2.9, 3.3, 5.2, rot, 'armour2', { n: 6, prof: [[0, 1], [0.55, 0.9], [1, 0.3]], det: (u, v) => groove(Math.sin(v * 7), 0.4, 0.25) * (u > 0 ? 1 : 0) }));
+      for (const s of [-1, 1]) { const [fx, fy] = at(5.0, s * 4.3); P.push(disc(fx, fy, 39.6 + zo, 1.7, 0.5, 'dark', { det: (u, v, r) => groove(r - 0.55, 0.12, 0.25) })); } }
+    // smooth shell with a raised crest in the set colour, panel cuts, and a dark visor band across the front
+    P.push(ell(cx, cy, 42.8 + zo, 7.3, 6.6, 12.8, rot, 'helmet', { p: 2.25, q: 0.5,
+      det: (u, v, r) => 0.6 * smooth(0.17, 0.09, Math.abs(v)) * smooth(0.42, 0.26, u) * smooth(-0.95, -0.8, u) + groove(u + 0.5, 0.022, 0.3) * (Math.abs(v) > 0.17 ? 1 : 0) + groove(Math.abs(v) - 0.56, 0.02, 0.25) * (u < 0.05 ? 1 : 0)
+        + (visorB(u, v, r) ? -0.5 : 0) + 0.35 * smooth(0.06, 0, Math.abs(Math.sqrt(r) - 0.6)) * (Math.abs(Math.atan2(v, u)) < 1.05 ? 1 : 0) + rivet(u, Math.abs(v), [[-0.3, 0.42], [0.1, 0.42]], 0.045, 0.2),
+      mat: (u, v, r) => visorZ(u, v, r) ? (crack && crackAt(u, v) ? 'dark' : 'visor') : visorB(u, v, r) ? 'visorD' : (Math.abs(v) < 0.105 && u < 0.34 && u > -0.88) ? 'trim' : null }));
+    for (const s of [-1, 1]) { const [ex, ey] = at(-0.8, s * 6.5); P.push(box(ex, ey, 46 + zo, 2.3, 1.2, 0.6, rot, 'dark', { det: (u, v) => groove(u, 0.2, 0.2) })); } // ear modules
+    if (!o.noAnt) { const [a0x, a0y] = at(-2.5, -7.6), [a1x, a1y] = at(-10, -10.4); P.push(cap(a0x, a0y, 47 + zo, a1x, a1y, 48 + zo, 0.33, 0.22, 'poly')); }
     return P;
   }
-  function visorD(u, v, r) { const a = Math.atan2(v, u); return Math.abs(a) < 1.05 ? Math.sqrt(r) - (0.72 + 0.12 * Math.pow(Math.abs(a) / 1.05, 2)) : 1; }
-  function visorZ(u, v, r) { const a = Math.atan2(v, u), q = Math.sqrt(r), in0 = 0.73 + 0.12 * Math.pow(Math.abs(a) / 1.05, 2); return Math.abs(a) < 0.98 && q > in0 && q < in0 + 0.12 - 0.05 * Math.abs(a); }
+  /* visor: a dark glass band across the front of the shell (r = u² + v²), with a thin lit slit in it */
+  function visorB(u, v, r) { const a = Math.abs(Math.atan2(v, u)), q = Math.sqrt(r); return a < 1.0 && q > 0.63 + 0.06 * a * a && q < 0.93; }
+  function visorZ(u, v, r) { const a = Math.abs(Math.atan2(v, u)), q = Math.sqrt(r); return a < 0.8 && q > 0.73 + 0.06 * a * a && q < 0.8 + 0.06 * a * a; }
   function crackAt(u, v) { const d1 = Math.abs((v - 0.1) - (u - 0.8) * 2.2), d2 = Math.abs((v + 0.2) + (u - 0.82) * 1.6); return d1 < 0.04 || d2 < 0.035; }
   function bodyPrims(pose, wt) { const W = WT[wt]; return [...torsoPrims(wt), ...fieldPack(), ...helmetPrims(), ...armsFor(pose, W)]; }
+
+  // ---------- legs: one leg from hip to boot (all 3D points), then the walk and run cycles ----------
+  function legOne(s, hip, knee, foot, o = {}) { // s = -1 left / 1 right; hip [x,y,z], knee [x,y,z], foot [x,y,z] = ankle; o.toe = boot heading
+    const P = [], [hx, hy, hz] = hip, [kx, ky, kz] = knee, [fx, fy, fz] = foot;
+    const fold = (t, d, x, y) => groove(Math.sin(t * 9 + vn(x * 0.5, y * 0.5, 5) * 3), 0.5, 0.22) + (fbm(x * 0.7, y * 0.7, 73, 2) - 0.5) * 0.4;
+    P.push(cap(hx, hy, hz, kx, ky, kz, 4.3, 3.7, 'fabric2', { det: fold }));                         // thigh
+    P.push(cap(kx, ky, kz - 0.4, fx, fy, fz + 2.5, 3.4, 2.9, 'fabric2', { det: fold }));              // shin
+    const la = Math.atan2(ky - hy, kx - hx), sa = Math.atan2(fy - ky, fx - kx), ta = o.toe ?? sa;
+    P.push(facet(kx + Math.cos(la) * 0.6, ky + Math.sin(la) * 0.6, kz + 1.2, 3.3, 3.0, 3.4, la, 'armour', { n: 6, prof: [[0, 1], [0.5, 0.92], [1, 0.25]], det: (u, v, r) => groove(u, 0.05, 0.25) })); // knee pad
+    const m0 = 0.22, m1 = 0.86; // shin guard along the front of the shin (it faces down on a trailing leg)
+    if (o.bare || fx > kx + 1.5 || Math.hypot(fx - kx, fy - ky) < 4) P.push(cap(kx + (fx - kx) * m0, ky + (fy - ky) * m0, kz + (fz + 2.5 - kz) * m0 + 1.3, kx + (fx - kx) * m1, ky + (fy - ky) * m1, kz + (fz + 2.5 - kz) * m1 + 1.2, 2.9, 2.5, 'armour2', { flat: 0.7, cut: 1, det: (t, d) => groove(t - 0.5, 0.05, 0.35) + groove(d - 0.8, 0.06, 0.25) }));
+    if (s > 0 && !o.bare) P.push(box(hx + (kx - hx) * 0.5 + Math.sin(la) * -0, hy + (ky - hy) * 0.5 + 3.2, (hz + kz) / 2 + 3.0, 2.3, 1.3, 0.6, la, 'canvas2', { det: (u, v) => groove(u - 0.8, 0.2, 0.35) })); // thigh pouch
+    const bx = fx + Math.cos(ta) * 3.0, by = fy + Math.sin(ta) * 3.0;
+    P.push(ell(bx - Math.cos(ta) * 0.3, by - Math.sin(ta) * 0.3, fz - 3.6, 6.3, 3.75, 3.2, ta, 'sole', { p: 2.6, q: 0.3 }));                                             // sole welt
+    P.push(ell(bx, by, fz - 2.6, 5.9, 3.4, 5.6, ta, 'boot', { p: 2.3, q: 0.5, det: (u, v) => groove(u + 0.25, 0.06, 0.35) + groove(Math.sin(u * 13), 0.5, 0.08) * (u < 0.2 ? 1 : 0) + 0.5 * smooth(0.25, 0.75, u) * -0.6 })); // boot, toe lower than the instep
+    P.push(cap(fx - Math.cos(ta) * 1.2, fy - Math.sin(ta) * 1.2, fz + 2.2, fx + Math.cos(ta) * 0.6, fy + Math.sin(ta) * 0.6, fz + 2.2, 3.1, 3.0, 'boot', { flat: 0.8, det: (t, d) => groove(Math.sin(t * 9), 0.4, 0.15) })); // ankle cuff
+    return P;
+  }
+  /* gait: 'walk' or 'run'; ph 0..1 (0 and 0.5 = feet passing under the body, which doubles as the standing pose) */
+  const GAIT = { walk: { A: 21.5, lift: 2.8, knee: 3.4, sway: 0.9 }, run: { A: 27.5, lift: 5.0, knee: 5.5, sway: 1.5 } }; // strides are longer than life: the torso is drawn wide and would hide a true one
+  function walkPrims(gait, ph) {
+    const Gt = GAIT[gait], P = [], hipX = -1.5;
+    for (const s of [-1, 1]) {
+      const f = ph + (s < 0 ? 0 : 0.5), sn = Math.sin(f * TAU), cs = Math.cos(f * TAU), lift = Math.max(0, cs); // cs > 0: the foot swings forward through the air
+      const fx = hipX + 1.5 + Gt.A * sn, fy = s * (5.6 - 0.8 * Math.abs(sn)), fz = 5.6 + lift * Gt.lift * (sn < 0 ? 1.5 : 0.7);
+      const hy = s * 4.9, kx = hipX + (fx - hipX) * 0.52 + 2.2 + Gt.knee * lift * (0.6 + 0.4 * Math.max(0, -sn)), ky = s * (5.5 + 0.3 * lift), kz = 14.5 + lift * Gt.lift * 0.5 - Math.abs(sn) * 1.2;
+      P.push(...legOne(s, [hipX, hy, 21.5], [kx, ky, kz], [fx, fy, fz], { toe: -s * 0.1 * (1 - Math.abs(sn)) }));
+    }
+    const sw = Math.sin(ph * TAU) * 0.12 * Gt.sway; // the hips twist a little with the stride
+    P.push(ell(hipX - 0.5, 0, 16.5, 6.2, 9.0, 7.2, sw, 'dark', { p: 2.5, q: 0.5, det: (u, v) => groove(u - 0.1, 0.07, 0.4) }));                                           // pelvis and belt
+    P.push(ell(hipX + 3.8, 0, 19.8, 2.2, 3.0, 3.6, sw, 'armour2', { p: 2.6, q: 0.42, det: (u, v) => groove(v, 0.08, 0.3) }));                                             // groin plate
+    for (const s of [-1, 1]) P.push(box(hipX - 0.8 + s * sw * 6, s * 8.3, 22.4, 2.3, 1.5, 0.8, sw, 'canvas2', { det: (u, v) => groove(u - 0.9, 0.2, 0.35) }));             // belt pouches
+    P.push(box(hipX - 4.6, 0, 22.2, 1.4, 4.2, 0.7, sw, 'canvas', { det: (u, v) => groove(Math.abs(v) - 1.4, 0.2, 0.35) }));                                               // rear dump pouch
+    return P;
+  }
 
   // ---------- guns (soldier frame, built around a pose's hands) ----------
   const rail = (x0, x1, y, z) => box((x0 + x1) / 2, y, z, (x1 - x0) / 2, 0.75, 0.3, 0, 'gun', { det: (u) => groove(Math.sin(u * 2.4), 0.35, 0.35) });
   const vents = (n) => (u) => groove(Math.sin(u * n), 0.35, 0.35);
   const GUNS = {
     rifle: { pose: 'rifle', muzzle: 37, prims: (P) => { const y = P.gy, z = P.gz; return [
-      box(5.2, y, z + 0.6, 3.8, 1.7, 1, 0, 'poly', { det: (u, v) => groove(u + 1.5, 0.2, 0.4) + groove(Math.abs(v) - 1.1, 0.12, 0.2) }), // stock
+      box(5.2, y, z + 0.6, 3.8, 1.7, 1, 0, 'furn', { det: (u, v) => groove(u + 1.5, 0.2, 0.4) + groove(Math.abs(v) - 1.1, 0.12, 0.2) }), // stock
       box(14.5, y, z + 2.0, 7, 2.6, 0.9, 0, 'gun', { det: (u, v) => groove(u - 2.5, 0.2, 0.4) + groove(v + 1.1, 0.15, 0.3) + groove(Math.max(Math.abs(u - 1) - 1.6, Math.abs(v - 1.4) - 0.5), 0.15, 0.4) }),
       box(13.5, y + 3.2, z - 0.3, 1.7, 1.6, 0.6, 0.15, 'poly', { det: (u, v) => groove(Math.sin(v * 3.5), 0.4, 0.12) }), // canted mag
-      box(23.5, y, z + 1.4, 3.8, 2.1, 0.7, 0, 'poly', { det: vents(3.2) }), // handguard
+      box(23.5, y, z + 1.4, 3.8, 2.1, 0.7, 0, 'furn', { det: vents(3.2) }), // handguard
       cap(26.5, y, z + 1.1, 35.2, y, z + 1, 1.05, 0.95, 'gun', { cut: 1 }),
       box(35.6, y, z + 1.6, 1.3, 1.4, 0.4, 0, 'gun', { det: (u, v) => groove(Math.abs(v) - 0.6, 0.12, 0.4) }), // brake
       rail(9.5, 19.5, y, z + 2.4), box(14, y, z + 3.6, 2.4, 1.1, 0.6, 0, 'gun'), ell(16.3, y, z + 2.9, 0.75, 0.9, 1.4, 0, 'lens'), box(11.8, y, z + 3.3, 0.4, 0.9, 0.2, 0, 'trim'),
     ]; } },
     shotgun: { pose: 'rifle', muzzle: 35, prims: (P) => { const y = P.gy, z = P.gz; return [
-      box(5, y, z + 0.6, 3.8, 1.9, 1, 0, 'poly', { det: (u) => groove(u + 1.6, 0.25, 0.4) }),
+      box(5, y, z + 0.6, 3.8, 1.9, 1, 0, 'wood', { det: (u) => groove(u + 1.6, 0.25, 0.4) }),
       box(12.5, y, z + 1.9, 4.6, 2.3, 0.9, 0, 'gun', { det: (u, v) => groove(v, 0.25, 0.3) }),
       ...[0, 1, 2, 3].map(k => cap(10 + k * 1.6, y + 2.9, z + 0.8, 10 + k * 1.6, y + 3.9, z + 0.8, 0.65, 0.65, 'red')), // shell carrier
       cap(15, y - 1.15, z + 1.4, 34, y - 1.15, z + 1.3, 1.05, 1.0, 'gun', { cut: 1 }),
       cap(15, y + 1.15, z + 1.4, 34, y + 1.15, z + 1.3, 1.05, 1.0, 'gun', { cut: 1 }),
-      box(21, y, z + 2.1, 4.0, 2.6, 1.0, 0, 'poly', { det: (u) => groove(Math.sin(u * 3.5), 0.3, 0.45) }), // pump
+      box(21, y, z + 2.1, 4.0, 2.6, 1.0, 0, 'wood', { det: (u) => groove(Math.sin(u * 3.5), 0.3, 0.45) }), // pump
       box(33.6, y, z + 2.1, 0.6, 2.4, 0.3, 0, 'gun'), box(10, y, z + 2.9, 0.6, 0.5, 0.3, 0, 'trim'),
     ]; } },
     smg: { pose: 'rifle', muzzle: 28.5, prims: (P) => { const y = P.gy, z = P.gz; return [
@@ -227,10 +293,10 @@ function CORE() {
       rail(9.5, 17, y, z + 2.6), box(12.5, y, z + 3.4, 1.2, 0.9, 0.4, 0, 'gun'), ell(13.4, y, z + 3.2, 0.5, 0.6, 1.0, 0, 'redlens'),
     ]; } },
     dmr: { pose: 'rifle', muzzle: 38.5, prims: (P) => { const y = P.gy, z = P.gz; return [
-      box(5, y, z + 0.6, 3.9, 1.8, 1, 0, 'poly', { det: (u) => groove(u + 1, 0.2, 0.4) }), box(5.5, y, z + 1.9, 2.0, 1.0, 0.5, 0, 'poly'), // stock + cheek riser
+      box(5, y, z + 0.6, 3.9, 1.8, 1, 0, 'furn', { det: (u) => groove(u + 1, 0.2, 0.4) }), box(5.5, y, z + 1.9, 2.0, 1.0, 0.5, 0, 'furn'), // stock + cheek riser
       box(14.5, y, z + 1.6, 6.5, 1.8, 0.8, 0, 'gun'),
       box(14.5, y + 2.4, z - 0.6, 1.2, 1.1, 0.5, 0.1, 'poly'),
-      box(24, y, z + 1.1, 4.2, 1.5, 0.6, 0, 'poly', { det: vents(2.5) }),
+      box(24, y, z + 1.1, 4.2, 1.5, 0.6, 0, 'furn', { det: vents(2.5) }),
       cap(28, y, z + 1.0, 37.5, y, z + 0.9, 0.7, 0.6, 'gun', { cut: 1 }), box(38, y, z + 1.3, 0.8, 0.95, 0.3, 0, 'gun'),
       cap(9.5, y, z + 3.4, 20, y, z + 3.4, 1.4, 1.4, 'gun', { det: (t) => groove(t - 0.25, 0.04, 0.5) + groove(t - 0.72, 0.04, 0.5) }), // scope
       ell(9.3, y, z + 3.4, 0.9, 1.6, 1.4, 0, 'gun'), ell(20.3, y, z + 3.4, 0.6, 1.65, 1.5, 0, 'lens'), box(14.5, y + 1.7, z + 3.4, 0.6, 0.5, 0.3, 0, 'gunlite'),
@@ -279,7 +345,7 @@ function CORE() {
       ell(31.6, y, z + 1.9, 1.1, 1.6, 1.4, 0, 'orange'), box(12, y + 3.2, z + 0.6, 2.4, 0.9, 0.4, 0, 'red'), // emitter, heat-sink cartridge
     ]; } },
     mg: { pose: 'heavy', muzzle: 39, prims: (P) => { const y = P.gy, z = P.gz; return [
-      box(3.5, y, z + 1.0, 3.5, 2.4, 1.2, 0, 'poly'),
+      box(3.5, y, z + 1.0, 3.5, 2.4, 1.2, 0, 'furn'),
       box(12.5, y, z + 2.8, 6.5, 3.0, 1.2, 0, 'gun', { det: (u, v) => groove(u - 2.5, 0.25, 0.5) + groove(v - 1.7, 0.2, 0.3) + rivet(u, v, [[-5, -2.2], [-5, 2.2], [5, -2.2]], 0.35, 0.25) }),
       box(12.5, y + 5.8, z - 0.5, 3.6, 3.0, 1.0, 0, 'olive2', { det: (u, v) => groove(u, 0.2, 0.3) }), // ammo box
       ...Array.from({ length: 6 }, (_, k) => cap(15.2 + k * 0.9, y + 2.4, z + 1.8, 15.2 + k * 0.9, y + 4.2, z + 1.2, 0.42, 0.42, 'brass')), // belt
@@ -367,17 +433,9 @@ function CORE() {
   };
 
   // ---------- lying poses (prone and dead), cape cloth ----------
-  function legPrims(o) { // o: [{ hip:[x,y], knee:[x,y,z], foot:[x,y], ang }] two legs
-    const P = [];
-    for (const L of o) {
-      const [hx, hy] = L.hip, [kx, ky, kz] = L.knee, [fx, fy] = L.foot;
-      P.push(cap(hx, hy, 12, kx, ky, kz, 4.2, 3.6, 'fabric', { det: armDet }));
-      P.push(cap(kx, ky, kz, fx, fy, 9, 3.4, 3.0, 'fabric', { det: armDet }));
-      P.push(ell(kx, ky, kz + 1.6, 2.9, 2.8, 3.0, 0, 'armour', { p: 2.4, q: 0.45, det: (u, v, r) => groove(Math.sqrt(r) - 0.7, 0.05, 0.3) })); // knee pad
-      const fa = Math.atan2(fy - ky, fx - kx);
-      P.push(ell(fx + Math.cos(fa) * 2.6, fy + Math.sin(fa) * 2.6, 3, 4.4, 2.8, 6.8, fa + (L.toe || 0), 'boot', { p: 2.3, q: 0.5, det: (u, v) => groove(u + 0.3, 0.06, 0.3) + groove(Math.sin(u * 14), 0.5, 0.06) }));
-      P.push(cap(fx - Math.cos(fa) * 1.5, fy - Math.sin(fa) * 1.5, 8.6, fx + Math.cos(fa) * 1, fy + Math.sin(fa) * 1, 8.8, 3.2, 3.2, 'armour2', { flat: 0.7 })); // shin guard top
-    }
+  function legPrims(o) { // o: [{ hip:[x,y], knee:[x,y,z], foot:[x,y], toe }] two legs lying on the ground
+    const P = []; o.forEach((L, i) => { const fa = Math.atan2(L.foot[1] - L.knee[1], L.foot[0] - L.knee[0]) + (L.toe || 0);
+      P.push(...legOne(i ? 1 : -1, [L.hip[0], L.hip[1], 9], [L.knee[0], L.knee[1], L.knee[2] - 3], [L.foot[0], L.foot[1], 5.5], { toe: fa })); });
     return P;
   }
   function pronePrims(wt) { // lying face down, legs behind, arms forward holding the gun at the rifle pose's hands shifted +PRONE_DX
@@ -435,7 +493,7 @@ function CORE() {
     const ph = sw * 0.9, fr = Math.sin(w * 3.6 * Math.PI + ph + tt * 0.8) * (0.4 + 3.0 * tt) + Math.sin(w * 7.3 * Math.PI - tt * 2 + ph) * 0.6 * tt + Math.sin(tt * 4 + w) * 0.6 + Math.sin(w * 15 * Math.PI + tt * 5) * 0.18 * tt;
     const z = 40.5 - tt * 22 + fr - Math.pow(Math.abs(w), 2.6) * (3 + 7 * tt);
     const edge = Math.min((1 - Math.abs(w)) * half, (hem - t) * 31);
-    return { z, edge, tt, w, yy };
+    return { z, edge, tt, w, yy, hemD: (hem - t) * 31 };
   }
   function capeMark(tt, w) { // our own emblem: three stacked chevrons, stencilled and worn
     const x = (tt - 0.45) * 31, y = w * 16; let on = false;
@@ -464,16 +522,40 @@ function CORE() {
   function scene(job) {
     const k = job.kind;
     if (k === 'body') return { prims: bodyPrims(job.pose, job.wt), occ: [] };
-    if (k === 'gun') { const G = GUNS[job.gun], P = POSE[G.pose]; return { prims: G.prims(P).map(q => yScale(q, P.gy, G.wide || (G.pose === 'pistol' ? 1.6 : 1.45))), occ: G.over ? [] : bodyPrims(G.pose, 'm') }; }
+    if (k === 'gun') { const G = GUNS[job.gun], P = POSE[G.pose]; return { prims: G.prims(P).map(q => yScale(q, P.gy, G.wide || (G.pose === 'pistol' ? 1.6 : 1.45))), occ: bodyPrims(G.pose, 'm') }; }
     if (k === 'pack') return { prims: PACKS[job.pack](), occ: [...torsoPrims('m'), ...helmetPrims()] };
     if (k === 'prone') return { prims: pronePrims(job.wt), occ: [] };
     if (k === 'dead') return { prims: deadPrims(job.wt), occ: [] };
+    if (k === 'legs') return { prims: walkPrims(job.gait, job.ph), occ: [], over: [ell(-1, 0, 27, 11, 12, 14, 0, 'dark', { q: 0.5 })] }; // `over` only shades (the torso above)
     if (k === 'cape') return { prims: [], occ: bodyPrims('rifle', 'm').filter(q => q.mat !== 'fabric' && q.mat !== 'glove') };
   }
+  /* soft ground shadow of a standing (or lying) soldier: the height field swept away from the light over z = 0, plus a contact blob.
+     Heights are scaled by job.zk so the shadow stays near the feet (a full-length one would be longer than he is wide). */
+  function shadow(job) {
+    const { ang, px } = job, c = Math.cos(ang), s = Math.sin(ang), zk = job.zk || 0.5;
+    const prims = job.lie ? pronePrims('m') : [...bodyPrims('rifle', 'm'), ...walkPrims('walk', 0)];
+    const lxy = Math.hypot(L[0], L[1]), ldx = L[0] / lxy, ldy = L[1] / lxy, rise = L[2] / lxy, reach = (job.lie ? 40 : 58) * zk / rise;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const q of prims) { const sx = q.bx * c - q.by * s, sy = q.bx * s + q.by * c; x0 = Math.min(x0, sx - q.br); x1 = Math.max(x1, sx + q.br); y0 = Math.min(y0, sy - q.br); y1 = Math.max(y1, sy + q.br); }
+    x0 -= 4; y0 -= 4; x1 += reach * -ldx + 6; y1 += reach * -ldy + 6;
+    const ox = Math.floor(x0 / px), oy = Math.floor(y0 / px), Wd = Math.ceil(x1 / px) - ox, Hd = Math.ceil(y1 / px) - oy, N = Wd * Hd, H = new Float32Array(N);
+    for (let j = 0; j < Hd; j++) for (let i = 0; i < Wd; i++) { const sx = (ox + i + 0.5) * px, sy = (oy + j + 0.5) * px, x = sx * c + sy * s, y = -sx * s + sy * c; let best = 0;
+      for (const q of prims) { const dx = x - q.bx, dy = y - q.by; if (dx * dx + dy * dy > q.br * q.br) continue; const z = q.h(x, y); if (z > best) best = z; } H[j * Wd + i] = best * zk; }
+    let S = new Float32Array(N);
+    for (let j = 0; j < Hd; j++) for (let i = 0; i < Wd; i++) { let sh = 0;
+      for (let t = px; t < reach; t += px) { const ii = Math.round(i + ldx * t / px), jj = Math.round(j + ldy * t / px); if (ii < 0 || jj < 0 || ii >= Wd || jj >= Hd) break; const hh = H[jj * Wd + ii]; if (hh > t * rise) { const v = Math.min(1, (hh - t * rise) / (0.6 + t * 0.12)) * (1 - 0.45 * t / reach); if (v > sh) sh = v; } }
+      let con = 0; for (let d = 0; d < 8; d++) { const a = d / 8 * TAU, ii = Math.round(i + Math.cos(a) * 3 / px), jj = Math.round(j + Math.sin(a) * 3 / px); if (ii >= 0 && jj >= 0 && ii < Wd && jj < Hd && H[jj * Wd + ii] > 0) con++; }
+      S[j * Wd + i] = Math.max(sh * 0.78, con / 8 * 0.6, H[j * Wd + i] > 0 ? 0.6 : 0); }
+    for (let pass = 0; pass < 3; pass++) { const B = new Float32Array(N); // soften
+      for (let j = 0; j < Hd; j++) for (let i = 0; i < Wd; i++) { let a = 0, n = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= Wd || jj >= Hd) { n++; continue; } a += S[jj * Wd + ii]; n++; } B[j * Wd + i] = a / n; } S = B; }
+    const rgba = new Uint8ClampedArray(N * 4); for (let k = 0; k < N; k++) { rgba[k * 4] = 6; rgba[k * 4 + 1] = 7; rgba[k * 4 + 2] = 10; rgba[k * 4 + 3] = S[k] * 255; }
+    return { rgba, trim: null, glow: null, w: Wd, h: Hd, ox, oy };
+  }
   function render(job) {
+    if (job.kind === 'shadow') return shadow(job);
     const { ang, px } = job; // px = model units per render pixel
     const c = Math.cos(ang), s = Math.sin(ang);
-    const { prims, occ } = scene(job), isCape = job.kind === 'cape';
+    const { prims, occ, over } = scene(job), isCape = job.kind === 'cape';
     // bounds in screen space (model units, origin = pivot)
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     const grow = q => { const sx = q.bx * c - q.by * s, sy = q.bx * s + q.by * c; x0 = Math.min(x0, sx - q.br); x1 = Math.max(x1, sx + q.br); y0 = Math.min(y0, sy - q.br); y1 = Math.max(y1, sy + q.br); };
@@ -482,18 +564,20 @@ function CORE() {
     const ox = Math.floor(x0 / op) - 1, oy = Math.floor(y0 / op) - 1, T = Math.ceil(x1 / op) + 1 - ox, U = Math.ceil(y1 / op) + 1 - oy; // output rect
     const Wd = T * 2, Hd = U * 2, N = Wd * Hd, X0 = ox * op, Y0 = oy * op;
     const H = new Float32Array(N), NX = new Float32Array(N), NY = new Float32Array(N), NZ = new Float32Array(N), MI = new Int8Array(N).fill(-1), AL = new Uint8Array(N);
+    const OC = over ? new Float32Array(N) : null;
     const MH = new Float32Array(N), HB = new Float32Array(N), ALB = new Float32Array(N * 3), RO = new Float32Array(N), ME = new Float32Array(N), EM = new Float32Array(N * 3), WV = new Float32Array(N); // WV: wear noise
     const toLocal = (sx, sy) => [sx * c + sy * s, -sx * s + sy * c];
     const e = px * 0.5;
     const top = (list, x, y) => { let best = NONE, bp = null; for (const q of list) { const dx = x - q.bx, dy = y - q.by; if (dx * dx + dy * dy > q.br * q.br) continue; const z = q.h(x, y); if (z > best) { best = z; bp = q; } } return [best, bp]; };
     for (let j = 0; j < Hd; j++) for (let i = 0; i < Wd; i++) {
       const kk = j * Wd + i, sx = X0 + (i + 0.5) * px, sy = Y0 + (j + 0.5) * px, [x, y] = toLocal(sx, sy);
+      if (OC) OC[kk] = Math.max(0, top(over, x, y)[0]);
       if (!isCape) {
         const [best, bp] = top(prims, x, y);
         let oz = NONE; if (occ.length) oz = top(occ, x, y)[0];
         if (!bp) { if (oz > NONE / 2) H[kk] = oz; continue; }
-        if (oz > best + 0.01 && job.kind !== 'gun') { H[kk] = oz; continue; } // (packs: hidden under the occluder)
-        let mn = bp.mat; if (bp.o.mat) { const uv = bp.uv ? bp.uv(x, y) : [0, 0]; const r = uv[0] * uv[0] + uv[1] * uv[1]; const mm = bp.o.mat(uv[0], uv[1], r, x, y); if (mm) mn = mm; }
+        if (oz > best + 0.01) { H[kk] = oz; continue; } // hidden under the occluder (guns and packs are drawn over the body)
+        let mn = bp.mat; if (bp.o.mat) { const uv = bp.uv ? bp.uv(x, y) : [0, 0]; const r = bp.nrm ? bp.nrm(uv[0], uv[1]) : uv[0] * uv[0] + uv[1] * uv[1]; const mm = bp.o.mat(uv[0], uv[1], r, x, y); if (mm) mn = mm; }
         if (bp.o.cape) { const uv = bp.uv(x, y); if (capeMark(uv[0] * 1.1 - 0.05, uv[1] / 18) && vn(x * 2, y * 2, 5) > 0.3) mn = 'capeMark'; }
         const m = M[mn], mi = MIDX[mn];
         const mh = micro(m.k, x, y, mi), scr = SCR, h0 = best, ha = bp.h(x + e, y), hb = bp.h(x - e, y), hc = bp.h(x, y + e), hd = bp.h(x, y - e);
@@ -512,7 +596,7 @@ function CORE() {
         for (let ch = 0; ch < 3; ch++) ALB[kk * 3 + ch] = A[ch] * v;
         if (A === BARE) MI[kk] = MIDX.armour; // chips are not trim
         RO[kk] = clamp(m.r + (n1 - 0.5) * 0.18 + (n2 - 0.5) * 0.1, 0.03, 1); ME[kk] = m.m; WV[kk] = fbm(x * 1.8, y * 1.8, 53, 2);
-        if (m.e) { let f = 1; if (mn === 'visor') { const uv = bp.uv(x, y), rr = Math.sqrt(uv[0] * uv[0] + uv[1] * uv[1]), a = Math.abs(Math.atan2(uv[1], uv[0])); f = (0.45 + 1.1 * Math.exp(-Math.pow((rr - 0.79 - 0.06 * a * a) / 0.035, 2))) * (1 - 0.5 * smooth(0.5, 1.0, a)); }
+        if (m.e) { let f = 1; if (mn === 'visor') { const uv = bp.uv(x, y); f = 1.25 * (1 - 0.5 * smooth(0.4, 0.85, Math.abs(Math.atan2(uv[1], uv[0])))); }
           for (let ch = 0; ch < 3; ch++) EM[kk * 3 + ch] = m.e[ch] * f * (job.noGlow ? 0.15 : 1); }
       } else {
         let oz = top(occ, x, y)[0];
@@ -523,11 +607,13 @@ function CORE() {
           const z0 = mz(C, x, y), dX = a && b ? (mz(a, x + e, y) - mz(b, x - e, y)) / (2 * e) : 0, dY = u && d ? (mz(u, x, y + e) - mz(d, x, y - e)) / (2 * e) : 0;
           const sX = dX * c - dY * s, sY = dX * s + dY * c, nl = Math.hypot(sX, sY, 1);
           NX[kk] = -sX / nl; NY[kk] = -sY / nl; NZ[kk] = 1 / nl; AL[kk] = 1;
-          const n1 = fbm(x * 0.45, y * 0.45, 13, 4), wear = smooth(2.2, 0, C.edge), mark = capeMark(C.tt, C.w) && vn(x * 2, y * 2, 5) > 0.32;
-          const m = mark ? M.capeMark : wear > 0.5 ? M.capeEdge : M.cape, weave = 0.92 + 0.16 * hash2(Math.floor(x * 5), Math.floor(y * 5), 3);
-          const vv = (0.8 + 0.4 * n1) * weave * (1 - 0.3 * wear) * (1 + 0.18 * (fbm(x * 0.2 + 9, y * 0.9, 17, 2) - 0.5)) * (mark ? 0.8 : 1);
+          const n1 = fbm(x * 0.45, y * 0.45, 13, 4), wear = smooth(1.2, 0, C.edge), mark = capeMark(C.tt, C.w) && vn(x * 2, y * 2, 5) > 0.32;
+          const band = C.hemD > 1.4 && C.hemD < 2.7 && Math.abs(C.w) < 0.93 && vn(x * 1.6, y * 1.6, 15) > 0.22; // a set-colour band above the frayed hem
+          const mn = band ? 'capeTrim' : mark ? 'capeMark' : wear > 0.5 ? 'capeEdge' : 'cape', m = M[mn], weave = 0.9 + 0.2 * hash2(Math.floor(x * 5), Math.floor(y * 5), 3);
+          const stain = 1 - 0.35 * smooth(0.55, 0.8, fbm(x * 0.16 + 3, y * 0.16, 19, 3)) - 0.25 * smooth(0.6, 1, C.tt) * fbm(x * 0.5, y * 0.5, 23, 2); // sun-bleached shoulders, mud toward the hem
+          const vv = (0.82 + 0.36 * n1) * weave * (1 - 0.3 * wear) * stain * (1 + 0.18 * (fbm(x * 0.2 + 9, y * 0.9, 17, 2) - 0.5)) * (mark ? 0.85 : 1) * (band ? 0.9 : 1);
           for (let ch = 0; ch < 3; ch++) ALB[kk * 3 + ch] = m.c[ch] * vv;
-          RO[kk] = m.r; ME[kk] = 0; H[kk] = z0; MI[kk] = MIDX.cape; WV[kk] = 0.5;
+          RO[kk] = m.r; ME[kk] = 0; H[kk] = z0; HB[kk] = z0; MI[kk] = MIDX[mn]; WV[kk] = 0.5;
         }
         if (oz > (C ? H[kk] : NONE)) { H[kk] = oz; AL[kk] = 0; }
       }
@@ -555,11 +641,16 @@ function CORE() {
     const SH = new Float32Array(N).fill(1), lxy = Math.hypot(L[0], L[1]), ldx = L[0] / lxy, ldy = L[1] / lxy, rise = L[2] / lxy, step = 0.3, maxT = 28;
     for (let j = 0; j < Hd; j++) for (let i = 0; i < Wd; i++) { const k = j * Wd + i; if (!AL[k]) continue; const h0 = H[k] + 0.12; let sh = 1;
       for (let t = step; t < maxT; t += step * (1 + t * 0.07)) { const ii = Math.round(i + ldx * t / px), jj = Math.round(j + ldy * t / px); if (ii < 0 || jj < 0 || ii >= Wd || jj >= Hd) break;
-        const hh = H[jj * Wd + ii], ray = h0 + t * rise; if (hh > ray) { sh = 0; break; } if (hh > 1) sh = Math.min(sh, (ray - hh) / (t * 0.2)); }
+        let hh = H[jj * Wd + ii]; if (OC && OC[jj * Wd + ii] > hh) hh = OC[jj * Wd + ii]; const ray = h0 + t * rise; if (hh > ray) { sh = 0; break; } if (hh > 1) sh = Math.min(sh, (ray - hh) / (t * 0.2)); }
       SH[k] = clamp(sh, 0, 1); }
+    if (OC) for (let k = 0; k < N; k++) if (AL[k] && OC[k] > H[k] + 3) AO[k] *= 0.6; // under the torso
+    // ---- edge catch-light: a part whose light-side neighbour drops away shows a lit bevel (a stronger one on the silhouette) ----
+    const EG = new Float32Array(N), eo = Math.max(1, Math.round(0.4 / px)), ei = Math.round(ldx * eo), ej = Math.round(ldy * eo);
+    for (let j = 0; j < Hd; j++) for (let i = 0; i < Wd; i++) { const k = j * Wd + i; if (!AL[k]) continue; const ii = i + ei, jj = j + ej, inb = ii >= 0 && jj >= 0 && ii < Wd && jj < Hd, n = inb ? jj * Wd + ii : -1;
+      const hT = inb ? H[n] : 0, open = !inb || (!AL[n] && hT < 0.5); EG[k] = smooth(0.6, 2.4, H[k] - hT) * (open ? 1.7 : 1); }
     // ---- shade ----
     const out = new Float32Array(N * 4), outT = new Float32Array(N * 3), glow = new Float32Array(N * 3), isTrim = new Uint8Array(N);
-    const sun = [3.1, 2.85, 2.45], sky = [0.42, 0.45, 0.52], bounce = [0.55, 0.3, 0.17], NEUT = [0.62, 0.62, 0.62];
+    const sun = [2.7, 2.5, 2.15], sky = [0.42, 0.45, 0.52], bounce = [0.55, 0.3, 0.17], NEUT = [0.62, 0.62, 0.62];
     const shadeOne = (k, al, ro, me, wear) => { const nx = NX[k], ny = NY[k], nz = NZ[k], ao = AO[k], sh = SH[k], res = [0, 0, 0];
       const ndl = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]), wrapD = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2] + 0.25) / 1.25) * 0.15;
       const ndh = Math.max(0, nx * HV[0] + ny * HV[1] + nz * HV[2]), shin = mix(520, 8, Math.pow(ro, 0.7));
@@ -575,6 +666,7 @@ function CORE() {
         const env = mix(bounce[ch] * 0.9, sky[ch] * 1.3 + [0.5, 0.45, 0.38][ch] * envLight, envK);
         col += env * mix(sc, 1, fres) * (1 - ro) * ao * (0.4 + 0.6 * sh);
         col += rim * [0.55, 0.62, 0.75][ch] * ao * (1 - ro * 0.6) * (0.4 + 0.6 * me);
+        col += sun[ch] * EG[k] * 0.07 * (0.3 + 0.7 * (1 - ro)) * (0.35 + 0.65 * sh) * (0.5 + al[ch] * 2);
         res[ch] = col; }
       return res; };
     for (let k = 0; k < N; k++) { if (!AL[k]) continue;
@@ -606,7 +698,7 @@ function CORE() {
       g8[o] = Math.pow(gr / 4, 1 / 2.2) * 255; g8[o + 1] = Math.pow(gg / 4, 1 / 2.2) * 255; g8[o + 2] = Math.pow(gb / 4, 1 / 2.2) * 255; g8[o + 3] = 255; if (gr + gg + gb > 0.02) anyG = 1; }
     return { rgba, trim: anyT ? trim : null, glow: anyG ? g8 : null, w: T, h: U, ox, oy };
   }
-  return { render, GUN_IDS, GUNS, POSE, PACK_IDS: Object.keys(PACKS), PRONE_DX };
+  return { render, GUN_IDS, GUNS, POSE, PACK_IDS: Object.keys(PACKS), PRONE_DX, GAIT };
 }
 
 let __pool = null;
@@ -635,20 +727,21 @@ window.bake = async (opts = {}) => {
   const S_BODY = +(opts.s || 8), S_LIE = 6; // output px per model unit
   const only = opts.only ? opts.only.split(',') : null;
   const P = pool(), t0 = performance.now(); const prev = {};
-  async function atlas(name, mk, s, keepPrev) { // mk(i) -> job for angle i
-    const jobs = []; for (let i = 0; i < ANG; i += step) jobs.push(Object.assign(mk(i), { ang: i / ANG * Math.PI * 2, px: 1 / s / 2 }));
+  async function atlas(name, mk, s, keepPrev, o = {}) { // mk(i) -> job for cell i; o: { n cells, ang(i) -> angle index of cell i, angles, raw (no 2x supersample), frames }
+    const n = o.n || ANG, nA = o.angles || ANG, angOf = o.ang || (i => i);
+    const jobs = []; for (let i = 0; i < n; i += step) jobs.push(Object.assign(mk(i), { cell: i, ang: angOf(i) / nA * Math.PI * 2, px: 1 / s / (o.raw ? 1 : 2) }));
     const res = new Array(jobs.length); await P.run(jobs, (id, r) => { res[id] = r; });
     const pk = shelfPack(res), mkc = () => canvas(pk.W, pk.H);
     const cv = mkc(), g = cv.getContext('2d'), anyT = res.some(r => r.trim), anyG = res.some(r => r.glow);
     const tv = anyT ? mkc() : null, gv = anyG ? mkc() : null; if (gv) { const gg = gv.getContext('2d'); gg.fillStyle = '#000'; gg.fillRect(0, 0, pk.W, pk.H); }
-    const cells = new Array(ANG).fill(null);
-    res.forEach((r, n) => { const [x, y] = pk.pos[n]; g.putImageData(new ImageData(r.rgba, r.w, r.h), x, y);
+    const cells = new Array(n).fill(null);
+    res.forEach((r, k) => { const [x, y] = pk.pos[k]; g.putImageData(new ImageData(r.rgba, r.w, r.h), x, y);
       if (tv && r.trim) tv.getContext('2d').putImageData(new ImageData(r.trim, r.w, r.h), x, y);
       if (gv && r.glow) gv.getContext('2d').putImageData(new ImageData(r.glow, r.w, r.h), x, y);
-      cells[Math.round(jobs[n].ang / (Math.PI * 2) * ANG)] = [x, y, r.w, r.h, r.ox, r.oy]; });
-    outs.push({ file: name + '.webp', url: webp(cv, q) }); if (tv) outs.push({ file: name + '-trim.webp', url: webp(tv, q) }); if (gv) outs.push({ file: name + '-glow.webp', url: webp(gv, 0.85) });
-    man.atlases[name] = { s, w: pk.W, h: pk.H, trim: !!tv, glow: !!gv, cells };
-    if (keepPrev) prev[name] = { cv, tv, gv, cells, s };
+      cells[jobs[k].cell] = [x, y, r.w, r.h, r.ox, r.oy]; });
+    outs.push({ file: name + '.webp', url: webp(cv, o.q || q) }); if (tv) outs.push({ file: name + '-trim.webp', url: webp(tv, q) }); if (gv) outs.push({ file: name + '-glow.webp', url: webp(gv, 0.85) });
+    man.atlases[name] = { s, w: pk.W, h: pk.H, trim: !!tv, glow: !!gv, cells }; if (o.frames) { man.atlases[name].frames = o.frames; man.atlases[name].angles = nA; }
+    if (keepPrev) prev[name] = { cv, tv, gv, cells, s, n };
     console.log(name, pk.W + 'x' + pk.H, ((performance.now() - t0) / 1000).toFixed(1) + ' s');
   }
   const want = n => !only || only.some(o => n.includes(o));
@@ -666,6 +759,11 @@ window.bake = async (opts = {}) => {
     if (want('sol2-prone')) await atlas('sol2-prone', () => ({ kind: 'prone', wt: 'm' }), S_LIE, true);
     if (want('sol2-dead')) await atlas('sol2-dead', () => ({ kind: 'dead', wt: 'm', noGlow: 1 }), S_LIE, true);
     man.proneDx = C.PRONE_DX; man.capeFrames = [-1, -0.5, 0, 0.5, 1];
+  } else if (part === 'legs') { // walk and run cycles: LEG_F frames x LEG_A facings each (cell = frame * LEG_A + facing), plus the ground shadows
+    const LEG_F = 8, LEG_A = 16, S_LEG = +(opts.sl || 5);
+    for (const gait of ['walk', 'run']) { const n = 'legs-' + gait; if (want(n)) await atlas(n, i => ({ kind: 'legs', gait, ph: Math.floor(i / LEG_A) / LEG_F }), S_LEG, true, { n: LEG_F * LEG_A, angles: LEG_A, ang: i => i % LEG_A, frames: LEG_F }); }
+    if (want('sol2-shadow')) { await atlas('sol2-shadow', () => ({ kind: 'shadow', zk: 0.3 }), 2, false, { raw: 1, q: 0.8 }); await atlas('sol2-shadow-prone', () => ({ kind: 'shadow', lie: 1, zk: 0.5 }), 2, false, { raw: 1, q: 0.8 }); }
+    man.gait = C.GAIT;
   }
   outs.push({ file: 'sol2-' + part + (only ? '-p-' + opts.only.replace(/[^a-z0-9]/g, '') : '') + (step > 1 ? '-s' + step : '') + '.json', json: man });
   // preview sheet: a few angles of every atlas at 2x the game size, on ground colour
@@ -673,7 +771,7 @@ window.bake = async (opts = {}) => {
     const names = Object.keys(prev), cols = 6, sz = 260, pv = canvas(cols * sz, Math.ceil(names.length / 2) * sz + 10), g = pv.getContext('2d');
     g.fillStyle = '#5e3a26'; g.fillRect(0, 0, pv.width, pv.height);
     for (let n = 0; n < 20000; n++) { g.fillStyle = 'rgba(' + (n % 2 ? '40,22,12' : '150,95,60') + ',0.22)'; g.fillRect((n * 397) % pv.width, (n * 733) % pv.height, 2 + n % 3, 2 + n % 2); }
-    names.forEach((nm, ni) => { const A = prev[nm]; [28, 4, 12].forEach((ai, m) => { const cl = A.cells[ai]; if (!cl) return; const col = (ni % 2) * 3 + m, row = Math.floor(ni / 2), cx = col * sz + sz / 2, cy = row * sz + sz / 2, k = 4.4 / A.s;
+    names.forEach((nm, ni) => { const A = prev[nm]; (A.n > 32 ? [14, 2 * 16 + 2, 5 * 16 + 6] : [28, 4, 12]).forEach((ai, m) => { const cl = A.cells[ai]; if (!cl) return; const col = (ni % 2) * 3 + m, row = Math.floor(ni / 2), cx = col * sz + sz / 2, cy = row * sz + sz / 2, k = 4.4 / A.s;
       g.drawImage(A.cv, cl[0], cl[1], cl[2], cl[3], cx + cl[4] * k, cy + cl[5] * k, cl[2] * k, cl[3] * k);
       if (A.tv) { g.globalAlpha = 0.0; g.drawImage(A.tv, cl[0], cl[1], cl[2], cl[3], cx + cl[4] * k, cy + cl[5] * k, cl[2] * k, cl[3] * k); g.globalAlpha = 1; } });
       g.fillStyle = '#fff'; g.font = '12px sans-serif'; g.fillText(nm, (ni % 2) * 3 * sz + 6, Math.floor(ni / 2) * sz + 14); });

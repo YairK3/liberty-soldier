@@ -24,12 +24,13 @@ function CORE() {
 
   // ---------- materials: albedo (linear), rough, metal, emissive (linear), weathering class ----------
   const M = {
-    gun: { c: hex('#454b50'), r: 0.42, m: 0.5, w: 'paint' },     // gunmetal-painted armour
-    gun2: { c: hex('#30353a'), r: 0.45, m: 0.55, w: 'paint' },   // darker gunmetal
+    gun: { c: hex('#50575d'), r: 0.42, m: 0.5, w: 'paint' },     // gunmetal-painted armour
+    gun2: { c: hex('#3e454c'), r: 0.45, m: 0.55, w: 'paint' },   // darker gunmetal
     hull: { c: hex('#4c4f49'), r: 0.5, m: 0.4, w: 'paint' },     // olive-grey hull paint (dropship, fab)
-    oxide: { c: hex('#6b3124'), r: 0.62, m: 0.2, w: 'paint' },   // red-oxide primer / Tithe livery
+    oxide: { c: hex('#7d3a29'), r: 0.62, m: 0.2, w: 'paint' },   // red-oxide primer / Tithe livery
     brass: { c: hex('#b38a40'), r: 0.3, m: 0.9, w: 'brass' },    // oxidised brass (ledger plates, bands)
     steel: { c: hex('#8a9096'), r: 0.28, m: 0.92, w: 'steel' },
+    heat: { c: hex('#6a5548'), r: 0.34, m: 0.85, w: 'steel' },    // heat-stained exhaust steel
     blade: { c: hex('#a7aeb4'), r: 0.16, m: 0.95, w: 'steel' },
     dark: { c: hex('#1b1d20'), r: 0.55, m: 0.45, w: 'grime' },  // joints, hoses, recesses
     black: { c: hex('#0d0e10'), r: 0.7, m: 0.2, w: 'grime' },
@@ -37,7 +38,7 @@ function CORE() {
     concrete: { c: hex('#77746d'), r: 0.85, m: 0, w: 'concrete' },
     yellow: { c: hex('#c39a2a'), r: 0.6, m: 0.1, w: 'paint' },   // hazard paint
     bone: { c: hex('#b8ae92'), r: 0.6, m: 0.1, w: 'paint' },      // stencil paint
-    eye: { c: hex('#2a0604'), r: 0.05, m: 0.2, e: [2.4, 0.22, 0.1], w: 'glass' },
+    eye: { c: hex('#2a0604'), r: 0.05, m: 0.2, e: [2.1, 0.13, 0.06], w: 'glass' },
     eyeDim: { c: hex('#2a0604'), r: 0.05, m: 0.2, e: [0.9, 0.08, 0.04], w: 'glass' },
     amber: { c: hex('#3a1a04'), r: 0.1, m: 0.2, e: [2.6, 1.0, 0.18], w: 'glass' },
     core: { c: hex('#4a1a04'), r: 0.15, m: 0.1, e: [3.0, 1.15, 0.22], w: 'glass' },
@@ -157,7 +158,7 @@ function CORE() {
     const hx0 = w ? -0.25 * k : 0, hy0 = w ? 0.95 * k : 0, ha = w ? 2.2 : 0;
     const head = xf(scl([0.62, -0.26, 0.16, -0.34, 0.0, 0, 0.16, 0.34, 0.62, 0.26, 0.76, 0], k), hx0, hy0, ha);
     P.push(poly(head, (w ? 0.55 : 1.4) * k, 0.07 * k, 'gun', { crown: 0.12 * k, crownW: 0.16 * k, det: (x, y) => groove(Math.abs((x - hx0) * Math.sin(-ha) + (y - hy0) * Math.cos(-ha)), 0.12, 0.25) }));
-    { const [ex, ey] = xf([0.66 * k, 0], hx0, hy0, ha); P.push(box(ex, ey, (w ? 0.62 : 1.55) * k, 0.04 * k, 0.2 * k, 0.02 * k, ha, w ? 'black' : 'eye')); }
+    { const [ex, ey] = xf([0.66 * k, 0], hx0, hy0, ha); P.push(box(ex, ey, (w ? 0.62 : 1.55) * k, 0.03 * k, 0.13 * k, 0.02 * k, ha, w ? 'black' : 'eye')); }
     for (const s of [-1, 1]) { const [a, b, c, d] = xf([0.12 * k, s * 0.3 * k, -0.28 * k, s * 0.38 * k], hx0, hy0, ha); P.push(cap(a, b, (w ? 0.6 : 1.4) * k, c, d, (w ? 0.6 : 1.4) * k, 0.045 * k, 0.025 * k, 'gun2')); }
     // arms and rifle
     const gy = 0.42 * k, gz = w ? 0.55 * k : 1.12 * k, gx = w ? 0.25 * k : 0, gr = w ? 0.5 : 0;
@@ -175,7 +176,14 @@ function CORE() {
     { const [a, b] = G2(0.95 * k, gy); P.push(box(a, b, gz - 0.02 * k, 0.24 * k, 0.09 * k, 0.03 * k, gr, 'dark', { det: (u) => groove(Math.sin(u * 3.2), 0.35, 0.25) })); }
     { const [a, b] = G2(1.0 * k, gy), [c, d] = G2(1.6 * k, gy); P.push(cap(a, b, gz - 0.03 * k, c, d, gz - 0.03 * k, 0.055 * k, 0.05 * k, 'steel')); }
     { const [a, b] = G2(1.6 * k, gy); P.push(box(a, b, gz + 0.01 * k, 0.065 * k, 0.085 * k, 0.025 * k, gr, 'gun2')); }
-    if (!w) P.push(ell(1.36 * k, gy - 0.08 * k, gz + 0.04 * k, 0.04 * k, 0.04 * k, 0.04 * k, 0, 'eye'));
+    if (!w) P.push(ell(1.36 * k, gy - 0.08 * k, gz + 0.04 * k, 0.03 * k, 0.03 * k, 0.03 * k, 0, 'eye'));
+    // mechanism: exhaust stubs with a hot throat, shoulder pistons, a feed hose from the strongbox to the rifle, radiator fins
+    for (const s of [-1, 1]) {
+      P.push(cyl(-0.52 * k, s * 0.5 * k, 1.24 * k, 0.085 * k, 0.02 * k, 'heat', { det: (u, v, dd) => dd > 0.03 * k ? -0.07 * k : 0, mat: (u, v, dd) => dd > 0.03 * k ? (w ? 'black' : 'molten') : null }));
+      if (!(w && s > 0)) P.push(cap(-0.05 * k, s * 0.5 * k, 1.18 * k, 0.02 * k, s * 0.74 * k, 1.3 * k, 0.035 * k, 0.035 * k, 'steel'));
+    }
+    if (!w) P.push(cap(-0.7 * k, 0.3 * k, 1.05 * k, -0.1 * k, 0.5 * k, 1.02 * k, 0.04 * k, 0.04 * k, 'rubber', { det: (t) => groove(Math.sin(t * 30), 0.5, 0.01 * k) }));
+    for (let i = 0; i < 4; i++) P.push(box((-0.47 - i * 0.06) * k, 0, 1.17 * k, 0.018 * k, 0.26 * k, 0.012 * k, 0, 'steel'));
     return P;
   }
   function bailiffLegs(o) {
@@ -186,6 +194,7 @@ function CORE() {
       P.push(cap(hip[0], hip[1], hip[2], knee[0], knee[1], knee[2], 0.15 * k, 0.12 * k, 'dark'));
       P.push(ell(knee[0], knee[1], knee[2] - 0.06 * k, 0.12 * k, 0.11 * k, 0.1 * k, 0, 'gun2'));
       P.push(cap(knee[0], knee[1], knee[2], fx - 0.04 * k, fy, 0.3 * k + lift, 0.11 * k, 0.09 * k, 'gun', { flat: 0.8 }));
+      P.push(cap(knee[0] - 0.06 * k, knee[1] + s * 0.1 * k, knee[2] + 0.04 * k, fx - 0.1 * k, fy + s * 0.08 * k, 0.36 * k + lift, 0.032 * k, 0.032 * k, 'steel')); // shin piston
       P.push(box(fx + 0.06 * k, fy, 0.26 * k + lift, 0.3 * k, 0.15 * k, 0.06 * k, 0, 'gun2', { crown: 0.03 * k, det: (u, v) => groove(v, 0.1, 0.25) + groove(u - 0.16 * k, 0.12, 0.3), mat: (u) => u > 0.22 * k ? 'steel' : null }));
     }
     return P;
@@ -205,12 +214,14 @@ function CORE() {
       mat: (x, y) => Math.abs(y) < 0.13 * k && x > -0.15 * k && x < 0.35 * k ? 'oxide' : null }));
     for (let i = 0; i < 3; i++) { const cx = -(0.15 + i * 0.25) * k; P.push(poly([cx, 0, cx - 0.15 * k, -0.11 * k, cx - 0.32 * k, 0, cx - 0.15 * k, 0.11 * k], (0.98 - i * 0.05) * k, 0.03 * k, 'gun2', { crown: 0.08 * k, crownW: 0.08 * k, mat: (x, y, dd) => dd < 0.025 * k ? 'steel' : null })); }
     P.push(ell(0.58 * k, 0, 0.55 * k, 0.3 * k, 0.3 * k, 0.32 * k, 0, 'gun2', { q: 0.45, det: (u, v) => groove(u - 0.2, 0.05, 0.15) }));
-    for (const s of [-1, 1]) P.push(ell(0.66 * k, s * 0.14 * k, 0.72 * k, 0.085 * k, 0.085 * k, 0.07 * k, 0, w ? 'black' : 'eye'));
+    for (const s of [-1, 1]) P.push(ell(0.7 * k, s * 0.14 * k, 0.8 * k, 0.055 * k, 0.055 * k, 0.05 * k, 0, w ? 'black' : 'eye'));
     for (const s of [-1, 1]) {
       if (w && s > 0) { // a torn-off blade lying beside the wreck
         const B = xf(bladePts(1, false, k), 0.3 * k, 0.45 * k, 0.5); P.push(poly(B, 0.22 * k, 0.03 * k, 'blade', { crown: 0.05 * k, crownW: 0.06 * k })); continue; }
       P.push(cap(0.1 * k, s * 0.45 * k, 0.72 * k, 0.7 * k, s * (hot ? 0.72 : 0.8) * k, 0.7 * k, 0.11 * k, 0.09 * k, 'dark'));
       P.push(ell(0.1 * k, s * 0.45 * k, 0.7 * k, 0.16 * k, 0.14 * k, 0.12 * k, 0, 'gun2'));
+      P.push(cap(-0.05 * k, s * 0.3 * k, 0.8 * k, 0.55 * k, s * (hot ? 0.62 : 0.68) * k, 0.78 * k, 0.035 * k, 0.03 * k, 'steel')); // blade-arm piston
+      for (let i = 0; i < 2; i++) P.push(box((-0.5 - i * 0.16) * k, s * 0.2 * k, 0.9 * k, 0.055 * k, 0.028 * k, 0.01 * k, 0, 'heat', { mat: (u, v) => Math.abs(u) < 0.04 * k && Math.abs(v) < 0.014 * k ? (w ? 'black' : 'molten') : null })); // heat vents
       const B = bladePts(s, hot, k);
       P.push(poly(B, 0.84 * k, 0.03 * k, 'blade', { crown: 0.06 * k, crownW: 0.07 * k, det: (x, y, dd) => groove(dd - 0.05 * k, 0.08, 0.2),
         mat: (x, y, dd) => (hot && dd < 0.05 * k && x > 0.75 * k) ? 'hot' : (dd > 0.09 * k && x < 1.0 * k) ? 'gun2' : null }));
@@ -240,7 +251,7 @@ function CORE() {
     P.push(poly(hull, 0.95 * k, 0.07 * k, hullM, { crown: 0.08 * k, crownW: 0.25 * k, det: (x, y) => groove(Math.abs(y) - 0.5 * k, 0.03 * k, 0.4) + groove(x + 0.1 * k, 0.03 * k, 0.35) + rv(x, y) }));
     P.push(box(-0.28 * k, 0, 1.03 * k, 0.3 * k, 0.4 * k, 0.04 * k, 0, 'gun2', { det: (u, v) => Math.abs(v) < 0.3 * k && Math.abs(u) < 0.2 * k ? groove(Math.sin(u / (0.04 * k) * Math.PI), 0.35, 0.03 * k) : 0 })); // vent deck
     for (const s of [-1, 1]) P.push(box(-0.22 * k, s * 0.58 * k, 1.0 * k, 0.24 * k, 0.1 * k, 0.02 * k, 0, 'brass', { det: (u, v) => ledger(u, v, 0.24 * k, 0.1 * k, 21 + s, 0.035 * k, 0.012 * k) }));
-    for (const s of [-1, 1]) P.push(cyl(-0.58 * k, s * 0.3 * k, 1.12 * k, 0.085 * k, 0.02 * k, 'dark', { det: (u, v, dd) => dd > 0.025 * k ? -0.08 * k : 0, mat: (u, v, dd) => dd > 0.025 * k ? 'black' : null })); // exhausts
+    for (const s of [-1, 1]) P.push(cyl(-0.58 * k, s * 0.3 * k, 1.12 * k, 0.085 * k, 0.02 * k, 'heat', { det: (u, v, dd) => dd > 0.025 * k ? -0.08 * k : 0, mat: (u, v, dd) => dd > 0.025 * k ? (w ? 'black' : 'molten') : null })); // exhausts, hot inside
     // rear reactor core behind a grille
     P.push(ell(-0.83 * k, 0, 0.55 * k, 0.24 * k, 0.36 * k, 0.4 * k, 0, 'dark', { q: 0.45 }));
     P.push(ell(-0.84 * k, 0, 0.6 * k, 0.18 * k, 0.27 * k, 0.38 * k, 0, w ? 'black' : 'core', { q: 0.5 }));
@@ -250,8 +261,8 @@ function CORE() {
     const rf = rivetPts(scl([0.62, -0.6, 0.62, 0.6, 0.9, -0.3, 0.9, 0.3, 0.52, -0.78, 0.52, 0.78, 0.76, -0.66, 0.76, 0.66], k), 0.04 * k, 0.6);
     P.push(poly(fp, 1.12 * k, 0.06 * k, plateM, { crown: 0.1 * k, crownW: 0.2 * k, det: (x, y, dd) => rf(x, y) + (prime ? ring(Math.hypot(x - 0.66 * k, y), 0.13 * k, 0.012 * k, 0.025 * k) + ring(Math.hypot(x - 0.66 * k, y), 0.09 * k, 0.01 * k, 0.02 * k) : 0),
       mat: (x, y, dd) => dd < (prime ? 0.07 : 0.045) * k ? 'brass' : (prime && Math.hypot(x - 0.66 * k, y) < 0.13 * k && Math.hypot(x - 0.66 * k, y) > 0.09 * k) ? 'brass' : null }));
-    P.push(box(0.84 * k, 0, 1.16 * k, 0.065 * k, 0.37 * k, 0.02 * k, 0, 'black'));
-    P.push(box(0.84 * k, 0, 1.17 * k, 0.04 * k, 0.32 * k, 0.015 * k, 0, w ? 'black' : 'eye'));
+    P.push(box(0.84 * k, 0, 1.25 * k, 0.055 * k, 0.27 * k, 0.02 * k, 0, 'black'));
+    P.push(box(0.84 * k, 0, 1.262 * k, 0.026 * k, 0.21 * k, 0.012 * k, 0, w ? 'black' : 'eye'));
     // arm cannons
     for (const s of [-1, 1]) {
       if (w && s < 0) { P.push(box(0.1 * k, -1.05 * k, 0.3 * k, 0.5 * k, 0.22 * k, 0.05 * k, 0.6, 'gun2')); continue; } // fallen off
@@ -261,6 +272,15 @@ function CORE() {
       for (const b of [-0.1, 0.1]) P.push(cap(0.55 * k, (s * 0.95 + b) * k, 0.88 * k, 1.22 * k, (s * 0.95 + b) * k, 0.88 * k, 0.07 * k, 0.065 * k, 'steel', { det: (t) => t > 0.9 ? 0.01 * k : 0 }));
       P.push(box(1.0 * k, s * 0.95 * k, 0.96 * k, 0.05 * k, 0.2 * k, 0.02 * k, 0, 'gun2'));
       for (const b of [-0.1, 0.1]) P.push(cyl(1.22 * k, (s * 0.95 + b) * k, 0.92 * k, 0.04 * k, 0.01 * k, 'black'));
+    }
+    // top hatch, tally lamp, ammunition belts and sloped shoulder shields over the cannon breeches
+    P.push(cyl(0.2 * k, 0, 1.08 * k, 0.14 * k, 0.03 * k, 'gun2', { det: (u, v, dd) => groove(dd - 0.04 * k, 0.012 * k, 0.02 * k) + rivetPts([0.09 * k, 0, -0.09 * k, 0, 0, 0.09 * k, 0, -0.09 * k], 0.02 * k)(u, v) }));
+    if (!w) P.push(ell(0.3 * k, 0.32 * k, 1.06 * k, 0.03 * k, 0.03 * k, 0.03 * k, 0, 'amber'));
+    for (const s of [-1, 1]) {
+      if (w && s < 0) continue;
+      P.push(cap(-0.25 * k, s * 0.5 * k, 1.0 * k, 0.0 * k, s * 0.78 * k, 0.97 * k, 0.06 * k, 0.06 * k, 'brass', { flat: 0.6, det: (t) => groove(Math.sin(t * 38), 0.5, 0.012 * k) }));
+      const sp = xf([0.5, 0.7, 0.28, 1.22, -0.32, 1.2, -0.42, 0.72], 0, 0, 0, k, k * s);
+      P.push(poly(sp, 1.12 * k, 0.04 * k, 'gun2', { tilt: [0, -0.22 * s], crown: 0.03 * k, crownW: 0.08 * k, det: (x, y) => groove(x - 0.05 * k, 0.015 * k, 0.02 * k), mat: (x, y, dd) => dd < 0.035 * k ? 'yellow' : null }));
     }
     if (prime) { // crest ridge and antennae
       P.push(poly(scl([0.3, 0, 0.05, -0.09, -0.5, -0.07, -0.6, 0, -0.5, 0.07, 0.05, 0.09], k), 1.2 * k, 0.03 * k, 'brass', { crown: 0.05 * k, crownW: 0.06 * k, det: (x, y) => ledger(x, y, 0.5 * k, 0.07 * k, 77, 0.04 * k, 0.01 * k) }));
@@ -291,10 +311,13 @@ function CORE() {
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) tubes.push(-0.55 * k + 0.95 * k * (0.2 + i * 0.3), (j ? 0.22 : -0.22) * 0.8 * k * 1.1);
     const pz = w ? 0.85 * k : 1.08 * k;
     P.push(box(px, 0, pz, pw, ph2, 0.05 * k, 0, 'oxide', { crown: 0.02 * k, det: (u, v, x, y) => { let z = 0; for (let t = 0; t < tubes.length; t += 2) { const d = Math.hypot(x - tubes[t], y - tubes[t + 1]); if (d < 0.13 * k) z = -0.06 * k; else z += groove(d - 0.15 * k, 0.012 * k, 0.015 * k); } return z + groove(Math.abs(u) - 0.42 * k, 0.015 * k, 0.15); },
-      mat: (u, v, x, y) => { for (let t = 0; t < tubes.length; t += 2) { const d = Math.hypot(x - tubes[t], y - tubes[t + 1]); if (d < 0.13 * k) return d < 0.07 * k && !w ? 'oxide' : 'black'; if (d < 0.165 * k) return 'steel'; } return Math.abs(v) > 0.33 * k ? 'brass' : null; } }));
+      mat: (u, v, x, y) => { for (let t = 0; t < tubes.length; t += 2) { const d = Math.hypot(x - tubes[t], y - tubes[t + 1]); if (d < 0.13 * k) return d < 0.07 * k && !w ? 'oxide' : 'black'; if (d < 0.165 * k) return 'steel'; } return Math.abs(v) > 0.33 * k ? (Math.floor((u / k + 2) * 9) % 2 ? 'yellow' : 'black') : null; } }));
     if (!w) for (let t = 0; t < tubes.length; t += 2) P.push(ell(tubes[t], tubes[t + 1], pz - 0.08 * k, 0.07 * k, 0.07 * k, 0.07 * k, 0, 'oxide', { det: (u, v, r) => r < 0.15 ? 0.002 * k : 0, mat: (u, v, r) => r < 0.12 ? 'brass' : null }));
     P.push(box(0.62 * k, 0, 0.88 * k, 0.16 * k, 0.3 * k, 0.04 * k, 0, 'gun2', { crown: 0.02 * k }));
-    P.push(ell(0.76 * k, 0, 0.86 * k, 0.09 * k, 0.12 * k, 0.07 * k, 0, w ? 'black' : 'eye'));
+    P.push(ell(0.77 * k, 0, 0.9 * k, 0.05 * k, 0.075 * k, 0.05 * k, 0, w ? 'black' : 'eye'));
+    P.push(box(-0.7 * k, 0, 0.8 * k, 0.1 * k, 0.32 * k, 0.03 * k, 0, 'gun2', { det: (u, v) => groove(Math.sin(v / (0.045 * k) * Math.PI), 0.4, 0.012 * k) })); // engine deck grille
+    for (const s of [-1, 1]) { P.push(cyl(-0.72 * k, s * 0.2 * k, 0.88 * k, 0.065 * k, 0.015 * k, 'heat', { det: (u, v, dd) => dd > 0.022 * k ? -0.06 * k : 0, mat: (u, v, dd) => dd > 0.022 * k ? (w ? 'black' : 'molten') : null })); // exhaust stacks
+      P.push(box(0.05 * k, s * 0.74 * k, 0.6 * k, 0.24 * k, 0.11 * k, 0.03 * k, 0, 'hull', { det: (u, v) => groove(u, 0.012 * k, 0.015 * k) + groove(Math.abs(u) - 0.16 * k, 0.012 * k, 0.012 * k) })); } // stowage bins over the tracks
     P.push(cap(0.5 * k, -0.22 * k, 0.95 * k, 0.3 * k, -0.4 * k, 1.05 * k, 0.015 * k, 0.01 * k, 'steel')); // whip antenna
     return P;
   }
@@ -318,7 +341,8 @@ function CORE() {
     P.push(box(-0.3 * k, 0, 0.78 * k, 0.12 * k, 0.2 * k, 0.02 * k, 0, 'brass', { det: (u, v) => ledger(v, u, 0.2 * k, 0.12 * k, 41, 0.07 * k, 0.015 * k) }));
     P.push(box(0.55 * k, 0, 0.6 * k, 0.32 * k, 0.07 * k, 0.03 * k, 0, 'dark'));
     P.push(cap(0.6 * k, 0, 0.6 * k, 0.98 * k, 0, 0.6 * k, 0.04 * k, 0.04 * k, 'steel'));
-    P.push(ell(0.25 * k, 0, 0.72 * k, 0.17 * k, 0.17 * k, 0.12 * k, 0, w ? 'black' : 'eye', { det: (u, v, r) => 0 }));
+    P.push(ell(0.25 * k, 0, 0.72 * k, 0.17 * k, 0.17 * k, 0.12 * k, 0, 'lens'));
+    P.push(ell(0.28 * k, 0, 0.79 * k, 0.085 * k, 0.085 * k, 0.07 * k, 0, w ? 'black' : 'eye'));
     return P;
   }
 
@@ -492,7 +516,7 @@ function CORE() {
       const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1, fres = 0.04 + 0.96 * Math.pow(1 - nz, 5);
       const envK = rz > 0 ? smooth(-0.1, 0.9, rz) : 0, envLight = Math.max(0, rx * L[0] + ry * L[1]) * 0.6 * smooth(-0.2, 0.4, rz);
       const skyAmt = 0.55 + 0.45 * nz, gnd = clamp(0.5 - nz * 0.5 + Math.max(0, nx * -L[0] + ny * -L[1]) * 0.4, 0, 1);
-      const nxy = Math.hypot(nx, ny) || 1, rim = Math.pow(1 - nz, 3) * 0.3 * (0.25 + 0.75 * Math.max(0, (nx * L[0] + ny * L[1]) / nxy / Math.hypot(L[0], L[1])));
+      const nxy = Math.hypot(nx, ny) || 1, rim = Math.pow(1 - nz, 3) * 0.46 * (0.25 + 0.75 * Math.max(0, (nx * L[0] + ny * L[1]) / nxy / Math.hypot(L[0], L[1])));
       for (let ch = 0; ch < 3; ch++) {
         const sc0 = mix(0.04, al[ch] * 1.6 + 0.02, metal), dif = al[ch] * (1 - metal * 0.6);
         let col = dif * (sun[ch] * (ndl * sh + wrapD) + sky[ch] * skyAmt * ao * 1.2 + bounce[ch] * gnd * ao * 0.7);

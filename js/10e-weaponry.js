@@ -437,8 +437,10 @@ function wpySolDraw() {
   const g = cv.getContext('2d'), frame = ((Math.round(WPY.solF) % 32) + 32) % 32, k = h / 52;
   g.clearRect(0, 0, w, h);
   g.save(); g.translate(w / 2, h * 0.5); g.scale(k, k);
-  for (const n of ['cape2-2', 'gun-' + gun, name]) wpySolCell(g, n, frame);
-  sol2TrimDraw(g, name, frame, col);
+  wpySolCell(g, 'cape2-2', frame); sol2TrimDraw(g, 'cape2-2', frame, col);
+  { const L = sol2A('legs-walk'); if (L && pimg('legs-walk')) { const nA = L.angles || 16, ai = Math.round(frame * nA / 32) % nA; g.save(); g.rotate((frame / 32 - ai / nA) * TAU); wpySolCell(g, 'legs-walk', ai); g.restore(); } } // standing legs (frame 0 of the walk cycle)
+  wpySolCell(g, name, frame); sol2TrimDraw(g, name, frame, col);
+  wpySolCell(g, 'gun-' + gun, frame); // the gun is depth-tested against the body in the bake and goes on top
   g.restore();
   cv.classList.add('on'); cv.parentNode.querySelector('.wpy-solfb')?.classList.add('off');
   return true;

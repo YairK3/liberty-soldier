@@ -8,7 +8,7 @@
   4. fog, drifting dust, colour grading, film grain and impact flashes finish the frame.
 */
 const FX = { light: null, lctx: null, glow: null, gctx: null, lk: 0.5, gk: 0.25, lightSprites: {}, softSprites: {}, colorInfo: {},
-  soft: null, fire: null, cone: null, cloud: null, grainPat: null, grade: null, clouds: null, motes: null, ready: false };
+  soft: null, fire: null, cone: null, cloud: null, grainPat: null, ready: false };
 const AMBIENT = 'rgb(146,138,166)'; // dusk: everything outside a light is darkened and cooled
 function fxOn() { return SAVE.gfx !== 'low'; }
 
@@ -86,10 +86,6 @@ function buildFxSprites() {
     for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
     g.putImageData(id, 0, 0); FX.grainPat = ctx.createPattern(n, 'repeat'); }
   buildCraterStamps();
-  // drifting fog banks and dust motes (purely visual)
-  const r = mulberry32(17);
-  FX.clouds = []; for (let i = 0; i < 30; i++) FX.clouds.push({ x: r() * 3600, y: r() * 3600, s: 320 + r() * 380, a: 0.07 + r() * 0.08, v: 6 + r() * 10 });
-  FX.motes = []; for (let i = 0; i < 110; i++) FX.motes.push({ x: r(), y: r(), s: 0.8 + r() * 1.8, a: 0.2 + r() * 0.35, d: 0.6 + r() * 0.9, ph: r() * TAU });
 }
 function fxResize() {
   buildFxSprites();
@@ -100,10 +96,7 @@ function fxResize() {
   FX.light = fxCanvas(VW * FX.lk, VH * FX.lk); FX.lctx = FX.light.getContext('2d');
   FX.glow = fxCanvas(VW * FX.gk, VH * FX.gk); FX.gctx = FX.glow.getContext('2d');
   FX.grainTile = null;
-  FX.vigPal = null;
-  FX.gradePal = null; // rebuilt with the biome's colours on the next lighting pass
-  FX.grade = ctx.createLinearGradient(0, 0, VW, VH);
-  FX.grade.addColorStop(0, 'rgba(40,110,160,1)'); FX.grade.addColorStop(1, 'rgba(235,120,45,1)');
+  ATM.vigKey = ''; ATM.key = ''; // the vignette and tinted sky sprites follow the new size (08c-atmos)
 }
 
 /* colour helpers (cached per colour string) */
@@ -132,18 +125,9 @@ function lightSprite(rgb) {
   return (FX.lightSprites[rgb] = s);
 }
 
-/* ambient colour: the biome's, tinted by the time of day and weather (envAmbient, 08b-daynight), blue in an ion storm, warmer on hot planets. Cached per 0.1 h step. */
-const AMB_CACHE = {};
-function ambientNow(pal) {
-  const base = (pal.ambient || AMBIENT).match(/\d+/g).map(Number);
-  const hz = G.hz ? (G.hz.k === 'ion' && G.hz.on > 0 ? 'i' : G.hz.k === 'heat' ? 'h' : '') : '';
-  const key = pal.name + envAmbKey() + hz;
-  if (AMB_CACHE[key]) return AMB_CACHE[key];
-  let [r, g, b] = envAmbient(base);
-  if (hz === 'i') { r = r * 0.6 + 110 * 0.4 * 0.6; g = g * 0.6 + 125 * 0.4 * 0.6; b = b * 0.6 + 190 * 0.4 * 0.6; }
-  if (hz === 'h') { r = Math.min(255, r + 14); b *= 0.9; }
-  return (AMB_CACHE[key] = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')');
-}
+/* ambient colour: atmSky (08c-atmos) works out the sunlit and shadow colours for the biome, hour and weather (blue-dark in an ion
+   storm, warmer on hot planets). ambientNow returns the mean of the two: what shadow quads are filled with to take a light back out. */
+function ambientNow(pal) { atmSky(pal); return ATM.ambS; }
 /* ---------- light + glow maps ---------- */
 // Only reuse the finished maps for small movements. A new flash, zoom,
 // camera jump or quick turn needs a fresh map even at the lowest setting.
@@ -157,6 +141,7 @@ function updateLighting(w, sx, sy, vis, dt) {
   }
   FX.world = w; FX.x = x; FX.y = y; FX.angle = G.player.ang; FX.scale = SCALE;
   renderLighting(w, sx, sy, vis, dt);
+  atmLightPost(FX.lctx, w, vis); // lightning, then the lens vignette (08c-atmos)
   if (FX.glowStrength) bloomGlow();
   FX.reuse = FX.halfRate;
 }
@@ -176,10 +161,10 @@ function renderLighting(w, sx, sy, vis, dt) {
   const lg = FX.lctx, gg = FX.gctx, p = G.player, cx = G.cam.x, cy = G.cam.y;
   const setT = (g, k) => g.setTransform(SCALE * k, 0, 0, SCALE * k, (VW / 2 + sx - cx * SCALE) * k, (VH / 2 + sy - cy * SCALE) * k);
   lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1;
-  if (FX.gradePal !== w.pal) { FX.gradePal = w.pal; FX.grade = ctx.createLinearGradient(0, 0, VW, VH); FX.grade.addColorStop(0, w.pal.grade[0]); FX.grade.addColorStop(0.55, w.pal.grade[1]); FX.grade.addColorStop(1, w.pal.grade[2]); }
   const amb = ambientNow(w.pal);
-  lg.fillStyle = amb; lg.fillRect(0, 0, FX.light.width, FX.light.height);
-  if (G.hz && G.hz.k === 'ion' && G.hz.on > 0 && G.flash > 0.05) { lg.fillStyle = 'rgba(180,200,255,' + Math.min(0.6, G.flash * 3) * SAVE.acc.flash + ')'; lg.globalCompositeOperation = 'lighter'; lg.fillRect(0, 0, FX.light.width, FX.light.height); lg.globalCompositeOperation = 'source-over'; } // lightning lights the ground
+  lg.fillStyle = ATM.litS; lg.fillRect(0, 0, FX.light.width, FX.light.height); // sunlit (or moonlit) ground ...
+  atmSkyLight(lg); // ... under drifting cloud shadows (08c-atmos)
+  lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1;
   gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'source-over'; gg.globalAlpha = 1;
   gg.clearRect(0, 0, FX.glow.width, FX.glow.height);
   setT(lg, FX.lk); setT(gg, FX.gk);
@@ -191,16 +176,19 @@ function renderLighting(w, sx, sy, vis, dt) {
   if (p.dropT > 0 && p.dropT < 1.1) { const f = p.dropT / 1.1, h = f * POD_H, px = p.x - Math.sin(POD_TILT) * h; L(px, p.y - h, 80 + (1 - f) * 180, '255,170,80', 0.9); E(px, p.y - h, 40, '255,190,110', 0.9); }
   if (p.dropT > 0 && p.reinforce) { L(p.x, p.y, 160, '90,170,255', 0.8); gg.globalAlpha = 1; gg.strokeStyle = 'rgba(90,170,255,.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(p.x, p.y); gg.lineTo(p.x, cy - VH / 2 / SCALE - 60); gg.stroke(); }
   if (!p.dead && p.dropT <= 0 && !(G.shuttle && G.shuttle.state === 'leave')) {
-    L(p.x, p.y, 430, '150,140,130', 0.35);
-    L(p.x, p.y, 210, '255,225,190', 0.6);
-    lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.95 * (typeof DN !== 'undefined' ? 0.4 + 0.6 * DN.dark : 1); // the torch barely matters in daylight
-    const AL = attLight(); lg.drawImage(FX.cone, 0, -260, 560 * AL, 520); if (AL > 1) { lg.globalAlpha = 0.45; lg.drawImage(FX.cone, 0, -180, 620 * AL, 360); } lg.restore(); // rail light (04g)
-    castShadows(lg, w, p.x, p.y, 520 * AL, 0.75, amb, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62)); // rocks block the flashlight
+    const TK = ATM.torch, AL = attLight(); // the torch only shows once it is dark enough to matter (night, deep dusk, a storm's brownout)
+    L(p.x, p.y, 430, '150,140,130', 0.35 * (0.12 + 0.88 * TK));
+    L(p.x, p.y, 210, '255,225,190', 0.6 * (0.1 + 0.9 * TK));
+    if (TK > 0.02) {
+      lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.95 * TK;
+      lg.drawImage(FX.cone, 0, -260, 560 * AL, 520); if (AL > 1) { lg.globalAlpha = 0.45 * TK; lg.drawImage(FX.cone, 0, -180, 620 * AL, 360); } lg.restore(); // rail light (04g)
+      castShadows(lg, w, p.x, p.y, 520 * AL, 0.75 * TK, amb, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62)); // rocks block the flashlight
+    }
     { // volumetric beam: dust in the air catches the light, stronger at night and in fog; rocks cut it off (a shadow wedge is erased
       // from the glow map, so this goes first, before any other glow is drawn into it)
-      const dk = typeof DN !== 'undefined' ? DN.dark : 0, fogK = typeof WX !== 'undefined' && w.weather ? WX.dens : 0, vk = 0.12 + dk * 0.2 + fogK * 0.14;
-      gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = vk; gg.drawImage(FX.beam, 4, -200 * AL, 470 * AL, 400 * AL); gg.restore();
-      castShadows(gg, w, p.x, p.y, 470 * AL, 1, null, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62), true);
+      const dk = DN.dark, fogK = w.weather && !G.tut ? WX.dens : 0, vk = TK * (0.14 + dk * 0.2 + fogK * 0.16);
+      if (vk > 0.01) { gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = vk; gg.drawImage(FX.beam, 4, -200 * AL, 470 * AL, 400 * AL); gg.restore();
+        castShadows(gg, w, p.x, p.y, 470 * AL, 1, null, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62), true); }
       gg.globalCompositeOperation = 'lighter'; }
     if (!(typeof SOL2 !== 'undefined' && SOL2.t === G.t)) E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor (the painted soldier has its own visor glow)
     if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12, 26, catRgb(G.menu.ready), 1); // beacon in hand
@@ -221,6 +209,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   const PGR = paintGround(w);
   if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   if (FX.glowStrength) paintGlowObjectives(gg, w, vis);
+  if (FX.glowStrength && typeof sceneryGlow === 'function') { sceneryGlow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; } // AAA scenery hook (07l): rock fissures, nest throats and sacs, set dressing
   for (const cr of w.cracks) {
     if (!vis(cr.x, cr.y, cr.r + 60)) continue;
     const pulse = 0.8 + 0.2 * Math.sin(t * 2 + cr.ph);
@@ -279,7 +268,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (a.d.coda) { if (vis(a.x, a.y, 80)) codaLight(a, L, E); continue; }
     if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40)) continue;
     const hx = a.x + Math.cos(a.ang) * a.r * 1.1, hy = a.y + Math.sin(a.ang) * a.r * 1.1;
-    if (PGR && PB.bugs[a.type] && pBugOk(a.type)) { if (a.type === 'spitter') L(a.x, a.y, 70, '255,170,40', 0.25); if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
+    if (PGR && pBugOk(a.type)) { if (a.type === 'spitter') L(a.x, a.y, 60, '190,200,60', 0.15); if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
     E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', a.stalk && !stalkerSeen(a) ? 0.25 : 0.75); // a cloaked Stalker only shows faint eyes
     if (a.type === 'spitter') { L(a.x, a.y, 70, '255,170,40', 0.35); E(a.x - Math.cos(a.ang) * a.r * 0.8, a.y - Math.sin(a.ang) * a.r * 0.8, 26, '255,178,30', 0.55); }
     if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5);
@@ -345,7 +334,8 @@ function bloomGlow() { // three blurred levels of the glow map summed back in: t
   c8.setTransform(1, 0, 0, 1, 0, 0); c8.globalCompositeOperation = 'copy'; c8.drawImage(FX.g4, 0, 0, FX.g8.width, FX.g8.height);
   c4.globalCompositeOperation = 'lighter'; c4.globalAlpha = 0.7; c4.drawImage(FX.g8, 0, 0, FX.g4.width, FX.g4.height); c4.globalAlpha = 1;
   c2.globalCompositeOperation = 'lighter'; c2.globalAlpha = 0.6; c2.drawImage(FX.g4, 0, 0, FX.g2.width, FX.g2.height); c2.globalAlpha = 1;
-  const gg = FX.gctx; gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'lighter'; gg.globalAlpha = 0.42; gg.imageSmoothingQuality = 'high';
+  const haze = Math.max(ATM.sky.mist * 0.5, G.world && G.world.weather && !G.tut ? WX.dens * 0.8 : 0, DN.dark * 0.35); // thick or dark air scatters more light: wider halos
+  const gg = FX.gctx; gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'lighter'; gg.globalAlpha = 0.42 + 0.3 * haze; gg.imageSmoothingQuality = 'high';
   gg.drawImage(FX.g2, 0, 0, gw, gh); gg.globalAlpha = 1;
 }
 function compositeLighting() {
@@ -353,7 +343,7 @@ function compositeLighting() {
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FX.light, 0, 0, VW, VH);
   if (!FX.glowStrength) { ctx.globalCompositeOperation = 'source-over'; return; }
   let nb = 0; for (const b of G.booms) if (b.t < 0.4) nb++;
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = FX.glowStrength / (1 + nb * 0.12); ctx.drawImage(FX.glow, 0, 0, VW, VH); // exposure falls as blasts pile up
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = FX.glowStrength / (1 + nb * 0.12); ctx.drawImage(AQ.level < 2 ? atmBloom() : FX.glow, 0, 0, VW, VH); // glow map + highlight bloom (08c); exposure falls as blasts pile up
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 
@@ -363,7 +353,7 @@ function compositeLighting() {
 const MOTES_B = []; for (let i = 0; i < 70; i++) { const r = mulberry32(900 + i); MOTES_B.push({ x: r() * 900, y: r() * 900, vx: (r() - 0.5) * 14, vy: (r() - 0.5) * 10 - 4, s: 0.6 + r() * 1.3, ph: r() * TAU }); }
 function beamMotes() {
   const p = G.player; if (!p || p.dead || p.dropT > 0 || p.mech || p.car) return;
-  const dk = typeof DN !== 'undefined' ? DN.dark : 0, fogK = typeof WX !== 'undefined' && G.world.weather ? WX.dens : 0, k = 0.35 + dk * 0.55 + fogK * 0.3;
+  const dk = DN.dark, fogK = G.world.weather && !G.tut ? WX.dens : 0, k = ATM.torch * (0.35 + dk * 0.55 + fogK * 0.3); if (k < 0.03) return;
   const ca = Math.cos(p.ang), sa = Math.sin(p.ang), go = ctx.globalCompositeOperation, spr = lightSprite('255,240,215'); ctx.globalCompositeOperation = 'lighter';
   for (const m of MOTES_B) {
     const x = p.x + ((((m.x + G.t * m.vx + Math.sin(G.t * 0.7 + m.ph) * 6) - p.x) % 900) + 900) % 900 - 450, y = p.y + ((((m.y + G.t * m.vy) - p.y) % 900) + 900) % 900 - 450;
@@ -375,73 +365,24 @@ function beamMotes() {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = go;
 }
 function drawAtmosphere(sx, sy, dt) {
-  const cx = G.cam.x, cy = G.cam.y;
-  ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy);
-  const hw = VW / 2 / SCALE + 700, hh = VH / 2 / SCALE + 700;
-  for (const c of FX.clouds) {
-    const x = ((c.x + G.t * c.v) % 4300) - 350;
-    if (Math.abs(x - cx) > hw || Math.abs(c.y - cy) > hh) continue;
-    ctx.globalAlpha = c.a * 0.32; ctx.drawImage(FX.cloud, x - c.s, c.y - c.s * 0.7, c.s * 2, c.s * 1.4);
+  if (fxOn() && !FX.reducedWeather && ATM.torch > 0.03) {
+    ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-G.cam.x, -G.cam.y);
+    beamMotes();
+    ctx.restore();
   }
-  if (fxOn() && !FX.reducedWeather) beamMotes();
-  ctx.restore();
-  // weather: spores drift up (hive), ash falls with the wind (ash), snow falls fast in gusts (frost)
-  const pal = G.world.pal, wx = pal.weather === 'snow' ? 70 + Math.sin(G.t * 0.7) * 60 : pal.weather === 'ash' ? 30 : 8, wy = pal.weather === 'spores' ? -14 : pal.weather === 'snow' ? 90 : 34;
-  ctx.fillStyle = 'rgb(' + pal.mote + ')'; ctx.strokeStyle = 'rgb(' + pal.mote + ')'; ctx.lineCap = 'round';
-  const lo = FX.reducedWeather, n = pal.weather === 'snow' ? (lo ? 55 : FX.motes.length) : pal.weather === 'ash' ? (lo ? 55 : 90) : (lo ? 40 : 60);
-  const go = ctx.globalCompositeOperation;
-  for (let i = 0; i < n; i++) {
-    const m = FX.motes[i % FX.motes.length], near = !lo && i % 2 === 0, dd = m.d * (near ? 1.8 : 1); // half the motes are a closer, bigger, faster layer
-    const x = ((m.x * VW + (near ? 0.37 * VW : 0) - cx * SCALE * dd * 1.2 + G.t * wx * dd + Math.sin(G.t * 0.9 + m.ph) * 8) % VW + VW) % VW;
-    const y = ((m.y * VH + (near ? 0.21 * VH : 0) - cy * SCALE * dd * 1.2 + G.t * wy * dd) % VH + VH) % VH;
-    const a0 = m.a * (pal.weather === 'snow' ? 1.4 : 1) * (0.7 + 0.3 * Math.sin(G.t * 2 + m.ph)) * (near ? 0.55 : 1);
-    const sz = m.s * (pal.weather === 'snow' ? 1.5 : pal.weather === 'spores' ? 1.8 : 1.1) * (near ? 2.4 : 1);
-    ctx.globalAlpha = a0;
-    if (pal.weather === 'snow') { const l = Math.hypot(wx, wy) || 1; ctx.lineWidth = sz * 0.8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - wx / l * sz * 2.5, y - wy / l * sz * 2.5); ctx.stroke(); } // streaks along the wind
-    else if (pal.weather === 'spores' || i % 4 === 0) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = i % 3 ? '#ff8531' : '#ffcf73';
-      ctx.fillRect(Math.round(x), Math.round(y), 0.65 + m.s * 0.35, 1 + m.s);
-      ctx.globalCompositeOperation = go;
-      ctx.fillStyle = 'rgb(' + pal.mote + ')';
-      if (i % 24 === 0 && fxOn()) {
-        ctx.globalAlpha = 0.08;
-        ctx.drawImage(FX.cloud, x - 32, y - 16, 70, 22);
-      }
-    }
-    else ctx.fillRect(x, y, sz, sz);
-  }
-  ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+  atmMotes(fxOn()); // spores, ash and embers, light snow, in three depth layers (08c-atmos)
 }
-/* per-biome look: shadow lift (screen), tinted vignette; plus the palette's soft-light grade, grain and the low-HP wash */
-const BIOME_LOOK = {
-  spores: { lift: 'rgb(26,14,34)', vig: '18,6,14', vigA: 0.62 },  // hive: warm amber, plum shadows
-  ash: { lift: 'rgb(34,12,8)', vig: '26,4,0', vigA: 0.68 },       // ash: ember red, deep brown corners
-  snow: { lift: 'rgb(10,22,36)', vig: '2,10,24', vigA: 0.55 },    // frost: cold cyan shadows
-};
-function biomeLook(pal) {
-  const L = BIOME_LOOK[pal.weather] || BIOME_LOOK.ash;
-  if (FX.vigPal !== pal || FX.vigW !== VW || FX.vigH !== VH) {
-    FX.vigPal = pal; FX.vigW = VW; FX.vigH = VH;
-    const g = ctx.createRadialGradient(VW / 2, VH * 0.48, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.62);
-    g.addColorStop(0, 'rgba(' + L.vig + ',0)'); g.addColorStop(0.55, 'rgba(' + L.vig + ',' + L.vigA * 0.35 + ')'); g.addColorStop(1, 'rgba(' + L.vig + ',' + L.vigA + ')');
-    // Cache the exact gradient at output resolution instead of evaluating it per pixel each frame.
-    FX.vig = fxCanvas(cv.width, cv.height);
-    const v = FX.vig.getContext('2d');
-    v.scale(DPR, DPR);
-    v.fillStyle = g;
-    v.fillRect(0, 0, VW, VH);
-  }
-  return L;
-}
+/* the final image: the per-biome, per-hour grade (BIOME_LOOK and atmGrade in 08c-atmos), the low-HP wash and film grain.
+   The vignette is no longer drawn here: it is multiplied into the light map (atmLightPost). */
 function postProcess(dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const pal = G.world.pal, L = biomeLook(pal);
-  ctx.drawImage(FX.vig, 0, 0, VW, VH);
+  const pal = G.world.pal; atmGrade(pal);
   if (AQ.level < 3) {
-    ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.36 * envGradeK(); ctx.fillStyle = FX.grade; ctx.fillRect(0, 0, VW, VH);
+    ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = ATM.toe; ctx.fillRect(0, 0, VW, VH);   // toe: deeper low tones
+    ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = ATM.sho; ctx.fillRect(0, 0, VW, VH);      // gain below the middle, a warm shoulder above it
+    if (ATM.sat > 0.01) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = ATM.sat; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
   }
-  ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.19; ctx.fillStyle = L.lift; ctx.fillRect(0, 0, VW, VH); // lifted, tinted blacks (filmic)
+  ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = ATM.lift; ctx.fillRect(0, 0, VW, VH); // lifted, cool blacks: deep but never crushed
   const p = G.player;
   if (p && !p.dead && p.hp < 35) { ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = 0.15 + 0.35 * (1 - p.hp / 35); ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, VW, VH); } // low HP: colour drains away
   ctx.globalCompositeOperation = 'source-over';
@@ -460,13 +401,13 @@ function postProcess(dt) {
   const tile = FX.grainTile;
   const x0 = Math.round(((Math.random() * 128) | 0) * DPR) - tile.width;
   const y0 = Math.round(((Math.random() * 128) | 0) * DPR) - tile.height;
-  ctx.globalAlpha = 0.045;
+  ctx.globalAlpha = 0.085; ctx.globalCompositeOperation = 'overlay'; // grain sits in the middle tones and leaves blacks and whites clean
   ctx.resetTransform();
   for (let y = y0; y < cv.height; y += tile.height) {
     for (let x = x0; x < cv.width; x += tile.width) ctx.drawImage(tile, x, y);
   }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
 /* ===================== call-in drama: beacon beams, drop pods, crater stamps, mission intro ===================== */

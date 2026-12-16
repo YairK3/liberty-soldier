@@ -18,9 +18,7 @@ const PVS = { sil: new Map() };
 function pvOk(...names) { if (!paintOn()) return false; let ok = true; for (const n of names) if (!pimg(n)) ok = false; return ok; } // asks for every image, true when all are in
 /* draw cell i of an atlas centred at (x, y), size S (world units), on context g */
 function pvCell(g, name, i, x, y, S, img) { const P = PV[name], im = img || pimg(name); if (!im) return; const c = P[0];
-  if (!img && g === ctx) {
-    drawRelief(g, 'steel', im, i % P[2] * c, Math.floor(i / P[2]) * c, c, c, x - S/2, y - S/2, S, S);
-  } else g.drawImage(im, (i % P[2]) * c, ((i / P[2]) | 0) * c, c, c, x - S / 2, y - S / 2, S, S); }
+  g.drawImage(im, (i % P[2]) * c, ((i / P[2]) | 0) * c, c, c, x - S / 2, y - S / 2, S, S); } // the atlases are baked final: no runtime relief pass (it greyed the paint)
 /* a part turned to `ang` around (x, y), offset (ox, oy) in its own frame, scaled by s; base = first cell (variants, frames) */
 function pvRot(g, name, x, y, ang, ox, oy, s, base, img) {
   const i = pIdx(ang), P = PV[name]; g.save(); g.translate(x, y); g.rotate(ang); if (ox || oy) g.translate(ox, oy); g.rotate(-i / 32 * TAU);
