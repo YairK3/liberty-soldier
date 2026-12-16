@@ -1753,6 +1753,79 @@ try {
     check(r.canOffer && r.offerCard && r.begin && r.firstMain && r.card, 'the briefing offers an operation; starting it sets the first mission and its modifiers');
     check(r.after1 && r.secondMain && r.lossGoesOn && r.end, 'each mission moves the operation on, a loss lowers the grade, the last one pays the bonus');
   }
+  // ===== Stratagem Loadout terminal (10e-loadout.js) =====
+  console.log('Stratagem Loadout terminal (10e-loadout)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE);
+      // the matrix: every pickable stratagem once, grouped by family; bonus and extraction calls never show
+      const pick = CALLINS.filter(loPickable), secs = loSections(), seen = secs.flatMap(s => s.list.map(c => c.id));
+      o.pickable = pick.length > 20 && pick.every(c => !c.bonus && c.kind !== 'extract') && CALLINS.filter(c => c.bonus || c.kind === 'extract').every(c => !loPickable(c));
+      o.cover = seen.length === pick.length && new Set(seen).size === seen.length && pick.every(c => seen.includes(c.id)) && !CALLINS.some(c => !loPickable(c) && seen.includes(c.id));
+      o.round6 = ['kestrel', 'stormrod', 'lance', 'creep', 'veil', 'pavise', 'hmgnest', 'atnest', 'barrier', 'walker', 'rover'].every(id => seen.includes(id) && secs.filter(s => s.list.some(c => c.id === id)).length === 1);
+      o.families = loSection(CALLIN_BY_ID.strafe).k === 'falcon' && loSection(CALLIN_BY_ID.precision).k === 'orbital' && loSection(CALLIN_BY_ID.walker).k === 'vehicle' && loSection(CALLIN_BY_ID.rover).k === 'vehicle' &&
+        loSection(CALLIN_BY_ID.mg).k === 'weapon' && loSection(CALLIN_BY_ID.kestrel).k === 'weapon' && loSection(CALLIN_BY_ID.hmgnest).k === 'defense' && loSection(CALLIN_BY_ID.pavise).k === 'pack' && secs.every(s => s.list.length && s.name);
+      // titles, stats and traits
+      o.data = pick.every(c => {
+        const st = loStats(c), t = loTraits(c), ti = loTitle(c);
+        return isFinite(st.callin) && st.callin > 0 && isFinite(st.cd) && st.cd >= 0 && typeof st.usesTxt === 'string' && st.usesTxt &&
+          t.length >= 2 && t.length <= 5 && new Set(t).size === t.length && t.every(x => typeof x === 'string' && x && x === x.toUpperCase()) && typeof ti === 'string' && ti.length > 2 && ti === ti.toUpperCase();
+      });
+      o.pods = pick.filter(c => c.kind === 'pod').every(c => loTraits(c).includes('HELLPOD')) && loTraits(CALLIN_BY_ID.rocket).includes('ANTI-TANK') && loTraits(CALLIN_BY_ID.flame).includes('IGNORES ARMOUR') && loTitle(CALLIN_BY_ID.mg) === WEAPONS[CALLIN_BY_ID.mg.pod].name.toUpperCase();
+      o.uses = loStats(CALLIN_BY_ID.walker).usesTxt === '2 PER MISSION' && /CHARGES/.test(loStats(CALLIN_BY_ID.strafe).usesTxt) && loStats(CALLIN_BY_ID.strafe).rearm && loStats(CALLIN_BY_ID.mg).usesTxt === 'UNLIMITED';
+      // one pick: fill and move on, replace, remove from the active slot, swap, unequip from another slot while the active one is empty
+      const a = loAssign(['strafe', null, null, null, null], 1, 'mg');
+      o.add = a.slots.join() === 'strafe,mg,,,' && a.active === 2 && a.op === 'add';
+      const b = loAssign(['strafe', 'mg', 'sentry', 'gas', 'resupply'], 2, 'rail');
+      o.replace = b.slots.join() === 'strafe,mg,rail,gas,resupply' && b.active === 2 && b.op === 'replace';
+      const c = loAssign(['strafe', 'mg', null, null, null], 1, 'mg');
+      o.remove = c.slots.join() === 'strafe,,,,' && c.op === 'remove' && c.active === 1;
+      const d = loAssign(['strafe', 'mg', 'sentry', null, null], 0, 'sentry');
+      o.swap = d.slots.join() === 'sentry,mg,strafe,,' && d.active === 0 && d.op === 'swap';
+      const e = loAssign(['strafe', 'mg', null, null, null], 3, 'strafe');
+      o.unequip = e.slots.join() === ',mg,,,' && e.active === 3 && e.op === 'remove';
+      const src = ['strafe', null, null, null, null]; loAssign(src, 1, 'mg'); o.pure = src.join() === 'strafe,,,,';
+      // seeded fuzz: 600 picks never put a stratagem in two slots or more than MAX_LOADOUT in the loadout
+      let s = loPadSlots([]), act = 0, bad = 0;
+      const ids = pick.map(x => x.id), rnd = mulberry32(5);
+      for (let i = 0; i < 600; i++) {
+        if (rnd() < 0.2) act = (rnd() * MAX_LOADOUT) | 0;
+        const step = loAssign(s, act, ids[(rnd() * ids.length) | 0]); s = step.slots; act = step.active;
+        const f = s.filter(Boolean);
+        if (new Set(f).size !== f.length || s.length !== MAX_LOADOUT || f.length > MAX_LOADOUT || act < 0 || act >= MAX_LOADOUT || !f.every(id => ids.includes(id))) bad++;
+      }
+      o.fuzz = bad === 0;
+      // the screen, rendered through the ship terminal: SAVE.loadout stays compact and saved; locked stratagems are bought, not equipped
+      replaceSave({ level: 3, best: 3, wins: 2, tutDone: true, samples: { c: UNLOCK_COST.napalm.c + 1, r: 0 }, loadout: ['strafe', 'precision', 'sentry', 'mg', 'resupply'] });
+      LO.slots = null; G.state = 'menu'; showStart(); setBriefTab('loadout');
+      const q = sel => document.querySelector('#shipTerm ' + sel), stored = () => JSON.parse(localStorage.getItem('hive_drop_v1'));
+      o.term = TERM.id === 'loadout' && TERM.tabId === 'squad' && !!q('#loScreen');
+      o.render = document.querySelectorAll('#shipTerm .slo-slots .slo-slot[data-slot]').length === MAX_LOADOUT && document.querySelectorAll('#shipTerm .slo-card[data-id]').length === pick.length && // booster cards carry data-boost
+        pick.every(c => document.querySelectorAll('#shipTerm .slo-card[data-id="' + c.id + '"]').length === 1) && !!q('#loPrev') && !!q('#playBtn:not([disabled])') && document.querySelectorAll('#playBtn').length === 1;
+      loClear(1); // clear slot 2
+      o.cleared = SAVE.loadout.join() === 'strafe,sentry,mg,resupply' && LO.slots[1] === null && LO.active === 1 && stored().loadout.join() === 'strafe,sentry,mg,resupply' &&
+        q('.slo-slot[data-slot="1"]').classList.contains('empty') && !q('.slo-card[data-id="precision"]').classList.contains('eq');
+      const c0 = SAVE.samples.c;
+      q('.slo-card[data-id="napalm"]').click();
+      o.lockedNot = !isUnlocked('napalm') && !SAVE.loadout.includes('napalm') && !LO.slots.includes('napalm') && !!q('#loBuy') && SAVE.samples.c === c0;
+      q('#loBuy').click();
+      o.bought = SAVE.unlocked.includes('napalm') && SAVE.samples.c === c0 - UNLOCK_COST.napalm.c && SAVE.samples.r === 0 && LO.slots[1] === 'napalm' && SAVE.loadout[1] === 'napalm' &&
+        stored().loadout.includes('napalm') && stored().unlocked.includes('napalm');
+      const c1 = SAVE.samples.c;
+      q('.slo-card[data-id="laser"]').click(); q('#loBuy').click();
+      o.poor = !isUnlocked('laser') && SAVE.samples.c === c1 && !SAVE.loadout.includes('laser') && q('.slo-card[data-id="laser"]').classList.contains('locked');
+      o.badge = q('.slo-card[data-id="napalm"] .slo-badge')?.textContent === '2' && q('.slo-card[data-id="napalm"]').classList.contains('eq') && q('.slo-card[data-id="strafe"] .slo-badge')?.textContent === '1' && !q('.slo-card[data-id="laser"] .slo-badge');
+      replaceSave(JSON.parse(keep)); LO.slots = null; setBriefTab('mission'); startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.pickable && r.cover && r.round6 && r.families, 'the loadout matrix lists every pickable stratagem in exactly one family (round 6 included), without bonus or extraction calls');
+    check(r.data && r.pods && r.uses, 'every stratagem has an upper-case title, a finite call-in time and cooldown, uses and 2-5 traits; pods are Hellpods and weapon armour matches the weapon stats');
+    check(r.add && r.replace && r.remove && r.swap && r.unequip && r.pure, 'a pick fills the active slot and moves on, replaces, removes, swaps or unequips without changing its input');
+    check(r.fuzz, '600 seeded picks never put a stratagem in two slots or more than MAX_LOADOUT in the loadout');
+    check(r.term && r.render, 'the terminal shows the slots, one card per pickable stratagem, the preview and an enabled CONFIRM LOADOUT');
+    check(r.cleared, 'clearing slot 2 saves a compact loadout to SAVE and localStorage and leaves the slot empty');
+    check(r.lockedNot && r.bought && r.poor && r.badge, 'a locked stratagem is not equipped; buying it costs its exact price and fills the empty slot; one you cannot afford stays locked; badges show the slot number');
+  }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));

@@ -241,28 +241,73 @@ try {
   {
     const page = await open({ level: 2, best: 2, wins: 1, tutDone: true, samples: { c: 10, r: 0 } });
     const r = await page.evaluate(() => {
-      setBriefTab('loadout'); const g = document.getElementById('armGrid'), b = () => g.querySelector('[data-arm="bulwark"]');
-      const o = { cards: g.children.length, on: !!g.querySelector('.arm.on[data-arm="oathline"]') };
-      b().click(); o.bought = SAVE.armour === 'bulwark' && SAVE.samples.c === 4 && b().classList.contains('on') && /Bulwark/.test(document.getElementById('bfArm').textContent);
+      TERM.go('weaponry'); const g = document.getElementById('armGrid'), b = () => g.querySelector('[data-arm="bulwark"]'); // the old Loadout section lives on the Weaponry terminal for now
+      const o = { cards: g.children.length, on: !!g.querySelector('.arm.on[data-arm="oathline"]'), shown: g.offsetHeight > 0 && !!g.closest('#tBody') };
+      b().click(); o.bought = SAVE.armour === 'bulwark' && SAVE.samples.c === 4 && b().classList.contains('on');
       g.querySelector('[data-arm="anvil"]').click(); o.poor = SAVE.armour === 'bulwark'; // 4 samples can't buy the Anvil
+      setBriefTab('mission'); const kit = document.querySelector('#shipTerm #bfArm') || document.querySelector('#shipTerm #loScreen'); // MISSION PREP's drop kit
+      o.kit = TERM.id === 'loadout' && TERM.tabId === 'prep' && !!kit && /bulwark/i.test(kit.textContent);
       return o;
     });
-    check(r.cards === 6 && r.on, 'the Loadout tab shows six armour sets with the Oath Line picked');
+    check(r.cards === 6 && r.on && r.shown, 'the Weaponry terminal shows six armour sets with the Oath Line picked');
     check(r.bought && r.poor, 'clicking a locked set buys and wears it; one you cannot afford stays locked');
+    check(r.kit, 'the MISSION PREP drop kit shows the bought armour');
     const d = await page.evaluate(() => {
       const o = { samples: document.querySelectorAll('#screen .t-cur').length + document.querySelectorAll('#screen .lo-samples').length, hzChip: !!document.querySelector('.br-chips .chip.hz'), moWhy: !!document.querySelector('.mo-why') };
       setBriefTab('settings'); o.settings = !!document.querySelector('#shipTerm[data-term="systems"] #tutChk') && !!document.querySelector('#shipTerm #restartBtn');
       setBriefTab('mission'); o.settings = o.settings && !document.querySelector('#tBody #tutChk, #tBody #restartBtn');
-      setBriefTab('loadout'); const t = document.getElementById('loTray').getBoundingClientRect(), f = document.querySelector('.brief-foot').getBoundingClientRect();
-      o.tray = t.height > 0 && t.top >= 0 && t.bottom <= f.top + 1 && document.querySelectorAll('#loTray .lo-slot').length === MAX_LOADOUT;
-      const n = SAVE.loadout.length; document.querySelector('#loTray .lo-slot[data-id]').click(); o.remove = SAVE.loadout.length === n - 1;
+      // the old stratagem tray (Weaponry) is a launcher: a slot opens SQUAD LOADOUT with that slot active and changes nothing
+      TERM.go('weaponry'); const tray = document.getElementById('loTray');
+      o.tray = !!tray && tray.getBoundingClientRect().height > 0 && !!tray.closest('#tBody') && document.querySelectorAll('#loTray .lo-slot').length === MAX_LOADOUT && !document.querySelector('.brief-foot');
+      const n = SAVE.loadout.join(); document.querySelector('#loTray .lo-slot[data-slot="2"]').click();
+      o.launch = TERM.id === 'loadout' && TERM.tabId === 'squad' && LO.active === 2 && !!document.querySelector('#shipTerm .slo-slot[data-slot="2"].act') && SAVE.loadout.join() === n;
+      // CONFIRM LOADOUT on both loadout tabs, one at a time
+      o.confirm = !!document.querySelector('#shipTerm #playBtn:not([disabled])');
+      setBriefTab('mission'); o.confirm = o.confirm && !!document.querySelector('#shipTerm #playBtn:not([disabled])') && document.querySelectorAll('#playBtn').length === 1;
       return o;
     });
     check(d.samples === 1 && !d.hzChip && !d.moWhy, 'the briefing shows the sample bank once, no hazard pill and no Major Order boilerplate');
     check(d.settings, 'the tutorial toggle and Restart campaign live on the Settings tab');
-    check(d.tray && d.remove, 'the stratagem tray sits fully above the deploy bar and clicking a slot removes it');
+    check(d.tray && d.launch, 'there is no deploy bar; a slot of the old stratagem tray opens SQUAD LOADOUT on that slot without changing the loadout');
+    check(d.confirm, 'CONFIRM LOADOUT sits on both loadout tabs');
     await deploy(page);
     check(await page.evaluate(() => armourId() === 'bulwark' && G.player.nades === maxNades() - 1 && maxNades() >= 6), 'the mission starts in the bought armour with its extra grenades');
+    await page.close();
+  }
+
+  console.log('Stratagem Loadout terminal: keyboard and mouse');
+  {
+    const page = await open({ level: 3, best: 3, wins: 2, tutDone: true, loadout: ['strafe', 'precision', 'sentry', 'mg'] });
+    const st = () => page.evaluate(() => ({ id: TERM.id, tab: TERM.tabId, active: LO.active, slots: (LO.slots || []).slice(), save: SAVE.loadout.slice(),
+      stored: (JSON.parse(localStorage.getItem('hive_drop_v1') || '{}').loadout || []).join(), cmp: document.getElementById('shipTerm').classList.contains('t-compare'),
+      focus: document.activeElement && document.activeElement.isConnected && document.activeElement.closest('#shipTerm') ? document.activeElement.dataset.id || null : null }));
+    const uniq = a => new Set(a).size === a.length;
+    let s = await st();
+    check(s.id === 'loadout' && s.tab === 'prep', 'the briefing opens on MISSION PREP of the Stratagem Loadout terminal');
+    await page.keyboard.press('KeyE');
+    s = await st();
+    check(s.tab === 'squad' && s.active === 4 && await page.isVisible('#shipTerm .slo-slot[data-slot="4"].act'), 'E opens SQUAD LOADOUT with the first empty slot active');
+    await page.click('#shipTerm .slo-card[data-id="barrage"]');
+    s = await st();
+    check(s.save.join() === 'strafe,precision,sentry,mg,barrage' && s.stored === s.save.join() && uniq(s.save), 'clicking a card fills the active slot and saves the loadout');
+    check(s.focus === 'barrage', 'the clicked card keeps keyboard focus (the screen is patched, not re-rendered)');
+    await page.click('#shipTerm .slo-slot[data-slot="1"]');
+    await page.click('#shipTerm .slo-card[data-id="sentry"]'); // equipped in slot 3: swaps with slot 2
+    s = await st();
+    check(s.active === 1 && s.save.join() === 'strafe,sentry,precision,mg,barrage' && s.stored === s.save.join() && uniq(s.save), 'picking a stratagem from another slot swaps the two, never a duplicate');
+    await page.keyboard.press('Delete');
+    s = await st();
+    check(s.slots[1] === null && s.save.join() === 'strafe,precision,mg,barrage' && s.stored === s.save.join() && await page.isVisible('#shipTerm .slo-slot[data-slot="1"].empty'), 'Delete clears the active slot and saves a compact loadout');
+    await page.keyboard.press('Tab');
+    const cmpOn = (await st()).cmp;
+    await page.keyboard.press('Tab');
+    check(cmpOn && !(await st()).cmp, 'Tab turns compare on and off');
+    await page.keyboard.press('KeyQ');
+    check((await st()).tab === 'prep' && await page.isVisible('#shipTerm #playBtn:not([disabled])'), 'Q goes back to MISSION PREP with CONFIRM LOADOUT ready');
+    await page.click('#shipTerm #playBtn');
+    let started = true;
+    try { await page.waitForFunction(() => G.state === 'play', null, { timeout: 10000 }); } catch { started = false; }
+    check(started && await page.evaluate(() => SAVE.loadout.join() === 'strafe,precision,mg,barrage' && SAVE.loadout.every(id => G.active.some(c => c.id === id))), 'CONFIRM LOADOUT starts the drop with the picked stratagems');
     await page.close();
   }
 
@@ -270,7 +315,7 @@ try {
   {
     const page = await open({ level: 2, best: 2, wins: 1, kills: 0, tutDone: true, wpn: { rifle: { k: 70, a: {} } } });
     const r = await page.evaluate(() => {
-      setBriefTab('loadout'); const box = document.getElementById('attPanel'), o = {};
+      TERM.go('weaponry'); const box = document.getElementById('attPanel'), o = {};
       o.panel = !!box && box.offsetHeight > 0 && box.getBoundingClientRect().right <= innerWidth;
       box.querySelector('[data-att="quick"]').click(); box.querySelector('[data-att="hush"]').click(); box.querySelector('[data-att="scope"]').click();
       o.fit = SAVE.wpn.rifle.a.mag === 'quick' && SAVE.wpn.rifle.a.muzzle === 'hush' && !SAVE.wpn.rifle.a.optic; // level 3: the scope (level 4) stays locked
