@@ -244,14 +244,19 @@ try {
     const card = id => '#tBody .wpy-card[data-wid="' + id + '"]';
     const a0 = await page.evaluate(() => {
       TERM.go('weaponry', 'armour');
+      const medium = [...document.querySelectorAll('#tBody .wpy-card')].map(c => c.dataset.wid).join();
+      const all = [];
+      for (const wt of ['light', 'medium', 'heavy']) { document.querySelector('#tBody .t-cat[data-tcat="' + wt + '"]').click(); all.push(...document.querySelectorAll('#tBody .wpy-card')); }
+      document.querySelector('#tBody .t-cat[data-tcat="medium"]').click();
       const cards = [...document.querySelectorAll('#tBody .wpy-card')], oath = document.querySelector('#tBody .wpy-card[data-wid="oathline"]');
-      return { tab: document.getElementById('shipTerm').dataset.tab, cards: cards.length, eq: cards.filter(c => c.classList.contains('eq')).map(c => c.dataset.wid), badge: !!oath && !!oath.querySelector('.t-badge.eq') };
+      return { tab: document.getElementById('shipTerm').dataset.tab, medium, sets: new Set(all.map(c => c.dataset.wid)).size, cards: cards.length, eq: cards.filter(c => c.classList.contains('eq')).map(c => c.dataset.wid), badge: !!oath && !!oath.querySelector('.t-badge.eq') };
     });
-    check(a0.tab === 'armour' && a0.cards === 6 && a0.eq.join() === 'oathline' && a0.badge, 'the Weaponry ARMOUR tab shows six armour sets with the Oath Line equipped (' + JSON.stringify(a0) + ')');
+    check(a0.tab === 'armour' && a0.medium === 'oathline,mender' && a0.sets === 6 && a0.cards === 2 && a0.eq.join() === 'oathline' && a0.badge, 'the Weaponry ARMOUR tab shows one weight class at a time, six sets in all, with the Oath Line equipped (' + JSON.stringify(a0) + ')');
+    await page.click('#tBody .t-cat[data-tcat="heavy"]');
     await page.click(card('bulwark'));
     const picked = await page.evaluate(() => ({ sel: document.querySelector('#tBody .wpy-card.on').dataset.wid, arm: SAVE.armour, c: SAVE.samples.c }));
     await page.click('#wpyEquip');
-    const bought = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="bulwark"]'); return { arm: SAVE.armour, c: SAVE.samples.c, eq: b.classList.contains('eq') && !b.classList.contains('locked') && !!b.querySelector('.t-badge.eq'), oath: document.querySelector('#tBody .wpy-card[data-wid="oathline"]').classList.contains('eq') }; });
+    const bought = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="bulwark"]'); return { arm: SAVE.armour, c: SAVE.samples.c, eq: b.classList.contains('eq') && !b.classList.contains('locked') && !!b.querySelector('.t-badge.eq'), oath: !!document.querySelector('#tBody .wpy-card[data-wid="oathline"]')?.classList.contains('eq') }; });
     await page.click(card('anvil'));
     await page.click('#wpyEquip'); // 4 samples can't buy the Anvil (8 + 1 rare)
     const poor = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="anvil"]'); return { arm: SAVE.armour, c: SAVE.samples.c, locked: b.classList.contains('locked') && !b.classList.contains('eq') && !SAVE.unlocked.includes('anvil') }; });
@@ -395,14 +400,15 @@ try {
     });
     // Q / E switch tabs
     await key('e'); const e1 = await st(); await key('e'); const e2 = await st(); await key('q'); await key('q'); const q2 = await st();
-    check(e1.tab === 'secondary' && e1.sel === 'pistol' && e2.tab === 'throwable' && q2.tab === 'primary' && q2.sel === 'rifle', 'E and Q switch the Weaponry tabs (' + [e1.tab, e2.tab, q2.tab].join(' → ') + ')');
+    check(e1.tab === 'secondary' && e1.sel === 'pistol' && e2.tab === 'melee' && q2.tab === 'primary' && q2.sel === 'rifle', 'E and Q switch the Weaponry tabs (' + [e1.tab, e2.tab, q2.tab].join(' → ') + ')');
     // Z / C pick the first card of the next category; arrows move the selection on screen
     await key('c'); const c1 = await st(); await key('z'); const z1 = await st();
     check(c1.cat === 'sg' && c1.sel === 'shotgun' && z1.cat === 'ar' && z1.sel === 'rifle', 'C and Z change the category and select its card');
-    await key('ArrowRight'); const r1 = await st(); await key('ArrowLeft'); const l1 = await st();
-    check(r1.sel !== 'rifle' && r1.focus === r1.sel && l1.sel === 'rifle' && l1.focus === 'rifle', 'the arrow keys move the selection between cards (' + r1.sel + ')');
+    const shown = await page.evaluate(() => [...document.querySelectorAll('#tBody .wpy-card')].map(c => c.dataset.wid).join());
+    check(shown === 'rifle', 'the grid shows only the open category (' + shown + ')');
     // Enter on the SECONDARY tab: refuses what you can't afford, buys what you can, equips what you own
-    await key('e'); await key('ArrowRight'); const rev = await st(); await key('Enter'); const revE = await st();
+    await key('e'); await key('ArrowRight'); const rev = await st(); await key('ArrowLeft'); const l1 = await st(); await key('ArrowRight'); await key('Enter'); const revE = await st();
+    check(rev.focus === 'revolver' && l1.sel === 'pistol' && l1.focus === 'pistol', 'the arrow keys move the selection between the cards of a category (' + rev.sel + ' ' + l1.sel + ')');
     check(rev.sel === 'revolver' && !revE.rev && revE.side === 'pistol' && revE.c === 20, 'Enter on a sidearm you cannot afford changes nothing');
     await key('c'); const mp = await st(); await key('Enter'); const mpE = await st();
     check(mp.sel === 'mpistol' && mpE.mp && mpE.side === 'mpistol' && mpE.c === 15 && await page.isVisible('#tBody .wpy-card.eq[data-wid="mpistol"] .t-badge.eq'), 'Enter buys a locked sidearm with samples and equips it (' + JSON.stringify({ side: mpE.side, c: mpE.c }) + ')');

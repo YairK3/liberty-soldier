@@ -8,11 +8,12 @@
    Saves: SAVE.primary, sidearm, melee, nade, armour, trim, unlocked and samples as before; SAVE.wpn[id] = { k, a, cf, ci }
    where a = the fitted parts (what the game reads), cf = three saved configs and ci = the active one (3 = stock). A save
    without cf has its fit in config 1; cf/ci are only written when you switch configs or fit a part. */
-const WPY_TABS = [['primary', 'PRIMARY'], ['secondary', 'SECONDARY'], ['throwable', 'THROWABLE'], ['armour', 'ARMOUR']];
-/* the categories of each tab: [id, label, items]; items that aren't listed land in SPECIAL */
+const WPY_TABS = [['primary', 'PRIMARY'], ['secondary', 'SECONDARY'], ['melee', 'MELEE'], ['throwable', 'THROWABLE'], ['armour', 'ARMOUR']];
+/* the categories of each tab: [id, label, items]; items that aren't listed land in SPECIAL. The grid only shows the open category. */
 const WPY_GROUPS = {
   primary: [['ar', 'ASSAULT RIFLES', ['rifle']], ['sg', 'SHOTGUNS', ['shotgun']], ['smg', 'SUBMACHINE GUNS', ['smg']], ['mk', 'MARKSMAN', ['dmr']]],
-  secondary: [['pistol', 'PISTOLS', ['pistol', 'revolver']], ['mp', 'MACHINE PISTOLS', ['mpistol']], ['melee', 'MELEE', ['knife', 'fists']]],
+  secondary: [['pistol', 'PISTOLS', ['pistol', 'revolver']], ['mp', 'MACHINE PISTOLS', ['mpistol']]],
+  melee: [['blade', 'BLADES', ['knife']], ['unarmed', 'UNARMED', ['fists']]],
   throwable: [['ex', 'EXPLOSIVE', ['frag', 'contact']], ['fire', 'INCENDIARY', ['firebrand']], ['tac', 'TACTICAL', ['stunnade', 'smokecan']]],
 };
 const WPY_CLASS = { rifle: 'ASSAULT RIFLE', shotgun: 'SHOTGUN', smg: 'SUBMACHINE GUN', dmr: 'MARKSMAN RIFLE', pistol: 'PISTOL', revolver: 'REVOLVER', mpistol: 'MACHINE PISTOL',
@@ -52,7 +53,7 @@ const WPY = { tab: 'primary', sel: {}, view: 'stats', kits: false, cur: [0, 0], 
 /* ---------- roster ---------- */
 function wpyRoster(tab) {
   if (tab === 'armour') return ['light', 'medium', 'heavy'].map(wt => ({ id: wt, name: ARMOUR_WT[wt].name.toUpperCase(), ids: ARMOURS.filter(a => a.wt === wt).map(a => a.id) }));
-  const all = tab === 'primary' ? PRIMARIES : tab === 'secondary' ? SIDEARMS.concat(Object.keys(MELEE)) : Object.keys(THROWABLES);
+  const all = tab === 'primary' ? PRIMARIES : tab === 'secondary' ? SIDEARMS : tab === 'melee' ? Object.keys(MELEE) : Object.keys(THROWABLES);
   const cats = WPY_GROUPS[tab].map(([id, name, ids]) => ({ id, name, ids: ids.filter(x => all.includes(x)) })).filter(c => c.ids.length);
   const rest = all.filter(x => !cats.some(c => c.ids.includes(x)));
   if (rest.length) cats.push({ id: 'special', name: 'SPECIAL', ids: rest });
@@ -61,7 +62,7 @@ function wpyRoster(tab) {
 const wpyItems = tab => wpyRoster(tab).flatMap(c => c.ids);
 /* the SAVE field an item is equipped through */
 function wpyKind(id) { return PRIMARIES.includes(id) ? 'primary' : SIDEARMS.includes(id) ? 'sidearm' : MELEE[id] ? 'melee' : ARMOUR_BY_ID[id] ? 'armour' : 'nade'; }
-function wpyTabOf(id) { const k = wpyKind(id); return k === 'primary' || k === 'armour' ? k : k === 'nade' ? 'throwable' : 'secondary'; }
+function wpyTabOf(id) { const k = wpyKind(id); return k === 'primary' || k === 'armour' || k === 'melee' ? k : k === 'nade' ? 'throwable' : 'secondary'; }
 function wpyOn(kind) { // what you carry in that slot right now
   return kind === 'primary' ? primaryId() : kind === 'sidearm' ? sidearmId() : kind === 'melee' ? (MELEE[SAVE.melee] ? SAVE.melee : 'knife') : kind === 'armour' ? armourId() : nadeId();
 }
@@ -229,15 +230,11 @@ function wpyCardHtml(id, sel) {
     (lk ? '<span class="wpy-pad">' + TERM.LOCK + '</span><span class="wpy-cost">' + TERM.cost(c, { sm: true }) + '</span>' : '') +
     '</button>';
 }
-function wpyGridHtml(tab) {
-  const sel = wpySel(tab); let h = '', last = null;
-  for (const id of wpyItems(tab)) {
-    const kind = wpyKind(id);
-    if (tab === 'secondary' && kind !== last) h += '<div class="wpy-slot">' + TERM.div(kind === 'melee' ? 'MELEE' : 'SIDEARM', controlLabel(kind === 'melee' ? 'KeyV' : 'Digit3')) + '</div>';
-    last = kind; h += wpyCardHtml(id, sel);
-  }
-  return h;
+function wpyGridHtml(tab) { // only the cards of the picked card's category (Z / C or the category tabs switch it)
+  const sel = wpySel(tab);
+  return wpyCatOf(tab, sel).ids.map(id => wpyCardHtml(id, sel)).join('');
 }
+const wpyGridCat = tab => wpyCatOf(tab, wpySel(tab)).id;
 function wpyCatsHtml(tab) { // the frame's category tabs, synced to the selected card first
   const cat = wpyCatOf(tab, wpySel(tab));
   if (cat && TERM.st.id === 'weaponry') TERM.st.cats['weaponry:' + tab] = cat.id;
@@ -358,7 +355,7 @@ function wpyActHtml(id) {
   return TERM.btn(cust ? 'DONE' : 'CUSTOMIZE', { kind: 'slate' + (cust ? ' on' : ''), id: 'wpyCust', key: 'F', disabled: !prim || lk, attrs: prim ? '' : ' data-tip="Only primaries take attachments"' }) + equip;
 }
 /* what you carry, one tile per slot (the open tab's tiles lit); a click opens that item on its tab */
-const WPY_CARRY = [['primary', 'primary', 'PRIMARY'], ['sidearm', 'secondary', 'SIDEARM'], ['melee', 'secondary', 'MELEE'], ['nade', 'throwable', 'THROWABLE'], ['armour', 'armour', 'ARMOUR']];
+const WPY_CARRY = [['primary', 'primary', 'PRIMARY'], ['sidearm', 'secondary', 'SIDEARM'], ['melee', 'melee', 'MELEE'], ['nade', 'throwable', 'THROWABLE'], ['armour', 'armour', 'ARMOUR']];
 function wpyCarryHtml() {
   return TERM.div('CARRIED KIT') + '<div class="wpy-crow">' + WPY_CARRY.map(([kind, tab, label]) => {
     const id = wpyOn(kind), d = wpyDef(id);
@@ -378,7 +375,7 @@ function weaponryHtml(tab) {
   const id = wpySel(WPY.tab);
   if (WPY.view === 'cust' && (wpyKind(id) !== 'primary' || !isUnlocked(id))) WPY.view = 'stats';
   return '<div class="t-view wpy" data-tab="' + WPY.tab + '"><div class="t-cols" style="--l: 36%">' +
-    '<section class="t-col wpy-l"><div class="wpy-cats" id="wpyCats">' + wpyCatsHtml(WPY.tab) + '</div><div class="t-scroll"><div class="t-grid wpy-grid" role="listbox" aria-label="' + WPY.tab + '">' + wpyGridHtml(WPY.tab) + '</div></div>' +
+    '<section class="t-col wpy-l"><div class="wpy-cats" id="wpyCats">' + wpyCatsHtml(WPY.tab) + '</div><div class="t-scroll"><div class="t-grid wpy-grid" id="wpyGrid" role="listbox" data-cat="' + wpyGridCat(WPY.tab) + '" aria-label="' + WPY.tab + '">' + wpyGridHtml(WPY.tab) + '</div></div>' +
       '<div class="wpy-carry" id="wpyCarry">' + wpyCarryHtml() + '</div></section>' +
     '<section class="t-col wpy-r">' +
       '<div class="t-stage grid wpy-stage" id="wpyStage" data-wid="' + id + '">' + wpyStageHtml(id) + '</div>' +
@@ -434,9 +431,12 @@ function wpySolDraw() {
   const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
   if (!w || !h) return false;
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const g = cv.getContext('2d'), frame = ((Math.round(WPY.solF) % 32) + 32) % 32, k = h / 52;
+  // continuous turn: the nearest of the 32 baked angles, turned by the rest of the angle (as the game draws it, so the light
+  // only drifts by under 6° before the next cell takes over)
+  const f = WPY.solF, fi = Math.round(f), frame = ((fi % 32) + 32) % 32, k = h / 52;
+  const g = cv.getContext('2d');
   g.clearRect(0, 0, w, h);
-  g.save(); g.translate(w / 2, h * 0.5); g.scale(k, k);
+  g.save(); g.translate(w / 2, h * 0.5); g.scale(k, k); g.rotate((f - fi) / 32 * TAU);
   wpySolCell(g, 'cape2-2', frame); sol2TrimDraw(g, 'cape2-2', frame, col);
   { const L = sol2A('legs-walk'); if (L && pimg('legs-walk')) { const nA = L.angles || 16, ai = Math.round(frame * nA / 32) % nA; g.save(); g.rotate((frame / 32 - ai / nA) * TAU); wpySolCell(g, 'legs-walk', ai); g.restore(); } } // standing legs (frame 0 of the walk cycle)
   wpySolCell(g, name, frame); sol2TrimDraw(g, name, frame, col);
@@ -449,12 +449,19 @@ function wpySolCell(g, name, i) { // one atlas cell from the full-size image (so
   const A = sol2A(name), im = pimg(name), c = A && A.cells[i]; if (!c || !im) return;
   const s = A.s; g.drawImage(im, c[0], c[1], c[2], c[3], c[4] / s, c[5] / s, c[2] / s, c[3] / s);
 }
-function wpySolLoop() { // a slow turntable; stops when the canvas leaves the page
-  clearTimeout(WPY.solT);
-  const cv = document.querySelector('#wpyStage .wpy-sol'); if (!cv) return;
-  if (!WPY.solDrag && !document.hidden) WPY.solF += 1;
+const WPY_SOL_SPIN = 4.2; // atlas angles a second: one full turn in about 7.6 s
+function wpySolLoop() { // a smooth turntable on animation frames; stops when the canvas leaves the page
+  cancelAnimationFrame(WPY.solT);
+  let last = performance.now();
+  const tick = now => {
+    const cv = document.querySelector('#wpyStage .wpy-sol'); if (!cv) { WPY.solT = 0; return; }
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (!WPY.solDrag) WPY.solF = (WPY.solF + dt * WPY_SOL_SPIN) % 32;
+    wpySolDraw();
+    WPY.solT = requestAnimationFrame(tick);
+  };
   wpySolDraw();
-  WPY.solT = setTimeout(wpySolLoop, 170);
+  WPY.solT = requestAnimationFrame(tick);
 }
 
 /* ---------- live updates (the grid is patched, not rebuilt, so hover and scroll stay put) ---------- */
@@ -471,7 +478,12 @@ function weaponryRefresh(all) {
     TERM.chrome(); MTIP.prepare();
     return;
   }
-  const id = wpySel(WPY.tab);
+  const id = wpySel(WPY.tab), grid = $('wpyGrid'), cat = wpyGridCat(WPY.tab);
+  if (grid && grid.dataset.cat !== cat) { // another category: its cards replace the grid
+    grid.innerHTML = wpyGridHtml(WPY.tab); grid.dataset.cat = cat;
+    grid.classList.remove('swap'); void grid.offsetWidth; grid.classList.add('swap');
+    grid.closest('.t-scroll').scrollTop = 0;
+  }
   for (const b of root.querySelectorAll('.wpy-card')) { const on = b.dataset.wid === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
   $('wpyCats').innerHTML = wpyCatsHtml(WPY.tab);
   const stage = $('wpyStage'), swap = stage.dataset.wid !== id;
@@ -529,8 +541,9 @@ function wpySub(tab) { const ids = wpyItems(tab), own = ids.filter(isUnlocked).l
 /* ---------- actions ---------- */
 function wpySelect(id, quiet, focus) {
   if (!id) return;
-  const root = wpyRoot(), card = root && root.querySelector('.wpy-card[data-wid="' + id + '"]'), change = id !== wpySel(WPY.tab);
-  if (change) { WPY.sel[WPY.tab] = id; if (!quiet) { AU.init(); AU.play('beep', 1); } weaponryRefresh(); }
+  const change = id !== wpySel(WPY.tab);
+  if (change) { WPY.sel[WPY.tab] = id; if (!quiet) { AU.init(); AU.play('beep', 1); } weaponryRefresh(); } // may swap the grid to another category
+  const root = wpyRoot(), card = root && root.querySelector('.wpy-card[data-wid="' + id + '"]');
   if (focus && card) { WPY.quiet = true; card.focus({ preventScroll: true }); WPY.quiet = false; }
   if (card && (focus || change)) card.scrollIntoView({ block: 'nearest' });
 }
@@ -691,7 +704,7 @@ function weaponryCompare() { // Tab: the frame toggles #shipTerm.t-compare; redr
 }
 /* leaving the screen: the old Loadout section (still built for the Loadout terminal) catches up with what changed here */
 function weaponryLeave() {
-  clearTimeout(WPY.solT); WPY.solT = 0; WPY.solDrag = false; WPY.kits = false;
+  cancelAnimationFrame(WPY.solT); WPY.solT = 0; WPY.solDrag = false; WPY.kits = false;
   if (!WPY.dirty) return;
   WPY.dirty = false;
   const lg = $('termLegacy'), old = lg && lg.querySelector('[data-lg="loadout"]');
@@ -742,7 +755,7 @@ function wpyBind() {
     wpyAttPreview([b.dataset.slot, b.dataset.att]);
   };
   root.onmouseout = e => { const p = root.querySelector('#attPanel'); if (p && p.contains(e.target) && !p.contains(e.relatedTarget)) wpyAttPreview(null); };
-  // drag the stage to turn the weapon (it settles back) or the soldier (one atlas angle per 14 px)
+  // drag the stage to turn the weapon (it settles back) or the soldier (smoothly, one atlas angle per 14 px)
   const stage = $('wpyStage');
   WPY.solDrag = false; // a rebuild in the middle of a drag drops it
   stage.onpointerdown = e => {
@@ -785,10 +798,10 @@ TERM.add('weaponry', {
   bind: () => wpyBind(),
   leave: () => weaponryLeave(),
   onKey: e => weaponryKey(e),
-  onCat: cat => { const c = wpyRoster(WPY.tab).find(x => x.id === cat); if (c) wpySelect(c.ids.includes(wpySel(WPY.tab)) ? wpySel(WPY.tab) : c.ids[0], true, true); },
+  onCat: cat => { const c = wpyRoster(WPY.tab).find(x => x.id === cat); if (c) wpySelect(c.ids.includes(wpySel(WPY.tab)) ? wpySel(WPY.tab) : c.ids.find(wpyEquipped) || c.ids[0], true, true); },
   compare: () => true,
   onCompare: () => weaponryCompare(),
-  hints: tab => tab === 'primary' ? [['R', 'Cycle config'], ['F', 'Customize'], ['G', 'Test fire']] : tab === 'armour' ? [['R', 'Cycle trim'], ['P', 'Presets']] : [['G', 'Test fire'], ['P', 'Presets']],
+  hints: tab => tab === 'primary' ? [['R', 'Cycle config'], ['F', 'Customize'], ['G', 'Test fire']] : tab === 'armour' ? [['R', 'Cycle trim'], ['P', 'Presets']] : tab === 'melee' ? [['P', 'Presets']] : [['G', 'Test fire'], ['P', 'Presets']],
   select: () => 'Equip',
   back: () => {
     if (WPY.kits) { wpyKitsOpen(false); wpyFocus(); return true; }

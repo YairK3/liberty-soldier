@@ -1380,7 +1380,7 @@ try {
     const r = await page.evaluate(() => {
       const o = {}, keep = JSON.stringify(SAVE), J = x => JSON.stringify(x);
       // the roster: every primary, sidearm, melee weapon, throwable and armour sits on its own tab exactly once, with card art
-      const want = { primary: PRIMARIES, secondary: SIDEARMS.concat(Object.keys(MELEE)), throwable: Object.keys(THROWABLES), armour: ARMOURS.map(a => a.id) };
+      const want = { primary: PRIMARIES, secondary: SIDEARMS, melee: Object.keys(MELEE), throwable: Object.keys(THROWABLES), armour: ARMOURS.map(a => a.id) };
       o.roster = [];
       for (const [tab, ids] of Object.entries(want)) {
         const items = wpyItems(tab);
