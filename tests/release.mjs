@@ -30,7 +30,7 @@ try {
   await page.goto(origin+'/');
   await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:90000});
   if(await page.locator('#guideSkip').isVisible())await page.click('#guideSkip');
-  await page.click('#opsBtn');
+  await page.evaluate(() => openOperations());
   assert.equal(await page.locator('.ops-choice').count(),7);
   assert(await page.evaluate(async()=>{await document.fonts.ready;return document.fonts.check('bold 19px "Barlow Condensed"');}));
   await page.click('#ops-defense');
@@ -39,7 +39,7 @@ try {
   await page.click('#quitBtn');await page.click('#quitBtn');
   await page.waitForFunction(()=>G.state==='menu'&&!G.arcade);
   await page.setViewportSize({width:840,height:510});
-  await page.click('#opsBtn');
+  await page.evaluate(() => openOperations());
   await page.click('#ops-range');
   await page.waitForFunction(()=>!!G.range);
   await page.click('#rangeExit');

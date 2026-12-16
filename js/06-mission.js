@@ -34,7 +34,7 @@ function startMission(level) {
   G.cam.x = w.start.x; G.cam.y = w.start.y;
   G.diffIdx = G.daily ? 2 : clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); // a Daily Op is always Hard
   G.diff = Object.assign({ speed: 1 }, DIFFS[G.diffIdx]); // a copy: modifiers edit it
-  G.mods = (G.daily ? dailyMods(dayKey()) : SAVE.mods).filter(id => modById(id)); G.modPay = 0;
+  G.mods = playerMods().filter(id => modById(id)); G.modPay = 0;
   for (const id of G.mods) { const m = modById(id); m.apply(G.diff); G.modPay += m.pay; }
   opApplyMods(); // 06e: operation-wide modifiers
   { const h = document.getElementById('hud'); if (h) h.classList.toggle('noMap', G.mods.includes('blackout')); }

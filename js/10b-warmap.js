@@ -196,7 +196,7 @@ function warColHtml() {
 function warAlertHtml() {
   if (G.daily) return '';
   const w = warState(), P = warPlanets(w.s);
-  return frontOrdersHtml(w, warIndexOf(SAVE.level)) + w.a.map(e => { const pl = P[e.i], here = pl.level === SAVE.level;
+  return w.a.map(e => { const pl = P[e.i], here = pl.level === SAVE.level;
     return '<button class="wm-alert' + (here ? ' here' : '') + '" data-lvl="' + pl.level + '" data-tip="Win here before the deadline or fall to 50%. Every completed campaign mission or penalised quit uses a turn.">⚠ <b>' + warInfo(pl.level).name.toUpperCase() + ' UNDER ATTACK · 50% if lost</b><span>' + e.left + ' mission' + (e.left > 1 ? 's' : '') + ' left</span><em>' + (here ? 'Selected' : 'Defend') + '</em></button>'; }).join('');
 }
 function warTabHtml() {

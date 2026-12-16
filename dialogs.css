@@ -247,3 +247,25 @@ button.bind-row:hover .kc { border-color: var(--accent-amber); }
 @media (prefers-reduced-motion: reduce) {
   dialog.t-dlg[open], dialog.t-dlg::backdrop, .g-card.swap .g-txt, .g-card.swap .g-ico svg, .bind-row.waiting, .dlg-ctl.listen .ctl-status::after { animation: none !important; }
 }
+
+/* ---------- first-launch difficulty (#diffPick, diffOpen in 10f-bridge.js) ---------- */
+.dlg-diff { --dlg-w: 860px; }
+.dd-lead { margin: 0 0 14px; color: var(--text-muted); font-size: 15px; }
+.dd-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.dd-card { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 196px; padding: 14px 14px 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary);
+  text-align: left; cursor: pointer; font: inherit; transition: border-color var(--t-ease), background var(--t-ease), box-shadow var(--t-ease), transform 80ms ease-out; }
+.dd-card::before { content: ''; position: absolute; left: -1px; right: -1px; top: -1px; height: 3px; background: var(--dd); opacity: .35; transition: opacity var(--t-ease); }
+.dd-card:hover { border-color: var(--border-bright); background: var(--bg-card-hover); }
+.dd-card.on { border-color: var(--dd); background: linear-gradient(180deg, color-mix(in srgb, var(--dd) 16%, transparent), transparent 70%), var(--bg-card); box-shadow: inset 0 0 0 1px var(--dd), 0 0 20px color-mix(in srgb, var(--dd) 25%, transparent); }
+.dd-card.on::before { opacity: 1; }
+.dd-card:focus-visible { outline: none; }
+.dd-pips { display: flex; gap: 3px; margin-bottom: 4px; }
+.dd-pips i { width: 14px; height: 5px; background: rgba(148,163,184,.22); }
+.dd-pips i.on { background: var(--dd); }
+.dd-n { font: 700 24px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; }
+.dd-card.on .dd-n { color: var(--dd); }
+.dd-t { font: 600 12px/1.2 var(--font-head); letter-spacing: .04em; color: var(--text-muted); margin-bottom: auto; }
+.dd-kv { display: flex; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid rgba(148,163,184,.1); font: 600 11px/1.1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+.dd-kv b { color: var(--text-primary); font-weight: 700; }
+.dd-rec { position: absolute; right: 10px; top: 10px; font: normal 700 9px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-amber); }
+@media (max-width: 720px) { .dd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dd-card { min-height: 0; } }

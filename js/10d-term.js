@@ -9,7 +9,7 @@
      Q / E      previous / next tab          1-9   jump to a tab
      Z / C      previous / next category     T     next terminal (Shift+T back)
      Tab        compare info on/off          Esc   back (compare off, then def.back, then the home terminal)
-     H          how to play                  O     operations
+     H          how to play                  O     operations (no footer hint)
      Arrows / WASD  move between [data-nav] items      Enter / Space  press the focused item
    A screen's onKey(e) sees every key first and returns true to stop the default; the gamepad (TERM.pad, from menuPad
    in 12-controls) goes through the same handler, so onKey gets the d-pad and A as arrows and Enter too.
@@ -46,6 +46,7 @@
      back(tab): return true when Esc closed something inside the screen,
      badge(): text for the small badge on the rail button (e.g. '3/5'),
      alias: { mission: 'prep' }  old briefing tab ids this screen answers to (setBriefTab)
+     lockTab(tab): a reason string while that tab can't be opened from the tab strip (Q/E, digits, clicks, pad)
    }
    ================================================================================================== */
 const TERM = (() => {
@@ -161,7 +162,8 @@ const TERM = (() => {
   function tabsHtml() {
     const ts = tabsOf(def());
     if (ts.length < 2) return '<span class="t-tab on" aria-current="page">' + ts[0][1] + '</span>';
-    return kc('Q', ' data-key="KeyQ" role="button" title="Previous tab"') + ts.map((t, i) => '<button class="t-tab' + (t[0] === st.tab ? ' on' : '') + '" data-ttab="' + t[0] + '"' + (t[0] === st.tab ? ' aria-current="page"' : '') + '>' + t[1] + (t[2] ? '<i class="t-badge-dot" title="' + esc(t[2]) + '"></i>' : '') + '<i class="t-tabn">' + (i + 1) + '</i></button>').join('') + kc('E', ' data-key="KeyE" role="button" title="Next tab"');
+    return kc('Q', ' data-key="KeyQ" role="button" title="Previous tab"') + ts.map((t, i) => { const lk = lockOf(st.id, t[0]);
+      return '<button class="t-tab' + (t[0] === st.tab ? ' on' : '') + (lk ? ' lock' : '') + '" data-ttab="' + t[0] + '"' + (t[0] === st.tab ? ' aria-current="page"' : '') + (lk ? ' aria-disabled="true" title="' + esc(lk) + '"' : '') + '>' + (lk ? '<svg class="t-tablk" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 5V3.6a2.5 2.5 0 0 1 5 0V5H10v6H2V5zm1.5 0h2V3.6a1 1 0 0 0-2 0z"/></svg>' : '') + t[1] + (t[2] ? '<i class="t-badge-dot" title="' + esc(t[2]) + '"></i>' : '') + '<i class="t-tabn">' + (i + 1) + '</i></button>'; }).join('') + kc('E', ' data-key="KeyE" role="button" title="Next tab"');
   }
   function teleHtml() {
     const s = SAVE.samples || { c: 0, r: 0 }, medals = Object.keys(SAVE.medals || {}).length;
@@ -177,7 +179,7 @@ const TERM = (() => {
     const extra = (d.hints && d.hints(st.tab, curCat())) || [];
     const hint = (k, label, act, cls, id) => '<button class="t-hint' + (cls ? ' ' + cls : '') + '"' + (id ? ' id="' + id + '"' : '') + ' data-act="' + act + '" title="' + esc(label) + '">' + kc(k) + '<span>' + label + '</span></button>';
     const MOUSE = '<svg class="t-mouse" viewBox="0 0 12 16" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="13" rx="4.5"/><path d="M6 1.5v4"/></svg>';
-    return '<div class="t-foot-l">' + hint('Escape', canBack ? 'Back' : 'Close', 'back', canBack ? '' : 'off') + hint('T', 'Terminals', 'term', 'sec') + hint('H', 'How to play', 'how', 'sec', 'howBtn') + hint('O', 'Operations', 'ops', 'sec', 'opsBtn') + '</div>' +
+    return '<div class="t-foot-l">' + hint('Escape', canBack ? 'Back' : 'Close', 'back', canBack ? '' : 'off') + hint('H', 'How to play', 'how', 'sec', 'howBtn') + '</div>' +
       '<div class="t-foot-r">' + extra.map(([k, l]) => hint(k, l, 'key:' + (k.length === 1 ? 'Key' + k : k), 'x')).join('') +
       (cmp ? hint('Tab', 'Compare info', 'compare', 'x' + (st.compare ? ' on' : '')) : '') +
       '<button class="t-hint sel" data-act="select">' + MOUSE + kc('Enter') + '<span>' + ((d.select && d.select(st.tab)) || 'Select') + '</span></button></div>';
@@ -343,7 +345,15 @@ const TERM = (() => {
     if (!quiet) { AU.init(); AU.play('beep', 1); }
     render(same);
   }
-  function tab(dir) { const ts = tabsOf(def()); if (ts.length < 2) return false; const i = ts.findIndex(t => t[0] === st.tab); go(st.id, ts[(i + dir + ts.length) % ts.length][0]); return true; }
+  /* a screen may hold a tab shut (def.lockTab(tab) returns the reason): tab keys, clicks and the pad refuse it with a
+     toast; go() itself (code, tests, a screen's own buttons) still opens it */
+  function lockOf(id, t) { const d = defs[id]; return (d && d.lockTab && d.lockTab(t)) || null; }
+  function tabTo(t) {
+    const why = lockOf(st.id, t);
+    if (why) { AU.init(); AU.play('err'); toast(why, true); shake(document.querySelector('#tTabs [data-ttab="' + t + '"]')); return; }
+    go(st.id, t);
+  }
+  function tab(dir) { const ts = tabsOf(def()); if (ts.length < 2) return false; const i = ts.findIndex(t => t[0] === st.tab); tabTo(ts[(i + dir + ts.length) % ts.length][0]); return true; }
   function cat(dir) {
     const cs = catsOf(def(), st.tab); if (!cs || cs.length < 2) return false;
     const i = cs.findIndex(x => x[0] === curCat());
@@ -461,14 +471,14 @@ const TERM = (() => {
     if (e.repeat && !REPEATS.test(k)) return /^(Key[QETZCHO]|Digit\d|Tab|Escape|Enter|NumpadEnter|Space)$/.test(k); // a held Q, T, Esc or Enter fires once (no repeat buys)
     if (k === 'KeyQ') return tab(-1);
     if (k === 'KeyE') return tab(1);
-    if (/^Digit[1-9]$/.test(k)) { const ts = tabsOf(d), i = +k.slice(5) - 1; if (!ts[i] || ts.length < 2) return false; go(st.id, ts[i][0]); return true; }
+    if (/^Digit[1-9]$/.test(k)) { const ts = tabsOf(d), i = +k.slice(5) - 1; if (!ts[i] || ts.length < 2) return false; if (ts[i][0] !== st.tab) tabTo(ts[i][0]); return true; }
     if (k === 'KeyZ') return cat(-1);
     if (k === 'KeyC') return cat(1);
     if (k === 'KeyT') { term(e.shiftKey ? -1 : 1); return true; }
     if (k === 'Tab') return setCompare(); // without compare, Tab keeps the browser's focus order
     if (k === 'Escape') return back();
     if (k === 'KeyH') { $('howBtn')?.click(); return true; }
-    if (k === 'KeyO') { $('opsBtn')?.click(); return true; }
+    if (k === 'KeyO') { if (typeof openOperations === 'function') openOperations(); return true; } // no footer hint any more
     if (inRange && (k === 'ArrowLeft' || k === 'ArrowRight')) return false; // the slider steps itself (menuPad steps it for the pad)
     if (k === 'ArrowUp' || k === 'KeyW') return navMove(0, -1);
     if (k === 'ArrowDown' || k === 'KeyS') return navMove(0, 1);
@@ -498,7 +508,7 @@ const TERM = (() => {
   function onClick(e) {
     // #shipTerm itself carries data-term (the open terminal), so it must not count as a rail button
     const t = e.target.closest('[data-ttab],[data-term]:not(#shipTerm),[data-tcat],[data-key],[data-act]'); if (!t || !t.closest('#shipTerm')) return;
-    if (t.dataset.ttab) go(st.id, t.dataset.ttab);
+    if (t.dataset.ttab) tabTo(t.dataset.ttab);
     else if (t.dataset.term) go(t.dataset.term);
     else if (t.dataset.tcat) { if (t.dataset.tcat !== curCat()) { st.cats[catKey()] = t.dataset.tcat; AU.init(); AU.play('beep', 2); if (def().onCat) keepFocus(() => def().onCat(t.dataset.tcat)); else render(true); } }
     else if (t.dataset.key) key(t.dataset.key);

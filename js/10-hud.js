@@ -411,9 +411,9 @@ function loadoutTrayHtml() {
   return h;
 }
 function briefCdMul() {
-  // Both the slider and modifiers can change without regenerating the map.
+  // Settings and an operation can change the difficulty without regenerating the map.
   const diff = { ...DIFFS[G.daily ? 2 : clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)] };
-  for (const id of G.daily ? dailyMods(dayKey()) : SAVE.mods) modById(id)?.apply(diff);
+  for (const id of playerMods()) modById(id)?.apply(diff);
   return diff.cd / (G.diff?.cd || 1);
 }
 function bindLoadout() {
@@ -525,7 +525,7 @@ function planetColHtml() {
     '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + '</div>' +
     '<div class="msel-row"><button class="msel" id="mPrev" title="Previous mission"' + (!G.daily && SAVE.level > 1 ? '' : ' disabled') + '>◀</button><span>' + (G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + '</span>' +
       '<button class="msel" id="mNext" title="Next mission"' + (!G.daily && SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button></div>' +
-    dailyHtml() + (med ? '<div><span class="mmed ' + med + '" title="Best medal on this mission">' + med.toUpperCase() + ' MEDAL</span></div>' : '') +
+    (med ? '<div><span class="mmed ' + med + '" title="Best medal on this mission">' + med.toUpperCase() + ' MEDAL</span></div>' : '') +
     (typeof warColHtml === 'function' ? warColHtml() : '') +
     '<div class="lib"><span>Sector ' + (SAVE.sector || 1) + '</span><div class="lib-bar"><i style="width:' + (SAVE.lib || 0) + '%"></i></div><b>' + (SAVE.lib || 0) + '%</b></div>';
 }
@@ -540,9 +540,7 @@ function missionBriefHtml(rookie) {
     '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + outBrief(objRow) +
     '</div>' +
     '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
-      enemyChip(w) + envChips(w) + (w.sabotage ? '<span class="chip" data-tip="Sprint on metal and patrols hear you. Sneak around the gates or blast a shortcut. Unseen fuse overrides grant a rare sample.">INDUSTRIAL DECKS</span>' : '') + supplyBrief(w) + '</div>' +
-    setupMissionHtml() +
-    (rookie ? '' : orderHtml());
+      enemyChip(w) + envChips(w) + (w.sabotage ? '<span class="chip" data-tip="Sprint on metal and patrols hear you. Sneak around the gates or blast a shortcut. Unseen fuse overrides grant a rare sample.">INDUSTRIAL DECKS</span>' : '') + supplyBrief(w) + '</div>';
 }
 /* old briefing sections by key (data-lg), for terminals that still show them */
 function legacyBriefParts(rookie) {
@@ -796,22 +794,6 @@ function showPrimaryPreview(id) {
   box.innerHTML = primPrevHtml(id); box.dataset.id = id;
   if (G.briefTab === 'loadout') startWeaponDemo(box.querySelector('.wp-cv'), id);
 }
-/* briefing: difficulty slider, melee choice, tutorial toggle */
-function setupMissionHtml() {
-  return '<div class="setup">' +
-    '<div class="set"><div class="set-h">Difficulty <b id="diffName"></b></div>' +
-    '<input type="range" aria-label="Difficulty" id="diff" min="0" max="' + (DIFFS.length - 1) + '" step="1" value="' + clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1) + '">' +
-    '<div class="ticks">' + DIFFS.map(d => '<span>' + d.name + '</span>').join('') + '</div></div>' +
-    '<div class="set-col">' + modsHtml() + '</div>' +
-    '</div>';
-}
-/* Daily Op and mission modifiers (Mission tab) */
-function modsHtml() {
-  const k = dayKey(), on = G.daily ? dailyMods(k) : SAVE.mods;
-  const pay = on.reduce((n, id) => n + (modById(id) ? modById(id).pay : 0), 0);
-  return '<div class="set"><div class="set-h">' + (G.daily ? 'Daily modifiers' : 'Modifiers') + ' <b id="modPay">' + (pay ? '+' + Math.round(pay * 100) + '% samples' : '') + '</b></div><div class="modrow" id="modRow">' +
-    MODIFIERS.filter(m => !m.op).map(m => '<button class="mod' + (on.includes(m.id) ? ' on' : '') + '" data-mod="' + m.id + '"' + (G.daily ? ' disabled' : '') + ' data-tip="' + m.desc + ' +' + Math.round(m.pay * 100) + '% samples.">' + m.name + '</button>').join('') + '</div></div>';
-}
 /* the Daily Op button sits under the mission picker in the planet column */
 function dailyHtml() {
   const best = SAVE.daily[dayKey()];
@@ -1010,6 +992,7 @@ function bindSetup() {
 }
 function deploy() {
   GUIDE.end();
+  G.briefTab = 'mission'; if (typeof LO !== 'undefined') LO.ready = false; // the next briefing starts again at MISSION PREP
   AU.init();
   try { window.focus(); } catch (e) { /* ignore */ }
   hideScreen();

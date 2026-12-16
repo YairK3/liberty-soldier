@@ -82,7 +82,7 @@ function readControls(raw) {
     alerts: c.alerts !== false, compass: c.compass !== false, barks: c.barks !== false, streak: c.streak !== false,
     orders: c.orders !== false, icons: c.icons !== false };
 }
-const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, controls: readControls(), level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, kits: [], gfx: 'high', graphics: graphicsPreset('Auto'), difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null , op: null });
+const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, controls: readControls(), level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, kits: [], gfx: 'high', graphics: graphicsPreset('Auto'), difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null , op: null, diffSet: false });
 /* Turns anything (a damaged, hand-edited, imported or old save) into a save the game can run on: every field the code
    relies on gets the right type and range, unknown fields are dropped. Never throws. */
 function sanitizeSave(s) {
@@ -101,6 +101,7 @@ function sanitizeSave(s) {
   def.graphics = readGraphics(s);
   def.gfx = def.graphics.lighting === 'Off' ? 'low' : 'high';
   def.difficulty = int(s.difficulty, 1, 0, 3);
+  def.diffSet = s.diffSet === true || (s.diffSet == null && (s.difficulty != null || s.level != null)); // asked once on the first launch (diffFirst); any save from before that question counts as answered
   def.melee = str(s.melee, 'knife'); def.primary = str(s.primary, 'rifle'); def.booster = str(s.booster, 'vitals');
   def.armour = str(s.armour, 'oathline'); // an unknown or locked id falls back to the Oath Line in armourId()
   def.sidearm = str(s.sidearm, 'pistol'); def.nade = str(s.nade, 'frag'); // validated against SIDEARMS / THROWABLES (and unlocks) when used

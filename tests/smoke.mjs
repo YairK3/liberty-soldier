@@ -184,18 +184,27 @@ try {
   console.log('Briefing');
   {
     const page = await open(null, { width: 800, height: 600 }, true);
-    check(await page.isVisible('#guide[open]'), 'first visit opens How to play');
+    check(await page.isVisible('#diffPick[open]') && !await page.isVisible('#guide[open]'), 'first launch asks for the difficulty before anything else');
+    await page.click('#diffPick .dd-card[data-dd="2"]');
+    await page.keyboard.press('Enter');
+    check(await page.evaluate(() => SAVE.difficulty === 2 && SAVE.diffSet && JSON.parse(localStorage.getItem('hive_drop_v1')).diffSet === true), 'the picked difficulty is saved');
+    check(await page.waitForSelector('#guide[open]', { timeout: 3000 }).then(() => true, () => false), 'first visit opens How to play');
     await page.keyboard.press('ArrowRight');
     check(await page.textContent('#guideCount') === '2 / 6', 'keyboard advances the guide');
     await page.keyboard.press('ArrowLeft');
     check(await page.isDisabled('#guideBack'), 'Back stops at the first card');
     await page.click('#guideSkip');
-    check(await page.isVisible('#shipTerm .guide-step[data-ttab="squad"]'), 'first visit highlights Loadout');
-    await page.click('#shipTerm [data-ttab="squad"]');
-    check(await page.isVisible('#playBtn.guide-step'), 'Loadout highlights deployment');
+    check(await page.isVisible('#shipTerm #playBtn.guide-step[data-step="prep"]'), 'first visit highlights CONFIRM MISSION');
+    await page.click('#shipTerm [data-ttab="squad"]', { force: true }); // aria-disabled: a click is refused with a toast
+    check(await page.evaluate(() => TERM.tabId === 'prep'), 'SQUAD LOADOUT stays locked until the mission is confirmed');
+    await page.click('#shipTerm #playBtn');
+    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 5000 });
+    check(await page.isVisible('#shipTerm .slo-card.guide-step'), 'SQUAD LOADOUT highlights a stratagem');
+    await page.evaluate(() => { setBriefTab('mission'); LO.ready = true; setBriefTab('loadout'); });
+    check(await page.isVisible('#shipTerm #playBtn.guide-step[data-step="squad"]'), 'then the drop button');
     await page.reload();
     await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
-    check(!await page.isVisible('#guide[open]') && !await page.isVisible('.guide-step'), 'return visits skip the guide and highlights');
+    check(!await page.isVisible('#guide[open]') && !await page.isVisible('#diffPick[open]') && !await page.isVisible('.guide-step'), 'return visits skip the difficulty question, the guide and highlights');
     await page.click('#howBtn');
     for (let i = 0; i < 6; i++) await page.click('#guideNext');
     check(!await page.isVisible('#guide[open]'), 'the briefing reopens the full guide');
@@ -255,29 +264,24 @@ try {
     await page.click(card('anvil'));
     await page.click('#wpyEquip'); // 4 samples can't buy the Anvil (8 + 1 rare)
     const poor = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="anvil"]'); return { arm: SAVE.armour, c: SAVE.samples.c, locked: b.classList.contains('locked') && !b.classList.contains('eq') && !SAVE.unlocked.includes('anvil') }; });
-    const bf = await page.evaluate(() => { setBriefTab('mission'); const k = document.querySelector('#shipTerm #bfArm'); return TERM.id === 'loadout' && TERM.tabId === 'prep' && k ? k.textContent : ''; }); // MISSION PREP's drop kit
     check(picked.sel === 'bulwark' && picked.arm === 'oathline' && picked.c === 10, 'clicking an armour card only selects it');
     check(bought.arm === 'bulwark' && bought.c === 4 && bought.eq && !bought.oath, 'EQUIP on a locked set buys and wears it (' + JSON.stringify(bought) + ')');
     check(poor.arm === 'bulwark' && poor.c === 4 && poor.locked, 'a set you cannot afford stays locked (' + JSON.stringify(poor) + ')');
-    check(/bulwark/i.test(bf), 'the MISSION PREP drop kit shows the new armour (' + bf + ')');
     const d = await page.evaluate(() => {
       const o = { samples: document.querySelectorAll('#screen .t-cur').length + document.querySelectorAll('#screen .lo-samples').length, hzChip: !!document.querySelector('.br-chips .chip.hz'), moWhy: !!document.querySelector('.mo-why') };
       setBriefTab('settings'); o.settings = !!document.querySelector('#shipTerm[data-term="systems"] #tutChk') && !!document.querySelector('#shipTerm #restartBtn');
       setBriefTab('mission'); o.settings = o.settings && !document.querySelector('#tBody #tutChk, #tBody #restartBtn');
-      // MISSION PREP's drop kit is a launcher: a slot opens SQUAD LOADOUT with that slot active and changes nothing
-      setBriefTab('mission'); const tray = document.querySelector('#tBody');
-      o.tray = !!tray && tray.querySelectorAll('.slo-ks[data-goslot]').length === MAX_LOADOUT && tray.querySelector('.slo-ks[data-goslot="2"]').getBoundingClientRect().height > 0 && !document.querySelector('.brief-foot');
-      const n = SAVE.loadout.join(); document.querySelector('#tBody .slo-ks[data-goslot="2"]').click();
-      o.launch = TERM.id === 'loadout' && TERM.tabId === 'squad' && LO.active === 2 && !!document.querySelector('#shipTerm .slo-slot[data-slot="2"].act') && SAVE.loadout.join() === n;
-      // CONFIRM LOADOUT on both loadout tabs, one at a time
-      o.confirm = !!document.querySelector('#shipTerm #playBtn:not([disabled])');
-      setBriefTab('mission'); o.confirm = o.confirm && !!document.querySelector('#shipTerm #playBtn:not([disabled])') && document.querySelectorAll('#playBtn').length === 1;
+      // MISSION PREP: no drop kit, difficulty slider, modifiers, Major Order or planet orders; one CONFIRM MISSION button
+      setBriefTab('mission'); const b = document.querySelector('#tBody');
+      o.clean = !b.querySelector('.slo-ks, #diff, #modRow, .mod, .mo-card, .front-orders, #dailyBtn') && !document.querySelector('.brief-foot') &&
+        !document.querySelector('#tFoot [data-act="term"], #tFoot #opsBtn');
+      o.confirm = !!b.querySelector('#playBtn[data-step="prep"]:not([disabled])') && document.querySelectorAll('#playBtn').length === 1;
       return o;
     });
     check(d.samples === 1 && !d.hzChip && !d.moWhy, 'the briefing shows the sample bank once, no hazard pill and no Major Order boilerplate');
     check(d.settings, 'the tutorial toggle and Restart campaign live on the Settings tab');
-    check(d.tray && d.launch, 'there is no deploy bar; a MISSION PREP drop-kit slot opens SQUAD LOADOUT on that slot without changing the loadout');
-    check(d.confirm, 'CONFIRM LOADOUT sits on both loadout tabs');
+    check(d.clean, 'MISSION PREP has no drop kit, difficulty slider, modifiers, orders or Terminals/Operations footer hints');
+    check(d.confirm, 'MISSION PREP has one CONFIRM MISSION button');
     await deploy(page);
     check(await page.evaluate(() => armourId() === 'bulwark' && G.player.nades === maxNades() - 1 && maxNades() >= 6), 'the mission starts in the bought armour with its extra grenades');
     await page.close();
@@ -293,8 +297,11 @@ try {
     let s = await st();
     check(s.id === 'loadout' && s.tab === 'prep', 'the briefing opens on MISSION PREP of the Stratagem Loadout terminal');
     await page.keyboard.press('KeyE');
+    check((await st()).tab === 'prep', 'E cannot skip to SQUAD LOADOUT before the mission is confirmed');
+    await page.keyboard.press('KeyF');
+    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 5000 });
     s = await st();
-    check(s.tab === 'squad' && s.active === 4 && await page.isVisible('#shipTerm .slo-slot[data-slot="4"].act'), 'E opens SQUAD LOADOUT with the first empty slot active');
+    check(s.tab === 'squad' && s.active === 4 && await page.isVisible('#shipTerm .slo-slot[data-slot="4"].act'), 'F (CONFIRM MISSION) opens SQUAD LOADOUT with the first empty slot active');
     await page.click('#shipTerm .slo-card[data-id="barrage"]');
     s = await st();
     check(s.save.join() === 'strafe,precision,sentry,mg,barrage' && s.stored === s.save.join() && uniq(s.save), 'clicking a card fills the active slot and saves the loadout');
@@ -310,12 +317,14 @@ try {
     const cmpOn = (await st()).cmp;
     await page.keyboard.press('Tab');
     check(cmpOn && !(await st()).cmp, 'Tab turns compare on and off');
-    await page.keyboard.press('KeyQ');
-    check((await st()).tab === 'prep' && await page.isVisible('#shipTerm #playBtn:not([disabled])'), 'Q goes back to MISSION PREP with CONFIRM LOADOUT ready');
+    await page.keyboard.press('Escape');
+    check((await st()).tab === 'prep' && await page.isVisible('#shipTerm #playBtn[data-step="prep"]'), 'Esc goes back one step to MISSION PREP');
+    await page.keyboard.press('KeyE');
+    check((await st()).tab === 'squad' && await page.isVisible('#shipTerm #playBtn[data-step="squad"]:not([disabled])'), 'once confirmed, E returns to SQUAD LOADOUT with the drop button ready');
     await page.click('#shipTerm #playBtn');
     let started = true;
     try { await page.waitForFunction(() => G.state === 'play', null, { timeout: 10000 }); } catch { started = false; }
-    check(started && await page.evaluate(() => SAVE.loadout.join() === 'strafe,precision,mg,barrage' && SAVE.loadout.every(id => G.active.some(c => c.id === id))), 'CONFIRM LOADOUT starts the drop with the picked stratagems');
+    check(started && await page.evaluate(() => SAVE.loadout.join() === 'strafe,precision,mg,barrage' && SAVE.loadout.every(id => G.active.some(c => c.id === id))), 'DROP INTO PLANET starts the drop with the picked stratagems');
     await page.close();
   }
 
@@ -637,6 +646,14 @@ try {
     check(await page.evaluate(() => { G.shake = 20; G.stop = 0.5; return true; }), 'shake and hitstop can be set');
     const exp = await page.evaluate(() => exportSave());
     const imp = await open(null);
+    check(await imp.isVisible('#diffPick[open]'), 'a fresh browser asks for the difficulty');
+    await imp.keyboard.press('Escape'); // keeps Normal
+    check(await imp.waitForFunction(() => !document.getElementById('diffPick') && SAVE.difficulty === 1 && SAVE.diffSet, null, { timeout: 3000 }).then(() => true, () => false), 'Esc on the difficulty question keeps Normal');
+    await imp.evaluate(() => setBriefTab('settings'));
+    await imp.click('#diffSeg [data-diff="3"]');
+    check(await imp.evaluate(() => SAVE.difficulty === 3 && JSON.parse(localStorage.getItem('hive_drop_v1')).difficulty === 3 && TERM.st.id === 'systems'), 'Settings changes and saves the difficulty');
+    await imp.evaluate(() => setBriefTab('mission'));
+    check(await imp.evaluate(() => document.getElementById('bfDiff').textContent === 'Extreme'), 'MISSION PREP shows the difficulty from Settings');
     await imp.evaluate(() => setBriefTab('settings'));
     await imp.setInputFiles('#svFile', { name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(exp) });
     await imp.waitForFunction(() => SAVE.wins === 2, null, { timeout: 5000 });
@@ -647,6 +664,7 @@ try {
     await imp.click('#svReset'); await imp.click('#svReset');
     await imp.waitForFunction(() => SAVE.wins === 0, null, { timeout: 5000 });
     check(await imp.evaluate(() => SAVE.level === 1 && SAVE.samples.c === 0 && G.state === 'menu'), 'reset progress needs two clicks and wipes the save');
+    check(await imp.waitForSelector('#diffPick[open]', { timeout: 3000 }).then(() => true, () => false), 'a reset asks for the difficulty again');
     await imp.close(); await page.close();
   }
 
@@ -654,16 +672,14 @@ try {
   {
     const page = await open({ level: 4, best: 4, difficulty: 1, tutDone: true, mods: ['frenzy', 'glass'] });
     await deploy(page);
-    const r = await page.evaluate(() => ({ speed: G.diff.speed, dmg: G.diff.dmg, pay: G.modPay, base: DIFFS[1].dmg, same: DIFFS[1].speed }));
-    check(r.speed === 1.25 && Math.abs(r.dmg - r.base * 1.6) < 1e-9 && Math.abs(r.pay - 0.45) < 1e-9 && r.same === undefined, 'modifiers change a copy of the difficulty and add pay (' + JSON.stringify(r) + ')');
-    await page.evaluate(() => { __g.god(); G.carried.c = 10; G.carried.r = 0; G.result = 'win'; endMission(); });
-    check(await page.evaluate(() => Math.abs(G.earn.mult - 1.45) < 1e-9), 'modifier pay raises the sample multiplier');
+    const r = await page.evaluate(() => ({ speed: G.diff.speed, dmg: G.diff.dmg, pay: G.modPay, mods: G.mods.length, base: DIFFS[1].dmg }));
+    check(r.speed === 1 && r.dmg === r.base && r.pay === 0 && r.mods === 0, 'modifiers left in an old save no longer apply (' + JSON.stringify(r) + ')');
     await page.close();
   }
   {
     const page = await open({ level: 4, best: 4, tutDone: true });
     const lib0 = await page.evaluate(() => SAVE.lib); // the war map migrates an old save's liberation on load
-    await page.click('#dailyBtn');
+    await page.evaluate(() => { G.daily = true; startMission(missionLevel()); showStart(true); }); // the Daily Op button left MISSION PREP
     const d = await page.evaluate(() => ({ lvl: G.level, daily: G.daily, mods: G.mods.length, again: dailyLevel(dayKey()) === G.level, hud: document.getElementById('mPrev').disabled }));
     check(d.daily && d.mods === 2 && d.again && d.hud, 'Daily Op loads the day’s planet with two modifiers (' + JSON.stringify(d) + ')');
     await deploy(page);

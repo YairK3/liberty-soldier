@@ -21,7 +21,7 @@ try {
   await page.locator('#diff').fill('3');
   assert.match(await page.locator('#frontForecast').textContent(),/Win .90%/);
   await page.locator('#diff').fill('1');
-  await page.click('#opsBtn');
+  await page.evaluate(() => openOperations());
   assert.equal(await page.isDisabled('#ops-elite'),true);
   await page.click('#ops-cape');
   assert.equal(await page.isDisabled('[data-trim=aurora]'),true);
@@ -94,7 +94,7 @@ try {
     startMission(11);showStart();
   });
   assert.deepEqual(await page.evaluate(()=>[wpnLevel('rifle'),attEquipped('rifle'),SAVE.level,G.elite]),[6,['scope'],11,false]);
-  await page.click('#opsBtn');await page.click('#ops-elite');
+  await page.evaluate(() => openOperations());await page.click('#ops-elite');
   await shot('elite');
   await page.click('#deployElite');
   const elite=await page.evaluate(()=>{
@@ -194,7 +194,7 @@ try {
   });
   assert.deepEqual(delivery,['pending',1,'duplicate',1,0,2,16,0,2,0,0,0,'invalid',true]);
   await page.evaluate(()=>{startMission(SAVE.level);showStart();});
-  await page.click('#opsBtn');await page.click('#ops-war');
+  await page.evaluate(() => openOperations());await page.click('#ops-war');
   const packet=await page.evaluate(()=>({format:'liberty-front-1',events:Array.from({length:5},(_,i)=>({
     id:String(i).repeat(32),week:CommunityWar.week(),level:i+1,result:'win',diff:1,faction:'bugs'
   }))}));
