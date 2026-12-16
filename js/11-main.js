@@ -221,7 +221,7 @@ showStart();
 { // painted art: load what this biome needs before showing the game (it keeps loading in the background after the cap)
   const lt = $('loadTxt'), lb = $('loadBar');
   if (lt) lt.textContent = 'Painting the world…';
-  paintLoadAll(paintBiomeOf(G.world), (d, n) => { if (lb) lb.style.width = (n ? d / n * 100 : 100) + '%'; if (lt) lt.textContent = 'Painting the world… ' + Math.round(n ? d / n * 100 : 100) + '%'; }, 120000)
+  paintLoadAll(paintBiomeOf(G.world), (d, n) => { if (lb) lb.style.width = (n ? d / n * 100 : 100) + '%'; }, 120000) // #loadPct follows the bar width (observer in index.html)
     .then(() => { paintingWorld = false; const l = $('loading'); if (l) l.remove(); GT.w = null; });
 }
 requestAnimationFrame(nextFrame);

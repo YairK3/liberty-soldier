@@ -1,0 +1,360 @@
+/* Stratagem Loadout terminal (js/10e-loadout.js): SQUAD LOADOUT and MISSION PREP bodies inside the ship terminal frame.
+   Tokens and shared components (keycaps, brackets, stage, title block, stats, traits, buttons) come from term.css. */
+.slo { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(320px, 1fr); gap: 26px; height: 100%; min-height: 0; }
+.slo-l, .slo-r { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+
+/* crisp L-shaped corner brackets on the active slot and the focused (selected) card or slot */
+.slo-slot.act::after, .slo-slot:focus-visible::after, .slo-card:focus::after {
+  content: ''; position: absolute; inset: -4px; pointer-events: none; z-index: 2; --bc: var(--accent-amber); --bl: 10px;
+  background:
+    linear-gradient(var(--bc), var(--bc)) 0 0 / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 0 0 / 2px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) 100% 0 / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 100% 0 / 2px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) 0 100% / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 0 100% / 2px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) 100% 100% / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 100% 100% / 2px var(--bl);
+  background-repeat: no-repeat; transition: inset var(--t-ease);
+}
+.slo-card:focus::after { inset: -3px; }
+.slo-card:focus:not(:focus-visible)::after { --bl: 8px; opacity: .85; } /* clicked: the card the info column describes */
+
+/* ---------- slots: header strip SLOT n, 48 px icon, name at the bottom ---------- */
+.slo-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; flex: none; margin-bottom: 14px; }
+.slo-slot {
+  position: relative; display: flex; flex-direction: column; align-items: stretch; height: clamp(112px, 16.5vh, 140px); padding: 0;
+  background: linear-gradient(180deg, rgba(40,47,60,.85), rgba(14,17,23,.92)); border: 1px solid var(--border-hairline); border-radius: 0; color: var(--text-primary); cursor: pointer;
+  transition: border-color var(--t-ease), background var(--t-ease), box-shadow var(--t-ease);
+}
+.slo-slot:hover { border-color: var(--border-bright); background: linear-gradient(180deg, rgba(52,60,76,.9), rgba(18,22,30,.94)); }
+#shipTerm .slo-slot:focus-visible { outline: none; border-color: var(--accent-amber); }
+.slo-slot:active { transform: translateY(1px); }
+.slo-sh { display: flex; justify-content: center; align-items: center; gap: 6px; height: 20px; flex: none; background: rgba(0,0,0,.42); border-bottom: 1px solid var(--border-hairline); }
+.slo-sh b { font: 700 12px/1 var(--font-head); letter-spacing: .14em; color: var(--text-muted); }
+.slo-slot.act .slo-sh b { color: var(--accent-amber); }
+.slo-sh em { display: none; font: normal 600 9.5px var(--font-mono); letter-spacing: .06em; color: #fca5a5; }
+.slo-slot.act.full:hover .slo-sh em { display: inline; }
+/* compare on: the active slot is the one every card is measured against */
+#shipTerm.t-compare .slo-slot.act.full .slo-sh::after { content: 'VS'; padding: 1px 4px; font: 700 9px/1 var(--font-mono); letter-spacing: .08em; color: #15120a; background: var(--accent-amber); }
+.slo-sic { flex: 1; display: grid; place-items: center; min-height: 0; }
+.slo-sic > * { width: 48px; height: 48px; }
+.slo-sic .ib { width: 48px; height: 48px; }
+.slo-sn { flex: none; display: flex; align-items: center; justify-content: center; min-height: 26px; max-height: 34px; overflow: hidden; padding: 4px 5px; font: 700 12px/1.05 var(--font-head); letter-spacing: .06em; text-align: center; background: rgba(0,0,0,.32); }
+.slo-slot.empty .slo-sn { color: var(--text-dim); }
+.slo-plus svg { width: 26px !important; height: 26px !important; fill: rgba(148,163,184,.35); }
+/* active: a 2 px amber frame drawn as border + inner outline, so the contents don't shift a pixel when the active slot moves */
+.slo-slot.act, #shipTerm .slo-slot.act:focus-visible { border-color: var(--accent-amber); outline: 1px solid var(--accent-amber); outline-offset: -2px; box-shadow: inset 0 0 18px var(--accent-amber-glow), 0 0 14px rgba(245,184,46,.12); }
+.slo-slot.act.empty, #shipTerm .slo-slot.act.empty:focus-visible { background: repeating-linear-gradient(-45deg, rgba(245,184,46,.2) 0 3px, rgba(245,184,46,.04) 3px 8px), rgba(36,30,12,.8); border-style: dashed; outline-color: rgba(245,184,46,.3); }
+.slo-slot.act.empty .slo-sn { background: var(--accent-amber); color: #15120a; font-size: 11px; letter-spacing: .04em; }
+.slo-slot.act.empty .slo-plus svg { fill: var(--accent-amber); }
+.slo-slot.t-flash .slo-sic > * { animation: slo-pop 300ms ease-out; }
+@keyframes slo-pop { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+/* ---------- family bar: [Z] SUPPORT WEAPONS ••••••• [C] ---------- */
+.slo-cat { display: flex; align-items: center; gap: 12px; flex: none; height: 34px; padding: 0 2px; margin-bottom: 6px; border-top: 1px solid var(--border-hairline); border-bottom: 1px solid var(--border-hairline); background: rgba(0,0,0,.18); }
+.slo-cat .kc { cursor: pointer; transition: border-color var(--t-ease), color var(--t-ease); }
+.slo-cat .kc:hover { border-color: var(--accent-amber); color: var(--accent-amber); }
+.slo-cat > b { min-width: 200px; font: 700 15px/1 var(--font-head); letter-spacing: .12em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slo-cat > b small { margin-left: 10px; font: 600 10px/1 var(--font-mono); letter-spacing: .08em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.slo-dots { display: flex; gap: 5px; flex: 1; justify-content: flex-end; padding-right: 4px; }
+.slo-dots i { width: 14px; height: 3px; background: rgba(148,163,184,.25); cursor: pointer; transition: background var(--t-ease), width var(--t-ease); }
+.slo-dots i:hover { background: rgba(226,232,240,.55); }
+.slo-dots i.on { background: var(--accent-amber); width: 22px; }
+
+/* ---------- the stratagem matrix: stacked family sections, 3 cards per row ---------- */
+.slo-scroll { padding: 4px 10px 18px 4px; outline: none; /* the last row fades out at the bottom edge while there is more below */
+  -webkit-mask-image: linear-gradient(0deg, transparent 0, #000 18px); mask-image: linear-gradient(0deg, transparent 0, #000 18px);
+  scroll-padding: 6px 0 22px; } /* a card the arrows scroll into view stops above the fade */
+.slo-sec { margin-bottom: 12px; }
+.slo-sec:first-child .slo-h { margin-top: 2px; }
+.slo-h { display: flex; align-items: center; gap: 10px; margin: 8px 0 8px; font: 700 13px/1 var(--font-head); letter-spacing: .12em; color: var(--text-primary); }
+.slo-h::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--border-hairline), transparent); order: 1; }
+.slo-h em { order: 2; font: normal 600 10.5px var(--font-mono); color: var(--text-dim); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.slo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.slo-card {
+  position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 9px; align-items: center;
+  height: 50px; padding: 0 8px 0 5px; background: var(--bg-card); border: 1px solid var(--border-hairline); border-top-color: rgba(226,232,240,.2); border-radius: 0;
+  color: var(--text-primary); text-align: left; cursor: pointer; transition: background var(--t-ease), border-color var(--t-ease), box-shadow var(--t-ease);
+}
+.slo-card:hover { background: var(--bg-card-hover); border-color: var(--border-bright); }
+.slo-card:active { transform: translateY(1px); }
+#shipTerm .slo-card:focus-visible { outline: none; border: 2px solid var(--accent-amber); padding: 0 7px 0 4px; box-shadow: inset 0 0 14px var(--accent-amber-glow); }
+.slo-card:focus:not(:focus-visible) { border-color: rgba(245,184,46,.7); }
+.slo-cic { grid-row: 1 / 3; width: 38px; height: 38px; display: grid; place-items: center; }
+.slo-cic > * { width: 32px; height: 32px; }
+.slo-cic .ib { width: 32px; height: 32px; }
+.slo-cn { align-self: end; font: 700 13px/1.1 var(--font-head); letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 14px; }
+.slo-code { align-self: start; display: flex; height: 13px; margin-top: 3px; }
+.slo-code .t-code svg { width: 9px; height: 9px; fill: #e2e8f0; }
+.slo-card.eq { background: linear-gradient(90deg, rgba(245,184,46,.16), var(--bg-card) 60%); border-color: rgba(245,184,46,.5); }
+.slo-card.eq:hover { background: linear-gradient(90deg, rgba(245,184,46,.24), var(--bg-card-hover) 65%); border-color: var(--accent-amber); }
+.slo-badge { position: absolute; top: -1px; right: -1px; min-width: 17px; height: 16px; display: grid; place-items: center; padding-left: 3px; font: normal 700 10.5px/1 var(--font-mono); color: #15120a; background: var(--accent-amber); clip-path: polygon(0 0, 100% 0, 100% 100%, 22% 100%); }
+.slo-card.locked .slo-cic { filter: grayscale(1) brightness(.45); transition: filter var(--t-ease); }
+.slo-card.locked:hover .slo-cic, .slo-card.locked:focus .slo-cic { filter: grayscale(1) brightness(.7); }
+.slo-card.locked .slo-cn { color: var(--text-muted); }
+.slo-card.locked:hover .slo-cn, .slo-card.locked:focus .slo-cn { color: var(--text-primary); }
+.slo-cost { align-self: start; justify-self: start; display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; padding: 0 5px; height: 15px; font: normal 700 10.5px/1 var(--font-mono); color: var(--text-muted); background: rgba(0,0,0,.55); border: 1px solid var(--border-hairline); }
+.slo-cost svg { width: 9px; height: 9px; fill: currentColor; margin-right: 1px; }
+.slo-cost .t-g { width: 8px; height: 8px; margin-right: 2px; }
+.slo-card.locked.can .slo-cost { color: var(--accent-amber); border-color: rgba(245,184,46,.45); }
+
+/* ---------- right column: preview, info, confirm ---------- */
+.slo-r { gap: 12px; }
+.slo-r .t-stage.slo-prev { flex: none; height: clamp(200px, calc(100vh - 680px), 320px); } /* 200 px, taller on tall screens */
+.slo-prev > #loPrev { object-fit: cover; } /* the 560×200 scene keeps its shape when the stage is taller or narrower */
+.slo-info { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 3px 3px 0; margin: -3px -3px 0; /* room for the button brackets */ overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(245,184,46,.45) transparent; }
+.slo-info > * { flex: none; }
+/* the action (assign / equipped / unlock) sits on the bottom of the column, just above CONFIRM, and stays in view
+   when a short window makes the column scroll */
+.slo-info > .slo-avail, .slo-info > .t-owned, .slo-info > .slo-buy { margin-top: auto; position: sticky; bottom: 0; z-index: 3; box-shadow: 0 -10px 12px -8px rgba(9,11,15,.95); }
+.slo-info .t-tb small i { font-style: normal; color: var(--text-muted); margin-left: 6px; }
+.slo-info .t-tb p { min-height: 2.7em; }
+.slo-box { padding: 9px 12px 10px; }
+.slo-box .t-div { margin-bottom: 6px; }
+.slo-box .t-kvs.cols .t-kv b { font-size: 14px; white-space: nowrap; }
+.slo-d { font: normal 700 11px var(--font-mono); margin-left: 5px; }
+.slo-d.up { color: var(--accent-owned-hi); } .slo-d.dn { color: #f87171; }
+.slo-box .t-traits { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; }
+/* CALL-IN CODE: the arrows as D-pad keycaps */
+.slo-pad { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.slo-hold { display: inline-flex; align-items: center; gap: 8px; font: 600 12px/1 var(--font-head); letter-spacing: .14em; color: var(--text-muted); }
+.slo-keys { display: flex; gap: 6px; }
+.slo-k { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid rgba(255,255,255,.3); border-radius: 2px; background: linear-gradient(180deg, #1d232c, #0d1015); box-shadow: inset 0 -2px 0 rgba(0,0,0,.45), 0 1px 0 rgba(0,0,0,.6); }
+.slo-k .t-code svg { width: 13px; height: 13px; fill: #f1f5f9; }
+.slo-k .t-code { gap: 0; }
+.slo-avail { display: flex; align-items: center; justify-content: center; gap: 10px; height: 40px; flex: none; border: 1px solid var(--border-bright); background: linear-gradient(rgba(255,255,255,.03), rgba(255,255,255,.03)), #0c0f14; font: 700 15px/1 var(--font-head); letter-spacing: .14em; color: var(--text-primary); white-space: nowrap; }
+.slo-info .t-owned { flex: none; background: linear-gradient(rgba(22,163,74,.1), rgba(22,163,74,.1)), #0c0f14; white-space: nowrap; }
+.slo-buy { display: flex; align-items: center; gap: 12px; flex: none; padding-top: 4px; background: #0c0f14; }
+.slo-buy .t-costs { flex: none; }
+.slo-buy .t-cost { height: 40px; }
+.slo-buy .t-btn { flex: 1; }
+.slo-buy .t-btn[data-poor] { opacity: .6; }
+
+/* CONFIRM LOADOUT: glowing amber frame with hatching; hover fills it amber with dark text */
+.slo-confirm.t-btn { display: flex; flex: none; flex-direction: column; height: 58px; gap: 5px; border-width: 2px; margin-top: 2px;
+  background: repeating-linear-gradient(-45deg, rgba(245,184,46,.09) 0 3px, transparent 3px 9px), rgba(9,11,15,.7); animation: slo-glow 2.6s ease-in-out infinite; }
+@keyframes slo-glow { 0%, 100% { box-shadow: 0 0 14px rgba(245,184,46,.16), inset 0 0 12px rgba(245,184,46,.14); } 50% { box-shadow: 0 0 26px rgba(245,184,46,.34), inset 0 0 18px rgba(245,184,46,.24); } }
+.slo-confirm.t-btn:hover:not(:disabled), .slo-confirm.go { animation: none; }
+.slo-confirm.t-btn:active:not(:disabled) { transform: translateY(1px); }
+#shipTerm .slo-confirm.t-btn:focus-visible { outline: none; animation: none; box-shadow: inset 0 0 0 1px #fff3cf, 0 0 26px rgba(245,184,46,.42); }
+.slo-confirm.t-btn:disabled { opacity: 1; animation: none; box-shadow: none; border-color: rgba(148,163,184,.3); color: var(--text-dim);
+  background: repeating-linear-gradient(-45deg, rgba(148,163,184,.07) 0 3px, transparent 3px 9px), rgba(9,11,15,.7); }
+.slo-confirm.t-btn:disabled::after { --bc: rgba(148,163,184,.4); }
+.slo-confirm.t-btn:disabled small { color: var(--text-dim); }
+.slo-confirm.t-btn b { position: relative; font-size: 21px; letter-spacing: .2em; margin-right: -.2em; }
+.slo-confirm.t-btn small { position: relative; font: 600 10px/1 var(--font-mono); letter-spacing: .12em; color: var(--text-muted); transition: color var(--t-ease); }
+.slo-confirm.t-btn:hover:not(:disabled) small { color: #1a1305; }
+.slo-confirm.t-btn:hover:not(:disabled) b { color: #0b0e13; }
+.slo-confirm.t-btn .fill { background: #fff3cf; mix-blend-mode: screen; opacity: 1; }
+.slo-confirm.go .fill { width: 100%; transition: width 360ms ease-in; }
+.slo-confirm.go b, .slo-confirm.go small { color: #0b0e13 !important; }
+.slo-confirm.go { background: var(--accent-amber); }
+
+/* ---------- MISSION PREP: planet | briefing | drop kit ---------- */
+.slo-prep { display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(280px, 330px); gap: 24px; height: 100%; min-height: 0; }
+.slo-prep.brief { padding: 0; } /* .brief (style.css) brings the briefing pieces' looks; not its panel padding */
+.slo-pl.war-l { position: static; min-height: 0; overflow-x: hidden; overflow-y: auto; gap: 6px; padding: 0 2px 6px; scrollbar-width: thin; scrollbar-color: rgba(245,184,46,.45) transparent; text-align: center; }
+.slo-ms { padding: 0 10px 10px 2px; }
+.slo-ms > .t-div { margin-bottom: 12px; }
+.slo-ms > .t-div + * { margin-top: 0; }
+.slo-dk { display: flex; flex-direction: column; gap: 12px; min-height: 0; margin: -4px; padding: 4px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(245,184,46,.45) transparent; } /* 4 px of room for the confirm button's corner brackets */
+.slo-dk > * { flex: none; }
+.slo-kit { display: flex; flex-direction: column; gap: 8px; }
+.slo-kit .t-div { margin-bottom: 2px; }
+.slo-kit .t-div em .full { color: var(--accent-owned-hi); }
+/* stratagem slots: icon | name | arrow code rows; short windows switch to five icons side by side */
+.slo-kit-s { display: flex; flex-direction: column; gap: 4px; }
+.slo-ks { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 40px; padding: 0 10px 0 3px; background: var(--bg-card); border: 1px solid var(--border-hairline); color: var(--text-primary); text-align: left; cursor: pointer; transition: border-color var(--t-ease), background var(--t-ease), box-shadow var(--t-ease); }
+.slo-ks:hover, .slo-ks:focus-visible { border-color: var(--accent-amber); background: var(--bg-card-hover); outline: none; box-shadow: inset 0 0 12px var(--accent-amber-glow); }
+.slo-ks-i { display: grid; place-items: center; width: 34px; height: 34px; }
+.slo-ks-i > *, .slo-ks-i .ib { width: 32px; height: 32px; }
+.slo-ks-n { font: 700 13px/1.1 var(--font-head); letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slo-ks.empty { border-style: dashed; background: rgba(9,11,15,.35); }
+.slo-ks.empty .slo-ks-n { color: var(--text-dim); }
+.slo-ks-c { display: flex; }
+.slo-ks-c .t-code { gap: 2px; }
+.slo-ks-c .t-code svg { width: 9px; height: 9px; fill: var(--text-muted); transition: fill var(--t-ease); }
+.slo-ks:hover .slo-ks-c .t-code svg, .slo-ks:focus-visible .slo-ks-c .t-code svg { fill: #fff; }
+.slo-ks-e { display: grid !important; place-items: center; width: 28px !important; height: 28px !important; font: normal 700 13px/1 var(--font-mono); color: var(--text-dim); border: 1px dashed rgba(148,163,184,.3); }
+@media (max-height: 860px) {
+  .slo-kit-s { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .slo-ks { grid-template-columns: minmax(0, 1fr); justify-items: center; height: 48px; padding: 0; }
+  .slo-ks-n, .slo-ks-c { display: none; }
+}
+.slo-kit-r { display: flex; flex-direction: column; }
+/* kit rows: label | value | chevron; a row opens the screen where that item is changed */
+.slo-kv { position: relative; display: block; width: 100%; padding: 0 16px 0 0; border: 0; border-bottom: 1px solid rgba(148,163,184,.08); background: none; color: inherit; text-align: left; cursor: pointer; transition: background var(--t-ease); }
+.slo-kv::after { content: ''; position: absolute; right: 4px; top: 50%; width: 5px; height: 5px; border-top: 1.5px solid currentColor; border-right: 1.5px solid currentColor; transform: translateY(-50%) rotate(45deg); color: var(--text-dim); transition: color var(--t-ease), right var(--t-ease); }
+.slo-kv:hover, .slo-kv:focus-visible { background: linear-gradient(90deg, transparent, rgba(245,184,46,.07)); outline: none; }
+.slo-kv:hover::after, .slo-kv:focus-visible::after { color: var(--accent-amber); right: 2px; }
+.slo-kv:hover .t-kv, .slo-kv:focus-visible .t-kv { color: var(--accent-amber); }
+.slo-kv .t-kv b { font-family: var(--font-head); font-size: 14px; letter-spacing: .06em; max-width: 64%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slo-kv .bf-arm { margin: 0; gap: 7px; font: inherit; letter-spacing: inherit; color: inherit; }
+.slo-kv .bf-arm i { flex: none; box-shadow: 0 0 6px rgba(0,0,0,.6); }
+/* DEPLOYMENT: what the picked difficulty and modifiers mean for this drop */
+.slo-dep { gap: 0; }
+.slo-dep .t-div { margin-bottom: 6px; }
+.slo-dep .t-kv { padding: 5px 0; border-bottom: 1px solid rgba(148,163,184,.08); }
+.slo-dep .t-kv:last-child { border-bottom: 0; }
+.slo-dep .t-kv b { font-family: var(--font-head); font-size: 14px; letter-spacing: .08em; }
+.slo-dep .t-kv b .up { color: var(--accent-owned-hi); }
+.slo-kit .bf-diff { display: inline-block; padding: 2px 8px 1px; font: 700 13px/1.2 var(--font-head); letter-spacing: .14em; text-transform: uppercase; }
+.slo-dk .slo-confirm { margin-top: auto; }
+
+/* briefing pieces shown inside MISSION PREP, re-dressed in the terminal style (style.css styles them under .brief) */
+/* planet column: name, biome, the ◀ MISSION n ▶ picker as a keycap bar, Daily Op as a slate button, liberation bars */
+.slo-prep .pl-name { margin: 0; font: 700 28px/1.05 var(--font-head); letter-spacing: .14em; color: #fff; text-shadow: 0 2px 0 #000; }
+.slo-prep .pl-biome { font: 600 12px/1.3 var(--font-head); letter-spacing: .14em; color: var(--text-muted); }
+.slo-prep .msel-row { gap: 0; height: 34px; margin: 8px 0 0; padding: 0; background: rgba(9,11,15,.55); border: 1px solid var(--border-hairline); font: 700 16px/1 var(--font-head); letter-spacing: .18em; color: var(--accent-amber); }
+.slo-prep .msel-row > span { min-width: 128px; padding-left: .18em; text-align: center; }
+.slo-prep .msel { display: grid; place-items: center; width: 34px; height: 100%; margin: 0; padding: 0; border: 0; background: rgba(255,255,255,.04); color: var(--accent-amber); font: 400 11px/1 var(--font-head); cursor: pointer; transition: background var(--t-ease), color var(--t-ease); }
+.slo-prep .msel:first-child { border-right: 1px solid var(--border-hairline); } .slo-prep .msel:last-child { border-left: 1px solid var(--border-hairline); }
+.slo-prep .msel:hover:not(:disabled), .slo-prep .msel:focus-visible { background: var(--accent-amber); color: #0b0e13; outline: none; }
+.slo-prep .msel:disabled { color: var(--text-dim); opacity: .55; cursor: default; }
+.slo-prep .daily { height: 32px; margin-top: 4px; padding: 0 12px; border: 1px solid rgba(148,163,184,.45); background: repeating-linear-gradient(-45deg, rgba(148,163,184,.06) 0 2px, transparent 2px 7px), rgba(9,11,15,.55); color: var(--text-primary); font: 700 13px/1 var(--font-head); letter-spacing: .16em; text-transform: uppercase; cursor: pointer; transition: border-color var(--t-ease), background-color var(--t-ease), color var(--t-ease); }
+.slo-prep .daily:hover, .slo-prep .daily:focus-visible { border-color: #fff; background-color: var(--bg-card-hover); outline: none; }
+.slo-prep .daily.on { border-color: var(--accent-amber); color: var(--accent-amber); background: rgba(245,184,46,.1); box-shadow: inset 0 0 14px var(--accent-amber-glow); }
+.slo-prep .dbest { margin-top: 0; font: 500 12px/1.2 var(--font-head); letter-spacing: .06em; color: var(--text-muted); }
+.slo-prep .dbest:empty { display: none; }
+.slo-prep .mmed { border-radius: 0; font-family: var(--font-head); letter-spacing: .12em; }
+.slo-prep .war-l .lib { margin: 4px 0 0; font: 600 11px/1 var(--font-head); letter-spacing: .14em; color: var(--text-muted); }
+.slo-prep .war-l .lib + .lib { margin-top: 6px; }
+.slo-prep .war-l .lib b { min-width: 40px; text-align: right; font: 700 12px/1 var(--font-mono); color: var(--text-primary); }
+.slo-prep .lib-bar { height: 4px; border: 0; background: rgba(148,163,184,.16); }
+.slo-prep .wm-due { font: 700 11px/1.2 var(--font-head); letter-spacing: .14em; }
+/* mission column: headings like the frame's dividers, flat panels, square chips */
+.slo-prep .br-h { gap: 8px; font: 600 11px/1 var(--font-head) !important; letter-spacing: .14em !important; text-transform: uppercase; color: var(--text-muted) !important; margin: 16px 0 8px !important; }
+.slo-prep .br-h::before { content: ''; flex: none; width: 1px; height: 9px; margin-right: 4px; background: var(--border-bright); box-shadow: 4px 0 0 var(--border-hairline); }
+.slo-prep .br-h::after { background: linear-gradient(90deg, var(--border-hairline), rgba(148,163,184,.06)); }
+.slo-prep .br-obj { background: var(--bg-card) !important; box-shadow: inset 0 0 0 1px var(--border-hairline) !important; transition: background var(--t-ease); }
+.slo-prep .br-obj:hover { background: var(--bg-card-hover) !important; }
+.slo-prep .br-obj b { font-family: var(--font-head); }
+.slo-prep .br-obj em { top: 5px; right: 7px; font-family: var(--font-head); font-weight: 600; font-size: 9px; line-height: 1; }
+/* the OPTIONAL / SITE tag gets its own strip above the title so long names never run under it */
+.slo-prep .br-obj:has(> em) { padding-top: 18px; }
+.slo-prep .br-chips { margin: 14px 0 0; gap: 6px; }
+.slo-prep .br-chips .chip { height: 28px; padding: 0 10px; background: rgba(9,11,15,.55); border-color: var(--border-hairline); border-radius: 0; font: 700 13px/1 var(--font-head); letter-spacing: .12em; }
+.slo-prep .br-chips .chip.fac, .slo-prep .br-chips .chip.hz { border-color: color-mix(in srgb, var(--hz) 55%, transparent); }
+.slo-prep .setup { margin: 16px 0 0; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px; }
+.slo-prep .set { padding: 11px 12px 12px; background: rgba(9,11,15,.35); border: 1px solid var(--border-hairline); border-radius: 0; box-shadow: none; }
+.slo-prep .set-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; font: 600 11px/1 var(--font-head); letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
+.slo-prep .set-h b { margin-left: auto; font: 700 13px/1 var(--font-head); letter-spacing: .14em; text-transform: uppercase; color: var(--accent-amber); }
+.slo-prep #diff { display: block; width: 100%; margin: 6px 0 8px; accent-color: var(--accent-amber); cursor: pointer; }
+.slo-prep .slo-fixed #diff { opacity: .5; cursor: not-allowed; }
+.slo-prep .slo-fixed .ticks { opacity: .6; }
+.slo-prep .set .ticks { font: 600 10px/1 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim); }
+.slo-prep .modrow { gap: 5px; }
+.slo-prep .mod { height: 28px; padding: 0 10px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: 600 13px/1 var(--font-head); letter-spacing: .06em; text-transform: uppercase; transition: border-color var(--t-ease), background var(--t-ease), color var(--t-ease); }
+.slo-prep .mod:hover:not(:disabled), .slo-prep .mod:focus-visible { border-color: var(--border-bright); background: var(--bg-card-hover); outline: none; }
+.slo-prep .mod.on { border-color: var(--accent-amber); background: var(--accent-amber); color: #0b0e13; }
+.slo-prep .mod.on:hover:not(:disabled) { background: #ffc94d; }
+.slo-prep .mo-card { margin: 16px 0 4px; padding: 10px 14px; background: linear-gradient(90deg, rgba(245,184,46,.1), rgba(245,184,46,.02)); border: 1px solid rgba(245,184,46,.25); border-left: 3px solid var(--accent-amber); }
+.slo-prep .mo-h { font: 600 11px/1 var(--font-head); letter-spacing: .16em; color: var(--accent-amber); }
+.slo-prep .mo-t { margin: 5px 0 8px; font: 700 18px/1.1 var(--font-head); letter-spacing: .06em; }
+.slo-prep .mo-card small { font: 500 11px/1.3 var(--font-mono); color: var(--text-muted); }
+.slo-prep .op-card, .slo-prep .front-orders { font-family: var(--font-head); }
+.slo-prep .op-h b { font-family: var(--font-head); }
+.slo-prep .op-btn { height: 28px; padding: 0 12px; font: 700 12px/1 var(--font-head); letter-spacing: .14em; text-transform: uppercase; }
+.slo-prep .op-btn:focus-visible { outline: 1px solid var(--accent-amber); outline-offset: 1px; }
+.slo-prep .wm-alert { font-family: var(--font-head); }
+.slo-prep .wm-alert:focus-visible { outline: 1px solid #fff; outline-offset: 1px; }
+
+/* the old Loadout tray (Weaponry placeholder) opens this terminal */
+.lo-open { margin-left: auto; margin-right: 12px; height: 24px; padding: 0 12px; background: rgba(245,184,46,.1); border: 1px solid var(--accent-amber, #f5b82e); color: var(--accent-amber, #f5b82e); font: 700 13px var(--font-head, 'Barlow Condensed', sans-serif); letter-spacing: .14em; cursor: pointer; transition: background 120ms ease-out, color 120ms ease-out; }
+.lo-open:hover { background: var(--accent-amber, #f5b82e); color: #15120a; }
+.lo-tray .lo-slot { cursor: pointer; }
+.lo-tray .lo-slot.empty:hover, .lo-tray .lo-slot:not(.empty):hover { border-color: var(--accent-amber, #f5b82e) !important; color: var(--accent-amber, #f5b82e); }
+
+/* short windows (the projects-page iframe, small laptops) */
+@media (max-height: 820px) { .slo-call { display: none; } }
+@media (max-height: 760px) {
+  .slo-slot { height: 104px; } .slo-sic > *, .slo-sic .ib { width: 42px; height: 42px; }
+  .slo-r .t-stage.slo-prev { height: 150px; }
+  .slo-info .t-tb h2 { font-size: 19px; } .slo-info .t-tb p { font-size: 13px; }
+  .slo-confirm.t-btn { height: 48px; }
+}
+@media (max-height: 680px) { /* 1100×620 and the projects-page iframe: everything in the info column still fits */
+  .slo-slots { margin-bottom: 10px; } .slo-slot { height: 92px; } .slo-sic > *, .slo-sic .ib { width: 38px; height: 38px; }
+  .slo-cat { height: 30px; margin-bottom: 4px; }
+  .slo-r { gap: 10px; } .slo-r .t-stage.slo-prev { height: 132px; }
+  .slo-info { gap: 7px; } .slo-info .t-tb h2 { font-size: 18px; margin: 2px 0 3px; } .slo-info .t-tb p { -webkit-line-clamp: 1; min-height: 0; }
+  .slo-box { padding: 6px 10px 7px; } .slo-box .t-div { margin-bottom: 2px; } .slo-box .t-kvs.cols .t-kv { padding: 3px 4px; gap: 3px; }
+  .slo-box .t-traits { gap: 3px 12px; } .slo-box .t-traits li { font-size: 12px; }
+  .slo-avail, .slo-info .t-owned, .slo-buy .t-btn, .slo-buy .t-cost { height: 34px; }
+  .slo-confirm.t-btn { height: 44px; gap: 3px; } .slo-confirm.t-btn b { font-size: 18px; }
+}
+@media (max-height: 580px) { .slo-slot { height: 82px; } .slo-sic > *, .slo-sic .ib { width: 32px; height: 32px; } .slo-r .t-stage.slo-prev { height: 96px; } }
+@media (max-width: 1200px) {
+  .slo { grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr); gap: 16px; }
+  .slo-prep { grid-template-columns: 220px minmax(0, 1fr) 260px; gap: 16px; }
+  .slo-prep .pl-name { font-size: 24px; }
+}
+@media (min-width: 1680px) { .slo-prep { grid-template-columns: 290px minmax(0, 1fr) 360px; gap: 32px; } }
+/* the matrix keeps 3 cards per row while the left column is wide enough for the names, then 2, then 1 */
+.slo-l { container-type: inline-size; }
+@container (max-width: 600px) { .slo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .slo-slots { gap: 8px; } .slo-sn { font-size: 11px; letter-spacing: .04em; } }
+@container (max-width: 380px) { .slo-grid { grid-template-columns: minmax(0, 1fr); } .slo-cat > b { min-width: 0; flex: 1; } .slo-dots { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .slo-slot.t-flash .slo-sic > *, .slo-confirm.go .fill, .slo-confirm.t-btn { animation: none !important; transition: none !important; }
+  .slo-slot:active, .slo-card:active, .slo-confirm.t-btn:active { transform: none !important; }
+  .slo-scroll { scroll-behavior: auto; }
+}
+
+/* ---------- booster slot and boosters family ---------- */
+/* the BOOSTER slot: a sixth, narrower column set apart from the five stratagem slots by a dashed rule */
+.slo-slots.slo-b6 { grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, .84fr); }
+.slo-bslot {
+  position: relative; display: flex; flex-direction: column; align-items: stretch; min-width: 0; margin-left: 12px; padding: 0;
+  background: linear-gradient(180deg, rgba(46,40,64,.85), rgba(14,15,23,.92)); border: 1px solid rgba(180,140,255,.3); border-radius: 0; color: var(--text-primary); cursor: pointer;
+  transition: border-color var(--t-ease), background var(--t-ease), box-shadow var(--t-ease);
+}
+.slo-bslot::before { content: ''; position: absolute; left: -13px; top: 6px; bottom: 6px; width: 1px; pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(148,163,184,.4) 0 4px, transparent 4px 8px); }
+.slo-bslot:hover { border-color: rgba(200,175,255,.65); background: linear-gradient(180deg, rgba(58,50,80,.9), rgba(18,18,28,.94)); }
+.slo-bslot:active { transform: translateY(1px); }
+#shipTerm .slo-bslot:focus-visible { outline: none; border-color: var(--accent-amber); }
+.slo-bslot:focus-visible::after {
+  content: ''; position: absolute; inset: -4px; pointer-events: none; z-index: 2; --bc: var(--accent-amber); --bl: 10px;
+  background:
+    linear-gradient(var(--bc), var(--bc)) 0 0 / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 0 0 / 2px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) 100% 0 / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 100% 0 / 2px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) 0 100% / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 0 100% / 2px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) 100% 100% / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 100% 100% / 2px var(--bl);
+  background-repeat: no-repeat;
+}
+.slo-bslot .slo-sh { background: rgba(60,38,104,.5); border-bottom-color: rgba(180,140,255,.25); }
+.slo-bslot .slo-sh b { color: #cbb6ff; }
+.slo-bslot .slo-sn { font-size: 11.5px; }
+.slo-bslot.t-flash .slo-sic > * { animation: slo-pop 300ms ease-out; }
+.slo-bib { --cb: rgba(52,30,92,.85); }
+
+/* the BOOSTERS family at the end of the matrix: stratagem cards with a short effect tag where the code goes */
+.slo-bsec { margin-top: 16px; }
+.slo-bsec .slo-h > span { color: #ddd0ff; }
+.slo-bnote { font: 600 9.5px/1 var(--font-mono); letter-spacing: .1em; color: var(--text-dim); }
+.slo-btag { align-self: start; min-width: 0; margin-top: 3px; font: 600 9.5px/1.2 var(--font-mono); letter-spacing: .06em; color: #bfaef0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 4px; }
+.slo-bcard.eq .slo-btag { color: #e4dbff; }
+.slo-bchk svg { width: 10px; height: 10px; fill: none; stroke: #15120a; stroke-width: 2.6; }
+
+/* info column: EFFECT panel, the compared booster, and the stage showing the booster tile instead of the drop feed */
+.slo-bvs { margin: 7px 0 0; padding-top: 6px; border-top: 1px solid rgba(148,163,184,.1); font: 500 12.5px/1.35 var(--font-head); color: var(--text-muted); }
+.slo-bvs b { margin-right: 4px; font-weight: 700; letter-spacing: .08em; color: var(--text-primary); }
+.slo-prev .slo-bprev { position: absolute; inset: 0; z-index: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, rgba(150,110,240,.2), transparent 60%); }
+.slo-prev.boost .slo-bprev { display: flex; }
+.slo-prev.boost > canvas { visibility: hidden; }
+.slo-bp-ic { position: relative; display: grid; place-items: center; }
+.slo-bp-ic > * { width: 88px; height: 88px; }
+.slo-bp-ic .ib { width: 88px; height: 88px; border-width: 4px; box-shadow: 0 0 26px rgba(180,140,255,.35), inset 0 0 0 1px rgba(0,0,0,.55); }
+.slo-bp-ic .ib svg { width: 62px; height: 62px; }
+.slo-bp-ic .ib svg path { stroke-width: 2.4px; }
+.slo-bp-ring { position: absolute; left: 50%; top: calc(50% - 14px); width: 136px; height: 136px; margin: -68px 0 0 -68px; border-radius: 50%; border: 1px dashed rgba(200,175,255,.4); animation: slo-bspin 18s linear infinite; }
+.slo-bp-tag { position: relative; font: 600 10px/1 var(--font-mono); letter-spacing: .16em; color: #cbb6ff; }
+/* a locked booster: the tile goes grey with a padlock */
+.slo-prev.blk .slo-bp-ic > :not(.slo-bp-lock) { filter: grayscale(1) brightness(.5); box-shadow: none; }
+.slo-prev.blk .slo-bp-ring { border-color: rgba(148,163,184,.3); }
+.slo-prev.blk .slo-bp-tag { color: var(--text-muted); }
+.slo-bp-ic > .slo-bp-lock { position: absolute; right: -9px; bottom: -9px; width: 26px; height: 26px; display: grid; place-items: center; background: rgba(9,11,15,.92); border: 1px solid rgba(239,68,68,.6); }
+.slo-bp-lock svg { width: 14px; height: 14px; fill: #fca5a5; }
+@keyframes slo-bspin { to { transform: rotate(360deg); } }
+@media (max-height: 760px) { .slo-bp-ic > *, .slo-bp-ic .ib { width: 64px; height: 64px; } .slo-bp-ic .ib svg { width: 46px; height: 46px; } .slo-bp-ring { width: 100px; height: 100px; margin: -50px 0 0 -50px; } .slo-prev .slo-bprev { gap: 8px; } }
+@media (max-height: 680px) { .slo-bp-tag { display: none; } .slo-bp-ring { top: 50%; } }
+@container (max-width: 600px) { .slo-bslot { margin-left: 8px; } .slo-bslot::before { left: -9px; } .slo-bslot .slo-sn { font-size: 10.5px; letter-spacing: .03em; } }
+@media (prefers-reduced-motion: reduce) { .slo-bp-ring, .slo-bslot.t-flash .slo-sic > * { animation: none !important; } .slo-bslot:active { transform: none !important; } }

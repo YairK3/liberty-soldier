@@ -1,0 +1,196 @@
+/* ==================================================================================================
+   Ship Management terminal (menu overhaul, section 3). Markup: js/10e-ship.js. Everything shared
+   (rows, ribbons, cost pills, buttons, title block, stage, traits, keycaps) comes from term.css;
+   this file only lays out the body and styles what is particular to the ship screen.
+   ================================================================================================== */
+.t-view.sm { max-width: 1720px; margin: 0 auto; }
+.sm-cols { gap: clamp(18px, 2.2vw, 38px); }
+
+/* ---------- left: [Z] department [C] and the rows ---------- */
+.sm-l { position: relative; gap: 8px; padding-left: 16px; }
+.sm-l::before { content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; width: 6px; border: 1px solid rgba(148,163,184,.16); background: var(--t-hatch-dim); opacity: .8; pointer-events: none; }
+.sm-l .t-catbar { position: relative; height: 46px; margin: 0 8px 0 4px; border-bottom: 1px solid var(--border-bright); }
+.sm-l .t-catbar::after { content: ''; position: absolute; left: 0; bottom: -1px; width: 28px; height: 1px; background: var(--accent-amber); box-shadow: 0 0 6px var(--accent-amber); }
+.sm-l .t-catbar > b { font-size: 17px; }
+.sm-list { padding-top: 8px; scroll-padding-top: 8px; }
+.sm-grp + .sm-row { scroll-margin-top: 30px; }
+
+.sm-row { padding-right: 0; }
+.sm-row .t-ico .ib { width: 28px; height: 28px; border: 0; background: transparent; box-shadow: none; }
+.sm-row .t-ico .ib svg { width: 22px; height: 22px; }
+.t-ico .ship-bp { width: 24px; height: 20px; fill: none; stroke: var(--accent-cyan); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 2px rgba(56,189,248,.5)); }
+.sm-row .t-nm { font-size: 14px; letter-spacing: .07em; }
+.sm-row .t-nm small { display: flex; align-items: center; gap: 6px; height: 13px; margin-top: 3px; }
+.sm-row .t-nm small.dim { color: var(--text-muted); font-size: 10px; letter-spacing: .06em; }
+.sm-row .t-nm small em { font: 700 10px/1 var(--font-mono); font-style: normal; letter-spacing: .08em; color: var(--text-muted); }
+/* cost inside a row reads as a line of text, not as pills */
+.sm-row .t-costs { gap: 8px; }
+.sm-row .t-cost.sm { height: auto; padding: 0; border: 0; background: none; font-size: 11px; }
+.sm-row .t-cost.sm .t-g { width: 9px; height: 9px; }
+.sm-row .t-cost.short { color: #f28b82; }
+.sm-row.lock .t-ico { filter: saturate(.55) brightness(.8); }
+.sm-row.lock .t-nm { color: #c9d1dc; }
+.sm-row.own .t-nm { color: var(--text-primary); }
+.sm-row .t-nm small.after { color: var(--text-dim); }
+.sm-row .t-nm small.after .t-cost { color: var(--text-muted); }
+.sm-row.lock:not(.next) .t-ico { filter: saturate(.2) brightness(.6); }
+.sm-row.lock:not(.next) .t-nm { color: var(--text-muted); }
+/* SHIP MODULE: tier numeral on the icon, and a header over each module's three tiers */
+.sm-row .t-ico { position: relative; }
+.sm-tn { position: absolute; right: -5px; bottom: -5px; min-width: 15px; height: 13px; padding: 0 2px; font: 700 9px/13px var(--font-mono); letter-spacing: 0; text-align: center; color: #0b0e13; background: var(--text-muted); }
+.sm-row.own .sm-tn { background: var(--accent-owned-hi); }
+.sm-row.next .sm-tn { background: var(--accent-amber); }
+.sm-grp { display: flex; align-items: center; gap: 10px; height: 26px; margin: 6px 2px 4px; font: 700 12px/1 var(--font-head); letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
+.sm-grp:first-child { margin-top: 0; }
+.sm-grp::after { content: ''; flex: 1; order: 2; height: 1px; background: linear-gradient(90deg, var(--border-hairline), rgba(148,163,184,.04)); }
+.sm-grp > span:first-child { color: var(--text-primary); }
+.sm-grp .sm-tp { order: 1; margin: 0; }
+.sm-grp > em { order: 3; font: 600 10px/1 var(--font-mono); font-style: normal; letter-spacing: .08em; color: var(--text-dim); }
+/* tier pips and the "you can buy something here" dot (departments) */
+.sm-tp { display: inline-flex; gap: 3px; }
+.sm-tp i { width: 10px; height: 6px; background: rgba(148,163,184,.26); transform: skewX(-28deg); transition: background var(--t-ease), box-shadow var(--t-ease); }
+.sm-tp i.on { background: var(--accent-amber); box-shadow: 0 0 5px rgba(245,184,46,.5); }
+.sm-up { flex: none; width: 8px; height: 8px; margin: 0 16px 0 4px; background: var(--accent-owned-hi); transform: rotate(45deg); box-shadow: 0 0 8px var(--accent-owned); animation: smUp 1.6s ease-in-out infinite; }
+@keyframes smUp { 50% { opacity: .45; } }
+
+/* ---------- right: preview, title, stats and traits, cost and purchase ---------- */
+/* The details keep a fixed reserve (--sm-det) and the viewport takes the rest of the column (at least --sm-st, at most 56% of
+   the window), so the preview keeps its size from one row to the next. Details taller than the reserve squeeze the viewport
+   down to --sm-st; past that the two panels scroll, and the title block and the purchase button always stay in view. */
+.sm-r { --sm-gap: 14px; --sm-st: 240px; --sm-det: 310px; gap: var(--sm-gap); min-width: 0; }
+/* DESTROYER has a one-line button row and no cost line, so it leaves the schematic more room */
+.sm[data-tab="destroyer"] .sm-r { --sm-det: 288px; }
+.sm-stage { flex: 1000 1 0; height: auto; min-height: var(--sm-st); max-height: 56vh; border-color: var(--border-bright); box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+.sm-stage::after { content: ''; position: absolute; right: 0; top: 0; width: 64px; height: 5px; z-index: 2; background: var(--t-hatch); opacity: .7; pointer-events: none; }
+.sm-stage .t-stage-tag { display: flex; gap: 10px; align-items: center; padding: 4px 8px; background: rgba(9,11,15,.62); border-left: 2px solid var(--accent-amber); }
+.sm-stage .t-stage-tag b { color: var(--text-primary); font-weight: 700; }
+.sm-stage .t-stage-tag em { font-style: normal; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.sm-code { position: absolute; right: 10px; bottom: 9px; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 5px 9px; background: rgba(9,11,15,.7); border: 1px solid var(--border-hairline); }
+.sm-code::before { content: 'CODE'; font: 600 9px/1 var(--font-mono); letter-spacing: .12em; color: var(--text-dim); }
+.sm-code .t-code svg { width: 12px; height: 12px; fill: var(--text-primary); }
+/* the fallback hologram when the art helper has no scene: the item's own icon projected over smFieldScene (the emitter, light
+   pool and beam are drawn on the canvas); category glow (--hc), a slight backward tilt, scanlines masked to the icon, a rare flicker */
+.sm-holo { --hc: #f5b82e; position: absolute; left: 50%; top: 50%; z-index: 1; display: grid; place-items: center; pointer-events: none;
+  transform: translate(-50%, -54%) perspective(520px) rotateX(9deg);
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--hc) 50%, transparent)) drop-shadow(0 0 2px color-mix(in srgb, var(--hc) 80%, transparent));
+  animation: smHolo 3.2s ease-in-out infinite, smFlick 6.2s linear infinite; }
+.sm-holo.c-strike { --hc: #f04a38; }
+.sm-holo.c-defense { --hc: #6ee05e; }
+.sm-holo.c-weapon, .sm-holo.c-pack { --hc: #4fb4f2; }
+.sm-holo.c-supply { --hc: #f0c84a; }
+.sm-holo.c-bonus { --hc: #ff9a1e; }
+.sm-holo.sm-bay { --hc: #38bdf8; }
+.sm-holo::after { content: none; }
+.sm-holo > * { -webkit-mask-image: repeating-linear-gradient(180deg, #000 0 2px, rgba(0,0,0,.62) 2px 3px); mask-image: repeating-linear-gradient(180deg, #000 0 2px, rgba(0,0,0,.62) 2px 3px); }
+.sm-holo .ib { width: 104px; height: 104px; border-width: 4px; opacity: .93; box-shadow: inset 0 0 18px color-mix(in srgb, var(--c) 35%, transparent), inset 0 0 0 1px rgba(0,0,0,.55); }
+.sm-holo .ib svg { width: 76px; height: 76px; }
+.sm-holo > svg:not(.ship-bp) { width: 110px; height: 110px; }
+.sm-holo .ship-bp { width: 190px; height: 142px; fill: none; stroke: #7dd3fc; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: none; }
+@keyframes smHolo { 50% { transform: translate(-50%, -60%) perspective(520px) rotateX(9deg); } }
+@keyframes smFlick { 0%, 40%, 42.5%, 71%, 72%, 100% { opacity: 1; } 41% { opacity: .55; } 42% { opacity: .9; } 71.5% { opacity: .78; } }
+
+
+/* 4 px of padding all round (taken back by the negative margin) leaves room for the corner brackets of the purchase button and
+   the focus frame, which sit 3 px outside the button and were clipped on the left and bottom */
+.sm-det { flex: 1 1 auto; min-height: min(var(--sm-det), calc(100% - var(--sm-st) - var(--sm-gap))); display: flex; flex-direction: column; gap: 14px; overflow: hidden; padding: 0 4px 4px; margin: 0 -4px -4px; }
+.sm-det .t-tb { flex: none; animation: smIn var(--t-ease) both; }
+.sm-grid { flex: 0 1 auto; min-height: 0; align-items: stretch; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(245,184,46,.45) transparent; }
+.sm-grid::-webkit-scrollbar { width: 4px; } .sm-grid::-webkit-scrollbar-thumb { background: rgba(245,184,46,.45); }
+/* --sm-px = the side padding; the arrow on the picked tier (li.sel) sits just inside it */
+.sm-panel { --sm-px: 16px; padding: 12px var(--sm-px); }
+.sm-panel::before { content: ''; position: absolute; left: -1px; top: -1px; width: 12px; height: 12px; border-left: 2px solid var(--border-bright); border-top: 2px solid var(--border-bright); pointer-events: none; }
+.sm-panel.wide { grid-column: 1 / -1; }
+.sm-kvs .t-kv { padding: 5px 0; border-bottom: 1px dashed rgba(148,163,184,.12); }
+.sm-kvs .t-kv:last-child { border-bottom: 0; }
+.sm-kvs .t-kv b { display: inline-flex; align-items: center; gap: 6px; }
+.sm-kvs .t-kv b .t-costs { gap: 6px; }
+.sm-kvs em.now { font-style: normal; font-weight: 600; color: var(--text-muted); }
+.sm-kvs em.was { font-style: normal; font-weight: 600; color: var(--text-dim); text-decoration: line-through; text-decoration-color: rgba(239,68,68,.6); }
+.sm-kvs .t-kv b > i { font-style: normal; color: var(--text-dim); }
+.sm-panel .t-traits li.got { color: var(--text-primary); }
+.sm-panel .t-traits li.got::before { background: var(--accent-owned-hi); box-shadow: 0 0 5px rgba(74,222,128,.5); }
+.sm-panel .t-traits li.nx { color: #fff; }
+.sm-panel .t-traits li.nx::before { width: 6px; height: 6px; transform: rotate(45deg); box-shadow: 0 0 6px var(--accent-amber); }
+.sm-panel .t-traits li.dim::before { background: var(--text-dim); }
+.sm-panel .t-traits li.sel { position: relative; }
+.sm-panel .t-traits li.sel::after { content: ''; position: absolute; left: calc(3px - var(--sm-px)); top: 50%; border: 4px solid transparent; border-left-color: var(--accent-amber); margin-top: -4px; }
+.sm-none { margin: 4px 0 0; font: 600 12px/1.4 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+/* compare (Tab) on a module: every tier side by side */
+.sm-tiers { display: flex; flex-direction: column; font: 600 13px/1.2 var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.sm-tiers > div { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, minmax(4.4em, 6.5em)); align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px dashed rgba(148,163,184,.12); }
+.sm-tiers > div:last-child { border-bottom: 0; }
+.sm-tiers > div > b { padding: 3px 6px; text-align: center; font: 700 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.sm-tiers > .hd > b { font-size: 10px; letter-spacing: .1em; }
+.sm-tiers b.got { color: rgba(74,222,128,.8); }
+.sm-tiers b.cur { color: #fff; background: rgba(255,255,255,.06); box-shadow: inset 0 -2px 0 var(--text-primary); }
+.sm-tiers b.nx { color: var(--accent-amber); background: var(--accent-amber-glow); box-shadow: inset 0 -2px 0 var(--accent-amber); }
+
+/* cost line and the purchase button / OWNED box, pinned to the bottom */
+.sm-cta { flex: none; margin-top: auto; display: flex; flex-direction: column; gap: 10px; animation: smIn var(--t-ease) both; }
+.sm-costline { display: flex; align-items: center; gap: 12px; padding: 0 2px; }
+.sm-ck { font: 600 11px/1 var(--font-head); letter-spacing: .16em; color: var(--text-muted); }
+.sm-costline > em { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 11px/1 var(--font-mono); font-style: normal; letter-spacing: .08em; }
+.sm-costline > em.ok { color: var(--accent-owned-hi); }
+.sm-costline > em.no { color: #f28b82; }
+.sm-costline > em.wait { color: var(--text-muted); }
+/* the purchase button is 48 px tall; it doesn't use the shared .big class, which the old button.big rule in style.css also matches */
+#smBuy { height: 48px; font-size: 19px; }
+#smBuy.slate { color: var(--text-muted); }
+.sm-cta .t-owned { height: 48px; font-size: 19px; border-width: 2px; border-color: var(--accent-owned-hi); background: linear-gradient(90deg, rgba(22,163,74,.2), rgba(22,163,74,.08)); box-shadow: inset 0 0 18px rgba(74,222,128,.12); }
+.sm-note { display: block; text-align: center; font: 600 11px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
+.sm-cta .t-btn small { font: 700 11px/1 var(--font-mono); letter-spacing: .04em; color: var(--text-dim); margin-left: 4px; }
+@keyframes smIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* tall windows (1080p and up): roomier details, so the column doesn't end in an empty band above the button */
+@media (min-height: 1000px) {
+  .sm-r { --sm-gap: 16px; --sm-det: 344px; }
+  .sm[data-tab="destroyer"] .sm-r { --sm-det: 316px; }
+  .sm-det { gap: 16px; }
+  .sm-det .t-tb h2 { font-size: 26px; }
+  .sm-det .t-tb p { font-size: 15px; }
+  .sm-panel { --sm-px: 18px; padding-top: 14px; padding-bottom: 14px; }
+  .sm-kvs .t-kv, .sm-tiers > div { padding: 7px 0; }
+  .sm-kvs .t-kv, .sm-kvs .t-kv b, .sm-panel .t-traits li { font-size: 14px; }
+  .sm-panel .t-traits { gap: 9px; }
+  #smBuy, .sm-cta .t-owned { height: 54px; font-size: 20px; }
+}
+/* short windows (small laptops) */
+@media (max-height: 780px) {
+  .sm-r { --sm-gap: 10px; --sm-st: 200px; --sm-det: 300px; }
+  .sm[data-tab="destroyer"] .sm-r { --sm-det: 262px; }
+  .sm-det { gap: 10px; }
+  .sm-panel { --sm-px: 14px; padding-top: 9px; padding-bottom: 9px; }
+  .sm-kvs .t-kv, .sm-tiers > div { padding: 3px 0; }
+  #smBuy, .sm-cta .t-owned { height: 42px; font-size: 17px; }
+}
+/* the projects-page iframe (960 x 540) and other very short windows: term.css shrinks the head and foot; here the title,
+   panels and purchase block tighten so the button stays on screen above a small viewport */
+@media (max-height: 640px) {
+  .sm-r { --sm-gap: 8px; --sm-st: 120px; --sm-det: 250px; }
+  .sm[data-tab="destroyer"] .sm-r { --sm-det: 226px; }
+  .sm-l { gap: 6px; }
+  .sm-l .t-catbar { height: 38px; }
+  .sm-list { padding-top: 4px; }
+  .sm-det { gap: 8px; }
+  .sm-det .t-tb { padding-top: 0; padding-bottom: 0; }
+  .sm-det .t-tb small { font-size: 10px; }
+  .sm-det .t-tb h2 { margin: 2px 0 3px; font-size: 19px; }
+  .sm-det .t-tb p { font-size: 13px; line-height: 1.3; }
+  .sm-panel { --sm-px: 12px; padding-top: 7px; padding-bottom: 7px; }
+  .sm-panel .t-div { margin-bottom: 5px; }
+  .sm-kvs .t-kv, .sm-tiers > div { padding: 2px 0; }
+  .sm-kvs .t-kv, .sm-kvs .t-kv b, .sm-panel .t-traits li, .sm-tiers { font-size: 12px; }
+  .sm-panel .t-traits { gap: 4px; }
+  .sm-cta { gap: 6px; }
+  .sm-costline .t-cost { height: 22px; }
+  #smBuy, .sm-cta .t-owned, .sm-cta .t-btn { height: 38px; font-size: 16px; }
+  .sm-holo { transform: translate(-50%, -54%) scale(.6); animation: none; }
+}
+/* one column (term.css): the whole body scrolls, so everything takes its natural height and nothing scrolls inside */
+@media (max-width: 900px) {
+  .sm-l { padding-left: 0; } .sm-l::before { display: none; }
+  .sm-stage { flex: none; height: 240px; max-height: none; }
+  .sm-det { flex: none; min-height: 0; overflow: visible; }
+  .sm-grid { overflow: visible; }
+}
+@media (prefers-reduced-motion: reduce) { .sm-up, .sm-holo, .sm-det .t-tb, .sm-cta { animation: none !important; } }

@@ -384,6 +384,7 @@ function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); retu
 function showScreen(html, cls, bg) { MTIP.hide(); const s = $('screen'); s.innerHTML = '<div class="panel ' + (cls || '') + '">' + html + '</div>'; s.className = bg || ''; s.scrollTop = 0; MTIP.prepare(); }
 function hideScreen() {
   MTIP.hide();
+  if (typeof TERM !== 'undefined') TERM.close();
   const screen = $('screen');
   screen.classList.add('hidden');
   // Each screen is rebuilt on entry. Disconnect canvases so their animation loops stop on deployment.
@@ -398,29 +399,15 @@ function isUnlocked(id) {
   if (!SAVE.unlocked) SAVE.unlocked = START_UNLOCKED.concat((SAVE.loadout || []).filter(x => !START_UNLOCKED.includes(x))); // old saves keep what they had equipped
   return SAVE.unlocked.includes(id) || !UNLOCK_COST[id];
 }
-/* the 5-slot tray docks at the bottom of the Loadout tab (sticky), so it is always on screen above the deploy bar */
+/* the 5-slot tray docks at the bottom of the old Loadout section (sticky). Stratagems are picked on the
+   Stratagem Loadout terminal (10e-loadout.js): the tray's button opens it, a slot opens it on that slot. */
 function loadoutTrayHtml() {
   const sel = SAVE.loadout;
-  let h = '<div class="lo-head"><h3>Stratagems</h3><span class="lo-count' + (sel.length === MAX_LOADOUT ? ' full' : '') + '">' + sel.length + '/' + MAX_LOADOUT + '</span></div>';
+  let h = '<div class="lo-head"><h3>Stratagems</h3><span class="lo-count' + (sel.length === MAX_LOADOUT ? ' full' : '') + '">' + sel.length + '/' + MAX_LOADOUT + '</span>' +
+    '<button class="lo-open" id="loOpen" data-tip="Pick, swap and unlock stratagems">STRATAGEM LOADOUT ▸</button></div>';
   h += '<div class="lo-slots">';
-  for (let i = 0; i < MAX_LOADOUT; i++) { const c = CALLIN_BY_ID[sel[i]]; h += c ? '<button class="lo-slot" data-id="' + c.id + '" data-tip="Remove ' + c.name + '" aria-label="Remove ' + c.name + '">' + iconBox(c.icon, c.cat) + '<span>' + c.name + '</span></button>' : '<div class="lo-slot empty"><span>Empty</span></div>'; }
+  for (let i = 0; i < MAX_LOADOUT; i++) { const c = CALLIN_BY_ID[sel[i]]; h += c ? '<button class="lo-slot" data-slot="' + i + '" data-id="' + c.id + '" data-tip="Change slot ' + (i + 1) + '" aria-label="Change ' + c.name + '">' + iconBox(c.icon, c.cat) + '<span>' + c.name + '</span></button>' : '<button class="lo-slot empty" data-slot="' + i + '" aria-label="Fill slot ' + (i + 1) + '"><span>Empty</span></button>'; }
   h += '</div>';
-  return h;
-}
-function loadoutHtml() {
-  const sel = SAVE.loadout;
-  let h = '';
-  for (const cat of Object.keys(CAT_NAME)) {
-    h += '<div class="lo-cat">' + CAT_NAME[cat] + '</div><div class="lo-grid">';
-    for (const c of CALLINS) {
-      if (c.cat !== cat) continue;
-      if (c.bonus || c.kind === 'extract') continue;
-      const on = sel.includes(c.id), locked = !isUnlocked(c.id), blocked = !on && sel.length >= MAX_LOADOUT;
-      const cost = UNLOCK_COST[c.id];
-      h += '<button class="lo-card' + (on ? ' on' : '') + (blocked ? ' blocked' : '') + (locked ? ' locked' : '') + '" data-id="' + c.id + '" aria-label="' + c.name + '">' + iconBox(c.icon, c.cat) + '<span class="lo-nm">' + (locked ? '🔒 ' + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '') : c.name) + '</span>' + (on ? '<i class="lo-n">' + (sel.indexOf(c.id) + 1) + '</i>' : '') + '</button>';
-    }
-    h += '</div>';
-  }
   return h;
 }
 function briefCdMul() {
@@ -430,67 +417,18 @@ function briefCdMul() {
   return diff.cd / (G.diff?.cd || 1);
 }
 function bindLoadout() {
-  const box = $('loadout');
-  box.innerHTML = loadoutHtml();
-  // the tooltip lives on <body>: .panel.brief has a backdrop-filter, which would make it the containing block and clip the box at the panel edge
-  if (!$('lo-tip')) { const t = document.createElement('div'); t.id = 'lo-tip'; t.className = 'hidden'; document.body.appendChild(t); }
-  $('lo-tip').classList.add('hidden');
+  if (typeof TERM !== 'undefined') TERM.chrome(); // the terminal header shows the sample bank, the rail the stratagem count
   const tray = $('loTray'); if (tray) tray.innerHTML = loadoutTrayHtml();
-  $('playBtn').disabled = SAVE.loadout.length === 0;
+  if ($('playBtn')) $('playBtn').disabled = SAVE.loadout.length === 0;
   { const bs = $('bfSlots'); // the deploy bar mirrors your picks; the sample count lives only in the header
     if (bs) bs.innerHTML = SAVE.loadout.map(id => { const c = CALLIN_BY_ID[id]; return c ? iconBox(c.icon, c.cat) : ''; }).join('') || '<small>Pick a stratagem</small>';
     const bk = $('bankSamples'); if (bk) bk.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r;
     const lc = $('loCount'); if (lc) { lc.textContent = SAVE.loadout.length + '/' + MAX_LOADOUT; lc.className = SAVE.loadout.length === MAX_LOADOUT ? 'full' : ''; } }
-  const showTip = b => {
-    const tip = $('lo-tip'); if (!b) { tip.classList.add('hidden'); return; }
-    const c = CALLIN_BY_ID[b.dataset.id];
-    const description = c.id === 'flare' ? '25 s illumination' : promptText(c.desc);
-    const cooldown = c.falcon ? falconMax(c) + ' uses · 2 s apart · ' + Math.round(falconRearm() * briefCdMul()) + ' s rearm'
-      : (c.uses ? c.uses + ' per mission · ' : '') + Math.round(callinCd(c) * briefCdMul()) + ' s cooldown';
-    const action = b.classList.contains('locked') ? 'Unlock ' : b.classList.contains('blocked') ? 'Free a slot · ' : '';
-    tip.innerHTML = '<b>' + action + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + description + ' · ' + cooldown + '</small>';
-    tip.classList.remove('hidden');
-    // fixed to the window, so it never changes the tab's scroll height (that made the cards jump under the cursor).
-    // Keep it inside the war-table panel (and the window): below the card, flipping above near the bottom;
-    // aligned to the card's left edge, flipping to its right edge near the right side.
-    const r = b.getBoundingClientRect();
-    const pn = b.closest('.panel') || document.body, pr = pn.getBoundingClientRect();
-    const L = Math.max(8, pr.left + 8), R = Math.min(innerWidth - 8, pr.right - 8);
-    const T = Math.max(8, pr.top + 8), B = Math.min(innerHeight - 8, pr.bottom - 8);
-    tip.style.maxWidth = (R - L) + 'px';
-    const tw = tip.offsetWidth, th = tip.offsetHeight;
-    let x = r.left; if (x + tw > R) x = r.right - tw; // flip left when it would run off the right edge
-    tip.style.left = clamp(x, L, Math.max(L, R - tw)) + 'px';
-    let y = r.bottom + 6; if (y + th > B) y = r.top - 6 - th; // flip above near the bottom
-    tip.style.top = clamp(y, T, Math.max(T, B - th)) + 'px';
+  if (tray) tray.onclick = e => {
+    const s = e.target.closest('[data-slot]');
+    if (!s && !e.target.closest('#loOpen')) return;
+    loOpen(s ? +s.dataset.slot : undefined);
   };
-  box.onmouseover = e => showTip(e.target.closest('.lo-card'));
-  box.onmouseleave = () => $('lo-tip').classList.add('hidden');
-  for (const card of box.querySelectorAll('.lo-card')) {
-    // Focus can scroll the tab. Measure after that scroll has settled.
-    card.onfocus = () => requestAnimationFrame(() => {
-      if (document.activeElement === card) showTip(card);
-    });
-    card.onblur = box.onmouseleave;
-  }
-  { const tab = box.closest('.br-tab'); if (tab) tab.onscroll = () => $('lo-tip').classList.add('hidden'); } // a fixed tooltip would drift off its card while scrolling
-  box.onclick = e => {
-    const b = e.target.closest('[data-id]'); if (!b) return;
-    const id = b.dataset.id, sel = SAVE.loadout, i = sel.indexOf(id);
-    if (!isUnlocked(id)) { // requisition: spend samples
-      const cost = UNLOCK_COST[id];
-      if (SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r) { SAVE.samples.c -= cost.c; SAVE.samples.r -= cost.r; SAVE.unlocked.push(id); saveGame(); AU.init(); AU.play('pickup'); bindLoadout(); }
-      else { AU.init(); AU.play('err'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
-      return;
-    }
-    if (i >= 0) sel.splice(i, 1);
-    else if (sel.length < MAX_LOADOUT) sel.push(id);
-    else { const lc = document.querySelector('#loTray .lo-count'); if (lc) { lc.classList.remove('shake'); void lc.offsetWidth; lc.classList.add('shake'); } AU.init(); AU.play('err'); return; }
-    AU.init(); AU.play('beep', sel.length);
-    saveGame(); buildActive(); bindLoadout();
-  };
-  if (tray) tray.onclick = box.onclick; // clicking a tray slot removes that stratagem
-  GUIDE.step(G.briefTab);
 }
 function controlsHtml() {
   const k = (...keys) => promptText(keys.map(x => '<kbd>' + x + '</kbd>').join(''));
@@ -544,17 +482,7 @@ const PURPOSE = {
 };
 const BRIEF_TABS = [['mission', 'Mission'], ['war', 'War map'], ['loadout', 'Loadout'], ['ship', 'Ship'], ['controls', 'Controls'], ['settings', 'Settings']];
 const missionLevel = () => (G.daily ? dailyLevel(dayKey()) : SAVE.level); // the mission that Deploy starts
-function setBriefTab(id) {
-  G.briefTab = id;
-  MTIP.hide();
-  MTIP.prepare();
-  $('purpose').textContent = PURPOSE[id];
-  GUIDE.step(id);
-  for (const b of document.querySelectorAll('.br-tabs button')) b.classList.toggle('on', b.dataset.tab === id);
-  for (const t of document.querySelectorAll('.br-tab')) t.classList.toggle('hidden', t.dataset.tab !== id);
-  if (id === 'loadout') lockPrimPrev();
-  else WP_DEMO++; // cancel the preview while another tab is open
-}
+/* setBriefTab(id) lives in 10d-term.js: old briefing tab ids open the matching terminal */
 /* the weapon preview keeps one height for every primary, so hovering a longer one doesn't push the panel */
 function lockPrimPrev() {
   const box = $('primPrev'); if (!box || !box.offsetParent) return;
@@ -585,86 +513,52 @@ function morphNode(a, b) {
   }
   while (a.childNodes.length > bc.length) a.removeChild(a.lastChild);
 }
-function briefPatch(html) {
-  const live = document.querySelector('#screen .panel.brief .war'); if (!live || !$('planet') || !$('screen').firstChild) return false;
-  const tmp = document.createElement('div'); tmp.innerHTML = html;
-  const nl = tmp.querySelector('.war-l'), pairs = [['.war-l', nl], ['.br-tab[data-tab="mission"]', tmp.querySelector('.br-tab[data-tab="mission"]')], ['.br-tab[data-tab="war"]', tmp.querySelector('.br-tab[data-tab="war"]')]];
-  MTIP.hide(); const sy = $('screen').scrollTop;
-  for (const [sel, src] of pairs) { const dst = live.querySelector(sel); if (!dst || !src) return false; morphNode(dst, src); }
-  setBriefTab(G.briefTab); // the patched sections come back without their hidden class
-  $('screen').scrollTop = sy;
-  startPlanet(); // swaps the globe's surface, same canvas and animation
-  const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
-  $('mPrev').onclick = () => goMission(SAVE.level - 1);
-  $('mNext').onclick = () => goMission(SAVE.level + 1);
-  bindMissionSetup();
-  if (typeof bindWar === 'function') bindWar();
-  return true;
-}
-function showStart(partial) { // partial: a mission or planet switch on the open briefing; only what changed is updated
-  const rookie = isRookie();
-  G.state = 'menu';
-  if (typeof warValidate === 'function' && warValidate()) startMission(SAVE.level); // the picked mission must be a reachable planet of this sector
+/* The briefing is the ship terminal (10d-term.js). The old briefing sections below are kept as
+   building blocks: a terminal whose screen still shows an old section lists it in def.legacyNeeds. */
+function showStart(partial) { TERM.open(partial); }
+const objRow = (cls, icon, title, tip, tag) => '<div class="br-obj ' + cls + '" data-tip="' + tip + '"><i>' + objIcon(icon) + '</i><b>' + title + '</b>' + (tag ? '<em>' + tag + '</em>' : '') + '</div>';
+/* the planet column: projector globe, planet name, hazard, mission picker, Daily Op, medal, war state, sector bar */
+function planetColHtml() {
   const w = G.world, med = !G.daily && SAVE.medals && SAVE.medals[SAVE.level];
-  if (!G.briefTab) G.briefTab = 'mission';
-  const objRow = (cls, icon, title, tip, tag) => '<div class="br-obj ' + cls + '" data-tip="' + tip + '"><i>' + objIcon(icon) + '</i><b>' + title + '</b>' + (tag ? '<em>' + tag + '</em>' : '') + '</div>';
-  const html =
-    '<div class="br-head">' +
-      '<div class="br-logo">' + EMBLEM + '<div><div class="ship" id="purpose"></div><h1>LIBERTY <span>SOLDIER</span></h1></div></div>' +
-      '<div class="br-bank"><span class="lo-samples" id="bankSamples" data-tip="Common and rare samples buy gear and upgrades"></span><button id="opsBtn">Operations</button><button id="howBtn">How to play</button></div>' +
+  return '<canvas id="planet" width="240" height="300"></canvas>' +
+    '<div class="pl-name">' + w.name.toUpperCase() + '</div>' +
+    '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + '</div>' +
+    '<div class="msel-row"><button class="msel" id="mPrev" title="Previous mission"' + (!G.daily && SAVE.level > 1 ? '' : ' disabled') + '>◀</button><span>' + (G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + '</span>' +
+      '<button class="msel" id="mNext" title="Next mission"' + (!G.daily && SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button></div>' +
+    dailyHtml() + (med ? '<div><span class="mmed ' + med + '" title="Best medal on this mission">' + med.toUpperCase() + ' MEDAL</span></div>' : '') +
+    (typeof warColHtml === 'function' ? warColHtml() : '') +
+    '<div class="lib"><span>Sector ' + (SAVE.sector || 1) + '</span><div class="lib-bar"><i style="width:' + (SAVE.lib || 0) + '%"></i></div><b>' + (SAVE.lib || 0) + '%</b></div>';
+}
+/* the mission briefing: defence alerts, operation, objectives, chips, difficulty and modifiers, Major Order */
+function missionBriefHtml(rookie) {
+  const w = G.world;
+  return (typeof warAlertHtml === 'function' ? warAlertHtml() : '') + opBriefHtml() + // 06e: operation offer or progress
+    '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
+      mainBrief(objRow) +
+      (w.nestFree ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', w.nests.length + ' Nests', 'Seal every nest hole with explosives')) +
+      objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
+    '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + outBrief(objRow) +
     '</div>' +
-    '<div class="war">' +
-      '<div class="war-l">' +
-        '<canvas id="planet" width="240" height="300"></canvas>' +
-        '<div class="pl-name">' + w.name.toUpperCase() + '</div>' +
-        '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + '</div>' +
-        '<div class="msel-row"><button class="msel" id="mPrev" title="Previous mission"' + (!G.daily && SAVE.level > 1 ? '' : ' disabled') + '>◀</button><span>' + (G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + '</span>' +
-          '<button class="msel" id="mNext" title="Next mission"' + (!G.daily && SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button></div>' +
-        dailyHtml() + (med ? '<div><span class="mmed ' + med + '" title="Best medal on this mission">' + med.toUpperCase() + ' MEDAL</span></div>' : '') +
-        (typeof warColHtml === 'function' ? warColHtml() : '') +
-        '<div class="lib"><span>Sector ' + (SAVE.sector || 1) + '</span><div class="lib-bar"><i style="width:' + (SAVE.lib || 0) + '%"></i></div><b>' + (SAVE.lib || 0) + '%</b></div>' +
-      '</div>' +
-      '<div class="war-r">' +
-        '<nav class="br-tabs">' + BRIEF_TABS.map(([id, n], i) => '<button data-tab="' + id + '"><em>' + (i + 1) + '</em>' + n + (id === 'ship' ? '<b id="shipCount"></b>' : id === 'loadout' ? '<b id="loCount"></b>' : '') + '</button>').join('') + '</nav>' +
-        '<section class="br-tab" data-tab="mission">' + (typeof warAlertHtml === 'function' ? warAlertHtml() : '') + opBriefHtml() + // 06e: operation offer or progress
-          '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
-            mainBrief(objRow) +
-            (w.nestFree ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', w.nests.length + ' Nests', 'Seal every nest hole with explosives')) +
-            objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
-          '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + outBrief(objRow) +
-          '</div>' +
-          '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
-            enemyChip(w) + envChips(w) + (w.sabotage ? '<span class="chip" data-tip="Sprint on metal and patrols hear you. Sneak around the gates or blast a shortcut. Unseen fuse overrides grant a rare sample.">INDUSTRIAL DECKS</span>' : '') + supplyBrief(w) + '</div>' +
-          setupMissionHtml() +
-          (rookie ? '' : orderHtml()) +
-        '</section>' +
-        '<section class="br-tab" data-tab="war">' + (typeof warTabHtml === 'function' ? warTabHtml() : '') + '</section>' +
-        '<section class="br-tab" data-tab="loadout">' + setupLoadoutHtml() + '<div id="loTray" class="lo-tray"></div><div id="loadout"></div></section>' +
-        '<section class="br-tab" data-tab="ship">' + (rookie ? '<h3 class="br-h">Ship modules</h3><p class="br-time">🔒 Extract with samples</p>' : '<div id="ship"></div>') + '</section>' +
-        '<section class="br-tab" data-tab="controls">' + controlsHtml() + '</section>' +
-        '<section class="br-tab" data-tab="settings">' + settingsHtml(rookie) + '</section>' +
-      '</div>' +
-    '</div>' +
-    '<div class="brief-foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>'
-;
-  if (partial && briefPatch(html)) return;
-  showScreen(html  , 'wide brief', 'war-bg');
-  document.querySelector('.br-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; AU.init(); AU.play('beep', 1); setBriefTab(b.dataset.tab); };
-  bindLoadout();
-  bindShip();
-  bindSetup();
-  bindSettings();
-  setBriefTab(G.briefTab);
-  bindHoldDeploy();
-  $('opsBtn').onclick = openOperations;
-  GUIDE.bind();
-  startPlanet();
-  const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
-  $('mPrev').onclick = () => goMission(SAVE.level - 1);
-  $('mNext').onclick = () => goMission(SAVE.level + 1);
-  if (typeof bindWar === 'function') bindWar(); // war map tab, mission-tab alerts; the ◀ ▶ picker browses open planets
-  bindOp(); // 06e: operation buttons
-  let armed = 0; // restart needs a second click within 4 s
+    '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
+      enemyChip(w) + envChips(w) + (w.sabotage ? '<span class="chip" data-tip="Sprint on metal and patrols hear you. Sneak around the gates or blast a shortcut. Unseen fuse overrides grant a rare sample.">INDUSTRIAL DECKS</span>' : '') + supplyBrief(w) + '</div>' +
+    setupMissionHtml() +
+    (rookie ? '' : orderHtml());
+}
+/* old briefing sections by key (data-lg), for terminals that still show them */
+function legacyBriefParts(rookie) {
+  return {
+    planet: '<div class="war-l" data-lg="planet">' + planetColHtml() + '</div>',
+    mission: '<section class="br-tab" data-tab="mission" data-lg="mission">' + missionBriefHtml(rookie) + '</section>',
+    war: '<section class="br-tab" data-tab="war" data-lg="war">' + (typeof warTabHtml === 'function' ? warTabHtml() : '') + '</section>',
+    loadout: '<section class="br-tab" data-tab="loadout" data-lg="loadout">' + setupLoadoutHtml() + '<div id="loTray" class="lo-tray"></div></section>',
+    controls: '<section class="br-tab" data-tab="controls" data-lg="controls">' + controlsHtml() + '</section>',
+    settings: '<section class="br-tab" data-tab="settings" data-lg="settings">' + settingsHtml(rookie) + '</section>',
+    foot: '<div class="brief-foot" data-lg="foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>',
+  };
+}
+/* Restart campaign: needs a second click within 4 s */
+function bindRestart() {
+  let armed = 0;
   if ($('restartBtn')) $('restartBtn').onclick = e => {
     const b = e.currentTarget;
     if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Confirm reset · lose missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
@@ -673,35 +567,27 @@ function showStart(partial) { // partial: a mission or planet switch on the open
     saveGame(); G.briefTab = 'mission'; startMission(1); showStart();
   };
 }
-/* number keys 1-6 switch briefing tabs */
-addEventListener('keydown', e => {
-  if (G.state !== 'menu' || !document.querySelector('.br-tabs') || e.target.tagName === 'INPUT') return;
-  const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code); if (i >= 0) { setBriefTab(BRIEF_TABS[i][0]); AU.init(); AU.play('beep', 1); }
-});
+/* the old binders for whichever sections are built (need: a Set of keys); patch: a mission switch on the open terminal */
+function legacyBind(need, patch) {
+  const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
+  if (!patch) {
+    if (need.has('loadout')) bindLoadout();
+    bindSetup();
+    if (need.has('settings')) bindSettings();
+    if (need.has('foot')) bindHoldDeploy();
+    bindRestart();
+  } else if (need.has('mission')) bindMissionSetup();
+  if (need.has('planet')) {
+    startPlanet();
+    $('mPrev').onclick = () => goMission(SAVE.level - 1);
+    $('mNext').onclick = () => goMission(SAVE.level + 1);
+  }
+  if (typeof bindWar === 'function') bindWar(); // war map tab, mission-tab alerts; the ◀ ▶ picker browses open planets
+  bindOp(); // 06e: operation buttons
+}
 function orderHtml() {
   ensureOrder(); const o = SAVE.order;
   return '<div class="mo-card"><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
-}
-/* Super Destroyer modules: permanent upgrades bought with samples */
-function bindShip() {
-  const box = $('ship'); if (!box) return;
-  const tiers = SHIP_MODULES.reduce((n, m) => n + moduleLvl(m.id), 0), all = SHIP_MODULES.length * 3;
-  { const sc = $('shipCount'), up = SHIP_MODULES.some(m => moduleLvl(m.id) < 3 && SAVE.samples.c >= SHIP_TIER_COST[moduleLvl(m.id)].c && SAVE.samples.r >= SHIP_TIER_COST[moduleLvl(m.id)].r);
-    if (sc) { sc.textContent = tiers + '/' + all; sc.className = up ? 'up' : ''; sc.title = up ? 'Upgrade available' : ''; } }
-  box.innerHTML = '<div class="ship-grid">' +
-    SHIP_MODULES.map(m => {
-      const L = moduleLvl(m.id), max = L >= 3, cost = SHIP_TIER_COST[L], afford = !max && SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r;
-      const tip = (max ? 'Active' : 'Next tier') + ' · ' + m.tiers[max ? 2 : L];
-      return '<button class="ship-card' + (max ? ' own' : '') + (afford ? ' can' : '') + '" data-mod="' + m.id + '" data-tip="' + tip + '">' + shipBpHtml(m.id) + '<b>' + m.name + '</b>' +
-        '<span class="sc-foot"><span class="sc-tier"><span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span>' + (max ? 'MAX' : L + '/3') + '</span>' +
-        (max ? '' : '<em class="sc-cost">' + (L ? 'UPGRADE ' : 'INSTALL ') + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '') + '</em>') + '</span></button>';
-    }).join('') + '</div>';
-  box.onclick = e => {
-    const b = e.target.closest('[data-mod]'); if (!b) return; const m = SHIP_MODULES.find(x => x.id === b.dataset.mod); AU.init();
-    const L = moduleLvl(m.id); if (L >= 3) return; const cost = SHIP_TIER_COST[L];
-    if (SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r) { SAVE.samples.c -= cost.c; SAVE.samples.r -= cost.r; SAVE.ship[m.id] = L + 1; saveGame(); AU.play('done'); bindShip(); bindLoadout(); }
-    else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); }
-  };
 }
 /* hold the button (or Enter) for 1 s to deploy */
 function bindHoldDeploy() {
@@ -933,6 +819,7 @@ function dailyHtml() {
     '<small class="dbest">' + (best ? 'Best today <b>' + best.score + '</b> · ' + best.kills + ' kills' : '') + '</small>';
 }
 function bindMods() {
+  if (!$('dailyBtn') || !$('modRow')) return;
   $('dailyBtn').onclick = () => { G.daily = !G.daily; AU.init(); AU.play('beep', 2); startMission(missionLevel()); showStart(true); };
   $('modRow').onclick = e => {
     const b = e.target.closest('[data-mod]'); if (!b || G.daily) return; const id = b.dataset.mod;
@@ -947,8 +834,8 @@ function accessHtml() {
   return ACC_ROWS.map(([k, label, opts]) => '<div class="pz-opt"><span>' + label + (k === 'sticky' ? ' <kbd data-binding="Space">' + controlLabel('Space') + '</kbd>' : '') + '</span><span class="seg" data-acc="' + k + '">' + opts.map(([n, v]) => '<button data-v="' + v + '" class="' + (SAVE.acc[k] === v ? 'on' : '') + '">' + n + '</button>').join('') + '</span></div>').join('');
 }
 function bindAccess() {
-  $('graphicsBtn').onclick = openGraphics;
-  $('controlsBtn').onclick = openControls;
+  if ($('graphicsBtn')) $('graphicsBtn').onclick = openGraphics;
+  if ($('controlsBtn')) $('controlsBtn').onclick = openControls;
   for (const seg of document.querySelectorAll('[data-acc]')) seg.onclick = e => {
     const b = e.target.closest('[data-v]'); if (!b) return; const k = seg.dataset.acc, v = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : +b.dataset.v;
     SAVE.acc[k] = v;
@@ -977,13 +864,14 @@ function vetHtml() {
 }
 function bindSettings() {
   bindAccess(); bindVol();
-  { let pa = 0; const pb = $('vetPrestige'); pb.onclick = () => {
+  { let pa = 0; const pb = $('vetPrestige'); if (pb) pb.onclick = () => {
     if (vetRank() < VET_MAX) return;
     if (!pa) { pa = setTimeout(() => { pa = 0; pb.textContent = 'Prestige · rank 1, +5% samples'; pb.classList.remove('armed'); }, 4000); pb.textContent = 'Confirm rank and XP reset'; pb.classList.add('armed'); AU.init(); AU.play('err'); return; }
     clearTimeout(pa); SAVE.xp = 0; SAVE.prestige = Math.min(99, SAVE.prestige + 1); saveGame(); AU.play('done'); G.briefTab = 'settings'; showStart();
   }; }
   const msg = (t, bad) => { const m = $('svMsg'); m.textContent = t; m.className = 'note' + (bad ? ' err' : ''); };
-  if (saveFailed) msg('Save failed · export to keep progress', true);
+  if (saveFailed && $('svMsg')) msg('Save failed · export to keep progress', true);
+  if (!$('svExport')) return;
   $('svExport').onclick = () => {
     const url = URL.createObjectURL(new Blob([exportSave()], { type: 'application/json' })), a = document.createElement('a');
     a.href = url; a.download = 'liberty-soldier-save-' + dayKey() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -1067,18 +955,22 @@ function bindLockSeg(el, attr, key, label, done) {
 }
 function bindMissionSetup() { // the Mission tab's own controls (difficulty, tutorial, modifiers, Daily Op)
   const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
+  if (!$('diff')) { bindMods(); return; }
   $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc;
   $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); const dd = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)]; $('diffName').textContent = dd.name; $('diff').dataset.tip = dd.desc; $('diffName').dataset.tip = dd.desc; const bd = $('bfDiff'); if (bd) { bd.textContent = dd.name; bd.dataset.d = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); } };
-  $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
+  if ($('tutChk')) $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
   bindMods();
 }
+/* old Loadout and Mission tab controls; each part only runs when its section is built (see legacyBind) */
 function bindSetup() {
+  if ($('tutChk')) $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
+  if (!$('primSeg')) { bindMissionSetup(); return; }
   $('compareKit').onclick = compareGear;
   $('presetKit').onclick = presetMenu;
   $('practiceKit').onclick = () => startRange(0);
   const show = () => {
     const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
-    $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc;
+    if ($('diff')) { $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc; }
     { const bd = $('bfDiff'); if (bd) { bd.textContent = d.name; bd.dataset.d = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); } }
     for (const b of $('meleeSeg').children) b.classList.toggle('on', b.dataset.melee === SAVE.melee);
     const pid = primaryId();
@@ -1110,9 +1002,8 @@ function bindSetup() {
   $('primSeg').onmouseleave = restore;
   for (const b of $('primSeg').children) { b.onfocus = preview; b.onblur = restore; }
   bindLockSeg($('boostSeg'), 'boost', 'booster', k => BOOSTERS[k].name, () => show()); // new boosters are bought with samples
-  $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
+  if ($('diff')) $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
   $('meleeSeg').onclick = e => { const b = e.target.closest('[data-melee]'); if (!b) return; SAVE.melee = b.dataset.melee; saveGame(); AU.init(); AU.play('swing'); show(); };
-  $('tutChk').onchange = e => { G.wantTut = e.target.checked; };
   bindArmour();
   bindMods();
   show();
@@ -1141,62 +1032,178 @@ function quitPenalty() {
   saveGame();
   communityRecord('quit');
 }
+/* ---------- pause: a ship-terminal overlay over the dimmed mission (styles in pause.css) ----------
+   Header (PAUSED, planet / mission / difficulty, destroyer clock, samples, reinforcements), OPERATION STATUS
+   (the HUD's objective cards, equipped stratagems with codes and readiness, combat record) and RESUME /
+   RESTART / ABANDON on the left, SETTINGS on the right, key hints in the footer. Esc resumes (11-main), the
+   gamepad goes through menuPad (12-controls); the keydown listener below adds H, G, K, M and arrow / WASD
+   focus moves (pauseNav). Columns that scroll fade at the foot (pauseFade). */
+const PZ_CAT = { strike: 'Strike', defense: 'Defense', weapon: 'Support weapon', pack: 'Backpack', supply: 'Supply', extract: 'Extraction', bonus: 'Uplink reward' };
+/* the HUD objective cards (#objectives .oc) as terminal rows, so the pause lists exactly what the HUD shows;
+   the Major Order, hazard and time of day go in a strip of tiles under them */
+function pauseObjHtml() {
+  let h = '', c = '';
+  for (const el of $('objectives')?.children || []) {
+    const q = s => el.querySelector(':scope > ' + s), cls = el.className.replace(/\boc\b/, '').trim(), cnt = q('b'), sub = q('small'), bar = el.querySelector(':scope > q > u');
+    if (!sub && q('span')?.textContent === 'SAMPLES') continue; // carried samples are in the header and the combat record
+    const row = '<div class="t-kv pz-o ' + cls + '"><i class="pz-oi">' + (q('svg')?.outerHTML || '') + '</i>' +
+      '<span>' + TERM.esc(q('span')?.textContent || '') + (/\bopt\b/.test(cls) ? '<em class="t-badge">OPT</em>' : '') + (sub ? '<small>' + sub.innerHTML + '</small>' : '') + '</span>' +
+      '<b>' + (cnt ? cnt.innerHTML : '') + '</b>' + (bar ? '<q><u style="width:' + bar.style.width + '"></u></q>' : '') + '</div>';
+    if (/\b(mo|hz|env)\b/.test(cls)) c += row; else h += row;
+  }
+  return (h || '<div class="t-empty">No active objectives</div>') + (c ? '<div class="pz-conds">' + c + '</div>' : '');
+}
+/* one equipped stratagem: icon, name over its code, READY / cooldown / JAMMED / SPENT over the uses left */
+function pauseStratRow(c) {
+  const cd = (G.cd && G.cd[c.id]) || 0, col = (CAT[c.cat] || CAT.supply)[0];
+  const n = c.falcon ? (G.falcon?.uses?.[c.id] || 0) : c.bonus ? ((G.bonus || {})[c.id] || 0) : c.uses ? usesLeft(c) : null;
+  const ready = callinReady(c);
+  let st = 'READY', k = 'ok';
+  if (c.kind === 'extract') { st = G.phase !== 'exfil' ? 'STANDBY' : ready ? 'READY' : 'AT THE PAD'; k = ready ? 'ok' : 'off'; }
+  else if (jammed()) { st = 'JAMMED'; k = 'bad'; }
+  else if (cd > 0) { st = fmtTime(cd + 0.99); k = 'cd'; }
+  else if (n === 0) { st = 'SPENT'; k = 'off'; }
+  else if (!ready) { st = 'WAIT'; k = 'off'; }
+  const left = n != null ? n + (c.falcon ? '/' + falconMax(c) : '') + ' left' : PZ_CAT[c.cat] || c.cat;
+  return '<div class="t-row pz-sr ' + k + '" style="--c:' + col + '"><span class="t-ico"><svg viewBox="0 0 48 48">' + (ICON[c.icon] || '') + '</svg></span>' +
+    '<b class="pz-sn">' + c.name + '</b>' + TERM.code(c.code) + '<span class="pz-ss">' + st + '<small>' + left + '</small></span></div>';
+}
+function pauseHtml() {
+  const w = G.world, di = G.diffIdx, lim = missionLimit(), left = Math.max(0, lim - (G.clock || 0)), late = G.departed || left < 180;
+  const fac = typeof facInfo === 'function' ? facInfo(w.faction) : null, range = !!G.range;
+  const mode = range ? 'Training range' : G.tut ? 'Training' : G.arcade ? (G.arcade.duo ? 'Local co-op' : 'Extraction defense') : G.daily ? 'Daily Op · mission ' + G.level : 'Mission ' + G.level;
+  const lives = G.departed ? 'OFF' : G.lives == null ? '—' : String(G.lives).padStart(2, '0');
+  const next = !G.elite && !G.arcade && !G.departed && !G.tut && G.lives != null && G.lives < G.maxLives ? '+1 in ' + fmtTime(Math.ceil(reinforceTime() - (G.reinfT || 0))) : '';
+  const smp = TERM.glyph('sample-c') + G.carried.c + (G.carried.r ? ' ' + TERM.glyph('sample-r') + G.carried.r : '');
+  const acc = G.shots ? Math.round(G.hits / G.shots * 100) + '%' : '—', ready = G.active.filter(c => callinReady(c)).length;
+  const hint = (k, label, attrs, cls) => '<button class="t-hint' + (cls ? ' ' + cls : '') + '" ' + attrs + '>' + TERM.kc(k) + '<span>' + label + '</span></button>';
+  const dup = kv => kv.replace('"t-kv"', '"t-kv dup"'); // also in the header telemetry: only shown when the header hides it (narrow windows)
+  const row = (title, sub, btn) => '<div class="sys-row"><div class="sys-l"><b>' + title + '</b><small>' + sub + '</small></div>' + btn + '</div>';
+  return '<div id="pauseTerm" role="dialog" aria-modal="true" aria-labelledby="pzTitle">' +
+    '<main class="t-body pz-body"><div class="t-view"><div class="t-cols">' +
+      '<section class="t-col pz-ops"><div class="t-scroll">' +
+        '<h2 class="pz-h">Operation status<em>' + (G.phase === 'obj' ? 'Phase · objectives' : G.result === 'win' ? 'Extracted' : 'Phase · extraction') + '</em></h2>' +
+        '<div class="t-panel pz-objs">' + pauseObjHtml() + '</div>' +
+        TERM.div('Equipped stratagems', ready + ' / ' + G.active.length + ' ready') + '<div class="pz-strats">' + G.active.map(pauseStratRow).join('') + '</div>' +
+        TERM.div('Combat record', fmtTime(G.clock || 0) + ' on the ground') + '<div class="t-panel flat t-kvs cols pz-rec">' +
+          TERM.kv('Kills', String(G.kills).padStart(3, '0')) + TERM.kv('Accuracy', acc) + TERM.kv('Stratagems', String(G.stratUsed || 0).padStart(2, '0')) + TERM.kv('Deaths', String(G.deaths || 0).padStart(2, '0'), G.deaths ? 'down' : '') +
+          dup(TERM.kv('Reinforcements', lives + (next ? '<small>' + next + '</small>' : ''))) + dup(TERM.kv('Samples', smp)) +
+        '</div>' +
+      '</div><div class="pz-cmd">' +
+        TERM.btn('Resume mission', { kind: 'amber pz-go', wide: true, id: 'resumeBtn', key: 'Escape' }) + // not .big: style.css's button.big would restyle it
+        '<div class="t-cta">' + TERM.btn(range ? 'Reset practice' : 'Restart mission', { kind: 'slate', id: 'restartMis' }) + TERM.btn(range ? 'Return to briefing' : 'Abandon mission', { kind: 'red', id: 'quitBtn' }) + '</div>' +
+      '</div></section>' +
+      '<section class="t-col pz-set"><div class="t-scroll">' +
+        '<h2 class="pz-h">Settings<em>Saved as you go</em></h2>' +
+        TERM.div('Audio') + '<div class="t-panel pz-audio"><div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' + volHtml() + '</div>' +
+        TERM.div('Display & input') + '<div class="t-panel pz-sys">' +
+          row('Graphics', 'Quality preset, effects, resolution, frame rate', TERM.btn('Graphics', { kind: 'slate', id: 'graphicsBtn' })) +
+          row('Controls &amp; HUD', 'Rebind keys, hold or toggle, HUD layout', TERM.btn('Controls', { kind: 'slate', id: 'controlsBtn' })) + '</div>' +
+        TERM.div('Accessibility') + '<div class="t-panel pz-acc">' + accessHtml() + '</div>' +
+        '<details class="pz-fold"><summary>Field controls<em>Reference</em></summary>' + controlsHtml() + '</details>' +
+      '</div></section>' +
+    '</div></div></main>' +
+    // the header comes after the body in the DOM (grid areas place it on top) so Tab reaches Resume first
+    '<header class="t-head pz-head"><div class="t-id">' +
+      '<div class="t-title"><span class="t-emb">' + TERM.emblem() + '</span><h1 id="pzTitle">Paused</h1><span class="pz-hold"><i></i>Mission clock held</span></div>' +
+      '<div class="pz-sub"><b>' + w.name + '</b><span>' + mode + '</span><span class="pz-diff" data-d="' + di + '">' + DIFFS[di].name + '</span>' +
+        '<em>' + w.pal.name + (fac ? ' · <i style="color:' + fac.col + '">' + fac.short + '</i>' : '') + '</em></div>' +
+    '</div><div class="t-tele pz-tele">' +
+      '<div class="pz-tm" data-tip="Samples you carry. Extract to bank them."><small>Samples</small><b>' + smp + '</b></div>' +
+      '<div class="pz-tm" data-tip="Reinforcements left' + (next ? ' · ' + next : '') + '"><small>Reinforcements</small><b>' + lives + '</b></div>' +
+      '<div class="t-rank pz-clock' + (late ? ' late' : '') + '" data-tip="The destroyer leaves orbit when this runs out: no more stratagems, and a death ends the mission."><b>' + (G.departed ? 'GONE' : fmtTime(Math.ceil(left))) + '</b><small>' + (G.departed ? 'Destroyer left orbit' : 'Destroyer in orbit') + '</small><i><u style="width:' + (G.departed ? 0 : left / lim * 100).toFixed(1) + '%"></u></i></div>' +
+    '</div></header>' +
+    '<footer class="t-foot pz-foot"><div>' + hint('Escape', 'Resume', 'data-pk="Escape"') + hint('H', 'How to play', 'id="howBtn"') + hint('G', 'Graphics', 'data-pk="KeyG"') + hint('K', 'Controls', 'data-pk="KeyK"') + hint('M', SAVE.sound ? 'Mute' : 'Unmute', 'data-pk="KeyM" id="pzMute"') + '</div>' +
+      '<div class="pz-x"><button class="t-hint" data-pk="ArrowDown">' + TERM.kc('ArrowUp') + TERM.kc('ArrowDown') + '<span>Move</span></button>' + hint('Enter', 'Select', 'data-pk="Enter"') + '</div></footer>' +
+  '</div>';
+}
+function pauseSound(on) {
+  SAVE.sound = on; saveGame(); AU.init(); if (on) AU.play('beep', 3);
+  $('sOn')?.classList.toggle('on', on); $('sOff')?.classList.toggle('on', !on);
+  const m = $('pzMute')?.querySelector('span'); if (m) m.textContent = on ? 'Mute' : 'Unmute';
+}
+/* arrows move focus to the nearest control in that direction (sliders keep ◀ ▶), like the ship terminal */
+function pauseNav(dx, dy) {
+  const items = [...document.querySelectorAll('#pauseTerm .t-body [data-nav]:not([disabled])')].filter(e => e.getClientRects().length);
+  const cur = items.includes(document.activeElement) ? document.activeElement : null, go = e => { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); };
+  if (!cur) { if (items.length) go($('resumeBtn') || items[0]); return; }
+  const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bs = Infinity;
+  for (const e of items) {
+    if (e === cur) continue;
+    const r = e.getBoundingClientRect(), along = dx ? (r.left + r.width / 2 - ax) * dx : (r.top + r.height / 2 - ay) * dy;
+    if (along <= 2) continue;
+    const across = dx ? Math.abs(r.top + r.height / 2 - ay) : Math.abs(r.left + r.width / 2 - ax);
+    const overlap = dx ? r.bottom > a.top + 2 && r.top < a.bottom - 2 : r.right > a.left + 2 && r.left < a.right - 2;
+    const s = along + across * (overlap ? 0.3 : 2.5);
+    if (s < bs) { bs = s; best = e; }
+  }
+  if (best) { go(best); AU.init(); AU.play('beep', 0); }
+}
+const PAUSE_KEYS = {
+  Escape: () => resumeGame(), KeyH: () => $('howBtn')?.click(), KeyG: () => $('graphicsBtn')?.click(), KeyK: () => $('controlsBtn')?.click(), KeyM: () => pauseSound(!SAVE.sound),
+  ArrowUp: () => pauseNav(0, -1), ArrowDown: () => pauseNav(0, 1), ArrowLeft: () => pauseNav(-1, 0), ArrowRight: () => pauseNav(1, 0),
+  KeyW: () => pauseNav(0, -1), KeyS: () => pauseNav(0, 1), KeyA: () => pauseNav(-1, 0), KeyD: () => pauseNav(1, 0), // WASD like the ship terminal
+  Enter: () => { const f = document.activeElement; if (f && f.matches('#pauseTerm .t-body [data-nav]')) f.click(); else pauseNav(0, 1); },
+};
+/* pause keys (Esc itself resumes through 11-main): never while a dialog is open or a text field has focus */
+addEventListener('keydown', e => {
+  if (G.state !== 'pause' || !$('pauseTerm') || e.code === 'Escape' || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+  const t = e.target, k = e.code;
+  if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox'))) return;
+  if (t && t.type === 'range' && (k === 'ArrowLeft' || k === 'ArrowRight')) return; // the slider steps itself
+  if ((k === 'Enter' || k === 'Space') && t && /^(BUTTON|SUMMARY|INPUT|A)$/.test(t.tagName)) return; // the browser presses it
+  if (!PAUSE_KEYS[k] || e.repeat && !/^(Arrow|Key[WASD]$)/.test(k)) return;
+  e.preventDefault(); PAUSE_KEYS[k]();
+});
+/* a column that scrolls fades out at its foot while more is below (short windows) */
+function pauseFade(root) {
+  for (const s of root.querySelectorAll('.t-scroll')) {
+    const f = () => s.classList.toggle('more', s.scrollTop + s.clientHeight < s.scrollHeight - 4);
+    s.onscroll = f; f();
+  }
+}
+addEventListener('resize', () => { if (G.state === 'pause' && $('pauseTerm')) pauseFade($('pauseTerm')); });
 function pauseGame() {
   if (G.state !== 'play') return;
   // A decided result must settle even if focus changes during the outro.
   if (G.result && !G.tut && !G.range) return endMission();
   if (G.arcade?.duo) Wing.clearHost();
   G.state = 'pause'; input.active = false; clearKeys(); closeMenu();
-  const w = G.world, left = Math.max(0, missionLimit() - (G.clock || 0)), di = G.diffIdx;
-  const stat = (k, v, cls) => '<div class="pz-st' + (cls ? ' ' + cls : '') + '"><small>' + k + '</small><b>' + v + '</b></div>';
-  showScreen(
-    '<div class="pz">' +
-      '<div class="pz-l">' +
-        '<h2>' + EMBLEM + 'PAUSED</h2><div class="pz-sub">Resume or adjust settings</div>' +
-        '<div class="pz-mission">' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</div>' +
-        '<button class="big" id="resumeBtn">Resume <kbd>Esc</kbd></button>' +
-        '<button class="big alt" id="howBtn">How to play</button>' +
-        '<div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
-        volHtml() +
-        '<button class="big alt" id="graphicsBtn">Graphics</button><button class="big alt" id="controlsBtn">Controls &amp; HUD</button>' +
-        '<details class="fold"><summary>ACCESSIBILITY</summary><div class="foldin">' + accessHtml() + '</div></details>' +
-        '<button class="big alt" id="restartMis">Restart mission</button>' +
-        '<button class="big alt" id="quitBtn">Abandon mission</button>' +
-      '</div>' +
-      '<div class="pz-r">' +
-        '<h3 class="br-h">Mission status</h3><div class="pz-stats">' +
-          stat('Destroyer', G.departed ? 'GONE' : fmtTime(Math.ceil(left)), G.departed || left < 180 ? 'bad' : '') +
-          (G.phase === 'obj' ? stat(mainStat()[0], mainStat()[1], 'b') + stat(nestWord(w, 2), (w.nests.length - nestsLeft()) + '/' + w.nests.length, 'o') : stat('Objective', 'EXTRACT', 'y')) +
-          stat('Kills', G.kills) + stat('Reinforcements', G.departed ? 'Offline' : G.lives || 'Final life') + stat('Samples', G.carried.c + (G.carried.r ? ' + ' + G.carried.r + 'R' : ''), 'g') +
-        '</div>' +
-        '<h3 class="br-h">Stratagems</h3>' + codesTable(G.active) +
-        '<details class="fold"><summary>CONTROLS</summary>' + controlsHtml() + '</details>' +
-      '</div>' +
-    '</div>'
-  , 'wide pause');
+  MTIP.hide();
+  const s = $('screen'); s.className = 'pz-bg'; s.innerHTML = pauseHtml(); s.scrollTop = 0;
+  MTIP.prepare();
+  const root = $('pauseTerm');
+  for (const el of root.querySelectorAll('.seg button, .vol input, summary')) el.setAttribute('data-nav', '');
+  root.onclick = e => { const t = e.target.closest('[data-pk]'); if (t) { AU.init(); PAUSE_KEYS[t.dataset.pk](); } };
   GUIDE.bind();
   $('resumeBtn').onclick = resumeGame;
-  $('sOn').onclick = () => { SAVE.sound = true; saveGame(); pauseGame.refresh(); };
-  $('sOff').onclick = () => { SAVE.sound = false; saveGame(); pauseGame.refresh(); };
+  $('sOn').onclick = () => pauseSound(true);
+  $('sOff').onclick = () => pauseSound(false);
   bindVol(); bindAccess();
-  let rarmed = 0; // restarting needs a second click within 3 s as well
+  root.querySelector('.pz-fold').ontoggle = () => pauseFade(root);
+  pauseFade(root);
   if (G.range) {
-    $('restartMis').textContent = 'Reset practice';
-    $('quitBtn').textContent = 'Return to briefing';
     $('restartMis').onclick = () => startRange(G.range.lane);
     $('quitBtn').onclick = leaveRange;
     return;
   }
-  $('restartMis').onclick = e => {
-    const b = e.currentTarget; AU.init();
-    if (!rarmed) { rarmed = setTimeout(() => { rarmed = 0; b.textContent = 'Restart mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Confirm restart' + (quitCounts() ? ' · counts as loss' : ''); b.classList.add('armed'); AU.play('err'); return; }
-    clearTimeout(rarmed); if (G.arcade) return Arcade.restart(); quitPenalty(); eliteNext = !!G.elite; G.state = 'menu'; deploy(); // same planet, fresh drop, same loadout
+  // restarting and abandoning need a second click within 3 s; after 2 minutes they count as a loss (quitCounts)
+  const arm = (b, idle, sure) => {
+    if (b.armT) { clearTimeout(b.armT); b.armT = 0; return true; }
+    const lab = b.querySelector('b');
+    b.armT = setTimeout(() => { b.armT = 0; lab.textContent = idle; b.classList.remove('armed'); b.querySelector('small')?.remove(); }, 3000);
+    lab.textContent = sure; b.classList.add('armed');
+    if (quitCounts()) b.insertAdjacentHTML('beforeend', '<small>Counts as a loss</small>');
+    AU.play('err'); return false;
   };
-  let armed = 0; // abandoning needs a second click within 3 s
+  $('restartMis').onclick = e => {
+    AU.init(); if (!arm(e.currentTarget, 'Restart mission', 'Confirm restart')) return;
+    if (G.arcade) return Arcade.restart(); quitPenalty(); eliteNext = !!G.elite; G.state = 'menu'; deploy(); // same planet, fresh drop, same loadout
+  };
   $('quitBtn').onclick = e => {
-    const b = e.currentTarget; AU.init();
-    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Abandon mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Confirm abandon' + (quitCounts() ? ' · counts as loss' : ''); b.classList.add('armed'); AU.play('err'); return; }
-    clearTimeout(armed); if (G.arcade) return Arcade.exit(); quitPenalty();
+    AU.init(); if (!arm(e.currentTarget, 'Abandon mission', 'Confirm abandon')) return;
+    if (G.arcade) return Arcade.exit(); quitPenalty();
     G.state = 'menu'; startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart();
   };
 }
@@ -1214,62 +1221,195 @@ function bindVol() {
 }
 pauseGame.refresh = () => { G.state = 'play'; pauseGame(); };
 function resumeGame() { hideScreen(); G.state = 'play'; input.active = true; AU.init(); aqReset(false); }
+/* ---------- results: the after-action report as a full-screen ship terminal (styles in result.css) ----------
+   The same frame as the pause screen: a header (MISSION COMPLETE / FAILED, planet / mission / difficulty, sample
+   bank, sector, veteran rank), the MISSION LEDGER on the left (rows count up one by one with a tick: the value,
+   then the reward; the total lands last) and the ASSESSMENT on the right (medal, liberation bars that slide from
+   the old value, Major Order and operation cards, the debrief line) over the continue button, key hints in the
+   footer. Enter, Space or a click continue after 0.6 s (a pad's A through menuPad, which finds #againBtn focused);
+   Esc or a pad's B finish the count at once (showResult.skip). A second render supersedes the first one's timers. */
 function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
-  const acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0, w = G.world, di = G.diffIdx;
+  if (showResult.stop) showResult.stop();
+  const w = G.world, di = G.diffIdx, rec = G.receipt || {}, x = rec.xp || { base: 0, kills: 0, medal: 0, scale: 1 }, esc = TERM.esc;
+  const acc = G.shots ? Math.min(100, Math.round(G.hits / G.shots * 100)) : 0, medal = G.medal || '', earn = G.earn || { c: 0, r: 0, mult: 1 };
+  const XP = n => '+' + Math.round(n) + ' XP', nests = (w.nests || []).length, gold = (8 + nests) * 60, silver = (12 + nests) * 60;
+  const pills = (c, r) => '<span class="rs-smp">' + (c || !r ? TERM.glyph('sample-c') + '<span>+' + c + '</span>' : '') + (r ? TERM.glyph('sample-r') + '<span>+' + r + '</span>' : '') + '</span>';
+  const opPay = G.opRes && G.opRes.done && G.opRes.pay; // an operation's end bonus is paid after the mission's own sums
+  const lostS = (G.samples || 0) - (G.salvage || 0), sec = G.libDone ? (SAVE.sector || 2) - 1 : (SAVE.sector || 1);
+  const quiet = (G.quietObjectives || 0) + Number(G.quietOptional || 0), banked = (rec.total || 0) + (opPay ? opPay.c + opPay.r : 0);
+  // the ledger: each row counts its value (v) and then its reward (x) up; vt / xh are static text
   const rows = [
-    ['Kills', G.kills, '', Math.min(100, acc) + '% accuracy · ' + G.stratUsed + ' stratagems used'],
-    ['Deaths', G.deaths, '', G.ffDeaths ? 'Own fire · ' + G.ffDeaths : ''],
-    win ? ['Samples earned', G.receipt?.total ?? 0, ''] : ['Samples lost', (G.samples || 0) - (G.salvage || 0), ''],
-    ...outRows(),
-    ['Time', Math.round(G.clock || 0), 'time', poiRows().map(r => r[0] + ' · ' + r[1]).join(' · ')],
+    { k: win ? 'Extraction' : 'Mission', sub: win ? 'Shuttle boarded' : 'Deployment credit', vt: win ? 'Complete' : 'Failed', vc: win ? 'up' : 'down', x: x.base },
+    { k: 'Kills', sub: acc + '% accuracy · ' + (G.stratUsed || 0) + ' stratagems', v: G.kills, x: x.kills },
+    { k: 'Deaths', sub: G.ffDeaths ? 'Own fire · ' + G.ffDeaths : G.deaths ? 'Reinforced ' + G.deaths + '×' : 'No reinforcements used', v: G.deaths, vc: G.deaths ? 'down' : '' },
+    win ? { k: 'Samples extracted', sub: (rec.lostC || 0) + ' common · ' + (rec.lostR || 0) + ' rare × ' + earn.mult + ' pay', v: earn.c + earn.r, xh: pills(earn.c, earn.r), smp: 1 }
+      : { k: 'Samples lost', sub: 'Half of ' + (rec.lostC || 0) + ' common salvaged · ' + (rec.lostR || 0) + ' rare lost', v: lostS, vc: lostS ? 'down' : '', xh: G.salvage ? pills(G.salvage, 0) : null, smp: 1 },
+    ...outRows().map(r => ({ k: r[0], sub: 'Of ' + w.outposts.length + ' installation' + (w.outposts.length > 1 ? 's' : '') + ' on the planet', v: r[1], x: outXp() || null })),
+    ...poiRows().map(r => ({ k: 'Points of interest', sub: r[0] + ' · ' + w.pois.length + ' on the planet', v: r[1] })),
+    { k: 'Mission time', sub: win && !G.daily ? 'Gold under ' + fmtTime(gold) + ' with no deaths' : 'Destroyer window ' + fmtTime(missionLimit()), v: Math.round(G.clock || 0), time: 1, x: x.medal || null },
+    { k: 'Difficulty', sub: DIFFS[di].name + ((G.mods || []).length ? ' · ' + G.mods.map(id => modById(id) ? modById(id).name : id).join(', ') : ''), xh: '×' + x.scale, cls: 'mult' },
+    { k: 'Stealth bonus', sub: 'Quiet objectives ' + quiet + ' · silent kills ' + (G.takedowns || 0) + ' · calls stopped ' + (G.interruptions || 0), x: G.stealthXP || 0, tip: 'Quiet objectives, silent kills and stopped calls. Not scaled by difficulty.' },
+    ...(opPay ? [{ k: 'Operation bonus', sub: 'Grade ' + opPay.grade + ' · +' + opPay.c + ' common, +' + opPay.r + ' rare', x: opPay.xp }] : []),
+    { k: 'Total', sub: G.rankUp ? 'Rank up · rank ' + G.rankUp : 'Rank ' + vetRank(), v: banked, pre: TERM.glyph('sample-c'), plus: 1, x: G.xpGain || 0, cls: 'total', vc: 'up' },
   ];
-  const medal = G.medal || '';
-  const why = win ? '<p class="lib-res' + (G.earn && G.earn.mult > 1 ? ' up' : '') + '">' + (G.earn && G.earn.mult !== 1 ? 'Pay ×' + G.earn.mult + ' · ' : '') + (G.dayScore ? 'Daily score ' + G.dayScore.score + (G.dayScore.best ? ' (best today)' : '') + ' · ' : '') + 'Bank <i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r + '</p>'
-    : '<p class="lib-res down">' + (G.dayScore ? 'Daily score ' + G.dayScore.score + (G.dayScore.best ? ' (best today)' : '') + ' · ' : '') + (G.failWhy || 'Extraction failed') + (G.lastCause ? ' · ' + G.lastCause : '') + (G.salvage ? ' · ' + G.salvage + ' samples salvaged' : '') + '</p>';
-  const libFrom = G.libDone ? 0 : clamp((SAVE.lib || 0) - (G.libGain || 0), 0, 100), libTo = G.libDone ? 100 : (SAVE.lib || 0);
+  const rowHtml = (r, i) => '<div class="rs-row' + (r.cls ? ' ' + r.cls : '') + (r.v == null && !r.vt ? ' nv' : '') + '" id="rr' + i + '"' + (r.tip ? ' data-tip="' + esc(r.tip) + '"' : '') + '>' +
+    '<span class="rs-k">' + r.k + (r.sub ? '<small>' + r.sub + '</small>' : '') + '</span>' +
+    '<b class="rs-v' + (r.vc ? ' ' + r.vc : '') + '">' + (r.pre || '') + '<span class="n">' + (r.vt || (r.v == null ? '' : '–')) + '</span></b>' +
+    '<em class="rs-x">' + (r.xh != null ? r.xh : r.x != null ? '<span class="n">–</span>' : '<i class="nil">—</i>') + '</em></div>';
+  const n0 = rows.findIndex(r => r.cls === 'mult'); // difficulty, stealth, operation bonus and the total sit under the rule
+  const perk = G.rankUp && VET_PERKS.find(p => p.r === G.rankUp);
+  const ledger = '<div class="t-panel rs-ledger"><div class="rs-lh"><span>Entry</span><span>Value</span><span>Reward</span></div>' +
+    '<div class="rs-rows">' + rows.slice(0, n0).map((r, i) => rowHtml(r, i)).join('') + '</div>' +
+    '<div class="rs-sum">' + rows.slice(n0).map((r, i) => rowHtml(r, n0 + i)).join('') + '</div></div>' +
+    (perk ? '<div class="rs-perk" id="rsPerk"><b>Rank ' + G.rankUp + '</b> perk unlocked · ' + perk.text + '</div>' : '') +
+    receiptHtml(win);
+  // the medal frame: the medal drops in when the count ends; a loss shows the cause instead, a Daily Op its score
+  const tiers = '<ul class="rs-tiers">' + [['gold', '0 KIA · under ' + fmtTime(gold)], ['silver', '≤2 KIA · under ' + fmtTime(silver)], ['bronze', 'Any extraction']]
+    .map(t => '<li class="' + t[0] + '" data-m="' + t[0] + '"><i></i><b>' + t[0] + '</b><span>' + t[1] + '</span></li>').join('') + '</ul>';
+  const why = (k, v, c) => v ? '<div class="t-kv"><span>' + k + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></div>' : '';
+  const medalBox = !win
+    ? '<section class="rs-medal t-brk fail"><div id="medal"><div class="rs-fail"><i>✕</i><span>No medal<small>Mission failed</small></span></div></div>' +
+      '<div class="rs-why">' + why('Cause', G.failWhy || 'Extraction failed', 'down') + why('Last hit', G.lastCause) + why('Salvaged', G.salvage ? G.salvage + ' common' : 'Nothing', G.salvage ? 'up' : '') + (G.dayScore ? why('Daily score', G.dayScore.score + (G.dayScore.best ? ' · best' : '')) : '') + '</div></section>'
+    : G.daily ? '<section class="rs-medal t-brk"><div id="medal"><div class="rs-daily"><b>' + (G.dayScore ? G.dayScore.score : 0) + '</b><span>Daily score<small>' + (G.dayScore && G.dayScore.best ? 'Best today' : 'Today’s best stands') + '</small></span></div></div>' +
+      '<div class="rs-why">' + why('Pay', '×' + earn.mult) + why('Kills', String(G.kills)) + why('Time', fmtTime(G.clock || 0)) + '</div></section>'
+    : '<section class="rs-medal t-brk" id="rsMedal"><div id="medal"><div class="rs-await"><i></i><span>Assessing<small>Mission rating</small></span></div></div>' + tiers + '</section>';
+  const libFrom = G.libDone ? clamp(100 - (G.libGain || 0), 0, 100) : clamp((SAVE.lib || 0) - (G.libGain || 0), 0, 100), libTo = G.libDone ? 100 : (SAVE.lib || 0);
   const o = SAVE.order;
-  showScreen(
-    '<div class="res-head">' + EMBLEM + '<small>' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</small>' +
-    '<h2 class="big-res ' + (win ? 'win' : 'lose') + '">' + (win ? 'MISSION COMPLETE' : 'MISSION FAILED') + '</h2>' +
-      '<div class="res-purpose">' + (G.daily ? 'Review your daily score' : win ? 'Review rewards and progress' : 'Review losses and progress') + '</div></div>' +
-    '<div class="res-grid">' +
-      '<div><div class="rrows">' + rows.map((r, i) => '<div class="rrow" id="rr' + i + '"' + (r[3] ? ' data-tip="' + r[3] + '"' : '') + '><span>' + r[0] + '</span><b>–</b></div>').join('') + '</div>' +
-      '<div class="res-bar"><div><span>Stealth</span><b class="up">+' + G.stealthXP + ' XP</b></div>' +
-        '<small>Quiet objectives ' + (G.quietObjectives + Number(G.quietOptional)) + ' · Silent kills ' + G.takedowns +
-        ' · Calls stopped ' + G.interruptions + '</small></div>' + receiptHtml(win) + '</div>' +
-      '<div class="res-side">' +
-        '<div id="medal">' + (win ? '' : '<div class="res-x">✕</div>') + '</div>' + why +
-        '<p class="lib-res up">+' + (G.xpGain || 0) + ' XP · rank ' + vetRank() + (G.rankUp ? ' · <b>RANK UP!</b>' + (VET_PERKS.find(p => p.r === G.rankUp) ? ' ' + VET_PERKS.find(p => p.r === G.rankUp).text : '') : '') + '</p>' +
-        (typeof warResHtml === 'function' ? warResHtml() : '') + opResHtml() + // 06e: operation progress or summary
-        '<div class="res-bar"><div><span>Sector ' + (G.libDone ? (SAVE.sector || 2) - 1 : (SAVE.sector || 1)) + ' liberation</span><b class="' + (G.libGain > 0 ? 'up' : G.libGain < 0 ? 'down' : '') + '">' + (G.libGain >= 0 ? '+' : '') + (G.libGain || 0) + '%</b></div><div class="lib-bar"><i id="libFill" style="width:' + libFrom + '%"></i></div>' + (G.libDone ? '<small class="up">SECTOR LIBERATED!</small>' : '<small>' + libTo + '%</small>') + '</div>' +
-        (G.orderDone ? '<div class="res-bar mo"><div><span>Major order complete</span><b class="up">✔</b></div><small class="up">' + G.orderDone.text + ' · +' + G.orderDone.reward.c + ' samples, +' + G.orderDone.reward.r + ' rare</small></div>'
-          : o && G.ord ? '<div class="res-bar mo"><div><span>Major order</span><b class="up">+' + G.ord + '</b></div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + orderText(o) + ' · ' + o.prog + '/' + o.goal + '</small></div>' : '') +
-      '</div>' +
-    '</div>' +
-    '<button class="big" id="againBtn">' + (G.daily ? 'Daily briefing' : (opAgainText() || (win ? 'Mission ' + SAVE.level + ' briefing' : 'Back to briefing'))) + ' <kbd>Enter</kbd></button>'
-  , 'wide result', 'war-bg');
-  // Rendering the receipt again supersedes pending timers and the old Enter listener.
-  const button = $('againBtn');
-  if (showResult.onEnter) removeEventListener('keydown', showResult.onEnter);
-  rows.forEach((r, i) => setTimeout(() => { // count each row up in turn
-    if (!button.isConnected) return;
-    const el = $('rr' + i); if (!el) return;
-    el.classList.add('in'); AU.play('tick');
-    const t0 = performance.now(), fmt = v => r[2] === 'time' ? fmtTime(v) : v + r[2];
-    const step = now => { const f = Math.min(1, (now - t0) / 400); el.lastChild.textContent = fmt(Math.round(r[1] * f)); if (f < 1 && el.isConnected) requestAnimationFrame(step); };
+  const mo = G.orderDone ? '<div class="t-panel rs-card mo done"><div class="rs-card-h"><span>Major order</span><b class="up">Complete ✔</b></div><p>' + G.orderDone.text + '</p><div class="rs-card-f">' + resTicks(1, 1, 20) + pills(G.orderDone.reward.c, G.orderDone.reward.r) + '</div></div>'
+    : o && ORDER_TYPES.some(t => t.k === o.k) ? '<div class="t-panel rs-card mo"><div class="rs-card-h"><span>Major order ' + (o.n || 1) + '</span>' + (G.ord ? '<b class="up">+' + G.ord + '</b>' : '<b class="nil">No progress</b>') + '</div><p>' + orderText(o) + '</p>' +
+      '<div class="rs-card-f">' + resTicks((o.prog - (G.ord || 0)) / o.goal, o.prog / o.goal, 20) + '<b>' + o.prog + ' / ' + o.goal + '</b><em>Reward</em>' + pills(o.reward.c, o.reward.r) + '</div></div>' : '';
+  const line = typeof storyDebrief === 'function' ? storyDebrief(win) || '' : '', q = /^([^:"]{2,30}):\s*"?([\s\S]*?)"?$/.exec(line);
+  const intel = line ? '<figure class="rs-intel"><figcaption>Debrief' + (q ? ' · ' + q[1] : '') + '</figcaption><blockquote>' + (q ? q[2] : line) + '</blockquote></figure>' : '';
+  const progress = (G.daily ? '' : TERM.div('Liberation', 'Sector ' + sec) + (typeof warResHtml === 'function' ? warResHtml() : '') +
+      resLibBar({ id: 'libFill', k: 'Sector ' + sec, sub: 'Sector liberation', from: libFrom, to: libTo, gain: G.libGain || 0, ev: G.libDone ? ['<small class="up">✔ Sector liberated</small>'] : [] })) +
+    (mo || G.opRes ? TERM.div('Orders') + mo + opResHtml() : ''); // 06e: operation progress or summary
+  // header: the bank after this mission, and the rank as it was before (it moves when the total lands)
+  const s = SAVE.samples, rk = rankOf(SAVE.xp || 0), rk0 = rankOf(Math.max(0, (SAVE.xp || 0) - (G.xpGain || 0)));
+  const rkFrac = r => r.rank >= VET_MAX ? 1 : r.into / Math.max(1, r.need), rkName = r => (SAVE.prestige ? 'P' + SAVE.prestige + ' · ' : '') + 'Rank ' + r.rank;
+  const rkSub = r => r.rank >= VET_MAX ? 'Max rank' : Math.round(rkFrac(r) * 100) + '% to next';
+  const fac = typeof facInfo === 'function' ? facInfo(w.faction) : null;
+  const mode = G.daily ? 'Daily op · mission ' + G.level : 'Mission ' + G.level;
+  const hint = (k, label, attrs, cls) => '<button class="t-hint' + (cls ? ' ' + cls : '') + '" type="button" ' + attrs + '>' + TERM.kc(k) + '<span>' + label + '</span></button>';
+  const label = G.daily ? 'Daily briefing' : (opAgainText() || (win ? 'Mission ' + SAVE.level + ' briefing' : 'Back to briefing'));
+  MTIP.hide();
+  const screen = $('screen');
+  screen.className = 'term-bg rs-bg';
+  screen.innerHTML = '<div id="resTerm" class="' + (win ? 'win' : 'lose') + (G.daily ? ' is-daily' : '') + '" role="dialog" aria-modal="true" aria-labelledby="rsTitle">' +
+    '<main class="t-body rs-body"><div class="t-view"><div class="t-cols">' +
+      '<section class="t-col rs-left"><h2 class="rs-h2">Mission ledger<em>M' + String(G.level).padStart(2, '0') + ' · ' + fmtTime(G.clock || 0) + ' on the ground</em></h2>' +
+        '<div class="t-scroll">' + ledger + '</div></section>' +
+      '<section class="t-col rs-right"><h2 class="rs-h2">Assessment<em>' + (G.daily ? 'Daily op · no campaign progress' : G.libDone ? 'Sector ' + sec + ' liberated' : 'Sector ' + sec + ' · ' + (SAVE.lib || 0) + '% liberated') + '</em></h2>' +
+        '<div class="t-scroll">' + medalBox + progress + intel + '</div>' +
+        '<div class="rs-cmd">' + TERM.btn(label, { kind: 'amber rs-go', wide: true, id: 'againBtn', key: 'Enter' }) + '</div></section>' +
+    '</div></div></main>' +
+    '<header class="t-head rs-head"><div class="t-id">' +
+      '<div class="t-title"><span class="t-emb">' + TERM.emblem() + '</span><h1 class="rs-h" id="rsTitle">' + (win ? 'Mission complete' : 'Mission failed') + '</h1>' +
+        '<span class="rs-chip"><i></i>' + (G.daily ? 'Daily op report' : 'After-action report') + '</span></div>' +
+      '<div class="rs-sub"><b>' + w.name + '</b><span>' + mode + '</span><span class="rs-diff" data-d="' + di + '">' + DIFFS[di].name + '</span>' +
+        (G.opRes ? '<span class="rs-op">Operation ' + G.opRes.name + '</span>' : '') +
+        '<em>' + w.pal.name + (fac ? ' · <i style="color:' + fac.col + '">' + fac.short + '</i>' : '') + '</em></div>' +
+    '</div><div class="t-tele rs-tele">' +
+      '<div class="rs-tm" id="rsBank" data-tip="Sample bank after this mission"><small>Sample bank' + (banked > 0 ? '<em>+' + banked + '</em>' : '') + '</small><b>' + TERM.glyph('sample-c') + s.c + ' ' + TERM.glyph('sample-r') + s.r + '</b></div>' +
+      (G.daily ? '' : '<div class="rs-tm" data-tip="Sector liberation: every planet at 100% frees the sector"><small>Sector ' + (SAVE.sector || 1) + '</small><b>' + (SAVE.lib || 0) + '%</b></div>') +
+      '<div class="t-rank rs-rank" id="rsRank" data-tip="' + esc('Veteran rank · ' + (rk.rank >= VET_MAX ? 'max' : rk.into + ' / ' + rk.need + ' XP') + (perk ? '\nRank ' + G.rankUp + ': ' + perk.text : '')) + '">' +
+        '<b>' + rkName(rk0) + '</b><small>' + rkSub(rk0) + '</small><i><u style="width:' + Math.round(rkFrac(rk0) * 100) + '%"></u></i></div>' +
+    '</div></header>' +
+    '<footer class="t-foot rs-foot"><div>' + hint('Enter', 'Continue', 'data-rk="go"') + hint('Escape', 'Skip report', 'data-rk="skip" id="rsSkip"', 'rs-skip') + '</div>' +
+      '<div><span class="rs-saved"><i></i>Report filed · progress saved</span></div></footer></div>';
+  screen.scrollTop = 0; MTIP.prepare();
+  const root = $('resTerm'), button = $('againBtn'), live = () => button.isConnected;
+  pauseFade(root); // a column that scrolls fades at its foot (short windows)
+  // the count: steps run on timers; skip() runs the rest at once, without the per-row ticks
+  const steps = [], timers = [];
+  let fast = false, done = false, ready = false, gone = false;
+  const at = (t, fn) => steps.push({ t, fn });
+  const run = s => { if (s.ran || !live()) return; s.ran = true; s.fn(); };
+  const count = (el, to, fmt) => { // eased count-up over 0.4 s
+    if (fast || !el) { if (el) el.textContent = fmt(to); return; }
+    const t0 = performance.now(), step = now => { const f = Math.min(1, (now - t0) / 400), e = 1 - (1 - f) ** 3; el.textContent = fmt(f < 1 ? Math.round(to * e) : to); if (f < 1 && el.isConnected && !fast) requestAnimationFrame(step); else el.textContent = fmt(to); };
     requestAnimationFrame(step);
-  }, 300 + i * 380));
-  const tEnd = 300 + rows.length * 380;
-  setTimeout(() => { if (!button.isConnected) return; const f = $('libFill'); if (f) f.style.width = libTo + '%'; }, tEnd - 200);
-  if (typeof warResAnim === 'function') warResAnim(tEnd - 400); // liberation bar slides to its new value
-  if (medal) setTimeout(() => { if (!button.isConnected) return; const m = $('medal'); if (!m) return; m.innerHTML = '<div class="medal ' + medal + '"><i></i><span>' + medal.toUpperCase() + ' MEDAL' + (G.medalNew ? '<small>NEW BEST</small>' : '') + '</span></div>'; AU.play('done'); }, tEnd + 200);
-  let gone = false;
-  const go = () => { gone = true; removeEventListener('keydown', onKey); startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart(); };
-  const onKey = e => { if (e.code === 'Enter' && G.state === 'over' && $('againBtn')) { e.preventDefault(); go(); } };
-  showResult.onEnter = onKey;
-  setTimeout(() => { if (!gone && button.isConnected) addEventListener('keydown', onKey); }, 600); // a held key from the fight doesn't skip the screen
-  $('againBtn').onclick = go;
+  };
+  const follow = el => { // keep the row being counted in view when the ledger scrolls (short windows)
+    const sc = el.closest('.t-scroll'); if (!sc || sc.scrollHeight <= sc.clientHeight) return;
+    const r = el.getBoundingClientRect(), b = sc.getBoundingClientRect();
+    if (r.bottom > b.bottom - 4) sc.scrollTo({ top: sc.scrollTop + r.bottom - b.bottom + 12, behavior: fast || TERM.reduced() ? 'auto' : 'smooth' });
+  };
+  const STEP = 330, T0 = 300;
+  rows.forEach((r, i) => at(T0 + i * STEP, () => { // count each row up in turn
+    const el = $('rr' + i); if (!el) return;
+    el.classList.add('in'); if (!fast) { AU.play('tick'); follow(el); }
+    if (r.smp) $('rsBank')?.classList.add('pop');
+    if (r.cls === 'total') {
+      const k = $('rsRank');
+      if (k) { k.querySelector('b').textContent = rkName(rk); k.querySelector('small').innerHTML = (G.rankUp ? '<span class="rs-ru">Rank up</span> · ' : '') + rkSub(rk); k.querySelector('u').style.width = Math.round(rkFrac(rk) * 100) + '%'; if (G.rankUp) k.classList.add('pop', 'up'); }
+      $('rsPerk')?.classList.add('in');
+    }
+    if (r.v != null && !r.vt) count(el.querySelector('.rs-v .n'), r.v, n => r.time ? fmtTime(n) : (r.plus ? '+' : '') + n);
+    count(el.querySelector('.rs-x .n'), r.x || 0, XP);
+  }));
+  const tEnd = T0 + rows.length * STEP;
+  if (typeof warResAnim === 'function') at(T0 + 500, () => warResAnim(0)); // the planet bar slides to its new value, then the sector bar
+  at(T0 + 1100, () => { const f = $('libFill'); if (f) { f.style.width = libTo + '%'; resLibCount(f); } });
+  at(T0 + 1700, () => { for (const t of root.querySelectorAll('.rs-ticks')) t.classList.add('go'); });
+  if (medal) at(tEnd + 200, () => {
+    const m = $('medal'); if (!m) return;
+    m.innerHTML = '<div class="medal ' + medal + '"><i></i><span><em>Mission medal</em>' + medal.toUpperCase() + (G.medalNew ? '<small>NEW BEST</small>' : '<small>Mission ' + G.level + ' · best ' + (SAVE.medals[G.level] || medal) + '</small>') + '</span></div>';
+    const box = $('rsMedal'); if (box) { box.classList.add('got', medal); box.querySelector('[data-m="' + medal + '"]')?.classList.add('on'); }
+    AU.play('done');
+  });
+  const finish = () => { done = true; $('rsSkip')?.classList.add('done'); root.classList.add('done'); pauseFade(root); };
+  at(tEnd + 260, finish);
+  for (const s of steps) timers.push(setTimeout(() => run(s), s.t));
+  const skip = () => { // Esc / B: the whole report at once
+    if (done || gone || !live()) return false;
+    fast = true; root.classList.add('fast');
+    for (const s of steps.slice().sort((a, b) => a.t - b.t)) run(s);
+    const last = $('rr' + (rows.length - 1)); if (last) follow(last);
+    AU.play(medal ? 'done' : 'tick');
+    return true;
+  };
+  const go = () => { if (gone) return; gone = true; stop(); startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart(); };
+  const onKey = e => {
+    if (G.state !== 'over' || !live() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+    if (e.code === 'Escape') { e.preventDefault(); skip(); }
+    else if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && ready) { e.preventDefault(); go(); }
+  };
+  const stop = () => { for (const t of timers) clearTimeout(t); removeEventListener('keydown', onKey); if (showResult.stop === stop) showResult.stop = showResult.skip = null; };
+  showResult.stop = stop; showResult.skip = skip;
+  addEventListener('keydown', onKey);
+  timers.push(setTimeout(() => { // a held key from the fight doesn't skip the screen; then the button takes focus, so a pad's A presses it (menuPad)
+    if (gone || !live()) return;
+    ready = true;
+    const a = document.activeElement; if (!a || a === document.body || !a.isConnected) button.focus({ preventScroll: true });
+  }, 600));
+  button.onclick = go;
+  const foot = root.querySelector('.rs-foot');
+  foot.onmousedown = e => { if (e.target.closest('.t-hint')) e.preventDefault(); }; // hints never take focus from the button
+  foot.onclick = e => { const t = e.target.closest('[data-rk]'); if (!t) return; AU.init(); if (t.dataset.rk === 'go') go(); else skip(); };
+}
+addEventListener('resize', () => { if (G.state === 'over' && $('resTerm')) pauseFade($('resTerm')); });
+/* results: a segmented liberation bar that slides from the old value to the new one (the fill keeps its id: libFill, warFill) */
+function resLibBar(o) {
+  const d = Math.round(o.to - o.from), k = d > 0 ? 'gain' : d < 0 ? 'loss' : 'same';
+  return '<div class="rs-lib ' + k + (o.cls ? ' ' + o.cls : '') + '"><div class="rs-lib-h"><span><small>' + o.sub + '</small>' + o.k + '</span><b class="' + (o.gain > 0 ? 'up' : o.gain < 0 ? 'down' : '') + '">' + (o.gain >= 0 ? '+' : '') + o.gain + '%</b></div>' +
+    '<div class="rs-seg"><b style="width:' + o.from + '%"></b><i id="' + o.id + '" style="width:' + o.from + '%" data-from="' + o.from + '" data-to="' + o.to + '"></i></div>' +
+    '<div class="rs-lib-f"><span>' + o.from + '% → <b class="rs-pct">' + o.from + '%</b></span>' + (o.ev && o.ev.length ? '<div class="rs-ev">' + o.ev.join('') + '</div>' : '') + '</div></div>';
+}
+/* counts a bar's percentage readout along with its slide */
+function resLibCount(f) {
+  const el = f && f.closest('.rs-lib') && f.closest('.rs-lib').querySelector('.rs-pct'); if (!el) return;
+  const a = +f.dataset.from || 0, b = +f.dataset.to || 0, t0 = performance.now(), fast = !!f.closest('#resTerm.fast') || TERM.reduced();
+  if (fast) { el.textContent = b + '%'; return; }
+  const step = now => { const t = Math.min(1, (now - t0) / 1200), e = 1 - (1 - t) ** 3; el.textContent = Math.round(a + (b - a) * e) + '%'; if (t < 1 && el.isConnected) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+/* a tick bar from an old fraction to a new one: kept segments white, gained ones green (they light up in turn once .go is set) */
+function resTicks(from, to, n) {
+  const a = Math.round(clamp(from, 0, 1) * n), b = Math.round(clamp(to, 0, 1) * n);
+  let h = '<span class="t-ticks rs-ticks" aria-hidden="true">';
+  for (let i = 0; i < n; i++) h += '<i class="' + (i < Math.min(a, b) ? 'on' : i < b ? 'up' : i < a ? 'down' : '') + '" style="--i:' + Math.max(0, i - Math.min(a, b)) + '"></i>';
+  return h + '</span>';
 }
 /* ---------- war-table artwork (Dec 2026): metallic primary renders, armour plates, ship blueprints ---------- */
 /* shared gradients for the weapon renders; ids are prefixed wa- and identical in every copy */

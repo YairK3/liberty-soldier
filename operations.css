@@ -1,44 +1,18 @@
-.brief #opsBtn,.ops-panel button,.wing-bar button {
+/* The Operations menu and co-op lobby dialogs (.ops-panel) are styled in dialogs.css. */
+.wing-bar button {
   font:700 16px/1.1 'Barlow Condensed', sans-serif; color:#e4ebf0;
   text-transform:uppercase; letter-spacing:.06em; padding:9px 14px;
   background:linear-gradient(#303840,#1a2026);border:1px solid #515f6b;cursor:pointer;
 }
-.brief #opsBtn {color:var(--y);border-color:#968042;white-space:nowrap}
-.ops-panel {padding:0;width:min(810px,95vw);max-width:96vw;max-height:94vh;overflow:auto;
-  border:2px solid #59616e;box-shadow:0 12px 60px #000;background:#11161d;color:#e9eef2;}
-.ops-panel::backdrop {background:rgba(4,9,14,.81);backdrop-filter:blur(6px)}
-.ops-panel header {display:flex;align-items:center;justify-content:space-between;padding:20px 25px;
-  background:linear-gradient(110deg,#393328,#222932 58%,#151b22);border-bottom:1px solid #424b57}
-.ops-panel header small, .ops-result small {color:var(--y);font-size:14px;letter-spacing:.21em;font-weight:700}
-.ops-panel h2,.ops-result h2 {font-size:32px;letter-spacing:.04em;text-transform:uppercase;margin:1px 0 0}
-.ops-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:20px;gap:9px}
-.ops-panel button.ops-choice {text-align:left;display:flex;align-items:center;gap:17px;min-height:104px;
-  background:linear-gradient(120deg,#252d37,#1c2229);border-left:3px solid #718292;padding:16px}
-.ops-choice svg {width:40px;height:40px;flex:none;fill:none;stroke:#87d6ff;stroke-width:2.6px;stroke-linejoin:round;stroke-linecap:round}
-.ops-choice b {font-size:19px;color:#fff}
-.ops-choice small {display:block;text-transform:none;letter-spacing:.01em;font-weight:500;color:#c2ccd5;line-height:1.22;font-size:16px;margin-top:4px}
-.ops-panel button:disabled {opacity:.58;cursor:default}
-.ops-panel button:enabled:is(:hover,:focus-visible),.brief #opsBtn:hover,.wing-bar button:hover {border-color:var(--y);background:#3b3527;outline:none}
-.ops-panel button:focus-visible {box-shadow:0 0 0 1px var(--y)}
-.ops-choice:is(:hover,:focus-visible) svg {stroke:var(--y)}
+.wing-bar button:hover {border-color:var(--y);background:#3b3527;outline:none}
+.ops-result small {color:var(--y);font-size:14px;letter-spacing:.21em;font-weight:700}
+.ops-result h2 {font-size:32px;letter-spacing:.04em;text-transform:uppercase;margin:1px 0 0}
 .ops-result {text-align:center;padding:16px}
 .ops-result strong {display:block;font-size:40px;color:#ffdc72}
 .ops-result p {font-size:18px;letter-spacing:.04em}
-.ops-panel .wing-pair {padding:20px 26px 24px;font-size:18px;line-height:1.32}
-.wing-pair p {margin:0 0 16px}
-.wing-pair .wing-room {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.wing-pair input,.wing-room output {font:700 22px monospace;letter-spacing:.16em;text-transform:uppercase;padding:9px;background:#090d12;color:var(--y);border:1px solid #45566b;width:150px;text-align:center}
-.wing-room button {min-height:45px}
-.wing-room .wing-primary {color:#14171c;background:linear-gradient(#ffe274,#e3ac13);border-color:#ffe274}
-.wing-room .wing-primary:hover,.wing-room .wing-primary:focus-visible {color:#fff}
-.wing-pair [role=status] {color:#8edaff;margin-top:15px}
 .wing-bar {position:fixed;z-index:7;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:12px;
   padding:10px 15px;border-left:4px solid #82e3ff;background:rgba(8,14,20,.91);font-size:18px;font-weight:600;letter-spacing:.04em}
 .wing-bar b {color:#82e3ff}.wing-bar span{flex:auto}.wing-bar button{flex:none}
-@media(max-width:720px){
-  .ops-grid {grid-template-columns:1fr;padding:12px}.ops-panel button.ops-choice{min-height:76px;padding:12px}
-  .brief .br-head .br-bank {flex-wrap:wrap;gap:4px}.brief #opsBtn{padding:7px;font-size:14px}
-  .wing-bar{font-size:15px}
-}
+@media(max-width:720px){ .wing-bar{font-size:15px} }
 
 #profileConflict {position:fixed;z-index:999;bottom:6px;left:50%;transform:translateX(-50%);max-width:90vw;width:max-content;box-sizing:border-box;padding:8px 14px;color:#fff4bc;background:#311f0b;border:1px solid #f8ba45;font:600 16px/1.25 'Barlow Condensed',sans-serif;pointer-events:none}

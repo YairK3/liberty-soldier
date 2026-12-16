@@ -1352,14 +1352,17 @@ try {
       o.kill = SAVE.wpn.rifle.k === k0 + 1;
       const nb = fireBullet(0, 0, 0, 1, 1, 2, 1); o.poolReset = nb.att === false; nb.on = false;
       o.hud = /att-tag/.test(attHudTag());
-      // briefing panel
-      G.state = 'menu'; showStart(); setBriefTab('loadout');
-      const box = document.getElementById('attPanel');
-      o.panel = !!box && box.querySelectorAll('.att-b').length === 4 + Object.keys(ATTACH).length && box.querySelectorAll('.att-stats div').length === 8;
-      box.querySelector('[data-att="quick"]').click(); o.click = SAVE.wpn.rifle.a.mag === 'quick';
-      box.querySelector('[data-slot="mag"][data-att="none"]').click(); o.clear = !SAVE.wpn.rifle.a.mag;
-      box.querySelector('[data-att="hider"]').click(); o.lockClick = SAVE.wpn.rifle.a.muzzle === 'hider'; // level 4: hider (lv 5) stays as saved but is not fitted
+      // the attachment editor: Weaponry (10e-weaponry.js), primary tab, CUSTOMIZE; it redraws #attPanel after every fit, so look it up each time
+      G.state = 'menu'; showStart(); WPY.sel.primary = 'rifle'; WPY.view = 'stats'; TERM.go('weaponry', 'primary', null, true);
+      document.getElementById('wpyCust').click();
+      const box = () => document.querySelector('#tBody #attPanel');
+      o.panel = WPY.view === 'cust' && !!box() && box().querySelectorAll('.att-b').length === 4 + Object.keys(ATTACH).length && box().querySelectorAll('.att-stats div').length === 8;
+      box().querySelector('[data-att="quick"]').click(); o.click = SAVE.wpn.rifle.a.mag === 'quick';
+      const wr = SAVE.wpn.rifle; o.commit = Array.isArray(wr.cf) && JSON.stringify(wr.cf[wr.ci]) === JSON.stringify(wr.a); // a fit is kept in the active config
+      box().querySelector('[data-slot="mag"][data-att="none"]').click(); o.clear = !SAVE.wpn.rifle.a.mag;
+      box().querySelector('[data-att="hider"]').click(); o.lockClick = SAVE.wpn.rifle.a.muzzle === 'hider'; // level 4: hider (lv 5) stays as saved but is not fitted
       o.lockFit = !attEquipped('rifle').includes('hider');
+      WPY.view = 'stats'; TERM.go(TERM.HOME, null, null, true);
       replaceSave(JSON.parse(keep)); startMission(1); G.state = 'menu';
       return o;
     });
@@ -1368,7 +1371,94 @@ try {
     check(r.drum && r.quick && r.hush && r.brake && r.scope && r.grip && r.pure && r.all, 'every attachment changes the numbers with a trade-off and the base weapon is untouched');
     check(r.fitted && r.night && r.day && r.side, 'a mission fits the attachments: magazine, laser, flashlight and night sight (primary only)');
     check(r.kill && r.poolReset && r.hud, 'only primary bullet kills level the weapon; pooled bullets reset the flag; the HUD shows the glyphs');
-    check(r.panel && r.click && r.clear && r.lockClick && r.lockFit, 'the customise panel lists every slot and stat and fits, clears and refuses attachments');
+    check(r.panel && r.click && r.commit && r.clear && r.lockClick && r.lockFit, 'the Weaponry customise panel lists every slot and stat and fits (into the active config), clears and refuses attachments');
+  }
+
+  // ===== Weaponry screen (10e-weaponry.js): roster, throwable numbers, weapon configs, stat rows =====
+  console.log('Weaponry screen');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), J = x => JSON.stringify(x);
+      // the roster: every primary, sidearm, melee weapon, throwable and armour sits on its own tab exactly once, with card art
+      const want = { primary: PRIMARIES, secondary: SIDEARMS.concat(Object.keys(MELEE)), throwable: Object.keys(THROWABLES), armour: ARMOURS.map(a => a.id) };
+      o.roster = [];
+      for (const [tab, ids] of Object.entries(want)) {
+        const items = wpyItems(tab);
+        for (const id of ids) { const n = items.filter(x => x === id).length; if (n !== 1) o.roster.push(tab + ':' + id + ' x' + n); if (wpyTabOf(id) !== tab) o.roster.push(id + ' on ' + wpyTabOf(id)); }
+        for (const id of items) if (!ids.includes(id)) o.roster.push(tab + ': stray ' + id);
+      }
+      o.tabs = WPY_TABS.map(t => t[0]).join() === Object.keys(want).join();
+      o.art = Object.values(want).flat().filter(id => !/^\s*<(svg|span)\b/.test(wpyArt(id, 'card')));
+      // throwables: WPY_NADE shows what nadeBlast and the throw really do (armory tier 0); explode/stunArea/nadeBlast are spied on
+      replaceSave({ tutDone: true, ship: {}, unlocked: START_UNLOCKED.concat(Object.keys(THROWABLES)) });
+      startMission(1); G.state = 'play'; G.intro = 0; G.aliens.length = 0;
+      const p = G.player; p.dropT = 0; p.dead = false;
+      const ex = window.explode, st = window.stunArea, nb = window.nadeBlast, real = {};
+      let cur = null;
+      try {
+        window.explode = (x, y, rr, dmg) => { cur.ex.push([rr, dmg]); };
+        window.stunArea = (x, y, R, small) => { cur.stun.push([R, small]); };
+        for (const k of Object.keys(THROWABLES)) {
+          cur = real[k] = { ex: [], stun: [] }; const f0 = G.fires.length, s0 = G.smokes.length;
+          nb({ x: p.x + 3000, y: p.y, k });
+          const fire = G.fires.slice(f0), smoke = G.smokes.slice(s0); G.fires.length = f0; G.smokes.length = s0;
+          cur.dmg = cur.ex.reduce((m, e) => Math.max(m, e[1]), 0); // blast damage
+          cur.r = Math.max(0, ...cur.ex.map(e => e[0]), ...cur.stun.map(e => e[0]), ...fire.map(f => f.r), ...smoke.map(q => q.R)); // the widest effect
+          cur.dur = fire.length ? fire[0].life : cur.stun.length ? cur.stun[0][1] : smoke.length ? smoke[0].life : 0; // fire, stun on small bugs, smoke
+          // the fuse: throw one 100 units (0.4 s in the air) and step it until it goes off
+          let at = null; window.nadeBlast = n => { at = n.t; };
+          SAVE.nade = k; p.nades = 9; G.nades.length = 0; throwGrenade();
+          const n = G.nades[0]; cur.thrown = n && n.fuse; if (n) { n.tx = n.sx + 100; n.ty = n.sy; n.flight = 0.4; }
+          for (let i = 0; i < 300 && at == null && n; i++) updateEffects(0.01);
+          window.nadeBlast = nb; cur.at = at;
+        }
+      } finally { window.explode = ex; window.stunArea = st; window.nadeBlast = nb; }
+      o.nade = Object.keys(THROWABLES).filter(k => {
+        const N = WPY_NADE[k], R = real[k];
+        return !N || N.dmg !== R.dmg || N.r !== R.r || N.dur !== R.dur || R.at == null ||
+          (N.fuse ? R.thrown !== N.fuse || Math.abs(R.at - N.fuse) > 0.02 : Math.abs(R.at - 0.4) > 0.02); // fuse 0 = goes off where it lands
+      }).map(k => k + ' ' + J(real[k]) + ' vs ' + J(WPY_NADE[k]));
+      // weapon configs: three saved fits plus stock (3); a save without cf has its fit in config 1
+      replaceSave({ tutDone: true, primary: 'rifle', loadout: DEFAULT_LOADOUT.slice(), wpn: { rifle: { k: 300, a: { optic: 'scope' } } } });
+      const rec = () => SAVE.wpn.rifle;
+      let s = cfgState('rifle');
+      o.cfgStart = s.ci === 0 && J(s.cf) === J([{ optic: 'scope' }, {}, {}]) && !('cf' in rec()) && !('ci' in rec()); // reading writes nothing
+      o.cfgSwitch = cfgSwitch('rifle', 1) && J(rec().a) === '{}' && rec().ci === 1 && J(rec().cf[0]) === J({ optic: 'scope' }) && attDef('rifle') === WEAPONS.rifle;
+      o.cfgFit = attSet('rifle', 'mag', 'drum') && !!cfgCommit('rifle') && J(rec().cf[1]) === J({ mag: 'drum' }) && J(rec().cf[0]) === J({ optic: 'scope' }) && wpyStats('rifle').find(q => q.k === 'cap').v === 45;
+      o.cfgBack = cfgSwitch('rifle', 0) && J(rec().a) === J({ optic: 'scope' }) && attEquipped('rifle').join() === 'scope' && J(rec().cf[1]) === J({ mag: 'drum' }) && cfgSwitch('rifle', 0) === false;
+      o.cfgStock = cfgSwitch('rifle', 3) && J(rec().a) === '{}' && attDef('rifle') === WEAPONS.rifle && (s = cfgState('rifle'), s.ci === 3 && J(s.cf) === J([{ optic: 'scope' }, { mag: 'drum' }, {}]));
+      const t = sanitizeSave(JSON.parse(J(SAVE))).wpn.rifle;
+      o.cfgSave = J(t) === J(rec()) && t.ci === 3 && t.cf.length === 3;
+      // a preset applied while on stock fits its parts; the screen shows them in the first free config
+      const kit = Object.assign(currentKit('Test'), { att: ['quick'] });
+      o.cfgPreset = applyKit(kit) && rec().ci === 3 && J(rec().a) === J({ mag: 'quick' }) && (s = cfgState('rifle'), s.ci === 2 && J(s.cf) === J([{ optic: 'scope' }, { mag: 'drum' }, { mag: 'quick' }]));
+      // save repair: cf only as exactly three cleaned slot maps, ci 0..3 (else 0), both dropped without a valid cf
+      const bad = sanitizeSave({ wpn: { rifle: { k: 5, a: { optic: 'reflex' }, cf: [{ optic: 'scope', bogus: 'x' }, 'junk', { mag: 7, under: 'grip', optic: 'x'.repeat(30) }], ci: 2 },
+        smg: { k: 1, a: {}, cf: [{}, {}], ci: 1 }, dmr: { k: 1, a: {}, cf: [{}, {}, {}], ci: 7 }, shotgun: { k: 1, a: {}, ci: 2 }, pistol: { k: 1, a: {}, cf: 'x', ci: 1.5 } } }).wpn;
+      o.cfgRepair = J(bad.rifle) === J({ k: 5, a: { optic: 'reflex' }, cf: [{ optic: 'scope' }, {}, { under: 'grip' }], ci: 2 }) && J(bad.smg) === J({ k: 1, a: {} }) &&
+        J(bad.dmr) === J({ k: 1, a: {}, cf: [{}, {}, {}], ci: 0 }) && J(bad.shotgun) === J({ k: 1, a: {} }) && J(bad.pistol) === J({ k: 1, a: {} });
+      // stat rows: six for guns and armour, five for throwables and melee, finite numbers and bar fills
+      replaceSave({ tutDone: true });
+      const six = PRIMARIES.concat(SIDEARMS, ARMOURS.map(a => a.id)), five = Object.keys(THROWABLES).concat(Object.keys(MELEE));
+      o.rows = [];
+      for (const id of six.concat(five)) {
+        const rs = wpyStats(id), n = six.includes(id) ? 6 : 5;
+        if (rs.length !== n) o.rows.push(id + ' has ' + rs.length + ' rows');
+        for (const q of rs) if (!q.k || !q.n || typeof q.t !== 'string' || !Number.isFinite(q.v) || !Number.isFinite(q.f) || q.f < -0.01 || q.f > 1.2 || Math.abs(q.up) !== 1) o.rows.push(id + '.' + q.k + ' v ' + q.v + ' f ' + q.f);
+        if (new Set(rs.map(q => q.k)).size !== rs.length) o.rows.push(id + ' repeats a row');
+      }
+      const v = (id, k) => wpyStats(id).find(q => q.k === k).v;
+      o.armour = v('skein', 'spd') > v('oathline', 'spd') && v('oathline', 'spd') > v('anvil', 'spd') && v('skein', 'arm') < v('oathline', 'arm') && v('oathline', 'arm') < v('anvil', 'arm');
+      replaceSave(JSON.parse(keep)); startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.tabs && r.roster.length === 0, 'every primary, sidearm, melee weapon, throwable and armour is on its Weaponry tab exactly once' + (r.roster.length ? ' ' + JSON.stringify(r.roster) : ''));
+    check(r.art.length === 0, 'every Weaponry card has art' + (r.art.length ? ' ' + JSON.stringify(r.art) : ''));
+    check(r.nade.length === 0, 'the throwable stats (damage, radius, effect time, fuse) match what the grenades really do' + (r.nade.length ? ' ' + JSON.stringify(r.nade) : ''));
+    check(r.cfgStart && r.cfgSwitch && r.cfgFit && r.cfgBack && r.cfgStock, 'weapon configs: an old fit is config 1; switching swaps the fitted parts and keeps each config; stock fits nothing');
+    check(r.cfgSave && r.cfgRepair, 'weapon configs survive a save round trip; broken ones are repaired or dropped');
+    check(r.cfgPreset, 'a preset loaded while on stock shows up in a free config');
+    check(r.rows.length === 0 && r.armour, 'stat rows: six for guns and armour, five for throwables and melee; lighter armour is faster and softer' + (r.rows.length ? ' ' + JSON.stringify(r.rows) : ''));
   }
 
   console.log('Stealth: cones, sneaking, takedowns');
@@ -1654,8 +1744,8 @@ try {
       G.hz = null; TERR.gey = [];
       // briefing: the new boosters are listed and locked ones show as locked
       replaceSave(JSON.parse(keep)); SAVE.unlocked = null; G.state = 'menu'; showStart(); setBriefTab('loadout');
-      const seg = document.getElementById('boostSeg');
-      o.picker = seg.children.length === Object.keys(BOOSTERS).length && !!seg.querySelector('[data-boost="surefoot"].locked') && !seg.querySelector('[data-boost="vitals"].locked');
+      const seg = document.querySelector('#tBody'); // the booster family closes the SQUAD LOADOUT matrix (10e-loadout.js)
+      o.picker = seg.querySelectorAll('.slo-bcard[data-boost]').length === Object.keys(BOOSTERS).length && !!seg.querySelector('.slo-bcard[data-boost="surefoot"].locked') && !seg.querySelector('.slo-bcard[data-boost="vitals"].locked');
       replaceSave(JSON.parse(keep)); startMission(1); G.state = 'menu';
       return o;
     });
@@ -1752,6 +1842,79 @@ try {
     check(r.pay && r.save, 'the operation bonus grows with wins (nothing for none); the op save is repaired and old saves have none');
     check(r.canOffer && r.offerCard && r.begin && r.firstMain && r.card, 'the briefing offers an operation; starting it sets the first mission and its modifiers');
     check(r.after1 && r.secondMain && r.lossGoesOn && r.end, 'each mission moves the operation on, a loss lowers the grade, the last one pays the bonus');
+  }
+  // ===== Stratagem Loadout terminal (10e-loadout.js) =====
+  console.log('Stratagem Loadout terminal (10e-loadout)');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE);
+      // the matrix: every pickable stratagem once, grouped by family; bonus and extraction calls never show
+      const pick = CALLINS.filter(loPickable), secs = loSections(), seen = secs.flatMap(s => s.list.map(c => c.id));
+      o.pickable = pick.length > 20 && pick.every(c => !c.bonus && c.kind !== 'extract') && CALLINS.filter(c => c.bonus || c.kind === 'extract').every(c => !loPickable(c));
+      o.cover = seen.length === pick.length && new Set(seen).size === seen.length && pick.every(c => seen.includes(c.id)) && !CALLINS.some(c => !loPickable(c) && seen.includes(c.id));
+      o.round6 = ['kestrel', 'stormrod', 'lance', 'creep', 'veil', 'pavise', 'hmgnest', 'atnest', 'barrier', 'walker', 'rover'].every(id => seen.includes(id) && secs.filter(s => s.list.some(c => c.id === id)).length === 1);
+      o.families = loSection(CALLIN_BY_ID.strafe).k === 'falcon' && loSection(CALLIN_BY_ID.precision).k === 'orbital' && loSection(CALLIN_BY_ID.walker).k === 'vehicle' && loSection(CALLIN_BY_ID.rover).k === 'vehicle' &&
+        loSection(CALLIN_BY_ID.mg).k === 'weapon' && loSection(CALLIN_BY_ID.kestrel).k === 'weapon' && loSection(CALLIN_BY_ID.hmgnest).k === 'defense' && loSection(CALLIN_BY_ID.pavise).k === 'pack' && secs.every(s => s.list.length && s.name);
+      // titles, stats and traits
+      o.data = pick.every(c => {
+        const st = loStats(c), t = loTraits(c), ti = loTitle(c);
+        return isFinite(st.callin) && st.callin > 0 && isFinite(st.cd) && st.cd >= 0 && typeof st.usesTxt === 'string' && st.usesTxt &&
+          t.length >= 2 && t.length <= 5 && new Set(t).size === t.length && t.every(x => typeof x === 'string' && x && x === x.toUpperCase()) && typeof ti === 'string' && ti.length > 2 && ti === ti.toUpperCase();
+      });
+      o.pods = pick.filter(c => c.kind === 'pod').every(c => loTraits(c).includes('HELLPOD')) && loTraits(CALLIN_BY_ID.rocket).includes('ANTI-TANK') && loTraits(CALLIN_BY_ID.flame).includes('IGNORES ARMOUR') && loTitle(CALLIN_BY_ID.mg) === WEAPONS[CALLIN_BY_ID.mg.pod].name.toUpperCase();
+      o.uses = loStats(CALLIN_BY_ID.walker).usesTxt === '2 PER MISSION' && /CHARGES/.test(loStats(CALLIN_BY_ID.strafe).usesTxt) && loStats(CALLIN_BY_ID.strafe).rearm && loStats(CALLIN_BY_ID.mg).usesTxt === 'UNLIMITED';
+      // one pick: fill and move on, replace, remove from the active slot, swap, unequip from another slot while the active one is empty
+      const a = loAssign(['strafe', null, null, null, null], 1, 'mg');
+      o.add = a.slots.join() === 'strafe,mg,,,' && a.active === 2 && a.op === 'add';
+      const b = loAssign(['strafe', 'mg', 'sentry', 'gas', 'resupply'], 2, 'rail');
+      o.replace = b.slots.join() === 'strafe,mg,rail,gas,resupply' && b.active === 2 && b.op === 'replace';
+      const c = loAssign(['strafe', 'mg', null, null, null], 1, 'mg');
+      o.remove = c.slots.join() === 'strafe,,,,' && c.op === 'remove' && c.active === 1;
+      const d = loAssign(['strafe', 'mg', 'sentry', null, null], 0, 'sentry');
+      o.swap = d.slots.join() === 'sentry,mg,strafe,,' && d.active === 0 && d.op === 'swap';
+      const e = loAssign(['strafe', 'mg', null, null, null], 3, 'strafe');
+      o.unequip = e.slots.join() === ',mg,,,' && e.active === 3 && e.op === 'remove';
+      const src = ['strafe', null, null, null, null]; loAssign(src, 1, 'mg'); o.pure = src.join() === 'strafe,,,,';
+      // seeded fuzz: 600 picks never put a stratagem in two slots or more than MAX_LOADOUT in the loadout
+      let s = loPadSlots([]), act = 0, bad = 0;
+      const ids = pick.map(x => x.id), rnd = mulberry32(5);
+      for (let i = 0; i < 600; i++) {
+        if (rnd() < 0.2) act = (rnd() * MAX_LOADOUT) | 0;
+        const step = loAssign(s, act, ids[(rnd() * ids.length) | 0]); s = step.slots; act = step.active;
+        const f = s.filter(Boolean);
+        if (new Set(f).size !== f.length || s.length !== MAX_LOADOUT || f.length > MAX_LOADOUT || act < 0 || act >= MAX_LOADOUT || !f.every(id => ids.includes(id))) bad++;
+      }
+      o.fuzz = bad === 0;
+      // the screen, rendered through the ship terminal: SAVE.loadout stays compact and saved; locked stratagems are bought, not equipped
+      replaceSave({ level: 3, best: 3, wins: 2, tutDone: true, samples: { c: UNLOCK_COST.napalm.c + 1, r: 0 }, loadout: ['strafe', 'precision', 'sentry', 'mg', 'resupply'] });
+      LO.slots = null; G.state = 'menu'; showStart(); setBriefTab('loadout');
+      const q = sel => document.querySelector('#shipTerm ' + sel), stored = () => JSON.parse(localStorage.getItem('hive_drop_v1'));
+      o.term = TERM.id === 'loadout' && TERM.tabId === 'squad' && !!q('#loScreen');
+      o.render = document.querySelectorAll('#shipTerm .slo-slots .slo-slot[data-slot]').length === MAX_LOADOUT && document.querySelectorAll('#shipTerm .slo-card[data-id]').length === pick.length && // booster cards carry data-boost
+        pick.every(c => document.querySelectorAll('#shipTerm .slo-card[data-id="' + c.id + '"]').length === 1) && !!q('#loPrev') && !!q('#playBtn:not([disabled])') && document.querySelectorAll('#playBtn').length === 1;
+      loClear(1); // clear slot 2
+      o.cleared = SAVE.loadout.join() === 'strafe,sentry,mg,resupply' && LO.slots[1] === null && LO.active === 1 && stored().loadout.join() === 'strafe,sentry,mg,resupply' &&
+        q('.slo-slot[data-slot="1"]').classList.contains('empty') && !q('.slo-card[data-id="precision"]').classList.contains('eq');
+      const c0 = SAVE.samples.c;
+      q('.slo-card[data-id="napalm"]').click();
+      o.lockedNot = !isUnlocked('napalm') && !SAVE.loadout.includes('napalm') && !LO.slots.includes('napalm') && !!q('#loBuy') && SAVE.samples.c === c0;
+      q('#loBuy').click();
+      o.bought = SAVE.unlocked.includes('napalm') && SAVE.samples.c === c0 - UNLOCK_COST.napalm.c && SAVE.samples.r === 0 && LO.slots[1] === 'napalm' && SAVE.loadout[1] === 'napalm' &&
+        stored().loadout.includes('napalm') && stored().unlocked.includes('napalm');
+      const c1 = SAVE.samples.c;
+      q('.slo-card[data-id="laser"]').click(); q('#loBuy').click();
+      o.poor = !isUnlocked('laser') && SAVE.samples.c === c1 && !SAVE.loadout.includes('laser') && q('.slo-card[data-id="laser"]').classList.contains('locked');
+      o.badge = q('.slo-card[data-id="napalm"] .slo-badge')?.textContent === '2' && q('.slo-card[data-id="napalm"]').classList.contains('eq') && q('.slo-card[data-id="strafe"] .slo-badge')?.textContent === '1' && !q('.slo-card[data-id="laser"] .slo-badge');
+      replaceSave(JSON.parse(keep)); LO.slots = null; setBriefTab('mission'); startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.pickable && r.cover && r.round6 && r.families, 'the loadout matrix lists every pickable stratagem in exactly one family (round 6 included), without bonus or extraction calls');
+    check(r.data && r.pods && r.uses, 'every stratagem has an upper-case title, a finite call-in time and cooldown, uses and 2-5 traits; pods are Hellpods and weapon armour matches the weapon stats');
+    check(r.add && r.replace && r.remove && r.swap && r.unequip && r.pure, 'a pick fills the active slot and moves on, replaces, removes, swaps or unequips without changing its input');
+    check(r.fuzz, '600 seeded picks never put a stratagem in two slots or more than MAX_LOADOUT in the loadout');
+    check(r.term && r.render, 'the terminal shows the slots, one card per pickable stratagem, the preview and an enabled CONFIRM LOADOUT');
+    check(r.cleared, 'clearing slot 2 saves a compact loadout to SAVE and localStorage and leaves the slot empty');
+    check(r.lockedNot && r.bought && r.poor && r.badge, 'a locked stratagem is not equipped; buying it costs its exact price and fills the empty slot; one you cannot afford stays locked; badges show the slot number');
   }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {

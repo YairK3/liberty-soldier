@@ -244,6 +244,15 @@ function bindWar() {
     mp.onclick = () => { if (cur > 0) pick(open[cur - 1]); };
     mn.onclick = () => { if (cur >= 0 && cur < open.length - 1) pick(open[cur + 1]); };
   }
+  // the difficulty slider updates the win forecast on the mission screen even while the war map isn't shown
+  let refresh = null;
+  const diff = $('diff');
+  if (diff && diff._frontListener) diff.removeEventListener('input', diff._frontListener);
+  if (diff) diff.addEventListener('input', diff._frontListener = () => {
+    const output = $('frontForecast'), i = warIndexOf(SAVE.level);
+    if (output && i >= 0) output.textContent = frontGain(w, i);
+    if (refresh) refresh();
+  });
   if (!cv) return;
   let hi = Math.max(0, warIndexOf(SAVE.level)), hov = -1, raf = 0;
   const info = $('wmInfo');
@@ -253,13 +262,7 @@ function bindWar() {
     if (og) og.onclick = () => { AU.init(); if (!opBegin(+og.dataset.lvl)) { AU.play('err'); return; } AU.play('done'); startMission(SAVE.level); G.briefTab = 'mission'; showStart(); };
   };
   showInfo(hi);
-  const diff = $('diff');
-  if (diff && diff._frontListener) diff.removeEventListener('input', diff._frontListener);
-  if (diff) diff.addEventListener('input', diff._frontListener = () => {
-    const output = $('frontForecast'), i = warIndexOf(SAVE.level);
-    if (output && i >= 0) output.textContent = frontGain(w, i);
-    showInfo(hi);
-  });
+  refresh = () => showInfo(hi);
   let tip = $('wmtip'); if (!tip) { tip = document.createElement('div'); tip.id = 'wmtip'; tip.className = 'hidden'; document.body.appendChild(tip); }
   const view = () => { // Reserve space below the last row for two-line labels.
     const cw = cv.clientWidth || 600, ch = cv.clientHeight || 300, s = Math.min(cw / WAR_W, (ch - 22) / WAR_H);
@@ -382,12 +385,12 @@ function warFactionIcon(g, x, y, r, f) {
 function warResHtml() {
   const r = G.warRes; if (!r || G.daily) return '';
   const ev = [];
-  if (r.freed) ev.push('<small class="up">Sector liberated' + (SAVE.sector === 2 ? ' · Pearl trim unlocked' : '') + '</small>');
-  else if (r.from < 100 && r.to >= 100) ev.push('<small class="up">Planet liberated' + (r.opened.length ? ' · Routes to ' + r.opened.join(', ') : '') + '</small>');
-  if (r.foothold) ev.push('<small class="up">Foothold secured · half the sector held</small>');
-  if (r.defended) ev.push('<small class="up">Defence held</small>');
-  for (const n of r.lost) ev.push('<small class="down">' + n + ' contested</small>');
+  if (r.freed) ev.push('<small class="up">✔ Sector liberated' + (SAVE.sector === 2 ? ' · Pearl trim unlocked' : '') + '</small>');
+  else if (r.from < 100 && r.to >= 100) ev.push('<small class="up">✔ Planet liberated' + (r.opened.length ? ' · Routes to ' + r.opened.join(', ') : '') + '</small>');
+  if (r.foothold) ev.push('<small class="up">✔ Foothold secured · half the sector held</small>');
+  if (r.defended) ev.push('<small class="up">✔ Defence held</small>');
+  for (const n of r.lost) ev.push('<small class="down">✕ ' + n + ' contested</small>');
   if (r.attack) ev.push('<small class="down">⚠ ' + r.attack.name + ' · Defend within ' + r.attack.left + ' missions</small>');
-  return '<div class="res-bar wm-res"><div><span>' + r.name + '</span><b class="' + (r.gain > 0 ? 'up' : r.gain < 0 ? 'down' : '') + '">' + (r.gain >= 0 ? '+' : '') + r.gain + '%</b></div><div class="lib-bar"><i id="warFill" style="width:' + r.from + '%" data-to="' + r.to + '"></i></div>' + (ev.length ? ev.join('') : '<small>' + r.to + '%</small>') + '</div>';
+  return resLibBar({ id: 'warFill', cls: 'wm-res', k: r.name, sub: 'Planet liberation', from: r.from, to: r.to, gain: r.gain, ev });
 }
-function warResAnim(ms) { setTimeout(() => { const f = $('warFill'); if (f) f.style.width = f.dataset.to + '%'; }, ms); }
+function warResAnim(ms) { setTimeout(() => { const f = $('warFill'); if (!f) return; f.style.width = f.dataset.to + '%'; if (typeof resLibCount === 'function') resLibCount(f); }, ms); }

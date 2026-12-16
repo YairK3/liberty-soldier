@@ -8,7 +8,7 @@ const key = k => page.keyboard.press(k);
 const bind = async (code, k) => { await page.click('[data-action="'+code+'"]'); await key(k); };
 const shot = name=>page.screenshot({path:'docs/controls/'+name+'.jpg',quality:85});
 try {
-  await run(()=>setBriefTab('settings')); await page.click('#controlsBtn');
+  await run(()=>setBriefTab('controls')); await page.click('#shipTerm #controlsBtn');
   await shot('bindings');
   await bind('KeyW','i'); await bind('KeyS','k'); await bind('KeyD','l'); await bind('KeyA','j');
   await bind('KeyE','u'); await bind('Space','h');
