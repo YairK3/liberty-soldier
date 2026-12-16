@@ -153,6 +153,7 @@ function draw(dt) {
   const sh = G.shake * SAVE.acc.shake;
   const so = shakeOffset(sh), sx = so[0] + G.kick.x * SAVE.acc.kick, sy = so[1] + G.kick.y * SAVE.acc.kick; // smooth shake + recoil/blast kick
   { const kd = Math.exp(-dt * 14); G.kick.x *= kd; G.kick.y *= kd; G.bloom = Math.max(0, G.bloom - dt * 25); }
+  atmTick(dt, sx, sy); // 08c-atmos: wind drift for the cloud, fog and particle layers, and this frame's sky light
   const cx = G.cam.x, cy = G.cam.y;
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
   const viewX = cx - sx / SCALE, viewY = cy - sy / SCALE;

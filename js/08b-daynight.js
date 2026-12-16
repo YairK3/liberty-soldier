@@ -17,10 +17,10 @@ const TOD_KEYS = ['dawn', 'day', 'dusk', 'night'];
 const TOD_START = { dawn: 5.2, day: 9.5, dusk: 17.2, night: 21.5 }; // first hour of each start (plus up to 1.4 h)
 const TOD_SPAN = 8; // game hours that pass over the 25-minute mission clock
 const WEATHER = { // sight: bug sight multiplier at full density; clear: radius (units) you can see well; veil: fog alpha past it
-  fog: { name: 'Fog Banks', icon: '≋', desc: 'Thick rolling fog. You see little past a short range, and so do the bugs.', col: '#b8c6cc', rgb: [44, 50, 56], sight: 0.6, clear: 170, veil: 0.8 },
-  blizzard: { name: 'Blizzard', icon: '❄', desc: 'Driving snow. Short sight both ways, the wind pushes you and stamina recovers slower.', col: '#cfe6ff', rgb: [100, 114, 132], sight: 0.65, clear: 235, veil: 0.8 },
-  ashstorm: { name: 'Ash Storms', icon: '≋', desc: 'Ash gusts come and go, with a warning. In a gust you and the bugs are half blind.', col: '#e0915a', rgb: [56, 42, 36], sight: 0.5, clear: 190, veil: 0.82 },
-  duststorm: { name: 'Dust Storms', icon: '≋', desc: 'Dust gusts come and go, with a warning. In a gust you and the bugs are half blind.', col: '#e0b46e', rgb: [74, 58, 44], sight: 0.5, clear: 190, veil: 0.82 },
+  fog: { name: 'Fog Banks', icon: '≋', desc: 'Thick rolling fog. You see little past a short range, and so do the bugs.', col: '#b8c6cc', rgb: [128, 138, 146], sight: 0.6, clear: 170, veil: 0.8 },
+  blizzard: { name: 'Blizzard', icon: '❄', desc: 'Driving snow. Short sight both ways, the wind pushes you and stamina recovers slower.', col: '#cfe6ff', rgb: [172, 186, 204], sight: 0.65, clear: 235, veil: 0.8 },
+  ashstorm: { name: 'Ash Storms', icon: '≋', desc: 'Ash gusts come and go, with a warning. In a gust you and the bugs are half blind.', col: '#e0915a', rgb: [88, 72, 64], sight: 0.5, clear: 190, veil: 0.82 },
+  duststorm: { name: 'Dust Storms', icon: '≋', desc: 'Dust gusts come and go, with a warning. In a gust you and the bugs are half blind.', col: '#e0b46e', rgb: [140, 106, 74], sight: 0.5, clear: 190, veil: 0.82 },
 };
 const WEATHER_BY_BIOME = { spores: ['fog', 'duststorm'], ash: ['fog', 'ashstorm'], snow: ['fog', 'blizzard'] };
 function isStorm(k) { return k === 'ashstorm' || k === 'duststorm'; }
@@ -59,7 +59,7 @@ const FLARES = []; // { x, y, t, life, h }
 const FLARE_R = 540, FLARE_LIFE = 25, FLARE_UP = 0.9; // light radius, seconds lit, seconds climbing before it pops
 function envStart() {
   const w = G.world;
-  WX.layer = null; WX.reuse = false;
+  WX.reuse = false; atmReset(); // 08c-atmos: wind drift and sky cache start over
   WX.t = 0; WX.on = 0; WX.gust = 0; WX.warned = false; WX.next = rand(35, 55); WX.sndT = 2; WX.ang = w.windA || 0; WX.px = WX.py = 0;
   WX.dens = w.weather === 'fog' ? 0.9 : w.weather === 'blizzard' ? 0.8 : w.weather ? 0.15 : 0;
   FLARES.length = 0;
@@ -126,23 +126,12 @@ function envSight(px, py) {
   return Math.max(0.3, m);
 }
 
-/* ambient light for ambientNow (08-fx): the day/night tint, then weather */
-function envAmbKey() { dnState(); return (Math.round(DN.h * 10)) + (G.world && G.world.weather && !G.tut ? G.world.weather + Math.round(WX.dens * 10) : ''); }
-function envAmbient(base) {
-  const d = DN, out = [0, 0, 0];
-  out[0] = base[0] * d.k * (1 - d.m) + d.r * d.m; out[1] = base[1] * d.k * (1 - d.m) + d.g * d.m; out[2] = base[2] * d.k * (1 - d.m) + d.b * d.m;
-  const k = G.tut ? null : G.world && G.world.weather, dens = WX.dens;
-  if (k === 'fog') { const gy = (out[0] + out[1] + out[2]) / 3; for (let i = 0; i < 3; i++) out[i] = lerp(out[i], gy * 0.8, 0.3 * dens); } // flat, dim grey light
-  else if (k === 'blizzard') { const c = [190, 204, 228], l = d.k / 1.32; for (let i = 0; i < 3; i++) out[i] = lerp(out[i], c[i] * l, 0.18 * dens); }
-  else if (isStorm(k)) { const c = WEATHER[k].rgb; for (let i = 0; i < 3; i++) out[i] = lerp(out[i], c[i] * (0.4 + 0.6 * d.k / 1.32), 0.45 * dens) * (1 - 0.15 * dens); } // brownout
-  for (let i = 0; i < 3; i++) out[i] = clamp(out[i], 0, 255);
-  return out;
-}
-function envGradeK() { const d = DN; return 1 + 0.3 * d.dark - 0.2 * d.day; } // the colour grade is stronger at night, lighter by day
-
+/* cache key of the sky light (atmSky in 08c-atmos works out the colours: the hour, then weather) */
+function envAmbKey() { dnState(); return (Math.round(DN.h * 50)) + (G.world && G.world.weather && !G.tut ? G.world.weather + Math.round(WX.dens * 25) : ''); } // 0.02 h and 4% density steps: no visible jumps
 /* extra lights on the light map (called from renderLighting) */
 function dnLights(L, E, lg, gg, amb, w, vis) {
   const d = DN, p = G.player, t = G.t;
+  if (FX.glowStrength) atmGlow(gg); // sun and moon shafts in the air (08c-atmos)
   if (d.dark > 0.05 && !p.dead && p.dropT <= 0 && !p.mech && !(G.shuttle && G.shuttle.state === 'leave')) { // at night the flashlight throws further
     lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.6 * d.dark; lg.drawImage(FX.cone, 0, -150, 780 * attLight(), 300); lg.restore();
   }
@@ -190,17 +179,6 @@ function drawThreatGlints() {
 }
 
 /* screen space: low-graphics night, weather veil, fog banks, driving snow/grit, flare heads. Called after the light map. */
-const ENV_P = [];
-{ const r = mulberry32(911); for (let i = 0; i < 260; i++) ENV_P.push({ x: r(), y: r(), d: 0.5 + r() * 1.1, s: 0.6 + r() * 1.2, ph: r() * TAU }); }
-const FOG_BANKS = [];
-{ const r = mulberry32(313); for (let i = 0; i < 9; i++) FOG_BANKS.push({ x: r(), y: r(), s: 0.45 + r() * 0.5, v: 8 + r() * 14, a: 0.6 + r() * 0.4 }); }
-const FOG_SPR = {};
-function fogSprite(r, g, b) { // FX.cloud tinted (quantised colour so the cache stays small)
-  r = (r >> 4) << 4; g = (g >> 4) << 4; b = (b >> 4) << 4;
-  const key = r + ',' + g + ',' + b; let s = FOG_SPR[key]; if (s) return s;
-  s = fxCanvas(256, 256); const c = s.getContext('2d'); c.drawImage(FX.cloud, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = 'rgb(' + key + ')'; c.fillRect(0, 0, 256, 256);
-  return (FOG_SPR[key] = s);
-}
 function drawEnvOverlay(dt, hi) {
   const w = G.world, p = G.player; if (!w || w.hour == null) return;
   const d = dnState(), k = G.tut ? null : w.weather, dens = WX.dens;
@@ -213,53 +191,12 @@ function drawEnvOverlay(dt, hi) {
     g.addColorStop(0, 'rgba(6,10,24,0)'); g.addColorStop(1, 'rgba(6,10,24,' + a.toFixed(3) + ')');
     ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
   }
-  if (FX.weather && k && dens > 0.03) {
-    const W = WEATHER[k], c = W.rgb, cr = (c[0] * air) | 0, cg = (c[1] * air) | 0, cb = (c[2] * air) | 0;
-    const A = 0.53 * W.veil * dens, R0 = W.clear * (1.25 - 0.25 * dens) * SCALE, R1 = R0 + (k === 'fog' ? 95 : 130) * SCALE, cx = psx + ca * 50 * SCALE, cy = psy + sa * 50 * SCALE;
-    // Cache only the soft veil and banks. Snow streaks and flare heads stay live.
-    const scale = FX.lk;
-    const width = Math.ceil(VW * scale), height = Math.ceil(VH * scale);
-    if (!WX.layer || WX.layer.width !== width || WX.layer.height !== height) {
-      WX.layer = fxCanvas(width, height);
-      WX.reuse = false;
-    }
-    if (!WX.reuse || WX.kind !== k || Math.abs(cx - WX.x) + Math.abs(cy - WX.y) > 6) {
-      WX.x = cx; WX.y = cy; WX.kind = k; WX.reuse = true;
-      const fog = WX.layer.getContext('2d');
-      fog.setTransform(scale, 0, 0, scale, 0, 0);
-      fog.clearRect(0, 0, VW, VH);
-      const g = fog.createRadialGradient(cx, cy, R0 * 0.5, cx, cy, R1), col = 'rgba(' + cr + ',' + cg + ',' + cb + ',';
-      g.addColorStop(0, col + (A * 0.06).toFixed(3) + ')'); g.addColorStop(0.55, col + (A * 0.62).toFixed(3) + ')'); g.addColorStop(1, col + A.toFixed(3) + ')');
-      fog.fillStyle = g; fog.fillRect(0, 0, VW, VH);
-      if (!FX.reducedWeather && FX.cloud && k !== 'blizzard') { // rolling banks drift through, anchored to the ground
-        const spr = fogSprite(cr, cg, cb), span = VW * 1.8;
-        for (const b of FOG_BANKS) {
-          const s = b.s * Math.max(VW, VH), x = ((b.x * span - G.cam.x * SCALE + WX.t * b.v * SCALE * (isStorm(k) ? 6 : 1)) % span + span) % span - s * 0.6, y = ((b.y * VH * 1.6 - G.cam.y * SCALE) % (VH * 1.6) + VH * 1.6) % (VH * 1.6) - s * 0.4;
-          fog.globalAlpha = 0.12 * dens * b.a * clamp(Math.hypot(x - psx, y - psy) / (s * 0.55), 0.2, 1); fog.drawImage(spr, x - s * 0.5, y - s * 0.35, s, s * 0.7);
-        }
-        fog.globalAlpha = 1;
-      }
-    } else WX.reuse = false;
-    ctx.drawImage(WX.layer, 0, 0, VW, VH);
-    if (k !== 'fog') { // driving snow or grit along the wind, two depth layers, one stroke each
-      const n = Math.round((FX.reducedWeather ? 90 : 260) * dens), wx = Math.cos(WX.ang), wy = Math.sin(WX.ang), spd = k === 'blizzard' ? 520 : 760;
-      ctx.lineCap = 'round';
-      for (let layer = 0; layer < 2; layer++) {
-        ctx.beginPath();
-        for (let i = layer; i < n; i += 2) {
-          const m = ENV_P[i], dd = m.d * (layer ? 1.6 : 1), L = (k === 'blizzard' ? 9 : 14) * dd * m.s;
-          const x = ((m.x * VW + WX.t * wx * spd * dd + Math.sin(WX.t * 2 + m.ph) * 10 - G.cam.x * SCALE * dd) % VW + VW) % VW;
-          const y = ((m.y * VH + WX.t * (wy * spd + (k === 'blizzard' ? 120 : 0)) * dd - G.cam.y * SCALE * dd) % VH + VH) % VH;
-          ctx.moveTo(x, y); ctx.lineTo(x - wx * L, y - wy * L);
-        }
-        const pc = k === 'blizzard' ? [240, 246, 255] : [Math.min(255, c[0] + 50), Math.min(255, c[1] + 40), Math.min(255, c[2] + 30)], la = Math.max(air, 0.35);
-        ctx.strokeStyle = 'rgb(' + ((pc[0] * la) | 0) + ',' + ((pc[1] * la) | 0) + ',' + ((pc[2] * la) | 0) + ')';
-        ctx.lineWidth = (k === 'blizzard' ? 2.2 : 1.3) * (layer ? 1.8 : 1); ctx.globalAlpha = (layer ? 0.5 : 0.75) * Math.min(1, dens * 1.3);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1; ctx.lineCap = 'butt';
-    }
-    if (isStorm(k) && WX.gust > 0.02) { ctx.fillStyle = 'rgba(' + c[0] + ',' + ((c[1] * 0.8) | 0) + ',' + ((c[2] * 0.6) | 0) + ',' + (0.2 * WX.gust * air).toFixed(3) + ')'; ctx.fillRect(0, 0, VW, VH); } // brownout
+  // the moving air (08c-atmos): fog banks, blizzard and storm sheets, spindrift, ground mist, light scattered by all of it; then the
+  // driving snow or grit. The clear pocket round the soldier follows WEATHER[k].clear and .veil exactly as the sight rules do.
+  if (FX.weather) {
+    const wk = k && dens > 0.03 ? k : null;
+    atmAir(hi, wk, dens, psx, psy, ca, sa, air);
+    if (wk && wk !== 'fog') atmStorm(wk, dens, air, !hi || FX.reducedWeather);
   }
   if (FLARES.length) { // flare heads shine through fog and darkness; on low the lit pool is a cheap additive disc
     ctx.globalCompositeOperation = 'lighter';
