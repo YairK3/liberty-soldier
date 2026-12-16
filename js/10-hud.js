@@ -1308,42 +1308,50 @@ function bindVol() {
 }
 pauseGame.refresh = () => { G.state = 'play'; pauseGame(); };
 function resumeGame() { hideScreen(); G.state = 'play'; input.active = true; AU.init(); aqReset(false); }
+/* ---------- results: the after-action report as a full-screen ship terminal (styles in result.css) ----------
+   The same frame as the pause screen: a header (MISSION COMPLETE / FAILED, planet / mission / difficulty, sample
+   bank, sector, veteran rank), the MISSION LEDGER on the left (rows count up one by one with a tick: the value,
+   then the reward; the total lands last) and the ASSESSMENT on the right (medal, liberation bars that slide from
+   the old value, Major Order and operation cards, the debrief line) over the continue button, key hints in the
+   footer. Enter, Space or a click continue after 0.6 s (a pad's A through menuPad, which finds #againBtn focused);
+   Esc or a pad's B finish the count at once (showResult.skip). A second render supersedes the first one's timers. */
 function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
-  const w = G.world, di = G.diffIdx, rec = G.receipt || {}, x = rec.xp || { base: 0, kills: 0, medal: 0, scale: 1 };
+  if (showResult.stop) showResult.stop();
+  const w = G.world, di = G.diffIdx, rec = G.receipt || {}, x = rec.xp || { base: 0, kills: 0, medal: 0, scale: 1 }, esc = TERM.esc;
   const acc = G.shots ? Math.min(100, Math.round(G.hits / G.shots * 100)) : 0, medal = G.medal || '', earn = G.earn || { c: 0, r: 0, mult: 1 };
   const XP = n => '+' + Math.round(n) + ' XP', nests = (w.nests || []).length, gold = (8 + nests) * 60, silver = (12 + nests) * 60;
   const pills = (c, r) => '<span class="rs-smp">' + (c || !r ? TERM.glyph('sample-c') + '<span>+' + c + '</span>' : '') + (r ? TERM.glyph('sample-r') + '<span>+' + r + '</span>' : '') + '</span>';
   const opPay = G.opRes && G.opRes.done && G.opRes.pay; // an operation's end bonus is paid after the mission's own sums
   const lostS = (G.samples || 0) - (G.salvage || 0), sec = G.libDone ? (SAVE.sector || 2) - 1 : (SAVE.sector || 1);
-  // the ledger: each row counts its value (v) and its reward (x) up in turn; vt / xh are static text
+  const quiet = (G.quietObjectives || 0) + Number(G.quietOptional || 0), banked = (rec.total || 0) + (opPay ? opPay.c + opPay.r : 0);
+  // the ledger: each row counts its value (v) and then its reward (x) up; vt / xh are static text
   const rows = [
     { k: win ? 'Extraction' : 'Mission', sub: win ? 'Shuttle boarded' : 'Deployment credit', vt: win ? 'Complete' : 'Failed', vc: win ? 'up' : 'down', x: x.base },
-    { k: 'Kills', sub: acc + '% accuracy · ' + G.stratUsed + ' stratagems', v: G.kills, x: x.kills },
+    { k: 'Kills', sub: acc + '% accuracy · ' + (G.stratUsed || 0) + ' stratagems', v: G.kills, x: x.kills },
     { k: 'Deaths', sub: G.ffDeaths ? 'Own fire · ' + G.ffDeaths : G.deaths ? 'Reinforced ' + G.deaths + '×' : 'No reinforcements used', v: G.deaths, vc: G.deaths ? 'down' : '' },
-    win ? { k: 'Samples extracted', sub: rec.lostC + ' common · ' + rec.lostR + ' rare × ' + earn.mult + ' pay', v: earn.c + earn.r, xh: pills(earn.c, earn.r), smp: 1 }
+    win ? { k: 'Samples extracted', sub: (rec.lostC || 0) + ' common · ' + (rec.lostR || 0) + ' rare × ' + earn.mult + ' pay', v: earn.c + earn.r, xh: pills(earn.c, earn.r), smp: 1 }
       : { k: 'Samples lost', sub: 'Half of ' + (rec.lostC || 0) + ' common salvaged · ' + (rec.lostR || 0) + ' rare lost', v: lostS, vc: lostS ? 'down' : '', xh: G.salvage ? pills(G.salvage, 0) : null, smp: 1 },
     ...outRows().map(r => ({ k: r[0], sub: 'Of ' + w.outposts.length + ' installation' + (w.outposts.length > 1 ? 's' : '') + ' on the planet', v: r[1], x: outXp() || null })),
     ...poiRows().map(r => ({ k: 'Points of interest', sub: r[0] + ' · ' + w.pois.length + ' on the planet', v: r[1] })),
     { k: 'Mission time', sub: win && !G.daily ? 'Gold under ' + fmtTime(gold) + ' with no deaths' : 'Destroyer window ' + fmtTime(missionLimit()), v: Math.round(G.clock || 0), time: 1, x: x.medal || null },
     { k: 'Difficulty', sub: DIFFS[di].name + ((G.mods || []).length ? ' · ' + G.mods.map(id => modById(id) ? modById(id).name : id).join(', ') : ''), xh: '×' + x.scale, cls: 'mult' },
-    { k: 'Stealth bonus', sub: 'Silent kills ' + G.takedowns + ' · Calls stopped ' + G.interruptions, v: G.quietObjectives + Number(G.quietOptional), x: G.stealthXP, tip: 'Quiet objectives, silent kills and stopped calls. Not scaled by difficulty.' },
+    { k: 'Stealth bonus', sub: 'Quiet objectives ' + quiet + ' · silent kills ' + (G.takedowns || 0) + ' · calls stopped ' + (G.interruptions || 0), x: G.stealthXP || 0, tip: 'Quiet objectives, silent kills and stopped calls. Not scaled by difficulty.' },
     ...(opPay ? [{ k: 'Operation bonus', sub: 'Grade ' + opPay.grade + ' · +' + opPay.c + ' common, +' + opPay.r + ' rare', x: opPay.xp }] : []),
-    { k: 'Total', sub: G.rankUp ? 'Rank up · rank ' + G.rankUp : 'Rank ' + vetRank(), v: (rec.total ?? 0) + (opPay ? opPay.c + opPay.r : 0), pre: TERM.glyph('sample-c'), plus: 1, x: G.xpGain || 0, cls: 'total', vc: 'up' },
+    { k: 'Total', sub: G.rankUp ? 'Rank up · rank ' + G.rankUp : 'Rank ' + vetRank(), v: banked, pre: TERM.glyph('sample-c'), plus: 1, x: G.xpGain || 0, cls: 'total', vc: 'up' },
   ];
-  const rowHtml = (r, i) => '<div class="rs-row' + (r.cls ? ' ' + r.cls : '') + '" id="rr' + i + '"' + (r.tip ? ' data-tip="' + r.tip + '"' : '') + '>' +
+  const rowHtml = (r, i) => '<div class="rs-row' + (r.cls ? ' ' + r.cls : '') + (r.v == null && !r.vt ? ' nv' : '') + '" id="rr' + i + '"' + (r.tip ? ' data-tip="' + esc(r.tip) + '"' : '') + '>' +
     '<span class="rs-k">' + r.k + (r.sub ? '<small>' + r.sub + '</small>' : '') + '</span>' +
     '<b class="rs-v' + (r.vc ? ' ' + r.vc : '') + '">' + (r.pre || '') + '<span class="n">' + (r.vt || (r.v == null ? '' : '–')) + '</span></b>' +
     '<em class="rs-x">' + (r.xh != null ? r.xh : r.x != null ? '<span class="n">–</span>' : '<i class="nil">—</i>') + '</em></div>';
-  const n0 = rows.findIndex(r => r.cls === 'mult'); // difficulty, stealth, operation bonus and total sit under the rule
+  const n0 = rows.findIndex(r => r.cls === 'mult'); // difficulty, stealth, operation bonus and the total sit under the rule
   const perk = G.rankUp && VET_PERKS.find(p => p.r === G.rankUp);
-  const ledger = TERM.div(G.daily ? 'Daily op ledger' : 'Mission ledger', 'M' + String(G.level).padStart(2, '0') + ' · ' + fmtTime(G.clock || 0)) +
-    '<div class="rs-lh"><span>Entry</span><span>Value</span><span>Reward</span></div>' +
+  const ledger = '<div class="t-panel rs-ledger"><div class="rs-lh"><span>Entry</span><span>Value</span><span>Reward</span></div>' +
     '<div class="rs-rows">' + rows.slice(0, n0).map((r, i) => rowHtml(r, i)).join('') + '</div>' +
-    '<div class="rs-sum">' + rows.slice(n0).map((r, i) => rowHtml(r, n0 + i)).join('') + '</div>' +
+    '<div class="rs-sum">' + rows.slice(n0).map((r, i) => rowHtml(r, n0 + i)).join('') + '</div></div>' +
     (perk ? '<div class="rs-perk" id="rsPerk"><b>Rank ' + G.rankUp + '</b> perk unlocked · ' + perk.text + '</div>' : '') +
     receiptHtml(win);
-  // the medal frame: a medal drops in at the end of the count; a loss shows the cause instead; a Daily Op its score
+  // the medal frame: the medal drops in when the count ends; a loss shows the cause instead, a Daily Op its score
   const tiers = '<ul class="rs-tiers">' + [['gold', '0 KIA · under ' + fmtTime(gold)], ['silver', '≤2 KIA · under ' + fmtTime(silver)], ['bronze', 'Any extraction']]
     .map(t => '<li class="' + t[0] + '" data-m="' + t[0] + '"><i></i><b>' + t[0] + '</b><span>' + t[1] + '</span></li>').join('') + '</ul>';
   const why = (k, v, c) => v ? '<div class="t-kv"><span>' + k + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></div>' : '';
@@ -1351,7 +1359,7 @@ function showResult(win) {
     ? '<section class="rs-medal t-brk fail"><div id="medal"><div class="rs-fail"><i>✕</i><span>No medal<small>Mission failed</small></span></div></div>' +
       '<div class="rs-why">' + why('Cause', G.failWhy || 'Extraction failed', 'down') + why('Last hit', G.lastCause) + why('Salvaged', G.salvage ? G.salvage + ' common' : 'Nothing', G.salvage ? 'up' : '') + (G.dayScore ? why('Daily score', G.dayScore.score + (G.dayScore.best ? ' · best' : '')) : '') + '</div></section>'
     : G.daily ? '<section class="rs-medal t-brk"><div id="medal"><div class="rs-daily"><b>' + (G.dayScore ? G.dayScore.score : 0) + '</b><span>Daily score<small>' + (G.dayScore && G.dayScore.best ? 'Best today' : 'Today’s best stands') + '</small></span></div></div>' +
-      '<div class="rs-why">' + why('Pay', '×' + earn.mult) + why('Kills', G.kills) + why('Time', fmtTime(G.clock || 0)) + '</div></section>'
+      '<div class="rs-why">' + why('Pay', '×' + earn.mult) + why('Kills', String(G.kills)) + why('Time', fmtTime(G.clock || 0)) + '</div></section>'
     : '<section class="rs-medal t-brk" id="rsMedal"><div id="medal"><div class="rs-await"><i></i><span>Assessing<small>Mission rating</small></span></div></div>' + tiers + '</section>';
   const libFrom = G.libDone ? clamp(100 - (G.libGain || 0), 0, 100) : clamp((SAVE.lib || 0) - (G.libGain || 0), 0, 100), libTo = G.libDone ? 100 : (SAVE.lib || 0);
   const o = SAVE.order;
@@ -1363,67 +1371,111 @@ function showResult(win) {
   const progress = (G.daily ? '' : TERM.div('Liberation', 'Sector ' + sec) + (typeof warResHtml === 'function' ? warResHtml() : '') +
       resLibBar({ id: 'libFill', k: 'Sector ' + sec, sub: 'Sector liberation', from: libFrom, to: libTo, gain: G.libGain || 0, ev: G.libDone ? ['<small class="up">✔ Sector liberated</small>'] : [] })) +
     (mo || G.opRes ? TERM.div('Orders') + mo + opResHtml() : ''); // 06e: operation progress or summary
-  const s = SAVE.samples, rk = rankOf(SAVE.xp || 0), rmax = rk.rank >= VET_MAX, rxp = rmax ? 1 : rk.into / Math.max(1, rk.need), fac = facInfo(w.faction);
-  const meta = '<span class="rs-st">' + (win ? '✔ Extracted' : '✕ ' + (G.departed ? 'Stranded' : 'Lost')) + '</span><b>' + w.name + '</b><span>Mission ' + G.level + '</span><span>' + DIFFS[di].name + '</span><span style="color:' + fac.col + '">' + fac.name + '</span>' +
-    (G.daily ? '<span class="tag">Daily op</span>' : '') + (G.opRes ? '<span class="tag">Op ' + G.opRes.name + '</span>' : '');
+  // header: the bank after this mission, and the rank as it was before (it moves when the total lands)
+  const s = SAVE.samples, rk = rankOf(SAVE.xp || 0), rk0 = rankOf(Math.max(0, (SAVE.xp || 0) - (G.xpGain || 0)));
+  const rkFrac = r => r.rank >= VET_MAX ? 1 : r.into / Math.max(1, r.need), rkName = r => (SAVE.prestige ? 'P' + SAVE.prestige + ' · ' : '') + 'Rank ' + r.rank;
+  const rkSub = r => r.rank >= VET_MAX ? 'Max rank' : Math.round(rkFrac(r) * 100) + '% to next';
+  const fac = typeof facInfo === 'function' ? facInfo(w.faction) : null;
+  const mode = G.daily ? 'Daily op · mission ' + G.level : 'Mission ' + G.level;
+  const hint = (k, label, attrs, cls) => '<button class="t-hint' + (cls ? ' ' + cls : '') + '" type="button" ' + attrs + '>' + TERM.kc(k) + '<span>' + label + '</span></button>';
   const label = G.daily ? 'Daily briefing' : (opAgainText() || (win ? 'Mission ' + SAVE.level + ' briefing' : 'Back to briefing'));
   MTIP.hide();
   const screen = $('screen');
   screen.className = 'term-bg rs-bg';
-  screen.innerHTML = '<div id="resTerm" class="' + (win ? 'win' : 'lose') + (G.daily ? ' is-daily' : '') + '" role="dialog" aria-label="Mission report">' +
-    '<header class="t-head rs-head"><div class="t-id"><div class="t-title"><span class="t-emb">' + TERM.emblem() + '</span><h1 class="rs-h">' + (win ? 'Mission complete' : 'Mission failed') + '</h1><span class="t-sub">' + (G.daily ? 'Daily op report' : 'After-action report') + '</span></div>' +
-      '<div class="rs-meta">' + meta + '</div></div>' +
-      '<div class="t-tele"><div class="t-cur" id="rsBank" data-tip="Sample bank after this mission">' +
-        '<span><span class="t-cur-k">CMN</span>' + TERM.glyph('sample-c') + '<b>' + s.c + '</b></span><span><span class="t-cur-k">RARE</span>' + TERM.glyph('sample-r') + '<b>' + s.r + '</b></span>' +
-        '<span><span class="t-cur-k">MEDALS</span>' + TERM.glyph('medal') + '<b>' + Object.keys(SAVE.medals || {}).length + '</b></span><span><span class="t-cur-k">SECTOR ' + (SAVE.sector || 1) + '</span><b>' + (SAVE.lib || 0) + '%</b></span></div>' +
-        '<div class="t-rank" id="rsRank" data-tip="Veteran rank · ' + (rmax ? 'max' : rk.into + ' / ' + rk.need + ' XP') + (perk ? '&#10;Rank ' + G.rankUp + ': ' + perk.text : '') + '"><b>' + (SAVE.prestige ? 'P' + SAVE.prestige + ' · ' : '') + 'Rank ' + rk.rank + '</b><small>' + (G.rankUp ? '<span class="rs-ru">Rank up</span>' : '') + '<span>' + (rmax ? 'Max rank' : Math.round(rxp * 100) + '% to next') + '</span></small><i><u style="width:' + Math.round(rxp * 100) + '%"></u></i></div></div></header>' +
-    '<main class="t-body"><div class="t-view rs-view"><div class="t-cols">' +
-      '<section class="t-col rs-left"><div class="t-scroll">' + ledger + '</div></section>' +
-      '<section class="t-col rs-right"><div class="t-scroll">' + medalBox + progress + intel + '</div></section>' +
+  screen.innerHTML = '<div id="resTerm" class="' + (win ? 'win' : 'lose') + (G.daily ? ' is-daily' : '') + '" role="dialog" aria-modal="true" aria-labelledby="rsTitle">' +
+    '<main class="t-body rs-body"><div class="t-view"><div class="t-cols">' +
+      '<section class="t-col rs-left"><h2 class="rs-h2">Mission ledger<em>M' + String(G.level).padStart(2, '0') + ' · ' + fmtTime(G.clock || 0) + ' on the ground</em></h2>' +
+        '<div class="t-scroll">' + ledger + '</div></section>' +
+      '<section class="t-col rs-right"><h2 class="rs-h2">Assessment<em>' + (G.daily ? 'Daily op · no campaign progress' : G.libDone ? 'Sector ' + sec + ' liberated' : 'Sector ' + sec + ' · ' + (SAVE.lib || 0) + '% liberated') + '</em></h2>' +
+        '<div class="t-scroll">' + medalBox + progress + intel + '</div>' +
+        '<div class="rs-cmd">' + TERM.btn(label, { kind: 'amber rs-go', wide: true, id: 'againBtn', key: 'Enter' }) + '</div></section>' +
     '</div></div></main>' +
-    '<footer class="t-foot rs-foot"><div><span class="rs-saved"><i></i>Report filed · progress saved</span></div>' +
-      '<div><button class="t-btn amber rs-go" id="againBtn">' + TERM.kc('Space') + TERM.kc('Enter') + '<b>' + label + '</b></button></div></footer></div>';
+    '<header class="t-head rs-head"><div class="t-id">' +
+      '<div class="t-title"><span class="t-emb">' + TERM.emblem() + '</span><h1 class="rs-h" id="rsTitle">' + (win ? 'Mission complete' : 'Mission failed') + '</h1>' +
+        '<span class="rs-chip"><i></i>' + (G.daily ? 'Daily op report' : 'After-action report') + '</span></div>' +
+      '<div class="rs-sub"><b>' + w.name + '</b><span>' + mode + '</span><span class="rs-diff" data-d="' + di + '">' + DIFFS[di].name + '</span>' +
+        (G.opRes ? '<span class="rs-op">Operation ' + G.opRes.name + '</span>' : '') +
+        '<em>' + w.pal.name + (fac ? ' · <i style="color:' + fac.col + '">' + fac.short + '</i>' : '') + '</em></div>' +
+    '</div><div class="t-tele rs-tele">' +
+      '<div class="rs-tm" id="rsBank" data-tip="Sample bank after this mission"><small>Sample bank' + (banked > 0 ? '<em>+' + banked + '</em>' : '') + '</small><b>' + TERM.glyph('sample-c') + s.c + ' ' + TERM.glyph('sample-r') + s.r + '</b></div>' +
+      (G.daily ? '' : '<div class="rs-tm" data-tip="Sector liberation: every planet at 100% frees the sector"><small>Sector ' + (SAVE.sector || 1) + '</small><b>' + (SAVE.lib || 0) + '%</b></div>') +
+      '<div class="t-rank rs-rank" id="rsRank" data-tip="' + esc('Veteran rank · ' + (rk.rank >= VET_MAX ? 'max' : rk.into + ' / ' + rk.need + ' XP') + (perk ? '\nRank ' + G.rankUp + ': ' + perk.text : '')) + '">' +
+        '<b>' + rkName(rk0) + '</b><small>' + rkSub(rk0) + '</small><i><u style="width:' + Math.round(rkFrac(rk0) * 100) + '%"></u></i></div>' +
+    '</div></header>' +
+    '<footer class="t-foot rs-foot"><div>' + hint('Enter', 'Continue', 'data-rk="go"') + hint('Escape', 'Skip report', 'data-rk="skip" id="rsSkip"', 'rs-skip') + '</div>' +
+      '<div><span class="rs-saved"><i></i>Report filed · progress saved</span></div></footer></div>';
   screen.scrollTop = 0; MTIP.prepare();
-  // Rendering the report again supersedes pending timers and the old key listener.
-  const button = $('againBtn'), live = () => button.isConnected;
-  if (showResult.onEnter) removeEventListener('keydown', showResult.onEnter);
-  const STEP = 330, T0 = 300;
-  rows.forEach((r, i) => setTimeout(() => { // count each row up in turn
-    if (!live()) return;
-    const el = $('rr' + i); if (!el) return;
-    el.classList.add('in'); AU.play('tick');
-    if (r.smp) { const b = $('rsBank'); if (b) b.classList.add('pop'); }
-    if (r.cls === 'total' && G.rankUp) { const k = $('rsRank'); if (k) k.classList.add('pop', 'up'); const p = $('rsPerk'); if (p) p.classList.add('in'); }
-    const v = el.querySelector('.rs-v .n'), xv = el.querySelector('.rs-x .n'), t0 = performance.now();
-    const fv = n => r.time ? fmtTime(n) : (r.plus ? '+' : '') + n, step = now => {
-      const f = Math.min(1, (now - t0) / 400), e = 1 - (1 - f) ** 3;
-      if (r.v != null && !r.vt) v.textContent = fv(Math.round(r.v * e));
-      if (xv) xv.textContent = XP(r.x * e);
-      if (f < 1 && el.isConnected) requestAnimationFrame(step);
-    };
+  const root = $('resTerm'), button = $('againBtn'), live = () => button.isConnected;
+  pauseFade(root); // a column that scrolls fades at its foot (short windows)
+  // the count: steps run on timers; skip() runs the rest at once, without the per-row ticks
+  const steps = [], timers = [];
+  let fast = false, done = false, ready = false, gone = false;
+  const at = (t, fn) => steps.push({ t, fn });
+  const run = s => { if (s.ran || !live()) return; s.ran = true; s.fn(); };
+  const count = (el, to, fmt) => { // eased count-up over 0.4 s
+    if (fast || !el) { if (el) el.textContent = fmt(to); return; }
+    const t0 = performance.now(), step = now => { const f = Math.min(1, (now - t0) / 400), e = 1 - (1 - f) ** 3; el.textContent = fmt(f < 1 ? Math.round(to * e) : to); if (f < 1 && el.isConnected && !fast) requestAnimationFrame(step); else el.textContent = fmt(to); };
     requestAnimationFrame(step);
-  }, T0 + i * STEP));
+  };
+  const follow = el => { // keep the row being counted in view when the ledger scrolls (short windows)
+    const sc = el.closest('.t-scroll'); if (!sc || sc.scrollHeight <= sc.clientHeight) return;
+    const r = el.getBoundingClientRect(), b = sc.getBoundingClientRect();
+    if (r.bottom > b.bottom - 4) sc.scrollTo({ top: sc.scrollTop + r.bottom - b.bottom + 12, behavior: fast || TERM.reduced() ? 'auto' : 'smooth' });
+  };
+  const STEP = 330, T0 = 300;
+  rows.forEach((r, i) => at(T0 + i * STEP, () => { // count each row up in turn
+    const el = $('rr' + i); if (!el) return;
+    el.classList.add('in'); if (!fast) { AU.play('tick'); follow(el); }
+    if (r.smp) $('rsBank')?.classList.add('pop');
+    if (r.cls === 'total') {
+      const k = $('rsRank');
+      if (k) { k.querySelector('b').textContent = rkName(rk); k.querySelector('small').innerHTML = (G.rankUp ? '<span class="rs-ru">Rank up</span> · ' : '') + rkSub(rk); k.querySelector('u').style.width = Math.round(rkFrac(rk) * 100) + '%'; if (G.rankUp) k.classList.add('pop', 'up'); }
+      $('rsPerk')?.classList.add('in');
+    }
+    if (r.v != null && !r.vt) count(el.querySelector('.rs-v .n'), r.v, n => r.time ? fmtTime(n) : (r.plus ? '+' : '') + n);
+    count(el.querySelector('.rs-x .n'), r.x || 0, XP);
+  }));
   const tEnd = T0 + rows.length * STEP;
-  if (typeof warResAnim === 'function') warResAnim(T0 + 500); // the planet bar slides to its new value, then the sector bar
-  setTimeout(() => { if (!live()) return; const f = $('libFill'); if (f) f.style.width = libTo + '%'; resLibCount(f); }, T0 + 1100);
-  setTimeout(() => { if (!live()) return; for (const t of document.querySelectorAll('#resTerm .rs-ticks')) t.classList.add('go'); }, T0 + 1700);
-  if (medal) setTimeout(() => {
-    if (!live()) return; const m = $('medal'); if (!m) return;
+  if (typeof warResAnim === 'function') at(T0 + 500, () => warResAnim(0)); // the planet bar slides to its new value, then the sector bar
+  at(T0 + 1100, () => { const f = $('libFill'); if (f) { f.style.width = libTo + '%'; resLibCount(f); } });
+  at(T0 + 1700, () => { for (const t of root.querySelectorAll('.rs-ticks')) t.classList.add('go'); });
+  if (medal) at(tEnd + 200, () => {
+    const m = $('medal'); if (!m) return;
     m.innerHTML = '<div class="medal ' + medal + '"><i></i><span><em>Mission medal</em>' + medal.toUpperCase() + (G.medalNew ? '<small>NEW BEST</small>' : '<small>Mission ' + G.level + ' · best ' + (SAVE.medals[G.level] || medal) + '</small>') + '</span></div>';
-    const box = $('rsMedal'); if (box) { box.classList.add('got', medal); const t = box.querySelector('[data-m="' + medal + '"]'); if (t) t.classList.add('on'); }
+    const box = $('rsMedal'); if (box) { box.classList.add('got', medal); box.querySelector('[data-m="' + medal + '"]')?.classList.add('on'); }
     AU.play('done');
-  }, tEnd + 200);
-  let gone = false;
-  const go = () => { if (gone) return; gone = true; removeEventListener('keydown', onKey); startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart(); };
-  const onKey = e => { if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && G.state === 'over' && $('againBtn')) { e.preventDefault(); go(); } };
-  showResult.onEnter = onKey;
-  setTimeout(() => { // a held key from the fight doesn't skip the screen; then the button takes focus, so a gamepad's A presses it (menuPad)
+  });
+  const finish = () => { done = true; $('rsSkip')?.classList.add('done'); root.classList.add('done'); pauseFade(root); };
+  at(tEnd + 260, finish);
+  for (const s of steps) timers.push(setTimeout(() => run(s), s.t));
+  const skip = () => { // Esc / B: the whole report at once
+    if (done || gone || !live()) return false;
+    fast = true; root.classList.add('fast');
+    for (const s of steps.slice().sort((a, b) => a.t - b.t)) run(s);
+    const last = $('rr' + (rows.length - 1)); if (last) follow(last);
+    AU.play(medal ? 'done' : 'tick');
+    return true;
+  };
+  const go = () => { if (gone) return; gone = true; stop(); startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart(); };
+  const onKey = e => {
+    if (G.state !== 'over' || !live() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+    if (e.code === 'Escape') { e.preventDefault(); skip(); }
+    else if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && ready) { e.preventDefault(); go(); }
+  };
+  const stop = () => { for (const t of timers) clearTimeout(t); removeEventListener('keydown', onKey); if (showResult.stop === stop) showResult.stop = showResult.skip = null; };
+  showResult.stop = stop; showResult.skip = skip;
+  addEventListener('keydown', onKey);
+  timers.push(setTimeout(() => { // a held key from the fight doesn't skip the screen; then the button takes focus, so a pad's A presses it (menuPad)
     if (gone || !live()) return;
-    addEventListener('keydown', onKey);
+    ready = true;
     const a = document.activeElement; if (!a || a === document.body || !a.isConnected) button.focus({ preventScroll: true });
-  }, 600);
+  }, 600));
   button.onclick = go;
+  const foot = root.querySelector('.rs-foot');
+  foot.onmousedown = e => { if (e.target.closest('.t-hint')) e.preventDefault(); }; // hints never take focus from the button
+  foot.onclick = e => { const t = e.target.closest('[data-rk]'); if (!t) return; AU.init(); if (t.dataset.rk === 'go') go(); else skip(); };
 }
+addEventListener('resize', () => { if (G.state === 'over' && $('resTerm')) pauseFade($('resTerm')); });
 /* results: a segmented liberation bar that slides from the old value to the new one (the fill keeps its id: libFill, warFill) */
 function resLibBar(o) {
   const d = Math.round(o.to - o.from), k = d > 0 ? 'gain' : d < 0 ? 'loss' : 'same';
@@ -1434,7 +1486,8 @@ function resLibBar(o) {
 /* counts a bar's percentage readout along with its slide */
 function resLibCount(f) {
   const el = f && f.closest('.rs-lib') && f.closest('.rs-lib').querySelector('.rs-pct'); if (!el) return;
-  const a = +f.dataset.from || 0, b = +f.dataset.to || 0, t0 = performance.now();
+  const a = +f.dataset.from || 0, b = +f.dataset.to || 0, t0 = performance.now(), fast = !!f.closest('#resTerm.fast') || TERM.reduced();
+  if (fast) { el.textContent = b + '%'; return; }
   const step = now => { const t = Math.min(1, (now - t0) / 1200), e = 1 - (1 - t) ** 3; el.textContent = Math.round(a + (b - a) * e) + '%'; if (t < 1 && el.isConnected) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }

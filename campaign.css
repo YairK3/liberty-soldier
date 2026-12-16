@@ -1,5 +1,5 @@
 /* The war planner, field report and briefing submenus share the bridge palette. */
-.front-orders, .front-routes, .front-last, .campaign-receipt {
+.front-orders, .front-routes, .front-last {
   font-size: 14px; line-height: 1.38; color: #c7d2de; text-align: left;
 }
 .front-orders {
@@ -7,7 +7,7 @@
   padding: 7px 11px; margin: 0 0 12px;
 }
 .front-orders > div { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
-.front-orders strong, .front-last b, .campaign-receipt strong {
+.front-orders strong, .front-last b {
   color: #95dcff; text-transform: uppercase; letter-spacing: .08em; font-size: 13px;
 }
 .front-orders p { margin: 3px 0 0; }
@@ -16,9 +16,6 @@
 .front-routes, .front-last { padding: 6px 12px; background: rgba(255,255,255,.035); }
 .front-last { margin-top: 6px; }
 .front-last b { padding-right: 8px; }
-.campaign-receipt { border-left-color: #85d1ff; margin-top: 8px; }
-.campaign-receipt strong { display: block; margin-top: 6px; }
-.campaign-receipt small { color: #d9e0ea; font-size: 13px; margin-top: 2px; }
 #campaignDialog {
   --blue: #86d7ff; --line: #435365;
   box-sizing: border-box; width: min(632px, 94vw); max-height: 90vh; padding: clamp(16px, 3vw, 28px);
@@ -86,11 +83,4 @@
   .brief .wm-card, .front-routes, .front-last { padding: 4px 10px; }
   .brief .wm-card > b { font-size: 16px; }
   .front-routes, .front-last { font-size: 13px; }
-}
-@media (min-width: 700px) and (max-height: 800px) {
-  .panel.result { padding-block: 14px; }
-  .result .res-head .emblem { width: 35px; height: 35px; }
-  .result .res-head .big-res { font-size: 38px; margin-block: 0; }
-  .result .res-side #medal { min-height: 62px; }
-  .result #againBtn { margin-top: 12px; }
 }

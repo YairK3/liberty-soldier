@@ -1,62 +1,81 @@
 /* ==================================================================================================
-   Results: the after-action report (showResult in js/10-hud.js) as a full-screen ship terminal.
-   Reuses term.css: the 76 px .t-head (emblem, title, .t-cur sample bank, .t-rank), .t-body, .t-cols / .t-col /
-   .t-scroll, .t-div dividers, .t-panel cards, .t-brk corner brackets, .t-ticks, .t-kv, the .t-foot with .kc keycaps.
-   Everything is scoped to #resTerm (win / lose / daily); --rs-acc and --rs-hi carry the outcome colour.
+   Results: the after-action report (showResult in js/10-hud.js) as a full-screen ship terminal, built like the
+   pause screen (pause.css) so the two read as one family: the same header (left accent bar, title + chip,
+   planet / mission / difficulty line over hazard hatching, mono telemetry on the right), column headings, a big
+   amber command button under the right column and key hints in the footer.
+   Reuses term.css: .t-head, .t-body, .t-cols / .t-col / .t-scroll, .t-div, .t-panel, .t-brk, .t-ticks, .t-kv,
+   .t-rank, .t-btn, .t-hint, .kc. Everything is scoped to #resTerm (.win / .lose / .is-daily); --rs-acc and
+   --rs-hi carry the outcome colour (amber and green on a win, --accent-danger on a loss).
    ================================================================================================== */
 #resTerm { position: fixed; inset: 0; z-index: 1; display: grid; grid-template-rows: var(--t-head) minmax(0, 1fr) var(--t-foot); grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'head' 'body' 'foot';
-  --rs-acc: var(--accent-amber); --rs-hi: var(--accent-owned-hi); --rs-glow: rgba(74, 222, 128, .28); --rs-hatch: var(--t-hatch);
-  background: rgba(9, 11, 15, .88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  --rs-acc: var(--accent-amber); --rs-hi: #fff; --rs-glow: rgba(245, 184, 46, .25); --rs-hatch: var(--t-hatch);
+  background: rgba(9, 11, 15, .86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   color: var(--text-primary); font: 500 15px/1.35 var(--font-head); letter-spacing: .02em; text-align: left; animation: tIn .28s cubic-bezier(.2,.8,.2,1) both; }
 #resTerm.lose { --rs-acc: var(--accent-danger); --rs-hi: #f87171; --rs-glow: rgba(239, 68, 68, .3);
   --rs-hatch: repeating-linear-gradient(-45deg, var(--accent-danger) 0 3px, transparent 3px 7px); }
 #resTerm *, #resTerm *::before, #resTerm *::after { box-sizing: border-box; }
 #resTerm button { font-family: inherit; letter-spacing: inherit; }
-#resTerm h1 { font-family: var(--font-head); }
+#resTerm h1, #resTerm h2 { font-family: var(--font-head); }
 body.fx-low #resTerm { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(9, 11, 15, .95); }
-/* an outcome-coloured rule along the top edge */
-#resTerm::before { content: ''; position: absolute; left: 0; top: 0; width: 46%; height: 2px; z-index: 3; pointer-events: none; background: linear-gradient(90deg, var(--rs-acc), transparent); }
 
-/* ---------- header: emblem, MISSION COMPLETE / FAILED, the mission line, bank and rank ---------- */
-#resTerm .rs-head .t-id { padding-bottom: 0; }
-#resTerm .rs-head .t-title { height: 34px; }
-#resTerm .rs-h { margin: 0; font: 700 30px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--rs-hi); white-space: nowrap;
-  text-shadow: 0 0 18px var(--rs-glow), 0 1px 0 #000; animation: rsStamp .5s cubic-bezier(.3,1.4,.5,1) .12s both; }
-#resTerm.win .rs-h { color: #fff; text-shadow: 0 0 20px rgba(245, 184, 46, .25), 0 1px 0 #000; }
-#resTerm.win .rs-h::first-letter { color: inherit; }
-#resTerm .rs-head .t-sub { color: var(--rs-acc); opacity: .85; }
+/* ---------- header: title + chip, planet / mission / difficulty, sample bank, sector, rank (as #pauseTerm) ---------- */
+#resTerm .t-head { background: linear-gradient(180deg, rgba(14,17,23,.96), rgba(9,11,15,.82)); }
+#resTerm .t-head::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--rs-acc); box-shadow: 0 0 12px var(--rs-glow); }
+#resTerm .rs-h { color: var(--rs-hi); text-shadow: 0 0 18px var(--rs-glow), 0 1px 0 #000; animation: rsStamp .5s cubic-bezier(.3,1.4,.5,1) .12s both; }
 @keyframes rsStamp { from { opacity: 0; transform: scale(1.35); letter-spacing: .3em; } 60% { opacity: 1; transform: scale(.98); } to { transform: none; } }
-/* the mission line sits where the tabs are, underlined by hazard hatching like the active tab */
-#resTerm .rs-meta { position: relative; display: flex; align-items: center; height: 34px; padding: 0 0 10px; white-space: nowrap; overflow: hidden;
-  font: 600 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
-#resTerm .rs-meta::after { content: ''; position: absolute; left: 0; bottom: 1px; width: 128px; height: 6px; background: var(--rs-hatch); }
-#resTerm .rs-meta > * { display: inline-flex; align-items: center; }
-#resTerm .rs-meta > * + *::before { content: ''; width: 1px; height: 11px; margin: 0 11px; background: var(--border-bright); opacity: .6; }
-#resTerm .rs-meta b { font: 700 14px/1 var(--font-head); letter-spacing: .12em; color: #fff; }
-#resTerm .rs-meta .tag { color: var(--accent-amber); }
-#resTerm .rs-meta .rs-st { height: 18px; padding: 0 7px; margin-right: 12px; font: 700 10px/18px var(--font-mono); letter-spacing: .12em; color: #052e16; background: var(--accent-owned-hi); box-shadow: 0 0 10px rgba(74, 222, 128, .3); }
-#resTerm.lose .rs-meta .rs-st { color: #fff; background: var(--accent-danger); box-shadow: 0 0 10px rgba(239, 68, 68, .3); }
-#resTerm .rs-meta .rs-st + *::before { display: none; }
-#resTerm .t-rank.up { box-shadow: none; }
-#resTerm .t-rank.up b { color: var(--accent-amber); }
-#resTerm .t-rank.up small { color: var(--accent-owned-hi); }
-#resTerm .t-rank .rs-ru, #resTerm .t-rank.up small > span:not(.rs-ru) { display: none; }
-#resTerm .t-rank.up .rs-ru { display: inline; }
-#resTerm .t-rank.pop, #resTerm .t-cur.pop > span { animation: tPop .5s ease-out; }
+.rs-chip { display: inline-flex; align-items: center; gap: 7px; height: 20px; margin-left: 10px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--rs-acc) 45%, transparent);
+  background: color-mix(in srgb, var(--rs-acc) 8%, transparent); font: 700 10px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--rs-acc); white-space: nowrap; }
+.rs-chip i { width: 6px; height: 6px; background: var(--rs-acc); box-shadow: 0 0 6px var(--rs-acc); }
+#resTerm.done .rs-chip i { animation: rsBlinkV 1.2s steps(2, start) infinite; } /* blinks once the report is in */
+@keyframes rsBlinkV { to { visibility: hidden; } }
+.rs-sub { position: relative; display: flex; align-items: center; height: 34px; margin: 0; padding: 0 0 10px; white-space: nowrap; min-width: 0; overflow: hidden;
+  font: 600 13px/1 var(--font-head); letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.rs-sub::after { content: ''; position: absolute; left: 0; bottom: 1px; width: 132px; height: 6px; background: var(--rs-hatch); }
+.rs-sub > b { font-weight: 700; color: #fff; }
+.rs-sub > span::before, .rs-sub > em::before { content: '/'; margin: 0 10px; color: var(--text-dim); font-weight: 400; }
+.rs-sub > em { font: 600 11px/1 var(--font-mono); font-style: normal; letter-spacing: .1em; color: var(--text-dim); }
+.rs-sub > em i { font-style: normal; }
+.rs-diff { color: var(--accent-owned-hi); } .rs-diff[data-d="1"] { color: var(--accent-amber); } .rs-diff[data-d="2"] { color: var(--accent-rare); } .rs-diff[data-d="3"] { color: #f87171; }
+.rs-sub > .rs-op { color: var(--accent-amber); }
 
-/* ---------- body ---------- */
-#resTerm .t-body { padding: 18px 28px 12px; }
-#resTerm .rs-view > .t-cols { --l: 53%; gap: 34px; }
-#resTerm .t-col > .t-scroll { padding: 2px 10px 8px 2px; }
-#resTerm .t-div { margin-bottom: 6px; }
-#resTerm .t-div:not(:first-child) { margin-top: 16px; }
+.rs-tele { gap: 22px; }
+.rs-tm { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 64px; cursor: default; }
+.rs-tm small { display: flex; align-items: center; gap: 6px; font: 600 9px/1 var(--font-mono); letter-spacing: .12em; color: var(--text-dim); text-transform: uppercase; white-space: nowrap; }
+.rs-tm small em { font-style: normal; color: var(--accent-owned-hi); opacity: 0; transition: opacity .3s ease-out; }
+.rs-tm.pop small em { opacity: 1; }
+.rs-tm b { display: inline-flex; align-items: center; gap: 6px; font: 700 18px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-primary); white-space: nowrap; }
+.rs-tm .t-g { width: 11px; height: 11px; margin-left: 2px; }
+.rs-tm.pop b { animation: tPop .5s ease-out; }
+#resTerm .rs-rank { min-width: 150px; height: 44px; padding: 0 22px 0 24px; }
+#resTerm .rs-rank b { font-size: 18px; }
+#resTerm .rs-rank small { margin-top: 3px; }
+#resTerm .rs-rank i u { transition: width .8s cubic-bezier(.2,.8,.2,1); }
+#resTerm .rs-rank .rs-ru { color: var(--accent-owned-hi); }
+#resTerm .rs-rank.up b { color: var(--accent-amber); }
+#resTerm .rs-rank.up::before { border-color: rgba(245,184,46,.7); }
+#resTerm .rs-rank.pop { animation: tPop .5s ease-out; }
+
+/* ---------- body: two columns with pause-style headings ---------- */
+.rs-body { background: linear-gradient(180deg, rgba(9,11,15,.22), rgba(9,11,15,0) 18%, rgba(9,11,15,0) 82%, rgba(9,11,15,.22)); }
+.rs-body > .t-view { max-width: 1480px; margin: 0 auto; }
+.rs-body .t-cols { --l: minmax(0, 1fr); gap: 32px; }
+.rs-body .t-col { gap: 10px; }
+.rs-body .t-scroll { display: flex; flex-direction: column; gap: 10px; padding: 0 10px 8px 2px; }
+.rs-body .t-scroll > * { flex: none; } /* a scrolling column never squeezes its panels */
+.rs-body .t-div { margin: 6px 0 0; }
+.rs-h2 { flex: none; display: flex; align-items: center; gap: 12px; margin: 0; padding: 0 0 8px 12px; border-bottom: 1px solid var(--border-hairline); position: relative;
+  font: 700 18px/1 var(--font-head); letter-spacing: .14em; text-transform: uppercase; color: #fff; }
+.rs-h2::before { content: ''; position: absolute; left: 0; top: 1px; width: 3px; height: 16px; background: var(--rs-acc); }
+.rs-h2 em { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 10px/1 var(--font-mono); font-style: normal; letter-spacing: .1em; color: var(--text-dim); }
 
 /* the ledger: ENTRY | VALUE | REWARD, one row per stat, counted up in turn */
+#resTerm .rs-ledger { padding: 4px 14px 12px; }
 #resTerm .rs-lh, #resTerm .rs-row { display: grid; grid-template-columns: minmax(0, 1fr) 118px 150px; align-items: center; column-gap: 14px; }
-#resTerm .rs-lh { padding: 2px 12px 6px 14px; font: 600 9px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-dim); border-bottom: 1px solid var(--border-hairline); }
+#resTerm .rs-lh { padding: 6px 0 7px 14px; font: 600 9px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-dim); border-bottom: 1px solid var(--border-hairline); }
 #resTerm .rs-lh > :not(:first-child) { text-align: right; }
-#resTerm .rs-row { position: relative; min-height: clamp(36px, 6vh, 56px); padding: 6px 12px 6px 14px; border-bottom: 1px solid rgba(148, 163, 184, .08); opacity: .22; transition: opacity .2s ease-out, background .6s ease-out; }
+#resTerm .rs-row { position: relative; min-height: clamp(36px, 5.6vh, 52px); padding: 5px 0 5px 14px; border-bottom: 1px solid rgba(148, 163, 184, .08); opacity: .22; transition: opacity .2s ease-out; }
+#resTerm .rs-rows > .rs-row:last-child { border-bottom: 0; }
 #resTerm .rs-row::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; background: var(--text-dim); transition: background .2s, box-shadow .2s; }
 #resTerm .rs-row.in { opacity: 1; animation: rsRow .55s ease-out; }
 #resTerm .rs-row.in::before { background: var(--rs-acc); box-shadow: 0 0 6px var(--rs-acc); }
@@ -64,19 +83,21 @@ body.fx-low #resTerm { backdrop-filter: none; -webkit-backdrop-filter: none; bac
 #resTerm .rs-k { min-width: 0; font: 700 14px/1.1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--text-primary); }
 #resTerm .rs-k small { display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11px/1.2 var(--font-mono); letter-spacing: .02em; text-transform: none; color: var(--text-muted); }
 #resTerm .rs-v { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; font: 700 22px/1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: #fff; white-space: nowrap; }
-#resTerm .rs-v .n:not(:empty) { min-width: 1ch; }
 #resTerm .rs-v.up { color: var(--accent-owned-hi); }
 #resTerm .rs-v.down { color: #f87171; }
-#resTerm .rs-row:first-child .rs-v { font: 700 13px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
-#resTerm .rs-x { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; font: 700 13px/1 var(--font-mono); font-style: normal; font-variant-numeric: tabular-nums; letter-spacing: .02em; color: var(--accent-amber); white-space: nowrap; }
+#resTerm .rs-row.nv .rs-k { grid-column: 1 / span 2; } /* no value: the sub line may use the value column */
+#resTerm .rs-row.nv .rs-v { display: none; }
+#resTerm .rs-rows > .rs-row:first-child .rs-v { font: 700 13px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+#resTerm .rs-x { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; padding-right: 2px; font: 700 13px/1 var(--font-mono); font-style: normal; font-variant-numeric: tabular-nums; letter-spacing: .02em; color: var(--accent-amber); white-space: nowrap; }
 #resTerm .rs-x .nil { font-style: normal; color: var(--text-dim); }
 #resTerm .rs-smp { display: inline-flex; align-items: center; gap: 5px; color: var(--text-primary); }
 #resTerm .rs-smp > span + .t-g { margin-left: 6px; }
-/* the summary under the rule: difficulty multiplier, stealth bonus, total */
-#resTerm .rs-sum { margin-top: 4px; border-top: 1px solid var(--border-bright); }
+/* the summary under the rule: difficulty multiplier, stealth bonus, operation bonus, total */
+#resTerm .rs-sum { border-top: 1px solid var(--border-bright); }
 #resTerm .rs-row.mult { min-height: clamp(34px, 4.6vh, 44px); }
 #resTerm .rs-row.mult .rs-x { font-size: 16px; color: var(--text-primary); }
-#resTerm .rs-row.total { min-height: 60px; margin-top: 8px; border: 1px solid var(--border-hairline); background: linear-gradient(90deg, rgba(245, 184, 46, .07), rgba(17, 21, 28, .6) 60%); }
+#resTerm .rs-row.total { min-height: 58px; margin-top: 10px; padding-right: 12px; border: 1px solid var(--border-hairline); background: linear-gradient(90deg, rgba(245, 184, 46, .07), rgba(17, 21, 28, .6) 60%); }
+#resTerm.lose .rs-row.total { background: linear-gradient(90deg, rgba(239, 68, 68, .07), rgba(17, 21, 28, .6) 60%); }
 #resTerm .rs-row.total.in::after { content: ''; position: absolute; inset: -3px; pointer-events: none; --bc: var(--accent-amber); --bl: 10px;
   background: linear-gradient(var(--bc), var(--bc)) 0 0 / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 0 0 / 2px var(--bl),
     linear-gradient(var(--bc), var(--bc)) 100% 0 / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 100% 0 / 2px var(--bl),
@@ -88,13 +109,12 @@ body.fx-low #resTerm { backdrop-filter: none; -webkit-backdrop-filter: none; bac
 #resTerm .rs-row.total .rs-v { font-size: 24px; }
 #resTerm .rs-row.total .rs-v .t-g { width: 14px; height: 14px; }
 #resTerm .rs-row.total .rs-x { font-size: 24px; color: var(--accent-amber); text-shadow: 0 0 14px rgba(245, 184, 46, .35); }
-#resTerm .rs-perk { margin: 10px 0 0; padding: 7px 12px; border-left: 2px solid var(--accent-owned-hi); background: rgba(34, 197, 94, .08); font: 600 13px/1.25 var(--font-head); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-owned-hi); opacity: 0; }
+#resTerm .rs-perk { padding: 7px 12px; border-left: 2px solid var(--accent-owned-hi); background: rgba(34, 197, 94, .08); font: 600 13px/1.25 var(--font-head); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-owned-hi); opacity: 0; }
 #resTerm .rs-perk.in { opacity: 1; animation: rsRow .55s ease-out; }
 #resTerm .rs-perk b { color: #fff; }
 
-/* field report: the primary's proficiency, front tasks and other extras */
-#resTerm .rs-prof { margin-top: 2px; }
-#resTerm .rs-prof .t-div { margin-top: 18px; }
+/* field report: the primary's proficiency, front tasks and other extras (receiptHtml in 12-campaign) */
+#resTerm .rs-prof .t-div { margin: 8px 0 6px; }
 #resTerm .rs-prof-w { display: flex; align-items: center; gap: 10px; padding: 4px 2px; }
 #resTerm .rs-prof-w > b { font: 700 16px/1 var(--font-head); letter-spacing: .12em; text-transform: uppercase; color: #fff; }
 #resTerm .rs-prof-w .rs-ticks { flex: 1; }
@@ -102,19 +122,18 @@ body.fx-low #resTerm { backdrop-filter: none; -webkit-backdrop-filter: none; bac
 #resTerm .rs-prof small { display: block; margin: 3px 0 0 2px; font: 500 12px/1.3 var(--font-mono); color: var(--text-muted); }
 #resTerm .rs-prof small.up { color: var(--accent-owned-hi); }
 
-/* ---------- right: the medal, liberation, orders, debrief ---------- */
-#resTerm .rs-right .t-scroll { display: flex; flex-direction: column; }
-#resTerm .rs-right .t-scroll > .t-div { margin-top: 18px; }
-/* the medal frame: brackets, a faint radial light in the medal colour, the tiers on the right */
-#resTerm .rs-medal { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; min-height: clamp(112px, 19vh, 176px); margin: 4px 3px 0; padding: 18px 22px;
+/* ---------- right: medal, liberation, orders, debrief, then the command button ---------- */
+/* the medal frame: brackets in the outcome colour, a faint light in the medal colour, the tiers on the right */
+#resTerm .rs-medal { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; min-height: clamp(112px, 18vh, 168px); margin: 3px 3px 4px; padding: 16px 22px;
   --m: rgba(148, 163, 184, .5); border: 1px solid var(--border-hairline);
   background: radial-gradient(ellipse 60% 90% at 18% 50%, rgba(245, 184, 46, .07), transparent 70%), repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px), var(--bg-panel); }
+#resTerm.lose .rs-medal { background: radial-gradient(ellipse 60% 90% at 14% 50%, rgba(239, 68, 68, .08), transparent 70%), repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px), var(--bg-panel); }
 #resTerm .rs-medal.t-brk::after { --bc: var(--rs-acc); }
 #resTerm .rs-medal.got { background: radial-gradient(ellipse 60% 90% at 18% 50%, color-mix(in srgb, var(--m) 16%, transparent), transparent 70%), repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px), var(--bg-panel); }
 #resTerm .rs-medal.gold { --m: #f2c230; } #resTerm .rs-medal.silver { --m: #c8d0da; } #resTerm .rs-medal.bronze { --m: #c0804a; }
 #resTerm .rs-medal.got.t-brk::after { --bc: var(--m); }
 #resTerm #medal { min-width: 0; display: flex; align-items: center; }
-/* the medal art (style.css .medal, kept) at terminal size */
+/* the medal art (style.css .medal: the drop and the ring) at terminal size */
 #resTerm #medal .medal { margin: 0; gap: clamp(14px, 1.4vw, 22px); white-space: nowrap; font: 700 clamp(28px, 2.4vw, 36px)/1 var(--font-head); letter-spacing: .14em; text-transform: uppercase; }
 #resTerm #medal .medal span em { display: block; margin-bottom: 6px; font: 600 10px/1 var(--font-mono); font-style: normal; letter-spacing: .18em; color: var(--text-muted); }
 #resTerm #medal .medal i { flex: none; width: clamp(72px, 6vw, 92px); height: clamp(72px, 6vw, 92px); border-width: 3px; }
@@ -122,27 +141,28 @@ body.fx-low #resTerm { backdrop-filter: none; -webkit-backdrop-filter: none; bac
 #resTerm #medal .medal span small { display: block; margin-top: 8px; font: 700 11px/1 var(--font-mono); letter-spacing: .14em; color: var(--accent-owned-hi); }
 /* waiting for the rating: a dashed ring that turns */
 #resTerm .rs-await, #resTerm .rs-fail, #resTerm .rs-daily { display: flex; align-items: center; gap: 20px; }
-#resTerm .rs-await > i { flex: none; width: clamp(72px, 6vw, 92px); height: clamp(72px, 6vw, 92px); border-radius: 50%; border: 2px dashed rgba(148, 163, 184, .45); animation: rsSpin 3s linear infinite; position: relative; }
+#resTerm .rs-await > i { flex: none; position: relative; width: clamp(72px, 6vw, 92px); height: clamp(72px, 6vw, 92px); border-radius: 50%; border: 2px dashed rgba(148, 163, 184, .45); animation: rsSpin 3s linear infinite; }
 #resTerm .rs-await > i::after { content: ''; position: absolute; inset: 14px; border-radius: 50%; border: 1px solid rgba(148, 163, 184, .18); }
 @keyframes rsSpin { to { transform: rotate(360deg); } }
 #resTerm .rs-await span, #resTerm .rs-fail span, #resTerm .rs-daily span { font: 700 22px/1 var(--font-head); letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
 #resTerm .rs-await span small, #resTerm .rs-fail span small, #resTerm .rs-daily span small { display: block; margin-top: 8px; font: 600 10px/1 var(--font-mono); letter-spacing: .14em; color: var(--text-dim); }
 #resTerm .rs-await span { animation: rsBlink 1.1s steps(2) infinite; }
 @keyframes rsBlink { 50% { opacity: .45; } }
-/* failure: a red cross in a square, the cause and the salvage */
+/* failure: a red cross in a square, then the cause and the salvage */
 #resTerm .rs-fail > i { flex: none; display: grid; place-items: center; width: 84px; height: 84px; border: 2px solid var(--accent-danger); background: rgba(239, 68, 68, .08);
   font: 400 46px/1 var(--font-head); font-style: normal; color: var(--accent-danger); box-shadow: inset 0 0 22px rgba(239, 68, 68, .18), 0 0 18px rgba(239, 68, 68, .12); animation: rsStamp .45s cubic-bezier(.3,1.4,.5,1) .3s both; }
 #resTerm .rs-fail span { color: #fca5a5; }
 #resTerm .rs-fail span small { color: var(--text-muted); }
 #resTerm .rs-daily > b { font: 700 46px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--accent-amber); text-shadow: 0 0 16px rgba(245, 184, 46, .3); }
 #resTerm .rs-daily span { color: #fff; } #resTerm .rs-daily span small { color: var(--accent-owned-hi); }
-#resTerm .rs-why { min-width: 210px; border-left: 1px solid var(--border-hairline); padding-left: 16px; }
+#resTerm .rs-why { min-width: 210px; max-width: 300px; border-left: 1px solid var(--border-hairline); padding-left: 16px; }
 #resTerm .rs-why .t-kv { padding: 5px 0; font-size: 12px; }
-#resTerm .rs-why .t-kv b { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+#resTerm .rs-why .t-kv b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; text-align: right; }
 #resTerm .rs-why .t-kv b.down { color: #fca5a5; }
+#resTerm .rs-why .t-kv b.up { color: var(--accent-owned-hi); }
 /* medal tiers: the earned one lights up when the medal drops */
 #resTerm .rs-tiers { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 1px solid var(--border-hairline); display: flex; flex-direction: column; gap: 7px; }
-#resTerm .rs-tiers li { display: grid; grid-template-columns: 10px 4.6em auto; align-items: center; gap: 8px; font: 600 11px/1 var(--font-mono); letter-spacing: .04em; color: var(--text-dim); transition: color .3s; }
+#resTerm .rs-tiers li { display: grid; grid-template-columns: 10px 4.6em auto; align-items: center; gap: 8px; font: 600 11px/1 var(--font-mono); letter-spacing: .04em; color: var(--text-dim); transition: color .3s; white-space: nowrap; }
 #resTerm .rs-tiers li i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid currentColor; }
 #resTerm .rs-tiers li b { font: 700 12px/1 var(--font-head); letter-spacing: .14em; text-transform: uppercase; }
 #resTerm .rs-tiers li.on { color: var(--text-primary); }
@@ -150,10 +170,10 @@ body.fx-low #resTerm { backdrop-filter: none; -webkit-backdrop-filter: none; bac
 #resTerm .rs-tiers li.on i { background: var(--m); border-color: var(--m); box-shadow: 0 0 8px var(--m); }
 
 /* liberation: segmented bars (20 × 5 %) that slide from the old value; gained segments green, lost ones red */
-#resTerm .rs-lib { padding: 8px 2px 12px; }
-#resTerm .rs-lib + .rs-lib { border-top: 1px solid rgba(148, 163, 184, .08); padding-top: 12px; }
+#resTerm .rs-lib { padding: 4px 2px 10px; }
+#resTerm .rs-lib + .rs-lib { border-top: 1px solid rgba(148, 163, 184, .08); padding-top: 10px; }
 #resTerm .rs-lib-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-#resTerm .rs-lib-h > span { font: 700 17px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: #fff; }
+#resTerm .rs-lib-h > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 17px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: #fff; }
 #resTerm .rs-lib-h small { display: block; margin-bottom: 4px; font: 600 9px/1 var(--font-mono); letter-spacing: .16em; color: var(--text-dim); }
 #resTerm .rs-lib-h > b { font: 700 16px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-muted); }
 #resTerm .rs-lib-h > b.up { color: var(--accent-owned-hi); } #resTerm .rs-lib-h > b.down { color: #f87171; }
@@ -164,30 +184,33 @@ body.fx-low #resTerm { backdrop-filter: none; -webkit-backdrop-filter: none; bac
 #resTerm .rs-seg > b { z-index: 2; background: linear-gradient(180deg, #fff, #cbd5e1); }
 #resTerm .rs-lib.loss .rs-seg > b { z-index: 0; background: linear-gradient(180deg, #f87171, #b91c1c); }
 #resTerm .rs-lib.loss .rs-seg > i, #resTerm .rs-lib.same .rs-seg > i { background: linear-gradient(180deg, #fff, #cbd5e1); }
+#resTerm.fast .rs-seg > i { transition-duration: .35s; }
 #resTerm .rs-lib-f { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; font: 600 11px/1.3 var(--font-mono); color: var(--text-dim); }
 #resTerm .rs-lib-f > span { white-space: nowrap; }
 #resTerm .rs-pct { font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-#resTerm .rs-ev { text-align: right; }
+#resTerm .rs-ev { min-width: 0; text-align: right; }
 #resTerm .rs-ev small { display: block; font: 600 11px/1.35 var(--font-mono); color: var(--text-muted); }
 #resTerm .rs-ev small.up { color: var(--accent-owned-hi); } #resTerm .rs-ev small.down { color: #fca5a5; }
 
-/* order cards: Major Order and operation */
-#resTerm .rs-card { margin-bottom: 10px; padding: 11px 14px 12px; border-left: 2px solid var(--accent-amber); }
+/* order cards: Major Order and operation (opResHtml in 06e-ops) */
+#resTerm .rs-card { padding: 11px 14px 12px; border-left: 2px solid var(--accent-amber); }
+#resTerm .rs-card + .rs-card { margin-top: 0; }
 #resTerm .rs-card.mo.done { border-left-color: var(--accent-owned-hi); background: linear-gradient(90deg, rgba(34, 197, 94, .08), var(--bg-panel) 60%); }
 #resTerm .rs-card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font: 700 12px/1 var(--font-head); letter-spacing: .16em; text-transform: uppercase; color: var(--accent-amber); }
-#resTerm .rs-card-h b { font: 700 13px/1 var(--font-mono); letter-spacing: .04em; color: var(--text-primary); }
+#resTerm .rs-card-h b { font: 700 13px/1 var(--font-mono); letter-spacing: .04em; color: var(--text-primary); white-space: nowrap; }
 #resTerm .rs-card-h b.up { color: var(--accent-owned-hi); } #resTerm .rs-card-h b.down { color: #f87171; } #resTerm .rs-card-h b.nil { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
 #resTerm .rs-card p { margin: 7px 0 0; font: 500 15px/1.3 var(--font-head); letter-spacing: .02em; color: var(--text-primary); }
 #resTerm .rs-card p.up { color: var(--accent-owned-hi); } #resTerm .rs-card p.down { color: #fca5a5; }
 #resTerm .rs-card-f { display: flex; align-items: center; gap: 12px; margin-top: 9px; }
 #resTerm .rs-card-f .rs-ticks { flex: 1; }
-#resTerm .rs-card-f > b { font: 700 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+#resTerm .rs-card-f > b { font: 700 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; }
 #resTerm .rs-card-f > em { margin-right: -6px; font: 600 10px/1 var(--font-mono); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: var(--text-dim); }
 #resTerm .rs-ticks { display: flex; gap: 3px; height: 10px; }
 #resTerm .rs-ticks > i { flex: 1; width: auto; max-width: 14px; }
 #resTerm .rs-ticks > i.up { background: rgba(82, 94, 117, .55); }
 #resTerm .rs-ticks.go > i.up { animation: rsTick .25s ease-out calc(var(--i) * 45ms) both; }
 @keyframes rsTick { from { background: rgba(82, 94, 117, .55); } to { background: var(--accent-owned-hi); box-shadow: 0 0 5px rgba(74, 222, 128, .5); } }
+#resTerm.fast .rs-ticks.go > i.up { animation-delay: 0s; }
 #resTerm .rs-ticks > i.down { background: #f87171; opacity: .8; }
 #resTerm .op-steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 9px 0 0; }
 #resTerm .op-steps i { padding: 3px 8px; border: 1px solid var(--border-hairline); border-radius: 0; background: rgba(9, 11, 15, .5); font: 700 11px/1.2 var(--font-mono); font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
@@ -196,50 +219,94 @@ body.fx-low #resTerm { backdrop-filter: none; -webkit-backdrop-filter: none; bac
 #resTerm .op-steps i.l { border-color: rgba(239, 68, 68, .6); color: #fca5a5; }
 
 /* the debrief line from the story (02b storyDebrief) as an intercepted quote */
-#resTerm .rs-intel { position: relative; margin: 16px 0 4px; padding: 12px 16px 13px 18px; border-left: 2px solid var(--rs-acc); background: linear-gradient(90deg, rgba(245, 184, 46, .06), transparent 75%); }
+#resTerm .rs-intel { position: relative; margin: 6px 0 2px; padding: 12px 16px 13px 18px; border-left: 2px solid var(--rs-acc); background: linear-gradient(90deg, rgba(245, 184, 46, .06), transparent 75%); }
 #resTerm.lose .rs-intel { background: linear-gradient(90deg, rgba(239, 68, 68, .07), transparent 75%); }
 #resTerm .rs-intel figcaption { font: 600 10px/1 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--rs-acc); }
 #resTerm .rs-intel blockquote { margin: 7px 0 0; font: 500 17px/1.35 var(--font-head); font-style: italic; letter-spacing: .02em; color: var(--text-primary); }
 #resTerm .rs-intel blockquote::before { content: '\201C'; color: var(--text-dim); margin-right: 2px; }
 #resTerm .rs-intel blockquote::after { content: '\201D'; color: var(--text-dim); margin-left: 1px; }
 
-/* ---------- footer ---------- */
-#resTerm .rs-saved { display: inline-flex; align-items: center; gap: 9px; font: 600 11px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
-#resTerm .rs-saved i { width: 6px; height: 6px; background: var(--accent-owned-hi); box-shadow: 0 0 6px var(--accent-owned); animation: rsBlink 1.6s steps(2) infinite; }
-#resTerm #againBtn.rs-go { height: 32px; padding: 0 16px 0 12px; gap: 6px; font-size: 15px; letter-spacing: .12em; }
-#resTerm #againBtn.rs-go b { margin-left: 6px; }
-#resTerm #againBtn.rs-go:focus-visible { outline: none; }
+/* the command: CONTINUE pinned under the assessment, like Resume on the pause screen */
+.rs-cmd { flex: none; display: flex; padding: 12px 8px 2px 4px; border-top: 1px solid var(--border-hairline); }
+#resTerm .rs-go { display: flex; height: 52px; font-size: 20px; letter-spacing: .16em; background: rgba(9,11,15,.62); }
+#resTerm .rs-go b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
+#resTerm .rs-go .kc { height: 20px; font-size: 10px; border-color: rgba(245,184,46,.6); color: var(--accent-amber); background: rgba(9,11,15,.6); }
+#resTerm .rs-go:hover .kc { color: #0b0e13; border-color: rgba(11,14,19,.5); background: rgba(255,255,255,.25); }
 
-/* short windows (projects-page iframe, small laptops) */
-@media (max-height: 640px) {
-  #resTerm { --t-head: 64px; --t-foot: 38px; }
-  #resTerm .rs-h { font-size: 24px; }
-  #resTerm .rs-meta { height: 28px; padding-bottom: 8px; }
-  #resTerm .t-body { padding: 12px 20px 8px; }
-  #resTerm .rs-row { min-height: 38px; padding-top: 4px; padding-bottom: 4px; }
-  #resTerm .rs-v { font-size: 18px; }
-  #resTerm .rs-row.total { min-height: 48px; }
-  #resTerm .rs-row.total .rs-v, #resTerm .rs-row.total .rs-x { font-size: 20px; }
-  #resTerm .rs-medal { min-height: 116px; padding: 12px 18px; }
+/* ---------- footer: key hints on the left, the save note on the right ---------- */
+#resTerm .t-foot { background: linear-gradient(0deg, rgba(14,17,23,.96), rgba(9,11,15,.82)); }
+#resTerm .rs-skip { transition: opacity .25s ease-out, visibility .25s; }
+#resTerm .rs-skip.done { opacity: 0; visibility: hidden; }
+.rs-saved { display: inline-flex; align-items: center; gap: 9px; font: 600 11px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
+.rs-saved i { width: 6px; height: 6px; background: var(--accent-owned-hi); box-shadow: 0 0 6px var(--accent-owned); }
+
+/* ---------- focus: amber, never the browser's default ring ---------- */
+#resTerm :focus-visible { outline: 1px solid var(--accent-amber); outline-offset: 2px; }
+#resTerm .t-btn:focus-visible { outline: none; }
+#resTerm .rs-go:focus-visible:not(:hover) { background: rgba(245,184,46,.16); box-shadow: 0 0 24px rgba(245,184,46,.4), inset 0 0 18px var(--accent-amber-glow); }
+#resTerm .rs-go:focus-visible::after { inset: -6px; } /* the button always has its brackets: focus pushes them out */
+#resTerm .t-hint:focus-visible { outline-offset: 0; }
+
+/* ---------- short and narrow windows ---------- */
+/* a column that scrolls fades out at its foot while more is below it (pauseFade in 10-hud toggles .more) */
+.rs-body .t-scroll.more { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 36px), transparent); }
+@media (max-height: 800px) {
+  .rs-body .t-scroll { gap: 8px; }
+  .rs-h2 { font-size: 16px; padding-bottom: 7px; }
+  .rs-h2::before { height: 14px; }
+  #resTerm .rs-ledger { padding-bottom: 10px; }
+  #resTerm .rs-row { min-height: 38px; padding-top: 3px; padding-bottom: 3px; }
+  #resTerm .rs-k small { margin-top: 3px; }
+  #resTerm .rs-v { font-size: 20px; }
+  #resTerm .rs-row.mult { min-height: 34px; }
+  #resTerm .rs-row.total { min-height: 50px; margin-top: 8px; }
+  #resTerm .rs-row.total .rs-v, #resTerm .rs-row.total .rs-x { font-size: 21px; }
+  #resTerm .rs-medal { min-height: 112px; padding: 12px 18px; }
   #resTerm #medal .medal i, #resTerm .rs-await > i { width: 70px; height: 70px; }
   #resTerm #medal .medal i::after { font-size: 32px; }
   #resTerm .rs-fail > i { width: 66px; height: 66px; font-size: 36px; }
+  #resTerm .rs-intel { padding: 9px 14px 10px 16px; }
   #resTerm .rs-intel blockquote { font-size: 15px; }
+  .rs-cmd { padding-top: 10px; }
+  #resTerm .rs-go { height: 44px; font-size: 17px; letter-spacing: .12em; }
+}
+@media (max-height: 640px) {
+  #resTerm { --t-head: 64px; --t-foot: 38px; }
+  #resTerm .t-head { padding-top: 6px; }
+  #resTerm .t-title { height: 26px; }
+  #resTerm .rs-h { font-size: 21px; }
+  .rs-sub { height: 28px; padding-bottom: 8px; }
+  #resTerm .rs-rank { height: 38px; }
+  #resTerm .t-body { padding: 10px 20px 8px; }
+  #resTerm .rs-row { min-height: 34px; }
+  #resTerm .rs-k small { font-size: 10px; }
+  #resTerm .rs-row.total { min-height: 44px; }
+  #resTerm .rs-medal { min-height: 100px; padding: 10px 16px; }
+  #resTerm .rs-go { height: 40px; }
+}
+@media (max-width: 1240px) {
+  .rs-body .t-cols { gap: 22px; }
+  .rs-sub > em { display: none; }
+  .rs-tele { gap: 16px; }
+  #resTerm .rs-lh, #resTerm .rs-row { grid-template-columns: minmax(0, 1fr) 96px 124px; column-gap: 10px; }
+  #resTerm .rs-tiers li span { display: none; }
+  #resTerm .rs-tiers li { grid-template-columns: 10px auto; }
 }
 @media (max-width: 1100px) {
-  #resTerm .rs-lh, #resTerm .rs-row { grid-template-columns: minmax(0, 1fr) 96px 124px; column-gap: 10px; }
-  #resTerm .rs-medal { grid-template-columns: 1fr; }
-  #resTerm .rs-tiers, #resTerm .rs-why { border-left: 0; padding-left: 0; flex-direction: row; flex-wrap: wrap; gap: 6px 16px; }
+  #resTerm .rs-medal { grid-template-columns: 1fr; gap: 12px; }
+  #resTerm .rs-tiers { border-left: 0; padding-left: 0; flex-direction: row; flex-wrap: wrap; gap: 6px 16px; }
+  #resTerm .rs-why { min-width: 0; max-width: none; border-left: 0; padding: 4px 0 0; border-top: 1px solid var(--border-hairline); }
+  #resTerm .rs-tm:not(#rsBank) { display: none; }
 }
 @media (max-width: 900px) {
   #resTerm .t-head, #resTerm .t-foot { padding-left: 12px; padding-right: 12px; }
-  #resTerm .rs-h { font-size: 22px; }
-  #resTerm .rs-head .t-sub, #resTerm .rs-saved { display: none; }
-  #resTerm .rs-view > .t-cols { grid-template-columns: 1fr; overflow-y: auto; }
-  #resTerm .t-col > .t-scroll { overflow: visible; }
+  .rs-chip, .rs-tm, .rs-saved { display: none; }
+  .rs-body .t-cols { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+  .rs-body .t-col { flex: none; }
+  .rs-body .t-scroll { overflow: visible; flex: none; -webkit-mask-image: none; mask-image: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #resTerm, #resTerm .rs-h, #resTerm .rs-row.in, #resTerm .rs-perk.in, #resTerm .rs-await > i, #resTerm .rs-await span, #resTerm .rs-fail > i, #resTerm .rs-saved i, #resTerm .rs-ticks.go > i.up { animation: none !important; }
+  #resTerm, #resTerm .rs-h, #resTerm .rs-row.in, #resTerm .rs-perk.in, #resTerm .rs-await > i, #resTerm .rs-await span, #resTerm .rs-fail > i, #resTerm.done .rs-chip i, #resTerm .rs-ticks.go > i.up, #resTerm .rs-rank.pop, .rs-tm.pop b { animation: none !important; }
   #resTerm .rs-ticks.go > i.up { background: var(--accent-owned-hi); }
-  #resTerm .rs-seg > i { transition: none; }
+  #resTerm .rs-seg > i, #resTerm .rs-rank i u { transition: none; }
 }

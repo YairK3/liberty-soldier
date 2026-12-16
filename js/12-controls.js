@@ -293,6 +293,7 @@ function menuPad(key) {
     if (modal) { if (modal.id === 'controlDesk' && (BIND.waiting || BIND.swap)) modal.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'})); else modal.close(); }
     else if (G.state === 'pause') resumeGame();
     else if (G.state === 'menu' && $('shipTerm')) TERM.back();
+    else if (G.state === 'over' && showResult.skip) showResult.skip(); // B on the results: finish the count at once
     return;
   }
   if (!/^(Arrow(Up|Down|Left|Right)|Enter)$/.test(key)) return; // bumpers, triggers, X and Y only drive the ship terminal
