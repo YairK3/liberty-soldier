@@ -399,29 +399,15 @@ function isUnlocked(id) {
   if (!SAVE.unlocked) SAVE.unlocked = START_UNLOCKED.concat((SAVE.loadout || []).filter(x => !START_UNLOCKED.includes(x))); // old saves keep what they had equipped
   return SAVE.unlocked.includes(id) || !UNLOCK_COST[id];
 }
-/* the 5-slot tray docks at the bottom of the Loadout tab (sticky), so it is always on screen above the deploy bar */
+/* the 5-slot tray docks at the bottom of the old Loadout section (sticky). Stratagems are picked on the
+   Stratagem Loadout terminal (10e-loadout.js): the tray's button opens it, a slot opens it on that slot. */
 function loadoutTrayHtml() {
   const sel = SAVE.loadout;
-  let h = '<div class="lo-head"><h3>Stratagems</h3><span class="lo-count' + (sel.length === MAX_LOADOUT ? ' full' : '') + '">' + sel.length + '/' + MAX_LOADOUT + '</span></div>';
+  let h = '<div class="lo-head"><h3>Stratagems</h3><span class="lo-count' + (sel.length === MAX_LOADOUT ? ' full' : '') + '">' + sel.length + '/' + MAX_LOADOUT + '</span>' +
+    '<button class="lo-open" id="loOpen" data-tip="Pick, swap and unlock stratagems">STRATAGEM LOADOUT ▸</button></div>';
   h += '<div class="lo-slots">';
-  for (let i = 0; i < MAX_LOADOUT; i++) { const c = CALLIN_BY_ID[sel[i]]; h += c ? '<button class="lo-slot" data-id="' + c.id + '" data-tip="Remove ' + c.name + '" aria-label="Remove ' + c.name + '">' + iconBox(c.icon, c.cat) + '<span>' + c.name + '</span></button>' : '<div class="lo-slot empty"><span>Empty</span></div>'; }
+  for (let i = 0; i < MAX_LOADOUT; i++) { const c = CALLIN_BY_ID[sel[i]]; h += c ? '<button class="lo-slot" data-slot="' + i + '" data-id="' + c.id + '" data-tip="Change slot ' + (i + 1) + '" aria-label="Change ' + c.name + '">' + iconBox(c.icon, c.cat) + '<span>' + c.name + '</span></button>' : '<button class="lo-slot empty" data-slot="' + i + '" aria-label="Fill slot ' + (i + 1) + '"><span>Empty</span></button>'; }
   h += '</div>';
-  return h;
-}
-function loadoutHtml() {
-  const sel = SAVE.loadout;
-  let h = '';
-  for (const cat of Object.keys(CAT_NAME)) {
-    h += '<div class="lo-cat">' + CAT_NAME[cat] + '</div><div class="lo-grid">';
-    for (const c of CALLINS) {
-      if (c.cat !== cat) continue;
-      if (c.bonus || c.kind === 'extract') continue;
-      const on = sel.includes(c.id), locked = !isUnlocked(c.id), blocked = !on && sel.length >= MAX_LOADOUT;
-      const cost = UNLOCK_COST[c.id];
-      h += '<button class="lo-card' + (on ? ' on' : '') + (blocked ? ' blocked' : '') + (locked ? ' locked' : '') + '" data-id="' + c.id + '" aria-label="' + c.name + '">' + iconBox(c.icon, c.cat) + '<span class="lo-nm">' + (locked ? '🔒 ' + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '') : c.name) + '</span>' + (on ? '<i class="lo-n">' + (sel.indexOf(c.id) + 1) + '</i>' : '') + '</button>';
-    }
-    h += '</div>';
-  }
   return h;
 }
 function briefCdMul() {
@@ -431,68 +417,18 @@ function briefCdMul() {
   return diff.cd / (G.diff?.cd || 1);
 }
 function bindLoadout() {
-  if (typeof TERM !== 'undefined') TERM.chrome(); // the terminal header shows the sample bank
-  const box = $('loadout'); if (!box) return;
-  box.innerHTML = loadoutHtml();
-  // the tooltip lives on <body>: .panel.brief has a backdrop-filter, which would make it the containing block and clip the box at the panel edge
-  if (!$('lo-tip')) { const t = document.createElement('div'); t.id = 'lo-tip'; t.className = 'hidden'; document.body.appendChild(t); }
-  $('lo-tip').classList.add('hidden');
+  if (typeof TERM !== 'undefined') TERM.chrome(); // the terminal header shows the sample bank, the rail the stratagem count
   const tray = $('loTray'); if (tray) tray.innerHTML = loadoutTrayHtml();
   if ($('playBtn')) $('playBtn').disabled = SAVE.loadout.length === 0;
   { const bs = $('bfSlots'); // the deploy bar mirrors your picks; the sample count lives only in the header
     if (bs) bs.innerHTML = SAVE.loadout.map(id => { const c = CALLIN_BY_ID[id]; return c ? iconBox(c.icon, c.cat) : ''; }).join('') || '<small>Pick a stratagem</small>';
     const bk = $('bankSamples'); if (bk) bk.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r;
     const lc = $('loCount'); if (lc) { lc.textContent = SAVE.loadout.length + '/' + MAX_LOADOUT; lc.className = SAVE.loadout.length === MAX_LOADOUT ? 'full' : ''; } }
-  const showTip = b => {
-    const tip = $('lo-tip'); if (!b) { tip.classList.add('hidden'); return; }
-    const c = CALLIN_BY_ID[b.dataset.id];
-    const description = c.id === 'flare' ? '25 s illumination' : promptText(c.desc);
-    const cooldown = c.falcon ? falconMax(c) + ' uses · 2 s apart · ' + Math.round(falconRearm() * briefCdMul()) + ' s rearm'
-      : (c.uses ? c.uses + ' per mission · ' : '') + Math.round(callinCd(c) * briefCdMul()) + ' s cooldown';
-    const action = b.classList.contains('locked') ? 'Unlock ' : b.classList.contains('blocked') ? 'Free a slot · ' : '';
-    tip.innerHTML = '<b>' + action + c.name + '</b><span class="code">' + arrowsHtml(c.code) + '</span><small>' + description + ' · ' + cooldown + '</small>';
-    tip.classList.remove('hidden');
-    // fixed to the window, so it never changes the tab's scroll height (that made the cards jump under the cursor).
-    // Keep it inside the war-table panel (and the window): below the card, flipping above near the bottom;
-    // aligned to the card's left edge, flipping to its right edge near the right side.
-    const r = b.getBoundingClientRect();
-    const pn = b.closest('.panel') || document.body, pr = pn.getBoundingClientRect();
-    const L = Math.max(8, pr.left + 8), R = Math.min(innerWidth - 8, pr.right - 8);
-    const T = Math.max(8, pr.top + 8), B = Math.min(innerHeight - 8, pr.bottom - 8);
-    tip.style.maxWidth = (R - L) + 'px';
-    const tw = tip.offsetWidth, th = tip.offsetHeight;
-    let x = r.left; if (x + tw > R) x = r.right - tw; // flip left when it would run off the right edge
-    tip.style.left = clamp(x, L, Math.max(L, R - tw)) + 'px';
-    let y = r.bottom + 6; if (y + th > B) y = r.top - 6 - th; // flip above near the bottom
-    tip.style.top = clamp(y, T, Math.max(T, B - th)) + 'px';
+  if (tray) tray.onclick = e => {
+    const s = e.target.closest('[data-slot]');
+    if (!s && !e.target.closest('#loOpen')) return;
+    loOpen(s ? +s.dataset.slot : undefined);
   };
-  box.onmouseover = e => showTip(e.target.closest('.lo-card'));
-  box.onmouseleave = () => $('lo-tip').classList.add('hidden');
-  for (const card of box.querySelectorAll('.lo-card')) {
-    // Focus can scroll the tab. Measure after that scroll has settled.
-    card.onfocus = () => requestAnimationFrame(() => {
-      if (document.activeElement === card) showTip(card);
-    });
-    card.onblur = box.onmouseleave;
-  }
-  { const tab = box.closest('.br-tab'); if (tab) tab.onscroll = () => $('lo-tip').classList.add('hidden'); } // a fixed tooltip would drift off its card while scrolling
-  box.onclick = e => {
-    const b = e.target.closest('[data-id]'); if (!b) return;
-    const id = b.dataset.id, sel = SAVE.loadout, i = sel.indexOf(id);
-    if (!isUnlocked(id)) { // requisition: spend samples
-      const cost = UNLOCK_COST[id];
-      if (SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r) { SAVE.samples.c -= cost.c; SAVE.samples.r -= cost.r; SAVE.unlocked.push(id); saveGame(); AU.init(); AU.play('pickup'); bindLoadout(); }
-      else { AU.init(); AU.play('err'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
-      return;
-    }
-    if (i >= 0) sel.splice(i, 1);
-    else if (sel.length < MAX_LOADOUT) sel.push(id);
-    else { const lc = document.querySelector('#loTray .lo-count'); if (lc) { lc.classList.remove('shake'); void lc.offsetWidth; lc.classList.add('shake'); } AU.init(); AU.play('err'); return; }
-    AU.init(); AU.play('beep', sel.length);
-    saveGame(); buildActive(); bindLoadout();
-  };
-  if (tray) tray.onclick = box.onclick; // clicking a tray slot removes that stratagem
-  GUIDE.step(G.briefTab);
 }
 function controlsHtml() {
   const k = (...keys) => promptText(keys.map(x => '<kbd>' + x + '</kbd>').join(''));
@@ -614,7 +550,7 @@ function legacyBriefParts(rookie) {
     planet: '<div class="war-l" data-lg="planet">' + planetColHtml() + '</div>',
     mission: '<section class="br-tab" data-tab="mission" data-lg="mission">' + missionBriefHtml(rookie) + '</section>',
     war: '<section class="br-tab" data-tab="war" data-lg="war">' + (typeof warTabHtml === 'function' ? warTabHtml() : '') + '</section>',
-    loadout: '<section class="br-tab" data-tab="loadout" data-lg="loadout">' + setupLoadoutHtml() + '<div id="loTray" class="lo-tray"></div><div id="loadout"></div></section>',
+    loadout: '<section class="br-tab" data-tab="loadout" data-lg="loadout">' + setupLoadoutHtml() + '<div id="loTray" class="lo-tray"></div></section>',
     ship: '<section class="br-tab" data-tab="ship" data-lg="ship">' + (rookie ? '<h3 class="br-h">Ship modules</h3><p class="br-time">🔒 Extract with samples</p>' : '<div id="ship"></div>') + '</section>',
     controls: '<section class="br-tab" data-tab="controls" data-lg="controls">' + controlsHtml() + '</section>',
     settings: '<section class="br-tab" data-tab="settings" data-lg="settings">' + settingsHtml(rookie) + '</section>',
