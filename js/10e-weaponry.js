@@ -605,10 +605,11 @@ function wpyTest() {
   if (kind === 'nade') { G.range.nade = id; G.player.nades = maxNades(); }
   else if (G.range.weapon !== id) { G.range.weapon = id; startRange(0); }
 }
-/* arrows and WASD: the nearest card in that direction, measured on screen (the secondary tab has slot headers) */
+/* arrows and WASD: the nearest card in that direction, measured on screen (the secondary tab has slot headers).
+   Returns false when no card lies that way (left wraps to the end of the row above). */
 function wpyMove(dx, dy) {
   const root = wpyRoot(), cards = [...root.querySelectorAll('.wpy-card')], cur = root.querySelector('.wpy-card.on');
-  if (!cur) return;
+  if (!cur) return false;
   const r0 = cur.getBoundingClientRect(), x0 = r0.left + r0.width / 2, y0 = r0.top + r0.height / 2;
   let best = null, bd = Infinity;
   for (const c of cards) {
@@ -618,16 +619,40 @@ function wpyMove(dx, dy) {
     if (along < 4) continue;
     const s = along + across * 2.5; if (s < bd) { bd = s; best = c; }
   }
-  if (!best && dx) best = cards[cards.indexOf(cur) + dx]; // wrap to the next row
-  if (best) wpySelect(best.dataset.wid, false, true);
-  else { AU.init(); AU.play('beep', 0); cur.focus({ preventScroll: true }); }
+  if (!best && dx < 0) best = cards[cards.indexOf(cur) - 1];
+  if (best) { wpySelect(best.dataset.wid, false, true); return true; }
+  cur.focus({ preventScroll: true });
+  return false;
 }
 function wpyCustMove(ds, dop) {
   const id = wpySel(WPY.tab), si = clamp(WPY.cur[0] + ds, 0, ATT_SLOTS.length - 1), opts = wpyAttOpts(ATT_SLOTS[si][0]);
-  WPY.cur = [si, clamp(ds ? Math.min(WPY.cur[1], opts.length - 1) : WPY.cur[1] + dop, 0, opts.length - 1)];
+  const to = [si, clamp(ds ? Math.min(WPY.cur[1], opts.length - 1) : WPY.cur[1] + dop, 0, opts.length - 1)];
+  if (to[0] === WPY.cur[0] && to[1] === WPY.cur[1]) { wpyFocus(); return false; }
+  WPY.cur = to;
   AU.init(); AU.play('beep', 1);
   if (!wpyRoot().querySelector('#attPanel')) wpyDetail(id);
   wpyCurMark(); wpyAttPreview([ATT_SLOTS[si][0], opts[WPY.cur[1]]]); wpyFocus();
+  return true;
+}
+/* arrows, WASD and the d-pad (the frame sends the pad's arrows here first): cards in the grid, the part cursor while
+   customizing, and past the grid's edge (or from a focused stage button, carried tile or action) the frame's
+   spatial move, so a gamepad reaches every button on the screen */
+function wpyArrow(dx, dy) {
+  const a = document.activeElement, root = wpyRoot();
+  const inside = a && a !== document.body && root.contains(a), card = inside && a.closest('.wpy-card');
+  if (WPY.view === 'cust' && (!inside || card || a.closest('.att-b'))) {
+    if (wpyCustMove(dy, dx)) return true;
+    if (!dy) { AU.init(); AU.play('beep', 0); return true; } // the row's end
+  } else if (!inside || card) {
+    if (wpyMove(dx, dy)) return true;
+  } else if (WPY.view === 'cust' && dy) { // entering the editor from a button above or below it lands on its cursor
+    const ed = root.querySelector('#attPanel .att-b') && root.querySelector('#attPanel'), r = a.getBoundingClientRect(), e = ed && ed.getBoundingClientRect();
+    if (e && (dy > 0 ? r.bottom <= e.top + 2 : r.top >= e.bottom - 2)) { a.blur(); wpyFocus(); AU.init(); AU.play('beep', 0); return true; }
+  }
+  const from = document.activeElement;
+  TERM.navMove(dx, dy);
+  if (document.activeElement === from) { AU.init(); AU.play('beep', 0); } // nothing that way
+  return true;
 }
 function wpyCustPick() { const id = wpySel(WPY.tab), s = ATT_SLOTS[WPY.cur[0]][0]; wpyFit(id, s, wpyAttOpts(s)[WPY.cur[1]]); }
 /* keys the frame passes to the screen first (Q/E tabs, Z/C categories, T terminals, Tab compare, Esc and digits stay with the frame) */
@@ -639,10 +664,10 @@ function weaponryKey(e) {
   }
   const cust = WPY.view === 'cust', k = e.code;
   switch (k) {
-    case 'ArrowLeft': case 'KeyA': cust ? wpyCustMove(0, -1) : wpyMove(-1, 0); return true;
-    case 'ArrowRight': case 'KeyD': cust ? wpyCustMove(0, 1) : wpyMove(1, 0); return true;
-    case 'ArrowUp': case 'KeyW': cust ? wpyCustMove(-1, 0) : wpyMove(0, -1); return true;
-    case 'ArrowDown': case 'KeyS': cust ? wpyCustMove(1, 0) : wpyMove(0, 1); return true;
+    case 'ArrowLeft': case 'KeyA': return wpyArrow(-1, 0);
+    case 'ArrowRight': case 'KeyD': return wpyArrow(1, 0);
+    case 'ArrowUp': case 'KeyW': return wpyArrow(0, -1);
+    case 'ArrowDown': case 'KeyS': return wpyArrow(0, 1);
     case 'Enter': case 'Space': case 'NumpadEnter': {
       const a = document.activeElement, card = a && a.closest && a.closest('.wpy-card');
       if (a && a.tagName === 'BUTTON' && !card && $('tBody').contains(a)) return false; // a focused button: the browser presses it
