@@ -329,8 +329,6 @@ TERM.add('ship', {
   bind(body) {
     const view = body.querySelector('.t-view.sm');
     view.addEventListener('click', e => {
-      const fc = e.target.closest('[data-ttab],[data-tcat],[data-key],[data-act]');
-      if (!fc || !view.contains(fc)) e.stopPropagation(); // #shipTerm has data-term, so the frame's click handler would re-render the terminal
       const row = e.target.closest('.sm-row'), go = e.target.closest('[data-go]');
       if (row) smSelect(+row.dataset.i);
       else if (go) TERM.go('ship', go.dataset.go);
@@ -353,6 +351,8 @@ TERM.add('ship', {
     if (k === 'ArrowUp' || k === 'KeyW') { smSelect(at - 1, true); return true; }
     if (k === 'ArrowDown' || k === 'KeyS') { smSelect(at + 1, true); return true; }
     if (k === 'Home' || k === 'End') { smSelect(k === 'Home' ? 0 : rows.length - 1, true); return true; }
+    // left from the detail panel goes back to the picked row: the buy button sits low and to the right of the list,
+    // so the frame's spatial move ("more beside than ahead") finds no row that way
     if ((k === 'ArrowLeft' || k === 'KeyA') && a && a.closest && a.closest('#tBody .sm-r')) { smFocusRow(at); return true; }
     if ((k === 'ArrowRight' || k === 'KeyD') && (!a || a === document.body || a.classList.contains('sm-row'))) {
       const b = document.querySelector('#tBody .sm-cta button'); if (b) { TERM.focusItem(b); return true; }
