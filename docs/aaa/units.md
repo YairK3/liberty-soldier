@@ -59,7 +59,23 @@ Add `preview=0` to skip the contact sheet; otherwise move `assets/painted/_previ
 
 ## 3. Player machines (light touch)
 
-See "Status" below.
+- `pvCell` (07j) draws the baked atlas cells as they are; the runtime relief pass that an earlier commit laid over them
+  greyed the paint out (the walker, rover and turrets are olive with yellow trim again). No rebake, no layout change.
+- Not done: new materials or lighting in `tools/bake/vehicles.js`; the hazard-band overlays on the turret base and the walker
+  knees are still drawn live.
+
+## Status and merge notes
+- Tests on the final commit: `node tests/logic.mjs` all good, `node tests/smoke.mjs` all good.
+- Bug fixed on the way: the first run had added a second global `angDiff` in 07f with the opposite sign to the one in
+  01-core, which broke rover, walker, emplacement and Kestrel steering. It is now the private `sol2AngD`.
+- Outside the ownership list: `js/10e-weaponry.js` `wpySolDraw` (4 lines: cape trim, standing legs, gun drawn over the body,
+  because the new atlases are layered differently).
+- Assets: `assets/painted` grew by about 1.9 MB (new `legs-walk`, `legs-run`, `sol2-shadow*`, trim layers; the Tithe unit
+  atlases were replaced at about the same size). No external assets, so there is no credits file.
+- Nothing new in `PAINT_SETS`: the leg and shadow atlases load through `SOL2.files()` like the other soldier files.
+- `drawRelief` (07b) is no longer called for the soldier, Tithe unit bodies or vehicle cells; the fabricator still uses it.
+- After shots: `/tmp/aaa/units/after/` (eight scenes); state sheets `sh-basic.png`, `sh-walk.png`, `sh-kit.png` and the
+  Weaponry armour tab `menu.png` in `/tmp/aaa/units/work/`.
 
 ## Known gaps / ideas
 - Soldier legs are mostly under the wide torso and pack from straight above; the boots show ahead of the chest during the
