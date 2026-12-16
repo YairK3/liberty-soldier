@@ -1121,9 +1121,10 @@ function quitPenalty() {
 }
 /* ---------- pause: a ship-terminal overlay over the dimmed mission (styles in pause.css) ----------
    Header (PAUSED, planet / mission / difficulty, destroyer clock, samples, reinforcements), OPERATION STATUS
-   (the HUD's objective cards, combat record, equipped stratagems with codes and readiness) and RESUME /
+   (the HUD's objective cards, equipped stratagems with codes and readiness, combat record) and RESUME /
    RESTART / ABANDON on the left, SETTINGS on the right, key hints in the footer. Esc resumes (11-main), the
-   gamepad goes through menuPad (12-controls); pauseKey below adds H, G, K, M and arrow-key focus moves. */
+   gamepad goes through menuPad (12-controls); the keydown listener below adds H, G, K, M and arrow / WASD
+   focus moves (pauseNav). Columns that scroll fade at the foot (pauseFade). */
 const PZ_CAT = { strike: 'Strike', defense: 'Defense', weapon: 'Support weapon', pack: 'Backpack', supply: 'Supply', extract: 'Extraction', bonus: 'Uplink reward' };
 /* the HUD objective cards (#objectives .oc) as terminal rows, so the pause lists exactly what the HUD shows;
    the Major Order, hazard and time of day go in a strip of tiles under them */
@@ -1151,40 +1152,32 @@ function pauseStratRow(c) {
   else if (n === 0) { st = 'SPENT'; k = 'off'; }
   else if (!ready) { st = 'WAIT'; k = 'off'; }
   const left = n != null ? n + (c.falcon ? '/' + falconMax(c) : '') + ' left' : PZ_CAT[c.cat] || c.cat;
-  return '<div class="t-row pz-sr ' + k + '" style="--c:' + col + '" data-tip="' + TERM.esc(c.name + ' · ' + (PZ_CAT[c.cat] || c.cat)) + '"><span class="t-ico"><svg viewBox="0 0 48 48">' + (ICON[c.icon] || '') + '</svg></span>' +
-    '<span class="t-nm">' + c.name + TERM.code(c.code) + '</span><span class="pz-ss">' + st + '<small>' + left + '</small></span></div>';
+  return '<div class="t-row pz-sr ' + k + '" style="--c:' + col + '"><span class="t-ico"><svg viewBox="0 0 48 48">' + (ICON[c.icon] || '') + '</svg></span>' +
+    '<b class="pz-sn">' + c.name + '</b>' + TERM.code(c.code) + '<span class="pz-ss">' + st + '<small>' + left + '</small></span></div>';
 }
 function pauseHtml() {
   const w = G.world, di = G.diffIdx, lim = missionLimit(), left = Math.max(0, lim - (G.clock || 0)), late = G.departed || left < 180;
   const fac = typeof facInfo === 'function' ? facInfo(w.faction) : null, range = !!G.range;
-  const mode = range ? 'Training range' : G.tut ? 'Training' : G.daily ? 'Daily Op · mission ' + G.level : 'Mission ' + G.level;
+  const mode = range ? 'Training range' : G.tut ? 'Training' : G.arcade ? (G.arcade.duo ? 'Local co-op' : 'Extraction defense') : G.daily ? 'Daily Op · mission ' + G.level : 'Mission ' + G.level;
   const lives = G.departed ? 'OFF' : G.lives == null ? '—' : String(G.lives).padStart(2, '0');
   const next = !G.elite && !G.arcade && !G.departed && !G.tut && G.lives != null && G.lives < G.maxLives ? '+1 in ' + fmtTime(Math.ceil(reinforceTime() - (G.reinfT || 0))) : '';
   const smp = TERM.glyph('sample-c') + G.carried.c + (G.carried.r ? ' ' + TERM.glyph('sample-r') + G.carried.r : '');
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) + '%' : '—', ready = G.active.filter(c => callinReady(c)).length;
   const hint = (k, label, attrs, cls) => '<button class="t-hint' + (cls ? ' ' + cls : '') + '" ' + attrs + '>' + TERM.kc(k) + '<span>' + label + '</span></button>';
+  const dup = kv => kv.replace('"t-kv"', '"t-kv dup"'); // also in the header telemetry: only shown when the header hides it (narrow windows)
   const row = (title, sub, btn) => '<div class="sys-row"><div><b>' + title + '</b><small>' + sub + '</small></div>' + btn + '</div>';
   return '<div id="pauseTerm" role="dialog" aria-modal="true" aria-labelledby="pzTitle">' +
-    '<header class="t-head pz-head"><div class="t-id">' +
-      '<div class="t-title"><span class="t-emb">' + TERM.emblem() + '</span><h1 id="pzTitle">Paused</h1><span class="pz-hold"><i></i>Mission clock held</span></div>' +
-      '<div class="pz-sub"><b>' + w.name + '</b><span>' + mode + '</span><span class="pz-diff" data-d="' + di + '">' + DIFFS[di].name + '</span>' +
-        '<em>' + w.pal.name + (fac ? ' · <i style="color:' + fac.col + '">' + fac.short + '</i>' : '') + '</em></div>' +
-    '</div><div class="t-tele pz-tele">' +
-      '<div class="pz-tm" data-tip="Samples you carry. Extract to bank them."><small>Samples</small><b>' + smp + '</b></div>' +
-      '<div class="pz-tm" data-tip="Reinforcements left' + (next ? ' · ' + next : '') + '"><small>Reinforcements</small><b>' + lives + '</b></div>' +
-      '<div class="t-rank pz-clock' + (late ? ' late' : '') + '" data-tip="The destroyer leaves orbit when this runs out: no more stratagems, and a death ends the mission."><b>' + (G.departed ? 'GONE' : fmtTime(Math.ceil(left))) + '</b><small>' + (G.departed ? 'Destroyer left orbit' : 'Destroyer in orbit') + '</small><i><u style="width:' + (G.departed ? 0 : left / lim * 100).toFixed(1) + '%"></u></i></div>' +
-    '</div></header>' +
     '<main class="t-body pz-body"><div class="t-view"><div class="t-cols">' +
       '<section class="t-col pz-ops"><div class="t-scroll">' +
         '<h2 class="pz-h">Operation status<em>' + (G.phase === 'obj' ? 'Phase · objectives' : G.result === 'win' ? 'Extracted' : 'Phase · extraction') + '</em></h2>' +
         '<div class="t-panel pz-objs">' + pauseObjHtml() + '</div>' +
-        TERM.div('Combat record', fmtTime(G.clock || 0) + ' on the ground') + '<div class="t-panel flat t-kvs cols pz-rec">' +
-          TERM.kv('Kills', String(G.kills).padStart(3, '0')) + TERM.kv('Accuracy', acc) + TERM.kv('Stratagems', String(G.stratUsed || 0).padStart(2, '0')) +
-          TERM.kv('Reinforcements', lives + (next ? '<small>' + next + '</small>' : '')) + TERM.kv('Samples', smp) + TERM.kv('Deaths', String(G.deaths || 0).padStart(2, '0'), G.deaths ? 'down' : '') +
-        '</div>' +
         TERM.div('Equipped stratagems', ready + ' / ' + G.active.length + ' ready') + '<div class="pz-strats">' + G.active.map(pauseStratRow).join('') + '</div>' +
+        TERM.div('Combat record', fmtTime(G.clock || 0) + ' on the ground') + '<div class="t-panel flat t-kvs cols pz-rec">' +
+          TERM.kv('Kills', String(G.kills).padStart(3, '0')) + TERM.kv('Accuracy', acc) + TERM.kv('Stratagems', String(G.stratUsed || 0).padStart(2, '0')) + TERM.kv('Deaths', String(G.deaths || 0).padStart(2, '0'), G.deaths ? 'down' : '') +
+          dup(TERM.kv('Reinforcements', lives + (next ? '<small>' + next + '</small>' : ''))) + dup(TERM.kv('Samples', smp)) +
+        '</div>' +
       '</div><div class="pz-cmd">' +
-        TERM.btn('Resume mission', { kind: 'amber', big: true, wide: true, id: 'resumeBtn', key: 'Escape' }) +
+        TERM.btn('Resume mission', { kind: 'amber pz-go', wide: true, id: 'resumeBtn', key: 'Escape' }) + // not .big: style.css's button.big would restyle it
         '<div class="t-cta">' + TERM.btn(range ? 'Reset practice' : 'Restart mission', { kind: 'slate', id: 'restartMis' }) + TERM.btn(range ? 'Return to briefing' : 'Abandon mission', { kind: 'red', id: 'quitBtn' }) + '</div>' +
       '</div></section>' +
       '<section class="t-col pz-set"><div class="t-scroll">' +
@@ -1197,7 +1190,17 @@ function pauseHtml() {
         '<details class="pz-fold"><summary>Field controls<em>Reference</em></summary>' + controlsHtml() + '</details>' +
       '</div></section>' +
     '</div></div></main>' +
-    '<footer class="t-foot pz-foot"><div>' + hint('Escape', 'Resume', 'data-pk="Escape"') + hint('H', 'How to play', 'id="howBtn"') + hint('G', 'Graphics', 'data-pk="KeyG"', 'pz-x') + hint('K', 'Controls', 'data-pk="KeyK"', 'pz-x') + hint('M', SAVE.sound ? 'Mute' : 'Unmute', 'data-pk="KeyM" id="pzMute"') + '</div>' +
+    // the header comes after the body in the DOM (grid areas place it on top) so Tab reaches Resume first
+    '<header class="t-head pz-head"><div class="t-id">' +
+      '<div class="t-title"><span class="t-emb">' + TERM.emblem() + '</span><h1 id="pzTitle">Paused</h1><span class="pz-hold"><i></i>Mission clock held</span></div>' +
+      '<div class="pz-sub"><b>' + w.name + '</b><span>' + mode + '</span><span class="pz-diff" data-d="' + di + '">' + DIFFS[di].name + '</span>' +
+        '<em>' + w.pal.name + (fac ? ' · <i style="color:' + fac.col + '">' + fac.short + '</i>' : '') + '</em></div>' +
+    '</div><div class="t-tele pz-tele">' +
+      '<div class="pz-tm" data-tip="Samples you carry. Extract to bank them."><small>Samples</small><b>' + smp + '</b></div>' +
+      '<div class="pz-tm" data-tip="Reinforcements left' + (next ? ' · ' + next : '') + '"><small>Reinforcements</small><b>' + lives + '</b></div>' +
+      '<div class="t-rank pz-clock' + (late ? ' late' : '') + '" data-tip="The destroyer leaves orbit when this runs out: no more stratagems, and a death ends the mission."><b>' + (G.departed ? 'GONE' : fmtTime(Math.ceil(left))) + '</b><small>' + (G.departed ? 'Destroyer left orbit' : 'Destroyer in orbit') + '</small><i><u style="width:' + (G.departed ? 0 : left / lim * 100).toFixed(1) + '%"></u></i></div>' +
+    '</div></header>' +
+    '<footer class="t-foot pz-foot"><div>' + hint('Escape', 'Resume', 'data-pk="Escape"') + hint('H', 'How to play', 'id="howBtn"') + hint('G', 'Graphics', 'data-pk="KeyG"') + hint('K', 'Controls', 'data-pk="KeyK"') + hint('M', SAVE.sound ? 'Mute' : 'Unmute', 'data-pk="KeyM" id="pzMute"') + '</div>' +
       '<div class="pz-x"><button class="t-hint" data-pk="ArrowDown">' + TERM.kc('ArrowUp') + TERM.kc('ArrowDown') + '<span>Move</span></button>' + hint('Enter', 'Select', 'data-pk="Enter"') + '</div></footer>' +
   '</div>';
 }
@@ -1227,6 +1230,7 @@ function pauseNav(dx, dy) {
 const PAUSE_KEYS = {
   Escape: () => resumeGame(), KeyH: () => $('howBtn')?.click(), KeyG: () => $('graphicsBtn')?.click(), KeyK: () => $('controlsBtn')?.click(), KeyM: () => pauseSound(!SAVE.sound),
   ArrowUp: () => pauseNav(0, -1), ArrowDown: () => pauseNav(0, 1), ArrowLeft: () => pauseNav(-1, 0), ArrowRight: () => pauseNav(1, 0),
+  KeyW: () => pauseNav(0, -1), KeyS: () => pauseNav(0, 1), KeyA: () => pauseNav(-1, 0), KeyD: () => pauseNav(1, 0), // WASD like the ship terminal
   Enter: () => { const f = document.activeElement; if (f && f.matches('#pauseTerm .t-body [data-nav]')) f.click(); else pauseNav(0, 1); },
 };
 /* pause keys (Esc itself resumes through 11-main): never while a dialog is open or a text field has focus */
@@ -1236,9 +1240,17 @@ addEventListener('keydown', e => {
   if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox'))) return;
   if (t && t.type === 'range' && (k === 'ArrowLeft' || k === 'ArrowRight')) return; // the slider steps itself
   if ((k === 'Enter' || k === 'Space') && t && /^(BUTTON|SUMMARY|INPUT|A)$/.test(t.tagName)) return; // the browser presses it
-  if (!PAUSE_KEYS[k] || e.repeat && !/^Arrow/.test(k)) return;
+  if (!PAUSE_KEYS[k] || e.repeat && !/^(Arrow|Key[WASD]$)/.test(k)) return;
   e.preventDefault(); PAUSE_KEYS[k]();
 });
+/* a column that scrolls fades out at its foot while more is below (short windows) */
+function pauseFade(root) {
+  for (const s of root.querySelectorAll('.t-scroll')) {
+    const f = () => s.classList.toggle('more', s.scrollTop + s.clientHeight < s.scrollHeight - 4);
+    s.onscroll = f; f();
+  }
+}
+addEventListener('resize', () => { if (G.state === 'pause' && $('pauseTerm')) pauseFade($('pauseTerm')); });
 function pauseGame() {
   if (G.state !== 'play') return;
   // A decided result must settle even if focus changes during the outro.
@@ -1256,6 +1268,8 @@ function pauseGame() {
   $('sOn').onclick = () => pauseSound(true);
   $('sOff').onclick = () => pauseSound(false);
   bindVol(); bindAccess();
+  root.querySelector('.pz-fold').ontoggle = () => pauseFade(root);
+  pauseFade(root);
   if (G.range) {
     $('restartMis').onclick = () => startRange(G.range.lane);
     $('quitBtn').onclick = leaveRange;
