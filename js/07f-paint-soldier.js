@@ -20,6 +20,7 @@ const SOL2 = {
       if (armourTrim() !== '#f2c230') files.push(body + '-trim');
     }
     for (const weapon of G.player.weapons) if (weapon) files.push('gun-' + sol2Gun(weapon));
+    if (G.player.pack && sol2A('pack-' + G.player.pack.id)) files.push('pack-' + G.player.pack.id);
     for (let i = 0; i < 5; i++) { files.push('cape2-' + i); if (armourTrim() !== '#f2c230') files.push('cape2-' + i + '-trim'); }
     return files;
   },
@@ -70,7 +71,7 @@ function paintSoldier2(p, w, ra) {
 /* ---- legs: a baked walk and run cycle (legs-walk / legs-run: frames x 16 facings), driven by the distance really covered ----
    The legs face the way he moves, not the way he aims; walking backwards they face the other way and the cycle runs in reverse.
    Standing, they stay planted while the torso twists and shuffle round once it has turned too far. State lives on the player. */
-const LEGS = { walk: 95, run: 120, turn: 13, plant: 0.95 }; // world units covered per cycle; turn rate (rad/s); how far the torso twists before the feet follow
+const LEGS = { walk: 108, run: 138, turn: 13, plant: 0.95 }; // world units covered per cycle; turn rate (rad/s); how far the torso twists before the feet follow
 function legState(p, ra) {
   const dt = clamp(G.t - (p.legT == null ? G.t : p.legT), 0, 0.05); p.legT = G.t;
   if (p.legA == null) { p.legA = ra; p.legPh = 0; p.legRun = 0; }

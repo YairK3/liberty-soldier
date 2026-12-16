@@ -245,7 +245,7 @@ function CORE() {
     return P;
   }
   /* gait: 'walk' or 'run'; ph 0..1 (0 and 0.5 = feet passing under the body, which doubles as the standing pose) */
-  const GAIT = { walk: { A: 17, lift: 2.6, knee: 3.4, sway: 0.9 }, run: { A: 22.5, lift: 5.0, knee: 5.5, sway: 1.5 } }; // strides are longer than life: the torso is drawn wide and would hide a true one
+  const GAIT = { walk: { A: 21.5, lift: 2.8, knee: 3.4, sway: 0.9 }, run: { A: 27.5, lift: 5.0, knee: 5.5, sway: 1.5 } }; // strides are longer than life: the torso is drawn wide and would hide a true one
   function walkPrims(gait, ph) {
     const Gt = GAIT[gait], P = [], hipX = -1.5;
     for (const s of [-1, 1]) {
