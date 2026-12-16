@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16 · Smoother frame rate after the graphics pass
+- Bugs, Tithe machines and the soldier are drawn from cached pre-rotated sprites, so crowds cost much less to draw. They look the same.
+- Walking no longer hitches when new ground comes into view: ground tiles are prepared ahead of you, a little each frame.
+- Fog, cloud shadows and weather layers are reused between frames instead of redrawn from scratch, and the first sight of a crater or pond no longer stalls a frame.
+
 ## 2026-12-16 · In-game graphics pass: terrain, units, atmosphere
 - The ground of every planet is rebuilt from photo-scanned soil, rock, ash, snow and ice, with scree round boulders, trampled earth round nests and cleared ground at landing pads. The land changes as you walk instead of repeating.
 - Craters have real depth, lava runs in fissures with glowing pockets, and ponds, mud and deep snow look like what they are. The Frost world is a cold, pale snowfield with dark ice instead of a blue cartoon.
