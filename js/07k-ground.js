@@ -9,7 +9,7 @@
                   macro relief (sun-facing slopes lighter, lee slopes and hollows darker).
    Everything is cached in the ground tiles, so it costs nothing per frame. Falls back to the procedural ground while the
    base material is loading, and to fewer layers while the others load (tiles re-bake when an image arrives). */
-const GK = { b: null, PT: null, lay: [null, null, null, null], w: null, C: 8, M: 1024, nx: 0, ny: 0, wt: [null, null, null], wa: [null, null, null], shade: null, H: null, sc: null, soft: 0.5, mip: {} };
+const GK = { b: null, PT: null, lay: [null, null, null, null, null, null], w: null, C: 8, M: 1024, nx: 0, ny: 0, wt: [null, null, null, null, null], wa: [null, null, null, null, null], shade: null, H: null, sc: null, soft: 0.5, mip: {} };
 const GK_SIZE = 512; // world units covered by one material image
 function gkPattern(im, world) { const p = document.createElement('canvas').getContext('2d').createPattern(im, 'repeat'); p.setTransform(new DOMMatrix().scale(world / (im.naturalWidth || im.width))); return p; }
 function gkSource(im) { // a half-size copy for low tile densities (bilinear minification of a 4 px/unit sheet shimmers below ~1.5 px/unit)
@@ -18,7 +18,9 @@ function gkSource(im) { // a half-size copy for low tile densities (bilinear min
   if (!m) { m = GK.mip[im.src] = document.createElement('canvas'); m.width = im.naturalWidth >> 1; m.height = im.naturalHeight >> 1; const g = m.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, m.width, m.height); }
   return m;
 }
-function gkReset(b) { GK.b = b; GK.PT = null; GK.lay = [null, null, null, null]; GK.mip = {}; }
+function gkReset(b) { GK.b = b; GK.PT = null; GK.lay = [null, null, null, null, null, null]; GK.mip = {}; }
+const GK_N = { hive: 5, ash: 4, frost: 4 }; // layers over the base: 1..3 the macro splat, 4 mud / deep powder, 5 shallow water (06e terrain patches; 256 world units each)
+const GK_SOFT = [0, 0.5, 0.5, 0.5, 0.42, 0.1]; // how far each layer's blend-height mask may push its edge (water keeps a smooth shoreline)
 function gkGround(b) { // the PT object bakeGroundTile and the other painted hooks pass around: { b, pat, source }
   const im = pimg('gm-' + b + '-0'); if (!im) return null;
   if (GK.b !== b) gkReset(b);
@@ -26,15 +28,16 @@ function gkGround(b) { // the PT object bakeGroundTile and the other painted hoo
   if (!GK.PT || GK.PT.source !== src) GK.PT = { b, pat: gkPattern(src, GK_SIZE), source: src, gk: true };
   return GK.PT;
 }
-function gkLayer(b, i) { // material i (1..3): its pattern and the blend-height mask as an alpha pattern
+function gkLayer(b, i) { // material i (1..5): its pattern and the blend-height mask as an alpha pattern
+  if (i > GK_N[b]) return null;
   const im = pimg('gm-' + b + '-' + i), mk = pimg('gm-' + b + '-' + i + 'm'); if (!im || !mk) return null;
   const src = gkSource(im); let l = GK.lay[i];
   if (!l || l.src !== src || l.mk !== mk) {
     const c = document.createElement('canvas'); c.width = mk.naturalWidth; c.height = mk.naturalHeight; const g = c.getContext('2d', { willReadFrequently: true });
-    g.drawImage(mk, 0, 0); const id = g.getImageData(0, 0, c.width, c.height), d = id.data, s = GK.soft;
+    g.drawImage(mk, 0, 0); const id = g.getImageData(0, 0, c.width, c.height), d = id.data, s = GK_SOFT[i], W = i > 3 ? 256 : GK_SIZE;
     for (let j = 0; j < d.length; j += 4) { d[j + 3] = d[j] * s; d[j] = d[j + 1] = d[j + 2] = 255; }
     g.putImageData(id, 0, 0);
-    l = GK.lay[i] = { src, mk, pat: gkPattern(src, GK_SIZE), mask: gkPattern(c, GK_SIZE) };
+    l = GK.lay[i] = { src, mk, pat: gkPattern(src, W), mask: gkPattern(c, W) };
   }
   return l;
 }
@@ -59,7 +62,7 @@ const GK_WIND = 0.25; // prevailing wind on every planet (genDeco lays the frost
 function gkWorld(w) {
   if (GK.w === w) return GK;
   const b = paintBiomeOf(w), C = GK.C, M = GK.M, nx = Math.ceil((w.W + M * 2) / C) + 1, ny = Math.ceil((w.H + M * 2) / C) + 1, N = nx * ny;
-  const H = new Float32Array(N), W1 = new Float32Array(N), W2 = new Float32Array(N), W3 = new Float32Array(N), T = new Float32Array(N);
+  const H = new Float32Array(N), W1 = new Float32Array(N), W2 = new Float32Array(N), W3 = new Float32Array(N), W4 = new Float32Array(N), W5 = new Float32Array(N), T = new Float32Array(N);
   const sd = ((w.level | 0) * 7349 + 0x51ed) | 0, wc = Math.cos(GK_WIND), ws = Math.sin(GK_WIND);
   for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
     const x = i * C - M, y = j * C - M;
@@ -71,7 +74,7 @@ function gkWorld(w) {
       const h = (big - 0.5) * 1.1 + (dune - 0.5) * 0.9 + (mid - 0.5) * 0.25; H[k] = h;
       W1[k] = gkStep(0.3, 0.02, h + 0.5 - (0.62 - n2) * 0.9) * 0.9;                         // ice where the land dips and the snow has blown off
       const scour = gkStep(0.1, 0.42, h + (n1 - 0.5) * 0.9);                               // wind-scoured rises
-      W2[k] = scour * 0.95; W3[k] = gkStep(0.3, 0.62, h + (n1 - 0.5) * 0.9 + (0.25 - vein) * 0.5) * 0.9;
+      W2[k] = scour * 0.95; W3[k] = gkStep(0.42, 0.7, h + (n1 - 0.5) * 0.9 + (0.25 - vein) * 0.5) * 0.9;
     } else if (b === 'ash') {
       const h = (big - 0.5) * 1.2 + (mid - 0.5) * 0.4 + (dune - 0.5) * 0.35; H[k] = h;
       W1[k] = gkStep(0.08, -0.22, h - (n2 - 0.5) * 0.7) * 0.95 + gkStep(0.6, 0.78, dune) * 0.35; // ash settles in the low ground
@@ -119,10 +122,11 @@ function gkWorld(w) {
     }
   }
   for (const p of w.pools) each(p.x, p.y, p.r * 2.6, (k, d) => { const f = gkStep(p.r * 2.6, p.r * 1.1, d); if (b === 'hive') up(W3, k, f); else if (b === 'ash') { up(W3, k, f * 0.8); cut(W1, k, f); } else { up(W1, k, f); cut(W2, k, f); cut(W3, k, f); } H[k] -= f * 0.1; });
-  if (w.terr) for (const t of w.terr) each(t.x, t.y, t.R * 1.35, (k, d, dx, dy) => { // mud, shallow water, deep snow (06e)
-    const R = blob(t, t.R, dx, dy), f = gkStep(R * 1.25, R * 0.92, d);
-    if (t.k === 'snow') { cut(W1, k, f); cut(W2, k, f); cut(W3, k, f); H[k] += gkStep(R * 1.1, R * 0.7, d) * 0.3; }
-    else { H[k] -= gkStep(R * 1.2, R * 0.6, d) * 0.22; if (b === 'hive') { up(W3, k, f * 1.1); cut(W2, k, f); cut(W1, k, f * 0.7); } else { cut(W1, k, f); up(W3, k, f * 0.6); } }
+  if (w.terr) for (const t of w.terr) each(t.x, t.y, t.R * 1.45, (k, d, dx, dy) => { // mud, shallow water, deep snow (06e): their own materials, edge on the gameplay edge (inPatch)
+    const R = blob(t, t.R, dx, dy) * 0.92, f = gkStep(R * 1.12, R * 0.9, d);
+    if (t.k === 'snow') { up(W4, k, f * 1.15); H[k] += gkStep(R * 1.15, R * 0.6, d) * 0.3; }
+    else if (t.k === 'water') { up(W5, k, gkStep(R * 1.07, R * 0.95, d) * 1.2); up(W4, k, gkStep(R * 1.42, R * 1.05, d) * (0.75 + 0.4 * T[k])); up(W3, k, gkStep(R * 1.55, R * 1.2, d)); H[k] -= gkStep(R * 1.35, R * 0.9, d) * 0.22; } // a muddy shore, damp soil beyond
+    else { up(W4, k, f * 1.15); H[k] -= gkStep(R * 1.2, R * 0.6, d) * 0.2; if (b === 'hive') up(W3, k, gkStep(R * 1.4, R * 1.05, d)); else cut(W1, k, gkStep(R * 1.3, R, d)); }
   });
   const dc = w.deco;
   if (dc) {
@@ -133,7 +137,7 @@ function gkWorld(w) {
   }
   // canvases: weights as alpha, relief as an overlay grey (128 = no change) with a slight warm/cool split and a broad colour drift
   const mk = () => { const c = document.createElement('canvas'); c.width = nx; c.height = ny; return c; };
-  [W1, W2, W3].forEach((A, li) => { const c = mk(), g = c.getContext('2d'), id = g.createImageData(nx, ny), d = id.data; for (let k = 0, j = 0; k < N; k++, j += 4) { d[j] = d[j + 1] = d[j + 2] = 255; d[j + 3] = clamp(A[k], 0, 1) * 255; } g.putImageData(id, 0, 0); GK.wt[li] = c; GK.wa[li] = A; });
+  [W1, W2, W3, W4, W5].forEach((A, li) => { const c = mk(), g = c.getContext('2d'), id = g.createImageData(nx, ny), d = id.data; for (let k = 0, j = 0; k < N; k++, j += 4) { d[j] = d[j + 1] = d[j + 2] = 255; d[j + 3] = clamp(A[k], 0, 1) * 255; } g.putImageData(id, 0, 0); GK.wt[li] = c; GK.wa[li] = A; });
   { const c = mk(), g = c.getContext('2d'), id = g.createImageData(nx, ny), d = id.data, K = b === 'frost' ? 60 : b === 'ash' ? 46 : 42;
     for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
       const hl = H[k - (i > 0 ? 1 : 0)], hr = H[k + (i < nx - 1 ? 1 : 0)], hu = H[k - (j > 0 ? nx : 0)], hd = H[k + (j < ny - 1 ? nx : 0)];
@@ -148,6 +152,12 @@ function gkWorld(w) {
 function gkWeight(w, li, x, y) { // layer weight (0..1) at a world point: lets decor follow the materials (pebbles on scree and so on)
   if (GK.w !== w) return 0; const i = Math.round((x + GK.M) / GK.C), j = Math.round((y + GK.M) / GK.C); if (i < 0 || j < 0 || i >= GK.nx || j >= GK.ny) return 0; return GK.wa[li][j * GK.nx + i];
 }
+const GK_SCREE = { hive: 1, ash: 2, frost: 1 }; // index into GK.wa of the stony layer
+function gkPebble(w, x, y) { // loose stones gather on the scree and thin out elsewhere, and never lie on water, mud or deep snow
+  if (GK.w !== w) return true; const h = pHash(x, y) % 100;
+  if (gkWeight(w, 3, x, y) > 0.4 || gkWeight(w, 4, x, y) > 0.4) return false;
+  return gkWeight(w, GK_SCREE[GK.b] || 1, x, y) > 0.5 ? h < 85 : h < 22;
+}
 function gkScratch(px) { let c = GK.sc; if (!c) c = GK.sc = document.createElement('canvas'); if (c.width !== px) { c.width = px; c.height = px; } return c; }
 /* composite one ground tile into g (already in world units: g's transform is k, 0, 0, k, -x0 k, -y0 k). size = tile side in world units */
 function gkTile(g, w, PT, x0, y0, size, k) {
@@ -159,7 +169,7 @@ function gkTile(g, w, PT, x0, y0, size, k) {
   if (sw < 2 || sh < 2) return true; // beyond the macro field: plain base ground
   const dx = sx * C - M - C / 2, dy = sy * C - M - C / 2, dw = sw * C, dh = sh * C; // a cell's sample sits at its centre
   let sc = null, s = null;
-  for (let li = 0; li < 3; li++) {
+  for (let li = 0; li < 5; li++) {
     const lay = gkLayer(PT.b, li + 1); if (!lay) continue;
     const A = K.wa[li]; let lo = 1, hi = 0;
     for (let j = Math.max(sy, cj0 + 1); j < Math.min(ey, cj0 + cn - 1); j++) for (let i = Math.max(sx, ci0 + 1), q = j * K.nx + i; i < Math.min(ex, ci0 + cn - 1); i++, q++) { const v = A[q]; if (v < lo) lo = v; if (v > hi) hi = v; }
@@ -170,11 +180,69 @@ function gkTile(g, w, PT, x0, y0, size, k) {
     s.globalCompositeOperation = 'copy'; s.drawImage(K.wt[li], sx, sy, sw, sh, dx, dy, dw, dh);          // alpha = weight
     s.globalCompositeOperation = 'lighter'; s.fillStyle = lay.mask; s.fillRect(x0, y0, size, size);      // + blend height
     s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'destination-in';
-    for (let q = 0; q < 5; q++) s.drawImage(sc, 0, 0);                                                    // squared five times (^32): a crisp edge that follows the material's own relief
+    for (let q = PT.b === 'frost' && li === 0 ? 4 : 5; q > 0; q--) s.drawImage(sc, 0, 0);                                                    // squared five times (^32): a crisp edge that follows the material's own relief
     s.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); s.globalCompositeOperation = 'source-in'; s.fillStyle = lay.pat; s.fillRect(x0, y0, size, size);
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sc, 0, 0); g.restore();
   }
   g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalCompositeOperation = 'overlay';
   g.drawImage(K.shade, sx, sy, sw, sh, dx, dy, dw, dh); g.restore();
   return true;
+}
+
+/* ===================== fissures (the planet's "lava cracks") =====================
+   Geometry: crackJag (07-art) gives the fracture lines; gkCrackShape gives each vertex a half-width (narrow seams that open
+   into pockets, branches taper to nothing). Baked into the ground tiles: a stained shoulder, the opening with its sun-facing
+   wall lit and the near wall in shadow, and a dim hot floor in the pockets. Live: only the pockets' glow, added, breathing. */
+const GK_CRACK = { // per biome: shoulder stain, lit wall, depth, how strongly the floor glows (baked, live)
+  hive:  { stain: '18,12,6',  wall: '#6a5440', deep: '#0b0805', glow: 0.5,  live: 0.3, hot: '150,160,48', core: '226,232,140' },   // sulphur seep
+  ash:   { stain: '8,5,4',    wall: '#5e3a2a', deep: '#0a0504', glow: 0.95, live: 0.5, hot: '255,84,14', core: '255,224,160' },   // lava
+  frost: { stain: '50,70,92', wall: '#a9c3d2', deep: '#0f2230', glow: 0.55, live: 0.16, hot: '64,128,170', core: '170,214,236' },  // a crevasse in blue ice
+};
+function gkCrackShape(cr) {
+  if (cr.gk) return cr.gk;
+  const J = crackJag(cr), hv = (a, b) => { const h = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return h - Math.floor(h); };
+  const vn = (t, sd) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return hv(i, sd) * (1 - u) + hv(i + 1, sd) * u; };
+  const out = [];
+  J.forEach((l, li) => { const n = l.length / 2, hw = new Float32Array(n), nx = new Float32Array(n), ny = new Float32Array(n), sd = cr.ph * 7 + li * 5.3; let run = 0;
+    for (let j = 0; j < n; j++) {
+      const a = Math.max(0, j - 1), b = Math.min(n - 1, j + 1), dx = l[b * 2] - l[a * 2], dy = l[b * 2 + 1] - l[a * 2 + 1], d = Math.hypot(dx, dy) || 1;
+      if (j) run += Math.hypot(l[j * 2] - l[j * 2 - 2], l[j * 2 + 1] - l[j * 2 - 1]);
+      const t = j / (n - 1), taper = li ? Math.pow(1 - t, 0.8) * 0.62 : Math.min(1, t * 9, (1 - t) * 9), pk = vn(run / 34, sd), pocket = pk * pk * (3 - 2 * pk);
+      hw[j] = taper * (0.9 + pocket * pocket * 5.2 + vn(run / 5, sd + 3) * 0.9); nx[j] = -dy / d; ny[j] = dx / d;
+    }
+    out.push({ l, n, hw, nx, ny }); });
+  cr.gk = out;
+  // the glowing floor as one path (live pass)
+  const P = new Path2D(); for (const q of out) gkCrackPoly(P, q, 1, 0, 0, true); cr.gkGlow = P;
+  return out;
+}
+function gkCrackPoly(g, q, sc, ox, oy, floor) { // one branch as a closed ribbon; floor: only the part wider than a seam, narrowed
+  const { l, n, hw, nx, ny } = q; let open = false;
+  for (let pass = 0; pass < 2; pass++) for (let jj = 0; jj < n; jj++) {
+    const j = pass ? n - 1 - jj : jj, w = floor ? Math.max(0, hw[j] - 1.7) * 0.62 : hw[j] * sc, sg = pass ? -1 : 1, x = l[j * 2] + ox + nx[j] * w * sg, y = l[j * 2 + 1] + oy + ny[j] * w * sg;
+    if (!open) { g.moveTo(x, y); open = true; } else g.lineTo(x, y);
+  }
+  g.closePath();
+}
+function gkCrackBake(g, w, cr) {
+  const S = GK_CRACK[paintBiomeOf(w)] || GK_CRACK.hive, Q = gkCrackShape(cr), pal = w.pal;
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  const line = () => { g.beginPath(); for (const q of Q) { g.moveTo(q.l[0], q.l[1]); for (let k = 2; k < q.l.length; k += 2) g.lineTo(q.l[k], q.l[k + 1]); } };
+  line(); g.strokeStyle = 'rgba(' + S.stain + ',.07)'; g.lineWidth = 30; g.stroke(); g.strokeStyle = 'rgba(' + S.stain + ',.12)'; g.lineWidth = 17; g.stroke(); g.strokeStyle = 'rgba(' + S.stain + ',.2)'; g.lineWidth = 8; g.stroke(); // stained, broken shoulders
+  g.beginPath(); for (const q of Q) gkCrackPoly(g, q, 1.25, 0.9, 1.1); g.fillStyle = 'rgba(255,248,235,.2)'; g.fill();     // a sliver of lit ground on the far lip
+  g.beginPath(); for (const q of Q) gkCrackPoly(g, q, 1.25, -0.7, -0.9); g.fillStyle = 'rgba(0,0,0,.35)'; g.fill();         // the near lip falls away into shadow
+  g.beginPath(); for (const q of Q) gkCrackPoly(g, q, 1, 0, 0); g.fillStyle = S.wall; g.fill(); g.clip();                   // the opening: its sun-facing wall...
+  g.beginPath(); for (const q of Q) gkCrackPoly(g, q, 1.05, -1.5, -1.9); g.fillStyle = S.deep; g.fill();                    // ...and the dark below
+  g.beginPath(); for (const q of Q) gkCrackPoly(g, q, 0.5, -0.7, -0.9); g.fillStyle = S.deep; g.fill();
+  g.translate(-0.5, -0.65);
+  g.beginPath(); for (const q of Q) gkCrackPoly(g, q, 1, 0, 0, true); g.fillStyle = 'rgba(' + S.hot + ',' + S.glow * 0.55 + ')'; g.fill(); // hot floor in the pockets
+  g.lineWidth = 0.9; g.strokeStyle = 'rgba(' + S.core + ',' + S.glow * 0.5 + ')'; g.beginPath();
+  for (const q of Q) { let on = false; for (let j = 0; j < q.n; j++) { if (q.hw[j] > 3.4) { if (on) g.lineTo(q.l[j * 2], q.l[j * 2 + 1]); else { g.moveTo(q.l[j * 2], q.l[j * 2 + 1]); on = true; } } else on = false; } }
+  g.stroke();
+  g.restore();
+}
+function gkCrackLive(w, cr) {
+  const S = GK_CRACK[paintBiomeOf(w)] || GK_CRACK.hive; if (!cr.gkGlow) gkCrackShape(cr);
+  const pulse = 0.7 + 0.3 * Math.sin(G.t * 1.6 + cr.ph);
+  ctx.save(); ctx.translate(-0.5, -0.65); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(' + S.hot + ',' + S.live * pulse + ')'; ctx.fill(cr.gkGlow); ctx.restore();
 }

@@ -174,7 +174,7 @@ MATS = {
     dict(src='aerial_beach_01',   reps=1.0, col=(0.86, 0.885, 0.92), keep=0.3, depth=12, nstr=1.6, contrast=0.5, amb=0.56),         # wind-packed snow (sastrugi)
     dict(src='snow_02',           reps=1.0, col=(0.6, 0.7, 0.78),  keep=0.3, depth=3,  nstr=0.5, contrast=0.5, proc='ice', spec=0.3),         # exposed ice
     dict(src='snow_03',           reps=2.0, col=(0.66, 0.675, 0.69), keep=0.6, depth=9,  nstr=1.3, contrast=0.8),                     # frozen gravel under thin snow
-    dict(src='rock_boulder_dry',  reps=1.5, col=(0.42, 0.435, 0.46), keep=0.3, depth=14, nstr=1.5, contrast=0.9),                   # dark rock showing through
+    dict(src='rock_ground',       reps=2.0, col=(0.47, 0.48, 0.5), keep=0.3, depth=10, nstr=1.3, contrast=0.85),                   # dark rock showing through
     dict(src='snow_03', n=1024, reps=1.0, col=(0.93, 0.95, 0.98), keep=0.2, depth=16, nstr=0.4, contrast=0.3, proc='powder', amb=0.6), # 4: deep powder snow
   ],
 }
@@ -228,31 +228,31 @@ def voronoi_edge(n, cells, seed, warp=0.5):
     return d2 - d1
 
 def proc_ice(bio, i, alb, h, nor):
-    """exposed lake ice: a dark blue-grey body you look into, white fracture planes hanging under hairline cracks,
-       frozen-in bubbles, and wind-packed snow lying on it in crisp streaks"""
+    """exposed lake ice: a dark grey-blue body you look into, faint white fracture planes under curving hairline cracks,
+       frozen-in bubbles and a thin dusting of wind-blown snow"""
     seed = SEED[bio] * 10 + i; n = N; k = n / 2048
-    mott = 0.6 * pnoise(n, 7, seed + 3, 4) + 0.4 * pnoise(n, 28, seed + 4, 3)
-    e1 = voronoi_edge(n, 5, seed + 5, 0.7); e2 = voronoi_edge(n, 13, seed + 6, 0.5)
-    part = smooth(0.4, 0.6, pnoise(n, 3, seed + 8, 2))
-    line = np.exp(-e1 / (1.6 * k)) + 0.75 * np.exp(-e2 / (1.1 * k)) * part
-    plane = np.exp(-e1 / (16 * k)) * 0.5 + np.exp(-e2 / (8 * k)) * 0.3 * part           # the fracture plane seen through the ice
-    side = smooth(-0.3, 0.3, ndi.sobel(blur(e1, 3), 1, mode='wrap') * 0.5)              # stronger on one side of the crack, as if tilted
-    plane = plane * (0.45 + 0.55 * side)
+    mott = 0.6 * pnoise(n, 5, seed + 3, 4) + 0.4 * pnoise(n, 22, seed + 4, 3)
+    e1 = voronoi_edge(n, 4, seed + 5, 1.6); e2 = voronoi_edge(n, 9, seed + 6, 1.4)        # strongly warped: cracks curve, plates never read as polygons
+    part = smooth(0.35, 0.65, pnoise(n, 3, seed + 8, 2)); fade = 0.35 + 0.65 * smooth(0.3, 0.7, pnoise(n, 6, seed + 14, 3))
+    line = (0.7 * np.exp(-e1 / (1.1 * k)) + 0.5 * np.exp(-e2 / (0.8 * k)) * part) * fade
+    plane = (np.exp(-e1 / (14 * k)) * 0.4 + np.exp(-e2 / (7 * k)) * 0.22 * part) * fade   # the fracture plane seen through the ice
+    side = smooth(-0.3, 0.3, ndi.sobel(blur(e1, 3), 1, mode='wrap') * 0.5)
+    plane = plane * (0.3 + 0.7 * side)
     r = np.random.default_rng(seed + 9); bub = np.zeros((n, n), np.float32)
     ys = r.integers(0, n, 1400); xs = r.integers(0, n, 1400); bub[ys, xs] = r.random(1400) ** 2 * 60
     bub = np.clip(blur(bub, 1.3 * k) + 0.4 * blur(bub, 3.5 * k), 0, 1) * smooth(0.45, 0.7, pnoise(n, 5, seed + 10, 3))
-    deep = srgb2lin(np.array([0.30, 0.41, 0.49], np.float32)); pale = srgb2lin(np.array([0.47, 0.58, 0.65], np.float32)); white = srgb2lin(np.array([0.86, 0.9, 0.93], np.float32))
-    a = deep + (pale - deep) * smooth(0.25, 0.8, mott)[..., None]
-    a = a + (white - a) * np.clip(plane * 0.8 + bub * 0.6, 0, 0.85)[..., None]
-    a = a + (white - a) * np.clip(line, 0, 1)[..., None]
-    st = pnoise(n, 20, seed + 11, 3); st = norm01(ndi.gaussian_filter(st, (3 * k, 46 * k), mode='wrap'), 0.5, 99.5)
-    st = 0.75 * st + 0.25 * pnoise(n, 48, seed + 12, 3)
-    snow = smooth(0.6, 0.66, st)                                                          # crisp-edged snow lying along the wind
-    sn = srgb2lin(np.array([0.9, 0.925, 0.95], np.float32)) * (0.94 + 0.12 * pnoise(n, 64, seed + 13, 2))[..., None]
+    deep = srgb2lin(np.array([0.36, 0.42, 0.46], np.float32)); pale = srgb2lin(np.array([0.55, 0.61, 0.65], np.float32)); white = srgb2lin(np.array([0.86, 0.89, 0.91], np.float32))
+    a = deep + (pale - deep) * smooth(0.2, 0.85, mott)[..., None]
+    a = a + (white - a) * np.clip(plane * 0.7 + bub * 0.5, 0, 0.8)[..., None]
+    a = a + (white - a) * np.clip(line, 0, 1)[..., None] * 0.8
+    st = pnoise(n, 20, seed + 11, 3); st = norm01(ndi.gaussian_filter(st, (2.5 * k, 60 * k), mode='wrap'), 0.5, 99.5)
+    st = 0.8 * st + 0.2 * pnoise(n, 48, seed + 12, 3)
+    snow = smooth(0.62, 0.86, st) * 0.85                                                  # thin, soft-edged dusting lying along the wind
+    sn = srgb2lin(np.array([0.88, 0.905, 0.93], np.float32)) * (0.94 + 0.12 * pnoise(n, 64, seed + 13, 2))[..., None]
     a = a * (1 - snow[..., None]) + sn * snow[..., None]
-    hh = 0.3 - 0.2 * np.clip(line, 0, 1) + 0.02 * (mott - 0.5) + snow * (0.35 + 0.35 * smooth(0.62, 0.9, st))
-    nn = height_normal(hh * 9 * k, 1.0)
-    rough = np.clip(0.12 + 0.75 * snow + 0.4 * np.clip(line + plane, 0, 1), 0, 1).astype(np.float32)
+    hh = 0.3 - 0.15 * np.clip(line, 0, 1) + 0.02 * (mott - 0.5) + snow * 0.25
+    nn = height_normal(hh * 7 * k, 1.0)
+    rough = np.clip(0.15 + 0.7 * snow + 0.4 * np.clip(line + plane, 0, 1), 0, 1).astype(np.float32)
     return a.astype(np.float32), norm01(hh), nn, np.ones((n, n), np.float32), rough
 
 def proc_water(bio, i, alb, h, nor):
@@ -286,9 +286,9 @@ def bake_mats(biomes, only):
 # uneven rim, slumped walls, ejecta rays) carrying the biome's own gravel, lit like everything else; the apron fades out
 # in rays and the rim's cast shadow is kept as dark alpha so it falls on whatever ground lies under the sprite.
 CRATER = {
-  'hive':  dict(src='rock_ground', col=(0.43, 0.37, 0.33), burn=(0.15, 0.125, 0.11)),
+  'hive':  dict(src='rock_ground', col=(0.40, 0.325, 0.28), burn=(0.13, 0.105, 0.09)),
   'ash':   dict(src='rock_ground', col=(0.3, 0.285, 0.28), burn=(0.09, 0.085, 0.085)),
-  'frost': dict(src='rock_ground', col=(0.36, 0.36, 0.375), burn=(0.13, 0.13, 0.14), snow=(0.86, 0.885, 0.92)),
+  'frost': dict(src='rock_ground', col=(0.5, 0.5, 0.52), burn=(0.2, 0.2, 0.21), snow=(0.86, 0.885, 0.92)),
 }
 def bake_craters(biomes, only):
     S = 768; R = S * 0.3
@@ -306,21 +306,21 @@ def bake_craters(biomes, only):
             rays = ring(96, 1.6) * 0.65 + ring(360, 1.2) * 0.35; rimv = 0.6 + 0.8 * ring(24, 1.5)
             ox = r.integers(0, 512); oy = r.integers(0, 512); ti = (np.mod(yy.astype(int) + oy, 512), np.mod(xx.astype(int) + ox, 512))
             mh = src['h'][ti]; mn = src['nor'][ti]; fine = pnoise(S, 40, seed + 3, 3)
-            D = 44 + 8 * v; bowl = -D * np.clip(1 - (rr / 0.95) ** 2.2, 0, 1)
-            rim = 13 * rimv * np.where(rr < 1, np.exp(-((rr - 1) / 0.14) ** 2), np.exp(-(rr - 1) / 0.2))
-            ej = smooth(1.66, 1.0, rr) * (rays * 3.0 + 1.0) * smooth(0.9, 1.05, rr)
+            D = 95 + 14 * v; bowl = -D * np.clip(1 - (rr / 0.95) ** 2.0, 0, 1) ** 0.85
+            rim = 26 * rimv * np.where(rr < 1, np.exp(-((rr - 1) / 0.14) ** 2), np.exp(-(rr - 1) / 0.2))
+            ej = smooth(1.66, 1.0, rr) * (rays * 6.0 + 2.0) * smooth(0.9, 1.05, rr)
             H = bowl + rim + ej * (0.6 + fine) + mh * 5 + 4 * (pnoise(S, 14, seed + 4, 3) - 0.5) * smooth(1.0, 0.5, rr)
             H = H + 2.5 * (ring(180, 1.0) - 0.5) * smooth(0.25, 0.7, rr) * smooth(1.0, 0.8, rr)                   # slump gullies on the wall
             nor = height_normal(H, 1.0, wrap=False) + mn * np.array([0.5, 0.5, 0], np.float32); nor /= np.linalg.norm(nor, axis=2, keepdims=True)
             alb = grade(src['alb'][ti], c['col'], 0.4, 0.9)
             alb = alb * (1.06 - 0.16 * rays * smooth(1.0, 1.25, rr))[..., None]                                    # fresher, paler spoil thrown along the rays
-            burn = (smooth(0.95, 0.15, rr) * 0.8 + 0.2 * smooth(1.2, 0.9, rr) * fine)[..., None]
+            burn = (smooth(0.9, 0.1, rr) * 0.55 + 0.2 * smooth(1.2, 0.9, rr) * fine)[..., None]
             alb = alb * (1 - burn) + srgb2lin(np.array(c['burn'], np.float32)) * burn
             if 'snow' in c:                              # frost: snow blown back over the apron, dark earth in the bowl and on the rays
-                sn = (smooth(1.02, 1.3, rr) * smooth(0.55, 0.3, rays * 0.6 + fine * 0.4))[..., None]
+                sn = np.maximum(smooth(1.02, 1.3, rr) * smooth(0.6, 0.3, rays * 0.6 + fine * 0.4), smooth(0.55, 0.25, rr) * smooth(0.35, 0.6, pnoise(S, 5, seed + 9, 3)) * 0.9)[..., None]   # and drifted into the bowl
                 alb = alb * (1 - sn) + srgb2lin(np.array(c['snow'], np.float32)) * sn
-            sh = shadow_map(H, 70, wrap=False)
-            img = relight(alb, H, nor, None, None, amb=0.5, sh_len=70, sh_str=0.85, spec=0.03, wrap=False, cavity=0.05)
+            sh = shadow_map(H, 110, wrap=False)
+            img = relight(alb, H, nor, None, None, amb=0.42, sh_len=110, sh_str=0.9, spec=0.03, wrap=False, cavity=0.05)
             body = smooth(1.12, 1.04, rr)
             apron = smooth(0.3, 0.62, (rays * 0.55 + fine * 0.35 + 0.3) * smooth(1.62, 1.0, rr) * 1.5) * smooth(1.66, 1.5, rr)
             a = np.clip(np.maximum(body, apron), 0, 1)

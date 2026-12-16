@@ -480,63 +480,7 @@ function bakeGroundTile(w, tx, ty) {
   g.fillStyle = pal.deco === 'frost' ? '#6888ac' : pal.deco === 'ash' ? '#b6bdc8' : '#ab998a';
   g.fillRect(x0, y0, S + P * 2, S + P * 2);
   g.globalCompositeOperation = 'source-over'; }
-  for (const cr of w.cracks) { // lava cracks: scorched halo and charred lips (the glow is drawn live)
-    if (!near(cr.x, cr.y, cr.r + 20)) continue;
-    const J = crackJag(cr), path = (ox, oy) => { g.beginPath(); for (const l of J) polyLine(g, l, ox, oy); };
-    g.lineJoin = 'miter'; g.miterLimit = 3;
-    path(0, 0); g.strokeStyle = 'rgba(10,6,4,.22)'; g.lineWidth = 18; g.stroke(); g.strokeStyle = 'rgba(8,5,3,.35)'; g.lineWidth = 9; g.stroke(); // scorched shoulders
-    path(1.2, 1.5); g.strokeStyle = glt; g.lineWidth = 6; g.stroke(); // lit far lip
-    path(0, 0); g.strokeStyle = 'rgba(6,3,2,.95)'; g.lineWidth = 7.4; g.stroke(); // the recessed, charred channel
-    path(-0.6, -0.7); g.strokeStyle = 'rgba(30,14,6,.9)'; g.lineWidth = 2.2; g.stroke(); g.lineJoin = 'round';
-    // Alternate hot pockets with narrow seams. Taper branches to their tips.
-    for (let branch = 0; branch < J.length; branch++) {
-      const line = J[branch];
-      let lastX = 0, lastY = 0;
-      for (let j = 0; j < line.length; j += 2) {
-        const x = line[j], y = line[j+1];
-        const dx = line[Math.min(j+2,line.length-2)] - line[Math.max(0,j-2)];
-        const dy = line[Math.min(j+3,line.length-1)] - line[Math.max(1,j-1)];
-        const pocket = 0.5 + 0.5 * Math.sin(j * .16 + cr.ph);
-        const taper = branch ? .58 * (1 - j / line.length) : Math.min(1,j/12,(line.length-j)/12);
-        const radius = (.75 + taper * (1.4 + pocket * 3.8)) * (.6 + (pHash(x,y) % 100) * .007);
-        const offset = radius / (Math.hypot(dx,dy) || 1);
-        const nx = -dy*offset, ny = dx*offset;
-        if (j && near(x,y,30)) {
-          const px = line[j-2], py = line[j-1];
-          g.beginPath();
-          g.moveTo(px-lastX,py-lastY);
-          g.lineTo(x-nx,y-ny);
-          g.lineTo(x+nx,y+ny);
-          g.lineTo(px+lastX,py+lastY);
-          g.closePath();
-          g.fillStyle = 'rgba(' + pal.crack + ',' + (.48 + pocket*.44) + ')';
-          g.fill();
-        }
-        lastX = nx; lastY = ny;
-      }
-    }
-    // Fractured shelves on either side of the throat. Use world coordinates
-    // for the chips so every tile agrees across its padded edge.
-    for (const line of J) for (let j = 2; j < line.length; j += 2) {
-      const x = line[j], y = line[j + 1];
-      if (!near(x, y, 16)) continue;
-      const dx = line[j-2] - x, dy = line[j-1] - y;
-      const bits = pHash(x,y), side = bits & 1 ? 1 : -1;
-      const reach = side * (3 + bits % 7) / (Math.hypot(dx,dy) || 1);
-      const tx = x + dx * .35 - dy * reach, ty = y + dy * .35 + dx * reach;
-      g.beginPath();
-      g.moveTo(x - dy * reach * .45, y + dx * reach * .45);
-      g.lineTo(tx,ty);
-      g.lineTo(x + dx - dy * reach * .4, y + dy + dx * reach * .4);
-      g.fillStyle = side > 0 ? '#100f14' : '#1c1e25';
-      g.fill();
-      if (tx + ty > x + y) {
-        g.strokeStyle = 'rgba(212,224,235,.38)';
-        g.lineWidth = .85;
-        g.stroke();
-      }
-    }
-  }
+  for (const cr of w.cracks) if (near(cr.x, cr.y, cr.r + 30)) gkCrackBake(g, w, cr); // fissures with depth: stained shoulders, a lit wall, a hot floor (07k-ground)
   for (const p of w.pools) { // acid pool basin: wet dark rim, sunken depth, the bright liquid (ripples are live)
     if (!near(p.x, p.y, p.r * 1.6)) continue;
     if (PT && paintPool(g, PT, p)) continue;
@@ -551,11 +495,11 @@ function bakeGroundTile(w, tx, ty) {
     g.restore();
     smoothBlob(g, p.x, p.y, p.r, p.edge); g.strokeStyle = 'rgba(' + pc[3] + ',.55)'; g.lineWidth = 1.2; g.stroke();
   }
-  if (w.terr) bakeTerrain(g, w, near); // mud, shallow water, deep snow, cryo vents (06e)
+  if (w.terr) bakeTerrain(g, w, near, GKT); // mud, shallow water, deep snow, cryo vents (06e)
   // pebbles: cast shadow, body, lit cap
   if (!w.scatter) w.scatter = scatterTiles(w);
   const scatter = w.scatter.get(tx * 100003 + ty) || emptyScatter;
-  if (PT) { for (const p of scatter.pebbles) if (near(p.x, p.y, 20)) paintPebble(g, PT, p.x, p.y, 8 + p.r * 2.6, pHash(p.x, p.y)); for (const q of scatter.stones) if (near(q.x, q.y, 16)) paintPebble(g, PT, q.x, q.y, 6 + q.s * 3, pHash(q.x, q.y)); } else {
+  if (PT) { for (const p of scatter.pebbles) if (near(p.x, p.y, 20) && (!GKT || gkPebble(w, p.x, p.y))) paintPebble(g, PT, p.x, p.y, 8 + p.r * 2.6, pHash(p.x, p.y)); for (const q of scatter.stones) if (near(q.x, q.y, 16) && (!GKT || gkPebble(w, q.x, q.y))) paintPebble(g, PT, q.x, q.y, 6 + q.s * 3, pHash(q.x, q.y)); } else {
   g.fillStyle = 'rgba(12,10,8,.35)';
   for (const p of scatter.pebbles) { if (!near(p.x, p.y, p.r + 2)) continue; g.beginPath(); g.ellipse(p.x + p.r * 0.35, p.y + p.r * 0.45, p.r, p.r * 0.7, p.rot, 0, TAU); g.fill(); }
   g.fillStyle = pal.pebble;
@@ -688,11 +632,14 @@ function addScar(s) { // remember it (so re-baked tiles get it) and stamp it int
   }
 }
 /* jagged tectonic version of a lava crack: every segment split into short zig-zags (deterministic from the points; no RNG) */
-function crackJag(cr) {
+function crackJag(cr) { // a fracture line through the planet's crack: a slow meander plus fine chatter, the same every time (no RNG state)
   if (cr.jag) return cr.jag;
-  cr.jag = cr.lines.map(l => { const out = [l[0], l[1]];
-    for (let i = 2; i < l.length; i += 2) { const x0 = l[i - 2], y0 = l[i - 1], x1 = l[i], y1 = l[i + 1], dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 1, n = Math.max(2, Math.round(d / 6)), nx = -dy / d, ny = dx / d;
-      for (let j = 1; j <= n; j++) { const t = j / n, h = Math.sin((x0 + y1) * 0.37 + j * 12.9898) * 43758.5453, o = j === n ? 0 : ((h - Math.floor(h)) - 0.5) * 7; out.push(x0 + dx * t + nx * o, y0 + dy * t + ny * o); } }
+  const hv = (a, b) => { const h = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return h - Math.floor(h); };
+  const vn = (t, sd) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return hv(i, sd) * (1 - u) + hv(i + 1, sd) * u; }; // 1-D value noise
+  cr.jag = cr.lines.map((l, li) => { const out = [l[0], l[1]], sd = (l[0] * 0.13 + l[1] * 0.07 + li * 3.1) % 97; let run = 0;
+    for (let i = 2; i < l.length; i += 2) { const x0 = l[i - 2], y0 = l[i - 1], x1 = l[i], y1 = l[i + 1], dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 1, n = Math.max(2, Math.round(d / 4)), nx = -dy / d, ny = dx / d;
+      for (let j = 1; j <= n; j++) { const t = j / n, s = run + d * t, env = Math.sin(Math.PI * t), o = j === n ? 0 : ((vn(s / 26, sd) - 0.5) * 11 + (vn(s / 7, sd + 9) - 0.5) * 3.4 + (hv(s, sd + 5) - 0.5) * 0.9) * env; out.push(x0 + dx * t + nx * o, y0 + dy * t + ny * o); }
+      run += d; }
     return out; });
   return cr.jag;
 }
@@ -770,19 +717,7 @@ function drawGround(w, vis, L, T, R, B) {
     for (let i = 0; i < arr.length - cap; i++) { GT.free.push(arr[i][1].cv); GT.map.delete(arr[i][0]); }
     if (GT.free.length > 8) GT.free.length = 8;
   }
-  // glowing lava cracks
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const cr of w.cracks) {
-    if (!vis(cr.x, cr.y, cr.r)) continue;
-    const pulse = 0.75 + 0.25 * Math.sin(G.t * 2 + cr.ph), J = crackJag(cr);
-    const pass = (width, style) => { ctx.strokeStyle = style; ctx.lineWidth = width; ctx.beginPath(); for (const l of J) { ctx.moveTo(l[0], l[1]); for (let k = 2; k < l.length; k += 2) ctx.lineTo(l[k], l[k + 1]); } ctx.stroke(); };
-    const cc = w.pal.crack; // the charred channel is baked into the tiles; only a tight hot core burns live, added
-    ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'miter'; ctx.miterLimit = 3;
-    pass(4.2, 'rgba(' + cc + ',' + 0.24 * pulse + ')');
-    pass(1.5, 'rgba(' + cc + ',' + 0.9 * pulse + ')');
-    pass(0.7, 'rgba(' + w.pal.crackCore + ',' + pulse + ')');
-    ctx.globalCompositeOperation = 'source-over'; ctx.lineJoin = 'round';
-  }
+  for (const cr of w.cracks) if (vis(cr.x, cr.y, cr.r)) gkCrackLive(w, cr); // the fissure is baked into the tiles; only its hot pockets breathe live
   // acid pools
   for (const p of w.pools) {
     if (!vis(p.x, p.y, p.r * 1.5)) continue;

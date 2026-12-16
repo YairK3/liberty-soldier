@@ -241,11 +241,12 @@ function hazardNote(h) { // the hazard card line under the objectives
 }
 
 /* ---------- drawing ---------- */
-function bakeTerrain(g, w, near) { // into the ground tiles (07-art): cheap, drawn once per tile
+function bakeTerrain(g, w, near, lay) { // lay: the layered ground (07k) already laid mud, water and powder snow as materials // into the ground tiles (07-art): cheap, drawn once per tile
   const pal = w.pal, dirt = hexRgb(pal.dirt || '#5a4a38');
   for (const t of w.terr) {
     if (!near(t.x, t.y, t.R * 1.3)) continue;
     const x = t.x, y = t.y, R = t.R, e = t.edge, rr = mulberry32(t.s);
+    if (lay) { if (t.k === 'water') bakeReeds(g, t, rr); continue; }
     if (t.k === 'mud') {
       const mc = pal.weather === 'ash' ? [40, 36, 36] : mulC(dirt, 0.55);
       smoothBlob(g, x, y, R * 1.16, e); g.fillStyle = rgbS(mulC(mc, 0.6), 0.22); g.fill(); // damp halo
@@ -289,6 +290,15 @@ function bakeTerrain(g, w, near) { // into the ground tiles (07-art): cheap, dra
     g.fillStyle = 'rgba(70,100,130,.9)'; g.beginPath(); g.ellipse(v.x, v.y, 17, 12, 0, 0, TAU); g.fill();
     g.fillStyle = 'rgba(12,22,34,.95)'; g.beginPath(); g.ellipse(v.x, v.y + 1, 12, 8, 0, 0, TAU); g.fill();
     g.fillStyle = 'rgba(120,210,255,.55)'; g.beginPath(); g.ellipse(v.x, v.y + 2, 6, 3.5, 0, 0, TAU); g.fill();
+  }
+}
+function bakeReeds(g, t, rr) { // short reeds standing in the shallows along a pond's edge, each with a thin shadow
+  const e = t.edge, n = e.length; g.lineCap = 'round';
+  for (let k = 0; k < 16; k++) {
+    const a = rr() * TAU, f = ((a / TAU) * n), i = f | 0, R = t.R * lerp(e[i % n], e[(i + 1) % n], f - i) * 0.92, d = R * (0.8 + rr() * 0.16), bx = t.x + Math.cos(a) * d, by = t.y + Math.sin(a) * d;
+    for (let j = 0; j < 4; j++) { const ox = (rr() - 0.5) * 9, oy = (rr() - 0.5) * 7, l = 6 + rr() * 8, lean = (rr() - 0.5) * 5;
+      g.strokeStyle = 'rgba(10,14,12,.35)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(bx + ox, by + oy); g.lineTo(bx + ox + l * 0.7, by + oy + l * 0.55); g.stroke();
+      g.strokeStyle = rr() < 0.5 ? 'rgba(104,108,62,.9)' : 'rgba(78,88,52,.9)'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(bx + ox, by + oy); g.lineTo(bx + ox + lean, by + oy - l); g.stroke(); }
   }
 }
 function drawTerrainUnder(vis) { // world space, under the bugs: ripples and the geyser warning rings
