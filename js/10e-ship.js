@@ -375,7 +375,7 @@ const SMV = { run: 0, key: '', cv: null, art: null, mine: '', dept: 'eng' };
 /* what runs on the canvas: one of our loops (SMV.mine = 'ship' or 'field'; SMV.run++ stops it) or the art helper's scene (SMV.art) */
 function smView(spec) {
   const cv = $('smCv'); if (!cv || !spec) return;
-  const key = spec.kind + ':' + spec.id; if (SMV.key === key && SMV.cv === cv) return;
+  const key = spec.kind + ':' + spec.id + ':' + (spec.tier || 0); if (SMV.key === key && SMV.cv === cv) return;
   if (SMV.cv !== cv) { smStopArt(); SMV.run++; SMV.mine = ''; SMV.cv = cv; } // a new canvas after a re-render
   SMV.key = key;
   const holo = cv.parentNode.querySelector('.sm-holo');
