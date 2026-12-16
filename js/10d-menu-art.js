@@ -2213,7 +2213,7 @@
     g.restore();
   }
   /* the landing: flash, a shock ring on the ground, dust rolling out both ways, a fireball with chunks (blast) and a scorched crater */
-  function podImpact(g, h, x, y, age, s, rgb, seed) {
+  function podImpact(g, h, x, y, age, s, rgb, seed, dk) {
     if (age < 0 || age > 3.4) return;
     const dust = podDust(h), cold = h.sc.pal === 'cold' || h.sc.pal === 'night';
     SA = g.globalAlpha;
@@ -2226,7 +2226,7 @@
     for (let i = 0; i < 12; i++) { // the dust skirt
       const sd = i % 2 ? 1 : -1, v = (90 + podR(i, seed) * 130) * s, dl = podR(i, seed + 1) * 0.08, tt = age - dl; if (tt < 0) continue;
       const d = v * (1 - Math.exp(-tt * 2.2)) / 2.2, r0 = (9 + tt * 16 + podR(i, seed + 2) * 8) * s, px = x + sd * (14 * s + d), py = y - r0 * 0.4 - tt * (3 + podR(i, seed + 3) * 6);
-      smokePuff(g, px, py, r0, 0.62 * cl(tt / 0.06) * cl((3.2 - tt) / 1.7), dust);
+      smokePuff(g, px, py, r0, 0.62 * (dk || 1) * cl(tt / 0.06) * cl((3.2 - tt) / 1.7), dust);
     }
     blast(g, x, y - 2, age, 15 * s, seed, cold);
   }
@@ -2663,7 +2663,7 @@
      payload is shown for most of the loop (a weapon as a hologram, everything else as the real item at work); the scene fades back to empty.
      Timed so the hero frame (0.74) catches a shot, a hit or the payload at its best */
   SC.pod = (g, h, t, u) => {
-    const w = h.w, P = h.sc.P, T = u * P, rgb = h.sc.rgb, id = h.spec.id, kind = POD_KIND[id] || 'weapon', HT = P * 0.74;
+    const w = h.w, P = h.sc.P, T = (u < 0 ? u + 1 : u) * P, rgb = h.sc.rgb, id = h.spec.id, kind = POD_KIND[id] || 'weapon', HT = P * 0.74;
     const veh = kind === 'walker' || kind === 'rover', s = veh ? 1.45 : 1.4, px = kind === 'rover' ? w * 0.3 : kind === 'walker' ? w * 0.4 : w * 0.5;
     const tb = 0.05, ti = 1.5, Df = 0.7, D = 560, a = -0.32, yc = GY - 22 * s, age = T - ti;
     let shx = 0, shy = 0; if (age > 0 && age < 0.45) { const m = 3.4 * (1 - age / 0.45) ** 2; shx = Math.sin(age * 93) * m; shy = Math.cos(age * 71) * m * 0.7; }
@@ -2745,48 +2745,476 @@
     podFade(g, h, Math.max(cl((0.3 - T) / 0.3), cl((T - (P - 0.55)) / 0.5)));
   };
   SC.pod.meta = (id, fam) => ({ pal: fam === 'supply' || fam === 'bonus' ? 'amber' : fam === 'vehicle' ? 'dusk' : fam === 'pack' ? 'cold' : 'night', P: 6.4, hero: 0.74 });
-  SC.flare = (g, h, t, u) => {
-    const w = h.w, P = h.sc.P, fx = w * 0.5 + Math.sin(t * 0.7) * 30;
-    const up = cl(u / 0.12), pop = u > 0.12, fy = pop ? 40 + (u - 0.12) * 120 : GY - up * (GY - 40);
-    if (!pop) streak(g, w * 0.5, GY, w * 0.5, fy, '255,230,170', 2);
-    if (pop) {
-      const k = cl((u - 0.12) / 0.05) * cl((1 - u) / 0.12), L = 0.5 + 0.08 * Math.sin(t * 23) + 0.05 * Math.sin(t * 7);
-      g.save(); g.globalCompositeOperation = 'lighter';
-      radial(g, fx, fy, 260, [[0, `rgba(255,236,190,${0.3 * k * L})`], [0.4, `rgba(255,210,140,${0.12 * k})`], [1, 'rgba(255,200,120,0)']]);
-      radial(g, fx, GY, 220, [[0, `rgba(255,220,160,${0.32 * k})`], [1, 'rgba(255,200,120,0)']]);
-      radial(g, fx, fy, 6, [[0, `rgba(255,255,255,${k})`], [1, 'rgba(255,220,160,0)']]); g.restore();
-      g.strokeStyle = 'rgba(200,200,190,.5)'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(fx - 11, fy - 22); g.lineTo(fx, fy); g.lineTo(fx + 11, fy - 22); g.stroke();
-      g.fillStyle = 'rgba(210,205,190,.85)'; g.beginPath(); g.ellipse(fx, fy - 24, 13, 6, 0, Math.PI, 0); g.fill();
-      for (let i = 0; i < 6; i++) { const sx = fx + Math.sin(t * 3 + i) * 3, sy = fy + ((t * 30 + i * 9) % 50); radial(g, sx, sy, 1.6, [[0, `rgba(255,220,150,${(1 - (sy - fy) / 50) * k})`], [1, 'rgba(255,200,120,0)']]); }
-      for (let i = 0; i < 5; i++) { const bx = w * 0.15 + i * w * 0.17 + Math.sin(t + i) * 6; bug(g, bx, GY, 0.95, t * 6 + i, i % 2 ? -1 : 1, '#120c08', 'rgba(255,160,70,1)'); }
+  /* ---- Lantern Flare ---- */
+  /* the bug pack: [x / width, speed, scale, big, shot at (s, -1 = never), ground offset], far ones first */
+  const FLARE_PACK = [[0.86, -5, 1.2, 0, -1, -7], [0.66, -4, 1.15, 0, -1, -5], [1.03, -6, 1.2, 0, -1, -4], [0.76, -6, 1.8, 1, -1, 2], [0.5, -6, 1.35, 0, 4.0, 4], [0.585, -7, 1.6, 0, 5.05, 8], [0.95, -8, 1.6, 0, -1, 10]];
+  /* the flare's place: thrown beacon at (bx, GY), launched at tl, climbing for 0.9 s to its pop, then sinking slowly and drifting on the wind */
+  function flareAt(bx, tl, T) {
+    const q = (T - tl) / 0.9;
+    if (q < 1) { const e = 1 - (1 - cl(q)) ** 2.2; return [bx + 14 * e, GY - 10 - (GY - 56) * e]; }
+    const a = T - tl - 0.9; return [bx + 14 + a * 11 + Math.sin(a * 0.9) * 4, 46 + a * 5.5 + Math.sin(a * 1.7) * 1.5];
+  }
+  /* a bug of the pack: walks in the dark, lit by the flare later; returns its x. k: dead since (< 0 = alive) */
+  function flareBug(g, x, y, s, T, dir, big, dk, lit, fx, fy) {
+    const pv = (big ? 11 : 9) * s;
+    if (lit > 0.02) { // a long soft shadow thrown away from the flare
+      const dx = x - fx, L = Math.min(110, Math.abs(dx) * (38 * s) / Math.max(30, y - fy)) + 10 * s;
+      g.save(); g.translate(x + Math.sign(dx) * L * 0.5, y + 1); g.scale(1, 0.12); spr(g, sprSoft('0,0,0'), 0, 0, L * 0.7 + 14 * s, 0.75 * lit); g.restore();
     }
-    soldier(g, w * 0.5 - 70, GY, 1.1, -0.6, 'rgba(255,220,160,.6)');
-  };
-  SC.flare.meta = () => ({ pal: 'night', P: 7, hero: 0.45 });
-  SC.extract = (g, h, t, u) => {
-    const w = h.w, px = w * 0.55, dn = sm(u / 0.6), y = 20 + dn * (GY - 40), hov = u > 0.6 ? Math.sin(t * 2) * 2 : 0;
-    g.fillStyle = '#1a1f26'; g.fillRect(px - 60, GY - 3, 120, 5); for (let i = 0; i < 6; i++) { if (Math.sin(t * 6 - i) > 0) { g.save(); g.globalCompositeOperation = 'lighter'; radial(g, px - 55 + i * 22, GY - 2, 4, [[0, 'rgba(255,210,80,1)'], [1, 'rgba(255,180,40,0)']]); g.restore(); } }
-    for (let i = 0; i < 10; i++) smokePuff(g, px + (i - 4.5) * 16 * (1 + dn), GY - 4, 12 + dn * 6, 0.25 * dn, '170,150,120');
-    g.save(); g.translate(px, y + hov); g.fillStyle = '#10151b';
-    g.beginPath(); g.moveTo(-62, -2); g.lineTo(-40, -14); g.lineTo(30, -16); g.lineTo(58, -6); g.lineTo(62, 4); g.lineTo(40, 10); g.lineTo(-50, 10); g.closePath(); g.fill();
-    g.fillRect(-30, 10, 16, 8); g.fillRect(14, 10, 16, 8); g.fillRect(-68, -12, 10, 16);
-    g.fillStyle = 'rgba(140,200,240,.7)'; g.beginPath(); g.moveTo(30, -15); g.lineTo(52, -7); g.lineTo(30, -6); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(255,220,160,.55)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(-40, -14); g.lineTo(30, -16); g.lineTo(58, -6); g.stroke();
-    g.globalCompositeOperation = 'lighter'; for (const ex of [-22, 22]) { radial(g, ex, 22, 16, [[0, 'rgba(255,240,200,.9)'], [0.4, 'rgba(255,170,60,.5)'], [1, 'rgba(255,120,30,0)']]); fireTrail(g, ex, 18, 0, -30 * (1 - dn * 0.5), 5, 0.6); }
-    radial(g, 60, -2, 5, [[0, Math.sin(t * 8) > 0 ? 'rgba(255,80,60,1)' : 'rgba(255,80,60,.2)'], [1, 'rgba(255,60,40,0)']]);
+    if (dk < 0) bug(g, x, y, s, T * 5.5, dir, '#140d09', false, big);
+    else { const k = cl(dk / 0.3); g.save(); g.translate(x, y - pv - Math.sin(k * Math.PI) * 8); g.rotate(-dir * k * Math.PI); bug(g, 0, pv, s, 1.3, dir, '#0d0907', false, big); g.restore(); }
+  }
+  /* the eyes of a bug as two hot points, drawn over the darkness (they are what you see before the flare) */
+  function flareEyes(g, x, y, s, dir, big, ph, a) {
+    if (a <= 0.01) return;
+    const bob = Math.sin(ph * 2) * 0.35, ex = x + dir * s * (big ? 18.2 : 15.8), ey = y + s * ((big ? -12.6 : -10.5) + bob), blink = Math.sin(ph * 0.37 + x) > 0.96 ? 0.1 : 1;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    spr(g, sprGlow('255,120,40'), ex, ey, 7 * s, 0.55 * a * blink); spr(g, sprGlow('255,200,120'), ex, ey, 2.4 * s, a * blink); spr(g, sprGlow('255,200,120'), ex - dir * 1.9 * s, ey - 0.6 * s, 1.6 * s, 0.8 * a * blink);
     g.restore();
-    soldier(g, px - 120, GY, 1.1, -0.2);
+  }
+  /* Lantern Flare at night: the trooper throws the beacon, the flare climbs on a smoke trail and pops under a small chute; its light pulls
+     a bug pack out of the dark (only their eyes showed before) and he opens up on the closest ones; the flare sinks, gutters and the dark returns */
+  SC.flare = (g, h, t, u) => {
+    const w = h.w, P = h.sc.P, T = (u < 0 ? u + 1 : u) * P, rgb = h.sc.rgb, sx = Math.round(w * 0.15), SS = 2.1, bx = Math.round(w * 0.42);
+    const tb = 0.35, tl = 1.25, tp = tl + 0.9, tout = P - 1.1;
+    const [fx, fy] = flareAt(bx, tl, Math.max(T, tl));
+    const on = T >= tp ? cl((T - tp) / 0.2) * cl((tout - T) / 0.7) : 0, flick = 0.86 + 0.09 * Math.sin(T * 23) + 0.05 * Math.sin(T * 61 + 1);
+    const pack = FLARE_PACK;
+    // smoke trail of the climb, drifting on the wind
+    if (T > tl) for (let k = 0; ; k++) { const tk = tl + k * 0.05; if (tk > Math.min(T, tp)) break; const age = T - tk, [qx, qy] = flareAt(bx, tl, tk);
+      smokePuff(g, qx + age * 7, qy - age * 4, 3 + age * 5, 0.34 * cl(age / 0.1) * cl(1 - age / 4.5), '150,160,176'); }
+    // the bugs (shadows, bodies), the trooper with his beacon
+    const lightAt = x => on * flick * cl(1.15 - Math.abs(x - fx) / 330);
+    for (const [xf, v, s, big, td, dy] of pack) { const x = w * xf + v * T, dk = td > 0 ? T - td : -1; flareBug(g, x, GY + dy, s, T, -1, !!big, dk, lightAt(x), fx, fy); }
+    const tgt = pack.find(b => b[4] > 0 && T > b[4] - 0.55 && T < b[4]); let aim = 0.35 * cl(1 - (T - 0.6) / 0.4) + 0.02;
+    if (T > tp + 0.3) { const b = tgt || pack[3], x = w * b[0] + b[1] * T, pvx = sx + 2 * SS, pvy = GY - 27 * SS; aim = Math.atan2(GY + b[5] - 11 * b[2] - pvy, x - pvx) * sm((T - tp - 0.3) / 0.4); }
+    soldier(g, sx, GY, SS, aim, 'rgba(255,214,150,.65)');
+    if (T > tb && T < tl + 1.2) { g.save(); g.globalAlpha *= cl((tl + 1.2 - T) / 0.5); podBeacon(g, bx, GY, T - tb, 1.5, rgb); g.restore(); }
+    // the dark: one gradient, open round the flare's pool of light
+    const cx = fx, cy = fy + (GY - fy) * 0.62, R = 330 * (0.25 + 0.75 * on) * flick;
+    const dg = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, R)); const dA = 0.88;
+    dg.addColorStop(0, `rgba(2,4,10,${dA * (1 - on * 0.92)})`); dg.addColorStop(0.45, `rgba(2,4,10,${dA * (1 - on * 0.7)})`); dg.addColorStop(1, `rgba(2,4,10,${dA})`);
+    g.fillStyle = dg; g.fillRect(-10, -10, w + 20, BH + 20);
+    // flare light: warm wash on the ground and in the air, with light shafts under it
+    if (on > 0) {
+      g.save(); g.globalCompositeOperation = 'lighter';
+      g.save(); g.translate(fx, GY); g.scale(1, 0.22); spr(g, sprGlow('255,190,110'), 0, 0, 300, 0.42 * on * flick); g.restore();
+      spr(g, sprGlow('255,200,130'), fx, fy, 120 * flick, 0.45 * on);
+      spr(g, sprGlow('255,190,120'), fx, (fy + GY) / 2, 200 * flick, 0.16 * on);
+      g.restore();
+    }
+    // eyes in the dark: bright before the flare, dimmer once the bodies show
+    for (const [xf, v, s, big, td, dy] of pack) { if (td > 0 && T > td) continue; const x = w * xf + v * T; flareEyes(g, x, GY + dy, s, -1, !!big, T * 5.5, 1 - 0.55 * lightAt(x)); }
+    // the visor glow and the beacon blink, kept over the dark
+    g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('90,200,255'), sx + 4.4 * SS, GY - 39.3 * SS, 7, 0.55); g.restore();
+    if (T > tb + 0.42 && T < tl + 0.3) { g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow(rgb), bx, GY - 18, 22, 0.5 + 0.4 * Math.sin(T * 15)); g.restore(); }
+    // the flare: rocket streak while climbing, then the pop and the burning head under its chute, dripping sparks
+    if (T > tl && T < tp) { const [ox, oy] = flareAt(bx, tl, Math.max(tl, T - 0.12)); streak(g, ox, oy, fx, fy, '255,220,160', 2.2); g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,230,180'), fx, fy, 14, 1); g.restore(); }
+    if (T >= tp) {
+      const pa = T - tp, life = cl((tout + 0.4 - T) / 1.1);
+      if (pa < 0.5) { const k = 1 - pa / 0.5; g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,250,230'), fx, fy, 60 + 160 * (1 - k), k); g.strokeStyle = `rgba(255,230,190,${0.7 * k})`; g.lineWidth = 1.5; g.beginPath(); g.arc(fx, fy, 10 + pa * 220, 0, TAU); g.stroke(); g.restore(); }
+      const op = sm(pa / 0.6), cw = 15 * op, chy = fy - 30 * op; // the chute
+      if (op > 0.05) {
+        g.strokeStyle = 'rgba(210,205,190,.55)'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(fx - cw * 0.9, chy + 1); g.lineTo(fx, fy - 3); g.lineTo(fx + cw * 0.9, chy + 1); g.moveTo(fx, chy - 3); g.lineTo(fx, fy - 3); g.stroke();
+        const cg = g.createLinearGradient(0, chy - 9, 0, chy + 2); cg.addColorStop(0, 'rgba(238,232,214,.95)'); cg.addColorStop(1, 'rgba(150,140,120,.9)');
+        g.fillStyle = cg; g.beginPath(); g.moveTo(fx - cw, chy + 1); g.quadraticCurveTo(fx - cw, chy - 9 * op, fx, chy - 9.5 * op); g.quadraticCurveTo(fx + cw, chy - 9 * op, fx + cw, chy + 1); g.quadraticCurveTo(fx, chy - 2, fx - cw, chy + 1); g.fill();
+        g.strokeStyle = 'rgba(120,110,96,.6)'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(fx - cw * 0.4, chy - 7.8 * op); g.lineTo(fx - cw * 0.45, chy); g.moveTo(fx + cw * 0.4, chy - 7.8 * op); g.lineTo(fx + cw * 0.45, chy); g.stroke();
+      }
+      g.fillStyle = '#2a2622'; g.fillRect(fx - 1.6, fy - 4, 3.2, 5); // the canister
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 12; i++) { const ph = ((pa * 1.4 + i / 12) % 1), born = T - ph / 1.4; if (born < tp) continue; const [qx, qy] = flareAt(bx, tl, born);
+        spr(g, sprGlow('255,200,120'), qx + Math.sin(i * 2.3) * ph * 12 + ph * 6, qy + 3 + ph * ph * 80, 2.2 * (1 - ph) + 0.6, (1 - ph) * life); }
+      for (let i = 0; i < 5; i++) { const ph = ((pa * 0.5 + i / 5) % 1); smokePuff(g, fx + ph * 18 + Math.sin(i * 3 + pa) * 3, fy - 6 - ph * 26, 3 + ph * 9, 0.2 * (1 - ph) * life, '200,190,175'); }
+      spr(g, sprGlow('255,170,90'), fx, fy + 2, 26 * flick * life + 4, 0.9 * life); spr(g, sprGlow('255,255,240'), fx, fy + 2, 6 * life + 1, life);
+      g.restore();
+    }
+    // his bursts at the closest bugs
+    for (const b of pack) { if (b[4] < 0) continue; const td = b[4], dA = T - td, x = w * b[0] + b[1] * td, ty = GY + b[5] - 11 * b[2];
+      if (T > td - 0.5 && T < td) { const pvx = sx + 2 * SS, pvy = GY - 27 * SS, mx = pvx + Math.cos(aim) * 24.6 * SS, my = pvy + Math.sin(aim) * 24.6 * SS, k = ((td - T) / 0.5 * 6) % 1, q = 1 - k;
+        g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,200,120'), mx, my, 18 + 12 * k, 0.5 + 0.5 * k); spr(g, sprGlow('255,250,230'), mx + 2, my, 5, 1); g.restore();
+        streak(g, mx + (x - mx) * Math.max(0, q - 0.22), my + (ty - my) * Math.max(0, q - 0.22), mx + (x - mx) * q, my + (ty - my) * q, '255,210,140', 1.4); }
+      if (dA > 0 && dA < 0.4) { g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('190,255,110'), x, ty, 30 * (1 - dA / 0.4) + 6, 1 - dA / 0.4); g.restore(); }
+    }
+    podFade(g, h, Math.max(cl((0.3 - T) / 0.3), cl((T - (P - 0.45)) / 0.4)));
   };
-  SC.extract.meta = () => ({ pal: 'amber', P: 7, hero: 0.75 });
+  SC.flare.meta = () => ({ pal: 'night', P: 7.2, hero: 0.52 });
+  /* ---- Extraction: the Heron ---- */
+  /* the Heron dropship, side view, nose right, belly at (0, 0) and about 170 x 60 units at s = 1: a slab-sided hull with a glazed chin
+     cockpit, two tilting engine pods on stub pylons, a high tail boom and fin, stilt legs with backward knees like a wading bird's, and a
+     rear ramp drawn three-quarter so the lit hold shows when it drops. Pass 0 draws the far engine and legs, the hold and the ramp; pass 1
+     the rest, so a trooper can walk up the ramp between the passes. o: ramp 0..1, gear 0..1, tilt (engine angle, + points the jets back
+     and down), thrust 0..1, pitch, T, rgb, gun (chin gun angle), fire 0..1 */
+  const EXG = {
+    hull: [-54, 0, 40, 0, 52, -3, 61, -9, 66, -17, 60, -26, 48, -34, 30, -38, -40, -38, -60, -37],
+    boom: [-38, -37, -50, -44.5, -97, -43.5, -102, -40, -98, -36.5, -66, -35.5, -60, -36],
+    fin: [-83, -43.5, -91, -56, -99.5, -56, -102, -43.5],
+    aft: [-54, 0, -60, -37, -71, -35, -65.5, -2],
+    hole: [-56.4, -2.2, -60.6, -33.6, -69.4, -32, -64.9, -3.6],
+    canopy: [34, -36.5, 47, -33.6, 58.6, -26.2, 63, -19, 51, -20, 37, -27],
+  };
+  const exPath = (g, a, ox, oy) => { ox = ox || 0; oy = oy || 0; g.beginPath(); g.moveTo(a[0] + ox, a[1] + oy); for (let i = 2; i < a.length; i += 2) g.lineTo(a[i] + ox, a[i + 1] + oy); g.closePath(); };
+  /* an engine's thrust: a hot blue-white jet along angle ang (0 = straight down) from (x, y), with shock diamonds */
+  function exJet(g, x, y, ang, len, wd, k, T) {
+    if (k <= 0.01) return;
+    SA = g.globalAlpha; g.save(); g.globalCompositeOperation = 'lighter'; g.translate(x, y); g.rotate(ang);
+    const L = len * (0.92 + 0.08 * Math.sin(T * 37)), f = (0.9 + 0.1 * Math.sin(T * 53));
+    let gr = g.createLinearGradient(0, 0, 0, L); gr.addColorStop(0, `rgba(170,220,255,${0.7 * k})`); gr.addColorStop(0.35, `rgba(90,160,255,${0.35 * k})`); gr.addColorStop(1, 'rgba(60,110,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(-wd, 0); g.quadraticCurveTo(-wd * 1.25 * f, L * 0.4, 0, L); g.quadraticCurveTo(wd * 1.25 * f, L * 0.4, wd, 0); g.closePath(); g.fill();
+    gr = g.createLinearGradient(0, 0, 0, L * 0.45); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(1, 'rgba(200,230,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(-wd * 0.55, 0); g.lineTo(0, L * 0.45); g.lineTo(wd * 0.55, 0); g.closePath(); g.fill();
+    for (let i = 1; i <= 3; i++) spr(g, sprGlow('200,230,255'), 0, L * 0.1 * i + Math.sin(T * 40 + i) * 0.4, wd * (0.7 - i * 0.12), 0.55 * k);
+    spr(g, sprGlow('120,190,255'), 0, 2, wd * 3.2, 0.7 * k);
+    g.restore();
+  }
+  /* a stilt leg: hip at (lx, 0), backward knee, a foot pad; gear 0 folded up under the belly, 1 down on its pad 17 units below */
+  function exLeg(g, lx, gear, far) {
+    const fx = lx + 12 - 10 * gear, fy = 3 + 14 * gear, [kx, ky, ax, ay] = podIK(lx, -1, fx, fy, 10, 9.5, true);
+    const c1 = far ? '#0b0e12' : '#2a323b', c2 = far ? '#07090c' : '#161b21';
+    podLimb(g, lx, -1, kx, ky, 2.4, 1.7, c1); podLimb(g, kx, ky, ax, ay, 1.6, 1.2, c2);
+    g.fillStyle = c1; g.beginPath(); g.arc(kx, ky, 1.9, 0, TAU); g.fill();
+    if (!far) { g.strokeStyle = '#0a0c0f'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(lx + 1.5, 0); g.lineTo(kx + 0.8, ky - 1.4); g.stroke(); // the piston
+      g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${palRim(g)},.4)`; g.lineWidth = 0.5; g.beginPath(); g.moveTo(lx + 1.2, -1); g.lineTo(kx + 1.2, ky - 0.5); g.stroke(); g.restore(); }
+    g.fillStyle = c2; g.beginPath(); g.moveTo(ax - 5, ay + 2); g.lineTo(ax - 3.6, ay - 0.6); g.lineTo(ax + 3.6, ay - 0.6); g.lineTo(ax + 5, ay + 2); g.closePath(); g.fill();
+  }
+  /* an engine pod on its pylon; returns the nozzle (local) and its jet angle */
+  function exPod(g, cx, cy, tilt, far, o) {
+    g.save(); g.translate(cx, cy); g.rotate(tilt);
+    const rim = palRim(g), gr = g.createLinearGradient(0, -7, 0, 7);
+    if (far) { gr.addColorStop(0, '#1a1f25'); gr.addColorStop(1, '#06080a'); } else { gr.addColorStop(0, '#4f5964'); gr.addColorStop(0.45, '#262d35'); gr.addColorStop(1, '#0c0f13'); }
+    g.fillStyle = far ? '#090b0e' : '#14181d'; g.beginPath(); g.moveTo(-6, 7); g.lineTo(-4.4, 12); g.lineTo(4.4, 12); g.lineTo(6, 7); g.closePath(); g.fill(); // the nozzle bell
+    g.fillStyle = gr; g.beginPath(); g.moveTo(-24, -4); g.quadraticCurveTo(-24, -7, -20, -7); g.lineTo(14, -7); g.quadraticCurveTo(21, -6.6, 21, 0); g.quadraticCurveTo(21, 6.6, 14, 7); g.lineTo(-20, 7); g.quadraticCurveTo(-24, 7, -24, 4); g.closePath(); g.fill();
+    if (!far) {
+      g.fillStyle = '#07090b'; g.beginPath(); g.ellipse(19.5, 0, 2, 5.6, 0, 0, TAU); g.fill(); // intake
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(-14, -7); g.lineTo(-14, 7); g.moveTo(6, -7); g.lineTo(6, 7); g.moveTo(-24, 2); g.lineTo(14, 2); g.stroke();
+      g.fillStyle = `rgba(${o.rgb},.9)`; g.fillRect(-12.5, -6.2, 3, 12.4); // a band in the extraction colour
+      g.fillStyle = 'rgba(0,0,0,.5)'; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(-10 + i * 5, -5.2, 0.4, 0, TAU); g.fill(); }
+      g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${rim},.6)`; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-21, -6.8); g.lineTo(14, -6.8); g.quadraticCurveTo(20, -6.4, 20.8, -1.5); g.stroke();
+      const nb = Math.sin(o.T * 5) > 0.7; spr(g, sprGlow('90,255,140'), 20.5, -4.5, 3.5, nb ? 1 : 0.3);
+      g.globalCompositeOperation = 'source-over';
+    }
+    g.restore();
+    return [cx - Math.sin(tilt) * 12, cy + Math.cos(tilt) * 12];
+  }
+  function exHeron(g, x, y, s, o, pass) {
+    const rim = palRim(g), T = o.T, rp = o.ramp, gear = o.gear, tilt = o.tilt;
+    SA = g.globalAlpha; g.save(); if (o.gy) { g.beginPath(); g.rect(-400, -400, 4000, o.gy + 400); g.clip(); } g.translate(x, y); g.rotate(o.pitch); g.scale(s, s); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (pass === 0) {
+      const [nx, ny] = exPod(g, -9, -19, tilt, true, o); exJet(g, nx, ny, tilt, 30 + 26 * o.thrust, 4.4, o.thrust * 0.85, T + 1.3);
+      g.fillStyle = '#0a0d10'; g.fillRect(-20, -25, 18, 6); // far pylon
+      exLeg(g, 35, gear, true); exLeg(g, -31, gear, true);
+      if (rp > 0.01) { // the hold: lit from inside, ribs, a lamp, the floor
+        const H = EXG.hole, hg = g.createLinearGradient(-70, 0, -56, 0); hg.addColorStop(0, '#2b170e'); hg.addColorStop(1, '#6a3a1c');
+        g.fillStyle = hg; exPath(g, H); g.fill();
+        g.save(); exPath(g, H); g.clip();
+        g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 0.8; for (let i = 0; i < 4; i++) { const q = 0.15 + i * 0.24, x0 = -56.4 + (-64.9 + 56.4) * q, x1 = -60.6 + (-69.4 + 60.6) * q, y0 = -2.2 + (-3.6 + 2.2) * q, y1 = -33.6 + (-32 + 33.6) * q; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+        g.fillStyle = 'rgba(20,10,6,.8)'; g.beginPath(); g.moveTo(-56.4, -2.2); g.lineTo(-64.9, -3.6); g.lineTo(-64.2, -7); g.lineTo(-57, -5.6); g.closePath(); g.fill(); // floor edge
+        g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,150,70'), -62, -30, 14, 0.85 * rp); spr(g, sprGlow('255,210,150'), -62, -31, 3, rp);
+        g.restore();
+      }
+      if (rp > 0) { // the ramp, folding down from its hinge; its inside face shows once it drops
+        const A = -1.7315 - 1.918 * rp, dx = Math.cos(A) * 36, dy = Math.sin(A) * 36, H0 = [-55.5, -0.6], H1 = [-65.5, -2.6];
+        const Q = [H0[0], H0[1], H1[0], H1[1], H1[0] + dx, H1[1] + dy, H0[0] + dx, H0[1] + dy];
+        if (rp > 0.12) {
+          const rg = g.createLinearGradient(H0[0], H0[1], H0[0] + dx, H0[1] + dy); rg.addColorStop(0, '#4a4036'); rg.addColorStop(1, '#2a241f');
+          g.fillStyle = rg; exPath(g, Q); g.fill();
+          g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 0.5; for (let i = 1; i < 9; i++) { const q = i / 9; g.beginPath(); g.moveTo(H0[0] + dx * q, H0[1] + dy * q); g.lineTo(H1[0] + dx * q, H1[1] + dy * q); g.stroke(); }
+          g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${o.rgb},${0.8 * rp})`; g.lineWidth = 0.8; g.beginPath(); g.moveTo(H0[0], H0[1]); g.lineTo(H0[0] + dx, H0[1] + dy); g.moveTo(H1[0], H1[1]); g.lineTo(H1[0] + dx, H1[1] + dy); g.stroke();
+          for (let i = 0; i < 4; i++) { const q = (i + 0.5) / 4, bl = Math.sin(T * 6 - i * 1.3) > 0.2 ? 1 : 0.3; spr(g, sprGlow(o.rgb), H0[0] + dx * q, H0[1] + dy * q, 2.6, bl * rp); } g.restore();
+        } else { g.fillStyle = '#1b2026'; exPath(g, Q); g.fill(); }
+        g.fillStyle = '#0b0d10'; g.beginPath(); g.moveTo(H0[0] + dx, H0[1] + dy); g.lineTo(H1[0] + dx, H1[1] + dy); g.lineTo(H1[0] + dx * 1.03, H1[1] + dy * 1.03 + 1.2); g.lineTo(H0[0] + dx * 1.03, H0[1] + dy * 1.03 + 1.2); g.closePath(); g.fill(); // its lip
+      }
+      g.restore(); return;
+    }
+    // tail boom and fin
+    let gr = g.createLinearGradient(0, -45, 0, -35); gr.addColorStop(0, '#47515b'); gr.addColorStop(1, '#151a20');
+    g.fillStyle = gr; exPath(g, EXG.boom); g.fill(); exPath(g, EXG.fin); g.fill();
+    g.fillStyle = `rgba(${o.rgb},.85)`; g.beginPath(); g.moveTo(-88, -50); g.lineTo(-89.6, -53); g.lineTo(-99.2, -53); g.lineTo(-99.6, -50); g.closePath(); g.fill();
+    g.fillStyle = '#0d1014'; g.fillRect(-104, -40.6, 20, 2.2); // stabiliser, edge on
+    g.strokeStyle = '#11151a'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-72, -44); g.lineTo(-74, -51); g.stroke(); // antenna
+    // the rear face (in shade) round the hold opening
+    g.fillStyle = '#12161b'; g.beginPath(); exPath(g, EXG.aft); const Hh = EXG.hole; g.moveTo(Hh[0], Hh[1]); for (let i = 2; i < Hh.length; i += 2) g.lineTo(Hh[i], Hh[i + 1]); g.closePath(); g.fill('evenodd');
+    // the hull side
+    gr = g.createLinearGradient(0, -38, 0, 0); gr.addColorStop(0, '#56606b'); gr.addColorStop(0.18, '#3a434d'); gr.addColorStop(0.6, '#20262e'); gr.addColorStop(1, '#0d1014');
+    g.fillStyle = gr; exPath(g, EXG.hull); g.fill();
+    g.save(); exPath(g, EXG.hull); g.clip();
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-60, -12, 130, 12); // lower hull in shade
+    g.fillStyle = `rgba(${o.rgb},.9)`; g.fillRect(-60, -27.5, 92, 2.6); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(-60, -24.9, 92, 0.6);
+    g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 0.5; g.beginPath();
+    for (const px of [-42, -24, 4, 30]) { g.moveTo(px, -38); g.lineTo(px, 0); }
+    g.moveTo(-60, -16); g.lineTo(46, -16); g.moveTo(-60, -33); g.lineTo(32, -33); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.45)'; for (let i = 0; i < 16; i++) { g.beginPath(); g.arc(-52 + i * 5.4, -35.4, 0.38, 0, TAU); g.fill(); }
+    g.fillStyle = 'rgba(230,226,212,.55)'; g.font = "800 6.5px 'Barlow Condensed', sans-serif"; g.textAlign = 'left'; g.fillText('HN-3', -50, -18.5);
+    g.fillStyle = 'rgba(230,226,212,.32)'; g.font = "700 3.2px 'Barlow Condensed', sans-serif"; g.fillText('SDV UNBROKEN OATH', -50, -12.5);
+    // the side door: open, a door gunner's helmet in red light
+    g.fillStyle = '#07080a'; g.fillRect(9, -31, 17, 27);
+    g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,70,50'), 18, -26, 14, 0.5); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#0b0d10'; g.beginPath(); g.arc(19, -19, 3.4, Math.PI, 0); g.lineTo(22.4, -16.5); g.lineTo(15.6, -16.5); g.closePath(); g.fill(); g.fillRect(14, -16.5, 10, 12.5);
+    g.fillStyle = 'rgba(255,120,90,.7)'; g.fillRect(20.4, -19.6, 2.6, 0.9);
+    g.strokeStyle = '#1b2026'; g.lineWidth = 1.4; g.strokeRect(8.4, -31.6, 18.2, 28.2);
+    g.fillStyle = '#d9a52e'; g.fillRect(9, -2.6, 17, 1.2); // the door sill
+    g.fillStyle = 'rgba(0,0,0,.5)'; for (let i = 0; i < 6; i++) g.fillRect(-50 + i * 2.4, -9, 1.2, 5); // vents
+    const gg = g.createLinearGradient(0, -14, 0, 0); gg.addColorStop(0, 'rgba(40,30,20,0)'); gg.addColorStop(1, 'rgba(40,30,20,.35)'); g.fillStyle = gg; g.fillRect(-60, -14, 130, 14); // grime low on the hull
+    g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 0.45; g.strokeRect(33, -14, 10, 9); g.strokeRect(-30, -14, 8, 10); // service hatches
+    for (const wx of [-46, -34]) { g.fillStyle = '#0a0c0f'; g.fillRect(wx - 3.2, -31.6, 6.4, 5); g.fillStyle = 'rgba(255,190,120,.8)'; g.fillRect(wx - 2.4, -30.8, 4.8, 3.4); }
+    g.restore();
+    // canopy, nose probe, chin gun
+    gr = g.createLinearGradient(0, -37, 0, -19); gr.addColorStop(0, '#a9d0e6'); gr.addColorStop(0.35, '#3f6e8c'); gr.addColorStop(1, '#0c1c28');
+    g.fillStyle = gr; exPath(g, EXG.canopy); g.fill();
+    g.fillStyle = 'rgba(5,10,14,.7)'; g.beginPath(); g.arc(44, -26, 3, Math.PI, 0); g.lineTo(47, -21); g.lineTo(41, -21); g.closePath(); g.fill(); // the pilot
+    g.strokeStyle = '#0e1318'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(47, -33.6); g.lineTo(50, -20); g.moveTo(55.5, -28.6); g.lineTo(58, -19.5); g.stroke();
+    g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(36, -34.5); g.lineTo(46, -32.4); g.stroke(); g.restore();
+    g.strokeStyle = '#1a1f25'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(66, -17); g.lineTo(75, -16.4); g.stroke();
+    g.save(); g.translate(50, 1.5); g.rotate(o.gun);
+    g.fillStyle = '#1c2229'; g.fillRect(2, -1.6, 11, 1.1); g.fillRect(2, 0.5, 11, 1.1);
+    if (o.fire > 0) { g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,200,120'), 14, 0, 6 + 5 * o.fire, o.fire); spr(g, sprGlow('255,250,230'), 14.5, 0, 2.4, 1); g.globalCompositeOperation = 'source-over'; }
+    g.restore();
+    g.fillStyle = '#262d35'; g.beginPath(); g.arc(50, 1.5, 3.6, 0, TAU); g.fill(); g.fillStyle = '#0a0d10'; g.beginPath(); g.arc(51, 1.8, 1.4, 0, TAU); g.fill();
+    // near pylon and engine, and its jet
+    g.fillStyle = '#1f252c'; g.beginPath(); g.moveTo(-24, -21); g.lineTo(-19, -28); g.lineTo(-3, -28); g.lineTo(1, -21); g.closePath(); g.fill();
+    const [nx, ny] = exPod(g, -14, -14, tilt, false, o); exJet(g, nx, ny, tilt, 34 + 30 * o.thrust, 5, o.thrust, T);
+    exLeg(g, 30, gear, false); exLeg(g, -36, gear, false);
+    // rim light along the top, lamps
+    g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${rim},.65)`; g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(-60, -37); g.lineTo(-40, -38); g.lineTo(30, -38); g.lineTo(48, -34); g.moveTo(-50, -44.5); g.lineTo(-97, -43.5); g.moveTo(-91, -56); g.lineTo(-99.5, -56); g.stroke();
+    g.strokeStyle = `rgba(${rim},.25)`; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-60, -37); g.lineTo(-54, 0); g.stroke();
+    const st = (T * 1.1) % 1 < 0.08; spr(g, sprGlow('255,255,255'), 2, 0.5, st ? 9 : 2, st ? 1 : 0.3);
+    spr(g, sprGlow('255,60,50'), -99, -56.5, Math.sin(T * 4) > 0 ? 5 : 2.5, Math.sin(T * 4) > 0 ? 1 : 0.4);
+    spr(g, sprGlow('255,240,220'), -102.5, -39.5, 3, 0.7);
+    g.restore();
+  }
+  /* the extraction readout, top left: the countdown to touchdown, then BOARD NOW, then EXTRACTED */
+  function exHud(g, T, Tl, Tb, rgb) {
+    const x = 16, y = 22; g.save(); g.globalAlpha *= cl((T - 0.2) / 0.3); g.textBaseline = 'alphabetic';
+    g.font = "700 12px 'Barlow Condensed', 'Arial Narrow', sans-serif"; g.fillStyle = `rgba(${rgb},1)`; g.fillText('EXTRACTION', x, y);
+    g.fillStyle = `rgba(${rgb},.45)`; g.fillRect(x, y + 3, 86, 0.8);
+    const done = T >= Tb, rem = Math.max(0, Tl - T);
+    g.font = "700 22px 'Barlow Condensed', 'Arial Narrow', sans-serif"; g.fillStyle = done ? 'rgba(140,240,160,.95)' : `rgba(${rgb},${rem > 0 ? 1 : 0.6 + 0.4 * Math.sin(T * 9) ** 2})`;
+    g.fillText(done ? 'ABOARD' : '00:' + String(Math.ceil(rem)).padStart(2, '0'), x, y + 25);
+    g.font = "600 8.5px 'Barlow Condensed', 'Arial Narrow', sans-serif"; g.fillStyle = 'rgba(235,230,215,.8)';
+    g.fillText(done ? 'EXTRACTED' : rem > 0 ? 'HERON INBOUND' : 'BOARD THE HERON', x, y + 37);
+    g.restore();
+  }
+  /* the landing pad: a raised slab with striped edges, chasing lamps along its front and two floodlight masts */
+  function exPad(g, h, x0, x1, T, rgb) {
+    const P = PAL[h.sc.pal] || PAL.amber, top = GY - 9, fr = GY - 4;
+    g.fillStyle = '#2b2a27'; g.beginPath(); g.moveTo(x0 + 8, top); g.lineTo(x1 - 8, top); g.lineTo(x1, fr); g.lineTo(x0, fr); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(230,200,120,.35)'; g.lineWidth = 0.8; g.beginPath(); for (let i = 1; i < 6; i++) { const q = i / 6, xa = x0 + 8 + (x1 - x0 - 16) * q, xb = x0 + (x1 - x0) * q; g.moveTo(xa, top + 0.5); g.lineTo(xb, fr - 0.5); } g.stroke();
+    g.fillStyle = '#141414'; g.fillRect(x0, fr, x1 - x0, 5);
+    g.save(); g.beginPath(); g.rect(x0, fr, x1 - x0, 5); g.clip(); g.fillStyle = '#c99a2c'; for (let sx = x0 - 6; sx < x1; sx += 9) { g.beginPath(); g.moveTo(sx, fr + 5); g.lineTo(sx + 4.5, fr + 5); g.lineTo(sx + 9.5, fr); g.lineTo(sx + 5, fr); g.fill(); } g.restore();
+    g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${P.rim},.35)`; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x0 + 8, top); g.lineTo(x1 - 8, top); g.stroke();
+    const n = Math.max(4, Math.round((x1 - x0) / 34)); for (let i = 0; i <= n; i++) { const lx = x0 + (x1 - x0) * i / n, on = ((T * 1.6 - i / n) % 1 + 1) % 1 < 0.22; spr(g, sprGlow(rgb), lx, fr - 0.5, on ? 9 : 3.5, on ? 1 : 0.45); }
+    for (const [mx, sd] of [[x0 - 10, 1], [x1 + 10, -1]]) { // floodlight masts
+      g.restore(); g.fillStyle = '#121519'; g.fillRect(mx - 1.2, GY - 52, 2.4, 52); g.fillRect(mx - 4, GY - 55, 8, 4); g.save(); g.globalCompositeOperation = 'lighter';
+      const fg = g.createLinearGradient(mx, GY - 53, mx + sd * 70, GY); fg.addColorStop(0, 'rgba(255,236,190,.24)'); fg.addColorStop(1, 'rgba(255,220,160,0)');
+      g.fillStyle = fg; g.beginPath(); g.moveTo(mx, GY - 53); g.lineTo(mx + sd * 120, GY - 4); g.lineTo(mx + sd * 30, GY - 4); g.closePath(); g.fill();
+      spr(g, sprGlow('255,240,210'), mx, GY - 53, 8, 0.9);
+    }
+    g.restore();
+  }
+  /* Extraction: the countdown runs while the Heron swings in over a lit pad, flares, drops its legs and settles in a storm of dust; the ramp
+     falls, the trooper (kneeling on watch) runs up it while the chin gun cuts down two bugs coming at the nose; the ramp closes, it lifts off */
+  SC.extract = (g, h, t, u) => {
+    const w = h.w, P = h.sc.P, T = (u < 0 ? u + 1 : u) * P, rgb = h.sc.rgb, hs = 2.05, hx = Math.round(w * 0.57), yB = GY - 21 * hs, pad0 = hx - 205;
+    const Tl = 3.3, Tr0 = Tl + 0.15, Trun = Tl + 0.6, S = 1.6, xs = hx - 236, v = 122;
+    // the ramp line in world units: tip on the ground, hinge at the hold floor
+    const A1 = -1.7315 - 1.918, tipX = hx + hs * (-60.5 + Math.cos(A1) * 36), tipY = yB + hs * (-1.6 + Math.sin(A1) * 36), hingeX = hx + hs * -60.5, hingeY = yB + hs * -1.6, PT = GY - 6;
+    const gyAt = x => (x < pad0 - 4 ? GY : x < pad0 + 4 ? GY - (x - pad0 + 4) * 0.75 : x < tipX ? PT : x < hingeX ? tipY + (x - tipX) * (hingeY - tipY) / (hingeX - tipX) : hingeY), dist = Math.max(0, T - Trun) * v, ax = xs + dist, Tb = Trun + (hingeX + 46 - xs) / v, TL = Tb + 0.75;
+    // the Heron's flight
+    let bx, by, pitch, tilt, thrust;
+    if (T < Tl) { const q1 = 1 - (1 - cl((T - 0.25) / 2.3)) ** 3, q2 = sm((T - 2.55) / (Tl - 2.55)); bx = hx + 340 * (1 - q1); by = yB - 270 * (1 - q1) - 58 * (1 - q2) + Math.sin(T * 2.4) * 2 * (1 - q2);
+      pitch = -0.13 * (1 - q1) * q1 * 4 * 0.6 - 0.02 * (1 - q2); tilt = 0.42 * (1 - q1) + 0.05; thrust = 1; }
+    else if (T < TL) { bx = hx; by = yB; pitch = 0; tilt = 0; thrust = T < TL - 0.5 ? 0.45 + 0.55 * cl(1 - (T - Tl) / 0.4) : 0.45 + 0.55 * cl((T - TL + 0.5) / 0.5); }
+    else { const q = T - TL; bx = hx + 40 * q * q; by = yB - 26 * q - 120 * q * q; pitch = 0.08 * sm(q / 0.8); tilt = 0.3 * sm(q / 0.8); thrust = 1; }
+    const gear = T < TL ? sm((T - 1.7) / 1.0) : 1 - sm((T - TL - 0.3) / 0.8), ramp = T < Tb ? sm((T - Tr0) / 0.7) : 1 - sm((T - Tb - 0.05) / 0.55);
+    const alt = yB - by, near = cl(1 - alt / 170);
+    exPad(g, h, pad0, hx + 150, T, rgb);
+    // shadow, ground glow and the rotor wash
+    g.save(); g.translate(bx - 6 * hs, GY); g.scale(1, 0.09); spr(g, sprSoft('0,0,0'), 0, 0, 95 * hs, 0.7 * near); g.restore();
+    const ex = bx - 14 * hs, kd = near * thrust;
+    if (kd > 0.02) { g.save(); g.globalCompositeOperation = 'lighter'; g.translate(ex, GY - 6); g.scale(1, 0.16); spr(g, sprGlow('130,190,255'), 0, 0, 90, 0.7 * kd); spr(g, sprGlow('230,245,255'), 0, 0, 26, 0.8 * kd); g.restore();
+      for (let i = 0; i < 22; i++) { const sd = i % 2 ? 1 : -1, ph = ((T * 0.8 + podR(i, 3)) % 1 + 1) % 1; smokePuff(g, ex + sd * (14 + ph * 210), GY - 6 - ph * 18 - podR(i, 5) * 8, 8 + ph * 28, 0.6 * (1 - ph) * cl(ph / 0.08) * (0.35 + 0.65 * kd), '196,170,132'); } }
+    const o = { ramp, gear, tilt, thrust, pitch, T, rgb, gun: 0.38, fire: 0, gy: GY + 3 };
+    // the two bugs coming at the nose, and the chin gun's bursts
+    const gunX = bx + 50 * hs, gunY = by + 1.5 * hs, BUGS = EX_BUGS;
+    for (const [t0, td, sp, sc] of BUGS) { if (T < t0) continue; const x = w + 24 - sp * (Math.min(T, td) - t0);
+      if (T > td - 0.5 && T < td && T < TL) { o.gun = Math.atan2(GY - 10 * sc - gunY, x - gunX); o.fire = ((td - T) / 0.5 * 6) % 1; } }
+    exHeron(g, bx, by, hs, o, 0);
+    // the trooper: kneeling on watch, then up and running for the ramp
+    if (T < Tb + 0.2) {
+      let pose;
+      if (T < Trun - 0.3) pose = { hip: [0.8, -9.6], feet: [[-8.4, 0], [5.4, 0]], aim: -0.1 + 0.04 * Math.sin(T * 0.8), lean: 0.08 };
+      else if (T < Trun) { const k = sm((T - Trun + 0.3) / 0.3); pose = { hip: [0.8 - 0.8 * k, -9.6 - 5 * k], feet: [[-8.4 + 4 * k, 0], [5.4 - 1.6 * k, 0]], aim: -0.1 + 0.7 * k, lean: 0.08 + 0.12 * k }; }
+      else { const du = dist / S, ph = du / 15 * Math.PI, f = p => [7.5 * Math.cos(p), -Math.max(0, -Math.sin(p)) * 5.5], f1 = f(ph), f2 = f(ph + Math.PI);
+        const gy0 = gyAt(ax), fy = fx => (gyAt(ax + fx * S) - gy0) / S;
+        pose = { hip: [0.6, -14.4 - Math.abs(Math.sin(ph)) * 0.9], feet: [[f1[0], f1[1] + fy(f1[0])], [f2[0], f2[1] + fy(f2[0])]], aim: 0.62, lean: 0.24 }; }
+      const gy0 = gyAt(ax), fade = cl((hingeX + 40 - ax) / 26);
+      if (fade > 0) { g.save(); g.globalAlpha *= fade; if (ax < tipX) { g.save(); g.translate(ax, gy0); g.scale(1, 0.12); spr(g, sprSoft('0,0,0'), 0, 0, 16 * S, 0.5); g.restore(); }
+        reinTrooper(g, ax, gy0, S, Object.assign(pose, { rim: `rgba(${PAL.amber.rim},.6)` })); g.restore(); }
+    }
+    exHeron(g, bx, by, hs, o, 1);
+    for (const [t0, td, sp, sc] of BUGS) { if (T < t0) continue; const xd = w + 24 - sp * (td - t0);
+      if (T < td) bug(g, w + 24 - sp * (T - t0), GY, sc, (T - t0) * 13, -1, '#140d09', 'rgba(255,150,60,.95)');
+      else { const dA = T - td, k = cl(dA / 0.3), pv = 9 * sc; g.save(); g.translate(xd + 5 * k, GY - pv - Math.sin(k * Math.PI) * 9); g.rotate(k * Math.PI); bug(g, 0, pv, sc, 1.3, -1, '#0d0907', false); g.restore();
+        if (dA < 0.35) { g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('190,255,110'), xd, GY - 10 * sc, 28 * (1 - dA / 0.35) + 6, 1 - dA / 0.35); g.restore(); } }
+      if (T > td - 0.5 && T < td) { const k = ((td - T) / 0.5 * 6) % 1, q = 1 - k, mx = gunX + Math.cos(o.gun) * 15 * hs, my = gunY + Math.sin(o.gun) * 15 * hs, x = w + 24 - sp * (T - t0), ty = GY - 10 * sc;
+        streak(g, mx + (x - mx) * Math.max(0, q - 0.3), my + (ty - my) * Math.max(0, q - 0.3), mx + (x - mx) * q, my + (ty - my) * q, '255,210,140', 1.3); }
+    }
+    // the searchlight under the nose while it comes in
+    const sl = cl(1 - (T - Tl - 0.5) / 0.8) * cl((T - 0.4) / 0.4); if (sl > 0) { const sx = bx + 46 * hs, sy = by + 1 * hs;
+      g.save(); g.globalCompositeOperation = 'lighter'; const sg = g.createLinearGradient(sx, sy, sx - 30, GY); sg.addColorStop(0, `rgba(255,246,220,${0.3 * sl})`); sg.addColorStop(1, 'rgba(255,236,200,0)');
+      g.fillStyle = sg; g.beginPath(); g.moveTo(sx - 2, sy); g.lineTo(sx + 2, sy); g.lineTo(sx + 34, GY); g.lineTo(sx - 76, GY); g.closePath(); g.fill(); spr(g, sprGlow('255,250,230'), sx, sy, 7, sl); g.restore(); }
+    exHud(g, T, Tl, Tb, rgb);
+    podFade(g, h, Math.max(cl((0.3 - T) / 0.3), cl((T - (P - 0.45)) / 0.4)));
+  };
+  /* the bugs that run at the Heron's nose: [walks in at, shot at, speed, scale] */
+  const EX_BUGS = [[3.1, 4.55, 62, 1.35], [3.7, 5.3, 58, 1.5]];
+  SC.extract.meta = () => ({ pal: 'amber', P: 8.4, hero: 0.535 });
+  /* ---- a posable trooper for the reinforcement and extraction scenes ---- */
+  /* the trooper of soldier() with legs of our own: o.hip = [x, y] and o.feet = [[back x, y], [front x, y]] in trooper units from (x, y)
+     (standing: hip [0, -15.5], feet on y 0), o.aim (rifle), o.lean (torso tilt about the hip), o.dir (-1 faces left), o.rim. The upper body is
+     soldier()'s, cut at the belt and hung on the hip; the legs are two-bone IK with the knees forward */
+  function reinTrooper(g, x, y, s, o) {
+    const dir = o.dir || 1, hx = o.hip[0], hy = o.hip[1], rim = o.rim || `rgba(${palRim(g)},.7)`, D = '#0a0d11', M = '#151b22';
+    SA = g.globalAlpha;
+    g.save(); g.translate(x, y); g.scale(s * dir, s); g.lineCap = 'round'; g.lineJoin = 'round';
+    const leg = (jx, f, col, near) => {
+      const ax0 = f[0], ay0 = f[1] - 2.2, [kx, ky, ax, ay] = podIK(hx + jx, hy, ax0, ay0, 7.7, 7.3, false);
+      podLimb(g, hx + jx, hy, kx, ky, 2.05, 1.7, col); podLimb(g, kx, ky, ax, ay, 1.7, 1.45, col);
+      g.fillStyle = col; g.beginPath(); g.arc(kx, ky, 1.7, 0, TAU); g.fill();
+      const lift = ay - ay0, tilt = cl(-lift / 4) * 0.5; // a boot in the air points its toe down a little
+      g.save(); g.translate(ax, ay); g.rotate(tilt);
+      g.fillStyle = col; g.beginPath(); g.moveTo(-2.6, 2.2); g.lineTo(-2.3, -1); g.lineTo(1, -1.3); g.lineTo(3.9, 1.2); g.lineTo(3.9, 2.2); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(-2.6, 1.6, 6.5, 0.6);
+      g.restore();
+      if (near) {
+        g.fillStyle = '#1d242d'; g.beginPath(); g.arc(kx + 0.4, ky, 1.9, 0, TAU); g.fill(); // knee pad
+        g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = rim; g.lineWidth = 0.8;
+        const n1 = Math.atan2(ky - hy, kx - hx - jx) - Math.PI / 2, n2 = Math.atan2(ay - ky, ax - kx) - Math.PI / 2;
+        g.beginPath(); g.moveTo(hx + jx + Math.cos(n1) * 1.9, hy + Math.sin(n1) * 1.9); g.lineTo(kx + Math.cos(n1) * 1.7, ky + Math.sin(n1) * 1.7);
+        g.moveTo(kx + Math.cos(n2) * 1.6, ky + Math.sin(n2) * 1.6); g.lineTo(ax + Math.cos(n2) * 1.4, ay + Math.sin(n2) * 1.4); g.stroke(); g.restore();
+      }
+    };
+    leg(-1.5, o.feet[0], D, false);
+    leg(1.8, o.feet[1], M, true);
+    g.save(); g.translate(hx, hy); g.rotate(o.lean || 0); g.beginPath(); g.rect(-30, -60, 70, 61); g.clip();
+    soldier(g, 0, 15.5, 1, o.aim || 0, rim);
+    g.restore();
+    g.restore();
+  }
+  /* where the rifle's muzzle is for a reinTrooper pose (world units) */
+  const reinMuzzle = (x, y, s, o) => { const a = o.aim || 0, l = o.lean || 0, px = 2 + Math.cos(a) * 24.6, py = -11.5 + Math.sin(a) * 24.6;
+    return [x + s * (o.dir || 1) * (o.hip[0] + px * Math.cos(l) - py * Math.sin(l)), y + s * (o.hip[1] + px * Math.sin(l) + py * Math.cos(l))]; };
+  /* keyframes [t, v0, v1, ...]: values eased (smoothstep) between neighbouring keys */
+  function reinKey(K, t) {
+    if (t <= K[0][0]) return K[0].slice(1);
+    for (let i = 1; i < K.length; i++) if (t < K[i][0]) { const a = K[i - 1], b = K[i], q = sm((t - a[0]) / (b[0] - a[0])); return a.slice(1).map((v, j) => v + (b[j + 1] - v) * q); }
+    return K[K.length - 1].slice(1);
+  }
+  /* a bug that walks in and is thrown by a blast at tb from (bx, GY): returns nothing, draws it flying, then on its back */
+  function reinBug(g, h, x0, v, dir, s, T, tb, cx) {
+    if (T < tb) { bug(g, x0 + v * T, GY, s, T * Math.abs(v) * 0.22, dir, '#140d09', 'rgba(255,150,60,.95)'); return; }
+    const xb = x0 + v * tb, d = xb - cx, sd = d < 0 ? -1 : 1, ad = Math.min(Math.abs(d), 150), vx = sd * (190 - ad * 0.7), vy = -(330 - ad * 1.1), G = 900, tf = 2 * -vy / G, a = T - tb;
+    let x, y, rot;
+    if (a < tf) { x = xb + vx * a; y = GY + vy * a + G / 2 * a * a; rot = sd * Math.PI * a / tf; }
+    else { x = xb + vx * tf + vx * 0.12 * (1 - Math.exp(-(a - tf) * 7)); y = GY; rot = sd * Math.PI; }
+    const pv = 9 * s;
+    if (a >= tf) { g.save(); g.translate(x, GY + 1); g.scale(1, 0.25); spr(g, sprSoft('40,60,10'), 0, 0, 22 * s, 0.5 * cl((a - tf) / 0.3)); g.restore(); }
+    g.save(); g.translate(x, y - pv); g.rotate(rot); bug(g, 0, pv, s, 1.3, dir, '#0d0907', false); g.restore();
+    if (a < 0.9) { g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,140,50'), x, y - pv, 20 * s, 0.6 * (1 - a / 0.9)); g.restore(); }
+  }
+  /* the reinforcement readout, top left: reinforcements left as pips (one spent at the landing) and a status line */
+  function reinHud(g, T, t0, ti, rgb) {
+    if (T < t0) return;
+    const a = cl((T - t0) / 0.3), x = 16, y = 24, land = T >= ti;
+    g.save(); g.globalAlpha *= a; g.textBaseline = 'alphabetic';
+    g.font = "700 12px 'Barlow Condensed', 'Arial Narrow', sans-serif"; g.fillStyle = `rgba(${rgb},1)`; g.fillText('REINFORCEMENTS', x, y);
+    for (let i = 0; i < 5; i++) { const used = i === 4 && land, bl = i === 4 && !land ? 0.55 + 0.45 * Math.sin(T * 12) : 1;
+      g.fillStyle = used ? `rgba(${rgb},.18)` : `rgba(${rgb},${0.95 * bl})`; g.fillRect(x + 84 + i * 8, y - 8, 5, 7); }
+    g.font = "600 8.5px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+    if (!land) { const q = cl((T - t0) / (ti - t0)); g.fillStyle = 'rgba(150,210,255,.9)'; g.fillText('POD INBOUND', x, y + 13); g.fillStyle = 'rgba(150,210,255,.2)'; g.fillRect(x + 52, y + 8, 70, 3); g.fillStyle = 'rgba(150,210,255,.95)'; g.fillRect(x + 52, y + 8, 70 * q, 3); }
+    else { g.fillStyle = `rgba(150,210,255,${0.6 + 0.4 * Math.sin(T * 7) ** 2})`; g.fillText('TROOPER DEPLOYED', x, y + 13); }
+    g.restore();
+  }
+  /* Reinforcement: a blue beam marks the drop, two bugs sniff at it, the pod slams in and throws them, its cap blows off, a fresh trooper rises
+     in the tube, steps onto the rim, drops to the ground, stands, raises his rifle and drops a bug coming in from the right */
   SC.reinforce = (g, h, t, u) => {
-    const w = h.w, P = h.sc.P, px = w * 0.5, land = 0.4;
-    if (u < land + 0.05) beam(g, px, 0, GY, 5, '90,190,255', 0.6 + 0.2 * Math.sin(t * 10));
-    const fall = (u - 0.25) / (land - 0.25);
-    if (fall > 0 && fall < 1) { const k = fall * fall, y = GY - 19 - (1 - k) * 380; fireTrail(g, px, y, Math.PI, 100, 7, 1); pod(g, px, y, 0, 1.3, '90,190,255'); }
-    const age = (u - land) * P;
-    if (age > 0) { blast(g, px, GY, age, 12, 5, true); const up = sm((age - 0.6) / 0.6); pod(g, px - 22, GY - 18, 0.25, 1.2, '90,190,255'); if (up > 0) soldier(g, px + 4, GY, 1.2 * (0.6 + 0.4 * up), -0.15 * up, 'rgba(255,210,150,.7)'); }
+    const w = h.w, P = h.sc.P, T = (u < 0 ? u + 1 : u) * P, rgb = h.sc.rgb, B = '90,190,255', px = Math.round(w * 0.36), ps = 1.55, yc = GY - 22 * ps, rimY = yc - 16 * ps;
+    const t0 = 0.3, ti = 1.6, tc = ti + 0.6, tr = tc + 0.12, age = T - ti, S = 2.45, R0 = (rimY - GY) / S, E = 15.5 * ps / S, Lx = E + 14;
+    let shx = 0, shy = 0; if (age > 0 && age < 0.45) { const m = 3.6 * (1 - age / 0.45) ** 2; shx = Math.sin(age * 93) * m; shy = Math.cos(age * 71) * m * 0.7; }
+    g.save(); g.translate(shx, shy);
+    const colA = cl((T - t0) / 0.25) * cl((ti + 0.12 - T) / 0.2);
+    if (colA > 0) podColumn(g, px, GY - 2, sm((T - t0) / 0.35), colA * (0.9 + 0.1 * Math.sin(T * 23)), B, T);
+    if (T < ti) { g.save(); g.globalCompositeOperation = 'lighter'; g.translate(px, GY); g.scale(1, 0.2); spr(g, sprGlow(B), 0, 0, 70, 0.6 * colA); g.restore();
+      for (let i = 0; i < 2; i++) { const q = ((T * 1.2 + i * 0.5) % 1 + 1) % 1; g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${B},${0.6 * (1 - q) * colA})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(px, GY, 12 + q * 60, (12 + q * 60) * 0.18, 0, 0, TAU); g.stroke(); g.restore(); } }
+    reinBug(g, h, px + 122, -34, -1, 1.25, T, ti, px);
+    reinBug(g, h, px - 128, 36, 1, 1.15, T, ti, px);
+    podFall(g, h, px, yc, -0.2, ps, rgb, 560, 0.62, ti, T);
+    // the bug about to be shot: walks in from the right, dies at td
+    const td = tr + 3.0, bx0 = w + 24, bv = -54, bs = 1.45, bT = T - (td - 1.5), bxd = bx0 + bv * 1.5;
+    if (age >= 0) {
+      g.save(); g.translate(px, GY + 1); g.scale(1, 0.18); spr(g, sprSoft('6,5,4'), 0, 0, 74 * ps, 0.7 * cl(age / 0.1)); g.restore();
+      const capOff = T >= tc, heat = cl(1 - age / 1.4) ** 2 * 0.8;
+      g.save(); g.beginPath(); g.rect(-60, -400, w + 120, GY + 404); g.clip();
+      pod(g, px, yc, 0, ps, rgb, capOff ? { T, heat, clip: [-16, 40], hollow: true } : { T, heat });
+      g.restore();
+      podMound(g, h, px, GY, ps);
+      if (capOff) { // the cap: blown off on its bolts, it tumbles up and out of the frame
+        const ca = T - tc, c0 = yc - 30 * ps;
+        if (ca < 0.9) { const cx = px - 150 * ca, cy = c0 - 520 * ca + 200 * ca * ca, r = -5.5 * ca;
+          pod(g, cx - 30 * ps * Math.sin(r), cy + 30 * ps * Math.cos(r), r, ps, rgb, { T, clip: [-50, -16] });
+          g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,170,80'), cx, cy + 14 * ps, 14 * ps, 0.8 * cl(1 - ca / 0.5)); g.restore(); }
+        g.save(); g.globalCompositeOperation = 'lighter'; // blue light from the open tube, and the blow-off flash
+        g.translate(px, rimY); g.scale(1, 0.3); spr(g, sprGlow(B), 0, 0, 34 * ps, 0.75 * cl(1 - ca / 3.5) + 0.25); g.restore();
+        if (ca < 0.5) { g.save(); g.globalCompositeOperation = 'lighter'; const k = 1 - ca / 0.5; spr(g, sprGlow('255,235,200'), px, rimY - 6, 70 * k + 20, k); g.restore(); beam(g, px, rimY - 170, rimY, 6, B, k * 0.9); }
+        for (let i = 0; i < 4; i++) smokePuff(g, px + (podR(i, 4) - 0.5) * 50 + (i % 2 ? 1 : -1) * ca * 30, rimY - 8 - ca * 34, 8 + ca * 18, 0.26 * cl(1 - ca / 1.1) * cl(ca / 0.05), '190,196,204');
+      }
+      podSteam(g, h, px, GY - 8, age - 0.4, ps);
+      // the trooper: [t, hip x, hip y, back foot x, y, front foot x, y, aim, lean] in trooper units from the pod's foot
+      if (T >= tr) {
+        const tj = tr + 1.15, tl = tj + 0.36, K = [
+          [tr, 0, R0 + 30, -1.5, R0 + 45, 2, R0 + 45, 0.62, 0],
+          [tr + 0.45, 0, R0 + 1.5, -1.5, R0 + 16, 2, R0 + 16, 0.62, 0],
+          [tr + 0.75, 1.6, R0 - 3, -1.5, R0 + 12, E - 0.6, R0, 0.55, 0.12],
+          [tr + 1.05, E - 1.2, R0 - 13.6, E - 6.5, R0 - 4.5, E - 0.6, R0, 0.5, 0.22],
+          [tj, E - 1.2, R0 - 13.6, E - 6.5, R0 - 4.5, E - 0.6, R0, 0.5, 0.22],
+          [tl, Lx, -9, Lx - 4.2, 0, Lx + 3.6, 0, 0.5, 0.42],
+          [tl + 0.25, Lx, -9, Lx - 4.2, 0, Lx + 3.6, 0, 0.5, 0.42],
+          [tl + 0.75, Lx - 0.4, -15.2, Lx - 4.2, 0, Lx + 3.6, 0, 0.45, 0.03],
+          [tl + 1.05, Lx - 0.4, -15.2, Lx - 4.2, 0, Lx + 3.6, 0, 0, 0.06]];
+        let v = reinKey(K, T);
+        if (T > tj && T < tl) { // the drop to the ground: a short arc, legs tucked
+          const q = (T - tj) / (tl - tj), a0 = K[4], a1 = K[5], ln = (p, i) => p[i] + (a1[i] - p[i]) * q, tuck = Math.sin(q * Math.PI);
+          const hx = ln(a0, 1), hy = ln(a0, 2) - tuck * 6, o1x = (a0[3] - a0[1]) + ((a1[3] - a1[1]) - (a0[3] - a0[1])) * q, o1y = (a0[4] - a0[2]) + ((a1[4] - a1[2]) - (a0[4] - a0[2])) * q, o2x = (a0[5] - a0[1]) + ((a1[5] - a1[1]) - (a0[5] - a0[1])) * q, o2y = (a0[6] - a0[2]) + ((a1[6] - a1[2]) - (a0[6] - a0[2])) * q;
+          v = [hx, hy, hx + o1x, hy + o1y * (1 - 0.3 * tuck), hx + o2x + tuck * 2, hy + o2y * (1 - 0.35 * tuck), 0.5, ln(a0, 8)];
+        }
+        const o = { hip: [v[0], v[1]], feet: [[v[2], v[3]], [v[4], v[5]]], aim: v[6], lean: v[7], rim: T < tl ? 'rgba(160,215,255,.7)' : `rgba(${(160 + 95 * sm((T - tl) / 0.8)) | 0},${(215 - 31 * sm((T - tl) / 0.8)) | 0},${(255 - 125 * sm((T - tl) / 0.8)) | 0},.62)` };
+        const fire = T > td - 0.42 && T < td, aimP = [px + S * (Lx - 0.4 + 2), GY + S * (-15.2 - 11.5)], tgt = [bxd + 8, GY - 12];
+        const aimF = Math.atan2(tgt[1] - aimP[1], tgt[0] - aimP[0]); if (T > tl + 0.75) o.aim = aimF * sm((T - tl - 0.75) / 0.3);
+        if (T > tl - 0.05 && T < tl + 1.2) { const k = T - tl + 0.05; for (let i = 0; i < 4; i++) smokePuff(g, px + S * Lx + (i - 1.5) * (10 + k * 26), GY - 3 - k * 6, 5 + k * 12, 0.5 * cl(1 - k / 1.2), podDust(h)); }
+        g.save(); g.beginPath(); g.rect(-60, -60, w + 120, BH + 120); g.moveTo(px - E * S - 1, rimY); g.ellipse(px, rimY, E * S + 1, 3.4 * ps, 0, Math.PI, 0, true); g.lineTo(px + E * S + 1, GY + 40); g.lineTo(px - E * S - 1, GY + 40); g.closePath(); g.clip('evenodd');
+        reinTrooper(g, px, GY, S, o);
+        g.restore();
+        g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${B},.55)`; g.lineWidth = 1; g.beginPath(); g.ellipse(px, rimY, 15.3 * ps, 3.4 * ps, 0, 0.15, Math.PI - 0.15); g.stroke(); g.restore();
+        if (fire) { const [mx, my] = reinMuzzle(px, GY, S, o), k = ((td - T) / 0.42 * 5) % 1;
+          g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('255,200,120'), mx, my, 16 + 10 * k, 0.6 + 0.4 * k); spr(g, sprGlow('255,250,230'), mx + 3, my, 5, 1); g.restore();
+          const q = 1 - k, ex = mx + (tgt[0] - mx) * q, ey = my + (tgt[1] - my) * q; streak(g, mx + (tgt[0] - mx) * Math.max(0, q - 0.25), my + (tgt[1] - my) * Math.max(0, q - 0.25), ex, ey, '255,210,140', 1.4); }
+      }
+    }
+    if (bT > 0) { // the bug coming in, and its death
+      const dA = T - td;
+      if (dA < 0) bug(g, bx0 + bv * bT, GY, bs, bT * 12, -1, '#140d09', 'rgba(255,150,60,.95)');
+      else { const k = cl(dA / 0.3), x = bxd + 6 * k, y = GY - Math.sin(k * Math.PI) * 10, pv = 9 * bs;
+        g.save(); g.translate(x, y - pv); g.rotate(-k * Math.PI); bug(g, 0, pv, bs, 1.3, -1, '#0d0907', false); g.restore();
+        if (dA < 0.35) { g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow('190,255,110'), bxd + 4, GY - 12, 30 * (1 - dA / 0.35) + 6, 1 - dA / 0.35); g.restore(); }
+        if (dA < 1.2) for (let i = 0; i < 6; i++) { const an = -Math.PI / 2 + (podR(i, 7) - 0.5) * 2.2, sp = 50 + podR(i, 8) * 60; g.fillStyle = `rgba(140,200,60,${0.8 * (1 - dA / 1.2)})`; g.beginPath(); g.arc(bxd + 4 + Math.cos(an) * sp * dA, GY - 12 + Math.sin(an) * sp * dA + 180 * dA * dA, 1.3, 0, TAU); g.fill(); }
+      }
+    }
+    if (age >= 0) podImpact(g, h, px, GY, age, ps, B, 23, 0.4);
+    g.restore();
+    reinHud(g, T, t0, ti, rgb);
+    podFade(g, h, Math.max(cl((0.3 - T) / 0.3), cl((T - (P - 0.5)) / 0.45)));
   };
-  SC.reinforce.meta = () => ({ pal: 'amber', P: 5, hero: 0.72 });
+  SC.reinforce.meta = () => ({ pal: 'dusk', P: 6.6, hero: 0.79 });
   SC.holo = (g, h, t, u) => {
     const w = h.w, cx = w * 0.5, cy = 100, art = holoArt(h);
     g.save(); g.globalCompositeOperation = 'lighter';
