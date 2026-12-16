@@ -68,8 +68,8 @@ function ucDraw(im, cell, sx, sy, C, sw, sh, ang, wx, wy, sil, step) {
   // rotation step: the farthest opaque pixel moves at most UC.STEP px between steps
   const ex = Math.max(Math.abs(u0 - 0.5), Math.abs(u1 - 0.5)) * wp, ey = Math.max(Math.abs(v0 - 0.5), Math.abs(v1 - 0.5)) * hp;
   const n = Math.min(2048, Math.max(32, Math.ceil(TAU * Math.hypot(ex, ey) / (step || UC.STEP) / 32) * 32));
+  ang += UC.rot; // the frame's own turn (Tithe bodies are drawn inside a frame rotated by the unit's heading)
   let q = Math.round(ang / TAU * n) % n; if (q < 0) q += n;
-  ang += UC.rot;
   const W2 = Math.round(wp) * 2, H2 = Math.round(hp) * 2, key = ((cell * 4096 + q + (sil ? 2048 : 0)) * 4096 + W2) * 4096 + H2;
   const map = im.__uc || (im.__uc = new Map());
   let e = map.get(key);
