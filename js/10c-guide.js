@@ -86,16 +86,16 @@ const GUIDE = (() => {
     observer.observe(document.body, { childList: true });
   }
   function start() {
-    open();
+    if (typeof diffFirst === 'function') diffFirst(open); else open(); // the difficulty question comes first
     try { localStorage.setItem(key, '1'); } catch { /* this session only */ }
   }
   function step(id) {
     if (!firstRun) return;
-    if (id === 'loadout') checkedKit = true;
+    // MISSION PREP: CONFIRM MISSION; SQUAD LOADOUT: a stratagem first, then DROP INTO PLANET
     const deploy = $('playBtn');
-    let target = document.querySelector('#shipTerm [data-ttab="squad"]') || document.querySelector('#shipTerm [data-term="loadout"]');
-    if (checkedKit && deploy && !deploy.disabled) target = deploy;
-    else if (id === 'loadout') target = document.querySelector('#loadout .lo-card:not(.locked)') || document.querySelector('#tBody [data-nav]:not(.locked)');
+    let target = deploy || document.querySelector('#shipTerm [data-term="loadout"]');
+    if (id === 'loadout' && !checkedKit) target = document.querySelector('#tBody .slo-card:not(.locked)') || target;
+    if (id === 'loadout') checkedKit = true;
     document.querySelector('.guide-step')?.classList.remove('guide-step');
     target?.classList.add('guide-step');
   }

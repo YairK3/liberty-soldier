@@ -25,7 +25,7 @@ async function ticks(n, assist=false) {
 try{
   const profile=await personal();
   await shot(h,'briefing');
-  await btn(h,'opsBtn');await shot(h,'operations');await btn(h,'ops-defense');
+  await h.evaluate(()=>openOperations());await shot(h,'operations');await btn(h,'ops-defense');
   assert.equal((await ticks(650)).n,0);
   assert(await h.evaluate(()=>{
     const old=G.lives; G.lives=0; updateReinforce(600);
@@ -40,7 +40,7 @@ try{
   const won=await ticks(4800,true);assert(won.win && won.score>0 && won.clock>72);
   const high=await h.evaluate(()=>{endMission();return Arcade.best(false);});assert.equal(high,won.score);
   await btn(h,'padExit');assert.equal(await personal(),profile);
-  await btn(h,'opsBtn');await btn(h,'ops-defense');
+  await h.evaluate(()=>openOperations());await btn(h,'ops-defense');
   await h.keyboard.press('Escape');await btn(h,'quitBtn');await btn(h,'quitBtn');
   assert.equal(await personal(),profile);
   console.log('Solo · real wave timer, restart, forced loss, protected full countdown + assisted boarding, score, exit and save isolation OK',won);
@@ -54,10 +54,10 @@ try{
       setTimeout(deliver,80+(m.seq%3)*20);setTimeout(deliver,190);
     };
   });
-  await btn(h,'opsBtn');await btn(h,'ops-duo');await btn(h,'wingHost');
+  await h.evaluate(()=>openOperations());await btn(h,'ops-duo');await btn(h,'wingHost');
   const room=await h.locator('.wing-room output').innerText();
   const join=async()=>{
-    await btn(g,'opsBtn');await btn(g,'ops-duo');await btn(g,'wingJoin');
+    await g.evaluate(()=>openOperations());await btn(g,'ops-duo');await btn(g,'wingJoin');
     await g.fill('#wingCode',room);await btn(g,'wingConnect');
     await wait(h,()=>Wing.online());
   };

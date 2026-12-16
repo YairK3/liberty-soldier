@@ -127,27 +127,53 @@
 .slo-buy .t-btn { flex: 1; }
 .slo-buy .t-btn[data-poor] { opacity: .6; }
 
-/* CONFIRM LOADOUT: glowing amber frame with hatching; hover fills it amber with dark text */
-.slo-confirm.t-btn { display: flex; flex: none; flex-direction: column; height: 58px; gap: 5px; border-width: 2px; margin-top: 2px;
-  background: repeating-linear-gradient(-45deg, rgba(245,184,46,.09) 0 3px, transparent 3px 9px), rgba(9,11,15,.7); animation: slo-glow 2.6s ease-in-out infinite; }
-@keyframes slo-glow { 0%, 100% { box-shadow: 0 0 14px rgba(245,184,46,.16), inset 0 0 12px rgba(245,184,46,.14); } 50% { box-shadow: 0 0 26px rgba(245,184,46,.34), inset 0 0 18px rgba(245,184,46,.24); } }
-.slo-confirm.t-btn:hover:not(:disabled), .slo-confirm.go { animation: none; }
-.slo-confirm.t-btn:active:not(:disabled) { transform: translateY(1px); }
-#shipTerm .slo-confirm.t-btn:focus-visible { outline: none; animation: none; box-shadow: inset 0 0 0 1px #fff3cf, 0 0 26px rgba(245,184,46,.42); }
-.slo-confirm.t-btn:disabled { opacity: 1; animation: none; box-shadow: none; border-color: rgba(148,163,184,.3); color: var(--text-dim);
-  background: repeating-linear-gradient(-45deg, rgba(148,163,184,.07) 0 3px, transparent 3px 9px), rgba(9,11,15,.7); }
-.slo-confirm.t-btn:disabled::after { --bc: rgba(148,163,184,.4); }
-.slo-confirm.t-btn:disabled small { color: var(--text-dim); }
-.slo-confirm.t-btn b { position: relative; font-size: 21px; letter-spacing: .2em; margin-right: -.2em; }
-.slo-confirm.t-btn small { position: relative; font: 600 10px/1 var(--font-mono); letter-spacing: .12em; color: var(--text-muted); transition: color var(--t-ease); }
-.slo-confirm.t-btn:hover:not(:disabled) small { color: #1a1305; }
-.slo-confirm.t-btn:hover:not(:disabled) b { color: #0b0e13; }
-.slo-confirm.t-btn .fill { background: #fff3cf; mix-blend-mode: screen; opacity: 1; }
-.slo-confirm.go .fill { width: 100%; transition: width 360ms ease-in; }
-.slo-confirm.go b, .slo-confirm.go small { color: #0b0e13 !important; }
-.slo-confirm.go { background: var(--accent-amber); }
+/* The step buttons (CONFIRM MISSION, DROP INTO PLANET): a cut-corner plate with a glyph block, the action with a step
+   kicker and a live sub line, and chevrons that run toward the next step. Step 1 is an amber outline on obsidian;
+   step 2 is the launch: a solid amber plate with a hazard-striped glyph block. .go sweeps the light fill across. */
+.slo-go.t-btn { --cut: 14px; position: relative; display: grid; grid-template-columns: 58px minmax(0, 1fr) 46px; align-items: stretch; flex: none; width: 100%; height: 76px; margin: 0; padding: 0; gap: 0;
+  border: 0; overflow: hidden; text-align: left; letter-spacing: 0; color: #fff; isolation: isolate;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  background: linear-gradient(90deg, rgba(245,184,46,.16), rgba(245,184,46,.05) 55%, rgba(245,184,46,.12)), #0b0e13;
+  box-shadow: inset 0 0 0 1px var(--accent-amber), inset 0 0 22px rgba(245,184,46,.16); transition: background var(--t-ease), box-shadow var(--t-ease), transform 80ms ease-out; }
+.slo-go.t-btn::after { display: none; } /* the frame's corner brackets: the cut corners take their place */
+.slo-go.t-btn::before { content: ''; position: absolute; z-index: -1; inset: 0; background: repeating-linear-gradient(-45deg, rgba(245,184,46,.09) 0 2px, transparent 2px 10px);
+  -webkit-mask: linear-gradient(90deg, transparent 20%, #000 75%); mask: linear-gradient(90deg, transparent 20%, #000 75%); }
+.slo-go .fill { z-index: -1; background: #fff3cf; mix-blend-mode: normal; opacity: .95; }
+.slo-go-g { display: grid; place-items: center; background: var(--accent-amber); color: #0b0e13; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+.slo-go-g svg { width: 30px; height: 30px; fill: currentColor; transition: transform 200ms ease-out; }
+.slo-go-t { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 0 4px 0 12px; }
+.slo-go-t b { font: 700 21px/1 var(--font-head); letter-spacing: .1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 #000; transition: color var(--t-ease); }
+.slo-go-t small { font: 600 10px/1.1 var(--font-mono); letter-spacing: .14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color var(--t-ease); }
+.slo-go-k { color: var(--accent-amber); }
+.slo-go-s { color: var(--text-muted); }
+.slo-go-a { position: relative; display: flex; align-items: center; justify-content: center; gap: 1px; padding-right: 8px; }
+.slo-go-a i { width: 11px; height: 11px; margin-left: -3px; border-top: 3px solid var(--accent-amber); border-right: 3px solid var(--accent-amber); transform: rotate(45deg); opacity: .25; animation: sloRun 1.4s ease-in-out infinite; }
+.slo-go-a i:nth-child(2) { animation-delay: .18s; } .slo-go-a i:nth-child(3) { animation-delay: .36s; }
+@keyframes sloRun { 0%, 70%, 100% { opacity: .22; } 25% { opacity: 1; } }
+.slo-go.t-btn:hover:not(:disabled), #shipTerm .slo-go.t-btn:focus-visible { outline: none; background: linear-gradient(90deg, rgba(245,184,46,.3), rgba(245,184,46,.12) 55%, rgba(245,184,46,.26)), #0b0e13; box-shadow: inset 0 0 0 2px #ffd77a, inset 0 0 30px rgba(245,184,46,.3); }
+.slo-go.t-btn:hover:not(:disabled) .slo-go-a i, #shipTerm .slo-go.t-btn:focus-visible .slo-go-a i { animation-duration: .7s; }
+.slo-go.t-btn:hover:not(:disabled) .slo-go-g svg { transform: scale(1.08); }
+.slo-go.t-btn:active:not(:disabled) { transform: translateY(1px); }
+/* step 2: the launch plate */
+.slo-go.is-drop { background: linear-gradient(180deg, #ffd062, var(--accent-amber) 55%, #d99712); color: #0b0e13; box-shadow: inset 0 0 0 1px #ffe39c, inset 0 -3px 0 rgba(0,0,0,.25); }
+.slo-go.is-drop::before { background: repeating-linear-gradient(-45deg, rgba(11,14,19,.08) 0 2px, transparent 2px 10px); }
+.slo-go.is-drop .slo-go-g { background: repeating-linear-gradient(-45deg, #0b0e13 0 7px, #1d222b 7px 14px); color: var(--accent-amber); }
+.slo-go.is-drop .slo-go-t b { color: #0b0e13; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+.slo-go.is-drop .slo-go-k { color: #4a3406; }
+.slo-go.is-drop .slo-go-s { color: #3b2b07; }
+.slo-go.is-drop .slo-go-a i { border-color: #0b0e13; }
+.slo-go.is-drop.t-btn:hover:not(:disabled), #shipTerm .slo-go.is-drop.t-btn:focus-visible { background: linear-gradient(180deg, #ffe08f, #ffc53d 55%, #eba51c); box-shadow: inset 0 0 0 2px #fff3cf, inset 0 -3px 0 rgba(0,0,0,.25); }
+.slo-go.t-btn:disabled { color: var(--text-dim); cursor: default; opacity: 1; background: repeating-linear-gradient(-45deg, rgba(148,163,184,.08) 0 3px, transparent 3px 9px), #0b0e13; box-shadow: inset 0 0 0 1px rgba(148,163,184,.3); }
+.slo-go.t-btn:disabled::before { display: none; }
+.slo-go.t-btn:disabled .slo-go-g { background: rgba(148,163,184,.25); color: #0b0e13; }
+.slo-go.t-btn:disabled .slo-go-t b, .slo-go.t-btn:disabled small { color: var(--text-dim); text-shadow: none; }
+.slo-go.t-btn:disabled .slo-go-a i { border-color: var(--text-dim); animation: none; }
+.slo-go.go .fill { width: 100%; transition: width 300ms ease-in; }
+.slo-go.go .slo-go-t b, .slo-go.go small, .slo-go.go .slo-go-k { color: #0b0e13 !important; text-shadow: none; }
+.slo-go.go .slo-go-a i { border-color: #0b0e13; animation: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .slo-go-a i { animation: none; opacity: .7; } }
 
-/* ---------- MISSION PREP: planet | briefing | drop kit ---------- */
+/* ---------- MISSION PREP: planet | briefing | deployment and CONFIRM MISSION ---------- */
 .slo-prep { display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(280px, 330px); gap: 24px; height: 100%; min-height: 0; }
 .slo-prep.brief { padding: 0; } /* .brief (style.css) brings the briefing pieces' looks; not its panel padding */
 .slo-pl.war-l { position: static; min-height: 0; overflow-x: hidden; overflow-y: auto; gap: 6px; padding: 0 2px 6px; scrollbar-width: thin; scrollbar-color: rgba(245,184,46,.45) transparent; text-align: center; }
@@ -159,26 +185,6 @@
 .slo-kit { display: flex; flex-direction: column; gap: 8px; }
 .slo-kit .t-div { margin-bottom: 2px; }
 .slo-kit .t-div em .full { color: var(--accent-owned-hi); }
-/* stratagem slots: icon | name | arrow code rows; short windows switch to five icons side by side */
-.slo-kit-s { display: flex; flex-direction: column; gap: 4px; }
-.slo-ks { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 40px; padding: 0 10px 0 3px; background: var(--bg-card); border: 1px solid var(--border-hairline); color: var(--text-primary); text-align: left; cursor: pointer; transition: border-color var(--t-ease), background var(--t-ease), box-shadow var(--t-ease); }
-.slo-ks:hover, .slo-ks:focus-visible { border-color: var(--accent-amber); background: var(--bg-card-hover); outline: none; box-shadow: inset 0 0 12px var(--accent-amber-glow); }
-.slo-ks-i { display: grid; place-items: center; width: 34px; height: 34px; }
-.slo-ks-i > *, .slo-ks-i .ib { width: 32px; height: 32px; }
-.slo-ks-n { font: 700 13px/1.1 var(--font-head); letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.slo-ks.empty { border-style: dashed; background: rgba(9,11,15,.35); }
-.slo-ks.empty .slo-ks-n { color: var(--text-dim); }
-.slo-ks-c { display: flex; }
-.slo-ks-c .t-code { gap: 2px; }
-.slo-ks-c .t-code svg { width: 9px; height: 9px; fill: var(--text-muted); transition: fill var(--t-ease); }
-.slo-ks:hover .slo-ks-c .t-code svg, .slo-ks:focus-visible .slo-ks-c .t-code svg { fill: #fff; }
-.slo-ks-e { display: grid !important; place-items: center; width: 28px !important; height: 28px !important; font: normal 700 13px/1 var(--font-mono); color: var(--text-dim); border: 1px dashed rgba(148,163,184,.3); }
-@media (max-height: 860px) {
-  .slo-kit-s { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-  .slo-ks { grid-template-columns: minmax(0, 1fr); justify-items: center; height: 48px; padding: 0; }
-  .slo-ks-n, .slo-ks-c { display: none; }
-}
-.slo-kit-r { display: flex; flex-direction: column; }
 /* kit rows: label | value | chevron; a row opens the screen where that item is changed */
 .slo-kv { position: relative; display: block; width: 100%; padding: 0 16px 0 0; border: 0; border-bottom: 1px solid rgba(148,163,184,.08); background: none; color: inherit; text-align: left; cursor: pointer; transition: background var(--t-ease); }
 .slo-kv::after { content: ''; position: absolute; right: 4px; top: 50%; width: 5px; height: 5px; border-top: 1.5px solid currentColor; border-right: 1.5px solid currentColor; transform: translateY(-50%) rotate(45deg); color: var(--text-dim); transition: color var(--t-ease), right var(--t-ease); }
@@ -197,6 +203,19 @@
 .slo-dep .t-kv b .up { color: var(--accent-owned-hi); }
 .slo-kit .bf-diff { display: inline-block; padding: 2px 8px 1px; font: 700 13px/1.2 var(--font-head); letter-spacing: .14em; text-transform: uppercase; }
 .slo-dk .slo-confirm { margin-top: auto; }
+.slo-dkv .t-kv { border-bottom: 0; }
+/* DROP SEQUENCE: the steps to the surface, the current one lit */
+.slo-steps ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.slo-steps li { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 0; color: var(--text-dim); }
+.slo-steps li + li::before { content: ''; position: absolute; left: 13px; top: -9px; height: 16px; border-left: 1px dashed rgba(148,163,184,.3); }
+.slo-steps li > i { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid rgba(148,163,184,.35); font: normal 700 12px/1 var(--font-mono); }
+.slo-steps li span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.slo-steps li b { font: 700 14px/1 var(--font-head); letter-spacing: .12em; }
+.slo-steps li small { font: 500 12px/1.2 var(--font-head); letter-spacing: .04em; color: var(--text-dim); }
+.slo-steps li.on { color: #fff; }
+.slo-steps li.on > i { border-color: var(--accent-amber); background: var(--accent-amber); color: #0b0e13; box-shadow: 0 0 12px rgba(245,184,46,.35); }
+.slo-steps li.on small { color: var(--text-muted); }
+@media (max-height: 760px) { .slo-steps li small { display: none; } .slo-steps li { padding: 5px 0; } }
 
 /* briefing pieces shown inside MISSION PREP, re-dressed in the terminal style (style.css styles them under .brief) */
 /* planet column: name, biome, the ◀ MISSION n ▶ picker as a keycap bar, Daily Op as a slate button, liberation bars */
@@ -268,7 +287,7 @@
   .slo-slot { height: 104px; } .slo-sic > *, .slo-sic .ib { width: 42px; height: 42px; }
   .slo-r .t-stage.slo-prev { height: 150px; }
   .slo-info .t-tb h2 { font-size: 19px; } .slo-info .t-tb p { font-size: 13px; }
-  .slo-confirm.t-btn { height: 48px; }
+  .slo-go.t-btn { height: 66px; }
 }
 @media (max-height: 680px) { /* 1100×620 and the projects-page iframe: everything in the info column still fits */
   .slo-slots { margin-bottom: 10px; } .slo-slot { height: 92px; } .slo-sic > *, .slo-sic .ib { width: 38px; height: 38px; }
@@ -278,7 +297,7 @@
   .slo-box { padding: 6px 10px 7px; } .slo-box .t-div { margin-bottom: 2px; } .slo-box .t-kvs.cols .t-kv { padding: 3px 4px; gap: 3px; }
   .slo-box .t-traits { gap: 3px 12px; } .slo-box .t-traits li { font-size: 12px; }
   .slo-avail, .slo-info .t-owned, .slo-buy .t-btn, .slo-buy .t-cost { height: 34px; }
-  .slo-confirm.t-btn { height: 44px; gap: 3px; } .slo-confirm.t-btn b { font-size: 18px; }
+  .slo-go.t-btn { height: 56px; grid-template-columns: 50px minmax(0, 1fr) 40px; } .slo-go-t b { font-size: 18px; } .slo-go-k { display: none; } .slo-go-g svg { width: 26px; height: 26px; }
 }
 @media (max-height: 580px) { .slo-slot { height: 82px; } .slo-sic > *, .slo-sic .ib { width: 32px; height: 32px; } .slo-r .t-stage.slo-prev { height: 96px; } }
 @media (max-width: 1200px) {
@@ -292,8 +311,8 @@
 @container (max-width: 600px) { .slo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .slo-slots { gap: 8px; } .slo-sn { font-size: 11px; letter-spacing: .04em; } }
 @container (max-width: 380px) { .slo-grid { grid-template-columns: minmax(0, 1fr); } .slo-cat > b { min-width: 0; flex: 1; } .slo-dots { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .slo-slot.t-flash .slo-sic > *, .slo-confirm.go .fill, .slo-confirm.t-btn { animation: none !important; transition: none !important; }
-  .slo-slot:active, .slo-card:active, .slo-confirm.t-btn:active { transform: none !important; }
+  .slo-slot.t-flash .slo-sic > *, .slo-go.go .fill, .slo-go.t-btn { animation: none !important; transition: none !important; }
+  .slo-slot:active, .slo-card:active, .slo-go.t-btn:active { transform: none !important; }
   .slo-scroll { scroll-behavior: auto; }
 }
 

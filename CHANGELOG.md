@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-16 · Mission prep, then loadout, then drop
+- The briefing is now two steps. Mission Prep comes first: the planet, the objectives and the deployment numbers. Press CONFIRM MISSION (or F) to move on to Squad Loadout, where you pick stratagems and your booster and drop straight onto the planet. Squad Loadout stays locked until the mission is confirmed, and Esc takes you one step back.
+- New step buttons: CONFIRM MISSION and DROP INTO PLANET are cut-corner plates with the next step's name, the planet and difficulty or your loadout under it, and running chevrons. The drop button is a solid amber launch plate.
+- Difficulty left the briefing. A new game asks for it once on the first launch (Easy, Normal, Hard or Extreme with what each means), and after that it lives in Systems · Settings under Gameplay.
+- Mission modifiers, the drop kit box and the optional planet-orders box are gone from Mission Prep, and the footer no longer shows Terminals and Operations.
+
 ## 2026-12-16 · Campaign: two fronts, one mission per planet, a boss at the end
 - The war map is now two fronts side by side: the Swarm front and the Tithe front, six planets each, joined to your destroyer. Each planet is one mission: win it and it is liberated and the next planet on that front opens. A loss or a quit changes nothing, so just try again.
 - The Tithe front opens once your first Swarm world is free. Each front ends on a boss world: kill the Diapason (Swarm) or the Escheat (Tithe) to liberate the front. Beat both bosses to free the sector and start the next campaign.
