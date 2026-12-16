@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-16 · In-game graphics pass: terrain, units, atmosphere
+- The ground of every planet is rebuilt from photo-scanned soil, rock, ash, snow and ice, with scree round boulders, trampled earth round nests and cleared ground at landing pads. The land changes as you walk instead of repeating.
+- Craters have real depth, lava runs in fissures with glowing pockets, and ponds, mud and deep snow look like what they are. The Frost world is a cold, pale snowfield with dark ice instead of a blue cartoon.
+- Rocks are scanned boulders and outcrops with scree, snow banks and long soft shadows, different on every planet type. Planets have ground clutter: dead wood, bark, stone scatters, obsidian and ice chunks.
+- Bug nests were rebuilt: resin burrow mouths with deep glowing throats, thick tendrils across the ground, and sealed holes that visibly collapse.
+- The Swarm has been redesigned: every bug type has its own body, weapons and silhouette, rendered as a 3D creature. Bugs walk on thick jointed legs with planted feet, breathe, sway and rear back before they bite; corpses match the new bodies.
+- The soldier has been rebuilt: worn armour plates, a moving cape in your trim colour, and legs that walk and run under him, facing the way you move while the torso aims.
+- Tithe machines look heavier and more mechanical: pistons, ammunition belts, glowing exhausts and small hot sensor slits, and the big walkers lurch with every step.
+- Skies have weather you can feel: cloud shadows drift across the ground, dawn and dusk glow warm with long cool shadows, and nights are lit by cool moonlight. Fog, blizzards and dust storms roll past in layers with gusts, spindrift and embers, and ion-storm lightning lights up the battlefield.
+- A filmic finish: gentler bloom, a soft lens vignette, fine grain, and your flashlight only shows when it is dark.
+
 ## 2026-12-16 · Ship terminal menus
 - The briefing is now the ship terminal: one frame for every menu with the ship's screens on a rail (Loadout, Armory, Ship, War, System), tabs on Q/E with hazard stripes under the active one, the sample bank, medals, sector and rank in the header, and the keys for each screen in the footer (click them too). Z/C switch categories, T switches screens, Tab compares, Esc goes back, arrows or WASD move between items and Enter picks; a gamepad works the same way (bumpers, triggers, X, Y, d-pad, A, B). New fonts for headings and numbers.
 - Stratagem Loadout: five slots and a booster slot across the top, every stratagem grouped by family below with codes, costs and padlocks, a live preview of the one you point at with its call-in time, cooldown, uses, traits and code, and CONFIRM LOADOUT to drop. Mission Prep holds the planet, objectives, difficulty, modifiers, your drop kit and the deployment numbers.

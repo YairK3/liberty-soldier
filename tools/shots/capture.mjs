@@ -124,7 +124,7 @@ for (const [name, sc] of Object.entries(SCENES)) {
     for (let i = 0; i < steps; i++) { p.hp = 1e9; if (i > steps - 14) mouse.down = true; simulationStep(); G.cam.x = lerp(G.cam.x, p.x + 40, 0.1); G.cam.y = lerp(G.cam.y, p.y - 10, 0.1); if (G.state !== 'play') break; }
     mouse.down = false;
     if (!sc.fight) { for (let i = 0; i < 20; i++) { updateEffects(STEP); G.t += STEP; if (typeof updateEnv === 'function') updateEnv(STEP); } }
-    G.shake = 0; G.kick.x = G.kick.y = 0; G.stop = 0;
+    G.shake = 0; G.kick.x = G.kick.y = 0; G.stop = 0; p.hurtT = 0;
     let z = sc.zoom ? sc.zoom : VIEW_ZOOM;
     if (sc.lineup && sc.lineup.length) { const tot = sc.lineup.reduce((s, t) => s + (ALIENS[t] ? ALIENS[t].r : 14) * 3.4 + 26, 0); z = Math.min(z, VW / BASE_SCALE / (tot + 60)); }
     const frames = 14;

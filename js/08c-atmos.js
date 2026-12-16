@@ -55,7 +55,7 @@ function atmBuild() {
   const n1 = warp(fbm(T, 4, 5, 7711, 0.52), 150), n2 = fbm(T, 8, 5, 9133, 0.55), n3 = warp(fbm(T, 4, 4, 5501, 0.5), 170), n4 = warp(fbm(T, 16, 4, 3307, 0.6), 60);
   const s1 = warp(aniso(10, 56, 611), 44), s2 = warp(aniso(20, 128, 977), 22);
   ATM.tex = {
-    cloud: mk(i => atmSS(0.485, 0.68, n1[i])),                // cloud cover: soft-edged masses with open sky between
+    cloud: mk(i => atmSS(0.42, 0.78, n1[i])),                // cloud cover: soft-edged masses with open sky between
     gap: mk(i => 1 - atmSS(0.42, 0.6, n1[i])),               // the open sky between them (sun shafts)
     puff: mk(i => atmSS(0.3, 0.72, n3[i])),                  // smooth density, for fog banks
     wisp: mk(i => { const v = 1 - Math.abs(2 * n2[i] - 1); return atmSS(0.7, 0.98, v) * atmSS(0.3, 0.62, n3[i]); }), // filaments
@@ -105,7 +105,7 @@ function atmSky(pal) {
   else if (isStorm(k)) { const cc = B.storm; for (let c = 0; c < 3; c++) lit[c] = lerp(lit[c], cc[c] / 255 * (0.3 + 0.7 * l) * 0.74, 0.62 * dens); cloudK = 1 - 0.75 * dens; } // brownout
   if (hzK === 'i') { lit[0] *= 0.62; lit[1] *= 0.68; lit[2] *= 0.86; cloudK *= 0.4; } // ion storm: a dark, charged sky
   if (hzK === 'h') { lit[0] = Math.min(1, lit[0] * 1.03); lit[2] *= 0.9; shd[2] *= 0.92; }
-  for (let c = 0; c < 3; c++) { lit[c] = clamp(lit[c], 0, 1); shd[c] = Math.min(shd[c], lit[c] * 0.97); shd[c] = lerp(lit[c], shd[c], cloudK); }
+  for (let c = 0; c < 3; c++) { lit[c] = clamp(lit[c], 0, 1); shd[c] = Math.min(shd[c], lit[c] * 0.97); shd[c] = lerp(lit[c], shd[c], cloudK * 0.62); } // 0.62: cloud shadows stay a soft dimming, never dark pools
   ATM.cloudK = cloudK; ATM.lum = lit[0] * 0.3 + lit[1] * 0.55 + lit[2] * 0.15;
   ATM.torch = atmSS(0.3, 0.62, 1 - ATM.lum); // how much hand-held light matters: 0 in daylight, 1 at night
   ATM.litS = 'rgb(' + ((lit[0] * 255) | 0) + ',' + ((lit[1] * 255) | 0) + ',' + ((lit[2] * 255) | 0) + ')';
