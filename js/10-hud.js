@@ -1455,7 +1455,61 @@ const ARM_ART = {
     '<path d="M7 13h18l3.5 5.5-2.5 11.5H6L3.5 18.5z" fill="url(#aa-m)"/><path d="M10.5 14.6h11l-.8 8.4h-9.4z" fill="var(--ac)" opacity=".9"/><path d="M1.5 13.5l6.5-1.5 1 7.5-6.5 1.5zM30.5 13.5L24 12l-1 7.5 6.5 1.5z" fill="url(#aa-d)"/><path d="M2.3 15.5l5.5-1.2M29.7 15.5l-5.5-1.2" stroke="var(--ac)" stroke-width="1"/><path d="M11 25.5h10M11 27.6h10" stroke="#0b0d10" stroke-width=".9"/>',
 };
 const ARM_DEFS = '<defs><linearGradient id="aa-m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7b1bc"/><stop offset=".5" stop-color="#525c67"/><stop offset="1" stop-color="#22282f"/></linearGradient><linearGradient id="aa-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a636e"/><stop offset="1" stop-color="#1a1e24"/></linearGradient></defs>';
-function armourArtHtml(a) { return '<svg class="arm-art" viewBox="0 0 32 32">' + ARM_DEFS + ARM_ART[a.wt] + '</svg>'; }
+/* armour set emblems: each set has its own badge shape (in the set colour, --sc), helmet, build and chest insignia; the helmet
+   stripes and pauldron edges take the trim colour (--ac). ARM_ART above stays the fallback for an unknown set. */
+const ARM_SET_DEFS = '<defs><linearGradient id="as-m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9c3ce"/><stop offset=".45" stop-color="#5c6671"/><stop offset="1" stop-color="#1d2329"/></linearGradient>' +
+  '<linearGradient id="as-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d5560"/><stop offset="1" stop-color="#12161b"/></linearGradient>' +
+  '<linearGradient id="as-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c4148"/><stop offset="1" stop-color="#121417"/></linearGradient>' +
+  '<filter id="as-gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.1" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+/* per set, so each emblem keeps its own colour (gradient ids are document-wide) */
+const armSetGrads = (id, c) => '<radialGradient id="as-bg-' + id + '" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="' + c + '" stop-opacity=".42"/><stop offset=".6" stop-color="' + c + '" stop-opacity=".1"/><stop offset="1" stop-color="' + c + '" stop-opacity="0"/></radialGradient>' +
+  '<linearGradient id="as-v-' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="' + c + '"/><stop offset="1" stop-color="' + c + '" stop-opacity=".6"/></linearGradient></defs>';
+const AS_BADGE = { // the backdrop shape: fill glow, hard outline, inner hairline
+  skein: 'M32 2.5L61.5 32 32 61.5 2.5 32z', courier: 'M12 4h49L52 60H3z', oathline: 'M32 2.5l27 7.5v20c0 16.5-12 26.5-27 31.5C17 56.5 5 46.5 5 30V10z',
+  mender: 'M32 3a29 29 0 1 1 0 58 29 29 0 0 1 0-58z', bulwark: 'M32 2.5l26 15v29l-26 15-26-15v-29z', anvil: 'M19 3h26l16 16v26L45 61H19L3 45V19z',
+};
+const AS_BODY = {
+  skein: // light scout: a cloth hood over a slim helmet, a thin glowing slit, slim plates; insignia: an eye struck through (unseen)
+    '<path d="M19 37h26l5 8-1.5 15h-33L14 45z" fill="url(#as-m)"/><path d="M14.5 45l5-8h4l-3 9zM49.5 45l-5-8h-4l3 9z" fill="url(#as-d)"/>' +
+    '<path d="M32 7c-10.5 0-16 7.5-16 17.5l2.5 11.5h27L48 24.5C48 14.5 42.5 7 32 7z" fill="url(#as-c)"/><path d="M32 12c-7 0-10.5 5-10.5 11v9h21v-9c0-6-3.5-11-10.5-11z" fill="url(#as-m)"/>' +
+    '<path d="M23 22.5h18l-1 3H24z" fill="url(#as-v-ID)" filter="url(#as-gl)"/><path d="M24 29h16" stroke="var(--ac)" stroke-width="1.6"/><path d="M19 13c3-3.5 7.5-5.5 13-5.5" stroke="rgba(255,255,255,.3)" stroke-width="1" fill="none"/>' +
+    '<g class="as-ins" filter="url(#as-gl)"><path d="M24.5 48.5c4.5-5.5 10.5-5.5 15 0-4.5 5.5-10.5 5.5-15 0z" fill="none" stroke="var(--sc)" stroke-width="1.8"/><circle cx="32" cy="48.5" r="2.3" fill="var(--sc)"/><path d="M25 55l14-13" stroke="var(--sc)" stroke-width="2"/></g>',
+  courier: // light runner: a rounded helmet with a wraparound visor and an aerial, quick-release pouches; insignia: a lightning bolt
+    '<path d="M19.5 36h25l5 8-1.5 16h-32L14.5 44z" fill="url(#as-m)"/><path d="M17 50h7v7h-7zM40 50h7v7h-7z" fill="url(#as-d)"/><path d="M17 52.5h7M40 52.5h7" stroke="var(--ac)" stroke-width="1"/>' +
+    '<path d="M41 14l7-11" stroke="#8a949f" stroke-width="1.3"/><circle cx="48" cy="3" r="1.4" fill="var(--sc)" filter="url(#as-gl)"/>' +
+    '<path d="M32 8.5c-8 0-12 5.5-12 12.5V33h24V21c0-7-4-12.5-12-12.5z" fill="url(#as-m)"/><path d="M31 8.6h2v9h-2z" fill="var(--ac)"/>' +
+    '<path d="M20.5 19.5c6.5-2 16.5-2 23 0V27c-7 2-16 2-23 0z" fill="url(#as-v-ID)" filter="url(#as-gl)"/><path d="M23 21c5-1 10-1.2 14-.6" stroke="#fff" stroke-opacity=".7" stroke-width=".9" fill="none"/>' +
+    '<path class="as-ins" filter="url(#as-gl)" d="M35 38.5l-9.5 10h6l-3 9.5 10-11.5h-6l3-8z" fill="var(--sc)"/>',
+  oathline: // standard issue: the classic helmet with a T visor and crest stripe, even plates; insignia: the Liberty star
+    '<path d="M16 35h32l6 8.5-2 17H12l-2-17z" fill="url(#as-m)"/><path d="M10 43.5L16 35h6l-4 10.5zM54 43.5L48 35h-6l4 10.5z" fill="url(#as-d)"/><path d="M11 43.5l6-8M53 43.5l-6-8" stroke="var(--ac)" stroke-width="1.3"/>' +
+    '<path d="M32 6c-9.5 0-15 6-15 14.5V33h30V20.5C47 12 41.5 6 32 6z" fill="url(#as-m)"/><path d="M30 6.2h4V15h-4z" fill="var(--ac)"/>' +
+    '<path d="M21 19.5h22v4.5h-8.5v6h-5v-6H21z" fill="url(#as-v-ID)" filter="url(#as-gl)"/><path d="M19.5 14.5c2.5-4.5 7-7 12.5-7" stroke="rgba(255,255,255,.35)" stroke-width="1" fill="none"/>' +
+    '<path class="as-ins" filter="url(#as-gl)" d="M32 39.5l2.3 5.6 6 .4-4.6 3.9 1.5 5.9-5.2-3.2-5.2 3.2 1.5-5.9-4.6-3.9 6-.4z" fill="var(--sc)"/>',
+  mender: // field medic: a helmet with a pale band and a side lamp, a medic satchel on the hip; insignia: a cross in a ring
+    '<path d="M16 35h32l6 8.5-2 17H12l-2-17z" fill="url(#as-m)"/><path d="M10 43.5L16 35h6l-4 10.5zM54 43.5L48 35h-6l4 10.5z" fill="url(#as-d)"/><path d="M41 52h11v8H41z" fill="#d9dde2"/><path d="M45.5 53.5h2v5h-2zM44 55h5v2h-5z" fill="var(--sc)"/>' +
+    '<path d="M32 6c-9.5 0-15 6-15 14.5V33h30V20.5C47 12 41.5 6 32 6z" fill="url(#as-m)"/><path d="M17.3 15.5h29.4v3.4H17.3z" fill="#e4e7ea"/><path d="M30.5 15.5h3v3.4h-3z" fill="var(--sc)"/>' +
+    '<path d="M21.5 21.5h21v5.5h-21z" fill="url(#as-v-ID)" filter="url(#as-gl)"/><path d="M45 23h3.5v4.5H45z" fill="#2a3038"/><circle cx="46.8" cy="25.2" r="1.3" fill="#fff" filter="url(#as-gl)"/><path d="M24 30.5h16" stroke="var(--ac)" stroke-width="1.4"/>' +
+    '<g class="as-ins" filter="url(#as-gl)"><circle cx="30" cy="47" r="7" fill="none" stroke="var(--sc)" stroke-width="1.6"/><path d="M28 41.8h4v3.2h3.2v4h-3.2v3.2h-4V49h-3.2v-4H28z" fill="var(--sc)"/></g>',
+  bulwark: // heavy grenadier: a squared helmet with a barred face grille, broad pauldrons, a grenade bandolier across the chest
+    '<path d="M13 34h38l7.5 9.5-3 17.5H8.5l-3-17.5z" fill="url(#as-m)"/><path d="M2.5 37l12-4.5 3 11L5 47zM61.5 37l-12-4.5-3 11L59 47z" fill="url(#as-d)"/><path d="M3.5 38.5l11-4M60.5 38.5l-11-4" stroke="var(--ac)" stroke-width="1.6"/>' +
+    '<path d="M18 36l28 24" stroke="#3a3128" stroke-width="5"/><g class="as-ins" filter="url(#as-gl)" fill="var(--sc)"><circle cx="23" cy="40.3" r="2.6"/><circle cx="29" cy="45.4" r="2.6"/><circle cx="35" cy="50.5" r="2.6"/><circle cx="41" cy="55.6" r="2.6"/></g>' +
+    '<path d="M18 9h28l2.5 7v17h-33V16z" fill="url(#as-m)"/><path d="M17.5 13.5h29v3h-29z" fill="var(--ac)"/>' +
+    '<path d="M21 19.5h22v10H21z" fill="url(#as-v-ID)" filter="url(#as-gl)"/><path d="M25 19v11M29 19v11M33 19v11M37 19v11M41 19v11" stroke="#1a1f25" stroke-width="1.8"/><path d="M19 10.5h26" stroke="rgba(255,255,255,.35)" stroke-width="1"/>',
+  anvil: // heavy breacher: a massive dome with a blast collar, stacked pauldrons; insignia: an anvil
+    '<path d="M12 35h40l8 9-3 17H7L4 44z" fill="url(#as-m)"/><path d="M1.5 38.5c3-4 8-6 13.5-6l2 12.5-14 4zM62.5 38.5c-3-4-8-6-13.5-6l-2 12.5 14 4z" fill="url(#as-d)"/><path d="M3 41.5c3.5-3 7.5-4.5 12.5-4.5M61 41.5c-3.5-3-7.5-4.5-12.5-4.5" stroke="var(--ac)" stroke-width="1.6" fill="none"/>' +
+    '<path d="M14 30h36l2 6H12z" fill="url(#as-d)"/>' +
+    '<path d="M32 4C21 4 15 11 15 21.5V31h34v-9.5C49 11 43 4 32 4z" fill="url(#as-m)"/><path d="M15.5 17.5c10-3 23-3 33 0" stroke="var(--ac)" stroke-width="2.2" fill="none"/>' +
+    '<path d="M24 21h16l-1.5 7.5h-13z" fill="url(#as-v-ID)" filter="url(#as-gl)"/><path d="M20 10.5c3-4 7-5.5 12-5.5" stroke="rgba(255,255,255,.35)" stroke-width="1.1" fill="none"/>' +
+    '<path class="as-ins" filter="url(#as-gl)" d="M21 41h22.5c0 3-2.5 4.5-6 4.5l-1 3.5c1.5.8 2.5 2 2.5 3.5H25c0-1.5 1-2.7 2.5-3.5l-1-3.5H22z" fill="var(--sc)"/>',
+};
+function armourArtHtml(a) {
+  if (!AS_BODY[a.id]) return '<svg class="arm-art" viewBox="0 0 32 32">' + ARM_DEFS + ARM_ART[a.wt] + '</svg>';
+  const b = AS_BADGE[a.id];
+  return '<svg class="arm-art as" viewBox="0 0 64 64" style="--sc:' + a.col + '">' + ARM_SET_DEFS + armSetGrads(a.id, a.col) +
+    '<path d="' + b + '" fill="url(#as-bg-' + a.id + ')"/><path d="' + b + '" fill="none" stroke="var(--sc)" stroke-width="1.6" stroke-opacity=".85"/>' +
+    '<path d="' + b + '" fill="none" stroke="var(--sc)" stroke-width="5" stroke-opacity=".08" transform="translate(32 32) scale(.84) translate(-32 -32)"/>' +
+    AS_BODY[a.id].replace(/#as-v-ID/g, '#as-v-' + a.id) + '</svg>';
+}
 /* Super Destroyer module blueprints: cyan wireframes drawn with stroke only (style: .ship-bp) */
 const SHIP_BP = {
   cannons: '<rect x="14" y="40" width="30" height="10" rx="2"/><path d="M20 40v-6a9 9 0 0 1 18 0v6"/><path d="M33 30l36-16M35 35l36-16"/><path d="M50 22.5l2.5 5.5M58 19l2.5 5.5"/><circle cx="29" cy="34" r="3"/><path d="M8 50h44M10 54h40"/>',

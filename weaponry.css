@@ -31,10 +31,8 @@
 .wpy-cats .t-cat.on::after { background: var(--text-primary); box-shadow: 0 0 6px rgba(241, 245, 249, .35); }
 .wpy-l .t-scroll { padding: 10px 6px 8px 3px; }
 .wpy-grid { align-content: start; gap: 12px; }
-.wpy-slot { grid-column: 1 / -1; margin: 8px 0 -2px; }
-.wpy-slot:first-child { margin-top: 0; }
-.wpy-slot .t-div { margin: 0; }
-.wpy-slot .t-div em { color: var(--text-muted); border: 1px solid rgba(255,255,255,.3); padding: 2px 4px; font-size: 9px; }
+.wpy-grid.swap { animation: wpyGridIn 160ms ease-out; } /* a category switch: its cards slide in */
+@keyframes wpyGridIn { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 
 .wpy-card { aspect-ratio: 16 / 9; padding: 0; overflow: visible;
   background: radial-gradient(ellipse 58% 62% at 50% 46%, rgba(150, 166, 188, .17), transparent 72%), linear-gradient(180deg, rgba(31, 37, 47, .9), rgba(14, 17, 23, .92));
@@ -73,7 +71,7 @@
 /* the armour plate svg is square: keep it inside the art box (a grid item's percentage height doesn't resolve) */
 .wpy-ph.arm { position: relative; display: block; }
 .wpy-ph.arm svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.wpy-card.locked .wpy-ph.arm { filter: brightness(.3) grayscale(1) drop-shadow(0 0 1px rgba(148, 163, 184, .6)); }
+.wpy-card.locked .wpy-ph.arm { filter: grayscale(.6) brightness(.72) drop-shadow(0 0 1px rgba(148, 163, 184, .6)); } /* locked sets keep their emblem, dimmed */
 
 /* carried kit: one tile per slot along the bottom of the column (the open tab's tiles lit); hidden on short windows */
 .wpy-carry { flex: none; padding-top: 2px; }
