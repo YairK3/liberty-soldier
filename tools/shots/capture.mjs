@@ -2,7 +2,11 @@
 // Deterministic in-game stills for graphics work: every scene runs on Ultra with the
 // real-time loop stopped, so the same scene gives the same picture before and after a change.
 // `root=` points at another checkout (for example a baseline worktree).
-import { mkdir } from 'node:fs/promises';
+// `scenes=file.json` adds or overrides scenes ({ "name": { level, hour, at, pack, ... } }); `list=1` prints the names.
+// Scene fields: level, hour, weather (fog|blizzard|ashstorm|duststorm), gust, faction ('tithe'), at (start|nest|uplink|extract),
+// pack (mixed|heavy|guards|few|tithe), fight (seconds of simulated firefight), lineup ([unit types]), vehicles, zoom,
+// x/y (camera offset in world units from the `at` spot).
+import { mkdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { game } from '../../tests/harness.mjs';
 
@@ -41,6 +45,8 @@ const SCENES = {
   'units-vehicles': { level: 3, hour: 14, at: 'start', vehicles: 1, zoom: 1.5 },
 };
 
+if (opt('scenes')) Object.assign(SCENES, JSON.parse(await readFile(resolve(opt('scenes')), 'utf8')));
+if (opt('list')) { console.log(Object.keys(SCENES).join('\n')); process.exit(0); }
 await mkdir(out, { recursive: true });
 const fx = await game({ freeze: true, seed: 47, viewport: { width: W, height: H }, ...(root ? { root: resolve(root) } : {}),
   init: () => { localStorage.setItem('liberty.guide.seen', '1'); } });
@@ -89,7 +95,7 @@ for (const [name, sc] of Object.entries(SCENES)) {
     if (sc.at === 'nest') { const n = near(w.nests); cx = n.x + 150; cy = n.y + 110; }
     if (sc.at === 'uplink' && w.terminals.length) { const t = near(w.terminals); cx = t.x + 90; cy = t.y + 70; }
     if (sc.at === 'extract') { cx = w.extract.x + 110; cy = w.extract.y + 80; }
-    p.x = cx; p.y = cy; pushOut(p, p.r, 4);
+    p.x = cx + (sc.x || 0); p.y = cy + (sc.y || 0); pushOut(p, p.r, 4);
     G.aliens.length = 0; G.patrols = []; G.maxAliens = 200;
     const A = (type, dx, dy, aggro) => { const a = spawnAlien(type, p.x + dx, p.y + dy, aggro, true); if (a) { a.emerge = 0; a.dropIn = 0; a.warp = 0; pushOut(a, a.r, 2); } return a; };
     const ring = (types, n, r0, r1, a0, a1, aggro) => { for (let i = 0; i < n; i++) { const an = a0 + (a1 - a0) * (i + 0.5) / n + (Math.random() - 0.5) * 0.25, r = r0 + Math.random() * (r1 - r0); A(types[i % types.length], Math.cos(an) * r, Math.sin(an) * r, aggro); } };
