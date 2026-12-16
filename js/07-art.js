@@ -392,6 +392,13 @@ function bakeNestDirt(n, pal) {
    or the density changes. A few tiles bake per frame; a tile not baked yet shows the bare ground pattern. */
 const ROCK_SHADOW = 1.7; // sun shadow length in rock radii (baked into the ground tiles)
 const GT = { S: 256, P: 2, k: 0, cap: 4, w: null, map: new Map(), free: [], frame: 0, job: null, stepMs: 2, lx: null, ly: 0, vx: 0, vy: 0 }; // cap: max px per unit (painted ground is 8 px/unit)
+/* Software raster (no usable GPU: SwiftShader, llvmpipe, a blocklisted driver): every canvas lives in CPU memory and Chrome defers the
+   drawing until a canvas is used, so a tile baked over several frames would still be rasterised all at once when first drawn. There
+   each bake step ends with a 1-pixel read, which makes it rasterise inside that step. With a GPU a read would stall the pipeline, so
+   it is skipped (the GPU does that work anyway). */
+const GT_SOFT = (() => { try { const gl = document.createElement('canvas').getContext('webgl'); if (!gl) return true;
+  const e = gl.getExtension('WEBGL_debug_renderer_info'), r = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '', l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext();
+  return /swiftshader|llvmpipe|softpipe|software/i.test(r); } catch (e) { return false; } })();
 function gtStaleAll() { for (const tile of GT.map.values()) tile.stale = true; if (GT.job) GT.job.stale = true; } // images changed: re-bake what is cached or in the oven
 function groundReset(w, k) { for (const t of GT.map.values()) GT.free.push(t.cv); GT.map.clear(); GT.job = null; GT.lx = null; GT.w = w; GT.k = k; if (GT.free.length > 8) GT.free.length = 8; }
 // The procedural texture includes several full noise passes. Only build it if the painted tile is missing.
@@ -427,7 +434,7 @@ function bakeGroundTile(w, tx, ty) { const J = bakeTileJob(w, tx, ty); while (!b
 function bakeTileJob(w, tx, ty, cv) {
   const S = GT.S, P = GT.P, k = GT.k, px = Math.ceil((S + P * 2) * k);
   if (!cv) cv = GT.free.pop();
-  if (!cv) cv = document.createElement('canvas');
+  if (!cv) { cv = document.createElement('canvas'); cv.getContext('2d', GT_SOFT ? { willReadFrequently: true } : undefined); }
   if (cv.width !== px) { cv.width = px; cv.height = px; }
   const g = cv.getContext('2d'), x0 = tx * S - P, y0 = ty * S - P;
   g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -739,6 +746,7 @@ function drawGround(w, vis, L, T, R, B) {
         if (key === urgent) urgent = null; else if (key === ahead) ahead = null; else refresh = null;
       }
       const ts = performance.now(), fin = bakeTileStep(J);
+      if (GT_SOFT) J.g.getImageData(0, 0, 1, 1);
       GT.stepMs += (performance.now() - ts - GT.stepMs) * 0.2; // what a step costs here, so the next one only starts if it should fit
       if (fin) {
         if (J.old) { if (GT.map.get(J.key) === J.old) { if (GT.free.length < 8) GT.free.push(J.old.cv); J.old.cv = J.cv; J.old.k = J.k; J.old.stale = !!J.stale; } else if (GT.free.length < 8) GT.free.push(J.cv); }
