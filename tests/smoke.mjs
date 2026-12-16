@@ -240,18 +240,26 @@ try {
   }
   {
     const page = await open({ level: 2, best: 2, wins: 1, tutDone: true, samples: { c: 10, r: 0 } });
-    const r = await page.evaluate(() => {
-      TERM.go('weaponry'); const g = document.getElementById('armGrid'), b = () => g.querySelector('[data-arm="bulwark"]'); // the old Loadout section lives on the Weaponry terminal for now
-      const o = { cards: g.children.length, on: !!g.querySelector('.arm.on[data-arm="oathline"]'), shown: g.offsetHeight > 0 && !!g.closest('#tBody') };
-      b().click(); o.bought = SAVE.armour === 'bulwark' && SAVE.samples.c === 4 && b().classList.contains('on');
-      g.querySelector('[data-arm="anvil"]').click(); o.poor = SAVE.armour === 'bulwark'; // 4 samples can't buy the Anvil
-      setBriefTab('mission'); const kit = document.querySelector('#shipTerm #bfArm') || document.querySelector('#shipTerm #loScreen'); // MISSION PREP's drop kit
-      o.kit = TERM.id === 'loadout' && TERM.tabId === 'prep' && !!kit && /bulwark/i.test(kit.textContent);
-      return o;
+    // armour lives on the Weaponry terminal's ARMOUR tab (10e-weaponry.js): select a card, then EQUIP buys and wears it
+    const card = id => '#tBody .wpy-card[data-wid="' + id + '"]';
+    const a0 = await page.evaluate(() => {
+      TERM.go('weaponry', 'armour');
+      const cards = [...document.querySelectorAll('#tBody .wpy-card')], oath = document.querySelector('#tBody .wpy-card[data-wid="oathline"]');
+      return { tab: document.getElementById('shipTerm').dataset.tab, cards: cards.length, eq: cards.filter(c => c.classList.contains('eq')).map(c => c.dataset.wid), badge: !!oath && !!oath.querySelector('.t-badge.eq') };
     });
-    check(r.cards === 6 && r.on && r.shown, 'the Weaponry terminal shows six armour sets with the Oath Line picked');
-    check(r.bought && r.poor, 'clicking a locked set buys and wears it; one you cannot afford stays locked');
-    check(r.kit, 'the MISSION PREP drop kit shows the bought armour');
+    check(a0.tab === 'armour' && a0.cards === 6 && a0.eq.join() === 'oathline' && a0.badge, 'the Weaponry ARMOUR tab shows six armour sets with the Oath Line equipped (' + JSON.stringify(a0) + ')');
+    await page.click(card('bulwark'));
+    const picked = await page.evaluate(() => ({ sel: document.querySelector('#tBody .wpy-card.on').dataset.wid, arm: SAVE.armour, c: SAVE.samples.c }));
+    await page.click('#wpyEquip');
+    const bought = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="bulwark"]'); return { arm: SAVE.armour, c: SAVE.samples.c, eq: b.classList.contains('eq') && !b.classList.contains('locked') && !!b.querySelector('.t-badge.eq'), oath: document.querySelector('#tBody .wpy-card[data-wid="oathline"]').classList.contains('eq') }; });
+    await page.click(card('anvil'));
+    await page.click('#wpyEquip'); // 4 samples can't buy the Anvil (8 + 1 rare)
+    const poor = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="anvil"]'); return { arm: SAVE.armour, c: SAVE.samples.c, locked: b.classList.contains('locked') && !b.classList.contains('eq') && !SAVE.unlocked.includes('anvil') }; });
+    const bf = await page.evaluate(() => { setBriefTab('mission'); const k = document.querySelector('#shipTerm #bfArm'); return TERM.id === 'loadout' && TERM.tabId === 'prep' && k ? k.textContent : ''; }); // MISSION PREP's drop kit
+    check(picked.sel === 'bulwark' && picked.arm === 'oathline' && picked.c === 10, 'clicking an armour card only selects it');
+    check(bought.arm === 'bulwark' && bought.c === 4 && bought.eq && !bought.oath, 'EQUIP on a locked set buys and wears it (' + JSON.stringify(bought) + ')');
+    check(poor.arm === 'bulwark' && poor.c === 4 && poor.locked, 'a set you cannot afford stays locked (' + JSON.stringify(poor) + ')');
+    check(/bulwark/i.test(bf), 'the MISSION PREP drop kit shows the new armour (' + bf + ')');
     const d = await page.evaluate(() => {
       const o = { samples: document.querySelectorAll('#screen .t-cur').length + document.querySelectorAll('#screen .lo-samples').length, hzChip: !!document.querySelector('.br-chips .chip.hz'), moWhy: !!document.querySelector('.mo-why') };
       setBriefTab('settings'); o.settings = !!document.querySelector('#shipTerm[data-term="systems"] #tutChk') && !!document.querySelector('#shipTerm #restartBtn');
@@ -314,18 +322,90 @@ try {
   console.log('Weapon attachments');
   {
     const page = await open({ level: 2, best: 2, wins: 1, kills: 0, tutDone: true, wpn: { rifle: { k: 70, a: {} } } });
+    // the attachment editor is CUSTOMIZE on the Weaponry PRIMARY tab (#tBody: the hidden legacy Loadout copy has its own #attPanel)
+    await page.evaluate(() => TERM.go('weaponry', 'primary'));
+    const pre = await page.evaluate(() => ({ sel: document.querySelector('#tBody .wpy-card.on').dataset.wid, panel: !!document.querySelector('#tBody #attPanel') }));
+    await page.click('#wpyCust');
     const r = await page.evaluate(() => {
-      TERM.go('weaponry'); const box = document.getElementById('attPanel'), o = {};
-      o.panel = !!box && box.offsetHeight > 0 && box.getBoundingClientRect().right <= innerWidth;
-      box.querySelector('[data-att="quick"]').click(); box.querySelector('[data-att="hush"]').click(); box.querySelector('[data-att="scope"]').click();
-      o.fit = SAVE.wpn.rifle.a.mag === 'quick' && SAVE.wpn.rifle.a.muzzle === 'hush' && !SAVE.wpn.rifle.a.optic; // level 3: the scope (level 4) stays locked
-      o.saved = JSON.parse(localStorage.getItem('hive_drop_v1')).wpn.rifle.a.mag === 'quick';
+      const box = document.querySelector('#tBody #attPanel'), o = {};
+      const b = box && box.getBoundingClientRect();
+      o.panel = !!box && box.offsetHeight > 0 && b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && box.querySelectorAll('.att-stats .att-r, .att-stats > *').length > 0;
       return o;
     });
-    check(r.panel && r.fit && r.saved, 'the customise panel fits unlocked parts, refuses locked ones and saves');
+    for (const att of ['quick', 'hush', 'scope']) await page.click('#tBody #attPanel [data-att="' + att + '"]');
+    Object.assign(r, await page.evaluate(() => ({
+      fit: SAVE.wpn.rifle.a.mag === 'quick' && SAVE.wpn.rifle.a.muzzle === 'hush' && !SAVE.wpn.rifle.a.optic, // level 3: the scope (level 4) stays locked
+      locked: document.querySelector('#tBody #attPanel [data-att="scope"]').classList.contains('locked'),
+      saved: JSON.parse(localStorage.getItem('hive_drop_v1')).wpn.rifle.a.mag === 'quick',
+    })));
+    check(pre.sel === 'rifle' && !pre.panel && r.panel, 'CUSTOMIZE opens the attachment editor inside the window');
+    check(r.fit && r.locked && r.saved, 'the customise panel fits unlocked parts, refuses locked ones and saves');
     await deploy(page);
     await page.waitForTimeout(400);
     check(await page.evaluate(() => G.player.weapons[0].def.mag === 21 && G.player.weapons[0].def.noise === 190 && document.querySelectorAll('#wSil .att-tag svg').length === 2), 'the mission starts with the fitted rifle and the HUD shows its parts');
+    await page.close();
+  }
+
+  console.log('Weaponry screen (real keyboard)');
+  {
+    const page = await open({ level: 2, best: 2, wins: 1, tutDone: true, samples: { c: 20, r: 0 }, wpn: { rifle: { k: 70, a: { mag: 'quick' } } } });
+    await page.evaluate(() => TERM.go('weaponry', 'primary'));
+    const key = k => page.keyboard.press(k);
+    const st = () => page.evaluate(() => {
+      const t = document.getElementById('shipTerm'), c = document.querySelector('#tBody .wpy-card.on'), cat = document.querySelector('#tBody .t-cat.on'), f = document.activeElement;
+      const r = (SAVE.wpn && SAVE.wpn.rifle) || {}, cfg = document.querySelector('#wpyStage [data-cfg].on');
+      return { term: t.dataset.term, tab: t.dataset.tab, sel: c && c.dataset.wid, cat: cat && cat.dataset.tcat, focus: f && f.dataset ? f.dataset.wid || f.id : '',
+        side: SAVE.sidearm, c: SAVE.samples.c, mp: SAVE.unlocked.includes('mpistol'), rev: SAVE.unlocked.includes('revolver'), view: WPY.view,
+        ci: r.ci, a: JSON.stringify(r.a || {}), cf: JSON.stringify(r.cf || null), cfgOn: cfg ? +cfg.dataset.cfg : null, cmp: t.classList.contains('t-compare') };
+    });
+    // Q / E switch tabs
+    await key('e'); const e1 = await st(); await key('e'); const e2 = await st(); await key('q'); await key('q'); const q2 = await st();
+    check(e1.tab === 'secondary' && e1.sel === 'pistol' && e2.tab === 'throwable' && q2.tab === 'primary' && q2.sel === 'rifle', 'E and Q switch the Weaponry tabs (' + [e1.tab, e2.tab, q2.tab].join(' → ') + ')');
+    // Z / C pick the first card of the next category; arrows move the selection on screen
+    await key('c'); const c1 = await st(); await key('z'); const z1 = await st();
+    check(c1.cat === 'sg' && c1.sel === 'shotgun' && z1.cat === 'ar' && z1.sel === 'rifle', 'C and Z change the category and select its card');
+    await key('ArrowRight'); const r1 = await st(); await key('ArrowLeft'); const l1 = await st();
+    check(r1.sel !== 'rifle' && r1.focus === r1.sel && l1.sel === 'rifle' && l1.focus === 'rifle', 'the arrow keys move the selection between cards (' + r1.sel + ')');
+    // Enter on the SECONDARY tab: refuses what you can't afford, buys what you can, equips what you own
+    await key('e'); await key('ArrowRight'); const rev = await st(); await key('Enter'); const revE = await st();
+    check(rev.sel === 'revolver' && !revE.rev && revE.side === 'pistol' && revE.c === 20, 'Enter on a sidearm you cannot afford changes nothing');
+    await key('c'); const mp = await st(); await key('Enter'); const mpE = await st();
+    check(mp.sel === 'mpistol' && mpE.mp && mpE.side === 'mpistol' && mpE.c === 15 && await page.isVisible('#tBody .wpy-card.eq[data-wid="mpistol"] .t-badge.eq'), 'Enter buys a locked sidearm with samples and equips it (' + JSON.stringify({ side: mpE.side, c: mpE.c }) + ')');
+    await key('z'); await key('Enter'); const pE = await st();
+    check(pE.sel === 'pistol' && pE.side === 'pistol' && pE.c === 15, 'Enter equips an owned sidearm');
+    // R cycles the rifle's configs: 1 → 2 (empty), F customises config 2 by keyboard, Esc closes the editor first
+    await key('q'); const rifle0 = await st();
+    await key('r'); const cfg2 = await st();
+    check(rifle0.sel === 'rifle' && cfg2.ci === 1 && cfg2.a === '{}' && cfg2.cfgOn === 1 && JSON.parse(cfg2.cf)[0].mag === 'quick', 'R switches the rifle to config 2 and the fitted parts follow (' + cfg2.a + ')');
+    await key('ArrowRight'); await key('ArrowLeft'); // the rifle card has keyboard focus, as after any arrow move
+    await key('f'); const cust = await st();
+    const head = await page.evaluate(() => { const p = document.querySelector('#tBody #attPanel'); return p && p.offsetHeight > 0 ? p.querySelector('.t-div').textContent : ''; });
+    check(cust.view === 'cust' && /CONFIG 2/.test(head), 'F opens the attachment editor on the active config (' + head + ')');
+    await key('ArrowDown'); await key('ArrowRight'); await key('Enter'); // muzzle row → Brakeline (level 1)
+    const fit = await st();
+    check(JSON.parse(fit.a).muzzle === 'brake' && JSON.parse(fit.cf)[1].muzzle === 'brake' && fit.side === 'pistol', 'arrows and Enter in the editor fit the highlighted part, even with a card focused (' + fit.a + ')');
+    await key('Escape'); const esc1 = await st();
+    check(esc1.term === 'weaponry' && esc1.view === 'stats' && !await page.isVisible('#tBody #attPanel'), 'Esc closes the attachment editor before leaving the screen');
+    const cyc = [];
+    for (let i = 0; i < 4; i++) { await key('r'); cyc.push(await st()); }
+    const follows = cyc.every(s => s.cfgOn === s.ci && s.a === (s.ci < 3 ? JSON.stringify(JSON.parse(s.cf)[s.ci]) : '{}'));
+    check(cyc.map(s => s.ci).join() === '2,3,0,1' && follows && cyc[1].a === '{}' && JSON.parse(cyc[2].a).mag === 'quick', 'R cycles configs 3, stock (no parts), 1 and 2, and the fitted parts follow (' + cyc.map(s => s.ci + ':' + s.a).join(' ') + ')');
+    // Tab toggles compare: deltas against the carried rifle
+    await key('c'); await key('Tab');
+    const cmp = await page.evaluate(() => ({ on: document.getElementById('shipTerm').classList.contains('t-compare'), moved: document.querySelectorAll('#wpyDetail .t-delta.up, #wpyDetail .t-delta.down').length, vs: (document.querySelector('#wpyDetail .wpy-vs') || {}).textContent || '' }));
+    const cmpVis = await page.isVisible('#wpyDetail .t-delta');
+    await key('Tab'); const cmpOff = await st(); const offVis = await page.isVisible('#wpyDetail .t-delta');
+    check(cmp.on && cmpVis && cmp.moved > 0 && /VS/.test(cmp.vs) && !cmpOff.cmp && !offVis, 'Tab toggles compare: the shotgun shows deltas against the rifle (' + JSON.stringify(cmp) + ')');
+    await key('z');
+    // P opens the presets drawer; typing a name and Enter saves the kit
+    await key('p');
+    await page.waitForFunction(() => document.getElementById('wpyKits').classList.contains('open') && document.activeElement && document.activeElement.id === 'kitName', null, { timeout: 3000 }).catch(() => {});
+    await page.keyboard.type('Bug Hunt'); await key('Enter');
+    const kit = await page.evaluate(() => ({ names: SAVE.kits.map(k => k.name), rows: document.querySelectorAll('#tBody #kitList .kit-use').length, stored: (JSON.parse(localStorage.getItem('hive_drop_v1')).kits || []).length, note: (document.querySelector('#tBody #kitNote') || {}).textContent }));
+    check(kit.names.join() === 'Bug Hunt' && kit.rows === 1 && kit.stored === 1, 'the presets drawer saves the kit under a typed name (' + JSON.stringify(kit) + ')');
+    await key('Escape'); const esc2 = await st(); const drawer = await page.evaluate(() => document.getElementById('wpyKits').classList.contains('open'));
+    await key('Escape'); const esc3 = await st();
+    check(esc2.term === 'weaponry' && !drawer && esc3.term === 'loadout', 'Esc closes the drawer, then leaves Weaponry for the Loadout terminal');
     await page.close();
   }
 

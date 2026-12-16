@@ -1352,14 +1352,17 @@ try {
       o.kill = SAVE.wpn.rifle.k === k0 + 1;
       const nb = fireBullet(0, 0, 0, 1, 1, 2, 1); o.poolReset = nb.att === false; nb.on = false;
       o.hud = /att-tag/.test(attHudTag());
-      // briefing panel
-      G.state = 'menu'; showStart(); setBriefTab('loadout');
-      const box = document.getElementById('attPanel');
-      o.panel = !!box && box.querySelectorAll('.att-b').length === 4 + Object.keys(ATTACH).length && box.querySelectorAll('.att-stats div').length === 8;
-      box.querySelector('[data-att="quick"]').click(); o.click = SAVE.wpn.rifle.a.mag === 'quick';
-      box.querySelector('[data-slot="mag"][data-att="none"]').click(); o.clear = !SAVE.wpn.rifle.a.mag;
-      box.querySelector('[data-att="hider"]').click(); o.lockClick = SAVE.wpn.rifle.a.muzzle === 'hider'; // level 4: hider (lv 5) stays as saved but is not fitted
+      // the attachment editor: Weaponry (10e-weaponry.js), primary tab, CUSTOMIZE; it redraws #attPanel after every fit, so look it up each time
+      G.state = 'menu'; showStart(); WPY.sel.primary = 'rifle'; WPY.view = 'stats'; TERM.go('weaponry', 'primary', null, true);
+      document.getElementById('wpyCust').click();
+      const box = () => document.querySelector('#tBody #attPanel');
+      o.panel = WPY.view === 'cust' && !!box() && box().querySelectorAll('.att-b').length === 4 + Object.keys(ATTACH).length && box().querySelectorAll('.att-stats div').length === 8;
+      box().querySelector('[data-att="quick"]').click(); o.click = SAVE.wpn.rifle.a.mag === 'quick';
+      const wr = SAVE.wpn.rifle; o.commit = Array.isArray(wr.cf) && JSON.stringify(wr.cf[wr.ci]) === JSON.stringify(wr.a); // a fit is kept in the active config
+      box().querySelector('[data-slot="mag"][data-att="none"]').click(); o.clear = !SAVE.wpn.rifle.a.mag;
+      box().querySelector('[data-att="hider"]').click(); o.lockClick = SAVE.wpn.rifle.a.muzzle === 'hider'; // level 4: hider (lv 5) stays as saved but is not fitted
       o.lockFit = !attEquipped('rifle').includes('hider');
+      WPY.view = 'stats'; TERM.go(TERM.HOME, null, null, true);
       replaceSave(JSON.parse(keep)); startMission(1); G.state = 'menu';
       return o;
     });
@@ -1368,7 +1371,94 @@ try {
     check(r.drum && r.quick && r.hush && r.brake && r.scope && r.grip && r.pure && r.all, 'every attachment changes the numbers with a trade-off and the base weapon is untouched');
     check(r.fitted && r.night && r.day && r.side, 'a mission fits the attachments: magazine, laser, flashlight and night sight (primary only)');
     check(r.kill && r.poolReset && r.hud, 'only primary bullet kills level the weapon; pooled bullets reset the flag; the HUD shows the glyphs');
-    check(r.panel && r.click && r.clear && r.lockClick && r.lockFit, 'the customise panel lists every slot and stat and fits, clears and refuses attachments');
+    check(r.panel && r.click && r.commit && r.clear && r.lockClick && r.lockFit, 'the Weaponry customise panel lists every slot and stat and fits (into the active config), clears and refuses attachments');
+  }
+
+  // ===== Weaponry screen (10e-weaponry.js): roster, throwable numbers, weapon configs, stat rows =====
+  console.log('Weaponry screen');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), J = x => JSON.stringify(x);
+      // the roster: every primary, sidearm, melee weapon, throwable and armour sits on its own tab exactly once, with card art
+      const want = { primary: PRIMARIES, secondary: SIDEARMS.concat(Object.keys(MELEE)), throwable: Object.keys(THROWABLES), armour: ARMOURS.map(a => a.id) };
+      o.roster = [];
+      for (const [tab, ids] of Object.entries(want)) {
+        const items = wpyItems(tab);
+        for (const id of ids) { const n = items.filter(x => x === id).length; if (n !== 1) o.roster.push(tab + ':' + id + ' x' + n); if (wpyTabOf(id) !== tab) o.roster.push(id + ' on ' + wpyTabOf(id)); }
+        for (const id of items) if (!ids.includes(id)) o.roster.push(tab + ': stray ' + id);
+      }
+      o.tabs = WPY_TABS.map(t => t[0]).join() === Object.keys(want).join();
+      o.art = Object.values(want).flat().filter(id => !/^\s*<(svg|span)\b/.test(wpyArt(id, 'card')));
+      // throwables: WPY_NADE shows what nadeBlast and the throw really do (armory tier 0); explode/stunArea/nadeBlast are spied on
+      replaceSave({ tutDone: true, ship: {}, unlocked: START_UNLOCKED.concat(Object.keys(THROWABLES)) });
+      startMission(1); G.state = 'play'; G.intro = 0; G.aliens.length = 0;
+      const p = G.player; p.dropT = 0; p.dead = false;
+      const ex = window.explode, st = window.stunArea, nb = window.nadeBlast, real = {};
+      let cur = null;
+      try {
+        window.explode = (x, y, rr, dmg) => { cur.ex.push([rr, dmg]); };
+        window.stunArea = (x, y, R, small) => { cur.stun.push([R, small]); };
+        for (const k of Object.keys(THROWABLES)) {
+          cur = real[k] = { ex: [], stun: [] }; const f0 = G.fires.length, s0 = G.smokes.length;
+          nb({ x: p.x + 3000, y: p.y, k });
+          const fire = G.fires.slice(f0), smoke = G.smokes.slice(s0); G.fires.length = f0; G.smokes.length = s0;
+          cur.dmg = cur.ex.reduce((m, e) => Math.max(m, e[1]), 0); // blast damage
+          cur.r = Math.max(0, ...cur.ex.map(e => e[0]), ...cur.stun.map(e => e[0]), ...fire.map(f => f.r), ...smoke.map(q => q.R)); // the widest effect
+          cur.dur = fire.length ? fire[0].life : cur.stun.length ? cur.stun[0][1] : smoke.length ? smoke[0].life : 0; // fire, stun on small bugs, smoke
+          // the fuse: throw one 100 units (0.4 s in the air) and step it until it goes off
+          let at = null; window.nadeBlast = n => { at = n.t; };
+          SAVE.nade = k; p.nades = 9; G.nades.length = 0; throwGrenade();
+          const n = G.nades[0]; cur.thrown = n && n.fuse; if (n) { n.tx = n.sx + 100; n.ty = n.sy; n.flight = 0.4; }
+          for (let i = 0; i < 300 && at == null && n; i++) updateEffects(0.01);
+          window.nadeBlast = nb; cur.at = at;
+        }
+      } finally { window.explode = ex; window.stunArea = st; window.nadeBlast = nb; }
+      o.nade = Object.keys(THROWABLES).filter(k => {
+        const N = WPY_NADE[k], R = real[k];
+        return !N || N.dmg !== R.dmg || N.r !== R.r || N.dur !== R.dur || R.at == null ||
+          (N.fuse ? R.thrown !== N.fuse || Math.abs(R.at - N.fuse) > 0.02 : Math.abs(R.at - 0.4) > 0.02); // fuse 0 = goes off where it lands
+      }).map(k => k + ' ' + J(real[k]) + ' vs ' + J(WPY_NADE[k]));
+      // weapon configs: three saved fits plus stock (3); a save without cf has its fit in config 1
+      replaceSave({ tutDone: true, primary: 'rifle', loadout: DEFAULT_LOADOUT.slice(), wpn: { rifle: { k: 300, a: { optic: 'scope' } } } });
+      const rec = () => SAVE.wpn.rifle;
+      let s = cfgState('rifle');
+      o.cfgStart = s.ci === 0 && J(s.cf) === J([{ optic: 'scope' }, {}, {}]) && !('cf' in rec()) && !('ci' in rec()); // reading writes nothing
+      o.cfgSwitch = cfgSwitch('rifle', 1) && J(rec().a) === '{}' && rec().ci === 1 && J(rec().cf[0]) === J({ optic: 'scope' }) && attDef('rifle') === WEAPONS.rifle;
+      o.cfgFit = attSet('rifle', 'mag', 'drum') && !!cfgCommit('rifle') && J(rec().cf[1]) === J({ mag: 'drum' }) && J(rec().cf[0]) === J({ optic: 'scope' }) && wpyStats('rifle').find(q => q.k === 'cap').v === 45;
+      o.cfgBack = cfgSwitch('rifle', 0) && J(rec().a) === J({ optic: 'scope' }) && attEquipped('rifle').join() === 'scope' && J(rec().cf[1]) === J({ mag: 'drum' }) && cfgSwitch('rifle', 0) === false;
+      o.cfgStock = cfgSwitch('rifle', 3) && J(rec().a) === '{}' && attDef('rifle') === WEAPONS.rifle && (s = cfgState('rifle'), s.ci === 3 && J(s.cf) === J([{ optic: 'scope' }, { mag: 'drum' }, {}]));
+      const t = sanitizeSave(JSON.parse(J(SAVE))).wpn.rifle;
+      o.cfgSave = J(t) === J(rec()) && t.ci === 3 && t.cf.length === 3;
+      // a preset applied while on stock fits its parts; the screen shows them in the first free config
+      const kit = Object.assign(currentKit('Test'), { att: ['quick'] });
+      o.cfgPreset = applyKit(kit) && rec().ci === 3 && J(rec().a) === J({ mag: 'quick' }) && (s = cfgState('rifle'), s.ci === 2 && J(s.cf) === J([{ optic: 'scope' }, { mag: 'drum' }, { mag: 'quick' }]));
+      // save repair: cf only as exactly three cleaned slot maps, ci 0..3 (else 0), both dropped without a valid cf
+      const bad = sanitizeSave({ wpn: { rifle: { k: 5, a: { optic: 'reflex' }, cf: [{ optic: 'scope', bogus: 'x' }, 'junk', { mag: 7, under: 'grip', optic: 'x'.repeat(30) }], ci: 2 },
+        smg: { k: 1, a: {}, cf: [{}, {}], ci: 1 }, dmr: { k: 1, a: {}, cf: [{}, {}, {}], ci: 7 }, shotgun: { k: 1, a: {}, ci: 2 }, pistol: { k: 1, a: {}, cf: 'x', ci: 1.5 } } }).wpn;
+      o.cfgRepair = J(bad.rifle) === J({ k: 5, a: { optic: 'reflex' }, cf: [{ optic: 'scope' }, {}, { under: 'grip' }], ci: 2 }) && J(bad.smg) === J({ k: 1, a: {} }) &&
+        J(bad.dmr) === J({ k: 1, a: {}, cf: [{}, {}, {}], ci: 0 }) && J(bad.shotgun) === J({ k: 1, a: {} }) && J(bad.pistol) === J({ k: 1, a: {} });
+      // stat rows: six for guns and armour, five for throwables and melee, finite numbers and bar fills
+      replaceSave({ tutDone: true });
+      const six = PRIMARIES.concat(SIDEARMS, ARMOURS.map(a => a.id)), five = Object.keys(THROWABLES).concat(Object.keys(MELEE));
+      o.rows = [];
+      for (const id of six.concat(five)) {
+        const rs = wpyStats(id), n = six.includes(id) ? 6 : 5;
+        if (rs.length !== n) o.rows.push(id + ' has ' + rs.length + ' rows');
+        for (const q of rs) if (!q.k || !q.n || typeof q.t !== 'string' || !Number.isFinite(q.v) || !Number.isFinite(q.f) || q.f < -0.01 || q.f > 1.2 || Math.abs(q.up) !== 1) o.rows.push(id + '.' + q.k + ' v ' + q.v + ' f ' + q.f);
+        if (new Set(rs.map(q => q.k)).size !== rs.length) o.rows.push(id + ' repeats a row');
+      }
+      const v = (id, k) => wpyStats(id).find(q => q.k === k).v;
+      o.armour = v('skein', 'spd') > v('oathline', 'spd') && v('oathline', 'spd') > v('anvil', 'spd') && v('skein', 'arm') < v('oathline', 'arm') && v('oathline', 'arm') < v('anvil', 'arm');
+      replaceSave(JSON.parse(keep)); startMission(1); G.state = 'menu';
+      return o;
+    });
+    check(r.tabs && r.roster.length === 0, 'every primary, sidearm, melee weapon, throwable and armour is on its Weaponry tab exactly once' + (r.roster.length ? ' ' + JSON.stringify(r.roster) : ''));
+    check(r.art.length === 0, 'every Weaponry card has art' + (r.art.length ? ' ' + JSON.stringify(r.art) : ''));
+    check(r.nade.length === 0, 'the throwable stats (damage, radius, effect time, fuse) match what the grenades really do' + (r.nade.length ? ' ' + JSON.stringify(r.nade) : ''));
+    check(r.cfgStart && r.cfgSwitch && r.cfgFit && r.cfgBack && r.cfgStock, 'weapon configs: an old fit is config 1; switching swaps the fitted parts and keeps each config; stock fits nothing');
+    check(r.cfgSave && r.cfgRepair, 'weapon configs survive a save round trip; broken ones are repaired or dropped');
+    check(r.cfgPreset, 'a preset loaded while on stock shows up in a free config');
+    check(r.rows.length === 0 && r.armour, 'stat rows: six for guns and armour, five for throwables and melee; lighter armour is faster and softer' + (r.rows.length ? ' ' + JSON.stringify(r.rows) : ''));
   }
 
   console.log('Stealth: cones, sneaking, takedowns');

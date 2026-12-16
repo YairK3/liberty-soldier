@@ -105,8 +105,16 @@ function sanitizeSave(s) {
   def.armour = str(s.armour, 'oathline'); // an unknown or locked id falls back to the Oath Line in armourId()
   def.sidearm = str(s.sidearm, 'pistol'); def.nade = str(s.nade, 'frag'); // validated against SIDEARMS / THROWABLES (and unlocks) when used
   def.tutDone = !!s.tutDone;
-  def.wpn = {}; // weapon XP and attachments (04g-attachments.js): { id: { k: kills, a: { slot: attachment id } } }; ids are checked when used
-  if (s.wpn && typeof s.wpn === 'object') { for (const id of Object.keys(s.wpn).slice(0, 24)) { const r = s.wpn[id]; if (id.length < 20 && r && typeof r === 'object') { const a = {}; if (r.a && typeof r.a === 'object') for (const k of ['optic', 'muzzle', 'mag', 'under']) if (typeof r.a[k] === 'string' && r.a[k].length < 20) a[k] = r.a[k]; def.wpn[id] = { k: int(r.k, 0, 0, 1e9), a }; } } }
+  def.wpn = {}; // weapon XP and attachments (04g-attachments.js): { id: { k: kills, a: { slot: attachment id }, cf, ci } }; ids are checked when used
+  // cf = three saved slot maps and ci = the active one (0..3, 3 = stock) of the Weaponry screen (10e-weaponry.js); only kept with a valid cf
+  const slots = o => { const a = {}; if (o && typeof o === 'object') for (const k of ['optic', 'muzzle', 'mag', 'under']) if (typeof o[k] === 'string' && o[k].length < 20) a[k] = o[k]; return a; };
+  if (s.wpn && typeof s.wpn === 'object') {
+    for (const id of Object.keys(s.wpn).slice(0, 24)) {
+      const r = s.wpn[id]; if (!(id.length < 20 && r && typeof r === 'object')) continue;
+      const rec = def.wpn[id] = { k: int(r.k, 0, 0, 1e9), a: slots(r.a) };
+      if (Array.isArray(r.cf) && r.cf.length === 3) { rec.cf = r.cf.map(slots); rec.ci = Number.isInteger(r.ci) && r.ci >= 0 && r.ci <= 3 ? r.ci : 0; }
+    }
+  }
   else if (def.kills) def.wpn[def.primary] = { k: Math.floor(def.kills / 2), a: {} }; // old saves: half the lifetime kills go to the primary in use
   def.lib = int(s.lib, 0, 0, 99); def.sector = int(s.sector, 1, 1, 9999);
   const wr = s.war; // sector war map (10b-warmap.js): null = old save, migrated from lib/best on first use
