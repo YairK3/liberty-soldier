@@ -71,7 +71,7 @@ try {
   assert.deepEqual(stage,[3,3,50,0,1,50,20,3,2,100,2,0,2,1,3,0,3,{c:13,r:2},100]);
   console.log('G14/G15 · duplicate settlement, loss salvage, field credit, stage payouts and replay');
   await page.click('#againBtn');
-  await page.click('.br-tabs [data-tab="war"]');
+  await page.click('#tRail [data-term="war"]');
   await page.mouse.move(40,40);
   await shot('routes');
   const war=await page.evaluate(()=>{

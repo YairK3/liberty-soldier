@@ -35,7 +35,9 @@ try {
   await page.goto(URL_GAME);
   await ready();
   await page.click('#guideSkip');
-  await key('6');
+  await key('Shift+T'); // the ship terminal: Shift+T steps back from the loadout terminal to Systems, 1 = its Settings tab
+  await key('1');
+  assert.equal(await page.evaluate(() => TERM.id + ':' + TERM.tabId), 'systems:settings');
   await capture('menu');
   await page.click('#graphicsBtn');
   await capture('settings');
