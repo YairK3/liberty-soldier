@@ -12,15 +12,16 @@ mat('shellG', { col: '#77704a', gloss: 0.5, spec: 0.8, bump: 0.8, iri: 0.1, pit:
 mat('slate', { col: '#4b4a50', gloss: 0.55, spec: 0.9, bump: 0.8, iri: 0.3, pit: 0.7, mott: 0.6, wet: 0.5 });        // cold slate plate
 mat('bone', { col: '#b9a988', gloss: 0.42, spec: 0.55, bump: 0.5, pit: 0.25, ridge: 0.8, mott: 0.5, wet: 0.2 });     // ivory: blades, spikes, rams
 mat('boneD', { col: '#8a785c', gloss: 0.4, spec: 0.5, bump: 0.6, pit: 0.4, ridge: 0.7, mott: 0.6, wet: 0.2 });       // stained bone
+mat('ram', { col: '#9c917c', gloss: 0.38, spec: 0.5, bump: 0.9, pit: 0.9, ridge: 0.12, mott: 0.9, wet: 0.2, wear: 0.8 });       // weathered ram bone
 mat('tip', { col: '#2a1c16', gloss: 0.8, spec: 1.0, bump: 0.2, pit: 0.1, mott: 0.2, wet: 0.8 });                     // black polished points
 mat('flesh', { col: '#6a4038', gloss: 0.35, spec: 0.4, sss: 0.22, bump: 0.5, pit: 0.2, mott: 0.6, wet: 0.5 });       // joint tissue
 mat('pale', { col: '#a8957a', gloss: 0.4, spec: 0.5, sss: 0.25, bump: 0.6, pit: 0.3, mott: 0.6, wet: 0.5 });         // grub skin
 mat('under', { col: '#241a18', gloss: 0.3, spec: 0.3, bump: 0.4, pit: 0.2, mott: 0.3, wet: 0.2 });                   // belly, cavities
-mat('sac', { col: '#b06c1a', gloss: 0.9, spec: 1.0, sss: 1, bump: 0.12, pit: 0, mott: 0.25, wet: 1, emis: [0.10, 0.06, 0.0] });   // amber bile sac
-mat('sacG', { col: '#7f8a2a', gloss: 0.9, spec: 1.0, sss: 1, bump: 0.12, pit: 0, mott: 0.25, wet: 1, emis: [0.05, 0.08, 0.0] });  // acid bile sac
-mat('gland', { col: '#5c9a2c', gloss: 0.8, spec: 0.9, sss: 0.9, bump: 0.3, pit: 0, mott: 0.3, wet: 1, emis: [0.25, 0.85, 0.12] }); // the weak spot
+mat('sac', { col: '#9c5e18', gloss: 0.9, spec: 1.0, sss: 1, bump: 0.12, pit: 0, mott: 0.25, wet: 1, emis: [0.10, 0.06, 0.0] });   // amber bile sac
+mat('sacG', { col: '#5f6c22', gloss: 0.9, spec: 1.0, sss: 1, bump: 0.12, pit: 0, mott: 0.25, wet: 1, emis: [0.05, 0.08, 0.0] });  // acid bile sac
+mat('gland', { col: '#5c9a2c', gloss: 0.8, spec: 0.9, sss: 0.6, bump: 0.5, pit: 0.3, mott: 0.5, wet: 1, emis: [0.07, 0.3, 0.03] }); // the weak spot
 mat('eye', { col: '#ff9a30', gloss: 0.95, spec: 1.0, bump: 0, pit: 0, mott: 0, wet: 1, emis: [2.6, 1.0, 0.16] });
-mat('lamp', { col: '#b0e050', gloss: 0.9, spec: 1.0, bump: 0, pit: 0, mott: 0, wet: 1, emis: [0.7, 1.5, 0.2] });     // spiracle lights
+mat('lamp', { col: '#b0e050', gloss: 0.9, spec: 1.0, bump: 0, pit: 0, mott: 0, wet: 1, emis: [0.3, 0.7, 0.1] });     // spiracle lights
 mat('husk', { col: '#6a5a32', gloss: 0.3, spec: 0.3, sss: 0.12, bump: 0.9, pit: 0.6, mott: 0.8, wet: 0.4 });                    // a burst, deflated sac
 mat('maw', { col: '#ffb040', gloss: 0.8, spec: 0.8, sss: 0.8, bump: 0.2, pit: 0, mott: 0.2, wet: 1, emis: [1.6, 0.8, 0.1] });
 
@@ -155,7 +156,7 @@ SWARM.spewer = { r: 20, ppu: 5,
   return M; } };
 
 /* ---------------- brute: a wide plated tank: spiked shoulder bosses, crushing tusks, and a green gland bulging between its tail plates ---------------- */
-SWARM.brute = { r: 26, ppu: 4.6,
+SWARM.brute = { r: 26, ppu: 4.0,
   rig: { legs: 'b', hx: [0.6, 0.12, -0.36], hy: 0.42, fx: [1.2, 0.12, -1.0], fy: [1.3, 1.58, 1.34], l1: 0.82, l2: 0.98, A: 0.38, duty: 0.65, wk: 1.1, piv: -0.12, sway: 0.03, br: 0.01 },
   build(P = {}) { const T = this, M = mk('brute', P, T);
   M.part('r', () => {
@@ -184,7 +185,7 @@ SWARM.brute = { r: 26, ppu: 4.6,
   return M; } };
 
 /* ---------------- charger: a pale bone battering ram with swept horns on a dark tapering body; the same green gland at the tail ---------------- */
-SWARM.charger = { r: 28, ppu: 4.5,
+SWARM.charger = { r: 28, ppu: 4.0,
   rig: { legs: 'b', hx: [0.45, 0.02, -0.45], hy: 0.38, fx: [1.1, 0.02, -1.15], fy: [1.22, 1.46, 1.22], l1: 0.8, l2: 0.98, A: 0.42, duty: 0.6, wk: 1.05, piv: -0.2, sway: 0.03, br: 0.01 },
   build(P = {}) { const T = this, M = mk('charger', P, T);
   M.part('r', () => {
@@ -197,11 +198,11 @@ SWARM.charger = { r: 28, ppu: 4.5,
   M.part('f', () => {
     M.ell([0.1, 0, 0.36], [0.6, 0.56, 0.3], { m: 'under' });
     M.ell([0.0, 0, 0.56], [0.52, 0.62, 0.4], { m: 'chitinD', disp: '0.008*sin(P.x*30.0)' });                                                  // muscled hump behind the ram
-    M.ell([0.9, 0, 0.5], [0.78, 0.88, 0.3], { m: 'bone', rot: [0, 11, 0], k: 0.02, disp: '0.006*sin(P.y*36.0+sin(P.x*9.0))' });               // the ram shield
+    M.ell([0.9, 0, 0.5], [0.78, 0.88, 0.3], { m: 'ram', rot: [0, 11, 0], k: 0.02, grad: 0.35 });               // the ram shield
     M.ell([0.22, 0, 0.6], [0.3, 0.7, 0.34], { m: 'chitinD', k: 0.05, grad: 0.3 });                                                            // dark collar over the ram's rear edge
     for (let i = 0; i < 3; i++) M.ell([0.62 + i * 0.3, 0, 0.82 - i * 0.1], [0.03, 0.7 - i * 0.12, 0.1], { sub: true, k: 0.05, m: 'boneD', rot: [0, 11, 0] }); // growth furrows
     M.ell([1.12, 0, 0.62], [0.62, 0.2, 0.24], { m: 'boneD', k: 0.08, rot: [0, 10, 0] });                                                     // ram ridge
-    M.ell([1.62, 0.24, 0.36], [0.2, 0.2, 0.18], { m: 'bone', sym: true, k: 0.06 });                                                          // blunt twin prow
+    M.ell([1.62, 0.24, 0.36], [0.2, 0.2, 0.18], { m: 'ram', sym: true, k: 0.06 });                                                          // blunt twin prow
     M.chain([[0.42, 0.8, 0.52], [0.0, 1.02, 0.5], [-0.42, 1.08, 0.44]], [0.17, 0.11, 0.02], { m: 'bone', sym: true, k: 0.08 });               // swept horns
     for (let i = 0; i < 3; i++) M.ell([0.75 + i * 0.3, 0.52 - i * 0.1, 0.62 - i * 0.07], [0.09, 0.09, 0.06], { m: 'boneD', sym: true, k: 0.05 }); // studs
     M.ell([1.0, 0.84, 0.36], [0.05, 0.045, 0.04], { m: P.dead ? 'tip' : 'eye', sym: true, k: 0.008 });
@@ -211,8 +212,8 @@ SWARM.charger = { r: 28, ppu: 4.5,
   return M; } };
 
 /* ---------------- bile titan: a colossus on stilts: a slate carapace crowned with spines, amber bile sacs along the flanks, a lit maw between serrated jaws ---------------- */
-SWARM.titan = { r: 60, ppu: 3.6,
-  rig: { legs: 'b', hx: [0.6, 0.1, -0.42], hy: 0.42, fx: [1.65, 0.15, -1.6], fy: [1.7, 2.15, 1.8], l1: 1.25, l2: 1.6, A: 0.5, duty: 0.7, wk: 0.78, piv: -0.05, sway: 0.02, br: 0.012, mouth: 1.42 },
+SWARM.titan = { r: 60, ppu: 2.6,
+  rig: { legs: 'c', hx: [0.6, 0.1, -0.42], hy: 0.42, fx: [1.65, 0.15, -1.6], fy: [1.7, 2.15, 1.8], l1: 1.25, l2: 1.6, A: 0.5, duty: 0.7, wk: 1, piv: -0.05, sway: 0.02, br: 0.012, mouth: 1.42 },
   deadPose: { roll: 14, kink: 10, drop: 0.2 },
   build(P = {}) { const T = this, M = mk('titan', P, T), sac = P.dead ? 'husk' : 'sac', sk = P.dead ? 0.65 : 1;
   M.part('r', () => {
@@ -288,27 +289,40 @@ SWARM.burrower = { r: 17, ppu: 5,
 
 /* ---------------- legs: femur and tibia segments, unit length along +x (hip or knee at x = -0.5), lit per angle like the bodies ---------------- */
 const LEGSETS = {
-  a: { cell: 96, femur() { const M = new Model('femurA'); M.L('f');   // light, wiry
-      M.cone([-0.5, 0, 0.14], [0.5, 0, 0.4], 0.085, 0.06, { m: 'chitin' });
-      M.ell([-0.2, 0, 0.27], [0.24, 0.075, 0.07], { m: 'shell', k: 0.04, rot: [0, -15, 0] });
-      M.ell([0.5, 0, 0.4], [0.085, 0.085, 0.08], { m: 'boneD', k: 0.03 });
+  a: { cell: 96, femur() { const M = new Model('femurA'); M.L('f');   // light, wiry: dark chitin with a plated thigh and a pale knee
+      M.cone([-0.5, 0, 0.16], [0.5, 0, 0.42], 0.115, 0.085, { m: 'chitinD' });
+      M.ell([-0.15, 0, 0.32], [0.3, 0.115, 0.085], { m: 'chitin', k: 0.04, rot: [0, -15, 0], grad: 0.4 });
+      M.ell([0.5, 0, 0.42], [0.11, 0.11, 0.1], { m: 'boneD', k: 0.03 });
       return M; },
     tibia() { const M = new Model('tibiaA'); M.L('f');
-      M.cone([-0.5, 0, 0.4], [0.1, 0, 0.17], 0.065, 0.042, { m: 'chitin' });
-      M.cone([0.1, 0, 0.17], [0.56, 0, 0.02], 0.042, 0.01, { m: 'bone', k: 0.03 });
-      M.cone([-0.1, 0, 0.26], [-0.22, 0, 0.42], 0.03, 0.006, { m: 'bone', k: 0.02 });
+      M.cone([-0.5, 0, 0.42], [0.15, 0, 0.17], 0.09, 0.06, { m: 'chitinD' });
+      M.ell([-0.2, 0, 0.34], [0.22, 0.085, 0.06], { m: 'chitin', k: 0.03, rot: [0, 21, 0] });
+      M.cone([0.15, 0, 0.17], [0.56, 0, 0.02], 0.06, 0.012, { m: 'tip', k: 0.03 });
+      M.cone([-0.12, 0, 0.3], [-0.26, 0, 0.47], 0.035, 0.006, { m: 'boneD', k: 0.02 });
       return M; } },
   b: { cell: 128, femur() { const M = new Model('femurB'); M.L('f');   // heavy, armoured
-      M.cone([-0.5, 0, 0.2], [0.5, 0, 0.48], 0.17, 0.13, { m: 'chitinD' });
-      M.ell([-0.05, 0, 0.44], [0.4, 0.17, 0.1], { m: 'chitin', k: 0.03, rot: [0, -16, 0], grad: 0.4 });
-      M.ell([0.5, 0, 0.48], [0.15, 0.16, 0.13], { m: 'boneD', k: 0.04 });
-      M.cone([0.42, 0, 0.56], [0.2, 0, 0.82], 0.07, 0.012, { m: 'bone', k: 0.04 });
+      M.cone([-0.5, 0, 0.22], [0.5, 0, 0.5], 0.2, 0.16, { m: 'chitinD' });
+      M.ell([-0.05, 0, 0.47], [0.42, 0.2, 0.11], { m: 'chitin', k: 0.03, rot: [0, -16, 0], grad: 0.4 });
+      M.ell([0.5, 0, 0.5], [0.18, 0.19, 0.15], { m: 'chitin', k: 0.04 });
+      M.cone([0.42, 0, 0.6], [0.2, 0, 0.86], 0.07, 0.012, { m: 'boneD', k: 0.04 });
       return M; },
     tibia() { const M = new Model('tibiaB'); M.L('f');
-      M.cone([-0.5, 0, 0.48], [0.05, 0, 0.2], 0.13, 0.09, { m: 'chitinD' });
-      M.ell([-0.2, 0, 0.4], [0.26, 0.1, 0.07], { m: 'chitin', k: 0.03, rot: [0, 27, 0] });
-      M.cone([0.05, 0, 0.2], [0.56, 0, 0.02], 0.09, 0.016, { m: 'bone', k: 0.04 });
-      for (let i = 0; i < 3; i++) M.cone([-0.3 + i * 0.2, 0, 0.42 - i * 0.09], [-0.42 + i * 0.2, 0, 0.6 - i * 0.09], 0.035, 0.006, { m: 'bone', k: 0.02 });
+      M.cone([-0.5, 0, 0.5], [0.1, 0, 0.22], 0.16, 0.11, { m: 'chitinD' });
+      M.ell([-0.2, 0, 0.43], [0.3, 0.14, 0.08], { m: 'chitin', k: 0.03, rot: [0, 25, 0] });
+      M.cone([0.1, 0, 0.22], [0.56, 0, 0.02], 0.11, 0.02, { m: 'tip', k: 0.04 });
+      for (let i = 0; i < 2; i++) M.cone([-0.25 + i * 0.25, 0, 0.44 - i * 0.11], [-0.38 + i * 0.25, 0, 0.62 - i * 0.11], 0.04, 0.006, { m: 'boneD', k: 0.02 });
+      return M; } },
+  c: { cell: 256, femur() { const M = new Model('femurC'); M.L('f');   // titan stilts: long, plated, spurred
+      M.cone([-0.5, 0, 0.2], [0.5, 0, 0.46], 0.12, 0.085, { m: 'chitinD' });
+      for (let i = 0; i < 3; i++) M.ell([-0.3 + i * 0.27, 0, 0.3 + i * 0.07], [0.15, 0.125 - i * 0.012, 0.07], { m: 'slate', k: 0.02, rot: [0, -15, 0], grad: 0.5 });
+      M.ell([0.5, 0, 0.46], [0.11, 0.12, 0.1], { m: 'chitin', k: 0.03 });
+      M.cone([0.46, 0, 0.52], [0.3, 0, 0.72], 0.045, 0.008, { m: 'bone', k: 0.03 });
+      return M; },
+    tibia() { const M = new Model('tibiaC'); M.L('f');
+      M.cone([-0.5, 0, 0.46], [0.2, 0, 0.16], 0.085, 0.05, { m: 'chitinD' });
+      for (let i = 0; i < 2; i++) M.ell([-0.32 + i * 0.26, 0, 0.42 - i * 0.11], [0.13, 0.09 - i * 0.015, 0.05], { m: 'slate', k: 0.02, rot: [0, 23, 0], grad: 0.5 });
+      M.cone([0.2, 0, 0.16], [0.56, 0, 0.02], 0.05, 0.01, { m: 'tip', k: 0.03 });
+      for (let i = 0; i < 3; i++) M.cone([-0.3 + i * 0.2, 0, 0.42 - i * 0.085], [-0.4 + i * 0.2, 0, 0.56 - i * 0.085], 0.022, 0.004, { m: 'bone', k: 0.015 });
       return M; } },
 };
 async function bakeLegs(o, layout, ss, q) {
@@ -337,17 +351,18 @@ window.bakeSwarm = async function (o) {
   const want = k => !only || only.includes(k);
   for (const t of Object.keys(SWARM)) { if (!want(t)) continue; const T = SWARM[t], t0 = performance.now();
     const M = T.build({}), lay = {}, at = {}, all = genShader(M, 'all'), ba = M.bounds('all'), ztop = ba.zmax + 0.06, cols = 8, rows = Math.ceil(N / cols);
-    for (const l of ['r', 'f']) { if (!M.layers[l].length) continue;
+    const prevL = (o.prev && o.prev.types[t]) || {}, lw = l => !o.layers || o.layers.split(',').includes(l); // layers=d,x rebakes only those atlases of a type
+    for (const l of ['r', 'f']) { if (!M.layers[l].length) continue; if (!lw(l)) { lay[l] = prevL[l]; continue; }
       const sh = genShader(M, l), b = sh.bounds[l], span = 2 * b.rad + 0.06, cell = Math.ceil(span * T.r * T.ppu * pk / 8) * 8;
       at[l] = bakeAtlas(program(t + l, sh.src), { n: N, cols, cell, span, cx: b.cx, ss, ztop });
       lay[l] = { c: cell, w: +span.toFixed(4), x: +b.cx.toFixed(4) }; await __emit(`sw-${t}-${l}.webp`, at[l].toDataURL('image/webp', q)); }
     // glow (rows 0..) and ground shadow (rows below) of the whole body, quarter resolution
-    { const span = 2 * (ba.rad + ba.zmax * 1.1) + 0.5, cell = Math.ceil(span * T.r * T.ppu * pk / 4 / 8) * 8, pr = program(t + 'all', all.src);
+    if (!lw('x')) lay.x = prevL.x; else { const span = 2 * (ba.rad + ba.zmax * 1.1) + 0.5, cell = Math.ceil(span * T.r * T.ppu * pk / 4 / 8) * 8, pr = program(t + 'all', all.src);
       const glow = bakeAtlas(pr, { n: N, cols, cell, span, cx: ba.cx, ss: 2, ztop, mode: 1 }), shad = bakeAtlas(pr, { n: N, cols, cell, span, cx: ba.cx, ss: 2, ztop, mode: 2 });
       const x = mk2d(cols * cell, rows * 2 * cell), g = x.getContext('2d'); g.drawImage(glow, 0, 0); g.filter = `blur(${Math.max(0.6, cell * 0.012)}px)`; g.drawImage(shad, 0, rows * cell); g.filter = 'none';
       at.x = x; lay.x = { c: cell, w: +span.toFixed(4), x: +ba.cx.toFixed(4), rows }; await __emit(`sw-${t}-x.webp`, x.toDataURL('image/webp', 0.86)); }
-    { const D = T.build({ dead: true }), sh = genShader(D, 'all'), b = D.bounds('all'), span = 2 * (b.rad + b.zmax * 0.6) + 0.3, cell = Math.ceil(span * T.r * T.ppu * pk * 0.8 / 8) * 8, pr = program(t + 'dead', sh.src), o2 = { n: 16, cols: 4, cell, span, cx: b.cx, ss, ztop: b.zmax + 0.06 };
-      const body = bakeAtlas(pr, Object.assign({ tone: [0.6, 0.8, 0.25] }, o2)), shad = bakeAtlas(pr, Object.assign({ mode: 2 }, o2));
+    if (!lw('d')) lay.d = prevL.d; else { const D = T.build({ dead: true }), sh = genShader(D, 'all'), b = D.bounds('all'), span = 2 * (b.rad + b.zmax * 0.6) + 0.3, cell = Math.ceil(span * T.r * T.ppu * pk * (T.r > 40 ? 0.6 : 0.75) / 8) * 8, pr = program(t + 'dead', sh.src), o2 = { n: 16, cols: 4, cell, span, cx: b.cx, ss, ztop: b.zmax + 0.06 };
+      const body = bakeAtlas(pr, Object.assign({ tone: [0.75, 0.52, 0.2] }, o2)), shad = bakeAtlas(pr, Object.assign({ mode: 2 }, o2));
       const dc = mk2d(body.width, body.height), g = dc.getContext('2d'); g.filter = `blur(${Math.max(0.6, cell * 0.01)}px)`; g.drawImage(shad, 0, 0); g.filter = 'none'; g.drawImage(body, 0, 0);
       lay.d = { c: cell, w: +span.toFixed(4), x: +b.cx.toFixed(4) }; if (o.preview) at.d = dc; await __emit(`sw-${t}-d.webp`, dc.toDataURL('image/webp', 0.88)); }
     lay.r0 = T.r; lay.rig = T.rig;

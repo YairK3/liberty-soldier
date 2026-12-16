@@ -1,4 +1,4 @@
-// Swarm baker runner. Usage: node tools/bake/swarm-run.mjs [only=skitter,hunter,legs,...] [out=dir] [preview=1] [angles=32] [ss=2] [ppu=1]
+// Swarm baker runner. Usage: node tools/bake/swarm-run.mjs [only=skitter,hunter,legs,...] [layers=r,f,x,d] [out=dir] [preview=1] [angles=32] [ss=2] [ppu=1]
 // Loads tools/bake/swarm.js (SDF renderer) and swarm-models.js (the creatures) into headless Chromium (WebGL2 on SwiftShader),
 // calls window.bakeSwarm(opts) and writes every file it emits into assets/painted/ (or out=). Deterministic.
 // preview=1 also writes <out>/prev-<type>.png contact sheets. After a full bake it rewrites the layout table in js/07m-swarm.js.

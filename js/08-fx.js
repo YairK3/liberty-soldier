@@ -279,7 +279,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (a.d.coda) { if (vis(a.x, a.y, 80)) codaLight(a, L, E); continue; }
     if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40)) continue;
     const hx = a.x + Math.cos(a.ang) * a.r * 1.1, hy = a.y + Math.sin(a.ang) * a.r * 1.1;
-    if (PGR && PB.bugs[a.type] && pBugOk(a.type)) { if (a.type === 'spitter') L(a.x, a.y, 70, '255,170,40', 0.25); if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
+    if (PGR && pBugOk(a.type)) { if (a.type === 'spitter') L(a.x, a.y, 60, '190,200,60', 0.15); if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
     E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', a.stalk && !stalkerSeen(a) ? 0.25 : 0.75); // a cloaked Stalker only shows faint eyes
     if (a.type === 'spitter') { L(a.x, a.y, 70, '255,170,40', 0.35); E(a.x - Math.cos(a.ang) * a.r * 0.8, a.y - Math.sin(a.ang) * a.r * 0.8, 26, '255,178,30', 0.55); }
     if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5);

@@ -134,7 +134,7 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
   for (const set of window.PAINT_SETS) {
     if (set.name === faction || set.name === 'soldier') {
       for (const name of set.files(b)) {
-        if (!/^sw-(titan-|.*-d$)/.test(name)) pimg(name);
+        if (!/^$/.test(name)) pimg(name);
       }
     }
   }

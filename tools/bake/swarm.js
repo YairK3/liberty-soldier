@@ -225,7 +225,7 @@ void main(){
     col += film*M.b.w*(0.15 + 0.85*fres)*(0.2 + 0.8*kd)*ao*0.6; }
   vec3 em = M.c.rgb;
   if (uMode == 1) { // emissive only (glow mask): emitters + the inner light of sacs
-    vec3 g = em + M.a.rgb*sss*sss*(0.3 + 0.9*pow(clamp(n0.z, 0.0, 1.0), 2.0))*1.4; float a = clamp(max(g.r, max(g.g, g.b)), 0.0, 1.0);
+    vec3 g = em + M.a.rgb*sss*sss*(0.15 + 0.85*pow(clamp(n0.z, 0.0, 1.0), 3.0))*0.38; float a = clamp(max(g.r, max(g.g, g.b)), 0.0, 1.0);
     o = vec4(pow(clamp(g/max(a, 1e-3), 0.0, 1.0), vec3(1.0/2.2)), a); return; }
   col += em*(0.7 + 0.3*n.z);
   if (uTone.z > 0.0) { float l = dot(col, vec3(0.3,0.5,0.2)); col = mix(col, vec3(l), uTone.z); }
