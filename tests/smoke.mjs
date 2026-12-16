@@ -264,10 +264,10 @@ try {
       const o = { samples: document.querySelectorAll('#screen .t-cur').length + document.querySelectorAll('#screen .lo-samples').length, hzChip: !!document.querySelector('.br-chips .chip.hz'), moWhy: !!document.querySelector('.mo-why') };
       setBriefTab('settings'); o.settings = !!document.querySelector('#shipTerm[data-term="systems"] #tutChk') && !!document.querySelector('#shipTerm #restartBtn');
       setBriefTab('mission'); o.settings = o.settings && !document.querySelector('#tBody #tutChk, #tBody #restartBtn');
-      // the old stratagem tray (Weaponry) is a launcher: a slot opens SQUAD LOADOUT with that slot active and changes nothing
-      TERM.go('weaponry'); const tray = document.getElementById('loTray');
-      o.tray = !!tray && tray.getBoundingClientRect().height > 0 && !!tray.closest('#tBody') && document.querySelectorAll('#loTray .lo-slot').length === MAX_LOADOUT && !document.querySelector('.brief-foot');
-      const n = SAVE.loadout.join(); document.querySelector('#loTray .lo-slot[data-slot="2"]').click();
+      // MISSION PREP's drop kit is a launcher: a slot opens SQUAD LOADOUT with that slot active and changes nothing
+      setBriefTab('mission'); const tray = document.querySelector('#tBody');
+      o.tray = !!tray && tray.querySelectorAll('.slo-ks[data-goslot]').length === MAX_LOADOUT && tray.querySelector('.slo-ks[data-goslot="2"]').getBoundingClientRect().height > 0 && !document.querySelector('.brief-foot');
+      const n = SAVE.loadout.join(); document.querySelector('#tBody .slo-ks[data-goslot="2"]').click();
       o.launch = TERM.id === 'loadout' && TERM.tabId === 'squad' && LO.active === 2 && !!document.querySelector('#shipTerm .slo-slot[data-slot="2"].act') && SAVE.loadout.join() === n;
       // CONFIRM LOADOUT on both loadout tabs, one at a time
       o.confirm = !!document.querySelector('#shipTerm #playBtn:not([disabled])');
@@ -276,7 +276,7 @@ try {
     });
     check(d.samples === 1 && !d.hzChip && !d.moWhy, 'the briefing shows the sample bank once, no hazard pill and no Major Order boilerplate');
     check(d.settings, 'the tutorial toggle and Restart campaign live on the Settings tab');
-    check(d.tray && d.launch, 'there is no deploy bar; a slot of the old stratagem tray opens SQUAD LOADOUT on that slot without changing the loadout');
+    check(d.tray && d.launch, 'there is no deploy bar; a MISSION PREP drop-kit slot opens SQUAD LOADOUT on that slot without changing the loadout');
     check(d.confirm, 'CONFIRM LOADOUT sits on both loadout tabs');
     await deploy(page);
     check(await page.evaluate(() => armourId() === 'bulwark' && G.player.nades === maxNades() - 1 && maxNades() >= 6), 'the mission starts in the bought armour with its extra grenades');
