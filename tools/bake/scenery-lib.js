@@ -138,6 +138,7 @@ function gbuffer(size, view, draws) {
 }
 /* ---------- image helpers on Float32Array maps ---------- */
 function boxBlur(src, w, h, r, pass = 3) { // separable box blur run `pass` times: close to a gaussian of sigma ~ r * sqrt(pass / 3)
+  if (arguments.length < 4) { pass = h == null ? 3 : h; r = w; w = h = Math.round(Math.sqrt(src.length)); } // short form for square maps: boxBlur(src, r, pass)
   let a = Float32Array.from(src), b = new Float32Array(w * h); r = Math.max(1, Math.round(r));
   for (let p = 0; p < pass; p++) {
     for (let y = 0; y < h; y++) { let s = 0; const o = y * w; for (let x = -r; x <= r; x++) s += a[o + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++) { b[o + x] = s / (2 * r + 1); s += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } }
