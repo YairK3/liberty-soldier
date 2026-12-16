@@ -1119,62 +1119,164 @@ function quitPenalty() {
   saveGame();
   communityRecord('quit');
 }
+/* ---------- pause: a ship-terminal overlay over the dimmed mission (styles in pause.css) ----------
+   Header (PAUSED, planet / mission / difficulty, destroyer clock, samples, reinforcements), OPERATION STATUS
+   (the HUD's objective cards, combat record, equipped stratagems with codes and readiness) and RESUME /
+   RESTART / ABANDON on the left, SETTINGS on the right, key hints in the footer. Esc resumes (11-main), the
+   gamepad goes through menuPad (12-controls); pauseKey below adds H, G, K, M and arrow-key focus moves. */
+const PZ_CAT = { strike: 'Strike', defense: 'Defense', weapon: 'Support weapon', pack: 'Backpack', supply: 'Supply', extract: 'Extraction', bonus: 'Uplink reward' };
+/* the HUD objective cards (#objectives .oc) as terminal rows, so the pause lists exactly what the HUD shows;
+   the Major Order, hazard and time of day go in a strip of tiles under them */
+function pauseObjHtml() {
+  let h = '', c = '';
+  for (const el of $('objectives')?.children || []) {
+    const q = s => el.querySelector(':scope > ' + s), cls = el.className.replace(/\boc\b/, '').trim(), cnt = q('b'), sub = q('small'), bar = el.querySelector(':scope > q > u');
+    if (!sub && q('span')?.textContent === 'SAMPLES') continue; // carried samples are in the header and the combat record
+    const row = '<div class="t-kv pz-o ' + cls + '"><i class="pz-oi">' + (q('svg')?.outerHTML || '') + '</i>' +
+      '<span>' + TERM.esc(q('span')?.textContent || '') + (/\bopt\b/.test(cls) ? '<em class="t-badge">OPT</em>' : '') + (sub ? '<small>' + sub.innerHTML + '</small>' : '') + '</span>' +
+      '<b>' + (cnt ? cnt.innerHTML : '') + '</b>' + (bar ? '<q><u style="width:' + bar.style.width + '"></u></q>' : '') + '</div>';
+    if (/\b(mo|hz|env)\b/.test(cls)) c += row; else h += row;
+  }
+  return (h || '<div class="t-empty">No active objectives</div>') + (c ? '<div class="pz-conds">' + c + '</div>' : '');
+}
+/* one equipped stratagem: icon, name over its code, READY / cooldown / JAMMED / SPENT over the uses left */
+function pauseStratRow(c) {
+  const cd = (G.cd && G.cd[c.id]) || 0, col = (CAT[c.cat] || CAT.supply)[0];
+  const n = c.falcon ? (G.falcon?.uses?.[c.id] || 0) : c.bonus ? ((G.bonus || {})[c.id] || 0) : c.uses ? usesLeft(c) : null;
+  const ready = callinReady(c);
+  let st = 'READY', k = 'ok';
+  if (c.kind === 'extract') { st = G.phase !== 'exfil' ? 'STANDBY' : ready ? 'READY' : 'AT THE PAD'; k = ready ? 'ok' : 'off'; }
+  else if (jammed()) { st = 'JAMMED'; k = 'bad'; }
+  else if (cd > 0) { st = fmtTime(cd + 0.99); k = 'cd'; }
+  else if (n === 0) { st = 'SPENT'; k = 'off'; }
+  else if (!ready) { st = 'WAIT'; k = 'off'; }
+  const left = n != null ? n + (c.falcon ? '/' + falconMax(c) : '') + ' left' : PZ_CAT[c.cat] || c.cat;
+  return '<div class="t-row pz-sr ' + k + '" style="--c:' + col + '" data-tip="' + TERM.esc(c.name + ' · ' + (PZ_CAT[c.cat] || c.cat)) + '"><span class="t-ico"><svg viewBox="0 0 48 48">' + (ICON[c.icon] || '') + '</svg></span>' +
+    '<span class="t-nm">' + c.name + TERM.code(c.code) + '</span><span class="pz-ss">' + st + '<small>' + left + '</small></span></div>';
+}
+function pauseHtml() {
+  const w = G.world, di = G.diffIdx, lim = missionLimit(), left = Math.max(0, lim - (G.clock || 0)), late = G.departed || left < 180;
+  const fac = typeof facInfo === 'function' ? facInfo(w.faction) : null, range = !!G.range;
+  const mode = range ? 'Training range' : G.tut ? 'Training' : G.daily ? 'Daily Op · mission ' + G.level : 'Mission ' + G.level;
+  const lives = G.departed ? 'OFF' : G.lives == null ? '—' : String(G.lives).padStart(2, '0');
+  const next = !G.elite && !G.arcade && !G.departed && !G.tut && G.lives != null && G.lives < G.maxLives ? '+1 in ' + fmtTime(Math.ceil(reinforceTime() - (G.reinfT || 0))) : '';
+  const smp = TERM.glyph('sample-c') + G.carried.c + (G.carried.r ? ' ' + TERM.glyph('sample-r') + G.carried.r : '');
+  const acc = G.shots ? Math.round(G.hits / G.shots * 100) + '%' : '—', ready = G.active.filter(c => callinReady(c)).length;
+  const hint = (k, label, attrs, cls) => '<button class="t-hint' + (cls ? ' ' + cls : '') + '" ' + attrs + '>' + TERM.kc(k) + '<span>' + label + '</span></button>';
+  const row = (title, sub, btn) => '<div class="sys-row"><div><b>' + title + '</b><small>' + sub + '</small></div>' + btn + '</div>';
+  return '<div id="pauseTerm" role="dialog" aria-modal="true" aria-labelledby="pzTitle">' +
+    '<header class="t-head pz-head"><div class="t-id">' +
+      '<div class="t-title"><span class="t-emb">' + TERM.emblem() + '</span><h1 id="pzTitle">Paused</h1><span class="pz-hold"><i></i>Mission clock held</span></div>' +
+      '<div class="pz-sub"><b>' + w.name + '</b><span>' + mode + '</span><span class="pz-diff" data-d="' + di + '">' + DIFFS[di].name + '</span>' +
+        '<em>' + w.pal.name + (fac ? ' · <i style="color:' + fac.col + '">' + fac.short + '</i>' : '') + '</em></div>' +
+    '</div><div class="t-tele pz-tele">' +
+      '<div class="pz-tm" data-tip="Samples you carry. Extract to bank them."><small>Samples</small><b>' + smp + '</b></div>' +
+      '<div class="pz-tm" data-tip="Reinforcements left' + (next ? ' · ' + next : '') + '"><small>Reinforcements</small><b>' + lives + '</b></div>' +
+      '<div class="t-rank pz-clock' + (late ? ' late' : '') + '" data-tip="The destroyer leaves orbit when this runs out: no more stratagems, and a death ends the mission."><b>' + (G.departed ? 'GONE' : fmtTime(Math.ceil(left))) + '</b><small>' + (G.departed ? 'Destroyer left orbit' : 'Destroyer in orbit') + '</small><i><u style="width:' + (G.departed ? 0 : left / lim * 100).toFixed(1) + '%"></u></i></div>' +
+    '</div></header>' +
+    '<main class="t-body pz-body"><div class="t-view"><div class="t-cols">' +
+      '<section class="t-col pz-ops"><div class="t-scroll">' +
+        '<h2 class="pz-h">Operation status<em>' + (G.phase === 'obj' ? 'Phase · objectives' : G.result === 'win' ? 'Extracted' : 'Phase · extraction') + '</em></h2>' +
+        '<div class="t-panel pz-objs">' + pauseObjHtml() + '</div>' +
+        TERM.div('Combat record', fmtTime(G.clock || 0) + ' on the ground') + '<div class="t-panel flat t-kvs cols pz-rec">' +
+          TERM.kv('Kills', String(G.kills).padStart(3, '0')) + TERM.kv('Accuracy', acc) + TERM.kv('Stratagems', String(G.stratUsed || 0).padStart(2, '0')) +
+          TERM.kv('Reinforcements', lives + (next ? '<small>' + next + '</small>' : '')) + TERM.kv('Samples', smp) + TERM.kv('Deaths', String(G.deaths || 0).padStart(2, '0'), G.deaths ? 'down' : '') +
+        '</div>' +
+        TERM.div('Equipped stratagems', ready + ' / ' + G.active.length + ' ready') + '<div class="pz-strats">' + G.active.map(pauseStratRow).join('') + '</div>' +
+      '</div><div class="pz-cmd">' +
+        TERM.btn('Resume mission', { kind: 'amber', big: true, wide: true, id: 'resumeBtn', key: 'Escape' }) +
+        '<div class="t-cta">' + TERM.btn(range ? 'Reset practice' : 'Restart mission', { kind: 'slate', id: 'restartMis' }) + TERM.btn(range ? 'Return to briefing' : 'Abandon mission', { kind: 'red', id: 'quitBtn' }) + '</div>' +
+      '</div></section>' +
+      '<section class="t-col pz-set"><div class="t-scroll">' +
+        '<h2 class="pz-h">Settings<em>Saved as you go</em></h2>' +
+        TERM.div('Audio') + '<div class="t-panel pz-audio"><div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' + volHtml() + '</div>' +
+        TERM.div('Display & input') + '<div class="t-panel pz-sys">' +
+          row('Graphics', 'Quality preset, effects, resolution, frame rate', TERM.btn('Graphics', { kind: 'slate', id: 'graphicsBtn' })) +
+          row('Controls &amp; HUD', 'Rebind keys, hold or toggle, HUD layout', TERM.btn('Controls', { kind: 'slate', id: 'controlsBtn' })) + '</div>' +
+        TERM.div('Accessibility') + '<div class="t-panel pz-acc">' + accessHtml() + '</div>' +
+        '<details class="pz-fold"><summary>Field controls<em>Reference</em></summary>' + controlsHtml() + '</details>' +
+      '</div></section>' +
+    '</div></div></main>' +
+    '<footer class="t-foot pz-foot"><div>' + hint('Escape', 'Resume', 'data-pk="Escape"') + hint('H', 'How to play', 'id="howBtn"') + hint('G', 'Graphics', 'data-pk="KeyG"', 'pz-x') + hint('K', 'Controls', 'data-pk="KeyK"', 'pz-x') + hint('M', SAVE.sound ? 'Mute' : 'Unmute', 'data-pk="KeyM" id="pzMute"') + '</div>' +
+      '<div class="pz-x"><button class="t-hint" data-pk="ArrowDown">' + TERM.kc('ArrowUp') + TERM.kc('ArrowDown') + '<span>Move</span></button>' + hint('Enter', 'Select', 'data-pk="Enter"') + '</div></footer>' +
+  '</div>';
+}
+function pauseSound(on) {
+  SAVE.sound = on; saveGame(); AU.init(); if (on) AU.play('beep', 3);
+  $('sOn')?.classList.toggle('on', on); $('sOff')?.classList.toggle('on', !on);
+  const m = $('pzMute')?.querySelector('span'); if (m) m.textContent = on ? 'Mute' : 'Unmute';
+}
+/* arrows move focus to the nearest control in that direction (sliders keep ◀ ▶), like the ship terminal */
+function pauseNav(dx, dy) {
+  const items = [...document.querySelectorAll('#pauseTerm .t-body [data-nav]:not([disabled])')].filter(e => e.getClientRects().length);
+  const cur = items.includes(document.activeElement) ? document.activeElement : null, go = e => { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); };
+  if (!cur) { if (items.length) go($('resumeBtn') || items[0]); return; }
+  const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bs = Infinity;
+  for (const e of items) {
+    if (e === cur) continue;
+    const r = e.getBoundingClientRect(), along = dx ? (r.left + r.width / 2 - ax) * dx : (r.top + r.height / 2 - ay) * dy;
+    if (along <= 2) continue;
+    const across = dx ? Math.abs(r.top + r.height / 2 - ay) : Math.abs(r.left + r.width / 2 - ax);
+    const overlap = dx ? r.bottom > a.top + 2 && r.top < a.bottom - 2 : r.right > a.left + 2 && r.left < a.right - 2;
+    const s = along + across * (overlap ? 0.3 : 2.5);
+    if (s < bs) { bs = s; best = e; }
+  }
+  if (best) { go(best); AU.init(); AU.play('beep', 0); }
+}
+const PAUSE_KEYS = {
+  Escape: () => resumeGame(), KeyH: () => $('howBtn')?.click(), KeyG: () => $('graphicsBtn')?.click(), KeyK: () => $('controlsBtn')?.click(), KeyM: () => pauseSound(!SAVE.sound),
+  ArrowUp: () => pauseNav(0, -1), ArrowDown: () => pauseNav(0, 1), ArrowLeft: () => pauseNav(-1, 0), ArrowRight: () => pauseNav(1, 0),
+  Enter: () => { const f = document.activeElement; if (f && f.matches('#pauseTerm .t-body [data-nav]')) f.click(); else pauseNav(0, 1); },
+};
+/* pause keys (Esc itself resumes through 11-main): never while a dialog is open or a text field has focus */
+addEventListener('keydown', e => {
+  if (G.state !== 'pause' || !$('pauseTerm') || e.code === 'Escape' || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+  const t = e.target, k = e.code;
+  if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox'))) return;
+  if (t && t.type === 'range' && (k === 'ArrowLeft' || k === 'ArrowRight')) return; // the slider steps itself
+  if ((k === 'Enter' || k === 'Space') && t && /^(BUTTON|SUMMARY|INPUT|A)$/.test(t.tagName)) return; // the browser presses it
+  if (!PAUSE_KEYS[k] || e.repeat && !/^Arrow/.test(k)) return;
+  e.preventDefault(); PAUSE_KEYS[k]();
+});
 function pauseGame() {
   if (G.state !== 'play') return;
   // A decided result must settle even if focus changes during the outro.
   if (G.result && !G.tut && !G.range) return endMission();
   if (G.arcade?.duo) Wing.clearHost();
   G.state = 'pause'; input.active = false; clearKeys(); closeMenu();
-  const w = G.world, left = Math.max(0, missionLimit() - (G.clock || 0)), di = G.diffIdx;
-  const stat = (k, v, cls) => '<div class="pz-st' + (cls ? ' ' + cls : '') + '"><small>' + k + '</small><b>' + v + '</b></div>';
-  showScreen(
-    '<div class="pz">' +
-      '<div class="pz-l">' +
-        '<h2>' + EMBLEM + 'PAUSED</h2><div class="pz-sub">Resume or adjust settings</div>' +
-        '<div class="pz-mission">' + w.name.toUpperCase() + ' · MISSION ' + G.level + ' · ' + DIFFS[di].name.toUpperCase() + '</div>' +
-        '<button class="big" id="resumeBtn">Resume <kbd>Esc</kbd></button>' +
-        '<button class="big alt" id="howBtn">How to play</button>' +
-        '<div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' +
-        volHtml() +
-        '<button class="big alt" id="graphicsBtn">Graphics</button><button class="big alt" id="controlsBtn">Controls &amp; HUD</button>' +
-        '<details class="fold"><summary>ACCESSIBILITY</summary><div class="foldin">' + accessHtml() + '</div></details>' +
-        '<button class="big alt" id="restartMis">Restart mission</button>' +
-        '<button class="big alt" id="quitBtn">Abandon mission</button>' +
-      '</div>' +
-      '<div class="pz-r">' +
-        '<h3 class="br-h">Mission status</h3><div class="pz-stats">' +
-          stat('Destroyer', G.departed ? 'GONE' : fmtTime(Math.ceil(left)), G.departed || left < 180 ? 'bad' : '') +
-          (G.phase === 'obj' ? stat(mainStat()[0], mainStat()[1], 'b') + stat(nestWord(w, 2), (w.nests.length - nestsLeft()) + '/' + w.nests.length, 'o') : stat('Objective', 'EXTRACT', 'y')) +
-          stat('Kills', G.kills) + stat('Reinforcements', G.departed ? 'Offline' : G.lives || 'Final life') + stat('Samples', G.carried.c + (G.carried.r ? ' + ' + G.carried.r + 'R' : ''), 'g') +
-        '</div>' +
-        '<h3 class="br-h">Stratagems</h3>' + codesTable(G.active) +
-        '<details class="fold"><summary>CONTROLS</summary>' + controlsHtml() + '</details>' +
-      '</div>' +
-    '</div>'
-  , 'wide pause');
+  MTIP.hide();
+  const s = $('screen'); s.className = 'pz-bg'; s.innerHTML = pauseHtml(); s.scrollTop = 0;
+  MTIP.prepare();
+  const root = $('pauseTerm');
+  for (const el of root.querySelectorAll('.seg button, .vol input, summary')) el.setAttribute('data-nav', '');
+  root.onclick = e => { const t = e.target.closest('[data-pk]'); if (t) { AU.init(); PAUSE_KEYS[t.dataset.pk](); } };
   GUIDE.bind();
   $('resumeBtn').onclick = resumeGame;
-  $('sOn').onclick = () => { SAVE.sound = true; saveGame(); pauseGame.refresh(); };
-  $('sOff').onclick = () => { SAVE.sound = false; saveGame(); pauseGame.refresh(); };
+  $('sOn').onclick = () => pauseSound(true);
+  $('sOff').onclick = () => pauseSound(false);
   bindVol(); bindAccess();
-  let rarmed = 0; // restarting needs a second click within 3 s as well
   if (G.range) {
-    $('restartMis').textContent = 'Reset practice';
-    $('quitBtn').textContent = 'Return to briefing';
     $('restartMis').onclick = () => startRange(G.range.lane);
     $('quitBtn').onclick = leaveRange;
     return;
   }
-  $('restartMis').onclick = e => {
-    const b = e.currentTarget; AU.init();
-    if (!rarmed) { rarmed = setTimeout(() => { rarmed = 0; b.textContent = 'Restart mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Confirm restart' + (quitCounts() ? ' · counts as loss' : ''); b.classList.add('armed'); AU.play('err'); return; }
-    clearTimeout(rarmed); if (G.arcade) return Arcade.restart(); quitPenalty(); eliteNext = !!G.elite; G.state = 'menu'; deploy(); // same planet, fresh drop, same loadout
+  // restarting and abandoning need a second click within 3 s; after 2 minutes they count as a loss (quitCounts)
+  const arm = (b, idle, sure) => {
+    if (b.armT) { clearTimeout(b.armT); b.armT = 0; return true; }
+    const lab = b.querySelector('b');
+    b.armT = setTimeout(() => { b.armT = 0; lab.textContent = idle; b.classList.remove('armed'); b.querySelector('small')?.remove(); }, 3000);
+    lab.textContent = sure; b.classList.add('armed');
+    if (quitCounts()) b.insertAdjacentHTML('beforeend', '<small>Counts as a loss</small>');
+    AU.play('err'); return false;
   };
-  let armed = 0; // abandoning needs a second click within 3 s
+  $('restartMis').onclick = e => {
+    AU.init(); if (!arm(e.currentTarget, 'Restart mission', 'Confirm restart')) return;
+    if (G.arcade) return Arcade.restart(); quitPenalty(); eliteNext = !!G.elite; G.state = 'menu'; deploy(); // same planet, fresh drop, same loadout
+  };
   $('quitBtn').onclick = e => {
-    const b = e.currentTarget; AU.init();
-    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Abandon mission'; b.classList.remove('armed'); }, 3000); b.textContent = 'Confirm abandon' + (quitCounts() ? ' · counts as loss' : ''); b.classList.add('armed'); AU.play('err'); return; }
-    clearTimeout(armed); if (G.arcade) return Arcade.exit(); quitPenalty();
+    AU.init(); if (!arm(e.currentTarget, 'Abandon mission', 'Confirm abandon')) return;
+    if (G.arcade) return Arcade.exit(); quitPenalty();
     G.state = 'menu'; startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart();
   };
 }
