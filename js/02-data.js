@@ -230,6 +230,9 @@ const vetPay = () => (hasPerk('pay1') ? 0.05 : 0) + (hasPerk('pay2') ? 0.1 : 0) 
 function dayKey() { return new Date().toISOString().slice(0, 10); }
 function daySeed(k) { let h = 7; for (let i = 0; i < k.length; i++) h = (Math.imul(h, 31) + k.charCodeAt(i)) >>> 0; return h; }
 function dailyLevel(k) { return 3 + ((mulberry32(daySeed(k))() * 14) | 0); }
+/* the modifiers a mission runs with besides an operation's: the player can't pick any any more (the briefing toggles
+   are gone, SAVE.mods is ignored); a Daily Op keeps its two */
+function playerMods() { return G.daily ? dailyMods(dayKey()) : []; }
 function dailyMods(k) { const r = mulberry32(daySeed(k) ^ 0xda11), pool = MODIFIERS.filter(m => !m.op).map(m => m.id), out = []; while (out.length < 2) out.push(pool.splice((r() * pool.length) | 0, 1)[0]); return out; }
 function dailyScore(win, kills, samples, deaths, clock, pay) { return Math.max(0, Math.round((kills * 10 + samples * 25 + (win ? 2000 + Math.max(0, 1500 - clock) : 0) - deaths * 150) * (1 + pay))); }
 
