@@ -9,7 +9,7 @@
    the same. ucBegin(g) reads g's transform (it must be a uniform scale + translate, like the world camera); ucDraw returns false
    when it can't help (other transforms, huge sprites, the per-frame build budget spent) and the caller draws the old way. */
 const UC = { f: 0, t: -1, built: 0, budget: 48, crops: 0, STEP: 1, a: 1, e: 0, f2: 0, ok: false, g: null, maxSide: 400,
-  all: new Map(), px: 0, maxPx: 24e6, free: [], seq: 0, maps: new Set(), prune: 0, win: 40, hits: 0, miss: 0 };
+  all: new Map(), px: 0, maxPx: 24e6, free: [], seq: 0, maps: new Set(), prune: 0, win: 40, hits: 0, miss: 0, off: false }; // UC.off = true in the console: draw everything the direct way (A/B)
 function ucTick() {
   if (G.t === UC.t) return;
   UC.t = G.t; UC.f++; UC.built = 0; UC.crops = 0;
@@ -30,7 +30,7 @@ function ucBegin(g) {
   ucTick();
   const m = g.getTransform(), k = Math.hypot(m.a, m.b);
   UC.g = g;
-  UC.ok = k > 0 && Math.abs(m.a - m.d) < 1e-6 * k && Math.abs(m.b + m.c) < 1e-6 * k;
+  UC.ok = !UC.off && k > 0 && Math.abs(m.a - m.d) < 1e-6 * k && Math.abs(m.b + m.c) < 1e-6 * k;
   UC.a = k; UC.ma = m.a; UC.mb = m.b; UC.e = m.e; UC.f2 = m.f; UC.rot = Math.atan2(m.b, m.a);
   return UC.ok;
 }
