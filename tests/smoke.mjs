@@ -465,7 +465,8 @@ try {
         const w = curWeapon(); if (w.ammo <= 0) { if (w.mags <= 0) w.mags = 5; startReload(); }
         const t = G.world.terminals.find(t => !t.done) || G.world.extract;
         for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) keys[k] = false;
-        const dx = t.x - p.x, dy = t.y - p.y; if (Math.abs(dx) > 60) keys[dx > 0 ? 'KeyD' : 'KeyA'] = true; if (Math.abs(dy) > 60) keys[dy > 0 ? 'KeyS' : 'KeyW'] = true;
+        const lift = CM.mute && Object.keys(CM.mute).length; // after a code the held move keys stay muted until released: let go for a tick, as a player would
+        const dx = t.x - p.x, dy = t.y - p.y; if (!lift) { if (Math.abs(dx) > 60) keys[dx > 0 ? 'KeyD' : 'KeyA'] = true; if (Math.abs(dy) > 60) keys[dy > 0 ? 'KeyS' : 'KeyW'] = true; }
         if (Math.random() < 0.02) throwGrenade();
       }, 50);
       setInterval(() => {
@@ -473,7 +474,9 @@ try {
         const ready = G.active.filter(c => callinReady(c) && c.kind !== 'extract'); if (!ready.length) return;
         const c = ready[(Math.random() * ready.length) | 0];
         openMenu(); for (const ch of c.code) menuArrow(ch, 'Arrow' + { U: 'Up', D: 'Down', L: 'Left', R: 'Right' }[ch]);
-        if (CM.ready) { mouse.sx = VW / 2 + 220; mouse.sy = VH / 2; throwBeacon(); } closeMenu();
+        if (CM.ready) { mouse.sx = VW / 2 + 220; mouse.sy = VH / 2; throwBeacon(); }
+        if (CM.ready) cancelReady(); // the throw was refused (jammed near a spore tower): drop the beacon, or it blocks the gun and every later code
+        closeMenu();
       }, 1200);
     });
     await sleep(20000);
