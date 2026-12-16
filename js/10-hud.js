@@ -247,7 +247,7 @@ function updateHUD(dt) {
   else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + .99), w.extract.signal || 'The Heron is landing');
   else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), w.extract.signal || '', 1 - G.extractT / (G.extractMax || 60));
   else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml(CALLIN_BY_ID.extract.code) + '</span> · 3 waves');
-  if (SAVE.order && !G.tut && !G.arcade && !isRookie()) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
+  if (ORDERS_ON && SAVE.order && !G.tut && !G.arcade && !isRookie()) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
   if (G.hz) { const hz = HAZARDS[G.hz.k], hx = typeof hazardNote === 'function' ? hazardNote(G.hz) : null, hn = hx ? hx.t : G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + ((hx ? hx.act : G.hz.on > 0 || G.hz.quake > 0) ? ' act' : ''), hz.name.toUpperCase(), '', hn); } // acid rain, fire whirls, geysers: hazardNote (06e)
   obj += frontCard(card);
   obj += envCard(card); // time of day and weather (08b-daynight)
@@ -586,6 +586,7 @@ function legacyBind(need, patch) {
   bindOp(); // 06e: operation buttons
 }
 function orderHtml() {
+  if (!ORDERS_ON) return ''; // Major Orders are switched off (06-mission)
   ensureOrder(); const o = SAVE.order;
   return '<div class="mo-card"><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
 }
@@ -812,15 +813,11 @@ function modsHtml() {
   return '<div class="set"><div class="set-h">' + (G.daily ? 'Daily modifiers' : 'Modifiers') + ' <b id="modPay">' + (pay ? '+' + Math.round(pay * 100) + '% samples' : '') + '</b></div><div class="modrow" id="modRow">' +
     MODIFIERS.filter(m => !m.op).map(m => '<button class="mod' + (on.includes(m.id) ? ' on' : '') + '" data-mod="' + m.id + '"' + (G.daily ? ' disabled' : '') + ' data-tip="' + m.desc + ' +' + Math.round(m.pay * 100) + '% samples.">' + m.name + '</button>').join('') + '</div></div>';
 }
-/* the Daily Op button sits under the mission picker in the planet column */
-function dailyHtml() {
-  const best = SAVE.daily[dayKey()];
-  return '<button class="daily' + (G.daily ? ' on' : '') + '" id="dailyBtn" data-tip="Daily challenge · Hard · 2 modifiers · separate score">' + (G.daily ? 'Back to campaign' : 'Daily Op') + '</button>' +
-    '<small class="dbest">' + (best ? 'Best today <b>' + best.score + '</b> · ' + best.kills + ' kills' : '') + '</small>';
+function dailyHtml() { // the Daily Op is gone (one campaign: two fronts); kept as a no-op for the planet column
+  return '';
 }
 function bindMods() {
-  if (!$('dailyBtn') || !$('modRow')) return;
-  $('dailyBtn').onclick = () => { G.daily = !G.daily; AU.init(); AU.play('beep', 2); startMission(missionLevel()); showStart(true); };
+  if (!$('modRow')) return;
   $('modRow').onclick = e => {
     const b = e.target.closest('[data-mod]'); if (!b || G.daily) return; const id = b.dataset.mod;
     SAVE.mods = SAVE.mods.includes(id) ? SAVE.mods.filter(x => x !== id) : SAVE.mods.concat(id); saveGame(); AU.init(); AU.play('beep', 3);
@@ -1275,7 +1272,7 @@ function showResult(win) {
       '<div class="rs-why">' + why('Pay', '×' + earn.mult) + why('Kills', String(G.kills)) + why('Time', fmtTime(G.clock || 0)) + '</div></section>'
     : '<section class="rs-medal t-brk" id="rsMedal"><div id="medal"><div class="rs-await"><i></i><span>Assessing<small>Mission rating</small></span></div></div>' + tiers + '</section>';
   const libFrom = G.libDone ? clamp(100 - (G.libGain || 0), 0, 100) : clamp((SAVE.lib || 0) - (G.libGain || 0), 0, 100), libTo = G.libDone ? 100 : (SAVE.lib || 0);
-  const o = SAVE.order;
+  const o = ORDERS_ON ? SAVE.order : null;
   const mo = G.orderDone ? '<div class="t-panel rs-card mo done"><div class="rs-card-h"><span>Major order</span><b class="up">Complete ✔</b></div><p>' + G.orderDone.text + '</p><div class="rs-card-f">' + resTicks(1, 1, 20) + pills(G.orderDone.reward.c, G.orderDone.reward.r) + '</div></div>'
     : o && ORDER_TYPES.some(t => t.k === o.k) ? '<div class="t-panel rs-card mo"><div class="rs-card-h"><span>Major order ' + (o.n || 1) + '</span>' + (G.ord ? '<b class="up">+' + G.ord + '</b>' : '<b class="nil">No progress</b>') + '</div><p>' + orderText(o) + '</p>' +
       '<div class="rs-card-f">' + resTicks((o.prog - (G.ord || 0)) / o.goal, o.prog / o.goal, 20) + '<b>' + o.prog + ' / ' + o.goal + '</b><em>Reward</em>' + pills(o.reward.c, o.reward.r) + '</div></div>' : '';

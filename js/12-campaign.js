@@ -10,41 +10,21 @@ function frontTask(w, i) {
 }
 function frontReward(t) { return t.r ? '+' + t.r + ' rare' : '+' + t.c + ' common'; }
 function frontGain(w, i) {
-  const remain = 100 - w.p[i], win = Math.min(remain, warGain(SAVE.difficulty, false));
-  if (!remain) return warAtk(w, i) ? 'Win to hold 100% · missed defence falls to 50%' : 'Replay · no liberation change';
-  const extra = Math.min(10, remain - win);
-  return 'Win +' + win + '%' + (extra ? ' · side objective +' + extra + '%' : '') + (w.p[i] ? ' · loss or quit after 2 min −' + Math.min(10, w.p[i]) + '%' : ' · no ground at risk');
+  if (i < 0) return '';
+  return w.p[i] >= 100 ? 'Replay · no change to the war' : 'Win to liberate it · a loss changes nothing';
 }
-function frontOrdersHtml(w, i) {
-  if (G.daily || i < 0) return '';
-  const t = frontTask(w, i);
-  const label = G.world ? nestWord(G.world, 1).toLowerCase() : 'nest';
-  return '<div class="front-orders" id="frontOrders"><div><strong>' +
-    (t ? 'Optional · ' + t.name + ' ' + (1 + (w.tasks[i] || 0)) + '/3' : 'Orders complete') +
-    '</strong><span id="frontForecast">' + frontGain(w, i) + '</span></div>' +
-    (t ? '<p>' + t.goal.replace('nest or factory', label) + (t === FRONT_TASK[2] ? '' : ', then extract') + ' · <b>' + frontReward(t) + '</b></p>' : '') + '</div>';
-}
-function frontRoutes(w, P, i) {
-  const routes = P[i].adj.map(j => warInfo(P[j].level).name + (warOpen(w, P, j) ? ' ✓' : ' 🔒')).join(' · ');
-  const lock = warStateOf(w, P, i) === 'locked';
-  return '<div class="front-routes">' + (lock ? 'Reach via a liberated neighbour' : frontGain(w, i)) +
-    '<br>Linked worlds · ' + routes + '</div>';
-}
+function frontOrdersHtml() { return ''; } // planet orders are gone: every planet is a single mission
+function frontRoutes(w, P, i) { return '<div class="front-routes">' + (typeof warStepText === 'function' ? warStepText(w, P, i) : frontGain(w, i)) + '</div>'; }
 function frontReport(rep, level, win, quit) {
   if (rep.i < 0) return;
-  SAVE.lastFront = { level, win, quit: !!quit, from: rep.from, to: rep.to, freed: !!rep.freed, defended: !!rep.defended,
-    lost: rep.lostLevels, opened: rep.opened.length };
+  SAVE.lastFront = { level, win, quit: !!quit, from: rep.from, to: rep.to, freed: !!rep.freed, defended: false, lost: [], opened: rep.opened.length };
 }
 function frontLastHtml() {
   const l = SAVE.lastFront;
   if (!l) return '';
-  const changes = [
-    l.quit ? 'Abandoned' : l.defended ? 'Defence held' : l.win ? 'Extracted' : 'Failed',
-    'M' + l.level + ' · ' + l.from + '% → ' + l.to + '%'
-  ];
+  const changes = [l.quit ? 'Abandoned' : l.win ? 'Extracted' : 'Failed', 'M' + l.level + ' · ' + (l.to >= 100 && l.from < 100 ? 'liberated' : l.to >= 100 ? 'replayed' : 'still held by the enemy')];
   if (l.freed) changes.push('Sector secured');
-  if (l.opened) changes.push(l.opened + (l.opened === 1 ? ' new route' : ' new routes'));
-  if (l.lost.length) changes.push('Defence expired on ' + l.lost.map(n => 'M' + n).join(', '));
+  if (l.opened) changes.push(l.opened + (l.opened === 1 ? ' planet opened' : ' planets opened'));
   return '<div class="front-last"><b>Last report</b> ' + changes.join(' · ') + '</div>';
 }
 
@@ -59,12 +39,7 @@ function campaignStart() {
   eliteNext = false;
   G.eliteReserve = false;
   if (G.elite) G.lives = G.maxLives = 0;
-  G.front = null;
-  if (!active) return;
-  const i = warIndexOf(G.level);
-  if (i < 0) return;
-  const w = warState(), stage = w.tasks[i] || 0;
-  G.front = { sector: w.s, i, stage, first: false };
+  G.front = null; // planet orders (First cut, Fieldwork, Holdfast) are gone: one mission per planet
 }
 function frontCheck() {
   const t = G.front;

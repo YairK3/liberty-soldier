@@ -228,7 +228,7 @@ requestAnimationFrame(nextFrame);
 
 window.__g = {
   G, SAVE, CM, startMission, spawnAlien, spawnGroup, explode, menuArrow,
-  win() { const w0 = G.world; if (w0.gen) { w0.gen.cells = 3; w0.gen.done = true; w0.cells.forEach(c => { c.carried = false; c.delivered = true; }); } if (w0.main === 'alpha') { w0.alphaDead = true; if (G.alpha) G.alpha.hp = 0; } m2Win(w0); qmWin(w0); G.world.terminals.forEach(t => { t.done = true; t.progress = 1; t.unlocked = true; }); G.world.nests.forEach(n => { n.dead = true; n.hp = 0; n.holes.forEach(h => { h.dead = true; }); }); checkObjectives(); },
+  win() { const w0 = G.world; if (w0.gen) { w0.gen.cells = 3; w0.gen.done = true; w0.cells.forEach(c => { c.carried = false; c.delivered = true; }); } if (w0.main === 'alpha') { w0.alphaDead = true; if (G.alpha) G.alpha.hp = 0; } if (w0.main === 'boss' && w0.colo) { w0.colo.dead = true; for (const B of G.colossi || []) B.dead = true; } m2Win(w0); qmWin(w0); G.world.terminals.forEach(t => { t.done = true; t.progress = 1; t.unlocked = true; }); G.world.nests.forEach(n => { n.dead = true; n.hp = 0; n.holes.forEach(h => { h.dead = true; }); }); checkObjectives(); },
   tp(x, y) { G.player.x = x; G.player.y = y; },
   god() { G.player.hp = 1e9; },
   AQ, FX,

@@ -4,11 +4,25 @@ const ROCK_PAD = 30; // rocks are registered in every cell their box + pad touch
 
 function blobRadii(rnd, n, lo, hi) { const r = []; for (let i = 0; i < n; i++) r.push(lo + rnd() * (hi - lo)); return r; }
 
+/* a planet's name: the seeded draw, with the suffix moved on when an earlier planet of the same campaign sector already
+   has that name (the war map shows twelve at once; 10b-warmap.js). Pure, memoised. */
+const PNAME = new Map();
+function planetName(level) {
+  level = level | 0;
+  if (PNAME.has(level)) return PNAME.get(level);
+  const r = mulberry32((level * 2654435761) ^ 0x5eed1234), a = NAME_A[(r() * NAME_A.length) | 0] + NAME_B[(r() * NAME_B.length) | 0], c = (r() * NAME_C.length) | 0;
+  const per = typeof CAMP_N !== 'undefined' ? CAMP_N * 2 : 12, first = level - ((((level - 1) % per) + per) % per), taken = new Set();
+  for (let L = Math.max(1, first); L < level; L++) taken.add(planetName(L));
+  let name = a + ' ' + NAME_C[c];
+  for (let k = 1; k < NAME_C.length && taken.has(name); k++) name = a + ' ' + NAME_C[(c + k) % NAME_C.length];
+  PNAME.set(level, name);
+  return name;
+}
 function genWorld(level) {
   const rnd = mulberry32((level * 2654435761) ^ 0x5eed1234);
   const W = 3600, H = 3600;
   const pal = PALETTES[(level - 1) % PALETTES.length];
-  const name = NAME_A[(rnd() * NAME_A.length) | 0] + NAME_B[(rnd() * NAME_B.length) | 0] + ' ' + NAME_C[(rnd() * NAME_C.length) | 0];
+  rnd(); rnd(); rnd(); const name = planetName(level); // the same three draws as always, so the layout never shifts
   const w = { level, W, H, pal, name, rocks: [], terminals: [], nests: [], extract: null, start: null, props: [],
     craters: [], haze: [], cracks: [], pools: [], bones: [], maws: [], pebbles: [] };
 

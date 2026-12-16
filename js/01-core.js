@@ -117,8 +117,8 @@ function sanitizeSave(s) {
   }
   else if (def.kills) def.wpn[def.primary] = { k: Math.floor(def.kills / 2), a: {} }; // old saves: half the lifetime kills go to the primary in use
   def.lib = int(s.lib, 0, 0, 99); def.sector = int(s.sector, 1, 1, 9999);
-  const wr = s.war; // sector war map (10b-warmap.js): null = old save, migrated from lib/best on first use
-  if (wr && typeof wr === 'object' && Array.isArray(wr.p)) def.war = { s: int(wr.s, 1, 1, 9999), p: wr.p.slice(0, 12).map(v => int(v, 0, 0, 100)), a: (Array.isArray(wr.a) ? wr.a : []).filter(e => e && typeof e === 'object').slice(0, 4).map(e => ({ i: int(e.i, 0, 0, 11), left: int(e.left, 1, 1, 9) })), n: int(wr.n, 0, 0, 1e6) };
+  const wr = s.war; // campaign war map (10b-warmap.js): null or v 1 = old save, migrated from best on first use
+  if (wr && typeof wr === 'object' && Array.isArray(wr.p)) def.war = { v: wr.v === 2 ? 2 : 1, s: int(wr.s, 1, 1, 9999), p: wr.p.slice(0, 12).map(v => int(v, 0, 0, 100)), a: (Array.isArray(wr.a) ? wr.a : []).filter(e => e && typeof e === 'object').slice(0, 4).map(e => ({ i: int(e.i, 0, 0, 11), left: int(e.left, 1, 1, 9) })), n: int(wr.n, 0, 0, 1e6) };
   if (def.war) {
     def.war.tasks = (Array.isArray(wr.tasks) ? wr.tasks : []).slice(0, 12).map(n => int(n, 0, 0, 3));
     def.war.routes = int(wr.routes, 0, 0, 4095);
