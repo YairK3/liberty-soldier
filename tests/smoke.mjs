@@ -319,6 +319,41 @@ try {
     await page.close();
   }
 
+  console.log('Ship Management purchases');
+  {
+    const page = await open({ level: 3, best: 3, wins: 2, tutDone: true });
+    const buy = async i => { await page.click(`#tBody .sm-row[data-i="${i}"]`); await page.click('#smBuy'); };
+    const bank = () => page.evaluate(() => ({ c: SAVE.samples.c, r: SAVE.samples.r }));
+    check(await page.evaluate(() => { TERM.go('ship', 'destroyer'); return document.querySelectorAll('#tBody .sm-row').length; }) === 7, 'the Destroyer tab lists seven departments');
+    const s = await page.evaluate(() => { // a locked permit: step through the departments until one has some
+      SAVE.samples = { c: 900, r: 90 }; TERM.go('ship', 'stratagems');
+      for (let n = 0; n < SM_DEPTS.length && !document.querySelector('#tBody .sm-row.lock'); n++) TERM.cat(1);
+      const i = +document.querySelector('#tBody .sm-row.lock').dataset.i;
+      return { i, id: smRows('stratagems')[i].key, cost: UNLOCK_COST[smRows('stratagems')[i].key] };
+    });
+    await buy(s.i);
+    const b1 = await bank();
+    check(await page.evaluate(id => isUnlocked(id) && JSON.parse(localStorage.getItem('hive_drop_v1')).unlocked.includes(id), s.id) && b1.c === 900 - s.cost.c && b1.r === 90 - s.cost.r, 'buying a locked permit (' + s.id + ') unlocks it, spends its cost and saves');
+    const m = await page.evaluate(() => { // a module below tier 2, and its row two tiers up
+      TERM.go('ship', 'module');
+      for (let n = 0; n < SM_DEPTS.length && !smRows('module').some(r => r.L < 2); n++) TERM.cat(1);
+      const i = smRows('module').findIndex(r => r.L < 2 && r.t === r.L + 2), r = smRows('module')[i];
+      return { i, id: r.m.id, L: r.L, cost: SHIP_TIER_COST[r.L] };
+    });
+    await buy(m.i);
+    const b2 = await bank();
+    check(await page.evaluate(m => moduleLvl(m.id) === m.L && +document.querySelector('#tBody .sm-row.on.next')?.dataset.i === m.i - 1, m) && b2.c === b1.c && b2.r === b1.r, 'a tier out of order is refused, spends nothing and selects the tier that comes next');
+    await page.click('#smBuy');
+    const b3 = await bank();
+    check(await page.evaluate(m => SAVE.ship[m.id] === m.L + 1, m) && b3.c === b2.c - m.cost.c && b3.r === b2.r - m.cost.r, 'the next tier of ' + m.id + ' installs and spends its cost');
+    await page.evaluate(() => { SAVE.samples = { c: 0, r: 0 }; });
+    await buy(m.i); // now the next tier
+    const z = await page.evaluate(m => ({ same: SAVE.ship[m.id] === m.L + 1 && SAVE.samples.c === 0 && SAVE.samples.r === 0, toast: /Not enough/i.test(document.querySelector('#tBody .t-toast.bad')?.textContent) }), m);
+    check(z.same, 'with no samples a purchase is refused and nothing changes');
+    check(z.toast, 'a refused purchase says why (Not enough samples)');
+    await page.close();
+  }
+
   console.log('Weapon attachments');
   {
     const page = await open({ level: 2, best: 2, wins: 1, kills: 0, tutDone: true, wpn: { rifle: { k: 70, a: {} } } });
