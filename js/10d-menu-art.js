@@ -973,82 +973,769 @@
 
   /* ---------- scenes ---------- */
   const SC = {};
-  SC.jet = (g, h, t, u) => {
-    const w = h.w, id = h.spec.id, P = h.sc.P, x = -60 + (w + 140) * (u / 0.62), y = 62 + Math.sin(u * 3) * 3;
-    const drops = id === 'strafe' ? [] : id === 'heavy' ? [0.5] : id === 'cluster' ? [0.42] : id === 'napalm2' ? [0.3, 0.45, 0.6] : [0.38, 0.52];
-    if (id === 'strafe') { // gun run: tracers stitch a line of impacts under the jet
-      for (let i = 0; i < 14; i++) { const ti = 0.18 + i * 0.022, ix = -60 + (w + 140) * (ti / 0.62) + 70, age = (u - ti) * P; if (age < 0) continue;
-        if (age < 0.12) streak(g, ix - 50, y + 10, ix, GY, '255,220,140', 1.4);
-        blast(g, ix, GY, age - 0.1, 7, 900 + i, false); }
-    } else for (const [k, d] of drops.entries()) {
-      const bx0 = -60 + (w + 140) * (d / 0.62), age = (u - d) * P; if (age < 0) continue;
-      const fall = Math.min(1, age / 0.7), bx = bx0 + fall * 60, by = y + 8 + fall * fall * (GY - y - 8);
-      if (fall < 1) { g.fillStyle = '#0a0d10'; g.save(); g.translate(bx, by); g.rotate(0.5 - fall * 0.4); g.fillRect(-5, -2, 10, 4); g.restore(); continue; }
-      const a2 = age - 0.7;
-      if (id === 'cluster') for (let i = 0; i < 9; i++) blast(g, bx - 40 + i * 12 + Math.sin(i * 7) * 6, GY + (i % 3) * 3, a2 - i * 0.05, 9, 300 + i);
-      else if (id === 'napalm' || id === 'napalm2') { flames(g, bx - (id === 'napalm2' ? 70 : 55), bx + 65, GY + 2, 46, t, cl(a2 / 0.3) * cl((P - a2 * 0.6) / 1), 70 + k); blast(g, bx, GY, a2, 12, 50 + k); }
-      else blast(g, bx, GY, a2, id === 'heavy' ? 30 : 16, 40 + k);
+  /* ======== air strikes (SC.jet) and orbital strikes (SC.orbital) ========
+     A small sprite kit baked once at a fixed size (fireballs, flame tongues, smoke in a few colours, tinted glows), a ground
+     plane for depth (jetY/jetS), our Falcon-1, its ordnance and a stateless explosion built from those sprites. */
+  const JET_SPR = {};
+  const JET_SMK = { sD: [50, 40, 34], sK: [30, 24, 21], sG: [150, 148, 146], sV: [212, 206, 198], sGas: [126, 196, 64], sDu: [124, 96, 70], sB: [130, 200, 255] };
+  const jetY = z => GY + 4 + z * 52, jetS = z => 0.7 + z * 1.6; // depth z 0 (horizon) .. 1 (by the camera) -> feet y and scale
+  const jetR = (i, s) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); }; // a stable random per index
+  const jetRim = (h, a) => ca(PAL[h.sc.pal].sun, a);
+  const jetHex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const jetMix = (a, b, k) => { const A = jetHex(a), B = jetHex(b); return `rgb(${Math.round(A[0] + (B[0] - A[0]) * k)},${Math.round(A[1] + (B[1] - A[1]) * k)},${Math.round(A[2] + (B[2] - A[2]) * k)})`; };
+  const jetCol = (h, z) => jetMix('#100a07', PAL[h.sc.pal].far, cl((1 - z) * 0.55)); // bugs fade into the haze with distance
+  function jetNoise(seed) {
+    const r = rng(seed), v = new Float32Array(64); for (let i = 0; i < 64; i++) v[i] = r();
+    const at = (X, Y) => v[(Y & 7) * 8 + (X & 7)];
+    return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      return (at(xi, yi) * (1 - sx) + at(xi + 1, yi) * sx) * (1 - sy) + (at(xi, yi + 1) * (1 - sx) + at(xi + 1, yi + 1) * sx) * sy; };
+  }
+  function jetBake(key, N, fn) {
+    const c = off(N, N), g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data, nz = jetNoise(hash(key));
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const dx = (x + 0.5) / N * 2 - 1, dy = (y + 0.5) / N * 2 - 1, fx = x / N * 5, fy = y / N * 5;
+      const n = nz(fx, fy) * 0.5 + nz(fx * 2.1 + 3.3, fy * 2.1) * 0.3 + nz(fx * 4.3, fy * 4.3 + 5.1) * 0.2, p = fn(dx, dy, Math.sqrt(dx * dx + dy * dy), n), i = (y * N + x) * 4;
+      d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = p[3];
     }
-    if (u < 0.62) { jetSide(g, x, y, 1.15); if (id === 'napalm2') jetSide(g, x - 70, y - 24, 0.9); }
-  };
-  SC.jet.meta = () => ({ pal: 'dusk', P: 4.2, hero: 0.55 });
-  SC.orbital = (g, h, t, u) => {
-    const w = h.w, id = h.spec.id, P = h.sc.P, cx = w * 0.56, rgb = h.sc.rgb;
-    if (u < 0.3 && id !== 'salvo') { const k = 0.5 + 0.5 * Math.sin(t * 20); beam(g, cx - 40, 0, GY, 2.5, '255,70,50', 0.25 + 0.35 * k); radial(g, cx - 40, GY, 5, [[0, 'rgba(255,90,60,.9)'], [1, 'rgba(255,90,60,0)']]); }
-    if (id === 'precision' || id === 'heavy') { const ti = 0.32, age = (u - ti) * P; if (age < 0 && age > -0.35) streak(g, cx, GY - 400 * (-age / 0.35) - 60, cx, GY - 400 * (-age / 0.35), '255,200,120', 3); blast(g, cx, GY, age, 22, 7); }
-    else if (id === 'barrage' || id === 'creep' || id === 'salvo') {
-      const n = id === 'creep' ? 12 : 10;
-      for (let i = 0; i < n; i++) {
-        const ti = 0.28 + i * (id === 'creep' ? 0.045 : 0.05), ix = id === 'creep' ? w * 0.22 + i * (w * 0.06) + (i % 3) * 8 : cx - 120 + ((i * 97) % 240), age = (u - ti) * P;
-        if (age < 0 && age > -0.3) { const k = -age / 0.3; if (id === 'salvo') streak(g, ix - 160 * k - 20, GY - 150 * Math.sin(k * Math.PI) - 10, ix - 160 * k, GY - 150 * Math.sin(k * Math.PI), '255,200,120', 2.2); else streak(g, ix + 80 * k - 30, GY - 300 * k - 50, ix + 80 * k, GY - 300 * k, '255,200,120', 2.4); }
-        blast(g, ix, GY + (i % 2) * 3, age, 15 + (i % 3) * 3, 100 + i);
-      }
-      if (id === 'salvo' && u > 0.1 && u < 0.6) radial(g, 0, GY - 30, 30 * (0.5 + 0.5 * Math.sin(t * 30)), [[0, 'rgba(255,220,150,.6)'], [1, 'rgba(255,120,40,0)']]);
-    } else if (id === 'laser') {
-      const on = cl((u - 0.28) / 0.04) * cl((0.92 - u) / 0.05), lx = cx - 120 + 240 * sm((u - 0.28) / 0.64);
-      if (on > 0) { beam(g, lx, 0, GY, 7, '255,80,60', on); beam(g, lx, 0, GY, 2.2, '255,240,220', on);
-        g.save(); g.globalCompositeOperation = 'lighter'; radial(g, lx, GY, 30, [[0, `rgba(255,220,180,${on})`], [0.3, `rgba(255,90,40,${0.6 * on})`], [1, 'rgba(255,60,20,0)']]); g.restore();
-        for (let i = 0; i < 6; i++) smokePuff(g, lx - 10 - i * 14 - ((t * 20) % 14), GY - 10 - i * 7, 10 + i * 3, 0.25 * on * (1 - i / 6), '60,40,34'); }
-    } else if (id === 'gas' || id === 'veil') {
-      const age = (u - 0.32) * P, k = cl(age / 0.8) * cl((P * 0.68 - age) / 1);
-      if (age < 0 && age > -0.3) streak(g, cx + 30, GY + 300 * (age / 0.3) - 40, cx + 30, GY + 300 * (age / 0.3), '255,220,160', 2.4);
-      if (age > 0) { blast(g, cx + 30, GY, age, 9, 3);
-        const col = id === 'gas' ? '120,220,80' : '150,158,166', n = id === 'gas' ? 14 : 18;
-        for (let i = 0; i < n; i++) { const r = rng(40 + i), px = id === 'gas' ? cx + 30 + (r() - 0.5) * 220 * k : cx + 30 - 200 + i * 24, py = GY - 6 - r() * (id === 'gas' ? 40 : 90) * k, pr = (18 + r() * 22) * (0.4 + k);
-          smokePuff(g, px + Math.sin(t * 0.8 + i) * 6, py + Math.cos(t * 0.6 + i) * 3, pr, (id === 'gas' ? 0.32 : 0.55) * k, col); }
-        if (id === 'gas') for (let i = 0; i < 3; i++) bug(g, cx - 60 + i * 50, GY, 0.85, t * (2 + i), -1, '#1d2410', 'rgba(190,255,120,.9)');
-      }
-    } else if (id === 'stun') {
-      const age = (u - 0.32) * P; if (age < 0 && age > -0.3) streak(g, cx, GY + 300 * (age / 0.3) - 40, cx, GY + 300 * (age / 0.3), '180,230,255', 2.4);
-      if (age > 0) { const k = cl(age / 0.4), f = cl((P * 0.66 - age) / 0.6), R = 30 + 110 * k;
-        g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(150,220,255,${0.8 * f})`; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, GY, R, R * 0.22, 0, 0, TAU); g.stroke();
-        radial(g, cx, GY - 20, R, [[0, `rgba(150,220,255,${0.25 * f})`], [1, 'rgba(120,200,255,0)']]); g.restore();
-        for (let i = 0; i < 4; i++) { const bx = cx - 90 + i * 60; bug(g, bx, GY, 0.9, 0, i % 2 ? 1 : -1, '#0e1a24', 'rgba(170,230,255,1)'); if (f > 0 && Math.sin(t * 13 + i * 3) > 0.2) bolt(g, cx, GY - 30, bx, GY - 10, '140,210,255', (t * 12 | 0) + i, 14); }
-        blast(g, cx, GY, age, 10, 9, true); }
-    } else if (id === 'lance') {
-      bug(g, cx + 10, GY, 2.1, t * 0.6, -1, '#120b08', null, true);
-      const age = (u - 0.38) * P;
-      if (age > -0.12 && age < 0.5) { const k = age < 0 ? 0.4 : 1 - age / 0.5; beam(g, cx, 0, GY, 4, '255,120,90', k); beam(g, cx, 0, GY, 1.4, '255,255,255', k); }
-      blast(g, cx, GY - 8, age, 26, 21);
-    } else if (id === 'nuke') {
-      const age = (u - 0.16) * P;
-      if (age > 0) {
-        const k = cl(age / 2.4);
-        if (age < 0.5) { g.fillStyle = `rgba(255,250,235,${0.9 * (1 - age / 0.5)})`; g.fillRect(0, 0, w, BH); }
-        g.save(); g.globalCompositeOperation = 'lighter';
-        g.strokeStyle = `rgba(255,230,200,${0.7 * (1 - cl(age / 1.6))})`; g.lineWidth = 3; g.beginPath(); g.ellipse(cx, GY, 40 + age * 220, (40 + age * 220) * 0.16, 0, 0, TAU); g.stroke(); g.restore();
-        const top = GY - 30 - 110 * k, capR = 26 + 34 * k;
-        for (let i = 0; i < 10; i++) smokePuff(g, cx + Math.sin(i * 1.7) * 10, GY - (GY - top) * (i / 10), 14 + i * 1.4, 0.7, '70,44,30');
-        for (let i = 0; i < 12; i++) { const a0 = i / 12 * TAU; smokePuff(g, cx + Math.cos(a0) * capR * 0.8, top + Math.sin(a0) * capR * 0.35, capR * 0.55, 0.75, '90,52,34'); }
-        g.save(); g.globalCompositeOperation = 'lighter'; radial(g, cx, top, capR * 1.2, [[0, `rgba(255,210,140,${0.85 * (1 - k * 0.6)})`], [0.5, `rgba(255,110,40,${0.5 * (1 - k * 0.5)})`], [1, 'rgba(200,60,20,0)']]);
-        radial(g, cx, GY - 10, 90, [[0, `rgba(255,170,90,${0.5 * (1 - k * 0.5)})`], [1, 'rgba(255,100,40,0)']]); g.restore();
-        for (let i = 0; i < 8; i++) smokePuff(g, cx - 160 + i * 46, GY - 6, 22 + k * 20, 0.45 * k, '80,58,44');
-      }
+    g.putImageData(im, 0, 0); return (JET_SPR[key] = c);
+  }
+  function jetGlow(rgb) {
+    const k = 'g' + rgb; let c = JET_SPR[k]; if (c) return c;
+    c = off(128, 128); const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.16, `rgba(${rgb},.62)`); gr.addColorStop(0.42, `rgba(${rgb},.2)`); gr.addColorStop(0.75, `rgba(${rgb},.05)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return (JET_SPR[k] = c);
+  }
+  function jetSpr(k) { // fH hot fireball, fC cooling fireball, fl flame tongue, s* smoke puffs (JET_SMK); a trailing digit picks a variant
+    const c = JET_SPR[k]; if (c) return c;
+    const b = k.replace(/\d+$/, '');
+    if (b === 'fH') return jetBake(k, 96, (dx, dy, d, n) => { const q = sm(1 - d * (0.72 + 0.6 * n)) * cl((1 - d) * 5), e = q * (0.45 + 0.75 * n); return [255, 255 * cl(0.3 + e), 255 * cl(e * 1.6 - 0.5), 255 * cl(q * 1.5)]; });
+    if (b === 'fC') return jetBake(k, 96, (dx, dy, d, n) => { const q = sm(1 - d * (0.68 + 0.65 * n)) * cl((1 - d) * 5), e = q * (0.35 + 0.85 * n); return [240, 255 * cl(0.08 + e * 0.6), 255 * cl(e * 0.28), 215 * cl(q * 1.2)]; });
+    if (b === 'fl') return jetBake(k, 96, (dx, dy, d, n) => {
+      const yy = (dy + 1) / 2, hw = 0.1 + 0.8 * Math.pow(yy, 0.75), xx = Math.abs(dx + (n - 0.5) * 0.8 * (1 - yy)) / hw;
+      const q = sm(1 - xx) * sm(yy * 2.4 + (n - 0.5) * 0.7) * sm((1 - yy) / 0.1) * cl(yy * 8) * cl((1 - Math.abs(dx)) * 6), e = q * (0.3 + 0.75 * yy);
+      return [255, 255 * cl(0.22 + e * 0.95), 255 * cl(e * 1.4 - 0.6), 255 * cl(q * 1.4)];
+    });
+    const m = JET_SMK[b];
+    if (m) return jetBake(k, 96, (dx, dy, d, n) => { const a = sm((1 - d) / 0.55 - (n - 0.5) * 1.3) * cl((1 - d) * 6), L = 0.5 + 0.9 * cl(0.4 + dx * 0.22 - dy * 0.5 + (n - 0.5) * 0.9); return [m[0] * L, m[1] * L, m[2] * L, 255 * a * (0.6 + 0.4 * n)]; });
+    return jetGlow('255,255,255');
+  }
+  function jetPut(g, img, x, y, w, hh, a) { if (!(a > 0.004) || w < 0.2 || hh < 0.2) return; g.globalAlpha = a < 1 ? a : 1; g.drawImage(img, x - w / 2, y - hh / 2, w, hh); }
+  function jetPoly(g, a) { g.beginPath(); g.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 2) g.lineTo(a[i], a[i + 1]); g.closePath(); g.fill(); }
+  function jetFlash(g, w, rgb, a) { if (a <= 0.005) return; g.globalCompositeOperation = 'lighter'; g.globalAlpha = cl(a); g.fillStyle = `rgb(${rgb})`; g.fillRect(-2, -2, w + 4, BH + 4); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+
+  /* an explosion, stateless in its age: ground light, billowing smoke, a dirt plume, fireball lobes, flash, shock ring, sparks and chunks.
+     o: life, smoke (count), sk (smoke sprite), sa (smoke alpha), plume (height x), lobes, fd (fire seconds), ring (speed x, 0 = none), sparks, chunks, cold */
+  function jetBoom(g, x, y, age, R, seed, o) {
+    o = o || {}; const life = o.life || 2.8; if (age < 0 || age > life) return;
+    const r = rng(seed), out = cl((life - age) / 1), cold = !!o.cold;
+    g.globalCompositeOperation = 'lighter';
+    const lit = cl(1 - age / (o.litT || 1.1));
+    if (lit > 0) jetPut(g, jetGlow(cold ? '110,180,255' : '255,120,40'), x, y, R * 7, R * 1.7, 0.75 * lit * lit);
+    g.globalCompositeOperation = 'source-over';
+    const ns = o.smoke == null ? 5 : o.smoke, sk = o.sk || 'sD';
+    for (let i = 0; i < ns; i++) {
+      const st = 0.05 + r() * 0.2, ox = (r() - 0.5) * R * 1.3, rise = R * (0.8 + r() * 1.1) * (o.rise || 1), pr0 = R * (0.5 + r() * 0.35), tt = age - st;
+      if (tt < 0) continue;
+      const k = 1 - Math.exp(-tt * 1.5), pr = pr0 * (1 + k * 1.3);
+      jetPut(g, jetSpr(sk + (i % 3)), x + ox * (1 + k * 0.5) + tt * 6, y - R * 0.25 - rise * k - tt * 5, pr * 2, pr * 2, (o.sa || 0.85) * cl(tt / 0.22) * out);
     }
-    if (id !== 'nuke' && id !== 'lance' && id !== 'stun' && id !== 'gas') for (let i = 0; i < 3; i++) { const bx = (w * 0.9 - ((t * 22 + i * 70) % (w * 0.5))); bug(g, bx, GY + 1, 0.75, t * 9 + i, -1); }
+    if (o.plume !== 0 && age < 1) { // dirt thrown straight up
+      const k = 1 - Math.exp(-age * 7), pl = o.plume || 1;
+      jetPut(g, jetSpr('sDu0'), x, y - R * 1.1 * k * pl, R * (0.8 + k * 0.5), R * 2.4 * k * pl, 0.9 * cl((1 - age) / 0.6));
+    }
+    g.globalCompositeOperation = 'lighter';
+    const nf = o.lobes || 5, fd = o.fd || 0.85;
+    for (let i = 0; i < nf; i++) {
+      const a0 = r() * TAU, d0 = r() * R * 0.55, st = r() * 0.07, rr = R * (0.5 + r() * 0.45), tt = age - st;
+      if (tt < 0 || tt > fd) continue;
+      const q = tt / fd, gr = 1 - Math.exp(-tt * 10), px = x + Math.cos(a0) * d0 * (0.5 + gr), py = y - R * 0.3 + Math.sin(a0) * d0 * 0.45 - q * R * 0.7, pr = rr * (0.35 + gr * 0.85);
+      if (cold) { jetPut(g, jetSpr('sB' + (i % 3)), px, py, pr * 2.2, pr * 2.2, (1 - q) * 0.9); jetPut(g, jetGlow('200,235,255'), px, py, pr * 1.6, pr * 1.6, (1 - q) * (1 - q)); }
+      else { jetPut(g, jetSpr('fH' + (i % 3)), px, py, pr * 2, pr * 2, (1 - q) * (1 - q) * 1.2); jetPut(g, jetSpr('fC' + (i % 3)), px, py - q * R * 0.2, pr * 2.3, pr * 2.3, sm(1 - q) * 0.9); }
+    }
+    if (age < 0.12) jetPut(g, jetGlow(cold ? '200,235,255' : '255,245,225'), x, y - R * 0.3, R * 6, R * 4.5, 1 - age / 0.12);
+    if (o.ring !== 0 && age < 0.45) { const rr = R * (1.2 + age * 9 * (o.ring || 1)); g.globalAlpha = 0.45 * (1 - age / 0.45) ** 1.5; g.strokeStyle = cold ? '#bfe6ff' : '#ffd9a8'; g.lineWidth = 0.7 + R * 0.025; g.beginPath(); g.ellipse(x, y, rr, rr * 0.2, 0, 0, TAU); g.stroke(); }
+    const nk = o.sparks == null ? 10 : o.sparks; g.lineCap = 'round'; g.strokeStyle = cold ? '#d8f2ff' : '#ffd890'; g.lineWidth = 0.7 + R * 0.03;
+    for (let i = 0; i < nk; i++) {
+      const a0 = -Math.PI / 2 + (r() - 0.5) * 2.4, v = R * (4 + r() * 7), T = 0.35 + r() * 0.4;
+      if (age > T) continue;
+      const t0 = Math.max(0, age - 0.05);
+      g.globalAlpha = 1 - age / T; g.beginPath(); g.moveTo(x + Math.cos(a0) * v * t0, y - R * 0.2 + Math.sin(a0) * v * t0 + R * 9 * t0 * t0); g.lineTo(x + Math.cos(a0) * v * age, y - R * 0.2 + Math.sin(a0) * v * age + R * 9 * age * age); g.stroke();
+    }
+    g.globalCompositeOperation = 'source-over';
+    const nc = o.chunks == null ? 7 : o.chunks, gR = R * 14; g.fillStyle = o.chunkCol || '#120c08'; g.globalAlpha = out; g.beginPath();
+    for (let i = 0; i < nc; i++) {
+      const a0 = -Math.PI / 2 + (r() - 0.5) * 2, v = R * (3 + r() * 5), cs = Math.min(4, R * (0.04 + r() * 0.05)), vy = -Math.sin(a0) * v, fl = 2 * vy / gR, tt = Math.min(age, fl), sp = (r() - 0.5) * 30 * Math.min(age, fl);
+      const px = x + Math.cos(a0) * v * tt, py = y - vy * tt + 0.5 * gR * tt * tt, c = Math.cos(sp) * cs, d = Math.sin(sp) * cs;
+      g.moveTo(px + c * 1.3, py + d * 1.3); g.lineTo(px - d, py + c); g.lineTo(px - c * 0.9, py - d * 0.7); g.closePath();
+    }
+    g.fill(); g.globalAlpha = 1;
+  }
+  /* a Swarm bug on the ground plane (the shared side-view bug), with a sun rim, burning, or flung and dead.
+     o: a (alpha), col, rim, eye, big, burn (0..1), dead (seconds since it died, or < 0), fling [vx, vy, spin, flight time], ph0 (legs when it died) */
+  const JET_STILL = [0, 0, Math.PI, 0.4];
+  function jetBug(g, x, y, s, dir, ph, o) {
+    const a = o.a == null ? 1 : o.a; if (a <= 0.01) return;
+    g.globalAlpha = a;
+    if (o.dead != null && o.dead >= 0) {
+      const f = o.fling || JET_STILL, T = f[3], tt = Math.min(o.dead, T), q = tt / T, fl = sm((o.dead - T) / 0.16); // flies tilted, rolls over when it lands
+      g.save(); g.translate(x + f[0] * tt, y - f[1] * tt * (1 - q) - 8 * s + fl * 3 * s); g.rotate((f[2] < 0 ? -0.5 : 0.5) * Math.sin(q * Math.PI) + f[2] * fl); bug(g, 0, 8 * s, s, o.ph0 || 0, dir, o.char || '#0b0705', false, o.big); g.restore();
+    } else {
+      if (o.rim) bug(g, x + 0.5 * s, y - 0.7 * s, s, ph, dir, o.rim, false, o.big);
+      bug(g, x, y, s, ph, dir, o.col, o.eye, o.big);
+    }
+    if (o.burn > 0) {
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) { const f = 0.75 + 0.25 * Math.sin(o.t * 13 + i * 2.1 + x); jetPut(g, jetSpr('fl' + i), x + (i - 1) * 9 * s, y - 12 * s - 9 * s * f, 13 * s, 30 * s * f * o.burn, a * o.burn); }
+      jetPut(g, jetGlow('255,130,40'), x, y - 8 * s, 50 * s, 30 * s, 0.5 * a * o.burn);
+      g.globalCompositeOperation = 'source-over';
+    }
+    g.globalAlpha = 1;
+  }
+  /* a stratagem beacon on the ground: a light column into the sky in the category colour, a blinking lamp and a pulse ring */
+  function jetBeacon(g, x, y, s, T, a, rgb) {
+    if (a <= 0.01) return;
+    const bl = 0.5 + 0.5 * Math.sin(T * TAU * 2.2), pu = (T * 1.3) % 1;
+    g.globalCompositeOperation = 'lighter';
+    const gr = g.createLinearGradient(0, y, 0, 0); gr.addColorStop(0, `rgba(${rgb},${0.6 * a})`); gr.addColorStop(0.45, `rgba(${rgb},${0.2 * a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.fillRect(x - 2.2 * s, 0, 4.4 * s, y - 7 * s); g.fillRect(x - 0.5 * s, 0, 1 * s, y - 7 * s);
+    jetPut(g, jetGlow(rgb), x, y, 70 * s, 16 * s, (0.55 + 0.3 * bl) * a);
+    g.globalAlpha = (1 - pu) * a * 0.8; g.strokeStyle = `rgb(${rgb})`; g.lineWidth = 0.9; g.beginPath(); g.ellipse(x, y, (5 + pu * 34) * s, (5 + pu * 34) * s * 0.22, 0, 0, TAU); g.stroke();
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = a;
+    g.fillStyle = '#14181d'; g.fillRect(x - 2.4 * s, y - 7.5 * s, 4.8 * s, 7.5 * s); g.fillStyle = `rgb(${rgb})`; g.fillRect(x - 2.4 * s, y - 5 * s, 4.8 * s, 1.3 * s);
+    g.globalCompositeOperation = 'lighter'; jetPut(g, jetGlow(rgb), x, y - 8 * s, 22 * s * (0.5 + 0.5 * bl), 22 * s * (0.5 + 0.5 * bl), a); jetPut(g, jetGlow('255,255,255'), x, y - 8 * s, 5 * s, 5 * s, a * (0.4 + 0.6 * bl));
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
+  /* an incoming shell: the head at (x, y) travelling along ang (pi/2 = straight down) with a hot trail of length len */
+  function jetShell(g, x, y, ang, len, s, col) {
+    const dx = Math.cos(ang), dy = Math.sin(ang), tx = x - dx * len, ty = y - dy * len, nx = -dy * 2.4 * s, ny = dx * 2.4 * s;
+    g.globalCompositeOperation = 'lighter';
+    const gr = g.createLinearGradient(tx, ty, x, y); gr.addColorStop(0, `rgba(${col},0)`); gr.addColorStop(0.7, `rgba(${col},.5)`); gr.addColorStop(1, 'rgba(255,250,235,1)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(tx, ty); g.lineTo(x + nx, y + ny); g.lineTo(x - nx, y - ny); g.closePath(); g.fill();
+    jetPut(g, jetGlow(col), x, y, 30 * s, 30 * s, 0.85); jetPut(g, jetGlow('255,255,245'), x, y, 9 * s, 9 * s, 1);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  }
+  /* our Falcon-1 strike jet in side view, nose right, about 75 units long at scale 1. o: rim, rgb (tail chevron), load(g) (ordnance), gun (muzzle 0..1), burn */
+  const JF = {
+    body: [36, 1.2, 31, -0.4, 24, -2.6, 15, -4, 4, -4.7, -8, -4.5, -22, -4.1, -30, -3.5, -34.5, -2.8, -35, 0, -34.5, 2.6, -28, 3.8, -12, 4.8, 0, 5.6, 10, 4.6, 22, 3, 31, 2.1],
+    canopy: [17, -3.9, 11, -7.2, 3, -8.1, -4, -6.6, -7, -4.5],
+    wingN: [9, 3.2, -22, 13.4, -31, 13.8, -17, 4.4], wingF: [5, -4.4, -16, -9.8, -23, -9.8, -15, -4.3],
+    finN: [-17, -4.2, -27, -16.5, -33, -17, -31, -3.6], finF: [-21, -4.2, -29, -13.5, -33.5, -13.8, -33, -3.4],
+    stab: [-24, 2.8, -35, 8.2, -39.5, 8.4, -33, 2.4], intake: [7, 0.8, -5, 1, -6, 4.6, 5, 5.2],
+    chev: [-24.6, -11.6, -28.6, -11.6, -27, -9.2, -23, -9.2],
   };
-  SC.orbital.meta = id => ({ pal: 'dusk', P: id === 'nuke' ? 6 : id === 'laser' || id === 'creep' || id === 'barrage' ? 5.5 : 4.4,
-    hero: id === 'laser' ? 0.55 : id === 'nuke' ? 0.3 : id === 'barrage' || id === 'creep' ? 0.6 : 0.5 });
+  function jetFalcon(g, x, y, s, pitch, T, o) {
+    g.save(); g.translate(x, y); g.rotate(pitch); g.scale(s, s);
+    g.globalCompositeOperation = 'lighter';
+    let gr = g.createLinearGradient(-35, 0, -240, 0); gr.addColorStop(0, 'rgba(255,170,100,.5)'); gr.addColorStop(0.25, 'rgba(255,120,60,.14)'); gr.addColorStop(1, 'rgba(255,100,50,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(-35, -2.4); g.lineTo(-240, -0.6); g.lineTo(-240, 1.2); g.lineTo(-35, 2.4); g.closePath(); g.fill();
+    gr = g.createLinearGradient(-30, 0, -170, 0); gr.addColorStop(0, 'rgba(235,240,250,.35)'); gr.addColorStop(1, 'rgba(235,240,250,0)');
+    g.strokeStyle = gr; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-31, 13.8); g.lineTo(-170, 13); g.moveTo(-23, -9.8); g.lineTo(-140, -9.5); g.stroke();
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#06080b'; jetPoly(g, JF.wingF); jetPoly(g, JF.finF);
+    gr = g.createLinearGradient(0, -8, 0, 6); gr.addColorStop(0, '#46505b'); gr.addColorStop(0.45, '#1c222a'); gr.addColorStop(1, '#090c10');
+    g.fillStyle = gr; jetPoly(g, JF.body); jetPoly(g, JF.finN);
+    g.fillStyle = '#0d1116'; jetPoly(g, JF.stab);
+    gr = g.createLinearGradient(0, 3, 0, 14); gr.addColorStop(0, '#222932'); gr.addColorStop(1, '#0b0e12'); g.fillStyle = gr; jetPoly(g, JF.wingN);
+    g.fillStyle = '#05070a'; jetPoly(g, JF.intake);
+    gr = g.createLinearGradient(4, -8.5, 6, -4); gr.addColorStop(0, 'rgba(160,200,230,1)'); gr.addColorStop(1, 'rgba(18,30,44,1)'); g.fillStyle = gr; jetPoly(g, JF.canopy);
+    g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(22, -2.4); g.lineTo(22, 3); g.moveTo(-8, -4.4); g.lineTo(-10, 4.8); g.moveTo(-22, -4); g.lineTo(-24, 3.6); g.moveTo(30, 0.7); g.lineTo(-30, 0.5); g.moveTo(0, 3.6); g.lineTo(-24, 11); g.stroke();
+    if (o.rgb) { g.fillStyle = `rgb(${o.rgb})`; jetPoly(g, JF.chev); }
+    if (o.load) o.load(g);
+    g.globalAlpha = 1; g.strokeStyle = o.rim; g.lineWidth = 0.75; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(35, 0.6); g.lineTo(31, -0.4); g.lineTo(24, -2.6); g.lineTo(17, -3.9); g.moveTo(11, -7.2); g.lineTo(3, -8.1); g.lineTo(-4, -6.6);
+    g.moveTo(-8, -4.5); g.lineTo(-22, -4.1); g.lineTo(-27, -16.5); g.lineTo(-33, -17); g.moveTo(-16, -9.8); g.lineTo(-23, -9.8); g.moveTo(9, 3.2); g.lineTo(-22, 13.4); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(12, -6.4); g.lineTo(5, -7.5); g.stroke();
+    g.globalCompositeOperation = 'lighter';
+    const fl = 0.85 + 0.15 * Math.sin(T * 61) * Math.sin(T * 23), L = (14 + 10 * (o.burn || 0)) * fl;
+    gr = g.createLinearGradient(-35, 0, -35 - L, 0); gr.addColorStop(0, 'rgba(255,250,230,1)'); gr.addColorStop(0.3, 'rgba(255,170,80,.85)'); gr.addColorStop(1, 'rgba(255,90,30,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(-35, -2.4); g.lineTo(-35 - L, 0); g.lineTo(-35, 2.4); g.closePath(); g.fill();
+    jetPut(g, jetGlow('255,150,60'), -37, 0, 34, 22, 0.9); jetPut(g, jetGlow('255,240,220'), -35.5, 0, 9, 8, 1);
+    if (((T * 1.7) % 1) < 0.14) jetPut(g, jetGlow('255,60,50'), -27, 13.8, 8, 8, 1);
+    if (o.gun) { jetPut(g, jetGlow('255,230,160'), 39, 1.4, 22 * o.gun, 14 * o.gun, 1); jetPut(g, jetSpr('fH0'), 42, 1.4, 12 * o.gun, 6 * o.gun, 1); }
+    g.restore();
+  }
+  /* ordnance, nose along +x: heavy (one big bomb), can (a napalm canister), else a finned bomb */
+  const JB = { finA: [-10, -2.4, -17, -7.4, -19.5, -7.4, -16, -1.4], finB: [-10, 2.4, -17, 7.4, -19.5, 7.4, -16, 1.4], sfinA: [-5, -1.4, -9, -4, -10.5, -4, -9, -0.8], sfinB: [-5, 1.4, -9, 4, -10.5, 4, -9, 0.8] };
+  function jetBomb(g, x, y, a, s, kind, rim) {
+    g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s);
+    if (kind === 'heavy') {
+      g.fillStyle = '#10130d'; jetPoly(g, JB.finA); jetPoly(g, JB.finB); g.fillRect(-19, -0.8, 6, 1.6);
+      const gr = g.createLinearGradient(0, -5, 0, 5); gr.addColorStop(0, '#565c45'); gr.addColorStop(0.45, '#272b1f'); gr.addColorStop(1, '#0d0f0a'); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(15, 0); g.bezierCurveTo(14, -4.2, 9, -5, 4, -5); g.lineTo(-10, -4.4); g.lineTo(-14, -2.2); g.lineTo(-14, 2.2); g.lineTo(-10, 4.4); g.lineTo(4, 5); g.bezierCurveTo(9, 5, 14, 4.2, 15, 0); g.fill();
+      g.fillStyle = '#d9a52e'; g.fillRect(5, -4.9, 1.3, 9.8); g.fillRect(-6, -4.6, 1.3, 9.2);
+      if (rim) { g.strokeStyle = rim; g.lineWidth = 0.6; g.beginPath(); g.moveTo(13, -2.6); g.bezierCurveTo(10, -4.6, 7, -5, 4, -5); g.lineTo(-10, -4.4); g.stroke(); }
+    } else if (kind === 'can') {
+      const gr = g.createLinearGradient(0, -3, 0, 3); gr.addColorStop(0, '#5a5040'); gr.addColorStop(0.5, '#2c271f'); gr.addColorStop(1, '#100e0b'); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(-7, -3); g.lineTo(7, -3); g.arc(7, 0, 3, -Math.PI / 2, Math.PI / 2); g.lineTo(-7, 3); g.arc(-7, 0, 3, Math.PI / 2, Math.PI * 1.5); g.fill();
+      g.fillStyle = '#d0601e'; g.fillRect(-1.5, -3, 3, 6); g.fillStyle = '#0c0b09'; g.fillRect(-10.5, -1, 1.6, 2);
+      if (rim) { g.strokeStyle = rim; g.lineWidth = 0.5; g.beginPath(); g.moveTo(-7, -3); g.lineTo(7, -3); g.stroke(); }
+    } else {
+      g.fillStyle = '#111410'; jetPoly(g, JB.sfinA); jetPoly(g, JB.sfinB);
+      const gr = g.createLinearGradient(0, -2.4, 0, 2.4); gr.addColorStop(0, '#5b5f52'); gr.addColorStop(1, '#151711'); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(8, 0); g.quadraticCurveTo(7, -2.4, 3, -2.4); g.lineTo(-6, -2); g.lineTo(-6, 2); g.lineTo(3, 2.4); g.quadraticCurveTo(7, 2.4, 8, 0); g.fill();
+      g.fillStyle = kind === 'fire' ? '#d0601e' : '#c9a23a'; g.fillRect(1.5, -2.4, 1, 4.8);
+    }
+    g.restore();
+  }
+  /* a jet pass from off-screen left to off-screen right: x, y and the pitch from the slope */
+  function jetPass(T, t0, t1, w, yA, yB, dip) {
+    const q = (T - t0) / (t1 - t0), x = -180 + (w + 360) * q, y = yA + (yB - yA) * q + dip * Math.sin(Math.PI * cl(q));
+    return { q, x, y, p: Math.atan(((yB - yA) + dip * Math.PI * Math.cos(Math.PI * cl(q))) / (w + 360)), sp: (w + 360) / (t1 - t0) };
+  }
+  /* a band of fire on the ground at depth z: tongues ignite at ign(x) and flicker; die scales them all */
+  function jetBurn(g, x0, x1, z, H, T, seed, ign, die) {
+    const y = jetY(z), s = jetS(z), step = 7 * s; let j = 0;
+    g.globalCompositeOperation = 'lighter';
+    for (let x = x0; x < x1; x += step, j++) {
+      const it = ign(x); if (!(T > it)) continue;
+      const rr = jetR(j, seed), grow = sm((T - it) / 0.3) * die, fl = 0.72 + 0.28 * Math.sin(T * 11 + j * 1.9) * Math.sin(T * 6.7 + j * 0.7 + seed);
+      const hh = H * s * (0.35 + 0.85 * rr * rr) * grow * fl, xx = x + (jetR(j, seed + 1) - 0.5) * step + Math.sin(T * 5 + j) * 2 * s; if (hh < 1) continue;
+      if (j % 2 === 0) jetPut(g, jetSpr('fC' + (j % 3)), xx, y - 4 * s, step * 4.5, 16 * s * grow, 0.8);
+      jetPut(g, jetSpr('fl' + (j % 3)), xx, y - hh * 0.42, hh * (0.3 + 0.3 * jetR(j, seed + 2)) + 5 * s, hh, 0.95);
+      if (j % 3 === 0) jetPut(g, jetGlow('255,120,40'), x, y - hh * 0.3, hh * 2.6, hh * 1.4, 0.35 * grow);
+    }
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
+  /* a bug's death from a list of blasts {x, y, t, R}: the first blast in reach kills it and flings it away from the blast */
+  function jetDoom(bx, bt, bz, list, reach) {
+    let best = null;
+    for (const e of list) { const x = bx(e.t), dx = x - e.x; if (Math.abs(dx) < e.R * reach && Math.abs(bz - e.z) < 0.28 && (!best || e.t < best.t)) best = { t: e.t, dx, R: e.R }; }
+    return best;
+  }
+  const jetFling = (d, i, k) => [Math.sign(d.dx || 1) * (30 + jetR(i, 5) * 50) * k, (60 + jetR(i, 6) * 70) * k, (jetR(i, 8) < 0.5 ? -1 : 1) * Math.PI, 0.45 + 0.35 * k];
+
+  /* ---- Strafing Run: the Falcon-1 dives in and stitches a line of cannon impacts through a row of bugs ---- */
+  function jetStrafe(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = cl(T / 0.3) * cl((P - T) / 0.6), rim = jetRim(h, 0.8), js = 2.1, t0 = 0.25, t1 = 1.85;
+    const path = tt => jetPass(tt, t0, t1, w, 30, 22, 66), J = path(T), lead = 132, gap = 0.042;
+    const f0 = t0 + 150 / J.sp, n = Math.max(6, Math.floor((w * 0.97 - 165) / (J.sp * gap)));
+    const R = [];
+    for (let i = 0; i < n; i++) {
+      const fi = f0 + i * gap, Jf = path(fi), mx = Jf.x + Math.cos(Jf.p) * 38 * js, my = Jf.y + Math.sin(Jf.p) * 38 * js + 1.5 * js, z = 0.5 + 0.2 * Math.sin(i * 0.7 + 0.6);
+      R.push({ t: fi + 0.1, fi, mx, my, x: mx + lead + (jetR(i, 3) - 0.5) * 14, y: jetY(z), z, R: 9 * jetS(z) });
+    }
+    jetBeacon(g, w * 0.3, jetY(0.5), 1.2, T, vis * cl((1.2 - T) / 0.3), h.sc.rgb);
+    g.fillStyle = '#0a0705';
+    for (const r of R) if (T > r.t) { g.globalAlpha = 0.55 * vis; g.beginPath(); g.ellipse(r.x, r.y, 7 * jetS(r.z), 1.8 * jetS(r.z), 0, 0, TAU); g.fill(); }
+    g.globalAlpha = 1;
+    const B = [];
+    for (let i = 0; i < 6; i++) { const z = 0.36 + jetR(i, 9) * 0.32, x0 = w * (0.36 + i * 0.12) + (jetR(i, 7) - 0.5) * 30, bx = tt => x0 - 22 * tt; B.push({ i, z, bx, d: jetDoom(bx, T, z, R, 1.5) }); }
+    B.sort((a, b) => a.z - b.z);
+    const drawBug = b => { const s = jetS(b.z), dead = b.d && T > b.d.t ? T - b.d.t : -1, x = b.bx(dead >= 0 ? b.d.t : T);
+      jetBug(g, x, jetY(b.z), s, -1, T * 10 + b.i, { a: vis, col: jetCol(h, b.z), rim: jetRim(h, 0.55), dead, fling: dead >= 0 ? jetFling(b.d, b.i, 1) : null, ph0: b.i, t: T }); };
+    for (const b of B) if (b.z < 0.5) drawBug(b);
+    for (let i = 0; i < R.length; i++) jetBoom(g, R[i].x, R[i].y, T - R[i].t, R[i].R, 900 + i, { life: 1.8, smoke: 2, sa: 0.6, lobes: 3, fd: 0.35, sparks: 9, chunks: 5, ring: 0, plume: 1.9, litT: 0.6 });
+    for (const b of B) if (b.z >= 0.5) drawBug(b);
+    g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';
+    for (const r of R) if (T >= r.fi && T < r.t) { const q = (T - r.fi) / (r.t - r.fi), x = r.mx + (r.x - r.mx) * q, y = r.my + (r.y - r.my) * q, dx = r.x - r.mx, dy = r.y - r.my, l = Math.hypot(dx, dy);
+      g.strokeStyle = 'rgba(255,170,90,.45)'; g.lineWidth = 3.6; g.beginPath(); g.moveTo(x - dx / l * 44, y - dy / l * 44); g.lineTo(x, y); g.stroke();
+      g.strokeStyle = 'rgba(255,240,200,1)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x - dx / l * 40, y - dy / l * 40); g.lineTo(x, y); g.stroke(); }
+    g.globalCompositeOperation = 'source-over';
+    const firing = T > f0 - 0.02 && T < f0 + n * gap;
+    if (J.q > -0.05 && J.q < 1.05) jetFalcon(g, J.x, J.y, js, J.p, T, { rim, rgb: h.sc.rgb, gun: firing ? 0.6 + 0.4 * Math.abs(Math.sin(T * 70)) : 0 });
+  }
+
+  /* ---- Cluster Bomb: a dispenser drops from the jet, opens, and a carpet of small blasts sweeps across the bugs ---- */
+  function jetCluster(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = cl(T / 0.3) * cl((P - T) / 0.6), rim = jetRim(h, 0.8), js = 2, t0 = 0.3, t1 = 2.1;
+    const path = tt => jetPass(tt, t0, t1, w, 40, 30, 12), J = path(T), tr = 0.78, to = 1.02, Jr = path(tr), vx = J.sp * 0.6, grav = 520;
+    const rx = Jr.x, ry = Jr.y + 9 * js, ox = rx + vx * (to - tr), oy = ry + 0.5 * grav * (to - tr) ** 2, N = 24, E = [];
+    for (let i = 0; i < N; i++) { const z = 0.06 + jetR(i, 2) * 0.86, x = w * (0.22 + 0.74 * (i + jetR(i, 1) * 0.9) / N), t = to + 0.2 + 0.36 * (x - w * 0.22) / (w * 0.74) + jetR(i, 3) * 0.06; E.push({ x, z, y: jetY(z), t, R: 7 + 8 * jetS(z) }); }
+    jetBeacon(g, w * 0.55, jetY(0.5), 1.2, T, vis * cl((1.3 - T) / 0.3), h.sc.rgb);
+    const B = [];
+    for (let i = 0; i < 9; i++) { const z = 0.12 + jetR(i, 11) * 0.8, x0 = w * (0.3 + i * 0.085) + (jetR(i, 12) - 0.5) * 24, bx = tt => x0 - 16 * tt; B.push({ i, z, bx, d: jetDoom(bx, T, z, E, 1.6) }); }
+    const items = B.map(b => ({ z: b.z, b })).concat(E.map((e, i) => ({ z: e.z, e, i }))).sort((a, b) => a.z - b.z);
+    g.fillStyle = '#0a0705';
+    for (const e of E) if (T > e.t) { g.globalAlpha = 0.5 * vis; g.beginPath(); g.ellipse(e.x, e.y, e.R * 0.9, e.R * 0.22, 0, 0, TAU); g.fill(); }
+    g.globalAlpha = 1;
+    for (const it of items) {
+      if (it.e) { jetBoom(g, it.e.x, it.e.y, T - it.e.t, it.e.R, 300 + it.i, { life: 2.3, smoke: 3, lobes: 3, sparks: 5, chunks: 3, ring: 0.8, plume: 0.9, fd: 0.6 }); continue; }
+      const b = it.b, s = jetS(b.z), dead = b.d && T > b.d.t ? T - b.d.t : -1;
+      jetBug(g, b.bx(dead >= 0 ? b.d.t : T), jetY(b.z), s, -1, T * 9 + b.i, { a: vis, col: jetCol(h, b.z), rim: jetRim(h, 0.55), dead, fling: dead >= 0 ? jetFling(b.d, b.i, 1.1) : null, ph0: b.i, t: T });
+    }
+    if (T > tr && T < to) { const k = T - tr; jetBomb(g, rx + vx * k, ry + 0.5 * grav * k * k, Math.atan2(grav * k, vx), js * 1.15, 'bomb', rim); }
+    if (T > to) {
+      const k = T - to; if (k < 0.5) { jetPut(g, jetSpr('sG0'), ox + k * 40, oy, 30 + k * 60, 24 + k * 40, 0.6 * (1 - k / 0.5)); g.globalCompositeOperation = 'lighter'; if (k < 0.1) jetPut(g, jetGlow('255,230,180'), ox, oy, 46, 46, 1 - k / 0.1); g.globalCompositeOperation = 'source-over'; }
+      g.fillStyle = '#0c0b09';
+      for (const e of E) { if (T > e.t) continue; const q = (T - to) / (e.t - to), x = ox + (e.x - ox) * q, y = oy + (e.y - oy) * q * q; g.globalAlpha = 1; g.fillRect(x - 1.4, y - 1.4, 2.8, 2.8);
+        g.globalCompositeOperation = 'lighter'; jetPut(g, jetGlow('255,200,120'), x, y - 2, 6, 6, 0.6); g.globalCompositeOperation = 'source-over'; }
+      g.globalAlpha = 1;
+    }
+    if (J.q > -0.05 && J.q < 1.05) jetFalcon(g, J.x, J.y, js, J.p, T, { rim, rgb: h.sc.rgb, load: T < tr ? gg => jetBomb(gg, 0, 9, 0, 1.15, 'bomb', rim) : null });
+  }
+
+  /* ---- Napalm Strike: tumbling canisters burst and a wall of fire races along the ground ---- */
+  function jetNapalm(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = cl(T / 0.3) * cl((P - T) / 0.6), rim = jetRim(h, 0.8), js = 2, t0 = 0.3, t1 = 2.3;
+    const path = tt => jetPass(tt, t0, t1, w, 44, 32, 10), J = path(T), C = [];
+    for (let i = 0; i < 2; i++) { const tr = 0.82 + i * 0.16, Jr = path(tr), x0 = Jr.x - (8 + i * 8) * js, y0 = Jr.y + 11 * js, z = 0.5 + i * 0.12, yl = jetY(z), tl = tr + 0.5, vx = J.sp * 0.62; C.push({ tr, tl, x0, y0, vx, gv: 2 * (yl - y0) / 0.25, x: x0 + vx * 0.5, y: yl, z }); }
+    const ign = x => { let m = Infinity; for (const c of C) { const d = x - c.x; if (d > -70 && x < w + 30) m = Math.min(m, c.tl + (d > 0 ? Math.max(0, d - 30) / 430 : -d / 90)); } return m; };
+    const die = 1 - sm((T - 3.7) / 0.9);
+    jetBeacon(g, w * 0.42, jetY(0.55), 1.2, T, vis * cl((1.4 - T) / 0.3), h.sc.rgb);
+    const B = [];
+    for (let i = 0; i < 7; i++) { const z = 0.3 + jetR(i, 21) * 0.5, x0 = w * (0.34 + i * 0.1) + (jetR(i, 22) - 0.5) * 30; B.push({ i, z, x0 }); }
+    B.sort((a, b) => a.z - b.z);
+    const bugAt = (b, front) => {
+      if ((b.z >= 0.56) !== front) return;
+      const s = jetS(b.z); let tb = Infinity; for (let k = 0; k < 40; k++) { const tt = 1 + k * 0.08, x = b.x0 - 18 * tt; if (ign(x) <= tt) { tb = tt; break; } }
+      const burn = T > tb ? cl((T - tb) / 0.2) * die : 0, dead = T > tb + 0.7 ? T - tb - 0.7 : -1, x = b.x0 - 18 * Math.min(T, tb) - 4 * cl((T - tb) / 0.7);
+      jetBug(g, x, jetY(b.z), s, -1, T * (burn ? 16 : 9) + b.i, { a: vis, col: burn ? '#0b0705' : jetCol(h, b.z), rim: burn ? null : jetRim(h, 0.55), dead, fling: [8, 18, (b.i % 2 ? 1 : -1) * Math.PI, 0.45], ph0: b.i, t: T, burn: burn * (dead >= 0 ? cl(1 - (T - tb - 0.7) / 2.2) : 1) });
+    };
+    g.save(); g.globalCompositeOperation = 'source-over';
+    for (let k = 0; k < 16; k++) { // smoke rising off the fire
+      const x = w * (0.22 + 0.8 * jetR(k, 31)), it = ign(x); if (!(T > it)) continue;
+      const ph = ((T - it) * 0.45 + jetR(k, 32)) % 1, a = sm((T - it) / 0.6) * (1 - ph) * cl(ph / 0.15) * cl((P - 0.3 - T) / 0.8);
+      jetPut(g, jetSpr('sK' + (k % 3)), x + ph * 40, jetY(0.5) - 40 - ph * 150, 50 + ph * 90, 50 + ph * 90, 0.7 * a);
+    }
+    g.restore();
+    for (const b of B) bugAt(b, false);
+    jetBurn(g, 0, w + 20, 0.44, 30, T, 3, ign, die);
+    for (const c of C) jetBoom(g, c.x, c.y, T - c.tl, 34, 50 + c.z * 10, { life: 2.6, smoke: 4, sk: 'sK', lobes: 7, fd: 1.1, sparks: 8, chunks: 0, ring: 0.7, plume: 0, rise: 1.4 });
+    for (const b of B) bugAt(b, true);
+    jetBurn(g, 0, w + 20, 0.68, 34, T, 7, x => ign(x) + 0.06, die);
+    for (const c of C) if (T > c.tr && T < c.tl) { const k = T - c.tr; jetBomb(g, c.x0 + c.vx * k, c.y0 + 0.5 * c.gv * k * k, k * 9, js, 'can', rim); }
+    if (J.q > -0.05 && J.q < 1.05) jetFalcon(g, J.x, J.y, js, J.p, T, { rim, rgb: h.sc.rgb, load: gg => { for (let i = 0; i < 2; i++) if (T < C[i].tr) jetBomb(gg, -8 - i * 8, 11, 0, 1, 'can', rim); } });
+  }
+
+  /* ---- Heavy Bomb: one huge bomb, a blinding flash, a shock ring racing out, debris and bugs thrown high ---- */
+  function jetHeavy(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = cl(T / 0.3) * cl((P - T) / 0.6), rim = jetRim(h, 0.8), js = 2.1, t0 = 0.3, t1 = 2.3;
+    const path = tt => jetPass(tt, t0, t1, w, 46, 24, 14), J = path(T), tr = 0.98, Jr = path(tr), x0 = Jr.x, y0 = Jr.y + 9 * js, z = 0.5, yl = jetY(z), tf = 0.56, vx = J.sp * 0.55;
+    const gv = 2 * (yl - y0) / (tf * tf), ti = tr + tf, cx = x0 + vx * tf, a = T - ti;
+    jetBeacon(g, cx, yl, 1.25, T, vis * cl((ti - T) / 0.2), h.sc.rgb);
+    const E = [{ x: cx, y: yl, z, t: ti, R: 70 }], B = [];
+    for (let i = 0; i < 7; i++) { const zz = 0.2 + jetR(i, 41) * 0.7, xx = cx + (i - 3) * w * 0.11 + (jetR(i, 42) - 0.5) * 30 + 40, bx = tt => xx - 14 * tt; B.push({ i, z: zz, bx, big: i === 3, d: jetDoom(bx, T, zz, E, 3.6) }); }
+    B.sort((p, q) => p.z - q.z);
+    if (a > 0 && a < 2.4) { // the ground shock: a dust skirt racing outward
+      const D = 30 + 520 * (1 - Math.exp(-a * 2.2)), al = cl(1 - a / 2.4);
+      for (let k = 0; k < 10; k++) { const sd = k % 2 ? 1 : -1, d = D * (0.55 + 0.45 * jetR(k, 51)), sz = 30 + 30 * jetR(k, 52) + a * 30; jetPut(g, jetSpr('sDu' + (k % 3)), cx + sd * d, yl + 4 - sz * 0.2, sz * 2.2, sz, 0.55 * al); }
+    }
+    const drawBug = b => { const s = jetS(b.z) * (b.big ? 1.25 : 1), dead = b.d && T > b.d.t ? T - b.d.t : -1;
+      jetBug(g, b.bx(dead >= 0 ? b.d.t : T), jetY(b.z), s, -1, T * 8 + b.i, { a: vis, big: b.big, col: jetCol(h, b.z), rim: jetRim(h, 0.55), dead, fling: dead >= 0 ? jetFling(b.d, b.i, 2.4) : null, ph0: b.i, t: T }); };
+    for (const b of B) if (b.z < z) drawBug(b);
+    jetBoom(g, cx, yl, a, 62, 77, { life: 3.6, smoke: 9, sa: 0.9, lobes: 9, fd: 1.5, sparks: 22, chunks: 16, ring: 1.6, plume: 1.8, rise: 1.6, litT: 2 });
+    if (a > 0 && a < 1.1) { // rocks thrown out with smoke trails
+      for (let k = 0; k < 7; k++) { const an = -Math.PI / 2 + (jetR(k, 61) - 0.5) * 2.2, v = 200 + jetR(k, 62) * 180;
+        for (let j = 3; j >= 0; j--) { const tt = Math.max(0, a - j * 0.05), x = cx + Math.cos(an) * v * tt, y = yl - 20 + Math.sin(an) * v * tt + 260 * tt * tt;
+          if (j) jetPut(g, jetSpr('sD' + (j % 3)), x, y, 8 + j * 5, 8 + j * 5, 0.5 * (1 - a / 1.1)); else { g.globalAlpha = 1 - a / 1.1; g.fillStyle = '#0d0907'; g.fillRect(x - 2.5, y - 2.5, 5, 5); } }
+      }
+      g.globalAlpha = 1;
+    }
+    if (a > 0 && a < 0.45) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 * (1 - a / 0.45); g.strokeStyle = '#fff2d8'; g.lineWidth = 2; const D = 60 + a * 900; g.beginPath(); g.ellipse(cx, yl, D, D * 0.17, 0, 0, TAU); g.stroke();
+      g.globalAlpha = 0.18 * (1 - a / 0.45); g.beginPath(); g.arc(cx, yl, 40 + a * 520, Math.PI, 0); g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    for (const b of B) if (b.z >= z) drawBug(b);
+    if (T > tr && T < ti) { const k = T - tr; jetBomb(g, x0 + vx * k, y0 + 0.5 * gv * k * k, Math.atan2(gv * k, vx), js * 1.05, 'heavy', rim); }
+    if (J.q > -0.05 && J.q < 1.05) jetFalcon(g, J.x, J.y, js, J.p, T, { rim, rgb: h.sc.rgb, load: T < tr ? gg => jetBomb(gg, 1, 9, 0, 1.05, 'heavy', rim) : null });
+    if (a > 0) jetFlash(g, w, '255,236,200', a < 0.04 ? 0.9 : 0.9 * cl(1 - (a - 0.04) / 0.18) ** 2);
+  }
+
+  /* ---- Napalm Barrage: two Falcons lay a carpet of firebombs in two rows; the whole field goes up ---- */
+  function jetNapalm2(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = cl(T / 0.3) * cl((P - T) / 0.6), rim = jetRim(h, 0.8);
+    const pathA = tt => jetPass(tt, 0.3, 2.3, w, 62, 50, 10), pathB = tt => jetPass(tt, 0.48, 2.48, w, 30, 22, 6), JA = pathA(T), JB2 = pathB(T), F = [];
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) {
+      const tr = (r ? 0.98 : 0.8) + i * 0.13, Jr = (r ? pathB : pathA)(tr), js = r ? 1.25 : 1.9, x0 = Jr.x - 6 * js, y0 = Jr.y + 10 * js, z = r ? 0.3 : 0.7, yl = jetY(z), vx = Jr.sp * 0.6;
+      F.push({ r, tr, tl: tr + 0.45, x0, y0, vx, gv: 2 * (yl - y0) / 0.2025, x: x0 + vx * 0.45, y: yl, z, js });
+    }
+    const ign = (x, r) => { let m = Infinity; for (const f of F) if (f.r === r) { const d = Math.abs(x - f.x); if (d < 95) m = Math.min(m, f.tl + Math.max(0, d - 18) / 170); } return m; };
+    const die = 1 - sm((T - 4) / 1);
+    jetBeacon(g, w * 0.5, jetY(0.5), 1.2, T, vis * cl((1.3 - T) / 0.3), h.sc.rgb);
+    const B = [];
+    for (let i = 0; i < 8; i++) { const z = 0.2 + jetR(i, 71) * 0.62, x0 = w * (0.3 + i * 0.085) + (jetR(i, 72) - 0.5) * 24; B.push({ i, z, x0 }); }
+    for (let k = 0; k < 14; k++) { // smoke
+      const r = k % 2, x = w * (0.2 + 0.8 * jetR(k, 81)), it = ign(x, r); if (!(T > it)) continue;
+      const ph = ((T - it) * 0.4 + jetR(k, 82)) % 1, a = sm((T - it) / 0.6) * (1 - ph) * cl(ph / 0.15) * cl((P - 0.3 - T) / 0.8);
+      jetPut(g, jetSpr('sK' + (k % 3)), x + ph * 40, jetY(0.5) - 40 - ph * 140, 50 + ph * 90, 50 + ph * 90, 0.7 * a);
+    }
+    g.globalAlpha = 1;
+    const bugAt = b => {
+      const s = jetS(b.z), r = b.z < 0.5 ? 1 : 0; let tb = Infinity; for (let k = 0; k < 40; k++) { const tt = 1 + k * 0.08; if (ign(b.x0 - 16 * tt, r) <= tt) { tb = tt; break; } }
+      const burn = T > tb ? cl((T - tb) / 0.2) * die : 0, dead = T > tb + 0.6 ? T - tb - 0.6 : -1;
+      jetBug(g, b.x0 - 16 * Math.min(T, tb), jetY(b.z), s, -1, T * (burn ? 16 : 9) + b.i, { a: vis, col: burn ? '#0b0705' : jetCol(h, b.z), rim: burn ? null : jetRim(h, 0.55), dead, fling: [6, 16, (b.i % 2 ? 1 : -1) * Math.PI, 0.45], ph0: b.i, t: T, burn: burn * (dead >= 0 ? cl(1 - dead / 2.2) : 1) });
+    };
+    for (const b of B) if (b.z < 0.5) bugAt(b);
+    jetBurn(g, 0, w + 20, 0.3, 28, T, 5, x => ign(x, 1), die);
+    for (const f of F) if (f.r) jetBoom(g, f.x, f.y, T - f.tl, 24, 500 + f.tr * 10, { life: 2.2, smoke: 3, sk: 'sK', lobes: 5, fd: 0.9, sparks: 6, chunks: 0, ring: 0.6, plume: 0 });
+    for (const b of B) if (b.z >= 0.5) bugAt(b);
+    jetBurn(g, 0, w + 20, 0.7, 34, T, 9, x => ign(x, 0), die);
+    for (const f of F) if (!f.r) jetBoom(g, f.x, f.y, T - f.tl, 34, 600 + f.tr * 10, { life: 2.2, smoke: 3, sk: 'sK', lobes: 6, fd: 1, sparks: 8, chunks: 0, ring: 0.6, plume: 0 });
+    for (const f of F) if (T > f.tr && T < f.tl) { const k = T - f.tr; jetBomb(g, f.x0 + f.vx * k, f.y0 + 0.5 * f.gv * k * k, Math.atan2(f.gv * k, f.vx), f.js, 'fire', rim); }
+    const load = (r) => gg => { for (const f of F) if (f.r === r && T < f.tr) jetBomb(gg, -6 - (f.tr * 7 % 3) * 4, 10, 0, 1, 'fire', rim); };
+    if (JB2.q > -0.05 && JB2.q < 1.05) jetFalcon(g, JB2.x, JB2.y, 1.25, JB2.p, T + 0.3, { rim, rgb: h.sc.rgb, load: load(1) });
+    if (JA.q > -0.05 && JA.q < 1.05) jetFalcon(g, JA.x, JA.y, 1.9, JA.p, T, { rim, rgb: h.sc.rgb, load: load(0) });
+  }
+
+  const JET_SCN = { strafe: jetStrafe, cluster: jetCluster, napalm: jetNapalm, heavy: jetHeavy, napalm2: jetNapalm2 };
+  SC.jet = (g, h, t, u) => { (JET_SCN[h.spec.id] || jetCluster)(g, h, u * h.sc.P, u); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
+  SC.jet.meta = id => ({ strafe: { pal: 'dusk', P: 4.4, hero: 0.29 }, cluster: { pal: 'amber', P: 4.6, hero: 0.345 }, napalm: { pal: 'dusk', P: 5, hero: 0.36 },
+    heavy: { pal: 'cold', P: 4.8, hero: 0.37 }, napalm2: { pal: 'night', P: 5.4, hero: 0.305 } })[id] || { pal: 'dusk', P: 4.6, hero: 0.35 };
+  /* ---- orbital strikes: the shared timing is one loop T (seconds) per scene; shells come in from orbit, high and to the right ---- */
+  const orbVis = (T, P) => cl(T / 0.3) * cl((P - T) / 0.6);
+  function orbIncoming(g, x, y, T, t, D, s, col, ang, L) { // a shell landing at (x, y) at time t: in flight for D seconds, its trail lingers 0.2 s after
+    const k = (t - T) / D; ang = ang == null ? Math.PI / 2 + 0.3 : ang; L = L || 360;
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    if (k > 0 && k <= 1) jetShell(g, x - dx * L * k, y - dy * L * k, ang, Math.min(170 * s, L * (1 - k) + 40), s, col);
+    else if (k <= 0 && k > -0.2 / D) { const a = 1 + k * D / 0.2; g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(x - dx * 200, y - dy * 200, x, y); gr.addColorStop(0, `rgba(${col},0)`); gr.addColorStop(1, `rgba(255,240,220,${0.8 * a})`);
+      g.strokeStyle = gr; g.lineWidth = 3 * s * a; g.beginPath(); g.moveTo(x - dx * 200, y - dy * 200); g.lineTo(x, y); g.stroke(); g.globalCompositeOperation = 'source-over'; }
+  }
+  function orbBugs(n, seed, xa, xb, za, zb, sp) { // a seeded troop walking left: { i, z, x0, sp }
+    const B = []; for (let i = 0; i < n; i++) B.push({ i, z: za + jetR(i, seed) * (zb - za), x0: xa + (xb - xa) * (i + jetR(i, seed + 1) * 0.8) / n, sp: sp * (0.8 + 0.4 * jetR(i, seed + 2)) });
+    return B.sort((a, b) => a.z - b.z);
+  }
+  /* draws a troop against a list of blasts {x, z, t, R}: walking until the first blast in reach, then flung */
+  function orbTroop(g, h, T, vis, B, E, reach, k, filt) {
+    for (const b of B) {
+      if (filt && !filt(b)) continue;
+      const bx = tt => b.x0 - b.sp * tt, d = b.d !== undefined ? b.d : (b.d = jetDoom(bx, T, b.z, E, reach)), dead = d && T > d.t ? T - d.t : -1, s = jetS(b.z) * (b.big ? 1.3 : 1);
+      jetBug(g, bx(dead >= 0 ? d.t : T), jetY(b.z), s, -1, T * 9 + b.i, { a: vis, big: b.big, col: jetCol(h, b.z), rim: jetRim(h, 0.55), dead, fling: dead >= 0 ? jetFling(d, b.i, k) : null, ph0: b.i, t: T });
+    }
+  }
+
+  /* ---- Precision Strike: a red beacon, one shell from orbit and a sharp, narrow impact that breaks the brute ---- */
+  function orbPrecision(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, cx = w * 0.53, z = 0.56, y = jetY(z), ti = 1.62, a = T - ti;
+    jetBeacon(g, cx - 14, y + 2, 1.3, T, vis * cl((ti + 0.05 - T) / 0.1), rgb);
+    if (T > 0.5 && a < 0) { const k = cl((T - 0.5) / 0.9); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25 + 0.35 * k * (0.6 + 0.4 * Math.sin(T * 40)); g.strokeStyle = `rgb(${rgb})`; g.lineWidth = 0.8; g.beginPath(); g.moveTo(cx + 105, y - 340); g.lineTo(cx, y); g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    const E = [{ x: cx, z, t: ti, R: 36 }], B = orbBugs(4, 3, w * 0.4, w * 0.92, 0.3, 0.8, 14); B[2].big = true; B[2].z = z + 0.02; B[2].x0 = cx + 40; B.sort((p, q) => p.z - q.z);
+    orbTroop(g, h, T, vis, B, E, 3, 1.8, b => b.z < z);
+    if (a > 0 && a < 0.45) { const k = 1 - a / 0.45; g.globalCompositeOperation = 'lighter'; // the light column that marks the hit
+      const gr = g.createLinearGradient(cx - 14, 0, cx + 14, 0); gr.addColorStop(0, 'rgba(255,120,80,0)'); gr.addColorStop(0.5, `rgba(255,245,230,${k})`); gr.addColorStop(1, 'rgba(255,120,80,0)');
+      g.fillStyle = gr; g.fillRect(cx - 14 * (0.4 + k * 0.6), 0, 28 * (0.4 + k * 0.6), y); g.globalCompositeOperation = 'source-over'; }
+    jetBoom(g, cx, y, a, 36, 17, { life: 3, smoke: 6, lobes: 6, fd: 0.7, sparks: 18, chunks: 12, ring: 1.5, plume: 2.6, litT: 1.4 });
+    orbTroop(g, h, T, vis, B, E, 3, 1.8, b => b.z >= z);
+    orbIncoming(g, cx, y, T, ti, 0.34, 1.4, '255,190,120', Math.PI / 2 + 0.3, 380);
+    if (a > 0) jetFlash(g, w, '255,230,200', 0.4 * cl(1 - a / 0.12) ** 2);
+  }
+
+  /* ---- Orbital Barrage: shells rain down over a wide area for seconds ---- */
+  function orbBarrage(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, cx = w * 0.55, E = [];
+    for (let i = 0; i < 22; i++) { const z = 0.08 + jetR(i, 91) * 0.86; E.push({ x: w * (0.1 + jetR(i, 92) * 0.86), z, y: jetY(z), t: 1.05 + i * 0.165 + jetR(i, 93) * 0.1, R: 15 + 17 * z }); }
+    jetBeacon(g, cx, jetY(0.5), 1.2, T, vis * cl((1.6 - T) / 0.4), rgb);
+    const dz = cl(T / 0.4) * cl((4.6 - T) / 0.5) * vis; // the danger area
+    if (dz > 0) { g.save(); g.setLineDash([7, 6]); g.lineDashOffset = -T * 14; g.strokeStyle = `rgba(${rgb},${0.55 * dz})`; g.lineWidth = 1.1; g.beginPath(); g.ellipse(cx, jetY(0.5), w * 0.4, 26, 0, 0, TAU); g.stroke(); g.restore(); }
+    const B = orbBugs(10, 101, w * 0.18, w * 1.02, 0.1, 0.9, 16);
+    const items = B.map(b => ({ z: b.z, b })).concat(E.map((e, i) => ({ z: e.z, e, i }))).sort((p, q) => p.z - q.z);
+    for (const it of items) {
+      if (it.e) jetBoom(g, it.e.x, it.e.y, T - it.e.t, it.e.R, 140 + it.i, { life: 2.6, smoke: 4, sa: 0.7, lobes: 5, fd: 0.8, sparks: 9, chunks: 6, ring: 1, plume: 1.5 });
+      else orbTroop(g, h, T, vis, [it.b], E, 2.4, 1.6);
+    }
+    for (const e of E) orbIncoming(g, e.x, e.y, T, e.t, 0.36, 0.7 + e.z * 0.7, '255,190,120');
+  }
+
+  /* ---- Orbital Laser: a beam from orbit sweeps across, leaving a molten scar and burning bugs ---- */
+  function orbBeam(g, x0, y0, x1, y1, k, T) {
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, fl = 0.9 + 0.1 * Math.sin(T * 53);
+    g.globalCompositeOperation = 'lighter';
+    for (const [wd, c, al] of [[30, '255,50,30', 0.4], [11, '255,100,60', 0.85], [3.4, '255,246,236', 1]]) {
+      const ww = wd * fl, gr = g.createLinearGradient(x1 + nx * ww, y1 + ny * ww, x1 - nx * ww, y1 - ny * ww); gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(0.5, `rgba(${c},${al * k})`); gr.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x0 + nx * ww, y0 + ny * ww); g.lineTo(x1 + nx * ww, y1 + ny * ww); g.lineTo(x1 - nx * ww, y1 - ny * ww); g.lineTo(x0 - nx * ww, y0 - ny * ww); g.closePath(); g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
+  function orbLaser(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, on = 1.05, offT = 4.9;
+    const gp = tt => { const q = sm((tt - on) / (offT - on)); const z = 0.5 + 0.26 * Math.sin((tt - on) * 1.5); return { x: w * (0.16 + 0.72 * q) + 16 * Math.sin(tt * 2.3), z, y: jetY(z) }; };
+    const k = cl((T - on) / 0.12) * cl((offT - T) / 0.3);
+    jetBeacon(g, gp(on).x, gp(on).y, 1.2, T, vis * cl((on + 0.3 - T) / 0.3), rgb);
+    const tEnd = Math.min(T, offT); let prev = null;
+    g.lineCap = 'round';
+    if (T > on) for (let tt = on; tt <= tEnd + 1e-6; tt += 0.04) { // the scar: char first, then the hot glow by age
+      const p = gp(tt); if (prev) { const s = jetS(p.z), age = T - tt, ht = Math.exp(-age * 1.1);
+        g.globalAlpha = 0.6 * vis; g.strokeStyle = '#0a0604'; g.lineWidth = 7 * s; g.beginPath(); g.moveTo(prev.x, prev.y); g.lineTo(p.x, p.y); g.stroke();
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = cl(ht * 1.1) * vis; g.strokeStyle = `rgb(255,${Math.round(70 + 180 * ht)},${Math.round(30 + 200 * ht * ht)})`; g.lineWidth = (1.5 + 3 * ht) * s; g.beginPath(); g.moveTo(prev.x, prev.y); g.lineTo(p.x, p.y); g.stroke(); g.globalCompositeOperation = 'source-over'; }
+      prev = p;
+    }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 12; i++) { // smoke rising from the scar
+      const tt = on + ((i + 0.5) / 12) * (offT - on), age = T - tt; if (age < 0) continue; const p = gp(tt), ph = age * 0.5;
+      jetPut(g, jetSpr('sD' + (i % 3)), p.x + ph * 20, p.y - 20 - ph * 70, 30 + ph * 50, 30 + ph * 50, 0.6 * cl(age / 0.3) * cl(1 - ph / 1.4) * vis);
+    }
+    g.globalAlpha = 1;
+    const B = orbBugs(8, 111, w * 0.2, w * 1, 0.25, 0.78, 12);
+    for (const b of B) { // a bug dies when the beam passes over it
+      if (b.dt === undefined) { b.dt = Infinity; for (let tt = on; tt < offT; tt += 0.03) { const p = gp(tt); if (Math.abs(p.x - (b.x0 - b.sp * tt)) < 14 * jetS(b.z) && Math.abs(p.z - b.z) < 0.16) { b.dt = tt; break; } } }
+      const s = jetS(b.z), dead = T > b.dt + 0.25 ? T - b.dt - 0.25 : -1, burn = T > b.dt ? cl(1 - (T - b.dt - 0.25) / 2.5) : 0;
+      jetBug(g, b.x0 - b.sp * Math.min(T, b.dt), jetY(b.z), s, -1, T * (burn ? 18 : 9) + b.i, { a: vis, col: burn ? '#0b0705' : jetCol(h, b.z), rim: burn ? null : jetRim(h, 0.55), dead, fling: [10, 40, (b.i % 2 ? 1 : -1) * Math.PI, 0.5], ph0: b.i, t: T, burn });
+    }
+    if (k > 0) {
+      const p = gp(T), s = jetS(p.z), tx = p.x * 0.75 + w * 0.2, ty = -20;
+      orbBeam(g, tx, ty, p.x, p.y - 2, k, T);
+      g.globalCompositeOperation = 'lighter';
+      jetPut(g, jetGlow('255,120,60'), p.x, p.y, 150 * s, 40 * s, 0.9 * k); jetPut(g, jetGlow('255,240,220'), p.x, p.y - 3, 46 * s, 22 * s, k);
+      for (let i = 0; i < 4; i++) jetPut(g, jetSpr('fH' + (i % 3)), p.x + Math.sin(T * 17 + i * 2) * 6 * s, p.y - 8 * s - i * 5 * s, (20 - i * 3) * s, (24 - i * 3) * s, k * (0.9 - i * 0.15));
+      jetPut(g, jetGlow('255,200,170'), tx, 0, 80, 60, 0.6 * k);
+      g.strokeStyle = '#ffd98a'; g.lineCap = 'round'; g.lineWidth = 1.1;
+      for (let i = 0; i < 14; i++) { const ph = (T * 2.6 + jetR(i, 121)) % 1, an = -Math.PI / 2 + (jetR(i, 122) - 0.5) * 2.6, v = (90 + jetR(i, 123) * 120) * s * 0.6, tt = ph * 0.5;
+        const x1 = p.x + Math.cos(an) * v * tt, y1 = p.y + Math.sin(an) * v * tt + 300 * tt * tt, x0 = p.x + Math.cos(an) * v * (tt - 0.04), y0 = p.y + Math.sin(an) * v * (tt - 0.04) + 300 * (tt - 0.04) ** 2;
+        if (tt < 0.04) continue; g.globalAlpha = (1 - ph) * k; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  /* ---- Gas Strike: a shell bursts and a toxic green cloud rolls over the bugs, which stagger and drop ---- */
+  function orbGas(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, cx = w * 0.52, cz = 0.5, cy = jetY(cz), ti = 1.05, a = T - ti;
+    const Rc = a > 0 ? 300 * (1 - Math.exp(-a * 0.75)) : 0, fade = cl((5.1 - T) / 0.9) * vis, N = 26;
+    jetBeacon(g, cx, cy, 1.2, T, vis * cl((ti + 0.1 - T) / 0.2), rgb);
+    const puff = (i, front) => {
+      const zz = 0.1 + jetR(i, 131) * 0.85; if ((zz >= 0.55) !== front) return;
+      const dir = jetR(i, 132) < 0.5 ? -1 : 1, d = Math.pow(jetR(i, 133), 0.7), s = jetS(zz), sz = (26 + 22 * jetR(i, 134)) * (0.35 + 0.65 * (1 - Math.exp(-a * 1.1))) * (0.6 + s * 0.4);
+      const x = cx + dir * d * Rc * 1.1 + Math.sin(T * 0.7 + i) * 8, y = jetY(zz) - sz * 0.45 - jetR(i, 135) * 30 * (1 - Math.exp(-a * 0.6)) + Math.cos(T * 0.9 + i) * 3;
+      jetPut(g, jetSpr('sGas' + (i % 3)), x, y, sz * 2.3, sz * 1.9, (front ? 0.48 : 0.62) * cl(a / 0.3) * fade);
+    };
+    if (a > 0) { for (let i = 0; i < N; i++) puff(i, false); g.globalCompositeOperation = 'lighter'; jetPut(g, jetGlow('140,255,90'), cx, cy - 20, Rc * 2.6, 110, 0.22 * fade * cl(a / 0.4)); g.globalCompositeOperation = 'source-over'; }
+    const B = orbBugs(7, 141, w * 0.28, w * 1.02, 0.25, 0.85, 20);
+    for (const b of B) {
+      if (b.tg === undefined) { b.tg = Infinity; for (let tt = ti; tt < P; tt += 0.05) { const r = 300 * (1 - Math.exp(-(tt - ti) * 0.75)) * 0.95; if (Math.abs(b.x0 - b.sp * tt - cx) < r) { b.tg = tt; break; } } }
+      const s = jetS(b.z), ing = T > b.tg, slow = ing ? Math.min(T - b.tg, 1.3) : 0, x = b.x0 - b.sp * (Math.min(T, b.tg) + slow * 0.3), dead = T > b.tg + 1.3 ? T - b.tg - 1.3 : -1;
+      jetBug(g, x, jetY(b.z), s, -1, ing ? b.tg * 9 + Math.sin(T * 6 + b.i) * 1.2 : T * 9 + b.i, { a: vis, col: ing ? jetMix('#101a08', '#2a3a14', 0.3) : jetCol(h, b.z), rim: ing ? 'rgba(170,255,110,.45)' : jetRim(h, 0.55), eye: 'rgba(190,255,120,1)', dead, fling: [0, 6, (b.i % 2 ? 1 : -1) * Math.PI * 0.55, 0.5], ph0: b.i, char: '#0e1508', t: T });
+    }
+    if (a > 0) for (let i = 0; i < N; i++) puff(i, true);
+    if (a > 0 && a < 0.6) { jetBoom(g, cx, cy, a, 12, 5, { life: 0.6, smoke: 0, lobes: 3, fd: 0.3, sparks: 6, chunks: 4, ring: 1.2, plume: 1 }); }
+    orbIncoming(g, cx, cy, T, ti, 0.34, 1.2, '200,255,150');
+    g.globalAlpha = 1;
+  }
+
+  /* ---- Stun Field: a shell plants an emitter, an electric dome snaps open and freezes every bug in it, arcs crackling ---- */
+  function orbArc(g, x0, y0, x1, y1, seed, jag, a) {
+    const r = rng(seed); g.globalCompositeOperation = 'lighter'; g.lineJoin = 'round';
+    const pts = [x0, y0]; for (let i = 1; i < 8; i++) { const q = i / 8; pts.push(x0 + (x1 - x0) * q + (r() - 0.5) * jag, y0 + (y1 - y0) * q + (r() - 0.5) * jag); } pts.push(x1, y1);
+    for (const [lw, c] of [[5, `rgba(90,170,255,${0.22 * a})`], [2.2, `rgba(150,215,255,${0.6 * a})`], [0.9, `rgba(255,255,255,${a})`]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.stroke(); }
+    g.globalCompositeOperation = 'source-over';
+  }
+  function orbStun(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, cx = w * 0.5, cz = 0.5, cy = jetY(cz), ti = 1.05, a = T - ti;
+    const up = a > 0 ? 1 - Math.exp(-a * 9) : 0, fade = cl((4.2 - T) / 0.5), Rf = 175 * up, on = up * fade * vis, tick = Math.floor(T * 15);
+    jetBeacon(g, cx, cy, 1.2, T, vis * cl((ti + 0.05 - T) / 0.15), rgb);
+    const B = orbBugs(6, 151, w * 0.16, w * 0.9, 0.22, 0.86, 18), inF = b => a > 0 && Math.abs(b.x0 - b.sp * ti - cx) < 175 * 1.05;
+    if (on > 0) { // the dome: a bright rim and faint fill, a ring on the ground
+      g.globalCompositeOperation = 'lighter';
+      const gr = g.createRadialGradient(cx, cy, Rf * 0.55, cx, cy, Rf); gr.addColorStop(0, 'rgba(110,190,255,0)'); gr.addColorStop(0.85, `rgba(110,190,255,${0.16 * on})`); gr.addColorStop(1, `rgba(200,240,255,${0.55 * on})`);
+      g.fillStyle = gr; g.save(); g.translate(0, cy); g.scale(1, 0.62); g.beginPath(); g.arc(cx, 0, Rf, Math.PI, 0); g.fill(); g.restore();
+      g.strokeStyle = `rgba(170,225,255,${0.8 * on})`; g.lineWidth = 1.4; g.beginPath(); g.ellipse(cx, cy, Rf, Rf * 0.2, 0, 0, TAU); g.stroke();
+      jetPut(g, jetGlow('110,190,255'), cx, cy, Rf * 2.4, Rf * 0.5, 0.45 * on);
+      g.globalCompositeOperation = 'source-over';
+    }
+    for (const b of B) {
+      const s = jetS(b.z), fr = inF(b), x = b.x0 - b.sp * (fr ? ti : T), y = jetY(b.z), j = fr && on > 0 ? (jetR(tick, b.i) - 0.5) * 1.2 : 0;
+      jetBug(g, x + j, y, s, -1, fr ? b.i * 1.7 : T * 9 + b.i, { a: vis, col: fr ? '#0f1c28' : jetCol(h, b.z), rim: fr ? `rgba(160,225,255,${0.3 + 0.6 * on})` : jetRim(h, 0.55), eye: fr ? 'rgba(200,240,255,1)' : null, t: T });
+      if (fr && on > 0) { g.globalCompositeOperation = 'lighter'; jetPut(g, jetGlow('120,200,255'), x, y - 9 * s, 40 * s, 28 * s, 0.4 * on * (0.6 + 0.4 * Math.sin(T * 23 + b.i))); g.globalCompositeOperation = 'source-over'; }
+    }
+    g.globalAlpha = 1;
+    if (on > 0) {
+      const F = B.filter(inF);
+      for (let i = 0; i < F.length; i++) { const b = F[i], s = jetS(b.z), x = b.x0 - b.sp * ti, y = jetY(b.z) - 10 * s;
+        if (jetR(tick, i + 7) < 0.7) orbArc(g, cx, cy - 16, x, y, tick * 31 + i, 18, on);
+        if (i && jetR(tick, i + 17) < 0.35) { const c = F[i - 1], cs = jetS(c.z); orbArc(g, x, y, c.x0 - c.sp * ti, jetY(c.z) - 10 * cs, tick * 17 + i, 14, on * 0.8); } }
+      for (let i = 0; i < 3; i++) if (jetR(tick, 40 + i) < 0.6) { const a0 = Math.PI * (0.1 + jetR(tick, 50 + i) * 0.8), a1 = a0 + 0.35; orbArc(g, cx - Math.cos(a0) * Rf, cy - Math.sin(a0) * Rf * 0.62, cx - Math.cos(a1) * Rf, cy - Math.sin(a1) * Rf * 0.62, tick * 7 + i, 10, on * 0.7); }
+      g.globalCompositeOperation = 'lighter'; jetPut(g, jetGlow('210,240,255'), cx, cy - 16, 30, 30, on * (0.7 + 0.3 * Math.sin(T * 31))); g.globalCompositeOperation = 'source-over';
+      g.fillStyle = '#1a2129'; g.globalAlpha = vis; g.fillRect(cx - 3, cy - 16, 6, 16); g.globalAlpha = 1;
+    }
+    if (a > 0 && a < 0.6) jetBoom(g, cx, cy, a, 22, 9, { cold: true, life: 0.8, smoke: 0, lobes: 4, fd: 0.4, sparks: 12, chunks: 5, ring: 2, plume: 0.8 });
+    orbIncoming(g, cx, cy, T, ti, 0.32, 1.2, '150,210,255');
+    if (a > 0) jetFlash(g, w, '170,215,255', a < 0.05 ? 0.4 : 0.4 * cl(1 - (a - 0.05) / 0.3));
+  }
+
+  /* ---- Orbital Lance: a lock on the biggest armoured bug, then one thin super-heavy rail shot spears straight through it ---- */
+  function orbBeast(g, x, y, s, ph, dn, rim) { // a heavy armoured bug in side view, facing left; dn 0..1 = collapsed
+    g.save(); g.translate(x, y); g.scale(s, s); g.lineCap = 'round'; g.lineJoin = 'round';
+    const legs = [[-26, -50, 0], [-8, -22, 2.1], [16, 10, 4.2], [34, 52, 1.0]];
+    for (let pass = 0; pass < 2; pass++) for (const [hx, fx, p0] of legs) {
+      const a = ph + p0 + (pass ? 0 : Math.PI), lift = Math.max(0, Math.sin(a)) * 7 * (1 - dn), sw = Math.cos(a) * 9 * (1 - dn), side = hx < 4 ? -1 : 1;
+      const hipY = -36 + dn * 18, footX = fx + sw + dn * side * 14 + (pass ? 0 : 5), footY = -lift + (pass ? 0 : -3), kx = (hx + footX) / 2 + side * 12, ky = -58 + dn * 30 + lift * 0.4;
+      g.strokeStyle = pass ? '#150e0a' : '#0b0706'; g.lineWidth = pass ? 7 : 5.5; g.beginPath(); g.moveTo(hx, hipY); g.lineTo(kx, ky); g.stroke();
+      g.lineWidth = pass ? 4.5 : 3.6; g.beginPath(); g.moveTo(kx, ky); g.lineTo(footX, footY); g.stroke();
+      if (pass && rim) { g.strokeStyle = rim; g.lineWidth = 0.8; g.beginPath(); g.moveTo(hx, hipY - 3); g.lineTo(kx, ky - 3); g.stroke(); }
+    }
+    g.translate(0, dn * 18); g.rotate(dn * 0.1);
+    g.fillStyle = '#150e0b'; g.beginPath(); g.ellipse(32, -44, 34, 25, -0.12, 0, TAU); g.fill(); g.beginPath(); g.ellipse(-6, -47, 29, 22, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(-38, -38, 16, 13, 0.3, 0, TAU); g.fill();
+    g.fillStyle = '#2c2119'; // armour plates over the back
+    for (let i = 0; i < 5; i++) { const px = -26 + i * 17, py = -64 + Math.abs(i - 1.5) * 3.2; g.beginPath(); g.ellipse(px, py + 8, 13, 9, -0.25 + i * 0.08, Math.PI * 1.05, Math.PI * 2.05); g.closePath(); g.fill(); }
+    g.fillStyle = '#3a2d23'; g.beginPath(); g.moveTo(-26, -60); g.quadraticCurveTo(-48, -60, -56, -40); g.lineTo(-52, -26); g.quadraticCurveTo(-44, -44, -24, -48); g.closePath(); g.fill(); // the head shield
+    g.fillStyle = '#0d0907'; for (let i = 0; i < 4; i++) { const px = -18 + i * 18; g.beginPath(); g.moveTo(px - 4, -66 + Math.abs(i - 1.5) * 3); g.lineTo(px + 1, -80 + Math.abs(i - 1.5) * 4); g.lineTo(px + 4, -65 + Math.abs(i - 1.5) * 3); g.fill(); }
+    g.strokeStyle = '#0d0907'; g.lineWidth = 3; g.beginPath(); g.moveTo(-50, -30); g.quadraticCurveTo(-62, -28, -60, -18); g.moveTo(-46, -26); g.quadraticCurveTo(-56, -20, -50, -12); g.stroke();
+    if (rim) { g.strokeStyle = rim; g.lineWidth = 1.1; g.beginPath(); g.moveTo(-54, -42); g.quadraticCurveTo(-48, -60, -26, -60); g.stroke();
+      for (let i = 0; i < 5; i++) { const px = -26 + i * 17, py = -64 + Math.abs(i - 1.5) * 3.2; g.beginPath(); g.ellipse(px, py + 8, 13, 9, -0.25 + i * 0.08, Math.PI * 1.15, Math.PI * 1.75); g.stroke(); }
+      g.beginPath(); g.ellipse(32, -44, 34, 25, -0.12, Math.PI * 1.3, Math.PI * 1.95); g.stroke(); }
+    g.globalCompositeOperation = 'lighter';
+    jetPut(g, jetGlow('255,150,60'), -47, -38, 8, 8, 1 - dn); jetPut(g, jetGlow('140,255,120'), 58, -40, 16, 22, (0.4 + 0.2 * Math.sin(ph * 2)) * (1 - dn));
+    g.restore();
+  }
+  function orbLance(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, ts = 1.95, a = T - ts, rim = jetRim(h, 0.7);
+    const bs = 1.05, walk = Math.min(T, ts) * 10, bx = w * 0.66 - walk, by = jetY(0.72), hx = bx + 4 * bs, hy = by - 74 * bs, dn = a > 0 ? sm((a - 0.1) / 0.6) : 0;
+    const B = orbBugs(4, 161, w * 0.2, w * 1, 0.2, 0.55, 18);
+    orbTroop(g, h, T, vis, B, [{ x: hx, z: 0.72, t: ts, R: 60 }], 3, 2.4);
+    if (a > -1.6 && a < 0) { const k = sm((a + 1.6) / 1.2), sz = 120 - 66 * k, bl = a > -0.4 ? (Math.sin(T * 40) > 0 ? 1 : 0.3) : 1; // lock-on brackets
+      g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${rgb},${(0.4 + 0.6 * k) * bl * vis})`; g.lineWidth = 1.4; const cy = by - 40 * bs, cx2 = bx - 4;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(cx2 + sx * sz, cy + sy * sz * 0.6 - sy * 12); g.lineTo(cx2 + sx * sz, cy + sy * sz * 0.6); g.lineTo(cx2 + sx * sz - sx * 16, cy + sy * sz * 0.6); g.stroke(); }
+      g.globalAlpha = 0.25 + 0.4 * k; g.lineWidth = 0.7; g.beginPath(); g.moveTo(hx, 0); g.lineTo(hx, hy); g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      jetBeacon(g, hx, hy + 6, 1, T, vis * k, rgb); }
+    orbBeast(g, bx, by, bs, walk * 0.12, dn, rim);
+    if (a > 0 && a < 3) { // the wound: a glowing hole and smoke
+      g.globalCompositeOperation = 'lighter'; jetPut(g, jetGlow('255,200,120'), hx, hy + 6 + dn * 18, 30, 22, cl(1 - a / 2.5)); g.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 5; i++) { const ph = (a * 0.6 + i / 5) % 1; jetPut(g, jetSpr('sD' + (i % 3)), hx + ph * 26, hy + dn * 18 - ph * 90, 18 + ph * 40, 18 + ph * 40, 0.6 * (1 - ph) * cl(a / 0.3) * cl((P - 0.4 - T) / 0.6)); }
+      g.globalAlpha = 1;
+    }
+    jetBoom(g, hx, by, a, 30, 23, { cold: true, life: 2.6, smoke: 6, sk: 'sD', lobes: 4, fd: 0.4, sparks: 20, chunks: 12, ring: 2, plume: 3.4, litT: 1 });
+    if (a > 0 && a < 1.4) { // armour shards
+      for (let i = 0; i < 10; i++) { const an = -Math.PI / 2 + (jetR(i, 171) - 0.5) * 2.4, v = 140 + jetR(i, 172) * 160, tt = a, x = hx + Math.cos(an) * v * tt, y = hy + 10 + Math.sin(an) * v * tt + 240 * tt * tt;
+        if (y > by + 4) continue; g.save(); g.translate(x, y); g.rotate(tt * (6 + i)); g.globalAlpha = cl(1 - a / 1.4); g.fillStyle = '#3a2d23'; g.beginPath(); g.moveTo(-5, -3); g.lineTo(6, -1); g.lineTo(1, 4); g.closePath(); g.fill(); g.strokeStyle = rim; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-5, -3); g.lineTo(6, -1); g.stroke(); g.restore(); }
+      g.globalAlpha = 1;
+    }
+    if (a > -0.02 && a < 0.5) { const k = a < 0.05 ? 1 : 1 - (a - 0.05) / 0.45; // the lance itself, then the sky punched open where it came through
+      g.globalCompositeOperation = 'lighter';
+      for (const [wd, c, al] of [[14, '110,180,255', 0.35], [4, '180,225,255', 0.9], [1, '255,255,255', 1]]) { const gr = g.createLinearGradient(hx - wd, 0, hx + wd, 0); gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(0.5, `rgba(${c},${al * k})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(hx - wd, -2, wd * 2, by + 2); }
+      g.fillStyle = `rgba(255,255,255,${k})`; g.fillRect(hx - 0.6, -2, 1.2, by + 2);
+      jetPut(g, jetGlow('200,230,255'), hx, hy + 10, 60 * k + 20, 50 * k + 20, 0.8 * k); jetPut(g, jetGlow('255,255,255'), hx, hy + 10, 20, 20, k);
+      g.strokeStyle = `rgba(210,235,255,${0.7 * k})`; g.lineWidth = 1.6; const rr = 20 + a * 260; g.beginPath(); g.ellipse(hx, 18, rr, rr * 0.18, 0, 0, TAU); g.stroke(); g.beginPath(); g.ellipse(hx, by, rr * 1.4, rr * 0.26, 0, 0, TAU); g.stroke();
+      g.globalCompositeOperation = 'source-over';
+    }
+    if (a > 0) jetFlash(g, w, '190,220,255', 0.35 * cl(1 - a / 0.1) ** 2);
+  }
+
+  /* ---- Creeping Barrage: rows of shells walk forward from the trooper, one row after another ---- */
+  function orbCreep(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, E = [], rows = 8;
+    for (let r = 0; r < rows; r++) for (let j = 0; j < 3; j++) { const i = r * 3 + j, z = [0.18, 0.5, 0.82][j] + (jetR(i, 181) - 0.5) * 0.1;
+      E.push({ x: w * (0.27 + r * 0.095) + (jetR(i, 182) - 0.5) * 22 + (j - 1) * 8, z, y: jetY(z), t: 1 + r * 0.42 + jetR(i, 183) * 0.05, R: 15 + 19 * z }); }
+    jetBeacon(g, w * 0.27, jetY(0.5), 1.2, T, vis * cl((1.2 - T) / 0.3), rgb);
+    const lane = cl(T / 0.4) * cl((4.4 - T) / 0.5) * vis; // the lane the barrage walks, ahead of the last row
+    if (lane > 0) { const fr = cl((T - 1) / 0.55), x0 = w * 0.24 + w * 0.095 * Math.max(0, Math.min(rows, (T - 0.6) / 0.42)); g.globalCompositeOperation = 'lighter';
+      for (let c = 0; c < 4; c++) { const x = Math.min(w * 0.98, x0 + w * 0.03 + c * 20) - 0, al = lane * (0.55 - c * 0.12) * (0.6 + 0.4 * Math.sin(T * 8 - c)); g.strokeStyle = `rgba(${rgb},${al})`; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, jetY(0.25)); g.lineTo(x + 2, jetY(0.5)); g.lineTo(x - 6, jetY(0.75)); g.stroke(); }
+      g.globalCompositeOperation = 'source-over'; }
+    const B = orbBugs(11, 191, w * 0.32, w * 1.05, 0.1, 0.9, 20);
+    const items = B.map(b => ({ z: b.z, b })).concat(E.map((e, i) => ({ z: e.z, e, i }))).sort((p, q) => p.z - q.z);
+    for (const it of items) {
+      if (it.e) jetBoom(g, it.e.x, it.e.y, T - it.e.t, it.e.R, 200 + it.i, { life: 3, smoke: 4, sk: 'sDu', sa: 0.6, lobes: 6, fd: 0.9, sparks: 9, chunks: 5, ring: 1, plume: 1.6 });
+      else orbTroop(g, h, T, vis, [it.b], E, 2.4, 1.5);
+    }
+    for (const e of E) orbIncoming(g, e.x, e.y, T, e.t, 0.34, 0.7 + e.z * 0.7, '255,190,120');
+    soldier(g, w * 0.08, jetY(0.98), 1.7, -0.12, jetRim(h, 0.75));
+  }
+
+  /* ---- Orbital Veil: smoke shells land in a line and raise a wall that swallows the advancing bugs ---- */
+  function orbVeil(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, zw = 0.42, yw = jetY(zw), S = [];
+    for (let i = 0; i < 5; i++) S.push({ x: w * (0.3 + i * 0.165), t: 1 + i * 0.13 });
+    const fade = cl((5.6 - T) / 0.9) * vis;
+    jetBeacon(g, w * 0.62, yw, 1.1, T, vis * cl((1.3 - T) / 0.3), rgb);
+    const B = orbBugs(7, 201, w * 0.42, w * 1.05, 0.02, 0.3, 14);
+    for (const b of B) { const s = jetS(b.z), x = b.x0 - b.sp * T; jetBug(g, x, jetY(b.z), s, -1, T * 9 + b.i, { a: vis, col: jetCol(h, b.z), rim: jetRim(h, 0.55), t: T }); }
+    for (const sh of S) { const a = T - sh.t; if (a > 0 && a < 0.7) jetBoom(g, sh.x, yw, a, 12, sh.x | 0, { life: 0.7, smoke: 0, lobes: 2, fd: 0.25, sparks: 6, chunks: 3, ring: 1, plume: 0.8 }); }
+    for (let layer = 0; layer < 2; layer++) for (const [si, sh] of S.entries()) { // the wall: puffs stacked up and spreading sideways
+      const a = T - sh.t; if (a <= 0) continue;
+      const grow = 1 - Math.exp(-a * 1.3), Hh = 120 * grow, n = 11;
+      for (let j = 0; j < n; j++) { const i = si * 16 + j, q = jetR(i, 213) ** 0.8, sz = (36 + 22 * jetR(i, 211)) * (0.45 + 0.55 * grow) * (1 - q * 0.35) * (layer ? 0.8 : 1);
+        const x = sh.x + (jetR(i, 212) - 0.5) * 150 * (0.35 + grow * 0.65) + Math.sin(T * 0.6 + i) * 6, y = yw - 10 - q * Hh + Math.cos(T * 0.5 + i) * 3 + (layer ? 10 : 0);
+        jetPut(g, jetSpr((layer ? 'sV' : 'sG') + (i % 3)), x, y, sz * 2.4, sz * 2, (layer ? 0.7 : 0.95) * cl(a / 0.35) * fade); }
+      if (!layer) jetPut(g, jetSpr('sG' + (si % 3)), sh.x, yw - 8, 230 * (0.4 + 0.6 * grow), 50, 0.9 * cl(a / 0.35) * fade);
+    }
+    g.globalCompositeOperation = 'lighter'; // red eyes still glinting through the smoke
+    for (const b of B) { const x = b.x0 - b.sp * T, s = jetS(b.z); jetPut(g, jetGlow('255,110,60'), x - 13 * s, jetY(b.z) - 11.5 * s, 7 * s, 7 * s, 0.5 * fade * (0.5 + 0.5 * Math.sin(T * 3 + b.i))); }
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    for (const sh of S) orbIncoming(g, sh.x, yw, T, sh.t, 0.32, 1, '220,220,220');
+    soldier(g, w * 0.12, jetY(0.97), 1.7, -0.08, jetRim(h, 0.75));
+  }
+
+  /* ---- Tactical Nuke: a long red warning, a white-out, then a fireball that climbs into a mushroom over a racing shock ring ---- */
+  function orbNuke(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, cx = w * 0.56, cz = 0.42, cy = jetY(cz), td = 2.7, a = T - td, end = cl((P - T) / 1.2);
+    if (a < 0) { // the warning
+      const k = cl(T / 0.4), bl = 0.5 + 0.5 * Math.sin(T * (6 + T * 4)), rx = w * 0.44;
+      g.save(); g.globalCompositeOperation = 'lighter'; jetPut(g, jetGlow('255,40,30'), cx, cy, rx * 2.2, rx * 0.42, 0.35 * k * (0.5 + 0.5 * bl));
+      g.setLineDash([10, 7]); g.lineDashOffset = -T * 30; g.strokeStyle = `rgba(255,70,50,${(0.5 + 0.4 * bl) * k})`; g.lineWidth = 1.8; g.beginPath(); g.ellipse(cx, cy, rx, rx * 0.17, 0, 0, TAU); g.stroke();
+      g.setLineDash([]); g.lineWidth = 0.8; g.strokeStyle = `rgba(255,90,60,${0.5 * k})`; g.beginPath(); g.ellipse(cx, cy, rx * 0.55, rx * 0.55 * 0.17, 0, 0, TAU); g.stroke(); g.restore();
+      jetBeacon(g, cx, cy, 1.4, T * (1 + T * 0.5), k, rgb);
+    }
+    const B = orbBugs(9, 221, w * 0.12, w * 1, 0.1, 0.85, 14);
+    if (a < 0.35) for (const b of B) { const s = jetS(b.z), x = b.x0 - b.sp * Math.min(T, td); jetBug(g, x, jetY(b.z), s, -1, Math.min(T, td) * 9 + b.i, { a: vis * cl(1 - a / 0.35), col: a > 0 ? '#000000' : jetCol(h, b.z), rim: a > 0 ? null : jetRim(h, 0.55), eye: a > 0 ? false : null, t: T }); }
+    orbIncoming(g, cx, cy, T, td, 0.45, 1.6, '255,190,120', Math.PI / 2 + 0.12, 380);
+    if (a <= 0) return;
+    const sky = cl(1 - a / 4.5) * end; // the sky burns orange
+    if (sky > 0) { g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(0, 0, 0, BH); gr.addColorStop(0, 'rgba(255,110,40,0)'); gr.addColorStop(0.5, `rgba(255,120,50,${0.06 * sky})`); gr.addColorStop(0.73, `rgba(255,140,60,${0.3 * sky})`); gr.addColorStop(1, `rgba(255,120,40,${0.08 * sky})`); g.fillStyle = gr; g.fillRect(0, 0, w, BH);
+      jetPut(g, jetGlow('255,160,70'), cx, cy, w * 1.6, 120, 0.7 * sky); g.globalCompositeOperation = 'source-over'; }
+    const rise = 1 - Math.exp(-a * 0.6), capY = cy - 26 - 140 * rise, capR = 28 + 52 * (1 - Math.exp(-a * 0.9)), heat = Math.exp(-a * 0.45), A = end;
+    const D = 30 + 900 * (1 - Math.exp(-a * 1.6)); // the ground skirt and dust wall racing outward
+    for (let k = 0; k < 14; k++) { const sd = k % 2 ? 1 : -1, d = Math.min(D, w) * (0.35 + 0.65 * jetR(k, 231)), sz = 26 + 26 * jetR(k, 232) + a * 14; jetPut(g, jetSpr('sD' + (k % 3)), cx + sd * d, cy + 2 - sz * 0.25, sz * 2.6, sz * 1.1, 0.6 * A * cl(1 - d / (w * 0.9))); }
+    for (let k = 0; k < 9; k++) { const sz = 30 + 16 * jetR(k, 233) + a * 10; jetPut(g, jetSpr('sD' + (k % 3)), cx + (k - 4) * 22 * (1 + a * 0.3), cy - 4 - sz * 0.3, sz * 2.2, sz * 1.4, 0.9 * A); }
+    for (let i = 0; i < 9; i++) { const q = i / 8, y = cy - 6 - (cy - 6 - capY) * q, wd = 17 + 16 * (1 - q) ** 2 + 4 * Math.sin(i * 1.7 + T); jetPut(g, jetSpr('sD' + (i % 3)), cx + Math.sin(i * 1.3 + T * 0.4) * 4, y, wd * 2, wd * 1.8, 0.9 * A); } // the stem
+    g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 7; i++) { const q = i / 6, y = cy - 6 - (cy - 6 - capY) * q; jetPut(g, jetSpr('fC' + (i % 3)), cx, y, 24 + 10 * (1 - q), 30, (0.5 + 0.4 * heat) * A); } g.globalCompositeOperation = 'source-over';
+    const roll = a * 0.9, cap = (back) => { for (let i = 0; i < 16; i++) { const th = i / 16 * TAU + roll, sn = Math.sin(th); if ((sn < 0) !== back) continue; const x = cx + Math.cos(th) * capR * 1.05, y = capY + sn * capR * 0.32 - capR * 0.1, sz = capR * (0.62 + 0.18 * jetR(i, 241));
+      jetPut(g, jetSpr('sD' + (i % 3)), x, y, sz * 2, sz * 1.8, 0.95 * A); g.globalCompositeOperation = 'lighter'; jetPut(g, jetSpr('fC' + (i % 3)), x, y + sz * 0.1, sz * 1.8, sz * 1.5, (0.45 + 0.55 * heat) * A * (back ? 0.6 : 0.8)); g.globalCompositeOperation = 'source-over'; } };
+    cap(true);
+    jetPut(g, jetSpr('sD1'), cx, capY - capR * 0.25, capR * 2.6, capR * 1.7, 0.95 * A);
+    g.globalCompositeOperation = 'lighter'; // the core keeps glowing inside the cap
+    jetPut(g, jetSpr('fH1'), cx, capY, capR * 2.2 * (0.6 + 0.4 * heat), capR * 1.6, (0.4 + 0.6 * heat) * A); jetPut(g, jetGlow('255,190,110'), cx, capY, capR * 5, capR * 3.4, 0.5 * heat * A);
+    if (a < 1.2) { const fb = 1 - Math.exp(-a * 6); jetPut(g, jetSpr('fH0'), cx, cy - 20 * fb, 150 * fb, 130 * fb, (1 - a / 1.2) * A); }
+    g.globalCompositeOperation = 'source-over';
+    cap(false);
+    if (a > 0.3 && a < 2.4) { const k = Math.sin(Math.PI * (a - 0.3) / 2.1), rr = capR * (1.3 + (a - 0.3) * 0.5), yy = capY + capR * 0.9 + (cy - capY) * 0.15; g.strokeStyle = `rgba(235,232,225,${0.5 * k * A})`; g.lineWidth = 3; g.beginPath(); g.ellipse(cx, yy, rr, rr * 0.16, 0, 0, TAU); g.stroke(); } // the condensation ring
+    if (a < 1.4) { g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(255,236,210,${0.8 * (1 - a / 1.4)})`; g.lineWidth = 2.4; g.beginPath(); g.ellipse(cx, cy, D, D * 0.15, 0, 0, TAU); g.stroke();
+      g.globalAlpha = 0.25 * (1 - a / 1.4); g.beginPath(); g.arc(cx, cy, D * 0.7, Math.PI, 0); g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    jetFlash(g, w, '255,250,240', a < 0.1 ? 1 : (1 - (a - 0.1) / 0.9) ** 2 * (a < 1 ? 1 : 0));
+    if (a < 0.1) { g.globalAlpha = 1 - a / 0.1; g.fillStyle = '#fffdf6'; g.fillRect(0, 0, w, BH); g.globalAlpha = 1; }
+  }
+
+  /* ---- Battery Salvo: the old gun on the planet turns, fires shell after shell, and they arc over onto the beacon ---- */
+  function orbGun(g, x, y, s, el, kick, rim) {
+    g.save(); g.translate(x, y); g.scale(s, s);
+    let gr = g.createLinearGradient(0, -30, 0, 0); gr.addColorStop(0, '#4d4942'); gr.addColorStop(1, '#1f1d19'); g.fillStyle = gr; // the concrete revetment
+    g.beginPath(); g.moveTo(-58, 0); g.lineTo(-50, -26); g.lineTo(46, -26); g.lineTo(60, 0); g.closePath(); g.fill();
+    g.fillStyle = '#2f2a22'; for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(12 + i * 9.5, -3 - (i % 2) * 7, 7, 4.2, 0, 0, TAU); g.fill(); } // sandbags
+    g.fillStyle = '#0d0f0b'; g.fillRect(-26, -40, 40, 16); // the carriage
+    g.save(); g.translate(-4, -40); g.rotate(-el); // the barrel, its cradle and the recoil slide
+    g.fillStyle = '#1a1d16'; g.fillRect(-26, -6, 40, 13);
+    gr = g.createLinearGradient(0, -5, 0, 5); gr.addColorStop(0, '#5a6048'); gr.addColorStop(0.5, '#2a2e22'); gr.addColorStop(1, '#0e100b'); g.fillStyle = gr;
+    g.fillRect(-20 - kick, -4.2, 118, 8.4); g.fillRect(92 - kick, -5.6, 14, 11.2); g.fillStyle = '#0b0c09'; g.fillRect(96 - kick, -5.6, 2, 11.2); g.fillRect(101 - kick, -5.6, 2, 11.2);
+    g.fillStyle = '#20241a'; g.fillRect(-14 - kick * 0.4, 4, 48, 5); // recuperator
+    if (rim) { g.strokeStyle = rim; g.lineWidth = 0.9; g.beginPath(); g.moveTo(-20 - kick, -4.2); g.lineTo(106 - kick, -4.2); g.stroke(); }
+    g.restore();
+    gr = g.createLinearGradient(0, -62, 0, -28); gr.addColorStop(0, '#4b5240'); gr.addColorStop(1, '#1b1e16'); g.fillStyle = gr; // the gun shield
+    g.beginPath(); g.moveTo(-30, -28); g.lineTo(-36, -54); g.lineTo(-10, -62); g.lineTo(14, -58); g.lineTo(10, -28); g.closePath(); g.fill();
+    if (rim) { g.strokeStyle = rim; g.lineWidth = 1; g.beginPath(); g.moveTo(-36, -54); g.lineTo(-10, -62); g.lineTo(14, -58); g.moveTo(-50, -26); g.lineTo(46, -26); g.stroke(); }
+    g.fillStyle = '#ffb24a'; g.fillRect(-26, -46, 3, 3); g.fillRect(-20, -46, 3, 3);
+    g.restore();
+  }
+  function orbSalvo(g, h, T) {
+    const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, rim = jetRim(h, 0.8), gx = w * 0.12, gy = BH - 4, gs = 1.55;
+    const shots = [0.75, 1.55, 2.35, 3.15], FL = 1.15, tg = [[0.68, 0.5], [0.86, 0.3], [0.76, 0.66], [0.93, 0.45]];
+    const el = 0.32 + 0.3 * sm(T / 0.6) - 0.3 * sm((T - 4.4) / 0.8);
+    let kick = 0; for (const f of shots) { const a = T - f; if (a > 0 && a < 0.6) kick = Math.max(kick, a < 0.04 ? a / 0.04 * 12 : 12 * Math.exp(-(a - 0.04) * 7)); }
+    const ca = Math.cos(-el), sa = Math.sin(-el), mx = gx + (-4 + 108 * ca) * gs, my = gy + (-40 + 108 * sa) * gs;
+    const E = shots.map((f, i) => ({ f, t: f + FL, x: w * tg[i][0], z: tg[i][1], y: jetY(tg[i][1]), R: 16 + 16 * tg[i][1] }));
+    jetBeacon(g, w * 0.77, jetY(0.5), 1.2, T, vis * cl((4.4 - T) / 0.4), rgb);
+    const B = orbBugs(7, 251, w * 0.56, w * 1.04, 0.12, 0.75, 14);
+    const items = B.map(b => ({ z: b.z, b })).concat(E.map((e, i) => ({ z: e.z, e, i }))).sort((p, q) => p.z - q.z);
+    for (const it of items) {
+      if (it.e) jetBoom(g, it.e.x, it.e.y, T - it.e.t, it.e.R, 260 + it.i, { life: 2.8, smoke: 5, lobes: 6, fd: 0.9, sparks: 12, chunks: 8, ring: 1.2, plume: 1.8 });
+      else orbTroop(g, h, T, vis, [it.b], E, 2.6, 1.6);
+    }
+    for (const e of E) { const q = (T - e.f) / FL; if (q <= 0 || q >= 1) continue; // shells in flight: a hot base glow on a high arc, with a trail
+      const pos = qq => [mx + (e.x - mx) * qq, my + (e.y - my) * qq - 150 * 4 * qq * (1 - qq)];
+      g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+      for (let j = 6; j > 0; j--) { const [x0, y0] = pos(Math.max(0, q - j * 0.02)), [x1, y1] = pos(Math.max(0, q - (j - 1) * 0.02)); g.globalAlpha = (1 - j / 7) * 0.8; g.strokeStyle = '#ffb46a'; g.lineWidth = 2.2 * (1 - j / 8); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+      const [x, y] = pos(q); jetPut(g, jetGlow('255,180,90'), x, y, 22, 22, 0.9); jetPut(g, jetGlow('255,250,230'), x, y, 7, 7, 1);
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
+    for (const f of shots) { const a = T - f; if (a < 0 || a > 2.2) continue; // muzzle smoke drifting off
+      for (let i = 0; i < 4; i++) { const k = 1 - Math.exp(-a * 2), sz = (14 + i * 6) * (0.5 + k); jetPut(g, jetSpr('sG' + (i % 3)), mx + ca * (10 + i * 14) * k + a * 10, my + sa * (10 + i * 14) * k - a * 12, sz * 2, sz * 2, 0.55 * cl(1 - a / 2.2)); }
+      if (a < 0.7) for (let i = 0; i < 3; i++) jetPut(g, jetSpr('sDu' + i), gx + (i - 1) * 50, gy - 6, 50 + a * 60, 22 + a * 20, 0.5 * (1 - a / 0.7));
+    }
+    g.globalAlpha = 1;
+    orbGun(g, gx, gy, gs, el, kick, rim);
+    g.globalCompositeOperation = 'lighter';
+    for (const f of shots) { const a = T - f; if (a < 0 || a > 0.25) continue; const k = 1 - a / 0.25;
+      jetPut(g, jetGlow('255,220,150'), mx, my, 160 * k, 140 * k, k); jetPut(g, jetSpr('fH0'), mx + ca * 26, my + sa * 26, 64 * k + 10, 40 * k + 8, k); jetPut(g, jetSpr('fH2'), mx - sa * 14, my + ca * 14, 22 * k, 30 * k, k); jetPut(g, jetSpr('fH1'), mx + sa * 14, my - ca * 14, 22 * k, 30 * k, k); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  }
+
+  const ORB_SCN = { precision: orbPrecision, barrage: orbBarrage, laser: orbLaser, gas: orbGas, stun: orbStun, lance: orbLance, creep: orbCreep, veil: orbVeil, nuke: orbNuke, salvo: orbSalvo };
+  SC.orbital = (g, h, t, u) => { (ORB_SCN[h.spec.id] || orbPrecision)(g, h, u * h.sc.P, u); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
+  SC.orbital.meta = id => ({ precision: { pal: 'dusk', P: 4.4, hero: 0.392 }, barrage: { pal: 'dusk', P: 6, hero: 0.47 }, laser: { pal: 'cold', P: 6, hero: 0.52 },
+    gas: { pal: 'dusk', P: 5.6, hero: 0.52 }, stun: { pal: 'night', P: 4.8, hero: 0.42 }, lance: { pal: 'night', P: 5, hero: 0.402 }, creep: { pal: 'dusk', P: 6.2, hero: 0.52 },
+    veil: { pal: 'amber', P: 6.2, hero: 0.5 }, nuke: { pal: 'cold', P: 8, hero: 0.47 }, salvo: { pal: 'amber', P: 5.4, hero: 0.46 } })[id] || { pal: 'dusk', P: 5, hero: 0.5 };
   SC.turret = (g, h, t, u) => {
     const w = h.w, id = h.spec.id, P = h.sc.P, tx = w * 0.24, rgb = h.sc.rgb;
     if (id === 'shield') {
