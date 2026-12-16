@@ -1299,54 +1299,49 @@ function drawAlien(a) {
   if (a.d && a.d.coda) { drawCoda(a); return; }
   if (a.type === 'flyer') { drawFlyerShadow(a); drawFlyer(a); return; }
   if (a.under) { drawMound(a); return; }
-  bugCheck();
   const ga0 = ctx.globalAlpha;
   if (a.stalk) { // a Stalker fades almost out of sight until something reveals it
     const want = stalkerSeen(a) ? 1 : 0.09; a.cl = a.cl == null ? want : a.cl + (want - a.cl) * 0.15; ctx.globalAlpha = ga0 * a.cl;
   }
+  const jo = bugJolt(a, a.r);
+  if (!swarmAlien(a, jo)) drawAlienProc(a, jo); // pre-rendered creature (07e-paint-bugs), else the procedural one below
+  drawAlienMarks(a, jo);
+  ctx.globalAlpha = ga0;
+}
+/* procedural fallback body (while the painted atlases load, or with painted art off) */
+function drawAlienProc(a, jo) {
+  bugCheck();
   const s = a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1; /* emerge can exceed 0.5 for later aliens in a group */
-  const R = a.r, t = a.type, A = BUG_ART[t] || BUG_ART.skitter, vs = BUG_VS[t] || 1.35, C = BUG_COL[t] || BUG_COL.skitter, LW = BUG_LEGW[t] || BUG_LEGW.skitter;
+  const R = a.r, t = a.type, A = BUG_ART[t] || BUG_ART.skitter, vs = BUG_VS[t] || 1.35;
   const crouch = t === 'hunter' && a.state === 1, ang = a.ang;
   ctx.save(); ctx.translate(a.x + R * 0.22, a.y + R * 0.32); ctx.rotate(ang); // soft contact shadow, offset away from the light
   ctx.drawImage(BUG_SPR.shadow, -R * 1.55 * s * vs, -R * 1.05 * s * vs, R * 3.1 * s * vs, R * 2.1 * s * vs);
   ctx.restore();
-  const jo = bugJolt(a, R);
   ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(ang + jo.r);
   ctx.scale(s * vs * (crouch ? 0.85 : 1) * jo.sx, s * vs * (crouch ? 1.12 : 1) * jo.sy); // hunters crouch before a leap
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (!paintLegs(a, t, R)) { const ph = (a.gait != null ? a.gait * 1.4 : a.leg * 13) / TAU * BUG_LF, lf = bugLegFrame(t, R, ((Math.round(ph) % BUG_LF) + BUG_LF) % BUG_LF); ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R); }
+  { const ph = (a.gait != null ? a.gait * 1.4 : a.leg * 13) / TAU * BUG_LF, lf = bugLegFrame(t, R, ((Math.round(ph) % BUG_LF) + BUG_LF) % BUG_LF); ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R); }
   const fl = a.flash > 0 ? Math.min(1, a.flash / 0.06) * 0.9 : 0;
   const ph = a.gait != null ? a.gait * 1.4 : a.leg * 13, sway = Math.sin(ph) * (t === 'titan' || t === 'brute' || t === 'charger' ? 0.035 : 0.07), pv = A.piv * R;
   const go = ctx.globalCompositeOperation;
   ctx.save(); ctx.translate(pv, 0); ctx.rotate(sway); ctx.translate(-pv, 0);
   if (t === 'spitter' || t === 'spewer') { const br = 1 + Math.sin(G.t * 3 + a.leg) * 0.025; ctx.translate(-R * 0.6, 0); ctx.scale(br, br); ctx.translate(R * 0.6, 0); } // breathing sac
-  const PBUG = paintBug(a, t, R, vs, fl);
-  let la, sa;
-  if (!PBUG) {
-    la = ((Math.round((BUG_LA - ang) / TAU * BUG_NB) % BUG_NB) + BUG_NB) % BUG_NB;
-    sa = bugSprite(t, R, 'a', la);
-    ctx.drawImage(sa, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R);
-  }
-  if (!PBUG && (t === 'spitter' || t === 'spewer' || t === 'titan')) { // the bile glows and throbs (painted sacs carry their own glow)
+  const la = ((Math.round((BUG_LA - ang) / TAU * BUG_NB) % BUG_NB) + BUG_NB) % BUG_NB, sa = bugSprite(t, R, 'a', la);
+  ctx.drawImage(sa, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R);
+  if (t === 'spitter' || t === 'spewer' || t === 'titan') { // the bile glows and throbs
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,170,40,' + (0.14 + 0.12 * Math.sin(G.t * 5 + a.leg)) + ')';
     if (t === 'titan') { for (let sd = -1; sd <= 1; sd += 2) { bE(ctx, -R * 0.4, sd * R * 0.64, R * 0.3, R * 0.18); ctx.fill(); } }
     else { bE(ctx, -R * 0.66, 0, R * 0.7, R * 0.56); ctx.fill(); }
     ctx.globalCompositeOperation = go;
   }
-  if (a.d && a.d.rear && !PBUG) { const pu = 0.6 + 0.4 * Math.sin(G.t * 4 + a.leg); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(130,255,80,' + (0.16 + 0.3 * pu) + ')'; bE(ctx, -R * 1.0, 0, R * 0.26, R * 0.32); ctx.fill(); ctx.globalCompositeOperation = go; } // soft weak spot pulses
-  if (fl && !PBUG) { const si = BUG_SPR.sil[t + 'a']; ctx.globalAlpha = fl; ctx.drawImage(si, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R); ctx.globalAlpha = 1; }
+  if (a.d && a.d.rear) { const pu = 0.6 + 0.4 * Math.sin(G.t * 4 + a.leg); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(130,255,80,' + (0.16 + 0.3 * pu) + ')'; bE(ctx, -R * 1.0, 0, R * 0.26, R * 0.32); ctx.fill(); ctx.globalCompositeOperation = go; } // soft weak spot pulses
+  if (fl) { const si = BUG_SPR.sil[t + 'a']; ctx.globalAlpha = fl; ctx.drawImage(si, sa.ox * R, sa.oy * R, sa.w * R, sa.h * R); ctx.globalAlpha = 1; }
   ctx.restore();
-  if (!PBUG) {
-    const open = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(G.t * (a.aggro ? 11 : 4) + a.leg * 5)) + (a.state === 1 ? 0.25 : 0);
-    bugJaws(a, R, open, false);
-    const sf = bugSprite(t, R, 'f', la);
-    ctx.drawImage(sf, sf.ox * R, sf.oy * R, sf.w * R, sf.h * R);
-    if (fl) {
-      ctx.globalAlpha = fl;
-      ctx.drawImage(BUG_SPR.sil[t + 'f'], sf.ox * R, sf.oy * R, sf.w * R, sf.h * R);
-      ctx.globalAlpha = 1;
-    }
-  }
+  const open = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(G.t * (a.aggro ? 11 : 4) + a.leg * 5)) + (a.state === 1 ? 0.25 : 0);
+  bugJaws(a, R, open, false);
+  const sf = bugSprite(t, R, 'f', la);
+  ctx.drawImage(sf, sf.ox * R, sf.oy * R, sf.w * R, sf.h * R);
+  if (fl) { ctx.globalAlpha = fl; ctx.drawImage(BUG_SPR.sil[t + 'f'], sf.ox * R, sf.oy * R, sf.w * R, sf.h * R); ctx.globalAlpha = 1; }
   if (t === 'titan' && a.state >= 1) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,220,120,.9)'; bE(ctx, R * 1.16, 0, R * (a.state === 1 ? 0.1 + 0.05 * Math.sin(G.t * 30) : 0.16), R * (a.state === 1 ? 0.16 + 0.06 * Math.sin(G.t * 30) : 0.24)); ctx.fill(); ctx.globalCompositeOperation = go; }
   if ((t === 'brute' || t === 'charger') && a.state === 1 && Math.sin(G.t * 40) > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,110,50,.35)'; bE(ctx, 0, 0, R * 1.1, R * 0.85); ctx.fill(); ctx.globalCompositeOperation = go; } // winding up
   if (a.burn > 0 || a.slow > 0) { // on fire: charred with a flicker; gassed: sickly green
@@ -1355,6 +1350,10 @@ function drawAlien(a) {
     ctx.globalCompositeOperation = go;
   }
   ctx.restore();
+}
+/* bars, labels, shield plate, stun ring and the Titan's bile beam: shared by the painted and the procedural bug */
+function drawAlienMarks(a, jo) {
+  const R = a.r, t = a.type;
   if (a.calling > 0) { bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff9a3a'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26); }
   if (a.shield && !paintShield(a, jo)) { // Shield Skitter: a plate across its front (shots from the front bounce; flank it or use a blast)
     ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(a.ang); ctx.lineCap = 'round';
@@ -1375,7 +1374,6 @@ function drawAlien(a) {
       ctx.globalCompositeOperation = 'source-over';
     }
   }
-  ctx.globalAlpha = ga0;
 }
 /* Descant: the body is drawn at (x, y) (that is where you shoot it); its shadow falls on the ground away from the light, farther and
    softer the higher it flies (a.h). Drawn after the soldier (09-render) so it sits above the ground layer. */

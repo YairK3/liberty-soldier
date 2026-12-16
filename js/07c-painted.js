@@ -263,9 +263,7 @@ function paintNestWeb(n) {
   ctx.restore();
 }
 /* ---------- bugs (called inside drawAlien's rotated + scaled body frame) ---------- */
-function paintBug(a, t, R, vs, fl) { // body atlas + hurt flash (layout and drawing in 07e-paint-bugs)
-  if (!paintOn()) return false; return paintBugBody(a, t, R, vs, fl);
-}
+function paintBug(a, t, R, vs, fl) { return false; } // superseded: drawAlien (07-art) calls swarmAlien (07e-paint-bugs) for the whole creature
 function pSil(name, cell, i) { // white silhouette of one cell of an 8-column atlas, for the hurt flash
   const im = pimg(name); if (!im) return null; return pSilCell(name + ':' + i, im, (i % 8) * cell, ((i / 8) | 0) * cell, cell);
 }
