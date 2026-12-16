@@ -8,6 +8,7 @@ const dir = process.argv[2];
 if (dir) await mkdir(dir,{recursive:true});
 const {page,close}=await game({freeze:true,seed:1425,init:()=>{
   localStorage.setItem('liberty.guide.seen','1');
+  if(!localStorage.getItem('hive_drop_v1')) localStorage.setItem('hive_drop_v1',JSON.stringify({difficulty:1})); // difficulty already chosen, so no first-launch question
 }});
 const shot=async name=>{
   if (dir) {
@@ -18,7 +19,7 @@ const shot=async name=>{
 try {
   await page.evaluate(()=>GUIDE.end());
   assert.equal(await page.locator('#frontForecast').count(),0); // no planet orders or liberation forecast: one win liberates a planet
-  await page.click('#opsBtn');
+  await page.evaluate(() => openOperations());
   assert.equal(await page.isDisabled('#ops-elite'),true);
   await page.click('#ops-cape');
   assert.equal(await page.isDisabled('[data-trim=aurora]'),true);
@@ -89,7 +90,7 @@ try {
     startMission(13);showStart();
   });
   assert.deepEqual(await page.evaluate(()=>[wpnLevel('rifle'),attEquipped('rifle'),SAVE.level,G.elite]),[6,['scope'],13,false]);
-  await page.click('#opsBtn');await page.click('#ops-elite');
+  await page.evaluate(() => openOperations());await page.click('#ops-elite');
   await shot('elite');
   await page.click('#deployElite');
   const elite=await page.evaluate(()=>{
@@ -189,7 +190,7 @@ try {
   });
   assert.deepEqual(delivery,['pending',1,'duplicate',1,0,2,16,0,2,0,0,0,'invalid',true]);
   await page.evaluate(()=>{startMission(SAVE.level);showStart();});
-  await page.click('#opsBtn');await page.click('#ops-war');
+  await page.evaluate(() => openOperations());await page.click('#ops-war');
   const packet=await page.evaluate(()=>({format:'liberty-front-1',events:Array.from({length:5},(_,i)=>({
     id:String(i).repeat(32),week:CommunityWar.week(),level:i+1,result:'win',diff:1,faction:'bugs'
   }))}));
