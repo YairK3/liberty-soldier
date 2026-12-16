@@ -155,7 +155,7 @@ TERM.add('systems', {
 const DIFF_TAG = ['Learn the ropes', 'The intended fight', 'Big swarms, lean caches', 'For veterans'];
 const diffCur = () => clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1);
 function diffSegHtml() {
-  return '<span class="seg" id="diffSeg" role="radiogroup" aria-label="Difficulty">' + DIFFS.map((d, i) => '<button data-diff="' + i + '" role="radio" aria-checked="' + (i === diffCur()) + '" class="' + (i === diffCur() ? 'on' : '') + '" data-tip="' + TERM.esc(d.desc) + '">' + d.name + '</button>').join('') + '</span>';
+  return '<span class="seg" id="diffSeg" role="radiogroup" aria-label="Difficulty">' + DIFFS.map((d, i) => '<button data-diff="' + i + '" role="radio" aria-checked="' + (i === diffCur()) + '" class="' + (i === diffCur() ? 'on' : '') + '">' + d.name + '</button>').join('') + '</span>';
 }
 function diffSet(i) { SAVE.difficulty = clamp(i | 0, 0, DIFFS.length - 1); SAVE.diffSet = true; saveGame(); } // the briefing reads SAVE.difficulty when it draws
 function bindDiffSeg(body) {
