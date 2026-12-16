@@ -9,15 +9,22 @@ const OPS_ART = {
   war:'M5 22a17 17 0 1 0 34 0 17 17 0 1 0-34 0M22 5q-17 17 0 34 17-17 0-34M6 18h32M6 26h32',
   cape:'M14 6l8 4 8-4 7 30-15 4-15-4ZM14 6l-4 7 12 5 12-5-4-7m-13 11-2 12m12-12 2 12'
 };
-function opsDialog(title, content) {
+const OPS_HINTS = { grid: () => DLG.hint(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], 'Move', 'ArrowDown') + DLG.hint('1–9', 'Quick launch') + DLG.hint('Enter', 'Launch', 'Enter'), lobby: () => DLG.hint('Tab', 'Next field') + DLG.hint('Enter', 'Confirm', 'Enter') };
+const OPS_GLYPH_DUO = '<path d="M2 9h7l3 3.5L15 9h7l-3.5 5.5L12 18l-6.5-3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 2v5M7 4l1.5 3M17 4l-1.5 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+function opsDialog(title, content, o = {}) {
   const dlg = document.createElement('dialog');
-  dlg.className = 'ops-panel';
+  dlg.className = 'ops-panel t-dlg t-brk' + (o.cls ? ' ' + o.cls : '');
   dlg.setAttribute('aria-labelledby','ops-title');
-  dlg.innerHTML = '<header><div><small>LIBERTY COMMAND</small><h2 id="ops-title">' + title +
-    '</h2></div><button type="button" class="ops-close" aria-label="Back to briefing">Back <kbd>Esc</kbd></button></header>' + content;
+  dlg.innerHTML = DLG.head({ id: 'ops-title', title, sub: o.sub || 'Liberty Command', glyph: o.glyph || DLG_GLYPH.ops, close: 'Back', closeCls: 'ops-close', closeAria: 'Back to briefing' }) +
+    '<div class="dlg-body">' + content + '</div>' + DLG.foot((o.hints || OPS_HINTS.lobby)(), o.actions);
   document.body.append(dlg);
   dlg.querySelector('.ops-close').onclick = () => dlg.close();
-  dlg.onkeydown = e => e.stopPropagation();
+  DLG.wire(dlg);
+  dlg.onkeydown = e => {
+    e.stopPropagation();
+    if (o.onKey) o.onKey(e);
+    else if (e.code === 'Enter' && e.target === dlg) dlg.querySelector('.dlg-body button:enabled')?.click(); // a footer hint click
+  };
   dlg.onclose = () => dlg.remove();
   dlg.showModal();
   return dlg;
@@ -25,19 +32,29 @@ function opsDialog(title, content) {
 function openOperations() {
   GUIDE.end();
   AU.init(); AU.play('beep');
-  const dlg = opsDialog('Operations','<div class="ops-grid"></div>');
+  let grid;
+  const choices = () => [...grid.querySelectorAll('.ops-choice:enabled')];
+  const dlg = opsDialog('Operations','<div class="ops-grid"></div>', { sub: 'Liberty Command · optional activities', cls: 'ops-menu', hints: OPS_HINTS.grid,
+    onKey: e => {
+      const n = /^Digit[1-9]$/.test(e.code) && grid.children[+e.code.slice(5) - 1];
+      if (n) { e.preventDefault(); if (!e.repeat && !n.disabled) n.click(); }
+      else if (DLG.grid(dlg, choices(), e)) { e.preventDefault(); AU.play('beep', 0); }
+      else if (e.code === 'Enter' && e.target === dlg) (grid.querySelector('.ops-choice:focus') || choices()[0])?.click();
+    } });
   const order = Object.keys(OPS_ART);
-  const grid = dlg.querySelector('.ops-grid');
-  for (const item of OPS_ACTIONS.slice().sort((a,b)=>order.indexOf(a.icon)-order.indexOf(b.icon))) {
+  grid = dlg.querySelector('.ops-grid');
+  const items = OPS_ACTIONS.slice().sort((a,b)=>order.indexOf(a.icon)-order.indexOf(b.icon));
+  items.forEach((item, i) => {
     const b = document.createElement('button');
     b.className='ops-choice'; b.id='ops-'+item.id;
-    b.innerHTML='<svg viewBox="0 0 44 44" aria-hidden="true"><path d="'+OPS_ART[item.icon]+'"/></svg><span><b></b><small></small></span>';
+    b.innerHTML='<span class="ops-ico"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="'+OPS_ART[item.icon]+'"/></svg></span><span class="ops-txt"><b></b><small></small></span><i class="ops-n"></i>';
     b.querySelector('b').textContent = item.title;
     b.querySelector('small').textContent = typeof item.caption === 'function' ? item.caption() : item.caption;
     b.disabled=typeof item.disabled === 'function' ? item.disabled() : !!item.disabled;
+    b.querySelector('.ops-n').innerHTML = b.disabled ? (typeof TERM !== 'undefined' ? TERM.LOCK : '') + 'Locked' : i < 9 ? DLG.kc(String(i + 1)) : '';
     b.onclick=()=>{dlg.close();dlg.remove();clearKeys();item.run();};
     grid.appendChild(b);
-  }
+  });
   grid.querySelector('button:enabled')?.focus();
 }
 
@@ -229,7 +246,7 @@ const Wing = (() => {
   function pair(isHost){
     const body=isHost?'<p>Keep this window visible. In another window of the same browser profile, open Operations → Local co-op → Join and enter this code.</p><div class="wing-room"><output></output><button class="wing-primary" id="wingLaunch" disabled>Launch defense</button></div>':
       '<p>Use the seven characters shown on the host screen. Keep both windows visible. To reconnect, join the same room again.</p><div class="wing-room"><input aria-label="Room code" id="wingCode" maxlength="7" autocomplete="off" placeholder="CODE"><button class="wing-primary" id="wingConnect">Connect</button></div>';
-    const dlg=lobby=opsDialog(isHost?'Host defense':'Join defense','<div class="wing-pair">'+body+'<div role="status"></div></div>');
+    const dlg=lobby=opsDialog(isHost?'Host defense':'Join defense','<div class="wing-pair">'+body+'<div role="status"></div></div>',{sub:'Local co-op · '+(isHost?'room host':'wing pilot'),glyph:OPS_GLYPH_DUO});
     dlg.onclose=()=>{if(lobby===dlg){lobby=null;stop();}dlg.remove();};
     if(isHost){
       listen(random(),true);
@@ -251,7 +268,7 @@ const Wing = (() => {
     const dlg=opsDialog('Local co-op','<div class="wing-pair"><p>Defend one landing zone in two windows on this computer. The host plays the soldier. A second pilot flies a support drone.</p>'+
       '<p>Use <kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> to fly and hold <kbd>O</kbd> to engage nearby targets. Both pilots can use the host keyboard. In the wing window, WASD and Space also work.</p>'+
       '<p>Hold the gold circle for 10 seconds. Cover the soldier until they board the Heron. Team records are separate from campaign progress.</p>'+
-      '<div class="wing-room"><button id="wingHost" class="wing-primary">Host</button><button id="wingJoin">Join</button></div></div>');
+      '<div class="wing-room"><button id="wingHost" class="wing-primary">Host</button><button id="wingJoin">Join</button></div></div>',{sub:'Operations · two windows, one computer',glyph:OPS_GLYPH_DUO});
     $('wingHost').onclick=()=>{dlg.close();dlg.remove();pair(true);};
     $('wingJoin').onclick=()=>{dlg.close();dlg.remove();pair(false);};
   }
