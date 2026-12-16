@@ -288,7 +288,7 @@ const TERM = (() => {
   addEventListener('keydown', onKey);
   /* clicks on the frame: tabs, terminals, categories, keycaps and footer hints */
   function onClick(e) {
-    const t = e.target.closest('[data-ttab],[data-term],[data-tcat],[data-key],[data-act]'); if (!t || !t.closest('#shipTerm')) return;
+    const t = e.target.closest('[data-ttab],[data-term],[data-tcat],[data-key],[data-act]'); if (!t || t.id === 'shipTerm' || !t.closest('#shipTerm')) return; // the root carries data-term too
     if (t.dataset.ttab) go(st.id, t.dataset.ttab);
     else if (t.dataset.term) go(t.dataset.term);
     else if (t.dataset.tcat) { if (t.dataset.tcat !== curCat()) { st.cats[catKey()] = t.dataset.tcat; AU.init(); AU.play('beep', 2); if (def().onCat) def().onCat(t.dataset.tcat); else render(true); } }

@@ -13,7 +13,12 @@ try {
     if ($('guide')?.open) $('guideSkip').click();
     replaceSave({level: 1, best: 3, wins: 1, difficulty: 1, xp: 420, samples: {c: 4, r: 2}, tutDone: true,
       wpn: {rifle:{k:150,a:{optic:'scope',mag:'drum'}}}, loadout: DEFAULT_LOADOUT.slice()});
-    startMission(1); G.briefTab = 'loadout'; showStart();
+    startMission(1); showStart();
+    // The Weaponry terminal holds the gear tools; just looking at it must not touch the save.
+    const seen = JSON.stringify(SAVE);
+    for (const tab of ['secondary', 'throwable', 'armour', 'primary']) TERM.go('weaponry', tab, null, true);
+    TERM.setCompare(true); TERM.setCompare(false);
+    if (JSON.stringify(SAVE) !== seen || TERM.id !== 'weaponry' || TERM.tabId !== 'primary') throw Error('weaponry render keeps the save failed');
     window.aim = (x,y) => { mouse.sx = VW/2 + (x-G.cam.x)*SCALE; mouse.sy = VH/2 + (y-G.cam.y)*SCALE; };
     window.step = (n=1) => {
       for(let k=0;k<n;k++) {
@@ -27,14 +32,14 @@ try {
     window.lane = id => { startRange(id); aim(2050,1800); look(); };
   });
   await shot('loadout');
-  await page.click('#compareKit'); await shot('compare');
+  await page.click('.wpy #compareKit'); await shot('compare');
   await page.click('.kit-dialog summary');
   await page.evaluate(() => { document.querySelector('.kit-dialog details').scrollIntoView(); });
   await shot('specialists');
   await page.evaluate(() => {
     must(document.querySelectorAll('.kit-dialog details tbody tr').length===9,'all specialist weapons');
     must(document.querySelector('.kit-dialog tr.picked').textContent.includes('45'), 'drum mag in loadout');
-    must($('primPrev').textContent.includes('45'), 'equipped preview');
+    must(document.querySelector('#wpyStage[data-wid="rifle"]') && document.querySelector('#wpyDetail [data-stat="cap"] b').textContent==='045', 'equipped preview');
     const d=makeWeapon('rifle').def;
     must(d.mag===45 && d.range===875 && kitTime('rifle',d,'spitter')==='0.27 s','fitted numbers');
     must(shotTicks(d.rate)===8 && d===attDef('rifle'), 'fitted tick timing');
@@ -54,9 +59,10 @@ try {
       must(!applyKit({...k,...v}) && JSON.stringify(SAVE)===old, 'invalid kit atomicity');
     }
   });
-  await page.click('#presetKit'); await page.fill('#kitName','Alpha <ready>');
+  await page.click('.wpy #presetKit'); await page.fill('#kitName','Alpha <ready>');
   await page.click('#kitStore button');
   await page.evaluate(() => {
+    must(SAVE.kits.length===1 && document.querySelector('#wpyKits.open .kit-use b'), 'preset SAVE button stores the kit');
     must(document.querySelector('.kit-use b').textContent==='Alpha <ready>', 'safe preset name');
     const carry = sanitizeSave(JSON.parse(localStorage.getItem(SAVE_KEY)));
     must(carry.kits[0].att.join(',')==='scope,drum','attachments saved');
@@ -66,10 +72,10 @@ try {
     window.prior = JSON.stringify(SAVE); window.disk = localStorage.getItem(SAVE_KEY);
   });
   console.log('G10/G11 · equipped stats, preset restore, invalid and locked slots');
-  await page.click('#practiceKit');
+  await page.click('.wpy #practiceKit');
   await page.evaluate(() => {
     step(12); look();
-    must(G.range.lane===0 && curWeapon().ammo===45, 'range entry');
+    must(G.range.lane===0 && curWeapon().id==='rifle' && curWeapon().ammo===45, 'range entry');
     $('rangeFit').click(); must(curWeapon().ammo===30, 'stock toggle');
     $('rangeFit').click(); must(curWeapon().ammo===45, 'fitted toggle');
     const shot = (x,y) => { aim(x,y); mouse.down = true; mouse.consumed=false; step(1); mouse.down=false; step(35); };
@@ -100,6 +106,7 @@ try {
     SAVE.sound=oldSound; saveGame();
     pauseGame(); $('quitBtn').click();
     must(!G.range && G.state==='menu' && G.player.weapons[0].ammo===45 && !G.player.weapons[1] && G.clock===0, 'pause to briefing');
+    must(TERM.id==='weaponry' && document.querySelector('#tBody .wpy [data-stat="cap"] b').textContent==='045', 'back on the weaponry screen');
   });
   console.log('G27 · stock, fitted and support kit, armour, damage, reset, isolated quit and reward handling');
   await page.evaluate(() => { openOperations(); $('ops-lessons').click(); step(4); look(); });
