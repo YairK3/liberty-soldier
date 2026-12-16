@@ -79,7 +79,7 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
     im.onload = async () => {
       // Decode common sheets under the loader. Avoid expanding every large
       // atlas (particularly the Titan and vehicles) just to enter a mission.
-      if (im.decode && /^(ground-|bug-(skitter|hunter|spitter)$|buglegs-(tan|red|amb)$)/.test(name)) {
+      if (im.decode && /^(ground-|sw-(skitter|hunter|spitter)-[fr]$|sw-legs-)/.test(name)) {
         try { await im.decode(); } catch { /* onload still permits drawing */ }
       }
       if (im.retired) return;
@@ -134,7 +134,7 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
   for (const set of window.PAINT_SETS) {
     if (set.name === faction || set.name === 'soldier') {
       for (const name of set.files(b)) {
-        if (!/^(bugdead-|bug-titan-|bugglow-titan)/.test(name)) pimg(name);
+        if (!/^sw-(titan-|.*-d$)/.test(name)) pimg(name);
       }
     }
   }

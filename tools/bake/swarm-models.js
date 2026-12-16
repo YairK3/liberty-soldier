@@ -10,15 +10,15 @@ mat('shell', { col: '#96683a', gloss: 0.5, spec: 0.8, bump: 0.8, iri: 0.1, pit: 
 mat('shellR', { col: '#8a3a26', gloss: 0.55, spec: 0.85, bump: 0.7, iri: 0.12, pit: 0.6, mott: 0.6, wet: 0.4 });     // oxblood plate
 mat('shellG', { col: '#77704a', gloss: 0.5, spec: 0.8, bump: 0.8, iri: 0.1, pit: 0.7, mott: 0.7, wet: 0.4 });        // olive plate
 mat('slate', { col: '#4b4a50', gloss: 0.55, spec: 0.9, bump: 0.8, iri: 0.3, pit: 0.7, mott: 0.6, wet: 0.5 });        // cold slate plate
-mat('bone', { col: '#dcd0b4', gloss: 0.42, spec: 0.55, bump: 0.5, pit: 0.25, ridge: 0.8, mott: 0.5, wet: 0.2 });     // ivory: blades, spikes, rams
-mat('boneD', { col: '#9c8a6c', gloss: 0.4, spec: 0.5, bump: 0.6, pit: 0.4, ridge: 0.7, mott: 0.6, wet: 0.2 });       // stained bone
+mat('bone', { col: '#b9a988', gloss: 0.42, spec: 0.55, bump: 0.5, pit: 0.25, ridge: 0.8, mott: 0.5, wet: 0.2 });     // ivory: blades, spikes, rams
+mat('boneD', { col: '#8a785c', gloss: 0.4, spec: 0.5, bump: 0.6, pit: 0.4, ridge: 0.7, mott: 0.6, wet: 0.2 });       // stained bone
 mat('tip', { col: '#2a1c16', gloss: 0.8, spec: 1.0, bump: 0.2, pit: 0.1, mott: 0.2, wet: 0.8 });                     // black polished points
 mat('flesh', { col: '#6a4038', gloss: 0.35, spec: 0.4, sss: 0.22, bump: 0.5, pit: 0.2, mott: 0.6, wet: 0.5 });       // joint tissue
-mat('pale', { col: '#c8b494', gloss: 0.4, spec: 0.5, sss: 0.25, bump: 0.6, pit: 0.3, mott: 0.6, wet: 0.5 });         // grub skin
+mat('pale', { col: '#a8957a', gloss: 0.4, spec: 0.5, sss: 0.25, bump: 0.6, pit: 0.3, mott: 0.6, wet: 0.5 });         // grub skin
 mat('under', { col: '#241a18', gloss: 0.3, spec: 0.3, bump: 0.4, pit: 0.2, mott: 0.3, wet: 0.2 });                   // belly, cavities
-mat('sac', { col: '#e0a224', gloss: 0.9, spec: 1.0, sss: 1, bump: 0.12, pit: 0, mott: 0.25, wet: 1, emis: [0.10, 0.06, 0.0] });   // amber bile sac
-mat('sacG', { col: '#b8c832', gloss: 0.9, spec: 1.0, sss: 1, bump: 0.12, pit: 0, mott: 0.25, wet: 1, emis: [0.05, 0.08, 0.0] });  // acid bile sac
-mat('gland', { col: '#86d83c', gloss: 0.8, spec: 0.9, sss: 0.9, bump: 0.3, pit: 0, mott: 0.3, wet: 1, emis: [0.25, 0.85, 0.12] }); // the weak spot
+mat('sac', { col: '#b06c1a', gloss: 0.9, spec: 1.0, sss: 1, bump: 0.12, pit: 0, mott: 0.25, wet: 1, emis: [0.10, 0.06, 0.0] });   // amber bile sac
+mat('sacG', { col: '#7f8a2a', gloss: 0.9, spec: 1.0, sss: 1, bump: 0.12, pit: 0, mott: 0.25, wet: 1, emis: [0.05, 0.08, 0.0] });  // acid bile sac
+mat('gland', { col: '#5c9a2c', gloss: 0.8, spec: 0.9, sss: 0.9, bump: 0.3, pit: 0, mott: 0.3, wet: 1, emis: [0.25, 0.85, 0.12] }); // the weak spot
 mat('eye', { col: '#ff9a30', gloss: 0.95, spec: 1.0, bump: 0, pit: 0, mott: 0, wet: 1, emis: [2.6, 1.0, 0.16] });
 mat('lamp', { col: '#b0e050', gloss: 0.9, spec: 1.0, bump: 0, pit: 0, mott: 0, wet: 1, emis: [0.7, 1.5, 0.2] });     // spiracle lights
 mat('husk', { col: '#6a5a32', gloss: 0.3, spec: 0.3, sss: 0.12, bump: 0.9, pit: 0.6, mott: 0.8, wet: 0.4 });                    // a burst, deflated sac
@@ -72,7 +72,7 @@ SWARM.hunter = { r: 9, ppu: 6,
   build(P = {}) { const T = this, M = mk('hunter', P, T);
   M.part('r', () => {
     M.ell([-0.75, 0, 0.3], [0.9, 0.17, 0.13], { m: 'under' });
-    for (let i = 0; i < 7; i++) { const u = i / 6, x = -0.05 - i * 0.24, w = lerp(0.27, 0.09, Math.pow(u, 0.9));
+    for (let i = 0; i < 7; i++) { const u = i / 6, x = -0.05 - i * 0.24, w = lerp(0.33, 0.1, Math.pow(u, 0.9));
       M.ell([x, 0, lerp(0.38, 0.3, u)], [0.17, w, lerp(0.17, 0.09, u)], { m: 'shellR', rot: [0, 12, 0], k: 0.006, grad: 0.55, tint: i % 2 ? 0.8 : 1 });
       M.cone([x, 0, lerp(0.52, 0.37, u)], [x - 0.16, 0, lerp(0.66, 0.44, u)], 0.045, 0.01, { m: 'bone', k: 0.02 }); }                       // dorsal fin spines
     M.chain([[-1.55, 0.04, 0.3], [-1.85, 0.16, 0.27], [-2.1, 0.12, 0.22]], [0.05, 0.035, 0.008], { m: 'bone', sym: true, k: 0.03 });           // forked tail
@@ -80,7 +80,7 @@ SWARM.hunter = { r: 9, ppu: 6,
   });
   M.part('f', () => {
     M.ell([0.3, 0, 0.36], [0.45, 0.2, 0.17], { m: 'chitinD' });                                                                              // long neck
-    M.ell([0.2, 0, 0.42], [0.3, 0.26, 0.18], { m: 'shellR', k: 0.04, grad: 0.4 });                                                           // shoulder plate
+    M.ell([0.2, 0, 0.42], [0.34, 0.34, 0.2], { m: 'shellR', k: 0.04, grad: 0.4 });                                                           // shoulder plate
     M.ell([0.62, 0, 0.42], [0.22, 0.17, 0.14], { m: 'shellR', k: 0.03, tint: 0.85, rot: [0, 8, 0] });
     M.ell([1.0, 0, 0.36], [0.2, 0.36, 0.15], { m: 'chitinD', k: 0.05 });                                                                    // hammer head
     M.ell([1.08, 0, 0.44], [0.16, 0.14, 0.1], { m: 'shellR', k: 0.04 });
@@ -105,8 +105,8 @@ SWARM.spitter = { r: 15, ppu: 5.5,
   M.part('r', () => {
     M.ell([-0.62, 0, 0.3], [0.62, 0.46, 0.22], { m: 'under' });
     M.ell([-0.78, 0, 0.56], [0.62 * sk, 0.56 * sk, 0.44 * sk], { m: sac, k: 0.03 });                                                         // the bile bulb
-    for (let i = 0; i < 3; i++) M.ell([-0.42 - i * 0.36, 0, 0.56], [0.045, 0.6 * sk, 0.47 * sk], { m: 'chitin', k: 0.012 });                 // cage ribs
-    M.ell([-0.78, 0, 0.6], [0.66 * sk, 0.05, 0.46 * sk], { m: 'chitin', k: 0.012 });                                                         // spine strap
+    for (let i = 0; i < 3; i++) M.ell([-0.42 - i * 0.36, 0, 0.56], [0.075, (0.6 - Math.abs(i - 1) * 0.06) * sk, (0.47 - Math.abs(i - 1) * 0.04) * sk], { m: 'chitin', k: 0.03 });                 // cage ribs
+    M.ell([-0.78, 0, 0.6], [0.66 * sk, 0.085, 0.46 * sk], { m: 'chitin', k: 0.03 });                                                         // spine strap
     M.ell([-0.5, 0.5, 0.32], [0.5, 0.17, 0.2], { m: 'shellG', sym: true, k: 0.03, rot: [0, 0, -8], grad: 0.4 });                              // hip plates
     M.cone([-1.3, 0, 0.36], [-1.62, 0, 0.3], 0.16, 0.05, { m: 'shellG', k: 0.06 });
     M.cone([-1.5, 0.1, 0.32], [-1.78, 0.22, 0.26], 0.05, 0.01, { m: 'bone', sym: true, k: 0.03 });
@@ -139,6 +139,8 @@ SWARM.spewer = { r: 20, ppu: 5,
     for (const y of [1, -1]) { M.cone([-0.18, y * 0.16, 0.8], [-0.12, y * 0.2, 1.08], 0.12, 0.1, { m: 'chitinD', k: 0.03 });                 // mortar siphons
       M.ell([-0.115, y * 0.205, 1.1], [0.07, 0.07, 0.07], { sub: true, k: 0.015, m: P.dead ? 'under' : 'maw' }); }
     M.cone([-1.1, 0.72, 0.36], [-1.4, 0.95, 0.26], 0.07, 0.014, { m: 'bone', sym: true, k: 0.04 });
+    M.ell([-0.68, 0, 0.6], [0.06, 0.8 * sk, 0.4 * sk], { m: 'chitin', k: 0.03 });                                                              // girdle between the sac rows
+    M.ell([-1.2, 0, 0.52], [0.05, 0.62 * sk, 0.34 * sk], { m: 'chitin', k: 0.03 });
   });
   M.part('f', () => {
     M.ell([0.45, 0, 0.3], [0.5, 0.42, 0.2], { m: 'under' });
@@ -196,7 +198,8 @@ SWARM.charger = { r: 28, ppu: 4.5,
     M.ell([0.1, 0, 0.36], [0.6, 0.56, 0.3], { m: 'under' });
     M.ell([0.0, 0, 0.56], [0.52, 0.62, 0.4], { m: 'chitinD', disp: '0.008*sin(P.x*30.0)' });                                                  // muscled hump behind the ram
     M.ell([0.9, 0, 0.5], [0.78, 0.88, 0.3], { m: 'bone', rot: [0, 11, 0], k: 0.02, disp: '0.006*sin(P.y*36.0+sin(P.x*9.0))' });               // the ram shield
-    M.ell([0.02, 0, 0.5], [0.34, 0.5, 0.6], { sub: true, k: 0.08, m: 'boneD' });                                                             // scooped rear edge
+    M.ell([0.22, 0, 0.6], [0.3, 0.7, 0.34], { m: 'chitinD', k: 0.05, grad: 0.3 });                                                            // dark collar over the ram's rear edge
+    for (let i = 0; i < 3; i++) M.ell([0.62 + i * 0.3, 0, 0.82 - i * 0.1], [0.03, 0.7 - i * 0.12, 0.1], { sub: true, k: 0.05, m: 'boneD', rot: [0, 11, 0] }); // growth furrows
     M.ell([1.12, 0, 0.62], [0.62, 0.2, 0.24], { m: 'boneD', k: 0.08, rot: [0, 10, 0] });                                                     // ram ridge
     M.ell([1.62, 0.24, 0.36], [0.2, 0.2, 0.18], { m: 'bone', sym: true, k: 0.06 });                                                          // blunt twin prow
     M.chain([[0.42, 0.8, 0.52], [0.0, 1.02, 0.5], [-0.42, 1.08, 0.44]], [0.17, 0.11, 0.02], { m: 'bone', sym: true, k: 0.08 });               // swept horns
@@ -241,13 +244,13 @@ SWARM.flyer = { r: 11, ppu: 5.5,
   rig: { legs: 'a', hx: [0.4, 0.2, 0.0], hy: 0.16, fx: [0.8, 0.2, -0.5], fy: [0.8, 1.0, 0.85], l1: 0.55, l2: 0.7, A: 0.3, duty: 0.5, wk: 1.2, piv: 0.0, sway: 0.05, br: 0.015, wag: 0.06 },
   build(P = {}) { const T = this, M = mk('flyer', P, T);
   M.part('r', () => {
-    for (let i = 0; i < 7; i++) { const u = i / 6, x = -0.1 - i * 0.24, w = lerp(0.2, 0.08, u) + (i === 1 ? 0.04 : 0);
+    for (let i = 0; i < 7; i++) { const u = i / 6, x = -0.1 - i * 0.24, w = lerp(0.26, 0.09, u) + (i === 1 ? 0.05 : 0);
       M.ell([x, 0, lerp(0.42, 0.36, u)], [0.17, w, w * 0.95], { m: i % 2 ? 'chitinD' : 'shell', rot: [0, 10, 0], k: 0.006, grad: 0.4, tint: i % 2 ? 1 : 1.15 }); }
     M.cone([-1.6, 0, 0.36], [-1.98, 0, 0.3], 0.06, 0.006, { m: 'bone', k: 0.03 });                                                           // sting
     M.ell([-0.34, 0, 0.5], [0.04, 0.04, 0.03], { m: P.dead ? 'under' : 'lamp', k: 0.008 });
   });
   M.part('f', () => {
-    M.ell([0.28, 0, 0.42], [0.42, 0.32, 0.28], { m: 'chitinD', disp: '0.006*sin(P.x*40.0)' });                                                // thorax hump
+    M.ell([0.28, 0, 0.42], [0.46, 0.4, 0.3], { m: 'chitinD', disp: '0.006*sin(P.x*40.0)' });                                                // thorax hump
     M.ell([0.2, 0.2, 0.56], [0.2, 0.1, 0.08], { m: 'shell', sym: true, k: 0.04, rot: [0, 0, -14] });                                          // wing roots
     M.ell([0.82, 0, 0.4], [0.22, 0.36, 0.2], { m: 'chitin', k: 0.03 });                                                                     // wide head
     M.ell([0.86, 0.26, 0.44], [0.13, 0.13, 0.11], { m: 'tip', sym: true, k: 0.02 });                                                         // big dark eyes
@@ -343,6 +346,10 @@ window.bakeSwarm = async function (o) {
       const glow = bakeAtlas(pr, { n: N, cols, cell, span, cx: ba.cx, ss: 2, ztop, mode: 1 }), shad = bakeAtlas(pr, { n: N, cols, cell, span, cx: ba.cx, ss: 2, ztop, mode: 2 });
       const x = mk2d(cols * cell, rows * 2 * cell), g = x.getContext('2d'); g.drawImage(glow, 0, 0); g.filter = `blur(${Math.max(0.6, cell * 0.012)}px)`; g.drawImage(shad, 0, rows * cell); g.filter = 'none';
       at.x = x; lay.x = { c: cell, w: +span.toFixed(4), x: +ba.cx.toFixed(4), rows }; await __emit(`sw-${t}-x.webp`, x.toDataURL('image/webp', 0.86)); }
+    { const D = T.build({ dead: true }), sh = genShader(D, 'all'), b = D.bounds('all'), span = 2 * (b.rad + b.zmax * 0.6) + 0.3, cell = Math.ceil(span * T.r * T.ppu * pk * 0.8 / 8) * 8, pr = program(t + 'dead', sh.src), o2 = { n: 16, cols: 4, cell, span, cx: b.cx, ss, ztop: b.zmax + 0.06 };
+      const body = bakeAtlas(pr, Object.assign({ tone: [0.6, 0.8, 0.25] }, o2)), shad = bakeAtlas(pr, Object.assign({ mode: 2 }, o2));
+      const dc = mk2d(body.width, body.height), g = dc.getContext('2d'); g.filter = `blur(${Math.max(0.6, cell * 0.01)}px)`; g.drawImage(shad, 0, 0); g.filter = 'none'; g.drawImage(body, 0, 0);
+      lay.d = { c: cell, w: +span.toFixed(4), x: +b.cx.toFixed(4) }; if (o.preview) at.d = dc; await __emit(`sw-${t}-d.webp`, dc.toDataURL('image/webp', 0.88)); }
     lay.r0 = T.r; lay.rig = T.rig;
     layout.types[t] = lay;
     if (o.preview) await __emit(`prev-${t}.png`, sheetPreview(t, T, lay, at, N).toDataURL('image/png'));

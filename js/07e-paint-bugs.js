@@ -6,13 +6,12 @@
    draws instead. Layout = SWL (07m-swarm.js, written by the baker; also assets/painted/swarm.json). */
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'bugs', files: biome => swFiles(biome) });
 function swFiles(biome) {
-  const f = ['bile', 'moundglow', 'mound-' + biome];
+  const f = ['bile', 'moundglow', 'mound-' + biome, 'bugwings', 'bugshield'];
   for (const k in SWL.legs) f.push('sw-legs-' + k);
   for (const t in SWL.types) { const L = SWL.types[t]; f.push('sw-' + t + '-f', 'sw-' + t + '-x'); if (L.r) f.push('sw-' + t + '-r'); if (L.d) f.push('sw-' + t + '-d'); if (L.alt) f.push('sw-' + t + '-a'); }
-  if (SWL.misc) for (const n in SWL.misc) f.push(n);
   return f;
 }
-const PBX = { mound: 256, moundW: 3, moundG: 128, bile: 256 };
+const PBX = { wing: 256, wingW: 1.1, wingRoot: [0.3364, 0.0455], shield: 192, shieldW: 3.6, mound: 256, moundW: 3, moundG: 128, bile: 256 };
 function swOk(t) { const L = SWL.types[t]; return !!(L && SWT[t] && paintOn() && pimg('sw-' + t + '-f') && pimg('sw-' + t + '-x') && (!L.r || pimg('sw-' + t + '-r')) && pimg('sw-legs-' + SWT[t].legs)); }
 function pBugOk(t) { return swOk(t); } // 08-fx: painted bugs carry their own glow
 function pSilCell(key, im, sx, sy, c) { // white silhouette of one atlas cell, for the hurt flash (cached, bounded)
@@ -30,11 +29,11 @@ function pSilCell(key, im, sx, sy, c) { // white silhouette of one atlas cell, f
 }
 /* ---------- legs ---------- */
 /* draws the pose in SWP into g (the bug's own frame: +x = facing). `ang` is the bug's world angle (it picks the lit cells). */
-function swLegsDraw(g, T, R, ang, im, LS) {
+function swLegsDraw(g, T, R, ang, im, LS, air) {
   const P = SWP, C = LS.c, wk = T.wk || 1, c = Math.cos(ang), s = Math.sin(ang), ox = (0.09 * c + 0.13 * s) * R, oy = (-0.09 * s + 0.13 * c) * R;
-  g.strokeStyle = 'rgba(5,4,8,.36)'; g.lineWidth = Math.max(0.8, R * 0.085 * wk); g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); // thin cast shadows: the knee stands higher, so its shadow falls further
+  if (!air) { g.strokeStyle = 'rgba(5,4,8,.36)'; g.lineWidth = Math.max(0.8, R * 0.085 * wk); g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); // thin cast shadows: the knee stands higher, so its shadow falls further
   for (let i = 0; i < 6; i++) { const o = i * 6, lf = 1 + SWLIFT[i] * 0.8; g.moveTo(P[o] + ox * 0.6, P[o + 1] + oy * 0.6); g.lineTo(P[o + 2] + ox * 1.9, P[o + 3] + oy * 1.9); g.lineTo(P[o + 4] + ox * 0.35 * lf, P[o + 5] + oy * 0.35 * lf); }
-  g.stroke();
+  g.stroke(); }
   for (let seg = 1; seg >= 0; seg--) for (let i = 0; i < 6; i++) { // tibias first, so the knee of the femur sits on top
     const o = i * 6 + seg * 2, x0 = P[o], y0 = P[o + 1], x1 = P[o + 2], y1 = P[o + 3], sa = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0) || 1;
     const ci = pIdx(ang + sa), r = sa - ci / 32 * TAU, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, S = L * LS.w, Sw = S * wk, n = seg * 32 + ci, cr = Math.cos(r), sr = Math.sin(r);
@@ -100,7 +99,8 @@ function swarmAlien(a, jo) {
     ctx.save(); ctx.translate(pv, 0); ctx.rotate(ra); ctx.scale(1 + br, 1 + br * 1.4); ctx.translate(Ly.r.x * R - pv, 0);
     swCell(pimg('sw-' + t + '-r'), Ly.r, R, ang + jo.r + ra, t + 'r', fl, add); ctx.restore(); }
   { const fa = yaw * 0.7 + twitch + (a.bite > 0 ? Math.sin(G.t * 60) * 0.03 : 0);
-    ctx.save(); ctx.translate(pv, 0); ctx.rotate(fa); ctx.scale(bob, bob); ctx.translate(Ly.f.x * R - pv, 0);
+    const lg = a.lunge > 0 ? 0.3 * R : a.bite > 0 ? -0.14 * R * (1 - a.bite / 0.16) : wind ? -0.08 * R : 0; // rear back, then snap
+    ctx.save(); ctx.translate(pv + lg, 0); ctx.rotate(fa); ctx.scale(bob, bob); ctx.translate(Ly.f.x * R - pv, 0);
     swCell(pimg('sw-' + t + '-f'), Ly.f, R, ang + jo.r + fa, t + 'f', fl, add); ctx.restore(); }
   // status
   const go = ctx.globalCompositeOperation;
@@ -112,13 +112,34 @@ function swarmAlien(a, jo) {
 }
 /* ---------- Shield Skitter plate (world frame) ---------- */
 function paintShield(a, jo) {
-  const M = SWL.misc && SWL.misc['sw-shield']; if (!M || !paintOn()) return false; const im = pimg('sw-shield'); if (!im) return false;
-  const i = pIdx(a.ang), C = M.c, S = M.w * a.r, th = i / 32 * TAU;
-  ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(a.ang - th); ctx.translate(Math.cos(th) * M.x * a.r, Math.sin(th) * M.x * a.r);
-  ctx.drawImage(im, (i & 7) * C, (i >> 3) * C, C, C, -S / 2, -S / 2, S, S); ctx.restore(); return true;
+  if (!paintOn()) return false; const im = pimg('bugshield'); if (!im) return false;
+  const i = pIdx(a.ang), C = PBX.shield, S = PBX.shieldW * a.r;
+  ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(a.ang - i / 32 * TAU); ctx.drawImage(im, (i % 8) * C, ((i / 8) | 0) * C, C, C, -S / 2, -S / 2, S, S); ctx.restore(); return true;
 }
 /* ---------- Descant (flyer) ---------- */
-function paintFlyer(a) { return false; }
+/* painted layers, tucked painted legs, two pairs of flapping membrane wings; a little bigger the higher (closer) it flies */
+function pWing(im, cell, R, side, len, sw, flap, alpha) {
+  const C = PBX.wing, W = PBX.wingW, k = R * len, rot = side * Math.atan2(sw, len);
+  ctx.save(); ctx.translate(R * 0.16, side * R * 0.24); ctx.rotate(rot); ctx.scale(-k, side * k * Math.max(0.15, flap)); ctx.globalAlpha = alpha;
+  ctx.drawImage(im, cell * C, 0, C, C, -PBX.wingRoot[0] * W, -PBX.wingRoot[1] * W, W, W); ctx.restore();
+}
+function paintFlyer(a) {
+  const t = 'flyer', wi = pimg('bugwings'); if (!swOk(t) || !wi) return false;
+  const Ly = SWL.types[t], T = SWT[t], ga0 = ctx.globalAlpha, R = a.r, h = a.h || 0, dive = a.state === 2, leg = a.leg || 0;
+  const s = (a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1) * (1 + h / 260);
+  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang); ctx.scale(s, s);
+  swPose(T, R, 0, 0, 1); swLegsDraw(ctx, T, R, a.ang, pimg('sw-legs-' + T.legs), SWL.legs[T.legs], true);
+  const ph = G.t * (dive ? 14 : a.state === 1 ? 40 : 30) + leg * 7, fl = dive ? 0.45 : 0.3 + 0.7 * Math.abs(Math.cos(ph)), f2 = 0.3 + 0.7 * Math.abs(Math.cos(ph - 0.6)), sw = dive ? 1.1 : 0.35, WR = R * 1.3;
+  for (let side = -1; side <= 1; side += 2) { pWing(wi, 1, WR, side, 1.35, sw + 0.45, f2, ga0 * 0.25); pWing(wi, 0, WR, side, 1.75, sw, f2, ga0 * 0.25); } // last wingbeat ghost
+  for (let side = -1; side <= 1; side += 2) { pWing(wi, 1, WR, side, 1.35, sw + 0.45, fl, ga0 * 0.85); pWing(wi, 0, WR, side, 1.75, sw, fl, ga0 * 0.95); }
+  ctx.globalAlpha = ga0;
+  const curl = dive ? 0 : Math.sin(G.t * 6 + leg) * 0.07, fla = a.flash > 0 ? Math.min(1, a.flash / 0.06) * 0.85 : 0, pv = T.piv * R, add = a.state === 1 ? 0.3 + 0.3 * Math.sin(G.t * 40) : a.burn > 0 ? 0.35 : 0;
+  ctx.save(); ctx.translate(pv, 0); ctx.rotate(curl); ctx.translate(Ly.r.x * R - pv, 0); swCell(pimg('sw-' + t + '-r'), Ly.r, R, a.ang + curl, t + 'r', fla, add); ctx.restore();
+  ctx.save(); ctx.translate(Ly.f.x * R, 0); swCell(pimg('sw-' + t + '-f'), Ly.f, R, a.ang, t + 'f', fla, add); ctx.restore();
+  ctx.restore();
+  if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
+  ctx.globalAlpha = ga0; return true;
+}
 /* ---------- Undertone mound ---------- */
 function paintMound(a) {
   if (!paintOn()) return false; const b = paintBiomeOf(G.world), im = pimg('mound-' + b); if (!im) return false;
@@ -135,7 +156,7 @@ function paintMound(a) {
 function paintCorpse(d, age) {
   const L = SWL.types[d.type]; if (!L || !L.d || !paintOn()) return false; const im = pimg('sw-' + d.type + '-d'); if (!im) return false;
   const D = L.d, ang = d.rot + 0.4, i = ((Math.round(ang / TAU * 16) % 16) + 16) % 16, C = D.c, S = D.w * d.r * (1 - Math.min(1, age / 20) * 0.05), ga0 = ctx.globalAlpha;
-  ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(ang - i / 16 * TAU); ctx.globalAlpha = ga0 * Math.min(1, (20 - age) / 3);
+  const th = i / 16 * TAU; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(ang - th); ctx.translate(Math.cos(th) * D.x * d.r, Math.sin(th) * D.x * d.r); ctx.globalAlpha = ga0 * Math.min(1, (20 - age) / 3);
   ctx.drawImage(im, (i & 3) * C, (i >> 2) * C, C, C, -S / 2, -S / 2, S, S); ctx.restore(); ctx.globalAlpha = ga0; return true;
 }
 /* ---------- bile: puddles (cells 0-3) and globs in flight (8-9) ---------- */

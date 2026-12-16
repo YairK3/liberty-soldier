@@ -139,6 +139,7 @@ function genShader(model, vis, opts = {}) { // vis: 'r' | 'f' | 'all' (what the 
   for (const l of names) src += L[l].dist + L[l].col;
   src += `float mapAll(vec3 P){ float d = P.z + ${f4(opts.ground == null ? 0 : opts.ground)}; ${names.map(l => `d = min(d, map_${l}(P));`).join(' ')} return d; }\n`;
   src += `float mapVis(vec3 P){ float d = 1e9; ${visL.map(l => `d = min(d, map_${l}(P));`).join(' ')} return d; }\n`;
+  src += `float mapOver(vec3 P){ ${vis === 'f' && names.includes('r') ? 'return map_r(P);' : 'return 1e9;'} }\n`;
   src += `void colVis(vec3 P, out Mat M){ float d = 1e9, e; Mat m; M = MATS[0]; ${visL.map(l => `e = col_${l}(P, m); if (e < d) { d = e; M = m; }`).join(' ')} }\n`;
   src += GLSL_MAIN;
   return { src, bounds: Object.fromEntries(names.map(l => [l, L[l].b])) };
@@ -172,6 +173,7 @@ void main(){
   for (int i = 0; i < 110; i++){ d = mapVis(ro - vec3(0,0,t)); if (d < 0.0012) { hit = true; break; } t += d*0.85; if (t > uZTop + 0.02) break; }
   if (!hit) { o = vec4(0.0); return; }
   vec3 p = ro - vec3(0,0,t); if (p.z < 0.0) { o = vec4(0.0); return; }
+  { float t2 = 0.0, d2 = 1.0; for (int i = 0; i < 60; i++){ d2 = mapOver(ro - vec3(0,0,t2)); if (d2 < 0.002 || t2 > t) break; t2 += d2*0.9; } if (d2 < 0.002 && t2 < t - 0.05) { o = vec4(0.0); return; } }
   Mat M; colVis(p, M);
   vec3 n = nrmVis(p), n0 = n;
   // curvature of the form: convex edges wear pale, creases between plates collect grime
@@ -202,8 +204,10 @@ void main(){
   col += alb*alb*keyC*thin*mix(0.12, 0.5, sss)*(0.3 + 0.7*sss + 0.7*M.d.w*0.0);
   if (sss > 0.01) { float core = pow(clamp(n0.z, 0.0, 1.0), 1.7); float veins = smoothstep(0.035, 0.0, abs(fbm(p*6.5 + 2.0) - 0.5));
     float cells = smoothstep(0.1, 0.5, worley(p*7.0 + 1.3));
-    vec3 inner = alb*(0.5 + 1.7*core)*(1.0 - veins*0.55)*(0.75 + 0.35*cells);
-    col = mix(col, col*0.5 + inner*1.2, sss); }
+    float murk = smoothstep(0.35, 0.7, fbm(p*3.1 + 9.0));
+    vec3 inner = alb*(0.3 + 1.25*core)*(1.0 - veins*0.7)*(0.7 + 0.35*cells)*mix(1.0, 0.45, murk);
+    inner = mix(inner, inner*vec3(0.75, 0.5, 0.3), (1.0 - core)*0.7);
+    col = mix(col, col*0.45 + inner*1.0, sss); }
   // specular: a broad soft lobe plus a tight wet one
   vec3 H = normalize(L + V); float ndh = max(dot(n, H), 0.0);
   float g1 = pow(ndh, mix(8.0, 70.0, M.a.w))*mix(0.5, 1.6, M.a.w);
