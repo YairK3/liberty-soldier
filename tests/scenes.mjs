@@ -201,7 +201,7 @@ try {
           bugs: G.aliens.length,
           height: cv.height,
           lighting: fxOn(),
-          painted: !!pimg('bug-skitter'),
+          painted: !!pimg('sw-skitter-f'),
           raster,
         };
       },
