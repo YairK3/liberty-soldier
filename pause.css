@@ -164,7 +164,7 @@ body:has(#screen.pz-bg:not(.hidden)) #hud { visibility: hidden; }
 #pauseTerm input[type=range]::-moz-range-track { height: 4px; background: rgba(245,184,46,.25); }
 #pauseTerm input[type=range]::-moz-range-progress { height: 4px; background: var(--accent-amber); }
 #pauseTerm input[type=range]::-moz-range-thumb { width: 10px; height: 18px; border: 1px solid #0b0e13; border-radius: 0; background: var(--accent-amber); }
-#pauseTerm .pz-sys .sys-row { min-height: 58px; padding: 8px 0; border-bottom: 1px solid rgba(148,163,184,.08); }
+#pauseTerm .pz-sys .sys-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 58px; padding: 8px 0; border-bottom: 1px solid rgba(148,163,184,.08); }
 #pauseTerm .pz-sys .sys-row:last-child { border-bottom: 0; }
 #pauseTerm .pz-sys .sys-row > div > b { font-size: 14px; }
 #pauseTerm .pz-sys .sys-row > div > small { font-size: 12px; }

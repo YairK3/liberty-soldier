@@ -1078,7 +1078,7 @@ function pauseHtml() {
   const acc = G.shots ? Math.round(G.hits / G.shots * 100) + '%' : '—', ready = G.active.filter(c => callinReady(c)).length;
   const hint = (k, label, attrs, cls) => '<button class="t-hint' + (cls ? ' ' + cls : '') + '" ' + attrs + '>' + TERM.kc(k) + '<span>' + label + '</span></button>';
   const dup = kv => kv.replace('"t-kv"', '"t-kv dup"'); // also in the header telemetry: only shown when the header hides it (narrow windows)
-  const row = (title, sub, btn) => '<div class="sys-row"><div><b>' + title + '</b><small>' + sub + '</small></div>' + btn + '</div>';
+  const row = (title, sub, btn) => '<div class="sys-row"><div class="sys-l"><b>' + title + '</b><small>' + sub + '</small></div>' + btn + '</div>';
   return '<div id="pauseTerm" role="dialog" aria-modal="true" aria-labelledby="pzTitle">' +
     '<main class="t-body pz-body"><div class="t-view"><div class="t-cols">' +
       '<section class="t-col pz-ops"><div class="t-scroll">' +
