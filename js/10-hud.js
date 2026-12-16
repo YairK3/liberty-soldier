@@ -551,7 +551,6 @@ function legacyBriefParts(rookie) {
     mission: '<section class="br-tab" data-tab="mission" data-lg="mission">' + missionBriefHtml(rookie) + '</section>',
     war: '<section class="br-tab" data-tab="war" data-lg="war">' + (typeof warTabHtml === 'function' ? warTabHtml() : '') + '</section>',
     loadout: '<section class="br-tab" data-tab="loadout" data-lg="loadout">' + setupLoadoutHtml() + '<div id="loTray" class="lo-tray"></div></section>',
-    ship: '<section class="br-tab" data-tab="ship" data-lg="ship">' + (rookie ? '<h3 class="br-h">Ship modules</h3><p class="br-time">🔒 Extract with samples</p>' : '<div id="ship"></div>') + '</section>',
     controls: '<section class="br-tab" data-tab="controls" data-lg="controls">' + controlsHtml() + '</section>',
     settings: '<section class="br-tab" data-tab="settings" data-lg="settings">' + settingsHtml(rookie) + '</section>',
     foot: '<div class="brief-foot" data-lg="foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>',
@@ -573,7 +572,6 @@ function legacyBind(need, patch) {
   const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
   if (!patch) {
     if (need.has('loadout')) bindLoadout();
-    if (need.has('ship')) bindShip();
     bindSetup();
     if (need.has('settings')) bindSettings();
     if (need.has('foot')) bindHoldDeploy();
@@ -590,27 +588,6 @@ function legacyBind(need, patch) {
 function orderHtml() {
   ensureOrder(); const o = SAVE.order;
   return '<div class="mo-card"><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
-}
-/* Super Destroyer modules: permanent upgrades bought with samples */
-function bindShip() {
-  const box = $('ship'); if (!box) return;
-  const tiers = SHIP_MODULES.reduce((n, m) => n + moduleLvl(m.id), 0), all = SHIP_MODULES.length * 3;
-  { const sc = $('shipCount'), up = SHIP_MODULES.some(m => moduleLvl(m.id) < 3 && SAVE.samples.c >= SHIP_TIER_COST[moduleLvl(m.id)].c && SAVE.samples.r >= SHIP_TIER_COST[moduleLvl(m.id)].r);
-    if (sc) { sc.textContent = tiers + '/' + all; sc.className = up ? 'up' : ''; sc.title = up ? 'Upgrade available' : ''; } }
-  box.innerHTML = '<div class="ship-grid">' +
-    SHIP_MODULES.map(m => {
-      const L = moduleLvl(m.id), max = L >= 3, cost = SHIP_TIER_COST[L], afford = !max && SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r;
-      const tip = (max ? 'Active' : 'Next tier') + ' · ' + m.tiers[max ? 2 : L];
-      return '<button class="ship-card' + (max ? ' own' : '') + (afford ? ' can' : '') + '" data-mod="' + m.id + '" data-tip="' + tip + '">' + shipBpHtml(m.id) + '<b>' + m.name + '</b>' +
-        '<span class="sc-foot"><span class="sc-tier"><span class="tp">' + [0, 1, 2].map(i => '<i' + (i < L ? ' class="on"' : '') + '></i>').join('') + '</span>' + (max ? 'MAX' : L + '/3') + '</span>' +
-        (max ? '' : '<em class="sc-cost">' + (L ? 'UPGRADE ' : 'INSTALL ') + cost.c + '<i class="smp"></i>' + (cost.r ? cost.r + '<i class="smp r"></i>' : '') + '</em>') + '</span></button>';
-    }).join('') + '</div>';
-  box.onclick = e => {
-    const b = e.target.closest('[data-mod]'); if (!b) return; const m = SHIP_MODULES.find(x => x.id === b.dataset.mod); AU.init();
-    const L = moduleLvl(m.id); if (L >= 3) return; const cost = SHIP_TIER_COST[L];
-    if (SAVE.samples.c >= cost.c && SAVE.samples.r >= cost.r) { SAVE.samples.c -= cost.c; SAVE.samples.r -= cost.r; SAVE.ship[m.id] = L + 1; saveGame(); AU.play('done'); bindShip(); bindLoadout(); TERM.chrome(true); }
-    else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); }
-  };
 }
 /* hold the button (or Enter) for 1 s to deploy */
 function bindHoldDeploy() {

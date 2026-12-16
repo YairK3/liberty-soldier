@@ -1744,8 +1744,8 @@ try {
       G.hz = null; TERR.gey = [];
       // briefing: the new boosters are listed and locked ones show as locked
       replaceSave(JSON.parse(keep)); SAVE.unlocked = null; G.state = 'menu'; showStart(); setBriefTab('loadout');
-      const seg = document.getElementById('boostSeg');
-      o.picker = seg.children.length === Object.keys(BOOSTERS).length && !!seg.querySelector('[data-boost="surefoot"].locked') && !seg.querySelector('[data-boost="vitals"].locked');
+      const seg = document.querySelector('#tBody'); // the booster family closes the SQUAD LOADOUT matrix (10e-loadout.js)
+      o.picker = seg.querySelectorAll('.slo-bcard[data-boost]').length === Object.keys(BOOSTERS).length && !!seg.querySelector('.slo-bcard[data-boost="surefoot"].locked') && !seg.querySelector('.slo-bcard[data-boost="vitals"].locked');
       replaceSave(JSON.parse(keep)); startMission(1); G.state = 'menu';
       return o;
     });
