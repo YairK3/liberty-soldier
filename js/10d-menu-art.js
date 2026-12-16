@@ -768,16 +768,19 @@
   const bgMix = (a, b, k) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), A = p(a), B = p(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',') + ')'; };
   /* one mesa layer, textured (strata, erosion streaks, sun-side glow, fog at its foot) in its own canvas, then a rim of light on its top */
   function bgLayer(G, w, k, pts, col, P, sx, rimA, fogA, r) {
-    const c = off(w * k, BH * k), g = c.getContext('2d'); g.scale(k, k);
+    let top = GY; for (const p of pts) top = Math.min(top, p[1]);
+    // the layer only covers rows top .. GY + 3, so its canvas spans just those device rows (from a row that is a multiple of 8, so the
+    // gradients' dither pattern lines up and it rasterizes as before)
+    const Y0 = Math.max(0, (Math.floor(top * k) - 2) & ~7), Y1 = Math.min(Math.round(BH * k), Math.ceil((GY + 3) * k) + 2);
+    const c = off(w * k, Y1 - Y0), g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, -Y0);
     const path = () => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); };
     path(); g.fillStyle = col; g.fill();
-    let top = GY; for (const p of pts) top = Math.min(top, p[1]);
     g.globalCompositeOperation = 'source-atop';
     for (let y = top; y < GY + 2; y += 2 + r() * 4) { const x = r() * w * 0.6 - w * 0.2, l = w * (0.3 + r() * 0.9); g.fillStyle = r() < 0.6 ? `rgba(0,0,0,${0.06 + r() * 0.08})` : `rgba(${P.rim},${0.02 + r() * 0.03})`; g.fillRect(x, y, l, 0.4 + r() * 0.9); }
     const vg = g.createLinearGradient(0, top, 0, GY); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.22)'); g.fillStyle = vg; g.fillRect(0, top, w, GY - top);
     const sg = g.createRadialGradient(sx, GY - 10, 0, sx, GY - 10, w * 0.5); sg.addColorStop(0, ca(P.sun, rimA * 0.35)); sg.addColorStop(1, ca(P.sun, 0)); g.fillStyle = sg; g.fillRect(0, 0, w, BH);
     const fg = g.createLinearGradient(0, top + (GY - top) * 0.25, 0, GY + 2); fg.addColorStop(0, ca(P.haze, 0)); fg.addColorStop(1, ca(P.haze, fogA)); g.fillStyle = fg; g.fillRect(0, top, w, GY + 2 - top);
-    G.drawImage(c, 0, 0, w, BH);
+    G.save(); G.setTransform(1, 0, 0, 1, 0, 0); G.drawImage(c, 0, Y0); G.restore();
     G.save(); G.globalCompositeOperation = 'lighter'; G.lineJoin = 'round';
     const rg = G.createLinearGradient(sx - w * 0.5, 0, sx + w * 0.5, 0); rg.addColorStop(0, `rgba(${P.rim},${rimA * 0.12})`); rg.addColorStop(0.5, `rgba(${P.rim},${rimA * 0.7})`); rg.addColorStop(1, `rgba(${P.rim},${rimA * 0.12})`);
     G.strokeStyle = rg; G.lineWidth = 0.7; G.beginPath();
@@ -855,6 +858,16 @@
     g.restore();
     g.fillStyle = ca(P.haze, 0.25); g.fillRect(0, GY, w, 0.8);
   }
+  /* backdrops and overlays are kept in small module-level LRUs (the Ship screen calls set() on every hover): a backdrop depends only on
+     the palette, the id (its seed) and the pixel size, an overlay only on the pixel size and dpr */
+  const BG_LRU = new Map(), OV_LRU = new Map();
+  function lruGet(m, key, n, make) {
+    let c = m.get(key); if (c) { m.delete(key); m.set(key, c); return c; }
+    c = make(); m.set(key, c); for (const k of m.keys()) { if (m.size <= n) break; m.delete(k); }
+    return c;
+  }
+  const backdrop = h => lruGet(BG_LRU, h.sc.pal + '|' + (h.spec.id || '') + '|' + h.cv.width + 'x' + h.cv.height, 6, () => buildBg(h));
+  const overlay = h => lruGet(OV_LRU, h.cv.width + 'x' + h.cv.height + '|' + Math.max(1, Math.round(h.dpr)), 3, () => buildOv(h));
   function buildBg(h) {
     const P = PAL[h.sc.pal] || PAL.cold, w = h.w, k = h.k, c = off(w * k, BH * k), g = c.getContext('2d'), r = rng(hash(h.sc.pal + ':' + (h.spec.id || '')));
     g.scale(k, k);
@@ -921,8 +934,10 @@
   /* soft sprites shared by every preview, built once: a hot glow (white centre fading through rgb), a plain soft disc, lumpy top-lit puffs, fire */
   const SPR = new Map();
   function sprite(key, N, draw) { let c = SPR.get(key); if (!c) { c = off(N, N); draw(c.getContext('2d'), N); SPR.set(key, c); } return c; }
-  const sprGlow = rgb => sprite('g' + rgb, 64, (g, N) => { const gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.16, `rgba(${rgb},.85)`); gr.addColorStop(0.45, `rgba(${rgb},.28)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, N, N); });
-  const sprSoft = rgb => sprite('s' + rgb, 64, (g, N) => { const gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2); gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.5, `rgba(${rgb},.5)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, N, N); });
+  /* a sprite that is only a radial gradient (stops [[offset, colour], ...]) keeps its stops, so psDraw can fill the gradient itself when it is drawn big */
+  function gradSprite(key, N, stops) { let c = SPR.get(key); if (c) return c; c = off(N, N); const g = c.getContext('2d'), gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2); for (const s of stops) gr.addColorStop(s[0], s[1]); g.fillStyle = gr; g.fillRect(0, 0, N, N); c.__gs = stops; SPR.set(key, c); return c; }
+  const sprGlow = rgb => SPR.get('g' + rgb) || gradSprite('g' + rgb, 64, [[0, 'rgba(255,255,255,1)'], [0.16, `rgba(${rgb},.85)`], [0.45, `rgba(${rgb},.28)`], [1, `rgba(${rgb},0)`]]);
+  const sprSoft = rgb => SPR.get('s' + rgb) || gradSprite('s' + rgb, 64, [[0, `rgba(${rgb},1)`], [0.5, `rgba(${rgb},.5)`], [1, `rgba(${rgb},0)`]]);
   const sprPuff = rgb => sprite('p' + rgb, 128, (g, N) => {
     const r = rng(77);
     for (let i = 0; i < 10; i++) { const a = r() * TAU, d = i ? N * 0.16 * (0.35 + r() * 0.65) : 0, x = N / 2 + Math.cos(a) * d, y = N / 2 + Math.sin(a) * d * 0.8, rr = N * (i ? 0.2 + r() * 0.12 : 0.34);
@@ -939,9 +954,144 @@
   });
   const BL = []; // scratch: fireball lobes of the blast being drawn
   let SA = 1; // the alpha in effect when the current primitive started: sprites fade with whatever fade the caller set
-  const spr = (g, img, x, y, r, a) => { if (a <= 0.003 || r <= 0) return; g.globalAlpha = SA * (a > 1 ? 1 : a); g.drawImage(img, x - r, y - r, r * 2, r * 2); };
+  const spr = (g, img, x, y, r, a) => { if (a <= 0.003 || r <= 0) return; g.globalAlpha = SA * (a > 1 ? 1 : a); psDraw(g, img, x - r, y - r, r * 2, r * 2); };
+  /* the handle frame() is drawing: a stopped handle (cv.__maPrev cleared) that is frozen still draws as itself */
+  let CUR_H = null;
+  /* ---------- pre-scaled sprites: a soft sprite stretched over a big area costs about five times as much per pixel through a scaled,
+     filtered blit as through a 1:1 blit on whole pixels. So a sprite drawn over more than PS_MIN device px is resampled once per size
+     (sizes in 3% steps, 5% past PS_BIG px: at most 1.5% / 2.5% off) into a shared LRU and blitted 1:1 with its centre on the nearest
+     device pixel. A size is only kept from its second use: a sprite that grows every frame would pay for the resample and then
+     throw it away, so its first use at a size is drawn straight to the same whole-pixel rect. The LRU is emptied once no preview
+     has drawn for 4 s (psIdle). ---------- */
+  const PS_SEEN = new Set(); let psId = 0;
+  const PS = new Map(), PS_STEP = Math.log(1.03), PS_STEP2 = Math.log(1.05), PS_BIG = 6e4, PS_MIN = 1200, PS_MAX = 6e5, PS_GMAX = 1.6e5, PS_CAP = 64e6; let psBytes = 0;
+  const psQ = (v, st) => Math.max(1, Math.round(Math.exp(Math.round(Math.log(v) / st) * st)));
+  let psT = 0, psLast = 0;
+  function psIdle() {
+    if (performance.now() - psLast < 4000) { psT = setTimeout(psIdle, 4000); return; }
+    psT = 0; for (const [e, c] of PS) c.delete(e.__k); PS.clear(); PS_SEEN.clear(); psBytes = 0;
+  }
+  /* the cached size W x H of img (made on a miss) */
+  function psGet(img, W, H) {
+    let c = img.__ps; if (!c) c = img.__ps = new Map();
+    const key = W * 65536 + H; let e = c.get(key);
+    if (e) { PS.delete(e); PS.set(e, c); return e; }
+    const sk = (img.__id || (img.__id = ++psId)) * 4294967296 + key;
+    if (!PS_SEEN.has(sk)) { if (PS_SEEN.size > 8192) PS_SEEN.clear(); PS_SEEN.add(sk); return null; }
+    if (!psT) psT = setTimeout(psIdle, 4000);
+    e = off(W, H); e.getContext('2d').drawImage(img, 0, 0, W, H); e.__k = key; c.set(key, e); PS.set(e, c); psBytes += W * H * 4;
+    for (const [o, oc] of PS) { if (psBytes <= PS_CAP || o === e) break; PS.delete(o); oc.delete(o.__k); psBytes -= o.width * o.height * 4; }
+    return e;
+  }
+  /* ---------- soft runs: a run of big, overlapping soft sprites (a smoke wall, a gas cloud) between softBegin(g) and softEnd() is
+     drawn at half resolution into one buffer and composited once. The sprites are blurry upscales of small bakes already, so the
+     half-size buffer loses nothing visible, and the run costs about a quarter. Only psDraw sprites in source-over may sit in a run. ---------- */
+  let SOFT = null;
+  function softBegin(g) {
+    const h = CUR_H; if (!h || !(g instanceof CanvasRenderingContext2D) || g.canvas !== h.cv) return;
+    const W = Math.ceil(h.cv.width / 2), H = Math.ceil(h.cv.height / 2);
+    let c = h.softC; if (!c || c.width !== W || c.height !== H) { c = h.softC = off(W, H); c.__g = c.getContext('2d'); }
+    SOFT = { g, c, cg: c.__g, x0: W, y0: H, x1: 0, y1: 0 };
+  }
+  function softEnd() {
+    const S = SOFT; if (!S) return; SOFT = null;
+    const x0 = Math.max(0, S.x0), y0 = Math.max(0, S.y0), x1 = Math.min(S.c.width, S.x1), y1 = Math.min(S.c.height, S.y1);
+    if (x1 <= x0 || y1 <= y0) return;
+    const g = S.g, m = g.getTransform(), ga = g.globalAlpha, op = g.globalCompositeOperation;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.drawImage(S.c, x0, y0, x1 - x0, y1 - y0, x0 * 2, y0 * 2, (x1 - x0) * 2, (y1 - y0) * 2);
+    S.cg.globalAlpha = 1; S.cg.clearRect(x0, y0, x1 - x0, y1 - y0);
+    g.setTransform(m); g.globalAlpha = ga; g.globalCompositeOperation = op;
+  }
+  function softPut(S, img, x, y, w, hh, m) {
+    const Wd = w * m.a / 2, Hd = hh * m.d / 2, cx = ((x + w / 2) * m.a + m.e) / 2, cy = ((y + hh / 2) * m.d + m.f) / 2, cg = S.cg;
+    let X, Y, W, H; cg.globalAlpha = S.g.globalAlpha;
+    if (Wd * Hd < PS_MIN || Wd * Hd > PS_MAX) { X = cx - Wd / 2; Y = cy - Hd / 2; W = Wd; H = Hd; cg.drawImage(img, X, Y, W, H); }
+    else { const st = Wd * Hd > PS_BIG ? PS_STEP2 : PS_STEP; W = psQ(Wd, st); H = psQ(Hd, st); X = Math.round(cx - W / 2); Y = Math.round(cy - H / 2); const e = psGet(img, W, H); if (e) cg.drawImage(e, X, Y); else cg.drawImage(img, X, Y, W, H); }
+    if (X < S.x0) S.x0 = Math.floor(X); if (Y < S.y0) S.y0 = Math.floor(Y); if (X + W > S.x1) S.x1 = Math.ceil(X + W); if (Y + H > S.y1) S.y1 = Math.ceil(Y + H);
+  }
+  function psDraw(g, img, x, y, w, hh) {
+    if (SOFT && SOFT.g === g) {
+      const m = g.getTransform();
+      if (!m.b && !m.c && m.a > 0 && m.d > 0 && g.globalCompositeOperation === 'source-over') { softPut(SOFT, img, x, y, w, hh, m); return; }
+      softEnd();
+    }
+    const k = CUR_H ? CUR_H.k : 0;
+    if (w * hh * k * k < PS_MIN || !(g instanceof CanvasRenderingContext2D)) { g.drawImage(img, x, y, w, hh); return; }
+    const m = g.getTransform();
+    if (m.b !== 0 || m.c !== 0 || !(m.a > 0) || !(m.d > 0)) { g.drawImage(img, x, y, w, hh); return; }
+    const st = w * hh * m.a * m.d > PS_BIG ? PS_STEP2 : PS_STEP, W = psQ(w * m.a, st), H = psQ(hh * m.d, st);
+    if (img.__gs && W * H > PS_GMAX) { // a big plain glow: fill its gradient (half the cost of stretching the sprite, nothing to keep)
+      let gr = img.__gr; if (!gr) { gr = img.__gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const s of img.__gs) gr.addColorStop(s[0], s[1]); }
+      const fs = g.fillStyle; g.translate(x + w / 2, y + hh / 2); g.scale(w / 2, hh / 2); g.fillStyle = gr; g.fillRect(-1, -1, 2, 2); g.setTransform(m); g.fillStyle = fs; return;
+    }
+    if (W * H > PS_MAX) { g.drawImage(img, x, y, w, hh); return; }
+    const e = psGet(img, W, H), X = Math.round((x + w / 2) * m.a + m.e - W / 2), Y = Math.round((y + hh / 2) * m.d + m.f - H / 2);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    if (e) g.drawImage(e, X, Y); else g.drawImage(img, X, Y, W, H);
+    g.setTransform(m);
+  }
+  const curH = g => (g.canvas && g.canvas.__maPrev) || CUR_H;
   /* the light the current palette edges silhouettes with ('r,g,b'), read from the canvas' preview handle */
-  const palRim = g => { const hh = g.canvas && g.canvas.__maPrev, P = hh && hh.sc && PAL[hh.sc.pal]; return P ? P.rim : '255,190,130'; };
+  const palRim = g => { const hh = curH(g), P = hh && hh.sc && PAL[hh.sc.pal]; return P ? P.rim : '255,190,130'; };
+  /* ---------- baked layers: a vector part (a bug, a trooper) drawn once at device resolution and blitted 1:1 on whole pixels.
+     Its normal ops go to S; its additive ops ('lighter') go to L, and every later normal op erases L where it covers it
+     (destination-out), so blitting S and then adding L gives the same pixels as drawing the part straight onto the scene. ---------- */
+  const SL_OPS = ['translate', 'scale', 'rotate', 'beginPath', 'moveTo', 'lineTo', 'closePath', 'ellipse', 'arc', 'quadraticCurveTo', 'bezierCurveTo', 'rect'];
+  function dualCtx(S, L) {
+    const st = []; let op = 'source-over';
+    const paint = k => (...a) => {
+      if (op === 'lighter') { L.globalCompositeOperation = 'lighter'; L[k](...a); return; }
+      S[k](...a); L.globalCompositeOperation = 'destination-out'; L[k](...a);
+    };
+    const F = { fill: paint('fill'), stroke: paint('stroke'), fillRect: paint('fillRect'), drawImage: paint('drawImage'),
+      save() { st.push(op); S.save(); L.save(); }, restore() { if (st.length) op = st.pop(); S.restore(); L.restore(); } };
+    for (const k of SL_OPS) F[k] = (...a) => { S[k](...a); L[k](...a); };
+    return new Proxy(F, {
+      get(t, k) { if (k in t) return t[k]; if (k === 'canvas') return S.canvas; if (k === 'globalCompositeOperation') return op; const v = S[k]; return typeof v === 'function' ? v.bind(S) : v; },
+      set(t, k, v) { if (k === 'globalCompositeOperation') op = v; else { S[k] = v; L[k] = v; } return true; },
+    });
+  }
+  /* per-handle store of baked layers, dropped when the scene, palette or size changes; least recently used out past SL_CAP bytes */
+  const SL_CAP = 40e6;
+  function slStore(h) {
+    const id = h.spec.id + '|' + h.sc.pal + '|' + h.k;
+    if (!h.sl || h.sl.id !== id) h.sl = { id, m: new Map(), bytes: 0 };
+    return h.sl;
+  }
+  function slAlpha(c) { // the opaque bounds of a canvas, or null when it is empty
+    const w = c.width, hh = c.height, d = c.getContext('2d').getImageData(0, 0, w, hh).data; let x0 = w, y0 = hh, x1 = -1, y1 = -1;
+    for (let y = 0; y < hh; y++) { const r = y * w * 4; for (let x = 0; x < w; x++) if (d[r + x * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } }
+    return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1];
+  }
+  /* bake (or fetch) part key at K device px per unit; b = [x0, y0, x1, y1] its box in units about the anchor, draw(cg) draws it at 0, 0 */
+  function slBake(h, key, K, b, draw) {
+    const store = slStore(h), m = store.m; let e = m.get(key);
+    if (e) { m.delete(key); m.set(key, e); return e; }
+    const ox = Math.ceil(-b[0] * K) + 1, oy = Math.ceil(-b[1] * K) + 1, W = ox + Math.ceil(b[2] * K) + 1, H = oy + Math.ceil(b[3] * K) + 1;
+    const S = off(W, H), Lc = off(W, H), sg = S.getContext('2d'), lg = Lc.getContext('2d');
+    S.__maPrev = h; sg.setTransform(K, 0, 0, K, ox, oy); lg.setTransform(K, 0, 0, K, ox, oy);
+    draw(dualCtx(sg, lg));
+    let L = null, lx = 0, ly = 0; const lb = slAlpha(Lc);
+    if (lb) { L = off(lb[2] - lb[0], lb[3] - lb[1]); L.getContext('2d').drawImage(Lc, -lb[0], -lb[1]); lx = lb[0]; ly = lb[1]; }
+    e = { S, L, ox, oy, lx, ly, K, bytes: (W * H + (L ? L.width * L.height : 0)) * 4 };
+    m.set(key, e); store.bytes += e.bytes;
+    for (const [k2, e2] of m) { if (store.bytes <= SL_CAP || e2 === e) break; m.delete(k2); store.bytes -= e2.bytes; }
+    return e;
+  }
+  /* blit a baked part with its anchor at (x, y): 1:1 on whole device pixels under a plain scale, else through the transform */
+  function slBlit(g, e, x, y) {
+    const m = g.getTransform();
+    if (m.b === 0 && m.c === 0 && m.a === m.d && Math.abs(m.a - e.K) < 1e-6) {
+      const X = Math.round(x * m.a + m.e) - e.ox, Y = Math.round(y * m.d + m.f) - e.oy;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(e.S, X, Y);
+      if (e.L) { const op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.drawImage(e.L, X + e.lx, Y + e.ly); g.globalCompositeOperation = op; }
+      g.setTransform(m); return;
+    }
+    const k = 1 / e.K; g.drawImage(e.S, x - e.ox * k, y - e.oy * k, e.S.width * k, e.S.height * k);
+    if (e.L) { const op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.drawImage(e.L, x + (e.lx - e.ox) * k, y + (e.ly - e.oy) * k, e.L.width * k, e.L.height * k); g.globalCompositeOperation = op; }
+  }
+  const slScale = g => { const m = g.getTransform(); return Math.hypot(m.a, m.b); };
   function beam(g, x, top, bot, wd, rgb, a) {
     if (a <= 0) return;
     SA = g.globalAlpha; g.save(); g.globalCompositeOperation = 'lighter';
@@ -1266,7 +1416,7 @@
     const gs = sprGlow(rgb); spr(g, gs, x0, y0, 6, 0.8); spr(g, gs, x1, y1, 9, 0.9);
     g.restore();
   }
-  function smokePuff(g, x, y, r0, a, col) { if (a <= 0.003 || r0 <= 0) return; const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, a); g.drawImage(sprPuff(col || '150,156,164'), x - r0, y - r0, r0 * 2, r0 * 2); g.globalAlpha = ga; }
+  function smokePuff(g, x, y, r0, a, col) { if (a <= 0.003 || r0 <= 0) return; const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, a); psDraw(g, sprPuff(col || '150,156,164'), x - r0, y - r0, r0 * 2, r0 * 2); g.globalAlpha = ga; }
 
   /* turrets and emplacements, side view, facing right, standing on (x, y) */
   function turret(g, kind, x, y, aim, fire) {
@@ -1368,10 +1518,8 @@
     g.putImageData(im, 0, 0); return (JET_SPR[key] = c);
   }
   function jetGlow(rgb) {
-    const k = 'g' + rgb; let c = JET_SPR[k]; if (c) return c;
-    c = off(128, 128); const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.16, `rgba(${rgb},.62)`); gr.addColorStop(0.42, `rgba(${rgb},.2)`); gr.addColorStop(0.75, `rgba(${rgb},.05)`); gr.addColorStop(1, `rgba(${rgb},0)`);
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return (JET_SPR[k] = c);
+    const k = 'g' + rgb, c = JET_SPR[k]; if (c) return c;
+    return (JET_SPR[k] = gradSprite('jg' + rgb, 128, [[0, `rgba(${rgb},1)`], [0.16, `rgba(${rgb},.62)`], [0.42, `rgba(${rgb},.2)`], [0.75, `rgba(${rgb},.05)`], [1, `rgba(${rgb},0)`]]));
   }
   function jetSpr(k) { // fH hot fireball, fC cooling fireball, fl flame tongue, s* smoke puffs (JET_SMK); a trailing digit picks a variant
     const c = JET_SPR[k]; if (c) return c;
@@ -1387,7 +1535,7 @@
     if (m) return jetBake(k, 96, (dx, dy, d, n) => { const a = sm((1 - d) / 0.55 - (n - 0.5) * 1.3) * cl((1 - d) * 6), L = 0.5 + 0.9 * cl(0.4 + dx * 0.22 - dy * 0.5 + (n - 0.5) * 0.9); return [m[0] * L, m[1] * L, m[2] * L, 255 * a * (0.6 + 0.4 * n)]; });
     return jetGlow('255,255,255');
   }
-  function jetPut(g, img, x, y, w, hh, a) { if (!(a > 0.004) || w < 0.2 || hh < 0.2) return; g.globalAlpha = a < 1 ? a : 1; g.drawImage(img, x - w / 2, y - hh / 2, w, hh); }
+  function jetPut(g, img, x, y, w, hh, a) { if (!(a > 0.004) || w < 0.2 || hh < 0.2) return; g.globalAlpha = a < 1 ? a : 1; psDraw(g, img, x - w / 2, y - hh / 2, w, hh); }
   function jetPoly(g, a) { g.beginPath(); g.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 2) g.lineTo(a[i], a[i + 1]); g.closePath(); g.fill(); }
   function jetFlash(g, w, rgb, a) { if (a <= 0.005) return; g.globalCompositeOperation = 'lighter'; g.globalAlpha = cl(a); g.fillStyle = `rgb(${rgb})`; g.fillRect(-2, -2, w + 4, BH + 4); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
 
@@ -1441,16 +1589,43 @@
   /* a Swarm bug on the ground plane (the shared side-view bug), with a sun rim, burning, or flung and dead.
      o: a (alpha), col, rim, eye, big, burn (0..1), dead (seconds since it died, or < 0), fling [vx, vy, spin, flight time], ph0 (legs when it died) */
   const JET_STILL = [0, 0, Math.PI, 0.4];
+  /* jetBug's bug: the rim copy (when rim is set) and the body, baked per look, scale and one of BUG_NF leg frames (still: this exact
+     pose, for a corpse) and blitted; with no preview handle to keep the bake on, drawn as vectors */
+  const BUG_NF = 24;
+  const hexCol = c => (/^#[0-9a-f]{6}$/i.test(c) ? c : 'x'); // bugTone reads #rrggbb only: every other colour string gets the same default tones
+  function bugPair(g, x, y, s, ph, dir, col, rim, eye, big, still) {
+    const h = curH(g), K = h && g.globalAlpha > 0.995 ? slScale(g) : 0; // a fading bug is drawn part by part, as its parts show through each other
+    if (!(K > 0)) { if (rim) bug(g, x + 0.5 * s, y - 0.7 * s, s, ph, dir, rim, false, big); bug(g, x, y, s, ph, dir, col, eye, big); return; }
+    const p = still ? ph : Math.round((((ph % TAU) + TAU) % TAU) / TAU * BUG_NF) % BUG_NF * TAU / BUG_NF;
+    const key = 'b' + (big ? 1 : 0) + dir + '|' + s.toFixed(4) + '|' + K.toFixed(4) + '|' + p.toFixed(4) + '|' + hexCol(col || '#140d09') + '|' + (rim ? hexCol(rim) : '-') + '|' + (eye === false ? 'n' : eye || 'd');
+    const b = big ? [-33, -33.5, 33.5, 2.5] : dir < 0 ? [-28, -23.5, 30.5, 2] : [-30.5, -23.5, 28, 2];
+    slBlit(g, slBake(h, key, K, [b[0] * s, b[1] * s, b[2] * s, b[3] * s], cg => { if (rim) bug(cg, 0.5 * s, -0.7 * s, s, p, dir, rim, false, big); bug(cg, 0, 0, s, p, dir, col, eye, big); }), x, y);
+  }
+  /* a trooper standing still (fixed aim and rim): baked once per look and scale, then blitted */
+  function solStill(g, x, y, s, aim, rim) {
+    const h = curH(g), K = h && g.globalAlpha > 0.995 ? slScale(g) : 0;
+    if (!(K > 0)) { soldier(g, x, y, s, aim, rim); return; }
+    slBlit(g, slBake(h, 'sol|' + s + '|' + aim + '|' + rim + '|' + K.toFixed(4), K, [-17 * s, -46 * s, 28.5 * s, 1.5 * s], cg => soldier(cg, 0, 0, s, aim, rim)), x, y);
+  }
+  /* a corpse at rest: baked already turned (so it blits 1:1 instead of through a rotated, filtered blit); false when it can't be */
+  function jetCorpse(g, ax, ay, s, rot, dir, o) {
+    const h = curH(g), K = h && g.globalAlpha > 0.995 ? slScale(g) : 0; if (!(K > 0)) return false;
+    const m = g.getTransform(); if (m.b || m.c || m.a !== m.d) return false;
+    const big = o.big, b = big ? [-33, -33.5, 33.5, 2.5] : dir < 0 ? [-28, -23.5, 30.5, 2] : [-30.5, -23.5, 28, 2], c = Math.cos(rot), n = Math.sin(rot);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const [px, py] of [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]]) { const X = px * s * c - (py + 8) * s * n, Y = px * s * n + (py + 8) * s * c; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
+    const ph = o.ph0 || 0, col = o.char || '#0b0705', key = 'd' + (big ? 1 : 0) + dir + '|' + s.toFixed(4) + '|' + K.toFixed(4) + '|' + ph.toFixed(4) + '|' + hexCol(col) + '|' + rot.toFixed(4);
+    slBlit(g, slBake(h, key, K, [x0 - 1, y0 - 1, x1 + 1, y1 + 1], cg => { cg.rotate(rot); bug(cg, 0, 8 * s, s, ph, dir, col, false, big); }), ax, ay);
+    return true;
+  }
   function jetBug(g, x, y, s, dir, ph, o) {
     const a = o.a == null ? 1 : o.a; if (a <= 0.01) return;
     g.globalAlpha = a;
     if (o.dead != null && o.dead >= 0) {
       const f = o.fling || JET_STILL, T = f[3], tt = Math.min(o.dead, T), q = tt / T, fl = sm((o.dead - T) / 0.16); // flies tilted, rolls over when it lands
-      g.save(); g.translate(x + f[0] * tt, y - f[1] * tt * (1 - q) - 8 * s + fl * 3 * s); g.rotate((f[2] < 0 ? -0.5 : 0.5) * Math.sin(q * Math.PI) + f[2] * fl); bug(g, 0, 8 * s, s, o.ph0 || 0, dir, o.char || '#0b0705', false, o.big); g.restore();
-    } else {
-      if (o.rim) bug(g, x + 0.5 * s, y - 0.7 * s, s, ph, dir, o.rim, false, o.big);
-      bug(g, x, y, s, ph, dir, o.col, o.eye, o.big);
-    }
+      const ax = x + f[0] * tt, ay = y - f[1] * tt * (1 - q) - 8 * s + fl * 3 * s, rot = (f[2] < 0 ? -0.5 : 0.5) * Math.sin(q * Math.PI) + f[2] * fl;
+      if (!(fl >= 1 && jetCorpse(g, ax, ay, s, rot, dir, o))) { g.save(); g.translate(ax, ay); g.rotate(rot); bugPair(g, 0, 8 * s, s, o.ph0 || 0, dir, o.char || '#0b0705', null, false, o.big, true); g.restore(); }
+    } else bugPair(g, x, y, s, ph, dir, o.col, o.rim, o.eye, o.big, false);
     if (o.burn > 0) {
       g.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 3; i++) { const f = 0.75 + 0.25 * Math.sin(o.t * 13 + i * 2.1 + x); jetPut(g, jetSpr('fl' + i), x + (i - 1) * 9 * s, y - 12 * s - 9 * s * f, 13 * s, 30 * s * f * o.burn, a * o.burn); }
@@ -1980,7 +2155,7 @@
       else orbTroop(g, h, T, vis, [it.b], E, 2.4, 1.5);
     }
     for (const e of E) orbIncoming(g, e.x, e.y, T, e.t, 0.34, 0.7 + e.z * 0.7, '255,190,120');
-    soldier(g, w * 0.08, jetY(0.98), 1.7, -0.12, jetRim(h, 0.75));
+    solStill(g, w * 0.08, jetY(0.98), 1.7, -0.12, jetRim(h, 0.75));
   }
 
   /* ---- Orbital Veil: smoke shells land in a line and raise a wall that swallows the advancing bugs ---- */
@@ -1992,6 +2167,7 @@
     const B = orbBugs(7, 201, w * 0.42, w * 1.05, 0.02, 0.3, 14);
     for (const b of B) { const s = jetS(b.z), x = b.x0 - b.sp * T; jetBug(g, x, jetY(b.z), s, -1, T * 9 + b.i, { a: vis, col: jetCol(h, b.z), rim: jetRim(h, 0.55), t: T }); }
     for (const sh of S) { const a = T - sh.t; if (a > 0 && a < 0.7) jetBoom(g, sh.x, yw, a, 12, sh.x | 0, { life: 0.7, smoke: 0, lobes: 2, fd: 0.25, sparks: 6, chunks: 3, ring: 1, plume: 0.8 }); }
+    softBegin(g);
     for (let layer = 0; layer < 2; layer++) for (const [si, sh] of S.entries()) { // the wall: puffs stacked up and spreading sideways
       const a = T - sh.t; if (a <= 0) continue;
       const grow = 1 - Math.exp(-a * 1.3), Hh = 120 * grow, n = 11;
@@ -2000,14 +2176,19 @@
         jetPut(g, jetSpr((layer ? 'sV' : 'sG') + (i % 3)), x, y, sz * 2.4, sz * 2, (layer ? 0.7 : 0.95) * cl(a / 0.35) * fade); }
       if (!layer) jetPut(g, jetSpr('sG' + (si % 3)), sh.x, yw - 8, 230 * (0.4 + 0.6 * grow), 50, 0.9 * cl(a / 0.35) * fade);
     }
+    softEnd();
     g.globalCompositeOperation = 'lighter'; // red eyes still glinting through the smoke
     for (const b of B) { const x = b.x0 - b.sp * T, s = jetS(b.z); jetPut(g, jetGlow('255,110,60'), x - 13 * s, jetY(b.z) - 11.5 * s, 7 * s, 7 * s, 0.5 * fade * (0.5 + 0.5 * Math.sin(T * 3 + b.i))); }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     for (const sh of S) orbIncoming(g, sh.x, yw, T, sh.t, 0.32, 1, '220,220,220');
-    soldier(g, w * 0.12, jetY(0.97), 1.7, -0.08, jetRim(h, 0.75));
+    solStill(g, w * 0.12, jetY(0.97), 1.7, -0.08, jetRim(h, 0.75));
   }
 
   /* ---- Tactical Nuke: a long red warning, a white-out, then a fireball that climbs into a mushroom over a racing shock ring ---- */
+  function nukeSky(g, w, cx, cy, sky) {
+    g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(0, 0, 0, BH); gr.addColorStop(0, 'rgba(255,110,40,0)'); gr.addColorStop(0.5, `rgba(255,120,50,${0.06 * sky})`); gr.addColorStop(0.73, `rgba(255,140,60,${0.3 * sky})`); gr.addColorStop(1, `rgba(255,120,40,${0.08 * sky})`); g.fillStyle = gr; g.fillRect(0, 0, w, BH);
+    jetPut(g, jetGlow('255,160,70'), cx, cy, w * 1.6, 120, 0.7 * sky);
+  }
   function orbNuke(g, h, T) {
     const w = h.w, P = h.sc.P, vis = orbVis(T, P), rgb = h.sc.rgb, cx = w * 0.56, cz = 0.42, cy = jetY(cz), td = 2.7, a = T - td, end = cl((P - T) / 1.2);
     if (a < 0) { // the warning
@@ -2022,8 +2203,11 @@
     orbIncoming(g, cx, cy, T, td, 0.45, 1.6, '255,190,120', Math.PI / 2 + 0.12, 380);
     if (a <= 0) return;
     const sky = cl(1 - a / 4.5) * end; // the sky burns orange
-    if (sky > 0) { g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(0, 0, 0, BH); gr.addColorStop(0, 'rgba(255,110,40,0)'); gr.addColorStop(0.5, `rgba(255,120,50,${0.06 * sky})`); gr.addColorStop(0.73, `rgba(255,140,60,${0.3 * sky})`); gr.addColorStop(1, `rgba(255,120,40,${0.08 * sky})`); g.fillStyle = gr; g.fillRect(0, 0, w, BH);
-      jetPut(g, jetGlow('255,160,70'), cx, cy, w * 1.6, 120, 0.7 * sky); g.globalCompositeOperation = 'source-over'; }
+    if (sky > 0 && g.globalAlpha === 1 && g.canvas === h.cv) { // both layers only add light, so they are baked together once per size and added at the sky's strength
+      const key = h.cv.width + 'x' + h.cv.height; let L = h.nukeSky;
+      if (!L || L.key !== key) { L = h.nukeSky = off(h.cv.width, h.cv.height); L.key = key; const lg = L.getContext('2d'); lg.setTransform(g.getTransform()); nukeSky(lg, w, cx, cy, 1); }
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = sky; g.drawImage(L, 0, 0); g.restore();
+    } else if (sky > 0) { nukeSky(g, w, cx, cy, sky); g.globalCompositeOperation = 'source-over'; }
     const rise = 1 - Math.exp(-a * 0.6), capY = cy - 26 - 140 * rise, capR = 28 + 52 * (1 - Math.exp(-a * 0.9)), heat = Math.exp(-a * 0.45), A = end;
     const D = 30 + 900 * (1 - Math.exp(-a * 1.6)); // the ground skirt and dust wall racing outward
     for (let k = 0; k < 14; k++) { const sd = k % 2 ? 1 : -1, d = Math.min(D, w) * (0.35 + 0.65 * jetR(k, 231)), sz = 26 + 26 * jetR(k, 232) + a * 14; jetPut(g, jetSpr('sD' + (k % 3)), cx + sd * d, cy + 2 - sz * 0.25, sz * 2.6, sz * 1.1, 0.6 * A * cl(1 - d / (w * 0.9))); }
@@ -2121,7 +2305,7 @@
   function defLn(g, col, lw, p) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); }
   function defBox(g, x, y, bw, bh, c) { g.fillStyle = defLG(g, 0, y, 0, y + bh, c); g.fillRect(x, y, bw, bh); }
   function defPt(x, y, s, ox, oy, a, lx, ly) { const c = Math.cos(a), n = Math.sin(a); return [x + (ox + lx * c - ly * n) * s, y + (oy + lx * n + ly * c) * s]; }
-  function defShadow(g, x, y, rx, a) { if (a <= 0.004 || rx <= 0) return; const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, a); g.drawImage(sprSoft('0,0,0'), x - rx, y - rx * 0.18, rx * 2, rx * 0.36); g.globalAlpha = ga; }
+  function defShadow(g, x, y, rx, a) { if (a <= 0.004 || rx <= 0) return; const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, a); psDraw(g, sprSoft('0,0,0'), x - rx, y - rx * 0.18, rx * 2, rx * 0.36); g.globalAlpha = ga; }
   function defBoom(g, x, y, a, R, seed, cut, life) { // the shared blast, cross-faded by cut s into a few cheap drifting smoke puffs (its own late smoke is most of its fill cost)
     if (a < 0) return; const ga = g.globalAlpha; life = life || cut * 2;
     if (a < cut) { g.globalAlpha = ga * cl((cut - a) / (cut * 0.45)); blast(g, x, y, a, R, seed); g.globalAlpha = ga; }
@@ -2130,7 +2314,7 @@
         smokePuff(g, x + ox * (1 + a * 0.3) + a * 5, y - oy - a * R * 0.35, rr * (1 + a * 0.28), 0.6 * k, '40,30,25'); } }
   }
 
-  function defGlow(g, x, y, rx, ry, rgb, a) { if (a <= 0.004) return; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= Math.min(1, a * 0.75); g.drawImage(sprSoft(rgb), x - rx, y - ry, rx * 2, ry * 2); g.restore(); }
+  function defGlow(g, x, y, rx, ry, rgb, a) { if (a <= 0.004) return; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= Math.min(1, a * 0.75); psDraw(g, sprSoft(rgb), x - rx, y - ry, rx * 2, ry * 2); g.restore(); }
   function defLamp(g, x, y, r, rgb, k) {
     g.fillStyle = `rgba(${rgb},${0.22 + 0.78 * k})`; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
     if (k <= 0) return; g.save(); g.globalCompositeOperation = 'lighter';
@@ -2162,7 +2346,7 @@
      rot/sq bake a turn and a squash into the frame (for corpses at rest) */
   function defBugSpr(h, s, col, eye, big, dir, ph, tint, rot, sq) {
     const f = Math.round(defMod(ph, TAU) / TAU * DEF_BF) % DEF_BF, key = 'bug' + (big ? 1 : 0) + dir + '|' + s.toFixed(3) + '|' + f + '|' + col + '|' + eye + '|' + (rot || 0).toFixed(2) + '|' + (sq || 1).toFixed(2);
-    const R = 38 * s, b = [-R, -R, R, rot ? R : 6 * s];
+    const R = 38 * s, b = rot ? [-R, -R, R, R] : (big ? [-33.5, -33.5, 34, 3] : dir < 0 ? [-28, -24, 31, 2.5] : [-30.5, -24, 29, 2.5]).map(v => v * s); // tight about the bug: blits cost per pixel
     if (tint) return defSpr(h, key + '|' + tint, b[0], b[1], b[2], b[3], cg => { const e = defBugSpr(h, s, col, eye, big, dir, ph, null, rot, sq); cg.drawImage(e.c, e.x0, e.y0, e.w, e.hh); cg.globalCompositeOperation = 'source-in'; cg.fillStyle = tint; cg.fillRect(e.x0, e.y0, e.w, e.hh); });
     return defSpr(h, key, b[0], b[1], b[2], b[3], cg => {
       if (rot || sq) { const by0 = 9.5 * s * (big ? 1.25 : 1); cg.translate(0, -by0); cg.rotate(rot || 0); cg.scale(1, sq || 1); cg.translate(0, by0); }
@@ -2752,7 +2936,7 @@
     radial(g, (x0 + x1) / 2, 0, (x1 - x0) * 0.7, [[0, `rgba(255,130,40,${0.25 * k})`], [1, 'rgba(255,90,20,0)']]);
     for (let i = 0; i < n * 2; i++) {
       const x = x0 + r() * (x1 - x0), per = 0.45 + r() * 0.35, ph = (t / per + r()) % 1, hh = hgt * k * (0.55 + 0.45 * r()), sz = (5 + r() * 6) * (1 - ph * 0.55) * (0.5 + 0.5 * k);
-      g.globalAlpha = (1 - ph) * (0.5 + 0.5 * k); g.drawImage(sprFire(false, ph < 0.35, i % 3), x + Math.sin(t * 5 + i) * 2 - sz, -ph * hh - sz * 0.8, sz * 2, sz * 2);
+      g.globalAlpha = (1 - ph) * (0.5 + 0.5 * k); psDraw(g, sprFire(false, ph < 0.35, i % 3), x + Math.sin(t * 5 + i) * 2 - sz, -ph * hh - sz * 0.8, sz * 2, sz * 2);
     }
     g.restore();
   }
@@ -4288,48 +4472,777 @@
     podFade(g, h, Math.max(cl((0.3 - T) / 0.3), cl((T - (P - 0.5)) / 0.45)));
   };
   SC.reinforce.meta = () => ({ pal: 'dusk', P: 6.6, hero: 0.79 });
+  /* ======== the ship module hologram (SC.holo) and the armory weapon stand (SC.studio) ========
+     Both scenes bake their static parts (icon sprite, text panels, the weapon render, the plinth) into canvases kept on the handle,
+     keyed by id, tier, width and density, and draw only light, motion and a few strokes per frame. */
+  const HOLO_C = '110,220,255', HOLO_HI = '214,246,255', HOLO_AMB = '255,190,92', HOLO_RED = '255,112,92';
+  const holoF = (wt, px) => wt + ' ' + px + "px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+  function holoFonts() { // both weights in? Text is baked into sprites, so a bake waits for them (and asks once)
+    const fs = document.fonts; if (!fs || !fs.check) return true;
+    const a = holoF(700, 20), b = holoF(600, 10), ok = fs.check(a) && fs.check(b);
+    if (!ok && !holoFonts.req) { holoFonts.req = 1; fs.load(a).catch(() => {}); fs.load(b).catch(() => {}); }
+    return ok;
+  }
+  /* a static layer drawn once in design units into a canvas at the handle's density; key changes rebuild it */
+  function holoBake(h, slot, key, bw, bh, draw) {
+    const M = h.holoB || (h.holoB = {}), k = h.k, full = key + '|' + k + '|' + bw + 'x' + bh;
+    let e = M[slot]; if (e && e.key === full) return e.c;
+    const c = off(Math.ceil(bw * k), Math.ceil(bh * k)), cg = c.getContext('2d'); cg.scale(k, k); draw(cg);
+    M[slot] = { key: full, c }; return c;
+  }
+  /* blit a baked layer on whole device pixels so its text stays sharp */
+  function holoPut(g, h, c, x, y) { // straight onto the pixels when the transform is the plain design scale (no resampling)
+    const m = g.getTransform(), k = h.k;
+    if (!m.b && !m.c && Math.abs(m.a - k) < 1e-6 && Math.abs(m.d - k) < 1e-6) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, Math.round(x * k + m.e), Math.round(y * k + m.f)); g.restore(); }
+    else g.drawImage(c, Math.round(x * k) / k, Math.round(y * k) / k, c.width / k, c.height / k);
+  }
+  const holoAge = (T, t0, P) => ((T - t0) % P + P) % P; // time since t0, wrapped into the loop
+  const holoS = (g, a, lw, rgb) => { g.strokeStyle = `rgba(${rgb || HOLO_C},${a})`; g.lineWidth = lw || 1; };
+  const holoFi = (g, a, rgb) => { g.fillStyle = `rgba(${rgb || HOLO_C},${a})`; };
+  const holoPath = (g, p, close) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); if (close) g.closePath(); };
+  const HOLO_GS = new Map(); // soft glow sprites by colour; hot ones have a white core
+  function holoGlowSpr(rgb, hot) {
+    const key = rgb + (hot ? 'h' : ''); let c = HOLO_GS.get(key); if (c) return c;
+    c = off(48, 48); const g = c.getContext('2d'), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+    if (hot) { gr.addColorStop(0, 'rgba(245,253,255,1)'); gr.addColorStop(0.2, `rgba(${rgb},.75)`); gr.addColorStop(0.55, `rgba(${rgb},.2)`); }
+    else { gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.5, `rgba(${rgb},.4)`); }
+    gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, 48, 48); HOLO_GS.set(key, c); return c;
+  }
+  function holoDot(g, x, y, r, a, rgb, soft) { // a glow from a cached sprite (a gradient per glint costs far more on a CPU canvas)
+    if (!(a > 0.01) || r <= 0) return; const ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, a); g.drawImage(holoGlowSpr(rgb || HOLO_C, !soft), x - r, y - r, r * 2, r * 2); g.globalAlpha = ga;
+  }
+  /* blit a baked canvas of the handle's density at design (x, y) on whole device pixels, with alpha (no resampling) */
+  function holoBlit(g, h, c, x, y, a) {
+    const m = g.getTransform(), k = h.k, ga = g.globalAlpha;
+    if (a != null) g.globalAlpha = ga * a;
+    if (!m.b && !m.c && Math.abs(m.a - k) < 1e-6 && Math.abs(m.d - k) < 1e-6) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, Math.round(x * k + m.e), Math.round(y * k + m.f)); g.restore(); }
+    else g.drawImage(c, x, y, c.width / k, c.height / k);
+    g.globalAlpha = ga;
+  }
+  function holoInfo(h) { // what the readouts say: the module, the tier being viewed, the tier owned and the refit cost
+    const id = h.spec.id, m = (typeof SHIP_MODULES !== 'undefined' && SHIP_MODULES.find(q => q.id === id)) || { name: id, tiers: [] };
+    let own = 0; try { own = typeof moduleLvl === 'function' ? moduleLvl(id) | 0 : 0; } catch (e) { own = 0; }
+    const tier = Math.max(1, Math.min(3, (h.spec.tier | 0) || own || 1)), cost = typeof SHIP_TIER_COST !== 'undefined' ? SHIP_TIER_COST[tier - 1] : null;
+    return { id, name: String(m.name || id).toUpperCase(), fx: (m.tiers && m.tiers[tier - 1]) || '', tier, own, st: tier <= own ? 0 : tier === own + 1 ? 1 : 2, cost };
+  }
+  /* the schematic's headline for each module and tier (from SHIP_MODULES' tier text) */
+  const HOLO_STAT = {
+    cannons: ['COOLDOWN −10%', 'COOLDOWN −18%', 'COOLDOWN −25%'], targeting: ['STRIKE AREA +10%', 'STRIKE AREA +20%', 'AREA +30%  DMG +25%'],
+    hangar: ['FALCON USES +1', 'FALCON USES +2', 'REARM 30% FASTER'], armory: ['+1 GRENADE  +1 STIM', '+2 GRENADES  +2 STIMS', 'BLAST RADIUS +30%'],
+    engineering: ['SUPPORT MAGS +1', 'PACK CAPACITY UP', 'SUPPORT RELOAD −25%'], robotics: ['SENTRY LIFE +50%', 'SENTRY AMMO +50%', 'SENTRY FIRE RATE +30%'],
+    hellpod: ['POD DROP 40% SOONER', 'CRUSH RADIUS UP', 'REINFORCE IN 2 S'], medical: ['STIMS REFILL STAMINA', 'REGEN TO 50 HP', 'STIMS +1'],
+    logistics: ['RESUPPLY CD −25%', 'RESUPPLY HEALS FULL', 'CACHES GIVE DOUBLE'], scramblers: ['SPOT TIME +25%', 'BUG SIGHT −15%', 'GUNFIRE NOISE −30%'],
+    bridge: ['REINFORCE 120 S', 'REINFORCE 90 S', 'REINFORCE 60 S'],
+  };
+  function holoWrap(g, s, mw, max) { // word-wrap into at most max lines; the last line is cut with an ellipsis
+    const out = []; let line = '';
+    for (const wd of String(s).split(/\s+/)) { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width <= mw || !line) line = t; else { out.push(line); line = wd; } }
+    if (line) out.push(line);
+    if (out.length > max) { out.length = max; let l = out[max - 1]; while (l.length > 1 && g.measureText(l + '…').width > mw) l = l.slice(0, -1); out[max - 1] = l + '…'; }
+    return out;
+  }
+  /* a glass readout plate: dark fill, a cut top-right corner, a hairline edge and corner ticks */
+  function holoPlate(g, x, y, w, hh, cut) {
+    const p = [x, y, x + w - cut, y, x + w, y + cut, x + w, y + hh, x, y + hh];
+    const gr = g.createLinearGradient(0, y, 0, y + hh); gr.addColorStop(0, 'rgba(6,22,34,.78)'); gr.addColorStop(1, 'rgba(3,10,18,.62)');
+    g.fillStyle = gr; holoPath(g, p, true); g.fill();
+    holoS(g, 0.22, 0.8); holoPath(g, p, true); g.stroke();
+    holoS(g, 0.85, 1.2); g.beginPath(); g.moveTo(x, y + 9); g.lineTo(x, y); g.lineTo(x + 9, y); g.moveTo(x + w - 9, y + hh); g.lineTo(x + w, y + hh); g.lineTo(x + w, y + hh - 9); g.stroke();
+    holoFi(g, 0.05); for (let yy = y + 2; yy < y + hh; yy += 3) g.fillRect(x + 1, yy, w - 2, 0.5); // faint glass lines
+  }
+  /* the left plate: ship, module name, tier and pips, status and what the tier does. Returns the baked canvas and where the live bits go */
+  function holoReadout(h, I, pw, compact) {
+    const key = I.id + I.tier + I.own + (compact ? 'c' : 'f') + pw + holoFonts(), M = h.holoR;
+    if (M && M.key === key && M.k === h.k) return M;
+    const R = { key, k: h.k }, pad = 10, mw = pw - pad * 2;
+    const meas = off(4, 4).getContext('2d');
+    let fs = compact ? 27 : 24; meas.font = holoF(700, fs); while (fs > 14 && meas.measureText(I.name).width > mw) meas.font = holoF(700, --fs);
+    meas.font = holoF(600, 11.5); const lines = compact ? [] : holoWrap(meas, I.fx, mw, 3);
+    const yShip = 15, yName = compact ? 30 : 42, yTier = yName + (compact ? 22 : 19), yStat = yTier + (compact ? 19 : 17), yFx = yStat + 20;
+    const ph = Math.max(compact ? 96 : 120, compact ? yStat + 10 : yFx + Math.max(1, lines.length) * 14 - 2);
+    const tierTxt = 'TIER ' + I.tier + '/3', tf = compact ? 16 : 13;
+    meas.font = holoF(700, tf); const tw = meas.measureText(tierTxt).width;
+    R.ph = ph; R.pips = { x: pad + tw + 9, y: yTier - (compact ? 11 : 9), w: compact ? 20 : 17, hh: compact ? 8 : 7 }; R.stat = { x: pad + 4, y: yStat - (compact ? 5 : 4) };
+    const stTxt = I.st === 0 ? 'ONLINE' : I.st === 1 ? 'REFIT READY' : 'OFFLINE', stCol = I.st === 0 ? HOLO_C : I.st === 1 ? HOLO_AMB : HOLO_RED;
+    let stSub = I.st === 0 ? 'ALL SYSTEMS NOMINAL' : I.st === 1 ? (I.cost ? 'COST ' + I.cost.c + ' SAMPLES' + (I.cost.r ? ' + ' + I.cost.r + ' RARE' : '') : 'AWAITING REFIT') : 'NEEDS TIER ' + (I.tier - 1) + ' FIRST';
+    R.stCol = stCol;
+    R.c = holoBake(h, 'read', key, pw, ph + 2, g => {
+      holoPlate(g, 0.5, 0.5, pw - 1, ph, 10);
+      g.textBaseline = 'alphabetic';
+      if (!compact) {
+        g.font = holoF(600, 9.5); holoFi(g, 0.75); g.fillText('SDV UNBROKEN OATH', pad, yShip);
+        g.textAlign = 'right'; holoFi(g, 0.4); g.fillText('SHIP SYSTEMS', pw - pad - 8, yShip); g.textAlign = 'left';
+        holoFi(g, 0.25); g.fillRect(pad, yShip + 4, mw, 0.7);
+      }
+      g.font = holoF(700, fs); holoFi(g, 1, HOLO_HI); g.fillText(I.name, pad, yName);
+      g.font = holoF(700, tf); holoFi(g, 0.95); g.fillText(tierTxt, pad, yTier);
+      for (let i = 0; i < 3; i++) { const P = R.pips, x = P.x + i * (P.w + 3); holoS(g, 0.55, 0.8); holoPath(g, [x + 2, P.y, x + P.w, P.y, x + P.w - 2, P.y + P.hh, x, P.y + P.hh], true); g.stroke(); }
+      g.font = holoF(700, compact ? 14 : 11.5); holoFi(g, 1, stCol); g.fillText(stTxt, pad + 10, yStat);
+      if (!compact) { const sw = g.measureText(stTxt).width; g.font = holoF(600, 10.5); holoFi(g, 0.6, stCol); const sub = '·  ' + stSub; g.fillText(sub, pad + 16 + sw, yStat);
+        holoFi(g, 0.22); g.fillRect(pad, yStat + 6, mw, 0.7);
+        g.font = holoF(600, 11.5); holoFi(g, 0.88, HOLO_HI); lines.forEach((l, i) => g.fillText(l, pad, yFx + i * 14)); }
+    });
+    return (h.holoR = R);
+  }
+  /* the right plate: a frame, a dot grid and the headline; the animated schematic draws inside R.ix, R.iy, R.iw, R.ih */
+  function holoSchemPlate(h, I, pw, ph, compact) {
+    const stat = (HOLO_STAT[I.id] || [])[I.tier - 1] || '', key = I.id + I.tier + pw + 'x' + ph + (compact ? 'c' : 'f') + holoFonts();
+    const top = compact ? 8 : 22;
+    const c = holoBake(h, 'sch', key, pw, ph + 2, g => {
+      holoPlate(g, 0.5, 0.5, pw - 1, ph, 10);
+      if (!compact) {
+        g.textBaseline = 'alphabetic'; g.font = holoF(600, 9.5); holoFi(g, 0.75); g.fillText('SCHEMATIC', 10, 15);
+        g.font = holoF(700, 11); g.textAlign = 'right'; holoFi(g, 1, HOLO_HI); g.fillText(stat, pw - 18, 15); g.textAlign = 'left';
+        holoFi(g, 0.25); g.fillRect(10, 19, pw - 20, 0.7);
+      }
+      holoFi(g, 0.1); for (let y = top + 6; y < ph - 4; y += 10) for (let x = 14; x < pw - 8; x += 10) g.fillRect(x, y, 0.8, 0.8);
+    });
+    return { c, ix: 8, iy: top + 2, iw: pw - 16, ih: ph - top - 8 };
+  }
+  /* ---- the schematics: line art in the projector's cyan, stateless in T (0..P), one per module; tier changes what they show ---- */
+  function holoJet(g, x, y, s, a) { // a small side-view jet, nose right
+    g.save(); g.translate(x, y); g.scale(s, s);
+    holoFi(g, 0.22 * a); holoS(g, 0.9 * a, 1 / s);
+    holoPath(g, [12, 0, 7, -1.6, 2, -2, -4, -2.4, -9, -7, -11.5, -7, -10, -2, -12, -1, -12, 1.3, -3, 1.6, 4, 1.6], true); g.fill(); g.stroke();
+    holoPath(g, [-1, 0.4, -6, 4.2, -8.5, 4.2, -5.5, 0.4]); g.stroke();
+    holoFi(g, 0.6 * a, HOLO_HI); holoPath(g, [7, -1.5, 3, -3.4, 0.5, -2.2], true); g.fill();
+    g.restore();
+  }
+  const HOLO_SCH = { // each draws in a 180 × 90 box (scaled to the plate)
+    cannons(g, W, H, T, P, tier) { // the destroyer's gun drops shells on the planet; more shots per loop as the cooldown falls
+      const n = 2 + tier, R = 300, pcx = W * 0.62, pcy = H + R - 26, A0 = -Math.PI / 2 - 0.5, A1 = -Math.PI / 2 + 0.5;
+      holoS(g, 0.1, 9); g.beginPath(); g.arc(pcx, pcy, R + 6, A0, A1); g.stroke();
+      holoS(g, 0.7, 1.3); g.beginPath(); g.arc(pcx, pcy, R, A0, A1); g.stroke();
+      holoS(g, 0.16, 0.8); for (let i = 1; i < 3; i++) { g.beginPath(); g.arc(pcx, pcy, R - i * 9, A0 + 0.04 * i, A1 - 0.04 * i); g.stroke(); }
+      const hull = [3, 13, 16, 6, W * 0.5, 6, W * 0.6, 14, W * 0.5, 22, 14, 24, 3, 19];
+      holoFi(g, 0.13); holoS(g, 0.85, 1.2); holoPath(g, hull, true); g.fill(); g.stroke();
+      holoS(g, 0.45, 0.8); g.strokeRect(W * 0.14, 1, 18, 5); g.beginPath(); g.moveTo(16, 15); g.lineTo(W * 0.52, 15); g.stroke();
+      holoDot(g, 3, 16, 7, .8);
+      const gx = W * 0.34, gy = 27, tx = W * 0.8, ty = pcy - Math.sqrt(R * R - (tx - pcx) ** 2), ang = Math.atan2(ty - gy, tx - gx), c2 = Math.cos(ang), s2 = Math.sin(ang);
+      let kick = 0, bar = 1;
+      for (let i = 0; i < n; i++) { const a = holoAge(T, (i / n) * P, P); if (a < 0.3) kick = Math.max(kick, (1 - a / 0.3) ** 2); bar = Math.min(bar, a / (P / n)); }
+      const L = 22 - 7 * kick, mx = gx + c2 * L, my = gy + s2 * L;
+      holoS(g, 0.4, 0.8); g.setLineDash([2, 3]); g.beginPath(); g.moveTo(mx, my); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
+      holoS(g, 1, 3.2); g.beginPath(); g.moveTo(gx + c2 * 4, gy + s2 * 4); g.lineTo(mx, my); g.stroke();
+      holoFi(g, 0.35); holoS(g, 0.95, 1.1); g.beginPath(); g.arc(gx, gy, 6, 0, TAU); g.fill(); g.stroke();
+      for (let i = 0; i < n; i++) {
+        const a = holoAge(T, (i / n) * P, P);
+        if (a < 0.08) holoDot(g, mx, my, 12, 1);
+        if (a < 0.5) { const q = a / 0.5, sx = mx + (tx - mx) * q, sy = my + (ty - my) * q, q0 = Math.max(0, q - 0.25);
+          holoS(g, 0.9, 1.6, HOLO_HI); g.beginPath(); g.moveTo(mx + (tx - mx) * q0, my + (ty - my) * q0); g.lineTo(sx, sy); g.stroke(); holoDot(g, sx, sy, 4, 1); }
+        else if (a < 1.6) { const q = (a - 0.5) / 1.1; holoS(g, 0.95 * (1 - q), 1.5, HOLO_HI); g.beginPath(); g.ellipse(tx, ty, 4 + q * 28, (4 + q * 28) * 0.32, 0, 0, TAU); g.stroke();
+          if (a < 0.7) holoDot(g, tx, ty - 2, 18, .95);
+          holoS(g, 0.7 * (1 - q), 1, HOLO_HI); for (let j = 0; j < 5; j++) { const a2 = -Math.PI / 2 + (j - 2) * 0.42, l = 6 + q * 16; g.beginPath(); g.moveTo(tx + Math.cos(a2) * l * 0.5, ty + Math.sin(a2) * l * 0.5); g.lineTo(tx + Math.cos(a2) * l, ty + Math.sin(a2) * l); g.stroke(); } }
+      }
+      const bx = W - 66, by = 2, bw = 62; holoS(g, 0.45, 0.8); g.strokeRect(bx, by, bw, 5); holoFi(g, bar > 0.97 ? 1 : 0.6, bar > 0.97 ? HOLO_HI : HOLO_C); g.fillRect(bx + 1.2, by + 1.2, (bw - 2.4) * cl(bar), 2.6);
+    },
+    targeting(g, W, H, T, P, tier) { // a reticle locks on, then the strike's footprint: the old ring dashed, the new one wider
+      holoS(g, 0.17, 0.9); for (let i = 0; i < 4; i++) { g.beginPath(); for (let j = 0; j <= 30; j++) { const a = j / 30 * TAU, r = 12 + i * 12 + Math.sin(a * 3 + i) * 4; const x = W * 0.48 + Math.cos(a) * r * 2.1, y = H * 0.52 + Math.sin(a) * r * 0.85; j ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+      const pts = [[W * 0.3, H * 0.5], [W * 0.7, H * 0.48]], r0 = 25, r1 = r0 * (1 + 0.1 * tier);
+      for (let i = 0; i < 2; i++) {
+        const [x, y] = pts[i], a = holoAge(T, i * P / 2, P), lock = sm(a / 0.9), str = a > 1.1 && a < 3.6;
+        const bugs = [[-0.6, -0.3], [0.5, 0.45], [0.98, -0.25], [-1.06, 0.45], [0.1, 0.9], [-0.2, -0.85]];
+        for (const [bx, by] of bugs) { const px = x + bx * r0, py = y + by * r0 * 0.72, inR = Math.hypot(bx, by) <= 1 + 0.1 * tier, hit = str && inR && a < 1.5, gone = a >= 1.5 && a < 3.9 && inR;
+          if (hit) holoDot(g, px, py, 7, 1);
+          holoFi(g, gone ? 0.18 : 0.9, HOLO_AMB); g.fillRect(px - 2, py - 2, 4, 4); }
+        if (a > 3.9) continue;
+        const fade = cl((3.9 - a) / 0.4), b = 7 + (1 - lock) * 24;
+        holoS(g, 0.95 * fade, 1.3);
+        for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(x + sx * b, y + sy * (b - 5)); g.lineTo(x + sx * b, y + sy * b); g.lineTo(x + sx * (b - 5), y + sy * b); g.stroke(); }
+        if (lock > 0.98 && a < 1.1) { holoS(g, 0.6, 0.8, HOLO_HI); g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x + 4, y); g.moveTo(x, y - 4); g.lineTo(x, y + 4); g.stroke(); }
+        if (a > 1) { const q = sm((a - 1) / 0.5);
+          holoS(g, 0.6 * fade, 1); g.setLineDash([3, 3]); g.beginPath(); g.ellipse(x, y, r0, r0 * 0.72, 0, 0, TAU); g.stroke(); g.setLineDash([]);
+          holoFi(g, 0.08 * fade, HOLO_HI); g.beginPath(); g.ellipse(x, y, r1 * q, r1 * 0.72 * q, 0, 0, TAU); g.fill();
+          holoS(g, fade, 1.6, HOLO_HI); g.stroke();
+          if (a < 1.5) holoDot(g, x, y, r1 * 1.2, 0.55 * (1 - (a - 1) / 0.5)); }
+      }
+    },
+    hangar(g, W, H, T, P, tier) { // Falcons roll out of the bay and climb away; the next one waits inside; one pip per use
+      const deck = H - 12, n = tier === 3 ? 3 : 2, dur = 3.6;
+      holoS(g, 0.8, 1.3); g.beginPath(); g.moveTo(0, deck); g.lineTo(W, deck); g.stroke();
+      holoS(g, 0.35, 0.9); for (let x = 54; x < W; x += 14) { g.beginPath(); g.moveTo(x, deck + 4); g.lineTo(x + 7, deck + 4); g.stroke(); }
+      holoFi(g, 0.1); holoS(g, 0.85, 1.2); holoPath(g, [0, deck, 0, deck - 46, 40, deck - 46, 48, deck - 38, 48, deck]); g.fill(); g.stroke();
+      const open = (() => { let o = 0; for (let i = 0; i < n; i++) { const a = holoAge(T, 0.3 + i * P / n, P); if (a < 1.6) o = Math.max(o, sm(a / 0.4) * sm((1.6 - a) / 0.4)); } return o; })();
+      holoS(g, 0.4, 0.8); for (let i = 1; i < 6; i++) { const y = deck - 46 + i * 7 * (1 - open * 0.75); if (y > deck - 1) break; g.beginPath(); g.moveTo(3, y); g.lineTo(45, y); g.stroke(); }
+      let launching = false;
+      for (let i = 0; i < n; i++) {
+        const a = holoAge(T, 0.3 + i * P / n, P); if (a > dur) continue; launching = true;
+        let x, y, ang = 0; if (a < 1.3) { x = 22 + 42 * sm(a / 1.3); y = deck - 7; } else { const q = a - 1.3; x = 64 + q * 52 + q * q * 34; y = deck - 7 - Math.max(0, q - 0.25) ** 1.5 * 30; ang = -Math.min(0.4, Math.max(0, q - 0.25) * 0.5); }
+        g.save(); g.translate(x, y); g.rotate(ang);
+        if (a > 1.1) { const f = cl((a - 1.1) / 0.3); holoDot(g, -24, 0, 12 * f, .95); holoS(g, 0.55 * f, 2, HOLO_HI); g.beginPath(); g.moveTo(-23, 0); g.lineTo(-23 - 26 * f, 0); g.stroke(); }
+        holoJet(g, 0, 0, 1.9, 1); g.restore();
+      }
+      if (!launching || open < 0.2) { g.save(); g.beginPath(); g.rect(1, deck - 45, 46, 45); g.clip(); holoJet(g, 26, deck - 7, 1.9, 0.45); g.restore(); }
+      const uses = 1 + Math.min(2, tier);
+      for (let i = 0; i < 3; i++) { const x = W - 8 - (2 - i) * 14, on = i < uses, bonus = i >= 1 && on; g.save(); g.translate(x, 9); g.rotate(-Math.PI / 2); holoFi(g, on ? (bonus ? 0.95 : 0.6) : 0.12, bonus ? HOLO_HI : HOLO_C); holoPath(g, [6, 0, -4.5, -4.5, -3, 0, -4.5, 4.5], true); g.fill(); g.restore(); }
+    },
+    armory(g, W, H, T, P, tier) { // the belt rack fills: grenades and stims, the extra slots lit; at tier 3 a grenade shows its wider blast
+      const extra = tier === 1 ? 1 : 2, ng = 2 + extra, ns = 2 + extra, gap = 17, sx = 12, y = H - 12;
+      holoS(g, 0.6, 1.2); g.beginPath(); g.moveTo(2, y + 2); g.lineTo(W - 2, y + 2); g.stroke();
+      const fill = (T / (P * 0.8)) * (ng + ns + 1) - 0.3, out = cl((P - T) / (P * 0.1)); // racks up, then clears before the loop starts again
+      for (let i = 0; i < ng + ns; i++) {
+        const st = i >= ng, x = sx + (i + (st ? 0.8 : 0)) * gap, bonus = st ? i - ng >= ns - extra : i >= ng - extra;
+        const q = cl(fill - i), drop = (1 - sm(q)) * 22, rgb = bonus ? HOLO_HI : HOLO_C;
+        holoS(g, bonus ? 0.7 : 0.35, 1, rgb); g.strokeRect(x - 7, y - 36, 14, 36);
+        if (bonus) { holoFi(g, 0.35 + 0.3 * Math.sin(TAU * T / P * 4 + i), HOLO_HI); g.fillRect(x - 7, y + 5, 14, 2.5); }
+        if (q <= 0) continue;
+        g.save(); g.globalAlpha *= cl(q * 3) * out; g.translate(x, y - 16 - drop);
+        holoFi(g, 0.25, rgb); holoS(g, 1, 1.2, rgb);
+        if (!st) { g.beginPath(); g.arc(0, 3, 6.2, 0, TAU); g.fill(); g.stroke(); g.strokeRect(-2.5, -6.5, 5, 3.5); g.beginPath(); g.moveTo(2.5, -5.5); g.lineTo(6, -0.5); g.stroke(); g.beginPath(); g.moveTo(-6, 3); g.lineTo(6, 3); g.stroke(); }
+        else { g.fillRect(-3, -9, 6, 17); g.strokeRect(-3, -9, 6, 17); g.beginPath(); g.moveTo(0, 8); g.lineTo(0, 13); g.moveTo(-4.5, -11); g.lineTo(4.5, -11); g.moveTo(-3, -3); g.lineTo(3, -3); g.stroke(); }
+        g.restore();
+      }
+      if (tier === 3) { const a = holoAge(T, P * 0.3, P / 2), x = W - 22, yy = 22; if (a < 2) { const q = a / 2;
+        holoS(g, 0.5, 1); g.setLineDash([2, 2.5]); g.beginPath(); g.arc(x, yy, 13, 0, TAU); g.stroke(); g.setLineDash([]);
+        holoS(g, 1 - q, 1.6, HOLO_HI); g.beginPath(); g.arc(x, yy, 3 + 14 * sm(q / 0.5), 0, TAU); g.stroke();
+        if (a < 0.15) holoDot(g, x, yy, 12, 1); } }
+    },
+    engineering(g, W, H, T, P, tier) { // a support weapon on the bench: a mag rises into it, the reload bar runs, a gear turns
+      const y = 30, x0 = 10, x1 = 142, rl = tier === 3 ? 0.75 : 1, per = P / 2;
+      holoFi(g, 0.13); holoS(g, 0.95, 1.2);
+      holoPath(g, [x0, y - 6, x1 - 34, y - 6, x1 - 34, y - 9, x1, y - 9, x1, y + 2, x1 - 34, y + 2, x1 - 40, y + 8, x0 + 40, y + 8, x0 + 30, y + 19, x0 + 16, y + 19, x0 + 20, y + 8, x0, y + 8], true); g.fill(); g.stroke();
+      holoS(g, 0.5, 0.9); g.strokeRect(x0 + 50, y - 14, 28, 8); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(x1 - 31 + i * 8, y - 9); g.lineTo(x1 - 31 + i * 8, y + 2); g.stroke(); }
+      const a = T % per, dur = 1.7 * rl, q = cl(a / dur), mx = x0 + 60, my = y + 8 + (1 - sm(q)) * 26;
+      g.save(); g.beginPath(); g.rect(mx - 10, y + 8, 22, 40); g.clip(); holoFi(g, 0.3, HOLO_HI); holoS(g, 1, 1.1, HOLO_HI); g.fillRect(mx - 6, my, 12, 17); g.strokeRect(mx - 6, my, 12, 17); g.restore();
+      const mags = tier >= 1 ? 3 : 2;
+      for (let i = 0; i < mags; i++) { const bx = 8 + i * 15, by = H - 22, b = i === mags - 1; holoFi(g, b ? 0.35 : 0.14, b ? HOLO_HI : HOLO_C); holoS(g, b ? 1 : 0.55, 1, b ? HOLO_HI : HOLO_C); g.fillRect(bx, by, 11, 17); g.strokeRect(bx, by, 11, 17); }
+      const bx = 70, by = H - 10, bw = 96; holoS(g, 0.45, 0.9); g.strokeRect(bx, by, bw, 5); holoFi(g, q >= 1 ? 1 : 0.65, q >= 1 ? HOLO_HI : HOLO_C); g.fillRect(bx + 1.2, by + 1.2, (bw - 2.4) * q, 2.6);
+      if (tier === 3) { holoS(g, 0.8, 1, HOLO_HI); g.beginPath(); g.moveTo(bx + bw * 0.75, by - 3); g.lineTo(bx + bw * 0.75, by + 8); g.stroke(); }
+      const gx = W - 14, gy = 14, ga = T / P * TAU * (tier === 3 ? 3 : 2);
+      holoFi(g, 0.12); holoS(g, 0.9, 1.2); g.beginPath(); for (let i = 0; i < 20; i++) { const a2 = ga + i / 20 * TAU, r = i % 2 ? 8.5 : 11.5; i ? g.lineTo(gx + Math.cos(a2) * r, gy + Math.sin(a2) * r) : g.moveTo(gx + Math.cos(a2) * r, gy + Math.sin(a2) * r); } g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.arc(gx, gy, 3.5, 0, TAU); g.stroke();
+    },
+    robotics(g, W, H, T, P, tier) { // a sentry tracks bugs and fires bursts; the ammo bar drains slower and the rate climbs with the tier
+      const gx = 34, gy = H - 34, bugs = [[0.6, 0.3], [0.86, 0.56], [0.7, 0.8], [0.93, 0.2]], per = P / bugs.length;
+      holoS(g, 0.7, 1.2); g.beginPath(); g.moveTo(0, H - 6); g.lineTo(W, H - 6); g.stroke();
+      holoS(g, 0.9, 1.2); g.beginPath(); g.moveTo(gx, gy + 7); g.lineTo(gx - 16, H - 6); g.moveTo(gx, gy + 7); g.lineTo(gx + 16, H - 6); g.moveTo(gx, gy + 7); g.lineTo(gx + 2, H - 6); g.stroke();
+      const idx = Math.floor(T / per) % bugs.length, a = T % per, cur = bugs[idx], prv = bugs[(idx + bugs.length - 1) % bugs.length];
+      const ang0 = Math.atan2(prv[1] * H - gy, prv[0] * W - gx), ang1 = Math.atan2(cur[1] * H - gy, cur[0] * W - gx), ang = ang0 + (ang1 - ang0) * sm(a / 0.45);
+      const shots = tier === 3 ? 5 : 4, gap = tier === 3 ? 0.1 : 0.14; let fl = 0;
+      const mx = gx + Math.cos(ang) * 28, my = gy + Math.sin(ang) * 28, tx = cur[0] * W, ty = cur[1] * H;
+      for (let s = 0; s < shots; s++) { const sa = a - 0.55 - s * gap; if (sa < 0 || sa > 0.16) continue; const q = sa / 0.16; if (sa < 0.05) fl = 1;
+        holoS(g, 0.95, 1.5, HOLO_HI); g.beginPath(); g.moveTo(mx + (tx - mx) * Math.max(0, q - 0.3), my + (ty - my) * Math.max(0, q - 0.3)); g.lineTo(mx + (tx - mx) * q, my + (ty - my) * q); g.stroke(); }
+      const die = 0.55 + shots * gap;
+      bugs.forEach((b, i) => { const ai = holoAge(T, i * per, P), dead = ai >= die && ai < die + 0.7, gone = ai >= die + 0.7 && ai < P - 2.2 * per;
+        if (gone) return; const walk = ai >= die ? 0 : ai < die ? (ai > P / 2 ? ai - P : ai) - die : 0, x = b[0] * W - walk * 4, y = b[1] * H, al = dead ? 0.35 * (1 - (ai - die) / 0.7) : cl((ai > P / 2 ? ai - (P - 2.2 * per) : 1) / 0.4);
+        holoFi(g, 0.9 * al, HOLO_AMB); g.beginPath(); g.ellipse(x, y, 6, 3.6, 0, 0, TAU); g.fill();
+        holoS(g, 0.7 * al, 0.8, HOLO_AMB); g.beginPath(); for (const sd of [-1, 1]) for (let l = -1; l <= 1; l++) { g.moveTo(x + l * 3, y + sd * 3); g.lineTo(x + l * 3 - 2, y + sd * 6.5); } g.stroke();
+        if (i === idx && !dead) { holoS(g, 0.85, 1, HOLO_AMB); g.strokeRect(x - 9, y - 7, 18, 14); }
+        if (dead && ai < die + 0.2) holoDot(g, x, y, 10, .9); });
+      g.save(); g.translate(gx, gy); g.rotate(ang); holoFi(g, 0.28); holoS(g, 1, 1.2); g.fillRect(-10, -7, 20, 14); g.strokeRect(-10, -7, 20, 14);
+      g.beginPath(); g.moveTo(10, -3); g.lineTo(27, -3); g.moveTo(10, 3); g.lineTo(27, 3); g.stroke(); holoS(g, 0.5, 0.8); g.strokeRect(-6, -4, 7, 8);
+      if (fl) holoDot(g, 29, 0, 10, 1); g.restore();
+      const dr = tier >= 2 ? 0.5 : 0.8, rl = P - 0.6, ammo = T < rl ? 1 - (T / rl) * dr : 1 - dr + dr * sm((T - rl) / 0.6), bx = 76, by = 3, bw = 100; holoS(g, 0.45, 0.9); g.strokeRect(bx, by, bw, 5); holoFi(g, 0.8); g.fillRect(bx + 1.2, by + 1.2, (bw - 2.4) * ammo, 2.6);
+    },
+    hellpod(g, W, H, T, P, tier) { // a pod streaks in on its beacon and lands sooner; from tier 2 its crush ring is wider
+      const per = P / 2, ground = H - 9, eta = 1.15, ridge = [0, ground, 30, ground - 3, 52, ground, 120, ground, 140, ground - 4, 160, ground - 1, W, ground];
+      holoS(g, 0.75, 1.2); holoPath(g, ridge); g.stroke();
+      const pod = () => { holoFi(g, 0.3); holoS(g, 1, 1.2); holoPath(g, [-6, -12, 6, -12, 8, 8, 0, 15, -8, 8], true); g.fill(); g.stroke(); holoS(g, 0.6, 0.9); g.beginPath(); g.moveTo(-7, -2); g.lineTo(7, -2); g.stroke(); holoPath(g, [-6, -12, -11, -17, -9, -6]); g.stroke(); holoPath(g, [6, -12, 11, -17, 9, -6]); g.stroke(); };
+      for (let i = 0; i < 2; i++) {
+        const a = holoAge(T, 2.2 + i * per, P), x1 = i ? W * 0.68 : W * 0.38, x0 = x1 - 70, y0 = -30; if (a > per) continue;
+        const bl = 0.5 + 0.5 * Math.sin(TAU * a * 3); holoDot(g, x1, ground - 1, 7, 0.9 * bl, HOLO_AMB);
+        if (a < eta + 0.1) { holoS(g, 0.5, 0.9, HOLO_AMB); g.setLineDash([3, 3]); g.lineDashOffset = -a * 30; g.beginPath(); g.moveTo(x1, ground); g.lineTo(x1, 2); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; }
+        const ang = Math.atan2(ground - 15 - y0, x1 - x0) - Math.PI / 2;
+        if (a < eta) { const q = a / eta, f = q * q, px = x0 + (x1 - x0) * f, py = y0 + (ground - 15 - y0) * f;
+          const gr = g.createLinearGradient(px - (x1 - x0) * 0.35 * q, py - (ground - y0) * 0.35 * q, px, py); gr.addColorStop(0, `rgba(${HOLO_HI},0)`); gr.addColorStop(1, `rgba(${HOLO_HI},.85)`);
+          g.strokeStyle = gr; g.lineWidth = 3; g.beginPath(); g.moveTo(px - (x1 - x0) * 0.35 * q, py - (ground - y0) * 0.35 * q); g.lineTo(px, py); g.stroke();
+          g.save(); g.translate(px, py); g.rotate(ang); pod(); g.restore(); }
+        else { const b = a - eta, fade = cl((per - a) / 0.5);
+          g.save(); g.globalAlpha *= fade; g.translate(x1, ground - 15); pod(); g.restore();
+          if (b < 1.3) { const q = b / 1.3, R = (tier >= 2 ? 34 : 22) * sm(q / 0.7);
+            holoS(g, (1 - q), 1.6, HOLO_HI); g.beginPath(); g.ellipse(x1, ground, R, R * 0.28, 0, 0, TAU); g.stroke();
+            if (tier >= 2) { holoS(g, 0.4 * (1 - q), 1); g.setLineDash([2, 2.5]); g.beginPath(); g.ellipse(x1, ground, 22, 6, 0, 0, TAU); g.stroke(); g.setLineDash([]); }
+            if (b < 0.18) holoDot(g, x1, ground - 6, 22, 1); } }
+      }
+      const a = holoAge(T, 2.2, per), bx = 4, by = 4, bw = 58, old = bw, nw = bw * 0.6;
+      holoS(g, 0.3, 0.8); g.setLineDash([2, 2]); g.strokeRect(bx, by, old, 5); g.setLineDash([]);
+      holoS(g, 0.6, 0.9); g.strokeRect(bx, by, nw, 5); holoFi(g, a < eta ? 0.7 : 1, a < eta ? HOLO_C : HOLO_HI); g.fillRect(bx + 1.2, by + 1.2, (nw - 2.4) * cl(a / eta), 2.6);
+    },
+    medical(g, W, H, T, P, tier) { // a heart monitor sweeps, the cross pulses on each beat; from tier 2 the HP bar climbs back to half
+      const span = 2, sweep = (T % span) / span, base = H * 0.5, amp = H * 0.34, x0 = 4, ww = W - 48;
+      const ecg = t => { const f = ((t / 0.8 % 1) + 1) % 1; return f < 0.08 ? Math.sin(f / 0.08 * Math.PI) * 0.12 : f < 0.14 ? 0 : f < 0.17 ? -(f - 0.14) / 0.03 * 0.25 : f < 0.2 ? -0.25 + (f - 0.17) / 0.03 * 1.25 : f < 0.24 ? 1 - (f - 0.2) / 0.04 * 1.35 : f < 0.27 ? -0.35 + (f - 0.24) / 0.03 * 0.35 : f < 0.42 ? 0 : f < 0.54 ? Math.sin((f - 0.42) / 0.12 * Math.PI) * 0.22 : 0; };
+      const t0 = Math.floor(T / span) * span;
+      holoS(g, 0.12, 0.8); for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(x0, H * i / 4); g.lineTo(x0 + ww, H * i / 4); g.stroke(); }
+      for (let pass = 0; pass < 2; pass++) { // what was written this sweep, then the rest of the last one, dimmer
+        g.beginPath(); let first = true; const xa = pass ? sweep + 0.07 : 0, xb = pass ? 1 : sweep;
+        for (let s = xa; s <= xb; s += 0.006) { const tt = (pass ? t0 - span : t0) + s * span, x = x0 + s * ww, y = base - ecg(tt) * amp; first ? g.moveTo(x, y) : g.lineTo(x, y); first = false; }
+        holoS(g, pass ? 0.3 : 1, pass ? 1.1 : 1.6, pass ? HOLO_C : HOLO_HI); g.stroke();
+      }
+      const hx = x0 + sweep * ww, hy = base - ecg(t0 + sweep * span) * amp; holoDot(g, hx, hy, 7, 1);
+      const beat = (T / 0.8) % 1, pk = beat > 0.17 && beat < 0.5 ? 1 - (beat - 0.17) / 0.33 : 0, cx = W - 21, cy = 22, s = 11 + pk * 2;
+      if (pk > 0) holoDot(g, cx, cy, 20, 0.4 * pk);
+      holoFi(g, 0.2 + 0.45 * pk, HOLO_HI); holoS(g, 1, 1.3, HOLO_HI); holoPath(g, [cx - s / 3, cy - s, cx + s / 3, cy - s, cx + s / 3, cy - s / 3, cx + s, cy - s / 3, cx + s, cy + s / 3, cx + s / 3, cy + s / 3, cx + s / 3, cy + s, cx - s / 3, cy + s, cx - s / 3, cy + s / 3, cx - s, cy + s / 3, cx - s, cy - s / 3, cx - s / 3, cy - s / 3], true); g.fill(); g.stroke();
+      const hp = tier === 2 ? (T < 0.4 ? 0.5 - 0.28 * sm(T / 0.4) : 0.22 + 0.28 * sm((T - 3.2) / (P - 3.6))) : tier === 3 ? 0.5 : 0.22, bx = W - 40, by = H - 9, bw = 36;
+      holoS(g, 0.45, 0.9); g.strokeRect(bx, by, bw, 5); holoFi(g, 0.9, hp >= 0.5 ? HOLO_HI : HOLO_C); g.fillRect(bx + 1.2, by + 1.2, (bw - 2.4) * hp, 2.6); holoFi(g, 0.9, HOLO_HI); g.fillRect(bx + bw / 2, by - 2, 0.9, 9);
+      const stims = tier === 3 ? 4 : 3; for (let i = 0; i < stims; i++) { const x = bx + i * 9.5, on = i === 3; holoFi(g, on ? 1 : 0.55, on ? HOLO_HI : HOLO_C); g.fillRect(x, by - 18, 4, 10); g.fillRect(x + 1.5, by - 8, 1, 3); }
+      if (tier === 1) { const c4 = T % 4, st = c4 < 3.6 ? 1 - 0.7 * c4 / 3.6 : 0.3 + 0.7 * sm((c4 - 3.6) / 0.4); holoS(g, 0.5, 0.8); g.strokeRect(bx, by - 26, bw, 4); holoFi(g, 0.9, HOLO_HI); g.fillRect(bx + 1, by - 25, (bw - 2) * st, 2); }
+    },
+    logistics(g, W, H, T, P, tier) { // crates ride the conveyor into a resupply pod; at tier 3 each crate comes doubled
+      const y = H - 16, sp = 34, L = 132, v = (L + sp) / P * 2;
+      holoS(g, 0.8, 1.2); g.beginPath(); g.moveTo(0, y); g.lineTo(L, y); g.moveTo(0, y + 8); g.lineTo(L, y + 8); g.stroke();
+      for (let x = 6; x < L; x += 13) { const a = TAU * (T / P) * 6; holoS(g, 0.45, 0.9); g.beginPath(); g.arc(x, y + 4, 3.2, a, a + 4.2); g.stroke(); }
+      g.save(); g.beginPath(); g.rect(0, 0, L, H); g.clip();
+      for (let i = -1; i < L / sp + 1; i++) { const x = ((i * sp + T * v) % (L + sp) + L + sp) % (L + sp) - sp;
+        for (let j = 0; j < (tier === 3 ? 2 : 1); j++) { const bx = x + j * 3, by = y - 16 - j * 15, c = j ? HOLO_HI : HOLO_C; holoFi(g, 0.22, c); holoS(g, 1, 1.1, c); g.fillRect(bx, by, 16, 15); g.strokeRect(bx, by, 16, 15); holoS(g, 0.55, 0.8, c); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + 16, by + 15); g.moveTo(bx + 16, by); g.lineTo(bx, by + 15); g.stroke(); } }
+      g.restore();
+      const px = W - 24, py = y - 4, pulse = 0.5 + 0.5 * Math.sin(T / P * TAU * 8);
+      holoDot(g, px, py, 20, 0.15 + 0.15 * pulse, HOLO_C, true);
+      holoFi(g, 0.2); holoS(g, 1, 1.2); holoPath(g, [px - 11, py + 16, px - 10, py - 14, px, py - 26, px + 10, py - 14, px + 11, py + 16], true); g.fill(); g.stroke();
+      holoS(g, 0.55, 0.9); g.beginPath(); g.moveTo(px - 10, py - 4); g.lineTo(px + 10, py - 4); g.moveTo(px - 10, py + 6); g.lineTo(px + 10, py + 6); g.stroke();
+      if (tier !== 3) { const q = (T / P * 2) % 1, R = 10, rx = 16, ry = 15; holoS(g, 0.3, 2.4); g.beginPath(); g.arc(rx, ry, R, 0, TAU); g.stroke();
+        holoS(g, 1, 2.4, HOLO_HI); g.beginPath(); g.arc(rx, ry, R, -Math.PI / 2, -Math.PI / 2 + TAU * q); g.stroke();
+        holoS(g, 0.4, 1); g.setLineDash([1.5, 2]); g.beginPath(); g.arc(rx, ry, R + 5, -Math.PI / 2, -Math.PI / 2 + TAU * 0.75); g.stroke(); g.setLineDash([]);
+        if (tier === 2) { holoFi(g, 1, HOLO_HI); g.fillRect(rx + 18, ry - 5, 4, 10); g.fillRect(rx + 15, ry - 2, 10, 4); } }
+      else { g.font = holoF(700, 13); holoFi(g, 1, HOLO_HI); g.fillText('×2', 6, 18); }
+    },
+    scramblers(g, W, H, T, P, tier) { // the bugs' sight ring round the trooper shrinks with the tier; the radar sweep only half finds them
+      const cx = 48, cy = H * 0.5, R = 41, sw = T / P * TAU * 2;
+      holoS(g, 0.28, 0.9); for (let i = 1; i <= 3; i++) { g.beginPath(); g.arc(cx, cy, R * i / 3, 0, TAU); g.stroke(); }
+      g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();
+      for (let i = 0; i < 12; i++) { const a = sw - i * 0.055; holoS(g, 0.6 * (1 - i / 12), 1.4); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.stroke(); }
+      const blips = [[0.7, 0.8], [2.1, 0.75], [3.4, 0.9], [4.6, 0.85], [5.5, 0.72]];
+      for (const [ba, br] of blips) { const d = ((sw - ba) % TAU + TAU) % TAU, f = Math.max(0, 1 - d / 2.4), j = Math.sin(TAU * T / P * 52 + ba * 9) * 2;
+        holoFi(g, 0.12 + 0.6 * f, HOLO_AMB); g.fillRect(cx + Math.cos(ba) * br * R - 2 + j, cy + Math.sin(ba) * br * R - 2, 4, 4); }
+      const rr = R * 0.6 * (1 - 0.1 * tier); g.beginPath();
+      for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, n = 1 + 0.07 * Math.sin(a * 7 + T / P * TAU * 4) + 0.05 * Math.sin(a * 13 - T / P * TAU * 6); const x = cx + Math.cos(a) * rr * n, y = cy + Math.sin(a) * rr * n; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      holoS(g, 1, 1.4, HOLO_HI); g.setLineDash([3, 2]); g.stroke(); g.setLineDash([]);
+      holoS(g, 0.35, 0.9); g.beginPath(); g.arc(cx, cy, R * 0.6, 0, TAU); g.stroke();
+      holoFi(g, 1, HOLO_HI); g.beginPath(); g.arc(cx, cy, 2.6, 0, TAU); g.fill();
+      const wx = 104, ww = 72; g.beginPath(); // the jamming: a carrier buried in noise, and the level meters
+      for (let i = 0; i <= 48; i++) { const x = wx + i / 48 * ww, nz = Math.sin(i * 12.9898 + Math.floor(T * 12) * 78.233) * 43758.5453, y = 26 + Math.sin(i / 48 * TAU * 2 + T / P * TAU * 8) * 8 + ((nz - Math.floor(nz)) - 0.5) * 9; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      holoS(g, 0.9, 1.2); g.stroke();
+      for (let i = 0; i < 6; i++) { const lv = (0.3 + 0.7 * Math.abs(Math.sin(TAU * T / P * (3 + i) + i * 1.7))) * (1 - 0.18 * tier); holoFi(g, 0.65); g.fillRect(wx + i * 12, H - 5 - lv * 34, 9, lv * 34); }
+    },
+    bridge(g, W, H, T, P, tier) { // the reinforcement clock: a dial runs down from 120/90/60 s and a fresh trooper pip lights
+      const secs = [120, 90, 60][tier - 1], cx = 40, cy = H * 0.5, R = 34, q = (T / P) % 1, left = Math.ceil(secs * (1 - q) - 0.001);
+      holoS(g, 0.22, 4); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
+      holoS(g, 1, 4, HOLO_HI); g.beginPath(); g.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - q)); g.stroke();
+      holoS(g, 0.55, 1); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.beginPath(); g.moveTo(cx + Math.cos(a) * (R - 8), cy + Math.sin(a) * (R - 8)); g.lineTo(cx + Math.cos(a) * (R - 4), cy + Math.sin(a) * (R - 4)); g.stroke(); }
+      g.font = holoF(700, 20); g.textAlign = 'center'; g.textBaseline = 'middle'; holoFi(g, 1, HOLO_HI); g.fillText(String(left), cx, cy - 2); g.font = holoF(600, 9); holoFi(g, 0.75); g.fillText('SEC', cx, cy + 13); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      const n = 5, fresh = q > 0.9 || q < 0.05, px = 94, gap = 19, fk = q < 0.05 ? 1 - q / 0.05 : 1;
+      for (let i = 0; i < n; i++) { const x = px + i * gap, y = cy + 2, on = i < n - 1 || fresh, nw = i === n - 1 && fresh, al = on ? (nw ? 0.12 + 0.88 * fk : 0.6) : 0.12, c = nw ? HOLO_HI : HOLO_C;
+        g.save(); g.translate(x, y); holoFi(g, 0.3 * al + (nw ? 0.3 : 0), c); holoS(g, Math.max(0.3, al), 1.1, c);
+        g.beginPath(); g.arc(0, -13, 4.5, 0, TAU); g.fill(); g.stroke(); holoPath(g, [-7, -6.5, 7, -6.5, 5.5, 9, 2, 9, 2, 14, -2, 14, -2, 9, -5.5, 9], true); g.fill(); g.stroke(); g.restore(); }
+      if (q > 0.9) holoDot(g, px + (n - 1) * gap, cy - 2, 22 * (1 - (q - 0.9) / 0.1) + 4, .9);
+      holoS(g, 0.4, 0.9); g.beginPath(); g.moveTo(px - 10, cy + 22); g.lineTo(W - 4, cy + 22); g.stroke();
+    },
+  };
+  /* the module icon as a hologram: recoloured to the projector's cyan (its light and dark kept), a soft halo, interlaced scan lines.
+     The clean recolour (I.sil) feeds the scan band. Baked once per id, size and density */
+  function holoIcon(h, S) {
+    const id = h.spec.id, k = h.k, key = id + '|' + S + '|' + k; if (h.holoI && h.holoI.key === key) return h.holoI;
+    if (h.holoSvgId !== id) { h.holoSvg = getModuleIcon(id, { size: 384 }); h.holoSvgId = id; }
+    const img = artImage('hm:' + id, h.holoSvg, null); if (!img) return null;
+    const pad = Math.round(S * 0.2), N = Math.ceil((S + pad * 2) * k), o = pad * k, s = S * k;
+    const a = off(N, N), ag = a.getContext('2d'), e = off(N, N), eg = e.getContext('2d');
+    ag.drawImage(img, o, o, s, s);
+    let ok = false;
+    try { // the icon's dark ink lines become bright edges, its light fills a thin translucent glass; the edges alone make the back layers
+      const im = ag.getImageData(0, 0, N, N), d = im.data, ed = eg.createImageData(N, N), q = ed.data;
+      for (let i = 0; i < d.length; i += 4) { const A = d[i + 3]; if (!A) continue;
+        const L = (d[i] * 0.3 + d[i + 1] * 0.55 + d[i + 2] * 0.15) / 255, E = L < 0.12 ? 1 : L > 0.4 ? 0 : (0.4 - L) / 0.28, m = Math.min(1, E * 0.8 + L * 0.35);
+        d[i] = 70 + 160 * m; d[i + 1] = 196 + 54 * m; d[i + 2] = 255; d[i + 3] = A * Math.min(1, 0.3 + 0.32 * L + 0.75 * E);
+        q[i] = d[i]; q[i + 1] = d[i + 1]; q[i + 2] = 255; q[i + 3] = A * E; }
+      ag.putImageData(im, 0, 0); eg.putImageData(ed, 0, 0); ok = true;
+    } catch (err) { ok = false; }
+    if (!ok) { ag.globalCompositeOperation = 'color'; ag.fillStyle = 'rgb(80,205,255)'; ag.fillRect(0, 0, N, N); ag.globalCompositeOperation = 'destination-in'; ag.drawImage(img, o, o, s, s); eg.globalAlpha = 0.5; eg.drawImage(a, 0, 0); }
+    const c = off(N, N), cg = c.getContext('2d');
+    cg.shadowColor = 'rgba(60,180,255,.9)'; cg.shadowBlur = 10 * k; cg.drawImage(a, 0, 0); cg.shadowBlur = 0; cg.shadowColor = 'rgba(0,0,0,0)'; // baked once, never per frame
+    cg.globalCompositeOperation = 'lighter'; cg.globalAlpha = 0.35; cg.drawImage(e, 0, 0); cg.globalAlpha = 1;
+    cg.globalCompositeOperation = 'destination-out'; cg.fillStyle = 'rgba(0,0,0,.45)';
+    const st = Math.max(2, Math.round(2.4 * k)), lw = Math.max(1, Math.round(0.9 * k)); for (let y = 0; y < N; y += st) cg.fillRect(0, y, N, lw);
+    return (h.holoI = { key, c, sil: a, edge: e, N, pad, S, D: N / k });
+  }
+  /* the floor projector under the hologram: a ringed emitter lens in perspective (baked), its light pool and beam drawn live */
+  function holoEmitter(h) { // the floor projector: its light pool on the floor and the ringed lens body, baked
+    return holoBake(h, 'emit', 'e', 320, 70, g => {
+      const cx = 160, cy = 34;
+      g.save(); g.translate(cx, cy); g.scale(1, 0.22); radial(g, 0, 0, 150, [[0, 'rgba(80,200,255,.32)'], [0.4, 'rgba(60,170,240,.1)'], [1, 'rgba(60,170,240,0)']]); g.restore();
+      g.save(); g.translate(cx, cy + 6); g.scale(1, 0.2); radial(g, 0, 0, 66, [[0, 'rgba(0,0,0,.6)'], [1, 'rgba(0,0,0,0)']]); g.restore();
+      const body = g.createLinearGradient(0, cy - 6, 0, cy + 12); body.addColorStop(0, '#22303c'); body.addColorStop(0.5, '#0d151d'); body.addColorStop(1, '#05080b');
+      g.fillStyle = body; g.beginPath(); g.ellipse(cx, cy + 4, 50, 10, 0, 0, Math.PI); g.lineTo(cx - 50, cy - 1); g.ellipse(cx, cy - 1, 50, 10, 0, Math.PI, 0, true); g.closePath(); g.fill();
+      const top = g.createLinearGradient(0, cy - 11, 0, cy + 9); top.addColorStop(0, '#2c3b48'); top.addColorStop(1, '#101a23'); g.fillStyle = top; g.beginPath(); g.ellipse(cx, cy - 1, 50, 10, 0, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(160,210,240,.35)'; g.lineWidth = 0.8; g.beginPath(); g.ellipse(cx, cy - 1, 50, 10, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+      for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, c2 = Math.cos(a), s2 = Math.sin(a); g.fillStyle = i % 6 ? 'rgba(0,0,0,.45)' : 'rgba(255,190,90,.7)'; g.fillRect(cx + c2 * 44 - 0.8, cy - 1 + s2 * 8.6 - 0.5, 1.6, 1); }
+      g.fillStyle = '#060b10'; g.beginPath(); g.ellipse(cx, cy - 1, 32, 6.4, 0, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(110,220,255,.55)'; g.lineWidth = 0.9; g.beginPath(); g.ellipse(cx, cy - 1, 32, 6.4, 0, 0, TAU); g.stroke();
+      g.save(); g.translate(cx, cy - 1); g.scale(1, 0.2); radial(g, 0, 0, 26, [[0, 'rgba(225,250,255,.95)'], [0.35, 'rgba(110,220,255,.7)'], [1, 'rgba(60,170,255,0)']]); g.restore();
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(cx - 50, cy + 4, 0.7, 10); g.fillRect(cx + 49.3, cy + 4, 0.7, 10);
+    });
+  }
+  /* the projector's light and the fixed wireframe, baked (painted 'lighter', laid on 'lighter'): the beam with its rays, the ring at the
+     hologram's foot, the tilted orbit, the equator and the tick crown. Box: x from cx - 170, y from top */
+  function holoFrame(h, S, cy, ey, top) {
+    return holoBake(h, 'frame', 'f' + S + '|' + cy, 340, ey + 4 - top, g => {
+      g.translate(170, -top); const cx = 0, footY = cy + S * 0.5 + 4, ry = footY + 2;
+      const gr = g.createLinearGradient(0, ey, 0, cy - S * 0.55); gr.addColorStop(0, 'rgba(90,210,255,.3)'); gr.addColorStop(0.55, 'rgba(90,210,255,.07)'); gr.addColorStop(1, 'rgba(90,210,255,0)');
+      g.fillStyle = gr; holoPath(g, [cx - 28, ey - 1, cx + 28, ey - 1, cx + S * 0.62, cy - S * 0.55, cx - S * 0.62, cy - S * 0.55], true); g.fill();
+      for (let i = 0; i < 9; i++) { const f = (i + 0.5) / 9 - 0.5, al = 0.08 + 0.1 * (0.5 + 0.5 * Math.sin(i * 1.9)); g.strokeStyle = `rgba(150,230,255,${al})`; g.lineWidth = 0.7;
+        g.beginPath(); g.moveTo(cx + f * 52, ey - 1); g.lineTo(cx + f * S * 1.15, footY - 10); g.stroke(); }
+      holoS(g, 0.55, 1); g.beginPath(); g.ellipse(cx, ry, S * 0.56, 7, 0, 0, TAU); g.stroke();
+      holoS(g, 0.08, 2.4); g.beginPath(); g.ellipse(cx, ry, S * 0.66, 8.6, 0, 0, TAU); g.stroke();
+      const Ro = S * 0.74;
+      g.save(); g.translate(cx, cy + 4); g.rotate(-0.16);
+      holoS(g, 0.12, 1); g.beginPath(); g.ellipse(0, 0, Ro, Ro * 0.24, 0, Math.PI, TAU); g.stroke();
+      holoS(g, 0.32, 1); g.beginPath(); g.ellipse(0, 0, Ro, Ro * 0.24, 0, 0, Math.PI); g.stroke();
+      g.restore();
+      const Rm = S * 0.66;
+      holoS(g, 0.1, 0.8); g.beginPath(); g.ellipse(cx, cy, Rm, Rm * 0.18, 0, 0, TAU); g.stroke();
+      for (let i = 0; i < 48; i++) { const a = i / 48 * TAU, r0 = Rm + 3, r1 = r0 + (i % 12 ? 2.5 : 6); holoS(g, i % 12 ? 0.16 : 0.45, 0.8); g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke(); }
+    });
+  }
+  /* Ship module diagnostic: the module's icon as a turning, flickering hologram over a floor projector, gimbal rings round it,
+     a readout plate (ship, module, tier pips, status, what the tier does) and a schematic of what the module does */
   SC.holo = (g, h, t, u) => {
-    const w = h.w, cx = w * 0.5, cy = 100, art = holoArt(h);
+    const w = h.w, P = h.sc.P, T = u * P, cx = w * 0.5, cy = 94, sc = h.k / (h.dpr || 1), compact = sc < 0.8 || w < 470;
+    const I = holoInfo(h), S = compact ? 98 : 112;
+    const side = compact ? 18 : 22, pw = Math.min(compact ? 168 : 196, (w - S * 1.35) / 2 - side), py = compact ? 22 : 26;
+    // the projector: floor pool and emitter, then its beam and the fixed wireframe (baked), flickering a little
+    const ex = cx, ey = GY + 14, footY = cy + S * 0.5 + 4, ry = footY + 2, top = Math.floor(cy - S * 0.78);
+    holoBlit(g, h, holoEmitter(h), ex - 160, ey - 34);
+    const fl = 0.9 + 0.1 * Math.sin(TAU * u * 29) * Math.sin(TAU * u * 11);
     g.save(); g.globalCompositeOperation = 'lighter';
-    radial(g, cx, GY + 6, 120, [[0, 'rgba(60,180,255,.35)'], [1, 'rgba(60,180,255,0)']]);
-    g.strokeStyle = 'rgba(110,220,255,.55)'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(cx, GY + 4, 70, 12, 0, 0, TAU); g.stroke();
-    g.strokeStyle = 'rgba(110,220,255,.3)'; g.setLineDash([6, 5]); g.lineDashOffset = -t * 20; g.beginPath(); g.ellipse(cx, GY + 4, 90, 16, 0, 0, TAU); g.stroke(); g.setLineDash([]);
-    const gr = g.createLinearGradient(0, GY, 0, 20); gr.addColorStop(0, 'rgba(90,200,255,.22)'); gr.addColorStop(1, 'rgba(90,200,255,0)'); g.fillStyle = gr;
-    g.beginPath(); g.moveTo(cx - 60, GY + 4); g.lineTo(cx + 60, GY + 4); g.lineTo(cx + 100, 20); g.lineTo(cx - 100, 20); g.closePath(); g.fill();
-    g.restore();
-    if (art) {
-      const s = h.spec.kind === 'weapon' ? 0 : 1, aw = 132, flick = 0.82 + 0.18 * Math.sin(t * 37) * Math.sin(t * 11);
-      g.save(); g.globalAlpha = flick; g.drawImage(art, cx - aw / 2, cy - aw / 2 + Math.sin(t * 1.4) * 3, aw, aw);
-      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.35 * flick; g.drawImage(art, cx - aw / 2 + 1.5, cy - aw / 2 + Math.sin(t * 1.4) * 3, aw, aw); g.restore();
-      const sy = cy - aw / 2 + ((t * 45) % aw); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(140,230,255,.35)'; g.fillRect(cx - aw / 2 - 10, sy, aw + 20, 1.5); g.restore();
+    holoBlit(g, h, holoFrame(h, S, cy, ey, top), cx - 170, top, fl);
+    for (let i = 0; i < 14; i++) { const r = rng(i * 131 + 7), x0 = ex + (r() - 0.5) * 50, p = (u * (1 + (i % 2)) + r()) % 1, y = ey - p * (ey - (cy - S * 0.4)), spread = 1 + p * 1.2;
+      holoFi(g, 0.7 * Math.sin(p * Math.PI), HOLO_HI); g.fillRect(cx + (x0 - cx) * spread, y, 1.1, 1.1); }
+    // live wireframe: dashes running round the foot ring, three nodes on the orbit, a meridian ring that turns once per loop
+    holoS(g, 0.3, 2.4); g.beginPath();
+    for (let i = 0; i < 16; i++) { const a0 = i / 16 * TAU + u * TAU, a1 = a0 + TAU / 16 * 0.42; g.moveTo(cx + Math.cos(a0) * S * 0.66, ry + Math.sin(a0) * 8.6); g.ellipse(cx, ry, S * 0.66, 8.6, 0, a0, a1); }
+    g.stroke();
+    { const Ro = S * 0.74, c0 = Math.cos(-0.16), s0 = Math.sin(-0.16);
+      for (let i = 0; i < 3; i++) { const a = TAU * (u * 2 + i / 3), x = Math.cos(a) * Ro, y = Math.sin(a) * Ro * 0.24, fr = Math.sin(a) > 0 ? 1 : 0.35; holoDot(g, cx + x * c0 - y * s0, cy + 4 + x * s0 + y * c0, 4.5, 0.9 * fr); } }
+    { const Rm = S * 0.66, rx = Rm * Math.abs(Math.cos(TAU * u)); holoS(g, 0.13, 0.8); g.beginPath(); g.ellipse(cx, cy, Math.max(0.5, rx), Rm, 0, 0, TAU); g.stroke(); }
+    // the hologram: a depth stack that sways (parallax), flicker, rare glitch slices, a scan band twice a loop; all blits on whole pixels
+    const H = holoIcon(h, S);
+    if (H) {
+      const yaw = 0.38 * Math.sin(TAU * u), sn = Math.sin(yaw), bob = 2.4 * Math.sin(TAU * u * 2), D = H.D, hy = cy + bob;
+      const slot = Math.floor(T * 9), glitch = rng(hash('g' + slot + I.id))() < 0.07, gs = rng(slot * 7 + 3);
+      const flick = (0.86 + 0.14 * Math.sin(TAU * u * 41) * Math.sin(TAU * u * 17)) * (glitch ? 0.75 : 1);
+      for (let i = 3; i >= 1; i--) { const d = i * 3.6; holoBlit(g, h, H.edge, cx - sn * d * 1.5 - D / 2, hy - d * 0.22 - D / 2, (0.36 - i * 0.08) * flick); }
+      const fx = cx + sn * 2 - D / 2, fy = hy - D / 2;
+      if (!glitch) holoBlit(g, h, H.c, fx, fy, flick);
+      else { const m = g.getTransform(), k = h.k, n = 5; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = flick;
+        for (let j = 0; j < n; j++) { const sy = Math.round(j / n * H.N), sh = Math.round((j + 1) / n * H.N) - sy, dx = gs() < 0.6 ? (gs() - 0.5) * 10 : 0;
+          g.drawImage(H.c, 0, sy, H.N, sh, Math.round((fx + dx) * k + m.e), Math.round(fy * k + m.f) + sy, H.N, sh); }
+        g.restore(); }
+      const p = (u * 2) % 1, by = -S / 2 - 6 + p * (S + 12), bh = 7, ba = Math.sin(p * Math.PI), k = h.k;
+      const sy0 = Math.max(0, Math.round((by + D / 2) * k)), sy1 = Math.min(H.N, Math.round((by + bh + D / 2) * k));
+      if (sy1 > sy0 + 1) { const m = g.getTransform(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.85 * ba; g.drawImage(H.sil, 0, sy0, H.N, sy1 - sy0, Math.round(fx * k + m.e), Math.round(fy * k + m.f) + sy0, H.N, sy1 - sy0); g.restore(); }
+      holoFi(g, 0.6 * ba, HOLO_HI); g.fillRect(cx - S * 0.62, hy + by + bh * 0.5, S * 1.24, 0.8);
     }
-    g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(110,220,255,.55)'; g.font = "600 8px 'JetBrains Mono', monospace";
-    for (let i = 0; i < 5; i++) { const bw2 = 20 + 26 * (0.5 + 0.5 * Math.sin(t * (1 + i * 0.3) + i)); g.fillRect(24, 40 + i * 14, bw2, 3); g.fillRect(w - 24 - bw2, 40 + i * 14, bw2, 3); }
-    g.fillText('SDV UNBROKEN OATH', 24, 30); g.textAlign = 'right'; g.fillText(('0000' + ((t * 137) | 0) % 10000).slice(-4) + ' // ' + String(h.spec.id).toUpperCase(), w - 24, 30); g.restore();
-  };
-  SC.holo.meta = () => ({ pal: 'holo', P: 6, hero: 0.35 });
-  SC.studio = (g, h, t, u) => {
-    const w = h.w, cx = w * 0.5, art = holoArt(h);
-    g.save(); g.globalCompositeOperation = 'lighter';
-    const cone = g.createLinearGradient(0, 0, 0, GY); cone.addColorStop(0, 'rgba(200,225,255,.2)'); cone.addColorStop(1, 'rgba(200,225,255,0)'); g.fillStyle = cone;
-    g.beginPath(); g.moveTo(cx - 30, 0); g.lineTo(cx + 30, 0); g.lineTo(cx + 170, GY + 20); g.lineTo(cx - 170, GY + 20); g.closePath(); g.fill();
-    radial(g, cx, GY + 8, 150, [[0, 'rgba(160,200,255,.22)'], [1, 'rgba(160,200,255,0)']]);
-    for (let i = 0; i < 26; i++) { const r = rng(i * 31 + 7), x = cx + (r() - 0.5) * 260 + Math.sin(t * 0.3 + i) * 8, y = (r() * GY + t * (4 + r() * 6)) % GY; radial(g, x, y, 1.2 + r(), [[0, `rgba(230,240,255,${0.25 + 0.3 * r()})`], [1, 'rgba(230,240,255,0)']]); }
     g.restore();
-    if (art) { const aw = Math.min(w * 0.82, 380), ah = aw * 230 / 420, y = 104 - ah / 2 + Math.sin(t * 1.2) * 2.5; g.drawImage(art, cx - aw / 2, y, aw, ah); }
+    // readouts: the plate on the left, the schematic on the right
+    const R = holoReadout(h, I, pw, compact);
+    holoPut(g, h, R.c, side, py);
+    const pulse = 0.5 + 0.5 * Math.sin(TAU * u * 4);
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) { const Pp = R.pips, x = side + Pp.x + i * (Pp.w + 3), y = py + Pp.y, on = i < I.tier, mine = i < I.own;
+      if (!on) continue; const rgb = mine ? HOLO_C : HOLO_AMB, a = mine ? 0.9 : 0.55 + 0.4 * pulse;
+      holoFi(g, a, rgb); holoPath(g, [x + 3, y + 1.2, x + Pp.w - 1, y + 1.2, x + Pp.w - 2.6, y + Pp.hh - 1.2, x + 1.4, y + Pp.hh - 1.2], true); g.fill(); }
+    holoDot(g, side + R.stat.x, py + R.stat.y, 5, 0.55 + 0.45 * pulse, R.stCol, true);
+    holoFi(g, 1, R.stCol); g.beginPath(); g.arc(side + R.stat.x, py + R.stat.y, 1.8, 0, TAU); g.fill();
+    g.restore();
+    const sw = pw, sx = w - side - sw, sh = R.ph, Sp = holoSchemPlate(h, I, sw, sh, compact);
+    holoPut(g, h, Sp.c, sx, py);
+    const fn = HOLO_SCH[I.id];
+    if (fn) { const q = Math.min(Sp.iw / 180, Sp.ih / 90);
+      g.save(); g.translate(sx + Sp.ix, py + Sp.iy); g.beginPath(); g.rect(-2, -2, Sp.iw + 4, Sp.ih + 4); g.clip(); g.translate((Sp.iw - 180 * q) / 2, (Sp.ih - 90 * q) / 2); g.scale(q, q);
+      g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round';
+      try { fn(g, 180, 90, T, P, I.tier); } catch (e) { if (window.__auDebug) console.warn(e); }
+      g.restore(); }
+    // a scan tick running down both plates
+    g.save(); g.globalCompositeOperation = 'lighter'; const sp = (u * 3) % 1; holoFi(g, 0.22 * Math.sin(sp * Math.PI)); g.fillRect(side + 1, py + 1 + sp * (R.ph - 2), pw - 2, 1); g.fillRect(sx + 1, py + 1 + sp * (sh - 2), sw - 2, 1); g.restore();
   };
-  SC.studio.meta = () => ({ pal: 'holo', P: 7, hero: 0.3 });
-  SC.loading = (g, h, t) => { g.fillStyle = 'rgba(120,200,255,.4)'; g.fillRect(h.w / 2 - 30 + Math.sin(t * 3) * 25, 118, 12, 3); };
+  SC.holo.meta = () => ({ pal: 'holo', P: 8, hero: 0.36 });
+  /* ---- the armory stand: the weapon render floats over a lit display plinth; guns fire a short beat now and then ---- */
+  const STUDIO_THROW = { frag: 1, contact: 1, firebrand: 1, stunnade: 1, smokecan: 1 }, STUDIO_MELEE = { knife: 1, fists: 1 };
+  const stuWpn = id => (typeof WEAPONS !== 'undefined' && WEAPONS[id]) || null;
+  function studioKind(id) { // throw / melee (no firing), else how the gun fires
+    if (STUDIO_THROW[id] || (typeof THROWABLES !== 'undefined' && THROWABLES[id])) return 'throw';
+    const d = stuWpn(id) || {};
+    if (STUDIO_MELEE[id] || (!stuWpn(id) && typeof MELEE !== 'undefined' && MELEE[id])) return 'melee';
+    if (d.flame || id === 'flame') return 'flame';
+    if (id === 'beam' || d.w2 === 'beam') return 'beam';
+    if (d.arc || id === 'arc') return 'arc';
+    if (id === 'rail' || id === 'ccannon' || d.w2 === 'charge') return 'charge';
+    if (d.backblast || id === 'rocket' || id === 'tube' || id === 'kestrel' || d.lock) return 'launch';
+    if (id === 'gl' || id === 'acannon' || d.blast) return 'shell';
+    return 'gun';
+  }
+  const STU_TF = 3.3; // when the firing beat starts in the loop
+  function studioShots(id, kind) { // seconds after STU_TF at which rounds leave the muzzle
+    const d = stuWpn(id) || {}, r = d.rate || 0.2, out = [];
+    let n = 1, gap = 0.3;
+    if (kind === 'gun') { n = r < 0.09 ? 6 : r < 0.13 ? 4 : r < 0.3 ? 3 : 2; gap = Math.max(0.065, Math.min(0.45, r)); }
+    else if (kind === 'shell') { n = id === 'acannon' ? 3 : 2; gap = id === 'acannon' ? 0.26 : 0.45; }
+    else if (kind === 'arc') { n = 2; gap = 0.5; }
+    else if (kind === 'charge') return [0.75];
+    else if (kind === 'flame' || kind === 'beam') return [0];
+    for (let i = 0; i < n; i++) out.push(i * gap);
+    return out;
+  }
+  function studioName(id) {
+    const d = stuWpn(id) || (typeof THROWABLES !== 'undefined' && THROWABLES[id]) || (typeof MELEE !== 'undefined' && MELEE[id]) || {};
+    const cat = typeof PRIMARIES !== 'undefined' && PRIMARIES.includes(id) ? 'PRIMARY' : typeof SIDEARMS !== 'undefined' && SIDEARMS.includes(id) ? 'SIDEARM'
+      : STUDIO_THROW[id] ? 'THROWABLE' : STUDIO_MELEE[id] ? 'MELEE' : 'SUPPORT';
+    return { name: String(d.name || id).toUpperCase(), cat };
+  }
+  /* the card render (level, muzzle right), its pixel bounds, muzzle and back end, read once from its pixels */
+  function studioArt(h) {
+    const id = h.spec.id, att = Array.isArray(h.spec.att) ? h.spec.att : [], ak = id + ':' + att.join(',');
+    if (h.stuSvgK !== ak) { h.stuSvg = getWeaponRender(id, { size: 'card', att }); h.stuSvgK = ak; }
+    const img = artImage('sw:' + ak, h.stuSvg, null); if (!img) return null;
+    if (h.stuM && h.stuM.img === img) return h.stuM;
+    const iw = img.naturalWidth || img.width || 840, ih = img.naturalHeight || img.height || 460, c = off(iw, ih), cg = c.getContext('2d');
+    cg.drawImage(img, 0, 0, iw, ih);
+    let d = null; try { d = cg.getImageData(0, 0, iw, ih).data; } catch (e) { d = null; }
+    let x0 = iw, y0 = ih, x1 = 0, y1 = 0;
+    if (d) for (let y = 0; y < ih; y += 2) for (let x = 0; x < iw; x += 2) if (d[(y * iw + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 <= x0) { x0 = iw * 0.05; x1 = iw * 0.95; y0 = ih * 0.12; y1 = ih * 0.88; d = null; }
+    const end = (xa, xb) => { let ya = ih, yb = 0; if (d) for (let x = Math.round(xa); x <= xb; x += 1) for (let y = y0; y <= y1; y += 1) if (d[(y * iw + x) * 4 + 3] > 140) { if (y < ya) ya = y; if (y > yb) yb = y; } return yb >= ya ? (ya + yb) / 2 : (y0 + y1) / 2; };
+    const span = x1 - x0, mz = [x1 + 2, end(x1 - span * 0.02, x1)], bk = [x0, end(x0, x0 + span * 0.02)];
+    return (h.stuM = { img, iw, ih, bb: [x0, y0, x1 + 2, y1 + 2], mz, bk });
+  }
+  /* the render cropped and scaled once to its drawn size, a white silhouette of it (light sweep, flashes, rim) and its reflection */
+  function studioSpr(h, M, s) {
+    const k = h.k, key = M.img.src.length + '|' + s.toFixed(3) + '|' + k + '|' + h.stuSvgK; if (h.stuS && h.stuS.key === key) return h.stuS;
+    const [x0, y0, x1, y1] = M.bb, bw = (x1 - x0) * s, bh = (y1 - y0) * s, p = 3, W = Math.ceil((bw + p * 2) * k), H = Math.ceil((bh + p * 2) * k);
+    const c = off(W, H), cg = c.getContext('2d'); cg.drawImage(M.img, x0, y0, x1 - x0, y1 - y0, p * k, p * k, bw * k, bh * k);
+    const sil = off(W, H), sg = sil.getContext('2d'); sg.drawImage(c, 0, 0); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#fff'; sg.fillRect(0, 0, W, H);
+    cg.globalCompositeOperation = 'destination-over'; cg.globalAlpha = 0.2; cg.drawImage(sil, 0, -Math.max(1, Math.round(0.9 * k))); cg.globalAlpha = 1; cg.globalCompositeOperation = 'source-over'; // a cool rim from the top light
+    const rh = Math.ceil(H * 0.5), rf = off(W, rh), rg = rf.getContext('2d'); // flipped, squashed to half, fading out
+    rg.save(); rg.translate(0, rh); rg.scale(1, -0.5); rg.drawImage(c, 0, 0); rg.restore();
+    rg.globalCompositeOperation = 'destination-in'; const fd = rg.createLinearGradient(0, 0, 0, rh); fd.addColorStop(0, 'rgba(0,0,0,.55)'); fd.addColorStop(0.5, 'rgba(0,0,0,.12)'); fd.addColorStop(1, 'rgba(0,0,0,0)'); rg.fillStyle = fd; rg.fillRect(0, 0, W, rh);
+    return (h.stuS = { key, c, sil, rf, W, H, p, bw, bh, dw: W / k, dh: H / k, rh: rh / k, lc: null });
+  }
+  /* the plinth (top glass, lit lip, front face with a light strip and the name plate, its soft reflection on the floor) and the lamp cone */
+  function studioPlinth(g, w, pw, PT, info, compact) {
+    {
+      const cx = w / 2, x0 = cx - pw / 2, x1 = cx + pw / 2, ins = 14, back = PT - 10, front = PT + 5, bot = PT + 26;
+      // the floor reflection of the front face, then a dark contact shadow
+      let gr = g.createLinearGradient(0, bot, 0, bot + 22); gr.addColorStop(0, 'rgba(120,150,190,.12)'); gr.addColorStop(1, 'rgba(120,150,190,0)'); g.fillStyle = gr; g.fillRect(x0 + 2, bot, pw - 4, 22);
+      gr = g.createLinearGradient(0, bot, 0, bot + 14); gr.addColorStop(0, 'rgba(190,225,255,.16)'); gr.addColorStop(1, 'rgba(190,225,255,0)'); g.fillStyle = gr; g.fillRect(x0 + 10, bot + 3, pw - 20, 7);
+      g.save(); g.translate(cx, bot); g.scale(1, 0.09); radial(g, 0, 0, pw * 0.62, [[0, 'rgba(0,0,0,.75)'], [0.7, 'rgba(0,0,0,.35)'], [1, 'rgba(0,0,0,0)']]); g.restore();
+      // front face
+      gr = g.createLinearGradient(0, front, 0, bot); gr.addColorStop(0, '#1c242d'); gr.addColorStop(0.25, '#121820'); gr.addColorStop(1, '#06080b'); g.fillStyle = gr; g.fillRect(x0, front, pw, bot - front);
+      gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(0.2, 'rgba(0,0,0,0)'); gr.addColorStop(0.8, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = gr; g.fillRect(x0, front, pw, bot - front);
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x0, bot - 2.5, pw, 2.5);
+      // the light strip and its glow, amber ticks at its ends
+      const sy = front + 6;
+      g.save(); g.globalCompositeOperation = 'lighter';
+      gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, 'rgba(150,205,255,0)'); gr.addColorStop(0.12, 'rgba(150,205,255,.75)'); gr.addColorStop(0.88, 'rgba(150,205,255,.75)'); gr.addColorStop(1, 'rgba(150,205,255,0)');
+      g.fillStyle = gr; g.fillRect(x0 + 8, sy, pw - 16, 1.1);
+      gr = g.createLinearGradient(0, sy - 4, 0, sy + 6); gr.addColorStop(0, 'rgba(110,180,255,0)'); gr.addColorStop(0.5, 'rgba(110,180,255,.16)'); gr.addColorStop(1, 'rgba(110,180,255,0)'); g.fillStyle = gr; g.fillRect(x0 + 8, sy - 4, pw - 16, 10);
+      g.restore();
+      g.fillStyle = 'rgba(245,184,46,.85)'; for (const sx of [x0 + 7, x1 - 13]) for (let i = 0; i < 3; i++) g.fillRect(sx + i * 2.2, front + 12, 1.2, 5);
+      if (pw > 150 && !compact) { g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.font = holoF(700, 8.5); g.fillStyle = 'rgba(205,218,232,.62)'; g.fillText(info.name, cx, bot - 5.5);
+        if (pw > 300) { g.font = holoF(600, 7.5); g.fillStyle = 'rgba(205,218,232,.32)'; g.textAlign = 'left'; g.fillText(info.cat, x0 + 22, bot - 5.5); g.textAlign = 'right'; g.fillText('SDV UNBROKEN OATH  ARMORY', x1 - 22, bot - 5.5); }
+        g.textAlign = 'left'; }
+      // the lit lip and the glass top in perspective
+      gr = g.createLinearGradient(0, back, 0, front); gr.addColorStop(0, '#0d1218'); gr.addColorStop(0.55, '#141b23'); gr.addColorStop(1, '#1d2731'); g.fillStyle = gr;
+      holoPath(g, [x0 + ins, back, x1 - ins, back, x1, front, x0, front], true); g.fill();
+      g.save(); g.clip(); g.globalCompositeOperation = 'lighter';
+      gr = g.createLinearGradient(0, back, 0, back + 5); gr.addColorStop(0, 'rgba(170,200,235,.16)'); gr.addColorStop(1, 'rgba(170,200,235,0)'); g.fillStyle = gr; g.fillRect(x0, back, pw, 5);
+      g.restore();
+      g.fillStyle = 'rgba(205,228,255,.5)'; g.fillRect(x0, front - 0.3, pw, 1.1);
+      g.strokeStyle = 'rgba(205,228,255,.14)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x0 + ins, back + 0.4); g.lineTo(x1 - ins, back + 0.4); g.stroke();
+      g.strokeStyle = 'rgba(205,228,255,.2)'; g.beginPath(); g.moveTo(x0 + 0.4, front); g.lineTo(x0 + ins + 0.4, back); g.moveTo(x1 - 0.4, front); g.lineTo(x1 - ins - 0.4, back); g.stroke();
+    }
+  }
+  function studioCone(g, w, pw, PT) { // the spotlight: a soft cone and the pool it throws on the plinth (painted additive)
+    {
+      const cx = w / 2, top = 4, bw = Math.max(pw * 0.6, 150);
+      let gr = g.createLinearGradient(0, top, 0, PT + 4); gr.addColorStop(0, 'rgba(205,225,255,.2)'); gr.addColorStop(0.5, 'rgba(205,225,255,.075)'); gr.addColorStop(1, 'rgba(205,225,255,.03)');
+      g.fillStyle = gr; holoPath(g, [cx - 14, top, cx + 14, top, cx + bw, PT + 4, cx - bw, PT + 4], true); g.fill();
+      gr = g.createLinearGradient(0, top, 0, PT); gr.addColorStop(0, 'rgba(225,238,255,.14)'); gr.addColorStop(1, 'rgba(225,238,255,0)'); g.fillStyle = gr; holoPath(g, [cx - 7, top, cx + 7, top, cx + bw * 0.45, PT, cx - bw * 0.45, PT], true); g.fill();
+      g.save(); g.translate(cx, PT - 1); g.scale(1, 0.12); radial(g, 0, 0, bw * 1.05, [[0, 'rgba(210,228,255,.38)'], [0.5, 'rgba(190,215,255,.12)'], [1, 'rgba(190,215,255,0)']]); g.restore();
+      g.save(); g.translate(cx, GY + 30); g.scale(1, 0.14); radial(g, 0, 0, bw * 1.3, [[0, 'rgba(170,200,240,.14)'], [1, 'rgba(170,200,240,0)']]); g.restore();
+      radial(g, cx, top, 26, [[0, 'rgba(235,245,255,.7)'], [0.3, 'rgba(200,225,255,.25)'], [1, 'rgba(200,225,255,0)']]);
+    }
+  }
+  /* the stand's static layer, baked once: the bay dimmed round it, the spotlight, the plinth, the lamp and the weapon's soft shadow on the glass.
+     Light is painted 'lighter' into the layer and the layer is laid over the room, which on a dark room is all but the same as adding it */
+  function studioStage(h, pw, PT, info, bw, compact) {
+    const w = h.w;
+    return holoBake(h, 'stage', 's' + pw + '|' + Math.round(bw) + info.name + holoFonts() + compact, w, BH, g => {
+      const cx = w / 2;
+      g.save(); g.translate(cx, PT - 70); g.scale(1, 0.55); radial(g, 0, 0, Math.max(pw * 0.62, 190), [[0, 'rgba(2,3,5,.62)'], [0.6, 'rgba(2,3,5,.4)'], [1, 'rgba(2,3,5,0)']]); g.restore();
+      g.save(); g.globalCompositeOperation = 'lighter'; studioCone(g, w, pw, PT); g.restore();
+      studioPlinth(g, w, pw, PT, info, compact);
+      g.save(); g.translate(cx, PT - 1); g.scale(1, 0.1); radial(g, 0, 0, bw * 0.55, [[0, 'rgba(0,0,0,.55)'], [1, 'rgba(0,0,0,0)']]); g.restore();
+      studioLamp(g, cx);
+    });
+  }
+  function studioLamp(g, cx) { // the lamp housing at the top of the frame (opaque, drawn over the cone)
+    const gr = g.createLinearGradient(0, -2, 0, 7); gr.addColorStop(0, '#2a323c'); gr.addColorStop(1, '#0b0f14');
+    g.fillStyle = gr; holoPath(g, [cx - 22, -2, cx + 22, -2, cx + 17, 5, cx - 17, 5], true); g.fill();
+    g.fillStyle = 'rgba(240,248,255,.95)'; g.fillRect(cx - 14, 4.4, 28, 1.3);
+    g.fillStyle = 'rgba(245,184,46,.8)'; g.fillRect(cx - 20, 0.5, 2, 1.4);
+  }
+  const STU_DOT = off(16, 16); { const g = STU_DOT.getContext('2d'), gr = g.createRadialGradient(8, 8, 0, 8, 8, 8); gr.addColorStop(0, 'rgba(235,244,255,1)'); gr.addColorStop(0.35, 'rgba(210,228,255,.45)'); gr.addColorStop(1, 'rgba(210,228,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); }
+  /* light on the metal: fill(lg, sprite px per unit) paints into a scratch canvas, which is masked by the silhouette and added on top */
+  function studioLit(g, h, S, a, fill) {
+    if (a <= 0.01) return;
+    const W2 = Math.ceil(S.W / 2), H2 = Math.ceil(S.H / 2); // half resolution: soft light needs no more
+    let c = S.lc; if (!c || c.width !== W2 || c.height !== H2) c = S.lc = off(W2, H2);
+    const lg = c.getContext('2d'); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, W2, H2); lg.save(); lg.scale(W2 / S.W, H2 / S.H); fill(lg, S.W / S.dw);
+    lg.globalCompositeOperation = 'destination-in'; lg.drawImage(S.sil, 0, 0); lg.restore();
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; g.drawImage(c, -S.dw / 2, -S.dh / 2, S.dw, S.dh); g.restore();
+  }
+  function studioFlash(g, x, y, ang, s, k, seed, rgb) { // a muzzle flash: glow, a forward cone, side spikes and a white core
+    if (k <= 0.01) return;
+    const r = rng(seed), L = (22 + r() * 12) * s, c = Math.cos(ang), n = Math.sin(ang);
+    g.save(); g.globalCompositeOperation = 'lighter';
+    holoDot(g, x, y, 22 * s * (0.7 + 0.3 * k), 0.9 * k, rgb);
+    g.translate(x, y); g.rotate(ang);
+    const gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, `rgba(255,250,232,${k})`); gr.addColorStop(0.35, `rgba(${rgb},${0.8 * k})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; holoPath(g, [0, -3.2 * s, L * 0.3, -2.4 * s * (0.8 + r() * 0.5), L, 0, L * 0.3, 2.4 * s * (0.8 + r() * 0.5), 0, 3.2 * s], true); g.fill();
+    for (const sd of [-1, 1]) { const a2 = sd * (0.75 + r() * 0.35), l2 = (7 + r() * 6) * s; g.fillStyle = `rgba(${rgb},${0.7 * k})`; g.beginPath(); g.moveTo(0, -1 * s); g.lineTo(Math.cos(a2) * l2, Math.sin(a2) * l2); g.lineTo(0, 1 * s); g.fill(); }
+    holoDot(g, 1, 0, 5 * s, k, '255,240,210');
+    g.restore();
+  }
+  /* Weapon stand: the render floats over a lit display plinth (glass top with its reflection, a light strip, the name plate) under a spotlight
+     with dust in it; it bobs and rocks a little, a light sweep crosses the metal once a loop, and guns fire a short beat with a kick */
+  SC.studio = (g, h, t, u) => {
+    const w = h.w, P = h.sc.P, T = u * P, cx = w / 2, id = h.spec.id, kind = h.stuKindId === id ? h.stuKind : (h.stuKindId = id, h.stuKind = studioKind(id));
+    const PT = 172, info = studioName(id), M = studioArt(h);
+    const thr = kind === 'throw', mel = kind === 'melee', gun = !thr && !mel;
+    let s = 1, bw = 160, bh = 80;
+    if (M) { const iw = M.bb[2] - M.bb[0], ih = M.bb[3] - M.bb[1], mw = thr ? 160 : mel ? Math.min(w * 0.7, 440) : kind === 'flame' || kind === 'beam' || kind === 'arc' || kind === 'charge' ? Math.min(w * 0.74, 470) : Math.min(w * 0.82, 520), mh = thr ? 128 : mel ? 118 : 138;
+      s = Math.min(mw / iw, mh / ih); bw = iw * s; bh = ih * s; }
+    const pw = Math.round(Math.min(w * 0.88, Math.max(210, bw + 90)));
+    const compact = h.k / (h.dpr || 1) < 0.8 || w < 470;
+    holoPut(g, h, studioStage(h, pw, PT, info, bw, compact), 0, 0);
+    // the weapon's pose: a slow bob, plus the kick of each shot
+    const shots = gun ? (h.stuShId === id ? h.stuSh : (h.stuShId = id, h.stuSh = studioShots(id, kind))) : [];
+    const kickK = kind === 'launch' ? 6 : kind === 'charge' ? 5 : kind === 'shell' ? 3.6 : id === 'shotgun' ? 4.5 : kind === 'gun' ? 2.4 : kind === 'arc' ? 1.6 : 0.8;
+    let kick = 0, lastShot = -9, flash = 0, flashI = -1;
+    for (let i = 0; i < shots.length; i++) { const a = T - STU_TF - shots[i]; if (a >= 0) { kick = Math.max(kick, Math.exp(-a * 16) * (a < 0.03 ? a / 0.03 : 1)); if (a < 0.07) { flash = 1 - a / 0.07; flashI = i; } lastShot = Math.max(lastShot, STU_TF + shots[i]); } }
+    if ((kind === 'flame' || kind === 'beam') && T > STU_TF && T < STU_TF + (kind === 'flame' ? 1 : 1.1)) kick = 0.35 + 0.25 * Math.sin(T * 90) * Math.sin(T * 37);
+    /* the bob is blitted on whole device pixels while the weapon is still (a turned or scaled draw of a sprite this size costs ten times
+       more on a CPU canvas); the recoil kick and the throwables' slow rock use the full transform */
+    const still = !thr && kick < 0.004, bob = Math.sin(TAU * u) * 2.6 + (thr ? Math.sin(TAU * u * 2) * 0.8 : 0), rock = thr ? 0.09 * Math.sin(TAU * u) : -kick * Math.min(0.035, 0.008 * kickK);
+    const wx = still ? Math.round(cx * h.k) / h.k : cx - kick * kickK, wy0 = PT - 8 - bh / 2 + bob, wy = still ? Math.round(wy0 * h.k) / h.k : wy0;
+    const pvx = -bw * 0.18, pvy = bh * 0.15; // the grip: the gun turns about it as it kicks
+    const toW = (lx, ly) => { const ax = lx - pvx, ay = ly - pvy, c = Math.cos(rock), n = Math.sin(rock); return [wx + pvx + ax * c - ay * n, wy + pvy + ax * n + ay * c]; };
+    // shadow and the reflection on the glass top
+    if (!M) { SC.loading(g, h, t); return; }
+    const S = studioSpr(h, M, s);
+    g.save(); g.beginPath(); holoPath(g, [cx - pw / 2 + 14, PT - 10, cx + pw / 2 - 14, PT - 10, cx + pw / 2, PT + 5, cx - pw / 2, PT + 5], true); g.clip();
+    const ry = PT - 7 + (PT - 8 - (wy0 + bh / 2)) * 0.5; if (still) holoBlit(g, h, S.rf, wx - S.dw / 2, ry, 0.5); else { g.globalAlpha = 0.5; g.drawImage(S.rf, wx - S.dw / 2, ry, S.dw, S.rh); } g.restore();
+    // the gun itself, a cool rim from the top light, the light sweep and the flash on the metal
+    if (still) holoBlit(g, h, S.c, wx - S.dw / 2, wy - S.dh / 2);
+    g.save(); g.translate(wx + pvx, wy + pvy); g.rotate(rock); g.translate(-pvx, -pvy);
+    if (!still) g.drawImage(S.c, -S.dw / 2, -S.dh / 2, S.dw, S.dh);
+    const sw = (T - 0.5) / 1.5;
+    if (sw > 0 && sw < 1) studioLit(g, h, S, Math.sin(sw * Math.PI) * 0.75, (lg, q) => { const X = (-0.25 + sw * 1.5) * S.W, Wd = S.W * 0.12, gr = lg.createLinearGradient(X - Wd, 0, X + Wd + S.H * 0.35, S.H);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.42, 'rgba(225,238,255,.25)'); gr.addColorStop(0.5, 'rgba(255,255,255,.7)'); gr.addColorStop(0.58, 'rgba(225,238,255,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); lg.fillStyle = gr; lg.fillRect(0, 0, S.W, S.H); });
+    const mzL = [(M.mz[0] - M.bb[0]) * s - bw / 2, (M.mz[1] - M.bb[1]) * s - bh / 2], bkL = [(M.bk[0] - M.bb[0]) * s - bw / 2, (M.bk[1] - M.bb[1]) * s - bh / 2];
+    const fcol = kind === 'charge' ? '150,225,255' : kind === 'arc' ? '160,210,255' : kind === 'beam' ? '255,120,70' : '255,190,100';
+    let glow = flash;
+    if (kind === 'flame' && T > STU_TF && T < STU_TF + 1.05) glow = 0.55 + 0.2 * Math.sin(T * 63);
+    if (kind === 'beam' && T > STU_TF && T < STU_TF + 1.1) glow = 0.5 + 0.15 * Math.sin(T * 71);
+    if (kind === 'charge') { const c0 = T - STU_TF; if (c0 > 0 && c0 < 0.75) glow = Math.max(glow, 0.6 * c0 / 0.75); }
+    if (glow > 0.02) studioLit(g, h, S, glow * 0.7, (lg, q) => { const mx = (mzL[0] + S.dw / 2) * q, my = (mzL[1] + S.dh / 2) * q, gr = lg.createRadialGradient(mx, my, 0, mx, my, S.W * 0.6);
+      gr.addColorStop(0, `rgba(${fcol},.9)`); gr.addColorStop(0.3, `rgba(${fcol},.3)`); gr.addColorStop(1, `rgba(${fcol},0)`); lg.fillStyle = gr; lg.fillRect(0, 0, S.W, S.H); });
+    g.restore();
+    // the firing beat, in world space at the moving muzzle
+    if (gun) {
+      const [mx, my] = toW(mzL[0], mzL[1]), ang = rock, d = stuWpn(id) || {}, big = kind === 'launch' ? 1.7 : kind === 'shell' ? 1.35 : kind === 'charge' ? 1.5 : id === 'shotgun' || id === 'revolver' ? 1.45 : kind === 'gun' && (d.heavy || id === 'mg') ? 1.4 : 1.25;
+      if (kind === 'gun' || kind === 'shell' || kind === 'launch' || kind === 'charge') {
+        if (flashI >= 0) studioFlash(g, mx, my, ang, big, flash, hash(id) + flashI * 17, kind === 'charge' ? '140,220,255' : '255,186,90');
+        for (let i = 0; i < shots.length; i++) { const a = T - STU_TF - shots[i]; if (a < 0 || a > 2.4) continue; // smoke curling off the muzzle
+          for (let j = 0; j < 2; j++) smokePuff(g, mx + 4 + a * (16 + j * 10), my - a * (14 + j * 8) - j * 2, 3 + a * (8 + j * 3), 0.16 * (1 - a / 2.4) * cl(a / 0.08) * (kind === 'gun' ? 0.8 : 1.4), '170,178,190'); }
+        if (kind === 'gun') { // spent brass: up and back out of the port, tumbling
+          const [px, py] = toW(-bw * 0.04, -bh * 0.18), red = id === 'shotgun';
+          for (let i = 0; i < shots.length; i++) { const a = T - STU_TF - shots[i] - 0.02; if (a < 0 || a > 0.75) continue; const r = rng(i * 31 + hash(id));
+            const vx = 30 + r() * 30, vy = -(80 + r() * 40), x = px + vx * a, y = py + vy * a + 260 * a * a, sp = (6 + r() * 8) * a;
+            g.save(); g.translate(x, y); g.rotate(sp); g.globalAlpha = cl((0.75 - a) / 0.2); g.fillStyle = red ? '#b8402a' : '#d8a24a'; g.fillRect(-2.2, -0.8, 4.4, 1.6); g.fillStyle = red ? '#d9b26a' : '#fff0c0'; g.fillRect(-2.2, -0.8, red ? 1.4 : 4.4, red ? 1.6 : 0.5); g.restore(); }
+        }
+        if (kind === 'launch') { // the round leaving, and the backblast out of the rear
+          const a = T - STU_TF - shots[0];
+          if (a >= 0 && a < 0.22) { const x = mx + a * 1500, gr = g.createLinearGradient(x - 90, 0, x, 0); gr.addColorStop(0, 'rgba(255,190,110,0)'); gr.addColorStop(1, 'rgba(255,230,180,.9)');
+            g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = gr; g.lineWidth = 2.2; g.beginPath(); g.moveTo(Math.max(mx, x - 90), my); g.lineTo(x, my); g.stroke(); holoDot(g, x, my, 7, 1, '255,190,110'); g.restore(); }
+          if (a >= 0 && a < 2.2) { const [bx2, by2] = toW(bkL[0], bkL[1]);
+            if (a < 0.12) studioFlash(g, bx2, by2, Math.PI + rock, 1.4, 1 - a / 0.12, hash(id) + 5, '255,170,80');
+            for (let j = 0; j < 7; j++) { const r = rng(j * 13 + 3), q = a / 2.2; smokePuff(g, bx2 - 6 - a * (34 + r() * 46) * (1 - q * 0.45), by2 - a * (10 + r() * 18) + (r() - 0.5) * 12, 6 + a * (16 + r() * 14), 0.42 * (1 - q) * cl(a / 0.05), '176,182,192'); } }
+        }
+        if (kind === 'charge') { const c0 = T - STU_TF; // the charge building at the muzzle, then the shot
+          if (c0 > 0 && c0 < 0.75) { const q = c0 / 0.75; g.save(); g.globalCompositeOperation = 'lighter'; holoDot(g, mx, my, 5 + q * 13, 0.5 + 0.5 * q, '120,210,255');
+            const r = rng(Math.floor(T * 30)); g.strokeStyle = `rgba(170,230,255,${0.7 * q})`; g.lineWidth = 0.8; for (let j = 0; j < 3; j++) { const a2 = r() * TAU, l = 6 + r() * 10 * q; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + Math.cos(a2) * l * 0.5 + (r() - 0.5) * 3, my + Math.sin(a2) * l * 0.5); g.lineTo(mx + Math.cos(a2) * l, my + Math.sin(a2) * l); g.stroke(); } g.restore(); }
+          const a = c0 - 0.75; if (a >= 0 && a < 0.3) { const k = 1 - a / 0.3; g.save(); g.globalCompositeOperation = 'lighter';
+            const gr = g.createLinearGradient(mx, 0, w + 20, 0); gr.addColorStop(0, `rgba(235,250,255,${k})`); gr.addColorStop(1, `rgba(120,210,255,${0.3 * k})`); g.strokeStyle = gr;
+            g.lineWidth = 1.6 * k + 0.6; g.beginPath(); g.moveTo(mx, my); g.lineTo(w + 20, my + (w - mx) * Math.tan(rock)); g.stroke();
+            g.lineWidth = 6 * k; g.strokeStyle = `rgba(120,210,255,${0.2 * k})`; g.stroke(); g.restore(); }
+        }
+      } else if (kind === 'flame') {
+        const a0 = T - STU_TF;
+        g.save(); g.globalCompositeOperation = 'lighter';
+        holoDot(g, mx + 1, my, 3.6, 0.95, '90,150,255'); // the pilot light
+        if (a0 > 0 && a0 < 1) { const k = cl(a0 / 0.05) * cl((1 - a0) / 0.1), L = 34 + 8 * Math.sin(T * 53), c = Math.cos(rock), n = Math.sin(rock); // the hot core at the nozzle
+          const gr = g.createLinearGradient(mx, my, mx + c * L, my + n * L); gr.addColorStop(0, `rgba(255,250,225,${0.95 * k})`); gr.addColorStop(0.4, `rgba(255,200,90,${0.7 * k})`); gr.addColorStop(1, 'rgba(255,120,30,0)');
+          g.fillStyle = gr; g.beginPath(); g.moveTo(mx - n * 2.5, my + c * 2.5); g.lineTo(mx + c * L - n * 7, my + n * L + c * 7 - 4); g.lineTo(mx + c * L * 1.1, my + n * L - 3); g.lineTo(mx + c * L + n * 6, my + n * L - c * 6 - 5); g.lineTo(mx + n * 2.5, my - c * 2.5); g.closePath(); g.fill(); }
+        for (let j = 0; j < 34; j++) { const te = j * 0.03, a = a0 - te; if (te > 1 || a < 0 || a > 0.42) continue; const r = rng(j * 7 + 1), q = a / 0.42, sp = 190 + r() * 60;
+          const x = mx + Math.cos(rock) * a * sp + (r() - 0.5) * 10 * q, y = my + Math.sin(rock) * a * sp - q * q * 34 + (r() - 0.5) * 14 * q, rad = 4 + q * 17;
+          if (q < 0.4) holoDot(g, x, y, rad * 1.15, 0.85 * (1 - q), '255,170,70'); else holoDot(g, x, y, rad * 1.1, 0.75 * (1 - q), q < 0.7 ? '255,120,40' : '200,70,20', true); }
+        g.restore();
+        for (let j = 0; j < 5; j++) { const a = a0 - 0.3 - j * 0.16; if (a < 0 || a > 1.8) continue; smokePuff(g, mx + 50 + j * 12 + a * 16, my - 24 - a * 30, 9 + a * 16, 0.2 * (1 - a / 1.8) * cl(a / 0.2), '90,86,84'); }
+      } else if (kind === 'beam') {
+        const a0 = T - STU_TF;
+        if (a0 > 0 && a0 < 1.1) { const k = cl(a0 / 0.06) * cl((1.1 - a0) / 0.12), ex = w + 20, ey = my + (ex - mx) * Math.tan(rock), fl = 0.85 + 0.15 * Math.sin(T * 97);
+          g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+          g.strokeStyle = `rgba(255,90,50,${0.22 * k})`; g.lineWidth = 9; g.beginPath(); g.moveTo(mx, my); g.lineTo(ex, ey); g.stroke();
+          g.strokeStyle = `rgba(255,150,90,${0.6 * k * fl})`; g.lineWidth = 3.2; g.stroke();
+          g.strokeStyle = `rgba(255,245,225,${k})`; g.lineWidth = 1.1; g.stroke();
+          holoDot(g, mx, my, 13, k, '255,120,60'); g.restore(); }
+      } else if (kind === 'arc') {
+        for (let i = 0; i < shots.length; i++) { const a = T - STU_TF - shots[i]; if (a < 0 || a > 0.16) continue; const k = 1 - a / 0.16, r = rng(i * 99 + Math.floor(T * 40));
+          g.save(); g.globalCompositeOperation = 'lighter'; g.lineJoin = 'round';
+          for (const [lw, al] of [[5, 0.18], [1.8, 0.7], [0.8, 1]]) { g.strokeStyle = lw > 2 ? `rgba(120,180,255,${al * k})` : `rgba(215,235,255,${al * k})`; g.lineWidth = lw; g.beginPath(); g.moveTo(mx, my); let x = mx, y = my; const L = Math.min(170, w - mx + 10), n = 9;
+            const rr = rng(i * 7 + 2 + Math.floor(T * 40)); for (let j = 1; j <= n; j++) { x = mx + L * j / n; y = my + (rr() - 0.5) * 16 * Math.sin(j / n * Math.PI) + Math.tan(rock) * (x - mx); g.lineTo(x, y); } g.stroke(); }
+          holoDot(g, mx, my, 13 * k + 5, k, '120,180,255'); void r; g.restore(); }
+      }
+      // the flash lights the plinth top
+      const pl = Math.max(flash * (kind === 'launch' ? 1.4 : 1), kind === 'flame' && T > STU_TF && T < STU_TF + 1 ? 0.5 : 0, kind === 'beam' && T > STU_TF && T < STU_TF + 1.1 ? 0.35 : 0);
+      if (pl > 0.02) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45 * Math.min(1, pl); g.drawImage(holoGlowSpr(fcol, false), Math.min(mx + 30, cx + pw / 2 - 20) - 130, PT - 19, 260, 36); g.restore(); }
+    }
+    // dust turning in the spotlight
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const cw = Math.max(pw * 0.6, 150);
+    for (let i = 0; i < 28; i++) { const r = rng(i * 977 + 5), y0 = 8 + r() * (PT - 14), half = 14 + (cw - 14) * (y0 - 4) / (PT), x0 = cx + (r() * 2 - 1) * half * 1.05;
+      const x = x0 + 9 * Math.sin(TAU * (u + r())) + 3 * Math.sin(TAU * (2 * u + r())), y = y0 + 6 * Math.sin(TAU * (u + r())) - 3 * Math.cos(TAU * (3 * u + r()));
+      const inC = cl(1 - Math.abs(x - cx) / (half + 1)), tw = 0.5 + 0.5 * Math.sin(TAU * (2 * u + r())), a = inC * (0.25 + 0.6 * tw) * (0.4 + 0.6 * r()), z = 1 + r() * 2.2;
+      if (a < 0.03) continue; g.globalAlpha = a; g.drawImage(STU_DOT, x - z, y - z, z * 2, z * 2); }
+    g.restore();
+  };
+  SC.studio.meta = id => { const k = studioKind(id);
+    const hero = k === 'throw' || k === 'melee' ? 0.17 : k === 'charge' ? (STU_TF + 0.79) / 6 : k === 'flame' || k === 'beam' ? (STU_TF + 0.42) / 6 : k === 'launch' ? (STU_TF + 0.035) / 6 : (STU_TF + 0.02) / 6;
+    return { pal: 'studio', P: 6, hero }; };
+  SC.loading = (g, h, t) => { // a quiet spinner while art loads
+    const x = h.w / 2, y = 104, a = (t * 4) % TAU;
+    g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    g.strokeStyle = 'rgba(120,200,255,.15)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 10, 0, TAU); g.stroke();
+    g.strokeStyle = 'rgba(150,215,255,.75)'; g.beginPath(); g.arc(x, y, 10, a, a + 1.4); g.stroke(); g.restore();
+  };
 
   /* ---------- embers that drift through every scene ---------- */
+  /* each ember's seeded constants (the same rng draws, in the same order, as when they were drawn inline) */
+  const EMB = [];
+  function ember(i) {
+    let e = EMB[i]; if (e) return e;
+    const r = rng(i * 7919 + 13), sp = 8 + r() * 18, x0 = r(), xv = 0.6 + r(), y0 = r(), fq = 2 + r() * 4, rad = 1.2 + r() * 1.4, G = 170 + (r() * 60 | 0);
+    return (EMB[i] = { sp, x0, xv, y0, fq, rad, warm: sprite('e' + G, 24, (cg, N) => emberDot(cg, N, `255,${G},90`)) });
+  }
+  /* a soft dot fading from rgb to transparent orange (the fade colour is orange for the cold embers too, as before); its alpha comes from globalAlpha */
+  function emberDot(g, N, rgb) { const gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2); gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = gr; g.beginPath(); g.arc(N / 2, N / 2, N / 2, 0, TAU); g.fill(); }
   function embers(g, h, t) {
-    const n = Math.round(h.w / 22), warm = h.sc.pal !== 'holo' && h.sc.pal !== 'cold' && h.sc.pal !== 'night';
-    g.save(); g.globalCompositeOperation = 'lighter';
+    const n = Math.round(h.w / 22), warm = h.sc.pal !== 'holo' && h.sc.pal !== 'cold' && h.sc.pal !== 'night', cold = warm ? null : sprite('ec', 24, (cg, N) => emberDot(cg, N, '160,210,255'));
+    g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < n; i++) {
-      const r = rng(i * 7919 + 13), sp = 8 + r() * 18, x = (r() * h.w + t * sp * (0.6 + r())) % (h.w + 20) - 10, y = BH - ((r() * BH + t * sp * 0.8) % (BH + 20)), fl = 0.5 + 0.5 * Math.sin(t * (2 + r() * 4) + i);
-      radial(g, x, y, 1.2 + r() * 1.4, [[0, warm ? `rgba(255,${170 + (r() * 60 | 0)},90,${0.55 * fl})` : `rgba(160,210,255,${0.35 * fl})`], [1, 'rgba(255,150,60,0)']]);
+      const e = ember(i), x = (e.x0 * h.w + t * e.sp * e.xv) % (h.w + 20) - 10, y = BH - ((e.y0 * BH + t * e.sp * 0.8) % (BH + 20)), fl = 0.5 + 0.5 * Math.sin(t * e.fq + i);
+      g.globalAlpha = (warm ? 0.55 : 0.35) * fl; g.drawImage(warm ? e.warm : cold, x - e.rad, y - e.rad, e.rad * 2, e.rad * 2);
     }
-    g.restore();
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   }
 
   window.__maPrim = { bug, soldier, blast, flames, bolt, beam, streak, smokePuff, jetSide }; /*DEV*/
@@ -4339,12 +5252,14 @@
   function frame(h, now) {
     const cv = h.cv, dpr = Math.min(2, window.devicePixelRatio || 1), cw = cv.clientWidth || cv.width / dpr || 300, chh = cv.clientHeight || cv.height / dpr || 150;
     const W = Math.max(2, Math.round(cw * dpr)), H = Math.max(2, Math.round(chh * dpr));
-    if (cv.width !== W || cv.height !== H || !h.bg) { cv.width = W; cv.height = H; h.dpr = dpr; h.k = H / BH; h.w = W / h.k; h.bg = buildBg(h); h.ov = buildOv(h); }
-    const g = cv.getContext('2d'), t = h.fixed != null ? h.fixed : (now - h.t0) / 1000, u = (t % h.sc.P) / h.sc.P;
+    if (cv.width !== W || cv.height !== H || !h.bg) { cv.width = W; cv.height = H; h.dpr = dpr; h.k = H / BH; h.w = W / h.k; h.bg = backdrop(h); h.ov = overlay(h); }
+    const g = cv.getContext('2d'), t = h.fixed != null ? Math.max(0, h.fixed) : Math.max(0, (now - h.t0) / 1000), u = (t % h.sc.P) / h.sc.P; // a rAF stamp can precede t0 by a few ms: never hand a scene negative time
     ctxReset(g); // the canvas may be shared with other drawing (the Ship screen's schematic), so start from a clean state
     g.drawImage(h.bg, 0, 0);
     g.setTransform(h.k, 0, 0, h.k, 0, 0);
+    CUR_H = h; psLast = performance.now();
     try { (SC[h.sc.key] || SC.loading)(g, h, t, u); } catch (e) { if (window.__auDebug) console.warn(e); }
+    softEnd(); CUR_H = null;
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     embers(g, h, t);
     g.setTransform(1, 0, 0, 1, 0, 0);
