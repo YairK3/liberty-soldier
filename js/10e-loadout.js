@@ -360,14 +360,12 @@ function bindConfirm(root) {
 function bindLoadoutSquad(root) {
   LO.root = root.querySelector('#loScreen') || root; LO.hover = null; loInfoId = null;
   const el = LO.root;
-  el.onclick = e => { // only the family bar's dots and keycaps go on to the frame: #shipTerm carries data-term itself, so any other click there would re-render the screen and drop focus
+  el.onclick = e => { // the family bar's dots and Z/C keycaps are the frame's (data-tcat / data-key)
     const slot = e.target.closest('.slo-slot'), card = !slot && e.target.closest('.slo-card'), buy = !slot && !card && e.target.closest('[data-buy]');
     if (slot) loSlot(+slot.dataset.slot);
     else if (card) loPick(card.dataset.id);
     else if (buy) loTryBuy(buy.dataset.buy);
     else if (e.target.closest('#playBtn')) loConfirm();
-    else if (e.target.closest('[data-tcat], [data-key]')) return;
-    e.stopPropagation();
   };
   el.oncontextmenu = e => { const slot = e.target.closest('.slo-slot'); if (slot) { e.preventDefault(); loClear(+slot.dataset.slot); } }; // loClear skips an empty slot
   el.onmousemove = e => { // not mouseover: that also fires when keyboard focus scrolls the matrix under a resting mouse, and the info column would jump to that card
@@ -532,7 +530,7 @@ function loOpenBooster() {
   loBoostReveal(false); // after the frame restored any old scroll position
 }
 function loBoostBind(el) {
-  el.addEventListener('click', e => { // capture phase: booster clicks never reach the stratagem handler or the frame (which would re-render)
+  el.addEventListener('click', e => { // capture phase: booster clicks never reach the stratagem handler
     const t = e.target.closest('[data-bslot], [data-bbuy], .slo-bcard'); if (!t || !el.contains(t)) return;
     e.stopPropagation();
     if (t.hasAttribute('data-bslot')) { AU.init(); AU.play('beep', 2); loBoostReveal(true); }
@@ -656,9 +654,6 @@ function bindLoadoutPrep(body) {
   $('diff')?.addEventListener('input', loDepSync);
   $('modRow')?.addEventListener('click', loDepSync);
   el.addEventListener('click', e => {
-    // the frame's click handler finds #shipTerm[data-term] for any click and re-renders the tab, which would drop
-    // CONFIRM's fill animation (no deploy) and two-click buttons (Abandon operation); keys, tabs and hints still reach it
-    if (!e.target.closest('[data-ttab],[data-tcat],[data-key],[data-act]')) e.stopPropagation();
     const s = e.target.closest('[data-goslot]'); if (s) { loOpen(+s.dataset.goslot); return; }
     const t = e.target.closest('[data-goterm]');
     if (t) { if (t.dataset.goterm !== 'booster') TERM.go(t.dataset.goterm); else if (typeof loOpenBooster === 'function') loOpenBooster(); else TERM.go('loadout', 'squad'); return; }
