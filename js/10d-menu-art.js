@@ -4495,14 +4495,14 @@
     armory(g, W, H, T, P, tier) { // the belt rack fills: grenades and stims, the extra slots lit; at tier 3 a grenade shows its wider blast
       const extra = tier === 1 ? 1 : 2, ng = 2 + extra, ns = 2 + extra, gap = 17, sx = 12, y = H - 12;
       holoS(g, 0.6, 1.2); g.beginPath(); g.moveTo(2, y + 2); g.lineTo(W - 2, y + 2); g.stroke();
-      const fill = (T / P) * (ng + ns + 3) - 0.5;
+      const fill = (T / (P * 0.8)) * (ng + ns + 1) - 0.3, out = cl((P - T) / (P * 0.1)); // racks up, then clears before the loop starts again
       for (let i = 0; i < ng + ns; i++) {
         const st = i >= ng, x = sx + (i + (st ? 0.8 : 0)) * gap, bonus = st ? i - ng >= ns - extra : i >= ng - extra;
         const q = cl(fill - i), drop = (1 - sm(q)) * 22, rgb = bonus ? HOLO_HI : HOLO_C;
         holoS(g, bonus ? 0.7 : 0.35, 1, rgb); g.strokeRect(x - 7, y - 36, 14, 36);
         if (bonus) { holoFi(g, 0.35 + 0.3 * Math.sin(TAU * T / P * 4 + i), HOLO_HI); g.fillRect(x - 7, y + 5, 14, 2.5); }
         if (q <= 0) continue;
-        g.save(); g.globalAlpha *= cl(q * 3); g.translate(x, y - 16 - drop);
+        g.save(); g.globalAlpha *= cl(q * 3) * out; g.translate(x, y - 16 - drop);
         holoFi(g, 0.25, rgb); holoS(g, 1, 1.2, rgb);
         if (!st) { g.beginPath(); g.arc(0, 3, 6.2, 0, TAU); g.fill(); g.stroke(); g.strokeRect(-2.5, -6.5, 5, 3.5); g.beginPath(); g.moveTo(2.5, -5.5); g.lineTo(6, -0.5); g.stroke(); g.beginPath(); g.moveTo(-6, 3); g.lineTo(6, 3); g.stroke(); }
         else { g.fillRect(-3, -9, 6, 17); g.strokeRect(-3, -9, 6, 17); g.beginPath(); g.moveTo(0, 8); g.lineTo(0, 13); g.moveTo(-4.5, -11); g.lineTo(4.5, -11); g.moveTo(-3, -3); g.lineTo(3, -3); g.stroke(); }
@@ -4548,14 +4548,14 @@
       g.save(); g.translate(gx, gy); g.rotate(ang); holoFi(g, 0.28); holoS(g, 1, 1.2); g.fillRect(-10, -7, 20, 14); g.strokeRect(-10, -7, 20, 14);
       g.beginPath(); g.moveTo(10, -3); g.lineTo(27, -3); g.moveTo(10, 3); g.lineTo(27, 3); g.stroke(); holoS(g, 0.5, 0.8); g.strokeRect(-6, -4, 7, 8);
       if (fl) holoDot(g, 29, 0, 10, 1); g.restore();
-      const ammo = 1 - (T / P) * (tier >= 2 ? 0.5 : 0.8), bx = 76, by = 3, bw = 100; holoS(g, 0.45, 0.9); g.strokeRect(bx, by, bw, 5); holoFi(g, 0.8); g.fillRect(bx + 1.2, by + 1.2, (bw - 2.4) * ammo, 2.6);
+      const dr = tier >= 2 ? 0.5 : 0.8, rl = P - 0.6, ammo = T < rl ? 1 - (T / rl) * dr : 1 - dr + dr * sm((T - rl) / 0.6), bx = 76, by = 3, bw = 100; holoS(g, 0.45, 0.9); g.strokeRect(bx, by, bw, 5); holoFi(g, 0.8); g.fillRect(bx + 1.2, by + 1.2, (bw - 2.4) * ammo, 2.6);
     },
     hellpod(g, W, H, T, P, tier) { // a pod streaks in on its beacon and lands sooner; from tier 2 its crush ring is wider
       const per = P / 2, ground = H - 9, eta = 1.15, ridge = [0, ground, 30, ground - 3, 52, ground, 120, ground, 140, ground - 4, 160, ground - 1, W, ground];
       holoS(g, 0.75, 1.2); holoPath(g, ridge); g.stroke();
       const pod = () => { holoFi(g, 0.3); holoS(g, 1, 1.2); holoPath(g, [-6, -12, 6, -12, 8, 8, 0, 15, -8, 8], true); g.fill(); g.stroke(); holoS(g, 0.6, 0.9); g.beginPath(); g.moveTo(-7, -2); g.lineTo(7, -2); g.stroke(); holoPath(g, [-6, -12, -11, -17, -9, -6]); g.stroke(); holoPath(g, [6, -12, 11, -17, 9, -6]); g.stroke(); };
       for (let i = 0; i < 2; i++) {
-        const a = holoAge(T, i * per, P), x1 = i ? W * 0.68 : W * 0.38, x0 = x1 - 70, y0 = -30; if (a > per) continue;
+        const a = holoAge(T, 2.2 + i * per, P), x1 = i ? W * 0.68 : W * 0.38, x0 = x1 - 70, y0 = -30; if (a > per) continue;
         const bl = 0.5 + 0.5 * Math.sin(TAU * a * 3); holoDot(g, x1, ground - 1, 7, 0.9 * bl, HOLO_AMB);
         if (a < eta + 0.1) { holoS(g, 0.5, 0.9, HOLO_AMB); g.setLineDash([3, 3]); g.lineDashOffset = -a * 30; g.beginPath(); g.moveTo(x1, ground); g.lineTo(x1, 2); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; }
         const ang = Math.atan2(ground - 15 - y0, x1 - x0) - Math.PI / 2;
@@ -4570,7 +4570,7 @@
             if (tier >= 2) { holoS(g, 0.4 * (1 - q), 1); g.setLineDash([2, 2.5]); g.beginPath(); g.ellipse(x1, ground, 22, 6, 0, 0, TAU); g.stroke(); g.setLineDash([]); }
             if (b < 0.18) holoDot(g, x1, ground - 6, 22, 1); } }
       }
-      const a = holoAge(T, 0, per), bx = 4, by = 4, bw = 58, old = bw, nw = bw * 0.6;
+      const a = holoAge(T, 2.2, per), bx = 4, by = 4, bw = 58, old = bw, nw = bw * 0.6;
       holoS(g, 0.3, 0.8); g.setLineDash([2, 2]); g.strokeRect(bx, by, old, 5); g.setLineDash([]);
       holoS(g, 0.6, 0.9); g.strokeRect(bx, by, nw, 5); holoFi(g, a < eta ? 0.7 : 1, a < eta ? HOLO_C : HOLO_HI); g.fillRect(bx + 1.2, by + 1.2, (nw - 2.4) * cl(a / eta), 2.6);
     },
@@ -4588,15 +4588,15 @@
       const beat = (T / 0.8) % 1, pk = beat > 0.17 && beat < 0.5 ? 1 - (beat - 0.17) / 0.33 : 0, cx = W - 21, cy = 22, s = 11 + pk * 2;
       if (pk > 0) holoDot(g, cx, cy, 20, 0.4 * pk);
       holoFi(g, 0.2 + 0.45 * pk, HOLO_HI); holoS(g, 1, 1.3, HOLO_HI); holoPath(g, [cx - s / 3, cy - s, cx + s / 3, cy - s, cx + s / 3, cy - s / 3, cx + s, cy - s / 3, cx + s, cy + s / 3, cx + s / 3, cy + s / 3, cx + s / 3, cy + s, cx - s / 3, cy + s, cx - s / 3, cy + s / 3, cx - s, cy + s / 3, cx - s, cy - s / 3, cx - s / 3, cy - s / 3], true); g.fill(); g.stroke();
-      const hp = tier === 2 ? 0.22 + 0.28 * sm(T / P * 1.3) : tier === 3 ? 0.5 : 0.22, bx = W - 40, by = H - 9, bw = 36;
+      const hp = tier === 2 ? (T < 0.4 ? 0.5 - 0.28 * sm(T / 0.4) : 0.22 + 0.28 * sm((T - 3.2) / (P - 3.6))) : tier === 3 ? 0.5 : 0.22, bx = W - 40, by = H - 9, bw = 36;
       holoS(g, 0.45, 0.9); g.strokeRect(bx, by, bw, 5); holoFi(g, 0.9, hp >= 0.5 ? HOLO_HI : HOLO_C); g.fillRect(bx + 1.2, by + 1.2, (bw - 2.4) * hp, 2.6); holoFi(g, 0.9, HOLO_HI); g.fillRect(bx + bw / 2, by - 2, 0.9, 9);
       const stims = tier === 3 ? 4 : 3; for (let i = 0; i < stims; i++) { const x = bx + i * 9.5, on = i === 3; holoFi(g, on ? 1 : 0.55, on ? HOLO_HI : HOLO_C); g.fillRect(x, by - 18, 4, 10); g.fillRect(x + 1.5, by - 8, 1, 3); }
-      if (tier === 1) { const st = 0.3 + 0.7 * ((T % 4) / 4); holoS(g, 0.5, 0.8); g.strokeRect(bx, by - 26, bw, 4); holoFi(g, 0.9, HOLO_HI); g.fillRect(bx + 1, by - 25, (bw - 2) * st, 2); }
+      if (tier === 1) { const c4 = T % 4, st = c4 < 3.6 ? 1 - 0.7 * c4 / 3.6 : 0.3 + 0.7 * sm((c4 - 3.6) / 0.4); holoS(g, 0.5, 0.8); g.strokeRect(bx, by - 26, bw, 4); holoFi(g, 0.9, HOLO_HI); g.fillRect(bx + 1, by - 25, (bw - 2) * st, 2); }
     },
     logistics(g, W, H, T, P, tier) { // crates ride the conveyor into a resupply pod; at tier 3 each crate comes doubled
       const y = H - 16, sp = 34, L = 132, v = (L + sp) / P * 2;
       holoS(g, 0.8, 1.2); g.beginPath(); g.moveTo(0, y); g.lineTo(L, y); g.moveTo(0, y + 8); g.lineTo(L, y + 8); g.stroke();
-      for (let x = 6; x < L; x += 13) { const a = T * v / 4; holoS(g, 0.45, 0.9); g.beginPath(); g.arc(x, y + 4, 3.2, a, a + 4.2); g.stroke(); }
+      for (let x = 6; x < L; x += 13) { const a = TAU * (T / P) * 6; holoS(g, 0.45, 0.9); g.beginPath(); g.arc(x, y + 4, 3.2, a, a + 4.2); g.stroke(); }
       g.save(); g.beginPath(); g.rect(0, 0, L, H); g.clip();
       for (let i = -1; i < L / sp + 1; i++) { const x = ((i * sp + T * v) % (L + sp) + L + sp) % (L + sp) - sp;
         for (let j = 0; j < (tier === 3 ? 2 : 1); j++) { const bx = x + j * 3, by = y - 16 - j * 15, c = j ? HOLO_HI : HOLO_C; holoFi(g, 0.22, c); holoS(g, 1, 1.1, c); g.fillRect(bx, by, 16, 15); g.strokeRect(bx, by, 16, 15); holoS(g, 0.55, 0.8, c); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + 16, by + 15); g.moveTo(bx + 16, by); g.lineTo(bx, by + 15); g.stroke(); } }
@@ -4617,7 +4617,7 @@
       g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();
       for (let i = 0; i < 12; i++) { const a = sw - i * 0.055; holoS(g, 0.6 * (1 - i / 12), 1.4); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.stroke(); }
       const blips = [[0.7, 0.8], [2.1, 0.75], [3.4, 0.9], [4.6, 0.85], [5.5, 0.72]];
-      for (const [ba, br] of blips) { const d = ((sw - ba) % TAU + TAU) % TAU, f = Math.max(0, 1 - d / 2.4), j = Math.sin(T * 41 + ba * 9) * 2;
+      for (const [ba, br] of blips) { const d = ((sw - ba) % TAU + TAU) % TAU, f = Math.max(0, 1 - d / 2.4), j = Math.sin(TAU * T / P * 52 + ba * 9) * 2;
         holoFi(g, 0.12 + 0.6 * f, HOLO_AMB); g.fillRect(cx + Math.cos(ba) * br * R - 2 + j, cy + Math.sin(ba) * br * R - 2, 4, 4); }
       const rr = R * 0.6 * (1 - 0.1 * tier); g.beginPath();
       for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, n = 1 + 0.07 * Math.sin(a * 7 + T / P * TAU * 4) + 0.05 * Math.sin(a * 13 - T / P * TAU * 6); const x = cx + Math.cos(a) * rr * n, y = cy + Math.sin(a) * rr * n; i ? g.lineTo(x, y) : g.moveTo(x, y); }
@@ -4635,11 +4635,11 @@
       holoS(g, 1, 4, HOLO_HI); g.beginPath(); g.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - q)); g.stroke();
       holoS(g, 0.55, 1); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.beginPath(); g.moveTo(cx + Math.cos(a) * (R - 8), cy + Math.sin(a) * (R - 8)); g.lineTo(cx + Math.cos(a) * (R - 4), cy + Math.sin(a) * (R - 4)); g.stroke(); }
       g.font = holoF(700, 20); g.textAlign = 'center'; g.textBaseline = 'middle'; holoFi(g, 1, HOLO_HI); g.fillText(String(left), cx, cy - 2); g.font = holoF(600, 9); holoFi(g, 0.75); g.fillText('SEC', cx, cy + 13); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-      const n = 5, fresh = q > 0.9, px = 94, gap = 19;
-      for (let i = 0; i < n; i++) { const x = px + i * gap, y = cy + 2, on = i < n - 1 || fresh, nw = i === n - 1 && fresh, al = on ? (nw ? 1 : 0.6) : 0.12, c = nw ? HOLO_HI : HOLO_C;
+      const n = 5, fresh = q > 0.9 || q < 0.05, px = 94, gap = 19, fk = q < 0.05 ? 1 - q / 0.05 : 1;
+      for (let i = 0; i < n; i++) { const x = px + i * gap, y = cy + 2, on = i < n - 1 || fresh, nw = i === n - 1 && fresh, al = on ? (nw ? 0.12 + 0.88 * fk : 0.6) : 0.12, c = nw ? HOLO_HI : HOLO_C;
         g.save(); g.translate(x, y); holoFi(g, 0.3 * al + (nw ? 0.3 : 0), c); holoS(g, Math.max(0.3, al), 1.1, c);
         g.beginPath(); g.arc(0, -13, 4.5, 0, TAU); g.fill(); g.stroke(); holoPath(g, [-7, -6.5, 7, -6.5, 5.5, 9, 2, 9, 2, 14, -2, 14, -2, 9, -5.5, 9], true); g.fill(); g.stroke(); g.restore(); }
-      if (fresh) holoDot(g, px + (n - 1) * gap, cy - 2, 22 * (1 - (q - 0.9) / 0.1) + 4, .9);
+      if (q > 0.9) holoDot(g, px + (n - 1) * gap, cy - 2, 22 * (1 - (q - 0.9) / 0.1) + 4, .9);
       holoS(g, 0.4, 0.9); g.beginPath(); g.moveTo(px - 10, cy + 22); g.lineTo(W - 4, cy + 22); g.stroke();
     },
   };
@@ -4909,12 +4909,12 @@
     if (k <= 0.01) return;
     const r = rng(seed), L = (22 + r() * 12) * s, c = Math.cos(ang), n = Math.sin(ang);
     g.save(); g.globalCompositeOperation = 'lighter';
-    radial(g, x, y, 20 * s * (0.7 + 0.3 * k), [[0, `rgba(255,248,225,${0.9 * k})`], [0.25, `rgba(${rgb},${0.55 * k})`], [1, `rgba(${rgb},0)`]]);
+    holoDot(g, x, y, 22 * s * (0.7 + 0.3 * k), 0.9 * k, rgb);
     g.translate(x, y); g.rotate(ang);
     const gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, `rgba(255,250,232,${k})`); gr.addColorStop(0.35, `rgba(${rgb},${0.8 * k})`); gr.addColorStop(1, `rgba(${rgb},0)`);
     g.fillStyle = gr; holoPath(g, [0, -3.2 * s, L * 0.3, -2.4 * s * (0.8 + r() * 0.5), L, 0, L * 0.3, 2.4 * s * (0.8 + r() * 0.5), 0, 3.2 * s], true); g.fill();
     for (const sd of [-1, 1]) { const a2 = sd * (0.75 + r() * 0.35), l2 = (7 + r() * 6) * s; g.fillStyle = `rgba(${rgb},${0.7 * k})`; g.beginPath(); g.moveTo(0, -1 * s); g.lineTo(Math.cos(a2) * l2, Math.sin(a2) * l2); g.lineTo(0, 1 * s); g.fill(); }
-    radial(g, 1, 0, 4.5 * s, [[0, `rgba(255,255,255,${k})`], [1, 'rgba(255,255,255,0)']]);
+    holoDot(g, 1, 0, 5 * s, k, '255,240,210');
     g.restore();
   }
   /* Weapon stand: the render floats over a lit display plinth (glass top with its reflection, a light strip, the name plate) under a spotlight
@@ -4929,24 +4929,27 @@
     const pw = Math.round(Math.min(w * 0.88, Math.max(210, bw + 90)));
     const compact = h.k / (h.dpr || 1) < 0.8 || w < 470;
     holoPut(g, h, studioStage(h, pw, PT, info, bw, compact), 0, 0);
-    // the weapon's pose: bob, a slow rock, a hint of yaw, plus the kick of each shot
+    // the weapon's pose: a slow bob, plus the kick of each shot
     const shots = gun ? (h.stuShId === id ? h.stuSh : (h.stuShId = id, h.stuSh = studioShots(id, kind))) : [];
     const kickK = kind === 'launch' ? 6 : kind === 'charge' ? 5 : kind === 'shell' ? 3.6 : id === 'shotgun' ? 4.5 : kind === 'gun' ? 2.4 : kind === 'arc' ? 1.6 : 0.8;
     let kick = 0, lastShot = -9, flash = 0, flashI = -1;
     for (let i = 0; i < shots.length; i++) { const a = T - STU_TF - shots[i]; if (a >= 0) { kick = Math.max(kick, Math.exp(-a * 16) * (a < 0.03 ? a / 0.03 : 1)); if (a < 0.07) { flash = 1 - a / 0.07; flashI = i; } lastShot = Math.max(lastShot, STU_TF + shots[i]); } }
     if ((kind === 'flame' || kind === 'beam') && T > STU_TF && T < STU_TF + (kind === 'flame' ? 1 : 1.1)) kick = 0.35 + 0.25 * Math.sin(T * 90) * Math.sin(T * 37);
-    const bob = Math.sin(TAU * u) * 2.6 + (thr ? Math.sin(TAU * u * 2) * 0.8 : 0), rock = (thr ? 0.09 : mel ? 0.03 : 0.018) * Math.sin(TAU * u) - kick * Math.min(0.035, 0.008 * kickK);
-    const yaw = thr ? 1 : 1 - 0.045 * (0.5 - 0.5 * Math.cos(TAU * u)), wx = cx - kick * kickK, wy = PT - 8 - bh / 2 + bob;
+    /* the bob is blitted on whole device pixels while the weapon is still (a turned or scaled draw of a sprite this size costs ten times
+       more on a CPU canvas); the recoil kick and the throwables' slow rock use the full transform */
+    const still = !thr && kick < 0.004, bob = Math.sin(TAU * u) * 2.6 + (thr ? Math.sin(TAU * u * 2) * 0.8 : 0), rock = thr ? 0.09 * Math.sin(TAU * u) : -kick * Math.min(0.035, 0.008 * kickK);
+    const wx = still ? Math.round(cx * h.k) / h.k : cx - kick * kickK, wy0 = PT - 8 - bh / 2 + bob, wy = still ? Math.round(wy0 * h.k) / h.k : wy0;
     const pvx = -bw * 0.18, pvy = bh * 0.15; // the grip: the gun turns about it as it kicks
-    const toW = (lx, ly) => { const ax = lx * yaw - pvx, ay = ly - pvy, c = Math.cos(rock), n = Math.sin(rock); return [wx + pvx + ax * c - ay * n, wy + pvy + ax * n + ay * c]; };
+    const toW = (lx, ly) => { const ax = lx - pvx, ay = ly - pvy, c = Math.cos(rock), n = Math.sin(rock); return [wx + pvx + ax * c - ay * n, wy + pvy + ax * n + ay * c]; };
     // shadow and the reflection on the glass top
     if (!M) { SC.loading(g, h, t); return; }
     const S = studioSpr(h, M, s);
     g.save(); g.beginPath(); holoPath(g, [cx - pw / 2 + 14, PT - 10, cx + pw / 2 - 14, PT - 10, cx + pw / 2, PT + 5, cx - pw / 2, PT + 5], true); g.clip();
-    g.globalAlpha = 0.5; g.drawImage(S.rf, wx - S.dw * yaw / 2, PT - 7 + (PT - 8 - (wy + bh / 2)) * 0.5, S.dw * yaw, S.rh); g.restore();
+    const ry = PT - 7 + (PT - 8 - (wy0 + bh / 2)) * 0.5; if (still) holoBlit(g, h, S.rf, wx - S.dw / 2, ry, 0.5); else { g.globalAlpha = 0.5; g.drawImage(S.rf, wx - S.dw / 2, ry, S.dw, S.rh); } g.restore();
     // the gun itself, a cool rim from the top light, the light sweep and the flash on the metal
-    g.save(); g.translate(wx + pvx, wy + pvy); g.rotate(rock); g.translate(-pvx, -pvy); g.scale(yaw, 1);
-    g.drawImage(S.c, -S.dw / 2, -S.dh / 2, S.dw, S.dh);
+    if (still) holoBlit(g, h, S.c, wx - S.dw / 2, wy - S.dh / 2);
+    g.save(); g.translate(wx + pvx, wy + pvy); g.rotate(rock); g.translate(-pvx, -pvy);
+    if (!still) g.drawImage(S.c, -S.dw / 2, -S.dh / 2, S.dw, S.dh);
     const sw = (T - 0.5) / 1.5;
     if (sw > 0 && sw < 1) studioLit(g, h, S, Math.sin(sw * Math.PI) * 0.75, (lg, q) => { const X = (-0.25 + sw * 1.5) * S.W, Wd = S.W * 0.12, gr = lg.createLinearGradient(X - Wd, 0, X + Wd + S.H * 0.35, S.H);
       gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.42, 'rgba(225,238,255,.25)'); gr.addColorStop(0.5, 'rgba(255,255,255,.7)'); gr.addColorStop(0.58, 'rgba(225,238,255,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); lg.fillStyle = gr; lg.fillRect(0, 0, S.W, S.H); });
@@ -4975,13 +4978,13 @@
         if (kind === 'launch') { // the round leaving, and the backblast out of the rear
           const a = T - STU_TF - shots[0];
           if (a >= 0 && a < 0.22) { const x = mx + a * 1500, gr = g.createLinearGradient(x - 90, 0, x, 0); gr.addColorStop(0, 'rgba(255,190,110,0)'); gr.addColorStop(1, 'rgba(255,230,180,.9)');
-            g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = gr; g.lineWidth = 2.2; g.beginPath(); g.moveTo(Math.max(mx, x - 90), my); g.lineTo(x, my); g.stroke(); radial(g, x, my, 6, [[0, 'rgba(255,250,230,1)'], [1, 'rgba(255,180,90,0)']]); g.restore(); }
+            g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = gr; g.lineWidth = 2.2; g.beginPath(); g.moveTo(Math.max(mx, x - 90), my); g.lineTo(x, my); g.stroke(); holoDot(g, x, my, 7, 1, '255,190,110'); g.restore(); }
           if (a >= 0 && a < 2.2) { const [bx2, by2] = toW(bkL[0], bkL[1]);
             if (a < 0.12) studioFlash(g, bx2, by2, Math.PI + rock, 1.4, 1 - a / 0.12, hash(id) + 5, '255,170,80');
             for (let j = 0; j < 7; j++) { const r = rng(j * 13 + 3), q = a / 2.2; smokePuff(g, bx2 - 6 - a * (34 + r() * 46) * (1 - q * 0.45), by2 - a * (10 + r() * 18) + (r() - 0.5) * 12, 6 + a * (16 + r() * 14), 0.42 * (1 - q) * cl(a / 0.05), '176,182,192'); } }
         }
         if (kind === 'charge') { const c0 = T - STU_TF; // the charge building at the muzzle, then the shot
-          if (c0 > 0 && c0 < 0.75) { const q = c0 / 0.75; g.save(); g.globalCompositeOperation = 'lighter'; radial(g, mx, my, 4 + q * 12, [[0, `rgba(235,250,255,${0.5 + 0.5 * q})`], [0.4, `rgba(120,210,255,${0.5 * q})`], [1, 'rgba(120,210,255,0)']]);
+          if (c0 > 0 && c0 < 0.75) { const q = c0 / 0.75; g.save(); g.globalCompositeOperation = 'lighter'; holoDot(g, mx, my, 5 + q * 13, 0.5 + 0.5 * q, '120,210,255');
             const r = rng(Math.floor(T * 30)); g.strokeStyle = `rgba(170,230,255,${0.7 * q})`; g.lineWidth = 0.8; for (let j = 0; j < 3; j++) { const a2 = r() * TAU, l = 6 + r() * 10 * q; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + Math.cos(a2) * l * 0.5 + (r() - 0.5) * 3, my + Math.sin(a2) * l * 0.5); g.lineTo(mx + Math.cos(a2) * l, my + Math.sin(a2) * l); g.stroke(); } g.restore(); }
           const a = c0 - 0.75; if (a >= 0 && a < 0.3) { const k = 1 - a / 0.3; g.save(); g.globalCompositeOperation = 'lighter';
             const gr = g.createLinearGradient(mx, 0, w + 20, 0); gr.addColorStop(0, `rgba(235,250,255,${k})`); gr.addColorStop(1, `rgba(120,210,255,${0.3 * k})`); g.strokeStyle = gr;
@@ -4991,13 +4994,13 @@
       } else if (kind === 'flame') {
         const a0 = T - STU_TF;
         g.save(); g.globalCompositeOperation = 'lighter';
-        radial(g, mx + 1, my, 3.2, [[0, 'rgba(200,235,255,.95)'], [0.5, 'rgba(90,150,255,.6)'], [1, 'rgba(60,100,255,0)']]); // the pilot light
+        holoDot(g, mx + 1, my, 3.6, 0.95, '90,150,255'); // the pilot light
         if (a0 > 0 && a0 < 1) { const k = cl(a0 / 0.05) * cl((1 - a0) / 0.1), L = 34 + 8 * Math.sin(T * 53), c = Math.cos(rock), n = Math.sin(rock); // the hot core at the nozzle
           const gr = g.createLinearGradient(mx, my, mx + c * L, my + n * L); gr.addColorStop(0, `rgba(255,250,225,${0.95 * k})`); gr.addColorStop(0.4, `rgba(255,200,90,${0.7 * k})`); gr.addColorStop(1, 'rgba(255,120,30,0)');
           g.fillStyle = gr; g.beginPath(); g.moveTo(mx - n * 2.5, my + c * 2.5); g.lineTo(mx + c * L - n * 7, my + n * L + c * 7 - 4); g.lineTo(mx + c * L * 1.1, my + n * L - 3); g.lineTo(mx + c * L + n * 6, my + n * L - c * 6 - 5); g.lineTo(mx + n * 2.5, my - c * 2.5); g.closePath(); g.fill(); }
         for (let j = 0; j < 34; j++) { const te = j * 0.03, a = a0 - te; if (te > 1 || a < 0 || a > 0.42) continue; const r = rng(j * 7 + 1), q = a / 0.42, sp = 190 + r() * 60;
           const x = mx + Math.cos(rock) * a * sp + (r() - 0.5) * 10 * q, y = my + Math.sin(rock) * a * sp - q * q * 34 + (r() - 0.5) * 14 * q, rad = 4 + q * 17;
-          radial(g, x, y, rad, [[0, `rgba(255,${(236 - q * 110) | 0},${(160 - q * 140) | 0},${0.8 * (1 - q * 0.75)})`], [0.45, `rgba(255,${(140 - q * 70) | 0},30,${0.42 * (1 - q)})`], [1, 'rgba(190,50,10,0)']]); }
+          if (q < 0.4) holoDot(g, x, y, rad * 1.15, 0.85 * (1 - q), '255,170,70'); else holoDot(g, x, y, rad * 1.1, 0.75 * (1 - q), q < 0.7 ? '255,120,40' : '200,70,20', true); }
         g.restore();
         for (let j = 0; j < 5; j++) { const a = a0 - 0.3 - j * 0.16; if (a < 0 || a > 1.8) continue; smokePuff(g, mx + 50 + j * 12 + a * 16, my - 24 - a * 30, 9 + a * 16, 0.2 * (1 - a / 1.8) * cl(a / 0.2), '90,86,84'); }
       } else if (kind === 'beam') {
@@ -5007,17 +5010,17 @@
           g.strokeStyle = `rgba(255,90,50,${0.22 * k})`; g.lineWidth = 9; g.beginPath(); g.moveTo(mx, my); g.lineTo(ex, ey); g.stroke();
           g.strokeStyle = `rgba(255,150,90,${0.6 * k * fl})`; g.lineWidth = 3.2; g.stroke();
           g.strokeStyle = `rgba(255,245,225,${k})`; g.lineWidth = 1.1; g.stroke();
-          radial(g, mx, my, 12, [[0, `rgba(255,240,220,${k})`], [0.4, `rgba(255,120,60,${0.5 * k})`], [1, 'rgba(255,90,40,0)']]); g.restore(); }
+          holoDot(g, mx, my, 13, k, '255,120,60'); g.restore(); }
       } else if (kind === 'arc') {
         for (let i = 0; i < shots.length; i++) { const a = T - STU_TF - shots[i]; if (a < 0 || a > 0.16) continue; const k = 1 - a / 0.16, r = rng(i * 99 + Math.floor(T * 40));
           g.save(); g.globalCompositeOperation = 'lighter'; g.lineJoin = 'round';
           for (const [lw, al] of [[5, 0.18], [1.8, 0.7], [0.8, 1]]) { g.strokeStyle = lw > 2 ? `rgba(120,180,255,${al * k})` : `rgba(215,235,255,${al * k})`; g.lineWidth = lw; g.beginPath(); g.moveTo(mx, my); let x = mx, y = my; const L = Math.min(170, w - mx + 10), n = 9;
             const rr = rng(i * 7 + 2 + Math.floor(T * 40)); for (let j = 1; j <= n; j++) { x = mx + L * j / n; y = my + (rr() - 0.5) * 16 * Math.sin(j / n * Math.PI) + Math.tan(rock) * (x - mx); g.lineTo(x, y); } g.stroke(); }
-          radial(g, mx, my, 12 * k + 4, [[0, `rgba(230,245,255,${k})`], [1, 'rgba(120,180,255,0)']]); void r; g.restore(); }
+          holoDot(g, mx, my, 13 * k + 5, k, '120,180,255'); void r; g.restore(); }
       }
       // the flash lights the plinth top
       const pl = Math.max(flash * (kind === 'launch' ? 1.4 : 1), kind === 'flame' && T > STU_TF && T < STU_TF + 1 ? 0.5 : 0, kind === 'beam' && T > STU_TF && T < STU_TF + 1.1 ? 0.35 : 0);
-      if (pl > 0.02) { g.save(); g.globalCompositeOperation = 'lighter'; g.translate(Math.min(mx + 30, cx + pw / 2 - 20), PT - 1); g.scale(1, 0.14); radial(g, 0, 0, 130, [[0, `rgba(${fcol},${0.35 * Math.min(1, pl)})`], [1, `rgba(${fcol},0)`]]); g.restore(); }
+      if (pl > 0.02) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45 * Math.min(1, pl); g.drawImage(holoGlowSpr(fcol, false), Math.min(mx + 30, cx + pw / 2 - 20) - 130, PT - 19, 260, 36); g.restore(); }
     }
     // dust turning in the spotlight
     g.save(); g.globalCompositeOperation = 'lighter';
