@@ -8,6 +8,7 @@ const dir = process.argv[2];
 if (dir) await mkdir(dir,{recursive:true});
 const {page,close}=await game({freeze:true,seed:1425,init:()=>{
   localStorage.setItem('liberty.guide.seen','1');
+  if(!localStorage.getItem('hive_drop_v1')) localStorage.setItem('hive_drop_v1',JSON.stringify({difficulty:1})); // difficulty already chosen, so no first-launch question
 }});
 const shot=async name=>{
   if (dir) {
@@ -17,10 +18,7 @@ const shot=async name=>{
 };
 try {
   await page.evaluate(()=>GUIDE.end());
-  assert.equal(await page.locator('#frontForecast').textContent().then(t=>t.includes('Win +60%')),true);
-  await page.locator('#diff').fill('3');
-  assert.match(await page.locator('#frontForecast').textContent(),/Win .90%/);
-  await page.locator('#diff').fill('1');
+  assert.equal(await page.locator('#frontForecast').count(),0); // no planet orders or liberation forecast: one win liberates a planet
   await page.evaluate(() => openOperations());
   assert.equal(await page.isDisabled('#ops-elite'),true);
   await page.click('#ops-cape');
@@ -48,52 +46,50 @@ try {
     G.result='win'; G.overT=3; pauseGame();
     if(G.state!=='over'||!G.settled) throw Error('pause bypassed pending settlement');
     const first=exportSave(); endMission();showResult(true);
-    return [first===exportSave(),SAVE.samples,SAVE.war.tasks[0], SAVE.war.p[0], SAVE.wpn.rifle.k,G.xpGain,G.receipt.total,CommunityWar.stats().current.length];
+    return [first===exportSave(),SAVE.samples, SAVE.war.p[0], SAVE.wpn.rifle.k,G.xpGain,G.receipt.total,CommunityWar.stats().current.length];
   });
-  assert.deepEqual(rewards,[true,{c:7,r:1},1,60,20,290,8,1]);
+  assert.deepEqual(rewards,[true,{c:5,r:1},100,20,290,6,1]);
   if(dir) await page.waitForSelector('#medal .medal');
   await shot('results');
   await page.click('#againBtn');
-  assert.match(await page.locator('#frontOrders').textContent(),/Fieldwork/);
+  assert.equal(await page.locator('#frontOrders').count(),0); // planet orders are gone: one mission per planet
   const stage=await page.evaluate(()=>{
     const x=[];
+    replaceSave({tutDone:true,sound:false,difficulty:1});
     startMission(1);G.carried={c:2,r:1};G.sampleDrops=[{c:5,r:2}];G.result='lose';endMission();endMission();
-    x.push(G.salvage,G.receipt.total,G.xpGain,G.stealthXP,SAVE.war.tasks[0],SAVE.war.p[0],SAVE.wpn.rifle.k);
+    x.push(G.salvage,G.receipt.total,G.xpGain,SAVE.war.p[0],SAVE.wpn.rifle.k);
     startMission(1);G.result='win';G.optDone=true;endMission();
-    x.push(G.receipt.total,SAVE.war.tasks[0],SAVE.war.p[0],SAVE.lastFront.opened);
-    for(const deaths of [1,0,0]) {
-      warPick(1);startMission(1);G.result='win';G.deaths=deaths;endMission();
-      x.push(G.receipt.total,SAVE.war.tasks[0]);
-    }
-    x.push(SAVE.samples, SAVE.wpn.rifle.k);
+    x.push(SAVE.war.p[0],SAVE.lastFront.opened,SAVE.level);
+    warPick(1);startMission(1);G.result='win';endMission();
+    x.push(SAVE.war.p.filter(v=>v>=100).length,SAVE.level);
     return x;
   });
-  assert.deepEqual(stage,[3,3,50,0,1,50,20,3,2,100,2,0,2,1,3,0,3,{c:13,r:2},100]);
-  console.log('G14/G15 · duplicate settlement, loss salvage, field credit, stage payouts and replay');
+  assert.deepEqual(stage,[3,3,50,0,0,100,2,3,1,3]);
+  console.log('G14/G15 · duplicate settlement, loss salvage, field credit, one-win liberation and replay');
   await page.click('#againBtn');
   await page.click('#tRail [data-term="war"]');
   await page.mouse.move(40,40);
   await shot('routes');
   const war=await page.evaluate(()=>{
-    const P = warPlanets(1), i = 0;
-    replaceSave({level:1,best:2,war:{s:1,p:P.map((_,k)=>k===i?100:0),a:[{i,left:1}]}});
-    const route=P[0].adj[0], before=warOpen(warState(),P,route);
-    startMission(1); G.clock=121; G.state='pause';
+    const P = warPlanets(1);
+    replaceSave({level:3,best:3,war:{v:2,s:1,p:P.map((_,k)=>k===0?100:0),n:1}});
+    const before=warState().p.join();
+    startMission(3); G.clock=121; G.state='pause';
     const submissions=CommunityWar.stats().current.length;
     quitPenalty(); quitPenalty();
     if(CommunityWar.stats().current.length !== submissions + 1) throw Error('Penalised quit counted incorrectly');
-    const after=warOpen(warState(),P,route), expired=SAVE.war.p[0], report=sanitizeSave(SAVE).lastFront;
-    replaceSave({level:1,best:9,war:{s:1,p:P.map(()=>100),a:[{i,left:1}]}});
-    const victory=warAfterMission(1,true,1,false,()=>.99);
-    return [before,after,expired,report.lost,report.quit,victory.freed,victory.defended,SAVE.level,SAVE.sector,trimAllowed(SAVE,'pearl'),warState().tasks.length];
+    const after=warState().p.join(), report=sanitizeSave(SAVE).lastFront;
+    replaceSave({level:12,best:12,war:{v:2,s:1,p:P.map(pl=>pl.i===P.length-1?0:100),n:11}});
+    const victory=warAfterMission(12,true,1,false);
+    return [before===after,report.quit,victory.freed,SAVE.level,SAVE.sector,trimAllowed(SAVE,'pearl')];
   });
-  assert.deepEqual(war,[true,true,50,[1],true,true,true,10,2,true,0]);
-  console.log('G15 · expired defence, abandonment, retained lanes, sector handoff, saved report');
+  assert.deepEqual(war,[true,true,true,13,2,true]);
+  console.log('G15 · abandonment changes nothing, sector handoff after both bosses, saved report');
   await page.evaluate(()=>{
-    replaceSave({sector:2,level:11,best:11,xp:9000,wpn:{rifle:{k:450,a:{optic:'scope'}}},tutDone:true,booster:'budget',sound:false});
-    startMission(11);showStart();
+    replaceSave({sector:2,level:13,best:13,xp:9000,wpn:{rifle:{k:450,a:{optic:'scope'}}},tutDone:true,booster:'budget',sound:false});
+    startMission(13);showStart();
   });
-  assert.deepEqual(await page.evaluate(()=>[wpnLevel('rifle'),attEquipped('rifle'),SAVE.level,G.elite]),[6,['scope'],11,false]);
+  assert.deepEqual(await page.evaluate(()=>[wpnLevel('rifle'),attEquipped('rifle'),SAVE.level,G.elite]),[6,['scope'],13,false]);
   await page.evaluate(() => openOperations());await page.click('#ops-elite');
   await shot('elite');
   await page.click('#deployElite');
@@ -103,10 +99,10 @@ try {
     G.lives=0;updateReinforce(500);campaignReserve();x.push(G.lives);
     G.optDone=false;
     G.clock=420;G.result='win';endMission();
-    x.push(SAVE.elite[11],G.receipt.total,trimAllowed(SAVE,'aurora'));
-    warPick(11);eliteNext=true;startMission(11);
+    x.push(SAVE.elite[13],G.receipt.total,trimAllowed(SAVE,'aurora'));
+    warPick(13);eliteNext=true;startMission(13);
     G.clock=445;G.result='win';endMission();
-    x.push(SAVE.elite[11],G.receipt.total);
+    x.push(SAVE.elite[13],G.receipt.total);
     startMission(SAVE.level);x.push(G.elite,G.lives,DIFFS[SAVE.difficulty].lives+2);
     return x;
   });
@@ -141,7 +137,7 @@ try {
     }
     return {r,cost,gear};
   });
-  assert.equal(profile.r[0][6],'SMG');
+  assert.equal(profile.r[1][6],'SMG'); // no planet-order bonus any more: the SMG comes one drop later
   assert.equal(profile.r[9][9],5);
   console.log('G14 · scripted first ten deployments',JSON.stringify(profile));
   const styles=await page.evaluate(()=>{

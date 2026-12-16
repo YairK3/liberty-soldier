@@ -10,6 +10,7 @@ function mainFor(level) {
   let m = 'uplink';
   for (let L = 2; L <= level; L++) { const q = typeof quickFor === 'function' ? quickFor(L, m) : null; if (q) { m = q; continue; } /* 06e: Blitz or Eradication */ const opts = MAINS.filter(x => x !== m && !((x === 'alpha' || x === 'demo') && factionFor(L) !== 'bugs') && !(x === 'evac' && factionFor(L) === CODA_ID)); /* no Cantor or brood heart on Tithe maps */ m = opts[(mulberry32((L * 7919) ^ 0x0b1ec7)() * opts.length) | 0]; }
   // One new slot per seven. Never alter the RNG choices for existing missions.
+  if (typeof campBoss === 'function' && campBoss(level)) return 'boss'; // 04f: the last world of each campaign path
   return level > 0 && level % 7 === 0 ? 'sabotage' : m;
 }
 function genObjectives(w, level) {
@@ -35,6 +36,10 @@ function genObjectives(w, level) {
     slots.sort((a, b) => d2(b.x, b.y, w.start.x, w.start.y) - d2(a.x, a.y, w.start.x, w.start.y));
     w.den = { x: slots[0].x, y: slots[0].y };
     w.terminals = [];
+  } else if (w.main === 'boss') { // the colossus waits at the uplink spot farthest from the landing zone (genColossus places it)
+    slots.sort((a, b) => d2(b.x, b.y, w.start.x, w.start.y) - d2(a.x, a.y, w.start.x, w.start.y));
+    w.den = { x: slots[0].x, y: slots[0].y };
+    w.terminals = []; w.nestFree = true; // the giant is the job; nests are optional
   } else if (w.main === 'evac') genEvac(w, slots, rnd, clear, around); // 06c: the shelter, the route and the lifter pad
   else if (w.main === 'demo') genDemo(w, slots, rnd); // 06c: the brood heart
   else if (w.main === 'blitz' || w.main === 'erad') genQuick(w, slots, clear, level); // 06e: more nests, or the field camp
@@ -43,6 +48,7 @@ function genObjectives(w, level) {
   const swap = rnd() < 0.5;
   if (level >= 2 && (swap || (w.main === 'cells' && opt === 'blackbox') || (w.main === 'demo' && opt === 'tower'))) opt = rnd() < 0.5 ? 'eggs' : 'post';
   if (w.faction && w.faction !== 'bugs' && (opt === 'eggs' || opt === 'tower')) opt = 'post'; // Tithe maps: no brood farm or spore tower
+  if (w.main === 'boss' && opt === 'tower') opt = 'post'; // no stratagem jammer on a boss world
   if (opt !== w.optional) { delete w.tower; delete w.blackbox; w.optional = opt; }
   const keys = () => [w.start, w.extract].concat(slots, w.nests, w.evac ? [w.evac.pad] : []);
   const spot = (minStart, pad) => {
@@ -100,6 +106,7 @@ function mainDone() {
   if (w.sabotage) return w.sabotage.done;
   if (w.main === 'cells') return w.gen.done;
   if (w.main === 'alpha') return !!w.alphaDead;
+  if (w.main === 'boss') return !!(w.colo && w.colo.dead);
   if (w.main === 'evac' || w.main === 'demo') return m2MainDone(w);
   if (w.main === 'blitz' || w.main === 'erad') return qmMainDone(w); // 06e
   return w.terminals.every(t => t.done);
@@ -283,6 +290,7 @@ function mainCards(card, pips) {
     if (w.alphaDead) return op + card('o ok', 'KILL THE CANTOR', '✔');
     return op + card('o', 'KILL THE CANTOR', '', G.alphaLost ? 'Contact lost · follow the 4 s pulse' : G.alphaSeen ? 'Flank it · core opens after attacks' : 'Follow its song on the map', G.alphaSeen && a ? a.hp / a.max : null);
   }
+  if (w.main === 'boss') return op + bossCard(card);
   const done = doneCount();
   let h = op + card('b' + (done === 3 ? ' ok' : ''), 'UPLOAD DATA', done + '/3', pips(done, 3));
   for (const t of w.terminals) if (t.inside && !t.done && t.unlocked) h += card('b sub up', 'UPLOADING ' + t.label, Math.floor(t.progress * 100) + '%', '', t.progress);
@@ -303,6 +311,7 @@ function mainShort() { // tactical map header
   if (w.main === 'blitz' || w.main === 'erad') return qmShort(); // 06e
   if (w.main === 'cells') return 'CORES ' + w.gen.cells + '/3';
   if (w.main === 'alpha') return 'CANTOR ' + (w.alphaDead ? '✓' : 'AT LARGE');
+  if (w.main === 'boss') return bossName(w).toUpperCase() + ' ' + (mainDone() ? '✓' : 'ALIVE');
   return 'UPLINKS ' + doneCount() + '/3';
 }
 function mainStat() { // pause screen tile: [label, value]
@@ -312,6 +321,7 @@ function mainStat() { // pause screen tile: [label, value]
   if (w.main === 'blitz' || w.main === 'erad') return qmStat(); // 06e
   if (w.main === 'cells') return ['Cores', w.gen.cells + '/3'];
   if (w.main === 'alpha') return ['Cantor', w.alphaDead ? 'DOWN' : 'ALIVE'];
+  if (w.main === 'boss') return [bossName(w), mainDone() ? 'DOWN' : 'ALIVE'];
   return ['Uplinks', doneCount() + '/3'];
 }
 function mainBrief(objRow) {
@@ -321,6 +331,7 @@ function mainBrief(objRow) {
   if (w.main === 'blitz' || w.main === 'erad') return qmBrief(objRow); // 06e
   if (w.main === 'cells') return objRow('b', 'relay', 'Warden relay', 'Carry 3 cores with a sidearm, then defend the relay');
   if (w.main === 'alpha') return objRow('o', 'cantor', 'The Cantor', 'Follow its song on the map and target its back');
+  if (w.main === 'boss') return bossBrief(objRow);
   return objRow('b', 'uplink', '3 Uplinks', 'Enter each code and hold for 16 s');
 }
 function optBrief(objRow) {

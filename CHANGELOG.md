@@ -6,6 +6,18 @@
 - Difficulty left the briefing. A new game asks for it once on the first launch (Easy, Normal, Hard or Extreme with what each means), and after that it lives in Systems · Settings under Gameplay.
 - Mission modifiers, the drop kit box and the optional planet-orders box are gone from Mission Prep, and the footer no longer shows Terminals and Operations.
 
+## 2026-12-16 · Campaign: two fronts, one mission per planet, a boss at the end
+- The war map is now two fronts side by side: the Swarm front and the Tithe front, six planets each, joined to your destroyer. Each planet is one mission: win it and it is liberated and the next planet on that front opens. A loss or a quit changes nothing, so just try again.
+- The Tithe front opens once your first Swarm world is free. Each front ends on a boss world: kill the Diapason (Swarm) or the Escheat (Tithe) to liberate the front. Beat both bosses to free the sector and start the next campaign.
+- Removed: the Daily Op, Major Orders, planet orders (First cut, Fieldwork, Holdfast), defence events on liberated planets and multi-mission operations. The giants no longer turn up as optional targets on ordinary planets; they wait for you on the boss worlds.
+- No two planets in a sector share a name any more.
+
+## 2026-12-16 · Armory rework
+- Melee weapons have their own MELEE tab in the Armory, next to SECONDARY (keys 1-5 now pick the tabs).
+- The Armory shows one weapon type at a time: pick Assault Rifles, Pistols, Heavy armour and so on with Z/C or the category tabs, and only that type's cards are listed.
+- Every armour set has its own emblem: its own badge shape and colour, helmet, build and chest insignia (an eye for the Skein, a bolt for the Courier, the star for the Oath Line, a medic cross, a grenade bandolier, an anvil). Locked sets show their emblem dimmed instead of a black silhouette.
+- The soldier in the armour bay turns smoothly instead of stepping, and turns smoothly when you drag him too.
+
 ## 2026-12-16 · In-game graphics pass: terrain, units, atmosphere
 - The ground of every planet is rebuilt from photo-scanned soil, rock, ash, snow and ice, with scree round boulders, trampled earth round nests and cleared ground at landing pads. The land changes as you walk instead of repeating.
 - Craters have real depth, lava runs in fissures with glowing pockets, and ponds, mud and deep snow look like what they are. The Frost world is a cold, pale snowfield with dark ice instead of a blue cartoon.

@@ -1,4 +1,4 @@
-/* ===================== colossi: one giant per faction (an optional "kill it" target from mission 6) =====================
+/* ===================== colossi: one giant per faction (the final boss of each campaign path, see campBoss in 04f) =====================
    Brood: the Diapason, a tunnelling worm. It hunts you underground as a moving mound, then either bursts up and arcs across a
    telegraphed lane (the low ends of the arc smash and fling whatever they cross) or rears up out of a hole and spits bile.
    Weak points: its open mouth and the joints that glow in a wave down its body; plates shrug off small arms.
@@ -24,6 +24,7 @@ const COLO = {
     tip: 'Optional. A hovering conductor that keeps nearby Coda shields full. Its shell opens after each volley: hit it then.' },
 };
 const COLO_KIND = { bugs: 'worm', tithe: 'foundry', coda: 'fermata' };
+const BOSS_HP = 1.5; // hp multiplier when a colossus is a campaign path's final boss
 const COLO_LAIR = 760; // waking range from the lair / the colossus
 G.colossi = []; G.coloN = 0;
 if (typeof ORDER_TYPES !== 'undefined' && !ORDER_TYPES.some(o => o.k === 'colossus')) ORDER_TYPES.push({ k: 'colossus', text: n => 'Kill ' + n + ' giants', goal: 2, min: 6 }); // Major Order
@@ -45,8 +46,9 @@ function genColossus(w, level, clear) {
   const kind = COLO_KIND[w.faction || 'bugs'];
   if (!kind || (o && o !== kind && COLO[o] && COLO[o].fac !== (w.faction || 'bugs'))) return;
   const rnd = mulberry32((level * 31337) ^ 0xc0105);
-  const roll = rnd(), ex = rnd() < 0.6;
-  if (!o && (level < 6 || roll > 0.4)) return;
+  rnd(); const ex = rnd() < 0.6;
+  if (w.main === 'boss' && w.den) { w.colo = { kind, x: w.den.x, y: w.den.y, dead: false, ex: false, boss: true }; return; } // the path's final world: the giant is the main objective
+  if (!o) return; // the giants only appear on a campaign path's boss world now (or when a test forces one)
   const keys = [w.start, w.extract, w.tower, w.gen, w.den, w.clutch, w.post, w.roost, w.evac, w.evac && w.evac.pad, w.heart].concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests).filter(Boolean);
   for (let i = 0; i < 400; i++) {
     const x = 400 + rnd() * (w.W - 800), y = 400 + rnd() * (w.H - 800);
@@ -61,6 +63,7 @@ function coloStart(w) {
   if (!w.colo || w.colo.dead || G.tut) return;
   const B = spawnColossus(w.colo.kind, w.colo.x, w.colo.y);
   if (B) B.lair = w.colo;
+  if (B && w.colo.boss) { B.hp = B.max = B.ghost = B.max * BOSS_HP; B.boss = true; } // a final boss: tougher than the optional giant
 }
 
 /* ---------- spawning ---------- */
@@ -460,14 +463,33 @@ const COLO_ICON = {
 function coloIcons() { if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.worm) Object.assign(OBJ_ICON, COLO_ICON); }
 function coloIconKey() { coloIcons(); const c = G.world && G.world.colo; return c ? c.kind : 'worm'; }
 function coloCard(card) {
-  const c = G.world.colo; if (!c) return '';
+  const c = G.world.colo; if (!c || c.boss) return ''; // a boss shows as the main objective (bossCard)
   const B = (G.colossi || [])[0], d = COLO[c.kind];
   return card('o opt colo' + (c.dead ? ' ok' : B && B.awake ? ' act' : ''), d.name.toUpperCase(), c.dead ? '✔' : '', c.dead ? '' : B && B.awake ? 'Heavy weapons' : 'Optional giant', B && !c.dead && B.hp < B.max ? B.hp / B.max : null);
 }
 function coloBrief(objRow) {
-  const c = G.world.colo; if (!c) return '';
+  const c = G.world.colo; if (!c || c.boss) return '';
   coloIcons();
   return objRow('o opt', c.kind, COLO[c.kind].name, COLO[c.kind].tip, 'Optional');
+}
+
+/* ---------- a campaign path's final boss (main objective 'boss', 06b) ---------- */
+const BOSS_TIP = {
+  worm: 'Final boss. The Diapason tunnels under you: leave the red lane, then hit its mouth and the glowing joints with heavy weapons.',
+  foundry: 'Final boss. The Escheat walks and drops Bailiff squads: shoot off its chin gun, hit the open belly or the core at the back.',
+  fermata: 'Final boss. The Fermata keeps Coda shields full: hit its shell while it is open.',
+};
+function bossName(w) { return w.colo ? COLO[w.colo.kind].name : 'Colossus'; }
+function bossCard(card) {
+  const w = G.world, c = w.colo; if (!c) return '';
+  const B = (G.colossi || [])[0], name = 'KILL THE ' + bossName(w).toUpperCase();
+  if (c.dead) return card('o ok colo', name, '✔');
+  return card('o colo' + (B && B.awake ? ' act' : ''), name, '', B && B.awake ? 'Final boss · heavy weapons' : 'Final boss · its lair is marked', B && B.hp < B.max ? B.hp / B.max : null);
+}
+function bossBrief(objRow) {
+  const c = G.world.colo; if (!c) return '';
+  coloIcons();
+  return objRow('o', c.kind, 'Final boss · ' + COLO[c.kind].name, BOSS_TIP[c.kind] || COLO[c.kind].tip);
 }
 
 /* ---------- drawing ---------- */
