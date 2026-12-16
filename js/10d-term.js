@@ -476,7 +476,9 @@ const TERM = (() => {
     $('shipTerm').addEventListener('mousemove', onHover);
     buildLegacy();
     chrome();
-    if (!st.id) { const a = ALIAS[G.briefTab || 'mission']; if (a) { st.id = a[0]; st.tab = a[1]; } }
+    // first open, or code picked another old tab id before calling showStart() (G.briefTab = 'mission' after a restart or an operation start)
+    const want = G.briefTab || 'mission';
+    if (!st.id || want !== legacyId()) { const a = ALIAS[want]; if (a) { st.id = a[0]; st.tab = a[1]; } else if (defs[want]) { st.id = want; st.tab = null; } }
     go(st.id || HOME, st.tab, null, true);
   }
   function close() { opened = false; cancelAnimationFrame(ringRaf); ringRaf = 0; ringOn = null; if (st.rendered && st.rendered.leave) try { st.rendered.leave(); } catch (e) { console.error(e); } st.rendered = null; }
