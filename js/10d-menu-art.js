@@ -11,7 +11,10 @@
    getEmblem({ size = 28, cls })                             the terminal helmet emblem (fill = currentColor)
    getUiGlyph(name, { size, cls })                           lock, check, req, medal, sample-c/-r/-s, xp, star, arrow-U/D/L/R
    arrowGlyphs(code, { typed, size })                        a stratagem code as crisp triangle glyphs
-   startPreview(canvas, { kind: 'stratagem'|'module'|'weapon', id })  animated preview scene; returns { set(spec), stop() }
+   startPreview(canvas, { kind: 'stratagem'|'module'|'weapon', id, tier })  animated preview scene (one shared rAF loop, stops
+                                                             when the canvas leaves the DOM); returns { live: true, set(spec), stop(), freeze(sec),
+                                                             play() }. Another kind gives { live: false } and set() returns false for one, so a
+                                                             screen can draw its own. Each frame resets the context state before and after.
    MENU_ART                                                  id lists for tests and the contact sheet (tools/menu-art/sheet.mjs) */
 (() => {
   'use strict';
@@ -339,7 +342,8 @@
   /* placeholders replaced below by the weapon renders and the preview engine */
   let WEAPON_ART = null, PREVIEW = null;
   function getWeaponRender(id, o) { return WEAPON_ART ? WEAPON_ART.render(id, o || {}) : iconSvg(FALLBACK, FAM.none, o, 'wpn'); }
-  function startPreview(canvas, spec) { return PREVIEW ? PREVIEW.start(canvas, spec) : { set() {}, stop() {} }; }
+  const NO_PREVIEW = () => ({ live: false, set() { return false; }, stop() {}, freeze() { return this; }, play() { return this; } });
+  function startPreview(canvas, spec) { return PREVIEW ? PREVIEW.start(canvas, spec) : NO_PREVIEW(); }
 
   const MENU_ART = {
     INK, FAM, ICONS, MODS, BOOS, FALLBACK, uid, esc, paint, iconSvg,
@@ -1344,10 +1348,10 @@
   const JET_SMK = { sD: [50, 40, 34], sK: [30, 24, 21], sG: [150, 148, 146], sV: [212, 206, 198], sGas: [126, 196, 64], sDu: [124, 96, 70], sB: [130, 200, 255] };
   const jetY = z => GY + 4 + z * 52, jetS = z => 0.7 + z * 1.6; // depth z 0 (horizon) .. 1 (by the camera) -> feet y and scale
   const jetR = (i, s) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); }; // a stable random per index
-  const jetRim = (h, a) => ca(PAL[h.sc.pal].sun, a);
+  const jetRim = (h, a) => ca((PAL[h.sc.pal] || PAL.dusk).sun, a);
   const jetHex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
   const jetMix = (a, b, k) => { const A = jetHex(a), B = jetHex(b); return `rgb(${Math.round(A[0] + (B[0] - A[0]) * k)},${Math.round(A[1] + (B[1] - A[1]) * k)},${Math.round(A[2] + (B[2] - A[2]) * k)})`; };
-  const jetCol = (h, z) => jetMix('#100a07', PAL[h.sc.pal].far, cl((1 - z) * 0.55)); // bugs fade into the haze with distance
+  const jetCol = (h, z) => jetMix('#100a07', ((PAL[h.sc.pal] || PAL.dusk).m || ['#4c2216'])[0], cl((1 - z) * 0.55)); // bugs fade into the haze with distance
   function jetNoise(seed) {
     const r = rng(seed), v = new Float32Array(64); for (let i = 0; i < 64; i++) v[i] = r();
     const at = (X, Y) => v[(Y & 7) * 8 + (X & 7)];
@@ -4337,7 +4341,7 @@
     const W = Math.max(2, Math.round(cw * dpr)), H = Math.max(2, Math.round(chh * dpr));
     if (cv.width !== W || cv.height !== H || !h.bg) { cv.width = W; cv.height = H; h.dpr = dpr; h.k = H / BH; h.w = W / h.k; h.bg = buildBg(h); h.ov = buildOv(h); }
     const g = cv.getContext('2d'), t = h.fixed != null ? h.fixed : (now - h.t0) / 1000, u = (t % h.sc.P) / h.sc.P;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    ctxReset(g); // the canvas may be shared with other drawing (the Ship screen's schematic), so start from a clean state
     g.drawImage(h.bg, 0, 0);
     g.setTransform(h.k, 0, 0, h.k, 0, 0);
     try { (SC[h.sc.key] || SC.loading)(g, h, t, u); } catch (e) { if (window.__auDebug) console.warn(e); }
@@ -4346,7 +4350,14 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(h.ov, 0, 0);
     const sb = ((t * 0.25) % 1) * H; g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(0, sb, W, Math.max(2, H * 0.04));
+    ctxReset(g);
   }
+  function ctxReset(g) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.filter = 'none'; g.shadowBlur = 0; g.shadowOffsetX = 0; g.shadowOffsetY = 0; g.shadowColor = 'rgba(0,0,0,0)';
+    g.imageSmoothingEnabled = true; if (g.setLineDash) g.setLineDash([]); g.lineDashOffset = 0;
+  }
+  const KNOWN = { stratagem: 1, module: 1, weapon: 1 }; // kinds with scenes; anything else gets live: false so a screen can draw its own
   function loop(now) {
     raf = 0;
     for (const h of LIVE) {
@@ -4358,11 +4369,16 @@
     if (LIVE.size) raf = requestAnimationFrame(loop);
   }
   function start(cv, spec) {
-    if (!cv || !cv.getContext) return { set() {}, stop() {}, freeze() {} };
+    const spec0 = Object.assign({ kind: 'stratagem' }, spec);
+    if (!cv || !cv.getContext || !KNOWN[spec0.kind]) return { live: false, set() { return false; }, stop() {}, freeze() { return this; }, play() { return this; } };
     if (cv.__maPrev) cv.__maPrev.stop();
-    const h = { cv, spec: Object.assign({ kind: 'stratagem' }, spec), t0: performance.now(), bg: null, fixed: null, drawn: false, seen: false };
+    const h = { cv, live: true, spec: spec0, t0: performance.now(), bg: null, fixed: null, drawn: false, seen: false };
     h.sc = sceneFor(h.spec);
-    h.set = s => { h.spec = Object.assign({ kind: 'stratagem' }, s); h.sc = sceneFor(h.spec); h.bg = null; h.t0 = performance.now(); h.drawn = false; holoArt(h); if (!LIVE.has(h)) LIVE.add(h); if (!raf) raf = requestAnimationFrame(loop); return h; };
+    h.set = s => { // same canvas, new item: returns false (and stops) for a kind with no scene
+      const sp = Object.assign({ kind: 'stratagem' }, s);
+      if (!KNOWN[sp.kind]) { h.stop(); return false; }
+      h.spec = sp; h.sc = sceneFor(sp); h.bg = null; h.t0 = performance.now(); h.drawn = false; h.fixed = null; holoArt(h);
+      cv.__maPrev = h; if (!LIVE.has(h)) LIVE.add(h); if (!raf) raf = requestAnimationFrame(loop); return h; };
     h.stop = () => { LIVE.delete(h); if (cv.__maPrev === h) cv.__maPrev = null; };
     h.freeze = sec => { h.fixed = sec != null ? sec : h.sc.P * h.sc.hero; h.drawn = false; frame(h, 0); h.drawn = true; return h; };
     h.play = () => { h.fixed = null; h.t0 = performance.now(); return h; };
