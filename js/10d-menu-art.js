@@ -1596,12 +1596,30 @@
     const b = big ? [-33, -33.5, 33.5, 2.5] : dir < 0 ? [-28, -23.5, 30.5, 2] : [-30.5, -23.5, 28, 2];
     slBlit(g, slBake(h, key, K, [b[0] * s, b[1] * s, b[2] * s, b[3] * s], cg => { if (rim) bug(cg, 0.5 * s, -0.7 * s, s, p, dir, rim, false, big); bug(cg, 0, 0, s, p, dir, col, eye, big); }), x, y);
   }
+  /* a trooper standing still (fixed aim and rim): baked once per look and scale, then blitted */
+  function solStill(g, x, y, s, aim, rim) {
+    const h = curH(g), K = h ? slScale(g) : 0;
+    if (!(K > 0)) { soldier(g, x, y, s, aim, rim); return; }
+    slBlit(g, slBake(h, 'sol|' + s + '|' + aim + '|' + rim + '|' + K.toFixed(4), K, [-17 * s, -46 * s, 28.5 * s, 1.5 * s], cg => soldier(cg, 0, 0, s, aim, rim)), x, y);
+  }
+  /* a corpse at rest: baked already turned (so it blits 1:1 instead of through a rotated, filtered blit); false when it can't be */
+  function jetCorpse(g, ax, ay, s, rot, dir, o) {
+    const h = curH(g), K = h ? slScale(g) : 0; if (!(K > 0)) return false;
+    const m = g.getTransform(); if (m.b || m.c || m.a !== m.d) return false;
+    const big = o.big, b = big ? [-33, -33.5, 33.5, 2.5] : dir < 0 ? [-28, -23.5, 30.5, 2] : [-30.5, -23.5, 28, 2], c = Math.cos(rot), n = Math.sin(rot);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const [px, py] of [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]]) { const X = px * s * c - (py + 8) * s * n, Y = px * s * n + (py + 8) * s * c; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
+    const ph = o.ph0 || 0, col = o.char || '#0b0705', key = 'd' + (big ? 1 : 0) + dir + '|' + s.toFixed(4) + '|' + K.toFixed(4) + '|' + ph.toFixed(4) + '|' + hexCol(col) + '|' + rot.toFixed(4);
+    slBlit(g, slBake(h, key, K, [x0 - 1, y0 - 1, x1 + 1, y1 + 1], cg => { cg.rotate(rot); bug(cg, 0, 8 * s, s, ph, dir, col, false, big); }), ax, ay);
+    return true;
+  }
   function jetBug(g, x, y, s, dir, ph, o) {
     const a = o.a == null ? 1 : o.a; if (a <= 0.01) return;
     g.globalAlpha = a;
     if (o.dead != null && o.dead >= 0) {
       const f = o.fling || JET_STILL, T = f[3], tt = Math.min(o.dead, T), q = tt / T, fl = sm((o.dead - T) / 0.16); // flies tilted, rolls over when it lands
-      g.save(); g.translate(x + f[0] * tt, y - f[1] * tt * (1 - q) - 8 * s + fl * 3 * s); g.rotate((f[2] < 0 ? -0.5 : 0.5) * Math.sin(q * Math.PI) + f[2] * fl); bugPair(g, 0, 8 * s, s, o.ph0 || 0, dir, o.char || '#0b0705', null, false, o.big, true); g.restore();
+      const ax = x + f[0] * tt, ay = y - f[1] * tt * (1 - q) - 8 * s + fl * 3 * s, rot = (f[2] < 0 ? -0.5 : 0.5) * Math.sin(q * Math.PI) + f[2] * fl;
+      if (!(fl >= 1 && jetCorpse(g, ax, ay, s, rot, dir, o))) { g.save(); g.translate(ax, ay); g.rotate(rot); bugPair(g, 0, 8 * s, s, o.ph0 || 0, dir, o.char || '#0b0705', null, false, o.big, true); g.restore(); }
     } else bugPair(g, x, y, s, ph, dir, o.col, o.rim, o.eye, o.big, false);
     if (o.burn > 0) {
       g.globalCompositeOperation = 'lighter';
@@ -2132,7 +2150,7 @@
       else orbTroop(g, h, T, vis, [it.b], E, 2.4, 1.5);
     }
     for (const e of E) orbIncoming(g, e.x, e.y, T, e.t, 0.34, 0.7 + e.z * 0.7, '255,190,120');
-    soldier(g, w * 0.08, jetY(0.98), 1.7, -0.12, jetRim(h, 0.75));
+    solStill(g, w * 0.08, jetY(0.98), 1.7, -0.12, jetRim(h, 0.75));
   }
 
   /* ---- Orbital Veil: smoke shells land in a line and raise a wall that swallows the advancing bugs ---- */
@@ -2158,7 +2176,7 @@
     for (const b of B) { const x = b.x0 - b.sp * T, s = jetS(b.z); jetPut(g, jetGlow('255,110,60'), x - 13 * s, jetY(b.z) - 11.5 * s, 7 * s, 7 * s, 0.5 * fade * (0.5 + 0.5 * Math.sin(T * 3 + b.i))); }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     for (const sh of S) orbIncoming(g, sh.x, yw, T, sh.t, 0.32, 1, '220,220,220');
-    soldier(g, w * 0.12, jetY(0.97), 1.7, -0.08, jetRim(h, 0.75));
+    solStill(g, w * 0.12, jetY(0.97), 1.7, -0.08, jetRim(h, 0.75));
   }
 
   /* ---- Tactical Nuke: a long red warning, a white-out, then a fireball that climbs into a mushroom over a racing shock ring ---- */
