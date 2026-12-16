@@ -233,31 +233,11 @@ function paintRock(rk) { // scanned boulders: body atlas, mirroring and the ash 
   return paintOn() && typeof sceneryRock === 'function' && sceneryRock(rk);
 }
 /* ---------- nests ---------- */
-function paintHole(h, dead) {
-  if (!paintOn()) return false;
-  const im = pimg('nest-' + paintBiomeOf(G.world)); if (!im) return false;
-  const v = ((h.rot * 10) | 0) % 3, S = h.r * 1.85 / PB.nest.frac; pCell(ctx, im.scenery || im, im.scenery ? PB.nest.cell / 2 : PB.nest.cell, PB.nest.cols, dead ? v + 3 : v, h.x, h.y, S);
-  if (!dead) {
-    ctx.fillStyle = 'rgba(3,5,10,.9)';
-    ctx.beginPath();
-    ctx.ellipse(h.x, h.y, h.r * .73, h.r * .62, h.rot, 0, TAU);
-    ctx.fill();
-  }
-  return true;
+function paintHole(h, dead) { // burrow mouths and the nest floor live in 07l-scenery
+  return paintOn() && typeof sceneryHole === 'function' && sceneryHole(h, dead);
 }
 function paintNestWeb(n) {
-  if (!paintOn() || n.fab || n.spire) return; const im = pimg('nestweb-' + paintBiomeOf(G.world)); if (!im) return;
-  const S = (n.creepR || 260) * 2.3;
-  ctx.save();
-  ctx.globalAlpha *= n.dead ? 0.42 : 0.95;
-  ctx.drawImage(im.scenery || im, n.x - S/2, n.y - S/2, S, S);
-  const strands = !n.dead && pTint('nestwebglow', '140,255,90');
-  if (strands) {
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha *= .46 + .12 * Math.sin(G.t * 2);
-    ctx.drawImage(strands, n.x - S/2, n.y - S/2, S, S);
-  }
-  ctx.restore();
+  if (paintOn() && !n.fab && !n.spire && typeof sceneryNestFloor === 'function') sceneryNestFloor(n);
 }
 /* ---------- bugs (called inside drawAlien's rotated + scaled body frame) ---------- */
 function paintBug(a, t, R, vs, fl) { // body atlas + hurt flash (layout and drawing in 07e-paint-bugs)
@@ -277,8 +257,7 @@ function paintGlow(gg, w, vis) {
   gg.globalAlpha = 1;
 
   // ash rock fissures: sceneryGlow (07l-scenery), from its own hook in renderLighting
-  if (pimg('nest-' + b)) { const c = pTint('nestglow', '145,255,56'); if (c) for (const n of w.nests) { if (n.fab || n.spire || !vis(n.x, n.y, 300)) continue; for (const h of n.holes) if (!h.dead) { gg.globalAlpha = 0.7 + 0.3 * Math.sin(t * 2 + h.rot); pCell(gg, c, PB.nest.cell, PB.nest.cols, ((h.rot * 10) | 0) % 3, h.x, h.y, h.r * 1.85 / PB.nest.frac); } }
-    const wc = pTint('nestwebglow', '140,255,90'); if (wc && pimg('nestweb-' + b)) for (const n of w.nests) { if (n.fab || n.spire || n.dead || !vis(n.x, n.y, 320)) continue; const S = (n.creepR || 260) * 2.3; gg.globalAlpha = 0.3 + 0.12 * Math.sin(t * 1.3 + n.x); gg.drawImage(wc, n.x - S / 2, n.y - S / 2, S, S); } }
+  // nest throats and floor pores: sceneryGlow (07l-scenery)
   gg.globalAlpha = 1;
   // bug glow masks: paintGlowBugs (07e-paint-bugs)
   const p = G.player;

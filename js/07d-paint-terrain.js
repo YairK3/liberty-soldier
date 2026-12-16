@@ -85,7 +85,7 @@ function paintStalk(n, s) { // one spore stalk: stem strip from the root to the 
 }
 function paintSacs(n) { // the painted sac sprite (rocks.js bakeSac, 256 px, radius ~0.4) in place of sacSprite()
   if (!paintOn()) return false; const im = pimg('sac'); if (!im) return false;
-  for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(G.t * 2.4 + q.ph), s = q.s * (0.9 + pu * 0.18) * 1.25; ctx.drawImage(im, q.x - s, q.y - s, s * 2, s * 2); }
+  for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(G.t * 2.4 + q.ph), s = q.s * (0.94 + pu * 0.1) * 1.5; ctx.drawImage(im, q.x - s, q.y - s, s * 2, s * 2); }
   return true;
 }
 function paintCreep(n) { // ash worlds: the living membrane, clipped to the creep blob, over the faded procedural creep (which gives the soft rim)

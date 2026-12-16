@@ -11,7 +11,7 @@
 const NS = { cell: 512, cols: 3, HOLE_FRAC: 0.225, floor: 2048, FLOOR_EXT: 2.3, sac: 256 };
 const MAT = { // linear albedo
   hive:  { resin: [0.034, 0.019, 0.009], pale: [0.095, 0.058, 0.024], flesh: [0.075, 0.022, 0.016], crust: [0.03, 0.018, 0.011], bounce: [0.5, 0.33, 0.24], dust: [0.11, 0.06, 0.04], frost: 0 },
-  ash:   { resin: [0.016, 0.012, 0.017], pale: [0.055, 0.04, 0.052], flesh: [0.065, 0.018, 0.024], crust: [0.013, 0.011, 0.015], bounce: [0.22, 0.2, 0.22], dust: [0.04, 0.038, 0.04], frost: 0 },
+  ash:   { resin: [0.02, 0.015, 0.021], pale: [0.085, 0.062, 0.08], flesh: [0.065, 0.018, 0.024], crust: [0.013, 0.011, 0.015], bounce: [0.22, 0.2, 0.22], dust: [0.04, 0.038, 0.04], frost: 0 },
   frost: { resin: [0.028, 0.023, 0.021], pale: [0.08, 0.072, 0.068], flesh: [0.065, 0.022, 0.022], crust: [0.024, 0.024, 0.028], bounce: [0.55, 0.65, 0.85], dust: [0.44, 0.485, 0.55], frost: 1 },
 };
 const GLOWC = [0.55, 1.0, 0.22]; // bioluminescence: yellow-green, kept small and deep
@@ -67,7 +67,7 @@ function holeField(biome, v, dead) {
     if (body <= 0.004) { o.a = 0; return; }
     const wet = 0.5 + 0.5 * n1;
     if (mat >= 2) { const g = 0.6 + n2 * 0.8; c = [M.dust[0] * g * 0.3, M.dust[1] * g * 0.3, M.dust[2] * g * 0.3]; rgh = 0.9; }
-    else { c = mix3(M.resin, M.pale, clamp((isRoot ? 0.25 : 0.1) + (n2 - 0.5) * 0.5 + smooth(0.25, 0.6, h / Hc) * 0.22, 0, 1)); c = mix3(c, M.flesh, mat * 0.7); rgh = isRoot ? 0.42 : mix(0.5, 0.2, mat) - wet * 0.14;
+    else { c = mix3(M.resin, M.pale, clamp((isRoot ? 0.25 : 0.1) + (n2 - 0.5) * 0.5 + smooth(0.3, 0.85, h / Hc) * 0.6, 0, 1)); c = mix3(c, M.flesh, mat * 0.7); rgh = isRoot ? 0.42 : mix(0.5, 0.2, mat) - wet * 0.14;
       const k = 0.75 + 0.5 * n1; c = [c[0] * k, c[1] * k, c[2] * k];
       const deep = smooth(0.2, 1, wall); c = [c[0] * (1 - deep * 0.9), c[1] * (1 - deep * 0.93), c[2] * (1 - deep * 0.93)]; }
     if (dead) { const soot = 0.55 + 0.35 * smooth(0.3, 0.7, n1); c = [c[0] * (1 - soot) + 0.018 * soot, c[1] * (1 - soot) + 0.017 * soot, c[2] * (1 - soot) + 0.018 * soot]; rgh = Math.max(rgh, 0.75); }
@@ -76,7 +76,7 @@ function holeField(biome, v, dead) {
     // mucus strands stretched across a live mouth (they cast shadows down the throat)
     for (const s of strands) { const d = Math.abs(u * s.nx + vv * s.ny - s.off), along = Math.abs(-u * s.ny + vv * s.nx); if (d < s.w && rw < rc * 1.02) { const sag = 0.16 * (1 - Math.min(1, along / 0.9) ** 2), top = Hc * 0.9 - sag + Math.sqrt(1 - (d / s.w) ** 2) * s.w; if (top > h) { h = top; c = mix3(M.pale, [0.5, 0.46, 0.3], 0.5); rgh = 0.16; mat = 0; wall = 0; } } }
     o.h = h; o.c = c; o.rgh = clamp(rgh, 0.08, 1); o.a = body;
-    if (!dead) { const core = smooth(0.27, 0.0, rw / t0), rim = smooth(0.5, 0.95, wall) * 0.05 * (0.5 + n2); o.emi = core * core * 1.3 + rim; }
+    if (!dead) { const core = smooth(0.21, 0.0, rw / t0), rim = smooth(0.5, 0.95, wall) * 0.03 * (0.5 + n2); o.emi = core * core * 1.2 + rim; }
   };
 }
 /* ---------- nest floor ---------- */
@@ -85,11 +85,11 @@ function floorMaps(size, half) { // tendril height (px) stamped from meandering,
   const stamp = (x, y, w) => { const R = w * ppu, cx = (x + half) * ppu, cy = (y + half) * ppu, x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(size - 1, Math.ceil(cx + R)), y0 = Math.max(0, Math.floor(cy - R)), y1 = Math.min(size - 1, Math.ceil(cy + R));
     for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) { const d2 = (px + 0.5 - cx) ** 2 + (py + 0.5 - cy) ** 2; if (d2 < R * R) { const hh = Math.sqrt(R * R - d2) * 0.8; const i = py * size + px; if (hh > T[i]) T[i] = hh; } } };
   const run = (x, y, a, w, len, depth) => { const step = 0.5 / ppu, ph = r() * TAU, f1 = 3 + r() * 4, bend = (r() - 0.5) * 1.2, total = len; let s = 0, nextB = len * (0.22 + r() * 0.2);
-    while (s < total) { const t = s / total, ww = w * Math.pow(1 - t, 0.7) * (1 + 0.09 * Math.sin(s * 55 + ph)) + 0.0035; stamp(x, y, ww);
-      a += (Math.sin(s * f1 + ph) * 1.6 + bend) * step; x += Math.cos(a) * step; y += Math.sin(a) * step; s += step;
-      if (depth < 2 && s > nextB) { nextB += len * (0.16 + r() * 0.25); const sg = r() < 0.5 ? -1 : 1; run(x, y, a + sg * (0.45 + r() * 0.5), ww * (0.5 + r() * 0.2), (total - s) * (0.5 + r() * 0.4), depth + 1); if (depth === 0 && r() < 0.5) pores.push([x, y, 0.012 + r() * 0.01]); }
+    while (s < total) { const t = s / total, ww = w * Math.pow(1 - t, 0.7) * (0.35 + 0.65 * smooth(0, 0.1, t)) * (1 + 0.1 * Math.sin(s * 38 + ph) + 0.07 * Math.sin(s * 97 + ph * 2)) + 0.003; stamp(x, y, ww);
+      a += (Math.sin(s * f1 + ph) * (1.6 + depth * 1.6) + Math.sin(s * f1 * 2.7 + ph * 3) * 1.4 + bend) * step; x += Math.cos(a) * step; y += Math.sin(a) * step; s += step;
+      if (depth < 3 && s > nextB) { nextB += len * (0.13 + r() * 0.2); const sg = r() < 0.5 ? -1 : 1; run(x, y, a + sg * (0.45 + r() * 0.5), ww * (0.5 + r() * 0.2), (total - s) * (0.55 + r() * 0.45) + 0.03, depth + 1); if (depth === 0 && r() < 0.5) pores.push([x, y, 0.012 + r() * 0.01]); }
       if (Math.hypot(x, y) > half * 0.97) break; } };
-  const N = 10; for (let k = 0; k < N; k++) { const a = (k + r() * 0.8) / N * TAU, r0 = 0.1 + r() * 0.2; run(Math.cos(a + 0.4) * r0, Math.sin(a + 0.4) * r0, a + (r() - 0.5) * 0.5, 0.036 + r() * 0.024, 0.62 + r() * 0.36, 0); }
+  const N = 10; for (let k = 0; k < N; k++) { const a = (k + r() * 0.8) / N * TAU, r0 = 0.1 + r() * 0.2; run(Math.cos(a + 0.4) * r0, Math.sin(a + 0.4) * r0, a + (r() - 0.5) * 0.5, 0.027 + r() * 0.016, 0.66 + r() * 0.36, 0); }
   for (let k = 0; k < 7; k++) { const a = r() * TAU, r0 = 0.15 + r() * 0.25; run(Math.cos(a) * r0, Math.sin(a) * r0, a + 1.2 + r(), 0.018 + r() * 0.012, 0.3 + r() * 0.2, 1); } // short cross roots that knit the centre together
   const mask = new Uint8Array(n); for (let i = 0; i < n; i++) mask[i] = T[i] > 0 ? 1 : 0;
   return { T, near: distField(mask, size, size, ppu * 0.2), ppu, pores };
@@ -100,16 +100,16 @@ function floorField(biome, FM, half) {
     const x = Math.min(size - 1, ((u + half) * ppu) | 0), y = Math.min(size - 1, ((v + half) * ppu) | 0), i = y * size + x, rr = Math.hypot(u, v);
     const th = FM.T[i] / ppu, nd = FM.near[i] / ppu, n1 = fb2(u * 5 + 3, v * 5, 4, 71), n2 = fb2(u * 22, v * 22 + 7, 3, 72), n0 = fb2(u * 1.8 + 11, v * 1.8, 3, 73);
     const edge = smooth(1.08, 0.8, rr + (n0 - 0.5) * 0.3);
-    if (th > 0) { const k = 0.7 + 0.6 * n1, top = smooth(0, 0.03, th), c = mix3(M.resin, M.pale, clamp(0.12 + top * 0.3 + (n2 - 0.5) * 0.5, 0, 1)); o.h = th + 0.004; o.c = [c[0] * k, c[1] * k, c[2] * k]; o.rgh = 0.34 + 0.2 * n2; o.a = edge > 0.02 ? 1 : 0;
+    if (th > 0) { const k = 0.7 + 0.6 * n1, top = smooth(0, 0.03, th), c = mix3(M.resin, M.pale, clamp(0.12 + top * 0.3 + (n2 - 0.5) * 0.5, 0, 1)); const wr = fb2(u * 60 + 5, v * 60, 3, 81); o.h = th * (1 + 0.22 * (wr - 0.5) + 0.12 * (n2 - 0.5)) + 0.004; const kk = k * (0.72 + 0.56 * wr); o.c = [c[0] * kk, c[1] * kk, c[2] * kk]; o.rgh = 0.3 + 0.25 * wr; o.a = edge > 0.02 ? 1 : 0;
       if (M.frost) { const f = smooth(0.52, 0.72, n1 + top * 0.15) * 0.75; o.c = mix3(o.c, M.dust, f); o.rgh = mix(o.rgh, 0.7, f); o.sss = f; } return; }
     // crust: cracked plates of dried secretion, thick in the middle and hugging the tendrils further out
-    const hug = smooth(0.11, 0.0, nd), dens = smooth(0.62, 0.2, rr) * 0.9 + hug * 0.75 * smooth(1.0, 0.5, rr), g = smooth(0.52, 0.34, n0 * 0.6 + n1 * 0.4 + (1 - dens) * 0.62);
+    const hug = smooth(0.11, 0.0, nd), dens = smooth(0.8, 0.25, rr) + hug * 0.8 * smooth(1.05, 0.55, rr), g = smooth(0.56, 0.36, n0 * 0.55 + n1 * 0.45 + (1 - Math.min(1, dens)) * 0.6);
     let a = g * edge * 0.94; if (a <= 0.004) { o.a = 0; return; }
     const vo = vor2(u * 13 + n1 * 1.2, v * 13 - n1 * 1.2, 75), seam = smooth(0.0, 0.07, vo[1] - vo[0]), pl = 0.5 + vo[2] * 0.5;
-    let h = (0.004 + 0.008 * seam * pl) * g + hug * 0.008, c = [M.crust[0] * (0.7 + 0.6 * pl) * (0.45 + 0.55 * seam), M.crust[1] * (0.7 + 0.6 * pl) * (0.45 + 0.55 * seam), M.crust[2] * (0.7 + 0.6 * pl) * (0.45 + 0.55 * seam)], rgh = 0.3 + 0.3 * n2, emi = 0;
+    let h = (0.004 + 0.011 * seam * pl) * g + hug * 0.012, c = [M.crust[0] * (0.7 + 0.6 * pl) * (0.45 + 0.55 * seam), M.crust[1] * (0.7 + 0.6 * pl) * (0.45 + 0.55 * seam), M.crust[2] * (0.7 + 0.6 * pl) * (0.45 + 0.55 * seam)], rgh = 0.3 + 0.3 * n2, emi = 0;
     // pustule clusters beside the tendrils
-    const pg = smooth(0.56, 0.7, fb2(u * 4.2 + 31, v * 4.2, 3, 77)) * smooth(0.09, 0.02, nd) * smooth(0.95, 0.6, rr);
-    if (pg > 0) { const pv = vor2(u * 46, v * 46, 79), R = 0.34 + pv[2] * 0.14; if (pv[0] < R) { const b = Math.sqrt(1 - (pv[0] / R) ** 2) * R / 46 * 0.9 * pg; h += b; c = mix3(c, mix3(M.pale, [0.42, 0.36, 0.14], 0.45), 0.85 * pg); rgh = 0.14; a = Math.max(a, pg); if (pv[2] > 0.86) emi = smooth(R * 0.7, 0, pv[0]) * pg * 0.7; } }
+    const pg = smooth(0.6, 0.72, fb2(u * 5.2 + 31, v * 5.2, 3, 77)) * smooth(0.09, 0.02, nd) * smooth(0.95, 0.6, rr);
+    if (pg > 0) { const pv = vor2(u * 46, v * 46, 79), R = 0.34 + pv[2] * 0.14; if (pv[0] < R) { const b = Math.sqrt(1 - (pv[0] / R) ** 2) * R / 46 * 0.9 * pg; h += b; c = mix3(c, mix3(M.pale, [0.2, 0.15, 0.05], 0.5), 0.85 * pg); rgh = 0.14; a = Math.max(a, pg); if (pv[2] > 0.86) emi = smooth(R * 0.7, 0, pv[0]) * pg * 0.7; } }
     if (M.frost) { const f = smooth(0.55, 0.75, n1) * 0.6; c = mix3(c, M.dust, f); rgh = mix(rgh, 0.7, f); o.sss = f; }
     o.h = h; o.c = c; o.rgh = rgh; o.a = a; o.emi = emi;
   };
