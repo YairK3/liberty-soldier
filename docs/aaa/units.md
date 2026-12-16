@@ -77,6 +77,10 @@ Add `preview=0` to skip the contact sheet; otherwise move `assets/painted/_previ
 - After shots: `/tmp/aaa/units/after/` (eight scenes); state sheets `sh-basic.png`, `sh-walk.png`, `sh-kit.png` and the
   Weaponry armour tab `menu.png` in `/tmp/aaa/units/work/`.
 
+## Draw cost
+The soldier's cells, trim, shadow and legs and the Tithe units' shadow, legs, body (with hurt flash) and wrecks go through the unit
+sprite cache `UC` (`js/07n-units.js`): pre-rotated, screen-size sprites drawn as plain blits. See docs/aaa/swarm.md, "Draw cost".
+
 ## Known gaps / ideas
 - Soldier legs are mostly under the wide torso and pack from straight above; the boots show ahead of the chest during the
   stride. A separate sprint "port arms" body atlas and a per-gun arm overlay were not made.

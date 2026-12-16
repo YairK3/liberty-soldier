@@ -40,6 +40,10 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, c
   lg.fill(); lg.globalAlpha = 1; lg.globalCompositeOperation = 'lighter';
 }
 
+/* a buffer that is redrawn every frame from the light or glow maps. Chrome keeps canvases smaller than 128×129 pixels in CPU memory,
+   and drawing a GPU canvas into one reads it back from the GPU (a stall that waits for the frame so far). So small buffers are made
+   tall enough to stay on the GPU; lw × lh is the part in use and every draw names it as a source rectangle. */
+function fxSurf(w, h) { w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h)); const c = fxCanvas(w, Math.max(h, Math.ceil(16512 / w))); c.lw = w; c.lh = h; return c; }
 function fxCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
 function buildFxSprites() {
   if (FX.ready) return;
@@ -327,23 +331,23 @@ function renderLighting(w, sx, sy, vis, dt) {
 }
 function bloomGlow() { // three blurred levels of the glow map summed back in: tight halo + wide soft bloom
   const gw = FX.glow.width, gh = FX.glow.height;
-  if (!FX.g2 || FX.g2.width !== Math.max(1, gw >> 1) || FX.g2.height !== Math.max(1, gh >> 1)) { FX.g2 = fxCanvas(gw >> 1, gh >> 1); FX.g4 = fxCanvas(gw >> 2, gh >> 2); FX.g8 = fxCanvas(gw >> 3, gh >> 3); }
-  const c2 = FX.g2.getContext('2d'), c4 = FX.g4.getContext('2d'), c8 = FX.g8.getContext('2d');
-  c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalCompositeOperation = 'copy'; c2.drawImage(FX.glow, 0, 0, FX.g2.width, FX.g2.height);
-  c4.setTransform(1, 0, 0, 1, 0, 0); c4.globalCompositeOperation = 'copy'; c4.drawImage(FX.g2, 0, 0, FX.g4.width, FX.g4.height);
-  c8.setTransform(1, 0, 0, 1, 0, 0); c8.globalCompositeOperation = 'copy'; c8.drawImage(FX.g4, 0, 0, FX.g8.width, FX.g8.height);
-  c4.globalCompositeOperation = 'lighter'; c4.globalAlpha = 0.7; c4.drawImage(FX.g8, 0, 0, FX.g4.width, FX.g4.height); c4.globalAlpha = 1;
-  c2.globalCompositeOperation = 'lighter'; c2.globalAlpha = 0.6; c2.drawImage(FX.g4, 0, 0, FX.g2.width, FX.g2.height); c2.globalAlpha = 1;
+  if (!FX.g2 || FX.g2.lw !== Math.max(1, gw >> 1) || FX.g2.lh !== Math.max(1, gh >> 1)) { FX.g2 = fxSurf(gw >> 1, gh >> 1); FX.g4 = fxSurf(gw >> 2, gh >> 2); FX.g8 = fxSurf(gw >> 3, gh >> 3); }
+  const g2 = FX.g2, g4 = FX.g4, g8 = FX.g8, c2 = g2.getContext('2d'), c4 = g4.getContext('2d'), c8 = g8.getContext('2d');
+  c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalCompositeOperation = 'copy'; c2.drawImage(FX.glow, 0, 0, g2.lw, g2.lh);
+  c4.setTransform(1, 0, 0, 1, 0, 0); c4.globalCompositeOperation = 'copy'; c4.drawImage(g2, 0, 0, g2.lw, g2.lh, 0, 0, g4.lw, g4.lh);
+  c8.setTransform(1, 0, 0, 1, 0, 0); c8.globalCompositeOperation = 'copy'; c8.drawImage(g4, 0, 0, g4.lw, g4.lh, 0, 0, g8.lw, g8.lh);
+  c4.globalCompositeOperation = 'lighter'; c4.globalAlpha = 0.7; c4.drawImage(g8, 0, 0, g8.lw, g8.lh, 0, 0, g4.lw, g4.lh); c4.globalAlpha = 1;
+  c2.globalCompositeOperation = 'lighter'; c2.globalAlpha = 0.6; c2.drawImage(g4, 0, 0, g4.lw, g4.lh, 0, 0, g2.lw, g2.lh); c2.globalAlpha = 1;
   const haze = Math.max(ATM.sky.mist * 0.5, G.world && G.world.weather && !G.tut ? WX.dens * 0.8 : 0, DN.dark * 0.35); // thick or dark air scatters more light: wider halos
   const gg = FX.gctx; gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'lighter'; gg.globalAlpha = 0.42 + 0.3 * haze; gg.imageSmoothingQuality = 'high';
-  gg.drawImage(FX.g2, 0, 0, gw, gh); gg.globalAlpha = 1;
+  gg.drawImage(g2, 0, 0, g2.lw, g2.lh, 0, 0, gw, gh); gg.globalAlpha = 1;
 }
 function compositeLighting() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FX.light, 0, 0, VW, VH);
   if (!FX.glowStrength) { ctx.globalCompositeOperation = 'source-over'; return; }
   let nb = 0; for (const b of G.booms) if (b.t < 0.4) nb++;
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = FX.glowStrength / (1 + nb * 0.12); ctx.drawImage(AQ.level < 2 ? atmBloom() : FX.glow, 0, 0, VW, VH); // glow map + highlight bloom (08c); exposure falls as blasts pile up
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = FX.glowStrength / (1 + nb * 0.12); const gs = AQ.level < 2 ? atmBloom() : FX.glow; ctx.drawImage(gs, 0, 0, gs.lw || gs.width, gs.lh || gs.height, 0, 0, VW, VH); // glow map + highlight bloom (08c); exposure falls as blasts pile up
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 

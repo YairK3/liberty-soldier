@@ -35,6 +35,7 @@ function sol2Cell(g, name, i, im) {
   const sheet = im.mip && SCALE * DPR * SOL2.k * 1.1 <= s / 2 && !G.player.jumpT ? im.mip : im;
   const sx = sheet === im ? 1 : sheet.width / im.naturalWidth;
   const sy = sheet === im ? 1 : sheet.height / im.naturalHeight;
+  if (g === ctx && ucBegin(ctx) && ucRect(sheet, i, c[0] * sx, c[1] * sy, c[2] * sx, c[3] * sy, c[4] / s, c[5] / s, c[2] / s, c[3] / s, 0, true)) return true; // 07n cache
   g.drawImage(sheet, c[0] * sx, c[1] * sy, c[2] * sx, c[3] * sy, c[4] / s, c[5] / s, c[2] / s, c[3] / s); // baked final: no runtime relief pass
   return true;
 }
@@ -53,6 +54,7 @@ function sol2Trim(name, i, col) {
 }
 function sol2TrimDraw(g, name, i, col) { // armour sets other than the default repaint the baked yellow trim
   if (!col || col === '#f2c230') return; const A = sol2A(name), c = A && sol2Trim(name, i, col); if (!c) return; const cl = A.cells[i], s = A.s;
+  if (g === ctx && ucBegin(ctx) && ucRect(c, 0, 0, 0, cl[2], cl[3], cl[4] / s, cl[5] / s, cl[2] / s, cl[3] / s, 0, true)) return;
   g.drawImage(c, cl[4] / s, cl[5] / s, cl[2] / s, cl[3] / s);
 }
 function sol2Gun(w) { // which gun atlas: the weapon itself, else a stand-in by kind
@@ -97,7 +99,8 @@ function paintSoldierUnder(p, PS, ra, jh) {
   if (sim && SA) { // baked soft shadow (it always falls to the lower right); it slides away and fades while he is in the air
     const c = SA.cells[PS.i], s = SA.s, ga = ctx.globalAlpha, off = jh * 26 / 1.38;
     ctx.save(); ctx.translate(off * 0.6, off + jh * 34 / 1.38); ctx.rotate(ra - PS.i / 32 * TAU); ctx.scale(K, K); ctx.globalAlpha = ga * 0.8 * (1 - jh * 0.45);
-    ctx.drawImage(sim, c[0], c[1], c[2], c[3], c[4] / s, c[5] / s, c[2] / s, c[3] / s); ctx.restore(); ctx.globalAlpha = ga;
+    if (!(ucBegin(ctx) && ucRect(sim, PS.i, c[0], c[1], c[2], c[3], c[4] / s, c[5] / s, c[2] / s, c[3] / s, 3, true))) ctx.drawImage(sim, c[0], c[1], c[2], c[3], c[4] / s, c[5] / s, c[2] / s, c[3] / s);
+    ctx.restore(); ctx.globalAlpha = ga;
   } else if (jh === 0) { ctx.fillStyle = 'rgba(3,5,10,.5)'; ctx.beginPath(); ctx.ellipse(3, 5, 14, 11, 0.48, 0, TAU); ctx.fill(); }
   if (PS.lie || p.ragT > 0) return true; // the prone atlas has its own legs
   const L = legState(p, ra), gait = L.legRun > 0.5 ? 'legs-run' : 'legs-walk', A = sol2A(gait), im = pimg(gait); if (!A || !im) return true;
@@ -105,7 +108,7 @@ function paintSoldierUnder(p, PS, ra, jh) {
   const sheet = im.mip && SCALE * DPR * SOL2.k * 1.1 <= A.s / 2 && !jh ? im.mip : im, mx = sheet === im ? 1 : sheet.width / im.naturalWidth, my = sheet === im ? 1 : sheet.height / im.naturalHeight, s = A.s;
   ctx.save(); ctx.rotate(L.legA - ai / nA * TAU); ctx.scale(K, K);
   if (p.inj && p.inj.leg) ctx.scale(0.86, 1); // a hurt leg shortens the stride
-  ctx.drawImage(sheet, c[0] * mx, c[1] * my, c[2] * mx, c[3] * my, c[4] / s, c[5] / s, c[2] / s, c[3] / s);
+  if (!(ucBegin(ctx) && ucRect(sheet, f * nA + ai, c[0] * mx, c[1] * my, c[2] * mx, c[3] * my, c[4] / s, c[5] / s, c[2] / s, c[3] / s, 0, true))) ctx.drawImage(sheet, c[0] * mx, c[1] * my, c[2] * mx, c[3] * my, c[4] / s, c[5] / s, c[2] / s, c[3] / s);
   ctx.restore(); return true;
 }
 function paintCape2(p, PS, cp) {

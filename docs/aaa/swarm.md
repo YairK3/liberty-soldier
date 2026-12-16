@@ -58,6 +58,27 @@ ochre chitin, bone blades and spikes, amber/acid bile, small hot amber eyes and 
 - `tests/scenes.mjs` "swarm" scene (96 bugs): 683 draw calls, about 7 per bug (shadow, legs, two layers, glow, marks).
 - Partial rebakes: `only=<types|legs>` and `layers=r,f,x,d` (for example `layers=d` rebakes only corpses).
 
+## Draw cost: the unit sprite cache (`js/07n-units.js`, Dec 2026)
+Drawing each layer as a rotated, scaled atlas cell every frame was the most expensive part of a crowded frame (a software
+canvas filters every pixel of a rotated draw). `UC` now caches each layer once per (atlas cell, quantised angle, device size) in a
+small canvas of its own, cropped to its opaque pixels, and draws it axis-aligned at whole device pixels (a plain blit).
+- `ucBegin(g)` reads the canvas transform (only similarity transforms are cached); `ucDraw(im, cell, sx, sy, C, sw, sh, ang, wx, wy,
+  sil, step)` draws a cell centred on a point of that frame, turned by `ang` plus the frame's own turn; `ucRect(...)` is the same
+  for any source rectangle drawn about the frame's origin (soldier). Both return false when the caller must draw it itself
+  (not a similarity, too big (`UC.maxSide` 400 px), not built yet), so every old path stays as the fallback.
+- Angles are quantised so the farthest opaque pixel moves at most `step` px between steps (bodies 1, legs 1.5, shadows 3-4).
+  Bugs keep their drawn heading (`a.ucA`) until it changes by more than about a pixel at the rim; breathing below 2% no longer
+  changes the drawn size and the front layer's bob is dropped from its size (sub-pixel).
+- Builds: at most `UC.budget` 48 a frame; while the cache is full, an entry is only built when asked for again within 40 frames;
+  `lazy` entries (the soldier's aim) always wait for the second request. LRU by pixel count (`UC.maxPx` 24 M px, ~96 MB),
+  freed canvases are reused. `ucStats()` / `ucClear()` for tests and debugging.
+- `ucCrop(im, C, th)` measures the opaque bounds of every cell of an atlas once (quarter-size copy, one atlas a frame); `ucCell`
+  draws only that part on the direct path (same pixels, less area).
+- Swarm: `swarmAlien` hands the common case (not crouched, no squash) to `swarmFast` (07e): shadow, far-LOD leg frame or the 12
+  live leg segments, rear and front layers (+ additive pass and hurt-flash silhouette) through `swLayer`; burning/gassed discs,
+  titan mouth and marks stay live. Corpses (`paintCorpse`) too. Tithe: shadow, legs, body (+ flash) and wrecks (07g).
+  Soldier: body cells, trim, shadow and legs through `ucRect` (07f).
+
 ## Known gaps / next
 - The burrower's travelling mound and its glow web, the wings, the shield plate and bile puddles are the previous bake.
 - Titan legs are one 256 px segment stretched to about 100 world units: fine at gameplay zoom, soft in extreme close-up.

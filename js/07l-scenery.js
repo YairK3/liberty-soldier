@@ -37,7 +37,7 @@ function scnHalf(im) {
   const w = im.naturalWidth >> 1, h = im.naturalHeight >> 1;
   createImageBitmap(im, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }).then(bm => { if (im.retired || bm.width !== w) bm.close(); else im.scenery = bm; }, () => {});
 }
-function scnTilesStale() { if (GT.map) for (const tile of GT.map.values()) tile.stale = true; }
+function scnTilesStale() { if (GT.map) gtStaleAll(); }
 
 /* ---------- rocks ---------- */
 function scnRockVar(rk) { // which cell a rock uses (cached on the rock; rk.seed comes from genDeco)

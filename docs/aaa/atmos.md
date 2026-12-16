@@ -52,6 +52,14 @@ Branch `aaa/atmos`. Runtime only, Canvas 2D, no new image files and no external 
 - Helpers: `atmBuild` (512 px tiling noise masks, built once), `atmPat(slot, tex, rgb)` (tinted repeat pattern, re-tinted only
   when the colour changes; colours are quantised in steps of 4), `atmLayer(g, pat, k, par, th, ux, uy, dx, dy, alpha)`
   (world-anchored pattern fill with parallax), `atmPos`, `atmStreak`, `atmVig`.
+- Layer caches (fps pass, 2026-12-16): every pattern layer goes through `atmLayerC(g, slot, ...)` (slots `L1`..`L16`), which
+  renders the layer once into `ATM_C[slot]` (view size × k plus a margin `ATM_CM` 40 px, more for fast layers up to 192)
+  and on later frames draws that buffer shifted by the camera/parallax/drift change (reprojection, snapped to whole pixels
+  when nearly unscaled). It re-renders when the pattern, shape, scale (>2%) or alpha step changes, or the margin runs out
+  (at most one re-render per frame). `atmCacheTrim()` (top of `atmTick`) drops slots unused for 240 frames.
+  Flashlight/light pockets use one cached radial sprite (`atmPocket`, `ATM_POCKET`) instead of a gradient per frame.
+- `fxSurf(w, h)` (08-fx) makes the bloom/glow scratch buffers at least 16512 px in area (taller than needed, `lw/lh` = the
+  used part) so Chrome keeps them on the GPU; tiny canvases stay on the CPU and drawing the GPU scene into them stalls.
 
 Removed: `envAmbient`, `envGradeK`, `ENV_P`, `FOG_BANKS`, `fogSprite` (08b); `biomeLook`, the old `BIOME_LOOK`, `FX.clouds`,
 `FX.motes`, `FX.grade`, `FX.vig`, `AMB_CACHE` (08-fx). `envAmbKey()` stays (finer steps: 0.02 h, 4% density).
