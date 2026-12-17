@@ -40,13 +40,13 @@ function queuePaintMip(name, im) {
   const width = Math.round(im.naturalWidth * ratio), height = Math.round(im.naturalHeight * ratio);
   if (paintMips.pixels + width * height > 24 * 1024 * 1024) return;
   paintMips.pixels += width * height;
-  paintMips.pending.push({ im, width, height, ground: name.startsWith('ground-') });
+  paintMips.pending.push({ im, width, height, ground: name.startsWith('ground-'), name });
   if (!paintMips.busy) buildPaintMips();
 }
 async function buildPaintMips() {
   paintMips.busy = true;
   while (paintMips.pending.length) {
-    const { im, width, height, ground } = paintMips.pending.shift();
+    const { im, width, height, ground, name } = paintMips.pending.shift();
     try {
       const bitmap = await createImageBitmap(im, {
         resizeWidth: width, resizeHeight: height, resizeQuality: 'high'
@@ -61,7 +61,7 @@ async function buildPaintMips() {
           shadeRelief(g, width, height, 'stone');
           im.mip = sheet;
           bitmap.close();
-        } else im.mip = bitmap;
+        } else { im.mip = bitmap; bitmap.__pn = name + '~m'; }
       }
       else bitmap.close();
     } catch {
@@ -86,11 +86,11 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
       // <img> on its first draw (20-30 ms each, and img.decode() does not help a canvas). A decoded ImageBitmap draws at once, so
       // these are kept as one (im.bm, returned by pimg in place of the image; it carries naturalWidth/Height and src like one).
       if (PAINT_BM.test(name) && typeof createImageBitmap === 'function') {
-        try { const bm = await createImageBitmap(im); if (im.retired) bm.close(); else { bm.naturalWidth = bm.width; bm.naturalHeight = bm.height; bm.src = im.src; im.bm = bm; } } catch { /* draw the image */ }
+        try { const bm = await createImageBitmap(im); if (im.retired) bm.close(); else { bm.naturalWidth = bm.width; bm.naturalHeight = bm.height; bm.src = im.src; bm.__pn = name; im.bm = bm; } } catch { /* draw the image */ }
         if (/^bones-/.test(name) && im.bm && typeof t2Shadow === 'function') t2Shadow(name, im.bm); // and its blurred shadow (built once)
       }
       if (im.retired) return;
-      im.ok = true;
+      im.ok = true; im.__pn = name; // its name, for the WebGL texture warm-up (glWarm in 09-render)
       queuePaintMip(name, im);
       if (!GT.w || !/^(gm|ground|pebbles|crater2?|lava|pool|ice|drift|resin|clumps|bones)-|^(scorch|basalt|ember|tufts)$/.test(name)) return;
       // A biome switch can finish dozens of tile textures across successive frames.

@@ -1,7 +1,8 @@
-// node tools/shots/capture.mjs [out-dir] [scene,scene...] [hud=1] [w=1600] [h=900] [dsf=1] [root=dir]
+// node tools/shots/capture.mjs [out-dir] [scene,scene...] [hud=1] [w=1600] [h=900] [dsf=1] [root=dir] [renderer=2d]
 // Deterministic in-game stills for graphics work: every scene runs on Ultra with the
 // real-time loop stopped, so the same scene gives the same picture before and after a change.
-// `root=` points at another checkout (for example a baseline worktree).
+// `root=` points at another checkout (for example a baseline worktree). The pictures come from the WebGL renderer; `renderer=2d`
+// takes them with the Canvas 2D one.
 // `scenes=file.json` adds or overrides scenes ({ "name": { level, hour, at, pack, ... } }); `list=1` prints the names.
 // Scene fields: level, hour, weather (fog|blizzard|ashstorm|duststorm), gust, faction ('tithe'), at (start|nest|uplink|extract),
 // pack (mixed|heavy|guards|few|tithe), fight (seconds of simulated firefight), lineup ([unit types]), vehicles, zoom,
@@ -53,6 +54,8 @@ const fx = await game({ freeze: true, seed: 47, viewport: { width: W, height: H 
 const page = fx.page;
 // a second context only if a device scale factor other than 1 is asked for
 let shotPage = page;
+const QUERY = opt('renderer', 'gl') === '2d' ? '?canvas2d' : '?webgl';
+if (DSF === 1) { await page.goto(fx.url + QUERY); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 }); }
 if (DSF !== 1) {
   const ctx2 = await fx.browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DSF });
   await ctx2.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
@@ -64,7 +67,7 @@ if (DSF !== 1) {
   });
   shotPage = await ctx2.newPage();
   shotPage.on('pageerror', e => { fx.errors.push(e.stack || e.message); console.error(e); });
-  await shotPage.goto(fx.url);
+  await shotPage.goto(fx.url + QUERY);
   await shotPage.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
 }
 
@@ -78,6 +81,7 @@ for (const [name, sc] of Object.entries(SCENES)) {
     SAVE.difficulty = 1; SAVE.mods = []; G.wantTut = false; SAVE.tutDone = true;
     window.__faction = sc.faction || 'bugs'; window.__colossus = 'off';
     if (sc.lineup || sc.vehicles) SAVE.loadout = ['walker', 'rover', 'sentry', 'mortar', 'rsentry'];
+    SAVE.diffSet = true; document.getElementById('diffPick')?.remove(); // the first-launch difficulty dialog would cover the picture
     GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
     startMission(sc.level); G.started = true; buildActive();
     G.state = 'play'; G.intro = null; G.tut = null; input.active = true;

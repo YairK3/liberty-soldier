@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-17 · The game is drawn on the graphics chip
+- The battlefield is now drawn with WebGL on your graphics chip instead of the browser's 2D canvas. Big fights hold their frame rate, and the picture is the same: terrain, units, lighting, fog, weather and the colour grade all match the old renderer.
+- Nothing to set up. If a browser has no hardware WebGL2 the game uses the old renderer by itself. Graphics settings have a new Renderer row (GPU or Compatibility) in case a graphics driver misbehaves.
+- From the second mission on a planet type, the sprite sheets it needs are sent to the graphics chip while you read the briefing, so new enemy types no longer hitch a frame when they first appear.
+
 ## 2026-12-16 · Smoother frame rate after the graphics pass
 - Bugs, Tithe machines and the soldier are drawn from cached pre-rotated sprites, so crowds cost much less to draw. They look the same.
 - Walking no longer hitches when new ground comes into view: ground tiles are prepared ahead of you, a little each frame.

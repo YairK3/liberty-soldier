@@ -7,7 +7,7 @@
 <title>Liberty Soldier</title>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link href="assets/fonts/local.css" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-16p4">
+<link rel="stylesheet" href="style.css?v=2026-12-17g1">
 <link rel="stylesheet" href="menu-details.css?v=2026-12-16g1">
 <link rel="stylesheet" href="guide.css?v=2026-12-16g1">
 <link rel="stylesheet" href="controls.css?v=2026-12-16g1">
@@ -78,8 +78,8 @@ let failed=false;
 window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
 new MutationObserver(()=>{const p=$('loadPct'),b=$('loadBar');if(p&&b)p.textContent=Math.round(parseFloat(b.style.width)||0)+'%';}).observe($('loadBar'),{attributes:true,attributeFilter:['style']});
 (async function(){
- const BASE='js/',VER='2026-12-16p4';window.__VER=VER;/* bump VER (and the style.css tag) whenever any js/ or css file changes */
- const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['02b-story.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['04b-navigation.js'],['04c-injury.js'],['04e-weapons2.js'],['04f-machines.js'],['04g-attachments.js'],['04h-coda.js'],['04i-stealth.js'],['04i-colossi.js'],['05-callins.js'],['05b-walker.js'],['05c-rover.js'],['05c-emplace.js'],['05d-arsenal.js'],['06-mission.js'],['06b-objectives.js'],['06c-missions2.js'],['06d-poi.js'],['06e-ops.js'],['06e-outposts.js'],['06e-terrain.js'],['07-art.js'],['07b-materials.js'],['07c-painted.js'],['07d-paint-terrain.js'],['07e-paint-bugs.js'],['07f-paint-soldier.js'],['07g-paint-tithe.js'],['07h-paint-objectives.js'],['07i-paint-props.js'],['07j-paint-vehicles.js'],['07k-ground.js'],['07l-scenery.js'],['07m-swarm.js'],['07n-units.js'],['08-fx.js'],['08b-daynight.js'],['08c-atmos.js'],['09-render.js'],['10-hud.js'],['10b-warmap.js'],['10c-graphics.js'],['10c-guide.js'],['12-controls.js'],['12-balance.js'],['12-mission.js'],['12-gear.js'],['12-campaign.js'],['12-combat.js'],['12-operations.js'],['10d-menu-art.js'],['10d-term.js'],['10e-loadout.js'],['10e-weaponry.js'],['10e-ship.js'],['10f-bridge.js'],['11-main.js','Preparing drop…']];
+ const BASE='js/',VER='2026-12-17g1';window.__VER=VER;/* bump VER (and the style.css tag) whenever any js/ or css file changes */
+ const FILES=[['01-core.js'],['01a-audio.js'],['02-data.js'],['02b-story.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['04b-navigation.js'],['04c-injury.js'],['04e-weapons2.js'],['04f-machines.js'],['04g-attachments.js'],['04h-coda.js'],['04i-stealth.js'],['04i-colossi.js'],['05-callins.js'],['05b-walker.js'],['05c-rover.js'],['05c-emplace.js'],['05d-arsenal.js'],['06-mission.js'],['06b-objectives.js'],['06c-missions2.js'],['06d-poi.js'],['06e-ops.js'],['06e-outposts.js'],['06e-terrain.js'],['07-art.js'],['07b-materials.js'],['07c-painted.js'],['07d-paint-terrain.js'],['07e-paint-bugs.js'],['07f-paint-soldier.js'],['07g-paint-tithe.js'],['07h-paint-objectives.js'],['07i-paint-props.js'],['07j-paint-vehicles.js'],['07k-ground.js'],['07l-scenery.js'],['07m-swarm.js'],['07n-units.js'],['08-fx.js'],['08b-daynight.js'],['08c-atmos.js'],['08z-gl.js'],['09-render.js'],['10-hud.js'],['10b-warmap.js'],['10c-graphics.js'],['10c-guide.js'],['12-controls.js'],['12-balance.js'],['12-mission.js'],['12-gear.js'],['12-campaign.js'],['12-combat.js'],['12-operations.js'],['10d-menu-art.js'],['10d-term.js'],['10e-loadout.js'],['10e-weaponry.js'],['10e-ship.js'],['10f-bridge.js'],['11-main.js','Preparing drop…']];
  for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
  let n=0;
  for(const[f,msg]of FILES){

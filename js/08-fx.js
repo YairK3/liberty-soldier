@@ -43,7 +43,10 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, c
 /* a buffer that is redrawn every frame from the light or glow maps. Chrome keeps canvases smaller than 128×129 pixels in CPU memory,
    and drawing a GPU canvas into one reads it back from the GPU (a stall that waits for the frame so far). So small buffers are made
    tall enough to stay on the GPU; lw × lh is the part in use and every draw names it as a source rectangle. */
-function fxSurf(w, h) { w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h)); const c = fxCanvas(w, Math.max(h, Math.ceil(16512 / w))); c.lw = w; c.lh = h; return c; }
+function fxSurf(w, h) { w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h)); if (GLX.on) return GLX.surface(w, h); const c = fxCanvas(w, Math.max(h, Math.ceil(16512 / w))); c.lw = w; c.lh = h; return c; }
+/* a buffer that is drawn into every frame (light map, glow map, weather layers): a GPU render target on the WebGL renderer (08z-gl),
+   a canvas otherwise. o: { msaa, opaque } for the GPU target. Sprites that are built once stay canvases (fxCanvas) and become textures. */
+function fxTarget(w, h, o) { return GLX.on ? GLX.surface(w, h, o) : fxCanvas(w, h); }
 function fxCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
 function buildFxSprites() {
   if (FX.ready) return;
@@ -97,8 +100,9 @@ function fxResize() {
   FX.lk = Math.min(FX.halfRate || !fxOn() ? 0.25 : 0.5, DPR * 0.5);
   FX.gk = FX.lk * 0.5;
   FX.reuse = false;
-  FX.light = fxCanvas(VW * FX.lk, VH * FX.lk); FX.lctx = FX.light.getContext('2d');
-  FX.glow = fxCanvas(VW * FX.gk, VH * FX.gk); FX.gctx = FX.glow.getContext('2d');
+  if (FX.light && FX.light.destroy) { FX.light.destroy(); FX.glow.destroy(); }
+  FX.light = fxTarget(VW * FX.lk, VH * FX.lk, { msaa: true, opaque: true }); FX.lctx = FX.light.getContext('2d');
+  FX.glow = fxTarget(VW * FX.gk, VH * FX.gk, { msaa: true }); FX.gctx = FX.glow.getContext('2d');
   FX.grainTile = null;
   ATM.vigKey = ''; ATM.key = ''; // the vignette and tinted sky sprites follow the new size (08c-atmos)
 }
@@ -116,6 +120,7 @@ function colorInfo(col) {
 function softSprite(col) { // soft disc tinted with a colour (keeps the colour's own alpha)
   let s = FX.softSprites[col];
   if (s) return s;
+  if (GLX.on) { const c = GLX.color(col); if (c) return (FX.softSprites[col] = GLX.tint(FX.soft, c[0], c[1], c[2], c[3])); } // GPU: the white disc, tinted as it is drawn
   s = fxCanvas(64, 64); const g = s.getContext('2d');
   g.drawImage(FX.soft, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, 64, 64);
   return (FX.softSprites[col] = s);
@@ -123,10 +128,17 @@ function softSprite(col) { // soft disc tinted with a colour (keeps the colour's
 function lightSprite(rgb) {
   let s = FX.lightSprites[rgb];
   if (s) return s;
-  s = fxCanvas(128, 128); const g = s.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  if (GLX.on) { // GPU: one white falloff sprite, tinted as it is drawn, so every light shares a texture and a batch
+    if (!FX.lightW) FX.lightW = lightSprite0('255,255,255');
+    const c = rgb.split(','); return (FX.lightSprites[rgb] = GLX.tint(FX.lightW, +c[0], +c[1], +c[2], 1));
+  }
+  return (FX.lightSprites[rgb] = lightSprite0(rgb));
+}
+function lightSprite0(rgb) {
+  const s = fxCanvas(128, 128), g = s.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   gr.addColorStop(0, 'rgba(' + rgb + ',1)'); gr.addColorStop(0.25, 'rgba(' + rgb + ',.62)'); gr.addColorStop(0.6, 'rgba(' + rgb + ',.18)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  return (FX.lightSprites[rgb] = s);
+  return s;
 }
 
 /* ambient colour: atmSky (08c-atmos) works out the sunlit and shadow colours for the biome, hour and weather (blue-dark in an ion
@@ -331,7 +343,7 @@ function renderLighting(w, sx, sy, vis, dt) {
 }
 function bloomGlow() { // three blurred levels of the glow map summed back in: tight halo + wide soft bloom
   const gw = FX.glow.width, gh = FX.glow.height;
-  if (!FX.g2 || FX.g2.lw !== Math.max(1, gw >> 1) || FX.g2.lh !== Math.max(1, gh >> 1)) { FX.g2 = fxSurf(gw >> 1, gh >> 1); FX.g4 = fxSurf(gw >> 2, gh >> 2); FX.g8 = fxSurf(gw >> 3, gh >> 3); }
+  if (!FX.g2 || FX.g2.lw !== Math.max(1, gw >> 1) || FX.g2.lh !== Math.max(1, gh >> 1)) { for (const k of ['g2', 'g4', 'g8']) if (FX[k] && FX[k].destroy) FX[k].destroy(); FX.g2 = fxSurf(gw >> 1, gh >> 1); FX.g4 = fxSurf(gw >> 2, gh >> 2); FX.g8 = fxSurf(gw >> 3, gh >> 3); }
   const g2 = FX.g2, g4 = FX.g4, g8 = FX.g8, c2 = g2.getContext('2d'), c4 = g4.getContext('2d'), c8 = g8.getContext('2d');
   c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalCompositeOperation = 'copy'; c2.drawImage(FX.glow, 0, 0, g2.lw, g2.lh);
   c4.setTransform(1, 0, 0, 1, 0, 0); c4.globalCompositeOperation = 'copy'; c4.drawImage(g2, 0, 0, g2.lw, g2.lh, 0, 0, g4.lw, g4.lh);
@@ -378,9 +390,24 @@ function drawAtmosphere(sx, sy, dt) {
 }
 /* the final image: the per-biome, per-hour grade (BIOME_LOOK and atmGrade in 08c-atmos), the low-HP wash and film grain.
    The vignette is no longer drawn here: it is multiplied into the light map (atmLightPost). */
+function fxGrainTile() {
+  const side = Math.round(512 * DPR);
+  FX.grainTile = fxCanvas(side, side);
+  const grain = FX.grainTile.getContext('2d', { alpha: false });
+  grain.scale(side / 512, side / 512);
+  grain.fillStyle = FX.grainPat;
+  grain.fillRect(0, 0, 512, 512);
+}
 function postProcess(dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const pal = G.world.pal; atmGrade(pal);
+  if (ctx.gl) { // WebGL renderer: the same steps as below, as one shader pass (GLX.grade in 08z-gl)
+    const p = G.player, grain = AQ.level < 2;
+    if (grain && !FX.grainTile) fxGrainTile();
+    GLX.grade(ctx, { curve: AQ.level < 3, toe: ATM.toe, sho: ATM.sho, sat: ATM.sat > 0.01 ? ATM.sat : 0, lift: ATM.lift, drain: p && !p.dead && p.hp < 35 ? 0.15 + 0.35 * (1 - p.hp / 35) : 0,
+      grain: grain ? FX.grainTile : null, ga: 0.085, gx: Math.round(((Math.random() * 128) | 0) * DPR), gy: Math.round(((Math.random() * 128) | 0) * DPR) });
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; return;
+  }
   if (AQ.level < 3) {
     ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = ATM.toe; ctx.fillRect(0, 0, VW, VH);   // toe: deeper low tones
     ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = ATM.sho; ctx.fillRect(0, 0, VW, VH);      // gain below the middle, a warm shoulder above it
@@ -394,14 +421,7 @@ function postProcess(dt) {
   if (AQ.level >= 2) return;
   // A repeating CanvasPattern can trigger a full-screen software sampling pass.
   // Expand an integer number of repeats once. Copy aligned pixels at a new phase each frame.
-  if (!FX.grainTile) {
-    const side = Math.round(512 * DPR);
-    FX.grainTile = fxCanvas(side, side);
-    const grain = FX.grainTile.getContext('2d', { alpha: false });
-    grain.scale(side / 512, side / 512);
-    grain.fillStyle = FX.grainPat;
-    grain.fillRect(0, 0, 512, 512);
-  }
+  if (!FX.grainTile) fxGrainTile();
   const tile = FX.grainTile;
   const x0 = Math.round(((Math.random() * 128) | 0) * DPR) - tile.width;
   const y0 = Math.round(((Math.random() * 128) | 0) * DPR) - tile.height;
@@ -731,7 +751,7 @@ function drawBooms(vis) {
 function fxChroma(dt) {
   if (!(G.ca > 0.02)) { G.ca = 0; return; }
   const gw = FX.glow.width, gh = FX.glow.height, a = Math.min(0.8, G.ca * 0.8), d = 3 + G.ca * 7;
-  if (!FX.caR || FX.caR.width !== gw || FX.caR.height !== gh) { FX.caR = fxCanvas(gw, gh); FX.caC = fxCanvas(gw, gh); }
+  if (!FX.caR || FX.caR.width !== gw || FX.caR.height !== gh) { FX.caR = fxTarget(gw, gh); FX.caC = fxTarget(gw, gh); }
   const r = FX.caR.getContext('2d'), c = FX.caC.getContext('2d');
   r.globalCompositeOperation = 'copy'; r.drawImage(FX.glow, 0, 0); r.globalCompositeOperation = 'multiply'; r.fillStyle = '#ff2a10'; r.fillRect(0, 0, gw, gh); r.globalCompositeOperation = 'destination-in'; r.drawImage(FX.glow, 0, 0);
   c.globalCompositeOperation = 'copy'; c.drawImage(FX.glow, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = '#10a0ff'; c.fillRect(0, 0, gw, gh); c.globalCompositeOperation = 'destination-in'; c.drawImage(FX.glow, 0, 0);

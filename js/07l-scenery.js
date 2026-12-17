@@ -35,7 +35,7 @@ function scnHalf(im) {
   if (im.scenery || im.scnAsk || typeof createImageBitmap !== 'function') return;
   im.scnAsk = true;
   const w = im.naturalWidth >> 1, h = im.naturalHeight >> 1;
-  createImageBitmap(im, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }).then(bm => { if (im.retired || bm.width !== w) bm.close(); else im.scenery = bm; }, () => {});
+  createImageBitmap(im, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }).then(bm => { if (im.retired || bm.width !== w) bm.close(); else { im.scenery = bm; bm.__pn = im.__pn ? im.__pn + '~s' : ''; } }, () => {});
 }
 function scnTilesStale() { if (GT.map) gtStaleAll(); }
 

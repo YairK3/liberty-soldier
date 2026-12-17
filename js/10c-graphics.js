@@ -5,7 +5,7 @@ function resizePool(active, pool, count, field) {
   while (active.length < count) active.push(pool[active.length]);
 }
 
-let nextFrame, fpsTimer, activeCap, countingFPS;
+let nextFrame, fpsTimer, activeCap, countingFPS, rendererWant = RENDERER;
 function configureFrames(cap, showFPS) {
   if (cap === activeCap && showFPS === countingFPS) return;
   activeCap = cap;
@@ -78,7 +78,8 @@ const GRAPHICS_ROWS = [
   ['fps', 'Show FPS', ['Off', 'On']],
   ['shake', 'Screen shake', 0],
   ['flash', 'Bloom & flash', 0],
-  ['terrain', 'Terrain distance', ['Near', 'Normal', 'Far']]
+  ['terrain', 'Terrain distance', ['Near', 'Normal', 'Far']],
+  ['renderer', 'Renderer', ['GPU', 'Compatibility']] // kept per device (localStorage), not in the save: see RENDERER in 09-render.js
 ];
 
 /* Dialog chrome shared by How to play, Operations, Graphics and Controls (dialogs.css):
@@ -139,7 +140,7 @@ const DLG_GLYPH = {
   controls: '<path d="M2 7h20v11H2zm2 2v7h16V9zm1 1h2v2H5zm3 0h2v2H8zm3 0h2v2h-2zm3 0h2v2h-2zm3 0h2v2h-2zM6 13h12v2H6z"/>',
   ops: '<path d="M12 2l3 3h-2v4.1A5 5 0 0 1 16.9 13H21v-2l3 3-3 3v-2h-4.1A5 5 0 0 1 13 18.9V21h2l-3 3-3-3h2v-2.1A5 5 0 0 1 7.1 15H3v2l-3-3 3-3v2h4.1A5 5 0 0 1 11 9.1V5H9zm0 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>'
 };
-const GFX_GROUPS = [['Image', 0, 6], ['Performance & comfort', 6, 11]];
+const GFX_GROUPS = [['Image', 0, 6], ['Performance & comfort', 6, 12]];
 
 function openGraphics() {
   const old = $('graphics');
@@ -168,6 +169,13 @@ function openGraphics() {
     GRAPHICS_ROWS.forEach(([key], i) => {
       const el = controls[i];
       el.id = 'graphics-' + key;
+      if (key === 'renderer') { // GPU = WebGL (08z-gl.js); Compatibility = the browser's 2D canvas. A change needs a reload.
+        el.value = rendererWant === 'canvas' || (!GPU && rendererWant === RENDERER) ? 'Compatibility' : 'GPU';
+        const row = el.closest('.gfx-row'), none = !GPU && RENDERER !== 'canvas' && !/[?&]canvas2d\b/.test(location.search);
+        row.querySelector('.gfx-k').textContent = rendererWant !== RENDERER ? 'Renderer · after restart' : 'Renderer';
+        el.disabled = none; row.title = none ? 'This browser has no hardware WebGL2, so the game uses the Compatibility renderer.' : 'GPU draws the game with WebGL. Compatibility uses the browser\'s 2D canvas: slower, for graphics drivers that misbehave.';
+        return;
+      }
       el.value = key in SAVE.acc ? Math.round(SAVE.acc[key] * 100) : SAVE.graphics[key];
       if (el.type === 'range') {
         el.nextElementSibling.textContent = String(el.value).padStart(3, ' ') + '%';
@@ -189,6 +197,13 @@ function openGraphics() {
     const el = controls[i];
     el.oninput = () => {
       if (key === 'preset') return preset(el.value);
+      if (key === 'renderer') { // takes effect on a reload: at once from the ship, at the next launch from a mission
+        rendererWant = el.value === 'GPU' ? 'gpu' : 'canvas';
+        try { localStorage.setItem('liberty.renderer', rendererWant); } catch (e) { /* private mode: nothing to keep */ }
+        const mid = G.world && (G.state === 'play' || G.state === 'pause');
+        if (rendererWant !== RENDERER && !mid) { saveGame(); location.reload(); return; }
+        return refresh();
+      }
       SAVE.graphics.preset = 'Custom';
       if (key in SAVE.acc) SAVE.acc[key] = +el.value / 100;
       else SAVE.graphics[key] = key === 'scale' ? +el.value : el.value;
