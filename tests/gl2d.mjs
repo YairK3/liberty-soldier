@@ -107,6 +107,17 @@ const results = await page.evaluate(async (only) => {
         g.strokeStyle = '#ffd23c'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, R, a0, a0 - span * f, true); g.stroke();
         g.fillStyle = '#4af'; g.beginPath(); g.moveTo(x, y + 50); g.arc(x, y + 50, 20, -0.5, -0.5 + 5 * f); g.closePath(); g.fill();
         g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y + 50, 24, 3, 3 - 6 * f, true); g.stroke(); } },
+    interleave(g, make) { bg(g); // drawing that hops between surfaces: each keeps its own open batch, and nothing may be sampled stale
+      const A = make(200, 150), B = make(200, 150), a = A.getContext('2d'), b = B.getContext('2d');
+      for (const c of [a, b]) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, 200, 150); }
+      for (let i = 0; i < 24; i++) { a.globalCompositeOperation = 'lighter'; a.globalAlpha = 0.6; a.drawImage(soft, 10 + i * 7, 20 + (i % 5) * 18, 40, 40); b.fillStyle = 'hsl(' + i * 15 + ',80%,55%)'; b.fillRect(8 + (i % 8) * 23, 8 + (i >> 3) * 44, 18, 36);
+        g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(12 + i * 20, 372, 12, 6); }
+      g.drawImage(A, 20, 20); // main now names A ...
+      a.globalCompositeOperation = 'source-over'; a.globalAlpha = 1; a.fillStyle = '#e33'; a.fillRect(60, 50, 80, 50); // ... and A changes: the first copy must not show the red box
+      g.drawImage(A, 280, 20);
+      g.drawImage(B, 20, 200); b.clearRect(40, 30, 120, 60); b.fillStyle = '#fff'; b.beginPath(); b.arc(100, 60, 22, 0, TAU); b.fill(); g.drawImage(B, 280, 200); // the same with a clear
+      const c2 = mk(48, 48, c => { c.fillStyle = '#3c6'; c.fillRect(0, 0, 48, 48); }); a.drawImage(c2, 4, 100); b.fillRect(0, 0, 4, 4); // a parked batch names the canvas ...
+      const cc = c2.getContext('2d'); cc.fillStyle = '#c3c'; cc.fillRect(0, 0, 48, 48); g.drawImage(c2, 228, 150); g.drawImage(A, 150, 110, 100, 75); }, // ... which then changes: A keeps the green one
     path2d(g) { bg(g); // Path2D objects: fill, stroke and clip, with the context's own path left alone
       const P = new Path2D(); P.moveTo(40, 40); P.lineTo(200, 60); P.lineTo(160, 180); P.quadraticCurveTo(60, 220, 40, 40); P.closePath(); P.arc(300, 110, 50, 0, TAU);
       g.beginPath(); g.arc(420, 300, 40, 0, 4); // the current path: must survive the Path2D calls

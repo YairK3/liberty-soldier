@@ -182,6 +182,17 @@ let viewLeft, viewRight, viewTop, viewBottom;
 function inView(x, y, r) {
   return x + r > viewLeft && x - r < viewRight && y + r > viewTop && y - r < viewBottom;
 }
+/* WebGL: a splat decal is one tinted sprite. As a path it is six overlapping circles, which the GPU can only fill through
+   the stencil buffer, one pair of draw calls per splat; a fight leaves dozens of them in view. */
+const SPLAT_K = 128 / 122, SPLAT_T = new Map(); let SPLAT = null;
+function splatSprite(color) {
+  let t = SPLAT_T.get(color); if (t) return t;
+  if (!SPLAT) { SPLAT = document.createElement('canvas'); SPLAT.width = SPLAT.height = 256; const g = SPLAT.getContext('2d'); g.translate(128, 128); g.scale(122, 122); g.fillStyle = '#fff'; g.beginPath();
+    for (let k = 0; k < 5; k++) { const a = k * 1.3; g.moveTo(Math.cos(a) * 0.5, Math.sin(a) * 0.5); g.arc(Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.25 + (k % 3) * 0.12, 0, TAU); }
+    g.arc(0, 0, 0.55, 0, TAU); g.fill(); }
+  const c = GLX.color(color) || [255, 255, 255, 1]; t = GLX.tint(SPLAT, c[0], c[1], c[2], c[3]);
+  if (SPLAT_T.size > 96) SPLAT_T.clear(); SPLAT_T.set(color, t); return t;
+}
 function draw(dt) {
   reliefBudget = AQ.glassOff ? 12000 : 36000;
   const w = G.world, p = G.player;
@@ -215,6 +226,7 @@ function draw(dt) {
     if (d.kind === 3) { drawCorpse(d); continue; }
     if (d.kind === 6) { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
     if (d.kind === 2) { ctx.globalAlpha = 0.85; ctx.drawImage(ART.hazeDark, d.x - d.r * 1.5, d.y - d.r * 1.5, d.r * 3, d.r * 3); ctx.globalAlpha = 1; continue; } // soft scorch
+    if (d.kind === 1 && ctx.gl) { const R = d.r * SPLAT_K; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.drawImage(splatSprite(d.color), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
     ctx.fillStyle = d.color;
     ctx.beginPath();
     if (d.kind === 1) { // splat

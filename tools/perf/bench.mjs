@@ -1,10 +1,10 @@
 // node tools/perf/bench.mjs [renderer=both|gl|2d] [scenes=a,b] [secs=8] [w=1440] [h=900] [dsf=1] [quality=Ultra] [channel=chrome] [headed=1]
-//                           [uncapped=1] [root=dir] [out=file.json] [shots=dir] [force=1]
+//                           [uncapped=1] [root=dir] [out=file.json] [shots=dir] [force=1] [why=1]
 // Frame-rate benchmark of busy fights, for comparing the WebGL renderer (default) with the Canvas 2D one (?canvas2d).
 // Each scene keeps a fixed number of enemies alive round an invulnerable, firing soldier and runs the real simulation and draw
 // for `secs` seconds on requestAnimationFrame, with auto quality off so both renderers draw the same picture.
 // On a machine with a graphics chip run it in real Chrome with a window: channel=chrome headed=1. uncapped=1 (default) lifts the
-// display's frame-rate cap so numbers above 60 show the headroom. force=1 uses WebGL even when it is only software (no graphics chip). `root=` points at another checkout (a baseline worktree).
+// display's frame-rate cap so numbers above 60 show the headroom (uncapped=0 keeps the cap, like real play). why=1 also prints what ended each WebGL batch. force=1 uses WebGL even when it is only software (no graphics chip). `root=` points at another checkout (a baseline worktree).
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { extname, resolve, sep, join } from 'node:path';
@@ -15,6 +15,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const args = process.argv.slice(2), opt = (k, d) => { const a = args.find(s => s.startsWith(k + '=')); return a ? a.slice(k.length + 1) : d; };
 const W = +opt('w', 1440), H = +opt('h', 900), DSF = +opt('dsf', 1), SECS = +opt('secs', 8), QUALITY = opt('quality', 'Ultra');
 const root = resolve(opt('root', fileURLToPath(new URL('../../', import.meta.url))));
+const whyOn2 = +opt('why', 0) > 1;
 const renderers = opt('renderer', 'both') === 'both' ? ['2d', 'gl'] : [opt('renderer')];
 const SCENES = {
   firefight: { level: 1, hour: 13, n: 40, types: ['skitter', 'skitter', 'hunter', 'spitter', 'skitter', 'brute', 'hunter', 'spewer'] },
@@ -57,7 +58,7 @@ for (const rend of renderers) {
   if (rend === 'gl' && !info.glx) console.log('note: this checkout has no WebGL renderer; "gl" is its normal renderer');
   for (const name of only) {
     const sc = SCENES[name]; if (!sc) continue;
-    const r = await page.evaluate(async ({ sc, secs, quality }) => {
+    const r = await page.evaluate(async ({ sc, secs, quality, whyOn }) => {
       Math.random = mulberry32(47);
       SAVE.graphics = graphicsPreset(quality); applyGraphics();
       AQ.auto = false; AQ.level = 0;
@@ -86,17 +87,18 @@ for (const rend of renderers) {
       const raf = () => new Promise(r => window.__raf(r));
       // warm up: textures, sprite caches and ground tiles settle
       let t0 = await raf(); for (let i = 0; i < 90; i++) { const t = await raf(); frame(Math.min(0.05, (t - t0) / 1000)); t0 = t; }
-      const iv = [], js = []; let draws = 0, ups = 0; const end = performance.now() + secs * 1000;
+      const iv = [], js = [], why = {}; let draws = 0, ups = 0, stencil = 0, passes = 0; if (typeof GLX !== 'undefined') GLX.debug = whyOn; const end = performance.now() + secs * 1000;
       while (performance.now() < end) { const t = await raf(); const a = performance.now(); frame(Math.min(0.05, (t - t0) / 1000)); js.push(performance.now() - a); iv.push(t - t0); t0 = t;
-        if (typeof GLX !== 'undefined' && GLX.on) { draws += GLX.stats.draws; ups += GLX.stats.uploads; } }
+        if (typeof GLX !== 'undefined' && GLX.on) { draws += GLX.stats.draws; ups += GLX.stats.uploads; stencil += GLX.stats.stencil; passes += GLX.stats.passes || 0; if (GLX.stats.why) for (const k in GLX.stats.why) { const kk = whyOn > 1 ? k : k.replace(/^upload .*/, 'upload'); why[kk] = (why[kk] || 0) + GLX.stats.why[k]; } } }
       mouse.down = false;
       iv.sort((a, b) => a - b); js.sort((a, b) => a - b);
       const mean = a => a.reduce((s, v) => s + v, 0) / a.length, pc = (a, q) => a[Math.min(a.length - 1, Math.floor(a.length * q))];
       return { frames: iv.length, fps: 1000 / mean(iv), low1: 1000 / pc(iv, 0.99), p95ms: pc(iv, 0.95), jsMs: mean(js), jsP95: pc(js, 0.95), over33: iv.filter(v => v > 33.4).length,
-        draws: draws / iv.length, uploads: ups / iv.length, bugs: G.aliens.length, px: cv.width + 'x' + cv.height, texMB: typeof GLX !== 'undefined' && GLX.on ? Math.round(GLX.texBytes / 1048576) : null };
-    }, { sc, secs: SECS, quality: QUALITY });
+        draws: draws / iv.length, uploads: ups / iv.length, stencil: stencil / iv.length, passes: passes / iv.length, why: whyOn ? Object.entries(why).map(([k, v]) => [k, +(v / iv.length).toFixed(1)]).sort((a, b) => b[1] - a[1]).slice(0, whyOn > 1 ? 60 : 14) : null, bugs: G.aliens.length, px: cv.width + 'x' + cv.height, texMB: typeof GLX !== 'undefined' && GLX.on ? Math.round(GLX.texBytes / 1048576) : null };
+    }, { sc, secs: SECS, quality: QUALITY, whyOn: +opt('why', 0) });
     results.push({ renderer: rend, scene: name, ...r });
-    console.log(rend.padEnd(3) + name.padEnd(10) + ' ' + r.fps.toFixed(1).padStart(6) + ' fps  1% low ' + r.low1.toFixed(1).padStart(6) + '  script ' + r.jsMs.toFixed(1).padStart(5) + ' ms  frames>33ms ' + String(r.over33).padStart(3) + '  ' + r.px + '  bugs ' + r.bugs + (r.texMB != null ? '  draws ' + r.draws.toFixed(0) + '  uploads ' + r.uploads.toFixed(2) + '  tex ' + r.texMB + ' MB' : ''));
+    console.log(rend.padEnd(3) + name.padEnd(10) + ' ' + r.fps.toFixed(1).padStart(6) + ' fps  1% low ' + r.low1.toFixed(1).padStart(6) + '  script ' + r.jsMs.toFixed(1).padStart(5) + ' ms  frames>33ms ' + String(r.over33).padStart(3) + '  ' + r.px + '  bugs ' + r.bugs + (r.texMB != null ? '  draws ' + r.draws.toFixed(0) + '  passes ' + r.passes.toFixed(0) + '  uploads ' + r.uploads.toFixed(2) + '  tex ' + r.texMB + ' MB' : ''));
+    if (r.why) console.log('     stencil fills ' + r.stencil.toFixed(1) + ' | batch ends per frame: ' + r.why.map(e => e[0] + ' ' + e[1]).join(whyOn2 ? '\n       ' : ', '));
     if (opt('shots')) { await mkdir(resolve(opt('shots')), { recursive: true }); await page.screenshot({ path: join(resolve(opt('shots')), rend + '-' + name + '.png') }); }
   }
   await context.close();

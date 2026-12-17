@@ -19,6 +19,8 @@ const scene = async (page, sc) => page.evaluate(async (sc) => {
   GT.w = null; G.aliens.length = 0; G.patrols = []; G.maxAliens = 200; G.cam.x = p.x; G.cam.y = p.y;
   const types = ['skitter', 'hunter', 'spitter', 'skitter', 'brute', 'skitter', 'charger', 'spewer'];
   for (let i = 0; i < 14; i++) { const an = -1 + i * 0.16, r = 170 + (i * 47) % 170, a = spawnAlien(types[i % types.length], p.x + Math.cos(an) * r, p.y + Math.sin(an) * r, true, true); if (a) { a.emerge = 0; pushOut(a, a.r, 2); } }
+  // splat decals: one tinted sprite on GLX, a path of circles on Canvas 2D
+  ['rgba(120,170,40,.75)', '#5a7a1e', 'rgba(40,30,20,.6)', 'rgba(150,200,60,.5)', '#3a2a18', 'rgba(120,170,40,.75)'].forEach((c, i) => { const d = decal(p.x - 150 + i * 62, p.y + 70 + (i % 2) * 46, 12 + i * 3, c, 1); d.rot = i * 1.1; });
   mouse.sx = VW / 2 + 240; mouse.sy = VH / 2 - 50; p.ang = Math.atan2(-50, 240); buildAlienGrid();
   for (let i = 0; i < sc.steps; i++) { p.hp = 1e9; mouse.down = i > sc.steps - 12; simulationStep(); if (G.state !== 'play') G.state = 'play'; if (sc.blast && i === sc.steps - 8) explode(p.x + 150, p.y - 60, 80, 0, true); }
   mouse.down = false; G.shake = 0; G.kick.x = G.kick.y = 0; G.stop = 0; p.ragT = 0;
