@@ -119,7 +119,7 @@ const results = await page.evaluate(async (only) => {
   const res = [];
   for (const name of Object.keys(CASES)) {
     if (only && !only.includes(name)) continue;
-    const n2 = document.createElement('canvas'); n2.width = W; n2.height = H; const c2 = n2.getContext('2d', { alpha: false });
+    const n2 = document.createElement('canvas'); n2.width = W; n2.height = H; const c2 = n2.getContext('2d'); // not { alpha: false }: an opaque 2D canvas uses LCD (subpixel) text smoothing where the system's font settings ask for it (GitHub's runners do), which colours every glyph edge; GLX text is greyscale
     CASES[name](c2, (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, n2);
     GLX.begin(); gctx._reset(); CASES[name](gctx, (w, h) => GLX.surface(w, h, { msaa: true }), glCv);
     const a = read2d(n2), b = GLX.pixels(0, 0, W, H); GLX.present();
