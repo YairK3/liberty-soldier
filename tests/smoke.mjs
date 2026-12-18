@@ -642,6 +642,22 @@ try {
     await page.close();
   }
 
+  console.log('Pause: accessibility has its own menu');
+  {
+    const page = await open({ level: 3, best: 3, wins: 2, tutDone: true });
+    await deploy(page);
+    await page.evaluate(() => pauseGame());
+    check(await page.evaluate(() => !document.querySelector('#pauseTerm [data-acc]') && !document.querySelector('.pz-rec, .pz-sub')), 'the pause screen has no accessibility rows, combat record or mission line');
+    const box = await page.evaluate(() => { const r = $('resumeBtn').getBoundingClientRect(); return [r.left + r.width / 2, innerWidth / 2, r.top, innerHeight / 2]; });
+    check(Math.abs(box[0] - box[1]) < 4 && box[2] > box[3], 'Resume sits at the bottom centre');
+    await page.click('#accessBtn');
+    await page.click('#access [data-acc="kick"] [data-v="0"]');
+    check(await page.evaluate(() => SAVE.acc.kick === 0 && JSON.parse(localStorage.getItem('hive_drop_v1')).acc.kick === 0), 'the accessibility menu changes and saves a setting');
+    await page.keyboard.press('Escape');
+    check(await page.evaluate(() => !$('access') && G.state === 'pause'), 'Esc closes the accessibility menu and stays paused');
+    await page.close();
+  }
+
   console.log('Settings: accessibility, export, import, reset');
   {
     const page = await open({ level: 3, best: 3, wins: 2, samples: { c: 12, r: 1 }, tutDone: true });
