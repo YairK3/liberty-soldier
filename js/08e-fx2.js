@@ -77,6 +77,18 @@ function fx2Draw(vis, emis) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 
+/* fire and flashes into the glow map, so they bloom. Strength by the bloom variant: a none (as before), b strong, c heavy */
+function fx2Glow(E) {
+  const bv = fx2V('bloom', 'a'), K = bv === 'c' ? 0.85 : bv === 'b' ? 0.5 : 0; if (!K) return;
+  const P = FX2.P;
+  for (let i = 0; i < P.length; i++) {
+    const q = P[i]; if (!q.on || q.delay > 0 || q.mode === 0 || q.under || q.str || q.s1 < 6) continue;
+    const k = q.t / q.life, s = q.s0 + (q.s1 - q.s0) * (1 - (1 - k) * (1 - k)), a = q.a * (k > q.fout ? (1 - k) / (1 - q.fout) : 1) * K;
+    if (a < 0.03) continue;
+    E(q.x, q.y - q.h, (q.len ? Math.max(s, q.len * 0.6) : s) * 1.5, q.mode === 2 ? (k < 0.3 ? '255,220,150' : k < 0.6 ? '255,140,50' : '200,60,20') : '255,220,170', q.mode === 2 ? a * (1 - k) : a * 0.7);
+  }
+}
+
 /* explosion. Variants: a = rolling fireball and black smoke, b = flash and shockwave with a wall of dust, c = firestorm (burning debris, ground fires, embers) */
 function fx2Blast(x, y, r) {
   const v = fx2V('blast', 'a'), T = FX2.tex, big = r >= 70, ld = clamp(1.4 - G.booms.length * 0.1, 0.45, 1), K = SAVE.controls.blast;

@@ -232,6 +232,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     L(l.x, l.y, l.r, l.col, l.a * f); if (l.gk) E(l.x, l.y, Math.min(l.r * 0.5, 70), l.col, l.a * f * 0.7 * l.gk); // the glow stays tight: big lights only light the ground
     if (l.sh && f > 0.15 && nSh < (typeof fx2V === 'function' && fx2V('shadow', 'a') !== 'a' ? 5 : 2) && vis(l.x, l.y, l.r)) { nSh++; castShadows(lg, w, l.x, l.y, l.r * 0.8, Math.min(0.85, l.a * f * 0.8), amb, vis, false); }
   }
+  if (fx2On()) fx2Glow(E); // fire and flashes bloom (08e-fx2)
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
   const PGR = paintGround(w);
@@ -371,7 +372,8 @@ function compositeLighting() {
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FX.light, 0, 0, VW, VH);
   if (!FX.glowStrength) { ctx.globalCompositeOperation = 'source-over'; return; }
   let nb = 0; for (const b of G.booms) if (b.t < 0.4) nb++;
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = FX.glowStrength / (1 + nb * 0.12); const gs = AQ.level < 2 ? atmBloom() : FX.glow; ctx.drawImage(gs, 0, 0, gs.lw || gs.width, gs.lh || gs.height, 0, 0, VW, VH); // glow map + highlight bloom (08c); exposure falls as blasts pile up
+  ctx.globalCompositeOperation = 'lighter'; const bv = fx2On() ? fx2V('bloom', 'a') : 'a'; ctx.globalAlpha = Math.min(1, FX.glowStrength * (bv === 'c' ? 1.7 : bv === 'b' ? 1.3 : 1) / (1 + nb * 0.12)); const gs = AQ.level < 2 ? atmBloom() : FX.glow; ctx.drawImage(gs, 0, 0, gs.lw || gs.width, gs.lh || gs.height, 0, 0, VW, VH); // glow map + highlight bloom (08c); exposure falls as blasts pile up
+  if (bv === 'c' && FX.g8) { ctx.globalAlpha = 0.55; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(FX.g8, 0, 0, FX.g8.lw, FX.g8.lh, 0, 0, VW, VH); } // heavy: a wide haze of light on top
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 
