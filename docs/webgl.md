@@ -53,6 +53,36 @@ Public API (all on `GLX`): `init(canvas, { software })`, `on`, `why`, `renderer`
 - Many differently tinted copies of one sprite should be one white sprite and `GLX.tint`.
 - `'copy'` only replaces what the draw covers (the canvas clears everything else); every use in the game covers the whole buffer.
 
+## Measured
+
+M2 MacBook Air (8 GB, on battery), Chrome 159, 1440x900 at 2x, Ultra, commit 318e321, `tools/perf/bench.mjs`, 8 s per scene. "1% low" is the frame rate of the slowest 1% of frames, which is what a stutter feels like.
+
+At the display's 60 Hz (`uncapped=0`):
+
+| scene | Canvas 2D fps | GLX fps | Canvas 2D 1% low | GLX 1% low |
+|---|---|---|---|---|
+| firefight (40 bugs) | 57.2 | 59.6 | 20.1 | 56.5 |
+| swarm (96 bugs) | 54.3 | 60.0 | 29.3 | 56.5 |
+| night (40 bugs) | 57.8 | 59.9 | 29.9 | 56.8 |
+| blizzard (40 bugs) | 59.9 | 60.0 | 56.5 | 56.5 |
+| blasts (48 bugs) | 58.0 | 60.0 | 29.9 | 56.5 |
+| Tithe (36 machines) | 59.6 | 60.0 | 56.5 | 59.5 |
+
+Uncapped (headroom):
+
+| scene | Canvas 2D fps | GLX fps | speed-up |
+|---|---|---|---|
+| firefight | 95.4 | 142.8 | x1.50 |
+| swarm | 70.9 | 135.6 | x1.91 |
+| night | 74.2 | 134.5 | x1.81 |
+| blizzard | 113.9 | 160.1 | x1.41 |
+| blasts | 84.7 | 131.6 | x1.55 |
+| Tithe | 206.8 | 142.8 | x0.69 |
+
+GLX draws 72 to 80 draw calls in 16 to 20 render passes a frame in every scene. Its frame cost is nearly flat (about 7 ms uncapped whatever is on screen), which is why the light Tithe scene, where Canvas 2D has little to do, is the one place the old renderer has more headroom; both are far above the display rate there. Texture memory is 410 to 530 MB in the Swarm scenes and 680 to 930 MB on Tithe maps.
+
+The first version (6a923ec, a flush on every render-target switch and stencil-filled splats) measured 213 to 481 draw calls a frame on the same Mac: night x0.98 and Tithe x0.39 uncapped, with 1% lows of 30 at 60 Hz in both.
+
 ## Tests and tools
 
 - `node tests/gl2d.mjs [out-dir] [case,...]`: 16 drawing cases through the browser's canvas and through GLX, compared pixel by pixel (with an out-dir it writes canvas | GLX | difference pictures).
