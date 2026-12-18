@@ -178,6 +178,7 @@ const AU = (() => {
     orbcharge: n => ({ r: n === 2 ? 0.55 : n === 1 ? 1.5 : 1 }), chargetick: h => ({ r: h ? 1.4 : 1 }), pingmark: o => ({ r: o ? 0.85 : 1 }), empmount: n => ({ r: n ? 1.15 : 1 }),
     chime: n => ({ v: Math.min(1.6, 0.8 + (n || 1) * 0.1) }), servo: n => ({ v: Math.min(1.6, 0.8 + (n || 1) * 0.1) }), mstep: n => ({ v: n || 1 }), cstep: n => ({ v: n || 1 }), step: n => ({ v: n || 1 }),
     mdie: b => ({ r: b ? 0.75 : 1, v: b ? 1.4 : 1 }), cpop: b => ({ r: b ? 0.8 : 1, v: b ? 1.3 : 1 }), cdie: b => ({ r: b ? 0.75 : 1, v: b ? 1.3 : 1 }), ram: b => ({ r: b ? 0.8 : 1.1, v: b ? 1.3 : 1 }),
+    heavy: () => ({ r: 1.7 }), // the bomb's scream, sped up to end as it lands (the blast is bigboom)
     crash: k => ({ v: clamp(k || 0.5, 0.2, 1) * 1.4 }), gust: a => ({ v: clamp(a || 0.5, 0.05, 1) * 1.4 }),
   };
   const ELARG = new Set(['flare']); // these use the recording only without an argument (flare(1) = the pop in the sky stays synth)
