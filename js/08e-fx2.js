@@ -132,7 +132,7 @@ function fx2Muzzle(x, y, ang, big, col) {
     flash(fx2Pick(FX2_MUZ), 62 * S, 13 * S, 27 * S, 1);
     for (const o of [0.85, -0.85, 1.9, -1.9]) { const q = fx2(T.trace_02, x + Math.cos(ang + o) * 9 * S, y + Math.sin(ang + o) * 9 * S, Math.cos(ang + o), Math.sin(ang + o), 0.05, 4 * S, 4 * S, 1, 255, 170, 80, 0.95); q.len = (Math.abs(o) < 1 ? 30 : 18) * S; q.fout = 0.2; }
     core(9 * S); if (Math.random() < 0.5) wisp(1, 0.7, 16, 0.18, 0.5);
-    addLight(x, y, 250 * S, '255,206,140', 0.07, 1.15, false, 0.25);
+    addLight(x, y, 250 * S, '255,206,140', 0.07, 1.15, fx2V('shadow', 'a') === 'c', 0.25);
   } else if (v === 'b') { // tongue: a long jet of flame, side jets from the brake, sparks down the barrel line
     flash(T['flame_0' + (1 + (Math.random() * 4 | 0))], 120 * S, 15 * S, 52 * S, 1, 0.07, 255, 160, 70);
     flash(fx2Pick(FX2_MUZ), 50 * S, 9 * S, 22 * S, 1, 0.05, 255, 230, 170);
