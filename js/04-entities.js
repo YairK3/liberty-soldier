@@ -448,7 +448,7 @@ function updatePlayer(dt) {
           if (!d.flame) G.shots++;
         }
         if (d.flame) part(mx2, my2, Math.cos(a) * 60, Math.sin(a) * 60, 0.06, 6, '#ffd27a', 0.8); else muzzleFx(mx2, my2, p.ang, d.blast || d.pierce || d.pellets);
-        addLight(mx2, my2, d.flame ? 110 : d.pierce ? 240 : 190, d.flame ? '255,140,60' : d.pierce ? '150,225,255' : '255,200,120', d.flame ? 0.08 : 0.06, d.flame ? 1 : 1.3);
+        if (d.flame || d.pierce || !fx2On()) addLight(mx2, my2, d.flame ? 110 : d.pierce ? 240 : 190, d.flame ? '255,140,60' : d.pierce ? '150,225,255' : '255,200,120', d.flame ? 0.08 : 0.06, d.flame ? 1 : 1.3);
         if (!d.flame && !d.blast) { // ejected shell casing
           const ea = p.ang + Math.PI / 2 + rand(-0.3, 0.3);
           brass(p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, ea, d.pellets ? 3.2 : d.pierce ? 3 : 2.4, d.pellets ? '#b8342a' : null);
@@ -1344,6 +1344,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
 
 /* ---------- small effects ---------- */
 function updateEffects(dt) {
+  if (FX2.P.length) fx2Update(dt);
   for (let i = 0; i < PARTS.length; i++) {
     const p = PARTS[i];
     if (p.life <= 0) continue;

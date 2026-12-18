@@ -38,7 +38,7 @@ await page.evaluate(async (sc) => {
   await paintLoadAll(paintBiomeOf(w), null, 120000); GT.w = null;
   p.x = w.start.x; p.y = w.start.y; pushOut(p, p.r, 4);
   G.aliens.length = 0; G.patrols = []; G.maxAliens = 200;
-  if (sc.pack) { const T = ['skitter', 'hunter', 'skitter', 'spitter', 'skitter', 'brute']; for (let i = 0; i < 9; i++) { const an = -0.75 + i * 0.17, r = 190 + (i % 3) * 55; const a = spawnAlien(T[i % T.length], p.x + Math.cos(an) * r, p.y + Math.sin(an) * r, true, true); if (a) { a.emerge = 0; pushOut(a, a.r, 2); } } }
+  if (sc.pack) { const hot = sc.act === 'fire', T = hot ? ['skitter', 'spitter', 'skitter', 'skitter'] : ['skitter', 'hunter', 'skitter', 'spitter', 'skitter', 'brute'], hot0 = sc.act === 'fire'; for (let i = 0; i < 9; i++) { const an = hot ? -0.75 + i * 0.17 : i * 0.7, r = hot ? 190 + (i % 3) * 55 : 60 + (i % 3) * 40; const a = spawnAlien(T[i % T.length], p.x + (hot ? 0 : 230) + Math.cos(an) * r, p.y - (hot ? 0 : 40) + Math.sin(an) * r, hot, true); if (a) { a.emerge = 0; pushOut(a, a.r, 2); if (!hot) a.ang = an + 2; } } }
   mouse.sx = VW / 2 + 260; mouse.sy = VH / 2 - 40; p.ang = Math.atan2(-40, 260);
   G.cam.x = p.x + 70; G.cam.y = p.y - 10; buildAlienGrid();
   document.getElementById('hud').style.visibility = 'hidden';
@@ -46,7 +46,7 @@ await page.evaluate(async (sc) => {
   window.__clip = (i) => { // one 30 fps frame
     const p = G.player, t = i / 30;
     for (let k = 0; k < 2; k++) {
-      p.hp = 1e9;
+      p.hp = 1e9; p.hurtT = 0; if (sc.act !== 'fire') for (const a of G.aliens) { a.aggro = false; a.sus = 0; a.spotted = false; }
       if (sc.act === 'fire') mouse.down = t > 0.3 && t < 1.9;
       if (sc.act === 'blast' && i === 10 && k === 0) explode(p.x + 230, p.y - 40, sc.r, 300, true);
       if (sc.act === 'grenade' && i === 4 && k === 0) throwGrenade && throwGrenade();

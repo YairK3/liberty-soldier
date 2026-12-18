@@ -422,7 +422,7 @@ function draw(dt) {
     }
   }
   const hi = fxOn();
-  drawParticles(vis, false); // smoke, dust, debris, ichor (and on low everything) (08-fx)
+  drawParticles(vis, false); if (fx2On()) fx2Draw(vis, false); // smoke, dust, debris, ichor (and on low everything) (08-fx)
   if (!hi) drawBooms(vis);
   // rocks (entities can't overlap them)
   for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) drawRock(r);
@@ -443,7 +443,7 @@ function draw(dt) {
 
   // lighting, bloom and atmosphere (graphics: high); fire, flashes and sparks go on after the light map so dusk never dims them
   if (hi) { updateLighting(w, sx, sy, vis, dt); compositeLighting();
-    ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy); drawParticles(vis, true); drawBooms(vis); ctx.restore();
+    ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy); drawParticles(vis, true); drawBooms(vis); if (fx2On()) fx2Draw(vis, true); ctx.restore();
     if (FX.weather) drawAtmosphere(sx, sy, dt);
     fxChroma(dt); }
   else {
