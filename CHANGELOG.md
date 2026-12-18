@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 · Enemies notice unsuppressed gunfire
+- Enemies that haven't noticed you now react to shots they can see, not only ones they hear. One looking your way sees the muzzle flash from about one and a half times as far as it hears the shot (further at night) and comes to look.
+- A round that lands near an enemy, whether it hits its neighbour or the dirt, makes it suspicious and it walks back along the line of the shot.
+- The Hushcan Suppressor hides the flash and its rounds land unnoticed, so with it only enemies close enough to hear the quieter shot react. The Cinder Flash Hider shrinks the flash by 40%.
+
 ## 2026-12-18 · A simpler pause menu
 - The pause screen is cut down to objectives, stratagems, sound and three buttons: Graphics, Controls and Accessibility. The mission line under PAUSED, the combat record and the small side notes are gone.
 - Accessibility (screen shake, flashes, camera kick, hitstop, stratagem hold or toggle) now opens as its own menu, like Graphics and Controls.

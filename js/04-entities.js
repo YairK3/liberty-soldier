@@ -19,7 +19,7 @@ function fireBullet(x, y, ang, speed, dmg, from, life, blast, color) {
     bulletIdx = (bulletIdx + 1) % BULLETS.length;
     if (b.on) continue;
     b.on = true; b.x = x; b.y = y; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed;
-    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.att = false; b.tx = null;
+    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.att = false; b.tx = null; b.loud = from === 0;
     return b;
   }
   return null;
@@ -444,7 +444,7 @@ function updatePlayer(dt) {
           a = p.ang + (Math.random() - 0.5) * d.spread * (injured('arm') ? INJ.armSpread : 1);
           const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : d.pellets ? rand(0.85, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
           if (nb && d.blast) { nb.src = 'your ' + d.name; armAt(nb, mx2, my2, d.blast.r + 20, d.range); } // explosive rounds burst at the crosshair
-          if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; nb.impact = d.impact || 0; if (d.pierce) nb.hits = []; nb.pb = 16; nb.att = p.cur === 0; } // pb: also checks the 16 units between the body and the muzzle
+          if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; nb.impact = d.impact || 0; if (d.pierce) nb.hits = []; nb.pb = 16; nb.att = p.cur === 0; nb.loud = !d.flame && !gunSuppressed(d); } // pb: also checks the 16 units between the body and the muzzle
           if (!d.flame) G.shots++;
         }
         if (d.flame) part(mx2, my2, Math.cos(a) * 60, Math.sin(a) * 60, 0.06, 6, '#ffd27a', 0.8); else muzzleFx(mx2, my2, p.ang, d.blast || d.pierce || d.pellets);
@@ -458,7 +458,7 @@ function updatePlayer(dt) {
         G.kick.x -= Math.cos(p.ang) * (d.recoil || 0); G.kick.y -= Math.sin(p.ang) * (d.recoil || 0); G.bloom = Math.min(injured('arm') ? 20 : 14, G.bloom + (d.recoil || 0) * (injured('arm') ? 1.6 : 0.9) + (injured('arm') ? 1.5 : 0)); p.heat = (p.heat || 0) + 1; // recoil
         const kick = d.backblast || d.pierce ? 120 : d.flame ? 1 : 8; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
         if (d.flame) AU.loop('flame'); else AU.play(d.sound);
-        recordNoise((d.noise || (d.flame ? 220 : d.blast || d.backblast ? 520 : d.pierce ? 480 : d.oneHand ? 300 : 380)) * (hasModule('scramblers', 3) ? 0.7 : 1), p); // bugs hear gunfire
+        recordShot((d.noise || (d.flame ? 220 : d.blast || d.backblast ? 520 : d.pierce ? 480 : d.oneHand ? 300 : 380)) * (hasModule('scramblers', 3) ? 0.7 : 1), p, d); // bugs hear gunfire and see the flash (04i)
         if (w.ammo === 0 && w.mags > 0) startReload();
       } else if (w.mags > 0) startReload();
       else { AU.play('empty'); p.fireT = 0.3; if (p.cur !== 2) { const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); } } // fall back to the primary, then the sidearm
@@ -1172,6 +1172,7 @@ function updateAliens(dt) {
   }
   if (STL.lost && !STL.hunt) stealthLost();
   G.aggroN = aggroN; // drives the music
+  shotsClear(); // flashes and landed rounds have been looked at (04i)
   G.chitT = (G.chitT || 0) - dt;
   if (nearN2 > 0 && G.chitT <= 0) { AU.play(G.faction === MACH_ID ? 'servo' : G.faction === CODA_ID ? 'chime' : 'chitter', nearN2); G.chitT = rand(0.2, 0.55) / Math.sqrt(nearN2); } // chittering scales with how many are close
   // compact dead
@@ -1239,6 +1240,7 @@ function updateBullets(dt) {
     if (b.life <= 0) dead = true;
     if (dead) {
       b.on = false;
+      if (b.loud && b.from === 0) recordSnap(b); // unsuppressed rounds landing near enemies make them suspicious (04i)
       if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
       else if (hitA) { G.attB = b.att; const hk = damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); G.attB = false; if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
       else if (b.from === 1) burst(b.x, b.y, 5, isOrb(b) ? '#e2b8ff' : '#c8ff3a', 50, 0.3, 2.5);

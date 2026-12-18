@@ -1482,6 +1482,27 @@ try {
       G.aliens.length = 0; const u = spawnAlien('spitter', p.x + 300, p.y, false, true), w = spawnAlien('spitter', p.x + 300, p.y + 80, true, true);
       const hu = u.hp, hw = w.hp; damageAlien(u, 20, 1, 0, false, 1); damageAlien(w, 20, 1, 0, false, 1);
       o.ambush = (hu - u.hp) > (hw - w.hp) * 1.4;
+      // unsuppressed gunfire: flash seen past hearing range, rounds landing nearby; a suppressor hides both
+      const R = WEAPONS.rifle, H = attApply(R, ['hush']), HD = attApply(R, ['hider']);
+      o.flashR = flashRange(R, 380) > 380 && flashRange(H, 190) === 0 && flashRange(HD, 323) < flashRange(R, 380) && gunSuppressed(H) && !gunSuppressed(R);
+      for (let k = 0; k < 60 && !(lineOfSight(p.x, p.y, p.x + 640, p.y) && clear(p.x + 480, p.y) && clear(p.x + 600, p.y + 60)); k++) p.x += 90;
+      const fresh = (dx, dy, ang) => { G.aliens.length = 0; shotsClear(); G.noise = 0; const a = spawnAlien('skitter', p.x + dx, p.y + dy, false, true); a.emerge = 0; a.ang = ang; a.wx = a.x; a.wy = a.y; a.wanderT = 99; a.lookT = 99; a.sus = 0; return a; };
+      const step = a => { buildAlienGrid(); updateAliens(1 / 60); return a; };
+      let a = fresh(480, 0, Math.PI); recordShot(380, p, R); step(a); o.flashSeen = !a.aggro && a.sus >= 0.7 && a.inspectT > 0 && Math.abs(a.lastX - p.x) < 1; // too far to hear (380), facing the flash
+      a = fresh(480, 0, 0); recordShot(380, p, R); step(a); o.flashBack = a.sus === 0; // looking away
+      a = fresh(480, 0, Math.PI); recordShot(190, p, H); step(a); o.flashHush = a.sus === 0; // suppressed: no flash
+      a = fresh(300, 0, 0); recordShot(380, p, R); step(a); o.heard = !a.aggro && a.sus >= 0.7; // within earshot, even looking away
+      a = fresh(300, 0, 0); recordShot(190, p, H); step(a); o.hushQuiet = a.sus === 0; // the same shot suppressed
+      // a round landing 60 from a bug far out of earshot
+      const land = d => { const a = fresh(600, 60, 0); const b = fireBullet(p.x + 20, p.y, 0, 5000, 1, 0, 580 / 5000); b.loud = !gunSuppressed(d); for (let i = 0; i < 10; i++) updateBullets(1 / 60);
+        a.x = a.wx = b.x; a.y = a.wy = b.y + 60; o.far = b.x - p.x > 250; G.noise = 0; step(a); return a; }; // wherever the round stopped
+      a = land(R); o.snap = o.far && !a.aggro && a.sus >= 0.8 && a.inspectT > 0 && a.lastX < a.x - 100; o.snapClear = SHOTS.n === 0 && SHOTS.fr === 0;
+      a = land(H); o.snapHush = a.sus === 0;
+      // firing for real marks rounds loud or not from the fitted muzzle
+      const shoot = d => { shotsClear(); G.noise = 0; for (const b of BULLETS) b.on = false; const w0 = p.weapons[0]; p.cur = 0; w0.def = d; w0.ammo = 5; p.fireT = 0; p.reloadT = 0; p.sprint = false; mouse.down = true; mouse.consumed = false; updatePlayer(1 / 60); mouse.down = false; const b = BULLETS.find(b => b.on); return { loud: b && b.loud, fr: SHOTS.fr }; };
+      G.aliens.length = 0; const s1r = shoot(R), s1h = shoot(H);
+      o.fire = s1r.loud === true && s1r.fr > 0 && s1h.loud === false && s1h.fr === 0;
+      for (const b of BULLETS) b.on = false; shotsClear();
       G.aliens.length = 0; window.__faction = undefined; startMission(1); G.state = 'menu';
       return o;
     });
@@ -1491,6 +1512,10 @@ try {
     check(r.prompt && r.td && r.noTd, 'melee on an unaware bug is a silent takedown (with a prompt); an aware bug just takes a hit');
     check(r.brute, 'heavies are backstabbed (hurt and dazed), not killed outright');
     check(r.ambush, 'shots on a bug that has not noticed you do more damage');
+    check(r.flashR && r.fire, 'an unsuppressed gun shows a muzzle flash and fires loud rounds; a suppressor does neither');
+    check(r.flashSeen && r.flashBack && r.heard, 'a bug facing an unsuppressed shot gets suspicious beyond earshot; one looking away only when it hears it');
+    check(r.snap && r.snapClear, 'a loud round landing next to a bug makes it suspicious and look back along the shot');
+    check(r.flashHush && r.hushQuiet && r.snapHush, 'suppressed shots at the same distances go unnoticed');
   }
 
   console.log('Combat feel: hit reactions, stagger, bite, corpse slide');
