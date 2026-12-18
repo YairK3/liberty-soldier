@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 · Enemies notice unsuppressed gunfire
+- Enemies that haven't noticed you now react to shots they can see, not only ones they hear. One looking your way sees the muzzle flash from about one and a half times as far as it hears the shot (further at night) and comes to look.
+- A round that lands near an enemy, whether it hits its neighbour or the dirt, makes it suspicious and it walks back along the line of the shot.
+- The Hushcan Suppressor hides the flash and its rounds land unnoticed, so with it only enemies close enough to hear the quieter shot react. The Cinder Flash Hider shrinks the flash by 40%.
+
 ## 2026-12-17 · The game is drawn on the graphics chip
 - The battlefield is now drawn with WebGL on your graphics chip instead of the browser's 2D canvas. Big fights hold their frame rate, and the picture is the same: terrain, units, lighting, fog, weather and the colour grade all match the old renderer.
 - Nothing to set up. If a browser has no hardware WebGL2 the game uses the old renderer by itself. Graphics settings have a new Renderer row (GPU or Compatibility) in case a graphics driver misbehaves.
