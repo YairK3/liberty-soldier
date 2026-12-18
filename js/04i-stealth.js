@@ -31,6 +31,50 @@ function recordNoise(radius, source) {
   if (radius < G.noise) return;
   G.noise = radius; G.noiseX = source.x; G.noiseY = source.y;
 }
+/* ---------- unsuppressed gunfire that enemies see: muzzle flash and rounds landing near them ----------
+   Hearing is G.noise (above). A suppressor (attachment `hush`) hides the flash and its rounds land unnoticed;
+   a flash hider shrinks the flash. Both only ever raise suspicion: an enemy still has to see you to attack. */
+const GUNSEE = { flash: 1.5, night: 0.6, hider: 0.6, snap: 120, back: 220, sus: 0.7, snapSus: 0.8, max: 6 };
+const SHOTS = { fr: 0, fx: 0, fy: 0, n: 0, x: new Float32Array(6), y: new Float32Array(6), ux: new Float32Array(6), uy: new Float32Array(6) };
+function gunSuppressed(d) { return !!(d && d.att && d.att.indexOf('hush') >= 0); }
+/* how far away the muzzle flash of this gun shows (0 = none), from its noise radius */
+function flashRange(d, noise) {
+  if (!d || gunSuppressed(d) || d.arc) return 0;
+  const dk = typeof DN !== 'undefined' ? DN.dark || 0 : 0;
+  return noise * GUNSEE.flash * (1 + GUNSEE.night * dk) * (d.att && d.att.indexOf('hider') >= 0 ? GUNSEE.hider : 1);
+}
+/* a gun went off: sound, and the flash for enemies looking that way (from updatePlayer) */
+function recordShot(noise, source, d) {
+  recordNoise(noise, source);
+  const fr = flashRange(d, noise);
+  if (fr > SHOTS.fr) { SHOTS.fr = fr; SHOTS.fx = source.x; SHOTS.fy = source.y; }
+}
+/* a loud round ended at b.x, b.y (hit or miss): enemies close by notice it and look back along its path (from updateBullets) */
+function recordSnap(b) {
+  if (SHOTS.n >= GUNSEE.max) return;
+  const l = Math.hypot(b.vx, b.vy) || 1, i = SHOTS.n++;
+  SHOTS.x[i] = b.x; SHOTS.y[i] = b.y; SHOTS.ux[i] = b.vx / l; SHOTS.uy[i] = b.vy / l;
+}
+/* called once a frame after the enemies have looked (end of updateAliens) */
+function shotsClear() { SHOTS.fr = 0; SHOTS.n = 0; }
+/* does this unaware enemy see the flash or a round landing? Points it at where to look. */
+function shotSeen(a, dt, p) {
+  for (let i = 0; i < SHOTS.n; i++) {
+    if (d2(a.x, a.y, SHOTS.x[i], SHOTS.y[i]) > GUNSEE.snap * GUNSEE.snap) continue;
+    const back = Math.min(GUNSEE.back, Math.hypot(p.x - SHOTS.x[i], p.y - SHOTS.y[i]));
+    investigate(a, SHOTS.x[i] - SHOTS.ux[i] * back, SHOTS.y[i] - SHOTS.uy[i] * back);
+    a.sus = Math.max(a.sus || 0, GUNSEE.snapSus); return true;
+  }
+  if (a.flT > 0) a.flT -= dt;
+  if (SHOTS.fr > 0 && !(a.flT > 0)) {
+    const dx = SHOTS.fx - a.x, dy = SHOTS.fy - a.y, r = SHOTS.fr * coneMul(a, dx, dy);
+    if (dx * dx + dy * dy < r * r) {
+      a.flT = 0.25;
+      if (lineOfSight(a.x, a.y, SHOTS.fx, SHOTS.fy)) { investigate(a, SHOTS.fx, SHOTS.fy); a.sus = Math.max(a.sus || 0, GUNSEE.sus); return true; }
+    }
+  }
+  return false;
+}
 function investigate(a, x, y) {
   a.lastX = x; a.lastY = y; a.inspectT = 5;
 }
@@ -54,6 +98,7 @@ function updateAwareness(a, dt, p, dx, dy, dist, sight, noise, ground) {
     }
     if (heard && !seen) { investigate(a, G.noiseX, G.noiseY); sus = Math.max(sus, 0.7); }
     a.sus = sus;
+    if (!seen && (SHOTS.n || SHOTS.fr > 0) && !a.d.under && shotSeen(a, dt, p)) sus = a.sus; // unsuppressed fire in view
     if (seen && sus >= 1) {
       // Recheck before committing a call if cover changed during the sight cache.
       if (lineOfSight(a.x, a.y, p.x, p.y)) {

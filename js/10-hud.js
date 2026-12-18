@@ -815,6 +815,7 @@ function accessHtml() {
 function bindAccess() {
   if ($('graphicsBtn')) $('graphicsBtn').onclick = openGraphics;
   if ($('controlsBtn')) $('controlsBtn').onclick = openControls;
+  if ($('accessBtn')) $('accessBtn').onclick = openAccess;
   for (const seg of document.querySelectorAll('[data-acc]')) seg.onclick = e => {
     const b = e.target.closest('[data-v]'); if (!b) return; const k = seg.dataset.acc, v = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : +b.dataset.v;
     SAVE.acc[k] = v;
@@ -822,6 +823,26 @@ function bindAccess() {
     saveGame(); AU.init(); AU.play('beep', 3);
     for (const x of seg.children) x.classList.toggle('on', x === b);
   };
+}
+/* Accessibility as its own dialog (the pause screen opens it, like Graphics and Controls) */
+function openAccess() {
+  const old = $('access');
+  if (old?.open) return;
+  old?.remove();
+  const dialog = document.createElement('dialog');
+  dialog.id = 'access'; dialog.className = 't-dlg t-brk dlg-acc'; dialog.setAttribute('aria-labelledby', 'accessTitle');
+  dialog.innerHTML = DLG.head({ id: 'accessTitle', title: 'Accessibility', glyph: DLG_GLYPH.access, close: 'Back', closeAria: 'Back' }) +
+    '<div class="dlg-body"><div class="t-panel pz-acc">' + accessHtml() + '</div></div>' +
+    DLG.foot(DLG.hint(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], 'Move', 'ArrowDown') + DLG.hint('Enter', 'Select', 'Enter'), '<button class="t-btn amber">Done</button>');
+  document.body.append(dialog);
+  const items = [...dialog.querySelectorAll('.seg button')];
+  dialog.addEventListener('keydown', e => { if (DLG.grid(dialog, items, e)) { e.preventDefault(); AU.init(); AU.play('beep', 0); } });
+  dialog.querySelector('.dlg-acts button').onclick = dialog.querySelector('.dlg-x').onclick = () => dialog.close();
+  DLG.wire(dialog);
+  dialog.onclose = () => dialog.remove();
+  bindAccess();
+  dialog.showModal();
+  (dialog.querySelector('.seg button.on') || items[0]).focus();
 }
 /* Settings tab: accessibility, volume, save tools (export, import, reset) */
 function settingsHtml(rookie) {
@@ -1049,45 +1070,34 @@ function pauseStratRow(c) {
     '<b class="pz-sn">' + c.name + '</b>' + TERM.code(c.code) + '<span class="pz-ss">' + st + '<small>' + left + '</small></span></div>';
 }
 function pauseHtml() {
-  const w = G.world, di = G.diffIdx, lim = missionLimit(), left = Math.max(0, lim - (G.clock || 0)), late = G.departed || left < 180;
-  const fac = typeof facInfo === 'function' ? facInfo(w.faction) : null, range = !!G.range;
-  const mode = range ? 'Training range' : G.tut ? 'Training' : G.arcade ? (G.arcade.duo ? 'Local co-op' : 'Extraction defense') : G.daily ? 'Daily Op · mission ' + G.level : 'Mission ' + G.level;
+  const lim = missionLimit(), left = Math.max(0, lim - (G.clock || 0)), late = G.departed || left < 180;
+  const range = !!G.range;
   const lives = G.departed ? 'OFF' : G.lives == null ? '—' : String(G.lives).padStart(2, '0');
   const next = !G.elite && !G.arcade && !G.departed && !G.tut && G.lives != null && G.lives < G.maxLives ? '+1 in ' + fmtTime(Math.ceil(reinforceTime() - (G.reinfT || 0))) : '';
   const smp = TERM.glyph('sample-c') + G.carried.c + (G.carried.r ? ' ' + TERM.glyph('sample-r') + G.carried.r : '');
-  const acc = G.shots ? Math.round(G.hits / G.shots * 100) + '%' : '—', ready = G.active.filter(c => callinReady(c)).length;
+  const ready = G.active.filter(c => callinReady(c)).length;
   const hint = (k, label, attrs, cls) => '<button class="t-hint' + (cls ? ' ' + cls : '') + '" ' + attrs + '>' + TERM.kc(k) + '<span>' + label + '</span></button>';
-  const dup = kv => kv.replace('"t-kv"', '"t-kv dup"'); // also in the header telemetry: only shown when the header hides it (narrow windows)
-  const row = (title, sub, btn) => '<div class="sys-row"><div class="sys-l"><b>' + title + '</b><small>' + sub + '</small></div>' + btn + '</div>';
   return '<div id="pauseTerm" role="dialog" aria-modal="true" aria-labelledby="pzTitle">' +
-    '<main class="t-body pz-body"><div class="t-view"><div class="t-cols">' +
+    '<main class="t-body pz-body"><div class="t-view">' +
+      // first in the DOM so Tab reaches Resume first; CSS puts the bar at the bottom centre with Resume in the middle
+      '<div class="pz-cmd">' + TERM.btn('Resume', { kind: 'amber pz-go', id: 'resumeBtn', key: 'Escape' }) + // not .big: style.css's button.big would restyle it
+        TERM.btn(range ? 'Reset practice' : 'Restart mission', { kind: 'slate', id: 'restartMis' }) + TERM.btn(range ? 'Return to briefing' : 'Abandon mission', { kind: 'red', id: 'quitBtn' }) + '</div>' +
+      '<div class="t-cols">' +
       '<section class="t-col pz-ops"><div class="t-scroll">' +
-        '<h2 class="pz-h">Operation status<em>' + (G.phase === 'obj' ? 'Phase · objectives' : G.result === 'win' ? 'Extracted' : 'Phase · extraction') + '</em></h2>' +
+        '<h2 class="pz-h">Objectives</h2>' +
         '<div class="t-panel pz-objs">' + pauseObjHtml() + '</div>' +
-        TERM.div('Equipped stratagems', ready + ' / ' + G.active.length + ' ready') + '<div class="pz-strats">' + G.active.map(pauseStratRow).join('') + '</div>' +
-        TERM.div('Combat record', fmtTime(G.clock || 0) + ' on the ground') + '<div class="t-panel flat t-kvs cols pz-rec">' +
-          TERM.kv('Kills', String(G.kills).padStart(3, '0')) + TERM.kv('Accuracy', acc) + TERM.kv('Stratagems', String(G.stratUsed || 0).padStart(2, '0')) + TERM.kv('Deaths', String(G.deaths || 0).padStart(2, '0'), G.deaths ? 'down' : '') +
-          dup(TERM.kv('Reinforcements', lives + (next ? '<small>' + next + '</small>' : ''))) + dup(TERM.kv('Samples', smp)) +
-        '</div>' +
-      '</div><div class="pz-cmd">' +
-        TERM.btn('Resume mission', { kind: 'amber pz-go', wide: true, id: 'resumeBtn', key: 'Escape' }) + // not .big: style.css's button.big would restyle it
-        '<div class="t-cta">' + TERM.btn(range ? 'Reset practice' : 'Restart mission', { kind: 'slate', id: 'restartMis' }) + TERM.btn(range ? 'Return to briefing' : 'Abandon mission', { kind: 'red', id: 'quitBtn' }) + '</div>' +
+        TERM.div('Stratagems', ready + ' / ' + G.active.length + ' ready') + '<div class="pz-strats">' + G.active.map(pauseStratRow).join('') + '</div>' +
       '</div></section>' +
       '<section class="t-col pz-set"><div class="t-scroll">' +
-        '<h2 class="pz-h">Settings<em>Saved as you go</em></h2>' +
-        TERM.div('Audio') + '<div class="t-panel pz-audio"><div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' + volHtml() + '</div>' +
-        TERM.div('Display & input') + '<div class="t-panel pz-sys">' +
-          row('Graphics', 'Quality preset, effects, resolution, frame rate', TERM.btn('Graphics', { kind: 'slate', id: 'graphicsBtn' })) +
-          row('Controls &amp; HUD', 'Rebind keys, hold or toggle, HUD layout', TERM.btn('Controls', { kind: 'slate', id: 'controlsBtn' })) + '</div>' +
-        TERM.div('Accessibility') + '<div class="t-panel pz-acc">' + accessHtml() + '</div>' +
-        '<details class="pz-fold"><summary>Field controls<em>Reference</em></summary>' + controlsHtml() + '</details>' +
+        '<h2 class="pz-h">Settings</h2>' +
+        '<div class="t-panel pz-audio"><div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' + volHtml() + '</div>' +
+        '<div class="pz-sys">' + TERM.btn('Graphics', { kind: 'slate', id: 'graphicsBtn' }) + TERM.btn('Controls', { kind: 'slate', id: 'controlsBtn' }) + TERM.btn('Accessibility', { kind: 'slate', id: 'accessBtn' }) + '</div>' +
+        '<details class="pz-fold"><summary>Field controls</summary>' + controlsHtml() + '</details>' +
       '</div></section>' +
     '</div></div></main>' +
     // the header comes after the body in the DOM (grid areas place it on top) so Tab reaches Resume first
     '<header class="t-head pz-head"><div class="t-id">' +
       '<div class="t-title"><span class="t-emb">' + TERM.emblem() + '</span><h1 id="pzTitle">Paused</h1><span class="pz-hold"><i></i>Mission clock held</span></div>' +
-      '<div class="pz-sub"><b>' + w.name + '</b><span>' + mode + '</span><span class="pz-diff" data-d="' + di + '">' + DIFFS[di].name + '</span>' +
-        '<em>' + w.pal.name + (fac ? ' · <i style="color:' + fac.col + '">' + fac.short + '</i>' : '') + '</em></div>' +
     '</div><div class="t-tele pz-tele">' +
       '<div class="pz-tm" data-tip="Samples you carry. Extract to bank them."><small>Samples</small><b>' + smp + '</b></div>' +
       '<div class="pz-tm" data-tip="Reinforcements left' + (next ? ' · ' + next : '') + '"><small>Reinforcements</small><b>' + lives + '</b></div>' +
