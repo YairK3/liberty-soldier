@@ -136,6 +136,7 @@ const DLG = {
   }
 };
 const DLG_GLYPH = {
+  access: '<path d="M12 5c5 0 9 4 10.5 7-1.5 3-5.5 7-10.5 7S3 15 1.5 12C3 9 7 5 12 5zm0 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 2.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
   graphics: '<path d="M2 4h20v13H2zm2 2v9h16V6zM9 19h6v2H9z"/><path d="M6 13l3.5-4 2.5 3 2-2 4 3z"/>',
   controls: '<path d="M2 7h20v11H2zm2 2v7h16V9zm1 1h2v2H5zm3 0h2v2H8zm3 0h2v2h-2zm3 0h2v2h-2zm3 0h2v2h-2zM6 13h12v2H6z"/>',
   ops: '<path d="M12 2l3 3h-2v4.1A5 5 0 0 1 16.9 13H21v-2l3 3-3 3v-2h-4.1A5 5 0 0 1 13 18.9V21h2l-3 3-3-3h2v-2.1A5 5 0 0 1 7.1 15H3v2l-3-3 3-3v2h4.1A5 5 0 0 1 11 9.1V5H9zm0 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>'

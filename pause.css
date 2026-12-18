@@ -28,20 +28,13 @@ body:has(#screen.pz-bg:not(.hidden)) #hud { visibility: hidden; }
   font: 700 10px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-amber); white-space: nowrap; }
 .pz-hold i { width: 6px; height: 6px; background: var(--accent-amber); box-shadow: 0 0 6px var(--accent-amber); animation: pzBlink 1.2s steps(2, start) infinite; }
 @keyframes pzBlink { to { visibility: hidden; } }
-.pz-sub { position: relative; display: flex; align-items: center; gap: 0; height: 34px; margin: 0; padding: 0 0 10px; white-space: nowrap; min-width: 0; overflow: hidden;
-  font: 600 13px/1 var(--font-head); letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
-.pz-sub::after { content: ''; position: absolute; left: 0; bottom: 1px; width: 132px; height: 6px; background: var(--t-hatch); }
-.pz-sub > b { font-weight: 700; color: #fff; }
-.pz-sub > span::before, .pz-sub > em::before { content: '/'; margin: 0 10px; color: var(--text-dim); font-weight: 400; }
-.pz-sub > em { font: 600 11px/1 var(--font-mono); font-style: normal; letter-spacing: .1em; color: var(--text-dim); }
-.pz-sub > em i { font-style: normal; }
-.pz-diff { color: var(--accent-owned-hi); } .pz-diff[data-d="1"] { color: var(--accent-amber); } .pz-diff[data-d="2"] { color: var(--accent-rare); } .pz-diff[data-d="3"] { color: #f87171; }
+#pauseTerm .t-id { justify-content: center; }
 
 .pz-tele { gap: 22px; }
 .pz-tm { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 64px; cursor: default; }
 .pz-tm small { font: 600 9px/1 var(--font-mono); letter-spacing: .12em; color: var(--text-dim); text-transform: uppercase; }
 .pz-tm b { display: inline-flex; align-items: center; gap: 6px; font: 700 18px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-primary); }
-.pz-tm .t-g, .pz-rec .t-g { width: 11px; height: 11px; margin-left: 2px; }
+.pz-tm .t-g { width: 11px; height: 11px; margin-left: 2px; }
 #pauseTerm .pz-clock { min-width: 150px; height: 44px; padding: 0 22px 0 24px; cursor: default; }
 #pauseTerm .pz-clock b { font: 700 21px/1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 #pauseTerm .pz-clock small { margin-top: 3px; }
@@ -100,14 +93,6 @@ body:has(#screen.pz-bg:not(.hidden)) #hud { visibility: hidden; }
 .pz-conds .pz-o > q { left: 12px; right: 12px; }
 .pz-conds .pz-o.act::before { left: 0; top: 0; bottom: auto; width: auto; right: 0; height: 2px; }
 
-/* combat record: one row of mono readouts (two rows of three when narrow) */
-#pauseTerm .pz-rec { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 2px 0; }
-.pz-rec .t-kv.dup { display: none; } /* reinforcements and samples: the header shows them until it runs out of room */
-.pz-rec .t-kv { justify-content: center; gap: 6px; min-width: 0; padding: 8px 4px 7px; font-size: 10px; letter-spacing: .12em; color: var(--text-dim); white-space: nowrap; }
-.pz-rec .t-kv > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.pz-rec .t-kv b { display: inline-flex; align-items: baseline; gap: 4px; font-size: 19px; line-height: 1; letter-spacing: .02em; }
-.pz-rec .t-kv b small { font: 600 10px/1 var(--font-mono); letter-spacing: .04em; color: var(--text-muted); text-transform: uppercase; }
-.pz-rec .t-kv b .t-g { align-self: center; }
 
 /* equipped stratagems: icon in its category colour, name, uses, arrow code, readiness */
 .pz-strats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
@@ -130,14 +115,16 @@ body:has(#screen.pz-bg:not(.hidden)) #hud { visibility: hidden; }
 .pz-sr.bad .pz-ss { color: #f87171; }
 .pz-sr.off .t-ico, .pz-sr.bad .t-ico { filter: grayscale(.8) brightness(.7); }
 
-/* resume / restart / abandon, pinned under the status column */
-.pz-cmd { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 8px 2px 4px; border-top: 1px solid var(--border-hairline); }
-.pz-cmd .pz-go { display: flex; height: 52px; font-size: 20px; letter-spacing: .16em; background: rgba(9,11,15,.62); }
+/* resume / restart / abandon: one bar at the bottom centre, Resume in the middle (it is first in the DOM for Tab) */
+.pz-body > .t-view { display: flex; flex-direction: column; }
+.pz-body .t-cols { order: 1; flex: 1; height: auto; }
+.pz-cmd { order: 2; flex: none; align-self: center; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; width: min(760px, 100%); padding: 16px 0 4px; }
+.pz-cmd .t-btn { height: 52px; font-size: 14px; }
+.pz-cmd .pz-go { order: 2; display: flex; font-size: 20px; letter-spacing: .16em; background: rgba(9,11,15,.62); }
+.pz-cmd #restartMis { order: 1; } .pz-cmd #quitBtn { order: 3; }
 .pz-cmd .t-btn b { white-space: nowrap; }
 .pz-cmd .pz-go .kc { height: 20px; font-size: 10px; border-color: rgba(245,184,46,.6); color: var(--accent-amber); background: rgba(9,11,15,.6); }
 .pz-cmd .pz-go:hover .kc { color: #0b0e13; border-color: rgba(11,14,19,.5); background: rgba(255,255,255,.25); }
-.pz-cmd .t-cta { gap: 10px; }
-.pz-cmd .t-cta .t-btn { height: 42px; font-size: 14px; }
 #pauseTerm .t-btn.slate:hover { border-color: #fff; background: repeating-linear-gradient(-45deg, rgba(148,163,184,.1) 0 2px, transparent 2px 7px), var(--bg-card-hover); }
 #pauseTerm .t-btn.red:hover { background: rgba(239,68,68,.12); border-color: var(--accent-danger); color: #fff; }
 #pauseTerm .t-btn.armed { flex-direction: column; gap: 3px; border-color: var(--accent-danger); background: rgba(239,68,68,.24); color: #fff; animation: pzArm .5s ease-out; }
@@ -146,14 +133,14 @@ body:has(#screen.pz-bg:not(.hidden)) #hud { visibility: hidden; }
 
 /* ---------- settings column (volHtml, accessHtml and controlsHtml markup is shared with Systems) ---------- */
 .pz-set .t-panel { padding: 6px 14px; }
-#pauseTerm .pz-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: nowrap; min-height: 40px; padding: 6px 0;
+:is(#pauseTerm, #access) .pz-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: nowrap; min-height: 40px; padding: 6px 0;
   font: 600 13px/1.2 var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid rgba(148,163,184,.08); }
-#pauseTerm .pz-opt:last-child { border-bottom: 0; }
-#pauseTerm .seg { display: inline-flex; gap: 4px; white-space: nowrap; }
-#pauseTerm .seg button { margin: 0; padding: 0 12px; min-width: 48px; height: 26px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-muted); cursor: pointer;
+:is(#pauseTerm, #access) .pz-opt:last-child { border-bottom: 0; }
+:is(#pauseTerm, #access) .seg { display: inline-flex; gap: 4px; white-space: nowrap; }
+:is(#pauseTerm, #access) .seg button { margin: 0; padding: 0 12px; min-width: 48px; height: 26px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-muted); cursor: pointer;
   font: 700 12px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; transition: background var(--t-ease), color var(--t-ease), border-color var(--t-ease); }
-#pauseTerm .seg button:hover { color: #fff; border-color: var(--border-bright); }
-#pauseTerm .seg button.on { color: #0b0e13; background: var(--accent-amber); border-color: var(--accent-amber); }
+:is(#pauseTerm, #access) .seg button:hover { color: #fff; border-color: var(--border-bright); }
+:is(#pauseTerm, #access) .seg button.on { color: #0b0e13; background: var(--accent-amber); border-color: var(--accent-amber); }
 #pauseTerm .pz-audio .pz-opt { border-bottom: 1px solid rgba(148,163,184,.08); }
 #pauseTerm .vols { margin: 0; padding: 6px 0 4px; gap: 4px; }
 #pauseTerm .vol { grid-template-columns: 96px 1fr 52px; gap: 14px; min-height: 30px; font: 600 13px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); cursor: pointer; }
@@ -164,12 +151,14 @@ body:has(#screen.pz-bg:not(.hidden)) #hud { visibility: hidden; }
 #pauseTerm input[type=range]::-moz-range-track { height: 4px; background: rgba(245,184,46,.25); }
 #pauseTerm input[type=range]::-moz-range-progress { height: 4px; background: var(--accent-amber); }
 #pauseTerm input[type=range]::-moz-range-thumb { width: 10px; height: 18px; border: 1px solid #0b0e13; border-radius: 0; background: var(--accent-amber); }
-#pauseTerm .pz-sys .sys-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 58px; padding: 8px 0; border-bottom: 1px solid rgba(148,163,184,.08); }
-#pauseTerm .pz-sys .sys-row:last-child { border-bottom: 0; }
-#pauseTerm .pz-sys .sys-row > div > b { font-size: 14px; }
-#pauseTerm .pz-sys .sys-row > div > small { font-size: 12px; }
-#pauseTerm .pz-sys .t-btn { flex: none; width: 132px; height: 34px; padding: 0 14px; font-size: 13px; }
-#pauseTerm .pz-sys .t-btn b { font-size: 13px; letter-spacing: .12em; }
+/* Graphics, Controls and Accessibility each open their own dialog */
+#pauseTerm .pz-sys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#pauseTerm .pz-sys .t-btn { height: 40px; padding: 0 8px; font-size: 13px; }
+#pauseTerm .pz-sys .t-btn b { font-size: 13px; letter-spacing: .12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the accessibility dialog (openAccess) */
+#access { width: min(560px, calc(100vw - 32px)); }
+#access .pz-acc { padding: 6px 14px; }
+:is(#pauseTerm, #access) .seg button:focus-visible { outline: 1px solid var(--accent-amber); outline-offset: 1px; }
 
 /* field controls fold */
 .pz-fold { border: 1px solid var(--border-hairline); background: var(--bg-panel); }
@@ -196,7 +185,7 @@ body:has(#screen.pz-bg:not(.hidden)) #hud { visibility: hidden; }
 #pauseTerm .t-btn:focus-visible { outline: none; }
 #pauseTerm .pz-go:focus-visible:not(:hover) { background: rgba(245,184,46,.16); box-shadow: 0 0 24px rgba(245,184,46,.4), inset 0 0 18px var(--accent-amber-glow); }
 #pauseTerm .pz-go:focus-visible::after { inset: -6px; } /* Resume always has its brackets: focus pushes them out */
-#pauseTerm .seg button:focus-visible { outline-offset: 1px; }
+:is(#pauseTerm, #access) .seg button:focus-visible { outline-offset: 1px; }
 #pauseTerm input[type=range]:focus-visible { outline-offset: 3px; }
 #pauseTerm .t-hint:focus-visible { outline-offset: 0; }
 
@@ -211,45 +200,31 @@ body:has(#screen.pz-bg:not(.hidden)) #hud { visibility: hidden; }
   .pz-o { min-height: 30px; gap: 10px; padding: 3px 0 4px; }
   .pz-o > span small { margin-top: 2px; }
   .pz-conds .pz-o { min-height: 38px; padding: 4px 12px 5px; }
-  .pz-rec .t-kv { gap: 4px; padding: 6px 4px 5px; }
-  .pz-rec .t-kv b { font-size: 17px; }
   #pauseTerm .pz-sr { height: 40px; }
   .pz-sr .t-ico { width: 26px; height: 26px; }
   #pauseTerm .pz-sr { grid-template-columns: 26px minmax(0, 1fr) auto; row-gap: 5px; }
-  .pz-cmd { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); padding-top: 10px; }
-  .pz-cmd .pz-go { height: 44px; font-size: 17px; letter-spacing: .12em; }
-  .pz-cmd .t-cta .t-btn { height: 44px; padding: 0 10px; font-size: 12px; letter-spacing: .08em; }
+  .pz-cmd { padding-top: 10px; }
+  .pz-cmd .t-btn { height: 44px; padding: 0 10px; font-size: 12px; letter-spacing: .08em; }
+  .pz-cmd .pz-go { font-size: 17px; letter-spacing: .12em; }
   .pz-set .t-panel { padding: 3px 14px; }
-  #pauseTerm .pz-opt { min-height: 34px; padding: 3px 0; }
+  :is(#pauseTerm, #access) .pz-opt { min-height: 34px; padding: 3px 0; }
   #pauseTerm .vols { gap: 2px; padding: 4px 0 2px; }
   #pauseTerm .vol { min-height: 26px; }
-  /* Graphics and Controls side by side; the dialogs they open explain themselves */
-  #pauseTerm .pz-sys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 14px; }
-  #pauseTerm .pz-sys .sys-row { min-height: 0; padding: 0; border: 0; }
-  #pauseTerm .pz-sys .sys-row > div { display: none; }
-  #pauseTerm .pz-sys .t-btn { width: 100%; }
   .pz-fold > summary { height: 34px; }
 }
-@media (max-width: 1440px) { .pz-rec .t-kv { padding-left: 2px; padding-right: 2px; font-size: 9px; letter-spacing: .06em; } }
 @media (max-height: 640px) {
   #pauseTerm { --t-head: 64px; --t-foot: 38px; }
-  .pz-sub { height: 28px; padding-bottom: 8px; }
   .pz-body .t-scroll { gap: 6px; }
   .pz-o { min-height: 28px; padding: 2px 0 3px; }
   .pz-conds .pz-o { min-height: 34px; }
   #pauseTerm .pz-sr { height: 38px; }
   .pz-cmd { gap: 8px; padding-top: 8px; }
-  .pz-cmd .pz-go, .pz-cmd .t-cta .t-btn { height: 40px; }
-  .pz-rec .t-kv { padding: 5px 4px 4px; }
-  .pz-rec .t-kv b { font-size: 16px; }
-  #pauseTerm .pz-opt { min-height: 32px; }
+  .pz-cmd .t-btn { height: 40px; }
+  :is(#pauseTerm, #access) .pz-opt { min-height: 32px; }
 }
 @media (max-width: 1240px) {
   .pz-body .t-cols { gap: 22px; }
-  .pz-sub > em { display: none; }
   .pz-tele { gap: 16px; }
-  #pauseTerm .pz-sys .sys-row > div > small { display: none; }
-  #pauseTerm .pz-sys .sys-row { min-height: 46px; }
 }
 @media (max-width: 1100px) {
   #pauseTerm .pz-sr { grid-template-areas: 'ico nm nm' 'ico cd st'; }
@@ -262,15 +237,10 @@ body:has(#screen.pz-bg:not(.hidden)) #hud { visibility: hidden; }
 }
 @media (max-width: 900px) {
   #pauseTerm .t-head, #pauseTerm .t-foot { padding-left: 12px; padding-right: 12px; }
-  .pz-hold, .pz-tm, .pz-foot .pz-x { display: none; }
-  #pauseTerm .pz-rec { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .pz-rec .t-kv.dup { display: flex; }
-  .pz-rec .t-kv:nth-child(4) { border-left: 0; }
-  .pz-rec .t-kv:nth-child(n+4) { border-top: 1px solid rgba(148,163,184,.08); }
-  .pz-body .t-cols { display: flex; flex-direction: column; gap: 16px; }
+  .pz-hold, .pz-foot .pz-x { display: none; }
+  .pz-body .t-cols { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
   .pz-body .t-col { flex: none; }
   .pz-body .t-scroll { overflow: visible; flex: none; -webkit-mask-image: none; mask-image: none; }
-  .pz-cmd { order: -1; padding: 0 0 14px; border-top: 0; border-bottom: 1px solid var(--border-hairline); }
   .pz-foot > div { gap: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { #screen.pz-bg, #pauseTerm, .pz-hold i, .pz-o.act::before, #pauseTerm .t-btn.armed { animation: none !important; } }
