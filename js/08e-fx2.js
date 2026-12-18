@@ -4,12 +4,16 @@
 const FX2_TEX = ['smoke_01', 'smoke_02', 'smoke_04', 'smoke_05', 'smoke_07', 'smoke_08', 'fire_01', 'fire_02', 'flame_01', 'flame_02', 'flame_03', 'flame_04', 'flame_05', 'flame_06',
   'muzzle_01', 'muzzle_02', 'muzzle_03', 'muzzle_04', 'muzzle_05', 'scorch_01', 'scorch_02', 'scorch_03', 'trace_01', 'trace_02', 'circle_05', 'circle_02', 'dirt_01', 'dirt_02', 'dirt_03',
   'spark_01', 'spark_02', 'spark_04', 'light_01', 'flare_01', 'star_04', 'star_08'];
-const FX2 = { P: [], i: 0, tex: {}, loaded: 0, em: [], N: 6000 };
+const FX2 = { P: [], i: 0, tex: {}, loaded: 0, em: [], N: 6000, next: null, nextT: -1, ng: false };
+/* the looks Yair picked (Dec 2026). blast and muzzle are per call (fx2Kind, muzzleKind); `m` = a mix decided where it is used. window.__fxv overrides any of them for preview clips */
+const FX2_DEF = { blast: 'a', muzzle: 'a', shadow: 'b', bloom: 'b', blood: 'm', impact: 'a', smoke: 'b' };
 const FX2_SMOKE = ['smoke_01', 'smoke_02', 'smoke_04', 'smoke_05', 'smoke_07', 'smoke_08'], FX2_FIRE = ['fire_01', 'fire_02', 'smoke_04', 'smoke_07'], FX2_MUZ = ['muzzle_01', 'muzzle_02', 'muzzle_03', 'muzzle_04', 'muzzle_05'];
 const FX2_RAMP = [[0, 255, 250, 225], [0.1, 255, 226, 130], [0.28, 255, 160, 52], [0.5, 236, 92, 22], [0.75, 130, 34, 8], [1, 40, 10, 4]]; // fire by age: white-hot to dull red
 for (const n of FX2_TEX) { const im = new Image(); im.onload = () => { FX2.loaded++; }; im.src = 'assets/fx/' + n + '.webp'; FX2.tex[n] = im; }
 function fx2On() { return typeof GLX !== 'undefined' && GLX.on && fxOn() && FX2.loaded === FX2_TEX.length; }
-function fx2V(k, d) { const v = window.__fxv; return (v && v[k]) || d; }
+function fx2V(k) { const v = window.__fxv; return (v && v[k]) || FX2_DEF[k]; }
+function fx2Kind(k) { FX2.next = k; FX2.nextT = G.t; } // the look of the next explosion this frame: a fireball (grenades, rockets), b shockwave (orbital shells, bombs), c firestorm (napalm, incendiary, fuel)
+function muzzleKind(d) { return !d ? 'a' : d.pellets || d.blast || d.lock || d.w2 === 'tube' ? 'c' : d.heavy || d.pierce || d.w2 || d.name === WEAPONS.dmr.name ? 'b' : 'a'; } // a star: rifles, SMG, pistols. b tongue: machine guns, marksman rifle, cannons. c burst: shotguns, launchers
 function fx2Pick(a) { return FX2.tex[a[(Math.random() * a.length) | 0]]; }
 
 /* mode 0: lit by the light map (smoke, dust, chunks). 1: additive. 2: fire (additive, coloured by age along FX2_RAMP) */
@@ -19,7 +23,7 @@ function fx2(tex, x, y, vx, vy, life, s0, s1, mode, r, g, b, a) {
   q.on = true; q.tex = tex; q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.life = life; q.t = 0; q.s0 = s0; q.s1 = s1; q.mode = mode | 0;
   q.r = r == null ? 255 : r; q.g = g == null ? 255 : g; q.b = b == null ? 255 : b; q.a = a == null ? 1 : a;
   q.rot = Math.random() * TAU; q.spin = 0; q.drag = 0; q.rise = 0; q.wind = 0; q.fin = 0; q.fout = 0.5; q.heat = 0; q.cool = 2;
-  q.h = 0; q.vh = 0; q.grav = 0; q.str = 0; q.delay = 0; q.len = 0; q.trail = 0; q.tt = 0; q.hot = 0; q.flick = 0; q.under = false;
+  q.ng = FX2.ng; q.h = 0; q.vh = 0; q.grav = 0; q.str = 0; q.delay = 0; q.len = 0; q.trail = 0; q.tt = 0; q.hot = 0; q.flick = 0; q.under = false;
   if (!q.tn) q.tn = GLX.tint(tex, 255, 255, 255, 1);
   return q;
 }
@@ -79,10 +83,10 @@ function fx2Draw(vis, emis) {
 
 /* fire and flashes into the glow map, so they bloom. Strength by the bloom variant: a none (as before), b strong, c heavy */
 function fx2Glow(E) {
-  const bv = fx2V('bloom', 'a'), K = bv === 'c' ? 0.85 : bv === 'b' ? 0.5 : 0; if (!K) return;
+  const bv = fx2V('bloom'), K = bv === 'c' ? 0.85 : bv === 'b' ? 0.5 : 0; if (!K) return;
   const P = FX2.P;
   for (let i = 0; i < P.length; i++) {
-    const q = P[i]; if (!q.on || q.delay > 0 || q.mode === 0 || q.under || q.str || q.s1 < 6) continue;
+    const q = P[i]; if (!q.on || q.ng || q.delay > 0 || q.mode === 0 || q.under || q.str || q.s1 < 6) continue; // ng: muzzle flashes stay crisp
     const k = q.t / q.life, s = q.s0 + (q.s1 - q.s0) * (1 - (1 - k) * (1 - k)), a = q.a * (k > q.fout ? (1 - k) / (1 - q.fout) : 1) * K;
     if (a < 0.03) continue;
     E(q.x, q.y - q.h, (q.len ? Math.max(s, q.len * 0.6) : s) * 1.5, q.mode === 2 ? (k < 0.3 ? '255,220,150' : k < 0.6 ? '255,140,50' : '200,60,20') : '255,220,170', q.mode === 2 ? a * (1 - k) : a * 0.7);
@@ -91,7 +95,7 @@ function fx2Glow(E) {
 
 /* explosion. Variants: a = rolling fireball and black smoke, b = flash and shockwave with a wall of dust, c = firestorm (burning debris, ground fires, embers) */
 function fx2Blast(x, y, r) {
-  const v = fx2V('blast', 'a'), T = FX2.tex, big = r >= 70, ld = clamp(1.4 - G.booms.length * 0.1, 0.45, 1), K = SAVE.controls.blast;
+  const pv = window.__fxv && window.__fxv.blast, v = pv || (FX2.next && FX2.nextT === G.t ? FX2.next : FX2_DEF.blast), T = FX2.tex, big = r >= 70, ld = clamp(1.4 - G.booms.length * 0.1, 0.45, 1), K = SAVE.controls.blast;
   const ring = (n, fn) => { n = Math.ceil(n * ld); for (let i = 0; i < n; i++) fn(i / n * TAU + rand(-0.25, 0.25), i); };
   // cooling ground and scorch glow
   { const q = fx2(T['scorch_0' + (1 + (Math.random() * 3 | 0))], x, y, 0, 0, v === 'c' ? 4 : 2.6, r * 1.15, r * 1.15, 1, 255, 96, 24, 0.55); q.fout = 0.05; q.under = true; }
@@ -108,7 +112,7 @@ function fx2Blast(x, y, r) {
     q.drag = 5; q.spin = rand(-1.6, 1.6); q.hot = rand(0, 0.12); q.fout = 0.55; q.a = 0.9 * K; });
   { const q = fx2(fx2Pick(FX2_FIRE), x, y, 0, -20, big ? 0.7 : 0.5, r * 0.5, r * 1.05, 2); q.fout = 0.4; q.a = K; q.spin = rand(-0.6, 0.6); }
   // smoke column
-  const sc = v === 'b' ? [78, 68, 60] : [26, 23, 22], sv = fx2V('smoke', 'b'), SM = sv === 'a' ? [0.45, 0.7, 0.7, 0.9] : sv === 'c' ? [2.4, 1.7, 1.12, 1.25] : [1, 1, 1, 1]; // smoke variant: life, count, alpha, size (a quick and thin, b as recorded, c thick and lingering)
+  const sc = v === 'b' ? [78, 68, 60] : [26, 23, 22], sv = fx2V('smoke'), SM = sv === 'a' ? [0.45, 0.7, 0.7, 0.9] : sv === 'c' ? [2.4, 1.7, 1.12, 1.25] : [1, 1, 1, 1]; // smoke variant: life, count, alpha, size (a quick and thin, b as recorded, c thick and lingering)
   ring((v === 'c' ? 14 : v === 'b' ? 8 : 11) * SM[1], (a) => { const d = Math.random() * r * 0.4, sp = r * rand(0.4, 1.3);
     const q = fx2(fx2Pick(FX2_SMOKE), x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * sp, Math.sin(a) * sp, (big ? rand(3, 5.2) : rand(1.8, 3.2)) * (v === 'c' ? 1.25 : 1) * SM[0], r * rand(0.28, 0.4), r * rand(0.85, 1.25) * SM[3], 0, sc[0], sc[1], sc[2], Math.min(1, (v === 'b' ? 0.5 : 0.72) * SM[2]));
     q.drag = 2.6; q.rise = 5; q.wind = 1.3; q.delay = rand(0.05, 0.3); q.fin = 0.2; q.fout = 0.35; q.heat = 1; q.cool = v === 'c' ? 1.3 : 2.2; q.spin = rand(-0.5, 0.5); });
@@ -135,8 +139,11 @@ function fx2Blast(x, y, r) {
 }
 
 /* muzzle flash. Variants: a = star flash, b = long tongue with side jets and sparks, c = short burst with heavy smoke */
-function fx2Muzzle(x, y, ang, big, col) {
-  const v = fx2V('muzzle', 'a'), T = FX2.tex, ca = Math.cos(ang), sa = Math.sin(ang), S = big ? 1.5 : 1;
+function fx2Muzzle(x, y, ang, big, col, kind) {
+  FX2.ng = true; fx2MuzzleDraw(x, y, ang, big, col, kind); FX2.ng = false;
+}
+function fx2MuzzleDraw(x, y, ang, big, col, kind) {
+  const v = (window.__fxv && window.__fxv.muzzle) || kind || FX2_DEF.muzzle, T = FX2.tex, ca = Math.cos(ang), sa = Math.sin(ang), S = big ? 1.5 : 1;
   const flash = (tex, len, wd, off, a, life, r, g, b) => { const q = fx2(tex, x + ca * off, y + sa * off, ca, sa, life || 0.06, wd, wd, 1, r || 255, g || 176, b || 84, a); q.fout = 0.3; q.len = len; return q; };
   const core = (s) => { const c = fx2(T.light_01, x + ca * 5, y + sa * 5, 0, 0, 0.05, s, s * 1.2, 1, 255, 244, 214, 0.9); c.fout = 0; };
   const wisp = (n, life, s1, a, heat) => { for (let i = 0; i < n; i++) { const d = ang + rand(-0.4, 0.4), sp = rand(40, 90); const s = fx2(fx2Pick(FX2_SMOKE), x + ca * 12, y + sa * 12, Math.cos(d) * sp, Math.sin(d) * sp, life * rand(0.8, 1.2), 4, s1 * rand(0.8, 1.2), 0, 172, 170, 166, a); s.drag = 2.6; s.wind = 1; s.fin = 0.06; s.fout = 0.3; s.heat = heat; s.cool = 5; s.spin = rand(-1, 1); } };
@@ -144,7 +151,7 @@ function fx2Muzzle(x, y, ang, big, col) {
     flash(fx2Pick(FX2_MUZ), 62 * S, 13 * S, 27 * S, 1);
     for (const o of [0.85, -0.85, 1.9, -1.9]) { const q = fx2(T.trace_02, x + Math.cos(ang + o) * 9 * S, y + Math.sin(ang + o) * 9 * S, Math.cos(ang + o), Math.sin(ang + o), 0.05, 4 * S, 4 * S, 1, 255, 170, 80, 0.95); q.len = (Math.abs(o) < 1 ? 30 : 18) * S; q.fout = 0.2; }
     core(9 * S); if (Math.random() < 0.5) wisp(1, 0.7, 16, 0.18, 0.5);
-    addLight(x, y, 250 * S, '255,206,140', 0.07, 1.15, fx2V('shadow', 'a') === 'c', 0.25);
+    addLight(x, y, 250 * S, '255,206,140', 0.07, 1.15, fx2V('shadow') === 'c', 0.25);
   } else if (v === 'b') { // tongue: a long jet of flame, side jets from the brake, sparks down the barrel line
     flash(T['flame_0' + (1 + (Math.random() * 4 | 0))], 120 * S, 15 * S, 52 * S, 1, 0.07, 255, 160, 70);
     flash(fx2Pick(FX2_MUZ), 50 * S, 9 * S, 22 * S, 1, 0.05, 255, 230, 170);
@@ -163,7 +170,7 @@ function fx2Muzzle(x, y, ang, big, col) {
 /* bug blood (called from ichor() in 08-fx). Variants: a spray (fine fast droplets, mist, small stains), b gush (heavy gobs that arc and splash, pools on a kill),
    c clean (a puff of mist and a few drops, nothing left on the ground) */
 function fx2Ichor(x, y, dx, dy, n, col, sp) {
-  const v = fx2V('blood', 'a'), T = FX2.tex, l = Math.hypot(dx, dy) || 1, a0 = Math.atan2(dy / l, dx / l), S = sp || 160, kill = n >= 9;
+  const T = FX2.tex, l = Math.hypot(dx, dy) || 1, a0 = Math.atan2(dy / l, dx / l), S = sp || 160, kill = n >= 9; let v = fx2V('blood'); if (v === 'm') v = kill ? 'b' : 'a';
   const h = parseInt(col.slice(1), 16), r = (h >> 16) & 255, g = (h >> 8) & 255, b = h & 255;
   const drop = (spread, v0, v1, w, life, str) => { const a = a0 + rand(-spread, spread), s = S * rand(v0, v1); const q = fx2(T.trace_01, x, y, Math.cos(a) * s, Math.sin(a) * s, life * rand(0.7, 1.3), w, w * 0.5, 0, r, g, b, 0.95); q.drag = 3.2; q.str = str; q.fout = 0.5; return q; };
   const mist = (s1, a, life) => { const q = fx2(fx2Pick(FX2_SMOKE), x, y, Math.cos(a0) * S * 0.3, Math.sin(a0) * S * 0.3, life, 3, s1, 0, r, g, b, a); q.drag = 4; q.fin = 0.03; q.fout = 0.2; q.spin = rand(-1.5, 1.5); return q; };
@@ -186,7 +193,7 @@ function fx2Ichor(x, y, dx, dy, n, col, sp) {
 /* a bullet on rock or metal (called from sparkHit() in 08-fx). a sparks (a fan of bright sparks with a small flash), b grit (a burst of dust and bouncing
    stone chips, few sparks), c ricochet (a star flash, one long streak glancing off, a thin puff) */
 function fx2Spark(x, y, vx, vy, n) {
-  const v = fx2V('impact', 'a'), T = FX2.tex, a0 = Math.atan2(-vy, -vx), ca = Math.cos(a0), sa = Math.sin(a0);
+  const v = fx2V('impact'), T = FX2.tex, a0 = Math.atan2(-vy, -vx), ca = Math.cos(a0), sa = Math.sin(a0);
   const spark = (spread, v0, v1, life) => { const a = a0 + rand(-spread, spread), s = rand(v0, v1); const q = fx2(T.trace_01, x, y, Math.cos(a) * s, Math.sin(a) * s, life * rand(0.6, 1.4), 1.4, 0.4, 1, 255, 214, 140, 1); q.drag = 3.5; q.str = 0.05; q.fout = 0.3; return q; };
   const dust = (s1, a, life, sp) => { const q = fx2(fx2Pick(FX2_SMOKE), x, y, ca * sp + rand(-20, 20), sa * sp + rand(-20, 20), life, 3, s1, 0, 168, 160, 150, a); q.drag = 3; q.wind = 1; q.fin = 0.04; q.fout = 0.25; q.spin = rand(-1.2, 1.2); return q; };
   if (v === 'a') {

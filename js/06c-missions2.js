@@ -314,7 +314,7 @@ function chargeLand(x, y) {
 }
 function chargeBlast(C) {
   const w = G.world, H = w.heart, p = G.player;
-  G.blastSrc = 'the Sunder Charge'; explode(C.x, C.y, SUNDER_R, 6000, true); G.blastSrc = null;
+  G.blastSrc = 'the Sunder Charge'; fx2Kind('b'); explode(C.x, C.y, SUNDER_R, 6000, true); G.blastSrc = null;
   if (!p.dead && p.dropT <= 0 && G.result == null && d2(p.x, p.y, C.x, C.y) < (SUNDER_R + p.r) ** 2) { G.lastHit = 'the Sunder Charge'; killPlayer(); } // nothing inside lives
   G.booms.push({ x: C.x, y: C.y, r: SUNDER_R * 1.7, t: 0, max: 1.4 }, { x: C.x, y: C.y, r: SUNDER_R * 1.1, t: 0, max: 1.0, color: '255,240,220' });
   for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, sp = rand(40, 170); part(C.x, C.y, Math.cos(a) * sp, Math.sin(a) * sp, rand(2, 4), rand(40, 80), 'rgba(60,46,40,.5)', 0.97, 60); }

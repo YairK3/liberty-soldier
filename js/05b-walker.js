@@ -186,7 +186,7 @@ function walkerGuns(p, wk, dt) {
       const b = fireBullet(m.x, m.y, a, 1150, WALKER.dmg, 0, WALKER.range / 1150, null, '#ffd27a');
       if (b) { b.pen = 3; b.pb = 40; }
       G.shots++;
-      muzzleFx(m.x, m.y, a, true); addLight(m.x, m.y, 230, '255,200,120', 0.06, 1.3);
+      muzzleFx(m.x, m.y, a, true, null, 'b'); addLight(m.x, m.y, 230, '255,200,120', 0.06, 1.3);
       { const c = at(10, -24), ea = wk.torsoA - Math.PI / 2 + rand(-0.4, 0.4); brass(c.x, c.y, ea, 3.36); }
       G.shake = Math.max(G.shake, 2); G.kick.x -= ca * 1.4; G.kick.y -= sa * 1.4; G.bloom = Math.min(14, G.bloom + 1.1);
       AU.play('mechgun');
@@ -233,7 +233,7 @@ function updateWalkers(dt) {
       if (wk.smokeT <= 0) { wk.smokeT = 0.05; const q = part(wk.x + rand(-10, 10), wk.y + rand(-10, 10), G.wind.x * 2 + rand(-10, 10), -rand(30, 60), 1.4, 10, 'rgba(30,26,24,.5)', 0.97, 22); q.kind = 3; }
       if (wk.doom <= 0) {
         G.walkers.splice(i, 1);
-        G.blastSrc = 'a walker blowing up'; explode(wk.x, wk.y, 95, 260, true); G.blastSrc = null;
+        G.blastSrc = 'a walker blowing up'; fx2Kind('c'); explode(wk.x, wk.y, 95, 260, true); G.blastSrc = null;
         G.fires.push({ x: wk.x, y: wk.y, r: 40, life: 5, max: 5 });
         for (let k = 0; k < 10; k++) { const a = Math.random() * TAU, s = rand(120, 260), q = part(wk.x, wk.y, Math.cos(a) * s, Math.sin(a) * s, 1.2, rand(3, 5), '#3a3c40', 0.9); q.kind = 1; q.h = 4; q.vh = rand(80, 160); }
       }

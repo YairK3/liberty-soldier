@@ -94,7 +94,7 @@ function roverDown(c) {
   c.boom = true; // the blast goes off in updateRovers (it may be wrecked mid-way through a NEAR loop)
 }
 function roverBoom(c) {
-  G.blastSrc = 'a rover blowing up'; explode(c.x, c.y, ROVER.blast.r, ROVER.blast.dmg, true); G.blastSrc = null;
+  G.blastSrc = 'a rover blowing up'; fx2Kind('c'); explode(c.x, c.y, ROVER.blast.r, ROVER.blast.dmg, true); G.blastSrc = null;
   G.fires.push({ x: c.x, y: c.y, r: 38, life: 6, max: 6 });
   for (let k = 0; k < 4; k++) { const a = c.a + k * Math.PI / 2 + 0.6, s = rand(140, 240), q = part(c.x, c.y, Math.cos(a) * s, Math.sin(a) * s, 1.4, 5, '#1c1d20', 0.9); q.kind = 1; q.h = 4; q.vh = rand(120, 200); } // the wheels fly off
   for (let k = 0; k < 8; k++) { const a = Math.random() * TAU, s = rand(100, 240), q = part(c.x, c.y, Math.cos(a) * s, Math.sin(a) * s, 1.2, rand(3, 5), '#8a7448', 0.9); q.kind = 1; q.h = 4; q.vh = rand(80, 160); }
@@ -306,7 +306,7 @@ function roverGun(p, c, dt) {
       const b = fireBullet(mx, my, a, g.speed, g.dmg, 0, g.range / g.speed, null, '#ffe27a');
       if (b) { b.pen = g.pen; b.pb = 26; }
       G.shots++;
-      muzzleFx(mx, my, a, false); addLight(mx, my, 170, '255,210,120', 0.05, 1.1);
+      muzzleFx(mx, my, a, false, null, 'b'); addLight(mx, my, 170, '255,210,120', 0.05, 1.1);
       { const ea = c.gunA + Math.PI / 2 + rand(-0.4, 0.4); brass(bx, by, ea, 2.8); }
       G.shake = Math.max(G.shake, 1.2); G.kick.x -= ca * 0.6; G.kick.y -= sa * 0.6; G.bloom = Math.min(10, G.bloom + 0.6);
       AU.play('rovergun');

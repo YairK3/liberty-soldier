@@ -124,7 +124,7 @@ function launchMissile(p, d, tgt) {
   ARS.missiles.push({ b, blast, tgt, t: 0 }); // blast is a fresh object: if the pool hands the bullet to another shot, b.blast no longer matches
   G.shots++;
   for (let i = 0; i < 6; i++) part(p.x - Math.cos(p.ang) * 14, p.y - Math.sin(p.ang) * 14, -Math.cos(p.ang + rand(-0.5, 0.5)) * 120, -Math.sin(p.ang + rand(-0.5, 0.5)) * 120, 0.5, 6, 'rgba(200,200,200,.6)', 0.9, 14); // backblast
-  muzzleFx(mx, my, p.ang, true); addLight(mx, my, 190, '255,200,120', 0.06, 1.3);
+  muzzleFx(mx, my, p.ang, true, null, 'c'); addLight(mx, my, 190, '255,200,120', 0.06, 1.3);
   AU.play(tgt ? 'kestrel' : 'rocket');
   return b;
 }
@@ -170,7 +170,7 @@ function fireLance(b) {
   }
   const x = tgt ? tgt.x : b.x, y = tgt ? tgt.y : b.y;
   if (tgt) arsHeavyHit(tgt, LANCE_DMG * (L >= 3 ? 1.25 : 1), 0, 1);
-  G.blastSrc = 'your orbital lance'; explode(x, y, 45, 260, true); G.blastSrc = null;
+  G.blastSrc = 'your orbital lance'; fx2Kind('b'); explode(x, y, 45, 260, true); G.blastSrc = null;
   G.beams.push({ x, y, t: 0, max: 0.5, w: 34 }); ARS.lances.push({ x, y, t: 0 });
   G.booms.push({ x, y, r: 150, t: 0, max: 0.5, color: '200,235,255' });
   addLight(x, y, 900, '200,235,255', 0.5, 1.4); G.shake = Math.max(G.shake, 12); G.flash = Math.max(G.flash || 0, 0.25);

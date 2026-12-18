@@ -227,7 +227,7 @@ function updateOutposts(dt, alive) {
     if (c.beep <= 0) { c.beep = c.t < 1.5 ? 0.15 : 0.5; AU.play('beep', 2, c.x, c.y); }
     if (c.t > 0) continue;
     G.outCharges.splice(i, 1); if (c.q) c.q.charge = null;
-    G.blastSrc = 'your demolition charge'; explode(c.x, c.y, 100, 1500, true); G.blastSrc = null;
+    G.blastSrc = 'your demolition charge'; fx2Kind('b'); explode(c.x, c.y, 100, 1500, true); G.blastSrc = null;
   }
   // mortar shells in flight
   for (let i = G.outShells.length - 1; i >= 0; i--) {
