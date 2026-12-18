@@ -1,0 +1,675 @@
+{
+ "_": "Prompts for ElevenLabs sound effects (tools/sound/elevenlabs.mjs). Key = AU sound name (el_<key>.ogg in sounds/). d = seconds, loop = seamless loop. Style suffix is added by the script.",
+ "rocket": [
+  "bazooka rocket launch: loud ignition blast followed by a long roaring rocket motor whoosh flying away into the distance",
+  1.6
+ ],
+ "rail": [
+  "railgun shot: huge electric crack with a metallic ring and a sharp supersonic snap",
+  1.2
+ ],
+ "railcharge": [
+  "capacitor charging whine rising in pitch, then a heavy metal slide locking",
+  1.1
+ ],
+ "flameon": [
+  "flamethrower pilot light igniting with a gas whoosh",
+  0.6
+ ],
+ "flameoff": [
+  "flamethrower nozzle shutting off, short gas hiss fading",
+  0.5
+ ],
+ "arc": [
+  "electric arc gun discharge: crackling lightning zap with a buzzing core",
+  0.7
+ ],
+ "chargefire": [
+  "charged energy cannon firing: an electric thunderclap with a deep boom",
+  1.4
+ ],
+ "chargeready": [
+  "weapon cooled down and ready: two soft rising electronic chimes",
+  0.5
+ ],
+ "chargewarn": [
+  "overcharge warning: two quick sharp electronic beeps",
+  0.5
+ ],
+ "tube": [
+  "single-shot recoilless anti-tank launcher firing: deep blast and a rocket whoosh",
+  1.6
+ ],
+ "tubedrop": [
+  "empty hollow metal pipe dropped on rocky ground, bouncing three times with hollow clanks",
+  0.9
+ ],
+ "acannon": [
+  "heavy autocannon single shot: big deep boom with a metallic clank",
+  1.1
+ ],
+ "acclip": [
+  "five heavy brass cannon shells pushed one by one into a magazine, five distinct metal clicks, then the clip slams home",
+  1.2
+ ],
+ "acbolt": [
+  "heavy weapon bolt pulled back and slammed home",
+  0.6
+ ],
+ "sinkout": [
+  "hot metal heat sink ejected with a loud steam hiss",
+  0.9
+ ],
+ "sinkin": [
+  "fresh heat sink clicked into a weapon, short electronic spin-up",
+  0.6
+ ],
+ "vent": [
+  "overheated energy weapon venting steam, long pressurised hiss",
+  1.4
+ ],
+ "gl": [
+  "grenade launcher firing a grenade: loud hollow metallic bloop thump with a short mechanical clack",
+  0.6
+ ],
+ "reload_rocket": [
+  "rocket loaded into a launcher tube: metal slide, then a heavy latch locking",
+  1.5
+ ],
+ "reload_flame": [
+  "fuel canister swapped on a flamethrower: canister unclipped, gas hiss, valve tightened",
+  1.5
+ ],
+ "reload_arc": [
+  "battery pack swapped in an electric weapon: click out, click in, rising electric whine",
+  1.5
+ ],
+ "reload_gl": [
+  "three grenade shells loaded one by one into a launcher, then the breech snaps shut",
+  1.6
+ ],
+ "equip": [
+  "soldier drawing a rifle: cloth rustle and a metal weapon click",
+  0.5
+ ],
+ "empty": [
+  "dry fire click of an empty gun",
+  0.5
+ ],
+ "throw": [
+  "quick arm throw whoosh",
+  0.5
+ ],
+ "nade": [
+  "grenade pin pulled with a metallic ping, then tossed",
+  0.6
+ ],
+ "smoke": [
+  "smoke grenade popping and hissing out thick smoke",
+  1.6
+ ],
+ "swing": [
+  "fast melee swing whoosh through the air",
+  0.5
+ ],
+ "slash": [
+  "combat knife slashing through flesh, quick wet cut",
+  0.5
+ ],
+ "punch": [
+  "heavy armoured punch hitting a creature, meaty thud",
+  0.5
+ ],
+ "metalhit": [
+  "bullet hitting a metal plate, light metallic clang",
+  0.5
+ ],
+ "stonehit": [
+  "bullet hitting rock, stone chips and dust",
+  0.5
+ ],
+ "fracture": [
+  "armour plate cracking and breaking off a giant insect",
+  0.6
+ ],
+ "stagger": [
+  "big creature staggered by a heavy hit, grunt and thud",
+  0.6
+ ],
+ "lowmag": [
+  "low ammo warning: light metallic tick from a gun",
+  0.5
+ ],
+ "landwarn": [
+  "short warning hiss and a click, incoming",
+  0.5
+ ],
+ "heavyservo": [
+  "heavy hydraulic servo whir and metal clunk of a big machine turning",
+  0.8
+ ],
+ "heavygrowl": [
+  "deep guttural growl of a huge alien beast",
+  0.9
+ ],
+ "bugcall": [
+  "alien insect shrieking a loud call for its swarm",
+  1.0
+ ],
+ "machinecall": [
+  "combat robot emitting a rising electronic alarm signal to call reinforcements",
+  1.0
+ ],
+ "codacall": [
+  "crystalline alien resonating a glassy humming call",
+  1.0
+ ],
+ "die": [
+  "giant alien insect dying: wet splat and a gurgling squeal",
+  0.8
+ ],
+ "step": [
+  "single soft boot footstep on dirt",
+  0.5
+ ],
+ "cough": [
+  "soldier coughing twice in toxic gas, muffled by a helmet",
+  0.6
+ ],
+ "growl": [
+  "alien predator bug hissing growl as it crouches to pounce",
+  0.6
+ ],
+ "rumble": [
+  "ground cracking open with a deep earth rumble",
+  1.6
+ ],
+ "screech": [
+  "high-pitched alien insect screech",
+  0.6
+ ],
+ "acid": [
+  "acid spit sizzling on the ground",
+  0.5
+ ],
+ "hurt": [
+  "armoured soldier grunting in pain as he is hit",
+  0.5
+ ],
+ "stim": [
+  "medical auto-injector stim: pneumatic hiss and a soft rising tone",
+  0.8
+ ],
+ "heart": [
+  "single deep heartbeat, lub-dub",
+  0.5
+ ],
+ "injury": [
+  "bone crack and a pained grunt",
+  0.6
+ ],
+ "bolt": [
+  "robot rifle firing a single plasma bolt, sharp electric zap",
+  0.5
+ ],
+ "hbolt": [
+  "heavy robot cannon firing a large plasma bolt, deep electric blast",
+  0.6
+ ],
+ "spinup": [
+  "minigun motor spinning up with a rising electric whine",
+  0.8
+ ],
+ "servo": [
+  "robot servo motor whirring briefly",
+  0.5
+ ],
+ "mstep": [
+  "heavy metal robot footstep clanking on dirt",
+  0.5
+ ],
+ "mdie": [
+  "robot destroyed: sparking electrical short and metal parts collapsing",
+  0.9
+ ],
+ "dropalarm": [
+  "industrial alarm klaxon, three blasts, incoming enemy drop",
+  1.4
+ ],
+ "dropship": [
+  "heavy alien dropship engines roaring as it descends overhead",
+  3.0
+ ],
+ "rlaunch": [
+  "robot launching a missile: pop and a fizzing rocket whoosh",
+  0.8
+ ],
+ "lockon": [
+  "short electronic lock-on beep",
+  0.5
+ ],
+ "fabpress": [
+  "industrial hydraulic press stamping metal with a hiss",
+  0.6
+ ],
+ "chime": [
+  "eerie glass wind chime tinkle",
+  0.6
+ ],
+ "orbcharge": [
+  "energy orb charging up, rising glassy hum",
+  0.9
+ ],
+ "orb": [
+  "glowing energy orb fired, glassy whoosh",
+  0.6
+ ],
+ "blink": [
+  "teleport blink, quick glassy zip",
+  0.5
+ ],
+ "cshield": [
+  "bullet glancing off a glass energy shield, crystal ping",
+  0.5
+ ],
+ "cpop": [
+  "crystal energy shield shattering into tinkling shards",
+  0.7
+ ],
+ "cshup": [
+  "crystal energy shield powering back on, rising glassy hum",
+  0.6
+ ],
+ "cdie": [
+  "glass alien creature shattering and dissolving, crystal tinkle",
+  0.8
+ ],
+ "riftopen": [
+  "dimensional rift tearing open, deep warping hum rising",
+  2.0
+ ],
+ "cstep": [
+  "heavy crystal tripod footstep, deep thud with a glassy ring",
+  0.6
+ ],
+ "pdeath": [
+  "soldier killed: armour collapsing to the ground with a final groan",
+  1.1
+ ],
+ "beep": [
+  "short clean sci-fi interface beep",
+  0.5
+ ],
+ "err": [
+  "sci-fi interface error buzz, low and short",
+  0.5
+ ],
+ "lock": [
+  "sci-fi interface code accepted: two-tone confirmation lock",
+  0.5
+ ],
+ "ready": [
+  "sci-fi interface ready chime, two rising tones",
+  0.5
+ ],
+ "pickup": [
+  "item picked up, three quick rising sci-fi chimes",
+  0.5
+ ],
+ "done": [
+  "objective complete, bright rising sci-fi fanfare arpeggio",
+  1.0
+ ],
+ "alarm": [
+  "two short military alarm buzzes",
+  0.8
+ ],
+ "tick": [
+  "tiny electronic tick",
+  0.5
+ ],
+ "killtick": [
+  "tiny satisfying hit-confirm click with a short high ping",
+  0.5
+ ],
+ "crit": [
+  "critical weak-spot hit confirmation: sharp bright metallic ping",
+  0.5
+ ],
+ "sting": [
+  "ominous low brass sting, danger",
+  1.4
+ ],
+ "victory": [
+  "short triumphant military victory brass fanfare",
+  2.2
+ ],
+ "lose": [
+  "short sad descending defeat sting",
+  1.6
+ ],
+ "upload": [
+  "soft data transfer blip",
+  0.5
+ ],
+ "zap": [
+  "electric zap with crackling sparks",
+  0.5
+ ],
+ "beacon": [
+  "stratagem beacon: one clear high-pitched electronic beep, clean sine tone with a short tail",
+  0.5
+ ],
+ "beaconland": [
+  "metal beacon landing on the ground and clicking on with a beep",
+  0.5
+ ],
+ "whistle": [
+  "artillery shell falling, descending whistle",
+  1.0
+ ],
+ "pod": [
+  "supply pod screaming down from orbit, rushing air",
+  1.0
+ ],
+ "podfall": [
+  "drop pod falling from orbit, rising whine growing louder",
+  1.2
+ ],
+ "podland": [
+  "heavy steel drop pod crashing into the ground: deep booming impact thud, metal clang and dirt debris falling",
+  1.2
+ ],
+ "podopen": [
+  "hydraulic drop pod petals hissing open and clanking",
+  0.9
+ ],
+ "jet": [
+  "fighter jet flying low overhead, fast doppler flyby roar",
+  1.8
+ ],
+ "strafe": [
+  "jet strafing run: rapid cannon fire tearing up the ground",
+  1.5
+ ],
+ "precision": [
+  "orbital precision shell slamming into the ground, sharp heavy impact",
+  1.4
+ ],
+ "cluster": [
+  "cluster bomb bomblets popping like a long string of firecracker explosions",
+  1.6
+ ],
+ "napalm": [
+  "napalm bomb igniting with a huge roaring fireball whoosh",
+  2.0
+ ],
+ "heavy": [
+  "large aircraft bomb falling fast, a loud descending whistling scream",
+  1.0
+ ],
+ "barrage": [
+  "military klaxon, then distant artillery guns firing repeatedly",
+  5.0
+ ],
+ "laserup": [
+  "orbital laser charging up then firing a searing beam from the sky",
+  1.8
+ ],
+ "gas": [
+  "gas canister bursting and toxic gas hissing out",
+  1.8
+ ],
+ "flare": [
+  "signal flare launched with a pop then fizzing and burning",
+  2.0
+ ],
+ "gust": [
+  "strong gust of wind howling past",
+  2.8
+ ],
+ "stun": [
+  "electromagnetic stun blast, deep electric thump with crackling",
+  1.2
+ ],
+ "deploy": [
+  "automated gun turret unfolding from a crate: servo motor whirr, several metal clicks and locks, a final ready beep",
+  1.2
+ ],
+ "sentry": [
+  "automatic sentry gun firing a short burst of four rapid gunshots",
+  0.6
+ ],
+ "mortar": [
+  "mortar firing, deep hollow thump",
+  0.7
+ ],
+ "kestrel": [
+  "homing missile launcher: seeker chirp then a rocket launch whoosh",
+  1.4
+ ],
+ "locktone": [
+  "short targeting tone beep",
+  0.5
+ ],
+ "locked": [
+  "missile lock acquired, steady high electronic tone",
+  0.5
+ ],
+ "arczap": [
+  "tesla tower lightning strike, loud crackling electric zap",
+  0.6
+ ],
+ "lance": [
+  "orbital lance beam striking the ground, piercing energy blast and deep boom",
+  1.8
+ ],
+ "creep": [
+  "military klaxon then a creeping artillery barrage of shells walking forward",
+  4.5
+ ],
+ "veil": [
+  "several smoke shells landing with soft thumps and hissing smoke",
+  1.4
+ ],
+ "pavise": [
+  "bullet hitting a heavy metal riot shield, clang",
+  0.5
+ ],
+ "pavbreak": [
+  "metal shield buckling and breaking apart",
+  0.8
+ ],
+ "dog": [
+  "small drone gun firing light quick shots",
+  0.5
+ ],
+ "mines": [
+  "many landmines scattered and clinking onto the ground",
+  1.0
+ ],
+ "minearm": [
+  "landmine arming, short electronic chirp",
+  0.5
+ ],
+ "minetrip": [
+  "landmine triggered, sharp beep and click",
+  0.5
+ ],
+ "shieldup": [
+  "energy shield dome powering up, rising harmonic hum",
+  1.0
+ ],
+ "shielddown": [
+  "energy shield dome powering down, falling hum",
+  0.7
+ ],
+ "shieldhit": [
+  "bullet hitting an energy shield, soft electric thump",
+  0.5
+ ],
+ "shieldbreak": [
+  "energy shield shattering like glass with an electric burst",
+  0.8
+ ],
+ "jump": [
+  "jetpack thrusters firing a short burst",
+  0.7
+ ],
+ "jumpland": [
+  "armoured soldier landing heavily on the ground",
+  0.5
+ ],
+ "supply": [
+  "supply crate unzipped and ammo grabbed, metal clack",
+  0.7
+ ],
+ "nuke": [
+  "tactical nuke detonation: enormous deep blast with a long rolling rumble",
+  5.0
+ ],
+ "meteorfall": [
+  "huge burning meteor falling from the sky, swelling deep roar",
+  1.4
+ ],
+ "meteorhit": [
+  "meteor slamming into the ground, deep earth-shaking impact with falling debris",
+  1.4
+ ],
+ "siren": [
+  "air raid siren rising and falling twice",
+  2.0
+ ],
+ "doors": [
+  "heavy blast doors grinding open on rails, then a clunk",
+  1.6
+ ],
+ "rescue": [
+  "rescue confirmation, soft rising three-note chime",
+  0.5
+ ],
+ "yelp": [
+  "frightened civilian yelping",
+  0.5
+ ],
+ "armed": [
+  "bomb arming sequence: three rising electronic beeps then a heavy mechanical click",
+  1.2
+ ],
+ "chargetick": [
+  "bomb timer tick, single electronic beep",
+  0.5
+ ],
+ "hmg": [
+  "heavy machine gun single loud shot",
+  0.5
+ ],
+ "atgun": [
+  "anti-tank cannon firing, deep heavy boom and shell casing clank",
+  1.1
+ ],
+ "empmount": [
+  "soldier climbing onto a mounted gun, metal clank and handle grab",
+  0.6
+ ],
+ "overheat": [
+  "machine gun barrel overheating, steam hiss and warning tone",
+  1.2
+ ],
+ "wallup": [
+  "metal barrier wall rising out of the ground with a hydraulic groan",
+  0.9
+ ],
+ "wallhit": [
+  "creature slamming into a metal barricade, heavy clang",
+  0.5
+ ],
+ "pingmark": [
+  "map waypoint marker placed, soft two-tone ping",
+  0.5
+ ],
+ "pingtag": [
+  "enemy tagged, quick triple electronic ping",
+  0.5
+ ],
+ "mechstep": [
+  "giant mech walker footstep: heavy thud, hydraulic hiss and metal clank",
+  0.8
+ ],
+ "mechgun": [
+  "mech autocannon firing a single heavy shot",
+  0.6
+ ],
+ "mechboot": [
+  "mech powering on: rising engine whine and three startup beeps",
+  1.2
+ ],
+ "roverstart": [
+  "off-road buggy engine cranking then roaring to life",
+  1.4
+ ],
+ "rovergun": [
+  "light vehicle-mounted machine gun single shot",
+  0.5
+ ],
+ "roverhot": [
+  "vehicle gun overheating, steam hiss",
+  1.2
+ ],
+ "crash": [
+  "buggy crashing into a rock, heavy metal crunch",
+  0.9
+ ],
+ "ram": [
+  "vehicle running over a giant bug, wet crunch and thud",
+  0.6
+ ],
+ "skid": [
+  "tyres skidding on gravel",
+  0.6
+ ],
+ "heron": [
+  "dropship shuttle hovering and landing, loud jet engines whining down",
+  4.5
+ ],
+ "loop_flame": [
+  "flamethrower stream roaring continuously, crackling fire jet",
+  4.0,
+  true
+ ],
+ "loop_fire": [
+  "burning fire crackling continuously",
+  5.0,
+  true
+ ],
+ "loop_laser": [
+  "orbital laser beam burning continuously, searing electric hum",
+  4.0,
+  true
+ ],
+ "loop_gas": [
+  "toxic gas cloud hissing and bubbling continuously",
+  5.0,
+  true
+ ],
+ "loop_shield": [
+  "energy shield dome humming steadily",
+  4.0,
+  true
+ ],
+ "loop_chargehum": [
+  "energy weapon charging hum, steady electric drone",
+  3.0,
+  true
+ ],
+ "loop_beam": [
+  "heat beam weapon firing continuously, sizzling energy beam",
+  3.0,
+  true
+ ],
+ "loop_engine": [
+  "off-road buggy engine idling steadily, rough engine growl",
+  3.0,
+  true
+ ]
+}

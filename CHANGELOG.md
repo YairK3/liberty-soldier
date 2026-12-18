@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-18 · New sound effects
+- Every sound that was still synthesized or a stock sample is new: stratagems, pods, jets and bombs, the Tithe and the Coda, shields, mines and turrets, the walker and the rover, the interface, and the fire, gas, laser, shield and engine loops. They were made with ElevenLabs sound effects.
+
 ## 2026-12-18 · Lighting, explosions and recorded sounds
 - Explosions are new, and each kind of weapon has its own: a rolling fireball with black smoke for grenades and rockets, a white flash with a shockwave and a wall of dust for orbital shells and bombs, and a firestorm with burning debris and ground fires for napalm, incendiaries and burning vehicles.
 - Muzzle flashes by weapon: a star flash for rifles, SMG and pistols, a long tongue of flame for machine guns, the marksman rifle and cannons, a fat burst with gun smoke for shotguns and launchers.

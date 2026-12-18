@@ -20,4 +20,8 @@ All files below are CC0 (public domain dedication). They were cut, layered and e
 | `smack_*` (hits on armour) | https://opengameart.org/content/150-combat-sound-effects (Kenney impact sounds) | CC0 |
 | `bugvoice_*` (small bugs) | https://opengameart.org/content/alien-animal-sounds | CC0 |
 
+## Generated with ElevenLabs
+
+`el_*` (every other sound: stratagems, the Tithe and the Coda, interface, vehicles, emplacements, support weapons, ambient loops) were generated with ElevenLabs text to sound effects (https://elevenlabs.io) on Dec 18, 2026, from the prompts in `tools/sound/elevenlabs.json`. They were made on a free ElevenLabs plan, which allows non-commercial use with attribution to elevenlabs.io; a paid plan is needed before any commercial release.
+
 The older Kenney samples are listed in `sounds/LICENSE-kenney.txt`.
