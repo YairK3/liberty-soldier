@@ -314,7 +314,7 @@ function chargeLand(x, y) {
 }
 function chargeBlast(C) {
   const w = G.world, H = w.heart, p = G.player;
-  G.blastSrc = 'the Sunder Charge'; explode(C.x, C.y, SUNDER_R, 6000, true); G.blastSrc = null;
+  G.blastSrc = 'the Sunder Charge'; fx2Kind('b'); explode(C.x, C.y, SUNDER_R, 6000, true); G.blastSrc = null;
   if (!p.dead && p.dropT <= 0 && G.result == null && d2(p.x, p.y, C.x, C.y) < (SUNDER_R + p.r) ** 2) { G.lastHit = 'the Sunder Charge'; killPlayer(); } // nothing inside lives
   G.booms.push({ x: C.x, y: C.y, r: SUNDER_R * 1.7, t: 0, max: 1.4 }, { x: C.x, y: C.y, r: SUNDER_R * 1.1, t: 0, max: 1.0, color: '255,240,220' });
   for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, sp = rand(40, 170); part(C.x, C.y, Math.cos(a) * sp, Math.sin(a) * sp, rand(2, 4), rand(40, 80), 'rgba(60,46,40,.5)', 0.97, 60); }
@@ -397,7 +397,7 @@ function m2Bullet(b) { // a non-bug bullet at (b.x, b.y): colonists take it (fri
   const w = G.world, E = w.evac, H = w.heart;
   if (E && E.cols.length) for (const c of E.cols) if (c.st === 'run' && d2(b.x, b.y, c.x, c.y) < (c.r + 2) ** 2) { hurtCol(c, b.dmg, 'ff'); return true; }
   if (H && !H.dead && d2(b.x, b.y, H.x, H.y) < H.r * H.r) {
-    H.flash = 0.06; if (!b.flame) { sparkHit(b.x, b.y, b.vx, b.vy, 4); AU.play('ping', 0, b.x, b.y); }
+    H.flash = 0.06; if (!b.flame) { sparkHit(b.x, b.y, b.vx, b.vy, 4, 'c'); AU.play('ping', 0, b.x, b.y); }
     H.warnT = (H.warnT || 0) - 1; if (H.warnT <= 0 && b.from === 0) { H.warnT = 40; msg('Bullets bounce off. Call the Sunder Charge', '#ffb21e'); }
     return true;
   }

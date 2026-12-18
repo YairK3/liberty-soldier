@@ -107,7 +107,7 @@ function bakeFabPad(n, pal) {
 }
 /* bullets spark off the fabricator walls (rockets burst on them, which can reach the vents) */
 function bulletFab(b) {
-  for (const n of G.world.nests) if (n.fab && d2(b.x, b.y, n.x, n.y) < FAB_R * FAB_R) { if (!b.blast && !b.flame) sparkHit(b.x, b.y, b.vx, b.vy, 3); return true; }
+  for (const n of G.world.nests) if (n.fab && d2(b.x, b.y, n.x, n.y) < FAB_R * FAB_R) { if (!b.blast && !b.flame) sparkHit(b.x, b.y, b.vx, b.vy, 3, 'a'); return true; }
   return false;
 }
 /* a unit rolls out of a vent hatch */
@@ -227,7 +227,7 @@ function machBlast(x, y, r, dmg, src) {
 }
 function machHitFx(a, kx, ky) {
   const kl = Math.hypot(kx, ky) || 1, x = a.x + kx / kl * a.r * 0.4, y = a.y + ky / kl * a.r * 0.4;
-  sparkHit(x, y, -kx, -ky, 4);
+  sparkHit(x, y, -kx, -ky, 4, 'a');
   if (Math.random() < 0.4) ichor(x, y, kx, ky, 2, '#1c1a18', 120); // oil
 }
 function machDeath(a, kx, ky) {
@@ -279,7 +279,7 @@ function shipPos(d) { const s = dropShip(d); return { x: s.x, y: s.y - s.h * 0.3
 function damageShip(d, dmg, pen) {
   if (d.down || d.hp <= 0) return false;
   d.hp -= dmg * PEN_MUL(pen); d.flash = 0.1;
-  if (PEN_MUL(pen) < 0.5) { const q = shipPos(d); sparkHit(q.x, q.y, rand(-100, 100), rand(-100, 100), 3); AU.play('ping', 0, q.x, q.y); }
+  if (PEN_MUL(pen) < 0.5) { const q = shipPos(d); sparkHit(q.x, q.y, rand(-100, 100), rand(-100, 100), 3, 'c'); AU.play('ping', 0, q.x, q.y); }
   if (d.hp <= 0) shipDown(d);
   return true;
 }

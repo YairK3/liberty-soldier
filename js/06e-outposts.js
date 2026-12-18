@@ -227,7 +227,7 @@ function updateOutposts(dt, alive) {
     if (c.beep <= 0) { c.beep = c.t < 1.5 ? 0.15 : 0.5; AU.play('beep', 2, c.x, c.y); }
     if (c.t > 0) continue;
     G.outCharges.splice(i, 1); if (c.q) c.q.charge = null;
-    G.blastSrc = 'your demolition charge'; explode(c.x, c.y, 100, 1500, true); G.blastSrc = null;
+    G.blastSrc = 'your demolition charge'; fx2Kind('b'); explode(c.x, c.y, 100, 1500, true); G.blastSrc = null;
   }
   // mortar shells in flight
   for (let i = G.outShells.length - 1; i >= 0; i--) {
@@ -335,7 +335,7 @@ function outBullet(b) {
     q.flash = 0.08; outFind(q);
     if (q.k === 'watch') { if (!q.off) q.lock = Math.max(q.lock, 2); q.hp -= b.dmg * (b.pen >= 2 ? 1 : 0.5); burst(b.x, b.y, 4, '#ffe8a0', 90, 0.25, 2); }
     else if ((b.pen || 0) >= 4) q.hp -= b.dmg * 0.6;
-    else sparkHit(b.x, b.y, b.vx, b.vy, 3);
+    else sparkHit(b.x, b.y, b.vx, b.vy, 3, 'a');
     if (q.hp <= 0) outKill(q);
     return true;
   }

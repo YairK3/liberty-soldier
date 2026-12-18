@@ -532,7 +532,7 @@ function roostHitAt(x, y, pad) {
 function bulletRoost(b) { // true if the bullet stops here
   if (!roostHitAt(b.x, b.y, 0)) return false;
   if (b.pen >= 3) damageRoost(b.dmg);
-  else { sparkHit(b.x, b.y, b.vx, b.vy, 3); if (b.from === 0) { AU.play('ping', 0, b.x, b.y); G.hitMark.t = 0.18; G.hitMark.kill = false; G.hitMark.kind = 'bounce'; } }
+  else { sparkHit(b.x, b.y, b.vx, b.vy, 3, 'c'); if (b.from === 0) { AU.play('ping', 0, b.x, b.y); G.hitMark.t = 0.18; G.hitMark.kill = false; G.hitMark.kind = 'bounce'; } }
   return true;
 }
 function roostBlast(x, y, r, dmg) {

@@ -157,7 +157,7 @@ function w2Shot(p, w, d) {
   if (b && d.blast) armAt(b, mx, my, d.blast.r + 20, d.range); // bursts at the crosshair (04-entities)
   if (b) { b.pen = d.pen; b.impact = d.impact || 0; b.ipen = d.ipen || 0; b.ff = d.ff == null ? null : d.ff; b.pb = 16; b.src = d.w2 === 'tube' ? 'your own Gavel' : 'your own autocannon'; }
   G.shots++; p.fireT = d.rate;
-  muzzleFx(mx, my, p.ang, true); addLight(mx, my, 210, '255,190,110', 0.07, 1.3);
+  muzzleFx(mx, my, p.ang, true, null, muzzleKind(d)); addLight(mx, my, 210, '255,190,110', 0.07, 1.3);
   if (d.backblast) for (let i = 0; i < 8; i++) part(p.x - Math.cos(p.ang) * 14, p.y - Math.sin(p.ang) * 14, -Math.cos(p.ang + rand(-0.5, 0.5)) * 140, -Math.sin(p.ang + rand(-0.5, 0.5)) * 140, 0.6, 7, 'rgba(200,200,200,.6)', 0.9, 16);
   else { const ea = p.ang + Math.PI / 2 + rand(-0.3, 0.3); brass(p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, ea, 3.64); } // a big brass case
   G.shake = Math.max(G.shake, d.backblast ? 6 : 3);

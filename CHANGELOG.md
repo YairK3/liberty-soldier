@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-18 · Lighting, explosions and recorded sounds
+- Explosions are new, and each kind of weapon has its own: a rolling fireball with black smoke for grenades and rockets, a white flash with a shockwave and a wall of dust for orbital shells and bombs, and a firestorm with burning debris and ground fires for napalm, incendiaries and burning vehicles.
+- Muzzle flashes by weapon: a star flash for rifles, SMG and pistols, a long tongue of flame for machine guns, the marksman rifle and cannons, a fat burst with gun smoke for shotguns and launchers.
+- Bugs, machines, turrets, props and the soldier now throw soft shadows from the flashlight and from every blast, not only rocks. Fire and blasts glow more strongly.
+- Bug blood sprays along the shot and stains the ground; a kill gushes and leaves a pool for a while. Bullets kick up grit on rock, sparks on metal, and flash off armour when a shot does not get through.
+- Guns, explosions, reloads, brute and charger roars, bug calls and bullet hits are now real recordings instead of synthesised sounds. A hit on armour smacks, a hit on flesh squelches.
+- All of the new effects need the GPU renderer. On the Compatibility renderer the game looks as before; the new sounds play on both.
+
 ## 2026-12-18 · Enemies notice unsuppressed gunfire
 - Enemies that haven't noticed you now react to shots they can see, not only ones they hear. One looking your way sees the muzzle flash from about one and a half times as far as it hears the shot (further at night) and comes to look.
 - A round that lands near an enemy, whether it hits its neighbour or the dirt, makes it suspicious and it walks back along the line of the shot.

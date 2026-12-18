@@ -201,7 +201,7 @@ function updateCallins(dt) {
     s.t -= dt;
     if (s.warn && !s.whistled && s.t <= (s.meteor ? 1.3 : 0.8)) { s.whistled = true; AU.play(s.meteor ? 'meteorfall' : 'whistle', 0, s.x, s.y); }
     if (s.t <= 0) {
-      G.blastSrc = s.src || (s.meteor ? 'a meteor' : s.sentry ? 'your mortar sentry' : 'your own stratagem'); if (s.meteor) G.boomSnd = 'meteorhit'; G.ally = !!(s.sentry || s.meteor); explode(s.x, s.y, s.r, s.dmg, true, false, s.ffMul); G.ally = false; G.blastSrc = null; G.boomSnd = null;
+      G.blastSrc = s.src || (s.meteor ? 'a meteor' : s.sentry ? 'your mortar sentry' : 'your own stratagem'); if (s.meteor) G.boomSnd = 'meteorhit'; G.ally = !!(s.sentry || s.meteor); fx2Kind(s.fire ? 'c' : s.sentry ? 'a' : 'b'); explode(s.x, s.y, s.r, s.dmg, true, false, s.ffMul); G.ally = false; G.blastSrc = null; G.boomSnd = null;
       if (s.fire) G.fires.push({ x: s.x, y: s.y, r: s.fire, life: 8, max: 8 });
       if (s.stunR) stunArea(s.x, s.y, s.stunR, 1.5, 1.5, 1.5); // heavy bomb after-shock
       G.strikes.splice(i, 1);
@@ -285,7 +285,7 @@ function triggerCallinRaw(b) {
     G.jets.push({ x: x - sa * 60, y: y + ca * 60, ang: b.ang + Math.PI / 2, t: 0, max: 0.9 }, { x: x + sa * 60, y: y - ca * 60, ang: b.ang + Math.PI / 2, t: 0.1, max: 1.0 });
     AU.play('jet', 1, x, y); AU.play('napalm', 0, x, y);
   } else if (c.kind === 'nuke') {
-    explode(x, y, 330, 4000, true);
+    fx2Kind('b'); explode(x, y, 330, 4000, true);
     G.booms.push({ x, y, r: 600, t: 0, max: 1.4 }, { x, y, r: 380, t: 0, max: 1.0, color: '255,250,230' });
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, d = 120 + Math.random() * 190; G.fires.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: 60, life: 10, max: 10 }); }
     for (let i = 0; i < 30; i++) { const a = Math.random() * TAU, sp = rand(40, 160); part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(2, 4), rand(40, 80), 'rgba(55,48,44,.5)', 0.97, 60); }
@@ -569,7 +569,7 @@ function updateAreaEffects(dt) {
   }
   while (GAS_BOOMS.length) { // ignite after the loop so explode() doesn't fight the shared NEAR list
     const g = GAS_BOOMS.pop(), k = G.gas.indexOf(g); if (k >= 0) G.gas.splice(k, 1);
-    G.blastSrc = 'a gas explosion'; explode(g.x, g.y, g.r, 180, true); G.blastSrc = null;
+    G.blastSrc = 'a gas explosion'; fx2Kind('c'); explode(g.x, g.y, g.r, 180, true); G.blastSrc = null;
     G.booms.push({ x: g.x, y: g.y, r: g.r * 1.4, t: 0.05, max: 0.8, color: '190,255,90' }); G.fires.push({ x: g.x, y: g.y, r: 70, life: 6, max: 6 });
     msg('Gas ignited!', '#c8ff3a'); AU.play('bigboom', 0, g.x, g.y); addLight(g.x, g.y, 600, '210,255,120', 0.8, 1);
   }

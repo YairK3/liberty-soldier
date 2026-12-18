@@ -8,7 +8,7 @@ import { game } from './harness.mjs';
 const fx = await game({ freeze: true, seed: 47, viewport: { width: 1280, height: 720 }, init: () => { localStorage.setItem('liberty.guide.seen', '1'); } });
 const quiet = p => p.on('console', m => { const t = m.text(); if (m.type() === 'error' && !/GPU stall|Failed to load resource/.test(t)) console.log('[page]', t); });
 const scene = async (page, sc) => page.evaluate(async (sc) => {
-  Math.random = mulberry32(47);
+  Math.random = mulberry32(47); FX2.off = !sc.fx2; fx2Clear(); // the GPU-only effects (08e-fx2) are meant to look different, so the picture comparison runs without them
   SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0;
   SAVE.difficulty = 1; SAVE.mods = []; G.wantTut = false; SAVE.tutDone = true; SAVE.diffSet = true; document.getElementById('diffPick')?.remove();
   window.__faction = 'bugs'; window.__colossus = 'off'; GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
@@ -48,6 +48,14 @@ try {
     assert.ok(lum / a.px.length > 6, name + ': the WebGL picture is not black');
     assert.ok(mean < 4 && farPct < 1.5, name + ': WebGL and Canvas 2D pictures differ (mean ' + mean.toFixed(2) + ', far ' + farPct.toFixed(2) + '%)');
   }
+
+  // the GPU-only effects: a fight with a blast fills the particle pool, draws, and still shows a picture
+  const f2 = await scene(gl, { level: 1, hour: 23, steps: 40, blast: true, fx2: true });
+  const f2n = await gl.evaluate(() => ({ on: fx2On(), live: FX2.P.filter(q => q.on).length }));
+  let f2l = 0; for (const v of f2.px) f2l += v;
+  assert.ok(f2n.on && f2n.live > 40, 'FX2 is on with live particles after a blast (' + JSON.stringify(f2n) + ')');
+  assert.ok(f2l / f2.px.length > 6, 'the picture with FX2 is not black');
+  console.log('ok   GPU effects: ' + f2n.live + ' particles alive after a blast');
 
   // a lost context: frames are skipped without errors, and the picture comes back when the context does
   const lost = await gl.evaluate(async () => {

@@ -16,28 +16,40 @@ function fxOn() { return SAVE.gfx !== 'low'; }
 const LIGHTS = [];
 for (let i = 0; i < 64; i++) LIGHTS.push({ life: 0, max: 1, x: 0, y: 0, r: 0, col: '255,255,255', a: 1, sh: false });
 let lightIdx = 0;
-function addLight(x, y, r, col, life, a, sh) { // sh: casts rock shadows (explosions)
+function addLight(x, y, r, col, life, a, sh, gk) { // sh: casts rock shadows (explosions); gk: scale of its dot in the glow map (default 1)
   FX.reuse = false;
   const L = LIGHTS[lightIdx]; lightIdx = (lightIdx + 1) % LIGHTS.length;
-  L.x = x; L.y = y; L.r = r; L.col = col; L.life = L.max = life; L.a = a == null ? 1 : a; L.sh = !!sh;
+  L.x = x; L.y = y; L.r = r; L.col = col; L.life = L.max = life; L.a = a == null ? 1 : a; L.sh = !!sh; L.gk = gk == null ? 1 : gk;
 }
 /* shadows in the light map: quads behind rocks (and big bugs) facing a light, filled with the ambient colour so that light is taken back out */
 const SHROCKS = []; let SHK = -1;
 function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, cut) { // cut: erase the shadows (destination-out) instead of filling them with ambient
   if (!FX.shadows) return;
-  lg.globalCompositeOperation = cut ? 'destination-out' : 'source-over'; lg.fillStyle = cut ? '#000' : amb; lg.globalAlpha = alpha;
-  lg.beginPath();
-  const quad = (ox, oy, rr, len) => {
-    const dx = ox - lx, dy = oy - ly, d = Math.hypot(dx, dy); if (d < rr + 4 || d > R + rr) return;
+  const sv = typeof fx2V === 'function' && fx2On() ? fx2V('shadow') : 'a', soft = sv !== 'a' && !cut; // b, c: units and props cast too, with a stepped penumbra
+  lg.globalCompositeOperation = cut ? 'destination-out' : 'source-over'; lg.fillStyle = cut ? '#000' : amb;
+  let wk = 1;
+  const quad = (ox, oy, rr, len, unit) => { // unit: a body, not a rock. Its shadow stays short and narrow, and a body right at the lamp casts none (it threw a huge wedge)
+    const dx = ox - lx, dy = oy - ly, d = Math.hypot(dx, dy); if (d < rr + (unit ? 26 : 4) || d > R + rr) return;
     if (cosHalf != null && (dx * ca + dy * sa) / d < cosHalf - rr / d) return; // outside the flashlight cone
-    const ux = dx / d, uy = dy / d, nx = -uy * rr, ny = ux * rr, ext = Math.max(40, (R - d) * len), bx = ox + ux * rr * 0.35, by = oy + uy * rr * 0.35;
-    const sp = 1 + ext / d; // the shadow widens with distance from the light
+    const ux = dx / d, uy = dy / d, nx = -uy * rr * wk, ny = ux * rr * wk, ext = Math.min(unit ? rr * 5 + 20 : 1e9, Math.max(40, (R - d) * len)) * (soft ? 0.75 + 0.25 * wk : 1), bx = ox + ux * rr * 0.35, by = oy + uy * rr * 0.35;
+    const sp = Math.min(unit ? 1.5 : soft ? 2.6 : 1e9, 1 + ext / d); // the shadow widens with distance from the light
     lg.moveTo(bx + nx * 0.85, by + ny * 0.85); lg.lineTo(bx + ux * ext + nx * sp, by + uy * ext + ny * sp); lg.lineTo(bx + ux * ext - nx * sp, by + uy * ext - ny * sp); lg.lineTo(bx - nx * 0.85, by - ny * 0.85); lg.closePath();
   };
   if (SHK !== G.t) { SHK = G.t; SHROCKS.length = 0; for (const rk of w.rocks) if (vis(rk.x, rk.y, 700 + rk.r)) SHROCKS.push(rk); } // rocks near the screen, gathered once per frame for every light
-  for (let i = 0; i < SHROCKS.length; i++) { const rk = SHROCKS[i]; if (vis(rk.x, rk.y, R * 0.5 + rk.r) && Math.abs(rk.x - lx) < R + rk.r && Math.abs(rk.y - ly) < R + rk.r) quad(rk.x, rk.y, rk.r * 0.82, 1); }
-  if (bugs) for (const a of G.aliens) if (a.r >= 16 && a.emerge <= 0 && !a.under && Math.abs(a.x - lx) < R && Math.abs(a.y - ly) < R) quad(a.x, a.y, a.r * 0.8, 0.35);
-  lg.fill(); lg.globalAlpha = 1; lg.globalCompositeOperation = 'lighter';
+  const pl = G.player;
+  for (let pass = 0, np = soft ? 3 : 1; pass < np; pass++) {
+    wk = soft ? [1.18, 0.92, 0.66][pass] : 1; lg.globalAlpha = soft ? alpha * 0.5 : alpha;
+    lg.beginPath();
+    for (let i = 0; i < SHROCKS.length; i++) { const rk = SHROCKS[i]; if (vis(rk.x, rk.y, R * 0.5 + rk.r) && Math.abs(rk.x - lx) < R + rk.r && Math.abs(rk.y - ly) < R + rk.r) quad(rk.x, rk.y, rk.r * 0.82, 1); }
+    if (bugs || sv !== 'a') for (const a of G.aliens) if (a.r >= (sv !== 'a' ? 7 : 16) && a.emerge <= 0 && !a.under && !a.colo && Math.abs(a.x - lx) < R && Math.abs(a.y - ly) < R) quad(a.x, a.y, a.r * 0.8, a.r >= 16 ? 0.4 : 0.28, sv !== 'a');
+    if (sv !== 'a') {
+      if (!pl.dead && pl.dropT <= 0) quad(pl.x, pl.y, pl.r * 0.75, 0.3, true);
+      for (const t of G.turrets) quad(t.x, t.y, 11, 0.3, true);
+      if (w.props) for (const pr of w.props) if (Math.abs(pr.x - lx) < R && Math.abs(pr.y - ly) < R) quad(pr.x, pr.y, 20, 0.5);
+    }
+    lg.fill();
+  }
+  lg.globalAlpha = 1; lg.globalCompositeOperation = 'lighter';
 }
 
 /* a buffer that is redrawn every frame from the light or glow maps. Chrome keeps canvases smaller than 128×129 pixels in CPU memory,
@@ -217,9 +229,10 @@ function renderLighting(w, sx, sy, vis, dt) {
     l.life -= dt;
     if (l.life <= 0 || !vis(l.x, l.y, l.r) || ++events > (FX.halfRate ? 16 : 48)) continue;
     const f = Math.max(0, l.life / l.max);
-    L(l.x, l.y, l.r, l.col, l.a * f); E(l.x, l.y, Math.min(l.r * 0.5, 70), l.col, l.a * f * 0.7); // the glow stays tight: big lights only light the ground
-    if (l.sh && f > 0.15 && nSh < 2 && vis(l.x, l.y, l.r)) { nSh++; castShadows(lg, w, l.x, l.y, l.r * 0.8, Math.min(0.85, l.a * f * 0.8), amb, vis, false); }
+    L(l.x, l.y, l.r, l.col, l.a * f); if (l.gk) E(l.x, l.y, Math.min(l.r * 0.5, 70), l.col, l.a * f * 0.7 * l.gk); // the glow stays tight: big lights only light the ground
+    if (l.sh && f > 0.15 && nSh < (typeof fx2V === 'function' && fx2On() && fx2V('shadow') !== 'a' ? 5 : 2) && vis(l.x, l.y, l.r)) { nSh++; castShadows(lg, w, l.x, l.y, l.r * 0.8, Math.min(0.85, l.a * f * 0.8), amb, vis, false); }
   }
+  if (fx2On()) fx2Glow(E); // fire and flashes bloom (08e-fx2)
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
   const PGR = paintGround(w);
@@ -359,7 +372,8 @@ function compositeLighting() {
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FX.light, 0, 0, VW, VH);
   if (!FX.glowStrength) { ctx.globalCompositeOperation = 'source-over'; return; }
   let nb = 0; for (const b of G.booms) if (b.t < 0.4) nb++;
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = FX.glowStrength / (1 + nb * 0.12); const gs = AQ.level < 2 ? atmBloom() : FX.glow; ctx.drawImage(gs, 0, 0, gs.lw || gs.width, gs.lh || gs.height, 0, 0, VW, VH); // glow map + highlight bloom (08c); exposure falls as blasts pile up
+  ctx.globalCompositeOperation = 'lighter'; const bv = fx2On() ? fx2V('bloom') : 'a'; ctx.globalAlpha = Math.min(1, FX.glowStrength * (bv === 'c' ? 1.7 : bv === 'b' ? 1.3 : 1) / (1 + nb * 0.12)); const gs = AQ.level < 2 ? atmBloom() : FX.glow; ctx.drawImage(gs, 0, 0, gs.lw || gs.width, gs.lh || gs.height, 0, 0, VW, VH); // glow map + highlight bloom (08c); exposure falls as blasts pile up
+  if (bv === 'c' && FX.g8) { ctx.globalAlpha = 0.55; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(FX.g8, 0, 0, FX.g8.lw, FX.g8.lh, 0, 0, VW, VH); } // heavy: a wide haze of light on top
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 
@@ -721,13 +735,13 @@ function drawBooms(vis) {
   if (!G.booms.length) return;
   const n = G.booms.length, k0 = SAVE.controls.blast / Math.sqrt(Math.max(1, n / 2));
   for (const b of G.booms) { // dark band inside the ring first, normal blending
-    if (!vis(b.x, b.y, b.r * 2.6)) continue;
+    if (b.fx2 || !vis(b.x, b.y, b.r * 2.6)) continue;
     const rf = Math.min(1, b.t / 0.3); if (rf >= 1 || b.r < 30) continue;
     const R = b.r * (0.3 + 2.1 * Math.pow(rf, 0.6)); ctx.globalAlpha = 0.8 * (1 - rf); ctx.drawImage(FX.ringDark, b.x - R, b.y - R, R * 2, R * 2);
   }
   ctx.globalCompositeOperation = 'lighter';
   for (const b of G.booms) {
-    if (!vis(b.x, b.y, b.r * 2.6)) continue;
+    if (b.fx2 || !vis(b.x, b.y, b.r * 2.6)) continue;
     const f = b.t / b.max, k = 1 - f, col = b.color || '255,236,200';
     if (!b.color && b.t < 0.07) { // white-hot flash core, ~4 frames
       const fk = SAVE.acc.flash * (1 - b.t / 0.07); ctx.globalAlpha = fk * k0; const s = b.r * (0.7 + 0.5 * (1 - fk));
@@ -770,7 +784,9 @@ function shakeOffset(sh) {
 function blastFx(x, y, r) {
   const hi = fxOn(), big = r >= 70, pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y) || 1;
   const ld = clamp(1.5 - G.booms.length * 0.12, 0.4, 1); // carpet bombing: fewer particles per blast once many are going off
-  G.booms.push({ x, y, r, t: 0, max: big ? 0.7 : 0.5 });
+  const f2 = fx2On();
+  G.booms.push({ x, y, r, t: 0, max: big ? 0.7 : 0.5, fx2: f2 });
+  if (f2) fx2Blast(x, y, r); else {
   const nfb = Math.ceil((hi ? (big ? 8 : 6) : (big ? 5 : 4)) * ld); // layered fireball: puffs of different sizes, rising and turning, burning out into smoke
   for (let i = 0; i < nfb; i++) { const a = Math.random() * TAU, d = Math.random() * r * 0.4, q = part(x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 - rand(30, 70), rand(0.6, 1.05) * (big ? 1.25 : 1), r * rand(0.22, 0.4), '#fff', 0.92, r * 0.28); q.kind = 2; q.ang = Math.random() * TAU; q.sp = rand(-1.5, 1.5); q.h = i < 2 ? 0 : rand(0.3, 1.8); } // q.h: stage offset so puffs differ in heat
   const ns = ((hi ? 12 : 6) + r / (hi ? 6 : 14)) * ld; // sparks: fast hot streaks
@@ -788,24 +804,27 @@ function blastFx(x, y, r) {
     const q = part(x + rand(-r, r) * 0.35, y + rand(-r, r) * 0.35, rand(-15, 15), -rand(10, 35), big ? rand(3.5, 6) : rand(1.8, 3), r * rand(0.18, 0.27), i % 3 ? 'rgba(74,66,60,.6)' : 'rgba(118,108,98,.5)', 0.97, r * 0.07);
     q.kind = 3; q.ang = Math.random() * TAU; q.sp = rand(-0.5, 0.5);
   }
-  addLight(x, y, r * 3.4, '255,180,110', big ? 0.62 : 0.42, 0.9 * SAVE.controls.blast, true); // the blast lights the ground and throws rock shadows
+  addLight(x, y, r * 3.4, '255,180,110', big ? 0.62 : 0.42, 0.9 * SAVE.controls.blast, true); } // the blast lights the ground and throws rock shadows
   const near = clamp(1.2 - pd / 800, 0.15, 1.2);
   G.kick.x += (pl.x - x) / pd * Math.min(9, r / 12) * near; G.kick.y += (pl.y - y) / pd * Math.min(9, r / 12) * near; // the camera is shoved away from the blast
   G.kick.x = clamp(G.kick.x, -14, 14); G.kick.y = clamp(G.kick.y, -14, 14);
   if (r >= 95 && hi) G.ca = Math.max(G.ca || 0, clamp(1.1 - pd / 900, 0, 1) * Math.min(1, r / 140));
 }
 /* small hit effects (visual only) */
-function sparkHit(x, y, vx, vy, n) { // a bullet hitting rock: sparks thrown back, a puff of grit
+function sparkHit(x, y, vx, vy, n, kind) { // a bullet hitting rock: sparks thrown back, a puff of grit. kind (GPU renderer): 'a' metal sparks, 'b' rock grit (default), 'c' a ricochet off armour
+  if (fx2On()) return fx2Spark(x, y, vx, vy, n, kind);
   const a0 = Math.atan2(-vy, -vx);
   for (let i = 0; i < n; i++) { const a = a0 + rand(-0.9, 0.9), sp = rand(150, 380); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.1, 0.25), rand(0.9, 1.4), '#ffe2a0', 0.86); q.kind = 5; }
   const q = part(x, y, Math.cos(a0) * 30, Math.sin(a0) * 30, 0.5, 4, 'rgba(170,160,150,.35)', 0.9, 14); q.kind = 3; q.ang = Math.random() * TAU;
   if (fxOn()) addLight(x, y, 50, '255,210,150', 0.05, 0.7);
 }
 function ichor(x, y, dx, dy, n, col, sp) { // bug blood: droplets flung along the hit
+  if (fx2On() && col[0] === '#') return fx2Ichor(x, y, dx, dy, n, col, sp);
   const l = Math.hypot(dx, dy) || 1, a0 = Math.atan2(dy / l, dx / l);
   for (let i = 0; i < n; i++) { const a = a0 + rand(-0.7, 0.7), s = (sp || 160) * rand(0.5, 1.3); const q = part(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.25, 0.5), rand(1.6, 3.2), col, 0.86); q.kind = 6; }
 }
-function muzzleFx(x, y, ang, big, col) { // flash star + a wisp of smoke
+function muzzleFx(x, y, ang, big, col, kind) { // flash star + a wisp of smoke. kind (GPU renderer): a star, b tongue, c burst (muzzleKind in 08e)
+  if (fx2On()) return fx2Muzzle(x, y, ang, big, col, kind);
   const q = part(x, y, Math.cos(ang) * 40, Math.sin(ang) * 40, 0.05, big ? 34 : 22 + Math.random() * 6, '#fff', 0.8); q.kind = 4; q.ang = ang + rand(-0.06, 0.06);
   if (fxOn() && Math.random() < 0.5) { const s = part(x + Math.cos(ang) * 8, y + Math.sin(ang) * 8, Math.cos(ang) * 50, Math.sin(ang) * 50, 0.45, 3, 'rgba(200,200,200,.22)', 0.9, 14); s.kind = 3; s.ang = Math.random() * TAU; }
 }

@@ -142,9 +142,15 @@ const AU = (() => {
     metL: ['hitMetal_light_000', 'hitMetal_light_001', 'hitMetal_light_002'], metM: ['hitMetal_medium_000', 'hitMetal_medium_001'], metH: ['hitMetal_heavy_000', 'hitMetal_heavy_001'],
     plate: ['impactPlate_heavy_000', 'impactPlate_heavy_001'], tin: ['impactTin_medium_000', 'impactTin_medium_001'], glass: ['impactGlass_heavy_000', 'impactGlass_heavy_002'],
     tap: ['impactGeneric_light_000', 'impactGeneric_light_001'],
+    /* field recordings picked by Yair from audition clips (Dec 2026): The Free Firearm Sound Library and layered CC0 blasts, cut by tools/sound/export.py; see assets/credits/sounds.md */
+    gunRifle: ['gunRifle_0', 'gunRifle_1', 'gunRifle_2', 'gunRifle_3'], gunSmg: ['gunSmg_0', 'gunSmg_1', 'gunSmg_2'], gunShotgun: ['gunShotgun_0', 'gunShotgun_1'], gunDmr: ['gunDmr_0', 'gunDmr_1'],
+    gunPistol: ['gunPistol_0', 'gunPistol_1'], gunRevolver: ['gunRevolver_0', 'gunRevolver_1'], gunMpistol: ['gunMpistol_0', 'gunMpistol_1'], blastA: ['blastA_0'], blastHeavy: ['blastHeavy_0'],
+    roarB: ['roar_0', 'roar_1', 'roar_2'], squelch: ['squelch_0', 'squelch_1', 'squelch_2', 'squelch_3', 'squelch_4', 'squelch_5'], smack: ['smack_0', 'smack_1', 'smack_2', 'smack_3', 'smack_4'],
+    bugvoice: ['bugvoice_0', 'bugvoice_1', 'bugvoice_2', 'bugvoice_3', 'bugvoice_4', 'bugvoice_5', 'bugvoice_6', 'bugvoice_7'],
+    reloadRifle: ['reloadRifle_0'], reloadPistol: ['reloadPistol_0'], shell: ['shell_0', 'shell_1'], rack: ['rack_0'],
   };
   const SMP = Object.create(null);
-  let loading = false;
+  let loading = false, voiceT = 0;
   function loadSamples() {
     if (loading || !window.fetch) return; loading = true;
     const tag = (window.__VER ? '?v=' + window.__VER : ''), get = (f, tries) => fetch('sounds/' + f + '.ogg' + tag).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(e => tries > 0 ? new Promise(r => setTimeout(r, 1500)).then(() => get(f, tries - 1)) : Promise.reject(e)); // a flaky network gets one retry; the version tag stops stale files after an update
@@ -166,7 +172,15 @@ const AU = (() => {
   const has = (...gs) => gs.every(g => SMP[g] && SMP[g].length);
   /* sample versions: return false (nothing played) when their samples aren't ready, so play() falls back to S */
   const K = {
-    shotgun() { if (!has('metL')) return false; S.shotgun(true); smp('metL', 0.3, 1.3, 0.3); smp('metL', 0.35, 0.9, 0.42); },
+    /* guns: a recorded shot, a random variant with a small pitch shift. The machine gun and the revolver are the rifle and the .45 pitched down */
+    shot() { return smp('gunRifle', 0.5, rand(0.97, 1.04)); },
+    mg() { return smp('gunRifle', 0.62, 0.88 * rand(0.97, 1.03)); },
+    smg() { return smp('gunSmg', 0.42, rand(0.97, 1.04)); },
+    shotgun() { return smp('gunShotgun', 0.85, rand(0.96, 1.03)); },
+    dmr() { return smp('gunDmr', 0.75, rand(0.97, 1.03)); },
+    pistol() { return smp('gunPistol', 0.48, rand(0.97, 1.04)); },
+    revolver() { return smp('gunRevolver', 0.8, 0.85 * rand(0.97, 1.03)); },
+    mpistol() { return smp('gunMpistol', 0.38, rand(0.96, 1.05)); },
     rocket() { if (!has('thrust')) return false; tone(140, 0.05, 'square', 0.25, 0.5); hiss(0.06, 0.45, 1800, 1, 0.5, 0, 'lowpass', grit(3)); smp('thrust', 0.9, 1.3, 0, rand(0, 3), 0.85); tone(55, 0.5, 'sawtooth', 0.1, 2.2, 0.02); },
     gl() { if (!has('punchM')) return false; smp('punchM', 0.7, 0.7); tone(190, 0.14, 'sine', 0.6, 0.35); click(1200, 0.08); },
     flameon() { if (!has('thrust')) return false; smp('thrust', 0.7, 1.6, 0, rand(0, 3), 0.3); click(2800, 0.05); },
@@ -174,9 +188,13 @@ const AU = (() => {
       if (!has('metL', 'metM', 'tap')) return false;
       const d = WEAPONS[id] || WEAPONS.rifle, T = d.reload || 1.5;
       if (id === 'rocket') { smp('metH', 0.33, 0.9, 0.1); smp('doorClose', 0.23, 1.4, T * 0.8, 0, 0.3); return; }
-      if (id === 'rail' || id === 'revolver') { S.reload(id); return; }
+      if (id === 'rail') { S.reload(id); return; }
       if (id === 'flame') { smp('metM', 0.29, 1, 0.1); hiss(0.6, 0.1, 2400, 1, 0.6, 0.3); smp('metH', 0.26, 1.2, T * 0.85); return; }
       if (id === 'arc') { smp('tap', 0.33, 1.2, 0.1); smp('field', 0.10, 1.2, T * 0.5, 0, 0.4); smp('metL', 0.26, 1.5, T * 0.9); return; }
+      const rec = (g, len, lo, hi, vol) => { const r = clamp(len / T, lo, hi); return smp(g, vol, r, Math.max(0, T - len / r - 0.03)); }; // a recorded reload, timed to end as the gun is ready
+      if (id === 'shotgun' && has('shell', 'rack')) { for (let i = 0; i < 4; i++) smp('shell', 0.5, rand(0.95, 1.08), 0.12 + i * (T - 0.75) / 4); smp('rack', 0.6, 1, T - 0.5); return; }
+      if (d.side && rec('reloadPistol', 1.27, 0.8, 1.3, 0.55)) return;
+      if (!d.side && (PRIMARIES.includes(id) || id === 'mg') && rec('reloadRifle', 1.33, id === 'mg' ? 0.78 : 0.85, 1.15, 0.6)) return;
       if (id === 'shotgun' || id === 'gl') { const n = id === 'gl' ? 3 : 4; for (let i = 0; i < n; i++) smp('tin', 0.29, rand(1.1, 1.3), 0.15 + i * T * 0.18); smp('metL', 0.33, 1, T * 0.92); return; }
       smp('tap', 0.33, 1.1, 0.05); smp(id === 'mg' ? 'metH' : 'metM', 0.5, id === 'mg' ? 0.9 : 1.1, T * 0.55); smp('metL', 0.29, 1.3, T * 0.85); smp('metL', 0.26, 1.6, T * 0.85 + 0.07);
     },
@@ -185,12 +203,14 @@ const AU = (() => {
     nade() { if (!has('metL')) return false; smp('metL', 0.25, 2); hiss(0.22, 0.18, 2200, 1, 0.3, 0.04); },
     punch() { if (!has('punchH')) return false; smp('punchH', 0.7, rand(0.9, 1.1)); },
     slash() { if (!has('punchM')) return false; hiss(0.14, 0.28, 4200, 2, 0.3); smp('punchM', 0.45, 1.4); },
-    hit() { if (!has('wet')) return false; smp('wet', 0.4, rand(0.85, 1.15)); },
+    hit() { return smp('squelch', 0.42, rand(0.9, 1.2)); }, // a shot going into flesh
+    roar() { return smp('roarB', 0.7, rand(0.88, 1.05)); },
+    chitter(n) { if (!has('bugvoice')) return false; const now = ctx.currentTime; if (now < voiceT) return; voiceT = now + rand(0.9, 2.2) / Math.sqrt(Math.min(6, n || 1)); smp('bugvoice', Math.min(0.3, 0.1 + 0.02 * (n || 1)), rand(0.9, 1.25)); }, // nearby bugs call out now and then, more often in a swarm
     die() { if (!has('splat', 'slime')) return false; smp('splat', 0.45, rand(0.8, 1.1)); smp('slime', 0.3, rand(1, 1.4), 0.02, 0, 0.3); },
-    ping() { if (!has('metL')) return false; smp('metL', 0.22, rand(1.6, 2.1)); },
+    ping() { return smp('smack', 0.5, rand(0.95, 1.2)); }, // a shot stopped by armour
     acid() { if (!has('slime')) return false; smp('slime', 0.4, rand(1.3, 1.7), 0, 0, 0.25); },
-    boom() { if (!has('crunch')) return false; smp('crunch', 0.8, rand(0.85, 1.05)); tone(62, 0.4, 'sine', 0.4, 0.45); },
-    bigboom() { if (!has('crunchBig', 'lowThud')) return false; smp('crunchBig', 0.9, rand(0.8, 0.95)); smp('lowThud', 0.8, 0.8); tone(46, 0.8, 'sine', 0.5, 0.5); },
+    boom() { return smp('blastA', 0.85, rand(0.94, 1.06)); }, // grenades, rockets: crack and thump
+    bigboom() { return smp('blastHeavy', 0.95, rand(0.92, 1.04)); }, // orbital shells, heavy bombs: deep roller
     jet(dir) { if (!has('jetEng')) return false; const t0 = ctx.currentTime, d = dir || 1, pn = ctx.createStereoPanner(); pn.connect(dest()); // engine sample swept across, pitch up then down
       pn.pan.setValueAtTime(-0.9 * d, t0); pn.pan.linearRampToValueAtTime(0.9 * d, t0 + 1.4);
       const s = ctx.createBufferSource(); s.buffer = SMP.jetEng[0]; s.playbackRate.setValueAtTime(0.8, t0); s.playbackRate.linearRampToValueAtTime(1.35, t0 + 0.6); s.playbackRate.linearRampToValueAtTime(0.7, t0 + 1.4);
@@ -216,8 +236,6 @@ const AU = (() => {
     nuke() { if (!has('lowBoom', 'crunchBig')) return false; smp('lowBoom', 1, 0.6); smp('crunchBig', 1, 0.55); smp('lowThud', 0.8, 0.5, 0.6); tone(32, 3.5, 'sine', 0.7, 0.5, 0.02); hiss(4, 0.5, 700, 1, 0.08, 0.05); },
     meteorhit() { if (!has('lowThud')) return false; smp('lowThud', 0.9, 0.75); tone(52, 0.9, 'sine', 0.6, 0.5); hiss(0.8, 0.45, 600, 0.7, 0.1); for (let i = 0; i < 4; i++) tone(rand(90, 160), 0.18, 'sine', 0.1, 0.5, 0.12 + i * 0.09); },
     heron() { if (!has('heronEng')) return false; smp('heronEng', 0.4, 0.9, 0, 0, 4); tone(90, 4, 'sawtooth', 0.03, 1.4, 0, null, 2); },
-    dmr() { if (!has('metL')) return false; S.dmr(true); smp('metL', 0.12, 2.2, 0.2); },
-    shot() { if (!has('metL')) return false; S.shot(); smp('metL', 0.05, 2.6, 0.02); },
   };
 
   const S = {
