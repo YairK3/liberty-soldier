@@ -159,3 +159,51 @@ function fx2Muzzle(x, y, ang, big, col) {
     addLight(x, y, 340 * S, '255,220,160', 0.06, 1.4, false, 0.3);
   }
 }
+
+/* bug blood (called from ichor() in 08-fx). Variants: a spray (fine fast droplets, mist, small stains), b gush (heavy gobs that arc and splash, pools on a kill),
+   c clean (a puff of mist and a few drops, nothing left on the ground) */
+function fx2Ichor(x, y, dx, dy, n, col, sp) {
+  const v = fx2V('blood', 'a'), T = FX2.tex, l = Math.hypot(dx, dy) || 1, a0 = Math.atan2(dy / l, dx / l), S = sp || 160, kill = n >= 9;
+  const h = parseInt(col.slice(1), 16), r = (h >> 16) & 255, g = (h >> 8) & 255, b = h & 255;
+  const drop = (spread, v0, v1, w, life, str) => { const a = a0 + rand(-spread, spread), s = S * rand(v0, v1); const q = fx2(T.trace_01, x, y, Math.cos(a) * s, Math.sin(a) * s, life * rand(0.7, 1.3), w, w * 0.5, 0, r, g, b, 0.95); q.drag = 3.2; q.str = str; q.fout = 0.5; return q; };
+  const mist = (s1, a, life) => { const q = fx2(fx2Pick(FX2_SMOKE), x, y, Math.cos(a0) * S * 0.3, Math.sin(a0) * S * 0.3, life, 3, s1, 0, r, g, b, a); q.drag = 4; q.fin = 0.03; q.fout = 0.2; q.spin = rand(-1.5, 1.5); return q; };
+  const stain = (d, s, life, a) => { const an = a0 + rand(-0.5, 0.5), q = fx2(T['dirt_0' + (1 + (Math.random() * 3 | 0))], x + Math.cos(an) * d, y + Math.sin(an) * d, 0, 0, life, s * 0.5, s, 0, r * 0.62, g * 0.55, b * 0.5, a); q.under = true; q.fin = 0.12; q.fout = 0.7; q.delay = d / (S * 1.4); return q; };
+  if (v === 'a') {
+    for (let i = 0, m = n * 4; i < m; i++) drop(0.42, 0.8, 3.2, rand(1.1, 2.1), 0.34, 0.06);
+    mist(kill ? 26 : 12, kill ? 0.4 : 0.28, 0.35);
+    for (let i = 0, m = kill ? 10 : 2; i < m; i++) stain(rand(24, kill ? 150 : 80), rand(4, kill ? 10 : 6), 9, 0.8);
+  } else if (v === 'b') {
+    for (let i = 0, m = n * 2; i < m; i++) { const q = drop(0.85, 0.3, 1.3, rand(2.2, 4.2), 0.5, 0.022); q.tex = T.circle_05; q.str = 0; q.len = 0; q.s1 = q.s0 * 0.8; q.grav = 600; q.vh = rand(60, 190); q.h = 4; }
+    for (let i = 0; i < n; i++) drop(0.6, 0.8, 1.8, rand(1.4, 2.4), 0.3, 0.05);
+    mist(kill ? 48 : 20, kill ? 0.6 : 0.4, 0.6);
+    for (let i = 0, m = kill ? 9 : 2; i < m; i++) stain(rand(8, kill ? 70 : 40), rand(10, kill ? 26 : 13), 14, 0.85);
+    if (kill) { const p = stain(0, 40, 16, 0.9); p.delay = 0.05; p.s0 = 10; p.fin = 0.5; }
+  } else {
+    for (let i = 0; i < n; i++) drop(0.4, 0.7, 1.6, rand(0.9, 1.5), 0.2, 0.045);
+    mist(kill ? 30 : 14, kill ? 0.45 : 0.3, 0.28);
+  }
+}
+/* a bullet on rock or metal (called from sparkHit() in 08-fx). a sparks (a fan of bright sparks with a small flash), b grit (a burst of dust and bouncing
+   stone chips, few sparks), c ricochet (a star flash, one long streak glancing off, a thin puff) */
+function fx2Spark(x, y, vx, vy, n) {
+  const v = fx2V('impact', 'a'), T = FX2.tex, a0 = Math.atan2(-vy, -vx), ca = Math.cos(a0), sa = Math.sin(a0);
+  const spark = (spread, v0, v1, life) => { const a = a0 + rand(-spread, spread), s = rand(v0, v1); const q = fx2(T.trace_01, x, y, Math.cos(a) * s, Math.sin(a) * s, life * rand(0.6, 1.4), 1.4, 0.4, 1, 255, 214, 140, 1); q.drag = 3.5; q.str = 0.05; q.fout = 0.3; return q; };
+  const dust = (s1, a, life, sp) => { const q = fx2(fx2Pick(FX2_SMOKE), x, y, ca * sp + rand(-20, 20), sa * sp + rand(-20, 20), life, 3, s1, 0, 168, 160, 150, a); q.drag = 3; q.wind = 1; q.fin = 0.04; q.fout = 0.25; q.spin = rand(-1.2, 1.2); return q; };
+  if (v === 'a') {
+    for (let i = 0, m = n * 3 + 2; i < m; i++) spark(1.05, 260, 760, 0.36);
+    const f = fx2(T.star_04, x, y, 0, 0, 0.08, 12, 20, 1, 255, 226, 170, 1); f.fout = 0;
+    dust(16, 0.3, 0.6, 50);
+    addLight(x, y, 90, '255,214,150', 0.06, 0.9, false, 0.3);
+  } else if (v === 'b') {
+    for (let i = 0; i < 4; i++) dust(rand(20, 34), 0.5, rand(0.8, 1.3), rand(40, 150));
+    for (let i = 0, m = n + 3; i < m; i++) { const a = a0 + rand(-1.1, 1.1), s = rand(90, 300); const q = fx2(T['dirt_0' + (1 + (Math.random() * 3 | 0))], x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.6, 1.1), rand(2, 3.6), 1.6, 0, 120, 112, 104, 1); q.grav = 640; q.vh = rand(80, 220); q.h = 5; q.spin = rand(-12, 12); q.drag = 1; }
+    for (let i = 0; i < 2; i++) spark(0.8, 200, 420, 0.15);
+    addLight(x, y, 60, '255,214,150', 0.05, 0.55, false, 0.2);
+  } else {
+    const f = fx2(T.star_08, x, y, 0, 0, 0.1, 12, 30, 1, 255, 236, 190, 1); f.fout = 0; f.spin = 6;
+    const q = spark(1.2, 900, 1300, 0.4); q.s0 = 2.2; q.drag = 1.2; q.str = 0.09;
+    for (let i = 0; i < n; i++) spark(0.7, 200, 480, 0.16);
+    dust(10, 0.2, 0.4, 30);
+    addLight(x, y, 120, '255,226,170', 0.07, 1, false, 0.35);
+  }
+}

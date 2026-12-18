@@ -37,8 +37,9 @@ await page.evaluate(async (sc) => {
   w.hour = sc.hour; w.tod = todAt(sc.hour); w.weather = null; G.hz = null; envStart(); G.clock = 0;
   await paintLoadAll(paintBiomeOf(w), null, 120000); GT.w = null;
   p.x = w.start.x; p.y = w.start.y; pushOut(p, p.r, 4);
+  if (sc.act === 'impact') { let rk = null, bd = 1e18; for (const q of w.rocks) { const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (q.r >= 34 && d < bd) { bd = d; rk = q; } } if (rk) { const D = rk.r + 150; p.x = rk.x - D; p.y = rk.y + D * 40 / 260; } }
   G.aliens.length = 0; G.patrols = []; G.maxAliens = 200;
-  if (sc.pack) { const hot = sc.act !== 'blast', T = hot ? ['skitter', 'spitter', 'skitter', 'skitter'] : ['skitter', 'hunter', 'skitter', 'spitter', 'skitter', 'brute'], hot0 = sc.act === 'fire'; for (let i = 0; i < 9; i++) { const an = hot ? -0.75 + i * 0.17 : i * 0.7, r = hot ? 190 + (i % 3) * 55 : 60 + (i % 3) * 40; const a = spawnAlien(T[i % T.length], p.x + (hot ? 0 : 230) + Math.cos(an) * r, p.y - (hot ? 0 : 40) + Math.sin(an) * r, hot, true); if (a) { a.emerge = 0; pushOut(a, a.r, 2); if (!hot) a.ang = an + 2; } } }
+  if (sc.pack && sc.act !== 'impact') { const hot = sc.act !== 'blast', T = hot ? ['skitter', 'spitter', 'skitter', 'skitter'] : ['skitter', 'hunter', 'skitter', 'spitter', 'skitter', 'brute'], hot0 = sc.act === 'fire'; for (let i = 0; i < 9; i++) { const an = hot ? -0.75 + i * 0.17 : i * 0.7, r = hot ? 190 + (i % 3) * 55 : 60 + (i % 3) * 40; const a = spawnAlien(T[i % T.length], p.x + (hot ? 0 : 230) + Math.cos(an) * r, p.y - (hot ? 0 : 40) + Math.sin(an) * r, hot, true); if (a) { a.emerge = 0; pushOut(a, a.r, 2); if (!hot) a.ang = an + 2; } } }
   mouse.sx = VW / 2 + 260; mouse.sy = VH / 2 - 40; p.ang = Math.atan2(-40, 260);
   G.cam.x = p.x + 70; G.cam.y = p.y - 10; buildAlienGrid();
   document.getElementById('hud').style.visibility = 'hidden';
@@ -47,7 +48,7 @@ await page.evaluate(async (sc) => {
     const p = G.player, t = i / 30;
     for (let k = 0; k < 2; k++) {
       p.hp = 1e9; p.hurtT = 0; if (sc.act === 'blast') for (const a of G.aliens) { a.aggro = false; a.sus = 0; a.spotted = false; }
-      if (sc.act === 'fire' || sc.act === 'both') mouse.down = t > 0.3 && t < 1.9;
+      if (sc.act === 'fire' || sc.act === 'both' || sc.act === 'impact') mouse.down = t > 0.3 && t < 1.9;
       if (sc.act === 'both' && i === 62 && k === 0) explode(p.x + 200, p.y + 40, sc.r, 300, true);
       if (sc.act === 'blast' && i === 10 && k === 0) explode(p.x + 230, p.y - 40, sc.r, 300, true);
       if (sc.act === 'grenade' && i === 4 && k === 0) throwGrenade && throwGrenade();

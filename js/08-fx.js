@@ -812,12 +812,14 @@ function blastFx(x, y, r) {
 }
 /* small hit effects (visual only) */
 function sparkHit(x, y, vx, vy, n) { // a bullet hitting rock: sparks thrown back, a puff of grit
+  if (fx2On()) return fx2Spark(x, y, vx, vy, n);
   const a0 = Math.atan2(-vy, -vx);
   for (let i = 0; i < n; i++) { const a = a0 + rand(-0.9, 0.9), sp = rand(150, 380); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.1, 0.25), rand(0.9, 1.4), '#ffe2a0', 0.86); q.kind = 5; }
   const q = part(x, y, Math.cos(a0) * 30, Math.sin(a0) * 30, 0.5, 4, 'rgba(170,160,150,.35)', 0.9, 14); q.kind = 3; q.ang = Math.random() * TAU;
   if (fxOn()) addLight(x, y, 50, '255,210,150', 0.05, 0.7);
 }
 function ichor(x, y, dx, dy, n, col, sp) { // bug blood: droplets flung along the hit
+  if (fx2On() && col[0] === '#') return fx2Ichor(x, y, dx, dy, n, col, sp);
   const l = Math.hypot(dx, dy) || 1, a0 = Math.atan2(dy / l, dx / l);
   for (let i = 0; i < n; i++) { const a = a0 + rand(-0.7, 0.7), s = (sp || 160) * rand(0.5, 1.3); const q = part(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.25, 0.5), rand(1.6, 3.2), col, 0.86); q.kind = 6; }
 }
