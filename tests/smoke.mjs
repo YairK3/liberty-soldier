@@ -654,6 +654,7 @@ try {
     await page.click('#access [data-acc="kick"] [data-v="0"]');
     check(await page.evaluate(() => SAVE.acc.kick === 0 && JSON.parse(localStorage.getItem('hive_drop_v1')).acc.kick === 0), 'the accessibility menu changes and saves a setting');
     await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !$('access'), null, { timeout: 3000 }).catch(() => {}); // the dialog is removed on its close event, a task after the key
     check(await page.evaluate(() => !$('access') && G.state === 'pause'), 'Esc closes the accessibility menu and stays paused');
     await page.close();
   }
