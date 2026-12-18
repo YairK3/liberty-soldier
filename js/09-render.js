@@ -1,6 +1,44 @@
 /* ===================== render: canvas, world drawing, minimap ===================== */
 const cv = $('cv');
-let ctx = cv.getContext('2d', { alpha: false }); // swapped briefly by withCtx() so the game's art can draw into menu canvases
+/* The game canvas is drawn on the GPU (GLX in 08z-gl.js gives the Canvas 2D calls on WebGL2). ?canvas2d in the address, a saved
+   'Compatibility' renderer or a browser without WebGL2 keeps the old 2D canvas; everything below works on either. */
+/* The game draws through `ctx`. Normally that is GLX (08z-gl.js): the same Canvas 2D calls, run on the GPU with WebGL2. The browser's
+   own 2D canvas is the fallback: no WebGL2, WebGL only in software (unless ?webgl asks for it anyway, as the tests do), the
+   Compatibility renderer picked in Graphics settings (kept per device in localStorage), or ?canvas2d in the address. */
+const RENDERER = (() => { try { return localStorage.getItem('liberty.renderer') || 'gpu'; } catch (e) { return 'gpu'; } })();
+const FORCE_GL = /[?&]webgl\b/.test(location.search), WANT_GL = FORCE_GL || (!/[?&]canvas2d\b/.test(location.search) && RENDERER !== 'canvas');
+let ctx = (WANT_GL && GLX.init(cv, { software: FORCE_GL })) || cv.getContext('2d', { alpha: false }); // swapped briefly by withCtx() so the game's art can draw into menu canvases
+const GPU = !!ctx.gl; // the game canvas is a GLX context
+/* Texture warm-up (WebGL renderer only). A painted sheet goes to the GPU the first time it is drawn; for a big atlas that takes a few
+   tens of milliseconds, a hitch the first time each enemy type walks on screen. So the sheets a biome and faction really used are
+   remembered per device (localStorage 'liberty.glwarm', names only) and uploaded ahead of time, one every 40 ms, from the moment the
+   briefing picks the planet. '~m' and '~s' name the half-size copies (im.mip in 07c, im.scenery in 07l). */
+const GLWARM = { key: '', names: null, q: [], dirty: false, tries: 0, timer: 0 };
+function glWarmStart(w) { // from startMission
+  if (!GPU) return;
+  glWarmSave();
+  GLWARM.key = paintBiomeOf(w) + '|' + (w.faction || 'bugs');
+  let all = {}; try { all = JSON.parse(localStorage.getItem('liberty.glwarm') || '{}') || {}; } catch (e) { all = {}; }
+  GLWARM.names = new Set(Array.isArray(all[GLWARM.key]) ? all[GLWARM.key].filter(n => typeof n === 'string') : []);
+  GLWARM.q = [...GLWARM.names]; GLWARM.dirty = false; GLWARM.tries = 0;
+  if (!GLWARM.timer) { GLWARM.timer = setInterval(glWarmStep, 40); GLX.onUpload = src => { const n = src.__pn; if (n && GLWARM.names && !GLWARM.names.has(n)) { GLWARM.names.add(n); GLWARM.dirty = true; } }; addEventListener('pagehide', glWarmSave); }
+}
+function glWarmStep() {
+  const q = GLWARM.q;
+  for (let i = 0; i < 6 && q.length; i++) {
+    const n = q.shift(), k = n.indexOf('~'), base = k < 0 ? n : n.slice(0, k);
+    pimg(base); const im = PAINT.img[base];
+    if (!im || im.bad) continue;
+    let src = !im.ok ? null : k < 0 ? im.bm || im : n.endsWith('~m') ? im.mip : im.scenery;
+    if (im.ok && !src && n.endsWith('~s') && typeof scnHalf === 'function') scnHalf(im);
+    if (!src) { if (GLWARM.tries++ < 3000) q.push(n); continue; } // still loading, or its half-size copy is still being made
+    if (!GLX.has(src)) { GLX.warm(src); return; } // one upload a tick
+  }
+}
+function glWarmSave() { // what this biome and faction drew, for next time (from endMission, the next startMission and on leaving the page)
+  if (!GLWARM.dirty || !GLWARM.names) return; GLWARM.dirty = false;
+  try { const all = JSON.parse(localStorage.getItem('liberty.glwarm') || '{}') || {}; all[GLWARM.key] = [...GLWARM.names].slice(-160); localStorage.setItem('liberty.glwarm', JSON.stringify(all)); } catch (e) { /* storage off: warm-up just starts empty */ }
+}
 function withCtx(g, fn) { const o = ctx; ctx = g; try { fn(); } finally { ctx = o; } }
 let VW = 1, VH = 1, DPR = 1, SCALE = 1, BASE_SCALE = 1, QUALITY = 1, vignette = null, hurtVig = null, statVig = null;
 function resize() {
@@ -144,10 +182,22 @@ let viewLeft, viewRight, viewTop, viewBottom;
 function inView(x, y, r) {
   return x + r > viewLeft && x - r < viewRight && y + r > viewTop && y - r < viewBottom;
 }
+/* WebGL: a splat decal is one tinted sprite. As a path it is six overlapping circles, which the GPU can only fill through
+   the stencil buffer, one pair of draw calls per splat; a fight leaves dozens of them in view. */
+const SPLAT_K = 128 / 122, SPLAT_T = new Map(); let SPLAT = null;
+function splatSprite(color) {
+  let t = SPLAT_T.get(color); if (t) return t;
+  if (!SPLAT) { SPLAT = document.createElement('canvas'); SPLAT.width = SPLAT.height = 256; const g = SPLAT.getContext('2d'); g.translate(128, 128); g.scale(122, 122); g.fillStyle = '#fff'; g.beginPath();
+    for (let k = 0; k < 5; k++) { const a = k * 1.3; g.moveTo(Math.cos(a) * 0.5, Math.sin(a) * 0.5); g.arc(Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.25 + (k % 3) * 0.12, 0, TAU); }
+    g.arc(0, 0, 0.55, 0, TAU); g.fill(); }
+  const c = GLX.color(color) || [255, 255, 255, 1]; t = GLX.tint(SPLAT, c[0], c[1], c[2], c[3]);
+  if (SPLAT_T.size > 96) SPLAT_T.clear(); SPLAT_T.set(color, t); return t;
+}
 function draw(dt) {
   reliefBudget = AQ.glassOff ? 12000 : 36000;
   const w = G.world, p = G.player;
   if (!w) return;
+  if (GPU) GLX.begin();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#111'; ctx.fillRect(0, 0, VW, VH);
   const sh = G.shake * SAVE.acc.shake;
@@ -176,6 +226,7 @@ function draw(dt) {
     if (d.kind === 3) { drawCorpse(d); continue; }
     if (d.kind === 6) { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
     if (d.kind === 2) { ctx.globalAlpha = 0.85; ctx.drawImage(ART.hazeDark, d.x - d.r * 1.5, d.y - d.r * 1.5, d.r * 3, d.r * 3); ctx.globalAlpha = 1; continue; } // soft scorch
+    if (d.kind === 1 && ctx.gl) { const R = d.r * SPLAT_K; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.drawImage(splatSprite(d.color), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
     ctx.fillStyle = d.color;
     ctx.beginPath();
     if (d.kind === 1) { // splat
@@ -422,6 +473,7 @@ function draw(dt) {
     else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); drawMarkers(); drawCrosshair(); }
     if (keys.Tab) drawTacticalMap();
   }
+  if (GPU) GLX.present();
 }
 
 function jetShape() { // the strike jet; the lit pass (fillStyle #c8d0d8) also gets shading, canopy, panel lines, nav lights and engine glow

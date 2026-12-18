@@ -45,3 +45,7 @@ jobs:
         run: node tests/smoke.mjs
       - name: Logic tests
         run: node tests/logic.mjs
+      - name: WebGL drawing layer against the browser canvas
+        run: node tests/gl2d.mjs
+      - name: The game on the WebGL renderer
+        run: node tests/webgl.mjs

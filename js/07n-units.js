@@ -30,7 +30,7 @@ function ucBegin(g) {
   ucTick();
   const m = g.getTransform(), k = Math.hypot(m.a, m.b);
   UC.g = g;
-  UC.ok = !UC.off && k > 0 && Math.abs(m.a - m.d) < 1e-6 * k && Math.abs(m.b + m.c) < 1e-6 * k;
+  UC.ok = !UC.off && !g.gl && k > 0 && Math.abs(m.a - m.d) < 1e-6 * k && Math.abs(m.b + m.c) < 1e-6 * k;
   UC.a = k; UC.ma = m.a; UC.mb = m.b; UC.e = m.e; UC.f2 = m.f; UC.rot = Math.atan2(m.b, m.a);
   return UC.ok;
 }

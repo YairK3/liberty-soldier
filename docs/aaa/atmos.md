@@ -83,6 +83,10 @@ blits for bloom. No per-frame allocations.
 A WebGL2 post pass was tried by the first run (`/tmp/aaa/atmos/work/gltest.mjs`) and dropped in favour of the Canvas 2D grade;
 its measurements were lost in the interruption, so treat that as "not pursued", not as a proven result.
 
+Since 2026-12-17 the whole renderer runs on WebGL (docs/webgl.md): the grade above is one shader pass there (`GLX.grade`), and the
+light map, glow map, bloom buffers, layer caches and the air buffer are GPU render targets. The Canvas 2D path described here is
+the fallback and draws the same picture.
+
 ## Known gaps
 
 - No heat shimmer (needs a displacement pass; not cheap in Canvas 2D).

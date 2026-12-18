@@ -7,6 +7,7 @@ function startMission(level) {
   for (const k in G.stat) G.stat[k] = 0;
   G.world = genWorld(level);
   const w = G.world; G.faction = w.faction || 'bugs';
+  if (typeof glWarmStart === 'function') glWarmStart(w); // WebGL renderer: upload this planet's sprite sheets ahead of the fight (09-render)
   G.aliens.length = 0; G.beacons.length = 0; G.pods.length = 0; G.turrets.length = 0; G.strikes.length = 0; G.zones = [];
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
   G.smokes.length = 0; // smoke grenade clouds
@@ -413,6 +414,7 @@ function endMission() {
   if (G.arcade) return Arcade.finish();
   if (G.settled || G.tut || (G.result !== 'win' && G.result !== 'lose')) return;
   G.settled = true;
+  if (typeof glWarmSave === 'function') glWarmSave();
   const win = G.result === 'win';
   // a loss always comes from dying, which drops the carried samples on the ground: count those too
   let lostC = G.carried.c, lostR = G.carried.r;

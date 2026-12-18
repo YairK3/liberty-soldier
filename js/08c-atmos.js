@@ -12,7 +12,8 @@
   - atmMotes() / atmStorm(): biome motes and weather particles in three depth layers (far small and sharp, near big and soft).
   - atmBloom(): highlight bloom / halation taken from a quarter-resolution copy of the lit scene, added with the glow map.
   - atmGrade(): the filmic grade: a toe, a warm shoulder and cool lifted blacks as three flat fills, per biome and hour.
-  Everything is Canvas 2D. A WebGL2 post pass was measured and rejected: see docs/aaa/atmos.md.
+  Everything is Canvas 2D calls; on the WebGL renderer (08z-gl.js, docs/webgl.md) the same calls run on the GPU and the per-frame
+  buffers here are GPU render targets (fxTarget / fxSurf).
 */
 const ATM = { T: 512, tex: null, slot: {}, key: '', dx: 0, dy: 0, wt: 0, sx: 0, sy: 0,
   lit: [1, 1, 1], shd: [0.6, 0.6, 0.6], litS: 'rgb(255,255,255)', shdS: '153,153,153', ambS: 'rgb(255,255,255)', lum: 1, cloudK: 1, torch: 0,
@@ -113,7 +114,7 @@ function atmLayerC(g, slot, pat, k, par, th, ux, uy, dx, dy, alpha) {
     else if (sl < m * 0.4 && ATM.cf !== ATM.frame) { ATM.cf = ATM.frame; fresh = true; } // running short: re-render, one slot a frame
   }
   if (fresh) {
-    if (!L.c || L.c.width !== bw + m * 2 || L.c.height !== bh + m * 2) { L.c = fxCanvas(bw + m * 2, bh + m * 2); L.g = L.c.getContext('2d'); }
+    if (!L.c || L.c.width !== bw + m * 2 || L.c.height !== bh + m * 2) { if (L.c && L.c.destroy) L.c.destroy(); L.c = fxTarget(bw + m * 2, bh + m * 2); L.g = L.c.getContext('2d'); }
     const cg = L.g; cg.setTransform(1, 0, 0, 1, 0, 0); cg.globalCompositeOperation = 'source-over'; cg.globalAlpha = 1; cg.clearRect(0, 0, L.c.width, L.c.height);
     atmLayer(cg, pat, k, par, th, ux, uy, dx, dy, 1, m);
     L.pat = pat; L.k = k; L.par = par; L.th = th; L.ux = ux; L.uy = uy; L.S0 = S1; L.ox = O1x + m; L.oy = O1y + m;
@@ -128,7 +129,7 @@ function atmLayerC(g, slot, pat, k, par, th, ux, uy, dx, dy, alpha) {
 function atmCacheTrim() { // from atmTick: drop the buffers of layers not drawn for a few seconds (weather ended, time of day moved on)
   ATM.frame = (ATM.frame || 0) + 1;
   if (ATM.frame % 120) return;
-  for (const k in ATM_C) if (ATM.frame - ATM_C[k].used > 240) delete ATM_C[k];
+  for (const k in ATM_C) if (ATM.frame - ATM_C[k].used > 240) { const c = ATM_C[k].c; if (c && c.destroy) c.destroy(); delete ATM_C[k]; }
 }
 
 /* ---------- the sky: sunlit and shadow colours for this hour, biome and weather ---------- */
@@ -226,7 +227,7 @@ function atmLightPost(lg, w, vis) { // from updateLighting, after every light is
    compositeLighting then draws once. No extra full-screen pass. */
 function atmBloom() {
   const gw = FX.glow.width, gh = FX.glow.height;
-  if (!ATM.b4 || ATM.b4.lw !== gw || ATM.b4.lh !== gh) { ATM.b4 = fxSurf(gw, gh); ATM.b8 = fxSurf(gw >> 1, gh >> 1); ATM.b16 = fxSurf(gw >> 2, gh >> 2); ATM.gfin = fxSurf(gw, gh); }
+  if (!ATM.b4 || ATM.b4.lw !== gw || ATM.b4.lh !== gh) { for (const k of ['b4', 'b8', 'b16', 'gfin']) if (ATM[k] && ATM[k].destroy) ATM[k].destroy(); ATM.b4 = fxSurf(gw, gh); ATM.b8 = fxSurf(gw >> 1, gh >> 1); ATM.b16 = fxSurf(gw >> 2, gh >> 2); ATM.gfin = fxSurf(gw, gh); }
   const b4 = ATM.b4, b8 = ATM.b8, b16 = ATM.b16, c4 = b4.getContext('2d'), c8 = b8.getContext('2d'), c16 = b16.getContext('2d'), gf = ATM.gfin.getContext('2d');
   c4.globalCompositeOperation = 'copy'; c4.globalAlpha = 1; c4.drawImage(cv, 0, 0, gw, gh);
   c4.globalCompositeOperation = 'color-burn'; c4.fillStyle = 'rgb(66,70,78)'; c4.fillRect(0, 0, gw, gh); // keep what is brighter than ~0.72
@@ -250,7 +251,7 @@ function atmAir(hi, k, dens, psx, psy, ca, sa, air) {
   if (!W && mist < 0.06 && !snow) return;
   atmBuild();
   const sc = W ? FX.lk : Math.max(FX.gk, 0.25), bw = Math.ceil(VW * sc), bh = Math.ceil(VH * sc);
-  if (!ATM.air || ATM.air.width !== bw || ATM.air.height !== bh) { ATM.air = fxCanvas(bw, bh); ATM.actx = ATM.air.getContext('2d'); }
+  if (!ATM.air || ATM.air.width !== bw || ATM.air.height !== bh) { if (ATM.air && ATM.air.destroy) ATM.air.destroy(); ATM.air = fxTarget(bw, bh); ATM.actx = ATM.air.getContext('2d'); }
   const g = ATM.actx, wa = w.windA || 0, dx = ATM.dx, dy = ATM.dy;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, bw, bh);
   if (W) {
