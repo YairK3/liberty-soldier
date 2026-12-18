@@ -10,7 +10,7 @@ const FX2_DEF = { blast: 'a', muzzle: 'a', shadow: 'b', bloom: 'b', blood: 'm', 
 const FX2_SMOKE = ['smoke_01', 'smoke_02', 'smoke_04', 'smoke_05', 'smoke_07', 'smoke_08'], FX2_FIRE = ['fire_01', 'fire_02', 'smoke_04', 'smoke_07'], FX2_MUZ = ['muzzle_01', 'muzzle_02', 'muzzle_03', 'muzzle_04', 'muzzle_05'];
 const FX2_RAMP = [[0, 255, 250, 225], [0.1, 255, 226, 130], [0.28, 255, 160, 52], [0.5, 236, 92, 22], [0.75, 130, 34, 8], [1, 40, 10, 4]]; // fire by age: white-hot to dull red
 for (const n of FX2_TEX) { const im = new Image(); im.onload = () => { FX2.loaded++; }; im.src = 'assets/fx/' + n + '.webp'; FX2.tex[n] = im; }
-function fx2On() { return typeof GLX !== 'undefined' && GLX.on && fxOn() && FX2.loaded === FX2_TEX.length; }
+function fx2On() { return !FX2.off && typeof GLX !== 'undefined' && GLX.on && fxOn() && FX2.loaded === FX2_TEX.length; } // FX2.off: tests compare the two renderers with the shared effects
 function fx2V(k) { const v = window.__fxv; return (v && v[k]) || FX2_DEF[k]; }
 function fx2Kind(k) { FX2.next = k; FX2.nextT = G.t; } // the look of the next explosion this frame: a fireball (grenades, rockets), b shockwave (orbital shells, bombs), c firestorm (napalm, incendiary, fuel)
 function muzzleKind(d) { return !d ? 'a' : d.pellets || d.blast || d.lock || d.w2 === 'tube' ? 'c' : d.heavy || d.pierce || d.w2 || d.name === WEAPONS.dmr.name ? 'b' : 'a'; } // a star: rifles, SMG, pistols. b tongue: machine guns, marksman rifle, cannons. c burst: shotguns, launchers

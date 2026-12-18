@@ -28,11 +28,11 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, c
   const sv = typeof fx2V === 'function' && fx2On() ? fx2V('shadow') : 'a', soft = sv !== 'a' && !cut; // b, c: units and props cast too, with a stepped penumbra
   lg.globalCompositeOperation = cut ? 'destination-out' : 'source-over'; lg.fillStyle = cut ? '#000' : amb;
   let wk = 1;
-  const quad = (ox, oy, rr, len) => {
-    const dx = ox - lx, dy = oy - ly, d = Math.hypot(dx, dy); if (d < rr + 4 || d > R + rr) return;
+  const quad = (ox, oy, rr, len, unit) => { // unit: a body, not a rock. Its shadow stays short and narrow, and a body right at the lamp casts none (it threw a huge wedge)
+    const dx = ox - lx, dy = oy - ly, d = Math.hypot(dx, dy); if (d < rr + (unit ? 26 : 4) || d > R + rr) return;
     if (cosHalf != null && (dx * ca + dy * sa) / d < cosHalf - rr / d) return; // outside the flashlight cone
-    const ux = dx / d, uy = dy / d, nx = -uy * rr * wk, ny = ux * rr * wk, ext = Math.max(40, (R - d) * len) * (soft ? 0.75 + 0.25 * wk : 1), bx = ox + ux * rr * 0.35, by = oy + uy * rr * 0.35;
-    const sp = Math.min(soft ? 2.6 : 1e9, 1 + ext / d); // the shadow widens with distance from the light
+    const ux = dx / d, uy = dy / d, nx = -uy * rr * wk, ny = ux * rr * wk, ext = Math.min(unit ? rr * 5 + 20 : 1e9, Math.max(40, (R - d) * len)) * (soft ? 0.75 + 0.25 * wk : 1), bx = ox + ux * rr * 0.35, by = oy + uy * rr * 0.35;
+    const sp = Math.min(unit ? 1.5 : soft ? 2.6 : 1e9, 1 + ext / d); // the shadow widens with distance from the light
     lg.moveTo(bx + nx * 0.85, by + ny * 0.85); lg.lineTo(bx + ux * ext + nx * sp, by + uy * ext + ny * sp); lg.lineTo(bx + ux * ext - nx * sp, by + uy * ext - ny * sp); lg.lineTo(bx - nx * 0.85, by - ny * 0.85); lg.closePath();
   };
   if (SHK !== G.t) { SHK = G.t; SHROCKS.length = 0; for (const rk of w.rocks) if (vis(rk.x, rk.y, 700 + rk.r)) SHROCKS.push(rk); } // rocks near the screen, gathered once per frame for every light
@@ -41,10 +41,10 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, c
     wk = soft ? [1.18, 0.92, 0.66][pass] : 1; lg.globalAlpha = soft ? alpha * 0.5 : alpha;
     lg.beginPath();
     for (let i = 0; i < SHROCKS.length; i++) { const rk = SHROCKS[i]; if (vis(rk.x, rk.y, R * 0.5 + rk.r) && Math.abs(rk.x - lx) < R + rk.r && Math.abs(rk.y - ly) < R + rk.r) quad(rk.x, rk.y, rk.r * 0.82, 1); }
-    if (bugs || sv !== 'a') for (const a of G.aliens) if (a.r >= (sv !== 'a' ? 7 : 16) && a.emerge <= 0 && !a.under && !a.colo && Math.abs(a.x - lx) < R && Math.abs(a.y - ly) < R) quad(a.x, a.y, a.r * 0.8, a.r >= 16 ? 0.4 : 0.28);
+    if (bugs || sv !== 'a') for (const a of G.aliens) if (a.r >= (sv !== 'a' ? 7 : 16) && a.emerge <= 0 && !a.under && !a.colo && Math.abs(a.x - lx) < R && Math.abs(a.y - ly) < R) quad(a.x, a.y, a.r * 0.8, a.r >= 16 ? 0.4 : 0.28, sv !== 'a');
     if (sv !== 'a') {
-      if (!pl.dead && pl.dropT <= 0) quad(pl.x, pl.y, pl.r * 0.75, 0.3);
-      for (const t of G.turrets) quad(t.x, t.y, 11, 0.3);
+      if (!pl.dead && pl.dropT <= 0) quad(pl.x, pl.y, pl.r * 0.75, 0.3, true);
+      for (const t of G.turrets) quad(t.x, t.y, 11, 0.3, true);
       if (w.props) for (const pr of w.props) if (Math.abs(pr.x - lx) < R && Math.abs(pr.y - ly) < R) quad(pr.x, pr.y, 20, 0.5);
     }
     lg.fill();

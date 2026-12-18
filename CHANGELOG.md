@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-18 · Lighting, explosions and recorded sounds
+- Explosions are new, and each kind of weapon has its own: a rolling fireball with black smoke for grenades and rockets, a white flash with a shockwave and a wall of dust for orbital shells and bombs, and a firestorm with burning debris and ground fires for napalm, incendiaries and burning vehicles.
+- Muzzle flashes by weapon: a star flash for rifles, SMG and pistols, a long tongue of flame for machine guns, the marksman rifle and cannons, a fat burst with gun smoke for shotguns and launchers.
+- Bugs, machines, turrets, props and the soldier now throw soft shadows from the flashlight and from every blast, not only rocks. Fire and blasts glow more strongly.
+- Bug blood sprays along the shot and stains the ground; a kill gushes and leaves a pool for a while. Bullets kick up grit on rock, sparks on metal, and flash off armour when a shot does not get through.
+- Guns, explosions, reloads, brute and charger roars, bug calls and bullet hits are now real recordings instead of synthesised sounds. A hit on armour smacks, a hit on flesh squelches.
+- All of the new effects need the GPU renderer. On the Compatibility renderer the game looks as before; the new sounds play on both.
+
 ## 2026-12-17 · The game is drawn on the graphics chip
 - The battlefield is now drawn with WebGL on your graphics chip instead of the browser's 2D canvas. Big fights hold their frame rate, and the picture is the same: terrain, units, lighting, fog, weather and the colour grade all match the old renderer.
 - Nothing to set up. If a browser has no hardware WebGL2 the game uses the old renderer by itself. Graphics settings have a new Renderer row (GPU or Compatibility) in case a graphics driver misbehaves.
