@@ -397,7 +397,7 @@ function m2Bullet(b) { // a non-bug bullet at (b.x, b.y): colonists take it (fri
   const w = G.world, E = w.evac, H = w.heart;
   if (E && E.cols.length) for (const c of E.cols) if (c.st === 'run' && d2(b.x, b.y, c.x, c.y) < (c.r + 2) ** 2) { hurtCol(c, b.dmg, 'ff'); return true; }
   if (H && !H.dead && d2(b.x, b.y, H.x, H.y) < H.r * H.r) {
-    H.flash = 0.06; if (!b.flame) { sparkHit(b.x, b.y, b.vx, b.vy, 4); AU.play('ping', 0, b.x, b.y); }
+    H.flash = 0.06; if (!b.flame) { sparkHit(b.x, b.y, b.vx, b.vy, 4, 'c'); AU.play('ping', 0, b.x, b.y); }
     H.warnT = (H.warnT || 0) - 1; if (H.warnT <= 0 && b.from === 0) { H.warnT = 40; msg('Bullets bounce off. Call the Sunder Charge', '#ffb21e'); }
     return true;
   }

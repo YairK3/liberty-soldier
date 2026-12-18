@@ -6,7 +6,7 @@ const FX2_TEX = ['smoke_01', 'smoke_02', 'smoke_04', 'smoke_05', 'smoke_07', 'sm
   'spark_01', 'spark_02', 'spark_04', 'light_01', 'flare_01', 'star_04', 'star_08'];
 const FX2 = { P: [], i: 0, tex: {}, loaded: 0, em: [], N: 6000, next: null, nextT: -1, ng: false };
 /* the looks Yair picked (Dec 2026). blast and muzzle are per call (fx2Kind, muzzleKind); `m` = a mix decided where it is used. window.__fxv overrides any of them for preview clips */
-const FX2_DEF = { blast: 'a', muzzle: 'a', shadow: 'b', bloom: 'b', blood: 'm', impact: 'a', smoke: 'b' };
+const FX2_DEF = { blast: 'a', muzzle: 'a', shadow: 'b', bloom: 'b', blood: 'm', impact: 'm', smoke: 'b' };
 const FX2_SMOKE = ['smoke_01', 'smoke_02', 'smoke_04', 'smoke_05', 'smoke_07', 'smoke_08'], FX2_FIRE = ['fire_01', 'fire_02', 'smoke_04', 'smoke_07'], FX2_MUZ = ['muzzle_01', 'muzzle_02', 'muzzle_03', 'muzzle_04', 'muzzle_05'];
 const FX2_RAMP = [[0, 255, 250, 225], [0.1, 255, 226, 130], [0.28, 255, 160, 52], [0.5, 236, 92, 22], [0.75, 130, 34, 8], [1, 40, 10, 4]]; // fire by age: white-hot to dull red
 for (const n of FX2_TEX) { const im = new Image(); im.onload = () => { FX2.loaded++; }; im.src = 'assets/fx/' + n + '.webp'; FX2.tex[n] = im; }
@@ -192,8 +192,9 @@ function fx2Ichor(x, y, dx, dy, n, col, sp) {
 }
 /* a bullet on rock or metal (called from sparkHit() in 08-fx). a sparks (a fan of bright sparks with a small flash), b grit (a burst of dust and bouncing
    stone chips, few sparks), c ricochet (a star flash, one long streak glancing off, a thin puff) */
-function fx2Spark(x, y, vx, vy, n) {
-  const v = fx2V('impact'), T = FX2.tex, a0 = Math.atan2(-vy, -vx), ca = Math.cos(a0), sa = Math.sin(a0);
+function fx2Spark(x, y, vx, vy, n, kind) {
+  let v = fx2V('impact'); if (v === 'm') v = kind || 'b'; // mix by surface: the caller says what was hit
+  const  T = FX2.tex, a0 = Math.atan2(-vy, -vx), ca = Math.cos(a0), sa = Math.sin(a0);
   const spark = (spread, v0, v1, life) => { const a = a0 + rand(-spread, spread), s = rand(v0, v1); const q = fx2(T.trace_01, x, y, Math.cos(a) * s, Math.sin(a) * s, life * rand(0.6, 1.4), 1.4, 0.4, 1, 255, 214, 140, 1); q.drag = 3.5; q.str = 0.05; q.fout = 0.3; return q; };
   const dust = (s1, a, life, sp) => { const q = fx2(fx2Pick(FX2_SMOKE), x, y, ca * sp + rand(-20, 20), sa * sp + rand(-20, 20), life, 3, s1, 0, 168, 160, 150, a); q.drag = 3; q.wind = 1; q.fin = 0.04; q.fout = 0.25; q.spin = rand(-1.2, 1.2); return q; };
   if (v === 'a') {

@@ -811,8 +811,8 @@ function blastFx(x, y, r) {
   if (r >= 95 && hi) G.ca = Math.max(G.ca || 0, clamp(1.1 - pd / 900, 0, 1) * Math.min(1, r / 140));
 }
 /* small hit effects (visual only) */
-function sparkHit(x, y, vx, vy, n) { // a bullet hitting rock: sparks thrown back, a puff of grit
-  if (fx2On()) return fx2Spark(x, y, vx, vy, n);
+function sparkHit(x, y, vx, vy, n, kind) { // a bullet hitting rock: sparks thrown back, a puff of grit. kind (GPU renderer): 'a' metal sparks, 'b' rock grit (default), 'c' a ricochet off armour
+  if (fx2On()) return fx2Spark(x, y, vx, vy, n, kind);
   const a0 = Math.atan2(-vy, -vx);
   for (let i = 0; i < n; i++) { const a = a0 + rand(-0.9, 0.9), sp = rand(150, 380); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.1, 0.25), rand(0.9, 1.4), '#ffe2a0', 0.86); q.kind = 5; }
   const q = part(x, y, Math.cos(a0) * 30, Math.sin(a0) * 30, 0.5, 4, 'rgba(170,160,150,.35)', 0.9, 14); q.kind = 3; q.ang = Math.random() * TAU;

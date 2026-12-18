@@ -335,7 +335,7 @@ function outBullet(b) {
     q.flash = 0.08; outFind(q);
     if (q.k === 'watch') { if (!q.off) q.lock = Math.max(q.lock, 2); q.hp -= b.dmg * (b.pen >= 2 ? 1 : 0.5); burst(b.x, b.y, 4, '#ffe8a0', 90, 0.25, 2); }
     else if ((b.pen || 0) >= 4) q.hp -= b.dmg * 0.6;
-    else sparkHit(b.x, b.y, b.vx, b.vy, 3);
+    else sparkHit(b.x, b.y, b.vx, b.vy, 3, 'a');
     if (q.hp <= 0) outKill(q);
     return true;
   }
