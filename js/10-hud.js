@@ -301,7 +301,7 @@ function updateHUD(dt) {
       else if (!rdy && c.kind === 'extract') sq = '<span class="cdt">Go to the pad terminal</span>';
       else sq = arrowsHtml(c.code, match ? CM.input : '', false);
       const cls = (CM.flashT > 0 && CM.flashId === c.id ? ' flash' : '') + (rdy ? '' : ' cd') + (!rdy && cd <= 0 ? ' na' : '') + (jammed() && c.kind !== 'extract' ? ' jam' : '') + ((typing && !match) || (CM.ready && !isReady) ? ' off' : '') + (match ? ' on' : '') + (isReady ? ' rdy' : '');
-      const fr = c.falcon && G.falcon.re[c.id], cdMax = fr ? falconRearm() : c.falcon ? 2 : callinCd(c), cdv = cd;
+      const fr = c.falcon && G.falcon.re[c.id], cdMax = fr ? falconRearm(c) : c.falcon ? 2 : callinCd(c), cdv = cd;
       h += '<div class="ci' + cls + '">' + iconBox(c.icon, c.cat, c.bonus ? G.bonus[c.id] : c.falcon ? (G.falcon.uses[c.id] || 0) : c.uses ? usesLeft(c) : null, cdv > 0 && cdMax > 0 ? cdv / cdMax : 0, Math.ceil(cdv)) + '<div class="tx"><div class="nm">' + (CM.open && !BIND.pad && SAVE.controls.quick && slot <= 10 ? '<kbd class="quick">' + slot % 10 + '</kbd> ' : '') + c.name + '</div><div class="sq">' + sq + '</div></div></div>';
     }
     HUD.set('callins', 'html', h);

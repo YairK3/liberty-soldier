@@ -111,7 +111,7 @@ function moduleLvl(id) { return (SAVE.ship && SAVE.ship[id]) | 0; }
 function hasModule(id, tier) { return moduleLvl(id) >= (tier || 1); }
 function cdFactor() { return [1, 0.9, 0.82, 0.75][moduleLvl('cannons')]; }
 function maxNades() { return 4 + Math.min(2, moduleLvl('armory')) + (hasPerk('nade') ? 1 : 0) + (armourHas('bandolier') ? 2 : 0) + THROWABLES[nadeId()].extra; }
-function maxStims() { return 4 + Math.min(2, moduleLvl('armory')) + (hasModule('medical', 3) ? 1 : 0) + (hasPerk('stim') ? 1 : 0) + (armourHas('medkit') ? 2 : 0); }
+function maxStims() { return 4 + Math.min(2, moduleLvl('armory')) + (hasModule('medical', 3) ? 2 : 0) + (hasPerk('stim') ? 1 : 0) + (armourHas('medkit') ? 2 : 0); }
 function makePack(id) {
   const d = PACKS[id], eng = hasModule('engineering', 2);
   return { id, def: d, cd: 0, charges: d.charges ? d.charges + (eng ? 1 : 0) : 0, ammo: d.ammo ? d.ammo + (eng ? 100 : 0) : 0, maxAmmo: d.ammo ? d.ammo + (eng ? 100 : 0) : 0,
@@ -206,8 +206,8 @@ function meleeAttack() {
   for (const a of MELEE_HITS) { // act after the NEAR loop (damageAlien never queries, but keep the rule)
     if (tryTakedown(a, p)) { tdN++; continue; } // an unaware bug: silent takedown (04i-stealth)
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
-    damageAlien(a, m.dmg, dx / d * m.knock, dy / d * m.knock, false, m.pen);
-    if (a.hp > 0 && m.stun) { a.stun = Math.max(a.stun || 0, m.stun); a.vx = dx / d * m.knock * 0.4; a.vy = dy / d * m.knock * 0.4; }
+    const mk = damageAlien(a, m.dmg, dx / d * m.knock, dy / d * m.knock, false, m.pen);
+    if (a.hp > 0 && m.stun && mk !== 'bounce') { /* a punch that bounces off armour doesn't daze */ a.stun = Math.max(a.stun || 0, m.stun); a.vx = dx / d * m.knock * 0.4; a.vy = dy / d * m.knock * 0.4; }
     burst(a.x - dx / d * a.r, a.y - dy / d * a.r, 6, SAVE.melee === 'fists' ? '#fff1c0' : a.d.color, 120, 0.25, 2.5);
   }
   if (tdN && tdN === MELEE_HITS.length) return; // a clean takedown makes no other sound
@@ -619,11 +619,11 @@ function spawnAlien(type, x, y, aggro, force) {
   if (!G.tut) {
     const L = lvlScale(G.level);
     if (type === 'hunter' && L >= 5 && Math.random() < Math.min(0.3, (L - 4) * 0.04)) { a.stalk = true; a.reveal = 0; }
-    else if (type === 'skitter' && L >= 4 && Math.random() < Math.min(0.18, (L - 3) * 0.03)) { a.shield = true; a.hp = a.max = hp * 2.5; a.front = 4; }
+    else if (type === 'skitter' && L >= 4 && Math.random() < Math.min(0.18, (L - 3) * 0.03)) { a.shield = true; a.hp = a.max = hp * 1.75; a.front = 2; }
   }
   // An explicit pursuit spawn starts with the location supplied by the alert.
   if (aggro && G.player) { a.lastX = G.player.x; a.lastY = G.player.y; }
-  if (d.fly) { a.h = 0; a.orbR = rand(150, 210); a.stT = rand(1.5, 3); }
+  if (d.fly) { a.h = 0; a.orbR = rand(150, 210); a.stT = rand(0.9, 2); }
   if (d.under) { a.under = true; a.stT = 1.5; }
   if (d.mach) machInit(a, was);
   if (d.coda) codaInit(a, was);
@@ -1243,7 +1243,7 @@ function updateBullets(dt) {
       b.on = false;
       if (b.loud && b.from === 0) recordSnap(b); // unsuppressed rounds landing near enemies make them suspicious (04i)
       if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; fx2Kind('a'); explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
-      else if (hitA) { G.attB = b.att; const hk = damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); G.attB = false; if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
+      else if (hitA) { G.attB = b.att; const hk = damageAlien(hitA, b.dmg, b.vx, b.vy, false, b.pen); G.attB = false; if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0 && (b.flame || hk !== 'bounce')) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
       else if (b.from === 1) burst(b.x, b.y, 5, isOrb(b) ? '#e2b8ff' : '#c8ff3a', 50, 0.3, 2.5);
     }
   }
@@ -1397,9 +1397,10 @@ function updateEffects(dt) {
     burst(l.tx, l.ty, 14, '#ffb21e', 140, 0.5, 3); decal(l.tx, l.ty, 40, 'rgba(230,150,20,.4)', 1); AU.play('acid', 0, l.tx, l.ty);
     G.lobs.splice(i, 1);
   }
+  let inBile = false; // overlapping pools burn once, not once each
   for (let i = G.puddles.length - 1; i >= 0; i--) {
     const pu = G.puddles[i]; pu.life -= dt;
-    if (!pl.dead && pl.dropT <= 0 && pl.jumpT <= 0 && d2(pl.x, pl.y, pu.x, pu.y) < pu.r * pu.r) { G.stat.bile = Math.max(G.stat.bile, 0.5); hurtPlayer(14 * dt, true, null, null, 'Bile pool'); } // a jump clears it, like bites
+    if (!inBile && !pl.dead && pl.dropT <= 0 && pl.jumpT <= 0 && d2(pl.x, pl.y, pu.x, pu.y) < pu.r * pu.r) { G.stat.bile = Math.max(G.stat.bile, 0.5); hurtPlayer(14 * dt, true, null, null, 'Bile pool'); inBile = true; } // a jump clears it, like bites
     if (pu.life <= 0) G.puddles.splice(i, 1);
   }
   // breaches (dirt bursts where aliens dig out)

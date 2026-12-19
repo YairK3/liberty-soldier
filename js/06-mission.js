@@ -131,7 +131,7 @@ function extractionWave(push = 1) {
     const x = lane.x + Math.cos(a0) * r, y = lane.y + Math.sin(a0) * r;
     // Ground roles are translated by spawnAlien into the planet's faction.
     const type = push === 1 ? (sent % 5 === 4 ? 'hunter' : 'skitter') :
-      push === 2 ? (sent % 4 === 0 ? (w.faction === MACH_ID ? 'spewer' : 'spitter') : sent % 2 ? 'hunter' : 'skitter') :
+      push === 2 ? (sent % 4 === 0 ? (w.faction === MACH_ID && (G.level < 4 || sent % 8) ? 'skitter' : w.faction === MACH_ID ? 'spewer' : 'spitter') : sent % 2 ? 'hunter' : 'skitter') :
       sent === 0 ? 'brute' : sent % 3 ? 'hunter' : 'skitter';
     const a = spawnAlien(type, x, y, false, true);
     if (!a) break; // the hard population cap still wins on a crowded map

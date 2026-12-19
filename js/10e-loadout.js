@@ -42,7 +42,7 @@ function loCallIn(c) {
 function loStats(c) {
   const mul = typeof briefCdMul === 'function' ? briefCdMul() : 1;
   const callin = loCallIn(c);
-  const cd = Math.round((c.falcon ? falconRearm() : callinCd(c)) * mul);
+  const cd = Math.round((c.falcon ? falconRearm(c) : callinCd(c)) * mul);
   const uses = c.falcon ? falconMax(c) : c.uses || Infinity;
   return { callin, cd, rearm: !!c.falcon, uses, usesTxt: c.falcon ? uses + ' CHARGES' : c.uses ? uses + ' PER MISSION' : 'UNLIMITED' };
 }

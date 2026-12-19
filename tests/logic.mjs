@@ -717,12 +717,12 @@ try {
       const w2 = makeWeapon('ccannon'); let t = 0, r2 = null; while (!r2 && t < 5) { r2 = chargeStep(w2, d, 0.02, true); t += 0.02; }
       out.over = r2 === 'fire' && Math.abs(t - (d.charge + d.over)) < 0.06;
       w2.cool = 3; out.coolBlocks = chargeStep(w2, d, 0.5, true) === null && w2.charge === 0;
-      // the real trigger path: hold, let go, a piercing shot and a 10 s cool-down
+      // the real trigger path: hold, let go, a piercing shot and a cool-down
       startMission(3); G.state = 'play'; G.aliens.length = 0; G.intro = null; const p = G.player; p.dropT = 0; p.dead = false;
       p.weapons[1] = makeWeapon('ccannon'); p.cur = 1; mouse.down = true; mouse.consumed = false;
       for (let i = 0; i < 70; i++) updatePlayer(0.02);
       const charged = p.weapons[1].charge; const on0 = BULLETS.filter(b => b.on).length; mouse.down = false; updatePlayer(0.02);
-      out.trigger = charged === 1 && p.weapons[1].cool > 9 && BULLETS.some(b => b.on && b.pierce && b.dmg === d.dmg) && BULLETS.filter(b => b.on).length > on0;
+      out.trigger = charged === 1 && p.weapons[1].cool > d.cool - 1 && BULLETS.some(b => b.on && b.pierce && b.dmg === d.dmg) && BULLETS.filter(b => b.on).length > on0;
       for (let i = 0; i < 60; i++) w2Tick(p, 0.2); out.cooled = p.weapons[1].cool === 0;
       // beam: heats while firing, overheats at heatT, cools when idle; overheating swaps a sink, no sinks = slow vent
       const bd = WEAPONS.beam, b = makeWeapon('beam'); let tb = 0, rb = 'fire'; while (rb === 'fire') { rb = beamStep(b, bd, 0.05, true); tb += 0.05; }
@@ -751,10 +751,10 @@ try {
       p.weapons[1] = null; p.cur = 0; G.pods.length = 0; p.x = 600; p.y = 600;
       G.pods.push({ kind: 'tube', x: 1200, y: 1200, fall: 0.01, landed: false, used: false, life: 0 }); updatePods(0.02);
       const pod = G.pods[0]; out.podLand = pod.kind === 'weapon' && pod.weap.id === 'tube' && pod.stock === WEAPONS.tube.stock - 1 + (hasModule('engineering') ? 1 : 0) && pod.weap.mags === 0;
-      p.x = 1200; p.y = 1200; updatePods(0.02); out.take1 = p.weapons[1] && p.weapons[1].id === 'tube' && G.pods.includes(pod) && pod.stock === 0;
+      p.x = 1200; p.y = 1200; updatePods(0.02); out.take1 = p.weapons[1] && p.weapons[1].id === 'tube' && G.pods.includes(pod) && pod.stock === WEAPONS.tube.stock - 2 + (hasModule('engineering') ? 1 : 0);
       const tube1 = p.weapons[1]; tube1.ammo = 0; tube1.spent = 0.01; const nT = W2.tubes.length; w2Tick(p, 0.05);
       out.dropped = p.weapons[1] === null && p.cur === 0 && W2.tubes.length === nT + 1;
-      updatePods(0.02); out.take2 = p.weapons[1] && p.weapons[1].id === 'tube' && p.weapons[1] !== tube1 && !G.pods.includes(pod);
+      updatePods(0.02); out.take2 = p.weapons[1] && p.weapons[1].id === 'tube' && p.weapons[1] !== tube1 && G.pods.includes(pod);
       // resupply: sinks and clips refill, the charge cannon and tubes have nothing to refill
       out.resupply = WEAPONS.ccannon.maxMags === 0 && WEAPONS.tube.maxMags === 0 && WEAPONS.beam.maxMags > 0 && WEAPONS.acannon.maxMags > 0;
       mouse.down = false; G.pods.length = 0;
@@ -764,12 +764,12 @@ try {
     check(r.sounds && r.preview, 'they have sounds and loadout previews');
     check(r.early && r.fullHold && r.release, 'charge cannon: an early release winds down, a full release fires');
     check(r.over, 'charge cannon: holding past full fires by itself');
-    check(r.coolBlocks && r.trigger && r.cooled, 'charge cannon: trigger path fires a piercing shot, then cools for 10 s');
+    check(r.coolBlocks && r.trigger && r.cooled, 'charge cannon: trigger path fires a piercing shot, then cools down');
     check(r.overheat && r.beamCools, 'heat beam: overheats after its heat time and cools when idle');
     check(r.sinkSwap && r.sinkUsed && r.vent, 'heat beam: overheating uses a spare sink, or vents when there are none');
     check(r.ramp, 'heat beam: damage climbs while it stays on one bug' + (r.ramp ? '' : ' ' + JSON.stringify(r.rampDbg)));
     check(r.plan1 && r.planNone && r.plan3 && r.staged && r.cutShort, 'autocannon: clip top-up, clip-clip-bolt when empty, a cut reload still needs the bolt');
-    check(r.podLand && r.take1 && r.dropped && r.take2, 'Gavel: the pod holds two tubes, a fired tube is dropped and the next is picked up');
+    check(r.podLand && r.take1 && r.dropped && r.take2, 'Gavel: the pod holds spare tubes, a fired tube is dropped and the next is picked up');
     check(r.resupply, 'resupply rules: sinks and clips refill, the cannon and tubes need none');
   }
 
@@ -1084,7 +1084,7 @@ try {
     });
     check(r.rot && r.seen.evac >= 3 && r.seen.demo >= 3, 'evacuation and brood heart are in the main objective rotation, never twice in a row (' + JSON.stringify(r.seen) + ')');
     check(r.codeOk, 'the Sunder Charge code is unique and no other code is a prefix of it, or it of them');
-    check(JSON.stringify(r.need) === '[10,12,14,15]' && r.loss.every((l, i) => l === 20 - r.need[i]), 'colonists needed rise with difficulty and losses allowed match (' + r.need + ')');
+    check(JSON.stringify(r.need) === '[10,12,13,14]' && r.loss.every((l, i) => l === 20 - r.need[i]), 'colonists needed rise with difficulty and losses allowed match (' + r.need + ')');
     check(r.evacGen, 'an evacuation map has a shelter, a route and a free lifter pad away from the shelter');
     check(r.startCount, 'an evacuation starts with 20 colonists in the shelter and no Sunder Charge');
     check(r.done && r.extraPays, 'getting the needed colonists out completes it; extra colonists pay a sample');
@@ -1319,12 +1319,12 @@ try {
       o.noSet = !attSet('rifle', 'optic', 'scope') && !attSet('rifle', 'muzzle', 'drum');
       // numbers: every attachment changes something and keeps its trade-off
       const R = WEAPONS.rifle, A = id => attApply(R, [id]);
-      o.drum = A('drum').mag === 45 && A('drum').reload > R.reload && A('drum').mags === R.mags - 1;
+      o.drum = A('drum').mag === 45 && A('drum').reload > R.reload && A('drum').mags === R.mags - 2;
       o.quick = A('quick').mag === 21 && A('quick').reload < R.reload;
       o.hush = A('hush').noise < baseNoise(R) && A('hush').dmg < R.dmg;
       o.brake = A('brake').recoil < R.recoil && A('brake').noise > baseNoise(R);
       o.scope = A('scope').spread < R.spread && A('scope').rate > R.rate;
-      o.grip = A('grip').recoil < R.recoil && A('grip').reload > R.reload;
+      o.grip = A('grip').recoil < R.recoil && A('grip').spread < R.spread;
       o.pure = R.mag === 30 && R.noise === undefined && attApply(R, []) === R;
       o.all = Object.keys(ATTACH).every(id => ATT_SLOTS.some(s => s[0] === ATTACH[id].slot) && ATT_ICON[id] && ATTACH[id].lvl >= 1 && ATTACH[id].lvl <= ATT_XP.length);
       // in a mission: fitted weapon, laser/light/sight hooks, kills level the weapon
@@ -1689,7 +1689,7 @@ try {
       G.aliens.length = 0; G.colossi.length = 0; G.stop = 0;
       const F = spawnColossus('foundry', p.x + 400, p.y); F.ang = Math.PI; foundryPlace(F); coloWake(F);
       const f0 = F.hp; o.front = damageAlien(F.body, 100, 1, 0, true, 2) === 'bounce' && F.hp < f0 && f0 - F.hp < 10;
-      const f1 = F.hp; o.core = damageAlien(F.body, 100, -1, 0, true, 1) === 'crit' && f1 - F.hp > 100; // from behind: the core
+      const f1 = F.hp; o.core = damageAlien(F.body, 100, -1, 0, true, 1) === 'bounce' && damageAlien(F.body, 100, -1, 0, true, 3) === 'crit' && f1 - F.hp > 100; // from behind: the core
       damageAlien(F.gun, 1e6, 1, 0, true, 4); o.gun = F.gunDead && F.gun.hp <= 0 && F.hp > 0;
       F.dropT = 0; let drop = 0; for (let i = 0; i < 300; i++) { buildAlienGrid(); updateColossi(1 / 30); updateAliens(1 / 30); } for (const a of G.aliens) if (a.esc === F && a.hp > 0) drop++;
       o.drop = drop >= 3 && G.aliens.every(a => a.colo || a.d.mach);

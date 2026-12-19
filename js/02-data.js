@@ -2,21 +2,21 @@
 const ARW = { U: '↑', D: '↓', L: '←', R: '→' };
 
 const WEAPONS = {
-  rifle: { name: 'AR-7 Rifle', short: 'RIFLE', mag: 30, mags: 8, maxMags: 10, recoil: 2, rate: 0.1, dmg: 22, spread: 0.05, speed: 950, reload: 1.5, range: 700, sound: 'shot', color: '#ffe27a', pen: 1 },
+  rifle: { name: 'AR-7 Rifle', short: 'RIFLE', mag: 30, mags: 8, maxMags: 10, recoil: 2, rate: 0.1, dmg: 24, spread: 0.05, speed: 950, reload: 1.5, range: 700, sound: 'shot', color: '#ffe27a', pen: 1 },
   mg: { name: 'M-90 Machine Gun', short: 'MG', recoil: 3, heavy: true, mag: 100, mags: 2, maxMags: 3, rate: 0.065, dmg: 30, spread: 0.09, speed: 1000, reload: 3.2, range: 800, sound: 'mg', color: '#ffcf5a', pen: 2 },
   rocket: { name: 'RL-4 Rocket Launcher', short: 'ROCKET', recoil: 12, heavy: true, mag: 1, mags: 8, maxMags: 8, rate: 0.6, dmg: 0, impact: 700, blast: { r: 85, dmg: 320 }, spread: 0, speed: 560, reload: 1.6, flags: 'A direct hit does 700 and pierces any armour', range: 900, sound: 'rocket', color: '#ff8a3a', backblast: true, pen: 4 },
-  flame: { name: 'F-12 Flamethrower', short: 'FLAME', recoil: 0, mag: 150, mags: 2, maxMags: 3, rate: 0.035, dmg: 9, spread: 0.3, speed: 430, reload: 2.6, range: 270, sound: 'flame', color: '#ff9a3a', flame: true, pen: null, flags: 'Ignores armour and sets bugs on fire' }, // fire ignores armour
+  flame: { name: 'F-12 Flamethrower', short: 'FLAME', recoil: 0, mag: 150, mags: 2, maxMags: 3, rate: 0.035, dmg: 10, spread: 0.3, speed: 430, reload: 2.6, range: 310, sound: 'flame', color: '#ff9a3a', flame: true, pen: null, flags: 'Ignores armour and sets bugs on fire' }, // fire ignores armour
   rail: { name: 'RG-2 Railgun', short: 'RAIL', recoil: 8, heavy: true, mag: 1, mags: 14, maxMags: 20, rate: 0.8, dmg: 420, spread: 0, speed: 3200, reload: 1.0, range: 1000, sound: 'rail', color: '#9fe8ff', pierce: true, pen: 4, flags: 'Pierces every bug in a line' },
   arc: { name: 'AT-3 Arc Thrower', short: 'ARC', recoil: 3, mag: 24, mags: 4, maxMags: 6, rate: 0.5, dmg: 70, spread: 0, speed: 1, reload: 2.2, range: 300, sound: 'arc', color: '#9fe8ff', pen: 3, arc: { chain: 5, hop: 150 }, flags: 'Chains through up to 5 bugs, stuns small ones' }, // lightning chains from bug to bug
   /* other primaries, picked on the briefing screen */
   shotgun: { name: 'SG-8 Scattergun', short: 'SCATTER', mag: 8, mags: 6, maxMags: 8, recoil: 6, rate: 0.6, dmg: 24, pellets: 8, spread: 0.34, speed: 900, reload: 2.2, range: 320, sound: 'shotgun', color: '#ff9a3a', pen: 1, incendiary: true, flags: 'Incendiary pellets: bugs burn for 3 s' },
   smg: { name: 'SMG-9 Ranger', short: 'SMG', flags: 'One-handed: fires while carrying the black box', mag: 40, mags: 7, maxMags: 9, recoil: 1.2, rate: 0.07, dmg: 17, spread: 0.08, speed: 900, reload: 1.3, range: 520, sound: 'smg', color: '#ffe27a', pen: 1, oneHand: true }, // one-handed: fires while carrying the black box
-  dmr: { name: 'MR-3 Marksman', short: 'MARKSMAN', mag: 15, mags: 6, maxMags: 8, recoil: 5, rate: 0.32, dmg: 75, spread: 0.008, speed: 1500, reload: 2.0, range: 950, sound: 'dmr', color: '#fff0a0', pen: 2 },
+  dmr: { name: 'MR-3 Marksman', short: 'MARKSMAN', mag: 15, mags: 6, maxMags: 8, recoil: 5, rate: 0.38, dmg: 75, spread: 0.008, speed: 1500, reload: 2.0, range: 950, sound: 'dmr', color: '#fff0a0', pen: 2 },
   gl: { name: 'GL-6 Grenade Launcher', short: 'GL', recoil: 5, mag: 8, mags: 3, maxMags: 4, rate: 0.45, dmg: 0, blast: { r: 65, dmg: 180 }, spread: 0.03, speed: 520, reload: 2.8, range: 480, sound: 'gl', color: '#ffb347', pen: 2 },
   /* sidearms (key 3): one-handed, quick to draw, endless spare magazines (inf) */
   pistol: { name: 'PS-4 Steward', short: 'STEWARD', side: true, oneHand: true, inf: true, mag: 15, mags: 4, maxMags: 4, recoil: 1.5, rate: 0.16, dmg: 24, spread: 0.06, speed: 950, reload: 1.0, range: 560, sound: 'pistol', color: '#ffe27a', pen: 1, noise: 260, flags: 'Endless spare mags, quiet' },
   revolver: { name: 'HR-6 Magistrate', short: 'MAGISTRATE', side: true, oneHand: true, inf: true, mag: 6, mags: 4, maxMags: 4, recoil: 5, rate: 0.42, dmg: 95, spread: 0.02, speed: 1300, reload: 2.0, range: 720, sound: 'revolver', color: '#fff0a0', pen: 2, noise: 400, flags: 'Six heavy rounds, pierces light armour' },
-  mpistol: { name: 'MP-3 Hornet', short: 'HORNET', side: true, oneHand: true, inf: true, mag: 24, mags: 4, maxMags: 4, recoil: 1, rate: 0.045, burst: 3, gap: 0.26, dmg: 16, spread: 0.13, speed: 900, reload: 1.3, range: 480, sound: 'mpistol', color: '#ffe27a', pen: 1, noise: 300, flags: 'Three-round bursts' },
+  mpistol: { name: 'MP-3 Hornet', short: 'HORNET', side: true, oneHand: true, inf: true, mag: 24, mags: 4, maxMags: 4, recoil: 1, rate: 0.045, burst: 3, gap: 0.14, dmg: 16, spread: 0.13, speed: 900, reload: 1.3, range: 480, sound: 'mpistol', color: '#ffe27a', pen: 1, noise: 300, flags: 'Three-round bursts' },
 };
 
 /* Stratagems. Pick up to 5 on the briefing screen; extraction is always added. No code may be a prefix of another. */
@@ -25,7 +25,7 @@ const CALLINS = [
   { id: 'precision', name: 'Precision Strike', code: 'RRU', cd: 25, delay: 0.8, kind: 'precision', icon: 'precision', cat: 'strike', tint: '#ff5a3c', desc: 'Breaks brutes and nests' },
   { id: 'cluster', name: 'Cluster Bomb', code: 'URDDR', cd: 30, delay: 0.5, kind: 'cluster', icon: 'cluster', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Wide blast' },
   { id: 'napalm', name: 'Napalm Strike', code: 'URDU', cd: 35, delay: 0.4, kind: 'napalm', icon: 'napalm', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: '8 s fire trail' },
-  { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, delay: 0.5, kind: 'heavy', icon: 'heavy', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Titans and nests · keep clear' },
+  { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, rearm: 75, delay: 0.5, kind: 'heavy', icon: 'heavy', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Titans and nests · keep clear' },
   { id: 'barrage', name: 'Orbital Barrage', code: 'RDLUU', cd: 70, delay: 1.0, kind: 'barrage', icon: 'barrage', cat: 'strike', tint: '#ff5a3c', desc: '6 s barrage · keep clear' },
   { id: 'laser', name: 'Orbital Laser', code: 'RDURD', cd: 90, delay: 0.8, kind: 'laser', icon: 'laser', cat: 'strike', tint: '#ff5a3c', desc: 'Tracks aliens for 8 s' },
   { id: 'gas', name: 'Gas Strike', code: 'RRDL', cd: 45, delay: 0.5, kind: 'gas', icon: 'gas', cat: 'strike', tint: '#9dff6a', desc: '10 s slow and damage · keep clear' },
@@ -160,7 +160,7 @@ const SHIP_MODULES = [
   { id: 'engineering', name: 'Engineering Bay', tiers: ['Support weapons drop with +1 magazine.', 'Backpacks get more charges, ammo and shield.', 'Support weapons reload 25% faster.'] },
   { id: 'robotics', name: 'Robotics Workshop', tiers: ['Sentries and shield domes last 50% longer; minefields drop 20 mines.', 'Sentries carry 50% more ammo; mine blasts are 25% wider.', 'Sentries fire 30% faster and carry 30% more ammo.'] },
   { id: 'hellpod', name: 'Hellpod Bay', tiers: ['Stratagem pods land 40% sooner.', 'Your reinforcement pod crushes a wider area.', 'Reinforce in 2 s instead of 4 s.'] },
-  { id: 'medical', name: 'Medical Bay', tiers: ['Stims also refill your stamina, even at full health.', 'Slowly heal to 50 HP after 5 s without damage.', 'Carry 1 more stim.'] },
+  { id: 'medical', name: 'Medical Bay', tiers: ['Stims also refill your stamina, even at full health.', 'Slowly heal to 50 HP after 5 s without damage.', 'Carry 2 more stims.'] },
   { id: 'logistics', name: 'Logistics Deck', tiers: ['Resupply cooldown −25%.', 'Resupply pods also heal you to full.', 'Supply caches give double.'] },
   { id: 'scramblers', name: 'Signal Scramblers', tiers: ['Bugs take 25% longer to spot you.', 'Bugs see 15% less far.', 'Your gunfire is heard 30% less far.'] },
   { id: 'bridge', name: 'Command Bridge', tiers: ['Base reinforcement time falls to 120 s before difficulty and perks.', 'Base reinforcement time falls to 90 s before difficulty and perks.', 'Base reinforcement time falls to 60 s before difficulty and perks.'] },
@@ -191,9 +191,9 @@ const DIFFS = [
   { name: 'Normal', desc: 'Balanced patrols. 6 reinforcements, each recharges in 135 s before upgrades.', dmg: 0.7, hp: 0.85, group: 0.75, wave: 1.25, cap: 0.8, nest: 1.15,
     extractWave: 14, patrols: 4, patrolSize: 6, guards: 1, callWindup: 3, callCooldown: 45, callLimit: 5, lives: 6, heavy: 0.85, recover: 0.9, cacheKit: 2, cacheAmmo: 0.34, pay: 1, xp: 1.25, cd: 0.9 },
   { name: 'Hard', desc: 'Big swarms and lean caches. 5 reinforcements. Samples ×1.45.', dmg: 1, hp: 1, group: 1, wave: 1, cap: 1, nest: 0.9,
-    extractWave: 18, patrols: 5, patrolSize: 7, guards: 2, callWindup: 3, callCooldown: 35, callLimit: 7, lives: 5, heavy: 1, recover: 1, cacheKit: 1, cacheAmmo: 0.3, pay: 1.45, xp: 1.5, cd: 1 },
+    extractWave: 16, patrols: 5, patrolSize: 7, guards: 2, callWindup: 3, callCooldown: 35, callLimit: 7, lives: 5, heavy: 1, recover: 1, cacheKit: 1, cacheAmmo: 0.3, pay: 1.45, xp: 1.5, cd: 1 },
   { name: 'Extreme', desc: 'More heavies and lean caches. 3 reinforcements. Samples ×1.9.', dmg: 1.3, hp: 1.2, group: 1.3, wave: 0.85, cap: 1.2, nest: 0.7,
-    extractWave: 22, patrols: 6, patrolSize: 8, guards: 2, callWindup: 3, callCooldown: 25, callLimit: 9, lives: 3, heavy: 1.1, recover: 1, cacheKit: 1, cacheAmmo: 0.25, pay: 1.9, xp: 1.75, cd: 1.1 },
+    extractWave: 19, patrols: 6, patrolSize: 8, guards: 2, callWindup: 3, callCooldown: 25, callLimit: 9, lives: 4, heavy: 1.1, recover: 1, cacheKit: 1, cacheAmmo: 0.25, pay: 1.9, xp: 1.75, cd: 1.1 },
 ];
 
 /* Mission modifiers: optional risk for extra sample pay. They edit a per-mission copy of the difficulty (startMission), so
@@ -239,7 +239,7 @@ function dailyScore(win, kills, samples, deaths, clock, pay) { return Math.max(0
 /* Melee (V or middle mouse). Picked on the briefing screen. */
 const MELEE = {
   knife: { name: 'Combat Knife', short: 'KNIFE', dmg: 75, range: 36, arc: 1.7, cd: 0.45, knock: 160, stun: 0, pen: 1, desc: 'Fast slash' },
-  fists: { name: 'Fists', short: 'FISTS', dmg: 30, range: 30, arc: 1.4, cd: 0.3, knock: 650, stun: 0.9, pen: 0, desc: 'Stun and knockback' },
+  fists: { name: 'Fists', short: 'FISTS', dmg: 44, range: 30, arc: 1.4, cd: 0.3, knock: 650, stun: 0.9, pen: 0, desc: 'Stun and knockback' },
 };
 
 /* armor: compared with a weapon's pen (lower = bounces off, equal = half damage). front/back override armor
@@ -253,7 +253,7 @@ const ALIENS = {
   charger: { name: 'Charger', r: 28, hp: 650, speed: 62, dmg: 40, atk: 1.4, color: '#a85a24', dark: '#4a2210', armor: 1, front: 3, rear: 1 },
   titan: { name: 'Bile Titan', r: 60, hp: 4000, speed: 40, dmg: 45, atk: 2, color: '#9a5a2a', dark: '#3e200c', armor: 4 },
   // fly: ignores rocks, circles you and dives (04-entities updateFlyer); under: tunnels and bursts up beneath you (updateBurrower)
-  flyer: { name: 'Descant', r: 11, hp: 30, speed: 215, dmg: 11, atk: 1, color: '#b07a3a', dark: '#4a2a10', armor: 0, fly: 1 },
+  flyer: { name: 'Descant', r: 11, hp: 30, speed: 215, dmg: 14, atk: 1, color: '#b07a3a', dark: '#4a2a10', armor: 0, fly: 1 },
   burrower: { name: 'Undertone', r: 17, hp: 170, speed: 150, dmg: 22, atk: 1.1, color: '#9a6a3a', dark: '#4a2e14', armor: 1, back: 0, under: 1 },
 };
 

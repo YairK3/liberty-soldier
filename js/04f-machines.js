@@ -158,7 +158,7 @@ function updateMachine(a, dt, p, dx, dy, dist, pAlive, searching) {
   } else if (t === 'assessor') { // armoured heavy: turns slowly, front plate (armour 3), glowing core on its back; spins up, then a 6-bolt salvo
     const face = Math.abs(angDiff(a.ang, Math.atan2(dy, dx)));
     if (a.state === 0) {
-      heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.8);
+      heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.6);
       if (dist > 210) { wx = Math.cos(a.ang); wy = Math.sin(a.ang); } else spd = 0;
       if (a.atkT <= 0 && pAlive && a.mlos && face < 0.4 && dist < 640 && !G.tut) { a.state = 1; a.stT = 0.75; AU.play('spinup', 0, a.x, a.y); }
     } else if (a.state === 1) { spd = 0; heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.5); if (a.stT <= 0) { a.state = 3; a.burstN = 6; a.stT = 0; } }
@@ -202,7 +202,7 @@ function machBolt(a, fwd, side, speed, dmg, spread, col, dirx, diry) {
   const p = G.player, ca = Math.cos(a.ang), sa = Math.sin(a.ang), mx = a.x + ca * fwd - sa * side, my = a.y + sa * fwd + ca * side;
   const ang = dirx != null ? Math.atan2(diry, dirx) : Math.atan2(p.y + p.vy * 0.12 - my, p.x + p.vx * 0.12 - mx);
   const b = fireBullet(mx, my, ang + rand(-spread, spread), speed, dmg, 1, 1.4, null, col);
-  if (b) b.src = 'a ' + a.d.name + ' bolt';
+  if (b) b.src = (/^[aeiou]/i.test(a.d.name) ? 'an ' : 'a ') + a.d.name + ' bolt';
   a.fireT = 0.08; addLight(mx, my, 70, '255,80,50', 0.35, 0.6);
 }
 /* facing for aggressive machines (called at the end of the alien loop): the Assessor turns by itself, the rest track you */

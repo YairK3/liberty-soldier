@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-19 · Playtest and balance pass
+- Bosses: the Diapason and the Escheat are tougher and take real heavy weapons. They used to die to three Precision Strikes or one machine-gun belt in the back; expect a fight of a few minutes with a resupply. The Escheat's rear core now needs a gun that pierces light armour, its chin gun actually tracks you (it used to snap to the wrong side), hits harder and takes longer to shoot off. The Cantor has about 55% more health.
+- Evacuations on Hard and Extreme let you lose one more colonist. Extreme has 4 reinforcements instead of 3, slightly smaller extraction waves (Hard too) and fewer limb injuries. Acid rain hurts 25% less.
+- Shield Skitters are less of a wall: lighter plate (the machine gun and Marksman now get through at half damage) and less health. Overlapping bile pools no longer stack their damage. Descants dive sooner and bite harder. Assessors turn more slowly, so you can get round to the core.
+- Tithe: no rocket Levies in the extraction wave before planet 4, and evacuation shelters no longer lock up when an Assessor parks near the door.
+- Weapons: rifle 22 → 24 damage. Marksman fires a little slower. Hornet bursts come twice as fast. Lodestar cools in 4 s instead of 10 and one-shots an Assessor from the front. Searline beam hits harder and cuts through medium armour. Flamethrower reaches further. The Gavel pod holds three tubes. Fists do their listed damage.
+- Fixed: Scattergun pellets no longer set fire to armour they bounce off, and punches that bounce off armour no longer stun brutes, chargers and titans.
+- Attachments: Quick Mag gives 3 spare mags, the Drum costs 2, and the Compensator and Grip now tighten your spread (recoil was only cosmetic).
+- Stratagems: the Heavy Bomb takes 75 s to rearm instead of 45. Sentry bullets hit harder and it stays 10 s longer, the Rocket Sentry carries 20 rockets, mines arm faster, the Orbital Lance and Creeping Barrage come back sooner. Medical Bay tier 3 gives 2 stims. A cache opened with a full kit and Logistics III pays 3 samples instead of 4.
+- Text: "an Assessor", not "a Assessor".
+
 ## 2026-12-18 · New sound effects
 - Every sound that was still synthesized or a stock sample is new: stratagems, pods, jets and bombs, the Tithe and the Coda, shields, mines and turrets, the walker and the rover, the interface, and the fire, gas, laser, shield and engine loops. They were made with ElevenLabs sound effects.
 
