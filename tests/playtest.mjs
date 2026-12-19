@@ -130,8 +130,8 @@ function installBot() {
         if (s < fd && lineOfSight(p.x, p.y, a.x, a.y)) { fd = s; foe = a; }
       }
       const wpn = curWeapon();
-      if (wpn && wpn.mag <= 0 && wpn.mags <= 0 && p.reloadT <= 0) { wpn.mags = wpn.def.maxMags || 3; B.refills++; }
-      if (wpn && wpn.mag <= 0 && p.reloadT <= 0) startReload();
+      if (wpn && wpn.ammo <= 0 && wpn.mags <= 0 && p.reloadT <= 0) { wpn.mags = wpn.def.maxMags || 3; B.refills++; }
+      if (wpn && wpn.ammo <= 0 && p.reloadT <= 0) startReload();
       let aimX = T.x, aimY = T.y;
       if (foe) { const lead = 0.12; aimX = foe.x + (foe.vx || 0) * lead; aimY = foe.y + (foe.vy || 0) * lead; mouse.down = !carrying() || (wpn && wpn.def.oneHand); B.fight += dt; }
       const s = toScreen(aimX, aimY); mouse.sx = s.x; mouse.sy = s.y;

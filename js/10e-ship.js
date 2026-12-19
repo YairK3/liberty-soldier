@@ -34,7 +34,7 @@ const SM_MODFX = {
     ['Shield pack and Pavise', ['—', '—', '+50 HP', '+50 HP']], ['Support reload', ['—', '—', '—', '−25%']]],
   robotics: [['Sentry and dome time', ['—', '+50%', '+50%', '+50%']], ['Mines per field', ['14', '20', '20', '20']], ['Mine blast radius', ['—', '—', '+25%', '+25%']], ['Sentry ammo', ['—', '—', '+50%', '+95%']], ['Sentry fire rate', ['—', '—', '—', '+30%']]],
   hellpod: [['Pod beacon countdown', ['—', '−40%', '−40%', '−40%']], ['Drop crush radius', ['—', '—', '+54%', '+54%']], ['Respawn wait', ['4 SEC', '4 SEC', '4 SEC', '2 SEC']]],
-  medical: [['Stims refill stamina', ['NO', 'YES', 'YES', 'YES']], ['Field regen', ['—', '—', '2 HP/S', '2 HP/S']], ['Stims carried', ['—', '—', '—', '+1']]],
+  medical: [['Stims refill stamina', ['NO', 'YES', 'YES', 'YES']], ['Field regen', ['—', '—', '2 HP/S', '2 HP/S']], ['Stims carried', ['—', '—', '—', '+2']]],
   logistics: [['Resupply cooldown', ['—', '−25%', '−25%', '−25%']], ['Resupply heals', ['NO', 'NO', 'YES', 'YES']], ['Supply caches', ['×1', '×1', '×1', '×2']]],
   scramblers: [['Time to spot you', ['—', '+25%', '+25%', '+25%']], ['Enemy sight', ['—', '—', '−15%', '−15%']], ['Gunfire noise', ['—', '—', '—', '−30%']]],
   bridge: [['Reinforce timer', () => [150, 120, 90, 60].map(v => Math.round(v * smRecover()) + ' SEC')]], // reinforceTime() in 06-mission, at the chosen difficulty
@@ -159,7 +159,7 @@ const smCdMul = () => (typeof briefCdMul === 'function' ? briefCdMul() : 1);
 function smStratStats(c) {
   let hit = 0; try { hit = typeof firstImpact === 'function' ? firstImpact(c, 0, 0) || 0 : 0; } catch (e) { hit = 0; }
   const pod = c.kind === 'pod', d0 = c.delay + hit, dl = c.delay * (pod && hasModule('hellpod') ? 0.6 : 1) + hit, cdm = smCdMul(), dcd = (G.diff ? G.diff.cd : 1) * cdm;
-  const cd = c.falcon ? falconRearm() * cdm : callinCd(c) * cdm, cd0 = (c.falcon ? FALCON_REARM : c.cd) * dcd;
+  const cd = c.falcon ? falconRearm(c) * cdm : callinCd(c) * cdm, cd0 = (c.falcon ? c.rearm || FALCON_REARM : c.cd) * dcd;
   const uses = c.uses ? c.uses + ' per mission' : c.falcon ? falconMax(c) + ' per rearm' : 'Unlimited';
   return [
     ['Call-in time', smSec(d0), smSec(dl), dl < d0],

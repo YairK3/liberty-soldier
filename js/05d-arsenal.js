@@ -16,8 +16,8 @@ Object.assign(WEAPONS, {
 Object.assign(PACKS, { pavise: { name: 'Pavise Shield', short: 'PAVISE', hp: 400, delay: 3, regen: 80 } }); // (+50 hp with the Engineering Bay)
 { // each new stratagem goes in after the last one of its category, so the loadout picker groups them
   const NEW = [
-    { id: 'lance', name: 'Orbital Lance', code: 'RRLDR', cd: 150, delay: 1.4, kind: 'lance', icon: 'lance', cat: 'strike', tint: '#ff5a3c', desc: 'One huge rail shot at the biggest, most armoured enemy near the beacon.' },
-    { id: 'creep', name: 'Creeping Barrage', code: 'RDDLR', cd: 120, delay: 1.0, kind: 'creep', icon: 'creep', cat: 'strike', tint: '#ff5a3c', desc: 'Rows of shells walk away from you along your throw for 8 s. Don\'t follow too close.' },
+    { id: 'lance', name: 'Orbital Lance', code: 'RRLDR', cd: 110, delay: 1.4, kind: 'lance', icon: 'lance', cat: 'strike', tint: '#ff5a3c', desc: 'One huge rail shot at the biggest, most armoured enemy near the beacon.' },
+    { id: 'creep', name: 'Creeping Barrage', code: 'RDDLR', cd: 85, delay: 1.0, kind: 'creep', icon: 'creep', cat: 'strike', tint: '#ff5a3c', desc: 'Rows of shells walk away from you along your throw for 8 s. Don\'t follow too close.' },
     { id: 'veil', name: 'Orbital Veil', code: 'RURD', cd: 70, delay: 0.8, kind: 'veil', icon: 'veil', cat: 'strike', tint: '#c8d0d8', safe: true, desc: 'A wall of smoke across your throw for 20 s. Enemies can\'t see through it.' },
     { id: 'stormrod', name: 'Stormrod Pylon', code: 'DURLR', cd: 110, delay: 1.2, kind: 'pod', pod: 'stormrod', icon: 'stormrod', cat: 'defense', tint: '#7dd65a', desc: 'An arc tower that zaps nearby enemies for 50 s. It zaps you too if you get close; go prone to stay safe.' },
     { id: 'kestrel', name: 'Kestrel Launcher', code: 'DRDDU', cd: 130, delay: 1.5, kind: 'pod', pod: 'kestrel', icon: 'kestrel', cat: 'weapon', tint: '#4fc3ff', desc: 'Aim at a heavy for a second to lock on, then fire a missile that steers into it.' },

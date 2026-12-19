@@ -49,7 +49,7 @@ function jamReason() {
 }
 function jammed() { return !!jamReason(); }
 /* Falcon-1: each jet strike has a few uses, then rearms on its own (Orbital Cannons and the Hangar shorten it) */
-function falconRearm() { return FALCON_REARM * G.diff.cd * cdFactor() * (hasModule('hangar', 3) ? 0.7 : 1); }
+function falconRearm(c) { return (c && c.rearm || FALCON_REARM) * G.diff.cd * cdFactor() * (hasModule('hangar', 3) ? 0.7 : 1); }
 /* the real danger area of a stratagem (matches the code that spawns the blasts), used for the aim preview and beacon */
 function tgtMul() { return 1 + 0.1 * moduleLvl('targeting'); }
 function strikeShape(c) {
@@ -145,7 +145,7 @@ function throwBeacon() {
     flight: t.flight, landed: false, timer: t.delay, delay: t.delay, ang: t.ang });
   if (c.falcon) { // jet strike: use a charge; each strike rearms on its own once its charges are gone
     G.falcon.uses[c.id]--; G.cd[c.id] = 2;
-    if (G.falcon.uses[c.id] <= 0) { G.cd[c.id] = falconRearm(); G.falcon.re[c.id] = 1; msg(c.name + ' rearming', '#ff9a6a'); }
+    if (G.falcon.uses[c.id] <= 0) { G.cd[c.id] = falconRearm(c); G.falcon.re[c.id] = 1; msg(c.name + ' rearming', '#ff9a6a'); }
   } else G.cd[c.id] = callinCd(c);
   if (c.uses) { G.uses[c.id] = (G.uses[c.id] || 0) + 1; if (usesLeft(c) <= 0) G.cd[c.id] = 0; }
   CM.ready = null; G.stratUsed++; bark('throw');
@@ -184,7 +184,7 @@ function updateCallins(dt) {
         b.landed = true; b.h = 0; AU.play('beacon', 0, b.x, b.y);
         // Static terrain has already been resolved in the shared preview.
         const big = G.aliens.find(a => a.hp > 0 && (a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer' || a.d.hvy) && d2(a.x, a.y, b.x, b.y) < (a.r + 12) ** 2);
-        if (big && b.c.kind !== 'pod' && b.c.kind !== 'nuke' && b.c.kind !== 'barrage') { b.stick = big; msg('Beacon stuck to a ' + big.d.name.toLowerCase() + '!', '#ff9a6a'); } // sticky beacon
+        if (big && b.c.kind !== 'pod' && b.c.kind !== 'nuke' && b.c.kind !== 'barrage') { b.stick = big; msg('Beacon stuck to ' + (/^[aeiou]/i.test(big.d.name) ? 'an ' : 'a ') + big.d.name.toLowerCase() + '!', '#ff9a6a'); } // sticky beacon
       }
       continue;
     }
@@ -311,7 +311,7 @@ function triggerCallinRaw(b) {
     for (let i = 0, nm = hasModule('robotics') ? 20 : 14; i < nm; i++) {
       const a = Math.random() * TAU, r = 25 + Math.sqrt(Math.random()) * 125;
       const mx = x + Math.cos(a) * r, my = y + Math.sin(a) * r;
-      if (freeSpot(mx, my, 8)) G.mines.push({ x: mx, y: my, arm: 1.2 + Math.random() * 0.4, blink: Math.random() * 3 });
+      if (freeSpot(mx, my, 8)) G.mines.push({ x: mx, y: my, arm: 0.7 + Math.random() * 0.3, blink: Math.random() * 3 });
     }
     burst(x, y, 20, '#ccc', 160, 0.5, 3);
     AU.play('mines', 0, x, y);
@@ -450,7 +450,7 @@ function nearestAlien(x, y, minR, maxR, avoidR) {
   }
   return best;
 }
-const TURRET_DEF = { sentry: { ammo: 280, life: 45, range: 450, minR: 0, pen: 2 }, mortar: { ammo: 24, life: 60, range: 720, minR: 160, pen: 4 }, rsentry: { ammo: 14, life: 60, range: 650, minR: 110, pen: 4 } };
+const TURRET_DEF = { sentry: { ammo: 280, life: 55, range: 450, minR: 0, pen: 2 }, mortar: { ammo: 24, life: 60, range: 720, minR: 160, pen: 4 }, rsentry: { ammo: 20, life: 60, range: 650, minR: 110, pen: 4 } };
 /* armour a hit from (fx,fy) would meet (same rules as damageAlien) */
 function armorFrom(a, fx, fy) {
   if (a.open) return 0;
@@ -532,7 +532,7 @@ function updateTurrets(dt) {
         } else {
           t.fireT = 0.085 * (hasModule('robotics', 3) ? 0.77 : 1);
           const a = t.ang + rand(-0.04, 0.04);
-          const tb = fireBullet(t.x + Math.cos(t.ang) * 22, t.y + Math.sin(t.ang) * 22, a, 1000, 20, 2, 0.5, null, '#9fe8ff'); if (tb) tb.pen = 2;
+          const tb = fireBullet(t.x + Math.cos(t.ang) * 22, t.y + Math.sin(t.ang) * 22, a, 1000, 26, 2, 0.5, null, '#9fe8ff'); if (tb) tb.pen = 2;
           part(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, 0, 0, 0.05, 6, '#cff4ff', 0.8);
           addLight(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, 120, '200,240,255', 0.06, 0.9);
           AU.play('sentry', 0, t.x, t.y);

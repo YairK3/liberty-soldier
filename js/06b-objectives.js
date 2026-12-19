@@ -93,7 +93,7 @@ function spawnAlphaPack(w) {
   const pt = { wx: w.den.x, wy: w.den.y, members: [] };
   const a = spawnAlien('brute', w.den.x, w.den.y, false, true);
   if (!a) return;
-  a.alpha = true; a.songNext = false; a.open = false; a.emerge = 0; a.r = 34; a.hp = a.max = a.hp * Math.min(6, 3 + G.level * 0.4); a.patrol = pt; a.offX = 0; a.offY = 0; pt.members.push(a);
+  a.alpha = true; a.songNext = false; a.open = false; a.emerge = 0; a.r = 34; a.hp = a.max = a.hp * Math.min(9, 4.5 + G.level * 0.5); a.patrol = pt; a.offX = 0; a.offY = 0; pt.members.push(a);
   const n = 4 + Math.min(3, (G.level / 3) | 0);
   for (let i = 0; i < n; i++) {
     const g = spawnAlien(i % 2 ? 'hunter' : alienType(), w.den.x + rand(-60, 60), w.den.y + rand(-60, 60), false, true);
