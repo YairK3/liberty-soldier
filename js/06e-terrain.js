@@ -196,7 +196,7 @@ function updateRain(h, dt) {
     h.on -= dt;
     TERR.exposed = alive && !rainShelter(p);
     if (TERR.exposed) {
-      G.hitBy = 'acid rain'; hurtPlayer(3.2 * dt * TERR.rainK, true); G.hitBy = null; G.stat.acid = Math.max(G.stat.acid || 0, 0.5);
+      G.hitBy = 'acid rain'; hurtPlayer(2.4 * dt * TERR.rainK, true); G.hitBy = null; G.stat.acid = Math.max(G.stat.acid || 0, 0.5);
       if (Math.random() < dt * 10) part(p.x + rand(-8, 8), p.y + rand(-8, 4), rand(-8, 8), -rand(10, 25), 0.5, 2, 'rgba(200,250,90,.8)', 0.9); // sizzle
     }
     AU.loop('gas', 0.35 * TERR.rainK);

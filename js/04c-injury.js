@@ -12,7 +12,7 @@ const INJ = {
   armSpread: 1.6,  // shot spread with a hurt arm
   bleedDps: 2.5, bleedT: 6, // light HP drain; never lethal
 };
-const INJ_DIFF = [0.6, 1, 1.2, 1.45]; // by G.diffIdx (the hit damage already grows with difficulty)
+const INJ_DIFF = [0.6, 1, 1.1, 1.2]; // by G.diffIdx (the hit damage already grows with difficulty)
 function injScale() { return G.tut || G.result ? 0 : INJ_DIFF[G.diffIdx] != null ? INJ_DIFF[G.diffIdx] : 1; }
 function injured(limb) { const p = G.player; return !!(p && p.inj && p.inj[limb]); }
 /* chance from the HP a single hit actually took: nothing under ~10, about 1 in 5 for a Normal brute swing, 2 in 5 on Hard */

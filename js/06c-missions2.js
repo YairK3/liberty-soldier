@@ -10,8 +10,8 @@
    drawObjectives / objLights / objInteract / updateObjectives (06b), doneCount (06-mission), updateAliens (preyMove) /
    updateBullets (m2Bullet) / explode (m2Blast) (04-entities), buildActive (bonus list), drawTelegraphs (m2Marks, 09-render),
    ocIcon and the code panel header (10-hud), __g.win (11-main), sounds doors/rescue/yelp/armed/chargetick (01a-audio). */
-const EVAC_TOTAL = 20, EVAC_GROUP = 4, EVAC_GAP = 40, EVAC_CALL = 320, EVAC_HOT = 230; // EVAC_HOT: no group comes out with a bug this close to the door; EVAC_CALL: the next group leaves only with the soldier this close to the door
-const EVAC_NEED = [10, 12, 14, 15]; // colonists you must get out, by difficulty (Easy .. Extreme)
+const EVAC_TOTAL = 20, EVAC_GROUP = 4, EVAC_GAP = 40, EVAC_CALL = 320, EVAC_HOT = 170; // EVAC_HOT: no group comes out with a bug this close to the door; EVAC_CALL: the next group leaves only with the soldier this close to the door
+const EVAC_NEED = [10, 12, 13, 14]; // colonists you must get out, by difficulty (Easy .. Extreme)
 function evacNeed(di) { return EVAC_NEED[clamp(di | 0, 0, EVAC_NEED.length - 1)]; }
 function evacLossMax(di) { return EVAC_TOTAL - evacNeed(di); } // one more loss than this fails the mission
 const SUNDER_R = 320, SUNDER_T = 10;

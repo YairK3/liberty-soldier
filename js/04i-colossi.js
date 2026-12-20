@@ -16,15 +16,15 @@
    lanes, rings and the boss health bar), 10-hud (coloCard, coloBrief, ocIcon), 11-main musicMood (boss music via a.big).
    Debug/tests: spawnColossus(kind, x, y); window.__colossus = 'worm' | 'foundry' | 'fermata' | 'off' forces or blocks it. */
 const COLO = {
-  worm: { name: 'Diapason', fac: 'bugs', col: '#ff8a3a', hp: 6500, segs: 11, gap: 30, segR: 23, headR: 30, H: 140, lane: 820, arcSpd: 380, dig: 230, tell: 1.5, dmg: 55,
+  worm: { name: 'Diapason', fac: 'bugs', col: '#ff8a3a', hp: 7000, segs: 11, gap: 30, segR: 23, headR: 30, H: 140, lane: 820, arcSpd: 380, dig: 230, tell: 1.5, dmg: 55,
     tip: 'Optional. A huge burrowing worm. Watch the ground: move out of the red lane. Shoot its mouth and the glowing joints with heavy weapons and explosives.' },
-  foundry: { name: 'Escheat', fac: 'tithe', col: '#ff5a48', hp: 8500, r: 54, speed: 34, turn: 0.35, gunHp: 900, gap: 17, dmg: 34,
+  foundry: { name: 'Escheat', fac: 'tithe', col: '#ff5a48', hp: 8500, r: 54, speed: 34, turn: 0.35, gunHp: 1600, gap: 17, dmg: 34,
     tip: 'Optional. A walking factory that drops Bailiff squads. Shoot off its chin gun, hit the belly while it is open or the core at the back. Explosives at the legs.' },
   fermata: { name: 'Fermata', fac: 'coda', col: '#d68cff', hp: 6000, r: 46, H: 70, speed: 60, dmg: 14, shieldR: 520,
     tip: 'Optional. A hovering conductor that keeps nearby Coda shields full. Its shell opens after each volley: hit it then.' },
 };
 const COLO_KIND = { bugs: 'worm', tithe: 'foundry', coda: 'fermata' };
-const BOSS_HP = 1.5; // hp multiplier when a colossus is a campaign path's final boss
+const BOSS_HP = 2.25; // hp multiplier when a colossus is a campaign path's final boss
 const COLO_LAIR = 760; // waking range from the lair / the colossus
 G.colossi = []; G.coloN = 0;
 if (typeof ORDER_TYPES !== 'undefined' && !ORDER_TYPES.some(o => o.k === 'colossus')) ORDER_TYPES.push({ k: 'colossus', text: n => 'Kill ' + n + ' giants', goal: 2, min: 6 }); // Major Order
@@ -120,13 +120,13 @@ function coloWake(B, why) {
 function coloArmour(a, kx, ky) {
   const B = a.colo, r = a.role;
   if (r === 'head') return B.state === 'rear' ? [2, 1.8, 'crit'] : [3, 1.5, 'crit']; // the mouth: wide open while it rears
-  if (r === 'seg') return coloGlow(B, a.k) > 0.55 ? [2, 1.3, 'crit'] : [4, 1, 'hit']; // a glowing joint, or plate
-  if (r === 'leg') return [3, 0.6, 'hit'];
+  if (r === 'seg') return coloGlow(B, a.k) > 0.55 ? [2, 1.3, 'crit'] : [4, 0.5, 'hit']; // a glowing joint, or plate (plates soak half, so one blast across many segments isn't a multi-kill)
+  if (r === 'leg') return [3, 0.3, 'hit'];
   if (r === 'gun') return [2, 1, 'hit'];
   if (r === 'body') {
     if (B.open > 0) return [1, 1.5, 'crit']; // belly open while it drops troops
     const off = Math.abs(angDiff(B.ang, Math.atan2(-ky, -kx)));
-    if (off > Math.PI * 0.75) return [0, 1.6, 'crit']; // the hot core at the back
+    if (off > Math.PI * 0.75) return [2, 1.3, 'crit']; // the hot core at the back: needs a gun that pierces light armour
     return off < Math.PI / 3 ? [4, 1, 'hit'] : [3, 1, 'hit'];
   }
   if (r === 'shell') return B.open > 0 ? [0, 1.8, 'crit'] : [4, 1, 'hit'];
@@ -377,10 +377,10 @@ function updateFoundry(B, dt, p, alive) {
   if (!B.gunDead && alive) {
     const gx = B.x + Math.cos(B.ang) * 72, gy = B.y + Math.sin(B.ang) * 72, ga = Math.atan2(p.y - gy, p.x - gx);
     B.gunA += clamp(angDiff(B.gunA, ga), -1.3 * dt, 1.3 * dt);
-    if (Math.abs(angDiff(B.gunA, B.ang)) > 1.2) B.gunA = B.ang + Math.sign(angDiff(B.ang, B.gunA)) * -1.2; // traverse limit
+    if (Math.abs(angDiff(B.gunA, B.ang)) > 1.2) B.gunA = B.ang + Math.sign(angDiff(B.ang, B.gunA)) * 1.2; // traverse limit
     B.gunT -= dt;
     if (B.burst > 0) {
-      if (B.gunT <= 0) { B.gunT = 0.11; B.burst--; const mx = gx + Math.cos(B.gunA) * 18, my = gy + Math.sin(B.gunA) * 18; const b = fireBullet(mx, my, B.gunA + rand(-0.06, 0.06), 640, 10, 1, 1.4, null, HBOLT_COL); if (b) b.src = 'the Escheat chin gun'; addLight(mx, my, 80, '255,90,50', 0.3, 0.6); AU.play('hbolt', 0, mx, my); if (B.burst <= 0) B.gunT = 2.2 * rand(0.85, 1.2); }
+      if (B.gunT <= 0) { B.gunT = 0.11; B.burst--; const mx = gx + Math.cos(B.gunA) * 18, my = gy + Math.sin(B.gunA) * 18; const b = fireBullet(mx, my, B.gunA + rand(-0.06, 0.06), 640, 14, 1, 1.4, null, HBOLT_COL); if (b) b.src = 'the Escheat chin gun'; addLight(mx, my, 80, '255,90,50', 0.3, 0.6); AU.play('hbolt', 0, mx, my); if (B.burst <= 0) B.gunT = 2.2 * rand(0.85, 1.2); }
     } else if (B.gunT <= 0 && dist < 720 && Math.abs(angDiff(B.gunA, ga)) < 0.2) { B.gunT = B.gunT2 = 0; if (lineOfSight(gx, gy, p.x, p.y)) { B.burst = 5; AU.play('spinup', 0, gx, gy); } else B.gunT = 0.6; }
   }
   // belly drops: an alarm and a red ring, then the belly opens and a squad drops out

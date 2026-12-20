@@ -8,12 +8,12 @@ const ATT_SLOTS = [['optic', 'Optic'], ['muzzle', 'Muzzle'], ['mag', 'Magazine']
 const ATTACH = {
   reflex: { slot: 'optic', name: 'Pinprick Reflex', short: 'REFLEX', lvl: 2, m: { spread: 0.75, reload: 1.05 }, laser: 1.2, tip: 'Spread −25%, laser +20% · Reload +5%.' },
   scope: { slot: 'optic', name: 'Farcry 3× Scope', short: '3× SCOPE', lvl: 4, m: { spread: 0.45, range: 1.25, rate: 1.2 }, laser: 1.5, tip: 'Spread −55%, range +25%, laser +50% · Shot interval +20%.' },
-  brake: { slot: 'muzzle', name: 'Brakeline Compensator', short: 'BRAKE', lvl: 1, m: { recoil: 0.6 }, noise: 1.25, tip: 'Recoil −40% · Noise +25%' },
+  brake: { slot: 'muzzle', name: 'Brakeline Compensator', short: 'BRAKE', lvl: 1, m: { recoil: 0.6, spread: 0.85 }, noise: 1.25, tip: 'Recoil −40%, spread −15% · Noise +25%' },
   hush: { slot: 'muzzle', name: 'Hushcan Suppressor', short: 'HUSH', lvl: 3, m: { dmg: 0.9, speed: 0.9 }, noise: 0.5, tip: 'Noise −50% · Damage −10%, slower rounds.' },
   hider: { slot: 'muzzle', name: 'Cinder Flash Hider', short: 'HIDER', lvl: 5, m: { recoil: 1.1 }, noise: 0.85, night: 0.85, tip: 'Night detection and noise −15% · Recoil +10%.' },
-  quick: { slot: 'mag', name: 'Snapline Quick Mag', short: 'QUICK', lvl: 2, mag: 0.7, mags: 1, m: { reload: 0.65 }, tip: 'Reload −35%, +1 spare mag · Magazine −30%.' },
-  drum: { slot: 'mag', name: 'Rattler Drum', short: 'DRUM', lvl: 4, mag: 1.5, mags: -1, m: { reload: 1.35 }, tip: 'Magazine +50% · Reload +35%, −1 spare mag.' },
-  grip: { slot: 'under', name: 'Steadfast Grip', short: 'GRIP', lvl: 1, m: { recoil: 0.65, reload: 1.1 }, tip: 'Recoil −35% · Reload +10%.' },
+  quick: { slot: 'mag', name: 'Snapline Quick Mag', short: 'QUICK', lvl: 2, mag: 0.7, mags: 3, m: { reload: 0.65 }, tip: 'Reload −35%, +3 spare mags · Magazine −30%.' },
+  drum: { slot: 'mag', name: 'Rattler Drum', short: 'DRUM', lvl: 4, mag: 1.5, mags: -2, m: { reload: 1.35 }, tip: 'Magazine +50% · Reload +35%, −2 spare mags.' },
+  grip: { slot: 'under', name: 'Steadfast Grip', short: 'GRIP', lvl: 1, m: { recoil: 0.65, spread: 0.85 }, tip: 'Recoil −35%, spread −15%.' },
   lantern: { slot: 'under', name: 'Lantern Rail Light', short: 'LIGHT', lvl: 3, light: 1.45, night: 1.15, tip: 'Flashlight +45% · Night detection +15%' },
 };
 const ATT_XP = [0, 20, 60, 140, 260, 450]; // proficiency for weapon levels 1..6

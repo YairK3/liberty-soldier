@@ -25,7 +25,7 @@ function cacheContents(p, w) {
   const dog = p.pack?.maxAmmo ? Math.min(100 * k, Math.max(0, p.pack.maxAmmo - p.pack.ammo)) : 0;
   const nades = clamp(maxNades() - p.nades, 0, Math.ceil(G.diff.cacheKit * k));
   const stims = clamp(maxStims() - p.stims, 0, Math.ceil(G.diff.cacheKit * k));
-  const samples = ammo || dog || nades || stims ? 0 : (k >= 2 ? 4 : 2);
+  const samples = ammo || dog || nades || stims ? 0 : (k >= 2 ? 3 : 2);
   const label = [[ammo,'MAG'],[dog,'DOG'],[nades,'NADE'],[stims,'STIM'],[samples,'SAMPLE']]
     .filter(([n]) => n).map(([n,key]) => '+' + n + ' ' + key).join('  ·  ');
   return { fraction, ammo, dog, nades, stims, samples, label };
