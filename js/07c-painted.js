@@ -188,7 +188,7 @@ function paintLoadAll(b, prog, maxMs) { // resolves when every file has loaded o
   if (!paintOn()) return Promise.resolve();
   PAINT.biome = b; paintPreload(b);
   for (const set of window.PAINT_SETS) {
-    if (set.name === 'props' || set.name === 'objectives' || set.name === 'vehicles' || set.name === 'terrain25' || set.name === 'scenery25') {
+    if (set.name === 'props' || set.name === 'objectives' || set.name === 'vehicles' || (V25.on && /25/.test(set.name))) { // 2.5D sets carry 25 in their name
       for (const name of set.files(b)) pimg(name);
     }
   }

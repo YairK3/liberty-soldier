@@ -239,7 +239,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
   const PGR = paintGround(w), rel = V25.on && t25Ready(w); // rel: the 2.5D ash world lights its own lava, rocks and hives (07o-scenery25)
   if (rel) { t25Lights(L, gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
-  if (FX.glowStrength && PGR) { if (!rel) paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); paintGlowBugs(gg, w, vis); if (!rel) paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); if (P25.on) sw25GlowAll(gg, vis); else paintGlowBugs(gg, w, vis); if (!rel) paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   if (FX.glowStrength) paintGlowObjectives(gg, w, vis);
   if (!rel && FX.glowStrength && typeof sceneryGlow === 'function') { sceneryGlow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; } // AAA scenery hook (07l): rock fissures, nest throats and sacs, set dressing
   if (!rel) for (const cr of w.cracks) {
@@ -343,7 +343,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const a of G.aliens) if (a.calling > 0) L(a.x, a.y, 120, '255,130,40', 0.6);
   for (const a of G.aliens) if (a.burn > 0) L(a.x, a.y, 90, '255,140,50', 0.45);
   for (const pu of G.puddles) L(pu.x, pu.y, pu.r * 2.2, '255,160,30', 0.4 * Math.min(1, pu.life));
-  for (const l of G.lobs) { const f = l.t / l.flight; E(lerp(l.sx, l.tx, f), lerp(l.sy, l.ty, f) - Math.sin(f * Math.PI) * 140, 16, '255,180,40', 1); }
+  if (!P25.on) for (const l of G.lobs) { const f = l.t / l.flight; E(lerp(l.sx, l.tx, f), lerp(l.sy, l.ty, f) - Math.sin(f * Math.PI) * 140, 16, '255,180,40', 1); }
   for (const a of G.aliens) if (a.type === 'titan' && a.state >= 1) { const ca = Math.cos(a.beamA), sa = Math.sin(a.beamA);
     for (let k = 0; k <= (a.state === 2 ? 3 : 0); k++) { const x = a.x + ca * (a.r + k * 120), y = a.y + sa * (a.r + k * 120); L(x, y, 150, '255,170,40', 0.8); E(x, y, 40, '255,200,80', 0.9); } }
   for (const m of G.mines) if (m.arm <= 0 && Math.sin(m.blink * 4) > 0.3) E(m.x, m.y, 8, '255,60,40', 0.9);
