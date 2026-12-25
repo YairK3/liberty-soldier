@@ -168,6 +168,13 @@ function simulationStep() {
   updateEffects(STEP);
   updateMission(STEP);
 }
+function camFollow(dt) { // the soldier, leading a little toward the cursor
+  const p = G.player, k = 1 - Math.exp(-dt * 6);
+  if (V25.on) { dirFollow(k); return; } // director camera (09b)
+  const m = screenToWorld(mouse.sx, mouse.sy);
+  const tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18;
+  G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
+}
 function frame(now) {
   requestAnimationFrame(nextFrame); const fT0 = performance.now();
   const rawDt = (now - lastT) / 1000; lastT = now;
@@ -194,12 +201,7 @@ function frame(now) {
     G.cam.x = G.world.start.x + Math.cos(G.t * 0.1) * 200; G.cam.y = G.world.start.y + Math.sin(G.t * 0.1) * 120;
   }
   if (G.state === 'play' || G.state === 'over') {
-    const p = G.player;
-    const m = screenToWorld(mouse.sx, mouse.sy);
-    const tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18;
-    const k = 1 - Math.exp(-dt * 6);
-    G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
-    if (V25.on) G.cam.z = lerp(G.cam.z || 0, groundZ(p.x, p.y), k); // 2.5D: ride up onto high ground with the soldier
+    camFollow(dt);
   }
   if (G.state === 'play') footsteps(dt);
   G.shake = Math.max(0, G.shake - dt * 30);

@@ -56,7 +56,7 @@ function s2wAt(sx, sy, z) {
    gentle slopes, cliffs settle on the near face). Adds lift (height above that ground, e.g. V25.AIM_Z) before solving. */
 function s2wGround(sx, sy, lift) {
   lift = lift || 0;
-  let z = lift + camZ(); s2wAt(sx, sy, z);
+  let z = lift + groundZ(G.cam.x, G.cam.y); s2wAt(sx, sy, z); // not camZ(): the director lifts the camera off the ground
   if (!V25.on || typeof hAt !== 'function') return V25_PT;
   for (let i = 0; i < 5; i++) { const nz = hAt(V25_PT.x, V25_PT.y) + lift; if (Math.abs(nz - z) < 0.25) break; z = nz; s2wAt(sx, sy, z); }
   return V25_PT;

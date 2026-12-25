@@ -115,7 +115,7 @@ function paintGlowProps(gg, w, vis) {
   for (const sd of G.sampleDrops) if (vis(sd.x, sd.y, 20)) ppGlowMisc(gg, 'sampledrop', '110,255,130', sd.x, sd.y, 0.7);
   if (!(V25.on && PL25.ready)) for (const s of G.shields) if (vis(s.x, s.y, 30)) ppGlowMisc(gg, 'emitter', '120,220,255', s.x, s.y, 0.8 + 0.2 * Math.sin(t * 6), 1.35);
   for (const pod of G.pods) { if (!vis(pod.x, pod.y, 40)) continue;
-    if (!pod.landed) { const f = clamp(pod.fall, 0, 1), h = f * POD_H; ppGlowMisc(gg, 'podbody', '255,150,60', pod.x - Math.sin(POD_TILT) * h, pod.y - h, 1, 1 + f * 0.5); continue; }
+    if (!pod.landed) { if (fallPodGlow(gg, pod)) continue; podFallAt(pod.x, pod.y, clamp(pod.fall, 0, 1)); ppGlowMisc(gg, 'podbody', '255,150,60', FP.x, FP.y, 1, FP.s); continue; }
     if (pod.kind === 'weapon') ppGlowMisc(gg, pod.weap.id === 'rocket' || pod.weap.id === 'tube' ? 'caseo' : 'caseb', '110,220,255', pod.x, pod.y, 0.8);
     else if (pod.kind === 'pack') ppGlowMisc(gg, 'pack', '110,220,255', pod.x, pod.y, 0.8, 0.9);
     else if (pod.kind === 'supply' && !pod.used) ppGlowMisc(gg, 'supply0', '110,255,130', pod.x, pod.y, 0.75); }

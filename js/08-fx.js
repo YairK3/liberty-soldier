@@ -240,7 +240,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
   const PGR = paintGround(w), rel = V25.on && t25Ready(w); // rel: the 2.5D ash world lights its own lava, rocks and hives (07o-scenery25)
   if (rel) { t25Lights(L, gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
-  if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); if (P25.on) sw25GlowAll(gg, vis); else paintGlowBugs(gg, w, vis); if (!rel) paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); if (P25.on) sw25GlowAll(gg, vis); else paintGlowBugs(gg, w, vis); if (!rel) paintGlowTerrain(gg, w, vis); if (V25.on) d25Glow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   if (FX.glowStrength) paintGlowObjectives(gg, w, vis);
   if (V25.on) pl25GlowAll(gg); // 07p-player25
   if (!rel && FX.glowStrength && typeof sceneryGlow === 'function') { sceneryGlow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; } // AAA scenery hook (07l): rock fissures, nest throats and sacs, set dressing
@@ -326,8 +326,8 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const bm of G.booms) { const f = (1 - bm.t / bm.max) * Math.cbrt(SAVE.controls.blast); L(bm.x, bm.y, bm.r * 2.8, bm.color || '255,170,90', f * f * f * 1.1); E(bm.x, bm.y, bm.r * 0.75, bm.color || '255,150,70', f * f * f * 0.75); }
   for (const s of G.strikes) if (s.warn) { const f = clamp(1 - s.t / 1.2, 0, 1); L(s.x, s.y, s.r * 1.6, '255,60,40', 0.25 + 0.35 * f); }
   for (const s of G.strikes) { // falling meteors and ordnance glow, and light the ground as they come in
-    if (s.meteor && s.t < 0.9) { const k = s.t / 0.9; E(s.x - 260 * k, s.y - 420 * k, 30, '255,190,90', 1); L(s.x, s.y, 60 + 140 * (1 - k), '255,150,60', 0.5 * (1 - k)); }
-    else if (!s.meteor && s.t > 0 && s.t < 0.3) { const k = s.t / 0.3; E(s.x + k * 95, s.y - k * 380, 14, '255,200,120', 0.8); }
+    if (s.meteor && s.t < 0.9) { const k = s.t / 0.9; meteorAt(s); E(FP.x, FP.y, 30, '255,190,90', 1); L(s.x, s.y, 60 + 140 * (1 - k), '255,150,60', 0.5 * (1 - k)); }
+    else if (!s.meteor && s.t > 0 && s.t < fallWin()) { strikeHeadAt(s); E(FP.x, FP.y, 14, '255,200,120', is25d() && s.jb && !s.fire ? 0 : 0.8); }
   }
   for (const b of G.beacons) {
     const rgb = b.c.cat === 'strike' ? '255,80,60' : b.c.cat === 'supply' ? '255,210,80' : b.c.cat === 'defense' ? '120,255,110' : '90,190,255';
@@ -510,6 +510,7 @@ function podBody(x, y, s) {
   ctx.restore();
 }
 function drawPod(x, y, fall, tint) {
+  if (is25d()) return fallPod(x, y, fall, tint); // 09b-falls
   fall = clamp(fall, 0, 1);
   const k = 1 - fall, h = fall * POD_H, px = x - Math.sin(POD_TILT) * h, py = y - h;
   const sw = 10 + k * 22, shh = 8 + k * 16;
@@ -533,7 +534,7 @@ function drawPod(x, y, fall, tint) {
 function podSparks(x, y, fall) {
   if (V25.on) { pl25FallSparks(x, y, fall); return; }
   if (Math.random() > 0.7) return;
-  const h = fall * POD_H, px = x - Math.sin(POD_TILT) * h, py = y - h;
+  podFallAt(x, y, fall); const px = FP.x, py = FP.y; // 09b-falls (flat: the POD_TILT line)
   part(px, py, rand(-60, 60) - 80, rand(-60, 60) - 220, rand(0.2, 0.4), rand(1.5, 3), Math.random() < 0.5 ? '#ffd27a' : '#ff9a3a', 0.9);
 }
 /* landed pods stay as props (open hatch for the soldier's pod, open petals for supply/weapon pods) */
