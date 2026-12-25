@@ -94,7 +94,7 @@ try {
           old.set(a, { x: a.x, y: a.y, far });
         }
       });
-      for (const a of A) if (!h25Over(a) && h25Cliff(a.x, a.y)) inCliff++;
+      const inn = A.filter(a => !h25Over(a) && h25Cliff(a.x, a.y)); if (inn.length) { T.step(0.2, () => T.put(q.x, q.y)); inCliff = inn.filter(a => !h25Over(a) && h25Cliff(a.x, a.y)).length; } // a hunter may land on the last frame: only who stays there counts
       const near = A.filter(a => h25At(a.x, a.y) > c.h * 0.6 && Math.hypot(a.x - c.x, a.y - c.y) < c.R * 1.3).length;
       res.push({ level, n: A.length, inCliff, seen, stuck, near, fields: F25.builds - f0, me: h25Cliff(G.player.x, G.player.y) });
     }
