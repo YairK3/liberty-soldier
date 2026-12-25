@@ -8,7 +8,7 @@
    sw25Shield(g, a, before)                     the shield skitter's plate: call before and after the body
    sw25AirGlow(E, vis)                          glow map: flyer eyes, the swelling mound, globs */
 function sw25AirFiles() { const L = SWL25, f = [];
-  if (L.flyer25) f.push('sw25-flyer25', 'sw25-flyer25-s'); if (L.burrower25) f.push('sw25-mound-ash', 'sw25-mound-g', 'sw25-breach-ash', 'sw25-clods-ash');
+  if (L.flyer25) { f.push('sw25-flyer25', 'sw25-flyer25-s'); if (L.flyer25.nh && typeof lit25Ctx === 'function') f.push('sw25-flyer25-nh'); } if (L.burrower25) f.push('sw25-mound-ash', 'sw25-mound-g', 'sw25-breach-ash', 'sw25-clods-ash');
   if (L.bile25) f.push('sw25-bile'); if (L.shield25) f.push('sw25-shield', 'sw25-shield-s'); return f; }
 const SW25A = { sx: SW25SUN[0], sy: SW25SUN[1], soft: null }; // the sun: a shadow falls this far per unit of height
 function sw25AirIm(key, name) { return P25.on && SWL25[key] && paintOn() ? pimg(name) : null; }
@@ -44,6 +44,7 @@ function sw25Flyer(g, a) {
   g.save(); g.translate(x, y); g.rotate(r);
   if (a.state === 2) for (let k = 2; k > 0; k--) { const d = k * a.r * 1.1; g.globalAlpha = ga * (0.34 - k * 0.11); g.drawImage(im, sx, sy, C, C, -a.chx * d - S / 2, -a.chy * d * P25.sp - d * 0.2 - S / 2, S, S); } // the stoop smears
   g.globalAlpha = ga; g.drawImage(im, sx, sy, C, C, -S / 2, -S / 2, S, S);
+  if (L.nh && typeof lit25Shape === 'function' && LIT25.on) lit25Shape(g, pimg('sw25-flyer25-nh'), i * L.nh.c, a.fr * L.nh.c, L.nh.c, L.nh.c, -S / 2, -S / 2, S, S, SW25NH.z + sw25FlyZ(a) - L.z0 * S / L.w); // its shape for the light pass; the cell's centre is z0 radii up
   if (a.flash > 0) { g.globalAlpha = ga * Math.min(1, a.flash / 0.06) * 0.8; g.drawImage(pSilCell('25fl' + (a.fr * n + i), im, sx, sy, C), -S / 2, -S / 2, S, S); }
   if (a.burn > 0 || a.slow > 0 || a.state === 1) { const go = g.globalCompositeOperation, w = a.r * 1.6; g.globalCompositeOperation = 'lighter'; g.globalAlpha = ga * (a.state === 1 ? 0.16 + 0.12 * Math.sin(G.t * 40) : 0.45 + 0.2 * Math.sin(G.t * 25 + (a.leg || 0) * 7));
     g.drawImage(swDisc(a.slow > 0 && !(a.burn > 0) ? '120,220,70' : '255,120,30'), -w, -w, w * 2, w * 2); g.globalCompositeOperation = go; }

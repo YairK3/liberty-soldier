@@ -9,6 +9,8 @@
 - 2.5D preview: the camera now directs the big moments. A mission opens high above the landing zone and swoops down with your pod, the view leans into big blasts, and it pulls back for bosses, titans and the Heron. Camera kick in Accessibility turns the leaning and punching off.
 - 2.5D preview: the Diapason is a towering monster several screens tall. It tears the ground open, rears up, then slams its jaws down at you. Brackets mark the mouth and the joints you can hurt.
 - 2.5D preview: pods, bombs, shells and meteors fall from a real height, strike jets fly over their own shadow, and the Heron banks in and blows up ash as it lands.
+- 2.5D preview: bugs killed by a blast tumble head over heels through the air, belly and all, over their own shadow, and heaps of bodies lie on top of the blood instead of under it.
+- 2.5D preview: legs, Descants and bodies catch the light of fire and explosions on the side that faces it, like the rest of the bug.
 
 ## 2026-12-19 · Playtest and balance pass
 - Bosses: the Diapason and the Escheat are tougher and take real heavy weapons. They used to die to three Precision Strikes or one machine-gun belt in the back; expect a fight of a few minutes with a resupply. The Escheat's rear core now needs a gun that pierces light armour, its chin gun actually tracks you (it used to snap to the wrong side), hits harder and takes longer to shoot off. The Cantor has about 55% more health.

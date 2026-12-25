@@ -1,5 +1,5 @@
 // node tools/shots/height.mjs [out-dir] [scene,...] [view=25d]
-// Stills of the 2.5D height rules on the ash planet (level 5): plateau, air burst with flying bodies, dug crater, pile, grenade arc.
+// Stills of the 2.5D height rules on the ash planet (level 5): plateau, air burst with flying bodies, dug crater, pile, grenade arc, tumble = every kind of body in the air without the fire and smoke.
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { game } from '../../tests/harness.mjs';
@@ -43,9 +43,10 @@ for (const name of only) {
       p.nades = 9; step(28, i => { look(...T); if (i % 6 === 0) throwGrenade(); }); cx = c.x + ix * (e + 20); cy = c.y + iy * (e + 20);
     } else {
       at(F.x - 190, F.y + 60); G.wind.x = 0;
-      for (let i = 0; i < 26; i++) { const q = i * 2.4, R = 16 + 11 * Math.sqrt(i) * 1.6; const a = bug(['skitter', 'skitter', 'hunter', 'spitter'][i % 4], F.x + Math.cos(q) * R, F.y + Math.sin(q) * R, false); if (a) a.stun = 3; }
+      for (let i = 0; i < (name === 'tumble' ? 18 : 26); i++) { const q = i * 2.4, R = 16 + 11 * Math.sqrt(i) * 1.6; const a = bug(name === 'tumble' ? ['skitter', 'brute', 'hunter', 'spitter', 'charger', 'spewer', 'skitter'][i % 7] : ['skitter', 'skitter', 'hunter', 'spitter'][i % 4], F.x + Math.cos(q) * R, F.y + Math.sin(q) * R, false); if (a) a.stun = 3; }
       step(4, () => look(F.x, F.y));
       if (name === 'bodies') { fx2Kind('b'); explode(F.x, F.y, 125, 420, true); step(26); }
+      if (name === 'tumble') { fx2Kind('b'); for (let k = 0; k < 7; k++) spawnAlien('flyer', F.x - 80 + k * 28, F.y - 30, true, true); for (const a of G.aliens) a.hp = 1; buildAlienGrid(); explode(F.x, F.y, 125, 2000, true); if (typeof fx25Clear === 'function') fx25Clear(); for (const q of PARTS) q.life = 0; if (typeof fx2Clear === 'function') fx2Clear(); step(18); z = 1.9; } // the bodies without the fire and smoke
       if (name === 'crater') { for (const [dx, dy] of [[0, 0], [95, -50], [-40, 90]]) { fx2Kind('b'); explode(F.x + dx, F.y + dy, 125, 420, true); } at(F.x, F.y); step(300); look(F.x + 200, F.y); }
       if (name === 'pile') { G.aliens.length = 0; for (let k = 0; k < 3; k++) { for (let i = 0; i < 6; i++) { const a = bug(i % 3 ? 'skitter' : 'hunter', F.x + rand(-26, 26), F.y + rand(-26, 26), true); if (a) { a.stun = 2; } } buildAlienGrid(); for (const a of G.aliens.slice()) if (a.hp > 0) damageAlien(a, 9999, rand(-60, 60), rand(-60, 60), false, 5); step(50); } step(240); z = 2.4; }
       cx = F.x; cy = F.y;

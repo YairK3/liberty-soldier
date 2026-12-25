@@ -13,7 +13,7 @@ Only runs while the 2.5D switch is on, on the WebGL renderer, with effects on. E
 
 1. `g25Begin(sx, sy)` (the frame's shake): takes the camera from 01b-view25d, clears the NH buffer and reads what is in the air.
 2. Ground, then `g25Ground()`: scorch, blood and the shadows of airborne things, so they get lit.
-3. Sprites, back to front. A sprite with shape also draws its `-nh` cell with the same transform into `lit25Ctx(ctx)`. `lit25Atlas(colour, normals, height, hMax)` makes that atlas on the GPU from baked world-space normals and heights.
+3. Sprites, back to front. A sprite with shape also draws its `-nh` cell with the same transform into `lit25Ctx(ctx)`. The buffer holds absolute heights (ground included), so anything off the ground or on a plateau draws with `lit25Shape(g, im, ...source, ...target, h0, h1)`, which adds a height, sloping from the left edge to the right one if `h1` is given (`GLX.shape`, sprite mode 5 in 08z). `lit25Atlas(colour, normals, height, hMax)` makes that atlas on the GPU from baked world-space normals and heights.
 4. `compositeLighting` calls `g25Light(FX.light)`, which replaces the light-map multiply. Lights are `lit25Light(x, y, h, radius, colour, strength, shadows)`; every `addLight` event light is one too.
 5. `g25Over()`: smoke, fire, beams, tracers and weather. They hide, pixel by pixel, behind anything that stands nearer the camera (`lit25Depth`, `lit25Line`, on `GLX.depth` in 08z).
 

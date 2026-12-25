@@ -28,6 +28,10 @@ const r = await page.evaluate(() => {
     const K = LAB.spr.skitA, W = K.col.width, H = K.col.height, mk = f => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), d = g.createImageData(W, H), a = K.nh.getContext('2d').getImageData(0, 0, W, H).data; for (let i = 0; i < a.length; i += 4) { if (a[i + 3]) f(a[i] / 127.5 - 1, a[i + 1] / 127.5 - 1, a[i + 2], d.data, i); d.data[i + 3] = 255; } g.putImageData(d, 0, 0); return c; };
     const n = mk((x, y, h, d, i) => { const v = lit25ToWorld([x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))]); for (let q = 0; q < 3; q++) d[i + q] = 127.5 + 127.5 * v[q]; }), h = mk((x, y, z, d, i) => { d[i] = Math.min(255, z * 4); });
     LIT25.on = true; const s = lit25Atlas(K.col, n, h, LIT25.HMAX / 4), g = ctx, rd = src => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, 200, 200); g.drawImage(src, 0, 0, W >> 1, H >> 1); return GLX.pixels(0, 0, W >> 1, H >> 1); }, a = rd(K.nh), b = rd(s); let e = 0; for (let i = 0; i < a.length; i++) e += Math.abs(a[i] - b[i]); o.conv = e / a.length; }
+  { // a shape cell raised by a height that differs between its two ends (legs), and one lowered (cells baked with room below)
+    const c = document.createElement('canvas'); c.width = c.height = 32; const q = c.getContext('2d'); q.fillStyle = 'rgb(200,60,20)'; q.fillRect(0, 0, 32, 32); lit25Begin(200, 100, LIT25.cam); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    lit25Shape(ctx, c, 0, 0, 32, 32, 0, 0, 100, 50, 40, 120); lit25Shape(ctx, c, 0, 0, 32, 32, 100, 0, 100, 50, -20);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(LIT25.nh, 0, 0); const px = x => { const d = GLX.pixels(x, 25, 1, 1); return [d[0], d[1], Math.round(d[2] / 255 * LIT25.HMAX)]; }; o.raise = [px(3), px(50), px(97), px(150)]; o.shapeOff = GLX.shape; }
   for (const n in LAB_SCENES) labScene(LAB_SCENES[n].step ? { time: 0.2, ...LAB_SCENES[n] } : LAB_SCENES[n]);
   o.scenes = Object.keys(LAB_SCENES).length; fx25Clear(); sky25Clear(); V25.on = false; o.off = [lit25Begin(100, 100), lit25Pass(null), fx25On()]; V25.on = true; return o;
 });
@@ -39,5 +43,6 @@ assert.ok(r.again > 1.4, 'sprites keep their shape in the frame after effects we
 assert.ok(r.gNear > r.gBehind * 2, 'the rock throws a shadow');
 assert.ok(Math.abs(r.behind - r.body) < 12 && r.front > r.body + 60, 'effects go behind tall things and stay in front of the rest');
 assert.ok(r.conv < 3, 'baked world normals and heights convert to the NH format');
+{ const [a, b, c, d] = r.raise; assert.ok(Math.abs(a[2] - 82) < 6 && Math.abs(b[2] - 120) < 6 && Math.abs(c[2] - 158) < 6 && Math.abs(d[2] - 20) < 6 && Math.abs(a[0] - 200) < 3 && Math.abs(d[1] - 60) < 3 && r.shapeOff === null, 'shape cells take a height from where they are drawn: ' + JSON.stringify(r.raise)); }
 assert.deepEqual(r.off, [false, false, false], 'nothing runs with the switch off');
 console.log('2.5D light and effects: ' + r.scenes + ' scenes ok');
