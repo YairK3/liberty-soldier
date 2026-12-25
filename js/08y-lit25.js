@@ -147,7 +147,13 @@ void main() {
     pts += c * wrap;
     vec3 H = normalize(L + C); spec += c * pow(max(dot(N, H), 0.0), 24.0) * nh.a;
   }
+  // many or close lights roll off instead of burning the art out to white; sprites sooner than the ground, since they face the light
+  float knee = mix(2.4, 1.05, nh.a), pm = max(pts.r, max(pts.g, pts.b)), sm = max(spec.r, max(spec.g, spec.b));
+  if (pm > 0.001) pts *= knee * (1.0 - exp(-pm / knee)) / pm;
+  if (sm > 0.001) spec *= 0.8 * (1.0 - exp(-sm / 0.8)) / sm;
   vec3 col = alb * (light + pts) + spec * u_spec * alb.g * 2.0;
+  float cm = max(col.r, max(col.g, col.b)); // and what is left above 0.7 is squeezed with its hue kept
+  if (cm > 0.7 && pm > 0.001) col *= mix(1.0, (0.7 + 0.3 * (1.0 - exp(-(cm - 0.7) / 0.3))) / cm, min(1.0, pm * 4.0) * nh.a);
   if (u_dbg == 1) col = vec3(nh.rg, nh.b * 4.0);
   else if (u_dbg == 2) col = vec3(shS);
   else if (u_dbg == 3) col = pts;
