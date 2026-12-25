@@ -478,7 +478,7 @@ function drawCrater(d) {
 
 /* the stratagem light column, from the beacon to the top of the screen */
 function drawBeam(x, y, rgb, a) {
-  const top = G.cam.y - VH / 2 / SCALE - 60;
+  const top = viewTopY(60);
   if (y < top) return;
   const H = y - top, pulse = 1 + 0.15 * Math.sin(G.t * 6 * TAU), k = 1 / SCALE;
   ctx.globalCompositeOperation = 'lighter';

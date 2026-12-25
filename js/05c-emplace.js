@@ -319,7 +319,7 @@ function empMarkers() {
 function drawEmplace(vis, top) {
   for (const e of EMP.list) {
     if (!!top !== e.man || !vis(e.x, e.y, e.d.kind === 'wall' ? e.d.len : 80)) continue;
-    if (e.d.kind === 'wall') drawWall(e); else drawGunNest(e);
+    v25Put(e.d.kind === 'wall' ? drawWall : drawGunNest, e);
   }
 }
 function drawWall(e) {
@@ -420,10 +420,10 @@ function drawGunNest(e) {
 
 /* ---------- screen space (after the lighting, fog and night, so tags show through them) ---------- */
 function drawPings() {
-  const p = G.player, Z = SCALE, sx = x => (x - G.cam.x) * Z + VW / 2, sy = y => (y - G.cam.y) * Z + VH / 2;
+  const p = G.player, Z = SCALE, sx = x => w2sx(x), sy = (x, y) => w2sy(y, groundZ(x, y));
   ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif';
   for (const t of PING.tags) {
-    const a = t.a, x = sx(a.x), y = sy(a.y); if (x < -60 || y < -60 || x > VW + 60 || y > VH + 60) continue;
+    const a = t.a, x = sx(a.x), y = sy(a.x, a.y); if (x < -60 || y < -60 || x > VW + 60 || y > VH + 60) continue;
     drawReconTrack(t,x,y);
     const pop = Math.max(0, 1 - (G.t - t.t0) * 4), R = (a.r * 1.5 + 6) * Z * (1 + pop * 0.6), al = Math.min(1, t.t), c = R * 0.45;
     ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(G.t * 1.5) * 0.25); ctx.globalAlpha = al;
@@ -437,7 +437,7 @@ function drawPings() {
   }
   const wp = PING.wp;
   if (wp) {
-    const x = sx(wp.x), y = sy(wp.y), pulse = 0.5 + 0.5 * Math.sin(G.t * 4), pop = Math.max(0, 1 - (G.t - wp.t0) * 3), al = Math.min(1, wp.t / 2);
+    const x = sx(wp.x), y = sy(wp.x, wp.y), pulse = 0.5 + 0.5 * Math.sin(G.t * 4), pop = Math.max(0, 1 - (G.t - wp.t0) * 3), al = Math.min(1, wp.t / 2);
     if (x > -40 && y > -40 && x < VW + 40 && y < VH + 80) {
       ctx.globalAlpha = al;
       ctx.strokeStyle = 'rgba(90,255,210,' + (0.35 + 0.4 * pulse) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, (14 + pulse * 6 + pop * 30) * Z, (7 + pulse * 3 + pop * 15) * Z, 0, 0, TAU); ctx.stroke();

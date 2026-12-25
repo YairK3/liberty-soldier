@@ -1441,7 +1441,7 @@ function drawFlyerMarks() {
     if (a.type === 'flyer' && (a.state === 1 || a.state === 2)) { x = a.tx; y = a.ty; f = a.state === 1 ? 1 - clamp(a.stT / 0.6, 0, 1) * 0.6 : 1; R = 26; }
     else if (a.type === 'burrower' && a.state === 1) { x = a.x; y = a.y; f = 1 - clamp(a.stT / 0.7, 0, 1); R = 50; }
     else continue;
-    const sx = (x - G.cam.x) * z + VW / 2, sy = (y - G.cam.y) * z + VH / 2;
+    const sx = w2sx(x), sy = w2sy(y, groundZ(x, y));
     if (sx < -100 || sy < -100 || sx > VW + 100 || sy > VH + 100) continue;
     const pulse = 0.5 + 0.5 * Math.sin(G.t * 26), r = R * z * (0.45 + 0.55 * f);
     ctx.fillStyle = 'rgba(10,4,2,' + (0.12 + 0.18 * f) + ')'; ctx.beginPath(); ctx.ellipse(sx, sy, r, r * 0.7, 0, 0, TAU); ctx.fill();

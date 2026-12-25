@@ -1358,7 +1358,7 @@ function updateEffects(dt) {
     p.life -= dt;
     // Expire remote cosmetic particles without integrating invisible debris.
     if (p.life <= 0 || Math.abs(p.x - G.cam.x) > VW / SCALE / 2 + 900 ||
-        Math.abs(p.y - G.cam.y) > VH / SCALE / 2 + 900) { p.life = 0; continue; }
+        Math.abs(p.y - G.cam.y) > VH / SCALE / 2 / V25.KY + 900) { p.life = 0; continue; }
     const f = Math.pow(p.drag, dt * 60);
     p.vx *= f; p.vy *= f;
     p.x += p.vx * dt; p.y += p.vy * dt; p.size += p.grow * dt;

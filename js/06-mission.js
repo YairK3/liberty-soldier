@@ -33,7 +33,7 @@ function startMission(level) {
   for (const d of DECALS) d.on = false;
   for (const pr of POD_PROPS) pr.on = false;
   G.player = newPlayer(w.start.x, w.start.y);
-  G.cam.x = w.start.x; G.cam.y = w.start.y;
+  G.cam.x = w.start.x; G.cam.y = w.start.y; G.cam.z = 0;
   G.diffIdx = G.daily ? 2 : clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); // a Daily Op is always Hard
   G.diff = Object.assign({ speed: 1 }, DIFFS[G.diffIdx]); // a copy: modifiers edit it
   G.mods = playerMods().filter(id => modById(id)); G.modPay = 0;
