@@ -81,6 +81,10 @@ try {
   await page.evaluate(() => { __g.god(); __g.win(); G.extractT = 9; const e = G.world.extract; G.shuttle = { x: e.x - 400, y: e.y - 150, h: 400, state: 'approach', t: 0, ramp: 0, board: 0 }; __g.tp(e.x + 120, e.y + 80); });
   await sleep(3000);
   check(await page.evaluate(() => G.state === 'play' || G.state === 'over'), 'the Heron comes in without errors');
+  // an unbalanced restore in one queued drawing wipes out everything drawn after it, without an error
+  const ends = await page.evaluate(() => { const f = V25Q.flush, out = []; const e = G.world.extract; V25Q.flush = function () { const n = this.fn.slice(0, this.n).map(q => q.name), a = ctx.getTransform(); f.call(this); const b = ctx.getTransform(); out.push(a.a === b.a && a.d === b.d && a.e === b.e && a.f === b.f, n.length); };
+    try { for (const [h, state] of [[400, 'approach'], [90, 'land'], [0, 'wait']]) { G.shuttle = { x: e.x, y: e.y, h, state, t: 0.2, ramp: h ? 0 : 1, board: 0 }; draw(1 / 60); } } finally { V25Q.flush = f; } return out; });
+  check(ends.length === 6 && ends[0] && ends[2] && ends[4] && ends[1] > 0, 'the depth queue leaves the camera as it found it with the Heron in the air, landing and on the pad ' + JSON.stringify(ends));
 } catch (e) { failures.push(String(e && e.stack || e)); }
 for (const e of errors) failures.push(e);
 await browser.close(); server.close();

@@ -133,7 +133,7 @@ function pl25Air() {
 function pl25AirDone(n) { return pl25Ok(n); }
 const HER25 = { jet: [[-32, 62, 47], [-32, -62, 47]], red: [-20, -74, 88], grn: [-20, 74, 88], gun: [67, 43, 31] };
 function drawHeron25(s) {
-  const h = heronAt(s).h, p = G.player, P = PL25, fly = h > 45, t = G.t; // heronAt (09b-falls): it brakes into the touchdown pl25Begin(s.x, s.y, h);
+  const h = heronAt(s).h, p = G.player, P = PL25, fly = h > 45, t = G.t; pl25Begin(s.x, s.y, h); // heronAt (09b-falls): it brakes into the touchdown
   if (P.shade) { P.a = clamp(1 - h / 900, 0.3, 1); pl25Cell('ship-heron', fly ? 0 : s.ramp > 0.5 ? 2 : 1); pl25End(); return; }
   const under = h < 60 && s.state !== 'leave' && !p.dead && p.x > s.x - 62 && p.x < s.x + 150 && p.y > s.y - 125 && p.y < s.y + 55, o = s.fa === undefined ? 1 : s.fa; // see the soldier under the hull
   P.a = s.fa = o + ((under ? 0.5 : 1) - o) * 0.09; P.ga = 0.9;
