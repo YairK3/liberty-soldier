@@ -1,7 +1,7 @@
 /* 2.5D light lab: a small ash-planet scene for js/08y-lit25.js, without the game. The sprites are stand-ins, raycast here from
    simple solid shapes with the tilted camera into a colour canvas and an NH canvas (see 08y for the encoding).
    LAB.scene(name, o) draws one still; tools/25d/shot.mjs takes the pictures. */
-D25.on = true;
+LIT25.sunBaked = false; // the stand-in sprites have no baked sun: shade them live
 const LAB = { k: 1.25, spr: {}, img: {}, W: 1280, H: 800 };
 const labRng = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /* solids: { e: [x,y,z, rx,ry,rz, turn], c: [r,g,b] } an ellipsoid, { s: [x0,y0,z0, x1,y1,z1, r0,r1], c } a tapered capsule; world units, z up, y toward the camera */
@@ -13,7 +13,7 @@ function labDist(q, x, y, z) {
 }
 /* o: { r: half width, top: height, res: px per unit, rough: bump size, f: bump frequency } */
 function labSprite(solids, o) {
-  const { sy, hz } = D25, res = o.res || 2, r = o.r, top = o.top, w = Math.ceil(r * 2 * res), up = r * sy + top * hz, h = Math.ceil((up + r * sy) * res);
+  const { KY: sy, KZ: hz } = V25, res = o.res || 2, r = o.r, top = o.top, w = Math.ceil(r * 2 * res), up = r * sy + top * hz, h = Math.ceil((up + r * sy) * res);
   const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, col = mk(), nh = mk(), gc = col.getContext('2d'), gn = nh.getContext('2d'), A = gc.createImageData(w, h), B = gn.createImageData(w, h);
   const bump = o.rough || 0, f = o.f || 0.2; let hit = null;
   const D = (x, y, z) => { let d = 1e9; for (const q of solids) { const v = labDist(q, x, y, z); if (v < d) { d = v; hit = q; } } if (bump && d < bump * 4) d += bump * (Math.sin(x * f + 1.3) * Math.sin(y * f * 1.1) * Math.sin(z * f * 0.9 + 0.5) + 0.45 * Math.sin(x * f * 2.7) * Math.sin(y * f * 2.3 + 2) * Math.sin(z * f * 2.9)); return Math.max(d, -z); };
@@ -58,7 +58,7 @@ function labScene(o) {
   o = o || {}; if (o.step) { labSeed = o.seed || 1; G.t = 0; for (const l of LIGHTS) l.life = 0; if (o.start) o.start(); for (let i = Math.round((o.time || 0) * 60); i > 0; i--) { G.t += 1 / 60; for (const l of LIGHTS) if (l.life > 0) l.life -= 1 / 60; o.step(1 / 60); } }
   const g = LAB.g, k = LAB.k, W = LAB.W, H = LAB.H, ox = -W / 2 / k, oy = -H / 2 / k;
   GLX.begin(); lit25Begin(W, H, { k, ox, oy });
-  g.setTransform(k, 0, 0, k * D25.sy, -ox * k, -oy * k); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  g.setTransform(k, 0, 0, k * V25.KY, -ox * k, -oy * k); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   for (let y = -2; y < 2; y++) for (let x = -2; x < 2; x++) g.drawImage(LAB.img.ground, x * 512, y * 512, 512.5, 512.5);
   g.setTransform(k, 0, 0, k, -ox * k, -oy * k); if (o.under) o.under(g);
   const T = LAB_THINGS.concat(o.things || []).sort((a, b) => a[2] - b[2]), n = lit25Ctx(g);

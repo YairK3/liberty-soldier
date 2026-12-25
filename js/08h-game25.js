@@ -4,9 +4,9 @@
      g25Update(dt)                                from updateEffects (04-entities)
      g25Clear()                                   from startMission
      g25Begin(cam), g25Ground(), g25Light(lm), g25Over()   the frame, in this order (09-render):
-        start of draw -> marks and shadows on the ground -> [sprites, also into lit25Ctx(ctx)] -> the light pass in place of
+        g25Begin at the start of draw -> marks and shadows on the ground -> [sprites, also into lit25Ctx(ctx)] -> the light pass in place of
         the light-map multiply -> smoke, fire, beams, tracers and weather on top. g25Glow(E) feeds the bloom map. */
-const G25 = { fires: new WeakMap(), lasers: new WeakMap(), GUN: 21, cam: null, flame: 0 };
+const G25 = { fires: new WeakMap(), lasers: new WeakMap(), GUN: V25.AIM_Z, cam: null, flame: 0 };
 function g25On() { return LIT25.on && fx25On(); }
 /* height above the local ground of something in the game: its own z when it has one */
 function g25Z(o, def) { return o && o.z != null ? Math.max(o.z, def * 0.3) : def; }
@@ -28,17 +28,19 @@ function g25Update(dt) {
 }
 
 /* ---------- the frame ---------- */
-/* cam = { k, ox, oy }: device px per world unit, and the projected world position of the buffer's top-left pixel */
-function g25Begin(cam) { const c = GLX.main; if (!lit25Begin(c ? c.width : 1, c ? c.height : 1, cam)) return false; G25.cam = cam; g25Queue(); return true; }
+/* the camera of this frame from 01b-view25d (sx, sy = shake), as { k, ox, oy }: device px per world unit, and the projected world position of the buffer's top-left pixel */
+const G25_CAM = { k: 1, ox: 0, oy: 0 };
+function g25Begin(sx, sy) { if (!lit25Enabled()) { LIT25.on = false; return false; } const c = GLX.main, cam = G25_CAM; cam.k = SCALE * DPR; cam.ox = G.cam.x - (VW / 2 + sx) / SCALE; cam.oy = G.cam.y * V25.KY - camZ() * V25.KZ - (VH / 2 + sy) / SCALE; if (!lit25Begin(c ? c.width : 1, c ? c.height : 1, cam)) return false; G25.cam = cam; g25Queue(); return true; }
 function g25Frame(fn) { const m = ctx.getTransform(), c = G25.cam; ctx.setTransform(c.k, 0, 0, c.k, -c.ox * c.k, -c.oy * c.k); fn(); ctx.setTransform(m); }
 
 /* what is in the air this frame, read from the game's own state */
 function g25Queue() {
-  const gun = G25.GUN, C = LIT25.cam, W = LIT25.nh.width / C.k, H = LIT25.nh.height / C.k, near = (x, y, m) => x > C.ox - m && x < C.ox + W + m && y * D25.sy > C.oy - m && y * D25.sy < C.oy + H + m * 2;
+  const gun = G25.GUN, C = LIT25.cam, W = LIT25.nh.width / C.k, H = LIT25.nh.height / C.k, near = (x, y, m) => x > C.ox - m && x < C.ox + W + m && y * V25.KY > C.oy - m && y * V25.KY < C.oy + H + m * 2;
   for (const b of BULLETS) { if (!b.on || !g25Tracer(b) || !near(b.x, b.y, 60)) continue;
     const fl = Math.min(1, (b.max - b.life) * 40), k = b.pierce ? 0.03 : 0.026 * fl, h = g25Z(b, gun) + d25G(b.x, b.y); sky25Tracer(b.x - b.vx * k, b.y - b.vy * k, h, b.x, b.y, h, b.pierce ? '120,220,255' : g25Col(b.color), b.pierce ? 3.4 : 2); }
   for (const L of G.lasers) sky25Laser(L.x, L.y, 8 - L.life, 16);
   for (const L of ARS.lances) sky25Strike(L.x, L.y, clamp(0.12 + L.t / 0.6 * 0.88, 0, 1));
+  for (const b of G.beams) sky25Column(b.x, b.y, '200,240,255', 1 - b.t / b.max);
   for (const b of G.beacons) if (b.landed) sky25Column(b.x, b.y, catRgb(b.c), 1);
   const p = G.player; if (p.dropT > 0 && p.reinforce) sky25Column(p.x, p.y, '90,170,255', 1);
   if (p.dropT > 0 && p.dropT < 1.1) sky25Shell(p.x, p.y, 1 - p.dropT / 1.1, 'pod');
@@ -50,9 +52,11 @@ function g25Queue() {
     if (w.pal.deco === 'ash') sky25Weather('ash', 0.55, V);
     const k = w.weather; if ((k === 'fog' || k === 'ashstorm' || k === 'duststorm') && WX.dens > 0.02) sky25Weather(k, WX.dens, V);
     if (TERR.rainK > 0.02) sky25Weather('acidrain', TERR.rainK, V);
-    SKY25.eye = SKY25.eye || {}; SKY25.eye.x = p.x; SKY25.eye.y = p.y; SKY25.eye.r = 230; SKY25.eye.k = 0.35;
+    SKY25.eye = SKY25.eye || {}; SKY25.eye.x = p.x; SKY25.eye.y = p.y; SKY25.eye.r = WEATHER[k] ? WEATHER[k].clear : 230; SKY25.eye.k = 0.35;
   }
 }
+/* the parts of the moving air drawn above; 08-fx, 08b and 08c skip theirs */
+function g25Air(k) { return g25On() && (k === 'ash' || k === 'fog' || k === 'ashstorm' || k === 'duststorm' || k === 'acidrain'); }
 /* bullets drawn here as tracers (the rest, bolts, orbs, acid, rockets and flames, keep their own drawing) */
 function g25Tracer(b) { return b.from !== 1 && !b.blast && !b.flame; }
 const G25C = new Map();
@@ -69,4 +73,5 @@ function g25Light(lm) {
   return lit25Pass(lm);
 }
 function g25Over() { if (g25On()) g25Frame(() => { fx25Draw(); sky25Draw(); }); }
-function g25Glow(E) { if (g25On()) { fx25Glow(E); sky25Glow(E); } }
+/* gg = the glow map's context, in the world transform: E gets screen-world coordinates, so the ground squash comes off meanwhile */
+function g25Glow(E, gg) { if (!g25On()) return; const m = gg.getTransform(); gg.setTransform(m.a, 0, 0, m.a, m.e, m.f); fx25Glow(E); sky25Glow(E); gg.setTransform(m); }

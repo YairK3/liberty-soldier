@@ -195,8 +195,9 @@ function drawEnvOverlay(dt, hi) {
   // driving snow or grit. The clear pocket round the soldier follows WEATHER[k].clear and .veil exactly as the sight rules do.
   if (FX.weather) {
     const wk = k && dens > 0.03 ? k : null;
-    atmAir(hi, wk, dens, psx, psy, ca, sa, air);
-    if (wk && wk !== 'fog') atmStorm(wk, dens, air, !hi || FX.reducedWeather);
+    const own = g25Air(wk); // 2.5D: fog and storms with height (08g)
+    if (!own) atmAir(hi, wk, dens, psx, psy, ca, sa, air);
+    if (wk && wk !== 'fog' && !own) atmStorm(wk, dens, air, !hi || FX.reducedWeather);
   }
   if (FLARES.length) { // flare heads shine through fog and darkness; on low the lit pool is a cheap additive disc
     ctx.globalCompositeOperation = 'lighter';

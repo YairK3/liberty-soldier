@@ -10,7 +10,7 @@ const root = resolve(fileURLToPath(new URL('../', import.meta.url))), types = { 
 const server = createServer(async (req, res) => { try { const f = resolve(root, '.' + decodeURIComponent(new URL(req.url, 'http://x').pathname)); if (!f.startsWith(root + sep)) throw 0; res.writeHead(200, { 'Content-Type': types[extname(f)] || 'application/octet-stream' }).end(await readFile(f)); } catch { res.writeHead(404).end(); } });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto('http://127.0.0.1:' + server.address().port + '/tools/25d/lab.html'); await page.waitForFunction(() => LAB.ready || LAB.err, null, { timeout: 120000 });
+await page.goto('http://127.0.0.1:' + server.address().port + '/tools/25d/lab.html?view=25d'); await page.waitForFunction(() => LAB.ready || LAB.err, null, { timeout: 120000 });
 const r = await page.evaluate(() => {
   if (LAB.err) return { err: LAB.err };
   const at = (x, y, h, n = 7) => { const c = LIT25.cam, X = Math.round((x - c.ox) * c.k), Y = Math.round((d25Y(y, h) - c.oy) * c.k), p = GLX.pixels(X - (n >> 1), Y - (n >> 1), n, n); let s = 0; for (let i = 0; i < p.length; i += 4) s += p[i] + p[i + 1] + p[i + 2]; return s / (n * n * 3); };
@@ -29,7 +29,7 @@ const r = await page.evaluate(() => {
     const n = mk((x, y, h, d, i) => { const v = lit25ToWorld([x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))]); for (let q = 0; q < 3; q++) d[i + q] = 127.5 + 127.5 * v[q]; }), h = mk((x, y, z, d, i) => { d[i] = Math.min(255, z * 4); });
     LIT25.on = true; const s = lit25Atlas(K.col, n, h, LIT25.HMAX / 4), g = ctx, rd = src => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, 200, 200); g.drawImage(src, 0, 0, W >> 1, H >> 1); return GLX.pixels(0, 0, W >> 1, H >> 1); }, a = rd(K.nh), b = rd(s); let e = 0; for (let i = 0; i < a.length; i++) e += Math.abs(a[i] - b[i]); o.conv = e / a.length; }
   for (const n in LAB_SCENES) labScene(LAB_SCENES[n].step ? { time: 0.2, ...LAB_SCENES[n] } : LAB_SCENES[n]);
-  o.scenes = Object.keys(LAB_SCENES).length; fx25Clear(); sky25Clear(); D25.on = false; o.off = [lit25Begin(100, 100), lit25Pass(null), fx25On()]; D25.on = true; return o;
+  o.scenes = Object.keys(LAB_SCENES).length; fx25Clear(); sky25Clear(); V25.on = false; o.off = [lit25Begin(100, 100), lit25Pass(null), fx25On()]; V25.on = true; return o;
 });
 await browser.close(); server.close(); console.log(r);
 assert.equal(r.err, undefined); assert.deepEqual(errors, []);

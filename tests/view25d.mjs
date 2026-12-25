@@ -1,0 +1,66 @@
+// The 2.5D view (docs/25d.md): projection, aiming, depth sorting and the baking camera, plus a short fight drawn in both views.
+//   node tests/view25d.mjs
+import { readFile } from 'node:fs/promises';
+import { game } from './harness.mjs';
+
+const failures = [];
+const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
+
+async function view(query, on) {
+  console.log(query);
+  const fx = await game({ freeze: true, seed: 47, viewport: { width: 1000, height: 620 }, init: () => localStorage.setItem('liberty.guide.seen', '1') });
+  const page = fx.page;
+  await page.goto(fx.url + query);
+  await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
+  const r = await page.evaluate(() => {
+    const out = { on: V25.on, ky: V25.KY, kz: V25.KZ };
+    SAVE.difficulty = 1; SAVE.diffSet = true; G.wantTut = false; SAVE.tutDone = true; window.__faction = 'bugs';
+    document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
+    startMission(5); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
+    const p = G.player; p.dropT = p.climbT = p.reinforce = 0; p.hp = 1e9;
+    G.zoom = 1.2; SCALE = BASE_SCALE * G.zoom; G.cam.x = p.x + 30; G.cam.y = p.y - 20;
+    const near = (a, b) => Math.abs(a - b) < 1e-3;
+    out.round = [0, 40].every(cz => { G.cam.z = cz; return [[0, 0, 0], [120, -80, 0], [-60, 90, 35]].every(([x, y, z]) => { x += p.x; y += p.y; const q = s2wAt(w2sx(x), w2sy(y, z), z); return near(q.x, x) && near(q.y, y); }); });
+    // the canvas transforms put a point exactly where w2sx / w2sy say
+    const g = document.createElement('canvas').getContext('2d'), at = z => { const m = g.getTransform(), y = p.y + 50 + v25Lift(z); return [m.a * (p.x + 70) + m.e, m.d * y + m.f]; };
+    out.xf = [0, 25].every(cz => { G.cam.z = cz; return [0, 30].every(z => { worldXf(g, 1, 3, -4); const a = at(z); g.resetTransform(); worldMul(g, 3, -4); const b = at(z); const zz = V25.on ? z : 0;
+      return near(a[0], b[0]) && near(a[1], b[1]) && near(a[0], w2sx(p.x + 70, 3)) && near(a[1], w2sy(p.y + 50, zz, -4)); }); });
+    G.cam.z = 0;
+    const m = screenToWorld(w2sx(p.x + 200), w2sy(p.y - 90, V25.AIM_Z)); // the cursor on the middle of a bug's body
+    out.aim = near(m.x, p.x + 200) && near(m.y, p.y - 90);
+    const seq = []; for (const y of [30, 10, 20, 10]) V25Q.add(v25Key(y, 0), (a, b) => seq.push(a + b), y, seq.length + V25Q.n * 0.01);
+    v25Flush(); out.seq = seq.map(Math.floor).join(); out.empty = V25Q.n === 0;
+    const o = {}; let f = 1; for (let i = 0; i < 90; i++) f = v25Fade(o, p.x, p.y + 30, 40, 80, 1 / 60);
+    out.behind = f; for (let i = 0; i < 90; i++) f = v25Fade(o, p.x, p.y - 30, 40, 80, 1 / 60); out.front = f;
+    for (let i = 0; i < 8; i++) spawnAlien(['skitter', 'hunter', 'brute', 'spitter'][i % 4], p.x + 150 + i * 20, p.y - 80 + i * 20, true, true);
+    buildAlienGrid();
+    for (let i = 0; i < 150; i++) { mouse.sx = 700; mouse.sy = 250; mouse.down = i % 40 < 20; p.hp = 1e9; simulationStep(); if (i % 15 === 0) { updateHUD(1 / 60); draw(1 / 60); } }
+    out.play = G.state; out.left = V25Q.n;
+    return out;
+  });
+  check(r.on === on && (on ? Math.abs(r.ky - 0.81915) < 1e-4 : r.ky === 1 && r.kz === 0), 'the switch is ' + (on ? 'on' : 'off'));
+  check(r.round, 'screen -> world -> screen round trips, with the camera on low and high ground');
+  check(r.xf, 'the canvas transforms agree with w2sx / w2sy');
+  check(r.aim, "the cursor on a bug's body aims at the bug");
+  check(r.seq === '10,10,20,30' && r.empty, 'the depth queue draws far to near and empties');
+  check(on ? r.behind < 0.4 && r.front > 0.98 : r.behind === 1 && r.front === 1, on ? 'a tall thing fades while the soldier is behind it and comes back' : 'nothing fades top-down');
+  check(r.play === 'play' && r.left === 0, 'a short fight on level 5 plays and draws');
+  if (on) {
+    for (const f of ['lib.js', 'lib25d.js']) await page.evaluate(src => { (window.__src ||= []).push(src); }, await readFile(new URL('../tools/bake/' + f, import.meta.url), 'utf8'));
+    const b = await page.evaluate(() => new Function(window.__src.join('\n') + `
+      const n = 64, H = new Float32Array(n * n), A = new Float32Array(n * n * 3).fill(0.6), al = new Float32Array(n * n);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const q = 24 * 24 - (x - 32) ** 2 - (y - 32) ** 2; if (q > 0) { H[y * n + x] = Math.sqrt(q); al[y * n + x] = 1; } }
+      const s = renderHeight25(H, A, n, n, { alpha: al }), px = (c, x, y) => [...c.getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data];
+      const apex = project25(0, 0, 24, 1), tt = px(s.normal, s.ax, s.ay + apex[1] + 1);
+      return { cam: [CAM25.KY, CAM25.KZ, CAM25.SUN], top: tt, hi: px(s.height, s.ax, s.ay + apex[1] + 1), front: px(s.color, s.ax, s.ay + 12), back: px(s.color, s.ax, s.ay - 30), size: [s.w, s.h] };`)());
+    const rt = await page.evaluate(() => [V25.KY, V25.KZ, V25.SUN]);
+    check(JSON.stringify(rt) === JSON.stringify(b.cam), 'the game and the bakers use the same camera and sun');
+    check(Math.abs(b.top[0] - 128) < 8 && Math.abs(b.top[1] - 128) < 14 && b.top[2] > 240 && b.hi[0] > 235 && b.front[3] === 255 && b.back[3] === 0, 'a baked dome has its apex, normals and height where the camera puts them');
+  }
+  check(!fx.errors.length, 'no page errors' + (fx.errors.length ? ': ' + fx.errors.join(' | ') : ''));
+  await fx.browser.close(); fx.server?.close?.();
+}
+await Promise.all([view('?canvas2d', false), view('?canvas2d&view=25d', true)]);
+await view('?webgl&view=25d', true);
+console.log(failures.length ? `\n${failures.length} problem(s).` : '\nAll good.');
+process.exit(failures.length ? 1 : 0);

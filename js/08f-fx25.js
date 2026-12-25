@@ -142,7 +142,7 @@ function fx25Clear() { for (const q of FX25.P) q.on = q.listed = false; FX25.n =
 
 function fx25Update(dt) {
   if (!fx25On()) return; if (!FX25.A) { fx25BakeStep(); }
-  const P = FX25.P, O = FX25.ORD, K = FX25.KEY, wx = G.wind.x, wy = G.wind.y, sy = D25.sy, hz = D25.hz;
+  const P = FX25.P, O = FX25.ORD, K = FX25.KEY, wx = G.wind.x, wy = G.wind.y, sy = V25.KY, hz = V25.KZ;
   for (const c of FX25.caps) { c.t += dt; const u = c.t / c.T, e = 1 - Math.exp(-2.1 * u); c.h = c.r * (0.3 + c.up * e); c.R = c.r * (0.2 + 0.5 * e); c.rho = c.r * (0.16 + 0.16 * e); c.w = 5.2 * Math.exp(-1.5 * u); c.x += wx * 0.9 * dt * e; c.y += wy * 0.9 * dt * e; }
   while (FX25.caps.length && FX25.caps[0].t > 9) FX25.caps.shift();
   let m = 0;
@@ -156,7 +156,7 @@ function fx25Update(dt) {
     if (q.cap) { // carried round the rolling ring of a mushroom cap: up through the middle, out over the top, down the outside
       const c = q.cap; q.cp -= c.w * dt; const R = c.R * q.cr + Math.cos(q.cp) * c.rho; q.x = c.x + Math.cos(q.ca) * R; q.y = c.y + Math.sin(q.ca) * R; q.h = c.h + Math.sin(q.cp) * c.rho * 1.1 + q.lift * c.r; q.rot += q.spin * dt; continue; }
     q.vh += (q.rise - q.grav) * dt; q.x += (q.vx + wx * q.wind) * dt; q.y += (q.vy + wy * q.wind) * dt; q.h += q.vh * dt; q.rot += q.spin * dt;
-    const fl = D25.groundH ? d25G(q.x, q.y) - q.gz : 0; // the ground may be higher or lower than where it was thrown up
+    const fl = typeof hAt === 'function' ? d25G(q.x, q.y) - q.gz : 0; // the ground may be higher or lower than where it was thrown up
     if (q.h < fl) { q.h = fl;
       if (q.k === FX25_ROCK) { if (q.vh < -70) { q.vh *= -0.34; q.vx *= 0.55; q.vy *= 0.55; q.spin *= 0.5; if (q.s0 > 4 && Math.random() < 0.5) { const d = fx25Dust(q.x, q.y, q.s0 * 1.2, q.s0 * 4, 0.7, 0.3); d.vh = 14; } } else { q.vh = q.grav = q.vx = q.vy = q.spin = q.trail = 0; } }
       else if (q.k === FX25_DROP) { if (q.splat) { const m = fx25Splat(q.x, q.y, q.splat, q.r * 0.85, q.g * 0.8, q.b * 0.75, 9), e = rand(1.05, 1.9); m.rot = Math.atan2(q.vy, q.vx); m.sx = e; m.sy = 1 / e; } q.on = q.listed = false; m--; continue; }
@@ -297,7 +297,7 @@ function fx25Lights() {
 /* ---------- drawing ---------- */
 function fx25Start() { const m = ctx.getTransform(), X = FX25.xf; X.a = m.a; X.b = m.b; X.c = m.c; X.d = m.d; X.e = m.e; X.f = m.f; X.w = LIT25.nh ? LIT25.nh.width : 1e5; X.h = LIT25.nh ? LIT25.nh.height : 1e5; FX25.quads = 0; }
 function fx25End() { const X = FX25.xf; ctx.setTransform(X.a, X.b, X.c, X.d, X.e, X.f); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-/* one quad: cell of a tinted sheet centred on screen-world (x, y), half sizes w, h, turned by rot, then flattened by q (1 = upright billboard, D25.sy = lying on the ground) */
+/* one quad: cell of a tinted sheet centred on screen-world (x, y), half sizes w, h, turned by rot, then flattened by q (1 = upright billboard, V25.KY = lying on the ground) */
 function fx25Q(tn, sx, sy, sw, sh, x, y, w, h, rot, q, r, g, b, a) {
   const X = FX25.xf, px = X.a * x + X.e, py = X.d * y + X.f, R = (w > h ? w : h) * 1.42 * X.d; if (px < -R || py < -R || px > X.w + R || py > X.h + R) return; // the camera never turns, so X.b = X.c = 0
   const c = rot ? Math.cos(rot) : 1, s = rot ? Math.sin(rot) : 0, t = tn.glTint; t[0] = r > 255 ? 255 : r; t[1] = g > 255 ? 255 : g; t[2] = b > 255 ? 255 : b; t[3] = 1;
@@ -313,7 +313,7 @@ function fx25Amb() { // the light smoke gets from sun and sky
 
 function fx25DrawGround() {
   if (!LIT25.on || !FX25.A || !FX25.n) return; fx25Start();
-  const P = FX25.P, O = FX25.ORD, A = FX25.A, sy = D25.sy, sun = FX25.sw || (FX25.sw = lit25ToWorld(LIT25.sunView)), sk = LIT25.sunK, shx = -sun[0] / sun[2] * sk, shy = -sun[1] / sun[2] * sk;
+  const P = FX25.P, O = FX25.ORD, A = FX25.A, sy = V25.KY, sun = FX25.sw || (FX25.sw = lit25ToWorld(LIT25.sunView)), sk = LIT25.sunK, shx = -sun[0] / sun[2] * sk, shy = -sun[1] / sun[2] * sk;
   ctx.globalCompositeOperation = 'source-over';
   for (let z = FX25.n; z-- > 0;) { const q = P[O[z]]; if (q.k !== FX25_MARK) continue; if (!q.on || q.delay > 0) continue; // marks sort to the end of the list
     const k = q.t / q.life, s = q.cool > 1 ? q.s0 + (q.s1 - q.s0) * (1 - Math.exp(-q.t * q.cool)) : q.s1, a = fx25Fade(q, k);
@@ -327,14 +327,14 @@ function fx25DrawGround() {
 
 /* light from the point lights at a spot, for smoke, dirt and blood: colour into lit[0..2] (0..1+), screen angle it comes from into lit[3] */
 function fx25At(x, y, h, s) {
-  const o = FX25.lit, L = LIT25.L, sy = D25.sy, hz = D25.hz; let r = 0, g = 0, b = 0, vx = 0, vy = 0;
+  const o = FX25.lit, L = LIT25.L, sy = V25.KY, hz = V25.KZ; let r = 0, g = 0, b = 0, vx = 0, vy = 0;
   for (let i = 0; i < LIT25.n; i++) { const l = L[i], dx = l.x - x, dy = l.y - y, dh = l.h - h, d2 = dx * dx + dy * dy + dh * dh; if (d2 >= l.rad * l.rad) continue;
     const d = Math.sqrt(d2), at = (1 - d / l.rad) * (1 - d / l.rad) * l.a, sx = dx, su = dy * sy - dh * hz, near = d < s ? d / s : 1, w = at * (l.r + l.g) / 510 / (d + 8); r += l.r * at; g += l.g * at; b += l.b * at; vx += sx * w * near; vy += su * w * near; }
   const m = 1 / (255 + 0.55 * (r > g ? r : g)); o[0] = r * m; o[1] = g * m; o[2] = b * m; o[3] = Math.atan2(vy, vx); return o;
 }
 function fx25Draw() {
   if (!LIT25.on || !FX25.A || !FX25.n) return; fx25Start();
-  const P = FX25.P, O = FX25.ORD, A = FX25.A, n = FX25.n, sy = D25.sy, hz = D25.hz, C = FX25_CELL, amb = fx25Amb(), ar = amb[0], ag = amb[1], ab = amb[2], DS = FX25_DIRS / TAU, sunA = LIT25.sunK > 0.05 ? Math.atan2(-LIT25.sunView[1], LIT25.sunView[0]) : -Math.PI / 2, X = FX25.xf, t = G.t;
+  const P = FX25.P, O = FX25.ORD, A = FX25.A, n = FX25.n, sy = V25.KY, hz = V25.KZ, C = FX25_CELL, amb = fx25Amb(), ar = amb[0], ag = amb[1], ab = amb[2], DS = FX25_DIRS / TAU, sunA = LIT25.sunK > 0.05 ? Math.atan2(-LIT25.sunView[1], LIT25.sunView[0]) : -Math.PI / 2, X = FX25.xf, t = G.t;
   lit25Depth(true); // from here on, hidden behind whatever stands nearer the camera
   // glow lying on the ground first
   ctx.globalCompositeOperation = 'lighter';

@@ -187,7 +187,7 @@ function glowDisc(x, y, r, rgb, a) {
 function renderLighting(w, sx, sy, vis, dt) {
   if (!FX.light) fxResize();
   const lg = FX.lctx, gg = FX.gctx, p = G.player, cx = G.cam.x, cy = G.cam.y;
-  const setT = (g, k) => g.setTransform(SCALE * k, 0, 0, SCALE * k, (VW / 2 + sx - cx * SCALE) * k, (VH / 2 + sy - cy * SCALE) * k);
+  const setT = (g, k) => worldXf(g, k, sx, sy);
   lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1;
   const amb = ambientNow(w.pal);
   lg.fillStyle = ATM.litS; lg.fillRect(0, 0, FX.light.width, FX.light.height); // sunlit (or moonlit) ground ...
@@ -202,7 +202,7 @@ function renderLighting(w, sx, sy, vis, dt) {
 
   // the soldier: flashlight cone + a warm fill around them
   if (p.dropT > 0 && p.dropT < 1.1) { const f = p.dropT / 1.1, h = f * POD_H, px = p.x - Math.sin(POD_TILT) * h; L(px, p.y - h, 80 + (1 - f) * 180, '255,170,80', 0.9); E(px, p.y - h, 40, '255,190,110', 0.9); }
-  if (p.dropT > 0 && p.reinforce) { L(p.x, p.y, 160, '90,170,255', 0.8); gg.globalAlpha = 1; gg.strokeStyle = 'rgba(90,170,255,.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(p.x, p.y); gg.lineTo(p.x, cy - VH / 2 / SCALE - 60); gg.stroke(); }
+  if (p.dropT > 0 && p.reinforce && !g25On()) { L(p.x, p.y, 160, '90,170,255', 0.8); gg.globalAlpha = 1; gg.strokeStyle = 'rgba(90,170,255,.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(p.x, p.y); gg.lineTo(p.x, cy - VH / 2 / SCALE - 60); gg.stroke(); }
   if (!p.dead && p.dropT <= 0 && !(G.shuttle && G.shuttle.state === 'leave')) {
     const TK = ATM.torch, AL = attLight(); // the torch only shows once it is dark enough to matter (night, deep dusk, a storm's brownout)
     L(p.x, p.y, 430, '150,140,130', 0.35 * (0.12 + 0.88 * TK));
@@ -233,7 +233,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     L(l.x, l.y, l.r, l.col, l.a * f); if (l.gk) E(l.x, l.y, Math.min(l.r * 0.5, 70), l.col, l.a * f * 0.7 * l.gk); // the glow stays tight: big lights only light the ground
     if (l.sh && f > 0.15 && nSh < (typeof fx2V === 'function' && fx2On() && fx2V('shadow') !== 'a' ? 5 : 2) && vis(l.x, l.y, l.r)) { nSh++; castShadows(lg, w, l.x, l.y, l.r * 0.8, Math.min(0.85, l.a * f * 0.8), amb, vis, false); }
   }
-  g25Glow(E); // 2.5D effects (08h)
+  g25Glow(E, gg); // 2.5D effects (08h)
   if (fx2On()) fx2Glow(E); // fire and flashes bloom (08e-fx2)
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
@@ -330,7 +330,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     const rgb = b.c.cat === 'strike' ? '255,80,60' : b.c.cat === 'supply' ? '255,210,80' : b.c.cat === 'defense' ? '120,255,110' : '90,190,255';
     const pu = b.landed ? 0.6 + 0.3 * Math.sin(t * 12) : 0.5;
     L(b.x, b.y, 150, rgb, pu); E(b.x, b.y, 20, rgb, 1);
-    if (b.landed) { const top = cy - VH / 2 / SCALE - 60; gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + catRgb(b.c) + ',.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(b.x, b.y); gg.lineTo(b.x, top); gg.stroke(); }
+    if (b.landed && !g25On()) { const top = cy - VH / 2 / SCALE - 60; gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + catRgb(b.c) + ',.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(b.x, b.y); gg.lineTo(b.x, top); gg.stroke(); }
   }
   for (const L2 of G.lasers) { L(L2.x, L2.y, 300, '255,80,60', 1); L(L2.x, L2.y, 90, '255,240,230', 1); E(L2.x, L2.y, 70, '255,120,100', 1); }
   for (const b of G.beams) { const f = 1 - b.t / b.max; L(b.x, b.y, 220, '200,240,255', f); E(b.x, b.y, 60, '220,250,255', f); }
@@ -398,11 +398,11 @@ function beamMotes() {
 }
 function drawAtmosphere(sx, sy, dt) {
   if (fxOn() && !FX.reducedWeather && ATM.torch > 0.03) {
-    ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-G.cam.x, -G.cam.y);
+    ctx.save(); worldMul(ctx, sx, sy);
     beamMotes();
     ctx.restore();
   }
-  atmMotes(fxOn()); // spores, ash and embers, light snow, in three depth layers (08c-atmos)
+  if (!g25Air(G.world.pal.weather)) atmMotes(fxOn()); // spores, ash and embers, light snow, in three depth layers (08c-atmos)
 }
 /* the final image: the per-biome, per-hour grade (BIOME_LOOK and atmGrade in 08c-atmos), the low-HP wash and film grain.
    The vignette is no longer drawn here: it is multiplied into the light map (atmLightPost). */

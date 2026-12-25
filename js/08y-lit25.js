@@ -13,36 +13,26 @@
    ray-marches the NH heights toward the sun and the brightest lights for shadows, so anything that writes a height casts a
    shadow that fits the tilted camera, and a blast lights the side of a bug that faces it.
 
-   Camera: until docs/25d.md lands this uses the starting values (orthographic, fixed heading, pitch 55°: ground y × sin 55,
-   height × cos 55). D25 is the camera thread's object; we only fill in what is missing. */
-var D25 = window.D25 || {};
-(() => {
-  const q = typeof location !== 'undefined' ? location.search : '';
-  if (D25.on === undefined) { let ls = null; try { ls = localStorage.getItem('liberty.25d'); } catch (e) {} D25.on = /[?&]25d\b/.test(q) || ls === '1'; }
-  if (!D25.pitch) D25.pitch = 55 * Math.PI / 180;
-  if (!D25.sy) D25.sy = Math.sin(D25.pitch); // ground y on screen
-  if (!D25.hz) D25.hz = Math.cos(D25.pitch); // height on screen
-  window.D25 = D25;
-})();
+   Camera, sun and ground height come from 01b-view25d (V25.KY, V25.KZ, V25.SUN, groundZ); the contract is docs/25d.md. */
 /* world (x, y, h) -> the camera's flat screen-world coordinates (before the camera's scale and offset) */
-function d25Y(y, h) { return y * D25.sy - (h || 0) * D25.hz; }
-/* height of the ground at a point (plateaus, craters): D25.groundH when the height code provides it, else flat */
-function d25G(x, y) { return D25.groundH ? D25.groundH(x, y) : 0; }
+function d25Y(y, h) { return y * V25.KY - (h || 0) * V25.KZ; }
+/* height of the ground at a point (plateaus, craters) */
+function d25G(x, y) { return groundZ(x, y); }
 
 const LIT25 = {
   on: false, // set each frame by lit25Begin: 2.5D on, GPU renderer, fx on
   nh: null, HMAX: 512, MAXL: 24, MAXSH: 4,
-  // the sun in view space: tools/bake/lib.js LIGHT read as a direction on the tilted screen (left, up, toward the camera)
-  sunView: (() => { const l = [-0.6, 0.8, 0.9], n = Math.hypot(...l); return l.map(v => v / n); })(),
+  // V25.SUN in view space (right, up the screen, toward the camera)
+  sunView: (() => { const [x, y, z] = V25.SUN, s = V25.KY, c = V25.KZ; return [x, -y * s + z * c, y * c + z * s]; })(),
   sunK: 1, // share of daylight that comes from the sun (0 at night); set by the caller or atmosphere
-  sunBaked: false, // true: the sprites' colour already holds the sun and its shadows, so only the point lights shade them
+  sunBaked: true,  // true: the sprites' colour already holds the sun and its shadows, so only the point lights shade them
   spec: 0.35, debug: 0, // debug 1: normals, 2: shadows only, 3: point lights only
   ep: 0, L: [], n: 0, cam: { k: 1, ox: 0, oy: 0 },
   arrP: new Float32Array(24 * 4), arrC: new Float32Array(24 * 4),
 };
-function lit25Enabled() { return !!(D25.on && typeof GLX !== 'undefined' && GLX.on && (typeof fxOn !== 'function' || fxOn())); }
+function lit25Enabled() { return !!(V25.on && typeof GLX !== 'undefined' && GLX.on && (typeof fxOn !== 'function' || fxOn())); }
 /* world vectors from view-space ones: right (1,0,0), up the screen (0,-sin,cos), toward the camera (0,cos,sin) */
-function lit25ToWorld(v) { const s = D25.sy, c = D25.hz; return [v[0], -v[1] * s + v[2] * c, v[1] * c + v[2] * s]; }
+function lit25ToWorld(v) { const s = V25.KY, c = V25.KZ; return [v[0], -v[1] * s + v[2] * c, v[1] * c + v[2] * s]; }
 
 /* Start a frame. w, h = game buffer size in device pixels; cam = { k: device px per world unit, ox, oy: screen-world coordinates
    of the buffer's top-left pixel }. Clears the NH buffer and the light list. */
@@ -76,7 +66,7 @@ function lit25Atlas(col, n, h, hMax) {
   if (!LIT25.on) return null; let s = LIT25_AT.get(col); if (s && s.ep === LIT25.ep) return s;
   for (const i of [col, n, h]) if (!i || (i.complete === false) || !(i.naturalWidth || i.width)) return null;
   const w = (col.naturalWidth || col.width) >> 1, hh = (col.naturalHeight || col.height) >> 1; if (s) s.destroy(); s = GLX.surface(w, hh); s.ep = LIT25.ep;
-  if (!GLX.pass(s, LIT25_CONV, [['u_c', col], ['u_n', n], ['u_hh', h]], (gl, U) => { gl.uniform2f(U.u('u_px'), 1 / w, 1 / hh); gl.uniform1f(U.u('u_sy'), D25.sy); gl.uniform1f(U.u('u_hz'), D25.hz); gl.uniform1f(U.u('u_hk'), (hMax || 255) / LIT25.HMAX); })) { s.destroy(); return null; }
+  if (!GLX.pass(s, LIT25_CONV, [['u_c', col], ['u_n', n], ['u_hh', h]], (gl, U) => { gl.uniform2f(U.u('u_px'), 1 / w, 1 / hh); gl.uniform1f(U.u('u_sy'), V25.KY); gl.uniform1f(U.u('u_hz'), V25.KZ); gl.uniform1f(U.u('u_hk'), (hMax || 255) / LIT25.HMAX); })) { s.destroy(); return null; }
   LIT25_AT.set(col, s); return s;
 }
 if (typeof GLX !== 'undefined') GLX.onRestore(() => { LIT25.ep++; }); // a lost context empties them
@@ -97,8 +87,8 @@ function lit25FromEvents() {
 
 /* Effects drawn after the light pass, between lit25Depth(true) and lit25Depth(false), go behind tall things: call lit25Line(y)
    with the world y an effect stands on before drawing it (null: always in front). Needs the camera of lit25Begin. */
-function lit25Depth(on) { const k = LIT25.cam.k; GLX.depth(on && LIT25.on ? LIT25.nh : null, LIT25.HMAX * D25.hz * k, 5 * k, 16 * k); }
-function lit25Line(y) { GLX.depthLine = y == null ? null : (y * D25.sy - LIT25.cam.oy) * LIT25.cam.k; }
+function lit25Depth(on) { const k = LIT25.cam.k; GLX.depth(on && LIT25.on ? LIT25.nh : null, LIT25.HMAX * V25.KZ * k, 5 * k, 16 * k); }
+function lit25Line(y) { GLX.depthLine = y == null ? null : (y * V25.KY - LIT25.cam.oy) * LIT25.cam.k; }
 
 const LIT25_FS = `#version 300 es
 precision highp float;
@@ -177,7 +167,7 @@ function lit25Pass(lm, target) {
   const inputs = [['u_nh', LIT25.nh, 'near']]; if (lm) inputs.push(['u_lm', lm, 'lin']); else inputs.push(['u_lm', LIT25.nh, 'near']);
   return GLX.pass(T, LIT25_FS, inputs, (gl, U) => {
     gl.uniform2f(U.u('u_res'), T.width, T.height); gl.uniform2f(U.u('u_o'), cam.ox, cam.oy); gl.uniform1f(U.u('u_k'), cam.k);
-    gl.uniform1f(U.u('u_sy'), D25.sy); gl.uniform1f(U.u('u_hz'), D25.hz); gl.uniform1f(U.u('u_hmax'), LIT25.HMAX);
+    gl.uniform1f(U.u('u_sy'), V25.KY); gl.uniform1f(U.u('u_hz'), V25.KZ); gl.uniform1f(U.u('u_hmax'), LIT25.HMAX);
     gl.uniform1f(U.u('u_lmOn'), lm ? 1 : 0); gl.uniform1f(U.u('u_live'), LIT25.sunBaked ? 0 : 1); gl.uniform1f(U.u('u_sunK'), LIT25.sunK); gl.uniform1f(U.u('u_spec'), LIT25.spec);
     gl.uniform3f(U.u('u_sun'), sun[0] / sn, sun[1] / sn, sun[2] / sn);
     gl.uniform1i(U.u('u_n'), n); gl.uniform1i(U.u('u_ns'), n); gl.uniform1i(U.u('u_dbg'), LIT25.debug | 0);

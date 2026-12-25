@@ -359,7 +359,7 @@ function drawHazardScreen(dt, hi) { // screen space: acid rain streaks, tint and
   const h = G.hz;
   if (!h || h.k !== 'acidrain' || G.tut || G.state !== 'play') return;
   const k = TERR.rainK;
-  if (k > 0.01) {
+  if (k > 0.01 && !g25On()) {
     const n = Math.round((hi ? 170 : 80) * k), D = TERR.drops, sl = 0.25 + (G.wind ? G.wind.x * 0.004 : 0);
     while (D.length < n) D.push({ x: Math.random() * VW, y: Math.random() * VH, l: rand(14, 30), s: rand(700, 1000) });
     ctx.fillStyle = 'rgba(110,150,30,' + 0.1 * k + ')'; ctx.fillRect(0, 0, VW, VH);

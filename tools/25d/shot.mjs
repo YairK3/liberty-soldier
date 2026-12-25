@@ -13,7 +13,7 @@ const server = createServer(async (req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r)); await mkdir(out, { recursive: true });
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 let bad = 0; page.on('pageerror', e => { bad++; console.error(e); }); page.on('console', m => { if (m.type() === 'error') console.log('[page]', m.text()); });
-await page.goto('http://127.0.0.1:' + server.address().port + '/tools/25d/lab.html');
+await page.goto('http://127.0.0.1:' + server.address().port + '/tools/25d/lab.html?view=25d');
 await page.waitForFunction(() => LAB.ready || LAB.err, null, { timeout: 120000 });
 const err = await page.evaluate(() => LAB.err); if (err) { console.error(err); process.exit(1); }
 const names = process.argv[3] ? process.argv[3].split(',') : await page.evaluate(() => Object.keys(LAB_SCENES));
