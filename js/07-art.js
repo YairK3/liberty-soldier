@@ -672,7 +672,7 @@ function drawGround(w, vis, L, T, R, B) {
   if (ART.world !== w) buildWorldArt(w);
   const k = clamp(Math.round(BASE_SCALE * DPR * (typeof VIEW_ZOOM === 'number' ? VIEW_ZOOM : 1) * 4) / 4, 1, GT.cap); // the screen's density at the default zoom
   if (GT.w !== w) groundReset(w, k);
-  const rel = V25.on && t25Ready(w); if (rel) { t25Tick(w); if (T25R.live !== w) { T25R.live = w; gtStaleAll(); } } // 2.5D: digging; tiles baked before the relief art was ready
+  const rel = V25.on && t25Ready(w); if (rel) { t25Tick(w); if (T25R.live !== w) { T25R.live = w; groundReset(w, k); } } // 2.5D: digging; tiles baked before the relief art was ready
   // Resolution changes don't invalidate the terrain. Draw each cached tile at its
   // own density and refresh one at a time after the camera's path is covered.
   GT.k = k;
@@ -692,6 +692,13 @@ function drawGround(w, vis, L, T, R, B) {
   const first = GT.map.size === 0;
   GT.frame++;
   let urgent = null, ud = Infinity, refresh = null, rd = Infinity;
+  if (first && rel && G.intro) { // 2.5D: the drop starts high and wide, so the ground it lands on is baked with the first view, under the black
+    const p = G.player, wide = Math.max(1, G.zoom / 0.52), hw = (R - L) / 2 * wide, hh = (B - T) / 2 * wide, py = p.y - t25At(w, p.x, p.y) * T25R.K;
+    for (let ty = Math.floor((py - hh) / S); ty <= Math.floor((py + hh) / S); ty++) for (let tx = Math.floor((p.x - hw) / S); tx <= Math.floor((p.x + hw) / S); tx++) {
+      if (tx >= left && tx <= right && ty >= top && ty <= bottom) continue; // the loop below bakes these
+      const J0 = bakeTileJob(w, tx, ty); while (!bakeTileStep(J0)); GT.map.set(tx * 100003 + ty, { cv: J0.cv, k, used: GT.frame, tx, ty, x25: J0.x25 });
+    }
+  }
   for (let ty = top; ty <= bottom; ty++) for (let tx = left; tx <= right; tx++) {
     const key = tx * 100003 + ty;
     let tile = GT.map.get(key);
@@ -762,7 +769,7 @@ function drawGround(w, vis, L, T, R, B) {
       if (used + GT.stepMs > (vis ? (slow ? 4 : 7) : slow ? 1.5 : 3) || (!vis && performance.now() > AQ.deadline)) break;
     }
   }
-  const nv = (tx1 - tx0 + 1) * (ty1 - ty0 + 1), cap = nv + (k > 2.5 ? Math.max(4, nv >> 2) : Math.max(8, nv >> 1)); // what's in view plus a margin (memory ≈ 1.5 screens)
+  const nv = (tx1 - tx0 + 1) * (ty1 - ty0 + 1), cap = nv + (k > 2.5 ? Math.max(4, nv >> 2) : Math.max(8, nv >> 1)) + (rel && G.intro ? 40 : 0); // what's in view plus a margin (memory ≈ 1.5 screens)
   if (GT.map.size > cap) { // evict the least recently used tiles
     const arr = [...GT.map.entries()].sort((a, b) => a[1].used - b[1].used);
     for (let i = 0; i < arr.length - cap; i++) { GT.free.push(arr[i][1].cv); GT.map.delete(arr[i][0]); }

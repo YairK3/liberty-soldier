@@ -190,8 +190,10 @@ function fx25Splat(x, y, s, r, g, b, life) { const q = fx25P(FX25_MARK, x, y, 0,
 /* an explosion at x, y, height h above the ground, blast radius r. look: a fireball, b shockwave, c firestorm */
 function fx25Blast(x, y, h, r, look) {
   if (!fx25On()) return; fx25Ready();
-  const v = (window.__fxv && window.__fxv.blast) || look || (FX2.next && FX2.nextT === G.t ? FX2.next : FX2_DEF.blast), B = SAVE.controls.blast, fl = B * (SAVE.acc.flash == null ? 1 : SAVE.acc.flash);
+  const v = (window.__fxv && window.__fxv.blast) || look || (FX2.next && FX2.nextT === G.t ? FX2.next : FX2_DEF.blast), B = SAVE.controls.blast;
   let act = 0; for (const b of FX25.bl) if (b.t < 1.2) act++; const ld = clamp(1.2 - act * 0.2, 0.3, 1) * (AQ.level > 0 ? 0.75 : 1), S = r > 150 ? 150 + (r - 150) * 0.7 : r, sp0 = Math.min(1.7, 0.45 + S / 140); h = h || 0;
+  let near = 0; for (const b of FX25.bl) if (b.t < 0.22 && Math.abs(b.x - x) + Math.abs(b.y - y) < (b.r + S) * 1.6) near++;
+  const fl = B * (SAVE.acc.flash == null ? 1 : SAVE.acc.flash) / (1 + near * 0.9); // a stick of bombs: each flash adds to its neighbours', so later ones are dimmer
   const N = n => Math.max(1, Math.round(n * ld)), E = fx25Earth(), T = Math.sqrt(clamp(S / 90, 0.45, 2.2));
   // on the ground: burnt patch and its coals
   { const m = fx25P(FX25_MARK, x, y, 0, 0, 0, 0, 11, r * 1.05, r * 1.05); m.tex = 'burn'; m.r = 20; m.g = 17; m.b = 15; m.a = v === 'b' ? 0.6 : 0.8; m.fout = 0.6; m.fin = 0.05;
@@ -222,7 +224,7 @@ function fx25Blast(x, y, h, r, look) {
   for (let i = 0, n = N(v === 'b' ? 38 : 28); i < n; i++) { const a = Math.random() * TAU, el = Math.random() * 1.35, V = rand(300, 900) * sp0, q = fx25P(FX25_STREAK, x, y, h + S * 0.15, Math.cos(a) * Math.cos(el) * V, Math.sin(a) * Math.cos(el) * V, Math.sin(el) * V * 0.9, rand(0.3, 0.9), rand(1.1, 1.9), 0.5); q.g = i % 3 ? 196 : 236; q.b = i % 3 ? 110 : 190; q.drag = 2.8; q.grav = 420; q.str = 0.05; q.fout = 0.35; }
   for (let i = 0, n = N(v === 'c' ? 34 : 16); i < n; i++) { const q = fx25Ember(x, y, h + S * rand(0.1, 0.8), S * 0.7, S * 1.1, rand(1.3, v === 'c' ? 3.8 : 2.4)); q.vx *= 3 * sp0; q.vy *= 3 * sp0; q.delay = rand(0, 0.35); }
   if (v === 'c') for (let i = 0, n = N(r >= 70 ? 6 : 4); i < n; i++) { const a = i * 2.4 + rand(-0.4, 0.4), d = rand(0.3, 1) * r; fx25Fire(x + Math.cos(a) * d, y + Math.sin(a) * d, rand(12, 22) * Math.min(1.6, 0.4 + r / 130), rand(2.8, 5)); }
-  if (FX25.bl.length > 14) FX25.bl.shift(); FX25.bl.push({ x, y, h, r: S, t: 0, life: (v === 'c' ? 2.6 : v === 'b' ? 1.1 : 1.9) * T, T, v, c: [255, 240, 215] });
+  if (FX25.bl.length > 14) FX25.bl.shift(); FX25.bl.push({ x, y, h, r: S, t: 0, life: (v === 'c' ? 2.6 : v === 'b' ? 1.1 : 1.9) * T, T, v, c: [255, 240, 215], dim: 1 / (1 + near * 0.6) });
 }
 /* a fire burning on the ground (napalm, a wreck, debris): upright flames, embers, thin smoke, a flickering light */
 function fx25Fire(x, y, r, life) {
@@ -287,9 +289,9 @@ function fx25Impact(x, y, h, vx, vy, n, kind) {
 function fx25Lights() {
   if (!LIT25.on) return; const t = G.t, B = SAVE.controls.blast;
   for (const b of FX25.bl) { const u = b.t / b.T, S = b.r, c = b.c, f = 1 - b.t / b.life, fk = 0.88 + 0.12 * Math.sin(t * 31 + b.x) * Math.sin(t * 19 + b.y);
-    if (b.t < 0.13) lit25Light(b.x, b.y, b.h + d25G(b.x, b.y) + S * 0.35, S * (b.v === 'b' ? 7.5 : 6), '255,242,216', (b.v === 'b' ? 3.4 : 2.6) * B * (1 - b.t / 0.13), true);
+    if (b.t < 0.13) lit25Light(b.x, b.y, b.h + d25G(b.x, b.y) + S * 0.35, S * (b.v === 'b' ? 7.5 : 6), '255,242,216', (b.v === 'b' ? 3.4 : 2.6) * B * b.dim * (1 - b.t / 0.13), true);
     const k = Math.min(1, u * 1.1); c[0] = 255; c[1] = 176 - 72 * k; c[2] = 96 - 62 * k; // the fireball: low and orange, then higher and redder
-    lit25Light(b.x + G.wind.x * b.t * 0.6, b.y + S * 0.12, b.h + d25G(b.x, b.y) + S * (0.32 + 0.95 * (1 - Math.exp(-1.6 * u))), S * 6.4, c, (b.v === 'b' ? 2.6 : 3.8) * B * f * f * fk, true); }
+    lit25Light(b.x + G.wind.x * b.t * 0.6, b.y + S * 0.12, b.h + d25G(b.x, b.y) + S * (0.32 + 0.95 * (1 - Math.exp(-1.6 * u))), S * 6.4, c, (b.v === 'b' ? 2.6 : 3.8) * B * b.dim * f * f * fk, true); }
   for (const l of FX25.li) if (l.t < l.life) lit25Light(l.x, l.y, l.h + d25G(l.x, l.y), l.r, l.c, l.a * (1 - l.t / l.life), l.sh);
   for (const e of FX25.em) { const k = Math.min(1, e.t * 4) * Math.min(1, (e.life - e.t) / (e.life * 0.5)), fk = 0.8 + 0.13 * Math.sin(t * 17 + e.ph) + 0.1 * Math.sin(t * 29 + e.ph * 3); lit25Light(e.x + Math.sin(t * 13 + e.ph) * 1.5, e.y, e.r * 1.1 + d25G(e.x, e.y), e.r * 9 + 40, '255,134,52', 1.5 * k * fk, e.r > 12); }
 }

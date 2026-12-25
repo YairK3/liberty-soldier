@@ -14,6 +14,8 @@
 - 2.5D preview: bugs killed by a blast tumble head over heels through the air, belly and all, over their own shadow, and heaps of bodies lie on top of the blood instead of under it.
 - 2.5D preview: legs, Descants and bodies catch the light of fire and explosions on the side that faces it, like the rest of the bug.
 - 2.5D preview: sinkholes on the ash planet are now real mouths with a glowing throat, rings of teeth and swaying tentacles, and the bones are whole horned skeletons whose ribs stand up from the ground.
+- 2.5D preview: the Swarm's Brood Warrens, Burst-Pod Beds and Bile Mounds stand up from the ground: ribbed walls with bone spikes and corner towers you can walk behind, a real gate, glowing pods that flare when they fire, and a mound that breathes and spits from its vent.
+- 2.5D preview: the ash mission now plays from drop to shuttle. The drop waits in the dark until the planet is ready, so you never see the ground arrive in blocks, and a stick of bombs no longer burns the screen out to white.
 
 ## 2026-12-19 · Playtest and balance pass
 - Bosses: the Diapason and the Escheat are tougher and take real heavy weapons. They used to die to three Precision Strikes or one machine-gun belt in the back; expect a fight of a few minutes with a resupply. The Escheat's rear core now needs a gun that pierces light armour, its chin gun actually tracks you (it used to snap to the wrong side), hits harder and takes longer to shoot off. The Cantor has about 55% more health.

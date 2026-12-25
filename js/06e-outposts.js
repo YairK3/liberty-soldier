@@ -17,6 +17,7 @@
    drawOutAir in 09-render (after drawCodaAir); compass and edge markers (via objPoints), briefing (outBrief) and result rows (outRows) in
    10-hud; endMission XP (outXp) in 06-mission. */
 const OUT_SEE = 560, AA_R = 650, MORT_MAX = 1000, MORT_MIN = 220, WATCH_R = 540, WATCH_HALF = 0.42, OUT_FUSE = 5;
+const OUT_HK = V25.on ? V25.KZ / V25.KY : 1; // flak heights are drawn as world y: what a unit of height is worth in the 2.5D view
 const OUT_DEF = {
   aa: { hp: 600, solid: 34, col: '#ff6a4a', names: { tithe: 'Flak Array', bugs: 'Burst-Pod Bed' } },
   mortar: { hp: 520, solid: 30, col: '#ffb04a', names: { tithe: 'Mortar Pit', bugs: 'Bile Mound' } },
@@ -162,9 +163,9 @@ function outAirBlock(b) {
   AU.play('jet', ca >= 0 ? 1 : -1, b.x, b.y); AU.play('hmg', 0, q.x, q.y);
   for (let i = 0; i < 14; i++) { // flak bursts along the jet's run, then the hit
     const o = rand(-520, 260), side = rand(-60, 60);
-    G.outFlak.push({ x: b.x + ca * o - sa * side, y: b.y + sa * o + ca * side, h: rand(170, 260), t: -rand(0, 0.7), max: 0.7, big: false });
+    G.outFlak.push({ x: b.x + ca * o - sa * side, y: b.y + sa * o + ca * side, h: rand(170, 260) * OUT_HK, t: -rand(0, 0.7), max: 0.7, big: false });
   }
-  G.outFlak.push({ x: b.x + ca * 60, y: b.y + sa * 60, h: 210, t: -0.42, max: 1.3, big: true, cx: b.x + ca * 380, cy: b.y + sa * 380 });
+  G.outFlak.push({ x: b.x + ca * 60, y: b.y + sa * 60, h: 210 * OUT_HK, t: -0.42, max: 1.3, big: true, cx: b.x + ca * 380, cy: b.y + sa * 380 });
   msg(b.c.name + ' shot down: ' + outName(q) + ' covers that area', '#ff6a4a'); AU.play('err');
   return true;
 }
@@ -276,7 +277,7 @@ function outMortar(q, dt, p, alive, dd) {
   }
   q.kick = 1; outFind(q);
   const mx = q.x + Math.cos(q.aim) * 22, my = q.y + Math.sin(q.aim) * 22;
-  if (q.fac === 'bugs') { burst(mx, my, 10, '#ffb21e', 120, 0.5, 3); AU.play('acid', 0, q.x, q.y); }
+  if (q.fac === 'bugs') { if (!site25Spit(q)) burst(mx, my, 10, '#ffb21e', 120, 0.5, 3); AU.play('acid', 0, q.x, q.y); }
   else { G.booms.push({ x: mx, y: my, r: 26, t: 0, max: 0.22 }); burst(mx, my, 8, '#c8bca8', 120, 0.6, 3); addLight(mx, my, 200, '255,200,130', 0.2, 1); AU.play('mortar', 0, q.x, q.y); }
   if (!q.warned) { q.warned = true; msg(outName(q) + ' is shelling you: break line of sight or destroy it', OUT_DEF.mortar.col); }
 }
@@ -398,11 +399,18 @@ function outLabel(q, txt, dy, col) {
   ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif';
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(txt, q.x, q.y + dy); ctx.fillStyle = col || OUT_DEF[q.k].col; ctx.fillText(txt, q.x, q.y + dy);
 }
+function outText(q, dd) { // a site's label and its colour; dd = squared distance to the soldier
+  const p = G.player, nm = outName(q).toUpperCase(), near = dd < (OUT_DEF[q.k].solid + 42) ** 2;
+  if (q.k === 'fort') return [q.open ? nm + ' · LOOTED' : dd < 46 * 46 ? '[E] OPEN THE CRATE' : nm + ' · SUPPLY CRATE', q.open ? '#9aa2aa' : '#ffe08a'];
+  if (q.k === 'watch') return [q.off ? nm + ' · OFF' : d2(p.x, p.y, q.con.x, q.con.y) < 44 * 44 ? '[E] HACK THE CONSOLE' : near && !q.charge ? '[E] PLANT CHARGE' : nm + ' · SHOOT THE LAMP', OUT_DEF[q.k].col];
+  return [q.charge ? 'CHARGE SET · GET CLEAR' : near ? '[E] PLANT CHARGE' : nm + (q.k === 'aa' ? ' · NO JETS NEARBY' : ' · EXPLOSIVES'), OUT_DEF[q.k].col];
+}
 function drawOutposts(vis) {
   const S = G.world.outposts; if (!S) return;
   const p = G.player, t = G.t;
   for (const q of S) {
     const dd = d2(p.x, p.y, q.x, q.y);
+    if (site25Draw(q, dd, vis)) continue; // 07r-sites25: the Swarm's sites in the 2.5D view
     if (q.k === 'aa' && !q.dead && q.found && dd < (AA_R + 500) ** 2) { // the flak cover ring
       ctx.strokeStyle = 'rgba(255,80,60,' + (0.3 + 0.12 * Math.sin(t * 2)) + ')'; ctx.lineWidth = 3; ctx.setLineDash([22, 14]); ctx.lineDashOffset = -t * 12;
       ctx.beginPath(); ctx.arc(q.x, q.y, AA_R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -413,15 +421,13 @@ function drawOutposts(vis) {
     v25Put(q.k === 'aa' ? drawAA : q.k === 'mortar' ? drawMortarSite : drawWatch, q);
     if (q.flash > 0) { ctx.strokeStyle = 'rgba(255,230,180,' + q.flash * 4 + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, OUT_DEF[q.k].solid + 4, 0, TAU); ctx.stroke(); }
     if (!q.dead && dd < 330 * 330 && !G.termPanel) {
-      const near = dd < (OUT_DEF[q.k].solid + 42) ** 2, nm = outName(q).toUpperCase();
-      let txt = nm;
-      if (q.k === 'watch') txt = q.off ? nm + ' · OFF' : d2(p.x, p.y, q.con.x, q.con.y) < 44 * 44 ? '[E] HACK THE CONSOLE' : near && !q.charge ? '[E] PLANT CHARGE' : nm + ' · SHOOT THE LAMP';
-      else txt = q.charge ? 'CHARGE SET · GET CLEAR' : near ? '[E] PLANT CHARGE' : nm + (q.k === 'aa' ? ' · NO JETS NEARBY' : ' · EXPLOSIVES');
+      const txt = outText(q, dd)[0];
       if (!q.off || q.k !== 'watch' || dd < 200 * 200) outLabel(q, txt, -54);
       if (q.hp < q.max && q.k !== 'watch' || (q.k === 'watch' && q.hp < q.max && !q.off)) { const f = clamp(q.hp / q.max, 0, 1); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(q.x - 24, q.y - 48, 48, 4); ctx.fillStyle = OUT_DEF[q.k].col; ctx.fillRect(q.x - 24, q.y - 48, 48 * f, 4); }
     }
   }
   for (const c of G.outCharges) { // demolition charges: a blinking block
+    if (V25.on) { v25Put(drawSiteCharge25, c); continue; } // 07r-sites25
     const on = Math.sin(t * (c.t < 1.5 ? 40 : 14)) > 0;
     ctx.fillStyle = '#3a3226'; ctx.fillRect(c.x - 6, c.y - 4, 12, 8); ctx.fillStyle = on ? '#ff4a2a' : '#5a1a10'; ctx.fillRect(c.x - 2, c.y - 2, 4, 4);
     ctx.strokeStyle = 'rgba(255,90,60,' + (0.3 + 0.3 * (on ? 1 : 0)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c.x, c.y, 100, 0, TAU); ctx.stroke();
@@ -429,9 +435,11 @@ function drawOutposts(vis) {
   for (const s of G.outShells) { // mortar telegraphs: a red ring that fills as the shell comes down
     if (s.t < 0 || !vis(s.tx, s.ty, 90)) continue;
     const f = clamp(s.t / s.flight, 0, 1), R = s.bug ? 66 : 74, col = s.bug ? '255,170,40' : '255,60,40';
+    if (V25.on) { ctx.save(); ctx.translate(0, v25Lift(groundZ(s.tx, s.ty))); }
     ctx.fillStyle = 'rgba(' + col + ',' + (0.1 + 0.22 * f) + ')'; ctx.beginPath(); ctx.arc(s.tx, s.ty, R * f, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(' + col + ',' + (0.55 + 0.4 * Math.sin(t * (8 + f * 20))) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(s.tx, s.ty, R, 0, TAU); ctx.stroke();
     ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.tx - 10, s.ty); ctx.lineTo(s.tx + 10, s.ty); ctx.moveTo(s.tx, s.ty - 10); ctx.lineTo(s.tx, s.ty + 10); ctx.stroke();
+    if (V25.on) ctx.restore();
   }
 }
 function drawWatchCone(q) {
@@ -563,7 +571,7 @@ function drawFort(q, dd) {
   ctx.fillStyle = '#d8b040'; ctx.fillRect(q.x - 18, q.y - 2, 36, 4);
   if (q.open) { ctx.save(); ctx.translate(q.x + 22 * q.openT, q.y - 16 * q.openT); ctx.rotate(0.5 * q.openT); ctx.fillStyle = '#5a6a48'; ctx.fillRect(-18, -12, 36, 10); ctx.restore(); ctx.fillStyle = 'rgba(255,224,138,.35)'; ctx.fillRect(q.x - 14, q.y - 8, 28, 16); }
   else { ctx.fillStyle = '#5a6a48'; ctx.fillRect(q.x - 18, q.y - 12, 36, 9); const pu = 0.5 + 0.5 * Math.sin(t * 4); ctx.strokeStyle = 'rgba(255,224,138,' + (0.25 + 0.35 * pu) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 30 + pu * 3, 0, TAU); ctx.stroke(); }
-  if (dd < 360 * 360 && !G.termPanel) outLabel(q, q.open ? outName(q).toUpperCase() + ' · LOOTED' : dd < 46 * 46 ? '[E] OPEN THE CRATE' : outName(q).toUpperCase() + ' · SUPPLY CRATE', -26, q.open ? '#9aa2aa' : '#ffe08a');
+  if (dd < 360 * 360 && !G.termPanel) { const [txt, col] = outText(q, dd); outLabel(q, txt, -26, col); }
 }
 function drawFortWall(s, fac) {
   const dx = s.x1 - s.x0, dy = s.y1 - s.y0, L = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
@@ -592,10 +600,10 @@ function drawOutAir(vis) {
   const t = G.t;
   for (const s of G.outShells) {
     if (s.t < 0) continue;
-    const f = clamp(s.t / s.flight, 0, 1), x = lerp(s.sx, s.tx, f), y = lerp(s.sy, s.ty, f), h = Math.sin(f * Math.PI) * 320;
+    const f = clamp(s.t / s.flight, 0, 1), x = lerp(s.sx, s.tx, f), y = lerp(s.sy, s.ty, f), h = Math.sin(f * Math.PI) * 320 - site25Lift(s, f); // 2.5D: from the vent (07r)
     if (!vis(x, y - h, 40)) continue;
-    const sh = 1 - h / 420;
-    ctx.fillStyle = 'rgba(0,0,0,' + 0.3 * sh + ')'; ctx.beginPath(); ctx.ellipse(x, y, 7 * sh, 4 * sh, 0, 0, TAU); ctx.fill();
+    const sh = 1 - h / 420, gy = y + v25Lift(groundZ(x, y));
+    ctx.fillStyle = 'rgba(0,0,0,' + 0.3 * sh + ')'; ctx.beginPath(); ctx.ellipse(x, gy, 7 * sh, 4 * sh, 0, 0, TAU); ctx.fill();
     if (s.bug) { const g = ctx.createRadialGradient(x - 2, y - h - 2, 0.5, x, y - h, 9); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.4, '#ffb21e'); g.addColorStop(1, '#a85a08'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - h, 8.5, 0, TAU); ctx.fill(); }
     else { ctx.fillStyle = '#2a2e30'; ctx.beginPath(); ctx.ellipse(x, y - h, 6, 3.5, Math.atan2(s.ty - s.sy, s.tx - s.sx), 0, TAU); ctx.fill(); ctx.fillStyle = '#ff5a3a'; ctx.beginPath(); ctx.arc(x, y - h, 1.8, 0, TAU); ctx.fill(); }
   }
@@ -603,9 +611,9 @@ function drawOutAir(vis) {
     if (q.k !== 'aa' || q.dead || !(q.fireT > 0) || !q.tgt) continue;
     ctx.strokeStyle = q.fac === 'bugs' ? 'rgba(255,190,90,.8)' : 'rgba(255,230,150,.85)'; ctx.lineWidth = 2;
     for (let k = 0; k < 4; k++) {
-      const ph = (t * 3 + k * 0.25) % 1, a = q.rot + k * Math.PI / 2, ox = q.x + Math.cos(a) * 34, oy = q.y + Math.sin(a) * 30;
-      const tx = q.tgt.x + Math.sin(t * 7 + k) * 160, ty = q.tgt.y - 230 + Math.cos(t * 5 + k) * 60;
-      const x0 = lerp(ox, tx, ph), y0 = lerp(oy, ty, ph), x1 = lerp(ox, tx, Math.min(1, ph + 0.12)), y1 = lerp(oy, ty, Math.min(1, ph + 0.12));
+      const ph = (t * 3 + k * 0.25) % 1, a = q.rot + k * Math.PI / 2, ox = q.x + Math.cos(a) * 34, oy = q.y + Math.sin(a) * 30, m = site25Pod(q, Math.floor(t * 3 + k * 0.25) * 4 + k);
+      const tx = q.tgt.x + Math.sin(t * 7 + k) * 160, ty = q.tgt.y - 230 * OUT_HK + Math.cos(t * 5 + k) * 60, sx = m ? m.x : ox, sy = m ? m.y : oy;
+      const x0 = lerp(sx, tx, ph), y0 = lerp(sy, ty, ph), x1 = lerp(sx, tx, Math.min(1, ph + 0.12)), y1 = lerp(sy, ty, Math.min(1, ph + 0.12));
       if (vis(x0, y0, 400)) { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
     }
   }
@@ -638,6 +646,7 @@ function outLights(L, E) {
   const S = G.world.outposts; if (!S) return;
   const t = G.t;
   for (const q of S) {
+    if (site25Lights(q, L)) continue; // 07r-sites25
     if (q.k === 'fort') {
       const col = q.fac === 'bugs' ? '255,170,90' : q.fac === 'coda' ? '190,140,255' : '255,90,60';
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { L(q.x + sx * q.R, q.y + sy * q.R, 110, col, 0.32); E(q.x + sx * q.R, q.y + sy * q.R, 6, col, 0.8); }

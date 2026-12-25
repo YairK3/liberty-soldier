@@ -30,6 +30,13 @@ function t25Ready(w) {
   return ok && t25GL();
 }
 
+/* the drop into a 2.5D world is held while its ground art loads (11-main), 30 s at most */
+function t25Waiting(w, dt) {
+  if (!t25World(w) || T25R.bad || t25Ready(w) || T25R.bad || t25Files().some(n => PAINT.img[n] && PAINT.img[n].bad)) return false;
+  if (T25R.waitW !== w) { T25R.waitW = w; T25R.waitT = 0; }
+  return (T25R.waitT += dt) < 30;
+}
+
 /* ---------- the fine height field ---------- */
 const t25Hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function t25Noise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = t25Hash(xi, yi), b = t25Hash(xi + 1, yi), c = t25Hash(xi, yi + 1), d = t25Hash(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
@@ -237,6 +244,7 @@ function t25Decals(w, g, m, near, r) { // g: what lies on the ground, m: masks (
   for (const k of w.rocks) if (near(k.x, k.y, k.r * 1.8)) { const q = m.createRadialGradient(k.x, k.y, k.r * 0.8, k.x, k.y, k.r * 1.75); q.addColorStop(0, 'rgba(0,255,0,.95)'); q.addColorStop(0.45, 'rgba(0,255,0,.6)'); q.addColorStop(1, 'rgba(0,255,0,0)'); m.fillStyle = q; m.fillRect(k.x - k.r * 1.8, k.y - k.r * 1.8, k.r * 3.6, k.r * 3.6); }
   // decals
   for (const n of w.nests) if (!n.fab && !n.spire && near(n.x, n.y, n.creepR * 1.2)) { const im = t25Floor(); if (im) { const S = n.creepR * 2.3; g.save(); g.translate(n.x, n.y); g.rotate(((n.x * 7 + n.y * 3) | 0) % 2 ? Math.PI : 0); g.globalAlpha = n.dead ? 0.7 : 0.96; g.drawImage(im, -S / 2, -S / 2, S, S); g.restore(); } }
+  if (typeof site25Ground === 'function') site25Ground(w, g, near); // 07r-sites25: floor and wall shadows of the Swarm's sites
   if (dcEmber(w)) for (const e of w.deco.embers) if (near(e.x, e.y, 3)) { m.fillStyle = 'rgba(255,0,0,.8)'; m.beginPath(); m.arc(e.x, e.y, 1.1, 0, TAU); m.fill(); }
   if (typeof t25Shadows === 'function') t25Shadows(w, g, near); // 07o-scenery25: rocks, spires, trees
   if (typeof t25FlatShadows === 'function') t25FlatShadows(w, g, near);
