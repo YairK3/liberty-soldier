@@ -17,3 +17,9 @@ pools, maws, bones, stalks, creep, frost drifts/ice, ash basalt lanes/embers, hi
 - Ice sheets read a bit bright and round; drifts are plain; fissures (dc.fiss) are not drawn on painted ground.
 
 Previews: /tmp/preview/terrain/ (bakers write _prev*/_preview* into assets/painted: move them out, never commit them).
+
+## Swarm installations, 2.5D (sites25.js)
+- `node tools/bake/scenery.mjs sites25 only=wallx,wally,tower,gate,pods,mound prev=<dir> ss=2`, then `node tools/bake/sites25-table.mjs`.
+  It loads `nests25.js` first and uses its shader, materials and shapes, so the sites match the hives.
+- Cells: wallx 0-2 north, 3-5 south; wally 0-2 west, 3-5 east; tower NW NE SE SW; gate lean +x -x +y -y; pods alive, firing ×2, dead;
+  mound 12 vent yaws, dead. About 3.7 MB in all.

@@ -237,6 +237,7 @@ function t25Decals(w, g, m, near, r) { // g: what lies on the ground, m: masks (
   for (const k of w.rocks) if (near(k.x, k.y, k.r * 1.8)) { const q = m.createRadialGradient(k.x, k.y, k.r * 0.8, k.x, k.y, k.r * 1.75); q.addColorStop(0, 'rgba(0,255,0,.95)'); q.addColorStop(0.45, 'rgba(0,255,0,.6)'); q.addColorStop(1, 'rgba(0,255,0,0)'); m.fillStyle = q; m.fillRect(k.x - k.r * 1.8, k.y - k.r * 1.8, k.r * 3.6, k.r * 3.6); }
   // decals
   for (const n of w.nests) if (!n.fab && !n.spire && near(n.x, n.y, n.creepR * 1.2)) { const im = t25Floor(); if (im) { const S = n.creepR * 2.3; g.save(); g.translate(n.x, n.y); g.rotate(((n.x * 7 + n.y * 3) | 0) % 2 ? Math.PI : 0); g.globalAlpha = n.dead ? 0.7 : 0.96; g.drawImage(im, -S / 2, -S / 2, S, S); g.restore(); } }
+  if (typeof site25Ground === 'function') site25Ground(w, g, near); // 07r-sites25: floor and wall shadows of the Swarm's sites
   if (dcEmber(w)) for (const e of w.deco.embers) if (near(e.x, e.y, 3)) { m.fillStyle = 'rgba(255,0,0,.8)'; m.beginPath(); m.arc(e.x, e.y, 1.1, 0, TAU); m.fill(); }
   for (const b of w.bones) if (near(b.x, b.y, b.len)) drawBones(b, g);
   if (typeof t25Shadows === 'function') t25Shadows(w, g, near); // 07o-scenery25: rocks, spires, trees

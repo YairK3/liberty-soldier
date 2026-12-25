@@ -122,6 +122,27 @@ async function view(query, on) {
     check(!pl.miss.length && pl.left === 0 && !pl.shade, 'the soldier with every gun and pack, the machines, props and sites draw their 2.5D art' + (pl.miss.length ? ': ' + pl.miss.join(', ') : ''));
     check(pl.muz[0] > 25 && pl.muz[1] > 25 && pl.shot[0] > 25 && Math.abs(pl.shot[1] - 12) < 0.01, 'shots leave the drawn muzzle and come down to the aiming height ' + JSON.stringify([pl.muz, pl.shot]));
   }
+  // the Swarm's installations (07r-sites25)
+  const st = await page.evaluate(async () => {
+    const got = () => Object.keys(PAINT.img).filter(n => n.startsWith('site25-')).length, o = { asked: got() };
+    if (!V25.on) return o;
+    const names = window.PAINT_SETS.find(s => s.name === 'sites25').files(paintBiomeOf(G.world)); o.n = names.length; names.forEach(pimg);
+    for (let i = 0; i < 600 && names.some(n => !PAINT.img[n].ok && !PAINT.img[n].bad); i++) await new Promise(r => setTimeout(r, 50));
+    o.bad = names.filter(n => !PAINT.img[n].ok); o.miss = [];
+    const S = G.world.outposts.filter(q => q.fac === 'bugs'); o.kinds = [...new Set(S.map(q => q.k))].sort().join();
+    for (const q of S) for (const state of ['alive', 'dead']) { const was = q.dead; if (q.k !== 'fort') q.dead = state === 'dead';
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); worldMul(ctx, 0, 0); if (!site25Draw(q, 1e4, () => true)) o.miss.push(q.k + ' ' + state); v25Flush(); ctx.restore(); q.dead = was; }
+    // every wall segment of a fort has standing parts along its whole length, and none in the gate gap
+    o.off = 0; for (const q of S) if (q.k === 'fort') { const P = site25Parts(q), dist = (s, x, y) => { const f = clamp(((x - s.x0) * (s.x1 - s.x0) + (y - s.y0) * (s.y1 - s.y0)) / ((s.x1 - s.x0) ** 2 + (s.y1 - s.y0) ** 2), 0, 1); return Math.hypot(x - lerp(s.x0, s.x1, f), y - lerp(s.y0, s.y1, f)); };
+      for (const p of P) o.off = Math.max(o.off, Math.min(...q.walls.map(s => dist(s, p.x, p.y))));
+      for (const s of q.walls) for (let f = 0; f <= 1; f += 0.1) o.hole = Math.max(o.hole || 0, Math.min(...P.map(p => Math.hypot(p.x - lerp(s.x0, s.x1, f), p.y - lerp(s.y0, s.y1, f))))); }
+    return o;
+  });
+  if (!on) check(st.asked === 0, "top-down asks for none of the Swarm installations' 2.5D art");
+  else {
+    check(st.n >= 18 && !st.bad.length && st.kinds.includes('fort') && !st.miss.length, "the Swarm's warren, pod bed and bile mound draw their 2.5D art, alive and dead (" + st.kinds + ')' + [...st.bad, ...st.miss].join(' '));
+    check(st.off < 12 && st.hole < 40, 'the drawn walls follow the wall segments ' + JSON.stringify([st.off, st.hole]));
+  }
   const gnd = await page.evaluate(() => { const z = G.zoom, S = SCALE; SCALE = BASE_SCALE * 1.25; G.shake = 0; G.kick.x = G.kick.y = 0; draw(0); const Z = camZ(), o = [w2sy(gndTop, Z), w2sy(gndBottom, Z), VH]; G.zoom = z; SCALE = S; return o; });
   check(Math.abs(gnd[0]) < 1 && Math.abs(gnd[1] - gnd[2]) < 1, 'the ground is drawn from the top edge of the screen to the bottom one (' + gnd.map(v => v.toFixed(1)).join(', ') + ')');
   if (!on) check(sw.asked === 0, 'top-down asks for none of the 2.5D Swarm art');
