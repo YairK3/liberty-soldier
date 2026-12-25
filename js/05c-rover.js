@@ -308,7 +308,7 @@ function roverGun(p, c, dt) {
       const b = fireBullet(mx, my, a, g.speed, g.dmg, 0, g.range / g.speed, null, '#ffe27a');
       if (b) { b.pen = g.pen; b.pb = 26; }
       G.shots++;
-      muzzleFx(mx, my, a, false, null, 'b'); addLight(mx, my, 170, '255,210,120', 0.05, 1.1);
+      muzzleFx(mx, my, a, false, null, 'b'); addLight(mx, my, 170, '255,210,120', 0.05, V25.on ? 0.4 : 1.1);
       { const ea = c.gunA + Math.PI / 2 + rand(-0.4, 0.4); brass(bx, by, ea, 2.8); }
       G.shake = Math.max(G.shake, 1.2); G.kick.x -= ca * 0.6; G.kick.y -= sa * 0.6; G.bloom = Math.min(10, G.bloom + 0.6);
       AU.play('rovergun');
@@ -340,6 +340,7 @@ function updateRovers(dt) {
 /* ---------- drawing ---------- */
 function drawRovers(vis) { if (G.rovers) for (const c of G.rovers) if (!c.driver && !c.dead && vis(c.x, c.y, 60)) v25Put(drawRover, c); }
 function drawRover(c) {
+  if (V25.on && pl25Hook(pl25Rover, c)) return; // 2.5D (07p-machines25)
   const t = G.t, dep = c.deploy > 0 ? 1 - c.deploy : 1, e = 1 - (1 - dep) * (1 - dep), sc = (0.8 + 0.2 * e) * 1.25, flash = c.hitT > 0 ? c.hitT / 0.12 : 0;
   const wreck = c.hp < c.maxHp * 0.3;
   if (!paintRover(c)) { // painted art (07j) or the procedural rover
@@ -427,9 +428,9 @@ function roverLights(L, E, lg) {
     const ca = Math.cos(c.a), sa = Math.sin(c.a);
     if (c.driver) {
       if (lg && FX.cone) { lg.save(); lg.translate(c.x + ca * 33, c.y + sa * 33); lg.rotate(c.a); lg.globalAlpha = 0.7; lg.drawImage(FX.cone, 0, -150, 360, 300); lg.restore(); }
-      for (const s of [-1, 1]) { E(c.x + ca * 32 - sa * 9.5 * s, c.y + sa * 32 + ca * 9.5 * s, 10, '255,245,210', 0.9); E(c.x - ca * 33 - sa * 7.5 * s, c.y - sa * 33 + ca * 7.5 * s, 7, '255,50,30', 0.7); }
+      for (const s of [-1, 1]) { E(c.x + ca * 32 - sa * 9.5 * s, c.y + sa * 32 + ca * 9.5 * s + mc25Up(c.x, c.y, 21), 10, '255,245,210', 0.9); E(c.x - ca * 33 - sa * 7.5 * s, c.y - sa * 33 + ca * 7.5 * s + mc25Up(c.x, c.y, 18), 7, '255,50,30', 0.7); }
     } else L(c.x, c.y, 80, '120,200,255', 0.2);
-    if (c.heat > 0.3) E(c.x - ca * 11 + Math.cos(c.gunA) * 22, c.y - sa * 11 + Math.sin(c.gunA) * 22, 8, '255,120,40', c.heat * 0.8);
+    if (c.heat > 0.3) E(c.x - ca * 11 + Math.cos(c.gunA) * 22, c.y - sa * 11 + Math.sin(c.gunA) * 22 + mc25Up(c.x, c.y, 50), 8, '255,120,40', c.heat * 0.8);
   }
 }
 /* map markers: minimap (k = map scale) and tactical map (label from drawTacticalMap) */

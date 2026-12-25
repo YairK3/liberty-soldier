@@ -6,8 +6,9 @@
    Everything is a ground point plus a height h: the body is drawn upright (v25Up) at groundZ + h, its shadow flat on the ground where
    the sun (V25.SUN, from the west) puts it, so the gap between the two is the height you read.
    The WebGL light thread (08g-sky25, g25On()) draws pods, shells, bombs and meteors itself: ours step aside then, and the *At helpers
-   follow its fall lines so the lights and glows stay on its bodies. The Heron and the jets are always ours.
-   Where a baked 2.5D sprite takes over: podArt, heronArt, jetArt (one function each; they get the pose, the callers do the rest). */
+   follow its fall lines so the lights and glows stay on its bodies. 
+   07p-pods25 draws the pods, the Heron and the jets with art baked for the tilted camera; it takes the ship's braking height (heronAt), the
+   jets' place (jetDist25, FALL.jetH) and the wash (fallWashQueue) from here. podArt, heronArt and jetArt are the stand-ins until it is loaded. */
 const FALL = {
   jetH: 260, jetLead: 0.06, // jet altitude; how far ahead of its game clock it is drawn (s), so its bombs trail behind it in an arc
   bombT: 0.36,              // seconds a jet's bomb is in the air
@@ -18,6 +19,7 @@ const FALL = {
   // H = height it comes into view at, sx/sy = lean back per unit of height (same lines as S25K in 08g)
   shell: { H: 1100, sx: 0.2, sy: 0.12 }, meteor: { H: 1000, sx: 0.62, sy: 0.18 }
 };
+POD25.JET = FALL.jetH; // the tilted jet (07p-pods25) flies at the height its bombs drop from
 const FP = { x: 0, y: 0, s: 1, h: 0 }; // shared result of the *At helpers (no allocations); x, y are world-frame draw coordinates, lift included
 const FSUN = { x: -V25.SUN[0] / V25.SUN[2], y: -V25.SUN[1] / V25.SUN[2] }; // ground shadow offset per unit of height: east and a little north
 function fallSky() { return typeof g25On === 'function' && g25On(); } // the WebGL sky thread draws pods, shells and meteors
@@ -140,6 +142,16 @@ function heronWash(x, y, w, front) {
   }
   ctx.globalAlpha = 1;
 }
+/* with the tilted ship (07p-pods25) only the wash and the engine light on the ground are ours, one half behind the ship and one in front */
+function fallWashQueue(s) {
+  const w = heronPose(s).wash; if (w < 0.03) return;
+  V25Q.add(v25Key(s.y - 130, 0), fallWashHalf, s, false); V25Q.add(v25Key(s.y + 130, 0), fallWashHalf, s, true);
+}
+function fallWashHalf(s, front) {
+  const P = heronPose(s), gy = s.y + v25Lift(groundZ(s.x, s.y));
+  if (!front) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.4 * P.wash * P.thrust; for (let sd = -1; sd <= 1; sd += 2) ctx.drawImage(lightSprite('255,150,70'), s.x - 50, gy + sd * 48 - 60, 120, 120); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  heronWash(s.x, s.y, P.wash, front);
+}
 function fallHeron(s) { // drawHeron in 2.5D; false = let the flat code draw it
   const sh = typeof pob === 'function' && pob('heron') && pob('heronramp') && pob('heronsh'); if (!sh) return false;
   const P = heronPose(s); heronAt(s); const x = FP.x, y = FP.y, sc = FP.s, h = FP.h, gy = s.y + v25Lift(groundZ(s.x, s.y));
@@ -172,8 +184,9 @@ function fallHeronGlow(gg, s) { // glow map: true = done here
 
 /* ---------- jets ---------- */
 /* where the jet is drawn; flat = its place along its run */
+function jetDist25(j) { return -1400 + (j.t / j.max + FALL.jetLead / 0.9) * 2800; } // along its flight line, a little ahead of the game clock
 function jetAt(j) {
-  const v = is25d(), dist = -1400 + (j.t / j.max + (v ? FALL.jetLead / 0.9 : 0)) * 2800, x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
+  const v = is25d(), dist = v ? jetDist25(j) : -1400 + j.t / j.max * 2800, x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
   if (v) return fallAt(x, y, FALL.jetH, 0, 0, 1); FP.x = x; FP.y = y; FP.s = 1; FP.h = 0; return FP;
 }
 /* the jet in g, upright, origin at its middle. Baked sprite: pick the cell from ang and draw it here instead. */

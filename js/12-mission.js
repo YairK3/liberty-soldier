@@ -239,11 +239,11 @@ function drawCircuit(s, vis) {
       ctx.strokeStyle = '#f3f6ff'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.arc(o.x, o.y, 51, -Math.PI / 2, -Math.PI / 2 + TAU * o.progress); ctx.stroke();
     }
-    drawTerminal({x:o.x, y:o.y, label:o.label, unlocked:o.unlocked, done:false});
+    v25Put(drawTerminal, {x:o.x, y:o.y, label:o.label, unlocked:o.unlocked, done:false});
     const near = d2(o.x, o.y, G.player.x, G.player.y) < 58 ** 2 && !G.termPanel;
     const title = o.done ? 'OFFLINE' : s.active ? (o.hub ? 'HOLD THE DECK' : 'BYPASSED') :
       (near ? '[' + controlLabel('KeyE') + '] ' : '') + (o.hub ? 'OVERRIDE · 90 s LIMIT' : o.head + ' · UNSEEN');
-    deckLabel(title, o.x, o.y - 62, col);
+    deckLabel(title, o.x, o.y - 62 + v25Lift(60), col);
   }
   for (const g of G.world.gates) {
     if (!vis(g.x, g.y, 130)) continue;

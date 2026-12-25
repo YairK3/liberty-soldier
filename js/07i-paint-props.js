@@ -101,18 +101,19 @@ function paintNade(n) {
   if (n.h > 0.5) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(n.x, n.y, 4, 0, TAU); ctx.fill(); }
   if (!ppMisc(ctx, 'nade', n.x, y, 1.15)) return false; ppTrimItem('nade', col, n.x, y, 1.15); return true;
 }
-function paintEmitters(vis) { if (!ppImg('props-misc')) return; for (const s of G.shields) if (vis(s.x, s.y, 30)) ppMisc(ctx, 'emitter', s.x, s.y, 1.35); }
+function paintEmitters(vis) { if (!ppImg('props-misc')) return; for (const s of G.shields) if (vis(s.x, s.y, 30) && !pl25EmitterQ(s)) ppMisc(ctx, 'emitter', s.x, s.y, 1.35); }
 
 /* ---------- glow map (called from renderLighting right after paintGlow) ---------- */
 function ppGlowRot(gg, name, rgb, ang, x, y, a) { const c = pTint('propsglow-' + name, rgb); if (!c) return; gg.globalAlpha = a; ppRot(gg, name, ang, x, y, c); }
 function ppGlowMisc(gg, name, rgb, x, y, a, sc = 1) { const c = pTint('propsglow-misc', rgb); if (!c) return; gg.globalAlpha = a; ppMisc(gg, name, x, y, sc, c, 0.5); }
 function paintGlowProps(gg, w, vis) {
+  if (V25.on && PL25.ready) return; // the 2.5D atlases bring their own glow
   if (!paintOn() || !pimg('props-misc')) return; const t = G.t;
-  for (const pr of w.props) if ((pr.kind === 'wreckpod' || pr.kind === 'brokensentry') && vis(pr.x, pr.y, 60) && pimg('props-' + pr.kind)) ppGlowRot(gg, pr.kind, '255,120,40', pr.rot, pr.x, pr.y, 0.55 + 0.3 * Math.sin(t * 2.3 + pr.x));
+  if (!(V25.on && PL25.ready)) for (const pr of w.props) if ((pr.kind === 'wreckpod' || pr.kind === 'brokensentry') && vis(pr.x, pr.y, 60) && pimg('props-' + pr.kind)) ppGlowRot(gg, pr.kind, '255,120,40', pr.rot, pr.x, pr.y, 0.55 + 0.3 * Math.sin(t * 2.3 + pr.x));
   for (const pr of POD_PROPS) if (pr.on && vis(pr.x, pr.y, 40)) { const n = pr.kind === 'petal' ? 'petal' : 'hatch'; if (pimg('props-' + n)) ppGlowRot(gg, n, n === 'hatch' ? '255,150,60' : (pr.ppc || '255,206,80'), pr.rot, pr.x, pr.y, 0.7); }
   for (const sm of w.samples) if (!sm.taken && vis(sm.x, sm.y, 20)) ppGlowMisc(gg, sm.rare ? 'sampler' : 'samplec', sm.rare ? '255,150,50' : '110,255,130', sm.x, sm.y, 0.6 + 0.35 * Math.sin(t * 4 + sm.x), 1.4);
   for (const sd of G.sampleDrops) if (vis(sd.x, sd.y, 20)) ppGlowMisc(gg, 'sampledrop', '110,255,130', sd.x, sd.y, 0.7);
-  for (const s of G.shields) if (vis(s.x, s.y, 30)) ppGlowMisc(gg, 'emitter', '120,220,255', s.x, s.y, 0.8 + 0.2 * Math.sin(t * 6), 1.35);
+  if (!(V25.on && PL25.ready)) for (const s of G.shields) if (vis(s.x, s.y, 30)) ppGlowMisc(gg, 'emitter', '120,220,255', s.x, s.y, 0.8 + 0.2 * Math.sin(t * 6), 1.35);
   for (const pod of G.pods) { if (!vis(pod.x, pod.y, 40)) continue;
     if (!pod.landed) { if (fallPodGlow(gg, pod)) continue; podFallAt(pod.x, pod.y, clamp(pod.fall, 0, 1)); ppGlowMisc(gg, 'podbody', '255,150,60', FP.x, FP.y, 1, FP.s); continue; }
     if (pod.kind === 'weapon') ppGlowMisc(gg, pod.weap.id === 'rocket' || pod.weap.id === 'tube' ? 'caseo' : 'caseb', '110,220,255', pod.x, pod.y, 0.8);

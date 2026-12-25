@@ -93,6 +93,35 @@ async function view(query, on) {
         o.bone = Math.max(o.bone, Math.abs(Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]) / R - rig.L1[l]), Math.abs(Math.hypot(q[6] - q[3], q[7] - q[4], q[8] - q[5]) / R - rig.L2[l])); F[l] = q; F[l].down = a.s25.f[l * 7 + 4] < 0; } }
     return o;
   });
+  // the player's side (07p-*): soldier, guns, machines, pods, structures
+  const pl = await page.evaluate(async () => {
+    const got = () => Object.keys(PAINT.img).filter(n => n.startsWith('p25/')).length, o = { asked: got() };
+    if (!V25.on) return o;
+    const names = pl25Files(); o.n = names.length; names.forEach(pimg);
+    for (let i = 0; i < 900 && names.some(n => !PAINT.img[n].ok && !PAINT.img[n].bad); i++) await new Promise(r => setTimeout(r, 50));
+    o.bad = names.filter(n => !PAINT.img[n].ok); o.miss = [];
+    const p = G.player, w = G.world, w0 = p.weapons[1], draws = (what, fn, e, b) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); worldMul(ctx, 0, 0); if (!pl25Hook(fn, e, b)) o.miss.push(what); v25Flush(); ctx.restore(); };
+    Object.assign(p, { mech: null, car: null, emp: null, dead: false, ragT: 0, diveT: 0, proneT: 0 });
+    for (const id in WEAPONS) { if (!PL25.at['gun-' + id]) { if (id !== 'fists') o.miss.push('no atlas for ' + id); continue; } p.weapons[1] = makeWeapon(id); p.cur = 1; draws('soldier with ' + id, pl25Soldier, p); }
+    p.weapons[1] = w0; p.cur = 0;
+    for (const id in PACKS) { p.pack = makePack(id); draws('pack ' + id, pl25Soldier, p); } p.pack = null;
+    p.proneT = 0.2; p.diveA = 1; draws('prone', pl25Soldier, p); p.proneT = 0; p.deadX = p.x; p.deadY = p.y; p.deadAng = 1; p.deadT = G.t; draws('dead', pl25Dead, p);
+    for (const type of ['sentry', 'mortar', 'rsentry']) draws(type, pl25Turret, { type, x: p.x + 60, y: p.y, ang: 1, ammo: 50, maxAmmo: 100, life: 50, maxLife: 99, fireT: 0 });
+    spawnWalker(p.x - 90, p.y); draws('walker', pl25Walker, G.walkers.at(-1)); spawnRover(p.x + 120, p.y); draws('rover', pl25Rover, G.rovers.at(-1));
+    for (const k of ['hmgnest', 'atnest']) { spawnEmplace(k, p.x, p.y + 90); draws(k, pl25Nest, EMP.list.at(-1)); }
+    for (const pr of w.props) draws('prop ' + pr.kind, pl25Prop, pr);
+    for (const q of w.pois) draws('poi ' + q.k, { battery: pl25Battery, mast: pl25Mast, vault: pl25Vault, wreck: pl25Wreck }[q.k], q);
+    G.walkers.length = 0; G.rovers.length = 0; EMP.list.length = 0; draw(1 / 60); o.left = V25Q.n; o.shade = PL25.shade;
+    const m = pl25Muzzle(p); o.muz = [Math.hypot(m.x - p.x, m.y - p.y), m.z]; // tracers leave the drawn gun and come down to the aiming height
+    const b = { x: 0, y: 0, vx: 900, vy: 0, from: 0, max: 1, life: 1 }, z0 = pl25ShotZ(b); b.life = 0.7; o.shot = [z0, pl25ShotZ(b)];
+    return o;
+  });
+  if (!on) check(pl.asked === 0, "top-down asks for none of the player's 2.5D art");
+  else {
+    check(pl.n > 200 && !pl.bad.length, 'all ' + pl.n + " sheets of the player's 2.5D side load" + (pl.bad.length ? ': ' + pl.bad.join(' ') : ''));
+    check(!pl.miss.length && pl.left === 0 && !pl.shade, 'the soldier with every gun and pack, the machines, props and sites draw their 2.5D art' + (pl.miss.length ? ': ' + pl.miss.join(', ') : ''));
+    check(pl.muz[0] > 25 && pl.muz[1] > 25 && pl.shot[0] > 25 && Math.abs(pl.shot[1] - 12) < 0.01, 'shots leave the drawn muzzle and come down to the aiming height ' + JSON.stringify([pl.muz, pl.shot]));
+  }
   const gnd = await page.evaluate(() => { const z = G.zoom, S = SCALE; SCALE = BASE_SCALE * 1.25; G.shake = 0; G.kick.x = G.kick.y = 0; draw(0); const Z = camZ(), o = [w2sy(gndTop, Z), w2sy(gndBottom, Z), VH]; G.zoom = z; SCALE = S; return o; });
   check(Math.abs(gnd[0]) < 1 && Math.abs(gnd[1] - gnd[2]) < 1, 'the ground is drawn from the top edge of the screen to the bottom one (' + gnd.map(v => v.toFixed(1)).join(', ') + ')');
   if (!on) check(sw.asked === 0, 'top-down asks for none of the 2.5D Swarm art');

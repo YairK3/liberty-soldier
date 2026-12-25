@@ -188,6 +188,7 @@ function paintJet(j, x, y) {
 /* ---------- glow-map contributions (from renderLighting, after paintGlow) ---------- */
 function pvGlow(gg, mask, part, rgb, x, y, ang, ox, oy, s, a) { const c = pimg(part) && pTint(mask, rgb); if (!c) return; gg.globalAlpha = a; pvRot(gg, part, x, y, ang, ox, oy, s, 0, c); }
 function paintGlowVehicles(gg, w, vis) {
+  if (V25.on && PL25.ready) return; // 2.5D: pl25GlowAll
   if (!paintOn()) return;
   const t = G.t;
   for (const tu of G.turrets) { if (!vis(tu.x, tu.y, 40)) continue; const K = PV_TK;
