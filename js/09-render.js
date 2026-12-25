@@ -273,7 +273,7 @@ function draw(dt) {
     ctx.strokeStyle = 'rgba(' + col + ',' + (t.inside ? 0.6 : 0.3) + ')'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -G.t * 20;
     ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     if (t.progress > 0 && !t.done) { ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(t.x, t.y, t.r + 8, -Math.PI / 2, -Math.PI / 2 + t.progress * TAU); ctx.stroke(); }
-    drawTerminal(t);
+    v25Put(drawTerminal, t);
   }
   if (vis(w.extract.x, w.extract.y, 160)) drawExtractPad(w.extract, G.phase === 'exfil');
   // nests
@@ -293,7 +293,8 @@ function draw(dt) {
   // pods
   for (const pod of G.pods) {
     if (!vis(pod.x, pod.y, 40) && pod.landed) continue;
-    if (!pod.landed) { podDanger(pod.x, pod.y, 1); if (!g25) drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' || EMP_DEF[pod.kind] || TOWER_DEF[pod.kind] ? '120,255,110' : '90,190,255'); continue; }
+    if (!pod.landed) { podDanger(pod.x, pod.y, 1); if (!g25 && !(V25.on && pl25Hook(pl25Fall, pod))) drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' || EMP_DEF[pod.kind] || TOWER_DEF[pod.kind] ? '120,255,110' : '90,190,255'); continue; }
+    if (V25.on && pl25Hook(pl25Pickup, pod)) continue;
     if (pod.kind === 'weapon') {
       if (!paintPickup(pod)) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 4, 32, 14);
@@ -335,6 +336,7 @@ function draw(dt) {
   // grenades
   for (const n of G.nades) {
     if (n.hole) continue; // dropped into a bug hole
+    if (V25.on && pl25Hook(pl25Nade, n)) continue;
     if (!paintNade(n)) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(n.x, n.y, 4, 0, TAU); ctx.fill();
     ctx.fillStyle = n.fuse < 0.5 && Math.sin(G.t * 40) > 0 ? '#ff4' : THROWABLES[n.k || 'frag'].col; ctx.beginPath(); ctx.arc(n.x, n.y - (n.h || 0), 5, 0, TAU); ctx.fill();
@@ -359,6 +361,7 @@ function draw(dt) {
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);
     t25Queue(vis); // burnt trees (07o-scenery25)
     drawSoldierLayer(p, vis);
+    pl25Hook(pl25Air); // the Heron and the jets (07p-pods25)
     v25Flush();
   }
   drawAreaOver(vis);
@@ -457,7 +460,7 @@ function draw(dt) {
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
     const x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
-    if (!vis(x, y, 320) || paintJet(j, x, y)) continue; // painted (07j)
+    if (!vis(x, y, 320) || (V25.on && pl25Hook(pl25AirDone, 'ship-jet')) || paintJet(j, x, y)) continue; // painted (07j)
     ctx.save(); ctx.translate(x + 60, y + 90); ctx.rotate(j.ang);
     ctx.fillStyle = 'rgba(0,0,0,.25)'; jetShape(); ctx.restore();
     ctx.save(); ctx.translate(x, y); ctx.rotate(j.ang);
@@ -565,6 +568,7 @@ function drawFootprint(c, x, y, ang, alpha, dashed) {
 }
 
 function drawDeadSoldier(p) { // the fallen soldier lies where they died until the pod comes
+  if (V25.on && pl25Hook(pl25Dead, p)) return; // 2.5D (07p-soldier25)
   if (typeof paintDeadSoldier === 'function' && paintDeadSoldier(p)) return;
   const k = Math.min(1, (G.t - p.deadT) / 0.25), ra = p.deadAng, lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra);
   ctx.save(); ctx.translate(p.deadX, p.deadY); ctx.rotate(ra); ctx.scale(1.38 * (1 + 0.15 * k), 1.38 * (1 - 0.15 * k));
@@ -613,13 +617,16 @@ function soldierCape(p, ra, sp) {
 }
 function drawPlayer(p) {
   if (p.dropT > 0) { // drop pod (mission start and reinforcements: a blue beam marks the spot first)
+    if (PL25.shade) return;
     if (p.reinforce && !g25On()) drawBeam(p.x, p.y, '90,170,255', 1);
-    if (p.dropT < 1.1 && !g25On()) drawPod(p.x, p.y, p.dropT / 1.1, p.reinforce ? '90,170,255' : '255,210,80');
+    if (p.dropT < 1.1 && !g25On() && !(V25.on && pl25Hook(drawFall25, p))) drawPod(p.x, p.y, p.dropT / 1.1, p.reinforce ? '90,170,255' : '255,210,80');
     return;
   }
   if (p.mech) { drawWalker(p.mech); return; }
   if (p.car) { drawRover(p.car); return; }
   const w = curWeapon();
+  if (pl25Manned(p)) { if (!PL25.shade) drawPlayerMarks(p, w); return; } // 2.5D: drawn with the gun he mans (07p-machines25)
+  if (V25.on && pl25Hook(pl25Soldier, p)) { if (!PL25.shade) drawPlayerMarks(p, w); return; } // 2.5D (07p-soldier25)
   // laser sight from the muzzle to the aim point
   if (G.state !== 'wing') { const t = aimPoint(attLaser()), lz = V25.on ? v25Lift(v25Z(p) + V25.AIM_Z) : 0, mx = p.x + Math.cos(p.ang) * 30, my = p.y + lz + Math.sin(p.ang) * 30;
     t.y += lz; // 2.5D: at gun height, so the dot sits under the crosshair
@@ -800,6 +807,10 @@ function drawPlayer(p) {
     ctx.strokeStyle = 'rgba(200,210,220,.55)'; ctx.lineWidth = 1.2; const ra = G.t * 40; ctx.beginPath(); ctx.moveTo(dx + Math.cos(ra) * 9, dy + Math.sin(ra) * 9); ctx.lineTo(dx - Math.cos(ra) * 9, dy - Math.sin(ra) * 9); ctx.stroke();
     ctx.fillStyle = pk.ammo > 0 ? '#9fe8ff' : '#ff5a3c'; ctx.beginPath(); ctx.arc(dx + 2, dy, 1.8, 0, TAU); ctx.fill();
   }
+  drawPlayerMarks(p, w);
+}
+/* reload ring, stamina bar and the beacon throw preview */
+function drawPlayerMarks(p, w) {
   if (p.reloadT > 0) {
     const f = 1 - p.reloadT / (p.reloadMax || w.def.reload);
     ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 3;
@@ -828,7 +839,8 @@ function drawBeacon(b) {
     ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();
   }
   const lt = b.landed ? b.t - b.flight : 0, bounce = b.landed && lt < 0.3 ? Math.sin(lt / 0.3 * Math.PI) * 8 : 0, hy = b.h + bounce;
-  if (b.landed) { const pr = (G.t * 1.6) % 1; ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.6 * (1 - pr) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(b.x, b.y, 6 + pr * 22, (6 + pr * 22) * 0.6, 0, 0, TAU); ctx.stroke(); } // signal pulse on the ground
+  if (b.landed) { const pr = (G.t * 1.6) % 1; ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.6 * (1 - pr) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(b.x, b.y, 6 + pr * 22, (6 + pr * 22) * (V25.on ? 1 : 0.6), 0, 0, TAU); ctx.stroke(); } // signal pulse on the ground
+  if (V25.on && pl25Hook(pl25Beacon, b, hy)) return;
   if (!paintBeacon(b, hy, rgb)) {
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(b.x + 1, b.y + 1, 5, 3, 0, 0, TAU); ctx.fill();
   { const g = ctx.createLinearGradient(b.x - 3, 0, b.x + 3, 0); g.addColorStop(0, '#5a606a'); g.addColorStop(0.4, '#3a3e46'); g.addColorStop(1, '#181a1e'); ctx.fillStyle = g; }

@@ -281,15 +281,16 @@ function pobGlow(gg, n, rgb, a, x, y, w, h) { if (a <= 0.01 || !pob(n)) return; 
 function paintGlowObjectives(gg, w, vis) {
   if (!paintOn()) return;
   const t = G.t, go = gg.globalCompositeOperation; gg.globalCompositeOperation = 'lighter';
-  const e = w.extract; if (e && G.phase === 'exfil' && vis(e.x, e.y, 120) && pob('pad')) pobGlow(gg, 'padglow', '255,235,180', 0.8, e.x, e.y, 232, 232);
-  const g = w.gen; if (g && vis(g.x, g.y, 60) && pob('relay')) pobGlow(gg, 'relayglow', g.done ? '80,230,150' : '80,190,255', g.done ? 0.9 : g.active ? 0.6 + 0.3 * Math.sin(t * 4) : 0.25, g.x, g.y, 104, 96);
-  if (w.cells && pob('core')) for (const c of w.cells) if (!c.carried && !c.delivered && vis(c.x, c.y, 20)) pobGlow(gg, 'coreglow', '90,255,200', 0.6 + 0.3 * Math.sin(t * 5), c.x, c.y, 20, 26);
-  const s = G.shuttle; if (s && pob('heron')) { const sc = 1 + s.h / 1500; gg.save(); gg.translate(s.x, s.y - s.h * 0.35); gg.scale(sc, sc); pobGlow(gg, 'heronglow', '255,150,70', 0.9, 0, 0, 176, 140); gg.restore(); }
+  const e = w.extract; if (!V25.on && e && G.phase === 'exfil' && vis(e.x, e.y, 120) && pob('pad')) pobGlow(gg, 'padglow', '255,235,180', 0.8, e.x, e.y, 232, 232);
+  const own = V25.on && PL25.ready; // 07p-mission25 brings the glow of the relay, cores, mast and vault
+  const g = w.gen; if (!own && g && vis(g.x, g.y, 60) && pob('relay')) pobGlow(gg, 'relayglow', g.done ? '80,230,150' : '80,190,255', g.done ? 0.9 : g.active ? 0.6 + 0.3 * Math.sin(t * 4) : 0.25, g.x, g.y, 104, 96);
+  if (!own && w.cells && pob('core')) for (const c of w.cells) if (!c.carried && !c.delivered && vis(c.x, c.y, 20)) pobGlow(gg, 'coreglow', '90,255,200', 0.6 + 0.3 * Math.sin(t * 5), c.x, c.y, 20, 26);
+  const s = G.shuttle; if (!V25.on && s && pob('heron')) { const sc = 1 + s.h / 1500; gg.save(); gg.translate(s.x, s.y - s.h * 0.35); gg.scale(sc, sc); pobGlow(gg, 'heronglow', '255,150,70', 0.9, 0, 0, 176, 140); gg.restore(); }
   const ro = w.roost; if (ro && !ro.dead && vis(ro.x, ro.y - 60, 140) && pob('roost')) pobGlow(gg, 'roostglow', '255,140,80', 0.6 + 0.3 * Math.sin(t * 2.6 + ro.ph), ro.x, ro.y - 30, 180, 240);
   const tw = w.tower; if (tw && !tw.dead && vis(tw.x, tw.y, 90) && pob('tower')) pobGlow(gg, 'towerglow', '255,140,40', 0.6 + 0.3 * Math.sin(t * 3 + tw.ph), tw.x, tw.y - 15, 130, 150);
   const H = w.heart; if (H && !H.dead && vis(H.x, H.y, 80) && pob('heart')) { const beat = Math.pow(Math.max(0, Math.sin(t * 3.2 + H.ph)), 6), k = 1 + beat * 0.07; pobGlow(gg, 'heartglow', '255,120,90', 0.4 + beat * 0.6, H.x, H.y, 120 * k, 110 * k); }
   const cl = w.clutch; if (cl && vis(cl.x, cl.y, 90) && pob('egg2')) for (const eg of cl.eggs) if (!eg.dead) { const k = eg.r / 12; pobGlow(gg, 'egg2glow', '170,230,80', 0.45 + 0.25 * Math.sin(t * 4 + eg.ph), eg.x, eg.y, 34 * k, 38 * k); }
-  if (w.pois) for (const q of w.pois) {
+  if (!own && w.pois) for (const q of w.pois) {
     if (q.k === 'mast' && vis(q.x, q.y, 70) && pob('mastdish')) { const c = pTint('obj/mastdishglow', '127,224,255'); if (c) { const spin = q.done ? t * 1.6 : q.on ? t * (0.5 + q.prog * 3) : 0.6; gg.globalAlpha = q.on || q.done ? 1 : 0.25; pobAng(gg, c, POBJ.mastdish, spin, q.x, q.y - 6, 64); } }
     else if (q.k === 'vault' && vis(q.x, q.y, 90) && pob('vault')) { const c = pTint('obj/vaultglow', '224,184,255'); if (c) { gg.globalAlpha = q.open ? 0.9 : 0.35 + 0.15 * Math.sin(t * 2); pobAng(gg, c, POBJ.vault, q.ang, q.x, q.y, 160); } }
   }

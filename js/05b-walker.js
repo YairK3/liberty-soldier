@@ -187,7 +187,7 @@ function walkerGuns(p, wk, dt) {
       const b = fireBullet(m.x, m.y, a, 1150, WALKER.dmg, 0, WALKER.range / 1150, null, '#ffd27a');
       if (b) { b.pen = 3; b.pb = 40; }
       G.shots++;
-      muzzleFx(m.x, m.y, a, true, null, 'b'); addLight(m.x, m.y, 230, '255,200,120', 0.06, 1.3);
+      muzzleFx(m.x, m.y, a, true, null, 'b'); addLight(m.x, m.y, 230, '255,200,120', 0.06, V25.on ? 0.4 : 1.3);
       { const c = at(10, -24), ea = wk.torsoA - Math.PI / 2 + rand(-0.4, 0.4); brass(c.x, c.y, ea, 3.36); }
       G.shake = Math.max(G.shake, 2); G.kick.x -= ca * 1.4; G.kick.y -= sa * 1.4; G.bloom = Math.min(14, G.bloom + 1.1);
       AU.play('mechgun');
@@ -208,7 +208,7 @@ function walkerGuns(p, wk, dt) {
     if (b) { b.pen = 4; b.impact = WALKER.impact; b.ff = 0.35; b.src = 'your own walker rockets'; }
     G.shots++;
     for (let i = 0; i < 4; i++) { const q = part(m.x - ca * 26, m.y - sa * 26, -ca * rand(60, 140) + rand(-30, 30), -sa * rand(60, 140) + rand(-30, 30), 0.6, 8, 'rgba(200,200,200,.45)', 0.9, 14); q.kind = 3; }
-    addLight(m.x, m.y, 200, '255,170,90', 0.1, 1.2);
+    addLight(m.x, m.y, 200, '255,170,90', 0.1, V25.on ? 0.4 : 1.2);
     G.shake = Math.max(G.shake, 4); G.kick.x -= ca * 2.5; G.kick.y -= sa * 2.5;
     AU.play('rocket');
     recordNoise(520, wk);
@@ -252,6 +252,7 @@ function updateWalkers(dt) {
 /* ---------- drawing ---------- */
 function drawWalkers(vis) { if (G.walkers) for (const wk of G.walkers) if (!wk.pilot && vis(wk.x, wk.y, 70)) v25Put(drawWalker, wk); }
 function drawWalker(wk) {
+  if (V25.on && pl25Hook(pl25Walker, wk)) return; // 2.5D (07p-machines25)
   const t = G.t, dep = wk.deploy > 0 ? 1 - wk.deploy : 1, e = 1 - (1 - dep) * (1 - dep), sc = (0.72 + 0.28 * e) * 1.25; // drawn bigger than the hitbox, like the soldier
   const dark = wk.doom > 0 || wk.spent > 0, flash = wk.hitT > 0 ? wk.hitT / 0.12 : 0;
   if (!paintWalker(wk)) { // painted art (07j) or the procedural walker
@@ -341,11 +342,11 @@ function walkerLights(L, E) {
   for (const wk of G.walkers) {
     if (wk.pilot && leave) continue;
     const ca = Math.cos(wk.torsoA), sa = Math.sin(wk.torsoA);
-    if (wk.doom > 0) { L(wk.x, wk.y, 140, '255,70,40', 0.5 + 0.4 * Math.sin(t * 30)); E(wk.x, wk.y, 20, '255,90,50', 0.9); continue; }
+    if (wk.doom > 0) { L(wk.x, wk.y, 140, '255,70,40', 0.5 + 0.4 * Math.sin(t * 30)); E(wk.x, wk.y + mc25Up(wk.x, wk.y, 85), 20, '255,90,50', 0.9); continue; }
     if (wk.spent > 0) continue;
-    E(wk.x + ca * 24, wk.y + sa * 24, 11, '140,240,255', wk.pilot ? 0.9 : 0.35); // visor strip
-    E(wk.x - ca * 25, wk.y - sa * 25, 9, '255,140,60', 0.5); // exhausts
+    E(wk.x + ca * 24, wk.y + sa * 24 + mc25Up(wk.x, wk.y, 97), 11, '140,240,255', wk.pilot ? 0.9 : 0.35); // visor strip
+    E(wk.x - ca * 25, wk.y - sa * 25 + mc25Up(wk.x, wk.y, 106), 9, '255,140,60', 0.5); // exhausts
     if (!wk.pilot) L(wk.x, wk.y, 90, '120,200,255', 0.25);
-    if (wk.recC > 0.5) E(wk.x + ca * 62 + sa * 24, wk.y + sa * 62 - ca * 24, 18, '255,200,110', wk.recC);
+    if (wk.recC > 0.5) E(wk.x + ca * 62 + sa * 24, wk.y + sa * 62 - ca * 24 + mc25Up(wk.x, wk.y, 80), 18, '255,200,110', wk.recC);
   }
 }

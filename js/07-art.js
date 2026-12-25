@@ -587,15 +587,15 @@ function bakeTileRest(J) {
     if (rk.rub) for (const q of rk.rub) { if (PT) paintPebble(g, PT, q.x, q.y, 8 + q.s * 3.2, pHash(q.x, q.y)); else bakeChunk(g, q); }
   }
   for (const pr of w.props) {
-    if (!near(pr.x, pr.y, 70)) continue;
+    if (V25.on || !near(pr.x, pr.y, 70)) continue; // 2.5D: props, uplinks and the pad bring their own shadow (07p)
     const c = Math.cos(pr.rot), sn = Math.sin(pr.rot), rot = (fn) => { g.save(); g.translate(pr.x, pr.y); g.rotate(pr.rot); fn(); g.restore(); };
     if (pr.kind === 'bunker') { softShadow(g, k, 10, 7, 9, 'rgba(8,6,4,.6)', () => { g.save(); g.translate(pr.x, pr.y); g.rotate(pr.rot); g.rect(-18, -14, 36, 28); g.restore(); }); softShadow(g, k, 8, 3, 4, 'rgba(8,6,4,.4)', () => { g.ellipse(pr.x, pr.y, 46, 42, pr.rot, 0, TAU); }); }
     else if (pr.kind === 'wreckpod') { rot(() => { g.globalAlpha = 0.7; g.drawImage(ART.hazeDark, -44, -38, 88, 76); g.globalAlpha = 1; }); softShadow(g, k, 6, 4, 6, 'rgba(6,4,2,.6)', () => g.ellipse(pr.x, pr.y, 22, 10, pr.rot + 0.3, 0, TAU)); }
     else if (pr.kind === 'brokensentry') softShadow(g, k, 6, 4, 5, 'rgba(6,4,2,.5)', () => g.arc(pr.x, pr.y, 14, 0, TAU));
     else { softShadow(g, k, 5, 2, 3, 'rgba(6,4,2,.45)', () => g.ellipse(pr.x - 6 * c, pr.y - 6 * sn, 22, 12, pr.rot, 0, TAU)); }
   }
-  for (const t of w.terminals) if (near(t.x, t.y, 70)) { softShadow(g, k, 9, 6, 8, 'rgba(6,4,2,.6)', () => g.rect(t.x - 38, t.y - 38, 76, 76)); softShadow(g, k, 22, 0, 0, 'rgba(6,4,2,.35)', () => g.rect(t.x - 40, t.y - 40, 80, 80)); }
-  { const e = w.extract; if (near(e.x, e.y, 140)) softShadow(g, k, 14, 7, 9, 'rgba(6,4,2,.6)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 98, e.y + Math.sin(a) * 98); } g.closePath(); });
+  if (!V25.on) for (const t of w.terminals) if (near(t.x, t.y, 70)) { softShadow(g, k, 9, 6, 8, 'rgba(6,4,2,.6)', () => g.rect(t.x - 38, t.y - 38, 76, 76)); softShadow(g, k, 22, 0, 0, 'rgba(6,4,2,.35)', () => g.rect(t.x - 40, t.y - 40, 80, 80)); }
+  if (!V25.on) { const e = w.extract; if (near(e.x, e.y, 140)) softShadow(g, k, 14, 7, 9, 'rgba(6,4,2,.6)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 98, e.y + Math.sin(a) * 98); } g.closePath(); });
     if (e.term && near(e.term.x, e.term.y, 30)) softShadow(g, k, 5, 3, 4, 'rgba(6,4,2,.6)', () => g.rect(e.term.x - 11, e.term.y - 9, 22, 18)); }
   for (const t of w.terminals) if (near(t.x, t.y, 80)) softShadow(g, k, 7, 0, 0, 'rgba(4,3,3,.5)', () => g.rect(t.x - 42, t.y - 42, 84, 84)); // AO grime ring under the pads
   { const e = w.extract; if (near(e.x, e.y, 150)) softShadow(g, k, 10, 0, 0, 'rgba(4,3,3,.5)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 104, e.y + Math.sin(a) * 104); } g.closePath(); }); }
@@ -1503,6 +1503,7 @@ function drawCorpse0(d) {
 const TURRET_PER = { sentry: 0.085, mortar: 2.2, rsentry: 1.6 }; // fire periods, only used for the recoil look
 function metalFill(x0, y0, x1, y1, c0, c1, c2) { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, c0); g.addColorStop(0.5, c1); g.addColorStop(1, c2); return g; }
 function drawTurret(t) {
+  if (V25.on && pl25Hook(pl25Turret, t)) return; // 2.5D (07p-machines25)
   const p = G.player, D = TURRET_DEF[t.type], showRing = t.ringT > 0 || (!p.dead && d2(p.x, p.y, t.x, t.y) < 60 * 60);
   if (showRing) { // range: shown for a few seconds after landing, and while you stand next to it
     const a = t.ringT > 0 ? Math.min(1, t.ringT) : 0.7;
@@ -1588,7 +1589,7 @@ function drawAreaUnder(vis) { // drawn under the aliens
   }
   ctx.globalAlpha = 1;
   for (const m of G.mines) {
-    if (!vis(m.x, m.y, 10)) continue;
+    if (!vis(m.x, m.y, 10) || (V25.on && pl25Hook(pl25Mine, m))) continue;
     if (!paintMine(m)) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(m.x + 1.5, m.y + 2, 7, 0, TAU); ctx.fill();
     ctx.fillStyle = '#3e4246'; ctx.beginPath(); ctx.arc(m.x, m.y, 6.5, 0, TAU); ctx.fill();
@@ -1815,6 +1816,7 @@ function glint(x, y, s, a) { // a small additive specular twinkle on metal
 }
 /* uplink: concrete pad with hazard edges, a dish that turns while uploading, console, blinking lights, cables to a generator */
 function drawTerminal(t) {
+  if (V25.on && pl25Hook(pl25Terminal, t)) return; // 2.5D (07p-mission25)
   if (paintTerminal(t)) return;
   buildObjArt();
   const x = t.x, y = t.y, P = 38;
@@ -1840,6 +1842,7 @@ function drawTerminal(t) {
 }
 /* extraction: hexagonal landing pad with hazard edges, 4 floodlights and a terminal at the edge */
 function drawExtractPad(e, on) {
+  if (V25.on && pl25Hook(pl25Pad, e, on)) return;
   if (paintExtractPad(e, on)) return;
   buildObjArt();
   const R = 96;
@@ -1858,6 +1861,7 @@ function drawExtractPad(e, on) {
 }
 /* the Heron dropship: shadow sweeps in, then the ship with engine glows; the ramp drops when it has landed */
 function drawHeron(s) {
+  if (V25.on && pl25Hook(pl25AirDone, 'ship-heron')) return; // queued by pl25Air
   if (paintHeron(s)) return;
   const x = s.x, y = s.y, h = s.h, lift = h * 0.35, sc = 1 + h / 1500;
   ctx.globalAlpha = clamp(0.5 - h / 1600, 0.12, 0.5); ctx.fillStyle = '#000';
@@ -1875,6 +1879,7 @@ function drawHeron(s) {
 }
 /* props from earlier battles */
 function drawProp(pr) {
+  if (V25.on && pl25Hook(pl25Prop, pr)) return; // 2.5D (07p-mission25)
   buildObjArt();
   ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(pr.rot);
   if (!paintProp(pr)) ctx.drawImage(ART.props[pr.kind] || ART.props.flag, -50, -50, 100, 100);
@@ -1971,13 +1976,14 @@ function drawTower(t) {
 function drawSamples(w, vis) {
   for (const sm of w.samples) {
     if (sm.taken || !vis(sm.x, sm.y, 20)) continue;
-    if (paintSample(sm)) continue;
+    if ((V25.on && pl25Hook(pl25Sample, sm)) || paintSample(sm)) continue;
     const pu = 0.7 + 0.3 * Math.sin(G.t * 4 + sm.x), col = sm.rare ? '#ff9a3a' : '#7dff8a';
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(sm.x + 2, sm.y + 3, 6, 3.5, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#2a2d33'; ctx.fillRect(sm.x - 4, sm.y - 6, 8, 10);
     ctx.fillStyle = col; ctx.globalAlpha = pu; ctx.fillRect(sm.x - 2.5, sm.y - 4.5, 5, 7); ctx.globalAlpha = 1;
   }
   for (const sd of G.sampleDrops) {
+    if (V25.on && pl25Hook(pl25SampleDrop, sd)) continue;
     paintSampleDrop(sd);
     const pu = 0.5 + 0.5 * Math.sin(G.t * 6);
     ctx.strokeStyle = 'rgba(125,255,138,' + (0.4 + 0.5 * pu) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sd.x, sd.y, 18 + pu * 4, 0, TAU); ctx.stroke();
@@ -1985,7 +1991,7 @@ function drawSamples(w, vis) {
   }
   const p = G.player;
   for (const c of w.caches) { // supply caches: olive crate with a yellow stripe; E opens it
-    if (!vis(c.x, c.y, 30)) continue;
+    if (!vis(c.x, c.y, 30) || (V25.on && pl25Hook(pl25Cache, c))) continue;
     if (!ART.crate) ART.crate = [0, 1].map(op => { const K = 3, cv = makeCanvas(40 * K, 40 * K), g = cv.getContext('2d'); g.scale(K, K); g.translate(20, 20);
       g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(-12, -6, 28, 18);
       metalBox(g, -14, -9, 28, 18, op ? '#3a3f2e' : '#5c6440', 1);
@@ -2002,7 +2008,7 @@ function drawSamples(w, vis) {
     // The cache preview is drawn in screen space after the lighting pass.
   }
   const bb = w.blackbox;
-  if (bb && !bb.delivered && !bb.carried && vis(bb.x, bb.y, 20)) {
+  if (bb && !bb.delivered && !bb.carried && vis(bb.x, bb.y, 20) && !(V25.on && pl25Hook(pl25Blackbox, bb))) {
     if (!paintObj('blackbox', bb.x, bb.y, 28, 22)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bb.x - 8, bb.y - 4, 20, 14);
     ctx.fillStyle = '#16181b'; ctx.fillRect(bb.x - 10, bb.y - 7, 20, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(bb.x - 10, bb.y - 1, 20, 2); }
     ctx.fillStyle = Math.sin(G.t * 5) > 0 ? '#ff3a2a' : '#5a1410'; ctx.beginPath(); ctx.arc(bb.x + 6, bb.y - 4, 1.8, 0, TAU); ctx.fill();

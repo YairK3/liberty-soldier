@@ -195,7 +195,7 @@ function spawnTower(kind, x, y) {
 const ZAP = [];
 /* one discharge: the nearest enemy (or you, if you are closer and standing within selfR) and then a chain of hops */
 function towerZap(t) {
-  const D = TOWER_DEF[t.kind], p = G.player, tx = t.x, ty = t.y - 26;
+  const D = TOWER_DEF[t.kind], p = G.player, tx = t.x, ty = t.y + (V25.on ? v25Lift(STORM25_Z - V25.AIM_Z) : -26); // arcs leave the ball on top
   ZAP.length = 0;
   queryAliens(t.x, t.y, D.range);
   let best = null, bd = D.range * D.range;
@@ -250,6 +250,7 @@ function drawArsGround(vis) {
   const p = G.player;
   for (const t of ARS.towers) {
     if (!vis(t.x, t.y, 80)) continue;
+    if (V25.on && pl25TowerQ(t)) continue; // 2.5D (07p-machines25)
     const D = TOWER_DEF[t.kind], up = t.deploy > 0 ? 1 - t.deploy / 0.8 : 1, h = 26 * up, glow = t.zapT > 0 ? 1 : 0.35 + 0.25 * Math.sin(G.t * 8);
     const near = !p.dead && d2(p.x, p.y, t.x, t.y) < (D.selfR + 70) ** 2;
     if (near) { ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(255,90,60,' + (0.45 + 0.25 * Math.sin(G.t * 10)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(t.x, t.y, D.selfR, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }

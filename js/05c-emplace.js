@@ -139,7 +139,7 @@ function empFire(p, e, dt, trig) {
       const nb = fireBullet(mx, my, e.gun + (Math.random() - 0.5) * d.spread * (1 + e.heat * 0.6), d.speed, d.dmg, 0, d.range / d.speed, null, d.color);
       if (nb) nb.pen = d.pen;
       G.shots++; e.rec = 1;
-      muzzleFx(mx, my, e.gun, false, null, 'b'); addLight(mx, my, 230, '255,200,120', 0.06, 1.3);
+      muzzleFx(mx, my, e.gun, false, null, 'b'); addLight(mx, my, 230, '255,200,120', 0.06, V25.on ? 0.4 : 1.3);
       { const ea = e.gun + Math.PI / 2 + rand(-0.3, 0.3); brass(e.x + ca * 4, e.y + sa * 4, ea, 2.8); }
       G.shake = Math.max(G.shake, 1.8); G.kick.x -= ca * 1.3; G.kick.y -= sa * 1.3; G.bloom = Math.min(10, G.bloom + 1.2);
       AU.play(d.sound); recordNoise(450 * (hasModule('scramblers', 3) ? 0.7 : 1), e);
@@ -151,7 +151,7 @@ function empFire(p, e, dt, trig) {
       const nb = fireBullet(mx, my, e.gun, d.speed, 0, 0, d.range / d.speed, d.blast, d.color);
       if (nb) { nb.impact = d.impact; nb.ipen = 5; nb.pen = 5; nb.ff = 0.4; nb.src = 'your own cannon'; }
       G.shots++; e.rec = 1;
-      muzzleFx(mx, my, e.gun, true, null, 'b'); addLight(mx, my, 320, '255,190,110', 0.1, 1.5);
+      muzzleFx(mx, my, e.gun, true, null, 'b'); addLight(mx, my, 320, '255,190,110', 0.1, V25.on ? 0.4 : 1.5);
       for (let i = 0; i < 8; i++) { const q = part(mx, my, Math.cos(e.gun + rand(-1.2, 1.2)) * rand(40, 120), Math.sin(e.gun + rand(-1.2, 1.2)) * rand(40, 120), 0.7, 8, 'rgba(200,195,185,.45)', 0.9, 16); q.kind = 3; }
       G.shake = Math.max(G.shake, 6); G.kick.x -= ca * 7; G.kick.y -= sa * 7;
       AU.play(d.sound); recordNoise(600, e);
@@ -319,6 +319,7 @@ function empMarkers() {
 function drawEmplace(vis, top) {
   for (const e of EMP.list) {
     if (!!top !== e.man || !vis(e.x, e.y, e.d.kind === 'wall' ? e.d.len : 80)) continue;
+    if (V25.on && pl25WallQ(e)) continue; // 2.5D: panel by panel (07p-machines25)
     v25Put(e.d.kind === 'wall' ? drawWall : drawGunNest, e);
   }
 }
@@ -363,6 +364,7 @@ function empBar(x, y, f, w) {
   ctx.fillStyle = f < 0.3 ? '#ff5a3c' : f < 0.6 ? '#ffc23c' : '#7dff6a'; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3);
 }
 function drawGunNest(e) {
+  if (V25.on && pl25Hook(pl25Nest, e)) return; // 2.5D (07p-machines25)
   const d = e.d, at = d.kind === 'cannon', k = 1 - clamp(e.deploy / 1.1, 0, 1), R = d.r;
   if (!paintGunNest(e)) { // painted art (07j) or the procedural nest
   ctx.save(); ctx.translate(e.x, e.y); ctx.scale(EMP_VS, EMP_VS); // drawn larger than the hitbox, like the bugs
