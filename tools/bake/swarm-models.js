@@ -709,7 +709,7 @@ async function bake25Type(t, o, N, ss, q, prevL) {
   if (lw('g')) { const c2 = Math.ceil(cell / 2 / 8) * 8; at.g = bakeAtlas(all, Object.assign({}, base, { cell: c2, mode: 1, ss: 2 }));
     lay.g = { c: c2, w: +fr.span.toFixed(4), ay: +fr.ay.toFixed(4) }; await __emit(`sw25-${t}-g.webp`, at.g.toDataURL('image/webp', 0.86)); }
   if (lw('nh')) { const c2 = Math.ceil(cell / 2 / 8) * 8; at.nh = bakeAtlas(all, Object.assign({}, base, { cell: c2, mode: 3, ss: 2, tone: [T.r, 1, 0] })); // shape for the light pass
-    lay.nh = { c: c2, w: +fr.span.toFixed(4), ay: +fr.ay.toFixed(4) }; await __emit(`sw25-${t}-nh.webp`, at.nh.toDataURL('image/webp', 0.92)); }
+    lay.nh = { c: c2, w: +fr.span.toFixed(4), ay: +fr.ay.toFixed(4) }; await __emit(`sw25-${t}-nh.webp`, at.nh.toDataURL('image/webp', 1)); }
   if (lw('s')) { const sp = F2.sspan || 2 * (Math.abs(ba.cx) + ba.rad + ba.zmax * 1.25) + 0.4, c4 = Math.ceil(sp * T.r * ppu * pk / 4 / 8) * 8; // ground shadow, centred on the ground point
     const raw = bakeAtlas(all, Object.assign({}, base, { cell: c4, span: sp, zc: 0, mode: 2, ss: 2 })), s = mk2d(raw.width, raw.height), g = s.getContext('2d');
     g.filter = `blur(${Math.max(0.6, c4 * 0.012)}px)`; g.drawImage(raw, 0, 0); g.filter = 'none'; at.s = s;
