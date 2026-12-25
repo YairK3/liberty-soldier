@@ -1,5 +1,5 @@
 /* 2.5D height: the ground heightfield and the rules that use it (shared contract with the terrain art, js/07o-terrain25.js).
-   Everything here is off unless the 2.5D switch is on (is25d()); with it off w.h25 is null and every hook returns at once,
+   Everything here is off unless h25Want() says yes (the 2.5D view, docs/25d.md); with it off w.h25 is null and every hook returns at once,
    so today's flat game plays exactly as before.
 
    Data (built by genHeight25 at the end of genWorld, own RNG, so the flat layout never shifts):
@@ -16,12 +16,12 @@ const H25 = {
   flow: null,     // the last field built by h25FlowBuild: { nx, ny, D: Uint16Array (65535 = no way), x, y }
   climb: false,   // set while 04b-navigation plans for a unit that ignores cliffs
 };
-function is25d() {
-  if (typeof window === 'undefined') return false;
-  if (window.D25 && typeof window.D25.on === 'boolean') return window.D25.on; // the camera thread's switch wins
+/* Heights are built when: window.__25d says so (tests, debugging), ?h25 is in the address, or the 2.5D view is on (js/01b-view25d.js) for an
+   ash planet and the terrain art is loaded (it defines window.h25Changed): never cliffs that nobody can see. */
+const H25_ASK = (() => { try { return new URLSearchParams(location.search).has('h25'); } catch (e) { return false; } })();
+function h25Want(w) {
   if (window.__25d != null) return !!window.__25d;
-  try { if (/[?&]25d\b/.test(location.search)) return true; if (localStorage.getItem('liberty.25d') === '1') return true; } catch (e) { }
-  return false;
+  return H25_ASK || (V25.on && w.pal.deco === 'ash' && typeof window.h25Changed === 'function');
 }
 function h25W() { return G.world && G.world.h25; }
 
@@ -31,6 +31,8 @@ function h25Clear(w) { // key points features must keep away from: [x, y, r, sof
   for (const t of w.terminals || []) out.push([t.x, t.y, 60]);
   for (const n of w.nests || []) out.push([n.x, n.y, (n.creepR || 160) * 0.8]);
   for (const c of w.caches || []) out.push([c.x, c.y, 24, 1]);
+  for (const m of w.maws || []) out.push([m.x, m.y, 150]); // sinkholes: never on a ramp or up on top
+  for (const q of w.pools || []) out.push([q.x, q.y, (q.r || 60) + 20]); // acid pools stay on level ground
   for (const p of w.props || []) out.push([p.x, p.y, 34, 1]);
   for (const q of w.pois || []) out.push([q.x, q.y, 74, 1]);
   for (const o of w.outposts || []) out.push([o.x, o.y, Math.max(160, (o.R || 0) * 1.42 + 30)]);
@@ -64,7 +66,7 @@ function h25PolyDist(x, y, pts, closed) {
 }
 function genHeight25(w, level) {
   w.h25 = null;
-  if (!is25d()) return null;
+  if (!h25Want(w)) return null;
   const rnd = mulberry32((level * 7919) ^ 0x25d25d), C = H25.CELL;
   const nx = Math.ceil(w.W / C) + 1, ny = Math.ceil(w.H / C) + 1;
   const hf = w.h25 = { cell: C, nx, ny, H: new Float32Array(nx * ny), M: new Uint8Array(nx * ny), C: new Uint8Array(nx * ny).fill(255), cliffs: [], ramps: [], trenches: [], craters: [] };
@@ -271,6 +273,7 @@ function h25Crater(x, y, r, d) {
   if (h25Mask(hf, gx0 - 1, gy0 - 1, gx1 + 1, gy1 + 1)) h25FlowDug(x, y, r * 1.3); // new cliffs: units route round them
   hf.craters.push({ x, y, r, d }); if (hf.craters.length > 400) hf.craters.splice(0, 100);
   bodiesWake(x, y, r * 1.3); // bodies lying there drop into it (04k)
+  if (H25D.hf === hf) h25Shade(hf, gx0 - 1, gy0 - 1, gx1 + 1, gy1 + 1);
   if (typeof window !== 'undefined' && typeof window.h25Changed === 'function') window.h25Changed(x, y, r * 1.3);
 }
 
@@ -315,4 +318,26 @@ function h25Free(e, r, low) {
     if (s < bs) { bs = s; bx = x; by = y; }
   }
   if (bs < 1e9) { e.x = bx; e.y = by; }
+}
+function hAt(x, y) { return h25At(x, y); } // the name the camera contract uses (docs/25d.md)
+
+/* ---------- stand-in look ---------- */
+/* until the terrain art draws height: hill shading over the flat ground (called at the end of drawGround). One texel per cell. */
+const H25D = { cv: null, hf: null };
+function h25Shade(hf, gx0, gy0, gx1, gy1) {
+  const { H, M, nx, ny } = hf, g = H25D.cv.getContext('2d');
+  gx0 = Math.max(0, gx0); gy0 = Math.max(0, gy0); gx1 = Math.min(nx - 1, gx1); gy1 = Math.min(ny - 1, gy1);
+  const w = gx1 - gx0 + 1, im = g.createImageData(w, gy1 - gy0 + 1);
+  for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+    const k = gx + gy * nx, dx = H[gx < nx - 1 ? k + 1 : k] - H[gx ? k - 1 : k], dy = H[gy < ny - 1 ? k + nx : k] - H[gy ? k - nx : k];
+    const v = clamp((-dx * 0.6 - dy * 0.8) * -4 + H[k] * 0.9, -170, 150), o = ((gx - gx0) + (gy - gy0) * w) * 4; // lit from the top left
+    im.data[o] = im.data[o + 1] = im.data[o + 2] = v > 0 ? 255 : 0; im.data[o + 3] = M[k] ? (v > 0 ? 60 : 215) : Math.abs(v) * (v > 0 ? 0.45 : 0.95);
+  }
+  g.putImageData(im, gx0, gy0);
+}
+function drawH25(L, T, R, B) {
+  const hf = h25W(); if (!hf || typeof window.h25Changed === 'function') return;
+  if (H25D.hf !== hf) { H25D.hf = hf; H25D.cv = document.createElement('canvas'); H25D.cv.width = hf.nx; H25D.cv.height = hf.ny; h25Shade(hf, 0, 0, hf.nx, hf.ny); }
+  const C = hf.cell, x0 = clamp(Math.floor(L / C), 0, hf.nx - 2), y0 = clamp(Math.floor(T / C), 0, hf.ny - 2), x1 = clamp(Math.ceil(R / C) + 1, x0 + 1, hf.nx), y1 = clamp(Math.ceil(B / C) + 1, y0 + 1, hf.ny);
+  ctx.drawImage(H25D.cv, x0, y0, x1 - x0, y1 - y0, (x0 - 0.5) * C, (y0 - 0.5) * C, (x1 - x0) * C, (y1 - y0) * C);
 }

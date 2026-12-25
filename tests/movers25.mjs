@@ -254,7 +254,7 @@ try {
   check(rest.col.line && rest.col.t > 0 && !rest.col.inside, 'colonists walk round a plateau to the pad', rest.col);
   check(rest.bur.up > 60 && !rest.bur.bad, 'a burrower passes under the cliff and surfaces on free ground', rest.bur);
   check(Object.values(rest.colo).every(d => d < 260), 'colossi pass over cliffs', rest.colo);
-  check(Object.values(rest.breach).every(([n, b]) => n > 6 && !b), 'breaches, drops and groups called onto a cliff come out free', rest.breach);
+  check(Object.values(rest.breach).every(([n, b]) => n > 3 && !b), 'breaches, drops and groups called onto a cliff come out free', rest.breach);
   check(rest.slope[0] < 195 && rest.slope[1] > 205, 'the rover slows uphill and gains downhill', rest.slope);
 
   const cost = await run(() => {

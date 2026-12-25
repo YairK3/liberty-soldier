@@ -1,7 +1,7 @@
 // Liberty Soldier playtest bot: plays whole missions in headless Chromium, faster than real time, and prints
 // a timeline (messages, deaths, objective steps) plus a summary per mission. A tuning aid, not a pass/fail test.
 //
-//   node tests/playtest.mjs [level ...] [--diff=1] [--runs=1] [--shots=dir] [--d25] [--seed=n] [--quiet]
+//   node tests/playtest.mjs [level ...] [--diff=1] [--runs=1] [--shots=dir] [--d25] [--view=25d] [--seed=n] [--quiet]
 //
 // --d25 plays with real height (cliffs, ramps, trenches: js/04j-height.js); --seed fixes Math.random; --quiet prints summaries only,
 // --why logs every stuck unit.
@@ -46,14 +46,14 @@ function installBot() {
       nav: {}, watch: new Map(), watchT: 0, seen: 0, stuckN: 0, stuckBy: {}, buried: 0, buriedMe: 0 };
     const _msg = window.msg;
     window.msg = function (t, c) { B.log.push([+(G.clock || 0).toFixed(1), String(t)]); return _msg.apply(this, arguments); };
-    const toScreen = (x, y) => ({ x: (x - G.cam.x) * SCALE + VW / 2, y: (y - G.cam.y) * SCALE + VH / 2 });
+    const toScreen = (x, y) => ({ x: w2sx(x), y: w2sy(y, groundZ(x, y) + V25.AIM_Z) }); // what a player would click on, in either view
     function step(dt) {
       if (G.stop > 0) G.stop -= dt;
       G.t += dt; updateZoom(dt);
       if (G.state !== 'play') return;
       buildAlienGrid(); updatePlayer(dt); updateAliens(dt); buildAlienGrid(); updateBullets(dt); updateCallins(dt); updateEffects(dt); updateMission(dt); updateHUD(dt);
       const p = G.player, m = screenToWorld(mouse.sx, mouse.sy), k = 1 - Math.exp(-dt * 6);
-      G.cam.x = lerp(G.cam.x, p.x + (m.x - p.x) * 0.18, k); G.cam.y = lerp(G.cam.y, p.y + (m.y - p.y) * 0.18, k);
+      G.cam.x = lerp(G.cam.x, p.x + (m.x - p.x) * 0.18, k); G.cam.y = lerp(G.cam.y, p.y + (m.y - p.y) * 0.18, k); G.cam.z = groundZ(p.x, p.y);
     }
     function typeCode(code) { for (const ch of code) termArrow(ch); }
     function callStrat(id, x, y) { // type a stratagem code and throw the beacon at (x, y)
@@ -190,7 +190,7 @@ async function play(level, run) {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.addInitScript(([s, f, d25, seed, why]) => { if (d25) window.__25d = true; if (why) window.__why = true; if (seed != null) { let n = seed | 0; Math.random = () => { n = (Math.imul(n, 1664525) + 1013904223) | 0; return (n >>> 0) / 4294967296; }; } localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; }, [{ level, best: level, wins: level - 1, difficulty: DIFF, tutDone: true }, FACTION, D25, SEED == null ? null : +SEED + run * 7919 + level, args.includes('--why')]);
-  await page.goto(URL_GAME);
+  await page.goto(URL_GAME + (opt('view') ? '?view=' + opt('view') : ''));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   await page.evaluate(installBot);
   await page.evaluate(k => { const h = window.hurtPlayer; window.hurtPlayer = function (d, ...r) { return h.call(this, d * k, ...r); }; }, TOUGH);

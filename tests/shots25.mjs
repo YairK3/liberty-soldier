@@ -28,9 +28,9 @@ const lab = () => {
   /* one rifle-like round from the soldier at (tx, ty): damage done to a, where it ended */
   window.SHOT = (a, tx, ty, blast) => {
     LOOK(tx, ty); const p = G.player, hp = a ? a.hp : 0; buildAlienGrid();
-    const b = fireBullet(p.x + Math.cos(p.ang) * 20, p.y + Math.sin(p.ang) * 20, p.ang, 1000, 20, 0, 0.7, blast || null); b.pen = 3; const z0 = b.z; let n = 0;
+    const b = fireBullet(p.x + Math.cos(p.ang) * 20, p.y + Math.sin(p.ang) * 20, p.ang, 1000, 20, 0, 0.7, blast || null); b.pen = 3; const z0 = b.az; let n = 0;
     while (b.on && n++ < 60) FLY25(1);
-    return { dmg: a ? +(hp - a.hp).toFixed(1) : 0, x: Math.round(b.x), z0: Math.round(z0), z: Math.round(b.z) };
+    return { dmg: a ? +(hp - a.hp).toFixed(1) : 0, x: Math.round(b.x), z0: Math.round(z0), z: Math.round(b.az) };
   };
   /* a spitter round from (x, y) at the soldier: HP lost */
   window.SPIT = (x, y) => { const p = G.player; p.hp = 100; p.inv = 0; const b = fireBullet(x, y, Math.atan2(p.y - y, p.x - x), 380, 10, 1, 1.6); let n = 0; while (b.on && n++ < 120) FLY25(1); return +(100 - p.hp).toFixed(1); };
@@ -71,7 +71,7 @@ try {
     // Stormrod: the near bug is behind the cliff, the far one in the open
     G.aliens.length = 0; const hid = MOB('skitter', 990, 1000), open = MOB('skitter', 740, 1000); buildAlienGrid(); PUT(300, 300); towerZap({ kind: 'stormrod', x: 860, y: 1000 }); o.zap = [hid.hp < 1000, open.hp < 1000];
     // explosive shots burst at the crosshair, down on low ground too
-    G.aliens.length = 0; PUT(930, 1000); LOOK(700, 1000); const p = G.player, bl = fireBullet(910, 1000, p.ang, 600, 0, 0, 1, { r: 60, dmg: 200 }); armAt(bl, 910, 1000, 80, 600); let n = 0; while (bl.on && n++ < 90) FLY25(1); o.arm = [Math.round(bl.x), Math.round(bl.z)];
+    G.aliens.length = 0; PUT(930, 1000); LOOK(700, 1000); const p = G.player, bl = fireBullet(910, 1000, p.ang, 600, 0, 0, 1, { r: 60, dmg: 200 }); armAt(bl, 910, 1000, 80, 600); let n = 0; while (bl.on && n++ < 90) FLY25(1); o.arm = [Math.round(bl.x), Math.round(bl.az)];
     PUT(700, 1000); LOOK(1200, 1000); const b3 = fireBullet(720, 1000, p.ang, 600, 0, 0, 1, { r: 60, dmg: 200 }); armAt(b3, 720, 1000, 80, 600); n = 0; while (b3.on && n++ < 90) FLY25(1); o.armCliff = Math.round(b3.x);
     return o; });
   check(O.sentryFlat > 0 && O.sentryDown > 0 && O.sentryUp > 0 && O.rocketDown > 0 && O.sentryBlocked === 0, 'sentries hit on the flat, up and down, and hold fire at a bug behind the edge', O);

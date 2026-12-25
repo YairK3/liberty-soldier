@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-25 · 2.5D view, first step (off by default)
+- Graphics has a new View row: Top-down (the normal game) or 2.5D (preview). The preview tilts the camera to 55 degrees; the art is still the top-down art, so expect it to look flat until the new art lands.
+- Real height is built and waiting for the new terrain art (add ?h25 to the address to try it with simple shading): plateaus with ramps, trenches, grenades on true arcs, bugs thrown by blasts that spin, bounce and pile up, bombs that dig craters you can take cover in, cliffs that stop shots, and a damage bonus from high ground. The normal game is unchanged.
+
 ## 2026-12-19 · Playtest and balance pass
 - Bosses: the Diapason and the Escheat are tougher and take real heavy weapons. They used to die to three Precision Strikes or one machine-gun belt in the back; expect a fight of a few minutes with a resupply. The Escheat's rear core now needs a gun that pierces light armour, its chin gun actually tracks you (it used to snap to the wrong side), hits harder and takes longer to shoot off. The Cantor has about 55% more health.
 - Evacuations on Hard and Extreme let you lose one more colonist. Extreme has 4 reinforcements instead of 3, slightly smaller extraction waves (Hard too) and fewer limb injuries. Acid rain hurts 25% less.

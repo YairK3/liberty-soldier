@@ -268,7 +268,8 @@ function airStep(a, dt) { // from updateAliens, instead of thinking and walking
   a.air = false; a.z = a.vz = 0; a.vx *= 0.3; a.vy *= 0.3; a.stun = 0.6 + Math.min(0.8, (a.fell || 0) / 160); a.fell = 0;
   a.h25x = null; pushOut(a, a.r); // off a cliff face or a boulder's foot
 }
-function drawAir25(a) { // flat renderer: a flying bug over its shadow
+function drawAir25(a) { // flat renderer: a flying bug over its shadow (the 2.5D art lifts by a.z itself)
+  if (window.P25 && P25.on) { drawAlien(a); return; }
   const k = clamp(1 - a.z / 260, 0.35, 1); ctx.fillStyle = 'rgba(0,0,0,' + 0.35 * k + ')'; ctx.beginPath(); ctx.ellipse(a.x, a.y, a.r * 1.4 * k, a.r * k, 0, 0, TAU); ctx.fill();
   ctx.save(); ctx.translate(0, -a.z); drawAlien(a); ctx.restore();
 }

@@ -19,7 +19,7 @@ function fireBullet(x, y, ang, speed, dmg, from, life, blast, color) {
     bulletIdx = (bulletIdx + 1) % BULLETS.length;
     if (b.on) continue;
     b.on = true; b.x = x; b.y = y; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed;
-    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.att = false; b.tx = null; b.loud = from === 0; b.z = 0; b.vz = 0;
+    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.att = false; b.tx = null; b.loud = from === 0; b.az = 0; b.vz = 0;
     if (G.world && G.world.h25) s25Launch(b, ang, speed, from); // 2.5D: height and slope (04l)
     return b;
   }
@@ -150,7 +150,10 @@ function newPlayer(x, y) {
   };
 }
 function curWeapon() { const p = G.player; return p.weapons[p.cur] || p.weapons[0]; }
-function screenToWorld(sx, sy) { return { x: (sx - VW / 2) / SCALE + G.cam.x, y: (sy - VH / 2) / SCALE + G.cam.y }; }
+function screenToWorld(sx, sy) { // 2.5D: the ground point under the cursor at aiming height (01b-view25d); top-down it is the old maths
+  if (V25.on) { const q = s2wGround(sx, sy, V25.AIM_Z); return { x: q.x, y: q.y }; }
+  return { x: (sx - VW / 2) / SCALE + G.cam.x, y: (sy - VH / 2) / SCALE + G.cam.y };
+}
 
 function startReload() {
   const p = G.player, w = curWeapon();
@@ -1256,7 +1259,7 @@ function updateBullets(dt) {
     if (dead) {
       b.on = false;
       if (b.loud && b.from === 0) recordSnap(b); // unsuppressed rounds landing near enemies make them suspicious (04i)
-      if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; fx2Kind('a'); if (w.h25) S25.z = b.z; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
+      if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; fx2Kind('a'); if (w.h25) S25.z = b.az; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
       else if (hitA) { G.attB = b.att; const hk = damageAlien(hitA, b.dmg * s25Dmg(b, hitA), b.vx, b.vy, false, b.pen); G.attB = false; if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0 && (b.flame || hk !== 'bounce')) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
       else if (b.from === 1) burst(b.x, b.y, 5, isOrb(b) ? '#e2b8ff' : '#c8ff3a', 50, 0.3, 2.5);
     }
@@ -1372,7 +1375,7 @@ function updateEffects(dt) {
     p.life -= dt;
     // Expire remote cosmetic particles without integrating invisible debris.
     if (p.life <= 0 || Math.abs(p.x - G.cam.x) > VW / SCALE / 2 + 900 ||
-        Math.abs(p.y - G.cam.y) > VH / SCALE / 2 + 900) { p.life = 0; continue; }
+        Math.abs(p.y - G.cam.y) > VH / SCALE / 2 / V25.KY + 900) { p.life = 0; continue; }
     const f = Math.pow(p.drag, dt * 60);
     p.vx *= f; p.vy *= f;
     p.x += p.vx * dt; p.y += p.vy * dt; p.size += p.grow * dt;

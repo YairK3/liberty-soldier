@@ -1,6 +1,6 @@
 /* 2.5D shots, cover, high ground, digging (needs 04j-height.js; everything off while G.world.h25 is null: every hook tests that first).
 
-   Bullets: b.z = absolute height, b.vz = climb per second (for the renderer), set by s25Launch (end of fireBullet, 04-entities).
+   Bullets: b.az = absolute height, b.vz = climb per second (for the renderer), set by s25Launch (end of fireBullet, 04-entities).
    A shot leaves at muzzle height and runs in a straight line to what it is aimed at: b.za (height wanted there), b.zd (distance left),
    b.zg (ground there). Once there a friendly shot flies on level over that ground, so rounds that miss still reach whatever stands behind.
    b.g0 = the ground the shot belongs to now, b.hg = the ground the shooter stood on (high ground bonus), b.lift = how much rim it may still clear.
@@ -22,7 +22,7 @@ const S25 = {
   z: null,                 // height of the next explosion (null = just above the ground)
   who: null,               // the enemy whose eyes the next sight line starts from
 };
-for (const b of BULLETS) { b.z = b.vz = b.za = b.zd = b.zg = b.g0 = b.hg = b.lift = 0; }
+for (const b of BULLETS) { b.az = b.vz = b.za = b.zd = b.zg = b.g0 = b.hg = b.lift = 0; }
 
 /* ---------- heights of things ---------- */
 function s25Low(p) { return p.proneT > 0 || p.diveT > 0 || p.ragT > 0; }
@@ -96,13 +96,13 @@ function s25Launch(b, ang, speed, from) {
 }
 function s25Set(b, speed) {
   const R = S25R;
-  b.z = R.z0; b.za = R.za; b.zd = R.D; b.zg = R.zg; b.g0 = R.g0; b.lift = S25.LIFT;
-  b.vz = (b.za - b.z) / Math.max(1, b.zd) * speed;
+  b.az = R.z0; b.za = R.za; b.zd = R.D; b.zg = R.zg; b.g0 = R.g0; b.lift = S25.LIFT;
+  b.vz = (b.za - b.az) / Math.max(1, b.zd) * speed;
 }
 /* an enemy shot from height z0: at the soldier's real height, and straight on from there */
 function s25Foe(b, z0) {
   const p = G.player, sp = Math.hypot(b.vx, b.vy) || 1, D = Math.max(1, Math.hypot(p.x - b.x, p.y - b.y));
-  b.z = z0; b.g0 = b.hg = z0 - S25.EYE; b.lift = 0; b.zd = 0;
+  b.az = z0; b.g0 = b.hg = z0 - S25.EYE; b.lift = 0; b.zd = 0;
   b.vz = p.dead || p.dropT > 0 ? 0 : (s25PlayerMid(p) - z0) / D * sp;
 }
 /* a shot from something in the air (door gunner): z above the ground below it */
@@ -113,22 +113,22 @@ function s25High(b, up) {
   s25AimAt(b.x, b.y, b.vx / sp, b.vy / sp, sp * b.life); s25Set(b, sp);
 }
 /* homing (steerMissiles): keep the climb on the target */
-function s25Home(b, a) { b.za = s25BugMid(a); b.zg = h25At(a.x, a.y); b.zd = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y) - a.r * 0.5); b.vz = (b.za - b.z) / b.zd * Math.hypot(b.vx, b.vy); }
+function s25Home(b, a) { b.za = s25BugMid(a); b.zg = h25At(a.x, a.y); b.zd = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y) - a.r * 0.5); b.vz = (b.za - b.az) / b.zd * Math.hypot(b.vx, b.vy); }
 /* one sub-step of flight, after b.x/b.y moved; true = the ground stopped it (put back to just in front) */
 function s25Step(b, dt) {
-  if (b.from === 1) b.z += b.vz * dt;
+  if (b.from === 1) b.az += b.vz * dt;
   else if (b.zd > 0) {
     const ds = Math.hypot(b.vx, b.vy) * dt;
-    b.z += (b.za - b.z) * Math.min(1, ds / b.zd); b.zd -= ds;
+    b.az += (b.za - b.az) * Math.min(1, ds / b.zd); b.zd -= ds;
     if (b.zd <= 0) { b.vz = 0; b.g0 = b.zg; }
   }
   const g = h25At(b.x, b.y);
-  if (g <= b.z - 1) return false;
+  if (g <= b.az - 1) return false;
   if (b.from !== 1) {
-    const up = g + 3 - b.z;
-    if (g <= b.g0 + S25.OWN) { b.z = g + 3; return false; }
-    if (up <= b.lift) { b.lift -= up; b.z = g + 3; return false; }
-  } else if (g <= b.z + 1) return false;
+    const up = g + 3 - b.az;
+    if (g <= b.g0 + S25.OWN) { b.az = g + 3; return false; }
+    if (up <= b.lift) { b.lift -= up; b.az = g + 3; return false; }
+  } else if (g <= b.az + 1) return false;
   b.x -= b.vx * dt; b.y -= b.vy * dt;
   return true;
 }
@@ -138,12 +138,12 @@ function s25Hits(b, a) {
   const g = h25At(a.x, a.y);
   if (Math.abs(g - b.g0) <= S25.FLAT) return true;
   const f = g + (a.z || 0) + (a.d.fly ? (a.h || 0) - 10 : 0);
-  return b.z > f - S25.TOL && b.z < f + (a.d.fly ? 20 : a.r * 1.8) + S25.TOL;
+  return b.az > f - S25.TOL && b.az < f + (a.d.fly ? 20 : a.r * 1.8) + S25.TOL;
 }
 function s25HitsPlayer(b, p) {
   const g = h25At(p.x, p.y), z = p.z || 0;
   if (z < 10 && Math.abs(g - b.g0) <= S25.FLAT) return true;
-  return b.z > g + z - S25.PTOL && b.z < g + z + (p.mech ? 56 : s25Low(p) ? 10 : 26) + S25.PTOL;
+  return b.az > g + z - S25.PTOL && b.az < g + z + (p.mech ? 56 : s25Low(p) ? 10 : 26) + S25.PTOL;
 }
 /* bullet damage multiplier: shooting down from high ground */
 function s25Dmg(b, a) { return G.world.h25 && b.from === 0 && b.hg - h25At(a.x, a.y) >= S25.HIGH ? S25.HIDMG : 1; }

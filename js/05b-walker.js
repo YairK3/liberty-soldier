@@ -250,7 +250,7 @@ function updateWalkers(dt) {
 }
 
 /* ---------- drawing ---------- */
-function drawWalkers(vis) { if (G.walkers) for (const wk of G.walkers) if (!wk.pilot && vis(wk.x, wk.y, 70)) drawWalker(wk); }
+function drawWalkers(vis) { if (G.walkers) for (const wk of G.walkers) if (!wk.pilot && vis(wk.x, wk.y, 70)) v25Put(drawWalker, wk); }
 function drawWalker(wk) {
   const t = G.t, dep = wk.deploy > 0 ? 1 - wk.deploy : 1, e = 1 - (1 - dep) * (1 - dep), sc = (0.72 + 0.28 * e) * 1.25; // drawn bigger than the hitbox, like the soldier
   const dark = wk.doom > 0 || wk.spent > 0, flash = wk.hitT > 0 ? wk.hitT / 0.12 : 0;

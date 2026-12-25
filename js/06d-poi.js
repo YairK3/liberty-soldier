@@ -280,10 +280,10 @@ function poiTactical(c, ox, oy, k, label, pulse) {
 function drawPoi(vis) {
   const P = G.world.pois; if (!P) return;
   for (const q of P) {
-    if (q.k === 'battery') { for (const s of q.shells) if (!s.carried && !s.loaded && vis(s.x, s.y, 20)) drawShell(s); if (vis(q.x, q.y, 90)) drawBattery(q); }
-    else if (q.k === 'mast' && vis(q.x, q.y, 90)) drawMast(q);
-    else if (q.k === 'vault' && vis(q.x, q.y, 90)) drawVault(q);
-    else if (q.k === 'wreck' && vis(q.x, q.y, 80)) drawWreck(q);
+    if (q.k === 'battery') { for (const s of q.shells) if (!s.carried && !s.loaded && vis(s.x, s.y, 20)) drawShell(s); if (vis(q.x, q.y, 90)) v25Put(drawBattery, q); }
+    else if (q.k === 'mast' && vis(q.x, q.y, 90)) v25Put(drawMast, q);
+    else if (q.k === 'vault' && vis(q.x, q.y, 90)) v25Put(drawVault, q);
+    else if (q.k === 'wreck' && vis(q.x, q.y, 80)) v25Put(drawWreck, q);
   }
 }
 function poiLabel(q, txt, dy, col) {
