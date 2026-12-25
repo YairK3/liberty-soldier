@@ -49,5 +49,10 @@ enough). Otherwise the old ground is drawn, squashed. Top-down loads none of the
 and scales it so its foot fills the collision circle; the circle never changes. Ground shadows and small litter are baked into the tiles.
 Trees and litter have no collision. Everything sinks when the ground under it is dug away.
 
+**Sinkhole mouths and carcasses.** `maw` and `tentacle` come from `nests25.js` (`only=maw,tentacle`), `p25-bones` from `props25.js`
+(`only=bones`, about 16 min). The mouth is drawn on the ground by `t25Maw` (from `t25Live`) before anything that stands; its five
+tentacles stand in the depth queue and sway live (`t25Bent`: slices of one sprite, each sheared a little more than the one below).
+There are eight carcasses, one per direction; `t25BoneSkin` picks the nearest to the bone's `rot`. All are looks only, no collision.
+
 **Known limits.** The height in the normal buffer is above the thing's own foot, so lights on top of a plateau are slightly off for sprites.
-Sinkhole maws, bones, props and points of interest are still the top-down art. Cost on a real graphics card has not been measured.
+The bug camps (forts, Burst-Pod Bed, Bile Mound) are still the top-down art. Cost on a real graphics card has not been measured.

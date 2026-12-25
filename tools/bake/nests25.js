@@ -12,6 +12,8 @@ const N25 = {
   'hole-dead':{ n: 3, cols: 3, px: 4, w: 480, h: 416, ax: 240, ay: 216, zs: 60,  sh: { x0: -64, y0: -72, w: 160, h: 136, px: 2 } },
   stalk:      { n: 4, cols: 4, px: 4, w: 400, h: 560, ax: 200, ay: 456, zs: 150, sh: { x0: -40, y0: -72, w: 192, h: 112, px: 2 } },
   'stalk-dead':{ n: 2, cols: 2, px: 4, w: 400, h: 320, ax: 200, ay: 216, zs: 150, sh: { x0: -40, y0: -72, w: 192, h: 112, px: 2 } },
+  maw:        { n: 3, cols: 3, px: 5, w: 880, h: 800, ax: 440, ay: 392, zs: 60,  sh: { x0: -96, y0: -96, w: 208, h: 192, px: 2 } },
+  tentacle:   { n: 6, cols: 3, px: 5, w: 480, h: 560, ax: 240, ay: 456, zs: 110, sh: { x0: -40, y0: -72, w: 144, h: 112, px: 2 } },
   spire:      { n: 4, cols: 4, px: 4, w: 720, h: 800, ax: 360, ay: 584, zs: 200, sh: { x0: -88, y0: -128, w: 328, h: 192, px: 1.5 } },
   sac:        { n: 4, cols: 4, px: 6, w: 320, h: 344, ax: 160, ay: 200, zs: 40,  sh: { x0: -28, y0: -32, w: 72, h: 60, px: 3 } },
   egg:        { n: 4, cols: 4, px: 6, w: 256, h: 288, ax: 128, ay: 188, zs: 40,  sh: { x0: -22, y0: -28, w: 60, h: 50, px: 3 } },
@@ -72,6 +74,27 @@ function genHoleDead(v) { const s = new Shape(160 + v), r = s.r, H = [21, 26, 18
   for (let k = 0; k < 5; k++) { const a = r() * TAU, d = h.Rb * s.R(0.85, 1.2), R = s.R(1.8, 4.2); s.egg([Math.cos(a) * d, Math.sin(a) * d, R * 0.35], R, R * 0.75, [wob(s, 1), wob(s, 1), 1], { m: CHAR, k: 0.3 }); }
   for (let k = 0; k < 9; k++) { let a = (k + r()) / 9 * TAU; const b = holeAt(h, a, H * 0.5), c = holeAt(h, a + 0.1, 0), l = s.R(5, 14), rr = s.R(0.9, 1.8); s.tube([[...b, rr], [c[0], c[1], 0.6, rr], [c[0] + Math.cos(a) * l, c[1] + Math.sin(a) * l, -0.4, rr * 0.4]], { m: RESIN, k: 1.8, n: 6 }); }
   s.top = H + 8; return s; }
+
+/* sinkhole mouth: a low collar of flesh round a throat with three rings of teeth (the throat is lit crimson: H.maw) */
+const mawWall = (h, z) => { const d = h.H - z; return h.Rm * (1 - 0.10 * smooth(0, 14, d) - 0.52 * smooth(9, 56, d)); };
+function genMaw(v) { const s = new Shape(500 + v), r = s.r, H = [13, 15, 11.5][v];
+  const h = s.H = { H, Rm: [33, 31, 35][v], wall: 5.5, Rb: [57, 54, 58][v], pw: [1.5, 1.7, 1.4][v], lx: 0, ly: 0, front: 0.16, s1: r() * 6, s2: r() * 6, ring: 4.6, hot: 1, dead: 0, maw: 1 };
+  const ring = (n, z, len, rad, lean, up) => { for (let k = 0; k < n; k++) { const a = (k + r() * 0.35) / n * TAU + z, big = s.R(0.72, 1.2), l = len * big, rr = rad * (0.6 + 0.4 * big), c = Math.cos(a), q = Math.sin(a), tz = z > 0 ? holeTop(h, a) - 1.5 : z, w = mawWall(h, tz) + 2.5, tw = wob(s, 0.16);
+    const P = (i, u, t) => [Math.cos(a + tw * t) * (w - i * l), Math.sin(a + tw * t) * (w - i * l), tz + u * l]; if (r() < 0.07) { s.tube([[...P(-0.1, -0.05, 0), rr], [...P(0.18 * lean, 0.3 * up, 0.4), rr * 0.8]], { m: CHITIN, k: 1.6, n: 3 }); continue; } // a broken one
+    s.tube([[...P(-0.12, -0.08, 0), rr * 1.1], [...P(0.12 * lean, 0.34 * up, 0.3), rr], [...P(0.42 * lean, 0.68 * up, 0.7), rr * 0.62], [...P(0.85 * lean, 0.86 * up, 1), 0.18]], { m: CHITIN, k: 1.8, seg: rr * 2.4, amp: 0.1, keel: [-c * 0.3, -q * 0.3, 0.1], tip: 0.12, n: 6 }); } };
+  ring([15, 13, 17][v], 1, 21, 3.1, 0.75, 1); ring(13, -9, 16, 2.4, 1.05, 0.55); ring(10, -23, 12, 1.9, 1.1, 0.4);
+  // muscle bands over the collar, running out as roots into the ground
+  const nB = 17; for (let k = 0; k < nB; k++) { let a = (k + r() * 0.7) / nB * TAU; const rr = s.R(1.8, 3.6), out = s.R(12, 27), t = holeTop(h, a), c = b => [Math.cos(b), Math.sin(b)], A = holeAt(h, a, t * 0.9), B = holeAt(h, a + 0.06, t * 0.4), b1 = a + wob(s, 0.16), b2 = b1 + wob(s, 0.2);
+    s.tube([[...A, rr * 0.6], [...B, rr], [c(b1)[0] * (h.Rb + 1), c(b1)[1] * (h.Rb + 1), rr * 0.55, rr * 0.95], [c(b2)[0] * (h.Rb + out * 0.5), c(b2)[1] * (h.Rb + out * 0.5), 0.2, rr * 0.75], [c(b2)[0] * (h.Rb + out), c(b2)[1] * (h.Rb + out), -rr * 0.5, rr * 0.35]], { m: k % 3 ? RESIN : FLESH, k: 2.8, seg: k % 3 ? 0 : 4, amp: 0.12, n: 9 }); }
+  for (let k = 0; k < 9; k++) { const a = r() * TAU, z = s.R(1, H * 0.6), p = holeAt(h, a, z), R = s.R(2, 4.4); s.egg(V.add(p, [Math.cos(a), Math.sin(a), 0], R * 0.1), R, R * 1.1, [Math.cos(a), Math.sin(a), 0.8], { m: SAC, k: 1.4, glow: r() < 0.5 ? 0.35 : 0.08 }); }
+  s.top = H + 24; return s; }
+function genTentacle(v) { const s = new Shape(540 + v), r = s.r, H = [82, 64, 92, 58, 74, 48][v], a = [0.3, 2.7, -0.5, 3.5, 1.9, 0.1][v], R = [6.6, 6, 7, 5.6, 6.4, 5.8][v], cx = Math.cos(a), cy = Math.sin(a), lean = [20, 26, 12, 28, 24, 23][v], cu = [13, 11, 16, 10, 12, 12][v];
+  const p = (o, z, q, w = 0) => [cx * o - cy * w, cy * o + cx * w, z, q], T = [p(-3, -5, R * 1.5), p(-lean * 0.35, H * 0.2, R * 1.12, 3), p(-lean * 0.25, H * 0.45, R * 0.9, 5), p(lean * 0.35, H * 0.72, R * 0.7, 2), p(lean, H * 0.92, R * 0.5, -2)];
+  for (let k = 1; k <= 5; k++) { const t = k / 5, b = 1.7 - t * 4.6, q = cu * (1 - 0.5 * t); T.push(p(lean + 5 + Math.cos(b) * q + 3 * t, H * 0.92 - cu * 0.75 + Math.sin(b) * q, R * mix(0.44, 0.07, t), -2 - 4 * t)); } // the tip rolls in
+  s.tube(T, { m: FLESH, k: 2, seg: R * 0.8, amp: 0.13, keel: [-cx * 0.32, -cy * 0.32, 0.1], n: 34 }); s.C[0].tip = 0.93;
+  const pts = s.P.slice(s.C[0].start, s.C[0].start + s.C[0].n + 1); for (let i = 6; i < 31; i += 1) { const q = pts[i], n = pts[i + 1], d = V.nrm(V.sub(n, q)), sd = V.nrm(V.crs(d, [-cy, cx, 0])), side = V.nrm(V.add(sd, [-cy, cx, 0], i % 2 ? 0.55 : -0.55)), br = q[3] * 0.36; s.egg(V.add(q.slice(0, 3), side, q[3] * 0.92), br, br * 0.62, side, { m: SAC, k: 0.5, glow: 0.5, ribs: 0 }); } // suckers down the inner side
+  for (let k = 0; k < 3; k++) { const f = 5 + k * 6, q = pts[f], b = r() * TAU, l = q[3] * 1.9, d = V.nrm(V.sub(pts[f + 1], q)), b0 = [-cx + Math.cos(b) * 0.4, -cy + Math.sin(b) * 0.4, 0], o = V.nrm(V.add(b0, d, -(b0[0] * d[0] + b0[1] * d[1]))); s.tube([[...V.add(q.slice(0, 3), o, q[3] * 0.35), q[3] * 0.34], [...V.add(q.slice(0, 3), o, q[3] * 0.7 + l * 0.5), q[3] * 0.22], [...V.add(q.slice(0, 3), [o[0], o[1], o[2] + 0.5], q[3] * 0.7 + l), 0.15]], { m: CHITIN, k: 1.4, tip: 0.3, n: 4 }); } // back thorns
+  roots(s, 7, R * 1.35, 2.2, 13, RESIN, { up: 7 }); s.maw = 1; s.top = H * 1.08 + 4; return s; }
 
 function roots(s, n, r0, rad, len, m, o = {}) { for (let k = 0; k < n; k++) { let a = (k + s.r() * 0.7) / n * TAU; const l = len * s.R(0.7, 1.2), rr = rad * s.R(0.75, 1.2), c = Math.cos, q = Math.sin, a1 = a + wob(s, 0.3), a2 = a1 + wob(s, 0.45);
   s.tube([[c(a) * r0 * 0.3, q(a) * r0 * 0.3, o.up ?? r0 * 2.2, rr * 0.7], [c(a) * r0, q(a) * r0, rr * 1.4, rr], [c(a1) * (r0 + l * 0.45), q(a1) * (r0 + l * 0.45), rr * 0.35, rr * 0.85], [c(a2) * (r0 + l), q(a2) * (r0 + l), -rr * 0.35, rr * 0.35]], Object.assign({ m, k: o.k ?? 2.2, n: 8 }, o)); }
@@ -136,14 +159,14 @@ function genEgg(v, dead) { const s = new Shape((dead ? 460 : 430) + v), r = s.r,
   if (dead) s.egg([0, 0.5, A * 0.32], R * 0.8, R * 0.42, [0.1, 0.05, 1], { m: SAC, k: 0.4, ribs: 0 });
   if (dead) for (let k = 0; k < 5; k++) { const a = r() * TAU, d = R * s.R(1.4, 2), br = s.R(1.2, 2.4); s.egg([Math.cos(a) * d, Math.sin(a) * d, 0.4], br, br * 0.4, [wob(s, 0.5), wob(s, 0.5), 1], { m: EGG, k: 0.2 }); }
   s.top = A * 1.9; return s; }
-const GEN = { hole: genHole, 'hole-dead': genHoleDead, stalk: genStalk, 'stalk-dead': genStalkDead, spire: genSpire, sac: genSac, egg: v => genEgg(v, 0), 'egg-dead': v => genEgg(v, 1) };
+const GEN = { hole: genHole, 'hole-dead': genHoleDead, stalk: genStalk, 'stalk-dead': genStalkDead, spire: genSpire, maw: genMaw, tentacle: genTentacle, sac: genSac, egg: v => genEgg(v, 0), 'egg-dead': v => genEgg(v, 1) };
 
 /* ---------- shader ---------- */
 const N25_FS = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 uniform vec4 uP[${MAXP}]; uniform vec4 uC[${MAXC * 4}]; uniform vec4 uE[${MAXE * 4}]; uniform ivec2 uN;
-uniform vec4 uH[4]; // H Rm wall Rb | lx ly front pw | s1 s2 ring hot | on dead - -
+uniform vec4 uH[4]; // H Rm wall Rb | lx ly front pw | s1 s2 ring hot | on dead maw(crimson) -
 uniform vec4 uView; // x0, v0 (world / screen-v of pixel 0,0), units per px, mode (0 = tilted sprite, 1 = ground shadow)
 uniform vec4 uTop;  // zmax, char, seed, fbo height
 uniform vec3 uL; uniform vec2 uSC;
@@ -209,7 +232,7 @@ void mats(vec3 P, out M m){
     vec4 T = mt == 1 ? vec4(0,1,0,0) : mt == 2 ? vec4(0,0,1,0) : vec4(1,0,0,0); W = mix(W, T, w); m.ax = normalize(mix(m.ax, ax, w)); m.plate = mix(m.plate, uC[c*4+2].x > 0.0 ? q.z : 0.5, w); m.fib = mix(m.fib, 1.0, w); float tp = uC[c*4+3].w; m.pale = mix(m.pale, tp > 0.0 ? smoothstep(tp, 1.0, q.y) : 0.0, w); m.glow *= 1.0 - w; }
   for (int i = 0; i < uN.y; i++){ vec4 e0 = uE[i*4], e1 = uE[i*4+1]; if (length(P - e0.xyz) - max(e1.x*1.2, e1.y) > 2.0) continue; float e = egg(P, i, l), k = max(e1.z*0.5, 0.25); w = clamp(0.5 + 0.5*(d - e)/k, 0.0, 1.0); if (w <= 0.0) continue; d = min(d, e); int mt = int(e0.w);
     if (mt == 4) { W = mix(W, vec4(0.0), w); ch = mix(ch, 1.0, w); } else W = mix(W, vec4(0,0,0,1), w); m.glow = mix(m.glow, e1.w, w); m.fib = mix(m.fib, 0.15, w); m.plate = mix(m.plate, 0.5, w); m.pale *= 1.0 - w; if (w > 0.5) { m.e = i; m.id = mt; } }
-  vec3 R = vec3(0.082, 0.046, 0.036), C = vec3(0.084, 0.058, 0.068), F = vec3(0.24, 0.075, 0.050), S = m.id == 5 ? vec3(0.118, 0.066, 0.062) : vec3(0.185, 0.082, 0.048), K = vec3(0.075, 0.068, 0.066);
+  vec3 R = vec3(0.082, 0.046, 0.036), C = vec3(0.084, 0.058, 0.068), F = mix(vec3(0.24, 0.075, 0.050), vec3(0.20, 0.062, 0.066), uH[3].z), S = m.id == 5 ? vec3(0.118, 0.066, 0.062) : vec3(0.185, 0.082, 0.048), K = vec3(0.075, 0.068, 0.066);
   m.alb = R*W.x + C*W.y + F*W.z + S*W.w + K*ch; m.rgh = 0.34*W.x + 0.36*W.y + 0.26*W.z + (m.id == 5 ? 0.36 : 0.2)*W.w + 0.9*ch; m.sss = 0.1*W.x + 0.35*W.z + 0.8*W.w; m.bump = 1.0*W.x + 0.9*W.y + 0.9*W.z + (m.id == 5 ? 0.8 : 0.25)*W.w + 1.6*ch;
 }
 float sinew(vec3 P, int i){ // a net of resin sinews grown over a sac or an egg (denser at its foot)
@@ -250,7 +273,7 @@ void main(){
   // soot on dead parts, ash dust on everything that faces up near the ground
   if (uTop.y > 0.0) { float so = uTop.y*(0.72 + 0.28*smoothstep(0.35, 0.6, mo)); float lu = dot(alb, vec3(0.3, 0.55, 0.15)); alb = mix(alb, vec3(lu)*vec3(0.62, 0.58, 0.57)*0.75 + 0.012, so); rgh = mix(rgh, 0.88, so*0.85); alb += vec3(0.075, 0.072, 0.07)*smoothstep(0.35, 0.95, n0.z)*smoothstep(0.3, 0.75, mo)*uTop.y*0.6; }
   float du = smoothstep(3.0, 0.2, P.z)*step(0.0, P.z)*0.55*(0.5 + mo2); alb = mix(alb, vec3(0.085, 0.08, 0.08), du); rgh = mix(rgh, 0.85, du);
-  vec3 emi = vec3(0.0), trans = vec3(0.0); vec3 hot = vec3(1.0, 0.36, 0.055), amb = vec3(1.0, 0.43, 0.10);
+  vec3 emi = vec3(0.0), trans = vec3(0.0); vec3 hot = mix(vec3(1.0, 0.36, 0.055), vec3(1.0, 0.085, 0.075), uH[3].z), amb = mix(vec3(1.0, 0.43, 0.10), vec3(1.0, 0.17, 0.13), uH[3].z);
   float vein = smoothstep(0.80, 0.97, 1.0 - abs(2.0*fbm(P*0.34 + 5.0) - 1.0));
   if (sac) { // membrane: light from inside, dark veins, the curled shape of what is growing in it
     vec4 e0 = uE[m.e*4], e1 = uE[m.e*4+1], e2 = uE[m.e*4+2], e3 = uE[m.e*4+3]; float R = e1.x; vec3 q = (P - e0.xyz); float ndv = max(dot(n0, V), 0.0);
@@ -294,7 +317,7 @@ async function n25Render(s, w, h, view, mode) { // view = { x0, y0, u (units per
   s.C.forEach((c, i) => { const q = s.P.slice(c.start, c.start + c.n + 1), lo = [0, 1, 2].map(k => Math.min(...q.map(p => p[k]))), hi = [0, 1, 2].map(k => Math.max(...q.map(p => p[k]))), m = lo.map((v, k) => (v + hi[k]) / 2), R = Math.max(...q.map(p => Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) + p[3] * 1.45)); C.set([c.start, c.n, c.m, c.k, ...m, R, c.seg, c.amp, 0, c.segL, ...c.keel, c.tip], i * 16); });
   s.E.forEach((e, i) => E.set([...e.c, e.m, e.rl, e.ra, e.k, e.glow, ...e.ax, i * 1.7 + s.seed, e.shell, e.cut, e.slit, e.ribs], i * 16));
   gl.uniform4fv(U('uP'), P); gl.uniform4fv(U('uC'), C); gl.uniform4fv(U('uE'), E); gl.uniform2i(U('uN'), s.C.length, s.E.length); const H = s.H;
-  gl.uniform4fv(U('uH'), H ? [H.H, H.Rm, H.wall, H.Rb, H.lx, H.ly, H.front, H.pw, H.s1, H.s2, H.ring, H.hot, 1, H.dead, 0, 0] : new Float32Array(16));
+  gl.uniform4fv(U('uH'), H ? [H.H, H.Rm, H.wall, H.Rb, H.lx, H.ly, H.front, H.pw, H.s1, H.s2, H.ring, H.hot, 1, H.dead, H.maw || 0, 0] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, s.maw || 0, 0]);
   gl.uniform4f(U('uView'), view.x0, view.y0, view.u, mode); gl.uniform4f(U('uTop'), s.top + 6, s.char, s.seed, h); gl.uniform3f(U('uL'), ...SUN25); gl.uniform2f(U('uSC'), T25.S, T25.C);
   gl.enable(gl.SCISSOR_TEST); const T = 192, px = new Float32Array(4); for (let y = 0; y < h; y += T) { for (let x = 0; x < w; x += T) { gl.scissor(x, y, T, T); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.readPixels(0, y, 1, 1, gl.RGBA, gl.FLOAT, px); await new Promise(r => setTimeout(r)); } gl.disable(gl.SCISSOR_TEST);
   const er = gl.getError(); if (er) throw new Error('gl ' + er);
@@ -310,7 +333,7 @@ async function bakeCell(name, v, ss, k) { const D = N25[name], s = GEN[name](v),
   for (let y = 0; y < shh; y++) for (let x = 0; x < sw; x++) { let a = 0; for (let q = 0; q < S2; q++) for (let p = 0; p < S2; p++) a += sr[0][((y * S2 + q) * sw * S2 + x * S2 + p) * 4]; a /= S2 * S2; const ed = Math.min(x, y, sw - 1 - x, shh - 1 - y); if (ed < 1 && a > 0.12) se++; si.data[(y * sw + x) * 4 + 3] = 255 * a * smooth(0, 5, ed); } sc.getContext('2d').putImageData(si, 0, 0);
   if (se) console.log(`note ${name} ${v}: shadow reaches the cell edge (${se} px)`);
   let foot = 0; for (let i = 0; i < N; i++) if (G.id[i] && G.wz[i] < 1.5) { const x = view.x0 + (i % w + 0.5) * view.u; foot = Math.max(foot, Math.abs(x)); }
-  return { body: resolveG(G, ss), n: half(M.nrm), h: half(M.hgt), g: emiResolve(G, ss, 1), glows: G.emi.some(v => v > 0.02), s: sc, meta: { ax: D.ax, ay: D.ay, r: Math.round(name.startsWith('hole') ? s.H.Rb : foot), top: Math.round(top) } }; }
+  return { body: resolveG(G, ss), n: half(M.nrm), h: half(M.hgt), g: emiResolve(G, ss, 1), glows: G.emi.some(v => v > 0.02), s: sc, meta: { ax: D.ax, ay: D.ay, r: Math.round(name.startsWith('hole') ? s.H.Rb : name === 'maw' ? s.H.Rb : foot), top: Math.round(top) } }; }
 
 /* ---------- nest floor: flat, unlit, straight down ---------- */
 /* floor.webp = albedo (no sun in it, crevices darkened) with alpha, floor-n.webp = world normal, floor-g.webp = glow seeping out between the roots (half size).
