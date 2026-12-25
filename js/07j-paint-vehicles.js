@@ -199,6 +199,6 @@ function paintGlowVehicles(gg, w, vis) {
   if (G.rovers) for (const c of G.rovers) if (c.driver && !c.dead && vis(c.x, c.y, 60)) pvGlow(gg, 'v-pilotg', 'v-pilot', '90,230,255', c.x, c.y, c.a, -2 * PV_RK, -4.5 * PV_RK, 1, 0.6);
   const p = G.player, pk = p && p.pack;
   if (pk && pk.id === 'dog' && !p.dead && p.dropT <= 0) { const dx = p.x + Math.cos(pk.dogA) * 34, dy = p.y + Math.sin(pk.dogA) * 34 - 10, a = pk.target ? Math.atan2(pk.target.y - dy, pk.target.x - dx) : pk.dogA + Math.PI / 2; pvGlow(gg, 'v-dogg', 'v-dog', '90,230,255', dx, dy, a, 0, 0, 1, 0.8); }
-  for (const j of G.jets) { const f = j.t / j.max, dist = -1400 + f * 2800, x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist; if (vis(x, y, 60)) pvGlow(gg, 'v-jetg', 'v-jet', '255,150,60', x, y, j.ang, 0, 0, 1, 0.9); }
+  for (const j of G.jets) { const f = j.t / j.max, dist = -1400 + f * 2800, x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist - jetUp(); if (vis(x, y, 60)) pvGlow(gg, 'v-jetg', 'v-jet', '255,150,60', x, y, j.ang, 0, 0, 1, 0.9); }
   gg.globalAlpha = 1;
 }

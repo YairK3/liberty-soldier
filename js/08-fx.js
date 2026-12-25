@@ -201,7 +201,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   const t = G.t;
 
   // the soldier: flashlight cone + a warm fill around them
-  if (p.dropT > 0 && p.dropT < 1.1) { const f = p.dropT / 1.1, h = f * POD_H, px = p.x - Math.sin(POD_TILT) * h; L(px, p.y - h, 80 + (1 - f) * 180, '255,170,80', 0.9); E(px, p.y - h, 40, '255,190,110', 0.9); }
+  if (p.dropT > 0 && p.dropT < 1.1) { const f = p.dropT / 1.1; podFallAt(p.x, p.y, f); L(FP.x, FP.y, 80 + (1 - f) * 180, '255,170,80', 0.9); E(FP.x, FP.y, is25d() ? 30 * FP.s : 40, '255,190,110', is25d() ? 0.6 : 0.9); }
   if (p.dropT > 0 && p.reinforce) { L(p.x, p.y, 160, '90,170,255', 0.8); gg.globalAlpha = 1; gg.strokeStyle = 'rgba(90,170,255,.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(p.x, p.y); gg.lineTo(p.x, cy - VH / 2 / SCALE - 60); gg.stroke(); }
   if (!p.dead && p.dropT <= 0 && !(G.shuttle && G.shuttle.state === 'leave')) {
     const TK = ATM.torch, AL = attLight(); // the torch only shows once it is dark enough to matter (night, deep dusk, a storm's brownout)
@@ -286,8 +286,8 @@ function renderLighting(w, sx, sy, vis, dt) {
   { const e = w.extract; if (G.phase === 'exfil') for (let k = 0; k < 6; k += 1.5) { const a = (k | 0) / 6 * TAU; L(e.x + Math.cos(a) * 88, e.y + Math.sin(a) * 88, 110, '255,240,200', 0.5); E(e.x + Math.cos(a) * 88, e.y + Math.sin(a) * 88, 8, '255,250,220', 1); }
     if (e.term) E(e.term.x, e.term.y - 2, 12, '255,210,80', G.phase === 'exfil' ? 0.9 : 0.2); }
   if (G.phase === 'exfil') L(w.extract.x, w.extract.y, 260, '255,210,80', 0.45 + 0.1 * Math.sin(t * 3));
-  if (G.shuttle) { const sh = G.shuttle, lift = sh.h * 0.35, sc = 1 + sh.h / 1500;
-    for (let sd = -1; sd <= 1; sd += 2) E(sh.x + 25 * sc, sh.y - lift + sd * 48 * sc, 34, '255,170,80', 1);
+  if (G.shuttle) { const sh = G.shuttle; heronAt(sh); const sc = FP.s, hy = FP.y;
+    for (let sd = -1; sd <= 1; sd += 2) E(sh.x + 25 * sc, hy + sd * 48 * sc, 34, '255,170,80', 1);
     if (sh.state !== 'leave') for (let k = 0; k < 2; k++) { const a = t * 1.4 + k * Math.PI; L(w.extract.x + Math.cos(a) * 70, w.extract.y + Math.sin(a) * 50, 120, '220,240,255', 0.7); } // landing lights sweep the pad
   }
   // aliens: glowing eyes and acid sacs
@@ -321,8 +321,8 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const bm of G.booms) { const f = (1 - bm.t / bm.max) * Math.cbrt(SAVE.controls.blast); L(bm.x, bm.y, bm.r * 2.8, bm.color || '255,170,90', f * f * f * 1.1); E(bm.x, bm.y, bm.r * 0.75, bm.color || '255,150,70', f * f * f * 0.75); }
   for (const s of G.strikes) if (s.warn) { const f = clamp(1 - s.t / 1.2, 0, 1); L(s.x, s.y, s.r * 1.6, '255,60,40', 0.25 + 0.35 * f); }
   for (const s of G.strikes) { // falling meteors and ordnance glow, and light the ground as they come in
-    if (s.meteor && s.t < 0.9) { const k = s.t / 0.9; E(s.x - 260 * k, s.y - 420 * k, 30, '255,190,90', 1); L(s.x, s.y, 60 + 140 * (1 - k), '255,150,60', 0.5 * (1 - k)); }
-    else if (!s.meteor && s.t > 0 && s.t < 0.3) { const k = s.t / 0.3; E(s.x + k * 95, s.y - k * 380, 14, '255,200,120', 0.8); }
+    if (s.meteor && s.t < 0.9) { const k = s.t / 0.9; meteorAt(s); E(FP.x, FP.y, 30, '255,190,90', 1); L(s.x, s.y, 60 + 140 * (1 - k), '255,150,60', 0.5 * (1 - k)); }
+    else if (!s.meteor && s.t > 0 && s.t < fallWin()) { strikeHeadAt(s); E(FP.x, FP.y, 14, '255,200,120', 0.8); }
   }
   for (const b of G.beacons) {
     const rgb = b.c.cat === 'strike' ? '255,80,60' : b.c.cat === 'supply' ? '255,210,80' : b.c.cat === 'defense' ? '120,255,110' : '90,190,255';
@@ -345,11 +345,11 @@ function renderLighting(w, sx, sy, vis, dt) {
     for (let k = 0; k <= (a.state === 2 ? 3 : 0); k++) { const x = a.x + ca * (a.r + k * 120), y = a.y + sa * (a.r + k * 120); L(x, y, 150, '255,170,40', 0.8); E(x, y, 40, '255,200,80', 0.9); } }
   for (const m of G.mines) if (m.arm <= 0 && Math.sin(m.blink * 4) > 0.3) E(m.x, m.y, 8, '255,60,40', 0.9);
   for (const tu of G.turrets) { L(tu.x, tu.y, 80, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.35); E(tu.x, tu.y, 10, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.9); }
-  for (const pod of G.pods) if (!pod.landed) { const h = pod.fall * POD_H, px = pod.x - Math.sin(POD_TILT) * h; L(px, pod.y - h, 80 + (1 - pod.fall) * 160, '255,170,80', 0.9); E(px, pod.y - h, 40, '255,190,110', 0.9); }
+  for (const pod of G.pods) if (!pod.landed) { podFallAt(pod.x, pod.y, pod.fall); L(FP.x, FP.y, 80 + (1 - pod.fall) * 160, '255,170,80', 0.9); E(FP.x, FP.y, is25d() ? 30 * FP.s : 40, '255,190,110', is25d() ? 0.6 : 0.9); }
   else if (pod.kind === 'weapon' || pod.kind === 'pack') L(pod.x, pod.y, 70, '90,190,255', 0.35);
   for (const n of G.nades) if (n.fuse < 0.5 && Math.sin(t * 40) > 0) E(n.x, n.y, 10, '255,255,90', 1);
   for (const j of G.jets) {
-    const f = j.t / j.max, dist = -1400 + f * 2800, x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
+    const f = j.t / j.max, dist = -1400 + f * 2800, x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist - jetUp();
     E(x - Math.cos(j.ang) * 42, y - Math.sin(j.ang) * 42, 34, '255,170,90', 1); L(x, y, 160, '255,200,150', 0.3);
   }
   lg.globalAlpha = 1; gg.globalAlpha = 1;
@@ -505,6 +505,7 @@ function podBody(x, y, s) {
   ctx.restore();
 }
 function drawPod(x, y, fall, tint) {
+  if (is25d()) return fallPod(x, y, fall, tint); // 09b-falls
   fall = clamp(fall, 0, 1);
   const k = 1 - fall, h = fall * POD_H, px = x - Math.sin(POD_TILT) * h, py = y - h;
   const sw = 10 + k * 22, shh = 8 + k * 16;
@@ -527,7 +528,7 @@ function drawPod(x, y, fall, tint) {
 }
 function podSparks(x, y, fall) {
   if (Math.random() > 0.7) return;
-  const h = fall * POD_H, px = x - Math.sin(POD_TILT) * h, py = y - h;
+  podFallAt(x, y, fall); const px = FP.x, py = FP.y; // 09b-falls (flat: the POD_TILT line)
   part(px, py, rand(-60, 60) - 80, rand(-60, 60) - 220, rand(0.2, 0.4), rand(1.5, 3), Math.random() < 0.5 ? '#ffd27a' : '#ff9a3a', 0.9);
 }
 /* landed pods stay as props (open hatch for the soldier's pod, open petals for supply/weapon pods) */

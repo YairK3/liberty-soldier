@@ -421,7 +421,8 @@ function draw(dt) {
   }
   ctx.lineCap = 'butt';
   // incoming ordnance: shadow grows, a hot streak drops in
-  for (const s of G.strikes) {
+  if (is25d()) fallStrikes(vis); // 09b-falls: down the view axis
+  else for (const s of G.strikes) {
     if (s.meteor || s.t > 0.3 || s.t <= 0 || !vis(s.x, s.y, 200)) continue;
     const k = s.t / 0.3, h = k * 380;
     ctx.fillStyle = 'rgba(0,0,0,' + (0.35 * (1 - k)) + ')'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 4 + s.r * 0.3 * (1 - k), 3 + s.r * 0.2 * (1 - k), 0, 0, TAU); ctx.fill();
@@ -436,7 +437,8 @@ function draw(dt) {
     const f = clamp(1 - s.t / 1.2, 0, 1);
     ctx.strokeStyle = 'rgba(255,60,40,' + (0.3 + f * 0.6) + ')'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (1.4 - f * 0.4), 0, TAU); ctx.stroke();
-    if (s.meteor && s.t < 0.9) { // a burning rock streaks in from the upper left
+    if (s.meteor && s.t < 0.9 && is25d()) fallMeteor(s); // 09b-falls
+    else if (s.meteor && s.t < 0.9) { // a burning rock streaks in from the upper left
       const k = s.t / 0.9, hx = s.x - 260 * k, hy = s.y - 420 * k;
       ctx.strokeStyle = 'rgba(255,150,60,.55)'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx - 70, hy - 110); ctx.lineTo(hx, hy); ctx.stroke();
       ctx.fillStyle = '#ffe0a0'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, TAU); ctx.fill(); ctx.lineCap = 'butt';
@@ -452,6 +454,7 @@ function draw(dt) {
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
     const x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
+    if (is25d()) { fallJet(j, x, y, vis); continue; } // 09b-falls: flown at altitude
     if (!vis(x, y, 320) || paintJet(j, x, y)) continue; // painted (07j)
     ctx.save(); ctx.translate(x + 60, y + 90); ctx.rotate(j.ang);
     ctx.fillStyle = 'rgba(0,0,0,.25)'; jetShape(); ctx.restore();
