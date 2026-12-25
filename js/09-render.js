@@ -179,7 +179,7 @@ function drawMinimap() {
 
 /* ---------- world ---------- */
 const TRACE = [];
-let viewLeft, viewRight, viewTop, viewBottom;
+let viewLeft, viewRight, viewTop, viewBottom, gndTop, gndBottom; // gnd*: the strip of ground on screen, without the margins
 function inView(x, y, r) {
   return x + r > viewLeft && x - r < viewRight && y + r > viewTop && y - r < viewBottom;
 }
@@ -231,21 +231,20 @@ function draw(dt) {
   atmTick(dt, sx, sy); // 08c-atmos: wind drift for the cloud, fog and particle layers, and this frame's sky light
   const cx = G.cam.x, cy = G.cam.y;
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
-  const viewX = cx - sx / SCALE, viewY = cy - sy / SCALE;
+  const viewX = cx - sx / SCALE;
   viewLeft = viewX - hw - 24; viewRight = viewX + hw + 24;
   { const vh = v25ViewY(hh), vy = cy - (sy / SCALE + camZ() * V25.KZ) / V25.KY; // 2.5D: the view covers more ground vertically; leave room below for tall things
-    viewTop = vy - vh - 24; viewBottom = vy + vh + 24 + (V25.on ? V25.TALL * V25.KZ / V25.KY : 0); }
+    gndTop = vy - vh; gndBottom = vy + vh; viewTop = vy - vh - 24; viewBottom = vy + vh + 24 + (V25.on ? V25.TALL * V25.KZ / V25.KY : 0); }
   const vis = inView, g25 = g25Begin(sx, sy) && g25On(); // 2.5D light and effects (08h); g25 = they draw the flat versions skipped below
   ctx.save();
   worldMul(ctx, sx, sy); // 01b-view25d: the old top-down transform, or the tilted 2.5D one
 
   // ground layer: texture, haze, craters, lava cracks, bones, acid, maws, hive creep
-  if (V25.on) drawGround(w, vis, viewX - hw, viewTop + 24, viewX + hw, viewTop + 24 + 2 * v25ViewY(hh)); // the tilted view covers more ground, and rides up with the camera
-  else drawGround(w, vis, viewX - hw, viewY - hh, viewX + hw, viewY + hh);
+  drawGround(w, vis, viewX - hw, gndTop, viewX + hw, gndBottom);
   for (const pr of w.props) if (vis(pr.x, pr.y, 60)) v25Put(drawProp, pr);
   // Use actual bounds plus a stroke margin so a nearby offscreen edge doesn't
   // submit dashes for the entire perimeter. Account for camera shake as above.
-  drawOutside(w, viewX - hw - 4, viewY - hh - 4, viewX + hw + 4, viewY + hh + 4);
+  drawOutside(w, viewX - hw - 4, gndTop - 4, viewX + hw + 4, gndBottom + 4);
   // decals
   for (const d of DECALS) {
     if (!d.on || !vis(d.x, d.y, d.r)) continue;
