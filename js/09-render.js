@@ -208,10 +208,11 @@ function draw(dt) {
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
   const viewX = cx - sx / SCALE, viewY = cy - sy / SCALE;
   viewLeft = viewX - hw - 24; viewRight = viewX + hw + 24;
-  viewTop = viewY - hh - 24; viewBottom = viewY + hh + 24;
+  { const vh = v25ViewY(hh), vy = cy - (sy / SCALE + camZ() * V25.KZ) / V25.KY; // 2.5D: the view covers more ground vertically; leave room below for tall things
+    viewTop = vy - vh - 24; viewBottom = vy + vh + 24 + (V25.on ? V25.TALL * V25.KZ / V25.KY : 0); }
   const vis = inView;
   ctx.save();
-  ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy);
+  worldMul(ctx, sx, sy); // 01b-view25d: the old top-down transform, or the tilted 2.5D one
 
   // ground layer: texture, haze, craters, lava cracks, bones, acid, maws, hive creep
   drawGround(w, vis, viewX - hw, viewY - hh, viewX + hw, viewY + hh);
@@ -323,14 +324,15 @@ function draw(dt) {
     AQ.crowd = bodies >= (AQ.crowd ? 24 : 34);
   } else AQ.crowd = false;
   // aliens
-  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else drawAlien(a); } // Descants: shadow now, body after the soldier
+  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else if (V25.on) V25Q.add(v25Key(a.y, a.z), drawAlien, a); else drawAlien(a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
   drawAreaOver(vis);
   if (typeof drawHazardOver === 'function') drawHazardOver(vis); // fire whirls, geyser bursts (06e)
   drawLobs(vis);
   drawSmokes(vis);
   // player
-  if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) drawPlayer(p);
+  if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) { if (V25.on) V25Q.add(v25Key(p.y, p.z), drawPlayer, p); else drawPlayer(p); }
   else if (p.dead && p.deadX != null) drawDeadSoldier(p);
+  v25Flush(); // 2.5D: every upright thing queued so far, far to near (01b-view25d)
   if (G.arcade) Arcade.draw();
   drawEmplace(vis, true); // the manned gun, over the gunner (05c)
   for (const a of G.aliens) if (a.type === 'flyer' && vis(a.x, a.y, a.r * 3)) drawFlyer(a); // flyers sit above the ground layer
@@ -443,7 +445,7 @@ function draw(dt) {
 
   // lighting, bloom and atmosphere (graphics: high); fire, flashes and sparks go on after the light map so dusk never dims them
   if (hi) { updateLighting(w, sx, sy, vis, dt); compositeLighting();
-    ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-cx, -cy); drawParticles(vis, true); drawBooms(vis); if (fx2On()) fx2Draw(vis, true); ctx.restore();
+    ctx.save(); worldMul(ctx, sx, sy); drawParticles(vis, true); drawBooms(vis); if (fx2On()) fx2Draw(vis, true); ctx.restore();
     if (FX.weather) drawAtmosphere(sx, sy, dt);
     fxChroma(dt); }
   else {

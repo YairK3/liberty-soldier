@@ -2,7 +2,7 @@
 // Deterministic in-game stills for graphics work: every scene runs on Ultra with the
 // real-time loop stopped, so the same scene gives the same picture before and after a change.
 // `root=` points at another checkout (for example a baseline worktree). The pictures come from the WebGL renderer; `renderer=2d`
-// takes them with the Canvas 2D one.
+// takes them with the Canvas 2D one. `view=25d` turns the tilted camera on (docs/25d.md).
 // `scenes=file.json` adds or overrides scenes ({ "name": { level, hour, at, pack, ... } }); `list=1` prints the names.
 // Scene fields: level, hour, weather (fog|blizzard|ashstorm|duststorm), gust, faction ('tithe'), at (start|nest|uplink|extract),
 // pack (mixed|heavy|guards|few|tithe), fight (seconds of simulated firefight), lineup ([unit types]), vehicles, zoom,
@@ -30,6 +30,9 @@ const SCENES = {
   'ash-night':      { level: 2, hour: 23.5, at: 'start', pack: 'heavy', fight: 0.6 },
   'ash-storm':      { level: 2, hour: 16, weather: 'ashstorm', gust: 1, at: 'start', pack: 'mixed', fight: 0.5 },
   'ash-nest':       { level: 2, hour: 20, at: 'nest', pack: 'guards' },
+  'ash5-day':       { level: 5, hour: 14, at: 'start', pack: 'heavy', fight: 0.6 },   // the 2.5D planet: ash, Swarm
+  'ash5-nest':      { level: 5, hour: 11, at: 'nest', pack: 'guards' },
+  'ash5-units':     { level: 5, hour: 12, at: 'start', lineup: ['titan', 'brute', 'charger', 'skitter'], zoom: 1.25 },
   'frost-day':      { level: 3, hour: 12, at: 'start', pack: 'mixed', fight: 0.6 },
   'frost-blizzard': { level: 3, hour: 9, weather: 'blizzard', at: 'start', pack: 'mixed', fight: 0.5 },
   'frost-night':    { level: 3, hour: 1, at: 'start', pack: 'heavy', fight: 0.6 },
@@ -54,7 +57,7 @@ const fx = await game({ freeze: true, seed: 47, viewport: { width: W, height: H 
 const page = fx.page;
 // a second context only if a device scale factor other than 1 is asked for
 let shotPage = page;
-const QUERY = opt('renderer', 'gl') === '2d' ? '?canvas2d' : '?webgl';
+const QUERY = (opt('renderer', 'gl') === '2d' ? '?canvas2d' : '?webgl') + '&view=' + opt('view', 'top');
 if (DSF === 1) { await page.goto(fx.url + QUERY); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 }); }
 if (DSF !== 1) {
   const ctx2 = await fx.browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DSF });

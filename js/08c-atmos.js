@@ -205,7 +205,7 @@ function atmLightPost(lg, w, vis) { // from updateLighting, after every light is
       lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 1;
       lg.fillStyle = 'rgba(176,200,255,' + (0.62 * I).toFixed(3) + ')'; lg.fillRect(0, 0, FX.light.width, FX.light.height);
       if (FX.shadows) {
-        const k = FX.lk; lg.setTransform(SCALE * k, 0, 0, SCALE * k, (VW / 2 + ATM.sx - G.cam.x * SCALE) * k, (VH / 2 + ATM.sy - G.cam.y * SCALE) * k);
+        worldXf(lg, FX.lk, ATM.sx, ATM.sy);
         lg.globalCompositeOperation = 'source-over'; lg.fillStyle = ATM.ambS; lg.globalAlpha = Math.min(0.8, 0.85 * I); lg.beginPath();
         const ux = -B.dx, uy = -B.dy, nx = -uy, ny = ux;
         for (const rk of w.rocks) { if (!vis(rk.x, rk.y, rk.r * 4)) continue; const r = rk.r * 0.82, e = rk.r * 2.6;

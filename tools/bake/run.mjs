@@ -17,6 +17,7 @@ page.on('console', m => console.log('[page]', m.text()));
 page.on('pageerror', e => { console.error('[pageerror]', e.message); process.exitCode = 1; });
 await page.setContent('<html><body></body></html>');
 await page.addScriptTag({ content: await readFile(join(HERE, 'lib.js'), 'utf8') });
+await page.addScriptTag({ content: await readFile(join(HERE, 'lib25d.js'), 'utf8') }); // the 2.5D camera and sprite format (docs/25d.md)
 await page.addScriptTag({ content: await readFile(join(HERE, name + '.js'), 'utf8') });
 const t0 = Date.now();
 const res = await page.evaluate(async o => await window.bake(o), opts);

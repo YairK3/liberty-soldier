@@ -148,7 +148,10 @@ function newPlayer(x, y) {
   };
 }
 function curWeapon() { const p = G.player; return p.weapons[p.cur] || p.weapons[0]; }
-function screenToWorld(sx, sy) { return { x: (sx - VW / 2) / SCALE + G.cam.x, y: (sy - VH / 2) / SCALE + G.cam.y }; }
+function screenToWorld(sx, sy) { // 2.5D: the ground point under the cursor at aiming height (01b-view25d); top-down it is the old maths
+  if (V25.on) { const q = s2wGround(sx, sy, V25.AIM_Z); return { x: q.x, y: q.y }; }
+  return { x: (sx - VW / 2) / SCALE + G.cam.x, y: (sy - VH / 2) / SCALE + G.cam.y };
+}
 
 function startReload() {
   const p = G.player, w = curWeapon();
