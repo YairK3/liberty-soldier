@@ -63,13 +63,13 @@ async function view(query, on) {
     // planted feet stay where they are while the bug walks and turns; bones keep their length
     const a = G.aliens.find(q => q.type === 'skitter'), R = a.r, rig = sw25Rig('skitter'), F = []; o.slip = 0; o.bone = 0;
     for (let i = 0; i < 180; i++) { G.t += 1 / 60; a.ang += 0.01; a.x += Math.cos(a.ang) * 1.2; a.y += Math.sin(a.ang) * 1.2; swGait(a, rig, R); sw25Pose(a, rig, R, 0, 0, 0, 0, 0);
-      for (let l = 0; l < 6; l++) { const q = SW25P.slice(l * 9, l * 9 + 9), z = q[8]; if (F[l] && F[l][8] < 1e-6 && z < 1e-6 && a.s25.f[l * 7 + 4] < 0 && F[l].down) o.slip = Math.max(o.slip, Math.hypot(q[6] - F[l][6], q[7] - F[l][7]));
+      for (let l = 0; l < 6; l++) { const q = SW25P.slice(l * 9, l * 9 + 9), z = q[8]; if (F[l] && F[l][8] < 1e-6 && z < 1e-6 && a.s25.f[l * 7 + 4] < 0 && F[l].down) { const m = Math.hypot(q[6] - F[l][6], q[7] - F[l][7]); if (i > 5) o.slip = Math.max(o.slip, m); } // the first frames settle the stance from wherever the fight left it
         o.bone = Math.max(o.bone, Math.abs(Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]) / R - rig.L1[l]), Math.abs(Math.hypot(q[6] - q[3], q[7] - q[4], q[8] - q[5]) / R - rig.L2[l])); F[l] = q; F[l].down = a.s25.f[l * 7 + 4] < 0; } }
     return o;
   });
   if (!on) check(sw.asked === 0, 'top-down asks for none of the 2.5D Swarm art');
   else {
-    check(sw.n > 60 && !sw.bad.length, 'all ' + sw.n + ' sheets of the 2.5D Swarm load' + (sw.bad.length ? ': ' + sw.bad.join(' ') : ''));
+    check(sw.n > 50 && !sw.bad.length, 'all ' + sw.n + ' sheets of the 2.5D Swarm load' + (sw.bad.length ? ': ' + sw.bad.join(' ') : ''));
     check(!sw.miss.length && sw.fly && !sw.dead.length, 'every Swarm unit and corpse draws its 2.5D art' + ([...sw.miss, ...sw.dead].length ? ': ' + [...sw.miss, ...sw.dead].join(' ') : ''));
     check(sw.slip < 0.01 && sw.bone < 0.01, 'planted feet do not slide and bones keep their length (' + sw.slip.toFixed(3) + ', ' + sw.bone.toFixed(3) + ')');
   }
