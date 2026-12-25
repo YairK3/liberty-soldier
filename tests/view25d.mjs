@@ -76,6 +76,8 @@ async function view(query, on) {
         o.bone = Math.max(o.bone, Math.abs(Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]) / R - rig.L1[l]), Math.abs(Math.hypot(q[6] - q[3], q[7] - q[4], q[8] - q[5]) / R - rig.L2[l])); F[l] = q; F[l].down = a.s25.f[l * 7 + 4] < 0; } }
     return o;
   });
+  const gnd = await page.evaluate(() => { const z = G.zoom, S = SCALE; SCALE = BASE_SCALE * 1.25; G.shake = 0; G.kick.x = G.kick.y = 0; draw(0); const Z = camZ(), o = [w2sy(gndTop, Z), w2sy(gndBottom, Z), VH]; G.zoom = z; SCALE = S; return o; });
+  check(Math.abs(gnd[0]) < 1 && Math.abs(gnd[1] - gnd[2]) < 1, 'the ground is drawn from the top edge of the screen to the bottom one (' + gnd.map(v => v.toFixed(1)).join(', ') + ')');
   if (!on) check(sw.asked === 0, 'top-down asks for none of the 2.5D Swarm art');
   else {
     check(sw.n > 50 && !sw.bad.length, 'all ' + sw.n + ' sheets of the 2.5D Swarm load' + (sw.bad.length ? ': ' + sw.bad.join(' ') : ''));

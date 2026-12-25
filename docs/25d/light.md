@@ -33,3 +33,7 @@ The looks Yair picked (fireball, shockwave and firestorm; star, tongue and burst
 In the real game: `node tools/25d/game.mjs <out-dir> [blast,shell,fire,gun,laser,strike,storm,drop]` (planet 5, tilted).
 
 `node tools/25d/shot.mjs <out-dir> blastA@0.4,laser,ashstorm@10` renders stills of the light lab (`tools/25d/lab.html`, stand-in sprites, no game needed) in seconds. `node tests/lit25.mjs` checks the light, the shadows, hiding behind tall things, and every lab scene.
+
+## Shape files and exposure
+- Save `-nh`, `-n` and `-h` images **lossless** (`toDataURL('image/webp', 1)`). Lossy WebP mixes the normals into the height channel, and the sprite then shadows itself with grain.
+- Point lights roll off (`knee` in `LIT25_FS`, sooner on sprites than on the ground), and in 2.5D the glow map goes on with `screen` instead of `lighter` (`compositeLighting`), so bright sprites next to fire keep their detail.

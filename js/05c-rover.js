@@ -306,7 +306,7 @@ function roverGun(p, c, dt) {
       const b = fireBullet(mx, my, a, g.speed, g.dmg, 0, g.range / g.speed, null, '#ffe27a');
       if (b) { b.pen = g.pen; b.pb = 26; }
       G.shots++;
-      muzzleFx(mx, my, a, false, null, 'b'); addLight(mx, my, 170, '255,210,120', 0.05, 1.1);
+      muzzleFx(mx, my, a, false, null, 'b'); addLight(mx, my, 170, '255,210,120', 0.05, V25.on ? 0.4 : 1.1);
       { const ea = c.gunA + Math.PI / 2 + rand(-0.4, 0.4); brass(bx, by, ea, 2.8); }
       G.shake = Math.max(G.shake, 1.2); G.kick.x -= ca * 0.6; G.kick.y -= sa * 0.6; G.bloom = Math.min(10, G.bloom + 0.6);
       AU.play('rovergun');

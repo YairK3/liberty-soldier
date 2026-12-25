@@ -186,7 +186,7 @@ function walkerGuns(p, wk, dt) {
       const b = fireBullet(m.x, m.y, a, 1150, WALKER.dmg, 0, WALKER.range / 1150, null, '#ffd27a');
       if (b) { b.pen = 3; b.pb = 40; }
       G.shots++;
-      muzzleFx(m.x, m.y, a, true, null, 'b'); addLight(m.x, m.y, 230, '255,200,120', 0.06, 1.3);
+      muzzleFx(m.x, m.y, a, true, null, 'b'); addLight(m.x, m.y, 230, '255,200,120', 0.06, V25.on ? 0.4 : 1.3);
       { const c = at(10, -24), ea = wk.torsoA - Math.PI / 2 + rand(-0.4, 0.4); brass(c.x, c.y, ea, 3.36); }
       G.shake = Math.max(G.shake, 2); G.kick.x -= ca * 1.4; G.kick.y -= sa * 1.4; G.bloom = Math.min(14, G.bloom + 1.1);
       AU.play('mechgun');
@@ -207,7 +207,7 @@ function walkerGuns(p, wk, dt) {
     if (b) { b.pen = 4; b.impact = WALKER.impact; b.ff = 0.35; b.src = 'your own walker rockets'; }
     G.shots++;
     for (let i = 0; i < 4; i++) { const q = part(m.x - ca * 26, m.y - sa * 26, -ca * rand(60, 140) + rand(-30, 30), -sa * rand(60, 140) + rand(-30, 30), 0.6, 8, 'rgba(200,200,200,.45)', 0.9, 14); q.kind = 3; }
-    addLight(m.x, m.y, 200, '255,170,90', 0.1, 1.2);
+    addLight(m.x, m.y, 200, '255,170,90', 0.1, V25.on ? 0.4 : 1.2);
     G.shake = Math.max(G.shake, 4); G.kick.x -= ca * 2.5; G.kick.y -= sa * 2.5;
     AU.play('rocket');
     recordNoise(520, wk);

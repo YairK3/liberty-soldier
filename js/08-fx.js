@@ -376,7 +376,7 @@ function compositeLighting() {
   if (!g25Light(FX.light)) { ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FX.light, 0, 0, VW, VH); }
   if (!FX.glowStrength) { ctx.globalCompositeOperation = 'source-over'; return; }
   let nb = 0; for (const b of G.booms) if (b.t < 0.4) nb++;
-  ctx.globalCompositeOperation = 'lighter'; const bv = fx2On() ? fx2V('bloom') : 'a'; ctx.globalAlpha = Math.min(1, FX.glowStrength * (bv === 'c' ? 1.7 : bv === 'b' ? 1.3 : 1) / (1 + nb * 0.12)); const gs = AQ.level < 2 ? atmBloom() : FX.glow; ctx.drawImage(gs, 0, 0, gs.lw || gs.width, gs.lh || gs.height, 0, 0, VW, VH); // glow map + highlight bloom (08c); exposure falls as blasts pile up
+  ctx.globalCompositeOperation = g25On() ? 'screen' : 'lighter'; /* 2.5D: sprites face the light and are bright already, so the glow rolls off instead of burning them out */ const bv = fx2On() ? fx2V('bloom') : 'a'; ctx.globalAlpha = Math.min(1, FX.glowStrength * (bv === 'c' ? 1.7 : bv === 'b' ? 1.3 : 1) / (1 + nb * 0.12)); const gs = AQ.level < 2 ? atmBloom() : FX.glow; ctx.drawImage(gs, 0, 0, gs.lw || gs.width, gs.lh || gs.height, 0, 0, VW, VH); // glow map + highlight bloom (08c); exposure falls as blasts pile up
   if (bv === 'c' && FX.g8) { ctx.globalAlpha = 0.55; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(FX.g8, 0, 0, FX.g8.lw, FX.g8.lh, 0, 0, VW, VH); } // heavy: a wide haze of light on top
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }

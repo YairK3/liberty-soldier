@@ -139,7 +139,7 @@ function empFire(p, e, dt, trig) {
       const nb = fireBullet(mx, my, e.gun + (Math.random() - 0.5) * d.spread * (1 + e.heat * 0.6), d.speed, d.dmg, 0, d.range / d.speed, null, d.color);
       if (nb) nb.pen = d.pen;
       G.shots++; e.rec = 1;
-      muzzleFx(mx, my, e.gun, false, null, 'b'); addLight(mx, my, 230, '255,200,120', 0.06, 1.3);
+      muzzleFx(mx, my, e.gun, false, null, 'b'); addLight(mx, my, 230, '255,200,120', 0.06, V25.on ? 0.4 : 1.3);
       { const ea = e.gun + Math.PI / 2 + rand(-0.3, 0.3); brass(e.x + ca * 4, e.y + sa * 4, ea, 2.8); }
       G.shake = Math.max(G.shake, 1.8); G.kick.x -= ca * 1.3; G.kick.y -= sa * 1.3; G.bloom = Math.min(10, G.bloom + 1.2);
       AU.play(d.sound); recordNoise(450 * (hasModule('scramblers', 3) ? 0.7 : 1), e);
@@ -151,7 +151,7 @@ function empFire(p, e, dt, trig) {
       const nb = fireBullet(mx, my, e.gun, d.speed, 0, 0, d.range / d.speed, d.blast, d.color);
       if (nb) { nb.impact = d.impact; nb.ipen = 5; nb.pen = 5; nb.ff = 0.4; nb.src = 'your own cannon'; }
       G.shots++; e.rec = 1;
-      muzzleFx(mx, my, e.gun, true, null, 'b'); addLight(mx, my, 320, '255,190,110', 0.1, 1.5);
+      muzzleFx(mx, my, e.gun, true, null, 'b'); addLight(mx, my, 320, '255,190,110', 0.1, V25.on ? 0.4 : 1.5);
       for (let i = 0; i < 8; i++) { const q = part(mx, my, Math.cos(e.gun + rand(-1.2, 1.2)) * rand(40, 120), Math.sin(e.gun + rand(-1.2, 1.2)) * rand(40, 120), 0.7, 8, 'rgba(200,195,185,.45)', 0.9, 16); q.kind = 3; }
       G.shake = Math.max(G.shake, 6); G.kick.x -= ca * 7; G.kick.y -= sa * 7;
       AU.play(d.sound); recordNoise(600, e);
