@@ -74,6 +74,8 @@ vec4 source() {
       vec4 s = texelFetch(u_dep, ivec2(gl_FragCoord.xy), 0);
       if (s.a > 0.5) c *= 1.0 - smoothstep(u_dk.z, u_dk.w, u_dk.y - gl_FragCoord.y + s.b / s.a * u_dk.x - (float(row) - 8192.0)); } }
   else if (mode == 4) { c *= samp(unit, v_uv, dFdx(v_uv), dFdy(v_uv)); }
+  else if (mode == 5) { vec4 s = samp(unit, clamp(v_uv, v_bnd.xy, v_bnd.zw), dFdx(v_uv) * 0.75, dFdy(v_uv) * 0.75); // X.shape: a shape sprite (normal in rg, height in b) with a height added
+    c = vec4(s.rg, max(0.0, s.b + s.a * (v_col.b - v_col.g)), s.a) * v_col.a; }
   else if (mode == 2) { c *= ramp(v_uv.x, row); }
   else if (mode == 3) {
     vec4 A = texelFetch(u_par, ivec2(0, row), 0), Bq = texelFetch(u_par, ivec2(1, row), 0);
@@ -583,7 +585,8 @@ void main() {
       const unit = slotFor(rec, !this.imageSmoothingEnabled ? SMP.near : rec.mips ? SMP.mip : SMP.lin);
       if (tint) { const ta = ga * tint[3]; pCol = ((ta * 255 + 0.5) << 24 | (tint[2] * ta + 0.5) << 16 | (tint[1] * ta + 0.5) << 8 | (tint[0] * ta + 0.5)) >>> 0; }
       else { const v = (ga * 255 + 0.5) | 0; pCol = (v << 24 | v << 16 | v << 8 | v) >>> 0; }
-      const info = (1 | unit << 8 | add | (depOn && X.depthLine != null ? Math.max(1, Math.min(65535, Math.round(X.depthLine) + 8192)) << 16 : 0)) >>> 0;
+      let pR = pCol; if (X.shape) { const q = (h, a) => { const v = Math.max(-255, Math.min(255, Math.round(h * 255))); return (a << 24 | (v > 0 ? v : 0) << 16 | (v < 0 ? -v : 0) << 8) >>> 0; }, al = (ga * 255 + 0.5) | 0; pCol = q(X.shape[0], al); pR = q(X.shape[1], al); }
+      const info = ((X.shape ? 5 : 1) | unit << 8 | add | (depOn && X.depthLine != null ? Math.max(1, Math.min(65535, Math.round(X.depthLine) + 8192)) << 16 : 0)) >>> 0;
       let u0 = sx / rec.w, u1 = (sx + sw) / rec.w, v0 = sy / rec.h, v1 = (sy + sh) / rec.h;
       // the sampled area never leaves the source rectangle (as the canvas does), so atlas cells can't bleed into each other
       let bu0 = (Math.min(sx, sx + sw) + 0.5) / rec.w, bu1 = (Math.max(sx, sx + sw) - 0.5) / rec.w, bv0 = (Math.min(sy, sy + sh) + 0.5) / rec.h, bv1 = (Math.max(sy, sy + sh) - 0.5) / rec.h;
@@ -593,8 +596,8 @@ void main() {
       const a = this.a, b = this.b, c = this.c, d = this.d, e = this.e, f = this.f, x1 = dx + dw, y1 = dy + dh;
       let o = nv * 8; const i0 = nv;
       VF[o] = a * dx + c * dy + e; VF[o + 1] = b * dx + d * dy + f; VF[o + 2] = u0; VF[o + 3] = v0; VU[o + 4] = pCol; VU[o + 5] = info; VU[o + 6] = bA; VU[o + 7] = bB; o += 8;
-      VF[o] = a * x1 + c * dy + e; VF[o + 1] = b * x1 + d * dy + f; VF[o + 2] = u1; VF[o + 3] = v0; VU[o + 4] = pCol; VU[o + 5] = info; VU[o + 6] = bA; VU[o + 7] = bB; o += 8;
-      VF[o] = a * x1 + c * y1 + e; VF[o + 1] = b * x1 + d * y1 + f; VF[o + 2] = u1; VF[o + 3] = v1; VU[o + 4] = pCol; VU[o + 5] = info; VU[o + 6] = bA; VU[o + 7] = bB; o += 8;
+      VF[o] = a * x1 + c * dy + e; VF[o + 1] = b * x1 + d * dy + f; VF[o + 2] = u1; VF[o + 3] = v0; VU[o + 4] = pR; VU[o + 5] = info; VU[o + 6] = bA; VU[o + 7] = bB; o += 8;
+      VF[o] = a * x1 + c * y1 + e; VF[o + 1] = b * x1 + d * y1 + f; VF[o + 2] = u1; VF[o + 3] = v1; VU[o + 4] = pR; VU[o + 5] = info; VU[o + 6] = bA; VU[o + 7] = bB; o += 8;
       VF[o] = a * dx + c * y1 + e; VF[o + 1] = b * dx + d * y1 + f; VF[o + 2] = u0; VF[o + 3] = v1; VU[o + 4] = pCol; VU[o + 5] = info; VU[o + 6] = bA; VU[o + 7] = bB;
       nv += 4; IB[ni++] = i0; IB[ni++] = i0 + 1; IB[ni++] = i0 + 2; IB[ni++] = i0; IB[ni++] = i0 + 2; IB[ni++] = i0 + 3;
       if (this._blend === 9) { /* 'copy' of a whole buffer: handled by the blend function */ }
@@ -982,6 +985,7 @@ void main() {
      fade and is gone. Then set X.depthLine to the device y of each sprite's ground point before its drawImage (null = always
      in front). X.depth(null) ends it. src must not be drawn into in between. */
   X.depthLine = null;
+  X.shape = null; // [left, right]: while set, drawImage adds these (-1..1) to the blue channel of what it draws, sloping from the sprite's left edge to its right (shape sprites, lit25Shape in 08y)
   X.depth = function (src, px, near, far) {
     if (!X.on || lost) return; X.flush(); depOn = !!src; X.depthLine = null;
     const r = src ? texOf(src) : null, h = src ? src.height : 0;

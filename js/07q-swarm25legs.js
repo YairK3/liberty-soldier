@@ -31,6 +31,7 @@ function sw25Leg(g, set, seg, x0, y0, z0, x1, y1, z1, thick) {
   const co = v > 1e-4 ? dx / v : 1, sn = v > 1e-4 ? vy / v : 0, mx = (x0 + x1) / 2, my = (y0 + y1) / 2 * P25.sp - (z0 + z1) / 2 * P25.cp;
   g.transform(co, sn, -sn, co, mx, my);
   g.drawImage(im, S.x[n], S.y[n], w, h, -W / 2, -H / 2, W, H);
+  if (SW25NH.on) { const N = pimg(S.name + '-n'); if (N) { const zm = (z0 + z1) / 2 + SW25NH.z, dq = dz / 2 * Math.min(1.6, W / Math.max(v, 1e-3)); lit25Shape(g, N, S.x[n], S.y[n], w, h, -W / 2, -H / 2, W, H, zm - dq, zm + dq); } } // its shape: the height runs from one end to the other
   g.transform(co, -sn, sn, co, -(co * mx + sn * my), sn * mx - co * my);
   return true;
 }

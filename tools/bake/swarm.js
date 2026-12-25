@@ -147,7 +147,7 @@ function genShader(model, vis, opts = {}) { // vis: 'r' | 'f' | 'all' (what the 
 const GLSL_MAIN = `
 uniform vec2 uRes; uniform float uSpan; uniform vec2 uCen; uniform float uYaw; uniform int uMode; uniform float uZTop;
 uniform float uPitch; uniform float uZC; uniform float uT0; // 2.5D: camera pitch above the horizon (radians, 0 = straight down), cell-centre height, ray start distance
-uniform mat3 uTum; uniform float uTumZ; uniform highp int uTumOn; // 2.5D bodies thrown through the air: the whole model turned by uTum about the point (0, 0, uTumZ)
+uniform mat3 uTum; uniform float uTumZ; uniform highp int uTumOn; uniform float uHB; // uHB: added to the height in shape cells (radii), so it stays above 0. uTum: 2.5D bodies thrown through the air: the whole model turned by uTum about the point (0, 0, uTumZ)
 uniform vec3 uTone; // x = char (corpse), y = exposure, z = desaturate
 out vec4 o;
 vec3 nrmVis(vec3 p){ vec2 e = vec2(0.0035, 0.0); return normalize(vec3(mapVis(p+e.xyy)-mapVis(p-e.xyy), mapVis(p+e.yxy)-mapVis(p-e.yxy), mapVis(p+e.yyx)-mapVis(p-e.yyx))); }
@@ -198,8 +198,8 @@ void main(){
   { vec2 e = vec2(0.004, 0.0); float bs = M.b.z; vec3 g = vec3(detail(p+e.xyy, M)-detail(p-e.xyy, M), detail(p+e.yxy, M)-detail(p-e.yxy, M), detail(p+e.yyx, M)-detail(p-e.yyx, M))/(2.0*e.x);
     g -= n*dot(g, n); n = normalize(n - g*bs*1.5); }
   if (uMode == 3) { // shape for the 2.5D light pass (js/08y-lit25.js, NH buffer): view-space normal x, y and height / 512 world units (uTone.x = R)
-    vec3 w = normalize(mix(n0, n, 0.6)); w = vec3(cy*w.x - sy*w.y, sy*w.x + cy*w.y, w.z);
-    o = vec4(w.x*0.5 + 0.5, (-w.y*sin(uPitch) + w.z*cos(uPitch))*0.5 + 0.5, clamp(p.z*uTone.x/512.0, 0.0, 1.0), 1.0); return; }
+    vec3 w = normalize(mix(n0, n, 0.6)); float pz = p.z; if (uTumOn == 1) { vec3 c = vec3(0.0, 0.0, uTumZ); w = uTum*w; pz = (uTum*(p - c) + c).z; } w = vec3(cy*w.x - sy*w.y, sy*w.x + cy*w.y, w.z);
+    o = vec4(w.x*0.5 + 0.5, (-w.y*sin(uPitch) + w.z*cos(uPitch))*0.5 + 0.5, clamp((pz + uHB)*uTone.x/512.0, 0.0, 1.0), 1.0); return; }
   float ndl = dot(n, L), sh = ndl > -0.25 ? shadow(p + n0*0.012, L, 8.0) : 0.0, ao = aoc(p, n0);
   float dh = detail(p, M);
   float cav = clamp(1.0 + dh*46.0, 0.5, 1.2);
@@ -260,7 +260,7 @@ function program(key, src) {
   const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { const log = gl.getShaderInfoLog(sh); const ln = +(/ERROR: \d+:(\d+)/.exec(log) || [])[1]; throw new Error(key + ': ' + log + (ln ? '\n>> ' + s.split('\n')[ln - 1] : '')); } return sh; };
   pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, '#version 300 es\nlayout(location=0) in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }')); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, src)); gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(key + ' link: ' + gl.getProgramInfoLog(pr));
-  pr.u = {}; for (const n of ['uRes', 'uSpan', 'uCen', 'uYaw', 'uMode', 'uZTop', 'uTone', 'uPitch', 'uZC', 'uT0', 'uTum', 'uTumZ', 'uTumOn']) pr.u[n] = gl.getUniformLocation(pr, n);
+  pr.u = {}; for (const n of ['uRes', 'uSpan', 'uCen', 'uYaw', 'uMode', 'uZTop', 'uTone', 'uPitch', 'uZC', 'uT0', 'uTum', 'uTumZ', 'uTumOn', 'uHB']) pr.u[n] = gl.getUniformLocation(pr, n);
   SW.prog.set(key, pr); return pr;
 }
 function dropPrograms() { const gl = SW.gl; if (!gl) return; for (const p of SW.prog.values()) gl.deleteProgram(p); SW.prog.clear(); }
@@ -271,7 +271,7 @@ function renderView(pr, px, o) {
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.uniform2f(pr.u.uRes, px, px); gl.uniform1f(pr.u.uSpan, o.span); gl.uniform2f(pr.u.uCen, o.cx || 0, o.cy || 0); gl.uniform1f(pr.u.uYaw, o.yaw || 0); gl.uniform1i(pr.u.uMode, o.mode || 0); gl.uniform1f(pr.u.uZTop, o.ztop || 3);
   gl.uniform1f(pr.u.uPitch, o.pitch || 0); gl.uniform1f(pr.u.uZC, o.zc || 0); gl.uniform1f(pr.u.uT0, o.t0 || 4);
-  gl.uniform1i(pr.u.uTumOn, o.tum ? 1 : 0); if (o.tum) { gl.uniformMatrix3fv(pr.u.uTum, false, o.tum); gl.uniform1f(pr.u.uTumZ, o.tumZ || 0); }
+  gl.uniform1f(pr.u.uHB, o.hb || 0); gl.uniform1i(pr.u.uTumOn, o.tum ? 1 : 0); if (o.tum) { gl.uniformMatrix3fv(pr.u.uTum, false, o.tum); gl.uniform1f(pr.u.uTumZ, o.tumZ || 0); }
   const t = o.tone || [0, 1, 0]; gl.uniform3f(pr.u.uTone, t[0], t[1], t[2]);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.finish(); if (gl.isContextLost()) throw new Error('WebGL context lost (out of memory?): bake fewer layers at a time'); return cv;
 }

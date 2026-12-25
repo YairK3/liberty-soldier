@@ -98,11 +98,13 @@ void main(){
   float vein = max(smoothstep(w*1.25, w*0.55, strut), cell*0.62), rim = smoothstep(0.03, 0.0, (edge - v)*ch); vein = max(vein, rim*0.6);
   float solid = max(spar, vein); 
   if (uShadow == 1) { o = vec4(0.0, 0.0, 0.0, mix(0.34, 0.6, solid)); return; }
+  vec3 Pw = vP; if (uTumOn == 1) Pw = uTum*(vP - vec3(0.0, 0.0, uTumZ)) + vec3(0.0, 0.0, uTumZ);
   float cy = cos(uYaw), sy = sin(uYaw), cp = cos(uPitch), sp = sin(uPitch); vec3 vw = vec3(0.0, cp, sp), V = vec3(cy*vw.x + sy*vw.y, -sy*vw.x + cy*vw.y, vw.z);
   vec3 Ls = normalize(vec3(-0.5, 0.3, 0.81)), Lt = vec3(cy*Ls.x + sy*Ls.y, -sy*Ls.x + cy*Ls.y, Ls.z); if (uTumOn == 1) { V = transpose(uTum)*V; Lt = transpose(uTum)*Lt; }
   { float t = 0.05, d; for (int i = 0; i < 40; i++){ d = mapVis(vP + V*t); if (d < 0.004) discard; t += max(d, 0.01); if (t > 3.0) break; } }        // the body is nearer the camera
   vec3 N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
   N = normalize(N + (fbm(vP*9.0) - 0.5)*0.35*vec3(1.0, 0.6, 0.0) + (1.0 - solid)*0.15*vec3(sin(c2.x*6.0), cos(c2.x*5.0), 0.0));
+  if (uMode == 3) { vec3 w = uTumOn == 1 ? uTum*N : N; w = vec3(cy*w.x - sy*w.y, sy*w.x + cy*w.y, w.z); o = vec4(w.x*0.5 + 0.5, (-w.y*sp + w.z*cp)*0.5 + 0.5, clamp((Pw.z + uHB)*uTone.x/512.0, 0.0, 1.0), 1.0); return; } // shape for the light pass
   float nl = dot(N, Lt), sh = shadow(vP + Lt*0.05, Lt, 8.0), front = max(nl, 0.0), back = max(-nl, 0.0);
   vec3 memb = vec3(0.235, 0.12, 0.055)*(0.75 + 0.5*fbm(vP*5.0))*mix(1.15, 0.45, smoothstep(0.75, 0.0, u))*mix(0.75, 1.1, v), hard = vec3(0.055, 0.032, 0.022);
   vec3 key = vec3(1.0, 0.93, 0.82)*2.5, sky = vec3(0.7, 0.78, 0.92)*0.42;
@@ -113,7 +115,7 @@ void main(){
   vec3 col = mix(cM, cV, solid); float a = mix(mix(0.5, 0.82, clamp(smoothstep(0.45, 0.0, u) + fr*0.6, 0.0, 1.0)), 0.97, solid);
   if (uTone.x > 0.0) { float l = dot(col, vec3(0.3, 0.5, 0.2)); col = mix(col, vec3(l)*vec3(1.0, 0.92, 0.82), 0.7)*0.6; a = min(1.0, a + 0.12); }
   o = vec4(tone(col), a); }`;
-const WING_U = ['uYaw', 'uPitch', 'uSpan', 'uZC', 'uSun', 'uShadow', 'uHind', 'uTone', 'uTum', 'uTumZ', 'uTumOn'];
+const WING_U = ['uYaw', 'uPitch', 'uSpan', 'uZC', 'uSun', 'uShadow', 'uHind', 'uTone', 'uTum', 'uTumZ', 'uTumOn', 'uMode', 'uHB'];
 function wingProg25(key, M, opts) { const src = genShader(M, 'all', opts).src, cut = src.indexOf('void main(){'); return program25(key, WING_VS, src.slice(0, cut) + WING_MAIN, WING_U); }
 let WBUF = null;
 function drawWing25(pr, px, mesh, o) { // one wing alone in the GL canvas
@@ -121,7 +123,7 @@ function drawWing25(pr, px, mesh, o) { // one wing alone in the GL canvas
   gl.viewport(0, 0, px, px); gl.useProgram(pr); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   WBUF = WBUF || gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, WBUF); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
   [[0, 3, 0], [1, 3, 12], [2, 2, 24]].forEach(([l, n, of]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, of); });
-  gl.uniform1f(pr.u.uYaw, o.yaw); gl.uniform1f(pr.u.uPitch, o.pitch); gl.uniform1f(pr.u.uSpan, o.span); gl.uniform1f(pr.u.uZC, o.zc); gl.uniform3f(pr.u.uSun, ...LS25); gl.uniform1i(pr.u.uShadow, o.shadow ? 1 : 0); gl.uniform1f(pr.u.uHind, o.hind); gl.uniform3f(pr.u.uTone, o.dead ? 1 : 0, 1, 0);
+  gl.uniform1f(pr.u.uYaw, o.yaw); gl.uniform1f(pr.u.uPitch, o.pitch); gl.uniform1f(pr.u.uSpan, o.span); gl.uniform1f(pr.u.uZC, o.zc); gl.uniform3f(pr.u.uSun, ...LS25); gl.uniform1i(pr.u.uShadow, o.shadow ? 1 : 0); gl.uniform1f(pr.u.uHind, o.hind); gl.uniform3f(pr.u.uTone, o.mode === 3 ? SWARM.flyer.r : o.dead ? 1 : 0, 1, 0); gl.uniform1i(pr.u.uMode, o.mode || 0); gl.uniform1f(pr.u.uHB, o.hb || 0);
   gl.uniform1i(pr.u.uTumOn, o.tum ? 1 : 0); if (o.tum) { gl.uniformMatrix3fv(pr.u.uTum, false, o.tum); gl.uniform1f(pr.u.uTumZ, o.tumZ || 0); }
   gl.drawArrays(gl.TRIANGLES, 0, mesh.length / 8); gl.finish(); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.bindBuffer(gl.ARRAY_BUFFER, old); return cv;
 }
@@ -170,15 +172,22 @@ async function flyer25(o, layout, X) {
       g.save(); g.filter = `blur(${Math.max(0.6, cd * 0.01)}px)`; g.drawImage(t, 0, 0, cd, cd); tg.clearRect(0, 0, P, P); wings25(tg, pw, P, W, Object.assign({ yaw }, fr, { shadow: 1, zc: 0.3 })); g.globalAlpha = 0.5; g.drawImage(t, 0, -0.3 * Math.cos(p) / 5.2 * cd * -1, cd, cd); g.restore();
       g.drawImage(renderView(pb, P, Object.assign({ yaw, tone: [0.75, 0.62, 0.2] }, fr)), 0, 0, cd, cd); tg.clearRect(0, 0, P, P); wings25(tg, pw, P, W, Object.assign({ yaw, dead: 1 }, fr)); g.drawImage(t, 0, 0, cd, cd); });
     await __emit('sw25-flyer-d.webp', at.toDataURL('image/webp', 0.88)); X.at.flyerD = at; dropPrograms();
-    layout.types.flyer = { t: (layout.types.flyer || {}).t, d: { c: cd, w: 5.2, ay: +(0.5 + 0.3 * Math.cos(p) / 5.2).toFixed(4) }, r0: R, rig: SWARM.flyer.rig, zmax: 0.8 }; } // the generic corpse code draws it
-  if (X.lw('t')) { const D = flyer25Model('fly', true), AIR = { ground: 50 }, pb = program('fl25air', genShader(D, 'all', AIR).src), pw = wingProg25('fl25wair', D, AIR);
-    const W = [[-1, 0, -13, 30], [-1, 1, -10, 62], [1, 0, 26, 66], [1, 1, -12, 40]].map(([side, hind, phi, sweep]) => ({ side, hind, phi, sweep })); // the corpse's wings, not pressed onto the ground
-    for (const w of W) w.low = 0.26;
-    const F = { span: 5.6, zc: 0.3, t0: 5 }, ct = Math.ceil(F.span * R * 3 * X.pk / 8) * 8, P = ct * ss;
-    const at = cells25(TUM25.yaws * TUM25.n, TUM25.yaws, ct, (g, i) => { const q = Object.assign({ pitch: p, yaw: (i % TUM25.yaws) / TUM25.yaws * Math.PI * 2, tum: tumMat25((i / TUM25.yaws | 0) / TUM25.n * Math.PI * 2), tumZ: 0.3 }, F);
+    layout.types.flyer = Object.assign({}, layout.types.flyer, { d: { c: cd, w: 5.2, ay: +(0.5 + 0.3 * Math.cos(p) / 5.2).toFixed(4) }, r0: R, rig: SWARM.flyer.rig, zmax: 0.8 }); } // the generic corpse code draws it
+  const R3 = [R, 1, 0], WD = [[-1, 0, -13, 30], [-1, 1, -10, 62], [1, 0, 26, 66], [1, 1, -12, 40]].map(([side, hind, phi, sweep]) => ({ side, hind, phi, sweep })); // a corpse's four wings
+  const shapeCell = (g, pb, pw, W, q, cs) => { const P = cs * ss, t = mk2d(P, P), tg = t.getContext('2d'), Q = Object.assign({ mode: 3 }, q); tg.drawImage(renderView(pb, P, Object.assign({ tone: R3 }, Q)), 0, 0); wings25(tg, pw, P, W, Q); g.drawImage(t, 0, 0, cs, cs); };
+  if (X.lw('nh')) { const c2 = Math.ceil(c / 2 / 8) * 8, poses = {}; for (const k of ['fly', 'dive', 'scr']) { const M = flyer25Model(k); poses[k] = { b: program('fl25' + k, genShader(M, 'all').src), w: wingProg25('fl25w' + k, M) }; } // shape: wings at the middle of their exposure; heights from z0 radii below the centre
+    const at = cells25(N * F, N, c2, (g, i) => { const f = i / N | 0, k = f < FL25.flap ? 'fly' : f === FL25.flap ? 'dive' : 'scr'; shapeCell(g, poses[k].b, poses[k].w, wingSet25(k, f, 0), Object.assign({}, base, { yaw: (i % N) / N * Math.PI * 2 }), c2); });
+    lay.nh = { c: c2, w: span, ay: 0.5 }; await __emit('sw25-flyer25-nh.webp', at.toDataURL('image/webp', 1)); dropPrograms(); }
+  if (X.lw('dn')) { const D = flyer25Model('fly', true), pb = program('fl25dead', genShader(D, 'all').src), pw = wingProg25('fl25wdead', D), cd = Math.ceil(5.2 * R * 3.6 * X.pk / 2 / 8) * 8, W = WD.map(w => Object.assign({ flat: 1 }, w));
+    const at = cells25(16, 4, cd, (g, i) => shapeCell(g, pb, pw, W, { pitch: p, span: 5.2, zc: 0.3, t0: 5, yaw: i / 16 * Math.PI * 2 }, cd));
+    layout.types.flyer = Object.assign({}, layout.types.flyer, { dn: { c: cd, w: 5.2, ay: +(0.5 + 0.3 * Math.cos(p) / 5.2).toFixed(4) } }); await __emit('sw25-flyer-dn.webp', at.toDataURL('image/webp', 1)); dropPrograms(); }
+  for (const l of ['t', 'tn']) if (X.lw(l)) { const D = flyer25Model('fly', true), AIR = { ground: 50 }, pb = program('fl25air', genShader(D, 'all', AIR).src), pw = wingProg25('fl25wair', D, AIR), nh = l === 'tn', hb = 2.6;
+    const W = WD.map(w => Object.assign({ low: 0.26 }, w)), A = { span: 5.6, zc: 0.3, t0: 5 }, ct = Math.ceil(A.span * R * 3 * X.pk / (nh ? 2 : 1) / 8) * 8, P = ct * ss;
+    const at = cells25(TUM25.yaws * TUM25.n, TUM25.yaws, ct, (g, i) => { const q = Object.assign({ pitch: p, yaw: (i % TUM25.yaws) / TUM25.yaws * Math.PI * 2, tum: tumMat25((i / TUM25.yaws | 0) / TUM25.n * Math.PI * 2), tumZ: 0.3 }, A);
+      if (nh) { q.hb = hb; shapeCell(g, pb, pw, W, q, ct); return; }
       const t = mk2d(P, P), tg = t.getContext('2d'); g.drawImage(renderView(pb, P, Object.assign({ tone: [0.75, 0.62, 0.2] }, q)), 0, 0, ct, ct); wings25(tg, pw, P, W, Object.assign({ dead: 1 }, q)); g.drawImage(t, 0, 0, ct, ct); });
-    await __emit('sw25-flyer-t.webp', at.toDataURL('image/webp', 0.88)); dropPrograms();
-    layout.types.flyer = Object.assign({}, layout.types.flyer, { t: { c: ct, w: F.span, ay: +(0.5 + 0.3 * Math.cos(p) / F.span).toFixed(4), n: TUM25.n } }); }
+    const L = { c: ct, w: A.span, ay: +(0.5 + 0.3 * Math.cos(p) / A.span).toFixed(4), n: TUM25.n }; if (nh) L.hb = hb;
+    await __emit(`sw25-flyer-${l}.webp`, at.toDataURL('image/webp', nh ? 1 : 0.88)); dropPrograms(); layout.types.flyer = Object.assign({}, layout.types.flyer, { [l]: L }); }
   layout.flyer25 = Object.assign({}, layout.flyer25, lay);
 }
 
@@ -300,8 +309,8 @@ async function shield25(o, layout, X) {
 }
 
 window.SW25X = { flyer25, burrower25, bile25, shield25 };
-window.bakeSwarm25x = async function (o, layout) { // o as in bakeSwarm25; layers (per key): flyer25 b,s,d,t (layers=t: only the bodies in the air); burrower25 m,e,c
-  const only = o.only ? o.only.split(',') : null, X = { p: TILT.deg * Math.PI / 180, N: +(o.angles || 32), ss: +(o.ss || 2), pk: +(o.ppu || 1), q: +(o.q || 0.9), at: {}, lw: l => o.layers === 't' ? l === 't' : !o.xl || o.xl.split(',').includes(l) };
+window.bakeSwarm25x = async function (o, layout) { // o as in bakeSwarm25; layers (per key): flyer25 b,s,d,t and the shapes nh,dn,tn; burrower25 m,e,c
+  const only = o.only ? o.only.split(',') : null, X = { p: TILT.deg * Math.PI / 180, N: +(o.angles || 32), ss: +(o.ss || 2), pk: +(o.ppu || 1), q: +(o.q || 0.9), at: {}, lw: l => !o.xl || o.xl.split(',').includes(l) };
   for (const k of Object.keys(window.SW25X)) { if (only && !only.includes(k)) continue; const t0 = performance.now(); X.at = {}; await window.SW25X[k](o, layout, X);
     if (o.preview) for (const a of Object.keys(X.at)) { const im = X.at[a], c = mk2d(im.width, im.height), g = c.getContext('2d'); g.fillStyle = '#423d3a'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); await __emit(`prev25-${k}-${a}.png`, c.toDataURL('image/png')); }
     console.log(k, 'done in', ((performance.now() - t0) / 1000).toFixed(1), 's'); }

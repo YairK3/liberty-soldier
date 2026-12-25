@@ -20,7 +20,7 @@ because menu canvases are drawn from above.
 - `-t` the dead bug in the air (every type but the titan): 16 yaws (columns) x 12 steps of a flip (rows) about one skew axis (`TUM25` in
   swarm-models.js), no shadow, lit without a ground under it (`uTum` turns the camera and the sun around the model). Step 0 = the pose of `-d`.
   `sw25Flip(d, n)` picks the step from `d.pitch` and `d.roll`; a body leaning in a pile uses it too. `layers=t` bakes only these
-  (flyer: `only=flyer25 layers=t`), 30 to 110 s per type.
+  (flyer: `only=flyer25 xl=t`), 30 to 110 s per type.
 - `drawCorpses25(vis)` (09-render, right after `g25Ground()`) draws every corpse above blood and scorch marks: flat ones at once, those with
   `d.z > 1` or `d.lv > 0` through the depth queue, with `sw25CorpseShade` on the ground under them. The top-down view still draws corpses in the decal loop.
 - `-nh` shape for the light pass (half res): view normal x, y in RG, height / 512 world units in B. `sw25Shape` draws it into `lit25Ctx(g)`

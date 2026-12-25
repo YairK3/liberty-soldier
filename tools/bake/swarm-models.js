@@ -611,10 +611,13 @@ function leg25Src(M) { // the body shader with a free camera: ray, light and "up
   let s = genShader(M, 'f', { ground: 5 }).src; const rep = (a, b) => { if (!s.includes(a)) throw new Error('leg shader patch: ' + a); s = s.replace(a, b); };
   rep('uniform vec3 uTone;', 'uniform vec3 uX, uY, uD, uL, uF, uUp; uniform vec2 uRect;\nuniform vec3 uTone;');
   rep('V = -rd;', '{ vec2 q = (gl_FragCoord.xy/uRes - 0.5)*uRect; ro = vec3(0.0, 0.0, 1.0) + uX*q.x - uY*q.y - uD*1.5; rd = uD; tMax = 3.0; L = uL; F = uF; } V = -rd;');
-  rep('0.5 + 0.5*n.z', '0.5 + 0.5*dot(n, uUp)'); // thin round limbs: every point is "convex" and most of it grazing, so the body's worn edges, rim and broad highlight would bleach them
+  rep('0.5 + 0.5*dot(n, up)', '0.5 + 0.5*dot(n, uUp)'); // thin round limbs: every point is "convex" and most of it grazing, so the body's worn edges, rim and broad highlight would bleach them
+  // shape cells (uMode 3): the normal on the screen, for the cell as it will be drawn, turned by its screen angle uPsi; the height comes from the two ends at run time
+  rep('uniform vec2 uRect;', 'uniform vec2 uRect; uniform float uPsi;');
+  { const a = s.indexOf('if (uMode == 3) {'), b = s.indexOf('return; }', a); s = s.slice(0, a) + 'if (uMode == 3) { vec3 w = normalize(mix(n0, n, 0.6)); float r = dot(w, uX), d = dot(w, uY); o = vec4((r*cos(uPsi) - d*sin(uPsi))*0.5 + 0.5, 0.5 - (r*sin(uPsi) + d*cos(uPsi))*0.5, 0.0, 1.0); ' + s.slice(b); }
   rep('(g1 + g2)', '(g1*0.45 + g2*0.8)'); rep('smoothstep(0.3, 1.1, curv)', 'smoothstep(0.7, 2.2, curv)'); rep('keyC*0.35*sh)*fres', 'keyC*0.2*sh)*fres*0.6'); return s;
 }
-async function bakeLegs25(o, layout, ss, q) {
+async function bakeLegs25(o, layout, ss, q, shape) { // shape: the same cells as normals for the light pass, sw25-legs-<set>-n
   const gl = glInit(), p = TILT.deg * Math.PI / 180, sp = Math.sin(p), cp = Math.cos(p), pk = +(o.ppu || 1), un = v => { const l = Math.hypot(...v); return v.map(a => a / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], Lw = un([-0.5, 0.3, 0.81]), Fw = un([0.7, 0.55, 0.45]), pad = 3;
   const out = layout.legs = Object.assign({ np: LEG25.np, th: LEG25.th }, layout.legs), sets = o.legsets ? o.legsets.split(',') : Object.keys(LEGSETS25);
@@ -634,12 +637,12 @@ async function bakeLegs25(o, layout, ss, q) {
       const sx = [Math.cos(psi), Math.sin(psi) * sp, -Math.sin(psi) * cp], sy = [-Math.sin(psi), Math.cos(psi) * sp, -Math.cos(psi) * cp], vd = [0, -cp, -sp]; // the cell's right and down axes, the view direction
       gl.viewport(0, 0, W, H); gl.useProgram(pr); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       const U = n => gl.getUniformLocation(pr, n), u3 = (n, v) => gl.uniform3f(U(n), v[0], v[1], v[2]);
-      gl.uniform2f(U('uRes'), W, H); gl.uniform1f(U('uSpan'), 1); gl.uniform1i(U('uMode'), 0); gl.uniform1f(U('uPitch'), 0); gl.uniform1f(U('uZTop'), 3); u3('uTone', [0, 1.12, 0]);
+      gl.uniform2f(U('uRes'), W, H); gl.uniform1f(U('uSpan'), 1); gl.uniform1i(U('uMode'), shape ? 3 : 0); gl.uniform1f(U('uPsi'), psi); gl.uniform1f(U('uPitch'), 0); gl.uniform1f(U('uZTop'), 3); u3('uTone', [0, 1.12, 0]);
       gl.uniform2f(U('uRect'), c.w / c.d, c.h / c.d); u3('uX', seg(sx)); u3('uY', seg(sy)); u3('uD', seg(vd)); u3('uL', seg(Lw)); u3('uF', seg(Fw)); u3('uUp', seg([0, 0, 1]));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.finish();
       if (s2 === 2) { if (!tmp) tmp = mk2d(1, 1); tmp.width = c.w * 2; tmp.height = c.h * 2; const tg = tmp.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(cv, 0, 0, tmp.width, tmp.height); g.drawImage(tmp, c.x, c.y, c.w, c.h); }
       else g.drawImage(cv, c.x, c.y, c.w, c.h); }
-    out[k] = lay; await __emit(`sw25-legs-${k}.webp`, at.toDataURL('image/webp', q)); console.log('legs', k, S.W + 'x' + lay.H, plan.length + ' cells', (S.W * lay.H * 4 / 1048576).toFixed(0) + ' MB decoded'); dropPrograms(); }
+    out[k] = lay; await __emit(`sw25-legs-${k}${shape ? '-n' : ''}.webp`, at.toDataURL('image/webp', shape ? 1 : q)); console.log('legs', k, S.W + 'x' + lay.H, plan.length + ' cells', (S.W * lay.H * 4 / 1048576).toFixed(0) + ' MB decoded'); dropPrograms(); }
 }
 /* ---------------- baking ---------------- */
 const PREV_BG = [[112, 58, 38], [58, 56, 58], [92, 118, 160]]; // hive, ash, frost ground (for the contact sheets)
@@ -726,10 +729,14 @@ async function bake25Type(t, o, N, ss, q, prevL) {
     const body = bakeAtlas(pr, Object.assign({ tone: [0.75, 0.52, 0.2] }, o2)), shad = bakeAtlas(pr, Object.assign({ mode: 2 }, o2));
     const dc = mk2d(body.width, body.height), g = dc.getContext('2d'); g.filter = `blur(${Math.max(0.6, cd * 0.01)}px)`; g.drawImage(shad, 0, 0); g.filter = 'none'; g.drawImage(body, 0, 0);
     lay.d = { c: cd, w: +f2.span.toFixed(4), ay: +f2.ay.toFixed(4) }; at.d = dc; await __emit(`sw25-${t}-d.webp`, dc.toDataURL('image/webp', 0.88)); }
-  if (lw('t') && t !== 'titan') { const D = T.build({ dead: true, tilt: true }), b = D.bounds('all'), h = b.zmax * 0.45, rad = Math.max(Math.hypot(Math.abs(b.cx) + b.rad, 0), h), span = 2 * rad + 0.06, ct = Math.ceil(span * T.r * ppu * pk * (T.r > 19 ? 0.65 : 0.85) / 8) * 8;
-    const pr = program(t + 'air25', genShader(D, 'all', { ground: 50 }).src), at2 = mk2d(TUM25.yaws * ct, TUM25.n * ct), g = at2.getContext('2d');
-    for (let k = 0; k < TUM25.n; k++) g.drawImage(bakeAtlas(pr, { n: TUM25.yaws, cols: TUM25.yaws, cell: ct, span, pitch: p, zc: h, t0: rad + 1, ss, tone: [0.75, 0.52, 0.2], tum: tumMat25(k / TUM25.n * Math.PI * 2), tumZ: h }), 0, k * ct);
-    lay.t = { c: ct, w: +span.toFixed(4), ay: +(0.5 + h * Math.cos(p) / span).toFixed(4), n: TUM25.n }; await __emit(`sw25-${t}-t.webp`, at2.toDataURL('image/webp', 0.88)); }
+  if (lw('dn')) { const D = T.build({ dead: true, tilt: true }), b = D.bounds('all'), f2 = tiltFrame(b, p, 0.25), cd = Math.ceil(f2.span * T.r * ppu * pk * (F2.dk || (T.r > 40 ? 0.6 : 0.75)) / 2 / 8) * 8; // the corpse's shape, half size
+    const im = bakeAtlas(program(t + 'dead25', genShader(D, 'all').src), { n: 16, cols: 4, cell: cd, span: f2.span, cx: 0, cy: 0, pitch: p, zc: f2.zc, t0: f2.t0, ss: 2, mode: 3, tone: [T.r, 1, 0] });
+    lay.dn = { c: cd, w: +f2.span.toFixed(4), ay: +f2.ay.toFixed(4) }; await __emit(`sw25-${t}-dn.webp`, im.toDataURL('image/webp', 1)); }
+  for (const l of ['t', 'tn']) if (lw(l) && t !== 'titan') { const D = T.build({ dead: true, tilt: true }), b = D.bounds('all'), h = b.zmax * 0.45, rad = Math.max(Math.abs(b.cx) + b.rad, h), span = 2 * rad + 0.06, nh = l === 'tn';
+    const ct = Math.ceil(span * T.r * ppu * pk * (T.r > 19 ? 0.65 : 0.85) / (nh ? 2 : 1) / 8) * 8, pr = program(t + 'air25', genShader(D, 'all', { ground: 50 }).src), at2 = mk2d(TUM25.yaws * ct, TUM25.n * ct), g = at2.getContext('2d');
+    for (let k = 0; k < TUM25.n; k++) g.drawImage(bakeAtlas(pr, { n: TUM25.yaws, cols: TUM25.yaws, cell: ct, span, pitch: p, zc: h, t0: rad + 1, ss, mode: nh ? 3 : 0, hb: nh ? rad : 0, tone: nh ? [T.r, 1, 0] : [0.75, 0.52, 0.2], tum: tumMat25(k / TUM25.n * Math.PI * 2), tumZ: h }), 0, k * ct);
+    lay[l] = { c: ct, w: +span.toFixed(4), ay: +(0.5 + h * Math.cos(p) / span).toFixed(4), n: TUM25.n }; if (nh) lay[l].hb = +rad.toFixed(4); // tn: the shape, its heights hb radii too high so none is below 0
+    await __emit(`sw25-${t}-${l}.webp`, at2.toDataURL('image/webp', nh ? 1 : 0.88)); }
   lay.r0 = T.r; lay.rig = T.rig; lay.zmax = +ba.zmax.toFixed(4);
   return { lay, at };
 }
@@ -754,7 +761,7 @@ window.bakeSwarm25 = async function (o) {
     const { lay, at } = await bake25Type(t, o, N, ss, q, layout.types[t] || {}); layout.types[t] = lay;
     if (o.preview && at.f) await __emit(`prev25-${t}.png`, sheet25(t, SWARM[t], lay, at, N).toDataURL('image/png'));
     dropPrograms(); console.log(t, '2.5D done in', ((performance.now() - t0) / 1000).toFixed(1), 's', JSON.stringify(lay)); }
-  if (!only || only.includes('legs')) await bakeLegs25(o, layout, ss, q);
+  if (!only || only.includes('legs')) for (const shape of [false, true]) if (!o.layers || o.layers.split(',').includes(shape ? 'n' : 'c')) await bakeLegs25(o, layout, ss, q, shape);
   if (window.bakeSwarm25x) await window.bakeSwarm25x(o, layout); // swarm25-extras.js: flyer25, burrower25, bile25, shield25
   await __emit('swarm25.json', layout);
 };

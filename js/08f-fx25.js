@@ -287,7 +287,7 @@ function fx25Impact(x, y, h, vx, vy, n, kind) {
 function fx25Lights() {
   if (!LIT25.on) return; const t = G.t, B = SAVE.controls.blast;
   for (const b of FX25.bl) { const u = b.t / b.T, S = b.r, c = b.c, f = 1 - b.t / b.life, fk = 0.88 + 0.12 * Math.sin(t * 31 + b.x) * Math.sin(t * 19 + b.y);
-    if (b.t < 0.13) lit25Light(b.x, b.y, b.h + S * 0.35, S * (b.v === 'b' ? 7.5 : 6), '255,242,216', (b.v === 'b' ? 3.4 : 2.6) * B * (1 - b.t / 0.13), true);
+    if (b.t < 0.13) lit25Light(b.x, b.y, b.h + d25G(b.x, b.y) + S * 0.35, S * (b.v === 'b' ? 7.5 : 6), '255,242,216', (b.v === 'b' ? 3.4 : 2.6) * B * (1 - b.t / 0.13), true);
     const k = Math.min(1, u * 1.1); c[0] = 255; c[1] = 176 - 72 * k; c[2] = 96 - 62 * k; // the fireball: low and orange, then higher and redder
     lit25Light(b.x + G.wind.x * b.t * 0.6, b.y + S * 0.12, b.h + d25G(b.x, b.y) + S * (0.32 + 0.95 * (1 - Math.exp(-1.6 * u))), S * 6.4, c, (b.v === 'b' ? 2.6 : 3.8) * B * f * f * fk, true); }
   for (const l of FX25.li) if (l.t < l.life) lit25Light(l.x, l.y, l.h + d25G(l.x, l.y), l.r, l.c, l.a * (1 - l.t / l.life), l.sh);
