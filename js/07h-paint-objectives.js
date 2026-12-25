@@ -284,7 +284,7 @@ function paintGlowObjectives(gg, w, vis) {
   const e = w.extract; if (e && G.phase === 'exfil' && vis(e.x, e.y, 120) && pob('pad')) pobGlow(gg, 'padglow', '255,235,180', 0.8, e.x, e.y, 232, 232);
   const g = w.gen; if (g && vis(g.x, g.y, 60) && pob('relay')) pobGlow(gg, 'relayglow', g.done ? '80,230,150' : '80,190,255', g.done ? 0.9 : g.active ? 0.6 + 0.3 * Math.sin(t * 4) : 0.25, g.x, g.y, 104, 96);
   if (w.cells && pob('core')) for (const c of w.cells) if (!c.carried && !c.delivered && vis(c.x, c.y, 20)) pobGlow(gg, 'coreglow', '90,255,200', 0.6 + 0.3 * Math.sin(t * 5), c.x, c.y, 20, 26);
-  const s = G.shuttle; if (s && pob('heron')) { heronAt(s); const sc = FP.s; gg.save(); gg.translate(FP.x, FP.y); gg.scale(sc, sc); pobGlow(gg, 'heronglow', '255,150,70', 0.9, 0, 0, 176, 140); gg.restore(); }
+  const s = G.shuttle; if (s && pob('heron') && !fallHeronGlow(gg, s)) { heronAt(s); const sc = FP.s; gg.save(); gg.translate(FP.x, FP.y); gg.scale(sc, sc); pobGlow(gg, 'heronglow', '255,150,70', 0.9, 0, 0, 176, 140); gg.restore(); }
   const ro = w.roost; if (ro && !ro.dead && vis(ro.x, ro.y - 60, 140) && pob('roost')) pobGlow(gg, 'roostglow', '255,140,80', 0.6 + 0.3 * Math.sin(t * 2.6 + ro.ph), ro.x, ro.y - 30, 180, 240);
   const tw = w.tower; if (tw && !tw.dead && vis(tw.x, tw.y, 90) && pob('tower')) pobGlow(gg, 'towerglow', '255,140,40', 0.6 + 0.3 * Math.sin(t * 3 + tw.ph), tw.x, tw.y - 15, 130, 150);
   const H = w.heart; if (H && !H.dead && vis(H.x, H.y, 80) && pob('heart')) { const beat = Math.pow(Math.max(0, Math.sin(t * 3.2 + H.ph)), 6), k = 1 + beat * 0.07; pobGlow(gg, 'heartglow', '255,120,90', 0.4 + beat * 0.6, H.x, H.y, 120 * k, 110 * k); }

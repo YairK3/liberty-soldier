@@ -454,7 +454,7 @@ function draw(dt) {
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
     const x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
-    if (is25d()) { fallJet(j, x, y, vis); continue; } // 09b-falls: flown at altitude
+    if (is25d()) { fallJet(j, vis); continue; } // 09b-falls: flown at altitude
     if (!vis(x, y, 320) || paintJet(j, x, y)) continue; // painted (07j)
     ctx.save(); ctx.translate(x + 60, y + 90); ctx.rotate(j.ang);
     ctx.fillStyle = 'rgba(0,0,0,.25)'; jetShape(); ctx.restore();

@@ -1,7 +1,7 @@
 // 2.5D falling things (js/09b-falls.js): boots with ?view=25d, deploys, calls in a supply pod, an orbital barrage,
 // a precision strike, a strafing run, a laser and the extraction Heron, and fails on any page or console error.
 // Also checks that with the switch off the helpers give the flat game's old numbers.
-//   node tests/falls.mjs
+//   node tests/falls.mjs [webgl]      webgl: on the GPU renderer (software WebGL is slow)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
@@ -28,20 +28,31 @@ try {
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) errors.push('console error: ' + m.text()); });
   await page.addInitScript(() => { localStorage.setItem('liberty.guide.seen', '1');
     localStorage.setItem('hive_drop_v1', JSON.stringify({ level: 3, best: 3, difficulty: 1, tutDone: true, diffSet: true, loadout: ['resupply', 'barrage', 'precision', 'strafe', 'laser'], unlocked: ['resupply', 'barrage', 'precision', 'strafe', 'laser'] })); });
-  await page.goto(`http://127.0.0.1:${server.address().port}/?view=25d`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?view=25d${process.argv[2] === 'webgl' ? '&webgl' : ''}`);
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
   console.log('2.5D falling things');
   check(await page.evaluate(() => is25d() && typeof fallPod === 'function'), 'the 2.5D switch is on and 09b-falls.js is loaded');
   check(await page.evaluate(() => { // switch off: the helpers return the flat game's numbers
-    V25.on = false; const out = [];
+    V25.on = false; const kz = V25.KZ, ky = V25.KY; V25.KZ = 0; V25.KY = 1; const out = [];
     podFallAt(100, 200, 0.5); out.push(FP.x === 100 - Math.sin(POD_TILT) * 325 && FP.y === 200 - 325 && FP.s === 1.25);
     heronAt({ x: 10, y: 20, h: 300 }); out.push(FP.y === 20 - 105 && FP.s === 1.2);
     strikeHeadAt({ x: 0, y: 0, t: 0.15 }); out.push(Math.abs(FP.x - 47.5) < 1e-9 && Math.abs(FP.y + 190) < 1e-9);
     meteorAt({ x: 0, y: 0, t: 0.45 }); out.push(FP.x === -130 && FP.y === -210);
-    out.push(jetUp() === 0 && fallWin() === 0.3);
-    V25.on = true; return out.every(Boolean);
+    jetAt({ x: 5, y: 7, ang: 0, t: 0.45, max: 0.9 }); out.push(Math.abs(FP.x - 5) < 1e-9 && FP.y === 7 && fallWin() === 0.3);
+    out.push(fallHeronGlow() === false && fallJetGlow() === false && fallPodGlow() === false);
+    V25.on = true; V25.KZ = kz; V25.KY = ky; return out.every(Boolean);
   }), 'with the switch off every helper gives the old flat numbers');
-  check(await page.evaluate(() => { podFallAt(0, 0, 1); const hi = FP.s, y = FP.y; podFallAt(0, 0, 0); return hi < 0.5 && FP.s === 1 && FP.y === 0 && y < 0; }), 'in 2.5D a pod grows from small to full size and lands on its spot');
+  check(await page.evaluate(() => { podFallAt(50, 60, 1); const up = w2sy(60, FP.h) - w2sy(60, 0), y = FP.y + (fallSky() ? S25K.pod.sy * FP.h : 0), hi = FP.h >= POD_H; podFallAt(50, 60, 0);
+    return hi && Math.abs((y - 60) * V25.KY * SCALE - up) < 1e-6 && FP.x === 50 && FP.y === 60; }), 'a pod is drawn at its height above the landing spot and lands on it');
+  check(await page.evaluate(() => { heronAt({ x: 10, y: 20, h: 200, state: 'approach' }); const a = FP.y; heronAt({ x: 10, y: 20, h: 200, state: 'land' }); const b = FP.y; heronAt({ x: 10, y: 20, h: 0, state: 'land' });
+    return a < -100 && Math.abs(a - b) < 1e-9 && FP.x === 10 && FP.y === 20 && FP.s === 1; }), 'the Heron hands over from approach to landing without a jump and touches down on the pad');
+  check(await page.evaluate(() => { fallShadowAt(0, 0, 100); return FP.x > 0 && FP.y < 0; }), 'shadows fall to the east and a little north');
+  check(await page.evaluate(() => { // a strafing run: every bomb leaves its jet and lands on its strike point
+    const T = FALL.bombT, ang = 0.7, s0 = G.strikes, j0 = G.jets, c = Math.cos(ang), n = Math.sin(ang); let ok = true;
+    for (let i = 0; i < 10; i++) { const o = -220 + 440 * i / 9, j = { x: 300, y: 200, ang, t: 0, max: 0.9 }, s = { x: 300 + c * o + 9, y: 200 + n * o - 6, r: 52, t: jetT(o), warn: false }; G.jets = [j]; if (!fallOwns(s)) ok = false;
+      j.t = s.t - T; jetAt(j); const jx = FP.x, jy = FP.y; s.t = T; strikeHeadAt(s); if (Math.hypot(FP.x - jx, FP.y - jy) > 2) ok = false; s.t = 0; strikeHeadAt(s); if (Math.hypot(FP.x - s.x, FP.y - s.y) > 1e-6) ok = false; }
+    G.jets = []; if (strikeJet({ x: 0, y: 0, r: 85, t: 0.4 })) ok = false; G.jets = j0; G.strikes = s0; return ok;
+  }), 'bombs start at the jet and land on their targets; orbital shells have no jet');
   await page.evaluate(() => deploy());
   await page.waitForFunction(() => G.state === 'play' && G.player.dropT > 0 && G.player.dropT < 1.1, null, { timeout: 20000 }).catch(() => {});
   await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 20000 });
