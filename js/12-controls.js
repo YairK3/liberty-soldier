@@ -302,7 +302,7 @@ function controlPad(pad, held) {
     useDevice(true);
     const p = G.player, extent = Math.min(VW, VH) * 0.46;
     mouse.sx = clamp(VW / 2 + (p.x-G.cam.x) * SCALE + ax * extent, 1, VW-1);
-    mouse.sy = clamp(VH / 2 + (p.y-G.cam.y) * SCALE + ay * extent, 1, VH-1);
+    mouse.sy = clamp(VH / 2 + (w2sy(p.y, v25Z(p) + V25.AIM_Z) - VH / 2) + ay * extent, 1, VH-1);
     mouse.moved = true;
   }
   for (let i = 0; i < 20; i++) if (!(mask & (1<<i))) releaseAction('pad'+i);

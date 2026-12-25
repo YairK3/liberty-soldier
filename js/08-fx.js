@@ -187,7 +187,7 @@ function glowDisc(x, y, r, rgb, a) {
 function renderLighting(w, sx, sy, vis, dt) {
   if (!FX.light) fxResize();
   const lg = FX.lctx, gg = FX.gctx, p = G.player, cx = G.cam.x, cy = G.cam.y;
-  const setT = (g, k) => g.setTransform(SCALE * k, 0, 0, SCALE * k, (VW / 2 + sx - cx * SCALE) * k, (VH / 2 + sy - cy * SCALE) * k);
+  const setT = (g, k) => worldXf(g, k, sx, sy);
   lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1;
   const amb = ambientNow(w.pal);
   lg.fillStyle = ATM.litS; lg.fillRect(0, 0, FX.light.width, FX.light.height); // sunlit (or moonlit) ground ...
@@ -396,7 +396,7 @@ function beamMotes() {
 }
 function drawAtmosphere(sx, sy, dt) {
   if (fxOn() && !FX.reducedWeather && ATM.torch > 0.03) {
-    ctx.save(); ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(SCALE, SCALE); ctx.translate(-G.cam.x, -G.cam.y);
+    ctx.save(); worldMul(ctx, sx, sy);
     beamMotes();
     ctx.restore();
   }
@@ -478,7 +478,7 @@ function drawCrater(d) {
 
 /* the stratagem light column, from the beacon to the top of the screen */
 function drawBeam(x, y, rgb, a) {
-  const top = G.cam.y - VH / 2 / SCALE - 60;
+  const top = viewTopY(60);
   if (y < top) return;
   const H = y - top, pulse = 1 + 0.15 * Math.sin(G.t * 6 * TAU), k = 1 / SCALE;
   ctx.globalCompositeOperation = 'lighter';

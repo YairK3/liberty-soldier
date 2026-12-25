@@ -410,7 +410,7 @@ function drawOutposts(vis) {
     if (q.k === 'watch' && !q.dead && !q.off && vis(q.x, q.y, WATCH_R + 20)) drawWatchCone(q);
     if (q.k === 'fort') { if (vis(q.x, q.y, q.R + 60)) drawFort(q, dd); continue; }
     if (!vis(q.x, q.y, 90)) continue;
-    if (q.k === 'aa') drawAA(q); else if (q.k === 'mortar') drawMortarSite(q); else drawWatch(q);
+    v25Put(q.k === 'aa' ? drawAA : q.k === 'mortar' ? drawMortarSite : drawWatch, q);
     if (q.flash > 0) { ctx.strokeStyle = 'rgba(255,230,180,' + q.flash * 4 + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, OUT_DEF[q.k].solid + 4, 0, TAU); ctx.stroke(); }
     if (!q.dead && dd < 330 * 330 && !G.termPanel) {
       const near = dd < (OUT_DEF[q.k].solid + 42) ** 2, nm = outName(q).toUpperCase();
