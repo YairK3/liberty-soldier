@@ -648,26 +648,26 @@ function coloLights(L, E) {
 /* screen space, after the lighting (from drawTelegraphs): the worm's lane and burst ring, the factory's drop ring, the boss bar */
 function coloMarks() {
   const L = G.colossi; if (!L || !L.length) return;
-  const z = SCALE, sx = x => (x - G.cam.x) * z + VW / 2, sy = y => (y - G.cam.y) * z + VH / 2, pulse = 0.5 + 0.5 * Math.sin(G.t * 18);
+  const z = SCALE, sx = x => w2sx(x), sy = (x, y) => w2sy(y, groundZ(x, y)), pulse = 0.5 + 0.5 * Math.sin(G.t * 18);
   for (const B of L) {
     if (B.dead) continue;
     if (B.kind === 'worm' && (B.state === 'tell' || ((B.state === 'arc' || B.state === 'rear') && B.s < B.d.gap * 2))) {
-      const f = B.state === 'tell' ? 1 - clamp(B.stT / B.tellMax, 0, 1) : 1, ex = sx(B.ex), ey = sy(B.ey);
+      const f = B.state === 'tell' ? 1 - clamp(B.stT / B.tellMax, 0, 1) : 1, ex = sx(B.ex), ey = sy(B.ex, B.ey);
       if (B.mode === 'arc') { // the lane it will run along, with chevrons
         const len = B.d.lane * z, w = (B.d.segR * 2 + 26) * z;
-        ctx.save(); ctx.translate(ex, ey); ctx.rotate(B.ang);
+        ctx.save(); ctx.translate(ex, ey); ctx.scale(1, V25.KY); ctx.rotate(B.ang);
         ctx.fillStyle = 'rgba(255,80,40,' + (0.08 + 0.1 * f + 0.06 * pulse) + ')'; ctx.fillRect(0, -w / 2, len, w);
         ctx.strokeStyle = 'rgba(255,110,60,.75)'; ctx.lineWidth = 2; ctx.setLineDash([12, 8]); ctx.strokeRect(0, -w / 2, len, w); ctx.setLineDash([]);
         const cs = w * 0.25, sp = cs * 3, off = (G.t * 300 * z) % sp; ctx.strokeStyle = 'rgba(255,150,90,' + (0.3 + 0.3 * pulse) + ')'; ctx.lineWidth = Math.max(2, cs * 0.3); ctx.beginPath();
         for (let d = 110 * z + off; d < len; d += sp) { ctx.moveTo(d - cs * 0.6, -cs); ctx.lineTo(d, 0); ctx.lineTo(d - cs * 0.6, cs); } ctx.stroke();
         ctx.restore();
-        const dx2 = sx(B.ex + B.ux * B.d.lane), dy2 = sy(B.ey + B.uy * B.d.lane); ctx.strokeStyle = 'rgba(255,110,60,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(dx2, dy2, 40 * z, 0, TAU); ctx.stroke();
+        const dx2 = sx(B.ex + B.ux * B.d.lane), dy2 = sy(B.ex + B.ux * B.d.lane, B.ey + B.uy * B.d.lane); ctx.strokeStyle = 'rgba(255,110,60,.6)'; ctx.lineWidth = 2; ctx.beginPath(); groundArc(ctx, dx2, dy2, 40 * z, 0, TAU); ctx.stroke();
       }
       const R = 100 * z; // burst ring: fills in as it comes up
-      ctx.fillStyle = 'rgba(255,60,30,' + (0.12 + 0.18 * f) + ')'; ctx.beginPath(); ctx.arc(ex, ey, R * f, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,80,40,' + (0.6 + 0.4 * pulse) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ex, ey, R, 0, TAU); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,60,30,' + (0.12 + 0.18 * f) + ')'; ctx.beginPath(); groundArc(ctx, ex, ey, R * f, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,80,40,' + (0.6 + 0.4 * pulse) + ')'; ctx.lineWidth = 3; ctx.beginPath(); groundArc(ctx, ex, ey, R, 0, TAU); ctx.stroke();
     }
-    if (B.kind === 'foundry' && B.tell > 0) { const R = 70 * z, x = sx(B.x), y = sy(B.y); ctx.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pulse) + ')'; ctx.lineWidth = 3; ctx.setLineDash([10, 6]); ctx.beginPath(); ctx.arc(x, y, R * (1.6 - B.tell / 1.3 * 0.6), 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    if (B.kind === 'foundry' && B.tell > 0) { const R = 70 * z, x = sx(B.x), y = sy(B.x, B.y); ctx.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pulse) + ')'; ctx.lineWidth = 3; ctx.setLineDash([10, 6]); ctx.beginPath(); groundArc(ctx, x, y, R * (1.6 - B.tell / 1.3 * 0.6), 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
   }
   // boss health bar under the compass
   const B = coloEngaged(); if (!B) return;

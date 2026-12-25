@@ -199,6 +199,7 @@ function frame(now) {
     const tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18;
     const k = 1 - Math.exp(-dt * 6);
     G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
+    if (V25.on) G.cam.z = lerp(G.cam.z || 0, groundZ(p.x, p.y), k); // 2.5D: ride up onto high ground with the soldier
   }
   if (G.state === 'play') footsteps(dt);
   G.shake = Math.max(0, G.shake - dt * 30);
