@@ -1,216 +1,307 @@
-/* The Diapason in 2.5D (loaded after 01b-view25d.js). Only while is25d(); with the switch off nothing here runs and 04i draws the
-   old top-down worm.
-   Drawing only: the gameplay worm (04i: B.s, B.state, the parts' x, y, h and hitboxes) is unchanged. This file gives the surfaced
-   worm a cinematic 3D spine of its own: arcing up to D25.ARC_H over its lane, or rearing up to D25.REAR_H out of its hole, curling
-   over and looming down at you before it sinks. The spine is drawn as baked sprites (tools/bake/diapason25.mjs: head with closed
-   and open jaws, body segment, tail tip; 32 headings x 7 spine pitches as seen from the 55 degree camera; colour + glow layers),
-   sorted back to front, lifted with v25Lift, with a long sun shadow on the ground, dirt collars and eruptions where it breaks the
-   surface, glowing joints in the glow map, and a 3D bulge for the burrowing mound.
-   Hooks in 04i: drawColoGround → d25Ground, drawColoAir → d25Air, coloLights → d25Lights, updateColossi → d25Tick (cosmetic only:
-   particles, shake), spawnColossus → d25Preload; 08-fx renderLighting → d25Glow. Each returns false when it can't draw (images
-   still loading, painting off) and the old art draws instead.
-   Ground y: the world transform does not squash y yet (the director camera may); ground shapes use D25.gy (1 for now). */
-const D25L = /*D25L<*/{"v":1,"pitch":55,"yaws":32,"pitches":[-80,-55,-30,0,30,55,80],"parts":{"head":{"c":320,"span":5.8},"seg":{"c":256,"span":3.6},"tail":{"c":192,"span":3.4}}}/*>D25L*/;
-const D25 = { ARC_H: 820, REAR_H: 1900, HEAD_U: 62, SEG_U: 58, TAIL_U: 28, SEG_MIN: 0.5, SP: 1.18, gy: 1, LIP: 7,
-  rnd: mulberry32(0xd25), files: ['d25-head-0', 'd25-head-1', 'd25-seg', 'd25-tail'], N: [], ARCH: null, dead: null };
-D25.SX = -V25.sun[0] / V25.sun[2]; D25.SY = -V25.sun[1] / V25.sun[2]; // ground offset of a shadow per unit of height
-(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'diapason25', files: () => is25d() ? D25.files.concat(D25.files.map(f => f + 'g')) : [] }); // never loaded at boot: d25Preload asks for it once a worm spawns in 2.5D
-function d25Preload() { if (!is25d() || typeof pimg !== 'function' || !paintOn()) return; for (const f of D25.files) { pimg(f); pimg(f + 'g'); } }
-function d25Ready() { if (!is25d() || !paintOn()) return false; for (const f of D25.files) if (!pimg(f)) return false; return true; }
+/* The Diapason in 2.5D (contract: docs/25d.md). Only while is25d(); with the switch off nothing here runs, no file is asked for
+   and 04i draws the old top-down worm.
+   Drawing only: the gameplay worm (04i: B.s, B.state, the parts' x, y, h and hitboxes) is untouched. This file gives the surfaced
+   worm a cinematic 3D spine built round those hitboxes, drawn as baked sprites (tools/bake/diapason25.mjs: head with shut and
+   splayed jaws, three body plates, tail tip; 16 yaws x 5-7 pitches, turned by the few degrees left over).
 
-/* the arch of an arc attack, normalised to a lane of length 1: ground s, height h (in ARC_H), arc length A (in lane units, h scaled) */
-function d25Arch(L) {
-  const k = D25.ARC_H / L, A = D25.ARCH;
-  if (A && A.k === k) return A;
-  const n = 96, s = new Float32Array(n + 1), h = new Float32Array(n + 1), a = new Float32Array(n + 1);
-  for (let i = 0; i <= n; i++) { s[i] = i / n; h[i] = Math.sin(Math.PI * s[i]) * k; if (i) a[i] = a[i - 1] + Math.hypot(s[i] - s[i - 1], h[i] - h[i - 1]); }
-  return (D25.ARCH = { k, n, s, h, a, len: a[n] });
+   Where to shoot. 04i keeps its hitboxes on a low arch (a.x, a.gy - a.h), which on the tilted screen is the spot a.h·KY/KZ + 12 up
+   (d25Hit). The pose is shaped around that:
+   - rear, towering: the lower trunk leaves the hole along the segment hitboxes and only then climbs. Where the gameplay head sits
+     the trunk carries a molten wound plate: that is the "mouth" while the real head is 1900 units up.
+   - rear, looming (the last 1.6 s of the hold and while it sinks): the head comes down so its mouth is on the head hitbox.
+   - arc: the arch is kept low enough that the hitboxes lie on its belly line, and the head is always over the hitbox.
+   - d25Marks draws small brackets on what gameplay takes as weak right now (the mouth, joints with coloGlow > 0.55), always.
+   Hits flash the plates next to the hitbox that was hit.
+
+   Hooks: 04i drawColoGround → d25Ground (mound, cracks, shadow; queues the body in V25Q), drawColoAir → d25Air (loose rock, marks),
+   coloLights → d25Lights, updateColossi → d25Tick (cosmetic only, own random stream), spawnColossus → d25Preload; 08-fx
+   renderLighting → d25Glow. Each returns false when it can't draw (sheets still loading, painting off): the old art draws instead.
+   d25Frame(B, out) is the framing hint for the director camera (09b-director). */
+const D25L = /*D25L<*/{"v":1,"yaws":16,"parts":{"head":{"c":448,"span":5.7,"half":2.7,"pitches":[-78,-52,-26,0,30,65],"files":["d25-head-0","d25-head-1"]},"seg":{"c":336,"span":3.3,"half":1.62,"pitches":[-78,-52,-26,0,26,52,78],"files":["d25-seg-0","d25-seg-1","d25-seg-2"]},"tail":{"c":176,"span":3.6,"half":1.8,"pitches":[-70,-35,0,35,70],"files":["d25-tail"]}}}/*>D25L*/;
+const D25 = {
+  ARC_H: 380, HEAD_U: 84, NECK: 62, BASE: 104, TAIL_U: 0.46, SP: 1.10, HOLE: 118, // world units: arch height, head unit, plate radius at the neck and at the ground, spacing in radii, hole radius
+  files: ['d25-head-0', 'd25-head-1', 'd25-seg-0', 'd25-seg-1', 'd25-seg-2', 'd25-tail'],
+  VAR: [0, 1, 0, 0, 1, 2, 0, 1, 0, 1, 0, 0, 2, 1, 0], // plate variants down the body, from the head
+  // rear poses as spline points: [forward from the hole, height, lean toward the camera]
+  TOWER: [[-10, -110, 0], [60, 60, 0], [160, 125, 0], [262, 215, 0], [335, 420, 20], [318, 780, 70], [238, 1240, 130], [225, 1660, 210], [290, 1980, 290], [410, 2080, 350]],
+  LOOM: [[-10, -110, 0], [50, 75, 0], [125, 185, 0], [120, 390, 0], [28, 590, 10], [0, 800, 20], [66, 960, 30], [172, 860, 50], [196, 600, 60], [212, 330, 30]],
+  N: [], C: { B: null, t: -1, s: 0, d: 0, st: '' }, DEB: [], CR: [], rnd: mulberry32(0xd25), warm: 0, chunk: null, sil: new WeakMap(), occ: 0, asked: false
+};
+D25.SX = -V25.SUN[0] / V25.SUN[2]; D25.SY = -V25.SUN[1] / V25.SUN[2]; // ground offset of a shadow per unit of height
+function d25Lit() { return typeof lit25Ctx === 'function' && typeof lit25Atlas === 'function' && typeof LIT25 !== 'undefined' && lit25Enabled(); }
+(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'diapason25', files: () => [] }); // never loaded at boot: d25Preload asks once a worm spawns in 2.5D
+function d25Preload() { if (!is25d() || typeof pimg !== 'function' || !paintOn()) return; D25.asked = true; const lit = d25Lit(); for (const f of D25.files) { pimg(f); pimg(f + '-g'); if (lit) { pimg(f + '-n'); pimg(f + '-h'); } } }
+function d25Ready() { if (!D25.asked || !is25d() || !paintOn()) return false; for (const f of D25.files) if (!pimg(f)) return false; return true; }
+
+const d25Ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+/* the drawn height that puts a point on screen exactly where a hitbox lifted by h in 04i is aimed at */
+const d25Hit = h => h * V25.KY / (V25.KZ || 1) + V25.AIM_Z;
+const d25SY = (y, h) => y * V25.KY - h * V25.KZ; // projected screen y in world units (compare two things on screen)
+
+/* ---------- pose ---------- */
+/* the state of a rear attack: k = how far out of the hole, l = 0 towering .. 1 looming, q = 1 when pulled down onto the low hitbox chain, j = jaw */
+function d25Rear(B) {
+  const top = B.d.lane * 0.36, sink = B.hold <= 0, rise = !sink && B.s < top, th = sink ? 3.6 : 3.6 - B.hold;
+  const f = clamp(B.s / top, 0, 1), lt = clamp((th - 1.15) / 0.85, 0, 1);
+  const l = rise ? 0 : d25Ease(lt * lt * 0.55 + lt * 0.45); // hangs, then drops
+  const over = rise ? 0 : Math.exp(-3.2 * th) * Math.cos(th * 8) * 0.035; // the tower overshoots and settles
+  const slam = th > 2 && !sink ? -Math.exp(-5 * (th - 2)) * Math.sin((th - 2) * 17) * 46 : 0;
+  const roar = rise ? 0.9 : clamp(Math.min(th * 6, (1.2 - th) * 5), 0, 1), work = 0.5 + 0.5 * Math.sin(B.t * 7 + Math.sin(B.t * 2.3) * 2);
+  return { th, l, over, slam, k: rise ? 1 - Math.pow(1 - f, 1.5) : 1, q: sink ? d25Ease((1 - f) / 0.4) : 0, j: rise ? 0.8 : l > 0.25 ? clamp(0.62 + 0.5 * work, 0, 1) : roar > 0.1 ? roar : 0.25 * work, roar: rise ? 0 : roar };
 }
-function d25ArchAt(A, sig, out) { // sig in lane units of arc length → out.s, out.h (lane units)
-  const a = A.a; let lo = 0, hi = A.n;
-  if (sig <= 0) { out.s = 0; out.h = 0; return out; } if (sig >= A.len) { out.s = 1; out.h = 0; return out; }
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] < sig) lo = m; else hi = m; }
-  const f = (sig - a[lo]) / (a[hi] - a[lo] || 1); out.s = A.s[lo] + (A.s[hi] - A.s[lo]) * f; out.h = A.h[lo] + (A.h[hi] - A.h[lo]) * f;
-  return out;
-}
-const D25T = { s: 0, h: 0 };
-const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-/* the rear pose: a cubic in the plane of the attack (f along B.ux/uy, z up) from the hole to the head */
-function d25RearPose(B) {
-  const top = B.d.lane * 0.36, rising = B.hold > 0 && B.s < top;
-  const k = rising || B.hold <= 0 ? clamp(B.s / top, 0, 1) : 1;
-  const th = B.hold > 0 && !rising ? 3.6 - B.hold : B.hold > 0 ? 0 : 3.6;
-  const l = ease((th - 1.2) / 1.8); // 0 = towering, 1 = curled over and looming
-  const H = D25.REAR_H, sw = Math.sin(B.t * 1.3) * 70 * (1 - l * 0.6);
-  const hf = 110 + (560 - 110) * l, hz = H + (170 - H) * l, tf = 0.18 + (0.45 - 0.18) * l, tz = 0.98 + (-0.89 - 0.98) * l, tl = Math.hypot(tf, tz);
-  const b = H * (0.42 + 0.12 * l), az = H * (0.5 + 0.08 * l);
-  return { k, l, th, sw, P: [0, 0, 0, az, hf - tf / tl * b, hz - tz / tl * b, hf, hz] };
-}
-/* fill D25.N with the drawn spine of a surfaced worm, head first: { x, y, h, r (world units per model unit), part, u } */
+const D25P = []; // sampled path: { x, y, h, a (arc length) }
+function d25Push(n, x, y, h) { let q = D25P[n]; if (!q) q = D25P[n] = { x: 0, y: 0, h: 0, a: 0 }; const p = n ? D25P[n - 1] : null; q.x = x; q.y = y; q.h = h; q.a = p ? p.a + Math.hypot(x - p.x, y - p.y, h - p.h) : 0; return n + 1; }
+/* fill D25.N with the drawn spine of a surfaced worm, head first: { x, y, h, r, part, v (plate), i, k (nearest hitbox), tx, ty, tz, yaw, pit } */
 function d25Spine(B) {
-  const N = D25.N; N.length = 0;
-  const d = B.d, L = d.lane, ux = B.ux, uy = B.uy, vx = -uy, vy = ux;
-  const pts = d25Spine.pts || (d25Spine.pts = []); let np = 0;
-  const push = (x, y, h) => { let q = pts[np]; if (!q) q = pts[np] = { x: 0, y: 0, h: 0, a: 0 }; q.x = x; q.y = y; q.h = h; q.a = np ? pts[np - 1].a + Math.hypot(x - pts[np - 1].x, y - pts[np - 1].y, h - pts[np - 1].h) : 0; np++; };
-  let headA, len, lo = 0, hi; // arc length of the head along pts, of the drawn body, and the visible stretch of pts
+  const c = D25.C, N = D25.N, dt = B.dead ? B.deadT : -1;
+  if (c.B === B && c.t === G.t && c.s === B.s && c.d === dt && c.st === B.state && c.h === B.hold) return N;
+  c.B = B; c.t = G.t; c.s = B.s; c.d = dt; c.st = B.state; c.h = B.hold; N.length = 0;
+  const d = B.d, L = d.lane, ux = B.ux, uy = B.uy; let np = 0, headA, len, hu = D25.HEAD_U, R = null;
+  const base = groundZ(B.ex, B.ey);
   if (B.state === 'arc') {
-    const A = d25Arch(L), body = A.len * (d.segs * d.gap) / L, sh = B.s / (L + d.segs * d.gap) * (A.len + body);
-    for (let i = 0; i <= 64; i++) { d25ArchAt(A, A.len * i / 64, D25T); push(B.ex + ux * D25T.s * L, B.ey + uy * D25T.s * L, D25T.h * L); }
-    headA = sh * L; len = body * L; B.d25 = { sh: sh * L, body: body * L, tot: pts[np - 1].a };
+    const n = 56; for (let i = 0; i <= n; i++) { const s = i / n; np = d25Push(np, B.ex + ux * s * L, B.ey + uy * s * L, Math.sin(Math.PI * s) * D25.ARC_H); }
+    const A = D25P[n].a, f = clamp(B.s / L, 0, 1) * n, i0 = Math.min(n - 1, f | 0); len = A * 0.66;
+    headA = B.s <= L ? D25P[i0].a + (D25P[i0 + 1].a - D25P[i0].a) * (f - i0) : A + len * (B.s - L) / (d.segs * d.gap); // over its hitbox, then the body plunges after it
   } else if (B.state === 'rear') {
-    const R = d25RearPose(B), P = R.P, k = R.k;
-    for (let i = 0; i <= 48; i++) { const t = i / 48, m = 1 - t, b0 = m * m * m, b1 = 3 * m * m * t, b2 = 3 * m * t * t, b3 = t * t * t;
-      const f = (b0 * P[0] + b1 * P[2] + b2 * P[4] + b3 * P[6]) * k, z = (b0 * P[1] + b1 * P[3] + b2 * P[5] + b3 * P[7]) * k, sv = R.sw * t * t * k;
-      push(B.ex + ux * f + vx * sv, B.ey + uy * f + vy * sv, Math.max(0, z)); }
-    headA = pts[np - 1].a; len = D25.REAR_H * 1.15; B.d25 = R;
-  } else return N;
-  hi = pts[np - 1].a;
-  if (np < 2 || hi <= 0) return N;
-  // walk back from the head along pts, one node per segment spacing; only the stretch above the ground is drawn
-  let a = headA, j = np - 1, first = true;
-  while (a > lo && N.length < 72) {
-    const u = clamp((headA - a) / len, 0, 1); if (u >= 1) break;
-    const part = first ? 'head' : u > 0.93 ? 'tail' : 'seg';
-    const r = part === 'head' ? D25.HEAD_U : part === 'tail' ? D25.TAIL_U : D25.SEG_U * (1 - (1 - D25.SEG_MIN) * Math.pow(u, 1.4));
-    if (a < hi) {
-      while (j > 0 && pts[j - 1].a > a) j--;
-      while (j < np - 1 && pts[j].a < a) j++;
-      const p0 = pts[Math.max(0, j - 1)], p1 = pts[j], f = clamp((a - p0.a) / (p1.a - p0.a || 1), 0, 1);
-      N.push({ x: p0.x + (p1.x - p0.x) * f, y: p0.y + (p1.y - p0.y) * f, h: p0.h + (p1.h - p0.h) * f, r, part, u, tx: 0, ty: 0, tz: 0 });
+    R = d25Rear(B); const T = D25.TOWER, Q = D25.LOOM, m = T.length, K = d25Spine.k || (d25Spine.k = T.map(() => [0, 0, 0]));
+    for (let i = 0; i < m; i++) {
+      const g = i / (m - 1), li = clamp(R.l * 1.25 - (1 - g) * 0.25, 0, 1), s = B.s * g, w = i > 2 ? g : 0; // the top falls first
+      for (let c2 = 0; c2 < 3; c2++) K[i][c2] = T[i][c2] + (Q[i][c2] - T[i][c2]) * li;
+      K[i][2] *= 1 - 0.8 * Math.max(0, uy); K[i][1] *= 1 + R.over * w; // attacking toward the camera it already leans our way K[i][1] += R.slam * Math.max(0, w - 0.5) * 2; K[i][0] += Math.sin(B.t * 1.1 + 1) * 26 * w * w;
+      if (R.q > 0) { K[i][0] += (s * 0.86 - K[i][0]) * R.q; K[i][1] += ((i ? d25Hit(d.H * Math.sin(Math.PI * s / L)) : -110) - K[i][1]) * R.q; K[i][2] *= 1 - R.q; }
     }
-    a -= (part === 'head' ? D25.HEAD_U * 1.25 : r * D25.SP); first = false;
+    const n = 9; for (let i = 0; i < m - 1; i++) { const a = K[Math.max(0, i - 1)], b = K[i], c1 = K[i + 1], e = K[Math.min(m - 1, i + 2)];
+      for (let j = i ? 1 : 0; j <= n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t; const S = o => 0.5 * (2 * b[o] + (c1[o] - a[o]) * t + (2 * a[o] - 5 * b[o] + 4 * c1[o] - e[o]) * t2 + (3 * b[o] - a[o] - 3 * c1[o] + e[o]) * t3);
+        const f = S(0), h = S(1), so = S(2), g = (i + t) / (m - 1), sw = Math.sin(B.t * 1.9 - g * 5) * 34 * g * g * (1 - R.l * 0.6) * (1 - R.q); // a slow wave runs down the spine
+        np = d25Push(np, B.ex + ux * f - uy * sw, B.ey + uy * f + ux * sw + so, h); } }
+    headA = D25P[np - 1].a * R.k; len = 1e9;
+  } else return N;
+  const end = D25P[np - 1].a, grow = B.state === 'rear' ? 1500 : 620; let a = headA, j = np - 1, first = true, i = 0;
+  while (a > -60 && N.length < 60) {
+    const u = headA - a; if (u >= len) break;
+    const left = len - u, part = first ? 'head' : left < 150 ? 'tail' : 'seg', jit = 1 + 0.045 * Math.sin(i * 2.7 + 1);
+    let r = (D25.NECK + (D25.BASE - D25.NECK) * d25Ease(u / grow)) * jit; if (len < 1e8) r *= 1 - (1 - D25.TAIL_U) * Math.pow(clamp(u / len, 0, 1), 2.2);
+    if (first) r = hu;
+    if (a <= end && a >= 0) {
+      while (j > 1 && D25P[j - 1].a > a) j--; while (j < np - 1 && D25P[j].a < a) j++;
+      const p0 = D25P[Math.max(0, j - 1)], p1 = D25P[j], f = clamp((a - p0.a) / (p1.a - p0.a || 1), 0, 1), l = Math.hypot(p1.x - p0.x, p1.y - p0.y, p1.h - p0.h) || 1;
+      const o = d25Node(N.length); N.push(o);
+      o.x = p0.x + (p1.x - p0.x) * f; o.y = p0.y + (p1.y - p0.y) * f; o.h = base + p0.h + (p1.h - p0.h) * f; o.r = r; o.part = part; o.i = i; o.v = part === 'seg' ? D25.VAR[i % D25.VAR.length] : 0; o.k = -1; o.kd = 1e9;
+      o.tx = (p1.x - p0.x) / l; o.ty = (p1.y - p0.y) / l; o.tz = (p1.h - p0.h) / l; o.gl = 0; o.fl = 0;
+    }
+    a -= first ? hu * 1.42 + D25.NECK * 0.35 : r * D25.SP; first = false; i++;
     if (part === 'tail') break;
   }
+  if (!N.length) return N;
+  const H = N[0];
+  B.d25j = R ? R.j : B.s < L * 0.12 ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(B.t * 6));
+  if (H.part === 'head' && R && !B.dead) d25Aim(B, H, R);
+  if (B.dead) d25Fall(B, N, base);
+  // plates carry the state of the hitboxes beside them
+  for (const p of B.parts) { if (p.under && !B.dead) continue; const hh = base + d25Hit(p.h); let best = null, bd = 1e9; for (const n of N) { const e = Math.hypot(n.x - p.gx, n.y - p.gy, n.h - hh) - n.r; if (e < bd) { bd = e; best = n; } if (p.flash > 0 && e < 40) n.fl = Math.max(n.fl, p.flash / 0.08); }
+    if (best && p.flash > 0) best.fl = Math.max(best.fl, p.flash / 0.08);
+    if (best && p.role === 'seg' && bd < best.kd) { best.kd = bd; best.k = p.k; }
+    if (best && p.role === 'head' && best.part === 'seg' && R && R.l < 0.5 && R.k >= 1 && !B.dead) { best.v = 2; best.gl = 1; } } // the wound where the mouth's hitbox is
+  // headings: a frame carried up from the ground, so the back of the worm doesn't flip where the spine passes the vertical
+  let rx = ux, ry = uy;
+  for (let n = N.length - 1; n >= 0; n--) { const o = N[n]; let cx = o.tx + rx * 0.4, cy = o.ty + ry * 0.4, cl = Math.hypot(cx, cy); if (cl > 0.05) { rx = cx / cl; ry = cy / cl; }
+    if (o.part === 'head') { cl = Math.hypot(o.tx, o.ty); if (cl > 0.1) { rx = o.tx / cl; ry = o.ty / cl; } }
+    o.yaw = Math.atan2(ry, rx); o.pit = Math.atan2(o.tz, Math.max(0.02, o.tx * rx + o.ty * ry));
+    if (!B.dead && o.gl < 1) o.gl = o.part === 'head' ? 1 : o.k > 0 ? 0.25 + 0.75 * clamp((coloGlow(B, o.k) - 0.4) / 0.5, 0, 1) : 0.3 + 0.25 * coloGlow(B, o.i * 1.6); }
   return N;
 }
-/* tangents (pointing toward the head) from the neighbours, and the dead worm's fall */
-function d25Finish(B, N) {
-  if (B.dead) {
-    const f = Math.pow(clamp(B.deadT / 1.3, 0, 1), 2), top = B.state === 'rear';
-    for (const n of N) { if (top) { n.x += B.ux * n.h * f * 0.95; n.y += B.uy * n.h * f * 0.95; } n.h *= 1 - f; n.h = Math.max(n.h, n.r * 0.35 * f); }
-  }
-  for (let i = 0; i < N.length; i++) {
-    const a = N[Math.max(0, i - 1)], b = N[Math.min(N.length - 1, i + 1)];
-    let tx = a.x - b.x, ty = a.y - b.y, tz = a.h - b.h; const l = Math.hypot(tx, ty, tz) || 1;
-    if (N.length < 2) { tx = B.ux; ty = B.uy; tz = 0; } else { tx /= l; ty /= l; tz /= l; }
-    N[i].tx = tx; N[i].ty = ty; N[i].tz = tz; N[i].ya = B.ang;
-  }
-  return N;
+function d25Node(i) { const S = d25Node.p || (d25Node.p = []); return S[i] || (S[i] = {}); }
+/* the head's own heading while it rears: it tracks the soldier and leans to the camera, throws itself back to roar, and hangs with its mouth on its hitbox when it looms */
+function d25Aim(B, H, R) {
+  const p = G.player, dx = p.x - H.x, dy = p.y - H.y, l = Math.hypot(dx, dy) || 1, nod = Math.sin(B.t * 2.1) * 0.07;
+  let wx = dx / l * 0.55, wy = dy / l * 0.55 + 0.62, wz = -0.30 + 0.72 * R.roar + nod;
+  wx += (B.ux * 0.75 + dx / l * 0.25 - wx) * R.l; wy += (B.uy * 0.45 + dy / l * 0.2 + 0.62 - wy) * R.l; wz += (-0.12 + nod - wz) * R.l;
+  const t = R.k < 1 ? 1 - R.k * 0.8 : 0.16; // follows the spine while it shoots up
+  const q = Math.max(R.q, 0); wx = wx * (1 - t) + H.tx * t; wy = wy * (1 - t) + H.ty * t; wz = wz * (1 - t) + H.tz * t;
+  if (q) wz *= 1 - q * 0.6;
+  const n = Math.hypot(wx, wy, wz) || 1; H.tx = wx / n; H.ty = wy / n; H.tz = wz / n;
+  const m = R.l; if (m > 0) { const a = B.head, o = D25.HEAD_U * 0.72, hz = groundZ(B.ex, B.ey) + d25Hit(a.h) + R.slam * 0.5; // mouth (0.72 units ahead of the skull's centre) on the hitbox
+    H.x += (a.gx - H.tx * o - H.x) * m; H.y += (a.gy - H.ty * o - H.y) * m; H.h += (hz - H.tz * o - H.h) * m; }
 }
-function d25Sprite(n) { // atlas, cell index, cell px and world size of a node
-  const P = D25L.parts[n.part === 'head' ? 'head' : n.part], ny = D25L.yaws, pit = D25L.pitches;
-  const hz = Math.hypot(n.tx, n.ty), pa = Math.atan2(n.tz, hz) * 180 / Math.PI;
-  let r = 0, bd = 1e9; for (let i = 0; i < pit.length; i++) { const e = Math.abs(pit[i] - pa); if (e < bd) { bd = e; r = i; } }
-  let ya = hz > 0.12 ? Math.atan2(n.ty, n.tx) : n.ya || 0, c = Math.round(ya / TAU * ny) % ny; if (c < 0) c += ny;
-  return { r, c, C: P.c, S: P.span * n.r };
+/* the dead worm: a tower keels over along the attack, an arch drops */
+function d25Fall(B, N, base) {
+  const f = Math.pow(clamp(B.deadT / 1.35, 0, 1), 2.4), up = B.state === 'rear', a = f * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), bn = Math.max(0, B.deadT - 1.35), bo = Math.exp(-6 * bn) * Math.abs(Math.sin(bn * 11)) * 26 * (f >= 1 ? 1 : 0);
+  for (let i = 0; i < N.length; i++) { const n = N[i], h = Math.max(0, n.h - base), fw = (n.x - B.ex) * B.ux + (n.y - B.ey) * B.uy, rest = n.r * 0.62 + bo * Math.sin(i);
+    if (up) { const nf = fw * (1 - f * 0.35) + h * sa * 0.62, nh = Math.max(rest * f, h * ca); n.x += B.ux * (nf - fw); n.y += B.uy * (nf - fw) + (h * sa * 0.05) * Math.sin(i * 0.5); n.h = base + nh;
+      const tz = n.tz * ca, tf = Math.max(0.2, 1 - ca); n.tx = n.tx * ca + B.ux * tf; n.ty = n.ty * ca + B.uy * tf; n.tz = tz; }
+    else { n.h = base + Math.max(rest * f, h * (1 - f)); n.tz *= 1 - f; }
+    const l = Math.hypot(n.tx, n.ty, n.tz) || 1; n.tx /= l; n.ty /= l; n.tz /= l; }
 }
-const D25_PROJ = n => n.y - v25Lift(n.h) * D25.gy; // screen-plane y of a node (in world units)
+/* framing hint for the director: the ground centre of the surfaced body and its current highest drawn point above that ground */
+function d25Frame(B, out) {
+  if (!is25d() || !B || B.kind !== 'worm' || !(B.state === 'arc' || B.state === 'rear')) return false;
+  const N = d25Spine(B); if (!N.length) return false;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, top = 0;
+  for (const n of N) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); top = Math.max(top, n.h + n.r * (n.part === 'head' ? 2 : 1.1)); }
+  out.x = (x0 + x1) / 2; out.y = (y0 + y1) / 2; out.top = top - groundZ(out.x, out.y); return true;
+}
 
-/* ---------- ground layer: mound, holes, the long shadow ---------- */
+/* ---------- sprites ---------- */
+/* D25S = the cell for a node: row, column, cell px, world size, and the few degrees between the cell's heading and the real one on screen */
+const D25S = { r: 0, c: 0, C: 1, S: 1, rot: 0, off: 0 };
+function d25Cell(n) {
+  const P = D25L.parts[n.part], ny = D25L.yaws, pit = P.pitches, pd = n.pit * 180 / Math.PI; let r = 0, bd = 1e9;
+  for (let i = 0; i < pit.length; i++) { const e = Math.abs(pit[i] - pd); if (e < bd) { bd = e; r = i; } }
+  let c = Math.round(n.yaw / TAU * ny) % ny; if (c < 0) c += ny;
+  const y0 = c / ny * TAU, p0 = pit[r] * Math.PI / 180, ax = Math.cos(p0) * Math.cos(y0), ay = d25SY(Math.cos(p0) * Math.sin(y0), Math.sin(p0));
+  const bx = Math.cos(n.pit) * Math.cos(n.yaw), by = d25SY(Math.cos(n.pit) * Math.sin(n.yaw), Math.sin(n.pit)), m = Math.min(Math.hypot(ax, ay), Math.hypot(bx, by));
+  D25S.r = r; D25S.c = c; D25S.C = P.c; D25S.S = P.span * n.r; D25S.off = P.half * n.r; D25S.rot = clamp(angDiff(Math.atan2(ay, ax), Math.atan2(by, bx)), -0.4, 0.4) * clamp((m - 0.12) / 0.3, 0, 1);
+  return D25S;
+}
+function d25OnScreen(n) { const R = n.r * 3 * SCALE, x = w2sx(n.x), y = w2sy(n.y, n.h); return x > -R && x < VW + R && y > -R && y < VH + R; }
+function d25File(n, open) { return n.part === 'head' ? 'd25-head-' + (open ? 1 : 0) : n.part === 'tail' ? 'd25-tail' : 'd25-seg-' + n.v; }
+function d25Blit(g, im, s, k) { const C = s.C * k, S = s.S; g.drawImage(im, s.c * C, s.r * C, C, C, -S / 2, -S / 2, S, S); }
+/* a blue silhouette of an atlas: added over the normal/height buffer it raises a sprite's height by a constant (GPU only) */
+function d25Sil(nh) { let s = D25.sil.get(nh); if (s && s.ep === LIT25.ep) return s; if (s) s.destroy(); s = GLX.surface(nh.width, nh.height); s.ep = LIT25.ep; const g = s.getContext('2d'); g.clearRect(0, 0, s.width, s.height); g.drawImage(nh, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#0000ff'; g.fillRect(0, 0, s.width, s.height); D25.sil.set(nh, s); return s; }
+function d25DrawNode(n, B) { // called by the depth queue, inside the squashed world frame
+  const g = ctx, s = d25Cell(n), cut = B.d25cut && n.h - B.d25base < n.r * 1.25 && Math.hypot(n.x - n.hx, n.y - n.hy) < D25.HOLE * 0.6; let al = n.al;
+  g.save();
+  if (cut) { const hx = n.hx, hy = n.hy, R = D25.HOLE; g.beginPath(); g.moveTo(hx - 900, hy - 2600); g.lineTo(hx + 900, hy - 2600); g.lineTo(hx + 900, hy); g.lineTo(hx + R, hy); g.arc(hx, hy, R, 0, Math.PI); g.lineTo(hx - 900, hy); g.closePath(); g.clip(); } // only what is above the lip of the hole
+  v25Up(g, n.x, n.y, n.h); if (s.rot) g.rotate(s.rot);
+  const j = n.part === 'head' ? B.d25j : 0, op = n.part === 'head' ? d25Ease((j - 0.12) / 0.5) : 0;
+  const lay = (file, a) => { const im = pimg(file); if (!im || a < 0.01) return; g.globalAlpha = a; d25Blit(g, im, s, 1);
+    if (n.fl > 0 && !B.dead) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 * a * Math.min(1, n.fl); d25Blit(g, im, s, 1); g.globalCompositeOperation = 'source-over'; }
+    if (a > 0.6 && d25Lit()) { const nn = pimg(file + '-n'), hh = pimg(file + '-h'), lc = nn && hh && lit25Ctx(g); if (lc) { const nh = lit25Atlas(im, nn, hh, s.off * 2); if (nh) { const up = clamp((n.h - s.off - B.d25base) / LIT25.HMAX, 0, 1), k = nh.width / (im.naturalWidth || im.width);
+      lc.globalAlpha = 1; lc.globalCompositeOperation = 'source-over'; d25Blit(lc, nh, s, k); if (up > 0.004) { lc.globalCompositeOperation = 'lighter'; lc.globalAlpha = up; d25Blit(lc, d25Sil(nh), s, k); lc.globalCompositeOperation = 'source-over'; lc.globalAlpha = 1; } } } } };
+  if (n.part === 'head') { lay('d25-head-0', al * clamp((0.95 - op) * 4, 0, 1)); lay('d25-head-1', al * op); } else lay(d25File(n), al);
+  g.restore();
+}
+/* put the body into the depth queue: far to near along the view, keys never smaller than the ground they stand on */
+function d25Queue(B, N) {
+  const S = d25Queue.s || (d25Queue.s = []); S.length = 0;
+  const p = G.player, hid = !p.dead && p.dropT <= 0, py = d25SY(p.y, 16), fa = B.dead ? clamp((30 - B.deadT) / 5, 0, 1) : 1;
+  B.d25base = groundZ(B.ex, B.ey); B.d25cut = !B.dead;
+  for (const n of N) { n.dk = n.y * V25.KZ + n.h * V25.KY; S.push(n); }
+  if (N.length > 1 && N[0].part === 'head') { const a = N[0], b = N[1], f = a.ty * V25.KZ + a.tz * V25.KY; a.dk = f > -0.15 ? Math.max(a.dk, b.dk + 0.01) : Math.min(a.dk, b.dk - 0.01); } // over its neck when it faces us, behind it when it looks away
+  S.sort((a, b) => a.dk - b.dk);
+  let key = -1e9; const L = B.d.lane;
+  for (const n of S) { key = Math.max(key + 0.001, n.y + (n.h - B.d25base < n.r * 1.4 ? n.r * 0.35 : 0)); if (!d25OnScreen(n)) continue;
+    const far = B.state === 'arc' && (n.x - B.ex) * B.ux + (n.y - B.ey) * B.uy > L / 2; n.hx = B.ex + (far ? B.ux * L : 0); n.hy = B.ey + (far ? B.uy * L : 0);
+    n.al = fa; if (hid && D25.occ > 0.01 && key > p.y) { const e = Math.hypot(n.x - p.x, d25SY(n.y, n.h) - py) / n.r; n.al = fa * (1 - D25.occ * (1 - 0.22 - 0.78 * d25Ease((e - 0.9) / 1.0))); }
+    V25Q.add(key, d25DrawNode, n, B); }
+}
+
+/* ---------- rock: chunk sprites (small ray-cast polyhedra lit by the 2.5D sun), used by rims, the mound and flying debris ---------- */
+function d25Chunks() {
+  const pal = G.world.pal; if (D25.chunk && D25.chunkP === pal) return D25.chunk;
+  D25.chunkP = pal; const C = 72, n = 10, cv = document.createElement('canvas'); cv.width = C * n; cv.height = C * 6; const g = cv.getContext('2d'), im = g.createImageData(cv.width, cv.height), rnd = mulberry32(771), rgb = hexRgb(pal.pebble || '#3a3028'), dirt = hexRgb(pal.dirt || '#5a4632');
+  const V = [0, V25.KZ, V25.KY], U = [0, -V25.KY, V25.KZ], S = V25.SUN;
+  for (let q = 0; q < n * 2; q++) { const O = [0.5, 0.8, 1.2]; const slab = q >= n, F = []; for (let i = 0; i < 15; i++) { const z = rnd() * 2 - 1, a = rnd() * TAU, s = Math.sqrt(1 - z * z); F.push([s * Math.cos(a), s * Math.sin(a), z, 0.62 + rnd() * 0.22, 0.86 + rnd() * 0.28]); }
+    if (slab) { const a = rnd() * TAU, t = 0.35 + rnd() * 0.5, m = [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)]; F.push([m[0], m[1], m[2], 0.30, 1.05], [-m[0], -m[1], -m[2], 0.30, 0.9]); }
+    for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) { const sx = (x + 0.5) / C * 2 - 1, sy = 1 - (y + 0.5) / C * 2; let t0 = -9, t1 = 9, f = null, e2 = -9;
+      const o = [sx, sy * U[1], sy * U[2]]; for (const p of F) { const dn = -(p[1] * V[1] + p[2] * V[2]), d0 = p[3] - (p[0] * o[0] + p[1] * o[1] + p[2] * o[2]); // ray o - V t
+        if (Math.abs(dn) < 1e-6) { if (d0 < 0) t0 = 99; continue; } const t = d0 / dn; if (dn < 0) { if (t > t0) { e2 = t0; t0 = t; f = p; } else if (t > e2) e2 = t; } else if (t < t1) t1 = t; }
+      if (t0 >= t1 || !f) continue; const l = Math.max(0, f[0] * S[0] + f[1] * S[1] + f[2] * S[2]), gr = 0.8 + 0.4 * rnd(), ed = t0 - e2 < 0.05 ? 1.35 : 1, k = (0.34 + 1.25 * l) * f[4] * gr * ed, m = slab ? 0.55 : 0.25, aa = clamp((t1 - t0) * 9, 0, 1);
+      for (let b = 0; b < 3; b++) { const i = ((q >= n ? C : 0) + b * C * 2 + y) * cv.width * 4 + ((q % n) * C + x) * 4; for (let c = 0; c < 3; c++) im.data[i + c] = clamp((rgb[c] * (1 - m) + dirt[c] * m) * k * O[b] + 3, 0, 255); im.data[i + 3] = 255 * aa; } } } // three bands of light: shaded, plain, sunlit
+  g.putImageData(im, 0, 0); D25.chunkC = C; D25.chunkN = n; return (D25.chunk = cv);
+}
+function d25Chunk(q) { const g = ctx, C = D25.chunkC; g.save(); v25Up(g, q.x, q.y, q.h); if (q.a) g.rotate(q.a); const i = q.v % D25.chunkN, r = (q.v >= D25.chunkN ? C : 0) + (q.b === undefined ? 1 : q.b) * C * 2; if (q.al !== undefined && q.al < 1) g.globalAlpha = q.al; g.drawImage(D25.chunk, i * C, r, C, C, -q.s, -q.s, q.s * 2, q.s * 2); g.restore(); }
+const D25K = { n: 0, L: [] }; // this frame's queued chunks (reused objects)
+function d25AddChunk(x, y, h, s, v, a, key, al, b) { let q = D25K.L[D25K.n]; if (!q) q = D25K.L[D25K.n] = {}; D25K.n++; q.x = x; q.y = y; q.h = h; q.s = s; q.v = v; q.a = a; q.al = al; q.b = b; V25Q.add(key === undefined ? y : key, d25Chunk, q); }
+
+/* ---------- ground layer: mound, holes, cracks, the long shadow ---------- */
 function d25Ground(B, vis) {
   if (!is25d()) return false;
-  if (B.dead && !(B.state === 'arc' || B.state === 'rear')) return true;
-  if (!coloSurfaced(B) && !B.dead) { if (vis(B.x, B.y, 160)) d25Mound(B); return true; }
   if (!d25Ready()) return false;
-  const N = d25Finish(B, d25Spine(B)), g = ctx;
-  for (const h of d25Holes(B)) if (vis(h.x, h.y, 120)) d25Hole(h.x, h.y, B.ang, h.on);
-  if (N.length) { // sun shadow: one stroked path per radius band (a single path never darkens where it overlaps itself)
-    const fa = B.dead ? Math.max(0.35, 1 - B.deadT / 3) : 1;
-    g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(8,5,3,' + (0.34 * fa).toFixed(3) + ')';
-    for (let band = 0; band < 3; band++) {
-      g.beginPath(); let on = false, wsum = 0, wn = 0;
-      for (let i = 0; i < N.length; i++) { const n = N[i], bb = n.part === 'head' ? 0 : n.u < 0.45 ? 1 : 2; if (bb !== band && !(bb === band + 1 && on)) { on = false; continue; }
-        const x = n.x + n.h * D25.SX, y = n.y + n.h * D25.SY * D25.gy; if (!on) { g.moveTo(x, y); on = true; } else g.lineTo(x, y); wsum += n.r; wn++; }
-      if (!wn) continue; g.lineWidth = (wsum / wn) * (band === 0 ? 2.1 : 1.7); g.stroke();
-    }
-    g.restore();
+  D25K.n = 0; d25Chunks(); d25Warm(); d25DrawCracks(vis);
+  for (const q of D25.DEB) if (!q.e && q.s > 8) { const h = q.h - groundZ(q.x, q.y), x = q.x + h * D25.SX, y = q.y + h * D25.SY; if (!vis(x, y, 40)) continue; ctx.fillStyle = 'rgba(0,0,0,' + (0.3 * clamp(1 - h / 500, 0.15, 1) * clamp(q.life * 2, 0, 1)).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(x, y, q.s, q.s * 0.7, 0, 0, TAU); ctx.fill(); }
+  if (!coloSurfaced(B)) { if (!B.dead && vis(B.x, B.y, 260)) d25Mound(B); return true; }
+  if (B.dead && B.deadT >= 30) return true;
+  const N = d25Spine(B), g = ctx, Hs = d25Holes(B);
+  for (const h of Hs) if (vis(h.x, h.y, 240)) d25Hole(h);
+  if (N.length) { // the sun's shadow: wide and faint, then the core; one path each, so it never darkens where it crosses itself
+    const fa = B.dead ? clamp((30 - B.deadT) / 5, 0, 1) : 1, bz = groundZ(B.ex, B.ey); g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    let w = 0; for (const n of N) w += n.r / N.length;
+    for (let pass = 0; pass < 2; pass++) { g.strokeStyle = 'rgba(6,4,4,' + ((pass ? 0.30 : 0.16) * fa).toFixed(3) + ')'; g.lineWidth = w * (pass ? 1.6 : 2.2); g.beginPath();
+      N.forEach((n, i) => { const h = n.h - bz, x = n.x + h * D25.SX, y = n.y + h * D25.SY; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); }
+    if (N[0].part === 'head') { const n = N[0], h = n.h - bz; g.fillStyle = 'rgba(6,4,4,' + (0.24 * fa).toFixed(3) + ')'; g.beginPath(); g.arc(n.x + h * D25.SX, n.y + h * D25.SY, n.r * 1.7, 0, TAU); g.fill(); }
+    g.restore(); d25Queue(B, N);
   }
   return true;
 }
-function d25Holes(B) { // the holes it comes out of and goes into, and whether its body is passing through them right now
-  const out = d25Holes.o || (d25Holes.o = [{ x: 0, y: 0, on: false }, { x: 0, y: 0, on: false }]); let n = 0;
-  if (B.state === 'arc') { const L = B.d.lane, D = B.d25 || { sh: 0, body: 0, tot: 1 };
-    out[0].x = B.ex; out[0].y = B.ey; out[0].on = !B.dead && D.sh > 0 && D.sh - D.body < 0;
-    out[1].x = B.ex + B.ux * L; out[1].y = B.ey + B.uy * L; out[1].on = !B.dead && D.sh > D.tot && D.sh - D.body < D.tot; n = 2; }
-  else if (B.state === 'rear') { out[0].x = B.ex; out[0].y = B.ey; out[0].on = !B.dead; n = 1; }
-  out.length = 2; return n === 2 ? out : out.slice(0, n);
+/* upload the big sheets one a frame while it still sleeps or digs, so the first eruption doesn't hitch */
+function d25Warm() { if (!ctx.gl || D25.warm >= D25.files.length * 2) return; const f = D25.files[D25.warm >> 1] + (D25.warm & 1 ? '-g' : ''), im = pimg(f); if (im) { GLX.warm(im); D25.warm++; } }
+const D25H = [{ x: 0, y: 0, on: false, a: 1 }, { x: 0, y: 0, on: false, a: 1 }], D25HO = [];
+function d25Holes(B) { // the holes it comes out of and goes into, whether the body is passing through right now, and how torn open they are
+  D25HO.length = 0; const a = D25H[0], b = D25H[1], L = B.d.lane; a.x = B.ex; a.y = B.ey; a.a = 1;
+  if (B.state === 'arc') { const n = B.d.segs * B.d.gap; a.on = !B.dead && B.s < L; b.x = B.ex + B.ux * L; b.y = B.ey + B.uy * L; b.on = !B.dead && B.s >= L * 0.93; D25HO.push(a); if (b.on || B.s > L) D25HO.push(b); void n; }
+  else if (B.state === 'rear') { a.on = !B.dead; D25HO.push(a); }
+  return D25HO;
 }
-function d25Hole(x, y, ang, on) {
-  const g = ctx, gy = D25.gy, R = 62;
-  g.fillStyle = 'rgba(14,8,4,.82)'; g.beginPath(); g.ellipse(x, y, R, R * 0.8 * gy, ang, 0, TAU); g.fill();
-  if (on) { const gl = g.createRadialGradient(x, y, 0, x, y, R * 1.1); gl.addColorStop(0, 'rgba(255,120,30,.35)'); gl.addColorStop(1, 'rgba(255,80,20,0)'); g.fillStyle = gl; g.beginPath(); g.ellipse(x, y, R * 1.1, R * 0.9 * gy, ang, 0, TAU); g.fill(); }
-  d25Rim(x, y, R, -1, on); // back half of the torn rim
+function d25Hole(h) {
+  const g = ctx, R = D25.HOLE, x = h.x, y = h.y;
+  let gr = g.createRadialGradient(x, y, R * 0.7, x, y, R * 2.1); gr.addColorStop(0, 'rgba(10,6,4,.75)'); gr.addColorStop(0.35, 'rgba(18,12,9,.45)'); gr.addColorStop(1, 'rgba(18,12,9,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, R * 2.1, 0, TAU); g.fill(); // churned ground
+  gr = g.createRadialGradient(x, y - R * 0.1, R * 0.2, x, y, R); gr.addColorStop(0, h.on ? '#3a1206' : '#070403'); gr.addColorStop(0.6, h.on ? '#1a0904' : '#080504'); gr.addColorStop(1, '#0c0806'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill();
+  const jt = h.on ? G.t * 13 : 0, z = groundZ(x, y), sd = Math.round(x * 7 + y * 13) & 1023;
+  for (let ring = 0; ring < 2; ring++) { const n = ring ? 15 : 20; for (let i = 0; i < n; i++) { const w = Math.sin(i * 12.9898 + ring * 78.2 + sd) * 43758.5, f = w - Math.floor(w), a = (i + f * 0.6) / n * TAU, rr = R * (ring ? 1.36 + f * 0.35 : 1.0 + f * 0.14), s = ring ? 11 + f * 13 : 24 + f * 20, j = h.on ? Math.abs(Math.sin(jt + i * 1.7)) * (ring ? 3 : 5) : 0;
+    const cx = x + Math.cos(a) * rr, cy = y + Math.sin(a) * rr; g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(cx + s * 0.6, cy - s * 0.1, s * 1.05, s * 0.6, 0, 0, TAU); g.fill();
+    d25AddChunk(cx, cy, z + s * 0.35 + j, s, (i * 7 + sd + ring) % 10 + (ring || i % 3 === 0 ? 0 : 10), (f - 0.5) * 0.7, cy); } }
 }
-/* broken ground round a hole: chunks of crust tipped up, lit from the sun side; half = -1 back half, 1 front half */
-function d25Rim(x, y, R, half, on) {
-  const g = ctx, gy = D25.gy, t = G.t, pal = G.world.pal, dirt = pal.dirt || '#4a3a2c';
-  for (let i = 0; i < 14; i++) {
-    const a = i / 14 * TAU + 0.3, sa = Math.sin(a); if ((sa > 0) !== (half > 0)) continue;
-    const rr = R * (1.0 + 0.18 * Math.sin(i * 2.3)), jit = on ? Math.abs(Math.sin(t * 11 + i * 1.7)) * 6 : 0;
-    const cx = x + Math.cos(a) * rr, cy = y + sa * rr * gy, s = 13 + 6 * Math.sin(i * 1.9), hh = 8 + 6 * Math.abs(Math.sin(i * 3.1)) + jit;
-    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(cx + 5, cy + 4, s, s * 0.6, 0, 0, TAU); g.fill();
-    g.fillStyle = dirt; g.beginPath(); g.moveTo(cx - s, cy); g.lineTo(cx - s * 0.6, cy - v25Lift(hh)); g.lineTo(cx + s * 0.5, cy - v25Lift(hh * 1.1)); g.lineTo(cx + s, cy + 2); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(255,235,200,.16)'; g.beginPath(); g.moveTo(cx - s * 0.6, cy - v25Lift(hh)); g.lineTo(cx + s * 0.5, cy - v25Lift(hh * 1.1)); g.lineTo(cx + s * 0.2, cy - v25Lift(hh * 0.6)); g.closePath(); g.fill();
-  }
+/* cracks torn into the ground by an eruption or a slam: jagged tapering rays with side branches, hot at the root, cooling to black */
+function d25Crack(x, y, R, hot) {
+  const S = [], ray = (px, py, a, len, w) => { const n = Math.max(4, Math.round(len / 20)), st = len / n, L = []; let k = Math.random() * 6;
+    for (let i = 0; i <= n; i++) { L.push(px, py, a, w * Math.pow(1 - i / n, 0.8) * rand(0.6, 1.25)); a += (i % 2 ? 1 : -1) * rand(0.1, 0.65) + Math.sin(k += 0.7) * 0.12; px += Math.cos(a) * st; py += Math.sin(a) * st;
+      if (w > R * 0.018 && i > 1 && i < n - 1 && Math.random() < 0.24) ray(px, py, a + (Math.random() < 0.5 ? -1 : 1) * rand(0.5, 1), len * rand(0.2, 0.42) * (1 - i / n * 0.5), w * 0.5 * (1 - i / n)); }
+    S.push(L); };
+  const n = 12; for (let i = 0; i < n; i++) { const a = (i + Math.random() * 0.7) / n * TAU; ray(x + Math.cos(a) * R * 0.28, y + Math.sin(a) * R * 0.28, a, R * rand(0.35, 1), R * rand(0.018, 0.034)); }
+  D25.CR.push({ x, y, R, S, t: G.t, hot }); if (D25.CR.length > 6) D25.CR.shift();
 }
-/* the burrowing mound as a 3D bulge: a lit dome of heaved crust, cracks running down from the crown (glowing while it swells), clods rolling off */
+function d25CrackPath(g, S, k, ox, oy) { g.beginPath(); for (const L of S) { const n = L.length; for (let i = 0; i < n; i += 4) { const w = L[i + 3] * k, x = L[i] + ox - Math.sin(L[i + 2]) * w, y = L[i + 1] + oy + Math.cos(L[i + 2]) * w; if (i) g.lineTo(x, y); else g.moveTo(x, y); } for (let i = n - 4; i >= 0; i -= 4) { const w = L[i + 3] * k; g.lineTo(L[i] + ox + Math.sin(L[i + 2]) * w, L[i + 1] + oy - Math.cos(L[i + 2]) * w); } g.closePath(); } }
+function d25DrawCracks(vis) {
+  const g = ctx; for (let i = D25.CR.length - 1; i >= 0; i--) { const c = D25.CR[i], age = G.t - c.t; if (age > 40 || age < 0) { D25.CR.splice(i, 1); continue; } if (!vis(c.x, c.y, c.R * 1.3)) continue;
+    const fa = clamp((40 - age) / 10, 0, 1), heat = c.hot * Math.exp(-age / 2.2);
+    g.fillStyle = 'rgba(190,165,145,' + (0.13 * fa).toFixed(3) + ')'; d25CrackPath(g, c.S, 1.15, 2, 2.6); g.fill(); // the far lip catches the sun
+    g.fillStyle = 'rgba(8,5,4,' + (0.88 * fa).toFixed(3) + ')'; d25CrackPath(g, c.S, 1, 0, 0); g.fill();
+    if (heat > 0.05) { const h = g.createRadialGradient(c.x, c.y, c.R * 0.2, c.x, c.y, c.R * (0.45 + 0.4 * heat)); h.addColorStop(0, 'rgba(255,190,90,' + heat.toFixed(3) + ')'); h.addColorStop(0.45, 'rgba(255,95,20,' + (heat * 0.8).toFixed(3) + ')'); h.addColorStop(1, 'rgba(200,30,0,0)');
+      g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = h; d25CrackPath(g, c.S, 0.5, 0, 0); g.fill(); g.restore(); } }
+}
+/* the burrowing mound: the crust itself heaves. Slabs sit on a fixed grid in the world and rise and settle as the worm passes
+   under them, so it reads as something enormous moving below, with a broken furrow behind it */
 function d25Mound(B) {
-  const g = ctx, gy = D25.gy, pal = G.world.pal, still = !B.awake, t = G.t;
-  const sw = B.state === 'tell' ? 1 - clamp(B.stT / B.tellMax, 0, 1) : 0, R = 70 * (1 + sw * 0.5), Hm = (still ? 18 : 52) + sw * 80;
-  const x = B.x + (still ? 0 : Math.sin(t * 13) * 1.5), y = B.y, lift = v25Lift(Hm);
-  g.save(); if (still) g.globalAlpha = 0.6;
-  for (let i = B.trail.length - 1; i >= 1; i--) { const tr = B.trail[i], k = 1 - i / 7; g.fillStyle = 'rgba(24,16,9,' + (0.4 * k) + ')'; g.beginPath(); g.ellipse(tr.x, tr.y, 44 * k + 10, (34 * k + 8) * gy, B.ang, 0, TAU); g.fill(); }
-  g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(x + Hm * D25.SX * 0.8, y + Hm * D25.SY * 0.8 * gy, R * 1.15, R * 0.9 * gy, 0, 0, TAU); g.fill(); // its shadow
-  // dome: lower half of the base ellipse joined to a raised upper half
-  const ry = R * 0.82 * gy;
-  const dg = g.createRadialGradient(x - R * 0.35, y - lift - ry * 0.4, R * 0.08, x, y - lift * 0.4, R * 1.25);
-  dg.addColorStop(0, pal.rim || '#8a7458'); dg.addColorStop(0.45, pal.dirt || '#5a4632'); dg.addColorStop(1, 'rgba(18,12,7,.95)');
-  g.fillStyle = dg; g.beginPath(); g.ellipse(x, y, R, ry, 0, 0, Math.PI); g.ellipse(x, y - lift * 0.5, R, ry + lift * 0.5, 0, Math.PI, TAU); g.closePath(); g.fill();
-  const hl = g.createRadialGradient(x - R * 0.4, y - lift - ry * 0.35, 0, x - R * 0.4, y - lift - ry * 0.35, R * 0.9); // sun on the crown
-  hl.addColorStop(0, 'rgba(255,226,190,.32)'); hl.addColorStop(1, 'rgba(255,226,190,0)'); g.fillStyle = hl; g.fill();
-  // cracks from the crown down the dome
-  g.lineCap = 'round';
-  for (let pass = 0; pass < (sw > 0 ? 2 : 1); pass++) {
-    g.strokeStyle = pass ? 'rgba(255,150,50,' + (0.35 + 0.6 * sw) + ')' : 'rgba(10,6,3,.85)'; g.lineWidth = pass ? 2 + sw * 2 : 3.2; g.beginPath();
-    for (let k = 0; k < 8; k++) { const a = k * 0.785 + 0.2 + Math.sin(k * 2.1) * 0.2; for (let s = 0; s <= 4; s++) { const f = s / 4 * (0.55 + 0.45 * (k % 2)), w = Math.sin(s * 1.7 + k) * 0.08;
-      const px = x + Math.cos(a + w) * R * f, py = y + Math.sin(a + w) * ry * f - lift * (1 - f * f); if (s) g.lineTo(px, py); else g.moveTo(px, py); } }
-    g.stroke();
-  }
-  // clods sitting on the dome, hopping as it moves
-  for (let i = 0; i < 9; i++) { const a = i * 2.4 + 0.5, f = 0.25 + 0.65 * ((i * 0.37) % 1), hop = still ? 0 : Math.abs(Math.sin(t * (7 + i) + i)) * (6 + sw * 22);
-    const px = x + Math.cos(a) * R * f, py = y + Math.sin(a) * ry * f - lift * (1 - f * f) - v25Lift(hop), s = 4 + (i % 3) * 2.5;
-    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(px + 2, py + 2 + v25Lift(hop), s, s * 0.6, 0, 0, TAU); g.fill();
-    g.fillStyle = pal.pebble || '#3a3028'; g.beginPath(); g.ellipse(px, py, s, s * 0.75, i, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(255,230,190,.18)'; g.beginPath(); g.ellipse(px - s * 0.3, py - s * 0.3, s * 0.5, s * 0.3, i, 0, TAU); g.fill(); }
-  g.restore();
+  const g = ctx, pal = G.world.pal, still = !B.awake, t = G.t, sw = B.state === 'tell' ? 1 - clamp(B.stT / B.tellMax, 0, 1) : 0, R = 92 + sw * 40, Hm = (still ? 14 : 64) + sw * sw * 70, x = B.x, y = B.y, z = groundZ(x, y), T = B.trail;
+  if (!still) { g.strokeStyle = 'rgba(12,8,6,.42)'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 84; g.beginPath(); g.moveTo(x, y); for (const q of T) g.lineTo(q.x, q.y); g.stroke(); }
+  g.fillStyle = 'rgba(0,0,0,.34)'; g.beginPath(); g.ellipse(x + Hm * D25.SX, y + Hm * D25.SY, R * 1.12, R * 0.95, 0, 0, TAU); g.fill();
+  const lift = v25Lift(Hm), dg = g.createRadialGradient(x - R * 0.35, y + lift * 0.7 + R * 0.1, R * 0.05, x, y + lift * 0.4, R * 1.15), [c0, c1] = [hexRgb(pal.dirt || '#5a4632'), hexRgb(pal.pebble || '#3a3028')];
+  dg.addColorStop(0, 'rgba(' + c0 + ',' + (still ? 0.5 : 1) + ')'); dg.addColorStop(0.55, 'rgba(' + c1 + ',' + (still ? 0.4 : 1) + ')'); dg.addColorStop(1, 'rgba(12,8,6,' + (still ? 0.1 : 0.55) + ')');
+  g.fillStyle = dg; g.beginPath(); g.ellipse(x, y, R, R * 0.94, 0, 0, Math.PI); g.ellipse(x, y, R, R * 0.94 - lift * 0.9, 0, Math.PI, TAU); g.closePath(); g.fill();
+  if (sw > 0) { g.globalCompositeOperation = 'lighter'; const h = g.createRadialGradient(x, y + lift * 0.6, 0, x, y + lift * 0.4, R * 1.1); h.addColorStop(0, 'rgba(255,140,50,' + (0.75 * sw).toFixed(3) + ')'); h.addColorStop(0.5, 'rgba(230,70,15,' + (0.4 * sw).toFixed(3) + ')'); h.addColorStop(1, 'rgba(200,40,5,0)'); g.fillStyle = h; g.beginPath(); g.arc(x, y + lift * 0.4, R * 1.1, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; } // heat between the slabs
+  const cs = 25, reach = R * 1.45, lim = still ? R : 330, i0 = Math.floor((x - lim) / cs), i1 = Math.ceil((x + lim) / cs), j0 = Math.floor((y - lim) / cs), j1 = Math.ceil((y + lim) / cs);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const hs = pHash(i * 3 + 1, j * 5 + 2), f = (hs & 255) / 255, f2 = ((hs >> 8) & 255) / 255, wx = (i + f) * cs, wy = (j + f2) * cs, d = Math.hypot(wx - x, wy - y); let h = 0, k = 0;
+    if (d < reach) { const q = d / R; k = clamp(1.35 - q, 0, 1); h = Hm * Math.max(0, 1 - q * q) + (q > 0.8 ? 5 : 0); }
+    if (!still) for (let m = 1; m < T.length; m++) { const e = Math.hypot(wx - T[m].x, wy - T[m].y), rr = 58; if (e < rr) { const kk = (1 - e / rr) * (1 - m / 7) * 1.4; if (kk > k) k = kk; h = Math.max(h, 9 * (1 - m / 7) * (e / rr)); } }
+    if (k < 0.12 || (still && f > 0.4)) continue;
+    const nx = (wx - x) / R, ny = (wy - y) / R, lit = nx * V25.SUN[0] * 1.6 + ny * V25.SUN[1] * 1.2 + (f - 0.5) * 0.35, li = d < reach && !still ? (lit > 0.2 ? 2 : lit < -0.22 ? 0 : 1) : 1; // the bulge has a sunny and a shaded side
+    const s = (9 + 15 * f2) * (0.55 + 0.45 * k) * (still ? 0.7 : 1), jit = still ? 0 : Math.abs(Math.sin(t * 15 + i * 1.3 + j * 2.1)) * (2 + sw * 13) * k;
+    d25AddChunk(wx, wy, z + h + s * 0.3 + jit, s, hs % 20, (f - 0.5) * (0.5 + sw) + (d < R ? (wx - x) / R * 0.5 : 0), wy, Math.min(1, k * 3), li); }
 }
 
-/* ---------- air layer: the body, back to front ---------- */
+/* ---------- air layer: loose rock, embers, the marks ---------- */
 function d25Air(B, vis) {
   if (!is25d()) return false;
-  if (!(B.state === 'arc' || B.state === 'rear') || (B.dead && B.deadT >= 30)) return !coloSurfaced(B) || B.dead;
-  if (!d25Ready()) return false;
-  const N = d25Finish(B, d25Spine(B)); if (!N.length) { d25Collars(B); return true; }
-  const sorted = d25Air.s || (d25Air.s = []); sorted.length = 0;
-  const cz = Math.cos(V25.pitch), sz = Math.sin(V25.pitch), open = B.state === 'rear' || Math.sin(B.t * 6) > 0.2;
-  for (let i = 0; i < N.length; i++) { const n = N[i]; n.k = n.y * cz + n.h * sz + (n.part === 'head' ? 0.5 : 0); n.i = i; sorted.push(n); }
-  sorted.sort((a, b) => a.k - b.k);
-  const g = ctx, fa = B.dead ? Math.max(0.35, 1 - B.deadT / 3) : 1, uc = typeof ucBegin === 'function' && ucBegin(g);
-  const fl = B.flash > 0 && !B.dead, loom = B.state === 'rear' && B.d25 ? B.d25.l : 0;
-  g.save(); g.globalAlpha = fa;
-  for (const n of sorted) {
-    const sy = D25_PROJ(n); if (!vis(n.x, sy, n.r * 4)) continue;
-    const name = n.part === 'head' ? 'd25-head-' + (open ? 1 : 0) : 'd25-' + n.part, im = pimg(name); if (!im) continue;
-    const sp = d25Sprite(n), S = sp.S * (n.part === 'head' ? 1 + 0.18 * loom : 1), cell = sp.r * D25L.yaws + sp.c;
-    if (!(uc && fa === 1 && ucDraw(im, cell, sp.c * sp.C, sp.r * sp.C, sp.C, S, S, 0, n.x, sy, false, 1.5)))
-      g.drawImage(im, sp.c * sp.C, sp.r * sp.C, sp.C, sp.C, n.x - S / 2, sy - S / 2, S, S);
-    if (fl) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45 * B.flash / 0.08; g.drawImage(im, sp.c * sp.C, sp.r * sp.C, sp.C, sp.C, n.x - S / 2, sy - S / 2, S, S); g.globalCompositeOperation = 'source-over'; g.globalAlpha = fa; }
-  }
-  g.restore();
-  d25Collars(B);
-  return true;
+  if (!d25Ready()) return false; // (d25Ground fell back to the old art too)
+  const g = ctx, em = [];
+  for (const q of D25.DEB) { const y = d25SY(q.y, q.h), sx = w2sx(q.x), sy = w2sy(q.y, q.h); if (sx < -40 || sx > VW + 40 || sy < -40 || sy > VH + 40) continue; void y;
+    if (q.e) { em.push(q); continue; }
+    q.al = clamp(q.life * 2, 0, 1); d25Chunk(q); }
+  if (em.length) { g.save(); g.globalCompositeOperation = 'lighter'; const sp = lightSprite('255,150,50'); for (const q of em) { g.save(); v25Up(g, q.x, q.y, q.h); g.globalAlpha = clamp(q.life * 2, 0, 1); g.drawImage(sp, -q.s, -q.s, q.s * 2, q.s * 2); g.restore(); } g.restore(); }
+  d25Marks(B); return true;
 }
-function d25Collars(B) { for (const h of d25Holes(B)) d25Rim(h.x, h.y, 62, 1, h.on); } // the near half of each rim covers the body where it goes in
+/* what gameplay takes as weak right now, marked where a shot at it has to go: the head's hitbox always, the joints while they glow (coloArmour) */
+function d25Marks(B) {
+  if (B.dead || !coloSurfaced(B)) return; const g = ctx; g.save(); g.lineCap = 'round';
+  for (const a of B.parts) { if (a.under) continue; const head = a.role === 'head', gl = head ? 1 : clamp((coloGlow(B, a.k) - 0.55) / 0.25, 0, 1); if (gl <= 0) continue;
+    g.save(); v25Up(g, a.gx, a.gy, groundZ(a.gx, a.gy) + d25Hit(a.h)); const r = head ? a.r + 5 + 2.5 * Math.sin(B.t * 6) : a.r * 0.62, n = head ? 4 : 2, w = head ? B.t * 0.7 : 0.6 + a.k;
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = (head ? 0.2 : 0.26) * gl; g.drawImage(lightSprite('255,120,40'), -r * 1.5, -r * 1.5, r * 3, r * 3); g.globalCompositeOperation = 'source-over'; g.globalAlpha = gl;
+    for (let p = 0; p < 2; p++) { g.strokeStyle = p ? (head ? '#ffe2a8' : '#ffb45a') : 'rgba(20,8,2,.75)'; g.lineWidth = p ? (head ? 3 : 1.8) : (head ? 6 : 4); g.beginPath(); for (let i = 0; i < n; i++) { const a0 = w + i / n * TAU, e = head ? 0.46 : 0.8; g.moveTo(Math.cos(a0 - e) * r, Math.sin(a0 - e) * r); g.arc(0, 0, r, a0 - e, a0 + e); } g.stroke(); }
+    g.restore(); }
+  g.restore();
+}
 
 /* ---------- glow map and lights ---------- */
 function d25Glow(gg, w, vis) {
@@ -218,41 +309,76 @@ function d25Glow(gg, w, vis) {
   const go = gg.globalCompositeOperation; gg.globalCompositeOperation = 'lighter';
   for (const B of G.colossi || []) {
     if (B.kind !== 'worm' || !(B.state === 'arc' || B.state === 'rear') || (B.dead && B.deadT > 4)) continue;
-    const N = d25Finish(B, d25Spine(B)), open = B.state === 'rear' || Math.sin(B.t * 6) > 0.2, n0 = N.length;
-    for (let i = 0; i < n0; i++) {
-      const n = N[i], sy = D25_PROJ(n); if (!vis(n.x, sy, n.r * 4)) continue;
-      const im = pimg((n.part === 'head' ? 'd25-head-' + (open ? 1 : 0) : 'd25-' + n.part) + 'g'); if (!im) continue;
-      const sp = d25Sprite(n), C = sp.C >> 1, S = sp.S, gl = B.dead ? 1 - B.deadT / 4 : n.part === 'head' ? 1 : 0.08 + 0.4 * coloGlow(B, Math.round(n.u * B.d.segs));
-      gg.globalAlpha = clamp(gl, 0, 1); gg.drawImage(im, sp.c * C, sp.r * C, C, C, n.x - S / 2, sy - S / 2, S, S);
-    }
+    const N = d25Spine(B), S = d25Queue.s || []; if (!N.length || S.length !== N.length) continue; const cool = B.dead ? 1 - B.deadT / 4 : 1;
+    for (const n of S) { if (!d25OnScreen(n)) continue; const op = n.part === 'head' ? d25Ease((B.d25j - 0.12) / 0.5) : 0, s = d25Cell(n);
+      gg.save(); v25Up(gg, n.x, n.y, n.h); if (s.rot) gg.rotate(s.rot);
+      const cv = pimg(d25File(n, op > 0.5)); if (cv && n.al > 0.5) { gg.globalCompositeOperation = 'destination-out'; gg.globalAlpha = 0.9; d25Blit(gg, cv, s, 1); gg.globalCompositeOperation = 'lighter'; } // nearer plates hide the glow behind them
+      const im = pimg(d25File(n, op > 0.5) + '-g'); if (im) { gg.globalAlpha = clamp((n.part === 'head' ? 0.75 : 0.1 + 0.6 * n.gl) * cool * n.al, 0, 1); d25Blit(gg, im, s, 0.5); }
+      gg.restore(); }
   }
+  const sp = lightSprite('255,130,40'); for (const q of D25.DEB) if (q.e) { gg.save(); v25Up(gg, q.x, q.y, q.h); gg.globalAlpha = 0.3 * clamp(q.life * 2, 0, 1); gg.drawImage(sp, -q.s * 1.3, -q.s * 1.3, q.s * 2.6, q.s * 2.6); gg.restore(); }
   gg.globalAlpha = 1; gg.globalCompositeOperation = go;
 }
 function d25Lights(B, L, E) { // replaces the worm's lights in coloLights; true when handled
   if (!is25d() || !d25Ready()) return false;
-  if (!coloSurfaced(B)) { if (B.state === 'tell') E(B.ex, B.ey, 70, '255,140,50', 0.5 * (1 - clamp(B.stT / B.tellMax, 0, 1))); return true; }
-  const N = d25Finish(B, d25Spine(B)); if (!N.length) return true;
-  const h = N[0];
-  if (h.part === 'head') { L(h.x, h.y, 240, '255,150,60', 0.45); E(h.x, D25_PROJ(h), 34, '255,170,70', 0.9); }
-  for (let i = 1; i < N.length; i += 3) { const n = N[i], gl = coloGlow(B, Math.round(n.u * B.d.segs)); if (gl > 0.8) E(n.x, D25_PROJ(n), n.r * 0.5, '255,130,40', (gl - 0.8) * 1.6); }
-  for (const o of d25Holes(B)) if (o.on) L(o.x, o.y, 200, '255,120,40', 0.35);
+  if (!coloSurfaced(B)) { if (B.state === 'tell') { const f = 1 - clamp(B.stT / B.tellMax, 0, 1); L(B.ex, B.ey, 260, '255,120,40', 0.6 * f); E(B.ex, B.ey + v25Lift(50 * f), 90, '255,130,45', 0.4 * f); } return true; }
+  const N = d25Spine(B); if (!N.length) return true; const h = N[0], bz = groundZ(h.x, h.y);
+  if (h.part === 'head') { const o = h.r * 0.9, x = h.x + h.tx * o, y = h.y + h.ty * o, z = h.h + h.tz * o, near = clamp(1 - (z - bz) / 700, 0, 1), op = B.d25j;
+    if (near > 0) L(x, y, 330, '255,140,55', 0.6 * near * (0.4 + 0.6 * op)); // it lights the ground it hangs over
+    if (typeof lit25Light === 'function' && z - bz < 480) lit25Light(x, y, z, 420, '255,140,60', 0.7 * (0.3 + 0.7 * op), false); }
+  if (B.state === 'rear') { const a = B.head; if (!a.under) { L(a.gx, a.gy, 200, '255,120,40', 0.35); E(a.gx, a.gy + v25Lift(groundZ(a.gx, a.gy) + d25Hit(a.h)), 26, '255,150,60', 0.4); } }
+  for (const o of d25Holes(B)) if (o.on) L(o.x, o.y, 270, '255,110,35', 0.32);
   return true;
 }
 
-/* ---------- cosmetic tick (from updateColossi, before the dead check): dirt where it breaks the surface, the slam ---------- */
-function d25Tick(B, dt) { // runs on its own random stream, so the 2.5D view never shifts the game's Math.random sequence
-  if (!is25d() || !G.world) return;
+/* ---------- cosmetic tick (from updateColossi, before the dead check): eruption, slam, falling dirt ---------- */
+function d25Tick(B, dt) { // on its own random stream, so the 2.5D view never shifts the game's Math.random sequence
+  if (!is25d() || !G.world) return; if (!D25.asked) d25Preload(); // the view may have been switched on mid-fight
   const mr = Math.random; Math.random = D25.rnd;
   try { d25Tick1(B, dt); } finally { Math.random = mr; }
 }
+function d25Deb(x, y, h, vx, vy, vh, s, life, e) { const D = D25.DEB; if (D.length >= (fxOn() ? 170 : 80)) D.shift(); D.push({ x, y, h, vx, vy, vh, s, v: (Math.random() * 20) | 0, a: Math.random() * TAU, w: rand(-7, 7), life, e: e || 0 }); }
+/* a soft rolling puff of ash with a height */
+function d25Puff(x, y, h, vx, vy, s, life, a) {
+  const c = hexRgb(G.world.pal.ground).map(v => Math.min(255, +v * 1.15 + 12 | 0)), yy = y + v25Lift(h);
+  if (typeof fx2On === 'function' && fx2On()) { const q = fx2(fx2Pick(FX2_SMOKE), x, yy, vx, vy, life, s, s * 2.6, 0, c[0], c[1], c[2], a); q.drag = 2.2; q.fin = 0.08; q.fout = 0.75; q.wind = 0.6; q.spin = rand(-0.5, 0.5); q.rise = 5; return; }
+  const q = part(x, yy, vx, vy, life, s * 0.8, 'rgba(' + c + ',' + (a * 0.7).toFixed(2) + ')', 0.95, s); q.kind = 3; q.ang = Math.random() * TAU;
+}
+function d25Burst(x, y, k, dx, dy) { // rock thrown high, a rolling ring of dust, a column of ash, cracks
+  const z = groundZ(x, y), hi = fxOn() ? 1 : 0.5;
+  for (let i = 0; i < 46 * k * hi; i++) { const a = Math.random() * TAU, s = rand(60, 330) * k; d25Deb(x + Math.cos(a) * rand(20, 90), y + Math.sin(a) * rand(20, 90), z + rand(0, 40), Math.cos(a) * s + dx * 160, Math.sin(a) * s + dy * 160, rand(380, 1150) * Math.sqrt(k), i % 5 === 0 ? rand(20, 38) : rand(5, 16), rand(2.6, 4)); }
+  for (let i = 0; i < 30 * hi; i++) { const a = i / (30 * hi) * TAU + rand(-0.1, 0.1), s = rand(420, 620) * k; d25Puff(x + Math.cos(a) * 80, y + Math.sin(a) * 80, z + 8, Math.cos(a) * s, Math.sin(a) * s, rand(26, 46) * k, rand(0.8, 1.5), 0.3); }
+  for (let i = 0; i < 9 * hi; i++) d25Puff(x + rand(-110, 110), y + rand(-40, 70), z + rand(0, 120) * k, rand(-160, 160), rand(-60, 30), rand(40, 80) * k, rand(0.8, 1.6), 0.26);
+  for (let i = 0; i < 18 * hi; i++) { const a = Math.random() * TAU, s = rand(40, 260); d25Deb(x + Math.cos(a) * rand(20, 100), y + Math.sin(a) * rand(20, 100), z + 10, Math.cos(a) * s, Math.sin(a) * s, rand(300, 900), rand(3, 6), rand(1, 2), 1); }
+  d25Crack(x, y, 300 * k, 1); addLight(x, y, 420 * k, '255,150,70', 0.45, 0.9, true);
+}
+/* is the soldier behind the body? (d25Queue fades the plates over him) */
+function d25Hides(N, dt) { const p = G.player; let hid = 0; if (!p.dead) { const py = d25SY(p.y, 16); for (const n of N) if (n.y + n.r * 0.3 > p.y && Math.hypot(n.x - p.x, d25SY(n.y, n.h) - py) < n.r * 1.15) { hid = 1; break; } } D25.occ += (hid - D25.occ) * Math.min(1, dt * 9); }
 function d25Tick1(B, dt) {
-  if (B.dead) { if (B.state === 'rear' && B.deadT > 1.3 && !B.d25fell) { B.d25fell = true; const n = d25Finish(B, d25Spine(B)); const e = n[Math.floor(n.length / 2)] || B; coloDirt(e.x, e.y, 30, 320); G.shake = Math.max(G.shake, 12); AU.play('bigboom', 0, e.x, e.y); } return; }
-  if (!(B.state === 'arc' || B.state === 'rear')) { B.d25slam = false; return; }
-  d25Spine(B);
-  for (const h of d25Holes(B)) if (h.on && Math.random() < dt * 16) coloDirt(h.x + rand(-30, 30), h.y + rand(-30, 30), 3, 220);
-  if (B.state === 'rear' && B.d25) { // the head comes down at the end of the hold: a slam in front of the hole
-    const R = B.d25;
-    if (R.th > 3.1 && !B.d25slam) { B.d25slam = true; const x = B.ex + B.ux * 560, y = B.ey + B.uy * 560; coloDirt(x, y, 22, 300); decal(x, y, 60, '', 4); G.shake = Math.max(G.shake, 10); AU.play('boom', 0, x, y); }
-    if (R.th < 1) B.d25slam = false;
+  for (let i = D25.DEB.length - 1; i >= 0; i--) { const q = D25.DEB[i]; q.life -= dt; if (q.life <= 0) { D25.DEB.splice(i, 1); continue; }
+    q.vh -= (q.e ? 420 : 1100) * dt; q.h += q.vh * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.w * dt; const z = groundZ(q.x, q.y) + q.s * 0.3;
+    if (q.h < z) { q.h = z; if (q.e) { q.life = Math.min(q.life, 0.12); q.vx = q.vy = q.vh = 0; } else if (q.vh < -160) { if (q.s > 18) d25Puff(q.x, q.y, 0, rand(-30, 30), rand(-20, 20), q.s, 0.9, 0.4); q.vh *= -0.28; q.vx *= 0.45; q.vy *= 0.45; q.w *= 0.4; } else { q.vh = q.vx = q.vy = q.w = 0; } } }
+  const was = B.d25was, up = B.state === 'arc' || B.state === 'rear'; B.d25was = B.state;
+  if (up && was === 'tell' && !B.dead) { d25Burst(B.ex, B.ey, 1, B.ux, B.uy); B.d25slam = B.d25dive = false; }
+  if (B.dead) {
+    if (up && B.deadT < 30) d25Hides(d25Spine(B), dt);
+    if (up && B.deadT > 1.35 && !B.d25fell) { B.d25fell = true; const N = d25Spine(B); for (let i = 0; i < N.length; i += 3) { const n = N[i]; for (let k = 0; k < 7; k++) { const a = Math.random() * TAU; d25Puff(n.x, n.y, 10, Math.cos(a) * rand(120, 360), Math.sin(a) * rand(120, 300), rand(30, 60), rand(1, 1.8), 0.2); } for (let k = 0; k < 4; k++) d25Deb(n.x, n.y, 20, rand(-220, 220), rand(-220, 220), rand(160, 520), rand(5, 18), 3); }
+      if (N.length) { d25Crack(N[0].x, N[0].y, 240, 0.4); AU.play('bigboom', 0, N[0].x, N[0].y); } G.shake = Math.max(G.shake, 16); }
+    return;
   }
+  if (!up) { if (B.awake && Math.random() < dt * (B.state === 'tell' ? 26 : 9)) d25Puff(B.x + rand(-70, 70), B.y + rand(-50, 50), 10, rand(-40, 40), rand(-50, 0), rand(16, 30), rand(0.7, 1.2), 0.24);
+    if (B.state === 'tell' && Math.random() < dt * 24) { const a = Math.random() * TAU; d25Deb(B.x + Math.cos(a) * 60, B.y + Math.sin(a) * 60, 50, Math.cos(a) * 90, Math.sin(a) * 90, rand(120, 420), rand(4, 11), 1.6); }
+    D25.occ = Math.max(0, D25.occ - dt * 5); return; }
+  const N = d25Spine(B); if (!N.length) return;
+  d25Hides(N, dt);
+  for (const h of d25Holes(B)) if (h.on && Math.random() < dt * 20) { const a = Math.random() * TAU; d25Deb(h.x + Math.cos(a) * 100, h.y + Math.sin(a) * 100, 10, Math.cos(a) * rand(30, 130), Math.sin(a) * rand(30, 130), rand(150, 420), rand(4, 12), 2); if (Math.random() < 0.6) d25Puff(h.x + Math.cos(a) * 110, h.y + Math.sin(a) * 100, 6, Math.cos(a) * 70, Math.sin(a) * 60, rand(16, 30), 0.9, 0.22); }
+  // dirt and embers shaken off the plates
+  const fresh = B.state === 'arc' ? 1 : clamp(1.4 - (3.6 - B.hold) * 0.35, 0.35, 1); if (Math.random() < dt * 46 * fresh) { const n = N[(Math.random() * N.length) | 0], a = Math.random() * TAU, em = Math.random() < 0.3; if (n.h > 60) d25Deb(n.x + Math.cos(a) * n.r * 0.8, n.y + Math.sin(a) * n.r * 0.8, n.h, rand(-20, 20), rand(-20, 20), 0, em ? rand(3, 6) : rand(3, 9), em ? 1.6 : 3, em ? 1 : 0); }
+  if (N[0].part === 'head' && B.d25j > 0.5 && Math.random() < dt * 20) { const n = N[0]; d25Deb(n.x + n.tx * 90 + rand(-30, 30), n.y + n.ty * 90 + rand(-20, 20), n.h + n.tz * 90, n.tx * 60, n.ty * 60, rand(-40, 60), rand(3, 7), 1.4, 1); }
+  if (B.state === 'arc') { // the dive: the head hits like a falling tower
+    if (B.s >= B.d.lane * 0.955 && !B.d25dive) { B.d25dive = true; const x = B.ex + B.ux * B.d.lane, y = B.ey + B.uy * B.d.lane; d25Burst(x, y, 0.9, B.ux, B.uy); G.shake = Math.max(G.shake, 15); AU.play('bigboom', 0, x, y); }
+  } else { const th = 3.6 - B.hold; // the lunge of the loom: it stops dead above the ground and the air it pushed ahead blows the ash away
+    if (th > 1.95 && !B.d25slam) { B.d25slam = true; const h = B.head, x = h.gx, y = h.gy; for (let i = 0; i < 34; i++) { const a = i / 34 * TAU, s = rand(380, 560); d25Puff(x + Math.cos(a) * 50, y + Math.sin(a) * 50, 6, Math.cos(a) * s, Math.sin(a) * s, rand(20, 36), rand(0.7, 1.2), 0.28); }
+      for (let i = 0; i < 14; i++) { const a = Math.random() * TAU; d25Deb(x + Math.cos(a) * 60, y + Math.sin(a) * 60, 220, Math.cos(a) * 90, Math.sin(a) * 90, rand(-60, 120), rand(5, 15), 2.5); }
+      d25Crack(x, y, 170, 0); G.shake = Math.max(G.shake, 12); AU.play('boom', 0, x, y); } }
 }
