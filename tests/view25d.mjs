@@ -54,6 +54,34 @@ async function view(query, on) {
   check(r.play === 'play' && r.left === 0, 'a short fight on level 5 plays and draws');
   if (r.fx) check(r.fx.on && r.fx.n > 50 && r.fx.lights > 0 && r.fx.up > 25 && r.fx.foot > 25 && r.beam === 1, 'an explosion lights the ground and stands up from it, and the orbital laser is drawn as a beam ' + JSON.stringify(r.fx));
   else check(r.idle, 'the 2.5D light and effects stay off here');
+  // the Swarm (07q-swarm25*): its own art in 2.5D, not a byte of it top-down
+  const sw = await page.evaluate(async () => {
+    const got = () => Object.keys(PAINT.img).filter(n => n.startsWith('sw25-')).length, o = { asked: got() };
+    if (!V25.on) return o;
+    const names = sw25Files(); o.n = names.length; names.forEach(pimg);
+    for (let i = 0; i < 600 && names.some(n => !PAINT.img[n].ok && !PAINT.img[n].bad); i++) await new Promise(r => setTimeout(r, 50));
+    o.bad = names.filter(n => !PAINT.img[n].ok);
+    const p = G.player, T = ['skitter', 'hunter', 'spitter', 'spewer', 'brute', 'charger', 'titan', 'burrower', 'flyer'];
+    G.aliens.length = 0; T.forEach((t, i) => spawnAlien(t, p.x + Math.cos(i * 0.7) * 260, p.y + Math.sin(i * 0.7) * 220, true, true));
+    for (const a of G.aliens) { a.emerge = 0; a.under = 0; }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); worldMul(ctx, 0, 0);
+    o.miss = G.aliens.filter(a => a.type !== 'flyer' && !(sw25Hook(sw25Shade, a, 0) && sw25Hook(sw25Alien, a, 0))).map(a => a.type);
+    o.fly = G.aliens.filter(a => a.type === 'flyer').every(a => sw25Hook(sw25FlyerShadow, a, 0) && sw25Hook(sw25Flyer, a, 0));
+    o.dead = T.filter(t => !sw25Hook(sw25Corpse, { type: t, x: p.x, y: p.y, r: ALIENS[t].r, rot: 0, t0: G.t, vx: 0, vy: 0, spin: 0 }, 0));
+    ctx.restore();
+    // planted feet stay where they are while the bug walks and turns; bones keep their length
+    const a = G.aliens.find(q => q.type === 'skitter'), R = a.r, rig = sw25Rig('skitter'), F = []; o.slip = 0; o.bone = 0;
+    for (let i = 0; i < 180; i++) { G.t += 1 / 60; a.ang += 0.01; a.x += Math.cos(a.ang) * 1.2; a.y += Math.sin(a.ang) * 1.2; swGait(a, rig, R); sw25Pose(a, rig, R, 0, 0, 0, 0, 0);
+      for (let l = 0; l < 6; l++) { const q = SW25P.slice(l * 9, l * 9 + 9), z = q[8]; if (F[l] && F[l][8] < 1e-6 && z < 1e-6 && a.s25.f[l * 7 + 4] < 0 && F[l].down) { const m = Math.hypot(q[6] - F[l][6], q[7] - F[l][7]); if (i > 5) o.slip = Math.max(o.slip, m); } // the first frames settle the stance from wherever the fight left it
+        o.bone = Math.max(o.bone, Math.abs(Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]) / R - rig.L1[l]), Math.abs(Math.hypot(q[6] - q[3], q[7] - q[4], q[8] - q[5]) / R - rig.L2[l])); F[l] = q; F[l].down = a.s25.f[l * 7 + 4] < 0; } }
+    return o;
+  });
+  if (!on) check(sw.asked === 0, 'top-down asks for none of the 2.5D Swarm art');
+  else {
+    check(sw.n > 50 && !sw.bad.length, 'all ' + sw.n + ' sheets of the 2.5D Swarm load' + (sw.bad.length ? ': ' + sw.bad.join(' ') : ''));
+    check(!sw.miss.length && sw.fly && !sw.dead.length, 'every Swarm unit and corpse draws its 2.5D art' + ([...sw.miss, ...sw.dead].length ? ': ' + [...sw.miss, ...sw.dead].join(' ') : ''));
+    check(sw.slip < 0.01 && sw.bone < 0.01, 'planted feet do not slide and bones keep their length (' + sw.slip.toFixed(3) + ', ' + sw.bone.toFixed(3) + ')');
+  }
   if (on) {
     for (const f of ['lib.js', 'lib25d.js']) await page.evaluate(src => { (window.__src ||= []).push(src); }, await readFile(new URL('../tools/bake/' + f, import.meta.url), 'utf8'));
     const b = await page.evaluate(() => new Function(window.__src.join('\n') + `

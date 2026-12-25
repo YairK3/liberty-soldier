@@ -361,7 +361,7 @@ const Wing = (() => {
       ctx.strokeStyle=col;ctx.lineWidth=3;
       for(const [x,y,radius] of arr){ctx.beginPath();ctx.arc(x,y,radius,0,TAU);ctx.stroke();}
     }
-    for(const a of G.aliens)if(vis(a.x,a.y,a.r*3))drawAlien(a);
+    P25.on=false;for(const a of G.aliens)if(vis(a.x,a.y,a.r*3))drawAlien(a);P25.on=V25.on;
     for(const [x,y,vx,vy,from] of m.shots){
       ctx.strokeStyle=from===1?'#ff6543':'#fff6c6';ctx.lineWidth=3;
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-vx*.02,y-vy*.02);ctx.stroke();

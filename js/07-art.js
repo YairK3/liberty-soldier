@@ -1279,6 +1279,7 @@ function bugJolt(a, R) {
   return J;
 }
 function drawAlien(a) {
+  if (P25.on && sw25Hook(sw25Alien, a, v25Z(a))) return; // 2.5D view (07q-swarm25)
   if (a.colo) return; // colossus parts are drawn by drawColoAir (04i-colossi)
   if (a.d && a.d.mach) { drawMachine(a); return; }
   if (a.d && a.d.coda) { drawCoda(a); return; }
@@ -1363,6 +1364,7 @@ function drawAlienMarks(a, jo) {
 /* Descant: the body is drawn at (x, y) (that is where you shoot it); its shadow falls on the ground away from the light, farther and
    softer the higher it flies (a.h). Drawn after the soldier (09-render) so it sits above the ground layer. */
 function drawFlyerShadow(a) {
+  if (P25.on && sw25Hook(sw25FlyerShadow, a, groundZ(a.x, a.y))) return;
   bugCheck();
   const h = a.h || 0, R = a.r, k = 1 - Math.min(0.5, h / 160), s = a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1;
   ctx.save(); ctx.globalAlpha *= 1 - Math.min(0.35, h / 200);
@@ -1381,6 +1383,7 @@ function flyerWing(R, side, len, wid, sw, flap) { // one membrane wing in the bu
   ctx.closePath();
 }
 function drawFlyer(a) {
+  if (P25.on && sw25Hook(sw25Flyer, a, v25Z(a))) return;
   if (paintFlyer(a)) return;
   bugCheck();
   const ga0 = ctx.globalAlpha, t = 'flyer', R = a.r, h = a.h || 0, vs = BUG_VS[t], dive = a.state === 2;
@@ -1414,6 +1417,7 @@ function drawFlyer(a) {
 }
 /* Undertone underground: a dirt mound that ripples along; swelling (about to burst) it grows, cracks and glows */
 function drawMound(a) {
+  if (P25.on && sw25Hook(sw25Mound, a, groundZ(a.x, a.y))) return;
   if (paintMound(a)) return;
   const R = a.r, sw = a.state === 1 ? 1 - clamp(a.stT / 0.7, 0, 1) : 0, still = !a.aggro, pal = G.world ? G.world.pal : null;
   const rx = R * (1.25 + sw * 0.5), ry = R * (0.95 + sw * 0.4), bob = Math.sin(G.t * 14 + a.leg) * (still ? 0.3 : 1.2);
@@ -1465,6 +1469,7 @@ function bugCorpse(type, R) {
 }
 /* a corpse slides along its killing blow (corpseKick in 04-entities) and settles: pure in age, so nothing to update */
 function drawCorpse(d) {
+  if (P25.on && sw25Hook(sw25Corpse, d, v25Z(d))) return; // 2.5D view (07q-swarm25)
   if (!d.vx && !d.vy) { drawCorpse0(d); return; }
   const f = (1 - Math.exp(-9 * Math.min(G.t - d.t0, 1))) / 9, r0 = d.rot;
   d.rot = r0 + d.spin * f; ctx.save(); ctx.translate(d.vx * f, d.vy * f);
@@ -1586,7 +1591,7 @@ function drawAreaUnder(vis) { // drawn under the aliens
 }
 function drawBile(vis) {
   for (const pu of G.puddles) {
-    if (!vis(pu.x, pu.y, pu.r) || paintPuddle(pu)) continue;
+    if (!vis(pu.x, pu.y, pu.r) || (P25.on && sw25Hook(sw25Puddle, pu, groundZ(pu.x, pu.y))) || paintPuddle(pu)) continue;
     const f = Math.min(1, pu.life / 1), r = pu.r, sd = (pu.x * 7 + pu.y * 3) % 6.28;
     ctx.fillStyle = 'rgba(90,50,4,' + 0.5 * f + ')'; ctx.beginPath(); ctx.ellipse(pu.x + 2, pu.y + 2, r * 1.04, r * 0.84, sd, 0, TAU); ctx.fill(); // wet dark edge
     ctx.fillStyle = 'rgba(214,128,12,' + 0.55 * f + ')'; ctx.beginPath(); ctx.ellipse(pu.x, pu.y, r, r * 0.8, sd, 0, TAU);
@@ -1608,7 +1613,7 @@ function drawLobs(vis) {
   for (const l of G.lobs) {
     const f = l.t / l.flight, x = lerp(l.sx, l.tx, f), y = lerp(l.sy, l.ty, f), h = Math.sin(f * Math.PI) * 140;
     const f0 = Math.max(0, f - 0.05), x0 = lerp(l.sx, l.tx, f0), y0 = lerp(l.sy, l.ty, f0) - Math.sin(f0 * Math.PI) * 140; // where it was a moment ago: the trail
-    if (!vis(x, y, 180)) continue;
+    if (!vis(x, y, 180) || (P25.on && sw25Hook(sw25Glob, l, groundZ(x, y)))) continue;
     const sh = 1 - h / 260;
     ctx.fillStyle = 'rgba(0,0,0,' + 0.35 * sh + ')'; ctx.beginPath(); ctx.ellipse(x, y, 8 * sh, 4.5 * sh, 0, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(255,160,30,.45)'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y - h); ctx.stroke();
