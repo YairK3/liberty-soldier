@@ -38,6 +38,7 @@ function is25d() { return V25.on; }
 function groundZ(x, y) { return V25.on && typeof hAt === 'function' ? hAt(x, y) : 0; }
 function v25Z(e) { return groundZ(e.x, e.y) + (e.z || 0); } // absolute height of a thing: what v25Up, v25Lift, w2sy and v25Sprite take
 function camZ() { return G.cam.z || 0; }
+function camPY() { return G.cam.y * V25.KY - camZ() * V25.KZ; } // the camera's own projected y: how far the ground has scrolled on screen (cloud shadows, motes)
 
 /* world -> screen (CSS pixels, before the DPR transform). z = absolute height (groundZ + e.z). sx/sy = this frame's shake offset;
    leave them out for a steady point (HUD markers do). */
@@ -115,11 +116,13 @@ const V25Q = { n: 0, key: [], fn: [], a: [], b: [], idx: [],
     const n = this.n; if (!n) return;
     const K = this.key, I = this.idx; I.length = n;
     I.sort((p, q) => K[p] - K[q] || p - q); // stable: equal keys keep submit order
-    for (let j = 0; j < n; j++) { const i = I[j]; this.fn[i](this.a[i], this.b[i]); this.a[i] = this.b[i] = null; }
+    for (let j = 0; j < n; j++) { const i = I[j]; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; this.fn[i](this.a[i], this.b[i]); this.a[i] = this.b[i] = null; }
     this.n = 0;
   }
 };
 function v25Flush() { V25Q.flush(); }
+/* fn(e, b) for an upright thing e standing at e.x, e.y: now when top-down, through the depth queue in 2.5D */
+function v25Put(fn, e, b) { if (V25.on) V25Q.add(v25Key(e.y, e.z), fn, e, b); else fn(e, b); }
 
 /* Draw one cell of a 2.5D atlas (docs/25d.md "Sprites") upright at ground point (x, y), height z, inside the world transform.
    cell = [cx, cy, cw, ch, ax, ay] in image pixels (ax, ay = the ground point inside the cell), ppu = sprite px per world unit,
@@ -129,4 +132,25 @@ function v25Sprite(g, im, cell, ppu, x, y, z, k) {
   g.save(); v25Up(g, x, y, z);
   g.drawImage(im, cell[0], cell[1], cell[2], cell[3], -cell[4] * s, -cell[5] * s, cell[2] * s, cell[3] * s);
   g.restore();
+}
+
+/* A circle on the ground in screen space (markers drawn after the lighting): an ellipse in 2.5D. Same arguments as ctx.arc. */
+function groundArc(g, x, y, r, a0, a1, ccw) { if (V25.on) g.ellipse(x, y, r, r * V25.KY, 0, a0, a1, !!ccw); else g.arc(x, y, r, a0, a1, !!ccw); }
+/* world y of the top edge of the view (for beams that reach the sky), with room to spare */
+function viewTopY(pad) { return G.cam.y - VH / 2 / SCALE / V25.KY - (V25.on ? camZ() * V25.KZ / V25.KY : 0) - pad; }
+/* how high a shot flies: its own z when it has one, else gun height. Returns the world-y offset to draw it with. */
+function v25Shot(b) { return V25.on ? v25Lift(groundZ(b.x, b.y) + (b.z === undefined ? V25.AIM_Z : b.z)) : 0; }
+/* Text drawn in the squashed world frame would come out flattened: stand it up. Installed on the game's context in 2.5D only. */
+function v25Text(g) {
+  if (!V25.on) return;
+  for (const m of ['fillText', 'strokeText']) {
+    const raw = g[m];
+    g[m] = function (s, x, y, w) {
+      const t = this.getTransform();
+      if (Math.abs(t.b) > 1e-6 || Math.abs(t.c) > 1e-6 || Math.abs(t.d / t.a - V25.KY) > 1e-3) return w === undefined ? raw.call(this, s, x, y) : raw.call(this, s, x, y, w);
+      this.save(); this.translate(x, y); this.scale(1, 1 / V25.KY);
+      if (w === undefined) raw.call(this, s, 0, 0); else raw.call(this, s, 0, 0, w);
+      this.restore();
+    };
+  }
 }

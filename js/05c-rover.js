@@ -336,7 +336,7 @@ function updateRovers(dt) {
 }
 
 /* ---------- drawing ---------- */
-function drawRovers(vis) { if (G.rovers) for (const c of G.rovers) if (!c.driver && !c.dead && vis(c.x, c.y, 60)) drawRover(c); }
+function drawRovers(vis) { if (G.rovers) for (const c of G.rovers) if (!c.driver && !c.dead && vis(c.x, c.y, 60)) v25Put(drawRover, c); }
 function drawRover(c) {
   const t = G.t, dep = c.deploy > 0 ? 1 - c.deploy : 1, e = 1 - (1 - dep) * (1 - dep), sc = (0.8 + 0.2 * e) * 1.25, flash = c.hitT > 0 ? c.hitT / 0.12 : 0;
   const wreck = c.hp < c.maxHp * 0.3;

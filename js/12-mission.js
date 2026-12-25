@@ -357,24 +357,24 @@ function drawRecon(c, ox, oy, k, label) {
 function missionMarks() {
   const p = G.player, w = G.world, z = SCALE;
   if (G.tut || G.range || G.arcade?.prep > 0 || G.result != null) return;
-  const sx = x => VW / 2 + z * (x - G.cam.x), sy = y => VH / 2 + z * (y - G.cam.y);
+  const sx = x => w2sx(x), sy = (x, y) => w2sy(y, groundZ(x, y));
   if (G.phase === 'obj') {
     for (const n of w.nests) {
       if (n.dead || d2(p.x, p.y, n.x, n.y) > 365 ** 2) continue;
       ctx.save();
       const col = n.fab ? '#ffb16d' : '#ffce7a';
       for (const h of n.holes) if (!h.dead) {
-        const x = sx(h.x), y = sy(h.y), r = (h.r + 3) * z;
+        const x = sx(h.x), y = sy(h.x, h.y), r = (h.r + 3) * z;
         ctx.beginPath();
         for (let k = 0; k < 4; k++) {
           const a = (k + .5) * TAU / 4;
-          ctx.moveTo(x + r * Math.cos(a - .28), y + r * Math.sin(a - .28));
-          ctx.arc(x, y, r, a - .28, a + .28);
+          ctx.moveTo(x + r * Math.cos(a - .28), y + r * V25.KY * Math.sin(a - .28));
+          groundArc(ctx, x, y, r, a - .28, a + .28);
         }
         ctx.strokeStyle = '#181013'; ctx.lineWidth = 4; ctx.stroke();
         ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
       }
-      deckLabel(n.fab ? 'BLAST VENTS' : n.spire ? 'SHATTER PRONGS' : 'SEAL HOLES', sx(n.x), sy(n.y - 132), col);
+      deckLabel(n.fab ? 'BLAST VENTS' : n.spire ? 'SHATTER PRONGS' : 'SEAL HOLES', sx(n.x), sy(n.x, n.y - 132), col);
       ctx.restore();
     }
     return;
@@ -383,10 +383,10 @@ function missionMarks() {
   if (!inView(pad.x, pad.y, 180)) return;
   ctx.save();
   const boarding = G.shuttle?.state === 'wait', waiting = G.extractT < 0 && !G.shuttle;
-  const x = sx(waiting ? pad.term.x : boarding ? pad.x - 79 : pad.x), y = sy(waiting ? pad.term.y : pad.y);
+  const x = sx(waiting ? pad.term.x : boarding ? pad.x - 79 : pad.x), y = waiting ? sy(pad.term.x, pad.term.y) : sy(pad.x, pad.y);
   ctx.beginPath();
   if (boarding) ctx.rect(x - 24 * z, y - 20 * z, 48 * z, 40 * z);
-  else ctx.arc(x, y, (waiting ? 50 : 111) * z, 0, TAU);
+  else groundArc(ctx, x, y, (waiting ? 50 : 111) * z, 0, TAU);
   ctx.strokeStyle = '#141414a8'; ctx.lineWidth = 5; ctx.stroke();
   ctx.strokeStyle = boarding ? '#83ffb6' : '#ffd23c'; ctx.lineWidth = 2; ctx.stroke();
   if (boarding) {

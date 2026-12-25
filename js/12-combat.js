@@ -234,14 +234,15 @@ const COMBAT = (() => {
   function overlay(sx, sy) {
     const p = G.player;
     if (p.dead || G.result) return;
-    const z = SCALE, ox = VW / 2 + sx - G.cam.x * z, oy = VH / 2 + sy - G.cam.y * z;
-    const px = p.x * z + ox, py = p.y * z + oy, s = size();
+    const z = SCALE, ox = VW / 2 + sx - G.cam.x * z;
+    const Y = (x, y, h) => w2sy(y, groundZ(x, y) + (h || 0), sy); // screen y of a ground point, h above it
+    const px = p.x * z + ox, py = Y(p.x, p.y, p.z), s = size();
     ctx.save(); ctx.lineJoin = 'round';
     let any = false;
     ctx.beginPath();
     for (const b of BULLETS) {
       if (!b.on || b.from !== 1 || !inView(b.x, b.y, 20)) continue;
-      const x = b.x * z + ox, y = b.y * z + oy;
+      const x = b.x * z + ox, y = Y(b.x, b.y, b.z === undefined ? V25.AIM_Z : b.z);
       const v = 7 / (Math.hypot(b.vx, b.vy) || 1), dx = b.vx * v, dy = b.vy * v;
       ctx.moveTo(x - dy, y + dx); ctx.lineTo(x + dx, y + dy); ctx.lineTo(x + dy, y - dx);
       any = true;
@@ -249,7 +250,7 @@ const COMBAT = (() => {
     if (any) outline('#ffad84', 2);
     ctx.beginPath(); any = false;
     for (const m of G.mines) if (inView(m.x, m.y, 20)) {
-      const x = m.x * z + ox, y = m.y * z + oy;
+      const x = m.x * z + ox, y = Y(m.x, m.y);
       ctx.moveTo(x, y - 8); ctx.lineTo(x + 8, y + 6); ctx.lineTo(x - 8, y + 6); ctx.closePath();
       if (m.arm <= 0) { ctx.moveTo(x, y - 3); ctx.lineTo(x, y + 3); }
       any = true;
@@ -261,8 +262,8 @@ const COMBAT = (() => {
       let nearest, min = Infinity;
       for (const q of list) {
         if (!(q.r > 0) || !inView(q.x, q.y, q.r + 12)) continue;
-        const x = q.x * z + ox, y = q.y * z + oy, r = q.r * z;
-        ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
+        const x = q.x * z + ox, y = Y(q.x, q.y), r = q.r * z;
+        ctx.moveTo(x + r, y); groundArc(ctx, x, y, r, 0, TAU);
         const d = d2(q.x, q.y, p.x, p.y);
         if (d < min) { min = d; nearest = q; }
       }
@@ -270,7 +271,7 @@ const COMBAT = (() => {
       if (dashed) ctx.setLineDash([6, 6]);
       ctx.globalAlpha = .78; outline(col, 1.4); ctx.globalAlpha = 1;
       if (dashed) ctx.setLineDash([]);
-      tag(name, nearest.x * z + ox, (nearest.y - nearest.r) * z + oy, col, s);
+      tag(name, nearest.x * z + ox, Y(nearest.x, nearest.y - nearest.r), col, s);
     }
     areas(G.fires, 'FIRE', '#ffad63', false);
     areas(G.gas, 'GAS', '#bdff78', true);
@@ -282,8 +283,8 @@ const COMBAT = (() => {
       if (a.bite > 0 && !a.stun && inView(a.x, a.y, 60)) ring(a.x, a.y, a.r + 6);
     }
     function ring(x, y, r) {
-      const cx = x * z + ox, cy = y * z + oy;
-      ctx.moveTo(cx + r * z, cy); ctx.arc(cx, cy, r * z, 0, TAU);
+      const cx = x * z + ox, cy = Y(x, y);
+      ctx.moveTo(cx + r * z, cy); groundArc(ctx, cx, cy, r * z, 0, TAU);
       any = true;
     }
     for (const q of G.machRockets) ring(q.tx, q.ty, 58);
@@ -310,7 +311,7 @@ const COMBAT = (() => {
     let count = 0;
     for (const a of G.aliens) {
       if (!(a.cueUntil > G.time) || !inView(a.x, a.y, 80)) continue;
-      const x = a.x * z + ox, y = (a.y - a.r - (a.h || 0)) * z + oy;
+      const x = a.x * z + ox, y = V25.on ? Y(a.x, a.y - a.r, (a.z || 0) + a.r + (a.h || 0)) : Y(a.x, a.y - a.r - (a.h || 0));
       const [label, color] = events[a.cue], f = Math.min(1, (a.cueUntil - G.time) * 5);
       ctx.globalAlpha = f;
       tag(label, x, y - (a.calling ? 60 : 25) * s - (1 - f) * 10, color, s);
@@ -333,7 +334,7 @@ const COMBAT = (() => {
       const label = !weapon ? pod.pack.def.name.toUpperCase() :
         w.def.w2 ? w2PodTxt(w, pod) : w.def.short + ' · ' + (w.ammo + w.mags * w.def.mag);
       const equipped = weapon ? p.weapons[1] : p.pack;
-      tag(label + (pod.near && equipped ? ' ' + usePrompt() : ''), pod.x * z + ox, pod.y * z + oy - (weapon ? 48 : 70) * s, blue, s);
+      tag(label + (pod.near && equipped ? ' ' + usePrompt() : ''), pod.x * z + ox, Y(pod.x, pod.y) - (weapon ? 48 : 70) * s, blue, s);
     }
     ctx.restore();
   }
