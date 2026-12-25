@@ -81,7 +81,7 @@ function atmPat(slot, tex, rgb) { // a repeating pattern of one mask tinted with
 function atmLayer(g, pat, k, par, th, ux, uy, dx, dy, alpha, m) { // m: extra margin in buffer pixels round the view (atmLayerC)
   if (alpha < 0.004) return;
   m = m || 0;
-  const S = SCALE * k, cx = G.cam.x * par, cy = G.cam.y * par, c = Math.cos(th), s = Math.sin(th), T = ATM.T;
+  const S = SCALE * k, cx = G.cam.x * par, cy = camPY() * par, c = Math.cos(th), s = Math.sin(th), T = ATM.T;
   const qx = ((c * dx + s * dy) / ux) % T, qy = ((-s * dx + c * dy) / uy) % T;
   g.setTransform(S, 0, 0, S, (VW / 2 + ATM.sx) * k + m - cx * S, (VH / 2 + ATM.sy) * k + m - cy * S);
   g.rotate(th); g.scale(ux, uy); g.translate(qx, qy);
@@ -107,7 +107,7 @@ function atmLayerC(g, slot, pat, k, par, th, ux, uy, dx, dy, alpha) {
   let r = 0, e = 0, f = 0;
   if (!fresh) {
     r = S1 / L.S0;
-    const Dx = G.cam.x * par - L.cx - (dx - L.dx), Dy = G.cam.y * par - L.cy - (dy - L.dy);
+    const Dx = G.cam.x * par - L.cx - (dx - L.dx), Dy = camPY() * par - L.cy - (dy - L.dy);
     e = O1x - r * (L.ox + L.S0 * Dx); f = O1y - r * (L.oy + L.S0 * Dy);
     const sl = Math.min(-e, -f, e + L.c.width * r - bw, f + L.c.height * r - bh); // spare margin left on the tightest side
     if (sl < 0 || Math.abs(r - 1) > 0.02) { fresh = true; if (sl < 0 && ATM.frame - L.at < 12 && m < 192) m = L.m = Math.round(m * 1.5); } // a fast layer (storm sheets) gets a wider margin
@@ -118,7 +118,7 @@ function atmLayerC(g, slot, pat, k, par, th, ux, uy, dx, dy, alpha) {
     const cg = L.g; cg.setTransform(1, 0, 0, 1, 0, 0); cg.globalCompositeOperation = 'source-over'; cg.globalAlpha = 1; cg.clearRect(0, 0, L.c.width, L.c.height);
     atmLayer(cg, pat, k, par, th, ux, uy, dx, dy, 1, m);
     L.pat = pat; L.k = k; L.par = par; L.th = th; L.ux = ux; L.uy = uy; L.S0 = S1; L.ox = O1x + m; L.oy = O1y + m;
-    L.cx = G.cam.x * par; L.cy = G.cam.y * par; L.dx = dx; L.dy = dy; L.at = ATM.frame;
+    L.cx = G.cam.x * par; L.cy = camPY() * par; L.dx = dx; L.dy = dy; L.at = ATM.frame;
     r = 1; e = O1x - L.ox; f = O1y - L.oy;
   }
   // At half resolution and finer, an unscaled redraw snaps to whole pixels (an aligned copy instead of a filtered resample, a third of
@@ -205,7 +205,7 @@ function atmLightPost(lg, w, vis) { // from updateLighting, after every light is
       lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 1;
       lg.fillStyle = 'rgba(176,200,255,' + (0.62 * I).toFixed(3) + ')'; lg.fillRect(0, 0, FX.light.width, FX.light.height);
       if (FX.shadows) {
-        const k = FX.lk; lg.setTransform(SCALE * k, 0, 0, SCALE * k, (VW / 2 + ATM.sx - G.cam.x * SCALE) * k, (VH / 2 + ATM.sy - G.cam.y * SCALE) * k);
+        worldXf(lg, FX.lk, ATM.sx, ATM.sy);
         lg.globalCompositeOperation = 'source-over'; lg.fillStyle = ATM.ambS; lg.globalAlpha = Math.min(0.8, 0.85 * I); lg.beginPath();
         const ux = -B.dx, uy = -B.dy, nx = -uy, ny = ux;
         for (const rk of w.rocks) { if (!vis(rk.x, rk.y, rk.r * 4)) continue; const r = rk.r * 0.82, e = rk.r * 2.6;
@@ -312,7 +312,7 @@ let ATM_X = 0, ATM_Y = 0;
 function atmPos(m, t, vx, vy, par, sway) {
   const M = 60, W = VW + M * 2, H = VH + M * 2;
   ATM_X = ((m.x * W + t * vx * m.v - G.cam.x * SCALE * par + Math.sin(t * 0.8 + m.ph) * sway) % W + W) % W - M;
-  ATM_Y = ((m.y * H + t * vy * m.v - G.cam.y * SCALE * par + Math.cos(t * 0.63 + m.ph * 1.7) * sway * 0.6) % H + H) % H - M;
+  ATM_Y = ((m.y * H + t * vy * m.v - camPY() * SCALE * par + Math.cos(t * 0.63 + m.ph * 1.7) * sway * 0.6) % H + H) % H - M;
 }
 /* biome motes, always in the air (drawAtmosphere): spores, ash and embers, light snow */
 function atmMotes(hi) {

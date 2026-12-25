@@ -5,7 +5,7 @@ function resizePool(active, pool, count, field) {
   while (active.length < count) active.push(pool[active.length]);
 }
 
-let nextFrame, fpsTimer, activeCap, countingFPS, rendererWant = RENDERER;
+let nextFrame, fpsTimer, activeCap, countingFPS, rendererWant = RENDERER, viewWant = V25.on ? '25d' : 'top';
 function configureFrames(cap, showFPS) {
   if (cap === activeCap && showFPS === countingFPS) return;
   activeCap = cap;
@@ -79,6 +79,7 @@ const GRAPHICS_ROWS = [
   ['shake', 'Screen shake', 0],
   ['flash', 'Bloom & flash', 0],
   ['terrain', 'Terrain distance', ['Near', 'Normal', 'Far']],
+  ['view', 'View', ['Top-down', '2.5D (preview)']], // kept per device (localStorage['liberty.view']), applied on reload: see V25 in 01b-view25d.js
   ['renderer', 'Renderer', ['GPU', 'Compatibility']] // kept per device (localStorage), not in the save: see RENDERER in 09-render.js
 ];
 
@@ -141,7 +142,7 @@ const DLG_GLYPH = {
   controls: '<path d="M2 7h20v11H2zm2 2v7h16V9zm1 1h2v2H5zm3 0h2v2H8zm3 0h2v2h-2zm3 0h2v2h-2zm3 0h2v2h-2zM6 13h12v2H6z"/>',
   ops: '<path d="M12 2l3 3h-2v4.1A5 5 0 0 1 16.9 13H21v-2l3 3-3 3v-2h-4.1A5 5 0 0 1 13 18.9V21h2l-3 3-3-3h2v-2.1A5 5 0 0 1 7.1 15H3v2l-3-3 3-3v2h4.1A5 5 0 0 1 11 9.1V5H9zm0 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>'
 };
-const GFX_GROUPS = [['Image', 0, 6], ['Performance & comfort', 6, 12]];
+const GFX_GROUPS = [['Image', 0, 6], ['Performance & comfort', 6, 13]];
 
 function openGraphics() {
   const old = $('graphics');
@@ -170,6 +171,12 @@ function openGraphics() {
     GRAPHICS_ROWS.forEach(([key], i) => {
       const el = controls[i];
       el.id = 'graphics-' + key;
+      if (key === 'view') { // 2.5D camera (01b-view25d.js, docs/25d.md); a change needs a reload
+        el.value = viewWant === '25d' ? '2.5D (preview)' : 'Top-down';
+        el.closest('.gfx-row').querySelector('.gfx-k').textContent = viewWant !== (V25.on ? '25d' : 'top') ? 'View · after restart' : 'View';
+        el.closest('.gfx-row').title = 'Top-down is the classic camera. 2.5D tilts the camera to 55 degrees (work in progress).';
+        return;
+      }
       if (key === 'renderer') { // GPU = WebGL (08z-gl.js); Compatibility = the browser's 2D canvas. A change needs a reload.
         el.value = rendererWant === 'canvas' || (!GPU && rendererWant === RENDERER) ? 'Compatibility' : 'GPU';
         const row = el.closest('.gfx-row'), none = !GPU && RENDERER !== 'canvas' && !/[?&]canvas2d\b/.test(location.search);
@@ -198,6 +205,13 @@ function openGraphics() {
     const el = controls[i];
     el.oninput = () => {
       if (key === 'preset') return preset(el.value);
+      if (key === 'view') { // like the renderer: reload at once from the ship, at the next launch from a mission
+        viewWant = el.value === 'Top-down' ? 'top' : '25d';
+        try { localStorage.setItem('liberty.view', viewWant); } catch (e) { /* private mode */ }
+        const mid = G.world && (G.state === 'play' || G.state === 'pause');
+        if (viewWant !== (V25.on ? '25d' : 'top') && !mid) { saveGame(); location.reload(); return; }
+        return refresh();
+      }
       if (key === 'renderer') { // takes effect on a reload: at once from the ship, at the next launch from a mission
         rendererWant = el.value === 'GPU' ? 'gpu' : 'canvas';
         try { localStorage.setItem('liberty.renderer', rendererWant); } catch (e) { /* private mode: nothing to keep */ }

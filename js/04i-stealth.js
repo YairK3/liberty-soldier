@@ -199,7 +199,7 @@ function takedownTarget() {
 }
 
 /* ---------- drawing (screen space, after the lighting) ---------- */
-function stealthScr(x, y) { return [(x - G.cam.x) * SCALE + VW / 2, (y - G.cam.y) * SCALE + VH / 2]; }
+function stealthScr(x, y) { return [w2sx(x), w2sy(y, groundZ(x, y))]; }
 /* the vision cones of unaware bugs near you: always for bugs that are getting suspicious, all of them while you sneak or lie prone */
 function drawCones() {
   const p = G.player; if (!p || p.dead || G.tut) return;
@@ -213,7 +213,7 @@ function drawCones() {
     if (sx < -R || sy < -R || sx > VW + R || sy > VH + R) continue;
     const fade = (a === STL.susA ? 1 : STL.susA ? 0.16 : 0.43) * clamp((700 - Math.sqrt(dd)) / 200, 0, 1) * (show ? 1 : clamp(sus * 2, 0, 1));
     const col = sus > 0.12 ? '255,200,60' : '255,255,255';
-    ctx.save(); ctx.translate(sx, sy); ctx.rotate(a.ang || 0);
+    ctx.save(); ctx.translate(sx, sy); ctx.scale(1, V25.KY); ctx.rotate(a.ang || 0);
     ctx.beginPath(); ctx.moveTo(0, 0);
     const N = 28;
     for (let i = 0; i <= N; i++) { const t = -Math.PI + (i / N) * Math.PI * 2, r = R * coneMulAt(Math.abs(t)); ctx.lineTo(Math.cos(t) * r, Math.sin(t) * r); }
@@ -273,7 +273,7 @@ function drawStealthFocus(a, calling) {
   } else {
     const r = a.r * SCALE + 6;
     ctx.strokeStyle = color; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    ctx.beginPath(); groundArc(ctx, x, y, r, 0, TAU); ctx.stroke();
     y -= r + (calling ? 39 : 22);
   }
   ctx.font = '800 13px "Barlow Condensed", sans-serif';

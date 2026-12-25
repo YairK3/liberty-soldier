@@ -200,7 +200,7 @@ function updateRain(h, dt) {
       if (Math.random() < dt * 10) part(p.x + rand(-8, 8), p.y + rand(-8, 4), rand(-8, 8), -rand(10, 25), 0.5, 2, 'rgba(200,250,90,.8)', 0.9); // sizzle
     }
     AU.loop('gas', 0.35 * TERR.rainK);
-    if (Math.random() < dt * (SAVE.gfx === 'low' ? 12 : 30) * TERR.rainK) { const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE; ripple(G.cam.x + rand(-hw, hw), G.cam.y + rand(-hh, hh), 2.5, '190,240,90', 0.45); }
+    if (Math.random() < dt * (SAVE.gfx === 'low' ? 12 : 30) * TERR.rainK) { const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE / V25.KY; ripple(G.cam.x + rand(-hw, hw), G.cam.y + rand(-hh, hh), 2.5, '190,240,90', 0.45); }
     if (h.on <= 0) { h.t = rand(55, 85); h.warned = false; TERR.exposed = false; msg('Acid rain passed', col); }
   } else {
     h.t -= dt; TERR.exposed = false;
@@ -359,7 +359,7 @@ function drawHazardScreen(dt, hi) { // screen space: acid rain streaks, tint and
   const h = G.hz;
   if (!h || h.k !== 'acidrain' || G.tut || G.state !== 'play') return;
   const k = TERR.rainK;
-  if (k > 0.01) {
+  if (k > 0.01 && !g25On()) {
     const n = Math.round((hi ? 170 : 80) * k), D = TERR.drops, sl = 0.25 + (G.wind ? G.wind.x * 0.004 : 0);
     while (D.length < n) D.push({ x: Math.random() * VW, y: Math.random() * VH, l: rand(14, 30), s: rand(700, 1000) });
     ctx.fillStyle = 'rgba(110,150,30,' + 0.1 * k + ')'; ctx.fillRect(0, 0, VW, VH);

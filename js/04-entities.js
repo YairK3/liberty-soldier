@@ -148,7 +148,10 @@ function newPlayer(x, y) {
   };
 }
 function curWeapon() { const p = G.player; return p.weapons[p.cur] || p.weapons[0]; }
-function screenToWorld(sx, sy) { return { x: (sx - VW / 2) / SCALE + G.cam.x, y: (sy - VH / 2) / SCALE + G.cam.y }; }
+function screenToWorld(sx, sy) { // 2.5D: the ground point under the cursor at aiming height (01b-view25d); top-down it is the old maths
+  if (V25.on) { const q = s2wGround(sx, sy, V25.AIM_Z); return { x: q.x, y: q.y }; }
+  return { x: (sx - VW / 2) / SCALE + G.cam.x, y: (sy - VH / 2) / SCALE + G.cam.y };
+}
 
 function startReload() {
   const p = G.player, w = curWeapon();
@@ -1349,13 +1352,14 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
 /* ---------- small effects ---------- */
 function updateEffects(dt) {
   if (FX2.P.length) fx2Update(dt);
+  g25Update(dt); // 2.5D effects (08h)
   for (let i = 0; i < PARTS.length; i++) {
     const p = PARTS[i];
     if (p.life <= 0) continue;
     p.life -= dt;
     // Expire remote cosmetic particles without integrating invisible debris.
     if (p.life <= 0 || Math.abs(p.x - G.cam.x) > VW / SCALE / 2 + 900 ||
-        Math.abs(p.y - G.cam.y) > VH / SCALE / 2 + 900) { p.life = 0; continue; }
+        Math.abs(p.y - G.cam.y) > VH / SCALE / 2 / V25.KY + 900) { p.life = 0; continue; }
     const f = Math.pow(p.drag, dt * 60);
     p.vx *= f; p.vy *= f;
     p.x += p.vx * dt; p.y += p.vy * dt; p.size += p.grow * dt;

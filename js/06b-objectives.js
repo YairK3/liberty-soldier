@@ -401,7 +401,7 @@ function drawObjectives(vis) {
   const w = G.world, p = G.player, t = G.t;
   ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif';
   if (w.sabotage) drawCircuit(w.sabotage, vis);
-  if (w.gen && vis(w.gen.x, w.gen.y, 160)) drawGenerator(w.gen);
+  if (w.gen && vis(w.gen.x, w.gen.y, 160)) v25Put(drawGenerator, w.gen);
   if (w.cells) for (const c of w.cells) if (!c.carried && !c.delivered && vis(c.x, c.y, 30)) {
     if (!paintCell(c.x, c.y, 1)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(c.x + 3, c.y + 7, 10, 5, 0, 0, TAU); ctx.fill();
     drawCell(c.x, c.y, 1); }
@@ -438,7 +438,7 @@ function drawObjectives(vis) {
       if (dd < 120 * 120) { ctx.fillStyle = '#9fd0ff'; ctx.fillText(po.planting ? 'PLANTING… STAY HIDDEN' : dd < 40 * 40 ? usePrompt() + ' PLANT LISTENING POST' : 'LISTENING POST', po.x, po.y - 16); }
     }
   }
-  if (w.roost && vis(w.roost.x, w.roost.y - 60, 160)) drawRoost(w.roost);
+  if (w.roost && vis(w.roost.x, w.roost.y - 60, 160)) v25Put(drawRoost, w.roost);
   drawMissions2(vis); // 06c
   drawPoi(vis); // 06d
   drawOutposts(vis); // 06e

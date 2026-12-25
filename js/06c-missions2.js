@@ -484,11 +484,11 @@ function drawMissions2(vis) {
   if (E) {
     if (E.open || G.phase === 'obj') drawEvacRoute(E);
     if (vis(E.pad.x, E.pad.y, 140)) drawLiftPad(E);
-    if (vis(E.x, E.y, 120)) drawShelter(E);
-    for (const c of E.cols) if (c.st !== 'gone' && vis(c.x, c.y, 20)) drawColonist(c);
+    if (vis(E.x, E.y, 120)) v25Put(drawShelter, E);
+    for (const c of E.cols) if (c.st !== 'gone' && vis(c.x, c.y, 20)) v25Put(drawColonist, c);
   }
-  if (H && vis(H.x, H.y, 120)) drawHeart(H);
-  const C = G.charge; if (C && vis(C.x, C.y, 60)) drawCharge(C);
+  if (H && vis(H.x, H.y, 120)) v25Put(drawHeart, H);
+  const C = G.charge; if (C && vis(C.x, C.y, 60)) v25Put(drawCharge, C);
 }
 function drawEvacRoute(E) { // painted chevrons along the evac route
   const t = G.t;
@@ -630,25 +630,25 @@ function drawCharge(C) {
 }
 /* screen-space warnings after lighting (from drawTelegraphs): the armed charge's blast zone and countdown, and the throw preview */
 function m2Marks() {
-  const z = SCALE, sx = x => (x - G.cam.x) * z + VW / 2, sy = y => (y - G.cam.y) * z + VH / 2, t = G.t;
+  const z = SCALE, sx = x => w2sx(x), sy = (x, y) => w2sy(y, groundZ(x, y)), t = G.t;
   const C = G.charge, H = G.world.heart;
   if (C && C.armed) {
-    const x = sx(C.x), y = sy(C.y), R = (SUNDER_R + G.player.r) * z, urg = 1 - C.t / SUNDER_T, pulse = 0.5 + 0.5 * Math.sin(t * (6 + urg * 18));
-    ctx.fillStyle = 'rgba(255,40,20,' + (0.06 + 0.08 * pulse * (0.4 + urg)) + ')'; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+    const x = sx(C.x), y = sy(C.x, C.y), R = (SUNDER_R + G.player.r) * z, urg = 1 - C.t / SUNDER_T, pulse = 0.5 + 0.5 * Math.sin(t * (6 + urg * 18));
+    ctx.fillStyle = 'rgba(255,40,20,' + (0.06 + 0.08 * pulse * (0.4 + urg)) + ')'; ctx.beginPath(); groundArc(ctx, x, y, R, 0, TAU); ctx.fill();
     ctx.lineWidth = Math.max(4, 7 * z / 1.4);
-    for (let k = 0; k < 48; k++) { ctx.strokeStyle = (k + ((t * 6) | 0)) % 2 ? 'rgba(255,200,40,.85)' : 'rgba(20,10,8,.8)'; ctx.beginPath(); ctx.arc(x, y, R, k / 48 * TAU, (k + 1) / 48 * TAU); ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(255,60,30,' + (0.4 + 0.5 * pulse) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, R * (1 - ((t * 0.8) % 1) * 0.9), 0, TAU); ctx.stroke(); // a ring shrinking onto the charge
+    for (let k = 0; k < 48; k++) { ctx.strokeStyle = (k + ((t * 6) | 0)) % 2 ? 'rgba(255,200,40,.85)' : 'rgba(20,10,8,.8)'; ctx.beginPath(); groundArc(ctx, x, y, R, k / 48 * TAU, (k + 1) / 48 * TAU); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,60,30,' + (0.4 + 0.5 * pulse) + ')'; ctx.lineWidth = 2; ctx.beginPath(); groundArc(ctx, x, y, R * (1 - ((t * 0.8) % 1) * 0.9), 0, TAU); ctx.stroke(); // a ring shrinking onto the charge
     const fs = Math.round(Math.max(30, 46 * z / 1.4));
     ctx.textAlign = 'center'; ctx.font = '900 ' + fs + 'px "Barlow Condensed", sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.75)';
     const txt = Math.max(0, C.t).toFixed(1); ctx.strokeText(txt, x, y - 40 * z); ctx.fillStyle = C.t < 3 ? '#ff4a2a' : '#ffd23c'; ctx.fillText(txt, x, y - 40 * z);
     const p = G.player;
-    if (!p.dead && d2(p.x, p.y, C.x, C.y) < (SUNDER_R + p.r) ** 2) { ctx.font = '800 ' + Math.round(fs * 0.5) + 'px "Barlow Condensed", sans-serif'; ctx.strokeText('GET CLEAR!', sx(p.x), sy(p.y) - 40 * z); ctx.fillStyle = '#ff5a3c'; ctx.fillText('GET CLEAR!', sx(p.x), sy(p.y) - 40 * z); }
+    if (!p.dead && d2(p.x, p.y, C.x, C.y) < (SUNDER_R + p.r) ** 2) { ctx.font = '800 ' + Math.round(fs * 0.5) + 'px "Barlow Condensed", sans-serif'; ctx.strokeText('GET CLEAR!', sx(p.x), sy(p.x, p.y) - 40 * z); ctx.fillStyle = '#ff5a3c'; ctx.fillText('GET CLEAR!', sx(p.x), sy(p.x, p.y) - 40 * z); }
   }
   if (CM.ready && CM.ready.id === 'sunder' && H && !H.dead) { // throw preview: does the blast reach the heart from here?
     const a = beaconTarget(CM.ready), ok = !a.reason && sunderTarget(a.x, a.y).reach;
     ctx.strokeStyle = ok ? 'rgba(120,255,140,.8)' : 'rgba(255,170,60,.8)'; ctx.lineWidth = 2; ctx.setLineDash([12, 8]);
-    ctx.beginPath(); ctx.arc(sx(a.x), sy(a.y), SUNDER_R * z, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = ok ? '#7dff8a' : '#ffb21e'; ctx.textAlign = 'center'; ctx.font = '700 14px "Barlow Condensed", sans-serif'; if (!a.reason) deckLabel(ok ? 'REACHES THE HEART' : 'TOO FAR FROM THE HEART', clamp(sx(a.x), 100, VW - 100), clamp(sy(a.y) - 52, 72, VH - 40), ok ? '#7dff8a' : '#ffb21e');
+    ctx.beginPath(); groundArc(ctx, sx(a.x), sy(a.x, a.y), SUNDER_R * z, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = ok ? '#7dff8a' : '#ffb21e'; ctx.textAlign = 'center'; ctx.font = '700 14px "Barlow Condensed", sans-serif'; if (!a.reason) deckLabel(ok ? 'REACHES THE HEART' : 'TOO FAR FROM THE HEART', clamp(sx(a.x), 100, VW - 100), clamp(sy(a.x, a.y) - 52, 72, VH - 40), ok ? '#7dff8a' : '#ffb21e');
   }
 }
 function m2Lights(L, E) {

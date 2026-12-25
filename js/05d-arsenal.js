@@ -275,8 +275,8 @@ function drawArsAir(vis) {
     ctx.strokeStyle = 'rgba(255,180,90,.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(a) * fl, b.y - Math.sin(a) * fl); ctx.stroke();
     if (m.tgt && m.tgt.hp > 0) { ctx.fillStyle = 'rgba(255,90,60,' + (0.5 + 0.5 * Math.sin(G.t * 30)) + ')'; ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, TAU); ctx.fill(); } // seeker blink
   }
-  for (const L of ARS.lances) { // the rail shot: a white-hot core, a blue sheath, a ring on the ground
-    const f = 1 - L.t / 0.6, top = G.cam.y - VH / 2 / SCALE - 60;
+  if (!g25On()) for (const L of ARS.lances) { // the rail shot: a white-hot core, a blue sheath, a ring on the ground
+    const f = 1 - L.t / 0.6, top = viewTopY(60);
     ctx.fillStyle = 'rgba(150,210,255,' + 0.35 * f + ')'; ctx.fillRect(L.x - 22 * f, top, 44 * f, L.y - top);
     ctx.fillStyle = 'rgba(255,255,255,' + 0.95 * f + ')'; ctx.fillRect(L.x - 5 * f, top, 10 * f, L.y - top);
     ctx.strokeStyle = 'rgba(190,230,255,' + f + ')'; ctx.lineWidth = 4 * f; ctx.beginPath(); ctx.arc(L.x, L.y, 30 + (1 - f) * 120, 0, TAU); ctx.stroke();
@@ -287,7 +287,7 @@ function drawArsAir(vis) {
 function drawLockOn() {
   const p = G.player, L = ARS.lock, w = !p.dead && curWeapon();
   if (!w || !w.def.lock || !L.t || L.t.hp <= 0 || G.t - L.seen > 0.2) return;
-  const a = L.t, Z = SCALE, x = (a.x - G.cam.x) * Z + VW / 2, y = (a.y - G.cam.y) * Z + VH / 2, R = (a.r + 12) * Z, on = L.k >= 1;
+  const a = L.t, Z = SCALE, x = w2sx(a.x), y = w2sy(a.y, v25Z(a) + a.r * 0.5), R = (a.r + 12) * Z, on = L.k >= 1;
   const col = on ? '#ff4a2a' : '#ffc85a', c = R * 0.45, s = on ? 1 : 1.35 - 0.35 * L.k;
   ctx.save(); ctx.translate(x, y); if (!on) ctx.rotate((1 - L.k) * 0.8);
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.beginPath();

@@ -163,8 +163,8 @@ function drawThreatGlints() {
   for (const a of G.aliens) {
     if (!a.aggro || a.hp <= 0 || a.tut || a.under || a.emerge > 0 || (a.stalk && !stalkerSeen(a))) continue;
     const dd = Math.hypot(a.x - p.x, a.y - p.y); if (dd < near || dd > FAR) continue;
-    const ca = Math.cos(a.ang), sa = Math.sin(a.ang), hx = a.x + ca * a.r * 0.9, hy = a.y + sa * a.r * 0.9 - (a.h || 0);
-    const sx = VW / 2 + (hx - G.cam.x) * SCALE, sy = VH / 2 + (hy - G.cam.y) * SCALE;
+    const ca = Math.cos(a.ang), sa = Math.sin(a.ang), hx = a.x + ca * a.r * 0.9, hy = a.y + sa * a.r * 0.9 - (V25.on ? 0 : a.h || 0);
+    const sx = w2sx(hx), sy = w2sy(hy, v25Z(a) + (a.h || 0) + a.r * 0.6);
     if (sx < -20 || sy < -20 || sx > VW + 20 || sy > VH + 20) continue;
     const f = hide * clamp((dd - near) / 90, 0, 1) * clamp((FAR - dd) / 140, 0, 1) * (0.8 + 0.2 * Math.sin(G.t * 9 + a.x * 0.1));
     if (f < 0.03) continue;
@@ -183,7 +183,7 @@ function drawEnvOverlay(dt, hi) {
   const w = G.world, p = G.player; if (!w || w.hour == null) return;
   const d = dnState(), k = G.tut ? null : w.weather, dens = WX.dens;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const psx = VW / 2 + (p.x - G.cam.x) * SCALE, psy = VH / 2 + (p.y - G.cam.y) * SCALE, ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+  const psx = w2sx(p.x), psy = w2sy(p.y, v25Z(p)), ca = Math.cos(p.ang), sa = Math.sin(p.ang);
   const fl = flareLit(G.cam.x, G.cam.y), air = Math.max(clamp(0.18 + 0.82 * (d.k - 0.12) / 1.2, 0.18, 1), fl * 0.75); // how lit the air is
   if (!hi && d.dark > 0.02) { // low graphics: no light map, so one gradient darkens the night and leaves a pool pushed along the aim
     const a = 0.8 * d.dark * (1 - 0.7 * fl), cx = psx + ca * 110 * SCALE, cy = psy + sa * 110 * SCALE;
@@ -195,14 +195,15 @@ function drawEnvOverlay(dt, hi) {
   // driving snow or grit. The clear pocket round the soldier follows WEATHER[k].clear and .veil exactly as the sight rules do.
   if (FX.weather) {
     const wk = k && dens > 0.03 ? k : null;
-    atmAir(hi, wk, dens, psx, psy, ca, sa, air);
-    if (wk && wk !== 'fog') atmStorm(wk, dens, air, !hi || FX.reducedWeather);
+    const own = g25Air(wk); // 2.5D: fog and storms with height (08g)
+    if (!own) atmAir(hi, wk, dens, psx, psy, ca, sa, air);
+    if (wk && wk !== 'fog' && !own) atmStorm(wk, dens, air, !hi || FX.reducedWeather);
   }
   if (FLARES.length) { // flare heads shine through fog and darkness; on low the lit pool is a cheap additive disc
     ctx.globalCompositeOperation = 'lighter';
     for (const f of FLARES) {
-      const I = flareI(f), x = VW / 2 + (f.x - G.cam.x) * SCALE, y = VH / 2 + (f.y - f.h - G.cam.y) * SCALE;
-      if (!hi && I > 0) { const gx = VW / 2 + (f.x - G.cam.x) * SCALE, gy = VH / 2 + (f.y - G.cam.y) * SCALE, R = FLARE_R * SCALE; ctx.globalAlpha = 0.16 * I; ctx.drawImage(lightSprite('255,236,210'), gx - R, gy - R, R * 2, R * 2); }
+      const I = flareI(f), x = w2sx(f.x), y = V25.on ? w2sy(f.y, groundZ(f.x, f.y) + f.h) : w2sy(f.y - f.h);
+      if (!hi && I > 0) { const gx = w2sx(f.x), gy = w2sy(f.y, groundZ(f.x, f.y)), R = FLARE_R * SCALE; ctx.globalAlpha = 0.16 * I; ctx.drawImage(lightSprite('255,236,210'), gx - R, gy - R, R * 2, R * 2); }
       if (x < -80 || y < -80 || x > VW + 80 || y > VH + 80) continue;
       if (I <= 0) { ctx.globalAlpha = 0.9; ctx.drawImage(lightSprite('255,210,150'), x - 10, y - 10, 20, 20); continue; }
       const gl = I * (0.85 + 0.15 * Math.sin(G.t * 31 + f.x));
@@ -211,7 +212,7 @@ function drawEnvOverlay(dt, hi) {
     }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     for (const f of FLARES) { // the canister and its smoke trail
-      const x = VW / 2 + (f.x - G.cam.x) * SCALE, y = VH / 2 + (f.y - f.h - G.cam.y) * SCALE;
+      const x = w2sx(f.x), y = V25.on ? w2sy(f.y, groundZ(f.x, f.y) + f.h) : w2sy(f.y - f.h);
       if (x < -80 || y < -200 || x > VW + 80 || y > VH + 80) continue;
       const gr = ctx.createLinearGradient(x, y, x - G.wind.x * 3 * SCALE, y - 130 * SCALE);
       gr.addColorStop(0, 'rgba(200,196,190,.35)'); gr.addColorStop(1, 'rgba(200,196,190,0)');

@@ -49,3 +49,7 @@ jobs:
         run: node tests/gl2d.mjs
       - name: The game on the WebGL renderer
         run: node tests/webgl.mjs
+      - name: The 2.5D view
+        run: node tests/view25d.mjs
+      - name: The 2.5D light and effects
+        run: node tests/lit25.mjs
