@@ -4,7 +4,7 @@
 
    Data (built by genHeight25 at the end of genWorld, own RNG, so the flat layout never shifts):
      w.h25 = { cell: 8, nx, ny, H: Float32Array (ground height, world units, 0 = normal ground, + up, - trench/crater),
-               M: Uint8Array (1 = steep cliff cell), cliffs: [{ pts, h, bb }], ramps: [{ x, y, ang, w, len, h }],
+               M: Uint8Array (1 = steep cliff cell), C: Uint8Array (distance to the nearest cliff cell in quarter units, up to 63), cliffs: [{ pts, h, bb }], ramps: [{ x, y, ang, w, len, h }],
                trenches: [{ pts, w, d }], craters: [{ x, y, r, d }] }
    Readers: h25At(x, y) (bilinear height), h25Cliff(x, y), h25Solid(x, y, r), h25Los(...), h25Crater(x, y, r, d)
    (digs and calls window.h25Changed(x, y, r) when the art defines it). Entity height: e.z = height above local ground. */
@@ -12,8 +12,9 @@ const H25 = {
   CELL: 8,
   CLIFF: 20,      // a step bigger than this between neighbouring cells is a cliff: blocks movement and shots
   EYE: 18,        // eye / muzzle height above the ground for sight lines
-  FLOW: 32,       // flow-field cell for bugs routing round cliffs
-  flow: null,     // { nx, ny, D: Uint16Array, cx, cy, t }
+  FLOW: 24,       // flow-field cell for units routing round cliffs (js/04m-movers25.js)
+  flow: null,     // the last field built by h25FlowBuild: { nx, ny, D: Uint16Array (65535 = no way), x, y }
+  climb: false,   // set while 04b-navigation plans for a unit that ignores cliffs
 };
 function is25d() {
   if (typeof window === 'undefined') return false;
@@ -32,11 +33,16 @@ function h25Clear(w) { // key points features must keep away from: [x, y, r, sof
   for (const c of w.caches || []) out.push([c.x, c.y, 24, 1]);
   for (const p of w.props || []) out.push([p.x, p.y, 34, 1]);
   for (const q of w.pois || []) out.push([q.x, q.y, 74, 1]);
-  for (const o of w.outposts || []) out.push([o.x, o.y, 160]);
+  for (const o of w.outposts || []) out.push([o.x, o.y, Math.max(160, (o.R || 0) * 1.42 + 30)]);
+  if (w.blackbox) out.push([w.blackbox.x, w.blackbox.y, 24, 1]);
   for (const k of ['gen', 'den', 'post', 'clutch', 'roost', 'heart', 'evac', 'camp', 'colo']) { const o = w[k]; if (o && o.x != null) out.push([o.x, o.y, 120]); }
   for (const c of w.cells || []) if (c && c.x != null) out.push([c.x, c.y, 60]);
   if (w.sabotage) for (const o of w.sabotage.nodes || []) out.push([o.x, o.y, 140]);
-  if (w.evac && w.evac.pad) out.push([w.evac.pad.x, w.evac.pad.y, 120]);
+  if (w.evac && w.evac.pad) {
+    out.push([w.evac.pad.x, w.evac.pad.y, 120]);
+    const P = w.evac.path || []; // the colonists' road stays level
+    for (let i = 0; i + 1 < P.length; i++) for (let k = 0; k <= 8; k++) out.push([lerp(P[i].x, P[i + 1].x, k / 8), lerp(P[i].y, P[i + 1].y, k / 8), 56]);
+  }
   return out;
 }
 function h25PtInPoly(x, y, pts) {
@@ -61,7 +67,7 @@ function genHeight25(w, level) {
   if (!is25d()) return null;
   const rnd = mulberry32((level * 7919) ^ 0x25d25d), C = H25.CELL;
   const nx = Math.ceil(w.W / C) + 1, ny = Math.ceil(w.H / C) + 1;
-  const hf = w.h25 = { cell: C, nx, ny, H: new Float32Array(nx * ny), M: new Uint8Array(nx * ny), cliffs: [], ramps: [], trenches: [], craters: [] };
+  const hf = w.h25 = { cell: C, nx, ny, H: new Float32Array(nx * ny), M: new Uint8Array(nx * ny), C: new Uint8Array(nx * ny).fill(255), cliffs: [], ramps: [], trenches: [], craters: [] };
   const keep = h25Clear(w), ash = w.pal && w.pal.deco === 'ash';
   const nearKey = (x, y, pad) => keep.some(k => d2(x, y, k[0], k[1]) < (k[2] + pad) ** 2);
   const hardNear = (x, y, pad) => keep.some(k => !k[3] && d2(x, y, k[0], k[1]) < (k[2] + pad) ** 2);
@@ -97,7 +103,7 @@ function genHeight25(w, level) {
       let er = R * 0.3; while (er < R * 1.4 && h25PtInPoly(cx + Math.cos(ang) * er, cy + Math.sin(ang) * er, pts)) er += 4; // edge along this bearing
       const ex = cx + Math.cos(ang) * er, ey = cy + Math.sin(ang) * er;
       const ox = ex + Math.cos(ang) * len * 0.8, oy = ey + Math.sin(ang) * len * 0.8; // outer foot
-      if (ramps.some(r => Math.abs(angDiff(r.ang, ang)) < 1.2)) continue;
+      if (ramps.some(r => Math.abs(angDiff(r.ang, ang + Math.PI)) < 1.2)) continue;
       if (rockNear(ox, oy, wd * 0.6) || rockNear((ex + ox) / 2, (ey + oy) / 2, wd * 0.6) || rockNear(ex - Math.cos(ang) * 20, ey - Math.sin(ang) * 20, wd * 0.45) || nearKey(ox, oy, 30) || nearKey((ex + ox) / 2, (ey + oy) / 2, wd * 0.5) || nearKey(ex, ey, wd * 0.5)) continue;
       if (ox < 60 || oy < 60 || ox > w.W - 60 || oy > w.H - 60) continue;
       ramps.push({ x: (ex + ox) / 2 - Math.cos(ang) * len * 0.1, y: (ey + oy) / 2 - Math.sin(ang) * len * 0.1, ang: ang + Math.PI, w: wd, len, h, ex, ey, ox, oy }); k++;
@@ -129,18 +135,19 @@ function genHeight25(w, level) {
   h25Stamp(w, hf);
   const G0 = G.world; G.world = w; // the queries below read G.world
   // a plateau nobody can climb is only scenery that swallows bugs: check from the drop zone and level it
-  h25FlowBuild(w.start.x, w.start.y);
+  h25FlowBuild(w.start.x, w.start.y, 1); // for the big bodies too
   const cut = hf.cliffs.filter(c => !h25Reach(c.x, c.y));
   if (cut.length) {
     hf.cliffs = hf.cliffs.filter(c => !cut.includes(c)); hf.ramps = hf.ramps.filter(r => !cut.includes(r.top));
-    hf.H.fill(0); h25Stamp(w, hf);
+    hf.H.fill(0); h25Stamp(w, hf); h25FlowReset();
   }
   for (const o of w.samples || []) h25Free(o, 11);
   for (const c of w.caches || []) h25Free(c, 14);
+  for (const q of w.pois || []) for (const o of q.shells || []) h25Free(o, 14);
+  if (w.blackbox) h25Free(w.blackbox, 14);
   G.world = G0; H25.flow = null;
   return hf;
 }
-function h25Reach(x, y) { const fl = H25.flow, F = H25.FLOW; return fl.D[clamp((x / F) | 0, 0, fl.nx - 1) + clamp((y / F) | 0, 0, fl.ny - 1) * fl.nx] < 65535; }
 function h25Stamp(w, hf) {
   const { H, nx, ny } = hf, C = hf.cell;
   for (const cl of hf.cliffs) {
@@ -173,15 +180,32 @@ function h25Stamp(w, hf) {
   for (const c of w.craters || []) { const d = Math.min(12, c.r * 0.14); if (d > 2) h25Bowl(hf, c.x, c.y, c.r, d, false); }
   h25Mask(hf, 0, 0, nx - 1, ny - 1);
 }
-/* recompute the cliff mask in a cell rectangle (inclusive) */
+/* distance to the nearest cliff cell, up to CLR_R cells away, for a cell rectangle (its margin included) */
+const CLR_R = 8, CLR_D = new Uint8Array((CLR_R * 2 + 1) ** 2);
+for (let y = -CLR_R; y <= CLR_R; y++) for (let x = -CLR_R; x <= CLR_R; x++) CLR_D[x + CLR_R + (y + CLR_R) * (CLR_R * 2 + 1)] = Math.min(255, Math.round(Math.hypot(x, y) * H25.CELL * 4));
+function h25Clearance(hf, gx0, gy0, gx1, gy1) {
+  const { M, C, nx, ny } = hf, P = CLR_R, W = P * 2 + 1;
+  gx0 = Math.max(0, gx0 - P); gy0 = Math.max(0, gy0 - P); gx1 = Math.min(nx - 1, gx1 + P); gy1 = Math.min(ny - 1, gy1 + P);
+  for (let gy = gy0; gy <= gy1; gy++) C.fill(255, gx0 + gy * nx, gx1 + 1 + gy * nx);
+  for (let my = Math.max(0, gy0 - P); my <= Math.min(ny - 1, gy1 + P); my++) for (let mx = Math.max(0, gx0 - P); mx <= Math.min(nx - 1, gx1 + P); mx++) {
+    if (!M[mx + my * nx]) continue;
+    const x0 = Math.max(gx0, mx - P), x1 = Math.min(gx1, mx + P);
+    for (let y = Math.max(gy0, my - P); y <= Math.min(gy1, my + P); y++) for (let x = x0, q = x0 - mx + P + (y - my + P) * W, k = x0 + y * nx; x <= x1; x++, q++, k++) if (CLR_D[q] < C[k]) C[k] = CLR_D[q];
+  }
+}
+/* recompute the cliff mask in a cell rectangle (inclusive); true if any cliff cell appeared or went */
 function h25Mask(hf, gx0, gy0, gx1, gy1) {
   const { H, M, nx, ny } = hf, T = H25.CLIFF;
+  let ch = false;
   gx0 = Math.max(0, gx0); gy0 = Math.max(0, gy0); gx1 = Math.min(nx - 1, gx1); gy1 = Math.min(ny - 1, gy1);
   for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
-    const k = gx + gy * nx, h = H[k];
+    const k = gx + gy * nx, h = H[k], m0 = M[k];
     M[k] = (gx > 0 && Math.abs(h - H[k - 1]) > T) || (gx < nx - 1 && Math.abs(h - H[k + 1]) > T)
       || (gy > 0 && Math.abs(h - H[k - nx]) > T) || (gy < ny - 1 && Math.abs(h - H[k + nx]) > T) ? 1 : 0;
+    if (M[k] !== m0) ch = true;
   }
+  if (ch) h25Clearance(hf, gx0, gy0, gx1, gy1);
+  return ch;
 }
 function h25Bowl(hf, x, y, r, d, rim) {
   const C = hf.cell, R = r * (rim ? 1.3 : 1), { H, nx, ny } = hf;
@@ -206,17 +230,20 @@ function h25Cliff(x, y) {
   if (gx < 0 || gy < 0 || gx >= hf.nx || gy >= hf.ny) return false;
   return hf.M[gx + gy * hf.nx] === 1;
 }
-/* a body of radius r standing at x, y touches a cliff */
-function h25Solid(x, y, r) {
-  if (!h25W()) return false;
-  if (h25Cliff(x, y)) return true;
-  const q = (r || 0) * 0.7;
-  return q > 1 && (h25Cliff(x + q, y) || h25Cliff(x - q, y) || h25Cliff(x, y + q) || h25Cliff(x, y - q));
+/* distance to the nearest cliff (0 in one, 63 = none near) */
+function h25Clr(x, y) {
+  const hf = h25W(); if (!hf) return 63;
+  const G8 = hf.cell, fx = clamp(x / G8, 0, hf.nx - 1.001), fy = clamp(y / G8, 0, hf.ny - 1.001), gx = fx | 0, gy = fy | 0, tx = fx - gx, ty = fy - gy, C = hf.C, k = gx + gy * hf.nx;
+  return ((C[k] * (1 - tx) + C[k + 1] * tx) * (1 - ty) + (C[k + hf.nx] * (1 - tx) + C[k + hf.nx + 1] * tx) * ty) / 4;
 }
+/* how far a body of radius r keeps from a cliff: it may lean over a little, and the biggest walkers still fit up a ramp */
+function h25Need(r) { return r > 36 ? r * 0.7 : clamp((r || 0) * 0.7, 4, 20); }
+/* a body of radius r standing at x, y touches a cliff */
+function h25Solid(x, y, r) { return !!h25W() && h25Clr(x, y) < h25Need(r); }
 /* does a straight walk from a to b cross a cliff? */
 function h25LineBlocked(x0, y0, x1, y1) {
   if (!h25W()) return false;
-  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 6);
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.ceil(d / 6));
   for (let i = 1; i < n; i++) if (h25Cliff(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return true;
   return false;
 }
@@ -239,76 +266,53 @@ function h25Above(ax, ay, bx, by) { return h25W() ? h25At(ax, ay) - h25At(bx, by
 /* ---------- digging ---------- */
 function h25Crater(x, y, r, d) {
   const hf = h25W(); if (!hf || r < 4 || d <= 0) return;
-  const [gx0, gy0, gx1, gy1] = h25Bowl(hf, x, y, r, d, true);
-  h25Mask(hf, gx0 - 1, gy0 - 1, gx1 + 1, gy1 + 1);
+  const rc = s25Bowl(hf, x, y, r, d); if (!rc) return; // 04l-shots25: capped, and never too steep to climb out of
+  const [gx0, gy0, gx1, gy1] = rc;
+  if (h25Mask(hf, gx0 - 1, gy0 - 1, gx1 + 1, gy1 + 1)) h25FlowDug(x, y, r * 1.3); // new cliffs: units route round them
   hf.craters.push({ x, y, r, d }); if (hf.craters.length > 400) hf.craters.splice(0, 100);
-  H25.flow = null; // ground changed: rebuild the bugs' routes
+  bodiesWake(x, y, r * 1.3); // bodies lying there drop into it (04k)
   if (typeof window !== 'undefined' && typeof window.h25Changed === 'function') window.h25Changed(x, y, r * 1.3);
 }
 
 /* ---------- movement ---------- */
-/* after a body moved from (ox, oy): undo the part of the move that walks into a cliff (slide along it if it can) */
+/* after a body moved from (ox, oy): keep it off the cliffs. It slides along the face, whatever way the face runs. */
 function h25Step(e, ox, oy, r) {
-  if (!h25W() || !h25Solid(e.x, e.y, r)) return false;
-  if (h25Solid(ox, oy, r)) { h25Free(e, r); return true; } // already embedded (a crater dug under it, a spawn): step out
-  const nx = e.x, ny = e.y;
-  if (!h25Solid(nx, oy, r)) { e.y = oy; return true; }
-  if (!h25Solid(ox, ny, r)) { e.x = ox; return true; }
-  e.x = ox; e.y = oy; return true;
-}
-/* move a body standing in a cliff to the nearest free ground on its own level */
-function h25Free(e, r) {
-  if (!h25Solid(e.x, e.y, r)) return;
-  const h0 = h25At(e.x, e.y);
-  let best = null, bs = 1e9;
-  for (let d = 6; d <= 60 && !best; d += 6) for (let k = 0; k < 12; k++) {
-    const a = k / 12 * TAU, x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d;
-    if (h25Solid(x, y, r)) continue;
-    const s = d + Math.abs(h25At(x, y) - h0) * 0.5;
-    if (s < bs) { bs = s; best = [x, y]; }
+  if (!h25W()) return false;
+  const need = h25Need(r), d = Math.hypot(e.x - ox, e.y - oy), n = Math.max(1, Math.ceil(d / 5));
+  if (n < 3 && h25Clr(e.x, e.y) >= need) return false;
+  if (h25Clr(ox, oy) < need - 3) { // already embedded (a crater dug under it, a spawn): step out
+    if (h25Clr(e.x, e.y) < need) h25Free(e, r);
+    return true;
   }
-  if (best) { e.x = best[0]; e.y = best[1]; }
-}
-
-/* ---------- bug routes round cliffs: a flow field towards the player ---------- */
-function h25FlowBuild(tx, ty) {
-  const hf = h25W(), F = H25.FLOW, w = G.world, nx = Math.ceil(w.W / F), ny = Math.ceil(w.H / F);
-  let fl = H25.flow;
-  if (!fl || fl.w !== w) {
-    fl = H25.flow = { w, nx, ny, D: new Uint16Array(nx * ny), S: new Uint8Array(nx * ny), Q: new Int32Array(nx * ny), cx: -1, cy: -1, t: 0 };
-    for (let gy = 0; gy < ny; gy++) for (let gx = 0; gx < nx; gx++) { const x = gx * F + F / 2, y = gy * F + F / 2; fl.S[gx + gy * nx] = h25Solid(x, y, 10) || rockHit(x, y, 9) ? 1 : 0; }
-  }
-  const cx = clamp((tx / F) | 0, 0, nx - 1), cy = clamp((ty / F) | 0, 0, ny - 1);
-  fl.cx = cx; fl.cy = cy; fl.t = G.t;
-  const { D, S, Q } = fl; D.fill(65535);
-  let h = 0, tl = 0; const s0 = cx + cy * nx; D[s0] = 0; Q[tl++] = s0;
-  while (h < tl) {
-    const k = Q[h++], gx = k % nx, gy = (k / nx) | 0, d = D[k] + 1, hk = h25At(gx * F + F / 2, gy * F + F / 2);
-    const nb = [gx > 0 ? k - 1 : -1, gx < nx - 1 ? k + 1 : -1, gy > 0 ? k - nx : -1, gy < ny - 1 ? k + nx : -1];
-    for (const m of nb) {
-      if (m < 0 || D[m] <= d || S[m]) continue;
-      const mx = (m % nx) * F + F / 2, my = ((m / nx) | 0) * F + F / 2;
-      if (Math.abs(h25At(mx, my) - hk) > H25.CLIFF * 2.2) continue; // a whole cliff between two free cells
-      D[m] = d; Q[tl++] = m;
+  const dx = (e.x - ox) / n, dy = (e.y - oy) / n;
+  let x = ox, y = oy, hit = false;
+  for (let i = 0; i < n; i++) { // fast bodies go in short steps, so nothing jumps a thin wall
+    let nx = x + dx, ny = y + dy, c = h25Clr(nx, ny);
+    if (c < need) {
+      hit = true;
+      for (let k = 0; k < 3 && c < need; k++) { // push straight out from the face
+        const gx = h25Clr(nx + 4, ny) - h25Clr(nx - 4, ny), gy = h25Clr(nx, ny + 4) - h25Clr(nx, ny - 4), gl = Math.hypot(gx, gy);
+        if (gl < 0.05) break;
+        nx += gx / gl * (need - c + 0.1); ny += gy / gl * (need - c + 0.1); c = h25Clr(nx, ny);
+      }
+      if (c < need - 2 || h25LineBlocked(x, y, nx, ny)) break; // a corner: stay put
     }
+    x = nx; y = ny;
   }
+  if (hit) { e.x = x; e.y = y; }
+  return hit;
 }
-/* next point for a ground unit chasing (tx, ty) when a cliff is in the way; null = walk straight / use the local search */
-function h25FlowNext(a, tx, ty) {
-  if (!h25W() || !h25LineBlocked(a.x, a.y, tx, ty)) return null;
-  const F = H25.FLOW, fl0 = H25.flow;
-  if (!fl0 || G.t - fl0.t > 0.5 || fl0.cx !== clamp((tx / F) | 0, 0, fl0.nx - 1) || fl0.cy !== clamp((ty / F) | 0, 0, fl0.ny - 1)) {
-    if (!fl0 || G.t - fl0.t > 0.12) h25FlowBuild(tx, ty);
+/* move a body standing in a cliff to the nearest free ground on its own level (low = the height it fell from: look below that) */
+function h25Free(e, r, low) {
+  const need = h25Need(r);
+  if (!h25W() || h25Clr(e.x, e.y) >= need) return;
+  const h0 = h25At(e.x, e.y);
+  let bx = 0, by = 0, bs = 1e9;
+  for (let d = 6; d <= 120 && bs >= 200; d += 6) for (let k = 0; k < 16; k++) {
+    const a = k / 16 * TAU, x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d, w = G.world;
+    if (x < r || y < r || x > w.W - r || y > w.H - r || h25Clr(x, y) < need || rockHit(x, y, r * 0.8)) continue;
+    const h = h25At(x, y), s = d + (low != null ? (h > low - 10 ? 200 : 0) : Math.abs(h - h0) * 0.5);
+    if (s < bs) { bs = s; bx = x; by = y; }
   }
-  const fl = H25.flow, { nx, ny, D } = fl, gx = clamp((a.x / F) | 0, 0, nx - 1), gy = clamp((a.y / F) | 0, 0, ny - 1), k = gx + gy * nx;
-  let best = -1, bd = D[k];
-  for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
-    if (!ox && !oy) continue;
-    const x = gx + ox, y = gy + oy; if (x < 0 || y < 0 || x >= nx || y >= ny) continue;
-    const m = x + y * nx;
-    if (ox && oy && (fl.S[gx + ox + gy * nx] || fl.S[gx + (gy + oy) * nx])) continue; // no diagonal corner cuts
-    if (D[m] < bd) { bd = D[m]; best = m; }
-  }
-  if (best < 0) return null;
-  return { x: (best % nx) * F + F / 2, y: ((best / nx) | 0) * F + F / 2 };
+  if (bs < 1e9) { e.x = bx; e.y = by; }
 }

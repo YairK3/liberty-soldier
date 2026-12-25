@@ -280,10 +280,7 @@ function pushOut(e, r, margin) { // margin: how far past the map edge this entit
   }
   const m = margin || 0;
   e.x = clamp(e.x, r - m, w.W - r + m); e.y = clamp(e.y, r - m, w.H - r + m);
-  if (w.h25) { // 2.5D: cliffs are walls (04j). A long hop (jump pack, teleport) lands on the nearest free ground instead.
-    if (e.h25x != null && d2(e.x, e.y, e.h25x, e.h25y) < 40 * 40) h25Step(e, e.h25x, e.h25y, r); else h25Free(e, r);
-    e.h25x = e.x; e.h25y = e.y;
-  }
+  if (w.h25) h25Move(e, r); // 2.5D: cliffs are walls (04m)
 }
 function rockHit(x, y, pad) {
   const list = rocksAt(x, y);
@@ -295,5 +292,5 @@ function rockHit(x, y, pad) {
 }
 function freeSpot(x, y, r) {
   const w = G.world;
-  return x > r && y > r && x < w.W - r && y < w.H - r && !rockHit(x, y, r + 4);
+  return x > r && y > r && x < w.W - r && y < w.H - r && !rockHit(x, y, r + 4) && !(w.h25 && h25Solid(x, y, r)); // 2.5D: not in a cliff (04j)
 }

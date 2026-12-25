@@ -167,7 +167,7 @@ function w2Shot(p, w, d) {
   recordNoise(520 * (hasModule('scramblers', 3) ? 0.7 : 1), p);
 }
 /* the end of a straight line from the muzzle: the first rock (or the range) */
-function w2RayEnd(x0, y0, ca, sa, range) { for (let s = 8; s < range; s += 8) if (rockHit(x0 + ca * s, y0 + sa * s, 0)) return s; return range; }
+function w2RayEnd(x0, y0, ca, sa, range) { if (G.world.h25) range = s25Ray(x0, y0, ca, sa, range); /* 2.5D: cliffs too (04l) */ for (let s = 8; s < range; s += 8) if (rockHit(x0 + ca * s, y0 + sa * s, 0)) return s; return range; }
 function w2FireCharge(p, w, d) {
   const ca = Math.cos(p.ang), sa = Math.sin(p.ang), mx = p.x + ca * 20, my = p.y + sa * 20;
   const b = fireBullet(mx, my, p.ang, d.speed, d.dmg, 0, d.range / d.speed, null, d.color);
@@ -191,7 +191,7 @@ function w2Beam(p, w, d, dt) {
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.emerge > 0 || a.under) continue;
     const ax = a.x - x0, ay = a.y - y0, t = ax * ca + ay * sa, R = a.r + 3; if (t < -R || t > bt + R) continue;
-    const perp = Math.abs(ax * sa - ay * ca); if (perp >= R) continue;
+    const perp = Math.abs(ax * sa - ay * ca); if (perp >= R || (G.world.h25 && !s25RayHits(a, t))) continue;
     const tt = Math.max(0, t - Math.sqrt(R * R - perp * perp)); if (tt < bt) { bt = tt; best = a; }
   }
   if (best !== w.tgt) { w.tgt = best; w.lockT = 0; } else if (best) w.lockT = (w.lockT || 0) + dt;
