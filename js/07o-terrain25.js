@@ -238,7 +238,6 @@ function t25Decals(w, g, m, near, r) { // g: what lies on the ground, m: masks (
   // decals
   for (const n of w.nests) if (!n.fab && !n.spire && near(n.x, n.y, n.creepR * 1.2)) { const im = t25Floor(); if (im) { const S = n.creepR * 2.3; g.save(); g.translate(n.x, n.y); g.rotate(((n.x * 7 + n.y * 3) | 0) % 2 ? Math.PI : 0); g.globalAlpha = n.dead ? 0.7 : 0.96; g.drawImage(im, -S / 2, -S / 2, S, S); g.restore(); } }
   if (dcEmber(w)) for (const e of w.deco.embers) if (near(e.x, e.y, 3)) { m.fillStyle = 'rgba(255,0,0,.8)'; m.beginPath(); m.arc(e.x, e.y, 1.1, 0, TAU); m.fill(); }
-  for (const b of w.bones) if (near(b.x, b.y, b.len)) drawBones(b, g);
   if (typeof t25Shadows === 'function') t25Shadows(w, g, near); // 07o-scenery25: rocks, spires, trees
   if (typeof t25FlatShadows === 'function') t25FlatShadows(w, g, near);
   const soft = (x, y, rx, ry, a) => { const q = g.createRadialGradient(0, 0, 0.45, 0, 0, 1); q.addColorStop(0, 'rgba(5,4,4,' + a + ')'); q.addColorStop(1, 'rgba(5,4,4,0)'); g.save(); g.translate(x, y); g.scale(rx, ry); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
@@ -318,7 +317,7 @@ function t25Strip(X, s) {
 /* what still moves on the relief (drawGround, after the tiles): sinkhole maws, at the height of their ground */
 function t25Bare() { return T25R.bare || (T25R.bare = (() => { const im = pimg('t25/m-grit'), c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 1024, 1024); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 0, 1024, 1024); return c; })()); } // under a tile that is still baking
 function t25Live(w, vis) {
-  for (const m of w.maws) if (vis(m.x, m.y, m.r * 3)) { ctx.save(); ctx.translate(0, v25Lift(t25At(w, m.x, m.y))); drawMaw(m); ctx.restore(); }
+  for (const m of w.maws) if (vis(m.x, m.y, m.r * 3) && !t25Maw(m)) { ctx.save(); ctx.translate(0, v25Lift(t25At(w, m.x, m.y))); drawMaw(m); ctx.restore(); }
 }
 /* the molten light in the glow map (renderLighting), in place of the flat crack and pool glows */
 function t25Glow(g) { const w = G.world; if (!t25World(w) || GT.w !== w) return false; let any = false; g.save(); g.globalCompositeOperation = 'lighter';

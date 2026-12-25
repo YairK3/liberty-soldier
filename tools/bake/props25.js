@@ -1,6 +1,6 @@
 /* Standing scenery of the ash planet for the 2.5D view. Frame, sun and file layout: docs/aaa/terrain25.md.
    Run: node tools/bake/props25-models.mjs (once), then
-        node tools/bake/scenery.mjs props25 [only=column,spire,tree,vent,litter] [k=0,3] [ss=2] prev=/tmp/t25/props out=<repo>/assets/painted/t25
+        node tools/bake/scenery.mjs props25 [only=column,spire,tree,vent,litter,bones] [k=0,3] [ss=2] prev=/tmp/t25/props out=<repo>/assets/painted/t25
    layers=s re-bakes only the ground shadows. k= renders only those shapes and writes the preview _props25-<sheet>.png, no sheets.
    Output per sheet: p25-<sheet>.webp / -n / -h / -s / (-g) + .json.
    How it works. Shapes are signed distance fields (basalt columns, glass shards, blocks, round-cone trees and bones, vents), assembled
@@ -86,7 +86,7 @@ float map(vec3 p) {
   for (int i = 0; i < nCol; i++) { k = column(p, i); if (k < d) { d = k; gK = 1; gI = i; } }
   for (int i = 0; i < nFal; i++) { k = fallen(p, i); if (k < d) { d = k; gK = 2; gI = i; } }
   for (int i = 0; i < nShard; i++) { k = shard(p, i); if (k < d) { d = k; gK = 5; gI = i; } }
-  if (nCone > 0) { float dc = 1e5, h; for (int i = 0; i < nCone; i++) { k = limb(p, i, h); float mk = D(bCone + i * 2).w * 0.35; if (k < dc) { gI = i; gL = h; } dc = smin(dc, k, max(0.3, min(mk, 3.0))); } if (uTop.w > 0.0) { vec2 tq = p.xy - uTop.xy; float tr = length(tq) / uTop.w; if (tr < 2.2) { float j = vn(vec3(tq * 3.2 / uTop.w, uSeed)) * 0.65 + vn(vec3(tq * 7.0 / uTop.w, uSeed + 5.0)) * 0.35, cut = (p.z - uTop.z - uTop.w * (pow(j, 2.0) * 4.6 - 1.6 + 0.5 * tq.x / uTop.w)) * 0.3; dc = max(dc, mix(cut, -9.0, smoothstep(1.7, 2.2, tr))); } } if (dc < d) { d = dc; gK = uMat.w > 0.5 ? 9 : 4; } }
+  if (nCone > 0) { float dc = 1e5, h; for (int i = 0; i < nCone; i++) { k = limb(p, i, h); float mk = D(bCone + i * 2).w * 0.35; if (k < dc) { gI = i; gL = h; } dc = smin(dc, k, uMat.w > 0.5 ? (mk < 0.62 ? 0.12 : min(mk, 1.2)) : max(0.3, min(mk, 3.0))); } if (uTop.w > 0.0) { vec2 tq = p.xy - uTop.xy; float tr = length(tq) / uTop.w; if (tr < 2.2) { float j = vn(vec3(tq * 3.2 / uTop.w, uSeed)) * 0.65 + vn(vec3(tq * 7.0 / uTop.w, uSeed + 5.0)) * 0.35, cut = (p.z - uTop.z - uTop.w * (pow(j, 2.0) * 4.6 - 1.6 + 0.5 * tq.x / uTop.w)) * 0.3; dc = max(dc, mix(cut, -9.0, smoothstep(1.7, 2.2, tr))); } } if (dc < d) { d = dc; gK = uMat.w > 0.5 ? 9 : 4; } }
   for (int i = 0; i < nVent; i++) { vec3 f; k = (p.z - ventH(p, i, f)) * 0.5; if (k < d) { d = k; gK = 6; gI = i; } }
   for (int i = 0; i < nHole; i++) { vec4 a = D(bHole + i * 2), b = D(bHole + i * 2 + 1); vec3 q = (p - a.xyz) / b.xyz; float hd = (length(q) - 1.0) * min(b.x, min(b.y, b.z)) + (vn(p * 0.4) - 0.5) * 2.0; if (d < 3.0) { float dd = smax(d, -hd, 0.8); if (dd > d + 0.3 && nCone == 0) gK = 7; d = dd; } }
   for (int i = 0; i < nRock; i++) { vec4 a = D(bRock + i * 2), b = D(bRock + i * 2 + 1); k = rock(p, a, b); if (k < d) { d = k; gK = int(b.w); gI = 500 + i; } }
@@ -96,7 +96,7 @@ vec3 limbUV(vec3 p, int i, float h) { vec4 a = D(bCone + i * 2), b = D(bCone + i
 float mapD(vec3 p, vec3 n) {
   float d = map(p); if (d > 3.0) return d - 1.6; int K = gK;
   if (K == 4) { vec3 q = limbUV(p, gI, gL); float am = min(q.z * 0.2, 1.9); float rel = textureLod(uBark, q.xy, 1.0).g; d -= (rel - 0.55) * am + (fb(p * 0.17) - 0.5) * am * 1.6; return d; }
-  if (K == 9) { d -= (fb(p * 0.5) - 0.5) * 0.3; return d; }                                           // bone
+  if (K == 9) { vec3 c = cel(p * 0.42 + uSeed), c2 = cel(p * 1.3 + 7.0); float cr = smoothstep(0.09, 0.0, c.y - c.x) * smoothstep(0.42, 0.6, fb(p * 0.12 + uSeed)); d -= (fb(p * 0.5) - 0.5) * 0.55 + (fb(p * 1.7) - 0.5) * 0.22; d += cr * 0.45 + smoothstep(0.3, 0.12, c2.x) * 0.2 * smoothstep(0.45, 0.6, fb(p * 0.3 + 3.0)); return d * 0.85; }                                           // bone
   if (K == 5 || K == 8) { float A = K == 5 ? min(1.0, D(bShard + gI * 3).w / 13.0) : 0.15; vec3 c = cel(p * 0.062 / max(A, 0.35) + uSeed), c2 = cel(p * vec3(0.2, 0.2, 0.13) / max(A, 0.4) + uSeed + 4.0); d += max(0.0, 0.5 - c.x * c.x) * 2.3 * A * smoothstep(0.45, 0.6, c.z) + max(0.0, 0.5 - c2.x * c2.x) * 0.55 * A * smoothstep(0.45, 0.6, vn(p * 0.07 + 3.0)) + sin(c.x * 26.0) * 0.02 * A * smoothstep(0.5, 0.65, vn(p * 0.05 + 11.0)); d -= (triL(uGrain, p, n, 0.02).g - 0.5) * 0.18 * A; return d * 0.8; }  // conchoidal scoops: hollow in the middle, sharp ridges where two meet
   if (K == 6) { vec3 c = cel(p * 0.24), c2 = cel(p * 0.62 + 3.0); d -= (0.62 - c.x) * 2.3 + (0.6 - c2.x) * 0.8 + (triL(uCind, p, n, 0.03).g - 0.5) * 0.9; return d * 0.8; }                          // welded spatter
   if (K == 3) { vec3 c = cel(p * 0.75); d += smoothstep(0.42, 0.1, c.x) * 0.9; d -= (triL(uCind, p, n, 0.045).g - 0.5) * 1.1; return d * 0.8; }                                                       // cinder with gas holes
@@ -143,7 +143,7 @@ void main() {
     vec3 e2 = cel(p * 0.13 + uSeed); float ck = smoothstep(0.075, 0.0, e2.y - e2.x) * smoothstep(0.5, 0.62, fb(p * 0.05 + uSeed * 11.0)) * smoothstep(3.2, 1.2, f.x); em += vec3(2.2, 0.42, 0.05) * ck; ash *= 1.0 - ck; c *= 1.0 - 0.6 * hot;
     em += c * vec3(2.2, 0.55, 0.1) * smoothstep(1.7, 0.9, f.x) * max(0.0, 0.25 + dot(N.xy, normalize(-(p.xy - D(bVent + I * 2).xy)))) * 0.6;
   } else if (K == 3) { vec2 s = tri(uCind, p, ng, 0.045); c = mix(vec3(0.09, 0.08, 0.08), vec3(0.17, 0.09, 0.062), smoothstep(0.4, 0.62, n1 * 0.5 + el * 0.5)) * pow(s.r * 2.0, 0.8); r = 0.9; ash = smoothstep(0.7, 0.95, upg + (n2 - 0.5) * 0.4) * uMat.x * 0.5; c *= 0.5 + 0.5 * cav;
-  } else { c = vec3(0.2, 0.172, 0.138) * (0.5 + 0.75 * n2) * (0.75 + 0.5 * triL(uGrain, p, ng, 0.05).r); c = mix(c, vec3(0.06, 0.052, 0.048), smoothstep(0.45, 0.68, fb(p * 0.33 + 5.0)) * 0.75); r = 0.6; c *= 0.55 + 0.45 * cav; ash = smoothstep(0.8, 1.0, upg) * 0.3 * uMat.x; } // bone
+  } else { c = vec3(0.2, 0.172, 0.138) * (0.5 + 0.75 * n2) * (0.75 + 0.5 * triL(uGrain, p, ng, 0.05).r); c = mix(c, vec3(0.06, 0.052, 0.048), smoothstep(0.45, 0.68, fb(p * 0.33 + 5.0)) * 0.75); r = 0.6; c *= 0.55 + 0.45 * cav; c *= mix(0.5, 1.4, smoothstep(0.25, 0.95, cav2)); c = mix(c, c * vec3(1.22, 0.9, 0.62), smoothstep(0.45, 0.7, n1) * 0.6); ash = smoothstep(0.8, 1.0, upg) * 0.3 * uMat.x; } // bone
   float lowD = smoothstep(9.0, 0.0, p.z + (n2 - 0.5) * 10.0); c = mix(c, vec3(0.105, 0.098, 0.096), lowD * 0.45 * (K == 9 ? 0.4 : 1.0)); // dust thrown up at the foot
   ash = clamp(ash, 0.0, 1.0) * smoothstep(0.15, 0.5, n3 + 0.25 * upg + 0.1); c = mix(c, ashC, ash * 0.85); r = mix(r, 0.95, ash);
   o0 = vec4(c, r); o1 = vec4(N, (0.45 + 0.55 * cav) * (0.6 + 0.4 * cav2)); o2 = vec4(p, float(K)); o3 = vec4(em, 1.0);
@@ -325,8 +325,30 @@ async function makeLitter(k) {
   { const t = [0.35, 0.95, -0.5][k - 13], ct = Math.cos(t), st = Math.sin(t); for (const c of cones) for (const e of ['a', 'b']) { const [x, y, z] = c[e]; c[e] = [x * ct - y * st, x * st + y * ct, z]; } if (k === 15) for (const h of [0, 1]) { const q = [[4.2, 4.6], [6.6, 0.6]][h]; bh[h] = [q[0] * ct - q[1] * st, q[0] * st + q[1] * ct]; } }
   return shell({ cones, bone: true, holes: k === 15 ? [{ c: [...bh[0], 4], r: [1.5, 1.6, 1.3] }, { c: [...bh[1], 4.6], r: [1.2, 1.3, 1.2] }] : [], rocks: debris(r, 5, W * 0.5, W, 0.6, 1.8), mat: [0.6, 0, 0, 1], seed: k }, W * 1.25, 13);
 }
+/* carcasses: the skeleton of something huge, lying along x and turned to one of eight directions (the game picks by the bone's angle).
+   up = on its back with the ribs clawing at the sky, else ribs arched over the ground; dig = how deep it has sunk, miss = share of ribs lost */
+const BONES = [{ up: 1, dig: 0, miss: 0.08, skull: 1 }, { up: 0, dig: 4, miss: 0.12, skull: 1 }, { up: 1, dig: 5, miss: 0.2, skull: 0 }, { up: 1, dig: 1, miss: 0.1, skull: 1, side: 1 }, { up: 0, dig: 0, miss: 0.05, skull: 1 }, { up: 1, dig: 3, miss: 0.25, skull: 1 }, { up: 0, dig: 7, miss: 0.1, skull: 1 }, { up: 1, dig: 0, miss: 0.15, skull: 1, side: 1 }];
+function makeBones(k) {
+  const B = BONES[k], r = rng(5200 + k * 41), yaw = k * Math.PI / 4, ct = Math.cos(yaw), st = Math.sin(yaw), cones = [], holes = [], bend = (k & 1 ? 1 : -1) * (7 + r() * 5), roll = B.side ? (k > 4 ? -0.5 : 0.5) : (r() - 0.5) * 0.24, cr = Math.cos(roll), sr = Math.sin(roll);
+  const pt = (x, y, z) => { const y1 = y * cr - z * sr + bend * (1 - (x / 50) ** 2), z1 = y * sr + z * cr - B.dig; return [x * ct - y1 * st, x * st + y1 * ct, z1]; }, C = (a, b, ra, rb) => cones.push({ a: pt(...a), b: pt(...b), ra, rb: rb ?? ra }), L = (a, b, w) => { const m = q => a.map((v, i) => v + (b[i] - v) * q); C(a, m(0.22), w, w * 0.58); C(m(0.22), m(0.78), w * 0.58, w * 0.52); C(m(0.78), b, w * 0.52, w * 0.86); }; // L = a limb bone with knobbed ends
+  const zs = B.up ? 3.6 : 25, spine = t => [-50 + t * 74, 0, B.up ? zs + 3 * Math.sin(t * 3) : zs * (0.32 + 0.68 * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.95)))], nV = 17;
+  for (let i = 0; i < nV; i++) { const t = i / (nV - 1), p = spine(t), q = spine(t + 0.036), w = 1.1 + 2.1 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.18)), up = B.up ? -1 : 1; C(p, q, w, w * 0.82); // vertebra, its spinous process and wings
+    C([p[0] + 0.8, 0, p[2]], [p[0] - 1.6, 0, p[2] + up * w * (B.up ? 1.2 : 2.9)], w * 0.6, w * 0.24); for (const s of [-1, 1]) C([p[0] + 0.8, 0, p[2]], [p[0] - 0.4, s * w * 2.1, p[2] + up * 0.6], w * 0.5, w * 0.22); }
+  const nR = 9; for (let i = 0; i < nR; i++) { const t = 0.3 + i / nR * 0.68, p = spine(t), z = Math.sin(Math.PI * (0.22 + 0.68 * i / nR)), W = 17 * z, H = (B.up ? 30 : p[2] + B.dig) * (B.up ? z : 1); for (const s of [-1, 1]) { if (r() < B.miss) continue;
+    const end = (r() < 0.24 ? 0.45 + 0.3 * r() : 1) * (B.up ? 2.5 + 0.2 * r() : 2.35), sw = (r() - 0.5) * 5 - 3, n = 7; let a = null; for (let j = 0; j <= n; j++) { const u = j / n * end, y = s * (W * Math.sin(Math.min(u, 2.7)) * 1.02 + 1.4), zz = B.up ? p[2] + H * (1 - Math.cos(u)) * 0.56 : p[2] - H * (1 - Math.cos(u)) * 0.6, x = p[0] + sw * (j / n) ** 1.4 + (r() - 0.5) * 0.35, q = [x, y, zz]; if (a) C(a, q, 1.75 - 0.16 * (j - 1) * z, 1.75 - 0.16 * j * z); a = q; } } }
+  { const p = spine(0.13), z = Math.max(4 + B.dig, p[2]); for (const s of [-1, 1]) { C([p[0] - 5, s * 2, z], [p[0] + 1, s * 8, z + 5], 2.6, 3.4); C([p[0] + 1, s * 8, z + 5], [p[0] + 8, s * 10, z + 2], 3.2, 1.8); // pelvis and hind legs
+    const y = s * (17 + 5 * r()), x = p[0] + 10 + 8 * r(); L([p[0] + 1, s * 10, z], [x, y, 2.4 + B.dig], 2.7); L([x, y, 2.4 + B.dig], [x - 15 - 5 * r(), y + s * 5, 1.4 + B.dig], 2.3); } }
+  for (const s of [-1, 1]) { const p = spine(0.9), y = s * (20 + 4 * r()); L([p[0] - 2, s * 11, 5 + B.dig], [p[0] - 4, y, 2 + B.dig], 2.4); L([p[0] - 3, y, 2 + B.dig], [p[0] + 10, y + s * (4 + 5 * r()), 1.2 + B.dig], 2); }
+  if (B.skull) { const x0 = 29, z0 = 6.5 + B.dig * 0.6, up = 1; C([x0, 0, z0], [x0 + 7, 0, z0 + 1], 6.6, 5.8); C([x0 + 7, 0, z0], [x0 + 21, 0, z0 - 2.4], 5, 2.7); for (const s of [-1, 1]) { // skull: brain case, snout, cheek arches, tusks, horns, teeth
+      C([x0 + 2, s * 5.5, z0 - 1.4], [x0 + 11, s * 6.6, z0 - 2.2], 1.5, 1.3); C([x0 + 11, s * 6.6, z0 - 2.2], [x0 + 17, s * 3, z0 - 2.4], 1.3, 1.1); let h = [x0 - 1, s * 4.6, z0 + 3.6]; for (const [dx, dy, dz, w0, w1] of [[-5, 6, 4, 2.6, 2.1], [-3, 6, 6.5, 2.1, 1.5], [2, 3, 7, 1.5, 0.8], [5, 0, 4.5, 0.8, 0.2]]) { const q = [h[0] + dx, h[1] + s * dy, h[2] + dz * up]; C(h, q, w0, w1); h = q; }
+      C([x0 + 20, s * 2.4, z0 - 3], [x0 + 24, s * 4.2, z0 - 2], 1.1, 0.7); C([x0 + 24, s * 4.2, z0 - 2], [x0 + 25.5, s * 4, z0 + 2.6], 0.7, 0.15); for (let i = 0; i < 4; i++) C([x0 + 8 + i * 3, s * (4.2 - i * 0.5), z0 - 4], [x0 + 8.3 + i * 3, s * (4.4 - i * 0.5), z0 - 7], 0.8, 0.25);
+      holes.push({ c: pt(x0 + 7.6, s * 5.4, z0 + 2.6), r: [2.9, 2.9, 2.6] }, { c: pt(x0 + 20, s * 1.7, z0 - 0.2), r: [1.5, 1.5, 1.4] }); } }
+  let R = 0, top = 0; for (const c of cones) for (const q of [c.a, c.b]) { R = Math.max(R, Math.hypot(q[0], q[1]) + 4); top = Math.max(top, q[2] + 3); }
+  return shell({ cones, holes, rocks: debris(r, 10, 12, 46, 0.8, 2.6), mat: [0.75, 0, 0, 1], seed: k * 2 + 60.3, r: 50 }, R, top + 4);
+}
 const SHEETS = { // cell in px at `unit` px per world unit; ax, ay = ground point of the centre; zs = zScale
-  column: { n: 6, cols: 3, make: makeColumn, zs: 170 }, spire: { n: 6, cols: 3, make: makeSpire, zs: 240 }, tree: { n: 6, cols: 3, make: makeTree, zs: 170 }, vent: { n: 4, cols: 2, make: makeVent, zs: 50 }, litter: { n: 16, cols: 4, make: makeLitter, zs: 20, unit: 5 } };
+  column: { n: 6, cols: 3, make: makeColumn, zs: 170 }, spire: { n: 6, cols: 3, make: makeSpire, zs: 240 }, tree: { n: 6, cols: 3, make: makeTree, zs: 170 }, vent: { n: 4, cols: 2, make: makeVent, zs: 50 }, litter: { n: 16, cols: 4, make: makeLitter, zs: 20, unit: 5 },
+  bones: { n: 8, cols: 4, make: makeBones, zs: 60, unit: 5 } };
 
 window.bake = async o => {
   const only = o.only ? o.only.split(',') : Object.keys(SHEETS), pick = o.k ? o.k.split(',').map(Number) : null, SS = +(o.ss || 2); p25Init(); P25.tx = {}; for (const [k, id] of [['rock', 'rock_face_03'], ['grain', 'rock_08'], ['bark', 'bark_brown_02'], ['cind', 'rock_ground']]) P25.tx[k] = await p25Tex(id); const dirs = p25Dirs();
