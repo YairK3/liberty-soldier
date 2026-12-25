@@ -1279,6 +1279,7 @@ function bugJolt(a, R) {
   return J;
 }
 function drawAlien(a) {
+  if (window.P25 && P25.on && sw25Alien(ctx, a)) return; // 2.5D view (07o-swarm25)
   if (a.colo) return; // colossus parts are drawn by drawColoAir (04i-colossi)
   if (a.d && a.d.mach) { drawMachine(a); return; }
   if (a.d && a.d.coda) { drawCoda(a); return; }
@@ -1465,6 +1466,7 @@ function bugCorpse(type, R) {
 }
 /* a corpse slides along its killing blow (corpseKick in 04-entities) and settles: pure in age, so nothing to update */
 function drawCorpse(d) {
+  if (window.P25 && P25.on && sw25Corpse(ctx, d)) return; // 2.5D view (07o-swarm25)
   if (!d.vx && !d.vy) { drawCorpse0(d); return; }
   const f = (1 - Math.exp(-9 * Math.min(G.t - d.t0, 1))) / 9, r0 = d.rot;
   d.rot = r0 + d.spin * f; ctx.save(); ctx.translate(d.vx * f, d.vy * f);

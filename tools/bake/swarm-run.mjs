@@ -25,7 +25,7 @@ await page.exposeFunction('__emit', async (file, data) => {
   if (file === 'swarm.json' || file === 'swarm25.json') layout = data;
   await writeFile(p, buf); bytes += buf.length; n++; console.log('wrote', file, (buf.length / 1024).toFixed(0) + ' KB', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
 });
-for (const f of ['swarm.js', 'swarm-models.js']) await page.addScriptTag({ content: await readFile(join(HERE, f), 'utf8') });
+for (const f of ['swarm.js', 'swarm-models.js', 'swarm25-extras.js']) await page.addScriptTag({ content: await readFile(join(HERE, f), 'utf8') });
 const T25 = 'tilt' in opts || opts.mode === '25'; // 2.5D bake: node tools/bake/swarm-run.mjs tilt=55 [only=...]
 try { opts.prev = JSON.parse(await readFile(join(OUT, T25 ? 'swarm25.json' : 'swarm.json'), 'utf8')); } catch { /* first bake */ }
 try { await page.evaluate(async o => await (o.T25 ? window.bakeSwarm25(o) : window.bakeSwarm(o)), Object.assign({}, opts, { T25 })); } catch (e) { console.error(String(e.message || e).slice(0, 4000)); process.exitCode = 1; }

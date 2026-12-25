@@ -8,3 +8,243 @@ const P25 = window.P25 || (window.P25 = { on: false, pitch: 55 * Math.PI / 180 }
 if (P25.sp == null) { P25.sp = Math.sin(P25.pitch); P25.cp = Math.cos(P25.pitch); }
 const p25y = (y, z) => y * P25.sp - (z || 0) * P25.cp; // drawing-frame y of a world point
 const SWL25 = /*SWL25<*/{}/*>SWL25*/;
+/* ===================== runtime =====================
+   One bug = ground shadow + leg shadows, far legs, rear layer, front layer, near legs. Nothing is ever rotated: a body is the cell of
+   the nearest baked yaw, and all life comes from moving the layers in 3D (bob, lunge, rear-back), from the live legs and from a short
+   crossfade between neighbouring yaws. Every function takes the context, which must be in the projected drawing frame (world units,
+   y already foreshortened), and returns false when P25.on is false or an image is missing. Notes: docs/aaa/swarm25.md, "Runtime". */
+(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'swarm25', files: () => P25.on ? sw25Files() : [] }); // off: nothing is ever requested
+function sw25Files() {
+  const f = [];
+  for (const t in SWL25.types) for (const l in SWL25.types[t]) if (l.length === 1 && SWL25.types[t][l].c) f.push('sw25-' + t + '-' + l);
+  for (const k in SWL25.legs) if (SWL25.legs[k].s) f.push('sw25-legs-' + k); // the sets; np and th are shared by all
+  if (typeof sw25AirFiles === 'function') for (const n of sw25AirFiles()) if (!f.includes(n)) f.push(n);
+  return f;
+}
+const SW25N = {}; // atlas names per type, so nothing is concatenated per bug per frame
+function sw25Names(t) { return SW25N[t] || (SW25N[t] = { r: 'sw25-' + t + '-r', f: 'sw25-' + t + '-f', g: 'sw25-' + t + '-g', s: 'sw25-' + t + '-s', d: 'sw25-' + t + '-d', o: 'sw25-' + t + '-o', kr: '25r' + t, kf: '25f' + t }); }
+/* The rig in 3D, made once per type from rig + rig.t25 (all in R): hips (hx, hy, hz), feet at rest (fx, fy), bone lengths per leg and the
+   lean of each knee's bend plane. kz = the height the knees arch to while standing: the bones decide how high a knee could go, and the
+   bend plane is leaned over (front knees forward, hind knees back) until it is at kz. */
+const SW25RIG = {};
+function sw25Rig(t) {
+  let G = SW25RIG[t]; if (G) return G;
+  const L = SWL25.types[t]; if (!L || !L.rig) return null;
+  const b = L.rig, q = b.t25 || {}, top = !(q.l1 && q.l2);
+  G = SW25RIG[t] = Object.assign({}, b, q); G.hz = q.hz != null ? q.hz : Math.min(0.34, (L.zmax || 0.6) * 0.5);
+  const kz = q.kz != null ? q.kz : 0, up = kz || (Array.isArray(G.hz) ? G.hz[0] : G.hz) + 0.45; G.L1 = []; G.L2 = []; G.lean = [];
+  if (!Array.isArray(G.hy)) G.hy = [G.hy, G.hy, G.hy]; if (!Array.isArray(G.hz)) G.hz = [G.hz, G.hz, G.hz]; if (!Array.isArray(G.wk)) G.wk = [G.wk || 1, G.wk || 1, G.wk || 1]; // one number, or one per pair of legs
+  for (let i = 0; i < 6; i++) { const k = i >> 1, side = i & 1 ? 1 : -1, lm = Array.isArray(q.lm) ? q.lm[k] : top && b.lm ? b.lm[k] : 1;
+    const l1 = (top ? Math.hypot(b.l1 * 0.75, up - G.hz[k]) : q.l1) * lm, l2 = (top ? Math.hypot(b.l2 * 0.75, up) : q.l2) * lm; G.L1.push(l1); G.L2.push(l2);
+    const D = Math.hypot(G.fx[k] - G.hx[k], G.fy[k] - G.hy[k]), d = Math.min(Math.hypot(D, G.hz[k]), (l1 + l2) * 0.99), al = Math.max(-l1, Math.min(l1, (l1 * l1 + d * d - l2 * l2) / (2 * d))), ac = Math.sqrt(Math.max(0, l1 * l1 - al * al));
+    const uz = -G.hz[k] / d, nz = Math.sqrt(1 - uz * uz), th = kz && ac > 1e-3 ? Math.acos(Math.max(0.45, Math.min(1, (kz - G.hz[k] - uz * al) / (nz * ac)))) : 0.35;
+    G.lean.push(th * (k === 0 ? side : k === 2 ? -side : 0.25 * side)); }
+  return G;
+}
+/* The pose of six legs into SW25P: hip, knee, foot per leg as world points (x, y, z). Reads and advances the bug's own gait state
+   (a.s25, made once per bug). A planted foot is a fixed WORLD point, so it cannot slide however the bug turns, strafes or is shoved;
+   it lifts when its share of the walk cycle comes round (swGait: the cycle advances by distance covered), when the bug has stopped and
+   stands awkwardly, or when the hip has moved out of its reach, and lands where the hip is going to need it.
+   ox, oy, oz = how far the body is moved off its rest position; mode 1 = airborne (a leap: legs trail); s = 0..1 unfolding (emerging). */
+const SW25P = new Float32Array(54), SW25O = new Int8Array(6), SW25K = new Float32Array(6), SW25Q = { near: 6 };
+function sw25State(a, T, R) {
+  let S = a.s25; const now = G.t;
+  if (!S) S = a.s25 = { f: new Float32Array(42), t: -1, dt: 0, yaw: a.ang, j: -1, jp: -1, k: 1, hy: a.ang, px: a.x, py: a.y, dx: 0, dy: 0, X: 0, Y: 0, Z: 0, T: null };
+  if (S.t === now) return S;
+  const dt = now - S.t, mx = a.x - S.px, my = a.y - S.py, m = Math.hypot(mx, my), cut = !(dt < 0.3 && dt > 0) || m > R * 1.5 || S.T !== T;
+  S.t = now; S.dt = cut ? 0 : dt; S.px = a.x; S.py = a.y; S.T = T;
+  let e = a.ang - S.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
+  if (cut) { S.yaw = a.ang; S.j = -1; S.dx = Math.cos(a.ang); S.dy = Math.sin(a.ang); S.w = 0; }
+  else { const y0 = S.yaw; S.yaw += e * (1 - Math.exp(-dt * (R > 24 ? 14 : 22))); S.w = Math.abs(S.yaw - y0) / dt;
+    if (m > 0.002 * R) { const q = 1 - Math.exp(-dt * 12); S.dx += (mx / m - S.dx) * q; S.dy += (my / m - S.dy) * q; } }
+  S.cut = cut; return S;
+}
+function sw25Pose(a, T, R, ox, oy, oz, mode, s) {
+  const S = sw25State(a, T, R), F = S.f, P = SW25P, dt = S.dt, c0 = a.gc || 0, moving = (a.gm || 0) > 0.25, rest = s > 0 ? 0.55 + 0.45 * s : 1;
+  const cy = Math.cos(S.yaw), sy = Math.sin(S.yaw), ch = Math.cos(S.hy), sh = Math.sin(S.hy), A = T.A * R, LZ = (T.lift || 0.3) * R;
+  let up = 0; for (let i = 0; i < 6; i++) if (F[i * 7 + 4] >= 0) up++;
+  for (let i = 0; i < 6; i++) {
+    const k = i >> 1, side = i & 1 ? 1 : -1, o = i * 7, p = i * 9, l1 = T.L1[i] * R, l2 = T.L2[i] * R, dm = (l1 + l2) * 0.992;
+    let c = c0 + ((k === 1) === (side > 0) ? 0 : 0.5); c -= Math.floor(c);
+    const hx = a.x + ox + (ch * T.hx[k] - sh * side * T.hy[k]) * R, hy = a.y + oy + (sh * T.hx[k] + ch * side * T.hy[k]) * R, hz = T.hz[k] * R + oz;
+    const lx = (T.hx[k] + (T.fx[k] - T.hx[k]) * rest) * R, ly = side * (T.hy[k] + (T.fy[k] - T.hy[k]) * rest) * R, rx = a.x + cy * lx - sy * ly, ry = a.y + sy * lx + cy * ly; // the foot's rest spot
+    let fx, fy, fz = 0;
+    if (mode === 1) { // airborne: hind legs stream back, front legs reach
+      const bx = (T.fx[k] - (k === 0 ? 0.15 : 0.75 + k * 0.15)) * R, by = side * T.fy[k] * R * (k === 0 ? 0.75 : 0.6); fx = a.x + ox + cy * bx - sy * by; fy = a.y + oy + sy * bx + cy * by; fz = Math.max(0, oz - (k === 0 ? 0.15 : 0.05) * R); S.cut = true;
+    } else {
+      const swing = c >= T.duty, tx = rx + S.dx * A * (moving ? 1 : 0), ty = ry + S.dy * A * (moving ? 1 : 0);
+      if (S.cut) { const off = moving ? (swing ? -1 : 1 - 2 * c / T.duty) * A : 0; F[o] = rx + S.dx * off; F[o + 1] = ry + S.dy * off; F[o + 4] = -1; F[o + 5] = 0; }
+      if (F[o + 4] < 0) { // planted: is it time to lift?
+        if (!swing) F[o + 5] = 0;
+        const ex = F[o] - rx, ey = F[o + 1] - ry, hd = Math.hypot(F[o] - hx, F[o + 1] - hy, hz), far = hd > dm || hd < Math.abs(l1 - l2) * 1.15; // out of reach, or folded up under the body
+        let go = 0; if (moving && swing && !F[o + 5]) go = 1; else if (far && oz < 0.3 * R) go = 2; else if (!moving && up < 2 && ex * ex + ey * ey > 0.05 * R * R) go = 2;
+        if (go) { F[o + 2] = F[o]; F[o + 3] = F[o + 1]; F[o + 4] = 0; F[o + 5] = 1; F[o + 6] = go; up++; }
+      }
+      if (F[o + 4] >= 0) { // in the air
+        let v = F[o + 4] + dt * (F[o + 6] === 2 ? 1 : 0.35) * (R > 40 ? 2.4 : 6);
+        if (moving && F[o + 6] === 1) v = swing ? Math.max(v, (c - T.duty) / (1 - T.duty)) : 1; else if (F[o + 6] === 1) F[o + 6] = 2;
+        if (v >= 1) { F[o] = tx; F[o + 1] = ty; F[o + 4] = -1; }
+        else { const q = v * v * (3 - 2 * v); F[o] = F[o + 2] + (tx - F[o + 2]) * q; F[o + 1] = F[o + 3] + (ty - F[o + 3]) * q; F[o + 4] = v; fz = Math.sin(Math.pow(v, 0.85) * Math.PI) * LZ; }
+      }
+      fx = F[o]; fy = F[o + 1];
+    }
+    // two bones: constant lengths, bent in a plane that stands up from the hip-foot line and leans by T.lean
+    let dx = fx - hx, dy = fy - hy, dz = fz - hz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    if (d > dm) { const g = Math.hypot(dx, dy) || 1, w = Math.sqrt(Math.max(0, dm * dm - dz * dz)) / g; dx *= w; dy *= w; d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; if (d > dm) { dz *= dm / d; d = dm; } } // out of reach: the foot is dragged along the ground
+    const mn = Math.abs(l1 - l2) * 1.02 + 1e-4;
+    if (d < mn && Math.abs(dz) < mn) { const g = Math.hypot(dx, dy) || 1, w = Math.sqrt(mn * mn - dz * dz) / g; dx *= w; dy *= w; d = mn; } // too close to fold: a foot in the air swings out round the hip
+    const dd = d < mn ? mn : d, ux = dx / d, uy = dy / d, uz = dz / d;
+    const al = (l1 * l1 + dd * dd - l2 * l2) / (2 * dd), ac = Math.sqrt(Math.max(0, l1 * l1 - al * al)), nl = Math.sqrt(Math.max(1e-6, 1 - uz * uz)), le = T.lean[i], cl = Math.cos(le) * ac, sl = Math.sin(le) * ac;
+    const nx = -uz * ux / nl, ny = -uz * uy / nl; // n = up made perpendicular to the leg; b = u x n is level
+    P[p] = hx; P[p + 1] = hy; P[p + 2] = hz;
+    P[p + 3] = hx + ux * al + nx * cl + (uy / nl) * sl; P[p + 4] = hy + uy * al + ny * cl - (ux / nl) * sl; P[p + 5] = hz + uz * al + nl * cl;
+    P[p + 6] = hx + dx; P[p + 7] = hy + dy; P[p + 8] = hz + dz;
+    // depth: how far toward the camera the leg points at rest
+    const wx = T.fx[k] - T.hx[k], wy = side * (T.fy[k] - T.hy[k]); SW25K[i] = (sh * wx + ch * wy) / Math.hypot(wx, wy);
+  }
+  S.cut = false;
+  for (let i = 0; i < 6; i++) { let n = i; while (n > 0 && SW25K[SW25O[n - 1]] > SW25K[i]) { SW25O[n] = SW25O[n - 1]; n--; } SW25O[n] = i; }
+  let n = 0; while (n < 6 && SW25K[SW25O[n]] < 0.2) n++; SW25Q.near = n; // legs from here on are drawn over the body
+}
+function sw25LegOne(g, T, i) {
+  const P = SW25P, p = i * 9, th = T.wk[i >> 1], near = SW25K[i] >= 0.2;
+  if (near) sw25Leg(g, T.legs, 0, P[p], P[p + 1], P[p + 2], P[p + 3], P[p + 4], P[p + 5], th);
+  sw25Leg(g, T.legs, 1, P[p + 3], P[p + 4], P[p + 5], P[p + 6], P[p + 7], P[p + 8], th);
+  if (!near) sw25Leg(g, T.legs, 0, P[p], P[p + 1], P[p + 2], P[p + 3], P[p + 4], P[p + 5], th);
+}
+/* one atlas cell with its ground point at the drawing-frame point (x, y); cut = drawing-frame distance below that point where
+   the sprite is cut off (a bug climbing out of the ground), null = whole */
+function sw25Cell(g, im, L, j, cols, S, x, y, sil, cut) {
+  const C = L.c, sx = (j % cols) * C, sy = ((j / cols) | 0) * C;
+  if (cut != null) { const h = Math.max(0, Math.min(1, L.ay + cut / S)); if (h > 0) g.drawImage(im, sx, sy, C, C * h, x - S / 2, y - L.ay * S, S, S * h); return; }
+  if (ucDraw(im, j, sx, sy, C, S, S, 0, x, y + (0.5 - L.ay) * S, !!sil)) return;
+  ucCrop(im, C);
+  if (sil) g.drawImage(pSilCell(sil + j, im, sx, sy, C), x - S / 2, y - L.ay * S, S, S);
+  else ucCell(g, im, j, sx, sy, C, x - S / 2, y - L.ay * S, S, S);
+}
+const SW25B = { x: 0, y: 0, fx: 0, fy: 0, cut: null, br: 1, fl: 0, add: 0 };
+function sw25Body(g, a, L, N, j, R, al, open, main) { // rear then front of one yaw
+  const B = SW25B, ga = g.globalAlpha; g.globalAlpha = ga * al;
+  for (let l = 0; l < 2; l++) {
+    const Y = l ? (open || L.f) : L.r; if (!Y) continue; const im = pimg(l ? (open ? N.o : N.f) : N.r), S = Y.w * R * (l ? 1 : B.br), x = B.x + (l ? B.fx : 0), y = B.y + (l ? B.fy : 0);
+    sw25Cell(g, im, Y, j, 8, S, x, y, null, B.cut);
+    if (!main || B.cut != null) continue;
+    if (B.add > 0) { const go = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.globalAlpha = ga * al * B.add; sw25Cell(g, im, Y, j, 8, S, x, y, null, null); g.globalCompositeOperation = go; g.globalAlpha = ga * al; }
+    if (B.fl > 0) { g.globalAlpha = ga * al * B.fl; sw25Cell(g, im, Y, j, 8, S, x, y, l ? N.kf : N.kr, null); g.globalAlpha = ga * al; }
+  }
+  g.globalAlpha = ga;
+}
+const SW25LN = { a: 'sw25-legs-a', b: 'sw25-legs-b', c: 'sw25-legs-c' };
+function sw25Legs(L) { return SW25LN[L.rig ? L.rig.legs : 'a']; }
+function sw25Ok(t) { const L = SWL25.types[t]; if (!P25.on || !L || !L.f || typeof sw25Leg !== 'function' || !paintOn()) return false; const N = sw25Names(t); return !!(pimg(sw25Legs(L)) && pimg(N.f) && (!L.r || pimg(N.r)) && (!L.s || pimg(N.s))); }
+let SW25DIRT = null;
+function sw25Dirt() { // a low bank of loose dark earth, drawn once
+  let c = SW25DIRT; if (c) return c; c = SW25DIRT = document.createElement('canvas'); c.width = 256; c.height = 102; const g = c.getContext('2d'); let h = 7; const rn = () => (h = h * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 900; i++) { const u = rn() * 2 - 1, v = i / 900, k = 1 - u * u, x = 128 + u * 116 + (rn() - 0.5) * 14, y = 54 - k * 20 * (0.7 + rn() * 0.5) + v * (8 + k * 38), r = (1.5 + rn() * rn() * 11) * (0.4 + 0.6 * k), l = 66 - v * 36 + rn() * 14, a0 = rn() * TAU, n = 5 + (rn() * 3 | 0); // back crest (lit) first, front foot (dark) last; angular clods
+    for (let q = 0; q < 2; q++) { const d = q ? r * 0.12 : 0, w = q ? r * 0.72 : r; g.fillStyle = q ? 'rgba(' + (l + 34 | 0) + ',' + (l + 28 | 0) + ',' + (l + 21 | 0) + ',.5)' : 'rgba(' + (l * 0.72 | 0) + ',' + (l * 0.67 | 0) + ',' + (l * 0.6 | 0) + ',' + (0.8 + 0.2 * k) + ')';
+      g.beginPath(); for (let m = 0; m < n; m++) { const an = a0 + m / n * TAU, rr = w * (0.75 + 0.25 * Math.sin(m * 5.3 + i)); g.lineTo(x - d * 2 + Math.cos(an) * rr * 1.25, y - d * 2.4 + Math.sin(an) * rr * 0.8); } g.closePath(); g.fill(); } }
+  return c;
+}
+/* the whole bug on the ground. jo = bugJolt(a, R) (07-art). Returns false when its art is not ready. */
+function sw25Draw(g, a, jo) {
+  const t = a.type; if (!sw25Ok(t)) return false;
+  const L = SWL25.types[t], N = sw25Names(t), T = sw25Rig(t), R = a.r, ga0 = g.globalAlpha, leg = a.leg || 0, now = G.t, st = a.state;
+  swGait(a, T, R); const S = sw25State(a, T, R);
+  // baked yaw: kept until the heading is well into the next one, then a short crossfade (none while it whips round)
+  const NA = SWL25.angles || 32, step = TAU / NA; let e = S.j < 0 ? 9 : S.yaw - S.j * step; e = Math.atan2(Math.sin(e), Math.cos(e));
+  const FD = R < 19 ? 0 : 0.05 + Math.min(0.08, R * 0.0013); // small bugs just switch: the step is a few pixels and a ghost shows more than it hides
+  if (S.j < 0 || Math.abs(e) > step * 0.62) { let j = Math.round(S.yaw / step) % NA; if (j < 0) j += NA; S.jp = FD && S.j >= 0 && S.w < step / FD * 0.8 ? S.j : -1; S.j = j; S.k = S.jp < 0 ? 1 : 0; }
+  else if (S.k < 1) { S.k = Math.min(1, S.k + S.dt / FD); if (S.k >= 1) S.jp = -1; }
+  { let y = S.j * step; if (S.jp >= 0) { const d = Math.atan2(Math.sin((S.jp - S.j) * step), Math.cos((S.jp - S.j) * step)); y += d * (1 - S.k); } S.hy = y; } // the hips turn smoothly with the fade
+  const ch = Math.cos(S.hy), sh = Math.sin(S.hy), gm = a.gm || 0, tw = TAU * (a.gc || 0), hvy = t === 'brute' || t === 'charger' || t === 'titan';
+  const wind = st === 1 && (t === 'brute' || t === 'charger'), crouch = t === 'hunter' && st === 1, leap = t === 'hunter' && st === 2, s = a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.02, 1) : 1;
+  // where the body is: gait bob and sway, breathing, bite, wind-up, leap, hits
+  let ox = jo.x, oy = jo.y, oz = (Math.cos(tw * 2) * (hvy ? 0.022 : 0.035) - 0.01) * R * gm + Math.sin(now * (T.brf || 2.3) + leg * 5) * T.br * 0.6 * R * (1 - gm), fwd = 0, fup = 0;
+  { const w = Math.sin(tw) * T.sway * 0.5 * R * gm; ox -= sh * w; oy += ch * w; }
+  if (a.stag > 0) { const w = Math.sin(now * 40) * 0.06 * R; ox -= sh * w; oy += ch * w; oz -= 0.05 * R; }
+  if (a.bite > 0) { const q = 1 - a.bite / 0.16; fwd = -0.07 * q; fup = 0.13 * q; oz += 0.04 * R * q; } else if (a.lunge > 0) { const q = a.lunge / 0.12; fwd = 0.16 * q; fup = -0.05 * q; }
+  if (wind) { fwd = -0.05; ox -= ch * 0.06 * R; oy -= sh * 0.06 * R; oz -= 0.05 * R; ox += Math.sin(now * 53) * 0.012 * R; }
+  if (crouch) { ox -= ch * 0.12 * R; oy -= sh * 0.12 * R; oz -= 0.13 * R; }
+  if (leap) oz += Math.sin(clamp(1 - (a.stT || 0) / 0.35, 0, 1) * Math.PI) * 1.5 * R;
+  if (s < 1) oz -= (1 - s) * (T.hz[0] + 0.35) * R;
+  if (Math.sin(now * 1.3 + leg * 9) > 0.94) fwd += Math.sin(now * 41) * 0.012;
+  const far = AQ.simpleLegs || R * SCALE * DPR < 9;
+  sw25Pose(a, T, R, ox, oy, oz, leap ? 1 : 0, s < 1 ? s : 0);
+  const B = SW25B, gx = a.x + ox, gy = a.y + oy; B.x = gx; B.y = p25y(gy, oz); S.X = B.x; S.Y = B.y; S.Z = oz;
+  // the head may only move apart from the rear when it is on the near side (the front layer is cut away behind the rear)
+  const op = clamp(0.35 + sh * 1.2, 0, 1); B.fx = ch * fwd * R * op; B.fy = (sh * fwd * P25.sp - fup * P25.cp) * R * op;
+  B.br = 1 + Math.round((0.5 + 0.5 * Math.sin(now * (T.brf || 2.3) + leg * 5)) * 3) / 3 * T.br; if (g.gl) B.br = 1 + (0.5 + 0.5 * Math.sin(now * (T.brf || 2.3) + leg * 5)) * T.br;
+  const gc = (0.25 + 0.5 * s) * R; B.cut = s < 1 ? gc - (B.y - p25y(a.y, 0)) : null; /* the cut stays at the ground while the body comes up through it */ B.fl = a.flash > 0 ? Math.min(1, a.flash / 0.06) * 0.85 : 0;
+  B.add = wind ? 0.35 + 0.3 * Math.sin(now * 40) : a.burn > 0 ? 0.3 + 0.2 * Math.sin(now * 25 + leg * 7) : 0;
+  ucBegin(g);
+  // shadows: the body's falls further down-right the higher it is
+  const hz = Math.max(0, oz), sx = gx + hz * SW25SUN[0], syy = p25y(gy + hz * SW25SUN[1], 0), sa = (leap ? 0.65 : 1) * s;
+  if (L.s) { const im = pimg(N.s), W = L.s.w * R; if (S.jp >= 0) { g.globalAlpha = ga0 * sa * (1 - S.k); sw25Cell(g, im, L.s, S.jp, 8, W, sx, syy, null, null); } g.globalAlpha = ga0 * sa * (S.jp >= 0 ? S.k : 1); sw25Cell(g, im, L.s, S.j, 8, W, sx, syy, null, null); }
+  g.globalAlpha = ga0 * (s < 1 ? s : 1); const P = SW25P, O = SW25O, near = SW25Q.near;
+  if (!far && typeof sw25LegShadow === 'function') for (let i = 0; i < 54; i += 9) { const th = T.wk[i / 18 | 0]; sw25LegShadow(g, P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4], P[i + 5], th, T.legs, 0); sw25LegShadow(g, P[i + 3], P[i + 4], P[i + 5], P[i + 6], P[i + 7], P[i + 8], th, T.legs, 1); }
+  for (let n = 0; n < near; n++) sw25LegOne(g, T, O[n]);
+  g.globalAlpha = ga0;
+  const open = t === 'titan' && st >= 1 && L.o && pimg(N.o) ? L.o : null;
+  if (S.jp >= 0) { // crossfade: the new yaw comes up over the old one, then the old one goes from under it, so the bug is never see-through
+    if (S.k < 0.5) { sw25Body(g, a, L, N, S.jp, R, 1, open, false); sw25Body(g, a, L, N, S.j, R, S.k * 2, open, true); }
+    else { sw25Body(g, a, L, N, S.jp, R, 2 - S.k * 2, open, false); sw25Body(g, a, L, N, S.j, R, 1, open, true); }
+  } else sw25Body(g, a, L, N, S.j, R, 1, open, true);
+  g.globalAlpha = ga0 * (s < 1 ? s : 1);
+  for (let n = near; n < 6; n++) sw25LegOne(g, T, O[n]);
+  g.globalAlpha = ga0;
+  if (s < 1) { const w = R * (1.7 + 0.5 * s), q = Math.min(1, (1 - s) * 2.5); g.globalAlpha = ga0 * q; g.drawImage(sw25Dirt(), B.x - w, p25y(a.y, 0) + gc - w * 0.38, w * 2, w * 0.8); g.globalAlpha = ga0; } // heaved earth hides where it is cut
+  // status
+  if (a.burn > 0 || a.slow > 0 || (t === 'titan' && st >= 1)) { const go = g.globalCompositeOperation, cx = B.x, cyy = B.y - (L.zmax || 0.6) * 0.5 * R * P25.cp; g.globalCompositeOperation = 'lighter';
+    if (a.burn > 0 || a.slow > 0) { g.globalAlpha = ga0 * (a.burn > 0 ? 0.5 + 0.2 * Math.sin(now * 25 + leg * 7) : 0.3); const w = R * 1.9; g.drawImage(swDisc(a.burn > 0 ? '255,120,30' : '120,220,70'), cx - w, cyy - w * 0.85, w * 2, w * 1.7); }
+    if (t === 'titan' && st >= 1 && sh > -0.35) { g.globalAlpha = ga0; const w = R * (st === 1 ? 0.3 + 0.08 * Math.sin(now * 30) : 0.46), m = (T.mouth || 1.1) * R; g.drawImage(swDisc('255,210,110'), cx + ch * m - w, p25y(gy + sh * m, oz + (T.mouthZ != null ? T.mouthZ : 0.42) * R) - w, w * 2, w * 2); }
+    g.globalCompositeOperation = go; }
+  g.globalAlpha = ga0; return true;
+}
+const SW25SUN = [0.62 / 1.05, 0.78 / 1.05]; // a point z above the ground casts its shadow this far along +x, +y per unit of z (the sun of the baker, Ls)
+/* Everything drawAlien does for a Swarm unit, in the tilted view (hook: first lines of drawAlien, 07-art). Returns false to fall back. */
+function sw25Alien(g, a) {
+  if (!P25.on || a.colo || (a.d && (a.d.mach || a.d.coda))) return false;
+  if (a.type === 'flyer') return typeof sw25Flyer === 'function' && (typeof sw25FlyerShadow !== 'function' || (sw25FlyerShadow(g, a), true)) && sw25Flyer(g, a) !== false;
+  if (a.under) return typeof sw25Mound === 'function' && sw25Mound(g, a) !== false;
+  if (!sw25Ok(a.type)) return false;
+  const ga0 = g.globalAlpha, sd = a.shield && typeof sw25Shield === 'function';
+  if (a.stalk) { const want = stalkerSeen(a) ? 1 : 0.09; a.cl = a.cl == null ? want : a.cl + (want - a.cl) * 0.15; g.globalAlpha = ga0 * a.cl; }
+  if (a.type === 'burrower' && typeof sw25Breach === 'function' && sw25Breach(g, a)) { sw25Marks(g, a); return true; } // breaking out of the ground or digging in
+  if (sd) sw25Shield(g, a, true);
+  if (a.type === 'titan' && a.state === 2 && Math.sin(a.beamA) < -0.3) sw25Beam(g, a);
+  sw25Draw(g, a, bugJolt(a, a.r));
+  if (sd) sw25Shield(g, a, false);
+  sw25Marks(g, a); g.globalAlpha = ga0; return true;
+}
+function sw25Beam(g, a) { // the bile beam runs from the maw down to the ground (drawn before the body when it points away from the camera)
+  const T = sw25Rig(a.type), R = a.r, ca = Math.cos(a.beamA), sa = Math.sin(a.beamA), m = (T.mouth || 1.1) * R, bl = a.r + (a.beamL == null ? 380 : a.beamL), x0 = a.x + ca * m, yy = p25y(a.y + sa * m, (T.mouthZ != null ? T.mouthZ : 0.42) * R), x1 = a.x + ca * bl, y1 = p25y(a.y + sa * bl, 0);
+  const go = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, yy); g.lineTo(x1, y1);
+  g.strokeStyle = 'rgba(255,160,30,.3)'; g.lineWidth = 30 + Math.sin(G.t * 40) * 4; g.stroke(); g.strokeStyle = 'rgba(255,210,90,.8)'; g.lineWidth = 11; g.stroke(); g.strokeStyle = 'rgba(255,255,220,.9)'; g.lineWidth = 3; g.stroke(); g.globalCompositeOperation = go;
+}
+function sw25Marks(g, a) { // the marks of drawAlienMarks (07-art), standing over the projected body
+  const R = a.r, t = a.type, L = SWL25.types[t], y0 = p25y(a.y, 0), top = p25y(a.y, (L.zmax || 0.6) * R) - R * 0.95;
+  if (a.calling > 0) { bar(a.x, top - 14, 44, 1 - a.calling / a.callMax, '#ff9a3a'); g.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; g.font = '700 16px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('!', a.x, top - 18); }
+  if (a.stun > 0) { g.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(a.x, y0, R + 5, (R + 5) * P25.sp, 0, 0, TAU); g.stroke(); }
+  if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max) bar(a.x, top - 6, 44, a.hp / a.max, '#ff6b4a');
+  if (t === 'titan') { bar(a.x, top - 14, 140, a.hp / a.max, '#ffb21e'); g.fillStyle = '#ffb21e'; g.font = '700 13px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('BILE TITAN', a.x, top - 20);
+    if (a.state === 2 && Math.sin(a.beamA) >= -0.3) sw25Beam(g, a);
+  }
+}
+/* corpse d (decal kind 3; hook: first line of drawCorpse, so the slide of corpseKick is applied here): 16 yaws, its shadow is baked in */
+function sw25Corpse(g, d) {
+  const L = SWL25.types[d.type]; if (!P25.on || !L || !L.d || !paintOn()) return false; const im = pimg(sw25Names(d.type).d); if (!im) return false;
+  const age = G.t - d.t0; if (age > 20) return false; // drawCorpse0 retires it
+  const f = d.vx || d.vy ? (1 - Math.exp(-9 * Math.min(age, 1))) / 9 : 0, x = d.x + (f && d.vx * f), y = d.y + (f && d.vy * f);
+  let i = Math.round((d.rot + (f && d.spin * f) + 0.4) / TAU * 16) % 16; if (i < 0) i += 16;
+  const S = L.d.w * d.r * (1 - Math.min(1, age / 20) * 0.05), ga0 = g.globalAlpha, sink = Math.min(1, age / 20) * 0.04 * d.r;
+  g.globalAlpha = ga0 * clamp((20 - age) / 3, 0, 1); ucBegin(g); sw25Cell(g, im, L.d, i, 4, S, x, p25y(y, -sink), null, null); g.globalAlpha = ga0; return true;
+}
+/* glow mask into the glow map E (projected drawing frame, additive), where sw25Draw last put the body */
+function sw25Glow(E, a) {
+  const t = a.type, L = SWL25.types[t]; if (!P25.on || !L || !L.g || !a.s25 || a.under || a.emerge > 0.3 || !sw25Ok(t)) return false; const im = pimg(sw25Names(t).g); if (!im) return false;
+  const S = a.s25, C = L.g.c, W = L.g.w * a.r, j = S.j < 0 ? 0 : S.j, ga = E.globalAlpha, go = E.globalCompositeOperation, x = S.X, y = S.Y;
+  let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1;
+  E.globalCompositeOperation = 'lighter'; E.globalAlpha = ga * al; E.drawImage(im, (j & 7) * C, (j >> 3) * C, C, C, x - W / 2, y - L.g.ay * W, W, W);
+  if (a.d && a.d.rear) { E.globalAlpha = ga * (0.5 + 0.5 * Math.sin(G.t * 6 + (a.leg || 0))); E.drawImage(im, (j & 7) * C, (j >> 3) * C, C, C, x - W / 2, y - L.g.ay * W, W, W); } // the weak spot throbs
+  E.globalAlpha = ga; E.globalCompositeOperation = go; return true;
+}

@@ -150,7 +150,8 @@ uniform float uPitch; uniform float uZC; uniform float uT0; // 2.5D: camera pitc
 uniform vec3 uTone; // x = char (corpse), y = exposure, z = desaturate
 out vec4 o;
 vec3 nrmVis(vec3 p){ vec2 e = vec2(0.0035, 0.0); return normalize(vec3(mapVis(p+e.xyy)-mapVis(p-e.xyy), mapVis(p+e.yxy)-mapVis(p-e.yxy), mapVis(p+e.yyx)-mapVis(p-e.yyx))); }
-float shadow(vec3 ro, vec3 rd, float k){ float res = 1.0, t = 0.03; for (int i = 0; i < 56; i++){ float h = mapAll(ro + rd*t); if (h < 0.26) res = min(res, k*h/t); t += clamp(h*0.8, 0.012, 0.12); if (res < 0.003 || t > 4.5) break; } return clamp(res, 0.0, 1.0); }
+float shadow25(vec3 ro, vec3 rd, float k){ float res = 1.0, t = 0.03; for (int i = 0; i < 130; i++){ float h = mapAll(ro + rd*t); if (h < 0.26) res = min(res, max(k*h/t, h/0.26)); t += clamp(h*0.8, 0.012, 0.16); if (res < 0.003 || t > 7.5) break; } return clamp(res, 0.0, 1.0); } // 2.5D: longer reach for bodies carried high, no step at the penumbra's cut-off
+float shadow(vec3 ro, vec3 rd, float k){ if (uPitch > 0.0) return shadow25(ro, rd, k); float res = 1.0, t = 0.03; for (int i = 0; i < 56; i++){ float h = mapAll(ro + rd*t); if (h < 0.26) res = min(res, k*h/t); t += clamp(h*0.8, 0.012, 0.12); if (res < 0.003 || t > 4.5) break; } return clamp(res, 0.0, 1.0); }
 float aoc(vec3 p, vec3 n){ float oc = 0.0, s = 1.0; for (int i = 1; i <= 5; i++){ float h = 0.012 + 0.07*float(i); oc += (h - mapAll(p + n*h))*s; s *= 0.8; } return clamp(1.0 - 1.7*oc, 0.0, 1.0); }
 float detail(vec3 p, Mat M){ // procedural relief in model units (positive = raised)
   float pit = smoothstep(0.34, 0.08, worley(p*34.0));
@@ -175,8 +176,8 @@ void main(){
   V = -rd;
   if (uMode == 2) { // ground shadow: key-light shadow + contact occlusion on the ground plane, faded out toward the cell edge
     vec3 g = ro + rd*(-ro.z/rd.z); g.z = 0.0; float sh = shadow(g + vec3(0,0,0.01), L, 6.0);
-    float oc = 0.0; for (int i = 1; i <= 4; i++){ float h = 0.1*float(i); oc += max(0.0, h - mapVis(g + vec3(0,0,h)))/h; }
-    float a = (1.0 - sh)*0.6 + clamp(oc*0.22, 0.0, 0.5); a *= smoothstep(0.5, 0.36, length(s)/uSpan);
+    float oc = 0.0; for (int i = 1; i <= 4; i++){ float h = (uPitch > 0.0 ? 0.075 : 0.1)*float(i); oc += max(0.0, h - mapVis(g + vec3(0,0,h)))/h; }
+    float a = (1.0 - sh)*0.6 + clamp(oc*0.22, 0.0, 0.5); a *= uPitch > 0.0 ? smoothstep(0.5, 0.46, max(abs(s.x), abs(s.y))/uSpan) : smoothstep(0.5, 0.36, length(s)/uSpan);
     o = vec4(0.0, 0.0, 0.0, clamp(a, 0.0, 0.85)); return; }
   float t = 0.0, d = 1.0; bool hit = false;
   for (int i = 0; i < 160; i++){ d = mapVis(ro + rd*t); if (d < 0.0012) { hit = true; break; } t += d*0.85; if (t > tMax) break; }
@@ -264,7 +265,7 @@ function renderView(pr, px, o) {
   gl.uniform2f(pr.u.uRes, px, px); gl.uniform1f(pr.u.uSpan, o.span); gl.uniform2f(pr.u.uCen, o.cx || 0, o.cy || 0); gl.uniform1f(pr.u.uYaw, o.yaw || 0); gl.uniform1i(pr.u.uMode, o.mode || 0); gl.uniform1f(pr.u.uZTop, o.ztop || 3);
   gl.uniform1f(pr.u.uPitch, o.pitch || 0); gl.uniform1f(pr.u.uZC, o.zc || 0); gl.uniform1f(pr.u.uT0, o.t0 || 4);
   const t = o.tone || [0, 1, 0]; gl.uniform3f(pr.u.uTone, t[0], t[1], t[2]);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.finish(); return cv;
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.finish(); if (gl.isContextLost()) throw new Error('WebGL context lost (out of memory?): bake fewer layers at a time'); return cv;
 }
 function mk2d(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 /* an atlas of n views: cols x rows of `cell` px, rendered at ss x and box-filtered down */
