@@ -358,6 +358,7 @@ function draw(dt) {
   for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(a.air ? drawAir25 : drawAlien, a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
   if (V25.on) { // 2.5D: rocks and the soldier sort with everything queued above, far to near; smoke, shells and air effects go on top
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);
+    t25Queue(vis); // burnt trees (07o-scenery25)
     drawSoldierLayer(p, vis);
     v25Flush();
   }

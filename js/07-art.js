@@ -430,12 +430,12 @@ const emptyScatter = { pebbles: [], stones: [] };
 /* A tile is baked as a job so drawGround can spread it over frames: bakeTileJob takes a canvas and starts the layered ground
    (gkTileJob, 07k), bakeTileStep runs one masked material layer per call and, once they are all in, everything else in one go
    (bakeTileRest: decor, pebbles, craters, scenery, shadows, scars). bakeGroundTile does it all at once. */
-function bakeGroundTile(w, tx, ty) { const J = bakeTileJob(w, tx, ty); while (!bakeTileStep(J)); return J.cv; }
 function bakeTileJob(w, tx, ty, cv) {
   const S = GT.S, P = GT.P, k = GT.k, px = Math.ceil((S + P * 2) * k);
   if (!cv) cv = GT.free.pop();
   if (!cv) { cv = document.createElement('canvas'); cv.getContext('2d', GT_SOFT ? { willReadFrequently: true } : undefined); }
   if (cv.width !== px) { cv.width = px; cv.height = px; }
+  if (V25.on && t25Ready(w)) return t25TileJob(w, tx, ty, cv, GT.map.get(tx * 100003 + ty)); // 2.5D ash: relief from the height field (07o-terrain25)
   const g = cv.getContext('2d'), x0 = tx * S - P, y0 = ty * S - P;
   g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   const PT = paintGround(w); // painted ground (07c), or null while it loads / if it failed
@@ -443,6 +443,7 @@ function bakeTileJob(w, tx, ty, cv) {
 }
 function bakeTileStep(J) { // true once the tile is finished
   if (J.done) return true;
+  if (J.t25) return t25TileStep(J);
   if (J.gk && !J.gk.done) { gkTileStep(J.gk); return false; }
   bakeTileRest(J); J.done = true; return true;
 }
@@ -647,11 +648,12 @@ function addScar(s) { // remember it (so re-baked tiles get it) and stamp it int
   const w = G.world;
   w.scars.push(s); if (w.scars.length > 4000) w.scars.splice(0, 1000);
   if (GT.w !== w) return;
+  const lift = V25.on && t25Ready(w) ? t25At(w, s.x, s.y) * T25R.K : 0; // 2.5D: where that ground shows in a tile
   const S = GT.S, P = GT.P, e = s.r * 1.5 + P;
-  for (let ty = Math.floor((s.y - e) / S); ty <= Math.floor((s.y + e) / S); ty++) for (let tx = Math.floor((s.x - e) / S); tx <= Math.floor((s.x + e) / S); tx++) {
+  for (let ty = Math.floor((s.y - lift - e) / S); ty <= Math.floor((s.y - lift + e) / S); ty++) for (let tx = Math.floor((s.x - e) / S); tx <= Math.floor((s.x + e) / S); tx++) {
     const t = GT.map.get(tx * 100003 + ty); if (!t) continue;
     const k = t.k, g = t.cv.getContext('2d'), x0 = tx * S - P, y0 = ty * S - P;
-    g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); stampScar(g, s);
+    g.setTransform(k, 0, 0, k, -x0 * k, -(y0 + lift) * k); if (t.x25) t25Scar(w, g, s); else stampScar(g, s);
   }
 }
 /* jagged tectonic version of a lava crack: every segment split into short zig-zags (deterministic from the points; no RNG) */
@@ -670,6 +672,7 @@ function drawGround(w, vis, L, T, R, B) {
   if (ART.world !== w) buildWorldArt(w);
   const k = clamp(Math.round(BASE_SCALE * DPR * (typeof VIEW_ZOOM === 'number' ? VIEW_ZOOM : 1) * 4) / 4, 1, GT.cap); // the screen's density at the default zoom
   if (GT.w !== w) groundReset(w, k);
+  const rel = V25.on && t25Ready(w); if (rel) { t25Tick(w); if (T25R.live !== w) { T25R.live = w; gtStaleAll(); } } // 2.5D: digging; tiles baked before the relief art was ready
   // Resolution changes don't invalidate the terrain. Draw each cached tile at its
   // own density and refresh one at a time after the camera's path is covered.
   GT.k = k;
@@ -692,7 +695,7 @@ function drawGround(w, vis, L, T, R, B) {
   for (let ty = top; ty <= bottom; ty++) for (let tx = left; tx <= right; tx++) {
     const key = tx * 100003 + ty;
     let tile = GT.map.get(key);
-    if (!tile && first) { tile = { cv: bakeGroundTile(w, tx, ty), k, used: GT.frame }; GT.map.set(key, tile); }
+    if (!tile && first) { const J0 = bakeTileJob(w, tx, ty); while (!bakeTileStep(J0)); tile = { cv: J0.cv, k, used: GT.frame, tx, ty, x25: J0.x25 }; GT.map.set(key, tile); }
     const d = Math.abs((tx + 0.5) * S - mx) + Math.abs((ty + 0.5) * S - my);
     if (tile) {
       tile.used = GT.frame;
@@ -701,11 +704,12 @@ function drawGround(w, vis, L, T, R, B) {
       // Half-unit overlap hides seams.
       ctx.drawImage(tile.cv, (P - 0.5) * density, (P - 0.5) * density, (S + 1) * density, (S + 1) * density,
         tx * S - 0.5, ty * S - 0.5, S + 1, S + 1);
+      if (tile.x25) t25TileDraw(tile, tx, ty); // 2.5D: normals, molten light, the pieces that hide units behind cliffs
     } else {
       if (d < ud && !(GT.job && GT.job.key === key)) { urgent = key; ud = d; }
       // A 512-unit repeat contains exactly four tiles. Blit the corresponding
       // quadrant directly while the detailed terrain catches up with the camera.
-      const painted = paintGround(w);
+      const painted = rel ? { source: t25Bare() } : paintGround(w);
       if (painted && S === 256) {
         const im = painted.source, half = (im.naturalWidth || im.width) / 2;
         ctx.drawImage(im, (tx & 1) * half, (ty & 1) * half, half, half,
@@ -738,7 +742,8 @@ function drawGround(w, vis, L, T, R, B) {
     for (let n = 0; n < 12; n++) {
       if (!J) {
         const spare = performance.now() < AQ.deadline;
-        const key = urgent != null ? urgent : spare ? (ahead != null ? ahead : refresh) : null;
+        const dug = V25.on && refresh != null && GT.map.get(refresh).stale; // 2.5D: a fresh crater on screen goes before tiles nobody sees yet
+        const key = urgent != null ? urgent : spare ? (ahead != null && !dug ? ahead : refresh) : null;
         if (key == null) break;
         const tx = Math.round(key / 100003), ty = key - tx * 100003, old = GT.map.get(key);
         J = GT.job = bakeTileJob(w, tx, ty);
@@ -749,8 +754,8 @@ function drawGround(w, vis, L, T, R, B) {
       if (GT_SOFT) J.g.getImageData(0, 0, 1, 1);
       GT.stepMs += (performance.now() - ts - GT.stepMs) * 0.2; // what a step costs here, so the next one only starts if it should fit
       if (fin) {
-        if (J.old) { if (GT.map.get(J.key) === J.old) { if (GT.free.length < 8) GT.free.push(J.old.cv); J.old.cv = J.cv; J.old.k = J.k; J.old.stale = !!J.stale; } else if (GT.free.length < 8) GT.free.push(J.cv); }
-        else GT.map.set(J.key, { cv: J.cv, k: J.k, used: GT.frame, stale: !!J.stale });
+        if (J.old) { if (GT.map.get(J.key) === J.old) { if (GT.free.length < 8) GT.free.push(J.old.cv); J.old.cv = J.cv; J.old.k = J.k; J.old.stale = !!J.stale; J.old.x25 = J.x25; } else if (GT.free.length < 8) GT.free.push(J.cv); }
+        else GT.map.set(J.key, { cv: J.cv, k: J.k, used: GT.frame, stale: !!J.stale, tx: J.tx, ty: J.ty, x25: J.x25 });
         J = GT.job = null;
       }
       const used = performance.now() - t0, vis = urgent != null || (J ? J.vis : false);
@@ -763,6 +768,7 @@ function drawGround(w, vis, L, T, R, B) {
     for (let i = 0; i < arr.length - cap; i++) { GT.free.push(arr[i][1].cv); GT.map.delete(arr[i][0]); }
     if (GT.free.length > 8) GT.free.length = 8;
   }
+  if (rel) { t25Live(w, vis); return; } // 2.5D ash: lava, pools and creep are part of the relief tiles
   for (const cr of w.cracks) if (vis(cr.x, cr.y, cr.r)) gkCrackLive(w, cr); // the fissure is baked into the tiles; only its hot pockets breathe live
   // acid pools
   for (const p of w.pools) {
@@ -882,6 +888,7 @@ function drawNestSacs(n) { // spore sacs breathe in and out; the glow sits in th
 function drawNest(n) {
   if (n.fab) { drawFab(n); return; } // a Tithe fabricator (04f-machines)
   if (n.spire) { drawSpire(n); return; } // a Coda spire (04h-coda)
+  if (V25.on && t25Nest(n)) return; // the standing hive (07o-scenery25)
   paintNestWeb(n);
   for (const s of n.stalks) { // veined bulb on a fleshy stalk, breathing
     if (paintStalk(n, s)) continue;
@@ -1008,6 +1015,7 @@ function bakeRock(rk, k) {
   rk.spr = cv; rk.sprK = k; rk.sprH = H;
 }
 function drawRock(rk) {
+  if (V25.on && t25Rock(rk)) return; // 07o-scenery25
   if (paintRock(rk)) return;
   const k = GT.k || 2;
   if (!rk.spr || rk.sprK !== k) {
