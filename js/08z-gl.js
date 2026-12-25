@@ -35,6 +35,7 @@ const GLX = (() => {
      the glow map costs two draw calls, not two per light. A render-target switch is the most expensive thing a tile-based
      GPU (every Apple chip) can be asked to do. Parked batches are drawn when their surface is sampled (texOf), when a
      texture they name is about to change (settle), and at the end of the frame. */
+  let depOn = false; // X.depth is on: images carry their ground line
   const PARK = [], SPARE = []; let tDirty = false, advCopy = null, lastDrawn = null;
   // the paint of the primitive being emitted: colour, info word, and uv as an affine function of the device position
   let pCol = 0, pInfo = 0, pUA = 0, pUB = 0, pUC = 0, pVA = 0, pVB = 0, pVC = 0;
@@ -53,7 +54,7 @@ void main() { v_uv = a_uv; v_col = a_col; v_info = ivec4(a_info); v_bnd = a_bnd;
   const FS_SRC = `#version 300 es
 precision highp float;
 uniform sampler2D u_t0, u_t1, u_t2, u_t3, u_t4, u_t5, u_t6, u_t7, u_t8, u_t9, u_t10, u_t11, u_ramp;
-uniform highp sampler2D u_par;
+uniform highp sampler2D u_par; uniform sampler2D u_dep; uniform vec4 u_dk;
 in vec2 v_uv; in vec4 v_col; flat in ivec4 v_info; flat in vec4 v_bnd;
 out vec4 o;
 vec4 samp(int u, vec2 uv, vec2 dx, vec2 dy) {
@@ -68,7 +69,10 @@ vec4 ramp(float t, int row) { return texture(u_ramp, vec2(clamp(t, 0.0, 1.0) * (
 vec4 source() {
   int mode = v_info.x, unit = v_info.y & 15, row = v_info.z + v_info.w * 256;
   vec4 c = v_col;
-  if (mode == 1) { vec2 dx = dFdx(v_uv) * 0.75, dy = dFdy(v_uv) * 0.75; c *= samp(unit, clamp(v_uv, v_bnd.xy, v_bnd.zw), dx, dy); }
+  if (mode == 1) { vec2 dx = dFdx(v_uv) * 0.75, dy = dFdy(v_uv) * 0.75; c *= samp(unit, clamp(v_uv, v_bnd.xy, v_bnd.zw), dx, dy);
+    if (row > 0 && u_dk.x > 0.0) { // X.depth: hidden where the scene's surface stands nearer the camera than this sprite's ground line
+      vec4 s = texelFetch(u_dep, ivec2(gl_FragCoord.xy), 0);
+      if (s.a > 0.5) c *= 1.0 - smoothstep(u_dk.z, u_dk.w, u_dk.y - gl_FragCoord.y + s.b / s.a * u_dk.x - (float(row) - 8192.0)); } }
   else if (mode == 4) { c *= samp(unit, v_uv, dFdx(v_uv), dFdy(v_uv)); }
   else if (mode == 2) { c *= ramp(v_uv.x, row); }
   else if (mode == 3) {
@@ -152,6 +156,7 @@ void main() {
     for (let i = 0; i < NS; i++) gl.uniform1i(gl.getUniformLocation(p, 'u_t' + i), i);
     gl.uniform1i(gl.getUniformLocation(p, 'u_ramp'), 12); gl.uniform1i(gl.getUniformLocation(p, 'u_par'), 13);
     const d = gl.getUniformLocation(p, 'u_dst'); if (d) gl.uniform1i(d, 14);
+    const dp = gl.getUniformLocation(p, 'u_dep'); if (dp) gl.uniform1i(dp, 15);
     return { p, res: gl.getUniformLocation(p, 'u_res'), mode: gl.getUniformLocation(p, 'u_mode'), w: 0, h: 0 };
   }
   function initGL() {
@@ -578,7 +583,7 @@ void main() {
       const unit = slotFor(rec, !this.imageSmoothingEnabled ? SMP.near : rec.mips ? SMP.mip : SMP.lin);
       if (tint) { const ta = ga * tint[3]; pCol = ((ta * 255 + 0.5) << 24 | (tint[2] * ta + 0.5) << 16 | (tint[1] * ta + 0.5) << 8 | (tint[0] * ta + 0.5)) >>> 0; }
       else { const v = (ga * 255 + 0.5) | 0; pCol = (v << 24 | v << 16 | v << 8 | v) >>> 0; }
-      const info = (1 | unit << 8 | add) >>> 0;
+      const info = (1 | unit << 8 | add | (depOn && X.depthLine != null ? Math.max(1, Math.min(65535, Math.round(X.depthLine) + 8192)) << 16 : 0)) >>> 0;
       let u0 = sx / rec.w, u1 = (sx + sw) / rec.w, v0 = sy / rec.h, v1 = (sy + sh) / rec.h;
       // the sampled area never leaves the source rectangle (as the canvas does), so atlas cells can't bleed into each other
       let bu0 = (Math.min(sx, sx + sw) + 0.5) / rec.w, bu1 = (Math.max(sx, sx + sw) - 0.5) / rec.w, bv0 = (Math.min(sy, sy + sh) + 0.5) / rec.h, bv1 = (Math.max(sy, sy + sh) - 0.5) / rec.h;
@@ -971,6 +976,19 @@ void main() {
      inputs = [[uniformName, surface | image | canvas, 'lin'|'near'], ...] on units 0-11 (surfaces are the GL way up: sample them
      at gl_FragCoord.xy / size). set(gl, P) sets the other uniforms; P.u(name) is a cached uniform location. Blending is off. */
   const PASS = new Map();
+  /* 2.5D: let images drawn from here on hide behind tall things. src = a surface the size of the game buffer whose B / A is the
+     height of what is on screen (0..1) and A its coverage; px = device pixels that a height of 1 lifts a point up the screen;
+     near, far = how far (device px) a surface's ground line must be in front of the sprite's before the sprite starts to
+     fade and is gone. Then set X.depthLine to the device y of each sprite's ground point before its drawImage (null = always
+     in front). X.depth(null) ends it. src must not be drawn into in between. */
+  X.depthLine = null;
+  X.depth = function (src, px, near, far) {
+    if (!X.on || lost) return; X.flush(); depOn = !!src; X.depthLine = null;
+    const r = src ? texOf(src) : null, h = src ? src.height : 0;
+    if (r) { gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, r.tex); gl.bindSampler(15, SMP.near); }
+    gl.useProgram(PROG.p); curProg = PROG; gl.uniform4f(gl.getUniformLocation(PROG.p, 'u_dk'), r ? px : 0, h, near || 0, far || 1);
+  };
+
   X.pass = function (c, fs, inputs, set) {
     if (!X.on || lost) return false;
     const t = c._t || c; if (bTarget !== t) switchTo(t); flush();
@@ -992,7 +1010,7 @@ void main() {
     X.stats.draws++; X.stats.passes++; t.msDirty = !!t.msaa; nv = ni = 0; nslot = 0;
     return true;
   };
-  X.onRestore(() => PASS.clear());
+  X.onRestore(() => { PASS.clear(); depOn = false; });
   X.flush = () => { flush(); if (PARK.length) detour(drawParked); };
   X.warm = src => { if (X.on && !lost) texOf(src); }; // upload ahead of time (loading screens)
   X.has = src => { const r = TEX.get(src); return !!(r && r.tex && r.ep === ctxEpoch); };

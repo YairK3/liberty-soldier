@@ -334,12 +334,13 @@ function fx25At(x, y, h, s) {
 function fx25Draw() {
   if (!LIT25.on || !FX25.A || !FX25.n) return; fx25Start();
   const P = FX25.P, O = FX25.ORD, A = FX25.A, n = FX25.n, sy = D25.sy, hz = D25.hz, C = FX25_CELL, amb = fx25Amb(), ar = amb[0], ag = amb[1], ab = amb[2], DS = FX25_DIRS / TAU, sunA = LIT25.sunK > 0.05 ? Math.atan2(-LIT25.sunView[1], LIT25.sunView[0]) : -Math.PI / 2, X = FX25.xf, t = G.t;
+  lit25Depth(true); // from here on, hidden behind whatever stands nearer the camera
   // glow lying on the ground first
   ctx.globalCompositeOperation = 'lighter';
-  for (let z = n; z-- > 0;) { const q = P[O[z]]; if (q.k !== FX25_GLOWG || !q.on || q.delay > 0) continue; const k = q.t / q.life, s = q.tex === 'ring' ? q.s0 + (q.s1 - q.s0) * (1 - Math.pow(1 - k, 2.4)) : q.s1, a = fx25Fade(q, k); fx25Q(A[q.tex], 0, 0, 320, 320, q.x, d25Y(q.y, 0), s, s, q.rot, sy, q.r, q.g, q.b, q.tex === 'ring' ? a * a : a); }
+  for (let z = n; z-- > 0;) { const q = P[O[z]]; if (q.k !== FX25_GLOWG || !q.on || q.delay > 0) continue; lit25Line(q.y); const k = q.t / q.life, s = q.tex === 'ring' ? q.s0 + (q.s1 - q.s0) * (1 - Math.pow(1 - k, 2.4)) : q.s1, a = fx25Fade(q, k); fx25Q(A[q.tex], 0, 0, 320, 320, q.x, d25Y(q.y, 0), s, s, q.rot, sy, q.r, q.g, q.b, q.tex === 'ring' ? a * a : a); }
   // smoke, fire, earth, stones, flames: back to front ('lighter' and 'source-over' share a batch on an opaque buffer)
   for (let z = 0; z < n; z++) { const q = P[O[z]]; if (q.k > FX25_FLAME) break; if (!q.on || q.delay > 0) continue;
-    const k = q.t / q.life, s = fx25Size(q, k), a = fx25Fade(q, k); if (a < 0.01) continue;
+    const k = q.t / q.life, s = fx25Size(q, k), a = fx25Fade(q, k); if (a < 0.01) continue; lit25Line(q.y + s * 0.4);
     if (q.k === FX25_PUFF) {
       const hh = q.h > s * 0.34 ? q.h : s * 0.34 + q.h * 0.3, yy = d25Y(q.y, hh); // a puff on the ground sits on it instead of sinking halfway in
       const hot = q.heat > 0 ? q.heat * (1 - q.t / q.cool) : 0, l = fx25At(q.x, q.y, hh, s), S = s * 1.12, v = q.v * C;
@@ -363,12 +364,12 @@ function fx25Draw() {
   // sparks, embers, flashes on top
   ctx.globalCompositeOperation = 'lighter';
   for (let z = n; z-- > 0;) { const q = P[O[z]]; if (q.k < FX25_STREAK) break; if (!q.on || q.delay > 0 || q.k === FX25_MARK || q.k === FX25_GLOWG) continue;
-    const k = q.t / q.life, s = fx25Size(q, k); let a = fx25Fade(q, k); const yy = d25Y(q.y, q.h);
+    const k = q.t / q.life, s = fx25Size(q, k); let a = fx25Fade(q, k); const yy = d25Y(q.y, q.h); lit25Line(q.y + s * 0.4);
     if (q.k === FX25_STREAK) { const sx = q.vx, su = q.vy * sy - q.vh * hz, sp = Math.sqrt(sx * sx + su * su); fx25Q(A.trace_01, 0, 0, 256, 256, q.x, yy, s * 2.4, Math.max(s * 1.5, sp * q.str * 0.62), Math.atan2(su, sx) + Math.PI / 2, 1, q.r, q.g * (1 - k * 0.45), q.b * (1 - k * 0.7), a); }
     else if (q.k === FX25_EMBER) { a *= 0.6 + 0.4 * Math.sin(t * q.flick + q.rot); fx25Q(A.dot, 0, 0, 128, 128, q.x, yy, s * 1.7, s * 1.7, 0, 1, 255, q.g * (1 - k * 0.5), q.b * (1 - k), a); }
     else if (q.k === FX25_FLASH) { const T = A[q.tex], w = T.width; fx25Q(T, 0, 0, w, w, q.x, yy, s, s, q.rot, 1, q.r, q.g, q.b, a); }
     else { const sx = q.vx, su = q.vy * sy - q.vh * hz, sp = Math.sqrt(sx * sx + su * su) || 0.01, L = q.len * sp * 0.5; fx25Q(q.tex, 0, 0, 256, 256, q.x + sx / sp * L * 0.86, yy + su / sp * L * 0.86, s, Math.max(L, s * 0.5), Math.atan2(su, sx) + Math.PI / 2, 1, q.r, q.g, q.b, a); } }
-  fx25End();
+  lit25Depth(false); fx25End();
 }
 
 /* the bloom map: E(x, y, radius, 'r,g,b', alpha) in screen-world coordinates */

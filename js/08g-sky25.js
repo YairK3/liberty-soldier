@@ -312,18 +312,20 @@ function sky25Draw() {
   { const A = s.air, m = s.amb, q = LIT25.sunK; for (let i = 0; i < 3; i++) A[i] = m ? m[i] : i === 0 ? 0.17 + 0.83 * q : i === 1 ? 0.2 + 0.78 * q : 0.3 + 0.65 * q; }
   const g = s25open(), Q = s.Q; if (n.we) s25air();
   const storm = Math.max(s25weather('ashstorm'), s25weather('duststorm')), ash = s25weather('ash'), as = s25weather('ashstorm'), rain = s25weather('acidrain');
-  g.globalCompositeOperation = 'source-over';
+  lit25Depth(true); g.globalCompositeOperation = 'source-over';
   if (ash || as) s25ash(Math.min(1, ash + as * 0.6), as > 0); if (storm) s25grit(storm, s25weather('duststorm') ? S25GD : S25GW);
-  for (let i = 0; i < n.sh; i++) s25shell(Q.sh[i], i); for (let i = 0; i < n.la; i++) s25laser(Q.la[i]); for (let i = 0; i < n.st; i++) s25strike(Q.st[i]);
+  for (let i = 0; i < n.sh; i++) { const o = Q.sh[i]; lit25Line(o.y - o.d.sy * o.d.H * (1 - o.k)); s25shell(o, i); } for (let i = 0; i < n.la; i++) { lit25Line(Q.la[i].y); s25laser(Q.la[i]); } for (let i = 0; i < n.st; i++) { lit25Line(Q.st[i].y); s25strike(Q.st[i]); }
+  lit25Line(null);
   g.globalCompositeOperation = 'lighter';
   if (ash || as) s25embers(Math.max(ash, as), as > 0); if (rain) s25rain(rain, false);
-  for (let i = 0; i < n.co; i++) s25column(Q.co[i], i); if (n.tr) s25tracers();
+  for (let i = 0; i < n.co; i++) { lit25Line(Q.co[i].y); s25column(Q.co[i], i); } if (n.tr) s25tracers();
+  lit25Depth(false);
   s25close();
 }
 const S25GW = [150, 120, 100], S25GD = [184, 138, 92];
 function s25tracers() {
   const s = SKY25, S = s.S, q = s.Q.tr, sy = D25.sy;
-  for (let i = 0; i < s.n.tr; i++) { const o = q[i], c = o.c, X0 = o.x0, Y0 = d25Y(o.y0, o.h0), X1 = o.x1, Y1 = d25Y(o.y1, o.h1), w = o.w, mx = X1 - (X1 - X0) * 0.3, my = Y1 - (Y1 - Y0) * 0.3;
+  for (let i = 0; i < s.n.tr; i++) { const o = q[i], c = o.c; lit25Line(Math.max(o.y0, o.y1)); const X0 = o.x0, Y0 = d25Y(o.y0, o.h0), X1 = o.x1, Y1 = d25Y(o.y1, o.h1), w = o.w, mx = X1 - (X1 - X0) * 0.3, my = Y1 - (Y1 - Y0) * 0.3;
     { const gx0 = X0, gy0 = d25Y(o.y0, 0), gy1 = d25Y(o.y1, 0); s25line(S.streak, gx0, gy0, X1 + w * 6, gy1 + (gy1 - gy0) * 0.04, w * 13 * (0.6 + 0.4 * sy), c[0], c[1] * 0.75, c[2] * 0.6, 0.13); s25q(S.halo, X1, gy1, w * 26, w * 26 * sy, 1, 0, c[0], c[1], c[2], 0.16); } // light on the ground beneath
     s25line(S.streak, X0, Y0, X1 + (X1 - X0) * 0.02, Y1 + (Y1 - Y0) * 0.02, w * 7.5, c[0], c[1] * 0.72, c[2] * 0.5, 0.3); s25line(S.streak, X0, Y0, X1, Y1, w * 2.3, c[0], c[1], c[2], 1);
     s25line(S.streak, mx, my, X1, Y1, w * 1.35, 255, 250, 235, 1); s25q(S.halo, X1, Y1, w * 9, w * 9, 1, 0, c[0], c[1], c[2], 0.75); }

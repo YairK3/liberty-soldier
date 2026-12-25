@@ -33,8 +33,9 @@ const LIT25 = {
   // the sun in view space: tools/bake/lib.js LIGHT read as a direction on the tilted screen (left, up, toward the camera)
   sunView: (() => { const l = [-0.6, 0.8, 0.9], n = Math.hypot(...l); return l.map(v => v / n); })(),
   sunK: 1, // share of daylight that comes from the sun (0 at night); set by the caller or atmosphere
+  sunBaked: false, // true: the sprites' colour already holds the sun and its shadows, so only the point lights shade them
   spec: 0.35, debug: 0, // debug 1: normals, 2: shadows only, 3: point lights only
-  L: [], n: 0, cam: { k: 1, ox: 0, oy: 0 },
+  ep: 0, L: [], n: 0, cam: { k: 1, ox: 0, oy: 0 },
   arrP: new Float32Array(24 * 4), arrC: new Float32Array(24 * 4),
 };
 function lit25Enabled() { return !!(D25.on && typeof GLX !== 'undefined' && GLX.on && (typeof fxOn !== 'function' || fxOn())); }
@@ -55,6 +56,29 @@ function lit25Begin(w, h, cam) {
 /* the NH buffer's context, with the same transform as g (the game context) so a sprite's -nh cell lands on its colour cell */
 function lit25Ctx(g) { if (!LIT25.on) return null; const c = LIT25.nh.getContext(); if (g) c.setTransform(g.getTransform()); return c; }
 
+/* An -nh atlas made on the GPU from baked images: n = world-space normals (rgb = n * 0.5 + 0.5; x right, y toward the camera's
+   side, z up), h = height above the ground (hMax world units at 255), col = the colour atlas (its alpha is the coverage).
+   Half the size of col, kept until the images go; returns null until all three have loaded. Draw it like the colour atlas with
+   source rectangles scaled by .width / col.width. */
+const LIT25_AT = new WeakMap();
+const LIT25_CONV = `#version 300 es
+precision highp float;
+uniform sampler2D u_dst, u_c, u_n, u_hh; uniform vec2 u_px; uniform float u_sy, u_hz, u_hk; out vec4 o;
+void main() {
+  vec2 uv = vec2(gl_FragCoord.x, 1.0 / u_px.y - gl_FragCoord.y) * u_px; vec4 t = vec4(0.0);
+  for (int i = 0; i < 4; i++) { vec2 p = uv + (vec2(i & 1, i >> 1) - 0.5) * 0.5 * u_px; float a = textureLod(u_c, p, 0.0).a; vec3 n = normalize(textureLod(u_n, p, 0.0).rgb * 2.0 - 1.0 + 1e-5);
+    t += vec4(n.x * 0.5 + 0.5, (-n.y * u_sy + n.z * u_hz) * 0.5 + 0.5, textureLod(u_hh, p, 0.0).r * u_hk, 1.0) * a; }
+  o = clamp(t * 0.25, 0.0, 1.0);
+}`;
+function lit25Atlas(col, n, h, hMax) {
+  if (!LIT25.on) return null; let s = LIT25_AT.get(col); if (s && s.ep === LIT25.ep) return s;
+  for (const i of [col, n, h]) if (!i || (i.complete === false) || !(i.naturalWidth || i.width)) return null;
+  const w = (col.naturalWidth || col.width) >> 1, hh = (col.naturalHeight || col.height) >> 1; if (s) s.destroy(); s = GLX.surface(w, hh); s.ep = LIT25.ep;
+  if (!GLX.pass(s, LIT25_CONV, [['u_c', col], ['u_n', n], ['u_hh', h]], (gl, U) => { gl.uniform2f(U.u('u_px'), 1 / w, 1 / hh); gl.uniform1f(U.u('u_sy'), D25.sy); gl.uniform1f(U.u('u_hz'), D25.hz); gl.uniform1f(U.u('u_hk'), (hMax || 255) / LIT25.HMAX); })) { s.destroy(); return null; }
+  LIT25_AT.set(col, s); return s;
+}
+if (typeof GLX !== 'undefined') GLX.onRestore(() => { LIT25.ep++; }); // a lost context empties them
+
 /* a point light for this frame: world x, y, height h (units), radius r, colour 'r,g,b' or [r,g,b] (0-255), intensity a,
    sh = casts shadows (the brightest LIT25.MAXSH with sh get them) */
 function lit25Light(x, y, h, r, col, a, sh) {
@@ -69,10 +93,15 @@ function lit25FromEvents() {
   for (const l of LIGHTS) if (l.life > 0) { const f = Math.max(0, l.life / l.max); lit25Light(l.x, l.y, l.h25 != null ? l.h25 : (l.sh ? Math.min(90, l.r * 0.18) : 24), l.r, l.col, l.a * f * 1.4, l.sh); }
 }
 
+/* Effects drawn after the light pass, between lit25Depth(true) and lit25Depth(false), go behind tall things: call lit25Line(y)
+   with the world y an effect stands on before drawing it (null: always in front). Needs the camera of lit25Begin. */
+function lit25Depth(on) { const k = LIT25.cam.k; GLX.depth(on && LIT25.on ? LIT25.nh : null, LIT25.HMAX * D25.hz * k, 5 * k, 16 * k); }
+function lit25Line(y) { GLX.depthLine = y == null ? null : (y * D25.sy - LIT25.cam.oy) * LIT25.cam.k; }
+
 const LIT25_FS = `#version 300 es
 precision highp float;
 uniform sampler2D u_dst, u_nh, u_lm;
-uniform vec2 u_res, u_o; uniform float u_k, u_sy, u_hz, u_hmax, u_lmOn, u_sunK, u_spec; uniform vec3 u_sun;
+uniform vec2 u_res, u_o; uniform float u_k, u_sy, u_hz, u_hmax, u_lmOn, u_sunK, u_spec, u_live; uniform vec3 u_sun;
 uniform int u_n, u_ns, u_dbg; uniform vec4 u_LP[24], u_LC[24];
 out vec4 o;
 vec4 NH(vec2 dev) { return texelFetch(u_nh, ivec2(dev.x, u_res.y - 1.0 - dev.y), 0); }
@@ -88,7 +117,7 @@ float march(vec3 P, vec3 D, float far, int steps) {
     if (dv.x < 0.0 || dv.y < 0.0 || dv.x >= u_res.x || dv.y >= u_res.y) break;
     vec4 s = NH(dv); float hb = s.b / max(s.a, 0.004) * u_hmax, d = hb - Q.z;
     // the visible surface at Q's pixel is d above Q along the view ray: Q is inside it if that surface isn't far in front
-    if (s.a > 0.5 && d > 1.5 && d / u_sy < 70.0) sh = min(sh, 1.0 - clamp(d / (2.0 + t * 0.07), 0.0, 1.0));
+    if (s.a > 0.5 && d > 2.0 + t * 0.03 && d / u_sy < 70.0) sh = min(sh, 1.0 - clamp((d - 2.0 - t * 0.03) / (2.0 + t * 0.07), 0.0, 1.0));
     if (sh < 0.02) break;
   }
   return sh;
@@ -107,11 +136,11 @@ void main() {
   vec3 P = vec3(ws.x, (ws.y + h * u_hz) / u_sy, h);
   // sun and sky reshape the flat light map: flat open ground keeps exactly what the light map says
   float sunL = max(dot(N, u_sun), 0.0), shS = 1.0;
-  if (u_sunK > 0.02 && dot(N, u_sun) > 0.0) shS = march(P + N * 1.5, u_sun, 340.0, 22);
+  if (u_live > 0.5 && u_sunK > 0.02 && dot(N, u_sun) > 0.0) shS = march(P + N * 2.5, u_sun, 340.0, 22);
   float ambK = 1.0 - 0.7 * u_sunK;
   float base = ambK * (0.62 + 0.38 * N.z) + (1.0 - ambK) * sunL * shS;
   float flat0 = ambK + (1.0 - ambK) * u_sun.z;
-  float shape = clamp(base / flat0, 0.0, 1.6);
+  float shape = u_live > 0.5 ? clamp(base / flat0, 0.0, 1.6) : 1.0; // baked sun: the colour art already has it
   vec3 lm = u_lmOn > 0.5 ? texture(u_lm, gl_FragCoord.xy / u_res).rgb : vec3(1.0);
   vec3 light = lm * shape, pts = vec3(0.0), spec = vec3(0.0);
   for (int i = 0; i < 24; i++) {
@@ -121,7 +150,7 @@ void main() {
     vec3 L = Dv / max(d, 0.001);
     float at = 1.0 - d / LP.w; at *= at; float nl = dot(N, L);
     float wrap = max((nl + 0.15) / 1.15, 0.0); if (wrap <= 0.0) continue;
-    float sh = 1.0; if (i < u_ns && LC.w > 0.5) sh = march(P + N * 1.5, L, min(d, 300.0), 14);
+    float sh = 1.0; if (i < u_ns && LC.w > 0.5) sh = march(P + N * 2.5, L, min(d, 300.0), 14);
     vec3 c = LC.rgb * at * sh;
     pts += c * wrap;
     vec3 H = normalize(L + C); spec += c * pow(max(dot(N, H), 0.0), 24.0) * nh.a;
@@ -147,7 +176,7 @@ function lit25Pass(lm, target) {
   return GLX.pass(T, LIT25_FS, inputs, (gl, U) => {
     gl.uniform2f(U.u('u_res'), T.width, T.height); gl.uniform2f(U.u('u_o'), cam.ox, cam.oy); gl.uniform1f(U.u('u_k'), cam.k);
     gl.uniform1f(U.u('u_sy'), D25.sy); gl.uniform1f(U.u('u_hz'), D25.hz); gl.uniform1f(U.u('u_hmax'), LIT25.HMAX);
-    gl.uniform1f(U.u('u_lmOn'), lm ? 1 : 0); gl.uniform1f(U.u('u_sunK'), LIT25.sunK); gl.uniform1f(U.u('u_spec'), LIT25.spec);
+    gl.uniform1f(U.u('u_lmOn'), lm ? 1 : 0); gl.uniform1f(U.u('u_live'), LIT25.sunBaked ? 0 : 1); gl.uniform1f(U.u('u_sunK'), LIT25.sunK); gl.uniform1f(U.u('u_spec'), LIT25.spec);
     gl.uniform3f(U.u('u_sun'), sun[0] / sn, sun[1] / sn, sun[2] / sn);
     gl.uniform1i(U.u('u_n'), n); gl.uniform1i(U.u('u_ns'), n); gl.uniform1i(U.u('u_dbg'), LIT25.debug | 0);
     gl.uniform4fv(U.u('u_LP'), P); gl.uniform4fv(U.u('u_LC'), Cc);

@@ -16,3 +16,7 @@
   add('fire', () => { fx25Fire(-60, 30, 34, 9); fx25Fire(-150, 70, 14, 9); fx25Fire(60, 90, 20, 9); fx25Fire(10, -70, 11, 9); }, { time: 1.2 });
   add('impact', () => { fx25Impact(-280, 0, 14, 1, 0.2, 4, 'a'); fx25Impact(-40, 0, 14, 1, 0.2, 4, 'b'); fx25Impact(200, 60, 24, 1, 0.2, 4, 'c'); }, { time: 0.06 });
 }
+
+/* things standing in front of effects: a blast behind the titan, a laser and a signal column behind it, one of each in front */
+LAB_SCENES.behind = { time: 0.35, step: dt => fx25Update(dt), start() { fx25Clear(); fx25Blast(215, -215, 0, 105, 'a'); fx25Blast(-330, 330, 0, 70, 'a'); },
+  under(g) { sky25Column(-215, 160, '90,200,255', 1); sky25Column(-150, 265, '255,200,80', 1); sky25Laser(60, -190, 1.3, 14); sky25Lights(); fx25Lights(); sky25DrawGround(); fx25DrawGround(); }, over(g) { fx25Draw(); sky25Draw(); } };
