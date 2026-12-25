@@ -7,6 +7,8 @@
 - The ash planet has its own 2.5D world in the preview: ash dunes, basalt and scree, glowing lava, boulders, basalt columns, burnt trees and hives that stand up from the ground. You fade tall things by walking behind them.
 - The 2.5D preview has real height on the ash planet: plateaus with ramps, trenches, grenades on true arcs, bugs thrown by blasts that spin, bounce and pile up, bombs that dig craters you can take cover in, cliffs that stop shots, and a damage bonus from high ground. The normal game is unchanged.
 - 2.5D preview: bugs next to fire and in the torch keep their detail instead of turning white, and blasts light the side that faces them with clean shadows.
+- 2.5D preview: bugs killed by a blast tumble head over heels through the air, belly and all, over their own shadow, and heaps of bodies lie on top of the blood instead of under it.
+- 2.5D preview: legs, Descants and bodies catch the light of fire and explosions on the side that faces it, like the rest of the bug.
 
 ## 2026-12-19 · Playtest and balance pass
 - Bosses: the Diapason and the Escheat are tougher and take real heavy weapons. They used to die to three Precision Strikes or one machine-gun belt in the back; expect a fight of a few minutes with a resupply. The Escheat's rear core now needs a gun that pierces light armour, its chin gun actually tracks you (it used to snap to the wrong side), hits harder and takes longer to shoot off. The Cantor has about 55% more health.

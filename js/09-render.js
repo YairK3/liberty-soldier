@@ -251,7 +251,7 @@ function draw(dt) {
   for (const d of DECALS) {
     if (!d.on || !vis(d.x, d.y, d.r)) continue;
     if (d.kind === 4) { drawCrater(d); continue; }
-    if (d.kind === 3) { drawCorpse(d); continue; }
+    if (d.kind === 3) { if (!V25.on) drawCorpse(d); continue; } // 2.5D: after the blood, below
     if (d.kind === 6) { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
     if (d.kind === 2) { ctx.globalAlpha = 0.85; ctx.drawImage(ART.hazeDark, d.x - d.r * 1.5, d.y - d.r * 1.5, d.r * 3, d.r * 3); ctx.globalAlpha = 1; continue; } // soft scorch
     if (d.kind === 1 && ctx.gl) { const R = d.r * SPLAT_K; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.drawImage(splatSprite(d.color), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
@@ -265,6 +265,7 @@ function draw(dt) {
   }
 
   if (g25) g25Ground(); // burnt marks, spatter and shadows of what is in the air
+  if (V25.on) drawCorpses25(vis);
   // uplinks and the extraction pad
   for (const t of w.terminals) {
     if (!vis(t.x, t.y, t.r + 30)) continue;

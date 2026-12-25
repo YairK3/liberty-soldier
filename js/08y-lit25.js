@@ -47,6 +47,13 @@ function lit25Begin(w, h, cam) {
 }
 /* the NH buffer's context, with the same transform as g (the game context) so a sprite's -nh cell lands on its colour cell */
 function lit25Ctx(g) { if (!LIT25.on) return null; const c = LIT25.nh.getContext(); if (g) c.setTransform(g.getTransform()); return c; }
+/* a shape cell under g's transform, raised by h0 world units at its left edge and h1 at its right: for whatever is off the ground or stands on a
+   plateau, since the buffer holds absolute heights (ground included) and baked cells start at 0. h0 may be negative (cells baked with room below). */
+const LIT25_H = [0, 0];
+function lit25Shape(g, im, sx, sy, sw, sh, dx, dy, dw, dh, h0, h1) {
+  const c = lit25Ctx(g); if (!c || !im) return false; LIT25_H[0] = h0 / LIT25.HMAX; LIT25_H[1] = (h1 == null ? h0 : h1) / LIT25.HMAX;
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; GLX.shape = LIT25_H; c.drawImage(im, sx, sy, sw, sh, dx, dy, dw, dh); GLX.shape = null; return true;
+}
 
 /* An -nh atlas made on the GPU from baked images: n = world-space normals (rgb = n * 0.5 + 0.5; x right, y toward the camera's
    side, z up), h = height above the ground (hMax world units at 255), col = the colour atlas (its alpha is the coverage).
@@ -82,7 +89,7 @@ function lit25Light(x, y, h, r, col, a, sh) {
 /* event lights (addLight in 08-fx) come in here with a height while 2.5D is on; renderLighting skips their flat sprite */
 function lit25FromEvents() {
   if (!LIT25.on || typeof LIGHTS === 'undefined') return;
-  for (const l of LIGHTS) if (l.life > 0) { const f = Math.max(0, l.life / l.max); lit25Light(l.x, l.y, l.h25 != null ? l.h25 : (l.sh ? Math.min(90, l.r * 0.18) : 24), l.r, l.col, l.a * f * 1.4, l.sh); }
+  for (const l of LIGHTS) if (l.life > 0) { const f = Math.max(0, l.life / l.max); lit25Light(l.x, l.y, (l.h25 != null ? l.h25 : (l.sh ? Math.min(90, l.r * 0.18) : 24)) + d25G(l.x, l.y), l.r, l.col, l.a * f * 1.4, l.sh); }
 }
 
 /* Effects drawn after the light pass, between lit25Depth(true) and lit25Depth(false), go behind tall things: call lit25Line(y)
