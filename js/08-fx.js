@@ -238,12 +238,13 @@ function renderLighting(w, sx, sy, vis, dt) {
   if (fx2On()) fx2Glow(E); // fire and flashes bloom (08e-fx2)
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
-  const PGR = paintGround(w);
-  if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); if (P25.on) sw25GlowAll(gg, vis); else paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  const PGR = paintGround(w), rel = V25.on && t25Ready(w); // rel: the 2.5D ash world lights its own lava, rocks and hives (07o-scenery25)
+  if (rel) { t25Lights(L, gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); if (P25.on) sw25GlowAll(gg, vis); else paintGlowBugs(gg, w, vis); if (!rel) paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   if (FX.glowStrength) paintGlowObjectives(gg, w, vis);
   if (V25.on) pl25GlowAll(gg); // 07p-player25
-  if (FX.glowStrength && typeof sceneryGlow === 'function') { sceneryGlow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; } // AAA scenery hook (07l): rock fissures, nest throats and sacs, set dressing
-  for (const cr of w.cracks) {
+  if (!rel && FX.glowStrength && typeof sceneryGlow === 'function') { sceneryGlow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; } // AAA scenery hook (07l): rock fissures, nest throats and sacs, set dressing
+  if (!rel) for (const cr of w.cracks) {
     if (!vis(cr.x, cr.y, cr.r + 60)) continue;
     const pulse = 0.8 + 0.2 * Math.sin(t * 2 + cr.ph);
     const J = crackJag(cr), path = (g) => { g.beginPath(); for (const l of J) { g.moveTo(l[0], l[1]); for (let k = 2; k < l.length; k += 2) g.lineTo(l[k], l[k + 1]); } };
@@ -253,7 +254,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + cc + ',' + 0.45 * pulse + ')'; gg.lineWidth = 3.5; path(gg); gg.stroke();
   }
   // hives: glowing bug-hole throats and pulsing spore stalks (cyan creep light only on creep worlds)
-  for (const n of w.nests) {
+  if (!rel) for (const n of w.nests) {
     if (!vis(n.x, n.y, 260) || n.fab || n.spire) continue; // fabricators light themselves in machLights
     if (w.pal.creep) L(n.x, n.y, n.creepR * 1.25, '90,200,220', n.dead ? 0.12 : 0.32);
     if (n.dead) continue;
@@ -262,7 +263,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (n.sacs) { L(n.x, n.y, 230, '140,255,80', 0.22); for (const q of n.sacs) { const pu = 0.5 + 0.5 * Math.sin(t * 2.4 + q.ph); E(q.x, q.y, q.s * 3.2, '160,255,90', 0.45 + 0.45 * pu); } } // spore sacs in the web
     if (w.pal.creep) for (const s of n.spores) E(n.x + s.x + Math.sin(t * 0.6 + s.ph) * 8, n.y + s.y + Math.cos(t * 0.5 + s.ph) * 6, 16, '120,255,235', 0.7);
   }
-  if (w.deco && w.deco.kind === 'ash') {
+  if (!rel && w.deco && w.deco.kind === 'ash') {
     for (const e of w.deco.embers) E(e.x, e.y, 7, '255,120,40', 0.45 + 0.3 * Math.sin(t * 3 + e.ph));
     for (const rk of w.rocks) if (rk.det && vis(rk.x, rk.y, rk.r)) { L(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 1.1, '255,110,40', 0.12); E(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 0.3, '255,110,40', 0.16); }
   }
@@ -270,8 +271,8 @@ function renderLighting(w, sx, sy, vis, dt) {
     const s = w.scars[i]; if (s.t0 == null) continue; const age = t - s.t0; if (age > 2.5 || age < 0) break;
     if (s.k === 4) { const f = 1 - age / 2.5; L(s.x, s.y, s.r * 1.8, '255,110,30', 0.4 * f); E(s.x, s.y, s.r * 0.7, '255,120,40', 0.55 * f * f); if (age < 0.35) E(s.x, s.y, s.r * 1.1, '255,190,110', (1 - age / 0.35) * 0.5); } // scorch: a hot flash, then embers cooling
   }
-  for (const pl of w.pools) { L(pl.x, pl.y, pl.r * 3.2, w.pal.pool[3], 0.45); E(pl.x, pl.y, pl.r * 1.3, w.pal.pool[3], 0.5); }
-  for (const m of w.maws) { L(m.x, m.y, m.r * 3, '255,50,80', 0.3); E(m.x, m.y, m.r * 0.9, '255,60,90', 0.4); }
+  if (!rel) for (const pl of w.pools) { L(pl.x, pl.y, pl.r * 3.2, w.pal.pool[3], 0.45); E(pl.x, pl.y, pl.r * 1.3, w.pal.pool[3], 0.5); }
+  if (!rel) for (const m of w.maws) { L(m.x, m.y, m.r * 3, '255,50,80', 0.3); E(m.x, m.y, m.r * 0.9, '255,60,90', 0.4); }
   // objectives
   for (const tm of w.terminals) {
     const col = tm.done ? '80,230,150' : tm.unlocked ? '80,190,255' : '255,210,80';

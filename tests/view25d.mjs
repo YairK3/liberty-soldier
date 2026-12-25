@@ -12,11 +12,11 @@ async function view(query, on) {
   const page = fx.page;
   await page.goto(fx.url + query);
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate(async () => {
     const out = { on: V25.on, ky: V25.KY, kz: V25.KZ };
     SAVE.difficulty = 1; SAVE.diffSet = true; G.wantTut = false; SAVE.tutDone = true; window.__faction = 'bugs';
     document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
-    startMission(5); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
+    startMission(5); await paintLoadAll(paintBiomeOf(G.world), null, 60000); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
     const p = G.player; p.dropT = p.climbT = p.reinforce = 0; p.hp = 1e9;
     G.zoom = 1.2; SCALE = BASE_SCALE * G.zoom; G.cam.x = p.x + 30; G.cam.y = p.y - 20;
     const near = (a, b) => Math.abs(a - b) < 1e-3;
@@ -43,6 +43,11 @@ async function view(query, on) {
       out.fx = { on: g25On(), n: FX25.n, lights: LIT25.n, up: lum(X, Y, 90) - b0[1], foot: lum(X, Y, 0) - b0[0] };
       G.lasers.push({ x: X, y: Y, life: 8 }); draw(1 / 60); out.beam = SKY25.n.la; G.lasers.length = 0;
     } else out.idle = !LIT25.on && !g25On();
+    if (V25.on) { // the ash terrain and scenery (07o)
+      const w = G.world, T = [...GT.map.values()], rk = w.rocks.map(r => ({ x: r.x, y: r.y, r: r.r })); let bad = 0; for (const r of w.rocks) { const v = t25Skin(w, r), c = T25S[v.n].v[v.i], f = c[2] * v.k / (r.r || 1); if (f < 0.98 || f > 1.1) bad++; }
+      const z0 = t25At(w, p.x, p.y), hf = w.h25 || (w.h25 = { cliffs: [], ramps: [], trenches: [], craters: [] }); hf.craters.push({ x: p.x, y: p.y, r: 60, d: 24 }); for (const t of T) t.stale = false; h25Changed(p.x, p.y, 78); t25Tick(w);
+      out.terr = { ready: t25Ready(w), tiles: T.length, relief: T.filter(t => t.x25).length, bad, moved: rk.some((r, i) => r.x !== w.rocks[i].x || r.r !== w.rocks[i].r), dug: z0 - t25At(w, p.x, p.y), stale: T.filter(t => t.stale).length, files: t25Files().concat(t25SceneFiles()).filter(n => !pimg(n)) };
+    } else out.terr = { ready: t25Ready(G.world), relief: [...GT.map.values()].filter(t => t.x25).length, asked: Object.keys(PAINT.img).filter(n => n.startsWith('t25/')).length };
     return out;
   });
   check(r.on === on && (on ? Math.abs(r.ky - 0.81915) < 1e-4 : r.ky === 1 && r.kz === 0), 'the switch is ' + (on ? 'on' : 'off'));
@@ -54,6 +59,9 @@ async function view(query, on) {
   check(r.play === 'play' && r.left === 0, 'a short fight on level 5 plays and draws');
   if (r.fx) check(r.fx.on && r.fx.n > 50 && r.fx.lights > 0 && r.fx.up > 25 && r.fx.foot > 25 && r.beam === 1, 'an explosion lights the ground and stands up from it, and the orbital laser is drawn as a beam ' + JSON.stringify(r.fx));
   else check(r.idle, 'the 2.5D light and effects stay off here');
+  const t = r.terr;
+  if (on) check(t.ready && t.relief > 0 && t.relief === t.tiles && !t.bad && !t.moved && t.dug > 15 && t.stale > 0 && t.stale < t.tiles && !t.files.length, 'the ash ground is drawn with relief, rock art fits its collision circle, and a dug crater re-bakes only the tiles around it ' + JSON.stringify(t));
+  else check(!t.ready && !t.relief && !t.asked, 'top-down loads and draws none of the 2.5D terrain');
   // the Swarm (07q-swarm25*): its own art in 2.5D, not a byte of it top-down
   const sw = await page.evaluate(async () => {
     const got = () => Object.keys(PAINT.img).filter(n => n.startsWith('sw25-')).length, o = { asked: got() };
