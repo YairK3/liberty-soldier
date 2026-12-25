@@ -17,6 +17,12 @@ because menu canvases are drawn from above.
   Square cells; the ground point (0, 0, 0) is at (0.5, ay) of every cell.
 - Layers: `sw25-<type>-r` rear, `-f` front (cut where the rear is nearer the camera, so drawing r then f is correct from every
   side), `-g` glow (half res), `-s` ground shadow (quarter res, centred on the ground point, ay 0.5), `-d` corpse with shadow (16 yaws, 4 columns).
+- `-t` the dead bug in the air (every type but the titan): 16 yaws (columns) x 12 steps of a flip (rows) about one skew axis (`TUM25` in
+  swarm-models.js), no shadow, lit without a ground under it (`uTum` turns the camera and the sun around the model). Step 0 = the pose of `-d`.
+  `sw25Flip(d, n)` picks the step from `d.pitch` and `d.roll`; a body leaning in a pile uses it too. `layers=t` bakes only these
+  (flyer: `only=flyer25 layers=t`), 30 to 110 s per type.
+- `drawCorpses25(vis)` (09-render, right after `g25Ground()`) draws every corpse above blood and scorch marks: flat ones at once, those with
+  `d.z > 1` or `d.lv > 0` through the depth queue, with `sw25CorpseShade` on the ground under them. The top-down view still draws corpses in the decal loop.
 - `-nh` shape for the light pass (half res): view normal x, y in RG, height / 512 world units in B. `sw25Shape` draws it into `lit25Ctx(g)`
   when the lighting code provides that; legs have no shape layer.
 - `-o` (titan only): the front layer with the maw open, used while it aims and fires.
@@ -77,6 +83,7 @@ The generic body loop skips `flyer`; `flyer25` writes `types.flyer` with only a 
 | `sw25-flyer25` | the whole Descant: 24 yaws (columns) x 8 rows: wing stroke 0-5 (up to down, played ping-pong), 6 dive (wings folded, talons out), 7 screech (reared, wings flared, maw lit). The anchor (cell centre) is the BODY CENTRE, not the ground point |
 | `sw25-flyer25-s` | the same 24 x 8 as ground shadows, then the same 8 rows again blurred (for height) |
 | `sw25-flyer-d` | corpse with crumpled wings and shadow, 16 yaws |
+| `sw25-flyer-t` | the dead Descant falling with its wings spread, 16 yaws x 12 steps of a flip |
 | `sw25-mound-ash`, `sw25-mound-g` | 16 yaws x (2 travelling + 3 swelling frames); glow of the swell |
 | `sw25-breach-ash` | 16 yaws x 3 frames: head and spades through the crust, reared up, coming down over the rim |
 | `sw25-clods-ash` | 8 loose clods |

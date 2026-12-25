@@ -695,6 +695,13 @@ function tiltFrame(b, p, pad) { // span (in radii) and centre height for a squar
   const z0 = b.zmin || 0, cp = Math.cos(p), sp = Math.sin(p), rad = Math.abs(b.cx) + b.rad + pad, w = 2 * rad, h = 2 * rad * sp + (b.zmax - z0) * cp;
   const span = b.span || Math.max(w, h) + 0.04, zc = (z0 + b.zmax) / 2; return { span, zc, ay: 0.5 + zc * cp / span, t0: rad + b.zmax + 1 };
 }
+/* Bodies thrown through the air (layer 't'): the dead bug turned as a whole, TUM25.n steps of one flip (rows) at TUM25.yaws headings (columns).
+   The axis lies across the body, a little askew, so a flip is head over heels with some roll; step 0 is the pose of the corpse on the ground. No shadow in these cells. */
+const TUM25 = { n: 12, yaws: 16, ax: [0.42, 0.88, 0.22] };
+function tumMat25(a) { // column-major rotation about TUM25.ax
+  const l = Math.hypot(...TUM25.ax), [x, y, z] = TUM25.ax.map(v => v / l), c = Math.cos(a), s = Math.sin(a), k = 1 - c;
+  return [c + x * x * k, y * x * k + z * s, z * x * k - y * s, x * y * k - z * s, c + y * y * k, z * y * k + x * s, x * z * k + y * s, y * z * k - x * s, c + z * z * k]; }
+function tumPt25(o, p) { const m = o.tum, x = p[0], y = p[1], z = p[2] - o.tumZ; return [m[0] * x + m[3] * y + m[6] * z, m[1] * x + m[4] * y + m[7] * z, m[2] * x + m[5] * y + m[8] * z + o.tumZ]; }
 async function bake25Type(t, o, N, ss, q, prevL) {
   const T = SWARM[t], p = TILT.deg * Math.PI / 180, pk = +(o.ppu || 1), cols = 8, lw = l => !o.layers || o.layers.split(',').includes(l);
   const M = T.build({ tilt: true }), F2 = T.frame25 || {}, ppu = T.ppu25 || Math.min(T.ppu, 3.6), ba = Object.assign(M.bounds('all'), { zmin: F2.zmin, span: F2.span }), fr = tiltFrame(ba, p, 0.03), lay = Object.assign({}, prevL), at = {}; // frame25: { zmin, span, sspan, dk } = lowest point of the body, measured cell spans, corpse resolution (stilt walkers: tighter cells)
@@ -719,6 +726,10 @@ async function bake25Type(t, o, N, ss, q, prevL) {
     const body = bakeAtlas(pr, Object.assign({ tone: [0.75, 0.52, 0.2] }, o2)), shad = bakeAtlas(pr, Object.assign({ mode: 2 }, o2));
     const dc = mk2d(body.width, body.height), g = dc.getContext('2d'); g.filter = `blur(${Math.max(0.6, cd * 0.01)}px)`; g.drawImage(shad, 0, 0); g.filter = 'none'; g.drawImage(body, 0, 0);
     lay.d = { c: cd, w: +f2.span.toFixed(4), ay: +f2.ay.toFixed(4) }; at.d = dc; await __emit(`sw25-${t}-d.webp`, dc.toDataURL('image/webp', 0.88)); }
+  if (lw('t') && t !== 'titan') { const D = T.build({ dead: true, tilt: true }), b = D.bounds('all'), h = b.zmax * 0.45, rad = Math.max(Math.hypot(Math.abs(b.cx) + b.rad, 0), h), span = 2 * rad + 0.06, ct = Math.ceil(span * T.r * ppu * pk * (T.r > 19 ? 0.65 : 0.85) / 8) * 8;
+    const pr = program(t + 'air25', genShader(D, 'all', { ground: 50 }).src), at2 = mk2d(TUM25.yaws * ct, TUM25.n * ct), g = at2.getContext('2d');
+    for (let k = 0; k < TUM25.n; k++) g.drawImage(bakeAtlas(pr, { n: TUM25.yaws, cols: TUM25.yaws, cell: ct, span, pitch: p, zc: h, t0: rad + 1, ss, tone: [0.75, 0.52, 0.2], tum: tumMat25(k / TUM25.n * Math.PI * 2), tumZ: h }), 0, k * ct);
+    lay.t = { c: ct, w: +span.toFixed(4), ay: +(0.5 + h * Math.cos(p) / span).toFixed(4), n: TUM25.n }; await __emit(`sw25-${t}-t.webp`, at2.toDataURL('image/webp', 0.88)); }
   lay.r0 = T.r; lay.rig = T.rig; lay.zmax = +ba.zmax.toFixed(4);
   return { lay, at };
 }

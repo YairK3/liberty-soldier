@@ -147,6 +147,7 @@ function genShader(model, vis, opts = {}) { // vis: 'r' | 'f' | 'all' (what the 
 const GLSL_MAIN = `
 uniform vec2 uRes; uniform float uSpan; uniform vec2 uCen; uniform float uYaw; uniform int uMode; uniform float uZTop;
 uniform float uPitch; uniform float uZC; uniform float uT0; // 2.5D: camera pitch above the horizon (radians, 0 = straight down), cell-centre height, ray start distance
+uniform mat3 uTum; uniform float uTumZ; uniform highp int uTumOn; // 2.5D bodies thrown through the air: the whole model turned by uTum about the point (0, 0, uTumZ)
 uniform vec3 uTone; // x = char (corpse), y = exposure, z = desaturate
 out vec4 o;
 vec3 nrmVis(vec3 p){ vec2 e = vec2(0.0035, 0.0); return normalize(vec3(mapVis(p+e.xyy)-mapVis(p-e.xyy), mapVis(p+e.yxy)-mapVis(p-e.yxy), mapVis(p+e.yyx)-mapVis(p-e.yyx))); }
@@ -174,6 +175,8 @@ void main(){
     vec3 ow = vec3(s.x, 0.0, uZC) + s.y*dn - dw*uT0;
     ro = vec3(cy*ow.x + sy*ow.y, -sy*ow.x + cy*ow.y, ow.z); rd = vec3(cy*dw.x + sy*dw.y, -sy*dw.x + cy*dw.y, dw.z); tMax = 2.0*uT0; }
   else { ro = vec3(m, uZTop); rd = vec3(0.0, 0.0, -1.0); tMax = uZTop + 0.02; }
+  vec3 up = vec3(0.0, 0.0, 1.0);
+  if (uTumOn == 1) { mat3 I = transpose(uTum); vec3 c = vec3(0.0, 0.0, uTumZ); ro = I*(ro - c) + c; rd = I*rd; L = I*L; F = I*F; up = I*up; } // turn the camera and the lights the other way
   V = -rd;
   if (uMode == 2) { // ground shadow: key-light shadow + contact occlusion on the ground plane, faded out toward the cell edge
     vec3 g = ro + rd*(-ro.z/rd.z); g.z = 0.0; float sh = shadow(g + vec3(0,0,0.01), L, 6.0);
@@ -183,7 +186,7 @@ void main(){
   float t = 0.0, d = 1.0; bool hit = false;
   for (int i = 0; i < 160; i++){ d = mapVis(ro + rd*t); if (d < 0.0012) { hit = true; break; } t += d*0.85; if (t > tMax) break; }
   if (!hit) { o = vec4(0.0); return; }
-  vec3 p = ro + rd*t; if (p.z < 0.0) { o = vec4(0.0); return; }
+  vec3 p = ro + rd*t; if (p.z < 0.0 && uTumOn == 0) { o = vec4(0.0); return; }
   { float t2 = 0.0, d2 = 1.0; for (int i = 0; i < 90; i++){ d2 = mapOver(ro + rd*t2); if (d2 < 0.002 || t2 > t) break; t2 += d2*0.9; } if (d2 < 0.002 && t2 < t - 0.05) { o = vec4(0.0); return; } }
   Mat M; colVis(p, M);
   vec3 n = nrmVis(p), n0 = n;
@@ -203,14 +206,14 @@ void main(){
   vec3 alb = M.a.rgb; float sss = M.b.y;
   float mo = fbm(p*4.2 + 11.0), mo2 = fbm(p*17.0 + 3.0);
   alb *= mix(1.0, (0.55 + 0.9*mo)*(0.8 + 0.4*mo2), M.d.z);        // mottling
-  alb *= mix(0.6, 1.0, smoothstep(0.0, 0.42, p.z));                // dust and shade low on the body
+  alb *= uTumOn == 1 ? 0.85 : mix(0.6, 1.0, smoothstep(0.0, 0.42, p.z));                // dust and shade low on the body
   alb *= cav*mix(1.0, 0.42, crease);
   alb = mix(alb, alb*1.25 + vec3(0.2, 0.17, 0.12), wearK*M.d.w*0.6);  // worn edges
   if (uTone.x > 0.0) { float l = dot(alb, vec3(0.3,0.5,0.2)); float soot = smoothstep(0.3, 0.7, fbm(p*7.0 + 3.0)); alb = mix(alb, vec3(l)*vec3(0.5,0.46,0.42), uTone.x*0.85); alb *= mix(1.0, 0.5, soot*uTone.x); }
   vec3 keyC = vec3(1.0, 0.93, 0.82)*2.5, fillC = vec3(0.5, 0.64, 0.9)*0.34, skyC = vec3(0.7, 0.78, 0.92)*0.4, gndC = vec3(0.5, 0.4, 0.33)*0.12;
   float wrap = mix(0.08, 0.5, sss);
   float kd = clamp((ndl + wrap)/(1.0 + wrap), 0.0, 1.0)*mix(sh, 1.0, sss*0.5);
-  vec3 amb = mix(gndC, skyC, 0.5 + 0.5*n.z)*ao*ao;
+  vec3 amb = mix(gndC, skyC, 0.5 + 0.5*dot(n, up))*ao*ao;
   vec3 col = alb*(keyC*kd + fillC*max(dot(n, F), 0.0)*ao + amb);
   // subsurface: thin parts pass the key light; sacs glow from inside, brightest where the view passes through the middle
   float thin = clamp(1.0 + mapVis(p - L*0.2)/0.2, 0.0, 1.0);
@@ -257,7 +260,7 @@ function program(key, src) {
   const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { const log = gl.getShaderInfoLog(sh); const ln = +(/ERROR: \d+:(\d+)/.exec(log) || [])[1]; throw new Error(key + ': ' + log + (ln ? '\n>> ' + s.split('\n')[ln - 1] : '')); } return sh; };
   pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, '#version 300 es\nlayout(location=0) in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }')); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, src)); gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(key + ' link: ' + gl.getProgramInfoLog(pr));
-  pr.u = {}; for (const n of ['uRes', 'uSpan', 'uCen', 'uYaw', 'uMode', 'uZTop', 'uTone', 'uPitch', 'uZC', 'uT0']) pr.u[n] = gl.getUniformLocation(pr, n);
+  pr.u = {}; for (const n of ['uRes', 'uSpan', 'uCen', 'uYaw', 'uMode', 'uZTop', 'uTone', 'uPitch', 'uZC', 'uT0', 'uTum', 'uTumZ', 'uTumOn']) pr.u[n] = gl.getUniformLocation(pr, n);
   SW.prog.set(key, pr); return pr;
 }
 function dropPrograms() { const gl = SW.gl; if (!gl) return; for (const p of SW.prog.values()) gl.deleteProgram(p); SW.prog.clear(); }
@@ -268,6 +271,7 @@ function renderView(pr, px, o) {
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.uniform2f(pr.u.uRes, px, px); gl.uniform1f(pr.u.uSpan, o.span); gl.uniform2f(pr.u.uCen, o.cx || 0, o.cy || 0); gl.uniform1f(pr.u.uYaw, o.yaw || 0); gl.uniform1i(pr.u.uMode, o.mode || 0); gl.uniform1f(pr.u.uZTop, o.ztop || 3);
   gl.uniform1f(pr.u.uPitch, o.pitch || 0); gl.uniform1f(pr.u.uZC, o.zc || 0); gl.uniform1f(pr.u.uT0, o.t0 || 4);
+  gl.uniform1i(pr.u.uTumOn, o.tum ? 1 : 0); if (o.tum) { gl.uniformMatrix3fv(pr.u.uTum, false, o.tum); gl.uniform1f(pr.u.uTumZ, o.tumZ || 0); }
   const t = o.tone || [0, 1, 0]; gl.uniform3f(pr.u.uTone, t[0], t[1], t[2]);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.finish(); if (gl.isContextLost()) throw new Error('WebGL context lost (out of memory?): bake fewer layers at a time'); return cv;
 }

@@ -64,6 +64,7 @@ function wing25(o, u, v) {
   const ph = o.phi * (0.78 + 0.3 * u) * D2R, cam = 0.05 * Math.sin(Math.PI * v) * Math.sin(Math.PI * u) * L - 0.07 * v * u * L * Math.sign(o.phi || 1) * Math.min(1, Math.abs(o.phi) / 30);
   let p = [(o.hind ? 0.04 : 0.32) + px, o.side * (0.2 + py * Math.cos(ph) - cam * Math.sin(ph)), 0.62 + (o.hind ? -0.05 : 0) + py * Math.sin(ph) + cam * Math.cos(ph)];
   if (o.flat) { p[2] = Math.max(0.035 + 0.05 * v * (1 - v) + (o.hind ? 0 : 0.02), p[2]); return p; }
+  if (o.low) { p[2] -= o.low; return p; } // a dead body in the air: spread wings on the dropped back
   const R = rotM(0, o.pitch, 0), d = mulMV(R, [p[0], p[1], p[2] - FL25.zc]); return [d[0], d[1], d[2] + FL25.z0];
 }
 const NU = 36, NV = 12;
@@ -76,8 +77,8 @@ function wingMesh25(o) { // position, normal, uv per vertex; triangle list
 }
 const WING_VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU; out vec3 vP, vN; out vec2 vU;
-uniform float uYaw, uPitch, uSpan, uZC; uniform vec3 uSun; uniform highp int uShadow;
-void main(){ vP = aP; vN = aN; vU = aU; float c = cos(uYaw), s = sin(uYaw); vec3 w = vec3(c*aP.x - s*aP.y, s*aP.x + c*aP.y, aP.z);
+uniform float uYaw, uPitch, uSpan, uZC; uniform vec3 uSun; uniform highp int uShadow; uniform highp mat3 uTum; uniform highp float uTumZ; uniform highp int uTumOn;
+void main(){ vP = aP; vN = aN; vU = aU; float c = cos(uYaw), s = sin(uYaw); vec3 P = uTumOn == 1 ? uTum*(aP - vec3(0.0, 0.0, uTumZ)) + vec3(0.0, 0.0, uTumZ) : aP, w = vec3(c*P.x - s*P.y, s*P.x + c*P.y, P.z);
   if (uShadow == 1) { w -= uSun*(w.z/uSun.z); }
   float zc = uShadow == 1 ? 0.0 : uZC; vec2 q = vec2(w.x, w.y*sin(uPitch) - (w.z - zc)*cos(uPitch))/(uSpan*0.5); gl_Position = vec4(q.x, -q.y, 0.0, 1.0); }`;
 const WING_MAIN = `
@@ -98,7 +99,7 @@ void main(){
   float solid = max(spar, vein); 
   if (uShadow == 1) { o = vec4(0.0, 0.0, 0.0, mix(0.34, 0.6, solid)); return; }
   float cy = cos(uYaw), sy = sin(uYaw), cp = cos(uPitch), sp = sin(uPitch); vec3 vw = vec3(0.0, cp, sp), V = vec3(cy*vw.x + sy*vw.y, -sy*vw.x + cy*vw.y, vw.z);
-  vec3 Ls = normalize(vec3(-0.5, 0.3, 0.81)), Lt = vec3(cy*Ls.x + sy*Ls.y, -sy*Ls.x + cy*Ls.y, Ls.z);
+  vec3 Ls = normalize(vec3(-0.5, 0.3, 0.81)), Lt = vec3(cy*Ls.x + sy*Ls.y, -sy*Ls.x + cy*Ls.y, Ls.z); if (uTumOn == 1) { V = transpose(uTum)*V; Lt = transpose(uTum)*Lt; }
   { float t = 0.05, d; for (int i = 0; i < 40; i++){ d = mapVis(vP + V*t); if (d < 0.004) discard; t += max(d, 0.01); if (t > 3.0) break; } }        // the body is nearer the camera
   vec3 N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
   N = normalize(N + (fbm(vP*9.0) - 0.5)*0.35*vec3(1.0, 0.6, 0.0) + (1.0 - solid)*0.15*vec3(sin(c2.x*6.0), cos(c2.x*5.0), 0.0));
@@ -112,8 +113,8 @@ void main(){
   vec3 col = mix(cM, cV, solid); float a = mix(mix(0.5, 0.82, clamp(smoothstep(0.45, 0.0, u) + fr*0.6, 0.0, 1.0)), 0.97, solid);
   if (uTone.x > 0.0) { float l = dot(col, vec3(0.3, 0.5, 0.2)); col = mix(col, vec3(l)*vec3(1.0, 0.92, 0.82), 0.7)*0.6; a = min(1.0, a + 0.12); }
   o = vec4(tone(col), a); }`;
-const WING_U = ['uYaw', 'uPitch', 'uSpan', 'uZC', 'uSun', 'uShadow', 'uHind', 'uTone'];
-function wingProg25(key, M) { const src = genShader(M, 'all').src, cut = src.indexOf('void main(){'); return program25(key, WING_VS, src.slice(0, cut) + WING_MAIN, WING_U); }
+const WING_U = ['uYaw', 'uPitch', 'uSpan', 'uZC', 'uSun', 'uShadow', 'uHind', 'uTone', 'uTum', 'uTumZ', 'uTumOn'];
+function wingProg25(key, M, opts) { const src = genShader(M, 'all', opts).src, cut = src.indexOf('void main(){'); return program25(key, WING_VS, src.slice(0, cut) + WING_MAIN, WING_U); }
 let WBUF = null;
 function drawWing25(pr, px, mesh, o) { // one wing alone in the GL canvas
   const gl = glInit(), cv = SW.cv, old = gl.getParameter(gl.ARRAY_BUFFER_BINDING); if (cv.width !== px || cv.height !== px) cv.width = cv.height = px;
@@ -121,12 +122,13 @@ function drawWing25(pr, px, mesh, o) { // one wing alone in the GL canvas
   WBUF = WBUF || gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, WBUF); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
   [[0, 3, 0], [1, 3, 12], [2, 2, 24]].forEach(([l, n, of]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, of); });
   gl.uniform1f(pr.u.uYaw, o.yaw); gl.uniform1f(pr.u.uPitch, o.pitch); gl.uniform1f(pr.u.uSpan, o.span); gl.uniform1f(pr.u.uZC, o.zc); gl.uniform3f(pr.u.uSun, ...LS25); gl.uniform1i(pr.u.uShadow, o.shadow ? 1 : 0); gl.uniform1f(pr.u.uHind, o.hind); gl.uniform3f(pr.u.uTone, o.dead ? 1 : 0, 1, 0);
+  gl.uniform1i(pr.u.uTumOn, o.tum ? 1 : 0); if (o.tum) { gl.uniformMatrix3fv(pr.u.uTum, false, o.tum); gl.uniform1f(pr.u.uTumZ, o.tumZ || 0); }
   gl.drawArrays(gl.TRIANGLES, 0, mesh.length / 8); gl.finish(); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.bindBuffer(gl.ARRAY_BUFFER, old); return cv;
 }
 /* the four wings of a pose at one instant, far to near, onto a 2D context of px x px */
 function wings25(g, pr, px, W, o) {
   const cp = Math.cos(o.pitch), sp = Math.sin(o.pitch), c = Math.cos(o.yaw), s = Math.sin(o.yaw);
-  const L = W.map(w => { const p = wing25(w, 0.5, 0.5); return { w, d: (s * p[0] + c * p[1]) * cp + p[2] * sp }; }).sort((a, b) => a.d - b.d); // nearness to the camera
+  const L = W.map(w => { const p = o.tum ? tumPt25(o, wing25(w, 0.5, 0.5)) : wing25(w, 0.5, 0.5); return { w, d: (s * p[0] + c * p[1]) * cp + p[2] * sp }; }).sort((a, b) => a.d - b.d); // nearness to the camera
   for (const { w } of L) g.drawImage(drawWing25(pr, px, w.mesh || (w.mesh = wingMesh25(w)), Object.assign({}, o, { hind: w.hind })), 0, 0);
 }
 function wingSet25(pose, k, sub) { // k = flap frame, sub = -1..1 inside its exposure
@@ -168,7 +170,15 @@ async function flyer25(o, layout, X) {
       g.save(); g.filter = `blur(${Math.max(0.6, cd * 0.01)}px)`; g.drawImage(t, 0, 0, cd, cd); tg.clearRect(0, 0, P, P); wings25(tg, pw, P, W, Object.assign({ yaw }, fr, { shadow: 1, zc: 0.3 })); g.globalAlpha = 0.5; g.drawImage(t, 0, -0.3 * Math.cos(p) / 5.2 * cd * -1, cd, cd); g.restore();
       g.drawImage(renderView(pb, P, Object.assign({ yaw, tone: [0.75, 0.62, 0.2] }, fr)), 0, 0, cd, cd); tg.clearRect(0, 0, P, P); wings25(tg, pw, P, W, Object.assign({ yaw, dead: 1 }, fr)); g.drawImage(t, 0, 0, cd, cd); });
     await __emit('sw25-flyer-d.webp', at.toDataURL('image/webp', 0.88)); X.at.flyerD = at; dropPrograms();
-    layout.types.flyer = { d: { c: cd, w: 5.2, ay: +(0.5 + 0.3 * Math.cos(p) / 5.2).toFixed(4) }, r0: R, rig: SWARM.flyer.rig, zmax: 0.8 }; } // the generic corpse code draws it
+    layout.types.flyer = { t: (layout.types.flyer || {}).t, d: { c: cd, w: 5.2, ay: +(0.5 + 0.3 * Math.cos(p) / 5.2).toFixed(4) }, r0: R, rig: SWARM.flyer.rig, zmax: 0.8 }; } // the generic corpse code draws it
+  if (X.lw('t')) { const D = flyer25Model('fly', true), AIR = { ground: 50 }, pb = program('fl25air', genShader(D, 'all', AIR).src), pw = wingProg25('fl25wair', D, AIR);
+    const W = [[-1, 0, -13, 30], [-1, 1, -10, 62], [1, 0, 26, 66], [1, 1, -12, 40]].map(([side, hind, phi, sweep]) => ({ side, hind, phi, sweep })); // the corpse's wings, not pressed onto the ground
+    for (const w of W) w.low = 0.26;
+    const F = { span: 5.6, zc: 0.3, t0: 5 }, ct = Math.ceil(F.span * R * 3 * X.pk / 8) * 8, P = ct * ss;
+    const at = cells25(TUM25.yaws * TUM25.n, TUM25.yaws, ct, (g, i) => { const q = Object.assign({ pitch: p, yaw: (i % TUM25.yaws) / TUM25.yaws * Math.PI * 2, tum: tumMat25((i / TUM25.yaws | 0) / TUM25.n * Math.PI * 2), tumZ: 0.3 }, F);
+      const t = mk2d(P, P), tg = t.getContext('2d'); g.drawImage(renderView(pb, P, Object.assign({ tone: [0.75, 0.62, 0.2] }, q)), 0, 0, ct, ct); wings25(tg, pw, P, W, Object.assign({ dead: 1 }, q)); g.drawImage(t, 0, 0, ct, ct); });
+    await __emit('sw25-flyer-t.webp', at.toDataURL('image/webp', 0.88)); dropPrograms();
+    layout.types.flyer = Object.assign({}, layout.types.flyer, { t: { c: ct, w: F.span, ay: +(0.5 + 0.3 * Math.cos(p) / F.span).toFixed(4), n: TUM25.n } }); }
   layout.flyer25 = Object.assign({}, layout.flyer25, lay);
 }
 
@@ -290,8 +300,8 @@ async function shield25(o, layout, X) {
 }
 
 window.SW25X = { flyer25, burrower25, bile25, shield25 };
-window.bakeSwarm25x = async function (o, layout) { // o as in bakeSwarm25; layers (per key): flyer25 b,s,d; burrower25 m,e,c
-  const only = o.only ? o.only.split(',') : null, X = { p: TILT.deg * Math.PI / 180, N: +(o.angles || 32), ss: +(o.ss || 2), pk: +(o.ppu || 1), q: +(o.q || 0.9), at: {}, lw: l => !o.xl || o.xl.split(',').includes(l) };
+window.bakeSwarm25x = async function (o, layout) { // o as in bakeSwarm25; layers (per key): flyer25 b,s,d,t (layers=t: only the bodies in the air); burrower25 m,e,c
+  const only = o.only ? o.only.split(',') : null, X = { p: TILT.deg * Math.PI / 180, N: +(o.angles || 32), ss: +(o.ss || 2), pk: +(o.ppu || 1), q: +(o.q || 0.9), at: {}, lw: l => o.layers === 't' ? l === 't' : !o.xl || o.xl.split(',').includes(l) };
   for (const k of Object.keys(window.SW25X)) { if (only && !only.includes(k)) continue; const t0 = performance.now(); X.at = {}; await window.SW25X[k](o, layout, X);
     if (o.preview) for (const a of Object.keys(X.at)) { const im = X.at[a], c = mk2d(im.width, im.height), g = c.getContext('2d'); g.fillStyle = '#423d3a'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); await __emit(`prev25-${k}-${a}.png`, c.toDataURL('image/png')); }
     console.log(k, 'done in', ((performance.now() - t0) / 1000).toFixed(1), 's'); }
