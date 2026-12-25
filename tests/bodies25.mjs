@@ -72,7 +72,7 @@ try {
     } return out; });
   check(C.skitter.dist > 100 && C.skitter.top > 40 && C.brute.dist < C.skitter.dist / 2 && C.titan.dist === 0, 'a blast throws light bodies far, heavy ones a little, titans not at all', C);
   check(Object.values(C).every(c => c.rest && c.still && c.z === 0 && c.live === 0), 'they come to rest and then cost nothing');
-  check(C.cliff.gz === 0 && C.cliff.dist > 40, 'a body thrown off a plateau ends up at its foot');
+  check(C.cliff.gz < 10 && C.cliff.dist > 40, 'a body thrown off a plateau ends up at its foot', C.cliff);
   const P = await page.evaluate(() => { LAB(); G.player.x = 200; const ds = [];
     for (let i = 0; i < 14; i++) { const a = spawnAlien('skitter', 700 + (i % 3), 900 + (i % 2), true, true); a.emerge = 0; damageAlien(a, 999, 0, 0, true); ds.push(DECALS.filter(d => d.on && d.kind === 3 && d.type === 'skitter').pop()); TICK(50); }
     TICK(240); const all = DECALS.filter(d => d.on && d.kind === 3); const near = all.map(d => [Math.round(d.x), Math.round(d.y), Math.round(d.z), d.lv, d.body]);

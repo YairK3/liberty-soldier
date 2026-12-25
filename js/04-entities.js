@@ -1369,6 +1369,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
 /* ---------- small effects ---------- */
 function updateEffects(dt) {
   if (FX2.P.length) fx2Update(dt);
+  g25Update(dt); // 2.5D effects (08h)
   for (let i = 0; i < PARTS.length; i++) {
     const p = PARTS[i];
     if (p.life <= 0) continue;

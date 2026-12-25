@@ -31,10 +31,10 @@ function s25PlayerMid(p) { return h25At(p.x, p.y) + (p.z || 0) + (p.mech ? 26 : 
 function s25BugMid(a) { return h25At(a.x, a.y) + (a.z || 0) + (a.d.fly ? a.h || 0 : clamp(a.r * 0.9, 8, 18)); }
 
 /* ---------- aiming ---------- */
-const S25R = { z0: 0, za: 0, D: 1, g0: 0, zg: 0, foe: false, z: 0 }; // the shot being worked out; .z = height where s25Walk stopped
-/* follow the shot in S25R from x, y along ux, uy: how far it gets before the ground stops it (L = all the way) */
+const SHOT25 = { z0: 0, za: 0, D: 1, g0: 0, zg: 0, foe: false, z: 0 }; // the shot being worked out; .z = height where s25Walk stopped
+/* follow the shot in SHOT25 from x, y along ux, uy: how far it gets before the ground stops it (L = all the way) */
 function s25Walk(x, y, ux, uy, L) {
-  const R = S25R; let z = R.z0, left = R.D, g0 = R.g0, lift = S25.LIFT;
+  const R = SHOT25; let z = R.z0, left = R.D, g0 = R.g0, lift = S25.LIFT;
   const k = (R.za - R.z0) / Math.max(1, R.D);
   for (let s = 8; s < L; s += 8) {
     if (R.foe) z += k * 8;
@@ -49,16 +49,16 @@ function s25Walk(x, y, ux, uy, L) {
   }
   R.z = z; return L;
 }
-/* can the shot (S25R.z0, g0) get from x, y to this enemy? Leaves it aimed there. */
+/* can the shot (SHOT25.z0, g0) get from x, y to this enemy? Leaves it aimed there. */
 function s25CanHit(x, y, a) {
   const dx = a.x - x, dy = a.y - y, D = Math.hypot(dx, dy) || 1;
-  S25R.za = s25BugMid(a); S25R.D = D; S25R.zg = h25At(a.x, a.y);
+  SHOT25.za = s25BugMid(a); SHOT25.D = D; SHOT25.zg = h25At(a.x, a.y);
   return s25Walk(x, y, dx / D, dy / D, D - a.r * 0.5) >= D - a.r * 0.5;
 }
 /* aim a friendly shot: the nearest enemy it can reach along its line, else one near the cursor (cx, cy), else the ground at the cursor.
    Without a cursor (turrets, dog, gunner) it flies level when nothing is on the line. */
 function s25AimAt(x, y, ux, uy, L, cx, cy) {
-  const R = S25R, A = G.aliens, cur = cx != null, cd = cur ? Math.hypot(cx - x, cy - y) : L;
+  const R = SHOT25, A = G.aliens, cur = cx != null, cd = cur ? Math.hypot(cx - x, cy - y) : L;
   let best = null, bt = L + 60, near = null, nd = 1e9;
   for (let i = 0; i < A.length; i++) {
     const a = A[i]; if (a.hp <= 0 || a.emerge > 0 || a.under) continue;
@@ -79,7 +79,7 @@ function s25AimAt(x, y, ux, uy, L, cx, cy) {
 }
 /* where a friendly shot starts: muzzle height over the ground its owner stands on (the muzzle itself may hang over an edge) */
 function s25From(x, y, ux, uy, mine) {
-  const p = G.player, R = S25R; R.foe = false;
+  const p = G.player, R = SHOT25; R.foe = false;
   if (p && !p.dead && (mine || d2(x, y, p.x, p.y) < 36 * 36)) { // the soldier, his vehicle or gun; the dog and the wing hover beside him
     const s = p.emp && mine ? p.emp : p;
     R.g0 = h25At(s.x, s.y); R.z0 = p.emp && mine ? R.g0 + 20 : R.g0 + (p.z || 0) + (p.mech ? 34 : p.car ? 22 : S25.EYE);
@@ -87,7 +87,7 @@ function s25From(x, y, ux, uy, mine) {
 }
 /* every new bullet (fireBullet): give it a height and a slope */
 function s25Launch(b, ang, speed, from) {
-  const ux = Math.cos(ang), uy = Math.sin(ang), L = speed * b.life, p = G.player, R = S25R;
+  const ux = Math.cos(ang), uy = Math.sin(ang), L = speed * b.life, p = G.player, R = SHOT25;
   if (from === 1) { s25Foe(b, h25At(b.x - ux * 16, b.y - uy * 16) + S25.EYE); return; }
   s25From(b.x, b.y, ux, uy, from === 0);
   b.hg = R.g0;
@@ -95,7 +95,7 @@ function s25Launch(b, ang, speed, from) {
   s25Set(b, speed);
 }
 function s25Set(b, speed) {
-  const R = S25R;
+  const R = SHOT25;
   b.az = R.z0; b.za = R.za; b.zd = R.D; b.zg = R.zg; b.g0 = R.g0; b.lift = S25.LIFT;
   b.vz = (b.za - b.az) / Math.max(1, b.zd) * speed;
 }
@@ -108,7 +108,7 @@ function s25Foe(b, z0) {
 /* a shot from something in the air (door gunner): z above the ground below it */
 function s25High(b, up) {
   if (!b) return;
-  const R = S25R, sp = Math.hypot(b.vx, b.vy) || 1; R.foe = false;
+  const R = SHOT25, sp = Math.hypot(b.vx, b.vy) || 1; R.foe = false;
   R.g0 = h25At(b.x, b.y) + up; R.z0 = R.g0;
   s25AimAt(b.x, b.y, b.vx / sp, b.vy / sp, sp * b.life); s25Set(b, sp);
 }
@@ -149,7 +149,7 @@ function s25HitsPlayer(b, p) {
 function s25Dmg(b, a) { return G.world.h25 && b.from === 0 && b.hg - h25At(a.x, a.y) >= S25.HIGH ? S25.HIDMG : 1; }
 
 /* ---------- beams ---------- */
-/* the soldier's hitscan weapons (w2RayEnd): how far the line from x, y gets; leaves the aim in S25R for s25RayHits */
+/* the soldier's hitscan weapons (w2RayEnd): how far the line from x, y gets; leaves the aim in SHOT25 for s25RayHits */
 function s25Ray(x, y, ca, sa, range) {
   s25From(x, y, ca, sa, true);
   const t = aimPoint(range); s25AimAt(x, y, ca, sa, range, t.x, t.y);
@@ -158,14 +158,14 @@ function s25Ray(x, y, ca, sa, range) {
 /* does that line pass this bug at its height? t = how far along it is */
 function s25RayHits(a, t) {
   if (a.colo) return true;
-  const R = S25R, g = h25At(a.x, a.y);
+  const R = SHOT25, g = h25At(a.x, a.y);
   if (Math.abs(g - (t < R.D - a.r ? R.g0 : R.zg)) <= S25.FLAT) return true;
   const z = R.z0 + (R.za - R.z0) * clamp(t / R.D, 0, 1), f = g + (a.z || 0) + (a.d.fly ? (a.h || 0) - 10 : 0);
   return z > f - S25.TOL && z < f + (a.d.fly ? 20 : a.r * 1.8) + S25.TOL;
 }
 /* an enemy's beam from its mouth (x, y) towards the soldier's height: its length, at most L */
 function s25Beam(a, x, y, ca, sa, L) {
-  const R = S25R, p = G.player;
+  const R = SHOT25, p = G.player;
   R.foe = true; R.z0 = h25At(a.x, a.y) + 40; R.za = s25PlayerMid(p); R.D = Math.max(1, Math.hypot(p.x - x, p.y - y));
   return s25Walk(x, y, ca, sa, L);
 }

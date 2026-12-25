@@ -276,7 +276,7 @@ function drawArsAir(vis) {
     ctx.strokeStyle = 'rgba(255,180,90,.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(a) * fl, b.y - Math.sin(a) * fl); ctx.stroke();
     if (m.tgt && m.tgt.hp > 0) { ctx.fillStyle = 'rgba(255,90,60,' + (0.5 + 0.5 * Math.sin(G.t * 30)) + ')'; ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, TAU); ctx.fill(); } // seeker blink
   }
-  for (const L of ARS.lances) { // the rail shot: a white-hot core, a blue sheath, a ring on the ground
+  if (!g25On()) for (const L of ARS.lances) { // the rail shot: a white-hot core, a blue sheath, a ring on the ground
     const f = 1 - L.t / 0.6, top = viewTopY(60);
     ctx.fillStyle = 'rgba(150,210,255,' + 0.35 * f + ')'; ctx.fillRect(L.x - 22 * f, top, 44 * f, L.y - top);
     ctx.fillStyle = 'rgba(255,255,255,' + 0.95 * f + ')'; ctx.fillRect(L.x - 5 * f, top, 10 * f, L.y - top);
