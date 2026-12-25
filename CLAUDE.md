@@ -326,3 +326,7 @@ Read `docs/webgl.md` before changing drawing code. In short:
 
 ## Balance pass (2026-12-19)
 - Measured with five agents (both campaign fronts by bot, weapons, stratagems and economy, enemies and bosses); numbers, method and limits are in `docs/balance-2026-12-19.md`. Colossus parts share one HP pool, so a blast across a coiled worm multi-hits: tune boss HP with that in mind (`coloArmour` plates now soak half, legs 0.3, the Escheat core is armour 2 ×1.3). Incendiary pellets and fist stuns no longer apply on a `bounce`. Overlapping bile puddles tick once a frame (`inBile` in `updateEffects`). Tithe extraction waves only bring Levies from level 4 (`extractionWave`). `tests/gear.mjs`, `tests/combat.mjs` and `tests/missions.mjs` already failed on main before this pass.
+
+## 2.5D view (2026-12-25, in progress)
+- A tilted camera behind a switch (`?view=25d`, or Graphics → View), off by default; top-down must stay pixel-identical. **Read `docs/25d.md` before touching drawing, aiming, height or bakers**: projection and helpers (`js/01b-view25d.js`), depth queue `V25Q`, fading, the 2.5D sun, sprite layers and manifest, the baking camera (`tools/bake/lib25d.js`), and which thread owns which files.
+- Draw world things through `worldMul`/`worldXf`/`v25Up` and place overlays with `w2sx`/`w2sy`; don't write `(x - G.cam.x) * SCALE` by hand. Test: `node tests/view25d.mjs`.
