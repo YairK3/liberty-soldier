@@ -151,6 +151,7 @@ function roverCollide(c) {
       const vn = c.vx * ux + c.vy * uy;
       if (vn < 0) { hit = Math.max(hit, -vn); nx = ux; ny = uy; c.vx -= vn * ux * 1.35; c.vy -= vn * uy * 1.35; c.vx *= 0.8; c.vy *= 0.8; } // bounce off, lose speed
     }
+    if (G.world.h25) { const v = h25RoverHit(c, c.x + ca * ROVER.half * s, c.y + sa * ROVER.half * s); if (v > hit) { hit = v; nx = HIT25.nx; ny = HIT25.ny; } } // 2.5D cliffs (04m)
   }
   const W = G.world, m = 380; c.x = clamp(c.x, ROVER.r - m, W.W - ROVER.r + m); c.y = clamp(c.y, ROVER.r - m, W.H - ROVER.r + m);
   if (hit > 60 && c.crashT <= 0) {
@@ -227,6 +228,7 @@ function driveRover(p, dt) {
   const grip = (G.world.pal.deco === 'frost' ? ROVER.ice : 1) * (G.hz && G.hz.quake > 0 ? 0.7 : 1);
   const x0 = c.x, y0 = c.y;
   roverStep(c, mx, my, hand, dt, grip);
+  if (G.world.h25) h25Pull(c, dt); // 2.5D slopes (04m)
   roverMove(c, dt);
   if (c.dead || p.car !== c || p.dead) return true; // a crash may have already ejected the driver
   c.stuckT = (mx || my) && d2(x0,y0,c.x,c.y) < (dt*9)**2 ? (c.stuckT || 0) + dt : 0;

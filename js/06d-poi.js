@@ -127,7 +127,7 @@ function updatePoi(dt, alive) {
   if (G.radarT > 0) G.radarT -= dt;
   for (const q of P) {
     const dd = d2(p.x, p.y, q.x, q.y);
-    if (!q.found && alive && dd < POI_SEE * POI_SEE) poiFind(q, true);
+    if (!q.found && alive && dd < POI_SEE * POI_SEE * (s25OnHigh() ? 1.5 : 1)) poiFind(q, true); // farther from high ground (04l)
     if (dd < 1400 * 1400) solidRing(q.x, q.y, POI_DEF[q.k].solid);
     if (q.flash > 0) q.flash -= dt;
     if (q.k === 'battery') poiBattery(q, dt, p, alive);

@@ -6,7 +6,7 @@ const NAV = {
   solids: [], danger: [], budget: 0
 };
 function navBegin() {
-  NAV.budget = 2;
+  NAV.budget = 2; F25.n = 0;
   const w = G.world, solids = NAV.solids, danger = NAV.danger;
   solids.length = danger.length = 0;
   for (const q of w.pois || []) solids.push({ x: q.x, y: q.y, r: POI_DEF[q.k].solid });
@@ -24,6 +24,7 @@ function navBegin() {
 
 function navBlocked(x, y, r, avoid) {
   if (x < r || y < r || x > G.world.W - r || y > G.world.H - r) return true;
+  if (G.world.h25 && !H25.climb && h25Solid(x, y, r - 3)) return true; // 2.5D cliffs (04j)
   for (const b of rocksAt(x, y)) if (d2(x, y, b.x, b.y) < (b.r * .95 + r) ** 2) return true;
   for (const b of NAV.solids) if (d2(x, y, b.x, b.y) < (b.r + r) ** 2) return true;
   for (const e of EMP.list) if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return true;
@@ -34,6 +35,7 @@ function navBlocked(x, y, r, avoid) {
 // A second contact can push a body back into the first obstacle. Leave an
 // already embedded spawn free to escape, and tolerate rounding at tangencies.
 function navCheckContact(a, oldX, oldY) {
+  if (G.world.h25) H25.climb = h25Over(a); // titans and leaping hunters pass cliffs (04m)
   if (navBlocked(a.x, a.y, a.r - .01, false) && !navBlocked(oldX, oldY, a.r - .01, false)) {
     a.x = oldX; a.y = oldY;
   }
@@ -81,6 +83,13 @@ function navSearch(a, tx, ty, avoid) {
 function navWaypoint(a, tx, ty, dt, speed) {
   const n = a.nav || (a.nav = { path: [], check: 0, retry: 0 });
   const path = n.path;
+  let sub = null; // 2.5D: a cliff in the way: steer for the next point of the way round it instead (04m)
+  if (G.world.h25) {
+    H25.climb = h25Climbs(a);
+    sub = h25Sub(a, n, tx, ty, dt);
+    if (sub === HOLD25) return sub;
+    if (sub) { tx = sub.x; ty = sub.y; }
+  }
   n.retry -= dt;
   n.check -= dt;
   if (n.check <= 0) {
@@ -95,7 +104,7 @@ function navWaypoint(a, tx, ty, dt, speed) {
     if (clear || d2(tx, ty, n.tx, n.ty) > 100 ** 2) path.length = 0;
     const pressing = a.aggro && tdHeavy(a) && EMP.list.some(e => e.hp > 0 && empDist2(e, a.x, a.y) < (a.r + 115) ** 2);
     if (!pressing && (!clear || stalled) && (!path.length || stalled) && n.retry <= 0) {
-      if (!NAV.budget) { n.check = 0; return path.at(-1); }
+      if (!NAV.budget) { n.check = 0; return path.at(-1) || sub; }
       n.tx = tx; n.ty = ty; n.retry = .55;
       n.path = navSearch(a, tx, ty, avoid);
     }
@@ -106,5 +115,5 @@ function navWaypoint(a, tx, ty, dt, speed) {
     }
   }
   while (n.path.length && d2(a.x, a.y, n.path.at(-1).x, n.path.at(-1).y) < 12 ** 2) n.path.pop();
-  return n.path.at(-1);
+  return n.path.at(-1) || sub;
 }

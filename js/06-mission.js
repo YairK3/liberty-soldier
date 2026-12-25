@@ -393,7 +393,7 @@ function updateHeron(dt) {
       const t = nearestAlien(e.x, e.y, 0, 420);
       if (t) {
         const gx = s.x + 20, gy = s.y - s.h * 0.4, a = Math.atan2(t.y - gy, t.x - gx) + rand(-0.04, 0.04);
-        const b = fireBullet(gx, gy, a, 1300, 32, 2, 0.6, null, '#ffcf5a'); if (b) b.pen = 2;
+        const b = fireBullet(gx, gy, a, 1300, 32, 2, 0.6, null, '#ffcf5a'); if (b) b.pen = 2; if (G.world.h25) s25High(b, 30 + s.h);
         addLight(gx, gy, 120, '255,200,120', 0.06, 1);
         s.shots = (s.shots || 0) + 1; if (s.shots % 3 === 0) AU.play('mg');
       }

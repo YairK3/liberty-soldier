@@ -138,8 +138,8 @@ function v25Sprite(g, im, cell, ppu, x, y, z, k) {
 function groundArc(g, x, y, r, a0, a1, ccw) { if (V25.on) g.ellipse(x, y, r, r * V25.KY, 0, a0, a1, !!ccw); else g.arc(x, y, r, a0, a1, !!ccw); }
 /* world y of the top edge of the view (for beams that reach the sky), with room to spare */
 function viewTopY(pad) { return G.cam.y - VH / 2 / SCALE / V25.KY - (V25.on ? camZ() * V25.KZ / V25.KY : 0) - pad; }
-/* how high a shot flies: its own z when it has one, else gun height. Returns the world-y offset to draw it with. */
-function v25Shot(b) { return V25.on ? v25Lift(groundZ(b.x, b.y) + (b.z === undefined ? V25.AIM_Z : b.z)) : 0; }
+/* how high a shot flies: its own absolute height b.az when the map has heights (04l-shots25), else gun height. Returns the world-y offset to draw it with. */
+function v25Shot(b) { return V25.on ? v25Lift(G.world.h25 && b.az !== undefined ? b.az : groundZ(b.x, b.y) + V25.AIM_Z) : 0; }
 /* Text drawn in the squashed world frame would come out flattened: stand it up. Installed on the game's context in 2.5D only. */
 function v25Text(g) {
   if (!V25.on) return;
