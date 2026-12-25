@@ -985,7 +985,7 @@ void main() {
   X.depth = function (src, px, near, far) {
     if (!X.on || lost) return; X.flush(); depOn = !!src; X.depthLine = null;
     const r = src ? texOf(src) : null, h = src ? src.height : 0;
-    if (r) { gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, r.tex); gl.bindSampler(15, SMP.near); }
+    gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, r ? r.tex : null); gl.bindSampler(15, r ? SMP.near : null); // let go of it at the end: drawing into a texture that is still bound is an error
     gl.useProgram(PROG.p); curProg = PROG; gl.uniform4f(gl.getUniformLocation(PROG.p, 'u_dk'), r ? px : 0, h, near || 0, far || 1);
   };
 

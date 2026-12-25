@@ -19,6 +19,7 @@ const r = await page.evaluate(() => {
   // one lamp left of a rock (rock1 at 330, 250), then right of it
   const lamp = x => ({ night: true, lights: [[x, 250, 40, 300, '255,255,255', 2, true]] });
   labScene(lamp(230)); o.lWest = at(300, 262, 30, 9); o.lEast = at(362, 262, 30, 9); o.gNear = at(262, 262, 0, 11); o.gBehind = at(418, 250, 0, 11);
+  labScene({ over(g) { sky25Update(1 / 60); sky25Column(-600, 0, '255,255,255', 1); sky25Draw(); } }); labScene(lamp(230)); o.again = at(300, 262, 30, 9) / at(362, 262, 30, 9); // still lit the frame after effects used the buffer
   labScene(lamp(440)); o.rWest = at(300, 262, 30, 9); o.rEast = at(362, 262, 30, 9);
   // a signal column behind the titan is hidden by it, one in front is not
   const col = y => ({ over(g) { sky25Update(1 / 60); sky25Column(175, y, '255,255,255', 1); sky25Draw(); } });
@@ -34,6 +35,7 @@ await browser.close(); server.close(); console.log(r);
 assert.equal(r.err, undefined); assert.deepEqual(errors, []);
 assert.ok(Math.abs(r.day - r.flat) < r.flat * 0.06, 'open flat ground keeps its brightness');
 assert.ok(r.lWest > r.lEast * 1.4 && r.rEast > r.rWest * 1.4, 'a light brightens the side of a rock that faces it');
+assert.ok(r.again > 1.4, 'sprites keep their shape in the frame after effects were drawn');
 assert.ok(r.gNear > r.gBehind * 2, 'the rock throws a shadow');
 assert.ok(Math.abs(r.behind - r.body) < 12 && r.front > r.body + 60, 'effects go behind tall things and stay in front of the rest');
 assert.ok(r.conv < 3, 'baked world normals and heights convert to the NH format');

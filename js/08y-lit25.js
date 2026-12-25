@@ -26,6 +26,8 @@ var D25 = window.D25 || {};
 })();
 /* world (x, y, h) -> the camera's flat screen-world coordinates (before the camera's scale and offset) */
 function d25Y(y, h) { return y * D25.sy - (h || 0) * D25.hz; }
+/* height of the ground at a point (plateaus, craters): D25.groundH when the height code provides it, else flat */
+function d25G(x, y) { return D25.groundH ? D25.groundH(x, y) : 0; }
 
 const LIT25 = {
   on: false, // set each frame by lit25Begin: 2.5D on, GPU renderer, fx on

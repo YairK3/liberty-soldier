@@ -1,6 +1,7 @@
 /* ===================== mission: setup, objectives, waves, exfil ===================== */
 function startMission(level) {
   if (typeof fx2Clear === 'function') fx2Clear();
+  if (typeof g25Clear === 'function') g25Clear();
   clearKeys();
   G.level = level;
   AU.resetField();
