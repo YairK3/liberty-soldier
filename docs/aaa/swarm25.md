@@ -24,7 +24,10 @@ because menu canvases are drawn from above.
 - `drawCorpses25(vis)` (09-render, right after `g25Ground()`) draws every corpse above blood and scorch marks: flat ones at once, those with
   `d.z > 1` or `d.lv > 0` through the depth queue, with `sw25CorpseShade` on the ground under them. The top-down view still draws corpses in the decal loop.
 - `-nh` shape for the light pass (half res): view normal x, y in RG, height / 512 world units in B. `sw25Shape` draws it into `lit25Ctx(g)`
-  when the lighting code provides that; legs have no shape layer.
+  (`lit25Shape`) when the lighting code runs, raised by the ground under the bug and its own height: the buffer holds absolute heights.
+- More shapes, saved lossless: `-dn` corpse, `-tn` body in the air (heights `hb` radii too high in the sheet, taken off again when drawn), both half
+  size; `sw25-flyer25-nh` (half size, centre `z0` radii up); `sw25-legs-<set>-n` (same cells as the legs, normals only: the height runs from one end
+  of the segment to the other at run time). Bake: `layers=dn,tn`, `only=flyer25 xl=nh,dn,tn`, `only=legs layers=n`. Mounds, bile and shields have none.
 - `-o` (titan only): the front layer with the maw open, used while it aims and fires.
 - Resolution is capped at 3.6 px per unit; the titan has its own `ppu25` 2.2 and framing `frame25`. `stand=1` previews it with its legs.
 - Bake types into separate folders side by side, then `node tools/swarm25/assemble.mjs <dir> ...` copies the images and merges the layouts.

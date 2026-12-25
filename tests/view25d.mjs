@@ -75,6 +75,9 @@ async function view(query, on) {
       for (const d of DECALS) d.on = false; const q0 = V25Q.n, at = (x, z, lv) => { decal(p.x + x, p.y, 11, '#000', 3); const d = DECALS.find(d => d.on && d.kind === 3 && d.x === p.x + x); Object.assign(d, { type: 'skitter', t0: G.t, z, lv, pitch: 0, roll: 0, sid: 9, body: 2, vx: 0, vy: 0 }); };
       at(0, 0, 0); at(5, 9, 1); at(60, 50, 0); drawCorpses25(() => true); o.queued = V25Q.n - q0; V25Q.n = q0; for (const d of DECALS) d.on = false; }
     ctx.restore();
+    // the shape of legs, flyers and bodies: every sheet has the cells of its colour sheet
+    o.shape = [...T.filter(t => !L25(t, 'dn') || (t !== 'titan' && !L25(t, 'tn'))), ...Object.keys(SWL25.legs).filter(k => SWL25.legs[k].s && (pimg('sw25-legs-' + k + '-n') || {}).naturalWidth !== (pimg('sw25-legs-' + k) || {}).naturalWidth), ...(SWL25.flyer25.nh ? [] : ['flyer25'])];
+    function L25(t, l) { const q = SWL25.types[t], im = q[l] && pimg('sw25-' + t + '-' + l); return im && im.naturalWidth === q[l].c * (l === 'tn' ? 16 : 4) && Math.abs(q[l].w - q[l[0]].w) < 1e-6; }
     // planted feet stay where they are while the bug walks and turns; bones keep their length
     const a = G.aliens.find(q => q.type === 'skitter'), R = a.r, rig = sw25Rig('skitter'), F = []; o.slip = 0; o.bone = 0;
     for (let i = 0; i < 180; i++) { G.t += 1 / 60; a.ang += 0.01; a.x += Math.cos(a.ang) * 1.2; a.y += Math.sin(a.ang) * 1.2; swGait(a, rig, R); sw25Pose(a, rig, R, 0, 0, 0, 0, 0);
@@ -90,6 +93,7 @@ async function view(query, on) {
     check(!sw.miss.length && sw.fly && !sw.dead.length, 'every Swarm unit and corpse draws its 2.5D art' + ([...sw.miss, ...sw.dead].length ? ': ' + [...sw.miss, ...sw.dead].join(' ') : ''));
     check(sw.flip[0] === 12 && sw.flip[2] === 0 && !sw.air.length, 'thrown bodies tumble through 12 steps of a flip, every type' + (sw.air.length ? ': ' + sw.air.join(' ') : ''), sw.flip);
     check(sw.queued === 2, 'bodies in the air and on a pile are drawn above the blood, sorted by depth (' + sw.queued + ')');
+    check(!sw.shape.length, 'legs, flyers and bodies have a shape for the light' + (sw.shape.length ? ': ' + sw.shape.join(' ') : ''));
     check(sw.slip < 0.01 && sw.bone < 0.01, 'planted feet do not slide and bones keep their length (' + sw.slip.toFixed(3) + ', ' + sw.bone.toFixed(3) + ')');
   }
   if (on) {
