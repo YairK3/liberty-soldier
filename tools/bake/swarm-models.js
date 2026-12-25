@@ -373,3 +373,61 @@ window.bakeSwarm = async function (o) {
   if (want('legs')) await bakeLegs(o, layout, ss, q);
   await __emit('swarm.json', layout);
 };
+
+/* ---------------- 2.5D bake (tilted orthographic camera; see docs/aaa/swarm25.md) ----------------
+   Camera: fixed heading, pitched `tilt` degrees above the horizon (default 55); screen x = world x, screen y = y*sin(p) - z*cos(p).
+   Every cell is one yaw (no rotation at run time) and is square; the bug's ground point (0, 0, 0) sits at (0.5, ay) of the cell
+   in every cell, so a cell is drawn with that point on the bug's projected ground position. The sun stays fixed in the world.
+   Files (assets/painted/): sw25-<type>-r / -f (rear, front layers: same frame, the front layer is cut where the rear is nearer the
+   camera), sw25-<type>-g (glow, half res), sw25-<type>-s (ground shadow, quarter res, centred on the ground point), sw25-<type>-d
+   (corpse with its shadow, 16 yaws). Layout: swarm25.json (copied into js/07o-swarm25.js by swarm-run.mjs). */
+const TILT = { deg: 55 };
+function tiltFrame(b, p, pad) { // span (in radii) and centre height for a square cell holding the model at every yaw
+  const cp = Math.cos(p), sp = Math.sin(p), rad = Math.abs(b.cx) + b.rad + pad, w = 2 * rad, h = 2 * rad * sp + b.zmax * cp;
+  const span = Math.max(w, h) + 0.04, zc = b.zmax / 2; return { span, zc, ay: 0.5 + zc * cp / span, t0: rad + b.zmax + 1 };
+}
+async function bake25Type(t, o, N, ss, q, prevL) {
+  const T = SWARM[t], p = TILT.deg * Math.PI / 180, pk = +(o.ppu || 1), cols = 8, lw = l => !o.layers || o.layers.split(',').includes(l);
+  const M = T.build({ tilt: true }), ba = M.bounds('all'), fr = tiltFrame(ba, p, 0.03), lay = Object.assign({}, prevL), at = {};
+  const cell = Math.ceil(fr.span * T.r * T.ppu * pk / 8) * 8, base = { n: N, cols, span: fr.span, cx: 0, cy: 0, pitch: p, zc: fr.zc, t0: fr.t0, ss };
+  for (const l of ['r', 'f']) { if (!M.layers[l].length) continue; if (!lw(l)) continue;
+    const sh = genShader(M, l); at[l] = bakeAtlas(program(t + l + '25', sh.src), Object.assign({ cell }, base));
+    lay[l] = { c: cell, w: +fr.span.toFixed(4), ay: +fr.ay.toFixed(4) }; await __emit(`sw25-${t}-${l}.webp`, at[l].toDataURL('image/webp', q)); }
+  const all = program(t + 'all25', genShader(M, 'all').src);
+  if (lw('g')) { const c2 = Math.ceil(cell / 2 / 8) * 8; at.g = bakeAtlas(all, Object.assign({}, base, { cell: c2, mode: 1, ss: 2 }));
+    lay.g = { c: c2, w: +fr.span.toFixed(4), ay: +fr.ay.toFixed(4) }; await __emit(`sw25-${t}-g.webp`, at.g.toDataURL('image/webp', 0.86)); }
+  if (lw('s')) { const sp = 2 * (Math.abs(ba.cx) + ba.rad + ba.zmax * 1.25) + 0.4, c4 = Math.ceil(sp * T.r * T.ppu * pk / 4 / 8) * 8; // ground shadow, centred on the ground point
+    const raw = bakeAtlas(all, Object.assign({}, base, { cell: c4, span: sp, zc: 0, mode: 2, ss: 2 })), s = mk2d(raw.width, raw.height), g = s.getContext('2d');
+    g.filter = `blur(${Math.max(0.6, c4 * 0.012)}px)`; g.drawImage(raw, 0, 0); g.filter = 'none'; at.s = s;
+    lay.s = { c: c4, w: +sp.toFixed(4), ay: 0.5 }; await __emit(`sw25-${t}-s.webp`, s.toDataURL('image/webp', 0.86)); }
+  if (lw('d')) { const D = T.build({ dead: true, tilt: true }), b = D.bounds('all'), f2 = tiltFrame(b, p, 0.25), cd = Math.ceil(f2.span * T.r * T.ppu * pk * (T.r > 40 ? 0.6 : 0.75) / 8) * 8;
+    const pr = program(t + 'dead25', genShader(D, 'all').src), o2 = { n: 16, cols: 4, cell: cd, span: f2.span, cx: 0, cy: 0, pitch: p, zc: f2.zc, t0: f2.t0, ss };
+    const body = bakeAtlas(pr, Object.assign({ tone: [0.75, 0.52, 0.2] }, o2)), shad = bakeAtlas(pr, Object.assign({ mode: 2 }, o2));
+    const dc = mk2d(body.width, body.height), g = dc.getContext('2d'); g.filter = `blur(${Math.max(0.6, cd * 0.01)}px)`; g.drawImage(shad, 0, 0); g.filter = 'none'; g.drawImage(body, 0, 0);
+    lay.d = { c: cd, w: +f2.span.toFixed(4), ay: +f2.ay.toFixed(4) }; at.d = dc; await __emit(`sw25-${t}-d.webp`, dc.toDataURL('image/webp', 0.88)); }
+  lay.r0 = T.r; lay.rig = T.rig; lay.zmax = +ba.zmax.toFixed(4);
+  return { lay, at };
+}
+/* contact sheet on ash ground: shadow, rear, front of 8 yaws at preview scale, a gameplay-size row, and corpses */
+function sheet25(t, T, lay, at, N) {
+  const pz = +(window.__pz || 1.4), R = T.r, k = T.ppu * pz, big = Math.ceil(lay.f.w * R * k), n = 8, W = n * big, small = Math.ceil(lay.f.w * R * 2.4);
+  const H = big + small + (at.d ? Math.ceil(lay.d.w * R * k * 0.75) : 0) + 20, cv = mk2d(W, H), g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.fillStyle = '#3a3836'; g.fillRect(0, 0, W, H);
+  const p = TILT.deg * Math.PI / 180;
+  const cellAt = (im, L, i, cols, gx, gy, kk) => { const C = L.c, S = L.w * R * kk; g.drawImage(im, (i % cols) * C, Math.floor(i / cols) * C, C, C, gx - S / 2, gy - L.ay * S, S, S); };
+  const bug = (i, gx, gy, kk) => { if (at.s) cellAt(at.s, lay.s, i, 8, gx, gy, kk); if (at.r) cellAt(at.r, lay.r, i, 8, gx, gy, kk); cellAt(at.f, lay.f, i, 8, gx, gy, kk); };
+  for (let j = 0; j < n; j++) { const i = Math.round(j * N / n) % N; bug(i, j * big + big / 2, lay.f.ay * big, k); }
+  const m = Math.floor(W / small); for (let j = 0; j < m; j++) bug(Math.round(j * N / m) % N, j * small + small / 2, big + lay.f.ay * small, 2.4);
+  if (at.d) { const kd = k * 0.75, sd = Math.ceil(lay.d.w * R * kd); for (let j = 0; j < 16 && (j + 1) * sd <= W; j++) cellAt(at.d, lay.d, j, 4, j * sd + sd / 2, big + small + 10 + lay.d.ay * sd, kd); }
+  return cv;
+}
+window.bakeSwarm25 = async function (o) {
+  if (o.tilt) TILT.deg = +o.tilt;
+  const only = o.only ? o.only.split(',') : null, N = +(o.angles || 32), ss = +(o.ss || 2), q = +(o.q || 0.9);
+  const layout = (o.prev && o.prev.tilt == TILT.deg && o.prev) || { tilt: TILT.deg, angles: N, types: {} };
+  for (const t of Object.keys(SWARM)) { if (only && !only.includes(t)) continue; const t0 = performance.now();
+    const { lay, at } = await bake25Type(t, o, N, ss, q, layout.types[t] || {}); layout.types[t] = lay;
+    if (o.preview && at.f) await __emit(`prev25-${t}.png`, sheet25(t, SWARM[t], lay, at, N).toDataURL('image/png'));
+    dropPrograms(); console.log(t, '2.5D done in', ((performance.now() - t0) / 1000).toFixed(1), 's', JSON.stringify(lay)); }
+  await __emit('swarm25.json', layout);
+};

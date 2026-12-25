@@ -20,18 +20,20 @@ page.on('pageerror', e => { console.error('[pageerror]', e.message); process.exi
 await page.setContent('<html><body></body></html>');
 let bytes = 0, n = 0; const t0 = Date.now(); let layout = null;
 await page.exposeFunction('__emit', async (file, data) => {
-  const p = join(/^prev-/.test(file) ? PREV : OUT, file); await mkdir(dirname(p), { recursive: true });
+  const p = join(/^prev/.test(file) ? PREV : OUT, file); await mkdir(dirname(p), { recursive: true });
   const buf = typeof data === 'string' ? Buffer.from(data.split(',')[1], 'base64') : Buffer.from(JSON.stringify(data));
-  if (file === 'swarm.json') layout = data;
+  if (file === 'swarm.json' || file === 'swarm25.json') layout = data;
   await writeFile(p, buf); bytes += buf.length; n++; console.log('wrote', file, (buf.length / 1024).toFixed(0) + ' KB', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
 });
 for (const f of ['swarm.js', 'swarm-models.js']) await page.addScriptTag({ content: await readFile(join(HERE, f), 'utf8') });
-try { opts.prev = JSON.parse(await readFile(join(OUT, 'swarm.json'), 'utf8')); } catch { /* first bake */ }
-try { await page.evaluate(async o => await window.bakeSwarm(o), opts); } catch (e) { console.error(String(e.message || e).slice(0, 4000)); process.exitCode = 1; }
+const T25 = 'tilt' in opts || opts.mode === '25'; // 2.5D bake: node tools/bake/swarm-run.mjs tilt=55 [only=...]
+try { opts.prev = JSON.parse(await readFile(join(OUT, T25 ? 'swarm25.json' : 'swarm.json'), 'utf8')); } catch { /* first bake */ }
+try { await page.evaluate(async o => await (o.T25 ? window.bakeSwarm25(o) : window.bakeSwarm(o)), Object.assign({}, opts, { T25 })); } catch (e) { console.error(String(e.message || e).slice(0, 4000)); process.exitCode = 1; }
 console.log(`swarm: ${n} files, ${(bytes / 1048576).toFixed(2)} MB, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 if (layout && !opts.out) { // keep the runtime table in step with the bake
-  const js = join(HERE, '../../js/07m-swarm.js'); let s = await readFile(js, 'utf8');
-  const a = s.indexOf('/*SWL<*/'), b = s.indexOf('/*>SWL*/');
-  if (a >= 0 && b > a) { s = s.slice(0, a + 8) + JSON.stringify(layout) + s.slice(b); await writeFile(js, s); console.log('updated SWL in js/07m-swarm.js'); }
+  const js = join(HERE, T25 ? '../../js/07o-swarm25.js' : '../../js/07m-swarm.js'), M0 = T25 ? '/*SWL25<*/' : '/*SWL<*/', M1 = T25 ? '/*>SWL25*/' : '/*>SWL*/'; let s = '';
+  try { s = await readFile(js, 'utf8'); } catch { /* not there yet */ }
+  const a = s.indexOf(M0), b = s.indexOf(M1);
+  if (a >= 0 && b > a) { s = s.slice(0, a + M0.length) + JSON.stringify(layout) + s.slice(b); await writeFile(js, s); console.log('updated the layout table in', js); }
 }
 await browser.close();
