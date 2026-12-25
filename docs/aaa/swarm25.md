@@ -1,12 +1,13 @@
 # 2.5D Swarm (tilted camera)
 
-Work in progress for the 2.5D switch (off by default). The shared camera contract is `docs/25d.md` (owned by the renderer
-thread); until it lands, the values below are used and live in `P25` (js/07q-swarm25.js).
+Everything here is behind the 2.5D switch (`?view=25d`, off by default); top-down asks for none of these files. The shared camera
+contract is `docs/25d.md`. `P25` (js/07q-swarm25.js) copies its numbers from `V25`; `withCtx` and the arcade map switch `P25.on` off
+because menu canvases are drawn from above.
 
 ## Camera and projection
 - Orthographic, fixed heading, pitched 55 degrees above the horizon. World x = screen x, world y = down the screen, z = up.
 - Drawing frame (world units): `(x, y * sin55 - z * cos55)` (`p25y(y, z)`).
-- Sun fixed in world space: key light from the top-left, raised (the baker's `Ls`), cool fill from the bottom-right.
+- Sun: `V25.SUN` = normalise(-0.5, 0.3, 0.81): from the left and in front, so visible faces are lit and shadows run right and a little up the screen.
 
 ## Baking
 - `node tools/bake/swarm-run.mjs tilt=55 [only=skitter,titan] [layers=r,f,g,s,d] [preview=1] [out=dir]` (NODE_PATH=/opt/node-tools/node_modules in the cloud).
@@ -16,12 +17,18 @@ thread); until it lands, the values below are used and live in `P25` (js/07q-swa
   Square cells; the ground point (0, 0, 0) is at (0.5, ay) of every cell.
 - Layers: `sw25-<type>-r` rear, `-f` front (cut where the rear is nearer the camera, so drawing r then f is correct from every
   side), `-g` glow (half res), `-s` ground shadow (quarter res, centred on the ground point, ay 0.5), `-d` corpse with shadow (16 yaws, 4 columns).
+- `-nh` shape for the light pass (half res): view normal x, y in RG, height / 512 world units in B. `sw25Shape` draws it into `lit25Ctx(g)`
+  when the lighting code provides that; legs have no shape layer.
+- `-o` (titan only): the front layer with the maw open, used while it aims and fires.
+- Resolution is capped at 3.6 px per unit; the titan has its own `ppu25` 2.2 and framing `frame25`. `stand=1` previews it with its legs.
+- Bake types into separate folders side by side, then `node tools/swarm25/assemble.mjs <dir> ...` copies the images and merges the layouts.
 - Layout table: `swarm25.json` and `SWL25` in js/07q-swarm25.js.
 
 ## Runtime (js/07q-swarm25.js)
-- Switch: `P25.on`. While off, every function returns false and `sw25Files()` is never asked for, so nothing is downloaded. The hooks are the
-  first line of `drawAlien` and of `drawCorpse` (js/07-art.js): `sw25Alien(ctx, a)` / `sw25Corpse(ctx, d)`. The context must be in the projected
-  drawing frame (a bug at world (x, y) appears at (x, p25y(y, 0))) with a uniform scale.
+- Switch: `P25.on`. While off, every function returns false and nothing is downloaded (`paintLoadAll` loads sets with 25 in their name only in 2.5D).
+  Units draw inside the squashed world transform, so every hook goes through `sw25Hook(fn, a, z, b)`, which undoes the squash: the functions
+  see a uniform scale where a bug at world (x, y) appears at (x, p25y(y, 0)). Hooks: drawAlien, drawCorpse, drawFlyerShadow, drawFlyer,
+  drawMound, drawBile, drawLobs (07-art), the shadow pre-pass `sw25Shade` (09-render), `sw25GlowAll` (08-fx).
 - `sw25Alien(g, a)` = everything `drawAlien` does for a Swarm unit: sends flyers and mounds to 07q, applies the Stalker fade, draws the shield
   plate before or after the body (07q), the bug, then its marks (HP bars, stun ring, the titan's beam from the maw to the ground).
 - `sw25Draw(g, a, jo)`: ground shadow, leg shadows, far legs, rear layer, front layer, near legs. A leg is "near" when it points toward the
@@ -79,7 +86,7 @@ The generic body loop skips `flyer`; `flyer25` writes `types.flyer` with only a 
 - **Wings** are not SDF: `wing25` gives a point of a membrane for a stroke angle and sweep, meshed and lit in its own shader (veins,
   scalloped edge, sun through the skin when lit from behind, body shadow and body occlusion marched in the body's SDF). Each
   stroke frame is the average of 9 instants (real motion blur).
-- **Height**: the body is drawn at `p25y(a.y, a.h + 0.42 R)`; the shadow lies `z * (0.59, 0.74)` world units down-sun on the ground, wider,
+- **Height**: the body is drawn at `p25y(a.y, a.h + 0.42 R)`; the shadow lies `z * (0.62, -0.37)` world units down-sun on the ground, wider,
   softer (crossfade to the blurred rows) and fainter with height. In a dive the two close in on each other. The sprite leans at most 7
   degrees between baked yaws, which hides the 15 degree steps and reads as banking.
 - **Undertone**: mound (`a.under`), swell (state 1, frames by `a.stT`), breach (first 0.4 s of state 2, and backwards in state 3); on the
@@ -92,17 +99,7 @@ The generic body loop skips `flyer`; `flyer25` writes `types.flyer` with only a 
 - DSL trap: the first primitive of a layer must have `k: 0`. With a blend, `col_*` loses its distance to float rounding and that layer's
   material wins everywhere when two layers are rendered as one (`genShader(M, 'all')`: corpses, breach frames).
 
-Hooks (each falls through to today's drawing when the function returns false; all contexts must already be in the projected frame):
-- 09-render, script order: load `js/07q-swarm25air.js` after `07q-swarm25.js`. `sw25AirFiles()` lists its images for `PAINT_SETS` (07o calls it).
-- 07-art `drawFlyerShadow(a)`, first line: `if (window.P25 && P25.on && sw25FlyerShadow(ctx, a)) return;`
-- 07-art `drawFlyer(a)`, first line: `if (window.P25 && P25.on && sw25Flyer(ctx, a)) return;` (09-render calls both directly, not through `drawAlien`)
-- 07-art `drawMound(a)`, first line: `if (window.P25 && P25.on && sw25Mound(ctx, a)) return;`
-- 07o `sw25Alien`, right after the `a.under` line: `if (a.type === 'burrower' && typeof sw25Breach === 'function' && sw25Breach(g, a)) return true;`
-- 07-art `drawBile`, in the puddle loop before `paintPuddle`: `if (window.P25 && P25.on && sw25Puddle(ctx, pu)) continue;` (the landing rings below it need `ellipse(x, p25y(y, 0), r, r * P25.sp)`)
-- 07-art `drawLobs`, first line of the loop after the `vis` test: `if (window.P25 && P25.on && sw25Glob(ctx, l)) continue;`
-- 09-render splat decals (kind 1), optional: `sw25Splat(ctx, d.x, d.y, d.r * 1.6, d.rot, alpha)`
-- 08-fx `renderLighting`, after `paintGlowBugs`: `if (window.P25 && P25.on) sw25AirGlow(E, vis);`, and skip the flyers and mounds in `paintGlowBugs` and the lob dot (08-fx, `for (const l of G.lobs)`) while `P25.on`
-- 07-art `drawFlyerMarks`: its screen y must use `p25y(y, 0)`
+The hooks are in place (see Runtime). Still open: splat decals (kind 1) could use `sw25Splat`.
 
 ## Legs
 - **Sprites**: `LEGSETS25` in `tools/bake/swarm-models.js`: straight femur and tibia models for the sets a (light), b (heavy), c (titan stilts), axis along +x,

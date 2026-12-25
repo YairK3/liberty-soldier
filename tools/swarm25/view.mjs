@@ -1,4 +1,4 @@
-/* Viewer for the 2.5D Swarm (js/07q-swarm25.js, 07p legs, 07q air): draws live bugs on dark ash ground from a stepped clock, headless.
+/* Viewer for the 2.5D Swarm (js/07q-swarm25.js, the legs and air files beside it): draws live bugs on dark ash ground from a stepped clock, headless.
    node tools/swarm25/view.mjs [key=value ...]      (cloud: NODE_PATH=/opt/node-tools/node_modules)
      types=skitter,brute | all   act=walk|turn|spin|strafe|stop|idle|bite|charge|leap|emerge|burn|hit|dead|beam   (one row per type and act)
      headings=8 (or a list in degrees: 0,45,90; 0 = right, 90 = toward the camera)   zoom=4 (px per world unit)
@@ -6,7 +6,7 @@
      speed=<units/s, default the type's own>   warm=1.3 (seconds simulated before the first still)   seed=1
      assets=dir1,dir2 (searched before assets/painted; each may hold a swarm25.json)   out=dir   name=view
      figure=1 (a soldier-sized capsule: r 11, 30 tall)   trail=1 (a dot on every foothold)   scene=1 (all bugs of `types` together, sorted by depth)
-     legs=0 (old top-down leg sheet stretched along each segment, even when 07p is there)   rig='{"skitter":{"hz":0.4}}' (rig.t25 overrides)
+     legs=0 (old top-down leg sheet stretched along each segment, )   rig='{"skitter":{"hz":0.4}}' (rig.t25 overrides)
      glow=1 (add the glow mask on top)   gl=1 (draw with GLX instead of Canvas 2D)   check=1 (measure foot slip and bone lengths while walking, turning and strafing; no picture) */
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -31,9 +31,8 @@ await page.route('**/*', async r => {
   for (const q of [...DIRS.map(d => join(d, f)), join(ROOT, p.slice(1))]) if (existsSync(q)) return r.fulfill({ body: await readFile(q), contentType: /webp$/.test(q) ? 'image/webp' : 'image/png' });
   return r.fulfill({ status: 404, body: '' });
 });
-await page.goto('http://swarm25.local/');
+await page.goto('http://swarm25.local/?view=25d');
 const js = f => readFile([...DIRS.map(d => join(d, f)), join(ROOT, 'js', f)].find(existsSync) || f, 'utf8'); // a js file lying in an assets dir replaces the game's
-await page.addScriptTag({ content: 'window.P25 = { on: true, pitch: 55 * Math.PI / 180 };' }); // the switch, on before any file loads
 for (const f of ['01-core.js', '02-data.js']) await page.addScriptTag({ content: await js(f) });
 // what the bug code reads from the rest of the game
 await page.addScriptTag({ content: `
@@ -41,7 +40,7 @@ await page.addScriptTag({ content: `
   var G = { t: 0, time: 0, aliens: [], player: { x: 0, y: 0, r: 11 }, world: { palName: 'Ash world', pal: { deco: 'ash' } }, puddles: [], lobs: [] };
   var stalkerSeen = () => true, fxOn = () => true, MACH_ID = 'tithe', isMach = () => false, isCoda = () => false;
   function bar(x, y, w, f, col) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 4); }` });
-for (const f of ['07-art.js', '07c-painted.js', '07m-swarm.js', '07e-paint-bugs.js', '07n-units.js', '07q-swarm25.js', '07q-swarm25legs.js', '07q-swarm25air.js', ...(o.gl ? ['08z-gl.js'] : [])]) {
+for (const f of ['07-art.js', '07c-painted.js', '07m-swarm.js', '07e-paint-bugs.js', '07n-units.js', '01b-view25d.js', '07q-swarm25.js', '07q-swarm25legs.js', '07q-swarm25air.js', ...(o.gl ? ['08z-gl.js'] : [])]) {
   let s; try { s = await js(f); } catch { console.log('not there yet:', f); continue; } if (f === '07q-swarm25legs.js' && o.legs === '0') continue; await page.addScriptTag({ content: s }); }
 const res = await page.evaluate(async ({ o, layouts }) => {
   for (const L of layouts) { if (L.legs) SWL25.legs = L.legs; SWL25.angles = L.angles || 32; SWL25.types = SWL25.types || {}; for (const k in L) if (!['types', 'legs', 'angles'].includes(k)) SWL25[k] = L[k]; for (const t in L.types) SWL25.types[t] = L.types[t]; }
@@ -52,6 +51,7 @@ const res = await page.evaluate(async ({ o, layouts }) => {
       g.save(); g.translate((x0 + x1) / 2, (a0 + a1) / 2); g.rotate(an); g.scale(d / L3 || 0.01, (th || 1) * 0.8); g.rotate(-ci / 32 * TAU); g.drawImage(im, (n & 7) * C, (n >> 3) * C, C, C, -L3 * 0.65, -L3 * 0.65, L3 * 1.3, L3 * 1.3); g.restore(); return true; };
     window.sw25LegShadow = (g, x0, y0, z0, x1, y1, z1, th) => { g.strokeStyle = 'rgba(5,4,8,.3)'; g.lineCap = 'round'; g.lineWidth = Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 0.13 * th; g.beginPath(); g.moveTo(x0 + z0 * 0.59, p25y(y0 + z0 * 0.74, 0)); g.lineTo(x1 + z1 * 0.59, p25y(y1 + z1 * 0.74, 0)); g.stroke(); };
   }
+  const bug25 = (g, a) => { sw25Shade(g, a); return sw25Alien(g, a); };
   let seed = +o.seed; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; Math.random = rnd;
   const types = (o.types === 'all' ? Object.keys(SWL25.types) : o.types.split(',')).filter(t => SWL25.types[t] || (console.log('no layout for', t), false)), acts = o.act.split(','), zoom = +o.zoom;
   const names = typeof sw25Files === 'function' ? sw25Files() : []; for (const k of ['a', 'b', 'c']) names.push('sw-legs-' + k); names.forEach(pimg);
@@ -96,7 +96,7 @@ const res = await page.evaluate(async ({ o, layouts }) => {
   const figure = (g, x, y) => { const y0 = p25y(y, 0), top = p25y(y, 24); g.fillStyle = 'rgba(5,4,8,.45)'; g.beginPath(); g.ellipse(x + 9, y0 + 8, 15, 8, 0.7, 0, TAU); g.fill(); const q = g.createLinearGradient(x - 9, 0, x + 9, 0); q.addColorStop(0, '#9aa4ae'); q.addColorStop(1, '#3a424a'); g.fillStyle = q; g.beginPath(); g.arc(x, top, 7, Math.PI, 0); g.lineTo(x + 8, y0); g.arc(x, y0, 8, 0, Math.PI); g.closePath(); g.fill(); g.fillStyle = '#ffd23c'; g.fillRect(x - 5, top - 1, 10, 3); };
   const surf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   let gl = null; const begin = (w, h) => { const c = surf(w, h); if (!o.gl) { const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; return { c, g, end() {} }; } if (!GLX.on) { gl = surf(w, h); gl.g = GLX.init(gl, { software: true }); if (!gl.g) throw new Error('GLX: ' + GLX.why); } gl.width = w; gl.height = h; GLX.begin(); return { c, g: gl.g, end() { GLX.present(); c.getContext('2d').drawImage(gl, 0, 0); } }; };
-  const drawBug = (g, a) => { ctx = g; if (a.act === 'dead') { const d = { type: a.type, x: a.x, y: a.y, r: a.r, rot: a.ang - 0.4, t0: G.t - a.t0, vx: 0, vy: 0, spin: 0 }; if (!sw25Corpse(g, d)) console.log('no corpse for', a.type); } else if (!sw25Alien(g, a)) console.log('not drawn:', a.type, a.act); else if (o.glow) sw25Glow(g, a); };
+  const drawBug = (g, a) => { ctx = g; if (a.act === 'dead') { const d = { type: a.type, x: a.x, y: a.y, r: a.r, rot: a.ang - 0.4, t0: G.t - a.t0, vx: 0, vy: 0, spin: 0 }; if (!sw25Corpse(g, d)) console.log('no corpse for', a.type); } else if (!bug25(g, a)) console.log('not drawn:', a.type, a.act); else if (o.glow) sw25Glow(g, a); };
   const F = +o.frames, step1 = 1 / 60, files = [];
   const label = (g, s, x, y) => { g.font = '12px sans-serif'; g.fillStyle = '#e8e2d8'; g.textAlign = 'left'; g.fillText(s, x, y); };
   if (o.scene) { // everything together
@@ -105,7 +105,7 @@ const res = await page.evaluate(async ({ o, layouts }) => {
     for (let it = 0; it < 60; it++) for (const a of bugs) for (const b of bugs) if (a !== b) { const dx = b.px0 - a.px0, dy = b.py0 - a.py0, d = Math.hypot(dx, dy) || 1, m = (a.r + b.r) * 1.5 - d; if (m > 0) { a.px0 -= dx / d * m / 2; b.px0 += dx / d * m / 2; a.py0 -= dy / d * m / 2; b.py0 += dy / d * m / 2; } }
     for (const a of bugs) { const v = a.act === 'idle' || a.act === 'dead' ? 0 : spd(a) * +o.warm; a.x = a.px0 - Math.cos(a.h) * v; a.y = a.py0 - Math.sin(a.h) * v; }
     G.t = 5; const N = Math.round(+o.warm / step1), M = Math.round(+o.step / step1), scratch = surf(8, 8).getContext('2d');
-    for (let f = 0; f < F; f++) { for (let i = 0; i < (f ? M : N); i++) { G.t += step1; for (const a of bugs) { step(a, step1); if (a.act !== 'dead') { ctx = scratch; sw25Alien(scratch, a); } } }
+    for (let f = 0; f < F; f++) { for (let i = 0; i < (f ? M : N); i++) { G.t += step1; for (const a of bugs) { step(a, step1); if (a.act !== 'dead') { ctx = scratch; bug25(scratch, a); } } }
       const { c, g, end } = begin(W, H); SCALE = k; g.save(); g.translate(W / 2, H / 2); ground(g, k, 0, 0, W, H); g.scale(k, k); const list = bugs.slice(); if (o.figure) list.push({ fig: 1, x: 0, y: 0 }); list.sort((p, q) => p.y - q.y); for (const a of list) if (a.fig) figure(g, a.x, a.y); else drawBug(g, a); g.restore(); end();
       files.push([o.name + (F > 1 ? '-' + String(f).padStart(3, '0') : '') + '.png', c.toDataURL('image/png')]); }
     return { files };
@@ -114,7 +114,7 @@ const res = await page.evaluate(async ({ o, layouts }) => {
   const size = t => { const L = SWL25.types[t], T = L.rig ? sw25Rig(t) : null, e = Math.max(L.f ? L.f.w * 0.42 : 2, T ? T.fy[1] + 0.35 : 1.5, T ? T.fx[0] + T.A + 0.2 : 1.5); return { w: Math.ceil(2 * e * ALIENS[t].r * zoom), h: Math.ceil((e * 2 * P25.sp + (L.zmax || 0.6) * 0.7) * ALIENS[t].r * zoom), e, up: (e * P25.sp + (L.zmax || 0.6) * 0.6) * ALIENS[t].r * zoom }; };
   G.t = 5; const shots = [], N = Math.round(+o.warm / step1), M = Math.max(1, Math.round(+o.step / step1)), scratch = surf(8, 8).getContext('2d'); SCALE = zoom;
   for (let f = 0; f < F; f++) {
-    for (let i = 0; i < (f ? M : N); i++) { G.t += step1; for (const r of rows) for (const a of r.bugs) { step(a, step1); if (a.act === 'dead') continue; ctx = scratch; sw25Alien(scratch, a); if (o.trail && a.s25 && !a.under) for (let l = 0; l < 6; l++) { const S = a.s25.f; if (S[l * 7 + 4] < 0) { const q = a.trail[a.trail.length - 1 - l] || 0; if (!a.trail.some(q => Math.hypot(q[0] - S[l * 7], q[1] - S[l * 7 + 1]) < 0.01)) a.trail.push([S[l * 7], S[l * 7 + 1]]); } } } }
+    for (let i = 0; i < (f ? M : N); i++) { G.t += step1; for (const r of rows) for (const a of r.bugs) { step(a, step1); if (a.act === 'dead') continue; ctx = scratch; bug25(scratch, a); if (o.trail && a.s25 && !a.under) for (let l = 0; l < 6; l++) { const S = a.s25.f; if (S[l * 7 + 4] < 0) { const q = a.trail[a.trail.length - 1 - l] || 0; if (!a.trail.some(q => Math.hypot(q[0] - S[l * 7], q[1] - S[l * 7 + 1]) < 0.01)) a.trail.push([S[l * 7], S[l * 7 + 1]]); } } } }
     const line = []; for (const r of rows) { const z = size(r.t); for (const a of r.bugs) { const { c, g, end } = begin(z.w, z.h); g.save(); g.translate(z.w / 2, z.up); ground(g, zoom, a.x, a.y, z.w, z.h); g.scale(zoom, zoom); g.translate(-a.x, -p25y(a.y, 0));
       if (o.trail) { g.fillStyle = '#5ad0ff'; for (const q of a.trail) { g.beginPath(); g.ellipse(q[0], p25y(q[1], 0), 1.2 * a.r / 11, a.r / 11, 0, 0, TAU); g.fill(); } }
       if (o.figure) figure(g, a.x + a.r * 1.2 + 12, a.y - 10); drawBug(g, a); g.restore(); end(); line.push({ c, r, a }); } }
