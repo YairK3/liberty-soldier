@@ -1556,7 +1556,7 @@ function drawTurret(t) {
 /* ---------- stratagem area effects ---------- */
 function drawAreaUnder(vis) { // drawn under the aliens
   ctx.globalCompositeOperation = 'lighter';
-  for (const f of G.fires) {
+  if (!g25On()) for (const f of G.fires) { // 2.5D: standing flames (08h)
     if (!vis(f.x, f.y, f.r * 1.5)) continue;
     const fade = Math.min(1, f.life / 1.5);
     ctx.globalAlpha = 0.2 * fade; ctx.drawImage(lightSprite('255,110,30'), f.x - f.r * 1.3, f.y - f.r * 1.3, f.r * 2.6, f.r * 2.6);
@@ -1654,6 +1654,7 @@ function drawAreaOver(vis) { // drawn over the aliens
     ctx.fillStyle = 'rgba(255,255,255,' + 0.12 * blink + ')'; ctx.beginPath(); ctx.ellipse(s.x - s.r * 0.35, s.y - s.r * 0.4, s.r * 0.35, s.r * 0.15, -0.6, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(200,245,255,' + 0.8 * blink + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(s.x, s.y, s.r + 5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(s.life / s.max, 0, 1)); ctx.stroke(); // time left
   }
+  if (g25On()) return; // 2.5D: 08g-sky25 draws the beams
   for (const L of G.lasers) drawOrbitalLaser(L);
   for (const b of G.beams) {
     const f = b.t / b.max;
