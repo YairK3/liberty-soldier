@@ -261,6 +261,6 @@ function paintGlow(gg, w, vis) {
   gg.globalAlpha = 1;
   // bug glow masks: paintGlowBugs (07e-paint-bugs)
   const p = G.player;
-  if (p && !p.dead && p.dropT <= 0 && !p.mech && !p.car && !p.emp && typeof paintGlowSoldier === 'function') paintGlowSoldier(gg, p);
+  if (p && !p.dead && p.dropT <= 0 && !p.mech && !p.car && !p.emp && typeof paintGlowSoldier === 'function' && PL25.solT !== G.t) paintGlowSoldier(gg, p);
   gg.globalAlpha = 1;
 }
