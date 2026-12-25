@@ -19,7 +19,7 @@ const server = createServer(async (req, res) => {
   let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
   if (p.includes('..')) { res.writeHead(403).end(); return; }
   if (p === '' || p.endsWith('/')) p += 'index.html';
-  try { let body = await readFile(join(ROOT, p)); if (p === 'js/01b-view25d.js') body += '\nif (!V25.sun) V25.sun = V25.SUN;\n'; /* 09b-falls.js still reads the old stub's name at load; drop this line once it is ported */ res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(body); }
+  try { const body = await readFile(join(ROOT, p)); res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(body); }
   catch { res.writeHead(404).end(); }
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -45,8 +45,7 @@ async function open(view) {
     window.__faction = 'bugs'; window.__colossus = 'off';
     Math.random = mulberry32(25); G.wantTut = false; SAVE.gfx = 'high';
     deploy(); G.intro = null; G.player.dropT = 0; window.__manual = true;
-    window.__cam = dt => { const p = G.player, m = screenToWorld(VW / 2, VH / 2), k = 1 - Math.exp(-dt * 6); let tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18; if (is25d()) { tx += DIR.ox; ty += DIR.oy; } // the follow camera of 11-main
-      G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k); G.shake = Math.max(0, G.shake - dt * 30); };
+    window.__cam = dt => { camFollow(dt); G.shake = Math.max(0, G.shake - dt * 30); };
     window.__step = n => { for (let i = 0; i < n; i++) { simulationStep(); __cam(STEP); for (const l of LIGHTS) l.life -= STEP; } };
     window.__draw = (zoom, cx, cy) => { G.zoom = zoom; SCALE = BASE_SCALE * zoom; G.cam.x = cx; G.cam.y = cy; G.shake = 0; draw(1 / 60); };
   });

@@ -1303,7 +1303,7 @@ function holeNear(x, y, r) { // nearest living bug hole within r (or null)
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255); }
 function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale on the damage to the player (mortar shells 0.5)
   const blastCause = G.blastSrc; // a secondary explosion may replace the global source
-  if (r >= 60 && is25d()) dirBlast(x, y, r); // director camera lean (09b-director, 2.5D only)
+  if (V25.on) dirBlast(x, y, r); // director camera lean (09b-director, 2.5D only)
   blastFx(x, y, r); // fireball, sparks, embers, debris, dust ring, smoke, flash lights, camera shove (08-fx)
   if (r > 100) { G.flash = Math.max(G.flash || 0, 0.15); AU.muffle(0.6); }
   decal(x, y, r * 0.9, '', 4); // scorch crater stamp
@@ -1353,6 +1353,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
 /* ---------- small effects ---------- */
 function updateEffects(dt) {
   if (FX2.P.length) fx2Update(dt);
+  g25Update(dt); // 2.5D effects (08h)
   for (let i = 0; i < PARTS.length; i++) {
     const p = PARTS[i];
     if (p.life <= 0) continue;

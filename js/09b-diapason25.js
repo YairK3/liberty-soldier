@@ -182,7 +182,7 @@ function d25Queue(B, N) {
   let key = -1e9; const L = B.d.lane;
   for (const n of S) { key = Math.max(key + 0.001, n.y + (n.h - B.d25base < n.r * 1.4 ? n.r * 0.35 : 0)); if (!d25OnScreen(n)) continue;
     const far = B.state === 'arc' && (n.x - B.ex) * B.ux + (n.y - B.ey) * B.uy > L / 2; n.hx = B.ex + (far ? B.ux * L : 0); n.hy = B.ey + (far ? B.uy * L : 0);
-    n.al = fa; if (hid && D25.occ > 0.01 && key > p.y) { const e = Math.hypot(n.x - p.x, d25SY(n.y, n.h) - py) / n.r; n.al = fa * (1 - D25.occ * (1 - 0.22 - 0.78 * d25Ease((e - 0.9) / 1.0))); }
+    n.al = fa; if (hid && D25.occ > 0.01 && key > p.y) { const e = Math.hypot(n.x - p.x, d25SY(n.y, n.h) - py) / n.r; n.al = fa * (1 - D25.occ * (1 - 0.4 - 0.6 * d25Ease((e - 0.9) / 1.0))); }
     V25Q.add(key, d25DrawNode, n, B); }
 }
 
@@ -378,7 +378,7 @@ function d25Tick1(B, dt) {
   if (B.state === 'arc') { // the dive: the head hits like a falling tower
     if (B.s >= B.d.lane * 0.955 && !B.d25dive) { B.d25dive = true; const x = B.ex + B.ux * B.d.lane, y = B.ey + B.uy * B.d.lane; d25Burst(x, y, 0.9, B.ux, B.uy); G.shake = Math.max(G.shake, 15); AU.play('bigboom', 0, x, y); }
   } else { const th = 3.6 - B.hold; // the lunge of the loom: it stops dead above the ground and the air it pushed ahead blows the ash away
-    if (th > 1.95 && !B.d25slam) { B.d25slam = true; const h = B.head, x = h.gx, y = h.gy; for (let i = 0; i < 34; i++) { const a = i / 34 * TAU, s = rand(380, 560); d25Puff(x + Math.cos(a) * 50, y + Math.sin(a) * 50, 6, Math.cos(a) * s, Math.sin(a) * s, rand(20, 36), rand(0.7, 1.2), 0.28); }
+    if (th > 1.95 && !B.d25slam) { B.d25slam = true; const h = B.head, x = h.gx, y = h.gy; dirBlast(x, y, 220); for (let i = 0; i < 34; i++) { const a = i / 34 * TAU, s = rand(380, 560); d25Puff(x + Math.cos(a) * 50, y + Math.sin(a) * 50, 6, Math.cos(a) * s, Math.sin(a) * s, rand(20, 36), rand(0.7, 1.2), 0.28); }
       for (let i = 0; i < 14; i++) { const a = Math.random() * TAU; d25Deb(x + Math.cos(a) * 60, y + Math.sin(a) * 60, 220, Math.cos(a) * 90, Math.sin(a) * 90, rand(-60, 120), rand(5, 15), 2.5); }
       d25Crack(x, y, 170, 0); G.shake = Math.max(G.shake, 12); AU.play('boom', 0, x, y); } }
 }

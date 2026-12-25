@@ -1,107 +1,96 @@
-/* Director camera (2.5D only): cinematic framing layered on top of the normal follow camera and zoom.
-   Active only while is25d() (01b-view25d.js); with the switch off every output stays at identity and nothing else changes.
-   Outputs, read by the hooks:
-     DIR.zoom   multiplier on updateZoom's target (slow framing: pod swoop, boss pull-back, extraction)        09-render updateZoom
-     DIR.punch  multiplier applied straight to SCALE after the zoom lerp (fast pops: landing, blasts)           09-render updateZoom
-     DIR.ox/oy  world-unit offset added to the camera follow target                                            11-main frame()
-     DIR.tilt   extra pitch hint in radians for the base 2.5D camera (computed only; nothing reads it yet)
-   Inputs: dirUpdate(dt) once per simulation step (from updateZoom), dirBlast(x, y, r) from explode().
-   Every channel is a critically damped spring stepped in closed form, so it is frame-rate independent.
-   Accessibility: blast lean, zoom punch and the landing pop scale with SAVE.acc.kick; the blast tilt jolt with SAVE.acc.shake.
-   With kick 0 the pod swoop is gentler (smaller pull-out and offset, softer spring, no landing punch). */
+/* Director camera (2.5D only, docs/25d.md): framing on top of the follow camera and the zoom. With the switch off it is never called.
+   It only moves G.cam.x/y/z and G.zoom, so aiming (screenToWorld), culling and overlays follow by themselves.
+     dirZoom(target, dt)  from updateZoom, once per simulation step: takes the zoom the game wants, returns the framed one
+     DIR.punch            fast pop multiplied straight onto SCALE (landing, blasts)
+     dirFollow(k)         from camFollow (11-main): moves G.cam toward the soldier, the cursor lead and the framing offset
+     dirBlast(x, y, r)    from explode()
+   A shot is a box on the projected plane (x across, v down the screen, world units, relative to the soldier's feet) plus the zoom
+   floor it may use to fit it. The soldier always stays in the picture. Offsets and zoom ride critically damped springs stepped in
+   closed form, so the feel doesn't depend on the frame rate.
+   Accessibility: blast lean, zoom pops and the landing punch scale with SAVE.acc.kick (0 = none, and the pod swoop is halved).
+   Shake itself is still G.shake in draw(), scaled by SAVE.acc.shake. */
 const DIR = {
-  zoom: 1, punch: 1, ox: 0, oy: 0, tilt: 0,
-  s: { z: { x: 1, v: 0 }, p: { x: 0, v: 0 }, ox: { x: 0, v: 0 }, oy: { x: 0, v: 0 }, t: { x: 0, v: 0 } },
-  drop: 0, wasDrop: false, boss: 0, why: '' // drop = how far through a pod drop (1 high, 0 landed); why = the framing in charge (debug, tests)
+  punch: 1, ox: 0, ov: 0, zoom: 1, // offset of the picture's centre (x, and v down the screen), zoom multiplier now in force
+  s: { z: { x: 1, v: 0 }, p: { x: 0, v: 0 }, x: { x: 0, v: 0 }, v: { x: 0, v: 0 }, kx: { x: 0, v: 0 }, kv: { x: 0, v: 0 } },
+  why: '', drop: false, w: null, box: { x0: 0, x1: 0, v0: 0, v1: 0 }, fr: { x: 0, y: 0, top: 0 }, scanT: 0, big: null
 };
 const DIR_K = {
-  swoopOut: 0.6, swoopOff: 0.55, swoopTilt: 0.22, landPunch: 2.4, // pod: zoom multiplier while high, share of the pod's offset, pitch hint, landing pop (zoom units/s)
-  blastMin: 60, lean: 400, leanNuke: 1.7, blastZoom: 1.1, blastTilt: 0.5, blastFar: 950, // blasts: min radius, lean impulse (units/s), orbital multiplier, zoom kick, tilt jolt
-  bossFit: 0.62, bossMin: 0.56, bossShare: 0.42, bossMax: 520, bossTilt: -0.08, // boss: zoom floor and how far toward it the centre moves
-  exZoom: 0.9, exShare: 0.22, exMax: 240, // extraction once the Heron is in
-  wFrame: 4.2, wPunch: 9, wOff: 5, wTilt: 6 // spring stiffness (rad/s)
+  dropZoom: 0.52, dropH: 520, dropW: 5, land: 2.6,         // pod: zoom while it is high, height the camera looks up to, spring, landing pop
+  blastMin: 60, lean: 330, blastZoom: 1.1, far: 950,       // blasts: smallest radius, push (units/s), pop, reach
+  boss: 0.38, lane: 0.66, hunt: 0.88, big: 0.86, heron: 0.72, // smallest zoom (1 = the normal camera) each shot may use
+  w: 3.4, wBoss: 5.5, wPunch: 9, wKick: 6
 };
-/* exact critically damped step toward `to` with angular frequency w */
-function dirSpring(s, to, w, dt) {
-  const x = s.x - to, e = Math.exp(-w * dt), q = s.v + w * x;
-  s.x = to + (x + q * dt) * e; s.v = (s.v - w * q * dt) * e;
+function dirSpring(s, to, w, dt) { const x = s.x - to, e = Math.exp(-w * dt), q = s.v + w * x; s.x = to + (x + q * dt) * e; s.v = (s.v - w * q * dt) * e; }
+function dirReset() { const S = DIR.s; for (const k in S) { S[k].x = k === 'z' ? 1 : 0; S[k].v = 0; } DIR.punch = DIR.zoom = 1; DIR.ox = DIR.ov = 0; DIR.why = ''; DIR.drop = false; DIR.big = null; DIR.scanT = 0; }
+/* grow the shot by a ground point with something `top` high and `r` wide on it */
+function dirSee(x, y, top, r) {
+  const p = G.player, b = DIR.box, X = x - p.x, v = (y - p.y) * V25.KY - (groundZ(x, y) - groundZ(p.x, p.y)) * V25.KZ;
+  b.x0 = Math.min(b.x0, X - r); b.x1 = Math.max(b.x1, X + r); b.v0 = Math.min(b.v0, v - top * V25.KZ - r * 0.4); b.v1 = Math.max(b.v1, v + r * V25.KY);
 }
-function dirReset() {
-  const S = DIR.s;
-  S.z.x = 1; S.p.x = S.ox.x = S.oy.x = S.t.x = 0; S.z.v = S.p.v = S.ox.v = S.oy.v = S.t.v = 0;
-  DIR.zoom = DIR.punch = 1; DIR.ox = DIR.oy = DIR.tilt = 0; DIR.drop = 0; DIR.wasDrop = false; DIR.boss = 0; DIR.why = '';
-}
-function dirAcc(k) { const a = typeof SAVE !== 'undefined' && SAVE.acc; const v = a ? a[k] : 1; return v == null ? 1 : v; }
-function dirBossAt(B) { // where the colossus is, for framing
-  if (B.kind === 'worm') { // bursting: frame the whole lane it is about to cross; tunnelling: the mound
-    if ((B.state === 'tell' || B.state === 'arc' || B.state === 'rear') && B.ex != null) { const L = B.d.lane * (B.state === 'rear' ? 0.36 : 0.5); return { x: B.ex + (B.ux || 0) * L, y: B.ey + (B.uy || 0) * L }; }
-    return { x: B.x, y: B.y };
-  }
-  return { x: B.x, y: B.y };
-}
-function dirUpdate(dt) {
-  if (!is25d()) { if (DIR.zoom !== 1 || DIR.punch !== 1 || DIR.ox || DIR.oy || DIR.tilt) dirReset(); return; }
-  if (DIR.w !== G.world) { dirReset(); DIR.w = G.world; } // a new mission starts from identity
-  const p = G.player, S = DIR.s, kick = dirAcc('kick');
-  let zT = 1, oxT = 0, oyT = 0, tT = 0, wOff = DIR_K.wOff, why = '';
-  if (G.state === 'play' && p && G.world) {
-    // 1. pod swoop: mission drop and reinforcements; pods fall from the upper left (POD_TILT, POD_H in 08-fx)
-    const dropping = p.dropT > 0 && !p.dead;
-    if (dropping) {
-      const f = clamp(p.dropT / 1.1, 0, 1), soft = kick > 0 ? 1 : 0.5, h = f * POD_H;
-      zT = lerp(1, DIR_K.swoopOut, f * soft);
-      oxT = -Math.sin(POD_TILT) * h * DIR_K.swoopOff * soft;
-      oyT = -v25Lift(h) * DIR_K.swoopOff * soft;
-      tT = DIR_K.swoopTilt * f * soft;
-      wOff = kick > 0 ? 7 : 4; // follow the pod tightly, gentler without camera kick
-      DIR.drop = f; why = 'drop';
-    } else if (DIR.wasDrop) { // landed: punch in, then the springs settle
-      if (kick > 0) { S.p.v += DIR_K.landPunch * kick; S.t.v -= 0.6 * kick; }
-      DIR.drop = 0;
+/* what to frame this step: fills DIR.box, returns the zoom floor (1 = nothing to frame) and sets DIR.why */
+function dirShot(dt) {
+  const p = G.player, b = DIR.box, w = G.world; b.x0 = -60; b.x1 = 60; b.v0 = -70; b.v1 = 60; DIR.why = '';
+  if (p.dead) return 1;
+  let B = coloEngaged();
+  if (!B) for (const c of G.colossi || []) if (c.dead && c.deadT < 2.6 && Math.hypot(c.x - p.x, c.y - p.y) < 1300) B = c; // watch it fall
+  if (B) {
+    DIR.why = 'boss';
+    if (B.kind === 'worm') {
+      if (d25Frame(B, DIR.fr)) { dirSee(B.ex, B.ey, 0, 130); dirSee(DIR.fr.x, DIR.fr.y, DIR.fr.top, 130); return DIR_K.boss; }
+      if (B.dead) return 1;
+      if (B.state === 'tell') { dirSee(B.ex, B.ey, 120, 110); if (B.mode === 'arc') dirSee(B.ex + B.ux * B.d.lane, B.ey + B.uy * B.d.lane, 60, 60); else dirSee(B.ex, B.ey, 2000, 110); return B.mode === 'arc' ? DIR_K.lane : DIR_K.boss; } // where it is about to come up, before it does
+      dirSee(B.x, B.y, 60, 90); return DIR_K.hunt;
     }
-    DIR.wasDrop = dropping;
-    if (!dropping) {
-      // 3. pull back for an engaged boss: both the soldier and the colossus in frame
-      const B = typeof coloEngaged === 'function' ? coloEngaged() : null;
-      if (B && !p.dead) {
-        const b = dirBossAt(B), dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy) || 1;
-        const share = Math.min(DIR_K.bossShare * d, DIR_K.bossMax);
-        oxT = dx / d * share; oyT = dy / d * share;
-        const base = Math.max(0.3, (G.zoom || 1) / Math.max(0.3, DIR.zoom)), need = Math.min(VW, VH) / 2 / (d - share + 170 + (B.d && B.d.r || 40)); // scale that keeps the far side in view
-        zT = clamp(need / (BASE_SCALE * base), DIR_K.bossMin, DIR_K.bossFit);
-        tT = DIR_K.bossTilt; why = 'boss'; DIR.boss = 1;
-      } else DIR.boss = 0;
-      // and a little during extraction once the Heron is in
-      if (!B && G.shuttle && G.shuttle.state !== 'leave' && G.world.extract) {
-        const e = G.world.extract, dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1, share = Math.min(DIR_K.exShare * d, DIR_K.exMax);
-        zT = DIR_K.exZoom; oxT = dx / d * share; oyT = dy / d * share; why = 'extract';
-      }
+    dirSee(B.x, B.y, 260, 170); return DIR_K.lane;
+  }
+  const h = G.shuttle; // the Heron on its way in: look up at it, then down with it
+  if (h && w.extract && Math.hypot(w.extract.x - p.x, w.extract.y - p.y) < 700) { DIR.why = 'heron'; heronAt(h); dirSee(w.extract.x, w.extract.y, Math.min(620, FP.h + 60), 170); return DIR_K.heron; }
+  if ((DIR.scanT -= dt) <= 0) { // a titan close by gets headroom
+    DIR.scanT = 0.3; DIR.big = null; let bd = 560 * 560;
+    for (const a of G.aliens) if (a.type === 'titan' && a.aggro && !a.colo) { const d = d2(a.x, a.y, p.x, p.y); if (d < bd) { bd = d; DIR.big = a; } }
+  }
+  if (DIR.big && DIR.big.hp > 0) { DIR.why = 'titan'; dirSee(DIR.big.x, DIR.big.y, 200, 90); return DIR_K.big; }
+  return 1;
+}
+function dirZoom(target, dt) {
+  const p = G.player, S = DIR.s;
+  if (DIR.w !== G.world) { dirReset(); DIR.w = G.world; }
+  if (G.state !== 'play' || !p) { if (G.state === 'menu') dirReset(); return target * DIR.zoom; }
+  const kick = clamp(SAVE.acc.kick, 0, 1);
+  let z = 1, ox = 0, ov = 0, w = DIR_K.w;
+  if (p.dropT > 0 && !p.dead) { // the pod: up high with it, then down with it
+    const soft = kick > 0 ? 1 : 0.5, f = clamp(p.dropT / 1.1, 0, 1), e = f * f * (3 - 2 * f);
+    z = lerp(1, DIR_K.dropZoom / Math.min(1, target), e * soft); ov = -DIR_K.dropH * V25.KZ * e * soft; ox = -70 * e * soft; w = kick > 0 ? DIR_K.dropW : 3.5;
+    if (!DIR.drop && G.intro) { S.z.x = z; S.x.x = ox; S.v.x = ov; G.cam.z = groundZ(p.x, p.y) - ov / V25.KZ; G.zoom = target * z; } // the mission opens up there
+    DIR.drop = true; DIR.why = 'drop';
+  } else {
+    if (DIR.drop) { DIR.drop = false; if (!p.dead) S.p.v += DIR_K.land * kick; } // down: punch in, then settle
+    const floor = dirShot(dt);
+    if (floor < 1) {
+      if (floor === DIR_K.boss) w = DIR_K.wBoss;
+      const b = DIR.box, W = VW - 320, H = VH - (floor === DIR_K.boss ? 130 : 230), need = Math.min(W / (b.x1 - b.x0), H / (b.v1 - b.v0)) / BASE_SCALE; // room left by the HUD
+      z = clamp(need / target, Math.min(1, floor / target), 1);
+      const S1 = BASE_SCALE * target * z, hw = W / 2 / S1, hh = H / 2 / S1, up = 22 / S1; // up: the boss bar needs a little more room than the bottom
+      ox = clamp((b.x0 + b.x1) / 2, 70 - hw, hw - 70); ov = clamp((b.v0 + b.v1) / 2 - up, 60 - hh, hh - 80); // a shot too big for the screen gives way to the soldier
     }
   }
-  DIR.why = why;
-  dirSpring(S.z, zT, DIR_K.wFrame, dt);
-  dirSpring(S.p, 0, DIR_K.wPunch, dt);
-  dirSpring(S.ox, oxT * 0.82, wOff, dt); // ×0.82: the follow camera aims 18% toward the cursor, which scales a constant offset by 1/0.82
-  dirSpring(S.oy, oyT * 0.82, wOff, dt);
-  dirSpring(S.t, tT, DIR_K.wTilt, dt);
-  DIR.zoom = clamp(S.z.x, 0.4, 1.5);
-  DIR.punch = clamp(1 + S.p.x, 0.75, 1.3);
-  DIR.ox = S.ox.x; DIR.oy = S.oy.x;
-  DIR.tilt = clamp(S.t.x, -0.4, 0.4);
+  dirSpring(S.z, z, w, dt); dirSpring(S.x, ox, w, dt); dirSpring(S.v, ov, w, dt);
+  dirSpring(S.p, 0, DIR_K.wPunch, dt); dirSpring(S.kx, 0, DIR_K.wKick, dt); dirSpring(S.kv, 0, DIR_K.wKick, dt);
+  DIR.zoom = clamp(S.z.x, 0.3, 1.2); DIR.punch = clamp(1 + S.p.x, 0.8, 1.25); DIR.ox = S.x.x + S.kx.x; DIR.ov = S.v.x + S.kv.x;
+  return target * DIR.zoom;
 }
-/* 2. lean into big blasts: a push of the offset toward the blast, a zoom kick and a pitch jolt, by size and distance */
+/* the follow camera: the soldier, an 18% lead toward the cursor (measured on screen, so the framing offset doesn't feed back into it)
+   and the framing offset, taken up the screen as height so that sound and spawning still use the ground around the soldier */
+function dirFollow(k) {
+  const p = G.player, c = G.cam, L = 0.18 / 0.82 / SCALE;
+  const tx = p.x + (mouse.sx - VW / 2) * L + DIR.ox, ty = p.y + (mouse.sy - VH / 2) * L / V25.KY;
+  c.x = lerp(c.x, tx, k); c.y = lerp(c.y, ty, k); c.z = lerp(c.z || 0, groundZ(p.x, p.y) - DIR.ov / V25.KZ, k);
+}
+/* lean into a big blast and pop the zoom, by its size and distance */
 function dirBlast(x, y, r) {
-  if (!is25d() || !(r >= DIR_K.blastMin) || G.state !== 'play') return;
-  const p = G.player; if (!p) return;
-  const kick = dirAcc('kick'), shake = dirAcc('shake');
-  const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
-  const near = clamp(1.15 - d / DIR_K.blastFar, 0, 1); if (near <= 0) return;
-  const orbital = r >= 150 || G.blastSrc === 'Tactical Nuke' || G.blastSrc === 'your Tactical Nuke';
-  const size = clamp((r - 40) / 110, 0.2, 1.6) * (orbital ? DIR_K.leanNuke : 1), s = size * near, S = DIR.s;
-  if (kick > 0) {
-    if (d > 8) { S.ox.v += dx / d * DIR_K.lean * s * kick; S.oy.v += dy / d * DIR_K.lean * s * kick; }
-    S.p.v += (d < r * 1.6 ? -1 : 1) * DIR_K.blastZoom * s * kick; // caught in it: the camera flinches back; further off: a punch in
-    S.ox.v = clamp(S.ox.v, -1400, 1400); S.oy.v = clamp(S.oy.v, -1400, 1400); S.p.v = clamp(S.p.v, -4, 4);
-  }
-  if (shake > 0) S.t.v = clamp(S.t.v + DIR_K.blastTilt * s * shake * (Math.random() < 0.5 ? -1 : 1), -3, 3);
+  const p = G.player, kick = clamp(SAVE.acc.kick, 0, 1); if (!(r >= DIR_K.blastMin) || G.state !== 'play' || !p || !kick) return;
+  const dx = x - p.x, dy = (y - p.y) * V25.KY, d = Math.hypot(dx, dy), near = clamp(1.15 - d / DIR_K.far, 0, 1); if (!near) return;
+  const s = clamp((r - 40) / 110, 0.2, 2.2) * near * kick, S = DIR.s;
+  if (d > 8) { S.kx.v = clamp(S.kx.v + dx / d * DIR_K.lean * s, -900, 900); S.kv.v = clamp(S.kv.v + dy / d * DIR_K.lean * s, -900, 900); }
+  S.p.v = clamp(S.p.v + (d < r * 1.6 ? -1 : 1) * DIR_K.blastZoom * s, -3, 3); // caught in it the camera flinches back, further off it punches in
 }

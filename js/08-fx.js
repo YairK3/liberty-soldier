@@ -202,7 +202,7 @@ function renderLighting(w, sx, sy, vis, dt) {
 
   // the soldier: flashlight cone + a warm fill around them
   if (p.dropT > 0 && p.dropT < 1.1) { const f = p.dropT / 1.1; podFallAt(p.x, p.y, f); L(FP.x, FP.y, 80 + (1 - f) * 180, '255,170,80', 0.9); E(FP.x, FP.y, 40, '255,190,110', is25d() ? 0.6 : 0.9); }
-  if (p.dropT > 0 && p.reinforce) { L(p.x, p.y, 160, '90,170,255', 0.8); gg.globalAlpha = 1; gg.strokeStyle = 'rgba(90,170,255,.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(p.x, p.y); gg.lineTo(p.x, cy - VH / 2 / SCALE - 60); gg.stroke(); }
+  if (p.dropT > 0 && p.reinforce && !g25On()) { L(p.x, p.y, 160, '90,170,255', 0.8); gg.globalAlpha = 1; gg.strokeStyle = 'rgba(90,170,255,.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(p.x, p.y); gg.lineTo(p.x, cy - VH / 2 / SCALE - 60); gg.stroke(); }
   if (!p.dead && p.dropT <= 0 && !(G.shuttle && G.shuttle.state === 'leave')) {
     const TK = ATM.torch, AL = attLight(); // the torch only shows once it is dark enough to matter (night, deep dusk, a storm's brownout)
     L(p.x, p.y, 430, '150,140,130', 0.35 * (0.12 + 0.88 * TK));
@@ -229,14 +229,16 @@ function renderLighting(w, sx, sy, vis, dt) {
     l.life -= dt;
     if (l.life <= 0 || !vis(l.x, l.y, l.r) || ++events > (FX.halfRate ? 16 : 48)) continue;
     const f = Math.max(0, l.life / l.max);
+    if (LIT25.on) continue; // a real light in the 2.5D light pass (08y)
     L(l.x, l.y, l.r, l.col, l.a * f); if (l.gk) E(l.x, l.y, Math.min(l.r * 0.5, 70), l.col, l.a * f * 0.7 * l.gk); // the glow stays tight: big lights only light the ground
     if (l.sh && f > 0.15 && nSh < (typeof fx2V === 'function' && fx2On() && fx2V('shadow') !== 'a' ? 5 : 2) && vis(l.x, l.y, l.r)) { nSh++; castShadows(lg, w, l.x, l.y, l.r * 0.8, Math.min(0.85, l.a * f * 0.8), amb, vis, false); }
   }
+  g25Glow(gg); // 2.5D effects (08h)
   if (fx2On()) fx2Glow(E); // fire and flashes bloom (08e-fx2)
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
   const PGR = paintGround(w);
-  if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); if (V25.on) d25Glow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); if (P25.on) sw25GlowAll(gg, vis); else paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); if (V25.on) d25Glow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   if (FX.glowStrength) paintGlowObjectives(gg, w, vis);
   if (FX.glowStrength && typeof sceneryGlow === 'function') { sceneryGlow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; } // AAA scenery hook (07l): rock fissures, nest throats and sacs, set dressing
   for (const cr of w.cracks) {
@@ -328,7 +330,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     const rgb = b.c.cat === 'strike' ? '255,80,60' : b.c.cat === 'supply' ? '255,210,80' : b.c.cat === 'defense' ? '120,255,110' : '90,190,255';
     const pu = b.landed ? 0.6 + 0.3 * Math.sin(t * 12) : 0.5;
     L(b.x, b.y, 150, rgb, pu); E(b.x, b.y, 20, rgb, 1);
-    if (b.landed) { const top = cy - VH / 2 / SCALE - 60; gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + catRgb(b.c) + ',.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(b.x, b.y); gg.lineTo(b.x, top); gg.stroke(); }
+    if (b.landed && !g25On()) { const top = cy - VH / 2 / SCALE - 60; gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + catRgb(b.c) + ',.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(b.x, b.y); gg.lineTo(b.x, top); gg.stroke(); }
   }
   for (const L2 of G.lasers) { L(L2.x, L2.y, 300, '255,80,60', 1); L(L2.x, L2.y, 90, '255,240,230', 1); E(L2.x, L2.y, 70, '255,120,100', 1); }
   for (const b of G.beams) { const f = 1 - b.t / b.max; L(b.x, b.y, 220, '200,240,255', f); E(b.x, b.y, 60, '220,250,255', f); }
@@ -340,7 +342,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const a of G.aliens) if (a.calling > 0) L(a.x, a.y, 120, '255,130,40', 0.6);
   for (const a of G.aliens) if (a.burn > 0) L(a.x, a.y, 90, '255,140,50', 0.45);
   for (const pu of G.puddles) L(pu.x, pu.y, pu.r * 2.2, '255,160,30', 0.4 * Math.min(1, pu.life));
-  for (const l of G.lobs) { const f = l.t / l.flight; E(lerp(l.sx, l.tx, f), lerp(l.sy, l.ty, f) - Math.sin(f * Math.PI) * 140, 16, '255,180,40', 1); }
+  if (!P25.on) for (const l of G.lobs) { const f = l.t / l.flight; E(lerp(l.sx, l.tx, f), lerp(l.sy, l.ty, f) - Math.sin(f * Math.PI) * 140, 16, '255,180,40', 1); }
   for (const a of G.aliens) if (a.type === 'titan' && a.state >= 1) { const ca = Math.cos(a.beamA), sa = Math.sin(a.beamA);
     for (let k = 0; k <= (a.state === 2 ? 3 : 0); k++) { const x = a.x + ca * (a.r + k * 120), y = a.y + sa * (a.r + k * 120); L(x, y, 150, '255,170,40', 0.8); E(x, y, 40, '255,200,80', 0.9); } }
   for (const m of G.mines) if (m.arm <= 0 && Math.sin(m.blink * 4) > 0.3) E(m.x, m.y, 8, '255,60,40', 0.9);
@@ -369,10 +371,10 @@ function bloomGlow() { // three blurred levels of the glow map summed back in: t
 }
 function compositeLighting() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FX.light, 0, 0, VW, VH);
+  if (!g25Light(FX.light)) { ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FX.light, 0, 0, VW, VH); }
   if (!FX.glowStrength) { ctx.globalCompositeOperation = 'source-over'; return; }
   let nb = 0; for (const b of G.booms) if (b.t < 0.4) nb++;
-  ctx.globalCompositeOperation = 'lighter'; const bv = fx2On() ? fx2V('bloom') : 'a'; ctx.globalAlpha = Math.min(1, FX.glowStrength * (bv === 'c' ? 1.7 : bv === 'b' ? 1.3 : 1) / (1 + nb * 0.12)); const gs = AQ.level < 2 ? atmBloom() : FX.glow; ctx.drawImage(gs, 0, 0, gs.lw || gs.width, gs.lh || gs.height, 0, 0, VW, VH); // glow map + highlight bloom (08c); exposure falls as blasts pile up
+  ctx.globalCompositeOperation = g25On() ? 'screen' : 'lighter'; /* 2.5D: sprites face the light and are bright already, so the glow rolls off instead of burning them out */ const bv = fx2On() ? fx2V('bloom') : 'a'; ctx.globalAlpha = Math.min(1, FX.glowStrength * (bv === 'c' ? 1.7 : bv === 'b' ? 1.3 : 1) / (1 + nb * 0.12)); const gs = AQ.level < 2 ? atmBloom() : FX.glow; ctx.drawImage(gs, 0, 0, gs.lw || gs.width, gs.lh || gs.height, 0, 0, VW, VH); // glow map + highlight bloom (08c); exposure falls as blasts pile up
   if (bv === 'c' && FX.g8) { ctx.globalAlpha = 0.55; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(FX.g8, 0, 0, FX.g8.lw, FX.g8.lh, 0, 0, VW, VH); } // heavy: a wide haze of light on top
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
@@ -400,7 +402,7 @@ function drawAtmosphere(sx, sy, dt) {
     beamMotes();
     ctx.restore();
   }
-  atmMotes(fxOn()); // spores, ash and embers, light snow, in three depth layers (08c-atmos)
+  if (!g25Air(G.world.pal.weather)) atmMotes(fxOn()); // spores, ash and embers, light snow, in three depth layers (08c-atmos)
 }
 /* the final image: the per-biome, per-hour grade (BIOME_LOOK and atmGrade in 08c-atmos), the low-HP wash and film grain.
    The vignette is no longer drawn here: it is multiplied into the light map (atmLightPost). */
@@ -766,6 +768,11 @@ function drawBooms(vis) {
 function fxChroma(dt) {
   if (!(G.ca > 0.02)) { G.ca = 0; return; }
   const gw = FX.glow.width, gh = FX.glow.height, a = Math.min(0.8, G.ca * 0.8), d = 3 + G.ca * 7;
+  if (LIT25.on) { // the glow map tinted as it is drawn: the way below washes over the whole picture on the GPU and leaves squares round the glow sprites
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.6;
+    ctx.drawImage(GLX.tint(FX.glow, 255, 42, 16), -d * 1.4, -d * 0.5, VW + d * 2.8, VH + d); ctx.drawImage(GLX.tint(FX.glow, 16, 160, 255), d * 0.7, d * 0.25, VW - d * 1.4, VH - d * 0.5);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; G.ca = Math.max(0, G.ca - dt * 2.5); return;
+  }
   if (!FX.caR || FX.caR.width !== gw || FX.caR.height !== gh) { FX.caR = fxTarget(gw, gh); FX.caC = fxTarget(gw, gh); }
   const r = FX.caR.getContext('2d'), c = FX.caC.getContext('2d');
   r.globalCompositeOperation = 'copy'; r.drawImage(FX.glow, 0, 0); r.globalCompositeOperation = 'multiply'; r.fillStyle = '#ff2a10'; r.fillRect(0, 0, gw, gh); r.globalCompositeOperation = 'destination-in'; r.drawImage(FX.glow, 0, 0);
@@ -785,9 +792,9 @@ function shakeOffset(sh) {
 function blastFx(x, y, r) {
   const hi = fxOn(), big = r >= 70, pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y) || 1;
   const ld = clamp(1.5 - G.booms.length * 0.12, 0.4, 1); // carpet bombing: fewer particles per blast once many are going off
-  const f2 = fx2On();
-  G.booms.push({ x, y, r, t: 0, max: big ? 0.7 : 0.5, fx2: f2 });
-  if (f2) fx2Blast(x, y, r); else {
+  const f2 = fx2On(), g25 = fx25On();
+  G.booms.push({ x, y, r, t: 0, max: big ? 0.7 : 0.5, fx2: f2 || g25 });
+  if (g25) g25Blast(x, y, r, fx2Look()); else if (f2) fx2Blast(x, y, r); else {
   const nfb = Math.ceil((hi ? (big ? 8 : 6) : (big ? 5 : 4)) * ld); // layered fireball: puffs of different sizes, rising and turning, burning out into smoke
   for (let i = 0; i < nfb; i++) { const a = Math.random() * TAU, d = Math.random() * r * 0.4, q = part(x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6 - rand(30, 70), rand(0.6, 1.05) * (big ? 1.25 : 1), r * rand(0.22, 0.4), '#fff', 0.92, r * 0.28); q.kind = 2; q.ang = Math.random() * TAU; q.sp = rand(-1.5, 1.5); q.h = i < 2 ? 0 : rand(0.3, 1.8); } // q.h: stage offset so puffs differ in heat
   const ns = ((hi ? 12 : 6) + r / (hi ? 6 : 14)) * ld; // sparks: fast hot streaks
@@ -813,6 +820,7 @@ function blastFx(x, y, r) {
 }
 /* small hit effects (visual only) */
 function sparkHit(x, y, vx, vy, n, kind) { // a bullet hitting rock: sparks thrown back, a puff of grit. kind (GPU renderer): 'a' metal sparks, 'b' rock grit (default), 'c' a ricochet off armour
+  if (g25Spark(x, y, vx, vy, n, kind)) return;
   if (fx2On()) return fx2Spark(x, y, vx, vy, n, kind);
   const a0 = Math.atan2(-vy, -vx);
   for (let i = 0; i < n; i++) { const a = a0 + rand(-0.9, 0.9), sp = rand(150, 380); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.1, 0.25), rand(0.9, 1.4), '#ffe2a0', 0.86); q.kind = 5; }
@@ -820,11 +828,13 @@ function sparkHit(x, y, vx, vy, n, kind) { // a bullet hitting rock: sparks thro
   if (fxOn()) addLight(x, y, 50, '255,210,150', 0.05, 0.7);
 }
 function ichor(x, y, dx, dy, n, col, sp) { // bug blood: droplets flung along the hit
+  if (col[0] === '#' && g25Ichor(x, y, dx, dy, n, col, sp)) return;
   if (fx2On() && col[0] === '#') return fx2Ichor(x, y, dx, dy, n, col, sp);
   const l = Math.hypot(dx, dy) || 1, a0 = Math.atan2(dy / l, dx / l);
   for (let i = 0; i < n; i++) { const a = a0 + rand(-0.7, 0.7), s = (sp || 160) * rand(0.5, 1.3); const q = part(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.25, 0.5), rand(1.6, 3.2), col, 0.86); q.kind = 6; }
 }
 function muzzleFx(x, y, ang, big, col, kind) { // flash star + a wisp of smoke. kind (GPU renderer): a star, b tongue, c burst (muzzleKind in 08e)
+  if (g25Muzzle(x, y, ang, big, col, kind)) return;
   if (fx2On()) return fx2Muzzle(x, y, ang, big, col, kind);
   const q = part(x, y, Math.cos(ang) * 40, Math.sin(ang) * 40, 0.05, big ? 34 : 22 + Math.random() * 6, '#fff', 0.8); q.kind = 4; q.ang = ang + rand(-0.06, 0.06);
   if (fxOn() && Math.random() < 0.5) { const s = part(x + Math.cos(ang) * 8, y + Math.sin(ang) * 8, Math.cos(ang) * 50, Math.sin(ang) * 50, 0.45, 3, 'rgba(200,200,200,.22)', 0.9, 14); s.kind = 3; s.ang = Math.random() * TAU; }

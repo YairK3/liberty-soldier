@@ -40,7 +40,7 @@ function glWarmSave() { // what this biome and faction drew, for next time (from
   try { const all = JSON.parse(localStorage.getItem('liberty.glwarm') || '{}') || {}; all[GLWARM.key] = [...GLWARM.names].slice(-160); localStorage.setItem('liberty.glwarm', JSON.stringify(all)); } catch (e) { /* storage off: warm-up just starts empty */ }
 }
 v25Text(ctx); // 2.5D: labels in the tilted world stand up (01b-view25d)
-function withCtx(g, fn) { const o = ctx; ctx = g; try { fn(); } finally { ctx = o; } }
+function withCtx(g, fn) { const o = ctx, v = P25.on; ctx = g; P25.on = false; try { fn(); } finally { ctx = o; P25.on = v; } } // menu canvases are top-down
 let VW = 1, VH = 1, DPR = 1, SCALE = 1, BASE_SCALE = 1, QUALITY = 1, vignette = null, hurtVig = null, statVig = null;
 function resize() {
   VW = Math.max(1, innerWidth); VH = Math.max(1, innerHeight);
@@ -91,10 +91,9 @@ function updateZoom(dt) {
       if (mouse.focus && !p.dead && !p.mech && !p.car && !p.emp && !G.menu.ready) target *= 0.82;
     }
   }
-  const dir = is25d(); // director camera (09b-director): framing on the target, pops straight on SCALE; identity with the 2.5D switch off
-  if (dir) { dirUpdate(dt); target *= DIR.zoom; }
+  if (V25.on) target = dirZoom(target, dt); // director camera (09b): frames pods, bosses and the Heron
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
-  SCALE = BASE_SCALE * G.zoom * (dir ? DIR.punch : 1);
+  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1);
 }
 
 /* minimap */
@@ -181,7 +180,7 @@ function drawMinimap() {
 
 /* ---------- world ---------- */
 const TRACE = [];
-let viewLeft, viewRight, viewTop, viewBottom;
+let viewLeft, viewRight, viewTop, viewBottom, gndTop, gndBottom; // gnd*: the strip of ground on screen, without the margins
 function inView(x, y, r) {
   return x + r > viewLeft && x - r < viewRight && y + r > viewTop && y - r < viewBottom;
 }
@@ -233,20 +232,20 @@ function draw(dt) {
   atmTick(dt, sx, sy); // 08c-atmos: wind drift for the cloud, fog and particle layers, and this frame's sky light
   const cx = G.cam.x, cy = G.cam.y;
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
-  const viewX = cx - sx / SCALE, viewY = cy - sy / SCALE;
+  const viewX = cx - sx / SCALE;
   viewLeft = viewX - hw - 24; viewRight = viewX + hw + 24;
   { const vh = v25ViewY(hh), vy = cy - (sy / SCALE + camZ() * V25.KZ) / V25.KY; // 2.5D: the view covers more ground vertically; leave room below for tall things
-    viewTop = vy - vh - 24; viewBottom = vy + vh + 24 + (V25.on ? V25.TALL * V25.KZ / V25.KY : 0); }
-  const vis = inView;
+    gndTop = vy - vh; gndBottom = vy + vh; viewTop = vy - vh - 24; viewBottom = vy + vh + 24 + (V25.on ? V25.TALL * V25.KZ / V25.KY : 0); }
+  const vis = inView, g25 = g25Begin(sx, sy) && g25On(); // 2.5D light and effects (08h); g25 = they draw the flat versions skipped below
   ctx.save();
   worldMul(ctx, sx, sy); // 01b-view25d: the old top-down transform, or the tilted 2.5D one
 
   // ground layer: texture, haze, craters, lava cracks, bones, acid, maws, hive creep
-  drawGround(w, vis, viewX - hw, viewY - hh, viewX + hw, viewY + hh);
+  drawGround(w, vis, viewX - hw, gndTop, viewX + hw, gndBottom);
   for (const pr of w.props) if (vis(pr.x, pr.y, 60)) v25Put(drawProp, pr);
   // Use actual bounds plus a stroke margin so a nearby offscreen edge doesn't
   // submit dashes for the entire perimeter. Account for camera shake as above.
-  drawOutside(w, viewX - hw - 4, viewY - hh - 4, viewX + hw + 4, viewY + hh + 4);
+  drawOutside(w, viewX - hw - 4, gndTop - 4, viewX + hw + 4, gndBottom + 4);
   // decals
   for (const d of DECALS) {
     if (!d.on || !vis(d.x, d.y, d.r)) continue;
@@ -264,6 +263,7 @@ function draw(dt) {
     ctx.fill();
   }
 
+  if (g25) g25Ground(); // burnt marks, spatter and shadows of what is in the air
   // uplinks and the extraction pad
   for (const t of w.terminals) {
     if (!vis(t.x, t.y, t.r + 30)) continue;
@@ -291,7 +291,7 @@ function draw(dt) {
   // pods
   for (const pod of G.pods) {
     if (!vis(pod.x, pod.y, 40) && pod.landed) continue;
-    if (!pod.landed) { podDanger(pod.x, pod.y, 1); drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' || EMP_DEF[pod.kind] || TOWER_DEF[pod.kind] ? '120,255,110' : '90,190,255'); continue; }
+    if (!pod.landed) { podDanger(pod.x, pod.y, 1); if (!g25) drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' || EMP_DEF[pod.kind] || TOWER_DEF[pod.kind] ? '120,255,110' : '90,190,255'); continue; }
     if (pod.kind === 'weapon') {
       if (!paintPickup(pod)) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 4, 32, 14);
@@ -351,6 +351,7 @@ function draw(dt) {
     AQ.crowd = bodies >= (AQ.crowd ? 24 : 34);
   } else AQ.crowd = false;
   // aliens
+  if (P25.on) for (const a of G.aliens) if (vis(a.x, a.y, a.r * 4)) sw25Hook(sw25Shade, a, groundZ(a.x, a.y)); // 2.5D: every ground shadow lies under every body
   for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(drawAlien, a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
   if (V25.on) { // 2.5D: rocks and the soldier sort with everything queued above, far to near; smoke, shells and air effects go on top
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);
@@ -395,6 +396,7 @@ function draw(dt) {
   ctx.lineCap = 'round';
   for (const b of BULLETS) {
     if (!b.on || !vis(b.x, b.y, 20)) continue;
+    if (g25 && g25Tracer(b)) continue; // tracers with height (08g)
     const lz = v25Shot(b); if (lz) ctx.translate(0, lz);
     if (!drawShot(b)) TRACE.push(b);
     if (lz) ctx.translate(0, -lz);
@@ -437,7 +439,7 @@ function draw(dt) {
     const f = clamp(1 - s.t / 1.2, 0, 1);
     ctx.strokeStyle = 'rgba(255,60,40,' + (0.3 + f * 0.6) + ')'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (1.4 - f * 0.4), 0, TAU); ctx.stroke();
-    if (s.meteor && s.t < 0.9 && is25d()) fallMeteor(s); // 09b-falls
+    if (s.meteor && s.t < 0.9 && is25d()) { if (!g25) fallMeteor(s); } // 09b-falls
     else if (s.meteor && s.t < 0.9) { // a burning rock streaks in from the upper left
       const k = s.t / 0.9, hx = s.x - 260 * k, hy = s.y - 420 * k;
       ctx.strokeStyle = 'rgba(255,150,60,.55)'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx - 70, hy - 110); ctx.lineTo(hx, hy); ctx.stroke();
@@ -468,6 +470,7 @@ function draw(dt) {
   // lighting, bloom and atmosphere (graphics: high); fire, flashes and sparks go on after the light map so dusk never dims them
   if (hi) { updateLighting(w, sx, sy, vis, dt); compositeLighting();
     ctx.save(); worldMul(ctx, sx, sy); drawParticles(vis, true); drawBooms(vis); if (fx2On()) fx2Draw(vis, true); ctx.restore();
+    if (g25) g25Over();
     if (FX.weather) drawAtmosphere(sx, sy, dt);
     fxChroma(dt); }
   else {
@@ -610,8 +613,8 @@ function soldierCape(p, ra, sp) {
 }
 function drawPlayer(p) {
   if (p.dropT > 0) { // drop pod (mission start and reinforcements: a blue beam marks the spot first)
-    if (p.reinforce) drawBeam(p.x, p.y, '90,170,255', 1);
-    if (p.dropT < 1.1) drawPod(p.x, p.y, p.dropT / 1.1, p.reinforce ? '90,170,255' : '255,210,80');
+    if (p.reinforce && !g25On()) drawBeam(p.x, p.y, '90,170,255', 1);
+    if (p.dropT < 1.1 && !g25On()) drawPod(p.x, p.y, p.dropT / 1.1, p.reinforce ? '90,170,255' : '255,210,80');
     return;
   }
   if (p.mech) { drawWalker(p.mech); return; }
@@ -820,7 +823,7 @@ function drawBeacon(b) {
   const rgb = catRgb(b.c);
   if (b.landed) {
     if (drawFootprint(b.c, b.x, b.y, b.ang, 1) && Math.sin(G.t * 14) > -0.3) { const p = G.player; ctx.fillStyle = '#ff5a3c'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y - 34); }
-    drawBeam(b.x, b.y, rgb, 1);
+    if (!g25On()) drawBeam(b.x, b.y, rgb, 1);
     const prog = b.delay > 0 ? clamp(1 - b.timer / b.delay, 0, 1) : 1;
     ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();
   }

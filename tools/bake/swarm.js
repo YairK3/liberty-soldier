@@ -146,10 +146,12 @@ function genShader(model, vis, opts = {}) { // vis: 'r' | 'f' | 'all' (what the 
 }
 const GLSL_MAIN = `
 uniform vec2 uRes; uniform float uSpan; uniform vec2 uCen; uniform float uYaw; uniform int uMode; uniform float uZTop;
+uniform float uPitch; uniform float uZC; uniform float uT0; // 2.5D: camera pitch above the horizon (radians, 0 = straight down), cell-centre height, ray start distance
 uniform vec3 uTone; // x = char (corpse), y = exposure, z = desaturate
 out vec4 o;
 vec3 nrmVis(vec3 p){ vec2 e = vec2(0.0035, 0.0); return normalize(vec3(mapVis(p+e.xyy)-mapVis(p-e.xyy), mapVis(p+e.yxy)-mapVis(p-e.yxy), mapVis(p+e.yyx)-mapVis(p-e.yyx))); }
-float shadow(vec3 ro, vec3 rd, float k){ float res = 1.0, t = 0.03; for (int i = 0; i < 56; i++){ float h = mapAll(ro + rd*t); if (h < 0.26) res = min(res, k*h/t); t += clamp(h*0.8, 0.012, 0.12); if (res < 0.003 || t > 4.5) break; } return clamp(res, 0.0, 1.0); }
+float shadow25(vec3 ro, vec3 rd, float k){ float res = 1.0, t = 0.03; for (int i = 0; i < 130; i++){ float h = mapAll(ro + rd*t); if (h < 0.26) res = min(res, max(k*h/t, h/0.26)); t += clamp(h*0.8, 0.012, 0.16); if (res < 0.003 || t > 7.5) break; } return clamp(res, 0.0, 1.0); } // 2.5D: longer reach for bodies carried high, no step at the penumbra's cut-off
+float shadow(vec3 ro, vec3 rd, float k){ if (uPitch > 0.0) return shadow25(ro, rd, k); float res = 1.0, t = 0.03; for (int i = 0; i < 56; i++){ float h = mapAll(ro + rd*t); if (h < 0.26) res = min(res, k*h/t); t += clamp(h*0.8, 0.012, 0.12); if (res < 0.003 || t > 4.5) break; } return clamp(res, 0.0, 1.0); }
 float aoc(vec3 p, vec3 n){ float oc = 0.0, s = 1.0; for (int i = 1; i <= 5; i++){ float h = 0.012 + 0.07*float(i); oc += (h - mapAll(p + n*h))*s; s *= 0.8; } return clamp(1.0 - 1.7*oc, 0.0, 1.0); }
 float detail(vec3 p, Mat M){ // procedural relief in model units (positive = raised)
   float pit = smoothstep(0.34, 0.08, worley(p*34.0));
@@ -163,17 +165,26 @@ void main(){
   vec2 m = vec2(cy*s.x + sy*s.y, -sy*s.x + cy*s.y) + uCen; // model xy under this pixel
   vec3 Ls = normalize(vec3(-0.62, -0.78, 1.05)); // key light in screen space: top-left, raised
   vec3 Fs = normalize(vec3(0.7, 0.55, 0.45));    // cool fill from the bottom-right
+  if (uPitch > 0.0) Ls = normalize(vec3(-0.5, 0.3, 0.81)); // the 2.5D sun: CAM25.SUN / V25.SUN (docs/25d.md)
   vec3 L = vec3(cy*Ls.x + sy*Ls.y, -sy*Ls.x + cy*Ls.y, Ls.z), F = vec3(cy*Fs.x + sy*Fs.y, -sy*Fs.x + cy*Fs.y, Fs.z);
+  // the view ray in model space: straight down (top-down bake) or an orthographic camera pitched uPitch above the horizon (2.5D bake).
+  // 2.5D: world x = screen x, world y = down the screen; screen y = y*sin(p) - z*cos(p); the cell centre is the world point (0, 0, uZC).
+  vec3 ro, rd, V; float tMax;
+  if (uPitch > 0.0) { float cp = cos(uPitch), sp = sin(uPitch); vec3 dw = vec3(0.0, -cp, -sp), dn = vec3(0.0, sp, -cp);
+    vec3 ow = vec3(s.x, 0.0, uZC) + s.y*dn - dw*uT0;
+    ro = vec3(cy*ow.x + sy*ow.y, -sy*ow.x + cy*ow.y, ow.z); rd = vec3(cy*dw.x + sy*dw.y, -sy*dw.x + cy*dw.y, dw.z); tMax = 2.0*uT0; }
+  else { ro = vec3(m, uZTop); rd = vec3(0.0, 0.0, -1.0); tMax = uZTop + 0.02; }
+  V = -rd;
   if (uMode == 2) { // ground shadow: key-light shadow + contact occlusion on the ground plane, faded out toward the cell edge
-    vec3 g = vec3(m, 0.0); float sh = shadow(g + vec3(0,0,0.01), L, 6.0);
-    float oc = 0.0; for (int i = 1; i <= 4; i++){ float h = 0.1*float(i); oc += max(0.0, h - mapVis(g + vec3(0,0,h)))/h; }
-    float a = (1.0 - sh)*0.6 + clamp(oc*0.22, 0.0, 0.5); a *= smoothstep(0.5, 0.36, length(s)/uSpan);
+    vec3 g = ro + rd*(-ro.z/rd.z); g.z = 0.0; float sh = shadow(g + vec3(0,0,0.01), L, 6.0);
+    float oc = 0.0; for (int i = 1; i <= 4; i++){ float h = (uPitch > 0.0 ? 0.075 : 0.1)*float(i); oc += max(0.0, h - mapVis(g + vec3(0,0,h)))/h; }
+    float a = (1.0 - sh)*0.6 + clamp(oc*0.22, 0.0, 0.5); a *= uPitch > 0.0 ? smoothstep(0.5, 0.46, max(abs(s.x), abs(s.y))/uSpan) : smoothstep(0.5, 0.36, length(s)/uSpan);
     o = vec4(0.0, 0.0, 0.0, clamp(a, 0.0, 0.85)); return; }
-  vec3 ro = vec3(m, uZTop); float t = 0.0, d = 1.0; bool hit = false;
-  for (int i = 0; i < 110; i++){ d = mapVis(ro - vec3(0,0,t)); if (d < 0.0012) { hit = true; break; } t += d*0.85; if (t > uZTop + 0.02) break; }
+  float t = 0.0, d = 1.0; bool hit = false;
+  for (int i = 0; i < 160; i++){ d = mapVis(ro + rd*t); if (d < 0.0012) { hit = true; break; } t += d*0.85; if (t > tMax) break; }
   if (!hit) { o = vec4(0.0); return; }
-  vec3 p = ro - vec3(0,0,t); if (p.z < 0.0) { o = vec4(0.0); return; }
-  { float t2 = 0.0, d2 = 1.0; for (int i = 0; i < 60; i++){ d2 = mapOver(ro - vec3(0,0,t2)); if (d2 < 0.002 || t2 > t) break; t2 += d2*0.9; } if (d2 < 0.002 && t2 < t - 0.05) { o = vec4(0.0); return; } }
+  vec3 p = ro + rd*t; if (p.z < 0.0) { o = vec4(0.0); return; }
+  { float t2 = 0.0, d2 = 1.0; for (int i = 0; i < 90; i++){ d2 = mapOver(ro + rd*t2); if (d2 < 0.002 || t2 > t) break; t2 += d2*0.9; } if (d2 < 0.002 && t2 < t - 0.05) { o = vec4(0.0); return; } }
   Mat M; colVis(p, M);
   vec3 n = nrmVis(p), n0 = n;
   // curvature of the form: convex edges wear pale, creases between plates collect grime
@@ -183,7 +194,9 @@ void main(){
   // bump from the detail field (central differences, projected on the tangent plane)
   { vec2 e = vec2(0.004, 0.0); float bs = M.b.z; vec3 g = vec3(detail(p+e.xyy, M)-detail(p-e.xyy, M), detail(p+e.yxy, M)-detail(p-e.yxy, M), detail(p+e.yyx, M)-detail(p-e.yyx, M))/(2.0*e.x);
     g -= n*dot(g, n); n = normalize(n - g*bs*1.5); }
-  vec3 V = vec3(0.0, 0.0, 1.0);
+  if (uMode == 3) { // shape for the 2.5D light pass (js/08y-lit25.js, NH buffer): view-space normal x, y and height / 512 world units (uTone.x = R)
+    vec3 w = normalize(mix(n0, n, 0.6)); w = vec3(cy*w.x - sy*w.y, sy*w.x + cy*w.y, w.z);
+    o = vec4(w.x*0.5 + 0.5, (-w.y*sin(uPitch) + w.z*cos(uPitch))*0.5 + 0.5, clamp(p.z*uTone.x/512.0, 0.0, 1.0), 1.0); return; }
   float ndl = dot(n, L), sh = ndl > -0.25 ? shadow(p + n0*0.012, L, 8.0) : 0.0, ao = aoc(p, n0);
   float dh = detail(p, M);
   float cav = clamp(1.0 + dh*46.0, 0.5, 1.2);
@@ -202,7 +215,7 @@ void main(){
   // subsurface: thin parts pass the key light; sacs glow from inside, brightest where the view passes through the middle
   float thin = clamp(1.0 + mapVis(p - L*0.2)/0.2, 0.0, 1.0);
   col += alb*alb*keyC*thin*mix(0.12, 0.5, sss)*(0.3 + 0.7*sss + 0.7*M.d.w*0.0);
-  if (sss > 0.01) { float core = pow(clamp(n0.z, 0.0, 1.0), 1.7); float veins = smoothstep(0.035, 0.0, abs(fbm(p*6.5 + 2.0) - 0.5));
+  if (sss > 0.01) { float core = pow(clamp(dot(n0, V), 0.0, 1.0), 1.7); float veins = smoothstep(0.035, 0.0, abs(fbm(p*6.5 + 2.0) - 0.5));
     float cells = smoothstep(0.1, 0.5, worley(p*7.0 + 1.3));
     float murk = smoothstep(0.35, 0.7, fbm(p*3.1 + 9.0));
     vec3 inner = alb*(0.3 + 1.25*core)*(1.0 - veins*0.7)*(0.7 + 0.35*cells)*mix(1.0, 0.45, murk);
@@ -213,21 +226,22 @@ void main(){
   float g1 = pow(ndh, mix(8.0, 70.0, M.a.w))*mix(0.5, 1.6, M.a.w);
   float wetm = smoothstep(0.3, 0.7, fbm(p*13.0 + 5.0));
   float g2 = pow(ndh, 380.0)*M.c.w*(0.35 + 0.65*wetm)*7.0;
-  float fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.6);
+  float fres = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 2.6);
   vec3 specC = mix(vec3(1.0), alb*2.5 + 0.3, 0.35);
   col += keyC*specC*M.b.x*(g1 + g2)*sh*(0.3 + 0.7*ao)*0.5;
   { vec3 H2 = normalize(F + V); col += fillC*M.b.x*pow(max(dot(n, H2), 0.0), mix(8.0, 50.0, M.a.w))*0.8*ao; }
   // rim: grazing surfaces facing the key side catch the sky (keeps the silhouette readable on any ground)
-  float side = clamp(dot(normalize(n.xy + 1e-4), normalize(L.xy))*0.65 + 0.5, 0.0, 1.0);
+  vec3 nv = n - V*dot(n, V), lv = L - V*dot(L, V); // rim side, judged in the image plane
+  float side = clamp(dot(normalize(nv + 1e-4), normalize(lv + 1e-4))*0.65 + 0.5, 0.0, 1.0);
   col += (skyC*1.6 + keyC*0.35*sh)*fres*side*M.b.x*ao;
   // thin-film sheen on polished chitin
-  if (M.b.w > 0.01) { float ph = n.z*5.5 + dot(n.xy, vec2(1.3, 0.7)) + mo*2.0; vec3 film = 0.5 + 0.5*cos(6.2832*(ph*0.35 + vec3(0.0, 0.33, 0.6)));
+  if (M.b.w > 0.01) { float ph = dot(n, V)*5.5 + dot(n.xy, vec2(1.3, 0.7)) + mo*2.0; vec3 film = 0.5 + 0.5*cos(6.2832*(ph*0.35 + vec3(0.0, 0.33, 0.6)));
     col += film*M.b.w*(0.15 + 0.85*fres)*(0.2 + 0.8*kd)*ao*0.6; }
   vec3 em = M.c.rgb;
   if (uMode == 1) { // emissive only (glow mask): emitters + the inner light of sacs
-    vec3 g = em + M.a.rgb*sss*sss*(0.15 + 0.85*pow(clamp(n0.z, 0.0, 1.0), 3.0))*0.38; float a = clamp(max(g.r, max(g.g, g.b)), 0.0, 1.0);
+    vec3 g = em + M.a.rgb*sss*sss*(0.15 + 0.85*pow(clamp(dot(n0, V), 0.0, 1.0), 3.0))*0.38; float a = clamp(max(g.r, max(g.g, g.b)), 0.0, 1.0);
     o = vec4(pow(clamp(g/max(a, 1e-3), 0.0, 1.0), vec3(1.0/2.2)), a); return; }
-  col += em*(0.7 + 0.3*n.z);
+  col += em*(0.7 + 0.3*dot(n, V));
   if (uTone.z > 0.0) { float l = dot(col, vec3(0.3,0.5,0.2)); col = mix(col, vec3(l), uTone.z); }
   o = vec4(tone(col), 1.0);
 }`;
@@ -243,7 +257,7 @@ function program(key, src) {
   const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { const log = gl.getShaderInfoLog(sh); const ln = +(/ERROR: \d+:(\d+)/.exec(log) || [])[1]; throw new Error(key + ': ' + log + (ln ? '\n>> ' + s.split('\n')[ln - 1] : '')); } return sh; };
   pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, '#version 300 es\nlayout(location=0) in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }')); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, src)); gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(key + ' link: ' + gl.getProgramInfoLog(pr));
-  pr.u = {}; for (const n of ['uRes', 'uSpan', 'uCen', 'uYaw', 'uMode', 'uZTop', 'uTone']) pr.u[n] = gl.getUniformLocation(pr, n);
+  pr.u = {}; for (const n of ['uRes', 'uSpan', 'uCen', 'uYaw', 'uMode', 'uZTop', 'uTone', 'uPitch', 'uZC', 'uT0']) pr.u[n] = gl.getUniformLocation(pr, n);
   SW.prog.set(key, pr); return pr;
 }
 function dropPrograms() { const gl = SW.gl; if (!gl) return; for (const p of SW.prog.values()) gl.deleteProgram(p); SW.prog.clear(); }
@@ -253,8 +267,9 @@ function renderView(pr, px, o) {
   gl.viewport(0, 0, px, px); gl.useProgram(pr); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.uniform2f(pr.u.uRes, px, px); gl.uniform1f(pr.u.uSpan, o.span); gl.uniform2f(pr.u.uCen, o.cx || 0, o.cy || 0); gl.uniform1f(pr.u.uYaw, o.yaw || 0); gl.uniform1i(pr.u.uMode, o.mode || 0); gl.uniform1f(pr.u.uZTop, o.ztop || 3);
+  gl.uniform1f(pr.u.uPitch, o.pitch || 0); gl.uniform1f(pr.u.uZC, o.zc || 0); gl.uniform1f(pr.u.uT0, o.t0 || 4);
   const t = o.tone || [0, 1, 0]; gl.uniform3f(pr.u.uTone, t[0], t[1], t[2]);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.finish(); return cv;
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.finish(); if (gl.isContextLost()) throw new Error('WebGL context lost (out of memory?): bake fewer layers at a time'); return cv;
 }
 function mk2d(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 /* an atlas of n views: cols x rows of `cell` px, rendered at ss x and box-filtered down */
