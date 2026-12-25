@@ -88,6 +88,7 @@ function updateZoom(dt) {
       else if (p.car) target = 0.88 - Math.min(0.08, roverSpeed(p.car) / 4000); // and further at the wheel
       target *= VIEW_ZOOM; // closer camera for the painted art (long-range guns still pull out as far as before)
       if (!p.dead) target = Math.min(target, gunZoom(p));
+      if (s25OnHigh()) target *= S25.VIEW; // 2.5D: a longer view from high ground (04l)
       if (mouse.focus && !p.dead && !p.mech && !p.car && !p.emp && !G.menu.ready) target *= 0.82;
     }
   }
@@ -241,6 +242,7 @@ function draw(dt) {
 
   // ground layer: texture, haze, craters, lava cracks, bones, acid, maws, hive creep
   drawGround(w, vis, viewX - hw, gndTop, viewX + hw, gndBottom);
+  if (w.h25) drawH25(viewX - hw, gndTop, viewX + hw, gndBottom); // 2.5D heights without terrain art: hill shading (04j)
   for (const pr of w.props) if (vis(pr.x, pr.y, 60)) v25Put(drawProp, pr);
   // Use actual bounds plus a stroke margin so a nearby offscreen edge doesn't
   // submit dashes for the entire perimeter. Account for camera shake as above.
@@ -351,7 +353,7 @@ function draw(dt) {
   } else AQ.crowd = false;
   // aliens
   if (P25.on) for (const a of G.aliens) if (vis(a.x, a.y, a.r * 4)) sw25Hook(sw25Shade, a, groundZ(a.x, a.y)); // 2.5D: every ground shadow lies under every body
-  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(drawAlien, a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
+  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(a.air ? drawAir25 : drawAlien, a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
   if (V25.on) { // 2.5D: rocks and the soldier sort with everything queued above, far to near; smoke, shells and air effects go on top
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);
     t25Queue(vis); // burnt trees (07o-scenery25)
@@ -625,7 +627,7 @@ function drawPlayer(p) {
     ctx.strokeStyle = gr; ctx.lineWidth = 1 / SCALE * 1.2; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, t.y); ctx.stroke();
     ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.arc(t.x, t.y, 3 / SCALE * 1.2, 0, TAU); ctx.fill(); }
   const climb = p.climbT > 0 ? 0.6 + 0.4 * (1 - p.climbT / 0.4) : 1; // pops out of the pod
-  const jh = p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0; // jump pack arc
+  const jh = G.world.h25 ? lift25(p) : p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0; // jump pack arc
   const ra = p.ragT > 0 ? p.ragAng : (p.diveT > 0 || p.proneT > 0) ? p.diveA : p.ang; // ragdoll spin / dive direction
   const PS = paintSoldier(p, w, ra); // painted soldier (07f): its own baked shadow and walking legs replace the ellipses and stick legs below
   if (jh > 0 && !PS) { ctx.fillStyle = 'rgba(0,0,0,' + (0.35 - jh * 0.15) + ')'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 6, 17 * (1 - jh * 0.3), 13 * (1 - jh * 0.3), 0, 0, TAU); ctx.fill(); }

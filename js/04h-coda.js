@@ -192,6 +192,7 @@ function updateCoda(a, dt, p, dx, dy, dist, pAlive) {
         let bl = range; // the beam stops at a shield dome and at rocks
         for (const sh of G.shields) { const fx = sh.x - mx0, fy = sh.y - my0, tc = fx * ca + fy * sa, dq = fx * fx + fy * fy - tc * tc; if (tc > 0 && dq < sh.r * sh.r && d2(mx0, my0, sh.x, sh.y) > sh.r * sh.r) bl = Math.min(bl, Math.max(0, tc - Math.sqrt(sh.r * sh.r - dq))); }
         for (let s = 20; s < bl; s += 20) if (rockHit(mx0 + ca * s, my0 + sa * s, 0)) { bl = s; break; }
+        if (G.world.h25) bl = s25Beam(a, mx0, my0, ca, sa, bl);
         a.beamL = bl;
         const t2 = clamp((p.x - mx0) * ca + (p.y - my0) * sa, 0, bl), qx = mx0 + ca * t2, qy = my0 + sa * t2;
         if (pAlive && d2(p.x, p.y, qx, qy) < (16 + p.r) ** 2) { G.hitBy = 'a Requiem beam'; hurtPlayer(a.d.dmg * 1.6 * dt, true, a.x, a.y); G.hitBy = null; }

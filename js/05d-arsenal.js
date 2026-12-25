@@ -137,6 +137,7 @@ function steerMissiles(dt) {
     sp = Math.min(820, sp + 700 * dt);
     if (m.tgt && m.tgt.hp > 0 && m.t > 0.1) ang += clamp(angDiff(ang, Math.atan2(m.tgt.y - b.y, m.tgt.x - b.x)), -LOCK_TURN * dt, LOCK_TURN * dt);
     b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp;
+    if (G.world.h25 && m.tgt && m.tgt.hp > 0) s25Home(b, m.tgt);
     if (Math.random() < dt * 40) { const q = part(b.x - Math.cos(ang) * 8, b.y - Math.sin(ang) * 8, rand(-15, 15), rand(-15, 15), 0.7, 3.5, 'rgba(210,210,210,.4)', 0.94, 9); q.kind = 3; }
   }
 }
@@ -198,7 +199,7 @@ function towerZap(t) {
   ZAP.length = 0;
   queryAliens(t.x, t.y, D.range);
   let best = null, bd = D.range * D.range;
-  for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.emerge > 0 || a.under) continue; const dd = d2(t.x, t.y, a.x, a.y); if (dd < bd) { bd = dd; best = a; } }
+  for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.emerge > 0 || a.under) continue; const dd = d2(t.x, t.y, a.x, a.y); if (dd < bd && !(G.world.h25 && !s25Los(t.x, t.y, a.x, a.y))) { bd = dd; best = a; } }
   const pIn = !p.dead && p.dropT <= 0 && !p.mech && !p.car && p.proneT <= 0 && p.diveT <= 0 && p.jumpT <= 0 && d2(t.x, t.y, p.x, p.y) < D.selfR * D.selfR;
   if (pIn && (!best || d2(t.x, t.y, p.x, p.y) < bd)) { // too close: it arcs into you
     G.hitBy = 'your own arc tower'; hurtPlayer(D.selfDmg, false, t.x, t.y); G.hitBy = null;
@@ -210,7 +211,7 @@ function towerZap(t) {
   for (let k = 1; k < D.chain; k++) {
     const c = ZAP[ZAP.length - 1]; queryAliens(c.x, c.y, D.hop);
     let nx = null, nd = D.hop * D.hop;
-    for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.emerge > 0 || a.under || ZAP.includes(a)) continue; const dd = d2(c.x, c.y, a.x, a.y); if (dd < nd) { nd = dd; nx = a; } }
+    for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.emerge > 0 || a.under || ZAP.includes(a)) continue; const dd = d2(c.x, c.y, a.x, a.y); if (dd < nd && !(G.world.h25 && !s25Los(c.x, c.y, a.x, a.y))) { nd = dd; nx = a; } }
     if (!nx) break; ZAP.push(nx);
   }
   const pts = [tx, ty]; let px = t.x, py = t.y;

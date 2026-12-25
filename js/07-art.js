@@ -742,7 +742,8 @@ function drawGround(w, vis, L, T, R, B) {
     for (let n = 0; n < 12; n++) {
       if (!J) {
         const spare = performance.now() < AQ.deadline;
-        const key = urgent != null ? urgent : spare ? (ahead != null ? ahead : refresh) : null;
+        const dug = V25.on && refresh != null && GT.map.get(refresh).stale; // 2.5D: a fresh crater on screen goes before tiles nobody sees yet
+        const key = urgent != null ? urgent : spare ? (ahead != null && !dug ? ahead : refresh) : null;
         if (key == null) break;
         const tx = Math.round(key / 100003), ty = key - tx * 100003, old = GT.map.get(key);
         J = GT.job = bakeTileJob(w, tx, ty);
@@ -1477,6 +1478,7 @@ function bugCorpse(type, R) {
 /* a corpse slides along its killing blow (corpseKick in 04-entities) and settles: pure in age, so nothing to update */
 function drawCorpse(d) {
   if (P25.on && sw25Hook(sw25Corpse, d, v25Z(d))) return; // 2.5D view (07q-swarm25)
+  if (d.body) { drawBody25(d); return; } // thrown bodies on maps with heights (04k)
   if (!d.vx && !d.vy) { drawCorpse0(d); return; }
   const f = (1 - Math.exp(-9 * Math.min(G.t - d.t0, 1))) / 9, r0 = d.rot;
   d.rot = r0 + d.spin * f; ctx.save(); ctx.translate(d.vx * f, d.vy * f);

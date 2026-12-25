@@ -186,6 +186,7 @@ function genWorld(level) {
   genOutposts(w, level); // enemy installations (06e), own RNG
   genDeckGates(w);
   securePickups(w);
+  if (typeof genHeight25 === 'function') genHeight25(w, level); // 2.5D heightfield (04j), own RNG, null unless the 2.5D switch is on
   return w;
 }
 
@@ -279,6 +280,7 @@ function pushOut(e, r, margin) { // margin: how far past the map edge this entit
   }
   const m = margin || 0;
   e.x = clamp(e.x, r - m, w.W - r + m); e.y = clamp(e.y, r - m, w.H - r + m);
+  if (w.h25) h25Move(e, r); // 2.5D: cliffs are walls (04m)
 }
 function rockHit(x, y, pad) {
   const list = rocksAt(x, y);
@@ -290,5 +292,5 @@ function rockHit(x, y, pad) {
 }
 function freeSpot(x, y, r) {
   const w = G.world;
-  return x > r && y > r && x < w.W - r && y < w.H - r && !rockHit(x, y, r + 4);
+  return x > r && y > r && x < w.W - r && y < w.H - r && !rockHit(x, y, r + 4) && !(w.h25 && h25Solid(x, y, r)); // 2.5D: not in a cliff (04j)
 }

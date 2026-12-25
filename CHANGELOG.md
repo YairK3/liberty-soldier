@@ -5,6 +5,7 @@
 - 2.5D preview: the whole Swarm has new art made for the tilted camera. Bugs have faces, flanks and bellies, and walk on jointed legs whose feet stay planted. The Bile Titan towers over you on stilts, Descants fly at a real height over their own shadow, and bile, burrow mounds and corpses match.
 - In the 2.5D preview, explosions, smoke, fire, muzzle flashes, blood, tracers, orbital beams, falling shells and pods, ash, fog and storms now stand up from the ground, and blasts and gunfire light things from where they really are.
 - The ash planet has its own 2.5D world in the preview: ash dunes, basalt and scree, glowing lava, boulders, basalt columns, burnt trees and hives that stand up from the ground. You fade tall things by walking behind them.
+- The 2.5D preview has real height on the ash planet: plateaus with ramps, trenches, grenades on true arcs, bugs thrown by blasts that spin, bounce and pile up, bombs that dig craters you can take cover in, cliffs that stop shots, and a damage bonus from high ground. The normal game is unchanged.
 - 2.5D preview: bugs next to fire and in the torch keep their detail instead of turning white, and blasts light the side that faces them with clean shadows.
 
 ## 2026-12-19 · Playtest and balance pass
