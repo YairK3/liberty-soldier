@@ -79,6 +79,7 @@ function investigate(a, x, y) {
   a.lastX = x; a.lastY = y; a.inspectT = 5;
 }
 function updateAwareness(a, dt, p, dx, dy, dist, sight, noise, ground) {
+  if (G.world.h25) sight *= s25Seen(a, p); // 2.5D: you stand out on high ground (04l)
   const heard = noise > 0 && d2(a.x, a.y, G.noiseX, G.noiseY) < noise * noise;
   if (!a.aggro) {
     if (a.inspectT > 0) a.inspectT -= dt;
@@ -117,7 +118,7 @@ function updateAwareness(a, dt, p, dx, dy, dist, sight, noise, ground) {
   }
   if (!a.los && heard) { a.lastX = G.noiseX; a.lastY = G.noiseY; }
   if (!a.spotted) return;
-  a.unseen = a.los || heard ? 0 : (a.unseen || 0) + dt;
+  a.unseen = a.los || heard ? 0 : (a.unseen || 0) + (G.world.h25 && h25Round(a) ? dt * 0.3 : dt); // 2.5D: walking round a cliff isn't losing the trail
   if (a.unseen > 6 && !a.calling && !a.state && !(a.bite > 0)) {
     STL.lost = true;
     a.aggro = a.spotted = false; a.inspectT = a.sus = a.losT = 0;
@@ -191,7 +192,7 @@ function takedownTarget() {
   for (const a of G.aliens) {
     if (!canTakedown(a)) continue;
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
-    if (d > m.range + a.r + p.r) continue;
+    if (d > m.range + a.r + p.r || (G.world.h25 && !s25Reach(a))) continue;
     if (d > a.r + 6 && Math.abs(angDiff(p.ang, Math.atan2(dy, dx))) > m.arc / 2) continue;
     if (d < bd) { bd = d; best = a; }
   }

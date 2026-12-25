@@ -26,6 +26,7 @@ function beaconTarget(c) {
   const p = G.player, raw = aimPoint(throwRange(c));
   let { x, y } = c.id === 'sunder' && typeof sunderTarget === 'function' ? sunderTarget(raw.x, raw.y) : raw;
   const ang = Math.atan2(y - p.y, x - p.x);
+  if (G.world.h25) ({ x, y } = h25Pod(x, y, c)); // 2.5D: slides off a cliff edge (04m)
   if (c.kind !== 'pod') {
     for (let k = 0; k < 30 && !freeSpot(x, y, 18); k++) { x += (p.x - x) * 0.15; y += (p.y - y) * 0.15; }
   }

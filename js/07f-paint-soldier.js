@@ -171,7 +171,7 @@ function paintDeadSoldier(p) {
 /* visor and gun lights into the glow map (from paintGlow) */
 function paintGlowSoldier(gg, p) {
   const PS = paintSoldier2(p, curWeapon(), 0); if (!PS) return false;
-  const ra = p.ragT > 0 ? p.ragAng : PS.lie ? p.diveA : p.ang, i = pIdx(ra), K = SOL2.k, jh = p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0;
+  const ra = p.ragT > 0 ? p.ragAng : PS.lie ? p.diveA : p.ang, i = pIdx(ra), K = SOL2.k, jh = G.world.h25 ? lift25(p) : p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0;
   gg.save(); gg.translate(p.x, p.y - jh * 34); gg.rotate(ra - i / 32 * TAU); gg.scale(K, K); gg.globalAlpha = 0.3;
   const bg = pimg(PS.body + '-glow'); if (bg && sol2A(PS.body).glow) sol2Cell(gg, PS.body, i, bg);
   const gn = 'gun-' + PS.gid, gG = pimg(gn + '-glow'); if (gG && sol2A(gn).glow) { if (PS.lie) gg.translate((SOL2.man.proneDx || 4) * Math.cos(i / 32 * TAU), (SOL2.man.proneDx || 4) * Math.sin(i / 32 * TAU)); gg.globalAlpha = 0.4; sol2Cell(gg, gn, i, gG); }

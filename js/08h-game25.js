@@ -37,7 +37,7 @@ function g25Frame(fn) { const m = ctx.getTransform(), c = G25.cam; ctx.setTransf
 function g25Queue() {
   const gun = G25.GUN, C = LIT25.cam, W = LIT25.nh.width / C.k, H = LIT25.nh.height / C.k, near = (x, y, m) => x > C.ox - m && x < C.ox + W + m && y * V25.KY > C.oy - m && y * V25.KY < C.oy + H + m * 2;
   for (const b of BULLETS) { if (!b.on || !g25Tracer(b) || !near(b.x, b.y, 60)) continue;
-    const fl = Math.min(1, (b.max - b.life) * 40), k = b.pierce ? 0.03 : 0.026 * fl, h = g25Z(b, gun) + d25G(b.x, b.y); sky25Tracer(b.x - b.vx * k, b.y - b.vy * k, h, b.x, b.y, h, b.pierce ? '120,220,255' : g25Col(b.color), b.pierce ? 3.4 : 2); }
+    const fl = Math.min(1, (b.max - b.life) * 40), k = b.pierce ? 0.03 : 0.026 * fl, h = G.world.h25 && b.az !== undefined ? b.az : g25Z(b, gun) + d25G(b.x, b.y); sky25Tracer(b.x - b.vx * k, b.y - b.vy * k, h, b.x, b.y, h, b.pierce ? '120,220,255' : g25Col(b.color), b.pierce ? 3.4 : 2); }
   for (const L of G.lasers) sky25Laser(L.x, L.y, 8 - L.life, 16);
   for (const L of ARS.lances) sky25Strike(L.x, L.y, clamp(0.12 + L.t / 0.6 * 0.88, 0, 1));
   for (const b of G.beams) sky25Column(b.x, b.y, '200,240,255', 1 - b.t / b.max);

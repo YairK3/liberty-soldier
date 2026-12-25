@@ -119,6 +119,7 @@ function pilotWalker(p, dt) {
     wk.legA += clamp(angDiff(wk.legA, dir), -WALKER.legTurn * dt, WALKER.legTurn * dt);
     const f = Math.max(0.35, Math.cos(angDiff(wk.legA, dir))); // a sharp turn slows it, but it never stalls
     spd = WALKER.speed * (wk.driveHit ? .85 : 1) * f * len * (G.hz && G.hz.quake > 0 ? 0.7 : 1);
+    if (G.world.h25) spd *= h25SlopeMul(wk.x, wk.y, mx, my); // 2.5D slopes (04m)
   }
   const k = 1 - Math.exp(-dt * 5), ox = wk.x, oy = wk.y;
   wk.vx = lerp(wk.vx, Math.cos(wk.legA) * spd, k); wk.vy = lerp(wk.vy, Math.sin(wk.legA) * spd, k);

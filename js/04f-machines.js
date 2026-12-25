@@ -202,6 +202,7 @@ function machBolt(a, fwd, side, speed, dmg, spread, col, dirx, diry) {
   const p = G.player, ca = Math.cos(a.ang), sa = Math.sin(a.ang), mx = a.x + ca * fwd - sa * side, my = a.y + sa * fwd + ca * side;
   const ang = dirx != null ? Math.atan2(diry, dirx) : Math.atan2(p.y + p.vy * 0.12 - my, p.x + p.vx * 0.12 - mx);
   const b = fireBullet(mx, my, ang + rand(-spread, spread), speed, dmg, 1, 1.4, null, col);
+  if (b && G.world.h25) s25Foe(b, h25At(a.x, a.y) + (a.d.fly ? a.h || 0 : S25.EYE)); // 2.5D (04l)
   if (b) b.src = (/^[aeiou]/i.test(a.d.name) ? 'an ' : 'a ') + a.d.name + ' bolt';
   a.fireT = 0.08; addLight(mx, my, 70, '255,80,50', 0.35, 0.6);
 }
@@ -220,7 +221,7 @@ function machBlast(x, y, r, dmg, src) {
   AU.play('boom', 0, x, y);
   if (p.dead || pd >= r + p.r) return;
   for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r) return; // inside a dome: safe
-  const dealt = dmg * (1 - 0.5 * pd / (r + p.r)) * (p.diveT > 0 || p.proneT > 0 ? 0.5 : 1) * (armourHas('lining') ? 0.5 : 1);
+  const dealt = dmg * (1 - 0.5 * pd / (r + p.r)) * (p.diveT > 0 || p.proneT > 0 ? 0.5 : 1) * (armourHas('lining') ? 0.5 : 1) * (G.world.h25 ? s25Cover(x, y, p.x, p.y, s25PlayerMid(p)) : 1);
   const hp0 = p.hp; G.hitBy = src || 'a Levy rocket'; hurtPlayer(dealt, false, x, y); G.hitBy = null;
   p.vx += (p.x - x) / (pd || 1) * 280; p.vy += (p.y - y) / (pd || 1) * 280;
   if (!p.dead) injHit(hp0 - p.hp, 'blast', pd < (r + p.r) * 0.45);
@@ -345,7 +346,8 @@ function updateMachines(dt) {
   // Levy rockets
   for (let i = G.machRockets.length - 1; i >= 0; i--) {
     const r = G.machRockets[i]; r.t += dt;
-    const f = Math.min(1, r.t / r.flight); r.x = lerp(r.sx, r.tx, f); r.y = lerp(r.sy, r.ty, f); r.h = Math.sin(f * Math.PI) * 140;
+    let f = Math.min(1, r.t / r.flight); r.x = lerp(r.sx, r.tx, f); r.y = lerp(r.sy, r.ty, f); r.h = Math.sin(f * Math.PI) * 140;
+    if (G.world.h25 && s25Rocket(r, f)) f = 1; // 2.5D: flew into a cliff (04l)
     if (Math.random() < 0.8) { const q = part(r.x, r.y - r.h, rand(-12, 12), rand(-12, 12), rand(0.6, 1), rand(4, 6), 'rgba(170,165,160,.4)', 0.94, 10); q.kind = 3; q.ang = Math.random() * TAU; }
     if (f >= 1) {
       G.machRockets.splice(i, 1);

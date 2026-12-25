@@ -429,6 +429,7 @@ function mountedHud(p) {
 /* Local clearance. Terrain uses the same contact radii as pushOut. The extra
    passenger checks only run on seat changes, never once per enemy. */
 function terrainRoom(x, y, r, except, rover = false) {
+  if (G.world.h25 && !G.player.over25 && h25Solid(x, y, r - 1.5)) return false; // 2.5D cliffs, unless he is diving off one (04m)
   for (const b of rocksAt(x,y)) {
     if (rover && !b.gate && b.r <= 24) continue;
     if (d2(x,y,b.x,b.y) < (r + b.r * .95) ** 2) return false;

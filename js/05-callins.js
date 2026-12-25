@@ -333,6 +333,7 @@ function updatePods(dt) {
       pod.fall -= dt;
       podSparks(pod.x, pod.y, Math.max(0, pod.fall));
       if (pod.fall <= 0) {
+        if (G.world.h25) Object.assign(pod, h25Pod(pod.x, pod.y, pod.source)); // 2.5D: a crater may have cut a ledge here (04m)
         if (pod.source) {
           const reason = podObstruction(pod.source, pod.x, pod.y, pod.ang);
           if (reason) { refundPod(pod.source, reason); G.pods.splice(i, 1); continue; }
