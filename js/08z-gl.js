@@ -966,6 +966,33 @@ void main() {
     gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
     X.stats.draws++; t.msDirty = !!t.msaa; nv = ni = 0; nslot = 0;
   };
+  /* A custom full-screen fragment pass over target c (used by the 2.5D light pass, js/08y-lit25.js). fs = fragment shader source
+     (#version 300 es; u_dst = a copy of what c shows now, read with texelFetch(u_dst, ivec2(gl_FragCoord.xy), 0); output 'o').
+     inputs = [[uniformName, surface | image | canvas, 'lin'|'near'], ...] on units 0-11 (surfaces are the GL way up: sample them
+     at gl_FragCoord.xy / size). set(gl, P) sets the other uniforms; P.u(name) is a cached uniform location. Blending is off. */
+  const PASS = new Map();
+  X.pass = function (c, fs, inputs, set) {
+    if (!X.on || lost) return false;
+    const t = c._t || c; if (bTarget !== t) switchTo(t); flush();
+    let P = PASS.get(fs);
+    if (!P) { P = compile(VS, fs); const L = new Map(); P.u = n => { let v = L.get(n); if (v === undefined) { v = gl.getUniformLocation(P.p, n); L.set(n, v); } return v; }; PASS.set(fs, P); curProg = null; }
+    const tx = []; for (const inp of inputs || []) { const r = texOf(inp[1]); if (!r) return false; tx.push(r); }
+    const d = copyOf(t);
+    bTarget = t; bindFbo(t); useProg(P, t); gl.disable(gl.BLEND); blendOn = false; bBlend = -1; gl.disable(gl.STENCIL_TEST);
+    (inputs || []).forEach((inp, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx[i].tex); gl.bindSampler(i, inp[2] === 'near' ? SMP.near : SMP.lin); gl.uniform1i(P.u(inp[0]), i); });
+    gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, d.tex); gl.bindSampler(14, SMP.near);
+    if (set) set(gl, P);
+    const w = t._w, h = t._h; let q = 0;
+    for (let i = 0; i < 4; i++) { VF[q] = i === 1 || i === 2 ? w : 0; VF[q + 1] = i >= 2 ? h : 0; VF[q + 2] = 0; VF[q + 3] = 0; VU[q + 4] = 0; VU[q + 5] = 0; VU[q + 6] = 0; VU[q + 7] = 0; q += 8; }
+    IB[0] = 0; IB[1] = 1; IB[2] = 2; IB[3] = 0; IB[4] = 2; IB[5] = 3;
+    const b = bufs[bufI]; bufI = (bufI + 1) % NBUF;
+    gl.bindVertexArray(b.vao); gl.bindBuffer(gl.ARRAY_BUFFER, b.vb);
+    gl.bufferData(gl.ARRAY_BUFFER, VF, gl.STREAM_DRAW, 0, 4 * STRIDE); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, IB, gl.STREAM_DRAW, 0, 6);
+    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+    X.stats.draws++; X.stats.passes++; t.msDirty = !!t.msaa; nv = ni = 0; nslot = 0;
+    return true;
+  };
+  X.onRestore(() => PASS.clear());
   X.flush = () => { flush(); if (PARK.length) detour(drawParked); };
   X.warm = src => { if (X.on && !lost) texOf(src); }; // upload ahead of time (loading screens)
   X.has = src => { const r = TEX.get(src); return !!(r && r.tex && r.ep === ctxEpoch); };
