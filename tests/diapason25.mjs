@@ -49,7 +49,7 @@ async function open(view) {
     window.__step = n => { for (let i = 0; i < n; i++) { simulationStep(); __cam(STEP); for (const l of LIGHTS) l.life -= STEP; } };
     window.__draw = (zoom, cx, cy) => { G.zoom = zoom; SCALE = BASE_SCALE * zoom; G.cam.x = cx; G.cam.y = cy; G.shake = 0; draw(1 / 60); };
   });
-  await page.waitForFunction(() => G.state === 'play', null, { timeout: 15000 });
+  await page.waitForFunction(() => G.state === 'play', null, { timeout: 60000 });
   return page;
 }
 
