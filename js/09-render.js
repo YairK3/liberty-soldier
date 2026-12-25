@@ -91,8 +91,10 @@ function updateZoom(dt) {
       if (mouse.focus && !p.dead && !p.mech && !p.car && !p.emp && !G.menu.ready) target *= 0.82;
     }
   }
+  const dir = is25d(); // director camera (09b-director): framing on the target, pops straight on SCALE; identity with the 2.5D switch off
+  if (dir) { dirUpdate(dt); target *= DIR.zoom; }
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
-  SCALE = BASE_SCALE * G.zoom;
+  SCALE = BASE_SCALE * G.zoom * (dir ? DIR.punch : 1);
 }
 
 /* minimap */

@@ -196,7 +196,8 @@ function frame(now) {
   if (G.state === 'play' || G.state === 'over') {
     const p = G.player;
     const m = screenToWorld(mouse.sx, mouse.sy);
-    const tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18;
+    let tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18;
+    if (is25d()) { tx += DIR.ox; ty += DIR.oy; } // director camera framing offset (09b-director)
     const k = 1 - Math.exp(-dt * 6);
     G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
     if (V25.on) G.cam.z = lerp(G.cam.z || 0, groundZ(p.x, p.y), k); // 2.5D: ride up onto high ground with the soldier
