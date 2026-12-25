@@ -2,6 +2,7 @@
 
 ## 2026-12-25 · 2.5D view, first step (off by default)
 - Graphics has a new View row: Top-down (the normal game) or 2.5D (preview). The preview tilts the camera to 55 degrees; the art is still the top-down art, so expect it to look flat until the new art lands.
+- 2.5D preview: the whole Swarm has new art made for the tilted camera. Bugs have faces, flanks and bellies, and walk on jointed legs whose feet stay planted. The Bile Titan towers over you on stilts, Descants fly at a real height over their own shadow, and bile, burrow mounds and corpses match.
 - In the 2.5D preview, explosions, smoke, fire, muzzle flashes, blood, tracers, orbital beams, falling shells and pods, ash, fog and storms now stand up from the ground, and blasts and gunfire light things from where they really are.
 - Real height is built and waiting for the new terrain art (add ?h25 to the address to try it with simple shading): plateaus with ramps, trenches, grenades on true arcs, bugs thrown by blasts that spin, bounce and pile up, bombs that dig craters you can take cover in, cliffs that stop shots, and a damage bonus from high ground. The normal game is unchanged.
 
