@@ -233,7 +233,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     L(l.x, l.y, l.r, l.col, l.a * f); if (l.gk) E(l.x, l.y, Math.min(l.r * 0.5, 70), l.col, l.a * f * 0.7 * l.gk); // the glow stays tight: big lights only light the ground
     if (l.sh && f > 0.15 && nSh < (typeof fx2V === 'function' && fx2On() && fx2V('shadow') !== 'a' ? 5 : 2) && vis(l.x, l.y, l.r)) { nSh++; castShadows(lg, w, l.x, l.y, l.r * 0.8, Math.min(0.85, l.a * f * 0.8), amb, vis, false); }
   }
-  g25Glow(E, gg); // 2.5D effects (08h)
+  g25Glow(gg); // 2.5D effects (08h)
   if (fx2On()) fx2Glow(E); // fire and flashes bloom (08e-fx2)
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
@@ -767,6 +767,11 @@ function drawBooms(vis) {
 function fxChroma(dt) {
   if (!(G.ca > 0.02)) { G.ca = 0; return; }
   const gw = FX.glow.width, gh = FX.glow.height, a = Math.min(0.8, G.ca * 0.8), d = 3 + G.ca * 7;
+  if (LIT25.on) { // the glow map tinted as it is drawn: the way below washes over the whole picture on the GPU and leaves squares round the glow sprites
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.6;
+    ctx.drawImage(GLX.tint(FX.glow, 255, 42, 16), -d * 1.4, -d * 0.5, VW + d * 2.8, VH + d); ctx.drawImage(GLX.tint(FX.glow, 16, 160, 255), d * 0.7, d * 0.25, VW - d * 1.4, VH - d * 0.5);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; G.ca = Math.max(0, G.ca - dt * 2.5); return;
+  }
   if (!FX.caR || FX.caR.width !== gw || FX.caR.height !== gh) { FX.caR = fxTarget(gw, gh); FX.caC = fxTarget(gw, gh); }
   const r = FX.caR.getContext('2d'), c = FX.caC.getContext('2d');
   r.globalCompositeOperation = 'copy'; r.drawImage(FX.glow, 0, 0); r.globalCompositeOperation = 'multiply'; r.fillStyle = '#ff2a10'; r.fillRect(0, 0, gw, gh); r.globalCompositeOperation = 'destination-in'; r.drawImage(FX.glow, 0, 0);

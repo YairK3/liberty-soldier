@@ -5,7 +5,7 @@
      g25Clear()                                   from startMission
      g25Begin(cam), g25Ground(), g25Light(lm), g25Over()   the frame, in this order (09-render):
         g25Begin at the start of draw -> marks and shadows on the ground -> [sprites, also into lit25Ctx(ctx)] -> the light pass in place of
-        the light-map multiply -> smoke, fire, beams, tracers and weather on top. g25Glow(E) feeds the bloom map. */
+        the light-map multiply -> smoke, fire, beams, tracers and weather on top. g25Glow(gg) feeds the bloom map. */
 const G25 = { fires: new WeakMap(), lasers: new WeakMap(), GUN: V25.AIM_Z, cam: null, flame: 0 };
 function g25On() { return LIT25.on && fx25On(); }
 /* height above the local ground of something in the game: its own z when it has one */
@@ -73,5 +73,7 @@ function g25Light(lm) {
   return lit25Pass(lm);
 }
 function g25Over() { if (g25On()) g25Frame(() => { fx25Draw(); sky25Draw(); }); }
-/* gg = the glow map's context, in the world transform: E gets screen-world coordinates, so the ground squash comes off meanwhile */
-function g25Glow(E, gg) { if (!g25On()) return; const m = gg.getTransform(); gg.setTransform(m.a, 0, 0, m.a, m.e, m.f); fx25Glow(E); sky25Glow(E); gg.setTransform(m); }
+/* gg = the glow map's context, in the world transform: these effects give screen-world coordinates, so the ground squash comes off meanwhile */
+function g25Glow(gg) { if (!g25On()) return; const C = LIT25.cam, W = LIT25.nh.width / C.k, H = LIT25.nh.height / C.k;
+  const E = (x, y, r, rgb, a) => { if (x + r < C.ox || y + r < C.oy || x - r > C.ox + W || y - r > C.oy + H) return; gg.globalAlpha = Math.min(1, a); gg.drawImage(lightSprite(rgb), x - r, y - r, r * 2, r * 2); };
+  const m = gg.getTransform(); gg.setTransform(m.a, 0, 0, m.a, m.e, m.f); fx25Glow(E); sky25Glow(E); gg.setTransform(m); }

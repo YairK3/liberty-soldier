@@ -36,6 +36,13 @@ async function view(query, on) {
     buildAlienGrid();
     for (let i = 0; i < 150; i++) { mouse.sx = 700; mouse.sy = 250; mouse.down = i % 40 < 20; p.hp = 1e9; simulationStep(); if (i % 15 === 0) { updateHUD(1 / 60); draw(1 / 60); } }
     out.play = G.state; out.left = V25Q.n;
+    if (V25.on && GLX.on) { // light and effects with height (08y, 08f, 08g through 08h)
+      const lum = (x, y, z) => { const px = GLX.pixels(Math.round(w2sx(x) * DPR) - 8, Math.round(w2sy(y, z) * DPR) - 8, 16, 16); let s = 0; for (let i = 0; i < px.length; i += 4) s += px[i] + px[i + 1] + px[i + 2]; return s / px.length * 4 / 3; };
+      G.shake = 0; G.kick.x = G.kick.y = 0; mouse.down = false; draw(1 / 60); const X = p.x + 60, Y = p.y + 90, b0 = [lum(X, Y, 0), lum(X, Y, 90)];
+      explode(X, Y, 95, 1, true); for (let i = 0; i < 5; i++) simulationStep(); G.shake = 0; G.kick.x = G.kick.y = 0; G.flash = 0; draw(1 / 60);
+      out.fx = { on: g25On(), n: FX25.n, lights: LIT25.n, up: lum(X, Y, 90) - b0[1], foot: lum(X, Y, 0) - b0[0] };
+      G.lasers.push({ x: X, y: Y, life: 8 }); draw(1 / 60); out.beam = SKY25.n.la; G.lasers.length = 0;
+    } else out.idle = !LIT25.on && !g25On();
     return out;
   });
   check(r.on === on && (on ? Math.abs(r.ky - 0.81915) < 1e-4 : r.ky === 1 && r.kz === 0), 'the switch is ' + (on ? 'on' : 'off'));
@@ -45,6 +52,8 @@ async function view(query, on) {
   check(r.seq === '10,10,20,30' && r.empty, 'the depth queue draws far to near and empties');
   check(on ? r.behind < 0.4 && r.front > 0.98 : r.behind === 1 && r.front === 1, on ? 'a tall thing fades while the soldier is behind it and comes back' : 'nothing fades top-down');
   check(r.play === 'play' && r.left === 0, 'a short fight on level 5 plays and draws');
+  if (r.fx) check(r.fx.on && r.fx.n > 50 && r.fx.lights > 0 && r.fx.up > 25 && r.fx.foot > 25 && r.beam === 1, 'an explosion lights the ground and stands up from it, and the orbital laser is drawn as a beam ' + JSON.stringify(r.fx));
+  else check(r.idle, 'the 2.5D light and effects stay off here');
   if (on) {
     for (const f of ['lib.js', 'lib25d.js']) await page.evaluate(src => { (window.__src ||= []).push(src); }, await readFile(new URL('../tools/bake/' + f, import.meta.url), 'utf8'));
     const b = await page.evaluate(() => new Function(window.__src.join('\n') + `
