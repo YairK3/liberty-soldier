@@ -175,6 +175,13 @@ function camFollow(dt) { // the soldier, leading a little toward the cursor
   const tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18;
   G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
 }
+function drawHeld() { // a black screen with the planet's name, while the drop is held
+  if (GPU) GLX.begin();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(clamp(VW / 15, 30, 72)) + 'px "Barlow Condensed", sans-serif';
+  ctx.fillText(G.world.name.toUpperCase(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72));
+  if (GPU) GLX.present();
+}
 function frame(now) {
   requestAnimationFrame(nextFrame); const fT0 = performance.now();
   const rawDt = (now - lastT) / 1000; lastT = now;
@@ -182,6 +189,7 @@ function frame(now) {
   let dt = rawDt > 0.05 ? 0.05 : rawDt;
   if (dt <= 0) return;
   if (G.state === 'pause') dt = 0;
+  if (V25.on && G.state === 'play' && G.intro && G.intro.t < 0.02 && t25Waiting(G.world, rawDt)) { drawHeld(); return; } // the drop waits in the dark until the planet's art is in
   if (G.stop > 0) { G.stop -= dt; if (SAVE.acc.stop) dt *= 0.15; } // hitstop (can be switched off in the settings)
   if (G.state === 'play') {
     // Keep the existing 50 ms catch-up ceiling. Hitstop scales game time,

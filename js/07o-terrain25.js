@@ -30,6 +30,13 @@ function t25Ready(w) {
   return ok && t25GL();
 }
 
+/* the drop into a 2.5D world is held while its ground art loads (11-main), 30 s at most */
+function t25Waiting(w, dt) {
+  if (!t25World(w) || T25R.bad || t25Ready(w) || T25R.bad || t25Files().some(n => PAINT.img[n] && PAINT.img[n].bad)) return false;
+  if (T25R.waitW !== w) { T25R.waitW = w; T25R.waitT = 0; }
+  return (T25R.waitT += dt) < 30;
+}
+
 /* ---------- the fine height field ---------- */
 const t25Hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function t25Noise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = t25Hash(xi, yi), b = t25Hash(xi + 1, yi), c = t25Hash(xi, yi + 1), d = t25Hash(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
