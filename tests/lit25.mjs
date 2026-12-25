@@ -1,0 +1,43 @@
+// node tests/lit25.mjs [out-dir]  The 2.5D light pass and effects (js/08y-lit25.js, 08f-fx25.js, 08g-sky25.js) in the light lab.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve, sep, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = resolve(fileURLToPath(new URL('../', import.meta.url))), types = { '.js': 'text/javascript', '.html': 'text/html', '.webp': 'image/webp' };
+const server = createServer(async (req, res) => { try { const f = resolve(root, '.' + decodeURIComponent(new URL(req.url, 'http://x').pathname)); if (!f.startsWith(root + sep)) throw 0; res.writeHead(200, { 'Content-Type': types[extname(f)] || 'application/octet-stream' }).end(await readFile(f)); } catch { res.writeHead(404).end(); } });
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+await page.goto('http://127.0.0.1:' + server.address().port + '/tools/25d/lab.html?view=25d'); await page.waitForFunction(() => LAB.ready || LAB.err, null, { timeout: 120000 });
+const r = await page.evaluate(() => {
+  if (LAB.err) return { err: LAB.err };
+  const at = (x, y, h, n = 7) => { const c = LIT25.cam, X = Math.round((x - c.ox) * c.k), Y = Math.round((d25Y(y, h) - c.oy) * c.k), p = GLX.pixels(X - (n >> 1), Y - (n >> 1), n, n); let s = 0; for (let i = 0; i < p.length; i += 4) s += p[i] + p[i + 1] + p[i + 2]; return s / (n * n * 3); };
+  const o = {}, spot = [250, 100, 0, 41];
+  labScene({ lit: false }); o.flat = at(...spot); labScene({}); o.day = at(...spot);
+  // one lamp left of a rock (rock1 at 330, 250), then right of it
+  const lamp = x => ({ night: true, lights: [[x, 250, 40, 300, '255,255,255', 2, true]] });
+  labScene(lamp(230)); o.lWest = at(300, 262, 30, 9); o.lEast = at(362, 262, 30, 9); o.gNear = at(262, 262, 0, 11); o.gBehind = at(418, 250, 0, 11);
+  labScene({ over(g) { sky25Update(1 / 60); sky25Column(-600, 0, '255,255,255', 1); sky25Draw(); } }); labScene(lamp(230)); o.again = at(300, 262, 30, 9) / at(362, 262, 30, 9); // still lit the frame after effects used the buffer
+  labScene(lamp(440)); o.rWest = at(300, 262, 30, 9); o.rEast = at(362, 262, 30, 9);
+  // a signal column behind the titan is hidden by it, one in front is not
+  const col = y => ({ over(g) { sky25Update(1 / 60); sky25Column(175, y, '255,255,255', 1); sky25Draw(); } });
+  labScene({}); o.body = at(175, -110, 70, 5); labScene(col(-330)); o.behind = at(175, -110, 70, 5); labScene(col(60)); o.front = at(175, -110, 70, 5);
+  { // world normals + height images -> an NH atlas that matches the one written directly
+    const K = LAB.spr.skitA, W = K.col.width, H = K.col.height, mk = f => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), d = g.createImageData(W, H), a = K.nh.getContext('2d').getImageData(0, 0, W, H).data; for (let i = 0; i < a.length; i += 4) { if (a[i + 3]) f(a[i] / 127.5 - 1, a[i + 1] / 127.5 - 1, a[i + 2], d.data, i); d.data[i + 3] = 255; } g.putImageData(d, 0, 0); return c; };
+    const n = mk((x, y, h, d, i) => { const v = lit25ToWorld([x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))]); for (let q = 0; q < 3; q++) d[i + q] = 127.5 + 127.5 * v[q]; }), h = mk((x, y, z, d, i) => { d[i] = Math.min(255, z * 4); });
+    LIT25.on = true; const s = lit25Atlas(K.col, n, h, LIT25.HMAX / 4), g = ctx, rd = src => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, 200, 200); g.drawImage(src, 0, 0, W >> 1, H >> 1); return GLX.pixels(0, 0, W >> 1, H >> 1); }, a = rd(K.nh), b = rd(s); let e = 0; for (let i = 0; i < a.length; i++) e += Math.abs(a[i] - b[i]); o.conv = e / a.length; }
+  for (const n in LAB_SCENES) labScene(LAB_SCENES[n].step ? { time: 0.2, ...LAB_SCENES[n] } : LAB_SCENES[n]);
+  o.scenes = Object.keys(LAB_SCENES).length; fx25Clear(); sky25Clear(); V25.on = false; o.off = [lit25Begin(100, 100), lit25Pass(null), fx25On()]; V25.on = true; return o;
+});
+await browser.close(); server.close(); console.log(r);
+assert.equal(r.err, undefined); assert.deepEqual(errors, []);
+assert.ok(Math.abs(r.day - r.flat) < r.flat * 0.06, 'open flat ground keeps its brightness');
+assert.ok(r.lWest > r.lEast * 1.4 && r.rEast > r.rWest * 1.4, 'a light brightens the side of a rock that faces it');
+assert.ok(r.again > 1.4, 'sprites keep their shape in the frame after effects were drawn');
+assert.ok(r.gNear > r.gBehind * 2, 'the rock throws a shadow');
+assert.ok(Math.abs(r.behind - r.body) < 12 && r.front > r.body + 60, 'effects go behind tall things and stay in front of the rest');
+assert.ok(r.conv < 3, 'baked world normals and heights convert to the NH format');
+assert.deepEqual(r.off, [false, false, false], 'nothing runs with the switch off');
+console.log('2.5D light and effects: ' + r.scenes + ' scenes ok');

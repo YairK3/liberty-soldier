@@ -235,7 +235,7 @@ function draw(dt) {
   viewLeft = viewX - hw - 24; viewRight = viewX + hw + 24;
   { const vh = v25ViewY(hh), vy = cy - (sy / SCALE + camZ() * V25.KZ) / V25.KY; // 2.5D: the view covers more ground vertically; leave room below for tall things
     viewTop = vy - vh - 24; viewBottom = vy + vh + 24 + (V25.on ? V25.TALL * V25.KZ / V25.KY : 0); }
-  const vis = inView;
+  const vis = inView, g25 = g25Begin(sx, sy) && g25On(); // 2.5D light and effects (08h); g25 = they draw the flat versions skipped below
   ctx.save();
   worldMul(ctx, sx, sy); // 01b-view25d: the old top-down transform, or the tilted 2.5D one
 
@@ -262,6 +262,7 @@ function draw(dt) {
     ctx.fill();
   }
 
+  if (g25) g25Ground(); // burnt marks, spatter and shadows of what is in the air
   // uplinks and the extraction pad
   for (const t of w.terminals) {
     if (!vis(t.x, t.y, t.r + 30)) continue;
@@ -289,7 +290,7 @@ function draw(dt) {
   // pods
   for (const pod of G.pods) {
     if (!vis(pod.x, pod.y, 40) && pod.landed) continue;
-    if (!pod.landed) { podDanger(pod.x, pod.y, 1); drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' || EMP_DEF[pod.kind] || TOWER_DEF[pod.kind] ? '120,255,110' : '90,190,255'); continue; }
+    if (!pod.landed) { podDanger(pod.x, pod.y, 1); if (!g25) drawPod(pod.x, pod.y, pod.fall / 1.0, pod.kind === 'supply' ? '255,210,80' : pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry' || pod.kind === 'shield' || EMP_DEF[pod.kind] || TOWER_DEF[pod.kind] ? '120,255,110' : '90,190,255'); continue; }
     if (pod.kind === 'weapon') {
       if (!paintPickup(pod)) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 4, 32, 14);
@@ -393,6 +394,7 @@ function draw(dt) {
   ctx.lineCap = 'round';
   for (const b of BULLETS) {
     if (!b.on || !vis(b.x, b.y, 20)) continue;
+    if (g25 && g25Tracer(b)) continue; // tracers with height (08g)
     const lz = v25Shot(b); if (lz) ctx.translate(0, lz);
     if (!drawShot(b)) TRACE.push(b);
     if (lz) ctx.translate(0, -lz);
@@ -420,7 +422,7 @@ function draw(dt) {
   ctx.lineCap = 'butt';
   // incoming ordnance: shadow grows, a hot streak drops in
   for (const s of G.strikes) {
-    if (s.meteor || s.t > 0.3 || s.t <= 0 || !vis(s.x, s.y, 200)) continue;
+    if (g25 || s.meteor || s.t > 0.3 || s.t <= 0 || !vis(s.x, s.y, 200)) continue;
     const k = s.t / 0.3, h = k * 380;
     ctx.fillStyle = 'rgba(0,0,0,' + (0.35 * (1 - k)) + ')'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 4 + s.r * 0.3 * (1 - k), 3 + s.r * 0.2 * (1 - k), 0, 0, TAU); ctx.fill();
     const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
@@ -434,7 +436,7 @@ function draw(dt) {
     const f = clamp(1 - s.t / 1.2, 0, 1);
     ctx.strokeStyle = 'rgba(255,60,40,' + (0.3 + f * 0.6) + ')'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (1.4 - f * 0.4), 0, TAU); ctx.stroke();
-    if (s.meteor && s.t < 0.9) { // a burning rock streaks in from the upper left
+    if (s.meteor && s.t < 0.9 && !g25) { // a burning rock streaks in from the upper left
       const k = s.t / 0.9, hx = s.x - 260 * k, hy = s.y - 420 * k;
       ctx.strokeStyle = 'rgba(255,150,60,.55)'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx - 70, hy - 110); ctx.lineTo(hx, hy); ctx.stroke();
       ctx.fillStyle = '#ffe0a0'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, TAU); ctx.fill(); ctx.lineCap = 'butt';
@@ -463,6 +465,7 @@ function draw(dt) {
   // lighting, bloom and atmosphere (graphics: high); fire, flashes and sparks go on after the light map so dusk never dims them
   if (hi) { updateLighting(w, sx, sy, vis, dt); compositeLighting();
     ctx.save(); worldMul(ctx, sx, sy); drawParticles(vis, true); drawBooms(vis); if (fx2On()) fx2Draw(vis, true); ctx.restore();
+    if (g25) g25Over();
     if (FX.weather) drawAtmosphere(sx, sy, dt);
     fxChroma(dt); }
   else {
@@ -605,8 +608,8 @@ function soldierCape(p, ra, sp) {
 }
 function drawPlayer(p) {
   if (p.dropT > 0) { // drop pod (mission start and reinforcements: a blue beam marks the spot first)
-    if (p.reinforce) drawBeam(p.x, p.y, '90,170,255', 1);
-    if (p.dropT < 1.1) drawPod(p.x, p.y, p.dropT / 1.1, p.reinforce ? '90,170,255' : '255,210,80');
+    if (p.reinforce && !g25On()) drawBeam(p.x, p.y, '90,170,255', 1);
+    if (p.dropT < 1.1 && !g25On()) drawPod(p.x, p.y, p.dropT / 1.1, p.reinforce ? '90,170,255' : '255,210,80');
     return;
   }
   if (p.mech) { drawWalker(p.mech); return; }
@@ -815,7 +818,7 @@ function drawBeacon(b) {
   const rgb = catRgb(b.c);
   if (b.landed) {
     if (drawFootprint(b.c, b.x, b.y, b.ang, 1) && Math.sin(G.t * 14) > -0.3) { const p = G.player; ctx.fillStyle = '#ff5a3c'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y - 34); }
-    drawBeam(b.x, b.y, rgb, 1);
+    if (!g25On()) drawBeam(b.x, b.y, rgb, 1);
     const prog = b.delay > 0 ? clamp(1 - b.timer / b.delay, 0, 1) : 1;
     ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();
   }

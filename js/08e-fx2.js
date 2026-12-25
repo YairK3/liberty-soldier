@@ -13,6 +13,7 @@ for (const n of FX2_TEX) { const im = new Image(); im.onload = () => { FX2.loade
 function fx2On() { return !FX2.off && typeof GLX !== 'undefined' && GLX.on && fxOn() && FX2.loaded === FX2_TEX.length; } // FX2.off: tests compare the two renderers with the shared effects
 function fx2V(k) { const v = window.__fxv; return (v && v[k]) || FX2_DEF[k]; }
 function fx2Kind(k) { FX2.next = k; FX2.nextT = G.t; } // the look of the next explosion this frame: a fireball (grenades, rockets), b shockwave (orbital shells, bombs), c firestorm (napalm, incendiary, fuel)
+function fx2Look() { const pv = window.__fxv && window.__fxv.blast; return pv || (FX2.next && FX2.nextT === G.t ? FX2.next : FX2_DEF.blast); }
 function muzzleKind(d) { return !d ? 'a' : d.pellets || d.blast || d.lock || d.w2 === 'tube' ? 'c' : d.heavy || d.pierce || d.w2 || d.name === WEAPONS.dmr.name ? 'b' : 'a'; } // a star: rifles, SMG, pistols. b tongue: machine guns, marksman rifle, cannons. c burst: shotguns, launchers
 function fx2Pick(a) { return FX2.tex[a[(Math.random() * a.length) | 0]]; }
 
@@ -95,7 +96,7 @@ function fx2Glow(E) {
 
 /* explosion. Variants: a = rolling fireball and black smoke, b = flash and shockwave with a wall of dust, c = firestorm (burning debris, ground fires, embers) */
 function fx2Blast(x, y, r) {
-  const pv = window.__fxv && window.__fxv.blast, v = pv || (FX2.next && FX2.nextT === G.t ? FX2.next : FX2_DEF.blast), T = FX2.tex, big = r >= 70, ld = clamp(1.4 - G.booms.length * 0.1, 0.45, 1), K = SAVE.controls.blast;
+  const v = fx2Look(), T = FX2.tex, big = r >= 70, ld = clamp(1.4 - G.booms.length * 0.1, 0.45, 1), K = SAVE.controls.blast;
   const ring = (n, fn) => { n = Math.ceil(n * ld); for (let i = 0; i < n; i++) fn(i / n * TAU + rand(-0.25, 0.25), i); };
   // cooling ground and scorch glow
   { const q = fx2(T['scorch_0' + (1 + (Math.random() * 3 | 0))], x, y, 0, 0, v === 'c' ? 4 : 2.6, r * 1.15, r * 1.15, 1, 255, 96, 24, 0.55); q.fout = 0.05; q.under = true; }
