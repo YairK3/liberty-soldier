@@ -212,8 +212,8 @@ function evacStep(c, E, dt, p, alive) {
   if (td < c.best - 10) { c.best = td; c.stuck = 0; }
   else if (!bug && c.scare <= 0) c.stuck += dt;
   const recovering = c.stuck > 1.4 || c.reroute > 0;
-  if (recovering && !bug) {
-    c.reroute = c.stuck > 1.4 ? 1.6 : c.reroute - dt;
+  if (!bug && (recovering || (G.world.h25 && h25Cut(c, tg.x, tg.y)))) { // 2.5D: or a cliff in the way (04m)
+    if (recovering) c.reroute = c.stuck > 1.4 ? 1.6 : c.reroute - dt;
     const next = navWaypoint(c, tg.x, tg.y, dt, spd);
     if (next) {
       const dist = Math.hypot(next.x - c.x, next.y - c.y) || 1;

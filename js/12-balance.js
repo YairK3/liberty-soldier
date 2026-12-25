@@ -93,7 +93,7 @@ function cantorStep(a,dt,p,dx,dy,dist,alive) {
     heavyTurn(a,dx,dy,dt,HEAVY_TURN*1.4);
     FLY.x=Math.cos(a.ang);FLY.y=Math.sin(a.ang);
     FLY.s=a.d.speed*G.diff.speed*(a.roared?1.3:1);
-    if(!alive||a.stT>0||dist>390||!a.los||Math.abs(angDiff(a.ang,Math.atan2(dy,dx)))>.55)return;
+    if(!alive||a.stT>0||dist>390||!a.los||(G.world.h25&&h25Round(a))||Math.abs(angDiff(a.ang,Math.atan2(dy,dx)))>.55)return;
     a.chx=dx/dist; a.chy=dy/dist; a.ang=Math.atan2(dy,dx);
     a.vx=a.vy=FLY.s=0;
     if(a.songNext||dist>330){

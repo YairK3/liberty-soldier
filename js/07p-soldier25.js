@@ -5,7 +5,7 @@ const SOL25_CAPE = ['kit-cape0', 'kit-cape1', 'kit-cape2', 'kit-cape3', 'kit-cap
 const SOL25_N = new Map(); // atlas names, so nothing is joined per frame
 function sol25Name(a, b, c) { const k = a + b + c; let n = SOL25_N.get(k); if (!n) SOL25_N.set(k, n = a + b + '-' + c); return n; }
 function sol25Gun(w) { const id = 'gun-' + (w ? w.id : 'rifle'); return PL25.at[id] ? id : w && w.def.side ? 'gun-pistol' : 'gun-rifle'; }
-function sol25Z(p) { return p.z > 0 ? p.z : p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) * 60 : 0; } // the height thread's z when there is one
+function sol25Z(p) { return G.world.h25 ? p.z || 0 : p.z > 0 ? p.z : p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) * 60 : 0; } // real height on maps that have it (04k), else a drawn arc
 function sol25Lie(p) { return p.diveT > 0 || p.proneT > 0 || p.ragT > 0; }
 /* the muzzle of the gun in hand: world x, y and height above the ground (shared object) */
 const SOL25_M = { x: 0, y: 0, z: 0 };
@@ -18,6 +18,11 @@ function pl25ShotZ(b) {
   if (!PL25.on || b.z !== undefined || b.from === 1) return b.z === undefined ? V25.AIM_Z : b.z;
   const p = G.player, mz = pl25MachShotZ(p, b), h0 = mz || (sol25Lie(p) ? 8 + sol25Z(p) : 37 + sol25Z(p)), d = Math.hypot(b.vx, b.vy) * (b.max - b.life) + (mz ? 0 : 20); // machines and turrets: 07p-machines25
   return V25.AIM_Z + (h0 - V25.AIM_Z) * Math.max(0, 1 - d / 170);
+}
+/* the absolute height to draw a shot at; on maps with heights it has a real one, and only the player's own start at his drawn muzzle */
+function pl25ShotAbs(b) {
+  const z = pl25ShotZ(b); if (!G.world.h25 || b.az === undefined) return groundZ(b.x, b.y) + z;
+  return b.from === 0 ? b.az + Math.max(0, z - V25.AIM_Z) * 0.7 : b.az;
 }
 /* legs: heading, gait and phase from the ground really covered; planted at rest until the body has turned too far */
 function sol25Legs(p) {
@@ -43,7 +48,7 @@ function pl25Soldier(p) {
   const body = lie ? 'sol-prone-' + wt : sol25Name('sol-', swing ? 'pistol' : mg.pose || 'rifle', wt), L = sol25Legs(p), legs = sol25Name('sol-legs-', L.g, wt);
   if (!pl25Ok(body, gun) || (!lie && !pl25Ok(legs))) return false;
   if (!PL25.shade) { sol25Laser(p); PL25.solT = G.t; }
-  const z = sol25Z(p), rag = p.ragT > 0 ? Math.sin((1 - p.ragT / 0.6) * Math.PI) * 26 : 0, dive = p.diveT > 0 ? Math.sin(clamp(1 - p.diveT / 0.45, 0, 1) * Math.PI) * 12 : 0, climb = p.climbT > 0 ? Math.sin(p.climbT / 0.4 * Math.PI) * 16 : 0;
+  const z = sol25Z(p), rag = p.ragT > 0 && !G.world.h25 ? Math.sin((1 - p.ragT / 0.6) * Math.PI) * 26 : 0, dive = p.diveT > 0 ? Math.sin(clamp(1 - p.diveT / 0.45, 0, 1) * Math.PI) * 12 : 0, climb = p.climbT > 0 ? Math.sin(p.climbT / 0.4 * Math.PI) * 16 : 0;
   const ra = p.ragT > 0 ? p.ragAng : lie ? p.diveA : p.ang, i = pl25Yaw(ra, 32), a = i / 32 * TAU, ca = Math.cos(a), sa = Math.sin(a), P = PL25;
   pl25Begin(p.x, p.y, z + rag + dive + climb);
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) P.fl = 0.4;

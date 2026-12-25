@@ -2,6 +2,7 @@
    powered gates can be breached. Neither of those states lives in terrain tiles. */
 function missionClear(w, x, y, r) {
   if (x < r + 2 || y < r + 2 || x > w.W - r - 2 || y > w.H - r - 2) return false;
+  if (w.h25 && w === G.world && (h25Solid(x, y, r) || !h25Home(x, y, 0))) return false; // 2.5D cliffs (04m)
   const hits = (o, rad) => o && !o.dead && d2(x, y, o.x, o.y) < (rad + r) ** 2;
   const i = Math.floor(x / ROCK_CELL) + w.gw * Math.floor(y / ROCK_CELL);
   for (const o of r <= ROCK_PAD ? w.grid[i] : w.rocks) if (hits(o, o.r)) return false;
