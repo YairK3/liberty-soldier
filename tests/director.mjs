@@ -42,14 +42,14 @@ try {
       const B = __g.spawnColossus('worm', p.x + dx, p.y + dy); B.n = mode === 'rear' ? 2 : 0; B.stT = 0.2; const r = { min: 9, feetIn: true, top: -9 };
       const x0 = p.x, y0 = p.y; let seen = false;
       for (let i = 0; i < 1500; i++) { p.x = x0; p.y = y0; p.vx = p.vy = 0; p.ragT = 0; step(1); const f = feet();
-        if (f.x < VW * 0.06 || f.x > VW * 0.94 || f.y < VH * 0.06 || f.y > VH * 0.94) r.feetIn = false;
+        if (f.x < VW * 0.06 || f.x > VW * 0.94 || f.y < VH * 0.06 || f.y > VH * 0.94) r.feetIn = false, r.out = r.out || [i, B.state, f.x / VW, f.y / VH, SCALE / BASE_SCALE, DIR.why, DIR.ox, DIR.ov, G.kick.x, p.x - x0].map(v => typeof v === 'number' ? +v.toFixed(2) : v).join(' ');
         r.min = Math.min(r.min, SCALE / BASE_SCALE);
         if (B.state === mode) { seen = true; if (d25Frame(B, DIR.fr) && DIR.fr.top > 1900 && mode === 'rear') r.top = Math.max(r.top, w2sy(DIR.fr.y, groundZ(DIR.fr.x, DIR.fr.y) + DIR.fr.top) / VH); } else if (seen) break; }
       r.seen = seen; res[mode + dx + ',' + dy] = r;
     }
     return res;
   });
-  for (const [k, r] of Object.entries(boss)) ok(r.seen && r.feetIn && r.min < 0.95 && (!k.startsWith('rear') || r.top > 0), 'boss ' + k + ': pulls back to ' + r.min.toFixed(2) + ', soldier in the picture' + (r.top === -9 ? '' : ', head at ' + (r.top * 100).toFixed(0) + '% of the screen'));
+  for (const [k, r] of Object.entries(boss)) ok(r.seen && r.feetIn && r.min < 0.95 && (!k.startsWith('rear') || r.top > 0), 'boss ' + k + (r.out ? ' [left the picture: ' + r.out + ']' : '') + ': pulls back to ' + r.min.toFixed(2) + ', soldier in the picture' + (r.top === -9 ? '' : ', head at ' + (r.top * 100).toFixed(0) + '% of the screen'));
   const aim = await page.evaluate(() => { let e = 0; for (const [x, y] of [[300, 200], [900, 600]]) { const w = screenToWorld(x, y); e = Math.max(e, Math.hypot(w2sx(w.x) - x, w2sy(w.y, groundZ(w.x, w.y) + V25.AIM_Z) - y)); } return e; });
   ok(aim < 0.5, 'aiming matches what is on screen');
 } finally { await fx.close(); }

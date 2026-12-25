@@ -82,9 +82,10 @@ function dirZoom(target, dt) {
 /* the follow camera: the soldier, an 18% lead toward the cursor (measured on screen, so the framing offset doesn't feed back into it)
    and the framing offset, taken up the screen as height so that sound and spawning still use the ground around the soldier */
 function dirFollow(k) {
-  const p = G.player, c = G.cam, L = 0.18 / 0.82 / SCALE;
-  const tx = p.x + (mouse.sx - VW / 2) * L + DIR.ox, ty = p.y + (mouse.sy - VH / 2) * L / V25.KY;
-  c.x = lerp(c.x, tx, k); c.y = lerp(c.y, ty, k); c.z = lerp(c.z || 0, groundZ(p.x, p.y) - DIR.ov / V25.KZ, k);
+  const p = G.player, c = G.cam, mx = VW * 0.4 / SCALE, my = VH * 0.38 / SCALE; // the soldier never leaves this part of the screen, also while zoom and offset are still moving
+  const lx = (mouse.sx - VW / 2) * 0.22 / SCALE, ly = (mouse.sy - VH / 2) * 0.22 / SCALE; // 0.22 = 0.18 / 0.82: what the top-down follow settles at
+  const ox = clamp(lx + DIR.ox, -mx, mx), ov = clamp(ly + DIR.ov, -my, my) - ly;
+  c.x = lerp(c.x, p.x + ox, k); c.y = lerp(c.y, p.y + ly / V25.KY, k); c.z = lerp(c.z || 0, groundZ(p.x, p.y) - ov / V25.KZ, k);
 }
 /* lean into a big blast and pop the zoom, by its size and distance */
 function dirBlast(x, y, r) {
