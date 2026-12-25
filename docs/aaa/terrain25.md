@@ -1,0 +1,53 @@
+# 2.5D ash terrain
+
+Behind the 2.5D switch (off by default). `docs/25d.md` is the shared contract and wins over this file.
+
+## Frame
+- World: x right, y down the map (south), z up, all in world units. Orthographic camera at a fixed heading, looking north,
+  pitched 55 degrees above the horizon: drawing frame = `(x, y*sin55 - z*cos55)`, depth towards the camera = `y*cos55 + z*sin55`.
+- Sun `SUN25` in `tools/bake/t25-lib.js`: from the west, high, a little from the camera side (faces we see must get light).
+- Standing things never rotate at run time; variety comes from the number of shapes (no mirroring: it would flip the sun).
+
+## Sprite sheets (`assets/painted/t25/`)
+Every sheet `<name>.webp` = lit colour, straight alpha (sun and AO baked in, no ground shadow in it). Next to it, same grid:
+`<name>-n.webp` world normal (`n*0.5+0.5`), `<name>-h.webp` height above ground (grey, `z / zScale`), half size;
+`<name>-g.webp` glow on black, half size, only where something glows. `<name>-s.webp` = black alpha: contact AO and cast shadow
+on the flat ground, straight-down view (the runtime squashes it by sin55), with its own extent.
+`<name>.json`: `{ cell: [w, h], cols, rows, unit (px per scene unit), zScale, cells: [{ ax, ay (ground contact point of the
+centre, px), r (footprint radius), top (height) }], shadow: { cell, unit, ox, oy } }`.
+Density: about 4 px per world unit at the size the thing is used in game.
+
+## Terrain data (height thread, `js/04j-height.js`)
+`w.h25 = { cell: 8, nx, ny, H (Float32Array, 0 = normal ground), cliffs: [{ pts, h, bb }], ramps: [{ x, y, ang, w, len }],
+trenches: [{ pts, w, d }], craters: [{ x, y, r, d }] }`, `h25At(x, y)`, `h25Cliff(x, y)`, `h25Crater(...)` → `window.h25Changed(x, y, r)`.
+
+## Bakers
+`tools/bake/t25-lib.js` is the shared core (tilted mesh G-buffer, tilted ray-march of a height field, lighting, extra channels).
+`node tools/bake/scenery.mjs <name>25 [prev=dir]` loads it for every baker whose name ends in 25. Models: `scenery-fetch.mjs`.
+
+Materials: `python3 tools/bake/mats25_fetch.py`, then `mats25.py`. After any sprite bake run `node tools/bake/t25-table.mjs`: it writes the
+layouts into the `T25S` table of `js/07o-scenery25.js`.
+
+## At run time
+Active when `t25Ready(w)`: the 2.5D view is on, the world is ash, painted art is on, every file has loaded and WebGL2 works (a software one is
+enough). Otherwise the old ground is drawn, squashed. Top-down loads none of these files and takes none of these paths.
+
+**Ground, `js/07o-terrain25.js`.** The 256-unit tiles and their scheduling (`drawGround`, 07-art) stay; `bakeTileJob` hands a tile to
+`t25TileJob`, which renders it in one shader pass on its own WebGL2 canvas (`T25R.gl`):
+- `t25Field(w)` builds a 2-unit height field from the shapes in `w.h25`, with ragged edges, rubble at the foot of cliffs and rims round craters.
+  Flat without `w.h25`. `t25At(w, x, y)` reads it. The rules use the 8-unit field of 04j; the two agree to within a few units except at cliff edges.
+- The shader (`T25_FS`) walks the view ray onto that field, picks materials by slope, height, noise and masks (`t25Decals`: lava, scree, mud),
+  puts the wall sheet on steep faces, and lights with `V25.SUN`, terrain shadows and occlusion.
+- A tile lives in the squashed ground frame: pixel y' = y - z * T25R.K. To stamp something on it, subtract `t25At * K` (see `addScar`).
+- `tile.x25` = `{ nh, em, oc, strips }`: normals and height for the light pass, molten light, and the pieces of cliff that hide ground behind them.
+  Strips go through the depth queue (`t25Strip`), so a unit behind a cliff is covered; they fade when the soldier is the one behind.
+- `window.h25Changed` collects craters; `t25Tick` digs them once a frame and marks only the tiles around them stale.
+- Lava cracks and pools are molten rock in 2.5D (green acid top-down); the damage is the same.
+
+**Scenery, `js/07o-scenery25.js`.** `drawRock` → `t25Rock`, `drawNest` → `t25Nest`, `draw()` → `t25Queue` (burnt trees), `renderLighting` →
+`t25Lights`. `t25Skin(w, rk)` picks a rock's look from its seed, size and distance to a nest (boulder, basalt columns, needle, vent, hive spire)
+and scales it so its foot fills the collision circle; the circle never changes. Ground shadows and small litter are baked into the tiles.
+Trees and litter have no collision. Everything sinks when the ground under it is dug away.
+
+**Known limits.** The height in the normal buffer is above the thing's own foot, so lights on top of a plateau are slightly off for sprites.
+Sinkhole maws, bones, props and points of interest are still the top-down art. Cost on a real graphics card has not been measured.

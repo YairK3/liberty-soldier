@@ -240,7 +240,8 @@ function draw(dt) {
   worldMul(ctx, sx, sy); // 01b-view25d: the old top-down transform, or the tilted 2.5D one
 
   // ground layer: texture, haze, craters, lava cracks, bones, acid, maws, hive creep
-  drawGround(w, vis, viewX - hw, viewY - hh, viewX + hw, viewY + hh);
+  if (V25.on) drawGround(w, vis, viewX - hw, viewTop + 24, viewX + hw, viewTop + 24 + 2 * v25ViewY(hh)); // the tilted view covers more ground, and rides up with the camera
+  else drawGround(w, vis, viewX - hw, viewY - hh, viewX + hw, viewY + hh);
   for (const pr of w.props) if (vis(pr.x, pr.y, 60)) v25Put(drawProp, pr);
   // Use actual bounds plus a stroke margin so a nearby offscreen edge doesn't
   // submit dashes for the entire perimeter. Account for camera shake as above.
@@ -353,6 +354,7 @@ function draw(dt) {
   for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(drawAlien, a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
   if (V25.on) { // 2.5D: rocks and the soldier sort with everything queued above, far to near; smoke, shells and air effects go on top
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);
+    t25Queue(vis); // burnt trees (07o-scenery25)
     drawSoldierLayer(p, vis);
     v25Flush();
   }

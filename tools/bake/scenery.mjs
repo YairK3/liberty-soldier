@@ -1,7 +1,7 @@
 // Scenery baker (AAA pass): rocks, set dressing and nests.
-// Usage: node tools/bake/scenery.mjs <rocks|deco|nest> [biome=hive|ash|frost|all] [src=/tmp/aaa/scenery/src] [out=assets/painted]
+// Usage: node tools/bake/scenery.mjs <rocks|deco|nest|<name>25> [biome=hive|ash|frost|all] [src=/tmp/aaa/scenery/src] [out=assets/painted]
 //        [only=..] [prev=dir] [key=value ...]
-// Loads tools/bake/lib.js + scenery-lib.js + <name>.js into headless Chromium (WebGL2 through SwiftShader, so it runs without a
+// Loads tools/bake/lib.js + scenery-lib.js (+ t25-lib.js for the 2.5D bakers, names ending in 25) + <name>.js into headless Chromium (WebGL2 through SwiftShader, so it runs without a
 // GPU and gives the same pixels everywhere) and calls window.bake(opts). The page reads the Poly Haven models from `src`
 // (fetch them first with `node tools/bake/scenery-fetch.mjs`) and writes its results through saveFile(name, dataURL | json).
 // Files whose name starts with "_" are previews and go to `prev` (default /tmp/aaa/scenery/prev), never into the repo.
@@ -35,7 +35,7 @@ await page.exposeFunction('saveFile', async (file, data) => {
   if (!file.startsWith('_')) { bytes += buf.length; files++; } console.log('wrote', p, (buf.length / 1024).toFixed(0) + ' KB');
 });
 await page.goto('http://bake.local/index.html');
-for (const f of ['lib.js', 'scenery-lib.js', name + '.js']) await page.addScriptTag({ content: await readFile(join(HERE, f), 'utf8') });
+for (const f of ['lib.js', 'scenery-lib.js', ...(name.endsWith('25') ? ['t25-lib.js'] : []), name + '.js']) await page.addScriptTag({ content: await readFile(join(HERE, f), 'utf8') });
 const t0 = Date.now();
 await page.evaluate(async o => await window.bake(o), opts);
 console.log(`${name}: ${files} files, ${(bytes / 1048576).toFixed(2)} MB, ${((Date.now() - t0) / 1000).toFixed(1)} s`);

@@ -3,6 +3,7 @@
 ## 2026-12-25 · 2.5D view, first step (off by default)
 - Graphics has a new View row: Top-down (the normal game) or 2.5D (preview). The preview tilts the camera to 55 degrees; the art is still the top-down art, so expect it to look flat until the new art lands.
 - In the 2.5D preview, explosions, smoke, fire, muzzle flashes, blood, tracers, orbital beams, falling shells and pods, ash, fog and storms now stand up from the ground, and blasts and gunfire light things from where they really are.
+- The ash planet has its own 2.5D world in the preview: ash dunes, basalt and scree, glowing lava, boulders, basalt columns, burnt trees and hives that stand up from the ground. You fade tall things by walking behind them.
 
 ## 2026-12-19 · Playtest and balance pass
 - Bosses: the Diapason and the Escheat are tougher and take real heavy weapons. They used to die to three Precision Strikes or one machine-gun belt in the back; expect a fight of a few minutes with a resupply. The Escheat's rear core now needs a gun that pierces light armour, its chin gun actually tracks you (it used to snap to the wrong side), hits harder and takes longer to shoot off. The Cantor has about 55% more health.
