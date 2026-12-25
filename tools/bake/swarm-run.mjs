@@ -31,7 +31,7 @@ try { opts.prev = JSON.parse(await readFile(join(OUT, T25 ? 'swarm25.json' : 'sw
 try { await page.evaluate(async o => await (o.T25 ? window.bakeSwarm25(o) : window.bakeSwarm(o)), Object.assign({}, opts, { T25 })); } catch (e) { console.error(String(e.message || e).slice(0, 4000)); process.exitCode = 1; }
 console.log(`swarm: ${n} files, ${(bytes / 1048576).toFixed(2)} MB, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 if (layout && !opts.out) { // keep the runtime table in step with the bake
-  const js = join(HERE, T25 ? '../../js/07o-swarm25.js' : '../../js/07m-swarm.js'), M0 = T25 ? '/*SWL25<*/' : '/*SWL<*/', M1 = T25 ? '/*>SWL25*/' : '/*>SWL*/'; let s = '';
+  const js = join(HERE, T25 ? '../../js/07q-swarm25.js' : '../../js/07m-swarm.js'), M0 = T25 ? '/*SWL25<*/' : '/*SWL<*/', M1 = T25 ? '/*>SWL25*/' : '/*>SWL*/'; let s = '';
   try { s = await readFile(js, 'utf8'); } catch { /* not there yet */ }
   const a = s.indexOf(M0), b = s.indexOf(M1);
   if (a >= 0 && b > a) { s = s.slice(0, a + M0.length) + JSON.stringify(layout) + s.slice(b); await writeFile(js, s); console.log('updated the layout table in', js); }

@@ -40,7 +40,7 @@ function glWarmSave() { // what this biome and faction drew, for next time (from
   try { const all = JSON.parse(localStorage.getItem('liberty.glwarm') || '{}') || {}; all[GLWARM.key] = [...GLWARM.names].slice(-160); localStorage.setItem('liberty.glwarm', JSON.stringify(all)); } catch (e) { /* storage off: warm-up just starts empty */ }
 }
 v25Text(ctx); // 2.5D: labels in the tilted world stand up (01b-view25d)
-function withCtx(g, fn) { const o = ctx; ctx = g; try { fn(); } finally { ctx = o; } }
+function withCtx(g, fn) { const o = ctx, v = P25.on; ctx = g; P25.on = false; try { fn(); } finally { ctx = o; P25.on = v; } } // menu canvases are top-down
 let VW = 1, VH = 1, DPR = 1, SCALE = 1, BASE_SCALE = 1, QUALITY = 1, vignette = null, hurtVig = null, statVig = null;
 function resize() {
   VW = Math.max(1, innerWidth); VH = Math.max(1, innerHeight);
@@ -349,6 +349,7 @@ function draw(dt) {
     AQ.crowd = bodies >= (AQ.crowd ? 24 : 34);
   } else AQ.crowd = false;
   // aliens
+  if (P25.on) for (const a of G.aliens) if (vis(a.x, a.y, a.r * 4)) sw25Hook(sw25Shade, a, groundZ(a.x, a.y)); // 2.5D: every ground shadow lies under every body
   for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(drawAlien, a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
   if (V25.on) { // 2.5D: rocks and the soldier sort with everything queued above, far to near; smoke, shells and air effects go on top
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);

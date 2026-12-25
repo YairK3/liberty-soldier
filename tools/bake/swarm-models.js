@@ -49,7 +49,7 @@ function coxae25(M, T, dz, r, m = 'chitinD') { const G = Object.assign({}, T.rig
 /* ---------------- skitter: flat scuttler: a crescent head shield with swept cheek horns, pincers, a saw-edged ribbed tail and a whip spine ---------------- */
 SWARM.skitter = { r: 11, ppu: 5.5,
   rig: { legs: 'a', hx: [0.46, 0.2, -0.06], hy: 0.2, fx: [1.1, 0.2, -0.8], fy: [1.0, 1.34, 1.06], l1: 0.74, l2: 0.9, A: 0.4, duty: 0.55, wk: 1.5, piv: 0.1, sway: 0.075, br: 0.012,
-    t25: { hx: [0.5, 0.2, -0.1], hy: [0.52, 0.52, 0.5], hz: [0.5, 0.47, 0.4], kz: 1.0, l1: 0.84, l2: 1.2, wk: 1.15, lift: 0.34 } },
+    t25: { hx: [0.6, 0.2, -0.25], hy: [0.74, 0.8, 0.5], hz: [0.4, 0.38, 0.36], kz: 0.66, l1: 0.62, l2: 1.02, fx: [1.2, 0.2, -0.95], fy: [1.45, 1.75, 1.4], wk: 1.3, lift: 0.34 } },
   build(P = {}) { const T = this, M = mk('skitter', P, T); lift25(M, P, 0.24);
   M.part('r', () => {
     M.ell([-0.5, 0, 0.24], [0.8, 0.34, 0.17], { m: 'under' });
@@ -551,7 +551,7 @@ async function bakeLegs(o, layout, ss, q) {
    CAMERA: psi = its angle on the screen (LEG25.np steps) and th = its angle toward the camera (rows), so every cell of a row has the
    same projected length and one cell is always within half a step of the wanted view. Cells are stored turned so that the segment lies
    along the cell's x axis (tight boxes); the light is the world's sun for that cell's real direction. The game turns the cell back
-   (js/07p-swarm25legs.js), so the light on it is right. Only directions inside `el` (elevation range per segment) are baked. */
+   (js/07q-swarm25legs.js), so the light on it is right. Only directions inside `el` (elevation range per segment) are baked. */
 const LEG25 = { np: 32, th: [-82.5, -67.5, -52.5, -37.5, -22.5, -7.5, 7.5, 22.5, 37.5, 52.5, 67.5, 82.5] };
 const LEGSETS25 = {
   a: { d: 84, W: 2048, el: [[-40, 90], [-90, 35]], // light, wiry: a muscled thigh under sandy plates, a thin pale-kneed shin ending in a bone blade
@@ -616,7 +616,7 @@ function leg25Src(M) { // the body shader with a free camera: ray, light and "up
 }
 async function bakeLegs25(o, layout, ss, q) {
   const gl = glInit(), p = TILT.deg * Math.PI / 180, sp = Math.sin(p), cp = Math.cos(p), pk = +(o.ppu || 1), un = v => { const l = Math.hypot(...v); return v.map(a => a / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], Lw = un([-0.62, -0.78, 1.05]), Fw = un([0.7, 0.55, 0.45]), pad = 3;
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], Lw = un([-0.5, 0.3, 0.81]), Fw = un([0.7, 0.55, 0.45]), pad = 3;
   const out = layout.legs = Object.assign({ np: LEG25.np, th: LEG25.th }, layout.legs), sets = o.legsets ? o.legsets.split(',') : Object.keys(LEGSETS25);
   for (const k of sets) { const S = LEGSETS25[k], ds = [].concat(S.d, S.d).slice(0, 2).map(v => Math.round(v * pk)), lay = { W: S.W, s: [] }, plan = []; let x = 0, y = 0;
     ['femur', 'tibia'].forEach((seg, j) => { const d = ds[j], M = new Model(seg + k); M.L('f'); M.frame([0, 0, 0], [0, 0, 0], () => S[seg](M), [0, 0, 1]);
@@ -689,7 +689,7 @@ window.bakeSwarm = async function (o) {
    in every cell, so a cell is drawn with that point on the bug's projected ground position. The sun stays fixed in the world.
    Files (assets/painted/): sw25-<type>-r / -f (rear, front layers: same frame, the front layer is cut where the rear is nearer the
    camera), sw25-<type>-g (glow, half res), sw25-<type>-s (ground shadow, quarter res, centred on the ground point), sw25-<type>-d
-   (corpse with its shadow, 16 yaws). Layout: swarm25.json (copied into js/07o-swarm25.js by swarm-run.mjs). */
+   (corpse with its shadow, 16 yaws). Layout: swarm25.json (copied into js/07q-swarm25.js by swarm-run.mjs). */
 const TILT = { deg: 55 };
 function tiltFrame(b, p, pad) { // span (in radii) and centre height for a square cell holding the model at every yaw
   const z0 = b.zmin || 0, cp = Math.cos(p), sp = Math.sin(p), rad = Math.abs(b.cx) + b.rad + pad, w = 2 * rad, h = 2 * rad * sp + (b.zmax - z0) * cp;
@@ -697,7 +697,7 @@ function tiltFrame(b, p, pad) { // span (in radii) and centre height for a squar
 }
 async function bake25Type(t, o, N, ss, q, prevL) {
   const T = SWARM[t], p = TILT.deg * Math.PI / 180, pk = +(o.ppu || 1), cols = 8, lw = l => !o.layers || o.layers.split(',').includes(l);
-  const M = T.build({ tilt: true }), F2 = T.frame25 || {}, ppu = T.ppu25 || T.ppu, ba = Object.assign(M.bounds('all'), { zmin: F2.zmin, span: F2.span }), fr = tiltFrame(ba, p, 0.03), lay = Object.assign({}, prevL), at = {}; // frame25: { zmin, span, sspan, dk } = lowest point of the body, measured cell spans, corpse resolution (stilt walkers: tighter cells)
+  const M = T.build({ tilt: true }), F2 = T.frame25 || {}, ppu = T.ppu25 || Math.min(T.ppu, 3.6), ba = Object.assign(M.bounds('all'), { zmin: F2.zmin, span: F2.span }), fr = tiltFrame(ba, p, 0.03), lay = Object.assign({}, prevL), at = {}; // frame25: { zmin, span, sspan, dk } = lowest point of the body, measured cell spans, corpse resolution (stilt walkers: tighter cells)
   const cell = Math.ceil(fr.span * T.r * ppu * pk / 8) * 8, base = { n: N, cols, span: fr.span, cx: 0, cy: 0, pitch: p, zc: fr.zc, t0: fr.t0, ss };
   for (const l of ['r', 'f']) { if (!M.layers[l].length) continue; if (!lw(l)) continue;
     const sh = genShader(M, l); at[l] = bakeAtlas(program(t + l + '25', sh.src), Object.assign({ cell }, base));
@@ -708,6 +708,8 @@ async function bake25Type(t, o, N, ss, q, prevL) {
   const all = program(t + 'all25', genShader(M, 'all').src);
   if (lw('g')) { const c2 = Math.ceil(cell / 2 / 8) * 8; at.g = bakeAtlas(all, Object.assign({}, base, { cell: c2, mode: 1, ss: 2 }));
     lay.g = { c: c2, w: +fr.span.toFixed(4), ay: +fr.ay.toFixed(4) }; await __emit(`sw25-${t}-g.webp`, at.g.toDataURL('image/webp', 0.86)); }
+  if (lw('nh')) { const c2 = Math.ceil(cell / 2 / 8) * 8; at.nh = bakeAtlas(all, Object.assign({}, base, { cell: c2, mode: 3, ss: 2, tone: [T.r, 1, 0] })); // shape for the light pass
+    lay.nh = { c: c2, w: +fr.span.toFixed(4), ay: +fr.ay.toFixed(4) }; await __emit(`sw25-${t}-nh.webp`, at.nh.toDataURL('image/webp', 0.92)); }
   if (lw('s')) { const sp = F2.sspan || 2 * (Math.abs(ba.cx) + ba.rad + ba.zmax * 1.25) + 0.4, c4 = Math.ceil(sp * T.r * ppu * pk / 4 / 8) * 8; // ground shadow, centred on the ground point
     const raw = bakeAtlas(all, Object.assign({}, base, { cell: c4, span: sp, zc: 0, mode: 2, ss: 2 })), s = mk2d(raw.width, raw.height), g = s.getContext('2d');
     g.filter = `blur(${Math.max(0.6, c4 * 0.012)}px)`; g.drawImage(raw, 0, 0); g.filter = 'none'; at.s = s;

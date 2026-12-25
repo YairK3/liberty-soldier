@@ -165,6 +165,7 @@ void main(){
   vec2 m = vec2(cy*s.x + sy*s.y, -sy*s.x + cy*s.y) + uCen; // model xy under this pixel
   vec3 Ls = normalize(vec3(-0.62, -0.78, 1.05)); // key light in screen space: top-left, raised
   vec3 Fs = normalize(vec3(0.7, 0.55, 0.45));    // cool fill from the bottom-right
+  if (uPitch > 0.0) Ls = normalize(vec3(-0.5, 0.3, 0.81)); // the 2.5D sun: CAM25.SUN / V25.SUN (docs/25d.md)
   vec3 L = vec3(cy*Ls.x + sy*Ls.y, -sy*Ls.x + cy*Ls.y, Ls.z), F = vec3(cy*Fs.x + sy*Fs.y, -sy*Fs.x + cy*Fs.y, Fs.z);
   // the view ray in model space: straight down (top-down bake) or an orthographic camera pitched uPitch above the horizon (2.5D bake).
   // 2.5D: world x = screen x, world y = down the screen; screen y = y*sin(p) - z*cos(p); the cell centre is the world point (0, 0, uZC).
@@ -193,6 +194,9 @@ void main(){
   // bump from the detail field (central differences, projected on the tangent plane)
   { vec2 e = vec2(0.004, 0.0); float bs = M.b.z; vec3 g = vec3(detail(p+e.xyy, M)-detail(p-e.xyy, M), detail(p+e.yxy, M)-detail(p-e.yxy, M), detail(p+e.yyx, M)-detail(p-e.yyx, M))/(2.0*e.x);
     g -= n*dot(g, n); n = normalize(n - g*bs*1.5); }
+  if (uMode == 3) { // shape for the 2.5D light pass (js/08y-lit25.js, NH buffer): view-space normal x, y and height / 512 world units (uTone.x = R)
+    vec3 w = normalize(mix(n0, n, 0.6)); w = vec3(cy*w.x - sy*w.y, sy*w.x + cy*w.y, w.z);
+    o = vec4(w.x*0.5 + 0.5, (-w.y*sin(uPitch) + w.z*cos(uPitch))*0.5 + 0.5, clamp(p.z*uTone.x/512.0, 0.0, 1.0), 1.0); return; }
   float ndl = dot(n, L), sh = ndl > -0.25 ? shadow(p + n0*0.012, L, 8.0) : 0.0, ao = aoc(p, n0);
   float dh = detail(p, M);
   float cav = clamp(1.0 + dh*46.0, 0.5, 1.2);

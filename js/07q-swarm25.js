@@ -1,11 +1,17 @@
 /* 2.5D Swarm (tilted camera). Off unless the 2.5D switch is on; today's game never calls into this file.
-   Projection (provisional until docs/25d.md lands on main, which then wins): orthographic camera at a fixed heading, pitched
-   P25.pitch above the horizon. A world point (x, y, z) is drawn at (x, y*sin(p) - z*cos(p)) in the world-unit drawing frame.
+   Camera, sun and switch come from 01b-view25d.js (docs/25d.md). The functions here draw in an upright world-unit frame where a
+   world point (x, y, z) is at (x, y*KY - z*KZ); sw25Hook sets that frame up inside the squashed world transform of draw().
+   P25.on = V25.on, but false while a menu or minigame draws top-down bugs.
    Atlases are baked by `node tools/bake/swarm-run.mjs tilt=55` (see docs/aaa/swarm25.md); SWL25 is rewritten by the baker:
    per type r / f (rear, front layers), g (glow, half res), s (ground shadow), d (corpse, 16 yaws); each { c: cell px,
    w: cell span in hitbox radii, ay: the ground point's height in the cell (0 top .. 1 bottom); x is always the cell centre }. */
-const P25 = window.P25 || (window.P25 = { on: false, pitch: 55 * Math.PI / 180 });
-if (P25.sp == null) { P25.sp = Math.sin(P25.pitch); P25.cp = Math.cos(P25.pitch); }
+const P25 = window.P25 = { on: V25.on, sp: Math.sin(V25.PITCH * Math.PI / 180), cp: Math.cos(V25.PITCH * Math.PI / 180) };
+const SW25SUN = [-V25.SUN[0] / V25.SUN[2], -V25.SUN[1] / V25.SUN[2]]; // a point z above the ground casts its shadow this far along +x, +y per unit of z
+/* run fn(ctx, a, b) in the upright frame, lifted by height z; false = not drawn, the caller falls back to today's art */
+function sw25Hook(fn, a, z, b) {
+  if (!P25.on) return false;
+  ctx.save(); ctx.scale(1, 1 / V25.KY); if (z) ctx.translate(0, -z * V25.KZ); const r = fn(ctx, a, b); ctx.restore(); return r !== false;
+}
 const p25y = (y, z) => y * P25.sp - (z || 0) * P25.cp; // drawing-frame y of a world point
 const SWL25 = /*SWL25<*/{}/*>SWL25*/;
 /* ===================== runtime =====================
@@ -16,13 +22,13 @@ const SWL25 = /*SWL25<*/{}/*>SWL25*/;
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'swarm25', files: () => P25.on ? sw25Files() : [] }); // off: nothing is ever requested
 function sw25Files() {
   const f = [];
-  for (const t in SWL25.types) for (const l in SWL25.types[t]) if (l.length === 1 && SWL25.types[t][l].c) f.push('sw25-' + t + '-' + l);
+  for (const t in SWL25.types) for (const l in SWL25.types[t]) if ((l.length === 1 || (l === 'nh' && typeof lit25Ctx === 'function')) && SWL25.types[t][l].c) f.push('sw25-' + t + '-' + l);
   for (const k in SWL25.legs) if (SWL25.legs[k].s) f.push('sw25-legs-' + k); // the sets; np and th are shared by all
   if (typeof sw25AirFiles === 'function') for (const n of sw25AirFiles()) if (!f.includes(n)) f.push(n);
   return f;
 }
 const SW25N = {}; // atlas names per type, so nothing is concatenated per bug per frame
-function sw25Names(t) { return SW25N[t] || (SW25N[t] = { r: 'sw25-' + t + '-r', f: 'sw25-' + t + '-f', g: 'sw25-' + t + '-g', s: 'sw25-' + t + '-s', d: 'sw25-' + t + '-d', o: 'sw25-' + t + '-o', kr: '25r' + t, kf: '25f' + t }); }
+function sw25Names(t) { return SW25N[t] || (SW25N[t] = { r: 'sw25-' + t + '-r', f: 'sw25-' + t + '-f', g: 'sw25-' + t + '-g', s: 'sw25-' + t + '-s', d: 'sw25-' + t + '-d', o: 'sw25-' + t + '-o', nh: 'sw25-' + t + '-nh', kr: '25r' + t, kf: '25f' + t }); }
 /* The rig in 3D, made once per type from rig + rig.t25 (all in R): hips (hx, hy, hz), feet at rest (fx, fy), bone lengths per leg and the
    lean of each knee's bend plane. kz = the height the knees arch to while standing: the bones decide how high a knee could go, and the
    bend plane is leaned over (front knees forward, hind knees back) until it is at kz. */
@@ -146,7 +152,7 @@ function sw25Dirt() { // a low bank of loose dark earth, drawn once
   return c;
 }
 /* the whole bug on the ground. jo = bugJolt(a, R) (07-art). Returns false when its art is not ready. */
-function sw25Draw(g, a, jo) {
+function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn for every bug before the depth-sorted bodies)
   const t = a.type; if (!sw25Ok(t)) return false;
   const L = SWL25.types[t], N = sw25Names(t), T = sw25Rig(t), R = a.r, ga0 = g.globalAlpha, leg = a.leg || 0, now = G.t, st = a.state;
   swGait(a, T, R); const S = sw25State(a, T, R);
@@ -177,11 +183,13 @@ function sw25Draw(g, a, jo) {
   const gc = (0.25 + 0.5 * s) * R; B.cut = s < 1 ? gc - (B.y - p25y(a.y, 0)) : null; /* the cut stays at the ground while the body comes up through it */ B.fl = a.flash > 0 ? Math.min(1, a.flash / 0.06) * 0.85 : 0;
   B.add = wind ? 0.35 + 0.3 * Math.sin(now * 40) : a.burn > 0 ? 0.3 + 0.2 * Math.sin(now * 25 + leg * 7) : 0;
   ucBegin(g);
-  // shadows: the body's falls further down-right the higher it is
+  if (shade) { // shadows: the body's falls further down-sun the higher it is
   const hz = Math.max(0, oz), sx = gx + hz * SW25SUN[0], syy = p25y(gy + hz * SW25SUN[1], 0), sa = (leap ? 0.65 : 1) * s;
   if (L.s) { const im = pimg(N.s), W = L.s.w * R; if (S.jp >= 0) { g.globalAlpha = ga0 * sa * (1 - S.k); sw25Cell(g, im, L.s, S.jp, 8, W, sx, syy, null, null); } g.globalAlpha = ga0 * sa * (S.jp >= 0 ? S.k : 1); sw25Cell(g, im, L.s, S.j, 8, W, sx, syy, null, null); }
-  g.globalAlpha = ga0 * (s < 1 ? s : 1); const P = SW25P, O = SW25O, near = SW25Q.near;
+  g.globalAlpha = ga0 * (s < 1 ? s : 1); const P = SW25P;
   if (!far && typeof sw25LegShadow === 'function') for (let i = 0; i < 54; i += 9) { const th = T.wk[i / 18 | 0]; sw25LegShadow(g, P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4], P[i + 5], th, T.legs, 0); sw25LegShadow(g, P[i + 3], P[i + 4], P[i + 5], P[i + 6], P[i + 7], P[i + 8], th, T.legs, 1); }
+  g.globalAlpha = ga0; S.dt = 0; /* the body pass of this frame poses the same legs again without moving on */ return true; }
+  const O = SW25O, near = SW25Q.near; g.globalAlpha = ga0 * (s < 1 ? s : 1);
   for (let n = 0; n < near; n++) sw25LegOne(g, T, O[n]);
   g.globalAlpha = ga0;
   const open = t === 'titan' && st >= 1 && L.o && pimg(N.o) ? L.o : null;
@@ -198,9 +206,15 @@ function sw25Draw(g, a, jo) {
     if (a.burn > 0 || a.slow > 0) { g.globalAlpha = ga0 * (a.burn > 0 ? 0.5 + 0.2 * Math.sin(now * 25 + leg * 7) : 0.3); const w = R * 1.9; g.drawImage(swDisc(a.burn > 0 ? '255,120,30' : '120,220,70'), cx - w, cyy - w * 0.85, w * 2, w * 1.7); }
     if (t === 'titan' && st >= 1 && sh > -0.35) { g.globalAlpha = ga0; const w = R * (st === 1 ? 0.3 + 0.08 * Math.sin(now * 30) : 0.46), m = (T.mouth || 1.1) * R; g.drawImage(swDisc('255,210,110'), cx + ch * m - w, p25y(gy + sh * m, oz + (T.mouthZ != null ? T.mouthZ : 0.42) * R) - w, w * 2, w * 2); }
     g.globalCompositeOperation = go; }
-  g.globalAlpha = ga0; return true;
+  if (L.nh && s === 1 && typeof lit25Ctx === 'function') { const c = lit25Ctx(g), im = c && pimg(N.nh); if (im) sw25Shape(c, im, L.nh, S.j, 8, L.nh.w * R, B.x, B.y); } // its shape for the light pass (08y-lit25)
+  g.globalAlpha = ga0; S.dt = 0; return true;
 }
-const SW25SUN = [0.62 / 1.05, 0.78 / 1.05]; // a point z above the ground casts its shadow this far along +x, +y per unit of z (the sun of the baker, Ls)
+function sw25Shape(c, im, L, j, cols, S, x, y) { const C = L.c; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(im, (j % cols) * C, ((j / cols) | 0) * C, C, C, x - S / 2, y - L.ay * S, S, S); }
+/* ground shadow of one bug (draw() calls it for all of them before the depth queue, so no shadow lies on a body) */
+function sw25Shade(g, a) {
+  if (a.colo || a.under || a.type === 'flyer' || (a.d && (a.d.mach || a.d.coda)) || !sw25Ok(a.type)) return false;
+  const ga = g.globalAlpha; if (a.stalk) g.globalAlpha = ga * (a.cl == null ? 1 : a.cl); sw25Draw(g, a, bugJolt(a, a.r), true); g.globalAlpha = ga; return true;
+}
 /* Everything drawAlien does for a Swarm unit, in the tilted view (hook: first lines of drawAlien, 07-art). Returns false to fall back. */
 function sw25Alien(g, a) {
   if (!P25.on || a.colo || (a.d && (a.d.mach || a.d.coda))) return false;
@@ -247,4 +261,10 @@ function sw25Glow(E, a) {
   E.globalCompositeOperation = 'lighter'; E.globalAlpha = ga * al; E.drawImage(im, (j & 7) * C, (j >> 3) * C, C, C, x - W / 2, y - L.g.ay * W, W, W);
   if (a.d && a.d.rear) { E.globalAlpha = ga * (0.5 + 0.5 * Math.sin(G.t * 6 + (a.leg || 0))); E.drawImage(im, (j & 7) * C, (j >> 3) * C, C, C, x - W / 2, y - L.g.ay * W, W, W); } // the weak spot throbs
   E.globalAlpha = ga; E.globalCompositeOperation = go; return true;
+}
+/* the glow map in 2.5D (08-fx renderLighting, instead of paintGlowBugs); E has the squashed world transform */
+function sw25GlowAll(E, vis) {
+  for (const a of G.aliens) { if (a.dead || a.colo || a.type === 'flyer' || !vis(a.x, a.y, a.r * 4)) continue;
+    E.save(); E.scale(1, 1 / V25.KY); E.translate(0, -v25Z(a) * V25.KZ); sw25Glow(E, a); E.restore(); }
+  E.save(); E.scale(1, 1 / V25.KY); sw25AirGlow(E, vis); E.restore();
 }

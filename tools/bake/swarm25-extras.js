@@ -17,7 +17,7 @@ function program25(key, vs, fs, uni) { let pr = SW.prog.get(key); if (pr) return
   pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(key + ' link: ' + gl.getProgramInfoLog(pr));
   pr.u = {}; for (const n of uni) pr.u[n] = gl.getUniformLocation(pr, n); SW.prog.set(key, pr); return pr; }
-const LS25 = (() => { const v = [-0.62, -0.78, 1.05], l = Math.hypot(...v); return v.map(x => x / l); })();
+const LS25 = (() => { const v = [-0.5, 0.3, 0.81], l = Math.hypot(...v); return v.map(x => x / l); })();
 
 /* ================= flyer ================= */
 mat('hump', { col: '#33261f', gloss: 0.66, spec: 1.0, bump: 0.6, iri: 0.3, pit: 0.5, mott: 0.5, wet: 0.6 });
@@ -98,7 +98,7 @@ void main(){
   float solid = max(spar, vein); 
   if (uShadow == 1) { o = vec4(0.0, 0.0, 0.0, mix(0.34, 0.6, solid)); return; }
   float cy = cos(uYaw), sy = sin(uYaw), cp = cos(uPitch), sp = sin(uPitch); vec3 vw = vec3(0.0, cp, sp), V = vec3(cy*vw.x + sy*vw.y, -sy*vw.x + cy*vw.y, vw.z);
-  vec3 Ls = normalize(vec3(-0.62, -0.78, 1.05)), Lt = vec3(cy*Ls.x + sy*Ls.y, -sy*Ls.x + cy*Ls.y, Ls.z);
+  vec3 Ls = normalize(vec3(-0.5, 0.3, 0.81)), Lt = vec3(cy*Ls.x + sy*Ls.y, -sy*Ls.x + cy*Ls.y, Ls.z);
   { float t = 0.05, d; for (int i = 0; i < 40; i++){ d = mapVis(vP + V*t); if (d < 0.004) discard; t += max(d, 0.01); if (t > 3.0) break; } }        // the body is nearer the camera
   vec3 N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
   N = normalize(N + (fbm(vP*9.0) - 0.5)*0.35*vec3(1.0, 0.6, 0.0) + (1.0 - solid)*0.15*vec3(sin(c2.x*6.0), cos(c2.x*5.0), 0.0));
@@ -239,7 +239,7 @@ float bub(vec2 q, out vec2 n){ float b = 0.0; n = vec2(0.0); for (int i = 0; i <
 float height(vec2 q){ float d = -shape(q); float th = smoothstep(0.0, 0.11, d); return 0.05*sqrt(th*(2.0 - th)) + 0.010*(fbm(vec3(q*5.0, uSeed + 20.0)) - 0.5)*th; }
 void main(){
   vec2 s = (gl_FragCoord.xy/uRes - 0.5)*uSpan; float sp = sin(uPitch), cp = cos(uPitch); vec2 q = vec2(s.x, -s.y/sp); float d = shape(q);
-  vec3 L = normalize(vec3(-0.62, -0.78, 1.05)), V = vec3(0.0, cp, sp);
+  vec3 L = normalize(vec3(-0.5, 0.3, 0.81)), V = vec3(0.0, cp, sp);
   float etch = smoothstep(0.13, 0.0, d)*(0.5 + 0.5*fbm(vec3(q*14.0, uSeed)));                                                   // scorched, wet ground round it
   if (d > 0.0) { o = vec4(0.022, 0.016, 0.008, etch*0.62*smoothstep(1.0, 0.9, length(q))); o.rgb = pow(o.rgb, vec3(1.0/2.2)); return; }
   vec2 e = vec2(0.006, 0.0); vec3 n = normalize(vec3(height(q - e.xy) - height(q + e.xy), height(q - e.yx) - height(q + e.yx), 2.0*e.x)); float depth = smoothstep(0.0, 0.3, -d);

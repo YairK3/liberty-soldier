@@ -1,7 +1,7 @@
 # 2.5D Swarm (tilted camera)
 
 Work in progress for the 2.5D switch (off by default). The shared camera contract is `docs/25d.md` (owned by the renderer
-thread); until it lands, the values below are used and live in `P25` (js/07o-swarm25.js).
+thread); until it lands, the values below are used and live in `P25` (js/07q-swarm25.js).
 
 ## Camera and projection
 - Orthographic, fixed heading, pitched 55 degrees above the horizon. World x = screen x, world y = down the screen, z = up.
@@ -16,9 +16,9 @@ thread); until it lands, the values below are used and live in `P25` (js/07o-swa
   Square cells; the ground point (0, 0, 0) is at (0.5, ay) of every cell.
 - Layers: `sw25-<type>-r` rear, `-f` front (cut where the rear is nearer the camera, so drawing r then f is correct from every
   side), `-g` glow (half res), `-s` ground shadow (quarter res, centred on the ground point, ay 0.5), `-d` corpse with shadow (16 yaws, 4 columns).
-- Layout table: `swarm25.json` and `SWL25` in js/07o-swarm25.js.
+- Layout table: `swarm25.json` and `SWL25` in js/07q-swarm25.js.
 
-## Runtime (js/07o-swarm25.js)
+## Runtime (js/07q-swarm25.js)
 - Switch: `P25.on`. While off, every function returns false and `sw25Files()` is never asked for, so nothing is downloaded. The hooks are the
   first line of `drawAlien` and of `drawCorpse` (js/07-art.js): `sw25Alien(ctx, a)` / `sw25Corpse(ctx, d)`. The context must be in the projected
   drawing frame (a bug at world (x, y) appears at (x, p25y(y, 0))) with a uniform scale.
@@ -93,7 +93,7 @@ The generic body loop skips `flyer`; `flyer25` writes `types.flyer` with only a 
   material wins everywhere when two layers are rendered as one (`genShader(M, 'all')`: corpses, breach frames).
 
 Hooks (each falls through to today's drawing when the function returns false; all contexts must already be in the projected frame):
-- 09-render, script order: load `js/07q-swarm25air.js` after `07o-swarm25.js`. `sw25AirFiles()` lists its images for `PAINT_SETS` (07o calls it).
+- 09-render, script order: load `js/07q-swarm25air.js` after `07q-swarm25.js`. `sw25AirFiles()` lists its images for `PAINT_SETS` (07o calls it).
 - 07-art `drawFlyerShadow(a)`, first line: `if (window.P25 && P25.on && sw25FlyerShadow(ctx, a)) return;`
 - 07-art `drawFlyer(a)`, first line: `if (window.P25 && P25.on && sw25Flyer(ctx, a)) return;` (09-render calls both directly, not through `drawAlien`)
 - 07-art `drawMound(a)`, first line: `if (window.P25 && P25.on && sw25Mound(ctx, a)) return;`
@@ -114,7 +114,7 @@ Hooks (each falls through to today's drawing when the function returns false; al
 - **Layout**: `{ np, th, a: { W, H, s: [femur, tibia] } }`, segment = `{ d: px per unit of length, h: cell height, w: cell width per row, m: per row a bit mask
   of the psi steps present }`. Positions are not stored: `sw25LegSet` repeats the baker's packing (femur rows, then tibia rows on a new line, left to right, wrap at W).
   Keep the two loops the same.
-- **Runtime** (`js/07p-swarm25legs.js`): `sw25Leg(g, set, seg, x0,y0,z0, x1,y1,z1, thick)` puts the ends exactly on the two points; `thick` multiplies the
+- **Runtime** (`js/07q-swarm25legs.js`): `sw25Leg(g, set, seg, x0,y0,z0, x1,y1,z1, thick)` puts the ends exactly on the two points; `thick` multiplies the
   baked thickness, which goes with the segment's length (pass `wk`). `sw25LegShadow(...)` is a soft strip; two that meet at a joint add up to one.
 - Set c is modelled for the titan's proportions (shin about 2.3 times the thigh). If those bones change a lot, change the femur's radii with them or the knee won't match.
 - Decoded: a 6 MB, b 18 MB, c 57 MB (c: 430 px on a 151-unit shin = 2.85 px per unit).

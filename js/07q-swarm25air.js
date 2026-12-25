@@ -1,4 +1,4 @@
-/* 2.5D Swarm: everything that flies, burrows or splashes (the walking bodies are in 07o-swarm25.js). Off unless P25.on.
+/* 2.5D Swarm: everything that flies, burrows or splashes (the walking bodies are in 07q-swarm25.js). Off unless P25.on.
    Contexts are in the projected drawing frame: world units, a world point (x, y, z) is at (x, p25y(y, z)). Every function returns
    false when 2.5D is off or its art isn't there. Atlases and layout: tools/bake/swarm25-extras.js -> SWL25.flyer25, .burrower25,
    .bile25, .shield25; notes: docs/aaa/swarm25.md, "Air, ground and bile".
@@ -10,7 +10,7 @@
 function sw25AirFiles() { const L = SWL25, f = [];
   if (L.flyer25) f.push('sw25-flyer25', 'sw25-flyer25-s'); if (L.burrower25) f.push('sw25-mound-ash', 'sw25-mound-g', 'sw25-breach-ash', 'sw25-clods-ash');
   if (L.bile25) f.push('sw25-bile'); if (L.shield25) f.push('sw25-shield', 'sw25-shield-s'); return f; }
-const SW25A = { sx: 0.62 / 1.05, sy: 0.78 / 1.05, soft: null }; // the sun: a shadow falls this far per unit of height
+const SW25A = { sx: SW25SUN[0], sy: SW25SUN[1], soft: null }; // the sun: a shadow falls this far per unit of height
 function sw25AirIm(key, name) { return P25.on && SWL25[key] && paintOn() ? pimg(name) : null; }
 const sw25Hash = n => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 const sw25Idx = (ang, n) => { const i = Math.round(ang / TAU * n) % n; return i < 0 ? i + n : i; };

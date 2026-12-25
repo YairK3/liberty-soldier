@@ -1,4 +1,4 @@
-/* Viewer for the 2.5D Swarm (js/07o-swarm25.js, 07p legs, 07q air): draws live bugs on dark ash ground from a stepped clock, headless.
+/* Viewer for the 2.5D Swarm (js/07q-swarm25.js, 07p legs, 07q air): draws live bugs on dark ash ground from a stepped clock, headless.
    node tools/swarm25/view.mjs [key=value ...]      (cloud: NODE_PATH=/opt/node-tools/node_modules)
      types=skitter,brute | all   act=walk|turn|spin|strafe|stop|idle|bite|charge|leap|emerge|burn|hit|dead|beam   (one row per type and act)
      headings=8 (or a list in degrees: 0,45,90; 0 = right, 90 = toward the camera)   zoom=4 (px per world unit)
@@ -41,8 +41,8 @@ await page.addScriptTag({ content: `
   var G = { t: 0, time: 0, aliens: [], player: { x: 0, y: 0, r: 11 }, world: { palName: 'Ash world', pal: { deco: 'ash' } }, puddles: [], lobs: [] };
   var stalkerSeen = () => true, fxOn = () => true, MACH_ID = 'tithe', isMach = () => false, isCoda = () => false;
   function bar(x, y, w, f, col) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 4); }` });
-for (const f of ['07-art.js', '07c-painted.js', '07m-swarm.js', '07e-paint-bugs.js', '07n-units.js', '07o-swarm25.js', '07p-swarm25legs.js', '07q-swarm25air.js', ...(o.gl ? ['08z-gl.js'] : [])]) {
-  let s; try { s = await js(f); } catch { console.log('not there yet:', f); continue; } if (f === '07p-swarm25legs.js' && o.legs === '0') continue; await page.addScriptTag({ content: s }); }
+for (const f of ['07-art.js', '07c-painted.js', '07m-swarm.js', '07e-paint-bugs.js', '07n-units.js', '07q-swarm25.js', '07q-swarm25legs.js', '07q-swarm25air.js', ...(o.gl ? ['08z-gl.js'] : [])]) {
+  let s; try { s = await js(f); } catch { console.log('not there yet:', f); continue; } if (f === '07q-swarm25legs.js' && o.legs === '0') continue; await page.addScriptTag({ content: s }); }
 const res = await page.evaluate(async ({ o, layouts }) => {
   for (const L of layouts) { if (L.legs) SWL25.legs = L.legs; SWL25.angles = L.angles || 32; SWL25.types = SWL25.types || {}; for (const k in L) if (!['types', 'legs', 'angles'].includes(k)) SWL25[k] = L[k]; for (const t in L.types) SWL25.types[t] = L.types[t]; }
   if (o.rig) { const q = JSON.parse(o.rig); for (const t in q) SWL25.types[t].rig = Object.assign({}, SWL25.types[t].rig, { t25: Object.assign({}, SWL25.types[t].rig.t25, q[t]) }); }

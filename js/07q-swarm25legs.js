@@ -36,7 +36,7 @@ function sw25Leg(g, set, seg, x0, y0, z0, x1, y1, z1, thick) {
 }
 /* its shadow on the ground: a soft strip between the two points' shadows (same sun as the baked body shadow). Strips fade out over
    the joint, so two that meet there add up to one. Fainter where the segment is high above the ground. */
-const SW25SX = 0.62 / 1.05, SW25SY = 0.78 / 1.05;
+const SW25SX = SW25SUN[0], SW25SY = SW25SUN[1];
 function sw25LegShadow(g, x0, y0, z0, x1, y1, z1, thick) {
   let c = SW25L.sh; if (!c) { c = SW25L.sh = document.createElement('canvas'); c.width = 64; c.height = 16; const q = c.getContext('2d'), I = q.createImageData(64, 16);
     for (let y = 0; y < 16; y++) for (let x = 0; x < 64; x++) { const u = Math.min(1, Math.min(x + 0.5, 63.5 - x) / 16), t = Math.max(0, 1 - Math.abs(y - 7.5) / 7.5), n = (y * 64 + x) * 4; I.data[n] = 5; I.data[n + 1] = 4; I.data[n + 2] = 8; I.data[n + 3] = 255 * u * t * t * (3 - 2 * t); }
