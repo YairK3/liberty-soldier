@@ -403,6 +403,7 @@ function drawObjectives(vis) {
   if (w.sabotage) drawCircuit(w.sabotage, vis);
   if (w.gen && vis(w.gen.x, w.gen.y, 160)) v25Put(drawGenerator, w.gen);
   if (w.cells) for (const c of w.cells) if (!c.carried && !c.delivered && vis(c.x, c.y, 30)) {
+    if (V25.on) { v25Put(drawCore25, c); continue; } // 07p-mission25
     if (!paintCell(c.x, c.y, 1)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(c.x + 3, c.y + 7, 10, 5, 0, 0, TAU); ctx.fill();
     drawCell(c.x, c.y, 1); }
     ctx.fillStyle = '#5affc8'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText(c.dropped ? 'RECOVER CORE' : 'WARDEN CORE', c.x, c.y - 18);
@@ -426,7 +427,8 @@ function drawObjectives(vis) {
     if (!cl.done && !cl.hatched && d2(p.x, p.y, cl.x, cl.y) < 300 * 300) { ctx.fillStyle = '#c8ff6a'; ctx.fillText('TOLLMEN BROOD FARM', cl.x, cl.y - 62); }
   }
   const po = w.post;
-  if (po && vis(po.x, po.y, 60)) {
+  if (V25.on && po && vis(po.x, po.y, 60)) v25Put(drawPost25, po); // 07p-mission25
+  else if (po && vis(po.x, po.y, 60)) {
     const pp = paintPost(po); if (!pp) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(po.x + 3, po.y + 5, 12, 5, 0, 0, TAU); ctx.fill(); }
     if (po.done) { // planted spike with a little dish
       if (!pp) { ctx.fillStyle = '#3a4048'; ctx.fillRect(po.x - 2, po.y - 26, 4, 28); ctx.fillStyle = '#9aa4ae'; ctx.beginPath(); ctx.ellipse(po.x, po.y - 26, 9, 4, -0.3, 0, TAU); ctx.fill(); }
@@ -451,6 +453,7 @@ function drawCell(x, y, s) {
   ctx.fillStyle = '#c8ccd0'; ctx.fillRect(x - 7 * s, y - 10 * s, 14 * s, 3 * s); ctx.fillRect(x - 7 * s, y + 7 * s, 14 * s, 3 * s);
 }
 function drawGenerator(g) {
+  if (V25.on && pl25Hook(pl25Relay, g)) return; // 2.5D (07p-mission25)
   const t = G.t, col = g.done ? '80,220,140' : '79,195,255', radius = g.active && !g.done ? 150 : g.r;
   ctx.strokeStyle = 'rgba(' + col + ',.35)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 20;
   ctx.beginPath(); ctx.arc(g.x, g.y, radius, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -474,10 +477,10 @@ function drawGenerator(g) {
 /* lights for renderLighting (08-fx): L = light map, E = glow map */
 function objLights(L, E) {
   const w = G.world, t = G.t;
-  if (w.gen) { const col = w.gen.done ? '80,230,150' : '80,190,255'; L(w.gen.x, w.gen.y, 170, col, 0.5); E(w.gen.x, w.gen.y - 4, 14, col, w.gen.active || w.gen.done ? 0.9 : 0.3); }
-  if (w.cells) for (const c of w.cells) if (!c.delivered && !c.carried) { L(c.x, c.y, 90, '90,255,200', 0.5); E(c.x, c.y, 9, '90,255,200', 0.8); }
+  if (w.gen) { const col = w.gen.done ? '80,230,150' : '80,190,255'; L(w.gen.x, w.gen.y, 170, col, 0.5); E(w.gen.x, w.gen.y - 4 + v25Lift(41), 14, col, w.gen.active || w.gen.done ? 0.9 : 0.3); }
+  if (w.cells) for (const c of w.cells) if (!c.delivered && !c.carried) { L(c.x, c.y, 90, '90,255,200', 0.5); E(c.x, c.y + v25Lift(16), 9, '90,255,200', 0.8); }
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) { L(cl.x, cl.y, 140, '170,230,80', 0.35 + 0.1 * Math.sin(t * 3)); E(cl.x, cl.y, 24, '170,230,80', 0.4); }
-  const po = w.post; if (po) E(po.x, po.y - (po.done ? 30 : 0), 6, '160,210,255', po.done ? (Math.sin(t * 6) > 0 ? 1 : 0.1) : 0.5);
+  const po = w.post; if (po) E(po.x, V25.on ? po.y + v25Lift(po.done ? 90 : 12) : po.y - (po.done ? 30 : 0), 6, '160,210,255', po.done ? (Math.sin(t * 6) > 0 ? 1 : 0.1) : 0.5);
   if (G.alpha && G.alpha.hp > 0) L(G.alpha.x, G.alpha.y, 110, '255,70,40', 0.35);
   m2Lights(L, E); // 06c
   poiLights(L, E); // 06d

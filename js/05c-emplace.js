@@ -319,6 +319,7 @@ function empMarkers() {
 function drawEmplace(vis, top) {
   for (const e of EMP.list) {
     if (!!top !== e.man || !vis(e.x, e.y, e.d.kind === 'wall' ? e.d.len : 80)) continue;
+    if (V25.on && pl25WallQ(e)) continue; // 2.5D: panel by panel (07p-machines25)
     v25Put(e.d.kind === 'wall' ? drawWall : drawGunNest, e);
   }
 }
@@ -363,6 +364,7 @@ function empBar(x, y, f, w) {
   ctx.fillStyle = f < 0.3 ? '#ff5a3c' : f < 0.6 ? '#ffc23c' : '#7dff6a'; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3);
 }
 function drawGunNest(e) {
+  if (V25.on && pl25Hook(pl25Nest, e)) return; // 2.5D (07p-machines25)
   const d = e.d, at = d.kind === 'cannon', k = 1 - clamp(e.deploy / 1.1, 0, 1), R = d.r;
   if (!paintGunNest(e)) { // painted art (07j) or the procedural nest
   ctx.save(); ctx.translate(e.x, e.y); ctx.scale(EMP_VS, EMP_VS); // drawn larger than the hitbox, like the bugs

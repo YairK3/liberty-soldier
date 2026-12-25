@@ -102,8 +102,8 @@ function s25push(k) { if (SKY25.done) s25empty(); const q = SKY25.Q[k], i = SKY2
 function s25empty() { const n = SKY25.n; n.tr = n.la = n.co = n.sh = n.st = n.we = 0; SKY25.done = false; }
 function sky25Tracer(x0, y0, h0, x1, y1, h1, col, w) { if (!LIT25.on) return; const o = s25push('tr'); o.x0 = x0; o.y0 = y0; o.h0 = h0; o.x1 = x1; o.y1 = y1; o.h1 = h1; o.g0 = d25G(x0, y0); o.g1 = d25G(x1, y1); o.c = s25rgb(col || '255,190,90'); o.w = w || 2; } // 0 = tail, 1 = head
 function sky25Laser(x, y, t, w) { if (!LIT25.on) return; const o = s25push('la'); o.x = x; o.y = y; o.gz = d25G(x, y); o.t = t; o.w = w || 16; } // t: its age in seconds (drives the switch-on)
-function sky25Column(x, y, rgb, a, h) { if (!LIT25.on) return; const o = s25push('co'); o.x = x; o.y = y; o.gz = d25G(x, y); o.c = s25rgb(rgb); o.a = a == null ? 1 : a; o.h = h || 1500; }
-function sky25Shell(x, y, k, kind) { if (!LIT25.on) return; const o = s25push('sh'); o.x = x; o.y = y; o.gz = d25G(x, y); o.k = k < 0 ? 0 : k > 1 ? 1 : k; o.d = S25K[kind] || S25K.shell; }
+function sky25Column(x, y, rgb, a, h, up) { if (!LIT25.on) return; const o = s25push('co'); o.x = x; o.y = y; o.gz = d25G(x, y); o.c = s25rgb(rgb); o.a = a == null ? 1 : a; o.h = h || 1500; o.up = (up || 0) * V25.KZ; } // up: height its foot starts at (a beacon's lamp)
+function sky25Shell(x, y, k, kind, q) { if (!LIT25.on) return; const o = s25push('sh'); o.x = x; o.y = y; o.gz = d25G(x, y); o.k = k < 0 ? 0 : k > 1 ? 1 : k; o.d = S25K[kind] || S25K.shell; o.q = q || null; } // q: whose pod it is (the soldier or a G.pods entry), for its baked art
 function sky25Strike(x, y, k) { if (!LIT25.on) return; const o = s25push('st'); o.x = x; o.y = y; o.gz = d25G(x, y); o.k = k < 0 ? 0 : k > 1 ? 1 : k; }
 /* kind: 'ash' | 'ashstorm' | 'duststorm' | 'fog' | 'acidrain' | 'lightning'; several can be active together */
 function sky25Weather(kind, density, view) { if (!LIT25.on || !(density > 0.01)) return; const o = s25push('we'); o.k = kind; o.d = density > 1 ? 1 : density; if (view) { const V = SKY25.V; V.x0 = view.x0; V.y0 = view.y0; V.x1 = view.x1; V.y1 = view.y1; } }
@@ -353,13 +353,14 @@ function s25laser(o) {
   spark(false); dust(false); g.globalCompositeOperation = 'source-over';
 }
 function s25column(o, i) {
-  const s = SKY25, S = s.S, t = s.t, c = o.c, x = o.x, y = d25Y(o.y, o.gz), L = o.h * V25.KZ, sy = V25.KY, p = 1 + 0.12 * Math.sin(t * 6 * TAU), a = o.a; if (a <= 0) return;
+  let y = d25Y(o.y, o.gz); const s = SKY25, S = s.S, t = s.t, c = o.c, x = o.x, L = o.h * V25.KZ, sy = V25.KY, p = 1 + 0.12 * Math.sin(t * 6 * TAU), a = o.a; if (a <= 0) return;
   const bm = (k, w, r, g, b, al) => { s25q(S['f' + k], x, y - L / 2, w, L, 1, 0, r, g, b, al); s25q(S[k], x, y + w * sy / 4, w, w * sy / 2, 1, 0, r, g, b, al, 0.5, 1); };
   s25q(S.halo, x, y, 130, 130 * sy, 1, 0, c[0], c[1], c[2], 0.5 * a * p);
   for (let q = 0; q < 2; q++) { const u = (t * 0.9 + q * 0.5 + i * 0.3) % 1, r = 8 + 46 * u; s25q(S.ring, x, y, r * 2, r * 2 * sy, 1, 0, c[0], c[1], c[2], 0.75 * a * (1 - u) * Math.min(1, u * 6)); }
+  y -= o.up;
   bm('halo', 78 * p, c[0], c[1], c[2], 0.34 * a); bm('halo', 26 * p, c[0], c[1], c[2], 0.8 * a); bm('core', 6.5, c[0], c[1], c[2], 0.9 * a); bm('core', 2.8, 255, 255, 255, 0.95 * a);
   for (let q = 0; q < 14; q++) { const T = 1.2 + 1.4 * s25r(q, 131), u = (t / T + s25r(q, 132)) % 1, an = s25r(q, 133) * TAU + t * 2.2, R = 9 + 7 * s25r(q, 134), h = u * L * 0.55, k = Math.sin(an) * 0.35 + 0.65; s25q(S.core, x + Math.cos(an) * R, y + Math.sin(an) * R * sy - h, 1.8, 5 + 6 * s25r(q, 135), 1, 0, c[0] * 0.6 + 100, c[1] * 0.6 + 100, c[2] * 0.6 + 100, 0.85 * a * k * (1 - u) * Math.min(1, u * 9)); } // sparks of the signal climbing round it
-  s25q(S.halo, x, y - 2, 30, 24, 1, 0, 255, 255, 255, 0.75 * a);
+  if (o.up) s25q(S.halo, x, y, 16, 13, 1, 0, 255, 255, 255, 0.75 * a); else s25q(S.halo, x, y - 2, 30, 24, 1, 0, 255, 255, 255, 0.75 * a);
 }
 function s25shell(o, i) {
   const s = SKY25, S = s.S, g = s.g, t = s.t, d = o.d, k = o.k, hz = V25.KZ, h = d.H * (1 - k), vx = d.sx, vy = d.sy * V25.KY + hz, vl = Math.hypot(vx, vy), cx = vx / vl, cy = vy / vl; // unit fall direction on screen
@@ -373,7 +374,7 @@ function s25shell(o, i) {
     s25line(S.streak, x1 - cx * L, y1 - cy * L, x1, y1, d.tw * 1.5, 255, 80, 24, 0.5 * fl); s25line(S.streak, x1 - cx * L * 0.72, y1 - cy * L * 0.72, x1, y1, d.tw * 0.8, 255, 140, 50, 0.85); s25line(S.streak, x1 - cx * L * 0.42, y1 - cy * L * 0.42, x1, y1, d.tw * 0.4, 255, 225, 170, 0.95);
     if (d.puffs) for (let j = 0; j < 9; j++) { const T = 0.13 + 0.08 * s25r(j, 151), q = t / T + s25r(j, 152), cyc = Math.floor(q), u = q - cyc, sd = (s25r(j + cyc * 5, 153) - 0.5) * 2, LL = d.tw * (1.2 + 1.2 * s25r(j + cyc, 154)), dd = d.L * 0.1 + u * L * 0.4, lx = X - cx * dd + px * sd * d.w * 0.36, ly = Y - cy * dd + py * sd * d.w * 0.36; s25q(S['lick' + j % 3], lx - cx * LL / 2, ly - cy * LL / 2, LL * 0.5, LL, cy, -cx, 255, 170 - 90 * u, 70 - 45 * u, 0.7 * (1 - u) * Math.min(1, u * 5)); } }
   g.globalCompositeOperation = 'source-over'; const lit = d.r ? 1 : Math.max(0.25, A[1]), q = 255 * (d.r ? Math.max(0.62, A[1]) : lit);
-  if (d.id === 'rock') { const a = t * 3; s25q(S.rock, X, Y, d.w * z, d.L * z, 1, 0, q, q, q, 1); } else s25q(S[d.id], X, Y, d.w * z, d.L * z, cy, -cx, q, q, q, 1);
+  if (d.id === 'pod' && pl25FallBody(g, s.m, o, X, ay(h), h, cx, cy, A)); else if (d.id === 'rock') { const a = t * 3; s25q(S.rock, X, Y, d.w * z, d.L * z, 1, 0, q, q, q, 1); } else s25q(S[d.id], X, Y, d.w * z, d.L * z, cy, -cx, q, q, q, 1);
   if (d.r) { g.globalCompositeOperation = 'lighter'; const nx = X + cx * d.L * 0.36, ny = Y + cy * d.L * 0.36; s25q(S.halo, nx, ny, d.glow * 2, d.glow * 2, 1, 0, c[0], c[1] * 0.85, c[2] * 0.8, 0.5 * fl); s25q(S.halo, nx, ny, d.w * 1.7, d.w * 1.25, cy, -cx, 255, 225, 180, 0.85 * fl); // the bow shock it pushes
   }
   g.globalCompositeOperation = 'source-over';
@@ -399,7 +400,7 @@ function sky25Glow(E) {
   if (!LIT25.on) return; const s = SKY25, Q = s.Q, n = s.n, top = Math.min(s.V.y0, LIT25.cam.oy);
   for (let i = 0; i < n.tr; i++) { const o = Q.tr[i]; E(o.x1, d25Y(o.y1, o.h1), o.w * 6, s25key(o.c), 0.6); }
   for (let i = 0; i < n.la; i++) { const o = Q.la[i], y = d25Y(o.y, o.gz); E(o.x, y, o.w * 8, '255,120,60', 0.9); for (let Y = y - o.w * 3; Y > top; Y -= o.w * 3.2) E(o.x, Y, o.w * 3.4, '255,80,40', 0.4); }
-  for (let i = 0; i < n.co; i++) { const o = Q.co[i], y = d25Y(o.y, o.gz); E(o.x, y, 40, s25key(o.c), 0.6 * o.a); for (let j = 1; j < 7; j++) E(o.x, y - j * 34, 24, s25key(o.c), 0.3 * o.a * (1 - j / 8)); }
+  for (let i = 0; i < n.co; i++) { const o = Q.co[i], y = d25Y(o.y, o.gz) - o.up; E(o.x, y, o.up ? 22 : 40, s25key(o.c), (o.up ? 0.4 : 0.6) * o.a); for (let j = 1; j < 7; j++) E(o.x, y - j * 34, 24, s25key(o.c), 0.3 * o.a * (1 - j / 8)); }
   for (let i = 0; i < n.sh; i++) { const o = Q.sh[i], d = o.d, h = d.H * (1 - o.k); if (d.glow) E(o.x - d.sx * h, d25Y(o.y - d.sy * h, o.gz + h), d.glow * 0.8, s25key(d.c), 0.8); }
   for (let i = 0; i < n.st; i++) { const o = Q.st[i], y = d25Y(o.y, o.gz), f = s25strikeK(o.k); E(o.x, y, 260 * f + 20, '190,225,255', f); for (let Y = y - 60; Y > top; Y -= 70) E(o.x, Y, 70, '140,195,255', 0.6 * f); }
 }

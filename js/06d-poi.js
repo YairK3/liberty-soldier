@@ -165,8 +165,8 @@ function poiBattery(q, dt, p, alive) {
     if ((q.salvo[i] -= dt) > 0) continue;
     q.salvo.splice(i, 1); q.kick = 1;
     const mx = q.x + Math.cos(q.aim) * 64, my = q.y + Math.sin(q.aim) * 64;
-    G.booms.push({ x: mx, y: my, r: 34, t: 0, max: 0.25 }); burst(mx, my, 12, '#c8bca8', 160, 0.7, 4);
-    addLight(mx, my, 260, '255,200,130', 0.25, 1); AU.play('mortar', 0, mx, my);
+    if (!pl25BatShot(q)) { G.booms.push({ x: mx, y: my, r: 34, t: 0, max: 0.25 }); burst(mx, my, 12, '#c8bca8', 160, 0.7, 4); addLight(mx, my, 260, '255,200,130', 0.25, 1); } // 2.5D: at the raised muzzle (07p-mission25)
+    AU.play('mortar', 0, mx, my);
     if (d2(p.x, p.y, q.x, q.y) < 700 * 700) G.shake = Math.max(G.shake, 5);
   }
   if (q.done) return;
@@ -280,7 +280,7 @@ function poiTactical(c, ox, oy, k, label, pulse) {
 function drawPoi(vis) {
   const P = G.world.pois; if (!P) return;
   for (const q of P) {
-    if (q.k === 'battery') { for (const s of q.shells) if (!s.carried && !s.loaded && vis(s.x, s.y, 20)) drawShell(s); if (vis(q.x, q.y, 90)) v25Put(drawBattery, q); }
+    if (q.k === 'battery') { for (const s of q.shells) if (!s.carried && !s.loaded && vis(s.x, s.y, 20)) { if (V25.on) v25Put(drawShell25, s); else drawShell(s); } if (vis(q.x, q.y, 90)) v25Put(drawBattery, q); }
     else if (q.k === 'mast' && vis(q.x, q.y, 90)) v25Put(drawMast, q);
     else if (q.k === 'vault' && vis(q.x, q.y, 90)) v25Put(drawVault, q);
     else if (q.k === 'wreck' && vis(q.x, q.y, 80)) v25Put(drawWreck, q);
@@ -304,6 +304,7 @@ function drawShell(s) {
 }
 function drawShellHeld() { if (paintShellHeld()) return; ctx.save(); ctx.translate(-13, 0); ctx.rotate(Math.PI / 2); shellShape(18); ctx.restore(); } // in drawPlayer's frame
 function drawBattery(q) {
+  if (V25.on && pl25Hook(pl25Battery, q)) return; // 2.5D (07p-mission25)
   if (paintBattery(q)) return;
   const t = G.t, p = G.player;
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(q.x + 6, q.y + 8, 58, 50, 0, 0, TAU); ctx.fill();
@@ -340,6 +341,7 @@ function drawBattery(q) {
   if (dd < 340 * 340) poiLabel(q, q.done ? (G.bonus.salvo > 0 ? 'BATTERY READY · SALVO ' + G.bonus.salvo : 'GUN BATTERY') : 'GUN BATTERY ' + q.loaded + '/' + SHELLS + (poiCarried() ? ' · LOAD IT' : ' · FIND SHELLS'), -66);
 }
 function drawMast(q) {
+  if (V25.on && pl25Hook(pl25Mast, q)) return; // 2.5D (07p-mission25)
   if (paintMast(q)) return;
   const t = G.t, p = G.player, live = q.on || q.done, spin = q.done ? t * 1.6 : q.on ? t * (0.5 + q.prog * 3) : 0.6;
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(q.x + 10, q.y + 10, 44, 36, 0, 0, TAU); ctx.fill();
@@ -364,6 +366,7 @@ function drawMast(q) {
   else if (q.done && dd < 300 * 300) poiLabel(q, 'MAST ONLINE', -44);
 }
 function drawVault(q) {
+  if (V25.on && pl25Hook(pl25Vault, q)) return; // 2.5D (07p-mission25)
   if (paintVault(q)) return;
   const t = G.t, p = G.player;
   ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.ang);
@@ -397,6 +400,7 @@ function drawVault(q) {
   }
 }
 function drawWreck(q) {
+  if (V25.on && pl25Hook(pl25Wreck, q)) return; // 2.5D (07p-mission25)
   if (paintWreck(q)) return;
   const t = G.t, p = G.player;
   ctx.fillStyle = 'rgba(20,16,12,.45)'; ctx.beginPath(); ctx.ellipse(q.x - Math.cos(q.ang) * 50, q.y - Math.sin(q.ang) * 50, 70, 30, q.ang, 0, TAU); ctx.fill(); // the furrow it dug
@@ -422,13 +426,13 @@ function poiLights(L, E) {
   const t = G.t;
   for (const q of P) {
     if (q.k === 'battery') {
-      if (!q.done) for (const s of q.shells) if (!s.carried && !s.loaded) E(s.x, s.y, 7, '255,190,100', 0.5 + 0.3 * Math.sin(t * 4 + s.rot));
-      if (q.done) E(q.x - Math.cos(q.aim) * 10, q.y - Math.sin(q.aim) * 10, 6, '255,180,80', 0.8);
+      if (!q.done) for (const s of q.shells) if (!s.carried && !s.loaded) E(s.x, s.y + v25Lift(8), 7, '255,190,100', 0.5 + 0.3 * Math.sin(t * 4 + s.rot));
+      if (q.done) E(q.x - Math.cos(q.aim) * 10, q.y - Math.sin(q.aim) * 10 + v25Lift(35), 6, '255,180,80', 0.8);
       if (q.kick > 0.5) L(q.x + Math.cos(q.aim) * 64, q.y + Math.sin(q.aim) * 64, 200, '255,200,130', q.kick);
     } else if (q.k === 'mast') {
-      const live = q.on || q.done; L(q.x, q.y, live ? 160 : 70, '127,224,255', live ? 0.45 : 0.15); E(q.x, q.y - 24, 6, '127,224,255', live ? 1 : 0.25);
+      const live = q.on || q.done; L(q.x, q.y, live ? 160 : 70, '127,224,255', live ? 0.45 : 0.15); E(q.x, V25.on ? q.y + v25Lift(130) : q.y - 24, 6, '127,224,255', live ? 1 : 0.25);
     } else if (q.k === 'vault') {
-      L(q.x, q.y, 120, q.open ? '224,184,255' : '255,90,70', q.open ? 0.4 : 0.2); E(q.x + Math.cos(q.ang) * 44, q.y + Math.sin(q.ang) * 44, 10, q.open ? '224,184,255' : '255,80,60', 0.5);
-    } else if (q.k === 'wreck' && !q.done) { L(q.x, q.y, 110, '255,170,80', 0.25 + 0.1 * Math.sin(t * 7)); E(q.x - Math.cos(q.ang) * 28, q.y - Math.sin(q.ang) * 28, 8, '255,170,80', 0.6); }
+      L(q.x, q.y, 120, q.open ? '224,184,255' : '255,90,70', q.open ? 0.4 : 0.2); if (!V25.on || Math.sin(q.ang) > -0.1) E(q.x + Math.cos(q.ang) * 44, q.y + Math.sin(q.ang) * 44 + v25Lift(27), 10, q.open ? '224,184,255' : '255,80,60', 0.5);
+    } else if (q.k === 'wreck' && !q.done) { L(q.x, q.y, 110, '255,170,80', 0.25 + 0.1 * Math.sin(t * 7)); E(q.x - Math.cos(q.ang) * 28, q.y - Math.sin(q.ang) * 28 + v25Lift(24), 8, '255,170,80', 0.6); }
   }
 }

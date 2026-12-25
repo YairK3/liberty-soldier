@@ -485,6 +485,7 @@ function drawMissions2(vis) {
     if (E.open || G.phase === 'obj') drawEvacRoute(E);
     if (vis(E.pad.x, E.pad.y, 140)) drawLiftPad(E);
     if (vis(E.x, E.y, 120)) v25Put(drawShelter, E);
+    if (V25.on && vis(E.con.x, E.con.y, 60)) v25Put(drawConsole25, E.con); // 07p-mission25
     for (const c of E.cols) if (c.st !== 'gone' && vis(c.x, c.y, 20)) v25Put(drawColonist, c);
   }
   if (H && vis(H.x, H.y, 120)) v25Put(drawHeart, H);
@@ -502,6 +503,7 @@ function drawEvacRoute(E) { // painted chevrons along the evac route
   }
 }
 function drawShelter(E) {
+  if (V25.on && pl25Hook(pl25Shelter, E)) return; // 2.5D (07p-mission25)
   if (paintShelter(E)) return;
   const t = G.t, p = G.player;
   ctx.save(); ctx.translate(E.x, E.y); ctx.rotate(E.ang);
@@ -533,6 +535,7 @@ function drawShelter(E) {
   if (E.open && E.left > 0 && d2(p.x, p.y, E.x, E.y) < 400 * 400) { ctx.fillStyle = '#9ad8ff'; ctx.fillText(E.left + ' INSIDE', E.x, E.y - 52); }
 }
 function drawLiftPad(E) {
+  if (V25.on && pl25Hook(pl25LiftPad, E)) return; // 2.5D (07p-mission25)
   if (paintLiftPad(E)) return;
   const t = G.t, P = E.pad, lf = E.lift;
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(P.x + 4, P.y + 5, 62, 0, TAU); ctx.fill();
@@ -563,6 +566,7 @@ function drawLiftPad(E) {
   function label() { if (d2(G.player.x, G.player.y, P.x, P.y) < 450 * 450 && E.open) { ctx.fillStyle = '#9ad8ff'; ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.fillText('LIFTER PAD', P.x, P.y - 70); } }
 }
 function drawColonist(c) {
+  if (V25.on && pl25Hook(pl25Colonist, c)) return; // 2.5D (07p-mission25)
   if (paintColonist(c)) return;
   const t = G.t;
   if (c.st === 'dead') { // lying where they fell, fading
@@ -616,6 +620,7 @@ function drawHeart(H) {
   if (d2(G.player.x, G.player.y, H.x, H.y) < 600 * 600) { ctx.fillStyle = '#ff9a6a'; ctx.textAlign = 'center'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.fillText('BROOD HEART', H.x, H.y - H.r - 26); }
 }
 function drawCharge(C) {
+  if (V25.on && pl25Hook(pl25Charge, C)) return; // 2.5D (07p-mission25)
   const t = G.t, p = G.player, blink = C.armed ? Math.sin(t * (C.t < 3 ? 40 : 16)) > 0 : Math.sin(t * 4) > 0;
   if (!paintObj('charge', C.x, C.y, 62, 62)) {
   ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(C.x + 5, C.y + 7, 26, 18, 0, 0, TAU); ctx.fill();
@@ -654,10 +659,10 @@ function m2Marks() {
 function m2Lights(L, E) {
   const w = G.world, t = G.t, Ev = w.evac, H = w.heart, C = G.charge;
   if (Ev) {
-    L(Ev.pad.x, Ev.pad.y, 150, '255,230,170', 0.4); E(Ev.con.x, Ev.con.y - 2, 10, Ev.open ? '90,255,140' : '255,210,80', 0.8);
+    L(Ev.pad.x, Ev.pad.y, 150, '255,230,170', 0.4); E(Ev.con.x, Ev.con.y - 2 + v25Lift(34), 10, Ev.open ? '90,255,140' : '255,210,80', 0.8);
     L(Ev.x, Ev.y, 120, '200,220,255', 0.25);
     for (const c of Ev.cols) if (c.st === 'run') L(c.x, c.y, 40, '255,240,210', 0.25);
   }
   if (H && !H.dead) { const beat = Math.pow(Math.max(0, Math.sin(t * 3.2 + H.ph)), 6); L(H.x, H.y, 200, '255,90,110', 0.35 + beat * 0.3); E(H.x, H.y, 26, '255,120,120', 0.4 + beat * 0.5); }
-  if (C) { const k = C.armed ? (Math.sin(t * 16) > 0 ? 1 : 0.3) : 0.5; L(C.x, C.y, C.armed ? 260 : 120, C.armed ? '255,60,30' : '255,170,60', 0.5 * k); E(C.x, C.y - 5, 8, C.armed ? '255,50,30' : '255,180,60', k); }
+  if (C) { const k = C.armed ? (Math.sin(t * 16) > 0 ? 1 : 0.3) : 0.5; L(C.x, C.y, C.armed ? 260 : 120, C.armed ? '255,60,30' : '255,170,60', 0.5 * k); E(C.x, V25.on ? C.y + v25Lift(50) : C.y - 5, 8, C.armed ? '255,50,30' : '255,180,60', k); }
 }

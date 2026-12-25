@@ -24,6 +24,7 @@ const PL25 = {
   G: [], gn: 0, fns: new Set(), reg: [], solT: -1, tint: new Map(),
 };
 const PL25_LAYERS = ['n', 'h', 'g', 't', 's'];
+const PL25_IDLE = new Set(['prop-barrels', 'prop-crates', 'prop-truck', 'prop-antenna', 'prop-bags', 'prop-wire']); // baked, not placed on any map yet
 function pl25Add(set, man) { // one set's layouts
   for (const name in man) { const A = man[name]; if (!A || !A.cells) continue;
     const L = A.layers || 'c', f = { c: 'p25/' + name }; for (const l of PL25_LAYERS) if (L.includes(l)) f[l] = 'p25/' + name + '-' + l;
@@ -32,7 +33,7 @@ function pl25Add(set, man) { // one set's layouts
 /* the files of the atlases a mission can need; the soldier's only for the armour weight he wears */
 function pl25Files() {
   if (!PL25.on) return []; const out = [], lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, wt = PL25_WT[armour().wt] || 'm';
-  for (const name in PL25.at) { const A = PL25.at[name];
+  for (const name in PL25.at) { const A = PL25.at[name]; if (A.cut || PL25_IDLE.has(name)) continue;
     if (A.set === 'soldier' && !name.endsWith('-' + wt)) continue;
     for (const l in A.f) if (lit || (l !== 'n' && l !== 'h')) out.push(A.f[l]); }
   return out;

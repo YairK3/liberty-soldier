@@ -13,7 +13,7 @@ function g25Z(o, def) { return o && o.z != null ? Math.max(o.z, def * 0.3) : def
 
 /* ---------- events ---------- */
 function g25Blast(x, y, r, look) { if (!fx25On()) return false; fx25Blast(x, y, 0, r, look); return true; }
-function g25Muzzle(x, y, ang, big, col, kind) { if (!fx25On()) return false; const p = G.player, own = p && Math.hypot(p.x - x, p.y - y) < 40; if (own && !p.mech && !p.car && !p.emp && !p.dead && Math.abs(sol2AngD(ang, p.ang)) < 0.6) { const m = pl25Muzzle(p); fx25Muzzle(m.x, m.y, m.z, ang, big, col, kind); return true; } fx25Muzzle(x, y, own && p.mech ? 46 : own ? G25.GUN + (p.z || 0) : 18, ang, big, col, kind); return true; }
+function g25Muzzle(x, y, ang, big, col, kind) { if (!fx25On()) return false; const mm = pl25MachMuzzle(x, y); if (mm) { fx25Muzzle(mm.x, mm.y, mm.z, ang, big, col, kind); return true; } const p = G.player, own = p && Math.hypot(p.x - x, p.y - y) < 40; if (own && !p.mech && !p.car && !p.emp && !p.dead && Math.abs(sol2AngD(ang, p.ang)) < 0.6) { const m = pl25Muzzle(p); fx25Muzzle(m.x, m.y, m.z, ang, big, col, kind); return true; } fx25Muzzle(x, y, own && p.mech ? 46 : own ? G25.GUN + (p.z || 0) : 18, ang, big, col, kind); return true; }
 function g25Ichor(x, y, dx, dy, n, col, sp) { if (!fx25On()) return false; fx25Blood(x, y, 12, dx, dy, n, col, sp); return true; }
 function g25Spark(x, y, vx, vy, n, kind) { if (!fx25On()) return false; fx25Impact(x, y, 14, vx, vy, n, kind); return true; }
 function g25Clear() { if (typeof FX25 === 'undefined') return; if (lit25Enabled() && FX2.loaded === FX2_TEX.length) fx25Ready(); fx25Clear(); sky25Clear(); G25.fires = new WeakMap(); G25.lasers = new WeakMap(); }
@@ -41,10 +41,10 @@ function g25Queue() {
   for (const L of G.lasers) sky25Laser(L.x, L.y, 8 - L.life, 16);
   for (const L of ARS.lances) sky25Strike(L.x, L.y, clamp(0.12 + L.t / 0.6 * 0.88, 0, 1));
   for (const b of G.beams) sky25Column(b.x, b.y, '200,240,255', 1 - b.t / b.max);
-  for (const b of G.beacons) if (b.landed) sky25Column(b.x, b.y, catRgb(b.c), 1);
+  for (const b of G.beacons) if (b.landed) sky25Column(b.x, b.y, catRgb(b.c), 1, 0, 20);
   const p = G.player; if (p.dropT > 0 && p.reinforce) sky25Column(p.x, p.y, '90,170,255', 1);
-  if (p.dropT > 0 && p.dropT < 1.1) sky25Shell(p.x, p.y, 1 - p.dropT / 1.1, 'pod');
-  for (const q of G.pods) if (!q.landed) sky25Shell(q.x, q.y, 1 - q.fall, 'pod');
+  if (p.dropT > 0 && p.dropT < 1.1) sky25Shell(p.x, p.y, 1 - p.dropT / 1.1, 'pod', p);
+  for (const q of G.pods) if (!q.landed) sky25Shell(q.x, q.y, 1 - q.fall, 'pod', q);
   for (const s of G.strikes) { const T = s.meteor ? 0.9 : s.r >= 140 ? 0.5 : 0.32; if (s.t > 0 && s.t < T) sky25Shell(s.x, s.y, 1 - s.t / T, s.meteor ? 'meteor' : s.r >= 140 ? 'bomb' : 'shell'); }
   // the air
   const w = G.world, V = G25.view || (G25.view = {}); V.x0 = C.ox; V.y0 = C.oy; V.x1 = C.ox + W; V.y1 = C.oy + H;

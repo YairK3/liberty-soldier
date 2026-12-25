@@ -15,8 +15,8 @@ function pl25Muzzle(p) {
 }
 /* how high one of the player's shots flies: it leaves the muzzle at gun height and comes down to the aiming height within 170 units */
 function pl25ShotZ(b) {
-  if (!PL25.on || b.z !== undefined || b.from !== 0) return b.z === undefined ? V25.AIM_Z : b.z;
-  const p = G.player, h0 = p.mech ? 80 : p.car || p.emp ? 48 : sol25Lie(p) ? 8 + sol25Z(p) : 37 + sol25Z(p), d = Math.hypot(b.vx, b.vy) * (b.max - b.life) + 20;
+  if (!PL25.on || b.z !== undefined || b.from === 1) return b.z === undefined ? V25.AIM_Z : b.z;
+  const p = G.player, mz = pl25MachShotZ(p, b), h0 = mz || (sol25Lie(p) ? 8 + sol25Z(p) : 37 + sol25Z(p)), d = Math.hypot(b.vx, b.vy) * (b.max - b.life) + (mz ? 0 : 20); // machines and turrets: 07p-machines25
   return V25.AIM_Z + (h0 - V25.AIM_Z) * Math.max(0, 1 - d / 170);
 }
 /* legs: heading, gait and phase from the ground really covered; planted at rest until the body has turned too far */
@@ -33,7 +33,11 @@ function sol25Legs(p) {
   L.cape += ((mv ? clamp(sp / 62, 0.6, 4) : 0.25) - L.cape) * (1 - Math.exp(-dt * 7)); // the cape lifts with speed
   return L;
 }
-function sol25Wt() { return PL25_WT[armour().wt] || 'm'; }
+/* his armour's weight, or while its atlases are still loading (armour swapped since the last mission) one that is there */
+function sol25Wt() { const wt = PL25_WT[armour().wt] || 'm'; if (sol25Has(wt)) return wt; for (const o of ['m', 'l', 'h']) if (o !== wt && sol25In(o)) return o; return wt; }
+function sol25Has(wt) { let ok = true; for (const n of SOL25_NEED) if (!pl25Ok(n + wt)) ok = false; return ok; }
+function sol25In(wt) { const A = PL25.at['sol-rifle-' + wt]; return !!(A && PAINT.img[A.f.c]) && sol25Has(wt); } // never starts a load
+const SOL25_NEED = ['sol-rifle-', 'sol-heavy-', 'sol-shoulder-', 'sol-pistol-', 'sol-legs-walk-', 'sol-legs-run-', 'sol-legs-sprint-', 'sol-legs-stand-', 'sol-prone-', 'sol-dead-'];
 function pl25Soldier(p) {
   const w = curWeapon(), d = w.def, wt = sol25Wt(), gun = sol25Gun(w), swing = p.swing > 0, lie = sol25Lie(p), mg = PL25.meta[gun] || {}, col = armourTrim();
   const body = lie ? 'sol-prone-' + wt : sol25Name('sol-', swing ? 'pistol' : mg.pose || 'rifle', wt), L = sol25Legs(p), legs = sol25Name('sol-legs-', L.g, wt);

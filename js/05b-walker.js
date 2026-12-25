@@ -251,6 +251,7 @@ function updateWalkers(dt) {
 /* ---------- drawing ---------- */
 function drawWalkers(vis) { if (G.walkers) for (const wk of G.walkers) if (!wk.pilot && vis(wk.x, wk.y, 70)) v25Put(drawWalker, wk); }
 function drawWalker(wk) {
+  if (V25.on && pl25Hook(pl25Walker, wk)) return; // 2.5D (07p-machines25)
   const t = G.t, dep = wk.deploy > 0 ? 1 - wk.deploy : 1, e = 1 - (1 - dep) * (1 - dep), sc = (0.72 + 0.28 * e) * 1.25; // drawn bigger than the hitbox, like the soldier
   const dark = wk.doom > 0 || wk.spent > 0, flash = wk.hitT > 0 ? wk.hitT / 0.12 : 0;
   if (!paintWalker(wk)) { // painted art (07j) or the procedural walker
@@ -340,11 +341,11 @@ function walkerLights(L, E) {
   for (const wk of G.walkers) {
     if (wk.pilot && leave) continue;
     const ca = Math.cos(wk.torsoA), sa = Math.sin(wk.torsoA);
-    if (wk.doom > 0) { L(wk.x, wk.y, 140, '255,70,40', 0.5 + 0.4 * Math.sin(t * 30)); E(wk.x, wk.y, 20, '255,90,50', 0.9); continue; }
+    if (wk.doom > 0) { L(wk.x, wk.y, 140, '255,70,40', 0.5 + 0.4 * Math.sin(t * 30)); E(wk.x, wk.y + mc25Up(wk.x, wk.y, 85), 20, '255,90,50', 0.9); continue; }
     if (wk.spent > 0) continue;
-    E(wk.x + ca * 24, wk.y + sa * 24, 11, '140,240,255', wk.pilot ? 0.9 : 0.35); // visor strip
-    E(wk.x - ca * 25, wk.y - sa * 25, 9, '255,140,60', 0.5); // exhausts
+    E(wk.x + ca * 24, wk.y + sa * 24 + mc25Up(wk.x, wk.y, 97), 11, '140,240,255', wk.pilot ? 0.9 : 0.35); // visor strip
+    E(wk.x - ca * 25, wk.y - sa * 25 + mc25Up(wk.x, wk.y, 106), 9, '255,140,60', 0.5); // exhausts
     if (!wk.pilot) L(wk.x, wk.y, 90, '120,200,255', 0.25);
-    if (wk.recC > 0.5) E(wk.x + ca * 62 + sa * 24, wk.y + sa * 62 - ca * 24, 18, '255,200,110', wk.recC);
+    if (wk.recC > 0.5) E(wk.x + ca * 62 + sa * 24, wk.y + sa * 62 - ca * 24 + mc25Up(wk.x, wk.y, 80), 18, '255,200,110', wk.recC);
   }
 }
