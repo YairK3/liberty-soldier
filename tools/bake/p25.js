@@ -18,7 +18,7 @@
 'use strict';
 const P25 = {
   pitch: 55, // degrees above the horizon
-  sun: (() => { const l = [-0.55, 0.2, 0.81], n = Math.hypot(...l); return l.map(v => v / n); })(), // world space: from the west and high, a little from the camera side, so the faces we see are lit
+  sun: (() => { const l = [-0.5, 0.3, 0.81], n = Math.hypot(...l); return l.map(v => v / n); })(), // world space, the 2.5D sun of docs/25d.md (V25.SUN)
   gl: null, cv: null, fbo: null, tex: [], prog: new Map(), size: 0,
 };
 const p25f = v => (Math.abs(v) < 1e-7 ? 0 : v).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0');
@@ -55,7 +55,7 @@ mat25('default', { col: '#808080' });
    only cast shadows (ctx). Options on any primitive:
      m material name, k smooth-union radius with what came before (0 = hard), sub: carve it out of what came before,
      sym: mirror in y (left/right pair), rot: [rx,ry,rz] degrees, tint: number|[r,g,b] albedo multiplier,
-     clip: [[nx,ny,nz,d], ...] half-spaces (in the primitive's frame, n pointing out) the primitive is cut by (bevels, wedges),
+     clip (on cone, cap and cyl the planes are in the frame's rotation but the model's origin): [[nx,ny,nz,d], ...] half-spaces (in the primitive's frame, n pointing out) the primitive is cut by (bevels, wedges),
      disp: GLSL expression of P (model point) added to the distance (relief), g: bounding group name (defaults to consecutive chunks)
    Frames: M.frame(pivot, [rx,ry,rz], () => { ... }, move) rotates everything added inside about pivot, then moves it.
    M.with({ m: 'gun' }, () => {...}) sets default options for a block. */
@@ -111,7 +111,7 @@ function p25primDist(p) {
   else if (p.t === 't') e = `sdTor(${p25mat3(p.R)}*(${P}-${p25v3(p.c)}),${p25f(p.R0)},${p25f(p.r)})`;
   else if (p.t === 'y') e = `(sdCyl(${P},${p25v3(p.a)},${p25v3(p.b)},${p25f(p.r)})-${p25f(p.rd)})`;
   else e = `sdCone(${P},${p25v3(p.a)},${p25v3(p.b)},${p25f(p.ra)},${p25f(p.rb)})`;
-  if (p.clip) for (const c of p.clip) e = `max(${e},dot(${P},${p25v3(c)})-${p25f(c[3])})`;
+  if (p.clip) for (const c of p.clip) e = `max(${e},dot(${P},${p25v3(c)})-(${p25f(c[3])}))`;
   if (p.o.disp) e = `(${e}+(${p.o.disp.replace(/\bP\b/g, P)}))`;
   return e;
 }
@@ -128,10 +128,10 @@ function p25groups(P) { const G = []; let cur = null;
 function p25matIndex(used, name) { name = name || 'default'; let i = used.indexOf(name); if (i < 0) { used.push(name); i = used.length - 1; } return i; }
 function p25genLayer(model, l, used) {
   const P = model.layers[l] || [];
-  let dist = `float map_${l}(vec3 P){\n`, col = `float col_${l}(vec3 P, out Mat M){\n M = MATS[0];\n`;
+  let dist = `float map_${l}(vec3 P){\n${l === 'cover' ? ' if (gPad > 10.0) return 1e9;\n' : ''}`, col = `float col_${l}(vec3 P, out Mat M){\n M = MATS[0];\n`;
   if (!P.length) return { dist: dist + ' return 1e9; }\n', col: col + ' return 1e9; }\n' };
   const b = model.bounds([l]);
-  dist += ` float bb = length(P-${p25v3(b.c)})-${p25f(b.r)}; if (bb > 2.0) { gFar = min(gFar, bb); return bb; }\n vec3 Q = vec3(P.x, abs(P.y), P.z); float d = 1e9, e;\n`;
+  dist += ` float bb = length(P-${p25v3(b.c)})-${p25f(b.r)}; if (bb > gPad) { gFar = min(gFar, bb); return bb; }\n vec3 Q = vec3(P.x, abs(P.y), P.z); float d = 1e9, e;\n`;
   col += ` vec3 Q = vec3(P.x, abs(P.y), P.z); float d = 1e9, e, h; Mat m;\n`;
   for (const g of p25groups(P)) {
     const gt = `length(${g.list.some(p => p.o.sym) ? 'vec3(P.x,abs(P.y),P.z)' : 'P'}-${p25v3(g.c)})-${p25f(g.r + g.k + 0.05)}`;
@@ -157,6 +157,7 @@ function p25genLayer(model, l, used) {
 }
 const P25_HEAD = `#version 300 es
 precision highp float;
+float gPad = 2.0; // how far outside a layer's bound the exact distance is still evaluated (wider in the shadow pass, for the penumbra)
 float gFar = 1e9; // smallest layer-bound distance returned by the last mapAll (a bound, not a surface: shadows and AO ignore it)
 struct Mat { vec4 a; vec4 b; vec4 c; }; // a: albedo (linear) rough | b: metal wear grime det | c: emis rgb, trim
 void mixMat(inout Mat M, Mat m, float h){ M.a = mix(M.a, m.a, h); M.b = mix(M.b, m.b, h); M.b.w = h > 0.5 ? m.b.w : M.b.w; M.c = mix(M.c, m.c, h); }
@@ -202,10 +203,11 @@ function p25shader(model, vis, occ, ctx) {
   return src;
 }
 const P25_MAIN = `
+uniform int uShadow; // 1 = only the ground shadow (its own quarter-density pass), 0 = everything else
 uniform vec2 uRes, uSpan, uOff; uniform float uYaw, uPitch, uZMax, uExpo, uDust; uniform vec3 uSun, uDustC; uniform vec4 uBound; uniform vec4 uMisc; // misc: x = char (wreck), y = shadow strength, z = AO strength, w = detail scale
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; layout(location=2) out vec4 oH; layout(location=3) out vec4 oG; layout(location=4) out vec4 oT; layout(location=5) out vec4 oS;
 vec3 nrmVis(vec3 p, float e){ vec2 h = vec2(e, 0.0); return normalize(vec3(mapVis(p+h.xyy)-mapVis(p-h.xyy), mapVis(p+h.yxy)-mapVis(p-h.yxy), mapVis(p+h.yyx)-mapVis(p-h.yyx))); }
-float softShadow(vec3 ro, vec3 rd, float k, float tmax){ float res = 1.0, t = 0.08; for (int i = 0; i < 64; i++){ float h = mapAll(ro + rd*t); if (h < gFar) res = min(res, k*h/t); t += clamp(h*0.9, 0.06, 2.0); if (res < 0.002 || t > tmax) break; } return clamp(res, 0.0, 1.0); }
+float softShadow(vec3 ro, vec3 rd, float k, float tmax){ float res = 1.0, t = 0.08; for (int i = 0; i < 110; i++){ float h = mapAll(ro + rd*t); if (h < gFar) res = min(res, k*h/t); t += h < gFar ? clamp(h*0.9, 0.06, 2.0) : max(h*0.95, 0.06); if (res < 0.002 || t > tmax) break; } return clamp(res, 0.0, 1.0); }
 float aoc(vec3 p, vec3 n, float sc){ float oc = 0.0, s = 1.0; for (int i = 1; i <= 5; i++){ float h = sc*(0.1 + 0.55*float(i)); float md = mapAll(p + n*h); if (md < gFar) oc += (h - md)*s/sc; s *= 0.72; } return clamp(1.0 - 0.55*oc, 0.0, 1.0); }
 float scratches(vec3 p, float sc){ vec3 q = p*sc; float a = abs(fract(q.x*0.7 + q.y*1.9 + fbm(q*0.3)*3.0) - 0.5); float b = abs(fract(q.y*0.6 - q.z*2.1 + fbm(q*0.4 + 4.0)*3.0) - 0.5);
   float m = step(0.62, vnoise(q*0.45)) * smoothstep(0.03, 0.0, a) + step(0.66, vnoise(q*0.5 + 9.0)) * smoothstep(0.025, 0.0, b); return clamp(m, 0.0, 1.0); }
@@ -225,6 +227,7 @@ float detail(vec3 p, float det){
 vec3 tone(vec3 c){ c *= uExpo; c = c/(1.0 + 0.22*c)*1.12; return pow(clamp(c, 0.0, 1.0), vec3(1.0/2.2)); }
 float D_GGX(float nh, float a){ float a2 = a*a; float d = nh*nh*(a2 - 1.0) + 1.0; return a2/(3.14159*d*d); }
 void main(){
+  if (uShadow == 1) gPad = 18.0;
   vec2 s = (gl_FragCoord.xy/uRes - 0.5)*uSpan; s.y = -s.y; s += uOff; // screen position relative to the model origin, world units, y down
   float ca = cos(uPitch), sa = sin(uPitch), cy = cos(uYaw), sy = sin(uYaw);
   vec3 Dw = vec3(0.0, -ca, -sa), Ow = vec3(s.x, s.y*sa, -s.y*ca);          // view direction; a point of the pixel's ray (on the plane through the origin)
@@ -232,11 +235,11 @@ void main(){
   vec3 O = W2M*Ow, D = W2M*Dw, L = normalize(W2M*uSun), V = -D;
   oC = vec4(0.0); oN = vec4(0.0); oH = vec4(0.0); oG = vec4(0.0); oT = vec4(0.0); oS = vec4(0.0);
   // ground shadow: the point of the ground under this pixel, shadowed toward the sun, plus contact occlusion
-  { float tg = -O.z/D.z; vec3 g = O + D*tg; vec2 dc = g.xy - uBound.xy;
+  if (uShadow == 1) { float tg = -O.z/D.z; vec3 g = O + D*tg; vec2 dc = g.xy - uBound.xy;
     if (dot(dc, dc) < (uBound.w*3.5 + 8.0)*(uBound.w*3.5 + 8.0)) {
       float sh = softShadow(g + vec3(0.0, 0.0, 0.05), L, 7.0, uBound.w*4.0 + 20.0);
       float oc = 0.0; for (int i = 1; i <= 4; i++){ float h = 1.2*float(i); float md = mapAll(g + vec3(0.0, 0.0, h)); if (md < gFar) oc += max(0.0, h - md)/h; }
-      float a = (1.0 - sh)*0.62 + clamp(oc*0.2, 0.0, 0.45); oS = vec4(0.0, 0.0, 0.0, clamp(a*uMisc.y, 0.0, 0.9)); } }
+      float a = (1.0 - sh)*0.62 + clamp(oc*0.2, 0.0, 0.45); oS = vec4(0.0, 0.0, 0.0, clamp(a*uMisc.y, 0.0, 0.9)); } return; }
   // march the visible layers inside the bounding sphere
   vec3 oc0 = O - uBound.xyz; float bq = dot(oc0, D), cq = dot(oc0, oc0) - uBound.w*uBound.w, disc = bq*bq - cq;
   if (disc < 0.0) return;
@@ -316,7 +319,7 @@ function p25program(key, src) {
   const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { const log = gl.getShaderInfoLog(sh); const ln = +(/ERROR: \d+:(\d+)/.exec(log) || [])[1]; throw new Error(key + ': ' + log + (ln ? '\n>> ' + s.split('\n')[ln - 1] : '')); } return sh; };
   pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, '#version 300 es\nlayout(location=0) in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }')); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, src)); gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(key + ' link: ' + gl.getProgramInfoLog(pr));
-  pr.u = {}; for (const n of ['uRes', 'uSpan', 'uOff', 'uYaw', 'uPitch', 'uZMax', 'uExpo', 'uDust', 'uSun', 'uDustC', 'uBound', 'uMisc']) pr.u[n] = gl.getUniformLocation(pr, n);
+  pr.u = {}; for (const n of ['uRes', 'uSpan', 'uOff', 'uYaw', 'uPitch', 'uZMax', 'uExpo', 'uDust', 'uSun', 'uDustC', 'uBound', 'uMisc', 'uShadow']) pr.u[n] = gl.getUniformLocation(pr, n);
   P25.prog.set(key, pr); return pr;
 }
 function p25drop() { const gl = P25.gl; if (!gl) return; for (const p of P25.prog.values()) gl.deleteProgram(p); P25.prog.clear(); }
@@ -327,13 +330,13 @@ function p25render(pr, w, h, o) {
   for (let i = 0; i < 6; i++) gl.clearBufferfv(gl.COLOR, i, [0, 0, 0, 0]);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const u = pr.u, sun = o.sun || P25.sun, dc = o.dustC || [0.36, 0.34, 0.32];
-  gl.uniform2f(u.uRes, w, h); gl.uniform2f(u.uSpan, o.span[0], o.span[1]); gl.uniform2f(u.uOff, o.off[0], o.off[1]); gl.uniform1f(u.uYaw, o.yaw || 0);
+  gl.uniform2f(u.uRes, w, h); gl.uniform2f(u.uSpan, o.span[0], o.span[1]); gl.uniform2f(u.uOff, o.off[0], o.off[1]); gl.uniform1f(u.uYaw, o.yaw || 0); gl.uniform1i(u.uShadow, o.shadow ? 1 : 0);
   gl.uniform1f(u.uPitch, (o.pitch || P25.pitch) * Math.PI / 180); gl.uniform1f(u.uZMax, o.zmax); gl.uniform1f(u.uExpo, o.expo || 1); gl.uniform1f(u.uDust, o.dust == null ? 0.35 : o.dust);
   gl.uniform3f(u.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(u.uDustC, Math.pow(dc[0], 2.2), Math.pow(dc[1], 2.2), Math.pow(dc[2], 2.2)); gl.uniform4f(u.uBound, o.bound[0], o.bound[1], o.bound[2], o.bound[3]);
   const mi = o.misc || {}; gl.uniform4f(u.uMisc, mi.char || 0, mi.shadow == null ? 1 : mi.shadow, mi.ao == null ? 1 : mi.ao, mi.det || 1);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   const out = {};
-  for (let i = 0; i < 6; i++) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); const buf = new Uint8ClampedArray(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  for (let i = 0; i < 6; i++) { if (o.shadow ? i !== 5 : i === 5) continue; gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); const buf = new Uint8ClampedArray(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
     const flip = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) flip.set(buf.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); out[P25_LAYERS[i]] = flip; }
   return out;
 }
@@ -360,7 +363,7 @@ function p25crop(L, ks, by, pw, ph, ax, ay, thr) {
 /* shelf packing, tallest first; sets x, y on every cell and returns the atlas size */
 function p25pack(cells, maxW) {
   const order = cells.map((c, i) => i).sort((a, b) => cells[b].h - cells[a].h); let x = 0, y = 0, rowH = 0, W = 0;
-  for (const i of order) { const c = cells[i]; if (x && x + c.w > maxW) { x = 0; y += rowH + 1; rowH = 0; } c.x = x; c.y = y; x += c.w + 1; rowH = Math.max(rowH, c.h); W = Math.max(W, x); }
+  for (const i of order) { const c = cells[i]; if (x && x + c.w + 1 > maxW) { x = 0; y += rowH + 1; rowH = 0; } c.x = x; c.y = y; x += c.w + 1; rowH = Math.max(rowH, c.h); W = Math.max(W, x); }
   return [W, y + rowH];
 }
 
@@ -376,6 +379,7 @@ function p25pack(cells, maxW) {
      ss: 2,                     // supersampling
      layers: 'cnhgts',          // which layers to write (g and t are skipped automatically when empty)
      dust, dustC, sun, expo, misc, pitch,
+     q, qn,                     // WebP quality of the colour (0.9) and normal (0.85) layers
      pad: 2,                    // world units of margin around the content
    }
    Writes <name>.webp (colour), <name>-n.webp, <name>-h.webp, <name>-g.webp, <name>-t.webp, <name>-s.webp and returns the layout
@@ -393,18 +397,18 @@ async function p25atlas(spec, emit) {
     // screen rectangle of the visible bound (any yaw) and of its ground shadow (a sun-swept copy): conservative, cropped afterwards
     const R = bv.r, cxw = Math.hypot(bv.c[0], bv.c[1]), sx0 = -cxw - R - pad, sx1 = cxw + R + pad;
     const top = -(bv.c[2] + R) * ca - cxw * sa - R * sa - pad, bot = (cxw + R) * sa + pad;
-    const sun = spec.sun || P25.sun, sl = Math.min(4, Math.hypot(sun[0], sun[1]) / Math.max(sun[2], 0.2)) * bv.zmax;
-    const gx0 = Math.min(sx0, -cxw - R + sun[0] * sl / Math.hypot(sun[0], sun[1]) * -1 - pad), gx1 = Math.max(sx1, cxw + R + Math.abs(sun[0]) * sl + pad);
-    const gy0 = Math.min(top, -(cxw + R) * sa - Math.abs(sun[1]) * sl * sa - pad), gy1 = Math.max(bot, (cxw + R) * sa + Math.abs(sun[1]) * sl * sa + pad);
+    const hs = pad + 16, sun = spec.sun || P25.sun, sl = Math.min(4, Math.hypot(sun[0], sun[1]) / Math.max(sun[2], 0.2)) * bv.zmax;
+    const gx0 = Math.min(sx0, -cxw - R + sun[0] * sl / Math.hypot(sun[0], sun[1]) * -1 - pad), gx1 = Math.max(sx1, cxw + R + Math.abs(sun[0]) / Math.hypot(sun[0], sun[1]) * sl + hs);
+    const gy0 = Math.min(top, -(cxw + R) * sa - Math.abs(sun[1]) / Math.hypot(sun[0], sun[1]) * sl * sa - pad), gy1 = Math.max(bot, (cxw + R) * sa + Math.abs(sun[1]) / Math.hypot(sun[0], sun[1]) * sl * sa + pad);
     const X0 = (spec.layers || 'cnhgts').includes('s') ? gx0 : sx0, X1 = want.includes('s') ? gx1 : sx1, Y0 = want.includes('s') ? gy0 : top, Y1 = want.includes('s') ? gy1 : bot;
     const pw = Math.ceil((X1 - X0) * ppu), ph = Math.ceil((Y1 - Y0) * ppu), W = pw * ss, H = ph * ss;
     const span = [pw / ppu, ph / ppu], off = [X0 + span[0] / 2, Y0 + span[1] / 2];
-    const raw = p25render(pr, W, H, { span, off, yaw, pitch: spec.pitch, zmax, bound: [ba.c[0], ba.c[1], ba.c[2], ba.r + 0.5], dust: spec.dust, dustC: spec.dustC, sun: spec.sun, expo: spec.expo, misc: spec.misc });
-    const L = {}; for (const k of P25_LAYERS) L[k] = p25down(raw[k], W, H, ss, k !== 's');
+    const view = { span, off, yaw, pitch: spec.pitch, zmax, bound: [ba.c[0], ba.c[1], ba.c[2], ba.r + 0.5], dust: spec.dust, dustC: spec.dustC, sun: spec.sun, expo: spec.expo, misc: spec.misc };
+    const raw = p25render(pr, W, H, view), L = {}; for (const k of P25_LAYERS) if (raw[k]) L[k] = p25down(raw[k], W, H, ss, true);
     cells.push(p25crop(L, ['c', 'n', 'h', 'g', 't'], 'c', pw, ph, -X0 * ppu, -Y0 * ppu, 2));
     if (want.includes('s')) { // the shadow is soft and reaches far: its own cells, at a quarter of the density
-      const sd = 4, sw = Math.ceil(pw / sd), shh = Math.ceil(ph / sd), S = new Uint8ClampedArray(sw * shh * 4);
-      for (let y = 0; y < shh; y++) for (let x = 0; x < sw; x++) { let a = 0; for (let j = 0; j < sd; j++) for (let k = 0; k < sd; k++) { const xx = x * sd + k, yy = y * sd + j; if (xx < pw && yy < ph) a += L.s[(yy * pw + xx) * 4 + 3]; } S[(y * sw + x) * 4 + 3] = a / sd / sd; }
+      const sd = 4, sw = Math.ceil(pw / sd), shh = Math.ceil(ph / sd), sp = [sw * sd / ppu, shh * sd / ppu];
+      const S = p25down(p25render(pr, sw * 2, shh * 2, Object.assign({}, view, { shadow: true, span: sp, off: [X0 + sp[0] / 2, Y0 + sp[1] / 2] })).s, sw * 2, shh * 2, 2, false);
       scells.push(p25crop({ s: S }, ['s'], 's', sw, shh, -X0 * ppu / sd, -Y0 * ppu / sd, 5)); }
     if (keyOf(i + 1 < n ? i + 1 : i) !== keyOf(i)) p25drop();
   }
@@ -412,7 +416,7 @@ async function p25atlas(spec, emit) {
   const some = k => want.includes(k) && cells.some(c => c.d[k].some((v, j) => (j & 3) === 3 && v > 3)), has = { c: true, n: true, h: true, s: scells.length > 0, g: some('g'), t: some('t') };
   const files = {};
   for (const k of P25_LAYERS) { if (!has[k] || !want.includes(k)) continue; const cv = k === 's' ? p25canvas(SW, SH) : p25canvas(AW, AH), g = cv.getContext('2d'); for (const c of k === 's' ? scells : cells) g.putImageData(new ImageData(c.d[k], c.w, c.h), c.x, c.y);
-    const file = spec.name + (k === 'c' ? '' : '-' + k) + '.webp'; files[k] = file; await emit(file, cv.toDataURL('image/webp', k === 'c' ? (spec.q || 0.9) : k === 'n' ? 0.92 : 0.86)); }
+    const file = spec.name + (k === 'c' ? '' : '-' + k) + '.webp'; files[k] = file; await emit(file, cv.toDataURL('image/webp', k === 'c' ? (spec.q || 0.9) : k === 'n' ? (spec.qn || 0.85) : 0.86)); }
   const row = c => [c.x, c.y, c.w, c.h, c.ox, c.oy], lay = { cells: cells.map(row), scells: scells.map(row), sppu: ppu / 4, ppu, zmax, w: AW, h: AH, n, layers: Object.keys(files).join(''), pitch: spec.pitch || P25.pitch };
   console.log(spec.name, n, 'cells', AW + 'x' + AH, ((performance.now() - t0) / 1000).toFixed(1) + ' s');
   return lay;

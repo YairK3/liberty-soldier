@@ -3,21 +3,6 @@
 'use strict';
 (() => {
   const D = Math.PI / 180;
-  /* Local fixes to the shared baker (big models show its limits; every other set is untouched):
-     - a clip plane below the origin prints "--1.0", which GLSL reads as a decrement;
-     - shadow rays gave up after 64 short steps, cutting the shadows of anything above ~z 70: long steps while outside every bound; and the penumbra ended at a layer's bounding sphere (gPad);
-     - the legs' `cover` layer (a stand-in for the torso) shades them but throws no ground shadow;
-     - the shadow rectangle was too narrow for tall models;
-     - spec.qn sets the quality of the normal layer (these are large atlases);
-     - the ground shadow is ray-marched in its own quarter-resolution pass (it ends up at a quarter density anyway): 3-4x faster. */
-  { const gen = window.p25shader, ren = window.p25render, must = (s, a, b) => { if (!s.includes(a)) throw new Error('mech: p25.js changed, revisit the local fix for: ' + a); return s.replace(a, () => b); };
-    window.p25shader = (...a) => { let s = gen(...a).replace(/--(?=\d)/g, '- -'); s = must(s, 'i < 64', 'i < 110'); s = must(s, 't += clamp(h*0.9, 0.06, 2.0);', 't += h < gFar ? clamp(h*0.9, 0.06, 2.0) : max(h*0.95, 0.06);');
-      s = must(s, '{ float tg = -O.z/D.z;', 'if (uMisc.y > 0.0) { float tg = -O.z/D.z;'); s = must(s, 'float gFar = 1e9;', 'float gFar = 1e9, gPad = 2.0;').replace(/if \(bb > 2\.0\)/g, 'if (bb > gPad)').replace('float map_cover(vec3 P){', 'float map_cover(vec3 P){ if (gPad > 10.0) return 1e9;');
-      s = must(s, 'vec2 s = (gl_FragCoord', 'if (uDust < 0.0) gPad = 18.0; vec2 s = (gl_FragCoord'); return must(s, '// march the visible layers', 'if (uDust < 0.0) return; // march the visible layers'); };
-    window.p25render = (pr, w, h, o) => { const m = o.misc || {}, c = ren(pr, w, h, { ...o, misc: { ...m, shadow: 0 } }), q = 4, sw = Math.ceil(w / q), sh = Math.ceil(h / q), k = [sw * q / w, sh * q / h];
-      const s = ren(pr, sw, sh, { ...o, dust: -1, misc: { ...m, shadow: 1 }, span: [o.span[0] * k[0], o.span[1] * k[1]], off: [o.off[0] + o.span[0] * (k[0] - 1) / 2, o.off[1] + o.span[1] * (k[1] - 1) / 2] }).s;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) c.s[(y * w + x) * 4 + 3] = s[((y / q | 0) * sw + (x / q | 0)) * 4 + 3]; return c; };
-    window.p25atlas = (0, eval)('(' + must(must(window.p25atlas.toString(), "k === 'n' ? 0.92", "k === 'n' ? (spec.qn || 0.92)"), 'cxw + R + Math.abs(sun[0]) * sl + pad', 'cxw + R + Math.abs(sun[0]) / Math.hypot(sun[0], sun[1]) * sl + pad + 16') + ')'); }
   mat25('mxPaint', { col: '#676c4c', rough: 0.52, metal: 0.12, det: 'paint', wear: 0.85 });   // Oathkeeper main paint
   mat25('mxPaint2', { col: '#4a5038', rough: 0.58, metal: 0.12, det: 'paint', wear: 0.9 });
   mat25('mxSand', { col: '#a48b5a', rough: 0.6, metal: 0.08, det: 'paint', wear: 0.85 });     // Dustjack main paint

@@ -15,9 +15,12 @@ if (!sets.length) { console.error('usage: p25-run.mjs <set> [key=value ...]'); p
 const opts = Object.fromEntries(process.argv.slice(3).map(a => a.split('=')));
 const OUT = resolve(opts.out || join(HERE, '../../assets/painted/p25')), PREV = '/tmp/p25';
 await mkdir(OUT, { recursive: true }); await mkdir(PREV, { recursive: true });
-// one full-quality bake at a time on this machine (several agents share four cores); drafts (ppu below 1) don't wait
-const LOCK = '/tmp/p25/lock'; if (+(opts.ppu || 1) >= 1) { for (;;) { try { await mkdir(LOCK); break; } catch { try { process.kill(+(await readFile(LOCK + '/pid', 'utf8')), 0); } catch { try { rmSync(LOCK, { recursive: true }); } catch { /* raced */ } continue; } await new Promise(r => setTimeout(r, 3000)); } }
-  await writeFile(LOCK + '/pid', String(process.pid)); process.on('exit', () => rmSync(LOCK, { recursive: true, force: true })); }
+/* Shader compiling is single-threaded, so several bakes side by side (one per atlas group, with only=) finish much faster than one.
+   At most four run at once on a machine; the layout file is merged under a lock, so parallel bakes of one set are safe. */
+async function lock(name) { const d = join(PREV, name); try { await mkdir(d); } catch { let pid = 0; try { pid = +(await readFile(d + '/pid', 'utf8')); } catch { return false; } try { process.kill(pid, 0); return false; } catch { rmSync(d, { recursive: true, force: true }); return lock(name); } }
+  await writeFile(d + '/pid', String(process.pid)); const free = () => rmSync(d, { recursive: true, force: true }); process.on('exit', free); return free; }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+for (let i = 0; !(await lock('slot' + i % 4)); i++) if (i % 4 === 3) await wait(1500);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage(); page.setDefaultTimeout(0);
 page.on('console', m => { const t = m.text(); if (!/GPU stall|GL Driver Message/.test(t)) console.log('[page]', t); });
@@ -27,12 +30,13 @@ await page.exposeFunction('__emit', async (file, data) => { const p = join(/^pre
 await page.setContent('<html><body></body></html>');
 await page.addScriptTag({ content: await readFile(join(HERE, 'p25.js'), 'utf8') });
 await page.addScriptTag({ content: 'window.P25SETS = {};' });
-for (const s of ['_common', ...sets]) { const f = join(HERE, 'p25', s + '.js'); if (existsSync(f)) await page.addScriptTag({ content: await readFile(f, 'utf8') }); }
+for (const s of ["_common", ...sets, ...(opts.with || "").split(",").filter(Boolean)]) { const f = join(HERE, 'p25', s + '.js'); if (existsSync(f)) await page.addScriptTag({ content: await readFile(f, 'utf8') }); }
 for (const s of sets) {
   const lay = await page.evaluate(async ([s, o]) => { if (!P25SETS[s]) throw new Error('no set ' + s); return await P25SETS[s](o); }, [s, opts]).catch(e => { console.error(String(e.message || e).slice(0, 3000)); process.exitCode = 1; });
   if (!lay) continue;
+  let free; while (!(free = await lock('merge'))) await wait(100);
   const jf = join(OUT, s + '.json'); let old = {}; try { old = JSON.parse(await readFile(jf, 'utf8')); } catch { /* first bake */ }
-  await writeFile(jf, JSON.stringify(Object.assign(old, lay)));
+  await writeFile(jf, JSON.stringify(Object.assign(old, lay))); free();
 }
 console.log(`${files} files, ${(bytes / 1048576).toFixed(2)} MB, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 await browser.close();
