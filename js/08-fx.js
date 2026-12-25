@@ -218,9 +218,9 @@ function renderLighting(w, sx, sy, vis, dt) {
       if (vk > 0.01) { gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = vk; gg.drawImage(FX.beam, 4, -200 * AL, 470 * AL, 400 * AL); gg.restore();
         castShadows(gg, w, p.x, p.y, 470 * AL, 1, null, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62), true); }
       gg.globalCompositeOperation = 'lighter'; }
-    if (!(typeof SOL2 !== 'undefined' && SOL2.t === G.t)) E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor (the painted soldier has its own visor glow)
+    if (!(typeof SOL2 !== 'undefined' && SOL2.t === G.t) && PL25.solT !== G.t) E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor (the painted soldier has its own visor glow)
     if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12, 26, catRgb(G.menu.ready), 1); // beacon in hand
-    const ld = aimPoint(attLaser()); L(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
+    const ld = aimPoint(attLaser()); if (V25.on) ld.y += v25Lift(groundZ(p.x, p.y) + V25.AIM_Z); L(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
   }
   // event lights (muzzle flashes, explosions)
   let nSh = 0, events = 0;
@@ -240,6 +240,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   const PGR = paintGround(w);
   if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); if (P25.on) sw25GlowAll(gg, vis); else paintGlowBugs(gg, w, vis); paintGlowTerrain(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   if (FX.glowStrength) paintGlowObjectives(gg, w, vis);
+  if (V25.on) pl25GlowAll(gg); // 07p-player25
   if (FX.glowStrength && typeof sceneryGlow === 'function') { sceneryGlow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; } // AAA scenery hook (07l): rock fissures, nest throats and sacs, set dressing
   for (const cr of w.cracks) {
     if (!vis(cr.x, cr.y, cr.r + 60)) continue;

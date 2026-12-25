@@ -561,6 +561,7 @@ function drawFootprint(c, x, y, ang, alpha, dashed) {
 }
 
 function drawDeadSoldier(p) { // the fallen soldier lies where they died until the pod comes
+  if (V25.on && pl25Hook(pl25Dead, p)) return; // 2.5D (07p-soldier25)
   if (typeof paintDeadSoldier === 'function' && paintDeadSoldier(p)) return;
   const k = Math.min(1, (G.t - p.deadT) / 0.25), ra = p.deadAng, lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra);
   ctx.save(); ctx.translate(p.deadX, p.deadY); ctx.rotate(ra); ctx.scale(1.38 * (1 + 0.15 * k), 1.38 * (1 - 0.15 * k));
@@ -609,6 +610,7 @@ function soldierCape(p, ra, sp) {
 }
 function drawPlayer(p) {
   if (p.dropT > 0) { // drop pod (mission start and reinforcements: a blue beam marks the spot first)
+    if (PL25.shade) return;
     if (p.reinforce && !g25On()) drawBeam(p.x, p.y, '90,170,255', 1);
     if (p.dropT < 1.1 && !g25On()) drawPod(p.x, p.y, p.dropT / 1.1, p.reinforce ? '90,170,255' : '255,210,80');
     return;
@@ -616,6 +618,7 @@ function drawPlayer(p) {
   if (p.mech) { drawWalker(p.mech); return; }
   if (p.car) { drawRover(p.car); return; }
   const w = curWeapon();
+  if (V25.on && pl25Hook(pl25Soldier, p)) { if (!PL25.shade) drawPlayerMarks(p, w); return; } // 2.5D (07p-soldier25)
   // laser sight from the muzzle to the aim point
   if (G.state !== 'wing') { const t = aimPoint(attLaser()), lz = V25.on ? v25Lift(v25Z(p) + V25.AIM_Z) : 0, mx = p.x + Math.cos(p.ang) * 30, my = p.y + lz + Math.sin(p.ang) * 30;
     t.y += lz; // 2.5D: at gun height, so the dot sits under the crosshair
@@ -796,6 +799,10 @@ function drawPlayer(p) {
     ctx.strokeStyle = 'rgba(200,210,220,.55)'; ctx.lineWidth = 1.2; const ra = G.t * 40; ctx.beginPath(); ctx.moveTo(dx + Math.cos(ra) * 9, dy + Math.sin(ra) * 9); ctx.lineTo(dx - Math.cos(ra) * 9, dy - Math.sin(ra) * 9); ctx.stroke();
     ctx.fillStyle = pk.ammo > 0 ? '#9fe8ff' : '#ff5a3c'; ctx.beginPath(); ctx.arc(dx + 2, dy, 1.8, 0, TAU); ctx.fill();
   }
+  drawPlayerMarks(p, w);
+}
+/* reload ring, stamina bar and the beacon throw preview */
+function drawPlayerMarks(p, w) {
   if (p.reloadT > 0) {
     const f = 1 - p.reloadT / (p.reloadMax || w.def.reload);
     ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 3;

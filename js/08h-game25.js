@@ -13,7 +13,7 @@ function g25Z(o, def) { return o && o.z != null ? Math.max(o.z, def * 0.3) : def
 
 /* ---------- events ---------- */
 function g25Blast(x, y, r, look) { if (!fx25On()) return false; fx25Blast(x, y, 0, r, look); return true; }
-function g25Muzzle(x, y, ang, big, col, kind) { if (!fx25On()) return false; const p = G.player, own = p && Math.hypot(p.x - x, p.y - y) < 40; fx25Muzzle(x, y, own && p.mech ? 46 : own ? G25.GUN + (p.z || 0) : 18, ang, big, col, kind); return true; }
+function g25Muzzle(x, y, ang, big, col, kind) { if (!fx25On()) return false; const p = G.player, own = p && Math.hypot(p.x - x, p.y - y) < 40; if (own && !p.mech && !p.car && !p.emp && !p.dead && Math.abs(sol2AngD(ang, p.ang)) < 0.6) { const m = pl25Muzzle(p); fx25Muzzle(m.x, m.y, m.z, ang, big, col, kind); return true; } fx25Muzzle(x, y, own && p.mech ? 46 : own ? G25.GUN + (p.z || 0) : 18, ang, big, col, kind); return true; }
 function g25Ichor(x, y, dx, dy, n, col, sp) { if (!fx25On()) return false; fx25Blood(x, y, 12, dx, dy, n, col, sp); return true; }
 function g25Spark(x, y, vx, vy, n, kind) { if (!fx25On()) return false; fx25Impact(x, y, 14, vx, vy, n, kind); return true; }
 function g25Clear() { if (typeof FX25 === 'undefined') return; if (lit25Enabled() && FX2.loaded === FX2_TEX.length) fx25Ready(); fx25Clear(); sky25Clear(); G25.fires = new WeakMap(); G25.lasers = new WeakMap(); }
@@ -37,7 +37,7 @@ function g25Frame(fn) { const m = ctx.getTransform(), c = G25.cam; ctx.setTransf
 function g25Queue() {
   const gun = G25.GUN, C = LIT25.cam, W = LIT25.nh.width / C.k, H = LIT25.nh.height / C.k, near = (x, y, m) => x > C.ox - m && x < C.ox + W + m && y * V25.KY > C.oy - m && y * V25.KY < C.oy + H + m * 2;
   for (const b of BULLETS) { if (!b.on || !g25Tracer(b) || !near(b.x, b.y, 60)) continue;
-    const fl = Math.min(1, (b.max - b.life) * 40), k = b.pierce ? 0.03 : 0.026 * fl, h = g25Z(b, gun) + d25G(b.x, b.y); sky25Tracer(b.x - b.vx * k, b.y - b.vy * k, h, b.x, b.y, h, b.pierce ? '120,220,255' : g25Col(b.color), b.pierce ? 3.4 : 2); }
+    const fl = Math.min(1, (b.max - b.life) * 40), k = b.pierce ? 0.03 : 0.026 * fl, h = pl25ShotZ(b) + d25G(b.x, b.y); sky25Tracer(b.x - b.vx * k, b.y - b.vy * k, h, b.x, b.y, h, b.pierce ? '120,220,255' : g25Col(b.color), b.pierce ? 3.4 : 2); }
   for (const L of G.lasers) sky25Laser(L.x, L.y, 8 - L.life, 16);
   for (const L of ARS.lances) sky25Strike(L.x, L.y, clamp(0.12 + L.t / 0.6 * 0.88, 0, 1));
   for (const b of G.beams) sky25Column(b.x, b.y, '200,240,255', 1 - b.t / b.max);
