@@ -51,11 +51,11 @@ async function view(query, on) {
       const n = 64, H = new Float32Array(n * n), A = new Float32Array(n * n * 3).fill(0.6), al = new Float32Array(n * n);
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const q = 24 * 24 - (x - 32) ** 2 - (y - 32) ** 2; if (q > 0) { H[y * n + x] = Math.sqrt(q); al[y * n + x] = 1; } }
       const s = renderHeight25(H, A, n, n, { alpha: al }), px = (c, x, y) => [...c.getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data];
-      const apex = project25(0, 0, 24, 1), v = viewNormal25(0, 0, 1);
-      return { cam: [CAM25.KY, CAM25.KZ, CAM25.SUN], up: v, top: px(s.nh, s.ax, s.ay + apex[1] + 1), front: px(s.color, s.ax, s.ay + 12), back: px(s.color, s.ax, s.ay - 30), size: [s.w, s.h] };`)());
+      const apex = project25(0, 0, 24, 1), tt = px(s.normal, s.ax, s.ay + apex[1] + 1);
+      return { cam: [CAM25.KY, CAM25.KZ, CAM25.SUN], top: tt, hi: px(s.height, s.ax, s.ay + apex[1] + 1), front: px(s.color, s.ax, s.ay + 12), back: px(s.color, s.ax, s.ay - 30), size: [s.w, s.h] };`)());
     const rt = await page.evaluate(() => [V25.KY, V25.KZ, V25.SUN]);
     check(JSON.stringify(rt) === JSON.stringify(b.cam), 'the game and the bakers use the same camera and sun');
-    check(Math.abs(b.top[0] - 128) < 8 && Math.abs(b.top[1] - 255 * (b.up[1] * 0.5 + 0.5)) < 10 && b.top[2] > 240 && b.front[3] === 255 && b.back[3] === 0, 'a baked dome has its apex, normals and height where the camera puts them');
+    check(Math.abs(b.top[0] - 128) < 8 && Math.abs(b.top[1] - 128) < 14 && b.top[2] > 240 && b.hi[0] > 235 && b.front[3] === 255 && b.back[3] === 0, 'a baked dome has its apex, normals and height where the camera puts them');
   }
   check(!fx.errors.length, 'no page errors' + (fx.errors.length ? ': ' + fx.errors.join(' | ') : ''));
   await fx.browser.close(); fx.server?.close?.();

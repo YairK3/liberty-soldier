@@ -12,8 +12,7 @@ const CAM25 = (() => {
     RIGHT: [1, 0, 0],            // screen right, in world space
     UP: [0, -KY, KZ],            // screen up, in world space
     VIEW: [0, KZ, KY],           // toward the camera, in world space (also the specular eye vector)
-    SUN: n([-0.5, 0.3, 0.81]),   // the 2.5D sun: from the west, high, a little from the camera side (lights the faces we see)
-    HMAX_G: 512                  // world units: the height scale of the runtime normal/height buffer (lighting thread)
+    SUN: n([-0.5, 0.3, 0.81])   // the 2.5D sun: from the west, high, a little from the camera side (lights the faces we see)
   };
 })();
 function project25(x, y, z, ppu) { return [x * ppu, (y * CAM25.KY - z * CAM25.KZ) * ppu]; }
@@ -27,27 +26,25 @@ function light25(nx, ny, nz, shine = 24) {
 }
 /* Encodings for the per-cell layers (all 8-bit RGBA):
    colour  : lit with CAM25.SUN plus AO, straight alpha                   -> <name>.webp
-   -nh     : R,G = view normal x,y * 0.5 + 0.5; B = height above the cell's ground point / hmax; A = coverage -> <name>-nh.webp
+   -n      : WORLD normal (x east, y south, z up), RGB = n * 0.5 + 0.5, A = coverage -> <name>-n.webp
+   -h      : height of the pixel above the cell's ground point / hmax, grey, A = coverage -> <name>-h.webp
    -g      : emissive colour on black (premultiplied look), half size allowed (manifest says) -> <name>-g.webp
    -s      : ground shadow in GROUND coordinates (top-down shape, drawn flat inside the world transform), black with alpha -> <name>-s.webp */
-function encNH(out, i, vn, h, hmax, a) {
-  out[i] = Math.round(255 * (vn[0] * 0.5 + 0.5)); out[i + 1] = Math.round(255 * (vn[1] * 0.5 + 0.5));
-  out[i + 2] = Math.round(255 * Math.max(0, Math.min(1, h / hmax))); out[i + 3] = Math.round(255 * a);
-}
+function encN(out, i, nx, ny, nz, a) { out[i] = 255 * (nx * 0.5 + 0.5); out[i + 1] = 255 * (ny * 0.5 + 0.5); out[i + 2] = 255 * (nz * 0.5 + 0.5); out[i + 3] = 255 * a; } // out: Uint8ClampedArray
+function encH(out, i, h, hmax, a) { out[i] = out[i + 1] = out[i + 2] = 255 * h / hmax; out[i + 3] = 255 * a; }
 
 /* Render a top-down height field from the 2.5D camera (painter's columns, far to near). A quick way to bring the existing
    height-field bakes (rocks, ground props, nests) to the tilted view; the SDF bakers ray-march their own models instead.
    H: Float32Array w*h, height in PIXELS of the input grid (z up); A: Float32Array w*h*3 albedo 0..1; o: { alpha (w*h 0..1), emis
    (w*h*3), ao (w*h 0..1), amb = 0.34, spec = 0.12, shine = 24, strength = 1 (gradient scale) }.
-   Returns { color, nh, glow, w, h, ax, ay, hmax } with canvases of size w x ceil(h*KY + hmax*KZ) + 2; (ax, ay) = the pixel of the
+   Returns { color, normal, height, glow, w, h, ax, ay, hmax } with canvases of size w x ceil(h*KY + hmax*KZ) + 2; (ax, ay) = the pixel of the
    grid centre's ground point; hmax in input pixels (divide by the bake's px-per-unit for world units). */
 function renderHeight25(H, A, w, h, o = {}) {
   const K = CAM25, amb = o.amb ?? 0.34, spec = o.spec ?? 0.12, shine = o.shine ?? 24, st = o.strength ?? 1;
   let hmax = 1; for (let i = 0; i < w * h; i++) if ((!o.alpha || o.alpha[i] > 0.01) && H[i] > hmax) hmax = H[i];
   const top = Math.ceil(hmax * K.KZ) + 1, OH = Math.ceil(h * K.KY) + top + 1;
-  const col = new Uint8ClampedArray(w * OH * 4), nh = new Uint8ClampedArray(w * OH * 4), gl = new Uint8ClampedArray(w * OH * 4);
+  const col = new Uint8ClampedArray(w * OH * 4), nm = new Uint8ClampedArray(w * OH * 4), ht = new Uint8ClampedArray(w * OH * 4), gl = new Uint8ClampedArray(w * OH * 4);
   const g = (x, y) => H[Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))];
-  const vn = [0, 0, 0];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, a = o.alpha ? o.alpha[i] : 1; if (a <= 0.01) continue;
     const z = H[i], dx = (g(x + 1, y) - g(x - 1, y)) * 0.5 * st, dy = (g(x, y + 1) - g(x, y - 1)) * 0.5 * st, l = Math.hypot(dx, dy, 1);
@@ -60,21 +57,21 @@ function renderHeight25(H, A, w, h, o = {}) {
       const [d, s] = light25(nx, ny, nz, shine), ao = o.ao ? o.ao[i] : 1, lit = (amb + d * (1 - amb) * 1.15) * ao, j = (sy * w + x) * 4;
       for (let c = 0; c < 3; c++) col[j + c] = 255 * (A[i * 3 + c] * lit + s * spec * ao);
       col[j + 3] = 255 * a;
-      const v = viewNormal25(nx, ny, nz); vn[0] = v[0]; vn[1] = v[1]; encNH(nh, j, vn, hz, hmax, a);
+      encN(nm, j, nx, ny, nz, a); encH(ht, j, hz, hmax, a);
       if (o.emis) { for (let c = 0; c < 3; c++) gl[j + c] = 255 * o.emis[i * 3 + c]; gl[j + 3] = 255 * a; }
     }
   }
   const mk = d => toCanvas(d, w, OH);
-  return { color: mk(col), nh: mk(nh), glow: o.emis ? mk(gl) : null, w, h: OH, ax: w / 2, ay: Math.round(h / 2 * K.KY) + top, hmax };
+  return { color: mk(col), normal: mk(nm), height: mk(ht), glow: o.emis ? mk(gl) : null, w, h: OH, ax: w / 2, ay: Math.round(h / 2 * K.KY) + top, hmax };
 }
 
 /* The manifest every 2.5D atlas ships beside its images (<name>.json). Cells are packed by the baker; this just fixes the shape.
    o: { name, ppu (sprite px per world unit), cell: [w, h] or null for packed cells, cols, angles (yaw cells, 1 = fixed),
         frames (animation frames per angle, default 1), cells: [[x, y, w, h, ax, ay], ...] (ax, ay = ground point inside the cell),
-        hmax (world units, for the -nh B channel), r (footprint radius, world units), h (height, world units: drives fading and culling),
-        layers: ['color', 'nh', 'g', 's'], gScale (glow image scale vs colour, e.g. 0.5), s: { ppu, ax, ay } for the shadow layer } */
+        hmax (world units, for the -h layer), r (footprint radius, world units), h (height, world units: drives fading and culling),
+        layers: ['color', 'n', 'h', 'g', 's'], gScale (glow image scale vs colour, e.g. 0.5), s: { ppu, ax, ay } for the shadow layer } */
 function manifest25(o) {
   return { v: 1, view: '25d', pitch: CAM25.PITCH, sun: CAM25.SUN.map(c => +c.toFixed(4)), name: o.name, ppu: o.ppu, cols: o.cols || 1,
     angles: o.angles || 1, frames: o.frames || 1, cell: o.cell || null, cells: o.cells || [], hmax: o.hmax, r: o.r, h: o.h,
-    layers: o.layers || ['color', 'nh'], gScale: o.gScale || 1, s: o.s || null };
+    layers: o.layers || ['color', 'n', 'h'], gScale: o.gScale || 1, s: o.s || null };
 }
