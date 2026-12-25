@@ -10,3 +10,7 @@ into `assets/painted/p25/` and merges the layouts into `<set>.json`. `preview=1`
 - Drafts: `ppu=0.5 out=/tmp/p25/out`. Full-density bakes take a machine-wide lock, so they queue.
 - Layers: `''` colour, `-n` world normal, `-h` height / zmax, `-g` glow, `-t` trim on neutral paint, `-s` ground shadow (quarter density).
 - Layout: `cells[i] = [x, y, w, h, ox, oy]`; draw the cell with its (ox, oy) on the projected ground point. `scells` likewise at `sppu`.
+- Everything: `sh tools/bake/p25-all.sh [set ...]`, four bakes at a time, logs in `/tmp/p25/log/` (`all.log` lists ok / FAILED). About three hours on 4 cores.
+- `with=set` loads another set's models too (guns and kit are baked with the soldier's body in front of them cut out: `occ`).
+- `python3 tools/bake/p25-compose.py <dir> <out.png> <yaws> <layers>` stacks baked atlases (body, gun, pack) into one check picture.
+- `node tools/shots/sheet25.mjs cases.js out.png` shows them in the game.

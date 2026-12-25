@@ -4,6 +4,7 @@
 - Graphics has a new View row: Top-down (the normal game) or 2.5D (preview). The preview tilts the camera to 55 degrees; the art is still the top-down art, so expect it to look flat until the new art lands.
 - 2.5D preview: the whole Swarm has new art made for the tilted camera. Bugs have faces, flanks and bellies, and walk on jointed legs whose feet stay planted. The Bile Titan towers over you on stilts, Descants fly at a real height over their own shadow, and bile, burrow mounds and corpses match.
 - In the 2.5D preview, explosions, smoke, fire, muzzle flashes, blood, tracers, orbital beams, falling shells and pods, ash, fog and storms now stand up from the ground, and blasts and gunfire light things from where they really are.
+- 2.5D preview: everything on your side has new art made for the tilted camera: the soldier with every weapon, armour weight, backpack and a cape that lifts as you run, the walker, rover, sentries, gun nests and walls, drop pods, supplies, the Heron and its pad, uplinks, the Warden relay, evacuation, the radar tower, gun battery and the wrecks. Shots and the laser sight leave the real muzzle.
 - 2.5D preview: bugs next to fire and in the torch keep their detail instead of turning white, and blasts light the side that faces them with clean shadows.
 
 ## 2026-12-19 · Playtest and balance pass
