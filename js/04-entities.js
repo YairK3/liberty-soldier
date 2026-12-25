@@ -663,6 +663,7 @@ function lineOfSight(x0, y0, x1, y1) {
     if (rockHit(x, y, 0)) return false;
     for (let k = 0; k < props.length; k++) if (d2(x, y, props[k].x, props[k].y) < 30 * 30) return false;
   }
+  if (G.world.h25 && !h25LosPts(x0, y0, x1, y1)) return false; // 2.5D: ridges, cliffs and crater rims block the view (04j)
   return true;
 }
 /* how far bugs can see you: crouched behind cover helps, sprinting gives you away. Shots make noise. */

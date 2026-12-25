@@ -186,6 +186,7 @@ function genWorld(level) {
   genOutposts(w, level); // enemy installations (06e), own RNG
   genDeckGates(w);
   securePickups(w);
+  if (typeof genHeight25 === 'function') genHeight25(w, level); // 2.5D heightfield (04j), own RNG, null unless the 2.5D switch is on
   return w;
 }
 
@@ -279,6 +280,10 @@ function pushOut(e, r, margin) { // margin: how far past the map edge this entit
   }
   const m = margin || 0;
   e.x = clamp(e.x, r - m, w.W - r + m); e.y = clamp(e.y, r - m, w.H - r + m);
+  if (w.h25) { // 2.5D: cliffs are walls (04j). A long hop (jump pack, teleport) lands on the nearest free ground instead.
+    if (e.h25x != null && d2(e.x, e.y, e.h25x, e.h25y) < 40 * 40) h25Step(e, e.h25x, e.h25y, r); else h25Free(e, r);
+    e.h25x = e.x; e.h25y = e.y;
+  }
 }
 function rockHit(x, y, pad) {
   const list = rocksAt(x, y);

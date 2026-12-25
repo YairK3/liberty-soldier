@@ -24,6 +24,7 @@ function navBegin() {
 
 function navBlocked(x, y, r, avoid) {
   if (x < r || y < r || x > G.world.W - r || y > G.world.H - r) return true;
+  if (G.world.h25 && h25Solid(x, y, r)) return true; // 2.5D cliffs (04j)
   for (const b of rocksAt(x, y)) if (d2(x, y, b.x, b.y) < (b.r * .95 + r) ** 2) return true;
   for (const b of NAV.solids) if (d2(x, y, b.x, b.y) < (b.r + r) ** 2) return true;
   for (const e of EMP.list) if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return true;
@@ -81,6 +82,11 @@ function navSearch(a, tx, ty, avoid) {
 function navWaypoint(a, tx, ty, dt, speed) {
   const n = a.nav || (a.nav = { path: [], check: 0, retry: 0 });
   const path = n.path;
+  if (G.world.h25) { // 2.5D: a cliff between us and the target: follow the flow field round to a ramp (04j)
+    n.fT = (n.fT || 0) - dt;
+    if (n.fT <= 0) { n.fT = .2; n.flow = h25FlowNext(a, tx, ty); }
+    if (n.flow) { if (d2(a.x, a.y, n.flow.x, n.flow.y) < 14 ** 2) n.fT = 0; return n.flow; }
+  }
   n.retry -= dt;
   n.check -= dt;
   if (n.check <= 0) {
