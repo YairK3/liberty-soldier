@@ -53,3 +53,5 @@ jobs:
         run: node tests/view25d.mjs
       - name: The 2.5D light and effects
         run: node tests/lit25.mjs
+      - name: 2.5D camera, falling things and boss
+        run: node tests/director.mjs && node tests/falls.mjs && node tests/diapason25.mjs

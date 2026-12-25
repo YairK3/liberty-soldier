@@ -92,8 +92,9 @@ function updateZoom(dt) {
       if (mouse.focus && !p.dead && !p.mech && !p.car && !p.emp && !G.menu.ready) target *= 0.82;
     }
   }
+  if (V25.on) target = dirZoom(target, dt); // director camera (09b): frames pods, bosses and the Heron
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
-  SCALE = BASE_SCALE * G.zoom;
+  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1);
 }
 
 /* minimap */
@@ -429,8 +430,9 @@ function draw(dt) {
   }
   ctx.lineCap = 'butt';
   // incoming ordnance: shadow grows, a hot streak drops in
-  for (const s of G.strikes) {
-    if (g25 || s.meteor || s.t > 0.3 || s.t <= 0 || !vis(s.x, s.y, 200)) continue;
+  if (is25d()) fallStrikes(vis); // 09b-falls: down the view axis
+  else for (const s of G.strikes) {
+    if (s.meteor || s.t > 0.3 || s.t <= 0 || !vis(s.x, s.y, 200)) continue;
     const k = s.t / 0.3, h = k * 380;
     ctx.fillStyle = 'rgba(0,0,0,' + (0.35 * (1 - k)) + ')'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 4 + s.r * 0.3 * (1 - k), 3 + s.r * 0.2 * (1 - k), 0, 0, TAU); ctx.fill();
     const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
@@ -444,7 +446,8 @@ function draw(dt) {
     const f = clamp(1 - s.t / 1.2, 0, 1);
     ctx.strokeStyle = 'rgba(255,60,40,' + (0.3 + f * 0.6) + ')'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (1.4 - f * 0.4), 0, TAU); ctx.stroke();
-    if (s.meteor && s.t < 0.9 && !g25) { // a burning rock streaks in from the upper left
+    if (s.meteor && s.t < 0.9 && is25d()) { if (!g25) fallMeteor(s); } // 09b-falls
+    else if (s.meteor && s.t < 0.9) { // a burning rock streaks in from the upper left
       const k = s.t / 0.9, hx = s.x - 260 * k, hy = s.y - 420 * k;
       ctx.strokeStyle = 'rgba(255,150,60,.55)'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx - 70, hy - 110); ctx.lineTo(hx, hy); ctx.stroke();
       ctx.fillStyle = '#ffe0a0'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, TAU); ctx.fill(); ctx.lineCap = 'butt';
@@ -460,7 +463,8 @@ function draw(dt) {
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
     const x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
-    if (!vis(x, y, 320) || (V25.on && pl25Hook(pl25AirDone, 'ship-jet')) || paintJet(j, x, y)) continue; // painted (07j)
+    if (V25.on) { if (!pl25Hook(pl25AirDone, 'ship-jet')) fallJet(j, vis); continue; } // queued by pl25Air (07p-pods25), else 09b-falls
+    if (!vis(x, y, 320) || paintJet(j, x, y)) continue; // painted (07j)
     ctx.save(); ctx.translate(x + 60, y + 90); ctx.rotate(j.ang);
     ctx.fillStyle = 'rgba(0,0,0,.25)'; jetShape(); ctx.restore();
     ctx.save(); ctx.translate(x, y); ctx.rotate(j.ang);

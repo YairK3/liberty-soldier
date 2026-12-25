@@ -126,13 +126,14 @@ function drawPadTerm25(tm, on) {
 /* ---------- what flies: the Heron and the strike jets, queued before the flush so their shadows lie under every body ---------- */
 function pl25Air() {
   const s = G.shuttle, p = G.player;
+  if (s && pl25Ok('ship-heron')) fallWashQueue(s); // 09b-falls: the ash its engines blow up
   if (s && pl25Ok('ship-heron')) V25Q.add(s.h > 40 ? POD25.TOP : p.x < s.x - 58 ? s.y - 45 : s.y + 55, drawHeron25, s); // on the ramp he stands in front of it
-  if (G.jets.length && pl25Ok('ship-jet')) for (const j of G.jets) { const d = -1400 + j.t / j.max * 2800; if (inView(j.x + Math.cos(j.ang) * d, j.y + Math.sin(j.ang) * d, 420)) V25Q.add(POD25.TOP + 1, drawJet25, j, d); }
+  if (G.jets.length && pl25Ok('ship-jet')) for (const j of G.jets) { const d = jetDist25(j); if (inView(j.x + Math.cos(j.ang) * d, j.y + Math.sin(j.ang) * d, 420)) V25Q.add(POD25.TOP + 1, drawJet25, j, d); }
 }
 function pl25AirDone(n) { return pl25Ok(n); }
 const HER25 = { jet: [[-32, 62, 47], [-32, -62, 47]], red: [-20, -74, 88], grn: [-20, 74, 88], gun: [67, 43, 31] };
 function drawHeron25(s) {
-  const h = s.h, p = G.player, P = PL25, fly = h > 45, t = G.t; pl25Begin(s.x, s.y, h);
+  const h = heronAt(s).h, p = G.player, P = PL25, fly = h > 45, t = G.t; pl25Begin(s.x, s.y, h); // heronAt (09b-falls): it brakes into the touchdown
   if (P.shade) { P.a = clamp(1 - h / 900, 0.3, 1); pl25Cell('ship-heron', fly ? 0 : s.ramp > 0.5 ? 2 : 1); pl25End(); return; }
   const under = h < 60 && s.state !== 'leave' && !p.dead && p.x > s.x - 62 && p.x < s.x + 150 && p.y > s.y - 125 && p.y < s.y + 55, o = s.fa === undefined ? 1 : s.fa; // see the soldier under the hull
   P.a = s.fa = o + ((under ? 0.5 : 1) - o) * 0.09; P.ga = 0.9;
@@ -164,13 +165,13 @@ function pl25PodLights(L, E, w, vis) {
   if (vis(e.x, e.y, 200)) {
     if (ex) { for (let k = 0; k < 6; k++) { const a = k / 6 * TAU, x = e.x + Math.cos(a) * 92, y = e.y + Math.sin(a) * 92; if (k % 3) L(x, y, 110, '255,240,200', 0.5); if (!pods25Down() || k === 1 || k === 2) E(x, up(x, y, k % 3 ? 22 : 5), 9, '255,250,220', 0.9); } L(e.x, e.y, 260, '255,210,80', 0.45 + 0.1 * Math.sin(t * 3)); }
     if (e.term) E(e.term.x, up(e.term.x, e.term.y, 26), 12, '255,210,80', ex ? 0.7 : 0.1); }
-  const s = G.shuttle;
-  if (s) { for (const m of HER25.jet) E(s.x + m[0], up(s.x, s.y + m[1], s.h + m[2]), 26, '255,170,80', s.h > 45 ? 0.9 : 0.4);
+  const s = G.shuttle, hh = s ? heronAt(s).h : 0;
+  if (s) { for (const m of HER25.jet) E(s.x + m[0], up(s.x, s.y + m[1], hh + m[2]), 26, '255,170,80', hh > 45 ? 0.9 : 0.4);
     if (s.state !== 'leave') for (let k = 0; k < 2; k++) { const a = t * 1.4 + k * Math.PI; L(e.x + Math.cos(a) * 70, e.y + Math.sin(a) * 50, 120, '220,240,255', 0.7); } }
   for (const m of w.samples) if (!m.taken && vis(m.x, m.y, 20)) E(m.x, up(m.x, m.y, 7), 12, m.rare ? '255,150,50' : '120,255,140', 0.45);
   for (const c of w.caches) if (!c.open && vis(c.x, c.y, 20) && Math.sin(t * 4 + c.x) > 0) E(c.x + 9, up(c.x, c.y + 9, 11), 7, '157,255,106', 0.7);
   for (const m of G.mines) if (m.arm <= 0 && Math.sin(m.blink * 4) > 0.3) E(m.x, up(m.x, m.y, 6), 8, '255,60,40', 0.9);
   for (const n of G.nades) if (n.fuse < 0.5 && Math.sin(t * 40) > 0) E(n.x, up(n.x, n.y, (n.h || 0) + 5), 10, '255,255,90', 1);
-  for (const j of G.jets) { const d = -1400 + j.t / j.max * 2800, ca = Math.cos(j.ang), sa = Math.sin(j.ang), x = j.x + ca * d, y = j.y + sa * d; E(x - ca * 50, up(x, y - sa * 50, POD25.JET), 30, '255,170,90', 1); L(x, y, 160, '255,200,150', 0.3); }
+  for (const j of G.jets) { const d = jetDist25(j), ca = Math.cos(j.ang), sa = Math.sin(j.ang), x = j.x + ca * d, y = j.y + sa * d; E(x - ca * 50, up(x, y - sa * 50, POD25.JET), 30, '255,170,90', 1); L(x, y, 160, '255,200,150', 0.3); }
 }
 function pods25FallLight(L, E, q) { const f = pl25FallK(q), a = pl25FallPt(q.x, q.y, f), x = a.x, y = a.y; L(x, y, 90 + (1 - f) * 170, '255,170,80', 0.9); E(x, y, 40, '255,190,110', 0.9); }

@@ -1636,7 +1636,7 @@ function drawLobs(vis) {
 /* the orbital laser: an additive beam built from multi-stop gradients across its width (red haze, orange body, white-hot core),
    a flickering scorch pool where it touches down and a ring of heat shimmer */
 function drawOrbitalLaser(L) {
-  const go = ctx.globalCompositeOperation, ang = Math.atan2(-900, 260), len = Math.hypot(260, 900), fl = 1 + Math.sin(G.t * 47) * 0.08 + Math.sin(G.t * 29) * 0.05;
+  const v25 = is25d(), go = ctx.globalCompositeOperation, ang = v25 ? -Math.PI / 2 : Math.atan2(-900, 260), len = v25 ? Math.max(200, L.y - strikeTop() + 60) : Math.hypot(260, 900) /* 2.5D: straight down the view axis */, fl = 1 + Math.sin(G.t * 47) * 0.08 + Math.sin(G.t * 29) * 0.05;
   ctx.fillStyle = 'rgba(30,6,2,.4)'; ctx.beginPath(); ctx.arc(L.x, L.y, 34, 0, TAU); ctx.fill(); // scorched ground under it
   ctx.globalCompositeOperation = 'lighter';
   ctx.save(); ctx.translate(L.x, L.y); ctx.rotate(ang);
@@ -1862,6 +1862,7 @@ function drawExtractPad(e, on) {
 /* the Heron dropship: shadow sweeps in, then the ship with engine glows; the ramp drops when it has landed */
 function drawHeron(s) {
   if (V25.on && pl25Hook(pl25AirDone, 'ship-heron')) return; // queued by pl25Air
+  if (is25d() && fallHeron(s)) return; // 09b-falls
   if (paintHeron(s)) return;
   const x = s.x, y = s.y, h = s.h, lift = h * 0.35, sc = 1 + h / 1500;
   ctx.globalAlpha = clamp(0.5 - h / 1600, 0.12, 0.5); ctx.fillStyle = '#000';

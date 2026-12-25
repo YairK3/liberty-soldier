@@ -45,7 +45,7 @@ function g25Queue() {
   const p = G.player; if (p.dropT > 0 && p.reinforce) sky25Column(p.x, p.y, '90,170,255', 1);
   if (p.dropT > 0 && p.dropT < 1.1) sky25Shell(p.x, p.y, 1 - p.dropT / 1.1, 'pod', p);
   for (const q of G.pods) if (!q.landed) sky25Shell(q.x, q.y, 1 - q.fall, 'pod', q);
-  for (const s of G.strikes) { const T = s.meteor ? 0.9 : s.r >= 140 ? 0.5 : 0.32; if (s.t > 0 && s.t < T) sky25Shell(s.x, s.y, 1 - s.t / T, s.meteor ? 'meteor' : s.r >= 140 ? 'bomb' : 'shell'); }
+  for (const s of G.strikes) { const T = s.meteor ? 0.9 : s.r >= 140 ? 0.5 : 0.32; if (s.t > 0 && s.t < T && !fallOwns(s)) sky25Shell(s.x, s.y, 1 - s.t / T, s.meteor ? 'meteor' : s.r >= 140 ? 'bomb' : 'shell'); }
   // the air
   const w = G.world, V = G25.view || (G25.view = {}); V.x0 = C.ox; V.y0 = C.oy; V.x1 = C.ox + W; V.y1 = C.oy + H;
   if (FX.weather && !G.tut) {
