@@ -101,7 +101,7 @@ function t25MawParts(m) {
 }
 function t25Maw(m) { // t25Live: true when the standing mouth is drawn
   const w = G.world; if (!pimg('t25/maw') || !pimg('t25/tentacle')) return false; const P = t25MawParts(m), z = t25Z(w, m), p = 0.5 + 0.5 * Math.sin(G.t * 1.9 + m.ph);
-  return t25Sprite('maw', P.i, m.x, m.y, z, P.k * (1 + 0.012 * p), 1, 0.3 + 0.35 * p);
+  return t25Sprite('maw', P.i, m.x, m.y, z, P.k * (1 + 0.012 * p), 1, 0.1 + 0.16 * p);
 }
 const T25_BEND = 9;
 function t25Bent(g, im, e, i, q, sw, S, v) { // draw cell i of a sheet (e = its size against the colour sheet) with the top swung sideways by sw
@@ -120,7 +120,7 @@ function t25Tentacle(o) {
 function t25BoneSkin(b) { // eight carcasses, one per direction: the nearest to the angle the map gave it
   if (b.t25) return b.t25; const i = ((Math.round(b.rot / (Math.PI / 4)) % 8) + 8) % 8, k = b.len / 105, V = T25S['p25-bones'].v[i]; return b.t25 = { i, k, r: 34 * k, h: V[3] * k };
 }
-function t25Bones(b) { const w = G.world, s = t25BoneSkin(b), z = t25Z(w, b); t25Sprite('p25-bones', s.i, b.x, b.y, z, s.k, v25Fade(b, b.x, b.y - z * T25R.K, s.r, s.h), 0); }
+function t25Bones(b) { const w = G.world, s = t25BoneSkin(b), z = t25Z(w, b); t25Sprite('p25-bones', s.i, b.x, b.y, z, s.k, Math.max(0.72, v25Fade(b, b.x, b.y - z * T25R.K, s.r, s.h)), 0); } // low and open: it never needs to fade far
 /* small debris stamped upright into a finished tile (its frame is squashed later, so a sprite is stretched back) */
 function t25Litter(w, g, k, x0, y0, SZ) {
   const im = pimg('t25/p25-litter'); if (!im) return; const S = T25S['p25-litter'], K = T25R.K;
@@ -174,7 +174,7 @@ function t25Lights(L0, gg, w, vis) {
   t25Glow(gg); gg.save(); gg.globalCompositeOperation = 'lighter';
   for (const c of w.cracks) if (vis(c.x, c.y, c.r + 60)) { const p = 0.2 + 0.05 * Math.sin(t * 2 + c.ph); for (const l of c.lines) for (let k = 2; k < l.length; k += 2) L((l[k] + l[k - 2]) / 2, (l[k + 1] + l[k - 1]) / 2 - t25At(w, l[k], l[k + 1]) * K, 85, '255,120,45', p); }
   for (const o of w.pools) if (vis(o.x, o.y, o.r * 3)) L(o.x, up(o, 0), o.r * 3.2, '255,120,45', 0.4);
-  for (const m of w.maws) if (vis(m.x, m.y, m.r * 3)) { const p = 0.5 + 0.5 * Math.sin(t * 1.9 + m.ph), P = t25MawParts(m); t25GlowSprite(gg, 'maw', P.i, m.x, m.y, t25Z(w, m), P.k, 0.45 + 0.35 * p); L(m.x, up(m, 0), m.r * 3, '255,50,60', 0.25 + 0.15 * p); }
+  for (const m of w.maws) if (vis(m.x, m.y, m.r * 3)) { const p = 0.5 + 0.5 * Math.sin(t * 1.9 + m.ph), P = t25MawParts(m); t25GlowSprite(gg, 'maw', P.i, m.x, m.y, t25Z(w, m), P.k, 0.28 + 0.25 * p); L(m.x, up(m, 0), m.r * 3, '255,50,60', 0.25 + 0.15 * p); }
   for (const rk of w.rocks) { if (!vis(rk.x, rk.y, rk.r * 1.2)) continue; const v = t25Skin(w, rk); if (!v.glow) continue; const f = 0.75 + 0.25 * Math.sin(t * 1.7 + rk.x);
     t25GlowSprite(gg, v.n, v.i, rk.x, rk.y, t25Z(w, rk), v.k, 0.6 * f); L(rk.x, up(rk, 8), rk.r * 2, '255,110,40', 0.14 * f); }
   for (const o of t25Deco(w).trees) if (vis(o.x, o.y, 60)) t25GlowSprite(gg, 'p25-tree', o.i, o.x, o.y, t25Z(w, o), o.k, 0.5);
