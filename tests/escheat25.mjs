@@ -92,7 +92,7 @@ try {
   }
   check(await p2d.evaluate(() => !Object.keys(PAINT.img).some(k => /^e25-/.test(k))), 'with the switch off its sheets are never asked for');
   const pos = page => page.evaluate(() => { const p = G.player; G.aliens.length = 0; G.colossi.length = 0; G.coloN = 0; Math.random = mulberry32(3); const B = __g.spawnColossus('foundry', p.x, p.y - 300); B.dropT = 2; for (let i = 0; i < 400; i++) { __step(1); p.hp = 1e9; } return B.parts.map(a => [Math.round(a.x * 10), Math.round(a.y * 10)]).join(';') + '|' + G.aliens.length; });
-  const [x, y] = await Promise.all([pos(p25), pos(p2d)]); check(x === y, 'hitboxes, feet and squads are the same with the switch on and off');
+  const [x, y] = await Promise.all([pos(p25), pos(p2d)]); if (x !== y) console.log(x + '\n' + y); check(x === y, 'hitboxes, feet and squads are the same with the switch on and off');
   const life = page => page.evaluate(() => { const p = G.player; let frames = 0, tick = 0; const B = G.colossi[0]; coloHit(B.gun, 1e6, 1, 0, false, 9); // the chin gun goes first
     for (const gfx of ['high', 'low']) { SAVE.gfx = gfx; for (let i = 0; i < 160; i++) { __step(1); p.hp = 1e9; if (i % 8 === 0) { draw(1 / 60); frames++; } } } SAVE.gfx = 'high';
     const gun = !!B.gunDead; if (V25.on) { const r = Math.random; let n = 0; const c = () => { n++; return 0.5; }; Math.random = c; for (let i = 0; i < 60; i++) e25Tick(B, 1 / 60); tick = n; Math.random = r; }
