@@ -76,6 +76,7 @@ function lit25Atlas(col, n, h, hMax) {
   if (!GLX.pass(s, LIT25_CONV, [['u_c', col], ['u_n', n], ['u_hh', h]], (gl, U) => { gl.uniform2f(U.u('u_px'), 1 / w, 1 / hh); gl.uniform1f(U.u('u_sy'), V25.KY); gl.uniform1f(U.u('u_hz'), V25.KZ); gl.uniform1f(U.u('u_hk'), (hMax || 255) / LIT25.HMAX); })) { s.destroy(); return null; }
   LIT25_AT.set(col, s); return s;
 }
+function lit25Drop(col) { const s = LIT25_AT.get(col); if (s) { s.destroy(); LIT25_AT.delete(col); } } // the colour image is gone for good
 if (typeof GLX !== 'undefined') GLX.onRestore(() => { LIT25.ep++; }); // a lost context empties them
 
 /* a point light for this frame: world x, y, height h (units), radius r, colour 'r,g,b' or [r,g,b] (0-255), intensity a,
