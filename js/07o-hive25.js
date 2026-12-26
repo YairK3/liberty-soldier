@@ -6,6 +6,7 @@
    from sceneryDeco's scatter; groves are places picked by a random row of their own, so no seed shifts. Plants never collide. */
 /* T25S: written by tools/bake/t25-table.mjs */
 Object.assign(T25S, {
+  'hv-bones': { c: [560,456], cols: 4, u: 5, hz: 60, g: 0, s: [420,392, 2.5, 175, 217], v: [[278, 250.2, 50, 39.4], [278, 249, 50, 32.6], [278, 249.8, 50, 33.4], [278, 249.8, 50, 37.5], [278, 249.7, 50, 34.9], [278, 250.8, 50, 35.6], [278, 249.4, 50, 30.1], [278, 249.1, 50, 38.6]] },
   'hv-egg': { c: [256,288], cols: 4, u: 6, hz: 40, g: 1, s: [180,150, 3, 66, 84], v: [[128, 188, 16, 28], [128, 188, 15, 27], [128, 188, 18, 28], [128, 188, 15, 27]] },
   'hv-fungus': { c: [384,400], cols: 4, u: 5, hz: 90, g: 1, s: [288,216, 2, 96, 128], v: [[192, 272, 12, 45.5], [192, 272, 14.3, 58.6], [192, 272, 9.8, 28.6], [192, 272, 12.9, 56.2], [192, 272, 10.6, 37.1], [192, 272, 7.5, 22], [192, 272, 15.2, 60.7], [192, 272, 10.2, 47.1]] },
   'hv-grass': { c: [312,264], cols: 4, u: 6, hz: 40, g: 0, s: [192,144, 3, 72, 84], v: [[156, 190, 11, 21.8, 0], [156, 190, 8.8, 20.8, 0], [156, 190, 12.6, 27.2, 0], [156, 190, 10.4, 20.2, 0], [156, 190, 7.2, 11.1, 0], [156, 190, 13.8, 31.5, 0], [156, 190, 11.6, 21.1, 0], [156, 190, 7.7, 11.3, 0], [156, 190, 9.9, 21.6, 0], [156, 190, 6.1, 15.3, 0], [156, 190, 13.2, 27.1, 0], [156, 190, 9.3, 17.2, 0]] },
@@ -13,8 +14,8 @@ Object.assign(T25S, {
   'hv-litter': { c: [224,240], cols: 4, u: 80, hz: 2, g: 0, s: [224,192, 60, 86, 100], v: [[112, 144, 1, 0.4, 0], [112, 144, 1, 0.3, 0], [112, 144, 1, 0.6, 0], [112, 144, 1, 0.6, 0], [112, 144, 1, 0.3, 0], [112, 144, 1, 0.5, 0], [112, 144, 1, 0.6, 0], [112, 144, 1, 0.6, 0], [112, 144, 1, 0.4, 0], [112, 144, 1, 0.5, 0], [112, 144, 1, 0.6, 0], [112, 144, 1, 0.4, 0], [112, 144, 1, 0.3, 0], [112, 144, 1, 0.4, 0], [112, 144, 1, 0.4, 0], [112, 144, 1, 0.5, 0]] },
   'hv-plant': { c: [432,400], cols: 4, u: 5, hz: 90, g: 0, s: [272,208, 2, 96, 120], v: [[216, 272, 13, 29.2, 0], [216, 272, 13, 17.4, 0], [216, 272, 13, 32.7, 0], [216, 272, 13, 18.2, 0], [216, 272, 13, 22.1, 0], [216, 272, 12, 34.8, 0], [216, 272, 12, 41.7, 0], [216, 272, 12, 52.8, 0], [216, 272, 12, 39.4, 0], [216, 272, 13, 46.2, 0], [216, 272, 13, 38.1, 0], [216, 272, 13, 56, 0]] },
   'hv-resin': { c: [320,300], cols: 3, u: 5, hz: 40, g: 1, s: [240,204, 3, 90, 108], v: [[160, 196, 17, 19], [160, 196, 16, 21], [160, 196, 19, 18], [160, 196, 17, 20], [160, 196, 17, 26], [160, 196, 19, 18]] },
-  'hv-rocks-l': { c: [1024,1152], cols: 4, u: 400, hz: 2, g: 0, s: [1024,832, 256, 372, 452], v: [[512, 692, 1, 1, 0], [512, 692, 1, 1.2, 0], [512, 692, 1, 1, 0], [512, 692, 1, 1.1, 0], [512, 692, 1, 1.3, 0], [512, 692, 1, 0.9, 0], [512, 692, 1, 0.7, 0], [512, 692, 1, 1.2, 0]] },
-  'hv-rocks': { c: [512,576], cols: 4, u: 200, hz: 2, g: 0, s: [512,416, 128, 186, 226], v: [[256, 346, 1, 1, 0], [256, 346, 1, 1.4, 0], [256, 346, 1, 1.1, 0], [256, 346, 1, 1.2, 0], [256, 346, 1, 1.1, 0], [256, 346, 1, 1.2, 0], [256, 346, 1, 1.3, 0], [256, 346, 1, 0.8, 0], [256, 346, 1, 1.2, 0], [256, 346, 1, 0.9, 0], [256, 346, 1, 1.1, 0], [256, 346, 1, 1.3, 0], [256, 346, 1, 1.1, 0], [256, 346, 1, 1.4, 0], [256, 346, 1, 0.9, 0], [256, 346, 1, 1, 0]] },
+  'hv-rocks-l': { c: [1024,1152], cols: 4, u: 400, hz: 2, g: 0, s: [512,416, 128, 186, 226], v: [[512, 692, 1, 1, 0], [512, 692, 1, 1.2, 0], [512, 692, 1, 1, 0], [512, 692, 1, 1.1, 0], [512, 692, 1, 1.3, 0], [512, 692, 1, 0.9, 0], [512, 692, 1, 0.7, 0], [512, 692, 1, 1.2, 0]] },
+  'hv-rocks': { c: [512,576], cols: 4, u: 200, hz: 2, g: 0, s: [256,208, 64, 93, 113], v: [[256, 346, 1, 1, 0], [256, 346, 1, 1.4, 0], [256, 346, 1, 1.1, 0], [256, 346, 1, 1.2, 0], [256, 346, 1, 1.1, 0], [256, 346, 1, 1.2, 0], [256, 346, 1, 1.3, 0], [256, 346, 1, 0.8, 0], [256, 346, 1, 1.2, 0], [256, 346, 1, 0.9, 0], [256, 346, 1, 1.1, 0], [256, 346, 1, 1.3, 0], [256, 346, 1, 1.1, 0], [256, 346, 1, 1.4, 0], [256, 346, 1, 0.9, 0], [256, 346, 1, 1, 0]] },
   'hv-sac': { c: [320,344], cols: 4, u: 6, hz: 40, g: 1, s: [216,180, 3, 84, 96], v: [[160, 200, 21, 23], [160, 200, 21, 20], [160, 200, 24, 23], [160, 200, 22, 20]] },
   'hv-spire': { c: [720,800], cols: 4, u: 4, hz: 200, g: 1, s: [492,288, 1.5, 132, 192], v: [[360, 584, 52, 172], [360, 584, 47, 149], [360, 584, 61, 143], [360, 584, 53, 150]] },
   'hv-stalk': { c: [400,560], cols: 4, u: 4, hz: 150, g: 1, s: [384,224, 2, 80, 144], v: [[200, 456, 23, 104], [200, 456, 27, 126], [200, 456, 26, 98], [200, 456, 23, 114]] },
@@ -73,8 +74,8 @@ function hv25Fly(g, i, t) { const a = i * 2.399 + g.x, d = Math.sqrt((i + 0.5) /
 function hv25FlyDraw(o) { const s = lightSprite('190,255,110'), r = 5; ctx.save(); v25Up(ctx, o.x, o.y, o.z); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = o.a; ctx.drawImage(s, -r, -r, r * 2, r * 2); ctx.drawImage(s, -1.4, -1.4, 2.8, 2.8); ctx.restore(); }
 
 T25_KITS.hive = {
-  mats: ['hv-soil', 'hv-clay', 'hv-damp', 'hv-gravel', 'hv-wall', 'hv-dirt', 'hv-moss', 'hv-slab'], plateaus: 4, trenches: 3, rockLight: '120,255,60', bones: 'p25-bones', emK: 0.7,
-  sheets: ['egg-dead', 'hole-dead', 'stalk-dead', 'maw', 'tentacle', 'p25-bones', 'hv-egg', 'hv-fungus', 'hv-grass', 'hv-hole', 'hv-litter', 'hv-plant', 'hv-resin', 'hv-rocks', 'hv-rocks-l', 'hv-sac', 'hv-spire', 'hv-stalk', 'hv-tree'],
+  mats: ['hv-soil', 'hv-clay', 'hv-damp', 'hv-gravel', 'hv-wall', 'hv-dirt', 'hv-moss', 'hv-slab'], plateaus: 4, trenches: 3, rockLight: '120,255,60', emK: 0.7,
+  sheets: ['egg-dead', 'hole-dead', 'stalk-dead', 'maw', 'tentacle', 'hv-bones', 'hv-egg', 'hv-fungus', 'hv-grass', 'hv-hole', 'hv-litter', 'hv-plant', 'hv-resin', 'hv-rocks', 'hv-rocks-l', 'hv-sac', 'hv-spire', 'hv-stalk', 'hv-tree'],
   lit: { sun: [1, 0.94, 0.84], sunK: 2.25, sky: [0.60, 0.70, 0.86], skyK: 0.4, bounce: [0.54, 0.40, 0.30], bounceK: 0.22 },
   masks(w, m, near) { // r acid, g gravel round rocks, b mud
     for (const p of w.pools) if (near(p.x, p.y, p.r * 1.7)) for (let i = 0; i < 12; i++) { smoothBlob(m, p.x, p.y, p.r * (1.5 - i * 0.075), p.edge); m.fillStyle = 'rgba(255,0,0,.085)'; m.fill(); }
@@ -103,7 +104,7 @@ T25_KITS.hive = {
     for (const o of hv25Grow(w).trees) if (o.n === 'hv-fungus' && vis(o.x, o.y, 90)) L(o.x, up(o, 22), 80 * o.k, '150,255,90', 0.2 + 0.04 * Math.sin(G.t * 1.2 + o.ph));
     if (DN.dark > 0.15) for (const g of w.hv25.groves) if (g.f && vis(g.x, g.y, g.s)) for (const o of g.f) if (o.a > 0.1) L(o.x, o.y - o.z * T25R.K, 26, '190,255,110', 0.3 * o.a);
   },
-  nest: { hole: 'hv-hole', stalk: 'hv-stalk', sac: 'hv-sac', egg: 'hv-egg', floorTint: [1.25, 1.22, 0.74], light: '130,255,70' },
+  nest: { hole: 'hv-hole', stalk: 'hv-stalk', sac: 'hv-sac', egg: 'hv-egg', 'p25-bones': 'hv-bones', floorTint: [1.25, 1.22, 0.74], light: '130,255,70' },
   glsl: `  float up = smoothstep(18.0, 34.0, z), low = smoothstep(-8.0, -22.0, z), edge = (n3 - 0.5);
   float water = mk2.r, moss = mk2.g, flat_ = 1.0 - smoothstep(0.25, 0.6, slope);
   float wClay = smoothstep(0.50, 0.60, n1 + (n2 - 0.5) * 0.45) * flat_ * (1.0 - moss) * (1.0 - low);
@@ -113,7 +114,7 @@ T25_KITS.hive = {
   float wSlab = smoothstep(0.55, 0.64, fb(p / 200.0 + 91.0) + 0.12 * up + 0.1 * crest) * (1.0 - water) * 0.95;
   float wDirt = smoothstep(0.32, 0.75, slope) * 1.5;
   Mat G0 = ground(0, p, 512.0), G1 = ground(1, p, 420.0), G2 = ground(2, p, 512.0), G3 = ground(3, p, 440.0), G5 = ground(5, p, 170.0), G6 = ground(6, p, 512.0), G7 = ground(7, p, 512.0);
-  if (slope > 0.4) { Mat S5 = wall(5, vec3(p, z), g2, N0, 150.0); S5.c *= 0.62 + 0.75 * vn(p / 17.0) * vn(vec2(p.x + p.y, z * 2.5) / 9.0) * 1.6; vec2 dn = normalize(-g2 + 1e-5); S5.n = vec3((S5.n - N0 * dot(S5.n, N0)).xy, 1.0); G5 = mixm(G5, S5, smoothstep(0.4, 0.9, slope)); G5.c = mix(G5.c, G3.c * vec3(0.9, 0.72, 0.6), smoothstep(0.55, 0.7, vn(p / 23.0) * 0.5 + G3.h * 0.4) * 0.8); }
+  if (slope > 0.4) { Mat S5 = wall(5, vec3(p, z), g2, N0, 150.0); S5.c = mix(S5.c, G0.c * 0.85, 0.35); S5.c *= 0.62 + 0.75 * vn(p / 17.0) * vn(vec2(p.x + p.y, z * 2.5) / 9.0) * 1.6; vec2 dn = normalize(-g2 + 1e-5); S5.n = vec3((S5.n - N0 * dot(S5.n, N0)).xy, 1.0); G5 = mixm(G5, S5, smoothstep(0.4, 0.9, slope)); G5.c = mix(G5.c, G3.c * vec3(0.9, 0.72, 0.6), smoothstep(0.55, 0.7, vn(p / 23.0) * 0.5 + G3.h * 0.4) * 0.8); }
   G5.c *= vec3(0.80, 0.92, 0.96); { float ml = dot(G6.c, vec3(0.3, 0.6, 0.1)); G6.c = mix(vec3(ml) * vec3(0.86, 1.06, 0.52), G6.c * vec3(0.74, 0.84, 0.95), 0.42) * 0.92; } G7.c *= vec3(0.70, 0.74, 0.80); G1.c *= vec3(0.86, 0.87, 0.90);
   float b0 = 0.5 + G0.h * 0.4, b1 = wClay * 1.1 + G1.h * 0.35 * step(0.01, wClay), b2 = wDamp + G2.h * 0.4 * step(0.01, wDamp), b3 = wScr + G3.h * 0.5 * step(0.01, wScr), b5 = wDirt + G5.h * 0.4 * step(0.01, wDirt), b6 = wMoss + G6.h * 0.5 * step(0.01, wMoss), b7 = wSlab + G7.h * 0.4 * step(0.01, wSlab);
   float m = max(max(max(b0, b1), max(b2, b3)), max(b5, max(b6, b7))) - 0.2; b0 = max(b0 - m, 0.0); b1 = max(b1 - m, 0.0); b2 = max(b2 - m, 0.0); b3 = max(b3 - m, 0.0); b5 = max(b5 - m, 0.0); b6 = max(b6 - m, 0.0); b7 = max(b7 - m, 0.0); float bs = 1.0 / (b0 + b1 + b2 + b3 + b5 + b6 + b7);
@@ -126,7 +127,7 @@ T25_KITS.hive = {
     float ledge = smoothstep(0.25, 0.65, wn.z) * smoothstep(0.35, 0.7, wh), ms = smoothstep(0.42, 0.62, vn(p / 34.0) * 0.6 + vn(vec2(p.x + p.y, z) / 9.0) * 0.3 + ledge * 0.35); wc = mix(wc, mix(vec3(0.052, 0.070, 0.016), vec3(0.150, 0.150, 0.034), wh) * 1.1, ms * 0.72);
     alb = mix(alb, wc, steep); N = normalize(mix(N, wn, steep)); rel = mix(rel, wh, steep); gl *= 1.0 - steep; }
   alb *= 1.0 + 0.25 * crest * (1.0 - steep) * smoothstep(0.3, 0.7, n3);
-  float mud = smoothstep(0.3, 0.62, mk.b + edge * 0.9 * step(0.02, mk.b)); alb = mix(alb, vec3(0.052, 0.032, 0.020) * (0.7 + 0.8 * rel), mud * 0.82); N = normalize(mix(N, N0, mud * 0.55)); gl = max(gl, mud * 1.5 * smoothstep(0.65, 0.35, rel));
+  float mud = smoothstep(0.3, 0.62, mk.b + (edge * 0.6 + (fb(vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 34.0) - 0.5) * 1.3) * step(0.02, mk.b)); alb = mix(alb, vec3(0.052, 0.032, 0.020) * (0.7 + 0.8 * rel), mud * 0.82); N = normalize(mix(N, N0, mud * 0.55)); gl = max(gl, mud * 1.5 * smoothstep(0.65, 0.35, rel));
   // still water: the bed shows through at the shore, scum gathers at the edge
   if (water > 0.02) { float wv = water + edge * 0.10 + (vn(p / 7.0) - 0.5) * 0.05, in_ = smoothstep(0.46, 0.50, wv), dep = smoothstep(0.48, 0.95, wv); alb *= 1.0 - 0.45 * smoothstep(0.2, 0.46, wv) * (1.0 - in_); // the wet shore
     vec3 bed = mix(alb * vec3(0.50, 0.55, 0.42), vec3(0.012, 0.024, 0.021), 0.35 + 0.65 * dep); float scum = smoothstep(0.60, 0.70, fb(p / 26.0 + 7.0) + (1.0 - dep) * 0.12) * (0.4 + 0.6 * G6.h); bed = mix(bed, vec3(0.040, 0.056, 0.020) * (0.45 + 1.1 * vn(p / 1.6)), scum * (0.45 + 0.5 * vn(p / 5.0)));

@@ -62,5 +62,19 @@ Trees and litter have no collision. Everything sinks when the ground under it is
 tentacles stand in the depth queue and sway live (`t25Bent`: slices of one sprite, each sheared a little more than the one below).
 There are eight carcasses, one per direction; `t25BoneSkin` picks the nearest to the bone's `rot`. All are looks only, no collision.
 
+## The hive kit (`js/07o-hive25.js`, planets 1, 4, 7, 10)
+
+- **Ground.** Eight materials `m-hv-*` (soil, clay, damp, gravel, wall, dirt, moss, slab; `tools/bake/hive25_mats.py`). Masks: acid, gravel round rocks, mud;
+  water, moss, sulphur cracks. Water, acid and mud are painted by the shader; `hv25Live` adds the slow sheen and the bubbles on top.
+- **Growth.** `hv25Grow(w)` (own random numbers, cached in `w.hv25`) turns the flat map's tufts, clumps and resin into standing plants and adds up to 24 groves:
+  moss underfoot, a tree or a clump of giant fungi, ferns and flowers, reeds along the water. Looks only, nothing collides. `hv25Plant` sways a plant with the
+  wind and bends it away from the soldier through the last argument of `t25Sprite` (`lean`: the top shifted sideways per unit of height).
+- **Nests** use the hive's own sheets (`hv-hole`, `hv-stalk`, `hv-sac`, `hv-egg`): olive horn, brown amber, green glow; rocks near a nest become `hv-spire`.
+- **Night.** Fireflies over the groves (`hv25Fly`), glowing fungi, acid and nests. Fog, dust storm and acid rain are the shared 2.5D weather (08g).
+- **Sheets.** `hiverock25.js`, `hiveflora25.js`, `hivenest25.js`, and `props25.js only=bones set=hive`, all through `scenery.mjs`; then
+  `t25-halve.py hv-rocks hv-rocks-l` (halves normals and shadows, 70 MB less) and `t25-table.mjs`. Plants are clouds of surface samples, so a branch throws
+  the shadow of a branch; the head comment of each baker has the commands.
+- **Memory.** Sheets about 220 MB, materials 230 MB (shared by every tile).
+
 **Known limits.** The height in the normal buffer is above the thing's own foot, so lights on top of a plateau are slightly off for sprites.
 The bug camps (forts, Burst-Pod Bed, Bile Mound) are still the top-down art. Cost on a real graphics card has not been measured.

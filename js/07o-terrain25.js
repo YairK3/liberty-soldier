@@ -37,7 +37,6 @@ const T25R = {
      queue(w, vis), live(w, vis)   standing things of its own (v25Put) / flat live things after the tiles
      lights(L, gg, w, vis, up)     replaces the light of cracks and pools;  rockLight: colour of glowing rocks
      nest       { hole, stalk, ...: other sheets for the shared hive, floor: 't25/...' (with -n), floorTint: [r, g, b], light: 'r,g,b' }
-     bones      another sheet for the carcasses (same eight directions as p25-bones)
      plateaus, trenches   how many of each at least (default 3) */
 const T25_KITS = {};
 const t25KitOf = w => w && w.pal && T25_KITS[w.pal.deco] || null;
