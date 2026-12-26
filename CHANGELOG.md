@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-26 · 2.5D view, the rest of the game (off by default)
+- 2.5D view: the Escheat, the Tithe's final boss (mission 12), is now a walking foundry tower that rises far above the screen. It stamps on four jointed legs, slams its belly doors open to drop squads, smokes and burns as you hurt it, and its tower topples to the ground when it dies. Brackets mark the chin gun, the open belly and the furnace core at the back.
+- 2.5D view: pod drops, blasts, the Heron's landing and the Diapason throw up snow on frost planets and brown earth on hive planets, and the camera also pulls back for the Tithe's largest machines.
 - 2.5D view: each mission now loads only its own art before the drop, with a thin progress bar on the dark screen, and lets go of the last mission's. A fight needs about 200 MB less graphics memory.
 - 2.5D view: fire whirls are now tall turning columns of fire that lean, throw embers and light the ground, and cryo geysers shoot up as jets of steam with a ring of frost and flying ice.
 

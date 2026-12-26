@@ -209,7 +209,7 @@ function d25Ground(B, vis) {
   if (!is25d()) return false;
   if (!d25Ready()) return false;
   D25K.n = 0; d25Chunks(); d25Warm(); d25DrawCracks(vis);
-  for (const q of D25.DEB) if (!q.e && q.s > 8) { const h = q.h - groundZ(q.x, q.y), x = q.x + h * D25.SX, y = q.y + h * D25.SY; if (!vis(x, y, 40)) continue; ctx.fillStyle = 'rgba(0,0,0,' + (0.3 * clamp(1 - h / 500, 0.15, 1) * clamp(q.life * 2, 0, 1)).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(x, y, q.s, q.s * 0.7, 0, 0, TAU); ctx.fill(); }
+  d25DebrisShade(vis);
   if (!coloSurfaced(B)) { if (!B.dead && vis(B.x, B.y, 260)) d25Mound(B); return true; }
   if (B.dead && B.deadT >= 30) return true;
   const N = d25Spine(B), g = ctx, Hs = d25Holes(B);
@@ -285,12 +285,17 @@ function d25Mound(B) {
 function d25Air(B, vis) {
   if (!is25d()) return false;
   if (!d25Ready()) return false; // (d25Ground fell back to the old art too)
+  d25DrawDebris(); d25Marks(B); return true;
+}
+function d25DebrisShade(vis) {
+  for (const q of D25.DEB) if (!q.e && q.s > 8) { const h = q.h - groundZ(q.x, q.y), x = q.x + h * D25.SX, y = q.y + h * D25.SY; if (!vis(x, y, 40)) continue; ctx.fillStyle = 'rgba(0,0,0,' + (0.3 * clamp(1 - h / 500, 0.15, 1) * clamp(q.life * 2, 0, 1)).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(x, y, q.s, q.s * 0.7, 0, 0, TAU); ctx.fill(); }
+}
+function d25DrawDebris() {
   const g = ctx, em = [];
   for (const q of D25.DEB) { const y = d25SY(q.y, q.h), sx = w2sx(q.x), sy = w2sy(q.y, q.h); if (sx < -40 || sx > VW + 40 || sy < -40 || sy > VH + 40) continue; void y;
     if (q.e) { em.push(q); continue; }
     q.al = clamp(q.life * 2, 0, 1); d25Chunk(q); }
   if (em.length) { g.save(); g.globalCompositeOperation = 'lighter'; const sp = lightSprite('255,150,50'); for (const q of em) { g.save(); v25Up(g, q.x, q.y, q.h); g.globalAlpha = clamp(q.life * 2, 0, 1); g.drawImage(sp, -q.s, -q.s, q.s * 2, q.s * 2); g.restore(); } g.restore(); }
-  d25Marks(B); return true;
 }
 /* what gameplay takes as weak right now, marked where a shot at it has to go: the head's hitbox always, the joints while they glow (coloArmour) */
 function d25Marks(B) {
@@ -354,10 +359,13 @@ function d25Burst(x, y, k, dx, dy) { // rock thrown high, a rolling ring of dust
 }
 /* is the soldier behind the body? (d25Queue fades the plates over him) */
 function d25Hides(N, dt) { const p = G.player; let hid = 0; if (!p.dead) { const py = d25SY(p.y, 16); for (const n of N) if (n.y + n.r * 0.3 > p.y && Math.hypot(n.x - p.x, d25SY(n.y, n.h) - py) < n.r * 1.15) { hid = 1; break; } } D25.occ += (hid - D25.occ) * Math.min(1, dt * 9); }
-function d25Tick1(B, dt) {
+function d25Debris(dt) { // thrown rock and embers; the Escheat (09b-escheat25) throws them too
   for (let i = D25.DEB.length - 1; i >= 0; i--) { const q = D25.DEB[i]; q.life -= dt; if (q.life <= 0) { D25.DEB.splice(i, 1); continue; }
     q.vh -= (q.e ? 420 : 1100) * dt; q.h += q.vh * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.w * dt; const z = groundZ(q.x, q.y) + q.s * 0.3;
     if (q.h < z) { q.h = z; if (q.e) { q.life = Math.min(q.life, 0.12); q.vx = q.vy = q.vh = 0; } else if (q.vh < -160) { if (q.s > 18) d25Puff(q.x, q.y, 0, rand(-30, 30), rand(-20, 20), q.s, 0.9, 0.4); q.vh *= -0.28; q.vx *= 0.45; q.vy *= 0.45; q.w *= 0.4; } else { q.vh = q.vx = q.vy = q.w = 0; } } }
+}
+function d25Tick1(B, dt) {
+  d25Debris(dt);
   const was = B.d25was, up = B.state === 'arc' || B.state === 'rear'; B.d25was = B.state;
   if (up && was === 'tell' && !B.dead) { d25Burst(B.ex, B.ey, 1, B.ux, B.uy); B.d25slam = B.d25dive = false; }
   if (B.dead) {

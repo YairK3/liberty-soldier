@@ -41,6 +41,7 @@ function dirShot(dt) {
       if (B.state === 'tell') { dirSee(B.ex, B.ey, 120, 110); if (B.mode === 'arc') dirSee(B.ex + B.ux * B.d.lane, B.ey + B.uy * B.d.lane, 60, 60); else dirSee(B.ex, B.ey, 2000, 110); return B.mode === 'arc' ? DIR_K.lane : DIR_K.boss; } // where it is about to come up, before it does
       dirSee(B.x, B.y, 60, 90); return DIR_K.hunt;
     }
+    if (B.kind === 'foundry') return e25Shot(B); // 09b-escheat25
     dirSee(B.x, B.y, 260, 170); return DIR_K.lane;
   }
   const h = G.shuttle; // the Heron on its way in: look up at it, then down with it
