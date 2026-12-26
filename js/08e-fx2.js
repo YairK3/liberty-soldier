@@ -118,7 +118,7 @@ function fx2Blast(x, y, r) {
     const q = fx2(fx2Pick(FX2_SMOKE), x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * sp, Math.sin(a) * sp, (big ? rand(3, 5.2) : rand(1.8, 3.2)) * (v === 'c' ? 1.25 : 1) * SM[0], r * rand(0.28, 0.4), r * rand(0.85, 1.25) * SM[3], 0, sc[0], sc[1], sc[2], Math.min(1, (v === 'b' ? 0.5 : 0.72) * SM[2]));
     q.drag = 2.6; q.rise = 5; q.wind = 1.3; q.delay = rand(0.05, 0.3); q.fin = 0.2; q.fout = 0.35; q.heat = 1; q.cool = v === 'c' ? 1.3 : 2.2; q.spin = rand(-0.5, 0.5); });
   // dust rolling out along the ground
-  if (r >= 40 && G.world) { const c = String(hexRgb(G.world.pal.ground)).split(',').map(n => Math.min(255, +n * 1.25 + 18));
+  if (r >= 40 && G.world) { const e25 = earth25(), c = e25 ? e25.dust : String(hexRgb(G.world.pal.ground)).split(',').map(n => Math.min(255, +n * 1.25 + 18));
     ring(v === 'b' ? 30 : 16, (a, i) => { const sp = r * rand(3, 4.4) * (v === 'b' ? 1.3 : 1);
       const q = fx2(fx2Pick(FX2_SMOKE), x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.9, 1.7) * (v === 'b' ? 1.4 : 1), r * 0.14, r * rand(0.45, 0.7), 0, c[0], c[1], c[2], v === 'b' ? 0.5 : 0.32);
       q.drag = 3.6; q.wind = 0.6; q.fin = 0.06; q.fout = 0.25; q.spin = rand(-1, 1); }); }
