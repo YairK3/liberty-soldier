@@ -397,11 +397,11 @@ function s25shell(o, i) {
   g.globalCompositeOperation = 'source-over';
 }
 function s25strike(o) {
-  const s = SKY25, S = s.S, g = s.g, t = s.t, k = o.k, x = o.x, y = d25Y(o.y, o.gz), sy = V25.KY, top = Math.min(s.V.y0, LIT25.cam.oy) - 30, f = s25strikeK(k); g.globalCompositeOperation = 'lighter';
+  const e25 = earth25(), s = SKY25, S = s.S, g = s.g, t = s.t, k = o.k, x = o.x, y = d25Y(o.y, o.gz), sy = V25.KY, top = Math.min(s.V.y0, LIT25.cam.oy) - 30, f = s25strikeK(k); g.globalCompositeOperation = 'lighter';
   if (k < 0.14) { const q = k / 0.14; s25beam('halo', x, y, top, 14 * (1 - q * 0.6), 120, 180, 255, 0.5 * q); s25beam('core', x, y, top, 1.8, 225, 240, 255, 0.9 * q); const r = 120 * (1 - q) + 18; s25q(S.ring, x, y, r * 2, r * 2 * sy, 1, 0, 130, 190, 255, 0.7 * q); return void (g.globalCompositeOperation = 'source-over'); } // aiming thread, and a ring that closes on the target
   const u = (k - 0.14) / 0.86, w = 44 * Math.pow(1 - u, 1.6) * s25ss(0.12, 0.19, k) + 1.5, R = 330 * (1 - Math.pow(1 - u, 3));
   // dust the blow pushes out along the ground, the far half first
-  g.globalCompositeOperation = 'source-over'; for (let p = 0; p < 2; p++) { for (let i = 0; i < 30; i++) { const a = (i + 0.5 * s25r(i, 161)) / 30 * TAU, yy = Math.sin(a); if ((yy < 0) !== (p === 0)) continue; const r = R * (0.62 + 0.24 * s25r(i, 162)), sz = 34 + 90 * u * (0.7 + 0.6 * s25r(i, 163)); s25puff(i, x + Math.cos(a) * r, y + yy * r * sy - sz * 0.22 - 26 * u * s25r(i, 164), sz, 0.62 * Math.pow(1 - u, 1.1) * Math.min(1, u * 10), 128, 0.25 * f, S25C.lance); }
+  g.globalCompositeOperation = 'source-over'; for (let p = 0; p < 2; p++) { for (let i = 0; i < 30; i++) { const a = (i + 0.5 * s25r(i, 161)) / 30 * TAU, yy = Math.sin(a); if ((yy < 0) !== (p === 0)) continue; const r = R * (0.62 + 0.24 * s25r(i, 162)), sz = 34 + 90 * u * (0.7 + 0.6 * s25r(i, 163)); s25puff(i, x + Math.cos(a) * r, y + yy * r * sy - sz * 0.22 - 26 * u * s25r(i, 164), sz, 0.62 * Math.pow(1 - u, 1.1) * Math.min(1, u * 10), e25 ? e25.dust[1] : 128, 0.25 * f, S25C.lance); }
     if (p === 0) { g.globalCompositeOperation = 'lighter';
       s25q(S.halo, x, y, 900, 900 * sy, 1, 0, 90, 140, 255, 0.55 * f); s25q(S.molten, x, y, 200, 200 * sy, 1, 0, 150 + 105 * u, 200 - 60 * u, 255 - 200 * u, Math.pow(1 - u, 0.7)); s25q(S.ring, x, y, R * 2.2, R * 2.2 * sy, 1, 0, 170, 215, 255, 0.95 * Math.pow(1 - u, 1.5)); s25q(S.ring, x, y, R * 1.3, R * 1.3 * sy, 1, 0, 120, 170, 255, 0.5 * Math.pow(1 - u, 2));
       s25beam('halo', x, y, top, w * 11 + 26 * (1 - u), 60, 110, 255, 0.6 * Math.pow(1 - u, 1.2)); s25beam('halo', x, y, top, w * 4.4, 110, 180, 255, 0.95 * (1 - u)); 

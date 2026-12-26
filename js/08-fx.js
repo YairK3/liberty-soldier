@@ -267,9 +267,10 @@ function renderLighting(w, sx, sy, vis, dt) {
     for (const e of w.deco.embers) E(e.x, e.y, 7, '255,120,40', 0.45 + 0.3 * Math.sin(t * 3 + e.ph));
     for (const rk of w.rocks) if (rk.det && vis(rk.x, rk.y, rk.r)) { L(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 1.1, '255,110,40', 0.12); E(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 0.3, '255,110,40', 0.16); }
   }
+  const e25 = earth25(), sg = e25 ? e25.heat : 1; // 2.5D: snow and damp earth don't smoulder
   if (w.scars) for (let i = w.scars.length - 1; i >= 0; i--) { // fresh craters glow as they cool
     const s = w.scars[i]; if (s.t0 == null) continue; const age = t - s.t0; if (age > 2.5 || age < 0) break;
-    if (s.k === 4) { const f = 1 - age / 2.5; L(s.x, s.y, s.r * 1.8, '255,110,30', 0.4 * f); E(s.x, s.y, s.r * 0.7, '255,120,40', 0.55 * f * f); if (age < 0.35) E(s.x, s.y, s.r * 1.1, '255,190,110', (1 - age / 0.35) * 0.5); } // scorch: a hot flash, then embers cooling
+    if (s.k === 4) { const f = (1 - age / 2.5) * sg; L(s.x, s.y, s.r * 1.8, '255,110,30', 0.4 * f); E(s.x, s.y, s.r * 0.7, '255,120,40', 0.55 * f * f); if (age < 0.35) E(s.x, s.y, s.r * 1.1, '255,190,110', (1 - age / 0.35) * 0.5 * sg); } // scorch: a hot flash, then embers cooling
   }
   if (!rel) for (const pl of w.pools) { L(pl.x, pl.y, pl.r * 3.2, w.pal.pool[3], 0.45); E(pl.x, pl.y, pl.r * 1.3, w.pal.pool[3], 0.5); }
   if (!rel) for (const m of w.maws) { L(m.x, m.y, m.r * 3, '255,50,80', 0.3); E(m.x, m.y, m.r * 0.9, '255,60,90', 0.4); }
@@ -797,7 +798,7 @@ function shakeOffset(sh) {
 function blastFx(x, y, r) {
   const hi = fxOn(), big = r >= 70, pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y) || 1;
   const ld = clamp(1.5 - G.booms.length * 0.12, 0.4, 1); // carpet bombing: fewer particles per blast once many are going off
-  const f2 = fx2On(), g25 = fx25On();
+  const f2 = fx2On(), g25 = fx25On(), e25 = earth25();
   G.booms.push({ x, y, r, t: 0, max: big ? 0.7 : 0.5, fx2: f2 || g25 });
   if (g25) g25Blast(x, y, r, fx2Look()); else if (f2) fx2Blast(x, y, r); else {
   const nfb = Math.ceil((hi ? (big ? 8 : 6) : (big ? 5 : 4)) * ld); // layered fireball: puffs of different sizes, rising and turning, burning out into smoke
@@ -807,10 +808,10 @@ function blastFx(x, y, r) {
   if (hi) for (let i = 0, n = (3 + r / 14) * ld; i < n; i++) { const a = Math.random() * TAU, sp = rand(40, 160) * Math.min(1.6, r / 70); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 30, rand(1.2, 2.8), rand(0.9, 1.6), i % 2 ? '#ffb050' : '#ff7a2a', 0.95); q.kind = 7; } // embers that float on the wind
   for (let i = 0, n = Math.min(14, 8 + r / 12) * ld; i < n; i++) { // chunks thrown up, bounce once
     const a = Math.random() * TAU, sp = rand(60, 200) * Math.min(1.6, r / 70);
-    const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.2, 1.8), rand(1.6, 2.8), i % 4 === 0 ? '#ff9a3a' : (G.world ? G.world.pal.pebble : '#2e2824'), 0.985); q.kind = 1; q.h = 2; q.vh = rand(160, 360) * Math.min(1.5, r / 70);
+    const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.2, 1.8), rand(1.6, 2.8), i % 4 === 0 ? '#ff9a3a' : (e25 ? e25.clodS : G.world ? G.world.pal.pebble : '#2e2824'), 0.985); q.kind = 1; q.h = 2; q.vh = rand(160, 360) * Math.min(1.5, r / 70);
   }
   if (r >= 40 && G.world) { // dust ring rolling out along the ground
-    const nd = Math.min(16, 8 + r / 12) * (hi ? 1 : 0.6) * ld, dc = 'rgba(' + hexRgb(G.world.pal.ground) + ',.34)';
+    const nd = Math.min(16, 8 + r / 12) * (hi ? 1 : 0.6) * ld, dc = 'rgba(' + (e25 ? e25.dust : hexRgb(G.world.pal.ground)) + ',.34)';
     for (let i = 0; i < nd; i++) { const a = i / nd * TAU + rand(-0.15, 0.15), sp = r * rand(2.6, 3.8); const q = part(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.8, 1.3), r * 0.1, dc, 0.88, r * 0.38); q.kind = 3; q.ang = Math.random() * TAU; q.sp = rand(-1, 1); }
   }
   for (let i = 0, n = (big ? 7 : 4) * ld; i < n; i++) { // lingering smoke column drifting with the wind

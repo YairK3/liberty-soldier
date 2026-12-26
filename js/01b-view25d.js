@@ -36,6 +36,18 @@ function is25d() { return V25.on; }
 
 /* ground height under a point: the height thread's heightfield when it is loaded, else flat */
 function groundZ(x, y) { return V25.on && typeof hAt === 'function' ? hAt(x, y) : 0; }
+/* What the planet's ground looks like when it is thrown about in 2.5D (blasts, landings, engine wash, the Diapason): colours from the biome palette.
+   null on ash (and with the switch off): there every effect keeps the colours it was tuned with. Frost: wind-blown snow; hive: damp earth.
+   dust = what hangs in the air, clod = lumps, lift = how much paler thrown dirt is than on ash, steam = how much of it mixes into the smoke of a blast, glare = flashes and blast light (snow throws back far more
+   of it), heat = glow left in torn or scorched ground, hot = loose dirt may glow */
+const EARTH25 = { pal: null, dust: [0, 0, 0], clod: [0, 0, 0], clodS: '', lift: 1, steam: 0, glare: 1, heat: 1 };
+function earth25() {
+  const pal = V25.on && typeof G !== 'undefined' && G.world && G.world.pal, E = EARTH25; if (!pal || !pal.rim || pal.deco === 'ash') return null;
+  if (E.pal !== pal) { E.pal = pal; const frost = pal.deco === 'frost', q = parseInt(pal.rim.slice(1), 16), d = parseInt((frost ? pal.rockTop : pal.dirt).slice(1), 16);
+    for (let i = 0; i < 3; i++) { const s = 16 - i * 8, r = q >> s & 255, c = d >> s & 255; E.dust[i] = Math.round(frost ? r + 52 : r * 0.8 + 38); E.clod[i] = Math.round(frost ? c + 14 : c * 1.15 + 6); }
+    E.clodS = 'rgb(' + E.clod + ')'; E.lift = frost ? 1.9 : 0.8; E.steam = frost ? 0.42 : 0.1; E.glare = frost ? 0.22 : 0.7; E.heat = frost ? 0.25 : 0.6; }
+  return E;
+}
 function v25Z(e) { return groundZ(e.x, e.y) + (e.z || 0); } // absolute height of a thing: what v25Up, v25Lift, w2sy and v25Sprite take
 function camZ() { return G.cam.z || 0; }
 function camPY() { return G.cam.y * V25.KY - camZ() * V25.KZ; } // the camera's own projected y: how far the ground has scrolled on screen (cloud shadows, motes)

@@ -56,4 +56,4 @@ jobs:
       - name: The 2.5D Tithe units
         run: node tests/tithe25.mjs
       - name: 2.5D camera, falling things and boss
-        run: node tests/director.mjs && node tests/falls.mjs && node tests/diapason25.mjs
+        run: node tests/director.mjs && node tests/falls.mjs && node tests/diapason25.mjs && node tests/escheat25.mjs

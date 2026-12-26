@@ -89,6 +89,7 @@ function spawnColossus(kind, x, y) {
     for (let i = 0; i < 4; i++) { const L = coloPart(B, 'leg', 19); L.k = i; B.legs.push(L); const f = foundryFootHome(B, i); B.feet.push({ x: f.x, y: f.y, fx: f.x, fy: f.y, tx: f.x, ty: f.y, t: 0 }); }
     B.gun = coloPart(B, 'gun', 16); B.gunHp = d.gunHp * (G.diff ? G.diff.hp : 1); B.gunA = B.ang; B.gunT = 2; B.burst = 0;
     B.dropT = 8; B.tell = 0; B.open = 0; B.spawned = 0; B.walkT = 0; B.wp = 0;
+    if (typeof e25Preload === 'function') e25Preload(); // 2.5D art (09b-escheat25), only with the 2.5D view on
   } else {
     B.shell = coloPart(B, 'shell', d.r); B.shell.big = true;
     B.volT = 4; B.vol = 0; B.open = 0; B.bob = 0; B.wp = 0;
@@ -195,6 +196,7 @@ function updateColossi(dt) {
   for (let i = L.length - 1; i >= 0; i--) {
     const B = L[i];
     if (B.kind === 'worm' && typeof is25d === 'function' && is25d()) d25Tick(B, dt); // 09b-diapason25: dirt and the slam in 2.5D (cosmetic)
+    if (B.kind === 'foundry' && typeof is25d === 'function' && is25d()) e25Tick(B, dt); // 09b-escheat25: smoke, dust and weight (cosmetic)
     if (B.dead) { coloDeadTick(B, dt); continue; }
     if (B.parts[0].hp > 0 && G.aliens.indexOf(B.parts[0]) < 0) { L.splice(i, 1); continue; } // a test cleared the aliens
     B.t += dt; B.flash = Math.max(0, B.flash - dt); B.hitP = Math.max(0, B.hitP - dt);
@@ -509,6 +511,7 @@ function drawColoGround(vis) {
         for (const a of B.parts) if (!a.under) coloShadow(a.gx + a.h * 0.15, a.gy + a.h * 0.08, a.r * (1.1 - a.h / B.d.H * 0.35), a.r * (0.7 - a.h / B.d.H * 0.25), 0.35 - a.h / B.d.H * 0.15);
       }
     } else if (B.kind === 'foundry') {
+      if (typeof is25d === 'function' && is25d() && e25Ground(B, vis)) continue; // 09b-escheat25: the 2.5D foundry
       if (!vis(B.x, B.y, 160)) continue;
       coloShadow(B.x + 16, B.y + 22, 92, 70, B.dead ? 0.25 : 0.38);
       if (B.dead) drawFoundry(B, true);
@@ -538,7 +541,7 @@ function drawWormMound(B) {
 function drawColoAir(vis) {
   for (const B of G.colossi || []) {
     if (B.kind === 'worm') { if (typeof is25d === 'function' && is25d() && d25Air(B, vis)) continue; if ((coloSurfaced(B) || (B.dead && B.deadT < 30)) && B.parts.some(a => vis(a.gx || a.x, a.gy || a.y, 120))) drawWorm(B); }
-    else if (B.kind === 'foundry') { if (!B.dead && vis(B.x, B.y, 170)) drawFoundry(B, false); }
+    else if (B.kind === 'foundry') { if (typeof is25d === 'function' && is25d() && e25Air(B, vis)) continue; if (!B.dead && vis(B.x, B.y, 170)) drawFoundry(B, false); }
     else if (!B.dead || !B.crashed) { if (vis(B.x, B.y, 140)) drawFermata(B); }
   }
 }
@@ -644,6 +647,7 @@ function coloLights(L, E) {
   for (const B of G.colossi || []) {
     if (B.dead) continue;
     if (B.kind === 'worm' && typeof is25d === 'function' && is25d() && d25Lights(B, L, E)) continue; // 09b-diapason25
+    if (B.kind === 'foundry' && typeof is25d === 'function' && is25d() && e25Lights(B, L, E)) continue; // 09b-escheat25
     if (B.kind === 'worm' && coloSurfaced(B)) { const h = B.head; if (!h.under) { L(h.x, h.y, 160, '255,150,60', 0.4); E(h.x + Math.cos(B.ang) * 14, h.y + Math.sin(B.ang) * 14, 20, '255,180,80', 0.9); } for (const a of B.parts) if (!a.under && a.role === 'seg') { const gl = coloGlow(B, a.k); if (gl > 0.5) E(a.x, a.y, 16, '255,140,50', (gl - 0.5) * 1.4); } }
     else if (B.kind === 'foundry') { const ca = Math.cos(B.ang), sa = Math.sin(B.ang); E(B.x - ca * 62, B.y - sa * 62 - 22, 14, '255,150,60', 0.8); L(B.x + ca * 60, B.y + sa * 60, 120, '255,80,60', 0.25); if (B.open > 0 || B.tell > 0) L(B.x, B.y, 140, '255,80,50', 0.6); }
     else if (B.kind === 'fermata') { L(B.x, B.y - (B.h || 0), 180, '214,140,255', 0.45); E(B.x, B.y - (B.h || 0), 18, '230,170,255', B.open > 0 ? 1 : 0.6); }
