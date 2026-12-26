@@ -34,6 +34,7 @@ for (const name of only) {
     if (what === 'tower') w.tower = Object.assign(o, { r: 26, hp: 1400, max: 1400 });
     if (what === 'heart') w.heart = Object.assign(o, { r: 46 });
     if (what === 'eggs') { const q = mulberry32(9); w.clutch = { x: F.x, y: F.y, hatchAt: 9999, warned: 0, done: false, hatched: false, eggs: Array.from({ length: 7 }, (_, k) => { const a = k / 6 * TAU + q() * 0.5, d = k ? 28 + q() * 18 : 0; return { x: F.x + Math.cos(a) * d, y: F.y + Math.sin(a) * d, r: 11 + q() * 3, ph: q() * TAU, hp: 90, dead: false }; }) }; }
+    await paintLoadAll(paintBiomeOf(w), null, 180000); if (V25.on) { G.world = w; for (let i = 0; i < 600 && !brood25Ready(); i++) await new Promise(r => setTimeout(r, 50)); } // a planet loads only the structures it has
     GT.w = null; const cl = w.clutch, side = what === 'heart' ? 125 : 95;
     const at = (x, y) => { p.x = x; p.y = y; p.h25x = null; };
     if (state === 'behind') at(F.x + 10, F.y - 62); else at(F.x - side, F.y + 30);
