@@ -20,7 +20,7 @@ const SWL25 = /*SWL25<*/{"types":{"skitter":{"r":{"c":160,"w":4.0286,"ay":0.5605
    the nearest baked yaw, and all life comes from moving the layers in 3D (bob, lunge, rear-back), from the live legs and from a short
    crossfade between neighbouring yaws. Every function takes the context, which must be in the projected drawing frame (world units,
    y already foreshortened), and returns false when P25.on is false or an image is missing. Notes: docs/aaa/swarm25.md, "Runtime". */
-(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'swarm25', files: () => P25.on ? sw25Files() : [] }); // off: nothing is ever requested
+(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'swarm25', files: (b, w) => P25.on && (w || G).faction === 'bugs' ? sw25Files() : [] }); // off: nothing is ever requested
 function sw25Files() {
   const f = [];
   for (const t in SWL25.types) for (const l in SWL25.types[t]) if ((l.length === 1 || ((l === 'nh' || l === 'dn' || l === 'tn') && typeof lit25Ctx === 'function')) && SWL25.types[t][l].c) f.push('sw25-' + t + '-' + l);
@@ -281,7 +281,7 @@ function sw25CorpseShade(g, d) {
 function drawCorpses25(vis) {
   for (const d of DECALS) if (d.on && d.kind === 3 && (d.z || 0) > 1 && vis(d.x, d.y, d.r * 3)) sw25Hook(sw25CorpseShade, d, groundZ(d.x, d.y));
   for (const d of DECALS) { if (!d.on || d.kind !== 3 || !vis(d.x, d.y, d.r * 2)) continue;
-    if ((d.z || 0) > 1 || d.lv > 0) V25Q.add(v25Key(d.y + (d.lv || 0) * 6, d.z), drawCorpse, d); else drawCorpse(d); }
+    if ((d.z || 0) > 1 || d.lv > 0) V25Q.add(v25Key(d.y + (d.lv || 0) * 6, d.z), TI25_U[d.type] ? drawTi25Wreck : drawCorpse, d); else drawCorpse(d); }
 }
 /* glow mask into the glow map E (projected drawing frame, additive), where sw25Draw last put the body */
 function sw25Glow(E, a) {

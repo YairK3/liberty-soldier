@@ -143,6 +143,7 @@ function updateObjectives(dt) {
   if (w.main === 'cells' && G.phase === 'obj') {
     const g = w.gen;
     checkCoreDrops(w, dt);
+    if (V25.on) solidRing(g.x, g.y, 34); // a standing tower in 2.5D: nobody walks through it
     for (const c of w.cells) {
       if (c.delivered) continue;
       if (c.cool) c.cool = Math.max(0, c.cool - dt);
@@ -414,7 +415,7 @@ function drawObjectives(vis) {
   const cl = w.clutch;
   if (cl && vis(cl.x, cl.y, 90)) {
     ctx.fillStyle = 'rgba(60,70,20,.35)'; ctx.beginPath(); ctx.ellipse(cl.x, cl.y, 70, 58, 0, 0, TAU); ctx.fill();
-    { const bx = cl.x + 58, by = cl.y + 30; if (!paintObj('baitcrate', bx, by, 40, 32)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bx - 11, by - 6, 26, 18); ctx.fillStyle = '#5a4a32'; ctx.fillRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#2e2418'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#e0b040'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, TAU); ctx.stroke(); } } // Tollmen bait crate with its toll seal
+    if (!(V25.on && pl25Hook(pl25Bait, cl))) { const bx = cl.x + 58, by = cl.y + 30; if (!paintObj('baitcrate', bx, by, 40, 32)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bx - 11, by - 6, 26, 18); ctx.fillStyle = '#5a4a32'; ctx.fillRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#2e2418'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#e0b040'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, TAU); ctx.stroke(); } } // Tollmen bait crate with its toll seal
     for (const e of cl.eggs) {
       if (paintEgg(e, t, cl)) { if (e.flash > 0) e.flash -= 1 / 60; continue; }
       if (e.dead) { ctx.fillStyle = 'rgba(120,150,60,.6)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 0.6, 0, TAU); ctx.fill(); continue; }

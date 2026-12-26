@@ -1,5 +1,5 @@
 // Contact sheet of 2.5D things in the real game: one page load, many small stills of the same spot.
-//   node tools/shots/sheet25.mjs <cases.js> <out.png> [level=5] [hour=12] [zoom=2.4] [w=400] [h=360] [cols=4] [view=25d] [renderer=gl|2d] [only=a,b]
+//   node tools/shots/sheet25.mjs <cases.js> <out.png> [level=5] [hour=12] [zoom=2.4] [w=400] [h=360] [cols=4] [view=25d] [renderer=gl|2d] [faction=bugs|tithe] [only=a,b]
 // cases.js holds one expression: { name: (p, G, w) => { ...set the scene up around the soldier p... } }. Every case starts from a clean spot
 // (no enemies, pods, turrets or vehicles), aims at p.ang and may return { x, y } = camera offset from the soldier, { zoom }, { frames }.
 import { readFile } from 'node:fs/promises';
@@ -9,12 +9,16 @@ const [file, out] = process.argv.slice(2), opt = (k, d) => { const a = process.a
 const W = +opt('w', 400), H = +opt('h', 360), cols = +opt('cols', 4), src = await readFile(resolve(file), 'utf8');
 const fx = await game({ freeze: true, seed: 47, viewport: { width: W, height: H }, init: () => { localStorage.setItem('liberty.guide.seen', '1'); } }), page = fx.page;
 await page.goto(fx.url + (opt('renderer', 'gl') === '2d' ? '?canvas2d' : '?webgl') + '&view=' + opt('view', '25d')); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
-await page.evaluate(async ({ src, level, hour }) => {
+await page.evaluate(async ({ src, level, hour, faction }) => {
   window.CASES = (0, eval)('(' + src.trim().replace(/;$/, '') + ')'); Math.random = mulberry32(47); SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0;
-  SAVE.difficulty = 1; SAVE.tutDone = true; SAVE.diffSet = true; G.wantTut = false; window.__faction = 'bugs'; window.__colossus = 'off'; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
+  SAVE.difficulty = 1; SAVE.tutDone = true; SAVE.diffSet = true; G.wantTut = false; window.__faction = faction; window.__colossus = 'off'; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
   startMission(level); G.started = true; G.state = 'play'; G.intro = null; G.tut = null; input.active = true; G.world.hour = hour; G.world.tod = todAt(hour); G.world.weather = null; G.hz = null; envStart(); WX.dens = 0; G.clock = 0;
-  await paintLoadAll(paintBiomeOf(G.world), null, 110000); GT.w = null; document.getElementById('hud').style.display = 'none';
-}, { src, level: +opt('level', 5), hour: +opt('hour', 12) });
+  await paintLoadAll(paintBiomeOf(G.world), null, 110000); GT.w = null;
+  if (typeof ART25 !== 'undefined') { clearTimeout(ART25.timer); ART25.w = G.world; } // nothing is let go while the sheet is made
+  if (typeof PL25 !== 'undefined') { const L = []; for (const n in PL25.at) if (!/^sol-.*-[lh]$/.test(n) && !PL25.at[n].cut) L.push(...Object.values(PL25.at[n].f)); // every sheet, not only this mission's
+    for (let t = 0; t < 600 && L.filter(n => !pimg(n)).length; t++) await new Promise(r => setTimeout(r, 100)); }
+  document.getElementById('hud').style.display = 'none';
+}, { src, level: +opt('level', 5), hour: +opt('hour', 12), faction: opt('faction', 'bugs') });
 const names = (await page.evaluate(() => Object.keys(CASES))).filter(n => !opt('only') || opt('only').split(',').includes(n)), shots = [];
 for (const name of names) {
   await page.evaluate(({ name, zoom }) => {

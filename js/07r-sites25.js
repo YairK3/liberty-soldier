@@ -60,6 +60,7 @@ function site25Floor(q, g) {
   if (q.k === 'fort') { const c = site25Shade(q); if (c) { g.globalAlpha = 0.85; g.drawImage(c, q.x - c.E, q.y - c.E, c.E * 2, c.E * 2); } } g.globalAlpha = 1;
 }
 function site25Ground(w, g, near) { // t25Decals
+  tb25Ground(w, g, near); // the Tithe's floors (07s)
   for (const q of w.outposts || []) if (q.fac === 'bugs' && q.k !== 'watch' && near(q.x, q.y, q.k === 'fort' ? q.R * 1.6 + 60 : 120)) { if (site25Ready()) site25Floor(q, g); else SI25.miss = w; }
 }
 
@@ -142,7 +143,7 @@ function site25Spit(q) { // outMortar: the gob leaves the vent, not the ground
   if (fx25On()) { fx25Blood(x, y, 46, c, s, 12, '#ffb21e', 110); fx25Light(x, y, 54, 170, 255, 180, 60, 1.2, 0.2); } else burst(x, y + v25Lift(groundZ(x, y) + 46), 12, '#ffb21e', 120, 0.5, 3); return true;
 }
 /* world-y offsets for a mortar shell on its way (f = 0..1): from the vent down to the ground it hits; its shadow; 0 top-down */
-function site25Lift(s, f) { return V25.on ? v25Lift(lerp(groundZ(s.sx, s.sy) + (s.bug ? 46 : 20), groundZ(s.tx, s.ty), f)) : 0; }
+function site25Lift(s, f) { return V25.on ? v25Lift(lerp(groundZ(s.sx, s.sy) + (s.bug ? 46 : tb25Head()), groundZ(s.tx, s.ty), f)) : 0; }
 function site25Pod(q, n) { // where flak round n leaves a Burst-Pod Bed; null = the old place
   if (!V25.on || q.fac !== 'bugs' || !site25On()) return null; const m = PL25.meta['site25-pods'].pods[((n % 6) + 6) % 6], p = SI25.pt; p.x = q.x + m[0]; p.y = q.y + m[1] + v25Lift(groundZ(q.x, q.y) + m[2] + 8); return p;
 }

@@ -10,7 +10,7 @@
    Extra options: mode=cat (contact sheet of the source scans), shape=n (one cell with a big preview, no sheet written). */
 const R25 = {
   s: { name: 'rocks', cell: [512, 576], unit: 200, ay: 346, cols: 4, sh: { cell: [512, 416], unit: 128, ox: 186, oy: 226 } },
-  l: { name: 'rocks-l', cell: [1024, 1152], unit: 400, ay: 692, cols: 4, sh: { cell: [1024, 832], unit: 256, ox: 372, oy: 452 } },
+  l: { name: 'rocks-l', cell: [1024, 1152], unit: 400, ay: 692, cols: 4, sh: { cell: [1024, 832], unit: 256, ox: 372, oy: 452 }, large: 1 },
   Z: 2, // zScale of the height maps
 };
 
@@ -121,7 +121,7 @@ const ringSmooth = (a, sig) => { const n = a.length, o = new Float32Array(n), R 
 const ringAt = (a, x, z) => { const t = (Math.atan2(z, x) / TAU + 0.5) * 64 - 0.5, i = Math.floor(t), f = t - i; return a[(i + 64) % 64] * (1 - f) + a[(i + 65) % 64] * f; };
 
 async function buildRock(cls, idx) {
-  const rec = RECIPE[cls][idx], large = cls === 'l', seed = 3100 + idx * 37 + (large ? 700 : 0), r = rng(seed), pcs = [];
+  const rec = RECIPE[cls][idx], large = !!R25[cls].large, seed = 3100 + idx * 37 + (large ? 700 : 0), r = rng(seed), pcs = [];
   for (const p of rec.p) pcs.push(await piece({ ...p, q: SRC25[p.q] }, r));
   let top = 0; for (const p of pcs) for (let i = 1; i < p.P.length; i += 3) top = Math.max(top, p.P[i]);
   for (let k = 0, a = r() * TAU; k < rec.chips; k++) { a += TAU / rec.chips * (0.7 + r() * 0.6); const s = (large ? 0.13 : 0.18) + r() * (large ? 0.13 : 0.14), d = 0.92 - s * 0.35, q = CHIP[(r() * CHIP.length) | 0]; // loose blocks leaning on the foot
@@ -200,18 +200,18 @@ function gradeAsh25(G, B, large) {
     for (let c = 0; c < 3; c++) { const m = new Float32Array(n); for (let i = 0; i < n; i++) m[i] = G.emi[i * 3 + c]; const s1 = boxBlur(m, w * 0.006, 2), s2 = boxBlur(m, w * 0.02, 2); for (let i = 0; i < n; i++) if (id[i] && id[i] !== 250) G.emi[i * 3 + c] += (s1[i] * 1.5 + s2[i] * 0.7) * Math.min(1, alb[i * 3 + c] * 7); } }
 }
 /* the ash apron: flat ground round the foot, feathered out, so the rock grows out of the ground instead of standing on it */
-function apron25(G, B, large) { const { w, h, wx, wy, id } = G, n = w * h; G.fade = new Float32Array(n).fill(1); const E = new Float32Array(n);
+function apron25(G, B, large) { const { w, h, wx, wy, id } = G, n = w * h; G.fade = new Float32Array(n).fill(1); const E = new Float32Array(n); if (B.rec.free) return E; // loose stones lie on the ground as it is
   for (let i = 0; i < n; i++) { if (id[i]) continue; const x = wx[i], y = wy[i], a = Math.atan2(y, x), n1 = fb2(x * 3 + B.seed, y * 3, 3, 5), n2 = fb2(x * 22, y * 22, 3, 9), reach = (large ? 0.12 : 0.16) + 0.16 * n1, t = 1 - (Math.hypot(x, y) - ringAt(B.rs, x, y) + 0.03) / reach; if (t <= 0) continue;
-    const j = i * 3, k = 0.7 + n2 * 0.6; id[i] = 250; G.alb[j] = 0.05 * k; G.alb[j + 1] = 0.0475 * k; G.alb[j + 2] = 0.046 * k; G.rgh[i] = 1; G.ao[i] = 1; G.fade[i] = 0.9 * smooth(0, 0.85, t + (n2 - 0.5) * 0.5); E[i] = n2 * 0.03; }
+    const j = i * 3, k = 0.7 + n2 * 0.6; id[i] = 250; const ac = R25.APRON || [0.05, 0.0475, 0.046]; G.alb[j] = ac[0] * k; G.alb[j + 1] = ac[1] * k; G.alb[j + 2] = ac[2] * k; G.rgh[i] = 1; G.ao[i] = 1; G.fade[i] = 0.9 * smooth(0, 0.85, t + (n2 - 0.5) * 0.5); E[i] = n2 * 0.03; }
   return E; }
 
 /* ---------- one cell ---------- */
 const cropR = (q, x0, y0, W, H) => { const o = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) { const s = ((y + y0) * q.w + x0) * 4; o.set(q.rgba.subarray(s, s + W * 4), y * W * 4); } return { rgba: o, w: W, h: H }; };
 const feather = q => { const m = q.w / 64; for (let y = 0; y < q.h; y++) for (let x = 0; x < q.w; x++) { const e = Math.min(x, y, q.w - 1 - x, q.h - 1 - y); if (e < m) q.rgba[(y * q.w + x) * 4 + 3] *= e / m; } return q; }; // a stray pebble at the rim of a cell must not end in a straight cut
 async function bakeRock25(cls, idx, o) {
-  const L = R25[cls], [cw, ch] = L.cell, S = Math.max(cw, ch), ss = o.ss, large = cls === 'l', B = await buildRock(cls, idx), all = B.draws.concat(B.scree);
+  const L = R25[cls], [cw, ch] = L.cell, S = Math.max(cw, ch), ss = o.ss, large = !!R25[cls].large, B = await buildRock(cls, idx), all = B.draws.concat(B.scree);
   const view = { cx: 0, cy: (S / 2 - L.ay) / L.unit, half: S / 2 / L.unit, zr: 8 }, G = gbuffer25(S * ss, view, all), top = topHeight(o.top || (large ? 1536 : 1024), { cx: 0, cy: 0, half: 1.5, zmax: 4 }, all);
-  const ea = apron25(G, B, large); gradeAsh25(G, B, large); bump25(G, ea, 1);
+  const ea = apron25(G, B, large); (L.grade || gradeAsh25)(G, B, large); bump25(G, ea, 1);
   const emi = G.emi; G.emi = null; shade25(G, top, { kd: 1.85, ka: 0.62, kb: 0.34, bounce: [0.42, 0.34, 0.3], spec: 1.7, shSoft: 0.06, aoR: large ? [0.012, 0.03, 0.08, 0.2, 0.5] : [0.02, 0.05, 0.12, 0.28, 0.6] }); G.emi = emi;
   const n = G.w * G.h, toC = [0, T25.C, T25.S]; for (let i = 0; i < n; i++) { const f = G.refl[i]; if (!f) continue; const j = i * 3, nx = G.nrm[j], ny = G.nrm[j + 1], nz = G.nrm[j + 2], nd = Math.max(0, ny * toC[1] + nz * toC[2]), rz = 2 * nd * nz - toC[2], rx = 2 * nd * nx, fr = 0.09 + 0.5 * Math.pow(1 - nd, 4), sky = smooth(-0.1, 0.7, rz - rx * 0.35) * 1.1 * G.occ[i]; // sky mirrored in the glassy faces
     G.rgb[j] += f * fr * sky * 0.62; G.rgb[j + 1] += f * fr * sky * 0.7; G.rgb[j + 2] += f * fr * sky * 0.86; }
@@ -241,7 +241,7 @@ window.bake = async o => {
   for (const cls of o.only ? o.only.split(',') : ['s', 'l']) {
     const L = R25[cls], N = RECIPE[cls].length, list = o.shape != null ? String(o.shape).split(',').map(Number) : [...Array(N).keys()], cells = {};
     for (const k of list) { const t = performance.now(); cells[k] = await bakeRock25(cls, k, o); console.log(cls, k, JSON.stringify(cells[k].fit), (performance.now() - t) / 1000 | 0, 's'); }
-    const k = cls === 'l' ? 0.5 : 1, cw = L.cell[0] * 1.2 * k, ch = L.cell[1] * k, cols = Math.min(4, list.length), pv = canvas(cols * cw, Math.ceil(list.length / cols) * ch), g = pv.getContext('2d'); groundCard(g, pv.width, pv.height);
+    const k = L.large ? 0.5 : 1, cw = L.cell[0] * 1.2 * k, ch = L.cell[1] * k, cols = Math.min(4, list.length), pv = canvas(cols * cw, Math.ceil(list.length / cols) * ch), g = pv.getContext('2d'); groundCard(g, pv.width, pv.height);
     list.forEach((id, i) => compose(g, L, cells[id], (i % cols + 0.44) * cw, ((i / cols | 0) + L.ay / L.cell[1]) * ch, k)); await saveCanvas('_' + L.name + (o.shape != null ? '-' + o.shape : '') + '.png', pv);
     if (o.shape != null) continue;
     const at = f => list.map(i => cells[i][f]), [w, h] = L.cell;

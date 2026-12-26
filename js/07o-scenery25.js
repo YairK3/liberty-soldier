@@ -37,10 +37,10 @@ const t25Im = n => T25_IM[n] || (T25_IM[n] = { c: 't25/' + n, n: 't25/' + n + '-
 const t25NestSheet = (w, n) => { const K = t25KitOf(w); return K && K.nest && K.nest[n] || n; }; // the hive's own sheets on this planet
 
 /* One standing thing. k = scale against the baked size; R = typical scale of the sheet's heights (boulders are baked in radii). */
-function t25Sprite(name, i, x, y, z, k, a, gl) {
+function t25Sprite(name, i, x, y, z, k, a, gl, lean) { // lean: its top shifted sideways, per unit of height
   const S = T25S[name], N = t25Im(name), im = pimg(N.c); if (!im) return false;
   const v = S.v[i], cw = S.c[0], ch = S.c[1], sx = (i % S.cols) * cw, sy = ((i / S.cols) | 0) * ch, q = k / S.u, dx = -v[0] * q, dy = -v[1] * q, dw = cw * q, dh = ch * q;
-  ctx.save(); v25Up(ctx, x, y, z); if (a < 1) ctx.globalAlpha = a;
+  ctx.save(); v25Up(ctx, x, y, z); if (lean) ctx.transform(1, 0, lean, 1, 0, 0); if (a < 1) ctx.globalAlpha = a;
   ctx.drawImage(im, sx, sy, cw, ch, dx, dy, dw, dh);
   if (gl > 0 && S.g && v[4] !== 0) { const g = pimg(N.g); if (g) { const e = g.width / im.width; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * gl; ctx.drawImage(g, sx * e, sy * e, cw * e, ch * e, dx, dy, dw, dh); ctx.globalCompositeOperation = 'source-over'; } }
   const nh = lit25Ctx(ctx); if (nh) { const at = lit25Atlas(im, pimg(N.n), pimg(N.h), S.hz * (S.hz < 10 ? (name.endsWith('-l') ? 58 : 26) : 1)); if (at) { const e = at.width / im.width; nh.globalAlpha = a; nh.drawImage(at, sx * e, sy * e, cw * e, ch * e, dx, dy, dw, dh); nh.globalAlpha = 1; } }

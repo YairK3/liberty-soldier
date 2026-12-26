@@ -1,5 +1,5 @@
-// node tools/shots/height.mjs [out-dir] [scene,...] [view=25d]
-// Stills of the 2.5D height rules on the ash planet (level 5): plateau, air burst with flying bodies, dug crater, pile, grenade arc, tumble = every kind of body in the air without the fire and smoke.
+// node tools/shots/height.mjs [out-dir] [scene,...] [view=25d] [level=5]
+// Stills of the 2.5D height rules on the ash planet (level 5, or another): plateau, air burst with flying bodies, dug crater, pile, grenade arc, tumble = every kind of body in the air without the fire and smoke.
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { game } from '../../tests/harness.mjs';
@@ -17,12 +17,12 @@ const page = await ctx.newPage(); page.on('pageerror', e => { fx.errors.push(e.m
 const view = args.find(a => a.startsWith('view='));
 await page.goto(fx.url + '?webgl' + (view ? '&' + view : '')); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
 for (const name of only) {
-  await page.evaluate(async name => {
+  await page.evaluate(async ([name, level]) => {
     Math.random = mulberry32(47); const S = 1 / 60;
     SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0;
     SAVE.difficulty = 1; SAVE.tutDone = SAVE.diffSet = true; G.wantTut = false; document.getElementById('diffPick')?.remove();
     GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
-    startMission(5); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
+    startMission(level); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
     const p = G.player, w = G.world, hf = w.h25; p.dropT = p.climbT = 0; p.reinforce = 0; w.hour = 13; w.tod = todAt(13); w.weather = null; G.hz = null; envStart();
     await paintLoadAll(paintBiomeOf(w), null, 120000); GT.w = null; G.aliens.length = 0; G.patrols = []; G.maxAliens = 200;
     const at = (x, y) => { p.x = x; p.y = y; p.h25x = null; pushOut(p, p.r, 4); G.cam.x = p.x; G.cam.y = p.y; G.cam.z = h25At(p.x, p.y); };
@@ -31,7 +31,7 @@ for (const name of only) {
     const look = (x, y) => { mouse.sx = w2sx(x); mouse.sy = w2sy(y, groundZ(x, y)); };
     const c = hf.cliffs.slice().sort((a, b) => b.R - a.R)[0], r = hf.ramps.find(r => r.top === c);
     // open flat ground for the blast scenes
-    let F = null; for (let x = 500; x < 3100 && !F; x += 60) for (let y = 500; y < 3100 && !F; y += 60) { let ok = h25CanDig(x, y, 150) && ![...w.pools, ...w.maws, ...w.pois, ...w.outposts].some(q => d2(q.x, q.y, x, y) < 330 ** 2); for (let k = 0; k < 24 && ok; k++) for (const R of [60, 140, 230]) { const q = k / 24 * TAU, X = x + Math.cos(q) * R, Y = y + Math.sin(q) * R; if (rockHit(X, Y, 10) || Math.abs(h25At(X, Y)) > 6) ok = false; } if (ok) F = { x, y }; }
+    let F = null; for (const gap of [330, 240, 170]) for (let x = 500; x < 3100 && !F; x += 60) for (let y = 500; y < 3100 && !F; y += 60) { let ok = h25CanDig(x, y, 150) && ![...w.pools, ...w.maws, ...w.pois, ...w.outposts].some(q => d2(q.x, q.y, x, y) < gap ** 2); for (let k = 0; k < 24 && ok; k++) for (const R of [60, 140, 230]) { const q = k / 24 * TAU, X = x + Math.cos(q) * R, Y = y + Math.sin(q) * R; if (rockHit(X, Y, 10) || Math.abs(h25At(X, Y)) > 6) ok = false; } if (ok) F = { x, y }; }
     G.zoom = 1.2; SCALE = BASE_SCALE * G.zoom; let z = 1.2, cx, cy;
     if (name === 'plateau') { // on top near a ramp: bugs come up it, the rest go round
       const ix = Math.cos(r.ang), iy = Math.sin(r.ang); at(r.ex + ix * 90, r.ey + iy * 90);
@@ -54,7 +54,7 @@ for (const name of only) {
     G.shake = 0; G.kick.x = G.kick.y = 0; G.stop = 0;
     for (let i = 0; i < 14; i++) { G.zoom = z; SCALE = BASE_SCALE * z; G.cam.x = cx; G.cam.y = cy; G.cam.z = h25At(p.x, p.y); AQ.deadline = performance.now() + 1e7; draw(name === 'bodies' ? 1 / 60 : 0.1); }
     $('hud').style.visibility = 'hidden'; for (const id of ['bark', 'center', 'msgs', 'tut']) { const e = document.getElementById(id); if (e) e.style.visibility = 'hidden'; }
-  }, name);
+  }, [name, +(args.find(a => a.startsWith('level=')) || '=5').split('=')[1]]);
   await page.screenshot({ path: join(out, name + '.png'), timeout: 120000 }); console.log(name);
 }
 await fx.close();

@@ -67,7 +67,7 @@ function pl25Rover(c) {
   const P = PL25, dep = c.deploy > 0 ? 1 - c.deploy : 1, s = 0.8 + 0.2 * (1 - (1 - dep) * (1 - dep)), i = pl25Yaw(c.a, 32), a = i / 32 * TAU, g = pl25Yaw(c.gunA, 32), ga = g / 32 * TAU, mR = P.meta['mech-rover'], mG = P.meta['mech-rgun'];
   if (c.driver && !P.shade) mc25Ring(c.x, c.y, 44);
   pl25Begin(c.x, c.y, 0); if (!c.driver) pl25Fade(c, c.x, c.y, 30, 48); const fl = P.fl = c.hitT > 0 ? c.hitT / 0.12 * 0.45 : 0;
-  P.ga = c.driver ? 0.9 : 0.12; pl25Cell(body, (c.steer < -0.21 ? 0 : c.steer > 0.21 ? 2 : 1) * 32 + i, 0, 0, 0, null, s);
+  P.ga = c.driver ? 0.9 : 0.12; pl25Cell(body, (c.steer < -0.21 ? 0 : c.steer > 0.21 ? 2 : 1) * 32 + i, 0, 0, 0, null, s); if (!P.shade) pl25Wheels(c, i, c.steer < -0.21 ? 0 : c.steer > 0.21 ? 2 : 1, s);
   P.fl = 0; P.ga = 0.85; if (c.driver) pl25Cell('mech-driver', i, 0, 0, 0, armourTrim(), s);
   const o = mc25Rot(a, mG.at[0] * s, 0), rc = c.rec * 2.5 * s, gx = o.x - Math.cos(ga) * rc, gy = o.y - Math.sin(ga) * rc; P.fl = fl; pl25Cell('mech-rgun', g, gx, gy, 0, null, s);
   if (!P.shade) {

@@ -16,10 +16,10 @@ function g25Blast(x, y, r, look) { if (!fx25On()) return false; fx25Blast(x, y, 
 function g25Muzzle(x, y, ang, big, col, kind) { if (!fx25On()) return false; const mm = pl25MachMuzzle(x, y); if (mm) { fx25Muzzle(mm.x, mm.y, mm.z, ang, big, col, kind); return true; } const p = G.player, own = p && Math.hypot(p.x - x, p.y - y) < 40; if (own && !p.mech && !p.car && !p.emp && !p.dead && Math.abs(sol2AngD(ang, p.ang)) < 0.6) { const m = pl25Muzzle(p); fx25Muzzle(m.x, m.y, m.z, ang, big, col, kind); return true; } fx25Muzzle(x, y, own && p.mech ? 46 : own ? G25.GUN + (p.z || 0) : 18, ang, big, col, kind); return true; }
 function g25Ichor(x, y, dx, dy, n, col, sp) { if (!fx25On()) return false; fx25Blood(x, y, 12, dx, dy, n, col, sp); return true; }
 function g25Spark(x, y, vx, vy, n, kind) { if (!fx25On()) return false; fx25Impact(x, y, 14, vx, vy, n, kind); return true; }
-function g25Clear() { if (typeof FX25 === 'undefined') return; if (lit25Enabled() && FX2.loaded === FX2_TEX.length) fx25Ready(); fx25Clear(); sky25Clear(); G25.fires = new WeakMap(); G25.lasers = new WeakMap(); }
+function g25Clear() { if (typeof FX25 === 'undefined') return; if (lit25Enabled() && FX2.loaded === FX2_TEX.length) fx25Ready(); fx25Clear(); sky25Clear(); air25Clear(); G25.fires = new WeakMap(); G25.lasers = new WeakMap(); }
 
 function g25Update(dt) {
-  if (!fx25On()) return; haz25Update(dt); fx25Update(dt); sky25Update(dt);
+  if (!fx25On()) return; haz25Update(dt); air25Update(dt); fx25Update(dt); sky25Update(dt);
   for (const f of G.fires) { // burning ground: a handful of separate fires inside the patch, once, for as long as it burns
     if (G25.fires.has(f)) continue; G25.fires.set(f, 1);
     const n = Math.max(1, Math.min(6, Math.round(f.r / 16))), s = clamp(f.r * 0.3, 10, 24);
@@ -35,6 +35,7 @@ function g25Frame(fn) { const m = ctx.getTransform(), c = G25.cam; ctx.setTransf
 
 /* what is in the air this frame, read from the game's own state */
 function g25Queue() {
+  if (fx25On()) air25Queue(); // 07p-air25
   const gun = G25.GUN, C = LIT25.cam, W = LIT25.nh.width / C.k, H = LIT25.nh.height / C.k, near = (x, y, m) => x > C.ox - m && x < C.ox + W + m && y * V25.KY > C.oy - m && y * V25.KY < C.oy + H + m * 2;
   for (const b of BULLETS) { if (!b.on || !g25Tracer(b) || !near(b.x, b.y, 60)) continue;
     const fl = Math.min(1, (b.max - b.life) * 40), k = b.pierce ? 0.03 : 0.026 * fl, h = pl25ShotAbs(b); sky25Tracer(b.x - b.vx * k, b.y - b.vy * k, h, b.x, b.y, h, b.pierce ? '120,220,255' : g25Col(b.color), b.pierce ? 3.4 : 2); }
@@ -52,7 +53,8 @@ function g25Queue() {
     if (w.pal.deco === 'ash') sky25Weather('ash', 0.55, V); else if (w.pal.weather === 'snow') sky25Weather('snow', w.weather === 'fog' ? 0.35 : 0.5, V);
     const k = w.weather; if ((k === 'fog' || k === 'blizzard' || k === 'ashstorm' || k === 'duststorm') && WX.dens > 0.02) sky25Weather(k, WX.dens, V);
     if (TERR.rainK > 0.02) sky25Weather('acidrain', TERR.rainK, V);
-    SKY25.eye = SKY25.eye || {}; SKY25.eye.x = p.x; SKY25.eye.y = p.y; SKY25.eye.r = WEATHER[k] ? WEATHER[k].clear : 230; SKY25.eye.k = 0.35;
+    SKY25.eye = SKY25.eye || {}; SKY25.eye.x = p.x; SKY25.eye.y = p.y; const bz = k === 'blizzard'; // a blizzard never lets up, so it stays thin over the whole fight round the soldier
+    SKY25.eye.r = WEATHER[k] ? WEATHER[k].clear * (bz ? 1.8 : 1) : 230; SKY25.eye.k = bz ? 0.12 : 0.35;
   }
 }
 /* the parts of the moving air drawn above; 08-fx, 08b and 08c skip theirs */
@@ -93,8 +95,8 @@ function g25Light(lm) {
   LIT25.sunK = clamp(1 - DN.dark * 1.05, 0, 1);
   return lit25Pass(lm);
 }
-function g25Over() { if (g25On()) g25Frame(() => { fx25Draw(); sky25Draw(); }); }
+function g25Over() { if (g25On()) g25Frame(() => { air25Back(); fx25Draw(); sky25Draw(); air25Over(); }); }
 /* gg = the glow map's context, in the world transform: these effects give screen-world coordinates, so the ground squash comes off meanwhile */
 function g25Glow(gg) { if (!g25On()) return; const C = LIT25.cam, W = LIT25.nh.width / C.k, H = LIT25.nh.height / C.k;
   const E = (x, y, r, rgb, a) => { if (x + r < C.ox || y + r < C.oy || x - r > C.ox + W || y - r > C.oy + H) return; gg.globalAlpha = Math.min(1, a); gg.drawImage(lightSprite(rgb), x - r, y - r, r * 2, r * 2); };
-  const m = gg.getTransform(); gg.setTransform(m.a, 0, 0, m.a, m.e, m.f); fx25Glow(E); sky25Glow(E); gg.setTransform(m); }
+  const m = gg.getTransform(); gg.setTransform(m.a, 0, 0, m.a, m.e, m.f); fx25Glow(E); sky25Glow(E); air25Glow(E); gg.setTransform(m); }

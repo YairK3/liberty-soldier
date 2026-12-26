@@ -10,7 +10,9 @@
    from 8 points on the sun's disc (soft shadows, sharp at contact) and from 40 sky directions (true sky visibility, also under
    branches and ledges, which a top height field can't resolve), then shaded with shade25's constants plus a glass reflection.
    1 scene unit = 1 world unit here. */
-const P25 = { unit: 4, gl: null };
+const P25 = { unit: 4, gl: null, pre: 'p25-', swap: [] };
+const P25_HIVE = [['c = vec3(0.2, 0.172, 0.138)', 'c = vec3(0.40, 0.335, 0.235)'], ['mix(c, vec3(0.06, 0.052, 0.048), smoothstep(0.45, 0.68, fb(p * 0.33 + 5.0)) * 0.75)', 'mix(c, mix(vec3(0.13, 0.085, 0.045), vec3(0.075, 0.092, 0.024), smoothstep(0.35, 0.6, upg)), smoothstep(0.5, 0.7, fb(p * 0.33 + 5.0)) * 0.6)'],
+  ['vec3(0.105, 0.098, 0.096), lowD * 0.45', 'vec3(0.135, 0.072, 0.044), lowD * 0.6'], ['* 0.3 * uMat.x; } // bone', '* 0.05 * uMat.x; } // bone']]; // pale, mossy bones in red earth (set=hive writes hv-*)
 const rad = d => d * Math.PI / 180, norm3 = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -150,7 +152,7 @@ void main() {
 }`;
 function p25Init() {
   if (P25.prog) return SL.gl; const gl = slGL(SL.size || 64), sh = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, P25_VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, P25_FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, P25_VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, P25.swap.reduce((t, [a, b]) => t.replace(a, () => b), P25_FS))); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   P25.prog = p; P25.u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); P25.u[a.name] = gl.getUniformLocation(p, a.name); }
   P25.vao = gl.createVertexArray(); gl.bindVertexArray(P25.vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(p, 0, 'aP'); gl.vertexAttribPointer(gl.getAttribLocation(p, 'aP'), 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
   P25.data = gl.createTexture(); return gl;
@@ -350,7 +352,7 @@ const SHEETS = { // cell in px at `unit` px per world unit; ax, ay = ground poin
   column: { n: 6, cols: 3, make: makeColumn, zs: 170 }, spire: { n: 6, cols: 3, make: makeSpire, zs: 240 }, tree: { n: 6, cols: 3, make: makeTree, zs: 170 }, vent: { n: 4, cols: 2, make: makeVent, zs: 50 }, litter: { n: 16, cols: 4, make: makeLitter, zs: 20, unit: 5 },
   bones: { n: 8, cols: 4, make: makeBones, zs: 60, unit: 5 } };
 
-window.bake = async o => {
+window.bake = async o => { if (o.set === 'hive') { P25.pre = 'hv-'; P25.swap = P25_HIVE; }
   const only = o.only ? o.only.split(',') : Object.keys(SHEETS), pick = o.k ? o.k.split(',').map(Number) : null, SS = +(o.ss || 2); p25Init(); P25.tx = {}; for (const [k, id] of [['rock', 'rock_face_03'], ['grain', 'rock_08'], ['bark', 'bark_brown_02'], ['cind', 'rock_ground']]) P25.tx[k] = await p25Tex(id); const dirs = p25Dirs();
   for (const name of only) { const T = SHEETS[name], U = T.unit || P25.unit, res = [];
     for (let k = 0; k < T.n; k++) { if (pick && !pick.includes(k)) continue; const t0 = performance.now(), S = await T.make(k);
@@ -365,7 +367,7 @@ window.bake = async o => {
       res.push({ k, col, m, glow: gsum > 20 ? glow : null, ax, ay, bb: [bx0, by0, bx1, by1], r: +S.r?.toFixed(1), top: +top.toFixed(1), V, sh: [lo[0] - 4 + Math.min(0, sx), lo[1] - 4 + Math.min(0, sy), hi[0] + 4 + Math.max(0, sx), hi[1] + 4 + Math.max(0, sy)] });
       console.log(name, k, `${px}px view ${t1 - t0 | 0} maps ${t2 - t1 | 0} light ${performance.now() - t2 | 0} ms; top ${top.toFixed(0)} green p5/50/95 ${hist[c * 0.05 | 0]}/${hist[c >> 1]}/${hist[c * 0.95 | 0]}`); }
     const SU = U / 2, sx0 = Math.min(...res.map(r => r.sh[0])), sy0 = Math.min(...res.map(r => r.sh[1])), sx1 = Math.max(...res.map(r => r.sh[2])), sy1 = Math.max(...res.map(r => r.sh[3])), OX = Math.ceil(-sx0 * SU), OY = Math.ceil(-sy0 * SU), sw = Math.ceil((OX + sx1 * SU) / 4) * 4, shh = Math.ceil((OY + sy1 * SU) / 4) * 4;
-    if (o.layers === 's') { const c = sheet25(res.map(r => p25Shadow(r.V, [sw, shh], SU, OX, OY)), Math.min(T.cols, res.length), sw, shh); await saveCanvas(`p25-${name}-s.webp`, c, 0.85); continue; }
+    if (o.layers === 's') { const c = sheet25(res.map(r => p25Shadow(r.V, [sw, shh], SU, OX, OY)), Math.min(T.cols, res.length), sw, shh); await saveCanvas(`${P25.pre}${name}-s.webp`, c, 0.85); continue; }
     const l = Math.max(...res.map(r => r.ax - r.bb[0])) + 4, rr = Math.max(...res.map(r => r.bb[2] - r.ax)) + 5, u = Math.max(...res.map(r => r.ay - r.bb[1])) + 4, d = Math.max(...res.map(r => r.bb[3] - r.ay)) + 5, AX = Math.ceil(l / 2) * 2, AY = Math.ceil(u / 2) * 2, cw = Math.ceil((AX + rr) / 8) * 8, ch = Math.ceil((AY + d) / 8) * 8;
     for (const r of res) { const x = Math.round((r.ax - AX) / 2) * 2, y = Math.round((r.ay - AY) / 2) * 2; r.cx = r.ax - x; r.cy = r.ay - y; r.c = p25Crop(r.col, x, y, cw, ch); r.n = p25Crop(r.m.nrm, x / 2, y / 2, cw / 2, ch / 2); r.h = p25Crop(r.m.hgt, x / 2, y / 2, cw / 2, ch / 2); if (r.glow) { r.g = p25Crop(r.glow, x / 2, y / 2, cw / 2, ch / 2); for (let i = 3; i < r.g.rgba.length; i += 4) r.g.rgba[i] = 255; } r.s = p25Shadow(r.V, [sw, shh], SU, OX, OY); }
     const cols = Math.min(T.cols, res.length), rows = Math.ceil(res.length / cols);
@@ -375,8 +377,8 @@ window.bake = async o => {
     for (const pass of [0, 1]) res.forEach((r, i) => { const X = (i % cols) * gx + r.cx, Y = (i / cols | 0) * gy + r.cy + 6; if (!pass) { g.drawImage(tmp(r.s), X - OX * 2, Y - OY * 2 * T25.S, sw * 2, shh * 2 * T25.S); return; } g.drawImage(tmp(r.c), X - r.cx, Y - r.cy); if (r.g) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5; g.filter = 'blur(5px)'; g.drawImage(tmp(r.g), X - r.cx, Y - r.cy, cw, ch); g.filter = 'none'; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } g.strokeStyle = '#e8c23a'; g.beginPath(); g.ellipse(X - r.cx + 14 * U * 0.6, Y - r.cy + ch - 8 * U * 0.7, 12 * U * 0.5, 12 * U * T25.S * 0.5, 0, 0, TAU); if (i === 0) g.stroke(); });
     await saveCanvas(`_props25-${name}${pick ? '-' + pick.join('') : ''}.png`, pv);
     if (pick) continue;
-    const put = async (sfx, key, w, h, q) => { if (!res.some(r => r[key])) return; const c = sheet25(res.map(r => r[key] || null), cols, w, h); if (key === 'g') { const b = canvas(c.width, c.height), bg = b.getContext('2d'); bg.fillStyle = '#000'; bg.fillRect(0, 0, b.width, b.height); bg.drawImage(c, 0, 0); return saveCanvas(`p25-${name}${sfx}.webp`, b, q); } await saveCanvas(`p25-${name}${sfx}.webp`, c, q); };
+    const put = async (sfx, key, w, h, q) => { if (!res.some(r => r[key])) return; const c = sheet25(res.map(r => r[key] || null), cols, w, h); if (key === 'g') { const b = canvas(c.width, c.height), bg = b.getContext('2d'); bg.fillStyle = '#000'; bg.fillRect(0, 0, b.width, b.height); bg.drawImage(c, 0, 0); return saveCanvas(`${P25.pre}${name}${sfx}.webp`, b, q); } await saveCanvas(`${P25.pre}${name}${sfx}.webp`, c, q); };
     await put('', 'c', cw, ch, 0.9); await put('-n', 'n', cw / 2, ch / 2, 0.88); await put('-h', 'h', cw / 2, ch / 2, 0.9); await put('-g', 'g', cw / 2, ch / 2, 0.88); await put('-s', 's', sw, shh, 0.85);
-    await saveFile(`p25-${name}.json`, { cell: [cw, ch], cols, rows, unit: U, zScale: T.zs, glow: res.some(r => r.g), cells: res.map(r => ({ ax: +r.cx.toFixed(1), ay: +r.cy.toFixed(1), r: r.r, top: r.top })), shadow: { cell: [sw, shh], unit: SU, ox: OX, oy: OY } });
+    await saveFile(`${P25.pre}${name}.json`, { cell: [cw, ch], cols, rows, unit: U, zScale: T.zs, glow: res.some(r => r.g), cells: res.map(r => ({ ax: +r.cx.toFixed(1), ay: +r.cy.toFixed(1), r: r.r, top: r.top })), shadow: { cell: [sw, shh], unit: SU, ox: OX, oy: OY } });
   }
 };

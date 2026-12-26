@@ -1489,6 +1489,7 @@ function bugCorpse(type, R) {
 /* a corpse slides along its killing blow (corpseKick in 04-entities) and settles: pure in age, so nothing to update */
 function drawCorpse(d) {
   if (P25.on && sw25Hook(sw25Corpse, d, v25Z(d))) return; // 2.5D view (07q-swarm25)
+  if (V25.on && ti25WreckHook(d)) return; // Tithe wrecks (07s-tithe25)
   if (d.body) { drawBody25(d); return; } // thrown bodies on maps with heights (04k)
   if (!d.vx && !d.vy) { drawCorpse0(d); return; }
   const f = (1 - Math.exp(-9 * Math.min(G.t - d.t0, 1))) / 9, r0 = d.rot;
@@ -1590,7 +1591,7 @@ function drawAreaUnder(vis) { // drawn under the aliens
     for (let k = 0; k < 2; k++) { const wob = Math.sin(G.t * 7 + k * 2 + f.x) * 4; ctx.globalAlpha = 0.07 * fade; ctx.drawImage(softSprite('#ffb060'), f.x - f.r * 0.6 + wob, f.y - f.r * (1 + k * 0.4), f.r * 1.2, f.r * 0.9); } // heat shimmer
   }
   ctx.globalCompositeOperation = 'source-over';
-  for (const g of G.gas) { // toxic cloud: drifting green puffs
+  if (!air25On()) for (const g of G.gas) { // toxic cloud: drifting green puffs (2.5D: 07p-air25)
     if (!vis(g.x, g.y, g.r * 1.5)) continue;
     const fade = Math.min(1, g.life / 1.5, (g.max - g.life) / 0.4);
     for (let k = 0; k < 9; k++) {
@@ -1665,7 +1666,7 @@ function drawOrbitalLaser(L) {
   ctx.globalCompositeOperation = go;
 }
 function drawAreaOver(vis) { // drawn over the aliens
-  for (const s of G.shields) {
+  if (!air25On()) for (const s of G.shields) { // 2.5D: a standing dome (07p-air25)
     if (!vis(s.x, s.y, s.r)) continue;
     const blink = s.life < 3 && Math.sin(G.t * 20) > 0 ? 0.4 : 1;
     ctx.fillStyle = 'rgba(120,210,255,' + 0.1 * blink + ')'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();

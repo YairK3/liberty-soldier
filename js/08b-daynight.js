@@ -217,6 +217,7 @@ function drawEnvOverlay(dt, hi) {
       const gr = ctx.createLinearGradient(x, y, x - G.wind.x * 3 * SCALE, y - 130 * SCALE);
       gr.addColorStop(0, 'rgba(200,196,190,.35)'); gr.addColorStop(1, 'rgba(200,196,190,0)');
       ctx.strokeStyle = gr; ctx.lineWidth = 5 * SCALE; ctx.beginPath(); ctx.moveTo(x, y - 4 * SCALE); ctx.lineTo(x - G.wind.x * 3 * SCALE, y - 130 * SCALE); ctx.stroke();
+      if (V25.on && pl25Hook(pl25Flare, f)) continue; // 07p-field25
       if (f.t >= FLARE_UP) { ctx.fillStyle = 'rgba(30,32,36,.85)'; ctx.beginPath(); ctx.arc(x, y - 16 * SCALE, 9 * SCALE, Math.PI, 0); ctx.fill(); } // the little parachute
     }
   }
