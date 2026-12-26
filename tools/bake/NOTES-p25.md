@@ -14,3 +14,4 @@ into `assets/painted/p25/` and merges the layouts into `<set>.json`. `preview=1`
 - `with=set` loads another set's models too (guns and kit are baked with the soldier's body in front of them cut out: `occ`).
 - `python3 tools/bake/p25-compose.py <dir> <out.png> <yaws> <layers>` stacks baked atlases (body, gun, pack) into one check picture.
 - `node tools/shots/sheet25.mjs cases.js out.png` shows them in the game.
+- The Tithe's bases: set `tbase` (`with=_tithe` for the palette it shares with the troops), about 3 minutes. Normals, height and glow are stored at half size; `tb-pad` and `tb-deck` are flat colour seen from straight above (pitch 90) for the ground tiles.

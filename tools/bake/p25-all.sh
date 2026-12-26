@@ -16,6 +16,7 @@ jobs() {
   for m in ship-podfall,ship-podsol ship-podsup,ship-podwpn ship-podgavel ship-pad,ship-heron,ship-jet; do echo "ship only=$m"; done
   for m in obj-uplink,obj-dish obj-relay,obj-rotor,obj-core obj-post,obj-console,obj-liftpad,obj-charge obj-shelter,obj-shdoor obj-lifter obj-colonist; do echo "obj only=$m"; done
   for m in prop-pod,prop-sentry prop-bunker,prop-fallen,prop-flag prop-bat,prop-shell prop-mast,prop-dish prop-vault prop-wreck prop-barrels,prop-crates,prop-bags,prop-wire,prop-truck,prop-antenna; do echo "prop only=$m"; done
+  for m in tb-pad tb-vent tb-flak,tb-tube tb-lamp,tb-fence tb-deck,tb-wall,tb-tower,tb-gate,tb-yard tb-fab,tb-base,tb-wreck,tb-con,tb-fpost; do echo "tbase with=_tithe only=$m"; done
 }
 jobs | while read -r set rest; do [ $# -eq 0 ] || case " $* " in *" $set "*) ;; *) continue ;; esac; echo "$set $rest"; done |
   xargs -P 4 -I{} sh -c 'n=$(echo "{}" | tr " =,/" "____"); node tools/bake/p25-run.mjs {} > "/tmp/p25/log/$n.log" 2>&1 && echo "ok {}" || echo "FAILED {}"' 2>&1 | tee /tmp/p25/log/all.log

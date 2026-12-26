@@ -1,10 +1,12 @@
 # Changelog
 
 ## 2026-12-26 · Dev mode
+- 2.5D view: each mission now loads only its own art before the drop, with a thin progress bar on the dark screen, and lets go of the last mission's. A fight needs about 200 MB less graphics memory.
 - Add `?dev` to the game's address to test with every mission, weapon, stratagem, ship module, attachment and armour trim unlocked. It plays on its own copy of your save, so your real progress stays as it is.
 
 ## 2026-12-25 · 2.5D view, first step (off by default)
 - Graphics has a new View row: Top-down (the normal game) or 2.5D (preview). The preview tilts the camera to 55 degrees; the art is still the top-down art, so expect it to look flat until the new art lands.
+- 2.5D preview: the Tithe's bases stand up from the ground: fabricators with smoking stacks and working hatches, walled Redoubts, flak turrets, mortar pits, watch pylons with a sweeping beam, and the Dead Circuit's decks and fences. They smoke and burn as you wear them down, and collapse into their own wrecks.
 - 2.5D preview: the whole Swarm has new art made for the tilted camera. Bugs have faces, flanks and bellies, and walk on jointed legs whose feet stay planted. The Bile Titan towers over you on stilts, Descants fly at a real height over their own shadow, and bile, burrow mounds and corpses match.
 - In the 2.5D preview, explosions, smoke, fire, muzzle flashes, blood, tracers, orbital beams, falling shells and pods, ash, fog and storms now stand up from the ground, and blasts and gunfire light things from where they really are.
 - The ash planet has its own 2.5D world in the preview: ash dunes, basalt and scree, glowing lava, boulders, basalt columns, burnt trees and hives that stand up from the ground. You fade tall things by walking behind them.

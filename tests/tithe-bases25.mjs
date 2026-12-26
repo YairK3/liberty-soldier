@@ -10,7 +10,7 @@ async function view(query, on) {
   const r = await page.evaluate(async on => {
     const out = {}, files = w => PAINT_SETS.find(s => s.name === 'tithebases25').files('ash', w).length;
     SAVE.difficulty = 1; SAVE.diffSet = true; G.wantTut = false; SAVE.tutDone = true; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
-    startMission(5); out.swarm = files(G.world); out.off5 = tb25On();
+    startMission(5); out.swarm = files(G.world); out.off5 = tb25On(); startMission(7); out.seven = files(G.world); out.swarm7 = G.world.faction !== MACH_ID && !!G.world.sabotage;
     startMission(8); out.tithe = files(G.world); const w = G.world, p = G.player; await paintLoadAll(paintBiomeOf(w), null, 60000);
     out.grid = files(Object.assign(Object.create(w), { sabotage: {} })); out.ready = tb25On();
     G.started = true; G.state = 'play'; G.intro = null; G.tut = null; input.active = true; G.aliens.length = 0; p.dropT = p.climbT = p.reinforce = 0; G.zoom = 1; SCALE = BASE_SCALE;
@@ -30,13 +30,13 @@ async function view(query, on) {
     return out;
   }, on);
   if (on) {
-    check(r.swarm === 0 && !r.off5 && r.tithe > 20 && r.grid > r.tithe, 'the art belongs to Tithe missions, decks and fences only to a Dead Circuit');
+    check(r.swarm === 0 && !r.off5 && r.tithe > 20 && r.grid > r.tithe && r.swarm7 && r.seven > 0 && r.seven < 20, 'the art belongs to Tithe missions, decks and fences only to a Dead Circuit');
     check(r.ready, 'the art is in after loading'); check(r.fab && r.open, 'the fabricator stands, and its hatches open');
     check(r.dead && r.wreck, 'sealing every vent brings it down to its wreck');
     check(r.fort && r.towers === 4 && r.posts === 2 && r.cover, 'a Redoubt has walls wherever it blocks you, four towers and a gate'); check(r.solid, 'the stores in its yard are solid');
     for (const k of ['aa', 'mortar', 'watch']) check(r[k][0] && r[k][1] && !r[k][2], k + ': stands, then leaves its wreck');
     check(r.circuit && r.fence.join('|') === '0|1|2', 'the armour fence: whole, beaten, down (' + r.fence.join('|') + ')'); check(r.left === 0, 'the depth queue is empty after a frame'); check(r.mem < 125, 'decoded art stays small: ' + r.mem.toFixed(0) + ' MB');
-  } else check(r.swarm + r.tithe + r.grid + r.asked === 0 && !r.ready && !r.fab && !r.fort && r.fence.join('') === '', 'top-down loads and draws none of it');
+  } else check(r.swarm + r.seven + r.tithe + r.grid + r.asked === 0 && !r.ready && !r.fab && !r.fort && r.fence.join('') === '', 'top-down loads and draws none of it');
   check(!fx.errors.length, 'no page errors' + (fx.errors.length ? ': ' + fx.errors.slice(0, 3).join(' | ') : '')); await fx.browser.close();
 }
 await Promise.all([view(R + '&view=25d', true), view(R, false)]);

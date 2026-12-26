@@ -15,25 +15,28 @@ const tb25World = w => !!(w && w.faction === MACH_ID);
 if (PL25.on) { PL25.sets.push('tbase'); // 07p has started its requests already: this one joins them
   PL25.wait = Promise.all([PL25.wait, fetch(PAINT.base + 'p25/tbase.json?v=' + (window.__VER || 1)).then(r => r.ok ? r.json() : null).then(m => { if (m) { pl25Add('tbase', m); for (const n in m) if (PL25.at[n]) PL25.at[n].cut = true; } }).catch(() => {})]); } // cut: not the player side's files
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'tithebases25', files: (b, w) => {
-  w = w || G.world; if (!V25.on || !tb25World(w)) return []; const lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, out = [];
-  for (const n of w.sabotage ? TB25.set.concat(TB25.grid) : TB25.set) { const A = PL25.at[n]; if (A) for (const l in A.f) if (lit || (l !== 'n' && l !== 'h')) out.push(A.f[l]); } return out; } });
+  w = w || G.world; if (!V25.on || !w) return []; const lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, out = [];
+  for (const n of (tb25World(w) ? TB25.set : []).concat(w.sabotage ? TB25.grid : [])) { const A = PL25.at[n]; if (A) for (const l in A.f) if (lit || (l !== 'n' && l !== 'h')) out.push(A.f[l]); } return out; } });
 /* is the 2.5D art of this mission's Tithe sites in? asked many times a frame, looked up once */
 function tb25On() {
   if (!V25.on || !P25.on || !PL25.ready || !paintOn() || !tb25World(G.world)) return false;
-  if (TB25.t !== G.t || !TB25.ok) { TB25.t = G.t; TB25.ok = pl25Ok(...TB25.set) && (!G.world.sabotage || pl25Ok(...TB25.grid)); }
+  if (TB25.t !== G.t || !TB25.ok) { TB25.t = G.t; TB25.ok = pl25Ok(...TB25.set); }
   return TB25.ok;
 }
+const tb25GridOn = () => V25.on && P25.on && PL25.ready && paintOn() && !!(G.world && G.world.sabotage) && pl25Ok(...TB25.grid); // a Dead Circuit can be on a Swarm mission too (level 7)
 const tb25G = (x, y, z) => y + v25Lift(groundZ(x, y) + (z || 0)); // world y at which a point z above the ground shows
 
 /* ---------- the ground: apron, yard, decks and the forts' wall shadows, in plain ground coordinates ---------- */
 function tb25Slab(g, name, i, x, y, k) { const A = PL25.at[name], c = A.cells[i], s = k / A.ppu; g.drawImage(pimg(A.f.c), c[0], c[1], c[2], c[3], x - c[4] * s, y - c[5] * s, c[2] * s, c[3] * s); }
 function tb25FortFloor(q, g) { tb25Slab(g, 'tb-pad', 1, q.x, q.y, (q.R * 2 + 24) / 300); const c = tb25Shade(q); if (c) { g.globalAlpha = 0.85; g.drawImage(c, q.x - c.E, q.y - c.E, c.E * 2, c.E * 2); g.globalAlpha = 1; } }
 function tb25Ground(w, g, near) { // from the ground tiles
-  if (!V25.on || !tb25World(w)) return; if (!tb25On()) { TB25.miss = w; return; }
+  if (!V25.on || !(tb25World(w) || w.sabotage)) return;
+  if (w.sabotage) { if (tb25GridOn()) { for (const o of w.sabotage.nodes) if (near(o.x, o.y, 130)) tb25Slab(g, 'tb-deck', 0, o.x, o.y, 1); } else TB25.miss = w; }
+  if (!tb25World(w)) return; if (!tb25On()) { TB25.miss = w; return; }
   for (const n of w.nests) if (n.fab && near(n.x, n.y, 180)) tb25Slab(g, 'tb-pad', 0, n.x, n.y, 1);
   for (const q of w.outposts || []) if (q.k === 'fort' && near(q.x, q.y, q.R * 1.6 + 70)) tb25FortFloor(q, g);
-  if (w.sabotage) for (const o of w.sabotage.nodes) if (near(o.x, o.y, 130)) tb25Slab(g, 'tb-deck', 0, o.x, o.y, 1);
 }
+function tb25Miss(w) { if (TB25.miss === w) { TB25.miss = null; gtStaleAll(); } } // tiles were baked before the art was in
 function tb25Live(fn, x, y, a) { ctx.save(); ctx.translate(0, v25Lift(groundZ(x, y))); fn(a); ctx.restore(); } // on planets without relief tiles
 
 /* ---------- the parts of a Redoubt ---------- */
@@ -67,7 +70,7 @@ function tb25Push(q, e, r) { // the stores in the yard are solid in this view
 /* ---------- fabricator ---------- */
 function tb25Fab(n) { // drawFab: true = done
   if (!tb25On()) return false; const w = G.world;
-  if (TB25.miss === w) { TB25.miss = null; gtStaleAll(); } // tiles baked before the art was in
+  tb25Miss(w);
   if (!t25Ready(w)) { if (!n.pad25) { n.pad25 = true; n.padP = 1; n.creepCv = document.createElement('canvas'); n.creepCv.width = n.creepCv.height = 1; } tb25Live(o => tb25Slab(ctx, 'tb-pad', 0, o.x, o.y, 1), n.x, n.y, n); }
   v25Put(drawFab25, n); const p = G.player, close = d2(p.x, p.y, n.x, n.y) < 460 * 460;
   for (const h of n.holes) {
@@ -155,7 +158,7 @@ function drawToss25(o) {
 /* ---------- enemy sites (drawOutposts): true = this one is done ---------- */
 function tb25Site(q, dd, vis) {
   if (q.fac !== 'tithe' || !tb25On()) return false; const w = G.world, fort = q.k === 'fort', rel = t25Ready(w);
-  if (TB25.miss === w) { TB25.miss = null; gtStaleAll(); }
+  tb25Miss(w);
   if (q === w.outposts[0]) for (const o of TB25.toss) v25Put(drawToss25, o);
   if (q.k === 'aa' && !q.dead && q.found && dd < (AA_R + 500) ** 2) site25Ring(q.x, q.y, AA_R, 'rgba(255,80,60,' + (0.3 + 0.12 * Math.sin(G.t * 2)) + ')', 3);
   if (q.k === 'watch' && !q.dead && !q.off && vis(q.x, q.y, WATCH_R + 20)) { tb25Live(drawWatchCone, q.x, q.y, q); V25Q.add(SI25.top - 1, drawWatchBeam25, q); }
@@ -261,9 +264,11 @@ function tb25Lights(q, L) { // outLights
 }
 
 /* ---------- Dead Circuit: decks and armour fences (drawCircuit) ---------- */
-const tb25Deck = o => tb25On() && (t25Ready(G.world) || (tb25Slab(ctx, 'tb-deck', 0, o.x, o.y, 1), true)); // on relief ground it is in the tiles
+function tb25Deck(o) { // on relief ground it is in the tiles
+  if (!tb25GridOn()) return false; tb25Miss(G.world); if (!t25Ready(G.world)) tb25Slab(ctx, 'tb-deck', 0, o.x, o.y, 1); return true;
+}
 function tb25Gate(g) { // true = drawn
-  if (!tb25On()) return false; if (g.hp < (g.hp25 == null ? g.max : g.hp25)) g.fl25 = 0.4; g.hp25 = g.hp; g.fl25 = Math.max(0, (g.fl25 || 0) - 0.03);
+  if (!tb25GridOn()) return false; if (g.hp < (g.hp25 == null ? g.max : g.hp25)) g.fl25 = 0.4; g.hp25 = g.hp; g.fl25 = Math.max(0, (g.fl25 || 0) - 0.03);
   if (!g.posts25) g.posts25 = [-1, 1].map(s => ({ x: g.x - s * 84 * g.sa, y: g.y + s * 84 * g.ca, g }));
   for (const b of g.blocks) v25Put(drawFence25, b); for (const p of g.posts25) v25Put(drawFencePost25, p); return true;
 }
