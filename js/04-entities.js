@@ -578,8 +578,9 @@ function landImpact(x, y, friendly, propKind) {
   const p = G.player;
   if (friendly && !p.dead && d2(x, y, p.x, p.y) < POD_DANGER ** 2) hurtPlayer(80, false, x, y, 'your supply pod');
   { const pd = Math.hypot(p.x - x, p.y - y); G.shake = Math.max(G.shake, 14 * clamp(1.2 - pd / 700, 0.2, 1)); }
-  for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, sp = rand(80, 180); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1, 1.5), rand(1.8, 3), '#5a4632', 0.985); q.kind = 1; q.h = 2; q.vh = rand(120, 260); }
-  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, sp = rand(140, 200); const q = part(x + Math.cos(a) * 10, y + Math.sin(a) * 10, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.4, 2.2), 10, 'rgba(150,130,110,.42)', 0.93, 26); q.kind = 3; }
+  const e25 = earth25(), clod = e25 ? e25.clodS : '#5a4632', puff = e25 ? 'rgba(' + e25.dust + ',.42)' : 'rgba(150,130,110,.42)'; // 2.5D: snow on frost, damp earth on hive
+  for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, sp = rand(80, 180); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1, 1.5), rand(1.8, 3), clod, 0.985); q.kind = 1; q.h = 2; q.vh = rand(120, 260); }
+  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, sp = rand(140, 200); const q = part(x + Math.cos(a) * 10, y + Math.sin(a) * 10, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.4, 2.2), 10, puff, 0.93, 26); q.kind = 3; }
   decal(x, y, 46, '', 4);
   addLight(x, y, 260, '255,200,140', 0.25, 1);
   AU.play('podland', 0, x, y);

@@ -182,6 +182,7 @@ function fx25Update(dt) {
 }
 function fx25Dust(x, y, s0, s1, life, a) { const c = fx25Earth(), q = fx25Puff(x, y, 2, 0, 0, 0, life, s0, s1, c[0], c[1], c[2], a); q.drag = 3; q.wind = 0.7; q.fin = 0.05; q.fout = 0.2; return q; }
 function fx25Earth() { // the planet's dust colour
+  const e = earth25(); if (e) return e.dust;
   const hx = G.world && G.world.pal ? G.world.pal.ground : '#5a5048', E = FX25.earth || (FX25.earth = [0, 0, 0]); if (FX25.earthK !== hx) { FX25.earthK = hx; const v = parseInt(hx.slice(1), 16); E[0] = Math.min(230, (v >> 16 & 255) * 1.45 + 30); E[1] = Math.min(220, (v >> 8 & 255) * 1.4 + 25); E[2] = Math.min(210, (v & 255) * 1.3 + 20); } return E;
 }
 function fx25Ember(x, y, h, spread, up, life) { const a = Math.random() * TAU, d = Math.random() * spread, q = fx25P(FX25_EMBER, x + Math.cos(a) * d, y + Math.sin(a) * d, h, Math.cos(a) * rand(4, 30), Math.sin(a) * rand(4, 30), rand(0.5, 1.4) * up, life, rand(0.9, 1.7), 0.5); q.g = rand(110, 180); q.b = 40; q.drag = 0.6; q.wind = 1.7; q.rise = 10; q.flick = rand(12, 26); q.fout = 0.4; return q; }
@@ -190,11 +191,11 @@ function fx25Splat(x, y, s, r, g, b, life) { const q = fx25P(FX25_MARK, x, y, 0,
 /* ---------- the effects ---------- */
 /* an explosion at x, y, height h above the ground, blast radius r. look: a fireball, b shockwave, c firestorm */
 function fx25Blast(x, y, h, r, look) {
-  if (!fx25On()) return; fx25Ready();
+  if (!fx25On()) return; fx25Ready(); const e25 = earth25(), lift = e25 ? e25.lift : 1;
   const v = (window.__fxv && window.__fxv.blast) || look || (FX2.next && FX2.nextT === G.t ? FX2.next : FX2_DEF.blast), B = SAVE.controls.blast;
   let act = 0; for (const b of FX25.bl) if (b.t < 1.2) act++; const ld = clamp(1.2 - act * 0.2, 0.3, 1) * (AQ.level > 0 ? 0.75 : 1), S = r > 150 ? 150 + (r - 150) * 0.7 : r, sp0 = Math.min(1.7, 0.45 + S / 140); h = h || 0;
   let near = 0; for (const b of FX25.bl) if (b.t < 0.22 && Math.abs(b.x - x) + Math.abs(b.y - y) < (b.r + S) * 1.6) near++;
-  const fl = B * (SAVE.acc.flash == null ? 1 : SAVE.acc.flash) / (1 + near * 0.9); // a stick of bombs: each flash adds to its neighbours', so later ones are dimmer
+  const fl = B * (SAVE.acc.flash == null ? 1 : SAVE.acc.flash) / (1 + near * 0.9) * (e25 ? Math.sqrt(e25.glare) : 1); // a stick of bombs: each flash adds to its neighbours', so later ones are dimmer
   const N = n => Math.max(1, Math.round(n * ld)), E = fx25Earth(), T = Math.sqrt(clamp(S / 90, 0.45, 2.2));
   // on the ground: burnt patch and its coals
   { const m = fx25P(FX25_MARK, x, y, 0, 0, 0, 0, 11, r * 1.05, r * 1.05); m.tex = 'burn'; m.r = 20; m.g = 17; m.b = 15; m.a = v === 'b' ? 0.6 : 0.8; m.fout = 0.6; m.fin = 0.05;
@@ -206,7 +207,7 @@ function fx25Blast(x, y, h, r, look) {
   // the shock ring runs along the ground
   if (h < S * 0.8) { const q = fx25P(FX25_GLOWG, x, y, 0, 0, 0, 0, v === 'b' ? 0.42 : 0.26, S * 0.4, S * (v === 'b' ? 3.3 : 2.1)); q.tex = 'ring'; q.g = 214; q.b = 172; q.a = v === 'b' ? 0.62 : 0.3; q.fout = 0; q.ng = true; }
   // fireball: a dome of rolling fire that turns to soot
-  const soot = v === 'b' ? [E[0] * 0.62, E[1] * 0.58, E[2] * 0.56] : [38, 34, 32];
+  const soot = v === 'b' ? [E[0] * 0.62, E[1] * 0.58, E[2] * 0.56] : [38, 34, 32]; if (e25) for (let i = 0; i < 3; i++) soot[i] += (E[i] - soot[i]) * e25.steam;
   for (let i = 0, n = N(v === 'c' ? 20 : v === 'b' ? 11 : 17); i < n; i++) { const a = i * 2.4 + rand(-0.4, 0.4), el = i / n, ce = Math.cos(el * 1.45), sp = S * rand(2.6, 4.3) * (v === 'c' ? 1.25 : 1), cool = (v === 'c' ? rand(0.7, 1.35) : v === 'b' ? rand(0.16, 0.34) : rand(0.4, 0.8)) * T;
     const q = fx25Puff(x + Math.cos(a) * S * 0.1, y + Math.sin(a) * S * 0.1, h + S * 0.12, Math.cos(a) * ce * sp, Math.sin(a) * ce * sp, (0.25 + Math.sin(el * 1.45)) * sp * (v === 'c' ? 0.7 : 1), cool * 1.2 + rand(0.5, 1.1) * T, S * rand(0.24, 0.32), S * rand(0.54, 0.74), soot[0], soot[1], soot[2], 0.95); q.drag = 4.6; q.rise = 46 * T; q.wind = 0.7; q.heat = B; q.cool = cool; q.fout = 0.42; q.spin = rand(-1.1, 1.1); q.sh = 0.6; }
   // the core rolls up into a mushroom cap on a stem of smoke
@@ -217,7 +218,7 @@ function fx25Blast(x, y, h, r, look) {
   for (let i = 0, n = N(v === 'b' ? 52 : 20); i < n; i++) { const a = i / n * TAU + rand(-0.15, 0.15), sp = S * (v === 'b' ? (i & 1 ? rand(5.2, 6.8) : rand(2.6, 4.8)) : rand(3, 5)), c = rand(0.85, 1.12);
     const q = fx25Puff(x + Math.cos(a) * S * 0.35, y + Math.sin(a) * S * 0.35, S * 0.04, Math.cos(a) * sp, Math.sin(a) * sp, S * (v === 'b' ? rand(0.35, 1.1) : rand(0.1, 0.4)), rand(1, 1.9) * T * (v === 'b' ? 0.7 + 0.6 * ld : 1), S * rand(0.13, 0.2), S * (v === 'b' ? rand(0.5, 0.92) : rand(0.36, 0.6)), E[0] * c, E[1] * c, E[2] * c, (v === 'b' ? 0.52 : 0.36) * (0.6 + 0.4 * ld)); q.drag = 3.7; q.wind = 0.6; q.fin = 0.04; q.fout = 0.12; q.spin = rand(-0.9, 0.9); q.sh = 0.3; }
   // the crown: jets of earth thrown up that hang, fall apart and rain back
-  if (h < S * 0.5) for (let i = 0, n = N(v === 'b' ? 17 : 9); i < n; i++) { const a = i / n * TAU + rand(-0.2, 0.2), lean = rand(0.25, 0.62), V = rand(330, 560) * sp0 * (v === 'b' ? 1.25 : 1), dk = rand(0.38, 0.6);
+  if (h < S * 0.5) for (let i = 0, n = N(v === 'b' ? 17 : 9); i < n; i++) { const a = i / n * TAU + rand(-0.2, 0.2), lean = rand(0.25, 0.62), V = rand(330, 560) * sp0 * (v === 'b' ? 1.25 : 1), dk = rand(0.38, 0.6) * lift;
     for (let j = 0; j < 3; j++) { const k = 1 - j * 0.24; const q = fx25P(FX25_DIRT, x + Math.cos(a) * S * 0.16, y + Math.sin(a) * S * 0.16, 3, Math.cos(a) * V * lean * k, Math.sin(a) * V * lean * k, V * k, rand(1.1, 1.6), S * rand(0.1, 0.15), S * rand(0.2, 0.3)); q.grav = 780; q.str = 0.17; q.r = E[0] * dk; q.g = E[1] * dk; q.b = E[2] * dk; q.fout = 0.45; q.len = S * 0.34; q.drag = 0.25; } }
   // stones, some of them burning
   for (let i = 0, n = N(v === 'b' ? 22 : 15); i < n; i++) { const a = Math.random() * TAU, sp = rand(60, 250) * sp0, burn = v === 'c' ? i % 4 !== 3 : v === 'a' ? i % 3 === 0 : false, sm = !burn && i % 4 === 1; const q = fx25P(FX25_ROCK, x, y, h + 4, Math.cos(a) * sp, Math.sin(a) * sp, rand(210, 470) * sp0, rand(2.2, 3.6), 0, 0); q.s0 = q.s1 = (burn ? rand(3, 5) : rand(1.6, 5.4)) * Math.min(1.5, 0.6 + S / 180); q.grav = 820; q.spin = rand(-11, 11); q.fout = 0.85; q.r = E[0] * 0.6; q.g = E[1] * 0.58; q.b = E[2] * 0.58; q.hot = burn ? 1 : 0; q.trail = burn ? rand(6, 9.5) * sp0 : sm ? rand(4, 6) * sp0 : 0; }
@@ -272,12 +273,13 @@ function fx25Blood(x, y, h, dx, dy, n, col, sp) {
   for (let i = 0, m = kill ? 4 : 1; i < m; i++) { const q = fx25Puff(x, y, h, Math.cos(a0) * S * rand(0.1, 0.5), Math.sin(a0) * S * rand(0.1, 0.5), rand(8, 40), kill ? rand(0.4, 0.65) : 0.28, 4, kill ? rand(16, 26) : 11, r * 0.8, g * 0.8, b * 0.8, 0.5); q.drag = 4; q.fin = 0.02; q.fout = 0.15; q.grav = 30; }
   if (kill) { const p = fx25Splat(x + Math.cos(a0) * 8, y + Math.sin(a0) * 8, 44, r * 0.8, g * 0.75, b * 0.7, 16); p.s0 = 12; p.cool = 5; p.delay = 0.06; p.fin = 0.12; }
 }
+const FX25_GRIT = [176, 166, 154];
 /* a bullet stopping at height h while flying along vx, vy. kind: a sparks (metal), b grit (rock), c ricochet (armour) */
 function fx25Impact(x, y, h, vx, vy, n, kind) {
   if (!fx25On()) return; fx25Ready();
-  let v = fx2V('impact'); if (v === 'm') v = kind || 'b'; if (h == null) h = 14; n = n || 3; const a0 = Math.atan2(-vy, -vx), ca = Math.cos(a0), sa = Math.sin(a0);
+  let v = fx2V('impact'); if (v === 'm') v = kind || 'b'; if (h == null) h = 14; n = n || 3; const e25 = earth25(), gr = e25 && v === 'b' ? e25.dust : FX25_GRIT, a0 = Math.atan2(-vy, -vx), ca = Math.cos(a0), sa = Math.sin(a0);
   const spark = (spread, v0, v1, up, life) => { const a = a0 + rand(-spread, spread), s = rand(v0, v1), q = fx25P(FX25_STREAK, x, y, h, Math.cos(a) * s, Math.sin(a) * s, rand(-0.1, up) * s, life * rand(0.6, 1.4), 1.1, 0.4); q.g = 208; q.b = 128; q.drag = 3.2; q.grav = 520; q.str = 0.045; q.fout = 0.3; q.ng = true; return q; };
-  const dust = (s1, a, life, sp) => { const q = fx25Puff(x, y, h, ca * sp + rand(-18, 18), sa * sp + rand(-18, 18), rand(10, 50), life, 2.5, s1, 176, 166, 154, a); q.drag = 3; q.wind = 1; q.fin = 0.03; q.fout = 0.2; return q; };
+  const dust = (s1, a, life, sp) => { const q = fx25Puff(x, y, h, ca * sp + rand(-18, 18), sa * sp + rand(-18, 18), rand(10, 50), life, 2.5, s1, gr[0], gr[1], gr[2], a); q.drag = 3; q.wind = 1; q.fin = 0.03; q.fout = 0.2; return q; };
   const star = (tex, s0, s1, life) => { const q = fx25P(FX25_FLASH, x, y, h, 0, 0, 0, life, s0, s1); q.tex = tex; q.g = 226; q.b = 170; q.fout = 0; q.ng = true; return q; };
   if (v === 'a') { for (let i = 0, m = n * 3 + 2; i < m; i++) spark(1.05, 240, 720, 0.9, 0.38); star('star_04', 15, 24, 0.08); dust(15, 0.35, 0.6, 50); fx25Light(x, y, h, 95, 255, 208, 140, 1.1, 0.07); }
   else if (v === 'b') { for (let i = 0; i < 4; i++) dust(rand(17, 29), 0.6, rand(0.7, 1.2), rand(40, 150));
@@ -288,7 +290,7 @@ function fx25Impact(x, y, h, vx, vy, n, kind) {
 
 /* ---------- lights ---------- */
 function fx25Lights() {
-  if (!LIT25.on) return; const t = G.t, B = SAVE.controls.blast;
+  if (!LIT25.on) return; const t = G.t, e25 = earth25(), B = SAVE.controls.blast * (e25 ? e25.glare : 1);
   for (const b of FX25.bl) { const u = b.t / b.T, S = b.r, c = b.c, f = 1 - b.t / b.life, fk = 0.88 + 0.12 * Math.sin(t * 31 + b.x) * Math.sin(t * 19 + b.y);
     if (b.t < 0.13) lit25Light(b.x, b.y, b.h + d25G(b.x, b.y) + S * 0.35, S * (b.v === 'b' ? 7.5 : 6), '255,242,216', (b.v === 'b' ? 3.4 : 2.6) * B * b.dim * (1 - b.t / 0.13), true);
     const k = Math.min(1, u * 1.1); c[0] = 255; c[1] = 176 - 72 * k; c[2] = 96 - 62 * k; // the fireball: low and orange, then higher and redder

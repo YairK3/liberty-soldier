@@ -45,9 +45,9 @@ function dirShot(dt) {
   }
   const h = G.shuttle; // the Heron on its way in: look up at it, then down with it
   if (h && w.extract && Math.hypot(w.extract.x - p.x, w.extract.y - p.y) < 700) { DIR.why = 'heron'; heronAt(h); dirSee(w.extract.x, w.extract.y, Math.min(620, FP.h + 60), 170); return DIR_K.heron; }
-  if ((DIR.scanT -= dt) <= 0) { // a titan close by gets headroom
+  if ((DIR.scanT -= dt) <= 0) { // a titan (or the Tithe's Assessor Prime) close by gets headroom
     DIR.scanT = 0.3; DIR.big = null; let bd = 560 * 560;
-    for (const a of G.aliens) if (a.type === 'titan' && a.aggro && !a.colo) { const d = d2(a.x, a.y, p.x, p.y); if (d < bd) { bd = d; DIR.big = a; } }
+    for (const a of G.aliens) if ((a.type === 'titan' || a.big) && a.aggro && !a.colo) { const d = d2(a.x, a.y, p.x, p.y); if (d < bd) { bd = d; DIR.big = a; } }
   }
   if (DIR.big && DIR.big.hp > 0) { DIR.why = 'titan'; dirSee(DIR.big.x, DIR.big.y, 200, 90); return DIR_K.big; }
   return 1;
