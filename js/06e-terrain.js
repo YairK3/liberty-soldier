@@ -163,7 +163,7 @@ function updateWhirls(dt) {
     if (wh.ft <= 0) { wh.ft = 0.8; G.fires.push({ x: wh.x + rand(-8, 8), y: wh.y + rand(-8, 8), r: 30, life: 5, max: 5, src: 'a fire whirl' }); }
     const camD = d2(wh.x, wh.y, G.cam.x, G.cam.y);
     AU.loop('fire', 1.3, wh.x, wh.y);
-    if (camD < 1300 * 1300 && Math.random() < dt * (lo ? 10 : 24)) { // embers and smoke spun off the top
+    if (camD < 1300 * 1300 && !g25On() && Math.random() < dt * (lo ? 10 : 24)) { // embers and smoke spun off the top
       const q = part(wh.x + rand(-12, 12), wh.y - rand(30, 120), rand(-60, 60) + wh.vx, -rand(40, 110), rand(0.5, 1.1), rand(1.2, 2.2), Math.random() < 0.5 ? '#ffb050' : '#ff7a2a', 0.96); q.kind = 7;
       if (Math.random() < 0.3) { const s = part(wh.x + rand(-10, 10), wh.y - 140, G.wind.x * 2 + rand(-10, 10), -rand(20, 40), rand(2.5, 4), 14, 'rgba(40,32,28,.3)', 0.985, 18); s.kind = 3; }
     }
@@ -212,13 +212,13 @@ function updateGeysers(dt) {
   const p = G.player, alive = !p.dead && p.dropT <= 0, A = G.aliens;
   for (const g of TERR.gey) {
     g.t -= dt;
-    const near = d2(g.x, g.y, G.cam.x, G.cam.y) < 1200 * 1200;
+    const near = d2(g.x, g.y, G.cam.x, G.cam.y) < 1200 * 1200, puffs = near && !g25On(); // 2.5D: 08j-hazard25
     if (g.st === 0) {
-      if (near && Math.random() < dt * 1.5) { const q = part(g.x + rand(-6, 6), g.y, rand(-6, 6), -rand(10, 25), 1.6, 6, 'rgba(220,240,255,.25)', 0.97, 10); q.kind = 3; }
+      if (puffs && Math.random() < dt * 1.5) { const q = part(g.x + rand(-6, 6), g.y, rand(-6, 6), -rand(10, 25), 1.6, 6, 'rgba(220,240,255,.25)', 0.97, 10); q.kind = 3; }
       if (g.t <= 0) { g.st = 1; g.t = 1.6; if (near) AU.play('hiss', 0, g.x, g.y); }
     } else if (g.st === 1) { // hissing: the warning ring fills
-      if (near && Math.random() < dt * 14) { const q = part(g.x + rand(-10, 10), g.y, rand(-20, 20), -rand(20, 50), 1, 7, 'rgba(225,245,255,.4)', 0.95, 10); q.kind = 3; }
-      if (g.t <= 0) { g.st = 2; g.t = 1.1; g.hitP = false; if (near) { AU.play('vent', 0, g.x, g.y); for (let k = 0; k < 14; k++) { const a = Math.random() * TAU, q = part(g.x, g.y, Math.cos(a) * rand(80, 200), Math.sin(a) * rand(80, 200) - 40, rand(0.8, 1.4), rand(8, 14), 'rgba(225,245,255,.5)', 0.9, 16); q.kind = 3; } }
+      if (puffs && Math.random() < dt * 14) { const q = part(g.x + rand(-10, 10), g.y, rand(-20, 20), -rand(20, 50), 1, 7, 'rgba(225,245,255,.4)', 0.95, 10); q.kind = 3; }
+      if (g.t <= 0) { g.st = 2; g.t = 1.1; g.hitP = false; if (near) { AU.play('vent', 0, g.x, g.y); if (puffs) for (let k = 0; k < 14; k++) { const a = Math.random() * TAU, q = part(g.x, g.y, Math.cos(a) * rand(80, 200), Math.sin(a) * rand(80, 200) - 40, rand(0.8, 1.4), rand(8, 14), 'rgba(225,245,255,.5)', 0.9, 16); q.kind = 3; } }
         queryAliens(g.x, g.y, GEY_R + ALIEN_REACH); G.ally = true;
         for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (a.hp > 0 && !a.d.fly && d2(g.x, g.y, a.x, a.y) < (GEY_R + a.r) ** 2) { a.slow = Math.max(a.slow || 0, 3); a.burn = 0; damageAlien(a, 30, 0, 0, true); } }
         G.ally = false;
@@ -312,10 +312,10 @@ function drawTerrainUnder(vis) { // world space, under the bugs: ripples and the
   }
   for (const g of TERR.gey) {
     if (g.st === 0 || !vis(g.x, g.y, GEY_R + 10)) continue;
-    const f = g.st === 1 ? 1 - g.t / 1.6 : 1;
+    const f = g.st === 1 ? 1 - g.t / 1.6 : 1, up = v25Lift(groundZ(g.x, g.y)); if (up) { ctx.save(); ctx.translate(0, up); }
     ctx.strokeStyle = 'rgba(150,225,255,' + (g.st === 1 ? 0.35 + 0.4 * Math.abs(Math.sin(G.t * 10)) : 0.25) + ')'; ctx.lineWidth = 2;
     ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(g.x, g.y, GEY_R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(170,230,255,' + (g.st === 2 ? 0.22 : 0.12) + ')'; ctx.beginPath(); ctx.arc(g.x, g.y, GEY_R * f, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(170,230,255,' + (g.st === 2 ? 0.22 : 0.12) + ')'; ctx.beginPath(); ctx.arc(g.x, g.y, GEY_R * f, 0, TAU); ctx.fill(); if (up) ctx.restore();
   }
 }
 function drawWhirl(wh) {
@@ -336,6 +336,7 @@ function drawWhirl(wh) {
   ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
 }
 function drawHazardOver(vis) { // world space, over the bugs: fire whirls and geyser bursts
+  if (g25On()) return; // 08j-hazard25
   for (const wh of TERR.whirls) if (vis(wh.x, wh.y - 80, 120)) drawWhirl(wh);
   for (const g of TERR.gey) {
     if (g.st !== 2 || !vis(g.x, g.y - 60, 120)) continue;
@@ -346,8 +347,8 @@ function drawHazardOver(vis) { // world space, over the bugs: fire whirls and ge
   }
 }
 function terrLights(L, E) {
-  for (const wh of TERR.whirls) { const fl = 0.85 + 0.15 * Math.sin(G.t * 17 + wh.ph); L(wh.x, wh.y - 20, 340, '255,120,40', 0.9 * fl); E(wh.x, wh.y - 50, 80, '255,170,70', 0.9 * fl); E(wh.x, wh.y - 120, 50, '255,110,40', 0.6); }
-  for (const g of TERR.gey) if (g.st) L(g.x, g.y, g.st === 2 ? 200 : 110, '150,220,255', g.st === 2 ? 0.7 : 0.35);
+  if (!g25On()) for (const wh of TERR.whirls) { const fl = 0.85 + 0.15 * Math.sin(G.t * 17 + wh.ph); L(wh.x, wh.y - 20, 340, '255,120,40', 0.9 * fl); E(wh.x, wh.y - 50, 80, '255,170,70', 0.9 * fl); E(wh.x, wh.y - 120, 50, '255,110,40', 0.6); }
+  if (!g25On()) for (const g of TERR.gey) if (g.st) L(g.x, g.y, g.st === 2 ? 200 : 110, '150,220,255', g.st === 2 ? 0.7 : 0.35);
   if (hasBooster('sense')) { const p = G.player; for (const sm of G.world.samples) if (!sm.taken && d2(sm.x, sm.y, p.x, p.y) < 900 * 900) E(sm.x, sm.y, 26, sm.rare ? '255,150,50' : '120,255,140', 0.6 + 0.3 * Math.sin(G.t * 4)); }
 }
 function terrMini(m, k) { // minimap: nearby samples (Sample Sense booster) and fire whirls
