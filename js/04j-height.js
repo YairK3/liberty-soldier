@@ -34,6 +34,7 @@ function h25Clear(w) { // key points features must keep away from: [x, y, r, sof
   for (const c of w.caches || []) out.push([c.x, c.y, 24, 1]);
   for (const m of w.maws || []) out.push([m.x, m.y, 150]); // sinkholes: never on a ramp or up on top
   for (const q of w.pools || []) out.push([q.x, q.y, (q.r || 60) + 20]); // acid pools stay on level ground
+  for (const q of w.vents || []) out.push([q.x, q.y, 80]); // geysers too
   for (const p of w.props || []) out.push([p.x, p.y, 34, 1]);
   for (const q of w.pois || []) out.push([q.x, q.y, 74, 1]);
   for (const o of w.outposts || []) out.push([o.x, o.y, Math.max(160, (o.R || 0) * 1.42 + 30)]);
