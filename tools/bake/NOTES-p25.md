@@ -14,3 +14,6 @@ into `assets/painted/p25/` and merges the layouts into `<set>.json`. `preview=1`
 - `with=set` loads another set's models too (guns and kit are baked with the soldier's body in front of them cut out: `occ`).
 - `python3 tools/bake/p25-compose.py <dir> <out.png> <yaws> <layers>` stacks baked atlases (body, gun, pack) into one check picture.
 - `node tools/shots/sheet25.mjs cases.js out.png` shows them in the game.
+- Options for any set (added for the Tithe): `tilt: i => [rx, ry, rz, up]` with `tiltAt` turns the whole model for a cell (wrecks, flips, rocket pitches);
+  `small: 1` saves normals and height at half and glow at quarter size; `misc: { rust, char }` weathers it.
+- `with=` sets are loaded before the main one, so it can use their materials and helpers (`tithe with=_tithe,_tihelp`).

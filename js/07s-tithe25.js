@@ -23,12 +23,12 @@ function ti25Lift(a) { return ti25Fall(a) + (a.z || 0) + (a.d.fly ? Math.max(0, 
 
 /* ---------- walking: the legs follow the ground covered, the body aims on its own ---------- */
 function ti25Gait(a, U) {
-  const L = a.ti25 || (a.ti25 = { a: a.ang, ph: Math.random() * 2, t: G.t, x: a.x, y: a.y, mv: 0, dir: 1 }), dt = clamp(G.t - L.t, 0, 0.05), k = a.r / U.r0; L.t = G.t;
+  const L = a.ti25 || (a.ti25 = { a: a.ang, dist: (a.leg || 0) * 40, t: G.t, x: a.x, y: a.y, mv: 0, dir: 1 }), dt = clamp(G.t - L.t, 0, 0.05), k = a.r / U.r0; L.t = G.t;
   const dx = a.x - L.x, dy = a.y - L.y, d = Math.hypot(dx, dy); L.x = a.x; L.y = a.y; if (dt <= 0) return L;
   const air = a.air || a.emerge > 0, sp = air || d > 60 ? 0 : d / dt; L.mv += ((sp > 9 ? 1 : 0) - L.mv) * Math.min(1, dt * 14);
   let tgt = a.ang; if (sp > 9) { tgt = Math.atan2(dy, dx); L.dir = Math.abs(angDiff(a.ang, tgt)) > 1.75 ? -1 : 1; if (L.dir < 0) tgt += Math.PI; }
   else if (Math.abs(angDiff(L.a, a.ang)) < 0.6) tgt = L.a; // planted until the body has turned too far
-  L.a += angDiff(L.a, tgt) * Math.min(1, dt * (a.d.hvy ? 5 : 11)); L.dist = (L.dist || 0) + d * L.dir / k; // in model units
+  L.a += angDiff(L.a, tgt) * Math.min(1, dt * (a.d.hvy ? 5 : 11)); L.dist += d * L.dir / k; // in model units
   return L;
 }
 function ti25Unit(a) {
@@ -80,7 +80,7 @@ function ti25Marks(a, z, top) { // bars and signs over the head, the stun ring a
     bar(x, y - 12, 44, 1 - a.calling / a.callMax, '#ff5a48'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff5a48' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', x, y - 16);
   }
   if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, a.y + mc25Up(a.x, a.y, a.d.fly ? z : a.z || 0), a.r + 5, 0, TAU); ctx.stroke(); }
-  if (a.big) { bar(x, y - 10, 120, a.hp / a.max, '#ff5a48'); ctx.fillStyle = '#ff5a48'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ASSESSOR PRIME', x, y - 16); }
+  if (a.big) { bar(x, y - 10, 120, a.hp / a.max, '#ff5a48'); ctx.fillStyle = '#ff5a48'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText('ASSESSOR PRIME', x, y - 16); ctx.fillText('ASSESSOR PRIME', x, y - 16); }
   else if (a.d.hvy && a.hp < a.max) bar(x, y, 44, a.hp / a.max, '#ff6b4a');
 }
 function drawTi25Unit(a) { if (!pl25Hook(ti25Unit, a)) (a.air ? drawAir25 : drawAlien)(a); }
@@ -120,7 +120,7 @@ function ti25Ship(d) {
   }
   pl25End(); if (P.shade) return;
   if (d.down && G.state === 'play') { ti25Smoke(s.x + rand(-26, 26), s.y + rand(-20, 20), z + 40, 13, 0.5); return; }
-  if (d.hp < d.maxHp && d.t > 0.5 && d.t < (d.end || 1e9) + 1.5) { const f = Math.max(0, d.hp / d.maxHp), y = s.y + mc25Up(s.x, s.y, z + 74) - 14; ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(s.x - 32, y, 64, 6); ctx.fillStyle = f > 0.5 ? '#ffd34a' : '#ff5a48'; ctx.fillRect(s.x - 31, y + 1, 62 * f, 4); }
+  if (d.hp < d.maxHp && d.t > 0.5 && d.t < (d.end || 1e9) + 1.5) { const f = Math.max(0, d.hp / d.maxHp), y = s.y + mc25Up(s.x, s.y, z + 74) - 40; ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(s.x - 32, y, 64, 6); ctx.fillStyle = f > 0.5 ? '#ffd34a' : '#ff5a48'; ctx.fillRect(s.x - 31, y + 1, 62 * f, 4); }
 }
 function drawTi25Ship(d) { pl25Hook(ti25Ship, d); }
 function ti25ShipDown(d, s) { if (V25.on) TI25.wrecks.push({ x: s.x, y: s.y, a: Math.atan2(d.dy, d.dx) + s.spin, t0: G.t, w: G.world }); if (TI25.wrecks.length > 4) TI25.wrecks.shift(); }

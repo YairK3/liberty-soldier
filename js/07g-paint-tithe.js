@@ -6,7 +6,7 @@
   const f = [];
   for (const u of ['bailiff', 'shear', 'assessor', 'levy', 'lien']) { f.push('tithe-' + u, 'tithe-' + u + '-glow', 'tithe-' + u + '-shadow', 'tithe-' + u + '-wreck', 'tithe-' + u + '-wreckglow'); if (u !== 'lien') f.push('tithe-' + u + '-legs'); }
   f.push('tithe-prime', 'tithe-prime-glow', 'tithe-prime-shadow', 'tithe-ship', 'tithe-ship-glow', 'tithe-ship-shadow', 'tithe-fab', 'tithe-fab-glow', 'tithe-fab-dead', 'tithe-fab-dead-glow', 'tithe-vent', 'tithe-vent-glow', 'tithe-rocket', 'tithe-fabpad');
-  return f;
+  return V25.on ? f.filter(n => /^tithe-(fab|vent)/.test(n)) : f; // 2.5D: units, ships and rockets come from p25/ti-* (07s-tithe25)
 } });
 /* layout per atlas: body cell px / world units (at the unit's base radius r0), 8 columns, 32 angles (shear: 2 frames, rest + hot);
    legs: 16 angles per row, one row per gait frame; shadow 32 angles; wreck 16 angles. */
