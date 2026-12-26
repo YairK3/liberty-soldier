@@ -19,7 +19,7 @@ function fireBullet(x, y, ang, speed, dmg, from, life, blast, color) {
     bulletIdx = (bulletIdx + 1) % BULLETS.length;
     if (b.on) continue;
     b.on = true; b.x = x; b.y = y; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed;
-    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.att = false; b.tx = null; b.loud = from === 0; b.az = 0; b.vz = 0;
+    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.mz = 0; b.att = false; b.tx = null; b.loud = from === 0; b.az = 0; b.vz = 0;
     if (G.world && G.world.h25) s25Launch(b, ang, speed, from); // 2.5D: height and slope (04l)
     return b;
   }

@@ -134,7 +134,8 @@ function paintRocket() { if (!paintOn()) return false; const im = pimg('tithe-ro
 /* glow masks into the glow map (renderLighting, after paintGlow) */
 function paintGlowTithe(gg, w, vis) {
   if (!paintOn() || !w || w.faction !== MACH_ID) return;
-  for (const a of G.aliens) {
+  const u25 = V25.on && ti25Has('bailiff'); // 2.5D: units, wrecks and ships glow from their own atlases (07s-tithe25)
+  if (!u25) for (const a of G.aliens) {
     if (!a.d || !a.d.mach || a.hp <= 0 || !vis(a.x, a.y, a.r * 3)) continue;
     const k = pKey(a), T = PTI[k]; if (!T || !pimg('tithe-' + k)) continue; const c = pTint('tithe-' + k + '-glow', PTI.glow); if (!c) continue;
     const i = pIdx(a.ang), hot = T.hot && (a.state === 1 || a.state === 4) ? 32 : 0, h = a.dropIn && a.emerge > 0 ? (a.emerge / 0.55) * 220 : a.d.fly ? (a.h || 0) : 0;
@@ -149,7 +150,7 @@ function paintGlowTithe(gg, w, vis) {
     const vc = pTint('tithe-vent-glow', PTI.glow); if (vc && pimg('tithe-vent')) for (const h of n.holes) { const st = h.dead ? 3 : h.open > 0 ? (h.open * 4 > 0.75 ? 2 : h.open * 4 > 0.25 ? 1 : 0) : 0, vi = pIdx16(h.ang);
       gg.save(); gg.translate(h.x, h.y); gg.rotate(h.ang - vi / 16 * TAU); gg.globalAlpha = 0.7; gg.drawImage(vc, vi * 128, st * 128, 128, 128, -20, -20, 40, 40); gg.restore(); }
   }
-  gg.globalAlpha = 1;
+  gg.globalAlpha = 1; if (u25) return;
   for (const d of DECALS) { // glowing embers in fresh wrecks (slid like drawCorpse)
     if (!d.on || d.kind !== 3 || !ALIENS[d.type] || !ALIENS[d.type].mach || G.t - d.t0 > 12 || !vis(d.x, d.y, 60)) continue;
     const f = (1 - Math.exp(-9 * Math.min(G.t - d.t0, 1))) / 9;

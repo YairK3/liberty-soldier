@@ -357,11 +357,12 @@ function draw(dt) {
   } else AQ.crowd = false;
   // aliens
   if (P25.on) for (const a of G.aliens) if (vis(a.x, a.y, a.r * 4)) sw25Hook(sw25Shade, a, groundZ(a.x, a.y)); // 2.5D: every ground shadow lies under every body
-  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(a.air ? drawAir25 : drawAlien, a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
+  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(V25.on && ti25Pick(a) || (a.air ? drawAir25 : drawAlien), a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
   if (V25.on) { // 2.5D: rocks and the soldier sort with everything queued above, far to near; smoke, shells and air effects go on top
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);
     t25Queue(vis); // burnt trees (07o-scenery25)
     drawSoldierLayer(p, vis);
+    ti25Queue(vis); // Collectors, their wrecks and Levy rockets (07s-tithe25)
     pl25Hook(pl25Air); // the Heron and the jets (07p-pods25)
     v25Flush();
   }

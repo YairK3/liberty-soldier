@@ -281,7 +281,7 @@ function sw25CorpseShade(g, d) {
 function drawCorpses25(vis) {
   for (const d of DECALS) if (d.on && d.kind === 3 && (d.z || 0) > 1 && vis(d.x, d.y, d.r * 3)) sw25Hook(sw25CorpseShade, d, groundZ(d.x, d.y));
   for (const d of DECALS) { if (!d.on || d.kind !== 3 || !vis(d.x, d.y, d.r * 2)) continue;
-    if ((d.z || 0) > 1 || d.lv > 0) V25Q.add(v25Key(d.y + (d.lv || 0) * 6, d.z), drawCorpse, d); else drawCorpse(d); }
+    if ((d.z || 0) > 1 || d.lv > 0) V25Q.add(v25Key(d.y + (d.lv || 0) * 6, d.z), TI25_U[d.type] ? drawTi25Wreck : drawCorpse, d); else drawCorpse(d); }
 }
 /* glow mask into the glow map E (projected drawing frame, additive), where sw25Draw last put the body */
 function sw25Glow(E, a) {
