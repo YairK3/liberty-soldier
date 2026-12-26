@@ -141,7 +141,7 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
   // Mission selection can change faction without changing biome.
   const faction = G.faction === MACH_ID ? 'tithe' : 'bugs';
   for (const set of window.PAINT_SETS) {
-    if (set.name === faction || set.name === 'soldier' || (V25.on && /25/.test(set.name))) { // 2.5D sets list what this faction needs
+    if (set.name === faction || set.name === 'soldier') {
       for (const name of set.files(b)) {
         if (!/^$/.test(name)) pimg(name);
       }
@@ -189,7 +189,7 @@ function paintLoadAll(b, prog, maxMs) { // resolves when every file has loaded o
   PAINT.biome = b; paintPreload(b);
   for (const set of window.PAINT_SETS) {
     if (set.name === 'props' || set.name === 'objectives' || set.name === 'vehicles' || (V25.on && /25/.test(set.name))) { // 2.5D sets carry 25 in their name
-      for (const name of set.files(b)) pimg(name);
+      for (const name of set.files(b, G.world)) pimg(name);
     }
   }
   const ims = Object.values(PAINT.img);

@@ -32,10 +32,10 @@ function pl25Add(set, man) { // one set's layouts
     A.f = f; A.name = name; A.set = set; A.sh = !!(f.s && A.scells && A.scells.length); PL25.at[name] = A; PL25.meta[name] = A.meta || {}; }
 }
 /* the files of the atlases a mission can need; the soldier's only for the armour weight he wears */
-function pl25Files() {
-  if (!PL25.on) return []; const out = [], lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, wt = PL25_WT[armour().wt] || 'm';
+function pl25Files(b, w) {
+  if (!PL25.on) return []; const out = [], lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, wt = PL25_WT[armour().wt] || 'm', fac = w ? w.faction : G.faction;
   for (const name in PL25.at) { const A = PL25.at[name]; if (A.cut || PL25_IDLE.has(name)) continue;
-    if (PL25.only[A.set] && PL25.only[A.set] !== G.faction) continue;
+    if (PL25.only[A.set] && PL25.only[A.set] !== fac) continue;
     if (A.set === 'soldier' && !name.endsWith('-' + wt)) continue;
     for (const l in A.f) if (lit || (l !== 'n' && l !== 'h')) out.push(A.f[l]); }
   return out;

@@ -20,7 +20,7 @@ const SWL25 = /*SWL25<*/{"types":{"skitter":{"r":{"c":160,"w":4.0286,"ay":0.5605
    the nearest baked yaw, and all life comes from moving the layers in 3D (bob, lunge, rear-back), from the live legs and from a short
    crossfade between neighbouring yaws. Every function takes the context, which must be in the projected drawing frame (world units,
    y already foreshortened), and returns false when P25.on is false or an image is missing. Notes: docs/aaa/swarm25.md, "Runtime". */
-(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'swarm25', files: () => P25.on && G.faction === 'bugs' ? sw25Files() : [] }); // off: nothing is ever requested
+(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'swarm25', files: (b, w) => P25.on && (w || G).faction === 'bugs' ? sw25Files() : [] }); // off: nothing is ever requested
 function sw25Files() {
   const f = [];
   for (const t in SWL25.types) for (const l in SWL25.types[t]) if ((l.length === 1 || ((l === 'nh' || l === 'dn' || l === 'tn') && typeof lit25Ctx === 'function')) && SWL25.types[t][l].c) f.push('sw25-' + t + '-' + l);

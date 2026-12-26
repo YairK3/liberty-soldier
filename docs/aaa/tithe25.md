@@ -4,7 +4,7 @@ The Tithe's troops, machines, dropship and rockets for the tilted camera (docs/2
 
 - **Art:** `assets/painted/p25/ti-*` with the layouts in `tithe.json`, all from our own code-made models in `tools/bake/p25/tithe.js`. Materials are in `p25/_tithe.js` (shared with the bases), modelling helpers in `p25/_tihelp.js` (`TI`).
 - **Bake:** `sh tools/bake/p25-all.sh tithe` (about 15 minutes on 4 cores), or one sheet: `node tools/bake/p25-run.mjs tithe with=_tithe,_tihelp only=ti-bailiff preview=1`. `n=4 flips=2 frames=0,8` makes a small draft; use `out=/tmp/x` with it.
-- **Memory:** 342 MB decoded for all sheets with their light layers; the allowance is 400 MB. Normals and height are half size, glow a quarter (`small: 1` in a spec). In 2.5D the flat unit sheets are not loaded.
+- **Memory:** 327 MB decoded (`node tools/perf/texmem.mjs p25/ti-`) for all sheets with their light layers; the allowance is 400 MB. Normals and height are half size, glow a quarter (`small: 1` in a spec). In 2.5D the flat unit sheets are not loaded.
 
 ## Sheets
 | Unit | Sheets | Cell |
