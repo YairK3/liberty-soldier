@@ -113,6 +113,7 @@ function bulletFab(b) {
 /* a unit rolls out of a vent hatch */
 function fabSpawned(n, h, a) { h.open = 0.6; a.x = h.x + Math.cos(h.ang) * 6; a.y = h.y + Math.sin(h.ang) * 6; a.ang = h.ang; AU.play('fabpress', 0, h.x, h.y); }
 function fabDown(n) {
+  if (tb25FabDown(n)) return; // 2.5D (07s-tithe-bases25)
   for (let i = 0; i < 30; i++) { const a = Math.random() * TAU, sp = rand(80, 260); const q = part(n.x, n.y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1, 1.8), rand(2, 3.6), i % 3 ? '#4a4f55' : '#ff7a3a', 0.97); q.kind = 1; q.h = 4; q.vh = rand(220, 480); }
   blastFx(n.x, n.y, 90); AU.play('bigboom', 0, n.x, n.y);
 }
@@ -204,6 +205,7 @@ function machBolt(a, fwd, side, speed, dmg, spread, col, dirx, diry) {
   const b = fireBullet(mx, my, ang + rand(-spread, spread), speed, dmg, 1, 1.4, null, col);
   if (b && G.world.h25) s25Foe(b, h25At(a.x, a.y) + (a.d.fly ? a.h || 0 : S25.EYE)); // 2.5D (04l)
   if (b) b.src = (/^[aeiou]/i.test(a.d.name) ? 'an ' : 'a ') + a.d.name + ' bolt';
+  ti25Bolt(a, b, side);
   a.fireT = 0.08; addLight(mx, my, 70, '255,80,50', 0.35, 0.6);
 }
 /* facing for aggressive machines (called at the end of the alien loop): the Assessor turns by itself, the rest track you */
@@ -275,7 +277,7 @@ function dropShip(d) {
 }
 const PEN_MUL = pen => pen == null ? 0.05 : pen >= 4 ? 1 : pen >= 3 ? 0.6 : pen >= 2 ? 0.3 : 0.1;
 /* where its hull is on the screen (the ship is drawn raised) */
-function shipPos(d) { const s = dropShip(d); return { x: s.x, y: s.y - s.h * 0.35, h: s.h }; }
+function shipPos(d) { const s = dropShip(d); return { x: s.x, y: V25.on ? s.y + v25Lift(s.h * TI25.SHIP_Z + 26) : s.y - s.h * 0.35, h: s.h }; }
 /* damage in raw units, scaled by the weapon's armour penetration; returns true if the hit landed */
 function damageShip(d, dmg, pen) {
   if (d.down || d.hp <= 0) return false;
@@ -295,6 +297,7 @@ function shipCrash(d) {
   G.blastSrc = 'a Tithe dropship crash'; G.boomSnd = 'bigboom';
   explode(s.x, s.y, 120, 420, true, false, 0.8); G.boomSnd = G.blastSrc = null;
   blastFx(s.x, s.y, 140); G.shake = Math.max(G.shake, 14);
+  ti25ShipDown(d, s);
   G.fires.push({ src: 'Tithe wreck fire', x: s.x, y: s.y, r: 95, life: 8, max: 8 });
   for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, sp = rand(90, 300); const q = part(s.x, s.y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.2, 2.2), rand(2, 4), i % 3 ? '#4a4f55' : '#ff7a3a', 0.97); q.kind = 1; q.h = 6; q.vh = rand(260, 560); }
   for (let i = 0; i < 8; i++) { const q = part(s.x, s.y, rand(-40, 40), rand(-40, 40), rand(2, 3.5), 18, 'rgba(40,40,40,.5)', 0.96, 24); q.kind = 3; }
@@ -305,6 +308,7 @@ function shipCrash(d) {
 function updateMachines(dt) {
   const w = G.world, p = G.player;
   if (!w) return;
+  if (V25.on) tb25Tick(dt); // smoke, fires and falling pieces of the 2.5D bases (07s)
   // fabricators: solid walls, hatches, smoke
   for (const n of w.nests) {
     if (!n.fab) continue;
@@ -313,7 +317,7 @@ function updateMachines(dt) {
     queryAliens(n.x, n.y, FAB_R + ALIEN_REACH);
     for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.d.fly) continue; const r2 = FAB_R + a.r, ex = a.x - n.x, ey = a.y - n.y, e2 = ex * ex + ey * ey; if (e2 < r2 * r2) { const l = Math.sqrt(e2) || 1; a.x = n.x + ex / l * r2; a.y = n.y + ey / l * r2; } }
     for (const h of n.holes) if (h.open > 0) h.open = Math.max(0, h.open - dt);
-    if (d2(n.x, n.y, G.cam.x, G.cam.y) < 1100 * 1100 && Math.random() < dt * (n.dead ? 3 : 4)) { const sx = n.dead ? n.x + rand(-20, 20) : n.x + (Math.random() < 0.5 ? -22 : 24), sy = n.dead ? n.y + rand(-20, 20) : n.y - 30; const q = part(sx, sy, rand(-10, 10), -rand(25, 50), rand(2, 3.5), rand(6, 10), n.dead ? 'rgba(40,36,34,.55)' : 'rgba(90,88,86,.45)', 0.97, 14); q.kind = 3; q.ang = Math.random() * TAU; }
+    if (!tb25On() && d2(n.x, n.y, G.cam.x, G.cam.y) < 1100 * 1100 && Math.random() < dt * (n.dead ? 3 : 4)) { const sx = n.dead ? n.x + rand(-20, 20) : n.x + (Math.random() < 0.5 ? -22 : 24), sy = n.dead ? n.y + rand(-20, 20) : n.y - 30; const q = part(sx, sy, rand(-10, 10), -rand(25, 50), rand(2, 3.5), rand(6, 10), n.dead ? 'rgba(40,36,34,.55)' : 'rgba(90,88,86,.45)', 0.97, 14); q.kind = 3; q.ang = Math.random() * TAU; }
   }
   // units that dropped from above: dust where they land
   for (const a of G.aliens) if (a.dropIn && !a.landed && a.emerge <= 0) {
@@ -325,7 +329,7 @@ function updateMachines(dt) {
   for (let i = G.machDrops.length - 1; i >= 0; i--) {
     const d = G.machDrops[i]; d.t += dt; d.flash = Math.max(0, d.flash - dt);
     if (d.down) { // falling: fire and smoke trail, then the crash
-      const s = dropShip(d), q = { x: s.x, y: s.y - s.h * 0.35 };
+      const q = shipPos(d);
       if (Math.random() < 0.9) { const p2 = part(q.x + rand(-20, 20), q.y + rand(-10, 10), rand(-20, 20), rand(-20, 20), rand(0.7, 1.3), rand(10, 16), Math.random() < 0.5 ? 'rgba(30,30,30,.55)' : 'rgba(255,120,40,.6)', 0.95, 16); p2.kind = 3; }
       if (d.t - d.downT >= SHIP_FALL) { shipCrash(d); G.machDrops.splice(i, 1); }
       continue;
@@ -514,6 +518,7 @@ function drawMachWreck(d) {
 /* fabricator: an armoured octagon on its pad, vent hatches on the rim, a forge glowing in its roof */
 function fabOct(x, y, R) { const o = []; for (let k = 0; k < 8; k++) { const an = Math.PI / 8 + k * Math.PI / 4; o.push(x + Math.cos(an) * R, y + Math.sin(an) * R); } return o; }
 function drawFab(n) {
+  if (tb25Fab(n)) return; // 2.5D (07s-tithe-bases25)
   if (paintFab(n)) return; // painted art (07g-paint-tithe)
   const x = n.x, y = n.y, H = 16, base = fabOct(x, y, FAB_R + 2), top = fabOct(x, y - H, FAB_R - 8), dead = n.dead;
   ctx.fillStyle = 'rgba(0,0,0,.4)'; mPoly(fabOct(x + 16, y + 20, FAB_R + 6)); ctx.fill(); // shadow
@@ -576,6 +581,7 @@ function drawMachWorld(vis) {
 }
 /* things above the ground: aim lasers, rockets in flight, Collector dropships (drawn after the flyers) */
 function drawMachAir(vis) {
+  if (V25.on && ti25Air(vis)) return; // 07s-tithe25
   if (!G.machDrops.length && !G.machRockets.length && !isMach()) return;
   const go = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
@@ -624,6 +630,7 @@ function collectorShape() { // top view: a blunt arrowhead hull with swept stub 
 }
 /* lights and glow (renderLighting): eyes, cores, bolts' sources, drop rings, dropship engines, fabricator forges */
 function machLight(a, L, E) {
+  if (V25.on && ti25Light(a, L, E)) return;
   const hx = a.x + Math.cos(a.ang) * a.r * 0.8, hy = a.y + Math.sin(a.ang) * a.r * 0.8 - (a.d.fly ? a.h || 0 : 0);
   E(hx, hy, a.type === 'assessor' ? 16 : 9, '255,60,40', a.state === 1 ? 1 : 0.7);
   if (a.type === 'assessor') { const bx = a.x - Math.cos(a.ang) * a.r * 0.85, by = a.y - Math.sin(a.ang) * a.r * 0.85; L(bx, by, 70, '255,130,50', 0.35); E(bx, by, 16, '255,140,50', 0.6 + 0.3 * Math.sin(G.t * 5 + a.leg)); }
@@ -635,12 +642,13 @@ function machLight(a, L, E) {
 function machLights(L, E, vis) {
   const w = G.world; if (!w) return;
   for (const n of w.nests) {
-    if (!n.fab || !vis(n.x, n.y, 200)) continue;
+    if (!n.fab || !vis(n.x, n.y, 200) || tb25FabLights(n, L)) continue;
     if (n.dead) { L(n.x, n.y - 10, 80, '255,90,40', 0.15); continue; }
     const pu = 0.6 + 0.4 * Math.sin(n.pulse || 0);
     L(n.x - 4, n.y - 18, 150, '255,110,40', 0.45 * pu); E(n.x - 4, n.y - 18, 22, '255,140,60', 0.9 * pu);
     for (const h of n.holes) if (!h.dead) { L(h.x, h.y, 60, '255,70,40', 0.3 + 0.3 * (h.open || 0)); E(h.x, h.y, 10, '255,80,50', 0.7); }
   }
+  if (V25.on && ti25AirLights(L, E, vis)) return;
   for (const d of G.machDrops) { if (d.spawned < d.n) L(d.x, d.y, 120, '255,50,30', 0.25 + 0.15 * Math.sin(G.t * 10)); const s = dropShip(d); if (vis(s.x, s.y, 200)) { L(s.x, s.y, 160, '255,120,60', 0.35); E(s.x, s.y - s.h * 0.35, 30, '255,130,70', 0.6); } }
   for (const r of G.machRockets) { L(r.x, r.y - r.h, 80, '255,140,60', 0.5); E(r.x, r.y - r.h, 14, '255,180,90', 1); L(r.tx, r.ty, 70, '255,40,20', 0.3); }
 }

@@ -209,14 +209,14 @@ function renderLighting(w, sx, sy, vis, dt) {
     L(p.x, p.y, 430, '150,140,130', 0.35 * (0.12 + 0.88 * TK));
     L(p.x, p.y, 210, '255,225,190', 0.6 * (0.1 + 0.9 * TK));
     if (TK > 0.02) {
-      lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.95 * TK;
-      lg.drawImage(FX.cone, 0, -260, 560 * AL, 520); if (AL > 1) { lg.globalAlpha = 0.45 * TK; lg.drawImage(FX.cone, 0, -180, 620 * AL, 360); } lg.restore(); // rail light (04g)
+      if (g25On()) g25Torch(lg, p, 0.95 * TK, 560 * AL, AL); else { lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.95 * TK;
+      lg.drawImage(FX.cone, 0, -260, 560 * AL, 520); if (AL > 1) { lg.globalAlpha = 0.45 * TK; lg.drawImage(FX.cone, 0, -180, 620 * AL, 360); } lg.restore(); } // rail light (04g)
       castShadows(lg, w, p.x, p.y, 520 * AL, 0.75 * TK, amb, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62)); // rocks block the flashlight
     }
     { // volumetric beam: dust in the air catches the light, stronger at night and in fog; rocks cut it off (a shadow wedge is erased
       // from the glow map, so this goes first, before any other glow is drawn into it)
       const dk = DN.dark, fogK = w.weather && !G.tut ? WX.dens : 0, vk = TK * (0.14 + dk * 0.2 + fogK * 0.16);
-      if (vk > 0.01) { gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = vk; gg.drawImage(FX.beam, 4, -200 * AL, 470 * AL, 400 * AL); gg.restore();
+      if (vk > 0.01) { if (g25On()) g25TorchAir(gg, p, vk, 470 * AL); else { gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = vk; gg.drawImage(FX.beam, 4, -200 * AL, 470 * AL, 400 * AL); gg.restore(); }
         castShadows(gg, w, p.x, p.y, 470 * AL, 1, null, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62), true); }
       gg.globalCompositeOperation = 'lighter'; }
     if (!(typeof SOL2 !== 'undefined' && SOL2.t === G.t) && PL25.solT !== G.t && !(V25.on && (p.mech || p.car))) E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor (the painted soldier has its own visor glow)
@@ -267,9 +267,10 @@ function renderLighting(w, sx, sy, vis, dt) {
     for (const e of w.deco.embers) E(e.x, e.y, 7, '255,120,40', 0.45 + 0.3 * Math.sin(t * 3 + e.ph));
     for (const rk of w.rocks) if (rk.det && vis(rk.x, rk.y, rk.r)) { L(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 1.1, '255,110,40', 0.12); E(rk.x - rk.r * 0.1, rk.y - rk.r * 0.15, rk.r * 0.3, '255,110,40', 0.16); }
   }
+  const e25 = earth25(), sg = e25 ? e25.heat : 1; // 2.5D: snow and damp earth don't smoulder
   if (w.scars) for (let i = w.scars.length - 1; i >= 0; i--) { // fresh craters glow as they cool
     const s = w.scars[i]; if (s.t0 == null) continue; const age = t - s.t0; if (age > 2.5 || age < 0) break;
-    if (s.k === 4) { const f = 1 - age / 2.5; L(s.x, s.y, s.r * 1.8, '255,110,30', 0.4 * f); E(s.x, s.y, s.r * 0.7, '255,120,40', 0.55 * f * f); if (age < 0.35) E(s.x, s.y, s.r * 1.1, '255,190,110', (1 - age / 0.35) * 0.5); } // scorch: a hot flash, then embers cooling
+    if (s.k === 4) { const f = (1 - age / 2.5) * sg; L(s.x, s.y, s.r * 1.8, '255,110,30', 0.4 * f); E(s.x, s.y, s.r * 0.7, '255,120,40', 0.55 * f * f); if (age < 0.35) E(s.x, s.y, s.r * 1.1, '255,190,110', (1 - age / 0.35) * 0.5 * sg); } // scorch: a hot flash, then embers cooling
   }
   if (!rel) for (const pl of w.pools) { L(pl.x, pl.y, pl.r * 3.2, w.pal.pool[3], 0.45); E(pl.x, pl.y, pl.r * 1.3, w.pal.pool[3], 0.5); }
   if (!rel) for (const m of w.maws) { L(m.x, m.y, m.r * 3, '255,50,80', 0.3); E(m.x, m.y, m.r * 0.9, '255,60,90', 0.4); }
@@ -341,7 +342,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const b of G.breachEv) { const f = Math.min(1, b.t / 1.5); L(b.x, b.y, 220 * f, '255,120,30', 0.8); E(b.x, b.y, 40 * f, '255,150,50', 0.9); }
   if (!V25.on) for (const sm of w.samples) if (!sm.taken) E(sm.x, sm.y, 12, sm.rare ? '255,150,50' : '120,255,140', 0.8);
   if (!V25.on) for (const c of w.caches) if (!c.open) E(c.x + 6, c.y - 4, 10, '224,200,74', 0.7);
-  if (w.tower && !w.tower.dead) { L(w.tower.x + 12, w.tower.y - 44, 160, '255,130,40', 0.6); E(w.tower.x + 12, w.tower.y - 44, 22, '255,150,60', 1); }
+  if (w.tower && !w.tower.dead && !(V25.on && brood25Light('tower', w.tower, L))) { L(w.tower.x + 12, w.tower.y - 44, 160, '255,130,40', 0.6); E(w.tower.x + 12, w.tower.y - 44, 22, '255,150,60', 1); }
   for (const a of G.aliens) if (a.calling > 0) L(a.x, a.y, 120, '255,130,40', 0.6);
   for (const a of G.aliens) if (a.burn > 0) L(a.x, a.y, 90, '255,140,50', 0.45);
   for (const pu of G.puddles) L(pu.x, pu.y, pu.r * 2.2, '255,160,30', 0.4 * Math.min(1, pu.life));
@@ -797,7 +798,7 @@ function shakeOffset(sh) {
 function blastFx(x, y, r) {
   const hi = fxOn(), big = r >= 70, pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y) || 1;
   const ld = clamp(1.5 - G.booms.length * 0.12, 0.4, 1); // carpet bombing: fewer particles per blast once many are going off
-  const f2 = fx2On(), g25 = fx25On();
+  const f2 = fx2On(), g25 = fx25On(), e25 = earth25();
   G.booms.push({ x, y, r, t: 0, max: big ? 0.7 : 0.5, fx2: f2 || g25 });
   if (g25) g25Blast(x, y, r, fx2Look()); else if (f2) fx2Blast(x, y, r); else {
   const nfb = Math.ceil((hi ? (big ? 8 : 6) : (big ? 5 : 4)) * ld); // layered fireball: puffs of different sizes, rising and turning, burning out into smoke
@@ -807,10 +808,10 @@ function blastFx(x, y, r) {
   if (hi) for (let i = 0, n = (3 + r / 14) * ld; i < n; i++) { const a = Math.random() * TAU, sp = rand(40, 160) * Math.min(1.6, r / 70); const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 30, rand(1.2, 2.8), rand(0.9, 1.6), i % 2 ? '#ffb050' : '#ff7a2a', 0.95); q.kind = 7; } // embers that float on the wind
   for (let i = 0, n = Math.min(14, 8 + r / 12) * ld; i < n; i++) { // chunks thrown up, bounce once
     const a = Math.random() * TAU, sp = rand(60, 200) * Math.min(1.6, r / 70);
-    const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.2, 1.8), rand(1.6, 2.8), i % 4 === 0 ? '#ff9a3a' : (G.world ? G.world.pal.pebble : '#2e2824'), 0.985); q.kind = 1; q.h = 2; q.vh = rand(160, 360) * Math.min(1.5, r / 70);
+    const q = part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.2, 1.8), rand(1.6, 2.8), i % 4 === 0 ? '#ff9a3a' : (e25 ? e25.clodS : G.world ? G.world.pal.pebble : '#2e2824'), 0.985); q.kind = 1; q.h = 2; q.vh = rand(160, 360) * Math.min(1.5, r / 70);
   }
   if (r >= 40 && G.world) { // dust ring rolling out along the ground
-    const nd = Math.min(16, 8 + r / 12) * (hi ? 1 : 0.6) * ld, dc = 'rgba(' + hexRgb(G.world.pal.ground) + ',.34)';
+    const nd = Math.min(16, 8 + r / 12) * (hi ? 1 : 0.6) * ld, dc = 'rgba(' + (e25 ? e25.dust : hexRgb(G.world.pal.ground)) + ',.34)';
     for (let i = 0; i < nd; i++) { const a = i / nd * TAU + rand(-0.15, 0.15), sp = r * rand(2.6, 3.8); const q = part(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.8, 1.3), r * 0.1, dc, 0.88, r * 0.38); q.kind = 3; q.ang = Math.random() * TAU; q.sp = rand(-1, 1); }
   }
   for (let i = 0, n = (big ? 7 : 4) * ld; i < n; i++) { // lingering smoke column drifting with the wind

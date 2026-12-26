@@ -133,7 +133,7 @@ function dnLights(L, E, lg, gg, amb, w, vis) {
   const d = DN, p = G.player, t = G.t;
   if (FX.glowStrength) atmGlow(gg); // sun and moon shafts in the air (08c-atmos)
   if (d.dark > 0.05 && !p.dead && p.dropT <= 0 && !p.mech && !(G.shuttle && G.shuttle.state === 'leave')) { // at night the flashlight throws further
-    lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.6 * d.dark; lg.drawImage(FX.cone, 0, -150, 780 * attLight(), 300); lg.restore();
+    if (g25On()) g25Torch(lg, p, 0.6 * d.dark, 780 * attLight(), 1, 0.58); else { lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.6 * d.dark; lg.drawImage(FX.cone, 0, -150, 780 * attLight(), 300); lg.restore(); }
   }
   if (d.dark > 0.05) for (const a of G.aliens) { // bug eyes glow in the dark
     if (a.emerge > 0 || a.under || a.colo || !vis(a.x, a.y, 40) || (a.stalk && !stalkerSeen(a))) continue;
@@ -217,6 +217,7 @@ function drawEnvOverlay(dt, hi) {
       const gr = ctx.createLinearGradient(x, y, x - G.wind.x * 3 * SCALE, y - 130 * SCALE);
       gr.addColorStop(0, 'rgba(200,196,190,.35)'); gr.addColorStop(1, 'rgba(200,196,190,0)');
       ctx.strokeStyle = gr; ctx.lineWidth = 5 * SCALE; ctx.beginPath(); ctx.moveTo(x, y - 4 * SCALE); ctx.lineTo(x - G.wind.x * 3 * SCALE, y - 130 * SCALE); ctx.stroke();
+      if (V25.on && pl25Hook(pl25Flare, f)) continue; // 07p-field25
       if (f.t >= FLARE_UP) { ctx.fillStyle = 'rgba(30,32,36,.85)'; ctx.beginPath(); ctx.arc(x, y - 16 * SCALE, 9 * SCALE, Math.PI, 0); ctx.fill(); } // the little parachute
     }
   }

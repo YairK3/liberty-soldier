@@ -14,17 +14,17 @@ function swFiles(biome) {
 const PBX = { wing: 256, wingW: 1.1, wingRoot: [0.3364, 0.0455], shield: 192, shieldW: 3.6, mound: 256, moundW: 3, moundG: 128, bile: 256 };
 function swOk(t) { const L = SWL.types[t]; return !!(L && SWT[t] && paintOn() && pimg('sw-' + t + '-f') && pimg('sw-' + t + '-x') && (!L.r || pimg('sw-' + t + '-r')) && pimg('sw-legs-' + SWT[t].legs)); }
 function pBugOk(t) { return swOk(t); } // 08-fx: painted bugs carry their own glow
-function pSilCell(key, im, sx, sy, c) { // white silhouette of one atlas cell, for the hurt flash (cached, bounded)
-  const cache = PAINT.sil;
+function pSilCell(key, im, sx, sy, c, h) { // white silhouette of one atlas cell, for the hurt flash (cached, bounded)
+  if (!h) h = c; const cache = PAINT.sil;
   let s = cache.get(key);
   if (s) { cache.delete(key); cache.set(key, s); return s; }
-  while (cache.size && PAINT.silPixels + c * c > 6 * 1024 * 1024) {
+  while (cache.size && PAINT.silPixels + c * h > 6 * 1024 * 1024) {
     const oldest = cache.keys().next().value, old = cache.get(oldest);
     PAINT.silPixels -= old.width * old.height; cache.delete(oldest); old.width = 0;
   }
-  s = document.createElement('canvas'); s.width = s.height = c; const g = s.getContext('2d');
-  g.drawImage(im, sx, sy, c, c, 0, 0, c, c); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c, c);
-  cache.set(key, s); PAINT.silPixels += c * c;
+  s = document.createElement('canvas'); s.width = Math.ceil(c); s.height = Math.ceil(h); const g = s.getContext('2d');
+  g.drawImage(im, sx, sy, c, h, 0, 0, c, h); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c, h);
+  cache.set(key, s); PAINT.silPixels += c * h;
   return s;
 }
 /* ---------- legs ---------- */

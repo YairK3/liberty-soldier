@@ -8,7 +8,7 @@
      figure=1 (a soldier-sized capsule: r 11, 30 tall)   trail=1 (a dot on every foothold)   scene=1 (all bugs of `types` together, sorted by depth)
      legs=0 (old top-down leg sheet stretched along each segment, )   rig='{"skitter":{"hz":0.4}}' (rig.t25 overrides)
      glow=1 (add the glow mask on top)   gl=1 (draw with GLX instead of Canvas 2D)   check=1 (measure foot slip and bone lengths while walking, turning and strafing; no picture) */
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,9 +40,11 @@ await page.addScriptTag({ content: `
   var G = { t: 0, time: 0, aliens: [], player: { x: 0, y: 0, r: 11 }, world: { palName: 'Ash world', pal: { deco: 'ash' } }, puddles: [], lobs: [] };
   var stalkerSeen = () => true, fxOn = () => true, MACH_ID = 'tithe', isMach = () => false, isCoda = () => false;
   function bar(x, y, w, f, col) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 4); }` });
-for (const f of ['07-art.js', '07c-painted.js', '07m-swarm.js', '07e-paint-bugs.js', '07n-units.js', '01b-view25d.js', '07q-swarm25.js', '07q-swarm25legs.js', '07q-swarm25air.js', ...(o.gl ? ['08z-gl.js'] : [])]) {
+for (const f of ['07-art.js', '07c-painted.js', '07m-swarm.js', '07e-paint-bugs.js', '07n-units.js', '01b-view25d.js', '07q-swarm25pack.js', '07q-swarm25.js', '07q-swarm25legs.js', '07q-swarm25air.js', ...(o.gl ? ['08z-gl.js'] : [])]) {
   let s; try { s = await js(f); } catch { console.log('not there yet:', f); continue; } if (f === '07q-swarm25legs.js' && o.legs === '0') continue; await page.addScriptTag({ content: s }); }
-const res = await page.evaluate(async ({ o, layouts }) => {
+const loose = []; for (const d of DIRS) for (const f of await readdir(d)) if (/^sw25-.*\.webp$/.test(f)) loose.push(f.slice(0, -5)); // fresh bakes are not packed yet
+const res = await page.evaluate(async ({ o, layouts, loose }) => {
+  for (const n of loose) delete SW25PK[n];
   for (const L of layouts) { if (L.legs) SWL25.legs = L.legs; SWL25.angles = L.angles || 32; SWL25.types = SWL25.types || {}; for (const k in L) if (!['types', 'legs', 'angles'].includes(k)) SWL25[k] = L[k]; for (const t in L.types) SWL25.types[t] = L.types[t]; }
   if (o.rig) { const q = JSON.parse(o.rig); for (const t in q) SWL25.types[t].rig = Object.assign({}, SWL25.types[t].rig, { t25: Object.assign({}, SWL25.types[t].rig.t25, q[t]) }); }
   if (typeof sw25Leg !== 'function') { // stand-in until 07p exists: the top-down leg sheet stretched along the projected segment
@@ -54,7 +56,7 @@ const res = await page.evaluate(async ({ o, layouts }) => {
   const bug25 = (g, a) => { sw25Shade(g, a); return sw25Alien(g, a); };
   let seed = +o.seed; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; Math.random = rnd;
   const types = (o.types === 'all' ? Object.keys(SWL25.types) : o.types.split(',')).filter(t => SWL25.types[t] || (console.log('no layout for', t), false)), acts = o.act.split(','), zoom = +o.zoom;
-  const names = typeof sw25Files === 'function' ? sw25Files() : []; for (const k of ['a', 'b', 'c']) names.push('sw-legs-' + k); names.forEach(pimg);
+  const names = typeof sw25Files === 'function' ? sw25Files('ash') : []; for (const k of ['a', 'b', 'c']) names.push('sw-legs-' + k); names.forEach(pimg);
   for (let i = 0; i < 400 && names.some(n => { const im = PAINT.img[n]; return !(im.ok || im.bad); }); i++) await new Promise(r => setTimeout(r, 50));
   const bad = names.filter(n => PAINT.img[n].bad); if (bad.length) console.log('missing images:', bad.join(' '));
   const hd = /,/.test(o.headings) || +o.headings > 36 ? o.headings.split(',').filter(v => v !== '').map(v => +v / 360 * TAU) : Array.from({ length: +o.headings }, (_, i) => i / +o.headings * TAU);
@@ -125,7 +127,7 @@ const res = await page.evaluate(async ({ o, layouts }) => {
     const W = Math.max(...R2.map(q => q.reduce((s, e) => s + e.c.width, 0))), H = R2.reduce((s, q) => s + q[0].c.height, 0), c = surf(W, H), g = c.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, W, H); let y = 0;
     for (const q of R2) { let x = 0; for (const e of q) { g.drawImage(e.c, x, y); x += e.c.width; } label(g, q[0].r.t + ' ' + q[0].r.act, 6, y + 16); y += q[0].c.height; } return [name, c.toDataURL('image/png')]; }
   return { files };
-}, { o, layouts });
+}, { o, layouts, loose });
 if (res.check) for (const k in res.check) console.log(k.padEnd(18), res.check[k]);
 for (const [n, d] of res.files || []) { await writeFile(join(OUT, n), Buffer.from(d.split(',')[1], 'base64')); console.log(join(OUT, n)); }
 await browser.close();

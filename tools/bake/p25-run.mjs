@@ -30,7 +30,7 @@ await page.exposeFunction('__emit', async (file, data) => { const p = join(/^pre
 await page.setContent('<html><body></body></html>');
 await page.addScriptTag({ content: await readFile(join(HERE, 'p25.js'), 'utf8') });
 await page.addScriptTag({ content: 'window.P25SETS = {};' });
-for (const s of ["_common", ...sets, ...(opts.with || "").split(",").filter(Boolean)]) { const f = join(HERE, 'p25', s + '.js'); if (existsSync(f)) await page.addScriptTag({ content: await readFile(f, 'utf8') }); }
+for (const s of ["_common", ...(opts.with || "").split(",").filter(Boolean), ...sets]) { const f = join(HERE, 'p25', s + '.js'); if (existsSync(f)) await page.addScriptTag({ content: await readFile(f, 'utf8') }); }
 for (const s of sets) {
   const lay = await page.evaluate(async ([s, o]) => { if (!P25SETS[s]) throw new Error('no set ' + s); return await P25SETS[s](o); }, [s, opts]).catch(e => { console.error(String(e.message || e).slice(0, 3000)); process.exitCode = 1; });
   if (!lay) continue;

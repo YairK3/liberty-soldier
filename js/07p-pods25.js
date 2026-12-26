@@ -115,7 +115,7 @@ function drawMine25(m) {
 /* ---------- extraction pad: the slab is ground, drawn at once (its floodlight masts with it); the console stands ---------- */
 function pl25Pad(e, on) {
   if (!pl25Ok('ship-pad', 'ship-padterm')) return false; const i = on ? 1 : 0;
-  pl25Begin(e.x, e.y, 0); const was = PL25.shade; PL25.shade = true; pl25Cell('ship-pad', i); PL25.shade = was; PL25.ga = pods25Down() ? 0.2 : 0.85; pl25Cell('ship-pad', i); pl25End(); // glow ignores what stands over it: keep it low under the ship
+  pl25Begin(e.x, e.y, 0); const was = PL25.shade; PL25.shade = true; pl25Cell('ship-pad', i); PL25.shade = was; PL25.ga = pods25Down() ? 0.2 : 0.85; pl25Cell('ship-pad', i); pl25End(); pl25PadPosts(e); // glow ignores what stands over it: keep it low under the ship
   V25Q.add(v25Key(e.term.y, 0), drawPadTerm25, e.term, on);
 }
 function pods25Down() { const s = G.shuttle; return !!s && s.h < 45; }

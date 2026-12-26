@@ -19,7 +19,7 @@ function art25Drop(name) {
 function art25Use(w) { // the sheets of this mission, and only those
   if (!V25.on || !paintOn() || ART25.w === w) return; clearTimeout(ART25.timer);
   const L = ART25.names = art25List(w); ART25.w = w;
-  for (const n of Object.keys(PAINT.img)) if (ART25.OWN.test(n) && !L.has(n) && !(n.startsWith('d25-') && G.colossi && G.colossi.length)) art25Drop(n);
+  for (const n of Object.keys(PAINT.img)) if (ART25.OWN.test(n) && !L.has(n) && !(/^[de]25-/.test(n) && G.colossi && G.colossi.length)) art25Drop(n);
   for (const n of L) pimg(n);
 }
 /* startMission also runs while you leaf through the missions in the briefing, so the change waits until you stay on one */

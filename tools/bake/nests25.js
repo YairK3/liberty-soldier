@@ -19,7 +19,7 @@ const N25 = {
   egg:        { n: 4, cols: 4, px: 6, w: 256, h: 288, ax: 128, ay: 188, zs: 40,  sh: { x0: -22, y0: -28, w: 60, h: 50, px: 3 } },
   'egg-dead': { n: 2, cols: 2, px: 6, w: 256, h: 288, ax: 128, ay: 188, zs: 40,  sh: { x0: -22, y0: -28, w: 60, h: 50, px: 3 } },
 };
-const MAXP = 760, MAXC = 84, MAXE = 36; // points, chains, eggs in one shape
+const MAXP = 1100, MAXC = 112, MAXE = 44; // points, chains, eggs in one shape
 const RESIN = 0, CHITIN = 1, FLESH = 2, SAC = 3, CHAR = 4, EGG = 5;
 
 /* ---------- shape data ---------- */
@@ -166,7 +166,7 @@ const N25_FS = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 uniform vec4 uP[${MAXP}]; uniform vec4 uC[${MAXC * 4}]; uniform vec4 uE[${MAXE * 4}]; uniform ivec2 uN;
-uniform vec4 uH[4]; // H Rm wall Rb | lx ly front pw | s1 s2 ring hot | on dead maw(crimson) -
+uniform vec4 uH[4]; // H Rm wall Rb | lx ly front pw | s1 s2 ring hot | on dead maw(crimson) dark(flesh)
 uniform vec4 uView; // x0, v0 (world / screen-v of pixel 0,0), units per px, mode (0 = tilted sprite, 1 = ground shadow)
 uniform vec4 uTop;  // zmax, char, seed, fbo height
 uniform vec3 uL; uniform vec2 uSC;
@@ -232,11 +232,11 @@ void mats(vec3 P, out M m){
     vec4 T = mt == 1 ? vec4(0,1,0,0) : mt == 2 ? vec4(0,0,1,0) : vec4(1,0,0,0); W = mix(W, T, w); m.ax = normalize(mix(m.ax, ax, w)); m.plate = mix(m.plate, uC[c*4+2].x > 0.0 ? q.z : 0.5, w); m.fib = mix(m.fib, 1.0, w); float tp = uC[c*4+3].w; m.pale = mix(m.pale, tp > 0.0 ? smoothstep(tp, 1.0, q.y) : 0.0, w); m.glow *= 1.0 - w; }
   for (int i = 0; i < uN.y; i++){ vec4 e0 = uE[i*4], e1 = uE[i*4+1]; if (length(P - e0.xyz) - max(e1.x*1.2, e1.y) > 2.0) continue; float e = egg(P, i, l), k = max(e1.z*0.5, 0.25); w = clamp(0.5 + 0.5*(d - e)/k, 0.0, 1.0); if (w <= 0.0) continue; d = min(d, e); int mt = int(e0.w);
     if (mt == 4) { W = mix(W, vec4(0.0), w); ch = mix(ch, 1.0, w); } else W = mix(W, vec4(0,0,0,1), w); m.glow = mix(m.glow, e1.w, w); m.fib = mix(m.fib, 0.15, w); m.plate = mix(m.plate, 0.5, w); m.pale *= 1.0 - w; if (w > 0.5) { m.e = i; m.id = mt; } }
-  vec3 R = vec3(0.082, 0.046, 0.036), C = vec3(0.084, 0.058, 0.068), F = mix(vec3(0.24, 0.075, 0.050), vec3(0.20, 0.062, 0.066), uH[3].z), S = m.id == 5 ? vec3(0.118, 0.066, 0.062) : vec3(0.185, 0.082, 0.048), K = vec3(0.075, 0.068, 0.066);
+  vec3 R = vec3(0.082, 0.046, 0.036), C = vec3(0.084, 0.058, 0.068), F = mix(vec3(0.24, 0.075, 0.050), vec3(0.20, 0.062, 0.066), uH[3].z)*(1.0 - uH[3].w), S = m.id == 5 ? vec3(0.118, 0.066, 0.062) : vec3(0.185, 0.082, 0.048), K = vec3(0.075, 0.068, 0.066);
   m.alb = R*W.x + C*W.y + F*W.z + S*W.w + K*ch; m.rgh = 0.34*W.x + 0.36*W.y + 0.26*W.z + (m.id == 5 ? 0.36 : 0.2)*W.w + 0.9*ch; m.sss = 0.1*W.x + 0.35*W.z + 0.8*W.w; m.bump = 1.0*W.x + 0.9*W.y + 0.9*W.z + (m.id == 5 ? 0.8 : 0.25)*W.w + 1.6*ch;
 }
 float sinew(vec3 P, int i){ // a net of resin sinews grown over a sac or an egg (denser at its foot)
-  vec4 e0 = uE[i*4], e1 = uE[i*4+1], e2 = uE[i*4+2]; float R = max(e1.x, 3.0), t = dot(P - e0.xyz, e2.xyz)/e1.y; vec3 q = (P - e0.xyz)*(1.05/R) + e2.w*3.7; q += 0.35*(vn(q*2.1) - 0.5);
+  vec4 e0 = uE[i*4], e1 = uE[i*4+1], e2 = uE[i*4+2]; if (e1.w >= 3.0) return 0.0; float R = max(e1.x, 3.0), t = dot(P - e0.xyz, e2.xyz)/e1.y; vec3 q = (P - e0.xyz)*(1.05/R) + e2.w*3.7; q += 0.35*(vn(q*2.1) - 0.5);
   float a = 1.0 - abs(2.0*vn(q*1.35) - 1.0), b = 1.0 - abs(2.0*vn(q*2.6 + 5.0) - 1.0); float lo = smoothstep(0.35, -0.75, t); return max(smoothstep(0.90 - 0.22*lo, 0.985 - 0.12*lo, a), smoothstep(0.93 - 0.30*lo, 1.0 - 0.12*lo, b)*0.85); }
 float relief(vec3 P, M m){ // fine surface height (world units), fibres run along the part
   vec3 a = P - m.ax*dot(P, m.ax)*0.86; float fi = 1.0 - abs(2.0*vn(a*1.9 + 3.0) - 1.0), f2 = vn(a*4.1), g = fbm(P*1.25), po = smoothstep(0.32, 0.12, wor(P*0.62).x);
@@ -282,6 +282,7 @@ void main(){
     float th = pow(ndv, 1.15); alb = mix(alb, alb*vec3(0.40, 0.22, 0.27), vv*0.9); alb = mix(alb, vec3(0.50, 0.33, 0.20), pow(1.0 - ndv, 2.5)*0.4);
     if (m.id == 3 && e3.x <= 0.0) { float gl = m.glow*(0.25 + 0.75*th)*(1.0 - 0.8*emb)*(1.0 - 0.75*vv)*(0.75 + 0.5*mo2); float lo = smoothstep(0.75, -0.35, dot(q, e2.xyz)/e1.y); emi += mix(hot, amb, 0.35)*gl*(0.07 + 0.75*lo*lo)*0.55; alb *= mix(1.0, 0.5, emb); }
     if (m.id == 5 && e3.z > 0.0) { vec3 u = normalize(cross(e2.xyz, vec3(0.3,1,0.1))), v = cross(e2.xyz, u); vec2 cc = vec2(dot(q,u), dot(q,v)); float an = atan(cc.y, cc.x), rr = length(cc), tt = dot(q, e2.xyz)/e1.y, sl = abs(sin(an*1.5 + e2.w))*rr; float tp = smoothstep(0.45, 0.8, tt); emi += hot*smoothstep(0.55, 0.05, sl)*tp*1.1 + amb*0.16*tp*exp(-sl*0.9)*(1.0 - vv); emi += amb*0.03*th*(1.0 - vv)*m.glow*smoothstep(-0.7, 0.2, tt); alb *= mix(1.0, 0.4, smoothstep(0.7, 0.2, sl)*tp); }
+    if (e1.w >= 3.0) { float cr = smoothstep(0.45, 0.97, 1.0 - abs(2.0*fbm(P*(4.2/R) + e2.w) - 1.0)); emi = mix(hot, amb, 0.1 + 0.8*cr)*(0.3 + 1.3*cr)*(0.35 + 0.65*ndv)*(e1.w - 2.4); alb *= 0.7; } // glow 3 and up: bare burning core, no skin over it
     if (e3.x > 0.0) { bool in2 = dot(n0, q) < 0.0; if (in2) { alb = mix(alb, vec3(0.20, 0.075, 0.045), 0.7)*(uTop.y > 0.6 ? 0.45 : 1.0); rgh = 0.2; } }
   }
   if (net > 0.0) { vec3 rc = vec3(0.098, 0.060, 0.052)*(0.55 + 0.9*mo2)*mix(1.0, 0.55, uTop.y); alb = mix(alb, rc, net*0.92); emi *= 1.0 - 0.93*net; rgh = mix(rgh, 0.36, net); }
@@ -301,12 +302,12 @@ void main(){
   o0 = vec4(col + emi*0.55, 1.0); o1 = vec4(n, max(P.z, 0.0)); o2 = vec4(emi + alb*loc*0.45, 1.0);
 }`;
 
-const NG = {};
+const NG = {}, N25_PAL = []; // [text, text] swaps in the shader: how another planet's file (hivenest25.js) recolours the hive
 function n25Setup(w, h) { // one GL context for all shapes; a RGBA32F target of w x h
   if (!NG.gl) { const c = document.createElement('canvas'); c.width = c.height = 16; const gl = NG.gl = c.getContext('webgl2', { antialias: false }); gl.getExtension('EXT_color_buffer_float');
     if (gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) < MAXP + MAXC * 4 + MAXE * 4 + 12) throw new Error('uniform limit ' + gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS));
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-    const p = NG.p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, N25_FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const p = NG.p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, N25_PAL.reduce((t, [a, b]) => { if (!t.includes(a)) throw new Error('palette: no ' + a); return t.replaceAll(a, b); }, N25_FS))); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     NG.u = n => gl.getUniformLocation(p, n); gl.bindVertexArray(gl.createVertexArray()); }
   const gl = NG.gl; if (NG.w !== w || NG.h !== h) { if (NG.fb) { gl.deleteFramebuffer(NG.fb); NG.t.forEach(t => gl.deleteTexture(t)); } NG.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, NG.fb); NG.t = [0, 1, 2].map(i => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, w, h); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); return t; }); gl.drawBuffers([0, 1, 2].map(i => gl.COLOR_ATTACHMENT0 + i)); NG.w = w; NG.h = h; }
   return gl; }
@@ -317,7 +318,7 @@ async function n25Render(s, w, h, view, mode) { // view = { x0, y0, u (units per
   s.C.forEach((c, i) => { const q = s.P.slice(c.start, c.start + c.n + 1), lo = [0, 1, 2].map(k => Math.min(...q.map(p => p[k]))), hi = [0, 1, 2].map(k => Math.max(...q.map(p => p[k]))), m = lo.map((v, k) => (v + hi[k]) / 2), R = Math.max(...q.map(p => Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) + p[3] * 1.45)); C.set([c.start, c.n, c.m, c.k, ...m, R, c.seg, c.amp, 0, c.segL, ...c.keel, c.tip], i * 16); });
   s.E.forEach((e, i) => E.set([...e.c, e.m, e.rl, e.ra, e.k, e.glow, ...e.ax, i * 1.7 + s.seed, e.shell, e.cut, e.slit, e.ribs], i * 16));
   gl.uniform4fv(U('uP'), P); gl.uniform4fv(U('uC'), C); gl.uniform4fv(U('uE'), E); gl.uniform2i(U('uN'), s.C.length, s.E.length); const H = s.H;
-  gl.uniform4fv(U('uH'), H ? [H.H, H.Rm, H.wall, H.Rb, H.lx, H.ly, H.front, H.pw, H.s1, H.s2, H.ring, H.hot, 1, H.dead, H.maw || 0, 0] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, s.maw || 0, 0]);
+  gl.uniform4fv(U('uH'), H ? [H.H, H.Rm, H.wall, H.Rb, H.lx, H.ly, H.front, H.pw, H.s1, H.s2, H.ring, H.hot, 1, H.dead, H.maw || 0, 0] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, s.maw || 0, s.dark || 0]);
   gl.uniform4f(U('uView'), view.x0, view.y0, view.u, mode); gl.uniform4f(U('uTop'), s.top + 6, s.char, s.seed, h); gl.uniform3f(U('uL'), ...SUN25); gl.uniform2f(U('uSC'), T25.S, T25.C);
   gl.enable(gl.SCISSOR_TEST); const T = 192, px = new Float32Array(4); for (let y = 0; y < h; y += T) { for (let x = 0; x < w; x += T) { gl.scissor(x, y, T, T); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.readPixels(0, y, 1, 1, gl.RGBA, gl.FLOAT, px); await new Promise(r => setTimeout(r)); } gl.disable(gl.SCISSOR_TEST);
   const er = gl.getError(); if (er) throw new Error('gl ' + er);
@@ -333,7 +334,7 @@ async function bakeCell(name, v, ss, k) { const D = N25[name], s = GEN[name](v),
   for (let y = 0; y < shh; y++) for (let x = 0; x < sw; x++) { let a = 0; for (let q = 0; q < S2; q++) for (let p = 0; p < S2; p++) a += sr[0][((y * S2 + q) * sw * S2 + x * S2 + p) * 4]; a /= S2 * S2; const ed = Math.min(x, y, sw - 1 - x, shh - 1 - y); if (ed < 1 && a > 0.12) se++; si.data[(y * sw + x) * 4 + 3] = 255 * a * smooth(0, 5, ed); } sc.getContext('2d').putImageData(si, 0, 0);
   if (se) console.log(`note ${name} ${v}: shadow reaches the cell edge (${se} px)`);
   let foot = 0; for (let i = 0; i < N; i++) if (G.id[i] && G.wz[i] < 1.5) { const x = view.x0 + (i % w + 0.5) * view.u; foot = Math.max(foot, Math.abs(x)); }
-  return { body: resolveG(G, ss), n: half(M.nrm), h: half(M.hgt), g: emiResolve(G, ss, 1), glows: G.emi.some(v => v > 0.02), s: sc, meta: { ax: D.ax, ay: D.ay, r: Math.round(name.startsWith('hole') ? s.H.Rb : name === 'maw' ? s.H.Rb : foot), top: Math.round(top) } }; }
+  return { body: resolveG(G, ss), n: half(M.nrm), h: half(M.hgt), g: emiResolve(G, ss, 1), glows: G.emi.some(v => v > 0.02), s: sc, meta: { ax: D.ax, ay: D.ay, r: Math.round(name.includes('hole') ? s.H.Rb : name.endsWith('maw') ? s.H.Rb : foot), top: Math.round(top) } }; }
 
 /* ---------- nest floor: flat, unlit, straight down ---------- */
 /* floor.webp = albedo (no sun in it, crevices darkened) with alpha, floor-n.webp = world normal, floor-g.webp = glow seeping out between the roots (half size).

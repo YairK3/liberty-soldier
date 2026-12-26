@@ -8,7 +8,7 @@ const MIS25 = { cut: {}, meta: (n, k) => { const m = PL25.meta[n]; return m && m
 /* Bands of an atlas: only the pixels higher than zmin whose ground point lies between B[k][0] and B[k][1] (y from the origin); B[k][2] =
    where the band stands for the depth sort. Built once from the height layer (GPU renderer only; null = none, draw without them). */
 function pl25Cut(name, zmin, B) {
-  if (MIS25.cut[name]) return MIS25.cut[name]; const A = PL25.at[name], im = LIT25.on && A && A.f.h && pimg(A.f.c), hi = im && pimg(A.f.h); if (!hi) return null;
+  if (MIS25.cut[name] && PAINT.img['p25/' + name + '^0']) return MIS25.cut[name]; const A = PL25.at[name], im = LIT25.on && A && A.f.h && pimg(A.f.c), hi = im && pimg(A.f.h); if (!hi) return null;
   const W = im.naturalWidth, H = im.naturalHeight, px = i => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); if (i) g.drawImage(i, 0, 0, W, H); return [c, g]; };
   const src = px(im)[1].getImageData(0, 0, W, H).data, hd = px(hi)[1].getImageData(0, 0, W, H).data, out = B.map(() => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }), dat = out.map(c => c.getContext('2d').createImageData(W, H));
   for (const c of A.cells) for (let y = 0; y < c[3]; y++) for (let x = 0; x < c[2]; x++) {
@@ -111,13 +111,13 @@ function pl25LiftPad(E) {
   if (!pl25Ok('obj-liftpad', 'obj-lifter', 'obj-shelter', 'obj-shdoor', 'obj-console', 'obj-colonist')) return false;
   const Q = E.pad; pl25Begin(Q.x, Q.y); pl25Flat('obj-liftpad', 0); pl25Lamp(((G.t * 4 | 0) % 8) / 8 * TAU, [58, 0, 9], '255,240,160', 9, 1); pl25End();
   for (const c of E.cols) if (c.st === 'board') V25Q.add(v25Key(c.by), pl25Boarder, c);
-  V25Q.add(v25Key(Q.y + 8 * Math.sin(E.ang) + (lift25(E.lift, 1) > 30 ? 160 : 0)), pl25Lifter, E); // in the air it passes over everybody
+  V25Q.add(v25Key(Q.y + 8 * Math.sin(E.ang) + (pl25LifterUp(E.lift, 1) > 30 ? 160 : 0)), pl25Lifter, E); // in the air it passes over everybody
 }
-function lift25(lf, hgt) { // height (or sideways drift) of the lifter above its pad; -1 = away
+function pl25LifterUp(lf, hgt) { // height (or sideways drift) of the lifter above its pad; -1 = away
   if (lf.st === 'up') return lf.t * lf.t * (hgt ? 105 : 40); if (lf.st === 'back') { const k = Math.max(0, 2.2 - lf.t); return k * k * (hgt ? 105 : -40); } return lf.st === 'away' || lf.st === 'gone' ? -1 : 0;
 }
 function pl25Lifter(E) {
-  const P = PL25, Q = E.pad, lf = E.lift, h = lift25(lf, 1), dx = lift25(lf, 0), i = pl25Yaw(E.ang, 16), a = i / 16 * TAU, ca = Math.cos(E.ang), sa = Math.sin(E.ang);
+  const P = PL25, Q = E.pad, lf = E.lift, h = pl25LifterUp(lf, 1), dx = pl25LifterUp(lf, 0), i = pl25Yaw(E.ang, 16), a = i / 16 * TAU, ca = Math.cos(E.ang), sa = Math.sin(E.ang);
   if (h >= 0) { const fly = lf.st !== 'down';
     pl25Begin(Q.x + 8 * ca - dx * sa, Q.y + 8 * sa + dx * ca, 5 + h); if (P.shade) P.a = Math.max(0.25, 1 - h / 500); else if (!fly) pl25Fade(E.lift, Q.x, Q.y, 44, 50);
     pl25Cell('obj-lifter', (fly ? 16 : 0) + i);

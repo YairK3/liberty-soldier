@@ -202,8 +202,9 @@ function drawShot(b) {
   if (b.from === 1 && isBolt(b)) { drawBolt(b); return true; } // Tithe bolts
   if (b.from === 1 && isOrb(b)) { drawOrb(b); return true; } // Lyre orbs
   if (b.from === 1) { ctx.strokeStyle = 'rgba(200,255,58,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.fillStyle = b.color; ctx.strokeStyle = 'rgba(20,30,0,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.stroke(); return true; } // acid: green with a trail
-  if (b.blast) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(lightSprite('255,170,70'), b.x - 16, b.y - 16, 32, 32); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; ctx.fillStyle = '#fff2c0'; ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, TAU); ctx.fill(); return true; }
+  if (b.blast) { if (V25.on && pl25Hook(pl25Round, b)) return true; const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(lightSprite('255,170,70'), b.x - 16, b.y - 16, 32, 32); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; ctx.fillStyle = '#fff2c0'; ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, TAU); ctx.fill(); return true; }
   if (b.flame) {
+    if (air25On()) return true; // 2.5D: 07p-air25
     const age = 1 - b.life / b.max;
     ctx.globalAlpha = clamp(1 - age, 0, 1) * 0.8;
     ctx.fillStyle = age < 0.3 ? '#ffe08a' : age < 0.6 ? '#ff9a3a' : '#e0481a';
@@ -246,6 +247,7 @@ function draw(dt) {
   drawGround(w, vis, viewX - hw, gndTop, viewX + hw, gndBottom);
   if (w.h25) drawH25(viewX - hw, gndTop, viewX + hw, gndBottom); // 2.5D heights without terrain art: hill shading (04j)
   for (const pr of w.props) if (vis(pr.x, pr.y, 60)) v25Put(drawProp, pr);
+  if (w.dress25) pl25Dress(w, vis); // 2.5D: debris (07p-field25)
   // Use actual bounds plus a stroke margin so a nearby offscreen edge doesn't
   // submit dashes for the entire perimeter. Account for camera shake as above.
   drawOutside(w, viewX - hw - 4, gndTop - 4, viewX + hw + 4, gndBottom + 4);
@@ -254,7 +256,7 @@ function draw(dt) {
     if (!d.on || !vis(d.x, d.y, d.r)) continue;
     if (d.kind === 4) { drawCrater(d); continue; }
     if (d.kind === 3) { if (!V25.on) drawCorpse(d); continue; } // 2.5D: after the blood, below
-    if (d.kind === 6) { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
+    if (d.kind === 6) { if (V25.on && pl25Hook(pl25Mag, d)) continue; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
     if (d.kind === 2) { ctx.globalAlpha = 0.85; ctx.drawImage(ART.hazeDark, d.x - d.r * 1.5, d.y - d.r * 1.5, d.r * 3, d.r * 3); ctx.globalAlpha = 1; continue; } // soft scorch
     if (d.kind === 1 && ctx.gl) { const R = d.r * SPLAT_K; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.drawImage(splatSprite(d.color), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
     ctx.fillStyle = d.color;
@@ -358,11 +360,12 @@ function draw(dt) {
   } else AQ.crowd = false;
   // aliens
   if (P25.on) for (const a of G.aliens) if (vis(a.x, a.y, a.r * 4)) sw25Hook(sw25Shade, a, groundZ(a.x, a.y)); // 2.5D: every ground shadow lies under every body
-  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(a.air ? drawAir25 : drawAlien, a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
+  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(V25.on && ti25Pick(a) || (a.air ? drawAir25 : drawAlien), a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
   if (V25.on) { // 2.5D: rocks and the soldier sort with everything queued above, far to near; smoke, shells and air effects go on top
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);
     t25Queue(vis); // burnt trees (07o-scenery25)
     drawSoldierLayer(p, vis);
+    ti25Queue(vis); // Collectors, their wrecks and Levy rockets (07s-tithe25)
     pl25Hook(pl25Air); // the Heron and the jets (07p-pods25)
     v25Flush();
   }
@@ -382,7 +385,7 @@ function draw(dt) {
 
   // arc thrower bolts: jagged, flickering lines
   const gunZ = V25.on ? v25Lift(groundZ(p.x, p.y) + V25.AIM_Z) : 0; // 2.5D: bolts and tracers fly at gun height
-  if (G.arcs.length) {
+  if (G.arcs.length && !air25On()) { // 2.5D: 07p-air25
     if (gunZ) ctx.translate(0, gunZ);
     ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const ar of G.arcs) {
@@ -597,6 +600,7 @@ function soldierLit(cx, cy, rx, ry, lx, ly, k) {
 }
 /* smoke grenade clouds: overlapping soft grey puffs that churn slowly; drawn over the bugs, under the soldier */
 function drawSmokes(vis) {
+  if (air25On()) return; // 2.5D: 07p-air25
   for (const s of G.smokes) {
     if (!vis(s.x, s.y, s.R + 40)) continue;
     const fade = Math.min(1, s.life / 2) * Math.min(1, (s.max - s.life) / 0.3);

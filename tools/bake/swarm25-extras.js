@@ -192,9 +192,17 @@ async function flyer25(o, layout, X) {
 }
 
 /* ================= burrower: mound, swell, breach, clods ================= */
-mat('ash', { col: '#463e39', gloss: 0.2, spec: 0.16, bump: 1.5, pit: 0.9, mott: 0.9, wet: 0.03, wear: 0.25 });
-mat('ashD', { col: '#2a2624', gloss: 0.15, spec: 0.1, bump: 1.6, pit: 1, mott: 1, wet: 0, wear: 0.1 });
-mat('crust', { col: '#544b45', gloss: 0.25, spec: 0.22, bump: 1.2, pit: 0.8, mott: 0.8, wet: 0.05, wear: 0.4 });
+/* the crust it breaks through, per planet: ash = loose heap, ashD = the dark soil underneath, crust = the broken plates */
+const CRUST25 = {
+  ash: { ash: { col: '#463e39', gloss: 0.2, spec: 0.16, bump: 1.5, pit: 0.9, mott: 0.9, wet: 0.03, wear: 0.25 }, ashD: { col: '#2a2624', gloss: 0.15, spec: 0.1, bump: 1.6, pit: 1, mott: 1, wet: 0, wear: 0.1 },
+    crust: { col: '#544b45', gloss: 0.25, spec: 0.22, bump: 1.2, pit: 0.8, mott: 0.8, wet: 0.05, wear: 0.4 } },
+  hive: { ash: { col: '#5a4029', gloss: 0.22, spec: 0.16, bump: 1.6, pit: 0.8, mott: 1, wet: 0.08, wear: 0.15 }, ashD: { col: '#33221a', gloss: 0.3, spec: 0.2, bump: 1.6, pit: 0.9, mott: 1, wet: 0.2, wear: 0.05 },
+    crust: { col: '#6b5238', gloss: 0.25, spec: 0.2, bump: 1.4, pit: 0.7, mott: 1, wet: 0.08, wear: 0.35 } },
+  frost: { ash: { col: '#a9b6c4', gloss: 0.35, spec: 0.3, bump: 0.9, pit: 0.35, mott: 0.35, wet: 0.05, wear: 0.1, sss: 0.2 }, ashD: { col: '#4b5058', gloss: 0.25, spec: 0.2, bump: 1.5, pit: 0.9, mott: 0.9, wet: 0.1, wear: 0.4 },
+    crust: { col: '#c3d0dc', gloss: 0.6, spec: 0.6, bump: 0.6, pit: 0.3, mott: 0.45, wet: 0.2, wear: 0.2, sss: 0.3 } },
+};
+function crust25(b) { for (const m in CRUST25[b]) mat(m, CRUST25[b][m]); }
+crust25('ash');
 mat('pit', { col: '#120e0c', gloss: 0.1, spec: 0, bump: 0.6, mott: 0.8, wet: 0, wear: 0 });
 mat('heat', { col: '#ff9030', gloss: 0.4, spec: 0.3, bump: 0.6, pit: 0.2, mott: 0.7, wet: 0.2, emis: [1.5, 0.55, 0.1] });
 /* soft skirts: where a heap of loose ash meets the ground it fades out instead of ending in a cut edge */
@@ -229,23 +237,29 @@ async function burrower25(o, layout, X) {
   const p = X.p, R = SWARM.burrower.r, N = Math.min(16, +(o.angles || 16)), ss = X.ss, lay = Object.assign({}, layout.burrower25);
   const bake = (key, M, span, zc, c, n, extra) => { const src = genShader(M, 'all').src, pr = program(key, skirt25(src)), b = Object.assign({ pitch: p, span, zc, t0: 5 }, extra);
     return cells25(n, n, c, (g, i) => { const yaw = i / n * Math.PI * 2; g.filter = `blur(${Math.max(0.6, c * 0.006)}px)`; g.drawImage(renderView(pr, c, Object.assign({ yaw, mode: 2 }, b)), 0, 0, c, c); g.filter = 'none'; g.drawImage(renderView(pr, c * ss, Object.assign({ yaw }, b)), 0, 0, c, c); }); };
-  if (X.lw('m')) { const span = 5.4, c = Math.ceil(span * R * 3 * X.pk / 8) * 8, zc = 0.15, at = mk2d(N * c, 5 * c), g = at.getContext('2d'), cg = Math.ceil(c / 24) * 8, gl = mk2d(N * cg, 3 * cg), gg = gl.getContext('2d');
-    for (let f = 0; f < 5; f++) { const M = mound25Model(f); g.drawImage(bake('mound25' + f, M, span, zc, c, N, { tone: [0, 0.8, 0] }), 0, f * c);
-      if (f > 1) gg.drawImage(cells25(N, N, cg, (t, i) => t.drawImage(renderView(SW.prog.get('mound25' + f), cg * 2, { pitch: p, span, zc, t0: 5, yaw: i / N * Math.PI * 2, mode: 1 }), 0, 0, cg, cg)), 0, (f - 2) * cg); dropPrograms(); }
-    lay.m = { n: N, cols: N, c, w: span, ay: +(0.5 + zc * Math.cos(p) / span).toFixed(4), g: cg, move: 2, swell: 3 }; X.at.mound = at;
-    await __emit('sw25-mound-ash.webp', at.toDataURL('image/webp', X.q)); await __emit('sw25-mound-g.webp', gl.toDataURL('image/webp', 0.86)); }
-  if (X.lw('e')) { const span = 4.9, c = Math.ceil(span * R * 3.8 * X.pk / 8) * 8, zc = 0.55, at = mk2d(N * c, 3 * c), g = at.getContext('2d');
-    for (let f = 0; f < 3; f++) { g.drawImage(bake('breach25' + f, breach25Model(f), span, zc, c, N, {}), 0, f * c); dropPrograms(); }
-    lay.e = { n: N, cols: N, c, w: span, ay: +(0.5 + zc * Math.cos(p) / span).toFixed(4), frames: 3 }; X.at.breach = at; await __emit('sw25-breach-ash.webp', at.toDataURL('image/webp', X.q)); }
-  if (X.lw('c')) { const c = 48, at = cells25(8, 8, c, (g, i) => { const M = new Model('clod' + i), r = rng25(400 + i * 13); M.L('f'); M.frame([0, 0, 1], [r() * 90, r() * 90, r() * 180], () => { M.box([0, 0, 1], [0.42 + r() * 0.2, 0.34 + r() * 0.18, 0.2 + r() * 0.16], 0.1, { m: i % 2 ? 'crust' : 'ash', disp: '0.24*(fbm(P*3.4)-0.5)' }); });
-      const pr = program('clod' + i, genShader(M, 'f', { ground: 5 }).src); g.drawImage(renderView(pr, c * 4, { pitch: p, span: 2.1, zc: 1, t0: 4 }), 0, 0, c, c); });
-    lay.c = { n: 8, c, w: 2.1 }; X.at.clods = at; await __emit('sw25-clods-ash.webp', at.toDataURL('image/webp', X.q)); dropPrograms(); }
+  const shape = (key, M, span, zc, c) => { const pr = program(key + 'n', genShader(M, 'all').src); return cells25(N, N, c, (g, i) => g.drawImage(renderView(pr, c * 2, { pitch: p, span, zc, t0: 5, yaw: i / N * Math.PI * 2, mode: 3, tone: [R, 1, 0] }), 0, 0, c, c)); };
+  const BM = (o.biomes || 'ash,hive,frost').split(','), mS = 5.4, mz = 0.15, mc = Math.ceil(mS * R * 3 * X.pk / 8) * 8, cg = Math.ceil(mc / 24) * 8, eS = 4.9, ez = 0.55, ec = Math.ceil(eS * R * 3.8 * X.pk / 8) * 8;
+  for (const b of BM) { crust25(b); // everything that shows the ground, once per planet
+    if (X.lw('m')) { const at = mk2d(N * mc, 5 * mc), g = at.getContext('2d'); for (let f = 0; f < 5; f++) { g.drawImage(bake('mound25' + b + f, mound25Model(f), mS, mz, mc, N, { tone: [0, 0.8, 0] }), 0, f * mc); dropPrograms(); }
+      X.at['mound_' + b] = at; await __emit(`sw25-mound-${b}.webp`, at.toDataURL('image/webp', X.q)); }
+    if (X.lw('e')) { const at = mk2d(N * ec, 3 * ec), g = at.getContext('2d'); for (let f = 0; f < 3; f++) { g.drawImage(bake('breach25' + b + f, breach25Model(f), eS, ez, ec, N, {}), 0, f * ec); dropPrograms(); }
+      X.at['breach_' + b] = at; await __emit(`sw25-breach-${b}.webp`, at.toDataURL('image/webp', X.q)); }
+    if (X.lw('c')) { const c = 48, at = cells25(8, 8, c, (g, i) => { const M = new Model('clod' + i), r = rng25(400 + i * 13); M.L('f'); M.frame([0, 0, 1], [r() * 90, r() * 90, r() * 180], () => { M.box([0, 0, 1], [0.42 + r() * 0.2, 0.34 + r() * 0.18, 0.2 + r() * 0.16], 0.1, { m: i % 2 ? 'crust' : 'ash', disp: '0.24*(fbm(P*3.4)-0.5)' }); });
+        const pr = program('clod' + b + i, genShader(M, 'f', { ground: 5 }).src); g.drawImage(renderView(pr, c * 4, { pitch: p, span: 2.1, zc: 1, t0: 4 }), 0, 0, c, c); });
+      lay.c = { n: 8, c, w: 2.1 }; X.at['clods_' + b] = at; await __emit(`sw25-clods-${b}.webp`, at.toDataURL('image/webp', X.q)); dropPrograms(); } }
+  crust25('ash');
+  if (X.lw('m')) lay.m = { n: N, cols: N, c: mc, w: mS, ay: +(0.5 + mz * Math.cos(p) / mS).toFixed(4), g: cg, move: 2, swell: 3 }; if (X.lw('e')) lay.e = { n: N, cols: N, c: ec, w: eS, ay: +(0.5 + ez * Math.cos(p) / eS).toFixed(4), frames: 3 };
+  if (X.lw('g')) { const gl = mk2d(N * cg, 3 * cg), gg = gl.getContext('2d'); for (let f = 2; f < 5; f++) { const pr = program('mound25g' + f, skirt25(genShader(mound25Model(f), 'all').src)); // the swell's glow, the same everywhere
+      gg.drawImage(cells25(N, N, cg, (t, i) => t.drawImage(renderView(pr, cg * 2, { pitch: p, span: mS, zc: mz, t0: 5, yaw: i / N * Math.PI * 2, mode: 1 }), 0, 0, cg, cg)), 0, (f - 2) * cg); dropPrograms(); }
+    await __emit('sw25-mound-g.webp', gl.toDataURL('image/webp', 0.86)); }
+  if (X.lw('nh')) for (const [k, fr, c, S, z, mod] of [['mound', 5, mc / 2, mS, mz, mound25Model], ['breach', 3, ec / 2, eS, ez, breach25Model]]) { const at = mk2d(N * c, fr * c), g = at.getContext('2d'); // shapes for the light pass, half size
+    for (let f = 0; f < fr; f++) { g.drawImage(shape(k + f, mod(f), S, z, c), 0, f * c); dropPrograms(); } (k === 'mound' ? lay.m : lay.e).nh = c; await __emit(`sw25-${k}-nh.webp`, at.toDataURL('image/webp', 1)); }
   layout.burrower25 = lay;
 }
 
 /* ================= bile ================= */
 const BILE_FS = `
-uniform float uSeed, uKind;
+uniform float uSeed, uKind, uShape;
 float smin2(float a, float b, float k){ float h = max(k - abs(a - b), 0.0)/k; return min(a, b) - h*h*k*0.25; }
 float shape(vec2 q){ // signed distance-ish outline: joined pools with fingers; kind 1 = a thrown splat
   float wob = (fbm(vec3(q*3.1, uSeed)) - 0.47)*0.34 + (fbm(vec3(q*9.0, uSeed + 4.0)) - 0.47)*0.09; float d = 9.0;
@@ -260,7 +274,7 @@ void main(){
   vec2 s = (gl_FragCoord.xy/uRes - 0.5)*uSpan; float sp = sin(uPitch), cp = cos(uPitch); vec2 q = vec2(s.x, -s.y/sp); float d = shape(q);
   vec3 L = normalize(vec3(-0.5, 0.3, 0.81)), V = vec3(0.0, cp, sp);
   float etch = smoothstep(0.13, 0.0, d)*(0.5 + 0.5*fbm(vec3(q*14.0, uSeed)));                                                   // scorched, wet ground round it
-  if (d > 0.0) { o = vec4(0.022, 0.016, 0.008, etch*0.62*smoothstep(1.0, 0.9, length(q))); o.rgb = pow(o.rgb, vec3(1.0/2.2)); return; }
+  if (d > 0.0) { if (uShape > 0.5) { o = vec4(0.0); return; } o = vec4(0.022, 0.016, 0.008, etch*0.62*smoothstep(1.0, 0.9, length(q))); o.rgb = pow(o.rgb, vec3(1.0/2.2)); return; }
   vec2 e = vec2(0.006, 0.0); vec3 n = normalize(vec3(height(q - e.xy) - height(q + e.xy), height(q - e.yx) - height(q + e.yx), 2.0*e.x)); float depth = smoothstep(0.0, 0.3, -d);
   vec2 bn; float b = bub(q, bn); if (b > 0.0) n = normalize(vec3(bn*0.8, 0.35 + b));
   float mk = fbm(vec3(q*4.0 + 3.0, uSeed)), str = smoothstep(0.05, 0.0, abs(fbm(vec3(q*3.0, uSeed + 7.0)) - 0.5));
@@ -271,22 +285,25 @@ void main(){
   vec3 H = normalize(L + V), rf = reflect(-V, n); float ndh = max(dot(n, H), 0.0), fr = 0.04 + 0.5*pow(1.0 - max(dot(n, V), 0.0), 4.0);
   col += mix(vec3(0.10, 0.10, 0.11), vec3(0.55, 0.62, 0.72), smoothstep(-0.1, 0.9, rf.z + 0.25*(fbm(vec3(rf*3.0)) - 0.5)))*fr*smoothstep(0.02, 0.35, 1.0 - n.z + 0.03); col += key*(pow(ndh, 420.0)*3.0 + pow(ndh, 130.0)*0.10);
   if (b > 0.0) col = mix(col, col*1.3 + vec3(0.12, 0.07, 0.01), 0.6)*mix(0.55, 1.1, smoothstep(0.0, 0.5, b));
-  col += vec3(0.10, 0.042, 0.0)*depth*(0.5 + mk); o = vec4(tone(col), mix(0.62, 0.93, smoothstep(0.0, 0.14, -d))); }`;
+  col += vec3(0.10, 0.042, 0.0)*depth*(0.5 + mk); o = vec4(tone(col), mix(0.62, 0.93, smoothstep(0.0, 0.14, -d)));
+  if (uShape > 0.5) o = vec4(n.x*0.5 + 0.5, (-n.y*sp + n.z*cp)*0.5 + 0.5, 0.0, 1.0); }`; // its shape for the light pass: flat on the ground, glossy and bumpy
 async function bile25(o, layout, X) {
   const src = GLSL_HEAD + 'struct Dummy { float a; };\nuniform vec2 uRes; uniform float uSpan, uPitch; uniform vec3 uTone; out vec4 o;\nvec3 tone(vec3 c){ c = c/(1.0 + 0.25*c)*1.16; return pow(clamp(c, 0.0, 1.0), vec3(1.0/2.2)); }\n' + BILE_FS;
-  const pr = program25('bile25', '#version 300 es\nlayout(location=0) in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }', src, ['uRes', 'uSpan', 'uPitch', 'uSeed', 'uKind']);
-  const draw = (px, seed, kind) => { const gl = glInit(); if (SW.cv.width !== px || SW.cv.height !== px) SW.cv.width = SW.cv.height = px; gl.viewport(0, 0, px, px); gl.useProgram(pr); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(pr.u.uRes, px, px); gl.uniform1f(pr.u.uSpan, 2); gl.uniform1f(pr.u.uPitch, X.p); gl.uniform1f(pr.u.uSeed, seed); gl.uniform1f(pr.u.uKind, kind); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.finish(); return SW.cv; };
+  const pr = program25('bile25', '#version 300 es\nlayout(location=0) in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }', src, ['uRes', 'uSpan', 'uPitch', 'uSeed', 'uKind', 'uShape']);
+  const draw = (px, seed, kind, sh) => { const gl = glInit(); if (SW.cv.width !== px || SW.cv.height !== px) SW.cv.width = SW.cv.height = px; gl.viewport(0, 0, px, px); gl.useProgram(pr); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(pr.u.uRes, px, px); gl.uniform1f(pr.u.uSpan, 2); gl.uniform1f(pr.u.uPitch, X.p); gl.uniform1f(pr.u.uSeed, seed); gl.uniform1f(pr.u.uKind, kind); gl.uniform1f(pr.u.uShape, sh ? 1 : 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.finish(); return SW.cv; };
   // puddles: 4 x 1 cells of 384; splats: 4 x 1 of 192 below them; both span 2 radii. Globs: 8 wobble frames of 96
-  const cp = Math.round(384 * X.pk / 8) * 8, cs = cp / 2, cg = 96, at = mk2d(cp * 4, cp + cs + cg), g = at.getContext('2d'); g.imageSmoothingQuality = 'high';
+  const cp = Math.round(384 * X.pk / 8) * 8, cs = cp / 2, cg = 96, hf = mk2d(cp * 2, (cp + cs + cg) / 2), hg = hf.getContext('2d'), at = mk2d(cp * 4, cp + cs + cg), g = at.getContext('2d'); g.imageSmoothingQuality = 'high';
   for (let i = 0; i < 4; i++) { g.drawImage(draw(cp * 2, 3 + i * 7.3, 0), i * cp, 0, cp, cp); } for (let i = 0; i < 8; i++) g.drawImage(draw(cs * 2, 2 + i * 5.1, 1), i * cs, cp, cs, cs);
+  for (let i = 0; i < 4; i++) hg.drawImage(draw(cp, 3 + i * 7.3, 0, 1), i * cp / 2, 0, cp / 2, cp / 2); for (let i = 0; i < 8; i++) hg.drawImage(draw(cs, 2 + i * 5.1, 1, 1), i * cs / 2, cp / 2, cs / 2, cs / 2);
   mat('globM', { col: '#b0680a', gloss: 0.92, spec: 1.2, sss: 1, bump: 0.15, pit: 0, mott: 0.3, wet: 1, emis: [0.2, 0.085, 0.004] });
   for (let i = 0; i < 8; i++) { const M = new Model('glob' + i), a = i / 8 * 6.283, w = 0.09 * Math.sin(a); M.L('f'); M.ell([0, 0, 1], [0.62 + w, 0.62 - w, 0.62 - w * 0.6], { m: 'globM', rot: [20, 0, i * 45], disp: `0.08*(fbm(P*2.6+${f4(1.5 * Math.cos(a) + 2)})-0.5)` });
     for (let k = 0; k < 5; k++) { const b = a * (k & 1 ? 1 : -1) + k * 1.9, q = 0.5 + 0.12 * Math.sin(a * 2 + k); M.ell([Math.cos(b) * q, Math.sin(b) * q, 1 + 0.35 * Math.sin(k * 2.3 + a)], [0.24, 0.2, 0.22], { m: 'globM', k: 0.22 }); }
     const b = a + 0.7; M.ell([Math.cos(b) * 0.88, Math.sin(b) * 0.8, 1.1], [0.09, 0.09, 0.09], { m: 'globM', k: 0.05 });
-    g.drawImage(renderView(program('glob' + i, genShader(M, 'f', { ground: 5 }).src), cg * 3, { pitch: X.p, span: 2.2, zc: 1, t0: 4 }), i * cg, cp + cs, cg, cg); }
-  X.at.bile = at; layout.bile25 = { p: { n: 4, c: cp, y: 0, w: 2 }, s: { n: 8, c: cs, y: cp, w: 2 }, g: { n: 8, c: cg, y: cp + cs, w: 2.2 } };
-  await __emit('sw25-bile.webp', at.toDataURL('image/webp', X.q)); dropPrograms();
+    const pg = program('glob' + i, genShader(M, 'f', { ground: 5 }).src); g.drawImage(renderView(pg, cg * 3, { pitch: X.p, span: 2.2, zc: 1, t0: 4 }), i * cg, cp + cs, cg, cg);
+    hg.drawImage(renderView(pg, cg, { pitch: X.p, span: 2.2, zc: 1, t0: 4, mode: 3, tone: [25 / 2.2, 1, 0] }), i * cg / 2, (cp + cs) / 2, cg / 2, cg / 2); } // heights for a glob 25 units across, its centre one radius up
+  X.at.bile = at; layout.bile25 = { nh: 2, p: { n: 4, c: cp, y: 0, w: 2 }, s: { n: 8, c: cs, y: cp, w: 2 }, g: { n: 8, c: cg, y: cp + cs, w: 2.2 } };
+  await __emit('sw25-bile.webp', at.toDataURL('image/webp', X.q)); await __emit('sw25-bile-nh.webp', hf.toDataURL('image/webp', 1)); dropPrograms();
 }
 
 /* ================= shield plate of a shield skitter ================= */
@@ -303,13 +320,14 @@ function shield25Model(body) { // layer r = the skitter itself (occluder, shadow
 async function shield25(o, layout, X) {
   const p = X.p, T = SWARM.skitter, N = X.N, span = 4.6, zc = 0.4, c = Math.ceil(span * T.r * T.ppu * X.pk / 8) * 8, body = T.build({ tilt: true }), cut = program('sh25c', genShader(shield25Model(body), 'f').src), full = program('sh25f', genShader(shield25Model(null), 'f').src), b = { pitch: p, span, zc, t0: 5 };
   const at = cells25(N, 8, c, (g, i) => { const yaw = i / N * Math.PI * 2; g.drawImage(renderView(Math.sin(yaw) < -0.2 ? full : cut, c * X.ss, Object.assign({ yaw }, b)), 0, 0, c, c); }); // facing away it is drawn before the body, uncut
+  const cn = c / 2, an = cells25(N, 8, cn, (g, i) => { const yaw = i / N * Math.PI * 2; g.drawImage(renderView(Math.sin(yaw) < -0.2 ? full : cut, cn * 2, Object.assign({ yaw, mode: 3, tone: [T.r, 1, 0] }, b)), 0, 0, cn, cn); });
   const w2 = 6.4, c2 = Math.ceil(w2 * T.r * 1.4 / 8) * 8, sh = blurred25(cells25(N, 8, c2, (g, i) => g.drawImage(renderView(full, c2 * 2, { pitch: p, span: w2, zc: 0, t0: 5, yaw: i / N * Math.PI * 2, mode: 2 }), 0, 0, c2, c2)), 0.9);
-  layout.shield25 = { n: N, cols: 8, c, w: span, ay: +(0.5 + zc * Math.cos(p) / span).toFixed(4), s: { c: c2, w: w2, ay: 0.5 } }; X.at.shield = at; X.at.shieldS = sh;
-  await __emit('sw25-shield.webp', at.toDataURL('image/webp', X.q)); await __emit('sw25-shield-s.webp', sh.toDataURL('image/webp', 0.86)); dropPrograms();
+  layout.shield25 = { nh: cn, n: N, cols: 8, c, w: span, ay: +(0.5 + zc * Math.cos(p) / span).toFixed(4), s: { c: c2, w: w2, ay: 0.5 } }; X.at.shield = at; X.at.shieldS = sh;
+  await __emit('sw25-shield.webp', at.toDataURL('image/webp', X.q)); await __emit('sw25-shield-nh.webp', an.toDataURL('image/webp', 1)); await __emit('sw25-shield-s.webp', sh.toDataURL('image/webp', 0.86)); dropPrograms();
 }
 
 window.SW25X = { flyer25, burrower25, bile25, shield25 };
-window.bakeSwarm25x = async function (o, layout) { // o as in bakeSwarm25; layers (per key): flyer25 b,s,d,t and the shapes nh,dn,tn; burrower25 m,e,c
+window.bakeSwarm25x = async function (o, layout) { // o as in bakeSwarm25; layers (per key): flyer25 b,s,d,t and the shapes nh,dn,tn; burrower25 m,e,c,g,nh (biomes=ash,hive,frost)
   const only = o.only ? o.only.split(',') : null, X = { p: TILT.deg * Math.PI / 180, N: +(o.angles || 32), ss: +(o.ss || 2), pk: +(o.ppu || 1), q: +(o.q || 0.9), at: {}, lw: l => !o.xl || o.xl.split(',').includes(l) };
   for (const k of Object.keys(window.SW25X)) { if (only && !only.includes(k)) continue; const t0 = performance.now(); X.at = {}; await window.SW25X[k](o, layout, X);
     if (o.preview) for (const a of Object.keys(X.at)) { const im = X.at[a], c = mk2d(im.width, im.height), g = c.getContext('2d'); g.fillStyle = '#423d3a'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); await __emit(`prev25-${k}-${a}.png`, c.toDataURL('image/png')); }

@@ -85,6 +85,20 @@ try {
   const ends = await page.evaluate(() => { const f = V25Q.flush, out = []; const e = G.world.extract; V25Q.flush = function () { const n = this.fn.slice(0, this.n).map(q => q.name), a = ctx.getTransform(); f.call(this); const b = ctx.getTransform(); out.push(a.a === b.a && a.d === b.d && a.e === b.e && a.f === b.f, n.length); };
     try { for (const [h, state] of [[400, 'approach'], [90, 'land'], [0, 'wait']]) { G.shuttle = { x: e.x, y: e.y, h, state, t: 0.2, ramp: h ? 0 : 1, board: 0 }; draw(1 / 60); } } finally { V25Q.flush = f; } return out; });
   check(ends.length === 6 && ends[0] && ends[2] && ends[4] && ends[1] > 0, 'the depth queue leaves the camera as it found it with the Heron in the air, landing and on the pad ' + JSON.stringify(ends));
+  // the other planets: thrown ground in their own colours, ash as it was, and everything that falls drawn without an error
+  for (const [lv, deco] of [[3, 'frost'], [4, 'hive'], [2, 'ash'], [6, 'frost']]) {
+    const r = await page.evaluate(lv => {
+      G.state = 'menu'; window.__colossus = 'off'; SAVE.level = SAVE.best = lv; startMission(lv); G.wantTut = false; deploy(); G.intro = null; const p = G.player, w = G.world, o = { deco: w.pal.deco, fac: G.faction }; p.dropT = 0; __g.god();
+      const e = earth25(); o.e = e && { d: [...e.dust], c: [...e.clod], glare: e.glare, heat: e.heat }; PARTS.forEach(q => { q.life = 0; }); landImpact(p.x + 90, p.y, true, 'hatch'); o.col = [...new Set(PARTS.filter(q => q.life > 0).map(q => q.color))];
+      G.pods.push({ kind: 'supply', x: p.x + 120, y: p.y - 60, fall: 0.6, landed: false }); const ex = w.extract;
+      G.jets.push({ x: p.x, y: p.y, ang: 0.4, t: 0.4, max: 0.9 }); G.strikes.push({ x: p.x + 60, y: p.y, r: 85, dmg: 0, t: 0.2, warn: true }, { x: p.x - 90, y: p.y, r: 55, dmg: 0, t: 0.5, warn: true, meteor: true });
+      for (let i = 0; i < 8; i++) { simulationStep(); draw(1 / 60); }
+      __g.tp(ex.x + 120, ex.y + 80); G.cam.x = ex.x; G.cam.y = ex.y; for (const h of [300, 60, 0]) { G.shuttle = { x: ex.x, y: ex.y, h, state: h ? 'land' : 'wait', t: 0.2, ramp: h ? 0 : 1, board: 0 }; draw(1 / 60); } G.shuttle = null; return o;
+    }, lv);
+    const c = r.e, ok = r.deco === deco && (deco === 'ash' ? c === null && r.col.includes('#5a4632') && r.col.includes('rgba(150,130,110,.42)') : !r.col.includes('#5a4632') && !r.col.includes('rgba(150,130,110,.42)') &&
+      (deco === 'frost' ? c.d[2] > c.d[0] && Math.min(...c.d) > 180 : c.d[0] > c.d[2] && Math.max(...c.d) < 190) && c.glare < 1 && c.heat < 1);
+    check(ok, 'level ' + lv + ' (' + r.deco + ', ' + r.fac + '): ' + (c ? 'dust ' + c.d + ', lumps ' + c.c : 'ash keeps its own colours') + '; pods, jets, meteors and the Heron draw');
+  }
 } catch (e) { failures.push(String(e && e.stack || e)); }
 for (const e of errors) failures.push(e);
 await browser.close(); server.close();

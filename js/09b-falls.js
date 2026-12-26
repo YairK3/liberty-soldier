@@ -37,6 +37,16 @@ const FSPR = {}; // small sprites drawn once: 5 px per unit
 function fallSpr(k, w, h, fn) { let c = FSPR[k]; if (!c) { c = FSPR[k] = fxCanvas(w * 5, h * 5); const g = c.getContext('2d'); g.scale(5, 5); g.translate(w / 2, h / 2); fn(g); } return c; }
 function fallSil(im, k) { let c = FSPR[k]; if (!c) { c = FSPR[k] = fxCanvas(im.width >> 1, im.height >> 1); const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#0c0f13'; g.fillRect(0, 0, c.width, c.height); } return c; }
 
+/* the drop into a 2.5D world is held in the dark (11-main) while its ground loads: ash waits in 07o-terrain25, the rest here for the ground
+   materials, or the first tiles are baked without them and the wide opening view shows a patchwork. 20 s at most */
+const DROPW = { w: null, t: 0 };
+function dropWaiting(w, dt) {
+  if (art25Waiting(w, dt)) return true; if (!w || !w.pal || t25World(w) || !paintOn()) return false;
+  const b = w.pal.deco; let miss = false;
+  for (let i = 0; i <= (GK_N[b] || 0); i++) for (const n of i ? ['gm-' + b + '-' + i, 'gm-' + b + '-' + i + 'm'] : ['gm-' + b + '-0']) if (!pimg(n) && !PAINT.img[n].bad) miss = true;
+  if (!miss) return false; if (DROPW.w !== w) { DROPW.w = w; DROPW.t = 0; } return (DROPW.t += dt) < 20;
+}
+
 /* ---------- drop pods ---------- */
 /* where a pod `fall` (1 = top, 0 = landed) above (x, y) is drawn, and its scale; flat = the old POD_TILT line */
 function podFallAt(x, y, fall) {
@@ -126,12 +136,12 @@ function heronArt(g, s, P) {
   if (Math.sin(t * 6) > 0) { g.fillStyle = '#ff4a3a'; g.beginPath(); g.arc(-66, -15, 1.1, 0, TAU); g.arc(26, -59, 1.1, 0, TAU); g.fill(); g.fillStyle = '#6aff8a'; g.beginPath(); g.arc(-66, 15, 1.1, 0, TAU); g.arc(26, 59, 1.1, 0, TAU); g.fill(); }
   g.restore(); return true;
 }
-/* engine wash: rings of ash racing out over the ground from under the engines. Stateless (a function of G.t), front = the half nearer the camera. */
+/* engine wash: rings of ash (snow, earth) racing out over the ground from under the engines. Stateless (a function of G.t), front = the half nearer the camera. */
 function heronWash(x, y, w, front) {
   if (w < 0.03) return;
-  const n = fxOn() ? 96 : 36, pal = G.world.pal, c = hexRgb(pal.rim || pal.ground), t = G.t;
+  const n = fxOn() ? 96 : 36, pal = G.world.pal, c = hexRgb(pal.rim || pal.ground), t = G.t, e25 = earth25();
   if (!FX.smokeMask) buildBlastSprites();
-  const col = 'rgb(' + c.map(v => Math.min(235, Math.round(v * 1.05 + 62))).join(',') + ')';
+  const col = 'rgb(' + (e25 ? e25.dust : c.map(v => Math.min(235, Math.round(v * 1.05 + 62)))).join(',') + ')';
   for (let i = 0; i < n; i++) {
     const q = t * 0.85 + (i % 4) / 4 + (i * 0.618 % 1) * 0.12, j = Math.floor(q), p = q - j, a = i * 2.39996 + j * 1.3, sn = Math.sin(a);
     if (sn > 0 !== front) continue;

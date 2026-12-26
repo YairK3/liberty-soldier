@@ -28,6 +28,7 @@ When `FX25.fill` (last frame's puffs, in screens' worth of pixels) passes `fx25H
 - Until a sprite draws into `lit25Ctx(ctx)` it is lit like flat ground, casts no live shadow and hides no effects. The old top-down art does none of that.
 - Shadows come from what is on screen: a tall thing outside the view casts none.
 - Point-light shadows only for the first lights flagged for them (`LIT25.MAXSH`), 24 lights in all.
+- Those shadows are worked out first, at half size (`LIT25_SH`, one light per colour channel of `LIT25.sh`): neighbouring pixels start their steps at 16 different places and the light pass averages exactly that 4x4 block, leaving out what lies at another height. Small things in the air cast whole soft shadows this way, without more steps.
 - Kinds of bullets other than tracers (bolts, rockets, flames) still use their own drawing.
 
 ## Looking at it

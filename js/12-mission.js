@@ -232,23 +232,26 @@ function drawCircuit(s, vis) {
   for (const o of s.nodes) {
     if (!vis(o.x, o.y, 160)) continue;
     const col = o.done ? '#97a1a4' : o.hub ? '#ffb21e' : '#5affc8';
-    ctx.drawImage(deckArt || (deckArt = makeDeck()), o.x - 128, o.y - 128, 256, 256);
+    ctx.save(); ctx.translate(0, v25Lift(groundZ(o.x, o.y)));
+    if (!tb25Deck(o)) ctx.drawImage(deckArt || (deckArt = makeDeck()), o.x - 128, o.y - 128, 256, 256); // 2.5D: 07s-tithe-bases25
     ctx.strokeStyle = col; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(o.x, o.y, o.hub && s.active ? DECK_RADIUS : 58, 0, TAU); ctx.stroke();
     if (o.hub && s.active && !o.done) {
       ctx.strokeStyle = '#f3f6ff'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.arc(o.x, o.y, 51, -Math.PI / 2, -Math.PI / 2 + TAU * o.progress); ctx.stroke();
     }
+    ctx.restore();
     v25Put(drawTerminal, {x:o.x, y:o.y, label:o.label, unlocked:o.unlocked, done:false});
     const near = d2(o.x, o.y, G.player.x, G.player.y) < 58 ** 2 && !G.termPanel;
     const title = o.done ? 'OFFLINE' : s.active ? (o.hub ? 'HOLD THE DECK' : 'BYPASSED') :
       (near ? '[' + controlLabel('KeyE') + '] ' : '') + (o.hub ? 'OVERRIDE · 90 s LIMIT' : o.head + ' · UNSEEN');
-    deckLabel(title, o.x, o.y - 62 + v25Lift(60), col);
+    if (!tb25Words(o, title, o.x, o.y + v25Lift(groundZ(o.x, o.y) + 150), col)) deckLabel(title, o.x, o.y - 62, col);
   }
   for (const g of G.world.gates) {
     if (!vis(g.x, g.y, 130)) continue;
+    const up = tb25Gate(g);
     ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.a);
-    if (g.broken) {
+    if (up) { /* drawn upright by 07s-tithe-bases25 */ } else if (g.broken) {
       for (let i = 0; i < 10; i++) {
         ctx.fillStyle = i % 2 ? '#3b3732' : '#65533b';
         ctx.fillRect(Math.sin(i * 5) * 14, i * 15 - 73, 7, 8);
@@ -266,7 +269,8 @@ function drawCircuit(s, vis) {
     }
     ctx.restore();
     if (!g.broken && d2(g.x, g.y, G.player.x, G.player.y) < 320 ** 2) {
-      const labelY = g.y + (g.sa < -.55 ? -26 : 31);
+      const labelY = g.y + (up ? v25Lift(groundZ(g.x, g.y) + 74) : g.sa < -.55 ? -26 : 31);
+      if (tb25Words(g, 'BREAK GATE  /  FLANK', g.x, labelY, '#ffd23c', g.hp / g.max)) continue;
       deckLabel('BREAK GATE  /  FLANK', g.x, labelY, '#ffd23c');
       if (g.hp < g.max) bar(g.x, labelY + 8, 52, g.hp / g.max, '#ffc13b');
     }

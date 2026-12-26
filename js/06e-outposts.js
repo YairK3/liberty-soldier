@@ -146,6 +146,7 @@ function outKill(q) {
   if (G.termPanel && G.termPanel.t === q) G.termPanel = null;
   blastFx(q.x, q.y, 80); burst(q.x, q.y, 26, q.fac === 'bugs' ? '#ffb21e' : '#ffcf8a', 220, 0.8, 4); decal(q.x, q.y, 60, '', 4);
   addLight(q.x, q.y, 420, '255,190,120', 0.6, 1.2); AU.play('bigboom', 0, q.x, q.y); G.shake = Math.max(G.shake, 6);
+  tb25Kill(q); // 2.5D (07s)
   if (!q.done) { G.carried.c += 1; outClear(q, outName(q) + ' destroyed (+1 sample)'); }
 }
 /* the living AA site covering a point, or null */
@@ -258,6 +259,7 @@ function fortCollide(q) {
       const cx = s.x0 + vx * t, cy = s.y0 + vy * t, dx = e.x - cx, dy = e.y - cy, dd = dx * dx + dy * dy, rr = r + pr;
       if (dd < rr * rr) { const d = Math.sqrt(dd) || 1; e.x = cx + dx / d * rr; e.y = cy + dy / d * rr; }
     }
+    tb25Push(q, e, r); // 07s
   };
   if (!p.dead && p.dropT <= 0 && !(p.jumpT > 0) && !p.car && !p.mech) push(p, p.r);
   queryAliens(q.x, q.y, q.R * 1.5 + 40);
@@ -278,7 +280,7 @@ function outMortar(q, dt, p, alive, dd) {
   q.kick = 1; outFind(q);
   const mx = q.x + Math.cos(q.aim) * 22, my = q.y + Math.sin(q.aim) * 22;
   if (q.fac === 'bugs') { if (!site25Spit(q)) burst(mx, my, 10, '#ffb21e', 120, 0.5, 3); AU.play('acid', 0, q.x, q.y); }
-  else { G.booms.push({ x: mx, y: my, r: 26, t: 0, max: 0.22 }); burst(mx, my, 8, '#c8bca8', 120, 0.6, 3); addLight(mx, my, 200, '255,200,130', 0.2, 1); AU.play('mortar', 0, q.x, q.y); }
+  else { if (!tb25Fire(q)) { G.booms.push({ x: mx, y: my, r: 26, t: 0, max: 0.22 }); burst(mx, my, 8, '#c8bca8', 120, 0.6, 3); addLight(mx, my, 200, '255,200,130', 0.2, 1); } AU.play('mortar', 0, q.x, q.y); }
   if (!q.warned) { q.warned = true; msg(outName(q) + ' is shelling you: break line of sight or destroy it', OUT_DEF.mortar.col); }
 }
 function outBileHit(s) {
@@ -410,7 +412,7 @@ function drawOutposts(vis) {
   const p = G.player, t = G.t;
   for (const q of S) {
     const dd = d2(p.x, p.y, q.x, q.y);
-    if (site25Draw(q, dd, vis)) continue; // 07r-sites25: the Swarm's sites in the 2.5D view
+    if (site25Draw(q, dd, vis) || tb25Site(q, dd, vis)) continue; // 2.5D: the Swarm's sites (07r), the Tithe's (07s)
     if (q.k === 'aa' && !q.dead && q.found && dd < (AA_R + 500) ** 2) { // the flak cover ring
       ctx.strokeStyle = 'rgba(255,80,60,' + (0.3 + 0.12 * Math.sin(t * 2)) + ')'; ctx.lineWidth = 3; ctx.setLineDash([22, 14]); ctx.lineDashOffset = -t * 12;
       ctx.beginPath(); ctx.arc(q.x, q.y, AA_R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -611,7 +613,7 @@ function drawOutAir(vis) {
     if (q.k !== 'aa' || q.dead || !(q.fireT > 0) || !q.tgt) continue;
     ctx.strokeStyle = q.fac === 'bugs' ? 'rgba(255,190,90,.8)' : 'rgba(255,230,150,.85)'; ctx.lineWidth = 2;
     for (let k = 0; k < 4; k++) {
-      const ph = (t * 3 + k * 0.25) % 1, a = q.rot + k * Math.PI / 2, ox = q.x + Math.cos(a) * 34, oy = q.y + Math.sin(a) * 30, m = site25Pod(q, Math.floor(t * 3 + k * 0.25) * 4 + k);
+      const ph = (t * 3 + k * 0.25) % 1, a = q.rot + k * Math.PI / 2, ox = q.x + Math.cos(a) * 34, oy = q.y + Math.sin(a) * 30, sh = Math.floor(t * 3 + k * 0.25) * 4 + k, m = site25Pod(q, sh) || tb25Pod(q, sh);
       const tx = q.tgt.x + Math.sin(t * 7 + k) * 160, ty = q.tgt.y - 230 * OUT_HK + Math.cos(t * 5 + k) * 60, sx = m ? m.x : ox, sy = m ? m.y : oy;
       const x0 = lerp(sx, tx, ph), y0 = lerp(sy, ty, ph), x1 = lerp(sx, tx, Math.min(1, ph + 0.12)), y1 = lerp(sy, ty, Math.min(1, ph + 0.12));
       if (vis(x0, y0, 400)) { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
@@ -646,7 +648,7 @@ function outLights(L, E) {
   const S = G.world.outposts; if (!S) return;
   const t = G.t;
   for (const q of S) {
-    if (site25Lights(q, L)) continue; // 07r-sites25
+    if (site25Lights(q, L) || tb25Lights(q, L)) continue; // 07r-sites25, 07s-tithe-bases25
     if (q.k === 'fort') {
       const col = q.fac === 'bugs' ? '255,170,90' : q.fac === 'coda' ? '190,140,255' : '255,90,60';
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { L(q.x + sx * q.R, q.y + sy * q.R, 110, col, 0.32); E(q.x + sx * q.R, q.y + sy * q.R, 6, col, 0.8); }

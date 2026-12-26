@@ -1,15 +1,26 @@
 # Changelog
 
+## 2026-12-26 · 2.5D Tithe
+- 2.5D preview: the Tithe's troops and machines have new art made for the tilted camera. Bailiffs, Shears and Assessors walk on planted feet and aim apart from their legs, the Levy raises its rocket tubes, Liens hover over their shadow, bolts leave the real muzzles, and wrecks tumble and smoke. The Collector flies in overhead, drops troops out of its bay and leaves a burning wreck when shot down. The normal game is unchanged.
+
 ## 2026-12-26 · 2.5D view, the rest of the game (off by default)
+- 2.5D view: the Escheat, the Tithe's final boss (mission 12), is now a walking foundry tower that rises far above the screen. It stamps on four jointed legs, slams its belly doors open to drop squads, smokes and burns as you hurt it, and its tower topples to the ground when it dies. Brackets mark the chin gun, the open belly and the furnace core at the back.
+- 2.5D view: pod drops, blasts, the Heron's landing and the Diapason throw up snow on frost planets and brown earth on hive planets, and the camera also pulls back for the Tithe's largest machines.
 - 2.5D preview: the frost planet has its own world: wind-packed snow and drifts, glare ice, crevasses, cliffs hung with ice falls, trenches cut through old snow, snow-capped rocks and basalt columns, needles of blue ice, dead trees, skeletons and hives half buried in snow. Snow falls at a real height and blizzards roll banks of it over the field. Ponds of killing cold are open black water in a white rim; plain ice is safe.
 - 2.5D view: each mission now loads only its own art before the drop, with a thin progress bar on the dark screen, and lets go of the last mission's. A fight needs about 200 MB less graphics memory.
-- 2.5D view: fire whirls are now tall turning columns of fire that lean, throw embers and light the ground, and cryo geysers shoot up as jets of steam with a ring of frost and flying ice.
+- 2.5D view: fire whirls are now tall turning columns of fire that lean, throw embers and light the ground, and cryo geysers shoot up as jets of steam with a ring of frost and flying ice, from a cracked hole in the ice.
+- 2.5D view: the flashlight has a soft edge and no longer turns snow plain white, so you can see what stands in its light. The soldier now rises to the right height with the jump pack.
+- 2.5D view, the player's side for every mission: shield domes are real glass-like domes; gas, smoke, flamethrower fire, the heat beam, the Lodestar's shot and lightning have height; rockets, missiles, dropped magazines, spent Gavel tubes, Lantern Flares under their parachutes, the brood farm's bait crate and the Eradication camp all have their own 2.5D art.
+- 2.5D view: old battlefields are littered with burnt trucks, fallen antennas, barrels, crates, sandbags and wire. Trucks, crates and barrels are solid and stop shots.
+- 2.5D view: the rover's wheels turn, you can walk behind the landing pad's lamp posts, and nobody walks through the Warden relay any more.
+- 2.5D view: the hive planet (missions 1, 4, 7 and 10) is built for the tilted camera: red earth and cracked clay, sandstone cliffs and trenches, mossy boulders, groves of ferns, trees and giant fungi that sway and bend out of your way, still water with reeds, bubbling acid, lumps of amber, green-glowing nests, and fireflies at night.
 
 ## 2026-12-26 · Dev mode
 - Add `?dev` to the game's address to test with every mission, weapon, stratagem, ship module, attachment and armour trim unlocked. It plays on its own copy of your save, so your real progress stays as it is.
 
 ## 2026-12-25 · 2.5D view, first step (off by default)
 - Graphics has a new View row: Top-down (the normal game) or 2.5D (preview). The preview tilts the camera to 55 degrees; the art is still the top-down art, so expect it to look flat until the new art lands.
+- 2.5D preview: the Tithe's bases stand up from the ground: fabricators with smoking stacks and working hatches, walled Redoubts, flak turrets, mortar pits, watch pylons with a sweeping beam, and the Dead Circuit's decks and fences. They smoke and burn as you wear them down, and collapse into their own wrecks.
 - 2.5D preview: the whole Swarm has new art made for the tilted camera. Bugs have faces, flanks and bellies, and walk on jointed legs whose feet stay planted. The Bile Titan towers over you on stilts, Descants fly at a real height over their own shadow, and bile, burrow mounds and corpses match.
 - In the 2.5D preview, explosions, smoke, fire, muzzle flashes, blood, tracers, orbital beams, falling shells and pods, ash, fog and storms now stand up from the ground, and blasts and gunfire light things from where they really are.
 - The ash planet has its own 2.5D world in the preview: ash dunes, basalt and scree, glowing lava, boulders, basalt columns, burnt trees and hives that stand up from the ground. You fade tall things by walking behind them.
@@ -26,6 +37,8 @@
 - 2.5D preview: big barrages run more smoothly. When many explosions overlap, their smoke and fire are drawn at half size, which you can't really see in the chaos.
 - 2.5D preview: fewer hitches when many explosions dig craters, because the ground is redrawn in small steps instead of all at once.
 - 2.5D preview: the ash mission now plays from drop to shuttle. The drop waits in the dark until the planet is ready, so you never see the ground arrive in blocks, and a stick of bombs no longer burns the screen out to white.
+- 2.5D preview: Undertones push up clay plates on hive planets and slabs of snow on frost planets. Their mounds, bile and bug shields catch the light of blasts and fires, and bodies in the air cast whole shadows instead of dotted ones. The Swarm takes less than half the graphics memory.
+- 2.5D preview: the Swarm's Belfry, spore tower, brood heart and brood farm eggs now stand up as towering living things with their own light, on every planet, and leave wrecks when you destroy them. Descants wheel high above the Belfry, the heart beats inside its cage of ribs, and the eggs jerk when they are about to hatch.
 
 ## 2026-12-19 · Playtest and balance pass
 - Bosses: the Diapason and the Escheat are tougher and take real heavy weapons. They used to die to three Precision Strikes or one machine-gun belt in the back; expect a fight of a few minutes with a resupply. The Escheat's rear core now needs a gun that pierces light armour, its chin gun actually tracks you (it used to snap to the wrong side), hits harder and takes longer to shoot off. The Cantor has about 55% more health.

@@ -185,16 +185,17 @@
 
   /* ===================== rover ===================== */
   const WX = [24, -21.5], WY = 18.5, WR = 10.5;
-  function wheel(M, x, y, z, st, id) { // axle along y, turned st degrees
+  function wheel(M, x, y, z, st, id, T = 20, ro = 0) { // axle along y, turned st degrees
     const s = Math.sign(y) || 1, c = Math.cos(st * D), n = Math.sin(st * D), lx = `((P.x-(${f(x)}))*${f(c)}+(P.y-(${f(y)}))*${f(n)})`, ly = `((P.y-(${f(y)}))*${f(c)}-(P.x-(${f(x)}))*${f(n)})`, an = `atan(P.z-${f(z)},${lx})`, rr = `length(vec2(${lx},P.z-${f(z)}))`;
     M.group('w' + id, () => M.frame([x, y, 0], [0, 0, st], () => {
-      M.cyl([x, y - 4.6, z], [x, y + 4.6, z], WR, 1.8, { m: 'tyre', disp: `1.1*smoothstep(-0.1,0.4,sin(20.0*${an}+1.1*sign(${ly})*abs(${ly})))*smoothstep(${f(WR - 2.4)},${f(WR - 1.2)},${rr})*smoothstep(0.2,0.6,abs(${ly}))` });
+      M.cyl([x, y - 4.6, z], [x, y + 4.6, z], WR, 1.8, { m: 'tyre', disp: `1.1*smoothstep(-0.1,0.4,sin(${f(T)}*(${an}-${f(ro)})+1.1*sign(${ly})*abs(${ly})))*smoothstep(${f(WR - 2.4)},${f(WR - 1.2)},${rr})*smoothstep(0.2,0.6,abs(${ly}))` });
       M.cyl([x, y + s * 2.4, z], [x, y + s * 6, z], 6.2, 0.5, { m: 'black', sub: 1 });
-      M.cyl([x, y, z], [x, y + s * 3.4, z], 5.8, 0.4, { m: 'mxSand2', disp: `0.9*smoothstep(0.35,0.75,sin(6.0*${an}))*smoothstep(2.2,3.0,${rr})*smoothstep(5.2,4.6,${rr})` });
+      M.cyl([x, y, z], [x, y + s * 3.4, z], 5.8, 0.4, { m: 'mxSand2', disp: `0.9*smoothstep(0.35,0.75,sin(6.0*(${an}-${f(ro)})))*smoothstep(2.2,3.0,${rr})*smoothstep(5.2,4.6,${rr})` });
       M.tor([x, y + s * 3.6, z], 5.9, 0.6, { m: 'steel', rot: [90, 0, 0] });
       M.cyl([x, y, z], [x, y + s * 5, z], 2, 0.5, { m: 'mxDark' }); M.sph([x, y + s * 5, z], 1, { m: 'hazard' }); })); }
-  function roverModel(st, wr) { const M = new P25Model('mxrover'); M.L('body'); const S1 = 'mxSand', S2 = 'mxSand2';
-    wheel(M, WX[0], -WY, WR, st, 'fl'); wheel(M, WX[0], WY, WR, st + (wr ? 9 : 0), 'fr'); wheel(M, WX[1], -WY, WR, 0, 'rl'); wheel(M, WX[1], WY, WR, 0, 'rr');
+  function roverModel(st, wr, w, ro) { const M = new P25Model('mxrover'); M.L('body'); const S1 = 'mxSand', S2 = 'mxSand2';
+    if (w != null) { M.L('wheel'); wheel(M, WX[w >> 1], w & 1 ? WY : -WY, WR, w < 2 ? st : 0, 'spin', 18, ro); M.L('body'); } // one turning wheel, the rest of the car only hides it
+    else { wheel(M, WX[0], -WY, WR, st, 'fl'); wheel(M, WX[0], WY, WR, st + (wr ? 9 : 0), 'fr'); wheel(M, WX[1], -WY, WR, 0, 'rl'); wheel(M, WX[1], WY, WR, 0, 'rr'); }
     M.group('chassis', () => {
       M.box([0, 6.5, 11.5], [35, 1.6, 2], 0.5, { m: 'mxDark', sym: 1 }); M.box([-1, 0, 14], [17, 12, 1.4], 0.5, { m: 'mxDark' });
       for (const x of WX) { M.cap([x, -14, WR], [x, 14, WR], 1.8, { m: 'mxDark' }); M.sph([x, 0, WR], 3.8, { m: 'gun' }); M.cap([x - 5, 7, 11], [x, 14, WR - 1], 0.9, { m: 'steel', sym: 1 }); M.cyl([x + 4, 11.4, 9], [x + 2.5, 9.6, 22], 2.1, 0.2, { m: 'mxNose', sym: 1, disp: '0.8*smoothstep(-0.2,0.5,sin(P.z*3.2))' }); } });
@@ -270,6 +271,10 @@
       { name: 'mech-pilot', cells: T, model: () => tor, yaw: yaw25(T), vis: ['pilot'], occ: ['torso'], ppu: 4.5, layers: 'cnhgt', dust: 0.1, meta: { cell: 'yaw', yaws: 32, on: 'over mech-torso, same origin, only while piloted' } },
       { name: 'mech-rover', cells: st.length * T, model: i => rv[(i / T) | 0], key: i => 's' + ((i / T) | 0), yaw: i => yaw25(T)(i % T), vis: ['body'], ppu: 3.7, ...DUST, dust: 0.6,
         meta: { cell: 'steer * 32 + yaw', yaws: 32, steer: st, gun: [-11, 0, 43.4], lamps: [[39, -7.2, 21.3], [39, 7.2, 21.3]], tail: [[-36, -9.8, 18], [-36, 9.8, 18]], exhaust: [-35, -9.6, 34], wheels: [[24, -18.5], [24, 18.5], [-21.5, -18.5], [-21.5, 18.5]] } },
+      ...(() => { // the wheels again, one by one in 3 turns of 20 degrees: near side only, drawn over the body while it rolls. Front wheels in every steer
+        const V = []; for (const w of [0, 1, 2, 3]) for (const s of w < 2 ? st : [0]) for (let r = 0; r < 3; r++) V.push([w, s, r]); const mm = {};
+        return [{ name: 'mech-wheel', cells: V.length * T, model: i => { const v = V[(i / T) | 0], k = v.join('_'); return mm[k] || (mm[k] = roverModel(v[1], false, v[0], v[2] * 20 * D)); }, key: i => 'w' + V[(i / T) | 0].join('_').replace('-', 'm'), yaw: i => yaw25(T)(i % T), vis: ['wheel'], occ: ['body'], ppu: 3.7, ...DUST, dust: 0.6, layers: 'c',
+          meta: { cell: '(wheel < 2 ? wheel * 9 + steer * 3 : 18 + (wheel - 2) * 3) * 32 + turn * 32 + yaw', turn: 20 } }]; })(),
       { name: 'mech-roverw', cells: st.length * T, model: i => rw[(i / T) | 0], key: i => 's' + ((i / T) | 0), yaw: i => yaw25(T)(i % T), vis: ['body'], ppu: 3, ...DUST, dust: 0.5, misc: { char: 0.75 }, meta: { cell: 'steer * 32 + yaw', yaws: 32, steer: st, gun: [-11, 0, 43.4], smoke: [28, 6, 26] } },
       { name: 'mech-driver', cells: T, model: () => rv[(st.length / 2) | 0], yaw: yaw25(T), vis: ['driver'], occ: ['body'], ppu: 4.5, layers: 'cnhgt', dust: 0.2, meta: { cell: 'yaw', yaws: 32, on: 'over the rover body, same origin, before the gun; only while driven' } },
       { name: 'mech-rgun', cells: T, model: () => rg, yaw: yaw25(T), vis: ['gun'], ppu: 5, ...DUST, dust: 0.3, meta: { cell: 'yaw (gun angle)', yaws: 32, at: [-11, 0, 0], muzzle: [34.5, 0, 50], hot: [[9, 0, 50], [31, 0, 50]], eject: [2, -4, 50], z: 'modelled at true height; place the origin at the rotated `at` point of the rover' } },

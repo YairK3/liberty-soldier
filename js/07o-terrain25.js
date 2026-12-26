@@ -260,7 +260,9 @@ function t25Decals(w, g, m, near, r, m2) { // g: what lies on the ground, m, m2:
   // decals
   for (const n of w.nests) if (!n.fab && !n.spire && near(n.x, n.y, n.creepR * 1.2)) { const im = t25Floor(); if (im) { const S = n.creepR * 2.3; g.save(); g.translate(n.x, n.y); g.rotate(((n.x * 7 + n.y * 3) | 0) % 2 ? Math.PI : 0); g.globalAlpha = n.dead ? 0.7 : 0.96; g.drawImage(im, -S / 2, -S / 2, S, S); g.restore(); } }
   if (typeof site25Ground === 'function') site25Ground(w, g, near); // 07r-sites25: floor and wall shadows of the Swarm's sites
+  if (typeof brood25Ground === 'function') brood25Ground(w, g, near); // 07r-brood25: the floor under the Belfry, spore tower, heart and eggs
   if (kit.decals) kit.decals(w, g, near);
+  haz25Ground(w, g, near); // 08j-hazard25: the mouths of the ice geysers
   if (typeof t25Shadows === 'function') t25Shadows(w, g, near); // 07o-scenery25: rocks, spires, trees
   if (typeof t25FlatShadows === 'function') t25FlatShadows(w, g, near);
   if (kit.shadows) kit.shadows(w, g, near);
@@ -361,8 +363,19 @@ function t25Strip(X, s) {
   const tx = Math.floor(s.x / S) * S - P, ty = Math.floor((s.y + 0.01) / S) * S - P; ctx.globalAlpha = s.fa;
   ctx.drawImage(X.oc, (s.x - tx) * k, (s.y - ty) * k, s.w * k, s.h * k, s.x, s.y, s.w, s.h); ctx.globalAlpha = 1;
 }
+/* under a tile that is still baking: the planet's main material, brought to the colour the finished tiles have (they carry the sun and the other
+   materials), so that ground coming into view doesn't show as squares. drawGround makes it with the first view, under the black. */
+function t25Bare() {
+  if (T25R.bare) return T25R.bare;
+  const im = pimg(t25Name(t25KitOf(G.world).mats[0])), N = 1024, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, N, N);
+  const s = document.createElement('canvas'); s.width = s.height = 16; const sg = s.getContext('2d', { willReadFrequently: true }); sg.imageSmoothingQuality = 'high';
+  const mean = cv => { sg.clearRect(0, 0, 16, 16); sg.drawImage(cv, 0, 0, 16, 16); const d = sg.getImageData(0, 0, 16, 16).data, m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let q = 0; q < 3; q++) m[q] += d[i + q] / 256; return m; };
+  const from = mean(c), tiles = [...GT.map.values()].slice(0, 24).map(t => mean(t.cv)), I = g.getImageData(0, 0, N, N), D = I.data;
+  for (let q = 0; q < 3; q++) { const L = tiles.map(m => m[q]).sort((a, b) => a - b), k = L.length ? clamp(L[L.length >> 1] / Math.max(1, from[q]), 0.4, 2.2) : 0.88; for (let i = q; i < D.length; i += 4) D[i] *= k; } // the middle one: lava and pits don't count
+  g.putImageData(I, 0, 0); return T25R.bare = c;
+}
 /* what still moves on the relief (drawGround, after the tiles): sinkhole maws, at the height of their ground */
-function t25Bare() { return T25R.bare || (T25R.bare = (() => { const im = pimg(t25Name(t25KitOf(G.world).mats[0])), c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 1024, 1024); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 0, 1024, 1024); return c; })()); } // under a tile that is still baking
 function t25Live(w, vis) {
   for (const m of w.maws) if (vis(m.x, m.y, m.r * 3) && !t25Maw(m)) { ctx.save(); ctx.translate(0, v25Lift(t25At(w, m.x, m.y))); drawMaw(m); ctx.restore(); }
   const kit = t25KitOf(w); if (kit.live) kit.live(w, vis);

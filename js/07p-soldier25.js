@@ -13,16 +13,18 @@ function pl25Muzzle(p) {
   const M = SOL25_M, m = PL25.ready && PL25.meta[sol25Gun(curWeapon())], q = m && m.muzzle || [38, 5, 37], a = p.ang, lie = sol25Lie(p), fx = q[0] + (lie ? 13.5 : 0);
   M.x = p.x + Math.cos(a) * fx - Math.sin(a) * q[1]; M.y = p.y + Math.sin(a) * fx + Math.cos(a) * q[1]; M.z = q[2] - (lie ? 29 : 0) + sol25Z(p); return M;
 }
+/* enemy bolts start b.mz above their path, at the drawn muzzle, and join it within 170 units (07s-tithe25) */
+function pl25FoeLift(b) { return b.from === 1 && b.mz ? b.mz * Math.max(0, 1 - Math.hypot(b.vx, b.vy) * (b.max - b.life) / 170) : 0; }
 /* how high one of the player's shots flies: it leaves the muzzle at gun height and comes down to the aiming height within 170 units */
 function pl25ShotZ(b) {
-  if (!PL25.on || b.z !== undefined || b.from === 1) return b.z === undefined ? V25.AIM_Z : b.z;
+  if (!PL25.on || b.z !== undefined || b.from === 1) return b.z === undefined ? V25.AIM_Z + pl25FoeLift(b) : b.z;
   const p = G.player, mz = pl25MachShotZ(p, b), h0 = mz || (sol25Lie(p) ? 8 + sol25Z(p) : 37 + sol25Z(p)), d = Math.hypot(b.vx, b.vy) * (b.max - b.life) + (mz ? 0 : 20); // machines and turrets: 07p-machines25
   return V25.AIM_Z + (h0 - V25.AIM_Z) * Math.max(0, 1 - d / 170);
 }
 /* the absolute height to draw a shot at; on maps with heights it has a real one, and only the player's own start at his drawn muzzle */
 function pl25ShotAbs(b) {
   const z = pl25ShotZ(b); if (!G.world.h25 || b.az === undefined) return groundZ(b.x, b.y) + z;
-  return b.from === 0 ? b.az + Math.max(0, z - V25.AIM_Z) * 0.7 : b.az;
+  return b.from === 0 ? b.az + Math.max(0, z - V25.AIM_Z) * 0.7 : b.az + pl25FoeLift(b);
 }
 /* legs: heading, gait and phase from the ground really covered; planted at rest until the body has turned too far */
 function sol25Legs(p) {
@@ -41,8 +43,9 @@ function sol25Legs(p) {
 /* his armour's weight, or while its atlases are still loading (armour swapped since the last mission) one that is there */
 function sol25Wt() { const wt = PL25_WT[armour().wt] || 'm'; if (sol25Has(wt)) return wt; for (const o of ['m', 'l', 'h']) if (o !== wt && sol25In(o)) return o; return wt; }
 function sol25Has(wt) { let ok = true; for (const n of SOL25_NEED) if (!pl25Ok(n + wt)) ok = false; return ok; }
-function sol25In(wt) { const A = PL25.at['sol-rifle-' + wt]; return !!(A && PAINT.img[A.f.c]) && sol25Has(wt); } // never starts a load
-const SOL25_NEED = ['sol-rifle-', 'sol-heavy-', 'sol-shoulder-', 'sol-pistol-', 'sol-legs-walk-', 'sol-legs-run-', 'sol-legs-sprint-', 'sol-legs-stand-', 'sol-prone-', 'sol-dead-'];
+function sol25In(wt) { const A = PL25.at['sol-pistol-' + wt]; return !!(A && PAINT.img[A.f.c]) && sol25Has(wt); } // never starts a load
+const SOL25_NEED = ['sol-pistol-', // the other poses only load with a gun that needs them (pl25Use)
+  'sol-legs-walk-', 'sol-legs-run-', 'sol-legs-sprint-', 'sol-legs-stand-', 'sol-prone-', 'sol-dead-'];
 function pl25Soldier(p) {
   const w = curWeapon(), d = w.def, wt = sol25Wt(), gun = sol25Gun(w), swing = p.swing > 0, lie = sol25Lie(p), mg = PL25.meta[gun] || {}, col = armourTrim();
   const body = lie ? 'sol-prone-' + wt : sol25Name('sol-', swing ? 'pistol' : mg.pose || 'rifle', wt), L = sol25Legs(p), legs = sol25Name('sol-legs-', L.g, wt);

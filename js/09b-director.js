@@ -41,13 +41,14 @@ function dirShot(dt) {
       if (B.state === 'tell') { dirSee(B.ex, B.ey, 120, 110); if (B.mode === 'arc') dirSee(B.ex + B.ux * B.d.lane, B.ey + B.uy * B.d.lane, 60, 60); else dirSee(B.ex, B.ey, 2000, 110); return B.mode === 'arc' ? DIR_K.lane : DIR_K.boss; } // where it is about to come up, before it does
       dirSee(B.x, B.y, 60, 90); return DIR_K.hunt;
     }
+    if (B.kind === 'foundry') return e25Shot(B); // 09b-escheat25
     dirSee(B.x, B.y, 260, 170); return DIR_K.lane;
   }
   const h = G.shuttle; // the Heron on its way in: look up at it, then down with it
   if (h && w.extract && Math.hypot(w.extract.x - p.x, w.extract.y - p.y) < 700) { DIR.why = 'heron'; heronAt(h); dirSee(w.extract.x, w.extract.y, Math.min(620, FP.h + 60), 170); return DIR_K.heron; }
-  if ((DIR.scanT -= dt) <= 0) { // a titan close by gets headroom
+  if ((DIR.scanT -= dt) <= 0) { // a titan (or the Tithe's Assessor Prime) close by gets headroom
     DIR.scanT = 0.3; DIR.big = null; let bd = 560 * 560;
-    for (const a of G.aliens) if (a.type === 'titan' && a.aggro && !a.colo) { const d = d2(a.x, a.y, p.x, p.y); if (d < bd) { bd = d; DIR.big = a; } }
+    for (const a of G.aliens) if ((a.type === 'titan' || a.big) && a.aggro && !a.colo) { const d = d2(a.x, a.y, p.x, p.y); if (d < bd) { bd = d; DIR.big = a; } }
   }
   if (DIR.big && DIR.big.hp > 0) { DIR.why = 'titan'; dirSee(DIR.big.x, DIR.big.y, 200, 90); return DIR_K.big; }
   return 1;
@@ -82,6 +83,7 @@ function dirZoom(target, dt) {
 /* the follow camera: the soldier, an 18% lead toward the cursor (measured on screen, so the framing offset doesn't feed back into it)
    and the framing offset, taken up the screen as height so that sound and spawning still use the ground around the soldier */
 function dirFollow(k) {
+  const eng = !!coloEngaged(); if (eng !== DIR.eng) { DIR.eng = eng; const m = document.getElementById('msg'); if (m) m.style.marginTop = eng ? '34px' : ''; } // messages start under the boss's health bar
   const p = G.player, c = G.cam, mx = VW * 0.4 / SCALE, my = VH * 0.38 / SCALE; // the soldier never leaves this part of the screen, also while zoom and offset are still moving
   const lx = (mouse.sx - VW / 2) * 0.22 / SCALE, ly = (mouse.sy - VH / 2) * 0.22 / SCALE; // 0.22 = 0.18 / 0.82: what the top-down follow settles at
   const ox = clamp(lx + DIR.ox, -mx, mx), ov = clamp(ly + DIR.ov, -my, my) - ly;
