@@ -19,6 +19,7 @@
 - 2.5D preview: sinkholes on the ash planet are now real mouths with a glowing throat, rings of teeth and swaying tentacles, and the bones are whole horned skeletons whose ribs stand up from the ground.
 - 2.5D preview: the Swarm's Brood Warrens, Burst-Pod Beds and Bile Mounds stand up from the ground: ribbed walls with bone spikes and corner towers you can walk behind, a real gate, glowing pods that flare when they fire, and a mound that breathes and spits from its vent.
 - 2.5D preview: big barrages run more smoothly. When many explosions overlap, their smoke and fire are drawn at half size, which you can't really see in the chaos.
+- 2.5D preview: fewer hitches when many explosions dig craters, because the ground is redrawn in small steps instead of all at once.
 - 2.5D preview: the ash mission now plays from drop to shuttle. The drop waits in the dark until the planet is ready, so you never see the ground arrive in blocks, and a stick of bombs no longer burns the screen out to white.
 
 ## 2026-12-19 · Playtest and balance pass
