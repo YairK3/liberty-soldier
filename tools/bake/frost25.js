@@ -1,6 +1,6 @@
 /* Standing scenery of the frost planet for the 2.5D view: the shapes of rocks25.js, props25.js and nests25.js in snow and ice.
    Run: node tools/bake/scenery.mjs frost25 kit=rocks|props|nests [only=...] [shape=n | k=n | cells=n (previews only)] [ss=2] prev=/tmp/t25/fr out=assets/painted/t25
-        node tools/bake/frost25_table.mjs     (writes the layouts into js/07o-frost25.js)
+        node tools/bake/t25-table.mjs         (writes the layouts into js/07o-frost25.js)
    scenery.mjs loads the kit's own baker first; this file then swaps its materials, picks fewer and smaller cells (one mission's standing
    scenery has to stay under 200 MB decoded) and names the sheets fr-*. Sheets: docs/aaa/frost25.md; layers as in docs/aaa/terrain25.md,
    but normals and heights are half the colour's size and lossless, the glow a quarter. */
