@@ -84,7 +84,7 @@ try {
   check(await p25.evaluate(() => is25d()) && !(await p2d.evaluate(() => is25d())), 'the switch: ?view=25d turns the 2.5D view on, off by default');
   check(await p25.evaluate(() => { const w = G.world, S = PAINT_SETS.find(s => s.name === 'escheat25'), c = w.colo; w.colo = { kind: 'foundry' }; const a = S.files('frost', w).length; w.colo = { kind: 'worm' }; const b = S.files('frost', w).length; w.colo = c; return a > 20 && b === 0; }), 'its sheets belong to its own mission only');
   for (const kind of ['wake', 'open', 'back']) {
-    const [a, b] = await Promise.all([SCENE(p25, kind), SCENE(p2d, kind)]); check(a.ready && a.open === b.open && a.n === b.n, `${kind}: the 2.5D sheets are loaded and both views reach the same moment`);
+    const [a, b] = await Promise.all([SCENE(p25, kind), SCENE(p2d, kind)]); check(a.ready && a.open === b.open && a.n === b.n, `${kind}: the 2.5D sheets are loaded and both views reach the same moment (${a.n} and ${b.n} enemies)`);
     if (kind === 'wake') check(await p25.evaluate(() => { const B = G.colossi[0], y = w2sy(B.y, groundZ(B.x, B.y) + 1200); return y > -20 && w2sy(G.player.y, 0) < VH - 20 && G.zoom < 0.95; }), 'as it wakes the camera takes in the whole tower and the soldier');
     if (kind === 'open') { check(a.open, 'the belly is open');
       check(await p25.evaluate(() => { const B = G.colossi[0]; return [0, 1, 2, 3].every(i => { const L = e25Leg(B, i), f = B.feet[i], th = Math.hypot(L.kx - L.hx, L.ky - L.hy, L.kz - L.hz), sh = Math.hypot(L.ax - L.kx, L.ay - L.ky, L.az - L.kz); return Math.hypot(L.ax - f.x, L.ay - f.y) < 1 && Math.abs(th - E25.TH) < 2 && Math.abs(sh - E25.SH) < 3 && L.kz > 200; }); }), 'the drawn legs stand on the gameplay feet and keep their length'); }

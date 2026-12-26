@@ -24,7 +24,7 @@ function e25Layouts() { // once, when the 2.5D view is on
   if (E25.lay) return E25.lay;
   return E25.lay = fetch(PAINT.base + 'escheat.json?v=' + (window.__VER || 1)).then(r => r.ok ? r.json() : null).then(m => {
     for (const name in m || {}) { const A = m[name], f = { c: name }; for (const l of 'nhgs') if (A.layers.includes(l)) f[l] = name + '-' + l;
-      A.f = f; A.name = name; A.set = 'e25'; A.cut = true; A.sh = !!(f.s && A.scells.length); PL25.at[name] = A; PL25.meta[name] = A.meta; } // cut: the player's set doesn't load these
+      A.f = f; A.name = name; A.set = 'e25'; A.zmax *= E25.K; /* drawn at K times the model: heights for the light pass */  A.cut = true; A.sh = !!(f.s && A.scells.length); PL25.at[name] = A; PL25.meta[name] = A.meta; } // cut: the player's set doesn't load these
     E25.ok = !!m; }).catch(() => {});
 }
 if (V25.on) e25Layouts();
