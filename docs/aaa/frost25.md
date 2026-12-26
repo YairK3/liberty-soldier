@@ -20,6 +20,7 @@ The baker reuses the ash planet's shapes and swaps the materials: snow settles o
 ## Weather
 `js/08g-sky25.js`, kinds `snow` (always on when the palette's weather is snow) and `blizzard`: flakes at real heights that streak with the wind, plus
 drifting snow banks that hide what is behind them. Queued in `08h-game25.js`. Day, night and fog need nothing of their own.
+The blizzard is kept thin around the fight: `SKY25.eye` in `js/08h-game25.js` clears it for 1.8 x `WEATHER.blizzard.clear` (12% density inside), and its density is `st` in `S25W`.
 
 ## Bake
 ```

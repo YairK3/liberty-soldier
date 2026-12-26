@@ -301,7 +301,7 @@ void main() {
 /* rgb = the colour of the stuff itself; fog: density of the height fog, fh: how high it stands; st: storm density */
 const S25W = {
   ash: { rgb: [0.6, 0.55, 0.52], fog: 0.2, fh: 44, st: 0 }, fog: { rgb: [0.6, 0.63, 0.655], fog: 1.15, fh: 24, st: 0 }, acidrain: { rgb: [0.55, 0.62, 0.45], fog: 0.5, fh: 30, st: 0 },
-  snow: { rgb: [0.6, 0.66, 0.74], fog: 0.16, fh: 34, st: 0 }, blizzard: { rgb: [0.66, 0.72, 0.8], fog: 0.3, fh: 30, st: 0.85 },
+  snow: { rgb: [0.6, 0.66, 0.74], fog: 0.16, fh: 34, st: 0 }, blizzard: { rgb: [0.66, 0.72, 0.8], fog: 0.3, fh: 30, st: 0.68 },
   ashstorm: { rgb: [0.43, 0.375, 0.345], fog: 0, fh: 30, st: 1 }, duststorm: { rgb: [0.72, 0.54, 0.36], fog: 0, fh: 30, st: 1 },
 };
 const S25F = new Float32Array(4), S25T = new Float32Array(4);
