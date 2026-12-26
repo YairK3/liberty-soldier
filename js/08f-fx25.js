@@ -334,6 +334,7 @@ function fx25At(x, y, h, s) {
     const d = Math.sqrt(d2), at = (1 - d / l.rad) * (1 - d / l.rad) * l.a, sx = dx, su = dy * sy - dh * hz, near = d < s ? d / s : 1, w = at * (l.r + l.g) / 510 / (d + 8); r += l.r * at; g += l.g * at; b += l.b * at; vx += sx * w * near; vy += su * w * near; }
   const m = 1 / (255 + 0.55 * (r > g ? r : g)); o[0] = r * m; o[1] = g * m; o[2] = b * m; o[3] = Math.atan2(vy, vx); return o;
 }
+function fx25Heavy() { const f = FX25.fill || 0; return f > (FX25.lowres ? 0.6 : 1) * (AQ.level > 0 ? 0.8 : 1.5); } // by last frame's puffs, with some slack so it doesn't flip back and forth
 function fx25Draw() {
   if (!LIT25.on || !FX25.A || !FX25.n) return; fx25Start();
   const P = FX25.P, O = FX25.ORD, A = FX25.A, n = FX25.n, sy = V25.KY, hz = V25.KZ, C = FX25_CELL, amb = fx25Amb(), ar = amb[0], ag = amb[1], ab = amb[2], DS = FX25_DIRS / TAU, sunA = LIT25.sunK > 0.05 ? Math.atan2(-LIT25.sunView[1], LIT25.sunView[0]) : -Math.PI / 2, X = FX25.xf, t = G.t;
@@ -341,11 +342,16 @@ function fx25Draw() {
   // glow lying on the ground first
   ctx.globalCompositeOperation = 'lighter';
   for (let z = n; z-- > 0;) { const q = P[O[z]]; if (q.k !== FX25_GLOWG || !q.on || q.delay > 0) continue; lit25Line(q.y); const k = q.t / q.life, s = q.tex === 'ring' ? q.s0 + (q.s1 - q.s0) * (1 - Math.pow(1 - k, 2.4)) : q.s1, a = fx25Fade(q, k); fx25Q(A[q.tex], 0, 0, 320, 320, q.x, d25Y(q.y, q.gz), s, s, q.rot, sy, q.r, q.g, q.b, q.tex === 'ring' ? a * a : a); }
+  // A barrage stacks hundreds of soft puffs over each other: past a few screens' worth of them they go into a half-size buffer that is laid over the scene
+  const big = ctx, half = FX25.lowres = fx25Heavy(); let fill = 0, H2 = null, base = null;
+  if (half) { H2 = FX25.half; const w = Math.ceil(X.w / 2), h = Math.ceil(X.h / 2); if (!H2 || H2.width !== w || H2.height !== h) { if (H2) H2.destroy(); H2 = FX25.half = GLX.surface(w, h, { glow: true }); }
+    lit25Depth(false); fx25End(); base = big.getTransform(); ctx = H2.getContext(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, w, h);
+    ctx.setTransform(X.a / 2, 0, 0, X.d / 2, X.e / 2, X.f / 2); fx25Start(); X.w = w; X.h = h; lit25Depth(true, 2); }
   // smoke, fire, earth, stones, flames: back to front ('lighter' and 'source-over' share a batch on an opaque buffer)
   for (let z = 0; z < n; z++) { const q = P[O[z]]; if (q.k > FX25_FLAME) break; if (!q.on || q.delay > 0) continue;
     const k = q.t / q.life, s = fx25Size(q, k), a = fx25Fade(q, k); if (a < 0.01) continue; lit25Line(q.y + s * 0.4);
     if (q.k === FX25_PUFF) {
-      const hh = q.h > s * 0.34 ? q.h : s * 0.34 + q.h * 0.3, yy = d25Y(q.y, q.gz + hh); // a puff on the ground sits on it instead of sinking halfway in
+      fill += s * s; const hh = q.h > s * 0.34 ? q.h : s * 0.34 + q.h * 0.3, yy = d25Y(q.y, q.gz + hh); // a puff on the ground sits on it instead of sinking halfway in
       const hot = q.heat > 0 ? q.heat * (1 - q.t / q.cool) : 0, l = fx25At(q.x, q.y, q.gz + hh, s), S = s * 1.12, v = q.v * C;
       let d = Math.round((sunA - q.rot) * DS) % FX25_DIRS; if (d < 0) d += FX25_DIRS;
       ctx.globalCompositeOperation = 'source-over'; fx25Q(A.lit, d * C, v, C, C, q.x, yy, S, S, q.rot, 1, q.r * ar, q.g * ag, q.b * ab, a);
@@ -364,6 +370,8 @@ function fx25Draw() {
       const grow = Math.min(1, q.t / q.fin) * (k > q.fout ? (1 - k) / (1 - q.fout) : 1), H = s * 1.9 * grow * (0.9 + 0.1 * Math.sin(t * 9 + q.ca)), f = ((t * q.cr + q.ca) | 0) % FX25_FLM; if (H < 0.6) continue;
       ctx.globalCompositeOperation = 'source-over'; fx25Q(A.fl, f * FX25_FW, q.v * FX25_FH, FX25_FW, FX25_FH, q.x + G.wind.x * H * 0.004, d25Y(q.y, q.gz) - H * 0.92, s * 0.92 * q.flip, H, G.wind.x * 0.006, 1, 255, 255, 255, Math.min(1, grow * 1.5) * 0.96);
     } }
+  FX25.fill = fill * 4.5 * LIT25.cam.k * LIT25.cam.k / (LIT25.nh.width * LIT25.nh.height); // screens' worth of puffs
+  if (half) { lit25Depth(false); fx25End(); ctx = big; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(H2, 0, 0, H2.width * 2, H2.height * 2); ctx.setTransform(base); fx25Start(); lit25Depth(true); }
   // sparks, embers, flashes on top
   ctx.globalCompositeOperation = 'lighter';
   for (let z = n; z-- > 0;) { const q = P[O[z]]; if (q.k < FX25_STREAK) break; if (!q.on || q.delay > 0 || q.k === FX25_MARK || q.k === FX25_GLOWG) continue;

@@ -54,7 +54,7 @@ void main() { v_uv = a_uv; v_col = a_col; v_info = ivec4(a_info); v_bnd = a_bnd;
   const FS_SRC = `#version 300 es
 precision highp float;
 uniform sampler2D u_t0, u_t1, u_t2, u_t3, u_t4, u_t5, u_t6, u_t7, u_t8, u_t9, u_t10, u_t11, u_ramp;
-uniform highp sampler2D u_par; uniform sampler2D u_dep; uniform vec4 u_dk;
+uniform highp sampler2D u_par; uniform sampler2D u_dep; uniform vec4 u_dk; uniform float u_ds;
 in vec2 v_uv; in vec4 v_col; flat in ivec4 v_info; flat in vec4 v_bnd;
 out vec4 o;
 vec4 samp(int u, vec2 uv, vec2 dx, vec2 dy) {
@@ -71,8 +71,8 @@ vec4 source() {
   vec4 c = v_col;
   if (mode == 1) { vec2 dx = dFdx(v_uv) * 0.75, dy = dFdy(v_uv) * 0.75; c *= samp(unit, clamp(v_uv, v_bnd.xy, v_bnd.zw), dx, dy);
     if (row > 0 && u_dk.x > 0.0) { // X.depth: hidden where the scene's surface stands nearer the camera than this sprite's ground line
-      vec4 s = texelFetch(u_dep, ivec2(gl_FragCoord.xy), 0);
-      if (s.a > 0.5) c *= 1.0 - smoothstep(u_dk.z, u_dk.w, u_dk.y - gl_FragCoord.y + s.b / s.a * u_dk.x - (float(row) - 8192.0)); } }
+      vec2 fc = gl_FragCoord.xy * u_ds; vec4 s = texelFetch(u_dep, ivec2(fc), 0);
+      if (s.a > 0.5) c *= 1.0 - smoothstep(u_dk.z, u_dk.w, u_dk.y - fc.y + s.b / s.a * u_dk.x - (float(row) - 8192.0)); } }
   else if (mode == 4) { c *= samp(unit, v_uv, dFdx(v_uv), dFdy(v_uv)); }
   else if (mode == 5) { vec4 s = samp(unit, clamp(v_uv, v_bnd.xy, v_bnd.zw), dFdx(v_uv) * 0.75, dFdy(v_uv) * 0.75); // X.shape: a shape sprite (normal in rg, height in b) with a height added
     c = vec4(s.rg, max(0.0, s.b + s.a * (v_col.b - v_col.g)), s.a) * v_col.a; }
@@ -195,7 +195,8 @@ void main() {
   /* ---------- render targets ---------- */
   const SURFS = new Set();
   class Surface {
-    constructor(w, h, o) { o = o || {}; this._w = Math.max(1, Math.ceil(w)); this._h = Math.max(1, Math.ceil(h)); this.msaa = o.msaa ? 4 : 0; this.opaque = !!o.opaque; this.isMain = !!o.main;
+    constructor(w, h, o) { o = o || {}; this._w = Math.max(1, Math.ceil(w)); this._h = Math.max(1, Math.ceil(h)); this.msaa = o.msaa ? 4 : 0; this.opaque = !!o.opaque; this.glow = !!o.glow; // glow: 'lighter' adds colour without covering, so the buffer can be laid over a scene later
+      this.isMain = !!o.main;
       this.flip = true; this.mips = false; this.tex = null; this.fbo = null; this.ms = null; this.rb = null; this.sb = null; this.msDirty = false; this.clipObj = null; this.hasStencil = false; this.wantStencil = !!o.stencil; this.ctx = null; this.lw = this._w; this.lh = this._h; this.alive = true; this.pk = false; this.pkB = null; this.pkNv = 0; this.pkNi = 0; this.pkNs = 0; this.pkTex = new Array(NS); this.pkSmp = new Array(NS); this.pkBlend = 0; this.pkClip = null; this.rd = false;
       SURFS.add(this); this._alloc(); }
     get width() { return this._w; } set width(v) { v = Math.max(1, Math.ceil(v)); if (v !== this._w) { this._w = v; this._realloc(); } else this._clear(); }
@@ -380,7 +381,7 @@ void main() {
   /* make c's target, blend mode and clip the current batch state; returns the additive flag for the info word */
   function begin(c) {
     const t = c._t; let b = c._blend, add = 0; pRec = null;
-    if (b === 1 && t.opaque) { b = 0; add = 16 << 8; }
+    if (b === 1 && (t.opaque || t.glow)) { b = 0; add = 16 << 8; }
     else if (b === 2 && !t.opaque) b = 33; // multiply needs the backdrop's alpha: only exact as a blend function on an opaque target
     if (bTarget !== t) switchTo(t);
     if (bBlend !== b || bClip !== c._clip || bAdv) {
@@ -986,11 +987,11 @@ void main() {
      in front). X.depth(null) ends it. src must not be drawn into in between. */
   X.depthLine = null;
   X.shape = null; // [left, right]: while set, drawImage adds these (-1..1) to the blue channel of what it draws, sloping from the sprite's left edge to its right (shape sprites, lit25Shape in 08y)
-  X.depth = function (src, px, near, far) {
+  X.depth = function (src, px, near, far, ds) { // ds: how many pixels of src one pixel of the target covers (2 for a half-size target)
     if (!X.on || lost) return; X.flush(); depOn = !!src; X.depthLine = null;
     const r = src ? texOf(src) : null, h = src ? src.height : 0;
     gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, r ? r.tex : null); gl.bindSampler(15, r ? SMP.near : null); // let go of it at the end: drawing into a texture that is still bound is an error
-    gl.useProgram(PROG.p); curProg = PROG; gl.uniform4f(gl.getUniformLocation(PROG.p, 'u_dk'), r ? px : 0, h, near || 0, far || 1);
+    gl.useProgram(PROG.p); curProg = PROG; gl.uniform4f(gl.getUniformLocation(PROG.p, 'u_dk'), r ? px : 0, h, near || 0, far || 1); gl.uniform1f(gl.getUniformLocation(PROG.p, 'u_ds'), ds || 1);
   };
 
   X.pass = function (c, fs, inputs, set) {
