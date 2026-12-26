@@ -330,7 +330,7 @@ function sky25Draw() {
   const bz = s25weather('blizzard'), snow = s25weather('snow'), storm = Math.max(s25weather('ashstorm'), s25weather('duststorm')), ash = s25weather('ash'), as = s25weather('ashstorm'), rain = s25weather('acidrain');
   lit25Depth(true); g.globalCompositeOperation = 'source-over';
   if (ash || as) s25ash(Math.min(1, ash + as * 0.6), as > 0); if (storm) s25grit(storm, s25weather('duststorm') ? S25GD : S25GW);
-  if (snow || bz) s25snow(Math.min(1, snow + bz * 0.6), bz); if (bz) s25grit(bz, S25GS);
+  if (snow || bz) s25snow(Math.min(1, snow + bz * 0.6), bz); if (bz) s25grit(bz * 2, S25GS);
   for (let i = 0; i < n.sh; i++) { const o = Q.sh[i]; lit25Line(o.y - o.d.sy * o.d.H * (1 - o.k)); s25shell(o, i); } for (let i = 0; i < n.la; i++) { lit25Line(Q.la[i].y); s25laser(Q.la[i]); } for (let i = 0; i < n.st; i++) { lit25Line(Q.st[i].y); s25strike(Q.st[i]); }
   lit25Line(null);
   g.globalCompositeOperation = 'lighter';
