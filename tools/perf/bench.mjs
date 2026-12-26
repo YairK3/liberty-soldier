@@ -1,5 +1,6 @@
 // node tools/perf/bench.mjs [renderer=both|gl|2d] [scenes=a,b] [secs=8] [w=1440] [h=900] [dsf=1] [quality=Ultra] [channel=chrome] [headed=1]
-//                           [uncapped=1] [root=dir] [out=file.json] [shots=dir] [force=1] [why=1]
+//                           [uncapped=1] [root=dir] [out=file.json] [shots=dir] [force=1] [why=1] [view=top|25d]
+// view=25d tilts the camera; compare it on the ash scenes (scenes=ash,ashswarm,ashblasts,ashtitan), the planet with 2.5D art.
 // Frame-rate benchmark of busy fights, for comparing the WebGL renderer (default) with the Canvas 2D one (?canvas2d).
 // Each scene keeps a fixed number of enemies alive round an invulnerable, firing soldier and runs the real simulation and draw
 // for `secs` seconds on requestAnimationFrame, with auto quality off so both renderers draw the same picture.
@@ -23,9 +24,13 @@ const SCENES = {
   night:     { level: 2, hour: 23.5, n: 40, types: ['skitter', 'hunter', 'spitter', 'brute', 'skitter', 'charger', 'spewer'] },
   blizzard:  { level: 3, hour: 9, weather: 'blizzard', n: 40, types: ['skitter', 'hunter', 'spitter', 'skitter', 'brute'] },
   blasts:    { level: 1, hour: 18.6, n: 48, blast: 0.22, types: ['skitter', 'skitter', 'hunter', 'spitter', 'brute'] },
+  ash:       { level: 5, hour: 13, n: 40, types: ['skitter', 'skitter', 'hunter', 'spitter', 'skitter', 'brute', 'hunter', 'spewer'] },
+  ashswarm:  { level: 5, hour: 16, n: 96, types: ['skitter', 'skitter', 'hunter', 'skitter', 'spitter', 'skitter', 'hunter', 'charger'] },
+  ashblasts: { level: 5, hour: 18.6, n: 48, blast: 0.22, types: ['skitter', 'skitter', 'hunter', 'spitter', 'brute'] },
+  ashtitan:  { level: 5, hour: 12, n: 24, types: ['titan', 'skitter', 'hunter', 'charger', 'skitter', 'spitter', 'brute', 'skitter'] },
   tithe:     { level: 6, faction: 'tithe', hour: 13, n: 36, types: ['bailiff', 'bailiff', 'shear', 'bailiff', 'lien', 'assessor', 'levy'] },
 };
-const only = opt('scenes', null) ? opt('scenes').split(',') : Object.keys(SCENES);
+const only = opt('scenes', null) ? opt('scenes').split(',') : Object.keys(SCENES).filter(k => !k.startsWith('ash'));
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ogg': 'audio/ogg', '.webp': 'image/webp', '.json': 'application/json', '.wav': 'audio/wav', '.woff2': 'font/woff2' };
 const server = createServer(async (req, res) => {
@@ -50,7 +55,7 @@ for (const rend of renderers) {
   });
   const page = await context.newPage();
   page.on('pageerror', e => console.error('[page error]', e.message));
-  await page.goto(base + (rend === '2d' ? '?canvas2d' : opt('force', '0') === '1' ? '?webgl' : ''));
+  await page.goto(base + '?view=' + opt('view', 'top') + (rend === '2d' ? '&canvas2d' : opt('force', '0') === '1' ? '&webgl' : ''));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 180000 });
   const info = await page.evaluate(() => { let r = ''; try { const c = document.createElement('canvas').getContext('webgl2'), e = c.getExtension('WEBGL_debug_renderer_info'); r = e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER); } catch (e) { }
     return { gpu: r, glx: typeof GLX !== 'undefined' && !!GLX.on, dpr: devicePixelRatio, ua: navigator.userAgent.replace(/^.*(Chrome\/[\d.]+).*$/, '$1') }; });
