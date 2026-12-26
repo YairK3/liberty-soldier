@@ -64,7 +64,7 @@ if (typeof R25 !== 'undefined') {
 const frCut = (s, a, b) => { if (!s.includes(a)) throw new Error('frost25: shader text not found: ' + a.slice(0, 60)); return s.split(a).join(b); };
 function frProps(s) {
   s = frCut(s, 'float mapD(vec3 p, vec3 n) {', 'float mapR(vec3 p, vec3 n) {');
-  s = frCut(s, 'vec3 coarseN(', `float mapD(vec3 p, vec3 n) { float d = mapR(p, n); if (d > 2.0) return d; float R = gK == 9 ? 0.5 : gK == 4 ? min(1.0, D(bCone + gI * 2).w * 0.3) : gK == 5 || gK == 8 || gI >= 500 ? 0.2 : 1.0; return d - R * 1.5 * smoothstep(0.5, 0.85, n.z + (vn(p * 0.2) - 0.5) * 0.5) * (0.5 + 0.8 * vn(p * 0.11 + 5.0)); }
+  s = frCut(s, 'vec3 coarseN(', `float mapD(vec3 p, vec3 n) { float d = mapR(p, n); if (d > 4.0) return d; if (gK == 1 || gK == 2) { int k = gK, i = gI; float l = gL, h = 1.6 + 1.6 * vn(p * 0.09 + 5.0), c = mapR(p - vec3(0.0, 0.0, h), n) + h * 0.45; gK = k; gI = i; gL = l; return min(d, c); } if (d > 2.0) return d; float R = gK == 9 ? 0.5 : gK == 4 ? min(1.0, D(bCone + gI * 2).w * 0.3) : gK == 5 || gK == 8 || gI >= 500 ? 0.2 : 1.0; return d - R * 1.5 * smoothstep(0.5, 0.85, n.z + (vn(p * 0.2) - 0.5) * 0.5) * (0.5 + 0.8 * vn(p * 0.11 + 5.0)); }
 vec3 coarseN(`);
   s = frCut(s, 'vec3 ashC = vec3(0.2, 0.192, 0.184) * (0.72 + 0.56 * n3);', `vec3 ashC = ${FR_SNOW} * (0.94 + 0.12 * n3);`);
   s = frCut(s, 'c = mix(vec3(0.066, 0.067, 0.073), vec3(0.104, 0.099, 0.096), n1) * v', 'c = mix(vec3(0.058, 0.065, 0.078), vec3(0.092, 0.099, 0.112), n1) * v');
