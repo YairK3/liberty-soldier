@@ -138,6 +138,7 @@ function e25Lights(B, L, E) { // replaces the factory's lights in coloLights
   if (!e25Ready()) return false; const S = e25St(B), ca = Math.cos(S.a), sa = Math.sin(S.a), fk = 0.85 + 0.15 * Math.sin(G.t * 7.3), g = groundZ(B.x, B.y), pt = typeof lit25Light === 'function';
   const at = (d, z, r, c, a) => { const x = B.x + ca * d, y = B.y + sa * d; L(x, y, r, c, a * fk); if (pt) lit25Light(x, y, g + z, r, c, a * 1.3 * fk, false); void E; };
   at(-105, 70, 260, '255,140,50', 0.6); at(95, 60, 200, '255,90,60', 0.3); if (B.open > 0 || B.tell > 0) at(0, 60, 330, '255,120,50', B.open > 0 ? 0.85 : 0.4 + 0.3 * Math.sin(G.t * 20)); L(B.x, B.y, 420, '255,130,60', 0.16);
+  if (pt && !B.dead) for (let i = 0; i < 3; i++) lit25Light(B.x + (i - 1) * 90, B.y + 260, g + 470 + i * 330, 460, '255,196,140', 0.75 * (0.35 + 0.65 * DN.dark), false); // its own floodlights on the tower's near side, too high to touch the ground
   return true;
 }
 /* framing for the director: the whole tower when it wakes and when it falls, the fight round its legs in between. Returns the zoom floor */

@@ -318,7 +318,7 @@ function d25Glow(gg, w, vis) {
     for (const n of S) { if (!d25OnScreen(n)) continue; const op = n.part === 'head' ? d25Ease((B.d25j - 0.12) / 0.5) : 0, s = d25Cell(n);
       gg.save(); v25Up(gg, n.x, n.y, n.h); if (s.rot) gg.rotate(s.rot);
       const cv = pimg(d25File(n, op > 0.5)); if (cv && n.al > 0.5) { gg.globalCompositeOperation = 'destination-out'; gg.globalAlpha = 0.9; d25Blit(gg, cv, s, 1); gg.globalCompositeOperation = 'lighter'; } // nearer plates hide the glow behind them
-      const im = pimg(d25File(n, op > 0.5) + '-g'); if (im) { gg.globalAlpha = clamp((n.part === 'head' ? 0.75 : 0.1 + 0.6 * n.gl) * cool * n.al, 0, 1); d25Blit(gg, im, s, 0.5); }
+      const im = pimg(d25File(n, op > 0.5) + '-g'); if (im) { gg.globalAlpha = clamp((n.part === 'head' ? 0.75 : 0.1 + 0.6 * n.gl) * cool * n.al, 0, 1); d25Blit(gg, im, s, (im.naturalWidth || im.width) / (s.C * D25L.yaws)); }
       gg.restore(); }
   }
   const sp = lightSprite('255,130,40'); for (const q of D25.DEB) if (q.e) { gg.save(); v25Up(gg, q.x, q.y, q.h); gg.globalAlpha = 0.3 * clamp(q.life * 2, 0, 1); gg.drawImage(sp, -q.s * 1.3, -q.s * 1.3, q.s * 2.6, q.s * 2.6); gg.restore(); }
