@@ -181,6 +181,7 @@ function drawHeld() { // a black screen with the planet's name, while the drop i
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
   ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(clamp(VW / 15, 30, 72)) + 'px "Barlow Condensed", sans-serif';
   ctx.fillText(G.world.name.toUpperCase(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72));
+  { const n = ART25.names ? ART25.names.size : 0, f = n ? 1 - art25Left() / n : 0, W = Math.min(280, VW * 0.4); if (f < 1) { ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect((VW - W) / 2, VH * 0.6, W, 2); ctx.fillStyle = '#ffb000'; ctx.fillRect((VW - W) / 2, VH * 0.6, W * f, 2); } } // how much of the planet's art is in
   if (GPU) GLX.present();
 }
 function frame(now) {
@@ -190,7 +191,7 @@ function frame(now) {
   let dt = rawDt > 0.05 ? 0.05 : rawDt;
   if (dt <= 0) return;
   if (G.state === 'pause') dt = 0;
-  if (V25.on && G.state === 'play' && G.intro && G.intro.t < 0.02 && t25Waiting(G.world, rawDt)) { drawHeld(); return; } // the drop waits in the dark until the planet's art is in
+  if (V25.on && G.state === 'play' && G.intro && G.intro.t < 0.02 && art25Waiting(G.world, rawDt)) { drawHeld(); return; } // the drop waits in the dark until the planet's art is in
   if (G.stop > 0) { G.stop -= dt; if (SAVE.acc.stop) dt *= 0.15; } // hitstop (can be switched off in the settings)
   if (G.state === 'play') {
     // Keep the existing 50 ms catch-up ceiling. Hitstop scales game time,
