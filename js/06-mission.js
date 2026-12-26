@@ -9,6 +9,7 @@ function startMission(level) {
   for (const k in G.stat) G.stat[k] = 0;
   G.world = genWorld(level);
   const w = G.world; G.faction = w.faction || 'bugs';
+  if (typeof art25Start === 'function') art25Start(w); // 2.5D: the sheets of this mission (08i)
   if (typeof glWarmStart === 'function') glWarmStart(w); // WebGL renderer: upload this planet's sprite sheets ahead of the fight (09-render)
   G.aliens.length = 0; G.beacons.length = 0; G.pods.length = 0; G.turrets.length = 0; G.strikes.length = 0; G.zones = [];
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
