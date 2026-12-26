@@ -202,7 +202,7 @@ function drawShot(b) {
   if (b.from === 1 && isBolt(b)) { drawBolt(b); return true; } // Tithe bolts
   if (b.from === 1 && isOrb(b)) { drawOrb(b); return true; } // Lyre orbs
   if (b.from === 1) { ctx.strokeStyle = 'rgba(200,255,58,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.fillStyle = b.color; ctx.strokeStyle = 'rgba(20,30,0,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.stroke(); return true; } // acid: green with a trail
-  if (b.blast) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(lightSprite('255,170,70'), b.x - 16, b.y - 16, 32, 32); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; ctx.fillStyle = '#fff2c0'; ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, TAU); ctx.fill(); return true; }
+  if (b.blast) { if (V25.on && pl25Hook(pl25Round, b)) return true; const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(lightSprite('255,170,70'), b.x - 16, b.y - 16, 32, 32); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; ctx.fillStyle = '#fff2c0'; ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, TAU); ctx.fill(); return true; }
   if (b.flame) {
     if (air25On()) return true; // 2.5D: 07p-air25
     const age = 1 - b.life / b.max;
@@ -247,6 +247,7 @@ function draw(dt) {
   drawGround(w, vis, viewX - hw, gndTop, viewX + hw, gndBottom);
   if (w.h25) drawH25(viewX - hw, gndTop, viewX + hw, gndBottom); // 2.5D heights without terrain art: hill shading (04j)
   for (const pr of w.props) if (vis(pr.x, pr.y, 60)) v25Put(drawProp, pr);
+  if (w.dress25) pl25Dress(w, vis); // 2.5D: debris (07p-field25)
   // Use actual bounds plus a stroke margin so a nearby offscreen edge doesn't
   // submit dashes for the entire perimeter. Account for camera shake as above.
   drawOutside(w, viewX - hw - 4, gndTop - 4, viewX + hw + 4, gndBottom + 4);
@@ -255,7 +256,7 @@ function draw(dt) {
     if (!d.on || !vis(d.x, d.y, d.r)) continue;
     if (d.kind === 4) { drawCrater(d); continue; }
     if (d.kind === 3) { if (!V25.on) drawCorpse(d); continue; } // 2.5D: after the blood, below
-    if (d.kind === 6) { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
+    if (d.kind === 6) { if (V25.on && pl25Hook(pl25Mag, d)) continue; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
     if (d.kind === 2) { ctx.globalAlpha = 0.85; ctx.drawImage(ART.hazeDark, d.x - d.r * 1.5, d.y - d.r * 1.5, d.r * 3, d.r * 3); ctx.globalAlpha = 1; continue; } // soft scorch
     if (d.kind === 1 && ctx.gl) { const R = d.r * SPLAT_K; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.drawImage(splatSprite(d.color), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
     ctx.fillStyle = d.color;

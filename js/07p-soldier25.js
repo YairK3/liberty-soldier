@@ -41,8 +41,9 @@ function sol25Legs(p) {
 /* his armour's weight, or while its atlases are still loading (armour swapped since the last mission) one that is there */
 function sol25Wt() { const wt = PL25_WT[armour().wt] || 'm'; if (sol25Has(wt)) return wt; for (const o of ['m', 'l', 'h']) if (o !== wt && sol25In(o)) return o; return wt; }
 function sol25Has(wt) { let ok = true; for (const n of SOL25_NEED) if (!pl25Ok(n + wt)) ok = false; return ok; }
-function sol25In(wt) { const A = PL25.at['sol-rifle-' + wt]; return !!(A && PAINT.img[A.f.c]) && sol25Has(wt); } // never starts a load
-const SOL25_NEED = ['sol-rifle-', 'sol-heavy-', 'sol-shoulder-', 'sol-pistol-', 'sol-legs-walk-', 'sol-legs-run-', 'sol-legs-sprint-', 'sol-legs-stand-', 'sol-prone-', 'sol-dead-'];
+function sol25In(wt) { const A = PL25.at['sol-pistol-' + wt]; return !!(A && PAINT.img[A.f.c]) && sol25Has(wt); } // never starts a load
+const SOL25_NEED = ['sol-pistol-', // the other poses only load with a gun that needs them (pl25Use)
+  'sol-legs-walk-', 'sol-legs-run-', 'sol-legs-sprint-', 'sol-legs-stand-', 'sol-prone-', 'sol-dead-'];
 function pl25Soldier(p) {
   const w = curWeapon(), d = w.def, wt = sol25Wt(), gun = sol25Gun(w), swing = p.swing > 0, lie = sol25Lie(p), mg = PL25.meta[gun] || {}, col = armourTrim();
   const body = lie ? 'sol-prone-' + wt : sol25Name('sol-', swing ? 'pistol' : mg.pose || 'rifle', wt), L = sol25Legs(p), legs = sol25Name('sol-legs-', L.g, wt);

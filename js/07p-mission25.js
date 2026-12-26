@@ -8,7 +8,7 @@ const MIS25 = { cut: {}, meta: (n, k) => { const m = PL25.meta[n]; return m && m
 /* Bands of an atlas: only the pixels higher than zmin whose ground point lies between B[k][0] and B[k][1] (y from the origin); B[k][2] =
    where the band stands for the depth sort. Built once from the height layer (GPU renderer only; null = none, draw without them). */
 function pl25Cut(name, zmin, B) {
-  if (MIS25.cut[name]) return MIS25.cut[name]; const A = PL25.at[name], im = LIT25.on && A && A.f.h && pimg(A.f.c), hi = im && pimg(A.f.h); if (!hi) return null;
+  if (MIS25.cut[name] && PAINT.img['p25/' + name + '^0']) return MIS25.cut[name]; const A = PL25.at[name], im = LIT25.on && A && A.f.h && pimg(A.f.c), hi = im && pimg(A.f.h); if (!hi) return null;
   const W = im.naturalWidth, H = im.naturalHeight, px = i => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); if (i) g.drawImage(i, 0, 0, W, H); return [c, g]; };
   const src = px(im)[1].getImageData(0, 0, W, H).data, hd = px(hi)[1].getImageData(0, 0, W, H).data, out = B.map(() => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }), dat = out.map(c => c.getContext('2d').createImageData(W, H));
   for (const c of A.cells) for (let y = 0; y < c[3]; y++) for (let x = 0; x < c[2]; x++) {

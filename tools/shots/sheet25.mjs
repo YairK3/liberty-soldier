@@ -13,7 +13,11 @@ await page.evaluate(async ({ src, level, hour }) => {
   window.CASES = (0, eval)('(' + src.trim().replace(/;$/, '') + ')'); Math.random = mulberry32(47); SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0;
   SAVE.difficulty = 1; SAVE.tutDone = true; SAVE.diffSet = true; G.wantTut = false; window.__faction = 'bugs'; window.__colossus = 'off'; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
   startMission(level); G.started = true; G.state = 'play'; G.intro = null; G.tut = null; input.active = true; G.world.hour = hour; G.world.tod = todAt(hour); G.world.weather = null; G.hz = null; envStart(); WX.dens = 0; G.clock = 0;
-  await paintLoadAll(paintBiomeOf(G.world), null, 110000); GT.w = null; document.getElementById('hud').style.display = 'none';
+  await paintLoadAll(paintBiomeOf(G.world), null, 110000); GT.w = null;
+  if (typeof ART25 !== 'undefined') { clearTimeout(ART25.timer); ART25.w = G.world; } // nothing is let go while the sheet is made
+  if (typeof PL25 !== 'undefined') { const L = []; for (const n in PL25.at) if (!/^sol-.*-[lh]$/.test(n) && !PL25.at[n].cut) L.push(...Object.values(PL25.at[n].f)); // every sheet, not only this mission's
+    for (let t = 0; t < 600 && L.filter(n => !pimg(n)).length; t++) await new Promise(r => setTimeout(r, 100)); }
+  document.getElementById('hud').style.display = 'none';
 }, { src, level: +opt('level', 5), hour: +opt('hour', 12) });
 const names = (await page.evaluate(() => Object.keys(CASES))).filter(n => !opt('only') || opt('only').split(',').includes(n)), shots = [];
 for (const name of names) {

@@ -1,56 +1,7 @@
-/* 2.5D player side: sabotage decks and gates, the Eradication camp (see 07p-player25.js; atlases baked by tools/bake/p25/camp.js).
-   drawCircuit (12-mission) and drawQuick (06e-ops) hand over to pl25Circuit / pl25Camp at their top. What lies on the ground (deck,
-   trampled earth, state rings) is drawn at once, before the depth queue, so every shadow and body comes after it. What stands joins the
-   queue piece by piece: a fence is nine modules and two end posts, each sorted on its own. Labels and bars are queued last (C25_TOP). */
+/* 2.5D player side: the Eradication field camp (see 07p-player25.js; atlases baked by tools/bake/p25/camp.js).
+   drawQuick (06e-ops) hands over to pl25Camp at its top. The trampled earth and the state ring are drawn at once, before the depth queue;
+   what stands joins the queue piece by piece. Labels are queued last (C25_TOP). */
 const C25_TOP = 1e7;
-const c25Rgb = c => ({ '#97a1a4': '120,150,160', '#ffb21e': '255,170,40', '#5affc8': '90,255,200' })[c];
-
-/* ---------- sabotage ---------- */
-function pl25Circuit(s, vis) {
-  if (!pl25Ok('camp-deck', 'camp-lamp', 'camp-gate', 'camp-gone', 'camp-post')) return false;
-  const top = PL25.meta['camp-deck'].top;
-  for (const o of s.nodes) {
-    if (!vis(o.x, o.y, 170)) continue; const col = circuitCol(o), gz = groundZ(o.x, o.y), y = o.y + v25Lift(gz + top);
-    pl25Begin(o.x, o.y); pl25Flat('camp-deck', 0); pl25End();
-    ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.globalAlpha = o.done ? 0.5 : 0.9; ctx.beginPath(); ctx.arc(o.x, y, 58, 0, TAU); ctx.stroke(); // the light strip in the deck's channel
-    if (o.hub && s.active) { ctx.beginPath(); ctx.arc(o.x, y, DECK_RADIUS - 3, 0, TAU); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-    if (o.hub && s.active && !o.done) { ctx.strokeStyle = '#f3f6ff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(o.x, y, 66, -Math.PI / 2, -Math.PI / 2 + TAU * o.progress); ctx.stroke(); }
-    const g = G.world.gates.find(g => d2(g.x, g.y, o.x, o.y) < 120 * 120);
-    for (let k = 0; k < 12; k += 2) { const a = (k + 0.5) * TAU / 12; if (g && Math.cos(a - g.a) > 0.74) continue; V25Q.add(v25Key(o.y + Math.sin(a) * 118), drawDeckLamp25, o, a); } // not where the fence stands
-    v25Put(drawTerminal, { x: o.x, y: o.y, label: o.label, unlocked: o.unlocked, done: false });
-    V25Q.add(C25_TOP + o.y, drawDeckLabel25, o, s);
-  }
-  for (const g of G.world.gates) {
-    if (!vis(g.x, g.y, 150)) continue;
-    for (let i = 0; i < g.blocks.length; i++) V25Q.add(v25Key(g.blocks[i].y), drawGate25, g, i);
-    for (let e = -1; e < 2; e += 2) V25Q.add(v25Key(g.y + e * 86.6 * g.ca), drawGatePost25, g, e);
-    if (!g.broken) V25Q.add(C25_TOP + g.y, drawGateLabel25, g);
-  }
-}
-function drawDeckLamp25(o, a) { // a corner lamp shows the state of its deck
-  pl25Begin(o.x + Math.cos(a) * 118, o.y + Math.sin(a) * 118); PL25.ga = 0; pl25Cell('camp-lamp', o.done ? 1 : 0);
-  if (!o.done && !PL25.shade) { const p = 0.75 + 0.25 * Math.sin(G.t * 3 + a), m = PL25.meta['camp-lamp'].lamp, c = c25Rgb(circuitCol(o)); pl25Lamp(0, m, c, 6, p); pl25Lamp(0, m, c, 17, 0.4 * p); } pl25End();
-}
-function drawDeckLabel25(o, s) { deckLabel(circuitTitle(o, s), o.x, o.y + v25Lift(groundZ(o.x, o.y) + 132), circuitCol(o)); }
-function drawGate25(g, i) {
-  const P = PL25, b = g.blocks[i], y = pl25Yaw(g.a, 32), v = i & 1; pl25Begin(b.x, b.y);
-  if (g.broken) pl25Cell('camp-gone', ((i * 5 + 2) % 3 ? v : 1 - v) * 32 + y);
-  else { if (!P.shade) pl25Fade(c25Fa(g, i), b.x, b.y, 15, 44); pl25Cell('camp-gate', (v + (c25Low(g) ? 2 : 0)) * 32 + y); }
-  pl25End();
-}
-const c25Low = g => g.hp < g.max * 0.4;
-function c25Fa(g, i) { const F = g.fa25 || (g.fa25 = []); return F[i] || (F[i] = {}); }
-function drawGatePost25(g, e) {
-  const P = PL25, x = g.x - e * 86.6 * g.sa, y = g.y + e * 86.6 * g.ca, low = c25Low(g), on = !g.broken && Math.sin(G.t * (low ? 14 : 5) + e) > -0.2;
-  pl25Begin(x, y); if (!P.shade && !g.broken) pl25Fade(c25Fa(g, e < 0 ? 9 : 10), x, y, 10, 54); P.ga = on ? 0.85 : 0; pl25Cell('camp-post', (g.broken ? 16 : 0) + pl25Yaw(g.a, 16));
-  if (on) { const m = P.meta['camp-post'].lamp, c = low ? '255,60,40' : '255,130,50'; pl25Lamp(0, m, c, 7, 1); pl25Lamp(0, m, c, 20, 0.45); } pl25End();
-}
-function drawGateLabel25(g) {
-  if (d2(g.x, g.y, G.player.x, G.player.y) >= 320 ** 2) return;
-  const y = g.y + v25Lift(groundZ(g.x, g.y) + 106) - Math.abs(g.ca) * 30; // clear of the fence and of anybody right behind it
-  deckLabel('BREAK GATE  /  FLANK', g.x, y, '#ffd23c'); if (g.hp < g.max) bar(g.x, y + 9, 52, g.hp / g.max, '#ffc13b');
-}
 
 /* ---------- Eradication camp ---------- */
 let c25Dirt;
@@ -89,4 +40,4 @@ function drawCampLabels25(C) {
   if (pl25Near(k, 160)) pl25Label(C.crateT > 0 ? 'RESTOCKING ' + Math.ceil(C.crateT) + ' s' : pl25Near(k, 42) ? '[E] RESUPPLY' : 'CAMP CRATE', k.x, k.y, C.crateT > 0 ? 62 : 94, '#e0c84a');
   if (C.st === 'idle' && pl25Near(C, 600)) pl25Label('STEP IN TO START THE DEFENCE', C.x, C.y - C.r - 12, 0, '#ffd23c', 15);
 }
-pl25Shadows('drawDeckLamp25', 'drawGate25', 'drawGatePost25', 'drawTent25', 'drawFlag25', 'drawRadio25', 'drawCampCrate25');
+pl25Shadows('drawTent25', 'drawFlag25', 'drawRadio25', 'drawCampCrate25');

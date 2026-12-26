@@ -227,18 +227,11 @@ function deckLabel(text, x, y, col) {
   ctx.fillRect(x - w / 2 - 6, y - 12, w + 12, 17); ctx.fillStyle = col; ctx.fillText(text, x, y);
   ctx.restore();
 }
-const circuitCol = o => o.done ? '#97a1a4' : o.hub ? '#ffb21e' : '#5affc8';
-function circuitTitle(o, s) {
-  const near = d2(o.x, o.y, G.player.x, G.player.y) < 58 ** 2 && !G.termPanel;
-  return o.done ? 'OFFLINE' : s.active ? (o.hub ? 'HOLD THE DECK' : 'BYPASSED') :
-    (near ? '[' + controlLabel('KeyE') + '] ' : '') + (o.hub ? 'OVERRIDE · 90 s LIMIT' : o.head + ' · UNSEEN');
-}
 function drawCircuit(s, vis) {
-  if (V25.on && pl25Hook(pl25Circuit, s, vis)) return; // 2.5D (07p-camp25)
   ctx.save();
   for (const o of s.nodes) {
     if (!vis(o.x, o.y, 160)) continue;
-    const col = circuitCol(o);
+    const col = o.done ? '#97a1a4' : o.hub ? '#ffb21e' : '#5affc8';
     ctx.drawImage(deckArt || (deckArt = makeDeck()), o.x - 128, o.y - 128, 256, 256);
     ctx.strokeStyle = col; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(o.x, o.y, o.hub && s.active ? DECK_RADIUS : 58, 0, TAU); ctx.stroke();
@@ -247,7 +240,10 @@ function drawCircuit(s, vis) {
       ctx.beginPath(); ctx.arc(o.x, o.y, 51, -Math.PI / 2, -Math.PI / 2 + TAU * o.progress); ctx.stroke();
     }
     v25Put(drawTerminal, {x:o.x, y:o.y, label:o.label, unlocked:o.unlocked, done:false});
-    deckLabel(circuitTitle(o, s), o.x, o.y - 62 + v25Lift(60), col);
+    const near = d2(o.x, o.y, G.player.x, G.player.y) < 58 ** 2 && !G.termPanel;
+    const title = o.done ? 'OFFLINE' : s.active ? (o.hub ? 'HOLD THE DECK' : 'BYPASSED') :
+      (near ? '[' + controlLabel('KeyE') + '] ' : '') + (o.hub ? 'OVERRIDE · 90 s LIMIT' : o.head + ' · UNSEEN');
+    deckLabel(title, o.x, o.y - 62 + v25Lift(60), col);
   }
   for (const g of G.world.gates) {
     if (!vis(g.x, g.y, 130)) continue;

@@ -29,13 +29,33 @@ function pl25Add(set, man) { // one set's layouts
     const L = A.layers || 'c', f = { c: 'p25/' + name }; for (const l of PL25_LAYERS) if (L.includes(l)) f[l] = 'p25/' + name + '-' + l;
     A.f = f; A.name = name; A.set = set; A.sh = !!(f.s && A.scells && A.scells.length); PL25.at[name] = A; PL25.meta[name] = A.meta || {}; }
 }
-/* the files of the atlases a mission can need; the soldier's only for the armour weight he wears */
-function pl25Files() {
-  if (!PL25.on) return []; const out = [], lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, wt = PL25_WT[armour().wt] || 'm';
-  for (const name in PL25.at) { const A = PL25.at[name]; if (A.cut) continue;
-    if (A.set === 'soldier' && !name.endsWith('-' + wt)) continue;
+/* the sheets this mission can show (docs/25d.md, Memory): what the soldier wears and carries, what his loadout can call in, and the
+   objectives and places on this map. Anything missed here still loads the first time it is drawn (pl25Ok), with the old art until then. */
+function pl25Files(biome, w) {
+  if (!PL25.on) return []; const lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, wt = PL25_WT[armour().wt] || 'm', use = pl25Use(w || G.world, wt), out = [];
+  for (const name in PL25.at) { const A = PL25.at[name]; if (A.cut || !use(name)) continue;
     for (const l in A.f) if (lit || (l !== 'n' && l !== 'h')) out.push(A.f[l]); }
   return out;
+}
+const PL25_CALL = { // what a stratagem brings, by the start of the sheet's name
+  sentry: ['tur-base', 'tur-sentry'], mortar: ['tur-base', 'tur-mortar'], rsentry: ['tur-base', 'tur-rsentry'], hmgnest: ['tur-hmg'], atnest: ['tur-at'], barrier: ['tur-w'], stormrod: ['tur-stormrod'], shield: ['tur-emitter'],
+  walker: ['mech-legs', 'mech-torso', 'mech-pilot'], rover: ['mech-rover', 'mech-rgun', 'mech-driver', 'mech-wheel'], tube: ['ship-podgavel', 'fld-tube', 'gun-tube'], kestrel: ['gun-kestrel', 'fld-rocket'], rocket: ['gun-rocket', 'fld-rocket'],
+  pavise: ['kit-pack-pavise', 'kit-pavise'], dog: ['kit-pack-dog', 'kit-dog'], mines: ['kit-mine'], flare: ['fld-flare'] };
+const PL25_POI = { battery: ['prop-bat', 'prop-shell'], mast: ['prop-mast', 'prop-dish'], vault: ['prop-vault'], wreck: ['prop-wreck'] };
+const PL25_PROP = { wreckpod: ['prop-pod'], brokensentry: ['prop-sentry'], bunker: ['prop-bunker'], flag: ['prop-fallen', 'prop-flag'] };
+function pl25Use(w, wt) {
+  const L = ['kit-beacon', 'kit-nades', 'kit-samples', 'kit-supply', 'kit-resupply', 'kit-case', 'kit-crate', 'kit-packdrop', 'kit-cape', 'kit-pack-field', 'ship-heron', 'ship-pad!', 'ship-padterm', 'ship-podfall', 'ship-podsol', 'ship-podsup', 'ship-podwpn', 'ship-jet', 'fld-mag'], add = a => { if (a) L.push(...a); };
+  const guns = new Set([SAVE.primary, sidearmId()]), poses = new Set(['pistol']); if (SAVE.melee !== 'fists') guns.add('knife');
+  for (const id of SAVE.loadout || []) { const c = CALLIN_BY_ID[id]; if (!c) continue; add(PL25_CALL[id]); if (WEAPONS[c.pod]) guns.add(c.pod); if (PACKS[c.pod]) L.push('kit-pack-' + c.pod + '!'); }
+  for (const id of guns) { L.push('gun-' + id + '!'); const m = PL25.meta['gun-' + id]; if (m && m.pose) poses.add(m.pose); const d = WEAPONS[id] || {}; if (d.blast) L.push(d.impact && d.blast.r >= 50 ? 'fld-rocket' : 'fld-shell'); }
+  for (const p of poses) L.push('sol-' + p + '-' + wt + '!'); for (const p of ['legs-walk', 'legs-run', 'legs-sprint', 'legs-stand', 'prone', 'dead']) L.push('sol-' + p + '-' + wt + '!');
+  if (w) {
+    if (w.main === 'uplink') L.push('obj-uplink', 'obj-dish'); if (w.gen) L.push('obj-relay', 'obj-core', 'obj-rotor'); if (w.post) L.push('obj-post', 'obj-dish'); if (w.heart) L.push('obj-charge');
+    if (w.evac) L.push('obj-shelter', 'obj-shdoor', 'obj-lifter', 'obj-liftpad', 'obj-console', 'obj-colonist'); if (w.blackbox) L.push('kit-blackbox', 'kit-pack-blackbox'); if (w.clutch) L.push('fld-bait');
+    if (w.camp) L.push('camp-tent', 'camp-flag', 'camp-crate', 'camp-radio');
+    for (const q of w.pois || []) add(PL25_POI[q.k]); for (const q of w.props || []) add(PL25_PROP[q.kind]); for (const q of w.dress25 || []) L.push('prop-' + q.k);
+  }
+  return n => L.some(k => k.endsWith('!') ? n === k.slice(0, -1) : n.startsWith(k));
 }
 const PL25_WT = { light: 'l', medium: 'm', heavy: 'h' };
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'player25', files: pl25Files });
@@ -87,10 +107,10 @@ function pl25Cell(name, i, dx, dy, dz, col, k) {
 }
 /* the t layer times a colour: a tinted texture on the GPU renderer, a small cached canvas per cell on Canvas 2D */
 function pl25Trim(A, i, c, col, x, y, w, h) {
-  const im = pimg(A.f.t); if (!im) return; const M = PL25.tint;
-  if (ctx.gl) { const key = A.name + col; let t = M.get(key); if (!t || t.glSrc !== im) { const q = GLX.color(col) || [255, 255, 255, 1]; if (M.size > 160) M.clear(); M.set(key, t = GLX.tint(im, q[0] * 1.12, q[1] * 1.12, q[2] * 1.12, 1)); } ctx.drawImage(t, c[0], c[1], c[2], c[3], x, y, w, h); return; }
+  const im = pimg(A.f.t); if (!im) return; const M = PL25.tint, q = im.naturalWidth / A.w; c = [c[0] * q, c[1] * q, Math.max(1, c[2] * q), Math.max(1, c[3] * q)]; // smaller than the colour layer
+  if (ctx.gl) { const key = A.name + col; let t = M.get(key); if (!t || t.glSrc !== im) { const T = GLX.color(col) || [255, 255, 255, 1]; if (M.size > 160) M.clear(); M.set(key, t = GLX.tint(im, T[0] * 1.12, T[1] * 1.12, T[2] * 1.12, 1)); } ctx.drawImage(t, c[0], c[1], c[2], c[3], x, y, w, h); return; }
   const key = A.name + '|' + i + '|' + col; let cv = M.get(key); if (cv) { M.delete(key); M.set(key, cv); }
-  else { if (M.size > 160) M.delete(M.keys().next().value); cv = document.createElement('canvas'); cv.width = c[2]; cv.height = c[3]; const g = cv.getContext('2d');
+  else { if (M.size > 160) M.delete(M.keys().next().value); cv = document.createElement('canvas'); cv.width = Math.ceil(c[2]); cv.height = Math.ceil(c[3]); const g = cv.getContext('2d');
     g.drawImage(im, c[0], c[1], c[2], c[3], 0, 0, c[2], c[3]); g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, c[2], c[3]); g.globalCompositeOperation = 'destination-in'; g.drawImage(im, c[0], c[1], c[2], c[3], 0, 0, c[2], c[3]); M.set(key, cv); }
   ctx.drawImage(cv, 0, 0, c[2], c[3], x, y, w, h);
 }

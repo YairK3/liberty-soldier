@@ -336,7 +336,6 @@ function drawWhirl(wh) {
   ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
 }
 function drawHazardOver(vis) { // world space, over the bugs: fire whirls and geyser bursts
-  if (air25On()) return; // 2.5D: 07p-air25
   for (const wh of TERR.whirls) if (vis(wh.x, wh.y - 80, 120)) drawWhirl(wh);
   for (const g of TERR.gey) {
     if (g.st !== 2 || !vis(g.x, g.y - 60, 120)) continue;

@@ -242,6 +242,7 @@ function drawW2Pod(pod) { // the rack of spare tubes next to the pod
 
 /* ---------- drawing ---------- */
 function drawW2Ground(vis) { // spent tubes on the ground (and in the air for a moment)
+  if (V25.on && pl25Hook(pl25Tubes)) return;
   for (const tb of W2.tubes) {
     if (!vis(tb.x, tb.y, 30)) continue;
     const a = Math.min(1, tb.life / 3);

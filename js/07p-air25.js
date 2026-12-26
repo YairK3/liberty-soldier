@@ -1,7 +1,7 @@
-/* ===================== 2.5D player side: domes, clouds, flames, whirls, geysers, beams and bolts with height (docs/25d.md, 07p-player25.js) =====================
+/* ===================== 2.5D player side: domes, clouds, flames, beams and bolts with height (docs/25d.md, 07p-player25.js) =====================
    Only with the 2.5D light and effects (g25On in 08h: tilted view, GPU renderer, effects on); without them every old drawing stays as it was.
    The old draw functions ask air25On() and skip their flat version. Called from 08h-game25:
-     air25Update(dt)  before fx25Update: clouds, the flamethrower's jet, whirls and geysers are puffs of the FX25 pool. A cloud owns its
+     air25Update(dt)  before fx25Update: clouds and the flamethrower's jet are puffs of the FX25 pool. A cloud owns its
                       puffs (air25Own) and places them every step, so they sort, light and go to the half-size buffer like all smoke.
      air25Queue()     once a frame before the light pass: their lights
      air25Back()      after the light pass, before the smoke: the far side of the domes
@@ -9,7 +9,7 @@
      air25Glow(E)     bloom; air25Clear() on a new mission
    The dome is one baked picture (the camera never turns): its far and its near shell, cut into upright strips. Each strip carries the ground
    line of the dome's rim there, so whoever stands nearer the camera than the rim hides it, pixel by pixel. */
-const AIR25 = { id: 0, own: new Map(), jets: [], tn: null, at: null, ef: { k: 0 } }; // own: cloud, whirl -> { q: puffs, tag: their lives }
+const AIR25 = { id: 0, own: new Map(), jets: [], tn: null, at: null, ef: { k: 0 } }; // own: cloud -> { q: puffs, tag: their lives }
 const AIR25_W = 832, AIR25_M = 1.04, AIR25_NS = 20; // px width of a baked dome, its margin in radii, strips
 function air25On() { return V25.on && g25On() && !!FX25.A; }
 
@@ -86,29 +86,7 @@ function air25Gas(g, many) { // heavy green gas: wells up in the middle, creeps 
   for (let i = 0; i < n; i++) { if (!air25Has(e, i)) continue; const q = e.q[i], k = (i * 0.618 + e.sd) % 1, u = (i / n + t * 0.05 + e.sd) % 1, th = i * 2.4 + e.sd + t * 0.12 * (i % 3 - 1), d = r * 0.86 * Math.pow(u, 0.64), sz = r * (0.24 + 0.1 * k + 0.08 * u) * (n < 28 ? 1.25 : 1);
     q.x = g.x + Math.cos(th) * d; q.y = g.y + Math.sin(th) * d; q.gz = gz; q.h = r * 0.3 * (1 - u) * (0.3 + 0.7 * k) + 3 * Math.sin(t * 1.1 + i); q.s0 = q.s1 = sz; { const l = air25Torch(q.x, q.y); q.r = (116 + 46 * k) * l; q.g = (188 + 26 * k) * l; q.b = (40 + 26 * k) * l; } q.sh = 0.25; q.spin = 0.2 * q.flip; q.a = 0.48 * fade * Math.min(1, u * 16, (1 - u) * 4.5) * (0.12 + 0.88 * air25Thin(q, sz)); }
 }
-const AIR25_WH = 250; // height of a fire whirl
-function air25Whirl(w, dt) {
-  const N = 42, F = 5, S = 16, D = 6, near = fx25Seen(w.x, w.y, 260); if (!near) return; const ph = w.ph, gz = d25G(w.x, w.y), H = AIR25_WH;
-  const e = air25Own(w, N + F + S + D, i => i < N || i >= N + F + S ? fx25Puff(w.x, w.y, 0, 0, 0, 0, 1, 1, 1, 62, 52, 48, 1) : i < N + F ? Object.assign(fx25P(FX25_FLAME, w.x, w.y, 0, 0, 0, 0, 1, 20, 20), { fin: 0.01, ca: Math.random() * FX25_FLM, cr: 24, v: i & 1 }) : Object.assign(fx25P(FX25_STREAK, w.x, w.y, 9, 0, 0, 0, 1, 1.5, 1.5), { g: 190, b: 92, str: 0.075 }));
-  const cx = f => w.x + Math.sin(ph * 2.3 + f * 4) * (3 + f * f * 20), cy = f => w.y + Math.cos(ph * 1.9 + f * 3.4) * (2 + f * f * 13), rad = f => 6 + 9 * (1 - f) ** 4 + 34 * Math.pow(f, 1.6);
-  for (let i = 0; i < e.q.length; i++) { if (!air25Has(e, i)) continue; const q = e.q[i], k = (i * 0.618 + e.sd) % 1; q.gz = gz;
-    if (i < N) { const f = (i / N + ph * 0.42) % 1, a = -ph * (8.5 - 3.5 * f) + i * 2.4, r = rad(f), sz = (12 + 15 * f) * (0.85 + 0.3 * k); q.x = cx(f) + Math.cos(a) * r; q.y = cy(f) + Math.sin(a) * r; q.h = 4 + H * f; q.s0 = q.s1 = sz; q.rot = -a * 0.5; q.heat = clamp(1.04 - f * 0.86 + 0.1 * Math.sin(ph * 11 + i), 0.03, 1); q.a = Math.min(1, f * 14) * Math.min(1, (1 - f) * 2.2) * 0.9; q.sh = 0.2; }
-    else if (i < N + F) { const a = i * 2.4 - ph * 3, r = i === N ? 0 : 13; q.t = 1; q.x = w.x + Math.cos(a) * r; q.y = w.y + Math.sin(a) * r; q.s0 = q.s1 = (i === N ? 30 : 19) * (0.9 + 0.2 * Math.sin(ph * 13 + i * 2)); }
-    else if (i < N + F + S) { const f = 0.04 + 0.92 * ((k + ph * (0.5 + 0.3 * k)) % 1), om = 8, a = -ph * om + i * 1.9, r = rad(f) + 7; q.x = cx(f) + Math.cos(a) * r; q.y = cy(f) + Math.sin(a) * r; q.h = 8 + H * f; q.vx = Math.sin(a) * r * om; q.vy = -Math.cos(a) * r * om; q.vh = 90; q.a = Math.sin(f * Math.PI) * 0.95; }
-    else { const E = fx25Earth(), a = i * TAU / D - ph * 2.6, u = (k + ph * 0.6) % 1, r = 44 - 24 * u; q.x = w.x + Math.cos(a) * r; q.y = w.y + Math.sin(a) * r; q.h = 2 + 12 * u; q.s0 = q.s1 = 11 + 5 * u; q.r = E[0] * 0.8; q.g = E[1] * 0.72; q.b = E[2] * 0.66; q.a = 0.5 * Math.sin(u * Math.PI); } }
-  if (Math.random() < dt * 26) { const f = Math.random(), q = fx25Ember(cx(f), cy(f), 10 + H * f, 14, 70, rand(0.7, 1.6)), a = Math.random() * TAU; q.vx = Math.cos(a) * 85; q.vy = Math.sin(a) * 85; }
-}
 function fx25Seen(x, y, m) { const C = LIT25.cam, n = LIT25.nh; if (!n) return true; const Y = y * V25.KY; return x > C.ox - m && x < C.ox + n.width / C.k + m && Y > C.oy - m && Y < C.oy + n.height / C.k + m * 1.4; }
-function air25Geyser(g, dt) {
-  const was = g.a25 || 0; g.a25 = g.st; if (!g.st || !fx25Seen(g.x, g.y, 200)) return;
-  if (g.st === 1) { if (Math.random() < dt * 22) { const q = fx25Puff(g.x + rand(-9, 9), g.y + rand(-6, 6), 0, rand(-14, 14), rand(-14, 14), rand(30, 70), rand(0.7, 1.2), 3, rand(13, 20), 214, 232, 246, 0.42); q.drag = 1; q.wind = 1; q.fin = 0.08; q.fout = 0.2; } return; }
-  if (was !== 2) { // it breaks through: a skirt of ice dust rolls out to the edge of the ring, chunks fly
-    for (let i = 0; i < 26; i++) { const a = i / 26 * TAU + rand(-0.1, 0.1), v = rand(230, 330), q = fx25Puff(g.x + Math.cos(a) * 12, g.y + Math.sin(a) * 12, 3, Math.cos(a) * v, Math.sin(a) * v, rand(4, 24), rand(1, 1.7), 9, rand(26, 40), 226, 242, 255, 0.66); q.drag = 3; q.wind = 0.6; q.fin = 0.05; q.fout = 0.2; q.sh = 0.2; }
-    for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, v = rand(40, 130), q = fx25P(FX25_ROCK, g.x, g.y, 6, Math.cos(a) * v, Math.sin(a) * v, rand(210, 400), rand(1.4, 2.2), 0, 0); q.s0 = q.s1 = rand(1.6, 4); q.hot = 0; q.grav = 760; q.spin = rand(-10, 10); q.r = 176; q.g = 214; q.b = 238; q.fout = 0.8; } }
-  const f = clamp(g.t / 1.1, 0, 1), up = 0.45 + 0.55 * Math.min(1, f * 1.8), n = dt * 60; // it dies down over its last half
-  for (let i = 0, m = n * 3.2 + Math.random(); i < m - 1; i++) { const a = Math.random() * TAU, v = rand(4, 34), q = fx25Puff(g.x + Math.cos(a) * 4, g.y + Math.sin(a) * 4, 2, Math.cos(a) * v, Math.sin(a) * v, rand(360, 600) * up, rand(0.8, 1.35), rand(6, 10), rand(24, 38), 240, 250, 255, 0.72); q.drag = 1.1; q.grav = 330; q.wind = 1.2; q.fout = 0.25; q.sh = 0.15; q.spin = rand(-1.5, 1.5); }
-  for (let i = 0, m = n * 4.5 + Math.random(); i < m - 1; i++) { const a = Math.random() * TAU, v = rand(20, 105), q = fx25P(FX25_DROP, g.x, g.y, 4, Math.cos(a) * v, Math.sin(a) * v, rand(300, 580) * up, 2, rand(0.8, 1.7), 0.8); q.r = 206; q.g = 238; q.b = 255; q.a = 0.95; q.grav = 640; q.str = 0.034; q.drag = 0.2; q.fout = 0.95; } // falling water
-}
 /* the flamethrower: each shot carries a burning puff; when it stops the puff goes its own way and turns to smoke */
 function air25Flames() {
   const J = AIR25.jets;
@@ -136,7 +114,6 @@ function air25Update(dt) {
   for (const e of AIR25.own.values()) e.seen = false;
   let n = 0; for (const s of G.smokes) if (fx25Seen(s.x, s.y, s.R + 60)) n++; for (const s of G.smokes) if (fx25Seen(s.x, s.y, s.R + 60)) air25Smoke(s, n);
   n = 0; for (const g of G.gas) if (fx25Seen(g.x, g.y, g.r + 40)) n++; for (const g of G.gas) if (fx25Seen(g.x, g.y, g.r + 40)) air25Gas(g, n);
-  for (const w of TERR.whirls) air25Whirl(w, dt); for (const g of TERR.gey) air25Geyser(g, dt);
   for (const [o, e] of AIR25.own) if (!e.seen) { air25Drop(e); AIR25.own.delete(o); }
   const bm = W2.beam; // the heat beam eats into what it hits
   if (bm) { const z = d25G(bm.x1, bm.y1) + 14; if (Math.random() < dt * 55) { const a = Math.atan2(bm.y0 - bm.y1, bm.x0 - bm.x1) + rand(-1.2, 1.2), v = rand(90, 330), q = fx25P(FX25_STREAK, bm.x1, bm.y1, z - d25G(bm.x1, bm.y1), Math.cos(a) * v, Math.sin(a) * v, rand(30, 220), rand(0.2, 0.5), 1.1, 0.4); q.g = 190; q.b = 100; q.grav = 520; q.drag = 2; q.str = 0.05; q.fout = 0.3; }
@@ -150,8 +127,6 @@ function air25Queue() { // lights with a height, besides what the flat light map
   if (!FX25.A) return; const t = G.t, fl = 0.86 + 0.14 * Math.sin(t * 41) * Math.sin(t * 23);
   for (const s of G.shields) lit25Light(s.x, s.y, d25G(s.x, s.y) + s.r * 0.55, s.r * 1.7, '110,200,255', 0.32 * (s.life < 3 && Math.sin(t * 20) > 0 ? 0.4 : 1), false);
   for (const g of G.gas) if (fx25Seen(g.x, g.y, g.r)) lit25Light(g.x, g.y, d25G(g.x, g.y) + 26, g.r * 1.35, '150,235,70', (0.4 + 0.5 * DN.dark) * Math.min(1, g.life / 1.5), false);
-  for (const w of TERR.whirls) if (fx25Seen(w.x, w.y, 300)) { const z = d25G(w.x, w.y); lit25Light(w.x, w.y, z + 40, 330, '255,136,52', 1.9 * fl, true); lit25Light(w.x, w.y, z + 135, 250, '255,104,36', 0.7 * fl, false); }
-  for (const g of TERR.gey) if (g.st === 2) lit25Light(g.x, g.y, d25G(g.x, g.y) + 70, 260, '190,228,255', 1.3, false);
   let a = null, c = null; for (const j of AIR25.jets) { const u = 1 - j.b.life / j.b.max; if (!a || Math.abs(u - 0.25) < Math.abs(1 - a.b.life / a.b.max - 0.25)) a = j; if (!c || Math.abs(u - 0.7) < Math.abs(1 - c.b.life / c.b.max - 0.7)) c = j; } // the jet: near the nozzle and out where it billows
   if (a) lit25Light(a.q.x, a.q.y, a.q.gz + a.q.h, 170, '255,164,80', 1.1 * fl, false); if (c && c !== a) lit25Light(c.q.x, c.q.y, c.q.gz + c.q.h + 10, 260, '255,128,46', 1.8 * fl, true);
   const bm = W2.beam; if (bm) { const m = pl25Muzzle(G.player), z0 = d25G(m.x, m.y) + m.z, z1 = d25G(bm.x1, bm.y1) + 14; for (let k = 0; k < 2; k++) lit25Light(lerp(m.x, bm.x1, k * 0.5), lerp(m.y, bm.y1, k * 0.5), lerp(z0, z1, k * 0.5), 95, '255,100,50', 0.55 * fl, false); lit25Light(bm.x1, bm.y1 + 3, z1 + 6, 120 + 90 * bm.ramp, '255,140,70', (1 + bm.ramp) * fl, true); }
