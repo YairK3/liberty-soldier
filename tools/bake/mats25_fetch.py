@@ -24,4 +24,4 @@ def main():
             if hashlib.md5(data).hexdigest() != f['md5']: raise SystemExit('md5 mismatch: ' + f['url'])
             with open(out, 'wb') as fh: fh.write(data)
             print('got', out, len(data) // 1024, 'KB', flush=True)
-main()
+if __name__ == "__main__": main()
