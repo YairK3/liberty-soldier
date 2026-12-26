@@ -47,7 +47,8 @@ const FX25_BAKE = [
   () => { FX25.tmp = { V: fx25Vol(4, 11) }; const C = FX25_CELL; FX25.B = { lit: fx25Cv(C * FX25_DIRS, C * FX25_VAR), em: fx25Cv(C * FX25_STG, C * FX25_VAR) }; },
   () => fx25BakePuff(0), () => fx25BakePuff(1), () => fx25BakePuff(2), () => fx25BakePuff(3),
   () => fx25BakeFlames(), () => { fx25BakeRocks(); fx25BakeDirt(); }, () => { fx25BakeGround(); fx25BakeSplats(); },
-  () => { const B = FX25.B, A = {}; for (const k in B) A[k] = GLX.tint(B[k], 255, 255, 255, 1); for (const k of ['trace_01', 'star_04', 'star_08', 'flare_01', ...FX2_MUZ, 'flame_01', 'flame_02', 'flame_03', 'flame_04']) A[k] = GLX.tint(FX2.tex[k], 255, 255, 255, 1); A.mz = FX2_MUZ.map(k => A[k]); FX25.A = A; FX25.tmp = null; },
+  () => { const B = FX25.B, A = {}; for (const k in B) A[k] = GLX.tint(B[k], 255, 255, 255, 1); for (const k of ['trace_01', 'star_04', 'star_08', 'flare_01', ...FX2_MUZ, 'flame_01', 'flame_02', 'flame_03', 'flame_04']) A[k] = GLX.tint(FX2.tex[k], 255, 255, 255, 1); for (const k in A) GLX.warm(A[k].glSrc); // on the graphics card before the first blast
+    A.mz = FX2_MUZ.map(k => A[k]); FX25.A = A; FX25.tmp = null; },
 ];
 function fx25BakeStep() { if (FX25.A) return true; FX25_BAKE[FX25.step++](); return !!FX25.A; }
 function fx25Ready() { while (!fx25BakeStep()); return true; }
@@ -344,7 +345,8 @@ function fx25Draw() {
   for (let z = n; z-- > 0;) { const q = P[O[z]]; if (q.k !== FX25_GLOWG || !q.on || q.delay > 0) continue; lit25Line(q.y); const k = q.t / q.life, s = q.tex === 'ring' ? q.s0 + (q.s1 - q.s0) * (1 - Math.pow(1 - k, 2.4)) : q.s1, a = fx25Fade(q, k); fx25Q(A[q.tex], 0, 0, 320, 320, q.x, d25Y(q.y, q.gz), s, s, q.rot, sy, q.r, q.g, q.b, q.tex === 'ring' ? a * a : a); }
   // A barrage stacks hundreds of soft puffs over each other: past a few screens' worth of them they go into a half-size buffer that is laid over the scene
   const big = ctx, half = FX25.lowres = fx25Heavy(); let fill = 0, H2 = null, base = null;
-  if (half) { H2 = FX25.half; const w = Math.ceil(X.w / 2), h = Math.ceil(X.h / 2); if (!H2 || H2.width !== w || H2.height !== h) { if (H2) H2.destroy(); H2 = FX25.half = GLX.surface(w, h, { glow: true }); }
+  { const w = Math.ceil(X.w / 2), h = Math.ceil(X.h / 2); H2 = FX25.half; if (!H2 || H2.width !== w || H2.height !== h) { if (H2) H2.destroy(); H2 = FX25.half = GLX.surface(w, h, { glow: true }); } } // made with the first effect, not in the middle of a barrage
+  if (half) { const w = H2.width, h = H2.height;
     lit25Depth(false); fx25End(); base = big.getTransform(); ctx = H2.getContext(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, w, h);
     ctx.setTransform(X.a / 2, 0, 0, X.d / 2, X.e / 2, X.f / 2); fx25Start(); X.w = w; X.h = h; lit25Depth(true, 2); }
   // smoke, fire, earth, stones, flames: back to front ('lighter' and 'source-over' share a batch on an opaque buffer)

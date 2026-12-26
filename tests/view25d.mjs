@@ -47,6 +47,11 @@ async function view(query, on) {
       const w = G.world, T = [...GT.map.values()], rk = w.rocks.map(r => ({ x: r.x, y: r.y, r: r.r })); let bad = 0; for (const r of w.rocks) { const v = t25Skin(w, r), c = T25S[v.n].v[v.i], f = c[2] * v.k / (r.r || 1); if (f < 0.98 || f > 1.1) bad++; }
       const z0 = t25At(w, p.x, p.y), hf = w.h25 || (w.h25 = { cliffs: [], ramps: [], trenches: [], craters: [] }); hf.craters.push({ x: p.x, y: p.y, r: 60, d: 24 }); for (const t of T) t.stale = false; h25Changed(p.x, p.y, 78); t25Tick(w);
       out.terr = { ready: t25Ready(w), tiles: T.length, relief: T.filter(t => t.x25).length, bad, moved: rk.some((r, i) => r.x !== w.rocks[i].x || r.r !== w.rocks[i].r), dug: z0 - t25At(w, p.x, p.y), stale: T.filter(t => t.stale).length, files: t25Files().concat(t25SceneFiles()).filter(n => !pimg(n)) };
+      { // digging is spread out: never more than one tile step and one stamped tile a frame, and marks left while a tile is being baked still land on it
+        const step = t25TileStep, scar = t25Scar; let steps = 0, tiles = new Set(), most = 0, stamps = 0, n = 0; window.t25TileStep = J => { steps++; return step(J); }; window.t25Scar = (w, g, s) => { if (g.canvas !== T25R.scr[0] && g.canvas !== T25R.scr[1]) { tiles.add(g.canvas); stamps++; } return scar(w, g, s); };
+        const busy = () => (GT.job && !GT.job.vis) || [...GT.map.values()].some(t => t.used === GT.frame && (t.stale || t.pend)); let late = false, marks = 0;
+        for (; n < 80 && (n < 4 || busy()); n++) { AQ.deadline = 1e12; const J = GT.job; if (J && !late) { late = true; stamps = 0; addScar({ x: (J.tx + 0.5) * GT.S, y: (J.ty + 0.5) * GT.S + t25At(w, (J.tx + 0.5) * GT.S, (J.ty + 0.5) * GT.S) * T25R.K, r: 4, k: 5, rot: 0, c: '#000' }); marks = J.pend ? J.pend.length : 0; } steps = 0; tiles.clear(); draw(1 / 60); most = Math.max(most, steps, tiles.size); }
+        window.t25TileStep = step; window.t25Scar = scar; out.terr.spread = { n, most, late, marks, stamps, left: busy() }; }
     } else out.terr = { ready: t25Ready(G.world), relief: [...GT.map.values()].filter(t => t.x25).length, asked: Object.keys(PAINT.img).filter(n => n.startsWith('t25/')).length };
     return out;
   });
@@ -60,6 +65,7 @@ async function view(query, on) {
   if (r.fx) check(r.fx.on && r.fx.n > 50 && r.fx.lights > 0 && r.fx.up > 25 && r.fx.foot > 25 && r.beam === 1, 'an explosion lights the ground and stands up from it, and the orbital laser is drawn as a beam ' + JSON.stringify(r.fx));
   else check(r.idle, 'the 2.5D light and effects stay off here');
   const t = r.terr;
+  if (t.spread) check(t.spread.most === 1 && t.spread.late && t.spread.marks === 1 && t.spread.stamps >= 1 && !t.spread.left, 'a crater redraws the ground one small step a frame: ' + JSON.stringify(t.spread));
   if (on) check(t.ready && t.relief > 0 && t.relief === t.tiles && !t.bad && !t.moved && t.dug > 15 && t.stale > 0 && t.stale < t.tiles && !t.files.length, 'the ash ground is drawn with relief, rock art fits its collision circle, and a dug crater re-bakes only the tiles around it ' + JSON.stringify(t));
   else check(!t.ready && !t.relief && !t.asked, 'top-down loads and draws none of the 2.5D terrain');
   // the Swarm (07q-swarm25*): its own art in 2.5D, not a byte of it top-down

@@ -268,7 +268,12 @@ function t25Floor() { // the nest floor, lit once with its normals
   g.putImageData(A, 0, 0); return T25R.floor = c;
 }
 function t25TileJob(w, tx, ty, cv, old) { return { w, tx, ty, k: GT.k, cv, g: cv.getContext('2d'), t25: true, done: false, old25: old && old.x25 }; }
+/* one tile in 4 or 5 small steps, so a crater never holds up a frame: its decals, masks and the first half of the relief (T25_BANDS bands on the GPU),
+   the rest of the relief, the two half-size maps (normals, molten light), the cliff pieces if it has any, and last the picture itself. Only one tile is in the works at a time (GT.job), so the
+   scratch canvases and targets stay its own between steps. */
+const T25_BANDS = 2;
 function t25TileStep(J) {
+  if (J.ph) return t25TileMore(J);
   const { w, tx, ty, k } = J, gl = T25R.gl, S = GT.S, P = GT.P, px = J.cv.width, x0 = tx * S - P, y0 = ty * S - P, SZ = S + P * 2, K = T25R.K, f = t25Field(w), F = T25R.F;
   if (T25R.w !== w) t25Upload(w);
   // the lowest and highest ground this tile can show (its own columns, with room for shadows and occlusion)
@@ -279,15 +284,26 @@ function t25TileStep(J) {
   const near = (x, y, r) => x + r > x0 && x - r < x0 + SZ && y + r > gy0 && y - r < gy1;
   t25Decals(w, cx[0], cx[1], near, S);
   const lava = w.cracks.some(c => near(c.x, c.y, c.r + 20)) || w.pools.some(p => near(p.x, p.y, p.r * 1.5)) || (dcEmber(w) && w.deco.embers.some(e => near(e.x, e.y, 3)));
+  J.gy0 = gy0; J.gh = gh; J.lo = lo; J.hi = hi; J.lava = lava; J.ph = 1; return t25TileMore(J);
+}
+function t25TileMore(J) {
+  const { w, tx, ty, k, lo, hi, gy0, gh, lava } = J, gl = T25R.gl, S = GT.S, P = GT.P, px = J.cv.width, x0 = tx * S - P, y0 = ty * S - P, SZ = S + P * 2, K = T25R.K, f = t25Field(w), F = T25R.F;
+  if (J.ph <= T25_BANDS) {
+  if (J.ph === 1) {
   t25Targets(px);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   [['dec', 4], ['mask', 5]].forEach(([n, u], i) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, T25R.tex[n]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, T25R.scr[i]); });
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   const U = T25R.u; gl.uniform4f(U.uTile, x0, y0, k, px); gl.uniform1f(U.uK, K); gl.uniform2f(U.uZ, lo, hi); gl.uniform3f(U.uSun, ...V25.SUN); gl.uniform1f(U.uFS, F); gl.uniform2f(U.uWH, f.nx, f.ny); gl.uniform4f(U.uMR, x0, gy0, SZ, gh);
-  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T25R.fbo); gl.viewport(0, 0, px, px); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  const X = J.x25 = { strips: hi > lo ? t25Strips(w, x0 + P, y0 + P, S, lo, hi) : [], lava, em: null, oc: null, nh: null }, O = J.old25 || {};
+  }
+  const b0 = Math.floor(px * (J.ph - 1) / T25_BANDS), b1 = Math.floor(px * J.ph / T25_BANDS);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T25R.fbo); gl.viewport(0, 0, px, px); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, b0, px, b1 - b0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
+  J.ph++; return false; }
+  const X = J.x25 = J.x25 || { strips: hi > lo ? t25Strips(w, x0 + P, y0 + P, S, lo, hi) : [], lava, em: null, oc: null, nh: null }, O = J.old25 || {};
   const out = (i, c, s) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T25R.rd[i]); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, px, px, 0, 0, px, px, gl.COLOR_BUFFER_BIT, gl.NEAREST); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'copy'; g.drawImage(T25R.cv, 0, 0, s, s); g.globalCompositeOperation = 'source-over'; return c; };
-  out(0, J.cv, px); if (lit25Enabled()) X.nh = out(1, t25Cv(O, 'nh', px >> 1), px >> 1); if (lava) X.em = out(2, t25Cv(O, 'em', px >> 1), px >> 1); if (X.strips.length) X.oc = out(3, t25Cv(O, 'oc', px), px);
+  if (J.ph === T25_BANDS + 1) { J.ph++; if (lit25Enabled()) { X.nh = out(1, t25Cv(O, 'nh', px >> 1), px >> 1); } if (lava) X.em = out(2, t25Cv(O, 'em', px >> 1), px >> 1); if (X.nh || X.em) return false; }
+  if (J.ph === T25_BANDS + 2) { J.ph++; if (X.strips.length) { X.oc = out(3, t25Cv(O, 'oc', px), px); return false; } }
+  out(0, J.cv, px);
   if (typeof t25Litter === 'function') t25Litter(w, J.g, k, x0, y0, SZ); // small stones and debris, stamped upright
   J.done = true; return true;
 }
@@ -309,6 +325,13 @@ function t25Strips(w, x0, y0, S, lo, hi) {
 }
 
 /* ---------- drawing ---------- */
+function t25Marks(w) { // scorch, craters and prints left since a tile was baked: the tile in view that has waited longest, one a frame
+  let t = null; for (const q of GT.map.values()) if (q.pend && q.used === GT.frame && (!t || (q.pend[0].n25 || 0) < (t.pend[0].n25 || 0))) t = q;
+  if (!t) return;
+  const g = t.cv.getContext('2d'), k = t.k, x0 = t.tx * GT.S - GT.P, y0 = t.ty * GT.S - GT.P;
+  for (const s of t.pend) { g.setTransform(k, 0, 0, k, -x0 * k, -(y0 + t25At(w, s.x, s.y) * T25R.K) * k); t25Scar(w, g, s); }
+  t.pend = null;
+}
 function t25TileDraw(t, tx, ty) { // right after the tile's colour (drawGround): its normals for the light pass, its glow, its strips into the queue
   const X = t.x25; if (!X) return; const S = GT.S, P = GT.P, hk = X.nh ? X.nh.width / (S + P * 2) : 1, x = tx * S - 0.5, y = ty * S - 0.5;
   if (X.nh) { const c = lit25Ctx(ctx); if (c) c.drawImage(X.nh, (P - 0.5) * hk, (P - 0.5) * hk, (S + 1) * hk, (S + 1) * hk, x, y, S + 1, S + 1); }

@@ -41,7 +41,7 @@ enough). Otherwise the old ground is drawn, squashed. Top-down loads none of the
 - A tile lives in the squashed ground frame: pixel y' = y - z * T25R.K. To stamp something on it, subtract `t25At * K` (see `addScar`).
 - `tile.x25` = `{ nh, em, oc, strips }`: normals and height for the light pass, molten light, and the pieces of cliff that hide ground behind them.
   Strips go through the depth queue (`t25Strip`), so a unit behind a cliff is covered; they fade when the soldier is the one behind.
-- `window.h25Changed` collects craters; `t25Tick` digs them once a frame and marks only the tiles around them stale.
+- `window.h25Changed` collects craters; `t25Tick` digs them once a frame and marks only the tiles around them stale. A stale tile is baked again one step a frame (`t25TileStep`: decals and half the relief, the other half, normals and glow, cliff pieces, picture), so a crater shows within about a quarter of a second, under its own fireball. Scorch, craters and prints left since a tile was baked wait in `tile.pend`; `t25Marks` stamps one tile a frame.
 - Lava cracks and pools are molten rock in 2.5D (green acid top-down); the damage is the same.
 
 **Scenery, `js/07o-scenery25.js`.** `drawRock` → `t25Rock`, `drawNest` → `t25Nest`, `draw()` → `t25Queue` (burnt trees), `renderLighting` →

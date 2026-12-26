@@ -646,14 +646,16 @@ function stampScar(g, s, PT) {
 }
 function addScar(s) { // remember it (so re-baked tiles get it) and stamp it into every loaded tile it touches
   const w = G.world;
-  w.scars.push(s); if (w.scars.length > 4000) w.scars.splice(0, 1000);
+  s.n25 = GT.frame; w.scars.push(s); if (w.scars.length > 4000) w.scars.splice(0, 1000);
   if (GT.w !== w) return;
   const lift = V25.on && t25Ready(w) ? t25At(w, s.x, s.y) * T25R.K : 0; // 2.5D: where that ground shows in a tile
   const S = GT.S, P = GT.P, e = s.r * 1.5 + P;
   for (let ty = Math.floor((s.y - lift - e) / S); ty <= Math.floor((s.y - lift + e) / S); ty++) for (let tx = Math.floor((s.x - e) / S); tx <= Math.floor((s.x + e) / S); tx++) {
-    const t = GT.map.get(tx * 100003 + ty); if (!t) continue;
+    const key = tx * 100003 + ty, J = GT.job; if (J && J.t25 && J.key === key) (J.pend = J.pend || []).push(s); // its picture is already on the way: added when it lands
+    const t = GT.map.get(key); if (!t) continue;
+    if (t.x25) { (t.pend = t.pend || []).push(s); continue; } // 2.5D: t25Marks (07o-terrain25) stamps one tile a frame, since each stamped tile goes to the GPU again
     const k = t.k, g = t.cv.getContext('2d'), x0 = tx * S - P, y0 = ty * S - P;
-    g.setTransform(k, 0, 0, k, -x0 * k, -(y0 + lift) * k); if (t.x25) t25Scar(w, g, s); else stampScar(g, s);
+    g.setTransform(k, 0, 0, k, -x0 * k, -(y0 + lift) * k); stampScar(g, s);
   }
 }
 /* jagged tectonic version of a lava crack: every segment split into short zig-zags (deterministic from the points; no RNG) */
@@ -727,6 +729,7 @@ function drawGround(w, vis, L, T, R, B) {
       }
     }
   }
+  if (rel) t25Marks(w);
   // Keep the prefetch area warm; pick the missing tile nearest to where the camera will be.
   let ahead = null, ad = Infinity;
   const hx = mx + ax, hy = my + ay;
@@ -761,10 +764,11 @@ function drawGround(w, vis, L, T, R, B) {
       if (GT_SOFT) J.g.getImageData(0, 0, 1, 1);
       GT.stepMs += (performance.now() - ts - GT.stepMs) * 0.2; // what a step costs here, so the next one only starts if it should fit
       if (fin) {
-        if (J.old) { if (GT.map.get(J.key) === J.old) { if (GT.free.length < 8) GT.free.push(J.old.cv); J.old.cv = J.cv; J.old.k = J.k; J.old.stale = !!J.stale; J.old.x25 = J.x25; } else if (GT.free.length < 8) GT.free.push(J.cv); }
-        else GT.map.set(J.key, { cv: J.cv, k: J.k, used: GT.frame, stale: !!J.stale, tx: J.tx, ty: J.ty, x25: J.x25 });
+        if (J.old) { if (GT.map.get(J.key) === J.old) { if (GT.free.length < 8) GT.free.push(J.old.cv); J.old.cv = J.cv; J.old.k = J.k; J.old.stale = !!J.stale; J.old.x25 = J.x25; J.old.pend = J.pend; } else if (GT.free.length < 8) GT.free.push(J.cv); }
+        else GT.map.set(J.key, { cv: J.cv, k: J.k, used: GT.frame, stale: !!J.stale, tx: J.tx, ty: J.ty, x25: J.x25, pend: J.pend });
         J = GT.job = null;
       }
+      if (J && J.t25 && !J.vis) break; // 2.5D: re-baking a cratered tile takes one small step a frame
       const used = performance.now() - t0, vis = urgent != null || (J ? J.vis : false);
       if (used + GT.stepMs > (vis ? (slow ? 4 : 7) : slow ? 1.5 : 3) || (!vis && performance.now() > AQ.deadline)) break;
     }
