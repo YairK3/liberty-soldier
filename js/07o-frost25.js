@@ -94,7 +94,10 @@ Mat frGround(int i, vec2 p, float units) { Mat a = mat(i, p / units, 0.0), b = m
     float lip = smoothstep(0.08, 0.34, cv), in1 = smoothstep(0.4, 0.46, cv), deep = smoothstep(0.46, 0.86, cv); Mat C = mat(6, p / 256.0, 0.0);
     alb = mix(alb, G1.c * 0.86, lip * (1.0 - in1)); N = normalize(N + vec3(-gm * 5.0 * lip * (1.0 - in1), 0.0)); vec3 bw = mix(mix(C.c, vec3(0.1, 0.24, 0.32), 0.45), vec3(0.004, 0.014, 0.024), deep);
     alb = mix(alb, bw, in1); N = normalize(mix(N, vec3(normalize(gm + 1e-5) * 1.1 + C.n.xy * 0.5, 0.75), in1)); rel = mix(rel, 0.75 - 0.75 * deep, in1); gl = mix(gl, 0.9 * (1.0 - deep), in1); sss *= 1.0 - in1; }
-  if (pool > 0.0) { Mat C = mat(7, p / 256.0, 0.0); alb = mix(alb, C.c, pool); N = normalize(mix(N, normalize(N0 + vec3(C.n.xy * 0.7, 0.0)), pool)); gl = mix(gl, 2.6, pool); rel = mix(rel, 0.4 + 0.4 * C.h, pool); sss *= 1.0 - pool; }
+  if (pool > 0.0) { // ponds of killing cold: a broken white rim, floes of slush, black open water in the middle
+    Mat C = mat(7, p / 150.0, 0.0); float deep = smoothstep(0.8, 0.99, mk2.g + (n3 - 0.5) * 0.1), open = smoothstep(-0.12, 0.12, deep * 1.15 - C.h * 0.55 - 0.3), rim = 1.0 - smoothstep(0.7, 0.79, mk2.g + (n3 - 0.5) * 0.12);
+    vec3 pc = mix(C.c, vec3(0.008, 0.045, 0.07), open); pc = mix(pc, vec3(0.62, 0.7, 0.76), rim * 0.8);
+    alb = mix(alb, pc, pool); N = normalize(mix(N, normalize(N0 + vec3(C.n.xy * 1.1 * (1.0 - open), 0.0)), pool)); gl = mix(gl, mix(1.4, 4.0, open), pool); rel = mix(rel, mix(0.4 + 0.4 * C.h, 0.1, open), pool); em += vec3(0.0, 0.05, 0.065) * open * pool; sss *= 1.0 - pool; }
 `,
   post: `  col += alb * SUNC * SUNK * sss * (clamp((dot(N, uSun) + 0.35) / 1.35, 0.0, 1.0) * sh - nd); // light seeps through snow, so its shaded side stays soft
 `,
