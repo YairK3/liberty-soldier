@@ -21,6 +21,7 @@ const PL25 = {
   x: 0, y: 0, gz: 0, z: 0,        // the thing being drawn: ground point, ground height, lift
   a: 1, fl: 0, ga: 0.85, nh: true, // alpha, white flash 0..1, glow strength, write normals; reset by pl25Begin
   sx: -V25.SUN[0] / V25.SUN[2], sy: -V25.SUN[1] / V25.SUN[2], // a point z up casts its shadow this far along x, y per unit of z
+  only: { tithe: MACH_ID, tbase: MACH_ID }, // sets loaded only on that faction's missions
   G: [], gn: 0, fns: new Set(), reg: [], solT: -1, tint: new Map(),
 };
 const PL25_LAYERS = ['n', 'h', 'g', 't', 's'];
@@ -34,6 +35,7 @@ function pl25Add(set, man) { // one set's layouts
 function pl25Files() {
   if (!PL25.on) return []; const out = [], lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, wt = PL25_WT[armour().wt] || 'm';
   for (const name in PL25.at) { const A = PL25.at[name]; if (A.cut || PL25_IDLE.has(name)) continue;
+    if (PL25.only[A.set] && PL25.only[A.set] !== G.faction) continue;
     if (A.set === 'soldier' && !name.endsWith('-' + wt)) continue;
     for (const l in A.f) if (lit || (l !== 'n' && l !== 'h')) out.push(A.f[l]); }
   return out;
