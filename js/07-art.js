@@ -729,6 +729,7 @@ function drawGround(w, vis, L, T, R, B) {
       }
     }
   }
+  if (rel && first) t25Bare();
   if (rel) t25Marks(w);
   // Keep the prefetch area warm; pick the missing tile nearest to where the camera will be.
   let ahead = null, ad = Infinity;
