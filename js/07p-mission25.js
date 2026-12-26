@@ -111,13 +111,13 @@ function pl25LiftPad(E) {
   if (!pl25Ok('obj-liftpad', 'obj-lifter', 'obj-shelter', 'obj-shdoor', 'obj-console', 'obj-colonist')) return false;
   const Q = E.pad; pl25Begin(Q.x, Q.y); pl25Flat('obj-liftpad', 0); pl25Lamp(((G.t * 4 | 0) % 8) / 8 * TAU, [58, 0, 9], '255,240,160', 9, 1); pl25End();
   for (const c of E.cols) if (c.st === 'board') V25Q.add(v25Key(c.by), pl25Boarder, c);
-  V25Q.add(v25Key(Q.y + 8 * Math.sin(E.ang) + (lift25(E.lift, 1) > 30 ? 160 : 0)), pl25Lifter, E); // in the air it passes over everybody
+  V25Q.add(v25Key(Q.y + 8 * Math.sin(E.ang) + (pl25LiftH(E.lift, 1) > 30 ? 160 : 0)), pl25Lifter, E); // in the air it passes over everybody
 }
-function lift25(lf, hgt) { // height (or sideways drift) of the lifter above its pad; -1 = away
+function pl25LiftH(lf, hgt) { // height (or sideways drift) of the lifter above its pad; -1 = away
   if (lf.st === 'up') return lf.t * lf.t * (hgt ? 105 : 40); if (lf.st === 'back') { const k = Math.max(0, 2.2 - lf.t); return k * k * (hgt ? 105 : -40); } return lf.st === 'away' || lf.st === 'gone' ? -1 : 0;
 }
 function pl25Lifter(E) {
-  const P = PL25, Q = E.pad, lf = E.lift, h = lift25(lf, 1), dx = lift25(lf, 0), i = pl25Yaw(E.ang, 16), a = i / 16 * TAU, ca = Math.cos(E.ang), sa = Math.sin(E.ang);
+  const P = PL25, Q = E.pad, lf = E.lift, h = pl25LiftH(lf, 1), dx = pl25LiftH(lf, 0), i = pl25Yaw(E.ang, 16), a = i / 16 * TAU, ca = Math.cos(E.ang), sa = Math.sin(E.ang);
   if (h >= 0) { const fly = lf.st !== 'down';
     pl25Begin(Q.x + 8 * ca - dx * sa, Q.y + 8 * sa + dx * ca, 5 + h); if (P.shade) P.a = Math.max(0.25, 1 - h / 500); else if (!fly) pl25Fade(E.lift, Q.x, Q.y, 44, 50);
     pl25Cell('obj-lifter', (fly ? 16 : 0) + i);

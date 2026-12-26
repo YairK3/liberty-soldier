@@ -24,6 +24,12 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
 const failures = [], errors = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
+{ // all js files share one global scope: a second function with the same name silently replaces the first (hexRgb is old and its two versions print the same)
+  const seen = new Map(), twice = [];
+  for (const f of (await readFile(join(ROOT, 'index.html'), 'utf8')).match(/\['[\w-]+\.js'/g).map(m => m.slice(2, -1)))
+    for (const m of (await readFile(join(ROOT, 'js', f), 'utf8')).matchAll(/^(?:async )?function ([\w$]+)/gm)) { if (seen.has(m[1]) && m[1] !== 'hexRgb') twice.push(`${m[1]} (${seen.get(m[1])}, ${f})`); seen.set(m[1], f); }
+  check(!twice.length, 'no function is defined twice' + (twice.length ? ': ' + twice.join(', ') : ''));
+}
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', e => errors.push('page error: ' + e.message));
