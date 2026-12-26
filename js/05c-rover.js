@@ -145,7 +145,7 @@ function roverCollide(c) {
       const rk = list[i], dx = cx - rk.x, dy = cy - rk.y, rr = rk.r * 0.95 + ROVER.r, dd = dx * dx + dy * dy;
       if (dd >= rr * rr) continue;
       // The two smallest rubble sizes fit under the chassis. Gates are always solid.
-      if (!rk.gate && rk.r <= 24) { c.vx *= .994; c.vy *= .994; continue; }
+      if (!rk.gate && !rk.dress && rk.r <= 24) { c.vx *= .994; c.vy *= .994; continue; }
       const d = Math.sqrt(dd), ux = d ? dx / d : -ca * s, uy = d ? dy / d : -sa * s, push = rr - d;
       c.x += ux * push; c.y += uy * push;
       const vn = c.vx * ux + c.vy * uy;

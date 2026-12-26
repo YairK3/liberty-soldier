@@ -212,6 +212,7 @@ function qmPoints(out) {
 }
 function drawQuick(vis) {
   const C = G.world.camp; if (!C || !vis(C.x, C.y, 200)) return;
+  if (V25.on && pl25Hook(pl25Camp, C)) return; // 2.5D (07p-camp25)
   const t = G.t, p = G.player;
   ctx.save();
   ctx.fillStyle = 'rgba(60,46,30,.32)'; ctx.beginPath(); ctx.arc(C.x, C.y, 140, 0, TAU); ctx.fill(); // trampled ground

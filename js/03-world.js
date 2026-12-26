@@ -187,6 +187,7 @@ function genWorld(level) {
   genDeckGates(w);
   securePickups(w);
   if (typeof genHeight25 === 'function') genHeight25(w, level); // 2.5D heightfield (04j), own RNG, null unless the 2.5D switch is on
+  if (typeof genDress25 === 'function') genDress25(w, level); // 2.5D: debris of old battles (07p-field25), own RNG, nothing in the flat view
   return w;
 }
 

@@ -431,7 +431,7 @@ function mountedHud(p) {
 function terrainRoom(x, y, r, except, rover = false) {
   if (G.world.h25 && !G.player.over25 && h25Solid(x, y, r - 1.5)) return false; // 2.5D cliffs, unless he is diving off one (04m)
   for (const b of rocksAt(x,y)) {
-    if (rover && !b.gate && b.r <= 24) continue;
+    if (rover && !b.gate && !b.dress && b.r <= 24) continue;
     if (d2(x,y,b.x,b.y) < (r + b.r * .95) ** 2) return false;
   }
   for (const e of EMP.list) if (e !== except && e.hp > 0 && empDist2(e,x,y) < (r + (e.d.kind==='wall' ? e.d.th : e.d.r)) ** 2) return false;
