@@ -138,7 +138,7 @@ function steerMissiles(dt) {
     if (m.tgt && m.tgt.hp > 0 && m.t > 0.1) ang += clamp(angDiff(ang, Math.atan2(m.tgt.y - b.y, m.tgt.x - b.x)), -LOCK_TURN * dt, LOCK_TURN * dt);
     b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp;
     if (G.world.h25 && m.tgt && m.tgt.hp > 0) s25Home(b, m.tgt);
-    if (Math.random() < dt * 40) { const q = part(b.x - Math.cos(ang) * 8, b.y - Math.sin(ang) * 8, rand(-15, 15), rand(-15, 15), 0.7, 3.5, 'rgba(210,210,210,.4)', 0.94, 9); q.kind = 3; }
+    if (Math.random() < dt * 40 && !air25On()) { const q = part(b.x - Math.cos(ang) * 8, b.y - Math.sin(ang) * 8, rand(-15, 15), rand(-15, 15), 0.7, 3.5, 'rgba(210,210,210,.4)', 0.94, 9); q.kind = 3; }
   }
 }
 
@@ -271,7 +271,7 @@ function drawArsGround(vis) {
 function drawArsAir(vis) {
   const go = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
-  for (const m of ARS.missiles) { // exhaust flame behind each Kestrel missile
+  if (!air25On()) for (const m of ARS.missiles) { // exhaust flame behind each Kestrel missile
     const b = m.b; if (!b.on || b.blast !== m.blast || !vis(b.x, b.y, 30)) continue;
     const a = Math.atan2(b.vy, b.vx), fl = 10 + Math.random() * 8;
     ctx.strokeStyle = 'rgba(255,180,90,.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(a) * fl, b.y - Math.sin(a) * fl); ctx.stroke();

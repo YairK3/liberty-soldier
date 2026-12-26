@@ -203,6 +203,7 @@ function drawShot(b) {
   if (b.from === 1) { ctx.strokeStyle = 'rgba(200,255,58,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.fillStyle = b.color; ctx.strokeStyle = 'rgba(20,30,0,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, TAU); ctx.fill(); ctx.stroke(); return true; } // acid: green with a trail
   if (b.blast) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(lightSprite('255,170,70'), b.x - 16, b.y - 16, 32, 32); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; ctx.fillStyle = '#fff2c0'; ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, TAU); ctx.fill(); return true; }
   if (b.flame) {
+    if (air25On()) return true; // 2.5D: 07p-air25
     const age = 1 - b.life / b.max;
     ctx.globalAlpha = clamp(1 - age, 0, 1) * 0.8;
     ctx.fillStyle = age < 0.3 ? '#ffe08a' : age < 0.6 ? '#ff9a3a' : '#e0481a';
@@ -381,7 +382,7 @@ function draw(dt) {
 
   // arc thrower bolts: jagged, flickering lines
   const gunZ = V25.on ? v25Lift(groundZ(p.x, p.y) + V25.AIM_Z) : 0; // 2.5D: bolts and tracers fly at gun height
-  if (G.arcs.length) {
+  if (G.arcs.length && !air25On()) { // 2.5D: 07p-air25
     if (gunZ) ctx.translate(0, gunZ);
     ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const ar of G.arcs) {
@@ -596,6 +597,7 @@ function soldierLit(cx, cy, rx, ry, lx, ly, k) {
 }
 /* smoke grenade clouds: overlapping soft grey puffs that churn slowly; drawn over the bugs, under the soldier */
 function drawSmokes(vis) {
+  if (air25On()) return; // 2.5D: 07p-air25
   for (const s of G.smokes) {
     if (!vis(s.x, s.y, s.R + 40)) continue;
     const fade = Math.min(1, s.life / 2) * Math.min(1, (s.max - s.life) / 0.3);

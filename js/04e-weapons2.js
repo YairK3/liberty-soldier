@@ -255,6 +255,7 @@ function drawW2Ground(vis) { // spent tubes on the ground (and in the air for a 
   }
 }
 function drawW2Fx() {
+  if (air25On()) return; // 2.5D: 07p-air25
   const p = G.player, go = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (const b of W2.bolts) { // charge cannon bolt: a thick white-blue line that thins out
@@ -290,6 +291,7 @@ function drawW2Fx() {
 }
 /* light and glow maps (called from renderLighting) */
 function w2Lights(L, E) {
+  if (air25On()) return; // 2.5D: 07p-air25
   for (const b of W2.bolts) { const f = b.life / b.max; for (let k = 0; k <= 4; k++) { const x = b.x0 + (b.x1 - b.x0) * k / 4, y = b.y0 + (b.y1 - b.y0) * k / 4; L(x, y, 120, '140,225,255', 0.6 * f); E(x, y, 30, '170,235,255', f); } }
   const bm = W2.beam; if (bm) for (let k = 0; k <= 3; k++) { const x = bm.x0 + (bm.x1 - bm.x0) * k / 3, y = bm.y0 + (bm.y1 - bm.y0) * k / 3; L(x, y, 70, '255,110,50', 0.5); E(x, y, 14 + 8 * bm.ramp, '255,140,70', 0.8); }
   const p = G.player;
