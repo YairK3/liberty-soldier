@@ -36,6 +36,9 @@ A 2D top-down shooter inspired by Helldivers. The player drops onto an alien pla
 - Draw budget: lighting + post costs about 1 ms per frame on a laptop. New glowing things go into `renderLighting()` (light map for illumination, glow map for bloom), not as extra full-screen passes.
 - Esc: cancels a ready beacon, then closes the call-in menu, then pauses. The game pauses itself on blur or when the tab is hidden.
 
+## Dev mode
+`?dev` in the address (`DEV` in 01-core.js; works with `?view=25d`) unlocks all 12 missions of sector 1, every stratagem, weapon, attachment, ship module, trim and the top veteran rank. It saves to `hive_drop_v1_dev` (seeded from the real save), so the real save is never written; the sector never advances. New locks must honour `DEV`.
+
 ## Save
 `localStorage['hive_drop_v1']` (the key keeps the game's first name, Hive Drop, so old saves load; don't rename it): `{ level, best, wins, kills, deaths, sound, vol, sfxVol, musVol, loadout, gfx, difficulty, melee, tutDone, samples: { c, r }, unlocked, primary, booster, lib, sector, ship, order, medals }` (`loadout` = up to 5 stratagem ids; invalid ids are dropped by `cleanLoadout`), merged over defaults on load. Only written when a mission ends, sound is toggled or a volume slider is released; there is no mid-mission save.
 

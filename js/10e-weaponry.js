@@ -319,7 +319,7 @@ function wpyDetailHtml(id) {
 function wpyAttOpts(slot) { return ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === slot)); }
 /* the attachment editor; keeps 04g's #attPanel contract (.att-b with data-slot/data-att, eight .att-stats rows) */
 function wpyCustHtml(id, hover) {
-  const rec = (SAVE.wpn && SAVE.wpn[id]) || { k: 0 }, s = cfgState(id), lv = wpnLevelOf(rec.k), nx = ATT_XP[lv], pv = ATT_XP[lv - 1], f = nx == null ? 1 : (rec.k - pv) / (nx - pv);
+  const rec = (SAVE.wpn && SAVE.wpn[id]) || { k: 0 }, s = cfgState(id), lv = wpnLevel(id), nx = ATT_XP[lv], pv = ATT_XP[lv - 1], f = nx == null ? 1 : (rec.k - pv) / (nx - pv);
   const sel = {}; for (const a of attEquipped(id)) sel[ATTACH[a].slot] = a;
   const pre = Object.assign({}, sel); if (hover) { if (hover[1] === 'none') delete pre[hover[0]]; else pre[hover[0]] = hover[1]; }
   let h = '<div class="t-panel wpy-cust" id="attPanel"><div class="t-div"><span>' + (s.ci < 3 ? 'CONFIG ' + (s.ci + 1) : 'STOCK') + ' · ATTACHMENTS</span><em>LVL ' + lv + '</em></div>' +
