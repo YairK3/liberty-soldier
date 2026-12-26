@@ -1,7 +1,12 @@
 // The Tithe's bases in the 2.5D view (js/07s-tithe-bases25.js): art asked for only on its missions, every building drawn upright, damaged and
 // destroyed, and nothing of it loaded or drawn top-down.   node tests/tithe-bases25.mjs [webgl]
 import { game } from './harness.mjs';
+import fs from 'node:fs';
 const failures = [], check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
+// every script shares one global scope, so a name used twice quietly replaces the other file's function
+const names = f => [...fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8').matchAll(/^(?:function|const|let|var) +([\w$]+)/gm)].map(m => m[1]), own = '07s-tithe-bases25.js';
+const mine = new Set(names(own)), taken = fs.readdirSync(new URL('../js/', import.meta.url)).filter(f => f.endsWith('.js') && f !== own).flatMap(f => names(f).filter(n => mine.has(n)).map(n => n + ' in ' + f));
+check(!taken.length, 'no function name is shared with another file' + (taken.length ? ': ' + taken.join(', ') : ''));
 const R = process.argv[2] === 'webgl' ? '?webgl' : '?canvas2d';
 async function view(query, on) {
   console.log(query);
@@ -26,9 +31,12 @@ async function view(query, on) {
     startMission(14); out.circuit = !!(G.world.sabotage && G.world.gates.length); await paintLoadAll(paintBiomeOf(G.world), null, 60000); G.state = 'play'; G.intro = null; const g = G.world.gates[0]; p.dropT = 0; Object.assign(G.player, { x: g.x + 60, y: g.y + 90, dropT: 0 });
     const look = () => { seen = new Map(); G.cam.x = g.x; G.cam.y = g.y; draw(1 / 60); return seen.has('tb-fence') ? [...seen.get('tb-fence')].map(i => i >> 5).filter((v, i, a) => a.indexOf(v) === i).join() : ''; };
     out.fence = [look()]; g.hp = g.max * 0.3; out.fence.push(look()); damageGate(g, 999); out.fence.push(look());
+    startMission(2); out.evac = !!G.world.evac; await paintLoadAll(paintBiomeOf(G.world), null, 60000); G.state = 'play'; G.intro = null; // the shelter's console, next to ours
+    if (out.evac) { const c = G.world.evac.con; Object.assign(G.player, { x: c.x + 60, y: c.y + 60, dropT: 0 }); G.cam.x = c.x; G.cam.y = c.y; draw(1 / 60); }
     pl25Cell = cell; out.asked = Object.keys(PAINT.img).filter(k => k.includes('/tb-')).length; out.left = V25Q.n; out.mem = 0; for (const k in PL25.at) if (k.startsWith('tb-')) for (const l in PL25.at[k].f) { const im = pimg(PL25.at[k].f[l]); if (im) out.mem += im.naturalWidth * im.naturalHeight * 4 / 1e6; }
     return out;
   }, on);
+  check(r.evac, 'an evacuation mission draws its console');
   if (on) {
     check(r.swarm === 0 && !r.off5 && r.tithe > 20 && r.grid > r.tithe && r.swarm7 && r.seven > 0 && r.seven < 20, 'the art belongs to Tithe missions, decks and fences only to a Dead Circuit');
     check(r.ready, 'the art is in after loading'); check(r.fab && r.open, 'the fabricator stands, and its hatches open');

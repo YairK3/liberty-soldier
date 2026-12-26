@@ -169,7 +169,7 @@ function tb25Site(q, dd, vis) {
     v25Put(drawSiteCrate25, q); if (dd < 360 * 360 && !G.termPanel) V25Q.add(SI25.top, drawTitheLabel25, q); return true;
   }
   v25Put(q.k === 'aa' ? drawFlak25 : q.k === 'mortar' ? drawPit25 : drawPylon25, q);
-  if (q.k === 'watch') { if (!q.con25) q.con25 = { x: q.con.x, y: q.con.y, q }; v25Put(drawConsole25, q.con25); if (!q.dead && !q.off && q.meter > 0.02) V25Q.add(SI25.top, drawWatchMeter25, q); }
+  if (q.k === 'watch') { if (!q.con25) q.con25 = { x: q.con.x, y: q.con.y, q }; v25Put(drawTbConsole25, q.con25); if (!q.dead && !q.off && q.meter > 0.02) V25Q.add(SI25.top, drawWatchMeter25, q); }
   if (!q.dead && dd < 330 * 330 && !G.termPanel && (!q.off || dd < 200 * 200)) V25Q.add(SI25.top, drawTitheLabel25, q);
   return true;
 }
@@ -213,7 +213,7 @@ function drawWatchBeam25(q) { // the light itself, from the lamp down to the gro
   const s = (0.35 + 0.65 * DN.dark) * (0.8 + 0.4 * (q.meter || 0)); g.addColorStop(0, 'rgba(' + col + ',' + 0.5 * s + ')'); g.addColorStop(0.35, 'rgba(' + col + ',' + 0.16 * s + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); ctx.fillStyle = g;
   const e = i => { const a = q.sweep - WATCH_HALF + i / 8 * WATCH_HALF * 2; ctx.lineTo(q.x + Math.cos(a) * D, gy + Math.sin(a) * D); }; ctx.beginPath(); ctx.moveTo(X, Y); for (let i = 0; i <= 8; i++) e(i); ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = go;
 }
-function drawConsole25(c) {
+function drawTbConsole25(c) {
   const P = PL25, q = c.q, live = !q.dead && !q.off, near = d2(G.player.x, G.player.y, c.x, c.y) < 44 * 44; if (P.shade && live && near) pods25Ring(c.x, c.y, 20, 'rgba(255,240,160,.7)', 2);
   pl25Begin(c.x, c.y); P.ga = near ? 1 : 0.6 + 0.3 * Math.sin(G.t * 5); pl25Cell('tb-con', q.dead ? 2 : q.off ? 1 : 0); pl25End();
 }
@@ -226,7 +226,7 @@ function drawTitheLabel25(q) {
   ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(txt, q.x, y); ctx.fillStyle = col; ctx.fillText(txt, q.x, y);
   if (!fort && q.hp < q.max && !q.off) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(q.x - 24, y + 6, 48, 5); ctx.fillStyle = OUT_DEF[q.k].col; ctx.fillRect(q.x - 24, y + 6, 48 * clamp(q.hp / q.max, 0, 1), 5); }
 }
-pl25Shadows('drawFab25', 'drawVent25', 'drawFlak25', 'drawPit25', 'drawPylon25', 'drawConsole25', 'drawToss25', 'drawFence25', 'drawFencePost25', 'drawSiteCrate25');
+pl25Shadows('drawFab25', 'drawVent25', 'drawFlak25', 'drawPit25', 'drawPylon25', 'drawTbConsole25', 'drawToss25', 'drawFence25', 'drawFencePost25', 'drawSiteCrate25');
 
 /* ---------- shots and destruction ---------- */
 function tb25Kill(q) { // outKill, on top of its own blast: the head is thrown off, the magazine cooks off, the wreck burns
