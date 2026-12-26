@@ -110,13 +110,14 @@ function drawTi25Wreck(d) { if (PL25.shade ? TI25_U[d.type] && ti25On() : !ti25W
 /* ---------- the Collector: high over everything, down in flames, a wreck that stays a while ---------- */
 function ti25Ship(d) {
   const P = PL25, s = dropShip(d), m = P.meta['ti-ship'], z = s.h * TI25.SHIP_Z, i = pl25Yaw(Math.atan2(d.dy, d.dx) + s.spin, 16), a = i / 16 * TAU, run = d.t < DROP_ARRIVE || d.end;
-  pl25Begin(s.x, s.y, z); P.fl = Math.min(0.6, d.flash * 6); P.ga = 1; P.a = clamp(d.t * 3, 0, 1); pl25Cell('ti-ship', i, 0, 0, 0);
+  pl25Begin(s.x, s.y, z); P.fl = Math.min(0.6, d.flash * 6); P.ga = 1; P.a = clamp(d.t * 3, 0, 1);
+  if (!P.shade && d.t >= DROP_ARRIVE && d.spawned < d.n) { const go = ctx.globalCompositeOperation, y0 = -z * V25.KZ, w = 34, g = ctx.createLinearGradient(0, y0, 0, 0); g.addColorStop(0, 'rgba(255,80,45,.34)'); g.addColorStop(1, 'rgba(255,60,40,0)'); // the bay's red light on the drop zone
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-w * 0.6, y0); ctx.lineTo(w * 0.6, y0); ctx.lineTo(w * 1.7, 0); ctx.lineTo(-w * 1.7, 0); ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = go; }
+  pl25Cell('ti-ship', i, 0, 0, 0);
   if (!P.shade) {
     P.fl = 0; const fk = 0.75 + 0.25 * Math.sin(G.t * 41 + d.x);
     for (const e of m.engines) pl25Lamp(a, e, '255,120,60', 26, 0.8 * fk); if (run) for (const e of m.jets) pl25Lamp(a, e, '255,150,80', 22, fk);
     if (Math.sin(G.t * 9) > 0) for (const e of m.lamps) pl25Lamp(a, e, '255,60,40', 10, 0.9);
-    if (d.t >= DROP_ARRIVE && d.spawned < d.n) { const go = ctx.globalCompositeOperation, y0 = -z * V25.KZ, w = 34, g = ctx.createLinearGradient(0, y0, 0, 0); g.addColorStop(0, 'rgba(255,80,45,.34)'); g.addColorStop(1, 'rgba(255,60,40,0)'); // the bay's red light on the drop zone
-      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-w * 0.6, y0); ctx.lineTo(w * 0.6, y0); ctx.lineTo(w * 1.7, 0); ctx.lineTo(-w * 1.7, 0); ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = go; }
   }
   pl25End(); if (P.shade) return;
   if (d.down && G.state === 'play') { ti25Smoke(s.x + rand(-26, 26), s.y + rand(-20, 20), z + 40, 13, 0.5); return; }
