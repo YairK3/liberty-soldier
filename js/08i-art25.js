@@ -32,4 +32,4 @@ function art25Waiting(w, dt) { // frame(): true while the drop has to wait
   return g || art25Left() > 0;
 }
 function art25Mem() { const mb = v => Math.round(v / 1048576); // for tests and the console: textures in use, MB
-  let t = 0; if (T25R.gl && T25R.tex) t = (2048 * 2048 + 1024 * 1024) * 4 * 1.34 * T25R.mats.length; return { glx: mb(GLX.texBytes || 0), ground: mb(t), total: mb((GLX.texBytes || 0) + t), sheets: ART25.names ? ART25.names.size : 0 }; }
+  let t = 0; if (T25R.gl && T25R.kit) t = (2048 * 2048 + 1024 * 1024) * 4 * 1.34 * T25R.kit.mats.length; return { glx: mb(GLX.texBytes || 0), ground: mb(t), total: mb((GLX.texBytes || 0) + t), sheets: ART25.names ? ART25.names.size : 0 }; }

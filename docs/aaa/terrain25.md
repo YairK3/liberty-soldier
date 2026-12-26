@@ -1,4 +1,4 @@
-# 2.5D ash terrain
+# 2.5D terrain
 
 Behind the 2.5D switch (off by default). `docs/25d.md` is the shared contract and wins over this file.
 
@@ -28,8 +28,16 @@ trenches: [{ pts, w, d }], craters: [{ x, y, r, d }] }`, `h25At(x, y)`, `h25Clif
 Materials: `python3 tools/bake/mats25_fetch.py`, then `mats25.py`. After any sprite bake run `node tools/bake/t25-table.mjs`: it writes the
 layouts into the `T25S` table of `js/07o-scenery25.js`.
 
+## Kits: one per planet
+`T25_KITS[pal.deco]` (top of `js/07o-terrain25.js` lists every field) holds what differs between planets: materials, the material part of the
+ground shader, masks, sprite sheets, rock skins, scenery, lights, nest sheets. Ash is at the end of that file; `js/07o-hive25.js` and
+`js/07o-frost25.js` hold the others. The heights, the ray march, tiles, craters, strips, sprite drawing and the Swarm nest are shared.
+A planet without a kit keeps the old ground and gets no heights (`h25Want`). Only one kit is in memory: `t25GL(kit)` swaps the shader and
+materials, `js/08i-art25.js` lets go of the sheets. Hive, sinkhole and skeleton sheets load only for missions that have them (`T25_ONLY`). Sheets are prefixed `hv-` / `fr-`; `t25-table.mjs` sorts them by prefix.
+The shader is `T25_FS_A` + kit `glsl` + `T25_FS_B` (`t25FS`), with `fns` before main and `post` on the lit colour.
+
 ## At run time
-Active when `t25Ready(w)`: the 2.5D view is on, the world is ash, painted art is on, every file has loaded and WebGL2 works (a software one is
+Active when `t25Ready(w)`: the 2.5D view is on, the planet has a kit, painted art is on, every file has loaded and WebGL2 works (a software one is
 enough). Otherwise the old ground is drawn, squashed. Top-down loads none of these files and takes none of these paths.
 
 **Ground, `js/07o-terrain25.js`.** The 256-unit tiles and their scheduling (`drawGround`, 07-art) stay; `bakeTileJob` hands a tile to

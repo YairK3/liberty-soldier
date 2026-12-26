@@ -19,9 +19,10 @@ const H25 = {
 /* Heights are built when: window.__25d says so (tests, debugging), ?h25 is in the address, or the 2.5D view is on (js/01b-view25d.js) for an
    ash planet and the terrain art is loaded (it defines window.h25Changed): never cliffs that nobody can see. */
 const H25_ASK = (() => { try { return new URLSearchParams(location.search).has('h25'); } catch (e) { return false; } })();
+const h25Kit = w => typeof T25_KITS !== 'undefined' && w.pal && T25_KITS[w.pal.deco] || null; // the planet's 2.5D ground (07o)
 function h25Want(w) {
   if (window.__25d != null) return !!window.__25d;
-  return H25_ASK || (V25.on && w.pal.deco === 'ash' && typeof window.h25Changed === 'function');
+  return H25_ASK || (V25.on && !!h25Kit(w) && typeof window.h25Changed === 'function');
 }
 function h25W() { return G.world && G.world.h25; }
 
@@ -70,13 +71,13 @@ function genHeight25(w, level) {
   const rnd = mulberry32((level * 7919) ^ 0x25d25d), C = H25.CELL;
   const nx = Math.ceil(w.W / C) + 1, ny = Math.ceil(w.H / C) + 1;
   const hf = w.h25 = { cell: C, nx, ny, H: new Float32Array(nx * ny), M: new Uint8Array(nx * ny), C: new Uint8Array(nx * ny).fill(255), cliffs: [], ramps: [], trenches: [], craters: [] };
-  const keep = h25Clear(w), ash = w.pal && w.pal.deco === 'ash';
+  const keep = h25Clear(w), ash = w.pal && w.pal.deco === 'ash', kit = V25.on && h25Kit(w);
   const nearKey = (x, y, pad) => keep.some(k => d2(x, y, k[0], k[1]) < (k[2] + pad) ** 2);
   const hardNear = (x, y, pad) => keep.some(k => !k[3] && d2(x, y, k[0], k[1]) < (k[2] + pad) ** 2);
   const rockNear = (x, y, pad) => w.rocks.some(rk => d2(x, y, rk.x, rk.y) < (rk.r + pad) ** 2);
 
   // plateaus: a stepped cliff all round, reached by ramps
-  const plN = (ash ? 5 : 3) + ((rnd() * 2) | 0);
+  const plN = (kit ? kit.plateaus || 3 : ash ? 5 : 3) + ((rnd() * 2) | 0);
   for (let t = 0; t < 1500 && hf.cliffs.length < plN; t++) {
     const f = 1 - t / 1500 * 0.5; // smaller and tighter the longer it takes to find room
     const R = (150 + rnd() * 150) * f, cx = R + 120 + rnd() * (w.W - 2 * R - 240), cy = R + 120 + rnd() * (w.H - 2 * R - 240);
@@ -114,7 +115,7 @@ function genHeight25(w, level) {
     hf.cliffs.push(cl); for (const r of ramps) { r.top = cl; hf.ramps.push(r); }
   }
   // trenches: sunken lanes with walkable sides, cover from flat fire
-  const trN = (ash ? 5 : 3) + ((rnd() * 2) | 0);
+  const trN = (kit ? kit.trenches || 3 : ash ? 5 : 3) + ((rnd() * 2) | 0);
   for (let t = 0; t < 600 && hf.trenches.length < trN; t++) {
     let x = 200 + rnd() * (w.W - 400), y = 200 + rnd() * (w.H - 400), a = rnd() * TAU;
     const d = Math.round(24 + rnd() * 16), wd = Math.round(Math.max(64, d * 1.5 + 20 + rnd() * 16)), pts = [[x, y]];
