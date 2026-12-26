@@ -62,13 +62,34 @@ function g25Tracer(b) { return b.from !== 1 && !b.blast && !b.flame; }
 const G25C = new Map();
 function g25Col(c) { let r = G25C.get(c); if (r === undefined) { const m = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(c || ''); if (m) { const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]; r = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).join(','); } else r = '255,190,90'; G25C.set(c, r); } return r; }
 
+/* the soldier's lamp in 2.5D: one smooth cone (the flat one is clipped by its texture's edge, which the tilted view shows), dimmer over snow,
+   which throws nearly all of it back and turned plain white */
+const G25T = { cone: null, air: null };
+const g25Snow = () => G.world.pal.deco === 'frost' ? 0.36 : 1;
+function g25TorchBake(wide, edge, near, far) { // light from (0, H/2) to the right; wide = half angle where it is gone, edge = share of it that is soft
+  const W = 512, H = 640, c = fxCanvas(W, H), g = c.getContext('2d'), I = g.createImageData(W, H), D = I.data;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+    const dy = y + 0.5 - H / 2, r = Math.hypot(x + 0.5, dy) / W, a = Math.atan2(Math.abs(dy), x + 0.5) / wide; if (r >= 1 || a >= 1) continue;
+    const q = clamp((1 - a) / edge, 0, 1), s = q * q * (3 - 2 * q), f = 1 - r, hot = Math.exp(-a * a * 14) * 0.25;
+    D[i] = 255; D[i + 1] = 255; D[i + 2] = 255; D[i + 3] = 255 * Math.min(1, s * (far + (near - far) * f * f) * Math.min(1, f * 2.2) * (1 + hot)); }
+  g.putImageData(I, 0, 0); return c;
+}
+function g25Torch(lg, p, a, len, al, narrow = 1) {
+  const T = G25T.cone || (G25T.cone = g25TorchBake(0.54, 0.62, 0.95, 0.5)), h = len * 1.25 * narrow;
+  lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = Math.min(1, a * g25Snow() * (al > 1 ? 1.2 : 1)); lg.drawImage(T, 0, -h / 2, len, h); lg.restore();
+}
+function g25TorchAir(gg, p, a, len) { // dust in the beam, for the glow map
+  const T = G25T.air || (G25T.air = g25TorchBake(0.5, 0.9, 0.8, 0.12)), h = len * 1.25;
+  gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = Math.min(1, a * g25Snow()); gg.drawImage(T, 4, -h / 2, len, h); gg.restore();
+}
+
 function g25Ground() { if (g25On()) g25Frame(() => { fx25DrawGround(); sky25DrawGround(); }); }
 /* the lights of the frame, then the relit scene. lm = the game's light map (FX.light). False = not handled, multiply as before */
 function g25Light(lm) {
   if (!LIT25.on) return false;
   lit25FromEvents(); if (fx25On()) { fx25Lights(); haz25Lights(); sky25Lights(); }
   const p = G.player, t = ATM.torch; // the soldier's lamp gives shape to what stands around him; its cone is in the light map
-  if (!p.dead && p.dropT <= 0 && t > 0.05) lit25Light(p.x + Math.cos(p.ang) * 14, p.y + Math.sin(p.ang) * 14, d25G(p.x, p.y) + (p.z || 0) + 30, 260, '255,228,196', 0.4 * t, true);
+  if (!p.dead && p.dropT <= 0 && t > 0.05) lit25Light(p.x + Math.cos(p.ang) * 14, p.y + Math.sin(p.ang) * 14, d25G(p.x, p.y) + (p.z || 0) + 30, 260, '255,228,196', 0.4 * t * g25Snow(), true);
   LIT25.sunK = clamp(1 - DN.dark * 1.05, 0, 1);
   return lit25Pass(lm);
 }

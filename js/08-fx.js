@@ -209,14 +209,14 @@ function renderLighting(w, sx, sy, vis, dt) {
     L(p.x, p.y, 430, '150,140,130', 0.35 * (0.12 + 0.88 * TK));
     L(p.x, p.y, 210, '255,225,190', 0.6 * (0.1 + 0.9 * TK));
     if (TK > 0.02) {
-      lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.95 * TK;
-      lg.drawImage(FX.cone, 0, -260, 560 * AL, 520); if (AL > 1) { lg.globalAlpha = 0.45 * TK; lg.drawImage(FX.cone, 0, -180, 620 * AL, 360); } lg.restore(); // rail light (04g)
+      if (g25On()) g25Torch(lg, p, 0.95 * TK, 560 * AL, AL); else { lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.95 * TK;
+      lg.drawImage(FX.cone, 0, -260, 560 * AL, 520); if (AL > 1) { lg.globalAlpha = 0.45 * TK; lg.drawImage(FX.cone, 0, -180, 620 * AL, 360); } lg.restore(); } // rail light (04g)
       castShadows(lg, w, p.x, p.y, 520 * AL, 0.75 * TK, amb, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62)); // rocks block the flashlight
     }
     { // volumetric beam: dust in the air catches the light, stronger at night and in fog; rocks cut it off (a shadow wedge is erased
       // from the glow map, so this goes first, before any other glow is drawn into it)
       const dk = DN.dark, fogK = w.weather && !G.tut ? WX.dens : 0, vk = TK * (0.14 + dk * 0.2 + fogK * 0.16);
-      if (vk > 0.01) { gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = vk; gg.drawImage(FX.beam, 4, -200 * AL, 470 * AL, 400 * AL); gg.restore();
+      if (vk > 0.01) { if (g25On()) g25TorchAir(gg, p, vk, 470 * AL); else { gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = vk; gg.drawImage(FX.beam, 4, -200 * AL, 470 * AL, 400 * AL); gg.restore(); }
         castShadows(gg, w, p.x, p.y, 470 * AL, 1, null, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62), true); }
       gg.globalCompositeOperation = 'lighter'; }
     if (!(typeof SOL2 !== 'undefined' && SOL2.t === G.t) && PL25.solT !== G.t && !(V25.on && (p.mech || p.car))) E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor (the painted soldier has its own visor glow)

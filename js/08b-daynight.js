@@ -133,7 +133,7 @@ function dnLights(L, E, lg, gg, amb, w, vis) {
   const d = DN, p = G.player, t = G.t;
   if (FX.glowStrength) atmGlow(gg); // sun and moon shafts in the air (08c-atmos)
   if (d.dark > 0.05 && !p.dead && p.dropT <= 0 && !p.mech && !(G.shuttle && G.shuttle.state === 'leave')) { // at night the flashlight throws further
-    lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.6 * d.dark; lg.drawImage(FX.cone, 0, -150, 780 * attLight(), 300); lg.restore();
+    if (g25On()) g25Torch(lg, p, 0.6 * d.dark, 780 * attLight(), 1, 0.58); else { lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = 0.6 * d.dark; lg.drawImage(FX.cone, 0, -150, 780 * attLight(), 300); lg.restore(); }
   }
   if (d.dark > 0.05) for (const a of G.aliens) { // bug eyes glow in the dark
     if (a.emerge > 0 || a.under || a.colo || !vis(a.x, a.y, 40) || (a.stalk && !stalkerSeen(a))) continue;

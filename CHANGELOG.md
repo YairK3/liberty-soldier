@@ -3,6 +3,7 @@
 ## 2026-12-26 · 2.5D view, the rest of the game (off by default)
 - 2.5D view: each mission now loads only its own art before the drop, with a thin progress bar on the dark screen, and lets go of the last mission's. A fight needs about 200 MB less graphics memory.
 - 2.5D view: fire whirls are now tall turning columns of fire that lean, throw embers and light the ground, and cryo geysers shoot up as jets of steam with a ring of frost and flying ice, from a cracked hole in the ice.
+- 2.5D view: the flashlight has a soft edge and no longer turns snow plain white, so you can see what stands in its light. The soldier now rises to the right height with the jump pack.
 
 ## 2026-12-26 · Dev mode
 - Add `?dev` to the game's address to test with every mission, weapon, stratagem, ship module, attachment and armour trim unlocked. It plays on its own copy of your save, so your real progress stays as it is.
