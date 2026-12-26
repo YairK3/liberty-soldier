@@ -131,7 +131,7 @@ function fx25P(k, x, y, h, vx, vy, vh, life, s0, s1) { // a particle, with every
   let i = FX25.fr, n = 0; while (P[i].on || P[i].listed) { i = i + 1 === FX25.N ? 0 : i + 1; if (++n >= FX25.N) return FX25.spare || (FX25.spare = {}); } FX25.fr = i + 1 === FX25.N ? 0 : i + 1;
   const q = P[i]; q.on = true; q.k = k; q.x = x; q.y = y; q.h = h; q.gz = d25G(x, y); q.vx = vx; q.vy = vy; q.vh = vh; q.t = 0; q.life = life; q.s0 = s0; q.s1 = s1;
   q.r = q.g = q.b = 255; q.a = 1; q.v = (Math.random() * 4) | 0; q.rot = Math.random() * TAU; q.spin = 0; q.drag = 0; q.grav = 0; q.wind = 0; q.rise = 0; q.fin = 0; q.fout = 0.5; q.delay = 0;
-  q.heat = 0; q.cool = 1; q.hot = 1; q.str = 0; q.len = 0; q.flick = 0; q.trail = 0; q.tt = 0; q.tex = null; q.cap = null; q.ca = q.cp = q.cr = 0; q.sh = 0; q.ng = false; q.splat = 0; q.lift = 0; q.sx = q.sy = 0; q.flip = Math.random() < 0.5 ? -1 : 1;
+  q.heat = 0; q.cool = 1; q.hot = 1; q.str = 0; q.len = 0; q.flick = 0; q.trail = 0; q.tt = 0; q.tex = null; q.cap = null; q.orb = null; q.fill = 0; q.ca = q.cp = q.cr = 0; q.sh = 0; q.ng = false; q.splat = 0; q.lift = 0; q.sx = q.sy = 0; q.flip = Math.random() < 0.5 ? -1 : 1;
   q.listed = true; FX25.ORD[FX25.n++] = i; return q;
 }
 function fx25Puff(x, y, h, vx, vy, vh, life, s0, s1, r, g, b, a) { const q = fx25P(FX25_PUFF, x, y, h, vx, vy, vh, life, s0, s1); q.r = r; q.g = g; q.b = b; q.a = a; q.spin = rand(-0.5, 0.5); return q; }
@@ -154,6 +154,7 @@ function fx25Update(dt) {
     if (q.delay > 0) { q.delay -= dt; continue; }
     q.t += dt; if (q.t >= q.life) { q.on = false; q.listed = false; m--; continue; }
     if (q.drag) { const d = Math.exp(-q.drag * dt); q.vx *= d; q.vy *= d; q.vh *= d; }
+    if (q.orb) { q.h += q.vh * dt; haz25Orb(q, q.orb); q.rot += q.spin * dt; continue; } // part of a fire whirl (08j-hazard25)
     if (q.cap) { // carried round the rolling ring of a mushroom cap: up through the middle, out over the top, down the outside
       const c = q.cap; q.cp -= c.w * dt; const R = c.R * q.cr + Math.cos(q.cp) * c.rho; q.x = c.x + Math.cos(q.ca) * R; q.y = c.y + Math.sin(q.ca) * R; q.h = c.h + Math.sin(q.cp) * c.rho * 1.1 + q.lift * c.r; q.rot += q.spin * dt; continue; }
     q.vh += (q.rise - q.grav) * dt; q.x += (q.vx + wx * q.wind) * dt; q.y += (q.vy + wy * q.wind) * dt; q.h += q.vh * dt; q.rot += q.spin * dt;
@@ -358,6 +359,7 @@ function fx25Draw() {
       let d = Math.round((sunA - q.rot) * DS) % FX25_DIRS; if (d < 0) d += FX25_DIRS;
       ctx.globalCompositeOperation = 'source-over'; fx25Q(A.lit, d * C, v, C, C, q.x, yy, S, S, q.rot, 1, q.r * ar, q.g * ag, q.b * ab, a);
       ctx.globalCompositeOperation = 'lighter';
+      if (q.fill) fx25Q(A.lit, ((d + 8) % FX25_DIRS) * C, v, C, C, q.x, yy, S, S, q.rot, 1, q.r * ar * q.fill, q.g * ag * q.fill, q.b * ab * q.fill, a); // steam: light goes through it, so its far side is not dark
       if (l[0] > 0.03) { d = Math.round((l[3] - q.rot) * DS) % FX25_DIRS; if (d < 0) d += FX25_DIRS; const m = 0.62 * (1 - 0.7 * Math.max(0, hot)); fx25Q(A.lit, d * C, v, C, C, q.x, yy, S, S, q.rot, 1, (q.r * 0.72 + 46) * l[0] * m, (q.g * 0.72 + 46) * l[1] * m, (q.b * 0.72 + 46) * l[2] * m, a); }
       if (hot > 0) { const f = Math.min(FX25_STG - 1, (1 - hot) * FX25_STG), i = f | 0, w = f - i; fx25Q(A.em, i * C, v, C, C, q.x, yy, S, S, q.rot, 1, 255, 255, 255, Math.min(1, a * 1.1) * (1 - w)); if (w > 0.04 && i < FX25_STG - 1) fx25Q(A.em, (i + 1) * C, v, C, C, q.x, yy, S, S, q.rot, 1, 255, 255, 255, Math.min(1, a * 1.1) * w); }
     } else if (q.k === FX25_ROCK) {
