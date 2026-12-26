@@ -113,6 +113,7 @@ function bulletFab(b) {
 /* a unit rolls out of a vent hatch */
 function fabSpawned(n, h, a) { h.open = 0.6; a.x = h.x + Math.cos(h.ang) * 6; a.y = h.y + Math.sin(h.ang) * 6; a.ang = h.ang; AU.play('fabpress', 0, h.x, h.y); }
 function fabDown(n) {
+  if (tb25FabDown(n)) return; // 2.5D (07s-tithe-bases25)
   for (let i = 0; i < 30; i++) { const a = Math.random() * TAU, sp = rand(80, 260); const q = part(n.x, n.y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1, 1.8), rand(2, 3.6), i % 3 ? '#4a4f55' : '#ff7a3a', 0.97); q.kind = 1; q.h = 4; q.vh = rand(220, 480); }
   blastFx(n.x, n.y, 90); AU.play('bigboom', 0, n.x, n.y);
 }
@@ -305,6 +306,7 @@ function shipCrash(d) {
 function updateMachines(dt) {
   const w = G.world, p = G.player;
   if (!w) return;
+  if (V25.on) tb25Tick(dt); // smoke, fires and falling pieces of the 2.5D bases (07s)
   // fabricators: solid walls, hatches, smoke
   for (const n of w.nests) {
     if (!n.fab) continue;
@@ -313,7 +315,7 @@ function updateMachines(dt) {
     queryAliens(n.x, n.y, FAB_R + ALIEN_REACH);
     for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.d.fly) continue; const r2 = FAB_R + a.r, ex = a.x - n.x, ey = a.y - n.y, e2 = ex * ex + ey * ey; if (e2 < r2 * r2) { const l = Math.sqrt(e2) || 1; a.x = n.x + ex / l * r2; a.y = n.y + ey / l * r2; } }
     for (const h of n.holes) if (h.open > 0) h.open = Math.max(0, h.open - dt);
-    if (d2(n.x, n.y, G.cam.x, G.cam.y) < 1100 * 1100 && Math.random() < dt * (n.dead ? 3 : 4)) { const sx = n.dead ? n.x + rand(-20, 20) : n.x + (Math.random() < 0.5 ? -22 : 24), sy = n.dead ? n.y + rand(-20, 20) : n.y - 30; const q = part(sx, sy, rand(-10, 10), -rand(25, 50), rand(2, 3.5), rand(6, 10), n.dead ? 'rgba(40,36,34,.55)' : 'rgba(90,88,86,.45)', 0.97, 14); q.kind = 3; q.ang = Math.random() * TAU; }
+    if (!tb25On() && d2(n.x, n.y, G.cam.x, G.cam.y) < 1100 * 1100 && Math.random() < dt * (n.dead ? 3 : 4)) { const sx = n.dead ? n.x + rand(-20, 20) : n.x + (Math.random() < 0.5 ? -22 : 24), sy = n.dead ? n.y + rand(-20, 20) : n.y - 30; const q = part(sx, sy, rand(-10, 10), -rand(25, 50), rand(2, 3.5), rand(6, 10), n.dead ? 'rgba(40,36,34,.55)' : 'rgba(90,88,86,.45)', 0.97, 14); q.kind = 3; q.ang = Math.random() * TAU; }
   }
   // units that dropped from above: dust where they land
   for (const a of G.aliens) if (a.dropIn && !a.landed && a.emerge <= 0) {
@@ -514,6 +516,7 @@ function drawMachWreck(d) {
 /* fabricator: an armoured octagon on its pad, vent hatches on the rim, a forge glowing in its roof */
 function fabOct(x, y, R) { const o = []; for (let k = 0; k < 8; k++) { const an = Math.PI / 8 + k * Math.PI / 4; o.push(x + Math.cos(an) * R, y + Math.sin(an) * R); } return o; }
 function drawFab(n) {
+  if (tb25Fab(n)) return; // 2.5D (07s-tithe-bases25)
   if (paintFab(n)) return; // painted art (07g-paint-tithe)
   const x = n.x, y = n.y, H = 16, base = fabOct(x, y, FAB_R + 2), top = fabOct(x, y - H, FAB_R - 8), dead = n.dead;
   ctx.fillStyle = 'rgba(0,0,0,.4)'; mPoly(fabOct(x + 16, y + 20, FAB_R + 6)); ctx.fill(); // shadow
@@ -635,7 +638,7 @@ function machLight(a, L, E) {
 function machLights(L, E, vis) {
   const w = G.world; if (!w) return;
   for (const n of w.nests) {
-    if (!n.fab || !vis(n.x, n.y, 200)) continue;
+    if (!n.fab || !vis(n.x, n.y, 200) || tb25FabLights(n, L)) continue;
     if (n.dead) { L(n.x, n.y - 10, 80, '255,90,40', 0.15); continue; }
     const pu = 0.6 + 0.4 * Math.sin(n.pulse || 0);
     L(n.x - 4, n.y - 18, 150, '255,110,40', 0.45 * pu); E(n.x - 4, n.y - 18, 22, '255,140,60', 0.9 * pu);

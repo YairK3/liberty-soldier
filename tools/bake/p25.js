@@ -429,6 +429,6 @@ function p25sheet(lay, imgs, pick, bg = '#59554f') {
   cs.forEach(([c, s], i) => { const [sx, sy, w, h, ox, oy] = c, b = box[i], X = x + b.l;
     if (s && imgs.s) g.drawImage(imgs.s, s[0], s[1], s[2], s[3], X - s[4] * b.f, base - s[5] * b.f, s[2] * b.f, s[3] * b.f);
     g.drawImage(imgs.c, sx, sy, w, h, X - ox, base - oy, w, h); x += b.l + b.r + 4;
-    for (const k of ['n', 'h']) { g.drawImage(imgs[k], sx, sy, w, h, x, base - oy, w, h); x += w + 4; } x += 8; });
+    for (const k of ['n', 'h']) { if (!imgs[k]) continue; g.drawImage(imgs[k], sx, sy, w, h, x, base - oy, w, h); x += w + 4; } x += 8; });
   return cv;
 }

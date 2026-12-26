@@ -143,7 +143,7 @@ function paintGlowTithe(gg, w, vis) {
   }
   gg.globalAlpha = 1;
   for (const n of w.nests) {
-    if (!n.fab || !vis(n.x, n.y, 200)) continue;
+    if (!n.fab || !vis(n.x, n.y, 200) || tb25On()) continue; // 2.5D: 07s-tithe-bases25
     const c = pimg(n.dead ? 'tithe-fab-dead' : 'tithe-fab') && pTint(n.dead ? 'tithe-fab-dead-glow' : 'tithe-fab-glow', PTI.core); if (!c) continue;
     gg.globalAlpha = n.dead ? 0.5 + 0.2 * Math.sin(G.t * 3 + n.x) : 0.7 + 0.3 * Math.sin(n.pulse || 0); gg.drawImage(c, n.x - 80, n.y - 80, 160, 160);
     const vc = pTint('tithe-vent-glow', PTI.glow); if (vc && pimg('tithe-vent')) for (const h of n.holes) { const st = h.dead ? 3 : h.open > 0 ? (h.open * 4 > 0.75 ? 2 : h.open * 4 > 0.25 ? 1 : 0) : 0, vi = pIdx16(h.ang);
