@@ -29,7 +29,7 @@ const D25 = {
 };
 D25.SX = -V25.SUN[0] / V25.SUN[2]; D25.SY = -V25.SUN[1] / V25.SUN[2]; // ground offset of a shadow per unit of height
 function d25Lit() { return typeof lit25Ctx === 'function' && typeof lit25Atlas === 'function' && typeof LIT25 !== 'undefined' && lit25Enabled(); }
-(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'diapason25', files: () => [] }); // never loaded at boot: d25Preload asks once a worm spawns in 2.5D
+(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'diapason25', files: (b, w) => is25d() && w && w.colo && w.colo.kind === 'worm' ? D25.files.flatMap(f => d25Lit() ? [f, f + '-g', f + '-n', f + '-h'] : [f, f + '-g']) : [] }); // only for its own mission; d25Preload covers a worm spawned anywhere else
 function d25Preload() { if (!is25d() || typeof pimg !== 'function' || !paintOn()) return; D25.asked = true; const lit = d25Lit(); for (const f of D25.files) { pimg(f); pimg(f + '-g'); if (lit) { pimg(f + '-n'); pimg(f + '-h'); } } }
 function d25Ready() { if (!D25.asked || !is25d() || !paintOn()) return false; for (const f of D25.files) if (!pimg(f)) return false; return true; }
 

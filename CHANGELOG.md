@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-26 · Dev mode
+- 2.5D view: each mission now loads only its own art before the drop, with a thin progress bar on the dark screen, and lets go of the last mission's. A fight needs about 200 MB less graphics memory.
 - Add `?dev` to the game's address to test with every mission, weapon, stratagem, ship module, attachment and armour trim unlocked. It plays on its own copy of your save, so your real progress stays as it is.
 
 ## 2026-12-25 · 2.5D view, first step (off by default)
