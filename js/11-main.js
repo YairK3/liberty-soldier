@@ -1,4 +1,5 @@
 /* ===================== main: input wiring, loop ===================== */
+if (DEV) document.body.insertAdjacentHTML('beforeend', '<div id="devTag">DEV MODE</div>');
 const ARROW_OF = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', KeyW: 'U', KeyS: 'D', KeyA: 'L', KeyD: 'R' };
 
 input.onDown = (code, e) => {

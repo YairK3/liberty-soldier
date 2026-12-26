@@ -397,7 +397,7 @@ function codesTable(list) {
 const CAT_NAME = { strike: 'Strikes', defense: 'Defenses', weapon: 'Support weapons', pack: 'Backpacks', supply: 'Supply' };
 function isUnlocked(id) {
   if (!SAVE.unlocked) SAVE.unlocked = START_UNLOCKED.concat((SAVE.loadout || []).filter(x => !START_UNLOCKED.includes(x))); // old saves keep what they had equipped
-  return SAVE.unlocked.includes(id) || !UNLOCK_COST[id];
+  return DEV || SAVE.unlocked.includes(id) || !UNLOCK_COST[id];
 }
 /* the 5-slot tray docks at the bottom of the old Loadout section (sticky). Stratagems are picked on the
    Stratagem Loadout terminal (10e-loadout.js): the tray's button opens it, a slot opens it on that slot. */
