@@ -72,7 +72,7 @@ async function view(query, on) {
   const sw = await page.evaluate(async () => {
     const got = () => Object.keys(PAINT.img).filter(n => n.startsWith('sw25-')).length, o = { asked: got() };
     if (!V25.on) return o;
-    const names = sw25Files(); o.n = names.length; names.forEach(pimg);
+    const names = sw25Files(paintBiomeOf(G.world), G.world); o.n = names.length; names.forEach(pimg);
     for (let i = 0; i < 600 && names.some(n => !PAINT.img[n].ok && !PAINT.img[n].bad); i++) await new Promise(r => setTimeout(r, 50));
     o.bad = names.filter(n => !PAINT.img[n].ok);
     const p = G.player, T = ['skitter', 'hunter', 'spitter', 'spewer', 'brute', 'charger', 'titan', 'burrower', 'flyer'];
@@ -90,8 +90,12 @@ async function view(query, on) {
       at(0, 0, 0); at(5, 9, 1); at(60, 50, 0); drawCorpses25(() => true); o.queued = V25Q.n - q0; V25Q.n = q0; for (const d of DECALS) d.on = false; }
     ctx.restore();
     // the shape of legs, flyers and bodies: every sheet has the cells of its colour sheet
-    o.shape = [...T.filter(t => !L25(t, 'dn') || (t !== 'titan' && !L25(t, 'tn'))), ...Object.keys(SWL25.legs).filter(k => SWL25.legs[k].s && (pimg('sw25-legs-' + k + '-n') || {}).naturalWidth !== (pimg('sw25-legs-' + k) || {}).naturalWidth), ...(SWL25.flyer25.nh ? [] : ['flyer25'])];
-    function L25(t, l) { const q = SWL25.types[t], im = q[l] && pimg('sw25-' + t + '-' + l); return im && im.naturalWidth === q[l].c * (l === 'tn' ? 16 : 4) && Math.abs(q[l].w - q[l[0]].w) < 1e-6; }
+    o.shape = [...T.filter(t => !L25(t, 'dn') || (t !== 'titan' && !L25(t, 'tn'))), ...Object.keys(SWL25.legs).filter(k => SWL25.legs[k].s && Math.abs((pimg('sw25-legs-' + k + '-n') || {}).naturalWidth * 2 - (pimg('sw25-legs-' + k) || {}).naturalWidth) > 1), ...(SWL25.flyer25.nh ? [] : ['flyer25'])];
+    function L25(t, l) { const q = SWL25.types[t], n = 'sw25-' + t + '-', P = SW25PK[n + l], C = SW25PK[n + l[0]]; return q[l] && pimg(n + l) && P && C && P.r.length === C.r.length && Math.abs(q[l].w - q[l[0]].w) < 1e-6; }
+    // packed sheets: every cell the table names lies inside its picture; the crust, bile and shields have their shapes; one planet loads one crust and one faction's art
+    for (const n of names) { const k = SW25PK[n], im = pimg(n); if (!k || !im) continue; for (let i = 0; i < k.r.length; i += 6) if (k.r[i] + k.r[i + 2] > im.naturalWidth || k.r[i + 1] + k.r[i + 3] > im.naturalHeight || im.naturalWidth > 4096 || im.naturalHeight > 4096) { o.shape.push(n); break; } }
+    for (const [k, b] of [['burrower25', 'm'], ['burrower25', 'e'], ['bile25'], ['shield25']]) if (!(b ? SWL25[k][b] : SWL25[k]).nh) o.shape.push(k);
+    o.sets = ['ash', 'hive', 'frost'].map(b => sw25Files(b, { faction: 'bugs', level: 9 }).filter(n => /mound-(?!nh|g$)/.test(n)).join()).join(' ') + ' ' + sw25Files('ash', { faction: 'tithe', level: 9 }).length + ' ' + window.PAINT_SETS.find(s => s.name === 'brood25').files('ash', { faction: 'bugs', heart: {} }).filter(n => !/heart/.test(n)).length;
     // planted feet stay where they are while the bug walks and turns; bones keep their length
     const a = G.aliens.find(q => q.type === 'skitter'), R = a.r, rig = sw25Rig('skitter'), F = []; o.slip = 0; o.bone = 0;
     for (let i = 0; i < 180; i++) { G.t += 1 / 60; a.ang += 0.01; a.x += Math.cos(a.ang) * 1.2; a.y += Math.sin(a.ang) * 1.2; swGait(a, rig, R); sw25Pose(a, rig, R, 0, 0, 0, 0, 0);
@@ -136,6 +140,19 @@ async function view(query, on) {
     check(!pl.miss.length && pl.left === 0 && !pl.shade, 'the soldier with every gun and pack, the machines, props and sites draw their 2.5D art' + (pl.miss.length ? ': ' + pl.miss.join(', ') : ''));
     check(pl.muz[0] > 25 && pl.muz[1] > 25 && pl.shot[0] > 25 && Math.abs(pl.shot[1] - 12) < 0.01, 'shots leave the drawn muzzle and come down to the aiming height ' + JSON.stringify([pl.muz, pl.shot]));
   }
+  // the Swarm's mission structures (07r-brood25)
+  const bs = await page.evaluate(async () => {
+    const o = { asked: Object.keys(PAINT.img).filter(n => n.startsWith('brood25-')).length }; if (!V25.on) return o;
+    const names = window.PAINT_SETS.find(s => s.name === 'brood25').files(); o.n = names.length; names.forEach(pimg);
+    for (let i = 0; i < 600 && names.some(n => !PAINT.img[n].ok && !PAINT.img[n].bad); i++) await new Promise(r => setTimeout(r, 50));
+    o.bad = names.filter(n => !PAINT.img[n].ok); o.miss = []; const T = { x: G.player.x + 90, y: G.player.y, ph: 1, hp: 5, max: 10, flash: 0.05 };
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); worldMul(ctx, 0, 0);
+    for (const [k, fn] of [['belfry', brood25Roost], ['tower', brood25Tower], ['heart', brood25Heart]]) { const q = { ...T };
+      for (const st of ['alive', 'falling', 'dead']) { q.dead = st !== 'alive'; if (st === 'dead') q.b25t = -1e9; for (const sh of [true, false]) { PL25.shade = sh; const g = PL25.gn; if (!brood25Hook(fn, q)) o.miss.push(k + ' ' + st); if (!sh && st === 'alive' && PL25.gn === g) o.miss.push(k + ' has no glow'); } PL25.shade = false; } }
+    const cl = { x: T.x, y: T.y, warned: 2, eggs: [0, 1, 2, 3, 4, 5].map(k => ({ x: T.x + k * 9, y: T.y, r: 12, ph: k, dead: k > 3, flash: 0 })) }; if (!brood25Nest(cl)) o.miss.push('farm'); for (const e of cl.eggs) if (!brood25Egg(e, cl)) o.miss.push('egg'); v25Flush(); ctx.restore(); return o;
+  });
+  if (!on) check(bs.asked === 0, "top-down asks for none of the mission structures' 2.5D art");
+  else check(bs.n >= 12 && !bs.bad.length && !bs.miss.length, 'Belfry, spore tower, brood heart and eggs draw their 2.5D art, alive and dead ' + [...bs.bad, ...bs.miss].join(' '));
   // the Swarm's installations (07r-sites25)
   const st = await page.evaluate(async () => {
     const got = () => Object.keys(PAINT.img).filter(n => n.startsWith('site25-')).length, o = { asked: got() };
@@ -165,6 +182,7 @@ async function view(query, on) {
     check(!sw.miss.length && sw.fly && !sw.dead.length, 'every Swarm unit and corpse draws its 2.5D art' + ([...sw.miss, ...sw.dead].length ? ': ' + [...sw.miss, ...sw.dead].join(' ') : ''));
     check(sw.flip[0] === 12 && sw.flip[2] === 0 && !sw.air.length, 'thrown bodies tumble through 12 steps of a flip, every type' + (sw.air.length ? ': ' + sw.air.join(' ') : ''), sw.flip);
     check(sw.queued === 2, 'bodies in the air and on a pile are drawn above the blood, sorted by depth (' + sw.queued + ')');
+    check(sw.sets === 'sw25-mound-ash sw25-mound-hive sw25-mound-frost 0 0', 'a planet loads its own crust, its own structures and nothing of the other faction (' + sw.sets + ')');
     check(!sw.shape.length, 'legs, flyers and bodies have a shape for the light' + (sw.shape.length ? ': ' + sw.shape.join(' ') : ''));
     check(sw.slip < 0.01 && sw.bone < 0.01, 'planted feet do not slide and bones keep their length (' + sw.slip.toFixed(3) + ', ' + sw.bone.toFixed(3) + ')');
   }

@@ -1968,6 +1968,7 @@ function drawOutside(w, L, T, R, B) {
 
 /* ---------- Phase 4 props: spore tower, samples, black box, breaches ---------- */
 function drawTower(t) {
+  if (V25.on && brood25Hook(brood25Tower, t)) return; // 2.5D (07r-brood25)
   const pu = 0.6 + 0.4 * Math.sin(G.t * 3 + t.ph);
   const p = G.player;
   if (!t.dead && d2(p.x, p.y, t.x, t.y) < 800 * 800) { ctx.strokeStyle = 'rgba(255,90,40,.25)'; ctx.lineWidth = 2; ctx.setLineDash([14, 12]); ctx.beginPath(); ctx.arc(t.x, t.y, 500, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } // jamming range
