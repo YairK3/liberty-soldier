@@ -19,7 +19,7 @@ function g25Spark(x, y, vx, vy, n, kind) { if (!fx25On()) return false; fx25Impa
 function g25Clear() { if (typeof FX25 === 'undefined') return; if (lit25Enabled() && FX2.loaded === FX2_TEX.length) fx25Ready(); fx25Clear(); sky25Clear(); G25.fires = new WeakMap(); G25.lasers = new WeakMap(); }
 
 function g25Update(dt) {
-  if (!fx25On()) return; fx25Update(dt); sky25Update(dt);
+  if (!fx25On()) return; haz25Update(dt); fx25Update(dt); sky25Update(dt);
   for (const f of G.fires) { // burning ground: a handful of separate fires inside the patch, once, for as long as it burns
     if (G25.fires.has(f)) continue; G25.fires.set(f, 1);
     const n = Math.max(1, Math.min(6, Math.round(f.r / 16))), s = clamp(f.r * 0.3, 10, 24);
@@ -66,7 +66,7 @@ function g25Ground() { if (g25On()) g25Frame(() => { fx25DrawGround(); sky25Draw
 /* the lights of the frame, then the relit scene. lm = the game's light map (FX.light). False = not handled, multiply as before */
 function g25Light(lm) {
   if (!LIT25.on) return false;
-  lit25FromEvents(); if (fx25On()) { fx25Lights(); sky25Lights(); }
+  lit25FromEvents(); if (fx25On()) { fx25Lights(); haz25Lights(); sky25Lights(); }
   const p = G.player, t = ATM.torch; // the soldier's lamp gives shape to what stands around him; its cone is in the light map
   if (!p.dead && p.dropT <= 0 && t > 0.05) lit25Light(p.x + Math.cos(p.ang) * 14, p.y + Math.sin(p.ang) * 14, d25G(p.x, p.y) + (p.z || 0) + 30, 260, '255,228,196', 0.4 * t, true);
   LIT25.sunK = clamp(1 - DN.dark * 1.05, 0, 1);
