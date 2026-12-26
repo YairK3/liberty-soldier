@@ -30,7 +30,8 @@ const T25S = {
 /* end T25S */
 /* sheet = { c: cell w, h; cols; u: px per unit; hz: height at 255; g: has a glow sheet; s: shadow cell w, h, px per unit, centre x, y;
    v: per cell [ax, ay (foot, px), r (foot radius), top (height), 0 = no glow] }. Units are world units, for the boulders radii. */
-function t25SceneFiles(kit) { const f = []; for (const n of kit.sheets) { f.push('t25/' + n, 't25/' + n + '-n', 't25/' + n + '-h', 't25/' + n + '-s'); if (T25S[n].g) f.push('t25/' + n + '-g'); } return f; }
+const T25_ONLY = [[t25Hives, /^([hf][vr]-)?(egg|hole|sac|stalk|spire)(-dead)?$/], [w => !w || !w.maws || w.maws.length, /^([hf][vr]-)?(maw|tentacle)$/], [w => !w || !w.bones || w.bones.length, /-bones$/]]; // sheets for things not every mission has
+function t25SceneFiles(kit, w) { const f = []; for (const n of kit.sheets) { if (T25_ONLY.some(([has, re]) => re.test(n) && !has(w))) continue; f.push('t25/' + n, 't25/' + n + '-n', 't25/' + n + '-h', 't25/' + n + '-s'); if (T25S[n].g) f.push('t25/' + n + '-g'); } return f; }
 const T25_IM = {}; // file names of a sheet
 const t25Im = n => T25_IM[n] || (T25_IM[n] = { c: 't25/' + n, n: 't25/' + n + '-n', h: 't25/' + n + '-h', g: 't25/' + n + '-g', s: 't25/' + n + '-s' });
 const t25NestSheet = (w, n) => { const K = t25KitOf(w); return K && K.nest && K.nest[n] || n; }; // the hive's own sheets on this planet
@@ -189,4 +190,4 @@ function t25Lights(L0, gg, w, vis) {
     for (const q of P.sacs) t25GlowSprite(gg, t25NestSheet(w, 'sac'), q.i, q.x, q.y, t25Z(w, q), q.k, 0.4 + 0.25 * Math.sin(t * 2.4 + q.ph)); }
   gg.restore();
 }
-(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'scenery25', files: b => V25.on && T25_KITS[b] ? t25SceneFiles(T25_KITS[b]) : [] });
+(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'scenery25', files: (b, w) => V25.on && T25_KITS[b] ? t25SceneFiles(T25_KITS[b], w) : [] });

@@ -33,7 +33,7 @@ layouts into the `T25S` table of `js/07o-scenery25.js`.
 ground shader, masks, sprite sheets, rock skins, scenery, lights, nest sheets. Ash is at the end of that file; `js/07o-hive25.js` and
 `js/07o-frost25.js` hold the others. The heights, the ray march, tiles, craters, strips, sprite drawing and the Swarm nest are shared.
 A planet without a kit keeps the old ground and gets no heights (`h25Want`). Only one kit is in memory: `t25GL(kit)` swaps the shader and
-materials, `t25Retire(b)` lets go of the images of the others. Sheets are prefixed `hv-` / `fr-`; `t25-table.mjs` sorts them by prefix.
+materials, `js/08i-art25.js` lets go of the sheets. Hive, sinkhole and skeleton sheets load only for missions that have them (`T25_ONLY`). Sheets are prefixed `hv-` / `fr-`; `t25-table.mjs` sorts them by prefix.
 The shader is `T25_FS_A` + kit `glsl` + `T25_FS_B` (`t25FS`), with `fns` before main and `post` on the lit colour.
 
 ## At run time

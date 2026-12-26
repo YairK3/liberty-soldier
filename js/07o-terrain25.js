@@ -3,7 +3,7 @@
 
    T25_KITS holds one kit per biome (pal.deco): its materials, the material part of the ground shader, its sprite sheets and its hooks.
    The ash kit is at the end of this file; hive and frost live in 07o-hive25.js and 07o-frost25.js. Only the current planet's kit is
-   in memory (t25GL, t25Retire).
+   in memory (t25GL; sheets: 08i-art25).
 
    The ground is still drawn as cached 256-unit tiles by drawGround (07-art), with its scheduling. What changes is how a tile is made:
    t25TileJob renders it on a WebGL2 canvas of its own. For every pixel the shader walks the camera's view ray down onto the height
@@ -43,18 +43,22 @@ const t25KitOf = w => w && w.pal && T25_KITS[w.pal.deco] || null;
 T25R.K = V25.KZ / Math.max(V25.KY, 1e-6); // how far up the ground frame one unit of height moves a point
 const t25Name = n => 't25/m-' + n;
 const t25FloorName = kit => kit.nest && kit.nest.floor || 't25/floor';
-function t25Files(kit) { if (kit.files) return kit.files; const f = [t25FloorName(kit), t25FloorName(kit) + '-n', ...(kit.extra || [])]; if (kit.heat) f.unshift(kit.heat); for (const m of kit.mats) f.push(t25Name(m), t25Name(m) + '-n'); return kit.files = f; }
+const t25Hives = w => !w || !w.nests || w.nests.some(n => !n.fab && !n.spire); // does this mission have a hive?
+function t25Files(kit, w) { // what the ground needs; the hive's floor only where there is one
+  if (!kit.files) { const f = kit.files = [...(kit.extra || [])]; if (kit.heat) f.unshift(kit.heat); for (const m of kit.mats) f.push(t25Name(m), t25Name(m) + '-n'); kit.filesN = [t25FloorName(kit), t25FloorName(kit) + '-n', ...f]; }
+  return t25Hives(w) ? kit.filesN : kit.files;
+}
 function t25World(w) { return V25.on && !!t25KitOf(w) && paintOn(); }
 /* everything the tiles need is here (the loading screen waits for the files; a missing one keeps the old ground) */
 function t25Ready(w) {
   if (!t25World(w) || T25R.bad) return false;
-  const kit = t25KitOf(w); let ok = true; for (const n of t25Files(kit)) if (!pimg(n)) ok = false;
+  const kit = t25KitOf(w); let ok = true; for (const n of t25Files(kit, w)) if (!pimg(n)) ok = false;
   return ok && t25GL(kit);
 }
 
 /* the drop into a 2.5D world is held while its ground art loads (11-main), 30 s at most */
 function t25Waiting(w, dt) {
-  if (!t25World(w) || T25R.bad || t25Ready(w) || T25R.bad || t25Files(t25KitOf(w)).some(n => PAINT.img[n] && PAINT.img[n].bad)) return false;
+  if (!t25World(w) || T25R.bad || t25Ready(w) || T25R.bad || t25Files(t25KitOf(w), w).some(n => PAINT.img[n] && PAINT.img[n].bad)) return false;
   if (T25R.waitW !== w) { T25R.waitW = w; T25R.waitT = 0; }
   return (T25R.waitT += dt) < 30;
 }
@@ -367,14 +371,7 @@ function t25Live(w, vis) {
 function t25Glow(g) { const w = G.world; if (!t25World(w) || GT.w !== w) return false; const emK = t25KitOf(w).emK ?? 1; let any = false; g.save(); g.globalCompositeOperation = 'lighter';
   for (const [key, t] of GT.map) if (t.x25) { any = true; if (t.x25.em && t.used === GT.frame) { const tx = Math.round(key / 100003), ty = key - tx * 100003; g.globalAlpha = emK * (0.5 + 0.12 * Math.sin(G.t * 1.3 + tx)); t25Em(g, t.x25, tx, ty); } }
   g.restore(); return any; }
-/* the art of planets we have left: images, their textures and their light atlases (paintPreload, on a biome switch) */
-function t25Retire(b) {
-  const kit = T25_KITS[b], keep = new Set(kit ? [...t25Files(kit), ...t25SceneFiles(kit)] : []);
-  for (const o in T25_KITS) if (o !== b) for (const n of [...t25Files(T25_KITS[o]), ...t25SceneFiles(T25_KITS[o])]) { const im = PAINT.img[n]; if (!im || keep.has(n)) continue;
-    im.retired = true; delete PAINT.img[n]; lit25Drop(im); if (GLX.forget) GLX.forget(im); if (im.bm) { if (GLX.forget) GLX.forget(im.bm); im.bm.close(); im.bm = null; } }
-}
-if (V25.on) { const pre = paintPreload; paintPreload = function (b) { t25Retire(b); pre(b); }; }
-(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'terrain25', files: b => V25.on && T25_KITS[b] ? t25Files(T25_KITS[b]) : [] });
+(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'terrain25', files: (b, w) => V25.on && T25_KITS[b] ? t25Files(T25_KITS[b], w) : [] });
 
 /* ---------- the ash kit ---------- */
 T25_KITS.ash = {

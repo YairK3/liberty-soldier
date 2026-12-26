@@ -281,7 +281,6 @@ void main() {
     if (X.debug) why('upload ' + (src.id || src.__n || (src.src ? src.src.replace(/^.*\//, '') : src.constructor.name)) + ' ' + w + 'x' + h);
     return rec;
   }
-  X.forget = src => { const rec = TEX.get(src); if (!rec) return; if (rec.tex) settleAny(rec); TEX.delete(src); dropRec(rec); }; // an image that will not be drawn again
   function trimTextures() { // over budget: let go of what hasn't been drawn for a while, oldest first
     if (X.texBytes <= X.texBudget) return;
     const old = []; for (const r of TEXLIST) if (r.tex && X.frame - r.last > 240) old.push(r);
