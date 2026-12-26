@@ -16,7 +16,8 @@ await fx.page.close();
 const page = await fx.open('?view=25d&' + (opt('renderer', 'gl') === '2d' ? 'canvas2d' : 'webgl'));
 for (const name of (plain[1] || Object.keys(S).join(',')).split(',')) {
   const [a, z, still] = S[name];
-  await page.evaluate(async ({ name, level, faction }) => {
+  await page.evaluate(async ({ name, level, faction, clip }) => {
+    window.__clip = clip; // a clip bakes only the ground in view that is still missing: many times faster
     const boss = name === 'boss' || name === 'arc', esc = name.startsWith('esc'), lv = level || (boss ? 11 : esc ? 12 : 5); window.__colossus = 'off'; if (faction) window.__faction = faction;
     SAVE.diffSet = true; SAVE.gfx = 'high'; SAVE.level = SAVE.best = lv; startMission(lv); G.wantTut = false; deploy(); document.querySelectorAll('#diffPick').forEach(e => e.remove());
     const w = G.world, p = G.player; G.aliens.length = 0; G.patrols = []; w.weather = null; WX.dens = 0;
@@ -32,12 +33,12 @@ for (const name of (plain[1] || Object.keys(S).join(',')).split(',')) {
     window.__to = n => { while (window.__n < n) { window.__n++; if (window.__at[window.__n]) window.__at[window.__n](); p.hp = 100; p.dead = false; if (window.__pin) { p.x = window.__pin[0]; p.y = window.__pin[1]; p.ragT = 0; } simulationStep(); camFollow(1 / 60); G.shake = Math.max(0, G.shake - 0.5); } updateHUD(1 / 60); };
     if (!window.__bake) { const f = drawGround; let args; window.drawGround = function (...a) { args = a; return f.apply(this, a); };
       window.__bake = () => { // finish every tile in view
-        const now = performance.now, dl = AQ.deadline; performance.now = () => 0; AQ.deadline = 1; ctx.save(); G.world && draw(1 / 600);
-        for (let i = 0; i < 400; i++) { const n = GT.map.size; f(...args); if (!GT.job && GT.map.size === n && ![...GT.map.values()].some(t => t.stale && t.used === GT.frame)) break; }
+        const now = performance.now, dl = AQ.deadline; performance.now = () => 0; AQ.deadline = window.__clip ? -1 : 1; ctx.save(); G.world && draw(1 / 600);
+        for (let i = 0; i < 400; i++) { const n = GT.map.size; f(...args); if (!GT.job && GT.map.size === n && (window.__clip || ![...GT.map.values()].some(t => t.stale && t.used === GT.frame))) break; }
         ctx.restore(); performance.now = now; AQ.deadline = dl; }; }
     for (let i = 0; i < 300 && dropWaiting(G.world, 0.05); i++) await new Promise(r => setTimeout(r, 50)); // as the game does
     __to(3); draw(1 / 60);
-  }, { name, level, faction });
+  }, { name, level, faction, clip: every > 0 });
   await page.waitForTimeout(1500); await page.evaluate(() => { for (let i = 0; i < 6; i++) draw(1 / 60); }); await page.waitForTimeout(500);
   const at = every ? Array.from({ length: Math.floor((z - a) / every) }, (_, i) => a + i * every) : pick ? pick.split(',').map(Number) : still;
   for (let i = 0; i < at.length; i++) {
