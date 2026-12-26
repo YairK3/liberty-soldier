@@ -21,7 +21,7 @@ function d25G(x, y) { return groundZ(x, y); }
 
 const LIT25 = {
   on: false, // set each frame by lit25Begin: 2.5D on, GPU renderer, fx on
-  nh: null, HMAX: 512, MAXL: 24, MAXSH: 4,
+  nh: null, sh: null, HMAX: 512, MAXL: 24, MAXSH: 4,
   // V25.SUN in view space (right, up the screen, toward the camera)
   sunView: (() => { const [x, y, z] = V25.SUN, s = V25.KY, c = V25.KZ; return [x, -y * s + z * c, y * c + z * s]; })(),
   sunK: 1, // share of daylight that comes from the sun (0 at night); set by the caller or atmosphere
@@ -98,21 +98,22 @@ function lit25FromEvents() {
 function lit25Depth(on, ds) { const k = LIT25.cam.k; GLX.depth(on && LIT25.on ? LIT25.nh : null, LIT25.HMAX * V25.KZ * k, 5 * k, 16 * k, ds); }
 function lit25Line(y) { GLX.depthLine = y == null ? null : (y * V25.KY - LIT25.cam.oy) * LIT25.cam.k; }
 
-const LIT25_FS = `#version 300 es
+/* shared by both shaders: the NH buffer, the projection and the march toward a light through what is on screen */
+const LIT25_GLSL = `#version 300 es
 precision highp float;
-uniform sampler2D u_dst, u_nh, u_lm;
-uniform vec2 u_res, u_o; uniform float u_k, u_sy, u_hz, u_hmax, u_lmOn, u_sunK, u_spec, u_live; uniform vec3 u_sun;
-uniform int u_n, u_ns, u_dbg; uniform vec4 u_LP[24], u_LC[24];
+uniform sampler2D u_dst, u_nh;
+uniform vec2 u_res, u_o; uniform float u_k, u_sy, u_hz, u_hmax;
+uniform int u_ns; uniform vec4 u_LP[24], u_LC[24];
 out vec4 o;
 vec4 NH(vec2 dev) { return texelFetch(u_nh, ivec2(dev.x, u_res.y - 1.0 - dev.y), 0); }
 vec2 proj(vec3 Q) { return vec2((Q.x - u_o.x) * u_k, ((Q.y * u_sy - Q.z * u_hz) - u_o.y) * u_k); }
-// fraction of light that reaches P from direction D (unit, world), out to distance far
-float march(vec3 P, vec3 D, float far, int steps) {
-  // short steps first (contact shadows, small bugs), longer ones further out; the start is jittered per pixel
-  float sh = 1.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+// fraction of light that reaches P from direction D (unit, world), out to distance far; j = 0..1, where in its stretch each step looks
+float march(vec3 P, vec3 D, float far, int steps, float j) {
+  // short steps first (contact shadows, small bugs), longer ones further out
+  float sh = 1.0;
   for (int i = 0; i < 32; i++) {
     if (i >= steps) break;
-    float u = (float(i) + 0.3 + 0.7 * j) / float(steps), t = 2.0 + far * u * u;
+    float u = (float(i) + j) / float(steps), t = 2.0 + far * u * u;
     vec3 Q = P + D * t; vec2 dv = proj(Q);
     if (dv.x < 0.0 || dv.y < 0.0 || dv.x >= u_res.x || dv.y >= u_res.y) break;
     vec4 s = NH(dv); float hb = s.b / max(s.a, 0.004) * u_hmax, d = hb - Q.z;
@@ -122,27 +123,52 @@ float march(vec3 P, vec3 D, float far, int steps) {
   }
   return sh;
 }
+// the surface seen at a pixel: normal (world), height, coverage, position
+struct Surf { vec3 N, P; float a, h; };
+Surf surf(vec2 dev) {
+  vec4 nh = NH(floor(dev)); Surf S;
+  if (nh.a > 0.004) nh.rgb /= nh.a; else nh = vec4(0.5, 0.5, 0.0, 0.0); // premultiplied
+  vec3 nv = vec3(nh.rg * 2.0 - 1.0, 0.0); nv.z = sqrt(max(0.0, 1.0 - dot(nv.xy, nv.xy)));
+  S.N = normalize(mix(vec3(0.0, 0.0, 1.0), normalize(vec3(nv.x, -nv.y * u_sy + nv.z * u_hz, nv.y * u_hz + nv.z * u_sy)), nh.a));
+  S.a = nh.a; S.h = nh.b * u_hmax * step(0.5, nh.a); vec2 ws = dev / u_k + u_o;
+  S.P = vec3(ws.x, (ws.y + S.h * u_hz) / u_sy, S.h); return S;
+}
+`;
+/* Shadows of the up to 4 brightest lights, one per channel, at half size. Neighbouring pixels start their steps at 16 different places (a 4x4
+   pattern) and LIT25_FS averages exactly that block, so a small thing high up (a body, a flyer) casts one soft whole shadow instead of dots. */
+const LIT25_SH = LIT25_GLSL + `
+void main() {
+  vec2 px = floor(gl_FragCoord.xy), q = mod(px, 4.0), f = px * 2.0 + 1.0; Surf S = surf(vec2(f.x, u_res.y - f.y));
+  vec2 b = mod(q, 2.0), c = floor(q * 0.5); float j = (4.0 * (2.0 * b.x + 3.0 * b.y - 4.0 * b.x * b.y) + 2.0 * c.x + 3.0 * c.y - 4.0 * c.x * c.y + 0.5) / 16.0;
+  vec4 r = vec4(1.0);
+  for (int i = 0; i < 4; i++) { if (i >= u_ns || u_LC[i].w < 0.5) break;
+    vec3 Dv = u_LP[i].xyz - S.P; float d = length(Dv); if (d >= u_LP[i].w || dot(S.N, Dv) <= -0.15 * d) continue;
+    r[i] = march(S.P + S.N * 2.5, Dv / max(d, 0.001), min(d, 300.0), 14, j); }
+  o = r;
+}`;
+const LIT25_FS = LIT25_GLSL + `
+uniform sampler2D u_lm, u_sh; uniform float u_lmOn, u_sunK, u_spec, u_live; uniform vec3 u_sun; uniform int u_n, u_dbg;
+// the 4x4 block of the shadow buffer around this pixel (four bilinear reads on texel corners), without what lies at another height
+vec4 shadows(float h) {
+  vec2 c = floor(gl_FragCoord.xy * 0.5 + 0.5), sz = vec2(textureSize(u_sh, 0)); vec4 s = vec4(0.0); float w = 0.0;
+  for (int i = 0; i < 4; i++) { vec2 e = c + vec2(i & 1, i >> 1) * 2.0 - 1.0; vec4 t = texelFetch(u_nh, ivec2(clamp(e * 2.0, vec2(0.0), u_res - 1.0)), 0);
+    float k = 0.002 + exp(-max(0.0, abs(t.b / max(t.a, 0.004) * step(0.5, t.a) * u_hmax - h) - 7.0) * 0.25); s += texture(u_sh, e / sz) * k; w += k; }
+  return s / w;
+}
 void main() {
   vec2 dev = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
   vec3 alb = texelFetch(u_dst, ivec2(gl_FragCoord.xy), 0).rgb;
-  vec4 nh = NH(floor(dev));
-  if (nh.a > 0.004) nh.rgb /= nh.a; else nh = vec4(0.5, 0.5, 0.0, 0.0); // premultiplied
-  vec3 nv = vec3(nh.rg * 2.0 - 1.0, 0.0); nv.z = sqrt(max(0.0, 1.0 - dot(nv.xy, nv.xy)));
-  vec3 N = normalize(vec3(nv.x, -nv.y * u_sy + nv.z * u_hz, nv.y * u_hz + nv.z * u_sy));
-  N = normalize(mix(vec3(0.0, 0.0, 1.0), N, nh.a));
-  vec3 C = vec3(0.0, u_hz, u_sy); // toward the camera
-  float h = nh.b * u_hmax * step(0.5, nh.a);
-  vec2 ws = dev / u_k + u_o;
-  vec3 P = vec3(ws.x, (ws.y + h * u_hz) / u_sy, h);
+  Surf S = surf(dev); vec3 N = S.N, P = S.P, C = vec3(0.0, u_hz, u_sy); // C: toward the camera
   // sun and sky reshape the flat light map: flat open ground keeps exactly what the light map says
   float sunL = max(dot(N, u_sun), 0.0), shS = 1.0;
-  if (u_live > 0.5 && u_sunK > 0.02 && dot(N, u_sun) > 0.0) shS = march(P + N * 2.5, u_sun, 340.0, 22);
+  if (u_live > 0.5 && u_sunK > 0.02 && dot(N, u_sun) > 0.0) shS = march(P + N * 2.5, u_sun, 340.0, 22, 0.3 + 0.7 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))));
   float ambK = 1.0 - 0.7 * u_sunK;
   float base = ambK * (0.62 + 0.38 * N.z) + (1.0 - ambK) * sunL * shS;
   float flat0 = ambK + (1.0 - ambK) * u_sun.z;
   float shape = u_live > 0.5 ? clamp(base / flat0, 0.0, 1.6) : 1.0; // baked sun: the colour art already has it
   vec3 lm = u_lmOn > 0.5 ? texture(u_lm, gl_FragCoord.xy / u_res).rgb : vec3(1.0);
   vec3 light = lm * shape, pts = vec3(0.0), spec = vec3(0.0);
+  vec4 SH = u_ns > 0 ? shadows(S.h) : vec4(1.0);
   for (int i = 0; i < 24; i++) {
     if (i >= u_n) break;
     vec4 LP = u_LP[i], LC = u_LC[i];
@@ -150,19 +176,19 @@ void main() {
     vec3 L = Dv / max(d, 0.001);
     float at = 1.0 - d / LP.w; at *= at; float nl = dot(N, L);
     float wrap = max((nl + 0.15) / 1.15, 0.0); if (wrap <= 0.0) continue;
-    float sh = 1.0; if (i < u_ns && LC.w > 0.5) sh = march(P + N * 2.5, L, min(d, 300.0), 14);
+    float sh = i < 4 && LC.w > 0.5 ? SH[i] : 1.0;
     vec3 c = LC.rgb * at * sh;
     pts += c * wrap;
-    vec3 H = normalize(L + C); spec += c * pow(max(dot(N, H), 0.0), 24.0) * nh.a;
+    vec3 H = normalize(L + C); spec += c * pow(max(dot(N, H), 0.0), 24.0) * S.a;
   }
   // many or close lights roll off instead of burning the art out to white; sprites sooner than the ground, since they face the light
-  float knee = mix(2.4, 1.05, nh.a), pm = max(pts.r, max(pts.g, pts.b)), sm = max(spec.r, max(spec.g, spec.b));
+  float knee = mix(2.4, 1.05, S.a), pm = max(pts.r, max(pts.g, pts.b)), sm = max(spec.r, max(spec.g, spec.b));
   if (pm > 0.001) pts *= knee * (1.0 - exp(-pm / knee)) / pm;
   if (sm > 0.001) spec *= 0.8 * (1.0 - exp(-sm / 0.8)) / sm;
   vec3 col = alb * (light + pts) + spec * u_spec * alb.g * 2.0;
   float cm = max(col.r, max(col.g, col.b)); // and what is left above 0.7 is squeezed with its hue kept
-  if (cm > 0.7 && pm > 0.001) col *= mix(1.0, (0.7 + 0.3 * (1.0 - exp(-(cm - 0.7) / 0.3))) / cm, min(1.0, pm * 4.0) * nh.a);
-  if (u_dbg == 1) col = vec3(nh.rg, nh.b * 4.0);
+  if (cm > 0.7 && pm > 0.001) col *= mix(1.0, (0.7 + 0.3 * (1.0 - exp(-(cm - 0.7) / 0.3))) / cm, min(1.0, pm * 4.0) * S.a);
+  if (u_dbg == 1) col = NH(floor(dev)).rgb * vec3(1.0, 1.0, 4.0);
   else if (u_dbg == 2) col = vec3(shS);
   else if (u_dbg == 3) col = pts;
   o = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -179,12 +205,20 @@ function lit25Pass(lm, target) {
     Cc[i * 4] = l.r / 255 * l.a; Cc[i * 4 + 1] = l.g / 255 * l.a; Cc[i * 4 + 2] = l.b / 255 * l.a; Cc[i * 4 + 3] = l.sh && ns < LIT25.MAXSH ? (ns++, 1) : 0; }
   const sun = lit25ToWorld(LIT25.sunView), sn = Math.hypot(...sun);
   const inputs = [['u_nh', LIT25.nh, 'near']]; if (lm) inputs.push(['u_lm', lm, 'lin']); else inputs.push(['u_lm', LIT25.nh, 'near']);
-  return GLX.pass(T, LIT25_FS, inputs, (gl, U) => {
+  const common = (gl, U) => {
     gl.uniform2f(U.u('u_res'), T.width, T.height); gl.uniform2f(U.u('u_o'), cam.ox, cam.oy); gl.uniform1f(U.u('u_k'), cam.k);
     gl.uniform1f(U.u('u_sy'), V25.KY); gl.uniform1f(U.u('u_hz'), V25.KZ); gl.uniform1f(U.u('u_hmax'), LIT25.HMAX);
+    gl.uniform1i(U.u('u_ns'), ns); gl.uniform4fv(U.u('u_LP'), P); gl.uniform4fv(U.u('u_LC'), Cc);
+  };
+  if (ns) { // their shadows first, at half size
+    const w = Math.ceil(T.width / 2), h = Math.ceil(T.height / 2); if (!LIT25.sh || LIT25.sh.width !== w || LIT25.sh.height !== h) { if (LIT25.sh) LIT25.sh.destroy(); LIT25.sh = GLX.surface(w, h); }
+    if (!GLX.pass(LIT25.sh, LIT25_SH, [['u_nh', LIT25.nh, 'near']], common)) return false;
+  }
+  inputs.push(['u_sh', ns ? LIT25.sh : LIT25.nh, 'lin']);
+  return GLX.pass(T, LIT25_FS, inputs, (gl, U) => {
+    common(gl, U);
     gl.uniform1f(U.u('u_lmOn'), lm ? 1 : 0); gl.uniform1f(U.u('u_live'), LIT25.sunBaked ? 0 : 1); gl.uniform1f(U.u('u_sunK'), LIT25.sunK); gl.uniform1f(U.u('u_spec'), LIT25.spec);
     gl.uniform3f(U.u('u_sun'), sun[0] / sn, sun[1] / sn, sun[2] / sn);
-    gl.uniform1i(U.u('u_n'), n); gl.uniform1i(U.u('u_ns'), n); gl.uniform1i(U.u('u_dbg'), LIT25.debug | 0);
-    gl.uniform4fv(U.u('u_LP'), P); gl.uniform4fv(U.u('u_LC'), Cc);
+    gl.uniform1i(U.u('u_n'), n); gl.uniform1i(U.u('u_dbg'), LIT25.debug | 0);
   });
 }

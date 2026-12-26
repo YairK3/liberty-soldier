@@ -595,6 +595,7 @@ function drawColonist(c) {
   if (cower) { ctx.fillStyle = '#fff2a0'; ctx.textAlign = 'center'; ctx.font = '800 12px "Barlow Condensed", sans-serif'; ctx.fillText('!', x, y - 17); }
 }
 function drawHeart(H) {
+  if (V25.on && brood25Hook(brood25Heart, H)) return; // 2.5D (07r-brood25)
   if (paintHeart(H)) return;
   const t = G.t, beat = Math.pow(Math.max(0, Math.sin(t * 3.2 + H.ph)), 6), s = 1 + beat * 0.07, fl = H.flash > 0;
   ctx.drawImage(ART.mound, H.x - 90, H.y - 80, 180, 170);
@@ -663,6 +664,6 @@ function m2Lights(L, E) {
     L(Ev.x, Ev.y, 120, '200,220,255', 0.25);
     for (const c of Ev.cols) if (c.st === 'run') L(c.x, c.y, 40, '255,240,210', 0.25);
   }
-  if (H && !H.dead) { const beat = Math.pow(Math.max(0, Math.sin(t * 3.2 + H.ph)), 6); L(H.x, H.y, 200, '255,90,110', 0.35 + beat * 0.3); E(H.x, H.y, 26, '255,120,120', 0.4 + beat * 0.5); }
+  if (H && !H.dead && !(V25.on && brood25Light('heart', H, L))) { const beat = Math.pow(Math.max(0, Math.sin(t * 3.2 + H.ph)), 6); L(H.x, H.y, 200, '255,90,110', 0.35 + beat * 0.3); E(H.x, H.y, 26, '255,120,120', 0.4 + beat * 0.5); }
   if (C) { const k = C.armed ? (Math.sin(t * 16) > 0 ? 1 : 0.3) : 0.5; L(C.x, C.y, C.armed ? 260 : 120, C.armed ? '255,60,30' : '255,170,60', 0.5 * k); E(C.x, V25.on ? C.y + v25Lift(50) : C.y - 5, 8, C.armed ? '255,50,30' : '255,180,60', k); }
 }

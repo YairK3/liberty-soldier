@@ -27,10 +27,14 @@ because menu canvases are drawn from above.
   (`lit25Shape`) when the lighting code runs, raised by the ground under the bug and its own height: the buffer holds absolute heights.
 - More shapes, saved lossless: `-dn` corpse, `-tn` body in the air (heights `hb` radii too high in the sheet, taken off again when drawn), both half
   size; `sw25-flyer25-nh` (half size, centre `z0` radii up); `sw25-legs-<set>-n` (same cells as the legs, normals only: the height runs from one end
-  of the segment to the other at run time). Bake: `layers=dn,tn`, `only=flyer25 xl=nh,dn,tn`, `only=legs layers=n`. Mounds, bile and shields have none.
+  of the segment to the other at run time). Bake: `layers=dn,tn`, `only=flyer25 xl=nh,dn,tn`, `only=legs layers=n`. The extras write `sw25-mound-nh`, `sw25-breach-nh`, `sw25-bile-nh` and `sw25-shield-nh` (half size; `nh` in their layout = cell px, bile: 2 = half).
 - `-o` (titan only): the front layer with the maw open, used while it aims and fires.
 - Resolution is capped at 3.6 px per unit; the titan has its own `ppu25` 2.2 and framing `frame25`. `stand=1` previews it with its legs.
-- Bake types into separate folders side by side, then `node tools/swarm25/assemble.mjs <dir> ...` copies the images and merges the layouts.
+- Bake types into separate folders side by side, then `node tools/swarm25/assemble.mjs <dir> ...` merges the layouts and packs the images into the game.
+- **Packing** (`tools/swarm25/pack.py`, run by assemble): a baked sheet is a grid of square cells, two thirds of it empty. Every cell is cut to what is drawn in it and
+  the pieces are packed into a new sheet; `js/07q-swarm25pack.js` (`SW25PK`, written by the tool) says where each piece went. `SWL25` keeps the sizes of the whole cells, and
+  `sw25Put` / `sw25PutShape` / `sw25PutSil` draw cell j as if the grid were still there: always use those. Body-in-the-air, glow and shadow sheets also get smaller
+  (`SCALE` in pack.py). 987 MB decoded became 405 MB for all three planets, about 360 on one. Always bake into a folder: a packed sheet can't be packed again.
 - Layout table: `swarm25.json` and `SWL25` in js/07q-swarm25.js.
 
 ## Runtime (js/07q-swarm25.js)
@@ -87,9 +91,9 @@ The generic body loop skips `flyer`; `flyer25` writes `types.flyer` with only a 
 | `sw25-flyer25-s` | the same 24 x 8 as ground shadows, then the same 8 rows again blurred (for height) |
 | `sw25-flyer-d` | corpse with crumpled wings and shadow, 16 yaws |
 | `sw25-flyer-t` | the dead Descant falling with its wings spread, 16 yaws x 12 steps of a flip |
-| `sw25-mound-ash`, `sw25-mound-g` | 16 yaws x (2 travelling + 3 swelling frames); glow of the swell |
-| `sw25-breach-ash` | 16 yaws x 3 frames: head and spades through the crust, reared up, coming down over the rim |
-| `sw25-clods-ash` | 8 loose clods |
+| `sw25-mound-<biome>`, `sw25-mound-g` | 16 yaws x (2 travelling + 3 swelling frames); glow of the swell |
+| `sw25-breach-<biome>` | 16 yaws x 3 frames: head and spades through the crust, reared up, coming down over the rim |
+| `sw25-clods-<biome>` | 8 loose clods |
 | `sw25-bile` | 4 puddles, 8 splats (span 2 radii, foreshortened, never rotated), 8 wobble frames of a glob |
 | `sw25-shield`, `sw25-shield-s` | plate of the shield skitter, 32 yaws; its ground shadow |
 
@@ -100,8 +104,8 @@ The generic body loop skips `flyer`; `flyer25` writes `types.flyer` with only a 
   softer (crossfade to the blurred rows) and fainter with height. In a dive the two close in on each other. The sprite leans at most 7
   degrees between baked yaws, which hides the 15 degree steps and reads as banking.
 - **Undertone**: mound (`a.under`), swell (state 1, frames by `a.stT`), breach (first 0.4 s of state 2, and backwards in state 3); on the
-  surface it is a normal `sw25Draw` body. Thrown clods are ballistic arcs computed from the clock (no state). Only an ash version is
-  baked; other biomes would get the ash crust (add a material set in `mound25Model` and a biome in the file name).
+  surface it is a normal `sw25Draw` body. Thrown clods are ballistic arcs computed from the clock (no state). The crust is
+  baked per planet (`CRUST25` in the baker: basalt slabs, dry clay plates, snow slabs; `biomes=ash,hive,frost`) and a mission loads only its own. `SW25SOIL` colours the earth other bugs climb out of.
 - **Bile**: `sw25Puddle` hits as a splat, spreads, bubbles and dries out; `sw25Glob` flies `sin(pi f) * 140` high with torn-off drops
   behind it and its own shadow on the ground.
 - **Shield**: cells facing the camera have the skitter's body cut out of them (drawn after the body), cells facing away are whole (drawn before).
@@ -110,6 +114,40 @@ The generic body loop skips `flyer`; `flyer25` writes `types.flyer` with only a 
   material wins everywhere when two layers are rendered as one (`genShader(M, 'all')`: corpses, breach frames).
 
 The hooks are in place (see Runtime). Still open: splat decals (kind 1) could use `sw25Splat`.
+
+## Mission structures (Belfry, spore tower, brood heart, brood farm eggs)
+
+`js/07r-brood25.js` (after 07r-sites25.js) draws the four in the 2.5D view on every biome. Top-down never touches it: every hook is behind `V25.on`, and the `brood25` entry of `PAINT_SETS` loads nothing when the view is off.
+
+**Art.** `assets/painted/brood25-{belfry,tower,heart,eggs}.webp`, each with `-n` and `-h` (shape for the light pass, half size, lossless), `-g` (glow), `-s` (ground shadow) and a `.json`. 4.5 MB together.
+
+| Sheet | Cells | Height |
+|---|---|---|
+| belfry | 0-3 alive (picked by its place), 4 broken stump with the crown beside it | ~190 |
+| tower | 0-2 alive, 3 and 4 dead | ~110 |
+| heart | 0-3 the beat (0 at rest, 3 full), 4 burst | ~90 |
+| eggs | 0-3 alive, 4 and 5 popped; baked for `e.r` = 12 and scaled by `e.r / 12` | ~40 |
+
+**Baking.** `tools/bake/brood25.js` only adds shapes and packing; the renderer and materials are those of `nests25.js`.
+
+    node tools/bake/scenery.mjs brood25 only=belfry cells=0 k=0.5 ss=1 prev=<dir>   # quick look
+    node tools/bake/scenery.mjs brood25                                             # full bake
+    node tools/bake/brood25-table.mjs                                               # writes BROOD25 in 07r-brood25.js; don't edit it by hand
+
+Added to `nests25.js` for this: larger part limits (`MAXP` 1100, `MAXC` 112, `MAXE` 44), `s.dark` (darker flesh, default 0), and egg `glow` >= 3 = a bare burning core without the sinew net (vents, throat, spouts).
+
+**Runtime.** `brood25Hook(fn, o)` is the first line of `drawRoost`, `drawHeart` and `drawTower`; eggs are queued one by one with `brood25Egg`, their floor and label with `brood25Nest`. `brood25Ground` bakes the resin floor into the ash ground tiles (elsewhere it is drawn in the shadow pass). `brood25Light(kind, o, L)` replaces the flat lights, and `brood25Y(o, z, old)` gives smoke and bursts their height (`old` = the top-down offset).
+
+- Label and bar heights: `BR25_L`. Belfry 240, tower 158, heart 158, eggs 108. Drawn over everything.
+- Below half health the glow stutters (`brood25Smoke`). On death the standing cell topples in 0.85 s (`brood25Topple`) while the wreck fades in; a thing that was already dead when first seen shows the wreck at once.
+- Heart: `brood25Beat` crossfades cells 0-3. Eggs: `cl.warned` 1 = single jerks, 2 = no pause, both glow brighter.
+- Belfry flock: six drawn-only Descants (`brood25Flock`), 176-212 up, behind the spire first and then in front. They are not enemies and can't be shot.
+
+**Hits.** In 2.5D `roostHitAt` is a circle at the spire's foot; top-down it is still the capsule up to the crown. Released Descants start 90 units up the map at height 70: on screen that is at the crown, but their shadow is behind the spire.
+
+**Loading.** Only the structures the world has (`brood25Has`), and only on Swarm missions.
+
+**Pictures.** `node tools/shots/brood25.mjs <out> [scene,...] [biome=ash|hive|frost] [hour=13] [view=25d|top] [k=2]`; scenes are listed at the top of the file. `node tests/view25d.mjs` checks that all four draw, alive and dead.
 
 ## Legs
 - **Sprites**: `LEGSETS25` in `tools/bake/swarm-models.js`: straight femur and tibia models for the sets a (light), b (heavy), c (titan stilts), axis along +x,

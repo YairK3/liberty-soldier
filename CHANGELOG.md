@@ -25,6 +25,8 @@
 - 2.5D preview: big barrages run more smoothly. When many explosions overlap, their smoke and fire are drawn at half size, which you can't really see in the chaos.
 - 2.5D preview: fewer hitches when many explosions dig craters, because the ground is redrawn in small steps instead of all at once.
 - 2.5D preview: the ash mission now plays from drop to shuttle. The drop waits in the dark until the planet is ready, so you never see the ground arrive in blocks, and a stick of bombs no longer burns the screen out to white.
+- 2.5D preview: Undertones push up clay plates on hive planets and slabs of snow on frost planets. Their mounds, bile and bug shields catch the light of blasts and fires, and bodies in the air cast whole shadows instead of dotted ones. The Swarm takes less than half the graphics memory.
+- 2.5D preview: the Swarm's Belfry, spore tower, brood heart and brood farm eggs now stand up as towering living things with their own light, on every planet, and leave wrecks when you destroy them. Descants wheel high above the Belfry, the heart beats inside its cage of ribs, and the eggs jerk when they are about to hatch.
 
 ## 2026-12-19 · Playtest and balance pass
 - Bosses: the Diapason and the Escheat are tougher and take real heavy weapons. They used to die to three Precision Strikes or one machine-gun belt in the back; expect a fight of a few minutes with a resupply. The Escheat's rear core now needs a gun that pierces light armour, its chin gun actually tracks you (it used to snap to the wrong side), hits harder and takes longer to shoot off. The Cantor has about 55% more health.

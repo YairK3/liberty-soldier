@@ -413,9 +413,11 @@ function drawObjectives(vis) {
   }
   const cl = w.clutch;
   if (cl && vis(cl.x, cl.y, 90)) {
-    ctx.fillStyle = 'rgba(60,70,20,.35)'; ctx.beginPath(); ctx.ellipse(cl.x, cl.y, 70, 58, 0, 0, TAU); ctx.fill();
+    const b25 = V25.on && brood25Nest(cl); // 2.5D (07r-brood25)
+    if (!b25) { ctx.fillStyle = 'rgba(60,70,20,.35)'; ctx.beginPath(); ctx.ellipse(cl.x, cl.y, 70, 58, 0, 0, TAU); ctx.fill(); }
     { const bx = cl.x + 58, by = cl.y + 30; if (!paintObj('baitcrate', bx, by, 40, 32)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bx - 11, by - 6, 26, 18); ctx.fillStyle = '#5a4a32'; ctx.fillRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#2e2418'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 13, by - 9, 26, 18); ctx.strokeStyle = '#e0b040'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, TAU); ctx.stroke(); } } // Tollmen bait crate with its toll seal
     for (const e of cl.eggs) {
+      if (V25.on && brood25Egg(e, cl)) continue;
       if (paintEgg(e, t, cl)) { if (e.flash > 0) e.flash -= 1 / 60; continue; }
       if (e.dead) { ctx.fillStyle = 'rgba(120,150,60,.6)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 0.6, 0, TAU); ctx.fill(); continue; }
       const s = 1 + 0.06 * Math.sin(t * 3 + e.ph) * (cl.warned ? 2.5 : 1);
@@ -424,7 +426,7 @@ function drawObjectives(vis) {
       ctx.fillStyle = 'rgba(170,230,80,' + (0.35 + 0.25 * Math.sin(t * 4 + e.ph)) + ')'; ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r * 0.45 * s, e.r * 0.6 * s, e.ph, 0, TAU); ctx.fill();
       if (e.flash > 0) e.flash -= 1 / 60;
     }
-    if (!cl.done && !cl.hatched && d2(p.x, p.y, cl.x, cl.y) < 300 * 300) { ctx.fillStyle = '#c8ff6a'; ctx.fillText('TOLLMEN BROOD FARM', cl.x, cl.y - 62); }
+    if (!b25 && !cl.done && !cl.hatched && d2(p.x, p.y, cl.x, cl.y) < 300 * 300) { ctx.fillStyle = '#c8ff6a'; ctx.fillText('TOLLMEN BROOD FARM', cl.x, cl.y - 62); }
   }
   const po = w.post;
   if (V25.on && po && vis(po.x, po.y, 60)) v25Put(drawPost25, po); // 07p-mission25
@@ -479,7 +481,7 @@ function objLights(L, E) {
   const w = G.world, t = G.t;
   if (w.gen) { const col = w.gen.done ? '80,230,150' : '80,190,255'; L(w.gen.x, w.gen.y, 170, col, 0.5); E(w.gen.x, w.gen.y - 4 + v25Lift(41), 14, col, w.gen.active || w.gen.done ? 0.9 : 0.3); }
   if (w.cells) for (const c of w.cells) if (!c.delivered && !c.carried) { L(c.x, c.y, 90, '90,255,200', 0.5); E(c.x, c.y + v25Lift(16), 9, '90,255,200', 0.8); }
-  const cl = w.clutch; if (cl && !cl.done && !cl.hatched) { L(cl.x, cl.y, 140, '170,230,80', 0.35 + 0.1 * Math.sin(t * 3)); E(cl.x, cl.y, 24, '170,230,80', 0.4); }
+  const cl = w.clutch; if (cl && !cl.done && !cl.hatched && !(V25.on && brood25Light('eggs', cl, L))) { L(cl.x, cl.y, 140, '170,230,80', 0.35 + 0.1 * Math.sin(t * 3)); E(cl.x, cl.y, 24, '170,230,80', 0.4); }
   const po = w.post; if (po) E(po.x, V25.on ? po.y + v25Lift(po.done ? 90 : 12) : po.y - (po.done ? 30 : 0), 6, '160,210,255', po.done ? (Math.sin(t * 6) > 0 ? 1 : 0.1) : 0.5);
   if (G.alpha && G.alpha.hp > 0) L(G.alpha.x, G.alpha.y, 110, '255,70,40', 0.35);
   m2Lights(L, E); // 06c
@@ -487,7 +489,7 @@ function objLights(L, E) {
   coloLights(L, E); // 04i
   outLights(L, E); // 06e
   qmLights(L, E); // 06e
-  const ro = w.roost; if (ro && !ro.dead) { const pu = 0.75 + 0.25 * Math.sin(t * 2.6 + ro.ph); L(ro.x, ro.y - 40, 190, '255,120,70', 0.5 * pu); E(ro.x + 4, ro.y - 92, 18, '255,150,90', pu); E(ro.x - 6, ro.y - 52, 9, '255,130,70', 0.6 * pu); }
+  const ro = w.roost; if (ro && !ro.dead && !(V25.on && brood25Light('roost', ro, L))) { const pu = 0.75 + 0.25 * Math.sin(t * 2.6 + ro.ph); L(ro.x, ro.y - 40, 190, '255,120,70', 0.5 * pu); E(ro.x + 4, ro.y - 92, 18, '255,150,90', pu); E(ro.x - 6, ro.y - 52, 9, '255,130,70', 0.6 * pu); }
 }
 
 /* ---------- Belfry (w.roost): an optional spire from mission 3 on some maps. It keeps loosing Descants (flyers) while you are within
@@ -515,7 +517,7 @@ function updateRoost(dt, alive) {
   ro.flash = Math.max(0, ro.flash - dt);
   const dd = d2(p.x, p.y, ro.x, ro.y);
   if (alive && dd < (ro.r + p.r) ** 2) { const d = Math.sqrt(dd) || 1; p.x = ro.x + (p.x - ro.x) / d * (ro.r + p.r); p.y = ro.y + (p.y - ro.y) / d * (ro.r + p.r); } // solid
-  if (Math.random() < dt * 4) { const q = part(ro.x + 4 + rand(-8, 8), ro.y - 96, rand(-15, 15), -rand(20, 40), rand(1.5, 2.5), rand(4, 8), 'rgba(255,140,90,.3)', 0.97, 12); q.kind = 3; }
+  if (Math.random() < dt * 4) { const q = part(ro.x + 4 + rand(-8, 8), ro.y + brood25Y(ro, 164, -96), rand(-15, 15), -rand(20, 40), rand(1.5, 2.5), rand(4, 8), 'rgba(255,140,90,.3)', 0.97, 12); q.kind = 3; }
   if (!alive || G.tut || dd > ROOST_R * ROOST_R) return;
   if (!ro.seen) { ro.seen = true; msg('Belfry: it keeps loosing Descants. Blast it', '#ff8a5a'); storyLine('Oath Actual: "That spire is singing the high part. The flyers answer it."'); }
   ro.spawnT -= dt;
@@ -524,11 +526,12 @@ function updateRoost(dt, alive) {
   let n = 0; for (const a of G.aliens) if (a.home === ro && a.hp > 0) n++;
   if (n >= 4 + G.diffIdx) return; // Include unaware circling flyers in the limit.
   const a = spawnAlien('flyer', ro.x + 4, ro.y - 90, false);
-  if (a) { a.home = ro; a.hr = rand(45, 110); a.h = 70; a.emerge = 0.3; a.stT = rand(1.5, 2.5); burst(ro.x + 4, ro.y - 90, 8, '#ffb08a', 90, 0.5, 2.5); AU.play('screech', 0, ro.x, ro.y); }
+  if (a) { a.home = ro; a.hr = rand(45, 110); a.h = 70; a.emerge = 0.3; a.stT = rand(1.5, 2.5); burst(ro.x + 4, ro.y + brood25Y(ro, 160, -90), 8, '#ffb08a', 90, 0.5, 2.5); AU.play('screech', 0, ro.x, ro.y); }
 }
 /* the spire is a capsule from its base up to its crown (where it is drawn) */
 function roostHitAt(x, y, pad) {
   const ro = G.world.roost; if (!ro || ro.dead) return false;
+  if (V25.on) return d2(x, y, ro.x, ro.y) < (ro.r * 0.9 + pad) ** 2; // the spire stands up there: only its foot is in the way
   const ty = clamp(y, ro.y - 85, ro.y), rr = (ro.r * (ty < ro.y - 40 ? 0.6 : 0.9)) + pad;
   return d2(x, y, ro.x + (ro.y - ty) * 0.06, ty) < rr * rr;
 }
@@ -563,6 +566,7 @@ function roostBrief(objRow) {
   return objRow('o opt', 'roost', 'Belfry', 'Stop Descants with explosives or penetration 3+', 'Optional');
 }
 function drawRoost(ro) {
+  if (V25.on && brood25Hook(brood25Roost, ro)) return; // 2.5D (07r-brood25)
   if (paintRoost(ro)) return;
   const t = G.t, pu = 0.6 + 0.4 * Math.sin(t * 2.6 + ro.ph), lean = 0.06;
   ctx.drawImage(ART.mound, ro.x - 62, ro.y - 62, 124, 124);
