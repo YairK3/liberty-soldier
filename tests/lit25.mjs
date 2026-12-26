@@ -24,6 +24,13 @@ const r = await page.evaluate(() => {
   // a signal column behind the titan is hidden by it, one in front is not
   const col = y => ({ over(g) { sky25Update(1 / 60); sky25Column(175, y, '255,255,255', 1); sky25Draw(); } });
   labScene({}); o.body = at(175, -110, 70, 5); labScene(col(-330)); o.behind = at(175, -110, 70, 5); labScene(col(60)); o.front = at(175, -110, 70, 5);
+  { // a barrage's smoke in the half-size buffer looks like the same smoke at full size, and also hides behind tall things
+    const heavy = fx25Heavy, W = ctx.canvas.width, H = ctx.canvas.height, snap = low => { fx25Heavy = () => low; labScene({ over() { fx25Draw(); } }); return [GLX.pixels(0, 0, W, H).slice(), FX25.lowres]; };
+    labScene({}); const none = GLX.pixels(0, 0, W, H).slice(); fx25Clear(); for (const [x, y] of [[-250, -60], [-120, 90], [175, -330], [60, 120]]) fx25Blast(x, y, 0, 80, 'a'); for (let i = 0; i < 24; i++) { G.t += 1 / 60; fx25Update(1 / 60); }
+    const [full, f0] = snap(false), [low, f1] = snap(true); fx25Heavy = heavy; let d = 0, e = 0; for (let i = 0; i < full.length; i++) { d += Math.abs(full[i] - low[i]); e += Math.abs(full[i] - none[i]); }
+    let stray = 0; for (let y = 8; y < H - 16; y += 8) for (let x = 8; x < W - 16; x += 8) { let A = 0, B = 0; // blocks with an effect that the full-size picture doesn't have in or around them
+      for (let v = -8; v < 16; v++) for (let u = -8; u < 16; u++) { const i = ((y + v) * W + x + u) * 4, a = Math.abs(full[i] - none[i]), b = Math.abs(low[i] - none[i]); if (a > A) A = a; if (u >= 0 && u < 8 && v >= 0 && v < 8 && b > B) B = b; } if (A < 6 && B > 24) stray++; }
+    o.low = { used: [f0, f1], stray, diff: d / full.length, effect: e / full.length, picks: [fx25Heavy()] }; FX25.fill = 0; o.low.picks.push(fx25Heavy()); FX25.fill = 9; o.low.picks.push(fx25Heavy()); FX25.lowres = false; FX25.fill = 0; fx25Clear(); }
   { // world normals + height images -> an NH atlas that matches the one written directly
     const K = LAB.spr.skitA, W = K.col.width, H = K.col.height, mk = f => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), d = g.createImageData(W, H), a = K.nh.getContext('2d').getImageData(0, 0, W, H).data; for (let i = 0; i < a.length; i += 4) { if (a[i + 3]) f(a[i] / 127.5 - 1, a[i + 1] / 127.5 - 1, a[i + 2], d.data, i); d.data[i + 3] = 255; } g.putImageData(d, 0, 0); return c; };
     const n = mk((x, y, h, d, i) => { const v = lit25ToWorld([x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))]); for (let q = 0; q < 3; q++) d[i + q] = 127.5 + 127.5 * v[q]; }), h = mk((x, y, z, d, i) => { d[i] = Math.min(255, z * 4); });
@@ -42,6 +49,7 @@ assert.ok(r.lWest > r.lEast * 1.4 && r.rEast > r.rWest * 1.4, 'a light brightens
 assert.ok(r.again > 1.4, 'sprites keep their shape in the frame after effects were drawn');
 assert.ok(r.gNear > r.gBehind * 2, 'the rock throws a shadow');
 assert.ok(Math.abs(r.behind - r.body) < 12 && r.front > r.body + 60, 'effects go behind tall things and stay in front of the rest');
+assert.ok(r.low.used[0] === false && r.low.used[1] === true && r.low.effect > 2 && r.low.diff < r.low.effect * 0.2 && r.low.stray === 0 && !r.low.picks[1] && r.low.picks[2], 'a barrage drawn at half size matches the full-size smoke');
 assert.ok(r.conv < 3, 'baked world normals and heights convert to the NH format');
 { const [a, b, c, d] = r.raise; assert.ok(Math.abs(a[2] - 82) < 6 && Math.abs(b[2] - 120) < 6 && Math.abs(c[2] - 158) < 6 && Math.abs(d[2] - 20) < 6 && Math.abs(a[0] - 200) < 3 && Math.abs(d[1] - 60) < 3 && r.shapeOff === null, 'shape cells take a height from where they are drawn: ' + JSON.stringify(r.raise)); }
 assert.deepEqual(r.off, [false, false, false], 'nothing runs with the switch off');

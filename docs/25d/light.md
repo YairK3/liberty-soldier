@@ -21,6 +21,8 @@ Only runs while the 2.5D switch is on, on the WebGL renderer, with effects on. E
 
 The looks Yair picked (fireball, shockwave and firestorm; star, tongue and burst flashes; spray on hits, gush on kills) stay, and `window.__fxv` still overrides them.
 
+When `FX25.fill` (last frame's puffs, in screens' worth of pixels) passes `fx25Heavy`'s limit, smoke, fire, dirt and flames go into `FX25.half`, a half-size surface laid over the scene; sparks, embers and flashes stay full size.
+
 ## Limits
 
 - Until a sprite draws into `lit25Ctx(ctx)` it is lit like flat ground, casts no live shadow and hides no effects. The old top-down art does none of that.

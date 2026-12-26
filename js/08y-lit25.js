@@ -94,7 +94,7 @@ function lit25FromEvents() {
 
 /* Effects drawn after the light pass, between lit25Depth(true) and lit25Depth(false), go behind tall things: call lit25Line(y)
    with the world y an effect stands on before drawing it (null: always in front). Needs the camera of lit25Begin. */
-function lit25Depth(on) { const k = LIT25.cam.k; GLX.depth(on && LIT25.on ? LIT25.nh : null, LIT25.HMAX * V25.KZ * k, 5 * k, 16 * k); }
+function lit25Depth(on, ds) { const k = LIT25.cam.k; GLX.depth(on && LIT25.on ? LIT25.nh : null, LIT25.HMAX * V25.KZ * k, 5 * k, 16 * k, ds); }
 function lit25Line(y) { GLX.depthLine = y == null ? null : (y * V25.KY - LIT25.cam.oy) * LIT25.cam.k; }
 
 const LIT25_FS = `#version 300 es
