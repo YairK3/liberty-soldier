@@ -281,7 +281,6 @@ void main() {
     if (X.debug) why('upload ' + (src.id || src.__n || (src.src ? src.src.replace(/^.*\//, '') : src.constructor.name)) + ' ' + w + 'x' + h);
     return rec;
   }
-  X.forget = src => { const rec = TEX.get(src); if (!rec) return; if (rec.tex) settleAny(rec); TEX.delete(src); dropRec(rec); }; // an image that will not be drawn again
   function trimTextures() { // over budget: let go of what hasn't been drawn for a while, oldest first
     if (X.texBytes <= X.texBudget) return;
     const old = []; for (const r of TEXLIST) if (r.tex && X.frame - r.last > 240) old.push(r);
@@ -1019,6 +1018,7 @@ void main() {
   X.onRestore(() => { PASS.clear(); depOn = false; });
   X.flush = () => { flush(); if (PARK.length) detour(drawParked); };
   X.warm = src => { if (X.on && !lost) texOf(src); }; // upload ahead of time (loading screens)
+  X.free = src => { const r = TEX.get(src); if (r) { if (r.tex) settleAny(r); TEX.delete(src); dropRec(r); } }; // let go of its texture now; drawing it again uploads it again
   X.has = src => { const r = TEX.get(src); return !!(r && r.tex && r.ep === ctxEpoch); };
   X.pixels = function (x, y, w, h) { // read back from the game buffer (tests)
     X.flush(); if (bTarget === MAIN) flush(); resolve(MAIN); gl.bindFramebuffer(gl.FRAMEBUFFER, MAIN.fbo); curFbo = undefined; const out = new Uint8Array(w * h * 4); gl.readPixels(x, MAIN._h - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out); if (bTarget) bindFbo(bTarget); return out;
