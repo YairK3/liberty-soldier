@@ -45,3 +45,20 @@ function haz25Lights() {
   for (const wh of TERR.whirls) { if (!haz25Near(wh, 1400)) continue; const f = 0.86 + 0.1 * Math.sin(G.t * 17 + wh.ph) + 0.06 * Math.sin(G.t * 31 + wh.ph * 2), z = d25G(wh.x, wh.y); lit25Light(wh.x, wh.y, z + 55, 400, '255,128,48', 1.25 * f, true); lit25Light(wh.x, wh.y, z + 150, 280, '255,96,34', 0.6 * f, false); }
   for (const g of TERR.gey) if (g.st && haz25Near(g, 1000)) lit25Light(g.x, g.y, d25G(g.x, g.y) + (g.st === 2 ? 70 : 16), g.st === 2 ? 260 : 120, '150,215,255', g.st === 2 ? 0.42 * clamp(g.t / 0.4, 0, 1) : 0.35 + 0.2 * Math.sin(G.t * 10), g.st === 2);
 }
+/* the vent itself, baked into the ground tiles (t25Decals, 07o-terrain25): a frost fan, a cracked collar of ice and a hole whose far wall catches the light */
+function haz25Ground(w, g, near) {
+  if (w.vents) for (const v of w.vents) {
+    if (!near(v.x, v.y, 90)) continue; const rr = mulberry32(v.s), N = 24, L = V25.SUN, sn = Math.hypot(L[0], L[1]) || 1, lx = L[0] / sn, ly = L[1] / sn; g.save(); g.translate(v.x, v.y); g.lineCap = g.lineJoin = 'round';
+    const f = g.createRadialGradient(0, 0, 12, 0, 0, 84); f.addColorStop(0, 'rgba(232,246,255,.85)'); f.addColorStop(0.5, 'rgba(214,234,248,.42)'); f.addColorStop(1, 'rgba(214,234,248,0)'); g.fillStyle = f; g.fillRect(-84, -84, 168, 168);
+    for (let i = 0; i < 22; i++) { const dark = i % 3 === 0, n = 4 + (rr() * 3 | 0), st = 4 + rr() * 5; let a = rr() * TAU, q = 21 + rr() * 6, x = Math.cos(a) * q, y = Math.sin(a) * q; for (let j = 0; j < n; j++) { const b = a + (rr() - 0.5) * (dark ? 1.5 : 0.4), u = x + Math.cos(b) * st, t = y + Math.sin(b) * st; g.strokeStyle = dark ? 'rgba(66,104,134,.55)' : 'rgba(244,251,255,.45)'; g.lineWidth = (dark ? 1.3 : 2.4) * (1 - j / n); g.beginPath(); g.moveTo(x, y); g.lineTo(u, t); g.stroke(); x = u; y = t; } } // rime blown outward, and cracks
+    for (let i = 0; i < N; i++) { // slabs of the collar, each with a shadow, a dark edge and a lit one
+      const a = i / N * TAU + (rr() - 0.5) * 0.5, big = rr() < 0.4 ? 1.5 : 0.8, r = 21 + rr() * 6 + big, h = (3 + rr() * 4) * big, wd = (3.4 + rr() * 3) * big, x = Math.cos(a) * r, y = Math.sin(a) * r, tw = (rr() - 0.5) * 1.6, q = [0, 1, 2, 3, 4, 5].map(k => { const t = tw + (k + rr() * 0.6) / 6 * TAU; return [Math.cos(t) * h * (0.75 + rr() * 0.5), Math.sin(t) * wd * (0.75 + rr() * 0.5)]; });
+      const pth = (ox, oy, k) => { g.beginPath(); for (const [u, t] of q) { const c = Math.cos(a), s = Math.sin(a); g.lineTo(x + ox + (u * c - t * s) * k, y + oy + (u * s + t * c) * k); } g.closePath(); };
+      g.fillStyle = 'rgba(8,18,30,.42)'; pth(-lx * 5, -ly * 5, 1.05); g.fill();
+      const d = g.createLinearGradient(x + lx * h, y + ly * h, x - lx * h, y - ly * h); d.addColorStop(0, 'rgb(244,249,253)'); d.addColorStop(0.5, 'rgb(196,214,226)'); d.addColorStop(1, 'rgb(104,132,154)'); g.fillStyle = d; pth(0, 0, 1); g.fill(); g.strokeStyle = 'rgba(248,253,255,.7)'; g.lineWidth = 0.7; pth(lx * 0.6, ly * 0.6, 0.92); g.stroke(); }
+    g.beginPath(); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, r = 16.5 + rr() * 3.6; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fillStyle = 'rgb(66,108,138)'; g.fill(); g.clip();
+    const h = g.createRadialGradient(0, 7, 3, 0, 6, 21); h.addColorStop(0, 'rgb(4,9,16)'); h.addColorStop(0.62, 'rgb(9,20,32)'); h.addColorStop(1, 'rgba(24,56,80,0)'); g.fillStyle = h; g.fillRect(-24, -24, 48, 48); // the camera looks north, so the far wall shows and the near one does not
+    g.strokeStyle = 'rgba(150,204,234,.35)'; g.lineWidth = 0.9; for (let i = 0; i < 9; i++) { const u = -14 + i * 3.5 + rr() * 2; g.beginPath(); g.moveTo(u, -20); g.lineTo(u * 0.8, -7 + rr() * 5); g.stroke(); }
+    g.restore();
+  }
+}
