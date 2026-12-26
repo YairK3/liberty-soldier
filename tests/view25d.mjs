@@ -102,8 +102,13 @@ async function view(query, on) {
   // the player's side (07p-*): soldier, guns, machines, pods, structures
   const pl = await page.evaluate(async () => {
     const got = () => Object.keys(PAINT.img).filter(n => n.startsWith('p25/')).length, o = { asked: got() };
-    if (!V25.on) return o;
-    const names = pl25Files(); o.n = names.length; names.forEach(pimg);
+    o.dressed = !!G.world.dress25; if (!V25.on) return o;
+    const lo = SAVE.loadout; SAVE.loadout = DEFAULT_LOADOUT; const w1 = genWorld(1), w2 = Object.assign({}, w1, { main: 'evac', evac: {} }), mine = pl25Files('hive', w1), evac = pl25Files('ash', w2), any = (L, q) => L.some(n => n.includes(q)); // a mission only asks for what it can show
+    o.pick = any(mine, 'obj-uplink') && !any(mine, 'obj-colonist') && any(evac, 'obj-colonist') && !any(evac, 'obj-uplink') && !any(mine, 'mech-') && any(mine, 'sol-pistol-') && !any(mine, 'sol-shoulder-') || [mine.length, w1.main, w2.main, SAVE.primary].join(); SAVE.loadout = lo;
+    o.dress = [1, 2, 3, 4, 5, 6].map(L => { const w = genWorld(L), D = w.dress25; return D.length > 8 && D.every(d => !w.rocks.some(r => d2(r.x, r.y, d.x, d.y) < (r.r + 20) ** 2)) && JSON.stringify(D) === JSON.stringify(genWorld(L).dress25); });
+    clearTimeout(ART25.timer); ART25.w = G.world; // keep everything while it is all tried out
+    const wt = PL25_WT[armour().wt], names = []; for (const n in PL25.at) if (!PL25.at[n].cut && (PL25.at[n].set !== 'soldier' || n.endsWith('-' + wt))) for (const l in PL25.at[n].f) if (GLX.on || (l !== 'n' && l !== 'h')) names.push(PL25.at[n].f[l]);
+    o.n = names.length; names.forEach(pimg);
     for (let i = 0; i < 900 && names.some(n => !PAINT.img[n].ok && !PAINT.img[n].bad); i++) await new Promise(r => setTimeout(r, 50));
     o.bad = names.filter(n => !PAINT.img[n].ok); o.miss = [];
     const p = G.player, w = G.world, w0 = p.weapons[1], draws = (what, fn, e, b) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); worldMul(ctx, 0, 0); if (!pl25Hook(fn, e, b)) o.miss.push(what); v25Flush(); ctx.restore(); };
@@ -117,13 +122,16 @@ async function view(query, on) {
     for (const k of ['hmgnest', 'atnest']) { spawnEmplace(k, p.x, p.y + 90); draws(k, pl25Nest, EMP.list.at(-1)); }
     for (const pr of w.props) draws('prop ' + pr.kind, pl25Prop, pr);
     for (const q of w.pois) draws('poi ' + q.k, { battery: pl25Battery, mast: pl25Mast, vault: pl25Vault, wreck: pl25Wreck }[q.k], q);
+    draws('bait crate', pl25Bait, { x: p.x, y: p.y }); W2.tubes.push({ x: p.x, y: p.y, h: 9, rot: 1, life: 9 }); draws('spent tube', pl25Tubes); W2.tubes.length = 0; draws('magazine', pl25Mag, { x: p.x, y: p.y, rot: 2 });
+    for (const [r, impact] of [[85, 700], [34, 0]]) draws('round ' + r, pl25Round, { x: p.x, y: p.y, vx: 300, vy: 90, from: 0, life: 1, max: 1, blast: { r }, impact }); draws('flare', pl25Flare, { x: p.x, y: p.y, h: 60, t: 5, life: 25 });
     G.walkers.length = 0; G.rovers.length = 0; EMP.list.length = 0; draw(1 / 60); o.left = V25Q.n; o.shade = PL25.shade;
     const m = pl25Muzzle(p); o.muz = [Math.hypot(m.x - p.x, m.y - p.y), m.z]; // tracers leave the drawn gun and come down to the aiming height
     const b = { x: 0, y: 0, vx: 900, vy: 0, from: 0, max: 1, life: 1 }, z0 = pl25ShotZ(b); b.life = 0.7; o.shot = [z0, pl25ShotZ(b)];
     return o;
   });
-  if (!on) check(pl.asked === 0, "top-down asks for none of the player's 2.5D art");
+  if (!on) check(!pl.dressed && pl.asked === 0, "top-down asks for none of the player's 2.5D art");
   else {
+    check(pl.pick === true, 'a mission asks only for the player art it can show ' + (pl.pick === true ? '' : pl.pick)); check(pl.dress.every(Boolean), 'debris stands clear of the rocks, in the same places every time');
     check(pl.n > 200 && !pl.bad.length, 'all ' + pl.n + " sheets of the player's 2.5D side load" + (pl.bad.length ? ': ' + pl.bad.join(' ') : ''));
     check(!pl.miss.length && pl.left === 0 && !pl.shade, 'the soldier with every gun and pack, the machines, props and sites draw their 2.5D art' + (pl.miss.length ? ': ' + pl.miss.join(', ') : ''));
     check(pl.muz[0] > 25 && pl.muz[1] > 25 && pl.shot[0] > 25 && Math.abs(pl.shot[1] - 12) < 0.01, 'shots leave the drawn muzzle and come down to the aiming height ' + JSON.stringify([pl.muz, pl.shot]));

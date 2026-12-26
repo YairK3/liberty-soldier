@@ -3,6 +3,9 @@
 ## 2026-12-26 · 2.5D view, the rest of the game (off by default)
 - 2.5D view: each mission now loads only its own art before the drop, with a thin progress bar on the dark screen, and lets go of the last mission's. A fight needs about 200 MB less graphics memory.
 - 2.5D view: fire whirls are now tall turning columns of fire that lean, throw embers and light the ground, and cryo geysers shoot up as jets of steam with a ring of frost and flying ice.
+- 2.5D view, the player's side for every mission: shield domes are real glass-like domes; gas, smoke, flamethrower fire, the heat beam, the Lodestar's shot and lightning have height; rockets, missiles, dropped magazines, spent Gavel tubes, Lantern Flares under their parachutes, the brood farm's bait crate and the Eradication camp all have their own 2.5D art.
+- 2.5D view: old battlefields are littered with burnt trucks, fallen antennas, barrels, crates, sandbags and wire. Trucks, crates and barrels are solid and stop shots.
+- 2.5D view: the rover's wheels turn, you can walk behind the landing pad's lamp posts, and nobody walks through the Warden relay any more.
 
 ## 2026-12-26 · Dev mode
 - Add `?dev` to the game's address to test with every mission, weapon, stratagem, ship module, attachment and armour trim unlocked. It plays on its own copy of your save, so your real progress stays as it is.
