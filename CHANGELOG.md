@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-26 · 2.5D view, the rest of the game (off by default)
+- 2.5D preview: the frost planet has its own world: wind-packed snow and drifts, glare ice, crevasses, cliffs hung with ice falls, trenches cut through old snow, snow-capped rocks and basalt columns, needles of blue ice, dead trees, skeletons and hives half buried in snow. Snow falls at a real height and blizzards roll banks of it over the field. Ponds of killing cold are open black water in a white rim; plain ice is safe.
 - 2.5D view: each mission now loads only its own art before the drop, with a thin progress bar on the dark screen, and lets go of the last mission's. A fight needs about 200 MB less graphics memory.
 - 2.5D view: fire whirls are now tall turning columns of fire that lean, throw embers and light the ground, and cryo geysers shoot up as jets of steam with a ring of frost and flying ice.
 - 2.5D view: the hive planet (missions 1, 4, 7 and 10) is built for the tilted camera: red earth and cracked clay, sandstone cliffs and trenches, mossy boulders, groves of ferns, trees and giant fungi that sway and bend out of your way, still water with reeds, bubbling acid, lumps of amber, green-glowing nests, and fireflies at night.

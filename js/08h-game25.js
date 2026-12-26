@@ -49,14 +49,14 @@ function g25Queue() {
   // the air
   const w = G.world, V = G25.view || (G25.view = {}); V.x0 = C.ox; V.y0 = C.oy; V.x1 = C.ox + W; V.y1 = C.oy + H;
   if (FX.weather && !G.tut) {
-    if (w.pal.deco === 'ash') sky25Weather('ash', 0.55, V);
-    const k = w.weather; if ((k === 'fog' || k === 'ashstorm' || k === 'duststorm') && WX.dens > 0.02) sky25Weather(k, WX.dens, V);
+    if (w.pal.deco === 'ash') sky25Weather('ash', 0.55, V); else if (w.pal.weather === 'snow') sky25Weather('snow', w.weather === 'fog' ? 0.35 : 0.5, V);
+    const k = w.weather; if ((k === 'fog' || k === 'blizzard' || k === 'ashstorm' || k === 'duststorm') && WX.dens > 0.02) sky25Weather(k, WX.dens, V);
     if (TERR.rainK > 0.02) sky25Weather('acidrain', TERR.rainK, V);
     SKY25.eye = SKY25.eye || {}; SKY25.eye.x = p.x; SKY25.eye.y = p.y; SKY25.eye.r = WEATHER[k] ? WEATHER[k].clear : 230; SKY25.eye.k = 0.35;
   }
 }
 /* the parts of the moving air drawn above; 08-fx, 08b and 08c skip theirs */
-function g25Air(k) { return g25On() && (k === 'ash' || k === 'fog' || k === 'ashstorm' || k === 'duststorm' || k === 'acidrain'); }
+function g25Air(k) { return g25On() && (k === 'ash' || k === 'snow' || k === 'fog' || k === 'blizzard' || k === 'ashstorm' || k === 'duststorm' || k === 'acidrain'); }
 /* bullets drawn here as tracers (the rest, bolts, orbs, acid, rockets and flames, keep their own drawing) */
 function g25Tracer(b) { return b.from !== 1 && !b.blast && !b.flame; }
 const G25C = new Map();

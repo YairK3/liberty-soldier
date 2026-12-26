@@ -105,7 +105,7 @@ function sky25Laser(x, y, t, w) { if (!LIT25.on) return; const o = s25push('la')
 function sky25Column(x, y, rgb, a, h, up) { if (!LIT25.on) return; const o = s25push('co'); o.x = x; o.y = y; o.gz = d25G(x, y); o.c = s25rgb(rgb); o.a = a == null ? 1 : a; o.h = h || 1500; o.up = (up || 0) * V25.KZ; } // up: height its foot starts at (a beacon's lamp)
 function sky25Shell(x, y, k, kind, q) { if (!LIT25.on) return; const o = s25push('sh'); o.x = x; o.y = y; o.gz = d25G(x, y); o.k = k < 0 ? 0 : k > 1 ? 1 : k; o.d = S25K[kind] || S25K.shell; o.q = q || null; } // q: whose pod it is (the soldier or a G.pods entry), for its baked art
 function sky25Strike(x, y, k) { if (!LIT25.on) return; const o = s25push('st'); o.x = x; o.y = y; o.gz = d25G(x, y); o.k = k < 0 ? 0 : k > 1 ? 1 : k; }
-/* kind: 'ash' | 'ashstorm' | 'duststorm' | 'fog' | 'acidrain' | 'lightning'; several can be active together */
+/* kind: 'ash' | 'ashstorm' | 'duststorm' | 'snow' | 'blizzard' | 'fog' | 'acidrain' | 'lightning'; several can be active together */
 function sky25Weather(kind, density, view) { if (!LIT25.on || !(density > 0.01)) return; const o = s25push('we'); o.k = kind; o.d = density > 1 ? 1 : density; if (view) { const V = SKY25.V; V.x0 = view.x0; V.y0 = view.y0; V.x1 = view.x1; V.y1 = view.y1; } }
 function sky25Clear() { s25empty(); SKY25.t = SKY25.dx = SKY25.dy = SKY25.roll = SKY25.flash = 0; }
 
@@ -191,6 +191,21 @@ function s25ash(d, storm) {
     s25litAt(X, Y, nl); const L = s25lit, sh = 150 + 75 * s25r(i, 26), a = t * sp * 1.7 + p, c = Math.cos(a), n = Math.sin(a), fl = 0.35 + 0.65 * Math.abs(Math.sin(t * sp * 2.3 + p * 3));
     if (z < 0.8) { const w = 3.4 + 5.5 * z2 + s25r(i, 27) * 2; s25q(S['flake' + (i % 6)], X, Y, w * 1.5, w * 1.5 * fl, c, n, sh * L[0], sh * L[1] * 0.97, sh * L[2] * 0.95, (0.95 - 0.3 * z) * th); }
     else { const q = (z - 0.8) * 5, w = 9 + 20 * q * q; s25q(S['soft' + (i & 1)], X, Y, w * 1.3, w * (0.6 + 0.4 * fl), c, n, sh * L[0] * 0.95, sh * L[1] * 0.92, sh * L[2] * 0.9, (0.4 - 0.2 * q) * th); }
+  }
+}
+/* falling snow in three depths: fine flakes near the ground, tumbling clumps, a few large blurred ones close to the lens.
+   bz = how hard it blows (0 calm): then the flakes ride the wind and come in waves with the gusts */
+function s25snow(d, bz) {
+  const s = SKY25, S = s.S, V = s.V, t = s.t, cx = (V.x0 + V.x1) / 2, cy = (V.y0 + V.y1) / 2, W = Math.max(1400, Math.ceil((V.x1 - V.x0 + 160) / 200) * 200), H = Math.max(950, Math.ceil((V.y1 - V.y0 + 160) / 200) * 200), nl = Math.min(LIT25.n, 6), N = Math.round(900 * d * W * H / 1330000);
+  const wl = Math.hypot(s.wx, s.wy) || 1, wx = s.dx * 2.4 + (bz ? s.roll * 1.3 * s.wx / wl : 0), wy = (s.dy * 1.7 + (bz ? s.roll * 1.3 * s.wy / wl : 0)) * V25.KY, fall = 26 + 30 * bz;
+  for (let i = 0; i < N; i++) {
+    const z = s25r(i, 21), z2 = z * z, f = 1 + z * 0.75, p = s25r(i, 22) * TAU, sp = 0.6 + s25r(i, 23), sw = 13 - 7 * bz;
+    const X = cx + s25wrap(s25r(i, 24) * W + s25r(i, 34) * 9 + wx * f + Math.sin(t * sp * 0.8 + p) * sw * f - cx * f, W) - W / 2, Y = cy + s25wrap(s25r(i, 25) * H + s25r(i, 35) * 9 + t * fall * (0.6 + 0.6 * sp) * f + wy * f + Math.cos(t * sp * 1.1 + p * 2) * 4 * f - cy * f, H) - H / 2;
+    if (X < V.x0 - 30 || X > V.x1 + 30 || Y < V.y0 - 30 || Y > V.y1 + 30) continue;
+    const th = 1 - (0.55 + 0.3 * bz) * s25ss(0.62, 0.3, s25gust(X - wx * 0.8 + 5000, Y - wy * 0.8 + 5000, 3.4));
+    s25litAt(X, Y, nl); const L = s25lit;
+    if (z < 0.9) { const w = 2.1 + 3.4 * z2 + s25r(i, 27) * 1.5, a = t * sp * 1.4 + p; s25q(S['flake' + (i % 6)], X, Y, w * 1.5, w * 1.5 * (0.6 + 0.4 * Math.abs(Math.sin(t * sp * 1.7 + p * 3))), Math.cos(a), Math.sin(a), 236 * L[0], 243 * L[1], 252 * L[2], (0.5 + 0.45 * z) * th); }
+    else { const q = (z - 0.9) * 10, w = 8 + 15 * q * q; s25q(S['soft' + (i & 1)], X, Y, w, w, 1, 0, 232 * L[0], 240 * L[1], 252 * L[2], (0.42 - 0.24 * q) * th); }
   }
 }
 function s25embers(d, storm) {
@@ -286,6 +301,7 @@ void main() {
 /* rgb = the colour of the stuff itself; fog: density of the height fog, fh: how high it stands; st: storm density */
 const S25W = {
   ash: { rgb: [0.6, 0.55, 0.52], fog: 0.2, fh: 44, st: 0 }, fog: { rgb: [0.6, 0.63, 0.655], fog: 1.15, fh: 24, st: 0 }, acidrain: { rgb: [0.55, 0.62, 0.45], fog: 0.5, fh: 30, st: 0 },
+  snow: { rgb: [0.6, 0.66, 0.74], fog: 0.16, fh: 34, st: 0 }, blizzard: { rgb: [0.66, 0.72, 0.8], fog: 0.3, fh: 30, st: 0.85 },
   ashstorm: { rgb: [0.43, 0.375, 0.345], fog: 0, fh: 30, st: 1 }, duststorm: { rgb: [0.72, 0.54, 0.36], fog: 0, fh: 30, st: 1 },
 };
 const S25F = new Float32Array(4), S25T = new Float32Array(4);
@@ -293,7 +309,7 @@ function s25air() {
   const s = SKY25, Q = s.Q.we, F = S25F, T = S25T; let fh = 1, wet = 0; F.fill(0); T.fill(0);
   for (let i = 0; i < s.n.we; i++) { const w = S25W[Q[i].k], d = Q[i].d; if (!w) continue; if (Q[i].k === 'acidrain') wet = d;
     if (w.fog) { const a = w.fog * d, k = a / (F[3] + a); for (let j = 0; j < 3; j++) F[j] += (w.rgb[j] - F[j]) * k; fh += (w.fh - fh) * k; F[3] += a; }
-    if (w.st) { for (let j = 0; j < 3; j++) T[j] = w.rgb[j]; T[3] = d; } }
+    if (w.st) { for (let j = 0; j < 3; j++) T[j] = w.rgb[j]; T[3] = d * w.st; } }
   if (!F[3] && !T[3]) return;
   const N = LIT25.nh, C = LIT25.cam, sun = lit25ToWorld(LIT25.sunView), wl = Math.hypot(s.wx, s.wy) || 1, e = s.eye, lw = (N.width + 1) >> 1, lh = (N.height + 1) >> 1;
   if (!s.low || s.low.width !== lw || s.low.height !== lh) { if (s.low) s.low.destroy(); s.low = GLX.surface(lw, lh); }
@@ -311,9 +327,10 @@ function sky25Draw() {
   if (!LIT25.on) return; const s = SKY25, n = s.n; s.done = true; if (!(n.tr + n.la + n.co + n.sh + n.st + n.we)) return;
   { const A = s.air, m = s.amb, q = LIT25.sunK; for (let i = 0; i < 3; i++) A[i] = m ? m[i] : i === 0 ? 0.17 + 0.83 * q : i === 1 ? 0.2 + 0.78 * q : 0.3 + 0.65 * q; }
   const g = s25open(), Q = s.Q; if (n.we) s25air();
-  const storm = Math.max(s25weather('ashstorm'), s25weather('duststorm')), ash = s25weather('ash'), as = s25weather('ashstorm'), rain = s25weather('acidrain');
+  const bz = s25weather('blizzard'), snow = s25weather('snow'), storm = Math.max(s25weather('ashstorm'), s25weather('duststorm')), ash = s25weather('ash'), as = s25weather('ashstorm'), rain = s25weather('acidrain');
   lit25Depth(true); g.globalCompositeOperation = 'source-over';
   if (ash || as) s25ash(Math.min(1, ash + as * 0.6), as > 0); if (storm) s25grit(storm, s25weather('duststorm') ? S25GD : S25GW);
+  if (snow || bz) s25snow(Math.min(1, snow + bz * 0.6), bz); if (bz) s25grit(bz * 2, S25GS);
   for (let i = 0; i < n.sh; i++) { const o = Q.sh[i]; lit25Line(o.y - o.d.sy * o.d.H * (1 - o.k)); s25shell(o, i); } for (let i = 0; i < n.la; i++) { lit25Line(Q.la[i].y); s25laser(Q.la[i]); } for (let i = 0; i < n.st; i++) { lit25Line(Q.st[i].y); s25strike(Q.st[i]); }
   lit25Line(null);
   g.globalCompositeOperation = 'lighter';
@@ -322,7 +339,7 @@ function sky25Draw() {
   lit25Depth(false);
   s25close();
 }
-const S25GW = [150, 120, 100], S25GD = [184, 138, 92];
+const S25GW = [150, 120, 100], S25GD = [184, 138, 92], S25GS = [196, 206, 222];
 function s25tracers() {
   const s = SKY25, S = s.S, q = s.Q.tr, sy = V25.KY;
   for (let i = 0; i < s.n.tr; i++) { const o = q[i], c = o.c; lit25Line(Math.max(o.y0, o.y1)); const X0 = o.x0, Y0 = d25Y(o.y0, o.h0), X1 = o.x1, Y1 = d25Y(o.y1, o.h1), w = o.w, mx = X1 - (X1 - X0) * 0.3, my = Y1 - (Y1 - Y0) * 0.3;
