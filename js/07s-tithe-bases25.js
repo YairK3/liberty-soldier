@@ -181,11 +181,11 @@ function drawFlak25(q) {
   const P = PL25, t = G.t, fire = !q.dead && q.fireT > 0; if (P.shade) site25Hit(q);
   pl25Begin(q.x, q.y); pl25Fade(q, q.x, q.y, 36, 76); P.fl = tb25Flash(q);
   if (q.dead) { P.ga = 0.4 + 0.2 * Math.sin(t * 3 + q.ph); pl25Cell('tb-wreck', 0); pl25End(); return; }
-  P.ga = Math.sin(t * 4 + q.ph) > 0 ? 0.9 : 0.4; pl25Cell('tb-base', 0); const st = Math.floor(t * 14) & 1, a = q.rot; // the pairs kick in turn
+  P.ga = Math.sin(t * 4 + q.ph) > 0 ? 0.9 : 0.4; pl25Cell('tb-base', 0); const st = Math.floor(t * 9) & 1, a = q.rot; // the pairs kick in turn
   P.ga = 0.8; if (fire) { const k = st ? 1.8 : 0.6; pl25Turn('tb-flak', a, 32, -Math.cos(a) * k, -Math.sin(a) * k, 0); } else pl25Turn('tb-flak', a, 32); P.fl = 0;
-  if (fire && !P.shade) P.meta['tb-flak'].muzzle.forEach((m, k) => { if ((k & 1) === st) pl25Lamp(a, m, '255,200,110', 22, 0.8); });
+  if (fire && !P.shade) P.meta['tb-flak'].muzzle.forEach((m, k) => { if ((k & 1) === st) pl25Lamp(a, m, '255,200,110', 13, 0.6); });
   pl25End();
-  if (fire && !P.shade && q.t25st !== st && g25On()) P.meta['tb-flak'].muzzle.forEach((m, k) => { if ((k & 1) === st) { const c = Math.cos(a), s = Math.sin(a); fx25Muzzle(q.x + m[0] * c - m[1] * s, q.y + m[0] * s + m[1] * c, m[2], a, true, '#ffd890', 'b'); } });
+  if (fire && !P.shade && q.t25st !== st && g25On()) P.meta['tb-flak'].muzzle.forEach((m, k) => { if (k === st * 3) { const c = Math.cos(a), s = Math.sin(a); fx25Muzzle(q.x + m[0] * c - m[1] * s, q.y + m[0] * s + m[1] * c, m[2], a, false, '#ffd890', 'a'); } });
   if (!P.shade) q.t25st = fire ? st : -1;
 }
 function drawPit25(q) {
@@ -215,7 +215,7 @@ function drawConsole25(c) {
   pl25Begin(c.x, c.y); P.ga = near ? 1 : 0.6 + 0.3 * Math.sin(G.t * 5); pl25Cell('tb-con', q.dead ? 2 : q.off ? 1 : 0); pl25End();
 }
 function drawWatchMeter25(q) { // the spotting meter: an eye that fills
-  const f = clamp(q.meter, 0, 1), y = tb25G(q.x, q.y, 172); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.ellipse(q.x, y, 15, 9, 0, 0, TAU); ctx.fill();
+  const f = clamp(q.meter, 0, 1), y = tb25G(q.x, q.y, 192); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.ellipse(q.x, y, 15, 9, 0, 0, TAU); ctx.fill();
   ctx.save(); ctx.beginPath(); ctx.ellipse(q.x, y, 15, 9, 0, 0, TAU); ctx.clip(); ctx.fillStyle = f > 0.7 ? '#ff4a3a' : '#ffd84a'; ctx.fillRect(q.x - 15, y - 9, 30 * f, 18); ctx.restore(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(q.x, y, 15, 9, 0, 0, TAU); ctx.stroke();
 }
 function drawTitheLabel25(q) {
@@ -254,7 +254,7 @@ function tb25Lights(q, L) { // outLights
   if (q.fac !== 'tithe' || !tb25On()) return false; const t = G.t;
   if (q.k === 'fort') { for (const p of tb25Parts(q)) if (p.n === 'tb-tower') tb25L(L, p.x, p.y, 60, 130, '255,90,60', 0.4); else if (p.n === 'tb-gate') tb25L(L, p.x, p.y, 8, p.i ? 130 : 80, '255,190,110', 0.45); if (!q.open) tb25L(L, q.x, q.y, 10, 90, '255,224,138', 0.3); return true; }
   if (q.dead) { tb25L(L, q.x, q.y, 10, 100, '255,120,60', 0.3 + 0.1 * Math.sin(t * 9 + q.ph)); return true; }
-  if (q.k === 'aa') { tb25L(L, q.x, q.y, 20, 150, '255,80,60', 0.4); if (q.fireT > 0) L(q.x, tb25G(q.x, q.y, 80), 210, '255,200,120', 0.35 * Math.abs(Math.sin(t * 25))); }
+  if (q.k === 'aa') { tb25L(L, q.x, q.y, 20, 150, '255,80,60', 0.4); if (q.fireT > 0) L(q.x, tb25G(q.x, q.y, 80), 210, '255,200,120', 0.18 * Math.abs(Math.sin(t * 25))); }
   else if (q.k === 'mortar') tb25L(L, q.x, q.y, 20, 120, '255,200,130', 0.35 + q.kick * 0.5);
   else { if (!q.off) { const col = q.lock > 0 ? '255,80,60' : '255,236,170'; for (const d of [120, 260, 400]) L(q.x + Math.cos(q.sweep) * d, tb25G(q.x, q.y, 0) + Math.sin(q.sweep) * d, 70 + d * 0.35, col, (0.4 - d / 1600) * (0.35 + 0.65 * DN.dark)); } tb25L(L, q.con.x, q.con.y, 16, 50, q.off ? '90,255,140' : '255,216,90', 0.4); }
   return true;
@@ -267,5 +267,8 @@ function tb25Gate(g) { // true = drawn
   if (!g.posts25) g.posts25 = [-1, 1].map(s => ({ x: g.x - s * 84 * g.sa, y: g.y + s * 84 * g.ca, g }));
   for (const b of g.blocks) v25Put(drawFence25, b); for (const p of g.posts25) v25Put(drawFencePost25, p); return true;
 }
+/* deck and gate words go over everything, or the uplink standing there would hide them */
+function tb25Words(o, text, x, y, col, hp) { if (!V25.on) return false; const l = o.lab25 || (o.lab25 = {}); l.text = text; l.x = x; l.y = y; l.col = col; l.hp = hp; V25Q.add(SI25.top, drawWords25, l); return true; }
+function drawWords25(l) { deckLabel(l.text, l.x, l.y, l.col); if (l.hp < 1) bar(l.x, l.y + 8, 52, l.hp, '#ffc13b'); }
 function drawFence25(b) { const g = b.gate, P = PL25; pl25Begin(b.x, b.y); pl25Fade(b, b.x, b.y, 12, g.broken ? 6 : 44); P.fl = g.fl25 || 0; P.ga = 0.7; pl25Cell('tb-fence', (g.broken ? 2 : g.hp < g.max * 0.5 ? 1 : 0) * 32 + pl25Yaw(g.a, 32)); P.fl = 0; pl25End(); }
 function drawFencePost25(p) { const g = p.g, on = !g.broken && Math.sin(G.t * 4 + p.x) > -0.3; pl25Begin(p.x, p.y); pl25Fade(p, p.x, p.y, 8, 56); PL25.ga = on ? 0.9 : 0.2; pl25Cell('tb-fpost', g.broken ? 1 : 0); if (on) pl25Lamp(0, [0, 0, 60], '255,130,60', 13, 0.7); pl25End(); }

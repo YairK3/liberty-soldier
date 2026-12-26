@@ -245,7 +245,7 @@ function drawCircuit(s, vis) {
     const near = d2(o.x, o.y, G.player.x, G.player.y) < 58 ** 2 && !G.termPanel;
     const title = o.done ? 'OFFLINE' : s.active ? (o.hub ? 'HOLD THE DECK' : 'BYPASSED') :
       (near ? '[' + controlLabel('KeyE') + '] ' : '') + (o.hub ? 'OVERRIDE · 90 s LIMIT' : o.head + ' · UNSEEN');
-    deckLabel(title, o.x, o.y - 62 + v25Lift(60), col);
+    if (!tb25Words(o, title, o.x, o.y + v25Lift(groundZ(o.x, o.y) + 150), col)) deckLabel(title, o.x, o.y - 62, col);
   }
   for (const g of G.world.gates) {
     if (!vis(g.x, g.y, 130)) continue;
@@ -270,6 +270,7 @@ function drawCircuit(s, vis) {
     ctx.restore();
     if (!g.broken && d2(g.x, g.y, G.player.x, G.player.y) < 320 ** 2) {
       const labelY = g.y + (up ? v25Lift(groundZ(g.x, g.y) + 74) : g.sa < -.55 ? -26 : 31);
+      if (tb25Words(g, 'BREAK GATE  /  FLANK', g.x, labelY, '#ffd23c', g.hp / g.max)) continue;
       deckLabel('BREAK GATE  /  FLANK', g.x, labelY, '#ffd23c');
       if (g.hp < g.max) bar(g.x, labelY + 8, 52, g.hp / g.max, '#ffc13b');
     }
