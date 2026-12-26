@@ -6,7 +6,7 @@
    Off (V25.on false) nothing here loads or draws: every hook returns false and the old art stays.
    Hooks: tb25Fab (drawFab), tb25FabDown, tb25Tick, tb25FabLights in 04f; paintGlowTithe (07g) skips fabricators drawn here; tb25Site
    (drawOutposts), tb25Kill, tb25Fire (outMortar), tb25Pod and tb25Head (drawOutAir), tb25Lights (outLights), tb25Push (fortCollide) in 06e;
-   tb25Circuit (drawCircuit) in 12-mission; tb25Ground (site25Ground, 07r): floors and the walls' shadows go into the ground tiles.
+   tb25Deck, tb25Gate and tb25Words (drawCircuit) in 12-mission; tb25Ground (site25Ground, 07r): floors and the walls' shadows go into the ground tiles.
    Damage: every building smokes from two thirds of its health, burns from one third, and blows up into its own wreck. A fabricator's health
    is its share of living vents. */
 const TB25 = { set: ['tb-fab', 'tb-vent', 'tb-wall', 'tb-tower', 'tb-gate', 'tb-yard', 'tb-base', 'tb-wreck', 'tb-flak', 'tb-tube', 'tb-lamp', 'tb-con', 'tb-pad'], grid: ['tb-deck', 'tb-fence', 'tb-fpost'],
