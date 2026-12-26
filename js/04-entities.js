@@ -109,7 +109,7 @@ function armourId() { const id = SAVE.armour; return ARMOUR_BY_ID[id] && isUnloc
 function armour() { return ARMOUR_BY_ID[armourId()]; }
 function armourWt() { return ARMOUR_WT[armour().wt]; }
 function armourHas(k) { return armour().pas === k; }
-function moduleLvl(id) { return (SAVE.ship && SAVE.ship[id]) | 0; }
+function moduleLvl(id) { return DEV ? SHIP_TIER_COST.length : (SAVE.ship && SAVE.ship[id]) | 0; }
 function hasModule(id, tier) { return moduleLvl(id) >= (tier || 1); }
 function cdFactor() { return [1, 0.9, 0.82, 0.75][moduleLvl('cannons')]; }
 function maxNades() { return 4 + Math.min(2, moduleLvl('armory')) + (hasPerk('nade') ? 1 : 0) + (armourHas('bandolier') ? 2 : 0) + THROWABLES[nadeId()].extra; }

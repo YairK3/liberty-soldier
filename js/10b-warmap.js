@@ -52,6 +52,7 @@ function warFactionName(f) { return f === 'bugs' ? 'The Swarm' : f === 'coda' ? 
 function warState() {
   const sec = SAVE.sector || 1, P = warPlanets(sec);
   let w = SAVE.war;
+  if (DEV) SAVE.best = Math.max(SAVE.best, 2 * CAMP_N); // the mission arrows reach every planet
   const ok = w && w.v === 2 && w.s === sec && Array.isArray(w.p);
   if (!ok) { w = SAVE.war = { v: 2, s: sec, p: warMigrate(P, w && w.v === 2 ? 1 : SAVE.best || 1), n: 0 }; SAVE.op = null; } // an old save's operation can't run on the new map
   if (w.p.length !== P.length) w.p = P.map((pl, i) => (w.p[i] >= 100 ? 100 : 0));
@@ -61,7 +62,7 @@ function warState() {
 }
 /* an old save: planets below SAVE.best count as liberated (never a boss world, so a sector is never freed by a migration) */
 function warMigrate(P, best) { return P.map(pl => (pl.level < best && !pl.boss ? 100 : 0)); }
-function warOpen(w, P, i) { return i === 0 || w.p[i] >= 100 || P[i].adj.some(j => j < i && w.p[j] >= 100); }
+function warOpen(w, P, i) { return DEV || i === 0 || w.p[i] >= 100 || P[i].adj.some(j => j < i && w.p[j] >= 100); }
 function warAtk() { return null; } // no defence events any more (kept for callers)
 function warStateOf(w, P, i) { return w.p[i] >= 100 ? 'liberated' : warOpen(w, P, i) ? 'contested' : 'locked'; }
 function warLib(w) { return w.p.length ? Math.floor(w.p.filter(v => v >= 100).length * 100 / w.p.length) : 0; }
@@ -106,7 +107,7 @@ function warAfterMission(level, win, di, opt, rnd, quit) {
     for (const pl of P) if (!wasOpen[pl.i] && warOpen(w, P, pl.i)) rep.opened.push(warInfo(pl.level).name);
     rep.pathDone = warPathDone(w, P[k].path);
   }
-  if (w.p.every(v => v >= 100)) { // both bosses down: the sector is free and the next campaign starts fresh
+  if (!DEV && w.p.every(v => v >= 100)) { // both bosses down: the sector is free and the next campaign starts fresh
     rep.freed = true; SAVE.sector = (SAVE.sector || 1) + 1; SAVE.war = { v: 2, s: SAVE.sector, p: [], n: 0 }; SAVE.lib = 0;
     rep.libGain = 100 - libBefore;
     frontReport(rep, level, win, quit);

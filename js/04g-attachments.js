@@ -35,7 +35,7 @@ function attSvg(id, cls) { return '<svg class="' + (cls || 'att-i') + '" viewBox
 /* ---------- weapon level ---------- */
 function wpnRec(id) { const w = SAVE.wpn || (SAVE.wpn = {}); return w[id] || (w[id] = { k: 0, a: {} }); }
 function wpnLevelOf(k) { let l = 1; while (l < ATT_XP.length && k >= ATT_XP[l]) l++; return l; } // pure: proficiency → level 1..6
-function wpnLevel(id) { return wpnLevelOf((SAVE.wpn && SAVE.wpn[id] && SAVE.wpn[id].k) || 0); }
+function wpnLevel(id) { return DEV ? ATT_XP.length : wpnLevelOf((SAVE.wpn && SAVE.wpn[id] && SAVE.wpn[id].k) || 0); }
 function attUnlocked(wid, aid) { const a = ATTACH[aid]; return !!a && wpnLevel(wid) >= a.lvl; }
 /* the equipped ids for a primary, dropping unknown, misplaced or locked ones */
 function attEquipped(wid) {
@@ -101,7 +101,7 @@ function attRows(b, m) {
   }).join('');
 }
 function attPanelHtml(wid, hover) {
-  const rec = wpnRec(wid), lv = wpnLevelOf(rec.k), nx = ATT_XP[lv], pv = ATT_XP[lv - 1];
+  const rec = wpnRec(wid), lv = wpnLevel(wid), nx = ATT_XP[lv], pv = ATT_XP[lv - 1];
   const f = nx == null ? 1 : (rec.k - pv) / (nx - pv);
   const eq = attEquipped(wid), sel = {}; for (const id of eq) sel[ATTACH[id].slot] = id;
   const pre = Object.assign({}, sel); if (hover) { if (hover[1] === 'none') delete pre[hover[0]]; else pre[hover[0]] = hover[1]; }

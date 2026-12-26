@@ -17,6 +17,10 @@ function mulberry32(a) {
 /* ---------- save ---------- */
 const SAVE_KEY = 'hive_drop_v1'; // kept from the game's first name (Hive Drop) so existing saves still load
 const SAVE_VER = 2;
+/* Dev mode: ?dev in the address unlocks every mission, weapon, stratagem, ship module and trim, for testing. It runs on
+   its own copy of the save (made from the real one the first time), so the real progress is never written. */
+const DEV = typeof location !== 'undefined' && !['0', null].includes(new URLSearchParams(location.search).get('dev'));
+const STORE_KEY = DEV ? SAVE_KEY + '_dev' : SAVE_KEY;
 const SUIT_TRIMS = {
   issued: { label: 'Issued', col: '' },
   tide: { label: 'Tide', col: '#27deff' },
@@ -26,8 +30,8 @@ const SUIT_TRIMS = {
   aurora: { label: 'Aurora', col: '#ec83ff', lock: 'Win Last Light' }
 };
 function trimAllowed(s, id) {
-  return typeof id === 'string' && Object.hasOwn(SUIT_TRIMS, id) &&
-    (id !== 'pearl' || s.sector > 1) && (id !== 'aurora' || !!Object.keys(s.elite || {}).length);
+  return typeof id === 'string' && Object.hasOwn(SUIT_TRIMS, id) && (DEV ||
+    (id !== 'pearl' || s.sector > 1) && (id !== 'aurora' || !!Object.keys(s.elite || {}).length));
 }
 // Graphics share the campaign save, including export/import. Shake and flash live in acc.
 const GRAPHICS_PRESETS = {
@@ -173,14 +177,16 @@ let saveFailed = false; // shown on the settings tab when the browser refuses to
 let lastStoredSave = null;
 const SAVE = (() => {
   let raw = null;
-  try { lastStoredSave = localStorage.getItem(SAVE_KEY); raw = JSON.parse(lastStoredSave || 'null'); } catch (e) { /* ignore: a broken save starts fresh */ }
-  return sanitizeSave(raw);
+  try { lastStoredSave = localStorage.getItem(STORE_KEY); raw = JSON.parse(lastStoredSave || (DEV && localStorage.getItem(SAVE_KEY)) || 'null'); } catch (e) { /* ignore: a broken save starts fresh */ }
+  const s = sanitizeSave(raw);
+  if (DEV) { s.sector = 1; s.samples = { c: 999, r: 999 }; s.xp = 1e9; } // sector 1 = missions 1-12; top veteran rank
+  return s;
 })();
 function writeProfile(profile) {
   try {
     // A second window used by Wing may still hold yesterday's campaign.
     // Never replace a newer on-disk profile with that window's stale copy.
-    if (localStorage.getItem(SAVE_KEY) !== lastStoredSave) {
+    if (localStorage.getItem(STORE_KEY) !== lastStoredSave) {
       saveFailed = true;
       if (!document.getElementById('profileConflict')) {
         const warning = document.createElement('div');
@@ -191,7 +197,7 @@ function writeProfile(profile) {
       return;
     }
     const raw = JSON.stringify(profile);
-    localStorage.setItem(SAVE_KEY, raw); lastStoredSave = raw; saveFailed = false;
+    localStorage.setItem(STORE_KEY, raw); lastStoredSave = raw; saveFailed = false;
   } catch { saveFailed = true; }
 }
 function saveGame() {

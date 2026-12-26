@@ -984,3 +984,6 @@ body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc
 .op-btn { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); color: #e8ecf1; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em; padding: 4px 12px; cursor: pointer; }
 .op-btn:hover { background: rgba(255,255,255,.14); } .op-btn.go { border-color: #ffd23c; color: #ffd23c; background: rgba(255,210,60,.14); } .op-btn.x { color: #ff9a8a; border-color: rgba(255,122,106,.5); }
 .wm-card .wm-note.op { color: #ffd23c; } .wm-card .wm-go.wm-op { grid-column: 3; grid-row: auto; }
+
+/* ?dev (01-core.js): a tag on the right edge, clear of the HUD and the menus */
+#devTag { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 1000; pointer-events: none; writing-mode: vertical-rl; padding: 8px 2px; background: #ffd23c; color: #14171c; font: 700 11px/1 'Barlow Condensed', sans-serif; letter-spacing: 2px; }
