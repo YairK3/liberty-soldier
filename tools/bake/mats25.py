@@ -106,7 +106,7 @@ def emit(name, alb, sx, sy, h, heat=None):
 # ---------------------------------------------------------------- previews: read the files back, so what is looked at is what ships
 def preview(name):
     os.makedirs(PREV, exist_ok=True); rd = lambda s: np.asarray(Image.open(os.path.join(OUT, f'm-{name}{s}.webp')), F) / 255
-    a = rd(''); nn = rd('-n'); xy = nn[..., :2] * 2 - 1; z = np.sqrt(np.clip(1 - (xy ** 2).sum(2), 0, 1)); wall = name in ('wall', 'dirt')
+    a = rd(''); nn = rd('-n'); xy = nn[..., :2] * 2 - 1; z = np.sqrt(np.clip(1 - (xy ** 2).sum(2), 0, 1)); wall = name.split('-')[-1] in ('wall', 'dirt')
     # a wall facing the camera: image x = east, image y = down (-z), normal = south
     L = np.array([SUN[0], -SUN[2], SUN[1]]) if wall else SUN
     nl = np.clip(xy[..., 0] * L[0] + xy[..., 1] * L[1] + z * L[2], 0, 1); up = -xy[..., 1] if wall else z

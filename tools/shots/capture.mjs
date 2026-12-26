@@ -102,6 +102,8 @@ for (const [name, sc] of Object.entries(SCENES)) {
     if (sc.at === 'nest') { const n = near(w.nests); cx = n.x + 150; cy = n.y + 110; }
     if (sc.at === 'uplink' && w.terminals.length) { const t = near(w.terminals); cx = t.x + 90; cy = t.y + 70; }
     if (sc.at === 'extract') { cx = w.extract.x + 110; cy = w.extract.y + 80; }
+    if (sc.spot) { const q = near([].concat(new Function('w', 'return ' + sc.spot)(w))); if (q) { cx = q.x; cy = q.y; } } // any list in the world, e.g. "w.pools"
+    if (sc.rain) TERR.rainK = 1;
     p.x = cx + (sc.x || 0); p.y = cy + (sc.y || 0); pushOut(p, p.r, 4);
     G.aliens.length = 0; G.patrols = []; G.maxAliens = 200;
     const A = (type, dx, dy, aggro) => { const a = spawnAlien(type, p.x + dx, p.y + dy, aggro, true); if (a) { a.emerge = 0; a.dropIn = 0; a.warp = 0; pushOut(a, a.r, 2); } return a; };

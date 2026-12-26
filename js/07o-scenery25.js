@@ -37,10 +37,10 @@ const t25Im = n => T25_IM[n] || (T25_IM[n] = { c: 't25/' + n, n: 't25/' + n + '-
 const t25NestSheet = (w, n) => { const K = t25KitOf(w); return K && K.nest && K.nest[n] || n; }; // the hive's own sheets on this planet
 
 /* One standing thing. k = scale against the baked size; R = typical scale of the sheet's heights (boulders are baked in radii). */
-function t25Sprite(name, i, x, y, z, k, a, gl) {
+function t25Sprite(name, i, x, y, z, k, a, gl, lean) { // lean: its top shifted sideways, per unit of height
   const S = T25S[name], N = t25Im(name), im = pimg(N.c); if (!im) return false;
   const v = S.v[i], cw = S.c[0], ch = S.c[1], sx = (i % S.cols) * cw, sy = ((i / S.cols) | 0) * ch, q = k / S.u, dx = -v[0] * q, dy = -v[1] * q, dw = cw * q, dh = ch * q;
-  ctx.save(); v25Up(ctx, x, y, z); if (a < 1) ctx.globalAlpha = a;
+  ctx.save(); v25Up(ctx, x, y, z); if (lean) ctx.transform(1, 0, lean, 1, 0, 0); if (a < 1) ctx.globalAlpha = a;
   ctx.drawImage(im, sx, sy, cw, ch, dx, dy, dw, dh);
   if (gl > 0 && S.g && v[4] !== 0) { const g = pimg(N.g); if (g) { const e = g.width / im.width; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * gl; ctx.drawImage(g, sx * e, sy * e, cw * e, ch * e, dx, dy, dw, dh); ctx.globalCompositeOperation = 'source-over'; } }
   const nh = lit25Ctx(ctx); if (nh) { const at = lit25Atlas(im, pimg(N.n), pimg(N.h), S.hz * (S.hz < 10 ? (name.endsWith('-l') ? 58 : 26) : 1)); if (at) { const e = at.width / im.width; nh.globalAlpha = a; nh.drawImage(at, sx * e, sy * e, cw * e, ch * e, dx, dy, dw, dh); nh.globalAlpha = 1; } }
@@ -121,10 +121,11 @@ function t25Tentacle(o) {
   const nh = lit25Ctx(ctx); if (nh) { const at = lit25Atlas(im, pimg('t25/tentacle-n'), pimg('t25/tentacle-h'), S.hz); if (at) { nh.globalAlpha = a; t25Bent(nh, at, at.width / im.width, o.i, q, sw, S, v); nh.globalAlpha = 1; } }
   ctx.restore();
 }
+const t25BoneSheet = () => { const K = t25KitOf(G.world); return K && K.bones || 'p25-bones'; };
 function t25BoneSkin(b) { // eight carcasses, one per direction: the nearest to the angle the map gave it
-  if (b.t25) return b.t25; const i = ((Math.round(b.rot / (Math.PI / 4)) % 8) + 8) % 8, k = b.len / 105, V = T25S['p25-bones'].v[i]; return b.t25 = { i, k, r: 34 * k, h: V[3] * k };
+  if (b.t25) return b.t25; const i = ((Math.round(b.rot / (Math.PI / 4)) % 8) + 8) % 8, k = b.len / 105, V = T25S[t25BoneSheet()].v[i]; return b.t25 = { i, k, r: 34 * k, h: V[3] * k };
 }
-function t25Bones(b) { const w = G.world, s = t25BoneSkin(b), z = t25Z(w, b); t25Sprite('p25-bones', s.i, b.x, b.y, z, s.k, Math.max(0.72, v25Fade(b, b.x, b.y - z * T25R.K, s.r, s.h)), 0); } // low and open: it never needs to fade far
+function t25Bones(b) { const w = G.world, s = t25BoneSkin(b), z = t25Z(w, b); t25Sprite(t25BoneSheet(), s.i, b.x, b.y, z, s.k, Math.max(0.72, v25Fade(b, b.x, b.y - z * T25R.K, s.r, s.h)), 0); } // low and open: it never needs to fade far
 /* small debris stamped upright into a finished tile (its frame is squashed later, so a sprite is stretched back) */
 function t25Litter(w, g, k, x0, y0, SZ) {
   const K = T25R.K;
@@ -167,7 +168,7 @@ function t25Shadows(w, g, near) {
     for (const q of P.sacs) t25ShadowOf(g, t25NestSheet(w, 'sac'), q.i, q.x, q.y, q.k, 0.8); for (const q of P.eggs) t25ShadowOf(g, t25NestSheet(w, 'egg'), q.i, q.x, q.y, q.k, 0.8); }
   for (const rk of w.rocks) if (near(rk.x, rk.y, rk.r * 6)) { const v = t25Skin(w, rk); t25ShadowOf(g, v.n, v.i, rk.x, rk.y, v.k, 0.88); }
   for (const m of w.maws) if (near(m.x, m.y, m.r * 5)) { const P = t25MawParts(m); t25ShadowOf(g, 'maw', P.i, m.x, m.y, P.k, 0.8); for (const o of P.tent) t25ShadowOf(g, 'tentacle', o.i, o.x, o.y, o.k, 0.6); }
-  for (const b of w.bones) if (near(b.x, b.y, b.len * 1.3)) { const s = t25BoneSkin(b); t25ShadowOf(g, 'p25-bones', s.i, b.x, b.y, s.k, 0.8); }
+  for (const b of w.bones) if (near(b.x, b.y, b.len * 1.3)) { const s = t25BoneSkin(b); t25ShadowOf(g, t25BoneSheet(), s.i, b.x, b.y, s.k, 0.8); }
   const D = t25Deco(w); for (const o of D.trees) if (near(o.x, o.y, 170)) t25ShadowOf(g, o.n || 'p25-tree', o.i, o.x, o.y, o.k, 0.75);
   for (const o of D.litter) if (near(o.x, o.y, 40)) t25ShadowOf(g, o.n || 'p25-litter', o.i, o.x, o.y, o.k, 0.8);
 }

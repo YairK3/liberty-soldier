@@ -301,12 +301,12 @@ void main(){
   o0 = vec4(col + emi*0.55, 1.0); o1 = vec4(n, max(P.z, 0.0)); o2 = vec4(emi + alb*loc*0.45, 1.0);
 }`;
 
-const NG = {};
+const NG = {}, N25_PAL = []; // [text, text] swaps in the shader: how another planet's file (hivenest25.js) recolours the hive
 function n25Setup(w, h) { // one GL context for all shapes; a RGBA32F target of w x h
   if (!NG.gl) { const c = document.createElement('canvas'); c.width = c.height = 16; const gl = NG.gl = c.getContext('webgl2', { antialias: false }); gl.getExtension('EXT_color_buffer_float');
     if (gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) < MAXP + MAXC * 4 + MAXE * 4 + 12) throw new Error('uniform limit ' + gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS));
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-    const p = NG.p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, N25_FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const p = NG.p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, N25_PAL.reduce((t, [a, b]) => { if (!t.includes(a)) throw new Error('palette: no ' + a); return t.replaceAll(a, b); }, N25_FS))); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     NG.u = n => gl.getUniformLocation(p, n); gl.bindVertexArray(gl.createVertexArray()); }
   const gl = NG.gl; if (NG.w !== w || NG.h !== h) { if (NG.fb) { gl.deleteFramebuffer(NG.fb); NG.t.forEach(t => gl.deleteTexture(t)); } NG.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, NG.fb); NG.t = [0, 1, 2].map(i => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, w, h); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); return t; }); gl.drawBuffers([0, 1, 2].map(i => gl.COLOR_ATTACHMENT0 + i)); NG.w = w; NG.h = h; }
   return gl; }
@@ -333,7 +333,7 @@ async function bakeCell(name, v, ss, k) { const D = N25[name], s = GEN[name](v),
   for (let y = 0; y < shh; y++) for (let x = 0; x < sw; x++) { let a = 0; for (let q = 0; q < S2; q++) for (let p = 0; p < S2; p++) a += sr[0][((y * S2 + q) * sw * S2 + x * S2 + p) * 4]; a /= S2 * S2; const ed = Math.min(x, y, sw - 1 - x, shh - 1 - y); if (ed < 1 && a > 0.12) se++; si.data[(y * sw + x) * 4 + 3] = 255 * a * smooth(0, 5, ed); } sc.getContext('2d').putImageData(si, 0, 0);
   if (se) console.log(`note ${name} ${v}: shadow reaches the cell edge (${se} px)`);
   let foot = 0; for (let i = 0; i < N; i++) if (G.id[i] && G.wz[i] < 1.5) { const x = view.x0 + (i % w + 0.5) * view.u; foot = Math.max(foot, Math.abs(x)); }
-  return { body: resolveG(G, ss), n: half(M.nrm), h: half(M.hgt), g: emiResolve(G, ss, 1), glows: G.emi.some(v => v > 0.02), s: sc, meta: { ax: D.ax, ay: D.ay, r: Math.round(name.startsWith('hole') ? s.H.Rb : name === 'maw' ? s.H.Rb : foot), top: Math.round(top) } }; }
+  return { body: resolveG(G, ss), n: half(M.nrm), h: half(M.hgt), g: emiResolve(G, ss, 1), glows: G.emi.some(v => v > 0.02), s: sc, meta: { ax: D.ax, ay: D.ay, r: Math.round(name.includes('hole') ? s.H.Rb : name.endsWith('maw') ? s.H.Rb : foot), top: Math.round(top) } }; }
 
 /* ---------- nest floor: flat, unlit, straight down ---------- */
 /* floor.webp = albedo (no sun in it, crevices darkened) with alpha, floor-n.webp = world normal, floor-g.webp = glow seeping out between the roots (half size).
