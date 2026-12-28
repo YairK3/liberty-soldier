@@ -142,6 +142,7 @@ function installBot() {
       if (T.why === 'console' && d < 40) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
       if (T.why === 'arm' && d < 40) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
       if (T.use && d < 44 && !G.termPanel) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
+      if (T.hold && d < 30) keys.KeyE = true;
       if (T.why === 'call' && d < 40) callStrat('extract', p.x, p.y);
       if (T.why === 'nest' && d < 70) { killHole(T.n, T.h); B.seals++; }
       if (T.why === 'heart' && d < 260 && !G.charge) callStrat('sunder', w.heart.x, w.heart.y);
@@ -224,5 +225,5 @@ async function play(level, run) {
 const res = [];
 for (const L of levels.length ? levels : [1, 2, 3]) for (let k = 0; k < RUNS; k++) res.push(await play(L, k));
 console.log('\nSUMMARY');
-for (const r of res) console.log(`  L${r.level} ${r.main.padEnd(7)} ${String(r.result).padEnd(5)} ${(r.clock / 60).toFixed(1)} min, ${r.deaths} deaths, ${r.kills} kills, stuck ${(100 * r.stuck / Math.max(1, r.seen)).toFixed(1)}%${r.errs ? ', ' + r.errs + ' page errors' : ''}`);
+for (const r of res) console.log(`  L${r.level} ${r.main.padEnd(7)} ${String(r.result).padEnd(5)} ${(r.clock / 60).toFixed(1)} min, ${r.deaths} deaths, last minute ${r.last.toFixed(0)} dmg, ${r.kills} kills, stuck ${(100 * r.stuck / Math.max(1, r.seen)).toFixed(1)}%${r.errs ? ', ' + r.errs + ' page errors' : ''}`);
 await browser.close(); server.close();
