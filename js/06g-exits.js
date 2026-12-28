@@ -344,8 +344,9 @@ EXITS.burn = {
 function exBurn(dt, alive, gap, p) {
   const e = G.world.extract, u = EX.u, tx = -u.y, ty = u.x, side = (p.x - e.x) * tx + (p.y - e.y) * ty, live = Math.abs(gap) < 1150, W = G.world.W, H = G.world.H;
   const at = (o, d) => ({ x: e.x + u.x * (EX.F + d) + tx * o, y: e.y + u.y * (EX.F + d) + ty * o }), inside = q => q.x > 0 && q.y > 0 && q.x < W && q.y < H;
-  if (live && (EX.fireT -= dt) <= 0) { // the burning edge, only where you can see it
-    EX.fireT = EX.halted ? 0.24 : 0.1; const q = at(side + rand(-720, 720), rand(20, 110)); if (inside(q)) G.fires.push({ x: q.x, y: q.y, r: 62, life: 5, max: 5, src: 'the fire line' });
+  if (live) AU.loop('fire', clamp(1.1 - gap / 900, 0.15, 1), e.x + u.x * EX.F + tx * side, e.y + u.y * EX.F + ty * side);
+  if (live && fxOn() && (EX.fireT -= dt) <= 0) { // smoke rolling off the front
+    EX.fireT = 0.12; const q = at(side + rand(-700, 700), rand(20, 90)); if (inside(q)) { const m = part(q.x, q.y + (V25.on ? v25Lift(groundZ(q.x, q.y) + 60) : -20), rand(-15, 15), -rand(35, 70), rand(1.6, 2.6), rand(14, 24), 'rgba(26,22,20,.45)', 0.98, 26); if (m) m.kind = 3; }
   }
   if (live && !EX.halted && (EX.shellT -= dt) <= 0) { // shells walking in behind it
     EX.shellT = rand(0.35, 0.6); const q = at(side + rand(-560, 560), rand(120, 230));
@@ -421,6 +422,7 @@ mxAdd({
     if (EX.phase === 'fix') exDrawFix();
   },
   air(w, vis) {
+    if (EX.id === 'burn' && EX.u && !(EX.warn > 0)) exDrawFlames(w, vis);
     const e = w.extract, d = exDist(G.player, e);
     if (G.phase === 'exfil' && (EX.id === 'waveoff' && EX.phase === 'run' || EX.id === 'burn') && !G.result && d > 200) drawBeam(e.x, e.y, '255,210,90', 0.45);
   },
@@ -428,7 +430,7 @@ mxAdd({
   lights(w, L, E) {
     if (EX.id === 'burn' && EX.u && !(EX.warn > 0)) { // the glow of the front on the ground ahead of it
       const e = w.extract, u = EX.u, p = G.player, side = (p.x - e.x) * -u.y + (p.y - e.y) * u.x;
-      if (Math.abs(EX.F - exDepth(p.x, p.y)) < 1100) for (let k = -3; k <= 3; k++) { const o = Math.round(side / 210) * 210 + k * 210, x = e.x + u.x * (EX.F + 50) - u.y * o, y = e.y + u.y * (EX.F + 50) + u.x * o; L(x, y, 420, '255,120,40', 0.5 + 0.12 * Math.sin(G.t * 9 + k * 2)); }
+      if (Math.abs(EX.F - exDepth(p.x, p.y)) < 1100) for (let k = -3; k <= 3; k++) { const o = Math.round(side / 210) * 210 + k * 210, x = e.x + u.x * (EX.F - 20) - u.y * o, y = e.y + u.y * (EX.F - 20) + u.x * o; L(x, y, 300, '255,120,40', 0.5 + 0.12 * Math.sin(G.t * 9 + k * 2)); }
     }
     if (EX.phase === 'fix') for (const f of EX.patch) if (f.f < 1) { L(f.x, f.y, 190, '255,140,60', 0.55 + 0.2 * Math.sin(G.t * 17 + f.y)); E(f.x, f.y - f.dy * 0.4 + (V25.on ? v25Lift(47) : 0), 26, '255,150,60', 0.6); }
   },
@@ -460,7 +462,7 @@ function exDrawBurn() {
   const e = G.world.extract, u = EX.u, p = G.player, F = EX.F; if (F - exDepth(G.cam.x, G.cam.y) > 1100) return;
   const side = (G.cam.x - e.x) * -u.y + (G.cam.y - e.y) * u.x, x1 = Math.max(F + 60, exDepth(p.x, p.y) + 1100);
   ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(Math.atan2(u.y, u.x)); ctx.translate(0, side);
-  let g = ctx.createLinearGradient(F - 40, 0, F + 260, 0); g.addColorStop(0, 'rgba(12,8,6,0)'); g.addColorStop(0.35, 'rgba(14,9,6,.5)'); g.addColorStop(1, 'rgba(10,7,6,.72)');
+  let g = ctx.createLinearGradient(F - 40, 0, F + 260, 0); g.addColorStop(0, 'rgba(12,8,6,0)'); g.addColorStop(0.35, 'rgba(14,9,6,.62)'); g.addColorStop(1, 'rgba(8,6,5,.85)');
   ctx.fillStyle = g; ctx.fillRect(F - 40, -1100, x1 - F + 40, 2200);
   ctx.globalCompositeOperation = 'lighter';
   g = ctx.createLinearGradient(F - 90, 0, F + 210, 0); g.addColorStop(0, 'rgba(255,90,20,0)'); g.addColorStop(0.35, 'rgba(255,110,30,' + (0.3 + 0.06 * Math.sin(G.t * 7)) + ')'); g.addColorStop(1, 'rgba(200,40,10,0)');
@@ -471,6 +473,26 @@ function exDrawBurn() {
     const al = clamp(1 - (dx - F) / 760, 0, 1) * (0.35 + 0.25 * Math.sin(G.t * (1 + b) + n)), r = 9 + b * 16; ctx.globalAlpha = al; ctx.drawImage(lightSprite('255,110,40'), dx - r, (s0 + i) * 46 - side + b * 40 - r, r * 2, r * 2);
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+}
+/* the front itself: a wall of flame. Every tongue is a loop of its own age, so nothing is stored */
+function exDrawFlames(w, vis) {
+  const e = w.extract, u = EX.u, F = EX.F; if (Math.abs(F - exDepth(G.cam.x, G.cam.y)) > 1100 || !FX.fireMask) return;
+  const side = (G.cam.x - e.x) * -u.y + (G.cam.y - e.y) * u.x, s0 = Math.round(side / 14), op = ctx.globalCompositeOperation, al = ctx.globalAlpha;
+  for (let pass = 0; pass < 2; pass++) { // smoky orange bodies, then hot additive cores
+    ctx.globalCompositeOperation = pass ? 'lighter' : 'source-over';
+    for (let i = -70; i <= 70; i++) {
+      const n = s0 + i, h1 = Math.abs(Math.sin(n * 12.9898) * 43758.5) % 1, h2 = Math.abs(Math.sin(n * 78.233) * 12543.1) % 1;
+      const o = n * 14 + h1 * 10, dd = F + 10 + h2 * 60 + 9 * Math.sin(G.t * 2.1 + n), x = e.x + u.x * dd - u.y * o, y = e.y + u.y * dd + u.x * o;
+      if (x < 0 || y < 0 || x > w.W || y > w.H || !vis(x, y, 120)) continue;
+      const tall = 44 + 74 * h2 * h1 + 14 * Math.sin(G.t * 3.3 + n * 1.7), gy = y + (V25.on ? v25Lift(groundZ(x, y)) : 0), k = V25.on ? OUT_HK * 0.75 : 0.7;
+      for (let j = 0; j < (pass ? 2 : 3); j++) {
+        const f = (G.t * (0.9 + h1 * 0.5) + h2 + j / (pass ? 2 : 3)) % 1, r = (pass ? 11 : 19) * (1.1 - f * 0.85) * (0.7 + h1 * 0.6), rh = r * (1.5 + f * 1.3), lx = Math.sin(G.t * 4 + n + f * 5) * 9 * f;
+        ctx.globalAlpha = al * (pass ? 0.38 * (1 - f) : f < 0.12 ? f / 0.12 : Math.min(1, (1 - f) * 1.8));
+        ctx.drawImage(fireSprite(pass ? 1 + Math.min(2, (f * 3) | 0) : 2 + Math.min(4, (f * 5) | 0), (n % 3 + 3) % 3), x + lx - r, gy - f * tall * k - rh, r * 2, rh * 2);
+      }
+    }
+  }
+  ctx.globalCompositeOperation = op; ctx.globalAlpha = al;
 }
 /* the two patch spots: a ring on the ground that fills, and the hull bar */
 function exDrawFix() {
