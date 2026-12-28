@@ -157,7 +157,7 @@ const STEP = 1 / 60;
 let stepDebt = 0, lastT = performance.now();
 // Single simulation authority for both solo and local team operations.
 function simulationStep() {
-  G.t += STEP;
+  G.t += STEP; camMark();
   updateZoom(STEP);
   buildAlienGrid();
   updatePlayer(STEP);
@@ -168,13 +168,6 @@ function simulationStep() {
   updateCallins(STEP);
   updateEffects(STEP);
   updateMission(STEP);
-}
-function camFollow(dt) { // the soldier, leading a little toward the cursor
-  const p = G.player, k = 1 - Math.exp(-dt * 6);
-  if (V25.on) { dirFollow(k); return; } // director camera (09b)
-  const m = screenToWorld(mouse.sx, mouse.sy);
-  const tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18;
-  G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
 }
 function drawHeld() { // a black screen with the planet's name, while the drop is held
   if (GPU) GLX.begin();
@@ -188,19 +181,20 @@ function frame(now) {
   requestAnimationFrame(nextFrame); const fT0 = performance.now();
   const rawDt = (now - lastT) / 1000; lastT = now;
   if (G.state === 'wing') return; // second window paints the host snapshots only
-  let dt = rawDt > 0.05 ? 0.05 : rawDt;
+  let dt = camDt(rawDt); // 09c, at most 50 ms
   if (dt <= 0) return;
   if (G.state === 'pause') dt = 0;
   if (V25.on && G.state === 'play' && G.intro && G.intro.t < 0.02 && dropWaiting(G.world, rawDt)) { drawHeld(); return; } // the drop waits in the dark until the planet's art is in
-  if (G.stop > 0) { G.stop -= dt; if (SAVE.acc.stop) dt *= 0.15; } // hitstop (can be switched off in the settings)
+  dt = camTime(dt); const real = CAM.real; // hitstop and slow beats (09c); the camera runs on real time
   if (G.state === 'play') {
     // Keep the existing 50 ms catch-up ceiling. Hitstop scales game time,
     // while rendering and input remain responsive between simulation ticks.
     stepDebt += dt;
-    while (stepDebt >= STEP && G.state === 'play') {
+    while (stepDebt >= STEP - 1e-7 && G.state === 'play') {
       stepDebt -= STEP;
       simulationStep();
     }
+    if (stepDebt < 0) stepDebt = 0;
     if (G.state === 'play') updateHUD(dt);
   } else if (G.state !== 'pause') {
     G.t += dt;
@@ -210,17 +204,17 @@ function frame(now) {
     // slow pan over the landing zone behind the menu
     G.cam.x = G.world.start.x + Math.cos(G.t * 0.1) * 200; G.cam.y = G.world.start.y + Math.sin(G.t * 0.1) * 120;
   }
-  if (G.state === 'play' || G.state === 'over') {
-    camFollow(dt);
-  }
+  camAhead(stepDebt / STEP); // until camBack: bodies where this moment, between two steps, finds them
+  if (G.state === 'play' || G.state === 'over') camFollow(real);
   if (G.state === 'play') footsteps(dt);
-  G.shake = Math.max(0, G.shake - dt * 30);
+  G.shake = Math.max(0, G.shake - real * 30);
   G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
   { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35, play ? musicMood() : G.state === 'pause' || G.state === 'over' ? { live: false } : null); }
   // Terrain images invalidate the tile cache as they arrive. Wait for the opaque loader to leave.
-  if (paintingWorld) return;
+  if (paintingWorld) { camBack(); return; }
   AQ.deadline = fT0 + 1000 / 30 - 10; // reserve raster time before optional tile and material work
   if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
+  camBack(); CAM.real = -1;
   autoQuality(rawDt, performance.now() - fT0);
   syncGlass();
 }

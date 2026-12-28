@@ -788,12 +788,6 @@ function fxChroma(dt) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   G.ca = Math.max(0, G.ca - dt * 2.5);
 }
-/* smooth camera shake: layered sines instead of white noise, so big hits roll instead of buzzing */
-function shakeOffset(sh) {
-  const t = G.t, amp = sh * 0.55 * Math.min(1, 0.45 + sh / 20);
-  return [amp * (Math.sin(t * 41.3) * 0.55 + Math.sin(t * 23.7 + 1.3) * 0.3 + Math.sin(t * 87.1 + 2.1) * 0.15), amp * (Math.sin(t * 37.9 + 0.7) * 0.55 + Math.sin(t * 19.3 + 2.6) * 0.3 + Math.sin(t * 79.4 + 0.4) * 0.15)];
-}
-
 /* explosion visuals (called by explode(); no gameplay in here) */
 function blastFx(x, y, r) {
   const hi = fxOn(), big = r >= 70, pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y) || 1;
@@ -820,8 +814,7 @@ function blastFx(x, y, r) {
   }
   addLight(x, y, r * 3.4, '255,180,110', big ? 0.62 : 0.42, 0.9 * SAVE.controls.blast, true); } // the blast lights the ground and throws rock shadows
   const near = clamp(1.2 - pd / 800, 0.15, 1.2);
-  G.kick.x += (pl.x - x) / pd * Math.min(9, r / 12) * near; G.kick.y += (pl.y - y) / pd * Math.min(9, r / 12) * near; // the camera is shoved away from the blast
-  G.kick.x = clamp(G.kick.x, -14, 14); G.kick.y = clamp(G.kick.y, -14, 14);
+  { const k = Math.min(9, r / 12) * near / pd; feelKick((pl.x - x) * k, (pl.y - y) * k, 1); } // the camera is shoved away from the blast
   if (r >= 95 && hi) G.ca = Math.max(G.ca || 0, clamp(1.1 - pd / 900, 0, 1) * Math.min(1, r / 140));
 }
 /* small hit effects (visual only) */

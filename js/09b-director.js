@@ -2,13 +2,13 @@
    It only moves G.cam.x/y/z and G.zoom, so aiming (screenToWorld), culling and overlays follow by themselves.
      dirZoom(target, dt)  from updateZoom, once per simulation step: takes the zoom the game wants, returns the framed one
      DIR.punch            fast pop multiplied straight onto SCALE (landing, blasts)
-     dirFollow(k)         from camFollow (11-main): moves G.cam toward the soldier, the cursor lead and the framing offset
+     dirFollow(a, lx, ly) from camFollow (09c): puts G.cam on the soldier's anchor, the lead (cursor and motion) and the framing offset
      dirBlast(x, y, r)    from explode()
    A shot is a box on the projected plane (x across, v down the screen, world units, relative to the soldier's feet) plus the zoom
    floor it may use to fit it. The soldier always stays in the picture. Offsets and zoom ride critically damped springs stepped in
    closed form, so the feel doesn't depend on the frame rate.
    Accessibility: blast lean, zoom pops and the landing punch scale with SAVE.acc.kick (0 = none, and the pod swoop is halved).
-   Shake itself is still G.shake in draw(), scaled by SAVE.acc.shake. */
+   Shake and kick are 09c-camfeel's, in both views. */
 const DIR = {
   punch: 1, ox: 0, ov: 0, zoom: 1, // offset of the picture's centre (x, and v down the screen), zoom multiplier now in force
   s: { z: { x: 1, v: 0 }, p: { x: 0, v: 0 }, x: { x: 0, v: 0 }, v: { x: 0, v: 0 }, kx: { x: 0, v: 0 }, kv: { x: 0, v: 0 } },
@@ -80,14 +80,12 @@ function dirZoom(target, dt) {
   DIR.zoom = clamp(S.z.x, 0.3, 1.2); DIR.punch = clamp(1 + S.p.x, 0.8, 1.25); DIR.ox = S.x.x + S.kx.x; DIR.ov = S.v.x + S.kv.x;
   return target * DIR.zoom;
 }
-/* the follow camera: the soldier, an 18% lead toward the cursor (measured on screen, so the framing offset doesn't feed back into it)
-   and the framing offset, taken up the screen as height so that sound and spawning still use the ground around the soldier */
-function dirFollow(k) {
+/* the follow camera: a = the point that follows the soldier (09c), lx, ly = lead in ground units, and the framing offset, taken up the
+   screen as height so that sound and spawning still use the ground around the soldier */
+function dirFollow(a, lx, ly) {
   const eng = !!coloEngaged(); if (eng !== DIR.eng) { DIR.eng = eng; const m = document.getElementById('msg'); if (m) m.style.marginTop = eng ? '34px' : ''; } // messages start under the boss's health bar
-  const p = G.player, c = G.cam, mx = VW * 0.4 / SCALE, my = VH * 0.38 / SCALE; // the soldier never leaves this part of the screen, also while zoom and offset are still moving
-  const lx = (mouse.sx - VW / 2) * 0.22 / SCALE, ly = (mouse.sy - VH / 2) * 0.22 / SCALE; // 0.22 = 0.18 / 0.82: what the top-down follow settles at
-  const ox = clamp(lx + DIR.ox, -mx, mx), ov = clamp(ly + DIR.ov, -my, my) - ly;
-  c.x = lerp(c.x, p.x + ox, k); c.y = lerp(c.y, p.y + ly / V25.KY, k); c.z = lerp(c.z || 0, groundZ(p.x, p.y) - ov / V25.KZ, k);
+  const c = G.cam, mx = VW * 0.4 / SCALE, my = VH * 0.38 / SCALE, lv = ly * V25.KY; // the soldier never leaves this part of the screen, also while zoom and offset are still moving
+  c.x = a.x + clamp(lx + DIR.ox, -mx, mx); c.y = a.y + ly; c.z = a.z - (clamp(lv + DIR.ov, -my, my) - lv) / V25.KZ;
 }
 /* lean into a big blast and pop the zoom, by its size and distance */
 function dirBlast(x, y, r) {

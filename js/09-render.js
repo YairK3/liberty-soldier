@@ -229,9 +229,8 @@ function draw(dt) {
   if (GPU) GLX.begin();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#111'; ctx.fillRect(0, 0, VW, VH);
-  const sh = G.shake * SAVE.acc.shake;
-  const so = shakeOffset(sh), sx = so[0] + G.kick.x * SAVE.acc.kick, sy = so[1] + G.kick.y * SAVE.acc.kick; // smooth shake + recoil/blast kick
-  { const kd = Math.exp(-dt * 14); G.kick.x *= kd; G.kick.y *= kd; G.bloom = Math.max(0, G.bloom - dt * 25); }
+  const so = camOffset(dt), sx = so[0], sy = so[1]; // shake + recoil/blast kick (09c)
+  G.bloom = Math.max(0, G.bloom - dt * 25);
   atmTick(dt, sx, sy); // 08c-atmos: wind drift for the cloud, fog and particle layers, and this frame's sky light
   const cx = G.cam.x, cy = G.cam.y;
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
@@ -502,6 +501,7 @@ function draw(dt) {
   if (p.hurtT > 0) { ctx.globalAlpha = Math.min(0.55, p.hurtT * 1.6); ctx.fillStyle = hurtVig; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
   if (hi) postProcess(dt); // includes the biome-tinted vignette
   else { ctx.fillStyle = vignette; ctx.fillRect(0, 0, VW, VH); }
+  camHeart(); // near death (09c)
   if (G.state === 'play') COMBAT.overlay(sx, sy);
   drawHitMarkers(dt, sx, sy); // reapply shake and kick so the direction aligns with the soldier
   drawIntro(dt);

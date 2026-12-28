@@ -176,7 +176,7 @@ function coloDown(B, kx, ky) {
   if (B.lair) B.lair.dead = true;
   G.kills++; orderTick('colossus', 1);
   const x = B.kind === 'worm' ? B.head.x : B.x, y = B.kind === 'worm' ? B.head.y : B.y;
-  if (SAVE.acc.stop) G.stop = Math.max(G.stop || 0, 0.32); // a long beat of hitstop
+  feelStop(0.32); feelSlow(1.3, 0.35, true); // a long beat of hitstop, then a slow one
   G.shake = Math.max(G.shake, 24); G.flash = Math.max(G.flash || 0, 0.3); AU.muffle(1.2);
   blastFx(x, y, 120); AU.play('bigboom', 0, x, y); AU.play('heavy', 0, x, y);
   B.fx = []; // a chain of blasts down the body over the next 1.4 s (visual only)

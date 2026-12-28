@@ -1289,7 +1289,7 @@ function killHole(n, h) {
   G.shake = Math.max(G.shake, 5);
   const left = n.holes.filter(o => !o.dead).length;
   if (left) { msg((n.fab ? 'Vent sealed (' : n.spire ? 'Prong shattered (' : 'Bug hole sealed (') + left + ' left)', '#d59cff'); AU.play('boom'); return; }
-  n.dead = true;
+  n.dead = true; if (d2(n.x, n.y, G.player.x, G.player.y) < 700 * 700) feelSlow(0.6, 0.4); // the last hole of a nest
   G.booms.push({ x: n.x, y: n.y, r: 110, t: 0, max: 0.7 });
   const nl = G.world.nests.filter(x => !x.dead).length;
   if (n.fab) { fabDown(n); msg(nl ? 'Fabricator destroyed (' + nl + ' left)' : 'All fabricators destroyed', '#d59cff'); bark('fab'); }
@@ -1370,8 +1370,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
 
 /* ---------- small effects ---------- */
 function updateEffects(dt) {
-  if (FX2.P.length) fx2Update(dt);
-  g25Update(dt); // 2.5D effects (08h)
+  if (!camFxOwn()) { if (FX2.P.length) fx2Update(dt); g25Update(dt); } // textured and 2.5D effects (08e, 08h); per frame during hitstop and slow beats (09c)
   for (let i = 0; i < PARTS.length; i++) {
     const p = PARTS[i];
     if (p.life <= 0) continue;
