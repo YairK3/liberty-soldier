@@ -18,7 +18,7 @@ input.onDown = (code, e) => {
   if (walkerKey(code)) return; // piloting: E climbs out, kit keys do nothing
   if (roverKey(code)) return; // driving: E gets out (05c-rover)
   if (empKey(code)) return; // manning a gun: E leaves, kit keys do nothing (05c)
-  if (code === 'KeyE' && (p.dropT > 0 || p.ragT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0)) return;
+  if (code === 'KeyE' && (p.dropT > 0 || p.ragT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0)) { p.useBuf = 0.4; return; } // kept until he can (04n-dive)
   if (code === 'KeyR') startReload();
   else if (code === 'KeyG') throwGrenade();
   else if (code === 'KeyF') useStim();

@@ -5,13 +5,13 @@ const SOL25_CAPE = ['kit-cape0', 'kit-cape1', 'kit-cape2', 'kit-cape3', 'kit-cap
 const SOL25_N = new Map(); // atlas names, so nothing is joined per frame
 function sol25Name(a, b, c) { const k = a + b + c; let n = SOL25_N.get(k); if (!n) SOL25_N.set(k, n = a + b + '-' + c); return n; }
 function sol25Gun(w) { const id = 'gun-' + (w ? w.id : 'rifle'); return PL25.at[id] ? id : w && w.def.side ? 'gun-pistol' : 'gun-rifle'; }
-function sol25Z(p) { return G.world.h25 ? p.z || 0 : p.z > 0 ? p.z : p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) * 60 : 0; } // real height on maps that have it (04k), else a drawn arc
+function sol25Z(p) { return G.world.h25 ? p.z || 0 : p.z > 0 ? p.z : jumpArc(p) * 60; } // real height on maps that have it (04k), else a drawn arc
 function sol25Lie(p) { return p.diveT > 0 || p.proneT > 0 || p.ragT > 0; }
 /* the muzzle of the gun in hand: world x, y and height above the ground (shared object) */
 const SOL25_M = { x: 0, y: 0, z: 0 };
 function pl25Muzzle(p) {
-  const M = SOL25_M, m = PL25.ready && PL25.meta[sol25Gun(curWeapon())], q = m && m.muzzle || [38, 5, 37], a = p.ang, lie = sol25Lie(p), fx = q[0] + (lie ? 13.5 : 0);
-  M.x = p.x + Math.cos(a) * fx - Math.sin(a) * q[1]; M.y = p.y + Math.sin(a) * fx + Math.cos(a) * q[1]; M.z = q[2] - (lie ? 29 : 0) + sol25Z(p); return M;
+  const M = SOL25_M, m = PL25.ready && PL25.meta[sol25Gun(curWeapon())], q = m && m.muzzle || [38, 5, 37], a = p.ang, lie = sol25Lie(p), fx = q[0] - (lie ? 8 : 0), bx = lie ? 21.5 : 0, ba = lie ? p.diveA : 0; // lying down the gun turns about his shoulder
+  M.x = p.x + Math.cos(ba) * bx + Math.cos(a) * fx - Math.sin(a) * q[1]; M.y = p.y + Math.sin(ba) * bx + Math.sin(a) * fx + Math.cos(a) * q[1]; M.z = q[2] - (lie ? 29 : 0) + sol25Z(p); return M;
 }
 /* enemy bolts start b.mz above their path, at the drawn muzzle, and join it within 170 units (07s-tithe25) */
 function pl25FoeLift(b) { return b.from === 1 && b.mz ? b.mz * Math.max(0, 1 - Math.hypot(b.vx, b.vy) * (b.max - b.life) / 170) : 0; }
@@ -51,14 +51,14 @@ function pl25Soldier(p) {
   const body = lie ? 'sol-prone-' + wt : sol25Name('sol-', swing ? 'pistol' : mg.pose || 'rifle', wt), L = sol25Legs(p), legs = sol25Name('sol-legs-', L.g, wt);
   if (!pl25Ok(body, gun) || (!lie && !pl25Ok(legs))) return false;
   if (!PL25.shade) { sol25Laser(p); PL25.solT = G.t; }
-  const z = sol25Z(p), rag = p.ragT > 0 && !G.world.h25 ? Math.sin((1 - p.ragT / 0.6) * Math.PI) * 26 : 0, dive = p.diveT > 0 ? Math.sin(clamp(1 - p.diveT / 0.45, 0, 1) * Math.PI) * 12 : 0, climb = p.climbT > 0 ? Math.sin(p.climbT / 0.4 * Math.PI) * 16 : 0;
+  const z = sol25Z(p), rag = p.ragT > 0 && !G.world.h25 ? Math.sin((1 - p.ragT / 0.6) * Math.PI) * 26 : 0, dive = p.diveT > 0 ? diveLift(p) : 0, climb = p.climbT > 0 ? Math.sin(p.climbT / 0.4 * Math.PI) * 16 : 0;
   const po = feelPose(p), pf = po.f, ps = po.s, pgf = po.gf, pgr = Math.round(po.gr / TAU * 32), ra = (p.ragT > 0 ? p.ragAng : lie ? p.diveA : p.ang) + po.r, pz = po.z, i = pl25Yaw(ra, 32), a = i / 32 * TAU, ca = Math.cos(a), sa = Math.sin(a), P = PL25;
   pl25Begin(p.x + ca * pf - sa * ps, p.y + sa * pf + ca * ps, z + rag + dive + climb + pz); // the pose: recoil, lean, swing (04n-feel)
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) P.fl = 0.4;
   const rk = d.rate ? clamp((p.fireT - d.rate + 0.06) / 0.06, 0, 1) : 0, kick = rk * (1 + (d.recoil || 1) * 0.4), rl = p.reloadT > 0 ? Math.sin((1 - p.reloadT / (p.reloadMax || d.reload)) * Math.PI) : 0;
   if (lie) { // on his front, the gun ahead of him
     const c = Math.cos(ra), s = Math.sin(ra); P.a = 1; pl25Cell(body, i, 0, 0, 0, col);
-    if (!P.shade && !(p.ragT > 0)) pl25Cell(gun, i, c * (13.5 - kick), s * (13.5 - kick), -29);
+    if (!P.shade && !(p.ragT > 0)) { const gi = (i + pgr + 64) % 32, g = gi / 32 * TAU; pl25Cell(gun, gi, c * 21.5 - Math.cos(g) * (8 + kick), s * 21.5 - Math.sin(g) * (8 + kick), -29); } // it turns about his shoulder, to where he aims
     pl25End(); if (!P.shade) sol25Pack(p, z); return true;
   }
   const nL = 16, F = L.g === 'stand' ? 0 : Math.floor(L.ph * 8 + 0.5) % 8, li = F * nL + pl25Yaw(L.a, nL), mL = P.meta[legs], limp = p.inj && p.inj.leg && L.g !== 'stand' ? Math.max(0, Math.sin(L.ph * TAU)) * 1.6 : 0;
