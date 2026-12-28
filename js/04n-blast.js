@@ -130,6 +130,8 @@ function blaDomino(a) {
   BLA.dom++; b.blCd = G.t + BLA_K.cd; launchBug(b, a.vx * 0.6, a.vy * 0.6, 105, 0.08); b.gen = 1; a.vx *= 0.55; a.vy *= 0.55; a.asp *= -0.6;
 }
 
+/* bowled over by a blast: the pose says it, so it gets no stun ring or blue light (a crowd of rings hides the crowd) */
+function blaDown(a) { return a.air || (a.dn0 > 0 && G.t - a.dnT < a.dn0); }
 /* the poses, added to bugJolt's: J.x/y along the ground, J.r turn, J.sx/sy squash (top-down), J.z height of the body (2.5D) */
 function blaJolt(a, J, R) {
   const t = G.t - (a.blT == null ? -9 : a.blT);

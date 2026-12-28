@@ -79,7 +79,7 @@ function ti25Marks(a, z, top) { // bars and signs over the head, the stun ring a
     const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,40,' + (0.25 + 0.2 * Math.sin(G.t * 20)) + ')'; ctx.fillRect(x - 2, y - 110, 4, 110); ctx.globalCompositeOperation = go;
     bar(x, y - 12, 44, 1 - a.calling / a.callMax, '#ff5a48'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff5a48' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', x, y - 16);
   }
-  if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, a.y + mc25Up(a.x, a.y, a.d.fly ? z : a.z || 0), a.r + 5, 0, TAU); ctx.stroke(); }
+  if (a.stun > 0 && !blaDown(a)) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, a.y + mc25Up(a.x, a.y, a.d.fly ? z : a.z || 0), a.r + 5, 0, TAU); ctx.stroke(); }
   if (a.big) { bar(x, y - 10, 120, a.hp / a.max, '#ff5a48'); ctx.fillStyle = '#ff5a48'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText('ASSESSOR PRIME', x, y - 16); ctx.fillText('ASSESSOR PRIME', x, y - 16); }
   else if (a.d.hvy && a.hp < a.max) bar(x, y, 44, a.hp / a.max, '#ff6b4a');
 }
@@ -178,7 +178,7 @@ function ti25Light(a, L, E) { // light thrown on the ground; the glow itself is 
   if (!ti25Has(a.type)) return false;
   if (a.type === 'assessor') L(a.x - Math.cos(a.ang) * a.r * 0.85, a.y - Math.sin(a.ang) * a.r * 0.85, 70, '255,130,50', 0.35);
   if (a.fireT > 0) { const m = ti25Muzzle(a, a.burstN % 2 ? 1 : -1); L(m.x, m.y, 90, '255,80,50', 0.5); }
-  if (a.dropIn && a.emerge > 0) L(a.x, a.y, 80, '255,90,50', 0.4); if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4);
+  if (a.dropIn && a.emerge > 0) L(a.x, a.y, 80, '255,90,50', 0.4); if (a.stun > 0 && !blaDown(a)) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4);
   return true;
 }
 function ti25AirLights(L, E, vis) {
