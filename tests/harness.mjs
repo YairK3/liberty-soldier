@@ -39,7 +39,9 @@ export async function game({root = fileURLToPath(new URL('../',import.meta.url))
       }
     },{freeze,seed});
     if(init) await context.addInitScript(init);
+    // Top-down unless the test names a view: the default view of the game may change, what a test means must not.
     const open=async (suffix='')=>{
+      if(!/[?&]view=/.test(suffix)) suffix+=(suffix?'&':'?')+'view=top';
       const page=await context.newPage();
       page.on('pageerror',e=>{errors.push(e.stack||e.message); console.error(e);});
       await page.goto(url+suffix);

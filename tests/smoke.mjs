@@ -24,7 +24,8 @@ const server = createServer(async (req, res) => {
   catch { res.writeHead(404).end(); }
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
+const VIEW = (process.argv.find(a => a.startsWith('--view=')) || '--view=top').slice(7); // --view=25d plays the same in the tilted view
+const URL_GAME = `http://127.0.0.1:${server.address().port}/?view=${VIEW}`;
 
 const failures = [], errors = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };

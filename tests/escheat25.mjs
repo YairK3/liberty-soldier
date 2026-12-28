@@ -40,7 +40,7 @@ async function open(view) {
     window.requestAnimationFrame = cb => window.__manual && (cb.name === 'nextFrame' || cb.name === 'frame') ? 0 : raf(cb);
   }, LEVEL);
   const gl = process.env.E25_GL ? 'webgl' : ''; // E25_GL=1: run on the game's WebGL renderer (GLX) instead of Canvas 2D
-  await page.goto(BASE + (view === '25d' ? '?view=25d' + (gl ? '&' + gl : '') : gl ? '?' + gl : ''));
+  await page.goto(BASE + '?view=' + (view === '25d' ? '25d' : 'top') + (gl ? '&' + gl : ''));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 40000 });
   await page.evaluate(() => {
     window.__faction = 'tithe'; window.__colossus = 'off';
@@ -81,7 +81,7 @@ try {
     for (const e of new Set(errors)) console.log('  FAIL ' + e); await browser.close(); server.close(); process.exit(errors.length ? 1 : 0);
   }
   const [p25, p2d] = await Promise.all([open('25d'), open('2d')]);
-  check(await p25.evaluate(() => is25d()) && !(await p2d.evaluate(() => is25d())), 'the switch: ?view=25d turns the 2.5D view on, off by default');
+  check(await p25.evaluate(() => is25d()) && !(await p2d.evaluate(() => is25d())), 'the switch: ?view=25d turns the 2.5D view on, ?view=top off');
   check(await p25.evaluate(() => { const w = G.world, S = PAINT_SETS.find(s => s.name === 'escheat25'), c = w.colo; w.colo = { kind: 'foundry' }; const a = S.files('frost', w).length; w.colo = { kind: 'worm' }; const b = S.files('frost', w).length; w.colo = c; return a > 20 && b === 0; }), 'its sheets belong to its own mission only');
   // by the third scene patrols have taken other ways round the cliffs, which only the 2.5D view has, so their number is no longer compared
   for (const kind of ['wake', 'open', 'back']) {
