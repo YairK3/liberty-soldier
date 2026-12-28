@@ -28,7 +28,7 @@ function refrain25Glow(g, a, L, l, j, R, al) { const im = al > 0.01 && pimg(L[l]
 /* one yaw of the whole body (called by sw25Body, 07q) */
 function refrain25Body(g, a, L, N, j, R, al, main) {
   const B = SW25B, back = Math.sin(j / 32 * TAU) < -0.12, v = clamp(a.fan || 0, 0, 1) * 2, k = v >= 2 ? 1 : v | 0, w = v - k, arm = RF25A[a.lashT > 0 ? 2 : a.state === RFS.lash ? 1 : 0], near = w < 0.5 ? k : k + 1, lit = main && SW25NH.on && B.cut == null;
-  const shape = l => { const Y = L['n' + (l.length > 1 ? l : l + '0')]; if (Y) sw25Shape(g, pimg(Y.nm), Y, j, 8, Y.w * R, B.x, B.y, SW25NH.z + (a.s25 ? a.s25.Z : 0)); };
+  const shape = l => { const Y = L['n' + l]; if (Y) sw25Shape(g, pimg(Y.nm), Y, j, 8, Y.w * R, B.x, B.y, SW25NH.z + (a.s25 ? a.s25.Z : 0)); };
   const fr = () => { refrain25Cell(g, a, L, arm, j, R, al, main, true); if (lit) shape(arm); };
   if (back) fr(); // it looks away from the camera: the fan is the nearer half
   if (w > 0.02) { refrain25Cell(g, a, L, RF25R[w < 0.5 ? k : k + 1], j, R, 1 * al, main, false); refrain25Cell(g, a, L, RF25R[w < 0.5 ? k + 1 : k], j, R, al * (w < 0.5 ? w * 2 : 2 - w * 2) * 0.9, false, false); } else refrain25Cell(g, a, L, RF25R[k], j, R, al, main, false);

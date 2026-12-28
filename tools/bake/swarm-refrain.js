@@ -1,9 +1,9 @@
 /* The Refrain (docs/aaa/enemy-refrain.md): model and bake of both views, loaded by swarm-run.mjs after swarm-models.js.
      node tools/bake/swarm-run.mjs only=refrain tilt=55 out=<dir>      2.5D sheets, then tools/swarm25/pack-refrain.py <dir>
      node tools/bake/swarm-run.mjs only=refrain out=<dir>              top-down sheets (same script packs them)
-   layers=r2,f0,... bakes only those sheets; preview=1 writes prev-refrain*.png contact sheets.
+   layers=r2,f,... bakes only those sheets; preview=1 writes prev-refrain*.png contact sheets.
    Two layers that move apart from each other: r = abdomen + the fan of plates in three positions, f = thorax, head and arms in three poses.
-   They are baked whole (not cut against each other like the other bugs), the game draws the nearer one last. */
+   The game draws the nearer one last. */
 mat('rfPlate', { col: '#8a5a3c', gloss: 0.6, spec: 0.95, bump: 0.7, iri: 0.3, pit: 0.35, ridge: 0.6, mott: 0.55, wet: 0.5, wear: 0.9 });   // thin horn plates
 mat('rfDark', { col: '#3a2426', gloss: 0.68, spec: 1.0, bump: 0.6, iri: 0.4, pit: 0.4, mott: 0.45, wet: 0.7 });                            // plum-black chitin of the body
 mat('rfHide', { col: '#7c4634', gloss: 0.55, spec: 0.85, bump: 0.75, iri: 0.18, pit: 0.5, mott: 0.6, wet: 0.45 });                         // its plates
@@ -32,7 +32,7 @@ const RF = { r: 18, ppu: 5, ppu25: 3.5,
     const bz = (D ? 0.52 : 0.86 * (P.tilt ? 1 : 0.8)) + dz, bx = -0.1;
     M.ell([bx + 0.04, 0, bz - 0.12], [0.24, 0.3, 0.22], { m: 'rfDark', k: 0.05 });
     for (let s = 0; s < 3; s++) M.ell([bx - 0.02, 0.09 + s * 0.09, bz - 0.02 - s * 0.05], [0.13, 0.07, 0.09], { m: 'rfHide', sym: true, k: 0.02 });
-    for (let i = -RF_N; i <= RF_N; i++) { const n = Math.abs(i), sg = Math.sign(i), H = n * 37 % 11 / 11;
+    if (!P.bare) for (let i = -RF_N; i <= RF_N; i++) { const n = Math.abs(i), sg = Math.sign(i), H = n * 37 % 11 / 11;
       let th = i * fan[0], lean = fan[1] - (n % 2) * 3, L = [1.62, 1.6, 1.5, 1.34, 1.5][n];                                                  // every other plate a little in front, so they overlap like a fan's leaves
       if (!P.tilt) L *= 0.94; let snap = 1;
       if (D) { th = i * 17 + [6, -9, 13, -4, 8, -12, 10, -5, 7][i + RF_N]; lean = 74 + [4, 11, -6, 9, 2, 12, -3, 8, 5][i + RF_N]; snap = [0.95, 0.42, 0.8, 0.5, 0.62, 0.9, 0.36, 0.72, 0.98][i + RF_N]; }
@@ -87,8 +87,8 @@ const RF = { r: 18, ppu: 5, ppu25: 3.5,
   for (const l in M.layers) if (M.layers[l].length) M.layers[l][0].o.k = 0; // see swarm25.md: blending the first part with nothing picks the wrong material
   return M; } };
 
-const rfShader = (M, vis, o) => { const s = genShader(M, vis, o); s.src = s.src.replace('return map_r(P);', 'return 1e9;'); return s; }; // no cut between the layers
-const RF_POSES = { r0: { fan: 0 }, r1: { fan: 1 }, r2: { fan: 2 }, f0: { fan: 1 }, f1: { fan: 0, arms: 1 }, f2: { fan: 0, arms: 2 } };
+const rfShader = genShader; // f leaves out what is inside r (built without the fan for it: the plates move, the abdomen and the hump don't)
+const RF_POSES = { r: { fan: 0 }, r1: { fan: 1 }, r2: { fan: 2 }, f: { fan: 1 }, f1: { fan: 0, arms: 1 }, f2: { fan: 0, arms: 2 } };
 async function bakeRefrain25(o) {
   const T = RF, N = +(o.angles || 32), ss = +(o.ss || 2), q = +(o.q || 0.92), p = TILT.deg * Math.PI / 180, ppu = T.ppu25 * +(o.ppu || 1), cols = 8, lw = l => !o.layers || o.layers.split(',').includes(l);
   const lay = (o.prev && o.prev.types.refrain) || {}, at = {}, B = P => T.build(Object.assign({ tilt: true }, P));
@@ -96,7 +96,7 @@ async function bakeRefrain25(o) {
   // one frame for all positions, the open fan's
   const b0 = B({ fan: 2, arms: 1 }).bounds('all'), b1 = B({ fan: 0, arms: 2 }).bounds('all'), rr = Math.max(Math.abs(b0.cx) + b0.rad, Math.abs(b1.cx) + b1.rad), ba = { cx: 0, rad: rr, zmax: Math.max(b0.zmax, b1.zmax) }, fr = tiltFrame(ba, p, 0.03);
   const cell = r8(fr.span * T.r * ppu), base = { n: N, cols, span: fr.span, cx: 0, cy: 0, pitch: p, zc: fr.zc, t0: fr.t0, ss };
-  for (const l in RF_POSES) { const v = l[0], nh = 'n' + l; if (!lw(l) && !lw(nh)) continue; const pr = program('rf' + l, rfShader(B(RF_POSES[l]), v).src);
+  for (const l in RF_POSES) { const v = l[0], nh = 'n' + l; if (!lw(l) && !lw(nh)) continue; const pr = program('rf' + l, rfShader(B(Object.assign({ bare: v === 'f' }, RF_POSES[l])), v).src);
     if (lw(l)) { await out(l, bakeAtlas(pr, Object.assign({ cell }, base)), q); lay[l] = L(cell, fr.span, fr.ay); }
     if (lw(nh)) { const c2 = r8(cell / 2); await out(nh, bakeAtlas(pr, Object.assign({}, base, { cell: c2, mode: 3, ss: 2, tone: [T.r, 1, 0] })), 1); lay[nh] = L(c2, fr.span, fr.ay); }
     dropPrograms(); console.log(l, 'done'); }
@@ -114,7 +114,7 @@ async function bakeRefrain25(o) {
     lay[l] = Object.assign(L(ct, span, 0.5 + h * Math.cos(p) / span), { n: TUM25.n }); if (nh) lay[l].hb = +rad.toFixed(4); await out(l, cv, nh ? 1 : 0.88); }
   lay.r0 = T.r; lay.rig = T.rig; lay.zmax = 2.1;
   if (o.preview) { // rows: closed, half, open, raise, strike, closed from behind the head; then the corpse; shadow, layers in the game's order, glow on top
-    const k = +(o.pz || 1.6), S = Math.ceil(fr.span * T.r * ppu * k), rows = [['r0', 'f0'], ['r1', 'f0', 'a0'], ['r2', 'f0', 'w1'], ['r2', 'f0'], ['r0', 'f1'], ['r0', 'f2']].filter(r => r.every(l => at[l])), nn = Math.min(8, N), cv = mk2d(nn * S, rows.length * S + (at.d ? S : 0)), g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#4a4744'; g.fillRect(0, 0, cv.width, cv.height);
+    const k = +(o.pz || 1.6), S = Math.ceil(fr.span * T.r * ppu * k), rows = [['r', 'f', 'g'], ['r1', 'f', 'a0'], ['r2', 'f', 'w1'], ['r2', 'f'], ['r', 'f1'], ['r', 'f2']].filter(r => r.every(l => at[l])), nn = Math.min(8, N), cv = mk2d(nn * S, rows.length * S + (at.d ? S : 0)), g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#4a4744'; g.fillRect(0, 0, cv.width, cv.height);
     const put = (l, i, c, x, y) => { const Y = lay[l], W = Y.w * T.r * ppu * k; g.drawImage(at[l], (i % c) * Y.c, Math.floor(i / c) * Y.c, Y.c, Y.c, x - W / 2, y - Y.ay * W, W, W); };
     rows.forEach((r, j) => { for (let n = 0; n < nn; n++) { const i = Math.round(n * N / nn) % N, x = n * S + S / 2, y = j * S + fr.ay * S, back = Math.sin(i / N * Math.PI * 2) < -0.12; if (at.s) put(r[0] === 'r2' && at.s2 ? 's2' : 's', i, 8, x, y); put(back ? r[1] : r[0], i, 8, x, y); put(back ? r[0] : r[1], i, 8, x, y); if (r[2]) { g.globalCompositeOperation = 'lighter'; put(r[2], i, 8, x, y); g.globalCompositeOperation = 'source-over'; } } });
     if (at.d) for (let n = 0; n < nn; n++) put('d', n * 2, 4, n * S + S / 2, rows.length * S + S * 0.55);
@@ -126,7 +126,7 @@ async function bakeRefrain(o) {
   const T = RF, N = +(o.angles || 32), ss = +(o.ss || 2), ppu = T.ppu * +(o.ppu || 1), q = +(o.q || 0.9), cols = 8, rows = Math.ceil(N / cols), types = {}, at = {}, r8 = v => Math.ceil(v / 8) * 8, lw = l => !o.layers || o.layers.split(',').includes(l);
   const V = [{ fan: 0 }, { fan: 1 }, { fan: 2 }, { fan: 0, arms: 1 }, { fan: 0, arms: 2 }], W = ['rfxd', 'r', 'rx', 'f', 'f'];
   for (let v = 0; v < 5; v++) { const t = 'refrain' + (v || ''), M = T.build(V[v]), ba = M.bounds('all'), ztop = ba.zmax + 0.06, lay = types[t] = {};
-    for (const l of ['r', 'f']) if (W[v].includes(l)) { const sh = rfShader(M, l), b = sh.bounds[l], span = 2 * b.rad + 0.06, cell = r8(span * T.r * ppu); lay[l] = { c: cell, w: +span.toFixed(4), x: +b.cx.toFixed(4) }; if (!lw(l)) continue;
+    for (const l of ['r', 'f']) if (W[v].includes(l)) { const sh = rfShader(l === 'f' ? T.build(Object.assign({ bare: true }, V[v])) : M, l), b = sh.bounds[l], span = 2 * b.rad + 0.06, cell = r8(span * T.r * ppu); lay[l] = { c: cell, w: +span.toFixed(4), x: +b.cx.toFixed(4) }; if (!lw(l)) continue;
       at[t + l] = bakeAtlas(program(t + l, sh.src), { n: N, cols, cell, span, cx: b.cx, ss, ztop }); await __emit(`sw-${t}-${l}.webp`, at[t + l].toDataURL('image/webp', q)); }
     if (W[v].includes('x')) { const span = 2 * (ba.rad + ba.zmax * 1.1) + 0.5, cell = r8(span * T.r * ppu / 4), pr = program(t + 'all', rfShader(M, 'all').src), glow = bakeAtlas(program(t + 'gl', rfShader(T.build(Object.assign({}, V[v], v ? { lit: 'all' } : {})), 'all').src), { n: N, cols, cell, span, cx: ba.cx, ss: 2, ztop, mode: 1 }), shad = bakeAtlas(pr, { n: N, cols, cell, span, cx: ba.cx, ss: 2, ztop, mode: 2 });
       const x = mk2d(cols * cell, rows * 2 * cell), g = x.getContext('2d'); g.drawImage(glow, 0, 0); g.filter = `blur(${Math.max(0.6, cell * 0.012)}px)`; g.drawImage(shad, 0, rows * cell); at[t + 'x'] = x; lay.x = { c: cell, w: +span.toFixed(4), x: +ba.cx.toFixed(4), rows }; await __emit(`sw-${t}-x.webp`, x.toDataURL('image/webp', 0.88)); }
