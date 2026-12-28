@@ -406,7 +406,7 @@ function smStopArt() { if (SMV.art) { try { SMV.art.stop(); } catch (e) { consol
 /* keeps a canvas at its laid-out size × device pixels; returns false once it has left the page */
 function smFit(cv) {
   if (!cv.isConnected) return false;
-  const dpr = Math.min(2, devicePixelRatio || 1), w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+  const dpr = Math.min(2, (devicePixelRatio || 1) * (typeof uiK === 'function' ? uiK() : 1)), w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   return true;
 }

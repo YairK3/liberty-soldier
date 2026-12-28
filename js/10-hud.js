@@ -450,9 +450,9 @@ const MTIP = (() => {
     if (!t || !t.dataset.tip) return hide();
     if (t === cur && el.textContent === t.dataset.tip) return;
     cur = t; el.textContent = t.dataset.tip; el.classList.remove('hidden');
-    const r = t.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
-    el.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
-    el.style.top = (r.bottom + 8 + h <= innerHeight - 8 ? r.bottom + 8 : Math.max(8, r.top - 8 - h)) + 'px';
+    const b = t.getBoundingClientRect(), r = { left: uiLocal(b.left), width: uiLocal(b.width), top: uiLocal(b.top), bottom: uiLocal(b.bottom) }, w = el.offsetWidth, h = el.offsetHeight, W = innerWidth / uiK(), H = innerHeight / uiK(); // tip and menus share the zoom (10a-scale)
+    el.style.left = clamp(r.left + r.width / 2 - w / 2, 8, Math.max(8, W - w - 8)) + 'px';
+    el.style.top = (r.bottom + 8 + h <= H - 8 ? r.bottom + 8 : Math.max(8, r.top - 8 - h)) + 'px';
   };
   addEventListener('mouseover', show);
   addEventListener('focusin', e => requestAnimationFrame(() => {
@@ -832,7 +832,7 @@ function openAccess() {
   const dialog = document.createElement('dialog');
   dialog.id = 'access'; dialog.className = 't-dlg t-brk dlg-acc'; dialog.setAttribute('aria-labelledby', 'accessTitle');
   dialog.innerHTML = DLG.head({ id: 'accessTitle', title: 'Accessibility', glyph: DLG_GLYPH.access, close: 'Back', closeAria: 'Back' }) +
-    '<div class="dlg-body"><div class="t-panel pz-acc">' + accessHtml() + '</div></div>' +
+    '<div class="dlg-body"><div class="t-panel pz-acc">' + hudOptHtml() + accessHtml() + '</div></div>' +
     DLG.foot(DLG.hint(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], 'Move', 'ArrowDown') + DLG.hint('Enter', 'Select', 'Enter'), '<button class="t-btn amber">Done</button>');
   document.body.append(dialog);
   const items = [...dialog.querySelectorAll('.seg button')];
@@ -1043,11 +1043,16 @@ const PZ_CAT = { strike: 'Strike', defense: 'Defense', weapon: 'Support weapon',
 /* the HUD objective cards (#objectives .oc) as terminal rows, so the pause lists exactly what the HUD shows;
    the Major Order, hazard and time of day go in a strip of tiles under them */
 function pauseObjHtml() {
-  let h = '', c = '';
-  for (const el of $('objectives')?.children || []) {
+  let h = '', c = '', cur = 0;
+  // the objective at hand leads; optional ones and finished ones follow (a sub row stays with the card above it)
+  const rows = [], rank = el => /\bok\b/.test(el.className) ? 3 : /\bact\b/.test(el.className) ? 0 : /\bopt\b/.test(el.className) ? 2 : 1;
+  for (const el of $('objectives')?.children || []) { const sub = /\bsub\b/.test(el.className) && rows.length; rows.push({ el, k: sub ? rows[rows.length - 1].k : rank(el) }); }
+  rows.sort((a, b) => a.k - b.k);
+  for (const { el, k } of rows) {
     const q = s => el.querySelector(':scope > ' + s), cls = el.className.replace(/\boc\b/, '').trim(), cnt = q('b'), sub = q('small'), bar = el.querySelector(':scope > q > u');
     if (!sub && q('span')?.textContent === 'SAMPLES') continue; // carried samples are in the header and the combat record
-    const row = '<div class="t-kv pz-o ' + cls + '"><i class="pz-oi">' + (q('svg')?.outerHTML || '') + '</i>' +
+    const lead = k < 3 && !cur && !/\b(mo|hz|env)\b/.test(cls); if (lead) cur = 1;
+    const row = '<div class="t-kv pz-o ' + cls + (lead ? ' cur' : '') + '"><i class="pz-oi">' + (q('svg')?.outerHTML || '') + '</i>' +
       '<span>' + TERM.esc(q('span')?.textContent || '') + (/\bopt\b/.test(cls) ? '<em class="t-badge">OPT</em>' : '') + (sub ? '<small>' + sub.innerHTML + '</small>' : '') + '</span>' +
       '<b>' + (cnt ? cnt.innerHTML : '') + '</b>' + (bar ? '<q><u style="width:' + bar.style.width + '"></u></q>' : '') + '</div>';
     if (/\b(mo|hz|env)\b/.test(cls)) c += row; else h += row;

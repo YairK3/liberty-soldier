@@ -47,7 +47,7 @@ function applyControls() {
   const c = SAVE.controls;
   for (const a of CONTROL_ACTIONS) BIND.physical.set(c.bind[a], a);
   const el = $('hud');
-  el.style.setProperty('--hud-scale', c.hud / 100);
+  scaleApply(); // HUD size (10a-scale)
   el.style.setProperty('--mini-scale', c.map / 100);
   for (const k of ['compass','barks','streak','orders','icons']) el.classList.toggle('hide-'+k, !c[k]);
   HUD.invalidate();
@@ -192,7 +192,7 @@ function openControls() {
     } else if (tab === 'assist') {
       pane.innerHTML = '<div class="bind-grid two"><section>'+div('Input & effects')+row('sprint','Sprint',mode)+row('sneak','Sneak',mode)+row('focus','Focus aim',mode)+
         row('quick','Stratagem input',[[false,'Codes'],[true,'Codes + digits']])+row('blast','Explosion light',[[1,'Full'],[0.6,'Reduced'],[0.3,'Low']])+row('alerts','Threat captions',yes)+'</section>'+
-        '<section>'+div('HUD elements')+row('hud','HUD size',size)+row('map','Minimap size',size)+row('compass','Compass',yes)+
+        '<section>'+div('HUD elements')+'<label class="ctl-row"><span>HUD size</span><select data-hudsel>'+HUD_SIZES.map(([v,n])=>'<option value="'+v+'"'+(v===hudSize()?' selected':'')+'>'+n+'</option>').join('')+'</select></label>'+row('map','Minimap size',size)+row('compass','Compass',yes)+
         row('icons','Idle stratagems',yes)+row('orders','Major order',yes)+row('barks','Dialogue',yes)+row('streak','Kill streak',yes)+'</section></div>'+
         note2('Focus widens your view on foot. In Codes + digits, open stratagems and press a numbered slot, then aim and throw as usual. Flash and shake settings are also available in Graphics.');
     } else {
@@ -252,6 +252,7 @@ function openControls() {
   };
   DLG.wire(dialog);
   pane.onchange = e => {
+    if ('hudsel' in e.target.dataset) { hudSet(e.target.value); return; }
     const key = e.target.dataset.pref;
     if (!key) return;
     SAVE.controls[key] = JSON.parse(e.target.value);
@@ -260,7 +261,7 @@ function openControls() {
   swap.onclick = () => { if (BIND.swap) { const {a,code,other} = BIND.swap; commit(a,code,other); } };
   $('controlReset').onclick = () => {
     if (tab === 'bindings') SAVE.controls.bind = readControls().bind;
-    else SAVE.controls = { ...readControls(), bind: SAVE.controls.bind };
+    else { SAVE.controls = { ...readControls(), bind: SAVE.controls.bind }; hudSet('auto'); }
     applyControls(); saveGame(); render(); note.textContent = 'Defaults restored for this tab.';
   };
   $('controlsClose').onclick = () => dialog.close();

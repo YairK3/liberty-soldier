@@ -232,9 +232,7 @@ mouse.sx = VW / 2; mouse.sy = VH / 2;
 startMission(SAVE.level);
 showStart();
 { // painted art: load what this biome needs before showing the game (it keeps loading in the background after the cap)
-  const lt = $('loadTxt'), lb = $('loadBar');
-  if (lt) lt.textContent = 'Painting the world…';
-  paintLoadAll(paintBiomeOf(G.world), (d, n) => { if (lb) lb.style.width = (n ? d / n * 100 : 100) + '%'; }, 120000) // #loadPct follows the bar width (observer in index.html)
+  paintLoadAll(paintBiomeOf(G.world), (d, n) => loadStep(n ? .2 + .8 * d / n : 1, n ? 'Painting the world ' + d + ' / ' + n : ''), 120000) // #loadPct follows the bar width (observer in index.html)
     .then(() => { paintingWorld = false; const l = $('loading'); if (l) l.remove(); GT.w = null; });
 }
 requestAnimationFrame(nextFrame);
