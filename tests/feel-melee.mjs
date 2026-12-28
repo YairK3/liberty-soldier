@@ -67,5 +67,8 @@ try {
   const C = await page.evaluate(() => { const o = {}; let p = LAB(false); const A = []; for (let i = 0; i < 6; i++) A.push(MOB('skitter', Math.cos(i - 2.5) * 38, Math.sin(i - 2.5) * 38, false)); const b = MOB('brute', 0, 60, false); for (const a of A) { a.hp = 999; a.atkT = 9; } b.atkT = 9; const s = p.stam; HIT(); o.stam = s - p.stam; o.out = A.filter(a => Math.hypot(a.vx, a.vy) > 100).length; o.b = Math.hypot(b.vx || 0, b.vy || 0);
     p = LAB(false); const a = MOB('skitter', 42); a.tut = true; G.tut = { melee: 0 }; HIT(); o.tut = G.tut.melee; G.tut = null; return o; });
   check(C.stam > 0.03 && C.out >= 4 && C.b < 100 && C.tut === 1, 'swarmed: a swing shoves the light ones for stamina; tutorial counts the hit', C);
+  // drawing mid-swing and mid-takedown on the 2D canvas, without touching the state
+  const W = await page.evaluate(() => { const o = []; for (const id of ['knife', 'fists']) for (const td of [false, true]) { const p = LAB(false, id), a = MOB('spitter', 42, 0, td ? false : true, !td); a.sus = 0; a.hp = 40; G.cam.x = p.x; G.cam.y = p.y; HIT(); TICK(4); const n = MEL.k, t = MEL.t; draw(1 / 60); draw(1 / 60); o.push(n > 5 && MEL.t === t && MEL.k === n && !p.dead); } return o; });
+  check(W.every(Boolean), 'swing, trail and held body draw without errors or side effects', W);
 } finally { await g.close(); }
 console.log(bad ? bad + ' failed' : 'All melee feel checks passed'); process.exit(bad ? 1 : 0);
