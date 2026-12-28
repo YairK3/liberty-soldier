@@ -116,6 +116,7 @@ function bossHurtPlayer(dmg, src, x, y, fling, B) {
   return true;
 }
 function updateBossZones(dt) {
+  bossMarksTick(dt); // 09c-boss-marks: warning sounds, and what a zone does to the ground when it goes off
   for (let i = BOSS_Z.length - 1; i >= 0; i--) {
     const z = BOSS_Z[i]; z.t += dt;
     if (z.own && z.own.dead) { BOSS_Z.splice(i, 1); continue; }

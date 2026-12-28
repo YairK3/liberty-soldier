@@ -645,7 +645,7 @@ const AU = (() => {
         if (st % 8 === 0) tone(698, 1.2, 'sine', 0.05 * mus.ten, 0.985, d, musBus);
         if (st % 8 === 2) tone(740, 1.0, 'sine', 0.04 * mus.ten, 0.985, d, musBus);
       }
-      if (mus.boss > 0.03) { // boss: a driving low pulse and a heavy hit on the bar
+      if (mus.boss > 0.03 && !(BX.music && BX.music(mus, d, st, musBus))) { // boss (01c-boss-audio plays the colossus fights): a driving low pulse and a heavy hit on the bar
         tone(82, 0.2, 'sawtooth', 0.07 * mus.boss, 0.8, d, musBus);
         if (st % 4 === 2) tone(165, 0.12, 'square', 0.03 * mus.boss, 0.7, d, musBus);
         if (st % 8 === 0) tone(65, 0.5, 'sine', 0.3 * mus.boss, 0.4, d, musBus);
@@ -674,5 +674,8 @@ const AU = (() => {
     try { if (!elPlay(name, arg) && (!K[name] || K[name](arg) === false)) S[name](arg); } catch (e) { if (window.__auDebug) console.warn('sound ' + name + ':', e.message); }
     OUT = null;
   }
-  return { init, resetField, play, loop, tune, muffle, update, applyVol, names: () => Object.keys(S), loaded: () => Object.keys(SMP).length + '/' + Object.keys(BANK).length, get ctx() { return ctx; } };
+  /* for other sound files (01c-boss-audio): the synth helpers and the tables; fn may return { music } */
+  const BX = { music: null };
+  function ext(fn) { Object.assign(BX, fn({ S, K, GAP, LOOP_DEF, TUNE, priority, tone, hiss, thump, clank, click, pops, grit, src, lfo, crackle, smp, has, dest, get ctx() { return ctx; }, get noise() { return noise; } }) || {}); }
+  return { ext, init, resetField, play, loop, tune, muffle, update, applyVol, names: () => Object.keys(S), loaded: () => Object.keys(SMP).length + '/' + Object.keys(BANK).length, get ctx() { return ctx; } };
 })();
