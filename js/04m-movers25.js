@@ -182,7 +182,7 @@ function h25Descend(fl, x, y, need) {
 
 /* ---------- who goes where ---------- */
 /* units that ignore cliffs: titans and Primes climb them, a leaping hunter sails over */
-function h25Climbs(a) { return a.type === 'titan' || !!a.big; }
+function h25Climbs(a) { return a.type === 'titan' || !!a.big || !!a.d.climb; }
 function h25Over(a) { return h25Climbs(a) || (a.type === 'hunter' && a.state === 2); }
 function h25Cls(r) { return r > 16 ? 1 : 0; }
 /* a hunter can clear a cliff if there is one close ahead and room to land behind it */
@@ -284,7 +284,7 @@ function h25SlopeMul(x, y, mx, my) {
   const l = Math.hypot(mx, my); if (l < 0.1) return 1;
   const s = h25Slope(x, y, mx / l, my / l); return s > 0 ? 1 - Math.min(0.15, s * 0.28) : 1 + Math.min(0.06, -s * 0.12);
 }
-function h25BugMul(a) { return h25Climbs(a) && h25Clr(a.x, a.y) < 14 ? 0.35 : 1; } // hauling itself up (or down) a cliff
+function h25BugMul(a) { return h25Climbs(a) && h25Clr(a.x, a.y) < 14 ? a.d.climb ? 0.55 : 0.35 : 1; } // hauling itself up (or down) a cliff
 /* slopes pull a rover downhill */
 function h25Pull(c, dt) {
   if (h25Clr(c.x, c.y) < 8) return;

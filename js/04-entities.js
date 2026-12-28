@@ -186,7 +186,7 @@ function throwGrenade() {
 }
 function useStim() {
   const p = G.player;
-  if (p.dead || p.stims <= 0 || (p.hp >= 100 && !(hasModule('medical') && p.stam < 1) && !injNeedsStim(p))) return; // with the Medical Bay a stim at full health still refills stamina; a stim also fixes hurt limbs and bleeding
+  if (p.dead || p.stims <= 0 || (p.hp >= 100 && !(hasModule('medical') && p.stam < 1) && !injNeedsStim(p) && !(p.snareT > 0))) return; // with the Medical Bay a stim at full health still refills stamina; a stim also fixes hurt limbs and bleeding
   p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); if (hasModule('medical')) p.stam = 1; injStim(p); if (hasBooster('rush')) { p.rushT = 6; p.stam = 1; } // Adrenal Dose booster (06e)
   burst(p.x, p.y, 12, '#7dff8a', 80, 0.6, 3);
 }
@@ -412,7 +412,7 @@ function updatePlayer(dt) {
   }
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
-  const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && len > 0.1;
+  const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && len > 0.1 && !(p.snareT > 0); // not in a Legato's strand (04o)
   const wantFire = mouse.down && !mouse.consumed && !G.menu.ready && !G.menu.open && p.reloadT <= 0 && !(carrying() && !curWeapon().def.oneHand); // pulling the trigger ends a sprint
   p.sneak = !!(keys.AltLeft || keys.AltRight); // Alt: sneak (04i-stealth)
   if (p.stam <= 0.02) p.windDown = true;
@@ -1135,7 +1135,7 @@ function updateAliens(dt) {
     const tac = ground && a.aggro && pAlive && !G.tut && !searching && !committed && !a.state && !(a.bite > 0) && !(a.calling > 0) && !a.lure && !a.prey && !a.alpha && tactSteer(a, dt, p, dx, dy, dist, wantX, wantY, spd); // 04n-tactics
     if (tac) { wantX = TAC.x; wantY = TAC.y; spd = TAC.s; }
     if (ground && !G.tut && !committed && !a.state && !(a.bite > 0) && spd > 0 && (wantX || wantY)) {
-      const goal = a.lure || a.prey || (!a.aggro && !inspecting && a.rally);
+      const goal = a.lure || a.prey || (!a.aggro && !inspecting && a.rally) || (a.aggro && !searching && a.goto); // a.goto: a special's own spot (Legato)
       const gx = goal ? goal.x : tac ? TAC.gx : a.aggro || inspecting ? tx : a.wx, gy = goal ? goal.y : tac ? TAC.gy : a.aggro || inspecting ? ty : a.wy;
       // Preserve strafing and retreats when a ranged unit has a clear shot.
       if (d2(a.x, a.y, gx, gy) > 36 ** 2 && (gx - a.x) * wantX + (gy - a.y) * wantY > 1) {

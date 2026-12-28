@@ -128,6 +128,7 @@ function terrSpeed(p) {
   if (TERR.here && !sure) m *= TERR_KIND[TERR.here.k].slow;
   if (p.chillT > 0) m *= sure ? 0.75 : 0.5;
   if (p.rushT > 0) m *= 1.2;
+  if (p.snareT > 0) m *= LGT.slow; if (p.mireT > 0 && !sure) m *= LGT.mire; // Legato strand and resin (04o-legato)
   return m;
 }
 function terrBugMul(a) { const t = terrAt(a.x, a.y); return t ? TERR_KIND[t.k].bug : 1; }
