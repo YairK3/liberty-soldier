@@ -15,7 +15,7 @@
    put under it (moveLegs gives the counter shift in 2.5D; top-down they are drawn before the pose). */
 const MOVE = { shove: 60, skidAt: 185, skidFr: 1900, stopT: 0.12, lean: 3.2, w: 21, z: 0.55, dustW: null, dustV: false, dustC: [0, 0, 0], dust: '' };
 const MOVE_WT = {
-  light: { kick: 0.5, acc: 17, run: 14, brk: 12, fr: 290, push: 0.65, lean: 0.9 },
+  light: { kick: 0.5, acc: 17, run: 14, brk: 11, fr: 250, push: 0.65, lean: 0.9 },
   medium: { kick: 0.4, acc: 14.5, run: 12, brk: 10, fr: 240, push: 0.6, lean: 1 },
   heavy: { kick: 0.3, acc: 14, run: 13, brk: 9, fr: 190, push: 0.5, lean: 1.2 },
 };
@@ -89,7 +89,7 @@ function moveFeet(p, g) {
 }
 function moveFootfall(p, x, y, h, g) {
   const run = p.sprint && g > 150, k = TERR.here && TERR.here.k; p.mvStepT = G.t;
-  AU.play('step', run ? 1.5 : p.sneak ? 0.45 : 1);
+  if (!p.sneak || !(G.t - p.mvSndT < 0.25)) { p.mvSndT = G.t; AU.play('step', run ? 1.5 : p.sneak ? 0.45 : 1); } // sneaking in 2.5D takes six short steps a second: every other one is heard
   footprint(p, x, y, h);
   if (k) moveSplash(k, x, y, run);
   else if (run) { const i = 1 / g; moveDust(x, y, -p.mvGx * i * 34 + rand(-10, 10), -p.mvGy * i * 34 + rand(-10, 10), 0.75); }

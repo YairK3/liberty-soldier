@@ -57,7 +57,7 @@ try {
     const push = (t, ag) => { LAB(); const p = G.player, a = spawnAlien(t, p.x + 60, p.y + 5, ag, true); a.emerge = 0; a.aggro = ag; HOLD('KeyD', 'ShiftLeft'); const y = a.y; TICK(45); return Math.abs(a.y - y); };
     o.push = push('skitter', true); o.asleep = push('skitter', false); o.brute = push('brute', true); return o; };
   const feetOk = (F, name) => { const reg = r => Math.max(...r.gap) - Math.min(...r.gap) < 0.05;
-    check(F.walk.n >= 5 && F.walk.vol === 1 && F.sprint.n >= 5 && F.sprint.vol === 1.5 && F.sneak.vol < 1 && F.back.n >= 3 && F.still.n === 0, name + ': a step for every footfall', F);
+    check(F.walk.n >= 5 && F.walk.vol === 1 && F.sprint.n >= 5 && F.sprint.vol === 1.5 && F.sneak.vol < 1 && F.sneak.n <= 6 && F.back.n >= 3 && F.still.n === 0, name + ': a step for every footfall', F);
     check(reg(F.walk) && reg(F.sprint) && F.walk.prints === F.walk.n, name + ': even, each with its print', F);
     check(F.fwd > 1.2 && F.brake < -1.2 && F.rest < 0.02, name + ': leans into a sprint, back when braking, then rests', F);
     check(F.push > 8 && F.asleep === 0 && F.brute === 0, name + ': shoulders small enemies aside only', F); };
