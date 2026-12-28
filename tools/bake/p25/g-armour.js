@@ -48,13 +48,13 @@
     /* Whisper Shroud: a deep hood with a drooping point and a ragged shoulder mantle */
     whisper: {
       wt: 'l',
-      shoulders(M) {
-        const fold = (n, am, ph = 0) => `${am.toFixed(2)}*sin(${n.toFixed(1)}*atan(P.y,P.x+1.2)+${ph.toFixed(1)})*smoothstep(48.0,37.0,P.z)`;
+      shoulders(M, lie) { // lying down: no folds (they are waves round the upright axis) and a thicker drape over the back
+        const X = lie ? 3.2 : 0, fold = (n, am, ph = 0) => lie ? '0.35*sin(P.y*0.7)' : `${am.toFixed(2)}*sin(${n.toFixed(1)}*atan(P.y,P.x+1.2)+${ph.toFixed(1)})*smoothstep(48.0,37.0,P.z)`;
         M.group('mantle', () => {
-          M.ell([-1.2, 0, 40.6], [10.6, 18.2, 9.0], { m: 'agCloth', disp: fold(9, 0.75), clip: [[0, 0, -1, 0.6]] });
-          M.ell([-1.2, 0, 39.6], [11.0, 18.6, 8.4], { m: 'agClothD', disp: fold(9, 0.8, 0.8), clip: [[0, 0, 1, 0.9], [0, 0, -1, 4.2]] });
-          M.ell([-1.2, 0, 40.4], [10.85, 18.45, 8.9], { m: 'agTrimC', disp: fold(9, 0.75), clip: [[0, 0, 1, 0.3], [0, 0, -1, 0.7]] }); });
-        for (const [x, y, z, r] of [[5.6, -11.5, 34.6, 14], [8.2, -4.6, 34.4, 4], [8.0, 5.2, 34.8, -6], [4.6, 12.4, 34.4, -16], [-7.4, 11.5, 34.6, 8], [-7.0, -11.5, 34.4, -8]]) M.group('rag', () => M.box([x, y, z], [0.9, 2.6, 3.2], 0.6, { m: 'agClothD', rot: [r, 0, y * 3] }));
+          M.ell([-1.2, 0, 40.6], [10.6 + X, 18.2, 9.0], { m: 'agCloth', disp: fold(9, 0.75), clip: [[0, 0, -1, 0.6]] });
+          M.ell([-1.2, 0, 39.6], [11.0 + X, 18.6, 8.4], { m: 'agClothD', disp: fold(9, 0.8, 0.8), clip: [[0, 0, 1, 0.9], [0, 0, -1, 4.2]] });
+          M.ell([-1.2, 0, 40.4], [10.85 + X, 18.45, 8.9], { m: 'agTrimC', disp: fold(9, 0.75), clip: [[0, 0, 1, 0.3], [0, 0, -1, 0.7]] }); });
+        if (!lie) for (const [x, y, z, r] of [[5.6, -11.5, 34.6, 14], [8.2, -4.6, 34.4, 4], [8.0, 5.2, 34.8, -6], [4.6, 12.4, 34.4, -16], [-7.4, 11.5, 34.6, 8], [-7.0, -11.5, 34.4, -8]]) M.group('rag', () => M.box([x, y, z], [0.9, 2.6, 3.2], 0.6, { m: 'agClothD', rot: [r, 0, y * 3] }));
         M.group('clasp', () => { M.cyl([8.6, 0.4, 42.8], [10.4, 0.4, 43.2], 1.9, 0.3, { m: 'steel' }); M.cyl([10.2, 0.4, 43.2], [10.7, 0.4, 43.3], 1.0, 0.1, { m: 'agGlass' }); });
       },
       head(M) {
@@ -127,8 +127,8 @@
   window.P25ARM = SET;
   const HEAD = [2.0, 0.6, 50];
   const stand = (M, id) => { const D = SET[id]; M.L('body'); P25SOL.body(M, 'rifle', D.wt); M.L('add'); D.shoulders(M); M.frame([0, 0, 0], [0, 0, 0], () => D.head(M), HEAD); return M; };
-  const prone = (M, id) => { const D = SET[id]; P25SOL.prone(M, D.wt); M.L('add'); M.frame([0, 0, 0], [0, 86, 0], () => { D.shoulders(M); M.frame([0, 0, 0], [0, -62, 0], () => D.head(M), [-0.6, 0.4, 50]); }, [-30, 0, 6.4]); return M; };
-  const dead = (M, id) => { const D = SET[id]; P25SOL.dead(M, D.wt); M.L('add'); M.frame([0, 0, 0], [0, 88, 6], () => { D.shoulders(M); M.frame([0, 0, 46], [10, 0, 58], () => M.frame([0, 0, 0], [0, -8, 0], () => D.head(M), [-0.8, 0, 50])); }, [-28, 0, 6.2]); return M; };
+  const prone = (M, id) => { const D = SET[id]; P25SOL.prone(M, D.wt); M.L('add'); M.frame([0, 0, 0], [0, 86, 0], () => { D.shoulders(M, true); M.frame([0, 0, 0], [0, -62, 0], () => D.head(M), [-0.6, 0.4, 50]); }, [-30, 0, 6.4]); return M; };
+  const dead = (M, id) => { const D = SET[id]; P25SOL.dead(M, D.wt); M.L('add'); M.frame([0, 0, 0], [0, 88, 6], () => { D.shoulders(M, true); M.frame([0, 0, 46], [10, 0, 58], () => M.frame([0, 0, 0], [0, -8, 0], () => D.head(M), [-0.8, 0, 50])); }, [-28, 0, 6.2]); return M; };
   const TAU = Math.PI * 2;
   function memo(id) { const C = {}, F = { stand, prone, dead }; return k => C[k] || (C[k] = F[k](new P25Model('arm-' + id + k), id)); }
   P25SETS['g-armour'] = o => p25bakeAll(Object.keys(SET).map(id => { const m = memo(id), kind = i => i < 32 ? 'stand' : i < 64 ? 'prone' : 'dead', n = +(o.n || 80);

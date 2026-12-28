@@ -206,7 +206,11 @@ function armTop(id) { // the atlas name once its layout is known
   return n;
 }
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'armtop', files: () => { const id = armourId(); return V25.on || !ARM_TOP.man || !ARM_TOP.man['arm-' + id + '-top'] ? [] : ['p25/arm-' + id + '-top', 'p25/arm-' + id + '-top-trim']; } });
-gearOn('body2d', (g, i, col, id) => { const n = armTop(id || armourId()); if (!n) return; const im = pimg(n); if (im) { sol2Cell(g, n, i, im); sol2TrimDraw(g, n, i, col); } });
+const ARM_TK = 1.16, ARM_TP = 13; // the top-down soldier is broader in the shoulders than the 2.5D one, and lies with his head near the origin
+gearOn('body2d', (g, i, col, id) => {
+  const n = armTop(id || armourId()), im = n && pimg(n); if (!im) return; const lie = i >= 32, a = i / 32 * TAU;
+  g.save(); if (lie) g.translate(-Math.cos(a) * ARM_TP, -Math.sin(a) * ARM_TP); g.scale(ARM_TK, ARM_TK); sol2Cell(g, n, i, im); sol2TrimDraw(g, n, i, col); g.restore();
+});
 
 /* what Scavenger kills leave: a magazine or a grenade with a violet ring */
 gearOn('ground', vis => { for (const q of ARMS.drops) { if (!vis(q.x, q.y, 20) || (q.life < 4 && Math.sin(G.t * 14) < -0.3)) continue;
