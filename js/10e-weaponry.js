@@ -64,7 +64,7 @@ const wpyItems = tab => wpyRoster(tab).flatMap(c => c.ids);
 function wpyKind(id) { return PRIMARIES.includes(id) ? 'primary' : SIDEARMS.includes(id) ? 'sidearm' : MELEE[id] ? 'melee' : ARMOUR_BY_ID[id] ? 'armour' : 'nade'; }
 function wpyTabOf(id) { const k = wpyKind(id); return k === 'primary' || k === 'armour' || k === 'melee' ? k : k === 'nade' ? 'throwable' : 'secondary'; }
 function wpyOn(kind) { // what you carry in that slot right now
-  return kind === 'primary' ? primaryId() : kind === 'sidearm' ? sidearmId() : kind === 'melee' ? (MELEE[SAVE.melee] ? SAVE.melee : 'knife') : kind === 'armour' ? armourId() : nadeId();
+  return kind === 'primary' ? primaryId() : kind === 'sidearm' ? sidearmId() : kind === 'melee' ? meleeId() : kind === 'armour' ? armourId() : nadeId();
 }
 const wpyEquipped = id => wpyOn(wpyKind(id)) === id;
 const wpyDef = id => WEAPONS[id] || MELEE[id] || THROWABLES[id] || ARMOUR_BY_ID[id];

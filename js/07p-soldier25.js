@@ -88,7 +88,8 @@ function sol25Laser(p) {
   ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.ellipse(t.x, ty, 3.6 / SCALE, 3.6 / SCALE / V25.KY, 0, 0, TAU); ctx.fill();
 }
 function sol25Melee(p, a, bob) { // a knife slash or a punch across his front, in the plane of his chest
-  const k = 1 - p.swing / 0.2, side = p.swingSide, fist = SAVE.melee === 'fists', q = fist ? a : a + side * (1.8 * k - 0.9), R = fist ? 12 + Math.sin(k * Math.PI) * 14 : 20, z = 36 + bob;
+  if (gearAny('swing25', p, a, bob)) return; // gear packs (02c)
+  const k = 1 - p.swing / 0.2, side = p.swingSide, fist = meleeHand() === 'fists', q = fist ? a : a + side * (1.8 * k - 0.9), R = fist ? 12 + Math.sin(k * Math.PI) * 14 : 20, z = 36 + bob;
   if (!fist && pl25Ok('gun-knife')) pl25Cell('gun-knife', pl25Yaw(q, 32), Math.cos(q) * R, Math.sin(q) * R, bob);
   const y0 = -(z + PL25.z) * V25.KZ, r0 = fist ? 20 + k * 8 : 36, s0 = fist ? a - 0.45 : Math.min(a - 0.9 * side, q), s1 = fist ? a + 0.45 : Math.max(a - 0.9 * side, q);
   ctx.strokeStyle = 'rgba(230,245,255,' + (1 - k) * 0.7 + ')'; ctx.lineWidth = fist ? 2 : 3.5; ctx.beginPath(); ctx.ellipse(0, y0, r0, r0 * V25.KY, 0, s0, s1); ctx.stroke();
