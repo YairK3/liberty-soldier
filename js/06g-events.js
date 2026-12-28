@@ -9,7 +9,7 @@
      a mission module may have a hook busy(w): true during its own active defence, so no event starts then and a running one waits
 
    An event: evtAdd({ id, name, col, icon, fac?, min?, can?(w), pick(e, w), begin(e, w), step(e, dt, w), over?(e, how, w), sheets?: [p25 sheets],
-     sub(e), prog?(e), points?(e, out), use?(e, p), kill?(e, a), solid?(e), draw?(e, vis), air?(e, vis), marks?(e), mini?(e, c, k, pulse), lights?(e, L, E) }).
+     sub(e), prog?(e), points?(e, out), use?(e, p), kill?(e, a), solid?(e), draw?(e, vis), air?(e, vis), marks2?(e) labels in the world, tail?(e, dt) after the end, bullet?, blast?, jam?, marks?(e), mini?(e, c, k, pulse), lights?(e, L, E) }).
    pick() finds free ground at run time and fills e; false = not here, try another event. e.t counts down (the time limit) and calls
    over(e, 'late') at 0. evtEnd('won' | 'lost' | 'late' | 'off') closes it: 'off' = the mission moved on (extraction, the end). Everything an event
    left standing is dropped once nobody can see it. Nothing is saved. */
@@ -73,10 +73,11 @@ function evtUpdate(w, dt, alive) {
   if (EV.note && (EV.note.t -= dt) <= 0) EV.note = null;
   for (let i = EV.rest.length - 1; i >= 0; i--) { const q = EV.rest[i]; q.gone += dt; if (q.gone > 6 && !inView(q.x, q.y, 160)) EV.rest.splice(i, 1); }
   const e = EV.live, p = G.player;
+  for (const q of EV.rest) if (q.d.tail) q.d.tail(q, dt);
   if (e) {
     if (G.result != null || G.extractT >= 0 || G.shuttle || G.departed) return evtEnd('off');
     EV.tick -= dt; if (EV.tick <= 0) { EV.tick = 0.3; EV.hold = !e.hot && evtDefence(w); } // e.hot = the event is itself the fight
-    e.age += dt; if (!EV.hold) e.t -= dt;
+    e.age += dt; if (!EV.hold) e.t -= dt; if (e.hitT > 0) e.hitT -= dt;
     e.alive = alive; e.d.step(e, dt, w);
     if (EV.live === e && e.t <= 0) evtEnd('late');
     return;
@@ -228,7 +229,10 @@ mxAdd({
   points(w, out) { const e = EV.w === w && EV.live; if (e && e.d.points) e.d.points(e, out); },
   mini(w, c, k, pulse) { const e = EV.w === w && EV.live; if (e && e.d.mini) e.d.mini(e, c, k, pulse); },
   draw(w, vis) { if (EV.w !== w) return; if (EV.live && EV.live.d.draw) EV.live.d.draw(EV.live, vis); for (const q of EV.rest) q.d.draw(q, vis); },
-  air(w, vis) { const e = EV.w === w && EV.live; if (e && e.d.air) e.d.air(e, vis); },
+  air(w, vis) { if (EV.w !== w) return; if (EV.live && EV.live.d.air) EV.live.d.air(EV.live, vis); for (const q of EV.rest) if (q.d.tail && q.d.air) q.d.air(q, vis); if (EV.live && EV.live.d.marks2) EV.live.d.marks2(EV.live); },
+  bullet(w, b) { const e = EV.w === w && EV.live; return !!(e && e.d.bullet && e.d.bullet(e, b)); },
+  blast(w, x, y, r, dmg) { const e = EV.w === w && EV.live; if (e && e.d.blast) e.d.blast(e, x, y, r, dmg); },
+  jam(w) { const e = EV.w === w && EV.live; return e && e.d.jam ? e.d.jam(e) : ''; },
   marks(w) { if (EV.w !== w) return; if (EV.live && EV.live.d.marks) EV.live.d.marks(EV.live); evtNote(); },
   lights(w, L, E) { if (EV.w !== w) return; if (EV.live && EV.live.d.lights) EV.live.d.lights(EV.live, L, E); },
   sheets(w, L) { if (EV.w === w) for (const id of EV.order.slice(0, EV.slots + 1)) L.push(...(EV.def[id].sheets || [])); }, // what this mission will most likely show; the rest loads when it is drawn

@@ -19,6 +19,8 @@
      bullet(w, b), blast(w, x, y, r, dmg)  a non-enemy round at (b.x, b.y): true = stopped; any explosion
      foeBullet(w, b)            an enemy round: true = stopped
      kill(w, a)                 an enemy died
+     jam(w, p)                  why call-ins are down for the soldier now (a short sentence), or nothing
+     busy(w)                    true during an active defence of yours: no surprise event starts or runs down its clock (06g-events)
      cards(w, card, pips), short(w), stat(w), brief(w, objRow), icon(cls, text)   HUD cards, map header, pause tile [label, value], briefing tile, OBJ_ICON key
      points(w, out)             markers: out.push([x, y, colour, label, priority 1-3, tag])
      mini(w, c, k, pulse), tactical(w, c, ox, oy, k, label, pulse)   extra drawing on the two maps
