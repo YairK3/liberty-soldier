@@ -197,19 +197,19 @@ void main() {
   class Surface {
     constructor(w, h, o) { o = o || {}; this._w = Math.max(1, Math.ceil(w)); this._h = Math.max(1, Math.ceil(h)); this.msaa = o.msaa ? 4 : 0; this.opaque = !!o.opaque; this.glow = !!o.glow; // glow: 'lighter' adds colour without covering, so the buffer can be laid over a scene later
       this.isMain = !!o.main;
-      this.flip = true; this.mips = false; this.tex = null; this.fbo = null; this.ms = null; this.rb = null; this.sb = null; this.msDirty = false; this.clipObj = null; this.hasStencil = false; this.wantStencil = !!o.stencil; this.ctx = null; this.lw = this._w; this.lh = this._h; this.alive = true; this.pk = false; this.pkB = null; this.pkNv = 0; this.pkNi = 0; this.pkNs = 0; this.pkTex = new Array(NS); this.pkSmp = new Array(NS); this.pkBlend = 0; this.pkClip = null; this.rd = false;
+      this.flip = true; this.mips = !!o.mips; this.mipD = false; this.bytes = 0; this.tex = null; this.fbo = null; this.ms = null; this.rb = null; this.sb = null; this.msDirty = false; this.clipObj = null; this.hasStencil = false; this.wantStencil = !!o.stencil; this.ctx = null; this.lw = this._w; this.lh = this._h; this.alive = true; this.pk = false; this.pkB = null; this.pkNv = 0; this.pkNi = 0; this.pkNs = 0; this.pkTex = new Array(NS); this.pkSmp = new Array(NS); this.pkBlend = 0; this.pkClip = null; this.rd = false;
       SURFS.add(this); this._alloc(); }
     get width() { return this._w; } set width(v) { v = Math.max(1, Math.ceil(v)); if (v !== this._w) { this._w = v; this._realloc(); } else this._clear(); }
     get height() { return this._h; } set height(v) { v = Math.max(1, Math.ceil(v)); if (v !== this._h) { this._h = v; this._realloc(); } else this._clear(); }
     get w() { return this._w; } get h() { return this._h; }
     getContext() { return this.ctx || (this.ctx = new Ctx(this)); }
     _realloc() { settleAny(this); if (bTarget === this) { nv = ni = nslot = 0; bTarget = null; } if (this.pk) dropPark(this); this._free(); this._alloc(); if (this.ctx) this.ctx._reset(); }
-    _free() { if (!gl) return; gl.deleteTexture(this.tex); gl.deleteFramebuffer(this.fbo); if (this.ms) gl.deleteFramebuffer(this.ms); if (this.rb) gl.deleteRenderbuffer(this.rb); if (this.sb) gl.deleteRenderbuffer(this.sb); this.tex = this.fbo = this.ms = this.rb = this.sb = null; this.hasStencil = false; }
+    _free() { if (!gl) return; X.texBytes -= this.bytes; this.bytes = 0; gl.deleteTexture(this.tex); gl.deleteFramebuffer(this.fbo); if (this.ms) gl.deleteFramebuffer(this.ms); if (this.rb) gl.deleteRenderbuffer(this.rb); if (this.sb) gl.deleteRenderbuffer(this.sb); this.tex = this.fbo = this.ms = this.rb = this.sb = null; this.hasStencil = false; }
     _alloc() {
       if (!gl || lost) return;
       const w = this._w, h = this._h;
       this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+      gl.texStorage2D(gl.TEXTURE_2D, this.mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, gl.RGBA8, w, h); if (this.mips) X.texBytes += this.bytes = 1.34 * w * h * 4; // buffers kept as pictures count as textures
       this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0);
       if (this.msaa) {
         const n = Math.min(this.msaa, gl.getParameter(gl.MAX_SAMPLES));
@@ -221,7 +221,7 @@ void main() {
       if (this.wantStencil) stencilFor(this);
       this._clear();
     }
-    _clear() { if (!gl || lost) return; settleAny(this); if (bTarget === this) { nv = ni = nslot = 0; } if (this.pk) dropPark(this); bindFbo(this); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, this.opaque ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); this.msDirty = !!this.msaa; }
+    _clear() { if (!gl || lost) return; settleAny(this); if (bTarget === this) { nv = ni = nslot = 0; } if (this.pk) dropPark(this); bindFbo(this); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, this.opaque ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); this.msDirty = !!this.msaa; this.mipD = this.mips; }
     destroy() { if (gl && !lost) settleAny(this); if (bTarget === this) { nv = ni = nslot = 0; bTarget = null; } if (this.pk) dropPark(this); this._free(); SURFS.delete(this); this.alive = false; }
   }
   function stencilFor(t) {
@@ -259,7 +259,7 @@ void main() {
   let ctxEpoch = 1; // bumps when the GL context is rebuilt: every texture is gone
   function isCanvas(s) { return s instanceof HTMLCanvasElement || (typeof OffscreenCanvas === 'function' && s instanceof OffscreenCanvas); }
   function texOf(src) {
-    if (src instanceof Surface) { if (src === bTarget) flush(); else if (src.pk) detour(drawPark, src); if (src.msaa) resolve(src); return src; }
+    if (src instanceof Surface) { if (src === bTarget) flush(); else if (src.pk) detour(drawPark, src); if (src.msaa) resolve(src); if (src.mipD) { src.mipD = false; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.generateMipmap(gl.TEXTURE_2D); } return src; }
     if (src === mainCv) return texOf(MAIN);
     let rec = TEX.get(src);
     const w = src.naturalWidth || src.videoWidth || src.width, h = src.naturalHeight || src.videoHeight || src.height;
@@ -354,7 +354,7 @@ void main() {
     gl.bufferData(gl.ARRAY_BUFFER, VF, gl.STREAM_DRAW, 0, nv * STRIDE); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, IB, gl.STREAM_DRAW, 0, ni);
     for (let i = 0; i < nslot; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, slotTex[i].tex); gl.bindSampler(i, slotSmp[i]); }
     gl.drawElements(gl.TRIANGLES, ni, gl.UNSIGNED_SHORT, 0);
-    X.stats.draws++; X.stats.verts += nv; bTarget.msDirty = !!bTarget.msaa; if (lastDrawn !== bTarget) { lastDrawn = bTarget; X.stats.passes++; }
+    X.stats.draws++; X.stats.verts += nv; bTarget.msDirty = !!bTarget.msaa; bTarget.mipD = bTarget.mips; if (lastDrawn !== bTarget) { lastDrawn = bTarget; X.stats.passes++; }
     nv = ni = 0; nslot = 0;
   }
   function setBlend(b) {
@@ -565,7 +565,7 @@ void main() {
         if (bTarget !== t) switchTo(t); flush(); bindFbo(t);
         let x0 = this.a * x + this.e, x1 = this.a * (x + w) + this.e, y0 = this.d * y + this.f, y1 = this.d * (y + h) + this.f; if (x0 > x1) { const q = x0; x0 = x1; x1 = q; } if (y0 > y1) { const q = y0; y0 = y1; y1 = q; }
         x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); x1 = Math.min(t._w, Math.round(x1)); y1 = Math.min(t._h, Math.round(y1)); if (x1 <= x0 || y1 <= y0) return;
-        gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, t._h - y1, x1 - x0, y1 - y0); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, t.opaque ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); t.msDirty = !!t.msaa; return;
+        gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, t._h - y1, x1 - x0, y1 - y0); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, t.opaque ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); t.msDirty = !!t.msaa; t.mipD = t.mips; return;
       }
       const bl = this._blend, fs = this._fs, fc = this._fc, fp = this._fp, ga = this._ga; this._blend = 4; this._fc = [0, 0, 0, 1]; this._fp = null; this._ga = 1; this.fillRect(x, y, w, h); this._blend = bl; this._fs = fs; this._fc = fc; this._fp = fp; this._ga = ga;
     }
@@ -925,11 +925,12 @@ void main() {
     MAIN = X.main = new Surface(canvas.width, canvas.height, { msaa: true, opaque: true, main: true, stencil: true });
     X.on = true;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; X.lost = true; });
-    canvas.addEventListener('webglcontextrestored', () => { ctxEpoch++; lost = false; X.lost = false; TXT.clear(); X.texBytes = 0; TEXLIST.clear(); initGL(); for (const s of SURFS) { s.tex = s.fbo = s.ms = s.rb = s.sb = null; s._alloc(); } for (const f of lostHandlers) f(); });
+    canvas.addEventListener('webglcontextrestored', () => { ctxEpoch++; lost = false; X.lost = false; TXT.clear(); X.texBytes = 0; TEXLIST.clear(); initGL(); for (const s of SURFS) { s.tex = s.fbo = s.ms = s.rb = s.sb = null; s.bytes = 0; s._alloc(); } for (const f of lostHandlers) f(); });
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { for (const v of TXT.values()) { const r = TEX.get(v.cv); if (r) dropRec(r); } TXT.clear(); });
     return MAIN.getContext();
   };
   X.onRestore = f => lostHandlers.push(f);
+  /* o: msaa, opaque, glow (see Surface), mips: a buffer that is drawn rarely and shown often (ground tiles): it gets a mip chain, renewed when it was drawn to */
   X.surface = (w, h, o) => new Surface(w, h, o);
   X.isSurface = s => s instanceof Surface;
   /* a white sprite drawn in a colour: one texture for every colour, so tinted lights and particles share a batch. r, g, b 0-255, a 0-1.
@@ -1017,11 +1018,23 @@ void main() {
   };
   X.onRestore(() => { PASS.clear(); depOn = false; });
   X.flush = () => { flush(); if (PARK.length) detour(drawParked); };
+  /* Raw WebGL in the middle of a frame: fn(gl) runs with the open batch set aside, blending, stencil, scissor and samplers off and no
+     premultiply on uploads; it may change any state but must reset UNPACK_ROW_LENGTH / SKIP_*. Surfaces it samples need X.warm(s) before,
+     surfaces it writes (s.fbo, the GL way up) X.touch(s). */
+  X.raw = function (fn) {
+    if (!X.on || lost) return;
+    detour(() => {
+      gl.disable(gl.BLEND); blendOn = false; gl.disable(gl.STENCIL_TEST); gl.disable(gl.SCISSOR_TEST); gl.bindVertexArray(null); for (let i = 0; i < NS; i++) gl.bindSampler(i, null);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      try { fn(gl); } finally { gl.disable(gl.SCISSOR_TEST); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); curFbo = undefined; curProg = null; lastDrawn = null; }
+    });
+  };
+  X.touch = s => { if (!X.on || lost) return; if (s === bTarget) flush(); else if (s.pk) detour(drawPark, s); settleAny(s); s.mipD = s.mips; };
   X.warm = src => { if (X.on && !lost) texOf(src); }; // upload ahead of time (loading screens)
   X.free = src => { const r = TEX.get(src); if (r) { if (r.tex) settleAny(r); TEX.delete(src); dropRec(r); } }; // let go of its texture now; drawing it again uploads it again
   X.has = src => { const r = TEX.get(src); return !!(r && r.tex && r.ep === ctxEpoch); };
-  X.pixels = function (x, y, w, h) { // read back from the game buffer (tests)
-    X.flush(); if (bTarget === MAIN) flush(); resolve(MAIN); gl.bindFramebuffer(gl.FRAMEBUFFER, MAIN.fbo); curFbo = undefined; const out = new Uint8Array(w * h * 4); gl.readPixels(x, MAIN._h - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out); if (bTarget) bindFbo(bTarget); return out;
+  X.pixels = function (x, y, w, h, s) { // read back from the game buffer (tests) or from surface s: stalls, so never in a fight
+    const t = s || MAIN; X.flush(); if (bTarget === t) flush(); resolve(t); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); curFbo = undefined; const out = new Uint8Array(w * h * 4); gl.readPixels(x, t._h - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out); if (bTarget) bindFbo(bTarget); return out;
   };
   X.Surface = Surface; X.Ctx = Ctx;
   return X;

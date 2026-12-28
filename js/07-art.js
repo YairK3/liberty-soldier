@@ -399,8 +399,9 @@ const GT = { S: 256, P: 2, k: 0, cap: 4, w: null, map: new Map(), free: [], fram
 const GT_SOFT = (() => { try { const gl = document.createElement('canvas').getContext('webgl'); if (!gl) return true;
   const e = gl.getExtension('WEBGL_debug_renderer_info'), r = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '', l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext();
   return /swiftshader|llvmpipe|softpipe|software/i.test(r); } catch (e) { return false; } })();
-function gtStaleAll() { for (const tile of GT.map.values()) tile.stale = true; if (GT.job) GT.job.stale = true; } // images changed: re-bake what is cached or in the oven
-function groundReset(w, k) { for (const t of GT.map.values()) GT.free.push(t.cv); GT.map.clear(); GT.job = null; GT.lx = null; GT.w = w; GT.k = k; if (GT.free.length > 8) GT.free.length = 8; }
+function gtStaleAll() { for (const tile of GT.map.values()) tile.stale = tile.full = true; if (GT.job) GT.job.stale = true; } // images changed: re-bake what is cached or in the oven
+function gtFree(t) { if (t.x25 && t.x25.gpu) t25Free(t.x25); else GT.free.push(t.cv); } // a tile's canvas back into the pool (2.5D on the GPU: its surfaces)
+function groundReset(w, k) { for (const t of GT.map.values()) gtFree(t); if (GT.job && GT.job.gpu) t25GDrop(GT.job); GT.map.clear(); GT.job = null; GT.lx = null; GT.w = w; GT.k = k; if (GT.free.length > 8) GT.free.length = 8; }
 // The procedural texture includes several full noise passes. Only build it if the painted tile is missing.
 function groundPattern(painted) {
   if (painted) return painted.pat;
@@ -432,6 +433,7 @@ const emptyScatter = { pebbles: [], stones: [] };
    (bakeTileRest: decor, pebbles, craters, scenery, shadows, scars). bakeGroundTile does it all at once. */
 function bakeTileJob(w, tx, ty, cv) {
   const S = GT.S, P = GT.P, k = GT.k, px = Math.ceil((S + P * 2) * k);
+  if (V25.on && t25Gpu() && t25Ready(w)) return t25TileJob(w, tx, ty, null, GT.map.get(tx * 100003 + ty)); // no canvas: the tile stays on the GPU
   if (!cv) cv = GT.free.pop();
   if (!cv) { cv = document.createElement('canvas'); cv.getContext('2d', GT_SOFT ? { willReadFrequently: true } : undefined); }
   if (cv.width !== px) { cv.width = px; cv.height = px; }
@@ -653,7 +655,7 @@ function addScar(s) { // remember it (so re-baked tiles get it) and stamp it int
   for (let ty = Math.floor((s.y - lift - e) / S); ty <= Math.floor((s.y - lift + e) / S); ty++) for (let tx = Math.floor((s.x - e) / S); tx <= Math.floor((s.x + e) / S); tx++) {
     const key = tx * 100003 + ty, J = GT.job; if (J && J.t25 && J.key === key) (J.pend = J.pend || []).push(s); // its picture is already on the way: added when it lands
     const t = GT.map.get(key); if (!t) continue;
-    if (t.x25) { (t.pend = t.pend || []).push(s); continue; } // 2.5D: t25Marks (07o-terrain25) stamps one tile a frame, since each stamped tile goes to the GPU again
+    if (t.x25) { (t.pend = t.pend || []).push(s); if (t.x25.gpu) t.mk = t25Union(t.mk, t25MarkBox(s)); continue; } // 2.5D: t25Marks (07o-terrain25) stamps one tile a frame, since each stamped tile goes to the GPU again
     const k = t.k, g = t.cv.getContext('2d'), x0 = tx * S - P, y0 = ty * S - P;
     g.setTransform(k, 0, 0, k, -x0 * k, -(y0 + lift) * k); stampScar(g, s);
   }
@@ -672,6 +674,7 @@ function crackJag(cr) { // a fracture line through the planet's crack: a slow me
 }
 function drawGround(w, vis, L, T, R, B) {
   if (ART.world !== w) buildWorldArt(w);
+  if (V25.on && t25Gpu() && GLX.lost) return; // nothing can be drawn until the context is back
   const k = clamp(Math.round(BASE_SCALE * DPR * (typeof VIEW_ZOOM === 'number' ? VIEW_ZOOM : 1) * 4) / 4, 1, GT.cap); // the screen's density at the default zoom
   if (GT.w !== w) groundReset(w, k);
   const rel = V25.on && t25Ready(w); if (rel) { t25Tick(w); if (T25R.live !== w) { T25R.live = w; groundReset(w, k); } } // 2.5D: digging; tiles baked before the relief art was ready
@@ -715,7 +718,7 @@ function drawGround(w, vis, L, T, R, B) {
         tx * S - 0.5, ty * S - 0.5, S + 1, S + 1);
       if (tile.x25) t25TileDraw(tile, tx, ty); // 2.5D: normals, molten light, the pieces that hide units behind cliffs
     } else {
-      if (d < ud && !(GT.job && GT.job.key === key)) { urgent = key; ud = d; }
+      if (GT.job && GT.job.key === key) GT.job.vis = GT.job.vis || !!GT.job.gpu; else if (d < ud) { urgent = key; ud = d; }
       // A 512-unit repeat contains exactly four tiles. Blit the corresponding
       // quadrant directly while the detailed terrain catches up with the camera.
       const painted = rel ? { source: t25Bare() } : paintGround(w);
@@ -729,7 +732,7 @@ function drawGround(w, vis, L, T, R, B) {
       }
     }
   }
-  if (rel && first) t25Bare();
+  if (rel && first) { t25Bare(); if (t25Hives(w) && t25Gpu()) GLX.warm(t25Floor()); }
   if (rel) t25Marks(w);
   // Keep the prefetch area warm; pick the missing tile nearest to where the camera will be.
   let ahead = null, ad = Infinity;
@@ -744,12 +747,12 @@ function drawGround(w, vis, L, T, R, B) {
   }
   let J = GT.job;
   if (J && (J.w !== w || (!J.vis && (J.tx < tx0 - 1 || J.tx > tx1 + 1 || J.ty < ty0 - 1 || J.ty > ty1 + 1)))) { // left behind: drop it
-    if (GT.free.length < 8) GT.free.push(J.cv);
+    if (J.gpu) t25GDrop(J); else if (GT.free.length < 8) GT.free.push(J.cv);
     J = GT.job = null;
   }
   if (!first) {
     // Visible holes get a bigger slice of the frame; prefetch and refreshes only run while the frame has time to spare.
-    const t0 = performance.now(), slow = AQ.simpleLegs || QUALITY < 1;
+    const t0 = performance.now(), slow = AQ.simpleLegs || QUALITY < 1; let gs = 0;
     for (let n = 0; n < 12; n++) {
       if (!J) {
         const spare = performance.now() < AQ.deadline;
@@ -762,8 +765,12 @@ function drawGround(w, vis, L, T, R, B) {
         if (key === urgent) urgent = null; else if (key === ahead) ahead = null; else refresh = null;
       }
       const ts = performance.now(), fin = bakeTileStep(J);
-      if (GT_SOFT) J.g.getImageData(0, 0, 1, 1);
+      if (GT_SOFT && J.g) J.g.getImageData(0, 0, 1, 1);
       GT.stepMs += (performance.now() - ts - GT.stepMs) * 0.2; // what a step costs here, so the next one only starts if it should fit
+      if (J.gpu) { // the clock can't see what the GPU still has to do: count steps (half a tile of relief each), one a frame, three where a hole shows
+        const hole = J.vis; if (fin) { t25GDone(J); J = GT.job = null; }
+        if (!hole || ++gs >= 3) break; continue;
+      }
       if (fin) {
         if (J.old) { if (GT.map.get(J.key) === J.old) { if (GT.free.length < 8) GT.free.push(J.old.cv); J.old.cv = J.cv; J.old.k = J.k; J.old.stale = !!J.stale; J.old.x25 = J.x25; J.old.pend = J.pend; } else if (GT.free.length < 8) GT.free.push(J.cv); }
         else GT.map.set(J.key, { cv: J.cv, k: J.k, used: GT.frame, stale: !!J.stale, tx: J.tx, ty: J.ty, x25: J.x25, pend: J.pend });
@@ -777,7 +784,7 @@ function drawGround(w, vis, L, T, R, B) {
   const nv = (tx1 - tx0 + 1) * (ty1 - ty0 + 1), cap = nv + (k > 2.5 ? Math.max(4, nv >> 2) : Math.max(8, nv >> 1)) + (rel && G.intro ? 40 : 0); // what's in view plus a margin (memory ≈ 1.5 screens)
   if (GT.map.size > cap) { // evict the least recently used tiles
     const arr = [...GT.map.entries()].sort((a, b) => a[1].used - b[1].used);
-    for (let i = 0; i < arr.length - cap; i++) { GT.free.push(arr[i][1].cv); GT.map.delete(arr[i][0]); }
+    for (let i = 0; i < arr.length - cap; i++) { gtFree(arr[i][1]); GT.map.delete(arr[i][0]); }
     if (GT.free.length > 8) GT.free.length = 8;
   }
   if (rel) { t25Live(w, vis); return; } // 2.5D ash: lava, pools and creep are part of the relief tiles
