@@ -838,13 +838,13 @@ function updateBurrower(a, dt, p, dx, dy, dist, pAlive) {
 /* bile spewer artillery: an arcing glob with a ground marker, splash damage and a lingering puddle */
 function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); if (G.world.h25) lobAim(G.lobs[G.lobs.length - 1]); AU.play('acid', 0, x, y); }
 /* armour: pen below armour bounces off with sparks, equal pen does half damage, higher pen full. pen undefined = ignores armour (fire, lasers, crushing). */
-/* hit reactions: every hit jolts the sprite back along the shot (a.jolt, drawn by drawAlien); hits that add up to STAG.dmg
+/* hit reactions: every hit shoves the drawn body (hitJolt, 04n-hits; a.jolt marks a fresh hit); hits that add up to STAG.dmg
    within STAG.win s stagger a light bug (a.stag: slowed, can't attack, a leaping hunter drops out of its leap), then it can't
    be staggered again for STAG.cd s, so heavy guns punch without stun-locking. Heavies only jolt. */
 const STAG = { dmg: 45, win: 0.06, cd: 0.55, min: 0.14, max: 0.32 };
-function hitReact(a, dmg, kx, ky) {
+function hitReact(a, dmg, kx, ky, kind, soft) {
   const kl = Math.hypot(kx, ky);
-  if (kl > 0) { a.jx = kx / kl; a.jy = ky / kl; a.jolt = 0.09; }
+  if (kl > 0) { a.jx = kx / kl; a.jy = ky / kl; a.jolt = 0.09; if (!a.under) hitJolt(a, dmg, a.jx, a.jy, kind, soft); } // springs: 04n-hits
   if (a.d.hvy || a.d.fly || a.under || a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer' || a.big) return;
   if (G.t - (a.hitT0 || -9) > STAG.win) { a.hitT0 = G.t; a.hitSum = 0; }
   a.hitSum += dmg;
@@ -876,7 +876,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     if (a.type === 'titan' && a.state >= 1 && off < 0.6) { arm = 3; kind = 'crit'; } // open mouth while it charges and fires the beam
     if (a.open) { arm = 0; dmg *= 2; kind = 'crit'; } // a venting Requiem's open heart (04h-coda)
     if (pen < arm) { // ricochet
-      a.aggro = true;
+      a.aggro = true; if (!quiet) hitDeflect(a, kx, ky);
       const kl = Math.hypot(kx, ky) || 1, ra = Math.atan2(-ky, -kx) + rand(-1, 1);
       for (let i = 0; i < 4; i++) part(a.x - kx / kl * a.r * 0.8, a.y - ky / kl * a.r * 0.8, Math.cos(ra + rand(-0.4, 0.4)) * rand(150, 300), Math.sin(ra + rand(-0.4, 0.4)) * rand(150, 300), 0.25, 1.8, '#fff2b0', 0.85);
       if (!quiet) { COMBAT.event(a, 'bounce'); AU.play('ping', 0, a.x, a.y); if (fx2On()) { const kl = Math.hypot(kx, ky) || 1; sparkHit(a.x - kx / kl * a.r * 0.7, a.y - ky / kl * a.r * 0.7, kx, ky, 2, 'c'); } } // a ricochet flash where the shot glanced off
@@ -887,17 +887,17 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   const weak = kind === 'crit';
   if (G.range?.lane === 5 && weak && G.attB && !G.ally) G.range.weak = true;
   if (!a.aggro && !quiet && !G.ally && !a.tut && pen != null) { dmg *= STEALTH.ambush; kind = 'crit'; } // caught unaware (04i-stealth)
-  a.hp -= dmg; if (!quiet) a.flash = 0.08; a.aggro = true; if (a.stalk && !quiet) a.reveal = 1.5;
+  a.hp -= dmg; if (!quiet) hitFlash(a, kind, dmg); a.aggro = true; if (a.stalk && !quiet) a.reveal = 1.5;
   if (a.hp > 0 && plateHit && !a.open) COMBAT.plate(a, dmg);
   if (!quiet) {
     const staggering = a.stag > 0;
-    hitReact(a, dmg, kx, ky);
+    hitReact(a, dmg, kx, ky, kind, pen == null && dmg < 15);
     if (kind === 'crit') COMBAT.event(a, weak ? 'weak' : 'ambush');
     else if (kind === 'half') COMBAT.event(a, 'half');
     if (a.hp > 0 && !staggering && a.stag > 0) { COMBAT.event(a, 'stagger'); AU.play('stagger', 0, a.x, a.y); }
   }
   const kb = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 0.02 : a.type === 'spewer' ? 0.06 : 0.12;
-  a.vx += kx * kb; a.vy += ky * kb;
+  hitKnock(a, dmg, kx, ky, kb, HITAT.a === a); HITAT.a = null;
   if (!quiet && a.d.mach) machHitFx(a, kx, ky);
   else if (!quiet && a.d.coda) codaHitFx(a, kx, ky);
   else if (!quiet) { const kl = Math.hypot(kx, ky) || 1; ichor(a.x + kx / kl * a.r * 0.4, a.y + ky / kl * a.r * 0.4, kx, ky, 3, Math.random() < 0.5 ? '#d8901e' : '#a8620e', 170); } // bile spray
@@ -939,7 +939,7 @@ function updateAliens(dt) {
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     if (a.hp <= 0) continue;
-    a.flash = Math.max(0, a.flash - dt); if (a.reveal > 0) a.reveal -= dt; if (a.jolt > 0) a.jolt -= dt; if (a.lunge > 0) a.lunge -= dt;
+    a.flash = Math.max(0, a.flash - dt); if (a.reveal > 0) a.reveal -= dt; if (a.jolt > 0) a.jolt -= dt; if (a.lunge > 0) a.lunge -= dt; hitStep(a, dt);
     if (a.colo) { a.burn = a.stun = a.slow = 0; continue; } // colossus parts are moved by their boss (04i-colossi)
     if (a.emerge > 0) { a.emerge -= dt; continue; }
     if (a.burn > 0) { // burning: damage over time, ignores armour
@@ -1138,6 +1138,7 @@ function updateAliens(dt) {
     }
     if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
     if (a.stag > 0) { a.stag -= dt; spd *= 0.12; } // staggered by a heavy hit (hitReact)
+    if (a.hs) spd *= hitPace(a); // flinch and limp (04n-hits)
     if (TERR.grid && a.r < 16 && !a.d.fly) spd *= terrBugMul(a); // small bugs wade through mud, water and snow (06e)
     if (G.world.h25) spd *= h25BugMul(a); // 2.5D: titans haul themselves over cliffs (04m)
     const k = 1 - Math.exp(-dt * (a.d.fly ? (a.state === 2 ? 40 : 4) : a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
@@ -1149,6 +1150,7 @@ function updateAliens(dt) {
       const b = A[j]; if (b.hp <= 0 || !a.d.fly !== !b.d.fly || a.under || b.under || b.air) continue; // flyers only shove flyers, tunnellers nobody
       const sx = a.x - b.x, sy = a.y - b.y, rr = a.r + b.r;
       const dd = sx * sx + sy * sy;
+      if (a.hs && a.hs.shv > 0 && dd < (rr + 5) ** 2) hitBump(a, b, sx, sy, dd); // a shoved body bumps the next one (04n-hits)
       if (ground && dd <= 0.01) {
         a.y += i < j ? -1 : 1;
       } else if (ground && !committed && dd >= rr * rr && dd < (rr + 7) ** 2) {
@@ -1184,7 +1186,7 @@ function updateAliens(dt) {
     if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
     else if (a.aggro && a.d.mach) machFace(a, dt, dx, dy);
     else if (a.aggro && a.d.coda) codaFace(a, dt, dx, dy);
-    else if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
+    else if (sp > 25 && !(a.hs && hitPushed(a))) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
     if (!a.aggro && pAlive && !G.tut) stealthLook(a, dt, sp > 25); // look around, turn toward what it noticed
   }
@@ -1207,7 +1209,7 @@ function bulletAlienAt(b, x, y) {
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     if (a.hp > 0 && a.emerge <= 0 && !a.under && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3) && !(G.world.h25 && !s25Hits(b, a))) {
-      if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); const hk = damageAlien(a, b.dmg * s25Dmg(b, a), b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = hk; } } continue; }
+      if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); hitAt(a, b); const hk = damageAlien(a, b.dmg * s25Dmg(b, a), b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = hk; } } continue; }
       return a;
     }
   }
@@ -1260,8 +1262,8 @@ function updateBullets(dt) {
     if (dead) {
       b.on = false;
       if (b.loud && b.from === 0) recordSnap(b); // unsuppressed rounds landing near enemies make them suspicious (04i)
-      if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; fx2Kind('a'); if (w.h25) S25.z = b.az; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
-      else if (hitA) { G.attB = b.att; const hk = damageAlien(hitA, b.dmg * s25Dmg(b, hitA), b.vx, b.vy, false, b.pen); G.attB = false; if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0 && (b.flame || hk !== 'bounce')) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
+      if (b.blast) { if (hitA && b.impact) hitAt(hitA, b), damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; fx2Kind('a'); if (w.h25) S25.z = b.az; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
+      else if (hitA) { G.attB = b.att; hitAt(hitA, b); const hk = damageAlien(hitA, b.dmg * s25Dmg(b, hitA), b.vx, b.vy, false, b.pen); G.attB = false; if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0 && (b.flame || hk !== 'bounce')) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
       else if (b.from === 1) burst(b.x, b.y, 5, isOrb(b) ? '#e2b8ff' : '#c8ff3a', 50, 0.3, 2.5);
     }
   }

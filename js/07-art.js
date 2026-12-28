@@ -1287,12 +1287,11 @@ function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the 
 }
 /* sprite offsets from hitReact / the skitter bite (04-entities): a jolt back along the hit, a wobble while staggered, a
    rear-back and snap forward for the bite. Shared object, read at once. */
-const JOLT = { x: 0, y: 0, r: 0, sx: 1, sy: 1 };
+const JOLT = { x: 0, y: 0, z: 0, r: 0, sx: 1, sy: 1, f: 0, s: 0 }; // z up; f, s: the shove in the body's own frame, as a share of R (hitPose, 04n-hits)
 function bugJolt(a, R) {
-  const J = JOLT; J.x = J.y = J.r = 0; J.sx = J.sy = 1;
-  const big = (a.d && a.d.hvy) || a.type === 'brute' || a.type === 'charger' || a.type === 'titan';
-  if (a.jolt > 0) { const k = a.jolt / 0.09, m = R * (big ? 0.07 : 0.26) * k; J.x += a.jx * m; J.y += a.jy * m; J.sx = 1 - 0.08 * k; J.sy = 1 + 0.06 * k; }
-  if (a.stag > 0) J.r = Math.sin(G.t * 40) * 0.12;
+  const J = JOLT; J.x = J.y = J.z = J.r = J.f = J.s = 0; J.sx = J.sy = 1;
+  hitPose(a, R, J);
+  if (a.stag > 0) J.r += Math.sin(G.t * 40) * 0.12 * Math.min(1, a.stag / 0.12);
   const c = Math.cos(a.ang), sn = Math.sin(a.ang);
   if (a.bite > 0) { const m = -R * 0.22 * (1 - a.bite / 0.16); J.x += c * m; J.y += sn * m; J.sy *= 1.06; }
   else if (a.lunge > 0) { const m = R * 0.45 * (a.lunge / 0.12); J.x += c * m; J.y += sn * m; J.sx *= 1.1; }
@@ -1408,7 +1407,8 @@ function drawFlyer(a) {
   bugCheck();
   const ga0 = ctx.globalAlpha, t = 'flyer', R = a.r, h = a.h || 0, vs = BUG_VS[t], dive = a.state === 2;
   const s = (a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1) * (1 + h / 260); // a little bigger the higher (closer) it is
-  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang); ctx.scale(s * vs, s * vs); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const jo = bugJolt(a, R);
+  ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y - jo.z * 0.6); ctx.rotate(a.ang + jo.r); ctx.scale(s * vs * jo.sx, s * vs * jo.sy); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const lf = bugLegFrame(t, R, 0); ctx.drawImage(lf, -lf.e * R * 0.7, -lf.e * R * 0.7, lf.e * 1.4 * R, lf.e * 1.4 * R); // legs tucked in flight
   const ph = G.t * (dive ? 14 : a.state === 1 ? 40 : 30) + a.leg * 7, fl = dive ? 0.45 : 0.3 + 0.7 * Math.abs(Math.cos(ph)); // diving: wings swept back
   for (let ghost = 1; ghost >= 0; ghost--) { // a faint motion ghost of the last wingbeat, then the wings

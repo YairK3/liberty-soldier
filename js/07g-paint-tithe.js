@@ -34,7 +34,7 @@ function paintMachShadow(a, s, h) {
   pCell(ctx, im, Sd.cell, 8, i, 0, 0, S); ctx.restore(); return true;
 }
 /* body (inside drawMachine's frame: translated, rotated by a.ang, scaled by s·vs·(1+h/600)); returns true when painted */
-function paintMachBody(a, R, vs) {
+function paintMachBody(a, R, vs, J, sc) {
   if (!paintOn()) return false;
   const k = pKey(a), T = PTI[k]; if (!T) return false; const im = pimg('tithe-' + k); if (!im) return false;
   const m = a.r / T.r0 / vs, t = a.type;
@@ -50,23 +50,23 @@ function paintMachBody(a, R, vs) {
   const hot = T.hot && (a.state === 1 || a.state === 4) ? 32 : 0, i = pIdx(a.ang), S = T.world * m, kick = t === 'assessor' && a.fireT > 0 ? -R * 0.04 : 0;
   // weight: the hull lurches onto each footfall (walkers) or shivers on its tracks; drawing only, the hitbox does not move
   const mv = 1, sw = Math.sin(a.ph || 0), heavyK = t === 'assessor' ? 1 : t === 'bailiff' ? 0.7 : t === 'shear' ? 0.5 : 0;
-  const lurch = heavyK * mv * Math.abs(sw), roll = heavyK * mv * sw * 0.035, bob = 1 + 0.018 * lurch;
-  const bc = hot + i, bsx = i % 8 * T.cell, bsy = Math.floor((hot + i) / 8) * T.cell, br = roll - i / 32 * TAU, bx = Math.cos(br) * kick * bob, by = Math.sin(br) * kick * bob;
+  const lurch = heavyK * mv * Math.abs(sw), roll = heavyK * mv * sw * 0.035 + J.r, bob = 1 + 0.018 * lurch;
+  const bc = hot + i, bsx = i % 8 * T.cell, bsy = Math.floor((hot + i) / 8) * T.cell, br = roll - i / 32 * TAU, hx = J.f * R / sc * 0.65, hy = J.s * R / sc * 0.65, bx = Math.cos(br) * kick * bob + hx, by = Math.sin(br) * kick * bob + hy;
   if (uc && ucDraw(im, bc, bsx, bsy, T.cell, S * bob, S * bob, br, bx, by, false)) {
     if (a.flash > 0) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(0.8, a.flash * 9); ucDraw(im, bc, bsx, bsy, T.cell, S * bob, S * bob, br, bx, by, true); ctx.globalAlpha = ga; }
   } else {
-  ctx.save(); if (roll) ctx.rotate(roll); ctx.rotate(-i / 32 * TAU); if (lurch) ctx.scale(bob, bob);
+  ctx.save(); ctx.translate(hx, hy); if (roll) ctx.rotate(roll); ctx.rotate(-i / 32 * TAU); if (lurch) ctx.scale(bob, bob);
   ctx.drawImage(im, i % 8 * T.cell, Math.floor((hot + i) / 8) * T.cell, T.cell, T.cell, kick - S / 2, -S / 2, S, S); // baked final: no runtime relief pass
   if (a.flash > 0) { const sl = pSil('tithe-' + k, T.cell, hot + i); if (sl) { ctx.globalAlpha *= Math.min(0.8, a.flash * 9); ctx.drawImage(sl, -S / 2 + kick, -S / 2, S, S); } }
   ctx.restore(); }
   // live accents in the procedural frame (R units)
-  const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
+  const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.save(); ctx.translate(hx, hy); ctx.rotate(J.r);
   if (t === 'assessor' && (a.state === 1 || a.state === 3)) { ctx.fillStyle = 'rgba(255,120,50,' + (0.45 + 0.35 * Math.sin(G.t * 40)) + ')'; for (const sd of [-1, 1]) { bE(ctx, R * 1.24, sd * R * 0.95, R * 0.13, R * 0.2); ctx.fill(); } }
   if (t === 'lien') { const sp = G.t * 50 + (a.leg || 0); ctx.strokeStyle = 'rgba(200,210,220,.22)'; ctx.lineWidth = 1.2; ctx.beginPath();
     for (let q = 0; q < 4; q++) { const an = Math.PI / 4 + q * Math.PI / 2, x = Math.cos(an) * R * 1.05, y = Math.sin(an) * R * 1.05, c = Math.cos(sp + q) * R * 0.6, s = Math.sin(sp + q) * R * 0.6; ctx.moveTo(x + c, y + s); ctx.lineTo(x - c, y - s); }
     ctx.stroke(); }
   if (t === 'levy' && a.state === 1 && Math.sin(G.t * 20) > 0) { ctx.fillStyle = 'rgba(255,150,110,.5)'; for (let q = 0; q < 3; q++) for (let j = 0; j < 2; j++) { ctx.beginPath(); ctx.arc(-R * 0.55 + R * 0.95 * (0.2 + q * 0.3), (j ? 0.2 : -0.2) * R * 0.88, R * 0.08, 0, TAU); ctx.fill(); } }
-  ctx.globalCompositeOperation = go;
+  ctx.restore();  ctx.globalCompositeOperation = go;
   return true;
 }
 /* a wreck (world space). Fades like the procedural one. */

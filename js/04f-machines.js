@@ -487,9 +487,9 @@ function drawMachine(a) {
     const g = ctx.createLinearGradient(a.x, a.y - h, a.x, a.y - h - 70); g.addColorStop(0, 'rgba(255,120,60,.8)'); g.addColorStop(1, 'rgba(255,60,40,0)');
     ctx.fillStyle = g; ctx.fillRect(a.x - R * 0.35, a.y - h - 70, R * 0.7, 70); ctx.globalCompositeOperation = go;
   }
-  const la = Math.atan2(LIGHT_Y, LIGHT_X) - a.ang, lx = Math.cos(la), ly = Math.sin(la), sc = s * vs * (1 + h / 600);
-  ctx.save(); ctx.translate(a.x, a.y - h); ctx.rotate(a.ang); ctx.scale(sc, sc); ctx.lineJoin = 'round';
-  const pm = paintMachBody(a, R, vs); // painted art (07g-paint-tithe)
+  const la = Math.atan2(LIGHT_Y, LIGHT_X) - a.ang, lx = Math.cos(la), ly = Math.sin(la), sc = s * vs * (1 + h / 600), J = bugJolt(a, R); // hit springs (04n-hits): the legs take a third, paintMachBody moves the hull on
+  ctx.save(); ctx.translate(a.x + J.x * 0.35, a.y + J.y * 0.35 - h - (a.d.fly ? J.z * 0.6 : 0)); ctx.rotate(a.ang); ctx.scale(sc, sc); ctx.lineJoin = 'round';
+  const pm = paintMachBody(a, R, vs, J, sc); // painted art (07g-paint-tithe)
   if (!pm) (MACH_BODY[t] || drawBailiffBody)(a, R, MP, lx, ly);
   const go = ctx.globalCompositeOperation;
   if (a.flash > 0 && !pm) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.7, a.flash * 9) + ')'; bE(ctx, 0, 0, R * 1.05, R * 0.85); ctx.fill(); ctx.globalCompositeOperation = go; }
