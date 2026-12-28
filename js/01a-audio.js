@@ -10,7 +10,7 @@
 const AU = (() => {
   let ctx = null, master = null, noise = null, sfx = null, musBus = null, revIn = null, lp = null, muffleUntil = 0, mus = null, curve = null, crackleBuf = null, ambBed = null, nextClick = 0, nextThrob = 0;
   let OUT = null; // where the current one-shot's layers go (its positional gain)
-  let alerts, shots, warnings, wet, amb, alertUntil = 0, paused = false;
+  let alerts, shots, warnings, wet, amb, alertUntil = 0, paused = false, scoreOn = false;
   const X = Object.create(null), HOOKS = [], RESETS = [], MOD = { music: null, ambience: null }; // extension points for the 01c-01f files, see the API at the end
   const priority = new Set(['chargewarn', 'hurt', 'injury', 'pdeath', 'siren', 'alarm', 'shieldbreak', 'minetrip',
     'bugcall', 'machinecall', 'codacall', 'dropalarm', 'lockon', 'screech', 'growl', 'roar', 'orbcharge', 'chargetick',
@@ -83,7 +83,7 @@ const AU = (() => {
     // The supplied score already responds to combat and extraction.
     // Give final-life warnings extra headroom without changing the score.
     const lastLife = G.state === 'play' && (G.departed || G.lives === 0);
-    const mix = paused ? 0 : (lastLife ? .58 : 1) * (duck ? .42 : 1);
+    const mix = paused && !scoreOn ? 0 : (lastLife ? .58 : 1) * (duck ? .42 : 1);
     musBus.gain.setTargetAtTime(v(SAVE.musVol, .8) * mix, t, paused || duck ? .025 : .22);
   }
   const dest = out => out || OUT || sfx;
@@ -616,6 +616,7 @@ const AU = (() => {
     const stopped = G.state === 'pause' || document.hidden;
     if (stopped && !paused) resetField();
     paused = stopped;
+    scoreOn = paused && !document.hidden && !!MOD.music && guard(MOD.music, dt, { paused: true }, now) !== false; // the pause screen keeps the score, muffled (01c)
     applyVol(false);
     if (paused && ambBed) ambBed.g.gain.setTargetAtTime(0, now, .02);
     if (paused) return;
@@ -702,7 +703,7 @@ const AU = (() => {
      AU.gap({ name: seconds })           shortest time between two plays of a sound (default 0.035)
      AU.alert(...names)                  sounds that bypass the muffle and duck the rest
      AU.hook(fn(dt, mood, now))          runs every unpaused frame (menus too, then mood.live is false); AU.onReset(fn) on a new mission and on pause
-     AU.mod.music / AU.mod.ambience      take over the score / the ambience; return false to let the synth fallback play */
+     AU.mod.music / AU.mod.ambience      take over the score / the ambience; return false to let the synth fallback play. The score also runs on the pause screen, with { paused: true } */
   const bank = o => { for (const g in o) { BANK[g] = o[g]; delete SMP[g]; } if (loading) loadGroups(Object.keys(o)); };
   const def = o => { for (const n in o) { const under = X[n], fn = o[n]; X[n] = under ? (...a) => fn(...a) === false ? under(...a) : undefined : fn; } };
   const loopDef = o => { for (const n in o) { const d = o[n]; LOOP_DEF[n] = Object.assign({}, LOOP_DEF[n], { group: d.group, vol: d.vol }); ELLOOP[n] = [d.vol == null ? 0.4 : d.vol, d.rate]; } };
