@@ -30,6 +30,7 @@ const T25R = {
      lit        { sun: [r, g, b], sunK, sky: [r, g, b], skyK, bounce: [r, g, b], bounceK } light on the ground
      region(w)            the lie of the land: { cell, off, dir: [x, y], nx, ny, layers: [Uint8Array RGBA, Uint8Array RGBA] }, seen in the shader as rg, rg2 (smooth) or
                           reg(p, layer). Decide there what covers 500 to 1500 units, and use it in field() too, so shape and material agree
+     steep      [from, to, from, to]: the slope where ground turns into wall, over 12 and over 3 units (default 2.2, 4.5, 1.2, 2.6)
      masks(w, m, near)    draws what steers the materials: r, g, b of mk (additive, 'lighter'); masks2(w, m, near) = r, g, b of mk2
      decals(w, g, near)   flat things on the ground, after the nest floor and under the shadows; shadows(w, g, near) after the shared shadows
      emits(w, near)       true when the tile has light of its own (em);  emK: its strength (default 1)
@@ -249,7 +250,7 @@ void main() {
   vec2 p = vec2(x, y);
   vec2 g1 = vec2(H(p + vec2(1.5, 0)) - H(p - vec2(1.5, 0)), H(p + vec2(0, 1.5)) - H(p - vec2(0, 1.5))) / 3.0;
   vec2 g2 = vec2(H(p + vec2(6, 0)) - H(p - vec2(6, 0)), H(p + vec2(0, 6)) - H(p - vec2(0, 6))) / 12.0;
-  float s1 = length(g1), steep = smoothstep(0.95, 1.8, max(s1, length(g2) * 1.15)) * smoothstep(0.6, 1.2, s1);
+  float s1 = length(g1), steep = smoothstep(STEEP.x, STEEP.y, max(s1, length(g2) * 1.15)) * smoothstep(STEEP.z, STEEP.w, s1);
   // gentle swells that are only shaded, never displaced
   vec2 sw = vec2(fb((p + vec2(4, 0)) / 95.0) - fb((p - vec2(4, 0)) / 95.0), fb((p + vec2(0, 4)) / 95.0) - fb((p - vec2(0, 4)) / 95.0)) * 2.2;
   vec3 N0 = normalize(vec3(-mix(g1, g2, 0.35) - sw * (1.0 - steep), 1.0));
@@ -277,7 +278,7 @@ POST
     vec3 ev = SKYC * (0.10 + 0.34 * hz) + SUNC * (0.55 * pow(max(0.0, dot(R, uSun)), 5.0) + 2.2 * pow(max(0.0, dot(R, uSun)), 40.0)) * sh; col += ev * glass * fr * ao; }
   col = mix(col, pow(dc.rgb / max(dc.a, 0.004), vec3(2.2)) * (0.32 + 0.68 * sh), dc.a * (1.0 - steep * 0.85)); // decals: shadows, scorch, tracks, the nest floor
   float lum1 = dot(col, vec3(0.3, 0.6, 0.1)), dir = clamp(dot(alb * SUNC * nd * SUNK, vec3(0.3, 0.6, 0.1)) / max(lum1, 1e-3), 0.0, 1.0) * (1.0 - dc.a * 0.6);
-  if (mh < 0.0) mh = rel * 1.5; mh *= 1.0 - steep;
+  if (mh < 0.0) mh = rel * 2.0; mh *= 1.0 - steep;
   oC = vec4(sqrt(clamp(col * 0.4, 0.0, 1.0)), dir);
   oN = vec4(N.x * 0.5 + 0.5, (-N.y * KY + N.z * KZ) * 0.5 + 0.5, clamp(z / 512.0, 0.0, 1.0), clamp(mh / 8.0, 0.0, 1.0));
   oE = vec4(sqrt(clamp(em * 0.25, 0.0, 1.0)), hide);
@@ -304,7 +305,7 @@ void main() {
 }`;
 function t25FS(kit) {
   const L = Object.assign({ sun: [1, 0.95, 0.86], sunK: 2.2, sky: [0.56, 0.68, 0.92], skyK: 0.4, bounce: [0.5, 0.42, 0.36], bounceK: 0.2 }, kit.lit), f = v => Number(v).toFixed(4), v3 = a => 'vec3(' + a.map(f).join(', ') + ')';
-  const c = `const vec3 SUNC = ${v3(L.sun)}, SKYC = ${v3(L.sky)}, BNCC = ${v3(L.bounce)}; const float SUNK = ${f(L.sunK)}, SKYK = ${f(L.skyK)}, BNCK = ${f(L.bounceK)};\n`;
+  const c = `const vec4 STEEP = vec4(${(kit.steep || [2.2, 4.5, 1.2, 2.6]).map(f).join(', ')});\nconst vec3 SUNC = ${v3(L.sun)}, SKYC = ${v3(L.sky)}, BNCC = ${v3(L.bounce)}; const float SUNK = ${f(L.sunK)}, SKYK = ${f(L.skyK)}, BNCK = ${f(L.bounceK)};\n`;
   return T25_FS_A.replace('FNS\n', () => c + (kit.fns || '')).replace('MASK2', kit.masks2 ? 'texture(uMask2, (p - uMR.xy) / uMR.zw)' : 'vec4(0)') + kit.glsl + T25_FS_B.replace('POST\n', () => kit.post || '');
 }
 

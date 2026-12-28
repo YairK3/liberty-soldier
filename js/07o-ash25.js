@@ -35,7 +35,7 @@ function ash25Region(w) {
   return w.ash25 = { cell: C, off: O, dir: [ca, sa], nx, ny, layers: [A, B] };
 }
 const ash25At = (M, x, y, l, c) => { const fx = Math.max(0, Math.min(M.nx - 1.001, (x - M.off) / M.cell)), fy = Math.max(0, Math.min(M.ny - 1.001, (y - M.off) / M.cell)), gx = fx | 0, gy = fy | 0, u = fx - gx, v = fy - gy, k = (gx + gy * M.nx) * 4 + c, D = M.layers[l], n = M.nx * 4; return ((D[k] * (1 - u) + D[k + 4] * u) * (1 - v) + (D[k + n] * (1 - u) + D[k + n + 4] * u) * v) / 255; };
-/* (=GLSL ashFlow, ashStep, ashDune) */
+/* (=GLSL ashFlow, ashDune; ash25Step only lifts the ground, the shader sees it in the heights) */
 const ash25Flow = (R, x, y) => R + (t25GVn(x / 38 + 3, y / 38 + 3) - 0.5) * 0.34 + (t25GVn(x / 15 + 50, y / 15 + 50) - 0.5) * 0.14;
 const ash25Step = (x, y) => t25GVn(x / 118 + 20, y / 118 + 20) + (t25GVn(x / 27 + 80, y / 27 + 80) - 0.5) * 0.24;
 function ash25Dune(x, y) { const s = (x * ASH25.WIND[0] + y * ASH25.WIND[1]) / ASH25.DUNE + (t25GVn(x / 210 + 7, y / 210 + 7) - 0.5) * 2.6 + (t25GVn(x / 61 + 9, y / 61 + 9) - 0.5) * 0.34, f = s - Math.floor(s); return f < 0.76 ? Math.pow(f / 0.76, 1.35) : 1 - t25Sm(0.76, 1, f); }
@@ -49,10 +49,10 @@ function ash25Field(w, f) {
   const { H } = f; for (let y = 0; y < f.ny; y++) { const gy = y / q | 0, v = (y % q) / q, r0 = gy * nx, r1 = r0 + nx; for (let x = 0; x < f.nx; x++) { const gx = x / q | 0, u = (x % q) / q, a = D[r0 + gx], b = D[r0 + gx + 1], c = D[r1 + gx], d = D[r1 + gx + 1]; if (a || b || c || d) H[x + y * f.nx] += (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v; } }
 }
 Object.assign(T25_KITS.ash, {
+  steep: [0.95, 1.8, 0.6, 1.2], // walls from 45 degrees: loose ground drawn on a slope looks combed
   region: w => ash25Region(w), field: (w, f) => ash25Field(w, f),
-  fns: `// (=JS ash25Flow, ash25Step, ash25Dune)
+  fns: `// (=JS ash25Flow, ash25Dune)
 float ashFlow(float r, vec2 p) { return r + (vn(p / 38.0 + 3.0) - 0.5) * 0.34 + (vn(p / 15.0 + 50.0) - 0.5) * 0.14; }
-float ashStep(vec2 p) { return vn(p / 118.0 + 20.0) + (vn(p / 27.0 + 80.0) - 0.5) * 0.24; }
 float ashDune(vec2 p) { float s = dot(p, vec2(0.9689124, 0.2474040)) / 96.0 + (vn(p / 210.0 + 7.0) - 0.5) * 2.6 + (vn(p / 61.0 + 9.0) - 0.5) * 0.34, f = fract(s); return f < 0.76 ? pow(f / 0.76, 1.35) : 1.0 - smoothstep(0.76, 1.0, f); }
 // the skin of a tongue of lava, dragged into folds that bow the way it ran. q: from the middle of the tongue, along and across its run
 float ashRope(vec2 q, float wl, float w) { float u = q.x + q.y * q.y * 0.011 + w; float s = 0.5 + 0.5 * sin(u * 6.2831853 / wl); return s * (1.6 - 0.6 * s); }
@@ -83,16 +83,16 @@ float ashRope(vec2 q, float wl, float w) { float u = q.x + q.y * q.y * 0.011 + w
       N = normalize(mix(N, normalize(N0 + vec3(G2.n.xy * 0.9 * top + tl * top + c.g * 1.1 * smoothstep(1.4, 0.2, e) * top, 0.0)), keep)); } }
   // old lava: long tongues over tongues, black glass dragged into folds, ash blown into the seams
   if (flow > 0.0) { vec2 bd = vec2(vn(p / 160.0 + 5.0), vn(p / 160.0 + 65.0)) - 0.5, rd = normalize(uRD + vec2(-uRD.y, uRD.x) * bd.x * 1.6), rs = vec2(-rd.y, rd.x), wp = (vec2(vn(p / 34.0 + 5.0), vn(p / 34.0 + 65.0)) - 0.5) * 34.0 + (vec2(vn(p / 8.0 + 5.0), vn(p / 8.0 + 65.0)) - 0.5) * 5.0, lp = p + wp, sp2 = vec2(dot(lp, uRD), dot(lp, vec2(-uRD.y, uRD.x)));
-    Cell c = cellv(sp2 / vec2(104.0, 44.0), 0.8); vec2 cq = (sp2 / vec2(104.0, 44.0) - c.c) * vec2(104.0, 44.0); float e = c.e * 52.0, r2 = fract(c.id * 29.0), wl = 5.0 + 4.0 * fract(c.id * 17.0);
-    vec2 cw = uRD * c.c.x * 104.0 + vec2(-uRD.y, uRD.x) * c.c.y * 44.0; float an = (vn(cw / 160.0 + 5.0) - 0.5) * 1.6 + (fract(c.id * 7.3) - 0.5) * 1.1; // one direction a tongue: with a direction that turned from pixel to pixel the folds would crowd together
+    Cell c = cellv(sp2 / vec2(132.0, 58.0), 0.8); vec2 cq = (sp2 / vec2(132.0, 58.0) - c.c) * vec2(132.0, 58.0); float e = c.e * 66.0, r2 = fract(c.id * 29.0), wl = 5.0 + 4.0 * fract(c.id * 17.0);
+    vec2 cw = uRD * c.c.x * 132.0 + vec2(-uRD.y, uRD.x) * c.c.y * 58.0; float an = (vn(cw / 160.0 + 5.0) - 0.5) * 1.6 + (fract(c.id * 7.3) - 0.5) * 1.1; // one direction a tongue: with a direction that turned from pixel to pixel the folds would crowd together
     vec2 d = vec2(uRD.x * cos(an) - uRD.y * sin(an), uRD.x * sin(an) + uRD.y * cos(an)), dq = vec2(-d.y, d.x), q = vec2(dot(p - cw, d), dot(p - cw, dq)); q.y = clamp(q.y, -40.0, 40.0);
-    float S = smoothstep(0.36, 0.60, r2) * smoothstep(1.0, 9.0, e) * smoothstep(0.40, 0.66, vn(p / 38.0 + 33.0) + 0.08) * mix(0.35, 1.0, smoothstep(1.1, 0.5, px1)), dm = 1.0 - pow(1.0 - clamp(e / 12.0, 0.0, 1.0), 2.0), w0 = (vn(p / 17.0 + c.id * 40.0) - 0.5) * 10.0 + (vn(p / 5.0) - 0.5) * 1.6;
+    float S = smoothstep(0.36, 0.60, r2 + (vn(p / 190.0 + 12.0) - 0.5) * 1.1) * smoothstep(1.0, 9.0, e) * smoothstep(0.40, 0.66, vn(p / 38.0 + 33.0) + 0.08) * mix(0.35, 1.0, smoothstep(1.1, 0.5, px1)), dm = 1.0 - pow(1.0 - clamp(e / 12.0, 0.0, 1.0), 2.0), w0 = (vn(p / 17.0 + c.id * 40.0) - 0.5) * 10.0 + (vn(p / 5.0) - 0.5) * 1.6;
     float h0 = ashRope(q, wl, w0), hu = ashRope(q + vec2(0.4, 0), wl, w0), hw = ashRope(q + vec2(0, 0.4), wl, w0), am = wl * 0.22 * S * (0.6 + 0.8 * vn(p / 9.0));
-    vec2 ge = normalize(rd * c.g.x * 0.42 + rs * c.g.y + 1e-4); Mat K = matL(6, p / 190.0, 190.0); // its skin up close: fine cracks and bubbles
-    vec3 fn = vec3(-(d * (hu - h0) + dq * (hw - h0)) / 0.4 * am * 0.9 + ge * 0.8 * (1.0 - clamp(e / 9.0, 0.0, 1.0)) + G2.n.xy * mix(0.85, 0.35, S) + (vec2(vn(p / 1.3), vn(p / 1.3 + 30.0)) - 0.5) * 0.5, 0.0);
-    float st = ashStep(p), rim = 1.0 - smoothstep(0.50, 0.68, fv), ds = smoothstep(0.62, 0.90, (1.0 - dm) * 0.55 + (1.0 - h0) * 0.20 * S + (n3 - 0.5) * 0.9 + n2 * 0.55 + rim * 0.35 + (G0.h - 0.5) * 0.5); // ash lies in the seams and drifts over the edge
+    vec2 ge = normalize(rd * c.g.x * 0.42 + rs * c.g.y + 1e-4);
+    vec3 fn = vec3(-(d * (hu - h0) + dq * (hw - h0)) / 0.4 * am * 0.9 + ge * 0.8 * (1.0 - clamp(e / 9.0, 0.0, 1.0)) + G2.n.xy * mix(0.6, 0.35, S) + (vec2(vn(p / 1.3), vn(p / 1.3 + 30.0)) - 0.5) * 0.3, 0.0);
+    float rim = 1.0 - smoothstep(0.50, 0.68, fv), ds = smoothstep(0.62, 0.90, (1.0 - dm) * 0.55 + (1.0 - h0) * 0.20 * S + (n3 - 0.5) * 0.9 + n2 * 0.55 + rim * 0.35 + (G0.h - 0.5) * 0.5); // ash lies in the seams and drifts over the edge
     vec3 fc = mix(vec3(0.012, 0.012, 0.0145), vec3(0.036, 0.034, 0.036), clamp(fract(c.id * 7.0) * 0.5 + (G2.h - 0.3) * 0.6 + h0 * S * 0.25, 0.0, 1.0)) * (0.8 + 0.4 * n2); fc = mix(fc, vec3(0.050, 0.028, 0.021), smoothstep(0.62, 0.84, vn(p / 47.0 + 11.0) + (n3 - 0.5) * 0.4) * 0.65); fc *= 1.0 - 0.55 * smoothstep(2.2, 0.3, e); fc = mix(fc, G0.c * 0.85, ds * 0.85);
-    alb = mix(alb * (1.0 - 0.5 * smoothstep(0.38, 0.47, fv)), fc, flow); N = normalize(mix(N, normalize(N0 + fn * (1.0 - 0.5 * ds)), flow)); mh = mix(mh, 1.0 + 3.0 * dm + am * h0 * 1.25 + G2.h * 0.6, flow); rel = mix(rel, 0.30 + 0.45 * dm + 0.25 * h0 * S, flow); float gv = (1.0 - ds) * (0.25 + 0.75 * smoothstep(0.3, 0.7, vn(p / 21.0 + 77.0) * 0.7 + fract(c.id * 3.0) * 0.4)); gl = mix(gl, 0.55 * gv, flow); glass = mix(glass, 0.42 * gv, flow); }
+    alb = mix(alb * (1.0 - 0.5 * smoothstep(0.38, 0.47, fv)), fc, flow); N = normalize(mix(N, normalize(N0 + fn * (1.0 - 0.5 * ds)), flow)); mh = mix(mh, 1.0 + 3.0 * dm + am * h0 * 1.25 + G2.h * 0.6, flow); rel = mix(rel, 0.30 + 0.45 * dm + 0.25 * h0 * S, flow); float gv = (1.0 - ds) * (0.25 + 0.75 * smoothstep(0.3, 0.7, vn(p / 21.0 + 77.0) * 0.7 + fract(c.id * 3.0) * 0.4)); gl = mix(gl, 0.32 * gv, flow); glass = mix(glass, 0.42 * gv, flow); }
   // cliff faces: the wall sheet from the side, by the way the face looks
   if (steep > 0.01) {
     Mat W = wall(4, vec3(p, z), g2, N0, 256.0); vec3 wc = W.c, wn = W.n; float wh = W.h, tw = p.x + p.y, bed = z + (vn(p / 80.0) - 0.5) * 12.0 + (vn(vec2(tw, z) / 6.0) - 0.5) * 2.0 + (wh - 0.5) * 3.0; bed += 6.0 * sin(bed * 0.19 + 1.0); // thick beds and thin ones
