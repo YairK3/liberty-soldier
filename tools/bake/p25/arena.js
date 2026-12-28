@@ -17,7 +17,7 @@ mat25('arCharB', { col: '#4a3a26', rough: 0.7, metal: 0.5, det: 'metal', wear: 0
 mat25('arEmb', { col: '#2a0e06', rough: 0.9, det: 'none', wear: 0, emis: [0.7, 0.2, 0.05] });
 mat25('arAsh', { col: '#3c3733', rough: 0.98, det: 'concrete', wear: 0.1, grime: 0.3 });
 mat25('arAshD', { col: '#1f1b19', rough: 0.98, det: 'concrete', wear: 0, grime: 0.3 });
-mat25('arSnow', { col: '#cfdbe4', rough: 0.9, det: 'none', wear: 0, grime: 0.2 });
+mat25('arSnow', { col: '#8d9ca8', rough: 0.9, det: 'none', wear: 0, grime: 0.2 });
 mat25('arIce', { col: '#9fc6da', rough: 0.12, det: 'none', wear: 0, grime: 0.1, emis: [0.05, 0.11, 0.15] });
 mat25('arFrost', { col: '#c4dce8', rough: 0.6, det: 'none', wear: 0, grime: 0.2, emis: [0.03, 0.06, 0.08] });
 mat25('arTank', { col: '#7f97a4', rough: 0.4, metal: 0.2, det: 'paint', wear: 0.9, grime: 0.6 });
@@ -173,8 +173,8 @@ window.P25SETS.arena = async o => {
   const menY = i => i < 3 ? 0 : (i - 3) * Math.PI / 2, tI = i => i === 0 ? thump(0, 0) : i === 7 ? thump(0, 2) : thump([0, 0.12, 0.4, 0.75, 1, 0.6][i - 1], 1);
   const ash = { dust: 0.3, dustC: [0.3, 0.27, 0.25] }, frost = { dust: 0.55, dustC: [0.8, 0.86, 0.9], misc: { rust: 0.75 } };
   const L = [
-    ...both('men', 7, i => i < 3 ? men(i) : menDown(), 3.6, { key: i => 'm' + Math.min(i, 3), yaw: menY, ...ash }), ...both('stub', 3, stub, 3.6, ash), ...both('thump', 8, tI, 4, { ...ash, dust: 0.15 }),
-    S('ar-seal', 1, seal, 3, { ...FLAT, ...ash }), S('ar-pave', 36, i => pave(i / 12 | 0), 2.6, { ...FLAT, ...ash, key: i => 'p' + (i / 12 | 0), yaw: i => (i % 12) / 12 * TAU, maxW: 2048 }), S('ar-fur', 12, fur, 2.6, { ...FLAT, ...ash, dust: 0.1, key: () => 'f', yaw: i => i / 12 * TAU, maxW: 2048 }),
+    ...both('men', 7, i => i < 3 ? men(i) : menDown(), 3.1, { key: i => 'm' + Math.min(i, 3), yaw: menY, ...ash }), ...both('stub', 3, stub, 3.6, ash), ...both('thump', 8, tI, 4, { ...ash, dust: 0.15 }),
+    S('ar-seal', 1, seal, 3, { ...FLAT, ...ash }), S('ar-pave', 18, i => pave(i / 6 | 0), 2.3, { ...FLAT, ...ash, key: i => 'p' + (i / 6 | 0), yaw: i => i % 6 / 12 * TAU, maxW: 2048 }), S('ar-fur', 6, fur, 2.3, { ...FLAT, ...ash, dust: 0.1, key: () => 'f', yaw: i => i / 12 * TAU, maxW: 2048 }),
     ...both('scrap', 6, i => i < 3 ? scrap(i) : scrapDown(i - 3), 3.6, frost), ...both('heap', 3, heap, 3.6, frost), ...both('tank', 3, tank, 4, { ...frost, dust: 0.3, misc: { rust: 0.3 } }),
     S('ar-plate', 1, plate, 3, { ...FLAT, ...frost, dust: 0.35 }), S('ar-junk', 12, i => junk(i % 6), 2.8, { ...FLAT, ...frost, key: i => 'j' + (i % 6), yaw: i => (i < 6 ? 0.3 : 2.1) + i, maxW: 2048 }),
     ...both('rack', 2, rack, 4, ash)];

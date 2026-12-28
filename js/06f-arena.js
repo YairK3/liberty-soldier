@@ -71,7 +71,7 @@ function genArena(w, level) {
   const n = worm ? 3 : 4;
   for (let i = 0; i < n; i++) { const a = worm ? i / 3 * TAU + Math.PI / 3 : (i + 0.5) / 4 * TAU, p = at(a, 455 + rnd() * 20), k = worm ? 'thumper' : 'tank'; A.items.push(arenaSolid(w, p[0], p[1], worm ? 24 : 22, { k, i, ph: rnd() * TAU })); }
   // supplies between the machines: a rack that restocks and three caches
-  { const p = at(Math.PI, 555); A.items.push(arenaSolid(w, p[0], p[1], 20, { k: 'rack', i: 0, ph: 0 })); }
+  { const p = at(worm ? 3.68 : Math.PI, 555); A.items.push(arenaSolid(w, p[0], p[1], 20, { k: 'rack', i: 0, ph: 0 })); }
   for (let i = 0; i < 6; i++) { const a0 = (i + 0.5) / 6 * TAU + 0.26 + (rnd() - 0.5) * 0.2, r0 = 618 + (rnd() - 0.5) * 30, ph = rnd() * TAU; // heaps at the rim, with room for a walker between any two solids
     for (let k = 0; k < 16; k++) { const p = at(a0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.05, r0); if (A.stones.concat(A.items, A.lows).some(q => d2(p[0], p[1], q.x, q.y) < (q.r + 24 + 112) ** 2)) continue; A.lows.push(arenaSolid(w, p[0], p[1], 24, { i, v: i % 3, ph, low: true })); break; } }
   w.caches = w.caches.filter(c => !inA(c, 60));

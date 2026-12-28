@@ -27,10 +27,10 @@ function arReady(...names) { let ok = true; for (const n of names) if (!arImg(n)
 /* ---------- into the ground tiles ---------- */
 function arenaDress(A) { // what lies where: [sheet, cell, x, y, alpha], its own seeded stream
   if (A.dress) return A.dress;
-  const L = A.dress = [], r = mulberry32((A.x * 31 + A.y) | 0), solid = A.stones.concat(A.items, A.lows), cell = a => ((Math.round(a / TAU * 12) % 12) + 12) % 12;
+  const L = A.dress = [], r = mulberry32((A.x * 31 + A.y) | 0), solid = A.stones.concat(A.items, A.lows), cell = a => ((Math.round(a / TAU * 12) % 6) + 6) % 6;
   if (A.kind === 'worm') {
-    for (const [R, keep] of [[212, 0.92], [330, 0.72], [447, 0.5], [560, 0.34]]) { const n = Math.floor(TAU * R / 113), o = r(); for (let i = 0; i < n; i++) { if (r() > keep) continue; const a = (i + o) / n * TAU, k = (r() < keep ? (r() < 0.45 ? 0 : 1) : 2), R2 = R + (r() - 0.5) * 10; L.push(['ar-pave', k * 12 + cell(a), A.x + Math.cos(a) * R2, A.y + Math.sin(a) * R2, 1]); } }
-    for (const q of A.items) if (q.k === 'thumper') { const a = Math.atan2(q.y - A.y, q.x - A.x); for (let d = 270; d < 400; d += 104) L.push(['ar-pave', (d < 300 ? 0 : 12) + cell(a + Math.PI / 2), A.x + Math.cos(a) * d, A.y + Math.sin(a) * d, 1]); } // a way to each thumper
+    for (const [R, keep] of [[212, 0.92], [330, 0.72], [447, 0.5], [560, 0.34]]) { const n = Math.floor(TAU * R / 113), o = r(); for (let i = 0; i < n; i++) { if (r() > keep) continue; const a = (i + o) / n * TAU, k = (r() < keep ? (r() < 0.45 ? 0 : 1) : 2), R2 = R + (r() - 0.5) * 10; L.push(['ar-pave', k * 6 + cell(a), A.x + Math.cos(a) * R2, A.y + Math.sin(a) * R2, 1]); } }
+    for (const q of A.items) if (q.k === 'thumper') { const a = Math.atan2(q.y - A.y, q.x - A.x); for (let d = 270; d < 400; d += 104) L.push(['ar-pave', (d < 300 ? 0 : 6) + cell(a + Math.PI / 2), A.x + Math.cos(a) * d, A.y + Math.sin(a) * d, 1]); } // a way to each thumper
     for (let k = 0; k < 3; k++) { let a = A.rot + 1.1 + k * TAU / 3 + r() * 0.5, d = 640, x = A.x + Math.cos(a) * d, y = A.y + Math.sin(a) * d, h = a + Math.PI + (k % 2 ? 0.55 : -0.55); // burrow scars: from the rim, round the seal
       for (let i = 0; i < 9 + k * 2; i++) { h += (k % 2 ? -1 : 1) * 0.13 + (r() - 0.5) * 0.12; x += Math.cos(h) * 74; y += Math.sin(h) * 74; if (d2(x, y, A.x, A.y) < 165 * 165 || !arenaClear(solid, x, y, 26)) { if (i < 3) continue; if (d2(x, y, A.x, A.y) < 165 * 165) break; continue; } L.push(['ar-fur', cell(h), x, y, 1]); } }
   } else {
