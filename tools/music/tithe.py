@@ -260,13 +260,12 @@ def bed(sec):
     d = np.tanh(d * .8).astype('float32')
     eng = load(SND + 'spaceEngineLow_000.ogg')[:int(4.4 * SR)]; h = len(eng) // 2; w = np.hanning(len(eng))[:, None]   # a plant running somewhere below: overlapped grains of a recorded engine
     for i in range(int(N / h) + 1): wind.add(eng * w, (i * h) / STEP if i * h < N else 0, .5 if i * h < N else 0, .3 * (-1) ** i)
-    cyc = {'a': 32, 'b': 32, 'c': 28}[sec]; s = 0; i = 0
-    while s < 252:   # the work cycle, far off: press, answer, vent, servo; never quite regular
-        far.add(rec('el_fabpress', -14, 0, 40, 1500), s, .8, -.5); far.add(rec('impactPlate_heavy_001', -9, 0, 35, 900), s, .9, -.45); far.add(rec('el_mstep', -5, 0, 30, 700), s + 7, .55, -.2)
+    far1 = {'a': (0, 44, 84, 128, 180, 216), 'b': (0, 52, 92, 144, 176, 228), 'c': (0, 28, 84, 112, 168, 224)}[sec]
+    for i, s in enumerate(far1):   # the work cycle, far off: press, answer, vent, servo; never quite regular
+        near = (1, .55, .8, .45, .9, .6)[i]; far.add(rec('el_fabpress', -14, 0, 40, 1500), s, .8 * near, -.5); far.add(rec('impactPlate_heavy_001', -9 - i % 2, 0, 35, 900), s, .9 * near, -.45); far.add(rec('el_mstep', -5, 0, 30, 700), s + 7, .55, -.2)
         far.add(rec(('el_servo', 'el_heavyservo', 'el_doors')[i % 3], -12, 0, 80, 1300), s + 11, .3, .6); far.add(rec('hitMetal_medium_001', -11, 0, 80, 1600), s + 14, .35, .2)
         if i % 2: far.add(rec('el_vent', -8, 0, 200, 2200), s + 20, .16, .7)
         if i % 4 == 2: far.add(rec('el_machinecall', -17, 0, 90, 1400), s + 22, .4, -.7)
-        s += cyc; i += 1
     for s in accents(sec): far.add(rec('reloadRifle_0', -2, .05, 700, 4500), s, .12, .4 if s % 2 else -.1)   # the ledger, two rooms away
     frag = {'a': [(48, 'x', [(0, C), (4, C), (7, Db), (10, C)]), (176, 'h', [(0, Gb), (6, F), (8, Db)])], 'b': [(40, 'h', [(0, C), (8, Db), (14, C)]), (112, 'x', [(0, Gb), (6, F), (8, Db)]), (216, 'x', [(0, C), (4, C), (7, Db), (10, C)])],
             'c': [(28, 'x', [(0, Gb), (6, F), (8, Db)]), (92, 'x', [(0, Gb), (6, F), (8, Db)]), (160, 'h', [(0, C), (4, C), (7, Db), (12, Gb)])]}[sec]
