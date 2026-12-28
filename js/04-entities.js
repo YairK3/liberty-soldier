@@ -1346,7 +1346,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     const d = Math.sqrt(d2(x, y, a.x, a.y));
-    if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
+    if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, G.blastPen || (r < 60 ? 3 : r < 100 ? 4 : 5)); } // blast pen 3-5 by size (G.blastPen: a caller's own, 05g-strikes)
   }
   if (G.world.h25) blastLift(x, y, r); // and light bugs that lived are thrown
   for (const nst of G.world.nests) {
