@@ -124,13 +124,15 @@ function coloArmour(a, kx, ky) {
   if (B.stag > 0 && r !== 'gun') return [1, BOSS_K.stagMul, 'crit']; // staggered (04i-bosskit)
   if (r === 'head') return B.state === 'rear' ? [2, 1.8, 'crit'] : [3, 1.5, 'crit']; // the mouth: wide open while it rears
   if (r === 'seg') return coloGlow(B, a.k) > 0.55 ? [2, 1.3, 'crit'] : [4, 0.5, 'hit']; // a glowing joint, or plate (plates soak half, so one blast across many segments isn't a multi-kill)
-  if (r === 'leg') return [3, 0.3, 'hit'];
+  if (r === 'leg') return [3, 0.3, 'hit']; // the leg itself wears down in foundryLegHit
   if (r === 'gun') return [2, 1, 'hit'];
   if (r === 'body') {
     if (B.open > 0) return [1, 1.5, 'crit']; // belly open while it drops troops
     const off = Math.abs(angDiff(B.ang, Math.atan2(-ky, -kx)));
     if (off > Math.PI * 0.75) return [2, 1.3, 'crit']; // the hot core at the back: needs a gun that pierces light armour
-    return off < Math.PI / 3 ? [4, 1, 'hit'] : [3, 1, 'hit'];
+    if (B.phase >= 3 && off > Math.PI * 0.36) return [2, 1.2, 'crit']; // Foreclosure: the core glows through the flanks
+    if (B.beamOn && off < 0.6) return [3, 1.3, 'crit']; // straight into the furnace mask while it burns
+    return off < Math.PI / 3 && !(B.cool > 0) ? [4, 1, 'hit'] : [3, 1, 'hit'];
   }
   if (r === 'shell') return B.open > 0 ? [0, 1.8, 'crit'] : [4, 1, 'hit'];
   return [3, 1, 'hit'];
@@ -164,7 +166,8 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
     }
     return kind;
   }
-  if (bossHurt(B, bossBlast(B, dealt))) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
+  const more = a.role === 'leg' ? foundryLegHit(B, a.k, dmg, pen) : 0;
+  if (bossHurt(B, bossBlast(B, dealt) + more)) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
   return kind;
 }
 
@@ -348,7 +351,7 @@ function drawColoGround(vis) {
     } else if (B.kind === 'foundry') {
       if (typeof is25d === 'function' && is25d() && e25Ground(B, vis)) continue; // 09b-escheat25: the 2.5D foundry
       if (!vis(B.x, B.y, 160)) continue;
-      coloShadow(B.x + 16, B.y + 22, 92, 70, B.dead ? 0.25 : 0.38);
+      foundryShadow(B);
       if (B.dead) drawFoundry(B, true);
     } else if (B.kind === 'fermata') {
       if (!vis(B.x, B.y, 120)) continue;
@@ -361,7 +364,7 @@ function drawColoGround(vis) {
 function drawColoAir(vis) {
   for (const B of G.colossi || []) {
     if (B.kind === 'worm') { if (typeof is25d === 'function' && is25d() && d25Air(B, vis)) continue; if ((coloSurfaced(B) || (B.dead && B.deadT < 30)) && B.parts.some(a => vis(a.gx || a.x, a.gy || a.y, 120))) drawWorm(B); }
-    else if (B.kind === 'foundry') { if (typeof is25d === 'function' && is25d() && e25Air(B, vis)) continue; if (!B.dead && vis(B.x, B.y, 170)) drawFoundry(B, false); }
+    else if (B.kind === 'foundry') { if (typeof is25d === 'function' && is25d() && e25Air(B, vis)) continue; drawFoundryAir(B, vis); }
     else if (!B.dead || !B.crashed) { if (vis(B.x, B.y, 140)) drawFermata(B); }
   }
 }
@@ -384,7 +387,7 @@ function coloLights(L, E) {
     if (B.kind === 'worm' && typeof is25d === 'function' && is25d() && d25Lights(B, L, E)) continue; // 09b-diapason25
     if (B.kind === 'foundry' && typeof is25d === 'function' && is25d() && e25Lights(B, L, E)) continue; // 09b-escheat25
     if (B.kind === 'worm' && coloSurfaced(B)) { const h = B.head; if (!h.under) { L(h.x, h.y, 160, '255,150,60', 0.4); E(h.x + Math.cos(B.ang) * 14, h.y + Math.sin(B.ang) * 14, 20, '255,180,80', 0.9); } for (const a of B.parts) if (!a.under && a.role === 'seg') { const gl = coloGlow(B, a.k); if (gl > 0.5) E(a.x, a.y, 16, '255,140,50', (gl - 0.5) * 1.4); } }
-    else if (B.kind === 'foundry') { const ca = Math.cos(B.ang), sa = Math.sin(B.ang); E(B.x - ca * 62, B.y - sa * 62 - 22, 14, '255,150,60', 0.8); L(B.x + ca * 60, B.y + sa * 60, 120, '255,80,60', 0.25); if (B.open > 0 || B.tell > 0) L(B.x, B.y, 140, '255,80,50', 0.6); }
+    else if (B.kind === 'foundry') foundryLights(B, L, E);
     else if (B.kind === 'fermata') { L(B.x, B.y - (B.h || 0), 180, '214,140,255', 0.45); E(B.x, B.y - (B.h || 0), 18, '230,170,255', B.open > 0 ? 1 : 0.6); }
   }
 }
@@ -411,7 +414,7 @@ function coloMarks() {
       ctx.fillStyle = 'rgba(255,60,30,' + (0.12 + 0.18 * f) + ')'; ctx.beginPath(); groundArc(ctx, ex, ey, R * f, 0, TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(255,80,40,' + (0.6 + 0.4 * pulse) + ')'; ctx.lineWidth = 3; ctx.beginPath(); groundArc(ctx, ex, ey, R, 0, TAU); ctx.stroke();
     }
-    if (B.kind === 'foundry' && B.tell > 0) { const R = 70 * z, x = sx(B.x), y = sy(B.x, B.y); ctx.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pulse) + ')'; ctx.lineWidth = 3; ctx.setLineDash([10, 6]); ctx.beginPath(); groundArc(ctx, x, y, R * (1.6 - B.tell / 1.3 * 0.6), 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    if (B.kind === 'foundry') foundryMarks(B); // the drop ring, the beam's fan
   }
   bossBar();
 }
