@@ -17,7 +17,18 @@
      zone options for it: fx 'dirt' | 'spark' | 'fire' | 'light' | false (default: by its boss), scar false (no mark left), snd false (silent), hint false. */
 const MK = { rnd: mulberry32(90210), hatch: null, H: false, cracks: [], ci: 0, seen: 0, seenT: -99, col: Object.create(null), t: 0 };
 function mkX(x) { return w2sx(x); }
-function mkY(x, y) { return w2sy(y, MK.H ? groundZ(x, y) : 0); }
+function mkY(x, y) { return w2sy(y, MK.H ? MK.near ? groundZ(x, y) : mkZ(x, y) : 0); }
+/* the ground's height, softened on a coarse grid, so an outline runs over a cliff edge as a ramp and not as a spike; filled where it is needed, forgotten every 2 s (craters) */
+const MKG = 32, MKH = { w: null, nx: 0, ny: 0, z: null, t: 0 };
+function mkGridFresh() {
+  const w = G.world; if (MKH.w === w && G.t >= MKH.t && G.t < MKH.t + 2) return;
+  if (MKH.w !== w) { MKH.w = w; MKH.nx = Math.ceil(w.W / MKG) + 2; MKH.ny = Math.ceil(w.H / MKG) + 2; MKH.z = new Float32Array(MKH.nx * MKH.ny); } MKH.z.fill(NaN); MKH.t = G.t;
+}
+function mkNode(i, j) { const k = j * MKH.nx + i, v = MKH.z[k]; if (v === v) return v; const x = i * MKG, y = j * MKG, d = MKG * 0.45; return (MKH.z[k] = (groundZ(x, y) * 2 + groundZ(x - d, y) + groundZ(x + d, y) + groundZ(x, y - d) + groundZ(x, y + d)) / 6); }
+function mkZ(x, y) {
+  const u = x / MKG, v = y / MKG, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= MKH.nx - 1 || j >= MKH.ny - 1) return groundZ(x, y);
+  const a = u - i, b = v - j; return (mkNode(i, j) * (1 - a) + mkNode(i + 1, j) * a) * (1 - b) + (mkNode(i, j + 1) * (1 - a) + mkNode(i + 1, j + 1) * a) * b;
+}
 function mkCol(c, w) { // 'r,g,b' mixed with white by w (cached)
   const k = c + '|' + w; let v = MK.col[k];
   if (!v) v = MK.col[k] = c.split(',').map(n => Math.round(+n + (255 - n) * w)).join(',');
@@ -161,21 +172,24 @@ function mkWave(z) { // a ridge of thrown ground with a burning crest; in 2.5D i
   const strip = (r0, w0, r1, w1) => { // a ribbon between two wobbling rings
     for (const q of [0, 1]) { for (let j = 0; j <= n; j++) { const i = q ? (n - j) % n : j % n, r = q ? r1 + w1 * W.h[i] : r0 + w0 * W.h[i], x = z.x + W.c[i] * r, y = z.y + W.s[i] * r; if (j) ctx.lineTo(mkX(x), mkY(x, y)); else ctx.moveTo(mkX(x), mkY(x, y)); } ctx.closePath(); }
   };
-  for (let i = 0; i < 3; i++) { ctx.beginPath(); mkRing(z.x, z.y, Math.max(4, R - b * (0.7 + i * 0.75))); ctx.strokeStyle = 'rgba(16,8,6,' + (0.26 - i * 0.075) * a + ')'; ctx.lineWidth = b * 0.8 * S; ctx.stroke(); } // churned ground behind it
+  const hi = fxOn();
+  for (let i = 0; i < (hi ? 2 : 0); i++) { ctx.beginPath(); mkRing(z.x, z.y, Math.max(4, R - b * (0.7 + i * 0.75))); ctx.strokeStyle = 'rgba(16,8,6,' + (0.13 - i * 0.03) * a + ')'; ctx.lineWidth = b * (0.9 + i * 0.7) * S; ctx.stroke(); } // churned ground behind it
   const off = (d, col, w) => { ctx.save(); ctx.translate(d * S, d * S * V25.KY); ctx.beginPath(); mkRing(z.x, z.y, R); ctx.strokeStyle = col; ctx.lineWidth = w * S; ctx.stroke(); ctx.restore(); };
-  off(6, 'rgba(6,3,4,' + 0.45 * a + ')', b * 1.05); // the ridge's shadow: it stands up from the ground
+  if (hi) off(6, 'rgba(6,3,4,' + 0.45 * a + ')', b * 1.05); // the ridge's shadow: it stands up from the ground
   ctx.beginPath(); mkRing(z.x, z.y, R); ctx.strokeStyle = 'rgba(12,5,4,' + 0.6 * a + ')'; ctx.lineWidth = b * S; ctx.stroke(); // the exact band that hits
   mkSpurts(z, R + b * 0.16, 1); ctx.fillStyle = 'rgba(' + c + ',' + 0.8 * a + ')'; ctx.fill(); // dirt and fire thrown ahead of it
-  mkSpurts(z, R + b * 0.16, 0.55); ctx.fillStyle = 'rgba(' + mkCol(c, 0.6) + ',' + 0.85 * a + ')'; ctx.fill();
+  if (hi) { mkSpurts(z, R + b * 0.16, 0.55); ctx.fillStyle = 'rgba(' + mkCol(c, 0.6) + ',' + 0.85 * a + ')'; ctx.fill(); }
   ctx.beginPath(); strip(R - b * 0.5, 8, R + b * 0.2, b * 0.26); ctx.fillStyle = mkEarth(pal, a); ctx.fill('evenodd'); // the ridge
+  if (hi) {
   ctx.save(); ctx.translate(-2.5 * S, -2.5 * S * V25.KY); ctx.beginPath(); mkRing(z.x, z.y, R - b * 0.24); ctx.strokeStyle = 'rgba(255,238,214,' + 0.3 * a + ')'; ctx.lineWidth = b * 0.2 * S; ctx.stroke(); ctx.restore(); // the sun on its back
   ctx.beginPath(); mkRing(z.x, z.y, R - b * 0.42); ctx.strokeStyle = 'rgba(10,5,4,' + 0.3 * a + ')'; ctx.lineWidth = b * 0.14 * S; ctx.stroke();
+  }
   ctx.beginPath(); strip(R - b * 0.1, 4, R + b * 0.2, b * 0.3); ctx.fillStyle = 'rgba(' + c + ',' + 0.92 * a + ')'; ctx.fill('evenodd'); // its burning front
   ctx.beginPath(); strip(R - b * 0.02, 3, R + b * 0.08, b * 0.18); ctx.fillStyle = 'rgba(' + mkCol(c, 0.85) + ',' + 0.95 * a + ')'; ctx.fill('evenodd');
-  if (V25.on) mkWall(z, R + b * 0.1, a);
+  if (V25.on && hi) mkWall(z, R + b * 0.1, a);
 }
 function mkSpurts(z, r, k) { // blades leaning back and forth along the ridge, no two the same length
-  const n = clamp(Math.round(r * TAU / 11), 40, 260), t = G.t, w = 5 * k / Math.max(r, 1); ctx.beginPath();
+  const n = clamp(Math.round(r * TAU / 12), 40, fxOn() ? 220 : 110), t = G.t, w = 5 * k / Math.max(r, 1); ctx.beginPath();
   for (let i = 0; i < n; i++) {
     const v = Math.sin(i * 12.9898) * 43758.5453, u = v - Math.floor(v), a = (i + u * 0.7) / n * TAU, x = z.x + Math.cos(a) * r, y = z.y + Math.sin(a) * r, X = mkX(x), Y = mkY(x, y); if (X < -60 || X > VW + 60 || Y < -90 || Y > VH + 90) continue;
     const h = (7 + 26 * u * u * (0.55 + 0.45 * Math.sin(t * 13 + i * 1.7))) * k, b = Math.sin(t * 6 + i * 2.3) * 0.3 * h / Math.max(r, 40), q = r + h;
@@ -238,7 +252,7 @@ function mkOn(z, pad) { // on screen?
   return X > -r && Y > -r - (V25.on ? 60 : 0) && X < VW + r && Y < VH + r + (MK.H ? 200 : 0);
 }
 function drawBossZones() {
-  const w = G.world, p = G.player, up = !p.dead && p.dropT <= 0; MK.H = V25.on && !!w.h25; mkDrawCracks(); let worst = null, wl = 1e9;
+  const w = G.world, p = G.player, up = !p.dead && p.dropT <= 0; MK.H = V25.on && !!w.h25; if (MK.H) mkGridFresh(); mkDrawCracks(); let worst = null, wl = 1e9;
   for (const z of BOSS_Z) {
     if (z.hide) continue; const live = z.t >= z.tell, f = clamp(z.t / Math.max(0.01, z.tell), 0, 1);
     if (mkOn(z)) { if (z.k === 'wave') { if (live) mkWave(z); else mkWaveTell(z, f); } else if (live) { if (z.hold > 0) mkHold(z); } else if (z.k === 'lane') mkLaneZ(z, f, 1); else if (z.k === 'cone') mkConeZ(z, f, 1); else mkBase(z, f, 1); }
@@ -246,11 +260,11 @@ function drawBossZones() {
     if (z.k === 'wave') { const d = Math.hypot(p.x - z.x, p.y - z.y); if (d < z.r1 && d > z.R) mkSide(z, live ? clamp(1 - (d - z.R) / z.spd, 0, 1) : 0); if (live) mkDiveHint(z); continue; }
     if (bossZoneIn(z, p.x, p.y, 40)) { mkSide(z, f); if (bossZoneIn(z, p.x, p.y, p.r * 0.7)) { const l = Math.max(0, z.tell - z.t); if (l < wl && !(live && !z.hold)) { wl = l; worst = z; } } }
   }
-  if (worst) mkFeet(worst);
+  if (worst) { MK.near = true; mkFeet(worst); MK.near = false; }
 }
 /* the Diapason's burst and arc, the Escheat's drop (from coloMarks), as long as no zone of the boss covers them */
 function drawBossTells(B) {
-  MK.H = V25.on && !!G.world.h25;
+  MK.H = V25.on && !!G.world.h25; if (MK.H) mkGridFresh();
   if (B.kind === 'worm' && (B.state === 'tell' || ((B.state === 'arc' || B.state === 'rear') && B.s < B.d.gap * 2))) {
     const f = B.state === 'tell' ? 1 - clamp(B.stT / B.tellMax, 0, 1) : 1, T = B.tellMax || 1.5, own = k => BOSS_Z.some(z => z.own === B && z.k === k && z.t < z.tell + 0.3), a = B.state === 'tell' ? 1 : 0.55, c = '255,96,44';
     if (B.mode === 'arc' && !own('lane')) mkLane(B.ex, B.ey, Math.atan2(B.uy, B.ux), B.d.lane, B.d.segR * 2 + 26, f, c, a, T);

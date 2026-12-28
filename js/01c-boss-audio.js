@@ -84,7 +84,7 @@ AU.ext(A => {
       beast(74, 1.5, 0.6, 0.5); beast(112, 1.1, 0.26, 0.62, 0.12); quake(1.6, 0.5); const f = n === 3 ? 77.8 : 73.4; for (const [m, v] of [[1, 0.11], [1.5, 0.07], [2.12, 0.05]]) tone(f * m, 1.5, 'sawtooth', v, 0.98, 0.1, null, 0.18); if (n === 3) choir(311, 1.3, 0.07, 0.25, 0.94);
     },
     bossdeath() { // a last cry that runs out of air, blows inside the body, then silence and one low bell
-      beast(98, 2.2, 0.55, 0.28); choir(220, 2.3, 0.1, 0.1, 0.5); hiss(0.08, 0.7, 1500, 1, 0.4, 0, 'lowpass', grit(4)); tone(48, 1.4, 'sine', 0.75, 0.45); pops(12, 1.8, 700, 0.12, 0.3); quake(2, 0.36, 1.5); tone(43, 1.6, 'sine', 0.45, 0.6, 1.95); [146.8, 220, 293.7].forEach(f => tone(f, 2.4, 'sine', 0.06, 0.995, 2.15, null, 0.02));
+      beast(98, 2.2, 0.45, 0.28); choir(220, 2.3, 0.1, 0.1, 0.5); hiss(0.08, 0.7, 1500, 1, 0.4, 0, 'lowpass', grit(4)); tone(48, 1.4, 'sine', 0.75, 0.45); pops(12, 1.8, 700, 0.12, 0.3); quake(2, 0.36, 1.5); tone(43, 1.6, 'sine', 0.45, 0.6, 1.95); [146.8, 220, 293.7].forEach(f => tone(f, 2.4, 'sine', 0.06, 0.995, 2.15, null, 0.02));
     },
     thumper() { tone(62, 0.42, 'sine', 0.85, 0.5); tone(124, 0.1, 'triangle', 0.3, 0.5); hiss(0.05, 0.4, 900, 1, 0.4, 0, 'lowpass', grit(3)); clank(236, 0.06, 0.03); hiss(0.3, 0.1, 2600, 1.2, 0.4, 0.14, 'highpass', null, 0.03); }, // the ram falls, the piston sighs
     tankburst() { hiss(0.05, 0.8, 2600, 0.9, 0.5, 0, 'bandpass', grit(4)); clank(305, 0.22); clank(188, 0.14, 0.05); tone(84, 0.4, 'sine', 0.5, 0.45); hiss(1.9, 0.42, 5200, 0.8, 0.35, 0.02, 'highpass', null, 0.04); hiss(1.3, 0.3, 1500, 1, 0.3, 0.02, 'bandpass'); for (let i = 0; i < 8; i++) tone(rand(1700, 3900), 0.16, 'sine', 0.03, 0.75, 0.25 + i * 0.11); }, // cold gas, and the ice it leaves
@@ -114,11 +114,11 @@ AU.ext(A => {
     for (const fr of [58, 58.7, 116.4, 233]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(); os.push([o, fr]); }
     const k = crackle(), hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2200; k.connect(hp); hp.connect(g);
     TUNE.auditbeam = v => { const t = c.currentTime; for (const [o, fr] of os) o.frequency.setTargetAtTime(fr * (1 + v * 0.35), t, 0.08); b.frequency.setTargetAtTime(1300 + v * 1100, t, 0.08); };
-  }, start: 'auditbeam', vol: 0.36 };
+  }, start: 'auditbeam', vol: 0.3 };
   LOOP_DEF.thumper = { make(g) { // a beat every 0.9 s, rendered once
     const sr = A.ctx.sampleRate, n = (sr * 0.9) | 0, buf = A.ctx.createBuffer(1, n, sr), d = buf.getChannelData(0); let ph = 0;
     for (let i = 0; i < n; i++) { const t = i / sr; ph += TAU * (34 + 44 * Math.exp(-t * 11)) / sr; d[i] = Math.sin(ph) * Math.exp(-t * 7) * Math.min(1, t * 400) + (Math.random() * 2 - 1) * (0.45 * Math.exp(-t * 70) + 0.05 * Math.exp(-Math.pow((t - 0.24) * 9, 2))) + 0.12 * Math.sin(TAU * 236 * t) * Math.exp(-t * 26); }
-    const s = A.ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(g); s.start(); }, vol: 0.75 };
+    const s = A.ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(g); s.start(); }, vol: 0.5 };
 
   /* ---------- the music (steps of a quarter second, from 01a's update; returns true when it played the step) ---------- */
   const LINE = [73.4, 73.4, 87.3, 73.4, 77.8, 73.4, 110, 103.8], HIGH = [293.7, 311.1, 349.2, 311.1]; // D minor with a flat second
