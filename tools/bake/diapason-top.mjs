@@ -1,8 +1,8 @@
 // Top-down Diapason baker: the model of diapason25.js (same SDF, same colours) seen from the steep camera the top-down view uses.
 //   node tools/bake/diapason-top.mjs [only=wt-head-1,wt-seg-0] [ss=2] [q=0.84] [out=dir]     full bake (about 2 min)
 //   node tools/bake/diapason-top.mjs out=dir sheet=head:1:90:88,seg:2:45:0 [px=300] [cols=6]  quick look (part:variant:yaw:pitch)
-// Writes assets/painted/wt-*.webp: 16 headings (columns) x spine pitches (rows, WT.pit in js/04i-worm.js), light from the top-left
-// baked in, plus -g (glow, half size). The layout here must match WT in js/04i-worm.js. Deterministic, our own art, free tools only.
+// Writes assets/painted/wt-*.webp: 16 headings (columns) x spine pitches (rows, WTOP.pit in js/04i-worm.js), light from the top-left
+// baked in, plus -g (glow, half size). The layout here must match WTOP in js/04i-worm.js. Deterministic, our own art, free tools only.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -82,7 +82,7 @@ function spawnColossus(kind, x, y) {
     for (let i = 0; i < d.segs; i++) coloPart(B, 'seg', d.segR - Math.max(0, i - d.segs + 4) * 2.5).k = i + 1;
     for (const a of B.parts) a.under = true;
     B.s = 0; B.ux = 1; B.uy = 0; B.ex = x; B.ey = y; B.trail = []; wormInit(B);
-    wtPreload(); if (typeof d25Preload === 'function') d25Preload(); // the painted worm: 04i-worm top-down, 2.5D art (09b-diapason25), only with the 2.5D view on
+    wtopPreload(); if (typeof d25Preload === 'function') d25Preload(); // the painted worm: 04i-worm top-down, 2.5D art (09b-diapason25), only with the 2.5D view on
   } else if (kind === 'foundry') {
     B.body = coloPart(B, 'body', d.r); B.body.big = true;
     B.legs = []; B.feet = []; B.lift = [0, 0, 0, 0];
