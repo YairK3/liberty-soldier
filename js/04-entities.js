@@ -176,13 +176,7 @@ function swapWeapon(i) {
 function throwGrenade() {
   const p = G.player;
   if (p.dead || p.dropT > 0 || p.nades <= 0) return;
-  p.nades--;
-  const m = aimPoint(320);
-  const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 1;
-  const k = nadeId();
-  G.nades.push({ x: p.x, y: p.y, sx: p.x, sy: p.y, tx: m.x, ty: m.y, t: 0, flight: 0.25 + d / 700, fuse: k === 'contact' ? 9 : k === 'frag' ? 1.6 : 1.1, k });
-  if (G.world.h25) nadeThrow(G.nades[G.nades.length - 1]); // 2.5D: a real arc over the terrain (04k)
-  AU.play('nade');
+  p.nades--; const t = thrTarget(p); thrGo(p, t.x, t.y); // 04n-throw
 }
 function useStim() {
   const p = G.player;
@@ -358,6 +352,7 @@ function updatePlayer(dt) {
     return;
   }
   p.inv = Math.max(0, p.inv - dt);
+  thrUpdate(p, dt); // winding up a grenade, the throwing arm (04n-throw)
   w2Tick(p, dt); // charge cool-downs, beam heat, spent tubes (04e-weapons2)
   { const mu = CM.mute; if (mu) for (const k in mu) if (!keys[k]) delete mu[k]; } // un-mute released code keys before any branch: the walker, rover and gun seats return early, and a key left muted there stopped them moving that way
   if (p.mech && pilotWalker(p, dt)) return; // piloting the walker: its own movement and weapons
@@ -413,7 +408,7 @@ function updatePlayer(dt) {
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
   const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && len > 0.1;
-  const wantFire = mouse.down && !mouse.consumed && !G.menu.ready && !G.menu.open && p.reloadT <= 0 && !(carrying() && !curWeapon().def.oneHand); // pulling the trigger ends a sprint
+  const wantFire = thrAiming() || mouse.down && !mouse.consumed && !G.menu.ready && !G.menu.open && p.reloadT <= 0 && !(carrying() && !curWeapon().def.oneHand); // pulling the trigger ends a sprint
   p.sneak = !!(keys.AltLeft || keys.AltRight); // Alt: sneak (04i-stealth)
   if (p.stam <= 0.02) p.windDown = true;
   else if (p.stam >= 0.20) p.windDown = false; // stop the one-frame sprint/recovery loop at exhaustion
@@ -1399,17 +1394,7 @@ function updateEffects(dt) {
   if (G.world.h25) updateBodies25(dt); // 2.5D: flying and sliding bodies (04k)
   // grenades
   for (let i = G.nades.length - 1; i >= 0; i--) {
-    const n = G.nades[i];
-    n.t += dt;
-    if (n.az != null) nadeStep(n, dt); // 2.5D: real flight (04k)
-    else if (n.t < n.flight) { const f = n.t / n.flight; n.x = lerp(n.sx, n.tx, f); n.y = lerp(n.sy, n.ty, f); n.h = Math.sin(f * Math.PI) * 40; }
-    else {
-      n.h = 0;
-      if (!n.landed) { n.landed = true; const T = THROWABLES[n.k || 'frag'], hit = T.seal && holeNear(n.x, n.y, 30); if (hit) { n.x = hit.h.x; n.y = hit.h.y; n.hole = hit; n.fuse = Math.min(n.fuse, 0.3); } else if (n.k === 'contact') n.fuse = 0; } // it rolls into the hole (stun and smoke bounce off)
-    }
-    if (n.k === 'contact' && !n.landed && n.t > 0.08) { queryAliens(n.x, n.y, 12 + ALIEN_REACH); for (let q = 0; q < nearN; q++) { const a = G.aliens[NEAR[q]]; if (a.hp > 0 && a.emerge <= 0 && d2(a.x, a.y, n.x, n.y) < (a.r + 6) ** 2 && nadeTouch(n, a)) { n.fuse = 0; break; } } } // goes off on the first bug it touches
-    n.fuse -= dt;
-    if (n.fuse <= 0) { G.nades.splice(i, 1); nadeBlast(n); }
+    const n = G.nades[i]; if (thrStep(n, dt)) { G.nades.splice(i, 1); nadeBlast(n); } // flight, bounces, beeps (04n-throw)
   }
   // bile globs and puddles
   const pl = G.player;

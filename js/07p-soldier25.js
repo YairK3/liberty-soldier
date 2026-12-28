@@ -76,7 +76,7 @@ function pl25Soldier(p) {
   if (!front) { drawGun(); cape(); pack(); } else drawGun();
   if (p.pack && p.pack.id === 'pavise' && pl25Ok('kit-pavise')) { P.fl = p.pack.hitT > 0 ? 0.6 : 0; if (p.pack.sh > 0) pl25Cell('kit-pavise', i, bx, by, bob, col); P.fl = 0; }
   if (p.pack && p.pack.id === 'jump' && p.jumpT > 0) sol25Flames(a, bob);
-  if (CM.ready && pl25Ok('kit-beacon')) pl25Cell('kit-beacon', 0, ca * 12 + sa * 10, sa * 12 - ca * 10, bob + 33, 'rgb(' + catRgb(CM.ready) + ')', 0.7); // the beacon in his off hand
+  thrHand25(p, a, bx, by, bob); // the throwing arm: grenade or beacon (04n-throw)
   pl25End(); sol25Pack(p, z); return true;
 }
 /* red sight line: from the real muzzle down to the aiming height */

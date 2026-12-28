@@ -20,7 +20,7 @@ input.onDown = (code, e) => {
   if (empKey(code)) return; // manning a gun: E leaves, kit keys do nothing (05c)
   if (code === 'KeyE' && (p.dropT > 0 || p.ragT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0)) return;
   if (code === 'KeyR') startReload();
-  else if (code === 'KeyG') throwGrenade();
+  else if (code === 'KeyG') thrPress(); // tap = quick throw, hold = aim (04n-throw)
   else if (code === 'KeyF') useStim();
   else if (code === 'KeyE') interact();
   else if (code === 'KeyV') meleeAttack();
@@ -35,7 +35,7 @@ input.onDown = (code, e) => {
   else if (code === 'KeyM') { SAVE.sound = !SAVE.sound; saveGame(); msg('Sound ' + (SAVE.sound ? 'on' : 'off')); }
   if (p.dead) return;
 };
-input.onUp = code => { if (code === 'Space' && CM.open && !SAVE.acc.sticky) closeMenu(); };
+input.onUp = code => { if (code === 'KeyG') thrRelease(); if (code === 'Space' && CM.open && !SAVE.acc.sticky) closeMenu(); };
 input.onClear = () => { BIND.down.clear(); CM.mute = {}; if (CM.open) closeMenu(); };
 // Ctrl+W (Ctrl is the dive key, W walks) or a stray close would end a mission silently: ask first while one is running
 addEventListener('beforeunload', e => { if (G.state === 'play' || G.state === 'pause') { e.preventDefault(); e.returnValue = ''; } });

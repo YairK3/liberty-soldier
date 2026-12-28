@@ -338,13 +338,11 @@ function draw(dt) {
   for (const b of G.beacons) drawBeacon(b);
   for (const z of G.zones) drawFootprint(z.c, z.x, z.y, z.ang, Math.min(1, z.life / z.max * 2));
   // grenades
+  thrDrawGround(); // the ring of your own blast around you (04n-throw)
   for (const n of G.nades) {
     if (n.hole) continue; // dropped into a bug hole
     if (V25.on && pl25Hook(pl25Nade, n)) continue;
-    if (!paintNade(n)) {
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(n.x, n.y, 4, 0, TAU); ctx.fill();
-    ctx.fillStyle = n.fuse < 0.5 && Math.sin(G.t * 40) > 0 ? '#ff4' : THROWABLES[n.k || 'frag'].col; ctx.beginPath(); ctx.arc(n.x, n.y - (n.h || 0), 5, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(230,230,210,.5)'; ctx.fillRect(n.x - 1.5, n.y - (n.h || 0) - 6, 3, 2.5); } // cap
+    if (V25.on || !thrHigh(n)) thrDrawNade(n);
   }
 
   // Large crowds can submit over a thousand transformed leg segments before
@@ -374,7 +372,7 @@ function draw(dt) {
   drawLobs(vis);
   drawSmokes(vis);
   // player
-  if (!V25.on) drawSoldierLayer(p, vis);
+  if (!V25.on) { drawSoldierLayer(p, vis); thrDrawOver(); } // grenades in the air, beacons stuck to something (04n-throw)
   for (const a of G.aliens) if (a.type === 'flyer' && vis(a.x, a.y, a.r * 3)) drawFlyer(a); // flyers sit above the ground layer
   if (G.range) drawRange(G.range);
   drawW2Fx(); // charge ring, charge bolts, heat beam
@@ -783,10 +781,7 @@ function drawPlayer(p) {
   { const gt = (G.t * 0.45 + p.walk * 0.05) % 1.6; if (gt < 0.5) { ctx.fillStyle = 'rgba(255,255,255,' + Math.sin(gt / 0.5 * Math.PI) * 0.95 + ')'; ctx.fillRect(4.6, -4 + gt / 0.5 * 7, 1.6, 1.2); } } // visor glint
   } // end procedural soldier body
   { const cr = carrying(); if (cr === G.world.blackbox) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } else if (cr && cr.shell) drawShellHeld(); else if (cr) drawCell(-14, 0, 0.8); } // carrying the black box or a power cell
-  if (CM.ready) { // holding the beacon
-    ctx.fillStyle = 'rgb(' + catRgb(CM.ready) + ')'; ctx.beginPath(); ctx.arc(6, -10, 3.6, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(6, -10, 1.5, 0, TAU); ctx.fill();
-  }
+  thrDrawHand(p); // the throwing arm: grenade or beacon (04n-throw)
   if (p.swing > 0) { // melee animation
     const k = 1 - p.swing / 0.2, side = p.swingSide;
     if (SAVE.melee === 'fists') {
@@ -827,13 +822,13 @@ function drawPlayerMarks(p, w) {
     ctx.beginPath(); ctx.arc(p.x, p.y, 22, -Math.PI / 2, -Math.PI / 2 + f * TAU); ctx.stroke();
   }
   if (p.stam < 1) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(p.x - 16, p.y + 20, 32, 3); ctx.fillStyle = '#9fe8ff'; ctx.fillRect(p.x - 16, p.y + 20, 32 * p.stam, 3); }
+  thrDrawAim(p); // a grenade being aimed (04n-throw)
   // beacon throw preview
   if (CM.ready) {
     const t = beaconTarget(CM.ready);
     if (!t.reason && drawFootprint(CM.ready, t.x, t.y, t.ang, 0.8, true)) { ctx.fillStyle = 'rgba(255,90,60,' + (0.6 + 0.4 * Math.sin(G.t * 14)) + ')'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y - 34); }
     ctx.strokeStyle = t.reason ? '#ff6847' : CM.ready.tint; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
-    ctx.beginPath(); ctx.moveTo(p.x, p.y);
-    ctx.quadraticCurveTo((p.x + t.x) / 2, (p.y + t.y) / 2 - 60, t.x, t.y); ctx.stroke(); ctx.setLineDash([]);
+    thrBeaconPath(THR_B, t); ctx.stroke(); ctx.setLineDash([]); // the real flight (04n-throw)
     ctx.fillStyle = 'rgba(' + catRgb(CM.ready) + ',.2)'; ctx.beginPath(); ctx.arc(t.x, t.y, 18, 0, TAU); ctx.fill(); ctx.stroke(); // landing circle
     drawPlacement(CM.ready, t);
   }
@@ -848,16 +843,20 @@ function drawBeacon(b) {
     const prog = b.delay > 0 ? clamp(1 - b.timer / b.delay, 0, 1) : 1;
     ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();
   }
-  const lt = b.landed ? b.t - b.flight : 0, bounce = b.landed && lt < 0.3 ? Math.sin(lt / 0.3 * Math.PI) * 8 : 0, hy = b.h + bounce;
   if (b.landed) { const pr = (G.t * 1.6) % 1; ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.6 * (1 - pr) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(b.x, b.y, 6 + pr * 22, (6 + pr * 22) * (V25.on ? 1 : 0.6), 0, 0, TAU); ctx.stroke(); } // signal pulse on the ground
-  if (V25.on && pl25Hook(pl25Beacon, b, hy)) return;
+  if (V25.on && pl25Hook(pl25Beacon, b, b.h)) return;
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(b.x + 1 + b.h * 0.25, b.y + 1 + b.h * 0.2, 5, 3, 0, 0, TAU); ctx.fill();
+  if (V25.on || !thrStuck(b)) drawBeaconBody(b, b.x, b.y, b.h, rgb); // stuck to an enemy: drawn after it (thrDrawOver)
+}
+function drawBeaconBody(b, x, y, hy, rgb) { // turned about its foot once it stands, about its middle in the air
+  const mid = b.landed ? 0 : 6; ctx.save(); ctx.translate(x, y - hy - mid); ctx.rotate(thrBeaconRot(b)); ctx.translate(-b.x, hy + mid - b.y);
   if (!paintBeacon(b, hy, rgb)) {
-  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(b.x + 1, b.y + 1, 5, 3, 0, 0, TAU); ctx.fill();
   { const g = ctx.createLinearGradient(b.x - 3, 0, b.x + 3, 0); g.addColorStop(0, '#5a606a'); g.addColorStop(0.4, '#3a3e46'); g.addColorStop(1, '#181a1e'); ctx.fillStyle = g; }
   ctx.fillRect(b.x - 3, b.y - hy - 9, 6, 9);
   ctx.fillStyle = 'rgb(' + rgb + ')'; ctx.globalAlpha = 0.7; ctx.fillRect(b.x - 3, b.y - hy - 5, 6, 1.2); ctx.globalAlpha = 1; // coloured band
   ctx.fillStyle = '#6a707a'; ctx.beginPath(); ctx.ellipse(b.x, b.y - hy - 9, 3, 1.4, 0, 0, TAU); ctx.fill(); }
   if (!b.landed || Math.sin(G.t * (b.timer < 1 ? 30 : 12)) > 0) { ctx.fillStyle = 'rgba(' + rgb + ',.35)'; ctx.beginPath(); ctx.arc(b.x, b.y - hy - 11, 5, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgb(' + rgb + ')'; ctx.beginPath(); ctx.arc(b.x, b.y - hy - 11, 2.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x - 0.6, b.y - hy - 11.6, 0.9, 0, TAU); ctx.fill(); }
+  ctx.restore();
 }
 
 /* red chevrons around the soldier pointing at whatever hurt them */
