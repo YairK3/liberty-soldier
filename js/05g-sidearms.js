@@ -151,12 +151,13 @@ function sdaDocketShot(b, p) { // called for each pellet: the shove comes once, 
 }
 
 /* ---------- hooks ---------- */
-gearOn('reset', () => { SDA.hold = SDA.go = SDA.sw = SDA.hat = null; SDA.flares.length = SDA.rings.length = 0; SDA.cw = false; });
+gearOn('reset', () => { SDA.hold = SDA.go = SDA.sw = SDA.hat = null; SDA.flares.length = SDA.rings.length = 0; SDA.cw = SDA.mc = false; });
 gearOn('melee', id => id === 'hatchet' && SDA.hat ? 'fists' : id); // empty hand while it is out
 gearOn('speed', () => SDA.hold && SDA.hold.id === 'maul' && SDA.hold.t > 0.12 ? SDA_C.holdSpd : 1);
 gearOn('tick', dt => {
   const p = G.player; if (!p) return;
   const H = SDA.hold, sw = SDA.sw;
+  if (!H && SDA.mc) { SDA.mc = false; if (!G.menu.ready) mouse.consumed = false; } // a trigger held through the wind-up fires again after it
   if (sw) {
     sw.t += dt; if (sdaFree(p)) p.swing = Math.max(p.swing, 0.03);
     if (sw.hitAt && sw.t >= sw.hitAt) { sw.hitAt = 0; if (sdaFree(p)) sdaStrike(sw.full); }
@@ -167,7 +168,7 @@ gearOn('tick', dt => {
     else if (keys.KeyV) {
       const k = H.id === 'maul' ? SDA_C.charge : SDA_C.aim, was = H.t; H.t += dt;
       if (was < k && H.t >= k) { AU.play(H.id === 'maul' ? 'chargeready' : 'tick', 0); if (H.id === 'maul') addLight(p.x, p.y, 90, '255,200,110', 0.15, 0.8); }
-      if (H.t > 0.12) { p.swing = Math.max(p.swing, 0.03); p.fireT = Math.max(p.fireT, 0.12); } // both hands are busy
+      if (H.t > 0.12) { p.swing = Math.max(p.swing, 0.03); if (mouse.down && !mouse.consumed) mouse.consumed = SDA.mc = true; } // both hands are busy
     } else {
       SDA.hold = null;
       if (H.id === 'maul') { const full = H.t >= SDA_C.charge; sdaSwing('maul', full, full ? 0.34 : 0.32); SDA.sw.hitAt = full ? SDA_C.slam : SDA_C.windup; p.swing = 0.1; }
@@ -190,7 +191,7 @@ gearOn('flareLit', (v, x, y) => { for (const f of SDA.flares) { const d = Math.h
 gearOn('lights', (L, E, vis) => {
   for (const f of SDA.flares) {
     if (!vis(f.x, f.y, SDA_C.flareR)) continue; const I = sdaFlareI(f) * (0.9 + 0.1 * Math.sin(G.t * 31 + f.t) * Math.sin(G.t * 17)), dk = 0.45 + 0.55 * (DN.dark || 0);
-    L(f.x, f.y, SDA_C.flareR, '255,170,120', 0.85 * I * dk); L(f.x, f.y, 110, '255,214,180', 0.8 * I); E(f.x, f.y + v25Lift(f.z + 8), 22, '255,150,95', 0.9 * I);
+    L(f.x, f.y, SDA_C.flareR, '255,170,120', 0.6 * I * dk); L(f.x, f.y, 90, '255,200,160', 0.28 * I); E(f.x, f.y + v25Lift(f.z + 8), 15, '255,130,75', 0.6 * I);
   }
   for (const b of BULLETS) if (b.on && b.g === SDA_FLARE_G) { L(b.x, b.y, 150, '255,170,120', 0.7); E(b.x, b.y + v25Shot(b), 12, '255,170,120', 0.9); }
   const H = SDA.hold; if (H && H.id === 'maul') L(G.player.x, G.player.y, 60, '255,190,110', 0.4 * Math.min(1, H.t / SDA_C.charge));
@@ -261,7 +262,7 @@ function sdaFlareDraw(f) {
   const I = sdaFlareI(f), fk = 0.85 + 0.15 * Math.sin(G.t * 40 + f.t * 7);
   if (V25.on) { if (!pl25Ok('sda-kit')) return; pl25Begin(f.x, f.y, f.z); pl25Cell('sda-kit', SDA25.flare + (f.a ? pl25Yaw(f.a.ang + f.off, 8) : (Math.abs(f.x * 3 | 0) & 7)), 0, 0, 0); if (PL25.shade) { pl25End(); return; } ctx.translate(0, -(f.z + 9) * V25.KZ); }
   else { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.x % TAU); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(-6, -1, 12, 5); ctx.fillStyle = '#1b1d20'; ctx.fillRect(-7, -2.6, 13, 5.2); ctx.fillStyle = '#c4472a'; ctx.fillRect(-6, -1.7, 8, 3.4); ctx.fillStyle = '#d8dde0'; ctx.fillRect(2, -1.7, 2, 3.4); ctx.translate(6, 0); }
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = I * fk; ctx.drawImage(lightSprite('255,130,70'), -20, -20, 40, 40); ctx.drawImage(lightSprite('255,240,220'), -7, -7, 14, 14); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = I * fk * 0.7; ctx.drawImage(lightSprite('255,110,50'), -16, -16, 32, 32); ctx.drawImage(lightSprite('255,235,210'), -5, -5, 10, 10); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.restore();
 }
 function sdaHatDraw(h) {
   if (V25.on) { if (!pl25Ok('sda-kit')) return; pl25Begin(h.x, h.y, h.a ? h.z - 3 : 0); pl25Cell('sda-kit', SDA25.stuck + pl25Yaw(h.a ? h.a.ang + h.off + Math.PI : h.ang, 16), 0, 0, 0); pl25End(); return; }
