@@ -64,7 +64,7 @@ class Bus(orch.Stem):
         r = s.song.rng; p0, p1 = midi(p0), midi(p1); a, L = zone(inst, (p0 + p1) / 2, r); f = L[min(len(L) - 1, int(np.max(curve(dyn, 9)) * len(L)))][0]; on, lv, _ = meta(f); y = _raw(f)[on:]; n = int((dur * s.song.spb + rel) * SR); u = np.linspace(0, 1, n)
         sem = p0 + (p1 - p0) * u ** bend - a + wob * np.sin(2 * pi * np.cumsum(.6 + .5 * u) / SR); pos = np.cumsum(2 ** (sem / 12)); m = int(np.searchsorted(pos, len(y) - 2)); pos = pos[:m]
         o = np.stack([np.interp(pos, np.arange(len(y)), y[:, c]) for c in (0, 1)], 1) * (amp(curve(dyn, n)[:m]) / lv * .1)[:, None]; s.at(fades(o, att, rel), beat, gain, pan, 0)
-    def hit(s, kind, beat, dyn=.8, gain=1., pan=0., players=1, p=None, human=.006, width=.6):
+    def hit(s, kind, beat, dyn=.8, gain=1., pan=0., players=1, p=None, human=.006, width=.6, skin=0.):
         r = s.song.rng
         for k in range(players):
             v = float(np.clip(dyn * r.uniform(.93, 1.05), .05, 1)); q = int(np.clip(round(v * 10) * 12, 24, 120))
@@ -75,6 +75,10 @@ class Bus(orch.Stem):
             elif kind == 'crash': y = _pk(_gm('drum', int(r.choice([49, 57])), q, 3.), -3, 0, q)
             elif kind == 'rev': y = _pk(_gm('119', 60, q, 2.), -2, 0, q)
             elif kind == 'wood': z = zones(p or 'woodblock'); f = z[r.randint(len(z))][2]; y = _pitched(f, round(float(r.choice([-17, -15, -12, -10])), 1)) / (meta(f)[2] * 2)
+            if skin:  # the soundfont's taiko is only a body: a real drum, struck hard and tuned up, gives it the skin, and a stick gives it the edge
+                fs = [f for _, _, f in zones('bassdrum') if ('_mp_' in f) == (v < .35)]; f = fs[r.randint(len(fs))]; d = _pitched(f, round((p or -4) + 9 + float(r.choice([-1, -.4, .3, 1])), 1))[:int(.6 * SR)] / (meta(f)[2] * 2)
+                d = d * np.exp(-np.arange(len(d)) / SR / .1)[:, None] * skin; n = min(len(d), len(y)); y = y.copy(); y[:n] += d[:n]
+                k_ = _stick(int(r.randint(6))); y[:len(k_)] += k_[:len(y)] * skin * .5 * v ** 2
             s.at(y[:len(y)], beat, gain * amp(v, 26) / players ** .6, np.clip(pan + (k / max(1, players - 1) - .5) * width, -1, 1) if players > 1 else pan, human * (1.4 if k else 1))
     def pat(s, kind, bar, steps, gain=1., lift=1., **k):  # sixteenths: X accent, x strong, o medium, g ghost
         for i, c in enumerate(steps):
@@ -88,6 +92,10 @@ class Bus(orch.Stem):
         if s.room: y = y + fftconvolve(y, hall(), axes=0)[:len(y)].astype('float32') * s.room
         return y * s.g
 DY = {'X': 1., 'x': .8, 'o': .6, 'g': .38}
+@lru_cache(None)
+def _stick(i):  # the click of wood on hide, six takes
+    r = np.random.RandomState(70 + i); t = np.arange(int(.07 * SR)) / SR; y = filt(r.randn(len(t))[:, None], 'bandpass', (900 + 90 * i, 4200))[:, 0] * np.exp(-t / .006) * .5
+    y += (np.sin(2 * pi * (610 + 37 * i) * t) * .3 + np.sin(2 * pi * (1130 + 61 * i) * t) * .2) * np.exp(-t / .014); return np.repeat((y * np.minimum(1, t / .0008))[:, None], 2, 1).astype('float32')
 def _pk(y, sh, *_):
     y = y if abs(sh) < .02 else soxr.resample(y, SR * 2 ** (round(sh, 1) / 12), SR); m = np.abs(y).max() or 1; on = int(np.argmax(np.abs(y).max(1) > .04 * m)); return y[max(0, on - 40):] / m * .5
 # ---- processing
@@ -130,6 +138,6 @@ def chain(songs):
     ks = list(songs); out = {}
     for i, k in enumerate(ks):
         n = songs[k].n; prev = raw[ks[i - 1]]; out[k] = {}
-        for st, y in raw[k].items(): z = y[:n].copy(); t = prev[st][n:]; z[:len(t)] += t[:n]; out[k][st] = z
+        for st, y in raw[k].items(): z = y[:n].copy(); t = prev[st][n:].copy(); own = y[n:]; m = int(.04 * SR); w = np.linspace(1, 0, m)[:, None]; t[:m] = t[:m] * (1 - w) + own[:m] * w; z[:len(t)] += t[:n]; out[k][st] = z
     return out
 def lufs(y): return pyloudnorm.Meter(SR).integrated_loudness(y)
