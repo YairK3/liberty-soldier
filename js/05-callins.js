@@ -153,7 +153,7 @@ function throwBeacon() {
   if (G.range?.trial === c.id) G.range.deployed = true;
   if (c.bonus) { G.bonus[c.id]--; buildActive(); }
   if (c.kind === 'nuke') { msg('NUKE INBOUND. Get clear!', '#ff5a3c'); AU.play('siren'); }
-  p.fireT = 0.3;
+  THR.lock = 0.3; // no shot until the arm is back (04n-throw)
   AU.play('throw');
 }
 

@@ -19,7 +19,7 @@ const THR = {
   flat: { e: 0.33, keep: 0.12, wall: 0.4, fric: 400, roll: 0, pad: 2, mg: 0 }, // bounces in the top-down view (b25Step)
   on: false, t: 0, air: false, eat: false, md: false, // the wind-up: key down, for how long, pressed in a dive, holding fire back, mouse last step
   q: 0, v: 0, show: 0, sw: 0,   // arm: -1 = wound back, 0 = rest, 1 = thrown through; its speed; seconds the empty hand still shows; last melee swing
-  kickT: -1,
+  kickT: -1, lock: 0,
   // the preview: points (x, y, height above 0), how many, where it first touches, where it ends
   P: new Float32Array(3 * 200), n: 0, touch: 0, wall: -1, x: 0, y: 0, hole: null, r: 0, sim: {}
 };
@@ -63,6 +63,7 @@ function thrUpdate(p, dt) {
       }
     }
   }
+  if (THR.lock > 0) { THR.lock -= dt; p.fireT = Math.max(p.fireT, dt + 0.001); } // just enough to hold fire: a longer fireT looks like a shot (muzzle flash, recoil)
   THR.show = Math.max(0, THR.show - dt);
   const to = THR.on ? -1 : CM.ready ? -0.6 : 0;
   THR.v += ((to - THR.q) * THR.w * THR.w - 2 * THR.z * THR.w * THR.v) * dt; THR.q = clamp(THR.q + THR.v * dt, -1.3, 1.3);

@@ -54,9 +54,11 @@ async function suite(page, name) {
   check(D.far > 340 && D.far < 375 && Math.abs(D.still - 320) < 3, 'a sprint carries a throw a little further', D);
   check(D.kick > 80 && D.kick < 220, 'a melee swing knocks a live grenade away', D);
   const S = await page.evaluate(() => { const o = {}; let p = LAB(); const c = CALLIN_BY_ID.precision || CALLINS.find(c => c.kind === 'precision'); const go = () => { G.cd[c.id] = 0; CM.ready = c; if (!G.active.includes(c)) G.active.push(c); STEPS(20); o.cock = THR.q; throwBeacon(); return G.beacons[0]; };
+    { go(); mouse.consumed = false; mouse.down = true; const a = p.weapons[0].ammo; STEPS(14); o.lock = p.weapons[0].ammo === a; STEPS(12); o.lock = o.lock && p.weapons[0].ammo < a; mouse.down = false; p = LAB(); }
     const t0 = () => beaconTarget(c).flight; CM.ready = c; const fl = t0(); let b = go(); o.push = !!b && Math.abs(b.flight - fl) < 0.02; let up = 0, q = 0; for (let i = 0; i < 40 && !b.landed; i++) { STEPS(1); up = Math.max(up, b.h); q = Math.max(q, THR.q); } o.up = up; o.q = q; o.at = Math.hypot(b.x - b.tx, b.y - b.ty); o.h = b.h; o.swing = Math.abs(thrBeaconRot(b));
     p = LAB(); const a = spawnAlien('brute', 1710, 1500, true, true); a.keep = 1; a.emerge = 0; a.hp = a.max = 1e6; a.stun = 99; b = go(); for (let i = 0; i < 60 && !b.landed; i++) STEPS(1); o.stuck = thrStuck(b); const s = thrStuckAt(b); o.on = Math.hypot(s.x - a.x, s.y - a.y) < a.r; o.mid = b.x === a.x || !b.landed || (STEPS(1), Math.hypot(b.x - a.x, b.y - a.y) < 6); return o; });
   check(S.push && S.cock < -0.5 && S.q > 0.5 && S.up > 30 && S.at < 1 && S.h === 0 && S.swing > 0.2, 'a beacon is whipped out, flies as long as before, bites and quivers', S);
+  check(S.lock, 'no shot for 0.3 s after a beacon throw', S);
   check(S.stuck && S.on && S.mid, 'it sticks where it hit; the strike still follows the middle of the enemy', S);
   await page.evaluate(() => { LAB(); AIM(120, 60); STEPS(1); G.cam.x = G.player.x; KEY(true); STEPS(25); draw(1 / 60); KEY(false); for (let i = 0; i < 6; i++) { STEPS(15); draw(1 / 60); } });
   check(true, 'it draws');
