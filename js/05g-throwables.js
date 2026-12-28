@@ -108,6 +108,7 @@ function thwChoirPop(q) {
 
 /* ---------- Pinions ---------- */
 const THW_KNIFE = {
+  dark: true, // not a tracer: no streak (08h), no glow (08-fx)
   end(b, a) {
     const S = THW.knife;
     if (a) {
@@ -193,7 +194,7 @@ function thwWell(s) {
     const f = ((i / 9 + s.t * 0.9) % 1), r = R * (1 - f) * 0.96 + 8, a0 = i * 2.4 + s.t * (2 + 5 * f), al = Math.sin(f * Math.PI) * (0.3 + 0.3 * j);
     ctx.strokeStyle = 'rgba(' + (i % 3 ? '150,120,255' : '215,190,255') + ',' + al + ')'; ctx.lineWidth = 1 + 3 * f; ctx.beginPath(); ctx.arc(s.x, y, r, a0, a0 + 1.1 - f * 0.3); ctx.stroke();
   }
-  const rr = 26 - 8 * j; g = ctx.createRadialGradient(s.x, y, rr * 0.5, s.x, y, rr * 1.7); g.addColorStop(0, 'rgba(190,160,255,0)'); g.addColorStop(0.35, 'rgba(225,205,255,' + 0.75 * k + ')'); g.addColorStop(1, 'rgba(110,70,230,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x, y, rr * 1.7, 0, TAU); ctx.fill();
+  const rr = 26 - 8 * j; g = ctx.createRadialGradient(s.x, y, rr * 0.5, s.x, y, rr * 1.7); g.addColorStop(0, 'rgba(190,160,255,0)'); g.addColorStop(0.35, 'rgba(225,205,255,' + (0.3 + 0.45 * j) * k + ')'); g.addColorStop(1, 'rgba(110,70,230,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x, y, rr * 1.7, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = go; ctx.lineCap = 'butt';
   ctx.strokeStyle = 'rgba(255,90,60,' + (0.25 + 0.35 * j + 0.15 * Math.sin(G.t * 14)) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([7, 6]); ctx.beginPath(); ctx.arc(s.x, y, s.br, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
 }
@@ -218,7 +219,7 @@ function thwSong(q) { // rings of sound running out over the ground
 function thwGlint(q) { const p = G.player, near = d2(p.x, p.y, q.x, q.y) < 220 * 220, y = thwUp(q.x, q.y); ctx.strokeStyle = 'rgba(190,230,255,' + (near ? 0.45 + 0.25 * Math.sin(G.t * 5 + q.x) : 0.18) + ')'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(q.x, y, 10, 0, TAU); ctx.stroke(); }
 
 gearOn('lights', (L, E, vis) => {
-  for (const s of THW.sinks) if (vis(s.x, s.y, 200)) { const j = s.t / s.max; L(s.x, s.y, 150 + 40 * Math.sin(s.t * 20), '150,120,255', 0.55 + 0.4 * j); E(s.x, thwUp(s.x, s.y, 16), 20 + 14 * j, '190,165,255', 0.9); }
+  for (const s of THW.sinks) if (vis(s.x, s.y, 200)) { const j = s.t / s.max; L(s.x, s.y, 150 + 40 * Math.sin(s.t * 20), '150,120,255', 0.55 + 0.4 * j); E(s.x, thwUp(s.x, s.y, 16), 13 + 16 * j * j, '190,165,255', 0.45 + 0.5 * j * j); }
   for (const b of THW.burns) if (vis(b.x, b.y, 160)) { const f = 0.85 + 0.15 * Math.sin(G.t * 40); L(b.x, b.y, 190 * f, '255,165,80', 0.95); E(b.x, thwUp(b.x, b.y, b.z + 7), 24 * f, '255,205,130', 1); }
   for (const q of THW.lures) if (vis(q.x, q.y, 120)) { const f = 0.5 + 0.5 * Math.sin(q.ph * TAU * 2); L(q.x, q.y, 100, '130,240,222', 0.35 + 0.25 * f); E(q.x, thwUp(q.x, q.y, 25), 7, '140,245,228', 0.5 + 0.4 * f); }
   if (!V25.on) for (const n of G.nades) if (n.k === 'sinkhole') E(n.x, n.y - (n.h || 0), 9, '170,140,255', 0.7);

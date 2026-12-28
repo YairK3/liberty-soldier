@@ -14,6 +14,7 @@
   mat25('thwBell', { col: '#d0a040', rough: 0.24, metal: 0.95, det: 'metal', wear: 0.3 });
   mat25('thwBlade', { col: '#aab4be', rough: 0.2, metal: 0.95, det: 'metal', wear: 0.4 });
   mat25('thwEdge', { col: '#e6edf2', rough: 0.14, metal: 0.9, det: 'metal', wear: 0 });
+  const flat = h => [[0, 0, 1, h], [0, 0, -1, h]]; // a slice of a fat ellipsoid: very thin ellipsoids give streaky shadows
   const ring = (n, f, o = 0) => { for (let k = 0; k < n; k++) { const a = k / n * TAU + o; f(Math.cos(a), Math.sin(a), a * D, k); } };
 
   /* ---------- Sinkhole: two weighted half shells round a core, long axis x. open = how far the shells have parted ---------- */
@@ -40,7 +41,7 @@
       const r = on ? [4.0, 7.0, 7.9] : [3.8, 5.7, 5.9], z = on ? [3.4, 3.6, 0.2] : [3.6, 4.0, 1.3];
       M.chain([0, 1, 2].map(i => [c * r[i], s * r[i], z[i]]), [0.85, 0.75, 0.3], { m: 'steel' }); M.sph([c * r[1], s * r[1], z[1]], 0.95, { m: 'gun' });
       M.box([c * 3.9, s * 3.9, z[0]], [1.0, 1.05, 0.9], 0.25, { m: 'gun', rot: [0, 0, d] }); }));
-    if (on) M.group('melt', () => { M.ell([0, 0, 0.8], [7.6, 7.2, 0.45], { m: 'thwHotSteel', disp: '0.25*sin(P.x*1.3)*sin(P.y*1.5+1.0)' }); M.ell([0, 0, 1.05], [5.4, 5.1, 0.42], { m: 'thwMelt' }); });
+    if (on) M.group('melt', () => { M.ell([0, 0, 0.8], [7.6, 7.2, 4], { m: 'thwHotSteel', clip: flat(0.4), disp: '0.25*sin(P.x*1.3)*sin(P.y*1.5+1.0)' }); M.ell([0, 0, 1.05], [5.4, 5.1, 4], { m: 'thwMelt', clip: flat(0.4) }); });
   }
 
   /* ---------- Choirboy: a plump little loudhailer. Folded: a teal tin with a brass mouth; up: three legs and three bells ---------- */
@@ -62,7 +63,7 @@
 
   /* ---------- Pinions: a throwing knife shaped like a flight feather, blade forward (+x), middle at the origin ---------- */
   function knife(M) {
-    M.group('blade', () => { M.ell([2.0, 0, 0], [7.4, 2.2, 0.62], { m: 'thwBlade' }); M.ell([2.2, 0, 0], [7.5, 2.4, 0.2], { m: 'thwEdge' });
+    M.group('blade', () => { M.ell([2.0, 0, 0], [7.4, 2.2, 2.0], { m: 'thwBlade', clip: flat(0.5) }); M.ell([2.2, 0, 0], [7.5, 2.4, 2.0], { m: 'thwEdge', clip: flat(0.2) });
       for (const s of [-1, 1]) for (let i = 0; i < 3; i++) M.box([-1.6 + i * 2.6, s * 2.25, 0], [0.95, 0.2, 1], 0.02, { m: 'black', sub: 1, rot: [0, 0, s * 34] }); // the barbs of the feather
       M.cap([-3.5, 0, 0.42], [7.6, 0, 0.12], 0.36, { m: 'gun' }); });
     M.group('grip', () => { M.cap([-8.2, 0, 0], [-3.6, 0, 0], 0.85, { m: 'gun' }); for (let i = 0; i < 4; i++) M.tor([-7.6 + i * 1.15, 0, 0], 0.85, 0.24, { m: 'red', rot: [0, 90, 0] }); M.tor([-9.9, 0, 0], 1.35, 0.42, { m: 'steel' });

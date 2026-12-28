@@ -320,7 +320,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     else if (b.flame) { L(b.x, b.y, 70, '255,130,40', 0.22); E(b.x, by, 22, '255,150,60', 0.3); }
     else if (b.blast) { L(b.x, b.y, 90, '255,160,70', 0.6); E(b.x, by, 24, '255,180,90', 1); }
     else if (b.pierce) { L(b.x, b.y, 110, '140,220,255', 0.7); E(b.x, by, 30, '180,240,255', 1); }
-    else E(b.x, by, 9, '255,220,140', 0.7);
+    else if (!(b.g && b.g.dark)) E(b.x, by, 9, '255,220,140', 0.7);
   }
   // stratagem effects
   for (const g of G.gas) { const f = Math.min(1, g.life / 1.5); L(g.x, g.y, g.r * 1.5, '130,220,90', 0.16 * f); E(g.x, g.y, g.r * 0.9, '140,230,90', 0.18 * f); } // toxic glow on the ground
