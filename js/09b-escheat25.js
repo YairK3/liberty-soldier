@@ -8,14 +8,21 @@
    Everything above (hull, furnace house, stack, mask, chimneys) is scenery that fades when it stands over the soldier.
    Sprites: assets/painted/e25-*.webp, layouts in escheat.json, baked by tools/bake/escheat25.sh and drawn with the pl25 helpers
    (07p-player25). The hull turns in 24 notches: the drawn heading clunks from one to the next, as a machine this size would.
+   What it shows of the fight (all read from the boss, never written): B.rearUp (stomp), B.beamTell / beamOn / beamA / beamL (Audit),
+   B.salvo (mortar slag), B.legBroke / legHp, B.kneel or B.stag (on its knees), B.phase and B.hot (burning, then overheated), B.dead.
+   Pose: S.dz lowers or lifts the hull, S.hx/hy lean it round its hips and S.tx/ty lean the tower (world units sideways per unit of
+   height; the tower hangs on a loose spring, so it whips and rocks after every blow). e25Pt gives the place of any point of the model in
+   that pose; e25Lean puts it on the sprites.
    Hooks: 04i drawColoGround (e25Ground: queues everything), drawColoAir (e25Air: smoke, marks), coloLights (e25Lights), updateColossi
-   (e25Tick, cosmetic, own random stream), spawnColossus (e25Preload); 09b-director dirShot (e25Shot). */
+   (e25Tick, cosmetic, own random stream), spawnColossus (e25Preload); 09b-director dirShot (e25Shot); 09-render after the light pass
+   (e25Over: beam, fire, glowing seams, slag; nothing there is dimmed by the night). */
 const E25 = {
   K: 5, HIP: [43, 77, 250], ANKLE: 31, TH: 135, SH: 300, TOP: 1400, // hip in the hull's frame, ankle height, bone lengths
   names: ['e25-tower', 'e25-hull', 'e25-hopper', 'e25-gun', 'e25-foot', 'e25-thigh', 'e25-shin', 'e25-fallen', 'e25-slump'],
   CH: [[-25, -33, 1362], [-32, 22, 1272], [28, -27, 1202]], // chimney mouths
-  FALL: 0.55, HIT: 2.15, KEEP: 40, // death: the tower starts to go, hits the ground; seconds until the wreck has faded
-  SM: [], rnd: mulberry32(0xe25), ok: false, asked: false, lay: null
+  FALL: 1.35, HIT: 3.0, KEEP: 40, // death: the furnace runs away until the tower starts to go, it hits the ground; seconds until the wreck has faded
+  MASK: [84, 0, 945], REAR: 0.3, // where the beam comes out; how far it leans back when it rears
+  SM: [], SC: [], BM: [], Q: [], GL: [], gn: 0, spr: null, rnd: mulberry32(0xe25), ok: false, asked: false, lay: null
 };
 const e25Lit = () => typeof lit25Enabled === 'function' && lit25Enabled();
 function e25Files() { const o = [], lit = e25Lit(); for (const n of E25.names) { o.push(n, n + '-s', n + '-g'); if (lit) o.push(n + '-n', n + '-h'); } return o.filter(f => !/(foot|thigh|shin)-g$/.test(f)); }
@@ -33,24 +40,45 @@ function e25Ready() { return is25d() && E25.ok && P25.on && paintOn() && pl25Ok(
 
 const e25Ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 /* drawing state of one boss, made on first use */
-function e25St(B) { return B.e25 || (B.e25 = { y: pl25Yaw(B.ang, 24), y0: 0, yt: 1, a: B.ang, dz: 0, sx: 0, sy: 0, vz: 0, op: 0, wake: -1, dir: 1, up: [0, 0, 0, 0], hop: {}, top: {}, legs: [{}, {}, {}, {}], smk: 0, hit: false, kick: 0 }); }
+function e25St(B) { return B.e25 || (B.e25 = { y: pl25Yaw(B.ang, 24), y0: 0, yt: 1, a: B.ang, dz: 0, sx: 0, sy: 0, vz: 0, op: 0, wake: -1, dir: 1, up: [0, 0, 0, 0], hop: {}, top: {}, legs: [{}, {}, {}, {}], smk: 0, hit: false, kick: 0,
+  dzs: 0, hx: 0, hy: 0, jx: 0, jy: 0, jvx: 0, jvy: 0, tx: 0, ty: 0, tvx: 0, tvy: 0, ru: 0, kn: 0, kv: 0, bk: [0, 0, 0, 0], drag: [null, null, null, null], bon: 0, btl: 0, hot: 0, burn: 0, ph: 1, surge: 0, mz: [0, 0, 0], al: 1 }); }
 
 /* ---------- pose ---------- */
 const E25L = [0, 1, 2, 3].map(() => ({ hx: 0, hy: 0, hz: 0, kx: 0, ky: 0, kz: 0, ax: 0, ay: 0, az: 0, yt: 0, pt: 0, ys: 0, ps: 0, fy: 0, out: 0 }));
-/* leg i: hip on the hull, ankle over the foot, knee bent up and outward */
+/* a point of the model (forward, right, up; world units) where the pose puts it now. Shared result: x, y on the ground plan, z absolute */
+const E25P = { x: 0, y: 0, z: 0 };
+function e25Pt(B, f, r, z) {
+  const S = e25St(B), ca = Math.cos(S.a), sa = Math.sin(S.a), g = groundZ(B.x, B.y); let x = ca * f - sa * r, y = sa * f + ca * r; const o = E25P;
+  if (B.dead && B.deadT > E25.FALL && z > 320) { const th = e25Tilt(B), c = Math.cos(th), s = Math.sin(th) * S.dir, h = z - 320; o.x = B.x + S.sx + c * x + s * h; o.y = B.y + S.sy + y; o.z = g + 320 + S.dz + c * h - s * x; return o; }
+  const low = z < 210 ? 0.35 : 1, h1 = (Math.min(z, 320) - 250) * low, h2 = Math.max(0, z - 320), up = z > 320 ? x * S.tx + y * S.ty : (x * S.hx + y * S.hy) * low; // the belly swings less than the hull
+  o.z = g + z + S.dz - up; o.x = B.x + S.sx + x + S.hx * h1 + S.tx * h2; o.y = B.y + S.sy + y + S.hy * h1 + S.ty * h2; return o;
+}
+/* the same lean on a sprite, inside pl25Begin: pivot z0 above the ground (already moved sideways by ox, oy there), leaning lx, ly per unit of height */
+function e25Lean(lx, ly, z0, ox, oy) {
+  if (Math.abs(lx) + Math.abs(ly) < 0.002 && !ox && !oy) return; const KY = V25.KY, KZ = V25.KZ, P = PL25;
+  if (P.shade) { const z = z0 + P.z, x0 = z * P.sx, y0 = z * P.sy * KY, q = P.sx * P.sx + P.sy * P.sy, a = lx * P.sx / q, b = ly * P.sx / q, c = lx * P.sy / q, d = ly * P.sy / q; // on the ground: the shadow of the axis swings along
+    ctx.translate(x0 + ox, y0 + oy * KY); ctx.transform(1 + a, b * KY, c / KY, 1 + d, 0, 0); ctx.translate(-x0, -y0); return; }
+  ctx.transform(...e25LeanM(lx, ly, z0 + P.z, ox, oy));
+}
+function e25LeanM(lx, ly, z, ox, oy) { const KY = V25.KY, KZ = V25.KZ, y = -z * KZ, d = Math.sqrt(Math.max(0.5, 1 - lx * lx - ly * ly)) - ly * KY / KZ; return [1, lx * KZ, -lx / KZ, d, ox + lx * y / KZ, y + oy * KY - d * y]; }
+/* leg i: hip on the hull, ankle over the foot, knee bent up and outward. A broken one lies stretched out where it is dragged */
 function e25Leg(B, i) {
-  const S = e25St(B), L = E25L[i], f = B.feet[i], sx = i < 2 ? 1 : -1, sy = i % 2 ? 1 : -1, ca = Math.cos(S.a), sa = Math.sin(S.a), g = groundZ(B.x, B.y);
-  const lx = sx * E25.HIP[0], ly = sy * E25.HIP[1]; L.hx = B.x + S.sx + ca * lx - sa * ly; L.hy = B.y + S.sy + sa * lx + ca * ly; L.hz = g + E25.HIP[2] + S.dz;
-  const sq = B.dead ? clamp(-S.dz / 190, 0, 1) : 0, ox = ca * sx * 0.55 - sa * sy, oy = sa * sx * 0.55 + ca * sy, ol = Math.hypot(ox, oy); // the way this leg points
-  const fx = f.x + ox / ol * 70 * sq, fy = f.y + oy / ol * 70 * sq; // the feet skid out as it goes down
-  L.up = Math.max(0, (B.lift[i] || 0)) * 62; L.ax = fx; L.ay = fy; L.az = groundZ(fx, fy) + E25.ANKLE + L.up;
-  const dx = L.ax - L.hx, dy = L.ay - L.hy, dz = L.az - L.hz, d = clamp(Math.hypot(dx, dy, dz), E25.SH - E25.TH + 2, E25.SH + E25.TH - 2), ux = dx / d, uy = dy / d, uz = dz / d;
+  const S = e25St(B), L = E25L[i], f = B.feet[i], sx = i < 2 ? 1 : -1, sy = i % 2 ? 1 : -1, ca = Math.cos(S.a), sa = Math.sin(S.a);
+  const lx = sx * E25.HIP[0], ly = sy * E25.HIP[1], h0 = e25Pt(B, lx, ly, E25.HIP[2]); L.hx = h0.x; L.hy = h0.y; L.hz = h0.z;
+  const sq = B.dead ? clamp(-S.dz / 190, 0, 1) : 0, ox = ca * sx * 0.55 - sa * sy, oy = sa * sx * 0.55 + ca * sy, ol = Math.hypot(ox, oy), nx = ox / ol, ny = oy / ol; // the way this leg points
+  const D = S.bk[i] > 0 && S.drag[i], ru = sx > 0 ? S.ru : 0; let fx = f.x + nx * 70 * sq, fy = f.y + ny * 70 * sq; // the feet skid out as it goes down
+  if (D) { const q = e25Ease(S.bk[i]); fx = lerp(f.x, D.x, q); fy = lerp(f.y, D.y, q); }
+  L.up = D ? 0 : Math.max(0, (B.lift[i] || 0)) * 62 * (1 - ru) + ru * (150 + 7 * Math.sin(G.t * 23 + i * 2)); if (ru) { fx += (L.hx + nx * 40 - fx) * 0.35 * ru; fy += (L.hy + ny * 40 - fy) * 0.35 * ru; }
+  const min = E25.SH - E25.TH + 3; let fz = groundZ(fx, fy) + E25.ANKLE * (D ? 1 - 0.45 * S.bk[i] : 1) + L.up;
+  for (let k = 0; k < 24 && Math.hypot(fx - L.hx, fy - L.hy, fz - L.hz) < min; k++) { fx += nx * 8; fy += ny * 8; } // hull down low: the foot slides out to make room for the leg
+  L.ax = fx; L.ay = fy; L.az = fz;
+  const dx = L.ax - L.hx, dy = L.ay - L.hy, dz = L.az - L.hz, d = clamp(Math.hypot(dx, dy, dz), min - 1, E25.SH + E25.TH - 2), ux = dx / d, uy = dy / d, uz = dz / d;
   const a = (E25.TH * E25.TH - E25.SH * E25.SH + d * d) / (2 * d), h = Math.sqrt(Math.max(0, E25.TH * E25.TH - a * a));
-  let bx = ox / ol, by = oy / ol, bz = 0; const k = bx * ux + by * uy; bx -= ux * k; by -= uy * k; bz -= uz * k; const bl = Math.hypot(bx, by, bz) || 1;
+  let bx = nx, by = ny, bz = 0; const k = bx * ux + by * uy; bx -= ux * k; by -= uy * k; bz -= uz * k; const bl = Math.hypot(bx, by, bz) || 1;
   L.kx = L.hx + ux * a + bx / bl * h; L.ky = L.hy + uy * a + by / bl * h; L.kz = L.hz + uz * a + bz / bl * h;
   const o = (p, q, r) => { const l = Math.hypot(p, q); return [Math.atan2(q, p), Math.atan2(r, l)]; };
   let t = o(L.kx - L.hx, L.ky - L.hy, L.kz - L.hz); L.yt = t[0]; L.pt = t[1]; t = o(L.ax - L.kx, L.ay - L.ky, L.az - L.kz); L.ys = t[0]; L.ps = t[1];
-  L.fy = Math.atan2(oy, ox); L.out = oy; return L;
+  L.fy = Math.atan2(oy, ox) + (D ? 0.5 * S.bk[i] : 0); L.out = D ? L.ay - B.y : oy; return L;
 }
 
 /* ---------- drawing (called by the depth queue: first a shadow pass, then the bodies) ---------- */
@@ -60,7 +88,7 @@ function e25Limb(name, x, y, h, yaw, pit) {
   const c = pl25Yaw(yaw, n), y0 = c / n * TAU, p0 = P[r] * Math.PI / 180, J = m.J * E25.K, dx = x - PL25.x, dy = y - PL25.y, dz = h - PL25.gz;
   if (PL25.shade) { pl25Cell(name, r * n + c, dx, dy, dz - J, null, E25.K); return; }
   const ax = Math.cos(p0) * Math.cos(y0), ay = Math.cos(p0) * Math.sin(y0) * V25.KY - Math.sin(p0) * V25.KZ, bx = Math.cos(pit) * Math.cos(yaw), by = Math.cos(pit) * Math.sin(yaw) * V25.KY - Math.sin(pit) * V25.KZ;
-  const rot = clamp(angDiff(Math.atan2(ay, ax), Math.atan2(by, bx)), -0.35, 0.35), k = clamp(Math.hypot(bx, by) / Math.max(0.1, Math.hypot(ax, ay)), 0.8, 1.25), sx = dx, sy = dy * V25.KY - dz * V25.KZ; // k: the foreshortening between the two pitches
+  const rot = clamp(angDiff(Math.atan2(ay, ax), Math.atan2(by, bx)), -0.6, 0.6), k = clamp(Math.hypot(bx, by) / Math.max(0.1, Math.hypot(ax, ay)), 0.7, 1.4), sx = dx, sy = dy * V25.KY - dz * V25.KZ; // k: the foreshortening between the two pitches
   ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.atan2(by, bx)); ctx.scale(k, 1); ctx.rotate(-Math.atan2(by, bx) + rot); ctx.translate(-sx, -sy);
   pl25Cell(name, r * n + c, dx, dy, dz - J, null, E25.K); ctx.restore();
 }
@@ -76,21 +104,24 @@ function e25Part(name, S, off, a) {
   const t = S.yt; if (t < 1 && !PL25.shade) { PL25.a = a * Math.min(1, 2 - 2 * t); pl25Cell(name, S.y0 + off, 0, 0, 0, null, E25.K); PL25.a = a * Math.min(1, 2 * t); } else PL25.a = a;
   pl25Cell(name, (t < 0.5 && PL25.shade ? S.y0 : S.y) + off, 0, 0, 0, null, E25.K); PL25.a = a;
 }
+/* glow of a leaning part: its record for the bloom map (pl25GlowAll) gets the same matrix, and a copy is kept to light the sheet up again after the light pass (e25Over) */
+function e25Glow1(n0, l) { const P = PL25, m = e25LeanM(l[0], l[1], l[2] + P.z, l[3], l[4]); for (let j = n0; j < P.gn; j++) { const e = P.G[j], q = E25.GL[E25.gn] || (E25.GL[E25.gn] = {}); E25.gn++; e.m = m; Object.assign(q, e); } }
+const E25LN = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]; // lean of belly, hull and tower this frame, as e25Lean takes it
+function e25Leans(S) { const [a, b, c] = E25LN; a[0] = S.hx * 0.35; a[1] = S.hy * 0.35; a[2] = 250; a[3] = a[4] = 0; b[0] = S.hx; b[1] = S.hy; b[2] = 250; b[3] = b[4] = 0; c[0] = S.tx; c[1] = S.ty; c[2] = 320; c[3] = S.hx * 70; c[4] = S.hy * 70; }
+function e25Leant(name, S, off, a, l) { ctx.save(); const n = PL25.gn; e25Lean(...l); e25Part(name, S, off, a); ctx.restore(); if (!PL25.shade) e25Glow1(n, l); }
 function e25DrawBody(B) {
-  const S = e25St(B), ca = Math.cos(S.a), sa = Math.sin(S.a), low = B.dead ? S.al * (1 - e25Ease((B.deadT - 0.5) / 0.5)) : v25Fade(S.hop, B.x, B.y, 85, 330), top = B.dead ? 0 : v25Fade(S.top, B.x, B.y, 100, E25.TOP);
-  const furn = B.dead ? Math.max(0, 1 - B.deadT) : 0.72 + 0.14 * Math.sin(G.t * 5) + 0.08 * Math.sin(G.t * 13.7), tl = B.tell > 0 ? 0.5 + 0.5 * Math.sin(G.t * 20) : 0, fl = B.flash > 0 && !B.dead ? 0.22 : 0;
-  const gun = () => { if (B.dead) return; const x = ca * 72, y = sa * 72, i = pl25Yaw(B.gunA, 32), r = S.kick * 9, z = PL25.z; PL25.a = Math.max(low, 0.75); PL25.ga = 0.9;
-    if (B.gunDead) return; PL25.fl = B.gun.flash > 0 ? 0.8 : 0; PL25.z = 0; pl25Cell('e25-gun', i, x - Math.cos(B.gunA) * r, y - Math.sin(B.gunA) * r, S.dz * 0.4, null, E25.K); PL25.z = z; };
-  pl25Begin(B.x + S.sx, B.y + S.sy, S.dz); PL25.ga = furn;
+  const S = e25St(B), ca = Math.cos(S.a), sa = Math.sin(S.a), low = B.dead ? S.al * (1 - e25Ease((B.deadT - 0.5) / 0.5)) : v25Fade(S.hop, B.x, B.y, 85, 330), top = B.dead ? S.al : v25Fade(S.top, B.x, B.y, 100, E25.TOP); S.lowA = low; S.topA = top;
+  const run = B.dead ? e25Ease(B.deadT / E25.FALL) * clamp((E25.HIT - B.deadT) / 0.8, 0, 1) : 0, furn = B.dead ? 0.3 + 0.7 * run * (0.6 + 0.4 * Math.sin(G.t * 47)) : clamp(0.72 + 0.14 * Math.sin(G.t * 5) + 0.08 * Math.sin(G.t * 13.7) + 0.4 * S.hot + 0.5 * S.surge, 0, 1.3), tl = B.tell > 0 ? 0.5 + 0.5 * Math.sin(G.t * 20) : 0, fl = B.flash > 0 && !B.dead ? 0.22 : 0; e25Leans(S);
+  const gun = () => { if (B.dead) return; const q = e25Pt(B, 72, 0, 100), i = pl25Yaw(B.gunA, 32), r = S.kick * 9, z = PL25.z, x = q.x - B.x - S.sx, y = q.y - B.y - S.sy; PL25.a = Math.max(low, 0.75); PL25.ga = 0.9;
+    if (B.gunDead) return; PL25.fl = B.gun.flash > 0 ? 0.8 : 0; PL25.z = 0; pl25Cell('e25-gun', i, x - Math.cos(B.gunA) * r, y - Math.sin(B.gunA) * r, Math.max(-6, S.dz * 0.4 + S.ru * 70), null, E25.K); PL25.z = z; };
+  pl25Begin(B.x + S.sx, B.y + S.sy, S.dz); PL25.ga = furn; const dz = S.dz, hz = Math.max(dz, -22); // on its knees the hull comes down over the belly, which can't sink into the ground
   if (sa <= 0) gun(); PL25.fl = fl; PL25.ga = furn;
-  if (low > 0.01) e25Part('e25-hopper', S, S.op > 0.5 ? PL25.meta['e25-hopper'].yaws : 0, low);
-  if (!PL25.shade && !B.dead && (tl > 0 || S.op > 0)) { PL25.a = 1; pl25Lamp(S.a, [30, 0, 60 - S.dz], '255,90,40', 90, (0.25 + 0.35 * tl + 0.3 * S.op) * low); }
+  if (low > 0.01) { if (!B.dead) PL25.z = hz; e25Leant('e25-hopper', S, S.op > 0.5 ? PL25.meta['e25-hopper'].yaws : 0, low, E25LN[0]); PL25.z = dz; }
+  if (!PL25.shade && !B.dead && (tl > 0 || S.op > 0)) { PL25.a = 1; pl25Lamp(S.a, [30, 0, 60 - S.dz], '255,90,40', 90 + 40 * S.kn, (0.25 + 0.35 * tl + 0.3 * S.op + 0.3 * S.kn) * low); }
   if (sa > 0) gun(); PL25.fl = fl; PL25.ga = furn;
   if (B.dead && B.deadT >= E25.HIT) { pl25End(); PL25.fl = 0; return; }
-  e25Part('e25-hull', S, 0, B.dead ? S.al : S.hop.fa);
-  if (B.dead) e25Topple(B, S); else e25Part('e25-tower', S, 0, top);
-  if (!PL25.shade && !B.dead) { // warning lamps turning on the hull corners and the mast
-    PL25.a = 1; const sp = G.t * (B.tell > 0 || B.open > 0 ? 9 : 2.6); for (const [x, y, z, w] of [[0, 77, 287, low], [0, -77, 287, low], [35, 25, 1253, top], [65, 55, 1057, top], [65, -55, 1057, top]]) { const b = Math.pow(Math.max(0, Math.sin(sp + z * 0.01 + y)), 3); if (b > 0.03) pl25Lamp(S.a, [x, y, z], z > 1200 ? '255,70,50' : '255,190,90', 34, b * w); } }
+  e25Leant('e25-hull', S, 0, B.dead ? S.al : S.hop.fa, E25LN[1]);
+  if (B.dead && B.deadT > E25.FALL) e25Topple(B, S); else e25Leant('e25-tower', S, 0, top, E25LN[2]);
   pl25End(); PL25.fl = 0;
 }
 /* the tower keels over in the plane of the screen: what was its height lies along x, stretched out of the foreshortening */
@@ -103,7 +134,7 @@ function e25Topple(B, S) {
 function e25DrawWreck(k, B) { // k 0 = the hull on its broken legs, 1 = the tower beside it
   const S = e25St(B), y = B.y + (k ? 26 : 0), x = B.x + (k ? S.dir * 40 : 0), p = G.player; pl25Begin(x, y, 0);
   let a = S.al; if (!p.dead && p.y < y && p.y > y - 190 && (k ? (p.x - x) * S.dir > -20 && (p.x - x) * S.dir < 1060 : Math.abs(p.x - x) < 170)) a *= 0.55;
-  PL25.a = a; PL25.ga = clamp(1.2 - (B.deadT - E25.HIT) / 22, 0.1, 1) * (0.8 + 0.2 * Math.sin(G.t * 6 + k)); pl25Cell(k ? 'e25-fallen' : 'e25-slump', k ? (S.dir > 0 ? 0 : 1) : pl25Yaw(B.ang, PL25.meta['e25-slump'].yaws), 0, 0, 0, null, E25.K); pl25End();
+  PL25.a = a; PL25.ga = clamp(1.5 - (B.deadT - E25.HIT) / 20, 0.1, 1.4) * (0.8 + 0.2 * Math.sin(G.t * 6 + k)); pl25Cell(k ? 'e25-fallen' : 'e25-slump', k ? (S.dir > 0 ? 0 : 1) : pl25Yaw(B.ang, PL25.meta['e25-slump'].yaws), 0, 0, 0, null, E25.K); pl25End();
 }
 pl25Shadows('e25DrawLeg', 'e25DrawBody', 'e25DrawWreck');
 
@@ -122,22 +153,32 @@ function e25Air(B, vis) { // smoke above everything, then the marks
     g.save(); v25Up(g, q.x, q.y, q.h); g.rotate(q.a + k * q.w); g.globalAlpha = q.al * Math.min(1, k * 7) * Math.pow(1 - k, 1.2); g.drawImage(smokeSprite(q.c, q.v % FX.smokeMask.length), -s, -s, s * 2, s * 2); g.restore(); }
   g.globalAlpha = 1; if (!B.dead) e25Marks(B); return true;
 }
-/* brackets on what is worth shooting right now: the chin gun, the open belly, the furnace core while you stand behind it */
+/* brackets on what is worth shooting right now: the chin gun, the legs that can still be broken, the open belly, the furnace core while you
+   stand behind it (from the sides too once it overheats), and all of it while it is down on its knees */
 function e25Mark(x, y, z, r, w, col, a) {
   const g = ctx; g.save(); v25Up(g, x, y, z); g.globalAlpha = a; g.lineCap = 'round';
   for (let p = 0; p < 2; p++) { g.strokeStyle = p ? col : 'rgba(20,6,2,.75)'; g.lineWidth = p ? 2.6 : 5.4; g.beginPath(); for (let i = 0; i < 4; i++) { const a0 = w + i / 4 * TAU; g.moveTo(Math.cos(a0 - 0.42) * r, Math.sin(a0 - 0.42) * r); g.arc(0, 0, r, a0 - 0.42, a0 + 0.42); } g.stroke(); }
   g.restore();
 }
+function e25Weak(B, out) { // what the marks show: [what, x, y, height above the ground, radius, strength 0..1, hot 0/1]
+  out.length = 0; if (!B.awake || B.dead) return out; const p = G.player, ca = Math.cos(B.ang), sa = Math.sin(B.ang), down = B.stag > 0 || B.kneel > 0;
+  if (!B.gunDead) out.push(['gun', B.x + ca * 72, B.y + sa * 72, 24, 25, 0.85, 0]);
+  for (let i = 0; i < 4; i++) if (B.legHp && B.legHp[i] > 0 && !(B.legBroke && B.legBroke[i])) { const L = B.legs[i]; out.push(['leg', L.x, L.y, 26, 20, down ? 1 : B.legs[i].flash > 0 ? 1 : 0.55, down ? 1 : 0]); }
+  if (B.open > 0 || down) out.push(['belly', B.x, B.y, 60, 66, 1, 1]);
+  const off = Math.abs(angDiff(B.ang, Math.atan2(p.y - B.y, p.x - B.x))), k = down ? 1 : B.open > 0 ? 0 : clamp((off - (B.hot > 0 || B.phase > 2 ? 1.05 : 2.1)) / 0.3, 0, 1); if (k > 0) out.push(['core', B.x - ca * 62, B.y - sa * 62, 72, 38, k, 1]);
+  return out;
+}
+const E25WK = [];
 function e25Marks(B) {
-  if (!B.awake) return; const p = G.player, z = groundZ(B.x, B.y) + V25.AIM_Z, w = B.t * 0.7, ca = Math.cos(B.ang), sa = Math.sin(B.ang), pu = 1 + 0.06 * Math.sin(B.t * 6);
-  if (!B.gunDead) e25Mark(B.x + ca * 72, B.y + sa * 72, z + 12, 25 * pu, w, '#ffb45a', 0.85);
-  if (B.open > 0) e25Mark(B.x, B.y, z + 48, 66 * pu, -w, '#ffe2a8', 1);
-  else { const off = Math.abs(angDiff(B.ang, Math.atan2(p.y - B.y, p.x - B.x))), k = clamp((off - 2.1) / 0.3, 0, 1); if (k > 0) e25Mark(B.x - ca * 62, B.y - sa * 62, z + 60, 38 * pu, w, '#ffe2a8', k); }
+  const w = B.t * 0.7, pu = 1 + 0.06 * Math.sin(B.t * 6); for (const [k, x, y, z, r, a, hot] of e25Weak(B, E25WK)) e25Mark(x, y, groundZ(x, y) + z, r * pu, k === 'belly' ? -w : w, hot ? '#ffe2a8' : '#ffb45a', a);
 }
 function e25Lights(B, L, E) { // replaces the factory's lights in coloLights
   if (!e25Ready()) return false; const S = e25St(B), ca = Math.cos(S.a), sa = Math.sin(S.a), fk = 0.85 + 0.15 * Math.sin(G.t * 7.3), g = groundZ(B.x, B.y), pt = typeof lit25Light === 'function';
   const at = (d, z, r, c, a) => { const x = B.x + ca * d, y = B.y + sa * d; L(x, y, r, c, a * fk); if (pt) lit25Light(x, y, g + z, r, c, a * 1.3 * fk, false); void E; };
   at(-105, 70, 260, '255,140,50', 0.6); at(95, 60, 200, '255,90,60', 0.3); if (B.open > 0 || B.tell > 0) at(0, 60, 330, '255,120,50', B.open > 0 ? 0.85 : 0.4 + 0.3 * Math.sin(G.t * 20)); L(B.x, B.y, 420, '255,130,60', 0.16);
+  if (S.kn > 0.05) at(20, 50, 420, '255,130,50', 0.9 * S.kn); if (S.hot > 0.05) { L(B.x, B.y, 620, '255,90,30', 0.4 * S.hot * fk); const q = Math.max(0, Math.sin(G.t * 11)); L(B.x, B.y, 700, '255,30,20', 0.22 * S.hot * q); }
+  if (S.btl > 0.02) at(90, 30, 300, '255,140,60', 0.5 * S.btl); if (S.bon > 0.02) { const q = e25BeamEnd(B); L(q.x, q.y, 430, '255,190,120', 0.95 * S.bon * fk); L(lerp(B.x, q.x, 0.7), lerp(B.y, q.y, 0.7), 260, '255,120,60', 0.5 * S.bon); E(q.x, q.y + v25Lift(q.z), 130, '255,170,90', 0.8 * S.bon); }
+  for (let i = 0; i < 3; i++) if (S.mz[i] > 0.05) { const q = e25Pt(B, ...E25.CH[i]); E(q.x, q.y + v25Lift(q.z), 170, '255,170,80', S.mz[i]); }
   // floodlights on the tower's near side, too high to reach the ground. The light pass stores heights up to LIT25.HMAX: a point above that is read as one at HMAX further north
   if (pt && !B.dead) for (let i = 0; i < 3; i++) { const z = 480 + i * 330, m = LIT25.HMAX, o = Math.max(0, z - m); lit25Light(B.x + (i - 1) * 110, B.y + 230 - o * V25.KZ / V25.KY, g + Math.min(z, m) + 20, 440, '255,200,150', 1.1 * (0.25 + 0.75 * DN.dark), false); }
   return true;
@@ -147,7 +188,122 @@ function e25Shot(B) {
   const S = e25St(B);
   if (B.dead) { const f = e25Tilt(B) / (Math.PI / 2); dirSee(B.x, B.y, 330 + E25.TOP * 0.75 * (1 - f), 150); if (B.deadT > E25.FALL) dirSee(B.x + S.dir * 900 * f, B.y, 200, 100); return DIR_K.boss; }
   if (S.wake >= 0 && S.wake < 4.2) { dirSee(B.x, B.y, E25.TOP + 40, 150); return DIR_K.boss; }
+  if (B.phaseT > 0.4) { dirSee(B.x, B.y, 1000, 160); return DIR_K.boss; } // the roar: look up at it
+  if (B.beamTell > 0 || S.bon > 0) { dirSee(B.x, B.y, 960, 150); if (S.bon > 0) { const q = e25BeamEnd(B); if (Math.hypot(q.x - G.player.x, q.y - G.player.y) < 620) dirSee(q.x, q.y, 40, 60); } return 0.46; } // the mask and where it is burning
+  if (B.rearUp > 0.05 || (B.salvo && B.salvo.some(q => q.t < q.T * 0.35))) { dirSee(B.x, B.y, B.rearUp > 0.05 ? 700 : 900, 170); return 0.54; }
+  if (B.kneel > 0 || B.stag > 0) { dirSee(B.x, B.y, 420, 260); return DIR_K.lane; }
   dirSee(B.x, B.y, 520, 160); return DIR_K.lane;
+}
+
+/* ---------- light and fire, after the light pass (09-render): upright frame, x east, Y = d25Y(y, z) down the screen ---------- */
+function e25Sprites() {
+  if (E25.spr) return E25.spr; const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, S = E25.spr = {};
+  const strip = (rgb, f) => { const c = mk(64, 8), g = c.getContext('2d'), I = g.createImageData(64, 8), D = I.data; for (let i = 0; i < 512; i++) { const u = Math.abs(((i % 64) + 0.5) / 32 - 1); D[i * 4] = rgb[0]; D[i * 4 + 1] = rgb[1]; D[i * 4 + 2] = rgb[2]; D[i * 4 + 3] = 255 * clamp(f(u), 0, 1); } g.putImageData(I, 0, 0); return c; };
+  const halo = u => (0.7 * Math.exp(-u * u * 7) + 0.3 * Math.exp(-u * 3)) * (1 - u * u) * (1 - u * u);
+  S.red = strip([255, 62, 16], halo); S.org = strip([255, 138, 48], halo); S.yel = strip([255, 214, 140], halo); S.wht = strip([255, 247, 232], u => clamp((1 - u) * 2.6, 0, 1));
+  { const W = 64, H = 256, c = mk(W, H), g = c.getContext('2d'), I = g.createImageData(W, H), D = I.data; // braided filaments that run down the beam (tiles along it)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x + 0.5) / W * 2 - 1, a = y / H * TAU; let v = 0; for (let q = 0; q < 4; q++) { const m = 0.6 * Math.sin(a * (1 + q) + q * 1.9) * (0.6 + 0.4 * Math.sin(a * 2 + q)), w = 0.05 + 0.05 * Math.sin(a * 3 + q * 2.2) ** 2; v += Math.exp(-(((u - m) / w) ** 2)) * (0.3 + 0.7 * Math.sin(a * (2 + q) + q * 3) ** 2); }
+      const p = (y * W + x) * 4; D[p] = 255; D[p + 1] = 196; D[p + 2] = 110; D[p + 3] = 255 * clamp(v * (1 - u * u), 0, 1); } g.putImageData(I, 0, 0); S.fil = c; }
+  { const r = mulberry32(77), N = 96, blob = (hot) => { const c = mk(N, N), g = c.getContext('2d'); for (let i = 0; i < 26; i++) { const a = r() * TAU, d = Math.sqrt(r()) * N * 0.27, s = N * (0.07 + r() * 0.14), x = N / 2 + Math.cos(a) * d, y = N / 2 + Math.sin(a) * d, q = g.createRadialGradient(x, y, 0, x, y, s), k = hot; q.addColorStop(0, k ? 'rgba(255,226,150,.8)' : 'rgba(12,8,6,.8)'); q.addColorStop(0.5, k ? 'rgba(255,120,30,.5)' : 'rgba(14,9,7,.5)'); q.addColorStop(1, k ? 'rgba(200,30,0,0)' : 'rgba(14,9,7,0)'); g.fillStyle = q; g.fillRect(0, 0, N, N); } return c; };
+    S.melt = [blob(1), blob(1), blob(1)]; S.char = [blob(0), blob(0), blob(0)]; }
+  return S;
+}
+function e25Fl() { // the flame sheet of 08f-fx25, baked here when that runs without it (Canvas 2D, low graphics)
+  if (FX25.B && FX25.B.fl) return FX25.B.fl; if (fx25On()) { fx25Ready(); return FX25.B.fl; }
+  FX25.tmp = FX25.tmp || { V: fx25Vol(4, 11) }; FX25.B = FX25.B || {}; fx25BakeFlames(); return FX25.B.fl;
+}
+/* ground line for the depth test: heights are stored up to LIT25.HMAX, so a point above that is read as one further north */
+function e25Line(y, z, g) { if (LIT25.on) lit25Line(y - Math.max(0, z - g - LIT25.HMAX) * V25.KZ / V25.KY); }
+/* a strip from one screen point to another: im is stretched along it, w wide, cut into n pieces so that each has its own depth */
+function e25Strip(g, im, x0, Y0, x1, Y1, w, a, n, line, v0, vl) {
+  if (a < 0.01) return; const dx = x1 - x0, dy = Y1 - Y0, l = Math.hypot(dx, dy) || 1, H = im.height; g.save(); g.translate(x0, Y0); g.rotate(Math.atan2(dy, dx) - Math.PI / 2); g.globalAlpha = Math.min(1, a);
+  for (let i = 0; i < n; i++) { if (line) line((i + 0.5) / n); const s = l / n; if (vl === undefined) g.drawImage(im, 0, 2, im.width, 4, -w / 2, i * s, w, s + 0.3); else { // vl: world length of one repeat, v0: how far it has run
+      let p = i * s; const e = p + s; while (p < e - 0.01) { const u = (((p - v0) / vl) % 1 + 1) % 1, q = Math.min(e - p, (1 - u) * vl); g.drawImage(im, 0, u * H, im.width, Math.max(0.5, q / vl * H), -w / 2, p, w, q); p += q; } } }
+  g.restore();
+}
+function e25Halo(g, rgb, x, Y, r, a, q) { if (a < 0.01) return; g.globalAlpha = Math.min(1, a); g.drawImage(lightSprite(rgb), x - r, Y - r * (q || 1), r * 2, r * 2 * (q || 1)); }
+function e25Flame(g, im, x, Y, s, ph, a) { if (a < 0.02) return; const f = ((G.t * 19 + ph * 7) | 0) % FX25_FLM, v = (ph | 0) & 1, h = s * 1.9 * (0.92 + 0.08 * Math.sin(G.t * 9 + ph)); g.globalAlpha = Math.min(1, a); g.drawImage(im, f * FX25_FW, v * FX25_FH, FX25_FW, FX25_FH, x - s * 0.9 + G.wind.x * s * 0.004, Y - h * 1.9, s * 1.8, h * 2); }
+
+/* bands of the machine that glow when it overheats: height, half size forward and sideways, how much the corners are cut */
+const E25BD = [[230, 75, 62, 17], [288, 89, 76, 26], [330, 84, 84, 28], [410, 83, 83, 28], [488, 86, 86, 28], [570, 64, 61, 18], [635, 63, 60, 18], [700, 64, 61, 18], [850, 74, 69, 22], [1015, 77, 72, 23]];
+/* where windows burn out: forward, right, up, size, and from which phase */
+const E25FL = [[62, -21, 590, 30, 2], [62, 22, 655, 26, 2], [-3, 60, 650, 28, 2], [83, 38, 340, 34, 2], [18, -84, 340, 34, 2], [100, -62, 512, 44, 3], [62, 21, 590, 30, 3], [24, -60, 650, 30, 3], [-90, 64, 512, 40, 3], [70, 40, 842, 36, 3], [83, -38, 450, 26, 3], [-62, -20, 650, 30, 2], [-82, 30, 342, 34, 2], [-70, -44, 842, 34, 3]];
+function e25Seams(g, B, S, k, wave) { // k = heat; wave(z) = extra light of the overload running up the tower
+  const Sp = e25Sprites(), ca = Math.cos(S.a), sa = Math.sin(S.a), g0 = groundZ(B.x, B.y);
+  for (let i = 0; i < E25BD.length; i++) { const [z, a, b, c] = E25BD[i], fk = 0.72 + 0.2 * Math.sin(G.t * 6.1 + i * 2.3) + 0.12 * Math.sin(G.t * 17 + i), h = Math.max(k * fk * (1 - 0.35 * z / 1100), wave ? wave(z) : 0) * (z < 300 ? S.lowA : S.topA); if (h < 0.03) continue;
+    const P = [[a, -(b - c)], [a, b - c], [a - c, b], [c - a, b], [-a, b - c], [-a, c - b], [c - a, -b], [a - c, -b]];
+    for (let j = 0; j < 8; j++) { const p = P[j], q = P[(j + 1) % 8], nx = q[1] - p[1], ny = p[0] - q[0], wy = sa * nx + ca * ny; if (wy < 4) continue; // only faces that look at the camera
+      let o = e25Pt(B, p[0], p[1], z); const x0 = o.x, y0 = o.y, z0 = o.z; o = e25Pt(B, q[0], q[1], z); const f = clamp(wy / Math.hypot(nx, ny) * 1.6, 0.3, 1) * h, x1 = o.x, y1 = o.y, z1 = o.z; e25Line(Math.max(y0, y1) + 6, z, 0); void g0;
+      e25Strip(g, Sp.red, x0, d25Y(y0, z0), x1, d25Y(y1, z1), 46, f * 0.75, 1); e25Strip(g, Sp.org, x0, d25Y(y0, z0), x1, d25Y(y1, z1), 15, f, 1); e25Strip(g, Sp.yel, x0, d25Y(y0, z0), x1, d25Y(y1, z1), 6, f * f, 1); } }
+}
+const E25BE = { x: 0, y: 0, z: 0 };
+function e25BeamEnd(B) { const l = B.beamL || 600, a = B.beamA == null ? B.ang : B.beamA, o = E25BE; o.x = B.x + Math.cos(a) * l; o.y = B.y + Math.sin(a) * l; o.z = groundZ(o.x, o.y); return o; }
+/* the Audit: white-hot from the mask to the ground, the strip of ground under it glowing along its whole length (that is where it burns you) */
+function e25Beam(g, B, S) {
+  const Sp = e25Sprites(), m = e25Pt(B, ...E25.MASK), mx = m.x, my = m.y, mz = m.z, g0 = groundZ(B.x, B.y), t = G.t, vis = clamp(Math.sin(S.a) * 3 + 1.2, 0, 1) * S.topA; // the mask looks away when it faces north
+  const MY = d25Y(my, mz), n = LIT25.on ? 14 : 1;
+  if (S.btl > 0.01 && S.bon < 0.5) { // it draws breath: light gathers on the mask, sparks run in, a red thread shows where it is going to start
+    const k = S.btl, j = 0.85 + 0.15 * Math.sin(t * 53), e = e25BeamEnd(B); g.globalCompositeOperation = 'lighter'; e25Line(my + 20, mz, g0);
+    e25Halo(g, '255,80,30', mx, MY, 90 + 230 * k, 0.75 * k * vis * j); e25Halo(g, '255,190,110', mx, MY, 40 + 90 * k * k, k * vis * j); e25Halo(g, '255,250,235', mx, MY, 14 + 46 * k * k * k, k * vis);
+    e25Strip(g, Sp.wht, mx - 250 * k, MY, mx + 250 * k, MY, 7 * k, 0.8 * k * k * vis, 1); // a flare across the slits
+    for (let i = 0; i < 18; i++) { const u = (t * (1.1 + (i % 5) * 0.17) + i * 0.377) % 1, a = i * 2.4 + Math.floor(t * 1.1 + i * 0.377), r = 260 * (1 - u) + 14, l = 46 * (1 - u) + 10, c = Math.cos(a), s = Math.sin(a) * 0.8; e25Strip(g, Sp.yel, mx + c * (r + l), MY + s * (r + l), mx + c * r, MY + s * r, 5, u * k * vis, 1); }
+    const f = t => e25Line(lerp(my, e.y, t), lerp(mz, e.z, t), g0); e25Strip(g, Sp.red, mx, MY, e.x, d25Y(e.y, e.z), 9, 0.65 * k * (0.6 + 0.4 * Math.sin(t * 30)), n, f); e25Line(e.y + 10, e.z, g0); e25Halo(g, '255,60,30', e.x, d25Y(e.y, e.z), 60 + 14 * Math.sin(t * 20), 0.8 * k, V25.KY); }
+  if (S.bon > 0.01) {
+    const k = S.bon, e = e25BeamEnd(B), EY = d25Y(e.y, e.z), fl = 0.9 + 0.1 * Math.sin(t * 61) * Math.sin(t * 37), L = Math.hypot(e.x - mx, EY - MY); g.globalCompositeOperation = 'lighter';
+    { const u = clamp(120 / (B.beamL || 600), 0, 0.9), gx = lerp(B.x, e.x, u), gy = lerp(B.y, e.y, u), f = q => e25Line(lerp(gy, e.y, q), 0, 0); e25Strip(g, Sp.red, gx, d25Y(gy, groundZ(gx, gy)), e.x, EY, 120 * V25.KY, 0.55 * k * fl, LIT25.on ? 6 : 1, f); e25Strip(g, Sp.org, gx, d25Y(gy, groundZ(gx, gy)), e.x, EY, 34 * V25.KY, 0.6 * k, LIT25.on ? 6 : 1, f); }
+    const f = q => e25Line(lerp(my, e.y, q) + 8, lerp(mz, e.z, q), g0); // depth along it
+    e25Strip(g, Sp.red, mx, MY, e.x, EY, 230 * k, 0.5 * k * fl, n, f); e25Strip(g, Sp.org, mx, MY, e.x, EY, 104 * k, 0.85 * k * fl, n, f);
+    e25Strip(g, Sp.fil, mx, MY, e.x, EY, 74 * k, 0.8 * k, n, f, t * 2600, 300); e25Strip(g, Sp.fil, mx, MY, e.x, EY, 46 * k, 0.9 * k, n, f, t * 3900 + 90, 210);
+    e25Strip(g, Sp.yel, mx, MY, e.x, EY, 52 * k, k, n, f); e25Strip(g, Sp.wht, mx, MY, e.x, EY, (17 + 3 * Math.sin(t * 43)) * k, k, n, f); void L;
+    e25Line(my + 20, mz, g0); e25Halo(g, '255,150,70', mx, MY, 230 * fl, 0.8 * k * vis); e25Halo(g, '255,248,232', mx, MY, 72, k * vis);
+    e25Line(e.y + 26, 0, 0); e25Halo(g, '255,90,30', e.x, EY, 330 * fl, 0.75 * k, V25.KY); e25Halo(g, '255,190,110', e.x, EY - 10, 150 * fl, 0.95 * k, 0.8); e25Halo(g, '255,250,238', e.x, EY - 6, 62, k, 0.85);
+    for (let q = 0; q < 2; q++) { const u = (t * 2.6 + q * 0.5) % 1; e25Halo(g, '255,120,50', e.x, EY, 60 + 190 * u, 0.5 * k * (1 - u), V25.KY); }
+    const im = e25Fl(); g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 6; i++) { const a = i * 2.4 + Math.floor(t * 9 + i * 0.4), r = 16 + (i * 13) % 34, y = e.y + Math.sin(a) * r; e25Line(y + 20, 0, 0); e25Flame(g, im, e.x + Math.cos(a) * r, d25Y(y, e.z), 24 + (i * 7) % 18, i * 3.1, 0.9 * k); }
+  }
+}
+/* slag from the chimneys on its way up; coming down it is one of sky25's falling things (WebGL) or a streak drawn here */
+if (typeof S25K !== 'undefined') S25K.slag = { id: 'rock', H: 1500, sx: 0.24, sy: -0.06, w: 40, L: 40, trail: 300, tw: 56, puffs: 13, c: [255, 128, 42], r: 420, a: 1.7, sr: 50, glow: 105 };
+const E25UP = 0.36, E25DN = 0.52; // shares of the flight: climbing out of the picture, coming back into it
+function e25Salvo(g, B, S) {
+  const Sp = e25Sprites(); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) if (S.mz[i] > 0.02) { const q = e25Pt(B, ...E25.CH[i]), Y = d25Y(q.y, q.z), k = S.mz[i], u = 1 - k; e25Line(q.y + 40, q.z, 0); e25Halo(g, '255,120,40', q.x, Y - 50 * u, 150 + 190 * u, k); e25Halo(g, '255,236,190', q.x, Y - 20, 80 * k + 10, k); e25Strip(g, Sp.org, q.x, Y + 8, q.x, Y - 330 * Math.sqrt(k), 110 * k + 14, k, 1); e25Strip(g, Sp.wht, q.x, Y + 6, q.x, Y - 210 * Math.sqrt(k), 40 * k, k, 1); }
+  for (const q of B.salvo || []) { const u = q.t / (q.T || 1); if (u < 0 || u > 1) continue;
+    if (u < E25UP) { const c = E25.CH[q.e25k || 0], o = e25Pt(B, c[0], c[1], c[2]), k = u / E25UP, z = o.z + 2300 * k * (1.25 - 0.25 * k), x = o.x + (q.x - o.x) * 0.12 * k, y = o.y + (q.y - o.y) * 0.05 * k, Y = d25Y(y, z), T = 90 + 330 * Math.min(1, k * 5); if (LIT25.on) lit25Line(null);
+      e25Strip(g, Sp.red, x, Math.min(Y + T, d25Y(o.y, o.z)), x, Y, 70, 0.8, 1); e25Strip(g, Sp.org, x, Math.min(Y + T * 0.7, d25Y(o.y, o.z)), x, Y, 34, 1, 1); e25Halo(g, '255,140,50', x, Y, 95, 0.9); e25Halo(g, '255,240,200', x, Y, 34, 1); }
+    else if (u > E25DN && !g25On()) { const d = S25K.slag, k = (u - E25DN) / (1 - E25DN), h = d.H * (1 - k), hx = q.x - d.sx * h, z = groundZ(q.x, q.y) + h, Y = d25Y(q.y - d.sy * h, z), h2 = h + 420, x2 = q.x - d.sx * h2, Y2 = d25Y(q.y - d.sy * h2, z + 420); e25Strip(g, Sp.red, x2, Y2, hx, Y, 74, 0.75, 1); e25Strip(g, Sp.org, lerp(x2, hx, 0.35), lerp(Y2, Y, 0.35), hx, Y, 36, 0.95, 1); e25Halo(g, '255,130,45', hx, Y, 100, 0.9); e25Halo(g, '255,238,195', hx, Y, 36, 1); } }
+}
+/* what sets the furnace off once it is dying: a wave of light climbs the tower, faster and faster, until everything glows */
+function e25Wave(B) { const u = clamp(B.deadT / E25.FALL, 0, 1), f = u * u * 5.2, out = clamp((E25.HIT - B.deadT) / 0.5, 0, 1); return z => { const p = (f - z / 1100) % 1, w = f > z / 1100 ? Math.exp(-p * 4.2) : 0; return clamp(w * (0.6 + 0.8 * u) + u * u * 0.9, 0, 1.4) * out; }; }
+function e25Boom(x, y, z, r) { // an explosion at height z on the tower
+  if (fx25On()) { fx25Blast(x, y, Math.max(0, z - groundZ(x, y)), r, Math.random() < 0.5 ? 'c' : 'a'); return; }
+  if (E25.BM.length < 26) E25.BM.push({ x, y, z, r, t: 0, v: Math.random() * TAU }); addLight(x, y, r * 4, '255,150,70', 0.4, 0.8);
+}
+/* one frame of everything above the light. From draw() in 09-render, on every renderer; sx, sy = this frame's shake */
+function e25Over(sx, sy) {
+  if (!E25.ok || !(G.colossi || []).some(B => B.kind === 'foundry')) { E25.gn = 0; return; } if (!e25Ready()) return; if (!FX.smokeMask) buildBlastSprites();
+  const g = ctx, Sp = e25Sprites(); g.save(); worldMul(g, sx, sy); g.scale(1, 1 / V25.KY); if (LIT25.on) lit25Depth(true); g.globalCompositeOperation = 'lighter';
+  for (const q of E25.SC) { const c = 1 - q.t / q.hot; if (c <= 0) continue; const s = q.s * (1 + 0.15 * q.t), Y = d25Y(q.y, q.z); e25Line(q.y + s * 0.5, 0, 0); g.globalAlpha = Math.min(1, c * 1.5) * (0.85 + 0.15 * Math.sin(G.t * 7 + q.x)); g.drawImage(Sp.melt[q.v], q.x - s, Y - s * V25.KY, s * 2, s * 2 * V25.KY); if (c > 0.55) e25Halo(g, '255,200,120', q.x, Y, s * 1.1, (c - 0.55) * 1.6, V25.KY); }
+  for (const B of G.colossi) { if (B.kind !== 'foundry' || !B.e25) continue; const S = e25St(B); if (B.dead && B.deadT > 34) continue; const g0 = groundZ(B.x, B.y), im = e25Fl();
+    const wave = B.dead && B.deadT < E25.HIT ? e25Wave(B) : null, over = wave ? e25Ease(B.deadT / E25.FALL) : 0, up = Math.max(S.hot * 0.42, S.surge * 0.9, over);
+    g.globalCompositeOperation = 'lighter';
+    if (up > 0.02) for (let i = 0; i < E25.gn; i++) { const e = E25.GL[i], G0 = pimg(e.A.f.g); if (!G0) continue; const c = e.c, q = G0.naturalWidth / e.A.w; g.save(); g.translate(e.wx, d25Y(e.wy, e.gz)); g.transform(...e.m); g.globalAlpha = clamp(up * e.a * (0.8 + 0.2 * Math.sin(G.t * 31)), 0, 1); e25Line(e.wy + 60, 0, 0); g.drawImage(G0, c[0] * q, c[1] * q, c[2] * q, c[3] * q, e.x, e.y, e.w, e.h); g.restore(); }
+    if (S.hot > 0.02 || S.surge > 0.02 || wave) e25Seams(g, B, S, Math.max(S.hot, S.surge), wave);
+    if (!B.dead || B.deadT < E25.FALL + 0.4) e25Lamps(g, B, S);
+    if (!B.dead || B.deadT < E25.HIT) { const lv = B.dead ? 3 : S.burn; g.globalCompositeOperation = 'source-over'; const sa = Math.sin(S.a), ca = Math.cos(S.a); if (lv > 1) for (let i = 0; i < E25FL.length; i++) { const [f, r, z, s, ph] = E25FL[i], k = clamp(lv - ph + 1, 0, 1) * clamp((sa * f + ca * r) / 60 + 0.35, 0, 1); if (k < 0.05) continue; const q = e25Pt(B, f, r, z); e25Line(q.y + 14, q.z, g0); e25Flame(g, im, q.x, d25Y(q.y, q.z), s * (0.7 + 0.5 * k) * (B.dead ? 1.5 : 1), i * 2.7, k * (z < 300 ? S.lowA : Math.max(0.3, S.topA))); }
+      g.globalCompositeOperation = 'lighter'; if (lv > 1) for (let i = 0; i < E25FL.length; i++) { const [f, r, z, s, ph] = E25FL[i], k = clamp(lv - ph + 1, 0, 1) * clamp((sa * f + ca * r) / 60 + 0.35, 0, 1); if (k < 0.05) continue; const q = e25Pt(B, f, r, z); e25Line(q.y + 14, q.z, g0); e25Halo(g, '255,120,40', q.x, d25Y(q.y, q.z) - s * 0.7, s * 2.6, 0.5 * k * S.topA * (0.85 + 0.15 * Math.sin(G.t * 13 + i))); } }
+    if (!B.dead) { for (let i = 0; i < 4; i++) if (S.bk[i] > 0) { const L = e25Leg(B, i), k = 0.5 + 0.5 * Math.sin(G.t * 23 + i) * Math.sin(G.t * 9); e25Line(L.ky + 30, L.kz, g0); e25Halo(g, '255,110,40', L.kx, d25Y(L.ky, L.kz), 52, 0.55 + 0.4 * k); e25Halo(g, '255,240,210', L.kx, d25Y(L.ky, L.kz), 15, k); }
+      if (S.kn > 0.05 || S.hot > 0.3) { const q = e25Pt(B, -64, 0, 75), k = Math.max(S.kn, S.hot * 0.6), f = clamp(0.55 - Math.sin(S.a), 0, 1); e25Line(q.y + 10, 0, 0); e25Halo(g, '255,140,50', q.x, d25Y(q.y, q.z), 190, 0.8 * k * f); e25Halo(g, '255,246,220', q.x, d25Y(q.y, q.z), 58 + 8 * Math.sin(G.t * 27), k * f); } // the core flares
+      if (S.kn > 0.05) { const q = e25Pt(B, 30, 0, 70); e25Line(q.y + 80, 0, 0); e25Halo(g, '255,130,50', q.x, d25Y(q.y, q.z), 230, 0.55 * S.kn * (0.85 + 0.15 * Math.sin(G.t * 19)), 0.8); }
+      e25Beam(g, B, S); e25Salvo(g, B, S); }
+    else if (B.deadT >= E25.HIT) { const t = B.deadT - E25.HIT, k = clamp((22 - t) / 8, 0, 1) * Math.min(1, t * 3); if (k > 0) for (let i = 0; i < 15; i++) { const u = (i * 0.618) % 1, x = B.x + S.dir * (i < 3 ? -40 + i * 40 : 90 + 900 * u), y = B.y + 26 + ((i * 37) % 50) - 6, h = 40 + ((i * 29) % 50), s = (24 + ((i * 17) % 34)) * (0.6 + 0.4 * k); g.globalCompositeOperation = 'source-over'; e25Line(y + 40, 0, 0); e25Flame(g, im, x, d25Y(y, groundZ(x, y) + h), s, i * 1.9, k * S.al); g.globalCompositeOperation = 'lighter'; e25Halo(g, '255,115,40', x, d25Y(y, groundZ(x, y) + h) - s * 0.5, s * 3.2, 0.42 * k * S.al); } } }
+  // fireballs on the tower without 08f (Canvas 2D, low graphics)
+  if (LIT25.on) lit25Line(null); for (const b of E25.BM) { const u = b.t / 0.9, Y = d25Y(b.y, b.z); if (u < 0.2) { g.globalCompositeOperation = 'lighter'; e25Halo(g, '255,236,190', b.x, Y, b.r * 2.2, (1 - u / 0.2) * SAVE.acc.flash); } g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 6; i++) { const a = b.v + i * 2.4, d = b.r * 0.62 * Math.sqrt(u) * (i ? 1 : 0), s = b.r * (0.42 + 0.5 * Math.sqrt(u)) * (1 - i * 0.05), st = Math.min(7, (u * 7 + (i & 1)) | 0); g.globalAlpha = Math.min(1, (1 - u) * 2.2); g.drawImage(fireSprite(st, i % FX.fireMask.length), b.x + Math.cos(a) * d - s, Y - b.r * 0.5 * u + Math.sin(a) * d - s, s * 2, s * 2); } }
+  if (LIT25.on) lit25Depth(false); g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; E25.gn = 0;
+}
+/* warning lamps turning on the hull corners and the mast; they run wild once it overheats or dies */
+function e25Lamps(g, B, S) {
+  const mad = Math.max(S.hot, S.surge, B.dead ? 1 : 0), sp = G.t * (mad > 0.1 ? 15 : B.tell > 0 || B.open > 0 ? 9 : 2.6), g0 = groundZ(B.x, B.y);
+  for (const [f, r, z, w] of [[0, 77, 287, 0], [0, -77, 287, 0], [35, 25, 1253, 1], [65, 55, 1057, 1], [65, -55, 1057, 1], [93, 60, 512, 2], [93, -60, 512, 2], [-93, 60, 512, 2], [-93, -60, 512, 2]]) { if (w === 2 && mad < 0.1) continue; const b = Math.pow(Math.max(0, Math.sin(sp + z * 0.01 + r + f)), 3) * (w ? S.topA : S.lowA); if (b < 0.03) continue; const q = e25Pt(B, f, r, z), red = mad > 0.1 || z > 1200; e25Line(q.y + 12, q.z, g0); e25Halo(g, red ? '255,50,30' : '255,190,90', q.x, d25Y(q.y, q.z), 34 + 60 * mad, b); if (mad > 0.1) e25Halo(g, '255,220,200', q.x, d25Y(q.y, q.z), 12, b); }
 }
 
 /* ---------- per frame, cosmetic ---------- */
