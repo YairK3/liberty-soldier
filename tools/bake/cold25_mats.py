@@ -45,8 +45,7 @@ def bake_dunes():
 
 def bake_dust():
     n = 1024; ppu = n / 1400; big, e = dunes(n, ppu, 240, 502, 0.45, 0.3, 90, 12); H = big * smooth(0.25, 0.7, pnoise(n, 4, 501, 3)) + 7 * pnoise(n, 6, 503, 3)
-    for i in range(2): f = FR.aniso(n, 160, 50, 510 + i * 5, octaves=4); H = H + smooth(-0.01, 0.05, f - np.percentile(f, 55 + 15 * i)) * 1.6
-    H = blur(H, 0.7); gx, gy = slope(H, ppu); lit = march(H, ppu, 0.5, 0.6, 80); sheet('hv-dust', np.clip(gx, -1, 1), np.clip(gy, -1, 1), blur(lit, 0.6), 0.5)
+    mid, _ = dunes(n, ppu, 74, 505, 0.4, 0.28, 40, 2.6); H = blur(H + mid * smooth(0.3, 0.65, pnoise(n, 6, 506, 3)), 1.6); gx, gy = slope(H, ppu); lit = march(H, ppu, 0.45, 0.8, 80); sheet('hv-dust', np.clip(gx, -1, 1), np.clip(gy, -1, 1), blur(lit, 0.6), 0.5)
 
 def frost_flowers(n, seed, count):
     """rosettes of frost feathers, in clusters: (cover, height)"""
@@ -55,15 +54,17 @@ def frost_flowers(n, seed, count):
         if k >= count: break
         x, y = r.integers(0, n, 2)
         if r.random() > smooth(0.66, 0.86, dens[y, x]): continue
-        k += 1; R = int(5 + 13 * r.random() ** 1.6); yy, xx = np.mgrid[-R:R + 1, -R:R + 1].astype(F); d = np.hypot(xx, yy) / R; a = np.arctan2(yy, xx) + r.random() * 6; m = r.integers(7, 13); pet = 0.5 + 0.5 * np.cos(a * m + 2.5 * np.sin(d * 5 + k)); v = np.clip(1 - d, 0, 1) ** 0.6 * smooth(0.25, 0.8, pet + 0.55 * (1 - d)) * (0.65 + 0.35 * r.random())
+        k += 1; R = int(4 + 9 * r.random() ** 2); yy, xx = np.mgrid[-R:R + 1, -R:R + 1].astype(F); v = np.zeros((2 * R + 1, 2 * R + 1), F)
+        for _ in range(r.integers(9, 16)):                                                                          # one feather: a tapering blade, no two the same length
+            t = r.random() * 6.283; L = R * (0.45 + 0.55 * r.random()); u = xx * np.cos(t) + yy * np.sin(t); w = np.abs(yy * np.cos(t) - xx * np.sin(t)); v = np.maximum(v, smooth(1.5, 0.2, w / np.maximum(0.25 + 0.9 * (1 - u / L), 0.05)) * (u > -0.5) * (u < L) * (0.5 + 0.5 * r.random()))
         iy = (y + np.arange(-R, R + 1)) % n; ix = (x + np.arange(-R, R + 1)) % n; g = np.ix_(iy, ix); out[g] = np.maximum(out[g], v)
     return out
 
 def bake_ice():
     """seen from above: near black, and everything that is white in it hangs at some depth. The deeper, the bluer, softer and further up the picture (the camera looks north)"""
-    n = 2048; ppu = n / 640; c1, e1, r1, o1 = FR.cracks(n, 4, 231, 2.2, 0.75); c2, e2, r2, o2 = FR.cracks(n, 10, 233, 1.3, 0.85); c3, e3, _, o3 = FR.cracks(n, 30, 235, 0.8, 0.9); d1, f1, q1, p1 = FR.cracks(n, 5, 431, 5, 0.8); d2_, f2, q2, p2 = FR.cracks(n, 8, 433, 4, 0.8)
+    n = 2048; ppu = n / 640; c1, e1, r1, o1 = FR.cracks(n, 4, 231, 0.9, 0.22); c2, e2, r2, o2 = FR.cracks(n, 9, 233, 0.7, 0.25); c3, e3, _, o3 = FR.cracks(n, 30, 235, 0.6, 0.4); d1, f1, q1, p1 = FR.cracks(n, 5, 431, 3, 0.25); d2_, f2, q2, p2 = FR.cracks(n, 8, 433, 4, 0.3)
     deep = 0.55 * pnoise(n, 4, 236, 5) + 0.45 * FR.aniso(n, 520, 150, 237, octaves=4); milk = smooth(0.42, 0.95, FR.warp(pnoise(n, 14, 239, 5), (deep - 0.5) * 120, (deep - 0.5) * -90))
-    a = mix(np.broadcast_to(col(9, 28, 38), (n, n, 3)), np.broadcast_to(col(34, 84, 100), (n, n, 3)), smooth(0.35, 0.95, deep)); a = mix(a, np.broadcast_to(col(70, 128, 142), a.shape), milk * 0.35)
+    a = mix(np.broadcast_to(col(7, 21, 31), (n, n, 3)), np.broadcast_to(col(24, 62, 80), (n, n, 3)), smooth(0.35, 0.95, deep)); a = mix(a, np.broadcast_to(col(58, 104, 122), a.shape), milk * 0.35)
     a = mix(a, np.broadcast_to(col(48, 112, 128), a.shape), np.clip(blur(d2_, 3) * 1.1 + 0.35 * np.exp(-np.maximum(f2, 0) / 40) * p2 * smooth(0.4, 0.8, q2), 0, 1) * 0.6)                                # the deepest cracks, blurred
     # a crack is a sheet going down and away: on the picture a pale veil hangs below its line on one side
     down = lambda c, k: np.max([np.roll(c, (-j, int(j * 0.35)), (0, 1)) * (1 - j / k) for j in range(0, k, 2)], 0)
@@ -76,8 +77,8 @@ def bake_ice():
         for j in range(r.integers(2, 6)):
             q = R * (0.75 + 0.5 * r.random()); s = int(q + 2); yy, xx = np.mgrid[-s:s + 1, -s:s + 1].astype(F); d = np.hypot(xx, yy * 1.12); ring = smooth(q + 0.8, q - 0.6, d) * (0.45 + 0.55 * smooth(q * 0.45, q, d)); g = np.ix_((y - j * int(5 + R) + np.arange(-s, s + 1)) % n, (x + j * 2 + np.arange(-s, s + 1)) % n); T = im if j == 0 else im2; T[g] = np.maximum(T[g], ring * (1 - 0.17 * j))
     a = mix(a, np.broadcast_to(col(104, 164, 176), a.shape), blur(im2, 1.1) * 0.6); a = mix(a, np.broadcast_to(col(196, 220, 226), a.shape), im * 0.75)
-    a = mix(a, np.broadcast_to(col(222, 234, 238), a.shape), np.clip(c1 * 0.9 + c2 * 0.55 + c3 * 0.22 * smooth(0.5, 0.8, milk), 0, 1))
-    fl = frost_flowers(n, 451, 900); bloom = smooth(0.74, 0.95, 0.55 * FR.aniso(n, 420, 60, 243, octaves=5) + 0.45 * pnoise(n, 30, 244, 4)); g = FR.grain2(n, 245); a = mix(a, np.broadcast_to(col(176, 194, 206), a.shape) * (0.85 + 0.25 * g)[..., None], bloom * 0.5); a = mix(a, np.broadcast_to(col(224, 232, 238), a.shape), np.clip(fl * 1.15, 0, 1))
+    a = mix(a, np.broadcast_to(col(222, 234, 238), a.shape), np.clip(c1 * 0.8 + c2 * 0.5 + c3 * 0.2 * smooth(0.5, 0.8, milk), 0, 1))
+    fl = frost_flowers(n, 451, 1500); bloom = smooth(0.74, 0.95, 0.55 * FR.aniso(n, 420, 60, 243, octaves=5) + 0.45 * pnoise(n, 30, 244, 4)); g = FR.grain2(n, 245); a = mix(a, np.broadcast_to(col(176, 194, 206), a.shape) * (0.85 + 0.25 * g)[..., None], bloom * 0.5); a = mix(a, np.broadcast_to(col(224, 232, 238), a.shape), np.clip(fl * 1.15, 0, 1))
     H = blur(pnoise(n, 12, 246, 3), 3) * 1.0 - c1 * 0.8 - c2 * 0.35 + bloom * 0.4 + fl * 2.2; gx, gy = slope(blur(H, 0.8), ppu); FR.OUT = M.OUT; FR.PREV = M.PREV; FR.emit('ice', a, np.clip(gx, -1.4, 1.4), np.clip(gy, -1.4, 1.4), np.clip(0.3 + 0.7 * fl + 0.3 * bloom - 0.3 * c1, 0, 1))
 
 M.UNITS.update({'hv-soil': 512, 'hv-clay': 420, 'hv-slab': 640})
@@ -85,7 +86,7 @@ def drift(n, cells, seed, k): return (1 - k / 2 + k * pnoise(n, cells, seed, 4))
 def bake_soil():
     """ochre dust over hard ground: quiet, so that whatever moves on it is seen. Wind ripples, thin crust, few stones"""
     n = 2048; ppu = n / 512; s = tile(scan('dry_ground_01', 1024, 0.8, flat=0.9), n, 611, 6); b = tile(scan('red_laterite_soil_stones', 1024, 0.9, flat=0.9), n, 612, 6); h = norm01(highpass(s['h'], 40, 0)); hb = norm01(highpass(b['h'], 40, 0))
-    ph, env = FR.ripples(n, 30, 613, spread=0.35, band=0.22); rip = crest(ph, 0.66) * np.clip(env, 0, 1.4) * smooth(0.35, 0.7, pnoise(n, 5, 614, 3)); w = smooth(0.62, 0.74, pnoise(n, 6, 615, 5) + 0.12 * (hb - 0.5)); g = FR.grain2(n, 616)
+    ph, env = FR.ripples(n, 30, 613, spread=0.35, band=0.22); rip = crest(ph, 0.66) * np.clip(env, 0, 1.4) * smooth(0.35, 0.7, pnoise(n, 5, 614, 3)); w = smooth(0.62, 0.74, hb) * smooth(0.55, 0.8, pnoise(n, 7, 615, 4)); g = FR.grain2(n, 616)
     a = np.ones((n, n, 3), F) * col(178, 136, 88) * (0.86 + 0.16 * rip + 0.16 * g + 0.10 * h)[..., None]; a = mix(a, a * np.array([0.84, 0.76, 0.68], F), smooth(0.45, 0.85, pnoise(n, 7, 617, 5))); a = mix(a, grade(b['alb'], (138, 92, 62), 0.3, 0.8), w * 0.8)
     H = blur(rip, 1.2) * 0.9 + 0.2 * g + 1.2 * pnoise(n, 12, 618, 3); gx, gy = slope(H, ppu); k = 0.35 * (1 - w); emit('hv-soil', fit(a, (164, 121, 78)), gx + s['sx'] * k + b['sx'] * w * 0.8, gy + s['sy'] * k + b['sy'] * w * 0.8, norm01(0.55 * rip + 0.35 * h * (1 - w) + 0.7 * hb * w + 0.1 * g))
 
@@ -100,12 +101,12 @@ def bake_clay():
 def bake_slab():
     """bare sandstone worn flat: the beds come up at a slant and end one after the other in low steps, with bands of colour, joints and dust in the hollows"""
     n = 2048; ppu = n / 640; k = 11; s = scan('rock_pitted_mossy', n, 0.7, flat=1); g = tile(scan('seaside_rock', 1024, 0.7, flat=1), n, 632, 6); yy, xx = np.mgrid[0:n, 0:n].astype(F) / n
-    t = xx * 1 + yy * 2 + (pnoise(n, 3, 633, 4) - 0.5) * 0.85 + (pnoise(n, 14, 634, 3) - 0.5) * 0.10; v = np.mod(t * k / 3 * 3, k * 1.0); i = np.floor(v).astype(int) % k; u = v - np.floor(v); r = np.random.default_rng(635); hgt = r.random(k).astype(F); tone = r.random((k, 3)).astype(F)
+    t = xx * 1 + yy * 2 + (pnoise(n, 3, 633, 2) - 0.5) * 0.55 + (pnoise(n, 24, 634, 3) - 0.5) * 0.022; v = np.mod(t * k / 3 * 3, k * 1.0); i = np.floor(v).astype(int) % k; u = v - np.floor(v); r = np.random.default_rng(635); hgt = r.random(k).astype(F); tone = r.random((k, 3)).astype(F)
     step = (1 - u) * 2.0 * (0.5 + hgt[i]); edge = np.exp(-(1 - u) / 0.05); bx_, br, _, _ = voro(n, 7, 636, 0.7); joint = np.exp(-np.maximum(bx_ + (pnoise(n, 60, 637, 3) - 0.5) * 5, 0) / 2.6) * smooth(0.35, 0.6, pnoise(n, 6, 638, 3)); wear = pnoise(n, 26, 639, 4)
     H = step * smooth(0.15, 0.5, pnoise(n, 7, 640, 3) + 0.2) + (br - 0.5) * 1.0 - joint * 2.2 + wear * 0.8; gx, gy = slope(blur(H, 1.2), ppu); lit = march(blur(H, 1), ppu, 0.7, 0.3, 16)
-    a = grade(s['alb'], (205, 178, 138), 0.08, 0.35) * (lum(g['alb']) / lum(g['alb']).mean())[..., None] ** 0.35; pal = np.array([[1.06, 1.0, 0.92], [0.92, 0.80, 0.68], [1.12, 1.08, 1.02], [0.98, 0.84, 0.66]], F); band = pal[(tone[i][..., 0] * 4).astype(int) % 4]; band = np.dstack([blur(band[..., c], 2) for c in range(3)]); fine = 0.93 + 0.12 * np.sin(v * 2 * np.pi * 5 + 3 * wear)
+    a = grade(s['alb'], (196, 176, 146), 0.08, 0.35) * (lum(g['alb']) / lum(g['alb']).mean())[..., None] ** 0.35; pal = np.array([[1.06, 1.0, 0.92], [0.92, 0.80, 0.68], [1.12, 1.08, 1.02], [0.98, 0.84, 0.66]], F); band = pal[(tone[i][..., 0] * 4).astype(int) % 4]; band = np.dstack([blur(band[..., c], 2) for c in range(3)]); fine = 0.93 + 0.12 * np.sin(v * 2 * np.pi * 5 + 3 * wear)
     a = a * band * fine[..., None] * (0.9 + 0.2 * br)[..., None]; dust = smooth(0.62, 0.8, pnoise(n, 8, 641, 5) + 0.25 * (u - 0.5)); a = mix(a, np.broadcast_to(col(178, 136, 88), a.shape) * (0.85 + 0.25 * FR.grain2(n, 642))[..., None], dust * 0.85); a = a * (0.5 + 0.5 * lit)[..., None] * (1 - 0.62 * joint)[..., None]; q = 1 - 0.7 * dust
-    emit('hv-slab', fit(a, (186, 156, 116)), np.clip(gx, -1.6, 1.6) * q + s['sx'] * 0.3 * q + g['sx'] * 0.5 * q, np.clip(gy, -1.6, 1.6) * q + s['sy'] * 0.3 * q + g['sy'] * 0.5 * q, norm01(H, 1, 99) * 0.7 + 0.3 * (1 - joint))
+    emit('hv-slab', fit(a, (178, 154, 122)), np.clip(gx, -1.6, 1.6) * q + s['sx'] * 0.3 * q + g['sx'] * 0.5 * q, np.clip(gy, -1.6, 1.6) * q + s['sy'] * 0.3 * q + g['sy'] * 0.5 * q, norm01(H, 1, 99) * 0.7 + 0.3 * (1 - joint))
 
 if __name__ == '__main__':
     for k in ARGS.get('only', 'dunes,dust,ice,soil,clay,slab').split(','): print(k, flush=True); globals()['bake_' + k]()
