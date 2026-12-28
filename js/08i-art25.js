@@ -29,6 +29,7 @@ function art25Waiting(w, dt) { // frame(): true while the drop has to wait
   if (!V25.on || !w || !paintOn()) return false; art25Use(w);
   const g = t25Waiting(w, dt); if (ART25.waitW !== w) { ART25.waitW = w; ART25.wait = 0; }
   if ((ART25.wait += dt) > ART25.MAX) return false; // a slow line: play with what is there
+  if (typeof GLX !== 'undefined' && GLX.packWait && GLX.packWait() > 0) return true; // sheets are being packed: quicker in the dark than in play
   return g || art25Left() > 0;
 }
 function art25Mem() { const mb = v => Math.round(v / 1048576); // for tests and the console: textures in use, MB

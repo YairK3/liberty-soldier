@@ -154,12 +154,13 @@ function TexPack(gl) {
     const mk = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); return h; };
     p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, TEXPACK_VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, TEXPACK_FS)); gl.linkProgram(p);
   } catch (e) { return null; }
-  const par = gl.getExtension('KHR_parallel_shader_compile'); let ok = 0, tex = null, fbo = null, pbo = null;
+  const par = gl.getExtension('KHR_parallel_shader_compile'); let ok = 0, tex = null, fbo = null, pbo = null, sync = null;
   const E = {
     size: (w, h) => { let n = 0; for (let l = 0, m = E.levels(w, h); l < m; l++) n += Math.ceil(Math.max(1, w >> l) / 4) * Math.ceil(Math.max(1, h >> l) / 4) * 16; return n; }, // bytes with all mips
     levels: (w, h) => 1 + Math.floor(Math.log2(Math.max(w, h))),
     ready() { // false while the shader still compiles in the background; null if it can't be used here
       if (ok) return ok > 0 || null;
+      if (gl.isContextLost()) return false;
       if (par && !gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) return false;
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { ok = -1; if (!gl.isContextLost()) console.warn('texpack off:', gl.getProgramInfoLog(p)); return null; }
       for (const n of ['u_src', 'u_lod', 'u_org', 'u_srgb']) U[n] = gl.getUniformLocation(p, n);
@@ -169,6 +170,9 @@ function TexPack(gl) {
       pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, TEXPACK_T * TEXPACK_T * 16, gl.STREAM_COPY); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       ok = fine ? 1 : -1; return fine || null;
     },
+    /* Whether the card still works on what was marked last. A caller that waits for this never piles up work: that would show as a freeze. Asking doesn't wait. */
+    busy() { if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost()) return true; if (sync) gl.deleteSync(sync); sync = null; return false; },
+    mark() { if (sync) gl.deleteSync(sync); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); },
     /* The empty compressed texture for a w x h image with all its mips (both multiples of 4). layers: a texture array. Left bound on unit 0. */
     alloc(w, h, layers, srgb) {
       const T = layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, t = gl.createTexture(), f = srgb ? ext.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT : ext.COMPRESSED_RGBA_BPTC_UNORM_EXT;
@@ -193,7 +197,7 @@ function TexPack(gl) {
       if (x + nx < bw) { at.x = x + nx; at.ny = ny; } else { at.x = 0; at.y = y + ny; if (at.y >= bh) { at.y = 0; at.l++; } }
       return nx * ny;
     },
-    drop() { gl.deleteProgram(p); if (tex) gl.deleteTexture(tex); if (fbo) gl.deleteFramebuffer(fbo); if (pbo) gl.deleteBuffer(pbo); ok = -1; },
+    drop() { gl.deleteProgram(p); if (tex) gl.deleteTexture(tex); if (fbo) gl.deleteFramebuffer(fbo); if (pbo) gl.deleteBuffer(pbo); if (sync) gl.deleteSync(sync); sync = null; ok = -1; },
   };
   return E;
 }

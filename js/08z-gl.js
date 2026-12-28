@@ -267,6 +267,7 @@ void main() {
     if (rec && rec.tex && rec.ep === ctxEpoch && rec.w === w && rec.h === h && (!rec.cv || rec.v === (src.__glv | 0))) { rec.last = X.frame; return rec; }
     if (!rec) { rec = { rd: false, tex: null, w: 0, h: 0, flip: false, mips: false, cv: isCanvas(src), v: -1, ups: 0, last: 0, bytes: 0, ep: 0, ref: typeof WeakRef === 'function' ? new WeakRef(src) : null }; TEX.set(src, rec); if (REG) REG.register(src, rec); }
     if (rec.ep !== ctxEpoch) { rec.tex = null; rec.bytes = 0; rec.ep = ctxEpoch; rec.ups = 0; rec.job = null; }
+    dropJob(rec);
     // a full batch may still name this texture
     if (rec.tex) settleAny(rec);
     const pack = canPack(rec, src, w, h), tw = pack ? (w + 3) & ~3 : w, th = pack ? (h + 3) & ~3 : h, fresh = !rec.tex || rec.w !== w || rec.h !== h;
@@ -284,24 +285,26 @@ void main() {
   }
   /* Painted sheets become BC7 on the card (js/08y-texpack.js), a quarter of the memory: drawn from the RGBA8 upload at first, encoded a few
      bands of blocks a frame, then swapped. Only sheets with a name (__pn, from pimg) in the tilted view; top-down keeps its exact pixels. */
-  const PACK = { q: [], E: null, ep: 0, timer: 0, at: 0, off: false, wait: 0 };
+  const PACK = { q: [], E: null, ep: 0, timer: 0, at: 0, off: false, wait: 0, n: 16384, t0: 0 };
   function canPack(rec, src, w, h) { return !rec.raw && !rec.cv && !!src.__pn && w * h >= 65536 && !PACK.off && typeof V25 !== 'undefined' && V25.on && X.texpack && !X.packSkip.test(src.__pn); }
-  function queuePack(rec) { rec.job = { l: 0, x: 0, y: 0, ny: 0, dst: null, bytes: 0 }; PACK.q.push(rec); PACK.wait += rec.bytes; if (!PACK.timer) PACK.timer = setInterval(packIdle, 30); }
+  function queuePack(rec) { rec.job = { l: 0, x: 0, y: 0, ny: 0, dst: null, bytes: 0 }; PACK.q.push(rec); PACK.wait += rec.bytes; if (!PACK.timer) PACK.timer = setInterval(packIdle, 12); }
   function dropJob(rec) { const j = rec.job; if (!j) return; rec.job = null; PACK.wait -= rec.bytes; const i = PACK.q.indexOf(rec); if (i >= 0) PACK.q.splice(i, 1); if (j.dst) { if (rec.ep === ctxEpoch) gl.deleteTexture(j.dst); X.texBytes -= j.bytes; } }
-  function packIdle() { if (!PACK.q.length) { clearInterval(PACK.timer); PACK.timer = 0; } else if (performance.now() - PACK.at > 100) packStep(131072); } // no frames are being drawn: a menu, or loading
-  function packStep(blocks) { // encode at most that many 4x4 blocks
+  function packIdle() { if (!PACK.q.length) { clearInterval(PACK.timer); PACK.timer = 0; } else if (performance.now() - PACK.at > 100) packStep(0); } // no frames are being drawn: a menu, or loading
+  function packStep(blocks) { // encode about that many 4x4 blocks; 0: as many as this card does in about 25 ms (PACK.n, learned as it goes)
     if (!PACK.q.length || lost) return;
     if (PACK.ep !== ctxEpoch) { PACK.ep = ctxEpoch; PACK.E = TexPack(gl); curProg = null; }
     const ok = PACK.E ? PACK.E.ready() : null; curFbo = undefined;
     if (ok === false) return;
+    if (ok && PACK.E.busy()) return; // never more than one helping in the card's queue
+    if (!blocks) { const t = performance.now() - PACK.t0; if (PACK.t0) PACK.n = t < 25 ? Math.min(131072, PACK.n * 1.5) : t > 50 ? Math.max(2048, PACK.n / 2) : PACK.n; blocks = PACK.n; PACK.t0 = performance.now(); } else PACK.t0 = 0;
     if (!ok) { PACK.off = true; while (PACK.q.length) dropJob(PACK.q[0]); return; }
     while (blocks > 0 && PACK.q.length) {
       const rec = PACK.q[0], j = rec.job;
       if (!j.dst) { j.dst = PACK.E.alloc(rec.tw, rec.th); j.bytes = PACK.E.size(rec.tw, rec.th); X.texBytes += j.bytes; }
-      const n = PACK.E.step(rec.tex, j.dst, rec.tw, rec.th, j, blocks); blocks -= n;
+      const n = PACK.E.step(rec.tex, j.dst, rec.tw, rec.th, j, blocks); if (n) blocks -= Math.max(n, 512); // a small mip still costs a render pass
       if (!n) { PACK.q.shift(); PACK.wait -= rec.bytes; gl.deleteTexture(rec.tex); X.texBytes -= rec.bytes; rec.tex = j.dst; rec.bytes = j.bytes; rec.job = null; rec.packed = true; X.packs++; }
     }
-    blendOn = false; curProg = null; curFbo = undefined; if (bTarget) tDirty = true; else bBlend = -1; // the state step() changed
+    PACK.E.mark(); blendOn = false; curProg = null; curFbo = undefined; if (bTarget) tDirty = true; else bBlend = -1; // the state step() changed
   }
   function rawOf(src) { // a sheet whose texture has to be exactly its size (patterns, shader passes)
     let r = texOf(src); if (!r || !r.tw || (r.tw === r.w && r.th === r.h)) return r;
@@ -955,7 +958,7 @@ void main() {
       X.texpack = typeof TexPack === 'function' && ls !== 'off' && !/[?&]rawtex\b/.test(q) && (/[?&]texpack\b/.test(q) || !/swiftshader|llvmpipe|software|basic render/i.test(X.renderer || '')); }
     X.on = true;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; X.lost = true; });
-    canvas.addEventListener('webglcontextrestored', () => { ctxEpoch++; lost = false; X.lost = false; TXT.clear(); X.texBytes = 0; TEXLIST.clear(); PACK.q.length = 0; PACK.wait = 0; initGL(); for (const s of SURFS) { s.tex = s.fbo = s.ms = s.rb = s.sb = null; s._alloc(); } for (const f of lostHandlers) f(); });
+    canvas.addEventListener('webglcontextrestored', () => { ctxEpoch++; lost = false; X.lost = false; TXT.clear(); X.texBytes = 0; for (const r of TEXLIST) { r.tex = null; r.bytes = 0; r.job = null; } TEXLIST.clear(); PACK.q.length = 0; PACK.wait = 0; initGL(); for (const s of SURFS) { s.tex = s.fbo = s.ms = s.rb = s.sb = null; s._alloc(); } for (const f of lostHandlers) f(); });
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { for (const v of TXT.values()) { const r = TEX.get(v.cv); if (r) dropRec(r); } TXT.clear(); });
     return MAIN.getContext();
   };
@@ -977,7 +980,8 @@ void main() {
     if (MAIN._w !== mainCv.width || MAIN._h !== mainCv.height) { MAIN._w = mainCv.width; MAIN._h = mainCv.height; MAIN._realloc(); }
     X.last = X.stats; X.stats = { draws: 0, verts: 0, stencil: 0, uploads: 0, adv: 0, text: 0, parks: 0, passes: 0 };
     if ((X.frame & 63) === 0) trimTextures();
-    PACK.at = performance.now(); if (PACK.q.length) packStep(typeof G !== 'undefined' && G.state === 'play' && !G.intro ? 16384 : 65536);
+    const now = performance.now(), gap = now - PACK.at; PACK.at = now;
+    if (PACK.q.length) packStep(typeof G !== 'undefined' && G.state !== 'play' ? 16384 : gap < 20 ? 4096 : 1024); // in play a sliver, less while frames run late
   };
   X.present = function () { // the game buffer, resolved straight onto the screen
     if (!X.on || lost) return; flush(); drawParked(); tDirty = false;

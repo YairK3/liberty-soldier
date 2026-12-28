@@ -164,16 +164,16 @@ function t25ArrStep(A) {
   const gl = T25R.gl, pk = T25R.pk, kit = T25R.kit; if (!gl || T25R.arr !== A || gl.isContextLost()) return;
   const ok = pk.ready(); let wait = 8;
   if (ok === null) { T25R.arr = null; T25R.pk = null; GLX.texpack = false; T25R.kit = null; for (const n in T25R.tex) gl.deleteTexture(T25R.tex[n]); T25R.tex = {}; gl.deleteProgram(T25R.prog); return; } // not here: the next t25GL takes the plain way
-  if (ok) {
+  if (ok && !pk.busy()) {
     gl.activeTexture(gl.TEXTURE0);
     if (!A.at) {
       if (!A.cv) { A.cv = document.createElement('canvas'); A.cv.width = A.cv.height = A.N; }
       const g = A.cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.globalCompositeOperation = 'copy'; const im = pimg(t25Name(kit.mats[A.i])); if (!im) { setTimeout(t25ArrStep, 50, A); return; } g.drawImage(im, 0, 0, A.N, A.N);
       if (!A.src) { A.src = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, A.src); gl.texStorage2D(gl.TEXTURE_2D, pk.levels(A.N, A.N), gl.SRGB8_ALPHA8, A.N, A.N); }
       gl.bindTexture(gl.TEXTURE_2D, A.src); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, A.cv); gl.generateMipmap(gl.TEXTURE_2D); A.at = { l: 0, x: 0, y: 0 };
-    } else if (!pk.step(A.src, T25R.tex.arr0, A.N, A.N, A.at, 65536, A.i, true)) { A.at = null; A.i++; wait = 0; }
+    } else if (!pk.step(A.src, T25R.tex.arr0, A.N, A.N, A.at, 32768, A.i, true)) { A.at = null; A.i++; wait = 0; }
     if (A.i === kit.mats.length) { gl.deleteTexture(A.src); T25R.arr = null; }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(T25R.prog); gl.bindTexture(gl.TEXTURE_2D_ARRAY, T25R.tex.arr0);
+    pk.mark(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(T25R.prog); gl.bindTexture(gl.TEXTURE_2D_ARRAY, T25R.tex.arr0);
   }
   if (T25R.arr) setTimeout(t25ArrStep, wait, A);
 }
