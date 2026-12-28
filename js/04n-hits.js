@@ -8,9 +8,10 @@
    A shot that armour stops (hitDeflect) doesn't shove: a fast sideways buzz, no flash. Under HITF.low health a unit limps.
    Order in a frame: damageAlien -> hitReact -> hitJolt (impulses) ; updateAliens -> hitStep (springs, drips), hitPace (walking speed),
    hitBump (shove chain) ; drawing -> bugJolt (07-art) reads the springs through hitPose. Drawing never writes.
-   Balance: only STAG (04-entities) staggers. A flinch takes speed away for a moment and hitPace gives the same distance back; the shove
-   chain hands a body's speed on instead of adding any; the limp averages out to normal speed. */
-const HITF = { hvy: 1.7, w: 34, zeta: 0.5, low: 0.35, knock: 640, bumps: 8 };
+   Balance: only STAG (04-entities) staggers. Where a hit moves a body farther or less far than the plain knockback (dmg direction * kb) would,
+   the difference goes on an account (h.owe, world units) and hitPace pays it back in walking speed, so nothing gets nearer or farther than it
+   used to; the shove chain hands a body's speed on instead of adding any; the limp averages out to normal speed. */
+const HITF = { hvy: 1.7, w: 27, zeta: 0.5, low: 0.35, knock: 640, bumps: 8 };
 const HITAT = { a: null, x: 0, y: 0 }; // where the bullet that is about to do damage touched which body
 const HITS = { bt: -1, bn: 0, fx: 0, ft: 0, rs: 77 };
 function hitRnd() { HITS.rs = HITS.rs * 16807 % 2147483647; return HITS.rs / 2147483647; } // own stream: looks never shift the game's dice
@@ -20,9 +21,9 @@ function hitMass(a) { return a.r * a.r / 121 * (hitHeavy(a) ? HITF.hvy : 1); } /
 function hitState(a) {
   if (a.hs) return a.hs;
   const m = hitMass(a), hv = hitHeavy(a), mach = !!a.d.mach || (a.colo && a.colo.kind === 'foundry'), fly = !!a.d.fly;
-  return a.hs = { m, hv, mach, fly, w: (fly ? 19 : HITF.w / Math.pow(m, 0.2)) * (mach && !fly ? 1.3 : 1), ze: fly ? 0.3 : mach ? 0.6 : HITF.zeta,
+  return a.hs = { m, hv, mach, fly, w: (fly ? 19 : HITF.w / Math.pow(m, 0.2)) * (mach && !fly ? 1.2 : 1), ze: fly ? 0.3 : mach ? 0.6 : HITF.zeta,
     x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0, z: 0, vz: 0, q: 0, kx: 0, ky: 0, sh: 0, bz: 0, bt: 0, fat: 0, st: 0, rh: 0, rt: 0,
-    cu: 0, ct: 0, kn: 0, kt: -9, shv: 0, sx: 0, sy: 0, lk: 0, lp: hitRnd(), tw: hitRnd(), dr: hitRnd() * 0.4, side: hitRnd() < 0.5 ? -1 : 1 };
+    owe: 0, ct: 0, kn: 0, kt: -9, shv: 0, sx: 0, sy: 0, lk: 0, lp: hitRnd(), tw: hitRnd(), dr: hitRnd() * 0.4, side: hitRnd() < 0.5 ? -1 : 1 };
 }
 /* a hit that hurt: dmg after armour, along the unit vector (ux, uy). kind as damageAlien returns it */
 function hitJolt(a, dmg, ux, uy, kind, soft) {
@@ -40,9 +41,11 @@ function hitJolt(a, dmg, ux, uy, kind, soft) {
   if (h.hv) h.sh = Math.min(1, h.sh + 0.1 + e * 0.8); else h.sh = Math.min(0.5, h.sh + 0.08);
   if (h.mach) h.st = Math.min(0.3, Math.max(h.st, 0.1 + k * 0.5));
   if (kind === 'half') { h.bz = Math.max(h.bz, 0.5); h.bt = 0; }
-  // flinch: the walk catches for a moment, then hitPace makes up for it. Never while it winds up, leaps or charges
-  if (!a.colo && !a.d.fly && !a.state && !a.under && G.t >= h.ct && (!h.hv || k > 0.1)) { a.vx *= 0.55; a.vy *= 0.55; h.cu = 0.28; h.ct = G.t + 0.4; }
+  // flinch: walking into the shot, the step catches for a moment. Never while it winds up, leaps or charges
+  if (!a.colo && !a.d.fly && !a.state && !a.under && G.t >= h.ct && (!h.hv || k > 0.1) && a.vx * ux + a.vy * uy < 0) { hitOwe(h, Math.hypot(a.vx, a.vy) * 0.45); a.vx *= 0.55; a.vy *= 0.55; h.ct = G.t + 0.4; }
 }
+/* a change of speed fades with the walk's own rate (8/s in updateAliens): that much distance is owed, or came too short */
+function hitOwe(h, v) { h.owe = clamp(h.owe + v / 8, -45, 45); }
 /* armour stopped it: the plate rings, the body stays where it is */
 function hitDeflect(a, kx, ky) {
   const h = hitState(a), l = Math.hypot(kx, ky) || 1; HITAT.a = null;
@@ -56,10 +59,11 @@ function hitFlash(a, kind, dmg) { // a rifle round doesn't whiten a brute the wa
 /* speed a hit gives the body: vx, vy as handed to damageAlien, kb = share by weight. Bullets push by class (a marksman round more than
    an SMG's), and all pellets of one blast together stay under a limit */
 function hitKnock(a, dmg, kx, ky, kb, bullet) {
-  const l = Math.hypot(kx, ky); if (!l) return; const h = hitState(a);
+  const l = Math.hypot(kx, ky); if (!l) return; const h = hitState(a), kb0 = kb;
   if (bullet) kb *= clamp(Math.pow(dmg / 24, 0.35), 0.88, h.hv ? 3.5 : 1.7);
+  const plain = l * kb0;
   let v = l * kb; if (G.t - h.kt > 0.1) { h.kt = G.t; h.kn = 0; }
-  v = Math.min(v, Math.max(0, HITF.knock - h.kn)); h.kn += v; a.vx += kx / l * v; a.vy += ky / l * v;
+  v = Math.min(v, Math.max(0, HITF.knock - h.kn)); h.kn += v; a.vx += kx / l * v; a.vy += ky / l * v; if (bullet && !a.d.fly) hitOwe(h, v - plain);
   if (h.kn > 90 && !h.hv) { h.shv = 1; h.sx = kx / l; h.sy = ky / l; h.lk = 0.16; }
 }
 /* thrown backwards by a hit: it keeps facing you instead of turning after its own knockback (facing block of updateAliens) */
@@ -78,6 +82,7 @@ function hitBump(a, b, dx, dy, dd) {
 function hitLow(a) { const f = a.hp / a.max; return f >= HITF.low ? 0 : 0.35 + 0.65 * clamp((HITF.low - f) / 0.25, 0, 1); } // 0 = fine, 1 = nearly dead
 /* once per simulation step for every unit, before anything can skip it */
 function hitStep(a, dt) {
+  if (HITAT.a === a) HITAT.a = null; // a shield swallowed that shot
   let h = a.hs; const low = a.colo ? 0 : hitLow(a); if (!h) { if (!low) return; h = hitState(a); }
   const w = h.w, c = 2 * h.ze * w; // semi-implicit: stable at 1/60 for every w used here
   if (h.x || h.y || h.vx || h.vy || h.r || h.vr || h.z || h.vz) {
@@ -87,7 +92,7 @@ function hitStep(a, dt) {
   }
   h.q *= Math.exp(-dt * 16); if (h.q < 0.004) h.q = 0;
   if (h.sh > 0) h.sh = Math.max(0, h.sh - dt * 2.2); if (h.bz > 0) { h.bz = Math.max(0, h.bz - dt * 8); h.bt += dt; }
-  if (h.fat > 0) h.fat *= Math.exp(-dt * 5); if (h.cu > 0) h.cu -= dt; if (h.lk > 0 && (h.lk -= dt) <= 0) h.shv = 0;
+  if (h.fat > 0) h.fat *= Math.exp(-dt * 5); if (h.lk > 0 && (h.lk -= dt) <= 0) h.shv = 0;
   if (h.st > 0) { h.st -= dt; h.rt -= dt; if (h.rt <= 0) { h.rt = 0.05; h.rh = h.r + (hitRnd() - 0.5) * (h.hv ? 0.05 : 0.12); } } // servo stutter: hold, jump, hold
   if (!low) return;
   // wounded: the bad side gives way once per stride, a cramp now and then, and it leaks
@@ -112,9 +117,10 @@ function hitLeak(a, h, low, sp) {
   else if (fx2On()) { const q = fx2(FX2.tex.dirt_02, x, y, 0, 0, 9, s * 0.6, s, 0, 118, 68, 14, 0.8); q.under = true; q.fin = 0.06; q.fout = 0.7; }
   else { const q = part(x, y, a.vx * 0.2, a.vy * 0.2, 0.45, 1.6 + s * 0.25, '#a8620e', 0.86); q.kind = 6; }
 }
-/* factor on the walking speed: makes up for a flinch, and the uneven steps of a limp */
-function hitPace(a) {
-  const h = a.hs; let k = h.cu > 0 ? 1.2 : 1; const low = hitLow(a);
+/* factor on the walking speed spd: pays off what hitOwe wrote down, and the uneven steps of a limp */
+function hitPace(a, spd, dt) {
+  const h = a.hs; let k = 1; const low = hitLow(a);
+  if (h.owe && !a.state && spd > 0) { const q = clamp(h.owe / (spd * dt), -0.4, 0.3); k += q; h.owe -= q * spd * dt; if (Math.abs(h.owe) < 0.05) h.owe = 0; }
   if (low && !a.state && !a.d.fly) k *= 1.03 + 0.3 * low * Math.sin(h.lp * TAU);
   return k;
 }

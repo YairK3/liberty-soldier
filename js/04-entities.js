@@ -1138,7 +1138,7 @@ function updateAliens(dt) {
     }
     if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
     if (a.stag > 0) { a.stag -= dt; spd *= 0.12; } // staggered by a heavy hit (hitReact)
-    if (a.hs) spd *= hitPace(a); // flinch and limp (04n-hits)
+    if (a.hs) spd *= hitPace(a, spd, dt); // flinch and limp (04n-hits)
     if (TERR.grid && a.r < 16 && !a.d.fly) spd *= terrBugMul(a); // small bugs wade through mud, water and snow (06e)
     if (G.world.h25) spd *= h25BugMul(a); // 2.5D: titans haul themselves over cliffs (04m)
     const k = 1 - Math.exp(-dt * (a.d.fly ? (a.state === 2 ? 40 : 4) : a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
