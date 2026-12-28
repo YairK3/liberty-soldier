@@ -32,15 +32,15 @@ const SM_MODFX = {
   armory: [['Grenades carried', ['—', '+1', '+2', '+2']], ['Stims carried', ['—', '+1', '+2', '+2']], ['Grenade blast', ['—', '—', '—', '+30%']]],
   engineering: [['Support magazines', ['—', '+1', '+1', '+1']], ['Supply pack charges', ['—', '—', '+1', '+1']], ['Guard dog ammo', ['—', '—', '+100', '+100']],
     ['Shield pack and Pavise', ['—', '—', '+50 HP', '+50 HP']], ['Support reload', ['—', '—', '—', '−25%']]],
-  robotics: [['Sentry and dome time', ['—', '+50%', '+50%', '+50%']], ['Mines per field', ['14', '20', '20', '20']], ['Mine blast radius', ['—', '—', '+25%', '+25%']], ['Sentry ammo', ['—', '—', '+50%', '+95%']], ['Sentry fire rate', ['—', '—', '—', '+30%']]],
-  hellpod: [['Pod beacon countdown', ['—', '−40%', '−40%', '−40%']], ['Drop crush radius', ['—', '—', '+54%', '+54%']], ['Respawn wait', ['4 SEC', '4 SEC', '4 SEC', '2 SEC']]],
+  robotics: [['Sentry and dome time', ['—', '+50%', '+50%', '+50%']], ['Mines per field', ['14', '20', '20', '20']], ['Mine blast radius', ['—', '—', '+25%', '+25%']], ['Sentry ammo', ['—', '+25%', '+50%', '+95%']], ['Sentry fire rate', ['—', '—', '—', '+30%']]],
+  hellpod: [['Pod beacon countdown', ['—', '−40%', '−40%', '−40%']], ['Drop crush radius', ['—', '—', '+54%', '+54%']], ['Pod landing stun', ['—', '—', '2 SEC', '2 SEC']], ['Respawn wait', ['4 SEC', '4 SEC', '4 SEC', '2 SEC']], ['Safe after landing', ['1.5 SEC', '1.5 SEC', '1.5 SEC', '5 SEC']]],
   medical: [['Stims refill stamina', ['NO', 'YES', 'YES', 'YES']], ['Field regen', ['—', '—', '2 HP/S', '2 HP/S']], ['Stims carried', ['—', '—', '—', '+2']]],
   logistics: [['Resupply cooldown', ['—', '−25%', '−25%', '−25%']], ['Resupply heals', ['NO', 'NO', 'YES', 'YES']], ['Supply caches', ['×1', '×1', '×1', '×2']]],
   scramblers: [['Time to spot you', ['—', '+25%', '+25%', '+25%']], ['Enemy sight', ['—', '—', '−15%', '−15%']], ['Gunfire noise', ['—', '—', '—', '−30%']]],
   bridge: [['Reinforce timer', () => [150, 120, 90, 60].map(v => Math.round(v * smRecover()) + ' SEC')]], // reinforceTime() in 06-mission, at the chosen difficulty
 };
 /* the reinforce timer multiplier at the difficulty picked in the briefing (and the veteran perk) */
-const smRecover = () => ((typeof DIFFS !== 'undefined' && DIFFS[SAVE.difficulty]) || G.diff || {}).recover * (typeof hasPerk === 'function' && hasPerk('reinf') ? 0.9 : 1) || 1;
+const smRecover = () => ((typeof DIFFS !== 'undefined' && DIFFS[SAVE.difficulty]) || G.diff || {}).recover * (typeof hasPerk === 'function' && hasPerk('reinf') ? 0.8 : 1) || 1;
 const smFx = id => (SM_MODFX[id] || []).map(([k, v]) => [k, typeof v === 'function' ? v() : v]);
 /* hellpod T1 text in 02-data says pods land 40% sooner; only the beacon countdown is shortened (12-gear), the 1 s fall is not */
 const SM_TIER_TEXT = { hellpod: ['Stratagem pod beacons count down 40% faster.'] };
@@ -64,7 +64,7 @@ const smTierName = (m, t) => (SM_TIER_NAMES[m.id] || [])[t - 1] || m.name + ' ' 
 /* traits the data can't tell us (the rest comes from smTraits: family, hellpod, armour, uses) */
 const SM_TRAIT_X = {
   strafe: ['Explosive'], precision: ['Explosive'], cluster: ['Explosive', 'Wide area'], napalm: ['Incendiary'], heavy: ['Explosive', 'Stuns enemies'],
-  barrage: ['Explosive', 'Wide area'], laser: ['Tracks targets', 'Ignores armour'], gas: ['Toxic', 'Slows enemies'], stun: ['Stuns enemies'], lance: ['Seeks heavies'],
+  barrage: ['Explosive', 'Wide area'], laser: ['Tracks targets', 'Ignores armour'], gas: ['Toxic', 'Slows enemies'], stun: ['Stuns enemies', 'Marks for +30%'], lance: ['Seeks heavies', 'Three targets'],
   creep: ['Explosive', 'Walking fire'], veil: ['Blocks sight'], sentry: ['Automated'], mortar: ['Automated', 'Explosive'], rsentry: ['Automated', 'Explosive', 'Danger close'],
   stormrod: ['Automated', 'Arc'], mines: ['Enemy-triggered'], shield: ['Barrier', 'Heals'], hmgnest: ['Mounted gun'], atnest: ['Mounted gun'],
   barrier: ['Blocks fire'], dog: ['Automated'], walker: ['Vehicle'], rover: ['Vehicle'], flare: ['Illumination'], resupply: ['Ammo and stims'],

@@ -81,6 +81,7 @@ function install(cfg) {
     for (const a of G.aliens) {
       if (a.hp <= 0 || a.under) continue; const D = Math.hypot(a.x - x, a.y - y); if (D > (d.range || 600) * 0.92) continue;
       if (d.blast && D < d.blast.r + 25) continue;
+
       const arm = armorFrom(a, x, y), pen = d.blast ? Math.max(d.impact ? d.ipen || 5 : 0, d.blast.r < 60 ? 3 : 4) : d.pen;
       let s = D; if (pen != null && pen < arm) s += 2000; if (at && a.r >= 17) s -= 500; if (a === S.tgt) s -= 80;
       if (s < bs) { bs = s; best = a; }
@@ -95,7 +96,7 @@ function install(cfg) {
     const D = Math.hypot(t.x - p.x, t.y - p.y), f = d.speed > 10 && !o.fix ? Math.min(0.5, D / d.speed) : 0, x = t.x + (t.vx || 0) * f, y = t.y + (t.vy || 0) * f, a = Math.atan2(y - p.y, x - p.x) + S.jit;
     S.aim(p.x + Math.cos(a) * D, p.y + Math.sin(a) * D);
     mouse.down = true;
-    if (d.w2 === 'charge' && w && w.charge >= 1) mouse.down = false;
+    if (d.w2 === 'charge' && w) mouse.down = !(w.charge >= 1 || w.lock || w.cool > 0); // let go at full charge
     else if (d.lock) mouse.down = !(t.r >= 20 || t.d.hvy) || ARS.lock.k >= 1;
     else if (d.burst) mouse.down = !(p.trigLock && p.burstN <= 0);
     else if (d.gear) mouse.down = (S.t % 1.6) < 1.5; // unknown trigger: hold 1.5 s, let go 0.1 s
@@ -106,7 +107,7 @@ function install(cfg) {
   S.dist = d => Math.min(230, (d.range || 600) * 0.7);
 
   /* ---------- weapons ---------- */
-  S.ttk = (id, type, back) => { S.reset(); const w = S.hold(id), d = w.def, a = S.dummy(type, 1800 + Math.max(S.dist(d), d.blast ? d.blast.r + 40 : 0), 1800, back); S.pin(); for (let i = 0; i < 6; i++) { S.pin(); S.gun(d, w, { fix: a }); mouse.down = false; S.step(); } const t = S.t; while (S.t - t < 14 && a.hp > 0) { S.pin(); S.gun(d, G.player.weapons[G.player.cur], { fix: a }); if (G.player.weapons[1] == null && !PRIMARIES.includes(id) && !SIDEARMS.includes(id)) S.hold(id); S.step(); } return a.hp <= 0 ? S.t - t : null; };
+  S.ttk = (id, type, back) => { S.reset(); const w = S.hold(id), d = w.def, a = S.dummy(type, 1800 + Math.max(S.dist(d), d.blast ? d.blast.r + 40 : 0), 1800, back); S.pin(); for (let i = 0; i < 6; i++) { S.pin(); S.gun(d, w, { fix: a }); mouse.down = false; S.step(); } const t = S.t; while (S.t - t < (type === 'titan' ? 40 : 14) && a.hp > 0) { S.pin(); S.gun(d, G.player.weapons[G.player.cur], { fix: a }); if (G.player.weapons[1] == null && !PRIMARIES.includes(id) && !SIDEARMS.includes(id)) S.hold(id); S.step(); } return a.hp <= 0 ? S.t - t : null; };
   S.mag = (id, type) => { // damage of one magazine (or one heat cycle) into one target
     S.reset(); const w = S.hold(id), d = w.def, a = S.dummy(type, 1800 + Math.max(S.dist(d), d.blast ? d.blast.r + 40 : 0), 1800, false, 1e7), n0 = w.ammo; let n = 0;
     while (S.t < 14) { S.pin(); S.gun(d, w, { fix: a }); S.step(); if (w.ammo <= 0 && n0) break; if (d.w2 === 'beam' && (w.swap || w.vent > 0)) break; if (d.w2 === 'charge' && w.cool > 0) break; }
@@ -115,33 +116,42 @@ function install(cfg) {
   S.shoot = (id, sec) => { S.reset(); let w = S.hold(id), tubes = w.def.stock ? w.def.stock - 1 : 0, dry = 0; const d = w.def;
     while (S.t < sec) { S.spawn(); S.tally(); const p = G.player, mine = !PRIMARIES.includes(id) && !SIDEARMS.includes(id); if (mine && !p.weapons[1] && tubes > 0) { tubes--; w = S.hold(id); } if (p.weapons[p.cur] === w) S.gun(d, w); else { mouse.down = false; if (!dry) dry = S.t; } S.step(); }
     return { ...S.kills, leak: S.leak, taken: S.taken, own: S.own, dry }; };
+  /* anti-tank test: a brute (or Assessor) walks in every 4 s for 48 s, nothing else around */
+  S.line = (id, sec) => { S.reset(); let w = S.hold(id), tubes = w.def.stock ? w.def.stock - 1 : 0, next = 0, k = 0; const d = w.def;
+    while (S.t < sec) { if (S.t >= next) { const q = spawnAlien(S.faction === 'tithe' ? 'assessor' : 'brute', 2400, 1800 + [0, 160, -160][k++ % 3], true, true); if (q) { q.emerge = 0; q.max = q.hp = q.d.hp * (1 + (lvlScale(G.level) - 1) * 0.08) * G.diff.hp; q.simC = 'h'; q.simW = 1; } next += 4; }
+      S.tally(); const p = G.player; if (!p.weapons[1] && tubes > 0) { tubes--; w = S.hold(id); } if (p.weapons[p.cur] === w) S.gun(d, w); else mouse.down = false; S.step(); }
+    return S.kills.h; };
   S.nestAt = (x, y, n) => { const nst = { x, y, r: 110, dead: false, holes: [], flash: 0, pulse: 0, spawnT: 99, eggs: [], stalks: [], veins: [], spores: [], fab: S.faction === 'tithe' }; for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.3, R = n > 1 ? 72 : 0; nst.holes.push({ ...S.nest, x: x + Math.cos(a) * R, y: y + Math.sin(a) * R, dead: false, hp: S.nest.max }); } G.world.nests.push(nst); return nst; };
   S.holes = (id, sec) => { S.reset(); let w = S.hold(id), tubes = w.def.stock ? w.def.stock - 1 : 0; const d = w.def, D = d.flame ? 170 : 260, ns = S.nestAt(1800 + D, 1800, 5); let done = 0;
-    while (S.t < sec) { const h = ns.holes.find(h => !h.dead); if (!h) { done = S.t; break; } const p = G.player; if (!p.weapons[1] && tubes > 0) { tubes--; w = S.hold(id); } if (p.weapons[p.cur] !== w) break; mouse.down = true; S.aim(h.x, h.y); if (d.w2 === 'charge' && w.charge >= 1) mouse.down = false; if (d.gear) mouse.down = (S.t % 1.6) < 1.5; S.step(); }
+    while (S.t < sec) { const h = ns.holes.find(h => !h.dead); if (!h) { done = S.t; break; } const p = G.player; if (!p.weapons[1] && tubes > 0) { tubes--; w = S.hold(id); } if (p.weapons[p.cur] !== w && !tubes) break; mouse.down = p.weapons[p.cur] === w; S.aim(h.x, h.y); if (d.gear) mouse.down = (S.t % 1.6) < 1.5; S.step(); }
     return { n: ns.holes.filter(h => h.dead).length, t: done || S.t }; };
 
   /* ---------- stratagems ---------- */
   S.throwAt = (id, x, y) => { const c = CALLIN_BY_ID[id]; if (c.bonus) G.bonus[id] = 1; G.cd[id] = 0; if (!G.active.includes(c)) G.active.push(c); CM.ready = c; S.aim(x, y); throwBeacon(); const ok = CM.ready !== c; CM.ready = null; return ok; };
   S.dense = (R, max, lead) => { let best = null, bs = -1; const L = G.aliens.filter(a => a.hp > 0 && a.simW); for (const a of L) { const D = Math.hypot(a.x - 1800, a.y - 1800); if (D > max || D < 130) continue; let s = 0, x = 0, y = 0, n = 0; for (const b of L) if (d2(a.x, a.y, b.x, b.y) < R * R) { s += b.r >= 24 ? 3 : b.r >= 15 ? 2 : 1; x += b.x + b.vx * lead; y += b.y + b.vy * lead; n++; } if (s > bs) { bs = s; best = { x: x / n, y: y / n }; } } return best; };
+  S.assist = (fire, sec) => { S.reset(); const w = S.hold('rifle'); let done = !fire, h0 = 0, k0 = 0, l0 = 0; while (S.t < 9.6 + sec) { S.spawn(); S.tally(); S.gun(w.def, w); if (S.t < 9.6) { h0 = S.taken; k0 = S.kills.n; l0 = S.leak; } else if (!done) { S.tgt = null; done = fire(); } S.step(); } return { n: S.kills.n - k0, taken: S.taken - h0, own: S.own, leak: S.leak - l0 }; };
   S.strike = (id, sec) => { const c = CALLIN_BY_ID[id]; S.reset(); let thrown = -1, base; while (S.t < 40) { S.spawn(); S.tally(); if (thrown < 0 && S.t > 9.6) { const sh = strikeShape(c), R = Math.min(130, sh ? sh.r || sh.half * 1.3 : 90), q = S.dense(R, throwRange(c) + 60, 0.2 + 0.25 + c.delay + firstImpact(c, 2100, 1800)); if (q && S.throwAt(id, q.x, q.y)) { thrown = S.t; base = S.taken; } } if (thrown > 0 && S.t - thrown > sec) break; S.step(); }
     return { ...S.kills, own: S.own, taken: S.taken - (base || 0), stun: S.stun, leak: S.leak }; };
-  S.nade = (id, sec) => { SAVE.nade = id; S.reset(); let thrown = -1; while (S.t < 30) { S.spawn(); S.tally(); if (thrown < 0 && S.t > 9.6) { const q = S.dense(90, 330, 1.2); if (q) { S.aim(q.x, q.y); throwGrenade(); thrown = S.t; } } if (thrown > 0 && S.t - thrown > sec) break; S.step(); } return { ...S.kills, own: S.own, stun: S.stun, taken: S.taken }; };
+  S.lead = id => id === 'contact' ? 0.45 : 1.2; // seconds from the throw to the blast
+  S.nade = (id, sec) => { SAVE.nade = id; S.reset(); let thrown = -1; while (S.t < 30) { S.spawn(); S.tally(); if (thrown < 0 && S.t > 9.6) { const q = S.dense(90, 330, S.lead(id)); if (q) { S.aim(q.x, q.y); throwGrenade(); thrown = S.t; } } if (thrown > 0 && S.t - thrown > sec) break; S.step(); } return { ...S.kills, own: S.own, stun: S.stun, taken: S.taken }; };
   /* one hit at a pinned heavy: share of its health taken (a titan's too) */
   S.onHeavy = (fire, type, back, sec) => { S.reset(); const a = S.dummy(type, 2060, 1800, back, 1e6), m = a.d.hp * (1 + (lvlScale(G.level) - 1) * 0.08) * G.diff.hp; fire(2060, 1800); while (S.t < sec) { S.pin(); S.step(); } return (1e6 - a.hp) / m; };
+  S.trio = (fire, type, sec) => { S.reset(); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU, q = S.dummy(type, 2060 + Math.cos(a) * 95, 1800 + Math.sin(a) * 95); q.simW = 1; q.simC = 'h'; } fire(2060, 1800); while (S.t < sec) { S.pin(); S.step(); } return S.kills.h; }; // three heavies standing 16 m apart
   S.onNest = (fire, sec) => { S.reset(); const n = S.nestAt(2060, 1800, 5); fire(2060, 1800); while (S.t < sec) S.step(); return n.holes.filter(h => h.dead).length; };
   S.risk = (fire, sec) => { S.reset(); fire(1920, 1800); while (S.t < sec) S.step(); return S.own; }; // standing 12 m from the middle, not moving
   /* deployables and vehicles over the same wave; the soldier only works what he can sit in */
-  S.deploy = (id, sec, solo) => { const c = CALLIN_BY_ID[id]; S.reset(); const D = c.kind === 'mines' ? 240 : c.pod === 'shield' ? 40 : 110; let ok = S.throwAt(id, 1800 + D, 1800), seat = false, tried = 0, w = solo ? S.hold('rifle') : null, first = 0;
+  S.deploy = (id, sec, solo) => { const c = CALLIN_BY_ID[id] || {}; S.reset(); const D = c.kind === 'mines' ? 240 : c.pod === 'shield' ? 40 : 110; let ok = !id || S.throwAt(id, 1800 + D, 1800), seat = false, tried = 0, w = solo ? S.hold('rifle') : null, first = 0;
     while (S.t < sec) {
       S.spawn(); S.tally(); const p = G.player, v = p.mech || p.car || p.emp;
       if (!seat && S.t > tried && S.t > 2 && !w && c.kind === 'pod' && !TURRET_DEF[c.pod] && c.pod !== 'shield' && !TOWER_DEF[c.pod] && c.pod !== 'barrier') { tried = S.t + 0.5; S.px = p.x = 1800 + D - 40; interact(); seat = !!(p.mech || p.car || p.emp); if (seat) first = S.t; }
       if (v) { const dd = p.car ? { range: ROVER.gun.range, speed: 1150, pen: 2 } : p.mech ? { range: WALKER.range, speed: 1000, pen: 3 } : p.emp.d.kind === 'gun' ? p.emp.d : { ...p.emp.d, pen: 5 };
         S.gun(dd); mouse.rdown = !!(p.mech && S.tgt && (S.tgt.r >= 24 || S.t % 10 > 7));
-        if (p.car) { const a = S.t * 0.9, tx = 2100 + Math.cos(a) * 260, ty = 1800 + Math.sin(a) * 200, ux = tx - p.x, uy = ty - p.y; keys.KeyD = ux > 30; keys.KeyA = ux < -30; keys.KeyS = uy > 30; keys.KeyW = uy < -30; } }
+        if (p.car || p.mech) { const a = S.t * (p.mech ? 0.4 : 0.9), // drive in a loop, as a player would
+           tx = 2100 + Math.cos(a) * 260, ty = 1800 + Math.sin(a) * 200, ux = tx - p.x, uy = ty - p.y; keys.KeyD = ux > 30; keys.KeyA = ux < -30; keys.KeyS = uy > 30; keys.KeyW = uy < -30; } }
       else if (w) S.gun(w.def, w); else if (seat) mouse.down = false;
       S.step(); if (seat && !(G.player.mech || G.player.car || G.player.emp)) { S.px = undefined; break; }
     }
-    S.px = undefined; return { ...S.kills, own: S.own, taken: S.taken, leak: S.leak, t: S.t, ok }; };
+    S.px = undefined; return { ...S.kills, own: S.own, taken: S.taken, leak: S.leak, t: S.t, ok: ok ? 1 : 0 }; };
   S.packRun = (id, sec) => { S.reset(); const p = G.player, w = S.hold('rifle'); if (id) p.pack = makePack(id); let used = 0; S.move = id === 'jump';
     while (S.t < sec) { S.spawn(); S.tally(); S.gun(w.def, w); if (id && S.t > used) { used = S.t + 1; if (id === 'jump') { const n = G.aliens.filter(a => a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 90 * 90).length; if (n >= 2) { keys.KeyA = true; usePack(); keys.KeyA = false; } } else if (id !== 'supplypack' || w.mags < 4) usePack(); } S.step(); if (S.move && p.jumpT <= 0) { p.x += clamp(1800 - p.x, -2, 2); p.y += clamp(1800 - p.y, -2, 2); } }
     S.move = false; return { ...S.kills, taken: S.taken, own: S.own, leak: S.leak }; };
@@ -157,15 +167,18 @@ function measure({ id, kind }) {
     o.ttk = {}; for (const [k, ty, back] of T) o.ttk[k] = S.ttk(id, ty, back);
     if (B) { o.titan = S.ttk(id, 'titan'); o.mag = S.mag(id, 'spitter'); o.magF = S.mag(id, 'brute'); o.load = d.inf || d.w2 === 'charge' ? Infinity : d.w2 === 'tube' ? o.mag * d.stock : d.w2 === 'clip' ? o.mag * (1 + d.mags * d.clip / d.mag) : o.mag * (1 + d.mags); }
     o.wave = S.avg(n, () => S.shoot(id, 48));
+    if (!PRIMARIES.includes(id) && !SIDEARMS.includes(id)) o.line = S.avg(n, () => ({ k: S.line(id, 48) })).k;
     if (B && (d.blast || d.flame || d.gear)) o.holes = S.holes(id, 45);
   } else if (kind === 'strike' || kind === 'nade') {
     const c = CALLIN_BY_ID[id], sec = kind === 'nade' ? 11 : c.kind === 'veil' ? 21 : 14, fire = kind === 'nade' ? (x, y) => { SAVE.nade = id; S.aim(x, y); throwGrenade(); } : (x, y) => S.throwAt(id, x, y);
+    const tac = kind === 'nade' ? () => { const q = S.dense(90, 330, S.lead(id)); if (!q) return false; SAVE.nade = id; G.player.nades = 4; S.aim(q.x, q.y); throwGrenade(); return true; } : () => { const sh = strikeShape(c), q = S.dense(Math.min(130, sh ? sh.r || sh.half * 1.3 : 90), throwRange(c) + 60, 0.5 + c.delay); return !!q && S.throwAt(id, q.x, q.y); };
+    o.assist = S.avg(2 * n, () => S.assist(tac, 20)); S.none = S.none || {}; o.alone = S.none[S.faction] = S.none[S.faction] || S.avg(2 * n + 2, () => S.assist(null, 20));
     if (kind === 'nade') SAVE.nade = id; o.name = kind === 'nade' ? THROWABLES[id].short : c.name;
-    o.wave = S.avg(n + 1, () => kind === 'nade' ? S.nade(id, sec) : S.strike(id, sec));
-    o.heavy = S.onHeavy(fire, B ? 'brute' : 'assessor', 0, sec); if (B) { o.titan = S.onHeavy(fire, 'titan', 0, sec); o.holes = S.onNest(fire, sec); o.risk = S.risk(fire, sec); }
+    o.wave = S.avg(2 * n, () => kind === 'nade' ? S.nade(id, sec) : S.strike(id, sec));
+    o.trio = S.avg(2, () => ({ k: S.trio(fire, B ? 'brute' : 'assessor', sec) })).k; o.heavy = S.onHeavy(fire, B ? 'brute' : 'assessor', 0, sec); if (B) { o.titan = S.onHeavy(fire, 'titan', 0, sec); o.holes = S.onNest(fire, sec); if (kind === 'nade') { S.reset(); const q = S.nestAt(2060, 1800, 5); fire(q.holes[0].x, q.holes[0].y); while (S.t < 4) S.step(); o.holes = q.holes.filter(h => h.dead).length; } o.risk = S.risk(fire, sec); }
     if (c) { o.cd = c.falcon ? falconRearm(c) / falconMax(c) + 4 : callinCd(c); o.perMin = o.wave.n * 60 / o.cd; o.hpMin = o.wave.hp * 60 / o.cd; } else { o.carry = maxNades(); }
   } else if (kind === 'deploy') {
-    const c = CALLIN_BY_ID[id], sec = 64; o.name = c.name; o.cd = callinCd(c); o.wave = S.avg(Math.max(1, n - 1), () => S.deploy(id, sec)); o.guard = S.avg(Math.max(1, n - 1), () => S.deploy(id, sec, true)); o.perMin = o.wave.n * 60 / o.cd; o.hpMin = o.wave.hp * 60 / o.cd;
+    const c = CALLIN_BY_ID[id], sec = 64; o.name = c.name; o.cd = callinCd(c); o.wave = S.avg(Math.max(1, n - 1), () => S.deploy(id, sec)); o.guard = S.avg(n, () => S.deploy(id, sec, true)); S.bare = S.bare || {}; o.bare = S.bare[S.faction] = S.bare[S.faction] || S.avg(2 * n, () => S.deploy(null, sec, true)); o.perMin = o.wave.n * 60 / o.cd; o.hpMin = o.wave.hp * 60 / o.cd;
   } else if (kind === 'pack') { o.name = id === 'none' ? 'Rifle alone' : PACKS[id].name; o.wave = S.avg(n, () => S.packRun(id === 'none' ? null : id, 48)); }
   else if (kind === 'melee') { o.name = MELEE[id].short; o.wave = S.avg(n, () => S.melee(id, 32)); S.reset(); }
   o.gameS = (S.steps - s0) / 60; o.ms = performance.now() - t; return o;
@@ -195,11 +208,13 @@ const row = c => console.log('| ' + c.join(' | ') + ' |'), head = c => { row(c);
 const both = (id, kind, fn) => factions.map(f => { const r = res[f].find(r => r.id === id && r.kind === kind); return r ? fn(r) : '-'; }).join(' / ');
 const ids = k => res[factions[0]].filter(r => r.kind === k), sect = (k, t) => { const L = ids(k); if (L.length) console.log('\n### ' + t + '\n'); return L; };
 console.log('Hard=' + (cfg.diff === 2) + ' level=' + cfg.level + ' runs=' + cfg.runs + ' · pairs are ' + factions.join(' / '));
-{ const L = sect('gun', 'Guns'); if (L.length) { head(['Gun', 'TTK small', 'medium', 'armoured medium', 'heavy front', 'heavy rear', 'titan', 'dmg/mag', 'mag on heavy front', 'full load', 'wave kills (heavies)', 'HP killed', 'dry at s', 'hurt', 'self', 'holes of 5 (s)']);
-  for (const r of L) row([r.name, ...['small', 'med', 'medA', 'heavyF', 'heavyR'].map(k => both(r.id, 'gun', q => f2(q.ttk[k]))), f2(r.titan), f1(r.mag), f1(r.magF), f1(r.load), both(r.id, 'gun', q => f1(q.wave.n) + ' (' + f1(q.wave.h) + ')'), both(r.id, 'gun', q => f1(q.wave.hp / 1000) + 'k'), both(r.id, 'gun', q => q.wave.dry ? f1(q.wave.dry) : '-'), both(r.id, 'gun', q => f1(q.wave.taken)), both(r.id, 'gun', q => f1(q.wave.own)), r.holes ? r.holes.n + ' (' + f1(r.holes.t) + ')' : '-']); } }
-for (const [k, t] of [['strike', 'Strikes'], ['nade', 'Throwables']]) { const L = sect(k, t); if (L.length) { head(['Item', k === 'strike' ? 'cooldown s' : 'carried', 'kills per throw (heavies)', 'HP killed', ...(k === 'strike' ? ['kills/min', 'HP/min'] : ['kills per full carry']), 'one heavy, front', 'one titan', 'stun s', 'hurt', 'holes of 5', 'self at 12 m']);
-  for (const r of L) row([r.name, k === 'strike' ? f1(r.cd) : r.carry, both(r.id, k, q => f1(q.wave.n) + ' (' + f1(q.wave.h) + ')'), both(r.id, k, q => f1(q.wave.hp / 1000) + 'k'), ...(k === 'strike' ? [both(r.id, k, q => f1(q.perMin)), both(r.id, k, q => f1(q.hpMin / 1000) + 'k')] : [both(r.id, k, q => f1(q.wave.n * q.carry))]), both(r.id, k, q => pc(q.heavy)), pc(r.titan), both(r.id, k, q => f1(q.wave.stun)), both(r.id, k, q => f1(q.wave.taken)), r.holes ?? '-', f1(r.risk)]); } }
+{ const L = sect('gun', 'Guns'); if (L.length) { head(['Gun', 'TTK small', 'medium', 'armoured medium', 'heavy front', 'heavy rear', 'titan', 'dmg/mag', 'mag on heavy front', 'full load', 'wave kills (heavies)', 'HP killed', 'heavies alone, of 12', 'dry at s', 'hurt', 'self', 'holes of 5 (s)']);
+  for (const r of L) row([r.name, ...['small', 'med', 'medA', 'heavyF', 'heavyR'].map(k => both(r.id, 'gun', q => f2(q.ttk[k]))), f2(r.titan), f1(r.mag), f1(r.magF), f1(r.load), both(r.id, 'gun', q => f1(q.wave.n) + ' (' + f1(q.wave.h) + ')'), both(r.id, 'gun', q => f1(q.wave.hp / 1000) + 'k'), both(r.id, 'gun', q => f1(q.line)), both(r.id, 'gun', q => q.wave.dry ? f1(q.wave.dry) : '-'), both(r.id, 'gun', q => f1(q.wave.taken)), both(r.id, 'gun', q => f1(q.wave.own)), r.holes ? r.holes.n + ' (' + f1(r.holes.t) + ')' : '-']); } }
+for (const [k, t] of [['strike', 'Strikes'], ['nade', 'Throwables']]) { const L = sect(k, t); if (L.length) { head(['Item', k === 'strike' ? 'cooldown s' : 'carried', 'kills per throw (heavies)', 'HP killed', ...(k === 'strike' ? ['kills/min', 'HP/min'] : ['kills per full carry']), 'one heavy, front', 'kills of 3 heavies', 'one titan', 'stun s', 'with your rifle, 20 s: kills', 'hurt', 'holes of 5', 'self at 12 m']);
+  row(['*Rifle alone*', '-', '-', '-', ...(k === 'strike' ? ['-', '-'] : ['-']), '-', '-', '-', '-', both(L[0].id, k, q => f1(q.alone.n)), both(L[0].id, k, q => f1(q.alone.taken)), '-', '-']);
+  for (const r of L) row([r.name, k === 'strike' ? f1(r.cd) : r.carry, both(r.id, k, q => f1(q.wave.n) + ' (' + f1(q.wave.h) + ')'), both(r.id, k, q => f1(q.wave.hp / 1000) + 'k'), ...(k === 'strike' ? [both(r.id, k, q => f1(q.perMin)), both(r.id, k, q => f1(q.hpMin / 1000) + 'k')] : [both(r.id, k, q => f1(q.wave.n * q.carry))]), both(r.id, k, q => pc(q.heavy)), both(r.id, k, q => f1(q.trio)), pc(r.titan), both(r.id, k, q => f1(q.wave.stun)), both(r.id, k, q => f1(q.assist.n)), both(r.id, k, q => f1(q.assist.taken)), r.holes ?? '-', f1(r.risk)]); } }
 { const L = sect('deploy', 'Deployables and vehicles, 64 s of wave'); if (L.length) { head(['Item', 'cooldown s', 'kills (heavies)', 'HP killed', 'kills/min', 'HP/min', 'used for s', 'hurt', 'self', 'with your rifle: kills', 'hurt', 'leaked']);
+  row(['*Rifle alone*', ...Array(8).fill('-'), ...['n', 'taken', 'leak'].map(x => both(L[0].id, 'deploy', q => f1(q.bare[x])))]);
   for (const r of L) row([r.name + (both(r.id, 'deploy', q => q.wave.ok ? '' : '!').includes('!') ? ' (throw failed)' : ''), f1(r.cd), both(r.id, 'deploy', q => f1(q.wave.n) + ' (' + f1(q.wave.h) + ')'), both(r.id, 'deploy', q => f1(q.wave.hp / 1000) + 'k'), both(r.id, 'deploy', q => f1(q.perMin)), both(r.id, 'deploy', q => f1(q.hpMin / 1000) + 'k'), both(r.id, 'deploy', q => f1(q.wave.t)), both(r.id, 'deploy', q => f1(q.wave.taken)), both(r.id, 'deploy', q => f1(q.wave.own)), both(r.id, 'deploy', q => f1(q.guard.n)), both(r.id, 'deploy', q => f1(q.guard.taken)), both(r.id, 'deploy', q => f1(q.guard.leak))]); } }
 for (const [k, t] of [['pack', 'Packs, 48 s of wave with a rifle'], ['melee', 'Melee, 32 s of wave']]) { const L = sect(k, t); if (L.length) { head(['Item', 'kills (heavies)', 'HP killed', 'hurt', 'leaked', 'stun s']); for (const r of L) row([r.name, both(r.id, k, q => f1(q.wave.n) + ' (' + f1(q.wave.h) + ')'), both(r.id, k, q => f1(q.wave.hp / 1000) + 'k'), both(r.id, k, q => f1(q.wave.taken)), both(r.id, k, q => f1(q.wave.leak)), both(r.id, k, q => f1(q.wave.stun))]); } }
 const gs = Object.values(res).flat().reduce((s, r) => s + r.gameS, 0);

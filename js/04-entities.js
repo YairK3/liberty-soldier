@@ -269,7 +269,7 @@ function hurtPlayer(dmg, quiet, sx, sy, cause) {
   if (k && k.id === 'shieldpack' && k.sh > 0) { // the shield bubble soaks damage first
     const ab = Math.min(k.sh, dmg); k.sh -= ab; dmg -= ab; k.shT = k.def.delay; k.hitT = 0.15;
     COMBAT.damage(p, src, 0, ab);
-    if (k.sh <= 0) { p.shieldLostT = G.time + 1.25; msg('Shield down!', '#4fc3ff'); AU.play('shieldbreak'); }
+    if (k.sh <= 0) { k.burst = true; p.shieldLostT = G.time + 1.25; msg('Shield down!', '#4fc3ff'); AU.play('shieldbreak'); }
     if (dmg <= 0) { if (!quiet) AU.play('shieldhit'); return; }
   }
   const hpBefore = p.hp;
@@ -361,7 +361,7 @@ function updatePlayer(dt) {
     if (p.reinforce) COMBAT.descend(p);
     if (p.dropT < 1.1 && p.dropT + dt >= 1.1) AU.play('podfall');
     if (p.dropT < 1.1) podSparks(p.x, p.y, p.dropT / 1.1);
-    if (p.dropT <= 0) { landImpact(p.x, p.y, false, 'hatch'); p.inv = 1.5; p.climbT = 0.4; p.reinforce = false; }
+    if (p.dropT <= 0) { landImpact(p.x, p.y, false, 'hatch'); p.inv = hasModule('hellpod', 3) ? 5 : 1.5; p.climbT = 0.4; p.reinforce = false; }
     return;
   }
   p.inv = Math.max(0, p.inv - dt);
@@ -494,7 +494,7 @@ function nadeBlast(n) {
   else if (k === 'contact') explode(n.x, n.y, 78 * wide, 210, true);
   else if (k === 'firebrand') { fx2Kind('c'); explode(n.x, n.y, 55 * wide, 70, true, true); G.fires.push({ x: n.x, y: n.y, r: 85 * wide, life: 8, max: 8 }); AU.play('napalm', 0, n.x, n.y); }
   else if (k === 'stunnade') {
-    const R = 150 * wide; stunArea(n.x, n.y, R, 4, 2, 0.8);
+    const R = 150 * wide; stunArea(n.x, n.y, R, 4, 2, 0.8, true);
     G.booms.push({ x: n.x, y: n.y, r: R, t: 0, max: 0.6, color: '120,200,255', stun: 1 }); addLight(n.x, n.y, R * 1.6, '150,215,255', 0.25, 1.6);
     for (let i = 0; i < 28; i++) { const a = Math.random() * TAU, r = Math.random() * R; part(n.x + Math.cos(a) * r, n.y + Math.sin(a) * r, 0, 0, rand(0.3, 0.8), 3, '#9fe8ff', 0.9); }
     AU.play('stun', 0, n.x, n.y); recordNoise(200, n);
@@ -553,10 +553,18 @@ function fireArc(p, d, x0, y0) {
 }
 
 /* backpack upkeep: jump recharge, shield regen, guard dog orbit and fire */
+/* a shield pack that breaks throws small enemies back (run from updatePack: it queries aliens) */
+function shieldBurst(p) {
+  stunArea(p.x, p.y, 120, 1.6, 0, 0); const hit = [];
+  for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && a.r <= 15 && !a.under && d2(a.x, a.y, p.x, p.y) < (120 + a.r) ** 2) hit.push(a); }
+  for (const a of hit) { const dx = a.x - p.x, dy = a.y - p.y, l = Math.hypot(dx, dy) || 1; a.x += dx / l * 45; a.y += dy / l * 45; pushOut(a, a.r); }
+  G.booms.push({ x: p.x, y: p.y, r: 120, t: 0, max: 0.4, color: '110,200,255', stun: 1 }); addLight(p.x, p.y, 200, '120,205,255', 0.2, 1.2);
+}
 function updatePack(p, dt) {
   const k = p.pack;
   k.cd = Math.max(0, k.cd - dt); k.hitT = Math.max(0, k.hitT - dt);
   if (k.def.tick) { k.def.tick(p, k, dt); return; } // gear packs (02c)
+  if (k.burst) { k.burst = false; shieldBurst(p); }
   if (k.id === 'shieldpack') { k.shT -= dt; if (k.shT <= 0 && k.sh < k.maxSh) k.sh = Math.min(k.maxSh, k.sh + k.def.regen * dt); }
   if (k.id !== 'dog' || k.ammo <= 0) return;
   k.dogA += dt * 1.6; k.fireT -= dt; k.retarget -= dt;
@@ -581,10 +589,11 @@ const POD_HITS = [];
 const POD_DANGER = 30;
 function landImpact(x, y, friendly, propKind) {
   POD_HITS.length = 0;
-  const cr = friendly ? 40 : hasModule('hellpod', 2) ? 80 : 52; // the soldier's own pod is bigger and kills anything it lands on
+  const nose = hasModule('hellpod', 2), cr = (friendly ? 40 : 52) * (nose ? 1.54 : 1); // the soldier's own pod is bigger and kills anything it lands on
   queryAliens(x, y, cr + 70);
   for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && d2(x, y, a.x, a.y) < (cr + a.r) ** 2) POD_HITS.push(a); }
   for (const a of POD_HITS) { const d = Math.hypot(a.x - x, a.y - y) || 1; damageAlien(a, friendly ? 200 : a.hp + 1, (a.x - x) / d * 600, (a.y - y) / d * 600); } // pods crush bugs
+  if (nose) stunArea(x, y, 130, 2, 1, 0);
   const p = G.player;
   if (friendly && !p.dead && d2(x, y, p.x, p.y) < POD_DANGER ** 2) hurtPlayer(80, false, x, y, 'your supply pod');
   { const pd = Math.hypot(p.x - x, p.y - y); G.shake = Math.max(G.shake, 14 * clamp(1.2 - pd / 700, 0.2, 1)); }
@@ -864,10 +873,12 @@ function hitReact(a, dmg, kx, ky) {
     if (a.type === 'hunter' && a.state >= 1) { a.state = 0; a.stT = 1.2; } // knocked out of the crouch or leap
   }
 }
+const FRAIL = 1.3; // damage taken while stunned by a Stun Field or stun grenade (stunArea sets a.frail)
 function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) return;
   if (a.colo) return coloHit(a, dmg, kx, ky, quiet, pen); // a colossus part: its own armour, damage goes to the boss (04i-colossi)
   if (GEAR.on.dealt) dmg *= gearMul('dealt', a, pen, quiet); // gear packs (02c)
+  if (a.frail > G.t) dmg *= FRAIL; // held by a Stun Field or stun grenade
   if (a.under) dmg *= 0.5; // a tunnelling Undertone: only blasts reach it, at half
   if (a.shp > 0) {
     const hit = codaShieldHit(a, dmg, kx, ky, quiet, pen);

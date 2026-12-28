@@ -29,9 +29,9 @@ const WPY_BLURB = {
   knife: 'A fast slash for 75. On a bug that hasn\'t seen you, it is a silent takedown.',
   fists: 'Knock bugs back and stun them for 0.9 s. Buys space rather than kills.',
   frag: 'Timed 1.6 s fuse and a large blast. Drops into bug holes and seals them.',
-  contact: 'Bursts on the first bug or surface it touches. A smaller blast with no wait.',
+  contact: 'Bursts on the first bug or surface it touches. A smaller blast with no wait, and two more in the pouch.',
   firebrand: 'Leaves an 8 s fire patch that burns through armour. Seals bug holes.',
-  stunnade: 'Stuns small bugs for 4 s and heavies for 2 s. It cannot seal holes.',
+  stunnade: 'Stuns small bugs for 4 s and heavies for 2 s. Held enemies take 30% more damage. It cannot seal holes.',
   smokecan: 'A 12 s cloud that blocks sight lines, your own turrets included. Carry one extra.',
   skein: 'Light plates that keep you fast and hard to spot. Bugs notice you a quarter later.',
   courier: 'Light kit with quick-release pouches: every reload is a quarter faster.',
@@ -161,7 +161,7 @@ function wpyTraits(id) {
     const T = THROWABLES[id], N = WPY_NADE[id] || {};
     if (N.dmg && id !== 'firebrand') t.push('EXPLOSIVE');
     if (id === 'firebrand') t.push('INCENDIARY', 'FIRE IGNORES ARMOUR');
-    if (id === 'stunnade') t.push('STUN');
+    if (id === 'stunnade') t.push('STUN', 'HELD ENEMIES TAKE +30%');
     if (id === 'smokecan') t.push('BLOCKS LINE OF SIGHT');
     t.push(N.fuse === 0 ? 'IMPACT FUSE' : 'TIMED FUSE');
     t.push(T.seal ? 'SEALS BUG HOLES' : ['CANNOT SEAL HOLES', 'dim']);
