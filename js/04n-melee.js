@@ -37,7 +37,7 @@ function melLight(a) { return !tdHeavy(a) && !a.colo && a.r <= 17; }
 function melBusy(p) { return p.ragT > 0; }
 function melFresh(p) { // a new soldier, or time passed without him (dead, in a machine): nothing carries over
   if (MEL.p === p && G.t - MEL.last < 0.1 && G.t >= MEL.last) return;
-  melVicEnd(); MEL.p = p; MEL.t = 9; MEL.pend = null; MEL.buf = -9; MEL.n = 0; MEL.done = true; MEL.k = 0; MEL.rise = 0; MEL.last = G.t;
+  melVicEnd(); MEL.p = p; MEL.t = 9; MEL.pend = null; MEL.buf = MEL.linkT = -9; MEL.n = 0; MEL.done = true; MEL.k = 0; MEL.rise = 0; MEL.last = G.t;
 }
 function meleeAttack() {
   const p = G.player;
