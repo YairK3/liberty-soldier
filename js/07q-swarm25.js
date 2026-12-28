@@ -80,7 +80,7 @@ function sw25State(a, T, R) {
   if (S.t === now) return S;
   const dt = now - S.t, mx = a.x - S.px, my = a.y - S.py, m = Math.hypot(mx, my), cut = !(dt < 0.3 && dt > 0) || m > R * 1.5 || S.T !== T;
   S.t = now; S.dt = cut ? 0 : dt; S.px = a.x; S.py = a.y; S.T = T;
-  let e = a.ang + hitTurn(a) - S.yaw; // a shot off-centre twists it (04n-hits) e = Math.atan2(Math.sin(e), Math.cos(e));
+  let e = a.ang + hitTurn(a) - S.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); // a shot off-centre twists it (04n-hits)
   if (cut) { S.yaw = a.ang; S.j = -1; S.dx = Math.cos(a.ang); S.dy = Math.sin(a.ang); S.w = 0; }
   else { const y0 = S.yaw; S.yaw += e * (1 - Math.exp(-dt * (R > 24 ? 14 : 22))); S.w = Math.abs(S.yaw - y0) / dt;
     if (m > 0.002 * R) { const q = 1 - Math.exp(-dt * 12); S.dx += (mx / m - S.dx) * q; S.dy += (my / m - S.dy) * q; } }

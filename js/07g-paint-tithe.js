@@ -66,7 +66,7 @@ function paintMachBody(a, R, vs, J, sc) {
     for (let q = 0; q < 4; q++) { const an = Math.PI / 4 + q * Math.PI / 2, x = Math.cos(an) * R * 1.05, y = Math.sin(an) * R * 1.05, c = Math.cos(sp + q) * R * 0.6, s = Math.sin(sp + q) * R * 0.6; ctx.moveTo(x + c, y + s); ctx.lineTo(x - c, y - s); }
     ctx.stroke(); }
   if (t === 'levy' && a.state === 1 && Math.sin(G.t * 20) > 0) { ctx.fillStyle = 'rgba(255,150,110,.5)'; for (let q = 0; q < 3; q++) for (let j = 0; j < 2; j++) { ctx.beginPath(); ctx.arc(-R * 0.55 + R * 0.95 * (0.2 + q * 0.3), (j ? 0.2 : -0.2) * R * 0.88, R * 0.08, 0, TAU); ctx.fill(); } }
-  ctx.restore();  ctx.globalCompositeOperation = go;
+  ctx.restore(); ctx.globalCompositeOperation = go;
   return true;
 }
 /* a wreck (world space). Fades like the procedural one. */
