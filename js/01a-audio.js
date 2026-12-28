@@ -1,8 +1,10 @@
 /* ---------- audio (Web Audio and bundled CC0 effects) ----------
-   Mix: each sound -> its own gain + stereo pan (by where it happens on screen) -> sfx bus
-        and a small send into a generated reverb (more for far-away sounds).
-   sfx bus + reverb + music bus -> lowpass (muffle) -> compressor -> master.
-   Priority warnings bypass the muffle filter, sharing SFX and master controls.
+   Mix (docs/audio/mix.md): each sound = a voice: gain -> (air lowpass when far) -> pan -> one of four buses, plus a send into the reverb of the place.
+     fx  (most sounds)      -> compressor -> duck --\
+     own (your guns, gear)  -> duck -----------------+-> sfx (effects slider) -> muffle lowpass -\
+     big (blasts)           -> compressor -----------/   amb, music -> their sliders and ducks --+-> limiter -> soft clip -> master (volume)
+     warn (warnings)        -> compressor -> alerts (effects slider, skips the muffle) ---------/
+   Which sound goes where, how far it carries and how many may sound at once is decided by the tables in 01e-mix.js.
    AU.play(name, arg, x, y): a one-shot; x, y (world units) make it quieter with distance and panned.
    AU.loop(name, vol, x, y): a continuous sound (flamethrower, fire, laser, gas, shield hum); call it every
    frame while it should be heard, the loudest call of the frame wins, and it fades out once nobody calls it.
@@ -10,7 +12,8 @@
 const AU = (() => {
   let ctx = null, master = null, noise = null, sfx = null, musBus = null, revIn = null, lp = null, muffleUntil = 0, mus = null, curve = null, crackleBuf = null, ambBed = null, nextClick = 0, nextThrob = 0;
   let OUT = null; // where the current one-shot's layers go (its positional gain)
-  let alerts, shots, warnings, wet, amb, alertUntil = 0, paused = false;
+  let alerts, shots, warnings, wet, amb, paused = false;
+  let IN = null, GATE = null, DUCK = null, revOut = null, limiter = null; // bus inputs, their per-mission gates, duck gains, the reverb's return, the limiter
   const X = Object.create(null), HOOKS = [], RESETS = [], MOD = { music: null, ambience: null }; // extension points for the 01c-01f files, see the API at the end
   const priority = new Set(['chargewarn', 'hurt', 'injury', 'pdeath', 'siren', 'alarm', 'shieldbreak', 'minetrip',
     'bugcall', 'machinecall', 'codacall', 'dropalarm', 'lockon', 'screech', 'growl', 'roar', 'orbcharge', 'chargetick',
@@ -19,48 +22,112 @@ const AU = (() => {
   // following the player into another deployment. Loop graphs stay shared.
   function resetField() {
     if (!ctx) return;
-    if (shots) { shots.disconnect(); warnings.disconnect(); wet.disconnect(); }
-    shots = ctx.createGain(); shots.connect(sfx);
-    warnings = ctx.createGain(); warnings.connect(alerts);
+    if (GATE) { for (const b in GATE) GATE[b].disconnect(); wet.disconnect(); }
+    GATE = {}; for (const b in IN) { GATE[b] = ctx.createGain(); GATE[b].connect(IN[b]); POOL[b] = [[], []]; }
+    shots = GATE.fx; warnings = GATE.warn; VO.length = 0;
     wet = ctx.createGain(); wet.connect(revIn);
     const now = ctx.currentTime;
+    for (const k in PLACE) if (PLACE[k].wetT > now - 3) convolver(PLACE[k]); // a ringing convolver would carry the old field's tail over
     for (const k in LOOPS) {
       const L = LOOPS[k];
       L.on = false; L.v = 0; L.out.gain.cancelScheduledValues(now);
       L.out.gain.setTargetAtTime(0, now, .01);
     }
     for (const key in last) delete last[key];
+    for (const b in DUCK) { DUCK[b].cancelScheduledValues(now); DUCK[b].setTargetAtTime(1, now, .02); DK[b].until = 0; }
     if (mus) mus.ten = mus.boss = mus.fin = mus.rhythm = mus.ext = 0;
     lp.frequency.cancelScheduledValues(now); lp.frequency.setTargetAtTime(20000, now, .05);
-    muffleUntil = alertUntil = nextThrob = nextClick = 0;
+    muffleUntil = muffleT = nextThrob = nextClick = 0;
     for (const f of RESETS) guard(f);
   }
   function guard(f, ...a) { try { return f(...a); } catch (e) { if (window.__auDebug) console.warn('audio:', e); } }
   const last = Object.create(null);
+  /* ---- voices ---- every AU.play is one voice: { name, fam, prio, v, t0, end, ch (its gain, pan...), srcs }. Layers report their end through track(), so
+     delayed parts count too. Finished voices give their nodes back to POOL. */
+  const VO = [], POOL = Object.create(null), TAB = { prio: {}, fam: {}, range: {}, near: {}, bus: {}, gain: {}, big: {} }, FAMS = Object.create(null), INFO = Object.create(null);
+  const MIX = { max: 34, classify: null, occlude: null, starts: [], stats: { started: 0, merged: 0, dropped: 0, stolen: 0, peak: 0 } };
+  let CUR = null, LAG = 0, muffleT = 0;
+  function track(s, t0, dur) { if (CUR) { CUR.srcs.push(s); if (t0 + dur > CUR.end) CUR.end = t0 + dur; } }
+  /* what the tables say about a sound; names nobody listed are sorted by MIX.classify (01e) */
+  function info(name) {
+    let I = INFO[name]; if (I) return I;
+    const fam = TAB.fam[name] || (MIX.classify && MIX.classify(name)) || 'misc', F = FAMS[fam] || {}, urgent = priority.has(name), pick = (t, d) => t[name] != null ? t[name] : d;
+    const prio = pick(TAB.prio, urgent ? 3 : F.prio == null ? 1.5 : F.prio);
+    I = INFO[name] = { fam, prio, urgent, cap: F.cap || 4, far: pick(TAB.range, F.range || 1700), near: pick(TAB.near, F.near || 260), bus: pick(TAB.bus, urgent ? 'warn' : F.bus || 'fx'), gain: pick(TAB.gain, 1) * (F.gain || 1), big: !!pick(TAB.big, F.big) };
+    return I;
+  }
+  const retable = (t, o) => { Object.assign(TAB[t], o); for (const n in o) delete INFO[n]; };
+  function chain(bus, far) { // a voice's own nodes, reused when possible
+    const pool = POOL[bus][far ? 1 : 0]; if (pool.length) return pool.pop();
+    const g = ctx.createGain(), pan = ctx.createStereoPanner(), send = ctx.createGain(); let air = null;
+    if (far) { air = ctx.createBiquadFilter(); air.type = 'lowpass'; air.Q.value = .4; g.connect(air); air.connect(pan); air.connect(send); } else { g.connect(pan); g.connect(send); }
+    pan.connect(GATE[bus]); send.connect(wet);
+    return { g, pan, send, air, pool };
+  }
+  function drop(i) { const o = VO[i]; VO[i] = VO[VO.length - 1]; VO.length--; return o; }
+  function finish(i) { const o = drop(i); if (!o.own && o.ch.pool.length < 16) o.ch.pool.push(o.ch); }
+  function steal(o, now) { // fade out and stop: its place is needed
+    const i = VO.indexOf(o); if (i < 0) return; drop(i); MIX.stats.stolen++;
+    const g = o.ch.g.gain; g.cancelScheduledValues(now); g.setTargetAtTime(0, now, .012);
+    for (const s of o.srcs) try { s.stop(now + .07); } catch (e) {}
+  }
+  const worth = (o, now) => o.prio + .8 * o.v - .9 * clamp((now - o.t0) / Math.max(.05, o.end - o.t0), 0, 1); // tails are worth less than fresh sounds
+  /* ---- places (reverb) ---- PLACE[k] = { g (its input), conv, buf, wetT (when it was last fed) } */
+  const PLACE = Object.create(null); let place = 'open';
+  function convolver(P) {
+    if (P.conv) { P.g.disconnect(); P.conv.disconnect(); }
+    P.conv = ctx.createConvolver(); P.conv.buffer = P.buf; P.g.connect(P.conv); P.conv.connect(revOut); P.wetT = 0;
+  }
+  function setPlace(k, sec) {
+    if (!ctx || !PLACE[k] || k === place) return; place = k;
+    for (const n in PLACE) PLACE[n].g.gain.setTargetAtTime(n === k ? 1 : 0, ctx.currentTime, (sec || 1) / 3);
+  }
+  /* ---- ducking ---- duck('music' | 'amb' | 'fx' | 'own', to, hold, release, attack): turn a bus down to `to` for `hold` s; the deepest running duck wins */
+  const DK = { fx: { to: 1, until: 0 }, own: { to: 1, until: 0 }, amb: { to: 1, until: 0 }, music: { to: 1, until: 0 } };
+  function duck(b, to, hold, rel, att) {
+    if (!ctx) return; const now = ctx.currentTime, D = DK[b], cur = now < D.until ? D.to : 1;
+    if (to > cur || (to === cur && now + hold <= D.until)) return;
+    DUCK[b].cancelScheduledValues(now); DUCK[b].setTargetAtTime(to, now, att || .012); DUCK[b].setTargetAtTime(1, now + hold, rel || .2);
+    D.to = to; D.until = now + hold;
+  }
+  const aim = (p, v, t, k) => { if (p.__v === v) return; p.__v = v; p.setTargetAtTime(v, t, k); }; // sliders: only a changed value makes an event
   const GAP = { heavyservo: 2, heavygrowl: 2, landwarn: 1.2, lowmag: 1, metalhit: .07, stonehit: .12, stagger: .24,
     bigboom: .13, lockon: .16, shieldbreak: .3, fracture: .32, roar: .24, alarm: .75, chitter: .24, bolt: .085,
     flameon: 0.3, cannon: 0.05, shieldhit: 0.08, minetrip: 0.05, dog: 0.07, sentry: 0.06, hit: 0.03, die: 0.04, boom: 0.04, killtick: 0.04, crit: 0.05, growl: 0.12, screech: 0.15, rumble: 0.5, step: 0.12 };
+  /* gain staging: a heavy fight lands near -17 LUFS, a quiet walk 10-14 LU below; a -16 LUFS music set comes out near -25 */
+  const LEVEL = { fx: 1, own: 1.9, big: .72, warn: 1.2, amb: 1.2, music: 1.6, verb: .55, pre: .27, post: 1 };
   function init() {
     if (ctx) { if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume(); return; } // 'interrupted' is Safari after a call or lock screen
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      master = ctx.createGain(); master.gain.value = 0.3; master.connect(ctx.destination);
-      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.22; comp.connect(master);
-      lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.connect(comp);
+      const G1 = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
+      const squash = (th, knee, ratio, att, rel) => { const c = ctx.createDynamicsCompressor(); c.threshold.value = th; c.knee.value = knee; c.ratio.value = ratio; c.attack.value = att; c.release.value = rel; return c; };
+      master = G1(0); master.connect(ctx.destination);
+      // the end of the line: a limiter, then a curve that is straight up to 0.7 and can never pass 0.87 (-1.2 dB)
+      const clip = ctx.createWaveShaper(), cc = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, a = Math.abs(x); cc[i] = Math.sign(x) * (a < .7 ? a : .7 + .17 * Math.tanh((a - .7) / .17)); }
+      clip.curve = cc; clip.connect(master);
+      const post = G1(LEVEL.post); post.connect(clip); limiter = squash(-7, 3, 20, .001, .12); limiter.connect(post);
+      const pre = G1(LEVEL.pre); pre.connect(limiter);
+      lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.connect(pre);
       sfx = ctx.createGain(); sfx.connect(lp);
-      amb = ctx.createGain(); amb.connect(lp); // ambience beds: follows the effects slider
-      alerts = ctx.createGain(); alerts.connect(comp);
-      musBus = ctx.createGain(); musBus.connect(lp);
+      IN = { fx: G1(LEVEL.fx), own: G1(LEVEL.own), big: G1(LEVEL.big), warn: G1(LEVEL.warn) };
+      const fxDuck = G1(1), ownDuck = G1(1), ambDuck = G1(LEVEL.amb), musDuck = G1(LEVEL.music);
+      const fxC = squash(-20, 14, 3, .006, .16); IN.fx.connect(fxC); fxC.connect(fxDuck); fxDuck.connect(sfx);
+      IN.own.connect(ownDuck); ownDuck.connect(sfx); const bigC = squash(-14, 10, 3, .012, .25); IN.big.connect(bigC); bigC.connect(sfx);
+      alerts = ctx.createGain(); alerts.connect(pre); const wC = squash(-16, 8, 4, .004, .18); IN.warn.connect(wC); wC.connect(alerts);
+      amb = ctx.createGain(); const ambDk = G1(1); amb.connect(ambDk); ambDk.connect(ambDuck); ambDuck.connect(lp); // ambience beds: follows the effects slider
+      musBus = ctx.createGain(); const musDk = G1(1); musBus.connect(musDk); musDk.connect(musDuck); musDuck.connect(lp);
+      DUCK = { fx: fxDuck.gain, own: ownDuck.gain, amb: ambDk.gain, music: musDk.gain };
       const len = ctx.sampleRate;
       noise = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = noise.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      // reverb: 2.2 s of decaying stereo noise (a big open-air space)
-      const rl = (ctx.sampleRate * 2.2) | 0, ir = ctx.createBuffer(2, rl, ctx.sampleRate);
-      for (let c = 0; c < 2; c++) { const ch = ir.getChannelData(c); for (let i = 0; i < rl; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 3.2) * (i < 200 ? i / 200 : 1); }
-      const conv = ctx.createConvolver(); conv.buffer = ir;
-      const rlp = ctx.createBiquadFilter(); rlp.type = 'lowpass'; rlp.frequency.value = 3500;
-      revIn = ctx.createGain(); revIn.gain.value = 0.55; revIn.connect(rlp); rlp.connect(conv); conv.connect(sfx);
+      // reverb: the impulse response of the place you stand in (sounds/ir_*.ogg, tools/sound/ir.py); plain decaying noise until they are decoded
+      const rl = (ctx.sampleRate * 1.6) | 0, ir = ctx.createBuffer(2, rl, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) { const ch = ir.getChannelData(c); let y = 0; for (let i = 0; i < rl; i++) { y += ((Math.random() * 2 - 1) - y) * .35; ch[i] = y * Math.pow(1 - i / rl, 3.6) * (i < 900 ? i / 900 : 1); } }
+      revOut = ctx.createBiquadFilter(); revOut.type = 'lowpass'; revOut.frequency.value = 5000; revOut.Q.value = .5; revOut.connect(sfx);
+      revIn = G1(LEVEL.verb); place = 'open';
+      for (const k of ['open', 'canyon', 'base']) { const P = PLACE[k] = { g: G1(k === place ? 1 : 0), buf: ir, conv: null, wetT: 0 }; revIn.connect(P.g); convolver(P); fetchBuf('sounds/ir_' + k + '.ogg').then(b => { P.buf = b; convolver(P); }).catch(e => { if (window.__auDebug) console.warn('reverb ' + k + ':', e && e.message); }); }
       // soft clip curve for gun crunch
       curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 4) / Math.tanh(4); }
       // fire crackle: sparse random pops, looped
@@ -74,21 +141,17 @@ const AU = (() => {
     if (!ctx) return;
     const t = ctx.currentTime, k = now ? 0.001 : 0.05;
     const v = (x, def) => clamp(x == null ? def : +x, 0, 1);
-    master.gain.setTargetAtTime(SAVE.sound ? 0.3 * v(SAVE.vol, 1) : 0, t, k);
-    const level = paused ? 0 : v(SAVE.sfxVol, 1);
-    const duck = level > 0 && t < alertUntil;
-    alerts.gain.setTargetAtTime(level, t, paused ? .025 : k);
-    sfx.gain.setTargetAtTime(level * (duck ? .46 : 1), t, duck ? .012 : paused ? .025 : k);
-    amb.gain.setTargetAtTime(level * (duck ? .7 : 1), t, paused ? .025 : k);
+    aim(master.gain, SAVE.sound ? v(SAVE.vol, 1) : 0, t, k);
+    const level = paused ? 0 : v(SAVE.sfxVol, 1), kk = paused ? .025 : k;
+    aim(alerts.gain, level, t, kk); aim(sfx.gain, level, t, kk); aim(amb.gain, level, t, kk);
     // The supplied score already responds to combat and extraction.
     // Give final-life warnings extra headroom without changing the score.
     const lastLife = G.state === 'play' && (G.departed || G.lives === 0);
-    const mix = paused ? 0 : (lastLife ? .58 : 1) * (duck ? .42 : 1);
-    musBus.gain.setTargetAtTime(v(SAVE.musVol, .8) * mix, t, paused || duck ? .025 : .22);
+    aim(musBus.gain, v(SAVE.musVol, .8) * (paused ? 0 : lastLife ? .58 : 1), t, paused ? .025 : .22);
   }
   const dest = out => out || OUT || sfx;
   function tone(f, dur, type, vol, slide, delay, out, att) {
-    const t0 = ctx.currentTime + (delay || 0);
+    const t0 = ctx.currentTime + LAG + (delay || 0);
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type || 'square';
     o.frequency.setValueAtTime(f, t0);
@@ -96,11 +159,11 @@ const AU = (() => {
     if (att) { g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + att); } else g.gain.setValueAtTime(vol, t0);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     o.connect(g); g.connect(dest(out));
-    o.start(t0); o.stop(t0 + dur + 0.02);
+    o.start(t0); o.stop(t0 + dur + 0.02); track(o, t0, dur);
     return o;
   }
   function hiss(dur, vol, freq, q, slide, delay, type, out, att) {
-    const t0 = ctx.currentTime + (delay || 0);
+    const t0 = ctx.currentTime + LAG + (delay || 0);
     const s = ctx.createBufferSource(); s.buffer = noise;
     const f = ctx.createBiquadFilter(); f.type = type || 'lowpass'; f.frequency.setValueAtTime(freq, t0); f.Q.value = q || 1;
     if (slide) f.frequency.exponentialRampToValueAtTime(Math.max(40, freq * slide), t0 + dur);
@@ -108,7 +171,7 @@ const AU = (() => {
     if (att) { g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + att); } else g.gain.setValueAtTime(vol, t0);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     s.connect(f); f.connect(g); g.connect(dest(out));
-    s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02);
+    s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02); track(s, t0, dur);
   }
   /* a soft-clipper in front of the current output: gives shots and blasts grit */
   function grit(drive) { const w = ctx.createWaveShaper(); w.curve = curve; const g = ctx.createGain(); g.gain.value = drive || 1; g.connect(w); w.connect(dest()); return g; }
@@ -130,7 +193,7 @@ const AU = (() => {
     hiss(tail, v * 0.12, 1400, 0.7, 0.4, 0.03, 'lowpass');
   }
   /* falling pitch with a doppler-ish wobble (shells, bombs) */
-  function whistleTone(f0, f1, dur, vol, delay) { const o = tone(f0, dur, 'sine', vol, f1 / f0, delay, null, 0.08); const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 7; lg.gain.value = f0 * 0.012; l.connect(lg); lg.connect(o.frequency); const t0 = ctx.currentTime + (delay || 0); l.start(t0); l.stop(t0 + dur + 0.02); }
+  function whistleTone(f0, f1, dur, vol, delay) { const o = tone(f0, dur, 'sine', vol, f1 / f0, delay, null, 0.08); const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 7; lg.gain.value = f0 * 0.012; l.connect(lg); lg.connect(o.frequency); const t0 = ctx.currentTime + LAG + (delay || 0); l.start(t0); l.stop(t0 + dur + 0.02); }
 
   /* ---- Kenney samples (CC0, sounds/; see sounds/LICENSE-kenney.txt) ----
      Groups of variants; each loads in the background after the first click. A sound whose samples are not
@@ -220,11 +283,11 @@ const AU = (() => {
   function smp(g, vol, rate, delay, off, dur, out) {
     const L = SMP[g]; if (!L || !L.length) return false;
     let i = (Math.random() * L.length) | 0; if (L.length > 1 && i === L.i) i = (i + 1) % L.length; L.i = i; // never the same take twice in a row
-    const b = L[i], t0 = ctx.currentTime + (delay || 0);
+    const b = L[i], t0 = ctx.currentTime + LAG + (delay || 0);
     const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate || 1;
     const gn = ctx.createGain(); gn.gain.setValueAtTime(vol, t0);
     if (dur) { gn.gain.setValueAtTime(vol, t0 + dur * 0.7); gn.gain.linearRampToValueAtTime(0.0001, t0 + dur); }
-    s.connect(gn); gn.connect(dest(out)); s.start(t0, off || 0); if (dur) s.stop(t0 + dur + 0.02);
+    s.connect(gn); gn.connect(dest(out)); s.start(t0, off || 0); if (dur) s.stop(t0 + dur + 0.02); track(s, t0, dur || (b.duration - (off || 0)) / (rate || 1));
     return true;
   }
   /* buffers outside BANK (music stems, long ambience beds): fetched when asked for, dropped by whoever holds them */
@@ -279,7 +342,7 @@ const AU = (() => {
       pn.pan.setValueAtTime(-0.9 * d, t0); pn.pan.linearRampToValueAtTime(0.9 * d, t0 + 1.4);
       const s = ctx.createBufferSource(); s.buffer = SMP.jetEng[0]; s.playbackRate.setValueAtTime(0.8, t0); s.playbackRate.linearRampToValueAtTime(1.35, t0 + 0.6); s.playbackRate.linearRampToValueAtTime(0.7, t0 + 1.4);
       const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.7, t0 + 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
-      s.connect(g); g.connect(pn); s.start(t0, rand(0, 3)); s.stop(t0 + 1.6); hiss(1.4, 0.2, 2000, 1.5, 0.5, 0.2, 'bandpass', pn, 0.4); },
+      s.connect(g); g.connect(pn); s.start(t0, rand(0, 3)); s.stop(t0 + 1.6); track(s, t0, 1.6); hiss(1.4, 0.2, 2000, 1.5, 0.5, 0.2, 'bandpass', pn, 0.4); },
     cluster() { if (!has('crunch')) return false; for (let i = 0; i < 12; i++) smp('crunch', 0.3, rand(1.5, 2.1), 0.28 + Math.random() * 0.55, 0, 0.3); },
     napalm() { if (!has('thrust')) return false; smp('thrust', 0.9, 0.7, 0.18, rand(0, 3), 1.4); tone(48, 1.2, 'sawtooth', 0.1, 1.5, 0.2, null, 0.1); },
     heavy() { if (!has('lowBoom')) return false; const t = (1400 / 2800) * 0.9 + 0.1; smp('lowBoom', 1, 0.75, t); tone(38, 2, 'sine', 0.6, 0.5, t); },
@@ -446,11 +509,11 @@ const AU = (() => {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth';
       o.frequency.setValueAtTime(180, t0); o.frequency.linearRampToValueAtTime(420, t0 + 0.6); o.frequency.linearRampToValueAtTime(140, t0 + 1.4);
       g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.1, t0 + 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
-      o.connect(g); g.connect(pn); o.start(t0); o.stop(t0 + 1.6);
+      o.connect(g); g.connect(pn); o.start(t0); o.stop(t0 + 1.6); track(o, t0, 1.6);
       const s = ctx.createBufferSource(); s.buffer = noise; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.5;
       f.frequency.setValueAtTime(800, t0); f.frequency.exponentialRampToValueAtTime(3000, t0 + 0.6); f.frequency.exponentialRampToValueAtTime(600, t0 + 1.4);
       const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t0); g2.gain.exponentialRampToValueAtTime(0.5, t0 + 0.6); g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
-      s.connect(f); f.connect(g2); g2.connect(pn); s.start(t0); s.stop(t0 + 1.6);
+      s.connect(f); f.connect(g2); g2.connect(pn); s.start(t0); s.stop(t0 + 1.6); track(s, t0, 1.6);
     },
     /* ---- stratagems: one signature sound each (the bombs themselves use boom/bigboom) ---- */
     strafe() { const t0 = 0.04 + (1400 - 220) / 2800 * 0.9 - 0.06; for (let i = 0; i < 16; i++) { const t = t0 + i * 0.029; hiss(0.04, 0.35, 1800, 1, 0.5, t, 'bandpass', grit(4)); hiss(0.08, 0.2, 900, 1, 0.3, t); tone(70, 0.06, 'sine', 0.3, 0.5, t); } }, // the jet's autocannon: a fast BRRRT along the run
@@ -565,42 +628,55 @@ const AU = (() => {
   function lfo(param, hz, depth) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz; g.gain.value = depth; o.connect(g); g.connect(param); o.start(); }
   function loop(name, vol, x, y) {
     if (!ctx || !SAVE.sound || !LOOP_DEF[name] || (LOOP_DEF[name].group && !has(LOOP_DEF[name].group))) return;
-    let v = vol == null ? 1 : vol, pn = 0;
-    if (x != null) { const r = spatial(x, y); if (!r) return; v *= r.v; pn = r.p; }
+    let v = vol == null ? 1 : vol, pn = 0, fc = 20000;
+    if (x != null) { const r = spatial(x, y, LOOP_DEF[name].range); if (!r) return; v *= r.v; pn = r.p; fc = r.fc; }
     let L = LOOPS[name];
     const eg = LOOP_DEF[name].group || 'el_loop_' + name, el = has(eg) && ELLOOP[name];
     if (L && el && !L.el) { L.out.gain.cancelScheduledValues(0); L.out.gain.value = 0; L.out.disconnect(); L = LOOPS[name] = null; } // the recording arrived after the synth loop was built
     if (!L) {
-      const D = LOOP_DEF[name], g = ctx.createGain(), out = ctx.createGain(), pan = ctx.createStereoPanner(), send = ctx.createGain();
-      out.gain.value = 0; send.gain.value = 0.2; g.gain.value = el ? el[0] : D.vol; g.connect(out); out.connect(pan); pan.connect(sfx); out.connect(send); send.connect(revIn);
+      const D = LOOP_DEF[name], g = ctx.createGain(), out = ctx.createGain(), air = ctx.createBiquadFilter(), pan = ctx.createStereoPanner(), send = ctx.createGain();
+      air.type = 'lowpass'; air.Q.value = .4; air.frequency.value = 20000;
+      out.gain.value = 0; send.gain.value = 0.2; g.gain.value = el ? el[0] : D.vol; g.connect(out); out.connect(air); air.connect(pan); air.connect(send);
       if (el) { const b = bed(eg, 1); b.connect(g); if (el[1]) TUNE[name] = k => b.playbackRate.setTargetAtTime(el[1](k), ctx.currentTime, 0.06); } else D.make(g);
-      L = LOOPS[name] = { out, pan, v: 0, p: 0, on: false, el: !!el };
+      L = LOOPS[name] = { out, pan, send, air, bus: D.bus || (OWN_LOOP.has(name) ? 'own' : 'fx'), v: 0, p: 0, fc: 20000, on: false, el: !!el, wired: false, off: 0 };
     }
-    if (v > L.v) { L.v = v; L.p = pn; }
+    if (v > L.v) { L.v = v; L.p = pn; L.fc = fc; }
   }
+  const OWN_LOOP = new Set(['flame', 'chargehum', 'beam', 'engine']);
   function updateLoops() {
     const now = ctx.currentTime;
     for (const k in LOOPS) {
       const L = LOOPS[k], D = LOOP_DEF[k], on = L.v > 0.01;
       if (on && !L.on && D.start) play(D.start); else if (!on && L.on && D.stop) play(D.stop);
-      L.on = on;
-      L.out.gain.setTargetAtTime(L.v, now, on ? 0.03 : 0.08); L.pan.pan.setTargetAtTime(L.p, now, 0.05);
-      L.v = 0;
+      if (on) {
+        if (!L.wired) { L.wired = true; L.pan.connect(IN[L.bus]); L.send.connect(revIn); }
+        L.off = now; PLACE[place].wetT = now;
+        L.out.gain.setTargetAtTime(L.v, now, 0.03); L.pan.pan.setTargetAtTime(L.p, now, 0.05); L.air.frequency.setTargetAtTime(L.fc, now, 0.05);
+      } else if (L.on) L.out.gain.setTargetAtTime(0, now, 0.08);
+      else if (L.wired && now - L.off > 1.5) { L.wired = false; L.pan.disconnect(); L.send.disconnect(); } // silent loops cost nothing
+      L.on = on; L.v = 0;
     }
   }
-  /* distance from the camera: full volume within 300, silent past ~2000; pan by screen position */
-  function spatial(x, y) {
-    if (typeof G === 'undefined' || !G.cam) return { v: 1, p: 0 };
-    const dx = x - G.cam.x, dy = y - G.cam.y, d = Math.hypot(dx, dy);
-    const v = d < 300 ? 1 : Math.pow(Math.max(0, 1 - (d - 300) / 1700), 1.6);
-    if (v < 0.02) return null;
-    const hw = typeof VW !== 'undefined' && typeof SCALE !== 'undefined' && SCALE ? VW / 2 / SCALE : 500;
-    return { v, p: clamp(dx / hw, -1, 1) * 0.7 };
+  /* Where a sound is, seen from the middle of the screen: { v volume, p pan, d distance, fc lowpass of the air on the way }, or null when it is out of range.
+     Full volume within `near`, gone at `far`. On screen the pan follows the picture; off screen it turns into the real direction, and sounds below the
+     screen (behind the listener) are a little darker. Works the same in the tilted view, where a screen shows more ground north to south. */
+  function spatial(x, y, far, near) {
+    if (typeof G === 'undefined' || !G.cam) return { v: 1, p: 0, d: 0, fc: 20000 };
+    const dx = x - G.cam.x, dy = y - G.cam.y, d = Math.hypot(dx, dy); far = far || 1900; near = near || 260;
+    const k = d <= near ? 0 : (d - near) / (far - near), v = k >= 1 ? 0 : (1 - k) * (1 - k) / (1 + 1.5 * k);
+    if (!(v >= 0.012)) return null;
+    const s = typeof SCALE !== 'undefined' && SCALE, hw = s ? VW / 2 / s : 500, hh = s ? VH / 2 / s / V25.KY : 300;
+    const off = clamp((Math.max(Math.abs(dx) / hw, Math.abs(dy) / hh) - 1) * 1.6, 0, 1), on = clamp(dx / hw, -1, 1) * .7;
+    let fc = d < 320 ? 20000 : Math.max(420, 18000 * Math.exp(-(d - 320) / 900)); if (off && dy > 0) fc *= 1 - .3 * off * dy / d;
+    return { v, p: off ? lerp(on, .95 * dx / d, off) : on, d, fc };
   }
-  /* muffle: sweep the lowpass down to 600 Hz and back (big explosions); low health keeps it at 2200 Hz */
-  function muffle(sec) {
-    if (!ctx) return; const t = ctx.currentTime, f = lp.frequency;
-    f.cancelScheduledValues(t); f.setValueAtTime(Math.max(600, f.value), t); f.exponentialRampToValueAtTime(600, t + 0.05); f.exponentialRampToValueAtTime(20000, t + sec);
+  /* muffle: sweep the lowpass down and back (big explosions); low health keeps it at 2200 Hz. With x, y a blast far away does nothing and a near one
+     less; blasts in quick succession (a barrage) muffle less each time, so the fight stays readable. */
+  function muffle(sec, x, y) {
+    if (!ctx) return; const t = ctx.currentTime, f = lp.frequency; let lo = 600;
+    if (x != null) { const d = Math.hypot(x - G.cam.x, y - G.cam.y); if (d > 650) return; lo += d * 4; }
+    if (t < muffleT) lo *= 2.5; muffleT = t + 2; if (lo > 5000 || f.value < lo) return;
+    f.cancelScheduledValues(t); f.setValueAtTime(Math.max(600, f.value), t); f.exponentialRampToValueAtTime(lo, t + 0.05); f.exponentialRampToValueAtTime(20000, t + sec);
     muffleUntil = t + sec;
   }
   /* music: a low drone always; a pulsing 110 Hz rhythm with a tom each bar when the fight is on; a rising line during extraction */
@@ -620,14 +696,14 @@ const AU = (() => {
     if (paused && ambBed) ambBed.g.gain.setTargetAtTime(0, now, .02);
     if (paused) return;
     updateLoops();
-    if (now > muffleUntil) lp.frequency.setTargetAtTime(lowHP ? 2200 : 20000, now, 0.3);
+    if (now > muffleUntil) { const f = lowHP ? 2200 : 20000; if (Math.abs(lp.frequency.value - f) > 40) lp.frequency.setTargetAtTime(f, now, 0.3); }
     for (const f of HOOKS) guard(f, dt, mood, now);
     if (!MOD.ambience || guard(MOD.ambience, dt, mood, now) === false) synthAmbience(mood, now); else if (ambBed) ambBed.g.gain.setTargetAtTime(0, now, .5);
     if (!MOD.music || guard(MOD.music, dt, { fight, extract, extractProg, lowHP, mood, ducked: now < muffleUntil }, now) === false) synthMusic(dt, fight, extract, extractProg, mood, now); else if (mus) mus.g.gain.setTargetAtTime(0, now, .5);
   }
   function synthAmbience(mood, now) {
     { // ambient bed per biome: wet hiss and clicks (hive), low wind (ash), gusting wind (frost), and a nest throb that gets louder as you near a hive
-      if (!ambBed) { const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; const g = ctx.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(sfx); src.start(); ambBed = { f, g }; }
+      if (!ambBed) { const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; const g = ctx.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(amb); src.start(); ambBed = { f, g }; }
       const b = { hive: [1900, 0.7, 0.012], ash: [260, 0.6, 0.05], frost: [850, 0.5, 0.035] }[mood.biome], on = !!b && mood.live;
       if (b) { ambBed.f.frequency.setTargetAtTime(b[0] * (1 + 0.25 * Math.sin(now * 0.37)), now, 0.5); ambBed.f.Q.value = b[1]; }
       ambBed.g.gain.setTargetAtTime(on ? b[2] * (0.65 + 0.35 * Math.sin(now * 0.23 + 1)) * (mood.biome === 'frost' ? 0.6 + 0.6 * Math.max(0, Math.sin(now * 0.31)) : 1) : 0, now, 0.8);
@@ -678,21 +754,38 @@ const AU = (() => {
   }
   function play(name, arg, x, y) {
     if (!ctx || !SAVE.sound || !(S[name] || X[name])) return;
-    const now = ctx.currentTime;
-    if (last[name] != null && now - last[name] < (GAP[name] || 0.035)) return;
-    let v = 1, pn = 0;
-    if (x != null) { const r = spatial(x, y); if (!r) return; v = r.v; pn = r.p; }
-    last[name] = now;
-    const g = ctx.createGain(), pan = ctx.createStereoPanner(), send = ctx.createGain();
-    g.gain.value = v; pan.pan.value = pn; send.gain.value = 0.1 + 0.45 * (1 - v); // far sounds are wetter
-    const urgent = priority.has(name);
-    if (urgent && v > .4) {
-      alertUntil = Math.max(alertUntil, now + (name.endsWith('call') ? .78 : .26));
-      applyVol(false);
+    const now = ctx.currentTime, I = info(name), st = MIX.stats;
+    let v = 1, pn = 0, d = 0, fc = 20000;
+    if (x != null) { const r = spatial(x, y, I.far, I.near); if (!r) return; v = r.v; pn = r.p; d = r.d; fc = r.fc; }
+    const L = last[name];
+    if (L && now - L.t0 < (GAP[name] || 0.035) && v <= L.v * 1.6) { // the same sound again at once: one voice, a little louder. A much nearer one still starts
+      if (x != null && L.joined < 3 && now - L.t0 < .06 && L.end > now && !L.lag) { L.joined++; L.v = Math.min(1.3, Math.hypot(L.v, v * .5)); L.ch.g.gain.setTargetAtTime(L.v * L.gain, now, .004); }
+      st.merged++; return;
     }
-    g.connect(pan); pan.connect(urgent ? warnings : shots); g.connect(send); send.connect(wet);
-    OUT = g;
-    try { if (X[name] && X[name](arg, x, y) !== false) return; if (!elPlay(name, arg) && (!K[name] || K[name](arg) === false)) S[name](arg); } catch (e) { if (window.__auDebug) console.warn('sound ' + name + ':', e.message); } finally { OUT = null; }
+    if (d > 240 && I.prio < 3 && MIX.occlude) { const k = MIX.occlude(x, y, d, now); if (k) { v *= 1 - .35 * k; fc *= 1 - .75 * k; } }
+    // room for it? within its family first, then overall; the least important voice makes way, or the new one is dropped
+    let n = 0, a = null, b = null, as = 1e9, bs = 1e9;
+    for (let i = VO.length - 1; i >= 0; i--) {
+      const o = VO[i]; if (o.end < now) { finish(i); continue; }
+      const w = worth(o, now); if (o.fam === I.fam) { n++; if (w < as) { as = w; a = o; } } if (w < bs) { bs = w; b = o; }
+    }
+    const w = I.prio + .8 * v, tight = n >= I.cap ? a : VO.length >= MIX.max ? b : null;
+    if (tight) { if (I.prio < 3 && (tight === a ? as : bs) > w) { st.dropped++; return; } steal(tight, now); }
+    const far = fc < 16000, ch = chain(I.bus, far), gain = I.gain * (I.prio < 2 ? 1 / (1 + .09 * n) : 1); // a crowd of small sounds gets quieter one by one
+    const lag = I.big && d > 900 ? Math.min(.9, (d - 900) / 3000) : 0; // far blasts roll in late
+    const g = ch.g.gain; g.cancelScheduledValues(0);
+    if (d > 700) { g.setValueAtTime(v * gain * .2, now + lag); g.linearRampToValueAtTime(v * gain, now + lag + Math.min(.05, (d - 600) / 24000)); } else g.setValueAtTime(v * gain, now); // and lose their edge
+    ch.pan.pan.value = pn; ch.send.gain.value = x == null ? .1 : .1 + .75 * Math.min(1, d / 1800); if (far) ch.air.frequency.value = fc; PLACE[place].wetT = now;
+    const o = { name, fam: I.fam, prio: I.prio, v, gain, d, t0: now, end: 0, ch, srcs: [], joined: 0, lag, own: false }, out0 = OUT, cur0 = CUR, lag0 = LAG;
+    VO.push(o); last[name] = o; OUT = ch.g; CUR = o; LAG = lag;
+    try { if (X[name] && X[name](arg, x, y) !== false) return; if (!elPlay(name, arg) && (!K[name] || K[name](arg) === false)) S[name](arg); }
+    catch (e) { if (window.__auDebug) console.warn('sound ' + name + ':', e.message); }
+    finally {
+      OUT = out0; CUR = cur0; LAG = lag0;
+      if (o.own) o.end = Math.max(o.end + .3, now + (o.srcs.length ? 0 : 2)); // connected something of its own: keep its nodes out of the pool
+      if (o.end) { st.started++; if (VO.length > st.peak) st.peak = VO.length; for (const f of MIX.starts) guard(f, o, I, now); }
+      else { const i = VO.indexOf(o); if (i >= 0) finish(i); } // it chose to stay silent
+    }
   }
   /* ---- extension API for the files that load after this one (01c music, 01d ambience, 01e mix, 01f sounds) ----
      AU.bank({ group: ['file', ...] })   add sample groups (files in sounds/, no extension); play them with kit.smp(group, vol, rate, delay, off, dur, out)
@@ -701,13 +794,22 @@ const AU = (() => {
      AU.loopDef({ name: { group, vol, rate(k) } })  add or replace a looped bed for AU.loop(name, vol, x, y); rate maps AU.tune(name, k)
      AU.gap({ name: seconds })           shortest time between two plays of a sound (default 0.035)
      AU.alert(...names)                  sounds that bypass the muffle and duck the rest
+     AU.family({ name: 'hit' })          which group a sound shares its voice limit, bus and defaults with (01e-mix.js): gun, kit, self, warn, ui, blast, air, strat,
+                                         ally, foegun, call, mark, hit, die, step, voice, world, misc. Unlisted names are sorted by their name, so 'titandie' lands in die
+     AU.range({ name: units })           how far a sound carries (it is gone there; full volume within 260). AU.prio({ name: 0..3 }): 3 is never dropped
+     AU.gain({ name: x })                trim on top of the level a sound sets itself
+     AU.mix                              duck(bus, to, hold, release, attack), place(name, seconds), onStart(fn(voice, info, now)), stats, voices, families
+                                         a sound that builds its own nodes takes them to kit.out; layers made with kit.smp/tone/hiss are tracked and can be cut short
      AU.hook(fn(dt, mood, now))          runs every unpaused frame (menus too, then mood.live is false); AU.onReset(fn) on a new mission and on pause
      AU.mod.music / AU.mod.ambience      take over the score / the ambience; return false to let the synth fallback play */
   const bank = o => { for (const g in o) { BANK[g] = o[g]; delete SMP[g]; } if (loading) loadGroups(Object.keys(o)); };
   const def = o => { for (const n in o) { const under = X[n], fn = o[n]; X[n] = under ? (...a) => fn(...a) === false ? under(...a) : undefined : fn; } };
-  const loopDef = o => { for (const n in o) { const d = o[n]; LOOP_DEF[n] = Object.assign({}, LOOP_DEF[n], { group: d.group, vol: d.vol }); ELLOOP[n] = [d.vol == null ? 0.4 : d.vol, d.rate]; } };
+  const loopDef = o => { for (const n in o) { const d = o[n]; LOOP_DEF[n] = Object.assign({}, LOOP_DEF[n], { group: d.group, vol: d.vol }, d.range && { range: d.range }, d.bus && { bus: d.bus }); ELLOOP[n] = [d.vol == null ? 0.4 : d.vol, d.rate]; } };
   const kit = { smp, tone, hiss, grit, has, fetchBuf, spatial, thump, click, clank, SMP, BANK, LOOPS,
-    get out() { return OUT; }, get sfx() { return sfx; }, get shots() { return shots; }, get alerts() { return warnings; }, get wet() { return wet; }, get amb() { return amb; }, get music() { return musBus; }, get master() { return master; }, get paused() { return paused; } };
-  return { bank, def, loopDef, kit, mod: MOD, gap: o => Object.assign(GAP, o), alert: (...n) => n.forEach(x => priority.add(x)), hook: f => HOOKS.push(f), onReset: f => RESETS.push(f),
+    get out() { if (CUR) CUR.own = true; return OUT; }, get sfx() { return sfx; }, get shots() { return shots; }, get alerts() { return warnings; }, get wet() { return wet; }, get amb() { return amb; }, get music() { return musBus; }, get master() { return master; }, get paused() { return paused; } };
+  Object.defineProperties(MIX, { where: { get: () => place }, buses: { get: () => IN }, ducks: { get: () => DUCK }, limiter: { get: () => limiter }, tone: { get: () => revOut }, verb: { get: () => revIn.gain } });
+  return { bank, def, loopDef, kit, mod: MOD, gap: o => Object.assign(GAP, o), alert: (...n) => n.forEach(x => { priority.add(x); delete INFO[x]; }),
+    family: o => retable('fam', o), range: o => retable('range', o), prio: o => retable('prio', o), gain: o => retable('gain', o),
+    mix: Object.assign(MIX, { table: retable, duck, place: setPlace, onStart: f => MIX.starts.push(f), info, voices: VO, families: FAMS, spatial, LEVEL }), hook: f => HOOKS.push(f), onReset: f => RESETS.push(f),
     init, resetField, play, loop, tune, muffle, update, applyVol, names: () => [...new Set(Object.keys(S).concat(Object.keys(X)))], loaded: () => Object.keys(SMP).length + '/' + Object.keys(BANK).length, get ctx() { return ctx; } };
 })();
