@@ -1,4 +1,4 @@
-"""The Swarm front's score (see docs/audio/swarm.md). python3 tools/music/swarm.py [out=sounds/music/swarm] [wav=/tmp/swarm/wav] [only=a,b,c]
+"""The Swarm front's score (see docs/audio/swarm.md). python3 tools/music/swarm.py [out=sounds/music/swarm] [wav=/tmp/swarm/wav] [only=a,b,c] [hits]
 Three sections of 16 bars at 128 bpm (30 s): a = the theme over a march, b = the hive (pedal D, 5+5+6, flat seconds), c = broad, the theme at half speed, then a climb."""
 import sys
 from perf import *
@@ -29,7 +29,7 @@ def setup(S):
         pad=B('bed', .5, .8, hp=70, lp=2600), solo=B('bed', .55, 1.15, hp=80), wrong=B('bed', .55, .8, hp=60, lp=3200), low=B('bed', .3, .9, hp=32, lp=500),
         syn=B('pulse', .03, 1., hp=40), heart=B('pulse', .2, 1., hp=36, lp=900),
         cel=B('strings', .16, 1., hp=70, bells=((2400, -3, .8), (220, 1.5, 1))), bas=B('strings', .12, .9, hp=45, lp=1500), vio=B('strings', .34, 1., hp=170, bells=((2800, -4, .7),)), trem=B('strings', .4, .8, hp=150, lp=4500),
-        lowb=B('brass', .26, 1., hp=48, bells=((300, -2, .9), (1500, 1.5, .9))), hrn=B('brass', .36, 1., hp=85), th=B('theme', .36, 1., hp=90, bells=((2300, -2, .8),)), oct=B('theme', .38, .7, hp=180, bells=((3000, -4, .7),)), choir=B('theme', .5, 1., hp=130, lp=4200), metal=B('theme', .4, .7, hp=200, lp=7500),
+        lowb=B('brass', .26, 1., hp=48, bells=((300, -2, .9), (1500, 1.5, .9))), hrn=B('brass', .36, 1., hp=85), th=B('theme', .36, 1., hp=90, bells=((2300, -2, .8),)), oct=B('theme', .38, .7, hp=180, bells=((3000, -4, .7),)), choir=B('theme', .5, .7, hp=130, lp=4200), metal=B('theme', .4, .7, hp=200, lp=7500),
         big=B('drums', .2, 1., hp=48, bells=((95, 1.5, 1.), (360, -2, .8), (2600, 3, .7))), mid=B('drums', .24, 1.1, hp=85, bells=((420, -2, .8), (3000, 3, .7))), sub=B('drums', .0, .55, hp=34, lp=140), tim=B('drums', .3, .9, hp=55), sna=B('drums', .3, .8, hp=170, lp=6500))
 def bed(X, S, b):
     r = S.rng; F = FORM[X]
@@ -138,7 +138,7 @@ def theme(X, S, b):
         for j, p in enumerate(notes or CH[F[bar]][3]): ch.gm(52, p, bar * 4, bars * 4 - .3, [(0, d0), (.7, d1), (1, d1 - .15)], gain=.62 * gain, pan=(-.55, .4, -.15, .2)[j % 4], voices=3, att=.12, rel=.45)
     for t in (0, 32): me.hit('crash', t, .8 if t else .95, .5, pan=.3)
     if X == 'a':
-        H(THEME, 0, .82); H(THEME, 32, .95); V(THEME, 32, .85); line(th, 'trombone', THEME[8:], 40, .85, 0, players=2, gain=.6, pan=.4, rel=.15)
+        H(THEME, 0, .82); H(THEME, 32, .95); V(THEME, 32, .9, gain=1.1); H(THEME, 32, .85, 12, players=3, gain=.6, pan=-.05); line(oc, 'cello', THEME, 0, .72, 12, players=3, gain=.75, pan=.3, att=.09, rel=.25, legato=.2); line(th, 'trombone', THEME[8:], 40, .85, 0, players=2, gain=.6, pan=.4, rel=.15)
         for bar in range(16): aah(bar, 1, .5 + .2 * (bar > 7), .68 + .2 * (bar > 7), .8 if bar < 8 else 1.)
         me.hit('rev', 28.2, .7, .3); me.hit('rev', 60.2, .8, .35)
     elif X == 'b':
@@ -187,17 +187,38 @@ def drums(X, S, b):
     if X == 'c': tim.roll('timp', 56, 7.7, .35, .98, .55, 8, p=45, pan=-.2); sna.roll('snare', 56, 7.8, .35, .95, .36, 8, pan=.1)
 # ---------------------------------------------------------------- the mix
 PARTS = ['bed', 'pulse', 'strings', 'brass', 'theme', 'drums']; STEMS = ['bed', 'pulse', 'drive', 'theme', 'drums']   # strings and low brass share the stem `drive` (memory)
-TARGET = dict(bed=-24.5, pulse=-25.5, strings=-22.5, brass=-22., theme=-21., drums=-20.5)   # loudness of each stem over all sections, for a mix at -16
-LEVELS = dict(calm=dict(bed=1.), tense=dict(bed=.85, pulse=.9, drive=.13), fight=dict(bed=.35, pulse=.85, drive=1., theme=.42, drums=.9), heavy=dict(bed=.3, pulse=.85, drive=1., theme=1., drums=1.))
+TARGET = dict(bed=-24.5, pulse=-25.5, strings=-22.7, brass=-22.2, theme=-20.3, drums=-19.9)   # loudness of each stem over all sections, for a mix at -16
+LEVELS = dict(calm=dict(bed=1.), tense=dict(bed=.85, pulse=.9, drive=.13), fight=dict(bed=.35, pulse=.9, drive=1., theme=.4, drums=.9), heavy=dict(bed=.25, pulse=.85, drive=.88, theme=1., drums=1.))
 TRIM = {'a': dict(bed=1.12), 'b': dict(bed=.9), 'c': dict(pulse=1.1)}
 def ride(x, s, y):  # the broad half of c is scored thin: the desk brings it up, and hands over to the climb
-    if x != 'c' or s in ('bed', 'pulse'): return y
-    t = np.arange(len(y)) / SR / (4 * 60 / 128); return y * np.interp(t, [0, 7, 8, 15, 16], [1.4, 1.4, 1.12, 1., 1.])[:, None]
+    if s in ('bed', 'pulse') or x == 'a' and s != 'theme': return y
+    t = np.arange(len(y)) / SR / (4 * 60 / 128)
+    if x == 'a': return y * np.interp(t, [0, 7, 8, 16], [1.3, 1.3, 1., 1.])[:, None]
+    if x == 'b': return y * np.interp(t, [0, 3, 12, 13, 16], [1.12, 1.05, 1., .88, .85])[:, None]
+    return y * np.interp(t, [0, 7, 8, 15, 16], [1.4, 1.4, 1.12, 1., 1.])[:, None]
 def build(X):
     S = Score(128, 4, 16, seed=dict(a=11, b=23, c=37)[X]); b = setup(S)
     for f in (bed, pulse, strings, brass, theme, drums): f(X, S, b)
     return S
+def stings():  # a fight breaks out / the last one falls. Only D, A and the flat second leaning on D, so they fit over any bar
+    A = Score(128, 4, 2, seed=5, loop=False); b = setup(A)
+    b['big'].hit('taiko', 0, 1., 1.2, p=-4, players=5, skin=1.1); b['big'].hit('bigdrum', 0, 1., 1., p=-2); b['sub'].audio(boom(80, 40, 1.6), 0, 1.); b['tim'].hit('timp', 0, .95, 1., p=38)
+    for i, d in ((3, .7), (4, .8), (5, .75), (6, .9)): b['mid'].hit('taiko', i / 4, d, .8, p=0, players=2, skin=.8)
+    b['big'].hit('taiko', 2, .95, 1.1, p=-4, players=4, skin=1.1); b['sub'].audio(boom(74, 40), 2, .7)
+    for bt, dr, v in ((0, 1.2, .95), (2, 3.5, .9)):
+        c = [(0, v), (.25, v - .25), (1, v - .5)]; b['lowb'].hold('tuba', 38, bt, dr, c, 2, 1.1, .1, rel=.5); b['lowb'].hold('trombone', 50, bt, dr, c, 3, 1.1, .4, rel=.5); b['hrn'].hold('horn', 57, bt, dr, c, 3, .8, -.35, rel=.5)
+        b['lowb'].hold('trombone', 51 if bt == 0 else 57, bt, dr, c, 1, .5, .5, rel=.5)
+    b['trem'].gm(44, 74, 0, 5, [(0, .8), (.3, .4), (1, .1)], gain=.7, rel=.8); b['trem'].gm(44, 75, 0, 1.8, [(0, .9), (1, .4)], gain=.6, rel=.2); b['metal'].hit('crash', 0, .85, .5)
+    C = Score(128, 4, 4, seed=9, loop=False); b = setup(C)
+    b['big'].hit('taiko', 0, .7, .8, p=-7, players=3, skin=.4); b['sub'].audio(boom(66, 38, 1.8), 0, .8); b['tim'].hit('timp', 0, .6, .8, p=38)
+    b['pad'].hold('cello', 38, 0, 12, [(0, .7), (.3, .5), (1, .1)], 3, 1., -.2, att=.05, rel=2.); b['pad'].hold('cello', 45, 0, 12, [(0, .6), (.4, .5), (1, .1)], 3, .7, .3, att=.1, rel=2.)
+    line(b['solo'], 'horn', tune('F3 1.5,Eb3 .5,D3 6'), 1, .62, players=2, gain=1.1, pan=-.1, legato=.2, att=.06, rel=1.2); b['wrong'].glide('violins', 'Bb4', 'A4', 1.5, 7, [(0, .4), (.4, .45), (1, .1)], .5, .4)
+    for name, S, L in (('hit-enter', A, -14.5), ('hit-clear', C, -20)):
+        y = sum(np.pad(x, ((0, 20 * SR - len(x)), (0, 0))) for x in (q.out() for q in S.buses)); pk = np.abs(y).max(1); y = y[:np.nonzero(pk > pk.max() * .002)[0][-1]]; f = int(.8 * SR); y[-f:] *= np.linspace(1, 0, f)[:, None] ** 2
+        y = limit(np.concatenate([y * 10 ** ((L - lufs(y)) / 20), np.zeros((SR, 2))]), .7)[:len(y)]; encode(y, f'{OUT}/{name}.ogg', 4.5); print('%s %.1f s  %.1f LUFS  peak %.2f' % (name, len(y) / SR, lufs(y), np.abs(y).max()))
 if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True); stings()
+    if 'hits' in sys.argv: sys.exit()
     secs = ARG.get('only', 'a,b,c').split(','); out = chain({x: build(x) for x in secs}); N = {x: len(out[x]['bed']) for x in secs}
     g = {}
     for s in PARTS:
