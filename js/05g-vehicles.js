@@ -10,7 +10,7 @@ const VEH_ROTARY = Object.assign({}, WALKER, { // same total damage as the canno
   opt: 'vo_rotary', ammo: 520, rate: 0.05, dmg: 20, pen: 2, spin: 0.6, spread: 0.055, range: 600, lowN: 60, sound: 'rovergun',
   online: 'Oathkeeper online. Hold LMB to spin up. RMB: rockets. E: climb out', feedMsg: 'Feed damaged · slower rotary gun',
   tick(wk) { const s = wk.spin || 0; if (s > 0 && !(wk.spin0 > 0)) AU.play('spinup', 0, wk.x, wk.y); wk.spin0 = s; wk.brl = (wk.brl || 0) + s * 0.55; },
-  top: vehTopRotary,
+  top: vehTopRotary, paint: 'v-rotary',
 });
 const VEH_GL = { rate: 0.6, speed: 640, range: 560, blast: { r: 58, dmg: 120 }, min: 90, heat: 0.15, cool: 0.32, ff: 0.6 };
 const VEH_LAUNCH = Object.assign({}, ROVER, { opt: 'vo_launcher', fire: vehLauncher, topGun: vehTopLauncher });
@@ -119,11 +119,19 @@ function skiffLights(c, L, E, lg) {
   if (c.boosting) L(c.x - ca * 40, c.y - sa * 40, 110, '120,210,255', 0.6);
 }
 /* top-down art: four ducts under an orange kite-shaped cowl, twin guns in the nose, the rider astride */
+function vehTopUse(id) { return !V25.on && (id === 'vo_rotary' ? vehOpt('walker').id === id : id === 'vo_launcher' ? vehOpt('rover').id === id : (SAVE.loadout || []).includes(id)); } // top-down sheets a mission needs (07j)
 function skiffDraw(c) {
   const t = G.t, p = G.player, dep = c.deploy > 0 ? 1 - c.deploy : 1, k = (0.8 + 0.2 * dep) * 1.12, flash = c.hitT > 0 ? c.hitT / 0.12 : 0, low = c.hp < c.maxHp * 0.3, z = skiffZ(c), ca = Math.cos(c.a), sa = Math.sin(c.a), lx = LIGHT_X * ca + LIGHT_Y * sa, ly = LIGHT_Y * ca - LIGHT_X * sa;
   if (c.driver) { ctx.strokeStyle = 'rgba(255,210,60,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(c.x, c.y + 3, 42, 36, 0, 0, TAU); ctx.stroke(); }
   const sh = 5 + z * 0.9, body = () => { ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(27, -6); ctx.lineTo(8, -8); ctx.lineTo(-10, -10); ctx.lineTo(-32, -4); ctx.lineTo(-29, 0); ctx.lineTo(-32, 4); ctx.lineTo(-10, 10); ctx.lineTo(8, 8); ctx.lineTo(27, 6); ctx.closePath(); };
   const D = [[17, -16.5, 9.5], [17, 16.5, 9.5], [-18, -18.5, 10], [-18, 18.5, 10]];
+  const art = pvOk('v-skiff', 'v-rider'), ks = 0.8 + 0.2 * dep, bank = c.steer * 4, X = c.x - sa * bank, Y = c.y + ca * bank;
+  if (art) { // baked (tools/bake/p25/g-vehicles.js, top=1): shadow, bike, spinning blades, rider
+    pvFlash('v-skiff', c.x + sh * 0.7, c.y + sh, c.a, 0, 0, ks, '#000', 0.4); pvRot(ctx, 'v-skiff', X, Y, c.a, 0, 0, ks); if (flash > 0) pvFlash('v-skiff', X, Y, c.a, 0, 0, ks, '#fff', 0.45 * flash); if (low) pvFlash('v-skiff', X, Y, c.a, 0, 0, ks, '#000', 0.3);
+    if (c.driver) { ctx.strokeStyle = 'rgba(190,210,225,.22)'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 4; i++) { const [x, y, r] = D[i], qx = X + (x * ca - y * sa) * ks, qy = Y + (x * sa + y * ca) * ks, an = t * 29 * (i & 1 ? 1 : -1) + i; for (let j = 0; j < 2; j++) { const q = an + j * Math.PI; ctx.moveTo(qx + Math.cos(q) * r * 0.6, qy + Math.sin(q) * r * 0.6); ctx.arc(qx, qy, r * 0.6, q, q + 1.1); } } ctx.stroke();
+      pvRot(ctx, 'v-rider', X, Y, c.a, 0, 0, ks); }
+    if (c.boosting) pvMuzzle(X - ca * 34, Y - sa * 34, c.a + Math.PI, 0.9, 22, 3); if (c.rec > 0.5) pvMuzzle(X + ca * 38 - sa * (c.side || 1) * 6.6, Y + sa * 38 + ca * (c.side || 1) * 6.6, c.a, c.rec, 10, 2.2);
+  } else {
   ctx.save(); ctx.translate(c.x + sh * 0.7, c.y + sh); ctx.rotate(c.a); ctx.scale(k, k); ctx.fillStyle = 'rgba(0,0,0,.34)'; body(); ctx.fill(); for (const [x, y, r] of D) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); } ctx.restore();
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(k, k * (1 - Math.abs(c.steer) * 0.16)); ctx.translate(0, c.steer * 3); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   ctx.strokeStyle = '#2b2f35'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(17, -14); ctx.lineTo(17, 14); ctx.moveTo(-18, -16); ctx.lineTo(-18, 16); ctx.stroke(); // outriggers
@@ -146,6 +154,7 @@ function skiffDraw(c) {
   if (c.boosting) { const go = ctx.globalCompositeOperation, f = 16 + Math.random() * 12; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(110,210,255,.65)'; ctx.beginPath(); ctx.moveTo(-30, -4); ctx.lineTo(-31 - f, 0); ctx.lineTo(-30, 4); ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = go; }
   if (c.rec > 0.5) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,215,120,.9)'; ctx.beginPath(); ctx.moveTo(37, c.side * 6.6 - 2); ctx.lineTo(45 + Math.random() * 6, c.side * 6.6); ctx.lineTo(37, c.side * 6.6 + 2); ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = go; }
   ctx.restore();
+  }
   if (c.driver) skiffSight(c, 0);
   else if (c.deploy <= 0 && !p.dead && d2(p.x, p.y, c.x, c.y) < 220 * 220) { bar(c.x, c.y - 42, 36, c.hp / c.maxHp, low ? '#ff5a3c' : '#4fc3ff'); mc25Label(SKIFF.label + (c.near ? ' ' + usePrompt() + ' RIDE' : ''), c.x, c.y - 48); }
 }
@@ -162,7 +171,7 @@ const HEARTH = Object.assign({}, WALKER, {
   sh: { hp: 700, up: 0.22, arc: 1.05, delay: 4, regen: 90, broke: 8, slow: 0.6 },
   shove: { r: 96, arc: 0.9, dmg: 60, cd: 1.5, small: 1.2, heavy: 0.4 },
   label: 'HEARTHGUARD', online: 'Hearthguard online. LMB: flames. Hold RMB: shield, LMB then shoves. E: climb out',
-  feedMsg: 'Fuel line damaged · weaker flame', guns: hearthGuns, block: hearthBlock, tick: hearthTick, top: vehTopHearth, hud: hearthHud,
+  feedMsg: 'Fuel line damaged · weaker flame', guns: hearthGuns, block: hearthBlock, tick: hearthTick, top: vehTopHearth, paint: 'v-hearth', hud: hearthHud,
   mul(wk) { return 1 - (1 - HEARTH.sh.slow) * (wk.sh || 0); },
 });
 function hearthShield(wk) { return (wk.sh || 0) > 0.7 && wk.shHp > 0; }
@@ -241,7 +250,8 @@ function vehTopPod(wk, dark) { // the Oathkeeper's rocket pod
   const rc = wk.recR * 2.5; vehMetal(-10 - rc, 11, 30, 18); ctx.fillStyle = '#f2c230'; ctx.fillRect(-8 - rc, 11.5, 3, 17);
   for (let k = 0; k < 4; k++) { const ty = 15.5 + (k % 2) * 9, tx = k < 2 ? 2 : 11; ctx.fillStyle = '#0c0d0f'; ctx.beginPath(); ctx.arc(tx - rc, ty, 3.2, 0, TAU); ctx.fill(); if (k < wk.rockets && !dark) { ctx.fillStyle = '#ff8a3a'; ctx.beginPath(); ctx.arc(tx - rc + 0.6, ty, 1.8, 0, TAU); ctx.fill(); } }
 }
-function vehTopRotary(wk, dark) {
+function vehTopRotary(wk, dark, painted) { // painted: the baked torso is already down, only live bits go on top
+  if (painted) { if (!dark && wk.recC > 0.5) vehTopFlash(50, -22.4, wk.recC, 15); return; }
   VEH_TOP.a = wk.torsoA; const rc = wk.recC * 1.5, s = wk.brl || 0;
   for (let i = 0; i < 6; i++) { const q = Math.sin(s + i * TAU / 6); if (Math.cos(s + i * TAU / 6) < -0.2) continue; ctx.fillStyle = q < 0 ? '#8d949c' : '#4a5058'; ctx.fillRect(14 - rc, -20 + q * 3.6 - 0.9, 34, 1.8); }
   ctx.fillStyle = '#23262b'; ctx.fillRect(28 - rc, -25, 3, 10); ctx.fillRect(44 - rc, -24.6, 3, 9.2);
@@ -249,21 +259,22 @@ function vehTopRotary(wk, dark) {
   if (!dark && wk.recC > 0.5) vehTopFlash(48, -20, wk.recC, 15);
   vehTopPod(wk, dark);
 }
-function vehTopHearth(wk, dark) {
+function vehTopHearth(wk, dark, painted) {
   VEH_TOP.a = wk.torsoA; const t = G.t, sh = wk.sh || 0, rc = wk.recC * 1.2;
   // left arm: tank, nozzle and pilot flame
-  vehMetal(-12, -28, 22, 14, '#d08a5a', '#8a3b22', '#3f1a10'); ctx.fillStyle = '#16191d'; ctx.fillRect(10 - rc, -23.4, 24, 5); vehMetal(30 - rc, -25, 9, 8, '#8c929a', '#474c53', '#1f2226');
+  if (!painted) { vehMetal(-12, -28, 22, 14, '#d08a5a', '#8a3b22', '#3f1a10'); ctx.fillStyle = '#16191d'; ctx.fillRect(10 - rc, -23.4, 24, 5); vehMetal(30 - rc, -25, 9, 8, '#8c929a', '#474c53', '#1f2226'); }
   if (!dark) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(120,190,255,.8)'; ctx.beginPath(); ctx.arc(41, -21, 1.8 + Math.sin(t * 20) * 0.5, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go; if (wk.firing) vehTopFlash(39, -21, 1, 22); }
   // right arm and the plate: at the side when lowered, across the front when raised
-  const push = wk.recR * 9, x = lerp(8, 38, sh) + push, y = lerp(27, 1, sh), w = lerp(34, 54, sh), an = lerp(0, Math.PI / 2, sh);
-  ctx.strokeStyle = '#3a3f46'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-2, 18); ctx.lineTo(lerp(4, 18, sh), lerp(23, 22, sh)); ctx.lineTo(x - 2 * sh, y); ctx.stroke();
+  const push = wk.recR * 9, x = lerp(8, 46, sh) + push, y = lerp(27, 1, sh), w = lerp(34, 54, sh), an = lerp(0, Math.PI / 2, sh);
+  ctx.strokeStyle = '#3a3f46'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-2, 18); ctx.lineTo(lerp(4, 24, sh), lerp(23, 22, sh)); ctx.lineTo(x - 2 * sh, y); ctx.stroke();
   ctx.save(); ctx.translate(x, y); ctx.rotate(an); VEH_TOP.a += an;
   vehMetal(-w / 2, -3.5, w, 7, '#d59a6c', '#8f4426', '#44200f'); ctx.fillStyle = '#e8dfc8'; ctx.fillRect(-w / 2 + 3, -3, w - 6, 1.6); ctx.fillStyle = '#26292e'; for (const f of [-0.42, 0, 0.42]) ctx.fillRect(w * f - 1.2, -3.5, 2.4, 7);
   if (wk.shHit > 0) { ctx.fillStyle = 'rgba(255,240,180,' + wk.shHit * 5 + ')'; ctx.fillRect(-w / 2, -4, w, 8); }
   if (wk.shOut > 0) { ctx.fillStyle = 'rgba(10,8,8,.55)'; ctx.fillRect(-w / 2, -3.5, w, 7); }
   ctx.restore();
 }
-function vehTopLauncher(c, gx, gy, K) { // stubby drum launcher on the roof ring (world position, scale)
+function vehTopLauncher(c, gx, gy, K, s) { // stubby drum launcher on the roof ring (world position, scale)
+  if (pvOk('v-rgl')) { pvRot(ctx, 'v-rgl', gx, gy, c.gunA, -c.rec * 3, 0, s); if (c.heat > 0.4) pvFlash('v-rgl', gx, gy, c.gunA, -c.rec * 3, 0, s, '#ff5a20', (c.heat - 0.4) * 0.35); if (c.rec > 0.6) pvMuzzle(gx + Math.cos(c.gunA) * 29, gy + Math.sin(c.gunA) * 29, c.gunA, c.rec, 13, 3); return; }
   ctx.save(); ctx.translate(gx, gy); ctx.rotate(c.gunA); ctx.scale(K, K); VEH_TOP.a = c.gunA; const rc = c.rec * 3;
   ctx.fillStyle = '#14171a'; ctx.fillRect(4 - rc, -3, 17, 6); vehMetal(15 - rc, -3.8, 6, 7.6); ctx.fillStyle = '#2c3036'; ctx.beginPath(); ctx.arc(1, 0, 7.5, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(215,225,232,.35)'; ctx.lineWidth = 1; ctx.stroke();
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + Math.round(c.heat * 6) * 0.5; ctx.fillStyle = '#d99a3a'; ctx.beginPath(); ctx.arc(1 + Math.cos(a) * 4.8, Math.sin(a) * 4.8, 1.5, 0, TAU); ctx.fill(); }

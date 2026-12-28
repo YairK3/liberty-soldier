@@ -100,7 +100,11 @@
     return M; }
 
   const DUST = { q: 0.84, qn: 0.74, dust: 0.35, dustC: [0.47, 0.41, 0.33] };
-  P25SETS['g-vehicles'] = o => { const T = 32, LEAN = [-15, 0, 15], sk = LEAN.map(skiff), sh = [shield(0), shield(1)], rgl = launcher(), at = (n, k) => i => k[(i / n) | 0];
+  /* top-down view: the same models from straight above, colour only. node tools/bake/p25-run.mjs g-vehicles with=mech top=1 out=/tmp/vt && python3 tools/bake/p25-topgrid.py /tmp/vt/g-vehicles.json
+     cuts them into the 8-column grids of js/07j-paint-vehicles.js (PV: v-skiff, v-rider, v-hearth, v-rotary, v-rgl) */
+  const TOP = o => { const T = 32, t = (name, ppu, model, vis, occ) => ({ name, cells: T, model: () => model, key: () => name, yaw: yaw25(T), pitch: 89.9, layers: 'c', vis, occ, ppu, dust: 0.25 }), sk = skiff(0);
+    return p25bakeAll([t('v-skiff', 4, sk, ['bike']), t('v-rider', 4, sk, ['rider'], ['bike']), t('v-hearth', 3.5, hearth, ['torso']), t('v-rotary', 3.5, rotary, ['torso']), t('v-rgl', 5, launcher(), ['gun'])], o); };
+  P25SETS['g-vehicles'] = o => { if (o.top) return TOP(o); const T = 32, LEAN = [-15, 0, 15], sk = LEAN.map(skiff), sh = [shield(0), shield(1)], rgl = launcher(), at = (n, k) => i => k[(i / n) | 0];
     return p25bakeAll([
       { name: 'veh-skiff', cells: 96, model: at(T, sk), key: i => 'l' + ((i / T) | 0), yaw: i => yaw25(T)(i % T), vis: ['bike'], ppu: 4, ...DUST,
         meta: { cell: 'lean * 32 + yaw (0 left, 1 level, 2 right)', yaws: 32, muzzle: [38, 6.6, 12.4], lamp: [32, 0, 17.8], tail: [-34, 0, 15.5], lift: [[17, 16.5, 9.5], [17, -16.5, 9.5], [-18, 18.5, 10], [-18, -18.5, 10]] } },
