@@ -16,6 +16,7 @@ function installBossTest() {
   const T = window.BT = { bad: [], pin: null, smash: [] };
   const step0 = window.coloSmash; window.coloSmash = function (B, x, y, r) { T.smash.push([x, y, r]); return step0.apply(this, arguments); };
   for (const k of ['play', 'loop', 'tune', 'update', 'muffle']) if (AU[k]) AU[k] = () => {};
+  T.draw = () => { G.zoom = 1; for (const g of ['low', 'high']) { SAVE.gfx = g; draw(1 / 60); } }; // with and without lighting and effects
   const fin = o => Object.keys(o).every(k => typeof o[k] !== 'number' || !Number.isNaN(o[k]));
   T.start = (level, faction) => {
     window.__faction = faction; Math.random = mulberry32(level * 77 + 5); SAVE.difficulty = 1; SAVE.gfx = 'high'; G.wantTut = false;
@@ -80,7 +81,7 @@ function installBossTest() {
   T.attack = (kind, phase, id) => {
     const B = T.fresh(kind, phase), a = BOSS_ATK[kind].find(q => q.id === id), what = kind + ' ' + id + ' phase ' + phase; if (T.dist(a, B) == null) return { err: 'can() never allows it' };
     T.zones = 0; T.minTell = null; T.floodStart(); T.begin(B, a); if (B.atk !== a) return { err: 'did not start' };
-    let t = 0, n = 0; const wave = []; while (B.atk === a && t < 30) { if (!T.step(1, false, what)) return { err: 'not a number' }; t += STEP; if (++n % 40 === 20) { G.zoom = 1; draw(1 / 60); } for (const z of BOSS_Z) if (z.k === 'wave' && !wave.includes(z)) wave.push(z); }
+    let t = 0, n = 0; const wave = []; while (B.atk === a && t < 30) { if (!T.step(1, false, what)) return { err: 'not a number' }; t += STEP; if (++n % 40 === 20) BT.draw(); for (const z of BOSS_Z) if (z.k === 'wave' && !wave.includes(z)) wave.push(z); }
     if (t >= 30) return { err: 'never ends' };
     // a ring is passed by diving toward it: 264 units a second for 0.45 s
     const thick = wave.filter(z => (z.band + 2 * G.player.r * 0.7) / (z.spd + 264) > 0.4).length;
@@ -98,7 +99,7 @@ function installBossTest() {
     B.phase = (BOSS_PH[kind] || []).length + 1; B.phaseT = 0; B.hp = 1; const mine = BOSS_Z.filter(z => z.own === B).length, a = B.parts.find(q => q.hp > 0 && !q.under && q.role !== 'gun');
     if (a) for (let i = 0; i < 4 && !B.dead; i++) coloHit(a, 1000, 1, 0, false, 6); else coloDown(B, 1, 0);
     const bad = []; if (!B.dead) bad.push('survived'); if (B.parts.some(q => q.hp > 0)) bad.push('live parts');
-    T.step(3, true, 'after the kill'); G.zoom = 1; draw(1 / 60);
+    T.step(3, true, 'after the kill'); T.draw();
     if (B.parts.some(q => G.aliens.includes(q))) bad.push('parts still in the alien list'); if (G.coloN) bad.push('coloN ' + G.coloN); if (B.atk) bad.push('still attacking'); if (B.stag > 0) bad.push('still staggered');
     let z = 0; for (let i = 0; i < 180; i++) { z = Math.max(z, BOSS_Z.filter(q => q.own === B).length); T.step(1, true, 'after the kill'); } if (z) bad.push(z + ' danger zones outlive it');
     if (G.world.main === 'boss' && G.world.colo.kind === kind && !(G.world.colo.dead && mainDone())) bad.push('objective not done');
