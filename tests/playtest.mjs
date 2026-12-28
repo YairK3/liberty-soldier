@@ -2,9 +2,11 @@
 // a timeline (messages, deaths, objective steps) plus a summary per mission. A tuning aid, not a pass/fail test.
 //
 //   node tests/playtest.mjs [level ...] [--diff=1] [--runs=1] [--shots=dir] [--d25] [--view=25d] [--seed=n] [--quiet]
+//                          [--skill=novice|average|good] [--load=starter|rockets|strikes|mg|late]
 //
 // --d25 plays with real height (cliffs, ramps, trenches: js/04j-height.js); --seed fixes Math.random; --quiet prints summaries only,
 // --why logs every stuck unit.
+// On a boss world (11, 12) the simulated player of tools/boss/player.js takes over for the fight, with --skill and --load.
 //
 // The bot walks to the objective, shoots the nearest bug it can see, uses stims, types terminal codes, throws the
 // mission stratagems it needs (Sunder Charge, extraction) and boards the Heron. Two shortcuts: it seals a bug hole
@@ -14,6 +16,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { LOADS } from '../tools/boss/boot.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -32,6 +35,7 @@ const args = process.argv.slice(2), opt = k => (args.find(a => a.startsWith('--'
 const levels = args.filter(a => /^\d+$/.test(a)).map(Number);
 const TOUGH = +(opt('tough') || 1), DIFF = +(opt('diff') || 1), RUNS = +(opt('runs') || 1), SHOTS = opt('shots'), FACTION = opt('faction');
 const D25 = args.includes('--d25'), SEED = opt('seed'), QUIET = args.includes('--quiet');
+const SKILL = opt('skill') || 'average', LOAD = LOADS[opt('load') || 'starter'];
 if (SHOTS) await mkdir(SHOTS, { recursive: true });
 const browser = await chromium.launch();
 
@@ -71,6 +75,7 @@ function installBot() {
         return { x: e.x, y: e.y + 60, why: 'hold' };
       }
       const main = mainTarget(w, p); if (main) return main;
+      if (w.main === 'boss' && w.nestFree) return { x: w.extract.x, y: w.extract.y, why: 'wait' }; // the boss was the mission
       let best = null, bd = 1e18; // then the nests
       for (const n of w.nests) if (!n.dead) for (const h of n.holes) if (!h.dead) { const d = d2(p.x, p.y, h.x, h.y); if (d < bd) { bd = d; best = { x: h.x, y: h.y, why: 'nest', n, h, tight: true }; } }
       return best || { x: w.extract.x, y: w.extract.y, why: 'wait' };
@@ -109,6 +114,7 @@ function installBot() {
         if (C && !C.unlocked) return { x: C.x, y: C.y, why: 'arm', tight: true, C };
         return { x: H.x, y: H.y, why: 'heart', keep: 200 };
       }
+      if (w.main === 'boss' && w.colo) { const C = (G.colossi || [])[0]; return { x: C && C.awake ? C.x : w.colo.x, y: C && C.awake ? C.y : w.colo.y, why: 'boss', keep: 300 }; }
       return null;
     }
     /* every 4 s: how many hunting ground units went nowhere although they are out of reach of their target */
@@ -128,7 +134,12 @@ function installBot() {
       B.watch = now;
     }
     function bot(dt) {
-      const p = G.player, w = G.world;
+      const p = G.player, w = G.world, C = (G.colossi || []).find(c => c.awake && !c.dead);
+      if (C) { // the giant is awake: the boss player fights it until one of them is down
+        B.boss = B.boss || installBossPlayer({ skill: window.__skill }); B.stage = 'boss fight'; B.stageT['boss fight'] = (B.stageT['boss fight'] || 0) + dt;
+        for (const wp of p.weapons) if (wp && wp === curWeapon() && wp.ammo <= 0 && wp.mags <= 0 && wp.def.maxMags && p.cur === 0) { wp.mags = wp.def.maxMags; B.refills++; }
+        B.boss.step(dt, C); return;
+      }
       for (const k in keys) keys[k] = false;
       mouse.down = false;
       if (p.dead || p.dropT > 0) return;
@@ -189,9 +200,10 @@ async function play(level, run) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.addInitScript(([s, f, d25, seed, why]) => { if (d25) window.__25d = true; if (why) window.__why = true; if (seed != null) { let n = seed | 0; Math.random = () => { n = (Math.imul(n, 1664525) + 1013904223) | 0; return (n >>> 0) / 4294967296; }; } localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; }, [{ level, best: level, wins: level - 1, difficulty: DIFF, tutDone: true }, FACTION, D25, SEED == null ? null : +SEED + run * 7919 + level, args.includes('--why')]);
+  await page.addInitScript(([s, f, d25, seed, why]) => { if (d25) window.__25d = true; if (why) window.__why = true; if (seed != null) { let n = seed | 0; Math.random = () => { n = (Math.imul(n, 1664525) + 1013904223) | 0; return (n >>> 0) / 4294967296; }; } localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; }, [{ level, best: level, wins: level - 1, difficulty: DIFF, tutDone: true, primary: LOAD.primary, sidearm: LOAD.sidearm, armour: LOAD.armour, ship: LOAD.ship, loadout: LOAD.loadout, unlocked: opt('load') ? [...new Set([...LOAD.loadout, LOAD.primary, LOAD.sidearm, LOAD.armour || 'oathline', 'strafe', 'barrage', 'sentry', 'mg', 'resupply', 'precision', 'cluster', 'mines'])] : undefined }, FACTION, D25, SEED == null ? null : +SEED + run * 7919 + level, args.includes('--why')]);
   await page.goto(URL_GAME + (opt('view') ? '?view=' + opt('view') : ''));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
+  await page.addScriptTag({ path: join(ROOT, 'tools/boss/player.js') }); await page.evaluate(k => { window.__skill = k; }, SKILL);
   await page.evaluate(installBot);
   await page.evaluate(k => { const h = window.hurtPlayer; window.hurtPlayer = function (d, ...r) { return h.call(this, d * k, ...r); }; }, TOUGH);
   const info = await page.evaluate(() => { deploy(); G.intro = null; const w = G.world; return { main: w.main, opt: w.optional, faction: w.faction, nests: w.nests.length, hazard: w.hazard, tod: w.tod, weather: w.weather, size: w.W + 'x' + w.H }; });
