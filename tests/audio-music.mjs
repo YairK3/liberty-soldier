@@ -47,7 +47,7 @@ try {
     await wait(400); o.none = [MUSIC.set, oscs]; // no sets: the synth score
     const lv = { calm: { bed: 1 }, tense: { bed: 1, pulse: .5 }, fight: { pulse: 1, drums: .8 }, heavy: { pulse: 1, drums: 1, brass: 1 } };
     const set = (more) => Object.assign({ bpm: 240, beats: 4, bars: 4, dir: 'sounds/music/_t/', sections: ['a', 'b'], stems: ['bed', 'pulse', 'drums', 'brass'], levels: lv }, more);
-    MUSIC_SETS.swarm = set({ hits: { enter: 'hit-enter', clear: 'hit-clear' } }); MUSIC_SETS['boss-swarm'] = set({ sections: ['boss'] }); MUSIC_SETS.menu = set({ sections: ['menu'], levels: { calm: { bed: 1 } } });
+    MUSIC_SETS.swarm = set({ sections: ['a', 'broken', 'b'], hits: { enter: 'hit-enter', clear: 'hit-clear' } }); MUSIC_SETS['boss-swarm'] = set({ sections: ['boss'] }); MUSIC_SETS.menu = set({ sections: ['menu'], levels: { calm: { bed: 1 } } });
     MUSIC_SETS.extract = set({ sections: ['ex'], levels: { call: { bed: 1 }, hold: { pulse: 1 }, last: { pulse: 1, brass: 1 } } }); MUSIC_SETS.tithe = set({ sections: ['broken'] });
     for (const k of ['win', 'lose', 'drop', 'objective', 'boss', 'bossdown']) MUSIC_STINGS[k] = { file: '_t/sting-' + k, vol: .8, duck: .3 };
     o.load = await until(() => MUSIC.set === 'swarm', 5); await wait(300); o.calm = [MUSIC.state, MUSIC.levels];

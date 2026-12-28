@@ -54,6 +54,9 @@ const MUSIC = (() => {
   const bytesOf = b => b.length * b.numberOfChannels * 4;
   const keyOf = (n, i) => n + '/' + MUSIC_SETS[n].sections[i % MUSIC_SETS[n].sections.length];
   const first = n => { const i = n && SEEN[n] || 0, c = i && SEC.get(keyOf(n, i)); return c && c.bad ? 0 : i; }; // the section to begin with: not the one heard last
+  function after(n, i) { // the section that follows i, past any that failed to load; i itself if there is none
+    const l = MUSIC_SETS[n].sections.length; for (let j = 1; j < l; j++) { const c = SEC.get(keyOf(n, i + j)); if (!c || !c.bad) return (i + j) % l; } return i;
+  }
   const get = path => Promise.resolve().then(() => AU.kit.fetchBuf(path)).catch(() => null);
   function alive() { let b = 0; for (const c of SEC.values()) b += c.bytes; return b; }
   function total() { let b = alive(); for (const k in STB) b += STB[k].bytes; return b; }
@@ -73,10 +76,10 @@ const MUSIC = (() => {
   const push = (n, i) => { if (n) { const k = keyOf(n, i); if (!keep.includes(k)) keep.push(k, n, i); } };
   function hold(hint) {
     keep.length = 0;
-    const menu = want === 'menu', next = P && MUSIC_SETS[P.name].sections.length > 1 ? P.name : null;
+    const menu = want === 'menu', ni = P ? after(P.name, P.i) : 0, next = P && ni !== P.i ? P.name : null;
     if (P) push(P.name, P.i);
     const w = resolve(want); if (w && !(P && P.name === w)) push(w, first(w));
-    if (menu) { if (next) push(next, P.i + 1); push(hint, first(hint)); } else { push(hint, first(hint)); if (next === w && next) push(next, P.i + 1); }
+    if (menu) { if (next) push(next, ni); push(hint, first(hint)); } else { push(hint, first(hint)); if (next === w && next) push(next, ni); }
     let room = CAP; // walk down the list by priority; what no longer fits is let go
     for (let j = 0; j < keep.length; j += 3) { const c = SEC.get(keep[j]), b = c ? c.bytes : size(keep[j + 1]); if (room < b) { keep.length = j; break; } room -= b; }
     for (const [k, c] of SEC) if (!c.use && !c.bad && !keep.includes(k)) SEC.delete(k);
@@ -214,7 +217,7 @@ const MUSIC = (() => {
       if (P.name === w || paused) {
         const end = P.t0 + P.len, left = end - now;
         if (left < .4 && left > .03 && now > P.t0) { // the next section takes over exactly at the loop end
-          const n = MUSIC_SETS[P.name].sections.length, c = n > 1 && SEC.get(keyOf(P.name, P.i + 1));
+          const n = MUSIC_SETS[P.name].sections.length, ni = after(P.name, P.i), c = ni !== P.i && SEC.get(keyOf(P.name, ni));
           if (c && c.ok) { retire(P, end, 0); voices(P, c, end); P.t0 = end; SEEN[P.name] = (c.i + 1) % n; }
         }
       }
