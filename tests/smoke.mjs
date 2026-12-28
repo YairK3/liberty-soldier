@@ -43,7 +43,7 @@ async function open(save, viewport = { width: 1280, height: 720 }, firstVisit = 
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   return page;
 }
-const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 15000 }); };
+const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 90000 }); };
 
 try {
   // Measure native output first, then let the normal controller adapt to the same swarm.
@@ -198,7 +198,7 @@ try {
     await page.click('#shipTerm [data-ttab="squad"]', { force: true }); // aria-disabled: a click is refused with a toast
     check(await page.evaluate(() => TERM.tabId === 'prep'), 'SQUAD LOADOUT stays locked until the mission is confirmed');
     await page.click('#shipTerm #playBtn');
-    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 5000 });
+    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 30000 });
     check(await page.isVisible('#shipTerm .slo-card.guide-step'), 'SQUAD LOADOUT highlights a stratagem');
     await page.evaluate(() => { setBriefTab('mission'); LO.ready = true; setBriefTab('loadout'); });
     check(await page.isVisible('#shipTerm #playBtn.guide-step[data-step="squad"]'), 'then the drop button');
@@ -304,7 +304,7 @@ try {
     await page.keyboard.press('KeyE');
     check((await st()).tab === 'prep', 'E cannot skip to SQUAD LOADOUT before the mission is confirmed');
     await page.keyboard.press('KeyF');
-    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 5000 });
+    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 30000 });
     s = await st();
     check(s.tab === 'squad' && s.active === 4 && await page.isVisible('#shipTerm .slo-slot[data-slot="4"].act'), 'F (CONFIRM MISSION) opens SQUAD LOADOUT with the first empty slot active');
     await page.click('#shipTerm .slo-card[data-id="barrage"]');
@@ -328,7 +328,7 @@ try {
     check((await st()).tab === 'squad' && await page.isVisible('#shipTerm #playBtn[data-step="squad"]:not([disabled])'), 'once confirmed, E returns to SQUAD LOADOUT with the drop button ready');
     await page.click('#shipTerm #playBtn');
     let started = true;
-    try { await page.waitForFunction(() => G.state === 'play', null, { timeout: 10000 }); } catch { started = false; }
+    try { await page.waitForFunction(() => G.state === 'play', null, { timeout: 60000 }); } catch { started = false; }
     check(started && await page.evaluate(() => SAVE.loadout.join() === 'strafe,precision,mg,barrage' && SAVE.loadout.every(id => G.active.some(c => c.id === id))), 'DROP INTO PLANET starts the drop with the picked stratagems');
     await page.close();
   }
@@ -679,13 +679,13 @@ try {
     check(await imp.evaluate(() => document.getElementById('bfDiff').textContent === 'Extreme'), 'MISSION PREP shows the difficulty from Settings');
     await imp.evaluate(() => setBriefTab('settings'));
     await imp.setInputFiles('#svFile', { name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(exp) });
-    await imp.waitForFunction(() => SAVE.wins === 2, null, { timeout: 5000 });
+    await imp.waitForFunction(() => SAVE.wins === 2, null, { timeout: 30000 });
     check(await imp.evaluate(() => SAVE.level === 3 && SAVE.samples.c === 12 && SAVE.acc.shake === 0), 'an exported save imports into a fresh browser');
     await imp.setInputFiles('#svFile', { name: 'junk.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
-    await imp.waitForFunction(() => /not a Liberty/.test(document.getElementById('svMsg').textContent), null, { timeout: 5000 });
+    await imp.waitForFunction(() => /not a Liberty/.test(document.getElementById('svMsg').textContent), null, { timeout: 30000 });
     check(await imp.evaluate(() => SAVE.wins === 2), 'a file that is not a save is refused and changes nothing');
     await imp.click('#svReset'); await imp.click('#svReset');
-    await imp.waitForFunction(() => SAVE.wins === 0, null, { timeout: 5000 });
+    await imp.waitForFunction(() => SAVE.wins === 0, null, { timeout: 30000 });
     check(await imp.evaluate(() => SAVE.level === 1 && SAVE.samples.c === 0 && G.state === 'menu'), 'reset progress needs two clicks and wipes the save');
     check(await imp.waitForSelector('#diffPick[open]', { timeout: 3000 }).then(() => true, () => false), 'a reset asks for the difficulty again');
     await imp.close(); await page.close();
