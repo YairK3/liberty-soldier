@@ -86,19 +86,7 @@ function bark(kind) {
   if ((G.barkCD || 0) > 0) return;
   const L = BARKS[kind]; G.bark = { text: L[(Math.random() * L.length) | 0], t: 1.5 }; G.barkCD = 4;
 }
-function msg(text, color) {
-  G.msgs = G.msgs || [];
-  const dup = G.msgs.find(m => m.text === text);
-  if (dup) { dup.t = 4.5; dup.count++; G.msgDirty = true; return; }
-  const priority = /failed|killed|no reinforcements|lost|breach|interrupted|incoming|critical|destroyed|evacuat|depart|left orbit|blocked|unsafe|clear!/i.test(text) ? 2
-    : /injured|shield down|bleeding|empty|damaged|jammed|dropped|out of ammo/i.test(text) ? 1 : 0;
-  G.msgs.push({ text, color: color || '#fff', t: 4.5, priority, count: 1 });
-  if (G.msgs.length > 4) {
-    const lowest = Math.min(...G.msgs.map(m => m.priority));
-    G.msgs.splice(G.msgs.findIndex(m => m.priority === lowest), 1);
-  }
-  G.msgDirty = true;
-}
+/* msg(text, color, kind): 10h-alerts.js */
 
 /* ---------- player ---------- */
 function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && isUnlocked(id) ? id : 'rifle'; }
