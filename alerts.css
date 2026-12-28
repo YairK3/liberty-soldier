@@ -23,12 +23,12 @@
 #center.st q::before, #center.st q::after { content: none; }
 #center.st q u { display: block; height: 100%; background: var(--k); transition: width .15s linear; }
 #center.st q s { position: absolute; top: -3px; bottom: 0; width: 2px; background: #ff6a4a; box-shadow: 0 0 0 1px rgba(9,13,20,.8); }
-#center.st.danger { --k: var(--al-danger); background: rgba(48, 12, 8, .92); animation: alDrop .25s ease-out, alThrob .5s .25s infinite alternate; }
-#center.st.warn { --k: var(--al-warn); }
-#center.st.ok { --k: var(--al-gain); }
+#hud #center.st.danger { --k: var(--al-danger); background: rgba(48, 12, 8, .92); animation: alDrop .25s ease-out, alThrob .5s .25s infinite alternate; }
+#hud #center.st.warn { --k: var(--al-warn); }
+#hud #center.st.ok { --k: var(--al-gain); }
 #center.st.hot em { color: #fff; }
-#center.st.hot, #center.st.go { background: linear-gradient(90deg, rgba(74, 54, 6, .94), var(--al-plate) 70%); }
-#center.st.go { animation: alDrop .25s ease-out, alThrob .6s .25s infinite alternate; }
+#hud #center.st.hot, #hud #center.st.go { background: linear-gradient(90deg, rgba(74, 54, 6, .94), var(--al-plate) 70%); }
+#hud #center.st.go { animation: alDrop .25s ease-out, alThrob .6s .25s infinite alternate; }
 
 /* one big moment */
 #banner { width: 100%; }
@@ -69,10 +69,10 @@
 #msg .al.out { position: absolute; opacity: 0; }
 #msg .al > i { flex: none; align-self: stretch; min-height: 22px; width: 24px; display: grid; place-items: center; background: color-mix(in srgb, var(--k) 20%, transparent); }
 #msg .al > i svg { width: 16px; height: 16px; fill: var(--k); } #msg .al > i svg .h { fill: #fff6dc; }
-#msg .al > b { flex: none; max-width: 75%; font-weight: 700; } #msg .al > span { min-width: 0; color: #c0cbd6; }
+#msg .al > b { flex: 0 1 auto; font-weight: 700; } #msg .al > span { min-width: 0; color: #c0cbd6; }
 #msg .al > em { flex: none; font-style: normal; font-weight: 700; color: var(--al-gain); } #msg .al > u { text-decoration: none; font-weight: 700; color: var(--k); }
-#msg .al.danger { --k: var(--al-danger); background: rgba(48, 12, 8, .92); } #msg .al.danger > i { background: var(--k); } #msg .al.danger > i svg { fill: #1c0a06; } #msg .al.danger > i svg .h { fill: #ffe3da; } #msg .al.danger > span { color: #f0cfc6; }
-#msg .al.obj { --k: var(--al-obj); } #msg .al.warn { --k: var(--al-warn); } #msg .al.gain { --k: var(--al-gain); }
+#hud #msg .al.danger { --k: var(--al-danger); background: rgba(48, 12, 8, .92); } #msg .al.danger > i { background: var(--k); } #msg .al.danger > i svg { fill: #1c0a06; } #msg .al.danger > i svg .h { fill: #ffe3da; } #msg .al.danger > span { color: #f0cfc6; }
+#hud #msg .al.obj { --k: var(--al-obj); } #hud #msg .al.warn { --k: var(--al-warn); } #hud #msg .al.gain { --k: var(--al-gain); }
 #msg .al.gain > b { color: #d8ffe0; } #msg .al.info > b { font-weight: 600; color: #dde5ec; }
 #msg .al.pop > b { animation: alPop .25s; }
 
@@ -107,21 +107,21 @@
 #hud #mission::before { content: none; }
 #mission p { display: flex; align-items: center; gap: 11px; margin: 0; }
 #mission p > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #d2dae3; }
-#mission .fac { font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+#mission .fac { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .08em; }
 #hud #mission em { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: #e8ecf1; }
 #hud #mission em svg { width: 14px; height: 14px; margin: 0; fill: #aab6c3; }
 #hud #mission em.few { color: var(--al-warn); } #hud #mission em.bad { color: var(--al-danger); } #hud #mission em.few svg, #hud #mission em.bad svg { fill: currentColor; }
-#hud #mission em.smp { color: var(--al-gain); } #hud #mission em.smp svg { fill: var(--al-gain); } #mission em.smp u { text-decoration: none; color: #ffa65a; }
+#hud #mission em.sam { color: var(--al-gain); } #hud #mission em.sam svg { fill: var(--al-gain); } #mission em.sam u { text-decoration: none; color: #ffa65a; }
 #hud #mission span { display: flex; align-items: center; gap: 5px; margin-left: auto; font-size: 17px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 #hud #mission span svg { width: 13px; height: 13px; fill: #aab6c3; } #mission span svg .h { fill: #aab6c3; }
 #hud #mission span small { display: inline; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: inherit; }
-#hud #mission span.soon { font-size: 20px; color: var(--al-warn); } #hud #mission span.late { font-size: 22px; }
-#hud #mission .tbar { width: auto; margin: 3px 0 0; } #mission:has(.soon) .tbar u { background: var(--al-warn); } #mission:has(.late) .tbar u { background: var(--al-danger); }
+#hud #mission span.soon { font-size: 20px; color: var(--al-warn); } #hud #mission span.late { font-size: 22px; color: #ff8a70; animation: none; }
+#hud #mission .tbar { width: auto; margin: 2px 0 3px; } #mission:has(.soon) .tbar u { background: var(--al-warn); } #mission:has(.late) .tbar u { background: var(--al-danger); }
 
 /* ---------- objective cards: the task now, the rest, chips ---------- */
 #hud #objectives { top: calc(var(--top-zone) + 62px * var(--unit)); width: 232px; flex-flow: row wrap; gap: 4px; }
-#hud #objectives .oc { flex: 1 0 100%; box-sizing: border-box; grid-template-columns: 18px 1fr auto; padding: 4px 9px 4px 10px; font-size: 14px; background: var(--al-plate); }
-#hud #objectives .oc span { grid-column: 2; grid-row: 1; letter-spacing: .05em; color: #eef2f6; }
+#hud #objectives .oc { overflow-wrap: break-word; flex: 1 0 100%; box-sizing: border-box; grid-template-columns: 18px 1fr auto; padding: 4px 9px 4px 10px; font-size: 14px; background: var(--al-plate); }
+#hud #objectives .oc > span { grid-column: 2; grid-row: 1; letter-spacing: .05em; color: #eef2f6; }
 #hud #objectives .oc b { grid-column: 3; grid-row: 1; font-variant-numeric: tabular-nums; }
 #hud #objectives .oc small { grid-column: 2 / 4; font-size: 13px; line-height: 1.2; letter-spacing: .02em; color: #c0cbd6; }
 #hud #objectives .oc .opips { grid-column: 2 / 4; display: flex; gap: 3px; margin: 3px 0 2px; }
@@ -130,8 +130,8 @@
 /* now */
 #hud #objectives .oc.now { grid-template-columns: 26px 1fr auto; column-gap: 9px; padding: 7px 10px 8px; margin-bottom: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--oc) 15%, rgba(9,13,20,.93)), rgba(9,13,20,.93) 65%); box-shadow: inset 4px 0 var(--oc); }
 #hud #objectives .oc.now > svg { width: 26px; height: 26px; }
-#hud #objectives .oc.now span { font-size: 17px; line-height: 1.1; color: #fff; }
-#hud #objectives .oc.now span::before { content: 'Current objective'; display: block; margin-bottom: 1px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--oc); }
+#hud #objectives .oc.now > span { font-size: 17px; line-height: 1.1; color: #fff; }
+#hud #objectives .oc.now > span::before { content: 'Current objective'; display: block; margin-bottom: 1px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--oc); }
 #hud #objectives .oc.now b { align-self: end; font-size: 21px; line-height: 1; }
 #hud #objectives .oc.now small { grid-column: 1 / 4; margin-top: 4px; font-size: 14px; color: #ecf1f6; } #hud #objectives .oc.now small::before { content: '▸'; margin-right: 6px; color: var(--oc); }
 #hud #objectives .oc.now .opips { grid-column: 1 / 4; margin: 5px 0 0; } #hud #objectives .oc.now .opips i { max-width: none; height: 5px; }
@@ -167,7 +167,8 @@
   #hud:has(#strat.open) #alertLane { width: 34vw; }
   .bn { grid-template-columns: 32px 1fr auto; padding-block: 4px; } .bn-ic { width: 30px; height: 30px; } .bn-ic svg { width: 20px; height: 20px; }
   #soldierLane { left: 62%; width: 38vw; font-size: 12.5px; bottom: 44px; }
-  #hud #objectives, #hud #mission { width: 180px; }
+  #hud #objectives, #hud #mission { width: 180px; } #mission .fac { display: none; }
+  #hud #objectives .oc.now b { font-size: 17px; } #hud #objectives .oc.now > span { font-size: 16px; } #hud #objectives .oc.now > span::before { font-size: 11px; letter-spacing: .04em; white-space: nowrap; }
   #hud #objectives .oc:is(.hz, .env, .ok):not(.act) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #alertLane *, #soldierLane *, #streak, #hud #objectives .oc { animation: none !important; } #streak.pop i { animation: alDrain 2.5s linear forwards !important; } }

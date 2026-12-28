@@ -23,7 +23,7 @@ function alertParse(text, kind) {
     const T = text;
     if (/^\+\d+ (rare )?samples?$/.test(T)) o.key = 'smp';
     if (/^They lost you/.test(T)) o.kind = 'info';
-    else if (/refunded$|no charge spent$/.test(T)) o.kind = 'warn';
+    else if (/refunded$|no charge spent$|hatches in/.test(T)) o.kind = 'warn';
     else if (/breach$|detected$|calling|opening a rift|storm(!| in )|tremor!|^acid rain(!| in )|on fire|frozen!|get clear|awake!|has seen you|is conducting|failed|colonist (lost|killed)|no reinforcements|no destroyer|destroyer gone|departure|hatch|shelling you|spotted you|phase ii|critical|breached|override committed|minute left/i.test(T)) o.kind = 'danger';
     else if (/injured|bleeding|shield down|buckl|empty|out of ammo|spent$|damaged|dropped$|offline|blocked|overheat|dry\b|lost\b|destroyed!|wall down|shot down:|sealed\. |bounce off|missed|too far|jammed|interrupted|ammo$/i.test(T) && !/fuse/i.test(T)) o.kind = 'warn';
     else if (/^\+|resupplied|samples? recovered|^bonus:|^picked up|^equipped|refilled|unlocked|ready$|rearmed|budget \+|patched up|^cache |secured|looted|\+\d+ (rare |common )?samples?|online\.$/i.test(T)) o.kind = 'gain';
@@ -34,6 +34,7 @@ function alertParse(text, kind) {
   const cut = text.match(/ · |: (?!")| \(|[.!] (?=[A-Z])/); // head, then the quieter rest
   if (cut && cut.index > 2 && o.kind !== 'story') { const bang = text[cut.index] === '!' ? 1 : 0; o.head = text.slice(0, cut.index + bang); o.rest = text.slice(cut.index + cut[0].length).replace(/\)$/, ''); }
   else o.head = text;
+  if (o.rest) o.rest = o.rest.replace(/^[a-z]/, c => c.toUpperCase());
   return o;
 }
 /* pure: one tick of the feed. Marks the lines on show (m.on), ages only those, lets waiting ones go stale. Returns true when the picture changed. */
@@ -46,7 +47,7 @@ function alertStep(list, dt, cap) {
   for (let i = list.length - 1; i >= 0; i--) {
     const m = list[i], on = show.includes(m);
     if (on !== !!m.on) { m.on = on; dirty = true; }
-    if (on || m.hide) m.t -= m.kind === 'story' || m.hide ? dt : dt * rush; else if (!(m.hold > 0)) { m.wait = (m.wait || 0) + dt; if (m.wait > ALERT_WAIT[m.kind]) m.t = 0; }
+    if (on || m.hide) m.t -= m.kind === 'story' || m.hide ? dt : dt * (m.priority > 1 ? Math.min(rush, 1.3) : rush); else if (!(m.hold > 0)) { m.wait = (m.wait || 0) + dt; if (m.wait > ALERT_WAIT[m.kind]) m.t = 0; }
     if (m.t <= 0) { list.splice(i, 1); dirty = true; }
   }
   return dirty;
@@ -167,7 +168,7 @@ function alertWatch() {
   }
   if (b.phase === 'exfil' && a.phase === 'obj') { AL.cur = AL.cur && AL.cur.rank < 3 ? null : AL.cur; AL.q = AL.q.filter(m => m.k !== 'step' && m.k !== 'done'); moment({ k: 'all', rank: 2.6, icon: AL_CHECK, label: 'Mission objectives', title: 'All complete', gains: alertGains(), next: 'Pad terminal · ' + alertWhere(w.extract.term.x, w.extract.term.y), life: 5, min: 2 }); }
   else if (b.phase === 'obj') {
-    const nx = () => { const t = alertTask(); return t.title + (t.d != null ? ' · ' + t.d + ' m' : ''); };
+    const nx = () => { const t = alertTask(); return t.k === 'main' && (w.main === 'uplink' || w.main === 'cells') && t.line ? t.line : t.title + (t.d != null ? ' · ' + t.d + ' m' : ''); };
     if (b.main && !a.main) moment({ k: 'done', rank: 2, icon: AL_CHECK, label: 'Objective complete', title: alertMainName(w), gains: alertGains(), next: nx(), life: 4.6, min: 2 });
     else if (b.n > a.n && (w.main === 'uplink' || w.main === 'cells' || w.sabotage)) moment({ k: 'step', rank: 2, icon: AL_CHECK, label: alertMainName(w), title: w.sabotage ? 'Fuse cut' : w.main === 'cells' ? 'Core installed' : 'Uplink complete', n: b.n, of: w.sabotage ? 2 : 3, gains: alertGains(), next: nx(), life: 3.6 });
     if (b.nests < a.nests) {
@@ -176,6 +177,7 @@ function alertWatch() {
       else moment({ k: 'step', rank: 2, icon: objIcon(alertFoe()), label: b.nests + ' left', title: wd + ' destroyed', n, of, life: 2.6 });
     }
   }
+  if (G.extractT >= 0 && AL.cur && AL.cur.k === 'all' && !b.result) AL.cur = null; // the Heron countdown takes over
   if (a.dead && !b.dead && !b.result) {
     const last = G.departed || !G.lives;
     moment({ k: last ? 'danger' : 'reinf', rank: 2.7, icon: '<svg viewBox="0 0 48 48">' + ICON.reinforce + '</svg>', label: last ? 'No reserves left' : 'Reinforcement deployed', title: last ? 'Final life' : G.lives + ' in reserve', sub: 'Steer the pod · WASD', life: 2.8 });
@@ -284,11 +286,11 @@ function streakHud(dt) { // kills within 2.5 s of each other chain up; shown ove
 const AL_FLASK = '<svg viewBox="0 0 48 48">' + OBJ_ICON.samples + '</svg>';
 function missionHud(dt) {
   const w = G.world, lim = missionLimit(), left = Math.max(0, lim - (G.clock || 0)), c = G.carried, last = G.departed || G.lives === 0; // destroyer countdown (shorter on Blitz and Eradication maps)
-  HUD.set('mission', 'html', '<p><b>' + w.name + '</b><i class="fac" style="color:' + facInfo(w.faction).col + '">' + facInfo(w.faction).short + '</i></p>' +
+  HUD.set('mission', 'html', '<p><b>' + w.name + '</b><span class="' + (G.departed || left < 60 ? 'late' : left < 300 ? 'soon' : '') + '">' + (left < 300 || G.departed ? '<small>' + (G.departed ? 'Destroyer' : 'Departs') + '</small>' : AL_CLOCK) + (G.departed ? 'GONE' : fmtTime(Math.ceil(left))) + '</span></p>' +
+    '<i class="tbar"><u style="width:' + (left / lim * 100).toFixed(0) + '%"></u></i>' +
     '<p><em>' + SKULL + G.kills + '</em>' + (G.lives != null ? '<em class="' + (last ? 'bad' : G.lives === 1 ? 'few' : '') + '"><svg viewBox="0 0 48 48">' + ICON.reinforce + '</svg>' + (last ? 'LAST' : G.lives) + '</em>' : '') +
-    (c.c + c.r ? '<em class="smp">' + AL_FLASK + c.c + (c.r ? '<u>+' + c.r + '</u>' : '') + '</em>' : '') +
-    '<span class="' + (G.departed || left < 60 ? 'late' : left < 300 ? 'soon' : '') + '">' + (left < 300 || G.departed ? '<small>' + (G.departed ? 'Destroyer' : 'Departs') + '</small>' : AL_CLOCK) + (G.departed ? 'GONE' : fmtTime(Math.ceil(left))) + '</span></p>' +
-    '<i class="tbar"><u style="width:' + (left / lim * 100).toFixed(0) + '%"></u></i>');
+    (c.c + c.r ? '<em class="sam">' + AL_FLASK + c.c + (c.r ? '<u>+' + c.r + '</u>' : '') + '</em>' : '') +
+    '<i class="fac" style="color:' + facInfo(w.faction).col + '">' + facInfo(w.faction).short + '</i></p>');
   // cards: every card(...) call lands in L with the group it belongs to; layout decides which one is the task now
   const L = []; let grp = 'main';
   const card = (cls, text, cnt, sub, f) => { const pips = /^<span class="opips">/.test(sub || ''); L.push({ grp, cls, text, cnt: cnt == null ? '' : String(cnt), sub: pips ? '' : sub || '', pips: pips ? sub.replace(/^<span class="opips">|<\/span>$/g, '') : '', f }); return ''; };
@@ -312,14 +314,14 @@ function missionHud(dt) {
   else card('y', 'EXTRACT', '', '<span class="code">' + arrowsHtml(CALLIN_BY_ID.extract.code) + '</span> at the pad terminal');
   grp = 'cond';
   if (G.sampleDrops.length) { const s = alertNearest(G.sampleDrops); let n = 0; for (const o of G.sampleDrops) n += o.c + o.r; card('g act', 'SAMPLES DROPPED', n, 'Pick them up · ' + Math.round(alertDist(s.x, s.y) / 5) * 5 + ' m'); }
-  if (G.hz) { const hz = HAZARDS[G.hz.k], hx = typeof hazardNote === 'function' ? hazardNote(G.hz) : null, act = hx ? hx.act : G.hz.on > 0 || G.hz.quake > 0 || G.hz.warned, hn = hx ? hx.t : G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : act ? 'In ' + Math.max(1, Math.ceil(G.hz.t)) + ' s' : ''; card('hz' + (act ? ' act' : ''), hz.name.toUpperCase(), '', hn); } // acid rain, fire whirls, geysers: hazardNote (06e)
+  if (G.hz) { const hz = HAZARDS[G.hz.k], told = G.hz.k === 'acidrain' && AL.strip && AL.strip.f != null && /^Acid/.test(AL.strip.t), hx = told ? { act: false, t: '' } : typeof hazardNote === 'function' ? hazardNote(G.hz) : null, act = hx ? hx.act : G.hz.on > 0 || G.hz.quake > 0 || G.hz.warned, hn = hx ? hx.t : G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : act ? 'In ' + Math.max(1, Math.ceil(G.hz.t)) + ' s' : ''; card('hz' + (act ? ' act' : ''), hz.name.toUpperCase(), '', hn); } // acid rain, fire whirls, geysers: hazardNote (06e)
   frontCard(card);
   envCard(card); // time of day and weather (08b-daynight)
   // the task now, with what to do in a few words (refreshed 4 times a second)
   if ((AL.near.t -= dt) <= 0 || AL.near.k !== now + G.phase) { AL.near.t = 0.25; AL.near.k = now + G.phase; AL.near.v = alertTask(); }
   const head = L.find(o => o.grp === now && !/\b(ok|sub|op)\b/.test(o.cls)), T = AL.near.v;
   if (head) {
-    head.cls += ' now'; head.cls = head.cls.replace(' act', '');
+    head.sub = head.sub.replace(' · <span class="code">', ' <span class="code">'); head.cls += ' now'; head.cls = head.cls.replace(' act', '');
     if (!G.arcade && !G.tut) { if (G.phase !== 'obj') { if (!G.shuttle && G.extractT < 0) head.cnt = T.d + ' m'; } else if (T.k === (now === 'nest' ? 'nest' : 'main') && (!head.sub || w.main === 'cells')) head.sub = T.line; }
   }
   const score = o => o.cls.includes(' now') ? 0 : o.grp === now && /\bsub\b/.test(o.cls) ? 1 : /\bact\b/.test(o.cls) ? 2 : /\bok\b/.test(o.cls) ? 6 : o.grp === 'main' ? 3 : o.grp === 'cond' ? /\b(hz|env)\b/.test(o.cls) ? 7 : 5 : /\bopt\b/.test(o.cls) ? 5 : 4;

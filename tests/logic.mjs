@@ -1933,6 +1933,33 @@ try {
     check(r.cleared, 'clearing slot 2 saves a compact loadout to SAVE and localStorage and leaves the slot empty');
     check(r.lockedNot && r.bought && r.poor && r.badge, 'a locked stratagem is not equipped; buying it costs its exact price and fills the empty slot; one you cannot afford stays locked; badges show the slot number');
   }
+  // ===== Alerts (10h-alerts.js) =====
+  console.log('Alerts');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, k = t => alertParse(t).kind;
+      o.kinds = k('A bug is calling for help: kill or stun it!') === 'danger' && k('Arm injured') === 'warn' && k('+2 samples') === 'gain' && k('Fuse A offline · cut the other link') === 'obj' && k('Fire out') === 'info';
+      const p = alertParse('Belfry down (+3 samples, +1 rare)'); o.pay = p.head === 'Belfry down' && p.pay === '+3 samples, +1 rare';
+      o.split = alertParse('Gate down · direct route open').rest === 'Direct route open';
+      const mk = (id, kind) => ({ id, kind, priority: ALERT_RANK[kind], t: ALERT_LIFE[kind], text: '' + id }), L = [mk(1, 'info'), mk(2, 'gain'), mk(3, 'warn'), mk(4, 'danger'), mk(5, 'story')];
+      alertStep(L, 0.1, 2); o.order = L.filter(m => m.on).map(m => m.id).join() === '3,4,5';
+      for (let i = 0; i < 400; i++) alertStep(L, 0.1, 2); o.empties = L.length === 0;
+      startMission(3); G.state = 'play'; G.intro = null; G.player.dropT = 0; updateHUD(0.02);
+      G.msgs.length = 0; msg('Arm injured'); msg('Arm injured'); msg('+1 sample'); msg('+2 samples'); msg('+1 rare sample');
+      o.merge = G.msgs.length === 2 && G.msgs[0].count === 2 && G.msgs[1].sc === 3 && G.msgs[1].sr === 1;
+      AL.cur = null; AL.q.length = 0; moment({ k: 'done', rank: 2, title: 'a', life: 5 }); alertMoments(0.1); moment({ k: 'danger', rank: 3, title: 'b', life: 2 }); alertMoments(1.2); alertMoments(0.1);
+      o.cut = AL.cur.title === 'b'; for (let i = 0; i < 22; i++) alertMoments(0.1); o.back = AL.cur && AL.cur.title === 'a';
+      updateHUD(0.02); const now = document.querySelectorAll('#objectives .oc.now'), el = now[0]; G.clock = (G.clock || 0) + 3; updateHUD(0.02);
+      o.now = now.length === 1 && document.querySelector('#objectives .oc.now') === el;
+      G.msgs.length = 0; AL.cur = null; AL.q.length = 0; startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.kinds && r.pay && r.split, 'messages are sorted into danger, trouble, gain, objective and info, with their pay and detail split off');
+    check(r.order && r.empties, 'the feed shows the most important lines first and never keeps an old one');
+    check(r.merge, 'repeated messages and sample pickups merge into one line');
+    check(r.cut && r.back, 'a danger banner cuts in and the completed objective comes back after it');
+    check(r.now, 'one card is the current objective and a ticking clock does not rebuild it');
+  }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
