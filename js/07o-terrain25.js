@@ -395,11 +395,14 @@ function t25GMask(w, x0, y0, SZ, lo, hi) { // a tile's material masks: digging d
     cx.forEach((g, i) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, g.canvas); m.t.push(t); }); });
   return m;
 }
+function t25GWarm(w) { // with the first view: everything that lies on this map's ground, drawn once very small, so its pictures are built and uploaded now and not in the middle of a run
+  if (t25Hives(w)) t25Floor(); const s = GLX.surface(64, 64), g = s.getContext(), k = 64 / Math.max(w.W, w.H); g.setTransform(k, 0, 0, k, 0, 0); t25Decals(w, g, () => true); GLX.warm(s); s.destroy();
+}
 function t25GPrep(J) { // masks if the tile has none yet, and what lies on the ground
   const { w, tx, ty, k, px } = J, S = GT.S, P = GT.P, x0 = tx * S - P, y0 = ty * S - P, SZ = S + P * 2, K = T25R.K, f = t25Field(w), t = J.old, X = t && t.x25;
   if (T25R.w !== w) t25Upload(w);
   const [lo, hi] = t25Range(f, x0, y0, SZ); J.lo = lo; J.hi = hi; let R = null;
-  if (t) { const X = t.x25; if (X.k === k && !t.full) R = t25Union(t.dig, t.mk); J.was = { dig: t.dig, mk: t.mk, pend: t.pend, full: t.full }; if (X.mk && !t.full && X.mk.lo <= lo && X.mk.hi >= hi) J.mk = X.mk; t.dig = t.mk = t.pend = null; t.stale = t.full = false; }
+  if (t) { const X = t.x25; if (X.k === k && !t.full && (X.nh || !lit25Enabled())) R = t25Union(t.dig, t.mk); J.was = { dig: t.dig, mk: t.mk, pend: t.pend, full: t.full }; if (X.mk && !t.full && X.mk.lo <= lo && X.mk.hi >= hi) J.mk = X.mk; t.dig = t.mk = t.pend = null; t.stale = t.full = false; }
   if (!J.mk) J.mk = t25GMask(w, x0, y0, SZ, lo, hi);
   // the pixel rectangle to redraw: even, so the half-size maps line up
   J.r = [0, 0, px, px]; if (R) { const a = v => clamp(Math.floor((v) * k / 2) * 2, 0, px), b = v => clamp(Math.ceil((v) * k / 2) * 2, 0, px); J.r = [a(R[0] - x0), a(R[1] - hi * K - y0), b(R[2] - x0), b(R[3] - lo * K - y0)]; }
@@ -422,13 +425,14 @@ function t25GMarch(J, rows) {
   J.row = y1; GLX.stats.passes++;
 }
 function t25GLand(J) { // the finished rectangle into the tile's own pictures
-  const { w, tx, ty, k, px, lo, hi } = J, S = GT.S, P = GT.P, x0 = tx * S - P, y0 = ty * S - P, [r0, r1, r2, r3] = J.r, t = J.old && GT.map.get(J.key) === J.old ? J.old : null, O = t && t.x25, same = O && O.k === k;
+  const { w, tx, ty, k, px, lo, hi } = J, S = GT.S, P = GT.P, x0 = tx * S - P, y0 = ty * S - P, [r0, r1, r2, r3] = J.r, O = J.old && J.old.x25, same = O && O.k === k;
   const X = J.x25 = { gpu: true, k, mk: J.mk, lava: J.mk.lava, strips: hi > lo ? t25Strips(w, x0 + P, y0 + P, S, lo, hi) : [], cv: null, nh: null, em: null, oc: null }, s0 = T25R.s0;
   if (typeof t25Litter === 'function') { const g = s0.getContext(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; t25Litter(w, g, k, x0, y0, S + P * 2); } GLX.warm(s0);
   const part = r2 - r0 < px || r3 - r1 < px, out = [];
   const to = (n, i, on, half) => { let s = same ? O[n] : null; if (!on) return; if (s) O[n] = null; else { s = t25Surf(half ? px / 2 : px); if (part) { const g = s.getContext(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px); } } X[n] = s; GLX.touch(s); out.push([i, s, half ? 2 : 1]); };
   to('cv', 0, true); to('nh', 1, lit25Enabled(), true); to('em', 2, X.lava, true); to('oc', 3, X.strips.length > 0);
   GLX.raw(gl => { for (const [i, s, h] of out) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, i ? T25R.rd[i] : s0.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, s.fbo); gl.blitFramebuffer(r0, px - r3, r2, px - r1, r0 / h, (px - r3) / h, r2 / h, (px - r1) / h, gl.COLOR_BUFFER_BIT, h > 1 ? gl.LINEAR : gl.NEAREST); GLX.stats.passes++; } });
+  for (const o of out) GLX.warm(o[1]); // mip chains now, one tile a frame, not all at once when a row of tiles scrolls into view
   J.cv = X.cv; if (O && O.mk === J.mk) O.mk = null; if (O) t25Free(O);
 }
 function t25GStep(J) {
@@ -438,7 +442,7 @@ function t25GStep(J) {
   t25GLand(J); return J.done = true;
 }
 function t25GDone(J) { // a finished job into the map
-  const t = J.old && GT.map.get(J.key) === J.old ? J.old : null, X = J.x25;
+  const t = J.old, X = J.x25;
   if (t) { if (X) { t.cv = X.cv; t.k = J.k; t.x25 = X; } }
   else if (X) GT.map.set(J.key, { cv: X.cv, k: J.k, used: GT.frame, stale: !!J.stale, full: !!J.stale, tx: J.tx, ty: J.ty, x25: X, pend: J.pend, mk: J.pend ? J.pend.reduce((m, s) => t25Union(m, t25MarkBox(s)), null) : null });
 }

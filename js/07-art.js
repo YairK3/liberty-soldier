@@ -400,7 +400,7 @@ const GT_SOFT = (() => { try { const gl = document.createElement('canvas').getCo
   const e = gl.getExtension('WEBGL_debug_renderer_info'), r = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '', l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext();
   return /swiftshader|llvmpipe|softpipe|software/i.test(r); } catch (e) { return false; } })();
 function gtStaleAll() { for (const tile of GT.map.values()) tile.stale = tile.full = true; if (GT.job) GT.job.stale = true; } // images changed: re-bake what is cached or in the oven
-function gtFree(t) { if (t.x25 && t.x25.gpu) t25Free(t.x25); else GT.free.push(t.cv); } // a tile's canvas back into the pool (2.5D on the GPU: its surfaces)
+function gtFree(t) { if (t.x25 && t.x25.gpu) { const J = GT.job; if (J && J.old === t) { t25GDrop(J); GT.job = null; } t25Free(t.x25); } else GT.free.push(t.cv); } // a tile's canvas back into the pool (2.5D on the GPU: its surfaces)
 function groundReset(w, k) { for (const t of GT.map.values()) gtFree(t); if (GT.job && GT.job.gpu) t25GDrop(GT.job); GT.map.clear(); GT.job = null; GT.lx = null; GT.w = w; GT.k = k; if (GT.free.length > 8) GT.free.length = 8; }
 // The procedural texture includes several full noise passes. Only build it if the painted tile is missing.
 function groundPattern(painted) {
@@ -732,7 +732,7 @@ function drawGround(w, vis, L, T, R, B) {
       }
     }
   }
-  if (rel && first) { t25Bare(); if (t25Hives(w) && t25Gpu()) GLX.warm(t25Floor()); }
+  if (rel && first) { t25Bare(); if (t25Gpu()) t25GWarm(w); }
   if (rel) t25Marks(w);
   // Keep the prefetch area warm; pick the missing tile nearest to where the camera will be.
   let ahead = null, ad = Infinity;
