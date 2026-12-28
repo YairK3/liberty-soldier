@@ -117,6 +117,7 @@ function bossHurtPlayer(dmg, src, x, y, fling, B) {
   return true;
 }
 function updateBossZones(dt) {
+  if (G.phase === 'obj' && G.world.main === 'boss' && mainDone()) checkObjectives(); // the giant is down: extraction opens (nothing else checks it when no nest dies after the boss)
   for (let i = BOSS_Z.length - 1; i >= 0; i--) {
     const z = BOSS_Z[i]; z.t += dt;
     if (z.own && z.own.dead) { BOSS_Z.splice(i, 1); continue; }

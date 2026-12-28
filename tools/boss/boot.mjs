@@ -34,7 +34,8 @@ export async function boot(root = ROOT) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     page.on('pageerror', e => errors.push(view + ' page error: ' + e.message + ' ' + String(e.stack).split('\n').slice(1, 3).join(' ')));
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) errors.push(view + ' console error: ' + m.text()); });
-    if (!art) await page.route(/\.(webp|ogg)$/, r => r.abort()); // the simulator never draws: no need to wait for the painted sheets
+    // art false: no painted sheets (the simulator never draws, and loading them takes most of a minute); 'boss': only those of the bosses and their arenas
+    if (art !== true) await page.route(/\.(webp|ogg)$/, r => art === 'boss' && /\/(d25|e25|worm|foundry|cantor|marshal|arena|boss|sw25-cantor|ti-marshal)[^/]*$|\/(boss|arena)\//i.test(r.request().url()) ? r.continue() : r.abort());
     await page.addInitScript(s => {
       localStorage.setItem('liberty.guide.seen', '1'); localStorage.setItem('hive_drop_v1', JSON.stringify(s));
       const raf = window.requestAnimationFrame.bind(window);

@@ -3,7 +3,7 @@
 //   node tests/bosses.mjs [worm|foundry|fermata|mini] [2d|25d]
 // Checks: attacks start and end, positions stay finite, warnings are long enough, there is ground a walking soldier can reach that never
 // gets hit (rings and beams may be dived through), a stagger interrupts anything and has its cooldown, one hit can't skip a phase, one
-// blast (or one tick of fire) wounds once, and a kill at any moment clears parts and zones and completes the mission's objective.
+// blast (or one tick of fire) wounds once, and a kill at any moment clears parts and zones, completes the mission's objective and opens extraction.
 import { boot } from '../tools/boss/boot.mjs';
 
 const only = process.argv.slice(2), want = (list, v) => !only.some(a => list.includes(a)) || only.includes(v);
@@ -26,7 +26,7 @@ function installBossTest() {
   };
   /* a fresh boss in a phase, awake, with the soldier in front of it */
   T.fresh = (kind, phase, dist = 260) => {
-    const w = G.world, p = G.player; G.aliens = []; G.lobs.length = G.fires.length = G.strikes.length = 0; G.result = null; G.overT = -1; G.gas.length = 0; G.miniBoss = null;
+    const w = G.world, p = G.player; G.aliens = []; G.lobs.length = G.fires.length = G.strikes.length = 0; G.result = null; G.overT = -1; G.gas.length = 0; G.miniBoss = null; G.phase = 'obj';
     if (w.colo && w.colo.kind === kind) { w.colo.dead = false; coloStart(w); } else { coloStart({ colo: null }); spawnColossus(kind, w.W / 2, w.H / 2); }
     const B = G.colossi[0]; if (w.main !== 'boss') G.colossi = [B];
     T.boss = B; coloWake(B); B.phase = phase; B.hp = B.ghost = B.max * [0.95, 0.6, 0.3][phase - 1]; B.phaseT = 0; if (kind === 'worm') B.stT = 3;
@@ -59,21 +59,20 @@ function installBossTest() {
     on[(N >> 1) * N + (N >> 1)] = 1; T.F = { x0, y0, on, wall, t: -PX, next: CELL / 165, four: true, min: 1, gone: null, n: 1 };
   };
   T.flood = soon => {
-    const F = T.F, B = T.boss, p = G.player; if (!F || F.gone != null) return; F.t += STEP;
+    const F = T.F, p = G.player; if (!F || F.gone != null) return; F.t += STEP;
     if (F.t >= F.next) { // one cell further, straight and diagonal in turn
       F.next += CELL / 165; const o = F.on.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i; if (o[k] || F.wall[k]) continue; if (o[k - 1] || o[k + 1] || o[k - N] || o[k + N] || (F.four && (o[k - N - 1] || o[k - N + 1] || o[k + N - 1] || o[k + N + 1]))) F.on[k] = 1; } F.four = !F.four;
     }
     const D = []; for (const z of new Set(soon.concat(BOSS_Z.filter(z => z.t >= z.tell)))) if (z.k !== 'wave') D.push(z);
-    const beam = B.beamOn && B.beamX0 != null ? B : null; if (!D.length && !T.smash.length && !beam) return;
-    let n = 0; const bx = beam ? beam.beamX - beam.beamX0 : 0, by = beam ? beam.beamY - beam.beamY0 : 0, bl = bx * bx + by * by || 1;
+    if (!D.length && !T.smash.length) return;
+    let n = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * N + i; if (!F.on[k]) continue; const x = F.x0 + i * CELL, y = F.y0 + j * CELL; let hit = false;
       for (const z of D) if (bossZoneIn(z, x, y, p.r * 0.7)) { hit = true; break; }
       if (!hit) for (const s of T.smash) if (d2(x, y, s[0], s[1]) < (s[2] + p.r) ** 2) { hit = true; break; }
-      if (hit) F.on[k] = 0; else n++; // a beam is judged apart: it is dived under
+      if (hit) F.on[k] = 0; else n++; // a beam isn't judged here: a dive passes under it
     }
     F.n = n; if (n < F.min || F.min === 1) F.min = n; if (!n) F.gone = F.t;
-    void bl;
   };
   T.dist = (a, B) => { for (const d of [260, 330, 180, 420, 140, 600]) { T.stand(d, 0); if (B.kind === 'worm') B.state = 'hunt'; if (!a.can || a.can(B, G.player, Math.hypot(G.player.x - B.x, G.player.y - B.y))) return d; } return null; };
   T.begin = (B, a) => { if (B.kind === 'worm' && B.state !== 'hunt') { B.state = 'hunt'; B.stT = 9; } bossStart(B, a, G.player, Math.hypot(G.player.x - B.x, G.player.y - B.y)); };
@@ -102,7 +101,7 @@ function installBossTest() {
     T.step(3, true, 'after the kill'); T.draw();
     if (B.parts.some(q => G.aliens.includes(q))) bad.push('parts still in the alien list'); if (G.coloN) bad.push('coloN ' + G.coloN); if (B.atk) bad.push('still attacking'); if (B.stag > 0) bad.push('still staggered');
     let z = 0; for (let i = 0; i < 180; i++) { z = Math.max(z, BOSS_Z.filter(q => q.own === B).length); T.step(1, true, 'after the kill'); } if (z) bad.push(z + ' danger zones outlive it');
-    if (G.world.main === 'boss' && G.world.colo.kind === kind && !(G.world.colo.dead && mainDone())) bad.push('objective not done');
+    if (G.world.main === 'boss' && G.world.colo.kind === kind && !(G.world.colo.dead && mainDone())) bad.push('objective not done'); else if (G.world.main === 'boss' && G.phase !== 'exfil') bad.push('extraction does not open');
     return { at, mine, bad };
   };
   T.stagger = (kind, m) => {
@@ -171,7 +170,7 @@ async function boss(page, tag, kind, level, faction, brief) {
 }
 try {
   for (const view of ['2d', '25d']) if (want(['2d', '25d'], view)) {
-    const page = await game.open({ view, art: view === '25d' }); await page.evaluate(installBossTest);
+    const page = await game.open({ view, art: 'boss' }); await page.evaluate(installBossTest);
     for (const [kind, level, fac] of [['worm', 11, 'bugs'], ['foundry', 12, 'tithe'], ['fermata', 12, 'coda']]) if (want(['worm', 'foundry', 'fermata', 'mini'], kind)) {
       const s = Date.now(); if (kind === 'fermata' && view === '25d') continue;
       await boss(page, view + ' ' + kind, kind, level, fac, view === '25d'); console.log(`       (${((Date.now() - s) / 1000).toFixed(0)} s)`);
