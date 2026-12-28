@@ -2,7 +2,8 @@
    Frozen rendering, manually advanced integration and test fixtures throughout. */
 import {game} from './harness.mjs';
 import assert from 'node:assert/strict';
-const {page,close} = await game({freeze:true, seed:71913, init:()=>localStorage.setItem('liberty.guide.seen','1')});
+const {page,close} = await game({freeze:true, seed:71913, init:()=>{localStorage.setItem('liberty.guide.seen','1');
+  if(!localStorage.getItem('hive_drop_v1'))localStorage.setItem('hive_drop_v1','{"diffSet":true}');}});
 const run = fn => page.evaluate(fn);
 const key = k => page.keyboard.press(k);
 const bind = async (code, k) => { await page.click('[data-action="'+code+'"]'); await key(k); };
