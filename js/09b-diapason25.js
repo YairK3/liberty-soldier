@@ -25,7 +25,7 @@ const D25 = {
   // rear poses as spline points: [forward from the hole, height, lean toward the camera]
   TOWER: [[-10, -110, 0], [60, 60, 0], [160, 125, 0], [262, 215, 0], [335, 420, 20], [318, 780, 70], [238, 1240, 130], [225, 1660, 210], [290, 1980, 290], [410, 2080, 350]],
   LOOM: [[-10, -110, 0], [50, 75, 0], [125, 185, 0], [120, 390, 0], [28, 590, 10], [0, 800, 20], [66, 960, 30], [172, 860, 50], [196, 600, 60], [212, 330, 30]],
-  N: [], C: { B: null, t: -1, s: 0, d: 0, st: '' }, DEB: [], CR: [], rnd: mulberry32(0xd25), warm: 0, chunk: null, sil: new WeakMap(), occ: 0, asked: false
+  N: [], C: { B: null, t: -1, s: 0, d: 0, st: '', f: 0, bb: [0, 0, 0, 0] }, DEB: [], CR: [], HL: [], rnd: mulberry32(0xd25), warm: 0, chunk: null, sil: new WeakMap(), occ: 0, asked: false
 };
 D25.SX = -V25.SUN[0] / V25.SUN[2]; D25.SY = -V25.SUN[1] / V25.SUN[2]; // ground offset of a shadow per unit of height
 function d25Lit() { return typeof lit25Ctx === 'function' && typeof lit25Atlas === 'function' && typeof LIT25 !== 'undefined' && lit25Enabled(); }
@@ -39,6 +39,12 @@ const d25Hit = h => h * V25.KY / (V25.KZ || 1) + V25.AIM_Z;
 const d25SY = (y, h) => y * V25.KY - h * V25.KZ; // projected screen y in world units (compare two things on screen)
 
 /* ---------- pose ---------- */
+/* Every pose is a path in D25P, from the hole to the head: { x, y, h } relative to nothing (world x, y; height above the ground at the
+   hole), of which the body covers the stretch [headA - len, headA]. d25Pose fills it for B.state, d25Spine puts plates on it.
+   B.d25 = what the drawing remembers: cur (last path, resampled), from (the one it is easing away from), ex (going under). A pose that would
+   jump (a new state, a stagger, a phase change) is blended from the last one, and a worm that gameplay has already put under the ground is
+   still drawn pulling itself in for a moment. */
+const D25M = 48, D25_CON = 1.15, D25_DROP = 1.3; // samples in cur/from; death: seconds of convulsion, then of falling
 /* the state of a rear attack: k = how far out of the hole, l = 0 towering .. 1 looming, q = 1 when pulled down onto the low hitbox chain, j = jaw */
 function d25Rear(B) {
   const top = B.d.lane * 0.36, sink = B.hold <= 0, rise = !sink && B.s < top, th = sink ? 3.6 : 3.6 - B.hold;
@@ -51,94 +57,226 @@ function d25Rear(B) {
 }
 const D25P = []; // sampled path: { x, y, h, a (arc length) }
 function d25Push(n, x, y, h) { let q = D25P[n]; if (!q) q = D25P[n] = { x: 0, y: 0, h: 0, a: 0 }; const p = n ? D25P[n - 1] : null; q.x = x; q.y = y; q.h = h; q.a = p ? p.a + Math.hypot(x - p.x, y - p.y, h - p.h) : 0; return n + 1; }
-/* fill D25.N with the drawn spine of a surfaced worm, head first: { x, y, h, r, part, v (plate), i, k (nearest hitbox), tx, ty, tz, yaw, pit } */
+function d25At(np, a, o) { // the point at arc length a
+  let j = Math.min(np - 1, o.j || 1); while (j > 1 && D25P[j - 1].a > a) j--; while (j < np - 1 && D25P[j].a < a) j++; o.j = j;
+  const p0 = D25P[Math.max(0, j - 1)], p1 = D25P[j], f = clamp((a - p0.a) / (p1.a - p0.a || 1), 0, 1), l = Math.hypot(p1.x - p0.x, p1.y - p0.y, p1.h - p0.h) || 1;
+  o.x = p0.x + (p1.x - p0.x) * f; o.y = p0.y + (p1.y - p0.y) * f; o.h = p0.h + (p1.h - p0.h) * f; o.tx = (p1.x - p0.x) / l; o.ty = (p1.y - p0.y) / l; o.tz = (p1.h - p0.h) / l; return o;
+}
+const D25O = { j: 1 };
+function d25Mem(B) { return B.d25 || (B.d25 = { st: B.state, cur: new Float32Array((D25M + 1) * 3), from: new Float32Array((D25M + 1) * 3), ct: -9, vis: 0, bt: -9, bd: 0.4, ex: null, top: -1, br: {}, hx: 0, hy: 0, hh: 0 }); }
+/* standing out of the hole (rear, song, the wind-up of a slam): R from d25Rear, hs = how tall, wind = how far the head is thrown back */
+function d25Stand(B, R, hs, wind) {
+  const T = D25.TOWER, Q = D25.LOOM, m = T.length, K = d25Stand.k || (d25Stand.k = T.map(() => [0, 0, 0])), ux = B.ux, uy = B.uy, L = B.d.lane, n = 9; let np = 0;
+  for (let i = 0; i < m; i++) {
+    const g = i / (m - 1), li = clamp(R.l * 1.25 - (1 - g) * 0.25, 0, 1), s = B.s * g, w = i > 2 ? g : 0; // the top falls first
+    for (let c = 0; c < 3; c++) K[i][c] = T[i][c] + (Q[i][c] - T[i][c]) * li;
+    K[i][2] *= 1 - 0.8 * Math.max(0, uy); // attacking toward the camera it already leans our way
+    if (K[i][1] > 215) K[i][1] = 215 + (K[i][1] - 215) * lerp(hs, 1, li);
+    K[i][1] *= 1 + R.over * w; K[i][1] += R.slam * Math.max(0, w - 0.5) * 2; K[i][0] += Math.sin(B.t * 1.1 + 1) * 26 * w * w - wind * 330 * w * w;
+    if (R.q > 0) { K[i][0] += (s * 0.86 - K[i][0]) * R.q; K[i][1] += ((i ? d25Hit(B.d.H * Math.sin(Math.PI * s / L)) : -110) - K[i][1]) * R.q; K[i][2] *= 1 - R.q; }
+  }
+  for (let i = 0; i < m - 1; i++) { const a = K[Math.max(0, i - 1)], b = K[i], c1 = K[i + 1], e = K[Math.min(m - 1, i + 2)];
+    for (let j = i ? 1 : 0; j <= n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t; const S = o => 0.5 * (2 * b[o] + (c1[o] - a[o]) * t + (2 * a[o] - 5 * b[o] + 4 * c1[o] - e[o]) * t2 + (3 * b[o] - a[o] - 3 * c1[o] + e[o]) * t3);
+      const f = S(0), h = S(1), so = S(2), g = (i + t) / (m - 1), sw = Math.sin(B.t * 1.9 - g * 5) * 34 * g * g * (1 - R.l * 0.6) * (1 - R.q); // a slow wave runs down the spine
+      np = d25Push(np, B.ex + ux * f - uy * sw, B.ey + uy * f + ux * sw + so, h); } }
+  return np;
+}
+/* toppling (f 0..1) and lying along the lane (f = 1): a mast that tips over its hole, the top trailing like a whip, sliding part of its
+   length back in as it comes down so that it covers exactly the lane the hitboxes lie on */
+function d25Lay(B, f) {
+  const m = 44, LIE = WORM_LIE - 14, H0 = 1250, L = lerp(H0, LIE + 70, f * f * (3 - 2 * f)), st = L / m, X = d25Lay.x || (d25Lay.x = []), Z = d25Lay.z || (d25Lay.z = []), live = B.dead ? 0 : clamp((f - 0.98) * 50, 0, 1); let x = 0, h = -40, np = 0;
+  for (let i = 0; i <= m; i++) { X[i] = x; Z[i] = h; const g = i / m, ph = Math.PI / 2 * clamp(f * 1.32 - 0.32 * g, 0, 1) * d25Ease(g * L / 165); x += Math.sin(ph) * st; h += Math.cos(ph) * st; }
+  const k = lerp(1, LIE / X[m], f * f * f), w = f ** 4;
+  for (let i = 0; i <= m; i++) { const g = i / m, rest = (i ? 50 + 44 * Math.exp(-(((g - 0.13) / 0.09) ** 2)) : -40) + live * (7 * Math.sin(B.t * 2.3 - g * 6) + 26 * g * (1.2 - g) * Math.pow(Math.max(0, Math.sin(B.t * 2.9 - g * 3)), 6)); // it heaves for breath
+    const sw = Math.sin(g * TAU) * 24 * f, F = X[i] * k; np = d25Push(np, B.ex + B.ux * F - B.uy * sw, B.ey + B.uy * F + B.ux * sw, lerp(Z[i], rest, w)); }
+  return np;
+}
+/* fills D25P for what the worm is doing; returns the number of points and leaves headA, len, R, hu (head size), neck, base, grow in D25G */
+const D25G = { headA: 0, len: 0, R: null, hu: 84, neck: 62, base: 104, grow: 620, jaw: 0, maw: false };
+function d25Pose(B, st) {
+  const o = D25G, d = B.d, L = d.lane; let np = 0; o.R = null; o.maw = false; o.hu = D25.HEAD_U; o.neck = D25.NECK; o.base = D25.BASE; o.grow = 620; o.len = 1e9;
+  if (st === 'arc') {
+    const n = 56; for (let i = 0; i <= n; i++) { const s = i / n; np = d25Push(np, B.ex + B.ux * s * L, B.ey + B.uy * s * L, Math.sin(Math.PI * s) * D25.ARC_H); }
+    const A = D25P[n].a, f = clamp(B.s / L, 0, 1) * n, i0 = Math.min(n - 1, f | 0); o.len = A * 0.66;
+    o.headA = B.s <= L ? D25P[i0].a + (D25P[i0 + 1].a - D25P[i0].a) * (f - i0) : A + o.len * (B.s - L) / (d.segs * d.gap); // over its hitbox, then the body plunges after it
+    o.jaw = B.s < L * 0.12 ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(B.t * 6));
+  } else if (st === 'rear' || st === 'song') {
+    const R = o.R = d25Rear(B); np = d25Stand(B, R, 1, 0); o.headA = D25P[np - 1].a * R.k; o.grow = 1500; o.jaw = st === 'song' && B.sing ? 0.75 + 0.25 * Math.sin(B.t * 23) : R.j;
+  } else if (st === 'maw') { // straight up out of the pit; the open throat sits on the head's hitbox
+    o.hu = 108; o.neck = 86; o.base = 118; o.grow = 260; o.maw = true;
+    const up = B.dead ? 1 + 2.4 * d25Ease(B.deadT / D25_CON) : 1, H = (d25Hit(Math.max(0, B.s)) - 260 * d25Ease(1 - B.s / 95)) * up - o.hu * 0.72, n = 20;
+    for (let i = 0; i <= n; i++) { const g = i / n, w = g * g, a = B.t * 1.5; np = d25Push(np, B.ex + Math.cos(a) * 16 * w, B.ey + (Math.sin(a * 1.3) * 10 + 12) * w, lerp(-330, H, g)); }
+    o.headA = D25P[np - 1].a; o.jaw = B.s < 150 && !(B.hold <= 0) ? 1 : B.hold <= 0 && !B.dead ? 0.3 : 0.86 + 0.14 * Math.sin(B.t * 5);
+  } else if (st === 'slam' || st === 'down') {
+    const f = clamp(B.fall || 0, 0, 1), S = d25Mem(B), w = st === 'down' && !(S.stood > 0) ? 1 : d25Ease(f / 0.2); o.grow = lerp(1200, 900, f);
+    if (w < 1) { const R = d25Slam(B); np = d25Stand(B, R, 0.6, R.wind); const e = D25P[np - 1].a, k = R.k; S.a = S.a || new Float32Array((D25M + 1) * 3); D25O.j = 1; for (let i = 0; i <= D25M; i++) { d25At(np, e * k * i / D25M, D25O); S.a[i * 3] = D25O.x; S.a[i * 3 + 1] = D25O.y; S.a[i * 3 + 2] = D25O.h; } }
+    np = d25Lay(B, f); if (w < 1) np = d25Mix(np, 0, D25P[np - 1].a, S.a, w);
+    o.headA = D25P[np - 1].a * (1 - clamp(B.slide || 0, 0, 1)); o.jaw = f <= 0 ? 0.6 : f < 1 ? 1 : 0.3 + 0.5 * Math.pow(Math.max(0, Math.sin(B.t * 2.3)), 2);
+  }
+  return np;
+}
+function d25Slam(B) { const top = B.d.lane * 0.36, rise = B.s < top, S = d25Mem(B), th = rise || S.top < 0 ? 0 : G.t - S.top, R = d25Slam.r || (d25Slam.r = { l: 0, q: 0, slam: 0, over: 0, k: 1, wind: 0 }); // up, and back like a hammer
+  R.k = rise ? 1 - Math.pow(1 - clamp(B.s / top, 0, 1), 1.5) : 1; R.over = rise ? 0 : Math.exp(-3.2 * th) * Math.cos(th * 8) * 0.05; R.wind = d25Ease((th - 0.25) / 1.1) * (1 + 0.05 * Math.sin(B.t * 19)); return R; }
+/* the stretch [a0, a1] of the path in D25P, eased from the stored one Q (w 0..1), becomes the new path; returns its length in points */
+const D25T = new Float32Array((D25M + 1) * 3);
+function d25Mix(np, a0, a1, Q, w) {
+  D25O.j = 1; for (let i = 0; i <= D25M; i++) { d25At(np, lerp(a0, a1, i / D25M), D25O); D25T[i * 3] = lerp(Q[i * 3], D25O.x, w); D25T[i * 3 + 1] = lerp(Q[i * 3 + 1], D25O.y, w); D25T[i * 3 + 2] = lerp(Q[i * 3 + 2], D25O.h, w); }
+  let n = 0; for (let i = 0; i <= D25M; i++) n = d25Push(n, D25T[i * 3], D25T[i * 3 + 1], D25T[i * 3 + 2]); return n;
+}
+/* the pose of this moment with every jump eased; 0 = nothing to draw */
+function d25Path(B) {
+  const S = d25Mem(B), up = coloSurfaced(B), o = D25G, t = G.t, fresh = t - S.ct < 0.3 && t >= S.ct; let np;
+  if (S.st !== B.state) { const was = S.st; S.st = B.state; S.top = -1; if (B.state !== 'down') S.stood = B.state === 'slam' ? 1 : 0;
+    if (up) { S.ex = null; S.bt = -9; if (WORM_UP[was] && fresh && S.vis > 60 && !(was === 'slam' && B.state === 'down')) { S.from.set(S.cur); S.bt = t; S.bd = B.state === 'down' ? 0.34 : 0.5; } }
+    else if (WORM_UP[was] && fresh && !B.dead && S.vis > 60) S.ex = { t, arc: was === 'arc', s: S.s, was, ex: S.hx, ey: S.hy, ux: S.ux, uy: S.uy }; }
+  if (!up) { // gameplay has it under the ground already: the rest of the body follows it in
+    const E = S.ex; if (!E || t < E.t) return 0; const f = (t - E.t) / 0.6, k = f * f * 0.6 + f * 0.4; if (f >= 1) { S.ex = null; return 0; }
+    if (E.arc) { const s = B.s, x = B.ex, y = B.ey, u = B.ux, v = B.uy; B.s = E.s + k * B.d.lane * 1.4; B.ex = E.ex; B.ey = E.ey; B.ux = E.ux; B.uy = E.uy; np = d25Pose(B, 'arc'); B.s = s; B.ex = x; B.ey = y; B.ux = u; B.uy = v; return np; }
+    o.R = null; o.maw = E.was === 'maw'; o.hu = o.maw ? 108 : D25.HEAD_U; o.neck = o.maw ? 86 : D25.NECK; o.base = o.maw ? 118 : D25.BASE; o.grow = 1100; o.len = 1e9; o.jaw = 0.4; np = 0;
+    for (let i = 0; i <= D25M; i++) np = d25Push(np, S.cur[i * 3], S.cur[i * 3 + 1], S.cur[i * 3 + 2]); o.headA = D25P[np - 1].a * (1 - k); return np;
+  }
+  if (S.top < 0 && B.s >= B.d.lane * 0.36 - 1) S.top = t;
+  np = d25Pose(B, B.state); if (!np) return 0; S.s = B.s; S.hx = B.ex; S.hy = B.ey; S.ux = B.ux; S.uy = B.uy;
+  let a0 = Math.max(0, o.headA - o.len), a1 = Math.min(D25P[np - 1].a, o.headA); if (a1 <= a0) { S.vis = 0; return np; }
+  d25At(np, a1, (D25O.j = np - 1, D25O)); // one that would jump anyway (cut short in the middle of an attack)
+  if (fresh && S.vis > 60 && t - S.bt > S.bd && Math.hypot(D25O.x - S.cur[D25M * 3], D25O.y - S.cur[D25M * 3 + 1], D25O.h - S.cur[D25M * 3 + 2]) > 300) { S.from.set(S.cur); S.bt = t; S.bd = 0.34; }
+  const e = t >= S.bt && S.bd > 0 ? (t - S.bt) / S.bd : 1;
+  if (e < 1) { np = d25Mix(np, a0, a1, S.from, B.state === 'down' ? e * e : d25Ease(e)); o.headA = D25P[np - 1].a; o.len = 1e9; a0 = 0; a1 = o.headA; }
+  o.e = clamp(e, 0, 1);
+  D25O.j = 1; for (let i = 0; i <= D25M; i++) { d25At(np, lerp(a0, a1, i / D25M), D25O); S.cur[i * 3] = D25O.x; S.cur[i * 3 + 1] = D25O.y; S.cur[i * 3 + 2] = D25O.h; }
+  S.ct = t; S.vis = a1 - a0; return np;
+}
+/* fill D25.N with the drawn spine of a surfaced worm, head first: { x, y, h, r, part, v (plate), i, k (nearest hitbox), tx, ty, tz, yaw, pit,
+   gl (light in its joint), hal (extra halo), fl (hit flash) } */
 function d25Spine(B) {
   const c = D25.C, N = D25.N, dt = B.dead ? B.deadT : -1;
-  if (c.B === B && c.t === G.t && c.s === B.s && c.d === dt && c.st === B.state && c.h === B.hold) return N;
-  c.B = B; c.t = G.t; c.s = B.s; c.d = dt; c.st = B.state; c.h = B.hold; N.length = 0;
-  const d = B.d, L = d.lane, ux = B.ux, uy = B.uy; let np = 0, headA, len, hu = D25.HEAD_U, R = null;
-  const base = groundZ(B.ex, B.ey);
-  if (B.state === 'arc') {
-    const n = 56; for (let i = 0; i <= n; i++) { const s = i / n; np = d25Push(np, B.ex + ux * s * L, B.ey + uy * s * L, Math.sin(Math.PI * s) * D25.ARC_H); }
-    const A = D25P[n].a, f = clamp(B.s / L, 0, 1) * n, i0 = Math.min(n - 1, f | 0); len = A * 0.66;
-    headA = B.s <= L ? D25P[i0].a + (D25P[i0 + 1].a - D25P[i0].a) * (f - i0) : A + len * (B.s - L) / (d.segs * d.gap); // over its hitbox, then the body plunges after it
-  } else if (B.state === 'rear') {
-    R = d25Rear(B); const T = D25.TOWER, Q = D25.LOOM, m = T.length, K = d25Spine.k || (d25Spine.k = T.map(() => [0, 0, 0]));
-    for (let i = 0; i < m; i++) {
-      const g = i / (m - 1), li = clamp(R.l * 1.25 - (1 - g) * 0.25, 0, 1), s = B.s * g, w = i > 2 ? g : 0; // the top falls first
-      for (let c2 = 0; c2 < 3; c2++) K[i][c2] = T[i][c2] + (Q[i][c2] - T[i][c2]) * li;
-      K[i][2] *= 1 - 0.8 * Math.max(0, uy); K[i][1] *= 1 + R.over * w; // attacking toward the camera it already leans our way K[i][1] += R.slam * Math.max(0, w - 0.5) * 2; K[i][0] += Math.sin(B.t * 1.1 + 1) * 26 * w * w;
-      if (R.q > 0) { K[i][0] += (s * 0.86 - K[i][0]) * R.q; K[i][1] += ((i ? d25Hit(d.H * Math.sin(Math.PI * s / L)) : -110) - K[i][1]) * R.q; K[i][2] *= 1 - R.q; }
-    }
-    const n = 9; for (let i = 0; i < m - 1; i++) { const a = K[Math.max(0, i - 1)], b = K[i], c1 = K[i + 1], e = K[Math.min(m - 1, i + 2)];
-      for (let j = i ? 1 : 0; j <= n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t; const S = o => 0.5 * (2 * b[o] + (c1[o] - a[o]) * t + (2 * a[o] - 5 * b[o] + 4 * c1[o] - e[o]) * t2 + (3 * b[o] - a[o] - 3 * c1[o] + e[o]) * t3);
-        const f = S(0), h = S(1), so = S(2), g = (i + t) / (m - 1), sw = Math.sin(B.t * 1.9 - g * 5) * 34 * g * g * (1 - R.l * 0.6) * (1 - R.q); // a slow wave runs down the spine
-        np = d25Push(np, B.ex + ux * f - uy * sw, B.ey + uy * f + ux * sw + so, h); } }
-    headA = D25P[np - 1].a * R.k; len = 1e9;
-  } else return N;
-  const end = D25P[np - 1].a, grow = B.state === 'rear' ? 1500 : 620; let a = headA, j = np - 1, first = true, i = 0;
+  if (c.B === B && c.t === G.t && c.s === B.s && c.d === dt && c.st === B.state && c.h === B.hold && c.f === B.fall && c.sl === B.slide) return N;
+  c.B = B; c.t = G.t; c.s = B.s; c.d = dt; c.st = B.state; c.h = B.hold; c.f = B.fall; c.sl = B.slide; N.length = 0;
+  const o = D25G, np = d25Path(B); if (!np) return N;
+  const up = coloSurfaced(B), base = groundZ(B.ex, B.ey), end = D25P[np - 1].a, headA = o.headA, len = o.len, hu = o.hu, R = o.R, S = B.d25; let a = headA, first = true, i = 0; D25O.j = np - 1;
   while (a > -60 && N.length < 60) {
     const u = headA - a; if (u >= len) break;
     const left = len - u, part = first ? 'head' : left < 150 ? 'tail' : 'seg', jit = 1 + 0.045 * Math.sin(i * 2.7 + 1);
-    let r = (D25.NECK + (D25.BASE - D25.NECK) * d25Ease(u / grow)) * jit; if (len < 1e8) r *= 1 - (1 - D25.TAIL_U) * Math.pow(clamp(u / len, 0, 1), 2.2);
+    let r = (o.neck + (o.base - o.neck) * d25Ease(u / o.grow)) * jit; if (len < 1e8) r *= 1 - (1 - D25.TAIL_U) * Math.pow(clamp(u / len, 0, 1), 2.2);
     if (first) r = hu;
     if (a <= end && a >= 0) {
-      while (j > 1 && D25P[j - 1].a > a) j--; while (j < np - 1 && D25P[j].a < a) j++;
-      const p0 = D25P[Math.max(0, j - 1)], p1 = D25P[j], f = clamp((a - p0.a) / (p1.a - p0.a || 1), 0, 1), l = Math.hypot(p1.x - p0.x, p1.y - p0.y, p1.h - p0.h) || 1;
-      const o = d25Node(N.length); N.push(o);
-      o.x = p0.x + (p1.x - p0.x) * f; o.y = p0.y + (p1.y - p0.y) * f; o.h = base + p0.h + (p1.h - p0.h) * f; o.r = r; o.part = part; o.i = i; o.v = part === 'seg' ? D25.VAR[i % D25.VAR.length] : 0; o.k = -1; o.kd = 1e9;
-      o.tx = (p1.x - p0.x) / l; o.ty = (p1.y - p0.y) / l; o.tz = (p1.h - p0.h) / l; o.gl = 0; o.fl = 0;
+      const q = d25At(np, a, D25O), n = d25Node(N.length); N.push(n);
+      n.x = q.x; n.y = q.y; n.h = base + q.h; n.r = r; n.part = part; n.i = i; n.v = part === 'seg' ? D25.VAR[i % D25.VAR.length] : 0; n.k = -1; n.kd = 1e9; n.tx = q.tx; n.ty = q.ty; n.tz = q.tz; n.gl = 0; n.hal = 0; n.fl = 0; n.br = false; n.u = headA > 0 ? u / headA : 0;
     }
-    a -= first ? hu * 1.42 + D25.NECK * 0.35 : r * D25.SP; first = false; i++;
+    a -= first ? hu * 1.42 + o.neck * 0.35 : r * D25.SP; first = false; i++;
     if (part === 'tail') break;
   }
   if (!N.length) return N;
-  const H = N[0];
-  B.d25j = R ? R.j : B.s < L * 0.12 ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(B.t * 6));
-  if (H.part === 'head' && R && !B.dead) d25Aim(B, H, R);
+  const H = N[0]; B.d25j = o.jaw;
+  if (H.part === 'head' && up) d25Aim(B, H, R, o);
   if (B.dead) d25Fall(B, N, base);
+  const lie = B.state === 'down' && (B.fall || 0) >= 0.6;
   // plates carry the state of the hitboxes beside them
-  for (const p of B.parts) { if (p.under && !B.dead) continue; const hh = base + d25Hit(p.h); let best = null, bd = 1e9; for (const n of N) { const e = Math.hypot(n.x - p.gx, n.y - p.gy, n.h - hh) - n.r; if (e < bd) { bd = e; best = n; } if (p.flash > 0 && e < 40) n.fl = Math.max(n.fl, p.flash / 0.08); }
+  if (up) for (const p of B.parts) { if (p.under && !B.dead) continue; const hh = base + d25Hit(p.h); let best = null, bd = 1e9; for (const n of N) { const e = Math.hypot(n.x - p.gx, n.y - p.gy, n.h - hh) - n.r; if (e < bd) { bd = e; best = n; } if (p.flash > 0 && e < 40) n.fl = Math.max(n.fl, p.flash / 0.08); }
     if (best && p.flash > 0) best.fl = Math.max(best.fl, p.flash / 0.08);
     if (best && p.role === 'seg' && bd < best.kd) { best.kd = bd; best.k = p.k; }
-    if (best && p.role === 'head' && best.part === 'seg' && R && R.l < 0.5 && R.k >= 1 && !B.dead) { best.v = 2; best.gl = 1; } } // the wound where the mouth's hitbox is
+    if (best && p.role === 'head' && best.part === 'seg' && R && R.l < 0.5 && R.k >= 1 && !B.dead) { best.v = 2; best.gl = 1; } // the wound where the mouth's hitbox is
+    if (p.role === 'seg' && B.broke && B.broke[p.k]) { let q = null, qd = 1e9; for (const n of N) if (n.part === 'seg') { const e = Math.hypot(n.x - p.gx, n.y - p.gy, n.h - hh) - (S.br[p.k] === n.i ? 26 : 0); if (e < qd) { qd = e; q = n; } } if (q) { S.br[p.k] = q.i; q.br = true; q.v = 2; } } } // a cracked plate stays a wound; it keeps to one plate while the body slides past its hitbox
+  if (S.tr && S.tr.flash > 0) for (const n of N) if (n.i === S.tr.ni) n.fl = 1; // a shot at the trunk above the hitboxes (d25Bullet)
   // headings: a frame carried up from the ground, so the back of the worm doesn't flip where the spine passes the vertical
-  let rx = ux, ry = uy;
-  for (let n = N.length - 1; n >= 0; n--) { const o = N[n]; let cx = o.tx + rx * 0.4, cy = o.ty + ry * 0.4, cl = Math.hypot(cx, cy); if (cl > 0.05) { rx = cx / cl; ry = cy / cl; }
-    if (o.part === 'head') { cl = Math.hypot(o.tx, o.ty); if (cl > 0.1) { rx = o.tx / cl; ry = o.ty / cl; } }
-    o.yaw = Math.atan2(ry, rx); o.pit = Math.atan2(o.tz, Math.max(0.02, o.tx * rx + o.ty * ry));
-    if (!B.dead && o.gl < 1) o.gl = o.part === 'head' ? 1 : o.k > 0 ? 0.25 + 0.75 * clamp((coloGlow(B, o.k) - 0.4) / 0.5, 0, 1) : 0.3 + 0.25 * coloGlow(B, o.i * 1.6); }
+  const beat = B.sing && !B.dead ? d25Beat(B) : -1, hurt = !B.dead && B.hp < B.max * 0.334; let rx = B.ux, ry = B.uy;
+  for (let j = N.length - 1; j >= 0; j--) { const n = N[j]; let cx = n.tx + rx * 0.4, cy = n.ty + ry * 0.4, cl = Math.hypot(cx, cy); if (cl > 0.05) { rx = cx / cl; ry = cy / cl; }
+    if (n.part === 'head') { cl = Math.hypot(n.tx, n.ty); if (cl > 0.1) { rx = n.tx / cl; ry = n.ty / cl; } }
+    n.yaw = Math.atan2(ry, rx); n.pit = Math.atan2(n.tz, Math.max(0.02, n.tx * rx + n.ty * ry));
+    if (B.dead) continue;
+    if (n.gl < 1) n.gl = n.part === 'head' ? 1 : n.k > 0 ? 0.25 + 0.75 * clamp((coloGlow(B, n.k) - 0.4) / 0.5, 0, 1) : 0.3 + 0.25 * coloGlow(B, n.i * 1.6);
+    if (n.part === 'head') continue;
+    if (hurt) n.gl = Math.max(n.gl, 0.42 + 0.16 * Math.sin(B.t * 11 + n.i * 2.3)); // it bleeds light
+    if (lie || B.stag > 0) { n.gl = Math.max(n.gl, 0.8 + 0.2 * Math.sin(B.t * 6 - n.i * 0.8)); if (n.v === 0 && n.i % 2) n.v = 1; } // open from end to end, plates dented
+    if (B.sing) { n.gl = Math.max(n.gl, 0.62); if (beat >= 0) { const e = (beat - n.u) / 0.075, b = Math.exp(-e * e); n.gl = Math.min(1, n.gl + b); n.hal = b; } } // the note runs down the body into the ground
+    if (n.br) { n.gl = 1; n.hal = Math.max(n.hal, 0.32 + 0.14 * Math.sin(B.t * 17 + n.i) + 0.08 * Math.sin(B.t * 41)); } }
+  const bb = c.bb; bb[0] = bb[2] = 1e9; bb[1] = bb[3] = -1e9; for (const n of N) { const y = d25SY(n.y, n.h); bb[0] = Math.min(bb[0], n.x - n.r); bb[1] = Math.max(bb[1], n.x + n.r); bb[2] = Math.min(bb[2], y - n.r); bb[3] = Math.max(bb[3], y + n.r); }
   return N;
 }
+/* the song's light: where along the body it is now, 0 at the mouth, 1 at the ground (it gets there as the ring leaves), -1 between beats */
+function d25Beat(B) {
+  let q = -1, any = false; for (const z of BOSS_Z) if (z.own === B && z.k === 'wave') { any = true; const a = 1 + (z.t - z.tell) / 0.6; if (a > -0.1 && a < 1.15) q = Math.max(q, a); }
+  return any ? q : (G.t * 0.77 % 1) * 1.5 - 0.1;
+}
 function d25Node(i) { const S = d25Node.p || (d25Node.p = []); return S[i] || (S[i] = {}); }
-/* the head's own heading while it rears: it tracks the soldier and leans to the camera, throws itself back to roar, and hangs with its mouth on its hitbox when it looms */
-function d25Aim(B, H, R) {
-  const p = G.player, dx = p.x - H.x, dy = p.y - H.y, l = Math.hypot(dx, dy) || 1, nod = Math.sin(B.t * 2.1) * 0.07;
-  let wx = dx / l * 0.55, wy = dy / l * 0.55 + 0.62, wz = -0.30 + 0.72 * R.roar + nod;
-  wx += (B.ux * 0.75 + dx / l * 0.25 - wx) * R.l; wy += (B.uy * 0.45 + dy / l * 0.2 + 0.62 - wy) * R.l; wz += (-0.12 + nod - wz) * R.l;
-  const t = R.k < 1 ? 1 - R.k * 0.8 : 0.16; // follows the spine while it shoots up
-  const q = Math.max(R.q, 0); wx = wx * (1 - t) + H.tx * t; wy = wy * (1 - t) + H.ty * t; wz = wz * (1 - t) + H.tz * t;
+/* the head's own heading. Rearing it tracks the soldier and leans to the camera, throws itself back to roar or sing, and hangs with its mouth on
+   its hitbox when it looms; as the maw it gapes at the sky (and at us); before a slam it is thrown back, then rides the fall down */
+function d25Aim(B, H, R, o) {
+  const p = G.player, dx = p.x - H.x, dy = p.y - H.y, l = Math.hypot(dx, dy) || 1, nod = Math.sin(B.t * 2.1) * 0.07, S = B.d25; let wx, wy, wz, t = 0.16, m = 0;
+  if (B.dead) return;
+  if (R) {
+    const sg = S.sg || 0;
+    wx = dx / l * 0.55; wy = dy / l * 0.55 + 0.62; wz = -0.30 + 0.72 * R.roar + nod;
+    wx += (-B.ux * 0.3 + 0.12 * Math.sin(B.t * 23) - wx) * sg; wy += (0.5 - wy) * sg; wz += (0.95 + nod - wz) * sg; // singing at the sky
+    wx += (B.ux * 0.75 + dx / l * 0.25 - wx) * R.l; wy += (B.uy * 0.45 + dy / l * 0.2 + 0.62 - wy) * R.l; wz += (-0.12 + nod - wz) * R.l;
+    t = R.k < 1 ? 1 - R.k * 0.8 : 0.16; // follows the spine while it shoots up
+    m = R.l * o.e;
+  } else if (o.maw) { wx = Math.cos(B.t * 1.5) * 0.12; wy = 0.42 + Math.sin(B.t * 1.9) * 0.08; wz = 0.9; t = 0; m = B.s > 95 ? 1 : 0; }
+  else if (B.state === 'slam' && !(B.fall > 0.45)) { const w = d25Slam(B).wind; wx = B.ux * 0.6 + dx / l * 0.2 - B.ux * w * 0.7; wy = B.uy * 0.5 + dy / l * 0.2 + 0.45; wz = 0.1 + 0.75 * w; t = Math.max(B.s < B.d.lane * 0.36 ? 0.8 : 0.16, clamp((B.fall || 0) / 0.45, 0, 1)); }
+  else return; // it lies along its spine
+  const q = R ? R.q : 0; wx = wx * (1 - t) + H.tx * t; wy = wy * (1 - t) + H.ty * t; wz = wz * (1 - t) + H.tz * t;
   if (q) wz *= 1 - q * 0.6;
   const n = Math.hypot(wx, wy, wz) || 1; H.tx = wx / n; H.ty = wy / n; H.tz = wz / n;
-  const m = R.l; if (m > 0) { const a = B.head, o = D25.HEAD_U * 0.72, hz = groundZ(B.ex, B.ey) + d25Hit(a.h) + R.slam * 0.5; // mouth (0.72 units ahead of the skull's centre) on the hitbox
-    H.x += (a.gx - H.tx * o - H.x) * m; H.y += (a.gy - H.ty * o - H.y) * m; H.h += (hz - H.tz * o - H.h) * m; }
+  if (m > 0) { const a = B.head, k = o.hu * 0.72, hz = groundZ(B.ex, B.ey) + d25Hit(a.h) + (R ? R.slam * 0.5 : 0); // mouth (0.72 units ahead of the skull's centre) on the hitbox
+    H.x += (a.gx - H.tx * k - H.x) * m; H.y += (a.gy - H.ty * k - H.y) * m; H.h += (hz - H.tz * k - H.h) * m; }
 }
-/* the dead worm: a tower keels over along the attack, an arch drops */
+/* the dead worm. First it convulses where it is while the light bursts out of it joint by joint, from the ground up; then a standing one keels
+   over along its attack, an arch drops, and one that lies there arches up once more and goes still */
 function d25Fall(B, N, base) {
-  const f = Math.pow(clamp(B.deadT / 1.35, 0, 1), 2.4), up = B.state === 'rear', a = f * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), bn = Math.max(0, B.deadT - 1.35), bo = Math.exp(-6 * bn) * Math.abs(Math.sin(bn * 11)) * 26 * (f >= 1 ? 1 : 0);
-  for (let i = 0; i < N.length; i++) { const n = N[i], h = Math.max(0, n.h - base), fw = (n.x - B.ex) * B.ux + (n.y - B.ey) * B.uy, rest = n.r * 0.62 + bo * Math.sin(i);
-    if (up) { const nf = fw * (1 - f * 0.35) + h * sa * 0.62, nh = Math.max(rest * f, h * ca); n.x += B.ux * (nf - fw); n.y += B.uy * (nf - fw) + (h * sa * 0.05) * Math.sin(i * 0.5); n.h = base + nh;
-      const tz = n.tz * ca, tf = Math.max(0.2, 1 - ca); n.tx = n.tx * ca + B.ux * tf; n.ty = n.ty * ca + B.uy * tf; n.tz = tz; }
-    else { n.h = base + Math.max(rest * f, h * (1 - f)); n.tz *= 1 - f; }
-    const l = Math.hypot(n.tx, n.ty, n.tz) || 1; n.tx /= l; n.ty /= l; n.tz /= l; }
+  const T = B.deadT, cv = clamp(T / 0.12, 0, 1) * clamp((D25_CON + 0.25 - T) / 0.4, 0, 1), ff = T - D25_CON;
+  let top = 0; for (const n of N) top = Math.max(top, n.h - base);
+  const up = B.state === 'arc' ? false : top > 200, lay = !up && top < 200, nN = N.length;
+  for (let i = 0; i < nN; i++) { const n = N[i], g = clamp((n.h - base) / Math.max(1, top), 0, 1), w = up ? g * g * 70 : 26;
+    if (cv > 0) { const a = Math.sin(T * 27 - i * 0.8) * w * cv, b = Math.sin(T * 19 + i * 1.1) * w * 0.4 * cv; n.x += -B.uy * a + B.ux * b; n.y += B.ux * a + B.uy * b; if (lay) { const e = Math.pow(Math.max(0, Math.sin(T * 6.5 - i * 0.45)), 2) * 105 * cv * clamp((nN - i) / 3, 0, 1); n.h += e; n.tz += Math.cos(T * 6.5 - i * 0.45) * 0.4 * cv; } else n.tz += Math.sin(T * 23 + i) * 0.16 * cv; n.tx += -B.uy * Math.cos(T * 27 - i * 0.8) * 0.22 * cv; n.ty += B.ux * Math.cos(T * 27 - i * 0.8) * 0.22 * cv; }
+    const tb = d25BurstT(i, nN), e = T - tb; n.gl = e < 0 ? 0.35 : Math.max(0.12, Math.exp(-e * 1.1)); n.hal = e < 0 ? 0 : Math.exp(-e * 2.6); if (n.part === 'seg' && e > 0 && i % 3 === 0) n.v = 2; }
+  if (ff > 0) { const f = Math.pow(clamp(ff / D25_DROP, 0, 1), 2.4), a = f * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), bn = Math.max(0, ff - D25_DROP), bo = Math.exp(-6 * bn) * Math.abs(Math.sin(bn * 11)) * 26 * (f >= 1 ? 1 : 0);
+    if (!lay) for (let i = 0; i < nN; i++) { const n = N[i], h = Math.max(0, n.h - base), fw = (n.x - B.ex) * B.ux + (n.y - B.ey) * B.uy, rest = n.r * 0.62 + bo * Math.sin(i);
+      if (up) { const nf = fw * (1 - f * 0.35) + h * sa * 0.62, nh = Math.max(rest * f, h * ca); n.x += B.ux * (nf - fw); n.y += B.uy * (nf - fw) + (h * sa * 0.05) * Math.sin(i * 0.5); n.h = base + nh;
+        const tz = n.tz * ca, tf = Math.max(0.2, 1 - ca); n.tx = n.tx * ca + B.ux * tf; n.ty = n.ty * ca + B.uy * tf; n.tz = tz; }
+      else { n.h = base + Math.max(rest * f, h * (1 - f)); n.tz *= 1 - f; } } }
+  for (const n of N) { const l = Math.hypot(n.tx, n.ty, n.tz) || 1; n.tx /= l; n.ty /= l; n.tz /= l; }
+  B.d25j = T < D25_CON ? 1 : clamp(1 - (T - D25_CON) * 0.5, 0.55, 1);
 }
-/* framing hint for the director: the ground centre of the surfaced body and its current highest drawn point above that ground */
+function d25BurstT(i, n) { return 0.12 + (1 - i / Math.max(1, n - 1)) * (D25_CON - 0.15); } // when plate i of n bursts open
+/* framing hint for the director: a ground point of the surfaced body and the height of its top above that ground. The hole itself is always framed
+   too, so a worm that lies or falls along its lane hands over its far end instead of its middle */
 function d25Frame(B, out) {
-  if (!is25d() || !B || B.kind !== 'worm' || !(B.state === 'arc' || B.state === 'rear')) return false;
+  if (!is25d() || !B || B.kind !== 'worm' || !coloSurfaced(B)) return false;
   const N = d25Spine(B); if (!N.length) return false;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, top = 0;
   for (const n of N) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); top = Math.max(top, n.h + n.r * (n.part === 'head' ? 2 : 1.1)); }
-  out.x = (x0 + x1) / 2; out.y = (y0 + y1) / 2; out.top = top - groundZ(out.x, out.y); return true;
+  if (top - groundZ(B.ex, B.ey) < 420 && B.state !== 'arc' && B.state !== 'maw') { out.x = N[0].x; out.y = N[0].y; } else { out.x = (x0 + x1) / 2; out.y = (y0 + y1) / 2; }
+  out.top = top - groundZ(out.x, out.y); return true;
+}
+
+/* ---------- shots ---------- */
+/* The body on screen is much wider and taller than the hitboxes of 04i, so in 2.5D a bullet is tested against what is drawn (from bulletAlienAt,
+   04-entities; the loop there skips the worm's parts, which carry a.wide). What it touches first decides that it hit; what it hit is
+   - the head or an open joint, when the line of the shot passes through that one's hitbox (the brackets of d25Marks) within the body, or it met the head;
+   - else the plate of the nearest joint, or "trunk" (B.d25.tr, armour of a plate): the tower above the hitboxes.
+   From in front, touching means on screen; a soldier behind the body only hits the part that stands on the ground before him.
+   a.wide is also the radius blasts and beams use (explode, w2Beam). a.r stays what it was: that is what coloSmash crushes with. */
+const D25_WIDE = { head: 46, seg: 56 };
+function d25Weak(B, a) { return coloArmour(a, 1, 0)[2] === 'crit'; }
+function d25Bullet(b, x, y) {
+  for (const B of G.colossi) {
+    if (B.kind !== 'worm' || B.dead || !coloSurfaced(B) || (b.pierce && b.hits.filter(a => a.colo === B).length > 1)) continue; // a piercing round wounds it twice at most
+    let hit = null, node = null, bd = 1; const z0 = groundZ(x, y) + V25.AIM_Z;
+    for (const a of B.parts) { if (a.under || a.hp <= 0) continue; const e = Math.sqrt(d2(x, y, a.x, a.y)) / (a.r + 3); if (e < bd) { bd = e; hit = a; } }
+    const N = d25Ready() ? d25Spine(B) : null, bb = D25.C.bb, sy = d25SY(y, z0);
+    if (N && N.length && x > bb[0] && x < bb[1] && sy > bb[2] && sy < bb[3]) { const p = G.player, mine = b.from === 0; bd = 0.92;
+      for (const n of N) { const lo = n.h - z0 < n.r * 1.5, behind = mine && p.y < n.y - n.r * 0.3; if (mine ? behind && !lo : !(n.k > 0)) continue;
+        const e = (behind ? Math.hypot(x - n.x, y - n.y) : Math.hypot(x - n.x, sy - d25SY(n.y, n.h))) / n.r; if (e < bd) { bd = e; node = n; } } }
+    if (!hit && !node) continue;
+    const v = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / v, uy = b.vy / v, reach = node ? node.r * 2 : 30; let weak = null, wt = reach;
+    for (const a of B.parts) { if (a.under || a.hp <= 0) continue; const ax = a.x - x, ay = a.y - y, t = ax * ux + ay * uy; if (t < -a.r || t > wt || Math.abs(ax * uy - ay * ux) > a.r + 4 || !d25Weak(B, a)) continue; wt = t; weak = a; }
+    let a = weak || (node && node.part === 'head' ? B.head : hit);
+    if (!a && node.k > 0) { a = B.parts[node.k]; if (a.under || (d25Weak(B, a) && !node.br)) a = null; }
+    if (!a) { const S = d25Mem(B); a = S.tr || (S.tr = { type: 'colo_seg', role: 'trunk', d: COLO_PD.seg, colo: B, r: 40, hp: 1e9, max: 1e9, ang: 0, flash: 0, emerge: 0, k: 0, x, y, gx: x, gy: y, h: 0, ni: 0 }); a.x = a.gx = x + ux * 24; a.y = a.gy = y + uy * 24; a.ni = node.i; }
+    if (!b.pierce) return a;
+    if (!b.hits.includes(a)) { b.hits.push(a); const hk = damageAlien(a, b.dmg, b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = B.dead; G.hitMark.kind = hk; } }
+  }
+  return null;
 }
 
 /* ---------- sprites ---------- */
