@@ -71,3 +71,23 @@ jobs:
         run: node tests/tithe25.mjs
       - name: 2.5D camera, falling things and boss
         run: node tests/director.mjs && node tests/falls.mjs && node tests/diapason25.mjs && node tests/escheat25.mjs
+
+  # weapons and kits, damage and recovery, objectives and extraction, stepped by hand (about a minute each)
+  gameplay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright and Chromium
+        run: |
+          npm i --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Weapons, kits and the training range
+        run: node tests/gear.mjs
+      - name: Damage, death and recovery
+        run: node tests/combat.mjs
+      - name: Objectives and extraction
+        run: node tests/missions.mjs
