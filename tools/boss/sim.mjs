@@ -72,7 +72,7 @@ function fightInPage(o) {
 }
 
 const med = v => { const s = v.slice().sort((a, b) => a - b), n = s.length; return n ? (n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
-const mmss = t => Math.floor(t / 60) + ':' + String(Math.round(t % 60) % 60).padStart(2, '0'), pct = v => Math.round(v * 100) + '%';
+const mmss = t => { t = Math.round(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }; const pct = v => Math.round(v * 100) + '%';
 const sum = (rs, f) => { const o = {}; for (const r of rs) for (const [k, v] of Object.entries(f(r))) o[k] = (o[k] || 0) + v; return Object.entries(o).sort((a, b) => b[1] - a[1]); };
 
 const game = await boot(arg.root || ROOT), all = [];
