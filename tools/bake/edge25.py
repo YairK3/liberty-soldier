@@ -79,7 +79,7 @@ def ash():
 def frost():
     wx = (fbm(8, 1) - .5) * 150 * S; wy = (fbm(8, 2) - .5) * 150 * S; e1, e2, i1 = cell(9, 3, .9, wx, wy); f1, f2, i2 = cell(30, 4, .95, wx * .5 + (noise(50, 5) - .5) * 14 * S, wy * .5 + (noise(50, 6) - .5) * 14 * S); g1, g2, i3 = cell(84, 8, .95)
     dens = fbm(4, 9, 3); edge = (fbm(48, 10, 4) - .5) * .1
-    berg = sm(.05, .085, e2 - e1 + edge * .6 - .02) * (i1 > .66) * (50 + 75 * i1) * (0.9 + .25 * noise(10, 12)); floe = sm(.05, .09, f2 - f1 + edge) * ((i2 * .8 + (dens - .5) * 2.2) > .52) * (6 + 9 * i2); brash = sm(.08, .2, g2 - g1) * ((i3 * .7 + (dens - .5) * 2.2) > .5) * 4
+    berg = sm(.05, .085, e2 - e1 + edge * .6 - .02) * (i1 > .74) * (50 + 75 * i1) * (0.9 + .25 * noise(10, 12)); floe = sm(.05, .09, f2 - f1 + edge) * ((i2 * .8 + (dens - .5) * 3.4) > .74) * (6 + 9 * i2); brash = sm(.08, .2, g2 - g1) * ((i3 * .7 + (dens - .5) * 3.0) > .60) * 4
     H = np.maximum(np.maximum(berg, floe), brash); top = sm(3, 6, H); H = H + top * (fbm(20, 13, 5) - .5) * 9 + (berg > 30) * (fbm(12, 14, 3) - .5) * 26 - (berg > 30) * (1 - sm(.0, .05, g2 - g1 + (e2 - e1) * .3 - .02)) * 10 * sm(.5, .6, noise(9, 15))
     H = np.maximum(H, 0); T = {k: tex(k, 256) for k in ('fr-snow', 'fr-powder', 'fr-wall', 'fr-blue')}
     def shade(y, x, z, Nn, F):

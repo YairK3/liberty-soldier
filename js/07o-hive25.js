@@ -60,7 +60,7 @@ function hv25Plant(o) { const w = G.world, z = t25Z(w, o), tall = o.h * o.k > 34
 
 /* ---------- live surfaces: a slow sheen on water, bubbles in the acid ---------- */
 function hv25Live(w, vis) {
-  if (!fxOn()) return; const K = T25R.K, t = G.t, day = 1 - DN.dark;
+  if (!fxOn() || liq25On()) return; const K = T25R.K, t = G.t, day = 1 - DN.dark;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const q of w.terr || []) { if (q.k !== 'water' || !vis(q.x, q.y, q.R)) continue; const z = t25Z(w, q) * K, sp = lightSprite('150,180,190');
     for (let i = 0; i < 16; i++) { const u = t * (0.02 + 0.012 * (i % 3)) + i * 0.618, f = u % 1, a = i * 2.399 + Math.floor(u) * 1.7 + q.s % 7, d = Math.sqrt((i + 0.5) / 16) * q.R * 0.66, x = q.x + Math.cos(a) * d + (f - 0.5) * 30, y = q.y + Math.sin(a) * d * 0.95 - z, l = 26 + (i % 4) * 9; ctx.globalAlpha = Math.sin(f * Math.PI) * (0.05 + 0.13 * day); ctx.drawImage(sp, x - l, y - 2.2, l * 2, 4.4); } }
