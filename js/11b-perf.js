@@ -25,7 +25,7 @@ function perfWhy(f) { // one long frame in words
   const M = PERFM, now = () => performance.now();
   const timed = (fn, add) => function (...a) { const t = now(); try { return fn.apply(this, a); } finally { add(now() - t, a); } };
   let depth = 0; // a ground step can call another one: count the outer one only
-  const ground = fn => function (...a) { depth++; const t = now(); try { return fn.apply(this, a); } finally { if (!--depth) M.cur.tile += now() - t; } };
+  const ground = fn => function (...a) { depth++; const t = now(), u = M.cur.up; try { return fn.apply(this, a); } finally { if (!--depth) M.cur.tile += now() - t - (M.cur.up - u); } }; // its uploads count as uploads
   simulationStep = timed(simulationStep, ms => { M.cur.sim += ms; M.cur.steps++; });
   draw = timed(draw, ms => { M.cur.draw += ms; });
   bakeTileJob = ground(bakeTileJob); bakeTileStep = ground(bakeTileStep); t25Marks = ground(t25Marks); t25Tick = ground(t25Tick);
@@ -44,6 +44,7 @@ function perfWhy(f) { // one long frame in words
     wrap('compressedTexSubImage2D', a => a[7] && a[7].byteLength || 0);
     wrap('generateMipmap', () => 0);
   };
+  document.addEventListener('visibilitychange', () => { M.live = false; if (document.hidden) PERFR.hidden = true; }); // no frames come while hidden: the gap isn't a long frame
   const game = frame;
   frame = function frame(t) {
     const f = M.cur, live = G.state === 'play' && !paintingWorld; f.dt = t - M.last; M.last = t;
@@ -77,8 +78,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #perfPage { position: fixed; inset: 0; z-index: 9999; overflow: auto; display: grid; place-items: start center; padding: 28px 20px; background: var(--bg-obsidian); color: var(--text-primary); font: 500 15px/1.4 var(--font-head); }
 #perfPage .pf { width: min(1120px, 100%); }
 #perfPage h1 { margin: 0; font: 700 30px/1 var(--font-head); letter-spacing: .08em; text-transform: uppercase; } #perfPage h2 { margin: 22px 0 8px; font: 700 15px/1 var(--font-head); letter-spacing: .14em; text-transform: uppercase; color: var(--accent-amber); }
-#perfPage p { margin: 8px 0; color: var(--text-muted); }
-#perfPage .bar { height: 6px; margin: 16px 0; background: rgba(148,163,184,.15); } #perfPage .bar i { display: block; height: 100%; background: var(--accent-amber); }
+#perfPage p { margin: 8px 0; color: var(--text-muted); } #perfPage p.note { padding: 8px 12px; border-left: 2px solid var(--accent-amber); background: rgba(255,176,0,.07); color: var(--text-primary); }
 #perfPage .t-panel { overflow-x: auto; }
 #perfPage table { width: 100%; border-collapse: collapse; font: 500 13px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 #perfPage th { padding: 6px 8px; color: var(--text-muted); font: 700 12px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; text-align: right; white-space: nowrap; }
@@ -142,7 +142,6 @@ function perfKeep() { // the fight never ends: health, ammunition and the number
 }
 function perfDrive(now) { // before every frame of the test
   const R = PERFR, sc = R.sc; if (!sc) return;
-  if (document.hidden) R.hidden = true;
   if (G.state !== 'play') G.state = 'play';
   const p = G.player, dt = Math.min(0.05, Math.max(0, (now - R.last) / 1000)); R.last = now; R.t += dt; perfKeep();
   const a = R.t * 0.7, dx = Math.cos(a) * 240, dy = Math.sin(a) * 150; mouse.sx = VW / 2 + dx; mouse.sy = VH / 2 + dy; mouse.down = true; p.ang = Math.atan2(dy, dx);
@@ -157,6 +156,7 @@ function perfStats(F) {
 }
 async function perfScene(name, secs) {
   const R = PERFR, sc = PERF_SCENES[name], wait = ms => new Promise(r => setTimeout(r, ms));
+  while (document.hidden && !R.stop) await wait(200);
   R.sc = null; G.state = 'menu'; PERFM.rec = null; PERFM.ring.length = 0;
   Math.random = mulberry32(47); // the same fight every time
   window.__faction = sc.faction || 'bugs'; window.__colossus = 'off'; SAVE.difficulty = 1; G.wantTut = false;
@@ -166,7 +166,7 @@ async function perfScene(name, secs) {
   await paintLoadAll(paintBiomeOf(w), null, 180000);
   while (dropWaiting(w, 0.1)) await wait(100);
   GT.w = null; G.aliens.length = 0; G.patrols = []; G.maxAliens = 400; G.cam.x = p.x; G.cam.y = p.y;
-  Object.assign(R, { sc, k: 0, t: 0, boom: 0, last: performance.now(), hidden: false });
+  Object.assign(R, { sc, k: 0, t: 0, boom: 0, last: performance.now(), hidden: document.hidden });
   for (let i = 0; i < 40; i++) perfKeep();
   buildAlienGrid(); G.state = 'play'; aqReset(true);
   const run = async (s, least) => { const F = PERFM.rec = [], end = performance.now() + s * 1000; while ((performance.now() < end || F.length < least) && !R.stop) await wait(50); PERFM.rec = null; return F; };
@@ -176,9 +176,22 @@ async function perfScene(name, secs) {
   R.sc = null; clearKeys(); G.state = 'menu';
   return R.stop ? null : hidden ? 'hidden' : out;
 }
+/* what makes a result hard to compare, in plain words */
+function perfNotes(d) {
+  const N = [];
+  if (d.hid) N.push('The tab was hidden ' + (d.hid > 1 ? d.hid + ' times' : 'once') + ' during the test. Those fights were played again.');
+  if (d.w < 1200 || d.h < 650) N.push('The window was small (' + d.w + 'x' + d.h + '). Make it bigger and run the test again.');
+  if (d.hz && d.hz < 50) N.push('The browser only showed ' + d.hz + ' frames a second even with nothing to do. Turn battery saver off and run the test again.');
+  return N;
+}
+async function perfRate() { // frames a second the browser gives an empty page: 30 in battery saver, 120 on a ProMotion display
+  const raf = () => new Promise(r => requestAnimationFrame(r)), was = nextFrame, L = []; nextFrame = () => {}; await raf();
+  for (let i = 0, t = await raf(); i < 40; i++) { const n = await raf(); L.push(n - t); t = n; }
+  nextFrame = was; requestAnimationFrame(nextFrame); return Math.round(1000 / L.sort((a, b) => a - b)[20]);
+}
 function perfReport(d) {
   const c = (v, n, k = 0) => (typeof v === 'number' ? v.toFixed(k) : String(v)).padStart(n);
-  return d.head + '\n\nview  scene                        fps 1%low worst  >33ms start |   sim  draw upload ground script | draws passes MB/s textures\n' +
+  return d.head + ' | display ' + d.hz + ' Hz' + perfNotes(d).map(s => '\nNote: ' + s).join('') + '\n\nview  scene                        fps 1%low worst  >33ms start |   sim  draw upload ground script | draws passes MB/s textures\n' +
     d.rows.map(r => r.view.padEnd(5) + ' ' + r.name.padEnd(27) + c(r.fps, 5) + c(r.low, 6) + c(r.worst, 6) + c(r.long, 7) + c(r.start, 6) + ' |' + c(r.sim, 6, 1) + c(r.draw, 6, 1) + c(r.up, 7, 1) + c(r.tile, 7, 1) + c(r.script, 7, 1) + ' |' + c(r.draws, 6) + c(r.passes, 7) + c(r.mbs, 5, 1) + c(r.tex, 6) + ' MB').join('\n') +
     '\n(ms per frame; worst and start in ms, start = longest frame of the first 2 s)' + perfLong(d);
 }
@@ -189,18 +202,18 @@ function perfLong(d) {
 function perfPage(html, slim) { $('perfPage')?.remove(); document.body.insertAdjacentHTML('beforeend', '<div id="perfPage"' + (slim ? ' class="slim"' : '') + '><div class="pf">' + html + '</div></div>'); return $('perfPage'); }
 function perfResults(d) {
   const td = (v, k = 0, cls = '') => '<td class="' + cls + '">' + (typeof v === 'number' ? v.toFixed(k) : v) + '</td>', mark = (v, good, poor) => v >= good ? 'ok' : v < poor ? 'bad' : '';
-  const pg = perfPage('<h1>Speed test</h1><p>' + (d.rows.length ? 'Done. Press Copy and paste the result into the chat.' : 'The test was stopped before the first result.') + '</p><div class="acts">' +
+  const pg = perfPage('<h1>Speed test</h1><p>' + (d.rows.length ? 'Done. Press Copy and paste the result into the chat.' : 'The test was stopped before the first result.') + '</p>' + perfNotes(d).map(s => '<p class="note">' + s + '</p>').join('') + '<div class="acts">' +
     (d.rows.length ? '<button class="t-btn amber big" id="perfCopy">COPY RESULTS</button>' : '') + '<button class="t-btn slate big" id="perfAgain">RUN AGAIN</button><button class="t-btn slate big" id="perfBack">BACK TO THE GAME</button></div>' +
     (d.rows.length ? '<div class="t-panel t-brk"><table><tr><th>View</th><th>Scene</th><th>FPS</th><th>1% low</th><th>Worst ms</th><th>Over 33 ms</th><th>Script ms</th><th>Draws</th><th>Textures MB</th></tr>' +
       d.rows.map(r => '<tr>' + td(r.view) + td(r.name) + td(r.fps, 0, mark(r.fps, 55, 40)) + td(r.low, 0, mark(r.low, 50, 28)) + td(r.worst, 0, r.worst > 50 ? 'bad' : '') + td(r.long, 0, r.long ? 'bad' : 'ok') + td(r.script, 1) + td(r.draws) + td(r.tex) + '</tr>').join('') + '</table></div>' +
       '<h2>Details</h2><div class="t-panel"><pre></pre></div>' : ''));
-  if (d.rows.length) { pg.querySelector('pre').textContent = d.head + perfLong(d); $('perfCopy').onclick = e => perfCopy(perfReport(d), e.target); $('perfCopy').focus(); }
+  if (d.rows.length) { pg.querySelector('pre').textContent = d.head + ' | display ' + d.hz + ' Hz' + perfLong(d); $('perfCopy').onclick = e => perfCopy(perfReport(d), e.target); $('perfCopy').focus(); }
   $('perfAgain').onclick = () => { const q = new URLSearchParams(location.search); if (q.has('perfstage')) { q.set('perfstage', '1'); q.set('view', '25d'); } location.search = q; };
   $('perfBack').onclick = () => { location.href = location.pathname; };
 }
 async function perfRun() {
   const q = new URLSearchParams(location.search), KEY = 'liberty.perfrun', stage = q.get('perfstage'), secs = clamp(+q.get('secs') || 8, 0.2, 60), names = (q.get('scenes') || '').split(',').filter(n => PERF_SCENES[n]);
-  let d = { head: '', rows: [] }; if (stage === '2') try { d = JSON.parse(sessionStorage.getItem(KEY)) || d; } catch (e) { /* only this view then */ }
+  let d = { head: '', rows: [], hid: 0, w: 1e9, h: 1e9, hz: 0 }; if (stage === '2') try { d = JSON.parse(sessionStorage.getItem(KEY)) || d; } catch (e) { /* only this view then */ }
   while (paintingWorld) await new Promise(r => setTimeout(r, 100));
   GUIDE.end(); $('diffPick')?.remove(); SAVE.diffSet = SAVE.tutDone = true;
   SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); // the same picture every time, without auto quality
@@ -208,11 +221,12 @@ async function perfRun() {
   const R = PERFR; let running = true;
   for (const e of ['keydown', 'keyup', 'mousedown', 'mouseup', 'mousemove', 'pointerdown', 'wheel', 'click']) addEventListener(e, ev => { if (!running) return; ev.stopImmediatePropagation(); if (ev.code === 'Escape') R.stop = true; }, true);
   const list = names.length ? names : PERF_LIST;
-  for (let i = 0, again = 0; i < list.length && !R.stop; i++) {
-    perfPage('<b>SPEED TEST ' + (i + 1) + ' / ' + list.length + (stage ? ' · part ' + stage + ' of 2' : '') + '</b> · ' + (V25.on ? '2.5D' : 'top-down') + ', ' + PERF_SCENES[list[i]].name + '<br>Keep this window in front and leave the mouse alone. Esc stops.', true);
+  hideScreen(); perfPage('<h1>Speed test</h1><p>Starting.</p>'); d.hz = Math.max(d.hz, await perfRate());
+  for (let i = 0; i < list.length && !R.stop; i++) {
+    perfPage('<b>SPEED TEST ' + (i + 1) + ' / ' + list.length + (stage ? ' · part ' + stage + ' of 2' : '') + '</b> · ' + (V25.on ? '2.5D' : 'top-down') + ', ' + PERF_SCENES[list[i]].name + '<br>Keep this window in front. ' + (stage ? 'Takes about 4 minutes. ' : '') + 'Esc stops.', true);
     const r = await perfScene(list[i], secs);
-    if (r === 'hidden') { if (again++ < 5) i--; continue; } // the window was covered: play it again
-    again = 0; if (r) d.rows.push(r);
+    d.w = Math.min(d.w, VW); d.h = Math.min(d.h, VH);
+    if (r === 'hidden') { d.hid++; i--; } else if (r) d.rows.push(r); // the tab was hidden: play it again
   }
   running = false; if (!d.head) d.head = perfHead();
   if (stage === '1' && !R.stop) { try { sessionStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* the second part shows its own rows */ } q.set('perfstage', '2'); q.set('view', 'top'); location.replace('?' + q); return; }
