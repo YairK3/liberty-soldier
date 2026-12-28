@@ -77,7 +77,7 @@ try {
     const g = f => med(rs.map(f)), tk = rs.reduce((s, r) => s + r.taken, 0) || 1, tb = sum(rs, r => r.byAtk), th = sum(rs, r => r.hits), HT = th.reduce((s, e) => s + e[1], 0) || 1;
     const row = { boss, diff: ['Easy', 'Normal', 'Hard', 'Extreme'][diff], skill, load, kills: rs.filter(r => r.dead).length, runs: RUNS, ttk: g(r => r.dead ? r.t : MAX), min: Math.min(...rs.map(r => r.t)), max: Math.max(...rs.map(r => r.t)), phases: [0, 1, 2].map(i => g(r => r.phases[i])), weak: g(r => r.weak / r.t), up: g(r => r.up / r.t), deaths: g(r => r.deaths), staggers: g(r => r.staggers), idle: g(r => r.idle), taken: tk / RUNS, hp: rs[0].hp,
       dmg: sum(rs, r => r.dmg).slice(0, 8).map(([k, v]) => [k, v / tk]), byAtk: tb.map(([k, v]) => [k, v / tk]), atk: sum(rs, r => Object.fromEntries(Object.entries(r.atk).map(([k, v]) => [k, v.n]))).map(([k, n]) => [k, n / RUNS, rs.reduce((s, r) => s + (r.atk[k] ? r.atk[k].hit : 0), 0) / n]), dealt: th.slice(0, 8).map(([k, v]) => [k, v / HT]), deathBy: sum(rs, r => r.deathBy), whys: sum(rs, r => r.whys), strat: sum(rs, r => r.strat), acc: g(r => r.acc), ms: g(r => r.ms) };
-    all.push(row);
+    all.push(row); if (arg.json) await writeFile(arg.json, JSON.stringify(all, null, 1)); // after every row, so a stopped run keeps what it has
     console.log(`\n${boss} · ${row.diff} · ${skill} · ${load}: ${row.kills}/${RUNS} killed, time ${mmss(row.ttk)} (${mmss(row.min)}-${mmss(row.max)}), phases ${row.phases.map(mmss).join(' / ')}, boss health ${Math.round(row.hp)}`);
     console.log(`  deaths ${row.deaths} of ${rs[0].lives} lives${row.deaths > rs[0].lives ? ' (LOST)' : ''} (${row.deathBy.map(([k, n]) => k + ' ' + n).join(', ') || '-'}); damage taken ${Math.round(row.taken)}; up ${pct(row.up)}, weak spot in reach ${pct(row.weak)}; staggers ${row.staggers} ${JSON.stringify(row.whys)}; longest quiet ${row.idle.toFixed(1)} s; clock ${row.ttk + 420 < 1500 ? 'safe' : 'TIGHT (needs about 7 min for the rest)'}; ${(row.ttk / row.ms * 1000).toFixed(0)}x real time`);
     console.log('  taken by cause: ' + row.dmg.map(([k, v]) => k + ' ' + pct(v)).join(', '));
@@ -86,5 +86,4 @@ try {
   }
 } finally { for (const e of new Set(game.errors)) console.log('  PAGE ERROR ' + e); await game.close(); }
 if (all.length > 1) { console.log('\n| Boss | Difficulty | Player | Loadout | Time (min-max) | Phases | Deaths | Weak | Top cause |\n|---|---|---|---|---|---|---|---|---|'); for (const r of all) console.log(`| ${r.boss} | ${r.diff} | ${r.skill} | ${r.load} | ${r.kills ? mmss(r.ttk) : 'over ' + mmss(MAX)} (${mmss(r.min)}-${mmss(r.max)}) | ${r.phases.map(mmss).join(' ')} | ${r.deaths} | ${pct(r.weak)} | ${r.dmg.length ? r.dmg[0][0] + ' ' + pct(r.dmg[0][1]) : '-'} |`); }
-if (arg.json) await writeFile(arg.json, JSON.stringify(all, null, 1));
 process.exit(game.errors.length ? 1 : 0);
