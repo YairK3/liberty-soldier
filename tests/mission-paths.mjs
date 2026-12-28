@@ -30,6 +30,13 @@ export function missionPaths({ from = 1, to = 40, faction = null } = {}) {
         reach(q, q.k, q.k === 'mast' ? 64 : q.k === 'vault' ? 82 : 70);
         for (const o of q.shells || []) reach(o, 'shell', 26);
       }
+      for (const s of w.sites || []) { // 06h-sites.js: the site, and what you have to stand next to
+        reach(s, s.k, { shrine: 95, armoury: 96, hold: 66, chest: 58, outpost: 52, relay: 52, survivor: 60 }[s.k] || 35);
+        for (const o of s.stones || []) reach(o, 'shrine stone', 40);
+        for (const o of s.racks || []) reach(o, 'weapon rack', 32);
+        if (s.cell) reach(s.cell, 'armoury cell', 28);
+        if (s.bay) reach(s.bay, 'clamps', 66);
+      }
       for (const n of w.nests) for (const h of n.holes) reach(h, 'vents / holes', 100);
       if (w.evac) {
         const E = w.evac;

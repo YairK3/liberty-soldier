@@ -12,7 +12,7 @@
                picked up when they go down. On the ramp with you they are worth samples.
    'sleepers'  A sleeping nest (or a parked squad) round a dead soldier's pack and samples. Sneaking is silent, everything else adds up.
    'chest'     Tithe pay chest: opening it locks you in a ring with two waves. Pays one reinforcement, rare samples, every call-in ready.
-   'relay'     Broadcast post: put it on the air for two Song Decoys (stratagem LURE): everything within LURE_PULL goes for the decoy
+   'relay'     Broadcast post: put it on the air for two Song Decoys (stratagem SITE_SONG): everything within LURE_PULL goes for the decoy
                instead of you, until it bursts.
    Drawing: 06h-sites-art.js. Test: tests/sites.mjs. */
 const SITE_DEF = {
@@ -48,10 +48,10 @@ const SITE_SEE = 480, SITE_FIX_T = 6, SITE_CUT_T = 4, SITE_AIR_T = 8, SITE_MINES
 const CHEST_R = 195, CHEST_T = 24, SURV_HP = 140, SLEEP_R = 170, LURE_PULL = 900, LURE_T = 15, LURE_HP = 520;
 const SI = { decoys: [], flares: [], flareT: 0, hunt: null, pullT: 0, surv: null }; // running state, reset by sitesStart
 
-const LURE = { id: 'lure', name: 'Song Decoy', code: 'LRLRU', cd: 6, delay: 0.5, kind: 'lure', icon: 'lure', cat: 'bonus', tint: '#ff9ad0', bonus: true, desc: 'From a broadcast post. Enemies within ' + LURE_PULL / 10 + ' m go for it for ' + LURE_T + ' s, then it bursts.' };
+const SITE_SONG = { id: 'lure', name: 'Song Decoy', code: 'LRLRU', cd: 6, delay: 0.5, kind: 'lure', icon: 'lure', cat: 'bonus', tint: '#ff9ad0', bonus: true, desc: 'From a broadcast post. Enemies within ' + LURE_PULL / 10 + ' m go for it for ' + LURE_T + ' s, then it bursts.' };
 if (!CALLIN_BY_ID.lure) {
-  CALLINS.forEach(c => { if (c.code.startsWith(LURE.code) || LURE.code.startsWith(c.code)) console.warn('Stratagem code clash:', c.id, 'lure'); });
-  CALLINS.push(LURE); CALLIN_BY_ID.lure = LURE;
+  CALLINS.forEach(c => { if (c.code.startsWith(SITE_SONG.code) || SITE_SONG.code.startsWith(c.code)) console.warn('Stratagem code clash:', c.id, 'lure'); });
+  CALLINS.push(SITE_SONG); CALLIN_BY_ID.lure = SITE_SONG;
 }
 
 /* ---------- which sites a level gets ---------- */
@@ -84,9 +84,10 @@ function genSites(w, level, c) {
   w.sites = []; const L = siteRoutes(w), rnd = c.rnd;
   for (const [k, where, v] of sitePlan(level).sites) {
     let best = null, bs = 1e9;
-    for (let i = 0; i < 5; i++) {
-      const q = c.spot(k === 'survivor' ? 700 : 850, i < 3 ? 95 : 75, 460) || c.spot(600, 62, 380); if (!q) continue;
-      const off = siteOff(L, q.x, q.y), sc = where === 'near' ? Math.abs(off - 330) : Math.max(0, 1000 - off);
+    const wet = q => { const R = SITE_DEF[k].keep - 10; return w.maws.concat(w.pools).some(o => d2(o.x, o.y, q.x, q.y) < (R + o.r) ** 2) || w.caches.some(o => d2(o.x, o.y, q.x, q.y) < 130 * 130); };
+    for (let i = 0; i < 12; i++) {
+      const q = c.spot(k === 'survivor' ? 700 : 850, i < 8 ? 95 : 75, 460) || c.spot(600, 62, 380); if (!q) continue;
+      const off = siteOff(L, q.x, q.y), sc = (where === 'near' ? Math.abs(off - 330) : Math.max(0, 1000 - off)) + (wet(q) ? 5000 : 0);
       if (sc < bs) { bs = sc; best = q; }
     }
     if (!best) continue;
@@ -110,7 +111,7 @@ function siteBuild(w, s, c, L) {
     s.guns = s.v; s.racks = [0, 1, 2].map(i => Object.assign(siteRel(s, 92, (i - 1) * 46), { id: s.guns[i] }));
     for (let i = 0; i < 300 && !s.cell; i++) { // the cell: a walk away, on open ground, at the end of the cable
       const a = rnd() * TAU, d = 380 + rnd() * 260, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d;
-      if (c.clear(x, y, i < 200 ? 60 : 34) && !w.nests.some(n => d2(x, y, n.x, n.y) < 330 * 330) && ![w.start, w.extract].some(q => d2(x, y, q.x, q.y) < 260 * 260)) s.cell = { x, y };
+      if (c.clear(x, y, i < 200 ? 60 : 34) && !(i < 200 && w.maws.concat(w.pools).some(q => siteOff([[s.x, s.y, x, y]], q.x, q.y) < q.r + 40)) && !w.nests.some(n => d2(x, y, n.x, n.y) < 330 * 330) && ![w.start, w.extract].some(q => d2(x, y, q.x, q.y) < 260 * 260)) s.cell = { x, y };
     }
     if (!s.cell) s.cell = siteRel(s, 150, 40);
   } else if (s.k === 'hold') {
@@ -160,7 +161,7 @@ function siteSolid(w) {
 
 /* ---------- mission start: everything that changes during a mission ---------- */
 function sitesStart(w) {
-  siteIcons(); poiIcons(); siteTracks(w);
+  siteIcons(); poiIcons(); siteTracks(w); if (!SITE_ART.sh) siteShadows();
   Object.assign(SI, { decoys: [], flares: [], flareT: 9, hunt: null, pullT: 0, surv: null });
   for (const s of w.sites) {
     Object.assign(s, { found: false, done: false, on: false, prog: 0, t: 0, flash: 0, wave: 0 });
@@ -329,7 +330,7 @@ function siteHunt(dt, alive, p) {
 /* ---------- Song Decoy ---------- */
 function siteDecoy(b) {
   const T = { x: b.x, y: b.y, r: 16, hp: LURE_HP, max: LURE_HP, dead: false, t: LURE_T, ph: 0, hurt(dmg) { this.hp -= dmg; this.flash = 0.1; if (this.hp <= 0 && !this.dead) siteBurst(this); } };
-  SI.decoys.push(T); MX.siege.push(T); SI.pullT = 0; AU.play('siren', 0, b.x, b.y); msg('Decoy singing: they are turning', LURE.tint); return true;
+  SI.decoys.push(T); MX.siege.push(T); SI.pullT = 0; AU.play('siren', 0, b.x, b.y); msg('Decoy singing: they are turning', SITE_SONG.tint); return true;
 }
 function siteBurst(T) {
   T.dead = true; const i = MX.siege.indexOf(T); if (i >= 0) MX.siege.splice(i, 1);
@@ -525,7 +526,7 @@ function siteMini(w, c, k) {
     if (live) { c.fillStyle = s.c.down ? '#ff6a4a' : '#9dff9a'; c.beginPath(); c.arc(x, y, 2.4, 0, TAU); c.fill(); continue; }
     c.globalAlpha = s.done ? 0.4 : 1; c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(x, y, 4.8, 0, TAU); c.fill(); c.fillStyle = s.done ? '#9aa2aa' : SITE_DEF[s.k].col; siteGlyph(c, s.k, x, y, 3); c.globalAlpha = 1;
   }
-  for (const T of SI.decoys) { c.strokeStyle = LURE.tint; c.lineWidth = 1; c.beginPath(); c.arc(T.x * k, T.y * k, 3 + (T.ph * 4) % 6, 0, TAU); c.stroke(); }
+  for (const T of SI.decoys) { c.strokeStyle = SITE_SONG.tint; c.lineWidth = 1; c.beginPath(); c.arc(T.x * k, T.y * k, 3 + (T.ph * 4) % 6, 0, TAU); c.stroke(); }
 }
 function siteTactical(w, c, ox, oy, k, label) {
   for (const s of w.sites) {
