@@ -508,7 +508,7 @@ function draw(dt) {
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
   if (G.state === 'play') {
     if (p.dead) COMBAT.recap(p);
-    else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); drawMarkers(); drawCrosshair(); }
+    else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); trainMarks() || drawMarkers(); drawCrosshair(); }
     if (keys.Tab) drawTacticalMap();
   }
   if (GPU) GLX.present();

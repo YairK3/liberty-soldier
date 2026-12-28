@@ -206,11 +206,9 @@ function updateHUD(dt) {
   HUD.kills = G.kills;
   if (HUD.streakT > 0) { HUD.streakT -= dt; if (HUD.streakT <= 0) $('streak').classList.remove('pop'); }
 
-  // tutorial box
-  if (G.tut) {
-    const st = TUT_STEPS[G.tut.i];
-    HUD.set('tut', 'html', '<div class="tut-h">TUTORIAL ' + (G.tut.i + 1) + '/' + TUT_STEPS.length + '</div><div class="tut-t">' + st.text() + '</div><div class="tut-f">' + (st.info ? '<kbd>Enter</kbd> to continue' : '<span></span>') + '<button id="tutSkip">Skip</button></div>');
-  }
+  // tutorial box (06f-training) and field tips (10g-hints)
+  if (G.tut) HUD.set('tut', 'html', tutHtml());
+  trainHud(); hintTick(dt);
   if (G.termPanel) {
     const P = G.termPanel;
     P.err = Math.max(0, P.err - dt);
