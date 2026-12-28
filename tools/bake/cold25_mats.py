@@ -29,19 +29,19 @@ def sheet(name, sx, sy, lit, scale):
         u8 = Image.fromarray((np.clip(lin2srgb(np.clip(c, 0, 1)), 0, 1) * 255).astype(np.uint8)); n = sx.shape[0]; im = Image.new('RGB', (1800, 900)); im.paste(u8.resize((900, 900), Image.LANCZOS), (0, 0)); im.paste(u8.crop((n // 4, n // 4, n // 4 + 900, n // 4 + 900)) if n > 1200 else u8.resize((1800, 1800)).crop((0, 0, 900, 900)), (900, 0)); im.save(os.path.join(M.PREV, name + '.jpg'), quality=90)
 def crest(ph, up=0.72):
     """height of a dune along its phase: a long climb with the wind, a sharp crest, a short slip face"""
-    u = np.mod(ph / (2 * np.pi), 1); return np.where(u < up, smooth(-0.15, 1.05, u / up), 1 - smooth(0, 1, (u - up) / (1 - up)))
+    u = np.mod(ph / (2 * np.pi), 1); v = np.clip((u - up) / (1 - up), 0, 1); return np.where(u < up, np.clip(u / up, 0, 1) ** 1.7, (1 - v) ** 1.6)
 def dunes(n, ppu, wave, seed, spread, band, warp_px, amp):
-    ph, env = FR.ripples(n, wave * ppu, seed, spread=spread, band=band); z = env * np.exp(1j * ph); wx = (pnoise(n, 7, seed + 1, 3) - 0.5) * warp_px; wy = (pnoise(n, 7, seed + 2, 3) - 0.5) * warp_px
+    ph, env = FR.ripples(n, wave * ppu, seed, spread=spread, band=band); z = env * np.exp(1j * ph); wx = (pnoise(n, 6, seed + 1, 2) - 0.5) * warp_px; wy = (pnoise(n, 6, seed + 2, 2) - 0.5) * warp_px
     z = FR.warp(z.real.astype(F), wx, wy) + 1j * FR.warp(z.imag.astype(F), wx, wy); e = np.clip(np.abs(z), 0, 1.5); return crest(np.angle(z)) * e * amp, e
 
 def bake_dunes():
     n = 2048; ppu = n / 1600; where = smooth(0.34, 0.66, pnoise(n, 4, 401, 3))
-    big, e = dunes(n, ppu, 190, 402, 0.34, 0.24, 70, 15); mid, _ = dunes(n, ppu, 58, 404, 0.3, 0.25, 34, 3.4)
+    big, e = dunes(n, ppu, 190, 402, 0.42, 0.3, 120, 17); mid, _ = dunes(n, ppu, 58, 404, 0.4, 0.3, 50, 4.2)
     H = big * (0.35 + 0.65 * where) + mid * (1 - 0.55 * where) * smooth(0.25, 0.6, pnoise(n, 9, 406, 3)) + 5 * pnoise(n, 5, 407, 2)
     # sastrugi: thin sheets cut back by the wind, ragged on the side the wind comes from
     for i in range(3):
-        f = 0.72 * FR.aniso(n, 210, 34, 410 + i * 5, octaves=4) + 0.28 * FR.aniso(n, 70, 16, 411 + i * 5, octaves=3); d = f - np.percentile(f, 52 + 12 * i); H = H + smooth(-0.004, 0.035, d) * 1.15 * smooth(0.2, 0.6, pnoise(n, 8, 412 + i * 5, 3)) * (1 - 0.6 * where)
-    H = blur(H, 0.8); gx, gy = slope(H, ppu); lit = march(H, ppu, 0.55, 0.5, 80); print('  slope p99 %.2f' % np.percentile(np.hypot(gx, gy), 99), 'shade %.2f' % (1 - lit.mean())); sheet('fr-dunes', np.clip(gx, -1, 1), np.clip(gy, -1, 1), blur(lit, 0.6), 0.5)
+        f = 0.72 * FR.aniso(n, 210, 34, 410 + i * 5, octaves=4) + 0.28 * FR.aniso(n, 70, 16, 411 + i * 5, octaves=3); d = f - np.percentile(f, 52 + 12 * i); H = H + smooth(-0.004, 0.03, d) * np.exp(-np.maximum(d, 0) * 9) * 1.5 * smooth(0.2, 0.6, pnoise(n, 8, 412 + i * 5, 3)) * (1 - 0.6 * where)
+    H = blur(H, 0.7); gx, gy = slope(H, ppu); lit = march(H, ppu, 0.5, 1.4, 80); print('  slope p99 %.2f' % np.percentile(np.hypot(gx, gy), 99), 'shade %.2f' % (1 - lit.mean())); sheet('fr-dunes', np.clip(gx, -1, 1), np.clip(gy, -1, 1), 1 - (1 - blur(lit, 1.0)) * (0.8 + 0.2 * norm01(-FR.shift(H, 14))), 0.5)
 
 def bake_dust():
     n = 1024; ppu = n / 1400; big, e = dunes(n, ppu, 240, 502, 0.45, 0.3, 90, 12); H = big * smooth(0.25, 0.7, pnoise(n, 4, 501, 3)) + 7 * pnoise(n, 6, 503, 3)
@@ -64,8 +64,8 @@ def bake_ice():
     """seen from above: near black, and everything that is white in it hangs at some depth. The deeper, the bluer, softer and further up the picture (the camera looks north)"""
     n = 2048; ppu = n / 640; c1, e1, r1, o1 = FR.cracks(n, 4, 231, 0.9, 0.22); c2, e2, r2, o2 = FR.cracks(n, 9, 233, 0.7, 0.25); c3, e3, _, o3 = FR.cracks(n, 30, 235, 0.6, 0.4); d1, f1, q1, p1 = FR.cracks(n, 5, 431, 3, 0.25); d2_, f2, q2, p2 = FR.cracks(n, 8, 433, 4, 0.3)
     deep = 0.55 * pnoise(n, 4, 236, 5) + 0.45 * FR.aniso(n, 520, 150, 237, octaves=4); milk = smooth(0.42, 0.95, FR.warp(pnoise(n, 14, 239, 5), (deep - 0.5) * 120, (deep - 0.5) * -90))
-    a = mix(np.broadcast_to(col(7, 21, 31), (n, n, 3)), np.broadcast_to(col(24, 62, 80), (n, n, 3)), smooth(0.35, 0.95, deep)); a = mix(a, np.broadcast_to(col(58, 104, 122), a.shape), milk * 0.35)
-    a = mix(a, np.broadcast_to(col(48, 112, 128), a.shape), np.clip(blur(d2_, 3) * 1.1 + 0.35 * np.exp(-np.maximum(f2, 0) / 40) * p2 * smooth(0.4, 0.8, q2), 0, 1) * 0.6)                                # the deepest cracks, blurred
+    a = mix(np.broadcast_to(col(7, 21, 31), (n, n, 3)), np.broadcast_to(col(26, 58, 76), (n, n, 3)), smooth(0.35, 0.95, deep)); a = mix(a, np.broadcast_to(col(58, 104, 122), a.shape), milk * 0.35)
+    a = mix(a, np.broadcast_to(col(48, 112, 128), a.shape), np.clip(blur(d2_, 3) * 1.1 + 0.35 * np.exp(-np.maximum(f2, 0) / 40) * p2 * smooth(0.4, 0.8, q2), 0, 1) * 0.36)                                # the deepest cracks, blurred
     # a crack is a sheet going down and away: on the picture a pale veil hangs below its line on one side
     down = lambda c, k: np.max([np.roll(c, (-j, int(j * 0.35)), (0, 1)) * (1 - j / k) for j in range(0, k, 2)], 0)
     a = mix(a, np.broadcast_to(col(96, 158, 170), a.shape), np.clip(blur(down(d1, 44), 1.6), 0, 1) * 0.42); v1 = blur(down(c1, 30), 1.2); a = mix(a, np.broadcast_to(col(128, 184, 194), a.shape), np.clip(v1, 0, 1) * 0.5 * smooth(0.2, 0.7, r1)); v2 = blur(down(c2, 13), 0.8); a = mix(a, np.broadcast_to(col(110, 166, 178), a.shape), np.clip(v2, 0, 1) * 0.45)
@@ -78,7 +78,7 @@ def bake_ice():
             q = R * (0.75 + 0.5 * r.random()); s = int(q + 2); yy, xx = np.mgrid[-s:s + 1, -s:s + 1].astype(F); d = np.hypot(xx, yy * 1.12); ring = smooth(q + 0.8, q - 0.6, d) * (0.45 + 0.55 * smooth(q * 0.45, q, d)); g = np.ix_((y - j * int(5 + R) + np.arange(-s, s + 1)) % n, (x + j * 2 + np.arange(-s, s + 1)) % n); T = im if j == 0 else im2; T[g] = np.maximum(T[g], ring * (1 - 0.17 * j))
     a = mix(a, np.broadcast_to(col(104, 164, 176), a.shape), blur(im2, 1.1) * 0.6); a = mix(a, np.broadcast_to(col(196, 220, 226), a.shape), im * 0.75)
     a = mix(a, np.broadcast_to(col(222, 234, 238), a.shape), np.clip(c1 * 0.8 + c2 * 0.5 + c3 * 0.2 * smooth(0.5, 0.8, milk), 0, 1))
-    fl = frost_flowers(n, 451, 1500); bloom = smooth(0.74, 0.95, 0.55 * FR.aniso(n, 420, 60, 243, octaves=5) + 0.45 * pnoise(n, 30, 244, 4)); g = FR.grain2(n, 245); a = mix(a, np.broadcast_to(col(176, 194, 206), a.shape) * (0.85 + 0.25 * g)[..., None], bloom * 0.5); a = mix(a, np.broadcast_to(col(224, 232, 238), a.shape), np.clip(fl * 1.15, 0, 1))
+    fl = frost_flowers(n, 451, 520); bloom = smooth(0.74, 0.95, 0.55 * FR.aniso(n, 420, 60, 243, octaves=5) + 0.45 * pnoise(n, 30, 244, 4)); g = FR.grain2(n, 245); a = mix(a, np.broadcast_to(col(176, 194, 206), a.shape) * (0.85 + 0.25 * g)[..., None], bloom * 0.5); a = mix(a, np.broadcast_to(col(224, 232, 238), a.shape), np.clip(fl * 1.15, 0, 1))
     H = blur(pnoise(n, 12, 246, 3), 3) * 1.0 - c1 * 0.8 - c2 * 0.35 + bloom * 0.4 + fl * 2.2; gx, gy = slope(blur(H, 0.8), ppu); FR.OUT = M.OUT; FR.PREV = M.PREV; FR.emit('ice', a, np.clip(gx, -1.4, 1.4), np.clip(gy, -1.4, 1.4), np.clip(0.3 + 0.7 * fl + 0.3 * bloom - 0.3 * c1, 0, 1))
 
 M.UNITS.update({'hv-soil': 512, 'hv-clay': 420, 'hv-slab': 640})
