@@ -33,14 +33,14 @@ function thrPress() {
   THR.on = true; THR.t = 0; THR.air = p.diveT > 0; THR.eat = false; THR.md = mouse.down;
 }
 function thrRelease() {
-  if (!THR.on) return; const p = G.player, held = THR.t, quick = held < THR.tap; thrEnd();
+  if (!THR.on) return; const p = G.player, held = THR.t, quick = held < THR.tap, air = THR.air; thrEnd();
   if (p.dead || p.dropT > 0 || p.mech || p.car || p.emp) return;
-  if (quick && p.diveT > 0 && nadeId() !== 'contact') { if (p.nades > 0) { p.nades--; thrGo(p, p.x + p.dvx * 0.06, p.y + p.dvy * 0.06, 0); } return; } // let go of in a dive
+  if (quick && air && p.diveT > 0 && nadeId() !== 'contact') { if (p.nades > 0) { p.nades--; thrGo(p, p.x + p.dvx * 0.06, p.y + p.dvy * 0.06, 0); } return; } // let go of in a dive
   const n = G.nades.length; throwGrenade();
   if (quick && G.nades.length > n) G.nades[n].skip = held;
 }
 function thrCancel() { // right mouse, dive: true = there was a wind-up to cancel
-  if (!THR.on) return false; if (THR.t >= THR.tap) AU.play('equip'); thrEnd(); return true;
+  if (!thrAiming()) return false; AU.play('equip'); thrEnd(); return true; // too early to be a wind-up: the tap still counts
 }
 function thrEnd() { THR.on = false; THR.n = 0; if (THR.eat && !CM.ready) mouse.consumed = false; THR.eat = false; }
 function thrAiming() { return THR.on && THR.t >= THR.tap; } // also ends a sprint (updatePlayer)
@@ -51,7 +51,7 @@ function thrUpdate(p, dt) {
   if (THR.on) {
     THR.t += dt;
     if (!keys.KeyG || p.mech || p.car || p.emp || p.nades <= 0) thrEnd(); // keys were cleared (pause, blur, death) or he took a seat
-    else if (THR.t >= THR.tap && p.ragT > 0 || p.diveT > 0 && !THR.air) thrCancel();
+    else if (thrAiming() && p.ragT > 0 || p.diveT > 0 && !THR.air) { if (thrAiming()) thrCancel(); else thrRelease(); } // tapped just before the dive: thrown at once
     else {
       if (p.diveT <= 0) THR.air = false;
       if (THR.t >= THR.tap) {
