@@ -1,6 +1,6 @@
 // The adaptive score engine (js/01c-music.js): the intensity logic, then the engine with small generated sets, then the real sets on disk.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { game } from './harness.mjs';
 const RATE = 44100;
 function wav(hz, sec) { // a quiet mono sine, 16 bit
@@ -90,8 +90,10 @@ try {
   // ---- the real sets follow the contract in docs/audio.md
   const p2 = await g.open(), sets = await p2.evaluate(() => ({ sets: Object.assign({}, MUSIC_SETS), stings: Object.assign({}, typeof MUSIC_STINGS === 'undefined' ? {} : MUSIC_STINGS) }));
   for (const [n, s] of Object.entries(sets.sets)) {
-    const mb = s.bars * s.beats * 60 / s.bpm * s.stems.length * RATE * 8 / 1e6; assert.ok(mb <= 60, `${n}: a section is ${mb.toFixed(0)} MB decoded, 60 at most`);
-    for (const sec of s.sections) for (const t of s.stems) assert.ok(existsSync(`${s.dir}${sec}-${t}.ogg`), `${n}: ${sec}-${t}.ogg`);
+        for (const sec of s.sections) for (const t of s.stems) assert.ok(existsSync(`${s.dir}${sec}-${t}.ogg`), `${n}: ${sec}-${t}.ogg`);
+    for (const sec of s.sections) { // two sections have to fit the engine's cap; byte 39 of a Vorbis file is its channel count
+      const mb = s.stems.reduce((m, t) => m + readFileSync(`${s.dir}${sec}-${t}.ogg`)[39], 0) * s.bars * s.beats * 60 / s.bpm * RATE * 4 / 1e6; assert.ok(mb <= 60, `${n}: section ${sec} is ${mb.toFixed(1)} MB decoded, 60 at most`);
+    }
     for (const h of Object.values(s.hits || {})) assert.ok(existsSync(s.dir + h + '.ogg'), n + ': ' + h);
     for (const [l, m] of Object.entries(s.levels)) for (const t in m) assert.ok(s.stems.includes(t), `${n}: level ${l} names an unknown stem ${t}`);
   }
