@@ -217,7 +217,8 @@ function drawShot(b) {
   return false;
 }
 function drawSoldierLayer(p, vis) {
-  if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) v25Put(drawPlayer, p);
+  const hop = !V25.on && p.jumpT > 0; // jump pack, top-down: he flies over the rocks, so draw() draws him after them
+  if (!hop && !p.dead && !(G.shuttle && G.shuttle.state === 'leave')) v25Put(drawPlayer, p);
   else if (p.dead && p.deadX != null) { if (V25.on) V25Q.add(v25Key(p.deadY, 0), drawDeadSoldier, p); else drawDeadSoldier(p); }
   if (G.arcade) Arcade.draw();
   drawEmplace(vis, true); // the manned gun, over the gunner (05c)
@@ -462,6 +463,7 @@ function draw(dt) {
   if (!hi) drawBooms(vis);
   // rocks (entities can't overlap them)
   if (!V25.on) for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) drawRock(r);
+  if (!V25.on && G.player.jumpT > 0 && !G.player.dead) drawPlayer(G.player); // jump pack: he flies over the rocks
   drawColoAir(vis); // 04i: the surfaced worm, the walking factory, the conductor (tall: over the rocks)
   // jets
   for (const j of G.jets) {
