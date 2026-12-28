@@ -62,6 +62,7 @@ function missionSpot(w, x, y, r = 20) {
 function securePickups(w) {
   const correct = o => Object.assign(o, missionSpot(w, o.x, o.y, 20));
   for (const o of w.samples) correct(o);
+  for (const o of w.caches || []) correct(o); // level 20 had one standing in an acid pool
   for (const q of w.pois) if (q.shells) for (const o of q.shells) correct(o);
   for (const o of w.cells || []) correct(o);
   if (w.blackbox) correct(w.blackbox);
