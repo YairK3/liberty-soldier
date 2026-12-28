@@ -6,7 +6,7 @@
    knives    the Pinions: thrown straight as a bullet with b.g = THW_KNIFE; lie where they fall until picked up (THW.stuck)
    All four are G.nades until they go off, except the knives, which never are. n.k picks the art through THROWABLES[k].draw (09-render). */
 const THW = {
-  sink: { r: 170, t: 2, pull: 260, heavy: 0.14, me: 55, br: 85, dmg: 170 },
+  sink: { r: 170, t: 2, pull: 260, heavy: 0.14, me: 30, br: 85, dmg: 170 },
   limp: { t: 4, dps: 200, area: 60, r: 30, hole: 1.4 },
   choir: { t: 7, hp: 400, r: 430, max: 14, sr: 120, stun: 2.5, heavy: 1.2 },
   knife: { dmg: 60, speed: 640, range: 440, pen: 2, sneak: 2, cd: 0.26, max: 24, reach: 18 }, // sneak x the 1.5 of any ambush = triple
@@ -45,7 +45,7 @@ function thwSinkStep(s, dt) {
   G.shake = Math.max(G.shake, 2.2 * clamp(1.2 - d / 420, 0, 1) * s.t / s.max);
 }
 function thwCollapse(s) {
-  const was = G.blastSrc; G.blastSrc = 'your Sinkhole'; fx2Kind('b'); explode(s.x, s.y, s.br, THW.sink.dmg, true); G.blastSrc = was;
+  const was = G.blastSrc; G.blastSrc = 'your Sinkhole'; fx2Kind('b'); explode(s.x, s.y, s.br, THW.sink.dmg, true); G.blastSrc = was; G.booms.push({ x: s.x, y: s.y, r: s.br * 1.15, t: 0, max: 0.45, color: '180,150,255', stun: 1 });
   AU.play('cpop', 0, s.x, s.y); addLight(s.x, s.y, 300, '180,150,255', 0.3, 1.8);
   for (let i = 0; i < 18; i++) { const a = Math.random() * TAU, q = part(s.x, s.y, Math.cos(a) * rand(120, 380), Math.sin(a) * rand(120, 380), rand(0.3, 0.6), rand(2, 3.5), '#c9b4ff', 0.92); q.kind = 5; }
 }
@@ -69,7 +69,7 @@ function thwLimpet(n, wide) {
 function thwLimpetPos(b) { const a = b.a; if (!a) return; const q = a.ang + b.off; b.x = a.x + Math.cos(q) * b.d; b.y = a.y + Math.sin(q) * b.d; b.z = (a.z || 0) + Math.min(64, a.r * 0.95) + (a.d.fly ? a.h || 0 : 0); }
 function thwLimpetWork(b, dt) { // one frame of burning
   const L = THW.limp;
-  if (b.a) { const a = b.a, h = a.hp; damageAlien(a, L.dps * dt, 0, 0, true); if (a.hp > 0) a.flash = Math.max(a.flash, 0.02); else if (h > 0) { G.hitMark.t = 0.18; G.hitMark.kill = true; G.hitMark.kind = 'hit'; } return; }
+  if (b.a) { const a = b.a, h = a.hp; damageAlien(a, L.dps * dt, 0, 0, true); if (a.hp <= 0 && h > 0) { G.hitMark.t = 0.18; G.hitMark.kill = true; G.hitMark.kind = 'hit'; } return; }
   if (b.hole) { if (!b.hole.h.dead && b.t > L.hole) { killHole(b.hole.n, b.hole.h); b.hole = null; } return; }
   b.tick -= dt; if (b.tick > 0) return; b.tick = 0.25; // lying on the ground: a small hot patch, and it eats through whatever is built there
   const T = []; queryAliens(b.x, b.y, b.r + ALIEN_REACH); for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp > 0 && !a.under && !a.d.fly && !(a.emerge > 0) && d2(a.x, a.y, b.x, b.y) < (b.r + a.r * 0.5) ** 2) T.push(a); }
@@ -179,7 +179,7 @@ function thwSink25(s) {
   const k = Math.min(1, s.t / 0.2), j = s.t / s.max; pl25Begin(s.x, s.y, 10 * k + 2 * Math.sin(s.t * 9)); PL25.ga = 1; if (j > 0.8 && Math.sin(G.t * 50) > 0) PL25.fl = 0.6;
   thwCell('sinkOpen', s.t * (3 + j * 9) + s.a, 1.45 - 0.35 * j); pl25End();
 }
-function thwLimpet25(b) { pl25Begin(b.x, b.y, b.z); PL25.ga = 0.8 + 0.2 * Math.sin(G.t * 31 + b.yaw); thwCell('limpetOn', b.yaw, b.a ? 1.05 : 1.2); pl25End(); }
+function thwLimpet25(b) { pl25Begin(b.x, b.y, b.z); PL25.ga = 0.8 + 0.2 * Math.sin(G.t * 31 + b.yaw); thwCell('limpetOn', b.yaw, b.a ? 1.35 : 1.25); pl25End(); }
 const thwRise = q => Math.min(1, 0.4 + q.ph * 4), thwJig = q => q.hit > 0 ? Math.sin(G.t * 90) * 2 : 0;
 function thwChoir25(q) { const b = Math.abs(Math.sin(q.ph * TAU)) * 1.6; pl25Begin(q.x + thwJig(q), q.y, 0); PL25.ga = 0.7 + 0.3 * Math.sin(q.ph * TAU * 2); if (q.hit > 0) PL25.fl = q.hit * 3; thwCell('choirUp', q.a, 1.35 * thwRise(q) * (1 + b * 0.012)); pl25End(); if (!PL25.shade) thwChoirBar(q, 38); }
 function thwStuck25(q) { pl25Begin(q.x, q.y, 0); thwCell('knifeStuck', q.ang - Math.PI / 4, 1.15); pl25End(); }
@@ -203,7 +203,7 @@ function thwDebris(s) { // stones and dust winding up into it
   for (let i = 0; i < n; i++) {
     const f = (i * 0.618 + s.t * (0.55 + (i % 5) * 0.09)) % 1; if (s.t < f * 0.5) continue;
     const r = s.r * 0.95 * Math.pow(1 - f, 1.3) + 3, a = i * 2.399 + f * 3.4 + s.t * 1.2, z = 2 + 16 * f * f, x = s.x + Math.cos(a) * r, y0 = s.y + Math.sin(a) * r, y = V25.on ? thwUp(x, y0, z) : y0 - z * 0.4, q = 1.1 + (i % 4) * 0.55;
-    if (i % 3) { ctx.fillStyle = i % 2 ? col : 'rgba(190,175,215,.8)'; ctx.globalAlpha = Math.min(1, f * 5) * 0.9; ctx.fillRect(x - q, y - q, q * 2, q * 2); }
+    if (i % 3) { ctx.fillStyle = i % 2 ? col : i % 4 ? '#17131c' : '#8d829c'; ctx.globalAlpha = Math.min(1, f * 5) * 0.9; ctx.beginPath(); ctx.ellipse(x, y, q, q * 0.7, a, 0, TAU); ctx.fill(); }
     else { ctx.globalAlpha = Math.min(1, f * 4) * 0.55; ctx.strokeStyle = 'rgba(200,180,255,.9)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * (6 + 12 * f) + Math.sin(a) * 6, y + Math.sin(a) * (6 + 12 * f) - Math.cos(a) * 6); ctx.stroke(); }
   }
   ctx.globalAlpha = 1;
@@ -211,7 +211,7 @@ function thwDebris(s) { // stones and dust winding up into it
 function thwScorch(b) { const y = thwUp(b.x, b.y), k = Math.min(1, b.t / 1.2) * Math.min(1, (b.max - b.t) / 0.6 + 0.4), g = ctx.createRadialGradient(b.x, y, 3, b.x, y, 30); g.addColorStop(0, 'rgba(255,150,50,' + 0.75 * k + ')'); g.addColorStop(0.35, 'rgba(120,30,8,' + 0.7 * k + ')'); g.addColorStop(1, 'rgba(12,8,6,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, y, 30, 0, TAU); ctx.fill(); }
 function thwFlare(b) { // the white-hot jet out of its top
   const y = V25.on ? thwUp(b.x, b.y, b.z + 7) : b.y, go = ctx.globalCompositeOperation, f = 0.8 + 0.2 * Math.sin(G.t * 47) * Math.sin(G.t * 31), k = Math.min(1, (b.max - b.t) / 0.4); ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = 0.6 * k; let r = 26 * f; ctx.drawImage(lightSprite('255,140,50'), b.x - r, y - r, r * 2, r * 2); ctx.globalAlpha = k; r = 10 * f; ctx.drawImage(lightSprite('255,240,205'), b.x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go;
+  ctx.globalAlpha = 0.5 * k; let r = 30 * f; ctx.drawImage(lightSprite('255,140,50'), b.x - r, y - r, r * 2, r * 2); ctx.globalAlpha = k; r = 6.5 * f; ctx.drawImage(lightSprite('255,240,205'), b.x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go;
 }
 function thwSong(q) { // rings of sound running out over the ground
   const y = thwUp(q.x, q.y); for (let i = 0; i < 3; i++) { const f = (q.ph * 0.9 + i / 3) % 1; if (q.ph < f * 1.1) continue; ctx.strokeStyle = 'rgba(' + (i % 2 ? '255,214,130' : '130,240,222') + ',' + 0.42 * (1 - f) * (1 - f) + ')'; ctx.lineWidth = 3.2 - 2 * f; for (let k = 0; k < 3; k++) { const a = q.a + k * TAU / 3; ctx.beginPath(); ctx.arc(q.x, y, 14 + f * 130, a - 0.62, a + 0.62); ctx.stroke(); } }
@@ -220,7 +220,7 @@ function thwGlint(q) { const p = G.player, near = d2(p.x, p.y, q.x, q.y) < 220 *
 
 gearOn('lights', (L, E, vis) => {
   for (const s of THW.sinks) if (vis(s.x, s.y, 200)) { const j = s.t / s.max; L(s.x, s.y, 150 + 40 * Math.sin(s.t * 20), '150,120,255', 0.55 + 0.4 * j); E(s.x, thwUp(s.x, s.y, 16), 13 + 16 * j * j, '190,165,255', 0.45 + 0.5 * j * j); }
-  for (const b of THW.burns) if (vis(b.x, b.y, 160)) { const f = 0.85 + 0.15 * Math.sin(G.t * 40); L(b.x, b.y, 190 * f, '255,165,80', 0.95); E(b.x, thwUp(b.x, b.y, b.z + 7), 24 * f, '255,205,130', 1); }
+  for (const b of THW.burns) if (vis(b.x, b.y, 160)) { const f = 0.85 + 0.15 * Math.sin(G.t * 40); L(b.x, b.y, 190 * f, '255,165,80', 0.95); E(b.x, thwUp(b.x, b.y, b.z + 7), 13 * f, '255,195,115', 0.8); }
   for (const q of THW.lures) if (vis(q.x, q.y, 120)) { const f = 0.5 + 0.5 * Math.sin(q.ph * TAU * 2); L(q.x, q.y, 100, '130,240,222', 0.35 + 0.25 * f); E(q.x, thwUp(q.x, q.y, 25), 7, '140,245,228', 0.5 + 0.4 * f); }
   if (!V25.on) for (const n of G.nades) if (n.k === 'sinkhole') E(n.x, n.y - (n.h || 0), 9, '170,140,255', 0.7);
 });
