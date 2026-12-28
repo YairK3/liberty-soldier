@@ -376,7 +376,7 @@ function warFactionIcon(g, x, y, r, f) {
 function warResHtml() {
   const r = G.warRes; if (!r) return '';
   const ev = [], front = WAR_PATHS[r.path] ? WAR_PATHS[r.path].front : 'Front';
-  if (r.from < 100 && r.to >= 100) ev.push('<small class="up">✔ ' + (r.opened.length && !r.freed ? r.opened.join(', ') + ' open' : r.pathDone ? front + ' free' : 'Liberated') + '</small>');
+  if (r.from < 100 && r.to >= 100) ev.push('<small class="up">✔ ' + (r.opened.length && !r.freed ? (r.opened.length > 1 ? r.opened.length + ' planets' : r.opened[0]) + ' open' : r.pathDone ? front + ' free' : 'Liberated') + '</small>');
   else if (r.to < 100) ev.push('<small class="down">Still held by the enemy</small>');
   return resLibBar({ id: 'warFill', cls: 'wm-res', k: r.name, sub: r.boss ? front + ' · boss world' : front + ' planet', from: r.from, to: r.to, gain: r.gain, ev });
 }

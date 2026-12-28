@@ -139,14 +139,14 @@ function showResult(win) {
     G.kills ? { k: 'Kills' + (STATS.best.kills ? tagBest : ''), sub: [G.shots && acc + '% accuracy', G.stratUsed && many(G.stratUsed, 'stratagem')].filter(Boolean).join(' · ') || 'Confirmed', v: G.kills, x: x.kills } : null,
     G.deaths ? { k: 'Deaths', sub: G.ffDeaths ? G.ffDeaths + ' by your own fire' : 'Reinforced ' + many(G.deaths, 'time'), v: G.deaths, vc: 'down' } : null,
     win ? earn.c + earn.r ? { k: 'Samples extracted', sub: 'Pay ×' + earn.mult, v: earn.c + earn.r, xh: pills(earn.c, earn.r), smp: 1 } : null
-      : G.samples ? { k: 'Samples lost', sub: G.salvage ? 'Half the common salvaged' : 'Nothing salvaged', v: lostS, vc: lostS ? 'down' : '', xh: G.salvage ? pills(G.salvage, 0) : null, smp: 1 } : null,
-    outN ? { k: 'Enemy sites cleared', sub: outN + ' of ' + w.outposts.length + ' on the planet', v: outN, x: outXp() || null } : null,
-    poiN ? { k: 'Points of interest', sub: poiN + ' of ' + w.pois.length + ' on the planet', v: poiN } : null,
+      : G.samples ? { k: 'Samples lost', sub: G.salvage ? 'Half the common saved' : 'Nothing salvaged', v: lostS, vc: lostS ? 'down' : '', xh: G.salvage ? pills(G.salvage, 0) : null, smp: 1 } : null,
+    outN ? { k: 'Enemy sites cleared', sub: outN + ' of ' + w.outposts.length, v: outN, x: outXp() || null } : null,
+    poiN ? { k: 'Points of interest', sub: poiN + ' of ' + w.pois.length, v: poiN } : null,
     { k: 'Mission time', sub: win && medal === 'gold' ? 'Gold medal bonus' : 'Of ' + fmtTime(missionLimit()), v: Math.round(clock), time: 1, x: x.medal || null },
     x.scale !== 1 || (G.mods || []).length ? { k: 'Difficulty', sub: DIFFS[di].name + ((G.mods || []).length ? ' · ' + G.mods.map(id => modById(id) ? modById(id).name : id).join(', ') : ''), xh: '×' + x.scale, cls: 'mult' } : null,
     G.stealthXP ? { k: 'Stealth bonus', sub: stealth || 'Unseen', x: G.stealthXP, cls: 'st', tip: 'Quiet objectives, silent kills and stopped calls. Not scaled by difficulty.' } : null,
     opPay ? { k: 'Operation bonus', sub: 'Grade ' + opPay.grade + ' · +' + opPay.c + ' common, +' + opPay.r + ' rare', x: opPay.xp, cls: 'op' } : null,
-    { k: win ? 'Total' : 'You keep', sub: win ? 'Banked' : 'Banked, even on a loss', v: banked || null, pre: TERM.glyph('sample-c'), plus: 1, x: G.xpGain || 0, cls: 'total', vc: 'up' },
+    { k: win ? 'Total' : 'You keep', sub: win ? 'Banked' : 'Even on a loss', v: banked || null, pre: TERM.glyph('sample-c'), plus: 1, x: G.xpGain || 0, cls: 'total', vc: 'up' },
   ].filter(Boolean);
   const rowHtml = (r, i) => '<div class="rs-row' + (r.cls ? ' ' + r.cls : '') + (r.v == null && !r.vt ? ' nv' : '') + '" id="rr' + i + '"' + (r.tip ? ' data-tip="' + esc(r.tip) + '"' : '') + '>' +
     '<span class="rs-k">' + r.k + (r.sub ? '<small>' + r.sub + '</small>' : '') + '</span>' +
@@ -193,7 +193,7 @@ function showResult(win) {
     if (!need) return ''; const to = Math.min(have, need), from = Math.max(0, Math.min(need, have - add));
     return '<span class="rs-gr">' + TERM.glyph('sample-' + kind) + resTicks(from / need, to / need, 10) + '<b' + (have >= need ? ' class="up"' : '') + '>' + to + ' / ' + need + '</b></span>'; };
   const gotC = (win ? earn.c : G.salvage || 0) + got.reduce((n, a) => n + (a.pay && a.pay.c || 0), 0), gotR = (win ? earn.r : 0) + got.reduce((n, a) => n + (a.pay && a.pay.r || 0), 0);
-  const goalBox = goal ? '<button class="t-panel rs-goal' + (goal.ready ? ' ready' : '') + '" id="rsGoal" type="button" data-rsnav><i class="rs-gi">' + (goal.icon || '') + '</i><span class="rs-gn"><small>' + (goal.ready ? 'You can afford it' : goal.pinned ? 'Your goal' : 'Next purchase') + '</small><b>' + goal.name + '</b></span>' +
+  const goalBox = goal ? '<button class="t-panel rs-goal' + (goal.ready ? ' ready' : '') + '" id="rsGoal" type="button" data-rsnav><i class="rs-gi' + (WEAPONS[goal.id] && !CALLIN_BY_ID[goal.id] ? ' wide' : '') + '">' + (goal.icon || '') + '</i><span class="rs-gn"><small>' + (goal.ready ? 'You can afford it' : goal.pinned ? 'Your goal' : 'Next purchase') + '</small><b>' + goal.name + '</b></span>' +
     '<span class="rs-gb">' + gRow('c', goal.have.c, goal.cost.c, gotC) + gRow('r', goal.have.r, goal.cost.r, gotR) + '</span>' + (goal.ready ? '<em>Unlock</em>' : '') + '</button>' : '';
   // liberation: the planet and the sector side by side
   const libFrom = G.libDone ? clamp(100 - (G.libGain || 0), 0, 100) : clamp((SAVE.lib || 0) - (G.libGain || 0), 0, 100), libTo = G.libDone ? 100 : (SAVE.lib || 0);
