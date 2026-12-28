@@ -151,6 +151,11 @@ function roverCollide(c) {
       const vn = c.vx * ux + c.vy * uy;
       if (vn < 0) { hit = Math.max(hit, -vn); nx = ux; ny = uy; c.vx -= vn * ux * 1.35; c.vy -= vn * uy * 1.35; c.vx *= 0.8; c.vy *= 0.8; } // bounce off, lose speed
     }
+    if (structPush(c.x + ca * ROVER.half * s, c.y + sa * ROVER.half * s, ROVER.r)) { // buildings and fort walls (12-mission)
+      const ux = STRUCT.nx, uy = STRUCT.ny, vn = c.vx * ux + c.vy * uy;
+      c.x = STRUCT.x - ca * ROVER.half * s; c.y = STRUCT.y - sa * ROVER.half * s;
+      if (vn < 0) { hit = Math.max(hit, -vn); nx = ux; ny = uy; c.vx = (c.vx - vn * ux * 1.35) * 0.8; c.vy = (c.vy - vn * uy * 1.35) * 0.8; }
+    }
     if (G.world.h25) { const v = h25RoverHit(c, c.x + ca * ROVER.half * s, c.y + sa * ROVER.half * s); if (v > hit) { hit = v; nx = HIT25.nx; ny = HIT25.ny; } } // 2.5D cliffs (04m)
   }
   const W = G.world, m = 380; c.x = clamp(c.x, ROVER.r - m, W.W - ROVER.r + m); c.y = clamp(c.y, ROVER.r - m, W.H - ROVER.r + m);
