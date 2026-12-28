@@ -3,15 +3,23 @@
 const NAV_WIDTH = 31, NAV_STEP = 16, NAV_CENTER = (NAV_WIDTH * NAV_WIDTH - 1) / 2;
 const NAV = {
   parent: new Int16Array(NAV_WIDTH * NAV_WIDTH), queue: new Int16Array(NAV_WIDTH * NAV_WIDTH),
-  solids: [], danger: [], budget: 0
+  solids: [], walls: [], danger: [], budget: 0
 };
 function navBegin() {
   NAV.budget = 2; F25.n = 0;
-  const w = G.world, solids = NAV.solids, danger = NAV.danger;
-  solids.length = danger.length = 0;
+  const w = G.world, { solids, walls, danger } = NAV;
+  solids.length = walls.length = danger.length = 0;
   for (const q of w.pois || []) solids.push({ x: q.x, y: q.y, r: POI_DEF[q.k].solid });
   if (w.evac) solids.push({ x: w.evac.x, y: w.evac.y, r: 46 });
   if (w.heart && !w.heart.dead) solids.push(w.heart);
+  if (w.roost && !w.roost.dead) solids.push({ x: w.roost.x, y: w.roost.y, r: 30 });
+  if (V25.on && w.gen) solids.push({ x: w.gen.x, y: w.gen.y, r: 34 });
+  for (const n of w.nests) if (n.fab || n.spire) solids.push(n);
+  for (const q of w.outposts || []) {
+    if (q.k !== 'fort') { if (!q.dead) solids.push({ x: q.x, y: q.y, r: OUT_DEF[q.k].solid }); continue; }
+    for (const s of q.walls || []) walls.push(s);
+    if (V25.on) for (const o of q.yard25 || []) solids.push({ x: o.x, y: o.y, r: 15 });
+  }
   for (const sh of G.shields) solids.push(sh);
   // Leave actual impacts to the vehicle code. A driver can still ram or be attacked.
   for (const v of G.rovers) if (!v.dead && v.deploy <= 0)
@@ -27,6 +35,10 @@ function navBlocked(x, y, r, avoid) {
   if (G.world.h25 && !H25.climb && h25Solid(x, y, r - 3)) return true; // 2.5D cliffs (04j)
   for (const b of rocksAt(x, y)) if (d2(x, y, b.x, b.y) < (b.r * .95 + r) ** 2) return true;
   for (const b of NAV.solids) if (d2(x, y, b.x, b.y) < (b.r + r) ** 2) return true;
+  for (const s of NAV.walls) { // fort walls run along x or y (fortWalls, 06e)
+    const dx = x - clamp(x, Math.min(s.x0, s.x1), Math.max(s.x0, s.x1)), dy = y - clamp(y, Math.min(s.y0, s.y1), Math.max(s.y0, s.y1));
+    if (dx * dx + dy * dy < (r + 7) ** 2) return true;
+  }
   for (const e of EMP.list) if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return true;
   if (avoid) for (const f of NAV.danger) if (d2(x, y, f.x, f.y) < (r + f.r) ** 2) return true;
   return false;
@@ -80,6 +92,26 @@ function navSearch(a, tx, ty, avoid) {
   return path;
 }
 
+/* A fort has one gate, often on the far side and outside the search window: whoever stands on one side of its walls with a goal on
+   the other heads for the near end of the gate, then through it. null = no wall in between. */
+const FORT_VIA = { x: 0, y: 0 };
+function navFort(a, tx, ty) {
+  for (const q of G.world.outposts || []) {
+    if (q.k !== 'fort' || !q.walls || (Math.abs(a.x - q.x) > q.R + 700 || Math.abs(a.y - q.y) > q.R + 700)) continue;
+    const inA = Math.max(Math.abs(a.x - q.x), Math.abs(a.y - q.y)) < q.R, inT = Math.max(Math.abs(tx - q.x), Math.abs(ty - q.y)) < q.R;
+    if (inA === inT) continue;
+    const nx = [0, 1, 0, -1][q.gap], ny = [-1, 0, 1, 0][q.gap], off = a.r + 12; // the gate's direction from the middle
+    const along = (a.x - q.x) * nx + (a.y - q.y) * ny, side = Math.abs((a.x - q.x) * ny - (a.y - q.y) * nx);
+    const lane = side < Math.max(6, 37 - a.r) && Math.abs(along - q.R) < off + 14; // in front of the opening
+    const d = lane ? (inA ? q.R + off : q.R - off) : (inA ? q.R - off : q.R + off);
+    FORT_VIA.x = q.x + nx * d; FORT_VIA.y = q.y + ny * d; return FORT_VIA;
+  }
+  return null;
+}
+
+// Nobody charges, leaps or lunges at the soldier through a fort wall.
+function navWalled(a) { return !!navFort(a, G.player.x, G.player.y); }
+
 function navWaypoint(a, tx, ty, dt, speed) {
   const n = a.nav || (a.nav = { path: [], check: 0, retry: 0 });
   const path = n.path;
@@ -90,6 +122,8 @@ function navWaypoint(a, tx, ty, dt, speed) {
     if (sub === HOLD25) return sub;
     if (sub) { tx = sub.x; ty = sub.y; }
   }
+  const via = navFort(a, tx, ty);
+  if (via) { tx = via.x; ty = via.y; sub = via; }
   n.retry -= dt;
   n.check -= dt;
   if (n.check <= 0) {
