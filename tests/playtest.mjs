@@ -4,6 +4,7 @@
 //   node tests/playtest.mjs [level ...] [--diff=1] [--runs=1] [--shots=dir] [--d25] [--view=25d] [--seed=n] [--quiet]
 //
 // --d25 plays with real height (cliffs, ramps, trenches: js/04j-height.js); --seed fixes Math.random; --quiet prints summaries only,
+// --exit=id plays another ending (06g-exits), --skip jumps straight to it from the farthest objective spot.
 // --why logs every stuck unit.
 //
 // The bot walks to the objective, shoots the nearest bug it can see, uses stims, types terminal codes, throws the
@@ -65,7 +66,7 @@ function installBot() {
     function target() { // where the bot wants to go, and what it wants to do there
       const w = G.world, p = G.player;
       if (G.phase === 'exfil') {
-        const e = w.extract;
+        const e = w.extract, X = typeof exBot === 'function' && exBot(w, p); if (X) return X; // 06g: endings that ask for more than holding
         if (G.shuttle && G.shuttle.state === 'wait') return { x: e.x - 79, y: e.y, why: 'board', tight: true };
         if (G.extractT < 0 && !G.shuttle) return { x: e.term.x, y: e.term.y, why: 'call', tight: true };
         return { x: e.x, y: e.y + 60, why: 'hold' };
@@ -196,8 +197,10 @@ async function play(level, run) {
   await page.goto(URL_GAME + (opt('view') ? '?view=' + opt('view') : ''));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   await page.evaluate(installBot);
-  await page.evaluate(k => { const h = window.hurtPlayer; window.hurtPlayer = function (d, ...r) { return h.call(this, d * k, ...r); }; }, TOUGH);
+  await page.evaluate(k => { const h = window.hurtPlayer; window.hurtPlayer = function (d, ...r) { const b = G.player.hp, o = h.call(this, d * k, ...r); if (G.player.hp < b) (window.__hurt = window.__hurt || []).push([G.time, b - G.player.hp]); return o; }; }, TOUGH);
+  if (opt('exit')) await page.evaluate(([L, id]) => { CAMP_PLAN[L - 1].exit = id; }, [level, opt('exit')]);
   const info = await page.evaluate(() => { deploy(); G.intro = null; const w = G.world; return { main: w.main, opt: w.optional, faction: w.faction, nests: w.nests.length, hazard: w.hazard, tod: w.tod, weather: w.weather, size: w.W + 'x' + w.H }; });
+  if (args.includes('--skip')) await page.evaluate(() => { const w = G.world, e = w.extract, p = G.player, q = [w.den, w.gen, w.heart, w.evac && w.evac.pad, ...w.terminals, ...w.nests, w.start].filter(Boolean).sort((a, b) => d2(b.x, b.y, e.x, e.y) - d2(a.x, a.y, e.x, e.y)).find(q => d2(q.x, q.y, e.x, e.y) < 2400 ** 2), s = missionSpot(w, q.x, q.y, 20); __g.win(); p.dropT = 0; p.x = s.x; p.y = s.y; G.cam.x = p.x; G.cam.y = p.y; });
   let r, shot = 0;
   const t0 = Date.now();
   for (let i = 0; i < 400; i++) {
@@ -210,10 +213,12 @@ async function play(level, run) {
   if (!QUIET) for (const [t, m] of out.log) console.log(String(t).padStart(7) + '  ' + m);
   console.log(`RESULT ${r.result} at clock ${r.clock && r.clock.toFixed(0)} s (sim ${r.t.toFixed(0)} s, real ${((Date.now() - t0) / 1000).toFixed(0)} s); deaths ${out.deaths}, kills ${out.kills}, fight ${out.fight.toFixed(0)} s, aggro peak ${out.aggroPeak} avg ${out.aggroAvg.toFixed(1)}, refills ${out.refills}, seals ${out.seals}`);
   console.log('stage time: ' + Object.entries(out.stageT).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '));
+  const ex = await page.evaluate(() => { const T = G.time; return (window.__hurt || []).filter(q => q[0] > T - 60).reduce((s, q) => s + q[1], 0); });
+  console.log('damage taken in the last minute: ' + ex.toFixed(0));
   console.log(`bugs stuck ${out.stuck} of ${out.seen} (${(100 * out.stuck / Math.max(1, out.seen)).toFixed(1)}%), in a cliff ${out.buried}, soldier in a cliff ${out.buriedMe}, bot sidesteps ${out.botStuck}; stuck by type: ` + (Object.entries(out.stuckBy).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', ') || 'none'));
   if (errs.length) console.log('PAGE ERRORS:\n  ' + [...new Set(errs)].join('\n  '));
   await page.close();
-  return { level, main: info.main, result: r.result, clock: r.clock, deaths: out.deaths, errs: errs.length, kills: out.kills, stuck: out.stuck, seen: out.seen };
+  return { level, main: info.main, result: r.result, clock: r.clock, deaths: out.deaths, errs: errs.length, last: ex, kills: out.kills, stuck: out.stuck, seen: out.seen };
 }
 
 const res = [];

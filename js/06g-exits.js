@@ -28,6 +28,7 @@ const exAirY = h => V25.on ? h * OUT_HK : h * 0.35; // what a height looks like 
 
 function exStart(w) {
   Object.assign(EX, { id: G.arcade ? 'heron' : w.exit || 'heron', began: false, called: false, phase: '', t: 0, plan: [], tell: [], patch: [], old: null, F: 0, u: null, leave: 0, leaveMax: 0, warn: 0, siege: null, shellT: 0, fireT: 0, beepT: 0, broke: 0, passT: 0, halted: false, said: 0 });
+  if (G.arcade || G.range) { w.exB = null; w.exFlak = []; w.pads = null; } // one plain pad there
   if (EX.id === 'waveoff' && !w.exB || EX.id === 'flak' && !(w.exFlak || []).length || !EXITS[EX.id]) EX.id = 'heron';
   if (EX.id === 'flak') for (const s of w.exFlak) { // ordinary flak sites from here on: art, damage, charges and map marks are 06e's
     const q = { k: 'aa', fac: outFac(w), x: s.x, y: s.y, ang: s.ang, exit: true };
@@ -63,6 +64,11 @@ function exWave(push, dirs, mul = 1, o = {}) {
   const n = extractionWave(push, Object.assign({ dirs, mul, ok: EX.ok }, o));
   for (const a of dirs || []) EX.tell.push({ a, t: 5, sent: true, pad: o.pad || G.world.extract, push });
   return n;
+}
+/* the entry lane for unit k of a wave: squads of five, shared out over the announced bearings, two lanes each */
+function exLane(lanes, dirs, k) {
+  const g = Math.floor(k / 5), a = dirs[g % dirs.length], own = lanes.filter(q => dirs.every(b => Math.abs(angDiff(a, q.angle)) <= Math.abs(angDiff(b, q.angle)) + 1e-6)), pool = own.length ? own : lanes;
+  return pool[Math.floor(g / dirs.length) % Math.min(2, pool.length)];
 }
 /* the countdown shared by every exit: waves, the approach at T-10, the last seconds, touchdown */
 function exHold(dt) {

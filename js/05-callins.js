@@ -629,13 +629,5 @@ function termArrow(dir) {
 function startExtraction() {
   if (G.range) return rangeBoarding();
   if (G.extractT >= 0 || G.shuttle || G.result != null) return;
-  G.extractT = G.extractMax = hasBooster('pilot') ? 45 : 60; // Express Pickup booster: 45 s G.stratUsed++; bark('extract');
-  const { x, y, titan } = G.world.extract;
-  extractionWave();
-  if (titan && titan.hp > 0) {
-    titan.rally = { x, y };
-    if (G.faction === MACH_ID) { msg('ASSESSOR PRIME DETECTED', '#ff5a48'); AU.play('dropalarm'); } else if (G.faction === CODA_ID) { msg('GREAT REQUIEM DETECTED', CODA_COL); AU.play('riftopen'); } else { msg('BILE TITAN DETECTED', '#ffb21e'); AU.play('alarm'); }
-  }
-  msg('Heron inbound. Hold the pad!', '#ffd23c');
-  AU.play('alarm');
+  exCall(); // 06g-exits
 }

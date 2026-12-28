@@ -245,10 +245,7 @@ function updateHUD(dt) {
     obj += poiCard(card); // 06d: shell carry, mast, wreck
     obj += mxText('cards', w, card, pips, ['poi', 'event', 'core']); // 06f
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
-  else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stay in the ramp box · 1 s', G.shuttle.board || 0);
-  else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + .99), w.extract.signal || 'The Heron is landing');
-  else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), w.extract.signal || '', 1 - G.extractT / (G.extractMax || 60));
-  else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml(CALLIN_BY_ID.extract.code) + '</span> · 3 waves');
+  else obj += exCards(card); // 06g-exits
   if (ORDERS_ON && SAVE.order && !G.tut && !G.arcade && !isRookie()) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
   if (G.hz) { const hz = HAZARDS[G.hz.k], hx = typeof hazardNote === 'function' ? hazardNote(G.hz) : null, hn = hx ? hx.t : G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + ((hx ? hx.act : G.hz.on > 0 || G.hz.quake > 0) ? ' act' : ''), hz.name.toUpperCase(), '', hn); } // acid rain, fire whirls, geysers: hazardNote (06e)
   obj += frontCard(card);
@@ -314,7 +311,7 @@ function updateHUD(dt) {
   let c = '';
   if (p.dead) c = ''; // countdown and remaining lives on the death recap
   else if (G.oob) c = 'LEAVING MISSION AREA ' + Math.ceil(G.oobT);
-  else if (G.extractT >= 0) c = 'HERON INBOUND ' + fmtTime(G.extractT + 0.99);
+  else if (G.extractT >= 0) c = exBanner();
   HUD.set('center', 'text', c);
 
   if (HUD.mapHeld !== !!keys.Tab) { HUD.mapHeld = !!keys.Tab; $('hud').classList.toggle('map', HUD.mapHeld); }
@@ -538,7 +535,7 @@ function missionBriefHtml(rookie) {
     '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
       mainBrief(objRow) +
       (!nestNeed(w) ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' Nests', 'Seal every hole of a nest with explosives')) +
-      objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
+      exBrief(objRow) +
     '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + outBrief(objRow) + mxText('brief', w, objRow, null, ['poi', 'event', 'exit', 'core']) +
     '</div>' +
     '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
