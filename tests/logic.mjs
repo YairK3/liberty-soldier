@@ -1933,6 +1933,36 @@ try {
     check(r.cleared, 'clearing slot 2 saves a compact loadout to SAVE and localStorage and leaves the slot empty');
     check(r.lockedNot && r.bought && r.poor && r.badge, 'a locked stratagem is not equipped; buying it costs its exact price and fills the empty slot; one you cannot afford stays locked; badges show the slot number');
   }
+  { // ===== Results screen (10g-stats, 10g-results): highlights, personal bests, medal gap, tips, retry =====
+    console.log('Results screen');
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), pb = { streak: 5, clutch: 20 };
+      const beat = statMerge(pb, { streak: 9, blast: 4, quiet: 0, kills: 10, clutch: 30, quick: 60 }), beat2 = statMerge(pb, { streak: 9, clutch: 12, quick: 80 });
+      o.pb = pb.streak === 9 && pb.blast === 4 && !pb.quiet && pb.clutch === 12 && pb.quick === 60 && Object.keys(beat).join() === 'streak' && Object.keys(beat2).join() === 'clutch';
+      o.save = sanitizeSave({}).pb.streak === 0 && sanitizeSave({ pb: { streak: 7, clutch: -4, kills: 'x' } }).pb.streak === 7 && sanitizeSave({ pb: { clutch: -4, kills: 'x' } }).pb.clutch === 0 && sanitizeSave({ pb: 3 }).pb.kills === 0;
+      const g = resMedalGap('silver', 0, 638, 600, 840), h = resMedalGap('bronze', 3, 850, 600, 840), i = resMedalGap('silver', 1, 500, 600, 840), k = resMedalGap('gold', 0, 500, 600, 840);
+      o.gap = g.next === 'gold' && /^39 s too slow for gold$|^38 s/.test(g.text) && h.next === 'silver' && /death too many and 1\d s too slow for silver/.test(h.text) && i.text === 'One death too many for gold' && k.next === null;
+      o.tips = /destroyer|clock/i.test(resTip('The destroyer left orbit', 'Charger strike')) && /Charger/.test(resTip('Out of reinforcements', 'Charger strike')) && resTip(null, null).length > 20;
+      // a loss: what killed you, a retry that drops on the same planet with nothing lost, and the way back to the ship
+      const run = (win, f) => { document.querySelectorAll('dialog').forEach(d => d.close()); startMission(3); G.started = true; G.state = 'play'; G.kills = 12; G.clock = 700; STATS.streak = 9; STATS.quick = 90; if (f) f(); G.result = win ? 'win' : 'lose'; endMission(); showResult.skip(); };
+      replaceSave({ level: 3, best: 3, tutDone: true, diffSet: true, xp: 700, samples: { c: 3, r: 0 }, war: { v: 2, s: 1, p: [100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], n: 1 } });
+      const q = s => document.querySelector('#resTerm ' + s), war = JSON.stringify(SAVE.war.p);
+      run(false, () => { G.deaths = 4; STATS.killers = { 'Charger strike': 3, 'Spitter acid': 1 }; STATS.hurt = { 'Charger strike': 300 }; });
+      o.loss = !!q('#retryBtn') && !!q('#againBtn') && /Charger/.test(q('#medal').textContent) && /Charger/.test(q('.rs-tip').textContent) && !q('#libFill') && !!q('#rr0') && ![...document.querySelectorAll('#resTerm .rs-row')].some(e => /Samples|interest/i.test(e.textContent));
+      const xp = SAVE.xp; q('#retryBtn').click(); // the button waits 0.6 s for keys only
+      o.retry = G.state === 'play' && G.level === 3 && G.kills === 0 && !document.getElementById('resTerm') && SAVE.xp === xp && JSON.stringify(SAVE.war.p) === war && STATS.streak === 0;
+      run(true, () => { G.awards = [{ id: 'a', name: 'Test medal', text: 'x', icon: '<path d="M0 0h9v9z"/>', pay: { c: 1, r: 0 } }]; });
+      const nx = resNext();
+      o.win = !q('#retryBtn') && q('#againBtn').textContent.includes(nx.info.name) && q('.rs-next').textContent.includes(nx.info.biome) && !!q('#libFill') && !!q('#warFill') && !!q('#medal .medal') && !!q('.rs-moments') && document.querySelectorAll('#resTerm #libFill').length === 1;
+      q('#againBtn').click(); o.next = G.level === nx.level && !!document.getElementById('shipTerm');
+      replaceSave(JSON.parse(keep)); startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.pb && r.save, 'personal bests keep the better value (health and time: the lower), flag only beaten records and survive bad saves');
+    check(r.gap && r.tips, 'the medal says what missed the next tier, and a loss gives a tip for its cause (' + JSON.stringify(r) + ')');
+    check(r.loss && r.retry, 'a loss names the killer, shows only what happened and retries the same planet without touching the war or XP');
+    check(r.win && r.next, 'a win names the next planet and its button goes there');
+  }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));

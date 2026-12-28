@@ -110,6 +110,16 @@ function resNext() {
   return { level: SAVE.level, info: warInfo(SAVE.level), fac: facInfo(warFaction(SAVE.level)), front: WAR_PATHS[P[k].path].front, k: P[k].k + 1 };
 }
 
+/* commendations sit under the ledger; when that column is the longer one and they fit under the assessment (the debrief may trade
+   places with them), they go there, so new ones are seen without scrolling and neither column is left half empty */
+function resBalance(root) {
+  const [L, R] = root.querySelectorAll('.t-scroll'), aw = L && L.querySelector('.rs-awb'), q = R && R.querySelector('.rs-intel'); if (!aw || root.clientWidth <= 900) return;
+  const H = c => c.lastElementChild.getBoundingClientRect().bottom - c.firstElementChild.getBoundingClientRect().top + 14, a = aw.offsetHeight + 16, l = H(L), h = H(R), qh = q ? q.offsetHeight + 16 : 0;
+  if (l <= L.clientHeight && l - h <= a) return;
+  if (h + a <= R.clientHeight) q ? q.before(aw) : R.append(aw);
+  else if (q && h - qh + a <= R.clientHeight) { q.before(aw); L.append(q); }
+}
+
 function showResult(win) {
   G.state = 'over'; input.active = false; clearKeys();
   if (showResult.stop) showResult.stop();
@@ -129,7 +139,7 @@ function showResult(win) {
     G.kills ? { k: 'Kills' + (STATS.best.kills ? tagBest : ''), sub: [G.shots && acc + '% accuracy', G.stratUsed && many(G.stratUsed, 'stratagem')].filter(Boolean).join(' · ') || 'Confirmed', v: G.kills, x: x.kills } : null,
     G.deaths ? { k: 'Deaths', sub: G.ffDeaths ? G.ffDeaths + ' by your own fire' : 'Reinforced ' + many(G.deaths, 'time'), v: G.deaths, vc: 'down' } : null,
     win ? earn.c + earn.r ? { k: 'Samples extracted', sub: 'Pay ×' + earn.mult, v: earn.c + earn.r, xh: pills(earn.c, earn.r), smp: 1 } : null
-      : G.samples ? { k: 'Samples lost', sub: G.salvage ? 'Half the common ones were salvaged' : 'Nothing could be salvaged', v: lostS, vc: lostS ? 'down' : '', xh: G.salvage ? pills(G.salvage, 0) : null, smp: 1 } : null,
+      : G.samples ? { k: 'Samples lost', sub: G.salvage ? 'Half the common salvaged' : 'Nothing salvaged', v: lostS, vc: lostS ? 'down' : '', xh: G.salvage ? pills(G.salvage, 0) : null, smp: 1 } : null,
     outN ? { k: 'Enemy sites cleared', sub: outN + ' of ' + w.outposts.length + ' on the planet', v: outN, x: outXp() || null } : null,
     poiN ? { k: 'Points of interest', sub: poiN + ' of ' + w.pois.length + ' on the planet', v: poiN } : null,
     { k: 'Mission time', sub: win && medal === 'gold' ? 'Gold medal bonus' : 'Of ' + fmtTime(missionLimit()), v: Math.round(clock), time: 1, x: x.medal || null },
@@ -153,10 +163,10 @@ function showResult(win) {
   const got = G.awards || [], soon = typeof awardsNext === 'function' ? awardsNext(got.length ? 1 : 2) || [] : [];
   const awardRow = (a, isNew) => '<div class="rs-aw' + (isNew ? ' new' : '') + '"><i>' + (/^\s*<svg/.test(a.icon || '') ? a.icon : '<svg viewBox="0 0 48 48">' + (a.icon || '') + '</svg>') + '</i><span><b>' + a.name + '</b><small>' + a.text + '</small></span>' +
     (isNew ? (a.pay ? pills(a.pay.c || 0, a.pay.r || 0) : '') : resTicks(a.at / a.of, a.at / a.of, 10) + '<em>' + a.at + ' / ' + a.of + '</em>') + '</div>';
-  const awards = got.length || soon.length ? TERM.div(got.length ? (got.length > 1 ? got.length + ' commendations earned' : 'Commendation earned') : 'Commendations', got.length ? '' : 'Closest') +
-    '<div class="rs-aws">' + got.slice(0, 4).map(a => awardRow(a, true)).join('') + (got.length > 4 ? '<p class="rs-none">and ' + (got.length - 4) + ' more</p>' : '') + soon.map(a => awardRow(a)).join('') + '</div>' : '';
+  const awards = got.length || soon.length ? '<div class="rs-awb' + (got.length ? ' got' : '') + '">' + TERM.div(got.length ? (got.length > 1 ? got.length + ' commendations earned' : 'Commendation earned') : 'Commendations', got.length ? '' : 'Closest') +
+    '<div class="rs-aws">' + got.slice(0, 4).map(a => awardRow(a, true)).join('') + (got.length > 4 ? '<p class="rs-none">and ' + (got.length - 4) + ' more</p>' : '') + soon.map(a => awardRow(a)).join('') + '</div></div>' : '';
   // the medal frame: the medal drops in when the count ends; a loss shows what killed you, a Daily Op its score
-  const gap = medal ? resMedalGap(medal, G.deaths, clock, gold, silver) : null, tierT = { gold: 'No deaths · under ' + fmtTime(gold), silver: '2 deaths · under ' + fmtTime(silver), bronze: 'Any extraction' };
+  const gap = medal ? resMedalGap(medal, G.deaths, clock, gold, silver) : null, tierT = { gold: 'No deaths · under ' + fmtTime(gold), silver: 'Max 2 deaths · under ' + fmtTime(silver), bronze: 'Any extraction' };
   const tiers = '<ul class="rs-tiers">' + ['gold', 'silver', 'bronze'].map(t => '<li class="' + t + '" data-m="' + t + '"><i></i><b>' + t + '</b><span>' + tierT[t] + '</span></li>').join('') + '</ul>';
   const why = (k, v, c) => v ? '<div class="t-kv"><span>' + k + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></div>' : '';
   const killer = statTop(STATS.killers), hurts = Object.keys(STATS.hurt).map(k => [k, STATS.hurt[k]]).filter(h => h[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -244,7 +254,7 @@ function showResult(win) {
   screen.scrollTop = 0; MTIP.prepare();
   const root = $('resTerm'), button = canRetry ? $('retryBtn') : $('againBtn'), live = () => button.isConnected;
   if (next && $('rsPl')) resPlanet($('rsPl'), next.level, next.info.pal);
-  pauseFade(root); // a column that scrolls fades at its foot (short windows)
+  resBalance(root); pauseFade(root); // a column that scrolls fades at its foot (short windows)
   // the count: steps run on timers; skip() runs the rest at once, without the per-row ticks
   const steps = [], timers = [];
   let fast = false, done = false, ready = false, gone = false;

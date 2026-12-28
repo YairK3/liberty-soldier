@@ -100,12 +100,12 @@ function receiptHtml(win) {
   if (!r || !WEAPONS[r.id]) return '';
   const k0 = STATS.wid === r.id ? Math.min(STATS.w0, r.k) : r.k - r.credit, lv0 = wpnLevelOf(k0), up = r.lv > lv0, gain = r.k - k0, maxed = !r.next;
   const extras = r.extras.map(v => '<small class="up">✔ ' + v + '</small>').join('');
-  if (maxed && !up) return extras ? '<div class="rs-prof">' + TERM.div('Field report') + extras + '</div>' : '';
+  if (!up && (maxed || gain <= 0)) return extras ? '<div class="rs-prof">' + TERM.div('Field report') + extras + '</div>' : '';
   const lo = ATT_XP[r.lv - 1] || 0, span = r.next ? r.next - lo : 1;
   const bar = resTicks(maxed ? 1 : Math.max(0, k0 - lo) / span, maxed ? 1 : (r.k - lo) / span, 20);
   const got = Object.keys(ATTACH).filter(id => ATTACH[id].lvl > lv0 && ATTACH[id].lvl <= r.lv), nxt = Object.keys(ATTACH).filter(id => ATTACH[id].lvl === r.lv + 1);
   return '<div class="rs-prof">' + TERM.div(up ? 'Weapon level up' : 'Weapon progress', gain ? '+' + gain + ' proficiency' : '') +
-    '<div class="rs-prof-w"><b>' + WEAPONS[r.id].name + '</b><span class="t-badge amber">' + (up ? 'LV ' + lv0 + ' → ' + r.lv : 'LV ' + r.lv) + '</span>' + bar + '<em>' + (maxed ? 'MAX' : r.k + ' / ' + r.next) + '</em></div>' +
+    '<div class="rs-prof-w"><b>' + WEAPONS[r.id].name + '</b><span class="t-badge amber">' + (up ? 'LV ' + lv0 + ' → ' + r.lv : 'LV ' + r.lv) + '</span>' + bar + '<em>' + (maxed ? 'MAX' : (r.k - lo) + ' / ' + span) + '</em></div>' +
     got.map(id => '<div class="rs-att">' + attSvg(id) + '<span><b>' + ATTACH[id].name + '</b><small>' + ATTACH[id].tip + '</small></span><em>Unlocked</em></div>').join('') +
     (nxt.length ? '<small>' + (r.next - r.k) + ' to go for ' + nxt.map(id => ATTACH[id].name).join(' and ') + '</small>' : '') + extras + '</div>';
 }

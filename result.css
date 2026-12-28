@@ -367,11 +367,11 @@ body.fx-low #resTerm { backdrop-filter: none; -webkit-backdrop-filter: none; bac
   .rs-h2 { font-size: 16px; padding-bottom: 7px; }
   .rs-h2::before { height: 14px; }
   #resTerm .rs-ledger { padding-bottom: 10px; }
-  #resTerm .rs-row { min-height: 38px; padding-top: 3px; padding-bottom: 3px; }
+  #resTerm .rs-row, #resTerm .rs-row.st, #resTerm .rs-row.op { min-height: 29px; padding-top: 2px; padding-bottom: 2px; } #resTerm .rs-row::before { top: 6px; bottom: 6px; }
   #resTerm .rs-k small { margin-top: 3px; }
   #resTerm .rs-v { font-size: 20px; }
-  #resTerm .rs-row.mult { min-height: 34px; }
-  #resTerm .rs-row.total { min-height: 50px; margin-top: 8px; }
+  #resTerm .rs-row.mult { min-height: 29px; }
+  #resTerm .rs-row.total { min-height: 42px; margin-top: 8px; }
   #resTerm .rs-row.total .rs-v, #resTerm .rs-row.total .rs-x { font-size: 21px; }
   #resTerm .rs-medal { min-height: 112px; padding: 12px 18px; }
   #resTerm #medal .medal i, #resTerm .rs-await > i { width: 70px; height: 70px; }
@@ -390,7 +390,6 @@ body.fx-low #resTerm { backdrop-filter: none; -webkit-backdrop-filter: none; bac
   .rs-sub { height: 28px; padding-bottom: 8px; }
   #resTerm .rs-rank { height: 38px; }
   #resTerm .t-body { padding: 10px 20px 8px; }
-  #resTerm .rs-row { min-height: 34px; }
   #resTerm .rs-k small { font-size: 10px; }
   #resTerm .rs-row.total { min-height: 44px; }
   #resTerm .rs-medal { min-height: 100px; padding: 10px 16px; }
@@ -426,7 +425,10 @@ body.fx-low #resTerm { backdrop-filter: none; -webkit-backdrop-filter: none; bac
 @media (max-height: 800px) {
   .rs-body > .t-view { gap: 9px; }
   #resTerm .rs-event { padding: 7px 18px; } #resTerm .rs-event > i svg { width: 40px; height: 40px; } #resTerm .rs-event b { font-size: 25px; } #resTerm .rs-event small { margin-top: 3px; font-size: 14px; }
-  #resTerm .rs-mo { padding: 7px 13px; } #resTerm .rs-mo > b { margin: 4px 0 3px; font-size: 22px; } #resTerm .rs-mo > em { top: 22px; right: 9px; } #resTerm .rs-mo > span { font-size: 13px; }
+  #resTerm .rs-mo { padding: 7px 13px; } #resTerm .rs-mo > b { margin: 4px 0 3px; font-size: 22px; } #resTerm .rs-mo > span { font-size: 13px; }
+  #resTerm .rs-mo { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 10px; } #resTerm .rs-mo > small { grid-column: 1 / -1; } #resTerm .rs-mo > b { margin-bottom: 0; } #resTerm .rs-mo > em { top: 4px; right: 6px; font-size: 10px; }
+  /* the ledger's small print moves beside the name */
+  #resTerm .rs-k { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; } #resTerm .rs-k small { flex: 0 1 auto; min-width: 0; margin: 0; } #resTerm .rs-pb { margin-left: 0; }
   #resTerm .rs-medal { min-height: 96px; padding: 9px 16px; } #resTerm .rs-xp { padding: 8px 12px; } #resTerm .rs-xp p { margin-top: 6px; } #resTerm .rs-goal { padding-top: 5px; padding-bottom: 5px; } #resTerm .rs-gi { width: 36px; height: 36px; }
   #resTerm .rs-next { min-height: 50px; } #resTerm .rs-next canvas { width: 50px; height: 50px; } #resTerm .rs-nx-n b { font-size: 20px; } #resTerm .rs-back { height: 44px; font-size: 14px; } #resTerm .rs-cmd { gap: 8px; } #resTerm .rs-tip p { font-size: 15px; line-height: 1.2; }
   #resTerm .rs-none { padding-top: 6px; padding-bottom: 7px; }
