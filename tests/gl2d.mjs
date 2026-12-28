@@ -52,6 +52,17 @@ const results = await page.evaluate(async (only) => {
       g.setLineDash([22, 14]); g.lineWidth = 5; g.strokeStyle = '#f64'; g.beginPath(); g.moveTo(190, 200); g.lineTo(330, 210); g.lineTo(250, 330); g.closePath(); g.stroke(); g.setLineDash([]);
       g.lineWidth = 0.4; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(350, 190); g.lineTo(500, 250); g.moveTo(350, 250); g.lineTo(500, 190); g.stroke();
       g.lineWidth = 6; g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.7)'; g.beginPath(); for (let i = 0; i < 6; i++) { g.moveTo(360 + i * 24, 290); g.lineTo(372 + i * 24, 350); } g.stroke(); g.lineCap = 'butt'; },
+    darts(g) { bg(g); // small outlines that aren't convex: arrowheads, chevrons, a bolt, a star that crosses itself
+      const dart = (x, y, a, s) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s); g.beginPath(); g.moveTo(13, 0); g.lineTo(-5, -9); g.lineTo(-1, 0); g.lineTo(-5, 9); g.closePath(); g.stroke(); g.fill(); g.restore(); };
+      g.lineWidth = 1.5; for (let i = 0; i < 24; i++) { g.globalAlpha = i < 12 ? 1 : 0.5; g.strokeStyle = 'rgba(0,0,0,.4)'; g.fillStyle = 'hsl(' + i * 15 + ',80%,60%)'; dart(30 + (i % 12) * 40, i < 12 ? 40 : 100, i * 0.53, 0.6 + (i % 5) * 0.4); } g.globalAlpha = 1;
+      const poly = (x, y, k, P) => { g.beginPath(); P.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](x + q[0] * k, y + q[1] * k)); g.closePath(); g.fill(); };
+      g.fillStyle = 'rgba(255,230,90,.6)'; poly(40, 160, 1, [[30, 0], [0, 50], [25, 50], [10, 110], [70, 35], [40, 35], [60, 0]]); poly(150, 160, 1, [[0, 0], [80, 0], [80, 80], [50, 80], [50, 30], [0, 30]]); poly(270, 160, 1, [[0, 0], [90, 0], [90, 100], [0, 100], [0, 70], [60, 70], [60, 30], [0, 30]]);
+      const star = []; for (let i = 0; i < 5; i++) star.push([Math.cos(i * TAU * 0.4) * 50, Math.sin(i * TAU * 0.4) * 50]); poly(430, 210, 1, star); g.fillStyle = 'rgba(90,200,255,.6)'; poly(400, 320, 0.9, star); g.beginPath(); star.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](90 + q[0], 325 + q[1])); g.fill('evenodd'); },
+    flat(g) { bg(g); const F = GLX.flat(atlas, 255, 255, 255), R = GLX.flat(atlas, 255, 60, 30, 0.7); // one cell as an outline in one colour, and sprites placed by GLX.sprite
+      for (let i = 0; i < 8; i++) { g.globalAlpha = 1; g.drawImage(atlas, (i % 4) * 64, (i >> 2) * 64, 64, 64, 20 + i * 60, 20, 50, 50); g.globalAlpha = 0.6; g.drawImage(F, (i % 4) * 64, (i >> 2) * 64, 64, 64, 20 + i * 60, 90, 50, 50); g.drawImage(R, (i % 4) * 64, (i >> 2) * 64, 64, 64, 20 + i * 60, 160, 50, 50); }
+      for (let i = 0; i < 8; i++) { const sx = (i % 4) * 64, sy = (i >> 2) * 64, co = Math.cos(i), sn = Math.sin(i), x = 45 + i * 60; g.globalAlpha = i & 1 ? 0.5 : 1; g.save(); g.translate(0, 280); g.scale(1, 0.8);
+        if (g.gl) { [sx, sy, 64, 64, x, 10, 60, 40, co, sn].forEach((v, k) => { GLX.Q[k] = v; }); GLX.sprite(g, g, atlas, false); } else { g.transform(co, sn, -sn, co, x, 10); g.drawImage(atlas, sx, sy, 64, 64, -30, -20, 60, 40); } g.restore(); }
+      g.globalAlpha = 1; },
     polys(g) { bg(g); const star = (x, y, r) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - 1.57, q = i % 2 ? r * 0.45 : r; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); };
       g.fillStyle = 'rgba(255,210,60,.85)'; star(80, 80, 60); g.fill(); g.strokeStyle = '#420'; g.lineWidth = 3; g.stroke();
       g.fillStyle = 'rgba(80,160,255,.6)'; g.beginPath(); g.arc(240, 80, 60, 0, TAU); g.arc(240, 80, 30, 0, TAU, true); g.fill(); // a ring (hole by winding)
