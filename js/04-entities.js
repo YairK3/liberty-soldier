@@ -187,7 +187,7 @@ function throwGrenade() {
 function useStim() {
   const p = G.player;
   if (p.dead || p.stims <= 0 || (p.hp >= 100 && !(hasModule('medical') && p.stam < 1) && !injNeedsStim(p))) return; // with the Medical Bay a stim at full health still refills stamina; a stim also fixes hurt limbs and bleeding
-  p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); if (hasModule('medical')) p.stam = 1; injStim(p); if (hasBooster('rush')) { p.rushT = 6; p.stam = 1; } // Adrenal Dose booster (06e)
+  p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); blaStim(p); if (hasModule('medical')) p.stam = 1; injStim(p); if (hasBooster('rush')) { p.rushT = 6; p.stam = 1; } // Adrenal Dose booster (06e)
   burst(p.x, p.y, 12, '#7dff8a', 80, 0.6, 3);
 }
 /* melee: V or middle mouse. Hits every alien in an arc in front of the soldier. */
@@ -264,13 +264,13 @@ function hurtPlayer(dmg, quiet, sx, sy, cause) {
     const ab = Math.min(k.sh, dmg); k.sh -= ab; dmg -= ab; k.shT = k.def.delay; k.hitT = 0.15;
     COMBAT.damage(p, src, 0, ab);
     if (k.sh <= 0) { p.shieldLostT = G.time + 1.25; msg('Shield down!', '#4fc3ff'); AU.play('shieldbreak'); }
-    if (dmg <= 0) { if (!quiet) AU.play('shieldhit'); return; }
+    if (dmg <= 0) { if (!quiet) { AU.play('shieldhit'); blaHit(p, ab, sx, sy, src, true); } return; }
   }
   const hpBefore = p.hp;
   p.hp -= dmg; p.calmT = 0; G.lastHit = src;
   COMBAT.damage(p, src, Math.min(hpBefore, dmg));
   if (hpBefore >= 35 && p.hp < 35 && p.hp > 0) bark('lowhp'); p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
-  if (!quiet) { G.shake = Math.max(G.shake, clamp(4 + dmg * 0.25, 3, 14)); AU.play('hurt'); burst(p.x, p.y, 6, '#d33', 90, 0.4, 3); if (dmg >= 30) AU.muffle(0.4); }
+  if (!quiet) { blaHit(p, dmg, sx, sy, src); /* 04n-blast */ AU.play('hurt'); burst(p.x, p.y, 6, '#d33', 90, 0.4, 3); if (dmg >= 30) AU.muffle(0.4); }
   if (sx != null) { const h = HITDIR[hitIdx]; hitIdx = (hitIdx + 1) % HITDIR.length; h.ang = Math.atan2(sy - p.y, sx - p.x); h.t = 0.8; }
   if (p.hp <= 0) killPlayer();
 }
@@ -366,19 +366,17 @@ function updatePlayer(dt) {
   if (p.pack) updatePack(p, dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
   p.meleeT = Math.max(0, p.meleeT - dt); p.swing = Math.max(0, p.swing - dt); p.climbT = Math.max(0, (p.climbT || 0) - dt);
-  if (p.hp < 35) { p.heartT = (p.heartT || 0) - dt; if (p.heartT <= 0) { p.heartT = 0.9; AU.play('heart'); } }
   if (p.healT > 0) { p.healT -= dt; p.hp = Math.min(100, p.hp + 100 * dt); }
   updateInjury(p, dt); // limb injuries: aim sway, bleeding (04c-injury)
+  blaHurt(p, dt); // how a hit moves him, the heartbeat, getting up after a fling (04n-blast)
 
   // aim
   { const m = screenToWorld(mouse.sx, mouse.sy); p.ang = closeAim(p,m) + (p.sway || 0); }
 
   // ragdoll (flung by a blast), dive and getting up: no other actions
   if (p.ragT > 0) {
-    if (G.world.h25) { ragStep25(p, dt); return; } // 2.5D: flung through the air, off ledges too (04k)
-    p.ragT -= dt; p.ragAng += p.spin * dt; p.x += p.rvx * dt; p.y += p.rvy * dt;
-    const f = Math.pow(0.03, dt); p.rvx *= f; p.rvy *= f; p.vx = p.vy = 0; pushOut(p, p.r, 380);
-    if (p.ragT <= 0) for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 1, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; }
+    if (blaRolling(p, dt)) return; // rolling out of the fall (04n-blast)
+    if (G.world.h25) ragStep25(p, dt); else blaRag(p, dt); // flung through the air: over real ground, off ledges too (04k), or the flat arc (04n-blast)
     return;
   }
   if (G.world.h25 && p.z > 0 && p.jumpT <= 0) { h25Fall(p, dt); if (p.dead) return; } // 2.5D: falling after a dive off an edge (04m)
@@ -766,7 +764,7 @@ function updateBreaches(dt) {
 const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
 function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; if (G.world.h25 && !(a.alpha && a.state === CANTOR.pulse) && !s25Reach(a)) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return;
-  const hp0 = p.hp; hurtPlayer(dmg, false, a.x, a.y, a.alpha ? (a.state === CANTOR.pulse ? 'Cantor resonance' : 'Cantor charge') : a.d.name + ' strike');
+  const hp0 = p.hp; BLA.by = a; hurtPlayer(dmg, false, a.x, a.y, a.alpha ? (a.state === CANTOR.pulse ? 'Cantor resonance' : 'Cantor charge') : a.d.name + ' strike'); BLA.by = null;
   if (!p.dead) injHit(hp0 - p.hp, a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 'heavy' : Math.abs(angDiff(p.ang, Math.atan2(a.y - p.y, a.x - p.x))) < 1 ? 'front' : 'side'); } // heavy hits can injure a limb
 /* Descant (flyer): ignores rocks, circles you, then screeches, hovers 0.6 s (its dive spot shows as a growing shadow) and dives
    through that spot; one hit, then it climbs away. Only one Descant starts a dive every 0.5 s. a.h = drawn height. Writes FLY. */
@@ -1333,7 +1331,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
     const d = Math.sqrt(d2(x, y, a.x, a.y));
     if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
   }
-  if (G.world.h25) blastLift(x, y, r); // and light bugs that lived are thrown
+  blaBodies(x, y, r, bz); // everybody still standing is pushed, thrown or flinches (04n-blast)
   for (const nst of G.world.nests) {
     if (nst.dead || d2(x, y, nst.x, nst.y) > (r + 140) ** 2) continue;
     for (const h of nst.holes) { if (h.dead) continue; const d = Math.sqrt(d2(x, y, h.x, h.y)); if (d < r + h.r) damageHole(nst, h, dmg * (1 - 0.5 * d / (r + h.r))); }
@@ -1355,7 +1353,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
     const d = Math.sqrt(d2(x, y, p.x, p.y));
     if (d < r + p.r) {
       const dealt = dmg * (1 - 0.5 * d / (r + p.r)) * 0.45 * (p.diveT > 0 || p.proneT > 0 ? 0.5 : 1) * (ffMul == null ? 1 : ffMul) * (armourHas('lining') ? 0.5 : 1) * (h25 ? s25Cover(x, y, p.x, p.y, s25PlayerMid(p), bz) : 1); // diving halves blast damage, so does Blast Lining; 2.5D: so does ground in between
-      const hp0 = p.hp; G.hitBy = blastCause || 'your own explosion'; hurtPlayer(dealt, false, x, y); G.hitBy = null;
+      const hp0 = p.hp; G.hitBy = blastCause || 'your own explosion'; BLA.kind = 'blast'; hurtPlayer(dealt, false, x, y); BLA.kind = null; G.hitBy = null;
       p.vx += (p.x - x) / (d || 1) * 300; p.vy += (p.y - y) / (d || 1) * 300;
       if (dealt >= 15 && hp0 - p.hp >= 8 && !p.dead && !armourHas('lining')) { // ragdoll: flung away, spinning (not when the shield pack soaked it)
         p.ragT = 0.6; p.diveT = 0; p.proneT = 0; p.ragAng = p.ang;
@@ -1365,6 +1363,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
       if (!p.dead) injHit(hp0 - p.hp, 'blast', d < (r + p.r) * 0.45); // a blast at your feet hurts a leg, farther out an arm
     }
   }
+  blaNear(p, x, y, r); // near misses rock him, close ones ring in his ears (04n-blast)
   if (h25) s25Dig(x, y, r, bk, bz); // 2.5D: the hole it leaves (04l)
 }
 
@@ -1396,6 +1395,7 @@ function updateEffects(dt) {
   G.windA += dt * 0.05; G.wind.x = Math.cos(G.windA) * 16; G.wind.y = Math.sin(G.windA) * 7 - 5;
   for (let i = G.booms.length - 1; i >= 0; i--) { const b = G.booms[i]; b.t += dt; if (b.t >= b.max) G.booms.splice(i, 1); }
   updateSmokes(dt);
+  blaStep(dt); // pushes on their way, loose things in the air (04n-blast)
   if (G.world.h25) updateBodies25(dt); // 2.5D: flying and sliding bodies (04k)
   // grenades
   for (let i = G.nades.length - 1; i >= 0; i--) {

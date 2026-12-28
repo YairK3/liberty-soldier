@@ -186,6 +186,7 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   // where the body is: gait bob and sway, breathing, bite, wind-up, leap, hits
   let ox = jo.x, oy = jo.y, oz = (Math.cos(tw * 2) * (hvy ? 0.022 : 0.035) - 0.01) * R * gm + Math.sin(now * (T.brf || 2.3) + leg * 5) * T.br * 0.6 * R * (1 - gm), fwd = 0, fup = 0;
   { const w = Math.sin(tw) * T.sway * 0.5 * R * gm; ox -= sh * w; oy += ch * w; }
+  oz += jo.z || 0; // ducking, lying (04n-blast)
   if (a.stag > 0) { const w = Math.sin(now * 40) * 0.06 * R; ox -= sh * w; oy += ch * w; oz -= 0.05 * R; }
   if (a.bite > 0) { const q = 1 - a.bite / 0.16; fwd = -0.07 * q; fup = 0.13 * q; oz += 0.04 * R * q; } else if (a.lunge > 0) { const q = a.lunge / 0.12; fwd = 0.16 * q; fup = -0.05 * q; }
   if (wind) { fwd = -0.05; ox -= ch * 0.06 * R; oy -= sh * 0.06 * R; oz -= 0.05 * R; ox += Math.sin(now * 53) * 0.012 * R; }
@@ -194,7 +195,7 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   if (s < 1) oz -= (1 - s) * (T.hz[0] + 0.35) * R;
   if (Math.sin(now * 1.3 + leg * 9) > 0.94) fwd += Math.sin(now * 41) * 0.012;
   const far = AQ.simpleLegs || R * SCALE * DPR < 9;
-  sw25Pose(a, T, R, ox, oy, oz, leap ? 1 : 0, s < 1 ? s : 0);
+  sw25Pose(a, T, R, ox, oy, oz, leap || a.air ? 1 : 0, s < 1 ? s : 0);
   const B = SW25B, gx = a.x + ox, gy = a.y + oy; B.x = gx; B.y = p25y(gy, oz); S.X = B.x; S.Y = B.y; S.Z = oz;
   // the head may only move apart from the rear when it is on the near side (the front layer is cut away behind the rear)
   const op = clamp(0.35 + sh * 1.2, 0, 1); B.fx = ch * fwd * R * op; B.fy = (sh * fwd * P25.sp - fup * P25.cp) * R * op;

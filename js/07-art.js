@@ -1287,15 +1287,16 @@ function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the 
 }
 /* sprite offsets from hitReact / the skitter bite (04-entities): a jolt back along the hit, a wobble while staggered, a
    rear-back and snap forward for the bite. Shared object, read at once. */
-const JOLT = { x: 0, y: 0, r: 0, sx: 1, sy: 1 };
+const JOLT = { x: 0, y: 0, r: 0, sx: 1, sy: 1, z: 0 }; // z: the body's height, 2.5D only
 function bugJolt(a, R) {
-  const J = JOLT; J.x = J.y = J.r = 0; J.sx = J.sy = 1;
+  const J = JOLT; J.x = J.y = J.r = J.z = 0; J.sx = J.sy = 1;
   const big = (a.d && a.d.hvy) || a.type === 'brute' || a.type === 'charger' || a.type === 'titan';
   if (a.jolt > 0) { const k = a.jolt / 0.09, m = R * (big ? 0.07 : 0.26) * k; J.x += a.jx * m; J.y += a.jy * m; J.sx = 1 - 0.08 * k; J.sy = 1 + 0.06 * k; }
   if (a.stag > 0) J.r = Math.sin(G.t * 40) * 0.12;
   const c = Math.cos(a.ang), sn = Math.sin(a.ang);
   if (a.bite > 0) { const m = -R * 0.22 * (1 - a.bite / 0.16); J.x += c * m; J.y += sn * m; J.sy *= 1.06; }
   else if (a.lunge > 0) { const m = R * 0.45 * (a.lunge / 0.12); J.x += c * m; J.y += sn * m; J.sx *= 1.1; }
+  blaJolt(a, J, R); // ducking, rocking, scrambling up (04n-blast)
   return J;
 }
 function drawAlien(a) {
