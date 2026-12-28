@@ -186,6 +186,7 @@ function supDiscTurn(b, nx, ny, x, y) { // off a surface with normal nx, ny at x
     const sp = Math.hypot(b.vx, b.vy), va = Math.atan2(b.vy, b.vx); let best = 0, bd = 1e9;
     queryAliens(b.x, b.y, 380);
     for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (!supLive(a) || a.d.fly) continue; const D = Math.hypot(a.x - b.x, a.y - b.y); if (D < a.r + 12 || D > 380) continue; const o = angDiff(va, Math.atan2(a.y - b.y, a.x - b.x)); if (Math.abs(o) < SUP_DISC.nudge && D < bd && supClear(b.x, b.y, groundZ(b.x, b.y) + 16, a.x, a.y, supMid(a) + 6)) { bd = D; best = o; } }
+    if (!best) { const p = G.player, o = angDiff(va, Math.atan2(p.y - b.y, p.x - b.x)); if (Math.abs(o) < 0.4) best = o; } // nobody there: toward him, so a straight throw at a rock comes straight back
     if (best) { b.vx = Math.cos(va + best) * sp; b.vy = Math.sin(va + best) * sp; }
   }
   sparkHit(b.x, b.y, -b.vx, -b.vy, 6, 'a'); addLight(b.x, b.y, 110, '255,200,120', 0.08, 0.9); AU.play('shieldhit', 0, b.x, b.y);

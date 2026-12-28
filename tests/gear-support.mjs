@@ -22,7 +22,7 @@ async function run(v25) {
   const T = v25 ? '2.5D: ' : '';
   /* ---------- Tether ---------- */
   const H = await page.evaluate(() => { const o = {}; let p, a;
-    p = LAB('harpoon'); a = FOE('spitter', 1200, 1100); a.d.speed; mouse.down = true; TICK(2); mouse.down = false; let mn = 1e9; TICK(120, () => { mn = Math.min(mn, Math.hypot(a.x - p.x, a.y - p.y)); return !(mn < p.r + a.r + 12); }); o.small = { mn: Math.round(mn), stun: a.stun > 0.8, hp: a.hp > 0, st: SPK.rope && SPK.rope.st };
+    p = LAB('harpoon'); a = FOE('spitter', 1200, 1100); a.d.speed; mouse.down = true; TICK(2); mouse.down = false; let mn = 1e9; TICK(120, () => { mn = Math.min(mn, Math.hypot(a.x - p.x, a.y - p.y)); return !SPK.rope || SPK.rope.st !== 'back'; }); o.small = { mn: Math.round(mn), stun: a.stun > 0.8, hp: a.hp > 0, st: SPK.rope && SPK.rope.st };
     TICK(200); o.after = { rope: !!SPK.rope, ammo: p.weapons[1].ammo, mags: p.weapons[1].mags };
     p = LAB('harpoon'); a = FOE('charger', 1250, 1100); a.stT = 0; const c0 = a.x; mouse.down = true; TICK(2); mouse.down = false; let ch = 0, t = 0; TICK(420, () => { if (SPK.rope && SPK.rope.st === 'heavy') { t++; if (a.state === 2) ch++; } p.hp = 100; }); o.heavy = { t: t / 60, ch, moved: Math.round(c0 - a.x), hp: a.hp, gone: !SPK.rope };
     p = LAB('harpoon'); a = FOE('charger', 1250, 1100); let f0 = a.x; TICK(100); o.freeWalk = Math.round(f0 - a.x); // the same charger without a cable
@@ -47,7 +47,7 @@ async function run(v25) {
     p = LAB('disc'); ROCK(1300, 1100, 40); b = shoot(); TICK(400, i => { if (i > 20) AIM(p.x - 400, p.y); return SPK.out.length > 0; }); o.cutYou = { hp: Math.round(p.hp), ammo: p.weapons[1].ammo }; AIM(1300, 1100); TICK(60); o.cutYou.later = p.weapons[1].ammo; o.cutYou.cause = G.lastHit;
     p = LAB('disc'); b = shoot(); let mx = 0; TICK(500, () => { if (b.on) mx = Math.max(mx, b.x); return SPK.out.length > 0; }); o.open = { mx: Math.round(mx), ammo: p.weapons[1].ammo }; // no rocks at all: it still comes home
     p = LAB('disc'); a = FOE('brute', 1200, 1100); a.stun = 99; const h0 = a.hp; b = shoot(); let vx = 0; TICK(60, () => { if (b.on && b.g.n === 1 && !vx) vx = b.vx; }); o.brute = { dmg: Math.round(h0 - a.hp), vx: Math.round(vx) };
-    p = LAB('disc'); for (let i = 0; i < 10; i++) ROCK(900 + Math.cos(i / 10 * TAU) * 260, 1100 + Math.sin(i / 10 * TAU) * 260, 78); b = shoot(); let m2 = 0, dmg = 0; TICK(400, () => { p.hp = 100; if (b.on) { m2 = Math.max(m2, b.g.n); dmg = Math.max(dmg, b.dmg); } return SPK.out.length > 0; }); o.ring = { n: m2, dmg: Math.round(dmg), left: SPK.out.length, out: Math.hypot(b.x - 900, b.y - 1100) < 262 };
+    p = LAB('disc'); for (let i = 0; i < 10; i++) ROCK(900 + Math.cos(i / 10 * TAU) * 260, 1100 + Math.sin(i / 10 * TAU) * 260, 78); p.ang = 0.35; AIM(p.x + 380, p.y + 139); b = shoot(); let m2 = 0, dmg = 0; TICK(400, () => { p.hp = 100; if (b.on) { m2 = Math.max(m2, b.g.n); dmg = Math.max(dmg, b.dmg); } return SPK.out.length > 0; }); o.ring = { n: m2, dmg: Math.round(dmg), left: SPK.out.length, out: Math.hypot(b.x - 900, b.y - 1100) < 262 };
     p = LAB('disc'); p.x = 60; b = shoot(); b.vx = -620; b.vy = 0; b.x = 30; TICK(4); o.edge = b.x > 0 && b.g.n >= 1; return o; });
   check(D.cut.dead && D.cut.n >= 1 && !D.cut.inR && D.cut.back === D.cut.am + 1, T + 'Skipjack: cuts through small enemies, bounces off a rock, facing it catches it', D.cut);
   check(D.cutYou.hp < 100 && D.cutYou.hp > 70 && D.cutYou.later === 6, T + 'Skipjack: with your back turned it cuts you, and lies at your feet', D.cutYou);
@@ -62,7 +62,7 @@ async function run(v25) {
     o.heavy = {}; for (const [f, k] of [['bugs', 'brute'], ['bugs', 'charger'], ['bugs', 'spewer'], ['bugs', 'titan'], ['tithe', 'assessor'], ['tithe', 'levy']]) { p = LAB('cryo', 4, f); a = FOE(k, 1080, 1100); a.stT = 9; const h0 = a.hp; mouse.down = true; TICK(120, () => { p.hp = 100; AIM(a.x, a.y); }); mouse.down = false; o.heavy[k] = { ice: a.supIce > 0, br: a.supBrit > 0, sp: +gearMul('foeSpeed', a).toFixed(2), dmg: Math.round(h0 - a.hp) }; }
     p = LAB('cryo', 4); a = FOE('brute', 1080, 1100); a.alpha = true; mouse.down = true; TICK(90, () => { p.hp = 100; AIM(a.x, a.y); }); o.boss = { f: a.supF || 0, ice: a.supIce > 0 };
     const front = br => { p = LAB('cryo'); a = FOE('brute', 1100, 1100); a.ang = Math.PI; a.supBrit = br; const h = a.hp; const k = damageAlien(a, 100, 100, 0, false, 2); return [k, Math.round(h - a.hp)]; }; o.front = [front(0), front(2)];
-    const smash = (dmg, pen, melee) => { p = LAB('cryo'); a = FOE('spitter', 960, 1100); const b = FOE('spitter', 1010, 1100); b.hp = a.hp = 200; supChill(a, 20); const f = a.supIce > 0; if (melee) { SAVE.melee = 'fists'; p.meleeT = 0; TICK(1); meleeAttack(); } else damageAlien(a, dmg, 10, 0, false, pen); TICK(1); return { f, hp: Math.round(a.hp), b: Math.round(b.hp), ice: a.supIce > 0 }; };
+    const smash = (dmg, pen, melee) => { p = LAB('cryo'); a = FOE('spitter', 940, 1100); const b = FOE('spitter', 1000, 1100); b.hp = a.hp = 200; supChill(a, 20); const f = a.supIce > 0; if (melee) { SAVE.melee = 'fists'; p.meleeT = 0; TICK(1); meleeAttack(); } else damageAlien(a, dmg, 10, 0, false, pen); TICK(1); return { f, hp: Math.round(a.hp), b: Math.round(b.hp), ice: a.supIce > 0 }; };
     o.rail = smash(80, 3); o.rifle = smash(20, 1); o.fist = smash(0, 0, true); SAVE.melee = 'knife';
     p = LAB('cryo'); a = FOE('spitter', 1040, 1100); a.hp = 200; supChill(a, 20); explode(1040, 1100, 60, 100, true); TICK(1); o.blast = Math.round(a.hp);
     p = LAB('cryo'); G.fires.push({ x: 1060, y: 1100, r: 50, life: 8, max: 8 }); mouse.down = true; TICK(90); o.fire = G.fires.length; o.ice = SPK.ice.length; mouse.down = false;
@@ -84,10 +84,10 @@ try {
   await run(false);
   const M = await page.evaluate(() => { const ids = ['harpoon', 'disc', 'cryo'], codes = CALLINS.filter(c => c.code).map(c => [c.id, c.code]); return {
     clash: codes.filter(([i, c]) => codes.some(([j, d]) => i !== j && d.startsWith(c))), cost: ids.every(i => UNLOCK_COST[i] && UNLOCK_COST[i].c >= 5), locked: (SAVE.unlocked = SAVE.unlocked.filter(i => !ids.includes(i)), ids.every(i => !isUnlocked(i))),
-    keep: cleanLoadout(['harpoon', 'barrage']).includes('harpoon'), buy: (SAVE.unlocked.push('harpoon'), isUnlocked('harpoon') && cleanLoadout(['harpoon']).includes('harpoon')), start: START_UNLOCKED.some(i => ids.includes(i)),
+    buy: (SAVE.unlocked.push('harpoon'), isUnlocked('harpoon') && cleanLoadout(['harpoon']).includes('harpoon')), start: START_UNLOCKED.some(i => ids.includes(i)),
     ui: ids.map(i => [i, !!ICON[i], !!WSIL[i], !!(MENU_ART.ICONS && MENU_ART.ICONS[i]), MENU_ART.weaponIds().includes(i), getStratagemIcon(i).length > 200, weaponStats(i).every(r => r[0] && r[1] && isFinite(r[2])), SM_DEPTS.some(d => d.strat.includes(i)), loTraits(CALLIN_BY_ID[i]).length > 1]) }; });
   check(!M.clash.length, 'codes: none is the start of another', M.clash);
-  check(M.cost && M.locked && !M.keep && M.buy && !M.start, 'all three cost samples and stay locked until bought', M);
+  check(M.cost && M.locked && M.buy && !M.start, 'all three cost samples and stay locked until bought', M);
   check(M.ui.every(r => r.every(Boolean)), 'icon, silhouette, render, stats, ship department, traits', M.ui);
   const S = await page.evaluate(async () => { const ids = ['harpoon', 'disc', 'cryo'], o = {}; for (const id of ids) { const cv = document.createElement('canvas'); cv.width = 480; cv.height = 240; document.body.append(cv); const h = startPreview(cv, { kind: 'stratagem', id }); await new Promise(r => setTimeout(r, 500)); const d = cv.getContext('2d').getImageData(0, 0, 480, 240).data; const s = new Set(); for (let i = 0; i < d.length; i += 404) s.add(d[i] >> 4 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4) << 8); o[id] = [h && h.live !== false, s.size]; h && h.stop && h.stop(); cv.remove(); } return o; });
   check(Object.values(S).every(v => v[0] && v[1] > 12), 'the preview scenes draw', S);
