@@ -1132,7 +1132,7 @@ function updateAliens(dt) {
         if (a.stT <= 0) { a.state = 0; a.stT = 2.2; a.stun = 1.1; } // winded after a charge
       }
     }
-    const tac = ground && a.aggro && pAlive && !G.tut && !searching && !committed && !a.state && !(a.bite > 0) && !(a.calling > 0) && !a.lure && !a.prey && !a.alpha && tactSteer(a, dt, p, dx, dy, dist, wantX, wantY, spd); // 04n-tactics
+    const tac = ground && a.aggro && pAlive && !G.tut && (!searching || tactLink(a)) && !committed && !a.state && !(a.bite > 0) && !(a.calling > 0) && !a.lure && !a.prey && !a.alpha && tactSteer(a, dt, p, dx, dy, dist, wantX, wantY, spd); // 04n-tactics
     if (tac) { wantX = TAC.x; wantY = TAC.y; spd = TAC.s; }
     if (ground && !G.tut && !committed && !a.state && !(a.bite > 0) && spd > 0 && (wantX || wantY)) {
       const goal = a.lure || a.prey || (!a.aggro && !inspecting && a.rally);
