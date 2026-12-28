@@ -1238,7 +1238,7 @@ function showResult(win) {
     win ? { k: 'Samples extracted', sub: (rec.lostC || 0) + ' common · ' + (rec.lostR || 0) + ' rare × ' + earn.mult + ' pay', v: earn.c + earn.r, xh: pills(earn.c, earn.r), smp: 1 }
       : { k: 'Samples lost', sub: 'Half of ' + (rec.lostC || 0) + ' common salvaged · ' + (rec.lostR || 0) + ' rare lost', v: lostS, vc: lostS ? 'down' : '', xh: G.salvage ? pills(G.salvage, 0) : null, smp: 1 },
     ...outRows().map(r => ({ k: r[0], sub: 'Of ' + w.outposts.length + ' installation' + (w.outposts.length > 1 ? 's' : '') + ' on the planet', v: r[1], x: outXp() || null })),
-    ...poiRows().map(r => ({ k: 'Points of interest', sub: r[0] + ' · ' + w.pois.length + ' on the planet', v: r[1] })),
+    ...poiRows().map(r => ({ k: 'Points of interest', sub: r[0] + ' · ' + (w.pois.length + (w.sites || []).length) + ' on the planet', v: r[1] })),
     { k: 'Mission time', sub: win && !G.daily ? 'Gold under ' + fmtTime(gold) + ' with no deaths' : 'Destroyer window ' + fmtTime(missionLimit()), v: Math.round(G.clock || 0), time: 1, x: x.medal || null },
     { k: 'Difficulty', sub: DIFFS[di].name + ((G.mods || []).length ? ' · ' + G.mods.map(id => modById(id) ? modById(id).name : id).join(', ') : ''), xh: '×' + x.scale, cls: 'mult' },
     { k: 'Stealth bonus', sub: 'Quiet objectives ' + quiet + ' · silent kills ' + (G.takedowns || 0) + ' · calls stopped ' + (G.interruptions || 0), x: G.stealthXP || 0, tip: 'Quiet objectives, silent kills and stopped calls. Not scaled by difficulty.' },

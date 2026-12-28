@@ -24,7 +24,7 @@ const COMBAT = (() => {
     if (p.pack) lost.push(p.pack.def.short || p.pack.def.name);
     if (G.carried.c) lost.push(G.carried.c + ' common');
     if (G.carried.r) lost.push(G.carried.r + ' rare');
-    if (c) lost.push(c === G.world.blackbox ? 'Black box' : c.shell ? 'Shell' : 'Power cell');
+    if (c) lost.push(c === G.world.blackbox ? 'Black box' : c.mxName ? c.mxName : c.shell ? 'Shell' : 'Power cell');
     const injuries = [];
     if (injured('arm')) injuries.push('Arm injury');
     if (injured('leg')) injuries.push('Leg injury');

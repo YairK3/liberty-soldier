@@ -67,6 +67,7 @@ function strikeShape(c) {
     case 'nuke': return { r: 370 };
     case 'laser': return { r: 60 };
     case 'mines': return { r: 150 + (hasModule('robotics', 2) ? 78 : 62) };
+    case 'lure': return { r: 150 }; // Song Decoy (06h): its burst
     case 'battery': return { r: SALVO_SPREAD + SALVO_R * k }; // Battery Salvo (06d)
   }
   return c.pod === 'shield' ? { r: 115 } : arsShape(c); // round-6 strikes (05d-arsenal)
@@ -316,6 +317,7 @@ function triggerCallinRaw(b) {
     burst(x, y, 20, '#ccc', 160, 0.5, 3);
     AU.play('mines', 0, x, y);
   } else if (c.kind === 'flare') { launchFlare(x, y); // 08b-daynight
+  } else if (mxAny('callin', G.world, b)) { // 06f: a mission module's own call-in (Song Decoy, 06h)
   } else if (c.kind === 'battery') { poiSalvo(b); // 06d: the loaded gun battery fires
   } else if (c.kind === 'lance' || c.kind === 'creep' || c.kind === 'veil') { arsTrigger(b); // 05d-arsenal
   } else if (c.kind === 'pod') {
@@ -412,7 +414,7 @@ function pickUpPack(pod, i) {
 function interact() {
   const p = G.player;
   if (p.dead) return;
-  { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : c.shell ? 'Shell dropped' : 'Power cell dropped'); return; } }
+  { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : c.mxName ? c.mxName + ' set down' : c.shell ? 'Shell dropped' : 'Power cell dropped'); return; } }
   if (walkerInteract(p)) return;
   if (roverInteract(p)) return;
   if (empInteract(p)) return; // man or leave an emplacement (05c)

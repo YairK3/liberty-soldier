@@ -1,5 +1,5 @@
 /* ===================== points of interest (added 2026-12-10) =====================
-   Side sites scattered on every map (w.pois, placed by genPoi at the end of genWorld with its own RNG, so the seeded layout never
+   Side sites (which mission has which: SITE_PLAN in 06h-sites.js; only the radar tower is on every map) (w.pois, placed by genPoi at the end of genWorld with its own RNG, so the seeded layout never
    shifts). Each is a faint "?" on the minimap and tactical map until you come within POI_SEE (or the radar tower is online),
    then it gets its own glyph there and a compass mark until it is cleared.
    'battery'  Old gun battery: 3 shells lie around it; carry them to the gun one at a time (like the black box, carrying()).
@@ -42,7 +42,7 @@ function poiIcons() {
   }
 }
 const POI_ICON_KEY = { battery: 'poibat', mast: 'poimast', vault: 'poivault', wreck: 'poiwreck' };
-function poiIconKey(text) { const t = text.toUpperCase(); return /BATTERY|SHELL/.test(t) ? 'poibat' : /MAST|RADAR/.test(t) ? 'poimast' : /STRONGBOX/.test(t) ? 'poivault' : 'poiwreck'; }
+function poiIconKey(text) { const t = text.toUpperCase(), k = siteIconKey(t); if (k) return k; return /BATTERY|SHELL/.test(t) ? 'poibat' : /MAST|RADAR/.test(t) ? 'poimast' : /STRONGBOX/.test(t) ? 'poivault' : 'poiwreck'; }
 
 /* ---------- generation (end of genWorld, own RNG) ---------- */
 function genPoi(w, level) {
@@ -77,6 +77,7 @@ function genPoi(w, level) {
       w.pois.push(q); break;
     }
   }
+  const old = sitePlan(level).old; w.pois = w.pois.filter(q => q.k === 'mast' || old.includes(q.k)); // which of them this mission keeps (06h); the places are drawn as before, so none of them moves
 }
 
 /* ---------- runtime setup (from objStart) ---------- */
@@ -233,7 +234,7 @@ function poiCard(card) {
 /* briefing tile: the radar tower is on every map, close to the drop */
 function radarBrief(objRow) { poiIcons(); return objRow('b opt', 'poimast', 'Radar tower', 'E + hold ' + MAST_T + ' s to reveal sites, samples and enemies (' + RADAR_SWEEP + ' s)', 'Optional'); }
 function poiRows() { const P = G.world && G.world.pois; return P && P.length ? [['Sites cleared', G.poiDone || 0, '']] : []; }
-function poiCompass(add) { for (const q of G.world.pois || []) if (q.found && !q.done && q.k !== 'mast') add(q.x, q.y, POI_DEF[q.k].col, 0); }
+function poiCompass(add) { for (const q of G.world.pois || []) if (q.found && !q.done && q.k !== 'mast') add(q.x, q.y, POI_DEF[q.k].col, 0); for (const s of G.world.sites || []) if (s.found && !s.done) add(s.x, s.y, SITE_DEF[s.k].col, 0); }
 
 /* ---------- map glyphs: faint ? until found, an icon after, dim once cleared ---------- */
 function poiGlyph(c, k, x, y, s, col) {

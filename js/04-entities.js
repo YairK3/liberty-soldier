@@ -947,6 +947,7 @@ function updateAliens(dt) {
       if (Math.random() < dt * 18) part(a.x + rand(-a.r, a.r) * 0.6, a.y + rand(-a.r, a.r) * 0.6, rand(-10, 10), rand(-50, -20), rand(0.25, 0.5), rand(3, 6), Math.random() < 0.5 ? '#ff8a2a' : '#ffd25a', 0.92);
       if (a.hp <= 0) continue;
     }
+    if (a.asleep) { a.vx = a.vy = 0; continue; } // sleepers, 06h
     const ground = !a.d.fly && !a.d.under && !a.d.coda;
     const oldX = a.x, oldY = a.y;
     if (G.range && a.rangeDummy) { a.vx = a.vy = 0; continue; }
