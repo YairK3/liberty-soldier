@@ -26,6 +26,7 @@ const exDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const exAirY = h => V25.on ? h * OUT_HK : h * 0.35; // what a height looks like as world y in either view (Heron, flak puffs)
 
 function exStart(w) {
+  for (const k in EX) delete EX[k]; // nothing from the last mission
   Object.assign(EX, { id: G.arcade ? 'heron' : w.exit || 'heron', began: false, called: false, phase: '', t: 0, plan: [], tell: [], patch: [], old: null, F: 0, u: null, warn: 0, siege: null, shellT: 0, fireT: 0, beepT: 0, broke: 0, passT: 0, halted: false, said: 0 });
   if (G.arcade || G.range) { w.exB = null; w.exFlak = []; w.pads = null; } // one plain pad there
   if (EX.id === 'waveoff' && !w.exB || EX.id === 'flak' && !(w.exFlak || []).length || !EXITS[EX.id]) EX.id = 'heron';
@@ -99,7 +100,7 @@ function exCall() {
   const X = EXITS[EX.id], first = !EX.called; EX.called = true; EX.lastDirs = null; EX.tell.length = 0;
   G.stratUsed++; bark('extract');
   X.call();
-  if (first) exTitan();
+  if (first && !X.late) exTitan(); // laststand: with the second wave, so there is time to dig in
 }
 function exTitan() { // the extraction heavy walks in on the signal
   const e = G.world.extract, titan = e.titan;
@@ -275,7 +276,7 @@ function exGuard(q) { // a few defenders walk up to each flak site from out of s
 /* ---------- last stand ---------- */
 EXITS.laststand = {
   name: 'Extract: last stand', tip: 'The Heron is 2:30 out. Guns, walls and supplies drop first, then three big waves',
-  hint: () => 'guns and supplies first',
+  hint: () => 'guns and supplies first', late: true,
   call() {
     const k = exPilot(), e = G.world.extract, T = Math.round(150 * k); EX.first = 0;
     exPlan(T, [[Math.round(108 * k), 1, 1.5, 1], [Math.round(66 * k), 2, 1.35, 2], [Math.round(22 * k), 3, 1.35, 3]]);
@@ -289,6 +290,7 @@ EXITS.laststand = {
     } else msg('No drops left. Hold the pad!', EX_RED);
     AU.play('alarm');
   },
+  tick(dt) { exHold(dt); if (EX.plan[1] && EX.plan[1].sent) exTitan(); },
   card(card, s, T) {
     if (s || T < 0 || EX.plan[0].sent) return '';
     return card('y act', 'DIG IN', fmtTime(T - EX.plan[0].t + 0.99), 'First wave from the ' + exDirName(EX.plan[0].keep[0]) + ' · man the guns [E]', 1 - (T - EX.plan[0].t) / (G.extractMax - EX.plan[0].t));
