@@ -18,7 +18,7 @@ function podObstruction(c, x, y, ang) {
     if (EMP.list.some(e => e.hp > 0 && empDist2(e, px, py) < (r + (e.d.th || e.d.r)) ** 2) ||
         G.turrets.some(a => d2(a.x, a.y, px, py) < (r + 19) ** 2) ||
         G.rovers.some(a => !a.dead && d2(a.x, a.y, px, py) < (r + 32) ** 2) ||
-        G.walkers.some(a => !a.spent && d2(a.x, a.y, px, py) < (r + 24) ** 2)) return 'Equipment in the way';
+        G.walkers.some(a => !a.spent && d2(a.x, a.y, px, py) < (r + 24) ** 2) || gearAny('blocked', px, py, r)) return 'Equipment in the way'; // gear packs (02c)
   }
   return '';
 }

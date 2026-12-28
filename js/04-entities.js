@@ -996,7 +996,7 @@ function updateAliens(dt) {
     if (pAlive) stealthTally(a, dist);
     if (dist < 400) nearN2++;
     if (a.glure && !(a.calling > 0) && gearLure(a, dt)) { // a decoy or bait (02c-gear)
-      wantX = GLURE.x; wantY = GLURE.y; spd = GLURE.s;
+      wantX = GLURE.x; wantY = GLURE.y; spd = GLURE.s; tx = a.wx = a.glure.x; ty = a.wy = a.glure.y; dx = tx - a.x; dy = ty - a.y; // faces and paths to the lure, not the soldier
     } else if (a.calling > 0) { // calling for help: stands still in an orange spore plume
       a.calling -= dt; spd = 0;
       if (Math.random() < dt * 20) { const q = part(a.x + rand(-8, 8), a.y + rand(-8, 8), rand(-15, 15), -rand(30, 60), rand(1, 1.6), rand(6, 10), a.d.mach ? 'rgba(255,70,50,.4)' : 'rgba(255,140,40,.45)', 0.96, 14); q.kind = 3; }
