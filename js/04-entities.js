@@ -1327,12 +1327,14 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   const bk = FX2.nextT === G.t ? FX2.next : null; // 08e fx2Kind: a grenade or rocket, b a shell or bomb
   AU.play(G.boomSnd || (bk === 'a' ? 'boom' : bk === 'b' ? 'bigboom' : !quiet && r > 75 ? 'bigboom' : 'boom'), 0, x, y); // G.boomSnd: a caller's own blast sound (meteors)
   queryAliens(x, y, r + ALIEN_REACH);
+  BOSS_BLAST.on = true; BOSS_BLAST.id++; // one blast wounds a boss once (04i-bosskit)
   const A = G.aliens; if (G.world.h25) B25.blast = r; // 2.5D: what this kills flies (04k)
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     const d = Math.sqrt(d2(x, y, a.x, a.y));
     if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
   }
+  BOSS_BLAST.on = false;
   if (G.world.h25) blastLift(x, y, r); // and light bugs that lived are thrown
   for (const nst of G.world.nests) {
     if (nst.dead || d2(x, y, nst.x, nst.y) > (r + 140) ** 2) continue;
