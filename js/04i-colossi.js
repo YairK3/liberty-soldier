@@ -143,7 +143,7 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
   let kind = am[2], f = am[1];
   if (B.stag > 0) f = Math.max(f, BOSS_K.stagMul); // staggered: open everywhere
   if (pen == null) pen = 3; // fire, lasers, pod crush: treated as a medium-heavy hit
-  dmg = Math.min(dmg, 2500); // a pod lands on a part: big, not a one-shot
+  BOSS_BLAST.tick = !!quiet; dmg = Math.min(dmg, 2500); // a pod lands on a part: big, not a one-shot
   if (pen < arm) { f *= 0.08; kind = 'bounce'; } // small arms barely scratch it
   else if (pen === arm) { f *= 0.5; if (kind !== 'crit') kind = 'half'; }
   const dealt = dmg * f;
@@ -164,7 +164,7 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
     }
     return kind;
   }
-  if (bossHurt(B, bossBlast(B, dealt, quiet))) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
+  if (bossHurt(B, bossBlast(B, dealt))) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
   return kind;
 }
 
