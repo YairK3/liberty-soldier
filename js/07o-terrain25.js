@@ -2,7 +2,7 @@
    never calls into it. Loaded after 07n and before the 08 files.
 
    T25_KITS holds one kit per biome (pal.deco): its materials, the material part of the ground shader, its sprite sheets and its hooks.
-   The ash kit is at the end of this file; hive and frost live in 07o-hive25.js and 07o-frost25.js. Only the current planet's kit is
+   The ash kit is at the end of this file, its ground shader in 07o-ash25.js; hive and frost live in 07o-hive25.js and 07o-frost25.js. Only the current planet's kit is
    in memory (t25GL; sheets: 08i-art25).
 
    The ground is still drawn as cached 256-unit tiles by drawGround (07-art), with its scheduling. What changes is how a tile is made:
@@ -28,7 +28,7 @@ const T25R = {
      glsl       the material part of the shader; reads and sets the variables listed at T25_FS_A                         (required)
      fns        GLSL functions placed before main();  post: GLSL run on the lit colour `col` (sh, ao, nd, hv, N, alb, p, z in scope)
      lit        { sun: [r, g, b], sunK, sky: [r, g, b], skyK, bounce: [r, g, b], bounceK } light on the ground
-     region(w)            the lie of the land: { cell, nx, ny, layers: [Uint8Array RGBA, Uint8Array RGBA] }, seen in the shader as rg, rg2 (smooth) or
+     region(w)            the lie of the land: { cell, off, dir: [x, y], nx, ny, layers: [Uint8Array RGBA, Uint8Array RGBA] }, seen in the shader as rg, rg2 (smooth) or
                           reg(p, layer). Decide there what covers 500 to 1500 units, and use it in field() too, so shape and material agree
      masks(w, m, near)    draws what steers the materials: r, g, b of mk (additive, 'lighter'); masks2(w, m, near) = r, g, b of mk2
      decals(w, g, near)   flat things on the ground, after the nest floor and under the shadows; shadows(w, g, near) after the shared shadows
@@ -144,7 +144,7 @@ function t25GL(kit) { // the context, with this kit's shader and materials in it
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
     const p = link(t25FS(kit)), q = T25R.fin = link(T25_FS_FIN); gl.useProgram(q); ['uA', 'uB', 'uC'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(q, n), 8 + i)); T25R.uq = { uP: gl.getUniformLocation(q, 'uP'), uSun: gl.getUniformLocation(q, 'uSun') };
     T25R.prog = p; T25R.u = {}; T25R.w = null; T25R.tex = {};
-    gl.useProgram(p); for (const n of ['uTile', 'uK', 'uZ', 'uSun', 'uFS', 'uWH', 'uMR', 'uRG']) T25R.u[n] = gl.getUniformLocation(p, n);
+    gl.useProgram(p); for (const n of ['uTile', 'uK', 'uZ', 'uSun', 'uFS', 'uWH', 'uMR', 'uRG', 'uRD']) T25R.u[n] = gl.getUniformLocation(p, n);
     const an = gl.getExtension('EXT_texture_filter_anisotropic');
     const up = (unit, name, srgb) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); return T25R.tex[name] = t; };
     // the material sheets as two texture arrays (colour in sRGB, normal + relief), colour at 2048 px, normals at 1024 to save video memory
@@ -201,7 +201,7 @@ uniform sampler2DArray uAlb, uNor; uniform sampler2D uHeat, uH, uDec, uMask, uMa
 uniform vec4 uTile;  // x0, y0 (ground frame), px per unit, px size
 uniform vec2 uZ;     // lowest and highest ground that can show in this tile
 uniform vec4 uMR;    // ground rectangle of the decal and mask canvases: x0, y0, w, h
-uniform sampler2DArray uReg; uniform vec4 uRG; // the region map; its cell size, columns, rows (0: none)
+uniform sampler2DArray uReg; uniform vec4 uRG; uniform vec2 uRD; // the region map; its cell size (0: none), columns, rows, first column's x and y; a direction of the kit's own
 uniform vec3 uSun; uniform float uK, uFS; uniform vec2 uWH;
 layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oN; layout(location = 2) out vec4 oE;
 const float KY = 0.8191520, KZ = 0.5735764;
@@ -215,7 +215,7 @@ Mat mat(int i, vec2 uv, float lod) { vec4 a = texture(uAlb, vec3(uv, float(i)), 
 Mat mixm(Mat a, Mat b, float t) { return Mat(mix(a.c, b.c, t), mix(a.n, b.n, t), mix(a.h, b.h, t)); }
 // the same at a fixed level of detail: for ground seen from above, and safe inside an if()
 Mat matL(int i, vec2 uv, float units) { float l = log2(2048.0 / (units * uTile.z)); vec4 a = textureLod(uAlb, vec3(uv, float(i)), max(l, 0.0)), b = textureLod(uNor, vec3(uv, float(i)), max(l - 1.0, 0.0)); vec2 n = b.rg * 2.0 - 1.0; return Mat(a.rgb, vec3(n, sqrt(max(0.0, 1.0 - dot(n, n)))), b.b); }
-vec4 reg(vec2 p, float l) { return uRG.x > 0.0 ? textureLod(uReg, vec3((p / uRG.x + 0.5) / uRG.yz, l), 0.0) : vec4(0); }
+vec4 reg(vec2 p, float l) { return uRG.x > 0.0 ? textureLod(uReg, vec3(((p - uRG.w) / uRG.x + 0.5) / uRG.yz, l), 0.0) : vec4(0); }
 struct Cell { vec2 c; float id; float e; vec2 g; };
 vec2 hash2(vec2 i) { return vec2(hash(i), hash(i + vec2(57, 113))); }
 Cell cellv(vec2 p, float jit) { // honeycomb: every other row shifted by half, rows 0.866 apart
@@ -368,7 +368,7 @@ function t25TileMore(J) {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   [['dec', 4], ['mask', 5], ['mask2', 6]].forEach(([n, u], i) => { if (!T25R.tex[n]) return; gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, T25R.tex[n]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, T25R.scr[i]); });
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  const U = T25R.u; gl.uniform4f(U.uTile, x0 - m0, y0 - m0, k, n1); { const M = T25R.reg; gl.uniform4f(U.uRG, M ? M.cell : 0, M ? M.nx : 1, M ? M.ny : 1, 0); } gl.uniform1f(U.uK, K); gl.uniform2f(U.uZ, lo, hi); gl.uniform3f(U.uSun, ...V25.SUN); gl.uniform1f(U.uFS, F); gl.uniform2f(U.uWH, f.nx, f.ny); gl.uniform4f(U.uMR, x0 - m0, gy0, n1 / k, gh);
+  const U = T25R.u; gl.uniform4f(U.uTile, x0 - m0, y0 - m0, k, n1); { const M = T25R.reg; gl.uniform4f(U.uRG, M ? M.cell : 0, M ? M.nx : 1, M ? M.ny : 1, M && M.off || 0); gl.uniform2f(U.uRD, ...(M && M.dir || [1, 0])); } gl.uniform1f(U.uK, K); gl.uniform2f(U.uZ, lo, hi); gl.uniform3f(U.uSun, ...V25.SUN); gl.uniform1f(U.uFS, F); gl.uniform2f(U.uWH, f.nx, f.ny); gl.uniform4f(U.uMR, x0 - m0, gy0, n1 / k, gh);
   }
   const b0 = Math.floor(n1 * (J.ph - 1) / T25_BANDS), b1 = Math.floor(n1 * J.ph / T25_BANDS); gl.useProgram(T25R.prog);
   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T25R.fb1); gl.viewport(0, 0, n1, n1); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, b0, n1, b1 - b0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
@@ -457,65 +457,5 @@ T25_KITS.ash = {
       if (dcEmber(w)) for (const e of w.deco.embers) if (near(e.x, e.y, 3)) { m.fillStyle = 'rgba(255,0,0,.8)'; m.beginPath(); m.arc(e.x, e.y, 1.1, 0, TAU); m.fill(); }
   },
   emits: (w, near) => w.cracks.some(c => near(c.x, c.y, c.r + 20)) || w.pools.some(p => near(p.x, p.y, p.r * 1.5)) || (dcEmber(w) && w.deco.embers.some(e => near(e.x, e.y, 3))),
-  region: w => ash25Region(w), field: (w, f) => ash25Field(w, f), // 07o-ash25: old lava flows, dunes, slabs, cinder
-  fns: `// (=JS ash25Flow, ash25Step, ash25Dune in 07o-ash25)
-float ashFlow(float r, vec2 p) { return r + (vn(p / 38.0 + 3.0) - 0.5) * 0.34 + (vn(p / 15.0 + 50.0) - 0.5) * 0.14; }
-float ashStep(vec2 p) { return vn(p / 118.0 + 20.0) + (vn(p / 27.0 + 80.0) - 0.5) * 0.24; }
-float ashDune(vec2 p) { float s = dot(p, vec2(0.9689124, 0.2474040)) / 96.0 + (vn(p / 210.0 + 7.0) - 0.5) * 2.6 + (vn(p / 61.0 + 9.0) - 0.5) * 0.34, f = fract(s); return f < 0.76 ? pow(f / 0.76, 1.35) : 1.0 - smoothstep(0.76, 1.0, f); }
-// the skin of a tongue of lava, dragged into folds: q from the middle of the tongue, d the way it ran
-float ashRope(vec2 q, vec2 d, float wl) { vec2 l = vec2(dot(q, d), dot(q, vec2(-d.y, d.x))); float u = l.x + 0.014 * l.y * l.y + (vn(q / 11.0 + d * 40.0) - 0.5) * 7.0; float s = 0.5 + 0.5 * sin(u * 6.2831853 / wl); return pow(s, 0.65); }
-`,
-  glsl: `  float up = smoothstep(18.0, 34.0, z), flat_ = 1.0 - smoothstep(0.25, 0.6, slope);
-  float fv = rg.r > 0.15 ? ashFlow(rg.r, p) : 0.0, flow = smoothstep(0.46, 0.52, fv) * (1.0 - steep);
-  float dune = smoothstep(0.34, 0.60, rg.g + (n2 - 0.5) * 0.55 + (n3 - 0.5) * 0.35) * flat_, dn = dune > 0.0 ? ashDune(p) : 0.0;
-  float wAsh = max(dune, smoothstep(0.62, 0.72, n1 + (n2 - 0.5) * 0.5 + 0.05 * up) * flat_ * 0.9 * (1.0 - rg.a)) + smoothstep(-8.0, -22.0, z) * smoothstep(0.35, 0.15, slope) * 0.55;
-  float wSlab = max(smoothstep(0.55, 0.64, fb(p / 210.0 + 91.0) + 0.1 * up + 0.12 * crest) * 0.95 * (1.0 - rg.a), smoothstep(0.2, 0.6, rg.b) * 0.8) * (1.0 - dune * 0.8);
-  float wScr = clamp(max(max(mk.g, foot * (0.55 + n3 * 0.9)), rg.a * (0.45 + 0.9 * n2)) + smoothstep(0.62, 0.74, fb(p / 150.0 + 200.0)) * 0.7 * (1.0 - dune), 0.0, 1.1);
-  float wDirt = smoothstep(0.32, 0.75, slope) * 1.5 * step(fv, 0.4);
-  Mat Z = Mat(vec3(0), vec3(0, 0, 1), 0.0), G0 = ground(0, p, 512.0), G1 = Z, G2 = Z, G3 = Z, G5 = Z;
-  if (wAsh > 0.01) G1 = ground(1, p, 512.0); if (wSlab > 0.01 || rg.b > 0.1 || flow > 0.0) G2 = ground(2, p, 512.0); if (wScr > 0.01) G3 = ground(3, p, 380.0); if (wDirt > 0.01) G5 = ground(5, p, 150.0);
-  float b0 = 0.5 + G0.h * 0.4, b1 = wAsh * 1.25 + G1.h * 0.25 * step(0.01, wAsh), b2 = wSlab + G2.h * 0.4 * step(0.01, wSlab), b3 = wScr * 1.05 + G3.h * 0.5 * step(0.01, wScr), b5 = wDirt + G5.h * 0.4 * step(0.01, wDirt);
-  float m = max(max(max(b0, b1), max(b2, b3)), b5) - 0.22; b0 = max(b0 - m, 0.0); b1 = max(b1 - m, 0.0); b2 = max(b2 - m, 0.0); b3 = max(b3 - m, 0.0); b5 = max(b5 - m, 0.0); float bs = 1.0 / (b0 + b1 + b2 + b3 + b5); b0 *= bs; b1 *= bs; b2 *= bs; b3 *= bs; b5 *= bs;
-  G1.c *= mix(vec3(0.44, 0.45, 0.47), vec3(0.74, 0.70, 0.64) * (0.80 + 0.45 * dn), dune); // the dunes are pale and a little warm, palest at the crest
-  alb = G0.c * b0 + G1.c * b1 + G2.c * b2 + G3.c * b3 + G5.c * b5; tn = G0.n * b0 + G1.n * b1 + G2.n * b2 + G3.n * b3 + G5.n * b5; rel = G0.h * b0 + G1.h * b1 + G2.h * b2 + G3.h * b3 + G5.h * b5; gl = b2 * 0.5;
-  mh = G0.h * b0 * 2.0 + G1.h * b1 * 0.9 + G2.h * b2 * 2.6 + G3.h * b3 * 3.4 + G5.h * b5 * 2.2 + 0.4;
-  alb *= mix(0.74 + 0.56 * n2, 1.0, b1 * dune); alb = mix(alb, alb * vec3(1.16, 0.96, 0.84), smoothstep(0.5, 0.75, fb(p / 260.0 + 300.0)) * 0.6 * (1.0 - dune)); // rusty stretches
-  float red = smoothstep(0.25, 0.7, rg.a + (n3 - 0.5) * 0.4) * (1.0 - b1 * 0.85); alb = mix(alb, vec3(dot(alb, vec3(0.4, 0.5, 0.1))) * mix(vec3(1.35, 0.52, 0.34), vec3(1.05, 0.62, 0.50), n2) * 1.05, red * 0.82); // cinder: iron burnt red
-  N = normalize(N0 + vec3(tn.xy * 1.05, 0.0));
-  // six-sided slabs of basalt, a whole slab in or out, no two at one height
-  if (rg.b > 0.08 && steep < 0.5) { vec2 q = p + (vec2(vn(p / 40.0), vn(p / 40.0 + 60.0)) - 0.5) * 12.0; Cell c = cellv(q / 17.0, 0.42); float r2 = fract(c.id * 37.7), in_ = step(0.40, reg(c.c * 17.0, 0.0).b + (c.id - 0.5) * 0.55) * step(0.06, r2) * (1.0 - steep) * (1.0 - smoothstep(0.0, 0.2, mk.r));
-    if (in_ > 0.0) { float e = c.e * 17.0 + (vn(p / 2.3) - 0.5) * 0.9 - 0.45, top = smoothstep(0.0, 0.9, e), hg = 1.2 + 3.4 * fract(c.id * 11.3), dust = smoothstep(0.62, 0.35, hg / 4.6 + G2.h * 0.35 + (n3 - 0.5) * 0.5) * 0.75; vec2 tl = (vec2(fract(c.id * 71.0), fract(c.id * 113.0)) - 0.5) * 0.30;
-      vec3 bc = mix(vec3(0.050, 0.054, 0.066), vec3(0.120, 0.122, 0.132), fract(c.id * 5.7)) * (0.55 + 1.0 * dot(G2.c, vec3(4.2))) ; bc = mix(bc, G0.c * 1.5, dust * 0.6); bc *= 1.0 + 0.9 * smoothstep(1.7, 0.7, e) * (1.0 - dust); // worn pale edges
-      alb = mix(mix(alb, vec3(0.022, 0.020, 0.020), 0.75), bc, top); mh = mix(0.0, hg + G2.h * 0.8, top); rel = mix(0.15, 0.55 + G2.h * 0.4, top); gl = mix(gl * 0.2, 0.7 * (1.0 - dust), top); glass = 0.10 * top * (1.0 - dust);
-      N = normalize(N0 + vec3(G2.n.xy * 0.55 * top + tl * top + c.g * 1.5 * smoothstep(1.5, 0.2, e) * top, 0.0)); } }
-  // old lava: tongues over tongues, black glass dragged into folds, ash blown into the seams
-  if (flow > 0.0) { Cell c = cellv(p / 52.0 + (vec2(vn(p / 30.0 + 5.0), vn(p / 30.0 + 65.0)) - 0.5) * 0.55, 0.75); vec2 cc = c.c * 52.0, gr = vec2(reg(cc + vec2(30, 0), 0.0).r - reg(cc - vec2(30, 0), 0.0).r, reg(cc + vec2(0, 30), 0.0).r - reg(cc - vec2(0, 30), 0.0).r); float a = (c.id - 0.5) * 2.4; vec2 d = normalize(-gr + vec2(0.06, 0.03)); d = vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a));
-    float e = c.e * 52.0, wl = 4.4 + 3.6 * fract(c.id * 17.0), S = smoothstep(0.18, 0.40, fract(c.id * 29.0)) * smoothstep(0.5, 5.0, e) * smoothstep(0.30, 0.55, vn(p / 24.0 + 33.0) + 0.12) * smoothstep(0.8, 0.45, px1), dm = 1.0 - pow(1.0 - clamp(e / 11.0, 0.0, 1.0), 2.0); vec2 q = p - cc;
-    float h0 = ashRope(q, d, wl), hx = ashRope(q + vec2(0.4, 0), d, wl), hy = ashRope(q + vec2(0, 0.4), d, wl), am = wl * 0.30 * S;
-    float st = ashStep(p), seam = max(1.0 - smoothstep(0.0, 0.035, abs(st - 0.435)), 1.0 - smoothstep(0.0, 0.035, abs(st - 0.635)));
-    vec3 fn = vec3(-vec2(hx - h0, hy - h0) / 0.4 * am * 0.85 + c.g * 1.1 * (1.0 - clamp(e / 11.0, 0.0, 1.0)) + G2.n.xy * mix(0.55, 0.22, S) + (vec2(vn(p / 1.7), vn(p / 1.7 + 30.0)) - 0.5) * 0.22, 0.0);
-    float rim = 1.0 - smoothstep(0.52, 0.66, fv), ds = smoothstep(0.50, 0.72, (1.0 - dm) * 0.75 + (1.0 - h0) * 0.22 * S + n3 * 0.42 + rim * 0.15 - 0.05); // ash lies in the seams
-    vec3 fc = mix(vec3(0.0135, 0.0140, 0.0185), vec3(0.034, 0.031, 0.034), fract(c.id * 7.0) * 0.6 + G2.h * 0.4) * (0.75 + 0.5 * n2); fc = mix(fc, vec3(0.060, 0.034, 0.026), smoothstep(0.60, 0.78, vn(p / 47.0 + 11.0)) * 0.6); fc = mix(fc, G0.c * 0.95, ds * 0.8);
-    alb = mix(alb * (1.0 - 0.45 * smoothstep(0.40, 0.47, fv)), fc, flow); N = normalize(mix(N, normalize(N0 + fn), flow)); mh = mix(mh, 1.0 + 3.0 * dm + am * h0 * 1.25, flow); rel = mix(rel, 0.30 + 0.45 * dm + 0.25 * h0 * S, flow); gl = mix(gl, 1.5 * (1.0 - ds), flow); glass = mix(glass, (1.0 - ds) * (0.45 + 0.55 * fract(c.id * 3.0)), flow); }
-  // cliff faces: the wall sheet from the side, by the way the face looks
-  if (steep > 0.01) {
-    Mat W = wall(4, vec3(p, z), g2, N0, 256.0); vec3 wc = W.c, wn = W.n; float wh = W.h, bed = z + (vn(p / 80.0) - 0.5) * 9.0 + (vn(vec2(p.x + p.y, z) / 6.0) - 0.5) * 2.5;
-    wc *= 1.12 * (0.72 + 0.6 * vn(vec2(p.x + p.y, z * 0.7) / 70.0)); wc = mix(wc, wc * vec3(1.35, 0.95, 0.72), smoothstep(0.55, 0.8, vn(vec2((p.x - p.y) / 38.0, z / 90.0))) * 0.55); // rust runs down it
-    float l0 = floor(bed / 13.0), l1 = fract(bed / 13.0), lt = hash(vec2(l0, 5.0)); wc *= mix(0.55, 1.35, lt); wc = mix(wc, vec3(dot(wc, vec3(0.4, 0.5, 0.1))) * vec3(1.7, 0.72, 0.42), step(0.72, hash(vec2(l0, 9.0))) * 0.8); // flow on flow: grey beds, and soil the next one baked red
-    float under = smoothstep(0.80, 1.0, l1); wc *= 1.0 - 0.65 * under; wn = normalize(wn + vec3(0.0, 0.0, 0.8 * smoothstep(0.16, 0.0, l1) - 0.7 * under)); // each bed juts out over the one below
-    float ledge = smoothstep(0.35, 0.75, wn.z) * smoothstep(0.35, 0.7, wh); wc = mix(wc, vec3(0.23, 0.22, 0.215), ledge * 0.55); // ash settled on the ledges
-    wc *= 1.0 - 0.55 * foot; alb = mix(alb, wc, steep); N = normalize(mix(N, wn, steep)); rel = mix(rel, wh, steep); gl *= 1.0 - steep; glass *= 1.0 - steep; }
-  alb *= 1.0 - 0.38 * foot * (1.0 - steep); alb *= 1.0 + 0.45 * crest * (1.0 - steep) * smoothstep(0.3, 0.7, n3) * (1.0 - flow); // grime at the foot of a wall, wind-scoured pale rims
-  float sul = rg2.b * smoothstep(0.35, 0.65, rel * 0.6 + vn(p / 5.0) * 0.5) * (1.0 - steep); alb = mix(alb, mix(vec3(0.30, 0.225, 0.075), vec3(0.42, 0.38, 0.24), vn(p / 9.0 + 4.0)) * (0.5 + 0.7 * rel), sul * 0.6); glass *= 1.0 - sul; // sulphur breathed out beside the lava
-  float mud = smoothstep(0.3, 0.62, mk.b + (n3 - 0.5) * 0.9 * step(0.02, mk.b)); alb *= 1.0 - 0.52 * mud; N = normalize(mix(N, N0, mud * 0.6)); gl = max(gl, mud * 1.4 * smoothstep(0.65, 0.35, rel)); glass = max(glass, mud * 0.8 * smoothstep(0.6, 0.35, rel)); mh = mix(mh, rel, mud * 0.7);
-  float burnt = smoothstep(0.55, 0.95, rg2.r + (n3 - 0.5) * 0.35); alb = mix(alb, alb * vec3(0.42, 0.33, 0.31), burnt * (1.0 - flow) * (1.0 - steep)); // baked black beside the lava
-  // lava: charred banks, a skin of plates, open melt in the middle
-  float lv = mk.r + (n3 - 0.5) * 0.2 * step(0.02, mk.r) + (vn(p / 5.0) - 0.5) * 0.08 * step(0.02, mk.r), lava = smoothstep(0.44, 0.52, lv), bank = smoothstep(0.1, 0.44, lv);
-  if (lv > 0.03) { alb *= 1.0 - 0.68 * bank * (1.0 - lava);
-    Mat C = mat(6, p / 256.0, 0.0); vec3 M = texture(uAlb, vec3(p / 256.0 + 0.13, 7.0)).rgb; float heat = texture(uHeat, p / 256.0).r, open = smoothstep(0.7, 0.9, lv + (C.h - 0.5) * -0.25 + (n2 - 0.5) * 0.3);
-    alb = mix(alb, C.c * 0.9, lava); N = normalize(mix(N, normalize(N0 + vec3(C.n.xy, 0.0)), lava));
-    heat = clamp(heat * (0.5 + 0.9 * smoothstep(0.45, 0.8, lv)), 0.0, 1.0); vec3 hc = pow(vec3(heat), vec3(1.0, 1.9, 4.0)) * vec3(1.9, 0.62, 0.16);
-    em = mix(hc, M * vec3(3.2, 2.2, 1.3), open) * lava; alb = mix(alb, vec3(0.02), open * lava);
-    em += vec3(0.5, 0.11, 0.015) * bank * bank * (1.0 - lava) * alb * 2.4; mh = mix(mh, C.h * 2.0, lava); glass = mix(glass, 0.35, lava) * (1.0 - open * lava); }
-`,
+  // region, field, fns and glsl: 07o-ash25.js, next to the land they paint
 };
