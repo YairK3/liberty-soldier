@@ -2,7 +2,7 @@
    the Dustjack's roof launcher. The walkers' legs and pilot, the rover and its driver come from set `mech`. World units, +x forward, +y right, z up. */
 'use strict';
 (() => {
-  const { torsoModel, person, digits, hazard, ram, seam, louv, riv, sum } = window.MECH25, D = Math.PI / 180, f = v => v.toFixed(3);
+  const { legsModel, torsoModel, person, digits, hazard, ram, seam, louv, riv, sum } = window.MECH25, D = Math.PI / 180, f = v => v.toFixed(3);
   mat25('gvHearth', { col: '#7b3d2a', rough: 0.55, metal: 0.12, det: 'paint', wear: 0.9 });  // Hearthguard brick red
   mat25('gvHearth2', { col: '#4a3a34', rough: 0.6, metal: 0.2, det: 'paint', wear: 0.95 });
   mat25('gvCream', { col: '#cfc3a2', rough: 0.55, det: 'paint', wear: 0.9 });
@@ -104,7 +104,10 @@
      cuts them into the 8-column grids of js/07j-paint-vehicles.js (PV: v-skiff, v-rider, v-hearth, v-rotary, v-rgl) */
   const TOP = o => { const T = 32, t = (name, ppu, model, vis, occ) => ({ name, cells: T, model: () => model, key: () => name, yaw: yaw25(T), pitch: 89.9, layers: 'c', vis, occ, ppu, dust: 0.25 }), sk = skiff(0);
     return p25bakeAll([t('v-skiff', 4, sk, ['bike']), t('v-rider', 4, sk, ['rider'], ['bike']), t('v-hearth', 3.5, hearth, ['torso']), t('v-rotary', 3.5, rotary, ['torso']), t('v-rgl', 5, launcher(), ['gun'])], o); };
-  P25SETS['g-vehicles'] = o => { if (o.top) return TOP(o); const T = 32, LEAN = [-15, 0, 15], sk = LEAN.map(skiff), sh = [shield(0), shield(1)], rgl = launcher(), at = (n, k) => i => k[(i / n) | 0];
+  /* menu stills, almost from the side, turned a little toward the camera: menu=1 out=/tmp/vm && python3 tools/bake/p25/g-vehicles-menu.py */
+  const MENU = o => { const V = 0.42, t = (name, ppu, model, vis, occ, yaw = V) => ({ name, cells: 1, model: () => model, key: () => name, yaw: () => yaw, pitch: 9, layers: 'c', vis, occ, ppu, dust: 0.25 }), sk = skiff(0), sh = [shield(0), shield(1)], L = [1, 3, 5, 7, 8].map(legsModel);
+    return p25bakeAll([t('m-skiff', 6, sk, ['bike']), t('m-rider', 6, sk, ['rider'], ['bike']), t('m-hearth', 4.5, hearth, ['torso']), t('m-shield0', 4.5, sh[0], ['shield'], ['torso']), t('m-shield1', 4.5, sh[1], ['shield'], ['torso']), ...L.map((m, i) => t('m-legs' + i, 4.5, m, ['legs']))], o); };
+  P25SETS['g-vehicles'] = o => { if (o.top) return TOP(o); if (o.menu) return MENU(o); const T = 32, LEAN = [-15, 0, 15], sk = LEAN.map(skiff), sh = [shield(0), shield(1)], rgl = launcher(), at = (n, k) => i => k[(i / n) | 0];
     return p25bakeAll([
       { name: 'veh-skiff', cells: 96, model: at(T, sk), key: i => 'l' + ((i / T) | 0), yaw: i => yaw25(T)(i % T), vis: ['bike'], ppu: 4, ...DUST,
         meta: { cell: 'lean * 32 + yaw (0 left, 1 level, 2 right)', yaws: 32, muzzle: [38, 6.6, 12.4], lamp: [32, 0, 17.8], tail: [-34, 0, 15.5], lift: [[17, 16.5, 9.5], [17, -16.5, 9.5], [-18, 18.5, 10], [-18, -18.5, 10]] } },

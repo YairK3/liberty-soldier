@@ -256,7 +256,7 @@
       M.box([1, -4.2, z + 3.2], [2.6, 1.3, 1.3], 0.4, { m: 'mxDark' }); M.cyl([3.4, -4.2, z + 3.2], [3.9, -4.2, z + 3.2], 1, 0.1, { m: 'cyan' }); });
     return M; }
 
-  window.MECH25 = { torsoModel, gunModel, person, digits, hazard, ram, seam, louv, riv, sum }; // for set g-vehicles
+  window.MECH25 = { legsModel, torsoModel, gunModel, person, digits, hazard, ram, seam, louv, riv, sum }; // for set g-vehicles
 
   /* ===================== specs ===================== */
   const DUST = { q: 0.84, qn: 0.74, dust: 0.5, dustC: [0.47, 0.41, 0.33] };

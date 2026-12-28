@@ -197,6 +197,7 @@ function loInfoHtml(c) {
       TERM.kv(st.rearm ? 'REARM' : 'COOLDOWN', st.cd + ' SEC' + loDelta(st.cd, b && b.cd, true)) +
       TERM.kv('USES', st.usesTxt + loDelta(st.uses, b && b.uses, false)) +
     '</div></div>' +
+    vehOptHtml(c.id) + // vehicle weapon choice (13-vehicles)
     '<div class="t-panel flat slo-box">' + TERM.div('STRATAGEM TRAITS') + TERM.traits(loTraits(c)) + '</div>' +
     '<div class="t-panel flat slo-box slo-call">' + TERM.div('CALL-IN CODE', c.code.length + ' INPUTS') +
       '<div class="slo-pad"><span class="slo-hold">HOLD ' + TERM.kc('Space') + '</span><span class="slo-keys">' + [...c.code].map(k => '<i class="slo-k">' + loArrows(k, 16) + '</i>').join('') + '</span></div></div>' + act;
