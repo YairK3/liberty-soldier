@@ -100,12 +100,12 @@ def bake_clay():
 
 def bake_slab():
     """bare sandstone worn flat: the beds come up at a slant and end one after the other in low steps, with bands of colour, joints and dust in the hollows"""
-    n = 2048; ppu = n / 640; k = 11; s = scan('rock_pitted_mossy', n, 0.7, flat=1); g = tile(scan('seaside_rock', 1024, 0.7, flat=1), n, 632, 6); yy, xx = np.mgrid[0:n, 0:n].astype(F) / n
-    t = xx * 1 + yy * 2 + (pnoise(n, 3, 633, 2) - 0.5) * 0.55 + (pnoise(n, 24, 634, 3) - 0.5) * 0.022; v = np.mod(t * k / 3 * 3, k * 1.0); i = np.floor(v).astype(int) % k; u = v - np.floor(v); r = np.random.default_rng(635); hgt = r.random(k).astype(F); tone = r.random((k, 3)).astype(F)
-    step = (1 - u) * 2.0 * (0.5 + hgt[i]); edge = np.exp(-(1 - u) / 0.05); bx_, br, _, _ = voro(n, 7, 636, 0.7); joint = np.exp(-np.maximum(bx_ + (pnoise(n, 60, 637, 3) - 0.5) * 5, 0) / 2.6) * smooth(0.35, 0.6, pnoise(n, 6, 638, 3)); wear = pnoise(n, 26, 639, 4)
+    n = 2048; ppu = n / 640; k = 9; s = scan('rock_pitted_mossy', n, 0.7, flat=1); g = tile(scan('seaside_rock', 1024, 0.7, flat=1), n, 632, 6); yy, xx = np.mgrid[0:n, 0:n].astype(F) / n
+    t = xx * 1 + yy * 2 + (pnoise(n, 3, 633, 2) - 0.5) * 0.38 + (pnoise(n, 24, 634, 3) - 0.5) * 0.022; v = np.mod(t * k / 3 * 3, k * 1.0); i = np.floor(v).astype(int) % k; u = v - np.floor(v); r = np.random.default_rng(635); hgt = r.random(k).astype(F); tone = r.random((k, 3)).astype(F)
+    step = (1 - u) * 2.0 * (0.5 + hgt[i]); edge = np.exp(-(1 - u) / 0.05); bx_, br, _, _ = voro(n, 9, 636, 0.3); joint = np.exp(-np.maximum(bx_ + (pnoise(n, 60, 637, 3) - 0.5) * 5, 0) / 2.2) * smooth(0.22, 0.42, pnoise(n, 6, 638, 3)); wear = pnoise(n, 26, 639, 4)
     H = step * smooth(0.15, 0.5, pnoise(n, 7, 640, 3) + 0.2) + (br - 0.5) * 1.0 - joint * 2.2 + wear * 0.8; gx, gy = slope(blur(H, 1.2), ppu); lit = march(blur(H, 1), ppu, 0.7, 0.3, 16)
-    a = grade(s['alb'], (196, 176, 146), 0.08, 0.35) * (lum(g['alb']) / lum(g['alb']).mean())[..., None] ** 0.35; pal = np.array([[1.06, 1.0, 0.92], [0.92, 0.80, 0.68], [1.12, 1.08, 1.02], [0.98, 0.84, 0.66]], F); band = pal[(tone[i][..., 0] * 4).astype(int) % 4]; band = np.dstack([blur(band[..., c], 2) for c in range(3)]); fine = 0.93 + 0.12 * np.sin(v * 2 * np.pi * 5 + 3 * wear)
-    a = a * band * fine[..., None] * (0.9 + 0.2 * br)[..., None]; dust = smooth(0.62, 0.8, pnoise(n, 8, 641, 5) + 0.25 * (u - 0.5)); a = mix(a, np.broadcast_to(col(178, 136, 88), a.shape) * (0.85 + 0.25 * FR.grain2(n, 642))[..., None], dust * 0.85); a = a * (0.5 + 0.5 * lit)[..., None] * (1 - 0.62 * joint)[..., None]; q = 1 - 0.7 * dust
+    a = grade(s['alb'], (196, 176, 146), 0.08, 0.35) * (lum(g['alb']) / lum(g['alb']).mean())[..., None] ** 0.35; pal = np.array([[1.03, 1.0, 0.95], [0.92, 0.84, 0.76], [1.07, 1.05, 1.02], [0.97, 0.89, 0.79]], F); band = pal[(tone[i][..., 0] * 4).astype(int) % 4]; band = np.dstack([blur(band[..., c], 2) for c in range(3)]); fine = 0.97 + 0.05 * np.sin(v * 2 * np.pi * 5 + 3 * wear)
+    a = a * band * fine[..., None] * (0.84 + 0.32 * br)[..., None]; dust = smooth(0.62, 0.8, pnoise(n, 8, 641, 5) + 0.25 * (u - 0.5)); a = mix(a, np.broadcast_to(col(178, 136, 88), a.shape) * (0.85 + 0.25 * FR.grain2(n, 642))[..., None], dust * 0.85); a = a * (0.5 + 0.5 * lit)[..., None] * (1 - 0.62 * joint)[..., None]; q = 1 - 0.7 * dust
     emit('hv-slab', fit(a, (178, 154, 122)), np.clip(gx, -1.6, 1.6) * q + s['sx'] * 0.3 * q + g['sx'] * 0.5 * q, np.clip(gy, -1.6, 1.6) * q + s['sy'] * 0.3 * q + g['sy'] * 0.5 * q, norm01(H, 1, 99) * 0.7 + 0.3 * (1 - joint))
 
 if __name__ == '__main__':
