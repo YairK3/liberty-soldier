@@ -29,6 +29,9 @@ def wrap(y, fn, pre=2):  # run a filter or shaper as if the loop had always been
 def eq(y, *bands):
     for k, f in bands: y = wrap(y, lambda x: filt(x, k, f))
     return y
+def bell(y, f, g, q=.9):  # peaking equaliser, g in dB
+    A = db(g / 2); w = 2 * np.pi * f / SR; al = np.sin(w) / (2 * q); a0 = 1 + al / A
+    return wrap(y, lambda x: sosfilt([[(1 + al * A) / a0, -2 * np.cos(w) / a0, (1 - al * A) / a0, 1, -2 * np.cos(w) / a0, (1 - al / A) / a0]], x, axis=0))
 def verb(y, ir):
     n = len(ir); assert n <= N; Y = np.fft.rfft(y, axis=0) * np.fft.rfft(ir, N, axis=0); return np.fft.irfft(Y, N, axis=0).astype('float32')
 def wet(y, amt, sec=2.6, bright=3600, seed=3): return y + verb(y, hall(sec, bright, seed)) * amt if amt else y
@@ -83,12 +86,15 @@ def boom(f=88, to=27, sec=2.2):
     n = int(sec * SR); t = np.arange(n) / SR; ph = 2 * np.pi * np.cumsum(to + (f - to) * np.exp(-t / .22)) / SR; return edge(np.tanh(np.sin(ph) * 1.8) * env(n, .004, sec * .34, 1.3), .003, .1)
 def swell(name, semis, sec, **k):  # reversed metal: ends on the beat it is given
     y = rec(name, semis, **k); y = fftconvolve(y, hall(3.2, 5000, 9) , axes=0)[:int(sec * SR)][::-1]; return edge(y / np.abs(y).max() * np.linspace(0, 1, len(y))[:, None] ** 1.5, .05, .004).astype('float32')
+def speaks(y):  # ms until a note reaches half of its early level
+    m = np.abs(y[:int(.6 * SR)]).max(1); m = np.convolve(m, np.ones(221) / 221, 'same'); return np.argmax(m > .5 * m.max()) / SR * 1000
 @lru_cache(4096)
 def gm(prog, key, vel, dur): y = play(f'gm:{prog}', key, dur, vel); return y / (np.abs(y).max() + 1e-9)
 def acou(b, inst, p, step, dur, vel, gain=1., pan=0., late=0., shape=None, **k):  # an acoustic note: dur in steps, human timing and level
     v = float(np.clip(vel * R.uniform(.93, 1.07), .05, 1)); sec = dur * SPS
     y = gm(int(inst[3:]), int(midi(p)), round(v * 6) / 6, round(sec, 2)) * (.3 + .7 * v) * .5 if inst[:3] == 'gm:' else play(inst, p, sec, v, R, **k)
     if shape: y = y * np.interp(np.arange(len(y)) / SR / max(sec, .05), *zip(*shape))[:, None]
+    late -= min(110, max(0, speaks(y) - 12))   # players start early so that the note speaks on the beat
     b.add(y, step, gain, pan, late + R.normal(0, 5))
 
 # ---------- the written music ----------
@@ -136,7 +142,7 @@ def plates(sec):
 def drums(sec):
     K, P, H, X = Bus(), Bus(), Bus(), Bus(); ks = kicks(sec); big = sec == 'b'
     for s in ks:
-        v = 1 if s % 16 == 0 or sec == 'c' else .86; K.add(kick(43 if big else 47, .42 if big else .26), s, v)
+        v = 1 if s % 16 == 0 or sec == 'c' else .86; K.add(kick(49 if big else 55, .34 if big else .21, .8), s, v)
         K.add(rec('impactPunch_heavy_00' + str(s % 2), -3, .3, 40, 2500), s, .35 * v)
     for i, s in enumerate(plates(sec)):  # the plate: recorded steel, an FM clang and a short burst of dull noise
         v = 1 if i % 2 else .88
@@ -160,7 +166,7 @@ def drums(sec):
         for b in range(0, 16, 2): tom(b * 16 + 13, 43, .5, -.4); tom(b * 16 + 14, 43, .62, .1); tom(b * 16 + 15, 48, .72, .4)
     for b, g in ((0, 1.), (8, .9)): X.add(boom(), b * 16, 1.2 * g); X.add(rec('explosionCrunch_004', -4, 0, 30, 1800), b * 16, .6 * g); X.add(rec('impactPlate_heavy_000', -12, 0, 40, 2500), b * 16, .6 * g)
     for e in (128, 256): y = swell('hitMetal_heavy_001', -5, 2.1, hp=150, lp=5000); X.add(y, e - len(y) / STEP, .5)
-    k = at(K.loop(), -20.5 if not big else -21); p = wet(drive(P.loop(), 2.2, .5), .16 if not big else .4, 1.4 if not big else 2.4); h = at(H.loop(), -36); x = at(wet(X.loop(), .18), -24)
+    k = at(bell(eq(K.loop(), ('highpass', 36)), 105, 3), -20.5 if not big else -21); p = wet(drive(P.loop(), 2.2, .5), .16 if not big else .4, 1.4 if not big else 2.4); h = at(H.loop(), -33.5); x = at(wet(X.loop(), .18), -24)
     return eq(k + at(p, -23.5) + h + x, ('highpass', 28))
 
 def engine(sec):
@@ -241,8 +247,8 @@ def brass(sec):
         for q in (0, 1, 6): acou(S, 'gm:44', p + q, s0, s1 - s0, .8, .3, (q - 3) / 5, 0, [(0, .1), (.96, 1), (1.02, 0), (2, 0)])
     for b in (range(0, 16, 4) if not big else range(0, 16, 2)):   # struck chimes of the ledger office
         X.add(fm(hz(48 + (0 if b % 8 == 0 else 6)), 1.414, 4, 1.1, 3.), b * 16, .5, .4); X.add(rec('impactMetal_001', -10, 0, 60, 2500), b * 16, .5, -.4)
-    t = T_.loop(); h = H.loop(); lo = eq(t, ('highpass', 45)); lo = drive(lo, 2.4, .35)
-    y = at(wet(lo, .26), -20.5) + at(wet(h, .34), -23.5) + at(wet(eq(S.loop(), ('highpass', 260)), .4), -27) + at(wet(eq(Q.loop(), ('highpass', 240), ('lowpass', 4200)), .8, 3.6, 3200, 5), -25.5) + at(wet(X.loop(), .4), -31)
+    t = T_.loop(); h = H.loop(); lo = eq(t, ('highpass', 45)); lo = bell(bell(drive(lo, 2.4, .35), 180, 3.5), 720, -4, .8)
+    y = at(wet(lo, .26), -20.5) + at(wet(bell(bell(h, 330, 4), 760, -4, .8), .34), -23.5) + at(wet(bell(eq(S.loop(), ('highpass', 260)), 800, -3), .4), -26.5) + at(wet(eq(Q.loop(), ('highpass', 240), ('lowpass', 4200)), .8, 3.6, 3200, 5), -25.5) + at(wet(X.loop(), .4), -31)
     return eq(y, ('lowpass', 6500)) * duck(kicks(sec), .18, .1)
 
 def bed(sec):
@@ -250,7 +256,7 @@ def bed(sec):
     base = N / SR; q = lambda f: round(f * base) / base   # drone partials make whole cycles in the loop: seamless inside a section and between sections
     d = np.zeros((N, 2)); lfo = lambda k, p, lo: lo + (1 - lo) * (.5 + .5 * np.sin(2 * np.pi * k * TT / base + p))
     for f, a, k, p in ((32.703, .5, 1, 0), (65.406, .9, 2, 1), (65.9, .5, 3, 2), (98., .32, 2, 4), (130.8, .22, 5, 0), (138.6, .1, 3, 5), (185., .07, 2, 2.6), (261.6, .05, 7, 1), (392., .025, 5, 3)):
-        for c in (0, 1): d[:, c] += a * np.sin(2 * np.pi * q(f + c * .06) * TT + c * 1.1) * lfo(k, p + c * .7, .35)
+        for c in (0, 1): d[:, c] += a * np.sin(2 * np.pi * q(f + c * .06 * (f > 90)) * TT + c * 1.1 * (f > 90)) * lfo(k, p + c * .7 * (f > 90), .35)
     d = np.tanh(d * .8).astype('float32')
     eng = load(SND + 'spaceEngineLow_000.ogg')[:int(4.4 * SR)]; h = len(eng) // 2; w = np.hanning(len(eng))[:, None]   # a plant running somewhere below: overlapped grains of a recorded engine
     for i in range(int(N / h) + 1): wind.add(eng * w, (i * h) / STEP if i * h < N else 0, .5 if i * h < N else 0, .3 * (-1) ** i)
@@ -279,6 +285,18 @@ def bed(sec):
     m = mot.loop(); m = m * .35 + verb(m, hall(4.6, 3000, 12)) * .5
     return at(d, -30.5) + at(eq(wind.loop(), ('lowpass', 500)), -36) + at(f, -29) + at(m, -29.5) + at(wet(pad.loop(), .7, 3.6, 2600, 5), -29.5)
 
+def hits():
+    """one-shots: a fight starts (the press comes down, low brass on C with Db under it), a fight ends (steam, and the falling end of the Demand far away)"""
+    b = Bus(); b.add(kick(49, .4, .8), 0, .9); b.add(boom(98, 29, 2.4), 0, .55); b.add(rec('impactPlate_heavy_000', -7, 0, 45, 3200), 0, .5, -.2); b.add(rec('hitMetal_heavy_000', -9, 0, 80, 3200), 0, .4, .2)
+    b.add(fm(hz(48), 1.414, 4, .9, 2.6), 0, .16, .3); m = Bus(); e = [(0, 1), (.3, .55), (1, .9), (1.3, .5)]
+    for i, p, w in (('tuba', 36, 7), ('trombone', 48, 7), ('trombone', 43, 7), ('trombone', 49, 7), ('gm:57', 36, 7)): acou(m, i, p, 1, w, .95, .5, (-.4, .4, 0)[p % 3], 0, e)
+    for k in range(6): m.add(rec(f'hitMetal_light_00{k % 3}', 3, .12, 1500, 7000), 8 + k * 7 / 6 * .8, .1 * (1 - k / 7), .5 * (-1) ** k)
+    c = Bus(); c.add(rec('el_vent', -6, 0, 160, 3000), 0, .4, .3); c.add(rec('impactPlate_heavy_001', -9, 0, 35, 900), 0, .7, -.3); c.add(rec('el_servo', -10, 0, 80, 1500), 5, .2, .5)
+    for o, p in ((4, Gb), (10, F), (12, Db)): acou(c, 'horn', 48 + p, o, 16 if p == Db else 5, .4, .8, -.2, 0, [(0, .3), (.3, 1), (1, .5), (1.4, .1)]); c.add(fm(hz(60 + p), 3.5, .7, 1.2, 3.), o, .14, .3)
+    for name, y, sec, rv, pk in (('hit-enter', b.b + bell(m.b, 720, -3), 4.2, .22, .6), ('hit-clear', c.b, 6.5, .6, .28)):
+        n = int(sec * SR); y = y[:n]; y = y + fftconvolve(y, hall(3.6, 3000, 5), axes=0)[:n] * rv; q = int(1.6 * SR); y[-q:] *= (np.linspace(1, 0, q)[:, None] ** 2); y = filt(y, 'highpass', 30).astype('float64'); y *= pk / np.abs(y).max()
+        encode(y, f'{OUT}/{name}.ogg', 4.5); print(f'{name}: {sec} s, {M.integrated_loudness(y):.1f} LUFS, peak {pk}')
+
 STEMS = dict(bed=bed, pulse=pulse, engine=engine, drums=drums, brass=brass)
 # must match js/01c-music-tithe.js
 LEVELS = dict(calm=dict(bed=1), tense=dict(bed=.85, pulse=.75), fight=dict(bed=.5, pulse=.9, engine=.95, drums=.9, brass=.3), heavy=dict(bed=.4, pulse=.8, engine=1, drums=1, brass=1))
@@ -293,6 +311,7 @@ def build(sec):
     return o, lim.min()
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if a[0] != '-']; scratch = next((a[10:] for a in sys.argv if a.startswith('--scratch=')), None); os.makedirs(OUT, exist_ok=True)
+    R = np.random.RandomState(5); hits()
     for sec in args or 'abc':
         o, lim = build(sec); print(f'{sec}: {N / SR:.2f} s, limiter at most {20 * np.log10(lim):.1f} dB')
         for k, v in o.items(): encode(v, f'{OUT}/{sec}-{k}.ogg', 4.5); print(f'  {k:7s} {M.integrated_loudness(np.broadcast_to(v, (N, 2)).astype("float64")):6.1f} LUFS  {os.path.getsize(f"{OUT}/{sec}-{k}.ogg") // 1024} KB')
