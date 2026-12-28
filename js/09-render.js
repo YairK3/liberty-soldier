@@ -95,7 +95,7 @@ function updateZoom(dt) {
   }
   if (V25.on) target = dirZoom(target, dt); // director camera (09b): frames pods, bosses and the Heron
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
-  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1);
+  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1) * SHOW.mul; // mul: 09c-boss-show
 }
 
 /* minimap */
@@ -508,9 +508,10 @@ function draw(dt) {
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
   if (G.state === 'play') {
     if (p.dead) COMBAT.recap(p);
-    else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); drawMarkers(); drawCrosshair(); }
-    if (keys.Tab) drawTacticalMap();
+    else if (!bossShowCine()) { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); drawMarkers(); drawCrosshair(); }
+    if (keys.Tab && !bossShowCine()) drawTacticalMap();
   }
+  drawBossShow(); // 09c
   if (GPU) GLX.present();
 }
 
@@ -1023,7 +1024,7 @@ function drawMarkers() {
   for (const pod of G.pods) if (pod.recovery) pts.push([pod.x, pod.y, '#8fdcff', 'GEAR']);
   const p = G.player;
   // keep markers inside a frame that leaves room for the compass on top and the weapon panel at the bottom
-  const mL = 40, mR = 40, mT = coloEngaged() ? 116 : 74, mB = 46; // 04i: clear the boss bar
+  const mL = 40, mR = 40, mT = bossBarOf() ? 116 : 74, mB = 46; // 04i: clear the boss bar
   ctx.font = '600 9.5px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
   for (const q of pts) q.push(Math.hypot(q[0] - p.x, q[1] - p.y)); // nearest first, so it keeps its label when two crowd together
   pts.sort((a, b) => a[4] - b[4]);

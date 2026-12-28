@@ -86,7 +86,7 @@ function readControls(raw) {
     alerts: c.alerts !== false, compass: c.compass !== false, barks: c.barks !== false, streak: c.streak !== false,
     orders: c.orders !== false, icons: c.icons !== false };
 }
-const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, controls: readControls(), level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, kits: [], gfx: 'high', graphics: graphicsPreset('Auto'), difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null , op: null, diffSet: false });
+const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, controls: readControls(), level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, kits: [], gfx: 'high', graphics: graphicsPreset('Auto'), difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null , op: null, diffSet: false, bossBest: {} });
 /* Turns anything (a damaged, hand-edited, imported or old save) into a save the game can run on: every field the code
    relies on gets the right type and range, unknown fields are dropped. Never throws. */
 function sanitizeSave(s) {
@@ -159,6 +159,7 @@ function sanitizeSave(s) {
   else if (s.ship && typeof s.ship === 'object') for (const id in s.ship) { const t = int(s.ship[id], 0, 0, 3); if (t) def.ship[id] = t; }
   const medals = s.medals && typeof s.medals === 'object' ? s.medals : {};
   for (const k in medals) if (/^\d{1,4}$/.test(k) && ['bronze', 'silver', 'gold'].includes(medals[k])) def.medals[k] = medals[k];
+  if (s.bossBest && typeof s.bossBest === 'object') for (const k in s.bossBest) if (/^[a-z]{1,16}[0-3]$/.test(k) && +s.bossBest[k] > 0) def.bossBest[k] = num(s.bossBest[k], 0, 1, 1e5); // fastest boss kills in seconds, by boss and difficulty
   const o = s.order;
   if (o && typeof o === 'object' && typeof o.k === 'string' && o.reward && typeof o.reward === 'object') {
     def.order = { k: o.k, goal: Math.max(1, int(o.goal, 1, 1, 1e6)), prog: int(o.prog, 0, 0, 1e6), n: Math.max(1, int(o.n, 1, 1, 1e6)), reward: { c: int(o.reward.c, 0, 0, 1e6), r: int(o.reward.r, 0, 0, 1e6) } };
