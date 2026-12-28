@@ -110,7 +110,7 @@ function moveDustCol() { // the ground's dust, bright enough to show against tha
 }
 function moveDust(x, y, vx, vy, k) { // one puff in the colour of the ground, k = size and strength
   const c = moveDustCol();
-  if (g25On()) { const q = fx25Puff(x, y, 2, vx, vy, 10 * k, rand(0.45, 0.7), 3.5 * k, 13 * k, c[0], c[1], c[2], 0.36 * k); q.drag = 3; q.wind = 0.7; q.fin = 0.04; q.fout = 0.2; return; }
+  if (g25On()) { const q = fx25Puff(x, y, 2, vx, vy, 10 * k, rand(0.45, 0.7), 3.5 * k, 13 * k, c[0], c[1], c[2], 0.36 * k); q.drag = 3; q.wind = 0.7; q.fin = 0.04; q.fout = 0.2; q.sh = 0.15; q.fill = 0.5; return; } // fill: light goes through it, or it looks like soot on pale sand
   const q = part(x, y, vx, vy, rand(0.5, 0.75) * (0.5 + 0.5 * k), 4.5 * k, MOVE.dust, 0.92, 15 * k); q.kind = 3; q.ang = Math.random() * TAU;
 }
 function moveSplash(k, x, y, run) { // water, mud, deep snow under the boot (06e-terrain)
