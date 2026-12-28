@@ -36,6 +36,7 @@ function sfInner25(g, a) {
 }
 { const S = SPECIALS.sforza;
   S.pick25 = a => P25.on && sw25Ok('sforza') ? sfDraw25 : null;
+  S.corpse = d => paintCorpse(d, G.t - d.t0); // top-down: the empty sac and torn legs
   S.draw = a => { // top-down
     if (V25.on || !swOk('sforza')) return false;
     const T = SWT.sforza, t = sfFrame(a), jo = bugJolt(a, a.r); sfRig(T, a); a.type = t !== 'sforza' && swOk(t) ? t : 'sforza';
