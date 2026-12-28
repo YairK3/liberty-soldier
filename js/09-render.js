@@ -663,7 +663,7 @@ function drawPlayer(p) {
   if (p.diveT > 0) ctx.scale(1.25, 0.82); else if (p.proneT > 0) ctx.scale(1.12, 0.9);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const sp = Math.hypot(p.vx, p.vy) / 165, wk = Math.min(1, sp), st = Math.sin(p.walk * 6) * 5 * wk * (p.sprint ? 1.4 : 1); // feet come together at rest
-  if (p.ragT <= 0 && p.diveT <= 0 && p.proneT <= 0) { if (p.sprint && sp > 0.5) ctx.scale(1.06, 0.96); else { const bob = 1 + Math.sin(G.t * 2) * 0.012 + Math.abs(Math.cos(p.walk * 6)) * 0.02 * wk; ctx.scale(bob, bob); } } // sprint lean / breathing and step bob
+  if (p.ragT <= 0 && p.diveT <= 0 && p.proneT <= 0) { { const bob = 1 + Math.sin(G.t * 2) * 0.012 + Math.abs(Math.cos(p.walk * 6)) * 0.02 * wk; ctx.scale(bob, bob); } } // breathing and step bob (the sprint lean is a pose: 04n-move)
   const limp = p.inj && p.inj.leg && p.ragT <= 0 && p.diveT <= 0 && p.proneT <= 0 ? wk : 0; // hurt leg: a lurch onto the good leg each step
   if (limp) { const lp = Math.max(0, Math.sin(p.walk * 6)); ctx.translate(-lp * 1.2 * limp, lp * 1.8 * limp); ctx.rotate(lp * 0.08 * limp); }
   if (!PS) {

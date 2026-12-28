@@ -145,14 +145,6 @@ function musicMood() {
   if (G.world) for (const n of G.world.nests) if (!n.dead) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (nest == null || d < nest) nest = d; }
   return { tension: (G.aggroN || 0) > 3 ? 0 : Math.min(1, ten), boss, final: G.extractT >= 0 && G.extractT <= 10, left: G.extractT, biome: G.world ? { spores: 'hive', ash: 'ash', snow: 'frost' }[G.world.pal.weather] : null, live: true, nest };
 }
-/* footfalls while you walk or sprint: one every 44 units walking, 34 sprinting; none while diving, jumping, prone or in the drop */
-let stepD = 0;
-function footsteps(dt) {
-  const p = G.player; if (!p || p.dead || p.dropT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0 || p.mech || p.car) return; // the walker has its own footfalls
-  const sp = Math.hypot(p.vx || 0, p.vy || 0); if (sp < 40) { stepD = 0; return; }
-  stepD += sp * dt;
-  if (stepD > (p.sprint ? 34 : p.sneak ? 30 : 44)) { stepD = 0; AU.play('step', p.sprint ? 1.5 : p.sneak ? 0.45 : 1); }
-}
 const STEP = 1 / 60;
 let stepDebt = 0, lastT = performance.now();
 // Single simulation authority for both solo and local team operations.
@@ -213,7 +205,6 @@ function frame(now) {
   if (G.state === 'play' || G.state === 'over') {
     camFollow(dt);
   }
-  if (G.state === 'play') footsteps(dt);
   G.shake = Math.max(0, G.shake - dt * 30);
   G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
   { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35, play ? musicMood() : G.state === 'pause' || G.state === 'over' ? { live: false } : null); }
