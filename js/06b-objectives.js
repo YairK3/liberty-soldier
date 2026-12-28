@@ -245,7 +245,7 @@ function carryHands(p) {
 function alphaDown(a) {
   const w = G.world;
   if (w.alphaDead || w.main !== 'alpha') return;
-  w.alphaDead = true;
+  w.alphaDead = true; awTick('cantor');
   G.radarT = Math.max(G.radarT, 45);
   const x = a ? a.x : w.den.x, y = a ? a.y : w.den.y;
   w.samples.push({ x: x + 14, y, rare: true, taken: false }, { x: x - 14, y: y + 8, rare: false, taken: false }, { x, y: y - 16, rare: false, taken: false });

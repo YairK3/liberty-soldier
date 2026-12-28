@@ -134,6 +134,61 @@ try {
     check(r.pay, 'prestige and high-rank perks add up in the sample bonus');
   }
 
+  console.log('Commendations');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), again = x => sanitizeSave(JSON.parse(JSON.stringify(x)));
+      o.data = AW_LIST.length >= 40 && new Set(AW_LIST.map(d => d.id)).size === AW_LIST.length && AW_LIST.every(d => /^[a-z]{1,10}$/.test(d.id) && /^[a-z]{1,10}$/.test(d.key) && AW_CATS.some(c => c[0] === d.cat) && d.goals.length === 3 && d.goals[0] < d.goals[1] && d.goals[1] < d.goals[2] && d.text.includes('#') && /viewBox="0 0 48 48"/.test(awIcon(d, 1)) && !/undefined|"[BSHK]"/.test(awIcon(d, 1)));
+      o.pay = AW_LIST.reduce((n, d) => n + [0, 1, 2].reduce((m, t) => m + awPay(d, t).c, 0), 0);
+      // backfill: an old save's progress counts, and pays nothing
+      replaceSave({ level: 12, best: 12, wins: 34, kills: 5000, deaths: 20, sector: 2, prestige: 1, samples: { c: 7, r: 2 }, medals: { 1: 'gold', 2: 'silver', 3: 'gold', 5: 'bronze' }, wpn: { dmr: { k: 900, a: {} } } });
+      o.back = SAVE.samples.c === 7 && SAVE.samples.r === 2 && awTier('win') === 2 && awTier('swarm') === 2 && awTier('tithe') === 2 && awTier('gold') === 1 && awTier('dmr') === 2 && awTier('worm') === 1 && awTier('sector') === 1 && awTier('prest') === 1 && awTier('ext') === 0 && awTier('td') === 0;
+      const t0 = JSON.stringify(SAVE.aw); awardsInit(); awardsStart(); o.once = JSON.stringify(SAVE.aw) === t0;
+      o.trip = JSON.stringify(again(SAVE).aw) === t0;
+      const bad = sanitizeSave({ aw: { n: { win: 'x', swarm: -4, '<b>': 3, hole: 7.9 }, t: { win: 9, 'a b': 1 }, s: ['nuke', 5, '<i>', 'nuke'], title: '<b>', rec: { 3: [90, 1e99, 5, 9, 'x'], x: [1], 4: 'no' } } }).aw;
+      o.clean = JSON.stringify(bad) === JSON.stringify({ n: { win: 0, swarm: 0, hole: 7 }, t: { win: 3 }, s: ['nuke'], title: '', rec: { 3: [90, 1e6, 1, 3, 0, 0, 0] } });
+      o.junk = [5, 'x', []].every(v => sanitizeSave({ aw: v }).aw === null);
+      // a mission: events count once, a win pays each new tier once and keeps the bests
+      replaceSave({ level: 1, best: 1, tutDone: true, difficulty: 2, aw: { n: { hole: 24, win: 4 }, t: {} } });
+      startMission(1); G.state = 'play'; const p = G.player, foe = () => { const a = spawnAlien('skitter', p.x + 300, p.y, true); a.emerge = 0; return a; };
+      p.cur = 2; damageAlien(foe(), 999, 1, 0, false, 1); G.ally = true; damageAlien(foe(), 999, 1, 0, false, 1); G.ally = false;
+      G.blastSrc = 'your HG-1 Frag'; damageAlien(foe(), 999, 1, 0, false, 4); G.blastSrc = null; G.awArea = true; damageAlien(foe(), 999, 0, 0, true); G.awArea = false;
+      const q = foe(); q.aggro = false; q.sus = 0; tryTakedown(q, p);
+      const R = AW.run; o.kinds = R.swarm === 5 && R.side === 1 && R.ally === 1 && R.nade === 1 && R.strike === 1 && R.td === 1 && R.fist === 1;
+      const m0 = G.msgs.length; awTick('hole'); o.toast = G.msgs.length === m0 + 1 && /Commendation · Plugged I/.test(G.msgs[G.msgs.length - 1].text); awTick('hole'); o.toastOnce = G.msgs.filter(m => /Commendation/.test(m.text)).length === 1;
+      G.carried = { c: 0, r: 0 }; G.clock = 300; G.result = 'win'; endMission();
+      const ids = G.awards.map(a => a.id), pay = G.awards.reduce((n, a) => n + a.pay.c, 0);
+      o.won = ids.includes('hole1') && ids.includes('win1') && SAVE.samples.c === pay && SAVE.aw.n.win === 5 && SAVE.aw.n.hard === 1 && SAVE.aw.n.clean === 1 && G.awards.every(a => a.name && a.text && /<svg/.test(a.icon));
+      o.rec = SAVE.aw.rec[1].join() === [300, G.kills, 1, 0, 0, 3, 0].join();
+      const c = SAVE.samples.c; awardsAfterMission(true); o.noDouble = SAVE.samples.c === c && SAVE.aw.n.win === 5 && JSON.parse(localStorage.getItem(STORE_KEY)).aw.t.win === 1;
+      // practice never counts; quitting keeps the count; the next ones are open and sorted
+      G.settled = false; startMission(1); G.tut = { i: 0 }; awTick('hole', 50); o.practice = !AW.run.hole; G.tut = null; awTick('stim', 3); quitPenalty(); o.quit = SAVE.aw.n.stim === 3;
+      const nx = awardsNext(5); o.next = nx.length === 5 && nx.every((a, i) => a.at < a.of && (!i || a.at / a.of <= nx[i - 1].at / nx[i - 1].of));
+      // titles and trims only when earned
+      SAVE.aw.title = 'worm'; const t1 = awTitle(); SAVE.aw.t.worm = 1; o.title = t1 === 'Recruit' && awTitle() === 'Choirbreaker';
+      o.trim = !trimAllowed(SAVE, 'garnet') && (() => { for (const d of AW_LIST.slice(0, 12)) SAVE.aw.t[d.id] = 3; return trimAllowed(SAVE, 'garnet') && !trimAllowed(SAVE, 'cobalt'); })();
+      o.stars = vetStars(VET_FULL) === 0 && vetStars(VET_FULL + VET_STAR) === 1 && rankOf(VET_FULL).rank === VET_MAX && rankOf(VET_FULL - 1).rank === VET_MAX - 1;
+      o.ins = [1, 4, 5, 12, 17, 19, 20].every(k => /<svg/.test(rankInsignia(k, 3)) && !/NaN|undefined/.test(rankInsignia(k, 3)));
+      // the view: every category lists its cards, a title can be worn
+      G.state = 'menu'; showStart(); setBriefTab('awards');
+      o.view = TERM.tabId === 'awards' && AW_CATS.every(([c]) => { TERM.go('systems', 'awards', c, true); return document.querySelectorAll('#tBody .aw-card').length === AW_LIST.filter(d => d.cat === c).length; });
+      document.querySelector('#tBody [data-title="hole"]').click(); o.wear = SAVE.aw.title === 'hole' && document.querySelector('.t-rank small').textContent === 'Hole Plugger';
+      setBriefTab('settings'); o.svc = !!document.querySelector('.sys-rank .rk-ins') && !!document.querySelector('#vetPrestige');
+      replaceSave(JSON.parse(keep)); setBriefTab('mission'); startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.data && r.pay < 400, r.pay + ' common samples in total for every commendation; each has three rising goals, text and a drawn icon');
+    check(r.back && r.once && r.trip, 'an old save is credited once for what it proves, without pay, and survives a save and load');
+    check(r.clean && r.junk, 'damaged commendation data is repaired or dropped');
+    check(r.kinds, 'kills count for the weapon, sentry, throwable, strike or takedown that made them');
+    check(r.toast && r.toastOnce, 'reaching a tier in the field shows one message');
+    check(r.won && r.rec && r.noDouble, 'a win pays each new tier once and records time, kills and the medal by difficulty');
+    check(r.practice && r.quit && r.next, 'training does not count, quitting keeps the count, and the closest commendations come sorted');
+    check(r.title && r.trim && r.stars && r.ins, 'titles and trims need their tiers; service stars start past the last rank');
+    check(r.view && r.wear && r.svc, 'the Commendations tab lists every category, a title can be worn, and Settings shows the insignia');
+    if (Object.values(r).some(v => v === false)) console.log(r);
+  }
+
   console.log('Bug variants and music');
   {
     const r = await page.evaluate(() => {

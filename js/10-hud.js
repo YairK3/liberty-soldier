@@ -1026,6 +1026,7 @@ function deploy() {
 /* restarting or abandoning a campaign mission after 2 minutes counts as a loss for sector liberation (as dying out would) */
 function quitCounts() { return !G.range && !G.arcade && !G.daily && !G.tut && (G.clock || 0) > 120 && G.result == null; }
 function quitPenalty() {
+  awardsQuit(); // 10g: what was counted stays counted
   if (!quitCounts() || G.settled) return;
   G.settled = true;
   if (typeof warQuit === 'function') warQuit(G.level); else SAVE.lib = Math.max(0, (SAVE.lib || 0) - 3);

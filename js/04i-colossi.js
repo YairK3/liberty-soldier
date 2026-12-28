@@ -174,7 +174,7 @@ function coloDown(B, kx, ky) {
   for (const a of B.parts) if (a.hp > 0) { a.hp = 0; }
   G.coloN = 0; for (const o of G.colossi) if (!o.dead) for (const a of o.parts) if (a.hp > 0) G.coloN++;
   if (B.lair) B.lair.dead = true;
-  G.kills++; orderTick('colossus', 1);
+  G.kills++; orderTick('colossus', 1); awTick(B.kind === 'worm' ? 'worm' : B.kind === 'foundry' ? 'esch' : 'ferm');
   const x = B.kind === 'worm' ? B.head.x : B.x, y = B.kind === 'worm' ? B.head.y : B.y;
   if (SAVE.acc.stop) G.stop = Math.max(G.stop || 0, 0.32); // a long beat of hitstop
   G.shake = Math.max(G.shake, 24); G.flash = Math.max(G.flash || 0, 0.3); AU.muffle(1.2);
