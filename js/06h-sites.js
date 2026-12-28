@@ -153,14 +153,14 @@ function siteKeep(w) {
   return out;
 }
 function siteSolid(w) {
-  const out = SI.solid; if (w === G.world && w.siteSolid) return w.siteSolid;
+  if (w === G.world && w.siteSolid) return w.siteSolid;
   const L = []; for (const s of w.sites) { for (const b of s.bits) if (b.r) L.push([b.x, b.y, b.r]); if (s.k === 'shrine') L.push([s.x, s.y, 30]); if (s.k === 'chest') L.push([s.x, s.y, 26]); }
   return w.siteSolid = L;
 }
 
 /* ---------- mission start: everything that changes during a mission ---------- */
 function sitesStart(w) {
-  siteIcons(); poiIcons();
+  siteIcons(); poiIcons(); siteTracks(w);
   Object.assign(SI, { decoys: [], flares: [], flareT: 9, hunt: null, pullT: 0, surv: null });
   for (const s of w.sites) {
     Object.assign(s, { found: false, done: false, on: false, prog: 0, t: 0, flash: 0, wave: 0 });
