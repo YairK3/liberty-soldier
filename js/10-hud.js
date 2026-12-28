@@ -885,7 +885,7 @@ function bindSettings() {
     r.onload = () => {
       let o = null; try { o = JSON.parse(r.result); } catch (x) { /* handled below */ }
       if (!o || typeof o !== 'object' || Array.isArray(o) || !('level' in o || 'samples' in o)) { msg('That file is not a Liberty Soldier save.', true); return; }
-      replaceSave(o); G.wantTut = null; G.daily = false; G.briefTab = 'settings'; AU.applyVol(); startMission(SAVE.level); showStart(); const m = $('svMsg'); if (m) m.textContent = 'Save imported.';
+      replaceSave(o); G.wantTut = null; G.daily = false; G.briefTab = 'settings'; AU.applyVol(); startMission(SAVE.level); showStart(); const m = $('svMsg'); if (m) m.textContent = saveFailed ? 'Imported for this session only · the browser did not store it' : 'Save imported.';
     };
     r.readAsText(f);
   };
@@ -1308,7 +1308,7 @@ function showResult(win) {
         '<b>' + rkName(rk0) + '</b><small>' + rkSub(rk0) + '</small><i><u style="width:' + Math.round(rkFrac(rk0) * 100) + '%"></u></i></div>' +
     '</div></header>' +
     '<footer class="t-foot rs-foot"><div>' + hint('Enter', 'Continue', 'data-rk="go"') + hint('Escape', 'Skip report', 'data-rk="skip" id="rsSkip"', 'rs-skip') + '</div>' +
-      '<div><span class="rs-saved"><i></i>' + 'Report filed · progress saved' + '</span></div></footer></div>';
+      '<div><span class="rs-saved"><i></i>' + (saveFailed ? 'Not saved · export in Systems' : 'Report filed · progress saved') + '</span></div></footer></div>';
   screen.scrollTop = 0; MTIP.prepare();
   const root = $('resTerm'), button = $('againBtn'), live = () => button.isConnected;
   pauseFade(root); // a column that scrolls fades at its foot (short windows)
