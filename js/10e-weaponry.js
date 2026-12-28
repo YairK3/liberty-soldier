@@ -340,7 +340,7 @@ function wpyDetailHtml(id) {
   const vs = on !== id ? 'VS ' + wpyName(on) : cmp ? 'EQUIPPED' : '', arm = !cmp && wpyArmHtml(id);
   const all = gun ? '<button class="wpy-mini" id="compareKit" data-nav data-tip="Every weapon side by side">ALL WEAPONS</button>' : '';
   return '<div class="t-panel wpy-stats' + (on !== id ? ' vs' : '') + '"><div class="t-div"><span>STATS</span>' + (vs ? '<em class="wpy-vs">' + vs + '</em>' : '') + '</div>' + wpyStatRows(id) + '</div>' +
-    '<div class="t-panel wpy-traits"><div class="t-div"><span>' + (cmp && gun ? 'TIME TO KILL' : arm ? (gun || kind === 'melee' ? 'DAMAGE A SECOND · BY ARMOUR' : 'BLAST DAMAGE · BY ARMOUR') : kind === 'armour' ? 'ARMOUR TRAITS' : 'WEAPON TRAITS') + '</span><em>' + all + '</em></div>' +
+    '<div class="t-panel wpy-traits"><div class="t-div"><span>' + (cmp && gun ? 'TIME TO KILL' : arm ? (gun || kind === 'melee' ? 'DAMAGE / S BY ARMOUR' : 'BLAST DAMAGE BY ARMOUR') : kind === 'armour' ? 'ARMOUR TRAITS' : 'WEAPON TRAITS') + '</span><em>' + all + '</em></div>' +
     (cmp && gun ? wpyTtkHtml(id) + '<p class="wpy-note">Normal difficulty, every shot landing.</p>' : arm ? arm + wpyChips(id) : TERM.traits(wpyTraits(id))) + '</div>';
 }
 function wpyAttOpts(slot) { return ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === slot)); }

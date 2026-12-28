@@ -44,7 +44,7 @@
 .t-cur > span:has(> .gl-minus) { position: relative; }
 @keyframes glMinus { from { opacity: 0; transform: translateY(-8px); } 30% { opacity: 1; } to { opacity: 0; transform: translateY(5px); } }
 .gl-next { animation: glNext 900ms ease-out 700ms 2; }
-@keyframes glNext { 40% { background: var(--accent-amber); color: #0b0e13; } }
+@keyframes glNext { 40% { box-shadow: 0 0 0 3px var(--accent-amber), 0 0 26px var(--accent-amber-glow), inset 0 0 46px rgba(245, 184, 46, .45); } }
 .gl-mo { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; transition: opacity 150ms ease-out; background: linear-gradient(0deg, rgba(7, 9, 13, .92), rgba(7, 9, 13, .5) 32%, transparent 60%); animation: glFade 160ms ease-out; }
 .gl-mo.out { opacity: 0; }
 @keyframes glFade { from { opacity: 0; } }
