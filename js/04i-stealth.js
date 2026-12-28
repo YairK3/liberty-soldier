@@ -169,7 +169,7 @@ function tryTakedown(a, p) {
   }
   burst(a.x, a.y, 5, a.d.mach ? '#9aa4ae' : a.d.color, 70, 0.3, 2);
   AU.play('slash', 0); if (a.hp <= 0 && !G.tut) G.takedowns++; melTakedown(a, p); // the grab, stab and lowering (04n-melee)
-  STL.pops.push({ x: a.x, y: a.y - a.r - 6, t: 0, heavy: tdHeavy(a) && a.hp > 0 });
+  STL.pops.push({ x: a.x, y: a.y - a.r - (V25.on ? 48 : 24), /* clear of the hands */ t: 0, heavy: tdHeavy(a) && a.hp > 0 });
   // anyone close that can see the body gets suspicious and looks over (never an instant alarm)
   const vx = a.x, vy = a.y;
   queryAliens(vx, vy, STEALTH.witness);

@@ -483,11 +483,12 @@ function draw(dt) {
   if (hi) { updateLighting(w, sx, sy, vis, dt); compositeLighting();
     ctx.save(); worldMul(ctx, sx, sy); drawParticles(vis, true); drawBooms(vis); if (fx2On()) fx2Draw(vis, true); ctx.restore();
     if (g25) g25Over();
+    melDrawTrail(sx, sy); // the cut, over blood and bodies (04n-melee)
     if (FX.weather) drawAtmosphere(sx, sy, dt);
     fxChroma(dt); }
   else {
     for (const l of LIGHTS) if (l.life > 0) l.life -= dt;
-    G.ca = 0;
+    G.ca = 0; melDrawTrail(sx, sy);
     if (FX.weather) drawAtmosphere(sx, sy, dt);
   }
   drawEnvOverlay(dt, hi); // night (low gfx), fog, snow, storms, flares (08b-daynight)
@@ -789,7 +790,7 @@ function drawPlayer(p) {
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(6, -10, 1.5, 0, TAU); ctx.fill();
   }
   if (p.swing > 0 && !(p.diveT > 0)) melDrawArm(p); // 04n-melee
-  ctx.restore(); ctx.globalAlpha = 1; melDrawTrail();
+  ctx.restore(); ctx.globalAlpha = 1;
   const pk = p.pack;
   if (pk && pk.id === 'shieldpack' && pk.sh > 0) { // shield bubble
     const f = pk.sh / pk.maxSh, hit = pk.hitT > 0;

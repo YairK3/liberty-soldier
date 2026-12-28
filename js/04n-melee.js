@@ -19,7 +19,7 @@ const MEL_HEAVY = { knife: { dmg: 110, cd: 0.66, arc: 2.2 }, fists: { dmg: 70, c
 /* drawn swings: wind-up w, sweep s, whole length t (s); a0..a1 the blade's path across the aim (times the side), z0..z1 its height, r0..r1 the hand and the tip */
 const MEL_ANIM = {
   cut: { w: 0.017, s: 0.085, t: 0.22, a0: 1.3, a1: -1.2, z0: 40, z1: 32, r0: 25, r1: 47, f: 6, turn: 0.55, life: 0.13 },
-  heavy: { w: 0.034, s: 0.1, t: 0.36, a0: 1.75, a1: -1.5, z0: 64, z1: 14, r0: 24, r1: 53, f: 11, turn: 0.75, life: 0.18 },
+  heavy: { w: 0.034, s: 0.1, t: 0.36, a0: 1.75, a1: -1.5, z0: 58, z1: 20, r0: 24, r1: 53, f: 11, turn: 0.75, life: 0.18 },
   run: { w: 0.017, s: 0.12, t: 0.32, a0: 1.9, a1: -1.7, z0: 36, z1: 36, r0: 24, r1: 51, f: 8, turn: 0.8, life: 0.18 },
   jab: { w: 0.017, s: 0.06, t: 0.18, a0: 0.5, a1: -0.1, z0: 36, z1: 40, r0: 10, r1: 31, f: 8, turn: 0.6, life: 0.07 },
   hook: { w: 0.034, s: 0.085, t: 0.32, a0: 1.3, a1: -0.35, z0: 24, z1: 52, r0: 14, r1: 35, f: 13, turn: 0.9, life: 0.12 },
@@ -28,7 +28,7 @@ const MEL_ANIM = {
 const MEL = {
   p: null, t: 9, last: -9, an: MEL_ANIM.cut, fist: false, kind: 'cut', ang: 0, n: 0, linkT: -9, buf: -9, pend: null, pendT: 0, hits: [], hit: false, done: true, rise: 0,
   vic: null, w: null, cd: null, cdT: 0, vx: 0, vy: 0, vang: 0, hp: 0, // the takedown's victim and its corpse decal
-  b: { q: 0, z: 0, u: 0, r: 0 }, nh: 0, N: 36, tr: new Float32Array(36 * 7), i: 0, k: 0, // blade now; ribbon samples: hand x y z, tip x y z, time
+  b: { q: 0, z: 0, u: 0, r: 0 }, nh: 0, N: 72, tr: new Float32Array(72 * 7), i: 0, k: 0, // blade now; ribbon samples: hand x y z, tip x y z, time
 };
 for (let i = 0; i < 8; i++) MEL.hits.push({ x: 0, y: 0, dx: 0, dy: 0, r: 0, mach: false, dead: false, kind: '' });
 const MEL_LIST = []; // the enemies one blow reaches
@@ -157,7 +157,7 @@ function melStep(p, dt) {
   } else if (MEL.t < 9) {
     const t0 = MEL.t; MEL.t += dt; if (MEL.t >= MEL.an.t) MEL.t = 9;
     if (!MEL.done && MEL.t >= MEL.an.w + 0.016) { MEL.done = true; melContact(p); }
-    if (MEL.t < 9) for (let i = 1; i <= 3; i++) melSample(p, t0 + dt * i / 3);
+    if (MEL.t < 9) for (let i = 1; i <= 6; i++) melSample(p, t0 + dt * i / 6);
     if (MEL.kind === 'td') melTdStep(p, dt, down);
   } else MEL.t = 9;
   if (!MEL.pend) p.swing = MEL.t < 9 ? MEL.an.t - MEL.t : 0;
@@ -172,7 +172,7 @@ function melBlade(t) {
   b.u = u; b.q = lerp(A.a0, A.a1, e) + (u >= 1 ? (A.a1 < 0 ? -0.12 : 0.12) * Math.min(1, (t - A.w - A.s) / 0.1) : u <= 0 ? 0.12 : 0); b.z = lerp(A.z0, A.z1, e);
   b.r = MEL.fist && MEL.kind !== 'run' ? A.r1 * (0.5 + 0.5 * Math.sin(Math.min(1, 0.25 + u * 0.75) * Math.PI / 2)) : A.r1; return b;
 }
-function melSample(p, t) { // the ribbon is laid in the world, three samples a step
+function melSample(p, t) { // the ribbon is laid in the world, six samples a step
   const A = MEL.an, b = melBlade(t); if (b.u <= 0 || b.u >= 1) return;
   const q = MEL.ang + b.q * p.swingSide, c = Math.cos(q), s = Math.sin(q), o = MEL.i * 7, T = MEL.tr, h = p.z > 0 ? p.z : 0;
   T[o] = p.x + c * A.r0; T[o + 1] = p.y + s * A.r0; T[o + 2] = b.z + h + 2; T[o + 3] = p.x + c * b.r; T[o + 4] = p.y + s * b.r; T[o + 5] = b.z + h - 3; T[o + 6] = G.t;
@@ -239,29 +239,34 @@ function melTdStep(p, dt, down) {
 function melVictim() { return MEL.vic && MEL.w === G.world && !G.player.dead ? MEL.vic : null; } // 09-render draws it with the living
 
 /* ---------- drawing (pure) ---------- */
-/* the cut: a crescent through the air, thin at the tail, over the same ground points in both views. ctx in world space */
-function melDrawTrail() {
-  if (!MEL.k || MEL.kind === 'td') return;
+/* the cut: a crescent through the air, pointed at both ends, laid over the same ground points in both views. Drawn last, over blood and bodies.
+   Short quads fading along the ARC, so the middle of a wide cut doesn't vanish; batched as plain fills */
+function melDrawTrail(sx, sy) {
+  if (!MEL.k || MEL.kind === 'td' || G.player.dead) return;
   const T = MEL.tr, N = MEL.N, L = MEL.an.life; let n = 0;
   while (n < MEL.k && G.t - T[((MEL.i - 1 - n + N) % N) * 7 + 6] < L) n++;
-  if (n < 3) return;
-  const at = j => ((MEL.i - 1 - j + N) % N) * 7, head = at(0), tail = at(n - 1), fade = clamp(1 - (G.t - T[head + 6]) / L, 0, 1), P = V25.on, gz = P ? groundZ(G.player.x, G.player.y) : 0, up = z => P ? v25Lift(gz + z) : 0;
-  const x1 = T[head + 3], y1 = T[head + 4] + up(T[head + 5]), x0 = T[tail + 3], y0 = T[tail + 4] + up(T[tail + 5]), rgb = MEL.fist ? '255,236,205' : '226,241,255', A = (MEL.fist ? 0.34 : 0.62) * fade, go = ctx.globalCompositeOperation;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(' + rgb + ',0)'); g.addColorStop(0.35, 'rgba(' + rgb + ',' + A * 0.45 + ')'); g.addColorStop(1, 'rgba(' + rgb + ',' + A + ')');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x1, y1);
-  for (let j = 1; j < n; j++) { const o = at(j); ctx.lineTo(T[o + 3], T[o + 4] + up(T[o + 5])); }
-  for (let j = n - 1; j >= 0; j--) { const o = at(j), u = j / (n - 1), v = Math.sin(Math.pow(1 - u, 1.4) * 2.4) * (MEL.fist ? 0.5 : 0.62); ctx.lineTo(lerp(T[o + 3], T[o], v), lerp(T[o + 4] + up(T[o + 5]), T[o + 1] + up(T[o + 2]), v)); }
-  ctx.closePath(); ctx.fill();
-  if (!MEL.fist) { ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x1, y1); for (let j = 1; j < n; j++) { const o = at(j); ctx.lineTo(T[o + 3], T[o + 4] + up(T[o + 5])); } ctx.stroke(); } // the edge catches the light
-  ctx.globalCompositeOperation = go; ctx.restore();
+  if (n < 6) return;
+  const P = V25.on, gz = P ? groundZ(G.player.x, G.player.y) : 0, fist = MEL.fist, rgb = fist ? '255,236,205' : '226,241,255', A = (fist ? 0.3 : 0.5) * (1 - 0.45 * DN.dark) * clamp(1.2 - 1.4 * (G.t - T[((MEL.i - 1 + N) % N) * 7 + 6]) / L, 0, 1), W = MEL.kind === 'plain' ? 0.4 : 0.55, R = P ? 0.88 : 1;
+  ctx.save(); worldMul(ctx, sx, sy); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter';
+  let px = 0, py = 0, qx = 0, qy = 0;
+  for (let j = 0; j < n; j++) {
+    const o = ((MEL.i - 1 - j + N) % N) * 7, u = j / (n - 1), v = Math.sin(Math.PI * Math.pow(1 - u, 1.6)) * W + 0.02, up0 = P ? v25Lift(gz + T[o + 2]) : 0, up1 = P ? v25Lift(gz + T[o + 5]) : 0;
+    const x = lerp(T[o], T[o + 3], R), y = lerp(T[o + 1], T[o + 4], R) + up1, ix = lerp(x, T[o], v), iy = lerp(y, T[o + 1] + up0, v);
+    if (j) {
+      const a = A * Math.pow(1 - u, 0.8) + 0.02;
+      ctx.fillStyle = 'rgba(' + rgb + ',' + a.toFixed(3) + ')'; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.lineTo(ix, iy); ctx.lineTo(qx, qy); ctx.closePath(); ctx.fill();
+      if (!fist) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1.7 * (1 - u) + 0.3; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke(); } // the edge catches the light
+    }
+    px = x; py = y; qx = ix; qy = iy;
+  }
+  ctx.restore();
 }
 /* top-down: the arm and what is in the fist, in the soldier's own frame (already turned by the pose) */
 function melDrawArm(p) {
   const b = melBlade(MEL.pend ? 0 : MEL.t), sd = p.swingSide, q = b.q * sd - (p.poses && p.poses.melee ? p.poses.melee.r : 0), K = 1 / 1.38, c = Math.cos(q), s = Math.sin(q), end = MEL.pend ? 0 : clamp((MEL.t - 0.13) / (MEL.an.t - 0.13), 0, 1);
   const hr = (MEL.fist ? b.r : MEL.kind === 'heavy' ? 25 : 22) * K * (1 - end * 0.45), sy = MEL.fist ? sd * 8 : 8, hx = c * hr, hy = s * hr; // knife: always the right arm; fists: the shoulder on the side it comes from
-  ctx.lineCap = 'round'; ctx.strokeStyle = '#1b1e23'; ctx.lineWidth = 6.4; ctx.beginPath(); ctx.moveTo(2, sy); ctx.quadraticCurveTo(hx * 0.45 + 2, hy * 0.45 + sy * 0.8, hx, hy); ctx.stroke();
-  ctx.strokeStyle = '#4a4f57'; ctx.lineWidth = 4.6; ctx.stroke();
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#23262a'; ctx.lineWidth = 6.6; ctx.beginPath(); ctx.moveTo(2, sy); ctx.quadraticCurveTo(hx * 0.45 + 2, hy * 0.45 + sy * 0.8, hx, hy); ctx.stroke();
+  ctx.strokeStyle = '#5f6356'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#aaa48c'; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(hx * 0.62 + 1, hy * 0.62 + sy * 0.3); ctx.lineTo(hx * 0.86, hy * 0.86 + sy * 0.08); ctx.stroke(); // sleeve and forearm plate
   if (!MEL.fist) { ctx.save(); ctx.translate(hx, hy); ctx.rotate(q + 0.25 * sd * (1 - 2 * b.u)); // the wrist leads, then whips through
     ctx.fillStyle = '#16181c'; ctx.fillRect(-3, -1.7, 7, 3.4); ctx.fillStyle = '#6a717a'; ctx.beginPath(); ctx.moveTo(4, -2.1); ctx.lineTo(15, -1.6); ctx.lineTo(19, 0.6); ctx.lineTo(4, 2.1); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#eef3f8'; ctx.beginPath(); ctx.moveTo(4, 0.4); ctx.lineTo(19, 0.6); ctx.lineTo(4, 2.1); ctx.closePath(); ctx.fill(); ctx.restore(); }
@@ -270,6 +275,6 @@ function melDrawArm(p) {
 /* 2.5D: the blade as its own atlas, or bare hands (the body holds them out and turns with the pose). bob = the body's */
 function melDrawBlade25(p, bob) {
   if (MEL.fist || !pl25Ok('gun-knife')) return;
-  const b = melBlade(MEL.pend ? 0 : MEL.t), q = p.ang + b.q * p.swingSide * (p.swing < 0.1 ? 0.6 + p.swing * 4 : 1), R = 19;
-  pl25Cell('gun-knife', pl25Yaw(q, 32), Math.cos(q) * R, Math.sin(q) * R, bob + (b.z - 36) * 0.5);
+  const b = melBlade(MEL.pend ? 0 : MEL.t), q = p.ang + b.q * p.swingSide * (p.swing < 0.1 ? 0.6 + p.swing * 4 : 1), R = 22;
+  pl25Cell('gun-knife', pl25Yaw(q, 32), Math.cos(q) * R, Math.sin(q) * R, bob + (b.z - 36) * 0.75);
 }
