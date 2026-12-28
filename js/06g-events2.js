@@ -14,23 +14,23 @@ function evtTarget(e, x, y, r, hp, hurt) { // something the enemy attacks
   MX.siege.push(T); e.own.push(T); return T;
 }
 /* a straight lane past the soldier, clear of nests, objectives and the pad: { x0, y0, ang, len }. off = how far beside him it runs */
-function evtLane(len, off, half, score) {
+function evtLane(len, off, half, pad, score) { // pad: how far its edges keep from objectives
   const p = G.player, w = G.world; let best = null, bs = -1e9;
   for (let k = 0; k < 90; k++) {
     const a = Math.random() * TAU, ca = Math.cos(a), sa = Math.sin(a), o = (Math.random() < 0.5 ? -1 : 1) * rand(off[0], off[1]);
     let lo = null, hi = 0;
     for (let u = -len / 2; u <= len / 2; u += 90) { // the longest piece round the soldier that is clear of everything
-      const x = p.x + ca * u - sa * o, y = p.y + sa * u + ca * o, ok = x > 200 && y > 200 && x < w.W - 200 && y < w.H - 200 && !evtTaken(x, y, half + 190);
+      const x = p.x + ca * u - sa * o, y = p.y + sa * u + ca * o, ok = x > 200 && y > 200 && x < w.W - 200 && y < w.H - 200 && !evtTaken(x, y, half + pad);
       if (ok) { if (lo == null) lo = u; hi = u; } else if (u < 0) lo = null; else break;
     }
     if (lo == null || lo > -420 || hi < 420) continue;
     const L = { x0: p.x + ca * lo - sa * o, y0: p.y + sa * lo + ca * o, ang: a, len: hi - lo, half };
     if (inView(L.x0, L.y0, 60)) continue;
-    const s = (score ? score(L) : 0) + L.len / len + Math.random() * 0.5; if (s > bs) { bs = s; best = L; }
+    const s = (score ? score(L) : 0) + L.len / len * 3 + Math.random() * 0.5; if (s > bs) { bs = s; best = L; }
   }
   return best;
 }
-function evtSmooth(L) { let n = 0; const w = G.world; for (const q of w.pools.concat(w.maws, w.rocks)) if (Math.abs(evtSide(L, q.x, q.y)) < L.half + q.r) { const u = evtAlong(L, q.x, q.y); if (u > 0 && u < L.len) n += q.top ? q.r / 60 : 2; } return -n * 0.4 - (n ? 0 : -1); } // open ground for a crowd
+function evtSmooth(L) { let n = 0; const w = G.world; for (const q of w.pools.concat(w.maws, w.rocks)) if (Math.abs(evtSide(L, q.x, q.y)) < L.half + q.r) { const u = evtAlong(L, q.x, q.y); if (u > 0 && u < L.len) n += q.top ? q.r / 60 : 2; } return -n / L.len * 220; } // open ground for a crowd
 function evtTaken(x, y, r) { // objective, nest, pad, base or landing zone within r
   const w = G.world, S = w.sabotage; if (d2(x, y, w.extract.x, w.extract.y) < (r + 160) ** 2) return true;
   if (w.nests.some(n => !n.dead && d2(x, y, n.x, n.y) < (r + 130) ** 2) || mxKeep(w).some(q => d2(x, y, q[0], q[1]) < (r + q[2]) ** 2)) return true;
@@ -197,7 +197,7 @@ evtAdd({
   id: 'barrage', name: 'STRAY BARRAGE', card: 'BARRAGE', col: '#ff8a4a', icon: 'evshell', min: 3,
   pick(e) {
     const crowd = L => { let n = 0; for (const a of G.aliens) if (a.hp > 0 && !a.colo) { const u = evtAlong(L, a.x, a.y); if (u > 0 && u < L.len && Math.abs(evtSide(L, a.x, a.y)) < 150) n++; } return Math.min(3, n / 5); };
-    e.L = evtLane(2600, [40, 260], 125, crowd); if (!e.L) return false; e.x = e.L.x0; e.y = e.L.y0;
+    e.L = evtLane(2600, [40, 260], 125, 60, crowd); if (!e.L) return false; e.x = e.L.x0; e.y = e.L.y0;
   },
   begin(e) {
     e.u = 0; e.go = 8; e.n = 0; e.hot = true; e.sp = 92; e.every = 1.05; e.t = e.go + e.L.len / e.sp * e.every + 4;
@@ -273,7 +273,7 @@ evtAdd({
 /* ---------- a herd on the move ---------- */
 evtAdd({
   id: 'herd', name: 'HERD CROSSING', card: 'HERD', col: '#e0b46e', icon: 'evherd', fac: ['bugs'], min: 3,
-  pick(e) { e.L = evtLane(2900, [220, 430], 150, evtSmooth); if (!e.L) return false; e.x = e.L.x0; e.y = e.L.y0; },
+  pick(e) { e.L = evtLane(2900, [220, 430], 150, 40, evtSmooth); if (!e.L) return false; e.x = e.L.x0; e.y = e.L.y0; },
   begin(e) {
     e.left = Math.min(46, Math.round((24 + lvlScale(G.level) * 2) * Math.min(1.4, G.diff.group))); e.max = e.left; e.go = 7; e.next = 0; e.out = []; e.n = 0; e.t = 70;
     evtSay(e, 'A migrating herd passes through in 7 s. It ignores you if you stay out of its way', 'Every 3 you kill pay a sample. The rest fight back in packs');
@@ -283,7 +283,7 @@ evtAdd({
     const L = e.L, ca = Math.cos(L.ang), sa = Math.sin(L.ang), p = G.player;
     if (e.go > 0) { e.go -= dt; return; }
     e.next -= dt; if (e.next <= 0 && e.left > 0) {
-      e.next = 0.5; for (let i = 0; i < 4 && e.left > 0; i++) {
+      e.next = 0.5; for (let i = 0; i < 3 && e.left > 0; i++) {
         e.left--; const v = rand(-1, 1) * L.half * 0.85, x = L.x0 - sa * v + ca * rand(-20, 20), y = L.y0 + ca * v + sa * rand(-20, 20); if (!freeSpot(x, y, 18) || inView(x, y, 30)) continue;
         const a = spawnAlien(e.left % 9 === 4 ? 'spitter' : 'skitter', x, y, false, true); if (!a) continue;
         a.emerge = 0; a.shield = false; a.front = undefined; a.ev = e; a.lane = v; a.ang = L.ang; e.out.push(a);

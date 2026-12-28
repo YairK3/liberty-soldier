@@ -17,7 +17,7 @@ const EV = { def: {}, w: null, live: null, order: [], slots: 0, done: 0, wait: 0
 const EVT_FIRST = [75, 170], EVT_GAP = [110, 200], EVT_SPARE = 210; // seconds before the first, between two, and that must be left on the mission clock
 function evtAdd(d) { EV.def[d.id] = d; }
 function evtBusy() { return !!EV.live; }
-function evtFits(d, w) { return (!d.fac || d.fac.includes(w.faction || 'bugs')) && G.level >= (d.min || 2) && (!d.can || d.can(w)); }
+function evtFits(d, w) { return (!d.fac || d.fac.includes(w.faction || 'bugs')) && Math.max(2, G.level) >= (d.min || 2) && (!d.can || d.can(w)); }
 
 /* ---------- choosing ---------- */
 function evtPlan(w) { // the order in which this mission's events are tried: the plan's taste first, never the same as last time if it can be helped
@@ -114,7 +114,7 @@ function evtSpot(lo, hi, o = {}) {
 }
 function evtOpen(x, y, r) { // room for something r wide: no rock, cliff, pool or maw, and the soldier can walk there
   const w = G.world;
-  return freeSpot(x, y, r) && missionClear(w, x, y, r) && !w.pools.concat(w.maws).some(q => d2(x, y, q.x, q.y) < (q.r + r) ** 2) && !(w.h25 && !h25Home(x, y, h25Cls(20)));
+  return freeSpot(x, y, r) && missionClear(w, x, y, r) && !w.props.some(q => d2(x, y, q.x, q.y) < (r + 55) ** 2) && !w.pools.concat(w.maws).some(q => d2(x, y, q.x, q.y) < (q.r + r) ** 2) && !(w.h25 && !h25Home(x, y, h25Cls(20)));
 }
 /* n enemies walk in from beyond the edge of the screen toward (x, y). o: types (Swarm names, the Tithe gets its own), dir + arc (bearing they come
    from), aggro (they know where the soldier is), far (closest they may start). Returns the ones that came. */
