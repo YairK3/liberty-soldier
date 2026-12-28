@@ -287,6 +287,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   roverLights(L, E, lg);
   w2Lights(L, E);
   machLights(L, E, vis);
+  specialsDraw('lights', L, E, vis);
   codaLights(L, E, vis);
   dnLights(L, E, lg, gg, amb, w, vis); // night extras and flares (08b-daynight)
   if (!V25.on) { const e = w.extract; if (G.phase === 'exfil') for (let k = 0; k < 6; k += 1.5) { const a = (k | 0) / 6 * TAU; L(e.x + Math.cos(a) * 88, e.y + Math.sin(a) * 88, 110, '255,240,200', 0.5); E(e.x + Math.cos(a) * 88, e.y + Math.sin(a) * 88, 8, '255,250,220', 1); }

@@ -45,6 +45,7 @@ Object.assign(BARKS, { killsM: ['Scrap!', 'Account closed!', 'Paid in full!', 'N
 function machType() {
   const L = lvlScale(G.level), heavy = G.diff.heavy || 1;
   const w = [['bailiff', 40], ['shear', Math.max(22, 34 - L)], ['assessor', heavy * Math.min(10, 2 + L * 0.8)], ['levy', L >= 3 ? heavy * Math.min(9, 2 + L * 0.7) : 0], ['lien', L >= 3 ? Math.min(10, 3 + (L - 3) * 0.7) : 0]];
+  specialMix(w); // newer types (04n-specials)
   let tot = 0; for (const e of w) tot += e[1];
   let r = Math.random() * tot;
   for (const e of w) { r -= e[1]; if (r < 0) return e[0]; }
@@ -260,6 +261,7 @@ function machDrop(x, y, n) {
 function machDropType(d) {
   const k = d.spawned, L = G.level;
   if (L >= 4 && k >= 2 && d.th !== 'heavy' && Math.random() < 0.1) return 'lien';
+  if (d.th && k >= 1) { const s = specialPick(0.12); if (s) return s; } // 04n-specials
   if (d.th === 'squad') return k % 2 ? 'shear' : 'bailiff';
   if (d.th === 'blades') return Math.random() < 0.85 ? 'shear' : 'bailiff';
   if (d.th === 'heavy') return k < (L >= 6 ? 2 : 1) ? 'assessor' : 'bailiff';

@@ -1301,6 +1301,7 @@ function bugJolt(a, R) {
 function drawAlien(a) {
   if (P25.on && sw25Hook(sw25Alien, a, v25Z(a))) return; // 2.5D view (07q-swarm25)
   if (a.colo) return; // colossus parts are drawn by drawColoAir (04i-colossi)
+  if (a.d && a.d.sp && a.d.sp.draw && a.d.sp.draw(a)) return; // special types (04n-specials)
   if (a.d && a.d.mach) { drawMachine(a); return; }
   if (a.d && a.d.coda) { drawCoda(a); return; }
   if (a.type === 'flyer') { drawFlyerShadow(a); drawFlyer(a); return; }
@@ -1501,6 +1502,7 @@ function drawCorpse(d) {
 function drawCorpse0(d) {
   const age = G.t - d.t0;
   if (age > 20) { d.on = false; return; }
+  { const S = ALIENS[d.type] && ALIENS[d.type].sp; if (S && S.corpse && S.corpse(d)) return; }
   if (ALIENS[d.type] && ALIENS[d.type].mach) { drawMachWreck(d); return; }
   if (ALIENS[d.type] && ALIENS[d.type].coda) { drawCodaHusk(d); return; }
   if (!BUG_ART[d.type] || paintCorpse(d, age)) return;
@@ -2041,3 +2043,6 @@ function drawBreaches(vis) {
     if (b.t > 1.5) { ctx.fillStyle = '#140804'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 24, 18, 0, 0, TAU); ctx.fill(); }
   }
 }
+
+/* a special Swarm type without procedural art of its own borrows the spitter's until its painted sheets are in (04n-specials) */
+for (const id in SPECIALS) if (SPECIALS[id].fac === 'bugs') for (const T of [BUG_COL, BUG_DARK, BUG_VS, BUG_ART, BUG_LEGW]) if (!T[id]) T[id] = T.spitter;

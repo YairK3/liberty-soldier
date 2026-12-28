@@ -26,7 +26,7 @@ for (const t in SWL25.types) for (const l in SWL25.types[t]) if (SWL25.types[t][
    all the same loads on first sight and wears today's art until then. No world: everything. */
 function sw25Types(w) {
   if (!w) return Object.keys(SWL25.types); const v = w.level, o = ['skitter', 'hunter', 'spitter', 'brute'];
-  if (v >= 2) o.push('charger'); if (v >= 3) o.push('spewer'); if (v >= 3 || w.roost) o.push('flyer'); if (v >= 4) o.push('burrower', 'titan'); return o.filter(t => SWL25.types[t]);
+  if (v >= 2) o.push('charger'); if (v >= 3) o.push('spewer'); if (v >= 3 || w.roost) o.push('flyer'); if (v >= 4) o.push('burrower', 'titan'); o.push(...specialRoster(v, w.faction)); return o.filter(t => SWL25.types[t]);
 }
 function sw25Files(b, w) {
   if (w && w.faction && w.faction !== 'bugs') return [];

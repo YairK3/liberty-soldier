@@ -205,7 +205,7 @@ function h25Route(a, n, tx, ty) {
     if (!a.aggro && !a.patrol && !a.rally && !a.prey && !a.lure && !(a.inspectT > 0)) { a.wx = a.x; a.wy = a.y; return h25Hold(a); } // idle wandering: just pick another spot
     if (!a.aggro && d < 70 && h25Clr(tx, ty) < need) return h25Hold(a); // a place in the squad that lies in the cliff
     if (a.aggro) {
-      const reach = a.type === 'spitter' ? 480 : a.type === 'spewer' ? 600 : a.type === 'bailiff' ? 580 : a.type === 'levy' ? 700 : a.type === 'assessor' ? 560 : 0;
+      const reach = a.type === 'spitter' ? 480 : a.type === 'spewer' ? 600 : a.type === 'bailiff' ? 580 : a.type === 'levy' ? 700 : a.type === 'assessor' ? 560 : a.d.reach || 0; // d.reach: special types (04n-specials)
       if (reach && a.los && d < reach) return h25Hold(a); // it can shoot from here: no climbing
       if (a.type === 'hunter' && !a.state && a.stT <= 0 && h25LeapOk(a, dx / d, dy / d)) {
         a.state = 1; a.stT = 0.4; a.chx = dx / d; a.chy = dy / d; AU.play('growl', 0, a.x, a.y); return h25Hold(a);

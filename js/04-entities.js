@@ -639,6 +639,7 @@ function spawnAlien(type, x, y, aggro, force) {
   if (d.under) { a.under = true; a.stT = 1.5; }
   if (d.mach) machInit(a, was);
   if (d.coda) codaInit(a, was);
+  if (d.sp && d.sp.init) d.sp.init(a);
   if (G.world.h25) h25Place(a); // 2.5D: never inside a cliff or a pocket without a way out (04m)
   G.aliens.push(a);
   return a;
@@ -660,6 +661,7 @@ function alienType() {
     ['flyer', L >= 3 ? Math.min(7, 2.5 + (L - 3) * 0.8) : 0],
     ['burrower', L >= 4 ? Math.min(5, 1.5 + (L - 4) * 0.6) : 0],
   ];
+  specialMix(w); // newer types (04n-specials)
   let total = 0; for (const e of w) total += e[1];
   let r = Math.random() * total;
   for (const e of w) { r -= e[1]; if (r < 0) return e[0]; }
@@ -738,6 +740,7 @@ function startBreach(x, y, n) {
 function breachType(b) {
   const k = b.spawned;
   if (G.level >= 4 && k >= 2 && b.th !== 'heavy' && Math.random() < 0.1) return 'flyer'; // later breaches carry a few Descants
+  if (b.th && k >= 2) { const s = specialPick(0.1); if (s) return s; } // 04n-specials
   if (b.th === 'swarm') return Math.random() < 0.85 ? 'skitter' : 'hunter';
   if (b.th === 'pack') return Math.random() < 0.8 ? 'hunter' : 'skitter';
   if (b.th === 'heavy') return k < 2 ? (G.level >= 3 && Math.random() < 0.5 ? 'charger' : 'brute') : 'skitter';
@@ -858,6 +861,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) return;
   if (a.colo) return coloHit(a, dmg, kx, ky, quiet, pen); // a colossus part: its own armour, damage goes to the boss (04i-colossi)
   if (a.under) dmg *= 0.5; // a tunnelling Undertone: only blasts reach it, at half
+  if (a.d.sp && a.d.sp.hurt) { dmg = a.d.sp.hurt(a, dmg, kx, ky, quiet, pen); if (typeof dmg !== 'number') return dmg; } // 04n-specials
   if (a.shp > 0) {
     const hit = codaShieldHit(a, dmg, kx, ky, quiet, pen);
     if (a.shp <= 0) COMBAT.event(a, 'shield');
@@ -903,6 +907,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   else if (!quiet) { const kl = Math.hypot(kx, ky) || 1; ichor(a.x + kx / kl * a.r * 0.4, a.y + ky / kl * a.r * 0.4, kx, ky, 3, Math.random() < 0.5 ? '#d8901e' : '#a8620e', 170); } // bile spray
   if (a.hp <= 0) {
     if (G.attB && !a.tut) { G.attB = false; attKill(); } // primary kills level the weapon (04g)
+    if (a.d.sp && a.d.sp.die) a.d.sp.die(a, kx, ky);
     G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); qmOnKill(a); // 06e: Eradication count; // ord: a Coda unit counts as its bug counterpart for Major Orders
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
     const pk = G.player, mine = !G.ally && d2(a.x, a.y, pk.x, pk.y) < 900 * 900; // sentries, the dog, the Heron gunner and far-off kills don't tick or count toward the streak
@@ -1005,6 +1010,9 @@ function updateAliens(dt) {
       a.stT -= dt;
       if (inspecting) spd *= 0.62;
       if (tdHeavy(a)) heavyTurn(a, dx, dy, dt, HEAVY_TURN);
+    } else if (a.d.sp && a.aggro && !(a.lure || a.prey)) { // special types (04n-specials)
+      a.d.sp.step(a, dt, p, dx, dy, dist, pAlive, searching);
+      wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
     } else if (a.d.mach && (a.aggro || a.d.fly)) { // Tithe machines: their own AI (04f-machines), writes FLY
       updateMachine(a, dt, p, dx, dy, dist, pAlive, searching);
       wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
@@ -1124,9 +1132,11 @@ function updateAliens(dt) {
         if (a.stT <= 0) { a.state = 0; a.stT = 2.2; a.stun = 1.1; } // winded after a charge
       }
     }
+    const tac = ground && a.aggro && pAlive && !G.tut && !searching && !committed && !a.state && !(a.bite > 0) && !(a.calling > 0) && !a.lure && !a.prey && !a.alpha && tactSteer(a, dt, p, dx, dy, dist, wantX, wantY, spd); // 04n-tactics
+    if (tac) { wantX = TAC.x; wantY = TAC.y; spd = TAC.s; }
     if (ground && !G.tut && !committed && !a.state && !(a.bite > 0) && spd > 0 && (wantX || wantY)) {
       const goal = a.lure || a.prey || (!a.aggro && !inspecting && a.rally);
-      const gx = goal ? goal.x : a.aggro || inspecting ? tx : a.wx, gy = goal ? goal.y : a.aggro || inspecting ? ty : a.wy;
+      const gx = goal ? goal.x : tac ? TAC.gx : a.aggro || inspecting ? tx : a.wx, gy = goal ? goal.y : tac ? TAC.gy : a.aggro || inspecting ? ty : a.wy;
       // Preserve strafing and retreats when a ranged unit has a clear shot.
       if (d2(a.x, a.y, gx, gy) > 36 ** 2 && (gx - a.x) * wantX + (gy - a.y) * wantY > 1) {
         const q = navWaypoint(a, gx, gy, dt, spd);
@@ -1182,6 +1192,7 @@ function updateAliens(dt) {
     if (ground) navCheckContact(a, oldX, oldY);
     const sp = a.vx * a.vx + a.vy * a.vy;
     if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
+    else if (a.aggro && a.d.sp && a.d.sp.face) a.d.sp.face(a, dt, dx, dy);
     else if (a.aggro && a.d.mach) machFace(a, dt, dx, dy);
     else if (a.aggro && a.d.coda) codaFace(a, dt, dx, dy);
     else if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }

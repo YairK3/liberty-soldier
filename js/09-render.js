@@ -286,6 +286,7 @@ function draw(dt) {
   if (typeof drawTerrainUnder === 'function') drawTerrainUnder(vis); // ripples, geyser vents and mist (06e)
   drawBile(vis);
   drawBreaches(vis);
+  specialsDraw('ground', vis); // special enemies (04n)
   drawMachWorld(vis); // Tithe drop zones and rocket target rings
   drawCodaWorld(vis); // Coda rifts and blink marks
   drawSamples(w, vis);
@@ -360,7 +361,7 @@ function draw(dt) {
   } else AQ.crowd = false;
   // aliens
   if (P25.on) for (const a of G.aliens) if (vis(a.x, a.y, a.r * 4)) sw25Hook(sw25Shade, a, groundZ(a.x, a.y)); // 2.5D: every ground shadow lies under every body
-  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(V25.on && ti25Pick(a) || (a.air ? drawAir25 : drawAlien), a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
+  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(V25.on && (a.d.sp && a.d.sp.pick25 && a.d.sp.pick25(a) || ti25Pick(a)) || (a.air ? drawAir25 : drawAlien), a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
   if (V25.on) { // 2.5D: rocks and the soldier sort with everything queued above, far to near; smoke, shells and air effects go on top
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);
     t25Queue(vis); // burnt trees (07o-scenery25)
@@ -378,6 +379,7 @@ function draw(dt) {
   for (const a of G.aliens) if (a.type === 'flyer' && vis(a.x, a.y, a.r * 3)) drawFlyer(a); // flyers sit above the ground layer
   if (G.range) drawRange(G.range);
   drawW2Fx(); // charge ring, charge bolts, heat beam
+  specialsDraw('air', vis);
   drawMachAir(vis); // Tithe aim lasers, rockets, dropships
   drawCodaAir(vis); // Requiem beams
   drawArsAir(vis); // Kestrel exhaust, Orbital Lance (05d)
@@ -944,6 +946,7 @@ function drawTacticalMap() {
 function drawTelegraphs() {
   const z = SCALE;
   drawCacheQuote();
+  specialsDraw('marks');
   drawCantor();
   drawFlyerMarks();
   missionMarks();
