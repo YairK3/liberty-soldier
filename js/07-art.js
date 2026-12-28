@@ -1289,6 +1289,7 @@ function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the 
    rear-back and snap forward for the bite. Shared object, read at once. */
 const JOLT = { x: 0, y: 0, r: 0, sx: 1, sy: 1 };
 function bugJolt(a, R) {
+  if (a.dk) return a.dk; // dying: posed by killPose (04n-kills)
   const J = JOLT; J.x = J.y = J.r = 0; J.sx = J.sy = 1;
   const big = (a.d && a.d.hvy) || a.type === 'brute' || a.type === 'charger' || a.type === 'titan';
   if (a.jolt > 0) { const k = a.jolt / 0.09, m = R * (big ? 0.07 : 0.26) * k; J.x += a.jx * m; J.y += a.jy * m; J.sx = 1 - 0.08 * k; J.sy = 1 + 0.06 * k; }
@@ -1489,11 +1490,12 @@ function bugCorpse(type, R) {
 }
 /* a corpse slides along its killing blow (corpseKick in 04-entities) and settles: pure in age, so nothing to update */
 function drawCorpse(d) {
+  if (killDraw(d)) return; // still going down (04n-kills)
   if (P25.on && sw25Hook(sw25Corpse, d, v25Z(d))) return; // 2.5D view (07q-swarm25)
   if (V25.on && ti25WreckHook(d)) return; // Tithe wrecks (07s-tithe25)
   if (d.body) { drawBody25(d); return; } // thrown bodies on maps with heights (04k)
   if (!d.vx && !d.vy) { drawCorpse0(d); return; }
-  const f = (1 - Math.exp(-9 * Math.min(G.t - d.t0, 1))) / 9, r0 = d.rot;
+  const f = killSlide(d), r0 = d.rot;
   d.rot = r0 + d.spin * f; ctx.save(); ctx.translate(d.vx * f, d.vy * f);
   drawCorpse0(d);
   ctx.restore(); d.rot = r0;

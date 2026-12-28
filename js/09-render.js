@@ -270,6 +270,7 @@ function draw(dt) {
 
   if (g25) g25Ground(); // burnt marks, spatter and shadows of what is in the air
   if (V25.on) drawCorpses25(vis);
+  killPieces(vis); // heads, abdomens and legs of what was blown apart (04n-kills)
   // uplinks and the extraction pad
   for (const t of w.terminals) {
     if (!vis(t.x, t.y, t.r + 30)) continue;

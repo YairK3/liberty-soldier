@@ -152,8 +152,8 @@ function paintGlowTithe(gg, w, vis) {
   }
   gg.globalAlpha = 1; if (u25) return;
   for (const d of DECALS) { // glowing embers in fresh wrecks (slid like drawCorpse)
-    if (!d.on || d.kind !== 3 || !ALIENS[d.type] || !ALIENS[d.type].mach || G.t - d.t0 > 12 || !vis(d.x, d.y, 60)) continue;
-    const f = (1 - Math.exp(-9 * Math.min(G.t - d.t0, 1))) / 9;
+    if (!d.on || d.kind !== 3 || !ALIENS[d.type] || !ALIENS[d.type].mach || G.t - d.t0 > 12 || d.dg || !vis(d.x, d.y, 60)) continue;
+    const f = killSlide(d);
     const k = d.big && d.type === 'assessor' ? 'prime' : d.type, T0 = PTI[k]; if (!T0) continue; const wk = T0.wreck ? k : T0.wreckOf, T = PTI[wk];
     const c = pimg('tithe-' + wk + '-wreck') && pTint('tithe-' + wk + '-wreckglow', PTI.core); if (!c) continue;
     const ra = d.rot + d.spin * f + 0.25, i = pIdx16(ra), S = T.wreck.world * 0.95 * (d.r / T.r0);

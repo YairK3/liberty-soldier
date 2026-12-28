@@ -54,6 +54,7 @@ function decal(x, y, r, color, kind) {
   if ((kind === 2 || kind === 4) && G.world && G.world.scars) { addScar({ x, y, r, k: kind, rot: Math.random() * TAU, t0: G.t }); return SCAR_DUMMY; } // lasting, baked into the ground tiles
   const d = DECALS[decalIdx]; decalIdx = (decalIdx + 1) % DECALS.length;
   d.on = true; d.x = x; d.y = y; d.r = r; d.color = color; d.kind = kind || 0; d.rot = Math.random() * TAU; d.t0 = G.t; d.vx = 0; d.vy = 0; d.spin = 0; d.z = 0; d.body = 0; d.big = false;
+  d.s0 = G.t; d.dg = null; d.flat = d.trod = false; // corpses: 04n-kills
   return d;
 }
 /* a kill shoves the corpse along the killing blow: it slides (and spins a little) and settles in ~0.3 s. Drawn by corpseOff (07-art). */
@@ -908,16 +909,16 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     const pk = G.player, mine = !G.ally && d2(a.x, a.y, pk.x, pk.y) < 900 * 900; // sentries, the dog, the Heron gunner and far-off kills don't tick or count toward the streak
     if (mine) { G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t; }
     const chain = G.streak; // kill confirm: a tick that climbs with the chain, and a 2-frame hitstop for kills near you
-    if (!quiet && !a.tut && mine) { AU.play('killtick', chain); if (kind === 'crit') AU.play('crit'); const pp = G.player; if (SAVE.acc.stop && G.stop < 0.02 && d2(a.x, a.y, pp.x, pp.y) < 450 * 450) G.stop = 0.02; }
+    if (!quiet && !a.tut && mine) killBeat(a, chain, kind); // 04n-kills
     if (mine && G.streak >= 5) { bark(a.d.mach ? 'killsM' : a.d.coda ? 'killsC' : 'kills'); G.streak = 0; }
-    if (a.d.mach) machDeath(a, kx, ky); else if (a.d.coda) codaDeath(a, kx, ky); else {
+    if (a.d.mach) machDeath(a, kx, ky, dmg, quiet, pen, kind); else if (a.d.coda) codaDeath(a, kx, ky); else {
     burst(a.x, a.y, a.type === 'brute' ? 26 : 12, a.d.color, 140, 0.6, 3.5);
     burst(a.x, a.y, 6, a.d.dark, 80, 0.8, 4);
     ichor(a.x, a.y, kx || 1, ky, a.r > 16 ? 16 : 9, '#e09a24', 260); ichor(a.x, a.y, -(kx || 1), -ky, 5, '#9a5a10', 140); // gush of ichor
     if (!fx2On()) decal(a.x, a.y, a.r * 1.5, 'rgba(230,160,30,.45)', 1); // bile splat (08e leaves its own stains on the GPU renderer)
-    const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; corpseKick(cd, a, kx, ky); // corpse, stays 20 s; slides along the killing blow
+    killBody(a, dmg, kx, ky, quiet, pen, kind); // how it dies, and the corpse (stays 20 s): 04n-kills
     if (!G.tdQuiet) AU.play('die', 0, a.x, a.y); } // a silent takedown (04i-stealth) skips the death shriek
-    if (a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.type === 'titan' || a.d.hvy) { G.stop = 0.06; G.shake = Math.max(G.shake, 8); } // a beat of hitstop on heavy kills
+    if (killHeavy(a)) { feelStop(0.06); feelShake(6, a.x, a.y); } // a beat on heavy kills; the thump comes when it hits the ground (killLand)
   } else if (!quiet) AU.play(kind === 'crit' ? 'crit' : a.d.mach || kind === 'half' ? 'metalhit' : 'hit', 0, a.x, a.y);
   return kind;
 }
@@ -1289,7 +1290,7 @@ function killHole(n, h) {
   G.shake = Math.max(G.shake, 5);
   const left = n.holes.filter(o => !o.dead).length;
   if (left) { msg((n.fab ? 'Vent sealed (' : n.spire ? 'Prong shattered (' : 'Bug hole sealed (') + left + ' left)', '#d59cff'); AU.play('boom'); return; }
-  n.dead = true;
+  n.dead = true; killNest();
   G.booms.push({ x: n.x, y: n.y, r: 110, t: 0, max: 0.7 });
   const nl = G.world.nests.filter(x => !x.dead).length;
   if (n.fab) { fabDown(n); msg(nl ? 'Fabricator destroyed (' + nl + ' left)' : 'All fabricators destroyed', '#d59cff'); bark('fab'); }
@@ -1334,6 +1335,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
     if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
   }
   if (G.world.h25) blastLift(x, y, r); // and light bugs that lived are thrown
+  else killShove(x, y, r); // corpses lying around (04n-kills)
   for (const nst of G.world.nests) {
     if (nst.dead || d2(x, y, nst.x, nst.y) > (r + 140) ** 2) continue;
     for (const h of nst.holes) { if (h.dead) continue; const d = Math.sqrt(d2(x, y, h.x, h.y)); if (d < r + h.r) damageHole(nst, h, dmg * (1 - 0.5 * d / (r + h.r))); }
@@ -1397,6 +1399,7 @@ function updateEffects(dt) {
   for (let i = G.booms.length - 1; i >= 0; i--) { const b = G.booms[i]; b.t += dt; if (b.t >= b.max) G.booms.splice(i, 1); }
   updateSmokes(dt);
   if (G.world.h25) updateBodies25(dt); // 2.5D: flying and sliding bodies (04k)
+  killStep(dt); // dying beats and pieces (04n-kills)
   // grenades
   for (let i = G.nades.length - 1; i >= 0; i--) {
     const n = G.nades[i];
