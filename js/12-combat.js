@@ -334,7 +334,7 @@ const COMBAT = (() => {
       const label = !weapon ? pod.pack.def.name.toUpperCase() :
         w.def.w2 ? w2PodTxt(w, pod) : w.def.short + ' · ' + (w.ammo + w.mags * w.def.mag);
       const equipped = weapon ? p.weapons[1] : p.pack;
-      tag(label + (pod.near && equipped ? ' ' + usePrompt() : ''), pod.x * z + ox, Y(pod.x, pod.y) - (weapon ? 48 : 70) * s, blue, s);
+      wLabel(label + (pod.near && equipped ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y + v25Lift(groundZ(pod.x, pod.y) + 40) - (V25.on ? 0 : weapon ? 30 : 42), blue); // 09c-markers
     }
     ctx.restore();
   }

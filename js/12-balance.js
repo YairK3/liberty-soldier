@@ -36,12 +36,9 @@ function drawCacheQuote() {
   for (const c of G.world.caches) {
     const dd=d2(c.x,c.y,p.x,p.y);
     if (c.open || dd >= 145 ** 2) continue;
-    const [x,y]=stealthScr(c.x,c.y), near=dd<40**2;
-    const title=near ? usePrompt()+'  OPEN CACHE' : 'SUPPLY CACHE';
-    ctx.save();
-    fieldLabel(title, x,y-59,near?'#ffd23c':'#e0c84a');
-    fieldLabel(cacheContents(p,G.world).label, x,y-38,'#eff6ee');
-    ctx.restore();
+    const near=dd<40**2, y=c.y+v25Lift(groundZ(c.x,c.y)+44);
+    wLabel(near ? usePrompt()+' OPEN CACHE' : 'SUPPLY CACHE', c.x,y-(V25.on?22:46),near?'#ffd23c':'#e0c84a'); // drawn by 09c-markers
+    wLabel(cacheContents(p,G.world).label, c.x,y-(V25.on?0:26),'#eff6ee');
     break;
   }
 }

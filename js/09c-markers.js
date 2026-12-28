@@ -135,6 +135,7 @@ function navRockH(w, rk) {
 const NAV_PANELS = ['strat', 'wpn', 'mini', 'mission', 'objectives', 'compass', 'threatNote', 'msg', 'tut', 'term'];
 function navRects(now) { // the HUD panels as walls, read a few times a second
   const R = MRK.rects; if (now < MRK.rectAt) return R; MRK.rectAt = now + 200; R.length = 0; MRK.top = 12;
+  R.push({ left: VW / 2 - 97, right: VW / 2 + 97, top: VH - 37, bottom: VH + 50 }); // the stealth meter (04i, canvas)
   for (const id of NAV_PANELS) {
     const el = $(id), r = el && el.getBoundingClientRect(); if (!r || r.width < 4 || r.height < 4 || r.top > VH || r.left > VW) continue;
     if (id === 'compass') { MRK.top = r.bottom; R.push({ left: r.left, right: r.right, top: -50, bottom: r.bottom + (MRK.boss ? 48 : 34) }); } // with room for the alert line or the boss bar
@@ -268,23 +269,25 @@ function wlParse(txt) { // 'NAME [E] ACTION' in parts, 'NAME 1/3' with its fract
   let q = WL.parse.get(txt); if (q) return q; if (WL.parse.size > 300) WL.parse.clear();
   const m = /^(.*?)\s*\[([^\]]+)\]\s*(.*)$/.exec(txt), c = /(\d+)\/(\d+)/.exec(txt);
   q = m ? { pre: m[3] ? m[1] : '', key: m[2] === 'E' ? '' : m[2], act: m[3] || m[1], use: true } : { pre: '', key: '', act: txt, use: false };
-  q.f = c && +c[2] > 0 ? +c[1] / +c[2] : -1; WL.parse.set(txt, q); return q;
+  q.f = c && +c[2] > 0 ? +c[1] / +c[2] : -1; const o = WL_USE.indexOf(q.act); q.rank = o < 0 ? 3 : o > 2 ? o + 1 : o; WL.parse.set(txt, q); return q;
 }
-const WL_ORDER = (a, b) => b.pr - a.pr || a.d - b.d;
+/* only the thing E would act on now wears the key; everything else in reach is a plain name */
+const WL_USE = ['BOARD', 'DRIVE', 'MAN IT', 'OPEN CACHE', 'ACTIVATE UPLINK', 'SWAP']; // the order interact() tries things in; everything else comes after MAN IT
+const WL_ORDER = (a, b) => b.pr - a.pr || a.p.rank - b.p.rank || a.d - b.d;
 function drawWorldLabels(dt, k) {
-  const p = G.player, N = WL.near; N.length = 0;
-  for (let i = 0; i < WL.n; i++) { const q = WL.q[i]; q.sx = w2sx(q.x); q.sy = w2sy(q.y, 0); q.p = wlParse(q.txt); q.pr = q.p.use ? 1 : 0; q.d = Math.hypot(q.x - p.x, q.y - p.y); if (q.sx > -60 && q.sx < VW + 60 && q.sy > -20 && q.sy < VH + 40) N.push(q); }
+  const p = G.player, N = WL.near, busy = !!(p.mech || p.car || p.emp || carrying()); N.length = 0; // [E] means something else then
+  for (let i = 0; i < WL.n; i++) { const q = WL.q[i]; q.sx = w2sx(q.x); q.sy = w2sy(q.y, 0); q.p = wlParse(q.txt); q.pr = q.p.use && !busy ? 1 : 0; q.d = Math.hypot(q.x - p.x, q.y - p.y); if (q.sx > -60 && q.sx < VW + 60 && q.sy > -20 && q.sy < VH + 40) N.push(q); }
   WL.n = 0; WL.nn = N.length; if (!N.length) return; N.sort(WL_ORDER);
   for (let i = 0; i < N.length; i++) {
-    const q = N[i], P = q.p, use = P.use, px = Math.round((use ? 16 : 13) * k), f = navFont(700, px), fs = navFont(600, Math.round(13 * k)), key = use ? P.key || controlLabel('KeyE') : '';
-    const wa = navWidth(P.act, f), wp = P.pre ? navWidth(P.pre, fs) + 9 * k : 0, wk = use ? Math.max(20 * k, navWidth(key, f) + 10 * k) + 7 * k : 0, w = wp + wk + wa + (use ? 16 : 14) * k, h = (use ? 28 : 20) * k, fr = q.f >= 0 ? q.f : P.f;
+    const q = N[i], P = q.p, use = q.pr > 0 && i === 0, px = Math.round((use ? 16 : 13) * k), f = navFont(700, px), fs = navFont(600, Math.round(13 * k)), key = use ? P.key || controlLabel('KeyE') : '';
+    const act = !use && P.pre ? P.pre : P.act, wa = navWidth(act, f), wp = use && P.pre ? navWidth(P.pre, fs) + 9 * k : 0, wk = use ? Math.max(20 * k, navWidth(key, f) + 10 * k) + 7 * k : 0, w = wp + wk + wa + (use ? 16 : 14) * k, h = (use ? 28 : 20) * k, fr = q.f >= 0 ? q.f : P.f;
     let x = q.sx, y = q.sy - h * 0.6; if (use) { x = clamp(x, w / 2 + 10, VW - w / 2 - 10); y = clamp(y, MRK.top + h, VH - 60); }
     let ok = false; for (let j = 0; j < 4 && !ok; j++) { ok = navHit(x - w / 2 - 3, y - h / 2 - 2, x + w / 2 + 3, y + h / 2 + 2) < 0; if (!ok) y -= h * 0.75; } if (!ok && !use) continue;
     navBox(x - w / 2 - 3, y - h / 2 - 2, x + w / 2 + 3, y + h / 2 + 2);
     ctx.globalAlpha = use || q.d < 260 ? 1 : 0.86; let L = x - w / 2; navPlate(L, y - h / 2, w, h, use ? '#ffb21e' : q.col, use ? 0.9 : 0.8); L += 8 * k; ctx.textAlign = 'left';
     if (wp) { ctx.font = fs; ctx.fillStyle = '#c3ccd6'; ctx.fillText(P.pre, L, y + 4.6 * k); L += wp; }
     if (use) { const kw = wk - 7 * k, kh = 20 * k; ctx.fillStyle = '#ffb21e'; ctx.fillRect(L, y - kh / 2, kw, kh); ctx.fillStyle = '#a8700a'; ctx.fillRect(L, y + kh / 2 - 2, kw, 2); ctx.font = f; ctx.fillStyle = '#14181e'; ctx.textAlign = 'center'; ctx.fillText(key, L + kw / 2, y + 5.4 * k); ctx.textAlign = 'left'; L += wk; }
-    ctx.font = f; ctx.fillStyle = use ? '#fff' : q.col; ctx.fillText(P.act, L, y + (use ? 5.6 : 4.6) * k);
+    ctx.font = f; ctx.fillStyle = use ? '#fff' : q.col; ctx.fillText(act, L, y + (use ? 5.6 : 4.6) * k);
     if (fr >= 0) { const bw = w - 2; ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(x - w / 2 + 2, y + h / 2 - 3, bw, 3); ctx.fillStyle = q.col; ctx.fillRect(x - w / 2 + 2, y + h / 2 - 3, bw * clamp(fr, 0, 1), 3); }
     ctx.globalAlpha = 1;
   }
