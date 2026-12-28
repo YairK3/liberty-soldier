@@ -2,7 +2,7 @@
    Steady aim (right mouse, LT): AIM.k eases 0..1 while it is held. The camera looks further toward the cursor (aimLead), the shot
      cone narrows (aimSpread), the crosshair settles faster and a hurt arm sways less; the price is walking speed (aimWalk), and
      sprinting lowers the gun. The camera moves along the line from the soldier to the cursor, so the aim never turns by itself.
-   What the shot will do: aimLook(p, dt), once per step after p.ang is known, walks the line of fire to the first rock or cliff and
+   What the shot will do: aimLook(p, dt), once per step after p.ang is known, walks the line of fire to the first rock, cliff or building and
      the first enemy on it. The laser ends there (aimLaser) and the crosshair says so.
    Crosshair: the gap is the real spread cone at the cursor's distance (aimCone); recoil (G.bloom) pushes the arms out on top of it.
      Cross = rifles and small arms, ring = shotgun and flamethrower, dot with side ticks = precision, three ticks and a ring on the
@@ -17,7 +17,7 @@
    Pad: aimPad(ax, ay): dead zone, and the reticle turns slower across enemies (SAVE.controls.assist). */
 const AIM = {
   k: 0, e: 0, w: null, p: null,   // steady aim (eased, and the raw timer), the mission and soldier this state belongs to
-  at: -9, D: 0, reach: 0, len: 0, wall: false, block: false, out: false, // line of fire: when it was worked out, cursor distance, range, free length (from the body)
+  at: -9, D: 0, reach: 0, len: 0, past: 0, wall: false, block: false, out: false, // line of fire: when it was worked out, cursor distance, range, free length (from the body)
   foe: null, hard: false, danger: false, friend: false, bx: 0, by: 0, // first enemy on it, armour stops it, blast reaches you, colonists; where an explosive goes off
   dr: 0, tg: null, tgT: 0, tgHp: 0 // drawn heading of heavy guns; the heavy in the health arc
 };
@@ -58,6 +58,11 @@ function aimOff(d) { return (Math.random() - 0.5) * aimCone(d); }
 function aimBloom() { return typeof gunBloom === 'function' ? Math.max(0, G.bloom - gunBloom(curWeapon())) : G.bloom; } // the part of the bloom that isn't in the cone already
 
 /* ---------- the line of fire ---------- */
+/* buildings that stop your rounds, as updateBullets has them. The nearest on the line shortens A.len; the shot only counts as blocked when you point past the building, not at it */
+function aimSolid(x0, y0, ca, sa, x, y, R) {
+  const A = AIM, dx = x - x0, dy = y - y0, t = dx * ca + dy * sa, o = dx * sa - dy * ca; if (t < 0 || Math.abs(o) >= R) return;
+  const h = Math.sqrt(R * R - o * o), l = Math.max(0, t - h); if (l + 20 < A.len) { A.len = l + 20; A.past = t + h + 28; }
+}
 function aimLook(p, dt) {
   const A = AIM, d = curWeapon().def, ca = Math.cos(p.ang), sa = Math.sin(p.ang), m = aimPoint(1e5), bl = d.blast;
   if (d.heavy || d.lock || d.w2) { // a heavy gun swings a moment behind the crosshair. Drawn only: the shot goes where the laser points
@@ -65,8 +70,14 @@ function aimLook(p, dt) {
     const l = clamp(angDiff(p.ang, A.dr), -AIMK.lagMax, AIMK.lagMax); A.dr = p.ang + l; poseSlot(p, 'aim').r = Math.abs(l) < 0.004 ? 0 : l;
   } else { A.dr = p.ang; poseSlot(p, 'aim').r = 0; }
   A.at = G.t; A.D = Math.hypot(m.x - p.x, m.y - p.y);
-  const x0 = p.x + ca * 20, y0 = p.y + sa * 20, L = w2RayEnd(x0, y0, ca, sa, d.range); // rocks, and cliffs in 2.5D
-  A.reach = 20 + d.range; A.len = 20 + L; A.wall = L < d.range - 8; A.out = A.D > A.reach + 12; A.block = A.wall && A.len < A.D - 24;
+  const x0 = p.x + ca * 20, y0 = p.y + sa * 20, L0 = w2RayEnd(x0, y0, ca, sa, d.range); // rocks, and cliffs in 2.5D
+  A.reach = 20 + d.range; A.len = 20 + L0; A.past = A.len + 24;
+  const W = G.world;
+  for (const n of W.nests) if (n.fab || n.spire && !n.dead) aimSolid(x0, y0, ca, sa, n.x, n.y, n.fab ? FAB_R : SPIRE_R);
+  if (W.tower && !W.tower.dead) aimSolid(x0, y0, ca, sa, W.tower.x, W.tower.y, W.tower.r);
+  if (W.heart && !W.heart.dead) aimSolid(x0, y0, ca, sa, W.heart.x, W.heart.y, W.heart.r);
+  if (W.outposts && !d.flame) for (const q of W.outposts) if (q.k !== 'fort' && !q.dead) aimSolid(x0, y0, ca, sa, q.x, q.y, OUT_DEF[q.k].solid);
+  const L = A.len - 20; A.wall = L < d.range - 8; A.out = A.D > A.reach + 12; A.block = A.wall && A.past < A.D;
   let ft = L, foe = null; // the first enemy on the line, before the wall
   for (let i = 0; i < G.aliens.length; i++) {
     const a = G.aliens[i]; if (a.hp <= 0 || a.emerge > 0 || a.under) continue;
@@ -168,7 +179,7 @@ function drawCrosshair() {
     const cone = Math.min(90, Math.min(A.D, A.reach) * Math.tan(aimCone(d) / 2) * SCALE), g = Math.max(4.5, cone), w = d.heavy ? 2.4 : 1.8;
     ctx.beginPath();
     if (kind === 'ring') { // the pattern's edge, in four pieces
-      const r = Math.max(9, cone) + bl * 0.5;
+      const r = Math.max(9, cone) + bl * 0.5; R = Math.max(R, r + 7);
       for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; ctx.moveTo(x + Math.cos(a - 0.42) * r, y + Math.sin(a - 0.42) * r * V25.KY); ctx.ellipse(x, y, r, r * V25.KY, 0, a - 0.42, a + 0.42); }
     } else if (kind === 'dot') { const o = 10 + bl; aimTicks(x, y, o, o, 6, false); }
     else if (kind === 'blast') { const o = 7 + bl; if (live) aimRing(bad, A.block); ctx.beginPath(); aimTicks(x, y, o, o, 6, false); }
@@ -177,7 +188,7 @@ function drawCrosshair() {
     const on = live && A.foe && !A.block; aimDot(x, y, bad ? col : on ? A.hard ? '#aeb9c6' : '#ffb347' : '#fff', kind === 'dot' || on ? 1.6 : 1, on && A.hard);
     if (live && A.block) { // where the shot stops
       const c = Math.cos(p.ang), s = Math.sin(p.ang), l = A.len - 5, wx = p.x + c * l, wy = p.y + s * l, bx = w2sx(wx), by = w2sy(wy, groundZ(wx, wy) + V25.AIM_Z);
-      ctx.beginPath(); ctx.moveTo(bx - 4, by - 4); ctx.lineTo(bx + 4, by + 4); ctx.moveTo(bx - 4, by + 4); ctx.lineTo(bx + 4, by - 4); aimStroke('#ffb07a', 2, 1);
+      ctx.beginPath(); ctx.moveTo(bx - 5, by - 5); ctx.lineTo(bx + 5, by + 5); ctx.moveTo(bx - 5, by + 5); ctx.lineTo(bx + 5, by - 5); aimStroke('#ffd9b8', 2.2, 1);
     }
     ctx.globalAlpha = 1; aimAmmo(x, y, R, p, wp);
   }

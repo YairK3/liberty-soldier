@@ -37,9 +37,11 @@ try {
       AIMAT(p.x + 300, p.y); o.free = see(); AIMAT(p.x + 1100, p.y); o.far = see();
       STONE(200, 0, 40); AIMAT(p.x + 400, p.y); o.rock = see(); const t = aimLaser(); o.laser = Math.round(t.x - p.x);
       p.x -= 60; p.x += 160; G.cam.x = p.x; AIMAT(p.x + 300, p.y); o.near = see();
+      { const q = LAB('rifle'); G.world.tower = { x: q.x + 200, y: q.y, r: 40, hp: 900, dead: false }; AIMAT(q.x + 200, q.y); o.at = see(); AIMAT(q.x + 400, q.y); o.past = see(); G.world.tower = null; }
       LAB('rifle'); MOB('charger', 200, 0); AIMAT(p.x + 200, p.y); const q = G.player; AIMAT(q.x + 200, q.y); o.plate = see(); LAB('rifle'); MOB('skitter', 200, 0); AIMAT(G.player.x + 200, G.player.y); o.soft = see(); return o; });
     check(!L.free.block && !L.free.out && !L.free.danger && L.far.out, 'free line, and out of range', L);
     check(L.rock.block && Math.abs(L.rock.len - 164) < 12 && Math.abs(L.laser - L.rock.len) < 3, 'a rock blocks the line and ends the laser', L);
+    check(!L.at.block && L.at.len === 160 && L.past.block, 'a building stops the laser, and blocks only what is behind it', { at: L.at, past: L.past });
     check(L.near.danger, 'a rocket that would burst at your feet warns', L);
     check(L.plate.foe === 'charger' && L.plate.hard && L.soft.foe === 'skitter' && !L.soft.hard, 'an enemy on the line, and armour the gun cannot pierce', L);
     const H = await page.evaluate(() => { const o = {}, n = k => AIM_MARK[k].t > 0 ? AIM_MARK[k].n : 0, all = () => ({ hit: n('hit'), kill: n('kill'), bounce: n('bounce'), half: n('half'), crit: n('crit') });
