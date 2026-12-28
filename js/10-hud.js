@@ -846,7 +846,7 @@ function openAccess() {
 }
 /* Settings tab: accessibility, volume, save tools (export, import, reset) */
 function settingsHtml(rookie) {
-  if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
+  if (G.wantTut == null) G.wantTut = tutDue();
   return '<div class="setcols"><div><button class="big alt" id="graphicsBtn">Graphics</button><button class="big alt" id="controlsBtn">Controls &amp; HUD</button><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Tutorial on next drop</label>' +
     '<h3 class="br-h" data-tip="Reduced motion starts with half shake and flashes, no hitstop">Accessibility</h3>' + accessHtml() +
     '<h3 class="br-h">Sound</h3>' + volHtml() + '</div>' +
@@ -1008,6 +1008,7 @@ function bindSetup() {
   bindMods();
   show();
 }
+function tutDue() { return !SAVE.tutDone && !SAVE.wins && !DEV; } // the tutorial plays by itself on the first drop only
 function deploy() {
   GUIDE.end();
   G.briefTab = 'mission'; if (typeof LO !== 'undefined') LO.ready = false; // the next briefing starts again at MISSION PREP
@@ -1019,6 +1020,7 @@ function deploy() {
   startMission(missionLevel()); // fresh mission with the chosen difficulty
   G.started = true;
   buildActive();
+  if (G.wantTut == null) G.wantTut = tutDue(); // Systems, which also sets it, may never have been opened
   if (G.wantTut && !G.arcade && !G.elite) { startTutorial(); G.wantTut = false; } // once; the box is unticked for the next briefing
   G.intro = { t: 0 }; G.player.dropT = 2.4; G.zoom = 0.7; // fade in, ship and planet name, then the drop
   G.state = 'play'; input.active = true;
@@ -1306,7 +1308,7 @@ function showResult(win) {
         '<b>' + rkName(rk0) + '</b><small>' + rkSub(rk0) + '</small><i><u style="width:' + Math.round(rkFrac(rk0) * 100) + '%"></u></i></div>' +
     '</div></header>' +
     '<footer class="t-foot rs-foot"><div>' + hint('Enter', 'Continue', 'data-rk="go"') + hint('Escape', 'Skip report', 'data-rk="skip" id="rsSkip"', 'rs-skip') + '</div>' +
-      '<div><span class="rs-saved"><i></i>Report filed · progress saved</span></div></footer></div>';
+      '<div><span class="rs-saved"><i></i>' + 'Report filed · progress saved' + '</span></div></footer></div>';
   screen.scrollTop = 0; MTIP.prepare();
   const root = $('resTerm'), button = $('againBtn'), live = () => button.isConnected;
   pauseFade(root); // a column that scrolls fades at its foot (short windows)
