@@ -3,6 +3,7 @@
 // real-time loop stopped, so the same scene gives the same picture before and after a change.
 // `root=` points at another checkout (for example a baseline worktree). The pictures come from the WebGL renderer; `renderer=2d`
 // takes them with the Canvas 2D one. `view=25d` turns the tilted camera on (docs/25d.md).
+// `pack=1` packs the painted sheets to BC7 (js/08y-texpack.js; off by default on a software renderer) and waits for that before the last frame.
 // `scenes=file.json` adds or overrides scenes ({ "name": { level, hour, at, pack, ... } }); `list=1` prints the names.
 // Scene fields: level, hour, weather (fog|blizzard|ashstorm|duststorm), gust, faction ('tithe'), at (start|nest|uplink|extract),
 // pack (mixed|heavy|guards|few|tithe), fight (seconds of simulated firefight), lineup ([unit types]), vehicles, zoom,
@@ -57,7 +58,7 @@ const fx = await game({ freeze: true, seed: 47, viewport: { width: W, height: H 
 const page = fx.page;
 // a second context only if a device scale factor other than 1 is asked for
 let shotPage = page;
-const QUERY = (opt('renderer', 'gl') === '2d' ? '?canvas2d' : '?webgl') + '&view=' + opt('view', 'top');
+const QUERY = (opt('renderer', 'gl') === '2d' ? '?canvas2d' : '?webgl') + '&view=' + opt('view', 'top') + (opt('pack') ? '&texpack' : '');
 if (DSF === 1) { await page.goto(fx.url + QUERY); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 }); }
 if (DSF !== 1) {
   const ctx2 = await fx.browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DSF });
@@ -138,6 +139,7 @@ for (const [name, sc] of Object.entries(SCENES)) {
     if (sc.lineup && sc.lineup.length) { const tot = sc.lineup.reduce((s, t) => s + (ALIENS[t] ? ALIENS[t].r : 14) * 3.4 + 26, 0); z = Math.min(z, VW / BASE_SCALE / (tot + 60)); }
     const frames = 14;
     for (let i = 0; i < frames; i++) {
+      if (i === frames - 1 && typeof GLX !== 'undefined' && GLX.packWait) while (GLX.packWait()) await new Promise(r => setTimeout(r, 50));
       G.zoom = z; SCALE = BASE_SCALE * G.zoom;
       if (sc.lineup || sc.vehicles) { G.cam.x = p.x; G.cam.y = p.y - (sc.zoom > 3 ? 0 : 55); }
       AQ.deadline = performance.now() + 1e7;

@@ -1055,7 +1055,7 @@ void main() {
   X.flush = () => { flush(); if (PARK.length) detour(drawParked); };
   X.warm = src => { if (X.on && !lost) texOf(src); }; // upload ahead of time (loading screens)
   X.free = src => { const r = TEX.get(src); if (r) { if (r.tex) settleAny(r); TEX.delete(src); dropRec(r); } }; // let go of its texture now; drawing it again uploads it again
-  X.packWait = () => PACK.wait; // bytes of RGBA8 uploads still to be encoded (loading code can hold back while this is high)
+  X.packWait = () => PACK.q.length ? PACK.wait : (PACK.wait = 0); // bytes of RGBA8 uploads still to be encoded (loading code can hold back while this is high)
   X.isPacked = src => { const r = TEX.get(src); return !!(r && r.packed && r.tex); };
   X.has = src => { const r = TEX.get(src); return !!(r && r.tex && r.ep === ctxEpoch); };
   X.pixels = function (x, y, w, h) { // read back from the game buffer (tests)
