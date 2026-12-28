@@ -162,7 +162,7 @@ void main() {
 }`;
 const LIT25_FS = LIT25_GLSL + `
 uniform sampler2D u_lm, u_sh; uniform float u_lmOn, u_sunK, u_spec, u_live; uniform vec3 u_sun; uniform int u_n, u_dbg;
-uniform vec4 u_lk; uniform vec3 u_ls, u_ll, u_lh, u_lg, u_lr; // 08k-light25: on, shading, live shadows, darkness; sun, its light, shade / light, gain, rim
+uniform vec4 u_lk; uniform vec3 u_ls, u_ll, u_lh, u_lg; uniform vec4 u_lr; // 08k-light25: on, shading, live shadows, darkness; sun, its light, shade / light, gain, rim (w: colour taken out of the ground)
 // the 4x4 block of the shadow buffer around this pixel (four bilinear reads on texel corners), without what lies at another height
 vec4 shadows(float h) {
   vec2 c = floor(gl_FragCoord.xy * 0.5 + 0.5), sz = vec2(textureSize(u_sh, 0)); vec4 s = vec4(0.0); float w = 0.0;
@@ -185,10 +185,13 @@ void main() {
   vec3 light = lm * shape, pts = vec3(0.0), spec = vec3(0.0), rim = vec3(0.0);
   vec4 SH = u_ns > 0 || u_lk.z > 0.01 ? shadows(S.h) : vec4(1.0);
   if (u_lk.x > 0.5) { // the sky's share of the light map turns into sun and shade; what lamps and fires added on top stays, softer on pale ground
+    alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.6, 0.1))), u_lr.w * (1.0 - 0.8 * S.a) * (1.0 - smoothstep(0.75, 0.95, max(alb.r, alb.g)))); // not lava and other bright things
     vec3 sky = min(lm, u_ll), ex = lm - sky; float nl = dot(N, u_ls), sun = mix(1.0, SH.a, u_lk.z);
     float w = mix(1.0, clamp((nl + 0.12) / (u_ls.z + 0.12), 0.0, 1.0), u_lk.y) * sun;
     light = sky * mix(u_lh, u_lg * (1.0 + 0.5 * u_lk.y * max(nl - u_ls.z, 0.0)), w) + ex / (1.0 + 0.7 * dot(alb, vec3(0.3, 0.6, 0.1)) * u_lk.w);
-    float fr = 1.0 - max(dot(N, C), 0.0); rim = u_lr * fr * fr * smoothstep(-0.1, 0.6, nl) * sun * S.a * (0.3 + 1.4 * alb);
+    float fr = 1.0 - max(dot(N, C), 0.0);
+    light = mix(light, vec3(dot(light, vec3(0.3, 0.6, 0.1))), 0.3 * S.a); // what stands keeps more of its own colour than the ground
+    rim = u_lr.rgb * fr * fr * smoothstep(-0.1, 0.6, nl) * sun * S.a * (0.3 + 1.4 * alb);
   }
   for (int i = 0; i < 24; i++) {
     if (i >= u_n) break;
