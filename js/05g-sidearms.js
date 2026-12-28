@@ -76,7 +76,7 @@ function sdaSlam(p) {
 }
 
 /* ---------- the hatchet out of your hand: SDA.hat = { st: 'air' | 'stuck' | 'ground', x, y, z, ang, t, a } ---------- */
-const SDA_HAT_G = { step: sdaHatStep, end: sdaHatEnd, hit: sdaHatHit, draw: sdaHatFly };
+const SDA_HAT_G = { step: sdaHatStep, end: sdaHatEnd, hit: sdaHatHit, draw: sdaHatFly, dark: 1 }; // dark: no tracer glow (08-fx)
 function sdaThrow(p) {
   const x = p.x + Math.cos(p.ang) * 14, y = p.y + Math.sin(p.ang) * 14, b = fireBullet(x, y, p.ang, SDA_C.throwSpd, SDA_C.throwDmg, 0, SDA_C.throwR / SDA_C.throwSpd, null, '#dfe6ea');
   if (!b) return;
@@ -204,7 +204,7 @@ function sdaPose() {
   const H = SDA.hold, s = SDA.sw, o = sdaPose.o || (sdaPose.o = {});
   o.id = H ? H.id : s ? s.id : null; if (!o.id) return null;
   o.full = !!(s && !H && s.full); o.k = 0; o.up = 0;
-  if (H) { const c = Math.min(1, H.t / (H.id === 'maul' ? SDA_C.charge : SDA_C.aim)); o.up = 0.4 + 0.6 * c; o.side = -G.player.swingSide; o.q = -o.side * (H.id === 'maul' ? 0.5 + 0.3 * c : 0.9 + 0.5 * c); o.hold = c; return o; }
+  if (H) { const c = Math.min(1, H.t / (H.id === 'maul' ? SDA_C.charge : SDA_C.aim)); o.up = 0.4 + 0.6 * c; o.side = -G.player.swingSide; o.q = -o.side * (H.id === 'maul' ? 0.8 + 0.4 * c : 0.9 + 0.5 * c); o.hold = c; return o; }
   o.hold = 0; o.side = s.side; const w = s.id === 'maul' && !s.full ? SDA_C.windup * 0.6 : 0, k = clamp((s.t - w) / (s.dur - w) * 1.25, 0, 1); o.k = sdaEase(k);
   o.q = o.full ? 0 : o.side * (2.2 * o.k - 1.1); return o;
 }
@@ -215,11 +215,11 @@ gearOn('swing25', (p, a, bob) => { // 07p-soldier25 sol25Melee: true = drawn
   const q = a + o.q; let cell, R = maul ? 15 : 17;
   if (maul) { // raised over the shoulder, a wide sweep, or down on the ground
     if (o.hold || o.full && o.k < 0.2) cell = SDA25.up + pl25Yaw(q, 16); else if (o.full) cell = SDA25.low + pl25Yaw(q, 16); else cell = SDA25.maul + pl25Yaw(q, 32);
-    if (o.hold) R = 11;
+    if (o.hold) R = 14;
   } else cell = SDA25.flat + pl25Yaw(q + (o.hold ? -o.side * 0.4 : 0), 32);
   const shiver = o.hold >= 1 && maul ? Math.sin(G.t * 70) * 0.5 : 0;
-  if (o.hold >= 1) PL25.fl = 0.25 + 0.15 * Math.sin(G.t * 14);
-  pl25Cell('sda-kit', cell, Math.cos(q) * R + shiver, Math.sin(q) * R, o.full && o.k >= 0.2 ? 0 : bob); PL25.fl = 0;
+  if (o.hold >= 1) PL25.fl = 0.1 + 0.08 * Math.sin(G.t * 14);
+  pl25Cell('sda-kit', cell, Math.cos(q) * R + shiver, Math.sin(q) * R, o.full && o.k >= 0.2 ? 0 : bob + (o.hold && maul ? 5 : 0)); PL25.fl = 0;
   if (o.hold) return true;
   const y0 = -(z + PL25.z) * V25.KZ, r0 = maul ? 46 : 33;
   if (o.full) { const g = ctx.globalAlpha; ctx.globalAlpha = g * (1 - o.k); ctx.strokeStyle = 'rgba(255,236,200,.8)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 10, Math.sin(a) * 10 * V25.KY - (z + 34) * V25.KZ); ctx.quadraticCurveTo(Math.cos(a) * 46, Math.sin(a) * 46 * V25.KY - (z + 22) * V25.KZ, Math.cos(a) * 44, Math.sin(a) * 44 * V25.KY); ctx.stroke(); ctx.globalAlpha = g; return true; }

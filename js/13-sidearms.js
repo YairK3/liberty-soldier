@@ -50,7 +50,7 @@ Object.assign(WPY_MELEE_ART, {
   hatchet: '<path d="M2 11q18 4 40 1v5q-22 2-40-1z" opacity=".75"/><path d="M30 8h9v11l6 15H22l8-14z"/>',
 });
 Object.assign(KIT_ROLE, { flarepistol: 'Sticks a flare that burns, lights and marks', sawnoff: 'Two huge close blasts; needs both hands' });
-WEAPONS.flarepistol.traits = ['STICKS AND BURNS', 'MARKS ENEMIES', 'LIGHTS THE DARK'];
+WEAPONS.flarepistol.traits = ['BURNS, LIGHTS AND MARKS'];
 WEAPONS.sawnoff.traits = ['NEEDS BOTH HANDS'];
 MELEE.maul.traits = ['HOLD TO CHARGE', 'GROUND SHOCK', 'CRACKS PLATES'];
 MELEE.hatchet.traits = ['HOLD TO THROW'];
