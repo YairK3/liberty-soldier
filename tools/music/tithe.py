@@ -293,7 +293,7 @@ def hits():
     for k in range(6): m.add(rec(f'hitMetal_light_00{k % 3}', 3, .12, 1500, 7000), 8 + k * 7 / 6 * .8, .1 * (1 - k / 7), .5 * (-1) ** k)
     c = Bus(); c.add(rec('el_vent', -6, 0, 160, 3000), 0, .4, .3); c.add(rec('impactPlate_heavy_001', -9, 0, 35, 900), 0, .7, -.3); c.add(rec('el_servo', -10, 0, 80, 1500), 5, .2, .5)
     for o, p in ((4, Gb), (10, F), (12, Db)): acou(c, 'horn', 48 + p, o, 16 if p == Db else 5, .4, .8, -.2, 0, [(0, .3), (.3, 1), (1, .5), (1.4, .1)]); c.add(fm(hz(60 + p), 3.5, .7, 1.2, 3.), o, .14, .3)
-    for name, y, sec, rv, pk in (('hit-enter', b.b + bell(m.b, 720, -3), 4.2, .22, .6), ('hit-clear', c.b, 6.5, .6, .28)):
+    for name, y, sec, rv, pk in (('hit-enter', b.b[:N] + bell(m.loop(), 720, -3), 4.2, .22, .6), ('hit-clear', c.b, 6.5, .6, .28)):
         n = int(sec * SR); y = y[:n]; y = y + fftconvolve(y, hall(3.6, 3000, 5), axes=0)[:n] * rv; q = int(1.6 * SR); y[-q:] *= (np.linspace(1, 0, q)[:, None] ** 2); y = filt(y, 'highpass', 30).astype('float64'); y *= pk / np.abs(y).max()
         encode(y, f'{OUT}/{name}.ogg', 4.5); print(f'{name}: {sec} s, {M.integrated_loudness(y):.1f} LUFS, peak {pk}')
 
