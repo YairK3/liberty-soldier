@@ -273,7 +273,7 @@ evtAdd({
 /* ---------- a herd on the move ---------- */
 evtAdd({
   id: 'herd', name: 'HERD CROSSING', card: 'HERD', col: '#e0b46e', icon: 'evherd', fac: ['bugs'], min: 3,
-  pick(e) { e.L = evtLane(2900, [220, 430], 150, 40, evtSmooth); if (!e.L) return false; e.x = e.L.x0; e.y = e.L.y0; },
+  pick(e) { e.L = evtLane(2900, [260, 440], 150, 40, evtSmooth); if (!e.L) return false; e.x = e.L.x0; e.y = e.L.y0; },
   begin(e) {
     e.left = Math.min(46, Math.round((24 + lvlScale(G.level) * 2) * Math.min(1.4, G.diff.group))); e.max = e.left; e.go = 7; e.next = 0; e.out = []; e.n = 0; e.t = 70;
     evtSay(e, 'A migrating herd passes through in 7 s. It ignores you if you stay out of its way', 'Every 3 you kill pay a sample. The rest fight back in packs');
@@ -296,12 +296,14 @@ evtAdd({
       if (!a.mad && a.hp < a.max) { e.angry = true; for (const b of e.out) if (!b.mad && d2(a.x, a.y, b.x, b.y) < 110 * 110) { b.mad = true; b.aggro = true; b.lastX = p.x; b.lastY = p.y; } a.mad = true; continue; }
       if (a.mad) continue;
       if (e.alive && d < (a.r + p.r + 16) ** 2 && !p.jumpT) { a.mad = a.aggro = true; continue; } // you stood in its way
-      a.aggro = a.spotted = false; evtPassive(a); a.rally = a.rally || { x: 0, y: 0 }; const t = Math.min(L.len + 80, u + 260); a.rally.x = L.x0 + ca * t - sa * a.lane; a.rally.y = L.y0 + sa * t + ca * a.lane;
+      a.hangT = (a.hangT || 0) + dt; if (a.hangT > 2) { a.hangT = 0; if (u - (a.u0 ?? -99) < 50) { a.hang = (a.hang || 0) + 1; a.lane = rand(-1, 1) * L.half; } a.u0 = u; } // caught on a rock: try another line
+      if (a.hang > 3) { a.rally = null; if (!inView(a.x, a.y, 40)) a.hp = 0; e.out.splice(i, 1); continue; } // a straggler stays behind
+      a.aggro = a.spotted = false; evtPassive(a); a.rally = a.rally || { x: 0, y: 0 }; const t = Math.min(L.len + 80, u + (a.hang ? 520 : 260)); a.rally.x = L.x0 + ca * t - sa * a.lane; a.rally.y = L.y0 + sa * t + ca * a.lane;
       if (u > L.len - 60) { if (!inView(a.x, a.y, 40)) { a.hp = 0; e.out.splice(i, 1); continue; } a.rally.x += ca * 400; a.rally.y += sa * 400; }
       if (Math.random() < dt * 2.2 && inView(a.x, a.y, 20)) { const q = part(a.x - ca * 12, a.y - sa * 12, rand(-14, 14), rand(-14, 6), rand(0.8, 1.4), rand(7, 12), 'rgba(' + hexRgb(G.world.pal.ground) + ',.35)', 0.96, 14); q.kind = 3; }
     }
     if (near && e.boom <= 0) { e.boom = 2.4; AU.play('rumble'); G.shake = Math.max(G.shake, 1.6); }
-    if (!e.left && !e.out.length) this.done(e);
+    if (!e.left && !e.out.length) this.done(e); else if (!e.left && e.t > 25 && !e.out.some(a => !a.mad)) e.t = 25; // only the angry ones are left
   },
   done(e) { const c = Math.min(8, Math.floor(e.n / 3)); if (c) evtPay(c, e.n >= 18 ? 1 : 0); evtEnd(c ? 'won' : 'late', c ? 'Herd hunted: ' + e.n + ' killed, ' + c + ' samples' + (e.n >= 18 ? ', 1 rare' : '') : 'The herd has moved on'); },
   kill(e, a) { if (a.ev === e) e.n++; },
