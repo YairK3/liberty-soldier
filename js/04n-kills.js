@@ -98,7 +98,7 @@ function killPose(q, t) {
   const sq = 1 - 0.1 * P.curl + 0.12 * Math.max(0, -fold); P.sx = sq + 0.02; P.sy = sq - 0.02; // seen from above: closer to the ground is smaller
   a.x = d.x + d.vx * f; a.y = d.y + d.vy * f; a.z = d.z || 0; a.ang = d.rot + d.spin * f + (a.d.mach ? 0.25 : 0.4) * P.curl; // turns into the angle the corpse is drawn at
   a.state = a.stun = a.stag = a.bite = a.lunge = a.fireT = a.calling = a.emerge = 0; a.vx = a.vy = 0; a.flash = Math.max(0, 0.07 - t); a.jolt = 0;
-  if (q.k === 'fall') { a.h = q.h * (1 - e * e); a.ang = q.ang + s * t * 9; }
+  if (q.k === 'fall') { a.h = q.h * (1 - e * e); a.ang = q.ang + s * t * 9; if (!a.d.mach) P.sx = P.sy = 1 - 0.35 * e * e; } // its wings fold up on the way down: the corpse has none
   if (V25.on) { P.r = 0; P.sx = P.sy = 1; }
   a.dk = P; return e;
 }
@@ -111,10 +111,10 @@ function killDraw(d) {
   const q = d.dg; if (!q) return killFlat(d); if (q.d !== d || !q.a) { d.dg = null; return false; }
   if (killIn(q)) return true;
   const t = G.t - q.t0; if (t >= q.T || t < 0) return false;
-  const fade = clamp((t / q.T - 0.68) / 0.32, 0, 1), ga = ctx.globalAlpha;
-  if (fade > 0 && q.k !== 'fall') { d.dg = null; drawCorpse(d); d.dg = q; } // the corpse is smaller and lies under it
-  killPose(q, t); const a = q.a, P = KP, hv = q.k === 'heavy';
-  ctx.globalAlpha = ga * (q.k === 'fall' ? 1 : 1 - fade * fade);
+  const fall = q.k === 'fall' ? 0.86 : 0.68, fade = clamp((t / q.T - fall) / (1 - fall), 0, 1), ga = ctx.globalAlpha;
+  if (fade > 0) { d.dg = null; drawCorpse(d); d.dg = q; } // the corpse is smaller and lies under it
+  killPose(q, t); const a = q.a, P = KP;
+  ctx.globalAlpha = ga * (1 - fade * fade);
   if (V25.on) {
     if (P.lean) { ctx.save(); ctx.translate(a.x, a.y + v25Lift(v25Z(a))); ctx.scale(1, 1 / V25.KY); ctx.rotate(P.lean); ctx.scale(1, V25.KY); ctx.translate(-a.x, -a.y - v25Lift(v25Z(a))); }
     if (a.d.mach) { if (!(ti25Has(a.type) && pl25Hook(ti25Unit, a))) killFlatArt(a, P); } else if (!sw25Hook(killLive25, a, v25Z(a))) killFlatArt(a, P);
@@ -151,6 +151,7 @@ function drawKill25(d) {
 }
 /* ---------- the step ---------- */
 function killStep(dt) { // from updateEffects
+  KILL.force = null; // meant for something that lived through it
   if (KILL.world !== G.world) killReset();
   for (const q of KILL.G) {
     if (!q.a) continue; const t = G.t - q.t0;
@@ -224,7 +225,7 @@ function killNest() { feelStop(0.12); feelPunch(0.035); } // from killHole: the 
 /* flat view: a blast shoves the bodies lying around (2.5D: blastLift, 04k) */
 function killShove(x, y, r) {
   for (const d of DECALS) {
-    if (!d.on || d.kind !== 3 || d.big || d.s0 === G.t) continue; const dx = d.x - x, dy = d.y - y, dd = dx * dx + dy * dy; if (dd > r * r || G.t - d.t0 > 20) continue;
+    if (!d.on || d.kind !== 3 || d.big || d.s0 === G.t) continue; const f = killSlide(d), dx = d.x + d.vx * f - x, dy = d.y + d.vy * f - y, dd = dx * dx + dy * dy; if (dd > r * r || G.t - d.t0 > 20) continue;
     const l = Math.sqrt(dd) || 1; killNudge(d, dx / l, dy / l, 420 * (1 - l / r) * Math.min(1.3, r / 90) * b25Mass(d.r));
   }
 }
@@ -235,8 +236,9 @@ function killNudge(d, ux, uy, v) { // starts a new slide from where it lies
 function killTread() {
   KILL.dust = Math.max(0, KILL.dust - 1); const p = G.player, w = p && Math.hypot(p.vx, p.vy); if (!p || p.dead || p.dropT > 0 || w < 60 || p.jumpT > 0 || (p.z || 0) > 4) return;
   for (const d of DECALS) {
-    if (!d.on || d.kind !== 3 || d.trod || d.dg || d.r > 19 || d2(d.x, d.y, p.x, p.y) > (d.r * 0.7 + p.r * 0.6) ** 2 || G.t - d.t0 > 19) continue;
-    d.trod = true; const s = (d.x - p.x) * -p.vy + (d.y - p.y) * p.vx < 0 ? -1 : 1, ux = (p.vx - p.vy * s * 0.6) / w, uy = (p.vy + p.vx * s * 0.6) / w;
+    if (!d.on || d.kind !== 3 || d.trod || d.dg || d.r > 19 || G.t - d.t0 > 19) continue;
+    const f = killSlide(d), dx = d.x + d.vx * f - p.x, dy = d.y + d.vy * f - p.y; if (dx * dx + dy * dy > (d.r * 0.7 + p.r * 0.6) ** 2) continue;
+    d.trod = true; const s = dx * -p.vy + dy * p.vx < 0 ? -1 : 1, ux = (p.vx - p.vy * s * 0.6) / w, uy = (p.vy + p.vx * s * 0.6) / w;
     if (G.world.h25) { if (d.body === 2 && !d.lv) { const i = B25.sleep.indexOf(d); if (i >= 0) bodyWakeAt(i, ux * 110, uy * 110, 0); } } else killNudge(d, ux, uy, 90);
     if (!(ALIENS[d.type] && ALIENS[d.type].mach)) ichor(p.x, p.y, ux, uy, 1, '#9a5a10', 70);
     return;
