@@ -19,7 +19,7 @@ function fireBullet(x, y, ang, speed, dmg, from, life, blast, color) {
     bulletIdx = (bulletIdx + 1) % BULLETS.length;
     if (b.on) continue;
     b.on = true; b.x = x; b.y = y; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed;
-    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.mz = 0; b.att = false; b.tx = null; b.loud = from === 0; b.az = 0; b.vz = 0;
+    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.mz = 0; b.att = false; b.tx = null; b.loud = from === 0; b.az = 0; b.vz = 0; b.by = from === 0 ? statGun() : null; // 10g-stats
     if (G.world && G.world.h25) s25Launch(b, ang, speed, from); // 2.5D: height and slope (04l)
     return b;
   }
@@ -208,7 +208,7 @@ function meleeAttack() {
     MELEE_HITS.push(a);
   }
   if (G.tut && MELEE_HITS.some(a => a.tut)) G.tut.melee = (G.tut.melee || 0) + 1; // the tutorial's melee step wants a hit on its target
-  let tdN = 0;
+  let tdN = 0; STATS.by = 'melee';
   for (const a of MELEE_HITS) { // act after the NEAR loop (damageAlien never queries, but keep the rule)
     if (tryTakedown(a, p)) { tdN++; continue; } // an unaware bug: silent takedown (04i-stealth)
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
@@ -216,6 +216,7 @@ function meleeAttack() {
     if (a.hp > 0 && m.stun && mk !== 'bounce') { /* a punch that bounces off armour doesn't daze */ a.stun = Math.max(a.stun || 0, m.stun); a.vx = dx / d * m.knock * 0.4; a.vy = dy / d * m.knock * 0.4; }
     burst(a.x - dx / d * a.r, a.y - dy / d * a.r, 6, SAVE.melee === 'fists' ? '#fff1c0' : a.d.color, 120, 0.25, 2.5);
   }
+  STATS.by = null;
   if (tdN && tdN === MELEE_HITS.length) return; // a clean takedown makes no other sound
   AU.play(MELEE_HITS.length ? (SAVE.melee === 'fists' ? 'punch' : 'slash') : 'swing');
   if (MELEE_HITS.length) G.shake = Math.max(G.shake, SAVE.melee === 'fists' ? 3 : 2);
@@ -293,7 +294,7 @@ function killPlayer() {
   COMBAT.died(p);
   p.dead = true; p.hp = 0; G.deaths++;
   if (p.recap.self) G.ffDeaths = (G.ffDeaths || 0) + 1;
-  G.lastCause = p.recap.src;
+  G.lastCause = p.recap.src; statDeath(p.recap.src);
   G.shake = Math.max(G.shake, 12); p.hurtT = 1.2; AU.muffle(1.5); AU.play('pdeath');
   burst(p.x, p.y, 30, '#b22', 160, 0.8, 4);
   decal(p.x, p.y, 26, 'rgba(120,10,10,.55)', 1);
@@ -906,6 +907,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); qmOnKill(a); // 06e: Eradication count; // ord: a Coda unit counts as its bug counterpart for Major Orders
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
     const pk = G.player, mine = !G.ally && d2(a.x, a.y, pk.x, pk.y) < 900 * 900; // sentries, the dog, the Heron gunner and far-off kills don't tick or count toward the streak
+    statKill(a, mine, quiet); // 10g-stats
     if (mine) { G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t; }
     const chain = G.streak; // kill confirm: a tick that climbs with the chain, and a 2-frame hitstop for kills near you
     if (!quiet && !a.tut && mine) { AU.play('killtick', chain); if (kind === 'crit') AU.play('crit'); const pp = G.player; if (SAVE.acc.stop && G.stop < 0.02 && d2(a.x, a.y, pp.x, pp.y) < 450 * 450) G.stop = 0.02; }
@@ -1207,7 +1209,7 @@ function bulletAlienAt(b, x, y) {
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     if (a.hp > 0 && a.emerge <= 0 && !a.under && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3) && !(G.world.h25 && !s25Hits(b, a))) {
-      if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); const hk = damageAlien(a, b.dmg * s25Dmg(b, a), b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = hk; } } continue; }
+      if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); STATS.by = b.by; const hk = damageAlien(a, b.dmg * s25Dmg(b, a), b.vx * 0.3, b.vy * 0.3, false, b.pen); STATS.by = null; if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = hk; } } continue; }
       return a;
     }
   }
@@ -1260,9 +1262,11 @@ function updateBullets(dt) {
     if (dead) {
       b.on = false;
       if (b.loud && b.from === 0) recordSnap(b); // unsuppressed rounds landing near enemies make them suspicious (04i)
+      STATS.by = b.by;
       if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; fx2Kind('a'); if (w.h25) S25.z = b.az; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
       else if (hitA) { G.attB = b.att; const hk = damageAlien(hitA, b.dmg * s25Dmg(b, hitA), b.vx, b.vy, false, b.pen); G.attB = false; if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0 && (b.flame || hk !== 'bounce')) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
       else if (b.from === 1) burst(b.x, b.y, 5, isOrb(b) ? '#e2b8ff' : '#c8ff3a', 50, 0.3, 2.5);
+      STATS.by = null;
     }
   }
   G.ally = false;
@@ -1318,7 +1322,7 @@ function holeNear(x, y, r) { // nearest living bug hole within r (or null)
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255); }
 function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale on the damage to the player (mortar shells 0.5)
   const h25 = G.world.h25, bz = S25.z; S25.z = null; // 2.5D: height of the blast (04l)
-  const blastCause = G.blastSrc; // a secondary explosion may replace the global source
+  const blastCause = G.blastSrc, statN = STATS.n; // a secondary explosion may replace the global source
   if (V25.on) dirBlast(x, y, r); // director camera lean (09b-director, 2.5D only)
   blastFx(x, y, r); // fireball, sparks, embers, debris, dust ring, smoke, flash lights, camera shove (08-fx)
   if (r > 100) { G.flash = Math.max(G.flash || 0, 0.15); AU.muffle(0.6); }
@@ -1333,6 +1337,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
     const d = Math.sqrt(d2(x, y, a.x, a.y));
     if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
   }
+  statBlast(statN, blastCause); // 10g-stats
   if (G.world.h25) blastLift(x, y, r); // and light bugs that lived are thrown
   for (const nst of G.world.nests) {
     if (nst.dead || d2(x, y, nst.x, nst.y) > (r + 140) ** 2) continue;
