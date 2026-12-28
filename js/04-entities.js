@@ -626,6 +626,14 @@ function spawnAlien(type, x, y, aggro, force) {
   const a = {
     type, d, x, y, vx: 0, vy: 0, r: d.r, hp, max: hp, atkT: Math.random() * d.atk, aggro: !!aggro,
     ang: Math.random() * TAU, wanderT: 0, wx: x, wy: y, state: 0, stT: 0, chx: 0, chy: 0, flash: 0, emerge: 0.5, leg: Math.random() * 10, side: Math.random() < 0.5 ? 1 : -1,
+    // every field a unit may get later, so all units share one hidden class: with fields added on the fly there were ~50 of them,
+    // and each number read or written in updateAliens went through the slow path and left garbage. undefined where code tests for null.
+    gait: undefined, losT: 0, alertT: 0, sus: 0, lookT: 0, lookA: undefined, lastX: undefined, lastY: undefined, inspectT: 0, flT: 0, los: undefined, spotted: undefined, unseen: 0,
+    nav: undefined, h25x: undefined, h25y: undefined, guard: undefined, patrol: undefined, rally: undefined, push: undefined, prey: undefined, lure: undefined, offX: 0, offY: 0, home: undefined, hr: 0,
+    jolt: 0, jx: 0, jy: 0, stun: 0, stag: 0, stagCd: 0, slow: 0, burn: 0, hitT0: 0, hitSum: 0, plateDamage: 0, bite: 0, lunge: 0, hitDone: undefined, calling: 0, callMax: 0,
+    cue: undefined, cueUntil: 0, heardHeavy: undefined, stalk: undefined, reveal: 0, shield: undefined, front: undefined, big: undefined, alpha: undefined, songNext: undefined, open: undefined, marks: undefined,
+    h: 0, orb: undefined, orbR: 0, under: undefined, z: 0, lz0: undefined, lz1: 0, az: 0, vz: 0, top: 0, imp: 0, asp: 0, air: undefined, gr: undefined, fell: 0, colo: undefined, tut: undefined, rangeDummy: undefined,
+    mlosT: 0, mlos: undefined, burstN: 0, fireT: 0, stepT: 0, tx: 0, ty: 0, beepT: 0, aimX: 0, aimY: 0, atkT2: undefined, dropIn: undefined, landed: undefined, ucA: undefined,
   };
   // variants (not in the tutorial or on early missions): a Stalker is a cloaked hunter, a Shield Skitter hides behind a plate
   if (!G.tut) {
