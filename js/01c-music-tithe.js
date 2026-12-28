@@ -4,7 +4,7 @@ MUSIC_SETS.tithe = {
   bpm: 112, beats: 4, bars: 16, key: 'C minor',
   dir: 'sounds/music/tithe/',
   sections: ['a', 'b', 'c'],
-  stems: ['bed', 'pulse', 'engine', 'drums', 'brass'], mono: ['engine'],
+  stems: ['bed', 'pulse', 'engine', 'drums', 'brass'], // engine is a mono file
   levels: {
     calm: { bed: 1 },
     tense: { bed: .85, pulse: .75 },
