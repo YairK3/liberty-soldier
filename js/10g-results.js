@@ -23,7 +23,8 @@ function resMedalGap(medal, deaths, t, gold, silver) {
   const next = medal === 'silver' ? 'gold' : 'silver', maxD = next === 'gold' ? 0 : 2, lim = next === 'gold' ? gold : silver, over = t - lim, d = deaths - maxD, why = [];
   if (d > 0) why.push(d === 1 ? 'one death too many' : d + ' deaths too many');
   if (over >= 0) why.push(span(over + 0.01) + ' too slow');
-  return { next, text: why.join(' and ') + ' for ' + next };
+  const text = why.join(' and ') + ' for ' + next;
+  return { next, text: text.charAt(0).toUpperCase() + text.slice(1) };
 }
 /* one tip for the way it went wrong: first the reason the mission ended, then the thing that killed you most */
 const RES_TIPS = [
@@ -155,8 +156,8 @@ function showResult(win) {
   const awards = got.length || soon.length ? TERM.div(got.length ? (got.length > 1 ? got.length + ' commendations earned' : 'Commendation earned') : 'Commendations', got.length ? '' : 'Closest') +
     '<div class="rs-aws">' + got.slice(0, 4).map(a => awardRow(a, true)).join('') + (got.length > 4 ? '<p class="rs-none">and ' + (got.length - 4) + ' more</p>' : '') + soon.map(a => awardRow(a)).join('') + '</div>' : '';
   // the medal frame: the medal drops in when the count ends; a loss shows what killed you, a Daily Op its score
-  const gap = medal ? resMedalGap(medal, G.deaths, clock, gold, silver) : null, tierD = { gold: 'No deaths', silver: '2 deaths', bronze: 'Any' }, tierT = { gold: 'under ' + fmtTime(gold), silver: 'under ' + fmtTime(silver), bronze: 'extraction' };
-  const tiers = '<ul class="rs-tiers">' + ['gold', 'silver', 'bronze'].map(t => '<li class="' + t + '" data-m="' + t + '"><i></i><b>' + t + '</b><span>' + tierD[t] + ' · ' + tierT[t] + '</span></li>').join('') + '</ul>';
+  const gap = medal ? resMedalGap(medal, G.deaths, clock, gold, silver) : null, tierT = { gold: 'No deaths · under ' + fmtTime(gold), silver: '2 deaths · under ' + fmtTime(silver), bronze: 'Any extraction' };
+  const tiers = '<ul class="rs-tiers">' + ['gold', 'silver', 'bronze'].map(t => '<li class="' + t + '" data-m="' + t + '"><i></i><b>' + t + '</b><span>' + tierT[t] + '</span></li>').join('') + '</ul>';
   const why = (k, v, c) => v ? '<div class="t-kv"><span>' + k + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></div>' : '';
   const killer = statTop(STATS.killers), hurts = Object.keys(STATS.hurt).map(k => [k, STATS.hurt[k]]).filter(h => h[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
   if (killer) for (const k in STATS.killers) if (STATS.killers[k] === killer[1] && (STATS.hurt[k] || 0) > (STATS.hurt[killer[0]] || 0)) killer[0] = k; // a tie goes to what hurt more
@@ -190,7 +191,7 @@ function showResult(win) {
   const mo = G.orderDone ? '<div class="t-panel rs-card mo done"><div class="rs-card-h"><span>Major order</span><b class="up">Complete ✔</b></div><p>' + G.orderDone.text + '</p><div class="rs-card-f">' + resTicks(1, 1, 20) + pills(G.orderDone.reward.c, G.orderDone.reward.r) + '</div></div>'
     : o && ORDER_TYPES.some(t => t.k === o.k) ? '<div class="t-panel rs-card mo"><div class="rs-card-h"><span>Major order ' + (o.n || 1) + '</span>' + (G.ord ? '<b class="up">+' + G.ord + '</b>' : '<b class="nil">No progress</b>') + '</div><p>' + orderText(o) + '</p>' +
       '<div class="rs-card-f">' + resTicks((o.prog - (G.ord || 0)) / o.goal, o.prog / o.goal, 20) + '<b>' + o.prog + ' / ' + o.goal + '</b><em>Reward</em>' + pills(o.reward.c, o.reward.r) + '</div></div>' : '';
-  const liber = G.daily || !(war || G.libGain) ? '' : '<div class="rs-libs' + (win ? '' : ' flat') + '">' + warResHtml() +
+  const liber = G.daily || !(war && war.gain || G.libGain) ? '' /* a loss or a replay moves nothing */ : '<div class="rs-libs">' + warResHtml() +
       resLibBar({ id: 'libFill', k: 'Sector ' + sec, sub: 'Sector liberation', from: libFrom, to: libTo, gain: G.libGain || 0 }) + '</div>';
   const orders = mo || G.opRes ? TERM.div('Orders') + mo + opResHtml() : ''; // 06e: operation progress or summary
   // a boss down or a sector freed: the headline changes and a band runs across the top
@@ -221,9 +222,9 @@ function showResult(win) {
   screen.innerHTML = '<div id="resTerm" class="' + (win ? 'win' : 'lose') + (G.daily ? ' is-daily' : '') + (ev ? ' ev ev-' + ev.cls : '') + '" role="dialog" aria-modal="true" aria-labelledby="rsTitle">' +
     '<main class="t-body rs-body"><div class="t-view">' + event + strip + '<div class="t-cols">' +
       '<section class="t-col rs-left"><h2 class="rs-h2">Mission ledger<em>' + fmtTime(clock) + ' on the ground</em></h2>' +
-        '<div class="t-scroll">' + ledger + awards + receiptHtml(win) + intel + '</div></section>' +
+        '<div class="t-scroll">' + ledger + awards + receiptHtml(win) + (liber ? intel : '') + '</div></section>' +
       '<section class="t-col rs-right"><h2 class="rs-h2">Assessment<em>' + (G.daily ? 'Daily op · no campaign progress' : 'Sector ' + sec + (G.libDone ? ' liberated' : ' · ' + (SAVE.lib || 0) + '% liberated')) + '</em></h2>' +
-        '<div class="t-scroll">' + medalBox + rankBox + goalBox + liber + orders + '</div>' +
+        '<div class="t-scroll">' + medalBox + rankBox + goalBox + (liber || intel) + orders + '</div>' +
         '<div class="rs-cmd">' + pin + '<div class="rs-btns">' + cmd + '</div></div></section>' +
     '</div></div></main>' +
     '<header class="t-head rs-head"><div class="t-id">' +
