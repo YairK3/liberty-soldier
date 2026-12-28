@@ -138,7 +138,7 @@ function gsShipPick(q) {
   return best;
 }
 /* the cannon's muzzle in the world: ground point under it and height above the ground */
-function gsGun(P) { const m = PL25.meta['gs-lookout'] && PL25.meta['gs-lookout'].gun || [25, 37, -2], K = V25.on ? 1.2 : 1, c = Math.cos(P.h), s = Math.sin(P.h); return { x: P.x + (m[0] * c - m[1] * s) * K, y: P.y + (m[0] * s + m[1] * c) * K, z: V25.on ? POD25.JET + m[2] * K : 0 }; }
+function gsGun(P) { const m = PL25.meta['gs-lookout'] && PL25.meta['gs-lookout'].gun || [25, 37, -2], K = V25.on ? 1.35 : 1, c = Math.cos(P.h), s = Math.sin(P.h); return { x: P.x + (m[0] * c - m[1] * s) * K, y: P.y + (m[0] * s + m[1] * c) * K, z: V25.on ? POD25.JET + m[2] * K : 0 }; }
 function gsShipStep(q, dt) {
   const N = GSN.ship; q.t += dt; q.fireT -= dt;
   if (!q.out && q.t > N.come + N.T) { q.out = true; msg('Lookout leaving', '#9fb6c8'); AU.play('jet', -1, q.x, q.y); }
@@ -180,7 +180,7 @@ function gsBeamStep(q, dt) {
     damageEggs(q.x, q.y, r, D, true); if (w.evac) m2Blast(q.x, q.y, r, D); if (w.outposts) outBlast(q.x, q.y, r, D); if (w.roost) roostBlast(q.x, q.y, r, D);
     const tw = w.tower; if (tw && !tw.dead && d2(q.x, q.y, tw.x, tw.y) < (r + tw.r) ** 2) damageTower(D); }
   if (d2(q.x, q.y, p.x, p.y) < (r + p.r) ** 2) { G.hitBy = 'your own sweepline'; G.stat.fire = 0.5; hurtPlayer(N.you * dt, true); G.hitBy = null; }
-  if (d2(q.x, q.y, q.lx, q.ly) > N.gap * N.gap) { q.lx = q.x; q.ly = q.y; G.fires.push({ x: q.x, y: q.y, r: 24 * q.k, life: 2.6, max: 2.6, src: 'your own sweepline' }); decal(q.x, q.y, 30, 'rgba(20,10,5,.4)', 2); }
+  if (d2(q.x, q.y, q.lx, q.ly) > N.gap * N.gap) { q.lx = q.x; q.ly = q.y; G.fires.push({ x: q.x, y: q.y, r: 24 * q.k, life: 2.6, max: 2.6, src: 'your own sweepline', plain: true }); decal(q.x, q.y, 30, 'rgba(20,10,5,.4)', 2); }
   if (!g25On()) for (let i = 0; i < 2; i++) { const a = Math.random() * TAU, v = rand(70, 190); part(q.x, q.y, Math.cos(a) * v, Math.sin(a) * v, 0.35, 2.6, Math.random() < 0.5 ? '#fff6d8' : '#ffc45a', 0.9); }
   G.shake = Math.max(G.shake, 1.6); AU.loop('laser', Math.min(1, (N.T - q.t) * 2), q.x, q.y); return true;
 }
@@ -199,9 +199,10 @@ function gsWellGround(q) {
   gsRing(q.x, q.y, N.core * q.k, '255,86,60', (0.35 + 0.5 * T) * f); // the blast's edge, brighter as it nears
   const go = ctx.globalCompositeOperation; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
   for (let pass = 0; pass < 2; pass++) { // arms that wind into the core: a dark furrow, then a lit thread beside it
-    const c = pass ? '178,156,255' : '14,8,34', A = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, R); A.addColorStop(0, `rgba(${c},${(pass ? 0.75 : 0.7) * f})`); A.addColorStop(0.45, `rgba(${c},${(pass ? 0.34 : 0.4) * f})`); A.addColorStop(1, `rgba(${c},0)`);
+    const c = pass ? '178,156,255' : '14,8,34', A = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, R); A.addColorStop(0, `rgba(${c},${(pass ? 0.75 : 0.5) * f})`); A.addColorStop(0.45, `rgba(${c},${(pass ? 0.34 : 0.22) * f})`); A.addColorStop(1, `rgba(${c},0)`);
     ctx.strokeStyle = A; if (pass) ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 6; i++) { ctx.lineWidth = pass ? 2.2 + (i & 1) : 9; ctx.beginPath(); for (let j = 0; j <= 26; j++) { const u = j / 26, r = R * (1 - u) ** 1.25 + 6, a = sp + i / 6 * TAU + u * 3.4 + pass * 0.07, x = q.x + Math.cos(a) * r, y = q.y + Math.sin(a) * r; if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); } }
+    for (let i = 0; i < 6; i++) { ctx.lineWidth = pass ? 2.2 + (i & 1) : 7; ctx.beginPath(); for (let j = 0; j <= 26; j++) { const u = j / 26, r = R * (1 - u) ** 1.25 + 6, a = sp + i / 6 * TAU + u * 3.4 + pass * 0.07, x = q.x + Math.cos(a) * r, y = q.y + Math.sin(a) * r; if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); } }
+  ctx.restore(); ctx.globalCompositeOperation = go;
 }
 function gsWellBall(q) { // the well itself: a black ball in a burning ring, floating over the middle
   const T = q.t / GSN.well.T, f = Math.min(1, q.t / 0.35), end = clamp((T - 0.9) * 10, 0, 1), r = (15 + 9 * T) * f * (1 - 0.75 * end) + Math.sin(q.t * 40) * T, tilt = V25.on ? 0.36 : 0.5;
@@ -219,9 +220,9 @@ function gsKeyGround(q) { // the hole it left, and cracks that run out to the ed
 }
 /* the aircraft in 2.5D: the baked cell nearest its heading, turned by the small rest so it banks round smoothly */
 function gsPlane25(q) {
-  const P = gsShipAt(q, q.t), i = pl25Yaw(P.h, 32), a = i / 32 * TAU, sa = h => Math.atan2(Math.sin(h) * V25.KY, Math.cos(h)), M = PL25.meta['gs-lookout'], z = POD25.JET, K = 1.2, p = G.player; pl25Begin(P.x, P.y, z);
+  const P = gsShipAt(q, q.t), i = pl25Yaw(P.h, 32), a = i / 32 * TAU, sa = h => Math.atan2(Math.sin(h) * V25.KY, Math.cos(h)), M = PL25.meta['gs-lookout'], z = POD25.JET, K = 1.35, p = G.player; pl25Begin(P.x, P.y, z);
   if (PL25.shade) { PL25.a = 0.6; pl25Cell('gs-lookout', i, 0, 0, 0, null, K); pl25End(); return; }
-  const gy = groundZ(P.x, P.y), ox = P.x - p.x, oy = (P.y - p.y) * V25.KY - (z + gy - groundZ(p.x, p.y)) * V25.KZ, want = gsAlive() && Math.hypot(ox, oy) < 62 ? 0.4 : 1; PL25.a = q.fa = (q.fa === undefined ? 1 : q.fa) + (want - (q.fa === undefined ? 1 : q.fa)) * 0.12; // never hide the soldier
+  const gy = groundZ(P.x, P.y), ox = P.x - p.x, oy = (P.y - p.y) * V25.KY - (z + gy - groundZ(p.x, p.y)) * V25.KZ, want = gsAlive() && Math.hypot(ox, oy) < 62 ? 0.65 : 1; PL25.a = q.fa = (q.fa === undefined ? 1 : q.fa) + (want - (q.fa === undefined ? 1 : q.fa)) * 0.12; // never hide the soldier
   ctx.translate(0, -z * V25.KZ); ctx.rotate(sol2AngD(sa(P.h), sa(a))); ctx.translate(0, z * V25.KZ);
   const flame = () => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = PL25.a; for (const m of M.jet) { const o = pl25At(a, m, K), oX = o.x, oY = o.wy * V25.KY - (z + m[2] * K) * V25.KZ, l = 26 + Math.random() * 9, ux = -Math.cos(a), uy = -Math.sin(a) * V25.KY, n = Math.hypot(ux, uy) || 1, nx = -uy / n * 3, ny = ux / n * 3, g = ctx.createLinearGradient(oX, oY, oX + ux * l, oY + uy * l);
     g.addColorStop(0, 'rgba(255,240,200,.95)'); g.addColorStop(0.3, 'rgba(255,150,60,.6)'); g.addColorStop(1, 'rgba(255,80,20,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(oX + nx, oY + ny); ctx.lineTo(oX + ux * l, oY + uy * l); ctx.lineTo(oX - nx, oY - ny); ctx.closePath(); ctx.fill(); } ctx.restore(); };

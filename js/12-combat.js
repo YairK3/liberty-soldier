@@ -261,7 +261,7 @@ const COMBAT = (() => {
       ctx.beginPath();
       let nearest, min = Infinity;
       for (const q of list) {
-        if (!(q.r > 0) || !inView(q.x, q.y, q.r + 12)) continue;
+        if (!(q.r > 0) || q.plain || !inView(q.x, q.y, q.r + 12)) continue;
         const x = q.x * z + ox, y = Y(q.x, q.y), r = q.r * z;
         ctx.moveTo(x + r, y); groundArc(ctx, x, y, r, 0, TAU);
         const d = d2(q.x, q.y, p.x, p.y);
