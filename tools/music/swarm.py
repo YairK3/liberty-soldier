@@ -188,7 +188,7 @@ def drums(X, S, b):
 # ---------------------------------------------------------------- the mix
 STEMS = ['bed', 'pulse', 'strings', 'brass', 'theme', 'drums']
 TARGET = dict(bed=-24.5, pulse=-25.5, strings=-22.5, brass=-22., theme=-21., drums=-20.5)   # loudness of each stem over all sections, for a mix at -16
-LEVELS = dict(calm=dict(bed=1.), tense=dict(bed=.85, pulse=.85, strings=.16), fight=dict(bed=.35, pulse=.8, strings=.95, brass=.72, drums=.8), heavy=dict(bed=.3, pulse=.85, strings=1., brass=1., theme=1., drums=1.))
+LEVELS = dict(calm=dict(bed=1.), tense=dict(bed=.85, pulse=.85, strings=.16), fight=dict(bed=.35, pulse=.85, strings=1., brass=.85, drums=.92), heavy=dict(bed=.3, pulse=.85, strings=1., brass=1., theme=1., drums=1.))
 def build(X):
     S = Score(128, 4, 16, seed=dict(a=11, b=23, c=37)[X]); b = setup(S)
     for f in (bed, pulse, strings, brass, theme, drums): f(X, S, b)
