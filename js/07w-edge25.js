@@ -3,8 +3,8 @@
    The mission area ends at the amber line (x or y = 0 or W / H; edge25Line). The ground goes on for EVERYTHING the soldier can reach
    (380 units past the line) and then breaks off:
 
-     0 .. 424 units outside      solid ground, the same materials as inside. Free for landmarks (class `edge`)
-     424 .. ~590                 the rim: ragged, so the ground ends somewhere in here. edge25Solid(x, y, margin) says whether a spot is still on it
+     0 .. 390 units outside      solid ground, the same materials as inside. Free for landmarks (class `edge`)
+     390 .. ~535                 the rim: ragged, so the ground ends somewhere in here. edge25Solid(x, y, margin) says whether a spot is still on it
      beyond                      a cliff EDGE25.D units deep with a ledge or two, then open air over the far landscape
 
    "Units outside" is edge25Dist(w, x, y), a rounded box, so corners behave the same. A landmark that rises from below (a mesa, a berg) may stand
@@ -15,7 +15,7 @@
    (edge25Under: one shader on up to four rectangles, only where there is no ground), and the line on top (edge25Line).
    The landscape: t25/edge-<planet>.webp (tools/bake/edge25.py; RGB = ground, alpha 0 = sea or river, which the shader draws moving). It slides
    slower than the ground when the camera moves (`far`), its sea slower still, clouds between: that gives the depth, since the camera has no perspective. */
-const EDGE25 = { D: 330, IN: 424, OUT: 620, off: false };
+const EDGE25 = { D: 330, IN: 384, OUT: 560, off: false };
 const edge25On = () => V25.on && !EDGE25.off;
 function edge25Dist(w, x, y) { // how far outside the map (negative inside); corners rounded
   const qx = Math.abs(x - w.W / 2) - w.W / 2, qy = Math.abs(y - w.H / 2) - w.H / 2; if (qx <= 0 || qy <= 0) return Math.max(qx, qy);
@@ -24,7 +24,7 @@ function edge25Dist(w, x, y) { // how far outside the map (negative inside); cor
 /* the ground shader's noise, number for number (T25_FS_A: hash, vn) */
 function edge25Hash(x, y) { let h = (Math.imul(x + 32768, 374761393) + Math.imul(y + 32768, 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) & 0xffffff) / 16777215; }
 function edge25Vn(x, y) { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = edge25Hash(i, j), b = edge25Hash(i + 1, j), c = edge25Hash(i, j + 1), d = edge25Hash(i + 1, j + 1); return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v; }
-const edge25Rim = (x, y) => 446 + 128 * edge25Vn(x / 190, y / 190) + 44 * (edge25Vn(x / 58 + 7, y / 58) - 0.5) + 15 * (edge25Vn(x / 17, y / 17 + 3) - 0.5);
+const edge25Rim = (x, y) => 418 + 96 * edge25Vn(x / 190, y / 190) + 44 * (edge25Vn(x / 58 + 7, y / 58) - 0.5) + 15 * (edge25Vn(x / 17, y / 17 + 3) - 0.5);
 function edge25H(w, x, y) { // height of the ground out there, relative to the plain (0 = level, -EDGE25.D = nothing left)
   const d = edge25Dist(w, x, y); if (d < EDGE25.IN - 24) return 0;
   const e = d - edge25Rim(x, y), n = edge25Vn(x / 130 + 31, y / 130), l = 14 + 74 * n * n, S = t25Sm; return -5 * S(-34, 0, e) - (50 + 60 * n) * S(0, 9, e) - (EDGE25.D - 55 - 60 * n) * S(l, l + 34, e);
@@ -33,8 +33,8 @@ const edge25Solid = (w, x, y, m) => edge25H(w, x, y) > -6 && edge25Dist(w, x, y)
 const EDGE25_GLSL = `uniform vec4 uEdge; // map width, height, depth of the drop, 1 = this tile reaches the rim (js/07w-edge25.js has the same in JS)
 float edge25(vec2 p) {
   if (uEdge.w < 0.5) return 0.0;
-  vec2 q = abs(p - uEdge.xy * 0.5) - uEdge.xy * 0.5; float d = min(q.x, q.y) <= 0.0 ? max(q.x, q.y) : pow(pow(q.x, 6.0) + pow(q.y, 6.0), 1.0 / 6.0); if (d < 400.0) return 0.0;
-  float e = d - (446.0 + 128.0 * vn(p / 190.0) + 44.0 * (vn(p / 58.0 + vec2(7, 0)) - 0.5) + 15.0 * (vn(p / 17.0 + vec2(0, 3)) - 0.5)), n = vn(p / 130.0 + vec2(31, 0)), l = 14.0 + 74.0 * n * n;
+  vec2 q = abs(p - uEdge.xy * 0.5) - uEdge.xy * 0.5; float d = min(q.x, q.y) <= 0.0 ? max(q.x, q.y) : pow(pow(q.x, 6.0) + pow(q.y, 6.0), 1.0 / 6.0); if (d < 360.0) return 0.0;
+  float e = d - (418.0 + 96.0 * vn(p / 190.0) + 44.0 * (vn(p / 58.0 + vec2(7, 0)) - 0.5) + 15.0 * (vn(p / 17.0 + vec2(0, 3)) - 0.5)), n = vn(p / 130.0 + vec2(31, 0)), l = 14.0 + 74.0 * n * n;
   return -5.0 * smoothstep(-34.0, 0.0, e) - (50.0 + 60.0 * n) * smoothstep(0.0, 9.0, e) - (uEdge.z - 55.0 - 60.0 * n) * smoothstep(l, l + 34.0, e);
 }
 float H(vec2 p) { return H0(p) + edge25(p); }
@@ -59,7 +59,7 @@ function edge25Uniform(gl, w, lo) { const P = T25R.prog; if (EDGE25.up !== P) { 
 /* the cliff sinks into the haze of what is below; lava lights it from underneath */
 const EDGE25_FADE = { ash: '0.115, 0.045, 0.030', hive: '0.42, 0.40, 0.33', frost: '0.30, 0.40, 0.50' };
 const edge25FadeGLSL = deco => `  float eA = 1.0; if (uEdge.w > 0.5 && z < -12.0) { float dz = -z / uEdge.z, th = vn(vec2(p.x + p.y, z) / 60.0) * 0.16; eA = 1.0 - smoothstep(0.66, 0.97, dz + th); col = mix(col, vec3(${EDGE25_FADE[deco] || EDGE25_FADE.ash}), smoothstep(0.10, 0.85, dz) * 0.62);
-    ${deco === 'ash' ? 'vec3 ug = vec3(0.85, 0.17, 0.025) * smoothstep(0.22, 0.9, dz) * (0.35 + 0.9 * rel) * (0.5 + 0.5 * vn(p / 40.0)) * (1.0 - 0.6 * max(N.z, 0.0)); col += ug; em += ug * 0.7;' : ''} }
+    ${deco === 'ash' ? 'vec3 ug = vec3(0.62, 0.10, 0.012) * pow(smoothstep(0.38, 1.0, dz), 1.5) * (0.15 + 1.1 * rel * rel) * (0.4 + 0.6 * vn(vec2(p.x + p.y, z) / 34.0)) * (1.0 - 0.6 * max(N.z, 0.0)); col += ug; em += ug * 0.4;' : ''} }
 `;
 /* does a tile (its corner x0, y0, size s, in the squashed ground frame) reach the rim; is it all air */
 function edge25Far(w, x0, y0, s, near) { // smallest or largest distance outside the map of all the ground the tile can show
@@ -67,7 +67,7 @@ function edge25Far(w, x0, y0, s, near) { // smallest or largest distance outside
   if (near) return edge25Dist(w, cl(W / 2, x0, x0 + s), cl(H / 2, a, y1));
   return Math.max(edge25Dist(w, x0, a), edge25Dist(w, x0 + s, a), edge25Dist(w, x0, y1), edge25Dist(w, x0 + s, y1));
 }
-const edge25Reach = (w, x0, y0, s) => edge25On() && edge25Far(w, x0 - 70, y0, s + 80, false) > 398;
+const edge25Reach = (w, x0, y0, s) => edge25On() && edge25Far(w, x0 - 70, y0, s + 80, false) > 358;
 const edge25Void = (w, tx, ty) => edge25On() && edge25Far(w, tx * GT.S - 4, ty * GT.S - 4, GT.S + 8, true) > EDGE25.OUT + 104;
 
 /* ---------- the landscape below ---------- */
@@ -75,18 +75,19 @@ const EDGE25_FS = `#version 300 es
 precision highp float;
 uniform sampler2D u_v, u_n; uniform float u_t, u_glow, u_ky; uniform vec2 u_cam;
 in vec2 v_uv; out vec4 o;
+NOISE
 vec3 N(vec2 p) { return texture(u_n, p).rgb; }
 vec3 hot(float t) { return t < 0.35 ? mix(vec3(0.03, 0.012, 0.01), vec3(0.42, 0.045, 0.01), t / 0.35) : t < 0.7 ? mix(vec3(0.42, 0.045, 0.01), vec3(0.98, 0.33, 0.04), (t - 0.35) / 0.35) : mix(vec3(0.98, 0.33, 0.04), vec3(1.0, 0.84, 0.42), (t - 0.7) / 0.3); }
 void main() {
   vec2 P = vec2(v_uv.x, v_uv.y * u_ky), c = u_cam; // P: where on the picture plane; a layer that moves by f of the ground's speed is sampled at P - c * (1 - f)
   vec2 q = P - c * 0.42, s = P - c * 0.5; vec4 v = texture(u_v, q / 1750.0); float sh = textureLod(u_v, q / 1750.0, 5.0).a; vec3 col; float gl = 0.0;
 BODY
-  if (u_glow > 0.5) { o = vec4(clamp(col, 0.0, 1.0) * gl, 0.0); return; }
+  if (u_glow > 0.5) { float op = smoothstep(-40.0, -130.0, edge25(v_uv)) * smoothstep(-150.0, -240.0, edge25(vec2(v_uv.x, v_uv.y - 0.7 * 0.7 * uEdge.z))); o = vec4(clamp(col, 0.0, 1.0) * gl * op, 0.0); return; } // the glow map knows no ground: leave out what the plateau hides
   o = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 const EDGE25_BODY = {
-  ash: `  vec3 w = N(s / 610.0 + u_t * 0.0016), w2 = N(s / 240.0 - u_t * 0.003); vec2 d = s + (w.rb - 0.5) * 120.0 + (w2.rb - 0.5) * 26.0 + u_t * vec2(5.0, 2.2);
-  float e = N(d / 900.0).g, e2 = N(d / 330.0 + 0.3).g, open = smoothstep(0.42, 0.74, N(s / 1300.0 + u_t * vec2(0.0012, -0.0009)).r + (w2.r - 0.5) * 0.3), wd = 0.03 + 0.16 * open;
+  ash: `  s *= 1.35; vec3 w = N(s / 610.0 + u_t * 0.0016), w2 = N(s / 240.0 - u_t * 0.003); vec2 d = s + (w.rb - 0.5) * 120.0 + (w2.rb - 0.5) * 26.0 + u_t * vec2(5.0, 2.2);
+  float e = N(d / 900.0).g, e2 = N(d / 330.0 + 0.3).g, open = smoothstep(0.42, 0.74, N(s / 1300.0 + u_t * vec2(0.0012, -0.0009)).r + (w2.r - 0.5) * 0.3), wd = 0.03 + 0.10 * open;
   float m = max(1.0 - smoothstep(wd, wd + 0.12, e), (1.0 - smoothstep(0.0, 0.10 + 0.2 * open, e2)) * 0.7), pu = 0.5 + 0.5 * sin(u_t * 0.5 + w.r * 14.0), tt = m * (0.6 + 0.25 * open + 0.15 * pu) + smoothstep(0.25, 0.8, sh) * 0.16 * (1.0 - v.a) + open * 0.12;
   vec3 crust = vec3(0.085, 0.06, 0.055) * (0.55 + 0.9 * w2.b) * (0.7 + 0.5 * smoothstep(0.1, 0.5, e2)); col = mix(crust, hot(clamp(tt, 0.0, 1.0)), smoothstep(0.08, 0.3, tt)); gl = smoothstep(0.3, 0.9, tt) * (1.0 - v.a) * 0.55;
   col = v.rgb * 0.95 + col * (1.0 - v.a) * mix(1.0, 0.72, smoothstep(0.4, 1.0, sh)); gl = max(gl, v.a * smoothstep(0.5, 0.9, v.r - v.b) * 0.4);
@@ -115,8 +116,8 @@ function edge25Rects(w, L, T, R, B) {
 function edge25Mesh(g, w, glow) {
   const Q = EDGE25.Q, n = Q.length >> 2; if (!n) return false; const M = EDGE25.M || (EDGE25.M = { v: new Float32Array(8 * 4 * 8), i: new Uint16Array(6 * 8), n: 0, ver: 0 });
   if (!glow) { const V = M.v, I = M.i; let o = 0; for (let i = 0; i < n; i++) { for (let k = 0; k < 4; k++, o += 8) { V[o] = V[o + 2] = Q[i * 4 + (k === 1 || k === 2 ? 2 : 0)]; V[o + 1] = V[o + 3] = Q[i * 4 + (k > 1 ? 3 : 1)]; } const b = i * 4, j = i * 6; I[j] = I[j + 3] = b; I[j + 1] = b + 1; I[j + 2] = I[j + 4] = b + 2; I[j + 5] = b + 3; } M.n = n * 6; M.ver++; }
-  const d = w.pal.deco, fs = EDGE25_SRC[d] || (EDGE25_SRC[d] = EDGE25_FS.replace('BODY', EDGE25_BODY[d]));
-  return GLX.mesh(g, M, fs, [['u_v', pimg(edge25Sheet(w)), 'rep'], ['u_n', liq25Noise(), 'rep']], (gl, P) => { gl.uniform1f(P.u('u_t'), G.t % 5000); gl.uniform1f(P.u('u_glow'), glow ? 1 : 0); gl.uniform1f(P.u('u_ky'), V25.KY); gl.uniform2f(P.u('u_cam'), G.cam.x, G.cam.y * V25.KY - camZ() * V25.KZ); }, glow);
+  const d = w.pal.deco, fs = EDGE25_SRC[d] || (EDGE25_SRC[d] = EDGE25_FS.replace('NOISE', () => { const A = T25_FS_A, i = A.indexOf('float hash('); return A.slice(i, A.indexOf('const mat2 RT', i)) + EDGE25_GLSL.slice(0, EDGE25_GLSL.indexOf('float H(')); }).replace('BODY', EDGE25_BODY[d]));
+  return GLX.mesh(g, M, fs, [['u_v', pimg(edge25Sheet(w)), 'rep'], ['u_n', liq25Noise(), 'rep']], (gl, P) => { gl.uniform1f(P.u('u_t'), G.t % 5000); gl.uniform1f(P.u('u_glow'), glow ? 1 : 0); gl.uniform1f(P.u('u_ky'), V25.KY); gl.uniform4f(P.u('uEdge'), w.W, w.H, EDGE25.D, 1); gl.uniform2f(P.u('u_cam'), G.cam.x, G.cam.y * V25.KY - camZ() * V25.KZ); }, glow);
 }
 function edge25Under(w, L, T, R, B) { // drawGround, before the tiles
   EDGE25.n = 0; if (!edge25On() || !EDGE25_BODY[w.pal.deco]) return;
@@ -144,6 +145,9 @@ function edge25Glow(g, w) { // glow map (t25Glow): the lava lake, and the line s
   const p = G.cam, hw = VW / 2 / SCALE + 20, hh = VH / 2 / SCALE / V25.KY + 20, L = p.x - hw, R = p.x + hw, T = p.y - hh, B = p.y + hh; if (L > 60 && T > 60 && R < w.W - 60 && B < w.H - 150) return;
   g.save(); g.globalCompositeOperation = 'lighter'; edge25Path(g, w, L, T, R, B); g.setLineDash([30, 18]); g.lineDashOffset = -G.t * 14; g.lineWidth = 3.4; g.strokeStyle = 'rgba(' + (G.oob ? '255,84,48' : '255,170,50') + ',' + (0.12 + 0.4 * DN.dark).toFixed(3) + ')'; g.stroke(); g.restore();
 }
-/* near the border the camera steps back a little, so what lies beyond comes into the picture (dirZoom, 09b): a zoom factor */
-function edge25Zoom(w, p) { if (!edge25On() || !w || !p || !EDGE25_BODY[w.pal.deco]) return 1; const d = Math.min(p.x, p.y, w.W - p.x, w.H - p.y), k = clamp((260 - d) / 260, 0, 1); return 1 - 0.16 * k * k * (3 - 2 * k); }
+/* near the border the camera steps back and leans out a little, so what lies beyond comes into the picture (dirZoom, 09b). Fills EDGE25.cam: zoom factor, lean x, lean up the screen */
+function edge25Cam(w, p) {
+  const c = EDGE25.cam || (EDGE25.cam = { z: 1, ox: 0, ov: 0 }); c.z = 1; c.ox = c.ov = 0; if (!edge25On() || !w || !p || p.dead || !EDGE25_BODY[w.pal.deco]) return c;
+  const f = d => t25Sm(300, 20, d), l = f(p.x), r = f(w.W - p.x), t = f(p.y), b = f(w.H - p.y), k = Math.max(l, r, t, b); c.z = 1 - 0.2 * k; c.ox = (r - l) * 110; c.ov = (b - t) * 95; return c;
+}
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'edge25', files: (b, w) => V25.on && EDGE25_BODY[b] ? ['t25/edge-' + b] : [] });
