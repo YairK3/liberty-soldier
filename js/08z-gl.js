@@ -255,7 +255,7 @@ void main() {
   /* ---------- textures from images and canvases ---------- */
   const TEX = new WeakMap(), TEXLIST = new Set();
   const REG = typeof FinalizationRegistry === 'function' ? new FinalizationRegistry(rec => dropRec(rec)) : null;
-  function dropRec(rec) { if (rec.tex && gl && rec.ep === ctxEpoch) gl.deleteTexture(rec.tex); if (rec.tex) X.texBytes -= rec.bytes; rec.tex = null; TEXLIST.delete(rec); }
+  function dropRec(rec) { dropJob(rec); if (rec.tex && gl && rec.ep === ctxEpoch) gl.deleteTexture(rec.tex); if (rec.tex) X.texBytes -= rec.bytes; rec.tex = null; TEXLIST.delete(rec); }
   let ctxEpoch = 1; // bumps when the GL context is rebuilt: every texture is gone
   function isCanvas(s) { return s instanceof HTMLCanvasElement || (typeof OffscreenCanvas === 'function' && s instanceof OffscreenCanvas); }
   function texOf(src) {
@@ -266,20 +266,46 @@ void main() {
     if (!(w > 0 && h > 0)) return null;
     if (rec && rec.tex && rec.ep === ctxEpoch && rec.w === w && rec.h === h && (!rec.cv || rec.v === (src.__glv | 0))) { rec.last = X.frame; return rec; }
     if (!rec) { rec = { rd: false, tex: null, w: 0, h: 0, flip: false, mips: false, cv: isCanvas(src), v: -1, ups: 0, last: 0, bytes: 0, ep: 0, ref: typeof WeakRef === 'function' ? new WeakRef(src) : null }; TEX.set(src, rec); if (REG) REG.register(src, rec); }
-    if (rec.ep !== ctxEpoch) { rec.tex = null; rec.bytes = 0; rec.ep = ctxEpoch; rec.ups = 0; }
+    if (rec.ep !== ctxEpoch) { rec.tex = null; rec.bytes = 0; rec.ep = ctxEpoch; rec.ups = 0; rec.job = null; }
     // a full batch may still name this texture
     if (rec.tex) settleAny(rec);
-    const fresh = !rec.tex || rec.w !== w || rec.h !== h;
+    const pack = canPack(rec, src, w, h), tw = pack ? (w + 3) & ~3 : w, th = pack ? (h + 3) & ~3 : h, fresh = !rec.tex || rec.w !== w || rec.h !== h;
     if (fresh) { if (rec.tex) { gl.deleteTexture(rec.tex); X.texBytes -= rec.bytes; } rec.tex = gl.createTexture(); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, rec.tex);
-    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch (e) { return null; } // a closed bitmap or a broken image
+    try { if (tw !== w || th !== h) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); } // BC7 wants multiples of 4: a clear edge
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch (e) { return null; } // a closed bitmap or a broken image
     rec.ups++; rec.mips = !rec.cv || rec.ups < 3; // a canvas that keeps changing is not worth a mip chain each time
     if (rec.mips) gl.generateMipmap(gl.TEXTURE_2D);
-    X.texBytes += (rec.mips ? 1.34 : 1) * w * h * 4 - (fresh ? 0 : rec.bytes); rec.bytes = (rec.mips ? 1.34 : 1) * w * h * 4;
-    rec.w = w; rec.h = h; rec.v = src.__glv | 0; rec.last = X.frame; TEXLIST.add(rec); X.stats.uploads++;
+    X.texBytes += (rec.mips ? 1.34 : 1) * tw * th * 4 - (fresh ? 0 : rec.bytes); rec.bytes = (rec.mips ? 1.34 : 1) * tw * th * 4;
+    rec.w = w; rec.h = h; rec.tw = tw; rec.th = th; rec.packed = false; if (pack) queuePack(rec); rec.v = src.__glv | 0; rec.last = X.frame; TEXLIST.add(rec); X.stats.uploads++;
     if (X.onUpload && !rec.cv) X.onUpload(src);
     if (X.debug) why('upload ' + (src.id || src.__n || (src.src ? src.src.replace(/^.*\//, '') : src.constructor.name)) + ' ' + w + 'x' + h);
     return rec;
+  }
+  /* Painted sheets become BC7 on the card (js/08y-texpack.js), a quarter of the memory: drawn from the RGBA8 upload at first, encoded a few
+     bands of blocks a frame, then swapped. Only sheets with a name (__pn, from pimg) in the tilted view; top-down keeps its exact pixels. */
+  const PACK = { q: [], E: null, ep: 0, timer: 0, at: 0, off: false, wait: 0 };
+  function canPack(rec, src, w, h) { return !rec.raw && !rec.cv && !!src.__pn && w * h >= 65536 && !PACK.off && typeof V25 !== 'undefined' && V25.on && X.texpack && !X.packSkip.test(src.__pn); }
+  function queuePack(rec) { rec.job = { l: 0, x: 0, y: 0, ny: 0, dst: null, bytes: 0 }; PACK.q.push(rec); PACK.wait += rec.bytes; if (!PACK.timer) PACK.timer = setInterval(packIdle, 30); }
+  function dropJob(rec) { const j = rec.job; if (!j) return; rec.job = null; PACK.wait -= rec.bytes; const i = PACK.q.indexOf(rec); if (i >= 0) PACK.q.splice(i, 1); if (j.dst) { if (rec.ep === ctxEpoch) gl.deleteTexture(j.dst); X.texBytes -= j.bytes; } }
+  function packIdle() { if (!PACK.q.length) { clearInterval(PACK.timer); PACK.timer = 0; } else if (performance.now() - PACK.at > 100) packStep(131072); } // no frames are being drawn: a menu, or loading
+  function packStep(blocks) { // encode at most that many 4x4 blocks
+    if (!PACK.q.length || lost) return;
+    if (PACK.ep !== ctxEpoch) { PACK.ep = ctxEpoch; PACK.E = TexPack(gl); curProg = null; }
+    const ok = PACK.E ? PACK.E.ready() : null; curFbo = undefined;
+    if (ok === false) return;
+    if (!ok) { PACK.off = true; while (PACK.q.length) dropJob(PACK.q[0]); return; }
+    while (blocks > 0 && PACK.q.length) {
+      const rec = PACK.q[0], j = rec.job;
+      if (!j.dst) { j.dst = PACK.E.alloc(rec.tw, rec.th); j.bytes = PACK.E.size(rec.tw, rec.th); X.texBytes += j.bytes; }
+      const n = PACK.E.step(rec.tex, j.dst, rec.tw, rec.th, j, blocks); blocks -= n;
+      if (!n) { PACK.q.shift(); PACK.wait -= rec.bytes; gl.deleteTexture(rec.tex); X.texBytes -= rec.bytes; rec.tex = j.dst; rec.bytes = j.bytes; rec.job = null; rec.packed = true; X.packs++; }
+    }
+    blendOn = false; curProg = null; curFbo = undefined; if (bTarget) tDirty = true; else bBlend = -1; // the state step() changed
+  }
+  function rawOf(src) { // a sheet whose texture has to be exactly its size (patterns, shader passes)
+    let r = texOf(src); if (!r || !r.tw || (r.tw === r.w && r.th === r.h)) return r;
+    settleAny(r); dropRec(r); r.raw = true; r.packed = false; return texOf(src);
   }
   function trimTextures() { // over budget: let go of what hasn't been drawn for a while, oldest first
     if (X.texBytes <= X.texBudget) return;
@@ -543,7 +569,7 @@ void main() {
         else { pUA = iv[0]; pUB = iv[2]; pUC = iv[4]; pVA = iv[1]; pVB = iv[3]; pVC = iv[5]; pInfo = (3 | add | row << 16) >>> 0; }
         return true;
       }
-      const P = pat.__p, rec = texOf(P.src); if (!rec) return false;
+      const P = pat.__p, rec = rawOf(P.src); if (!rec) return false;
       let m = iv; if (P.m) { const q = P.m, det = q[0] * q[3] - q[1] * q[2]; if (Math.abs(det) < 1e-12) return false; const i = 1 / det, pi = [q[3] * i, -q[1] * i, -q[2] * i, q[0] * i, (q[2] * q[5] - q[3] * q[4]) * i, (q[1] * q[4] - q[0] * q[5]) * i];
         m = [pi[0] * iv[0] + pi[2] * iv[1], pi[1] * iv[0] + pi[3] * iv[1], pi[0] * iv[2] + pi[2] * iv[3], pi[1] * iv[2] + pi[3] * iv[3], pi[0] * iv[4] + pi[2] * iv[5] + pi[4], pi[1] * iv[4] + pi[3] * iv[5] + pi[5]]; }
       pSmp = rec.mips ? SMP.repMip : SMP.rep; pRec = rec; const unit = slotFor(rec, pSmp), sy = rec.flip ? -1 : 1;
@@ -588,9 +614,9 @@ void main() {
       else { const v = (ga * 255 + 0.5) | 0; pCol = (v << 24 | v << 16 | v << 8 | v) >>> 0; }
       let pR = pCol; if (X.shape) { const q = (h, a) => { const v = Math.max(-255, Math.min(255, Math.round(h * 255))); return (a << 24 | (v > 0 ? v : 0) << 16 | (v < 0 ? -v : 0) << 8) >>> 0; }, al = (ga * 255 + 0.5) | 0; pCol = q(X.shape[0], al); pR = q(X.shape[1], al); }
       const info = ((X.shape ? 5 : 1) | unit << 8 | add | (depOn && X.depthLine != null ? Math.max(1, Math.min(65535, Math.round(X.depthLine) + 8192)) << 16 : 0)) >>> 0;
-      let u0 = sx / rec.w, u1 = (sx + sw) / rec.w, v0 = sy / rec.h, v1 = (sy + sh) / rec.h;
+      const tw = rec.tw || rec.w, th = rec.th || rec.h; let u0 = sx / tw, u1 = (sx + sw) / tw, v0 = sy / th, v1 = (sy + sh) / th;
       // the sampled area never leaves the source rectangle (as the canvas does), so atlas cells can't bleed into each other
-      let bu0 = (Math.min(sx, sx + sw) + 0.5) / rec.w, bu1 = (Math.max(sx, sx + sw) - 0.5) / rec.w, bv0 = (Math.min(sy, sy + sh) + 0.5) / rec.h, bv1 = (Math.max(sy, sy + sh) - 0.5) / rec.h;
+      let bu0 = (Math.min(sx, sx + sw) + 0.5) / tw, bu1 = (Math.max(sx, sx + sw) - 0.5) / tw, bv0 = (Math.min(sy, sy + sh) + 0.5) / th, bv1 = (Math.max(sy, sy + sh) - 0.5) / th;
       if (bu0 > bu1) bu0 = bu1 = (bu0 + bu1) / 2; if (bv0 > bv1) bv0 = bv1 = (bv0 + bv1) / 2;
       if (rec.flip) { v0 = 1 - v0; v1 = 1 - v1; const q = 1 - bv0; bv0 = 1 - bv1; bv1 = q; }
       const bA = ((bu0 < 0 ? 0 : bu0 > 1 ? 1 : bu0) * 65535 + 0.5 | 0) | ((bv0 < 0 ? 0 : bv0 > 1 ? 1 : bv0) * 65535 + 0.5 | 0) << 16, bB = ((bu1 < 0 ? 0 : bu1 > 1 ? 1 : bu1) * 65535 + 0.5 | 0) | ((bv1 < 0 ? 0 : bv1 > 1 ? 1 : bv1) * 65535 + 0.5 | 0) << 16;
@@ -906,6 +932,8 @@ void main() {
   /* Returns the context for the game canvas, or null when the browser's own 2D canvas should be used instead: no WebGL2, WebGL2
      only through a software rasteriser (unless o.software allows it), or shaders that don't compile here. Everything that can fail
      is tried on a scratch canvas first, because a canvas that has given out a WebGL context can never give a 2D one. */
+  // off: ?rawtex or localStorage 'liberty.texpack' = 'off'. A software renderer (tests) would spend its time encoding: off unless ?texpack.
+  X.texpack = true; X.packs = 0; X.packSkip = /-(n|h|nh|dn|tn)$/; // shape data (normals, heights)
   X.init = function (canvas, o) {
     const attrs = { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !(o && o.software) };
     let g = null;
@@ -923,9 +951,11 @@ void main() {
     gl = X.gl = g; mainCv = canvas;
     try { patch2D(); initGL(); } catch (e) { console.warn(e); gl = X.gl = null; X.why = String(e && e.message || e); return null; }
     MAIN = X.main = new Surface(canvas.width, canvas.height, { msaa: true, opaque: true, main: true, stencil: true });
+    { let ls = null; try { ls = localStorage.getItem('liberty.texpack'); } catch (e) { /* storage off */ } const q = typeof location !== 'undefined' ? location.search : '';
+      X.texpack = typeof TexPack === 'function' && ls !== 'off' && !/[?&]rawtex\b/.test(q) && (/[?&]texpack\b/.test(q) || !/swiftshader|llvmpipe|software|basic render/i.test(X.renderer || '')); }
     X.on = true;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; X.lost = true; });
-    canvas.addEventListener('webglcontextrestored', () => { ctxEpoch++; lost = false; X.lost = false; TXT.clear(); X.texBytes = 0; TEXLIST.clear(); initGL(); for (const s of SURFS) { s.tex = s.fbo = s.ms = s.rb = s.sb = null; s._alloc(); } for (const f of lostHandlers) f(); });
+    canvas.addEventListener('webglcontextrestored', () => { ctxEpoch++; lost = false; X.lost = false; TXT.clear(); X.texBytes = 0; TEXLIST.clear(); PACK.q.length = 0; PACK.wait = 0; initGL(); for (const s of SURFS) { s.tex = s.fbo = s.ms = s.rb = s.sb = null; s._alloc(); } for (const f of lostHandlers) f(); });
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { for (const v of TXT.values()) { const r = TEX.get(v.cv); if (r) dropRec(r); } TXT.clear(); });
     return MAIN.getContext();
   };
@@ -947,6 +977,7 @@ void main() {
     if (MAIN._w !== mainCv.width || MAIN._h !== mainCv.height) { MAIN._w = mainCv.width; MAIN._h = mainCv.height; MAIN._realloc(); }
     X.last = X.stats; X.stats = { draws: 0, verts: 0, stencil: 0, uploads: 0, adv: 0, text: 0, parks: 0, passes: 0 };
     if ((X.frame & 63) === 0) trimTextures();
+    PACK.at = performance.now(); if (PACK.q.length) packStep(typeof G !== 'undefined' && G.state === 'play' && !G.intro ? 16384 : 65536);
   };
   X.present = function () { // the game buffer, resolved straight onto the screen
     if (!X.on || lost) return; flush(); drawParked(); tDirty = false;
@@ -978,7 +1009,8 @@ void main() {
   /* A custom full-screen fragment pass over target c (used by the 2.5D light pass, js/08y-lit25.js). fs = fragment shader source
      (#version 300 es; u_dst = a copy of what c shows now, read with texelFetch(u_dst, ivec2(gl_FragCoord.xy), 0); output 'o').
      inputs = [[uniformName, surface | image | canvas, 'lin'|'near'], ...] on units 0-11 (surfaces are the GL way up: sample them
-     at gl_FragCoord.xy / size). set(gl, P) sets the other uniforms; P.u(name) is a cached uniform location. Blending is off. */
+     at gl_FragCoord.xy / size). An image's texture may be a little larger than the image: a shader that declares 'uniform vec2 <name>_k' gets the
+     share it fills, others get an exact one. set(gl, P) sets the other uniforms; P.u(name) is a cached uniform location. Blending is off. */
   const PASS = new Map();
   /* 2.5D: let images drawn from here on hide behind tall things. src = a surface the size of the game buffer whose B / A is the
      height of what is on screen (0..1) and A its coverage; px = device pixels that a height of 1 lifts a point up the screen;
@@ -999,10 +1031,10 @@ void main() {
     const t = c._t || c; if (bTarget !== t) switchTo(t); flush();
     let P = PASS.get(fs);
     if (!P) { P = compile(VS, fs); const L = new Map(); P.u = n => { let v = L.get(n); if (v === undefined) { v = gl.getUniformLocation(P.p, n); L.set(n, v); } return v; }; PASS.set(fs, P); curProg = null; }
-    const tx = []; for (const inp of inputs || []) { const r = texOf(inp[1]); if (!r) return false; tx.push(r); }
+    const tx = []; for (const inp of inputs || []) { const r = P.u(inp[0] + '_k') ? texOf(inp[1]) : rawOf(inp[1]); if (!r) return false; tx.push(r); }
     const d = copyOf(t);
     bTarget = t; bindFbo(t); useProg(P, t); gl.disable(gl.BLEND); blendOn = false; bBlend = -1; gl.disable(gl.STENCIL_TEST);
-    (inputs || []).forEach((inp, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx[i].tex); gl.bindSampler(i, inp[2] === 'near' ? SMP.near : SMP.lin); gl.uniform1i(P.u(inp[0]), i); });
+    (inputs || []).forEach((inp, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx[i].tex); gl.bindSampler(i, inp[2] === 'near' ? SMP.near : SMP.lin); gl.uniform1i(P.u(inp[0]), i); const k = P.u(inp[0] + '_k'); if (k) gl.uniform2f(k, tx[i].w / (tx[i].tw || tx[i].w), tx[i].h / (tx[i].th || tx[i].h)); });
     gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, d.tex); gl.bindSampler(14, SMP.near);
     if (set) set(gl, P);
     const w = t._w, h = t._h; let q = 0;
@@ -1019,6 +1051,8 @@ void main() {
   X.flush = () => { flush(); if (PARK.length) detour(drawParked); };
   X.warm = src => { if (X.on && !lost) texOf(src); }; // upload ahead of time (loading screens)
   X.free = src => { const r = TEX.get(src); if (r) { if (r.tex) settleAny(r); TEX.delete(src); dropRec(r); } }; // let go of its texture now; drawing it again uploads it again
+  X.packWait = () => PACK.wait; // bytes of RGBA8 uploads still to be encoded (loading code can hold back while this is high)
+  X.isPacked = src => { const r = TEX.get(src); return !!(r && r.packed && r.tex); };
   X.has = src => { const r = TEX.get(src); return !!(r && r.tex && r.ep === ctxEpoch); };
   X.pixels = function (x, y, w, h) { // read back from the game buffer (tests)
     X.flush(); if (bTarget === MAIN) flush(); resolve(MAIN); gl.bindFramebuffer(gl.FRAMEBUFFER, MAIN.fbo); curFbo = undefined; const out = new Uint8Array(w * h * 4); gl.readPixels(x, MAIN._h - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out); if (bTarget) bindFbo(bTarget); return out;

@@ -62,10 +62,10 @@ function lit25Shape(g, im, sx, sy, sw, sh, dx, dy, dw, dh, h0, h1) {
 const LIT25_AT = new WeakMap();
 const LIT25_CONV = `#version 300 es
 precision highp float;
-uniform sampler2D u_dst, u_c, u_n, u_hh; uniform vec2 u_px; uniform float u_sy, u_hz, u_hk; out vec4 o;
+uniform sampler2D u_dst, u_c, u_n, u_hh; uniform vec2 u_px, u_c_k; uniform float u_sy, u_hz, u_hk; out vec4 o;
 void main() {
   vec2 uv = vec2(gl_FragCoord.x, 1.0 / u_px.y - gl_FragCoord.y) * u_px; vec4 t = vec4(0.0);
-  for (int i = 0; i < 4; i++) { vec2 p = uv + (vec2(i & 1, i >> 1) - 0.5) * 0.5 * u_px; float a = textureLod(u_c, p, 0.0).a; vec3 n = normalize(textureLod(u_n, p, 0.0).rgb * 2.0 - 1.0 + 1e-5);
+  for (int i = 0; i < 4; i++) { vec2 p = uv + (vec2(i & 1, i >> 1) - 0.5) * 0.5 * u_px; float a = textureLod(u_c, p * u_c_k, 0.0).a; vec3 n = normalize(textureLod(u_n, p, 0.0).rgb * 2.0 - 1.0 + 1e-5);
     t += vec4(n.x * 0.5 + 0.5, (-n.y * u_sy + n.z * u_hz) * 0.5 + 0.5, textureLod(u_hh, p, 0.0).r * u_hk, 1.0) * a; }
   o = clamp(t * 0.25, 0.0, 1.0);
 }`;

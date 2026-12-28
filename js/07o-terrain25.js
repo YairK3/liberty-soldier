@@ -125,13 +125,14 @@ function t25Tick(w) {
 
 /* ---------- WebGL ---------- */
 function t25GL(kit) { // the context, with this kit's shader and materials in it
-  if (T25R.gl && T25R.gl.isContextLost()) { T25R.gl = null; T25R.w = null; T25R.tex = {}; T25R.fbo = null; T25R.kit = null; }
-  if (T25R.gl && T25R.kit === kit) return true;
+  if (T25R.gl && T25R.gl.isContextLost()) { T25R.gl = null; T25R.arr = null; T25R.pk = null; T25R.w = null; T25R.tex = {}; T25R.fbo = null; T25R.kit = null; }
+  if (T25R.gl && T25R.kit === kit) return !T25R.arr;
   try {
-    if (T25R.kit) { const o = T25R.gl; for (const n in T25R.tex) o.deleteTexture(T25R.tex[n]); o.deleteProgram(T25R.prog); T25R.kit = null; T25R.w = null; T25R.floor = null; T25R.bare = null; } // the last planet's
+    T25R.arr = null; if (T25R.kit) { const o = T25R.gl; for (const n in T25R.tex) o.deleteTexture(T25R.tex[n]); o.deleteProgram(T25R.prog); T25R.kit = null; T25R.w = null; T25R.floor = null; T25R.bare = null; } // the last planet's
     if (T25R.gl) T25R.gl = null;
     const cv = T25R.cv = T25R.cv && T25R.cv.getContext('webgl2') && !T25R.cv.getContext('webgl2').isContextLost() ? T25R.cv : document.createElement('canvas'), gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('no WebGL2');
+    if (T25R.pkGL !== gl) { T25R.pkGL = gl; T25R.pk = GLX.texpack ? TexPack(gl) : null; } const pk = T25R.pk;
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, t25FS(kit))); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
@@ -142,17 +143,39 @@ function t25GL(kit) { // the context, with this kit's shader and materials in it
     // the material sheets as two texture arrays (colour in sRGB, normal + relief), colour at 2048 px, normals at 1024 to save video memory
     const cvs = document.createElement('canvas'), g = cvs.getContext('2d', { willReadFrequently: false });
     for (const [unit, sfx, fmt, N] of [[0, '', gl.SRGB8_ALPHA8, 2048], [1, '-n', gl.RGBA8, 1024]]) {
-      cvs.width = cvs.height = N; g.imageSmoothingQuality = 'high'; up(unit, 'arr' + unit); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(N) + 1, fmt, N, N, kit.mats.length);
+      cvs.width = cvs.height = N; g.imageSmoothingQuality = 'high'; up(unit, 'arr' + unit);
+      if (!unit && pk) { gl.deleteTexture(T25R.tex.arr0); T25R.tex.arr0 = pk.alloc(N, N, kit.mats.length, true); T25R.arr = { i: 0, at: null, src: null, N }; } // filled below, a slice at a time
+      else { gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(N) + 1, fmt, N, N, kit.mats.length);
       kit.mats.forEach((m, i) => { g.globalCompositeOperation = 'copy'; g.drawImage(pimg(t25Name(m) + sfx), 0, 0, N, N); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, N, N, 1, gl.RGBA, gl.UNSIGNED_BYTE, cvs); });
-      gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
       gl.uniform1i(gl.getUniformLocation(p, unit ? 'uNor' : 'uAlb'), unit); }
     const t2 = (unit, n, rep) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); const w = rep ? gl.REPEAT : gl.CLAMP_TO_EDGE; for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, q, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.uniform1i(gl.getUniformLocation(p, n), unit); return t; };
     T25R.tex.heat = t2(2, 'uHeat', true); if (kit.heat) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pimg(kit.heat)); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     T25R.tex.h = t2(3, 'uH'); T25R.tex.dec = t2(4, 'uDec'); T25R.tex.mask = t2(5, 'uMask'); if (kit.masks2) T25R.tex.mask2 = t2(6, 'uMask2');
     T25R.scr = T25R.scr || [0, 1, 2].map(() => document.createElement('canvas'));
-    T25R.gl = gl; T25R.kit = kit; return true;
+    T25R.gl = gl; T25R.kit = kit; if (T25R.arr) setTimeout(t25ArrStep, 0, T25R.arr); return !T25R.arr;
   } catch (e) { console.warn('2.5D terrain off:', e.message); T25R.bad = true; T25R.gl = null; return false; }
+}
+/* The colour sheets of the ground as BC7 (js/08y-texpack.js), a quarter of the video memory: each goes up as RGBA8, is encoded into its layer and
+   let go. A little per timer tick while the drop waits in the dark; t25Ready says no until the last one is in. Normals stay as they are (BC7 shows on them). */
+function t25ArrStep(A) {
+  const gl = T25R.gl, pk = T25R.pk, kit = T25R.kit; if (!gl || T25R.arr !== A || gl.isContextLost()) return;
+  const ok = pk.ready(); let wait = 8;
+  if (ok === null) { T25R.arr = null; T25R.pk = null; GLX.texpack = false; T25R.kit = null; for (const n in T25R.tex) gl.deleteTexture(T25R.tex[n]); T25R.tex = {}; gl.deleteProgram(T25R.prog); return; } // not here: the next t25GL takes the plain way
+  if (ok) {
+    gl.activeTexture(gl.TEXTURE0);
+    if (!A.at) {
+      if (!A.cv) { A.cv = document.createElement('canvas'); A.cv.width = A.cv.height = A.N; }
+      const g = A.cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.globalCompositeOperation = 'copy'; const im = pimg(t25Name(kit.mats[A.i])); if (!im) { setTimeout(t25ArrStep, 50, A); return; } g.drawImage(im, 0, 0, A.N, A.N);
+      if (!A.src) { A.src = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, A.src); gl.texStorage2D(gl.TEXTURE_2D, pk.levels(A.N, A.N), gl.SRGB8_ALPHA8, A.N, A.N); }
+      gl.bindTexture(gl.TEXTURE_2D, A.src); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, A.cv); gl.generateMipmap(gl.TEXTURE_2D); A.at = { l: 0, x: 0, y: 0 };
+    } else if (!pk.step(A.src, T25R.tex.arr0, A.N, A.N, A.at, 65536, A.i, true)) { A.at = null; A.i++; wait = 0; }
+    if (A.i === kit.mats.length) { gl.deleteTexture(A.src); T25R.arr = null; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(T25R.prog); gl.bindTexture(gl.TEXTURE_2D_ARRAY, T25R.tex.arr0);
+  }
+  if (T25R.arr) setTimeout(t25ArrStep, wait, A);
 }
 function t25Upload(w, r) { // the height field (or the texel rectangle r of it) to the GPU
   const gl = T25R.gl, f = t25Field(w); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, T25R.tex.h);
