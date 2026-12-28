@@ -1,6 +1,6 @@
 /* p25 set `surety`: the Tithe's shield bearer (docs/aaa/enemy-surety.md). One model for both views: su-* for the tilted camera,
-   sut-* (view=top) the same parts seen from straight above for the top-down game, written to surety-top.json.
-   Bake: node tools/bake/p25-run.mjs surety with=_tithe,_tihelp [view=top] [only=su-body]
+   sut-* (view=top) the same parts seen from straight above for the top-down game, baked into assets/painted/sut/.
+   Bake: node tools/bake/p25-run.mjs surety with=_tithe,_tihelp [view=top out=assets/painted/sut] [only=su-body]
    World units, +x forward, +y its right, z up. The shield is its own atlas in three states, modelled where it is held (its face at x 22). */
 'use strict';
 (() => {
@@ -45,7 +45,7 @@
       M.box([9.4, 0, 75.4], [1.9, 5, 1.5], 0.3, { m: 'tiInk' }); M.box([10.5, 0, 75.4], [1.1, 4, 0.75], 0.25, { m: wr ? 'tiDead' : 'tiEye' }); M.box([0.6, 0, 80.2], [4.6, 1, 1.3], 0.3, { m: 'tiRed' }); M.cyl([-3.4, -5.4, 73], [-5, -6, 88], 0.4, 0, { m: 'tiInk' }); });
     M.group('pauld', () => { for (const s of S2) { const L = s < 0; if (wr && !L) { M.sph([0, 17, 62], 4.2, { m: 'tiGun' }); continue; } // the shield side carries the heavier plate
         M.box([-1, s * (L ? 19 : 18), 65.4], [L ? 10 : 8, L ? 7 : 5.6, L ? 6 : 5], 1.3, { m: 'tiHull', rot: [s * -18, 0, 0], clip: [[0.7, s * 0.3, 0.64, L ? 9.6 : 7.8], [-0.7, s * 0.3, 0.64, L ? 9.6 : 7.8], [0, s * 0.7, 0.71, L ? 8 : 6.6]], disp: seam('x', L ? 3 : 40, 0.3) });
-        hazard(M, [-1, s * (L ? 25.4 : 23), 60.6], [L ? 8 : 6.4, 0.6, 1.7], 0, 1, s, 5); if (L) digits(M, '4', [-1, -18.4, 71.3], [0, -1, 0], [1, 0, 0], 6); else M.box([-1, 17.4, 70.6], [4, 2.6, 0.5], 0.2, { m: 'tiRed', rot: [-18, 0, 0] }); } });
+        hazard(M, [-1, s * (L ? 25.4 : 23), 60.6], [L ? 8 : 6.4, 0.6, 1.7], 0, 1, s, 5); if (L) digits(M, '4', [-1, -18.4, 71.3], [0, 1, 0], [1, 0, 0], 6); else M.box([-1, 17.4, 70.6], [4, 2.6, 0.5], 0.2, { m: 'tiRed', rot: [-18, 0, 0] }); } });
     M.group('pack', () => { // the power pack: its weak spot
       M.box([-15, 0, 58], [4.4, 10.4, 9.6], 1.1, { m: 'tiRed', disp: sum(seam('z', 64, 0.3), riv('y', 3, 1.5, 'z', 66)) }); for (const y of [-6.6, 6.6]) M.box([-15.2, y, 58], [5, 1.1, 10], 0.3, { m: 'tiBrass' });
       M.cyl([-17, 0, 57], [-21.4, 0, 57], 5.8, 0.7, { m: 'tiGun' }); M.cyl([-20, 0, 57], [-23, 0, 57], 4.6, 0, { m: 'tiInk', sub: 1 }); M.sph([-19, 0, 57], 4.3, { m: wr ? 'tiEmber' : 'tiCore' }); for (const y of [-2.4, 2.4]) M.cap([-21.4, y, 52], [-21.4, y, 62], 0.6, { m: 'tiGun' });
@@ -87,7 +87,7 @@
     M.group('stripe', () => { for (const i of [-2, 2]) { const a = i * 15.4; M.frame([X0, 0, 0], [0, 0, a], () => { if (st < 2 || i > 0) M.box([22 + TH, 0, 56.6], [0.45, 5.2, 1.7], 0.1, { m: 'tiRed' }); if (st < 2 || i < 0) M.box([22 + TH, 0, 23], [0.45, 5.2, 1.2], 0.1, { m: 'tiRed' }); }); } });
     M.group('band', () => { for (let i = -2; i <= 2; i++) { const a = i * 15.4; M.frame([X0, 0, 0], [0, 0, a], () => { hazard(M, [22 + TH + 0.1, 0, 13.6], [0.5, Math.abs(i) > 1 ? 4.6 : 6.2, 2.9], 1, 0, 1, Math.abs(i) > 1 ? 2 : 3); }); } });
     M.group('boss', () => { M.box([22 + TH, 0, 40], [0.9, 5.6, 7.6], 0.4, { m: 'tiRed', clip: [[0, 0.7, 0.71, 8], [0, -0.7, 0.71, 8], [0, 0.7, -0.71, 8], [0, -0.7, -0.71, 8]] }); if (st < 2) tally(M, [22 + TH + 1, 0, 40], [0, 1, 0], [0, 0, 1], 3.4);
-      M.frame([X0, 0, 0], [0, 0, -15.4], () => digits(M, '12', [22 + TH + 0.1, 0, 36], [0, -1, 0], [0, 0, 1], 11)); });
+      M.frame([X0, 0, 0], [0, 0, -15.4], () => digits(M, '12', [22 + TH + 0.1, 0, 36], [0, 1, 0], [0, 0, 1], 11)); });
     M.group('edge', () => { for (let i = -1; i <= 1; i++) { const a = i * 15.4; if (st > 1 && i > -1) continue; M.box([X0 + R * Math.cos(a * D), R * Math.sin(a * D), [75.8, 74.8][Math.abs(i)]], [2.5, 6.4, 1], 0.3, { m: 'tiBrass', rot: [0, 0, a] }); } });
     M.group('back', () => { for (const z of [27, 53]) for (let i = -1; i <= 1; i++) { const a = i * 15.4; M.box([X0 + (R - 3) * Math.cos(a * D), (R - 3) * Math.sin(a * D), z], [1.3, 6.4, 2], 0.4, { m: 'tiGun', rot: [0, 0, a] }); } for (const y of [-9, 12.4]) M.cap([16.4, y, 39], [16.4, y, 53], 1.1, { m: 'tiSteel' }); M.box([18.4, 1.6, 40], [1.6, 4.4, 6], 0.5, { m: 'tiHullD', disp: louv('z', 2, 0.4) }); M.sph([16.8, 1.6, 44], 1, { m: 'tiLamp' }); M.chain([[17, 1.6, 34], [15, 5, 29], [18, 9, 26]], [0.8, 0.8, 0.8], { m: 'tiRub' }); });
   }
