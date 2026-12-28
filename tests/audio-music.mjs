@@ -49,7 +49,7 @@ try {
     const set = (more) => Object.assign({ bpm: 240, beats: 4, bars: 4, dir: 'sounds/music/_t/', sections: ['a', 'b'], stems: ['bed', 'pulse', 'drums', 'brass'], levels: lv }, more);
     MUSIC_SETS.swarm = set({ hits: { enter: 'hit-enter', clear: 'hit-clear' } }); MUSIC_SETS['boss-swarm'] = set({ sections: ['boss'] }); MUSIC_SETS.menu = set({ sections: ['menu'], levels: { calm: { bed: 1 } } });
     MUSIC_SETS.extract = set({ sections: ['ex'], levels: { call: { bed: 1 }, hold: { pulse: 1 }, last: { pulse: 1, brass: 1 } } }); MUSIC_SETS.tithe = set({ sections: ['broken'] });
-    for (const k of ['win', 'lose', 'drop', 'objective', 'boss']) MUSIC_STINGS[k] = { file: '_t/sting-' + k, vol: .8, duck: .3 };
+    for (const k of ['win', 'lose', 'drop', 'objective', 'boss', 'bossdown']) MUSIC_STINGS[k] = { file: '_t/sting-' + k, vol: .8, duck: .3 };
     o.load = await until(() => MUSIC.set === 'swarm', 5); await wait(300); o.calm = [MUSIC.state, MUSIC.levels];
     const a = starts.filter(s => s.loop && s.d === 4); o.sync = [a.length, new Set(a.map(s => s.t)).size];
     // alternating sections, exactly at the loop end
@@ -60,9 +60,9 @@ try {
     for (let i = 0; i < 6; i++) { const x = spawnAlien('skitter', p.x + 200 + i * 30, p.y, true); x.aggro = true; }
     o.fightIn = await until(() => MUSIC.levels.drums > .6, 4); o.fight = [MUSIC.state, starts.filter(s => !s.loop && s.d === .5).length];
     for (let i = 0; i < 3; i++) { const x = spawnAlien('brute', p.x - 200 - i * 60, p.y, true); if (x) x.aggro = true; } o.heavyIn = await until(() => MUSIC.levels.brass > .8, 4);
-    G.aliens.length = 0; o.calmIn = await until(() => MUSIC.state === 'calm', 20); await wait(1500); o.calmLv = MUSIC.levels; o.hits = starts.filter(s => !s.loop && s.d === .5).length; o.oneScore = oscs - oscBefore;
+    G.aliens.length = 0; o.calmIn = await until(() => MUSIC.state === 'calm', 20); await wait(3500); o.calmLv = MUSIC.levels; o.hits = starts.filter(s => !s.loop && s.d === .5).length; o.oneScore = oscs - oscBefore;
     // pause: the score stays, muffled and quieter; the effects are off
-    const an = AU.ctx.createAnalyser(); an.fftSize = 4096; AU.kit.music.connect(an); const buf = new Float32Array(4096), rms = () => { an.getFloatTimeDomainData(buf); return Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / 4096); };
+    const an = AU.ctx.createAnalyser(); an.fftSize = 4096; AU.kit.music.connect(an); await wait(200); const buf = new Float32Array(4096), rms = () => { an.getFloatTimeDomainData(buf); return Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / 4096); };
     o.loud = rms(); G.state = 'pause'; await wait(1500); o.pause = [rms(), AU.kit.sfx.gain.value, MUSIC.set]; G.state = 'play'; await wait(1200); o.back = rms();
     // boss, stinger when it falls, back to the front
     let boss = true; const mm = musicMood; musicMood = () => Object.assign(mm(), { boss }); o.bossIn = await until(() => MUSIC.set === 'boss-swarm', 6); await wait(200); o.boss = MUSIC.state;
@@ -83,7 +83,7 @@ try {
   assert.ok(R.fightIn < 1.3, 'fight layers within about a second: ' + R.fightIn); assert.deepEqual(R.fight, ['fight', 1]); assert.ok(R.heavyIn < 1.6, 'heavy: ' + R.heavyIn);
   assert.ok(R.calmIn > 7 && R.calmIn < 16, 'calm again after ' + R.calmIn); assert.ok(R.calmLv.drums < .1 && R.calmLv.bed > .9); assert.ok(R.hits <= 2, 'hits at most once per 40 s: ' + R.hits); assert.equal(R.oneScore, 0, 'the synth score is silent meanwhile');
   assert.ok(R.pause[0] > R.loud * .02 && R.pause[0] < R.loud * .75, `pause ${R.pause[0]} of ${R.loud}`); assert.ok(R.pause[1] < .01); assert.equal(R.pause[2], 'swarm'); assert.ok(R.back > R.loud * .7);
-  assert.ok(R.bossIn < 3); assert.equal(R.boss, 'fight'); assert.ok(R.bossOut < 3); assert.ok(R.stings.includes('boss'));
+  assert.ok(R.bossIn < 3); assert.equal(R.boss, 'fight'); assert.ok(R.bossOut < 3); assert.deepEqual(R.stings, ['boss', 'bossdown']);
   assert.ok(R.ready, 'the extraction set is decoded before the call'); assert.ok(R.exIn < 1.6); assert.deepEqual(R.ex, ['call', 'hold', 'last']);
   assert.deepEqual(R.win, [null, 'win']); assert.ok(R.menuIn < 4); assert.ok(R.broken < 6); assert.ok(R.free < 12); assert.ok(R.again < 5); assert.equal(R.failed, false); assert.deepEqual(R.warns, []);
 
