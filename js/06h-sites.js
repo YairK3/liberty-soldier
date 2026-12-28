@@ -362,6 +362,7 @@ function siteSleepStart(s) {
   }
   G.pods.push({ kind: 'pack', pack: makePack(s.v || 'jump'), x: s.x, y: s.y, fall: 0, landed: true, used: false, life: 0 });
 }
+function siteAsleep(a, noise) { a.vx = a.vy = 0; if (noise > 0 && d2(a.x, a.y, G.noiseX, G.noiseY) < noise * noise) a.asleep.noise = 1; } // from updateAliens: a shot heard wakes the lot, a suppressed one has to be close
 function siteWake(s) {
   if (s.woke) return; s.woke = true; s.noise = 1; let n = 0;
   for (const a of s.units) if (a.hp > 0) { n++; Object.assign(a, { asleep: null, lure: null, aggro: true, spotted: true, alertT: 0.8, lastX: G.player.x, lastY: G.player.y }); }
@@ -460,7 +461,6 @@ function siteFlares(w, dt, alive, p) {
 function siteBullet(w, b) {
   for (const s of w.sites) {
     if (s.k === 'outpost') { if (d2(b.x, b.y, s.x, s.y) < 210 * 210) for (const m of s.mines) if (m.on && b.from === 0 && !b.flame && d2(b.x, b.y, m.x, m.y) < 11 * 11) { m.t = 0.01; return true; } }
-    else if (s.k === 'sleepers' && !s.woke && b.from === 0 && b.loud && s.units.length && d2(b.x, b.y, s.x, s.y) < 420 * 420) s.noise = 1;
   }
   for (const q of siteSolid(w)) if (d2(b.x, b.y, q[0], q[1]) < (q[2] - 5) ** 2) { if (!b.blast && !b.flame) sparkHit(b.x, b.y, b.vx, b.vy, 3, 'a'); return true; }
   return false;
