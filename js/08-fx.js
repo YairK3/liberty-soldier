@@ -55,7 +55,7 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, c
 /* a buffer that is redrawn every frame from the light or glow maps. Chrome keeps canvases smaller than 128×129 pixels in CPU memory,
    and drawing a GPU canvas into one reads it back from the GPU (a stall that waits for the frame so far). So small buffers are made
    tall enough to stay on the GPU; lw × lh is the part in use and every draw names it as a source rectangle. */
-function fxSurf(w, h) { w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h)); if (GLX.on) return GLX.surface(w, h); const c = fxCanvas(w, Math.max(h, Math.ceil(16512 / w))); c.lw = w; c.lh = h; return c; }
+function fxSurf(w, h, o) { w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h)); if (GLX.on) return GLX.surface(w, h, o); const c = fxCanvas(w, Math.max(h, Math.ceil(16512 / w))); c.lw = w; c.lh = h; return c; }
 /* a buffer that is drawn into every frame (light map, glow map, weather layers): a GPU render target on the WebGL renderer (08z-gl),
    a canvas otherwise. o: { msaa, opaque } for the GPU target. Sprites that are built once stay canvases (fxCanvas) and become textures. */
 function fxTarget(w, h, o) { return GLX.on ? GLX.surface(w, h, o) : fxCanvas(w, h); }
@@ -113,8 +113,8 @@ function fxResize() {
   FX.gk = FX.lk * 0.5;
   FX.reuse = false;
   if (FX.light && FX.light.destroy) { FX.light.destroy(); FX.glow.destroy(); }
-  FX.light = fxTarget(VW * FX.lk, VH * FX.lk, { msaa: true, opaque: true }); FX.lctx = FX.light.getContext('2d');
-  FX.glow = fxTarget(VW * FX.gk, VH * FX.gk, { msaa: true }); FX.gctx = FX.glow.getContext('2d');
+  FX.light = fxTarget(VW * FX.lk, VH * FX.lk, { msaa: true, opaque: true, late: true }); FX.lctx = FX.light.getContext('2d');
+  FX.glow = fxTarget(VW * FX.gk, VH * FX.gk, { msaa: true, late: true }); FX.gctx = FX.glow.getContext('2d');
   FX.grainTile = null;
   ATM.vigKey = ''; ATM.key = ''; // the vignette and tinted sky sprites follow the new size (08c-atmos)
 }
@@ -160,6 +160,7 @@ function ambientNow(pal) { atmSky(pal); return ATM.ambS; }
 // Only reuse the finished maps for small movements. A new flash, zoom,
 // camera jump or quick turn needs a fresh map even at the lowest setting.
 function updateLighting(w, sx, sy, vis, dt) {
+  if (GLX.on) { if (LIT25.on) GLX.warm(GLX.main); else GLX.scene(GLX.main); } // finish the scene before other buffers are drawn: coming back to it later costs the whole multisampled buffer twice
   const x = G.cam.x - sx / SCALE, y = G.cam.y - sy / SCALE;
   if (FX.reuse && FX.world === w && (Math.abs(x - FX.x) + Math.abs(y - FX.y)) * SCALE < 6 &&
       Math.abs(G.player.ang - FX.angle) < 0.025 && Math.abs(FX.scale - SCALE) < 0.001) {
@@ -190,6 +191,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   const setT = (g, k) => worldXf(g, k, sx, sy);
   lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1;
   const amb = ambientNow(w.pal);
+  if (GLX.on) lg.clearRect(0, 0, FX.light.width, FX.light.height); // the fill below covers it all: a cleared buffer need not be read back
   lg.fillStyle = ATM.litS; lg.fillRect(0, 0, FX.light.width, FX.light.height); // sunlit (or moonlit) ground ...
   atmSkyLight(lg); // ... under drifting cloud shadows (08c-atmos)
   lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1;
