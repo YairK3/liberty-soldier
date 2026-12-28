@@ -6,8 +6,8 @@
      camTime(dt)         real time -> game time: hitstop (G.stop) and slow beats (feelSlow), both easing back to full speed
      camFollow(dt)       moves G.cam: the soldier, a little ahead of where he is going, and toward the cursor. The director (09b) adds its framing in 2.5D
      camOffset(dt)       once per draw(): the shake and kick offset in CSS pixels
-     camAhead(k) / camBack()   around draw(): bodies are drawn where they will be k steps on, so motion is smooth above 60 Hz and in slow motion, without input lag
-     camStep(dt)         once per simulation step (from feelZoom): last-sliver escapes, the push-in on death
+     camAhead(k) / camBack()   around draw(): bodies (and the clock that animates them) are drawn where they will be k steps on, so motion is smooth above 60 Hz and in slow motion, without input lag
+     camStep(dt)         with the zoom, once per drawn frame (from feelZoom): last-sliver escapes, the push-in on death
      camHeart()          near death the edges of the picture close in with each heartbeat
      camFxOwn()          true while time is slowed: particles are then stepped here, per frame and a little faster than the game, instead of in updateEffects
    G.kick is the drawn offset itself: add to it (or feelKick), set it to 0 to stop. G.shake is the shake's strength (0..32): raise it with
@@ -17,11 +17,12 @@ const CAM_K = {
   foot: 11, soft: 7, dead: 2.6, pod: 6,           // how tightly the soldier is followed: on foot, thrown or diving, dead, in the pod
   lead: 0.12, leadMax: 34, carMax: 90, leadW: 4.5, // seconds of his own speed the view looks ahead, its limits, how lazily it swings over
   cur: 0.22, curW: 9,                             // share of the cursor's distance from the middle of the screen
+  tireAt: 2, tireK: 0.3, tireW: 0.4,              // a long firefight: above 2 px of shake on average over the last 2.5 s, the shake backs off, down to less than half
   hold: 0.5, r0: 0.06, stretch: 1.2,              // hitstop: frozen for the first half, then easing out over a slightly longer time (same total as a hard cut)
   gap: 8                                          // real seconds between two slow beats
 };
 const CAM = {
-  real: -1, t: 0, kx: 0, ky: 0, kvx: 0, kvy: 0, ax: 0, ay: 0, sh: 0, peak: 0, out: [0, 0],
+  real: -1, t: 0, kx: 0, ky: 0, kvx: 0, kvy: 0, ax: 0, ay: 0, sh: 0, peak: 0, tire: 0, out: [0, 0],
   stop: 0, len: 0, slowT: 0, slowLen: 0, slowR: 1, slowAt: -99, rate: 1,
   w: null, cx: NaN, cy: NaN, cz: 0, px: 0, py: 0, pz: 0, a: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }, l: { x: { x: 0, v: 0 }, y: { x: 0, v: 0 } }, c: { x: { x: 0, v: 0 }, y: { x: 0, v: 0 } },
   hp: 100, dead: 0, deadV: 0, rumT: -1
@@ -57,7 +58,7 @@ function feelSlow(sec, rate, force) {
 }
 
 /* ---------- drawing between simulation steps ---------- */
-const AHEAD = { n: 0, o: [], x: [], y: [] };
+const AHEAD = { n: 0, o: [], x: [], y: [], t: 0, dt: 0 };
 function camMark() { // start of a simulation step: where everyone was
   const p = G.player; p.ox1 = p.x; p.oy1 = p.y;
   for (const a of G.aliens) { a.ox1 = a.x; a.oy1 = a.y; }
@@ -68,16 +69,21 @@ function camAheadOne(e, x0, y0, k) {
   const n = AHEAD.n++; AHEAD.o[n] = e; AHEAD.x[n] = e.x; AHEAD.y[n] = e.y; e.x = x; e.y = y;
 }
 function camAhead(k) {
-  AHEAD.n = 0; if (!(k > 0.02) || G.state !== 'play') return;
+  camBack(); if (!(k > 0.02) || G.state !== 'play') return; // camBack: in case the last draw() threw
   const p = G.player, c = G.cam; k = Math.min(1, k);
+  AHEAD.t = G.t; AHEAD.dt = k * STEP; G.t += AHEAD.dt; for (const B of G.colossi || []) if (B.dead) B.deadT += AHEAD.dt; // gaits, corpses and a falling giant are drawn from these clocks
   if (!p.dead) { const m = p.mech || p.car; camAheadOne(p, p.ox1, p.oy1, k); if (m && AHEAD.n) { AHEAD.o[1] = m; AHEAD.x[1] = m.x; AHEAD.y[1] = m.y; AHEAD.n = 2; m.x += p.x - AHEAD.x[0]; m.y += p.y - AHEAD.y[0]; } }
   for (const a of G.aliens) if (!a.colo && a.ox1 !== undefined && Math.abs(a.x - c.x) < 1300 && Math.abs(a.y - c.y) < 1100) camAheadOne(a, a.ox1, a.oy1, k);
   const s = STEP; for (const b of BULLETS) if (b.on && b.from !== 0 && Math.abs(b.vx) + Math.abs(b.vy) < 900) camAheadOne(b, b.x - b.vx * s, b.y - b.vy * s, k); // slow bolts and orbs; your own rounds are streaks
 }
-function camBack() { for (let i = AHEAD.n - 1; i >= 0; i--) { const e = AHEAD.o[i]; e.x = AHEAD.x[i]; e.y = AHEAD.y[i]; AHEAD.o[i] = null; } AHEAD.n = 0; }
+function camBack() {
+  for (let i = AHEAD.n - 1; i >= 0; i--) { const e = AHEAD.o[i]; e.x = AHEAD.x[i]; e.y = AHEAD.y[i]; AHEAD.o[i] = null; } AHEAD.n = 0;
+  if (AHEAD.dt) { G.t = AHEAD.t; for (const B of G.colossi || []) if (B.dead) B.deadT -= AHEAD.dt; AHEAD.dt = 0; }
+}
 
 /* ---------- following ----------
-   The soldier's own motion is matched exactly (no trailing behind a sprint); only changes of speed ease in. On top: the look-ahead, the cursor
+   The soldier's own motion is matched exactly (no trailing behind a sprint); only changes of speed ease in. That part runs on game time, so a
+   hitstop in mid-sprint holds the whole picture instead of letting the view coast past him. On top: the look-ahead, the cursor
    and, in 2.5D, the director's offset, each on its own spring. */
 function camEase(s, to, w, dt) { const x = s.x - to, e = Math.exp(-w * dt), q = s.v + w * x; s.x = to + (x + q * dt) * e; s.v = (s.v - w * q * dt) * e; } // critically damped, closed form
 function camAxis(a, k, vk, t0, t1, w, dt, cut) { // a[k] follows a target that went from t0 to t1 in dt
@@ -93,8 +99,9 @@ function camFollow(dt) {
     a.x = c.x - S.l.x.x - S.c.x.x - ox; a.y = c.y - S.l.y.x - S.c.y.x; a.z = (c.z || 0) + (V25.on ? ov / V25.KZ : 0); a.vx = a.vy = a.vz = 0; S.px = x; S.py = y; S.pz = z;
   }
   const cut = Math.hypot(x - S.px, y - S.py) > 60 + 900 * dt; // moved to another place (reinforcement, teleport): glide there
+  const gt = down || cut || !(S.real >= 0) ? dt : dt * Math.max(0.01, S.rate);
   const w = down ? K.dead : p.dropT > 0 ? K.pod : p.diveT > 0 || p.ragT > 0 || p.jumpT > 0 ? K.soft : K.foot;
-  const vx = camAxis(a, 'x', 'vx', S.px, x, w, dt, cut), vy = camAxis(a, 'y', 'vy', S.py, y, w, dt, cut); camAxis(a, 'z', 'vz', S.pz, z, 6, dt, true);
+  const vx = camAxis(a, 'x', 'vx', S.px, x, w, gt, cut), vy = camAxis(a, 'y', 'vy', S.py, y, w, gt, cut); camAxis(a, 'z', 'vz', S.pz, z, 6, dt, true);
   S.px = x; S.py = y; S.pz = z;
   const v = Math.hypot(vx, vy), g = down || !v ? 0 : Math.min(K.lead, (p.car ? K.carMax : K.leadMax) / v);
   camEase(S.l.x, vx * g, K.leadW, dt); camEase(S.l.y, vy * g, K.leadW, dt);
@@ -128,11 +135,12 @@ function camOffset(dt) {
   const o = S.out, kl = Math.hypot(hx, hy), ks = SAVE.acc.kick / Math.sqrt(1 + kl * kl / (K.kMax * K.kMax)); o[0] = hx * ks; o[1] = hy * ks;
   if (sh > 0 && SAVE.acc.shake > 0) {
     let amp = sh * 0.62 * Math.min(1, 0.4 + sh / 20); amp = 15 * (1 - Math.exp(-amp / 15)) * SAVE.acc.shake; // however much goes off at once, never more than 15 px
+    S.tire += (amp - S.tire) * (1 - Math.exp(-K.tireW * real)); amp /= 1 + Math.max(0, S.tire - K.tireAt) * K.tireK;
     const lo = clamp((S.peak - 3) / 11, 0, 1), hi = 1 - 0.7 * lo, t = S.t; // a gun cracks, a bomb rolls
     let nx = hi * camNoise(t * 30, 1) + lo * camNoise(t * 11, 2), ny = hi * camNoise(t * 30, 3) + lo * camNoise(t * 11, 4);
     const m = Math.hypot(S.ax, S.ay); if (m > 0.02) { const ux = S.ax / m, uy = S.ay / m, al = (nx * ux + ny * uy) * 0.7 * m, sd = (ny * ux - nx * uy) * -0.5 * m; nx += (ux * al - uy * sd) * 0.6; ny += (uy * al + ux * sd) * 0.6; }
     o[0] += nx * amp; o[1] += ny * amp;
-  }
+  } else S.tire *= Math.exp(-K.tireW * real);
   { const d = Math.exp(-5 * real); S.ax *= d; S.ay *= d; }
   return o; // shared array: read it at once
 }
@@ -157,6 +165,6 @@ function camStep(dt) { // returns the factor on the zoom
 function camHeart() { // in draw(), after the grade
   const p = G.player; if (!p || p.dead || p.hp >= 35 || p.hp <= 0 || G.state !== 'play') return;
   const t = 0.9 - clamp(p.heartT || 0, 0, 0.9), b = (c, w) => Math.exp(-((t - c) / w) * ((t - c) / w)); // p.heartT runs from 0.9 down after each beat of the sound
-  const k = (0.25 + 0.75 * Math.min(1, b(0.07, 0.07) + 0.7 * b(0.3, 0.09))) * (0.35 + 0.65 * (1 - p.hp / 35));
+  const k = (0.25 + 0.75 * Math.min(1, b(0.07, 0.07) + 0.7 * b(0.3, 0.09)) * SAVE.acc.flash) * (0.35 + 0.65 * (1 - p.hp / 35));
   ctx.globalAlpha = 0.6 * k; ctx.fillStyle = vignette; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
 }

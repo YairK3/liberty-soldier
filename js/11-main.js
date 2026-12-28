@@ -158,7 +158,7 @@ let stepDebt = 0, lastT = performance.now();
 // Single simulation authority for both solo and local team operations.
 function simulationStep() {
   G.t += STEP; camMark();
-  updateZoom(STEP);
+  if (CAM.real < 0) updateZoom(STEP); // in frame() the zoom follows the camera's clock, once per drawn frame
   buildAlienGrid();
   updatePlayer(STEP);
   if (G.arcade) Arcade.step(STEP);
@@ -195,6 +195,7 @@ function frame(now) {
       simulationStep();
     }
     if (stepDebt < 0) stepDebt = 0;
+    updateZoom(real);
     if (G.state === 'play') updateHUD(dt);
   } else if (G.state !== 'pause') {
     G.t += dt;
@@ -211,7 +212,7 @@ function frame(now) {
   G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
   { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35, play ? musicMood() : G.state === 'pause' || G.state === 'over' ? { live: false } : null); }
   // Terrain images invalidate the tile cache as they arrive. Wait for the opaque loader to leave.
-  if (paintingWorld) { camBack(); return; }
+  if (paintingWorld) { camBack(); CAM.real = -1; return; }
   AQ.deadline = fT0 + 1000 / 30 - 10; // reserve raster time before optional tile and material work
   if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
   camBack(); CAM.real = -1;

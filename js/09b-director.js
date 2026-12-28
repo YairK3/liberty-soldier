@@ -1,6 +1,6 @@
 /* Director camera (2.5D only, docs/25d.md): framing on top of the follow camera and the zoom. With the switch off it is never called.
    It only moves G.cam.x/y/z and G.zoom, so aiming (screenToWorld), culling and overlays follow by themselves.
-     dirZoom(target, dt)  from updateZoom, once per simulation step: takes the zoom the game wants, returns the framed one
+     dirZoom(target, dt)  from updateZoom, once per drawn frame: takes the zoom the game wants, returns the framed one
      DIR.punch            fast pop multiplied straight onto SCALE (landing, blasts)
      dirFollow(a, lx, ly) from camFollow (09c): puts G.cam on the soldier's anchor, the lead (cursor and motion) and the framing offset
      dirBlast(x, y, r)    from explode()

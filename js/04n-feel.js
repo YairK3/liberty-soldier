@@ -22,7 +22,7 @@ function feelShake(amt, x, y) {
   G.shake = Math.max(G.shake, amt);
 }
 function feelPunch(k) { FEEL.zv = clamp(FEEL.zv + k * SAVE.acc.kick * 40, -4, 4); }
-function feelZoom(dt) { // from updateZoom, once per step: the factor on SCALE
+function feelZoom(dt) { // from updateZoom, once per drawn frame, on real time: the factor on SCALE
   const w = 15, e = Math.exp(-w * dt), q = FEEL.zv + w * FEEL.z; // critically damped, closed form
   FEEL.z = (FEEL.z + q * dt) * e; FEEL.zv = (FEEL.zv - w * q * dt) * e;
   return clamp(1 + FEEL.z, 0.9, 1.12) * camStep(dt); // 09c: the push in on death

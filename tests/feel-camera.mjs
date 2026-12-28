@@ -49,17 +49,25 @@ try {
     ok(s[0] < 0.1 && s[2] < 0.1 && s[5] > s[4] && s[4] > s[3] && Math.abs(s[9] - 1) < 0.02 && Math.abs(lost(60) - lost(120)) < 0.002, 'hitstop holds, then eases out (' + s.slice(0, 9).map(v => v.toFixed(2)).join(' ') + '), ' + (lost(60) * 1000).toFixed(0) + ' ms lost at 60 Hz, ' + (lost(120) * 1000).toFixed(0) + ' at 120');
     const sl = T[60].slow.map(q => q[1]); ok(T[60].slowOk && !T[60].slow2 && Math.min(...sl) < 0.37 && Math.abs(sl[55] - 1) < 0.02, 'a slow beat goes down to ' + Math.min(...sl).toFixed(2) + ' and back; a second one right after it is refused');
     const r = await page.evaluate(() => {
-      const o = {}; go(); const p = G.player;
+      const o = {}; go(); let p = G.player;
       let g = G.t; for (let i = 0; i < 40; i++) { feelStop(0.03); run(0.1, 60); } o.auto = (G.t - g) / 4; // every shot of 4 s of automatic fire asks for a stop
       run(2, 60); let m = 0; for (let i = 0; i < 30; i++) { blastFx(p.x + 90 + i, p.y, 120); feelShake(32); } run(0.3, 60, () => { m = Math.max(m, Math.hypot(...off)); }); o.crowd = m; run(1.5, 60); o.still = Math.hypot(...off);
       o.steps = new Set(); run(2, 59.94, () => { o.steps.add(Math.round((G.t - g) * 60)); g = G.t; }, 0.3); o.steps = [...o.steps].slice(1); // a 60 Hz screen with a wobbly clock
+      go(); o.fight = []; for (let i = 0; i < 80; i++) { feelShake(14); feelKick(-1, 0, 2.5); let q = 0; run(0.1, 60, () => { q = Math.max(q, Math.hypot(...off)); }); o.fight.push(q); } // 8 s of blasts and gunfire without a pause
+      go(); keys.KeyD = true; run(1.2, 60); { const r0 = rel; m = 0; feelStop(0.12); run(0.4, 60, () => { m = Math.max(m, Math.abs(rel - r0)); }); o.lurch = m; } // a big hitstop in mid-run
+      go(); keys.KeyD = true; mouse.sx = VW * 0.5 + 40; mouse.sy = VH * 0.2; o.aim = 0; o.zj = 0; const zs = []; let z0 = 0, z1 = 0, n = 0; const d2r = draw;
+      draw = dt => { d2r(dt); const c = screenToWorld(mouse.sx, mouse.sy), P = G.player; if (++n > 20) { o.aim = Math.max(o.aim, Math.abs(angDiff(P.ang, Math.atan2(c.y - P.y, c.x - P.x)))); o.zj = Math.max(o.zj, Math.abs(SCALE - 2 * z1 + z0) / SCALE); } z0 = z1; z1 = SCALE; zs.push(SCALE); };
+      G.zoom = 0.8; run(0.6, 120); keys.ShiftLeft = true; run(0.6, 120); feelStop(0.06); run(0.4, 120); keys.KeyD = keys.ShiftLeft = false; run(0.4, 120); draw = d2r; o.zr = Math.max(...zs) / Math.min(...zs); mouse.sx = VW / 2; mouse.sy = VH / 2; run(1, 60); p = G.player;
       for (const k of ['shake', 'kick', 'stop']) SAVE.acc[k] = 0; SAVE.acc.stop = false; G.stop = 0.1; feelShake(30); feelKick(1, 0, 10); m = 0; g = G.t; run(0.2, 60, () => { m = Math.max(m, Math.hypot(...off)); }); o.acc = [m, G.t - g, feelSlow(1, 0.3)]; Object.assign(SAVE.acc, { shake: 1, kick: 1, stop: true });
       CAM.slowAt = -99; run(1, 60); p.hp = 100; run(0.05, 60); p.inv = 0; p.hp = 12; run(0.05, 60); o.sliver = CAM.slowT > 0; run(0.8, 60);
-      G.lives = 3; p.inv = 0; const z = SCALE; G.lastHit = null; killPlayer(); run(0.1, 60); o.death = CAM.slowT > 0; run(2, 60); o.push = SCALE / z; o.near = Math.hypot(G.cam.x - p.deadX, G.cam.y - p.deadY);
-      run(0.6, 60); draw = realDraw; Object.assign(p, { dead: false, hp: 20 }); camMark(); p.x += 2; const x1 = p.x; camAhead(0.5); o.mid = p.x - x1; realDraw(1 / 60); camBack(); o.back = p.x === x1;
+      G.lives = 3; p.inv = 0; G.lastHit = null; killPlayer(); run(0.1, 60); o.death = CAM.slowT > 0; run(2, 60); o.push = 1 + CAM.dead; o.near = Math.hypot(G.cam.x - p.deadX, G.cam.y - p.deadY);
+      run(0.6, 60); draw = realDraw; Object.assign(p, { dead: false, hp: 20 }); camMark(); p.x += 2; const x1 = p.x, t1 = G.t; camAhead(0.5); o.mid = p.x - x1; realDraw(1 / 60); camBack(); o.back = p.x === x1 && G.t === t1;
       for (let i = 0; i < 6; i++) { clock += 1000 / 60; frame(clock); } return o; // real frames, at low health
     });
     ok(r.auto > 0.85, 'automatic fire that begs for hitstop runs at ' + (r.auto * 100).toFixed(0) + '% speed'); ok(r.crowd < 34 && r.still < 0.05, '30 blasts at once: at most ' + r.crowd.toFixed(1) + ' px, still again after');
+    ok(r.fight[1] > 6 && Math.max(...r.fight.slice(-20)) < r.fight[1] * 0.75, 'shake that never stops wears off (' + [1, 20, 40, 79].map(i => r.fight[i].toFixed(1)).join(' ') + ' px)');
+    ok(r.lurch < 1.2, 'a hitstop in mid-run holds the picture still (' + r.lurch.toFixed(2) + ' units)');
+    ok(r.aim < 0.03 && r.zr > 1.05 && r.zj < 0.002, 'at 120 Hz he points at the cursor as drawn (off by at most ' + (r.aim * 57.3).toFixed(2) + ' degrees) and the zoom glides over ' + r.zr.toFixed(2) + 'x (' + (r.zj * 1000).toFixed(2) + ' per mille)');
     ok(r.steps.length === 1 && r.steps[0] === 1, 'one simulation step per frame on a 60 Hz screen, even with a wobbly clock (' + r.steps + ')');
     ok(r.acc[0] === 0 && r.acc[1] > 0.19 && !r.acc[2], 'shake, kick and hitstop switched off: a still picture at full speed');
     ok(r.sliver && r.death, 'slow beats: surviving by a sliver, and dying'); ok(r.push > 1.03 && r.near < 6, 'the camera settles on the body and pushes in (' + r.push.toFixed(3) + ', ' + r.near.toFixed(1) + ')'); ok(Math.abs(r.mid - 1) < 1e-9 && r.back, 'drawing ahead puts everyone back');
