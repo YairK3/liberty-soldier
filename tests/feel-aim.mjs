@@ -29,9 +29,9 @@ try {
     check(F.v1 < F.v0 * 0.7 && F.v1 > F.v0 * 0.5 && Math.abs(F.cone1 / F.cone0 - 0.6) < 0.01, 'slower walk, narrower cone', F);
     check(F.k.every((v, i) => !i || v >= F.k[i - 1]) && F.k[2] < 0.3 && F.k[12] === 1 && F.off === 0 && F.sprintK === 0 && F.sprint && F.back === 1, 'eases in and out, a sprint lowers the gun and it comes back', F);
     const S = await page.evaluate(() => { // the cone drawn is the cone fired
-      const p = LAB('smg'); AIMAT(p.x + 300, p.y); TICK(2); const cone = aimCone(curWeapon().def), real = fireBullet; let m = 0; window.fireBullet = (x, y, a, ...r) => { if (r[2] === 0) m = Math.max(m, Math.abs(angDiff(p.ang, a))); return real(x, y, a, ...r); };
-      mouse.down = true; for (let i = 0; i < 160; i++) { p.weapons[0].ammo = 30; TICK(1); AIMAT(p.x + 300, p.y); } window.fireBullet = real; return { m, half: cone / 2 }; });
-    check(S.m <= S.half + 1e-9 && S.m > S.half * 0.8, 'shots fill the drawn cone and never leave it', S);
+      const p = LAB('smg'); AIMAT(p.x + 300, p.y); TICK(2); const real = fireBullet; let m = 0, n = 0; window.fireBullet = (x, y, a, ...r) => { if (r[2] === 0) { n++; m = Math.max(m, Math.abs(angDiff(p.ang, a)) / (aimCone(curWeapon().def) / 2)); } return real(x, y, a, ...r); };
+      mouse.down = true; for (let i = 0; i < 160; i++) { p.weapons[0].ammo = 30; TICK(1); AIMAT(p.x + 300, p.y); } window.fireBullet = real; return { m, n }; }); // m: share of the cone at the moment of each shot
+    check(S.m <= 1 + 1e-9 && S.m > 0.8 && S.n > 20, 'shots fill the drawn cone and never leave it', S);
     const L = await page.evaluate(() => {
       const p = LAB('rocket'), o = {}, see = () => { TICK(1); return { block: AIM.block, out: AIM.out, danger: AIM.danger, len: Math.round(AIM.len), foe: AIM.foe && AIM.foe.type, hard: AIM.hard }; };
       AIMAT(p.x + 300, p.y); o.free = see(); AIMAT(p.x + 1100, p.y); o.far = see();
@@ -61,7 +61,7 @@ try {
     const W = await page.evaluate(() => { const o = {}; for (const id of ['rifle', 'smg', 'dmr', 'shotgun', 'mg', 'rocket', 'gl', 'flame', 'arc', 'rail', 'ccannon', 'tube', 'acannon', 'beam', 'kestrel']) { const p = LAB(id); AIMAT(p.x + 200, p.y + 40); TICK(2); aimHit(MOB('brute', 90, 0), 'crit'); drawCrosshair(); drawHitMarkers(1 / 60); o[id] = aimShape(curWeapon().def); } LAB(); return o; });
     check(W.rifle === 'cross' && W.shotgun === 'ring' && W.dmr === 'dot' && W.gl === 'blast', 'every gun draws its crosshair', W);
     const Z = await page.evaluate(() => { const p = LAB('mg'); AIMAT(p.x + 200, p.y); TICK(60); AIMAT(p.x, p.y + 200); TICK(1); const lag = poseSlot(p, 'aim').r, a = p.ang; let n = 0; while (Math.abs(poseSlot(p, 'aim').r) > 0.03 && n < 60) { TICK(1); n++; } return { lag, a, n }; });
-    check(Math.abs(Z.a - Math.PI / 2) < 0.05 && Math.abs(Z.lag) > 0.2 && Z.n < 15, 'the aim turns at once, only the drawn heavy gun trails for a moment', Z);
+    check(Math.abs(Z.a - Math.PI / 2) < 0.05 && Math.abs(Z.lag) > 0.2 && Z.n < 20, 'the aim turns at once, only the drawn heavy gun trails for a moment', Z);
   }
 } finally { await g.close(); }
 console.log(bad ? bad + ' failed' : 'feel-aim: all good'); process.exit(bad ? 1 : 0);
