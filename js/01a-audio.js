@@ -10,7 +10,8 @@
 const AU = (() => {
   let ctx = null, master = null, noise = null, sfx = null, musBus = null, revIn = null, lp = null, muffleUntil = 0, mus = null, curve = null, crackleBuf = null, ambBed = null, nextClick = 0, nextThrob = 0;
   let OUT = null; // where the current one-shot's layers go (its positional gain)
-  let alerts, shots, warnings, wet, alertUntil = 0, paused = false;
+  let alerts, shots, warnings, wet, amb, alertUntil = 0, paused = false;
+  const X = Object.create(null), HOOKS = [], RESETS = [], MOD = { music: null, ambience: null }; // extension points for the 01c-01f files, see the API at the end
   const priority = new Set(['chargewarn', 'hurt', 'injury', 'pdeath', 'siren', 'alarm', 'shieldbreak', 'minetrip',
     'bugcall', 'machinecall', 'codacall', 'dropalarm', 'lockon', 'screech', 'growl', 'roar', 'orbcharge', 'chargetick',
     'meteorfall', 'landwarn', 'lowmag', 'fracture', 'heavyservo', 'heavygrowl']);
@@ -32,7 +33,9 @@ const AU = (() => {
     if (mus) mus.ten = mus.boss = mus.fin = mus.rhythm = mus.ext = 0;
     lp.frequency.cancelScheduledValues(now); lp.frequency.setTargetAtTime(20000, now, .05);
     muffleUntil = alertUntil = nextThrob = nextClick = 0;
+    for (const f of RESETS) guard(f);
   }
+  function guard(f, ...a) { try { return f(...a); } catch (e) { if (window.__auDebug) console.warn('audio:', e); } }
   const last = Object.create(null);
   const GAP = { heavyservo: 2, heavygrowl: 2, landwarn: 1.2, lowmag: 1, metalhit: .07, stonehit: .12, stagger: .24,
     bigboom: .13, lockon: .16, shieldbreak: .3, fracture: .32, roar: .24, alarm: .75, chitter: .24, bolt: .085,
@@ -45,6 +48,7 @@ const AU = (() => {
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.22; comp.connect(master);
       lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.connect(comp);
       sfx = ctx.createGain(); sfx.connect(lp);
+      amb = ctx.createGain(); amb.connect(lp); // ambience beds: follows the effects slider
       alerts = ctx.createGain(); alerts.connect(comp);
       musBus = ctx.createGain(); musBus.connect(lp);
       const len = ctx.sampleRate;
@@ -75,6 +79,7 @@ const AU = (() => {
     const duck = level > 0 && t < alertUntil;
     alerts.gain.setTargetAtTime(level, t, paused ? .025 : k);
     sfx.gain.setTargetAtTime(level * (duck ? .46 : 1), t, duck ? .012 : paused ? .025 : k);
+    amb.gain.setTargetAtTime(level * (duck ? .7 : 1), t, paused ? .025 : k);
     // The supplied score already responds to combat and extraction.
     // Give final-life warnings extra headroom without changing the score.
     const lastLife = G.state === 'play' && (G.departed || G.lives === 0);
@@ -202,9 +207,11 @@ const AU = (() => {
   const SMP = Object.create(null);
   let loading = false, voiceT = 0;
   function loadSamples() {
-    if (loading || !window.fetch) return; loading = true;
+    if (loading || !window.fetch) return; loading = true; loadGroups(Object.keys(BANK));
+  }
+  function loadGroups(groups) {
     const tag = (window.__VER ? '?v=' + window.__VER : ''), get = (f, tries) => fetch('sounds/' + f + '.ogg' + tag).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(e => tries > 0 ? new Promise(r => setTimeout(r, 1500)).then(() => get(f, tries - 1)) : Promise.reject(e)); // a flaky network gets one retry; the version tag stops stale files after an update
-    for (const g in BANK) for (const f of BANK[g]) get(f, 1)
+    for (const g of groups) for (const f of BANK[g]) get(f, 1)
       .then(b => new Promise((ok, bad) => { const pr = ctx.decodeAudioData(b, ok, bad); if (pr && pr.catch) pr.catch(bad); }))
       .then(buf => { (SMP[g] || (SMP[g] = [])).push(buf); })
       .catch(e => { if (window.__auDebug) console.warn('sample ' + f + ':', e && e.message); });
@@ -212,12 +219,18 @@ const AU = (() => {
   /* play a random variant of a group: vol, playback rate, delay, start offset and length (s; fades out over the last 30%) */
   function smp(g, vol, rate, delay, off, dur, out) {
     const L = SMP[g]; if (!L || !L.length) return false;
-    const b = L[(Math.random() * L.length) | 0], t0 = ctx.currentTime + (delay || 0);
+    let i = (Math.random() * L.length) | 0; if (L.length > 1 && i === L.i) i = (i + 1) % L.length; L.i = i; // never the same take twice in a row
+    const b = L[i], t0 = ctx.currentTime + (delay || 0);
     const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate || 1;
     const gn = ctx.createGain(); gn.gain.setValueAtTime(vol, t0);
     if (dur) { gn.gain.setValueAtTime(vol, t0 + dur * 0.7); gn.gain.linearRampToValueAtTime(0.0001, t0 + dur); }
     s.connect(gn); gn.connect(dest(out)); s.start(t0, off || 0); if (dur) s.stop(t0 + dur + 0.02);
     return true;
+  }
+  /* buffers outside BANK (music stems, long ambience beds): fetched when asked for, dropped by whoever holds them */
+  function fetchBuf(path) {
+    return fetch(path + (window.__VER ? '?v=' + window.__VER : '')).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer(); })
+      .then(b => new Promise((ok, bad) => { const pr = ctx.decodeAudioData(b, ok, bad); if (pr && pr.catch) pr.catch(bad); }));
   }
   const has = (...gs) => gs.every(g => SMP[g] && SMP[g].length);
   /* sample versions: return false (nothing played) when their samples aren't ready, so play() falls back to S */
@@ -551,11 +564,11 @@ const AU = (() => {
   function crackle() { const s = ctx.createBufferSource(); s.buffer = crackleBuf; s.loop = true; s.start(0, Math.random() * 2); return s; }
   function lfo(param, hz, depth) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz; g.gain.value = depth; o.connect(g); g.connect(param); o.start(); }
   function loop(name, vol, x, y) {
-    if (!ctx || !SAVE.sound || !LOOP_DEF[name]) return;
+    if (!ctx || !SAVE.sound || !LOOP_DEF[name] || (LOOP_DEF[name].group && !has(LOOP_DEF[name].group))) return;
     let v = vol == null ? 1 : vol, pn = 0;
     if (x != null) { const r = spatial(x, y); if (!r) return; v *= r.v; pn = r.p; }
     let L = LOOPS[name];
-    const eg = 'el_loop_' + name, el = has(eg) && ELLOOP[name];
+    const eg = LOOP_DEF[name].group || 'el_loop_' + name, el = has(eg) && ELLOOP[name];
     if (L && el && !L.el) { L.out.gain.cancelScheduledValues(0); L.out.gain.value = 0; L.out.disconnect(); L = LOOPS[name] = null; } // the recording arrived after the synth loop was built
     if (!L) {
       const D = LOOP_DEF[name], g = ctx.createGain(), out = ctx.createGain(), pan = ctx.createStereoPanner(), send = ctx.createGain();
@@ -608,12 +621,11 @@ const AU = (() => {
     if (paused) return;
     updateLoops();
     if (now > muffleUntil) lp.frequency.setTargetAtTime(lowHP ? 2200 : 20000, now, 0.3);
-    if (!mus) {
-      const g = ctx.createGain(); g.gain.value = 0; g.connect(musBus);
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; f.connect(g);
-      for (const fr of [55, 55.6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(); }
-      mus = { g, next: now + 0.1, step: 0, rhythm: 0, ext: 0, ten: 0, boss: 0, fin: 0 };
-    }
+    for (const f of HOOKS) guard(f, dt, mood, now);
+    if (!MOD.ambience || guard(MOD.ambience, dt, mood, now) === false) synthAmbience(mood, now); else if (ambBed) ambBed.g.gain.setTargetAtTime(0, now, .5);
+    if (!MOD.music || guard(MOD.music, dt, { fight, extract, extractProg, lowHP, mood, ducked: now < muffleUntil }, now) === false) synthMusic(dt, fight, extract, extractProg, mood, now); else if (mus) mus.g.gain.setTargetAtTime(0, now, .5);
+  }
+  function synthAmbience(mood, now) {
     { // ambient bed per biome: wet hiss and clicks (hive), low wind (ash), gusting wind (frost), and a nest throb that gets louder as you near a hive
       if (!ambBed) { const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; const g = ctx.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(sfx); src.start(); ambBed = { f, g }; }
       const b = { hive: [1900, 0.7, 0.012], ash: [260, 0.6, 0.05], frost: [850, 0.5, 0.035] }[mood.biome], on = !!b && mood.live;
@@ -627,6 +639,15 @@ const AU = (() => {
       }
       if (on && mood.biome === 'hive' && now > nextClick) { nextClick = now + 3 + Math.random() * 6; for (let i = 0; i < 3; i++) hiss(0.02, 0.025, 3000 + Math.random() * 1500, 8, 1, i * 0.06 + Math.random() * 0.05, 'bandpass'); }
       if (on && mood.nest != null && mood.nest < 750 && now > nextThrob) { nextThrob = now + 1.15; tone(52, 0.3, 'sine', 0.22 * (1 - mood.nest / 750), 0.6); } // nearer = louder
+    }
+  }
+  /* the generated score: plays until the recorded stems are decoded (01c-music.js) */
+  function synthMusic(dt, fight, extract, extractProg, mood, now) {
+    if (!mus) {
+      const g = ctx.createGain(); g.gain.value = 0; g.connect(musBus);
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; f.connect(g);
+      for (const fr of [55, 55.6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(); }
+      mus = { g, next: now + 0.1, step: 0, rhythm: 0, ext: 0, ten: 0, boss: 0, fin: 0 };
     }
     mus.g.gain.setTargetAtTime(now < muffleUntil ? 0.03 : 0.06, now, now < muffleUntil ? 0.05 : 0.5); // the music ducks under big blasts
     mus.ten += ((mood.tension || 0) - mus.ten) * Math.min(1, dt * 0.7); // stealth: a bug is getting suspicious
@@ -656,7 +677,7 @@ const AU = (() => {
     }
   }
   function play(name, arg, x, y) {
-    if (!ctx || !SAVE.sound || !S[name]) return;
+    if (!ctx || !SAVE.sound || !(S[name] || X[name])) return;
     const now = ctx.currentTime;
     if (last[name] != null && now - last[name] < (GAP[name] || 0.035)) return;
     let v = 1, pn = 0;
@@ -671,8 +692,22 @@ const AU = (() => {
     }
     g.connect(pan); pan.connect(urgent ? warnings : shots); g.connect(send); send.connect(wet);
     OUT = g;
-    try { if (!elPlay(name, arg) && (!K[name] || K[name](arg) === false)) S[name](arg); } catch (e) { if (window.__auDebug) console.warn('sound ' + name + ':', e.message); }
-    OUT = null;
+    try { if (X[name] && X[name](arg, x, y) !== false) return; if (!elPlay(name, arg) && (!K[name] || K[name](arg) === false)) S[name](arg); } catch (e) { if (window.__auDebug) console.warn('sound ' + name + ':', e.message); } finally { OUT = null; }
   }
-  return { init, resetField, play, loop, tune, muffle, update, applyVol, names: () => Object.keys(S), loaded: () => Object.keys(SMP).length + '/' + Object.keys(BANK).length, get ctx() { return ctx; } };
+  /* ---- extension API for the files that load after this one (01c music, 01d ambience, 01e mix, 01f sounds) ----
+     AU.bank({ group: ['file', ...] })   add sample groups (files in sounds/, no extension); play them with kit.smp(group, vol, rate, delay, off, dur, out)
+     AU.def({ name(arg, x, y) {...} })   add or replace a sound. Inside it, everything lands in the right positional output. Return false to fall
+                                         through to the version below (an earlier def, then ElevenLabs, the K samples, the synth)
+     AU.loopDef({ name: { group, vol, rate(k) } })  add or replace a looped bed for AU.loop(name, vol, x, y); rate maps AU.tune(name, k)
+     AU.gap({ name: seconds })           shortest time between two plays of a sound (default 0.035)
+     AU.alert(...names)                  sounds that bypass the muffle and duck the rest
+     AU.hook(fn(dt, mood, now))          runs every unpaused frame (menus too, then mood.live is false); AU.onReset(fn) on a new mission and on pause
+     AU.mod.music / AU.mod.ambience      take over the score / the ambience; return false to let the synth fallback play */
+  const bank = o => { for (const g in o) { BANK[g] = o[g]; delete SMP[g]; } if (loading) loadGroups(Object.keys(o)); };
+  const def = o => { for (const n in o) { const under = X[n], fn = o[n]; X[n] = under ? (...a) => fn(...a) === false ? under(...a) : undefined : fn; } };
+  const loopDef = o => { for (const n in o) { const d = o[n]; LOOP_DEF[n] = Object.assign({}, LOOP_DEF[n], { group: d.group, vol: d.vol }); ELLOOP[n] = [d.vol == null ? 0.4 : d.vol, d.rate]; } };
+  const kit = { smp, tone, hiss, grit, has, fetchBuf, spatial, thump, click, clank, SMP, BANK, LOOPS,
+    get out() { return OUT; }, get sfx() { return sfx; }, get shots() { return shots; }, get alerts() { return warnings; }, get wet() { return wet; }, get amb() { return amb; }, get music() { return musBus; }, get master() { return master; }, get paused() { return paused; } };
+  return { bank, def, loopDef, kit, mod: MOD, gap: o => Object.assign(GAP, o), alert: (...n) => n.forEach(x => priority.add(x)), hook: f => HOOKS.push(f), onReset: f => RESETS.push(f),
+    init, resetField, play, loop, tune, muffle, update, applyVol, names: () => [...new Set(Object.keys(S).concat(Object.keys(X)))], loaded: () => Object.keys(SMP).length + '/' + Object.keys(BANK).length, get ctx() { return ctx; } };
 })();
