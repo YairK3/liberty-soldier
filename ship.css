@@ -194,3 +194,44 @@
   .sm-grid { overflow: visible; }
 }
 @media (prefers-reduced-motion: reduce) { .sm-up, .sm-holo, .sm-det .t-tb, .sm-cta { animation: none !important; } }
+
+/* ---------- text you can read: quiet greys above 4.5:1, nothing under 11 px ---------- */
+.t-view.sm { --text-dim: #8491ad; --text-muted: #a4b0c9; }
+.sm .t-catbar > b small, .sm-l .t-catbar > b small { font-size: 11px; }
+.sm-row .t-nm small.dim, .sm-row .t-nm small em, .sm-grp > em, .sm-code::before, .sm-stage .t-stage-tag, .sm .t-div > em { font-size: 11px; }
+.sm-tn { font-size: 11px; }
+.sm .t-tb small, .sm .t-div { font-size: 12px; }
+.sm .t-tb p { color: #b4bfd3; }
+.sm-stage .t-stage-tag em { color: var(--text-muted); }
+.sm-row .t-nm small.now { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 14px; font: 600 11px/14px var(--font-mono); letter-spacing: -.02em; color: var(--accent-owned-hi); }
+
+/* DESTROYER list: what each department gives you now, permits and tiers in columns */
+.sm-hd { display: flex; align-items: center; height: 18px; margin-bottom: 5px; padding-left: 46px; font: 600 11px/1 var(--font-head); letter-spacing: .1em; color: var(--text-muted); }
+.sm-hd span { flex: 1; } .sm-hd b { width: 66px; text-align: center; font: inherit; }
+.sm-cnt { flex: none; display: flex; }
+.sm-cnt b { width: 66px; text-align: center; font: 700 13px/1 var(--font-mono); letter-spacing: 0; color: #d3dbe6; }
+.sm-cnt b.full { color: var(--accent-owned-hi); }
+
+/* under the list */
+.sm-l > .sm-list { flex: 0 1 auto; }
+.sm-low { flex: none; margin-top: auto; padding: 0 8px 0 4px; display: flex; flex-direction: column; gap: 18px; }
+.sm-pg { display: grid; grid-template-columns: 11.5em minmax(0, 1fr) 4em; align-items: center; gap: 12px; height: 24px; font: 600 13px/1 var(--font-head); letter-spacing: .07em; color: #b4bfd3; }
+.sm-pg i { height: 7px; background: rgba(100, 116, 139, .28); } .sm-pg u { display: block; height: 100%; background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber-glow); }
+.sm-pg b { text-align: right; font: 700 13px/1 var(--font-mono); color: #fff; }
+.sm-nxb { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 9px 12px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid var(--border-bright); background: linear-gradient(90deg, rgba(245, 184, 46, .07), rgba(17, 21, 28, .8) 60%); text-align: left; cursor: pointer; transition: border-color var(--t-ease), background-color var(--t-ease); }
+.sm-nxb:hover { border-color: var(--accent-amber); }
+.sm-nxb .t-ico { width: 40px; height: 40px; } .sm-nxb .t-ico .ship-bp { width: 32px; height: 28px; }
+.sm-nxt b, .sm-nxt small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sm-nxt b { font: 700 16px/1.1 var(--font-head); letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+.sm-nxt small { margin-top: 3px; font: 600 12px/1.1 var(--font-head); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.sm-nxf { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 20px; padding-top: 8px; border-top: 1px solid var(--border-hairline); font: 600 13px/1.2 var(--font-head); letter-spacing: .04em; color: #c5cedb; }
+.sm-nxf > span { white-space: nowrap; } .sm-nxf em, .sm-nxf b { font: 700 12px/1 var(--font-mono); font-style: normal; margin-left: 8px; }
+.sm-nxf em { color: var(--text-muted); } .sm-nxf b { margin-left: 0; color: var(--accent-owned-hi); } .sm-nxf i { margin: 0 6px; font: 8px/1 sans-serif; vertical-align: 1px; color: var(--text-dim); }
+.sm-buy { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+.sm-buy.eq { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.sm-buy .t-btn { height: 48px; padding: 0 16px; }
+@media (min-height: 1000px) { .sm-buy .t-btn { height: 54px; } }
+@media (max-height: 820px) { .sm-low { gap: 10px; } .sm-tot, .sm:not([data-tab="destroyer"]) .sm-low { display: none; } .sm-pg { height: 20px; } }
+@media (max-height: 780px) { .sm-buy .t-btn { height: 42px; } }
+@media (max-height: 700px) { .sm-low { display: none; } }
+@media (max-height: 640px) { .sm-buy .t-btn { height: 38px; } }

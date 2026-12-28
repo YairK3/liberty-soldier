@@ -95,12 +95,16 @@ function smDeptState(d) {
   const buy = st.some(c => !isUnlocked(c.id) && smAfford(UNLOCK_COST[c.id])) || md.some(m => smAfford(smNextCost(m)));
   return { own, all: st.length, tiers, max: md.length * 3, buy, done: own === st.length && tiers === md.length * 3 };
 }
+/* what a department's installed tiers give right now: [[label, value], …] in plain numbers */
+const smNow = d => smMods(d).flatMap(m => { const L = moduleLvl(m.id); return smFx(m.id).filter(([, v]) => v[L] !== v[0]).map(([k, v]) => [k, v[L]]); });
+/* what one tier changes: [[label, before, after], …] */
+const smStep = (m, t) => smFx(m.id).filter(([, v]) => v[t] !== v[t - 1]).map(([k, v]) => [k, v[t - 1] === '—' ? 'BASE' : v[t - 1], v[t]]);
 /* the rows of a tab: { key, icon, name, state: own | part | lock, cost, can, … } */
 function smRows(tab) {
   const d = smDept();
   if (tab === 'destroyer') return SM_DEPTS.map(x => {
     const s = smDeptState(x);
-    return { key: x.id, icon: smModIcon(x.mods[0]), name: x.name, sub: 'PERMITS ' + s.own + '/' + s.all + ' · TIERS ' + s.tiers + '/' + s.max, state: s.done ? 'own' : 'part', buy: s.buy, dept: x };
+    return { key: x.id, icon: smModIcon(x.mods[0]), name: x.name, sub: smNow(x).map(f => f[0] + ' ' + f[1]).join(' · '), s, state: s.done ? 'own' : 'part', buy: s.buy, dept: x };
   });
   if (tab === 'stratagems') return smStrats(d).map(c => {
     const own = isUnlocked(c.id), cost = own ? null : UNLOCK_COST[c.id];
@@ -180,7 +184,7 @@ function smModIcon(id) {
 /* ---------- markup ---------- */
 function smRowHtml(tab, r, i, on) {
   let right = '', sub = '';
-  if (tab === 'destroyer') { sub = '<small class="dim">' + r.sub + '</small>'; right = r.state === 'own' ? TERM.ribbon(false) : r.buy ? '<i class="sm-up" title="Something here is affordable"></i>' : ''; }
+  if (tab === 'destroyer') { sub = '<small class="' + (r.sub ? 'now' : 'dim') + '">' + (r.sub || 'NO UPGRADES YET') + '</small>'; const n = (a, b) => '<b class="' + (a === b ? 'full' : '') + '">' + a + '/' + b + '</b>'; right = '<span class="sm-cnt">' + n(r.s.own, r.s.all) + n(r.s.tiers, r.s.max) + '</span>'; }
   else if (tab === 'stratagems') { if (r.state === 'own') right = TERM.ribbon(false); else { sub = '<small>' + TERM.cost(r.cost, { sm: true }) + '</small>'; right = TERM.ribbon(true); } }
   else {
     right = TERM.ribbon(r.state !== 'own');
@@ -197,7 +201,22 @@ function smListHtml(tab) {
   const rows = smRows(tab), at = smPickIdx(tab, rows), d = smDept(), s = smDeptState(d);
   return TERM.catBar({ sub: (SM.dept + 1) + ' / ' + SM_DEPTS.length + (tab === 'destroyer' ? '' : tab === 'stratagems' ? ' · PERMITS ' + s.own + '/' + s.all : ' · TIERS ' + s.tiers + '/' + s.max) }) +
     '<div class="t-scroll sm-list" role="listbox" aria-label="' + (tab === 'destroyer' ? 'Departments' : d.name) + '">' +
-    rows.map((r, i) => (tab === 'module' && r.t === 1 ? smGroupHtml(r) : '') + smRowHtml(tab, r, i, i === at)).join('') + '</div>';
+    (tab === 'destroyer' ? '<div class="sm-hd" aria-hidden="true"><span>GIVES YOU NOW</span><b>PERMITS</b><b>TIERS</b></div>' : '') +
+    rows.map((r, i) => (tab === 'module' && r.t === 1 ? smGroupHtml(r) : '') + smRowHtml(tab, r, i, i === at)).join('') + '</div>' + smLowHtml(tab);
+}
+/* under the list: how far the whole ship has come, and the next upgrade worth having (the pinned one when it is a module) */
+function smLowHtml(tab) {
+  const all = CALLINS.filter(c => !c.bonus && c.kind !== 'extract'), own = all.filter(c => isUnlocked(c.id)).length, max = SHIP_MODULES.length * 3, t = SHIP_MODULES.reduce((n, m) => n + moduleLvl(m.id), 0);
+  const bar = (n, a, b) => '<div class="sm-pg"><span>' + n + '</span><i><u style="width:' + (100 * a / b).toFixed(1) + '%"></u></i><b>' + a + '/' + b + '</b></div>';
+  const pin = goalMod(SAVE.goal) && goalCost(SAVE.goal) ? SAVE.goal : null, id = pin || goalSuggest('module'), g = id && goalInfo(id);
+  let h = tab === 'destroyer' ? '<section class="sm-tot">' + TERM.div('SHIP PROGRESS') + bar('MODULE TIERS', t, max) + bar('STRATAGEM PERMITS', own, all.length) + '</section>' : '';
+  if (g) {
+    const { m, t: T } = goalMod(id), st = smStep(m, T);
+    h += '<section class="sm-nx">' + TERM.div(pin ? 'YOUR GOAL' : 'NEXT BEST UPGRADE') + '<button class="sm-nxb' + (g.ready ? ' can' : '') + '" data-open="' + id + '" data-nav><span class="t-ico">' + smModIcon(m.id) + '</span>' +
+      '<span class="sm-nxt"><b>' + smTierName(m, T) + '</b><small>' + m.name + ' · TIER ' + SM_ROMAN[T] + '</small></span><span class="gl-pr">' + goalBar(g.frac) + goalPrice(g) + '</span>' +
+      '<span class="sm-nxf">' + st.slice(0, 2).map(([k, a, b]) => '<span>' + k + '<em>' + a + '</em><i>▶</i><b>' + b + '</b></span>').join('') + '</span></button></section>';
+  } else if (t >= max) h += '<p class="sm-none">Every module is at its top tier.</p>';
+  return '<div class="sm-low">' + h + '</div>';
 }
 const smPanel = (title, body, right) => '<section class="t-panel sm-panel">' + TERM.div(title, right) + body + '</section>';
 /* STATS rows: with compare on (Tab) the base value is struck through before yours */
@@ -205,12 +224,11 @@ function smKvs(stats) {
   const cmp = TERM.compare;
   return '<div class="sm-kvs">' + stats.map(([k, base, now, better]) => TERM.kv(k, (cmp && base !== now ? '<em class="was">' + base + '</em><i>→</i>' : '') + now, better ? 'up' : '')).join('') + '</div>';
 }
-/* cost line and purchase button, or the green OWNED box */
-function smBuyHtml(cost, label, can, after) {
-  const have = smHave(), short = [cost.c > have.c ? (cost.c - have.c) + ' common' : '', cost.r > have.r ? (cost.r - have.r) + ' rare' : ''].filter(Boolean).join(' and ');
-  const note = after ? 'INSTALL ' + after.toUpperCase() + ' FIRST' : can ? 'SAMPLES READY' : 'NEED ' + short.toUpperCase();
+/* cost line, pin and purchase buttons, or the green OWNED box */
+function smBuyHtml(cost, label, can, after, id) {
+  const note = after ? 'INSTALL ' + after.toUpperCase() + ' FIRST' : can ? 'SAMPLES READY' : goalShort(cost);
   return '<div class="sm-costline"><span class="sm-ck">COST</span>' + TERM.cost(cost, { need: true }) + '<em class="' + (can ? 'ok' : after ? 'wait' : 'no') + '">' + note + '</em></div>' +
-    TERM.btn(label, { kind: can ? 'amber' : 'slate', wide: true, key: 'Enter', id: 'smBuy' });
+    '<div class="sm-buy">' + goalPinBtn(id) + TERM.btn(label, { kind: can ? 'amber' : 'slate', wide: true, key: 'Enter', id: 'smBuy' }) + '</div>';
 }
 const smOwned = note => TERM.owned('OWNED') + (note ? '<small class="sm-note">' + note + '</small>' : '');
 /* the right column for the picked row: { tb, grid, cta, view, code, tag } */
@@ -219,13 +237,14 @@ function smDetail(tab) {
   if (!r) return { tb: '', grid: '', cta: '', view: null, tag: '' };
   if (tab === 'destroyer') {
     const d = r.dept, s = smDeptState(d), mods = smMods(d), cmp = TERM.compare;
-    const fx = mods.flatMap(m => { const L = moduleLvl(m.id); return cmp ? (L < 3 ? [[smTierName(m, L + 1) + ' · ' + smTierText(m, L + 1), 'nx']] : []) : smFx(m.id).filter(([, v]) => v[L] !== v[0]).map(([k, v]) => [k + ' ' + v[L], 'got']); });
+    const now = smNow(d), nx = mods.filter(m => moduleLvl(m.id) < 3).map(m => [smTierName(m, moduleLvl(m.id) + 1) + ' · ' + smTierText(m, moduleLvl(m.id) + 1), 'nx']);
     const cheapest = smStrats(d).filter(c => !isUnlocked(c.id)).map(c => UNLOCK_COST[c.id]).concat(mods.map(smNextCost)).filter(Boolean).sort((a, b) => a.c + a.r * 4 - b.c - b.r * 4)[0];
     return {
       tb: TERM.titleBlock('Department ' + (SM.dept + 1) + ' of ' + SM_DEPTS.length + ' · ' + SHIP_NAME, d.name, d.line),
       grid: smPanel('Stats', '<div class="sm-kvs">' + TERM.kv('Stratagem permits', s.own + ' / ' + s.all, s.own === s.all ? 'up' : '') + TERM.kv('Module tiers', s.tiers + ' / ' + s.max, s.tiers === s.max ? 'up' : '') +
           TERM.kv('Cheapest purchase', cheapest ? TERM.cost(cheapest, { sm: true }) : 'NONE LEFT') + '</div>') +
-        smPanel(cmp ? 'Next tiers' : 'Active effects', fx.length ? TERM.traits(fx) : '<p class="sm-none">' + (cmp ? 'Every module here is at its top tier.' : 'No modules installed here yet.') + '</p>'),
+        (!cmp && now.length ? smPanel('Gives you now', '<div class="sm-kvs">' + now.map(([k, v]) => TERM.kv(k, v, 'up')).join('') + '</div>')
+          : smPanel(cmp ? 'Next tiers' : 'First upgrades', nx.length ? TERM.traits(nx) : '<p class="sm-none">Every module here is at its top tier.</p>')),
       cta: '<div class="t-cta">' + TERM.btn('Stratagems <small>' + s.own + '/' + s.all + '</small>', { kind: 'slate', key: '2', attrs: ' data-go="stratagems"' }) + TERM.btn('Ship modules <small>' + s.tiers + '/' + s.max + '</small>', { kind: 'slate', key: '3', attrs: ' data-go="module"' }) + '</div>',
       view: { kind: 'dest', id: d.id }, tag: 'Ship schematic',
     };
@@ -235,7 +254,8 @@ function smDetail(tab) {
     return {
       tb: TERM.titleBlock(smFamily(c) + ' permit', c.name, typeof promptText === 'function' ? promptText(c.desc) : c.desc),
       grid: smPanel('Stats', smKvs(smStratStats(c)), TERM.compare ? 'BASE → YOURS' : '') + smPanel('Stratagem traits', TERM.traits(smTraits(c))),
-      cta: r.state === 'own' ? smOwned(inLo >= 0 ? 'In your loadout · slot ' + (inLo + 1) : 'Pick it on the Stratagem Loadout terminal') : smBuyHtml(r.cost, 'Unlock stratagem', r.can),
+      cta: r.state !== 'own' ? smBuyHtml(r.cost, 'Unlock stratagem', r.can, '', c.id) : inLo >= 0 ? smOwned('In your loadout · slot ' + (inLo + 1))
+        : '<div class="sm-buy eq">' + TERM.owned('OWNED') + TERM.btn((SAVE.loadout || []).length < MAX_LOADOUT ? 'Equip now' : 'Swap into loadout', { kind: 'amber' + (SM.fresh === c.id ? ' gl-next' : ''), key: 'Enter', id: 'smEquip' }) + '</div>',
       view: { kind: 'stratagem', id: c.id }, code: c.code, tag: 'Field record',
     };
   }
@@ -252,7 +272,7 @@ function smDetail(tab) {
       : smPanel('Stats', stats, 'TIER ' + (SM_ROMAN[T - 1] || 'BASE') + ' → ' + SM_ROMAN[T]) +
         smPanel('Module tiers', TERM.traits(m.tiers.map((x, i) => [SM_ROMAN[i + 1] + ' · ' + smTierName(m, i + 1), (i < L ? 'got' : i === L ? 'nx' : 'dim') + (i + 1 === T ? ' sel' : '')])), L >= 3 ? 'MAXED' : 'TIER ' + L + '/3'),
     cta: r.state === 'own' ? smOwned(L >= 3 ? 'All three tiers of ' + m.name + ' are installed' : 'Installed · next: ' + smTierName(m, L + 1))
-      : smBuyHtml(r.cost, need ? 'Requires ' + need : L ? 'Purchase upgrade' : 'Install module', r.can, need),
+      : smBuyHtml(r.cost, need ? 'Requires ' + need : L ? 'Purchase upgrade' : 'Install module', r.can, need, r.key),
     view: { kind: 'module', id: m.id, tier: T }, tag: 'Bay feed',
   };
 }
@@ -301,6 +321,7 @@ function smFocusRow(i) { const b = document.querySelectorAll('#tBody .sm-row')[i
 function smBuy() {
   const tab = smTab(), rows = smRows(tab), r = rows[smPickIdx(tab, rows)]; if (!r) return false;
   if (tab === 'destroyer') { TERM.go('ship', 'stratagems'); return true; }
+  if (tab === 'stratagems' && r.state === 'own' && !(SAVE.loadout || []).includes(r.key)) return smEquip(r.key);
   if (r.state === 'own' || !r.cost) { AU.init(); AU.play('beep', 0); TERM.toast(tab === 'module' ? r.name + ' is installed' : r.name + ' is already unlocked'); return false; }
   const btn = $('smBuy'), fromBtn = !!btn && document.activeElement === btn;
   if (tab === 'module' && !r.next) { // tiers go in order: refuse, then walk the selection to the tier that comes first
@@ -308,12 +329,34 @@ function smBuy() {
     smSelect(rows.findIndex(x => x.m === r.m && x.next), true); return false;
   }
   if (!TERM.spend(r.cost, btn)) return false; // refused: sound, shake and toast come from the frame
-  if (tab === 'stratagems') { isUnlocked(r.key); if (!SAVE.unlocked.includes(r.key)) SAVE.unlocked.push(r.key); AU.play('pickup'); TERM.toast(r.name + ' unlocked'); }
-  else { SAVE.ship = SAVE.ship || {}; SAVE.ship[r.m.id] = Math.min(3, r.t); AU.play('done'); TERM.toast(r.name + ' installed' + (r.t >= 3 ? ' · ' + r.m.name + ' maxed' : '')); }
+  if (tab === 'stratagems') { isUnlocked(r.key); if (!SAVE.unlocked.includes(r.key)) SAVE.unlocked.push(r.key); AU.play('pickup'); SM.fresh = r.key; }
+  else { SAVE.ship = SAVE.ship || {}; SAVE.ship[r.m.id] = Math.min(3, r.t); AU.play('done'); }
   saveGame(); TERM.chrome(true);
   smPaint(true);
+  smMoment(tab, r);
   if (fromBtn) smFocusRow(smPickIdx(tab, smRows(tab))); // the button is gone (OWNED box): keep focus on the list
   const row = document.querySelector('#tBody .sm-row.on'); TERM.flash(row, true); TERM.flash(document.querySelector('#tBody .sm-cta > :first-child'), true);
+  return true;
+}
+
+/* bought: the reveal over the stage. A module tier also lights its bay on the ship schematic, with its numbers before and after. */
+function smMoment(tab, r) {
+  const stage = document.querySelector('#tBody .sm-stage');
+  if (tab !== 'module') { buyMoment({ stage, id: r.key, name: r.name, stamp: 'UNLOCKED', cost: r.cost }); return; }
+  smView({ kind: 'dest', id: smDept().id }); SMV.hit = 1; stage.classList.add('lit');
+  const tag = stage.querySelector('.t-stage-tag b'); if (tag) tag.textContent = smDept().name;
+  buyMoment({ stage, id: r.key, name: r.name, stamp: r.t >= 3 ? 'TOP TIER' : 'INSTALLED', cost: r.cost, big: true, rows: smStep(r.m, r.t),
+    done() { stage.classList.remove('lit'); if (stage.isConnected) { const D = smDetail(smTab()); if (tag) tag.textContent = D.tag; smView(D.view); } } });
+}
+/* an owned stratagem that isn't carried: into a free slot, or on to the loadout screen to choose what it replaces */
+function smEquip(id) {
+  AU.init(); SM.fresh = '';
+  if ((SAVE.loadout = SAVE.loadout || []).length < MAX_LOADOUT) {
+    SAVE.loadout.push(id); saveGame(); buildActive(); bindLoadout(); AU.play('lock', 1);
+    TERM.chrome(); TERM.toast(CALLIN_BY_ID[id].name + ' · SLOT ' + SAVE.loadout.length); smPaint(true); return true;
+  }
+  AU.play('beep', 2); TERM.go('loadout', 'squad');
+  const card = document.querySelector('#tBody .slo-card[data-id="' + id + '"]'); if (card) TERM.focusItem(card);
   return true;
 }
 
@@ -321,7 +364,7 @@ function smBuy() {
 TERM.add('ship', {
   title: 'SHIP MANAGEMENT', short: 'SHIP', order: 30,
   glyph: '<path d="M1 14.5l4.2-3.6h5.4l2.3-3.4h4.4l1.2 3.4H23l-2.6 5.6H3.2z"/><path d="M6 18.8h13v1.7H6z"/>',
-  tabs: SM_TABS,
+  tabs: () => goalTabs('ship', SM_TABS),
   alias: { ship: null },
   sub: () => SHIP_NAME,
   cats: () => SM_DEPTS.map(d => [d.id, d.name]),
@@ -332,11 +375,13 @@ TERM.add('ship', {
       const row = e.target.closest('.sm-row'), go = e.target.closest('[data-go]');
       if (row) smSelect(+row.dataset.i);
       else if (go) TERM.go('ship', go.dataset.go);
-      else if (e.target.closest('#smBuy')) smBuy();
+      else if (e.target.closest('#smBuy, #smEquip')) smBuy();
+      else if (e.target.closest('[data-open]')) goalGo(e.target.closest('[data-open]').dataset.open);
     });
     // focus that reaches a row by other means (the gamepad d-pad, Tab-free focus moves) selects it too
     view.addEventListener('focusin', e => { const row = e.target.closest && e.target.closest('.sm-row'); if (row) smSelect(+row.dataset.i); });
     SMV.key = '';
+    goalLook('ship', smTab());
     smView(smDetail(smTab()).view);
     // the picked row takes focus when nothing else has it, so Enter, the d-pad and gamepad A start from the list
     const f = document.activeElement; if (!f || f === document.body) smFocusRow(smPickIdx(smTab(), smRows(smTab())));
@@ -348,14 +393,17 @@ TERM.add('ship', {
   select: tab => tab === 'destroyer' ? 'Open stratagems' : tab === 'stratagems' ? 'Unlock' : 'Purchase',
   onKey(e, tab) {
     const k = e.code, a = document.activeElement, rows = smRows(tab), at = smPickIdx(tab, rows);
-    if (k === 'ArrowUp' || k === 'KeyW') { smSelect(at - 1, true); return true; }
-    if (k === 'ArrowDown' || k === 'KeyS') { smSelect(at + 1, true); return true; }
+    // the upgrade card under the list: down from the last row, up again to the picked row
+    const nx = document.querySelector('#tBody .sm-nxb'), low = nx && a === nx;
+    if (k === 'ArrowUp' || k === 'KeyW') { if (low) smFocusRow(at); else smSelect(at - 1, true); return true; }
+    if (k === 'ArrowDown' || k === 'KeyS') { if (at === rows.length - 1 && nx && nx.getClientRects().length) TERM.focusItem(nx); else if (!low) smSelect(at + 1, true); return true; }
+    if (k === 'KeyX' && tab !== 'destroyer' && rows[at] && rows[at].state !== 'own') { if (!e.repeat) goalPin(rows[at].key); return true; }
     if (k === 'Home' || k === 'End') { smSelect(k === 'Home' ? 0 : rows.length - 1, true); return true; }
     // left from the detail panel goes back to the picked row: the buy button sits low and to the right of the list,
     // so the frame's spatial move ("more beside than ahead") finds no row that way
     if ((k === 'ArrowLeft' || k === 'KeyA') && a && a.closest && a.closest('#tBody .sm-r')) { smFocusRow(at); return true; }
     if ((k === 'ArrowRight' || k === 'KeyD') && (!a || a === document.body || a.classList.contains('sm-row'))) {
-      const b = document.querySelector('#tBody .sm-cta button'); if (b) { TERM.focusItem(b); return true; }
+      const b = document.querySelector('#tBody .sm-cta .t-btn.amber, #tBody #smBuy') || document.querySelector('#tBody .sm-cta button'); if (b) { TERM.focusItem(b); return true; }
       return false;
     }
     if (k === 'Enter' || k === 'NumpadEnter' || k === 'Space') {
@@ -371,7 +419,7 @@ TERM.add('ship', {
 /* ---------- preview viewport ----------
    DESTROYER: our own schematic of the SDV Unbroken Oath with the picked department lit (smShipScene).
    STRATAGEMS / SHIP MODULE: the art helper's startPreview (10d-menu-art) when it is loaded; smFieldScene otherwise. */
-const SMV = { run: 0, key: '', cv: null, art: null, mine: '', dept: 'eng' };
+const SMV = { hit: 0, run: 0, key: '', cv: null, art: null, mine: '', dept: 'eng' };
 /* what runs on the canvas: one of our loops (SMV.mine = 'ship' or 'field'; SMV.run++ stops it) or the art helper's scene (SMV.art) */
 function smView(spec) {
   const cv = $('smCv'); if (!cv || !spec) return;
@@ -554,6 +602,15 @@ function smShipScene(cv) {
     g.moveTo(L0, yt + b); g.lineTo(L0, yt); g.lineTo(L0 + b, yt); g.moveTo(L1 - b, yt); g.lineTo(L1, yt); g.lineTo(L1, yt + b);
     g.moveTo(L0, yb - b); g.lineTo(L0, yb); g.lineTo(L0 + b, yb); g.moveTo(L1 - b, yb); g.lineTo(L1, yb); g.lineTo(L1, yb - b); g.stroke(); g.restore();
   }
+  function installed(n, id, h) { // a tier was just fitted: the bay flares and a light runs out along the hull from it
+    const [x0, x1] = ZONE(id), cx = (x0 + x1) / 2, r = (1 - h) * 900;
+    g.save(); g.clip(id === 'brg' ? twP : hullP); g.globalCompositeOperation = 'lighter';
+    g.fillStyle = 'rgba(' + AMB + ',' + 0.7 * h * h + ')'; g.fillRect(x0, 0, x1 - x0, 300); g.restore();
+    if (calm) return;
+    g.save(); g.clip(hullP); g.globalCompositeOperation = 'lighter';
+    for (const s of [-1, 1]) { const x = cx + s * r, gr = g.createLinearGradient(x - s * 120, 0, x, 0); gr.addColorStop(0, 'rgba(' + AMB + ',0)'); gr.addColorStop(1, 'rgba(255,226,160,' + 0.75 * h + ')'); g.fillStyle = gr; g.fillRect(Math.min(x, x - s * 120), 90, 120, 120); }
+    g.restore();
+  }
   function action(n, dt) { // per department: guns fire, jets launch, pods drop, the bridge transmits, the bays work
     const k = n.k / n.s, A = glow;
     g.globalCompositeOperation = 'lighter';
@@ -606,7 +663,7 @@ function smShipScene(cv) {
     const k = n.k, y = n.Y(18) - 18 * k; if (y < 40 * k) return;
     g.strokeStyle = 'rgba(' + CY + ',.28)'; g.lineWidth = k; g.beginPath(); g.moveTo(n.X(0), y); g.lineTo(n.X(1000), y);
     for (let x = 0; x <= 1000; x += 50) { const tl = x % 250 ? 3 : 6; g.moveTo(n.X(x), y); g.lineTo(n.X(x), y + tl * k); } g.stroke();
-    g.font = '500 ' + 9 * k + 'px ' + MONO; g.fillStyle = 'rgba(' + CY + ',.38)'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    g.font = '500 ' + 11 * k + 'px ' + MONO; g.fillStyle = 'rgba(' + CY + ',.62)'; g.textAlign = 'center'; g.textBaseline = 'bottom';
     for (let x = 0; x <= 1000; x += 250) { g.textAlign = x ? x < 1000 ? 'center' : 'right' : 'left'; g.fillText('FR ' + String(x).padStart(4, '0'), n.X(x), y - 3 * k); }
     const [x0, x1] = ZONE(sel); g.strokeStyle = 'rgba(' + AMB + ',' + a + ')'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(n.X(x0), y); g.lineTo(n.X(x1), y); g.moveTo(n.X(x0), y - 4 * k); g.lineTo(n.X(x0), y + 6 * k); g.moveTo(n.X(x1), y - 4 * k); g.lineTo(n.X(x1), y + 6 * k); g.stroke();
   }
@@ -624,7 +681,7 @@ function smShipScene(cv) {
   function callout(n, sel, a) {
     const d = SM_DEPTS.find(x => x.id === sel); if (!d || !info) return;
     const k = n.k, cp = n.compact, idx = SM_DEPTS.indexOf(d) + 1, st = info.st, [wx, wy] = SM_SHIP.at[sel] || [500, 150], mx = n.X(wx), my = n.Y(wy);
-    const fT = '700 ' + (cp ? 13 : 16) * k + 'px ' + HEAD, fS = '500 ' + (cp ? 9 : 10) * k + 'px ' + MONO, name = d.name.toUpperCase();
+    const fT = '700 ' + (cp ? 13 : 16) * k + 'px ' + HEAD, fS = '500 ' + (cp ? 10 : 11.5) * k + 'px ' + MONO, name = d.name.toUpperCase();
     const sub = 'PERMITS ' + st.own + '/' + st.all + '  ·  TIERS ' + st.tiers + '/' + st.max;
     g.font = fT; if ('letterSpacing' in g) g.letterSpacing = k + 'px'; const tw = g.measureText(name).width; if ('letterSpacing' in g) g.letterSpacing = '0px';
     g.font = fS; const sw = g.measureText(sub).width;
@@ -651,7 +708,7 @@ function smShipScene(cv) {
     g.fillStyle = '#f5b82e'; g.fillRect(bx + pad, ty - chip * 0.45, chip, chip * 0.9);
     g.fillStyle = '#0b0e12'; g.font = '700 ' + (cp ? 10 : 12) * k + 'px ' + MONO; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(idx).padStart(2, '0'), bx + pad + chip / 2, ty + 0.5 * k);
     g.textAlign = 'left'; g.fillStyle = '#f4f7fb'; g.font = fT; if ('letterSpacing' in g) g.letterSpacing = k + 'px'; g.fillText(name, bx + pad + chip + 8 * k, ty + k); if ('letterSpacing' in g) g.letterSpacing = '0px';
-    g.font = fS; g.fillStyle = '#9aa6c2'; g.fillText(sub, bx + pad, by + bh - (cp ? 11 : 13) * k);
+    g.font = fS; g.fillStyle = '#b4bfd6'; g.fillText(sub, bx + pad, by + bh - (cp ? 11 : 13) * k);
     if (st.buy) { const x = bx + bw - pad - 4 * k, y = by + bh - (cp ? 11 : 13) * k; g.fillStyle = '#4ade80'; g.beginPath(); g.moveTo(x, y - 4 * k); g.lineTo(x + 4 * k, y); g.lineTo(x, y + 4 * k); g.lineTo(x - 4 * k, y); g.closePath(); g.fill(); }
     g.globalAlpha = 1;
     return [bx, by, bw, bh];
@@ -671,8 +728,10 @@ function smShipScene(cv) {
     if (!calm) for (const [x, y, b, ph] of n.tw) { const a = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * (1.2 + b * 2) + ph)), r = (1 + b) * n.k; g.fillStyle = 'rgba(220,235,255,' + a + ')'; g.fillRect(x * W, y * H, r, r); }
     g.setTransform(n.s, 0, 0, n.s, n.ox, n.oy);
     plumes(n);
+    if (SMV.hit > 0) { SMV.hit = Math.max(0, SMV.hit - dt / 1.6); glow[sel] = 1; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(n.hull, 0, 0); g.setTransform(n.s, 0, 0, n.s, n.ox, n.oy);
     for (const d of SM_DEPTS) zoneGlow(n, d.id, glow[d.id] || 0);
+    if (SMV.hit > 0) installed(n, sel, SMV.hit);
     gun(0, 770, 106, -0.06, 96, n); gun(1, 818, 182, 0.1, 102, n);
     if (!calm) { // a slow scan across the hull every 6 s
       const p = (t % 6) / 1.8; if (p < 1) { const x = -60 + p * 1120, sb = g.createLinearGradient(x - 70, 0, x, 0); sb.addColorStop(0, 'rgba(120,210,255,0)'); sb.addColorStop(1, 'rgba(170,230,255,.22)');
@@ -685,7 +744,7 @@ function smShipScene(cv) {
     markers(n, sel);
     const box = callout(n, sel, clamp(selT / 0.25, 0, 1));
     // footer lines, skipped where the callout sits
-    const k = n.k, fy = H - 9 * k; g.font = '500 ' + 9 * k + 'px ' + MONO; g.textBaseline = 'alphabetic';
+    const k = n.k, fy = H - 9 * k; g.font = '500 ' + 11 * k + 'px ' + MONO; g.textBaseline = 'alphabetic';
     const clear = (x0, x1) => !box || box[1] + box[3] < fy - 10 * k || x1 < box[0] || x0 > box[0] + box[2];
     g.fillStyle = 'rgba(' + CY + ',.55)'; g.textAlign = 'right'; const ft = shipName + '  ·  HULL 100%' + (n.compact ? '' : '  ·  SIDE ELEVATION'); const fw = g.measureText(ft).width;
     if (clear(W - 12 * k - fw, W - 12 * k)) g.fillText(ft, W - 12 * k, fy);

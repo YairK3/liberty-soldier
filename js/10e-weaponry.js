@@ -276,27 +276,29 @@ function wpyStageHtml(id) {
     '<button class="wpy-sbtn" id="practiceKit" data-nav' + (testable ? '' : ' disabled') + ' data-tip="' + (testable ? 'Try it on the training range' : kind === 'armour' ? 'Armour is tested in the field' : lk ? 'Unlock it first' : 'Melee is tried on the range with V') + '">TEST FIRE ' + TERM.kc('G') + '</button></div>' +
     '<i class="t-scan"></i>';
 }
+/* locked: how far the bank is from its price */
+const wpyLockNote = id => { const c = !isUnlocked(id) && UNLOCK_COST[id]; return c ? ' · <em class="wpy-lk' + (TERM.afford(c) ? ' ok' : '') + '">' + (goalShort(c) || 'READY TO UNLOCK') + '</em>' : ''; };
 function wpyTitleHtml(id) {
   const kind = wpyKind(id), cls = kind === 'armour' ? ARMOUR_WT[ARMOUR_BY_ID[id].wt].name.toUpperCase() + ' ARMOUR' : WPY_CLASS[id] || wpyCatOf(wpyTabOf(id), id).name;
   const slot = { primary: 'PRIMARY', sidearm: 'SIDEARM', melee: 'MELEE', armour: 'BODY', nade: 'THROWABLE' }[kind];
-  return TERM.titleBlock(cls + ' · ' + slot + (kind === 'primary' ? ' · LVL ' + wpnLevel(id) : ''), wpyName(id), wpyEsc(WPY_BLURB[id] || wpyDef(id).desc || ''));
+  return TERM.titleBlock(cls + ' · ' + slot + (kind === 'primary' && isUnlocked(id) ? ' · LVL ' + wpnLevel(id) : '') + wpyLockNote(id), wpyName(id), wpyEsc(WPY_BLURB[id] || wpyDef(id).desc || ''));
 }
-/* a stat row in the shared .t-stat layout; b = the carried item's row while compare is on (ticks gained or lost, coloured by
+/* a stat row in the shared .t-stat layout; b = the carried item's row when another one is picked (ticks gained or lost, coloured by
    whether that helps you: more recoil is red, less is green) */
 function wpyStatRow(s, b) {
   const n = wpyTk(s.f), m = b ? wpyTk(b.f) : n, low = s.up < 0;
   let tk = '<span class="t-ticks" aria-hidden="true">';
   for (let i = 0; i < 10; i++) tk += '<i class="' + (i < Math.min(n, m) ? 'on' : i < n ? (low ? 'down' : 'up') : i < m ? (low ? 'up gap' : 'down gap') : '') + '"></i>';
   tk += '</span>';
-  let dl = '±0', cls = 'same';
+  let dl = b ? '=' : '', cls = 'same';
   if (b) {
     const dv = s.v - b.v, rd = Math.abs(dv) < 1 ? Math.round(dv * 10) / 10 : Math.round(dv);
     if (rd) { dl = (rd > 0 ? '+' : '−') + Math.abs(rd); cls = (rd > 0) !== low ? 'up' : 'down'; }
   }
-  return '<div class="t-stat" data-stat="' + s.k + '" data-tip="' + wpyEsc(s.tip) + '"><span>' + s.n + '</span>' + tk + '<b>' + s.t + '</b><span class="t-delta ' + cls + '">' + dl + '</span></div>';
+  return '<div class="t-stat" data-stat="' + s.k + '" data-tip="' + wpyEsc(s.tip) + '"><span>' + s.n + '</span>' + tk + '<b>' + s.t + '</b><span class="' + (TERM.compare ? 't-delta ' : 'wpy-dv ') + cls + '">' + dl + '</span></div>';
 }
 function wpyStatRows(id) {
-  const mine = wpyStats(id), on = wpyOn(wpyKind(id)), ref = TERM.compare ? wpyStats(on) : null;
+  const mine = wpyStats(id), on = wpyOn(wpyKind(id)), ref = TERM.compare || on !== id ? wpyStats(on) : null;
   return mine.map((s, i) => wpyStatRow(s, ref && ref[i])).join('');
 }
 function wpyTtkHtml(id) { // r1's time-to-kill comparison, for guns
@@ -308,13 +310,38 @@ function wpyTtkHtml(id) { // r1's time-to-kill comparison, for guns
     return '<div class="wpy-ttk"><span>' + label + '</span><b' + (a === 'Block' ? ' class="blk"' : '') + '>' + a.toUpperCase() + '</b>' + dl + '</div>';
   }).join('');
 }
+/* what a hit does against each armour class, by damageAlien's rule: pen below the armour bounces, equal does half, above does all.
+   Guns and melee: damage a second while firing (reloads left out). Grenades: one blast at its centre (explode's pen by radius). */
+const WPY_ARM = [['UNARMOURED', 'Skitters, hunters, spitters'], ['LIGHT', 'Brutes and chargers from the side'], ['MEDIUM', 'Shield plates'], ['HEAVY', 'Brutes and chargers from the front']];
+function wpyArm(id) { // [unarmoured, light, medium, heavy], or null when it does no damage
+  const kind = wpyKind(id); let v = 0, pen = 0;
+  if (kind === 'armour') return null;
+  if (kind === 'nade') { const N = WPY_NADE[id] || {}, r = (id === 'firebrand' ? 55 : N.r) * wpyNadeWide(); v = N.dmg; pen = r < 60 ? 3 : r < 100 ? 4 : 5; }
+  else if (kind === 'melee') { v = MELEE[id].dmg / MELEE[id].cd; pen = MELEE[id].pen; }
+  else {
+    const d = attDef(id), n = d.burst || 1;
+    v = d.dmg * (d.pellets || 1) * n * 60 / ((n - 1) * shotTicks(d.rate) + shotTicks(d.burst ? d.gap : d.rate)); pen = d.pen == null ? 9 : d.pen;
+  }
+  return v ? [0, 1, 2, 3].map(a => pen < a ? 0 : pen === a && a > 0 ? v / 2 : v) : null;
+}
+function wpyArmHtml(id) {
+  const m = wpyArm(id); if (!m) return '';
+  const kind = wpyKind(id), on = wpyOn(kind), e = on !== id ? wpyArm(on) : null, tab = wpyTabOf(id);
+  const top = Math.max(...wpyItems(tab).map(x => (wpyArm(x) || [0])[0])); // one scale for the whole tab, so bars compare between items
+  return '<div class="wpy-arm">' + WPY_ARM.map(([n, who], a) => {
+    const v = m[a], f = v / top, how = !v ? 'BOUNCES OFF' : a && v < m[0] ? Math.round(v) + ' · HALF' : Math.round(v);
+    return '<div class="' + (!v ? 'no' : a && v < m[0] ? 'half' : '') + '" data-tip="' + who + (e ? '&#10;' + wpyEsc(wpyDef(on).name) + ': ' + (e[a] ? Math.round(e[a]) : 'bounces off') : '') + '"><span>' + n + '</span><i><u style="width:' + (f * 100).toFixed(1) + '%"></u>' +
+      (e ? '<s style="left:' + (e[a] / top * 100).toFixed(1) + '%"></s>' : '') + '</i><b>' + how + '</b></div>';
+  }).join('') + '</div>';
+}
+const wpyChips = id => '<div class="wpy-chips">' + wpyTraits(id).filter(t => !/ARMOUR$/.test(t) || /IGNORES/.test(t)).map(t => Array.isArray(t) ? '<span class="dim">' + t[0] + '</span>' : '<span>' + t + '</span>').join('') + '</div>';
 function wpyDetailHtml(id) {
   const kind = wpyKind(id), on = wpyOn(kind), gun = wpyGun(id), cmp = TERM.compare;
-  const vs = cmp ? (on === id ? 'EQUIPPED' : 'VS ' + wpyName(on)) : '';
+  const vs = on !== id ? 'VS ' + wpyName(on) : cmp ? 'EQUIPPED' : '', arm = !cmp && wpyArmHtml(id);
   const all = gun ? '<button class="wpy-mini" id="compareKit" data-nav data-tip="Every weapon side by side">ALL WEAPONS</button>' : '';
-  return '<div class="t-panel wpy-stats"><div class="t-div"><span>STATS</span>' + (vs ? '<em class="wpy-vs">' + vs + '</em>' : '') + '</div>' + wpyStatRows(id) + '</div>' +
-    '<div class="t-panel wpy-traits"><div class="t-div"><span>' + (cmp && gun ? 'TIME TO KILL' : kind === 'armour' ? 'ARMOUR TRAITS' : 'WEAPON TRAITS') + '</span><em>' + all + '</em></div>' +
-    (cmp && gun ? wpyTtkHtml(id) + '<p class="wpy-note">Normal difficulty, every shot landing.</p>' : TERM.traits(wpyTraits(id))) + '</div>';
+  return '<div class="t-panel wpy-stats' + (on !== id ? ' vs' : '') + '"><div class="t-div"><span>STATS</span>' + (vs ? '<em class="wpy-vs">' + vs + '</em>' : '') + '</div>' + wpyStatRows(id) + '</div>' +
+    '<div class="t-panel wpy-traits"><div class="t-div"><span>' + (cmp && gun ? 'TIME TO KILL' : arm ? (gun || kind === 'melee' ? 'DAMAGE A SECOND · BY ARMOUR' : 'BLAST DAMAGE · BY ARMOUR') : kind === 'armour' ? 'ARMOUR TRAITS' : 'WEAPON TRAITS') + '</span><em>' + all + '</em></div>' +
+    (cmp && gun ? wpyTtkHtml(id) + '<p class="wpy-note">Normal difficulty, every shot landing.</p>' : arm ? arm + wpyChips(id) : TERM.traits(wpyTraits(id))) + '</div>';
 }
 function wpyAttOpts(slot) { return ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === slot)); }
 /* the attachment editor; keeps 04g's #attPanel contract (.att-b with data-slot/data-att, eight .att-stats rows) */
@@ -349,10 +376,34 @@ function wpyActHtml(id) {
   const kind = wpyKind(id), lk = !isUnlocked(id), eq = !lk && wpyEquipped(id), c = UNLOCK_COST[id], prim = kind === 'primary';
   const equip = lk ? TERM.btn('UNLOCK ' + TERM.cost(c, { sm: true }), { kind: 'amber' + (TERM.afford(c) ? '' : ' poor'), id: 'wpyEquip', key: 'Enter' })
     : eq ? TERM.btn(TERM.CHECK + 'EQUIPPED', { kind: 'green done', id: 'wpyEquip', attrs: ' aria-disabled="true"' })
-    : TERM.btn('EQUIP', { kind: 'amber', id: 'wpyEquip', key: 'Enter' });
-  if (kind === 'armour') return equip;
+    : TERM.btn(WPY.fresh === id ? 'EQUIP NOW' : 'EQUIP', { kind: 'amber' + (WPY.fresh === id ? ' gl-next' : ''), id: 'wpyEquip', key: 'Enter' });
+  if (kind === 'armour') return (lk ? goalPinBtn(id) : '') + equip;
   const cust = WPY.view === 'cust';
+  if (lk) return goalPinBtn(id) + equip; // nothing to customise yet: pin it instead
   return TERM.btn(cust ? 'DONE' : 'CUSTOMIZE', { kind: 'slate' + (cust ? ' on' : ''), id: 'wpyCust', key: 'F', disabled: !prim || lk, attrs: prim ? '' : ' data-tip="Only primaries take attachments"' }) + equip;
+}
+/* under the cards: how far this primary has come and what each level brings, then what is still locked on this tab */
+function wpyMoreHtml(id) {
+  const tab = WPY.tab, cat = wpyCatOf(tab, id).ids, lk = wpyItems(tab).filter(x => !isUnlocked(x) && !cat.includes(x));
+  let h = '';
+  if (wpyKind(id) === 'primary') {
+    const own = isUnlocked(id), k = (SAVE.wpn && SAVE.wpn[id] && SAVE.wpn[id].k) || 0, lv = wpnLevel(id), n = ATT_XP.length, nx = ATT_XP[lv], f = nx == null ? 0 : (k - ATT_XP[lv - 1]) / (nx - ATT_XP[lv - 1]);
+    const say = !own ? 'UNLOCK IT TO START' : nx == null ? 'TOP LEVEL' : (nx - k) + (nx - k === 1 ? ' KILL' : ' KILLS') + ' TO LEVEL ' + (lv + 1);
+    h += '<div class="wpy-lv' + (own ? '' : ' off') + '">' + TERM.div('WEAPON LEVEL ' + lv, '<b>' + say + '</b>') +
+      '<div class="wpy-track" data-tip="One point per kill with it, 20 for every extraction" style="--f:' + ((lv - 1 + f) / (n - 1)).toFixed(3) + '">' + ATT_XP.map((xp, i) => {
+        const parts = Object.keys(ATTACH).filter(a => ATTACH[a].lvl === i + 1);
+        return '<div class="' + (own && i < lv ? 'got' : i === lv ? 'nx' : '') + '"><b>' + (i + 1) + '</b><span>' + parts.map(a => attSvg(a)).join('') + '</span>' + (parts.length ? parts.map(a => '<small>' + ATTACH[a].short + '</small>').join('') : '<small>TOP LEVEL</small>') + '</div>';
+      }).join('') + '</div></div>';
+  }
+  if (lk.length) h += '<div class="wpy-tzs">' + TERM.div('STILL LOCKED') + lk.slice(0, 4).map(x => {
+    const g = goalInfo(x);
+    return '<button class="wpy-tz' + (g.ready ? ' can' : '') + '" data-tz="' + x + '" data-nav aria-label="' + wpyEsc(g.name) + ', locked"><span class="wpy-tzi">' + wpyArt(x, 'thumb', { locked: wpyKind(x) !== 'armour' }) + '</span><span class="wpy-tzn"><b>' + wpyName(x) + '</b><small>' + wpyEsc(wpyTease(x)) + '</small></span><span class="gl-pr">' + goalBar(g.frac) + goalPrice(g) + '</span></button>';
+  }).join('') + '</div>';
+  return h;
+}
+function wpyTease(id) { // one line on why you would want it
+  const k = wpyKind(id);
+  return k === 'armour' ? ARMOUR_WT[ARMOUR_BY_ID[id].wt].name + ' · ' + ARMOUR_PAS[ARMOUR_BY_ID[id].pas].desc.replace(/\.$/, '') : k === 'nade' ? THROWABLES[id].desc : PRIMARY_DESC[id] || SIDEARM_DESC[id] || '';
 }
 /* what you carry, one tile per slot (the open tab's tiles lit); a click opens that item on its tab */
 const WPY_CARRY = [['primary', 'primary', 'PRIMARY'], ['sidearm', 'secondary', 'SIDEARM'], ['melee', 'melee', 'MELEE'], ['nade', 'throwable', 'THROWABLE'], ['armour', 'armour', 'ARMOUR']];
@@ -375,7 +426,7 @@ function weaponryHtml(tab) {
   const id = wpySel(WPY.tab);
   if (WPY.view === 'cust' && (wpyKind(id) !== 'primary' || !isUnlocked(id))) WPY.view = 'stats';
   return '<div class="t-view wpy" data-tab="' + WPY.tab + '"><div class="t-cols" style="--l: 36%">' +
-    '<section class="t-col wpy-l"><div class="wpy-cats" id="wpyCats">' + wpyCatsHtml(WPY.tab) + '</div><div class="t-scroll"><div class="t-grid wpy-grid" id="wpyGrid" role="listbox" data-cat="' + wpyGridCat(WPY.tab) + '" aria-label="' + WPY.tab + '">' + wpyGridHtml(WPY.tab) + '</div></div>' +
+    '<section class="t-col wpy-l"><div class="wpy-cats" id="wpyCats">' + wpyCatsHtml(WPY.tab) + '</div><div class="t-scroll"><div class="t-grid wpy-grid" id="wpyGrid" role="listbox" data-cat="' + wpyGridCat(WPY.tab) + '" aria-label="' + WPY.tab + '">' + wpyGridHtml(WPY.tab) + '</div><div class="wpy-more" id="wpyMore">' + wpyMoreHtml(id) + '</div></div>' +
       '<div class="wpy-carry" id="wpyCarry">' + wpyCarryHtml() + '</div></section>' +
     '<section class="t-col wpy-r">' +
       '<div class="t-stage grid wpy-stage" id="wpyStage" data-wid="' + id + '">' + wpyStageHtml(id) + '</div>' +
@@ -475,7 +526,7 @@ function weaponryRefresh(all) {
     wpyRoot().querySelector('.t-scroll').scrollTop = sc;
     wpyBind(); if (keepKits) wpyKitsOpen(true); else wpyFocus();
     $('tSub').textContent = wpySub(WPY.tab);
-    TERM.chrome(); MTIP.prepare();
+    TERM.chrome(); TERM.foot(); MTIP.prepare();
     return;
   }
   const id = wpySel(WPY.tab), grid = $('wpyGrid'), cat = wpyGridCat(WPY.tab);
@@ -485,7 +536,7 @@ function weaponryRefresh(all) {
     grid.closest('.t-scroll').scrollTop = 0;
   }
   for (const b of root.querySelectorAll('.wpy-card')) { const on = b.dataset.wid === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
-  $('wpyCats').innerHTML = wpyCatsHtml(WPY.tab);
+  $('wpyCats').innerHTML = wpyCatsHtml(WPY.tab); $('wpyMore').innerHTML = wpyMoreHtml(id);
   const stage = $('wpyStage'), swap = stage.dataset.wid !== id;
   stage.innerHTML = wpyStageHtml(id); stage.dataset.wid = id;
   if (swap) { const m = stage.querySelector('.wpy-model'); m.classList.add('swap'); }
@@ -493,6 +544,7 @@ function weaponryRefresh(all) {
   if (WPY.view === 'cust' && (wpyKind(id) !== 'primary' || !isUnlocked(id))) WPY.view = 'stats';
   wpyDetail(id);
   $('wpyAct').innerHTML = wpyActHtml(id);
+  TERM.foot(); // Enter says EQUIP or UNLOCK
   wpyCarryDraw(); wpyStageAfter();
   MTIP.prepare();
 }
@@ -542,7 +594,7 @@ function wpySub(tab) { const ids = wpyItems(tab), own = ids.filter(isUnlocked).l
 function wpySelect(id, quiet, focus) {
   if (!id) return;
   const change = id !== wpySel(WPY.tab);
-  if (change) { WPY.sel[WPY.tab] = id; if (!quiet) { AU.init(); AU.play('beep', 1); } weaponryRefresh(); } // may swap the grid to another category
+  if (change) { WPY.sel[WPY.tab] = id; WPY.fresh = null; if (!quiet) { AU.init(); AU.play('beep', 1); } weaponryRefresh(); } // may swap the grid to another category
   const root = wpyRoot(), card = root && root.querySelector('.wpy-card[data-wid="' + id + '"]');
   if (focus && card) { WPY.quiet = true; card.focus({ preventScroll: true }); WPY.quiet = false; }
   if (card && (focus || change)) card.scrollIntoView({ block: 'nearest' });
@@ -552,10 +604,14 @@ function wpyEquipSel() {
   if (!isUnlocked(id)) {
     const root = wpyRoot();
     if (!TERM.spend(UNLOCK_COST[id], $('wpyEquip'))) { TERM.shake(root.querySelector('.wpy-card.on .wpy-cost')); return false; }
-    SAVE.unlocked.push(id); AU.play('pickup'); TERM.toast('UNLOCKED · ' + wpyName(id));
+    // bought: the reveal, and EQUIP NOW is the next Enter
+    SAVE.unlocked.push(id); saveGame(); AU.play('pickup'); WPY.dirty = true; WPY.fresh = id;
+    weaponryRefresh(true);
+    buyMoment({ stage: $('wpyStage'), id, name: wpyDef(id).name, stamp: 'UNLOCKED', cost: UNLOCK_COST[id] });
+    return true;
   } else if (wpyEquipped(id)) { AU.play('beep', 1); TERM.flash($('wpyEquip'), true); return true; }
   else AU.play(kind === 'primary' ? 'reload' : kind === 'sidearm' ? 'equip' : kind === 'melee' ? 'swing' : kind === 'armour' ? 'reload' : 'nade');
-  SAVE[kind] = id; saveGame(); WPY.dirty = true;
+  SAVE[kind] = id; WPY.fresh = null; saveGame(); WPY.dirty = true;
   weaponryRefresh(true);
   const root = wpyRoot();
   TERM.flash($('wpyStage')); $('wpyStage').classList.add('sweep');
@@ -691,6 +747,7 @@ function weaponryKey(e) {
       else { if (card) wpySelect(card.dataset.wid, true); wpyEquipSel(); }
       return true;
     }
+    case 'KeyX': { const id = wpySel(WPY.tab); if (isUnlocked(id)) return false; if (!e.repeat) goalPin(id); return true; }
     case 'KeyR': if (!e.repeat) wpyCycle(e.shiftKey ? -1 : 1); return true;
     case 'KeyF': if (!e.repeat) wpyCustToggle(); return true;
     case 'KeyP': if (!e.repeat) { AU.init(); AU.play('beep', 2); wpyKitsOpen(true); } return true;
@@ -706,7 +763,7 @@ function weaponryCompare() { // Tab: the frame toggles #shipTerm.t-compare; redr
 function weaponryLeave() {
   cancelAnimationFrame(WPY.solT); WPY.solT = 0; WPY.solDrag = false; WPY.kits = false;
   if (!WPY.dirty) return;
-  WPY.dirty = false;
+  WPY.dirty = false; WPY.fresh = null;
   const lg = $('termLegacy'), old = lg && lg.querySelector('[data-lg="loadout"]');
   if (!old || typeof legacyBriefParts !== 'function') return;
   wpyRoot()?.remove(); // its ids (#attPanel, #compareKit…) would shadow the old section's
@@ -729,6 +786,7 @@ function wpyBind() {
     }
     const cfg = t.closest('[data-cfg]'); if (cfg) { const id = wpySel(WPY.tab); if (cfgSwitch(id, +cfg.dataset.cfg)) { saveGame(); AU.init(); AU.play('equip'); wpyCfgShown(id); } return; }
     const cr = t.closest('[data-carry]'); if (cr) { wpyCarryGo(cr.dataset.carry); return; }
+    const tz = t.closest('[data-tz]'); if (tz) { wpySelect(tz.dataset.tz, false, true); return; }
     const tr = t.closest('[data-trim]'); if (tr) { wpyTrim(tr.dataset.trim); return; }
     const att = t.closest('#attPanel [data-att]'); if (att) { WPY.cur = [ATT_SLOTS.findIndex(([s]) => s === att.dataset.slot), wpyAttOpts(att.dataset.slot).indexOf(att.dataset.att)]; wpyFit(wpySel(WPY.tab), att.dataset.slot, att.dataset.att); return; }
     const b = t.closest('button'); if (!b) return;
@@ -791,18 +849,18 @@ function wpyBind() {
 
 TERM.add('weaponry', {
   title: 'WEAPONRY', short: 'ARMORY', order: 20, glyph: WPY_GLYPH,
-  tabs: WPY_TABS,
+  tabs: () => goalTabs('weaponry', WPY_TABS),
   sub: tab => wpySub(tab),
   cats: tab => wpyRoster(tab).map(c => [c.id, c.name]),
   render: tab => weaponryHtml(tab),
-  bind: () => wpyBind(),
+  bind: () => { wpyBind(); goalLook('weaponry', WPY.tab); },
   leave: () => weaponryLeave(),
   onKey: e => weaponryKey(e),
   onCat: cat => { const c = wpyRoster(WPY.tab).find(x => x.id === cat); if (c) wpySelect(c.ids.includes(wpySel(WPY.tab)) ? wpySel(WPY.tab) : c.ids.find(wpyEquipped) || c.ids[0], true, true); },
   compare: () => true,
   onCompare: () => weaponryCompare(),
   hints: tab => tab === 'primary' ? [['R', 'Cycle config'], ['F', 'Customize'], ['G', 'Test fire']] : tab === 'armour' ? [['R', 'Cycle trim'], ['P', 'Presets']] : tab === 'melee' ? [['P', 'Presets']] : [['G', 'Test fire'], ['P', 'Presets']],
-  select: () => 'Equip',
+  select: tab => isUnlocked(wpySel(tab)) ? 'Equip' : 'Unlock',
   back: () => {
     if (WPY.kits) { wpyKitsOpen(false); wpyFocus(); return true; }
     if (WPY.view === 'cust') { wpyCustToggle(false); return true; }
