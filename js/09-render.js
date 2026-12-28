@@ -1083,6 +1083,7 @@ function drawCrosshair() {
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = CM.ready ? CM.ready.tint : '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2); // centre dot
   { const p = G.player, wp = !CM.ready && p && !p.dead ? curWeapon() : null;
     if (wp && wp.def.w2 && w2Cross(x, y, bl, p, wp)) { /* charge, heat or clip ring (04e-weapons2) */ }
+    else if (wp && wp.def.cross && wp.def.cross(x, y, bl, p, wp)) { /* gear packs (02c) */ }
     else if (wp && wp.def.mag > 1 || wp && p.reloadT > 0) {
       const R = 22 + bl, a0 = Math.PI * 0.38, span = Math.PI * 0.76; // an arc on the right of the crosshair, filling bottom to top
       const f = p.reloadT > 0 ? 1 - p.reloadT / (p.reloadMax || wp.def.reload) : wp.ammo / wp.def.mag;
