@@ -21,7 +21,7 @@ const AIM = {
   foe: null, hard: false, danger: false, friend: false, bx: 0, by: 0, // first enemy on it, armour stops it, blast reaches you, colonists; where an explosive goes off
   dr: 0, tg: null, tgT: 0, tgHp: 0 // drawn heading of heavy guns; the heavy in the health arc
 };
-const AIMK = { in: 0.18, off: 0.13, lead: 0.5, zoom: 0.88, spread: 0.6, walk: 0.62, settle: 22, sway: 0.5, lag: 15, lagMax: 0.3 };
+const AIMK = { in: 0.18, off: 0.13, lead: 0.5, zoom: 0.88, spread: 0.6, walk: 0.62, settle: 22, sway: 0.5, lag: 19, lagMax: 0.3 };
 const AIM_MARK = { bounce: { t: 0, n: 0, pop: 0 }, half: { t: 0, n: 0, pop: 0 }, hit: { t: 0, n: 0, pop: 0 }, crit: { t: 0, n: 0, pop: 0 }, kill: { t: 0, n: 0, pop: 0, big: false } }; // weakest first: the last live one is drawn
 const AIM_LIFE = { bounce: 0.2, half: 0.18, hit: 0.18, crit: 0.24, kill: 0.4 };
 const AIM_COL = { bounce: '#c3cfdd', half: '#c3cfdd', hit: '#ffffff', crit: '#ffbf42' };
@@ -48,8 +48,14 @@ function aimClear() { for (const q in AIM_MARK) AIM_MARK[q].t = 0; AIM.tgT = 0; 
 function aimLead() { return 0.22 + (AIMK.lead - 0.22) * AIM.k; }
 function aimSpread() { return 1 + (AIMK.spread - 1) * AIM.k; }
 function aimWalk() { return 1 + (AIMK.walk - 1) * AIM.k; }
-/* the whole angle shots of this gun scatter over right now */
-function aimCone(d) { return (d.spread || 0) * (injured('arm') ? INJ.armSpread : 1) * aimSpread(); }
+/* the whole angle shots of this gun scatter over right now. Every shot on foot asks aimOff, the crosshair draws aimCone: they can't disagree.
+   gunMul = the cone opening in a burst (04n-gun), diveSteady = firing from a dive or lying down (04n-dive) */
+function aimCone(d) {
+  const w = curWeapon(); return (d.spread || 0) * (injured('arm') ? INJ.armSpread : 1) * aimSpread() *
+    (typeof gunMul === 'function' && w.def === d ? gunMul(w) : 1) * (typeof diveSteady === 'function' ? diveSteady(G.player) : 1);
+}
+function aimOff(d) { return (Math.random() - 0.5) * aimCone(d); }
+function aimBloom() { return typeof gunBloom === 'function' ? Math.max(0, G.bloom - gunBloom(curWeapon())) : G.bloom; } // the part of the bloom that isn't in the cone already
 
 /* ---------- the line of fire ---------- */
 function aimLook(p, dt) {
@@ -107,7 +113,7 @@ function aimMark(kind, n) { const m = AIM_MARK[kind]; if (!m) return; m.n = m.t 
 /* after one of your grenades or rockets went off: what it did, as one mark. k0 = G.kills before it */
 function aimBlast(x, y, r, k0) {
   let big = null;
-  for (const a of G.aliens) if (a.flash >= 0.079 && d2(a.x, a.y, x, y) < (r + a.r + 4) ** 2 && (!big || a.r > big.r)) big = a;
+  for (const a of G.aliens) if (a.flash > 0.03 && d2(a.x, a.y, x, y) < (r + a.r + 4) ** 2 && (!big || a.r > big.r)) big = a;
   if (big) aimHit(big, 'hit'); // heavies: the health arc too
   const k = G.kills - k0 - (big && big.hp <= 0 ? 1 : 0); if (k > 0) { G.hitMark.t = 0.18; G.hitMark.kill = true; aimMark('kill', k); }
 }
@@ -152,7 +158,7 @@ function drawCrosshair() {
     ctx.strokeStyle = 'rgba(255,90,70,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(mouse.sx, mouse.sy, 4, 0, TAU); ctx.moveTo(mouse.sx, mouse.sy); ctx.lineTo(x, y); ctx.stroke(); // a faint mark where you point, tied to where the shot goes
   }
   ctx.lineCap = 'butt';
-  const wp = !CM.ready && !p.mech && !p.car && !p.emp && p.dropT <= 0 ? curWeapon() : null, d = wp && wp.def, live = !!wp && G.t - A.at < 0.05, bl = G.bloom;
+  const wp = !CM.ready && !p.mech && !p.car && !p.emp && p.dropT <= 0 ? curWeapon() : null, d = wp && wp.def, live = !!wp && G.t - A.at < 0.05, bl = wp ? aimBloom() : G.bloom;
   let R = 22 + bl; // of the magazine ring
   if (!wp) { // a strike beacon in hand, or a vehicle's guns
     const col = CM.ready ? CM.ready.tint : '#fff';

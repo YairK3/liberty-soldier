@@ -49,7 +49,7 @@ try {
     check(H.hit.hit === 1 && !H.hit.kill && H.kill.kill === 1 && H.bounce.bounce === 1 && !H.bounce.hit, 'hit, kill and ricochet marks', H);
     check(H.pellets.hit + H.pellets.crit >= 4, 'pellets that land together make one strong mark', H);
     check(H.rocket.kill === 1 && H.heavy.tg === 'brute' && H.heavy.t && !H.gone.hit && !H.gone.t, 'blasts mark too, heavies show their health, all of it fades', H);
-    const D = await page.evaluate(() => { const p = LAB(), o = {}, live = () => HITDIR.filter(h => h.t > 0).map(h => ({ a: +h.ang.toFixed(2), amt: Math.round(h.amt) }));
+    const D = await page.evaluate(() => { const p = LAB(); TICK(1); const o = {}, live = () => HITDIR.filter(h => h.t > 0).map(h => ({ a: +h.ang.toFixed(2), amt: Math.round(h.amt) }));
       aimHurt(p.x + 100, p.y, 10); aimHurt(p.x + 100, p.y + 20, 10); o.same = live(); aimHurt(p.x - 100, p.y, 5); o.two = live(); p.y += 100; TICK(1); o.moved = live(); for (let i = 0; i < 9; i++) aimHurt(p.x + Math.cos(i) * 90, p.y + Math.sin(i) * 90, 4); o.n = live().length; draw(1 / 60); TICK(90); o.end = live().length; return o; });
     check(D.same.length === 1 && D.same[0].amt === 20 && D.two.length === 2 && D.moved[0].a < -0.5 && D.n <= 4 && D.end === 0, 'damage from one side adds up in one arrow that keeps pointing at its source', D);
     const P = await page.evaluate(() => { const p = LAB(), o = {}; o.dead = aimPad(0.1, 0.1); MOB('skitter', 250, 0); const c = a => { aimPad(Math.cos(a), Math.sin(a)); return Math.atan2(AIM_PAD.y, AIM_PAD.x); };

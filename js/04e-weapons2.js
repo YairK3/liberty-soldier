@@ -152,7 +152,7 @@ function w2Overheat(p, w) {
 }
 /* a projectile shot (tube and autocannon), with the same feel as the generic weapons */
 function w2Shot(p, w, d) {
-  const mx = p.x + Math.cos(p.ang) * 20, my = p.y + Math.sin(p.ang) * 20, a = p.ang + (Math.random() - 0.5) * aimCone(d);
+  const mx = p.x + Math.cos(p.ang) * 20, my = p.y + Math.sin(p.ang) * 20, a = p.ang + aimOff(d);
   const b = fireBullet(mx, my, a, d.speed, d.dmg, 0, d.range / d.speed, d.blast, d.color);
   if (b && d.blast) armAt(b, mx, my, d.blast.r + 20, d.range); // bursts at the crosshair (04-entities)
   if (b) { b.pen = d.pen; b.impact = d.impact || 0; b.ipen = d.ipen || 0; b.ff = d.ff == null ? null : d.ff; b.pb = 16; b.src = d.w2 === 'tube' ? 'your own Gavel' : 'your own autocannon'; }

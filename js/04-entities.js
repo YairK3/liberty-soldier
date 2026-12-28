@@ -450,7 +450,7 @@ function updatePlayer(dt) {
         let a = p.ang;
         if (d.arc) { fireArc(p, d, mx2, my2); G.shots++; }
         else for (let pi = 0; pi < (d.pellets || 1); pi++) { // the scattergun fires several pellets
-          a = p.ang + (Math.random() - 0.5) * aimCone(d);
+          a = p.ang + aimOff(d);
           const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : d.pellets ? rand(0.85, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
           if (nb && d.blast) { nb.src = 'your ' + d.name; armAt(nb, mx2, my2, d.blast.r + 20, d.range); } // explosive rounds burst at the crosshair
           if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; nb.impact = d.impact || 0; if (d.pierce) nb.hits = []; nb.pb = 16; nb.att = p.cur === 0; nb.loud = !d.flame && !gunSuppressed(d); } // pb: also checks the 16 units between the body and the muzzle
