@@ -628,7 +628,7 @@ const AU = (() => {
       if (on && mood.biome === 'hive' && now > nextClick) { nextClick = now + 3 + Math.random() * 6; for (let i = 0; i < 3; i++) hiss(0.02, 0.025, 3000 + Math.random() * 1500, 8, 1, i * 0.06 + Math.random() * 0.05, 'bandpass'); }
       if (on && mood.nest != null && mood.nest < 750 && now > nextThrob) { nextThrob = now + 1.15; tone(52, 0.3, 'sine', 0.22 * (1 - mood.nest / 750), 0.6); } // nearer = louder
     }
-    mus.g.gain.setTargetAtTime(now < muffleUntil ? 0.03 : 0.06, now, now < muffleUntil ? 0.05 : 0.5); // the music ducks under big blasts
+    mus.g.gain.setTargetAtTime((now < muffleUntil ? 0.03 : 0.06) * (mus.boss > 0.03 ? 1 - 0.9 * (mus.hush || 0) : 1), now, now < muffleUntil ? 0.05 : 0.5); // the music ducks under big blasts
     mus.ten += ((mood.tension || 0) - mus.ten) * Math.min(1, dt * 0.7); // stealth: a bug is getting suspicious
     mus.boss += ((mood.boss ? 1 : 0) - mus.boss) * Math.min(1, dt * 0.6); // a Cantor or Bile Titan is near
     mus.fin += ((mood.final ? 1 : 0) - mus.fin) * Math.min(1, dt * 2); // the last seconds of the extraction countdown
@@ -676,6 +676,6 @@ const AU = (() => {
   }
   /* for other sound files (01c-boss-audio): the synth helpers and the tables; fn may return { music } */
   const BX = { music: null };
-  function ext(fn) { Object.assign(BX, fn({ S, K, GAP, LOOP_DEF, TUNE, priority, tone, hiss, thump, clank, click, pops, grit, src, lfo, crackle, smp, has, dest, get ctx() { return ctx; }, get noise() { return noise; } }) || {}); }
+  function ext(fn) { Object.assign(BX, fn({ S, K, ELARG, GAP, LOOP_DEF, TUNE, priority, tone, hiss, thump, clank, click, pops, grit, src, lfo, crackle, smp, has, dest, get ctx() { return ctx; }, get noise() { return noise; } }) || {}); }
   return { ext, init, resetField, play, loop, tune, muffle, update, applyVol, names: () => Object.keys(S), loaded: () => Object.keys(SMP).length + '/' + Object.keys(BANK).length, get ctx() { return ctx; } };
 })();

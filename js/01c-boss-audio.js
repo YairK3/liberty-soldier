@@ -9,12 +9,14 @@
      auditcharge(sec) the beam charges (1.2 s)                        finalnotice     one shell out of a chimney
      legbreak        a leg gives way                                  overload        the furnace siren
      bossphase(n)    a new phase: roar and brass                      bossdeath       the end of it
+     harpoon         the Marshal's harpoon leaves its gun               crashstun       a big charge ends in a rock
+     cantorsing(n)   the Cantor sings, n = 0, 1, 2                    shieldhit(1), shieldbreak(1)   the Marshal's shield (no number: the soldier's own, as before)
      thumper         one beat of a Warden thumper                     tankburst       a coolant tank goes
    AU.loop('auditbeam', vol, x, y) and AU.loop('thumper', vol, x, y): every frame while they run. AU.tune('auditbeam', 0..1) = how hot.
    Music: with a colossus or mini-boss near, a layer per phase (heartbeat and low pulse, then a driving line, then double time with choir or anvils);
    it drops to one held note while the boss is staggered and to nothing when it dies. */
 AU.ext(A => {
-  const { S, GAP, LOOP_DEF, TUNE, priority, tone, thump, clank, click, pops, grit, src, lfo, crackle, dest } = A, now = () => A.ctx.currentTime;
+  const { S, K, ELARG, GAP, LOOP_DEF, TUNE, priority, tone, thump, clank, click, pops, grit, src, lfo, crackle, dest } = A, now = () => A.ctx.currentTime;
   function hiss(dur, vol, freq, q, slide, delay, type, out, att) { // 01a's, but looped: these run longer than its second of noise
     const t0 = now() + (delay || 0), s = A.ctx.createBufferSource(), f = A.ctx.createBiquadFilter(), g = A.ctx.createGain(); s.buffer = A.noise; s.loop = true;
     f.type = type || 'lowpass'; f.Q.value = q || 1; f.frequency.setValueAtTime(freq, t0); if (slide) f.frequency.exponentialRampToValueAtTime(Math.max(40, freq * slide), t0 + dur);
@@ -49,7 +51,7 @@ AU.ext(A => {
     bosswave() { tone(64, 0.7, 'sine', 0.55, 0.5); hiss(1.5, 0.42, 240, 0.9, 4.5, 0, 'bandpass', null, 0.12); hiss(1.3, 0.16, 1500, 1, 2, 0.05, 'bandpass', null, 0.3); pops(6, 1, 700, 0.07, 0.1); },
     undertow(T) { // stone grinding on stone, sinking
       T = T || 2.5; const g = A.ctx.createGain(), l = A.ctx.createOscillator(), lg = A.ctx.createGain(), t0 = now(); g.gain.value = 0.7; lg.gain.value = 0.3; l.type = 'triangle'; l.frequency.setValueAtTime(5, t0); l.frequency.linearRampToValueAtTime(13, t0 + T); l.connect(lg); lg.connect(g.gain); l.start(t0); l.stop(t0 + T + 0.1); g.connect(dest());
-      tone(74, T, 'sawtooth', 0.13, 0.42, 0, g, T * 0.5); tone(49, T, 'sine', 0.42, 0.55, 0, g, T * 0.6); hiss(T, 0.5, 210, 2.4, 0.45, 0, 'bandpass', g, T * 0.55); hiss(T, 0.12, 900, 3, 0.35, 0, 'bandpass', g, T * 0.7);
+      tone(74, T, 'sawtooth', 0.1, 0.42, 0, g, T * 0.5); tone(49, T, 'sine', 0.3, 0.55, 0, g, T * 0.6); hiss(T, 0.38, 210, 2.4, 0.45, 0, 'bandpass', g, T * 0.55); hiss(T, 0.12, 900, 3, 0.35, 0, 'bandpass', g, T * 0.7);
       for (let i = 0; i < 9; i++) hiss(0.09, 0.14, rand(260, 620), 3, 0.5, Math.pow(Math.random(), 0.6) * T * 0.92, 'bandpass', grit(2));
     },
     mawsnap() { // jaws like a gate slamming: a rush of air, bone on bone, the ground under it
@@ -71,7 +73,7 @@ AU.ext(A => {
     },
     stomp() { hiss(0.05, 0.75, 1500, 1, 0.4, 0, 'lowpass', grit(4)); tone(46, 0.85, 'sine', 0.85, 0.45); clank(118, 0.24); clank(263, 0.1, 0.03); hiss(0.8, 0.45, 420, 0.8, 0.14, 0.01); hiss(0.5, 0.12, 3200, 1, 0.4, 0.12, 'highpass'); },
     auditcharge(T) { // the furnace draws breath: a rising whine, clicks closing up
-      T = T || 1.2; tone(95, T, 'sawtooth', 0.1, 6.5, 0, null, T * 0.9); tone(190.6, T, 'square', 0.03, 6.5, 0, null, T * 0.9); hiss(T, 0.2, 500, 3, 7, 0, 'bandpass', null, T * 0.9); for (let i = 0; i < 9; i++) click(1200 + i * 130, 0.07, T * (1 - Math.pow(1 - i / 9, 1.7))); tone(52, T, 'sine', 0.3, 1.4, 0, null, T * 0.7);
+      T = T || 1.2; tone(95, T, 'sawtooth', 0.1, 6.5, 0, null, T * 0.9); tone(190.6, T, 'square', 0.03, 6.5, 0, null, T * 0.9); hiss(T, 0.2, 500, 3, 7, 0, 'bandpass', null, T * 0.9); for (let i = 0; i < 9; i++) click(1200 + i * 130, 0.07, T * (1 - Math.pow(1 - i / 9, 1.7))); tone(52, T, 'sine', 0.2, 1.4, 0, null, T * 0.7);
     },
     finalnotice() { tone(78, 0.4, 'sine', 0.75, 0.42); hiss(0.1, 0.55, 900, 1, 0.35, 0, 'lowpass', grit(3)); hiss(0.45, 0.26, 330, 4, 0.55, 0.01, 'bandpass'); clank(196, 0.09, 0.02); hiss(0.8, 0.09, 2400, 2, 1.8, 0.06, 'bandpass', null, 0.3); }, // a chimney coughs a shell
     legbreak() { // steel giving way in three bites, then the weight
@@ -82,14 +84,27 @@ AU.ext(A => {
       beast(74, 1.5, 0.6, 0.5); beast(112, 1.1, 0.26, 0.62, 0.12); quake(1.6, 0.5); const f = n === 3 ? 77.8 : 73.4; for (const [m, v] of [[1, 0.11], [1.5, 0.07], [2.12, 0.05]]) tone(f * m, 1.5, 'sawtooth', v, 0.98, 0.1, null, 0.18); if (n === 3) choir(311, 1.3, 0.07, 0.25, 0.94);
     },
     bossdeath() { // a last cry that runs out of air, blows inside the body, then silence and one low bell
-      beast(98, 2.2, 0.55, 0.28); choir(220, 2.3, 0.1, 0.1, 0.5); hiss(0.08, 0.7, 1500, 1, 0.4, 0, 'lowpass', grit(4)); tone(48, 1.4, 'sine', 0.75, 0.45); pops(12, 1.8, 700, 0.12, 0.3); quake(2, 0.55, 1.5); tone(43, 1.6, 'sine', 0.75, 0.6, 1.95); [146.8, 220, 293.7].forEach(f => tone(f, 2.4, 'sine', 0.06, 0.995, 2.15, null, 0.02));
+      beast(98, 2.2, 0.55, 0.28); choir(220, 2.3, 0.1, 0.1, 0.5); hiss(0.08, 0.7, 1500, 1, 0.4, 0, 'lowpass', grit(4)); tone(48, 1.4, 'sine', 0.75, 0.45); pops(12, 1.8, 700, 0.12, 0.3); quake(2, 0.36, 1.5); tone(43, 1.6, 'sine', 0.45, 0.6, 1.95); [146.8, 220, 293.7].forEach(f => tone(f, 2.4, 'sine', 0.06, 0.995, 2.15, null, 0.02));
     },
     thumper() { tone(62, 0.42, 'sine', 0.85, 0.5); tone(124, 0.1, 'triangle', 0.3, 0.5); hiss(0.05, 0.4, 900, 1, 0.4, 0, 'lowpass', grit(3)); clank(236, 0.06, 0.03); hiss(0.3, 0.1, 2600, 1.2, 0.4, 0.14, 'highpass', null, 0.03); }, // the ram falls, the piston sighs
     tankburst() { hiss(0.05, 0.8, 2600, 0.9, 0.5, 0, 'bandpass', grit(4)); clank(305, 0.22); clank(188, 0.14, 0.05); tone(84, 0.4, 'sine', 0.5, 0.45); hiss(1.9, 0.42, 5200, 0.8, 0.35, 0.02, 'highpass', null, 0.04); hiss(1.3, 0.3, 1500, 1, 0.3, 0.02, 'bandpass'); for (let i = 0; i < 8; i++) tone(rand(1700, 3900), 0.16, 'sine', 0.03, 0.75, 0.25 + i * 0.11); }, // cold gas, and the ice it leaves
+    harpoon() { // a gas gun, then a long cable singing out behind the bolt
+      hiss(0.05, 0.85, 1900, 0.9, 0.4, 0, 'bandpass', grit(4)); tone(72, 0.35, 'sine', 0.6, 0.45); clank(268, 0.14, 0.01); hiss(0.55, 0.2, 2600, 5, 0.45, 0.04, 'bandpass', null, 0.04); for (let i = 0; i < 11; i++) hiss(0.022, 0.13, 3300 - i * 130, 6, 0.8, 0.06 + i * 0.038, 'bandpass'); tone(1260, 0.5, 'triangle', 0.035, 0.5, 0.05);
+    },
+    crashstun() { // rock and bone; stones roll off; a dazed groan
+      hiss(0.08, 0.9, 1400, 1, 0.35, 0, 'lowpass', grit(4)); tone(54, 0.8, 'sine', 0.8, 0.42); tone(140, 0.16, 'triangle', 0.4, 0.4); hiss(0.7, 0.4, 520, 0.8, 0.2, 0.02); pops(8, 0.9, 1100, 0.09, 0.1); beast(58, 0.9, 0.16, 0.55, 0.28);
+    },
+    cantorsing(n) { // thinner and higher than the Diapason: one throat that splits in two
+      const f = [220, 246.9, 261.6][(n | 0) % 3], ee = [[420, 8, 1], [1900, 12, 0.5], [2700, 12, 0.3]]; choir(f, 1.35, 0.15, 0, 0.97, null, ee); choir(f, 1.3, 0.12, 0.05, 1.19, null, ee); choir(f / 2, 1.3, 0.1, 0, 0.985); tone(f * 4.02, 0.9, 'sine', 0.025, 1.04, 0.15, null, 0.3); hiss(1.2, 0.07, 1700, 2, 1.4, 0.05, 'bandpass', null, 0.5);
+    },
     auditbeam() { hiss(0.1, 0.6, 3200, 1, 0.5, 0, 'bandpass', grit(4)); tone(640, 0.5, 'sawtooth', 0.12, 0.25); tone(58, 0.7, 'sine', 0.6, 0.6); }, // the beam strikes; the loop carries it on
   });
-  Object.assign(GAP, { bosswarn: 0.28, bosswave: 0.25, undertow: 0.8, mawsnap: 0.25, song: 0.3, bodyslam: 0.5, platecrack: 0.12, bossstagger: 1, horn: 1.5, stomp: 0.15, auditcharge: 0.6, auditbeam: 0.4, finalnotice: 0.09, legbreak: 0.5, overload: 1.5, bossphase: 1.5, bossdeath: 2, thumper: 0.25, tankburst: 0.15 });
-  for (const k of ['bosswarn', 'bossphase', 'horn', 'undertow', 'auditcharge', 'overload']) priority.add(k); // heard through a muffled mix, and the music steps back for them
+  /* shieldhit and shieldbreak belong to the soldier's shield; with an argument they are a boss's: thick plate under a charged field */
+  const own = { shieldhit() { clank(rand(380, 440), 0.13); tone(rand(150, 175), 0.14, 'triangle', 0.24, 0.6); hiss(0.05, 0.3, 2900, 1.5, 0.6, 0, 'bandpass', grit(2)); tone(1480, 0.22, 'sine', 0.05, 0.85); },
+    shieldbreak() { hiss(0.06, 0.8, 2600, 0.9, 0.5, 0, 'bandpass', grit(4)); clank(330, 0.22); clank(214, 0.18, 0.09); clank(142, 0.15, 0.2); for (let i = 0; i < 9; i++) tone(rand(1300, 3900), 0.28, 'triangle', 0.045, 0.7, 0.02 + i * 0.03); tone(320, 0.7, 'sawtooth', 0.1, 0.16, 0.02); tone(58, 0.8, 'sine', 0.65, 0.5); hiss(0.7, 0.2, 5200, 1, 0.25, 0.04, 'highpass'); } };
+  for (const k in own) { const s0 = S[k], k0 = K[k]; ELARG.add(k); S[k] = v => v ? own[k]() : s0(v); if (k0) K[k] = v => v ? false : k0(v); }
+  Object.assign(GAP, { harpoon: 0.1, crashstun: 0.25, cantorsing: 0.3, bosswarn: 0.28, bosswave: 0.25, undertow: 0.8, mawsnap: 0.25, song: 0.3, bodyslam: 0.5, platecrack: 0.12, bossstagger: 1, horn: 1.5, stomp: 0.15, auditcharge: 0.6, auditbeam: 0.4, finalnotice: 0.09, legbreak: 0.5, overload: 1.5, bossphase: 1.5, bossdeath: 2, thumper: 0.25, tankburst: 0.15 });
+  for (const k of ['bosswarn', 'bossphase', 'horn', 'undertow', 'auditcharge', 'overload', 'harpoon']) priority.add(k); // heard through a muffled mix, and the music steps back for them
 
   LOOP_DEF.auditbeam = { make(g) { // a furnace door held open: a tearing roar over a mains hum, with sparks
     const c = A.ctx, n = src(true), b = c.createBiquadFilter(), n2 = src(true), l = c.createBiquadFilter(), lg = c.createGain(), f = c.createBiquadFilter(), fg = c.createGain(), os = [];
@@ -115,8 +130,8 @@ AU.ext(A => {
   }
   function music(mus, d, st, bus) {
     const b = boss(), v = mus.boss, dead = G.t - deadT < 4 && G.t >= deadT;
-    if (!b && !dead) return false; // a Bile Titan or the like: 01a's own pulse
-    const stag = dead || b.stag > 0; quiet += ((stag ? 1 : 0) - quiet) * (stag ? 0.75 : 0.45);
+    if (!b && !dead) { quiet = mus.hush = 0; return false; } // a Bile Titan or the like: 01a's own pulse
+    const stag = dead || b.stag > 0; quiet += ((stag ? 1 : 0) - quiet) * (stag ? 0.75 : 0.45); mus.hush = quiet;
     if (stag) mus.rhythm *= 0.25; // the fight's drum stops too
     if (dead) return true;
     const k = v * (1 - quiet), ph = b.phaseT > 0 ? 1 : b.phase || 1, iron = b.kind === 'foundry' || b.kind === 'marshal', tn = (f, dur, ty, vol, sl, at, a) => { if (vol > 0.002) tone(f, dur, ty, vol, sl, d + (at || 0), bus, a); };

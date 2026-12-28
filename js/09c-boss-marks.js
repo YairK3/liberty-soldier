@@ -124,7 +124,8 @@ function mkCall(x, y, r, f, col) {
 function mkHold(z) {
   const left = clamp(1 - (z.t - z.tell) / z.hold, 0, 1), a = Math.min(1, left * 5), c = z.col, S = SCALE, fl = 0.85 + 0.1 * Math.sin(G.t * 21 + z.x) + 0.05 * Math.sin(G.t * 47);
   ctx.beginPath(); mkShape(z, 1); ctx.fillStyle = 'rgba(16,5,4,' + 0.24 * a + ')'; ctx.fill(); ctx.fillStyle = 'rgba(' + c + ',' + 0.3 * fl * a + ')'; ctx.fill();
-  ctx.beginPath(); mkTeeth(z); ctx.fillStyle = 'rgba(' + mkCol(c, 0.4) + ',' + 0.75 * fl * a + ')'; ctx.fill();
+  ctx.beginPath(); mkTeeth(z, 1); ctx.fillStyle = 'rgba(' + mkCol(c, 0.1) + ',' + 0.7 * fl * a + ')'; ctx.fill();
+  ctx.beginPath(); mkTeeth(z, 0.55); ctx.fillStyle = 'rgba(' + mkCol(c, 0.65) + ',' + 0.8 * fl * a + ')'; ctx.fill();
   mkEdge(() => mkShape(z, 1), c, 0.7 * a, Math.max(1.4, 1.8 * S));
   mkEdge(() => { // what is left of it
     if (z.k === 'disc') mkRing(z.x, z.y, z.r, -Math.PI / 2, -Math.PI / 2 + TAU * left);
@@ -132,12 +133,17 @@ function mkHold(z) {
     else { const co = Math.cos(z.ang), s = Math.sin(z.ang), m = z.len / 2, q = m * left; for (const v of [-1, 1]) { const x = z.x + co * m - s * z.w / 2 * v, y = z.y + s * m + co * z.w / 2 * v; mkTo(x - co * q, y - s * q, x + co * q, y + s * q, true); } }
   }, mkCol(c, 0.25), a, Math.max(3, 4.5 * S));
 }
-function mkTeeth(z) { // flames licking in from the outline
-  const tr = (x, y, tx, ty, nx, ny, h) => { ctx.moveTo(mkX(x - tx * 9), mkY(x - tx * 9, y - ty * 9)); ctx.lineTo(mkX(x + nx * h), mkY(x + nx * h, y + ny * h)); ctx.lineTo(mkX(x + tx * 9), mkY(x + tx * 9, y + ty * 9)); ctx.closePath(); };
-  const H = i => 9 + 9 * Math.abs(Math.sin(i * 2.4 + G.t * (5 + i % 3)));
-  if (z.k === 'lane') { const c = Math.cos(z.ang), s = Math.sin(z.ang), n = Math.max(2, Math.floor(z.len / 26)); for (let i = 0; i < n; i++) for (const v of [-1, 1]) { const d = (i + 0.5) / n * z.len; tr(z.x + c * d - s * z.w / 2 * v, z.y + s * d + c * z.w / 2 * v, c, s, s * v, -c * v, Math.min(z.w * 0.4, H(i + v))); } return; }
-  const a0 = z.k === 'cone' ? z.ang - z.half : 0, w = z.k === 'cone' ? z.half * 2 : TAU, n = Math.max(3, Math.floor(w * z.r / 26));
-  for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) / n * w, c = Math.cos(a), s = Math.sin(a); tr(z.x + c * z.r, z.y + s * z.r, -s, c, -c, -s, Math.min(z.r * 0.4, H(i))); }
+function mkTeeth(z, k) { // flames licking in from the outline (k: how much of them, the bright heart is smaller)
+  const V = V25.on, lift = V ? V25.KZ * 0.8 : 0; // in 2.5D they stand up
+  const fl = (x, y, tx, ty, nx, ny, i, lim) => {
+    const u = Math.sin(i * 2.4 + G.t * (5 + (i % 3 + 3) % 3)), h = Math.min(lim, (15 + 13 * Math.abs(u)) * k), w = 8 * k, b = Math.sin(i * 5.1 + G.t * 7) * 6 * k;
+    const ax = x - tx * w, ay = y - ty * w, bx = x + tx * w, by = y + ty * w, cx = x + nx * h + tx * b, cy = y + ny * h + ty * b, mx = nx * h * 0.3, my = ny * h * 0.3, X = mkX(cx), Y = mkY(cx, cy) - h * lift * SCALE;
+    ctx.moveTo(mkX(ax), mkY(ax, ay)); ctx.quadraticCurveTo(mkX(ax + mx + tx * w * 0.5), mkY(ax + mx, ay + my + ty * w * 0.5), X, Y); ctx.quadraticCurveTo(mkX(bx + mx - tx * w * 0.1), mkY(bx + mx, by + my - ty * w * 0.1), mkX(bx), mkY(bx, by)); ctx.closePath();
+  };
+  if (z.k === 'lane') { const c = Math.cos(z.ang), s = Math.sin(z.ang), n = Math.max(2, Math.floor(z.len / 21)); for (let i = 0; i < n; i++) for (const v of [-1, 1]) { const d = (i + 0.5) / n * z.len; fl(z.x + c * d - s * z.w / 2 * v, z.y + s * d + c * z.w / 2 * v, c, s, s * v, -c * v, i * 2 + v, z.w * 0.45); } return; }
+  const a0 = z.k === 'cone' ? z.ang - z.half : 0, w = z.k === 'cone' ? z.half * 2 : TAU, n = Math.max(3, Math.floor(w * z.r / 21));
+  for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) / n * w, c = Math.cos(a), s = Math.sin(a); fl(z.x + c * z.r, z.y + s * z.r, -s, c, -c, -s, i, z.r * 0.4); }
+  if (z.k === 'cone') for (const v of [-1, 1]) { const a = z.ang + v * z.half, c = Math.cos(a), s = Math.sin(a), m = Math.floor(z.r / 24); for (let i = 1; i < m; i++) { const d = i / m * z.r; fl(z.x + c * d, z.y + s * d, c, s, s * v, -c * v, i + v * 40, d * z.half * 0.6); } }
 }
 
 /* ---------- waves ---------- */
@@ -155,16 +161,27 @@ function mkWave(z) { // a ridge of thrown ground with a burning crest; in 2.5D i
   const strip = (r0, w0, r1, w1) => { // a ribbon between two wobbling rings
     for (const q of [0, 1]) { for (let j = 0; j <= n; j++) { const i = q ? (n - j) % n : j % n, r = q ? r1 + w1 * W.h[i] : r0 + w0 * W.h[i], x = z.x + W.c[i] * r, y = z.y + W.s[i] * r; if (j) ctx.lineTo(mkX(x), mkY(x, y)); else ctx.moveTo(mkX(x), mkY(x, y)); } ctx.closePath(); }
   };
-  ctx.beginPath(); mkRing(z.x, z.y, Math.max(4, R - b * 1.15)); ctx.strokeStyle = 'rgba(16,8,6,' + 0.2 * a + ')'; ctx.lineWidth = b * 1.5 * S; ctx.stroke(); // churned ground behind it
-  ctx.beginPath(); mkRing(z.x, z.y, R); ctx.strokeStyle = 'rgba(12,5,4,' + 0.5 * a + ')'; ctx.lineWidth = b * S; ctx.stroke(); // the exact band that hits
-  ctx.beginPath(); strip(R - b * 0.42, 6, R + b * 0.26, b * 0.34); ctx.fillStyle = mkEarth(pal, a); ctx.fill('evenodd'); // the ridge
-  ctx.beginPath(); strip(R - b * 0.04, 3, R + b * 0.2, b * 0.3); ctx.fillStyle = 'rgba(' + c + ',' + 0.85 * a + ')'; ctx.fill('evenodd'); // its lit front
-  ctx.beginPath(); for (let i = 0; i < n; i += 2) { const h = W.h[i], r = R + b * 0.3 + h * b * 0.3, q = r + 7 + h * 15, k = (i + 1) % n, l = (i + n - 1) % n; // tongues thrown ahead
-    let x = z.x + W.c[l] * r, y = z.y + W.s[l] * r; ctx.moveTo(mkX(x), mkY(x, y)); x = z.x + W.c[i] * q; y = z.y + W.s[i] * q; ctx.lineTo(mkX(x), mkY(x, y)); x = z.x + W.c[k] * r; y = z.y + W.s[k] * r; ctx.lineTo(mkX(x), mkY(x, y)); ctx.closePath(); }
-  ctx.fillStyle = 'rgba(' + mkCol(c, 0.3) + ',' + 0.8 * a + ')'; ctx.fill();
-  ctx.beginPath(); for (let j = 0; j <= n; j++) { const i = j % n, r = R + b * 0.1 + W.h[i] * 4, x = z.x + W.c[i] * r, y = z.y + W.s[i] * r; if (j) ctx.lineTo(mkX(x), mkY(x, y)); else ctx.moveTo(mkX(x), mkY(x, y)); }
-  ctx.strokeStyle = 'rgba(' + mkCol(c, 0.82) + ',' + 0.95 * a + ')'; ctx.lineWidth = Math.max(1.6, 3 * S); ctx.stroke();
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); mkRing(z.x, z.y, Math.max(4, R - b * (0.7 + i * 0.75))); ctx.strokeStyle = 'rgba(16,8,6,' + (0.26 - i * 0.075) * a + ')'; ctx.lineWidth = b * 0.8 * S; ctx.stroke(); } // churned ground behind it
+  const off = (d, col, w) => { ctx.save(); ctx.translate(d * S, d * S * V25.KY); ctx.beginPath(); mkRing(z.x, z.y, R); ctx.strokeStyle = col; ctx.lineWidth = w * S; ctx.stroke(); ctx.restore(); };
+  off(6, 'rgba(6,3,4,' + 0.45 * a + ')', b * 1.05); // the ridge's shadow: it stands up from the ground
+  ctx.beginPath(); mkRing(z.x, z.y, R); ctx.strokeStyle = 'rgba(12,5,4,' + 0.6 * a + ')'; ctx.lineWidth = b * S; ctx.stroke(); // the exact band that hits
+  mkSpurts(z, R + b * 0.16, 1); ctx.fillStyle = 'rgba(' + c + ',' + 0.8 * a + ')'; ctx.fill(); // dirt and fire thrown ahead of it
+  mkSpurts(z, R + b * 0.16, 0.55); ctx.fillStyle = 'rgba(' + mkCol(c, 0.6) + ',' + 0.85 * a + ')'; ctx.fill();
+  ctx.beginPath(); strip(R - b * 0.5, 8, R + b * 0.2, b * 0.26); ctx.fillStyle = mkEarth(pal, a); ctx.fill('evenodd'); // the ridge
+  ctx.save(); ctx.translate(-2.5 * S, -2.5 * S * V25.KY); ctx.beginPath(); mkRing(z.x, z.y, R - b * 0.24); ctx.strokeStyle = 'rgba(255,238,214,' + 0.3 * a + ')'; ctx.lineWidth = b * 0.2 * S; ctx.stroke(); ctx.restore(); // the sun on its back
+  ctx.beginPath(); mkRing(z.x, z.y, R - b * 0.42); ctx.strokeStyle = 'rgba(10,5,4,' + 0.3 * a + ')'; ctx.lineWidth = b * 0.14 * S; ctx.stroke();
+  ctx.beginPath(); strip(R - b * 0.1, 4, R + b * 0.2, b * 0.3); ctx.fillStyle = 'rgba(' + c + ',' + 0.92 * a + ')'; ctx.fill('evenodd'); // its burning front
+  ctx.beginPath(); strip(R - b * 0.02, 3, R + b * 0.08, b * 0.18); ctx.fillStyle = 'rgba(' + mkCol(c, 0.85) + ',' + 0.95 * a + ')'; ctx.fill('evenodd');
   if (V25.on) mkWall(z, R + b * 0.1, a);
+}
+function mkSpurts(z, r, k) { // blades leaning back and forth along the ridge, no two the same length
+  const n = clamp(Math.round(r * TAU / 11), 40, 260), t = G.t, w = 5 * k / Math.max(r, 1); ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const v = Math.sin(i * 12.9898) * 43758.5453, u = v - Math.floor(v), a = (i + u * 0.7) / n * TAU, x = z.x + Math.cos(a) * r, y = z.y + Math.sin(a) * r, X = mkX(x), Y = mkY(x, y); if (X < -60 || X > VW + 60 || Y < -90 || Y > VH + 90) continue;
+    const h = (7 + 26 * u * u * (0.55 + 0.45 * Math.sin(t * 13 + i * 1.7))) * k, b = Math.sin(t * 6 + i * 2.3) * 0.3 * h / Math.max(r, 40), q = r + h;
+    const x0 = z.x + Math.cos(a - w) * r, y0 = z.y + Math.sin(a - w) * r, x1 = z.x + Math.cos(a + w) * r, y1 = z.y + Math.sin(a + w) * r, x2 = z.x + Math.cos(a + b) * q, y2 = z.y + Math.sin(a + b) * q;
+    ctx.moveTo(mkX(x0), mkY(x0, y0)); ctx.lineTo(mkX(x2), mkY(x2, y2)); ctx.lineTo(mkX(x1), mkY(x1, y1)); ctx.closePath();
+  }
 }
 function mkEarth(pal, a) { // ridge colour: the planet's own ground, lit
   if (MK.pal !== pal) { MK.pal = pal; const v = parseInt((pal.deco === 'frost' ? pal.rockTop : pal.rim || '#7c5a3e').slice(1), 16), k = pal.deco === 'frost' ? 1.25 : 1.1; MK.earth = [16, 8, 0].map(s => Math.min(255, Math.round((v >> s & 255) * k))).join(','); }
@@ -288,18 +305,33 @@ function mkGoesOff(z) {
   if (k !== 'light') mkCrack(z, r);
   if (z.scar !== false && k !== 'light') { if (z.k === 'lane') for (let d = z.w * 0.5, i = 0; d < z.len && i < 7; d += Math.max(z.w * 0.9, z.len / 7), i++) decal(z.x + Math.cos(z.ang) * d, z.y + Math.sin(z.ang) * d, z.w * 0.55, '', 2); else if (z.k !== 'cone') decal(z.x, z.y, r * 0.7, '', k === 'dirt' && r > 40 ? 4 : 2); }
 }
-function mkCrack(z, r) { // glowing splits in the ground that cool in about a second
-  const L = [], jag = (x, y, a, len, st, br) => { const l = [x, y]; for (let d = 0; d < len; d += st) { a += rand(-0.5, 0.5); x += Math.cos(a) * st; y += Math.sin(a) * st; l.push(x, y); if (br && Math.random() < 0.28) jag(x, y, a + (Math.random() < 0.5 ? 0.9 : -0.9), len * 0.25, st * 0.8, false); } L.push(l); };
-  if (z.k === 'lane') { jag(z.x, z.y, z.ang, z.len, 34, true); const l = L[L.length - 1], c = Math.cos(z.ang), s = Math.sin(z.ang); for (let i = 2; i < l.length; i += 2) { const d = i / 2 * 34, o = rand(-0.3, 0.3) * z.w; l[i] = z.x + c * d - s * o; l[i + 1] = z.y + s * d + c * o; } } // the main split keeps to the lane
-  else { const n = z.k === 'cone' ? 5 : 8, a0 = z.k === 'cone' ? z.ang - z.half : Math.random() * TAU, w = z.k === 'cone' ? z.half * 2 : TAU; for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) / n * w, q = r * 0.12; jag(z.x + Math.cos(a) * q, z.y + Math.sin(a) * q, a, r * rand(0.55, 0.85), Math.max(9, r * 0.13), true); } }
+function mkCrack(z, r) { // glowing splits in the ground that cool in a second or so; L = closed outlines, wide at the root and thin at the tip
+  const L = [], W0 = clamp(r / 15, 3, 7.5), jag = (x, y, a0, len, st, w, br, home) => {
+    const c = [x, y], n = Math.max(3, Math.round(len / st)); let a = a0, k = 1;
+    for (let i = 1; i <= n; i++) {
+      a = a0 + (a - a0) * 0.35 + k * rand(0.15, 0.7); k = Math.random() < 0.75 ? -k : k; const d = st * rand(0.6, 1.4); x += Math.cos(a) * d; y += Math.sin(a) * d;
+      if (home) { const q = home(x, y); x = q[0]; y = q[1]; } c.push(x, y);
+      if (br && i < n - 1 && Math.random() < 0.3) jag(x, y, a0 + (Math.random() < 0.5 ? 1 : -1) * rand(0.5, 0.95), Math.min(len * rand(0.16, 0.34), r * 0.5), st * 0.75, w * (1 - i / n) * 0.7, false);
+    }
+    const o = [], m = c.length / 2, side = (i, s) => { const p = Math.max(0, i - 1) * 2, q = Math.min(m - 1, i + 1) * 2, dx = c[q] - c[p], dy = c[q + 1] - c[p + 1], h = Math.hypot(dx, dy) || 1, v = s * w / 2 * Math.pow(1 - i / (m - 1), 0.8) * rand(0.65, 1.25); o.push(c[i * 2] - dy / h * v, c[i * 2 + 1] + dx / h * v); };
+    for (let i = 0; i < m; i++) side(i, 1); for (let i = m - 2; i >= 0; i--) side(i, -1); L.push(o);
+  };
+  if (z.k === 'lane') { // two splits from the middle, held inside the lane
+    const c = Math.cos(z.ang), s = Math.sin(z.ang), H = z.w * 0.32, home = (x, y) => { const f = (x - z.x) * c + (y - z.y) * s, v = clamp(-(x - z.x) * s + (y - z.y) * c, -H, H); return [z.x + c * f - s * v, z.y + s * f + c * v]; }, m = z.len * 0.5;
+    for (const v of [0, Math.PI]) jag(z.x + c * m, z.y + s * m, z.ang + v, m * 0.9, 17, W0, true, home);
+  } else {
+    const co = z.k === 'cone', n = co ? 4 : 7, a0 = co ? z.ang - z.half : Math.random() * TAU, w = co ? z.half * 2 : TAU, R = z.k === 'wave' ? r * 1.6 : r;
+    for (let i = 0; i < n; i++) jag(z.x, z.y, a0 + (i + rand(0.25, 0.75)) / n * w, R * rand(0.5, 0.9), clamp(R * 0.075, 7, 16), W0 * rand(0.7, 1), true);
+  }
   if (MK.cracks.length > 9) MK.cracks.shift();
-  MK.cracks.push({ L, t: 0, life: 1.3, col: z.col, w: clamp(r / 26, 1.6, 4.5) });
+  MK.cracks.push({ L, x: z.x, y: z.y, R: (z.k === 'lane' ? z.len : r * 1.7) + 60, t: 0, life: 1.5, col: z.col });
 }
 function mkDrawCracks() {
   for (const k of MK.cracks) {
-    const u = k.t / k.life, a = (1 - u) * (1 - u); ctx.beginPath();
-    for (const l of k.L) { if (mkX(l[0]) < -900 || mkX(l[0]) > VW + 900) continue; for (let i = 0; i < l.length; i += 2) if (i) ctx.lineTo(mkX(l[i]), mkY(l[i], l[i + 1])); else ctx.moveTo(mkX(l[0]), mkY(l[0], l[1])); }
-    ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(10,5,4,' + 0.65 * (1 - u) + ')'; ctx.lineWidth = k.w * 2 * SCALE; ctx.stroke();
-    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(' + mkCol(k.col, 0.1 + 0.6 * Math.max(0, 1 - u * 4)) + ',' + a + ')'; ctx.lineWidth = k.w * SCALE; ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
+    const u = k.t / k.life, hot = Math.max(0, 1 - u * 3.2), cold = Math.min(1, (1 - u) * 2.2), X = mkX(k.x), Y = mkY(k.x, k.y), r = k.R * SCALE; if (X < -r || Y < -r || X > VW + r || Y > VH + r) continue;
+    ctx.beginPath(); for (const o of k.L) { ctx.moveTo(mkX(o[0]), mkY(o[0], o[1])); for (let i = 2; i < o.length; i += 2) ctx.lineTo(mkX(o[i]), mkY(o[i], o[i + 1])); ctx.closePath(); }
+    ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(' + k.col + ',' + 0.22 * (1 - u) + ')'; ctx.lineWidth = 9 * SCALE; ctx.stroke(); // heat in the ground round it
+    ctx.strokeStyle = 'rgba(10,5,4,' + 0.7 * cold + ')'; ctx.lineWidth = 2.4 * SCALE; ctx.stroke(); ctx.fillStyle = 'rgba(14,6,5,' + 0.85 * cold + ')'; ctx.fill();
+    ctx.fillStyle = 'rgba(' + mkCol(k.col, 0.05 * Math.round(15 * hot)) + ',' + Math.pow(1 - u, 1.4) + ')'; ctx.fill();
   }
 }
