@@ -34,7 +34,7 @@
 /* pin button */
 .gl-pin b { display: inline-flex; align-items: center; gap: 8px; }
 .gl-pin b svg { width: 14px; height: 14px; fill: currentColor; }
-.gl-pin.on { border-color: var(--accent-amber); color: var(--accent-amber); background: rgba(245, 184, 46, .08); }
+.t-btn.slate.gl-pin.on { border-color: var(--accent-amber); color: var(--accent-amber); background: rgba(245, 184, 46, .08); }
 
 /* rail: something new is in reach there (goes out once you have looked) */
 .t-term.fresh::after { content: ''; position: absolute; left: 3px; top: 4px; width: 7px; height: 7px; background: var(--accent-owned-hi); transform: rotate(45deg); }
@@ -50,8 +50,9 @@
 @keyframes glFade { from { opacity: 0; } }
 .gl-sw { position: absolute; inset: 0; mix-blend-mode: screen; background: linear-gradient(100deg, transparent 32%, rgba(245, 184, 46, .42) 46%, #fff4d6 50%, rgba(245, 184, 46, .42) 54%, transparent 68%) no-repeat; background-size: 260% 100%; animation: glSweep 700ms cubic-bezier(.3, .1, .3, 1) both; }
 @keyframes glSweep { from { background-position: 125% 0; } to { background-position: -25% 0; opacity: 0; } }
-.gl-st { position: absolute; left: 0; right: 0; top: 36%; display: grid; place-items: center; }
-.gl-st b { padding: 9px 26px 7px; border: 4px solid var(--accent-owned-hi); background: rgba(6, 18, 11, .78); font: 700 clamp(30px, 4.6vw, 60px)/1 var(--font-head); letter-spacing: .12em; color: var(--accent-owned-hi); transform: rotate(-5deg); animation: glStamp 240ms cubic-bezier(.2, .9, .3, 1.25) 300ms both; }
+/* high on the stage, so the thing you bought stays in view */
+.gl-st { position: absolute; left: 0; right: 0; top: 9%; display: grid; place-items: center; }
+.gl-st b { padding: 9px 26px 7px; border: 4px solid var(--accent-owned-hi); background: rgba(6, 18, 11, .78); font: 700 clamp(26px, 3.4vw, 48px)/1 var(--font-head); letter-spacing: .12em; color: var(--accent-owned-hi); transform: rotate(-5deg); animation: glStamp 240ms cubic-bezier(.2, .9, .3, 1.25) 300ms both; }
 @keyframes glStamp { from { opacity: 0; transform: rotate(-11deg) scale(2.1); } 60% { opacity: 1; } }
 .gl-ln { position: absolute; left: 22px; right: 22px; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 7px; animation: glUp 200ms ease-out 480ms both; }
 @keyframes glUp { from { opacity: 0; transform: translateY(8px); } }

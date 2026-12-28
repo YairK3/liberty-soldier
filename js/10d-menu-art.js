@@ -696,7 +696,7 @@
     const vx = cx - vw / 2, vy = cy - vh / 2 + (size === 'stage' ? vh * 0.03 : 0);
     let body;
     if (o.locked) {
-      body = `<g fill="#3a4350" fill-opacity=".55" transform="translate(0 -1.2)">${sil}</g><g fill="#0b0e12">${sil}</g><g fill="none" stroke="#5a6675" stroke-opacity=".35" stroke-width=".8">${sil}</g>`;
+      body = `<g fill="#aebccd" fill-opacity=".6" transform="translate(0 -1)">${sil}</g><g fill="#252d38">${sil}</g><g fill="none" stroke="#8494a8" stroke-opacity=".55" stroke-width=".8">${sil}</g>`;
     } else {
       const paint = parts.map(q => `<path d="${q[0]}" fill="url(#${p}${q[1]})"${q[3] ? ' fill-rule="evenodd"' : ''}/>`).join('');
       const det = def.det() + Object.keys(def.det2 || {}).filter(k => !taken.has(k)).map(k => def.det2[k]).join('') + attDet;

@@ -594,6 +594,7 @@ function wpySub(tab) { const ids = wpyItems(tab), own = ids.filter(isUnlocked).l
 function wpySelect(id, quiet, focus) {
   if (!id) return;
   const change = id !== wpySel(WPY.tab);
+  if (change && goalEnd) goalEnd();
   if (change) { WPY.sel[WPY.tab] = id; WPY.fresh = null; if (!quiet) { AU.init(); AU.play('beep', 1); } weaponryRefresh(); } // may swap the grid to another category
   const root = wpyRoot(), card = root && root.querySelector('.wpy-card[data-wid="' + id + '"]');
   if (focus && card) { WPY.quiet = true; card.focus({ preventScroll: true }); WPY.quiet = false; }

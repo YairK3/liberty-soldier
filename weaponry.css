@@ -47,7 +47,7 @@
 .wpy-card:hover .wpy-art > * { transform: scale(1.05); }
 /* locked: the art kit already draws a dark silhouette with a rim (.ma-locked); the placeholders are blacked out here */
 .wpy-card.locked .wpy-art > .ma-locked { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .65)); }
-.wpy-card.locked .wpy-art > .wpy-ph { filter: brightness(.22) grayscale(1) drop-shadow(0 0 1px rgba(148, 163, 184, .55)); }
+.wpy-card.locked .wpy-art > .wpy-ph { filter: brightness(.42) grayscale(1) drop-shadow(0 0 1px rgba(148, 163, 184, .55)); }
 .wpy-tl { position: absolute; left: 8px; top: 7px; z-index: 1; display: flex; gap: 7px; align-items: center; }
 .wpy-tl .t-badge.lvl { font-weight: 500; font-size: 10px; letter-spacing: .04em; color: #7f8aa6; }
 .wpy-tl .t-badge.eq { height: 15px; font-size: 9px; padding: 0 8px 0 5px; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); box-shadow: 0 0 10px rgba(74, 222, 128, .25); }
@@ -229,7 +229,7 @@
 .wpy-act .t-btn > b > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 3; }
 .wpy-act .t-btn .t-costs { letter-spacing: 0; }
 .wpy-act .t-btn.slate:not(:disabled):hover { border-color: #cbd5e1; }
-.wpy-act .t-btn.slate.on { border-color: #cbd5e1; background: rgba(60, 70, 86, .75); }
+.wpy-act .t-btn.slate.on:not(.gl-pin) { border-color: #cbd5e1; background: rgba(60, 70, 86, .75); }
 .wpy-act .t-btn.slate:disabled { opacity: .5; }
 .wpy-act .t-btn.green.done { cursor: default; box-shadow: inset 0 0 18px rgba(74, 222, 128, .08); }
 .wpy-act .t-btn.amber.poor { border-color: rgba(239, 68, 68, .6); color: #fca5a5; box-shadow: none; }

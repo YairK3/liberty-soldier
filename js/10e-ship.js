@@ -97,14 +97,14 @@ function smDeptState(d) {
 }
 /* what a department's installed tiers give right now: [[label, value], …] in plain numbers */
 const smNow = d => smMods(d).flatMap(m => { const L = moduleLvl(m.id); return smFx(m.id).filter(([, v]) => v[L] !== v[0]).map(([k, v]) => [k, v[L]]); });
-/* what one tier changes: [[label, before, after], …] */
-const smStep = (m, t) => smFx(m.id).filter(([, v]) => v[t] !== v[t - 1]).map(([k, v]) => [k, v[t - 1] === '—' ? 'BASE' : v[t - 1], v[t]]);
+/* what going from tier `from` (the one below) to tier t changes: [[label, before, after], …] */
+const smStep = (m, t, from = t - 1) => smFx(m.id).filter(([, v]) => v[t] !== v[from]).map(([k, v]) => [k, v[from] === '—' ? 'BASE' : v[from], v[t]]);
 /* the rows of a tab: { key, icon, name, state: own | part | lock, cost, can, … } */
 function smRows(tab) {
   const d = smDept();
   if (tab === 'destroyer') return SM_DEPTS.map(x => {
     const s = smDeptState(x);
-    return { key: x.id, icon: smModIcon(x.mods[0]), name: x.name, sub: smNow(x).map(f => f[0] + ' ' + f[1]).join(' · '), s, state: s.done ? 'own' : 'part', buy: s.buy, dept: x };
+    return { key: x.id, icon: smModIcon(x.mods[0]), name: x.name, sub: smNow(x).map(([k, v]) => v === 'YES' ? k : k + ' ' + v).join(' · '), s, state: s.done ? 'own' : 'part', buy: s.buy, dept: x };
   });
   if (tab === 'stratagems') return smStrats(d).map(c => {
     const own = isUnlocked(c.id), cost = own ? null : UNLOCK_COST[c.id];
@@ -211,7 +211,7 @@ function smLowHtml(tab) {
   const pin = goalMod(SAVE.goal) && goalCost(SAVE.goal) ? SAVE.goal : null, id = pin || goalSuggest('module'), g = id && goalInfo(id);
   let h = tab === 'destroyer' ? '<section class="sm-tot">' + TERM.div('SHIP PROGRESS') + bar('MODULE TIERS', t, max) + bar('STRATAGEM PERMITS', own, all.length) + '</section>' : '';
   if (g) {
-    const { m, t: T } = goalMod(id), st = smStep(m, T);
+    const { m, t: T } = goalMod(id), st = smStep(m, T, moduleLvl(m.id));
     h += '<section class="sm-nx">' + TERM.div(pin ? 'YOUR GOAL' : 'NEXT BEST UPGRADE') + '<button class="sm-nxb' + (g.ready ? ' can' : '') + '" data-open="' + id + '" data-nav><span class="t-ico">' + smModIcon(m.id) + '</span>' +
       '<span class="sm-nxt"><b>' + smTierName(m, T) + '</b><small>' + m.name + ' · TIER ' + SM_ROMAN[T] + '</small></span><span class="gl-pr">' + goalBar(g.frac) + goalPrice(g) + '</span>' +
       '<span class="sm-nxf">' + st.slice(0, 2).map(([k, a, b]) => '<span>' + k + '<em>' + a + '</em><i>▶</i><b>' + b + '</b></span>').join('') + '</span></button></section>';
@@ -305,9 +305,11 @@ function smPaint(listToo) {
   const st = r.querySelector('.t-stage'), code = st.querySelector('.sm-code');
   if (D.code) { if (code) code.innerHTML = TERM.code(D.code); else st.insertAdjacentHTML('beforeend', '<span class="sm-code">' + TERM.code(D.code) + '</span>'); } else if (code) code.remove();
   smView(D.view);
+  TERM.foot(); // what Enter does for this row
   MTIP.prepare();
 }
 function smSelect(i, focus) {
+  if (goalEnd) goalEnd();
   const tab = smTab(), rows = smRows(tab); if (!rows.length) return;
   i = clamp(i, 0, rows.length - 1);
   if (tab === 'destroyer') { if (i === SM.dept) { if (focus) smFocusRow(i); return; } smSetDept(i); smPaint(); }
@@ -390,7 +392,7 @@ TERM.add('ship', {
   onCat(cat) { const i = SM_DEPTS.findIndex(d => d.id === cat); smSetDept(i < 0 ? 0 : i); smPaint(true); },
   onCompare() { smPaint(); },
   compare: () => true,
-  select: tab => tab === 'destroyer' ? 'Open stratagems' : tab === 'stratagems' ? 'Unlock' : 'Purchase',
+  select: tab => { if (tab === 'destroyer') return 'Open stratagems'; const rows = smRows(tab), r = rows[smPickIdx(tab, rows)], own = r && r.state === 'own'; return tab === 'module' ? own ? 'Installed' : 'Purchase' : !own ? 'Unlock' : (SAVE.loadout || []).includes(r.key) ? 'Equipped' : 'Equip'; },
   onKey(e, tab) {
     const k = e.code, a = document.activeElement, rows = smRows(tab), at = smPickIdx(tab, rows);
     // the upgrade card under the list: down from the last row, up again to the picked row
@@ -401,7 +403,7 @@ TERM.add('ship', {
     if (k === 'Home' || k === 'End') { smSelect(k === 'Home' ? 0 : rows.length - 1, true); return true; }
     // left from the detail panel goes back to the picked row: the buy button sits low and to the right of the list,
     // so the frame's spatial move ("more beside than ahead") finds no row that way
-    if ((k === 'ArrowLeft' || k === 'KeyA') && a && a.closest && a.closest('#tBody .sm-r')) { smFocusRow(at); return true; }
+    if ((k === 'ArrowLeft' || k === 'KeyA') && a && a.closest && a.closest('#tBody .sm-r')) { const pin = a.id === 'smBuy' && document.querySelector('#tBody .sm-cta .gl-pin'); if (pin) TERM.focusItem(pin); else smFocusRow(at); return true; }
     if ((k === 'ArrowRight' || k === 'KeyD') && (!a || a === document.body || a.classList.contains('sm-row'))) {
       const b = document.querySelector('#tBody .sm-cta .t-btn.amber, #tBody #smBuy') || document.querySelector('#tBody .sm-cta button'); if (b) { TERM.focusItem(b); return true; }
       return false;

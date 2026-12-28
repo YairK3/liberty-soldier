@@ -1366,6 +1366,36 @@ try {
     check(r.panel && r.click && r.commit && r.clear && r.lockClick && r.lockFit, 'the Weaponry customise panel lists every slot and stat and fits (into the active config), clears and refuses attachments');
   }
 
+  // ===== Goals and purchases (10g-goal.js) =====
+  console.log('Goals and purchases');
+  {
+    const r = await page.evaluate(() => {
+      const keep = JSON.stringify(SAVE), o = {};
+      o.def = sanitizeSave({}).goal === null && sanitizeSave({ goal: 'armory:2' }).goal === 'armory:2' && [7, 'x y', 'armory:9', { a: 1 }].every(g => sanitizeSave({ goal: g }).goal === null);
+      SAVE.goal = null; SAVE.ship = {}; SAVE.unlocked = []; SAVE.samples = { c: 0, r: 0 };
+      const s0 = goalGet(); SAVE.samples = { c: 500, r: 50 }; const s1 = goalGet();
+      o.steady = s0.id === s1.id && !s0.pinned && !s0.ready && s0.frac === 0 && s1.ready && s1.frac === 1; // the suggestion doesn't move with the bank
+      SAVE.samples = { c: 7, r: 0 }; o.pin = goalPin('armory:2'); const g = goalGet(), A = SHIP_TIER_COST;
+      o.tiers = g.id === 'armory:2' && g.pinned && g.cost.c === A[0].c + A[1].c && g.cost.r === (A[0].r || 0) + (A[1].r || 0) && !g.ready && g.have.c === 7 && g.frac > 0 && g.frac < 1;
+      o.off = goalPin('armory:2') === false && SAVE.goal === null;
+      o.bare = goalPin('cannons') && SAVE.goal === 'cannons:1'; SAVE.ship = { cannons: 1 };
+      o.owned = goalGet().id !== 'cannons:1' && goalPin('cannons:1') === false && goalPin('nonsense') === false && goalPin('constructor') === false;
+      o.names = goalAll().every(id => { const i = goalInfo(id); return i && i.name && i.icon && i.cost.c + i.cost.r > 0; });
+      for (const id of goalAll()) { const m = goalMod(id); if (m) SAVE.ship[m.m.id] = 3; else SAVE.unlocked.push(id); }
+      SAVE.goal = null; o.done = goalGet() === null && goalTrackHtml() === '';
+      // the damage panel uses damageAlien's rule: rifle pen 1 = half on light armour, nothing above
+      const a = wpyArm('rifle'), d = attDef('rifle'); o.arm = a[1] === a[0] / 2 && a[2] === 0 && a[3] === 0 && Math.abs(a[0] - d.dmg * 60 / shotTicks(d.rate)) < 1e-6;
+      Object.assign(SAVE, JSON.parse(keep)); saveGame(); return o;
+    });
+    check(r.def, 'SAVE.goal defaults to null and only keeps a well-formed id');
+    check(r.steady, 'the suggested goal stays the same while samples come in');
+    check(r.pin && r.tiers && r.off, 'a pinned module tier costs every tier up to it; pinning it again clears it');
+    check(r.bare && r.owned, 'a bare module id pins its next tier; owned and unknown ids are never a goal');
+    check(r.names, 'every locked item has a name, an icon and a price');
+    check(r.done, 'with everything owned there is no goal and no tracker');
+    check(r.arm, 'damage by armour follows the armour rule and the real fire rate');
+  }
+
   // ===== Weaponry screen (10e-weaponry.js): roster, throwable numbers, weapon configs, stat rows =====
   console.log('Weaponry screen');
   {
