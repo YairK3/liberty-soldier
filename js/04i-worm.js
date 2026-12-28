@@ -63,7 +63,7 @@ function wormLane(x, y, a, back, fwd) {
 }
 function wormTell(B, mode, ex, ey, ang, sec) { // gather under (ex, ey); the ground there is marked until it comes up
   const w = G.world;
-  B.mode = mode; B.state = 'tell'; { const o = { x: ex, y: ey, vx: 0, vy: 0 }; pushOut(o, mode === 'maw' ? 60 : 40, 0); ex = o.x; ey = o.y; } // not through a rock
+  B.mode = mode; B.state = 'tell'; { const o = { x: ex, y: ey, vx: 0, vy: 0 }; pushOut(o, mode === 'maw' ? 44 : 36, 0); ex = o.x; ey = o.y; } // not through a rock
   B.ex = clamp(ex, 80, w.W - 80); B.ey = clamp(ey, 80, w.H - 80);
   B.ux = Math.cos(ang); B.uy = Math.sin(ang); B.ang = ang; B.tellMax = B.stT = bossTell(sec);
   B.fall = B.slide = B.sing = 0; B.gape = false; B.leave = false; B.s = 0;
@@ -93,9 +93,9 @@ function updateWorm(B, dt, p, alive) {
   if (B.atk) bossStep(B, dt, p, alive); else wormRun(B, dt, p, alive);
   wormPlace(B);
   if (!coloSurfaced(B)) return;
-  // the low parts of the body smash whatever they cross; dirt sprays where it goes in and out
+  // while it moves, the low parts of the body smash whatever they cross (standing still it hurts nobody: get close and shoot); dirt sprays where it goes in and out
   if (B.state === 'maw' || B.state === 'down') { if (B.state === 'down' && B.fall >= 1) wormBlock(B, p); }
-  else if (!(B.fall > 0)) for (const a of B.parts) if (!a.under && a.h < B.d.H * 0.45) coloSmash(B, a.gx, a.gy, a.r * 0.9, B.d.dmg * 0.75, 'the Diapason');
+  else if (!(B.fall > 0) && (B.state === 'arc' || B.s < B.d.lane * 0.36)) for (const a of B.parts) if (!a.under && a.h < B.d.H * 0.45) coloSmash(B, a.gx, a.gy, a.r * 0.9, B.d.dmg * 0.75, 'the Diapason');
   const L = B.d.lane;
   if (Math.random() < dt * 14 && B.state !== 'down') { const s0 = Math.random() < 0.5 || B.state === 'maw' ? 0 : L; if (B.parts.some(a => !a.under && Math.abs(a.s - s0) < B.d.gap * 1.5)) coloDirt(B.ex + B.ux * s0, B.ey + B.uy * s0, 2, 160); }
 }
@@ -196,7 +196,7 @@ function wormSing(B, dt) { // three rings, one a beat
   if (B.songT > 0) return;
   if (B.songN < 3) {
     const n = B.songN++; B.songT = bossTell(wormPh(B, WORM.beat));
-    bossZone({ k: 'wave', x: B.ex, y: B.ey, r0: 70, r1: 660, spd: 390 * wormSpd(), band: 34, tell: WORM.ringTell, dmg: 32, src: 'the Diapason\'s song', own: B, col: '255,176,64', hit: wormGrace, on: () => { G.shake = Math.max(G.shake, 8); AU.play('screech', 0, B.ex, B.ey); addLight(B.ex, B.ey, 260, '255,170,70', 0.25, 0.7); } });
+    bossZone({ k: 'wave', x: B.ex, y: B.ey, r0: 70, r1: 680, spd: 500 * wormSpd(), band: 34, tell: WORM.ringTell, dmg: 32, src: 'the Diapason\'s song', own: B, col: '255,176,64', hit: wormGrace, on: () => { G.shake = Math.max(G.shake, 8); AU.play('screech', 0, B.ex, B.ey); addLight(B.ex, B.ey, 260, '255,170,70', 0.25, 0.7); } });
     if (!n) AU.play('roar', 0, B.ex, B.ey);
   } else { B.sing = 0; B.songN = 4; } // spent: it sags and hangs there
 }
@@ -216,7 +216,7 @@ function wormFall(B, dt, p) {
   const was = B.slamT; B.slamT -= dt;
   if (was > WORM.fallT && B.slamT <= WORM.fallT) { // it tips over: the ring that will run out from the head is marked too
     AU.play('roar', 0, B.ex, B.ey);
-    bossZone({ k: 'wave', x: B.ex + B.ux * WORM_LIE, y: B.ey + B.uy * WORM_LIE, r0: 70, r1: 720, spd: 430, band: 36, tell: WORM.fallT + 0.12, exact: true, dmg: 30, src: 'the Diapason', own: B, hit: wormGrace });
+    bossZone({ k: 'wave', x: B.ex + B.ux * WORM_LIE, y: B.ey + B.uy * WORM_LIE, r0: 70, r1: 740, spd: 500, band: 36, tell: WORM.fallT + 0.12, exact: true, dmg: 30, src: 'the Diapason', own: B, hit: wormGrace });
   }
   if (B.slamT < WORM.fallT) B.fall = clamp(1 - B.slamT / WORM.fallT, 0.001, 1) ** 2;
   if (B.slamT > 0) return;
