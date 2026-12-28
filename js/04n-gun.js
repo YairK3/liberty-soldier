@@ -9,7 +9,7 @@
    gunProf(w)   the character of a gun, derived from its numbers (recoil, rate, pellets, blast, ...), so a new gun needs no entry;
                 GUN_TUNE overrides single values. Everything scales with d.recoil, so a compensator or grip calms all of it.
    gunOff(p, d) the spread of the next shot. The first shot after a rest is tight, holding the trigger opens the cone. The widest cone
-                is solved so that a normal burst (prof.n shots from rest) averages exactly the old constant spread. Shotgun patterns,
+                is solved so that a magazine from rest (its first 15 rounds) averages exactly the old constant spread. Shotgun patterns,
                 launchers and the flamethrower keep the constant one. gunSpread(p) = the half angle right now (radians), for the crosshair.
    gunTrig()    the trigger, with a short memory (gunPress, from 12-controls): a click during the last moments of a shot, a swap or a
                 reload, or one that came and went between two simulation steps (hitstop), still fires.
@@ -35,7 +35,7 @@ const GUN_TUNE = {
   arc: { back: 1.6, turn: 0.07, w: 26, cam: 2 },
   pistol: { back: 2.2, turn: 0.05, rise: 0.12 },
   revolver: { back: 4.4, turn: 0.1, rise: 0.34, w: 13.5, z: 0.55 },          // flips up and comes down
-  mpistol: { back: 1.5, turn: 0.05, rise: 0.06, n: 9, q: 0.72 },
+  mpistol: { back: 1.5, turn: 0.05, rise: 0.06, q: 0.72 },
   acannon: { back: 6, rise: 0.08, w: 21, share: 0.5, push: 40, shake: 3 },
   tube: { back: 4, rise: 0.12, w: 9, share: 0.8, push: 120, shake: 6 },
   ccannon: { back: 9, rise: 0.14, w: 9, z: 0.8, share: 0.6, push: 150, shake: 7 },
@@ -55,8 +55,8 @@ function gunProf(w) {
     n: 1, q: 1, s0: 1, s1: 1, beats: gunBeats(w.id, d), hot: rate * (auto ? 0.3 : 0.12),
     brass: !d.flame && !d.blast && !d.arc && !d.pierce && !d.w2 && !(d.side && d.mag <= 6), // revolvers drop their cases at the reload, pump guns when pumped
   };
-  if (d.spread > 0 && !d.pellets && !d.flame && !d.blast && rate < 0.5) { // cone multiplier of shot i of a burst: s0 + (s1 - s0)(1 - q^i); s1 solved for a mean of 1 over n shots
-    g.n = T.n || Math.max(3, Math.round(clamp(1 / rate, 3, 15))); g.q = T.q || 0.65; g.s0 = 0.4;
+  if (d.spread > 0 && !d.pellets && !d.flame && !d.blast && rate < 0.5) { // cone multiplier of shot i of a burst: s0 + (s1 - s0)(1 - q^i); s1 solved for a mean of 1 over n shots (a magazine, 15 at most)
+    g.n = clamp(d.mag, 3, 15); g.q = T.q || 0.65; g.s0 = 0.5; g.s1 = g.s0 + (1 - g.s0) / (1 - (1 - Math.pow(g.q, g.n)) / (g.n * (1 - g.q)));
     const c = 1 - (1 - Math.pow(g.q, g.n)) / (g.n * (1 - g.q)); g.s1 = g.s0 + (1 - g.s0) / c; if (g.s1 > 1.6) { g.s1 = 1.6; g.s0 = (1 - 1.6 * c) / (1 - c); } // slow guns: three aimed rounds are a burst already, so the first is less special
   }
   GUN_PROF.set(d, g); return g;
@@ -95,7 +95,7 @@ function gunSpread(p) { const w = curWeapon(); return w.def.spread * 0.5 * (inju
 /* ---------- one shot ---------- */
 function gunKick(p, w) {
   const g = gunProf(w), d = w.def, r = d.recoil || 0, ca = Math.cos(p.ang), sa = Math.sin(p.ang), n = GUN.run, side = GUN_SIDE[n % 8], first = n === 0, hurt = injured('arm');
-  GUN.fw = w; GUN.age = 0; GUN.run++; GUN.tap = 0;
+  GUN.fw = w; GUN.age = 0; GUN.run++; if (!d.burst || p.burstN === d.burst - 1) GUN.tap = 0; // a click during a burst waits for the next one
   // the gun: straight back at once (the settling is the spring's work), climbing left and right in a burst
   GUN.f = Math.max(-g.back * 1.5, GUN.f - g.back); GUN.t += g.turn * side; GUN.u = Math.min(g.rise * 2.2, GUN.u + g.rise * (0.8 + 0.2 * Math.abs(side)));
   p.vx -= ca * g.push; p.vy -= sa * g.push;
@@ -141,7 +141,7 @@ function gunKeep(w, f) { let k = 0; for (const [at, kind] of gunProf(w).beats) i
 /* startReload asks first: pick up a reload that was cut short */
 function gunResume(p, w) {
   const k = w.relKeep; if (!k) return false;
-  p.reloadMax = w.def.reload * w2RelMul(p); p.reloadT = p.reloadMax * (1 - k); GUN.relW = w; GUN.relF = k; AU.play('equip'); return true;
+  p.reloadMax = w.def.reload * w2RelMul(p); p.reloadT = p.reloadMax * (1 - k); GUN.relW = w; GUN.relF = k; AU.play('equip'); if (G.tut) G.tut.reloaded = true; return true;
 }
 function gunReloadTick(p, w, dt) {
   const R = GUN.relW;
@@ -156,7 +156,7 @@ function gunReloadTick(p, w, dt) {
     const B = gunBeatsNow(w); let seated = false;
     for (const [at, kind] of B) { if (f >= at && GUN.relF < at) gunBeat(p, w, kind); if (kind === 'in' && f >= at) seated = true; }
     GUN.relF = f; want = f * T < 0.07 || p.reloadT < 0.1 ? 0 : seated ? 0.5 : 1; // the kick settles, the gun comes down, half up once it is loaded, and is back on line as the reload ends
-  } else if (w.relKeep && GUN.swT <= 0) { if (w.ammo >= w.def.mag || w.mags <= 0) w.relKeep = 0; else if (!w.ammo || !mouse.down) startReload(); } // finish what was left; rounds in the gun and a finger on the trigger come first
+  } else if (w.relKeep && GUN.swT <= 0 && !p.mech && !p.car && !p.emp) { if (w.ammo >= w.def.mag || w.mags <= 0) w.relKeep = 0; else if (!w.ammo || !mouse.down) startReload(); } // finish what was left; rounds in the gun and a finger on the trigger come first
   GUN.rl += (want - GUN.rl) * (1 - Math.exp(-dt * 20)); if (!want && GUN.rl < 0.01) GUN.rl = 0;
 }
 

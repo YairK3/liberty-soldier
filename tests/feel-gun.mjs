@@ -31,6 +31,8 @@ for (const view of ['', '?view=25d&canvas2d']) {
     { const w = reset('rifle'); w.ammo = 1; mouse.down = true; run(2); o.auto = p.reloadT > 0; run(100); o.resumeFire = w.ammo > 0 && w.ammo < w.def.mag; mouse.down = false; }
     // a swap in the middle of a reload: before the new magazine is in it is lost, after it only the rest is left; never quicker than staying
     { const cut = f => { const w = reset('rifle'); w.ammo = 0; startReload(); const T = p.reloadMax; let n = run(Math.ceil(T * f * 60)); swapWeapon(2); n += run(20); swapWeapon(0); if (f < 0.6) { n += run(20); const lost = !p.reloadT && !w.ammo; return lost; } n += run(200, () => w.ammo === 0); return [w.ammo === w.def.mag, n / 60, T, w.mags === w.def.mags - 1]; }; o.cutEarly = cut(0.4); o.cutLate = cut(0.75); }
+    { const w = reset('rifle'); w.ammo = 0; startReload(); run(Math.ceil(p.reloadMax * 45)); const b = AU.play; let n = 0; spawnEmplace('hmgnest', 1500, 1500); const e = EMP.list[EMP.list.length - 1]; e.deploy = 0; p.emp = e; e.man = true; p.reloadT = 0; AU.play = (k, ...a) => { if (k === 'equip') n++; return b.call(AU, k, ...a); }; run(30); const seat = [n, p.reloadT, w.relKeep > 0]; p.emp = null; e.man = false; empReset(); run(100); AU.play = b; o.seat = [...seat, w.ammo === w.def.mag]; }
+    { const w = reset('mpistol'); click(); run(4); const mid = p.burstN; click(); run(40); o.burst2 = [mid, w.def.mag - w.ammo]; }
     { const w = reset('shotgun'); w.ammo = 0; startReload(); run(60); swapWeapon(2); run(10); o.shellKeep = w.relKeep; }
     // the swap lowers the old gun and raises the new one inside the old time
     { reset('rifle'); swapWeapon(2); const a = [p.fireT]; let old = 0, n = 0; run(30, () => { if (GUN.swT > 0) n++; if (gunShown(p) !== curWeapon()) old++; }); o.swap = [old, n, a[0]]; reset('mg'); swapWeapon(0); n = 0; run(30, () => { if (GUN.swT > 0) n++; }); o.swapLong = n; }
@@ -44,12 +46,13 @@ for (const view of ['', '?view=25d&canvas2d']) {
   });
   const z = m => Object.values(m).every(v => Math.abs(v) < 0.01);
   check(z(r.rate), 'rate of fire of every gun is what its numbers say', r.rate); check(z(r.rel), 'reloads take exactly as long as before', r.rel);
-  check(Object.values(r.cone).every(([a, m, b]) => a >= 0.4 && a < 0.75 && Math.abs(m - 1) < 1e-6 && b > 1.05 && b <= 1.6), 'the cone: first round tight, a normal burst averages the old spread', r.cone);
+  check(Object.values(r.cone).every(([a, m, b]) => a >= 0.4 && a < 0.75 && Math.abs(m - 1) < 1e-6 && b > 1.05 && b <= 1.6), 'the cone: first round tight, a magazine averages the old spread', r.cone);
   check(r.flat, 'shotgun, launchers and flamethrower keep their constant spread'); check(r.close[0] > 0.9 && r.close[1] < 0.1, 'the cone closes again half a second after the trigger', r.close);
   check(r.tap === 1 && r.buf === 2 && r.once === 2, 'a click between two steps fires once; one during the last shot fires when the gun is ready', [r.tap, r.buf, r.once]);
   check(r.bmid === 0 && r.burst === 3 || r.burst === 3, 'a burst is always three rounds, even into a sprint', r.burst); check(r.sprintTap, 'a quick click stops a sprint and fires');
   check(r.auto && r.resumeFire, 'the last round starts the reload and a held trigger fires on after it');
   check(r.cutEarly === true, 'swapping before the magazine is in loses the reload', r.cutEarly); check(r.cutLate[0] && r.cutLate[3] && r.cutLate[1] >= r.cutLate[2], 'swapping after it keeps it: only the rest is left, and it is never quicker', r.cutLate); check(r.shellKeep > 0.3, 'the shotgun keeps the shells already in', r.shellKeep);
+  check(r.seat[0] === 0 && !r.seat[1] && r.seat[2] && r.seat[3], 'a reload cut short by taking a gun seat waits, and is finished after getting out', r.seat); check(r.burst2[0] > 0 && r.burst2[1] === 6, 'a click during a burst fires the next one', r.burst2);
   check(r.swap[0] >= 1 && r.swap[1] <= 5 && r.swapLong <= 15 && r.swapLong >= 13, 'a swap lowers one gun and raises the other in the old time', [r.swap, r.swapLong]);
   check(Object.values(r.kick).every(([k, rest]) => k < -0.3 && rest < 0.01), 'every gun kicks and comes back to rest, one without an entry too', r.kick);
   check(r.mgKick < 7, 'the camera stays calm in a long machine gun burst: ' + r.mgKick.toFixed(1) + ' px at most'); check(r.hot > 0.7 && r.cool < 0.2, 'a long burst heats the barrel, and it cools', [r.hot, r.cool]);
