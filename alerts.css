@@ -132,7 +132,7 @@
 #hud #objectives .oc.now > svg { width: 26px; height: 26px; }
 #hud #objectives .oc.now > span { font-size: 17px; line-height: 1.1; color: #fff; }
 #hud #objectives .oc.now > span::before { content: 'Current objective'; display: block; margin-bottom: 1px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--oc); }
-#hud #objectives .oc.now b { align-self: end; font-size: 21px; line-height: 1; }
+#hud #objectives .oc.now b { white-space: nowrap; align-self: end; font-size: 21px; line-height: 1; }
 #hud #objectives .oc.now small { grid-column: 1 / 4; margin-top: 4px; font-size: 14px; color: #ecf1f6; } #hud #objectives .oc.now small::before { content: '▸'; margin-right: 6px; color: var(--oc); }
 #hud #objectives .oc.now .opips { grid-column: 1 / 4; margin: 5px 0 0; } #hud #objectives .oc.now .opips i { max-width: none; height: 5px; }
 #hud #objectives .oc.sub { margin: -4px 0 0 14px; flex-basis: calc(100% - 14px); font-size: 13px; background: rgba(9,13,20,.82); }
