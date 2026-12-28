@@ -12,20 +12,22 @@ const plain = args.filter(a => !a.startsWith('--')), RAN = ['spitter', 'spewer',
 
 /* runs in the page after the bot is installed: books hits, shots and exposure into window.DMG */
 function book(minutes) {
-  const D = window.DMG = { alive: 0, seen: 0, hp: {}, deaths: {}, n: {}, shots: {}, hits: {}, dist: {}, up: {}, exp: {}, near: {}, hunt: {}, hold: {}, upE: {}, kills: {} };
+  const D = window.DMG = { alive: 0, seen: 0, hp: {}, deaths: {}, n: {}, shots: {}, hits: {}, dist: {}, up: {}, exp: {}, near: {}, hunt: {}, hold: {}, upE: {}, kills: {}, far: {}, back: {}, blind: {}, held: {}, hpUp: {}, hpFar: {} };
   const add = (o, k, v = 1) => { o[k] = (o[k] || 0) + v; }, H = (x, y) => G.world.h25 ? h25At(x, y) : 0;
   const owner = (x, y) => { let b = null, m = 90 * 90; for (const a of G.aliens) { const d = d2(a.x, a.y, x, y); if (a.hp > 0 && d < m) { m = d; b = a; } } return b; };
-  const shot = (a, o) => { const p = G.player; if (!a) return; o.who = a.type; add(D.shots, a.type); add(D.dist, a.type, Math.hypot(a.x - p.x, a.y - p.y)); add(D.up, a.type, H(a.x, a.y) - H(p.x, p.y)); };
+  const shot = (a, o) => { const p = G.player; if (!a) return; o.who = a.type; add(D.shots, a.type); add(D.dist, a.type, Math.hypot(a.x - p.x, a.y - p.y)); add(D.up, a.type, H(a.x, a.y) - H(p.x, p.y));
+    o.far = Math.hypot(a.x - p.x, a.y - p.y) > 420; o.up = H(a.x, a.y) - H(p.x, p.y); if (o.far) add(D.far, a.type); if (!lineOfSight(a.x, a.y, p.x, p.y)) add(D.blind, a.type);
+    if (G.world.h25) { const c = Math.atan2(a.y - p.y, a.x - p.x); s25From(p.x, p.y, Math.cos(c), Math.sin(c), true); if (s25CanHit(p.x, p.y, a)) add(D.back, a.type); if (a.nav && a.nav.sub === HOLD25) add(D.held, a.type); } else if (lineOfSight(p.x, p.y, a.x, a.y)) add(D.back, a.type); };
   const fb = window.fireBullet; window.fireBullet = function (x, y, a, s, d, from) { const b = fb.apply(this, arguments); if (b) { b.who = null; if (from === 1) shot(owner(x, y), b); } return b; };
   const lb = window.lobBile; window.lobBile = function (x, y) { lb.apply(this, arguments); shot(owner(x, y), G.lobs[G.lobs.length - 1]); };
   const hp = window.hurtPlayer; window.hurtPlayer = function (dmg, quiet, sx, sy, cause) {
-    const p = G.player, h0 = p.hp, was = p.dead, src = cause || G.hitBy; let who = null, l;
+    const p = G.player, h0 = p.hp, was = p.dead, src = cause || G.hitBy; let who = null, ob = null, l;
     if (sx != null) {
-      for (const b of BULLETS) if (b.on && b.from === 1 && b.x - b.vx === sx && b.y - b.vy === sy) who = b.who;
-      for (const b of G.lobs) if (b.tx === sx && b.ty === sy) who = b.who;
+      for (const b of BULLETS) if (b.on && b.from === 1 && b.x - b.vx === sx && b.y - b.vy === sy) { who = b.who; ob = b; }
+      for (const b of G.lobs) if (b.tx === sx && b.ty === sy) { who = b.who; ob = b; }
     }
     hp.apply(this, arguments); l = Math.min(h0, h0 - p.hp); if (!(l > 0)) return;
-    const k = who ? who + ' shot' : String(src || 'bite'); if (who) add(D.hits, who);
+    const k = who ? who + ' shot' : String(src || 'bite'); if (who) { add(D.hits, who); if (ob.far) add(D.hpFar, who, l); if (Math.abs(ob.up) > 20) add(D.hpUp, who, l); }
     add(D.hp, k, l); add(D.n, k); if (!was && p.dead) add(D.deaths, k);
   };
   const ua = window.updateAliens; window.updateAliens = function (dt) {
@@ -66,7 +68,8 @@ function table(all) {
     if (!T.some(o => (o.exp || {})[t])) continue;
     console.log(t); const q = (o, k) => (o[k] || {})[t] || 0;
     line('  hunting s / min', o => q(o, 'hunt') / m(o)); line('  exp: in sight s / min', o => q(o, 'exp') / m(o)); line('  kills / min', o => q(o, 'kills') / m(o)); line('  distance while in sight', o => q(o, 'hold') / q(o, 'exp')); line('  height over you while in sight', o => q(o, 'upE') / q(o, 'exp'));
-    line('  shots / min', o => q(o, 'shots') / m(o)); line('  shots per s in sight', o => q(o, 'shots') / q(o, 'exp')); line('  distance at the shot', o => q(o, 'dist') / q(o, 'shots')); line('  up at the shot', o => q(o, 'up') / q(o, 'shots')); line('  hit %', o => q(o, 'hits') / q(o, 'shots') * 100);
+    line('  shots / min', o => q(o, 'shots') / m(o)); line('  shots per s in sight', o => q(o, 'shots') / q(o, 'exp')); line('  distance at the shot', o => q(o, 'dist') / q(o, 'shots')); line('  up at the shot', o => q(o, 'up') / q(o, 'shots')); line('  % shots from over 420 away', o => q(o, 'far') / q(o, 'shots') * 100); line('  % shots without a sight line', o => q(o, 'blind') / q(o, 'shots') * 100); line('  % shots he could answer', o => q(o, 'back') / q(o, 'shots') * 100); line('  % shots held back by a cliff', o => q(o, 'held') / q(o, 'shots') * 100);
+    line('  HP / min from over 420 away', o => q(o, 'hpFar') / m(o)); line('  HP / min across a ledge', o => q(o, 'hpUp') / m(o)); line('  hit %', o => q(o, 'hits') / q(o, 'shots') * 100);
   }
 }
 if (args.includes('--merge')) table((await Promise.all(plain.map(f => readFile(f, 'utf8')))).flatMap(t => JSON.parse(t)));
