@@ -235,7 +235,8 @@ window.smartBot = function (B, H) {
       const up = b.state === 'rear' || b.state === 'arc' || b.state === 'tell';
       if (!up) { const c = { x: G.world.W / 2, y: G.world.H / 2 }, a = Math.atan2(p.y - b.y, p.x - b.x) + 0.5; return { x: clamp(lerp(p.x + Math.cos(a) * 160, c.x, 0.04), 200, G.world.W - 200), y: clamp(lerp(p.y + Math.sin(a) * 160, c.y, 0.04), 200, G.world.H - 200) }; }
       const u = b.state === 'rear' ? 90 : clamp((p.x - b.ex) * b.ux + (p.y - b.ey) * b.uy, 120, b.d.lane - 120), v = -(p.x - b.ex) * b.uy + (p.y - b.ey) * b.ux, s = v < 0 ? -1 : 1, d = 250;
-      return { x: b.ex + b.ux * u - b.uy * d * s, y: b.ey + b.uy * u + b.ux * d * s };
+      const at = k => ({ x: b.ex + b.ux * u - b.uy * d * k, y: b.ey + b.uy * u + b.ux * d * k }), inn = o => o.x > 60 && o.y > 60 && o.x < G.world.W - 60 && o.y < G.world.H - 60, q = at(s);
+      return inn(q) ? q : inn(at(-s)) ? at(-s) : { x: clamp(q.x, 60, G.world.W - 60), y: clamp(q.y, 60, G.world.H - 60) };
     }
     const a = Math.atan2(p.y - b.y, p.x - b.x), rear = b.ang + Math.PI, off = angDiff(a, rear), rr = 215; // round the hull to the core at its back
     const edge = (x, y) => x > 45 && y > 45 && x < G.world.W - 45 && y < G.world.H - 45;

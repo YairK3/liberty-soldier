@@ -2,7 +2,7 @@
 // a timeline (messages, deaths, objective steps) plus a summary per mission. A tuning aid, not a pass/fail test.
 //
 //   node tests/playtest.mjs [level ...] [--diff=1] [--runs=1] [--tough=1] [--faction=tithe] [--shots=dir] [--d25] [--view=25d]
-//                           [--seed=n] [--quiet] [--why] [--json] [--main=blitz] [--loadout=a,b,c,d,e] [--classic]
+//                           [--seed=n] [--quiet] [--why] [--json] [--main=blitz] [--loadout=a,b,c,d,e] [--classic] [--root=dir]
 //
 // --d25 plays with real height (cliffs, ramps, trenches: js/04j-height.js); --seed fixes Math.random; --quiet prints summaries only,
 // --why logs every stuck unit. --tough scales damage to the soldier. --json prints one "JSON {...}" line per run (result, clock,
@@ -12,6 +12,7 @@
 // steps or dives out of telegraphed attacks and its own strikes, types stratagem codes and throws the beacons at crowds, heavies,
 // holes and boss weak points, calls support weapons and resupply and picks them up, and picks the gun that pierces its target.
 // One shortcut: standing on a bug hole without a grenade seals it.
+// --root=dir plays the game of another checkout with this bot.
 // --classic plays with the old bot instead (walks, shoots the nearest bug, no strikes or dives; also refills a dry gun), so
 // numbers from before December 28 2026 can be compared.
 import { createServer } from 'node:http';
@@ -22,7 +23,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = (process.argv.find(a => a.startsWith('--root=')) || '').slice(7) || join(HERE, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ogg': 'audio/ogg', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const server = createServer(async (req, res) => {
   let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
@@ -221,7 +222,7 @@ async function play(level, run) {
   await page.addInitScript(([s, f, d25, seed, why, main]) => { if (d25) window.__25d = true; if (why) window.__why = true; if (seed != null) { let n = seed | 0; Math.random = () => { n = (Math.imul(n, 1664525) + 1013904223) | 0; return (n >>> 0) / 4294967296; }; } localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; window.__main = main; }, [save(level), FACTION, D25, SEED == null ? null : +SEED + run * 7919 + level, args.includes('--why'), MAIN]);
   await page.goto(URL_GAME + (opt('view') ? '?view=' + opt('view') : ''));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
-  await page.addScriptTag({ path: join(ROOT, 'tests/playbot.js') });
+  await page.addScriptTag({ path: join(HERE, 'playbot.js') });
   await page.evaluate(installBot, CLASSIC);
   if (MAIN) await page.evaluate(() => { window.opMainFor = () => __main; });
   await page.evaluate(k => { const h = window.hurtPlayer; window.hurtPlayer = function (d, ...r) { return h.call(this, d * k, ...r); }; }, TOUGH);
