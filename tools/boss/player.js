@@ -37,7 +37,7 @@ function installBossPlayer(o) {
         else if (coloSurfaced(B)) for (const a of B.parts) if (!a.under && a.h < B.d.H * 0.45) add('part' + (a.k || 0), { k: 'disc', x: a.gx, y: a.gy, r: a.r + 6, t0: 0, t1: 1.8, dmg: 41 });
       } else if (B.kind === 'foundry' && B.feet) {
         B.feet.forEach((f, i) => add('foot' + i, { k: 'disc', x: f.t > 0 ? f.tx : f.x, y: f.t > 0 ? f.ty : f.y, r: 34, t0: f.t > 0 ? (1 - f.t) * 0.42 : 0.4, t1: 1.6, dmg: f.t > 0 ? 34 : 14 }));
-        if ((B.beamOn || B.beamTell > 0) && B.beamA != null) add('beam' + (B.n || 0), { k: 'beam', x: B.x, y: B.y, ang: B.beamA, w: B.beamOn ? S.beamW : 0, len: B.beamL || 800, half: 26, t0: B.beamOn ? 0 : (B.beamTell || 0) * 1.0, t1: 2.4, dmg: 45 });
+        if ((B.beamOn || B.beamTell > 0) && B.beamA != null) add('beam' + (B.n || 0), { k: 'beam', x: B.beamX0 != null ? B.beamX0 : B.x, y: B.beamY0 != null ? B.beamY0 : B.y, ang: B.beamA, w: B.beamOn ? S.beamW : 0, w2: B.beamOn ? 0 : (B.beamDir || 0) * 0.65, len: B.beamL || 800, half: 26, t0: B.beamOn ? 0 : (B.beamTell || 0) * 1.0, t1: 2.4, dmg: 45 });
       }
     }
     for (const l of G.lobs) add(l, { k: 'disc', x: l.tx, y: l.ty, r: 62, t0: l.flight - l.t, t1: l.flight - l.t + 0.1, dmg: 28 });
@@ -68,7 +68,7 @@ function installBossPlayer(o) {
     const dx = x - d.x, dy = y - d.y;
     if (d.k === 'disc') return dx * dx + dy * dy < (d.r + pad) ** 2;
     if (d.k === 'wave') return false; // judged by crossing(), below
-    const ang = d.k === 'beam' ? d.ang + d.w * t : d.ang, ca = Math.cos(ang), sa = Math.sin(ang), f = dx * ca + dy * sa, s = Math.abs(-dx * sa + dy * ca);
+    const ang = d.k === 'beam' ? d.ang + d.w * t + (d.w2 || 0) * Math.max(0, t - d.t0) : d.ang, ca = Math.cos(ang), sa = Math.sin(ang), f = dx * ca + dy * sa, s = Math.abs(-dx * sa + dy * ca);
     if (d.k === 'cone') { const l = Math.hypot(dx, dy); return l < d.r + pad && (l < pad || Math.abs(angDiff(ang, Math.atan2(dy, dx))) < d.half + Math.asin(Math.min(1, pad / Math.max(l, pad)))); }
     return f > -pad && f < d.len + pad && s < d.half + pad;
   }
@@ -92,7 +92,7 @@ function installBossPlayer(o) {
       }
       for (const d of D) {
         if (d.k === 'wave') { const q = waveEta(d, pos[4][0], pos[4][1]); if (q >= 0 && q < 0.6 && c[2] === 'dive') cost += 4; continue; } // keep the dive for the ring
-        for (let i = 0; i < T.length; i++) { const t = T[i]; if (t < d.t0 - 0.06 && !(i === T.length - 1 && d.t0 >= t)) continue; if (t > d.t1 + 0.05) break; if (inside(d, pos[i][0], pos[i][1], t, pad)) { cost += d.dmg * 0.35 * (d.t0 > 1.8 ? 0.3 : 1) * (1 - 0.3 * t / 1.8); break; } }
+        for (let i = 0; i < T.length; i++) { const t = T[i]; if (t < d.t0 - 0.06 && !(i === T.length - 1 && d.t0 >= t)) continue; if (t > d.t1 + 0.05) break; if (d.k === 'beam' && c[2] === 'dive' && t < 0.45) continue; if (inside(d, pos[i][0], pos[i][1], t, pad)) { cost += d.dmg * 0.35 * (d.t0 > 1.8 ? 0.3 : 1) * (1 - 0.3 * t / 1.8); break; } }
       }
       const e = pos[pos.length - 1], m = pos[5];
       if (goal.fetch) cost += 0.035 * Math.hypot(e[0] - goal.x, e[1] - goal.y);
@@ -100,6 +100,7 @@ function installBossPlayer(o) {
         const l = Math.hypot(m[0] - goal.x, m[1] - goal.y);
         cost += 0.03 * Math.max(0, goal.min - l) + 0.02 * Math.max(0, l - goal.max);
         if (goal.back != null) cost += K.flank * 1.6 * (1 - Math.cos(angDiff(goal.back, Math.atan2(m[1] - goal.y, m[0] - goal.x))));
+        if (goal.bait) cost += 0.02 * Math.max(0, Math.hypot(e[0] - goal.bait.x, e[1] - goal.bait.y) - 50);
         if (goal.los && !lineOfSight(m[0], m[1], goal.los.x, goal.los.y)) cost += 1.2;
       }
       for (const a of S.near) { const l = Math.hypot(m[0] - a.x, m[1] - a.y) - a.r; if (l < 70) cost += (70 - l) * 0.06; }
@@ -119,6 +120,7 @@ function installBossPlayer(o) {
     const p = G.player, d = w.def, m = coloArmour(a, a.x - p.x, a.y - p.y), pen = d.impact ? d.ipen || 5 : d.pen == null ? 3 : d.pen;
     return m[1] * (pen < m[0] ? 0.08 : pen === m[0] ? 0.5 : 1);
   }
+  const breakable = (B, a) => (a.role === 'leg' && B.legHp && !B.legBroke[a.k]) || (a.role === 'seg' && B.brk && B.brk[a.k] > 0 && !(B.broke || {})[a.k]);
   const usable = w => w && (w.ammo > 0 || w.mags > 0 || w.def.inf || w.def.w2 === 'charge' || w.def.w2 === 'beam');
   function pickTarget(B) {
     const p = G.player, W = p.weapons, res = { gun: p.cur, part: null, v: 0, foe: null };
@@ -129,6 +131,7 @@ function installBossPlayer(o) {
         const l = Math.hypot(a.x - p.x, a.y - p.y); if (l > w.def.range * 0.95 || (w.def.blast && l < w.def.blast.r + 26 + a.r)) continue;
         let v = gunPower(w, w.def) * worth(a, w) * Math.min(1, a.r / Math.max(8, l * (K.aim + (w.def.spread || 0) * 0.5) * 1.1)) * (i === p.cur ? 1.15 : 1);
         if (a.role === 'gun') v *= 1.3; // the chin gun is worth silencing
+        if (K.flank && breakable(B, a)) v *= w.def.blast || (w.def.pen || 0) >= 4 ? 3 : 1.4; // a part that can be broken off, and is cracking
         if (a === S.tgt) v *= 1.25;
         if (S.sloppy && a.role !== 'gun') v = 1 / l; // a new player shoots what is nearest
         if (v > res.v && lineOfSight(p.x, p.y, a.x, a.y)) { res.v = v; res.part = a; res.gun = i; }
@@ -204,14 +207,15 @@ function installBossPlayer(o) {
     if (up && K.flank > 0 && G.world.arena && Array.isArray(G.world.arena.items)) for (const it of G.world.arena.items) { // arena machines and supplies: E next to them
       if (it.dead || it.used || it.broken || it.gone || it.on || it.cd > 0 || (S.itemT[it.x + ',' + it.y] || 0) > S.t) continue;
       if (/thump/i.test(it.k) && !(B.stagCd > 0) && !coloSurfaced(B)) see(it.x, it.y, it, 420);
-      else if (/ammo|suppl|crate|cache|med|stim/i.test(it.k) && (p.stims < 1 || p.nades < 1 || p.weapons.some(w => w && w.def.maxMags && w.mags <= 1))) see(it.x, it.y, it, 500);
+      else if (/rack|ammo|suppl|crate|cache|med|stim/i.test(it.k) && (p.stims < 1 || p.nades < 1 || p.weapons.some(w => w && w.def.maxMags && w.mags <= 1))) see(it.x, it.y, it, 500);
     }
     if (best && bd < 40 && typeof best.why === 'object') { interact(); S.itemT[best.why.x + ',' + best.why.y] = S.t + 12; S.items = (S.items || 0) + 1; }
     return best;
   }
+  const seesSolid = (p, q) => { const l = Math.hypot(q.x - p.x, q.y - p.y) || 1, k = Math.max(0, l - (q.r || 20) - 34) / l; return lineOfSight(p.x, p.y, p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k); }; // a machine is solid itself: look at its near side
   function coolant(B) { // a tank the factory is standing next to: shoot it
     if (!B || B.kind !== 'foundry' || !K.flank || B.stagCd > 0 || !G.world.arena || !Array.isArray(G.world.arena.items)) return null;
-    const p = G.player; for (const it of G.world.arena.items) if (/cool|tank/i.test(it.k) && !it.dead && !it.used && !it.broken && !it.gone && d2(it.x, it.y, B.x, B.y) < 170 * 170 && d2(it.x, it.y, p.x, p.y) < 560 * 560 && d2(it.x, it.y, p.x, p.y) > 170 * 170 && lineOfSight(p.x, p.y, it.x, it.y)) return it;
+    const p = G.player; for (const it of G.world.arena.items) if (/cool|tank/i.test(it.k) && !it.dead && !it.used && !it.broken && !it.gone && d2(it.x, it.y, B.x, B.y) < 170 * 170 && d2(it.x, it.y, p.x, p.y) < 560 * 560 && d2(it.x, it.y, p.x, p.y) > 170 * 170 && seesSolid(p, it)) return it;
     return null;
   }
 
@@ -257,7 +261,12 @@ function installBossPlayer(o) {
       else if (B) {
         const c = B.kind === 'worm' && coloSurfaced(B) ? { x: B.head.gx, y: B.head.gy } : B, short = rng < 420;
         goal = { B, x: c.x, y: c.y, min: Math.max(short ? 130 : 210, strikeR), max: Math.max(short ? rng * 0.7 : 380, strikeR + 80), los: S.tgt || null };
-        if (B.kind === 'foundry') goal.back = B.ang + Math.PI;
+        if (B.kind === 'foundry') {
+          goal.back = B.ang + Math.PI;
+          const A = K.flank && !(B.stag > 0) && !(B.stagCd > 4) && G.world.arena; let bd = 520 * 520;
+          if (A && Array.isArray(A.items)) for (const it of A.items) if (/cool|tank/i.test(it.k) && !it.dead) { const d = d2(it.x, it.y, B.x, B.y); if (d < bd) { bd = d; const l = Math.sqrt(d) || 1; goal.bait = { x: it.x + (it.x - B.x) / l * 210, y: it.y + (it.y - B.y) / l * 210 }; } }
+          if (goal.bait) goal.back = null;
+        }
       }
       S.wantDive = false; plan(B, D, goal);
     }
@@ -286,7 +295,7 @@ function installBossPlayer(o) {
     }
   }
   const r2 = r => r + 60;
-  function worthNade(a) { const m = coloArmour(a, a.x - G.player.x, a.y - G.player.y); return m[1] >= 1.3 && !(a.gx != null && a.h > 100 && a.role !== 'head'); }
+  function worthNade(a) { const m = coloArmour(a, a.x - G.player.x, a.y - G.player.y); return (m[1] >= 1.3 || (a.colo && a.role === 'leg' && breakable(a.colo, a))) && !(a.gx != null && a.h > 100 && a.role !== 'head'); }
   function press(x, y) { if (x > 0.3) keys.KeyD = true; if (x < -0.3) keys.KeyA = true; if (y > 0.3) keys.KeyS = true; if (y < -0.3) keys.KeyW = true; }
   return { step, S, K, dangers, inside };
 }

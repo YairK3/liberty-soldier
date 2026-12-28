@@ -25,7 +25,8 @@ function bossTell(t) { return t * (G.diffIdx === 0 ? 1.25 : G.diffIdx === 3 ? 0.
 function bossKitReset() { BOSS_Z.length = 0; BOSS_BLAST.on = false; }
 
 /* ---------- damage, phases, stagger ---------- */
-function bossBlast(B, dealt) { // the part of a hit that counts when several parts are caught in one explosion
+function bossBlast(B, dealt, quiet) { // the part of a hit that counts when several parts are caught in one explosion, or stand in fire, gas or a laser (quiet ticks: one a frame)
+  if (quiet && !BOSS_BLAST.on) { if (B.tickAt !== G.t) { B.tickAt = G.t; B.tickBest = 0; } const q = Math.max(0, dealt - B.tickBest); B.tickBest += q; return q; }
   if (!BOSS_BLAST.on) return dealt;
   if (B.blId !== BOSS_BLAST.id) { B.blId = BOSS_BLAST.id; B.blBest = 0; }
   const d = Math.max(0, dealt - B.blBest); B.blBest = Math.max(B.blBest, dealt); return d;

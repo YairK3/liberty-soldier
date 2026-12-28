@@ -164,7 +164,7 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
     }
     return kind;
   }
-  if (bossHurt(B, bossBlast(B, dealt))) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
+  if (bossHurt(B, bossBlast(B, dealt, quiet))) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
   return kind;
 }
 
