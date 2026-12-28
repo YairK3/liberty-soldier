@@ -133,8 +133,9 @@ function paintSoldierBody2(p, PS, w, ra, jh) {
   if (tw) ctx.rotate(tw);
   ctx.save(); ctx.translate(-kick * 0.35, 0); ctx.rotate(-ang); ctx.scale(K, K);
   sol2Cell(ctx, PS.body, PS.i, PS.bim); sol2TrimDraw(ctx, PS.body, PS.i, PS.col);
-  if (p.pack && !PS.lie) { const pn = 'pack-' + p.pack.id, pim = pimg(pn); if (pim) sol2Cell(ctx, pn, PS.i, pim); }
+  if (p.pack && !PS.lie && !p.pack.def.draw) { const pn = 'pack-' + p.pack.id, pim = pimg(pn); if (pim) sol2Cell(ctx, pn, PS.i, pim); }
   ctx.restore();
+  if (p.pack && !PS.lie && p.pack.def.draw) p.pack.def.draw(p, jh); // gear packs (05g-packs)
   // the gun goes over the body: it was depth-tested against the body when it was baked, so hands and shoulder still cover it
   { const gp = (G2.muzzle[1]) * K, dip = rl * 0.22; ctx.save(); ctx.translate(-kick + gx * K, 0);
     if (dip) { ctx.translate(12 * K, gp); ctx.rotate(-dip); ctx.translate(-12 * K, -gp); } // the muzzle swings off line while he reloads
