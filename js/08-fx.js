@@ -175,7 +175,7 @@ function updateLighting(w, sx, sy, vis, dt) {
 }
 
 function lightDisc(x, y, r, rgb, a) {
-  if (!inView(x, y, r)) return; if (LIT25.on) l25Note(x, y, r, rgb, a); // 08k
+  if (!inView(x, y, r)) return; if (LIT25.on) a *= l25Note(x, y, r, rgb, a); // 08k
   FX.lctx.globalAlpha = Math.min(1, a);
   FX.lctx.drawImage(lightSprite(rgb), x - r, y - r, r * 2, r * 2);
 }

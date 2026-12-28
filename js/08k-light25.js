@@ -28,7 +28,7 @@ const L25_LOOK = {
     dawn: { lit: [0.95, 0.72, 0.7], shd: [0.36, 0.48, 0.8], gain: [1.1, 1.02, 0.96], az: 196, el: 20, dir: 0.85, cast: 0.8, rim: [0.5, 0.34, 0.32], mist: 0.22, shaft: 0.2, mute: 0, toe: [104, 102, 100], sho: [164, 160, 160], lift: [8, 9, 20], sat: -0.12 },
     day: { lit: [1, 0.985, 0.955], shd: [0.45, 0.62, 0.9], gain: [1.08, 1.07, 1.05], az: 149, el: 54, dir: 0.45, cast: 0, rim: [0.2, 0.22, 0.24], mist: 0.02, shaft: 0.05, mute: 0, toe: [104, 106, 110], sho: [174, 173, 172], lift: [4, 10, 20], sat: -0.14 },
     dusk: { lit: [0.98, 0.63, 0.44], shd: [0.34, 0.35, 0.7], gain: [1.12, 0.98, 0.84], az: 208, el: 17, dir: 0.95, cast: 0.88, rim: [0.8, 0.38, 0.18], mist: 0.1, shaft: 0.2, mute: 0, toe: [102, 100, 100], sho: [166, 156, 154], lift: [10, 6, 24], sat: -0.1 },
-    night: { lit: [0.2, 0.3, 0.42], shd: [0.09, 0.145, 0.25], gain: [1.12, 1.14, 1.1], az: 226, el: 36, dir: 0.8, cast: 0.7, rim: [0.28, 0.46, 0.56], mist: 0.1, shaft: 0.05, mute: 0.3, toe: [108, 108, 106], sho: [166, 168, 166], lift: [4, 10, 20], sat: 0 },
+    night: { lit: [0.2, 0.3, 0.42], shd: [0.09, 0.145, 0.25], gain: [1.12, 1.14, 1.1], az: 226, el: 36, dir: 0.6, cast: 0.7, rim: [0.28, 0.46, 0.56], mist: 0.1, shaft: 0.05, mute: 0.3, toe: [108, 108, 106], sho: [166, 168, 166], lift: [4, 10, 20], sat: 0 },
   },
 };
 const L25 = { on: false, lit: [1, 1, 1], shd: [0.5, 0.5, 0.5], gain: [1, 1, 1], rim: [0, 0, 0], sun: [0, 0, 1], toe: [98, 98, 98], sho: [170, 165, 160], lift: [6, 8, 14], amb: [1, 1, 1],
@@ -69,11 +69,11 @@ function l25Set(gl, U, cast) {
 const L25_CELL = 150, L25_MAX = 9; // world cell in which pools of light are gathered; most point lights made from them
 function l25Begin() { L25.n = 0; L25.map.clear(); }
 function l25Rgb(s) { let c = L25.rgb.get(s); if (!c) { const p = s.split(','); c = [+p[0], +p[1], +p[2], 0]; c[3] = Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]); if (L25.rgb.size > 300) L25.rgb.clear(); L25.rgb.set(s, c); } return c; }
-function l25Note(x, y, r, rgb, a) { // every flat pool of coloured light; pale ones (the lamp, floodlights) stay flat
-  if (!L25.on || r < 40 || a < 0.03) return; const c = l25Rgb(rgb); if (c[3] < 70) return;
+function l25Note(x, y, r, rgb, a) { // every flat pool of coloured light; pale ones (the lamp, floodlights) stay flat. Returns how much to add to the pool: in the dark, colour spills further
+  if (!L25.on || r < 40 || a < 0.03) return 1; const c = l25Rgb(rgb), k0 = 1 + 0.6 * DN.dark; if (c[3] < 70) return 1;
   const k = Math.floor(x / L25_CELL) * 8192 + Math.floor(y / L25_CELL), w = Math.min(a, 1) * r * r; let o = L25.map.get(k);
-  if (!o) { if (L25.n > 127) return; o = L25.C[L25.n] || (L25.C[L25.n] = {}); L25.n++; o.x = o.y = o.r = o.g = o.b = o.w = 0; L25.map.set(k, o); }
-  o.x += x * w; o.y += y * w; o.r += c[0] * w; o.g += c[1] * w; o.b += c[2] * w; o.w += w;
+  if (!o) { if (L25.n > 127) return k0; o = L25.C[L25.n] || (L25.C[L25.n] = {}); L25.n++; o.x = o.y = o.r = o.g = o.b = o.w = 0; L25.map.set(k, o); }
+  o.x += x * w; o.y += y * w; o.r += c[0] * w; o.g += c[1] * w; o.b += c[2] * w; o.w += w; return k0;
 }
 const L25_S = (a, b) => b.w - a.w, L25_T = [];
 function l25Scene() { // from g25Light, once the event lights are in: what is left of the budget goes to the strongest pools
@@ -99,4 +99,8 @@ function l25Cone() {
 function l25Torch(lg, p, a, len, al, narrow) { // in place of g25Torch's cone while a look is on
   if (!L25.on) return false; const T = L25.cone || (L25.cone = l25Cone()); len *= 1.12; const h = len * 1.25 * narrow;
   lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = Math.min(1, a * (G.world.pal.deco === 'frost' ? 0.62 : 0.88) * (al > 1 ? 1.15 : 1)); lg.drawImage(T, 0, -h / 2, len, h); lg.restore(); return true;
+}
+function l25TorchAir(gg, p, a, len) { // the same lamp's dust, for the glow map (g25TorchAir): amber, thin, never a white wedge
+  if (!L25.on) return false; const T = L25.cone || (L25.cone = l25Cone()), h = len * 1.1;
+  gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = Math.min(1, a * (G.world.pal.deco === 'frost' ? 0.3 : 0.6)); gg.drawImage(T, 6, -h / 2, len, h); gg.restore(); return true;
 }
