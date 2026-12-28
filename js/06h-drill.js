@@ -582,15 +582,24 @@ function dkHose(D, s) {
   else { ctx.setLineDash([9, 17]); ctx.lineDashOffset = run ? -G.t * (s.pump ? 70 : 150) : 0; line(-0.6, -0.8); ctx.strokeStyle = s.pump ? 'rgba(120,226,255,.75)' : 'rgba(255,214,90,.75)'; ctx.lineWidth = w * 0.26; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
   ctx.lineCap = 'butt';
 }
-function dkCrack(x, y, L, f, w, hot) { // jagged splits in the ground: dark gap, lit lip, glow deep inside
-  const ly = v25Lift(groundZ(x, y)), path = (dx, dy) => { ctx.beginPath(); for (const l of L) { const n = Math.max(2, Math.ceil(l.length / 2 * f)); ctx.moveTo(x + l[0] + dx, y + l[1] + dy + ly); for (let i = 1; i < n; i++) ctx.lineTo(x + l[i * 2] + dx, y + l[i * 2 + 1] + dy + ly); } };
-  ctx.lineCap = ctx.lineJoin = 'round'; path(1.1, 1.3); ctx.strokeStyle = 'rgba(226,226,230,.22)'; ctx.lineWidth = w; ctx.stroke(); path(0, 0); ctx.strokeStyle = 'rgba(12,8,8,.92)'; ctx.lineWidth = w; ctx.stroke();
-  if (hot > 0) { path(0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,96,30,' + hot + ')'; ctx.lineWidth = w * 0.4; ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; } ctx.lineCap = 'butt';
+function dkCrack(x, y, L, f, w, hot) { // jagged splits in the ground, thinning toward the tip: lit far lip, dark gap, glow deep inside
+  const ly = v25Lift(groundZ(x, y)), shape = (dx, dy, k) => {
+    ctx.beginPath();
+    for (const l of L) {
+      if (!l.z) { const z = l.z = []; for (let i = 0; i + 1 < l.length; i += 2) { if (i) { const ax = l[i - 2], ay = l[i - 1], bx = l[i], by = l[i + 1], n = Math.hypot(bx - ax, by - ay) || 1; for (const q of [0.34, 0.67]) { const h = (Math.sin(ax * 12.9 + by * 78.2 + q * 37) * 43758.5) % 1 * n * 0.24; z.push(ax + (bx - ax) * q - (by - ay) / n * h, ay + (by - ay) * q + (bx - ax) / n * h); } } z.push(l[i], l[i + 1]); } }
+      const P = l.z, N = Math.max(2, Math.ceil(P.length / 2 * f)), e = i => { const m = Math.max(0, i - 1) * 2, q = Math.min(N - 1, i + 1) * 2, ux = P[q] - P[m], uy = P[q + 1] - P[m + 1], n = Math.hypot(ux, uy) || 1, v = w * k * 0.5 * (1 - i / (N - 1)) ** 0.7 * (0.72 + 0.5 * Math.abs(Math.sin(i * 2.3 + P[0]))); return [-uy / n * v, ux / n * v]; };
+      for (let i = 0; i < N; i++) { const o = e(i); i ? ctx.lineTo(x + P[i * 2] + o[0] + dx, y + P[i * 2 + 1] + o[1] + dy + ly) : ctx.moveTo(x + P[0] + o[0] + dx, y + P[1] + o[1] + dy + ly); }
+      for (let i = N - 1; i >= 0; i--) { const o = e(i); ctx.lineTo(x + P[i * 2] - o[0] + dx, y + P[i * 2 + 1] - o[1] + dy + ly); }
+      ctx.closePath();
+    }
+  };
+  shape(1.3, 1.6, 1.15); ctx.fillStyle = 'rgba(214,220,228,.3)'; ctx.fill(); shape(0, 0, 1.1); ctx.fillStyle = 'rgba(14,10,10,.94)'; ctx.fill();
+  if (hot > 0) { shape(0.4, 0.5, 0.42); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,96,30,' + hot + ')'; ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
 }
 function dkDrawFis(f) {
   const k = clamp(f.t / f.warn, 0, 1), ly = v25Lift(groundZ(f.x, f.y)), open = clamp((f.t - f.warn + 0.4) / 0.6, 0, 1), R = 30 + 34 * k;
   ctx.drawImage(ART.hazeDark || lightSprite('0,0,0'), f.x - R * 1.4, f.y - R * 1.4 + ly, R * 2.8, R * 2.8);
-  dkCrack(f.x, f.y, f.cr, 0.25 + 0.75 * k, 2.2 + 3.4 * k, 0.35 + 0.55 * k * (0.7 + 0.3 * Math.sin(G.t * 14)));
+  dkCrack(f.x, f.y, f.cr, 0.25 + 0.75 * k, 4 + 6 * k, 0.35 + 0.55 * k * (0.7 + 0.3 * Math.sin(G.t * 14)));
   if (open > 0) { const r = 26 * open, g = ctx.createRadialGradient(f.x, f.y + ly, 2, f.x, f.y + ly, r); g.addColorStop(0, '#050302'); g.addColorStop(0.72, '#120a07'); g.addColorStop(1, 'rgba(40,28,22,.6)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y + ly, r, 0, TAU); ctx.fill(); }
 }
 const DK_FALL = 1.42; // how far the tower goes over
@@ -612,8 +621,8 @@ function dkKit(q) { // an upgrade waiting on its pallet
 function dkDraw(w, vis) {
   const D = w.drill, A = dkBake(w.pal); if (!D.T || !vis(D.x, D.y, 520)) return;
   const gz = o => v25Lift(groundZ(o.x, o.y)), flat = (c, o, a) => { const q = c.dk; ctx.globalAlpha = a; ctx.drawImage(c, o.x - q.ax, o.y - q.ay + gz(o), q.w, q.h); ctx.globalAlpha = 1; };
-  if (D.st === 'done') { flat(A.pit, D, 1); for (const s of D.sats) { flat(A.pumpSh, s, 0.4); v25Put(dkDrawSat, s); } if (D.scars) dkCrack(D.x, D.y, D.scars, 1, 7, D.blastT >= 0 ? 0.9 * Math.max(0, 1 - D.blastT / 14) : 0); if (D.fall > 0 || D.blastT >= 0) v25Put(dkFallen, D); return; }
-  if (D.scars) dkCrack(D.x, D.y, D.scars, clamp(0.35 + (D.st === 'armed' ? 1 - D.stopT / DRILL.FUSE * 0.4 : 0.25), 0, 1), D.st === 'armed' ? 8 : 5, D.st === 'armed' ? 0.6 + 0.4 * Math.sin(G.t * 11) : 0.5);
+  if (D.st === 'done') { flat(A.pit, D, 1); for (const s of D.sats) { flat(A.pumpSh, s, 0.4); v25Put(dkDrawSat, s); } if (D.scars) dkCrack(D.x, D.y, D.scars, 1, 15, D.blastT >= 0 ? 0.9 * Math.max(0, 1 - D.blastT / 14) : 0); if (D.fall > 0 || D.blastT >= 0) v25Put(dkFallen, D); return; }
+  if (D.scars) dkCrack(D.x, D.y, D.scars, clamp(0.35 + (D.st === 'armed' ? 1 - D.stopT / DRILL.FUSE * 0.4 : 0.25), 0, 1), D.st === 'armed' ? 15 : 11, D.st === 'armed' ? 0.6 + 0.4 * Math.sin(G.t * 11) : 0.5);
   { const R = 120, y = D.y + gz(D); ctx.globalAlpha = 0.75; ctx.drawImage(ART.hazeDark, D.x - R, y - R, R * 2, R * 2); ctx.globalAlpha = 1; } // trodden, oily ground
   for (const s of D.sats) { dkHose(D, s); flat(A.pumpSh, s, 0.4); }
   flat(A.sh, D, 0.4);
@@ -634,12 +643,12 @@ function dkAir(w, vis) { // the pillar of fire out of the shaft
 function dkLights(w, L, E) {
   const D = w.drill, t = G.t; if (!D.T || !inView(D.x, D.y, 700)) return; const up = z => dkLift(D, z);
   if (D.st === 'done') { const k = 0.35 + 0.1 * Math.sin(t * 3); L(D.x, D.y, 200, '255,96,40', k + (D.blastT >= 0 ? Math.max(0, 1 - D.blastT / 3) : 0)); E(D.x, D.y, 26, '255,110,50', k); if (D.blastT >= 0 && D.blastT < 2.4) { const a = Math.max(0, 1 - D.blastT / 2.4); L(D.x, D.y, 900, '255,170,90', a); E(D.x, D.y - 120, 130, '255,150,70', a); } return; }
-  let on = 0; DK_FL.forEach((l, i) => { if (!dkOnAt(D, i)) return; on++; const x = D.x + l[0], y = D.y + l[1]; L(x + l[0] * 2.4, y + l[1] * 2.6, 250, '255,232,196', 0.62); E(x, y + up(DK_FZ + 3), 13, '255,236,200', 0.8); });
-  if (on) { L(D.x, D.y, 380, '255,226,188', 0.13 * on); L(D.x, D.y + up(90), 170, '255,214,170', 0.12 * on); }
+  let on = 0; DK_FL.forEach((l, i) => { if (!dkOnAt(D, i)) return; on++; const x = D.x + l[0], y = D.y + l[1]; L(x + l[0] * 2.4, y + l[1] * 2.6, 210, '255,226,186', 0.17); E(x, y + up(DK_FZ + 3), 13, '255,236,200', 0.8); });
+  if (on) { L(D.x, D.y, 330, '255,214,170', 0.035 * on); L(D.x, D.y + up(90), 150, '255,206,160', 0.025 * on); }
   else if (D.st === 'idle') L(D.x, D.y, 190, '170,190,220', 0.4); else L(D.x, D.y, 150, '255,70,40', 0.35 + 0.25 * Math.sin(t * 6));
   if (D.heat > 0.3) L(D.x, D.y + 10, 130, '255,110,40', D.heat * 0.7);
-  if (D.st === 'payload' || D.st === 'armed') { L(D.x, D.y, 330, '255,80,40', 0.5 + 0.3 * Math.sin(t * 8)); E(D.x, D.y + up(20), 26, '255,90,40', 0.7); }
-  for (const s of D.sats) { const bad = s.pump ? s.down : D.dark && D.st === 'run', a = bad ? 0.45 + 0.35 * Math.sin(t * 11) : D.st === 'idle' ? 0.12 : 0.4; L(s.x, s.y, 120, bad ? '255,80,50' : s.pump ? '120,220,255' : '255,214,120', a); if (D.st !== 'idle') E(s.x + (s.pump ? -15 : 17), s.y + dkLift(s, 48), 9, bad ? '255,80,50' : s.pump ? '90,230,255' : '255,214,90', bad ? a : 0.7); }
+  if (D.st === 'payload' || D.st === 'armed') { L(D.x, D.y, 330, '255,80,40', 0.3 + 0.15 * Math.sin(t * 8)); E(D.x, D.y + up(20), 26, '255,90,40', 0.7); }
+  for (const s of D.sats) { const bad = s.pump ? s.down : D.dark && D.st === 'run', a = bad ? 0.45 + 0.35 * Math.sin(t * 11) : D.st === 'idle' ? 0.12 : 0.4; L(s.x, s.y, 120, bad ? '255,80,50' : s.pump ? '120,220,255' : '255,214,120', a * 0.6); if (D.st !== 'idle') E(s.x + (s.pump ? -15 : 17), s.y + dkLift(s, 48), 9, bad ? '255,80,50' : s.pump ? '90,230,255' : '255,214,90', bad ? a : 0.7); }
   for (const f of D.fis) { const k = clamp(f.t / f.warn, 0, 1); L(f.x, f.y, 70 + 130 * k, '255,110,40', 0.25 + 0.5 * k); E(f.x, f.y, 10 + 22 * k, '255,110,40', 0.35 * k); }
   if (D.offer) for (const q of D.offer) { const c = DRILL.UP[q.id].col, rgb = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join(); L(q.x, q.y, 80, rgb, 0.45); }
 }
@@ -663,7 +672,7 @@ function dkMarks(w) {
   }
   const near = dkNear(D, p, 520), u = dkUse(D, p), J = D.job;
   if (near && D.st !== 'quiet') { // name, state, and the depth gauge standing beside the tower
-    const [x, y] = at(D, V25.on ? 226 : 222), ty = clamp(y, 96, VH - 120), live = D.st === 'run' || D.st === 'stop';
+    const [x, y] = at(D, V25.on ? 226 : 222), ty = clamp(y, 150, VH - 120), live = D.st === 'run' || D.st === 'stop';
     dkText(D.st === 'idle' ? 'DRILL RIG' : D.st === 'payload' ? (!D.low ? 'HOOK THE PAYLOAD ON' : D.held ? 'LOWERING THE PAYLOAD' : 'WINCH STOPPED') : D.brk ? 'BROKEN DOWN' : D.jam ? 'BIT JAMMED' : D.hot ? 'OVERHEATED' : D.vent > 0 ? 'VENTING' : Math.floor(D.m) + ' m', x, ty, 20, D.brk || D.jam || D.hot || D.st === 'payload' ? '#ff7a4a' : '#ffe2a0');
     if (live) dkBar(x, ty + 7, 74, D.T.hp / D.T.max, D.T.hp > D.T.max * 0.35 ? '#ffb21e' : '#ff4a2a');
     if (D.low && D.st === 'payload') dkBar(x, ty + 7, 110, D.low, D.held ? '#ffd23c' : '#ff4a2a');
