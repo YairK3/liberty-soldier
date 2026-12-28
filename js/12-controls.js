@@ -92,7 +92,7 @@ function pressAction(src, action, ev) {
     if (G.termPanel || CM.open) { mouse.consumed = true; return; }
     const ready = !!CM.ready;
     if (ready) throwBeacon();
-    mouse.down = true; mouse.consumed = ready;
+    mouse.down = true; mouse.consumed = ready; if (!ready) gunPress(); // 04n-gun: remembers a quick click
   } else if (action === 'Mouse2') {
     if (CM.ready) cancelReady();
     else if (CM.open) closeMenu();

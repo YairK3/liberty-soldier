@@ -189,7 +189,7 @@ function walkerGuns(p, wk, dt) {
       G.shots++;
       muzzleFx(m.x, m.y, a, true, null, 'b'); addLight(m.x, m.y, 230, '255,200,120', 0.06, V25.on ? 0.4 : 1.3);
       { const c = at(10, -24), ea = wk.torsoA - Math.PI / 2 + rand(-0.4, 0.4); brass(c.x, c.y, ea, 3.36); }
-      G.shake = Math.max(G.shake, 2); G.kick.x -= ca * 1.4; G.kick.y -= sa * 1.4; G.bloom = Math.min(14, G.bloom + 1.1);
+      gunMount(wk.torsoA, 1.5, 2); G.bloom = Math.min(14, G.bloom + 1.1);
       AU.play('mechgun');
       recordNoise(520 * (hasModule('scramblers', 3) ? 0.7 : 1), wk);
     } else { AU.play('empty'); wk.fireT = 0.4; }
@@ -209,7 +209,7 @@ function walkerGuns(p, wk, dt) {
     G.shots++;
     for (let i = 0; i < 4; i++) { const q = part(m.x - ca * 26, m.y - sa * 26, -ca * rand(60, 140) + rand(-30, 30), -sa * rand(60, 140) + rand(-30, 30), 0.6, 8, 'rgba(200,200,200,.45)', 0.9, 14); q.kind = 3; }
     addLight(m.x, m.y, 200, '255,170,90', 0.1, V25.on ? 0.4 : 1.2);
-    G.shake = Math.max(G.shake, 4); G.kick.x -= ca * 2.5; G.kick.y -= sa * 2.5;
+    gunMount(wk.torsoA, 3, 4, -0.004);
     AU.play('rocket');
     recordNoise(520, wk);
     if (wk.salvoN <= 0) wk.salvoCd = WALKER.salvoCd;
