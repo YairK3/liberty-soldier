@@ -168,14 +168,14 @@ function atmReset() { ATM.dx = ATM.dy = ATM.wt = 0; ATM.key = ''; ATM.bolt.t = 9
 
 /* ---------- light map: cloud shadows, shafts, lightning, vignette ---------- */
 function atmSkyLight(lg) { // right after the light map is filled with the sunlit colour
-  const K = ATM.cloudK; if (K < 0.04 || FX.reducedWeather) return;
+  const K = ATM.cloudK; if (K < 0.04 || FX.reducedWeather) return; if (wx25Clouds(lg)) return; // 2.5D: 08l-air25
   const pat = atmPat('cs', 'cloud', ATM.shdS), st = ATM.sky.stretch, U = 3.4, go = lg.globalCompositeOperation;
   lg.save(); lg.globalCompositeOperation = 'source-over';
   atmLayerC(lg, 'L1', pat, FX.lk, 1, SUN_TH, U * st, U, ATM.dx * 15, ATM.dy * 15, 0.9 * K);           // high, slow deck
   atmLayerC(lg, 'L2', pat, FX.lk, 1, SUN_TH, U * 0.52 * st, U * 0.52, ATM.dx * 27 + 370, ATM.dy * 27 + 140, 0.34 * K); // lower, faster scud
   lg.restore(); lg.globalAlpha = 1; lg.globalCompositeOperation = go;
 }
-function atmGlow(gg) { // from dnLights (after the flashlight beam): light shafts hanging in the air where the sun gets through
+function atmGlow(gg) { if (g25On()) return; // (2.5D: 08l-air25) from dnLights (after the flashlight beam): light shafts hanging in the air where the sun gets through
   const S = ATM.sky, w = G.world, fogK = w.weather && !G.tut ? WX.dens : 0;
   const a = S.shaft * ATM.cloudK * (0.1 + 0.12 * S.mist) + S.shaft * fogK * 0.05, f = ATM.cloudK * (1 - DN.dark) * (0.45 + 0.55 * S.shaft); if (FX.reducedWeather) return;
   const st = S.stretch, U = 3.4, go = gg.globalCompositeOperation;
@@ -199,7 +199,7 @@ function atmLightPost(lg, w, vis) { // from updateLighting, after every light is
   const B = ATM.bolt, ion = G.hz && G.hz.k === 'ion' && G.hz.on > 0;
   if (ion && G.flash > ATM.pf + 0.04 && B.t > 0.3) { const a = Math.random() * TAU; B.t = 0; B.dx = Math.cos(a); B.dy = Math.sin(a); B.k = 0.7 + Math.random() * 0.3; } // a strike somewhere off-screen
   ATM.pf = G.flash || 0;
-  if (B.t < 0.5) { // two quick pulses, then the afterglow; the world is lit from the strike's side and rocks throw hard shadows away from it
+  if (B.t < 0.5 && !g25On()) { // two quick pulses, then the afterglow; the world is lit from the strike's side and rocks throw hard shadows away from it
     const t = B.t, I = (t < 0.07 ? 1 : t < 0.12 ? 0.25 : t < 0.2 ? 0.75 : 0.75 * Math.max(0, 1 - (t - 0.2) / 0.3)) * B.k * SAVE.acc.flash;
     if (I > 0.01) {
       lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 1;
