@@ -83,7 +83,6 @@ function dirZoom(target, dt) {
 /* the follow camera: the soldier, an 18% lead toward the cursor (measured on screen, so the framing offset doesn't feed back into it)
    and the framing offset, taken up the screen as height so that sound and spawning still use the ground around the soldier */
 function dirFollow(k) {
-  const eng = !!coloEngaged(); if (eng !== DIR.eng) { DIR.eng = eng; const m = document.getElementById('msg'); if (m) m.style.marginTop = eng ? '34px' : ''; } // messages start under the boss's health bar
   const p = G.player, c = G.cam, mx = VW * 0.4 / SCALE, my = VH * 0.38 / SCALE; // the soldier never leaves this part of the screen, also while zoom and offset are still moving
   const lx = (mouse.sx - VW / 2) * 0.22 / SCALE, ly = (mouse.sy - VH / 2) * 0.22 / SCALE; // 0.22 = 0.18 / 0.82: what the top-down follow settles at
   const ox = clamp(lx + DIR.ox, -mx, mx), ov = clamp(ly + DIR.ov, -my, my) - ly;

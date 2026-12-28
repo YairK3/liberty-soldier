@@ -416,7 +416,7 @@ function drawGunNest(e) {
   }
   // labels and bars (not rotated)
   ctx.textAlign = 'center'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif';
-  if (e.near) { ctx.fillStyle = '#c8ffb8'; ctx.fillText((at ? 'CANNON' : 'HMG') + ' ' + usePrompt(), e.x, e.y - R * EMP_VS - 22); }
+  if (e.near) wLabel((at ? 'CANNON ' : 'HMG ') + usePrompt() + ' MAN IT', e.x, e.y - R * EMP_VS - 22, '#c8ffb8');
   if (e.hp < e.maxHp) empBar(e.x, e.y - R * EMP_VS - 16, e.hp / e.maxHp, 34);
 }
 

@@ -531,8 +531,8 @@ function drawShelter(E) {
   ctx.fillStyle = '#3a4048'; ctx.fillRect(c.x - 9, c.y - 8, 18, 16); ctx.strokeStyle = '#1a1e22'; ctx.lineWidth = 1.5; ctx.strokeRect(c.x - 9, c.y - 8, 18, 16);
   ctx.fillStyle = E.open ? '#5aff8a' : E.unlocked ? '#9ad8ff' : (Math.sin(t * 5) > 0 ? '#ffd23c' : '#8a6a1a'); ctx.fillRect(c.x - 6, c.y - 5, 12, 6);
   ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif';
-  if (!E.open && !G.termPanel && d2(p.x, p.y, E.x, E.y) < 300 * 300) { ctx.fillStyle = '#ffd23c'; ctx.fillText(near ? usePrompt() + ' OPEN THE SHELTER' : 'SHELTER CONSOLE', c.x, c.y - 16); }
-  if (E.open && E.left > 0 && d2(p.x, p.y, E.x, E.y) < 400 * 400) { ctx.fillStyle = '#9ad8ff'; ctx.fillText(E.left + ' INSIDE', E.x, E.y - 52); }
+  if (!E.open && !G.termPanel && d2(p.x, p.y, E.x, E.y) < 300 * 300) { wLabel(near ? usePrompt() + ' OPEN THE SHELTER' : 'SHELTER CONSOLE', c.x, c.y - 16, '#ffd23c'); }
+  if (E.open && E.left > 0 && d2(p.x, p.y, E.x, E.y) < 400 * 400) { wLabel(E.left + ' INSIDE', E.x, E.y - 52, '#9ad8ff'); }
 }
 function drawLiftPad(E) {
   if (V25.on && pl25Hook(pl25LiftPad, E)) return; // 2.5D (07p-mission25)
@@ -563,7 +563,7 @@ function drawLiftPad(E) {
   ctx.fillStyle = Math.sin(t * 6) > 0 ? '#ff4a3a' : '#5aff8a'; ctx.beginPath(); ctx.arc(-34, -10, 1.8, 0, TAU); ctx.arc(-34, 10, 1.8, 0, TAU); ctx.fill();
   ctx.restore();
   label();
-  function label() { if (d2(G.player.x, G.player.y, P.x, P.y) < 450 * 450 && E.open) { ctx.fillStyle = '#9ad8ff'; ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.fillText('LIFTER PAD', P.x, P.y - 70); } }
+  function label() { if (d2(G.player.x, G.player.y, P.x, P.y) < 450 * 450 && E.open) { wLabel('LIFTER PAD', P.x, P.y - 70, '#9ad8ff'); } }
 }
 function drawColonist(c) {
   if (V25.on && pl25Hook(pl25Colonist, c)) return; // 2.5D (07p-mission25)
@@ -618,7 +618,7 @@ function drawHeart(H) {
   ctx.strokeStyle = 'rgba(255,' + (120 + beat * 100 | 0) + ',90,' + (0.45 + beat * 0.5) + ')'; ctx.lineWidth = 2.2; // glowing seams pulse with each beat
   for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + H.ph * 0.5 + 0.6; ctx.beginPath(); ctx.moveTo(H.x + Math.cos(a) * 6, H.y + Math.sin(a) * 6); ctx.quadraticCurveTo(H.x + Math.cos(a + 0.4) * H.r * 0.5, H.y + Math.sin(a + 0.4) * H.r * 0.5, H.x + Math.cos(a) * H.r * 0.9 * s, H.y + Math.sin(a) * H.r * 0.8 * s); ctx.stroke(); }
   ctx.fillStyle = 'rgba(255,200,150,' + (0.5 + beat * 0.5) + ')'; ctx.beginPath(); ctx.arc(H.x - 3, H.y - 4, 6 + beat * 3, 0, TAU); ctx.fill();
-  if (d2(G.player.x, G.player.y, H.x, H.y) < 600 * 600) { ctx.fillStyle = '#ff9a6a'; ctx.textAlign = 'center'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.fillText('BROOD HEART', H.x, H.y - H.r - 26); }
+  if (d2(G.player.x, G.player.y, H.x, H.y) < 600 * 600) { wLabel('BROOD HEART', H.x, H.y - H.r - 26, '#ff9a6a'); }
 }
 function drawCharge(C) {
   if (V25.on && pl25Hook(pl25Charge, C)) return; // 2.5D (07p-mission25)
@@ -632,7 +632,7 @@ function drawCharge(C) {
   ctx.fillStyle = '#1a1c1e'; ctx.fillRect(C.x - 9, C.y + 2, 18, 8); }
   ctx.fillStyle = C.armed ? '#ff4a2a' : '#ffb21e'; ctx.font = '800 9px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(C.armed ? '0:' + String(Math.max(0, Math.ceil(C.t))).padStart(2, '0') : 'SAFE', C.x, C.y + 9);
   ctx.fillStyle = blink ? (C.armed ? '#ff2a1a' : '#ffb21e') : '#3a1a10'; ctx.beginPath(); ctx.arc(C.x, C.y - 5, 4, 0, TAU); ctx.fill();
-  if (!C.armed && !G.termPanel && d2(p.x, p.y, C.x, C.y) < 220 * 220) { ctx.fillStyle = '#ffb21e'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.fillText(d2(p.x, p.y, C.x, C.y) < 48 * 48 ? usePrompt() + ' ARM THE CHARGE' : 'SUNDER CHARGE', C.x, C.y - 32); }
+  if (!C.armed && !G.termPanel && d2(p.x, p.y, C.x, C.y) < 220 * 220) { wLabel(d2(p.x, p.y, C.x, C.y) < 48 * 48 ? usePrompt() + ' ARM THE CHARGE' : 'SUNDER CHARGE', C.x, C.y - 32, '#ffb21e'); }
 }
 /* screen-space warnings after lighting (from drawTelegraphs): the armed charge's blast zone and countdown, and the throw preview */
 function m2Marks() {

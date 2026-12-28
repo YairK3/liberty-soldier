@@ -15,7 +15,7 @@
    Hooks: genWorld (genPoi), objStart (poiStart), carrying (poiCarried), objInteract (poiInteract), updateObjectives (updatePoi),
    drawObjectives (drawPoi), objLights (poiLights), objMini (poiMini), objTactical (poiTactical) in 06b; explode (poiBlast) in
    04-entities; triggerCallinRaw / strikeShape (kind 'battery') and the drop message in 05-callins; drawPlayer (held shell) in
-   09-render; compassMarks (poiCompass), ocIcon (poiIconKey), HUD cards (poiCard) and the result rows (poiRows) in 10-hud. */
+   09-render; found sites on the compass (navGather, 09c-markers), ocIcon (poiIconKey), HUD cards (poiCard) and the result rows (poiRows) in 10-hud. */
 const RADAR_NEAR = [520, 1000], RADAR_SWEEP = 30; // the radar tower stands this far from the landing zone; online, it shows every bug for RADAR_SWEEP s
 const POI_SEE = 520, MAST_T = 14, MAST_HOLD = 190, WRECK_T = 5, VAULT_HP = 220, SHELLS = 3;
 const POI_DEF = {
@@ -233,7 +233,6 @@ function poiCard(card) {
 /* briefing tile: the radar tower is on every map, close to the drop */
 function radarBrief(objRow) { poiIcons(); return objRow('b opt', 'poimast', 'Radar tower', 'E + hold ' + MAST_T + ' s to reveal sites, samples and enemies (' + RADAR_SWEEP + ' s)', 'Optional'); }
 function poiRows() { const P = G.world && G.world.pois; return P && P.length ? [['Sites cleared', G.poiDone || 0, '']] : []; }
-function poiCompass(add) { for (const q of G.world.pois || []) if (q.found && !q.done && q.k !== 'mast') add(q.x, q.y, POI_DEF[q.k].col, 0); }
 
 /* ---------- map glyphs: faint ? until found, an icon after, dim once cleared ---------- */
 function poiGlyph(c, k, x, y, s, col) {
@@ -300,7 +299,7 @@ function drawShell(s) {
   ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); shellShape(22); ctx.restore(); }
   const p = G.player, pu = 0.5 + 0.5 * Math.sin(G.t * 4 + s.rot);
   ctx.strokeStyle = 'rgba(255,178,74,' + (0.25 + 0.35 * pu) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.x, s.y, 16 + pu * 2, 0, TAU); ctx.stroke();
-  if (!carrying() && d2(p.x, p.y, s.x, s.y) < 200 * 200) { ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#ffb24a'; ctx.fillText('SHELL', s.x, s.y - 20); }
+  if (!carrying() && d2(p.x, p.y, s.x, s.y) < 200 * 200) { wLabel('SHELL', s.x, s.y - 20, '#ffb24a'); }
 }
 function drawShellHeld() { if (paintShellHeld()) return; ctx.save(); ctx.translate(-13, 0); ctx.rotate(Math.PI / 2); shellShape(18); ctx.restore(); } // in drawPlayer's frame
 function drawBattery(q) {

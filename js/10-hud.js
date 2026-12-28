@@ -324,60 +324,7 @@ const compassCv = $('compass'), cctx = compassCv.getContext('2d');
 HUD_DPR = 0; hudDpr(); // size the compass now that it exists
 const COMPASS_LBL = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 function wrapAng(a) { return ((a + Math.PI) % TAU + TAU) % TAU - Math.PI; }
-const CMP_MARKS = [];
 let nextCompass = 0;
-function drawCompass() {
-  const W = 420, H = 46, p = G.player, w = G.world, head = p.ang + Math.PI / 2, span = Math.PI / 2;
-  const px = rel => W / 2 + rel / span * (W / 2 - 14);
-  cctx.setTransform(HUD_DPR, 0, 0, HUD_DPR, 0, 0);
-  cctx.clearRect(0, 0, W, H);
-  cctx.textAlign = 'center';
-  const lbl = compassMarks(p, w, head, span, px); // which marks get a distance label: the heading text under them is skipped
-  for (let d = 0; d < 360; d += 5) { // ticks every 5°, labels every 45°, numbers every 15°
-    const rel = wrapAng(d * Math.PI / 180 - head); if (Math.abs(rel) > span) continue;
-    const x = px(rel), major = d % 45 === 0, mid = d % 15 === 0, fade = 1 - Math.abs(rel) / span * 0.75;
-    const h = major ? 10 : mid ? 6 : 3;
-    cctx.fillStyle = 'rgba(232,236,241,' + (major ? 0.9 : mid ? 0.5 : 0.28) * fade + ')'; cctx.fillRect(x - 0.5, H - h, 1, h);
-    const under = lbl.some(m => Math.abs(m.sx - x) < 16);
-    if (under) { /* a distance label sits here */ }
-    else if (major) { cctx.font = '700 13px "Barlow Condensed", sans-serif'; cctx.fillStyle = d === 0 ? 'rgba(255,90,60,' + fade + ')' : 'rgba(240,243,246,' + fade + ')'; cctx.fillText(COMPASS_LBL[d / 45], x, H - 13); }
-    else if (mid && Math.abs(rel) > 0.12) { cctx.font = '600 10px "Barlow Condensed", sans-serif'; cctx.fillStyle = 'rgba(200,208,218,' + 0.55 * fade + ')'; cctx.fillText(d, x, H - 13); }
-  }
-  for (const m of CMP_MARKS) {
-    const isNear = m.near;
-    cctx.globalAlpha = m.off ? 0.4 : 1; cctx.fillStyle = m.col;
-    const s = isNear ? 6 : 4.5, y0 = 9;
-    cctx.beginPath(); cctx.moveTo(m.sx, y0 - s); cctx.lineTo(m.sx + s, y0); cctx.lineTo(m.sx, y0 + s); cctx.lineTo(m.sx - s, y0); cctx.closePath();
-    cctx.strokeStyle = 'rgba(0,0,0,.6)'; cctx.lineWidth = 2; cctx.stroke(); cctx.fill();
-    if (m.lbl) {
-      cctx.font = (isNear ? '700 12px' : '600 10px') + ' "Barlow Condensed", sans-serif';
-      cctx.fillStyle = isNear ? '#fff' : 'rgba(220,226,232,.72)'; cctx.fillText(Math.round(m.dist / 10) + 'm', m.sx, 28);
-    }
-  }
-  cctx.globalAlpha = 1;
-  // centre: heading pointer
-  cctx.fillStyle = '#ffd23c'; cctx.beginPath(); cctx.moveTo(W / 2 - 6, H); cctx.lineTo(W / 2 + 6, H); cctx.lineTo(W / 2, H - 7); cctx.closePath(); cctx.fill();
-}
-/* objective marks: sorted left to right; a distance label only where it has room (and the nearest one always). Returns the labelled marks. */
-function compassMarks(p, w, head, span, px) {
-  CMP_MARKS.length = 0;
-  const add = (x, y, col, pri) => { const rel = wrapAng(Math.atan2(x - p.x, -(y - p.y)) - head); CMP_MARKS.push({ rel, sx: px(clamp(rel, -span, span)), off: Math.abs(rel) > span, col, dist: Math.hypot(x - p.x, y - p.y), pri }); };
-  if (G.phase === 'obj') { for (const t of w.terminals) if (!t.done) add(t.x, t.y, '#4fc3ff', 2); for (const n of w.nests) if (!n.dead) add(n.x, n.y, '#ff9a3a', w.main === 'blitz' ? 2 : 1); }
-  add(w.extract.x, w.extract.y, G.phase === 'exfil' ? '#ffd23c' : 'rgba(255,210,60,.45)', G.phase === 'exfil' ? 3 : 0);
-  if (w.tower && !w.tower.dead) add(w.tower.x, w.tower.y, '#ff6a3a', 1);
-  if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) add(w.blackbox.x, w.blackbox.y, 'rgba(255,210,60,.8)', 1);
-  for (const q of objPoints()) add(q[0], q[1], q[2], q[4]);
-  poiCompass(add); // 06d: found sites
-  for (const sd of G.sampleDrops) add(sd.x, sd.y, '#7dff8a', 1);
-  let near = null; for (const m of CMP_MARKS) if (m.pri > 0 && (!near || m.dist < near.dist)) near = m;
-  CMP_MARKS.sort((a, b) => a.sx - b.sx);
-  const taken = near && !near.off ? [near.sx] : [], out = [];
-  for (const m of CMP_MARKS) {
-    m.near = m === near; m.lbl = false;
-    if (!m.off && (m.near || taken.every(x => Math.abs(x - m.sx) > 34))) { if (!m.near) taken.push(m.sx); m.lbl = true; out.push(m); }
-  }
-  return out;
-}
 function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + (s < 10 ? '0' : '') + s; }
 
 /* ---------- screens ---------- */
