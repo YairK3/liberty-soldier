@@ -172,8 +172,8 @@ function simulationStep() {
 function camFollow(dt) { // the soldier, leading a little toward the cursor
   const p = G.player, k = 1 - Math.exp(-dt * 6);
   if (V25.on) { dirFollow(k); return; } // director camera (09b)
-  const m = screenToWorld(mouse.sx, mouse.sy);
-  const tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18;
+  const m = screenToWorld(mouse.sx, mouse.sy), ld = AIM.k ? aimLead() / (1 + aimLead()) : 0.18; // further out while aiming steadily (04n-aim)
+  const tx = p.x + (m.x - p.x) * ld, ty = p.y + (m.y - p.y) * ld;
   G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
 }
 function drawHeld() { // a black screen with the planet's name, while the drop is held

@@ -85,7 +85,7 @@ function dirZoom(target, dt) {
 function dirFollow(k) {
   const eng = !!coloEngaged(); if (eng !== DIR.eng) { DIR.eng = eng; const m = document.getElementById('msg'); if (m) m.style.marginTop = eng ? '34px' : ''; } // messages start under the boss's health bar
   const p = G.player, c = G.cam, mx = VW * 0.4 / SCALE, my = VH * 0.38 / SCALE; // the soldier never leaves this part of the screen, also while zoom and offset are still moving
-  const lx = (mouse.sx - VW / 2) * 0.22 / SCALE, ly = (mouse.sy - VH / 2) * 0.22 / SCALE; // 0.22 = 0.18 / 0.82: what the top-down follow settles at
+  const ld = aimLead(), lx = (mouse.sx - VW / 2) * ld / SCALE, ly = (mouse.sy - VH / 2) * ld / SCALE; // 0.22 = 0.18 / 0.82: what the top-down follow settles at
   const ox = clamp(lx + DIR.ox, -mx, mx), ov = clamp(ly + DIR.ov, -my, my) - ly;
   c.x = lerp(c.x, p.x + ox, k); c.y = lerp(c.y, p.y + ly / V25.KY, k); c.z = lerp(c.z || 0, groundZ(p.x, p.y) - ov / V25.KZ, k);
 }

@@ -64,7 +64,7 @@ function walkerHurt(wk, dmg, quiet, sx, sy) {
   if (wk.pilot) {
     const p = G.player; p.calmT = 0; G.lastHit = G.hitBy || 'the bugs';
     if (!quiet) { G.shake = Math.max(G.shake, clamp(2 + dmg * 0.12, 2, 8)); AU.play('ping'); }
-    if (sx != null) { const h = HITDIR[hitIdx]; hitIdx = (hitIdx + 1) % HITDIR.length; h.ang = Math.atan2(sy - p.y, sx - p.x); h.t = 0.8; }
+    if (sx != null) aimHurt(sx, sy, dmg);
   }
   if (!quiet && sx != null) { const a = Math.atan2(sy - wk.y, sx - wk.x); burst(wk.x + Math.cos(a) * WALKER.r, wk.y + Math.sin(a) * WALKER.r, 4, '#ffd27a', 110, 0.25, 2); }
   if (wk.hp > 0 && wk.hp <= wk.maxHp * .55 && !wk.driveHit) {
