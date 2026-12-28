@@ -53,6 +53,7 @@ function pl25Use(w, wt) {
   if (w) {
     if (w.main === 'uplink') L.push('obj-uplink', 'obj-dish'); if (w.gen) L.push('obj-relay', 'obj-core', 'obj-rotor'); if (w.post) L.push('obj-post', 'obj-dish'); if (w.heart) L.push('obj-charge');
     if (w.evac) L.push('obj-shelter', 'obj-shdoor', 'obj-lifter', 'obj-liftpad', 'obj-console', 'obj-colonist'); if (w.blackbox) L.push('kit-blackbox', 'kit-pack-blackbox'); if (w.clutch) L.push('fld-bait');
+    mxRun('sheets', w, L); // 06f
     if (w.camp) L.push('camp-tent', 'camp-flag', 'camp-crate', 'camp-radio');
     for (const q of w.pois || []) add(PL25_POI[q.k]); for (const q of w.props || []) add(PL25_PROP[q.kind]); for (const q of w.dress25 || []) L.push('prop-' + q.k);
   }

@@ -23,6 +23,7 @@ function genTerrain(w, level) {
   for (const t of w.terminals) keep.push({ x: t.x, y: t.y, r: 170 });
   for (const t of w.sabotage ? w.sabotage.nodes : []) keep.push({ x: t.x, y: t.y, r: 170 }); // fuse rooms (12-mission)
   for (const n of w.nests) keep.push({ x: n.x, y: n.y, r: 260 });
+  for (const q of mxKeep(w)) keep.push({ x: q[0], y: q[1], r: q[2] }); // 06f
   for (const c of w.caches) keep.push({ x: c.x, y: c.y, r: 50 });
   const clear = (x, y, R) => !keep.some(k => d2(x, y, k.x, k.y) < (k.r + R) ** 2);
   w.terr = [];

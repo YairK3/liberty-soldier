@@ -182,7 +182,7 @@ function spawnGuard(n, type, force = false) {
 }
 /* smaller reinforcements as hive nests die: 1 with all nests alive, 0.3 with none left */
 function hiveFactor() { const n = G.world.nests.length; return n ? 0.3 + 0.7 * nestsLeft() / n : 1; }
-function doneCount() { const w = G.world; if (w.main === 'blitz' || w.main === 'erad') return qmDone3(w); if (w.sabotage) return w.sabotage.done ? 3 : w.sabotage.active ? Math.floor(w.sabotage.hub.progress * 3) : w.sabotage.count; return w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.main === 'boss' ? (mainDone() ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
+function doneCount() { const w = G.world; { const m = mxMain(w); if (m) return m.done(w) ? 3 : Math.min(2, m.done3 ? m.done3(w) | 0 : 0); } if (w.main === 'blitz' || w.main === 'erad') return qmDone3(w); if (w.sabotage) return w.sabotage.done ? 3 : w.sabotage.active ? Math.floor(w.sabotage.hub.progress * 3) : w.sabotage.count; return w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.main === 'boss' ? (mainDone() ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
 function nestsLeft() { return G.world.nests.filter(n => !n.dead).length; }
 
 function checkObjectives() {
@@ -192,10 +192,10 @@ function checkObjectives() {
   // Count completed sites only, never partial progress or repeat checks.
   if (!G.detected && !G.tut) {
     const w = G.world;
-    const primary = ['cells', 'alpha', 'evac', 'demo', 'sabotage'].includes(w.main) ? Number(mainDone()) : doneCount();
+    const primary = ['cells', 'alpha', 'evac', 'demo', 'sabotage'].includes(w.main) || mxMain(w) ? Number(mainDone()) : doneCount();
     G.quietObjectives = primary + w.nests.length - nestsLeft();
   }
-  if (mainDone() && (nestsLeft() === 0 || G.world.nestFree)) { // nestFree: Eradication (06e), nests are optional
+  if (mainDone() && nestsToGo() === 0) { // nestFree: Eradication (06e), nests are optional
     G.phase = 'exfil';
     msg('Objectives complete. Go to extraction!', '#ffd23c');
     AU.play('done');

@@ -123,6 +123,7 @@ function ocIcon(cls, text) {
   if (/\benv\b/.test(cls)) return envIconKey(); // 08b-daynight
   if (/\bpoi\b/.test(cls)) return poiIconKey(text); // 06d
   if (/\bcolo\b/.test(cls)) return coloIconKey(); // 04i
+  { const q = mxIcon(cls, text); if (q) return q; } // 06f
   { const q = qmIconKey(cls, text); if (q) return q; } // 06e: operation, Blitz, Eradication
   const t = text.toUpperCase();
   for (const [re, k] of [[/FABRICATOR|DROP/, 'fab'], [/SPIRE|RIFT/, 'spire'], [/EVACUATE|COLONIST/, 'evac'], [/HEART|SUNDER/, 'heart'], [/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE|GRID|FUSE|HUB/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/BELFRY/, 'roost'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
@@ -235,13 +236,14 @@ function updateHUD(dt) {
   if (G.arcade && G.arcade.prep > 0) { /* the pad link replaces campaign objectives */ }
   else if (G.phase === 'obj') {
     obj += mainCards(card, pips);
-    obj += card('o' + (nl === 0 ? ' ok' : '') + (w.nestFree ? ' opt' : ''), 'DESTROY ' + nestWord(w, 2).toUpperCase(), (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
+    { const need = nestNeed(w), gone = w.nests.length - nl; obj += card('o' + (need && !nestsToGo() || !nl ? ' ok' : '') + (need ? '' : ' opt'), 'DESTROY ' + nestWord(w, 2).toUpperCase(), gone + '/' + (need || w.nests.length), (need || w.nests.length) <= 8 ? pips(Math.min(gone, need || 99), need || w.nests.length) : ''); }
     if (w.optional === 'tower') obj += card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', G.optDone ? '✔' : '', '');
     else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', '');
     else obj += extraOptCard(card);
     obj += roostCard(card);
     obj += coloCard(card); // 04i
     obj += poiCard(card); // 06d: shell carry, mast, wreck
+    obj += mxText('cards', w, card, pips, ['poi', 'event', 'core']); // 06f
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
   else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stay in the ramp box · 1 s', G.shuttle.board || 0);
   else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + .99), w.extract.signal || 'The Heron is landing');
@@ -535,9 +537,9 @@ function missionBriefHtml(rookie) {
   return (typeof warAlertHtml === 'function' ? warAlertHtml() : '') + opBriefHtml() + // 06e: operation offer or progress
     '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
       mainBrief(objRow) +
-      (w.nestFree ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', w.nests.length + ' Nests', 'Seal every nest hole with explosives')) +
+      (!nestNeed(w) ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' Nests', 'Seal every hole of a nest with explosives')) +
       objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
-    '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + outBrief(objRow) +
+    '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + outBrief(objRow) + mxText('brief', w, objRow, null, ['poi', 'event', 'exit', 'core']) +
     '</div>' +
     '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
       enemyChip(w) + envChips(w) + (w.sabotage ? '<span class="chip" data-tip="Sprint on metal and patrols hear you. Sneak around the gates or blast a shortcut. Unseen fuse overrides grant a rare sample.">INDUSTRIAL DECKS</span>' : '') + supplyBrief(w) + '</div>';

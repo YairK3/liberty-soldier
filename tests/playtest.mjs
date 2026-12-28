@@ -71,12 +71,14 @@ function installBot() {
         return { x: e.x, y: e.y + 60, why: 'hold' };
       }
       const main = mainTarget(w, p); if (main) return main;
-      let best = null, bd = 1e18; // then the nests
+      let best = null, bd = 1e18; // then the nests, as many as the mission asks for
+      if (typeof nestsToGo === 'function' && !nestsToGo()) return { x: w.extract.x, y: w.extract.y, why: 'wait' };
       for (const n of w.nests) if (!n.dead) for (const h of n.holes) if (!h.dead) { const d = d2(p.x, p.y, h.x, h.y); if (d < bd) { bd = d; best = { x: h.x, y: h.y, why: 'nest', n, h, tight: true }; } }
       return best || { x: w.extract.x, y: w.extract.y, why: 'wait' };
     }
     function mainTarget(w, p) {
       if (mainDone()) return null;
+      { const m = typeof mxMain === 'function' && mxMain(w); if (m) return m.bot ? m.bot(w, p) : null; } // 06f: a mission module brings its own
       if (w.main === 'uplink') {
         let best = null, bd = 1e18;
         for (const t of w.terminals) if (!t.done) { const d = d2(p.x, p.y, t.x, t.y); if (t.unlocked && t.inside) return { x: t.x, y: t.y, why: 'upload' }; if (d < bd) { bd = d; best = { x: t.x, y: t.y, why: 'uplink', t, tight: true }; } }
@@ -138,6 +140,7 @@ function installBot() {
       if (T.why === 'uplink' && d < 40 && !G.termPanel) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
       if (T.why === 'console' && d < 40) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
       if (T.why === 'arm' && d < 40) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
+      if (T.use && d < 44 && !G.termPanel) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
       if (T.why === 'call' && d < 40) callStrat('extract', p.x, p.y);
       if (T.why === 'nest' && d < 70) { killHole(T.n, T.h); B.seals++; }
       if (T.why === 'heart' && d < 260 && !G.charge) callStrat('sunder', w.heart.x, w.heart.y);

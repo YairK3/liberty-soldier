@@ -382,6 +382,7 @@ function draw(dt) {
   drawCodaAir(vis); // Requiem beams
   drawArsAir(vis); // Kestrel exhaust, Orbital Lance (05d)
   drawOutAir(vis); // 06e: mortar shells, flak
+  mxRun('air', w, vis); // 06f: mission modules, over the units
 
   // arc thrower bolts: jagged, flickering lines
   const gunZ = V25.on ? v25Lift(groundZ(p.x, p.y) + V25.AIM_Z) : 0; // 2.5D: bolts and tracers fly at gun height
@@ -950,6 +951,7 @@ function drawTelegraphs() {
   m2Marks(); // 06c: Sunder Charge blast zone and countdown
   coloMarks(); // 04i: worm lanes, drop rings, the boss health bar
   qmMarks(); // 06e: Eradication kill bar
+  mxRun('marks', G.world); // 06f
   for (const a of G.aliens) {
     if (a.hp <= 0 || a.state !== 1) continue;
     let len, w, ang;

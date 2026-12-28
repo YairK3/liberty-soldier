@@ -903,7 +903,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   else if (!quiet) { const kl = Math.hypot(kx, ky) || 1; ichor(a.x + kx / kl * a.r * 0.4, a.y + ky / kl * a.r * 0.4, kx, ky, 3, Math.random() < 0.5 ? '#d8901e' : '#a8620e', 170); } // bile spray
   if (a.hp <= 0) {
     if (G.attB && !a.tut) { G.attB = false; attKill(); } // primary kills level the weapon (04g)
-    G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); qmOnKill(a); // 06e: Eradication count; // ord: a Coda unit counts as its bug counterpart for Major Orders
+    G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); qmOnKill(a); mxRun('kill', G.world, a); // 06e: Eradication count; 06f: mission modules; // ord: a Coda unit counts as its bug counterpart for Major Orders
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
     const pk = G.player, mine = !G.ally && d2(a.x, a.y, pk.x, pk.y) < 900 * 900; // sentries, the dog, the Heron gunner and far-off kills don't tick or count toward the streak
     if (mine) { G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t; }
@@ -1005,6 +1005,8 @@ function updateAliens(dt) {
       a.stT -= dt;
       if (inspecting) spd *= 0.62;
       if (tdHeavy(a)) heavyTurn(a, dx, dy, dt, HEAVY_TURN);
+    } else if (a.siege && siegeMove(a, dt)) { // attacking a structure or a vehicle (06f)
+      wantX = SIEGE.x; wantY = SIEGE.y; spd = SIEGE.s;
     } else if (a.d.mach && (a.aggro || a.d.fly)) { // Tithe machines: their own AI (04f-machines), writes FLY
       updateMachine(a, dt, p, dx, dy, dist, pAlive, searching);
       wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
@@ -1125,7 +1127,7 @@ function updateAliens(dt) {
       }
     }
     if (ground && !G.tut && !committed && !a.state && !(a.bite > 0) && spd > 0 && (wantX || wantY)) {
-      const goal = a.lure || a.prey || (!a.aggro && !inspecting && a.rally);
+      const goal = (a.siege && !(a.siegeRest > 0) && a.siege) || a.lure || a.prey || (!a.aggro && !inspecting && a.rally);
       const gx = goal ? goal.x : a.aggro || inspecting ? tx : a.wx, gy = goal ? goal.y : a.aggro || inspecting ? ty : a.wy;
       // Preserve strafing and retreats when a ranged unit has a clear shot.
       if (d2(a.x, a.y, gx, gy) > 36 ** 2 && (gx - a.x) * wantX + (gy - a.y) * wantY > 1) {
@@ -1181,7 +1183,8 @@ function updateAliens(dt) {
     empPush(a); // walls and emplacements are solid; hunting bugs attack them (05c)
     if (ground) navCheckContact(a, oldX, oldY);
     const sp = a.vx * a.vx + a.vy * a.vy;
-    if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
+    if (a.siege && !(a.siegeRest > 0)) { /* siegeMove turns it (06f) */ }
+    else if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
     else if (a.aggro && a.d.mach) machFace(a, dt, dx, dy);
     else if (a.aggro && a.d.coda) codaFace(a, dt, dx, dy);
     else if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
@@ -1243,8 +1246,11 @@ function updateBullets(dt) {
         if ((w.evac || w.heart) && m2Bullet(b)) { dead = true; break; } // colonists (friendly fire) and the brood heart, 06c
         if (w.tower && !w.tower.dead && d2(b.x, b.y, w.tower.x, w.tower.y) < w.tower.r * w.tower.r) { damageTower(b.dmg * (b.pen >= 2 ? 1 : 0.25)); dead = true; break; }
         if (w.roost && !w.roost.dead && bulletRoost(b)) { dead = true; break; }
+        if (mxAny('bullet', w, b)) { dead = true; break; } // mission modules, 06f
         if (w.outposts && w.outposts.length && outBullet(b)) { dead = true; break; } // enemy installations, 06e
         if (b.flame) for (const nst of w.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(b.x, b.y, h.x, h.y) < h.r * h.r) damageHole(nst, h, b.dmg * 0.1, true); // bug holes only fear explosives
+      } else if ((MX.siege.length && siegeBullet(b)) || mxAny('foeBullet', w, b)) { // 06f: a vehicle or structure under attack
+        dead = true; break;
       } else if (EMP.list.length && empBullet(b)) { // a wall or emplacement stops enemy shots (05c)
         dead = true; break;
       } else if (shieldBlocks(b.x, b.y)) {
@@ -1343,6 +1349,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (G.world.evac) m2Blast(x, y, r, dmg); // colonists, 06c
   if (G.world.pois) poiBlast(x, y, r, dmg); // strongbox doors, 06d
   if (G.machDrops.length) shipBlast(x, y, r, dmg);
+  mxRun('blast', G.world, x, y, r, dmg); // 06f
   if (G.world.outposts) outBlast(x, y, r, dmg); // enemy installations, 06e
   walkerBlast(x, y, r, dmg);
   roverBlast(x, y, r, dmg);

@@ -40,6 +40,7 @@ function h25Clear(w) { // key points features must keep away from: [x, y, r, sof
   for (const o of w.outposts || []) out.push([o.x, o.y, Math.max(160, (o.R || 0) * 1.42 + 30)]);
   if (w.blackbox) out.push([w.blackbox.x, w.blackbox.y, 24, 1]);
   for (const k of ['gen', 'den', 'post', 'clutch', 'roost', 'heart', 'evac', 'camp', 'colo']) { const o = w[k]; if (o && o.x != null) out.push([o.x, o.y, 120]); }
+  for (const q of mxKeep(w)) out.push([q[0], q[1], q[2]]); // 06f
   for (const c of w.cells || []) if (c && c.x != null) out.push([c.x, c.y, 60]);
   if (w.sabotage) for (const o of w.sabotage.nodes || []) out.push([o.x, o.y, 140]);
   if (w.evac && w.evac.pad) {

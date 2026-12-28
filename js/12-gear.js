@@ -14,7 +14,7 @@ function podObstruction(c, x, y, ang) {
     if (!freeSpot(px, py, r) || !missionClear(w, px, py, r)) return wall ? 'Wall needs open ground' : 'Terrain blocked';
     if (!solid) continue;
     if ([w.extract.term, w.heart, w.gen, w.evac?.con, w.evac?.pad, G.charge, ...w.terminals, ...(w.sabotage?.nodes || [])].some(e => e && d2(e.x, e.y, px, py) < (r + 22) ** 2) ||
-        d2(w.extract.x - 79, w.extract.y, px, py) < (r + 30) ** 2) return 'Keep access clear';
+        d2(w.extract.x - 79, w.extract.y, px, py) < (r + 30) ** 2 || mxKeep(w).some(q => d2(q[0], q[1], px, py) < (r + Math.min(q[2], 60)) ** 2)) return 'Keep access clear';
     if (EMP.list.some(e => e.hp > 0 && empDist2(e, px, py) < (r + (e.d.th || e.d.r)) ** 2) ||
         G.turrets.some(a => d2(a.x, a.y, px, py) < (r + 19) ** 2) ||
         G.rovers.some(a => !a.dead && d2(a.x, a.y, px, py) < (r + 32) ** 2) ||

@@ -13,6 +13,7 @@ function missionClear(w, x, y, r) {
   for (const o of w.pois || []) if (hits(o, POI_DEF[o.k].solid)) return false;
   for (const n of w.nests) if ((n.fab || n.spire) && d2(x, y, n.x, n.y) < (n.r + r) ** 2) return false;
   for (const o of w.pools) if (hits(o, o.r + 4)) return false;
+  for (const q of mxSolid(w)) if (d2(x, y, q[0], q[1]) < (q[2] + r) ** 2) return false; // 06f
   if (w === G.world) for (const e of EMP.list) if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return false;
   return true;
 }
@@ -300,6 +301,7 @@ function footRoutes(w) {
   if (w.evac) add(w.evac, 46);
   if (w.roost && !w.roost.dead) add(w.roost, 30);
   if (w.tower && !w.tower.dead) add(w.tower, 26);
+  for (const q of mxSolid(w)) add({ x: q[0], y: q[1] }, q[2]); // 06f
   const start = Math.floor(w.start.x / step) + Math.floor(w.start.y / step) * width;
   let count = 0;
   if (back[start] === -1) queue[count++] = back[start] = start;
