@@ -26,7 +26,7 @@
      glow    strength of its -g sheet, a number or (o) => number (default 0.5 if the sheet has one)
      lights  [{ x, y, z, r, c: 'r,g,b', a, sh }]: real lights at an offset (units at scale 1); a is for full night (a third of it by day). Three at most. Or (o) => such a list
      shadow  alpha of its ground shadow (default 0.88)
-     live    (o, dt): particles and the like, once a frame while it is near the view (dt = 0 when paused). Use fx25Puff, fx25Ember... only if (g25On())
+     live    (o, dt): particles and the like, once a frame while it is near the view (dt = 0 when paused); Math.random is its own stream in there. Use fx25Puff, fx25Ember... only if (g25On())
      draw    (o, q, z, a): anything drawn right after sprite q, in the world frame, at its depth (z = ground height, a = its alpha)
      ground  (o, g): flat things into the ground tile under it, plain ground coordinates, before the shadows
      glowMap (o, gg): extra into the glow map
@@ -41,11 +41,11 @@
    So a hole in an arch stays a hole. LOADING: only the sheets w.marks25 uses (PAINT_SETS entry marks25, so 08i-art25 loads and drops them).
 
    BAKING: assets/painted/t25/<name>(.webp, -n, -h, -s, -g).webp + .json as in docs/aaa/terrain25.md, units = world units at k = 1, zScale = its height
-   (512 at most). Name them mk-ash-*, mk-fr-*, mk-hv-*: tools/bake/t25-table.mjs then writes the layouts into 07t-ashmarks25, 07t-frostmarks25,
+   (512 at most). Name them lm-as-*, lm-fr-*, lm-hv-*: tools/bake/t25-table.mjs then writes the layouts into 07t-ashmarks25, 07t-frostmarks25,
    07t-hivemarks25, between the same two T25S marks as in 07o-frost25.js.
    3 px per unit is enough at this size; -n and -h may be half size, -g a quarter.
-   Stills: node tools/shots/marks25.mjs <out> levels=5 [kinds=id,id] [hour=1]. In the console: marks25List(). */
-const MARKS25 = {}, MK25 = { FADE: 0.3, NEAR: 420, mask: new Map(), t: -1 };
+   Test: node tests/marks25.mjs. Stills: node tools/shots/marks25.mjs <out> levels=5 [kinds=id,id] [hour=1]. In the console: marks25List(). */
+const MARKS25 = {}, MK25 = { FADE: 0.3, NEAR: 420, mask: new Map(), t: -1, rnd: mulberry32(0x4d25) };
 function marks25Add(deco, M) { const o = MARKS25[deco] || (MARKS25[deco] = { gap: 850, kinds: [] }); if (M.gap) o.gap = M.gap; for (const K of M.kinds) o.kinds.push(K); }
 /* add to a hook of a planet's kit (masks, emits, decals...) without editing the kit: fn gets the same arguments; for emits the results are or-ed */
 function marks25Wrap(deco, hook, fn) { const kit = T25_KITS[deco]; if (!kit) return; const f = kit[hook]; kit[hook] = f ? function (...a) { const r = f.apply(this, a); return fn(...a) || r; } : fn; }
@@ -91,7 +91,7 @@ function marks25Files(w) { const s = new Set(), f = []; for (const o of w && w.m
 const mk25Has = o => { for (const q of o.q) if (!pimg(t25Im(q.n).c)) return false; return true; };
 const marks25Rock = rk => !!rk.mk25 && mk25Has(rk.mk25); // t25Rock, t25Shadows, t25Lights: this rock's picture is a landmark
 function mk25Mask(n, i) { // where the picture is opaque: one byte per 12 px of the sheet, a little fattened
-  const key = n + i; let m = MK25.mask.get(key); if (m) return m; const S = T25S[n], im = pimg(t25Im(n).c); if (!im) return null;
+  const key = n + ':' + i; let m = MK25.mask.get(key); if (m) return m; const S = T25S[n], im = pimg(t25Im(n).c); if (!im) return null;
   const W = Math.ceil(S.c[0] / 12), Hh = Math.ceil(S.c[1] / 12), c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'medium'; g.drawImage(im, (i % S.cols) * S.c[0], ((i / S.cols) | 0) * S.c[1], S.c[0], S.c[1], 0, 0, W, Hh);
   const d = g.getImageData(0, 0, W, Hh).data, a = new Uint8Array(W * Hh); for (let k = 0; k < W * Hh; k++) if (d[k * 4 + 3] > 110) a[k] = 1; m = { W, H: Hh, a }; MK25.mask.set(key, m); return m;
 }
@@ -115,7 +115,7 @@ function marks25Queue() { // from t25Queue
     for (const q of o.q) { const z = t25Z(w, q); if (!mk25Seen(q, z, 20)) { if (!any && mk25Seen(q, z, 320)) any = true; continue; } any = true;
       if (mk25Covers(q, z)) q.hold = 0.35; else q.hold -= dt; q.fa += ((q.hold > 0 ? MK25.FADE : 1) - q.fa) * Math.min(1, (dt || 0.016) / 0.16); if (q.fa > 0.995) q.fa = 1;
       V25Q.add(v25Key(q.y), marks25Draw, q, o); }
-    if (any && o.K.live) o.K.live(o, dt); }
+    if (any && o.K.live) { const mr = Math.random; Math.random = MK25.rnd; try { o.K.live(o, dt); } finally { Math.random = mr; } } } // its particles never shift the game's random numbers
 }
 /* true when (x, y) lies on a landmark's foot, give or take r: for scatter that must not grow through it */
 function marks25On(w, x, y, r) { for (const o of w.marks25 || []) if (o.cls !== 'span') for (const q of o.q) if (d2(q.x, q.y, x, y) < (q.r + r) ** 2) return true; return false; }
