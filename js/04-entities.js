@@ -1245,6 +1245,7 @@ function updateBullets(dt) {
       if (b.blast && Math.random() < 0.6) part(b.x, b.y, rand(-20, 20), rand(-20, 20), 0.5, 4, 'rgba(200,200,200,.5)', 0.9, 10);
       if (b.x < 0 || b.y < 0 || b.x > w.W || b.y > w.H || (w.gates && bulletGate(b)) || rockHit(b.x, b.y, 0)) { dead = true; if (!b.blast && !b.flame) { sparkHit(b.x, b.y, b.vx, b.vy, 4); if (b.from === 0) AU.play('stonehit', 0, b.x, b.y); } break; }
       if (G.faction === MACH_ID && bulletFab(b)) { dead = true; break; } // fabricator walls
+      if (SPECIALS.surety.n && b.from !== 1 && suretyBullet(b)) { dead = true; break; } // a Surety's raised shield (04o-surety)
       if (G.faction === MACH_ID && b.from !== 1 && G.machDrops.length && bulletShip(b)) { dead = true; break; } // Tithe dropship hull
       if (G.faction === CODA_ID && bulletSpire(b)) { dead = true; break; } // spire crystal
       if (b.from !== 1) {
