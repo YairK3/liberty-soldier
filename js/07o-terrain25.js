@@ -249,7 +249,7 @@ void main() {
   vec2 p = vec2(x, y);
   vec2 g1 = vec2(H(p + vec2(1.5, 0)) - H(p - vec2(1.5, 0)), H(p + vec2(0, 1.5)) - H(p - vec2(0, 1.5))) / 3.0;
   vec2 g2 = vec2(H(p + vec2(6, 0)) - H(p - vec2(6, 0)), H(p + vec2(0, 6)) - H(p - vec2(0, 6))) / 12.0;
-  float s1 = length(g1), steep = smoothstep(2.2, 4.5, max(s1, length(g2) * 1.15)) * smoothstep(1.2, 2.6, s1);
+  float s1 = length(g1), steep = smoothstep(0.95, 1.8, max(s1, length(g2) * 1.15)) * smoothstep(0.6, 1.2, s1);
   // gentle swells that are only shaded, never displaced
   vec2 sw = vec2(fb((p + vec2(4, 0)) / 95.0) - fb((p - vec2(4, 0)) / 95.0), fb((p + vec2(0, 4)) / 95.0) - fb((p - vec2(0, 4)) / 95.0)) * 2.2;
   vec3 N0 = normalize(vec3(-mix(g1, g2, 0.35) - sw * (1.0 - steep), 1.0));

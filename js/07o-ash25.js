@@ -55,7 +55,7 @@ float ashFlow(float r, vec2 p) { return r + (vn(p / 38.0 + 3.0) - 0.5) * 0.34 + 
 float ashStep(vec2 p) { return vn(p / 118.0 + 20.0) + (vn(p / 27.0 + 80.0) - 0.5) * 0.24; }
 float ashDune(vec2 p) { float s = dot(p, vec2(0.9689124, 0.2474040)) / 96.0 + (vn(p / 210.0 + 7.0) - 0.5) * 2.6 + (vn(p / 61.0 + 9.0) - 0.5) * 0.34, f = fract(s); return f < 0.76 ? pow(f / 0.76, 1.35) : 1.0 - smoothstep(0.76, 1.0, f); }
 // the skin of a tongue of lava, dragged into folds that bow the way it ran. q: from the middle of the tongue, along and across its run
-float ashRope(vec2 q, float wl, float w) { float u = q.x + q.y * q.y * 0.030 + w; float s = 0.5 + 0.5 * sin(u * 6.2831853 / wl); return s * (1.6 - 0.6 * s); }
+float ashRope(vec2 q, float wl, float w) { float u = q.x + q.y * q.y * 0.011 + w; float s = 0.5 + 0.5 * sin(u * 6.2831853 / wl); return s * (1.6 - 0.6 * s); }
 `,
   glsl: `  float up = smoothstep(18.0, 34.0, z), flat_ = 1.0 - smoothstep(0.25, 0.6, slope);
   float fv = rg.r > 0.15 ? ashFlow(rg.r, p) : 0.0, flow = smoothstep(0.46, 0.52, fv) * (1.0 - steep);
@@ -68,11 +68,11 @@ float ashRope(vec2 q, float wl, float w) { float u = q.x + q.y * q.y * 0.030 + w
   if (wAsh > 0.01) G1 = ground(1, p, 512.0); if (wSlab > 0.01 || rg.b > 0.1 || flow > 0.0) G2 = ground(2, p, 512.0); if (wScr > 0.01) G3 = ground(3, p, 380.0); if (wDirt > 0.01) G5 = ground(5, p, 150.0);
   float b0 = 0.5 + G0.h * 0.6, b1 = wAsh * 1.25 + G1.h * 0.2 * step(0.01, wAsh), b2 = wSlab + G2.h * 0.4 * step(0.01, wSlab), b3 = wScr * 1.05 + G3.h * 0.6 * step(0.01, wScr), b5 = wDirt + G5.h * 0.4 * step(0.01, wDirt);
   float m = max(max(max(b0, b1), max(b2, b3)), b5) - 0.24; b0 = max(b0 - m, 0.0); b1 = max(b1 - m, 0.0); b2 = max(b2 - m, 0.0); b3 = max(b3 - m, 0.0); b5 = max(b5 - m, 0.0); float bs = 1.0 / (b0 + b1 + b2 + b3 + b5); b0 *= bs; b1 *= bs; b2 *= bs; b3 *= bs; b5 *= bs;
-  G1.c *= mix(vec3(0.44, 0.45, 0.47), vec3(0.62, 0.595, 0.57) * (0.72 + 0.5 * dn), dune); // the dunes are pale, palest at the crest
+  G1.c *= mix(vec3(0.44, 0.45, 0.47), vec3(0.56, 0.545, 0.53) * (0.72 + 0.5 * dn), dune); // the dunes are pale, palest at the crest
   alb = G0.c * b0 + G1.c * b1 + G2.c * b2 + G3.c * b3 + G5.c * b5; tn = G0.n * b0 + G1.n * b1 + G2.n * b2 + G3.n * b3 + G5.n * b5; rel = G0.h * b0 + G1.h * b1 + G2.h * b2 + G3.h * b3 + G5.h * b5; gl = b2 * 0.5;
   mh = G0.h * b0 * 2.0 + G1.h * b1 * 0.9 + G2.h * b2 * 2.6 + G3.h * b3 * 3.4 + G5.h * b5 * 2.2 + 0.4;
   alb *= mix(0.62 + 0.62 * n2, 1.0, b1 * dune); alb = mix(alb, alb * vec3(1.16, 0.96, 0.84), smoothstep(0.5, 0.75, fb(p / 260.0 + 300.0)) * 0.6 * (1.0 - dune)); // rusty stretches
-  float red = smoothstep(0.25, 0.8, rg.a + (n3 - 0.5) * 0.6 + (n2 - 0.5) * 0.5) * (1.0 - b1 * 0.85); alb = mix(alb, vec3(dot(alb, vec3(0.4, 0.5, 0.1))) * mix(vec3(1.02, 0.42, 0.30), vec3(0.86, 0.60, 0.52), smoothstep(0.35, 0.65, n2 + (n3 - 0.5) * 0.4)), red * 0.85); // cinder: iron burnt a deep red
+  float red = smoothstep(0.25, 0.8, rg.a + (n3 - 0.5) * 0.6 + (n2 - 0.5) * 0.5) * (1.0 - b1 * 0.85) * (1.0 - 0.7 * smoothstep(0.1, 0.5, mk.b)); alb = mix(alb, vec3(dot(alb, vec3(0.4, 0.5, 0.1))) * mix(vec3(1.02, 0.42, 0.30), vec3(0.86, 0.60, 0.52), smoothstep(0.35, 0.65, n2 + (n3 - 0.5) * 0.4)), red * 0.85); // cinder: iron burnt a deep red
   N = normalize(N0 + vec3(tn.xy * 1.05, 0.0));
   // heads of basalt columns: whole ones in or out, sunk under grit by turns, so the pavement comes and goes
   if (rg.b > 0.08 && steep < 0.5) { vec2 q = p + (vec2(vn(p / 55.0), vn(p / 55.0 + 60.0)) - 0.5) * 34.0 + (vec2(vn(p / 6.0), vn(p / 6.0 + 60.0)) - 0.5) * 1.6; Cell c = cellv(q / 23.0, 0.55); float r2 = fract(c.id * 37.7), in_ = step(0.44, reg(c.c * 23.0, 0.0).b + (c.id - 0.5) * 0.7) * step(0.12, r2) * (1.0 - steep) * (1.0 - smoothstep(0.0, 0.2, mk.r));
@@ -83,15 +83,16 @@ float ashRope(vec2 q, float wl, float w) { float u = q.x + q.y * q.y * 0.030 + w
       N = normalize(mix(N, normalize(N0 + vec3(G2.n.xy * 0.9 * top + tl * top + c.g * 1.1 * smoothstep(1.4, 0.2, e) * top, 0.0)), keep)); } }
   // old lava: long tongues over tongues, black glass dragged into folds, ash blown into the seams
   if (flow > 0.0) { vec2 bd = vec2(vn(p / 160.0 + 5.0), vn(p / 160.0 + 65.0)) - 0.5, rd = normalize(uRD + vec2(-uRD.y, uRD.x) * bd.x * 1.6), rs = vec2(-rd.y, rd.x), wp = (vec2(vn(p / 34.0 + 5.0), vn(p / 34.0 + 65.0)) - 0.5) * 34.0 + (vec2(vn(p / 8.0 + 5.0), vn(p / 8.0 + 65.0)) - 0.5) * 5.0, lp = p + wp, sp2 = vec2(dot(lp, uRD), dot(lp, vec2(-uRD.y, uRD.x)));
-    Cell c = cellv(sp2 / vec2(104.0, 44.0), 0.8); vec2 cq = (sp2 / vec2(104.0, 44.0) - c.c) * vec2(104.0, 44.0); float e = c.e * 52.0, r2 = fract(c.id * 29.0), wl = 4.2 + 3.4 * fract(c.id * 17.0);
-    vec2 a0 = (vec2(fract(c.id * 7.3), fract(c.id * 13.1)) - 0.5) * 0.9; vec2 d = normalize(rd + rs * a0.x * 1.3), dq = vec2(-d.y, d.x), q = vec2(dot(p, d), cq.y);
-    float S = smoothstep(0.20, 0.45, r2) * smoothstep(1.0, 9.0, e) * smoothstep(0.34, 0.60, vn(p / 30.0 + 33.0) + 0.10) * smoothstep(0.8, 0.45, px1), dm = 1.0 - pow(1.0 - clamp(e / 12.0, 0.0, 1.0), 2.0), w0 = (vn(p / 13.0 + c.id * 40.0) - 0.5) * 9.0 + (vn(p / 4.0) - 0.5) * 1.2;
+    Cell c = cellv(sp2 / vec2(104.0, 44.0), 0.8); vec2 cq = (sp2 / vec2(104.0, 44.0) - c.c) * vec2(104.0, 44.0); float e = c.e * 52.0, r2 = fract(c.id * 29.0), wl = 5.0 + 4.0 * fract(c.id * 17.0);
+    vec2 cw = uRD * c.c.x * 104.0 + vec2(-uRD.y, uRD.x) * c.c.y * 44.0; float an = (vn(cw / 160.0 + 5.0) - 0.5) * 1.6 + (fract(c.id * 7.3) - 0.5) * 1.1; // one direction a tongue: with a direction that turned from pixel to pixel the folds would crowd together
+    vec2 d = vec2(uRD.x * cos(an) - uRD.y * sin(an), uRD.x * sin(an) + uRD.y * cos(an)), dq = vec2(-d.y, d.x), q = vec2(dot(p - cw, d), dot(p - cw, dq)); q.y = clamp(q.y, -40.0, 40.0);
+    float S = smoothstep(0.20, 0.45, r2) * smoothstep(1.0, 9.0, e) * smoothstep(0.34, 0.60, vn(p / 30.0 + 33.0) + 0.10) * smoothstep(1.3, 0.6, px1), dm = 1.0 - pow(1.0 - clamp(e / 12.0, 0.0, 1.0), 2.0), w0 = (vn(p / 17.0 + c.id * 40.0) - 0.5) * 10.0 + (vn(p / 5.0) - 0.5) * 1.6;
     float h0 = ashRope(q, wl, w0), hu = ashRope(q + vec2(0.4, 0), wl, w0), hw = ashRope(q + vec2(0, 0.4), wl, w0), am = wl * 0.26 * S * (0.6 + 0.8 * vn(p / 9.0));
     vec2 ge = normalize(rd * c.g.x * 0.42 + rs * c.g.y + 1e-4); Mat K = matL(6, p / 190.0, 190.0); // its skin up close: fine cracks and bubbles
     vec3 fn = vec3(-(d * (hu - h0) + dq * (hw - h0)) / 0.4 * am * 0.9 + ge * 0.8 * (1.0 - clamp(e / 9.0, 0.0, 1.0)) + G2.n.xy * mix(0.85, 0.35, S) + (vec2(vn(p / 1.3), vn(p / 1.3 + 30.0)) - 0.5) * 0.5, 0.0);
     float st = ashStep(p), rim = 1.0 - smoothstep(0.50, 0.68, fv), ds = smoothstep(0.52, 0.80, (1.0 - dm) * 0.55 + (1.0 - h0) * 0.20 * S + (n3 - 0.5) * 0.9 + n2 * 0.55 + rim * 0.35 + (G0.h - 0.5) * 0.5); // ash lies in the seams and drifts over the edge
     vec3 fc = mix(vec3(0.019, 0.019, 0.022), vec3(0.046, 0.043, 0.044), clamp(fract(c.id * 7.0) * 0.5 + (G2.h - 0.3) * 0.6 + h0 * S * 0.25, 0.0, 1.0)) * (0.7 + 0.6 * n2); fc = mix(fc, vec3(0.070, 0.040, 0.030), smoothstep(0.58, 0.80, vn(p / 47.0 + 11.0) + (n3 - 0.5) * 0.4) * 0.65); fc *= 1.0 - 0.55 * smoothstep(2.2, 0.3, e); fc = mix(fc, G0.c * 0.85, ds * 0.85);
-    alb = mix(alb * (1.0 - 0.5 * smoothstep(0.38, 0.47, fv)), fc, flow); N = normalize(mix(N, normalize(N0 + fn * (1.0 - 0.5 * ds)), flow)); mh = mix(mh, 1.0 + 3.0 * dm + am * h0 * 1.25 + G2.h * 0.6, flow); rel = mix(rel, 0.30 + 0.45 * dm + 0.25 * h0 * S, flow); float gv = (1.0 - ds) * (0.25 + 0.75 * smoothstep(0.3, 0.7, vn(p / 21.0 + 77.0) * 0.7 + fract(c.id * 3.0) * 0.4)); gl = mix(gl, 0.8 * gv, flow); glass = mix(glass, 0.42 * gv, flow); }
+    alb = mix(alb * (1.0 - 0.5 * smoothstep(0.38, 0.47, fv)), fc, flow); N = normalize(mix(N, normalize(N0 + fn * (1.0 - 0.5 * ds)), flow)); mh = mix(mh, 1.0 + 3.0 * dm + am * h0 * 1.25 + G2.h * 0.6, flow); rel = mix(rel, 0.30 + 0.45 * dm + 0.25 * h0 * S, flow); float gv = (1.0 - ds) * (0.25 + 0.75 * smoothstep(0.3, 0.7, vn(p / 21.0 + 77.0) * 0.7 + fract(c.id * 3.0) * 0.4)); gl = mix(gl, 0.55 * gv, flow); glass = mix(glass, 0.42 * gv, flow); }
   // cliff faces: the wall sheet from the side, by the way the face looks
   if (steep > 0.01) {
     Mat W = wall(4, vec3(p, z), g2, N0, 256.0); vec3 wc = W.c, wn = W.n; float wh = W.h, tw = p.x + p.y, bed = z + (vn(p / 80.0) - 0.5) * 12.0 + (vn(vec2(tw, z) / 6.0) - 0.5) * 2.0 + (wh - 0.5) * 3.0; bed += 6.0 * sin(bed * 0.19 + 1.0); // thick beds and thin ones
@@ -101,9 +102,10 @@ float ashRope(vec2 q, float wl, float w) { float u = q.x + q.y * q.y * 0.030 + w
     float ledge = smoothstep(0.35, 0.75, wn.z) * smoothstep(0.35, 0.7, wh); wc = mix(wc, vec3(0.20, 0.193, 0.188), ledge * 0.45); // ash settled on the ledges
     wc *= 1.0 - 0.6 * foot; alb = mix(alb, wc, steep); N = normalize(mix(N, wn, steep)); rel = mix(rel, wh, steep); gl *= 1.0 - steep; glass *= 1.0 - steep; }
   alb *= 1.0 - 0.42 * foot * (1.0 - steep); alb *= 1.0 + 0.45 * crest * (1.0 - steep) * smoothstep(0.3, 0.7, n3) * (1.0 - flow); // grime at the foot of a wall, wind-scoured pale rims
-  float sul = rg2.b * smoothstep(0.50, 0.85, (1.0 - rel) * 0.75 + vn(p / 5.0) * 0.45 + (n3 - 0.5) * 0.8) * (1.0 - steep); alb = mix(alb, mix(vec3(0.27, 0.20, 0.07), vec3(0.36, 0.32, 0.20), vn(p / 9.0 + 4.0)), sul * 0.7); glass *= 1.0 - sul; gl *= 1.0 - sul; // sulphur, breathed out through the seams beside the lava
-  float mud = smoothstep(0.3, 0.62, mk.b + (n3 - 0.5) * 0.9 * step(0.02, mk.b)); alb *= 1.0 - 0.52 * mud; N = normalize(mix(N, N0, mud * 0.6)); gl = max(gl, mud * 1.4 * smoothstep(0.65, 0.35, rel)); glass = max(glass, mud * 0.8 * smoothstep(0.6, 0.35, rel)); mh = mix(mh, rel, mud * 0.7);
+  float sul = rg2.b * smoothstep(0.62, 0.95, (1.0 - rel) * 0.75 + vn(p / 5.0) * 0.45 + (n3 - 0.5) * 0.8) * (1.0 - steep); alb = mix(alb, mix(vec3(0.25, 0.20, 0.09), vec3(0.36, 0.34, 0.25), vn(p / 9.0 + 4.0)), sul * 0.6); glass *= 1.0 - sul; gl *= 1.0 - sul; // sulphur, breathed out through the seams beside the lava
+  float mud = smoothstep(0.3, 0.62, mk.b + (n3 - 0.5) * 0.9 * step(0.02, mk.b)); alb *= 1.0 - 0.52 * mud; N = normalize(mix(N, N0, mud * 0.6)); gl = max(gl, mud * 1.4 * smoothstep(0.65, 0.35, rel)); glass = max(glass, mud * 0.35 * smoothstep(0.6, 0.35, rel)); mh = mix(mh, rel, mud * 0.7);
   float burnt = smoothstep(0.45, 0.95, rg2.r + (n3 - 0.5) * 0.45); alb = mix(alb, alb * vec3(0.36, 0.29, 0.27), burnt * (1.0 - 0.6 * flow) * (1.0 - steep)); // baked black beside the lava
+  { float lie = 1.0 - smoothstep(0.22, 0.7, slope); gl *= lie; glass *= lie; } // only what lies flat has kept its shine
   // lava: charred banks, a skin of plates, open melt in the middle
   float lv = mk.r + (n3 - 0.5) * 0.2 * step(0.02, mk.r) + (vn(p / 5.0) - 0.5) * 0.08 * step(0.02, mk.r), lava = smoothstep(0.44, 0.52, lv), bank = smoothstep(0.1, 0.44, lv);
   if (lv > 0.03) { alb *= 1.0 - 0.68 * bank * (1.0 - lava);
