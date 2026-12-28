@@ -1366,12 +1366,14 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
     }
   }
   if (h25) s25Dig(x, y, r, bk, bz); // 2.5D: the hole it leaves (04l)
+  if (V25.on) brk25Blast(x, y, r, dmg, bk, bz); // 2.5D: rocks, trees and plants (07u-break25)
 }
 
 /* ---------- small effects ---------- */
 function updateEffects(dt) {
   if (FX2.P.length) fx2Update(dt);
   g25Update(dt); // 2.5D effects (08h)
+  if (V25.on) brk25Tick(dt); // breaking rocks, falling trees (07u-break25)
   for (let i = 0; i < PARTS.length; i++) {
     const p = PARTS[i];
     if (p.life <= 0) continue;
