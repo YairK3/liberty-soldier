@@ -12,6 +12,7 @@ D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/paint
 CAP = 4.5       # colour px per world unit, unless named here (longest prefix wins)
 PPU = {'sol-prone': 4, 'sol-dead': 4, 'kit-cape': 4, 'kit-beacon': 6, 'kit-nades': 6, 'kit-samples': 6, 'kit-mine': 6, 'kit-blackbox': 6,
        'mech-torso': 3.7, 'mech-torsow': 2.6, 'mech-legs': 3, 'mech-rover': 3.3, 'mech-roverw': 2.5, 'mech-rgun': 4.2, 'tur-atgun': 3.6, 'tur-hmg': 4, 'tur-wall': 4,
+       'veh-skiff': 3.6, 'veh-rider': 3.6, 'veh-hearth': 3.7, 'veh-rotary': 3.7, 'veh-hshield': 3.2, 'veh-rgl': 4.2, # vehicles gear pack
        'ship-jet': 2.8, 'ship-podgavel': 4, 'prop-vault': 3.2, 'prop-batgun': 3.2, 'prop-dish': 3.2, 'prop-pod': 4, 'prop-sentry': 4, 'prop-wreck': 3.4,
        'obj-dish': 4, 'obj-rotor': 4, 'obj-shelter': 3.2, 'obj-lifter': 3.2, 'camp-gate': 4, 'camp-gone': 3.6}
 SHADOW = 0.75

@@ -94,15 +94,17 @@ function paintWalker(wk) {
   pvRot(ctx, 'v-whip', wk.x, wk.y, la, 0, 0, s);
   const ta = wk.torsoA, ct = Math.cos(ta), st = Math.sin(ta);
   pvRot(ctx, body, wk.x, wk.y, ta, 0, 0, s);
-  pvRot(ctx, 'v-wgun', wk.x, wk.y, ta, (28 - wk.recC * 5) * PV_WK * s, -19.5 * PV_WK * s, s);
-  if (!dark) pvRot(ctx, 'v-wgun', wk.x, wk.y, ta, (28 - wk.recC * 5) * K, 19.5 * K, s);
+  const top = wk.K && wk.K.top; // other kinds bring their own arms (05g-vehicles)
+  if (top) { if (wk.K === HEARTH) pvFlash(body, wk.x, wk.y, ta, 0, 0, s, '#a8441f', 0.3); ctx.save(); ctx.translate(wk.x, wk.y); ctx.rotate(ta); ctx.scale(K, K); top(wk, dark); ctx.restore(); }
+  else pvRot(ctx, 'v-wgun', wk.x, wk.y, ta, (28 - wk.recC * 5) * PV_WK * s, -19.5 * PV_WK * s, s);
+  if (!dark && !top) pvRot(ctx, 'v-wgun', wk.x, wk.y, ta, (28 - wk.recC * 5) * K, 19.5 * K, s);
   if (flash > 0) { pvFlash(body, wk.x, wk.y, ta, 0, 0, s, '#fff', 0.45 * flash); }
   if (wk.doom > 0 && Math.sin(t * 30) > 0) pvFlash(body, wk.x, wk.y, ta, 0, 0, s, '#ff3c1e', 0.35);
   const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
   if (wk.pilot && !dark) { const vx = wk.x + ct * 19 * K, vy = wk.y + st * 19 * K; ctx.globalAlpha = 0.55 + 0.15 * Math.sin(t * 5); ctx.drawImage(lightSprite('120,240,255'), vx - 7, vy - 7, 14, 14); ctx.globalAlpha = 1; }
   if (!dark) { const bx = wk.x - ct * 4 * K + st * 11 * K, by = wk.y - st * 4 * K - ct * 11 * K; if (Math.sin(t * 3) > 0.5) { ctx.drawImage(lightSprite(wk.pilot ? '125,255,90' : '255,210,60'), bx - 3, by - 3, 6, 6); } }
   ctx.globalCompositeOperation = go;
-  if (wk.recC > 0.5) { const mx = wk.x + ct * 50 * K + st * 19.5 * K, my = wk.y + st * 50 * K - ct * 19.5 * K; pvMuzzle(mx, my, ta, wk.recC, 14, 3.4); }
+  if (wk.recC > 0.5 && !top) { const mx = wk.x + ct * 50 * K + st * 19.5 * K, my = wk.y + st * 50 * K - ct * 19.5 * K; pvMuzzle(mx, my, ta, wk.recC, 14, 3.4); }
   return true;
 }
 
@@ -121,10 +123,11 @@ function paintRover(c) {
   if (flash > 0) pvFlash(body, c.x, c.y, a, 0, 0, s, '#fff', 0.45 * flash);
   if (c.driver) pvRot(ctx, 'v-pilot', c.x, c.y, a, -2 * K, -4.5 * K, s);
   const gx = c.x - ca * 9 * K, gy = c.y - sa * 9 * K, ga = c.gunA, cg = Math.cos(ga), sg = Math.sin(ga);
+  if (c.K && c.K.topGun) c.K.topGun(c, gx, gy, K); else {
   pvRot(ctx, 'v-rgun', gx, gy, ga, (10 - c.rec * 2.5) * K, 0, s);
   if (c.heat > 0.05) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,' + (140 - 100 * c.heat | 0) + ',40,' + (c.heat * 0.75) + ')'; ctx.lineWidth = 2.6 * K; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(gx + cg * (12 - c.rec * 2.5) * K, gy + sg * (12 - c.rec * 2.5) * K); ctx.lineTo(gx + cg * (23 - c.rec * 2.5) * K, gy + sg * (23 - c.rec * 2.5) * K); ctx.stroke(); ctx.globalCompositeOperation = go; }
-  if (c.rec > 0.5) pvMuzzle(gx + cg * (25.5 - c.rec * 2.5) * K, gy + sg * (25.5 - c.rec * 2.5) * K, ga, c.rec, 9, 2.2);
+  if (c.rec > 0.5) pvMuzzle(gx + cg * (25.5 - c.rec * 2.5) * K, gy + sg * (25.5 - c.rec * 2.5) * K, ga, c.rec, 9, 2.2); }
   if (c.driver) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; for (const sd of [-1, 1]) { const x = c.x + (26 * ca - sd * 7.6 * sa) * K, y = c.y + (26 * sa + sd * 7.6 * ca) * K; ctx.drawImage(lightSprite('255,245,210'), x - 5, y - 5, 10, 10); } ctx.globalCompositeOperation = go; }
   return true;
 }

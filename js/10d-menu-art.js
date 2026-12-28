@@ -46,7 +46,7 @@
     const c = CB()[id] || null;
     let key = 'none';
     if (id === 'reinforce') key = 'supply';
-    else if (c) key = c.cat === 'strike' ? (AIR.has(id) || c.falcon ? 'air' : 'orbital') : c.cat === 'weapon' ? (id === 'walker' || id === 'rover' ? 'vehicle' : 'weapon')
+    else if (c) key = c.cat === 'strike' ? (AIR.has(id) || c.falcon ? 'air' : 'orbital') : c.cat === 'weapon' ? (LO_VEHICLE.has(id) ? 'vehicle' : 'weapon')
       : c.cat === 'pack' ? 'pack' : c.cat === 'defense' ? 'defense' : c.cat === 'supply' ? 'supply' : c.cat === 'bonus' ? 'bonus' : c.cat === 'extract' ? 'extract' : 'none';
     else if (ICONS[id]) key = ICON_FAM[id] || 'none';
     const f = FAM[key];

@@ -135,7 +135,7 @@ function smFamily(c) {
   if (typeof stratagemFamily === 'function') { const f = stratagemFamily(c.id); if (f && f.label) return f.label; }
   if (c.cat === 'strike') return c.falcon ? 'Jet strike' : 'Orbital strike';
   if (c.cat === 'defense') return TURRET_DEF[c.pod] || c.pod === 'stormrod' ? 'Sentry' : c.kind === 'pod' && c.pod !== 'shield' && c.pod !== 'mines' ? 'Emplacement' : 'Defensive';
-  if (c.cat === 'weapon') return c.pod === 'walker' || c.pod === 'rover' ? 'Vehicle' : 'Support weapon';
+  if (c.cat === 'weapon') return LO_VEHICLE.has(c.pod) ? 'Vehicle' : 'Support weapon';
   return c.cat === 'pack' ? 'Backpack' : 'Supply';
 }
 function smTraits(c) {

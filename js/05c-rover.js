@@ -486,6 +486,7 @@ function roverHud(p, dt) {
   HUD.set('stimTxt', 'html', '<span>STIM</span><small>' + p.stims + '</small>');
   HUD.set('wAlt', 'html', '<span><kbd>Shift</kbd>' + (K.shift || 'DRIFT') + '</span><span><kbd>E</kbd>EXIT</span>');
   HUD.set('wPack', 'html', '');
+  if (K.hud) K.hud(c);
 }
 /* the stratagem icon and the panel silhouette (ICON and WSIL live in 10-hud, which loads later) */
 function roverIcons() {
