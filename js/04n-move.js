@@ -100,7 +100,7 @@ function moveSkidFx(p, k) {
   const v = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / v, uy = p.vy / v, wet = TERR.here && TERR.here.k, a = Math.atan2(uy, ux);
   AU.play('step', 1.7 * (0.6 + 0.4 * k)); feelKick(ux, uy, 2.2 * k); p.mvStepT = G.t;
   if (wet) { for (let i = 0; i < 3; i++) moveSplash(wet, p.x + ux * 12 + rand(-6, 6), p.y + uy * 12 + rand(-6, 6), true); }
-  else for (let i = 0; i < 2 + 3 * k; i++) { const s = rand(-0.5, 0.5), c = rand(40, 100) * (0.5 + 0.5 * k); moveDust(p.x + ux * 12, p.y + uy * 12, (ux - uy * s) * c, (uy + ux * s) * c, 1.1); }
+  else for (let i = 0; i < 2 + 3 * k; i++) { const s = (i % 2 ? 1 : -1) * rand(0.2, 0.7), c = rand(70, 120), o = V25.on ? 12 : 19; moveDust(p.x + ux * o - uy * s * 14, p.y + uy * o + ux * s * 14, (ux - uy * s) * c, (uy + ux * s) * c, V25.on ? 1.1 : 0.75); } // thrown ahead and to both sides: he slides after it and it mustn't cover him
   footprint(p, p.x + ux * 13, p.y + uy * 13, a, 7);
 }
 function moveDustCol() { // the ground's dust, bright enough to show against that ground
