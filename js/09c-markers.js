@@ -138,8 +138,8 @@ function navRects(now) { // the HUD panels as walls, read a few times a second
   R.push({ left: VW / 2 - 97, right: VW / 2 + 97, top: VH - 37, bottom: VH + 50 }); // the stealth meter (04i, canvas)
   for (const id of NAV_PANELS) {
     const el = $(id), r = el && el.getBoundingClientRect(); if (!r || r.width < 4 || r.height < 4 || r.top > VH || r.left > VW) continue;
-    if (id === 'compass') { MRK.top = r.bottom; R.push({ left: r.left, right: r.right, top: -50, bottom: r.bottom + (MRK.boss ? 48 : 34) }); } // with room for the alert line or the boss bar
-    else if (id === 'msg' || id === 'threatNote') R.push({ left: VW / 2 - Math.min(r.width / 2, 235), right: VW / 2 + Math.min(r.width / 2, 235), top: -50, bottom: r.bottom });
+    if (id === 'compass') { MRK.top = r.bottom; R.push({ left: r.left, right: r.right, top: -50, bottom: r.bottom + (MRK.boss ? 48 : 34), mid: 1 }); } // with room for the alert line or the boss bar
+    else if (id === 'msg' || id === 'threatNote') R.push({ left: VW / 2 - Math.min(r.width / 2, 235), right: VW / 2 + Math.min(r.width / 2, 235), top: -50, bottom: r.bottom, mid: 1 });
     else R.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
   }
   return R;
@@ -180,7 +180,7 @@ function drawMarkers() {
     const jump = Math.abs(t.tx - t.x) + Math.abs(t.ty - t.y) > 400, s = jump ? 1 : 1 - Math.exp(-dt * 12); t.x += (t.tx - t.x) * s; t.y += (t.ty - t.y) * s;
     const prim = t === MRK.prim, R = Math.round((prim ? 17 : t.tier > 0 ? 12 : 10) * k), H = NAV_H[t.kind] || 40, x = w2sx(t.x), y = w2sy(t.y, t.gz + H * 0.45);
     const A = navPlace(ox, oy, x, y, t.mode === 2 ? 26 * k : R + 14 * k); let show = t.live && t.tier >= 0, want = 1, mode = A.in ? 2 : 1, mx = A.x, my = A.y, txt = '', name = '', horiz = A.h;
-    t.lead = null; t.count = 1;
+    t.lead = null; t.cnt0 = t.count; t.count = 1; // cnt0: how many it stood for last frame
     if (mode === 2) {
       if (prim) { // a plate over it, unless its own label or picture already says so
         my = V25.on ? w2sy(t.y, t.gz + H) - 26 * k : y - 52 * k; mx = x;
@@ -196,7 +196,7 @@ function drawMarkers() {
     t.lead0 = t.lead;
     if (t.lead) { t.lead.count++; mx = t.lead.px; my = t.lead.py; want = 0; }
     else if (show) { // keep clear of what is already placed: slide along the edge it sits on
-      const fN = navFont(700, Math.round(15 * k)), tw = prim ? Math.max(navWidth(name, fN), navWidth(txt, fN)) + 16 * k : (name || txt) ? navWidth((name ? name + '  ' : '') + txt, navFont(700, Math.round(13 * k))) + (t.kind === 'nest' ? 46 : 12) * k : 0;
+      const fN = navFont(700, Math.round(15 * k)), tw = prim ? Math.max(navWidth(name, fN), navWidth(txt, fN)) + 16 * k : (name || txt || t.cnt0 > 1) ? navWidth(navText(t, name, txt, t.cnt0), navFont(700, Math.round(13 * k))) + 12 * k : 0;
       if (mode === 2 ? t.side !== 1 : mx > VW / 2 + 40 ? t.side !== -1 : mx < VW / 2 - 40 && t.side !== 1) { t.side = -t.side; t.la = 0; }
       t.tw = tw;
       const mid = mode === 2 && prim, lo = mid ? -(R * 2 + tw) / 2 : t.side > 0 ? -R - 8 * k : -R - tw, hi = mid ? (R * 2 + tw) / 2 : t.side > 0 ? R + tw : R + 8 * k, hh = R + 7 * k;
@@ -224,6 +224,10 @@ function navPlate(x, y, w, h, col, a) { // the shared chip: obsidian, a hairline
   ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1);
   if (col) { ctx.fillStyle = col; ctx.fillRect(x, y, 2, h); }
 }
+function navText(t, name, dist, n) { // '3 NESTS  90 m', 'YOUR GEAR  40 m', '90 m'
+  if (n > 1) { const o = t.icon === 'fab' ? 'FAB' : NAV_ONE[t.kind] || 'TARGET'; name = n + ' ' + o + (o === 'SAMPLES' || o === 'GEAR' ? '' : 'S'); }
+  return name && dist ? name + '  ' + dist : name || dist;
+}
 function navDraw(t, ox, oy, k, now) {
   const prim = t === MRK.prim, R = t.R, x = t.px + t.ox, y = t.py + t.oy, edge = t.mode === 1, s = t.side; ctx.globalAlpha = t.a;
   const busy = t.tier > 2 && t.kind !== 'extract';
@@ -239,7 +243,7 @@ function navDraw(t, ox, oy, k, now) {
     navArt(t.icon, t.col, R, true, x0, y);
   } else {
     if (edge) navArrow(x, y, Math.atan2(t.sy - y, t.sx - x), R, 6 * k, t.col);
-    const n = t.count, txt = n > 1 ? n + ' ' + (NAV_ONE[t.kind] === 'SAMPLES' || NAV_ONE[t.kind] === 'GEAR' ? NAV_ONE[t.kind] : (t.icon === 'fab' ? 'FAB' : NAV_ONE[t.kind] || 'TARGET') + 'S') + (t.txt ? '  ' + t.txt : '') : (t.lab ? t.lab + '  ' : '') + t.txt;
+    const txt = navText(t, t.lab, t.txt, t.count);
     if (txt) {
       const f = navFont(700, Math.round(13 * k)), tw = navWidth(txt, f) + 12 * k, h = 19 * k, L = s > 0 ? x + R * 0.5 : x - R * 0.5 - tw - R * 0.5;
       ctx.globalAlpha = t.a * t.la; navPlate(L, y - h / 2, tw + R * 0.5, h, null, 0.8);
@@ -282,6 +286,7 @@ function drawWorldLabels(dt, k) {
     const q = N[i], P = q.p, use = q.pr > 0 && i === 0, px = Math.round((use ? 16 : 13) * k), f = navFont(700, px), fs = navFont(600, Math.round(13 * k)), key = use ? P.key || controlLabel('KeyE') : '';
     const act = !use && P.pre ? P.pre : P.act, wa = navWidth(act, f), wp = use && P.pre ? navWidth(P.pre, fs) + 9 * k : 0, wk = use ? Math.max(20 * k, navWidth(key, f) + 10 * k) + 7 * k : 0, w = wp + wk + wa + (use ? 16 : 14) * k, h = (use ? 28 : 20) * k, fr = q.f >= 0 ? q.f : P.f;
     let x = q.sx, y = q.sy - h * 0.6; if (use) { x = clamp(x, w / 2 + 10, VW - w / 2 - 10); y = clamp(y, MRK.top + h, VH - 60); }
+    for (const r of MRK.rects) if (r.mid && x - w / 2 < r.right && x + w / 2 > r.left && y - h / 2 < r.bottom) y = r.bottom + h / 2 + 3; // below the compass and the messages
     let ok = false; for (let j = 0; j < 4 && !ok; j++) { ok = navHit(x - w / 2 - 3, y - h / 2 - 2, x + w / 2 + 3, y + h / 2 + 2) < 0; if (!ok) y -= h * 0.75; } if (!ok && !use) continue;
     navBox(x - w / 2 - 3, y - h / 2 - 2, x + w / 2 + 3, y + h / 2 + 2);
     ctx.globalAlpha = use || q.d < 260 ? 1 : 0.86; let L = x - w / 2; navPlate(L, y - h / 2, w, h, use ? '#ffb21e' : q.col, use ? 0.9 : 0.8); L += 8 * k; ctx.textAlign = 'left';

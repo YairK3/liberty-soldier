@@ -1933,6 +1933,21 @@ try {
     check(r.cleared, 'clearing slot 2 saves a compact loadout to SAVE and localStorage and leaves the slot empty');
     check(r.lockedNot && r.bought && r.poor && r.badge, 'a locked stratagem is not equipped; buying it costs its exact price and fills the empty slot; one you cannot afford stays locked; badges show the slot number');
   }
+  { // markers (09c): what to go to, where the marker sits, what a label says
+    const r = await page.evaluate(() => {
+      const t = (kind, tier, dist) => ({ live: true, kind, tier, dist }), o = {};
+      const up = t('uplink', 2, 900), nest = t('nest', 1, 100), busy = t('uplink', 3, 2000), wp = t('wp', 2, 3000), out = t('out', 0, 50);
+      o.pick = navPick([out, nest, up], null) === up && navPick([up, busy, nest], up) === busy && navPick([up, busy, wp], busy) === wp && navPick([out, t('beacon', 1, 5)], null) === null;
+      const a = t('uplink', 2, 500), b = t('uplink', 2, 480); o.keep = navPick([a, b], a) === a && navPick([a, b], null) === b;
+      const keep = MRK.rects.slice(); MRK.rects.length = 0; MRK.rects.push({ left: VW - 200, right: VW, top: 0, bottom: VH });
+      const A = navPlace(VW / 2, VH / 2, VW + 900, VH / 2, 20); o.wall = !A.in && Math.abs(A.x - (VW - 220)) < 1; o.view = navPlace(VW / 2, VH / 2, VW / 2 + 60, VH / 2, 20).in; MRK.rects.length = 0; MRK.rects.push(...keep);
+      const q = wlParse('OATHKEEPER [E] BOARD'), z = wlParse('[E] PLANT CHARGE'), c = wlParse('WARDEN RELAY 1/3'); o.parse = q.use && q.pre === 'OATHKEEPER' && q.act === 'BOARD' && z.act === 'PLANT CHARGE' && !c.use && Math.abs(c.f - 1 / 3) < 1e-9 && q.rank < z.rank && z.rank < wlParse('[E] OPEN CACHE').rank;
+      o.text = navText({ kind: 'nest', icon: 'nest' }, '', '90 m', 3) === '3 NESTS  90 m' && navText({ kind: 'nest', icon: 'fab' }, '', '', 2) === '2 FABS' && navText({ kind: 'uplink' }, '', '50 m', 1) === '50 m';
+      return o;
+    });
+    check(r.pick && r.keep, 'the marked target is the ping, then what is in progress, then the nearest main objective, and does not flip between two at the same distance');
+    check(r.wall && r.view && r.parse && r.text, 'edge markers stop at HUD panels; labels and prompts are read into key, action and progress; crowded markers say how many');
+  }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
