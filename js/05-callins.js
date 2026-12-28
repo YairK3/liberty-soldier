@@ -13,7 +13,7 @@ function cleanLoadout(list) {
   return out;
 }
 function buildActive() {
-  SAVE.loadout = cleanLoadout(SAVE.loadout);
+  SAVE.loadout = cleanLoadout(SAVE.loadout).filter(isUnlocked); // a locked id in an edited or damaged save isn't issued
   const bonus = CALLINS.filter(c => c.bonus && (G.bonus[c.id] || 0) > 0); // uplink rewards and objective stratagems (Sunder Charge, 06c)
   G.active = SAVE.loadout.map(id => CALLIN_BY_ID[id]).concat(bonus, [CALLIN_BY_ID.extract]);
 }
