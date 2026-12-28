@@ -197,7 +197,7 @@ void main() {
   class Surface {
     constructor(w, h, o) { o = o || {}; this._w = Math.max(1, Math.ceil(w)); this._h = Math.max(1, Math.ceil(h)); this.msaa = o.msaa ? 4 : 0; this.opaque = !!o.opaque; this.glow = !!o.glow; // glow: 'lighter' adds colour without covering, so the buffer can be laid over a scene later
       this.isMain = !!o.main;
-      this.flip = true; this.mips = !!o.mips; this.mipD = false; this.bytes = 0; this.tex = null; this.fbo = null; this.ms = null; this.rb = null; this.sb = null; this.msDirty = false; this.clipObj = null; this.hasStencil = false; this.wantStencil = !!o.stencil; this.ctx = null; this.lw = this._w; this.lh = this._h; this.alive = true; this.pk = false; this.pkB = null; this.pkNv = 0; this.pkNi = 0; this.pkNs = 0; this.pkTex = new Array(NS); this.pkSmp = new Array(NS); this.pkBlend = 0; this.pkClip = null; this.rd = false;
+      this.flip = true; this.mips = !!o.mips; this.mipD = false; this.bu = 1; this.bytes = 0; this.tex = null; this.fbo = null; this.ms = null; this.rb = null; this.sb = null; this.msDirty = false; this.clipObj = null; this.hasStencil = false; this.wantStencil = !!o.stencil; this.ctx = null; this.lw = this._w; this.lh = this._h; this.alive = true; this.pk = false; this.pkB = null; this.pkNv = 0; this.pkNi = 0; this.pkNs = 0; this.pkTex = new Array(NS); this.pkSmp = new Array(NS); this.pkBlend = 0; this.pkClip = null; this.rd = false;
       SURFS.add(this); this._alloc(); }
     get width() { return this._w; } set width(v) { v = Math.max(1, Math.ceil(v)); if (v !== this._w) { this._w = v; this._realloc(); } else this._clear(); }
     get height() { return this._h; } set height(v) { v = Math.max(1, Math.ceil(v)); if (v !== this._h) { this._h = v; this._realloc(); } else this._clear(); }
@@ -259,13 +259,13 @@ void main() {
   let ctxEpoch = 1; // bumps when the GL context is rebuilt: every texture is gone
   function isCanvas(s) { return s instanceof HTMLCanvasElement || (typeof OffscreenCanvas === 'function' && s instanceof OffscreenCanvas); }
   function texOf(src) {
-    if (src instanceof Surface) { if (src === bTarget) flush(); else if (src.pk) detour(drawPark, src); if (src.msaa) resolve(src); if (src.mipD) { src.mipD = false; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.generateMipmap(gl.TEXTURE_2D); } return src; }
+    if (src instanceof Surface) { if (src === bTarget) flush(); else if (src.pk) detour(drawPark, src); if (src.msaa) resolve(src); if (src.mipD) { src.mipD = false; src.bu |= 1; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.generateMipmap(gl.TEXTURE_2D); } return src; }
     if (src === mainCv) return texOf(MAIN);
     let rec = TEX.get(src);
     const w = src.naturalWidth || src.videoWidth || src.width, h = src.naturalHeight || src.videoHeight || src.height;
     if (!(w > 0 && h > 0)) return null;
     if (rec && rec.tex && rec.ep === ctxEpoch && rec.w === w && rec.h === h && (!rec.cv || rec.v === (src.__glv | 0))) { rec.last = X.frame; return rec; }
-    if (!rec) { rec = { rd: false, tex: null, w: 0, h: 0, flip: false, mips: false, cv: isCanvas(src), v: -1, ups: 0, last: 0, bytes: 0, ep: 0, ref: typeof WeakRef === 'function' ? new WeakRef(src) : null }; TEX.set(src, rec); if (REG) REG.register(src, rec); }
+    if (!rec) { rec = { rd: false, bu: 0, tex: null, w: 0, h: 0, flip: false, mips: false, cv: isCanvas(src), v: -1, ups: 0, last: 0, bytes: 0, ep: 0, ref: typeof WeakRef === 'function' ? new WeakRef(src) : null }; TEX.set(src, rec); if (REG) REG.register(src, rec); }
     if (rec.ep !== ctxEpoch) { rec.tex = null; rec.bytes = 0; rec.ep = ctxEpoch; rec.ups = 0; }
     // a full batch may still name this texture
     if (rec.tex) settleAny(rec);
@@ -352,7 +352,8 @@ void main() {
     const b = bufs[bufI]; bufI = (bufI + 1) % NBUF;
     gl.bindVertexArray(b.vao); gl.bindBuffer(gl.ARRAY_BUFFER, b.vb);
     gl.bufferData(gl.ARRAY_BUFFER, VF, gl.STREAM_DRAW, 0, nv * STRIDE); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, IB, gl.STREAM_DRAW, 0, ni);
-    for (let i = 0; i < nslot; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, slotTex[i].tex); gl.bindSampler(i, slotSmp[i]); }
+    for (let i = 0; i < nslot; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, slotTex[i].tex); gl.bindSampler(i, slotSmp[i]); slotTex[i].bu |= 1 << i; }
+    if (bTarget.bu && !bTarget.ms) { for (let i = nslot; i < NS; i++) if (bTarget.bu >> i & 1) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } bTarget.bu = 0; } // still bound from when it was sampled: GL refuses to draw into it
     gl.drawElements(gl.TRIANGLES, ni, gl.UNSIGNED_SHORT, 0);
     X.stats.draws++; X.stats.verts += nv; bTarget.msDirty = !!bTarget.msaa; bTarget.mipD = bTarget.mips; if (lastDrawn !== bTarget) { lastDrawn = bTarget; X.stats.passes++; }
     nv = ni = 0; nslot = 0;
