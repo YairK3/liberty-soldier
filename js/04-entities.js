@@ -190,36 +190,7 @@ function useStim() {
   p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); if (hasModule('medical')) p.stam = 1; injStim(p); if (hasBooster('rush')) { p.rushT = 6; p.stam = 1; } // Adrenal Dose booster (06e)
   burst(p.x, p.y, 12, '#7dff8a', 80, 0.6, 3);
 }
-/* melee: V or middle mouse. Hits every alien in an arc in front of the soldier. */
-const MELEE_HITS = [];
-function meleeAttack() {
-  const p = G.player;
-  if (p.dead || p.dropT > 0 || p.meleeT > 0 || G.menu.open) return;
-  const m = MELEE[SAVE.melee] || MELEE.knife;
-  p.meleeT = m.cd; p.swing = 0.2; p.swingSide = -p.swingSide;
-  MELEE_HITS.length = 0;
-  queryAliens(p.x, p.y, m.range + p.r + ALIEN_REACH); // hit test is d < range + a.r + p.r
-  for (let n = 0; n < nearN; n++) {
-    const a = G.aliens[NEAR[n]];
-    if (a.hp <= 0 || a.emerge > 0 || a.under) continue;
-    const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
-    if (d > m.range + a.r + p.r || (G.world.h25 && !s25Reach(a))) continue; // 2.5D: not up or down a cliff (04l)
-    if (d > a.r + 6 && Math.abs(angDiff(p.ang, Math.atan2(dy, dx))) > m.arc / 2) continue;
-    MELEE_HITS.push(a);
-  }
-  if (G.tut && MELEE_HITS.some(a => a.tut)) G.tut.melee = (G.tut.melee || 0) + 1; // the tutorial's melee step wants a hit on its target
-  let tdN = 0;
-  for (const a of MELEE_HITS) { // act after the NEAR loop (damageAlien never queries, but keep the rule)
-    if (tryTakedown(a, p)) { tdN++; continue; } // an unaware bug: silent takedown (04i-stealth)
-    const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
-    const mk = damageAlien(a, m.dmg, dx / d * m.knock, dy / d * m.knock, false, m.pen);
-    if (a.hp > 0 && m.stun && mk !== 'bounce') { /* a punch that bounces off armour doesn't daze */ a.stun = Math.max(a.stun || 0, m.stun); a.vx = dx / d * m.knock * 0.4; a.vy = dy / d * m.knock * 0.4; }
-    burst(a.x - dx / d * a.r, a.y - dy / d * a.r, 6, SAVE.melee === 'fists' ? '#fff1c0' : a.d.color, 120, 0.25, 2.5);
-  }
-  if (tdN && tdN === MELEE_HITS.length) return; // a clean takedown makes no other sound
-  AU.play(MELEE_HITS.length ? (SAVE.melee === 'fists' ? 'punch' : 'slash') : 'swing');
-  if (MELEE_HITS.length) G.shake = Math.max(G.shake, SAVE.melee === 'fists' ? 3 : 2);
-}
+/* melee: meleeAttack() and melStep() are in 04n-melee */
 
 /* dive: C or Ctrl. 0.45 s forward at 1.6x, then 0.35 s getting up; costs 25% stamina */
 function startDive() {
@@ -365,7 +336,7 @@ function updatePlayer(dt) {
   if (p.emp && manEmplace(p, dt)) return; // manning an emplacement (05c-emplace)
   if (p.pack) updatePack(p, dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
-  p.meleeT = Math.max(0, p.meleeT - dt); p.swing = Math.max(0, p.swing - dt); p.climbT = Math.max(0, (p.climbT || 0) - dt);
+  melStep(p, dt); p.climbT = Math.max(0, (p.climbT || 0) - dt);
   if (p.hp < 35) { p.heartT = (p.heartT || 0) - dt; if (p.heartT <= 0) { p.heartT = 0.9; AU.play('heart'); } }
   if (p.healT > 0) { p.healT -= dt; p.hp = Math.min(100, p.hp + 100 * dt); }
   updateInjury(p, dt); // limb injuries: aim sway, bleeding (04c-injury)

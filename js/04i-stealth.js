@@ -157,7 +157,7 @@ function tdHeavy(a) { return a.d.hvy || a.type === 'brute' || a.type === 'charge
 function canTakedown(a) {
   return a.hp > 0 && !a.aggro && !a.calling && !a.d.fly && !a.under && !a.emerge && a.type !== 'titan' && !a.big && !a.alpha && (a.sus || 0) < STEALTH.tdSus;
 }
-/* called from meleeAttack for each bug the swing reaches; returns true when it handled the hit */
+/* called from melStrike (04n-melee) for each bug the swing reaches; returns true when it handled the hit */
 function tryTakedown(a, p) {
   if (!canTakedown(a) || G.tut && !a.tut) return false;
   const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
@@ -168,7 +168,7 @@ function tryTakedown(a, p) {
     G.tdQuiet = true; damageAlien(a, a.hp + 1, dx / d * 20, dy / d * 20, true); G.tdQuiet = false; // quiet: no kill tick, no death shriek
   }
   burst(a.x, a.y, 5, a.d.mach ? '#9aa4ae' : a.d.color, 70, 0.3, 2);
-  AU.play('slash', 0); if (a.hp <= 0 && !G.tut) G.takedowns++;
+  AU.play('slash', 0); if (a.hp <= 0 && !G.tut) G.takedowns++; melTakedown(a, p); // the grab, stab and lowering (04n-melee)
   STL.pops.push({ x: a.x, y: a.y - a.r - 6, t: 0, heavy: tdHeavy(a) && a.hp > 0 });
   // anyone close that can see the body gets suspicious and looks over (never an instant alarm)
   const vx = a.x, vy = a.y;

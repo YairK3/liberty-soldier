@@ -361,6 +361,7 @@ function draw(dt) {
   // aliens
   if (P25.on) for (const a of G.aliens) if (vis(a.x, a.y, a.r * 4)) sw25Hook(sw25Shade, a, groundZ(a.x, a.y)); // 2.5D: every ground shadow lies under every body
   for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(V25.on && ti25Pick(a) || (a.air ? drawAir25 : drawAlien), a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
+  { const a = melVictim(); if (a && vis(a.x, a.y, a.r * 3)) v25Put(V25.on && ti25Pick(a) || drawAlien, a); } // held in a takedown (04n-melee)
   if (V25.on) { // 2.5D: rocks and the soldier sort with everything queued above, far to near; smoke, shells and air effects go on top
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);
     t25Queue(vis); // burnt trees (07o-scenery25)
@@ -787,22 +788,8 @@ function drawPlayer(p) {
     ctx.fillStyle = 'rgb(' + catRgb(CM.ready) + ')'; ctx.beginPath(); ctx.arc(6, -10, 3.6, 0, TAU); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(6, -10, 1.5, 0, TAU); ctx.fill();
   }
-  if (p.swing > 0) { // melee animation
-    const k = 1 - p.swing / 0.2, side = p.swingSide;
-    if (SAVE.melee === 'fists') {
-      const ext = Math.sin(k * Math.PI) * 16, fy = side * 6;
-      ctx.strokeStyle = '#6c6f64'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(2, fy); ctx.lineTo(10 + ext, fy * 0.6); ctx.stroke();
-      ctx.fillStyle = '#33363a'; ctx.beginPath(); ctx.arc(12 + ext, fy * 0.6, 4.5, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,' + (1 - k) * 0.6 + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(14 + ext, fy * 0.6, 8 + k * 6, -0.8, 0.8); ctx.stroke();
-    } else {
-      const a0 = -0.9 * side, a = a0 + (1.8 * side) * k, R = 30;
-      ctx.strokeStyle = 'rgba(230,245,255,' + (1 - k) * 0.7 + ')'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(0, 0, R, Math.min(a0, a), Math.max(a0, a)); ctx.stroke(); // slash trail
-      ctx.save(); ctx.rotate(a); ctx.fillStyle = '#d8dde2'; ctx.beginPath(); ctx.moveTo(14, -1.8); ctx.lineTo(R + 4, 0); ctx.lineTo(14, 1.8); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#2a2c30'; ctx.fillRect(8, -2, 7, 4); ctx.restore();
-    }
-  }
-  ctx.restore(); ctx.globalAlpha = 1;
+  if (p.swing > 0 && !(p.diveT > 0)) melDrawArm(p); // 04n-melee
+  ctx.restore(); ctx.globalAlpha = 1; melDrawTrail();
   const pk = p.pack;
   if (pk && pk.id === 'shieldpack' && pk.sh > 0) { // shield bubble
     const f = pk.sh / pk.maxSh, hit = pk.hitT > 0;

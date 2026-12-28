@@ -71,13 +71,13 @@ function pl25Soldier(p) {
   if (front) { cape(); pack(); } // facing the camera: what hangs on his back is behind him
   pl25Cell(legs, li, 0, 0, 0, col); pl25Cell(body, i, bx, by, bob, col);
   const drawGun = () => { // recoil slides it back into the shoulder, a reload dips it and swings the muzzle off line
-    if (swing) { sol25Melee(p, a, bob); return; }
+    if (swing) { melDrawBlade25(p, bob); return; } // 04n-melee
     const gi = (i + (rl > 0.1 ? Math.round(rl * 1.6) : 0) + pgr + 64) % 32; pl25Cell(gun, gi, ca * (pgf - kick * 1.6), sa * (pgf - kick * 1.6), bob - rl * 2.6); };
   if (!front) { drawGun(); cape(); pack(); } else drawGun();
   if (p.pack && p.pack.id === 'pavise' && pl25Ok('kit-pavise')) { P.fl = p.pack.hitT > 0 ? 0.6 : 0; if (p.pack.sh > 0) pl25Cell('kit-pavise', i, bx, by, bob, col); P.fl = 0; }
   if (p.pack && p.pack.id === 'jump' && p.jumpT > 0) sol25Flames(a, bob);
   if (CM.ready && pl25Ok('kit-beacon')) pl25Cell('kit-beacon', 0, ca * 12 + sa * 10, sa * 12 - ca * 10, bob + 33, 'rgb(' + catRgb(CM.ready) + ')', 0.7); // the beacon in his off hand
-  pl25End(); sol25Pack(p, z); return true;
+  pl25End(); melDrawTrail(); sol25Pack(p, z); return true;
 }
 /* red sight line: from the real muzzle down to the aiming height */
 function sol25Laser(p) {
@@ -86,12 +86,6 @@ function sol25Laser(p) {
   const g = ctx.createLinearGradient(mx, my, t.x, ty); g.addColorStop(0, 'rgba(255,60,40,.4)'); g.addColorStop(0.7, 'rgba(255,60,40,.3)'); g.addColorStop(1, 'rgba(255,60,40,0)');
   ctx.strokeStyle = g; ctx.lineWidth = 1.2 / SCALE; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, ty); ctx.stroke();
   ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.ellipse(t.x, ty, 3.6 / SCALE, 3.6 / SCALE / V25.KY, 0, 0, TAU); ctx.fill();
-}
-function sol25Melee(p, a, bob) { // a knife slash or a punch across his front, in the plane of his chest
-  const k = 1 - p.swing / 0.2, side = p.swingSide, fist = SAVE.melee === 'fists', q = fist ? a : a + side * (1.8 * k - 0.9), R = fist ? 12 + Math.sin(k * Math.PI) * 14 : 20, z = 36 + bob;
-  if (!fist && pl25Ok('gun-knife')) pl25Cell('gun-knife', pl25Yaw(q, 32), Math.cos(q) * R, Math.sin(q) * R, bob);
-  const y0 = -(z + PL25.z) * V25.KZ, r0 = fist ? 20 + k * 8 : 36, s0 = fist ? a - 0.45 : Math.min(a - 0.9 * side, q), s1 = fist ? a + 0.45 : Math.max(a - 0.9 * side, q);
-  ctx.strokeStyle = 'rgba(230,245,255,' + (1 - k) * 0.7 + ')'; ctx.lineWidth = fist ? 2 : 3.5; ctx.beginPath(); ctx.ellipse(0, y0, r0, r0 * V25.KY, 0, s0, s1); ctx.stroke();
 }
 function sol25Flames(a, bob) {
   const N = PL25.meta['kit-pack-jump']; const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
