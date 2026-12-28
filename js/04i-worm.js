@@ -1,103 +1,281 @@
 /* The Diapason (Swarm boss): how it hunts and attacks, and its top-down look. Shared code is in 04i-colossi, phases and danger
-   zones in 04i-bosskit, the 2.5D body in 09b-diapason25. */
+   zones in 04i-bosskit, the 2.5D body in 09b-diapason25.
+   B.state   under the ground: idle (asleep), hunt (the mound comes for you), tell (it gathers under the marked spot, B.mode = what
+             comes next), recover (moving off after an attack). Above it (WORM_UP): arc, rear, maw, song, slam, down.
+   Attacks   (BOSS_ATK.worm; the first three of a fight are always arc, maw, rear so each is met once; a new phase opens with B.next)
+     arc     bursts up under you and dives back in 820 further on. Under the middle of the arch you are safe. Phase 2+ chains 2-3.
+     rear    stands out of its hole and spits bile, then hangs low with its mouth open.
+     maw     the ground sinks and drags you to the middle, then the jaws shoot up (B.s to 170) and stay open: B.gape. An explosion in
+             them (wormFeed, from explode) tears a chunk off its health and staggers it.
+     song    rears with every joint glowing (B.sing 1) and sends three rings out: dive or jump through. Then it hangs there, spent.
+     slam    rears, turns after you, locks, and falls its whole length (B.fall 0..1): the lane, then a ring from the head. Lies there.
+   down      on the ground (after a slam, or staggered while B.stag > 0); every joint is open; B.slide 0..1 = it drags itself back in.
+   Plates    B.brk[k] = damage taken by joint k (1..11), B.broke[k] = cracked for good (a weak spot small arms can use). Every third
+             one staggers it (B.brkOwed waits for the next chance).
+   B.lure    { x, y, t }: for t seconds it hunts that spot instead of the soldier (arena machines). */
 /* ---------- the Diapason (worm) ---------- */
-/* states: idle (asleep under its lair), hunt (a mound coming for you), tell (the mound swells, the lane shows), arc (bursts up and
-   arcs across the lane), rear (rises out of a hole, mouth open, spits bile), recover (back under, moving off) */
 const WORM_UP = { arc: 1, rear: 1, maw: 1, song: 1, slam: 1, down: 1 }; // the states in which it is above the ground (see wormPlace)
-BOSS_ON.worm.phase = B => { if (coloSurfaced(B)) { B.state = 'recover'; B.stT = 1.5; B.trail.length = 0; } };
-BOSS_ON.worm.stagger = (B, sec) => { // thrown out of the ground: it lies along the lane, open from end to end
-  if (!coloSurfaced(B)) { B.ex = B.x; B.ey = B.y; B.ux = Math.cos(B.ang); B.uy = Math.sin(B.ang); }
-  B.state = 'down'; B.fall = 1; B.s = B.d.lane * 0.36; B.stT = sec;
+const WORM = {
+  tell: [1.45, 1.25, 1.1], chainTell: 1.0, gap: [0.5, 0.35, 0.2], rec: [1.0, 0.8, 0.6], // seconds by phase: warning, pause before an attack, time to move off
+  burst: 100, pitR: 260, pitT: 2.5, jawR: 112, mawTop: 170, gape: 2.5, feedR: 70, feedHp: 0.06, // pit radius and length, jaws, how long the mouth stays open, share of its health a fed grenade takes
+  beat: [1.3, 1.3, 1.1], ringTell: 0.8, laneW: 104, lock: 1.0, fallT: 0.7, lie: 3.5, slideT: 0.8, plate: 0.016, plateN: 3 // song beat, slam: last second is locked, fall, time on the ground; damage that cracks a plate (share of health)
 };
-BOSS_ON.worm.recover = B => { B.state = 'recover'; B.stT = 2; B.x = B.ex; B.y = B.ey; B.trail.length = 0; };
-function updateWorm(B, dt, p, alive) {
-  if (B.state === 'down') { wormPlace(B); return; }
-  const d = B.d, spd = G.diff ? G.diff.speed || 1 : 1;
-  B.stT -= dt;
-  const dx = p.x - B.x, dy = p.y - B.y, dist = Math.hypot(dx, dy) || 1;
-  if (B.state === 'idle' || B.state === 'hunt' || B.state === 'recover') {
-    let tx, ty, v;
-    if (B.state === 'idle' || !alive) { const c = B.lair || B, an = B.t * 0.35; tx = c.x + Math.cos(an) * 140; ty = c.y + Math.sin(an) * 140; v = 60; }
-    else if (B.state === 'recover') { tx = B.x - dx / dist * 200; ty = B.y - dy / dist * 200; v = d.dig * 0.6; }
-    else { tx = p.x; ty = p.y; v = d.dig * spd; }
-    const mx = tx - B.x, my = ty - B.y, ml = Math.hypot(mx, my) || 1;
-    if (ml > 8) { B.ang += angDiff(B.ang, Math.atan2(my, mx)) * Math.min(1, dt * 2.5); B.x += Math.cos(B.ang) * v * dt; B.y += Math.sin(B.ang) * v * dt; }
-    B.x = clamp(B.x, 60, G.world.W - 60); B.y = clamp(B.y, 60, G.world.H - 60);
-    const lt = B.trail[0]; if (!lt || d2(lt.x, lt.y, B.x, B.y) > 34 * 34) { B.trail.unshift({ x: B.x, y: B.y }); if (B.trail.length > 6) B.trail.pop(); }
-    if (B.awake && alive && dist < 1000) { G.shake = Math.max(G.shake, 2.5 * (1 - dist / 1000)); B.rumT = (B.rumT || 0) - dt; if (B.rumT <= 0) { B.rumT = 1.4; AU.play('rumble', 0, B.x, B.y); } }
-    if (B.awake && Math.random() < dt * 8) coloDirt(B.x + rand(-20, 20), B.y + rand(-20, 20), 1, 60);
-    if (B.state === 'recover' && B.stT <= 0) { B.state = 'hunt'; B.stT = rand(0.6, 1.4); }
-    if (B.state === 'hunt' && alive && B.stT <= 0 && dist < 420 && !G.tut) wormStartAttack(B, p, dist);
-    wormPlace(B);
-    return;
-  }
-  if (B.state === 'tell') { // the mound slides to the burst point and swells
-    B.x += (B.ex - B.x) * Math.min(1, dt * 6); B.y += (B.ey - B.y) * Math.min(1, dt * 6);
-    if (Math.random() < dt * 30) coloDirt(B.ex + rand(-40, 40), B.ey + rand(-40, 40), 1, 120);
-    G.shake = Math.max(G.shake, 3 + 4 * (1 - B.stT / B.tellMax) * clamp(1.2 - Math.hypot(p.x - B.ex, p.y - B.ey) / 700, 0, 1));
-    if (B.stT <= 0) { // burst out
-      B.state = B.mode; B.s = 0; B.hold = 3.6; B.spit = 0.9; B.dove = false;
-      decal(B.ex, B.ey, 70, '', 4); coloDirt(B.ex, B.ey, 26, 300);
-      coloSmash(B, B.ex, B.ey, 100, d.dmg, 'the Diapason');
-      G.shake = Math.max(G.shake, 14); AU.play('bigboom', 0, B.ex, B.ey); AU.play('roar', 0, B.ex, B.ey); addLight(B.ex, B.ey, 300, '255,160,90', 0.3, 0.8);
-    }
-    wormPlace(B);
-    return;
-  }
-  const L = d.lane, n = d.segs;
-  if (B.state === 'arc') {
-    B.s += d.arcSpd * spd * dt;
-    if (!B.dove && B.s >= L) { B.dove = true; const ddx = B.ex + B.ux * L, ddy = B.ey + B.uy * L; decal(ddx, ddy, 60, '', 4); coloDirt(ddx, ddy, 18, 240); AU.play('boom', 0, ddx, ddy); }
-    if (B.s - n * d.gap >= L) { B.state = 'recover'; B.stT = rand(2, 3); B.x = B.ex + B.ux * L; B.y = B.ey + B.uy * L; B.n++; B.trail.length = 0; }
-  } else if (B.state === 'rear') {
-    const top = L * 0.36;
-    if (B.hold > 0) {
-      B.s = Math.min(top, B.s + 520 * dt);
-      if (B.s >= top) {
-        B.hold -= dt; B.spit -= dt;
-        if (B.spit <= 0 && alive) { B.spit = 1.15; const h = B.head; lobBile(h.x, h.y + 30, p.x + p.vx * 0.5, p.y + p.vy * 0.5); AU.play('screech', 0, h.x, h.y); }
-      }
-    } else {
-      B.s -= 340 * dt;
-      if (B.s <= 0) { B.state = 'recover'; B.stT = rand(1.5, 2.5); B.x = B.ex; B.y = B.ey; B.n++; B.trail.length = 0; }
-    }
-  }
-  wormPlace(B);
-  // the low parts of the body smash whatever they cross; dirt sprays where it goes in and out
-  for (const a of B.parts) {
-    if (a.under) continue;
-    if (a.h < d.H * 0.45) coloSmash(B, a.gx, a.gy, a.r * 0.9, d.dmg * 0.75, 'the Diapason');
-  }
-  if (Math.random() < dt * 14) { const s0 = Math.random() < 0.5 ? 0 : L; if (B.parts.some(a => !a.under && Math.abs(a.s - s0) < d.gap * 1.5)) coloDirt(B.ex + B.ux * s0, B.ey + B.uy * s0, 2, 160); }
-}
+const WORM_LIE = 860; // length of the body when it lies on the ground
+function wormInit(B) { B.brk = {}; B.broke = {}; B.brkN = 0; B.brkOwed = false; B.fall = 0; B.slide = 0; B.sing = 0; B.gape = false; B.chain = 0; B.next = null; B.lure = null; B.huntT = 0; B.leave = false; for (const a of B.parts) a.r0 = a.r; }
+function wormPh(B, L) { return L[clamp((B.phase || 1) - 1, 0, L.length - 1)]; }
+function wormSpd() { return G.diff ? G.diff.speed || 1 : 1; }
+
+BOSS_ON.worm.phase = (B, n) => { // breaks off, goes under, calls a few of the brood up and comes back with its new attack
+  B.next = n === 2 ? 'song' : 'slam'; B.chain = 0; B.stag = 0; wormLeave(B);
+  if (G.tut || G.range || !G.player || G.state !== 'play') return;
+  const p = G.player, a = Math.atan2(p.y - B.ey, p.x - B.ex) + (Math.random() < 0.5 ? 1 : -1) * 1.2, w = G.world;
+  startBreach(clamp(p.x + Math.cos(a) * 430, 120, w.W - 120), clamp(p.y + Math.sin(a) * 430, 120, w.H - 120), n === 2 ? 10 : 13);
+  const e = G.breachEv[G.breachEv.length - 1]; if (e && e.th !== undefined) { e.th = n === 2 ? 'swarm' : 'pack'; G.breachName = n === 2 ? 'SWARM BREACH' : 'PACK BREACH'; }
+};
+BOSS_ON.worm.stagger = B => { // thrown out of the ground, it topples along the lane and lies there, open from end to end
+  if (!coloSurfaced(B)) { B.ex = clamp(B.x, 90, G.world.W - 90); B.ey = clamp(B.y, 90, G.world.H - 90); wormBreak(B, 60); }
+  const a = B.state === 'arc' ? Math.atan2(B.uy, B.ux) : wormLane(B.ex, B.ey, Math.atan2(B.uy, B.ux), 0, WORM_LIE) || 0;
+  B.ux = Math.cos(a); B.uy = Math.sin(a); B.ang = a;
+  if (B.state !== 'down') { B.fall = 0.02; B.downT = 0; B.s = Math.max(B.state === 'maw' || !coloSurfaced(B) ? WORM.mawTop : 0, B.s); }
+  B.state = 'down'; B.slide = 0; B.sing = 0; B.gape = false; B.chain = 0; B.leave = false; B.stT = WORM.slideT;
+};
+BOSS_ON.worm.recover = B => { if (B.state === 'down') B.stT = WORM.slideT; };
+
+/* ---------- attack table ---------- */
+const wormStep = (B, dt, p, alive) => !wormRun(B, dt, p, alive);
+BOSS_ATK.worm.push(
+  { id: 'arc', w: B => wormPh(B, [3, 2.4, 2]), start(B, p, dist) { B.chain = wormPh(B, [0, Math.random() < 0.65 ? 1 : 0, Math.random() < 0.5 ? 2 : 1]); wormArc(B, p, wormPh(B, WORM.tell)); void dist; }, step: wormStep },
+  { id: 'rear', w: B => wormPh(B, [2, 1.1, 1]), cd: 9, start(B, p) { wormStand(B, p, 'rear', 250); }, step: wormStep },
+  { id: 'maw', w: B => wormPh(B, [2.4, 2.2, 2]), cd: 13, can: (B, p, dist) => dist < 900, start(B, p) { wormMaw(B, p); }, step: wormStep },
+  { id: 'song', ph: 2, w: 2.4, cd: 17, can: (B, p, dist) => dist < 800, start(B, p) { wormStand(B, p, 'song', 230); }, step: wormStep },
+  { id: 'slam', ph: 2, w: B => B.phase >= 3 ? 2.8 : 0.6, cd: 11, can: (B, p, dist) => dist < 900, start(B, p) { wormStand(B, p, 'slam', 300); }, step: wormStep }
+);
 function wormStartAttack(B, p, dist) {
-  const d = B.d, ux = (p.x - B.x) / dist, uy = (p.y - B.y) / dist;
-  B.mode = B.n % 3 === 2 ? 'rear' : 'arc';
-  if (B.mode === 'arc') { B.ex = p.x + p.vx * 0.35 - ux * 50; B.ey = p.y + p.vy * 0.35 - uy * 50; } // bursts up under you, then runs on along the lane
-  else { B.ex = p.x - ux * 250; B.ey = p.y - uy * 250; } // rises a little way off, facing you
-  B.ex = clamp(B.ex, 80, G.world.W - 80); B.ey = clamp(B.ey, 80, G.world.H - 80);
-  B.ux = ux; B.uy = uy; B.ang = Math.atan2(uy, ux);
-  B.state = 'tell'; B.tellMax = B.stT = d.tell * (G.diffIdx === 0 ? 1.25 : G.diffIdx === 3 ? 0.85 : 1);
+  const L = BOSS_ATK.worm, id = B.next || (B.phase < 2 && B.n < 3 ? ['arc', 'maw', 'rear'][B.n] : null);
+  B.next = null; B.huntT = 0;
+  bossStart(B, (id && L.find(a => a.id === id)) || bossPick(B, p, dist) || L[0], p, dist);
+}
+/* the angle nearest to a for which the line through (x, y), back units behind and fwd ahead, stays on the map (null: none does) */
+function wormLane(x, y, a, back, fwd) {
+  const w = G.world, m = 80, ok = (px, py) => px >= m && py >= m && px <= w.W - m && py <= w.H - m;
+  for (let i = 0; i <= 26; i++) { const t = a + (i & 1 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 13), c = Math.cos(t), s = Math.sin(t); if (ok(x - c * back, y - s * back) && ok(x + c * fwd, y + s * fwd)) return t; }
+  return null;
+}
+function wormTell(B, mode, ex, ey, ang, sec) { // gather under (ex, ey); the ground there is marked until it comes up
+  const w = G.world;
+  B.mode = mode; B.state = 'tell'; B.ex = clamp(ex, 80, w.W - 80); B.ey = clamp(ey, 80, w.H - 80);
+  B.ux = Math.cos(ang); B.uy = Math.sin(ang); B.ang = ang; B.tellMax = B.stT = bossTell(sec);
+  B.fall = B.slide = B.sing = 0; B.gape = false; B.leave = false; B.s = 0;
+  bossZone({ k: 'disc', x: B.ex, y: B.ey, r: mode === 'maw' ? WORM.jawR : WORM.burst, tell: B.tellMax, exact: true, dmg: mode === 'maw' ? 65 : B.d.dmg, src: 'the Diapason', own: B, hit: wormGrace });
   AU.play('rumble', 0, B.ex, B.ey);
 }
+function wormGrace(z) { if (z.own) z.own.hitP = Math.max(z.own.hitP, 1.25); } // caught once: nothing else of this attack lands while you get up
+function wormArc(B, p, sec) { // bursts up under you, then runs on along the lane
+  const w = G.world, dx = p.x - B.x, dy = p.y - B.y, l = Math.hypot(dx, dy) || 1, x = clamp(p.x + p.vx * 0.35 - dx / l * 50, 90, w.W - 90), y = clamp(p.y + p.vy * 0.35 - dy / l * 50, 90, w.H - 90), a = wormLane(x, y, Math.atan2(dy, dx), 0, B.d.lane) || 0;
+  wormTell(B, 'arc', x, y, a, sec);
+  bossZone({ k: 'disc', x: B.ex + B.ux * B.d.lane, y: B.ey + B.uy * B.d.lane, r: 88, tell: B.tellMax + B.d.lane / (B.d.arcSpd * wormSpd()), exact: true, dmg: B.d.dmg * 0.8, src: 'the Diapason', own: B, hit: wormGrace }); // where the head comes down
+}
+function wormStand(B, p, mode, off) { // rises off units away, facing you
+  const w = G.world, x = clamp(p.x, 90, w.W - 90), y = clamp(p.y, 90, w.H - 90), a0 = Math.atan2(p.y - B.y, p.x - B.x); let a = null;
+  for (; a == null && off > 40; off *= 0.6) { a = wormLane(x, y, a0, off, mode === 'slam' ? WORM_LIE - off : 60); if (a != null) break; } // in a corner it comes up closer
+  if (a == null) { off = 0; a = wormLane(x, y, a0, 0, WORM_LIE) || 0; }
+  wormTell(B, mode, x - Math.cos(a) * off, y - Math.sin(a) * off, a, wormPh(B, WORM.tell) * (mode === 'slam' ? 0.8 : 1)); // the slam's own lane is a second warning
+}
+function wormMaw(B, p) { wormTell(B, 'maw', p.x + p.vx * 0.3, p.y + p.vy * 0.3, B.ang, WORM.pitT); B.crumT = 0; }
+
+/* ---------- per frame ---------- */
+function updateWorm(B, dt, p, alive) {
+  if (!B.brk) wormInit(B);
+  if (B.brkOwed && coloSurfaced(B) && B.state !== 'down' && bossStagger(B, 5, 'Plates broken')) B.brkOwed = false;
+  if (B.awake && p.ragT > 0 && !(G.oob > 0)) { const w = G.world, m = p.r + 6; if (p.x > 0 && p.x < m) p.rvx = Math.abs(p.rvx); if (p.x < w.W && p.x > w.W - m) p.rvx = -Math.abs(p.rvx); if (p.y > 0 && p.y < m) p.rvy = Math.abs(p.rvy); if (p.y < w.H && p.y > w.H - m) p.rvy = -Math.abs(p.rvy); } // never flung off the map
+  if (B.state === 'idle' || B.state === 'hunt' || B.state === 'recover') { wormDig(B, dt, p, alive); wormPlace(B); return; }
+  if (B.atk) bossStep(B, dt, p, alive); else wormRun(B, dt, p, alive);
+  wormPlace(B);
+  if (!coloSurfaced(B)) return;
+  // the low parts of the body smash whatever they cross; dirt sprays where it goes in and out
+  if (B.state === 'maw' || B.state === 'down') { if (B.state === 'down' && B.fall >= 1) wormBlock(B, p); }
+  else if (!(B.fall > 0)) for (const a of B.parts) if (!a.under && a.h < B.d.H * 0.45) coloSmash(B, a.gx, a.gy, a.r * 0.9, B.d.dmg * 0.75, 'the Diapason');
+  const L = B.d.lane;
+  if (Math.random() < dt * 14 && B.state !== 'down') { const s0 = Math.random() < 0.5 || B.state === 'maw' ? 0 : L; if (B.parts.some(a => !a.under && Math.abs(a.s - s0) < B.d.gap * 1.5)) coloDirt(B.ex + B.ux * s0, B.ey + B.uy * s0, 2, 160); }
+}
+function wormDig(B, dt, p, alive) {
+  const d = B.d, lure = B.lure && B.lure.t > 0 ? B.lure : null, q = lure || p, w = G.world;
+  if (lure) lure.t -= dt; else B.lure = null;
+  B.stT -= dt;
+  const dx = q.x - B.x, dy = q.y - B.y, dist = Math.hypot(dx, dy) || 1;
+  let tx, ty, v;
+  if (B.state === 'idle' || !(alive || lure)) { const c = B.lair || B, an = B.t * 0.35; tx = c.x + Math.cos(an) * 140; ty = c.y + Math.sin(an) * 140; v = 60; }
+  else if (B.state === 'recover') { tx = B.x - dx / dist * 200; ty = B.y - dy / dist * 200; v = dist < 260 ? d.dig * 0.5 : 0; }
+  else { tx = q.x; ty = q.y; v = d.dig * wormSpd() * (1 + clamp((dist - 420) / 350, 0, 2)); } // a long way off it comes much faster
+  const mx = tx - B.x, my = ty - B.y;
+  if (Math.hypot(mx, my) > 8) { B.ang += angDiff(B.ang, Math.atan2(my, mx)) * Math.min(1, dt * 2.5); B.x += Math.cos(B.ang) * v * dt; B.y += Math.sin(B.ang) * v * dt; }
+  B.x = clamp(B.x, 60, w.W - 60); B.y = clamp(B.y, 60, w.H - 60);
+  const lt = B.trail[0]; if (!lt || d2(lt.x, lt.y, B.x, B.y) > 34 * 34) { B.trail.unshift({ x: B.x, y: B.y }); if (B.trail.length > 6) B.trail.pop(); }
+  if (B.awake && alive && dist < 1000) { G.shake = Math.max(G.shake, 2.5 * (1 - dist / 1000)); B.rumT = (B.rumT || 0) - dt; if (B.rumT <= 0) { B.rumT = 1.4; AU.play('rumble', 0, B.x, B.y); } }
+  if (B.awake && Math.random() < dt * 8) coloDirt(B.x + rand(-20, 20), B.y + rand(-20, 20), 1, 60);
+  if (B.state === 'recover' && B.stT <= 0) { B.state = 'hunt'; B.stT = wormPh(B, WORM.gap) * rand(0.8, 1.3); B.huntT = 0; }
+  if (B.state !== 'hunt' || !alive || G.tut) return;
+  B.huntT += dt;
+  if (!lure && B.stT <= 0 && (dist < 420 || (B.huntT > 1.8 && dist < 1100)) && p.ragT <= 0) wormStartAttack(B, p, dist);
+  else if (lure && dist < 40) { B.huntT = 0; bossStart(B, BOSS_ATK.worm[0], { x: q.x, y: q.y, vx: 0, vy: 0 }, dist); } // it goes for the lure itself
+}
+function wormUnder(B, x, y) { // back in the ground
+  B.state = 'recover'; B.stT = wormPh(B, WORM.rec) * rand(0.85, 1.25) * (G.diffIdx === 0 ? 1.3 : 1); B.x = x; B.y = y; B.trail.length = 0;
+  B.fall = B.slide = B.sing = 0; B.gape = false; B.leave = false; B.chain = 0; B.s = 0; for (const a of B.parts) a.r = a.r0;
+}
+function wormLeave(B) { // end whatever it is doing as fast as it can without popping out of sight
+  B.leave = true; B.sing = 0; B.gape = false;
+  if (B.state === 'tell') wormUnder(B, B.ex, B.ey);
+  else if (B.state === 'down') B.stT = Math.max(WORM.slideT, BOSS_K.roar);
+  else if (B.state === 'slam') { if (B.fall > 0.25) { B.state = 'down'; B.downT = 0.4 * Math.sqrt(B.fall); B.stT = 1.4; } else { B.fall = 0; B.state = 'rear'; B.hold = 0; } }
+  else if (B.state !== 'arc') B.hold = 0;
+}
+function wormBreak(B, r) { decal(B.ex, B.ey, r, '', 4); coloDirt(B.ex, B.ey, 26, 300); G.shake = Math.max(G.shake, 14); AU.play('bigboom', 0, B.ex, B.ey); AU.play('roar', 0, B.ex, B.ey); addLight(B.ex, B.ey, 300, '255,160,90', 0.3, 0.8); }
+/* the marked spot and everything above the ground; true while it is busy */
+function wormRun(B, dt, p, alive) {
+  const d = B.d, L = d.lane, top = L * 0.36, st = B.state;
+  if (st === 'tell') { // the mound slides to the spot and swells
+    B.stT -= dt; B.x += (B.ex - B.x) * Math.min(1, dt * 6); B.y += (B.ey - B.y) * Math.min(1, dt * 6);
+    const f = 1 - clamp(B.stT / B.tellMax, 0, 1), near = clamp(1.2 - Math.hypot(p.x - B.ex, p.y - B.ey) / 700, 0, 1);
+    G.shake = Math.max(G.shake, (B.mode === 'maw' ? 1.5 + 4 * f : 3 + 4 * f) * near);
+    if (B.mode === 'maw') wormPull(B, dt, p, alive, 45 + 85 * f); else if (Math.random() < dt * 30) coloDirt(B.ex + rand(-40, 40), B.ey + rand(-40, 40), 1, 120);
+    if (B.stT > 0) return true;
+    B.state = B.mode; B.s = 0; B.hold = B.mode === 'maw' ? WORM.gape : 3.6; B.spit = 0.9; B.dove = false; B.songN = 0; B.songT = 0; B.fed = false;
+    wormBreak(B, B.mode === 'maw' ? 95 : 70); coloSmash(B, B.ex, B.ey, WORM.burst * 0.85, d.dmg, 'the Diapason'); // the zone has already hit the soldier; this is for everything else
+    if (B.mode === 'slam') wormAim(B, p);
+    return true;
+  }
+  if (st === 'arc') { // once the head is back in the tail drags after it, slower, every joint open
+    B.s += d.arcSpd * wormSpd() * (B.leave ? 1.7 : B.dove ? 0.72 : 1) * dt;
+    const ex = B.ex + B.ux * L, ey = B.ey + B.uy * L;
+    if (!B.dove && B.s >= L) { B.dove = true; decal(ex, ey, 60, '', 4); coloDirt(ex, ey, 18, 240); G.shake = Math.max(G.shake, 7); AU.play('boom', 0, ex, ey); }
+    if (B.s - d.segs * d.gap < L) return true;
+    const more = B.chain - 1; wormUnder(B, ex, ey);
+    if (more >= 0 && alive && Math.hypot(p.x - ex, p.y - ey) < 1200) { wormArc(B, p, WORM.chainTell); B.chain = more; return true; }
+    return false;
+  }
+  if (st === 'rear' || st === 'song') {
+    if (B.hold <= 0) { B.s -= 340 * dt; if (B.s > 0) return true; wormUnder(B, B.ex, B.ey); return false; }
+    if (B.s < top) { B.s = Math.min(top, B.s + 520 * dt); return true; }
+    if (st === 'song' && (B.sing || !B.songN)) { wormSing(B, dt); return true; }
+    B.hold -= dt; B.spit -= dt;
+    if (st === 'rear' && B.spit <= 0 && alive && B.hold > 0.3) { // bile: one glob, then two and three as it gets angrier
+      B.spit = wormPh(B, [1.15, 1.05, 0.9]); const h = B.head, n = B.phase, a = Math.atan2(p.y - B.ey, p.x - B.ex) + Math.PI / 2;
+      for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 95; lobBile(h.x, h.y + 30, p.x + p.vx * 0.5 + Math.cos(a) * o, p.y + p.vy * 0.5 + Math.sin(a) * o); }
+      AU.play('screech', 0, h.x, h.y);
+    }
+    return true;
+  }
+  if (st === 'maw') {
+    if (B.hold <= 0) { B.gape = false; B.s -= 300 * dt; if (B.s > 0) return true; wormUnder(B, B.ex, B.ey); return false; }
+    B.s = Math.min(WORM.mawTop, B.s + 900 * dt); B.gape = B.s > WORM.mawTop * 0.8 && !B.fed;
+    if (B.s >= WORM.mawTop) B.hold -= dt; B.stT = B.hold;
+    wormPull(B, dt, p, alive, 40); coloSmash(B, B.ex, B.ey, 26, d.dmg * 0.6, 'the Diapason');
+    return true;
+  }
+  if (st === 'slam') { wormFall(B, dt, p); return true; }
+  if (st === 'down') {
+    if (B.fall < 1) { B.downT = (B.downT || 0) + dt; B.fall = Math.min(1, Math.max(B.fall, (B.downT / 0.4) ** 2)); if (B.fall >= 1) wormThud(B); }
+    if (B.stag > 0) return true;
+    B.stT -= dt; B.slide = clamp(1 - B.stT / WORM.slideT, 0, 1) ** 1.5;
+    if (Math.random() < dt * 20 && B.slide > 0) coloDirt(B.ex, B.ey, 2, 150);
+    if (B.stT > 0) return true;
+    wormUnder(B, B.ex, B.ey); return false;
+  }
+  return false;
+}
+function wormPull(B, dt, p, alive, v) { // the ground runs into the hole and takes you with it: sprint or dive out
+  const R = WORM.pitR; const dx = B.ex - p.x, dy = B.ey - p.y, l = Math.hypot(dx, dy);
+  if (alive && l < R && l > 6 && !(p.jumpT > 0) && !(p.ragT > 0) && !p.emp) { const k = Math.min(l, v * (0.55 + 0.45 * (1 - l / R)) * (p.mech ? 0.35 : p.car ? 0.6 : p.diveT > 0 ? 0.4 : 1) * dt) / l; moveOnFoot(p, dx * k, dy * k, false); }
+  queryAliens(B.ex, B.ey, R); for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp <= 0 || a.colo || a.under || a.d.fly || a.d.hvy || a.r > 16) continue; const x = B.ex - a.x, y = B.ey - a.y, m = Math.hypot(x, y); if (m > R || m < 10) continue; a.x += x / m * v * 0.9 * dt; a.y += y / m * v * 0.9 * dt; }
+  if (Math.random() < dt * (fxOn() ? 26 : 12)) { const a = Math.random() * TAU, r = rand(0.5, 0.95) * R, q = part(B.ex + Math.cos(a) * r, B.ey + Math.sin(a) * r, -Math.cos(a) * r * 1.1, -Math.sin(a) * r * 1.1, rand(0.6, 0.85), rand(2, 4), G.world.pal.pebble || '#3a3028', 0.995); q.kind = 1; q.h = 2; q.vh = 40; }
+}
+function wormSing(B, dt) { // three rings, one a beat
+  B.sing = 1; B.songT -= dt; B.hold = Math.max(2.6, B.hold - dt);
+  if (B.songT > 0) return;
+  if (B.songN < 3) {
+    const n = B.songN++; B.songT = bossTell(wormPh(B, WORM.beat));
+    bossZone({ k: 'wave', x: B.ex, y: B.ey, r0: 70, r1: 660, spd: 390 * wormSpd(), band: 34, tell: WORM.ringTell, dmg: 32, src: 'the Diapason\'s song', own: B, col: '255,176,64', hit: wormGrace, on: () => { G.shake = Math.max(G.shake, 8); AU.play('screech', 0, B.ex, B.ey); addLight(B.ex, B.ey, 260, '255,170,70', 0.25, 0.7); } });
+    if (!n) AU.play('roar', 0, B.ex, B.ey);
+  } else { B.sing = 0; B.songN = 4; } // spent: it sags and hangs there
+}
+function wormAim(B, p) { // the slam's lane: turns with you, then locks for the last second
+  const t = 0.57 + WORM.lock + 0.35; B.slamT = bossTell(t) + 0.1; B.fall = 0;
+  bossZone({ k: 'lane', x: B.ex, y: B.ey, ang: B.ang, len: WORM_LIE + 30, w: WORM.laneW, tell: B.slamT, exact: true, dmg: 75, src: 'the Diapason', own: B, hit: wormGrace, follow(z, dt) {
+    const left = z.tell - z.t; if (left < WORM.lock) return;
+    const q = G.player, a = B.ang + clamp(angDiff(B.ang, Math.atan2(q.y - B.ey, q.x - B.ex)), -1.1 * dt, 1.1 * dt), w = G.world, x = B.ex + Math.cos(a) * WORM_LIE, y = B.ey + Math.sin(a) * WORM_LIE;
+    if (q.dead || x < 60 || y < 60 || x > w.W - 60 || y > w.H - 60) return;
+    B.ang = z.ang = a; B.ux = Math.cos(a); B.uy = Math.sin(a);
+  } });
+  void p;
+}
+function wormFall(B, dt, p) {
+  if (B.slamT == null) wormAim(B, p);
+  B.s = Math.min(B.d.lane * 0.36, B.s + 520 * dt); B.hold = Math.max(2.6, B.hold - dt);
+  const was = B.slamT; B.slamT -= dt;
+  if (was > WORM.fallT && B.slamT <= WORM.fallT) { // it tips over: the ring that will run out from the head is marked too
+    AU.play('roar', 0, B.ex, B.ey);
+    bossZone({ k: 'wave', x: B.ex + B.ux * WORM_LIE, y: B.ey + B.uy * WORM_LIE, r0: 70, r1: 720, spd: 430, band: 36, tell: WORM.fallT + 0.12, exact: true, dmg: 30, src: 'the Diapason', own: B, hit: wormGrace });
+  }
+  if (B.slamT < WORM.fallT) B.fall = clamp(1 - B.slamT / WORM.fallT, 0.001, 1) ** 2;
+  if (B.slamT > 0) return;
+  B.fall = 1; B.slamT = null; B.state = 'down'; B.stT = WORM.lie + WORM.slideT; wormPlace(B); wormThud(B); G.shake = Math.max(G.shake, 20);
+  for (const a of B.parts) coloSmash(B, a.gx, a.gy, 36, B.d.dmg, 'the Diapason'); // the lane has already hit the soldier
+}
+function wormThud(B) { // the body hits the ground
+  B.s = B.d.lane * 0.36; B.slide = B.slide || 0; G.shake = Math.max(G.shake, 13); AU.play('bigboom', 0, B.ex + B.ux * 400, B.ey + B.uy * 400);
+  for (let i = 1; i <= 8; i++) { const x = B.ex + B.ux * WORM_LIE * i / 8, y = B.ey + B.uy * WORM_LIE * i / 8; coloDirt(x, y, i === 8 ? 12 : 4, 200); decal(x, y, 40, '', 4); }
+}
+function wormBlock(B, p) { // it is a wall while it lies there; roll or jump over it
+  if (p.dead || p.dropT > 0 || p.jumpT > 0 || p.diveT > 0 || p.ragT > 0 || B.slide > 0) return;
+  const dx = p.x - B.ex, dy = p.y - B.ey, f = dx * B.ux + dy * B.uy, s = -dx * B.uy + dy * B.ux, m = 26 + p.r - Math.abs(s);
+  if (f < 0 || f > WORM_LIE + 20 || m <= 0) return;
+  const k = (s < 0 ? -1 : 1) * Math.min(m, 6); moveOnFoot(p, -B.uy * k, B.ux * k, false);
+}
+/* an explosion (from explode): down the open throat it goes */
+function wormFeed(x, y, r, dmg) {
+  for (const B of G.colossi) {
+    if (B.kind !== 'worm' || B.dead || !B.gape || B.fed || r < 30 || dmg < 40) continue;
+    const h = B.head; if (Math.min(d2(x, y, B.ex, B.ey), d2(x, y, h.x, h.y)) > WORM.feedR ** 2) continue;
+    B.fed = true; B.gape = false; h.flash = 0.2; B.flash = 0.2;
+    blastFx(h.x, h.y, 70); ichor(h.x, h.y, 0, -1, 14, '#d8901e', 320); G.shake = Math.max(G.shake, 12); AU.play('crit', 0, h.x, h.y); AU.play('roar', 0, h.x, h.y);
+    const ph = B.phase; if (bossHurt(B, B.max * WORM.feedHp)) { coloDown(B, 0, -1); continue; }
+    if (B.phase === ph && !bossStagger(B, 4.5, 'It swallowed that')) B.hold = Math.min(B.hold, 0.5); // too soon after the last stagger: it chokes and sinks
+  }
+}
+/* damage to a joint (from coloHit) adds up until its plate cracks */
+function wormWound(B, a, dealt) {
+  let k = a.k; if (!B.brk || !k || !(dealt > 0) || B.phaseT > 0) return;
+  if (B.broke[k]) { dealt *= 0.6; let n = 1; while (n < 11 && (B.broke[k + n] !== undefined || k + n > B.d.segs) && (B.broke[k - n] !== undefined || k - n < 1)) n++; k = k + n <= B.d.segs && !B.broke[k + n] ? k + n : k - n; if (k < 1) return; a = B.parts.find(q => q.k === k) || a; } // the crack runs on into the nearest sound plate
+  B.brk[k] = (B.brk[k] || 0) + dealt; if (B.brk[k] < B.max * WORM.plate) return;
+  B.broke[k] = true; B.brkN++; a.flash = 0.2;
+  burst(a.x, a.y, 14, '#6a4026', 260, 0.8, 4); ichor(a.x, a.y, 0, -1, 10, '#d8901e', 260); addLight(a.x, a.y, 160, '255,150,60', 0.25, 0.8); AU.play('fracture', 0, a.x, a.y); AU.play('crit', 0, a.x, a.y); G.shake = Math.max(G.shake, 5);
+  const m = B.brkN % WORM.plateN; msg('Plate cracked · ' + (m || WORM.plateN) + '/' + WORM.plateN, '#ffb45a');
+  if (!m) B.brkOwed = true;
+}
+/* how open a joint is, 0..1 (coloGlow): a wave of light runs down the body; over 0.55 is a weak spot */
+function wormGlow(B, k) {
+  if (B.sing || B.state === 'down' || B.stag > 0 || (B.broke && B.broke[k])) return 0.86 + 0.14 * Math.sin(B.t * 9 - k);
+  const g = 0.5 + 0.5 * Math.sin(B.t * 3.2 - k * 0.9); return B.state === 'arc' && B.dove ? Math.max(g, 0.7) : g;
+}
 /* parts follow the head along the lane; s < 0 or s > lane = under the ground */
-const WORM_LIE = 860; // length of the body when it lies on the ground
 function wormPlace(B) {
   const d = B.d, L = d.lane, surf = !!WORM_UP[B.state], lay = B.state === 'slam' || B.state === 'down' ? B.fall || 0 : 0;
   for (const a of B.parts) {
     const k = a.role === 'head' ? 0 : a.k;
+    if (a.r0) a.r = a.r0 * (1 + 0.45 * lay); // lying down it is closer and flatter, and there are no gaps between the hitboxes
     if (!surf) { const tr = B.trail[Math.min(B.trail.length - 1, k >> 1)] || B; a.x = a.gx = tr.x; a.y = a.gy = tr.y; a.h = 0; a.under = true; a.s = -1; continue; }
     const s = B.s - k * d.gap; a.s = s;
     if (B.state === 'maw') { a.gx = B.ex; a.gy = B.ey; a.ang = B.ang; a.under = s <= 0; a.h = Math.max(0, s); a.x = a.gx; a.y = a.gy - a.h; continue; } // straight up out of its hole
-    if (lay > 0) { // falling (B.fall 0..1) or lying along the lane: the whole body is out, WORM_LIE long
-      const f = (1 - k / (d.segs + 0.5)) * WORM_LIE, s1 = clamp(s, 0, L), h0 = s > 0 ? d.H * Math.sin(Math.PI * s1 / L) : 0;
-      a.gx = B.ex + B.ux * lerp(s1, f, lay); a.gy = B.ey + B.uy * lerp(s1, f, lay); a.ang = B.ang; a.under = lay < 0.5 && s <= 0; a.h = lerp(h0, a.r * 0.5, lay); a.x = a.gx; a.y = a.gy - a.h; continue;
+    if (lay > 0) { // falling (B.fall 0..1) or lying along the lane: the whole body is out, WORM_LIE long; B.slide draws it back into the hole
+      const f = (1 - k / (d.segs + 0.5) - (B.slide || 0)) * WORM_LIE, s1 = clamp(s, 0, L), h0 = s > 0 ? d.H * Math.sin(Math.PI * s1 / L) : 0;
+      const g = Math.max(0, lerp(s1, f, lay)); a.gx = B.ex + B.ux * g; a.gy = B.ey + B.uy * g; a.ang = B.ang; a.under = f <= 0 || (lay < 0.5 && s <= 0); a.h = lerp(h0, a.r0 ? a.r0 * 0.5 : a.r * 0.5, lay); a.x = a.gx; a.y = a.gy - a.h; continue;
     }
     const sc = clamp(s, 0, L), gx = B.ex + B.ux * sc, gy = B.ey + B.uy * sc;
     a.gx = gx; a.gy = gy; a.ang = B.ang;
     if (s <= 0 || s >= L) { a.under = true; a.h = 0; a.x = gx; a.y = gy; continue; }
     a.under = false;
-    a.h = d.H * Math.sin(Math.PI * s / L) * (B.state === 'rear' ? 1 + 0.06 * Math.sin(B.t * 3) : 1);
+    a.h = d.H * Math.sin(Math.PI * s / L) * (B.state === 'rear' || B.state === 'song' ? 1 + 0.06 * Math.sin(B.t * 3) : 1);
     a.x = gx; a.y = gy - a.h;
   }
 }

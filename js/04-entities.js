@@ -1334,7 +1334,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
     const d = Math.sqrt(d2(x, y, a.x, a.y));
     if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
   }
-  BOSS_BLAST.on = false;
+  BOSS_BLAST.on = false; if (G.colossi.length) wormFeed(x, y, r, dmg); // down the Diapason's open mouth (04i-worm)
   if (G.world.h25) blastLift(x, y, r); // and light bugs that lived are thrown
   for (const nst of G.world.nests) {
     if (nst.dead || d2(x, y, nst.x, nst.y) > (r + 140) ** 2) continue;

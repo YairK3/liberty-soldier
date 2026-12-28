@@ -81,7 +81,7 @@ function spawnColossus(kind, x, y) {
     B.head = coloPart(B, 'head', d.headR); B.head.big = true;
     for (let i = 0; i < d.segs; i++) coloPart(B, 'seg', d.segR - Math.max(0, i - d.segs + 4) * 2.5).k = i + 1;
     for (const a of B.parts) a.under = true;
-    B.s = 0; B.ux = 1; B.uy = 0; B.ex = x; B.ey = y; B.trail = [];
+    B.s = 0; B.ux = 1; B.uy = 0; B.ex = x; B.ey = y; B.trail = []; wormInit(B);
     if (typeof d25Preload === 'function') d25Preload(); // 2.5D art (09b-diapason25), only with the 2.5D view on
   } else if (kind === 'foundry') {
     B.body = coloPart(B, 'body', d.r); B.body.big = true;
@@ -122,7 +122,8 @@ function coloWake(B, why) {
 function coloArmour(a, kx, ky) {
   const B = a.colo, r = a.role;
   if (B.stag > 0 && r !== 'gun') return [1, BOSS_K.stagMul, 'crit']; // staggered (04i-bosskit)
-  if (r === 'head') return B.state === 'rear' ? [2, 1.8, 'crit'] : [3, 1.5, 'crit']; // the mouth: wide open while it rears
+  if (r === 'head') return B.gape ? [1, 2, 'crit'] : B.state === 'rear' || B.state === 'song' ? [2, 1.8, 'crit'] : [3, 1.5, 'crit']; // the mouth: wide open while it rears, more so as the maw
+  if (r === 'seg' && B.broke && B.broke[a.k]) return [1, 1.4, 'crit']; // a cracked plate: anything hurts it
   if (r === 'seg') return coloGlow(B, a.k) > 0.55 ? [2, 1.3, 'crit'] : [4, 0.5, 'hit']; // a glowing joint, or plate (plates soak half, so one blast across many segments isn't a multi-kill)
   if (r === 'leg') return [3, 0.3, 'hit'];
   if (r === 'gun') return [2, 1, 'hit'];
@@ -135,7 +136,7 @@ function coloArmour(a, kx, ky) {
   if (r === 'shell') return B.open > 0 ? [0, 1.8, 'crit'] : [4, 1, 'hit'];
   return [3, 1, 'hit'];
 }
-function coloGlow(B, k) { return 0.5 + 0.5 * Math.sin(B.t * 3.2 - k * 0.9); } // a wave of light runs down the joints
+function coloGlow(B, k) { return wormGlow(B, k); } // a wave of light runs down the joints
 function coloHit(a, dmg, kx, ky, quiet, pen) {
   const B = a.colo;
   if (!B || B.dead || a.under || a.hp <= 0) return 'bounce';
@@ -164,7 +165,8 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
     }
     return kind;
   }
-  if (bossHurt(B, bossBlast(B, dealt))) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
+  const wound = bossBlast(B, dealt); if (a.role === 'seg') wormWound(B, a, wound); // plates crack (04i-worm)
+  if (bossHurt(B, wound)) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
   return kind;
 }
 
@@ -314,7 +316,7 @@ function coloBrief(objRow) {
 
 /* ---------- a campaign path's final boss (main objective 'boss', 06b) ---------- */
 const BOSS_TIP = {
-  worm: 'Final boss. The Diapason tunnels under you: leave the red lane, then hit its mouth and the glowing joints with heavy weapons.',
+  worm: 'Final boss. The Diapason tunnels under you: leave marked ground and dive through its rings. Hit its mouth and glowing joints, crack its plates, and throw a grenade down its open jaws.',
   foundry: 'Final boss. The Escheat walks and drops Bailiff squads: shoot off its chin gun, hit the open belly or the core at the back.',
   fermata: 'Final boss. The Fermata keeps Coda shields full: hit its shell while it is open.',
 };
@@ -395,21 +397,10 @@ function coloMarks() {
   const z = SCALE, sx = x => w2sx(x), sy = (x, y) => w2sy(y, groundZ(x, y)), pulse = 0.5 + 0.5 * Math.sin(G.t * 18);
   for (const B of L) {
     if (B.dead) continue;
-    if (B.kind === 'worm' && (B.state === 'tell' || ((B.state === 'arc' || B.state === 'rear') && B.s < B.d.gap * 2))) {
-      const f = B.state === 'tell' ? 1 - clamp(B.stT / B.tellMax, 0, 1) : 1, ex = sx(B.ex), ey = sy(B.ex, B.ey);
-      if (B.mode === 'arc') { // the lane it will run along, with chevrons
-        const len = B.d.lane * z, w = (B.d.segR * 2 + 26) * z;
-        ctx.save(); ctx.translate(ex, ey); ctx.scale(1, V25.KY); ctx.rotate(B.ang);
-        ctx.fillStyle = 'rgba(255,80,40,' + (0.08 + 0.1 * f + 0.06 * pulse) + ')'; ctx.fillRect(0, -w / 2, len, w);
-        ctx.strokeStyle = 'rgba(255,110,60,.75)'; ctx.lineWidth = 2; ctx.setLineDash([12, 8]); ctx.strokeRect(0, -w / 2, len, w); ctx.setLineDash([]);
-        const cs = w * 0.25, sp = cs * 3, off = (G.t * 300 * z) % sp; ctx.strokeStyle = 'rgba(255,150,90,' + (0.3 + 0.3 * pulse) + ')'; ctx.lineWidth = Math.max(2, cs * 0.3); ctx.beginPath();
-        for (let d = 110 * z + off; d < len; d += sp) { ctx.moveTo(d - cs * 0.6, -cs); ctx.lineTo(d, 0); ctx.lineTo(d - cs * 0.6, cs); } ctx.stroke();
-        ctx.restore();
-        const dx2 = sx(B.ex + B.ux * B.d.lane), dy2 = sy(B.ex + B.ux * B.d.lane, B.ey + B.uy * B.d.lane); ctx.strokeStyle = 'rgba(255,110,60,.6)'; ctx.lineWidth = 2; ctx.beginPath(); groundArc(ctx, dx2, dy2, 40 * z, 0, TAU); ctx.stroke();
-      }
-      const R = 100 * z; // burst ring: fills in as it comes up
-      ctx.fillStyle = 'rgba(255,60,30,' + (0.12 + 0.18 * f) + ')'; ctx.beginPath(); groundArc(ctx, ex, ey, R * f, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,80,40,' + (0.6 + 0.4 * pulse) + ')'; ctx.lineWidth = 3; ctx.beginPath(); groundArc(ctx, ex, ey, R, 0, TAU); ctx.stroke();
+    if (B.kind === 'worm' && B.mode === 'arc' && (B.state === 'tell' || (B.state === 'arc' && !B.dove))) { // the way it will go, between its two danger zones (04i-worm)
+      const f = B.state === 'tell' ? 1 - clamp(B.stT / B.tellMax, 0, 1) : 1, cs = 13 * z, sp = cs * 3.4, off = (G.t * 260 * z) % sp, len = (B.d.lane - 100) * z;
+      ctx.save(); ctx.translate(sx(B.ex), sy(B.ex, B.ey)); ctx.scale(1, V25.KY); ctx.rotate(B.ang); ctx.lineWidth = Math.max(2, cs * 0.28);
+      ctx.strokeStyle = 'rgba(255,150,90,' + (0.25 + 0.35 * f) + ')'; ctx.beginPath(); for (let d = 115 * z + off; d < len; d += sp) { ctx.moveTo(d - cs * 0.6, -cs); ctx.lineTo(d, 0); ctx.lineTo(d - cs * 0.6, cs); } ctx.stroke(); ctx.restore();
     }
     if (B.kind === 'foundry' && B.tell > 0) { const R = 70 * z, x = sx(B.x), y = sy(B.x, B.y); ctx.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pulse) + ')'; ctx.lineWidth = 3; ctx.setLineDash([10, 6]); ctx.beginPath(); groundArc(ctx, x, y, R * (1.6 - B.tell / 1.3 * 0.6), 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
   }
