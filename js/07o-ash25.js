@@ -28,8 +28,8 @@ function ash25Region(w) {
   const u8 = v => Math.max(0, Math.min(255, Math.round(v * 255)));
   for (let gy = 0; gy < ny; gy++) for (let gx = 0; gx < nx; gx++) { const x = gx * C + O, y = gy * C + O, k = gx + gy * nx, u = x * ca + y * sa, v = y * ca - x * sa, hot = Math.max(0, 1 - Math.max(0, heat[k]) / 160);
     // each kind has a field of its own; the highest one takes the ground
-    const bend = (t25GVn(x / 520 + ox, y / 520) - 0.5) * 300, s = [0.40 + (t25GFb(u / 980 + ox, (v + bend) / 330 + oy) - 0.5) * 1.35 + 0.30 * Math.pow(hot, 0.7),
-      0.475 + (t25GFb(x / 800 + oy, y / 660 + ox) - 0.5) * 1.35 - 0.5 * hot, 0.375 + (t25GFb(x / 560 + ox + 300, y / 560 + oy) - 0.5) * 1.35, 0.385 + (t25GFb(x / 640 + oy + 300, y / 640 + ox) - 0.5) * 1.35 + 0.06 * hot], base = 0.475;
+    const bend = (t25GVn(x / 640 + ox, y / 640) - 0.5) * 360, s = [0.425 + (t25GFb(u / 1300 + ox, (v + bend) / 450 + oy) - 0.5) * 1.35 + 0.30 * Math.pow(hot, 0.7),
+      0.49 + (t25GFb(x / 1080 + oy, y / 880 + ox) - 0.5) * 1.35 - 0.5 * hot, 0.375 + (t25GFb(x / 760 + ox + 300, y / 760 + oy) - 0.5) * 1.35, 0.385 + (t25GFb(x / 860 + oy + 300, y / 860 + ox) - 0.5) * 1.35 + 0.06 * hot], base = 0.475;
     for (let i = 0; i < 4; i++) { let o = base; for (let j = 0; j < 4; j++) if (j !== i && s[j] > o) o = s[j]; A[k * 4 + i] = u8(t25Sm(-0.11, 0.11, s[i] - o)); }
     B[k * 4] = u8(hot); B[k * 4 + 1] = u8(free[k] * t25Sm(4, 90, Math.min(x, y, w.W - x, w.H - y)) * t25Sm(10, 60, heat[k])); B[k * 4 + 2] = u8(t25Sm(0.52, 0.66, t25GFb(x / 90 + ox, y / 90 + 40)) * t25Sm(18, 40, heat[k]) * t25Sm(200, 90, heat[k])); }
   return w.ash25 = { cell: C, off: O, dir: [ca, sa], nx, ny, layers: [A, B] };
@@ -77,7 +77,7 @@ float ashRope(vec2 q, float wl, float w) { float u = q.x + q.y * q.y * 0.011 + w
   // heads of basalt columns: whole ones in or out, sunk under grit by turns, so the pavement comes and goes
   if (rg.b > 0.08 && steep < 0.5) { vec2 q = p + (vec2(vn(p / 55.0), vn(p / 55.0 + 60.0)) - 0.5) * 34.0 + (vec2(vn(p / 6.0), vn(p / 6.0 + 60.0)) - 0.5) * 1.6; Cell c = cellv(q / 23.0, 0.55); float r2 = fract(c.id * 37.7), in_ = step(0.44, reg(c.c * 23.0, 0.0).b + (c.id - 0.5) * 0.7) * step(0.12, r2) * (1.0 - steep) * (1.0 - smoothstep(0.0, 0.2, mk.r));
     if (in_ > 0.0) { float e = c.e * 23.0 - 0.25 - 0.5 * vn(p / 9.0 + 70.0), hg = 0.8 + 3.0 * fract(c.id * 11.3), top = smoothstep(0.0, 0.7, e), dust = smoothstep(0.56, 0.74, vn(p / 64.0 + 19.0) * 0.8 + n3 * 0.45 + (G0.h - G2.h) * 0.45 - hg * 0.05 + 0.28 * smoothstep(1.8, 0.0, e)); vec2 tl = (vec2(fract(c.id * 71.0), fract(c.id * 113.0)) - 0.5) * 0.26;
-      vec3 bc = G2.c * mix(0.62, 1.12, fract(c.id * 5.7)) * mix(vec3(0.94, 0.97, 1.06), vec3(1.08, 0.98, 0.90), fract(c.id * 23.0)); bc *= 1.0 + 0.45 * smoothstep(1.6, 0.6, e); // worn pale edges
+      vec3 bc = G2.c * mix(0.80, 1.22, fract(c.id * 5.7)) * mix(vec3(0.94, 0.97, 1.06), vec3(1.08, 0.98, 0.90), fract(c.id * 23.0)); bc *= 1.0 + 0.45 * smoothstep(1.6, 0.6, e); // worn pale edges
       float keep = in_ * (1.0 - dust); vec3 fill = G0.c * 0.62; // joints packed with grit
       alb = mix(alb, mix(fill, bc, top), keep); mh = mix(mh, mix(0.3 + G0.h, hg + 0.8 + G2.h * 1.2, top), keep); rel = mix(rel, mix(0.25, 0.5 + G2.h * 0.5, top), keep); gl = mix(gl, 0.6 * top, keep);
       N = normalize(mix(N, normalize(N0 + vec3(G2.n.xy * 0.9 * top + tl * top + c.g * 1.1 * smoothstep(1.4, 0.2, e) * top, 0.0)), keep)); } }
@@ -86,12 +86,12 @@ float ashRope(vec2 q, float wl, float w) { float u = q.x + q.y * q.y * 0.011 + w
     Cell c = cellv(sp2 / vec2(104.0, 44.0), 0.8); vec2 cq = (sp2 / vec2(104.0, 44.0) - c.c) * vec2(104.0, 44.0); float e = c.e * 52.0, r2 = fract(c.id * 29.0), wl = 5.0 + 4.0 * fract(c.id * 17.0);
     vec2 cw = uRD * c.c.x * 104.0 + vec2(-uRD.y, uRD.x) * c.c.y * 44.0; float an = (vn(cw / 160.0 + 5.0) - 0.5) * 1.6 + (fract(c.id * 7.3) - 0.5) * 1.1; // one direction a tongue: with a direction that turned from pixel to pixel the folds would crowd together
     vec2 d = vec2(uRD.x * cos(an) - uRD.y * sin(an), uRD.x * sin(an) + uRD.y * cos(an)), dq = vec2(-d.y, d.x), q = vec2(dot(p - cw, d), dot(p - cw, dq)); q.y = clamp(q.y, -40.0, 40.0);
-    float S = smoothstep(0.20, 0.45, r2) * smoothstep(1.0, 9.0, e) * smoothstep(0.34, 0.60, vn(p / 30.0 + 33.0) + 0.10) * smoothstep(1.3, 0.6, px1), dm = 1.0 - pow(1.0 - clamp(e / 12.0, 0.0, 1.0), 2.0), w0 = (vn(p / 17.0 + c.id * 40.0) - 0.5) * 10.0 + (vn(p / 5.0) - 0.5) * 1.6;
-    float h0 = ashRope(q, wl, w0), hu = ashRope(q + vec2(0.4, 0), wl, w0), hw = ashRope(q + vec2(0, 0.4), wl, w0), am = wl * 0.26 * S * (0.6 + 0.8 * vn(p / 9.0));
+    float S = smoothstep(0.36, 0.60, r2) * smoothstep(1.0, 9.0, e) * smoothstep(0.40, 0.66, vn(p / 38.0 + 33.0) + 0.08) * mix(0.35, 1.0, smoothstep(1.1, 0.5, px1)), dm = 1.0 - pow(1.0 - clamp(e / 12.0, 0.0, 1.0), 2.0), w0 = (vn(p / 17.0 + c.id * 40.0) - 0.5) * 10.0 + (vn(p / 5.0) - 0.5) * 1.6;
+    float h0 = ashRope(q, wl, w0), hu = ashRope(q + vec2(0.4, 0), wl, w0), hw = ashRope(q + vec2(0, 0.4), wl, w0), am = wl * 0.22 * S * (0.6 + 0.8 * vn(p / 9.0));
     vec2 ge = normalize(rd * c.g.x * 0.42 + rs * c.g.y + 1e-4); Mat K = matL(6, p / 190.0, 190.0); // its skin up close: fine cracks and bubbles
     vec3 fn = vec3(-(d * (hu - h0) + dq * (hw - h0)) / 0.4 * am * 0.9 + ge * 0.8 * (1.0 - clamp(e / 9.0, 0.0, 1.0)) + G2.n.xy * mix(0.85, 0.35, S) + (vec2(vn(p / 1.3), vn(p / 1.3 + 30.0)) - 0.5) * 0.5, 0.0);
-    float st = ashStep(p), rim = 1.0 - smoothstep(0.50, 0.68, fv), ds = smoothstep(0.52, 0.80, (1.0 - dm) * 0.55 + (1.0 - h0) * 0.20 * S + (n3 - 0.5) * 0.9 + n2 * 0.55 + rim * 0.35 + (G0.h - 0.5) * 0.5); // ash lies in the seams and drifts over the edge
-    vec3 fc = mix(vec3(0.019, 0.019, 0.022), vec3(0.046, 0.043, 0.044), clamp(fract(c.id * 7.0) * 0.5 + (G2.h - 0.3) * 0.6 + h0 * S * 0.25, 0.0, 1.0)) * (0.7 + 0.6 * n2); fc = mix(fc, vec3(0.070, 0.040, 0.030), smoothstep(0.58, 0.80, vn(p / 47.0 + 11.0) + (n3 - 0.5) * 0.4) * 0.65); fc *= 1.0 - 0.55 * smoothstep(2.2, 0.3, e); fc = mix(fc, G0.c * 0.85, ds * 0.85);
+    float st = ashStep(p), rim = 1.0 - smoothstep(0.50, 0.68, fv), ds = smoothstep(0.62, 0.90, (1.0 - dm) * 0.55 + (1.0 - h0) * 0.20 * S + (n3 - 0.5) * 0.9 + n2 * 0.55 + rim * 0.35 + (G0.h - 0.5) * 0.5); // ash lies in the seams and drifts over the edge
+    vec3 fc = mix(vec3(0.012, 0.012, 0.0145), vec3(0.036, 0.034, 0.036), clamp(fract(c.id * 7.0) * 0.5 + (G2.h - 0.3) * 0.6 + h0 * S * 0.25, 0.0, 1.0)) * (0.8 + 0.4 * n2); fc = mix(fc, vec3(0.050, 0.028, 0.021), smoothstep(0.62, 0.84, vn(p / 47.0 + 11.0) + (n3 - 0.5) * 0.4) * 0.65); fc *= 1.0 - 0.55 * smoothstep(2.2, 0.3, e); fc = mix(fc, G0.c * 0.85, ds * 0.85);
     alb = mix(alb * (1.0 - 0.5 * smoothstep(0.38, 0.47, fv)), fc, flow); N = normalize(mix(N, normalize(N0 + fn * (1.0 - 0.5 * ds)), flow)); mh = mix(mh, 1.0 + 3.0 * dm + am * h0 * 1.25 + G2.h * 0.6, flow); rel = mix(rel, 0.30 + 0.45 * dm + 0.25 * h0 * S, flow); float gv = (1.0 - ds) * (0.25 + 0.75 * smoothstep(0.3, 0.7, vn(p / 21.0 + 77.0) * 0.7 + fract(c.id * 3.0) * 0.4)); gl = mix(gl, 0.55 * gv, flow); glass = mix(glass, 0.42 * gv, flow); }
   // cliff faces: the wall sheet from the side, by the way the face looks
   if (steep > 0.01) {
