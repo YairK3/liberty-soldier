@@ -9,7 +9,7 @@
      a mission module may have a hook busy(w): true during its own active defence, so no event starts then and a running one waits
 
    An event: evtAdd({ id, name, col, icon, fac?, min?, can?(w), pick(e, w), begin(e, w), step(e, dt, w), over?(e, how, w), sheets?: [p25 sheets],
-     sub(e), prog?(e), points?(e, out), use?(e, p), kill?(e, a), solid?(e), draw?(e, vis), air?(e, vis), marks2?(e) labels in the world, tail?(e, dt) after the end, bullet?, blast?, jam?, marks?(e), mini?(e, c, k, pulse), lights?(e, L, E) }).
+     sub(e), prog?(e), points?(e, out), use?(e, p), kill?(e, a), solid?(e), draw?(e, vis), air?(e, vis), tail?(e, dt) after the end, bullet?, blast?, jam?, marks?(e), mini?(e, c, k, pulse), lights?(e, L, E) }).
    pick() finds free ground at run time and fills e; false = not here, try another event. e.t counts down (the time limit) and calls
    over(e, 'late') at 0. evtEnd('won' | 'lost' | 'late' | 'off') closes it: 'off' = the mission moved on (extraction, the end). Everything an event
    left standing is dropped once nobody can see it. Nothing is saved. */
@@ -101,13 +101,13 @@ function evtEnd(how, text) {
 /* free, reachable ground lo..hi away from (x, y), out of view, clear of objectives, nests, bases and the pad; null = none */
 function evtSpot(lo, hi, o = {}) {
   const w = G.world, p = G.player, x0 = o.x ?? p.x, y0 = o.y ?? p.y, pad = o.pad || 40, S = w.sabotage;
-  const keys = [w.tower, w.blackbox, w.gen, w.den, w.clutch, w.post, w.roost, w.heart, w.camp, w.evac, w.evac && w.evac.pad].concat(w.terminals, w.cells || [], S ? S.nodes : [], w.pois || [], w.outposts || []).filter(Boolean);
+  const keys = [w.tower, w.blackbox, w.gen, w.den, w.clutch, w.post, w.roost, w.heart, w.camp, w.evac, w.evac && w.evac.pad].concat(w.terminals, w.cells || [], S ? S.nodes : [], w.pois || []).filter(Boolean), out = w.outposts || [];
   const own = mxKeep(w);
   for (let k = 0; k < 160; k++) {
     const f = k < 90 ? 1 : 0.7, a = o.ang != null ? o.ang + rand(-1, 1) * (o.arc || 0.5) * (1 + k / 160) : Math.random() * TAU, r = rand(lo, hi), x = x0 + Math.cos(a) * r, y = y0 + Math.sin(a) * r;
     if (x < 260 || y < 260 || x > w.W - 260 || y > w.H - 260 || !evtOpen(x, y, pad) || (!o.seen && inView(x, y, pad + 40))) continue;
     if (d2(x, y, w.extract.x, w.extract.y) < (560 * f) ** 2 || d2(x, y, w.start.x, w.start.y) < 300 * 300) continue;
-    if (w.nests.some(n => !n.dead && d2(x, y, n.x, n.y) < (540 * f) ** 2) || keys.some(q => d2(x, y, q.x, q.y) < (380 * f) ** 2) || own.some(q => d2(x, y, q[0], q[1]) < (q[2] + 220) ** 2)) continue;
+    if (w.nests.some(n => !n.dead && d2(x, y, n.x, n.y) < (540 * f) ** 2) || keys.some(q => d2(x, y, q.x, q.y) < (380 * f) ** 2) || out.some(q => d2(x, y, q.x, q.y) < (600 * f) ** 2) || own.some(q => d2(x, y, q[0], q[1]) < (q[2] + 220) ** 2)) continue;
     return { x, y };
   }
   return null;
@@ -141,6 +141,7 @@ function evtSpill(x, y, c, r) { // samples on the ground
 }
 function evtPay(c, r) { G.carried.c += c; G.carried.r += r || 0; AU.play('pickup'); }
 function evtSay(e, line, pay) { EV.note = { e, line, pay, t: 6.5, max: 6.5 }; AU.play('pingmark'); AU.play('alarm'); }
+function evtStory(t) { (G.storyQ = G.storyQ || []).push({ t, at: (G.time || 0) + 6.5 }); } // the radio line follows once the plate is read
 function evtNear(e, r) { return e.alive && d2(G.player.x, G.player.y, e.x, e.y) < r * r; }
 function evtSmoke(x, y, dt, rate, col, z) { // a tall column, only while somebody could see it
   if (d2(x, y, G.player.x, G.player.y) > 1300 * 1300 || Math.random() > dt * rate) return;
@@ -163,7 +164,7 @@ function evtIcons() {
 }
 
 /* ---------- drawing shared by the events ---------- */
-function evLabel(txt, x, y, h, col) { pobLabel(txt, x, y + (V25.on ? v25Lift(groundZ(x, y) + h) : -h * 0.55), col, 12); }
+function evLabel(txt, x, y, h, col) { pobLabel(txt, w2sx(x), w2sy(y, V25.on ? groundZ(x, y) + h : 0) - (V25.on ? 8 : h * 0.55 * SCALE + 8), col, 13); } // screen space, over something h tall
 function evRing(x, y, r, col, a, f) { // a ground ring; f = share that is filled in
   const gy = y + v25Lift(groundZ(x, y)); ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([12, 9]); ctx.lineDashOffset = -G.t * 16;
   ctx.beginPath(); ctx.arc(x, gy, r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -200,10 +201,10 @@ function evDrawLifter(E) { // the colonist lifter without its pad
   ctx.save(); ctx.globalAlpha = Math.max(0.2, 0.6 - h / 400); pobAng(ctx, sh, POBJ.liftersh, E.ang, x + 6 + h * 0.3, y + 8 + h * 0.2, 100); ctx.restore();
   pobAng(ctx, im, POBJ.lifter, E.ang, x, y - h, 100 * (1 + h / 400));
 }
-/* the announcement: a slim plate under the compass, in screen space */
+/* the announcement: a slim plate under the compass and the messages, in screen space */
 function evtNote() {
   const N = EV.note; if (!N || (typeof MAP !== 'undefined' && keys.Tab)) return;
-  const k = Math.min(1, (N.max - N.t) * 5, N.t * 2), W = Math.min(430, VW - 40), x = VW / 2, y = 84 - (1 - k) * 14, col = N.e.d.col;
+  const k = Math.min(1, (N.max - N.t) * 5, N.t * 2), W = Math.min(430, VW - 40), x = VW / 2, y = 158 - (1 - k) * 14, col = N.e.d.col;
   ctx.save(); ctx.globalAlpha = k; ctx.textAlign = 'center';
   const g = ctx.createLinearGradient(x - W / 2, 0, x + W / 2, 0); g.addColorStop(0, 'rgba(10,14,20,0)'); g.addColorStop(0.2, 'rgba(10,14,20,.82)'); g.addColorStop(0.8, 'rgba(10,14,20,.82)'); g.addColorStop(1, 'rgba(10,14,20,0)');
   ctx.fillStyle = g; ctx.fillRect(x - W / 2, y, W, 66);
@@ -223,13 +224,13 @@ mxAdd({
   kill(w, a) { const e = EV.w === w && EV.live; if (e && e.d.kill && !a.tut) e.d.kill(e, a); },
   cards(w, card) {
     const e = EV.w === w && EV.live; if (!e) return '';
-    return card('y opt ev' + (e.t < 15 && !EV.hold ? ' act' : ''), e.d.name, EV.hold ? 'WAITS' : fmtTime(Math.max(0, e.t) + 0.99), e.d.sub(e), e.d.prog ? e.d.prog(e) : null);
+    return card('y opt ev' + (e.t < 15 && !EV.hold ? ' act' : ''), e.d.card || e.d.name, EV.hold ? 'WAITS' : fmtTime(Math.max(0, e.t) + 0.99), e.d.sub(e), e.d.prog ? e.d.prog(e) : null);
   },
   icon(cls) { return EV.live && /\bev\b/.test(cls) ? EV.live.d.icon : null; },
   points(w, out) { const e = EV.w === w && EV.live; if (e && e.d.points) e.d.points(e, out); },
   mini(w, c, k, pulse) { const e = EV.w === w && EV.live; if (e && e.d.mini) e.d.mini(e, c, k, pulse); },
   draw(w, vis) { if (EV.w !== w) return; if (EV.live && EV.live.d.draw) EV.live.d.draw(EV.live, vis); for (const q of EV.rest) q.d.draw(q, vis); },
-  air(w, vis) { if (EV.w !== w) return; if (EV.live && EV.live.d.air) EV.live.d.air(EV.live, vis); for (const q of EV.rest) if (q.d.tail && q.d.air) q.d.air(q, vis); if (EV.live && EV.live.d.marks2) EV.live.d.marks2(EV.live); },
+  air(w, vis) { if (EV.w !== w) return; if (EV.live && EV.live.d.air) EV.live.d.air(EV.live, vis); for (const q of EV.rest) if (q.d.tail && q.d.air) q.d.air(q, vis); },
   bullet(w, b) { const e = EV.w === w && EV.live; return !!(e && e.d.bullet && e.d.bullet(e, b)); },
   blast(w, x, y, r, dmg) { const e = EV.w === w && EV.live; if (e && e.d.blast) e.d.blast(e, x, y, r, dmg); },
   jam(w) { const e = EV.w === w && EV.live; return e && e.d.jam ? e.d.jam(e) : ''; },

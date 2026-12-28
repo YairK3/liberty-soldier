@@ -15,21 +15,22 @@ function evtTarget(e, x, y, r, hp, hurt) { // something the enemy attacks
 }
 /* a straight lane past the soldier, clear of nests, objectives and the pad: { x0, y0, ang, len }. off = how far beside him it runs */
 function evtLane(len, off, half, score) {
-  const p = G.player, w = G.world; let best = null, bs = -1;
-  for (let k = 0; k < 40; k++) {
+  const p = G.player, w = G.world; let best = null, bs = -1e9;
+  for (let k = 0; k < 90; k++) {
     const a = Math.random() * TAU, ca = Math.cos(a), sa = Math.sin(a), o = (Math.random() < 0.5 ? -1 : 1) * rand(off[0], off[1]);
     let lo = null, hi = 0;
     for (let u = -len / 2; u <= len / 2; u += 90) { // the longest piece round the soldier that is clear of everything
       const x = p.x + ca * u - sa * o, y = p.y + sa * u + ca * o, ok = x > 200 && y > 200 && x < w.W - 200 && y < w.H - 200 && !evtTaken(x, y, half + 190);
       if (ok) { if (lo == null) lo = u; hi = u; } else if (u < 0) lo = null; else break;
     }
-    if (lo == null || lo > -480 || hi < 480) continue;
+    if (lo == null || lo > -420 || hi < 420) continue;
     const L = { x0: p.x + ca * lo - sa * o, y0: p.y + sa * lo + ca * o, ang: a, len: hi - lo, half };
     if (inView(L.x0, L.y0, 60)) continue;
     const s = (score ? score(L) : 0) + L.len / len + Math.random() * 0.5; if (s > bs) { bs = s; best = L; }
   }
   return best;
 }
+function evtSmooth(L) { let n = 0; const w = G.world; for (const q of w.pools.concat(w.maws, w.rocks)) if (Math.abs(evtSide(L, q.x, q.y)) < L.half + q.r) { const u = evtAlong(L, q.x, q.y); if (u > 0 && u < L.len) n += q.top ? q.r / 60 : 2; } return -n * 0.4 - (n ? 0 : -1); } // open ground for a crowd
 function evtTaken(x, y, r) { // objective, nest, pad, base or landing zone within r
   const w = G.world, S = w.sabotage; if (d2(x, y, w.extract.x, w.extract.y) < (r + 160) ** 2) return true;
   if (w.nests.some(n => !n.dead && d2(x, y, n.x, n.y) < (r + 130) ** 2) || mxKeep(w).some(q => d2(x, y, q[0], q[1]) < (r + q[2]) ** 2)) return true;
@@ -47,7 +48,8 @@ function evtArrows(L, from, col, a) { // marching chevrons on the ground, from `
   ctx.restore();
 }
 function evtMiniLane(L, from, c, k, col) { const ca = Math.cos(L.ang), sa = Math.sin(L.ang); c.save(); c.strokeStyle = col; c.globalAlpha = 0.35; c.lineWidth = Math.max(3, L.half * 2 * k); c.beginPath(); c.moveTo((L.x0 + ca * from) * k, (L.y0 + sa * from) * k); c.lineTo((L.x0 + ca * L.len) * k, (L.y0 + sa * L.len) * k); c.stroke(); c.restore(); }
-function evtBarBox(x, y, f, col) { ctx.fillStyle = 'rgba(8,10,14,.72)'; ctx.fillRect(x - 24, y, 48, 6); ctx.fillStyle = col; ctx.fillRect(x - 23, y + 1, 46 * clamp(f, 0, 1), 4); }
+function evtBarBox(wx, wy, h, f, col) { // screen space, over something h tall
+  const x = w2sx(wx), y = w2sy(wy, V25.on ? groundZ(wx, wy) + h : 0) - (V25.on ? 0 : h * 0.55 * SCALE); ctx.fillStyle = 'rgba(8,10,14,.72)'; ctx.fillRect(x - 24, y, 48, 6); ctx.fillStyle = col; ctx.fillRect(x - 23, y + 1, 46 * clamp(f, 0, 1), 4); }
 function evtFree(e) { // drop the event's own siege targets
   for (const T of e.own) { T.dead = true; const i = MX.siege.indexOf(T); if (i >= 0) MX.siege.splice(i, 1); }
 }
@@ -55,7 +57,7 @@ function evtFree(e) { // drop the event's own siege targets
 /* ---------- a pilot to reach and to hold for ---------- */
 const PILOT = { near: 120, wait: 34, hp: 420 };
 evtAdd({
-  id: 'pilot', name: 'SHOT-DOWN PILOT', col: '#8fdcff', icon: 'evpilot', min: 2, sheets: ['prop-wreck', 'obj-lifter', 'obj-colonist'],
+  id: 'pilot', name: 'SHOT-DOWN PILOT', card: 'PILOT DOWN', col: '#8fdcff', icon: 'evpilot', min: 2, sheets: ['prop-wreck', 'obj-lifter', 'obj-colonist'],
   pick(e) {
     for (let k = 0; k < 12; k++) {
       const s = evtSpot(850, 1700, { pad: 62 }); if (!s) return false;
@@ -70,7 +72,7 @@ evtAdd({
     e.T = evtTarget(e, e.c.x, e.c.y, 12, PILOT.hp, () => { e.c.flash = 0.12; if (Math.random() < 0.3) AU.play('yelp', 0, e.c.x, e.c.y); });
     evtWave(e.x, e.y, 2 + (G.diffIdx > 1 ? 1 : 0), { far: 700 }); // the first ones come sniffing at the smoke
     evtSay(e, 'A pilot is down. Reach the smoke and hold until the lifter is there', 'Pays +1 reinforcement and samples');
-    storyLine('Varga: "One of ours just went down near you. They are still talking. Your call."');
+    evtStory('Varga: "One of ours just went down near you. They are still talking. Your call."');
   },
   step(e, dt, w) {
     const c = e.c, T = e.T, p = G.player, lf = e.E.lift; c.flash = Math.max(0, c.flash - dt);
@@ -95,7 +97,7 @@ evtAdd({
       if (d < 40) {
         c.st = 'gone'; lf.st = 'up'; lf.t = 0; AU.play('heron', 0, e.lz.x, e.lz.y); e.won = true;
         if (G.lives < G.maxLives) G.lives++; else evtPay(2, 1);
-        evtPay(3, 1); storyLine('Pilot: "I owe you a drink, soldier. I owe you several."'); return evtEnd('won', 'Pilot safe: +1 reinforcement, 3 samples, 1 rare');
+        evtPay(3, 1); evtStory('Pilot: "I owe you a drink, soldier. I owe you several."'); return evtEnd('won', 'Pilot safe: +1 reinforcement, 3 samples, 1 rare');
       }
     }
   },
@@ -112,19 +114,19 @@ evtAdd({
     if (vis(e.lz.x, e.lz.y, 340)) { if (e.st === 'hold' && EV.live === e) { evRing(e.lz.x, e.lz.y, 52, '#8fdcff', 0.5, 1 - e.hold / PILOT.wait); } if (V25.on || e.E.lift.st === 'down') evDrawLifter(e.E); }
   },
   air(e) { if (!V25.on && e.E.lift.st !== 'down') evDrawLifter(e.E); },
-  marks2(e) { if (EV.live === e && e.st === 'down' && inView(e.x, e.y, 0)) evLabel('PILOT', e.c.x, e.c.y, 62, '#8fdcff'); },
+  marks(e) { if (EV.live === e && e.st === 'down' && inView(e.x, e.y, 0)) evLabel('PILOT', e.c.x, e.c.y, 62, '#8fdcff'); },
   lights(e, L, E) { L(e.x, e.y, 110, '255,140,60', 0.45); E(e.x - 8, e.y + v25Lift(16), 20 + Math.random() * 5, '255,130,50', 0.5); },
 });
 function evtPuff(x, y) { const col = 'rgba(' + hexRgb(G.world.pal.ground) + ',.5)'; for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, q = part(x + Math.cos(a) * 40, y + Math.sin(a) * 40, Math.cos(a) * rand(60, 130), Math.sin(a) * rand(60, 130), rand(0.7, 1.2), rand(9, 15), col, 0.94, 18); q.kind = 3; } }
 
 /* ---------- a satellite both sides want ---------- */
 evtAdd({
-  id: 'sat', name: 'FALLING SATELLITE', col: '#ffcf5a', icon: 'evshell', min: 2, sheets: ['prop-vault'],
+  id: 'sat', name: 'FALLING SATELLITE', card: 'SATELLITE', col: '#ffcf5a', icon: 'evshell', min: 2, sheets: ['prop-vault'],
   pick(e) { const s = evtSpot(750, 1350, { pad: 74 }); if (!s) return false; Object.assign(e, s); },
   begin(e) {
     e.t = 95; e.st = 'fall'; e.fall = 9; e.hot = true; e.ang = Math.random() * TAU; e.openT = 0; e.head = 'SATELLITE CORE'; e.code = mxCode(4 + (G.diffIdx > 1 ? 1 : 0)); e.unlocked = false;
     evtSay(e, isMach() ? 'It lands in 9 s. The Tithe will be there to claim it' : 'It lands in 9 s. The bugs will be drawn to the heat', 'Open the core first: samples, grenades and stims');
-    storyLine('Oath Actual: "A survey satellite is coming down. It predates our records. I would like it back."');
+    evtStory('Oath Actual: "A survey satellite is coming down. It predates our records. I would like it back."');
   },
   step(e, dt, w) {
     if (e.st === 'fall') {
@@ -135,7 +137,7 @@ evtAdd({
       }
       return;
     }
-    evtSmoke(e.x, e.y, dt, 5, 'rgba(70,64,58,.45)', 30);
+    evtSmoke(e.x - Math.cos(e.ang) * 34, e.y - Math.sin(e.ang) * 34 - 14, dt, 3, 'rgba(70,64,58,.35)', 40);
     const pan = G.termPanel && G.termPanel.t === e; if (pan && (!e.alive || !evtNear(e, 105))) G.termPanel = null;
     if (e.unlocked) { e.won = true; evtSpill(e.x + Math.cos(e.ang) * 66, e.y + Math.sin(e.ang) * 66, 3, 2); const p = G.player; p.nades = maxNades(); p.stims = maxStims(); AU.play('podopen', 0, e.x, e.y); return evtEnd('won', 'Satellite core open: samples, grenades and stims'); }
     if (e.T.hp <= 0) { explode(e.x, e.y, 60, 60, true); return evtEnd('lost', isMach() ? 'The Tithe has repossessed the satellite' : 'The swarm tore the satellite apart'); }
@@ -154,7 +156,7 @@ evtAdd({
     if (e.st === 'fall') { evRing(e.x, e.y, 100, '#ff6a4a', 0.7, 1 - e.fall / 9); return; }
     v25Put(evDrawVault, e);
   },
-  marks2(e) { if (EV.live !== e || !inView(e.x, e.y, 0)) return; if (e.st === 'fall') evLabel('IMPACT', e.x, e.y, 10, '#ff8a6a'); else { evLabel(evtNear(e, 86) && !G.termPanel ? usePrompt() + ' OPEN THE CORE' : 'SATELLITE CORE', e.x, e.y, 96, '#ffcf5a'); if (e.T.hp < e.T.max) evtBarBox(e.x, e.y + v25Lift(groundZ(e.x, e.y) + 88) - (V25.on ? 0 : 44), e.T.hp / e.T.max, e.hitT > 0 ? '#ff7a5a' : '#ffcf5a'); } },
+  marks(e) { if (EV.live !== e || !inView(e.x, e.y, 0)) return; if (e.st === 'fall') evLabel('IMPACT', e.x, e.y, 10, '#ff8a6a'); else { evLabel(evtNear(e, 86) && !G.termPanel ? usePrompt() + ' OPEN THE CORE' : 'SATELLITE CORE', e.x, e.y, 96, '#ffcf5a'); if (e.T.hp < e.T.max) evtBarBox(e.x, e.y, 88, e.T.hp / e.T.max, e.hitT > 0 ? '#ff7a5a' : '#ffcf5a'); } },
   lights(e, L) { if (e.st === 'open') L(e.x, e.y, 150, '255,170,80', 0.45 + 0.1 * Math.sin(G.t * 9)); },
 });
 
@@ -163,18 +165,18 @@ const CARGO = ['mg', 'rocket', 'gl', 'arc', 'flame', 'rail', 'acannon', 'beam', 
 evtAdd({
   id: 'cargo', name: 'STRAY CARGO', col: '#6fc8ff', icon: 'evgun', min: 2,
   can: () => CARGO.some(id => WEAPONS[id]),
-  pick(e) { const s = evtSpot(480, 1000, { pad: 56 }); if (!s) return false; Object.assign(e, s); },
+  pick(e) { const s = evtSpot(800, 1500, { pad: 56 }); if (!s) return false; Object.assign(e, s); },
   begin(e) {
     const have = G.player.weapons[1] && G.player.weapons[1].id, L = CARGO.filter(id => WEAPONS[id] && id !== have); e.gun = L[(Math.random() * L.length) | 0];
-    e.t = 80; e.st = 'fly'; e.fly = 5; e.jet = Math.random() * TAU;
-    evtSay(e, 'Wrong drop zone: a crate with one ' + WEAPONS[e.gun].name + ', out in the open', 'Yours if you get there. They heard it too');
-    storyLine('Varga: "That crate was not for you. It is now. Sign for it later."');
+    e.t = 85; e.st = 'fly'; e.fly = 13; e.jet = Math.random() * TAU;
+    evtSay(e, 'Wrong drop zone: a crate with a ' + WEAPONS[e.gun].name + ' lands in 13 s', 'Yours if you get there. They heard it too');
+    evtStory('Varga: "That crate was not for you. It is now. Sign for it later."');
   },
   step(e, dt, w) {
     if (e.st === 'fly') {
-      const was = e.fly; e.fly -= dt; if (was > 1.6 && e.fly <= 1.6) { G.jets.push({ x: e.x, y: e.y, ang: e.jet, t: 0, max: 1.6 }); AU.play('jet', 0, e.x, e.y); }
+      const was = e.fly; e.fly -= dt; if (was > 8 && e.fly <= 8) evtWave(e.x, e.y, evtCount(4, 0.5), { far: 700 }); if (was > 1.6 && e.fly <= 1.6) { G.jets.push({ x: e.x, y: e.y, ang: e.jet, t: 0, max: 1.6 }); AU.play('jet', 0, e.x, e.y); }
       if (e.fly <= 0.8 && !e.pod) { e.pod = { kind: e.gun, x: e.x, y: e.y, ang: e.jet, fall: 1, landed: false, used: false, life: 0 }; G.pods.push(e.pod); }
-      if (e.pod && e.pod.landed) { e.st = 'land'; e.x = e.pod.x; e.y = e.pod.y; e.weap = e.pod.weap; evtWave(e.x, e.y, evtCount(4, 0.5), { far: 620 }); e.more = 22; }
+      if (e.pod && e.pod.landed) { e.st = 'land'; e.x = e.pod.x; e.y = e.pod.y; e.weap = e.pod.weap; e.more = 14; }
       return;
     }
     if (G.player.weapons.includes(e.weap)) return evtEnd('won', WEAPONS[e.gun].name + ' is yours');
@@ -186,13 +188,13 @@ evtAdd({
   sub: e => e.st === 'fly' ? 'Dropping in ' + Math.ceil(e.fly) + ' s' : WEAPONS[e.gun].name,
   points(e, out) { evtPts(e, out, e.x, e.y, 'CARGO'); },
   bot: e => ({ x: e.x, y: e.y, why: 'cargo', take: true }),
-  draw(e, vis) { if (EV.live === e && vis(e.x, e.y, 90)) evRing(e.x, e.y, 46, '#6fc8ff', 0.5, e.st === 'fly' ? 1 - e.fly / 5 : null); },
+  draw(e, vis) { if (EV.live === e && vis(e.x, e.y, 90)) evRing(e.x, e.y, 46, '#6fc8ff', 0.5, e.st === 'fly' ? 1 - e.fly / 13 : null); },
   lights(e, L) { if (e.st === 'land') L(e.x, e.y, 130, '90,180,255', 0.4 + 0.15 * Math.sin(G.t * 5)); },
 });
 
 /* ---------- somebody else's shells, walking ---------- */
 evtAdd({
-  id: 'barrage', name: 'STRAY BARRAGE', col: '#ff8a4a', icon: 'evshell', min: 3,
+  id: 'barrage', name: 'STRAY BARRAGE', card: 'BARRAGE', col: '#ff8a4a', icon: 'evshell', min: 3,
   pick(e) {
     const crowd = L => { let n = 0; for (const a of G.aliens) if (a.hp > 0 && !a.colo) { const u = evtAlong(L, a.x, a.y); if (u > 0 && u < L.len && Math.abs(evtSide(L, a.x, a.y)) < 150) n++; } return Math.min(3, n / 5); };
     e.L = evtLane(2600, [40, 260], 125, crowd); if (!e.L) return false; e.x = e.L.x0; e.y = e.L.y0;
@@ -200,7 +202,7 @@ evtAdd({
   begin(e) {
     e.u = 0; e.go = 8; e.n = 0; e.hot = true; e.sp = 92; e.every = 1.05; e.t = e.go + e.L.len / e.sp * e.every + 4;
     evtSay(e, 'Shells for another front will walk through here in 8 s', 'Clear the lane, or lead them into it: samples for every 2 killed');
-    storyLine('Varga: "Another battery misread its map. I have asked them to stop. Loudly."'); AU.play('siren');
+    evtStory('Varga: "Another battery misread its map. I have asked them to stop. Loudly."'); AU.play('siren');
   },
   step(e, dt) {
     const L = e.L; if (e.go > 0) { e.go -= dt; if (e.go <= 0) e.next = 0; return; }
@@ -228,7 +230,7 @@ evtAdd({
     e.st = 'stalk'; e.t = SCENT.wait; e.growl = 4; e.n = e.pack.length; e.none = !e.n;
     e.pack.forEach((a, i) => { a.stalk = true; a.reveal = 0; a.shield = false; a.ev = e; a.slot = Math.atan2(a.y - G.player.y, a.x - G.player.x) + rand(-0.2, 0.2); });
     evtSay(e, 'A pack of ' + e.n + ' has your scent. They strike when the ring is closed', 'Shoot or rush one first: it stuns them all and pays double');
-    storyLine('Oath Actual: "Movement behind you. It stops whenever you stop."'); AU.play('screech', 0, G.player.x - 300, G.player.y);
+    evtStory('Oath Actual: "Movement behind you. It stops whenever you stop."'); AU.play('screech', 0, G.player.x - 300, G.player.y);
   },
   step(e, dt) {
     if (e.none) return evtEnd('off');
@@ -270,18 +272,18 @@ evtAdd({
 
 /* ---------- a herd on the move ---------- */
 evtAdd({
-  id: 'herd', name: 'HERD CROSSING', col: '#e0b46e', icon: 'evherd', fac: ['bugs'], min: 3,
-  pick(e) { e.L = evtLane(2900, [260, 420], 150); if (!e.L) return false; e.x = e.L.x0; e.y = e.L.y0; },
+  id: 'herd', name: 'HERD CROSSING', card: 'HERD', col: '#e0b46e', icon: 'evherd', fac: ['bugs'], min: 3,
+  pick(e) { e.L = evtLane(2900, [220, 430], 150, evtSmooth); if (!e.L) return false; e.x = e.L.x0; e.y = e.L.y0; },
   begin(e) {
-    e.left = Math.min(34, Math.round((16 + lvlScale(G.level) * 1.6) * Math.min(1.4, G.diff.group))); e.max = e.left; e.go = 7; e.next = 0; e.out = []; e.n = 0; e.t = 70;
+    e.left = Math.min(46, Math.round((24 + lvlScale(G.level) * 2) * Math.min(1.4, G.diff.group))); e.max = e.left; e.go = 7; e.next = 0; e.out = []; e.n = 0; e.t = 70;
     evtSay(e, 'A migrating herd passes through in 7 s. It ignores you if you stay out of its way', 'Every 3 you kill pay a sample. The rest fight back in packs');
-    storyLine('Oath Actual: "They are not attacking. They are leaving. I would like to know what from."'); AU.play('rumble');
+    evtStory('Oath Actual: "They are not attacking. They are leaving. I would like to know what from."'); AU.play('rumble');
   },
   step(e, dt) {
     const L = e.L, ca = Math.cos(L.ang), sa = Math.sin(L.ang), p = G.player;
     if (e.go > 0) { e.go -= dt; return; }
     e.next -= dt; if (e.next <= 0 && e.left > 0) {
-      e.next = 0.75; for (let i = 0; i < 3 && e.left > 0; i++) {
+      e.next = 0.5; for (let i = 0; i < 4 && e.left > 0; i++) {
         e.left--; const v = rand(-1, 1) * L.half * 0.85, x = L.x0 - sa * v + ca * rand(-20, 20), y = L.y0 + ca * v + sa * rand(-20, 20); if (!freeSpot(x, y, 18) || inView(x, y, 30)) continue;
         const a = spawnAlien(e.left % 9 === 4 ? 'spitter' : 'skitter', x, y, false, true); if (!a) continue;
         a.emerge = 0; a.shield = false; a.front = undefined; a.ev = e; a.lane = v; a.ang = L.ang; e.out.push(a);
@@ -313,20 +315,22 @@ evtAdd({
 
 /* ---------- a wounded titan going home ---------- */
 evtAdd({
-  id: 'giant', name: 'WOUNDED TITAN', col: '#c8e05a', icon: 'evgiant', fac: ['bugs'], min: 5,
+  id: 'giant', name: 'WOUNDED TITAN', card: 'TITAN', col: '#c8e05a', icon: 'evgiant', fac: ['bugs'], min: 5,
   pick(e, w) {
-    const p = G.player; let best = null, bd = 1e18;
-    for (const n of w.nests) if (!n.dead) { const d = Math.sqrt(d2(n.x, n.y, p.x, p.y)); if (d > 800 && d < bd) { bd = d; best = n; } }
-    if (!best) return false;
-    const s = evtSpot(560, 900, { pad: 74, x: p.x, y: p.y }); if (!s) return false; const len = Math.hypot(best.x - s.x, best.y - s.y); if (len < 700 || len > 3600) return false;
-    Object.assign(e, s); e.home = best;
+    const p = G.player;
+    for (let k = 0; k < 8; k++) { // a start beside the soldier, and a living nest a long walk away
+      const s = evtSpot(560, 1000, { pad: k < 4 ? 74 : 62 }); if (!s) return false;
+      const L = w.nests.filter(n => !n.dead).map(n => ({ n, d: Math.hypot(n.x - s.x, n.y - s.y) })).filter(q => q.d > 900 && q.d < 3600).sort((a, b) => a.d - b.d);
+      if (L.length) { Object.assign(e, s); e.home = L[0].n; return true; }
+    }
+    return false;
   },
   begin(e) {
     const a = spawnAlien('titan', e.x, e.y, false, true); e.a = a; e.t = 90; e.st = 'limp'; if (!a) return;
-    a.emerge = 0; a.max = a.hp * 0.62; a.hp = a.max * 0.55; a.hurt0 = a.hp; a.open = true; a.ev = e; a.wound = true; a.ang = Math.atan2(e.home.y - a.y, e.home.x - a.x);
+    a.emerge = 0; a.max = a.hp; a.hp = Math.min(a.max * 0.55, 2500 * G.diff.hp); a.hurt0 = a.hp; a.open = true; a.ev = e; a.wound = true; a.ang = Math.atan2(e.home.y - a.y, e.home.x - a.x);
     e.kin = evtWave(e.x, e.y, Math.min(6, evtCount(2, 0.3)), { types: ['skitter', 'hunter'], far: 560 });
     evtSay(e, 'A Bile Titan is limping home, shot open. Any gun can hurt it now', 'Kill it before it is back: 4 samples and 2 rare. It will turn and fight');
-    storyLine('Varga: "Somebody else did the hard part. Go and take the credit."'); AU.play('roar', 0, e.x, e.y);
+    evtStory('Varga: "Somebody else did the hard part. Go and take the credit."'); AU.play('roar', 0, e.x, e.y);
   },
   step(e, dt) {
     const a = e.a, p = G.player; if (!a) return evtEnd('off');
@@ -349,8 +353,8 @@ evtAdd({
   air(e, vis) { // the torn back plates: an open, glowing wound
     const a = e.a; if (!a || a.hp <= 0 || !vis(a.x, a.y, 120)) return; const k = 0.6 + 0.4 * Math.sin(G.t * 4), z = V25.on ? v25Lift(groundZ(a.x, a.y) + 74) : 0, x = a.x - Math.cos(a.ang) * 14, y = a.y - Math.sin(a.ang) * 14 + z, go = ctx.globalCompositeOperation, ga = ctx.globalAlpha;
     ctx.save(); ctx.translate(x, y); ctx.scale(1, V25.on ? 0.75 : 1); ctx.rotate(a.ang + 0.7);
-    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 24); g.addColorStop(0, 'rgba(30,8,4,.95)'); g.addColorStop(0.7, 'rgba(60,16,8,.8)'); g.addColorStop(1, 'rgba(60,16,8,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 25, 9, 0, 0, TAU); ctx.fill();
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * k; ctx.drawImage(lightSprite('190,255,70'), -24, -10, 48, 20); ctx.globalAlpha = ga * 0.7; for (const s of [-12, 0, 11]) ctx.drawImage(lightSprite('255,190,80'), s - 5, -5, 10, 10);
+    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 30); g.addColorStop(0, 'rgba(30,8,4,.95)'); g.addColorStop(0.7, 'rgba(60,16,8,.8)'); g.addColorStop(1, 'rgba(60,16,8,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 31, 12, 0, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * k; ctx.drawImage(lightSprite('190,255,70'), -32, -14, 64, 28); ctx.globalAlpha = ga * 0.7; for (const s of [-12, 0, 11]) ctx.drawImage(lightSprite('255,190,80'), s - 5, -5, 10, 10);
     ctx.restore(); ctx.globalCompositeOperation = go; ctx.globalAlpha = ga;
   },
   lights(e, L) { if (e.a && e.a.hp > 0) L(e.x, e.y, 150, '170,230,70', 0.45); },
@@ -358,13 +362,13 @@ evtAdd({
 
 /* ---------- the Tithe takes back your radio ---------- */
 evtAdd({
-  id: 'jammer', name: 'REPOSSESSION JAMMER', col: '#ff5a48', icon: 'evjam', fac: ['tithe'], min: 2, sheets: ['obj-post'],
+  id: 'jammer', name: 'REPOSSESSION JAMMER', card: 'JAMMER', col: '#ff5a48', icon: 'evjam', fac: ['tithe'], min: 2, sheets: ['obj-post'],
   pick(e) { const s = evtSpot(620, 1250, { pad: 50 }); if (!s) return false; Object.assign(e, s); },
   begin(e) {
     e.t = 100; e.done = true; e.hp = e.max = (260 + lvlScale(G.level) * 26) * G.diff.hp; e.hot = false; e.on = 3;
-    e.crew = evtWave(e.x, e.y, Math.min(8, evtCount(3, 0.4)), { types: ['bailiff', 'shear', 'bailiff', 'bailiff', 'shear', 'levy'], far: 560 }); for (const a of e.crew) { a.x += (e.x - a.x) * 0.5; a.y += (e.y - a.y) * 0.5; if (inView(a.x, a.y, 30)) { a.x += a.x - G.player.x > 0 ? 300 : -300; } pushOut(a, a.r); }
+    e.crew = evtWave(e.x, e.y, Math.min(8, evtCount(2, 0.4)), { types: ['bailiff', 'shear', 'bailiff', 'bailiff', 'shear', 'levy'], far: 560 }); for (const a of e.crew) { a.x += (e.x - a.x) * 0.5; a.y += (e.y - a.y) * 0.5; if (inView(a.x, a.y, 30)) { a.x += a.x - G.player.x > 0 ? 300 : -300; } pushOut(a, a.r); }
     evtSay(e, 'The Tithe is repossessing your radio. No call-ins while its mast stands', 'Shoot the mast down: every call-in is ready again. It leaves by itself');
-    storyLine('Tithe broadcast: "Your orbital account is overdue. Service is suspended."');
+    evtStory('Tithe broadcast: "Your orbital account is overdue. Service is suspended."');
   },
   step(e, dt) {
     if (e.on > 0) { e.on -= dt; if (e.on <= 0) { msg('Call-ins jammed', '#ff5a48'); AU.play('err'); } }
@@ -392,7 +396,7 @@ evtAdd({
     const f = (G.t * 0.7) % 1, gy = e.y + v25Lift(groundZ(e.x, e.y)); ctx.save(); ctx.strokeStyle = '#ff5a48'; ctx.lineWidth = 3; for (const o of [0, 0.5]) { const k = (f + o) % 1; ctx.globalAlpha = (1 - k) * 0.5; ctx.beginPath(); ctx.arc(e.x, gy, 14 + k * 90, 0, TAU); ctx.stroke(); } ctx.restore();
     v25Put(evDrawMast, e);
   },
-  marks2(e) { if (EV.live !== e || !inView(e.x, e.y, 0)) return; evLabel('JAMMER', e.x, e.y, 128, '#ff7a68'); if (e.hp < e.max) evtBarBox(e.x, e.y + v25Lift(groundZ(e.x, e.y) + 120) - (V25.on ? 0 : 58), e.hp / e.max, e.flash > 0 ? '#fff' : '#ff5a48'); },
+  marks(e) { if (EV.live !== e || !inView(e.x, e.y, 0)) return; evLabel('JAMMER', e.x, e.y, 128, '#ff7a68'); if (e.hp < e.max) evtBarBox(e.x, e.y, 120, e.hp / e.max, e.flash > 0 ? '#fff' : '#ff5a48'); },
   lights(e, L, E) { if (!e.dead) { const k = 0.4 + 0.3 * Math.sin(G.t * 8); L(e.x, e.y, 140, '255,80,60', k); E(e.x, e.y + v25Lift(groundZ(e.x, e.y) + 96), 16, '255,80,60', k); } },
 });
 function evMast25(q) { if (!pl25Ok('obj-post')) return false; pl25Begin(q.x, q.y); if (q.flash > 0) PL25.fl = 0.7; pl25Cell('obj-post', 2, 0, 0, 0, null, 1.9); pl25End(); }
