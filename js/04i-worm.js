@@ -280,10 +280,126 @@ function wormPlace(B) {
   }
 }
 
-/* ---------- drawing (top-down; the 2.5D worm is 09b-diapason25) ---------- */
+/* ---------- drawing (top-down; the 2.5D worm is 09b-diapason25) ----------
+   Baked parts: wt-head-0/1 (jaws shut / open), wt-seg-0/1/2 (plain, spined, cracked), wt-tail, each with -g (glow), made by
+   tools/bake/diapason-top.mjs: 16 headings x the spine pitches WT.pit. Until they are loaded, or with painted art off, drawWormOld draws. */
+const WT = { yaws: 16, pit: [-66, -33, 0, 33, 66, 88], head: { c: 352, span: 5.7 }, seg: { c: 208, span: 3.3 }, tail: { c: 176, span: 3.6 }, files: ['wt-head-0', 'wt-head-1', 'wt-seg-0', 'wt-seg-1', 'wt-seg-2', 'wt-tail'], k: 1.22, N: [], n: 0 };
+function wtPreload() { if ((typeof is25d === 'function' && is25d()) || typeof pimg !== 'function' || !paintOn()) return; for (const f of WT.files) { pimg(f); pimg(f + '-g'); } }
+function wtReady() { if ((typeof is25d === 'function' && is25d()) || typeof pimg !== 'function' || !paintOn()) return false; for (const f of WT.files) if (!pimg(f)) return false; return true; }
+function wtNode() { return WT.N[WT.n] || (WT.N[WT.n] = { x: 0, y: 0, R: 0, part: 'seg', v: 0, ang: 0, pit: 0, gl: 0, fl: 0, al: 1 }); }
+function wtRow(p) { let b = 0, d = 1e9; for (let i = 0; i < WT.pit.length; i++) { const e = Math.abs(WT.pit[i] - p); if (e < d) { d = e; b = i; } } return b; }
+/* the body as drawn: one node per part and plates filled in between where they lie far apart, tail first */
+function wtNodes(B) {
+  const P = B.parts, dead = B.dead, st = B.state, lay = st === 'slam' || st === 'down' ? B.fall || 0 : 0; WT.n = 0;
+  const up = a => dead ? !a.under || a.dh !== undefined && a.s > 0 && a.s < B.d.lane : !a.under;
+  for (let i = P.length - 1; i >= 0; i--) {
+    const a = P[i]; if (!up(a)) continue;
+    const f = i > 0 && up(P[i - 1]) ? P[i - 1] : null, b = i < P.length - 1 && up(P[i + 1]) ? P[i + 1] : null, q0 = f || a, q1 = b || a;
+    const gd = Math.hypot(q0.gx - q1.gx, q0.gy - q1.gy), hh = st === 'maw' && !dead ? 1e3 : (q0.h - q1.h) * 1.5; let pit = q0 === q1 ? 0 : Math.atan2(hh, Math.max(gd, 0.01)) * 180 / Math.PI;
+    if (!i && !dead && st !== 'arc') pit = st === 'maw' ? 88 : lerp(33, 0, lay); // reared up it bares its mouth
+    const o = wtNode(); WT.n++; const R = a.r * WT.k * (1 + 0.015 * Math.sin(B.t * 5 - i * 0.7)), edge = st === 'arc' ? Math.min(a.s, B.d.lane - a.s) : lay > 0 ? 99 : a.s;
+    o.x = a.x; o.y = a.y; o.R = R; o.ang = a.ang; o.pit = pit; o.part = !i ? 'head' : i === P.length - 1 ? 'tail' : 'seg'; o.v = B.broke && B.broke[a.k] ? 2 : i % 3 === 1 ? 1 : 0;
+    o.gl = dead ? 0 : i ? coloGlow(B, a.k) : 0.8; o.fl = dead ? 0 : a.flash > 0 ? 1 : 0; o.al = dead ? 1 : clamp(edge / (B.d.gap * 0.6), 0, 1);
+    if (f) { // fill the way to the next part
+      const n = Math.min(3, Math.floor(Math.hypot(f.x - a.x, f.y - a.y) / (R * 1.12)));
+      for (let k = 1; k <= n; k++) { const t = k / (n + 1), e = wtNode(); WT.n++; e.x = lerp(a.x, f.x, t); e.y = lerp(a.y, f.y, t); e.R = lerp(R, f.r * (i === 1 ? 0.8 : 1) * WT.k, t); e.ang = a.ang; e.pit = pit; e.part = 'seg'; e.v = 0; e.gl = o.gl; e.fl = o.fl; e.al = o.al; }
+    }
+  }
+  return WT.n;
+}
+function wtPut(o, file, g, al) {
+  const D = WT[o.part], im = pimg(file); if (!im || al < 0.01) return;
+  const s = g ? D.c / 2 : D.c, y = ((Math.round(o.ang / TAU * WT.yaws) % WT.yaws) + WT.yaws) % WT.yaws, S = D.span * o.R;
+  ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(angDiff(y / WT.yaws * TAU, o.ang)); ctx.globalAlpha = al;
+  ctx.drawImage(im, y * s, wtRow(o.pit) * s, s, s, -S / 2, -S / 2, S, S); ctx.restore();
+}
+function drawWorm(B) {
+  if (!wtReady()) { wtPreload(); drawWormOld(B); return; }
+  const dead = B.dead, n = wtNodes(B), fade = dead ? clamp((30 - B.deadT) / 4, 0, 1) : 1, cool = dead ? Math.exp(-B.deadT * 0.5) : 1, hot = lightSprite('255,130,40');
+  const want = dead ? 0.5 : B.state === 'rear' || B.state === 'song' ? 1 : B.state === 'maw' ? (B.fed || B.hold <= 0 ? 0 : 1) : B.state === 'down' ? 0.5 + 0.5 * Math.sin(B.t * 4) : 0;
+  const dt = clamp(G.t - (B.jawT || 0), 0, 0.1); B.jawT = G.t; B.jaw = B.jaw == null ? want : B.jaw + (want - B.jaw) * Math.min(1, dt * 12);
+  for (let i = 0; i < n; i++) {
+    const o = WT.N[i], al = o.al * fade; if (al < 0.01) continue;
+    if (o.part === 'head') {
+      const j = clamp(B.jaw * 1.6 - 0.3, 0, 1); if (j < 1) wtPut(o, 'wt-head-0', false, al); wtPut(o, 'wt-head-1', false, al * j);
+      ctx.globalCompositeOperation = 'lighter'; wtPut(o, 'wt-head-' + (j > 0.5 ? 1 : 0) + '-g', true, al * cool * (0.75 + 0.25 * Math.sin(B.t * 8)));
+      if (o.fl) wtPut(o, 'wt-head-' + (j > 0.5 ? 1 : 0), false, 0.6 * al);
+    } else {
+      const f = o.part === 'tail' ? 'wt-tail' : 'wt-seg-' + o.v; wtPut(o, f, false, al);
+      ctx.globalCompositeOperation = 'lighter'; const g = dead ? cool : o.gl; wtPut(o, f + '-g', true, al * (0.12 + 0.88 * g * g));
+      if (!dead && g > 0.55) { const S = o.R * 1.5, k = o.R * 0.55; ctx.globalAlpha = al * Math.min(0.5, (g - 0.5) * 0.95); ctx.drawImage(hot, o.x - Math.cos(o.ang) * k - S, o.y - Math.sin(o.ang) * k - S, S * 2, S * 2); } // over 0.55 the joint is a weak spot: say so
+      if (o.fl) wtPut(o, f, false, 0.6 * al);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.globalAlpha = 1;
+}
+/* the shadow of the whole body as one stroke, thrown away from the light by its height */
+function drawWormShadow(B) {
+  ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [w, al] of [[2.7, 0.16], [2, 0.26]]) {
+    let on = false, r = 0; ctx.beginPath();
+    for (const a of B.parts) { if (a.under) continue; const x = a.gx + a.h * 0.4 + 6, y = a.gy + a.h * 0.22 + 8; if (on) ctx.lineTo(x, y); else ctx.moveTo(x, y); on = true; r = Math.max(r, a.r); if (B.state === 'maw' && a.k === 11) ctx.lineTo(B.ex, B.ey); }
+    if (on) { ctx.strokeStyle = 'rgba(0,0,0,' + al + ')'; ctx.lineWidth = r * w; ctx.stroke(); }
+  }
+  ctx.restore();
+}
+/* a torn hole in the ground, rim at about R */
+function drawWormHole(x, y, R, al) {
+  const b = typeof paintOn === 'function' && paintOn() ? pimg('crater2-' + paintBiomeOf(G.world) + '-1') : null, S = R / 0.3;
+  ctx.save(); ctx.translate(x, y); ctx.globalAlpha = al;
+  if (b) ctx.drawImage(b, -S / 2, -S / 2, S, S);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.95); g.addColorStop(0, 'rgba(6,3,2,1)'); g.addColorStop(0.6, 'rgba(10,6,4,.94)'); g.addColorStop(1, 'rgba(14,9,6,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 0.95, 0, TAU); ctx.fill();
+  const h = ctx.createRadialGradient(R * 0.15, R * 0.2, 0, R * 0.1, R * 0.15, R * 0.7); h.addColorStop(0, 'rgba(255,110,30,.35)'); h.addColorStop(1, 'rgba(255,80,20,0)'); // heat from below
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = h; ctx.beginPath(); ctx.arc(0, 0, R * 0.8, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+/* the maw's pit: a funnel that sinks and runs inward. k 0..1 how deep it has got, al fades it out as it fills in */
+function drawWormPit(B, k, al) {
+  const R = WORM.pitR * (0.35 + 0.65 * k), gr = hexRgb(G.world.pal.ground).split(',').map(Number), lit = gr.map(c => Math.min(255, c * 2.3 + 34) | 0).join(','), t = G.t;
+  ctx.save(); ctx.translate(B.ex, B.ey);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, 'rgba(5,3,2,' + 0.96 * al + ')'); g.addColorStop(0.3, 'rgba(8,5,3,' + 0.8 * al * k + ')'); g.addColorStop(0.75, 'rgba(12,8,5,' + 0.42 * al * k + ')'); g.addColorStop(1, 'rgba(12,8,5,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
+  // slumping terraces: each slides inward and drops out of sight; the near side of a step is in shadow, the far side catches the light
+  for (let i = 0; i < 5; i++) {
+    const u = ((i - t * 0.55) % 5 + 5) % 5 / 5, r = R * (0.16 + 0.8 * u), a = al * Math.min(1, (1 - u) * 4, u * 5) * k, s = Math.floor(i * 3.7);
+    for (const [c, a0, w, o] of [['0,0,0', 2.5, 7, 0], [lit, -0.6, 3, 2.5]]) {
+      ctx.strokeStyle = 'rgba(' + c + ',' + (c === lit ? 0.5 : 0.6) * a + ')'; ctx.lineWidth = w * (0.5 + 0.5 * u); ctx.beginPath();
+      for (let j = 0; j <= 26; j++) { const an = a0 + j / 26 * 2.9, q = (r + o) * (1 + 0.045 * Math.sin(an * 5 + s) + 0.03 * Math.sin(an * 11 + s * 2)); if (j) ctx.lineTo(Math.cos(an) * q, Math.sin(an) * q); else ctx.moveTo(Math.cos(an) * q, Math.sin(an) * q); }
+      ctx.stroke();
+    }
+  }
+  // grit running down the slope
+  for (const [c, off, w] of [['0,0,0', 0, 3.4], [lit, 0.35, 2]]) {
+    ctx.strokeStyle = 'rgba(' + c + ',' + 0.42 * al * k + ')'; ctx.lineWidth = w; ctx.beginPath();
+    for (let i = 0; i < 34; i++) { const u = ((i * 0.618 - t * 0.9 + off) % 1 + 1) % 1, an = i * 2.4 + off * 3 + (1 - u) * 0.7, r = R * (0.2 + 0.76 * u), l = 8 + 22 * (1 - u); ctx.moveTo(Math.cos(an) * r, Math.sin(an) * r); ctx.lineTo(Math.cos(an + 0.09) * (r - l), Math.sin(an + 0.09) * (r - l)); }
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (B.state === 'tell') { // the jaws wait at the bottom
+    const e = ctx.createRadialGradient(B.ex, B.ey, 0, B.ex, B.ey, 60 * k + 1); e.addColorStop(0, 'rgba(255,170,60,' + (0.35 + 0.65 * k) * (0.75 + 0.25 * Math.sin(t * 14)) + ')'); e.addColorStop(1, 'rgba(255,80,20,0)');
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = e; ctx.beginPath(); ctx.arc(B.ex, B.ey, 60 * k + 1, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(16,8,5,.95)'; for (let i = 0; i < 5; i++) { const an = i / 5 * TAU + t * 0.6, q = 58 * k; ctx.beginPath(); ctx.moveTo(B.ex + Math.cos(an - 0.35) * q, B.ey + Math.sin(an - 0.35) * q); ctx.lineTo(B.ex + Math.cos(an) * q * 0.25, B.ey + Math.sin(an) * q * 0.25); ctx.lineTo(B.ex + Math.cos(an + 0.35) * q, B.ey + Math.sin(an + 0.35) * q); ctx.closePath(); ctx.fill(); }
+  }
+}
+/* everything on the ground while it is alive (from drawColoGround) */
+function drawWormGround(B, vis) {
+  if (!coloSurfaced(B)) {
+    if (B.state === 'tell' && B.mode === 'maw') { if (vis(B.ex, B.ey, WORM.pitR)) drawWormPit(B, 1 - clamp(B.stT / B.tellMax, 0, 1) ** 1.6, 1); return; }
+    if (vis(B.x, B.y, 120)) drawWormMound(B); return;
+  }
+  if (B.state === 'maw' && vis(B.ex, B.ey, WORM.pitR)) drawWormPit(B, 1, B.hold > 0 ? 1 : clamp(B.s / WORM.mawTop, 0, 1));
+  if (vis(B.ex, B.ey, 80)) drawWormHole(B.ex, B.ey, B.state === 'maw' ? 54 : 46, 1);
+  if (B.state === 'arc' && B.s > B.d.lane - 30) { const x = B.ex + B.ux * B.d.lane, y = B.ey + B.uy * B.d.lane; if (vis(x, y, 80)) drawWormHole(x, y, 46, clamp((B.s - B.d.lane + 30) / 30, 0, 1)); }
+  drawWormShadow(B);
+}
 function drawWormMound(B) {
   const pal = G.world.pal, dirt = pal.dirt || '#6e5232', rim = pal.rim || '#a88a5c', still = !B.awake;
-  const sw = B.state === 'tell' ? 1 - clamp(B.stT / B.tellMax, 0, 1) : 0, R = 46 * (1 + sw * 0.45);
+  const sw = B.state === 'tell' ? 1 - clamp(B.stT / B.tellMax, 0, 1) : 0, R = 46 * (1 + sw * 0.45), o = WT.mound || (WT.mound = { leg: 0 });
+  for (let i = B.trail.length - 1; i >= 1; i--) { const t = B.trail[i], k = 1 - i / 7; ctx.fillStyle = 'rgba(20,13,8,' + (0.34 * k * (still ? 0.45 : 1)) + ')'; ctx.beginPath(); ctx.ellipse(t.x, t.y, 34 * k + 8, 24 * k + 6, B.ang, 0, TAU); ctx.fill(); }
+  o.x = B.x; o.y = B.y; o.ang = B.ang; o.r = 38; o.aggro = !still; o.state = sw > 0 ? 1 : 0; o.stT = 0.7 * (1 - sw); // the burrower's painted mound, a good deal bigger
+  if (typeof paintMound === 'function') { coloShadow(B.x + 10, B.y + 10, R * 1.35, R * 1.05, 0.28); if (paintMound(o)) return; }
   ctx.save(); ctx.globalAlpha = still ? 0.45 : 1;
   for (let i = B.trail.length - 1; i >= 1; i--) { const t = B.trail[i], k = 1 - i / 7; ctx.fillStyle = 'rgba(30,20,10,' + (0.35 * k) + ')'; ctx.beginPath(); ctx.ellipse(t.x, t.y, 30 * k + 8, 22 * k + 6, B.ang, 0, TAU); ctx.fill(); }
   const bob = Math.sin(G.t * 12) * (still ? 0.5 : 2);
@@ -296,7 +412,8 @@ function drawWormMound(B) {
   ctx.stroke();
   ctx.restore();
 }
-function drawWorm(B) {
+/* the drawn-in-code worm: only until the sheets are in */
+function drawWormOld(B) {
   const d = B.d, dead = B.dead, segs = [];
   for (const a of B.parts) if (dead ? a.s > 0 && a.s < d.lane : !a.under) segs.push(a);
   segs.sort((p, q) => (q.role === 'head' ? -1 : q.k) - (p.role === 'head' ? -1 : p.k)); // tail first, head on top
