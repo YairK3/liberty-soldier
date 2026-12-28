@@ -7,17 +7,18 @@ const HUD = (() => {
     cache[key] = val;
     const el = $(id);
     if (prop === 'text') el.textContent = val;
-    else if (prop === 'html') el.innerHTML = /^(wAlt|wPack|tut|term|callHint|callins)$/.test(id) ? promptText(val) : val;
+    else if (prop === 'html') el.innerHTML = /^(wAlt|wPack|tut|term|callHint|magPips|nadeTxt|stimTxt|wState)$/.test(id) ? promptText(val) : val;
     else if (prop === 'width') el.style.width = val;
     else if (prop === 'cls') el.className = val;
   }
   function invalidate() {
     for (const k in cache) delete cache[k];
+    H.ver++;
     cardsHtml = null;
     if (G.msgs?.length) { for (const m of G.msgs) m.shown = null; G.msgDirty = true; }
   }
-  function reset() { invalidate(); H.trail = 100; H.trailT = 0; H.lastHp = null; H.kills = 0; H.streak = 0; H.streakT = 0; const s = $('streak'); if (s) s.className = ''; }
-  const H = { set, reset, invalidate, trail: 100, trailT: 0, lastHp: null, kills: 0, streak: 0, streakT: 0 };
+  function reset() { invalidate(); H.kills = 0; H.streak = 0; H.streakT = 0; const s = $('streak'); if (s) s.className = ''; }
+  const H = { set, reset, invalidate, ver: 0, kills: 0, streak: 0, streakT: 0 };
   return H;
 })();
 
@@ -134,72 +135,11 @@ const SMALL = {
   stim: '<svg class="sm" viewBox="0 0 16 16"><path d="M1 6.8h9v2.4H1zM10 5.6h3v4.8h-3zM13 7.4h2.5v1.2H13zM2.6 4.6h1.4v6.8H2.6z"/></svg>',
 };
 
-/* weapon panel while piloting the walker: armour in the health bar, cannon rounds big, rockets as pips, the pilot's own health small */
-function walkerHud(p, dt) {
-  const wk = p.mech, hp = clamp(wk.hp / wk.maxHp * 100, 0, 100), lowA = wk.ammo <= WALKER.ammo * 0.2;
-  HUD.set('slot', 'text', 'MECH');
-  HUD.set('wName', 'text', 'OATHKEEPER');
-  HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL.walker + '</svg>');
-  HUD.set('roundTxt', 'html', '<b class="' + (wk.ammo === 0 ? 'empty' : lowA ? 'lowa' : '') + '">' + wk.ammo + '</b><small>/' + WALKER.ammo + '</small>');
-  { let mp = ''; for (let i = 0; i < WALKER.rockets; i++) mp += '<i' + (i < wk.rockets ? ' class="on rk"' : ' class="rk"') + '></i>'; HUD.set('magPips', 'html', mp + '<span class="rkl">RKT</span>'); }
-  HUD.set('ammoFill', 'width', (clamp(wk.ammo / WALKER.ammo, 0, 1) * 100).toFixed(1) + '%');
-  HUD.set('ammoBar', 'cls', 'w-bar' + (lowA ? ' low' : ''));
-  if (hp >= HUD.trail) { HUD.trail = hp; HUD.trailT = 0; } else { HUD.trailT += dt; if (HUD.trailT > 0.45) HUD.trail = Math.max(hp, HUD.trail - dt * 60); }
-  if (hp < (HUD.lastHp == null ? hp : HUD.lastHp) - 0.5) { const el = $('hpBar'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
-  HUD.lastHp = hp;
-  HUD.set('hpFill', 'width', hp.toFixed(1) + '%'); HUD.set('hpTrail', 'width', HUD.trail.toFixed(1) + '%'); HUD.set('shFill', 'width', '0%');
-  HUD.set('hpNum', 'text', Math.ceil(wk.hp));
-  HUD.set('wpn', 'cls', 'mech' + (hp < 30 ? ' low' : ''));
-  HUD.set('stFill', 'width', (clamp(p.hp, 0, 100)).toFixed(1) + '%');
-  HUD.set('nadeTxt', 'html', '<span>PILOT</span><small>' + Math.ceil(clamp(p.hp, 0, 100)) + '</small>');
-  HUD.set('stimTxt', 'html', '');
-  HUD.set('wAlt', 'html', '<span><kbd>RMB</kbd>ROCKETS</span><span><kbd>E</kbd>EXIT</span>');
-  HUD.set('wPack', 'html', '');
-}
-
-let callT = 0;
 function updateHUD(dt) {
   if (G.range) rangeStatus();
   const p = G.player, w = G.world;
-  // weapon panel (bottom-left): weapon, big round count, magazine pips, ammo/reload bar, health with a damage trail, stamina, kit
   statusHud(p, dt);
-  if (p.emp) mountedHud(p); else if (p.mech) walkerHud(p, dt); else if (p.car) roverHud(p, dt); else { // piloting: the panel shows the walker
-  const wpn = curWeapon(), d = wpn.def;
-  HUD.set('slot', 'text', 'W' + (p.cur + 1));
-  HUD.set('wName', 'text', d.name.toUpperCase());
-  HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL[wpn.id] + '</svg>' + attHudTag());
-  if (d.w2) w2Hud(p, wpn, d); else { // charge, heat, tubes or clips (04e-weapons2)
-  const reloading = p.reloadT > 0, lowA = wpn.ammo <= d.mag * 0.25;
-  HUD.set('roundTxt', 'html', reloading ? '<span class="rl">RELOADING</span>' : '<b class="' + (wpn.ammo === 0 ? 'empty' : lowA ? 'lowa' : '') + '">' + wpn.ammo + '</b><small>/' + d.mag + '</small>');
-  { let mp = ''; // spare magazines as pips (a count when there are too many to draw)
-    if (d.inf) mp = '<em>' + SMALL.mag + '×∞</em>';
-    else if (d.maxMags <= 10) for (let i = 0; i < d.maxMags; i++) mp += '<i' + (i < wpn.mags ? ' class="on"' : '') + '></i>';
-    else mp = '<em>' + SMALL.mag + '×' + wpn.mags + '</em>';
-    HUD.set('magPips', 'html', mp + (wpn.mags === 0 && wpn.ammo <= d.mag * 0.25 ? '<span class="noammo">NO SPARE MAGS</span>' : ''));
-  }
-  const ammoF = reloading ? 1 - p.reloadT / (p.reloadMax || d.reload) : wpn.ammo / d.mag;
-  HUD.set('ammoFill', 'width', (clamp(ammoF, 0, 1) * 100).toFixed(1) + '%');
-  HUD.set('ammoBar', 'cls', 'w-bar' + (reloading ? ' rel' : lowA ? ' low' : ''));
-  }
-  { // health: the bar drops at once, a pale trail follows after a short delay
-    const hp = clamp(p.hp, 0, 100);
-    if (hp >= HUD.trail) { HUD.trail = hp; HUD.trailT = 0; } else { HUD.trailT += dt; if (HUD.trailT > 0.45) HUD.trail = Math.max(hp, HUD.trail - dt * 60); }
-    if (hp < (HUD.lastHp == null ? hp : HUD.lastHp) - 0.5) { const el = $('hpBar'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
-    HUD.lastHp = hp;
-    HUD.set('hpFill', 'width', hp.toFixed(1) + '%'); HUD.set('hpTrail', 'width', HUD.trail.toFixed(1) + '%');
-    HUD.set('hpNum', 'text', p.dead ? 'KIA' : Math.ceil(hp));
-    const pk = p.pack, sh = pk && pk.id === 'shieldpack' ? pk.sh / pk.maxSh : 0;
-    HUD.set('shFill', 'width', (sh * 100).toFixed(1) + '%');
-    HUD.set('wpn', 'cls', (hp < 35 && !p.dead ? 'low' : '') + (p.healT > 0 ? ' heal' : ''));
-    { const dc = injDollCls(p); if (HUD.dollCls !== dc) { HUD.dollCls = dc; $('doll').setAttribute('class', dc); } } // limb doll (an SVG: className is read-only)
-  }
-  HUD.set('stFill', 'width', (clamp(p.stam, 0, 1) * 100).toFixed(1) + '%');
-  HUD.set('nadeTxt', 'html', SMALL.nade + '<span>' + p.nades + '</span><small>/' + maxNades() + '</small><em class="nk">' + THROWABLES[nadeId()].short + '</em>');
-  { let pips = ''; for (let i = 0; i < maxStims(); i++) pips += '<i class="pip' + (i < p.stims ? ' on' : '') + '">' + SMALL.stim + '</i>'; HUD.set('stimTxt', 'html', pips); } // stims as syringe pips
-  const other = p.weapons[p.cur === 2 ? p.lastMain : p.cur ? 0 : 1] || (p.cur === 2 ? p.weapons[0] : null), side = p.cur !== 2 && p.weapons[2];
-  HUD.set('wAlt', 'html', (other ? '<span><kbd>Q</kbd>' + other.def.short + (other.ammo + other.mags === 0 ? ' <u>EMPTY</u>' : '') + '</span>' : '') + (side ? '<span><kbd>3</kbd>' + side.def.short + '</span>' : '') + '<span><kbd>V</kbd>' + (MELEE[SAVE.melee] || MELEE.knife).short + '</span>');
-  { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 48 48">' + ICON[pk.id] + '</svg>' + (pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : (pk.id === 'pavise' ? 'PAVISE ' : 'SHIELD ') + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
-  }
+  panelWeapon(p, dt); // bottom-left weapon and health panel (10a-panels)
 
   // kill streak: kills within 2.5 s of each other chain up
   if (G.kills > (HUD.kills | 0)) { const n = G.kills - (HUD.kills | 0); HUD.streak = (HUD.streakT > 0 ? HUD.streak : 0) + n; HUD.streakT = 2.5; if (HUD.streak >= 3) { const el = $('streak'); el.innerHTML = '<b>×' + HUD.streak + '</b> KILL STREAK'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
@@ -276,38 +216,7 @@ function updateHUD(dt) {
     }
   }
 
-  // stratagem panel (top-left, throttled)
-  callT -= dt;
-  if (callT <= 0 || CM.open !== HUD.lastOpen || CM.input !== HUD.lastInput || CM.ready !== HUD.lastReady) {
-    callT = 0.12; HUD.lastOpen = CM.open; HUD.lastInput = CM.input; HUD.lastReady = CM.ready;
-    const typing = CM.open && CM.input;
-    let reinf = G.departed ? 'No orbital support' : G.lives > 0 ? 'Ready' : 'Final life';
-    if (!G.elite && !G.departed && G.lives < G.maxLives && !G.tut) reinf += ' · +1 in ' + fmtTime(Math.ceil(reinforceTime() - (G.reinfT || 0)));
-    if (p.dead && G.result == null) reinf = 'Inbound ' + Math.max(0, Math.ceil(p.respawnT)) + 's';
-    let h = '<div class="ci info' + (CM.open ? ' off' : '') + '">' + iconBox('reinforce', 'supply', G.departed ? 0 : G.lives) + '<div class="tx"><div class="nm">Reinforce</div><div class="sq">' + reinf + '</div></div></div>';
-    let slot = 0;
-    for (const c of G.active) {
-      if (!callinVisible(c)) continue;
-      slot++;
-      const cd = G.cd[c.id] || 0, rdy = callinReady(c);
-      const match = typing && rdy && c.code.startsWith(CM.input);
-      const isReady = CM.ready === c;
-      let sq;
-      if (isReady) sq = '<span class="go">Click to throw · RMB cancels</span>';
-      else if (jammed() && c.kind !== 'extract') sq = '<span class="cdt">JAMMED</span>';
-      else if (c.uses && usesLeft(c) <= 0) sq = '<span class="cdt">Used up</span>';
-      else if (c.falcon && G.falcon.re[c.id]) sq = '<span class="cdt">' + fmtTime(cd + 0.99) + '</span> ' + arrowsHtml(c.code, '', true);
-      else if (cd > 0) sq = '<span class="cdt">' + fmtTime(cd + 0.99) + '</span> ' + arrowsHtml(c.code, '', true);
-      else if (!rdy && c.kind === 'extract') sq = '<span class="cdt">Go to the pad terminal</span>';
-      else sq = arrowsHtml(c.code, match ? CM.input : '', false);
-      const cls = (CM.flashT > 0 && CM.flashId === c.id ? ' flash' : '') + (rdy ? '' : ' cd') + (!rdy && cd <= 0 ? ' na' : '') + (jammed() && c.kind !== 'extract' ? ' jam' : '') + ((typing && !match) || (CM.ready && !isReady) ? ' off' : '') + (match ? ' on' : '') + (isReady ? ' rdy' : '');
-      const fr = c.falcon && G.falcon.re[c.id], cdMax = fr ? falconRearm(c) : c.falcon ? 2 : callinCd(c), cdv = cd;
-      h += '<div class="ci' + cls + '">' + iconBox(c.icon, c.cat, c.bonus ? G.bonus[c.id] : c.falcon ? (G.falcon.uses[c.id] || 0) : c.uses ? usesLeft(c) : null, cdv > 0 && cdMax > 0 ? cdv / cdMax : 0, Math.ceil(cdv)) + '<div class="tx"><div class="nm">' + (CM.open && !BIND.pad && SAVE.controls.quick && slot <= 10 ? '<kbd class="quick">' + slot % 10 + '</kbd> ' : '') + c.name + '</div><div class="sq">' + sq + '</div></div></div>';
-    }
-    HUD.set('callins', 'html', h);
-    HUD.set('strat', 'cls', (CM.open || CM.ready ? 'open' : '') + (CM.err > 0 ? ' err' : '')); // collapsed to icons unless Space is held
-  }
-  HUD.set('callHint', 'html', CM.open ? BIND.pad ? 'D-pad · enter code' : (SAVE.controls.quick ? 'Digits select · ' : '') + '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd>' + (CM.via === 'arrows' && CM.input ? ' · WASD moves' : '') : '');
+  panelStrat(p, dt); // top-left stratagem panel (10a-panels)
   // center banner
   let c = '';
   if (p.dead) c = ''; // countdown and remaining lives on the death recap

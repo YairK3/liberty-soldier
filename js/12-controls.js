@@ -392,40 +392,15 @@ function statusHud(p, dt) {
         }
       }
     }
-    if (p.bleed > 0) labels.push('Bleeding ' + Math.ceil(p.bleed) + 's');
-    if (p.inj?.arm) labels.push('Arm · aim sway');
-    if (p.inj?.leg) labels.push('Leg · slowed');
     if (p.mech) {
-      if (p.mech.driveHit) labels.push('Drive damaged');
-      if (p.mech.feedHit) labels.push('Feed damaged');
       if (p.mech.hp < p.mech.maxHp * 0.3) threats.unshift('HULL CRITICAL');
     } else if (p.car?.hp < ROVER.hp * 0.3) threats.unshift('ROVER CRITICAL');
     else if (mouse.focus) labels.push('Focus');
-    if (p.windDown) labels.push('Recovering stamina');
     top = threats.join('  /  '); state = labels.join('  •  ');
   } else if (G.result === 'lose' && G.failWhy) top = G.failWhy;
   HUD.set('threatNote', 'text', top);
   HUD.set('conditionNote','text',state);
 }
-function mountedHud(p) {
-  const e = p.emp, d = e.d, hp = clamp(e.hp / e.maxHp, 0, 1), cannon = d.kind === 'cannon';
-  const ammo = cannon ? e.ammo : Math.round(e.heat * 100);
-  const warn = cannon ? e.ammo <= 3 : e.over || e.heat > 0.8;
-  HUD.set('slot','text','MOUNT');
-  HUD.set('wName','text',d.name.toUpperCase());
-  HUD.set('wSil','html','');
-  HUD.set('roundTxt','html','<b class="'+(warn ? 'lowa' : '')+'">'+ammo+'</b><small>'+(cannon ? '/'+d.ammo : '% HEAT')+'</small>');
-  HUD.set('magPips','html','<span class="rkl">'+(e.over ? 'OVERHEAT' : cannon && e.load > 0 ? 'LOADING' : Math.ceil(e.life)+'s')+'</span>');
-  HUD.set('ammoFill','width', (100 * (cannon ? 1-clamp(e.load/d.rate,0,1) : e.heat))+'%');
-  HUD.set('ammoBar','cls','w-bar'+(warn?' low':''));
-  HUD.set('hpFill','width',(hp*100)+'%'); HUD.set('hpTrail','width','0%'); HUD.set('shFill','width','0%');
-  HUD.set('hpNum','text',Math.ceil(e.hp)); HUD.set('wpn','cls','mech'+(hp<0.3?' low':''));
-  HUD.set('stFill','width',clamp(p.hp,0,100)+'%');
-  HUD.set('nadeTxt','html','<span>GUNNER</span><small>'+Math.ceil(p.hp)+'</small>');
-  HUD.set('stimTxt','html','<span>STIM</span><small>'+p.stims+'</small>');
-  HUD.set('wAlt','html','<span><kbd>E</kbd>EXIT</span>'); HUD.set('wPack','html','');
-}
-
 /* Local clearance. Terrain uses the same contact radii as pushOut. The extra
    passenger checks only run on seat changes, never once per enemy. */
 function terrainRoom(x, y, r, except, rover = false) {
