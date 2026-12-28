@@ -95,7 +95,7 @@ function updateZoom(dt) {
   }
   if (V25.on) target = dirZoom(target, dt); // director camera (09b): frames pods, bosses and the Heron
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
-  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1);
+  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1) * feelZoom(dt); // feelZoom: hit and recoil pops (04n-feel)
 }
 
 /* minimap */
@@ -658,6 +658,7 @@ function drawPlayer(p) {
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) ctx.globalAlpha = 0.5;
   if (PS && typeof paintSoldierUnder === 'function') paintSoldierUnder(p, PS, ra, jh); // screen-lit shadow + legs facing the way he walks
   ctx.rotate(ra);
+  const FP0 = feelPose(p); ctx.translate(FP0.f, FP0.s); if (FP0.r) ctx.rotate(FP0.r); if (FP0.sx !== 1 || FP0.sy !== 1) ctx.scale(FP0.sx, FP0.sy); // recoil, lean, swing (04n-feel)
   const lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra); // light in the soldier's frame
   if (p.diveT > 0) ctx.scale(1.25, 0.82); else if (p.proneT > 0) ctx.scale(1.12, 0.9);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';

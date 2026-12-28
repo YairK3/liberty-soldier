@@ -136,7 +136,7 @@ function paintSoldierBody2(p, PS, w, ra, jh) {
   if (p.pack && !PS.lie) { const pn = 'pack-' + p.pack.id, pim = pimg(pn); if (pim) sol2Cell(ctx, pn, PS.i, pim); }
   ctx.restore();
   // the gun goes over the body: it was depth-tested against the body when it was baked, so hands and shoulder still cover it
-  { const gp = (G2.muzzle[1]) * K, dip = rl * 0.22; ctx.save(); ctx.translate(-kick + gx * K, 0);
+  { const gp = (G2.muzzle[1]) * K, dip = rl * 0.22; const po = feelPose(p); ctx.save(); ctx.translate(-kick + gx * K + po.gf, 0); if (po.gr) { ctx.translate(8 * K, gp); ctx.rotate(po.gr); ctx.translate(-8 * K, -gp); }
     if (dip) { ctx.translate(12 * K, gp); ctx.rotate(-dip); ctx.translate(-12 * K, -gp); } // the muzzle swings off line while he reloads
     ctx.rotate(-ang); ctx.scale(K, K); sol2Cell(ctx, 'gun-' + PS.gid, PS.i, PS.gim); ctx.restore(); }
   if (rk > 0.2 && !d.flame && !d.arc && !d.w2 && w.id !== 'rocket') { // muzzle flash at the baked muzzle
