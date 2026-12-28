@@ -7,6 +7,8 @@
 'use strict';
 (() => {
 const D = Math.PI / 180, TAU = Math.PI * 2, f = p25f;
+mat25('arSt', { col: '#5c5449', rough: 0.85, metal: 0.05, det: 'concrete', wear: 0.9, grime: 0.9 });
+mat25('arStD', { col: '#3c3732', rough: 0.8, metal: 0.05, det: 'concrete', wear: 0.7, grime: 0.9 });
 mat25('arGl', { col: '#1c4a55', rough: 0.35, det: 'none', wear: 0, emis: [0.03, 0.17, 0.2] });     // glyphs asleep
 mat25('arGlOn', { col: '#2a7f92', rough: 0.3, det: 'none', wear: 0, emis: [0.28, 1.05, 1.25] });   // glyphs lit
 mat25('arGlOff', { col: '#1b1d1e', rough: 0.6, det: 'none', wear: 0 });
@@ -33,32 +35,32 @@ function glyph(M, pos, rot, s, k, g) {
 const rubble = (M, r, n, R0, R1, m, S = 1, g = 'rub') => M.group(g, () => { for (let i = 0; i < n; i++) { const a = r() * TAU, d = R0 + r() * (R1 - R0), s = (2 + r() * 4.5) * S; M.box([Math.cos(a) * d, Math.sin(a) * d, s * 0.45], [s, s * (0.6 + r() * 0.4), s * 0.7], s * 0.15, { m: m[i % m.length], rot: [r() * 50 - 25, r() * 50 - 25, r() * 180], tint: 0.85 + r() * 0.3 }); } });
 
 /* ---------- Warden tuning stones ---------- */
-function plinth(M) { M.group('pl', () => { cham(M, [0, 0, 3], [31, 30, 4], 17, { m: 'obStoneD', disp: worn(1.4) }); cham(M, [0, 0, 10], [25, 24, 4], 14, { m: 'obStone', disp: worn(1.2, 0.25, 4) }); for (const s of [-1, 1]) M.box([s * 21, 20.5, 9], [3, 3, 6], 0.8, { m: 'obBronze', rot: [0, 0, s * -45] }); }); }
+function plinth(M) { M.group('pl', () => { cham(M, [0, 0, 3], [31, 30, 4], 17, { m: 'arStD', disp: worn(1.4) }); cham(M, [0, 0, 10], [25, 24, 4], 14, { m: 'arSt', disp: worn(1.2, 0.25, 4) }); for (const s of [-1, 1]) M.box([s * 21, 20.5, 9], [3, 3, 6], 0.8, { m: 'obBronze', rot: [0, 0, s * -45] }); }); }
 function men(v) { const M = new P25Model('men' + v), r = rng(11 + v); plinth(M);
-  const slab = (x, z0, z1, hx0, hx1, hy, lean, seed, o = {}) => { const n = Math.max(1, Math.round((z1 - z0) / 34)), h = (z1 - z0) / n / 2; at(M, [x, 0, 0], [0, lean, 0], () => { for (let i = 0; i < n; i++) { const k = (i + 0.5) / n, hx = hx0 + (hx1 - hx0) * k, z = z0 + h * (2 * i + 1); M.group('s' + seed + i, () => { cham(M, [0, 0, z], [hx, hy * (1 - 0.18 * k), h - 0.7], 6, { m: i % 2 ? 'obStoneD' : 'obStone', disp: worn(1.7, 0.17, seed + i * 3), ...o }, 1.4); if (i < n - 1) cham(M, [0, 0, z + h], [hx * 0.93, hy * (1 - 0.18 * k) * 0.93, 1.4], 6, { m: i === 0 ? 'obBronze' : 'obStoneD' }, 0.3); });
+  const slab = (x, z0, z1, hx0, hx1, hy, lean, seed, o = {}) => { const n = Math.max(1, Math.round((z1 - z0) / 34)), h = (z1 - z0) / n / 2; at(M, [x, 0, 0], [0, lean, 0], () => { for (let i = 0; i < n; i++) { const k = (i + 0.5) / n, hx = hx0 + (hx1 - hx0) * k, z = z0 + h * (2 * i + 1); M.group('s' + seed + i, () => { cham(M, [0, 0, z], [hx, hy * (1 - 0.18 * k), h - 0.7], 6, { m: i % 2 ? 'arStD' : 'arSt', disp: worn(1.7, 0.17, seed + i * 3), ...o }, 1.4); if (i < n - 1) cham(M, [0, 0, z + h], [hx * 0.93, hy * (1 - 0.18 * k) * 0.93, 1.4], 6, { m: i === 0 ? 'obBronze' : 'arStD' }, 0.3); });
       if (o.gl !== 0) M.group('g' + seed + i, () => glyph(M, [0, hy * (1 - 0.18 * k) + 0.2, z], [0, 0, 0], Math.min(hx * 0.5, 8), i + seed, 'arGl')); } }); };
-  if (v === 0) { slab(0, 13, 148, 21, 14, 17, 3, 1); at(M, [0, 0, 0], [0, 3, 0], () => M.group('cap', () => { cham(M, [0, 0, 150], [15.5, 14.5, 3], 6, { m: 'obBronze' }); M.cone([0, 0, 152], [0, 0, 172], 8, 1.4, { m: 'obStoneD', disp: worn(1.2, 0.3) }); }));
-    M.group('bite', () => M.ell([22, 6, 96], [11, 13, 12], { m: 'obStoneD', sub: 1, disp: worn(4, 0.3) })); }
+  if (v === 0) { slab(0, 13, 148, 21, 14, 17, 3, 1); at(M, [0, 0, 0], [0, 3, 0], () => M.group('cap', () => { cham(M, [0, 0, 150], [15.5, 14.5, 3], 6, { m: 'obBronze' }); M.cone([0, 0, 152], [0, 0, 172], 8, 1.4, { m: 'arStD', disp: worn(1.2, 0.3) }); }));
+    M.group('bite', () => M.ell([22, 6, 96], [11, 13, 12], { m: 'arStD', sub: 1, disp: worn(4, 0.3) })); }
   if (v === 1) { slab(0, 13, 62, 21, 19, 17, 0, 2); slab(-12.5, 62, 150, 7.4, 5.6, 14, -2.5, 5, { gl: 0 }); slab(12.5, 62, 128, 7.4, 6, 14, 2.5, 8, { gl: 0 }); // the fork
     M.group('fk', () => { cham(M, [0, 0, 64], [21, 18, 3.4], 7, { m: 'obBronze' }); M.box([-7.5, 0, 100], [0.7, 7, 32], 0.2, { m: 'arGl', rot: [0, -2.5, 0] }); M.box([7.8, 0, 94], [0.7, 7, 26], 0.2, { m: 'arGl', rot: [0, 2.5, 0] }); }); }
-  if (v === 2) { slab(0, 13, 94, 21, 17, 17, -4, 3); M.group('brk', () => { for (let i = 0; i < 4; i++) M.box([-14 + i * 8 - 6, (i % 2) * 8 - 4, 93 + i * 1.5], [5, 9, 7 + (i * 5) % 7], 1, { m: 'obStoneD', rot: [i * 14 - 20, 18 - i * 11, i * 30], disp: worn(2, 0.3) }); });
-    at(M, [35, 14, 9], [0, 78, 24], () => { M.group('fall', () => { cham(M, [0, 0, 6], [13, 11, 17], 5, { m: 'obStone', disp: worn(1.8, 0.2, 9) }, 1.2); glyph(M, [0, 11.2, 6], [0, 0, 0], 6, 2, 'arGl'); }); }); }
-  rubble(M, r, 9, 29, 43, ['obStone', 'obStoneD']); return M; }
+  if (v === 2) { slab(0, 13, 94, 21, 17, 17, -4, 3); M.group('brk', () => { for (let i = 0; i < 4; i++) M.box([-14 + i * 8 - 6, (i % 2) * 8 - 4, 93 + i * 1.5], [5, 9, 7 + (i * 5) % 7], 1, { m: 'arStD', rot: [i * 14 - 20, 18 - i * 11, i * 30], disp: worn(2, 0.3) }); });
+    at(M, [35, 14, 9], [0, 78, 24], () => { M.group('fall', () => { cham(M, [0, 0, 6], [13, 11, 17], 5, { m: 'arSt', disp: worn(1.8, 0.2, 9) }, 1.2); glyph(M, [0, 11.2, 6], [0, 0, 0], 6, 2, 'arGl'); }); }); }
+  rubble(M, r, 9, 29, 43, ['arSt', 'arStD']); return M; }
 function menDown() { const M = new P25Model('mendown'), r = rng(5); plinth(M); // snapped at the foot, lies along +x in three drums
-  M.group('st', () => { cham(M, [0, 0, 20], [19, 16, 9], 6, { m: 'obStone', disp: worn(3, 0.2) }); for (let i = 0; i < 4; i++) M.box([-10 + i * 7, i * 5 - 8, 30], [5, 5, 5], 1, { m: 'obStoneD', rot: [i * 20 - 30, i * 17 - 20, i * 40], disp: worn(1.6, 0.3) }); });
-  [[52, 2, 17, 15, 90, 3], [88, -5, 15, 14, 84, -9], [122, 4, 14, 12, 93, 14]].forEach(([x, y, hz, hx, ry, rz], i) => at(M, [x, y, hx * 0.72], [0, ry, rz], () => M.group('d' + i, () => { cham(M, [0, 0, 0], [hx, hx * 0.95, hz], 5, { m: i % 2 ? 'obStoneD' : 'obStone', disp: worn(1.9, 0.18, i * 5) }, 1.3); cham(M, [0, 0, -hz - 0.6], [hx * 0.9, hx * 0.86, 1.2], 5, { m: 'obBronze' }, 0.3); at(M, [-hx - 0.2, 0, 0], [0, 0, 90], () => glyph(M, [0, 0, 0], [0, 0, 0], 6, i, 'arGlOff')); })));
-  M.group('tip', () => M.cone([140, 6, 7], [156, 9, 4], 7, 1.4, { m: 'obStoneD', disp: worn(1.2, 0.3) }));
-  M.with({ g: 'rb' }, () => { for (let i = 0; i < 16; i++) { const x = 20 + r() * 130, y = (r() - 0.5) * 58, s = 2 + r() * 4; M.box([x, y, s * 0.4], [s, s * 0.8, s * 0.7], s * 0.15, { m: i % 2 ? 'obStone' : 'obStoneD', rot: [r() * 60, r() * 60, r() * 180] }); } });
+  M.group('st', () => { cham(M, [0, 0, 20], [19, 16, 9], 6, { m: 'arSt', disp: worn(3, 0.2) }); for (let i = 0; i < 4; i++) M.box([-10 + i * 7, i * 5 - 8, 30], [5, 5, 5], 1, { m: 'arStD', rot: [i * 20 - 30, i * 17 - 20, i * 40], disp: worn(1.6, 0.3) }); });
+  [[52, 2, 17, 15, 90, 3], [88, -5, 15, 14, 84, -9], [122, 4, 14, 12, 93, 14]].forEach(([x, y, hz, hx, ry, rz], i) => at(M, [x, y, hx * 0.72], [0, ry, rz], () => M.group('d' + i, () => { cham(M, [0, 0, 0], [hx, hx * 0.95, hz], 5, { m: i % 2 ? 'arStD' : 'arSt', disp: worn(1.9, 0.18, i * 5) }, 1.3); cham(M, [0, 0, -hz - 0.6], [hx * 0.9, hx * 0.86, 1.2], 5, { m: 'obBronze' }, 0.3); at(M, [-hx - 0.2, 0, 0], [0, 0, 90], () => glyph(M, [0, 0, 0], [0, 0, 0], 6, i, 'arGlOff')); })));
+  M.group('tip', () => M.cone([140, 6, 7], [156, 9, 4], 7, 1.4, { m: 'arStD', disp: worn(1.2, 0.3) }));
+  M.with({ g: 'rb' }, () => { for (let i = 0; i < 16; i++) { const x = 20 + r() * 130, y = (r() - 0.5) * 58, s = 2 + r() * 4; M.box([x, y, s * 0.4], [s, s * 0.8, s * 0.7], s * 0.15, { m: i % 2 ? 'arSt' : 'arStD', rot: [r() * 60, r() * 60, r() * 180] }); } });
   return M; }
 function stub(v) { const M = new P25Model('stub' + v), r = rng(31 + v);
-  if (v === 0) { cham(M, [0, 0, 11], [22, 17, 13], 7, { m: 'obStone', disp: worn(2, 0.18) }, 1.4); M.ell([14, -6, 26], [12, 14, 9], { m: 'obStone', sub: 1, disp: worn(4, 0.3) }); cham(M, [0, 0, 14], [22.8, 17.8, 1.6], 7, { m: 'obBronze' }); glyph(M, [-6, 17.4, 7], [0, 0, 0], 5, 1, 'arGl'); }
-  if (v === 1) { at(M, [-4, 0, 11], [0, 68, 18], () => { cham(M, [0, 0, 0], [13, 12, 24], 5, { m: 'obStoneD', disp: worn(2, 0.18, 7) }, 1.4); cham(M, [0, 0, 13], [13.6, 12.6, 1.4], 5, { m: 'obBronze' }); glyph(M, [0, 12.3, 0], [0, 0, 0], 6, 3, 'arGl'); }); M.box([13, 13, 5], [9, 6, 6], 1, { m: 'obStone', rot: [10, 14, 30], disp: worn(1.8, 0.2) }); }
-  if (v === 2) { for (const [x, y, z, h, rz, m] of [[-9, -5, 9, [12, 10, 10], 12, 'obStone'], [11, 4, 7, [10, 12, 8], -24, 'obStoneD'], [-3, -3, 24, [10, 9, 6], 40, 'obStoneD']]) M.box([x, y, z], h, 1.4, { m, rot: [4, -5, rz], disp: worn(2, 0.2, z), g: 'b' + z }); M.tor([4, 14, 8], 9, 1.6, { m: 'obBronze', rot: [72, 0, 12] }); }
-  rubble(M, r, 8, 18, 32, ['obStone', 'obStoneD'], 0.9); return M; }
+  if (v === 0) { cham(M, [0, 0, 11], [22, 17, 13], 7, { m: 'arSt', disp: worn(2, 0.18) }, 1.4); M.ell([14, -6, 26], [12, 14, 9], { m: 'arSt', sub: 1, disp: worn(4, 0.3) }); cham(M, [0, 0, 14], [22.8, 17.8, 1.6], 7, { m: 'obBronze' }); glyph(M, [-6, 17.4, 7], [0, 0, 0], 5, 1, 'arGl'); }
+  if (v === 1) { at(M, [-4, 0, 11], [0, 68, 18], () => { cham(M, [0, 0, 0], [13, 12, 24], 5, { m: 'arStD', disp: worn(2, 0.18, 7) }, 1.4); cham(M, [0, 0, 13], [13.6, 12.6, 1.4], 5, { m: 'obBronze' }); glyph(M, [0, 12.3, 0], [0, 0, 0], 6, 3, 'arGl'); }); M.box([13, 13, 5], [9, 6, 6], 1, { m: 'arSt', rot: [10, 14, 30], disp: worn(1.8, 0.2) }); }
+  if (v === 2) { for (const [x, y, z, h, rz, m] of [[-9, -5, 9, [12, 10, 10], 12, 'arSt'], [11, 4, 7, [10, 12, 8], -24, 'arStD'], [-3, -3, 24, [10, 9, 6], 40, 'arStD']]) M.box([x, y, z], h, 1.4, { m, rot: [4, -5, rz], disp: worn(2, 0.2, z), g: 'b' + z }); M.tor([4, 14, 8], 9, 1.6, { m: 'obBronze', rot: [72, 0, 12] }); }
+  rubble(M, r, 8, 18, 32, ['arSt', 'arStD'], 0.9); return M; }
 
 /* ---------- Warden thumper: a ram of dark stone and bronze under a crown of three pylons ----------
    lift 0..1 = how far up the ram is; st 0 asleep, 1 running, 2 burnt out */
-function thump(lift, st) { const M = new P25Model('th' + st + '_' + lift), g = ['arGl', 'arGlOn', 'arGlOff'][st], S = st === 2 ? 'arChar' : 'obStone', SD = st === 2 ? 'arChar' : 'obStoneD', B = st === 2 ? 'arCharB' : 'obBronze', z = lift * 30;
+function thump(lift, st) { const M = new P25Model('th' + st + '_' + lift), g = ['arGl', 'arGlOn', 'arGlOff'][st], S = st === 2 ? 'arChar' : 'arSt', SD = st === 2 ? 'arChar' : 'arStD', B = st === 2 ? 'arCharB' : 'obBronze', z = lift * 30;
   M.group('base', () => { cham(M, [0, 0, 3], [29, 28, 4], 16, { m: SD, disp: worn(1, 0.25) }); cham(M, [0, 0, 9], [23, 22, 3], 13, { m: S, disp: worn(0.8, 0.25) }); M.cyl([0, 0, 11], [0, 0, 14.5], 15, 0.8, { m: B }); M.cyl([0, 0, 13], [0, 0, 18], 12, 0, { m: 'obInk', sub: 1 }); M.tor([0, 0, 12.2], 18, 0.9, { m: g }); });
   M.group('bg', () => { for (const x of [-15, 0, 15]) M.box([x, 27.6 - Math.abs(x) * 0.12, 3.4], [4.6, 0.8, 1.1], 0.2, { m: g }); });
   const pyl = (a, k, tilt) => at(M, [0, 0, 0], [0, 0, a], () => at(M, [0, 0, 0], [0, tilt, 0], () => { M.group('p' + a, () => { M.box([22, 0, 27], [5.2, 7, 18], 1.2, { m: S, rot: [0, -5, 0], disp: worn(0.8, 0.3) }); M.box([20.4, 0, 47], [5.6, 7.4, 2], 0.6, { m: B, rot: [0, -5, 0] }); if (k) { M.box([18.6, 0, 66], [4.4, 5.8, 18], 1.1, { m: SD, rot: [0, -7, 0], disp: worn(0.8, 0.3) }); M.box([15.6, 0, 86], [6, 6.4, 3], 0.8, { m: B, rot: [0, -7, 0] }); } });
@@ -74,18 +76,18 @@ function thump(lift, st) { const M = new P25Model('th' + st + '_' + lift), g = [
 /* ---------- flat Warden work: the seal, slabs, a torn furrow ---------- */
 function seal() { const M = new P25Model('seal'), r = rng(77); // 3 rings of slabs round a sunken heart where the worm broke through
   const ring = (R0, R1, n, m, z) => { for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * 360, R = (R0 + R1) / 2, w = Math.PI * R / n - 0.9, miss = r(); if (R1 > 60 && miss < 0.1) continue; const lift = r() < 0.22 ? r() * 9 - 4 : 0;
-      at(M, [0, 0, 0], [0, 0, a], () => M.box([R + (r() - 0.5) * 2, (r() - 0.5) * 1.6, z - 1.6 + (r() - 0.5) * 0.9], [(R1 - R0) / 2 - 0.8, w, 2], 0.6, { m: r() < 0.25 ? 'obStoneD' : m, tint: 0.72 + r() * 0.3, rot: [lift, -lift * 0.7, 0], disp: worn(0.9, 0.12, i), g: 'r' + R0 + (i >> 2) })); } };
-  ring(112, 140, 30, 'obStone', 0.6); ring(80, 110, 22, 'obStoneD', 0.9); ring(50, 78, 14, 'obStone', 1);
+      at(M, [0, 0, 0], [0, 0, a], () => M.box([R + (r() - 0.5) * 2, (r() - 0.5) * 1.6, z - 1.6 + (r() - 0.5) * 0.9], [(R1 - R0) / 2 - 0.8, w, 2], 0.6, { m: r() < 0.25 ? 'arStD' : m, tint: 0.72 + r() * 0.3, rot: [lift, -lift * 0.7, 0], disp: worn(0.9, 0.12, i), g: 'r' + R0 + (i >> 2) })); } };
+  ring(112, 140, 30, 'arSt', 0.6); ring(80, 110, 22, 'arStD', 0.9); ring(50, 78, 14, 'arSt', 1);
   M.group('ln', () => { M.tor([0, 0, 1.2], 111, 0.9, { m: 'obBronze' }); M.tor([0, 0, 1.4], 79, 0.8, { m: 'arGl' }); });
   for (let i = 0; i < 6; i++) { const a = i * 60 + 12, x = Math.cos(a * D) * 95, y = Math.sin(a * D) * 95; at(M, [x, y, 2.2], [-90, 0, a + 90], () => M.group('gl' + i, () => glyph(M, [0, 0, 0], [0, 0, 0], 8, i, 'arGl'))); }
   M.group('pit', () => { M.cone([0, 0, -8], [0, 0, 0.6], 30, 44, { m: 'arAshD', disp: worn(6, 0.12) }); });
-  for (let i = 0; i < 22; i++) { const a = r() * TAU, d = 30 + r() * 24, s = 5 + r() * 7; M.box([Math.cos(a) * d, Math.sin(a) * d, 0.5], [s, s * 0.7, 3], 0.7, { m: i % 3 ? 'obStoneD' : 'obStone', rot: [r() * 40 - 20, r() * 40 - 20, r() * 180], tint: 0.65 + r() * 0.3, disp: worn(1.5, 0.2, i), g: 'br' + (i >> 3) }); }
+  for (let i = 0; i < 22; i++) { const a = r() * TAU, d = 30 + r() * 24, s = 5 + r() * 7; M.box([Math.cos(a) * d, Math.sin(a) * d, 0.5], [s, s * 0.7, 3], 0.7, { m: i % 3 ? 'arStD' : 'arSt', rot: [r() * 40 - 20, r() * 40 - 20, r() * 180], tint: 0.65 + r() * 0.3, disp: worn(1.5, 0.2, i), g: 'br' + (i >> 3) }); }
   return M; }
 function pave(v) { const M = new P25Model('pave' + v), r = rng(41 + v); // a patch of three to five slabs, one row of the ring, long side along y
   for (let i = 0; i < 5; i++) { if (v === 1 && i === 3) continue; if (v === 2 && (i === 0 || i === 2)) continue; const t = v === 2 ? r() * 12 - 6 : r() * 3 - 1.5;
-    M.box([(r() - 0.5) * 3, -44 + i * 22, -0.9 + r() * 0.8], [19 - r() * 2, 10, 2], 0.7, { m: r() < 0.35 ? 'obStoneD' : 'obStone', tint: 0.66 + r() * 0.3, rot: [t, t * 0.6, (r() - 0.5) * (v === 2 ? 16 : 3)], disp: worn(1.2, 0.13, i * 7 + v), g: 's' + (i >> 1) }); }
+    M.box([(r() - 0.5) * 3, -44 + i * 22, -0.9 + r() * 0.8], [19 - r() * 2, 10, 2], 0.7, { m: r() < 0.35 ? 'arStD' : 'arSt', tint: 0.66 + r() * 0.3, rot: [t, t * 0.6, (r() - 0.5) * (v === 2 ? 16 : 3)], disp: worn(1.2, 0.13, i * 7 + v), g: 's' + (i >> 1) }); }
   M.group('cr', () => { const c = (x0, y0, x1, y1) => M.cap([x0, y0, 1.4], [x1, y1, 1.4], 0.7, { m: 'arAshD', sub: 1 }); }); if (v === 0) { M.group('g', () => at(M, [0, 0, 1.4], [-90, 0, 90], () => glyph(M, [0, 0, 0], [0, 0, 0], 7, 1, 'arGl'))); }
-  for (let i = 0; i < 7; i++) { const s = 1.5 + r() * 3; M.box([r() * 44 - 22, r() * 100 - 50, 0.4], [s, s, s * 0.7], 0.3, { m: 'obStoneD', rot: [r() * 40, r() * 40, r() * 180], g: 'x' }); }
+  for (let i = 0; i < 7; i++) { const s = 1.5 + r() * 3; M.box([r() * 44 - 22, r() * 100 - 50, 0.4], [s, s, s * 0.7], 0.3, { m: 'arStD', rot: [r() * 40, r() * 40, r() * 180], g: 'x' }); }
   return M; }
 function fur() { const M = new P25Model('fur'), r = rng(9); // the ground thrown up where it passed: two broken ridges and a dark cleft, along x
   M.group('mid', () => M.ell([0, 0, -1.6], [66, 13, 2.6], { m: 'arAshD', disp: worn(3, 0.16) }));
