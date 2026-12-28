@@ -1,4 +1,4 @@
-// Every [E] prompt and name plate shows up in both views, markers stay off the HUD panels and glide. node tests/markers.mjs [out-dir for stills]
+// Every [E] prompt and name plate shows up in both views, markers stay off the HUD panels and glide. node tests/markers.mjs [out-dir for stills] [case,...]
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { game } from './harness.mjs';
@@ -32,7 +32,7 @@ const CASES = [
   ['sabotage', 'fuse', () => { const o = G.world.sabotage.nodes[1]; at(o.x, o.y + 40); }, 'UNSEEN', 1],
   [1, 'pad', () => { __g.win(); const e = G.world.extract; at(e.term.x + 10, e.term.y + 30); }, 'CALL EXTRACTION'],
 ];
-const bad = [];
+const only = process.argv[3] && process.argv[3].split(','), bad = [];
 for (const view of ['25d', 'top']) {
   const page = await fx.open(view === '25d' ? '?view=25d&canvas2d' : '?canvas2d');
   await page.evaluate(() => {
@@ -44,6 +44,7 @@ for (const view of ['25d', 'top']) {
   });
   let cur = null;
   for (const [mission, name, fn, want, use] of CASES) {
+    if (only && !only.includes(name)) continue;
     if (mission !== cur) {
       cur = mission;
       const lvl = await page.evaluate(async m => {

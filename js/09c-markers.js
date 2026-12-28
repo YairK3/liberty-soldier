@@ -189,7 +189,7 @@ function drawMarkers() {
       } else { show = show && t.hid && t.kind !== 'tag' && t.kind !== 'beacon' && t.dist > 120 && t.dist < 1400 && !wlNear(x, y, 90 * k); my = y; if (t.tier > 0) txt = navDist(t.dist); want = 0.8; }
     } else {
       if (t.tier === 0 && !prim) { const fresh = now - t.born < 5000; show = show && (t.dist < 700 || fresh); want = 0.72; if (fresh) { name = t.name; txt = navDist(t.dist); } }
-      else if (prim) { show = show && (t.prog >= 0 || t.dist > 70); name = t.name; txt = t.prog >= 0 ? Math.floor(t.prog * 100) + '%' : navDist(t.dist); }
+      else if (prim) { show = show && (t.prog >= 0 || t.dist > 70) && !(x > 0 && x < VW && y > 0 && y < VH && wlNear(x, y, 150 * k)); name = t.name; txt = t.prog >= 0 ? Math.floor(t.prog * 100) + '%' : navDist(t.dist); }
       else { want = 0.92; if (t.kind === 'sample' || t.kind === 'gear') name = t.name; if (t.kind !== 'beacon' && !(t.kind === 'nest' && nestDist)) txt = navDist(t.dist); if (show && t.kind === 'nest') nestDist = true; }
       if (show && !prim) for (const q of L) { if (q === t) break; if (q !== MRK.prim && q.kind === t.kind && q.mode === 1 && q.live && !q.lead && q.want > 0 && t.kind !== 'beacon' && Math.hypot(q.px - mx, q.py - my) < (t.lead0 === q ? 130 : 96) * k) { t.lead = q; break; } }
     }
