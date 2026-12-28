@@ -3,7 +3,7 @@
 
    1. BODIES. explode() deals its damage and then calls blaBodies(x, y, r, bz), which pushes everybody who is still standing:
         inside the radius    light units are thrown (launchBug, 04k), heavies are shoved and rock on their feet
-        the rim, r .. 1.4 r  light units are knocked off their feet: a slam without damage (once per BLA_K.cd s each)
+        the rim, r .. 1.3 r  light units are knocked off their feet: a slam without damage (once per BLA_K.cd s each)
         out to ~2 r          they flinch and duck for a third of a second; nothing but a pose
       The push travels: whoever stands further out goes a few hundredths of a second later (BLA.q), so a crowd goes over like
       a wave. A thrown body knocks over the light units it hits (blaDomino, capped). Loose things jump too: bodies, dropped
@@ -18,8 +18,8 @@
       Light hits never take control away: they move the drawing, the picture and a few units of ground, nothing else. */
 const BLA_K = {
   wave: 1900, near: 55,             // speed of the push through a crowd (units/s); closer than this it is instant
-  rim: 1.4, duck: 2.1, reach: 170,  // times the radius; and never further than this many units past it
-  cd: 1.4, dom: 7,                  // s before the same unit can be slammed again; bodies one blast may bowl over
+  rim: 1.3, duck: 2.1, reach: 170,  // times the radius; and never further than this many units past it
+  cd: 1.4, dom: 5,                  // s before the same unit can be slammed again; bodies one blast may bowl over
   flatUp: 0.68, flatGo: 0.62,       // without heights the throw is lower and shorter: there it adds to the control a blast had, instead of replacing it
   roll: 0.26, rollV: 235, rollStam: 0.12, up: 0.2,
 };
@@ -311,6 +311,6 @@ function blaOverlay() {
   }
   const p = G.player, ga = ctx.globalAlpha;
   if (BLA.shockT > 0) { const k = clamp(BLA.shockT / BLA.shockMax, 0, 1); ctx.globalAlpha = 0.6 * SAVE.acc.flash * BLA.shockK * k * k * (3 - 2 * k); ctx.fillStyle = BLA.vig; ctx.fillRect(0, 0, VW, VH); }
-  if (BLA.beat > 0 && !p.dead) { const k = BLA.beat / 0.26; ctx.globalAlpha = (0.14 + 0.2 * (1 - p.hp / 35)) * k * k * Math.max(0.35, SAVE.acc.flash); ctx.fillStyle = hurtVig; ctx.fillRect(0, 0, VW, VH); }
+  if (BLA.beat > 0 && !p.dead) { const k = BLA.beat / 0.26; ctx.globalAlpha = (0.14 + 0.2 * (1 - p.hp / 35)) * k * k * SAVE.acc.flash; ctx.fillStyle = hurtVig; ctx.fillRect(0, 0, VW, VH); }
   ctx.globalAlpha = ga;
 }
