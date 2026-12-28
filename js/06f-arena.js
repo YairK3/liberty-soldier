@@ -9,14 +9,14 @@
    lows       low solid heaps round the rim.
    items      { k: 'thumper' } Warden thumper: E starts it, for THUMP_ON s it pounds the ground and the worm hunts it instead of the soldier
               (arenaLure swaps the target while it hunts). When the worm is above the ground within REACH the thumper discharges:
-              bossStagger. Then it recharges; after two discharges it is burnt out.
+              bossStagger (LURED: a worm that came for it can't miss it by rising a little way off). Then it recharges; after two discharges it is burnt out.
               { k: 'tank' } coolant tank: shots and blasts wear it down (arenaBullet, arenaBlast). It bursts into a freezing cloud
               (A.clouds): a boss within REACH is staggered and B.brittle runs (coloArmour: front armour gone), small enemies freeze,
               the soldier is chilled.
               { k: 'rack' } supply rack: E refills magazines, grenades and a stim, then restocks.
    Runtime    arenaStart (coloStart), updateArena (updateColossi), arenaInteract (objInteract). Markers arenaPoints, arenaMini,
               arenaTactical, card line arenaHint. Drawing and ground dressing are in 07t-arena-art.js. */
-const ARENA = { R: 660, EDGE: 800, REACH: 200, THUMP_ON: 12, THUMP_CD: 75, THUMP_SKIP: 20, THUMP_USES: 2, STAG: 5, BRITTLE: 10, TANK_HP: 260, CLOUD_R: 190, CLOUD_T: 6, RACK_CD: 60 };
+const ARENA = { R: 660, EDGE: 800, REACH: 200, LURED: 330, THUMP_ON: 12, THUMP_CD: 75, THUMP_SKIP: 20, THUMP_USES: 2, STAG: 5, BRITTLE: 10, TANK_HP: 260, CLOUD_R: 190, CLOUD_T: 6, RACK_CD: 60 };
 
 /* ---------- world ---------- */
 function arenaIn(w, x, y, pad) { const A = w.arena; return !!A && d2(x, y, A.x, A.y) < (A.R + (pad || 0)) ** 2; }
@@ -82,7 +82,7 @@ function genArena(w, level) {
 /* ---------- runtime ---------- */
 function arenaStart(w) {
   const A = w.arena; if (!A) return;
-  A.clouds = []; A.rings = []; A.hint = 0; A.t = 0;
+  A.clouds = []; A.rings = []; A.lab = []; A.hint = 0; A.t = 0;
   for (const q of A.stones.concat(A.items)) if (q.down) { indexRock(w, q); q.down = false; }
   A.downN = 0;
   for (const q of A.stones) { q.hits = 0; q.hitT = 0; q.fallT = 0; }
@@ -92,13 +92,14 @@ function arenaStart(w) {
 }
 function arenaBoss() { for (const B of G.colossi || []) if (!B.dead && G.world.arena && B.kind === G.world.arena.kind) return B; return null; }
 /* the target the boss hunts: a pounding thumper instead of the soldier, while it is still tunnelling (from updateColossi) */
-const ARENA_PREY = { x: 0, y: 0, vx: 0, vy: 0, r: 10, dead: false, dropT: 0, hp: 1 };
-function arenaLure(B, p) {
-  const A = G.world.arena; if (!A || B.kind !== 'worm' || B.state !== 'hunt') return p;
+const ARENA_PREY = { x: 0, y: 0, vx: 0, vy: 0, r: 10, dead: false, dropT: 0, ragT: 0, jumpT: 0, diveT: 0, hp: 1 };
+/* B.lure = the same spot for the worm's own code ({ x, y, t }), B.lureQ = the thumper it is going for. null = hunt the soldier */
+function arenaLure(B) {
+  const A = G.world.arena; if (!A || !A.clouds || B.kind !== 'worm' || B.state !== 'hunt') return null;
   let best = null, bd = 1e12;
   for (const q of A.items) if (q.k === 'thumper' && q.on > 0) { const d = d2(q.x, q.y, B.x, B.y); if (d < bd) { bd = d; best = q; } }
-  if (!best) return p;
-  ARENA_PREY.x = best.x; ARENA_PREY.y = best.y; return ARENA_PREY;
+  B.lureQ = best; if (!best) return null;
+  if (!B.lure) B.lure = { x: 0, y: 0, t: 0 }; B.lure.x = ARENA_PREY.x = best.x; B.lure.y = ARENA_PREY.y = best.y; B.lure.t = 0.3; return ARENA_PREY;
 }
 function arenaNear(B, q, R) { // is any of the boss that stands on the ground this close?
   if (B.kind !== 'worm') return d2(B.x, B.y, q.x, q.y) < (R + 20) ** 2;
@@ -159,7 +160,7 @@ function thumperStep(A, q, B, p, dt, hi) {
     AU.play('mechstep', 0, q.x, q.y); const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < 500) G.shake = Math.max(G.shake, 3 * (1 - d / 500));
     for (let i = 0; i < (hi ? 8 : 4); i++) { const a = Math.random() * TAU, s = rand(60, 130), o = part(q.x + Math.cos(a) * 22, q.y + Math.sin(a) * 22, Math.cos(a) * s, Math.sin(a) * s, rand(0.6, 1), rand(8, 13), 'rgba(' + hexRgb(G.world.pal.ground) + ',.35)', 0.92, 20); o.kind = 3; o.ang = a; }
   }
-  if (B && B.awake && arenaNear(B, q, ARENA.REACH) && bossStagger(B, ARENA.STAG, 'Thumper hit')) { thumperBurst(A, q, B); return; }
+  if (B && B.awake && arenaNear(B, q, B.lureQ === q ? ARENA.LURED : ARENA.REACH) && bossStagger(B, ARENA.STAG, 'Thumper hit')) { thumperBurst(A, q, B); return; }
   if (q.on <= 0) { q.on = 0; q.cd = ARENA.THUMP_SKIP; msg('Thumper wound down', '#9fb6c8'); AU.play('empty'); }
 }
 function thumperBurst(A, q, B) {

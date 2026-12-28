@@ -213,7 +213,7 @@ function updateColossi(dt) {
       }
     }
     bossTick(B, dt);
-    if (B.kind === 'worm') updateWorm(B, dt, arenaLure(B, p), alive); // a running thumper draws it (06f)
+    if (B.kind === 'worm') updateWorm(B, dt, arenaLure(B) || p, alive); // a running thumper draws it (06f)
     else if (B.kind === 'foundry') updateFoundry(B, dt, p, alive);
     else updateFermata(B, dt, p, alive);
     for (const a of B.parts) if (a.hp > 0) n++;
