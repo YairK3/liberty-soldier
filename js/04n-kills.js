@@ -13,7 +13,7 @@
       A dead alien object is only kept for that long. Drawing never touches the simulation; G.t is the only clock.
    3. Pieces (KILL.P): a gibbed bug's head, abdomen and legs, cut from its living atlases, thrown, then lying about for KILL.pieceT.
    4. The reward: killBeat (hitstop and tick by how many died together), and one cue when the last enemy of a fight is down (killStep).
-   Crowds: 32 beats, 84 pieces and 6 gibs per 0.2 s at most; whatever is over the limit is simply a corpse. No allocation after start-up. */
+   Crowds: 32 beats, 84 pieces and 6 gibs per 0.2 s (3 from blasts) at most; whatever is over the limit is simply a corpse. No allocation after start-up. */
 const KILL = { force: null, reg: false, G: [], P: [], pi: 0, n: 0, dust: 0, world: null,
   beatT: -9, beatN: 0, chime: 0, gibT: -9, gibN: 0, fight: 0, fightT: -9, corpseT: 0,
   max: 32, pieces: 84, pieceT: 9 };
@@ -33,7 +33,7 @@ function killKind(a, dmg, kx, ky, quiet, pen, kind) {
   if (killHeavy(a)) return 'heavy';
   if (a.d.fly) return 'fall';
   if (quiet) return a.air ? 'drop' : k ? 'crush' : a.slow > 0 && !(a.burn > 0) ? 'gas' : 'burn';
-  if (!k || (Math.abs(k - 900) < 0.5 && pen >= 3)) return over > 1.3 && killGibs(a) ? 'gib' : 'blast'; // explode(): knock 900, or none at its very centre
+  if (!k || (Math.abs(k - 900) < 0.5 && pen >= 3)) return over > 1.3 && killGibs(a) && (!k || KILL.gibN % 2 === 0) ? 'gib' : 'blast'; // explode(): knock 900, or none at its very centre. Every second one flies whole
   if (pen == null) return a.burn > 0 || (k > 340 && k < 480) ? 'burn' : 'crush'; // flames push with their own speed (WEAPONS.flame)
   const w = !G.ally && p.weapons && p.weapons[p.cur], near = d2(a.x, a.y, p.x, p.y);
   if (w && w.def.pellets && near < 200 * 200) return near < 85 * 85 && a.r < 16 && Math.random() < 0.4 && killGibs(a) ? 'gib' : 'back';
