@@ -57,7 +57,7 @@ function pl25Soldier(p) {
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) P.fl = 0.4;
   const rk = d.rate ? clamp((p.fireT - d.rate + 0.06) / 0.06, 0, 1) : 0, kick = rk * (1 + (d.recoil || 1) * 0.4), rl = p.reloadT > 0 ? Math.sin((1 - p.reloadT / (p.reloadMax || d.reload)) * Math.PI) : 0;
   if (lie) { // on his front, the gun ahead of him
-    const c = Math.cos(ra), s = Math.sin(ra); P.a = 1; pl25Cell(body, i, 0, 0, 0, col);
+    const c = Math.cos(ra), s = Math.sin(ra); P.a = 1; pl25Cell(body, i, 0, 0, 0, col); gearRun('body25', i + 32, 0, 0, 0); // gear packs (02c): plates over the body
     if (!P.shade && !(p.ragT > 0)) pl25Cell(gun, i, c * (13.5 - kick), s * (13.5 - kick), -29);
     pl25End(); if (!P.shade) sol25Pack(p, z); return true;
   }
@@ -69,11 +69,11 @@ function pl25Soldier(p) {
   const pack = () => { const cr = carrying(), id = cr === G.world.blackbox && cr ? 'blackbox' : p.pack ? p.pack.id : 'field', n = 'kit-pack-' + id; if (pl25Ok(n)) pl25Cell(n, i, bx, by, bob, col);
     if (cr && cr !== G.world.blackbox) { const o = cr.shell ? 'prop-shell' : 'obj-core'; if (pl25Ok(o)) pl25Cell(o, cr.shell ? pl25Yaw(a + Math.PI / 2, 16) : Math.floor(G.t * 6) % 8, bx - ca * 15, by - sa * 15, bob + (cr.shell ? 36 : 22), null, cr.shell ? 1 : 0.85); } };
   if (front) { cape(); pack(); } // facing the camera: what hangs on his back is behind him
-  pl25Cell(legs, li, 0, 0, 0, col); pl25Cell(body, i, bx, by, bob, col);
+  pl25Cell(legs, li, 0, 0, 0, col); pl25Cell(body, i, bx, by, bob, col); if (front) gearRun('body25', i, bx, by, bob);
   const drawGun = () => { // recoil slides it back into the shoulder, a reload dips it and swings the muzzle off line
     if (swing) { sol25Melee(p, a, bob); return; }
     const gi = rl > 0.1 ? (i + Math.round(rl * 1.6) + 32) % 32 : i; pl25Cell(gun, gi, -ca * kick * 1.6, -sa * kick * 1.6, bob - rl * 2.6); };
-  if (!front) { drawGun(); cape(); pack(); } else drawGun();
+  if (!front) { drawGun(); cape(); gearRun('body25', i, bx, by, bob); pack(); } else drawGun();
   if (p.pack && p.pack.id === 'pavise' && pl25Ok('kit-pavise')) { P.fl = p.pack.hitT > 0 ? 0.6 : 0; if (p.pack.sh > 0) pl25Cell('kit-pavise', i, bx, by, bob, col); P.fl = 0; }
   if (p.pack && p.pack.id === 'jump' && p.jumpT > 0) sol25Flames(a, bob);
   if (CM.ready && pl25Ok('kit-beacon')) pl25Cell('kit-beacon', 0, ca * 12 + sa * 10, sa * 12 - ca * 10, bob + 33, 'rgb(' + catRgb(CM.ready) + ')', 0.7); // the beacon in his off hand
@@ -110,6 +110,6 @@ function sol25Pack(p, z) {
 }
 function pl25Dead(p) {
   const n = 'sol-dead-' + sol25Wt(); if (!pl25Ok(n)) return false; const k = Math.min(1, (G.t - p.deadT) / 0.25);
-  pl25Begin(p.deadX, p.deadY, 0); PL25.a = 0.4 + 0.6 * k; PL25.ga = 0.3; pl25Cell(n, pl25Yaw(p.deadAng, 16), 0, 0, 0, armourTrim()); pl25End();
+  pl25Begin(p.deadX, p.deadY, 0); PL25.a = 0.4 + 0.6 * k; PL25.ga = 0.3; pl25Cell(n, pl25Yaw(p.deadAng, 16), 0, 0, 0, armourTrim()); gearRun('body25', 64 + pl25Yaw(p.deadAng, 16), 0, 0, 0); pl25End();
 }
 pl25Shadows('drawPlayer');

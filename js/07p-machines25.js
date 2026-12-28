@@ -134,7 +134,7 @@ function pl25Gunner(p, e, a, i, back) {
   if (P.shade) { P.a = 0.75; pl25Cell(legs, pl25Yaw(a, 16), bx, by, 0); pl25Cell(body, i, bx, by, z); pl25End(); sol25Pack(p, 0); return; }
   P.solT = G.t; if (p.inv > 0 && Math.sin(G.t * 30) > 0) P.fl = 0.4;
   const id = p.pack ? p.pack.id : 'field', n = 'kit-pack-' + id, hang = () => { if (pl25Ok(SOL25_CAPE[0])) pl25Cell(SOL25_CAPE[0], i, bx, by, z, col); if (pl25Ok(n)) pl25Cell(n, i, bx, by, z, col); };
-  if (!back && sa > 0.05) hang(); pl25Cell(legs, pl25Yaw(a, 16), bx, by, 0, col); pl25Cell(body, i, bx, by, z, col); if (back || sa <= 0.05) hang();
+  if (!back && sa > 0.05) hang(); pl25Cell(legs, pl25Yaw(a, 16), bx, by, 0, col); pl25Cell(body, i, bx, by, z, col); if (back || sa <= 0.05) hang(); gearRun('body25', i, bx, by, z);
   pl25End(); sol25Pack(p, 0);
 }
 

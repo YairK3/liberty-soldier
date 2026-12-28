@@ -132,7 +132,7 @@ function paintSoldierBody2(p, PS, w, ra, jh) {
   if (tilt) { ctx.translate(4, 3); ctx.rotate(tilt); ctx.translate(-4, -3); }
   if (tw) ctx.rotate(tw);
   ctx.save(); ctx.translate(-kick * 0.35, 0); ctx.rotate(-ang); ctx.scale(K, K);
-  sol2Cell(ctx, PS.body, PS.i, PS.bim); sol2TrimDraw(ctx, PS.body, PS.i, PS.col);
+  sol2Cell(ctx, PS.body, PS.i, PS.bim); sol2TrimDraw(ctx, PS.body, PS.i, PS.col); gearRun('body2d', ctx, PS.lie ? PS.i + 32 : PS.i, PS.col); // gear packs (02c)
   if (p.pack && !PS.lie) { const pn = 'pack-' + p.pack.id, pim = pimg(pn); if (pim) sol2Cell(ctx, pn, PS.i, pim); }
   ctx.restore();
   // the gun goes over the body: it was depth-tested against the body when it was baked, so hands and shoulder still cover it

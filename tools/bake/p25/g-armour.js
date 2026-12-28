@@ -1,6 +1,6 @@
 /* Armour add-ons (js/05g-armour.js): one small atlas per set, drawn over the soldier's body, so the big body sheets stay shared by weight class.
    Bake: node tools/bake/p25-run.mjs g-armour with=soldier     arm-<id>: 32 yaws standing, 32 prone, 16 fallen (meta: prone, dead = first cell)
-         node tools/bake/p25-run.mjs g-armtop with=soldier,g-armour     arm-<id>-top: 32 yaws from straight above + 32 prone, for the top-down soldier and the menu
+         node tools/bake/p25-run.mjs g-armtop with=soldier,g-armour     arm-<id>-top: 32 yaws from straight above + 32 prone, for the top-down soldier and the menu (rename arm-<id>-top-t.webp to arm-<id>-top-trim.webp; not fitted)
    Every part is cut by the soldier's own body (occ), so it can go over the body sprite and still hide behind head and arms.
    shoulders(M) builds in the body's frame, head(M) in the helmet's frame (its centre is 0,0,0, about 6 across). Materials with trim: 1 take the trim colour. */
 'use strict';
