@@ -82,7 +82,7 @@ function panelWeapon(p, dt) {
   HUD.set('shFill', 'width', (pk && pk.id === 'shieldpack' ? pk.sh / pk.maxSh * 100 : 0).toFixed(1) + '%');
   HUD.set('wpn', 'cls', p.dead ? 'dead' : (hp < 35 ? 'low' : hp < 60 ? 'hurt' : '') + (p.healT > 0 ? ' heal' : ''));
   { const dc = injDollCls(p); if (HUD.dollCls !== dc) { HUD.dollCls = dc; $('doll').setAttribute('class', dc); } } // an SVG: className is read-only
-  HUD.set('wState', 'html', p.dead ? '' : (p.bleed > 0 ? pnNote('BLEEDING ' + Math.ceil(p.bleed) + 's', 'r bl') : '') + (inj.leg ? pnNote('LEG HURT', 'r') : '') + (inj.arm ? pnNote('ARM HURT', 'r') : '') + (p.windDown ? pnNote('WINDED', 'c') : ''));
+  HUD.set('wState', 'html', p.dead ? '' : pnBleed(p) + (inj.leg ? pnNote('LEG HURT', 'r') : '') + (inj.arm ? pnNote('ARM HURT', 'r') : '') + (p.windDown ? pnNote('WINDED', 'c') : ''));
   const st = clamp(p.stam, 0, 1);
   HUD.set('stFill', 'width', (st * 100).toFixed(1) + '%'); HUD.set('stBar', 'cls', 'w-stam' + (p.windDown || st < 0.2 ? ' out' : st > 0.995 ? ' full' : ''));
   // kit: grenades, stims, backpack
@@ -93,6 +93,7 @@ function panelWeapon(p, dt) {
   const o = p.weapons[p.cur === 2 ? p.lastMain : p.cur ? 0 : 1] || (p.cur === 2 ? p.weapons[0] : null), side = p.cur !== 2 && p.weapons[2];
   HUD.set('wAlt', 'html', (o ? '<span>' + pnKey('Q') + o.def.short + (o.ammo + o.mags === 0 && !(o.def.w2 && o.def.w2 !== 'clip') ? ' <u>EMPTY</u>' : '') + '</span>' : '') + (side ? '<span>' + pnKey('3') + side.def.short + '</span>' : '') + '<span>' + pnKey('V') + (MELEE[SAVE.melee] || MELEE.knife).short + '</span>');
 }
+const pnBleed = p => p.bleed > 0 ? pnNote('BLEEDING ' + Math.ceil(p.bleed) + 's', 'r bl') : '';
 function packTile(k) {
   if (!k) { pnTileSet('wPack', ''); return; }
   const g = '<svg class="sm" viewBox="0 0 48 48">' + ICON[k.id] + '</svg>';
@@ -133,14 +134,14 @@ function walkerPanel(p, dt) {
   pnAmmo(pnRound(k.ammo, '/' + WALKER.ammo, k.ammo === 0 ? 'empty' : low ? 'lowa' : ''), k.ammo === 0 ? pnNote('CANNON EMPTY', 'r') : low ? pnNote('CANNON LOW', 'o') : pnNote('AUTOCANNON'), k.ammo / WALKER.ammo, low ? 'low' : '', 13);
   pnTileSet('stimTxt', pnTile('RMB', P_ROCKET, k.rockets, 'ROCKETS', k.rockets ? pnPips(k.rockets, WALKER.rockets, 'rk') : pnNote('EMPTY')), k.rockets ? k.salvoCd > 0 && k.salvoN <= 0 ? 'wait' : 'rkt' : 'none');
   pnTileSet('wPack', '');
-  HUD.set('wState', 'html', (k.driveHit ? pnNote('DRIVE DAMAGED', 'r') : '') + (k.feedHit ? pnNote('FEED DAMAGED', 'r') : ''));
+  HUD.set('wState', 'html', pnBleed(p) + (k.driveHit ? pnNote('DRIVE DAMAGED', 'r') : '') + (k.feedHit ? pnNote('FEED DAMAGED', 'r') : ''));
   HUD.set('wAlt', 'html', '<span>' + pnKey('E') + 'EXIT</span>');
 }
 function roverPanel(p, dt) {
   const c = p.car, hot = c.hot > 0;
   pnGun('ROVER', 'Dustjack', '<svg viewBox="0 0 64 20">' + WSIL.rover + '</svg>'); pnRide('car', c, p, dt, 'DRIVER');
   pnAmmo('<b>' + Math.round(roverSpeed(c) * 0.36) + '</b><small>KM/H</small>', hot ? pnNote('GUN OVERHEATED', 'r') : pnNote('GUN HEAT ' + Math.round(c.heat * 100) + '%', c.heat > 0.7 ? 'o' : ''), hot ? 1 : c.heat, hot ? 'w2ov' : 'w2heat');
-  pnStims(p); pnTileSet('wPack', ''); HUD.set('wState', 'html', '');
+  pnStims(p); pnTileSet('wPack', ''); HUD.set('wState', 'html', pnBleed(p));
   HUD.set('wAlt', 'html', '<span>' + pnKey('Shift') + 'DRIFT</span><span>' + pnKey('E') + 'EXIT</span>');
 }
 function emplacePanel(p, dt) {
@@ -149,7 +150,7 @@ function emplacePanel(p, dt) {
   if (cannon) pnAmmo(pnRound(e.ammo, '/' + d.ammo, e.ammo === 0 ? 'empty' : e.ammo <= 3 ? 'lowa' : ''), e.ammo <= 0 ? pnNote('OUT OF SHELLS', 'r') : e.load > 0 ? pnNote('LOADING', 'y') : pnNote('SHELL READY', 'c'), 1 - clamp(e.load / d.rate, 0, 1), e.load > 0 ? 'rel' : 'w2chg');
   else pnAmmo('<b class="' + (e.over || e.heat > 0.8 ? 'empty' : e.heat > 0.5 ? 'lowa' : '') + '">' + Math.round(e.heat * 100) + '</b><small>% HEAT</small>', e.over ? pnNote('OVERHEATED · COOLING', 'r') : e.heat > 0.8 ? pnNote('EASE OFF', 'o') : pnNote('NO AMMO LIMIT'), e.heat, e.over ? 'w2ov' : 'w2heat');
   pnStims(p); pnTileSet('wPack', pnTile('', P_CLOCK, fmtTime(left), 'LEFT', pnBar(e.life / d.life)), left < 20 ? 'warn' : 'pk');
-  HUD.set('wState', 'html', ''); HUD.set('wAlt', 'html', '<span>' + pnKey('E') + 'EXIT</span>');
+  HUD.set('wState', 'html', pnBleed(p)); HUD.set('wAlt', 'html', '<span>' + pnKey('E') + 'EXIT</span>');
 }
 
 /* ---------- stratagems ----------
@@ -171,7 +172,7 @@ function stratBuild(p) {
   S.world = G.world; S.ids = list.map(c => c.id); S.rows.length = 0;
   let h = '<div class="ci info"><div class="ib" style="--c:' + CAT.supply[0] + '"><svg viewBox="0 0 48 48">' + ICON.reinforce + '</svg><b class="badge"></b></div><div class="tx"><div class="nm">Reinforce</div><div class="sq"></div></div></div>';
   for (const c of list) h += '<div class="ci" style="--c:' + CAT[c.cat][0] + '"><div class="ib"><svg viewBox="0 0 48 48">' + ICON[c.icon] + '</svg><i class="sweep"></i><em class="cds"></em><b class="badge"></b></div><div class="tx"><div class="nm"></div><div class="sq"></div></div></div>';
-  box.innerHTML = h; box.className = list.length > 7 ? 'dn' : '';
+  box.innerHTML = h; box.className = list.length > 7 ? list.length > 8 ? 'dn xl' : 'dn' : '';
   [...box.children].forEach((el, i) => S.rows.push({ c: i ? list[i - 1] : null, el, ib: el.firstChild, badge: el.querySelector('.badge'), cds: el.querySelector('.cds'), nm: el.querySelector('.nm'), sq: el.querySelector('.sq'), v: {}, st: '', pop: 0 }));
   if (had) for (const r of S.rows) if (r.c && r.c.bonus && !had.includes(r.c.id)) stratPop(r, 'NEW');
 }
@@ -199,7 +200,7 @@ function panelStrat(p, dt) {
     if (!G.elite && !G.departed && G.lives < G.maxLives && !G.tut) t += ' · +1 in ' + fmtTime(Math.ceil(reinforceTime() - (G.reinfT || 0)));
     if (p.dead && G.result == null) t = 'Inbound ' + Math.max(0, Math.ceil(p.respawnT)) + 's';
     rowSet(r, 'sq', t); rowSet(r, 'badge', G.departed ? 0 : G.lives == null ? '∞' : G.lives);
-    rowSet(r, 'cls', 'ci info' + (out ? ' final' : '') + (typing || held ? ' fold' : ''));
+    rowSet(r, 'cls', 'ci info' + (out ? ' final' : '') + (typing || held ? ' tuck' : ''));
   }
   let shown = 0, slot = 0;
   for (const r of S.rows) {
@@ -217,7 +218,7 @@ function panelStrat(p, dt) {
     rowSet(r, 'p', (st === 'cool' || st === 'jam') && cd > 0 && max > 0 ? Math.min(1, cd / max).toFixed(3) : 0);
     rowSet(r, 'cds', (st === 'cool' || st === 'jam') && cd > 0 ? cd > 99 ? fmtTime(cd + 0.99) : Math.ceil(cd) : '');
     rowSet(r, 'badge', left == null || st === 'cool' ? '' : c.bonus ? '×' + left : left);
-    rowSet(r, 'cls', 'ci ' + st + (c.bonus ? ' bonus' : '') + (st === 'cool' && cd <= 3 && max >= 8 ? ' soon' : '') + (nx ? ' on' : '') + (held === c ? ' held' : '') + (!on ? ' fold' : '') + (pop ? ' pop' : '') + (CM.flashT > 0 && CM.flashId === c.id && held === c ? ' flash' : ''));
+    rowSet(r, 'cls', 'ci ' + st + (c.bonus ? ' bonus' : '') + (st === 'cool' && cd <= 3 && max >= 8 ? ' soon' : '') + (nx ? ' on' : '') + (held === c ? ' held' : '') + (!on ? ' tuck' : '') + (pop ? ' pop' : '') + (CM.flashT > 0 && CM.flashId === c.id && held === c ? ' flash' : ''));
   }
   HUD.set('strat', 'cls', (vis ? 'open' : '') + (S.bad > 0 && CM.open ? ' err' : '') + (held ? ' aim' : '') + (why ? ' jammed' : ''));
   HUD.set('stratT', 'text', held ? 'READY TO THROW' : why ? G.departed ? 'NO ORBITAL SUPPORT' : 'JAMMED' : typing ? shown === 1 ? 'ONE MATCH' : shown + ' MATCHES' : 'STRATAGEMS');

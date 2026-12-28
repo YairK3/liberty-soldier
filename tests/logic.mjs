@@ -1933,6 +1933,26 @@ try {
     check(r.cleared, 'clearing slot 2 saves a compact loadout to SAVE and localStorage and leaves the slot empty');
     check(r.lockedNot && r.bought && r.poor && r.badge, 'a locked stratagem is not equipped; buying it costs its exact price and fills the empty slot; one you cannot afford stays locked; badges show the slot number');
   }
+  { // HUD panels (10a-panels): stratagem row states, what stays while typing, every weapon and seat fills the weapon panel
+    const r = await page.evaluate(() => {
+      const o = {}, S = (id, q) => stratState(CALLIN_BY_ID[id], { ready: false, cd: 0, jam: false, bonus: 1, left: 1, ...q });
+      o.states = S('strafe', { ready: true }) === 'ready' && S('strafe', { cd: 9 }) === 'cool' && S('strafe', { cd: 9, jam: true }) === 'jam' && S('walker', { left: 0, jam: true }) === 'out' &&
+        S('nuke', { bonus: 0, ready: true }) === 'out' && S('extract', { jam: true }) === 'away' && S('extract', { ready: true, jam: true }) === 'ready';
+      const a = CALLIN_BY_ID.strafe, b = CALLIN_BY_ID.nuke;
+      o.shown = stratShown(a, '', null) && stratShown(a, a.code.slice(0, 2), null) && !stratShown(a, 'LL', null) && stratShown(a, 'LL', a) && !stratShown(b, '', a);
+      startMission(5); G.state = 'play'; const p = G.player; p.dropT = 0; G.intro = null;
+      const bad = [], look = n => { updateHUD(0.2); const t = $('roundTxt').textContent + $('magPips').textContent + $('nadeTxt').textContent + $('stimTxt').textContent + $('wPack').textContent; if (!$('roundTxt').textContent || !$('hpNum').textContent || /undefined|NaN|null/.test(t)) bad.push(n + ':' + t); };
+      for (const id in WEAPONS) { p.weapons[1] = makeWeapon(id); p.cur = 1; look(id); const w = p.weapons[1]; w.ammo = 0; look(id + ' empty'); w.mags = 0; look(id + ' dry'); w.mags = 2; startReload(); look(id + ' reload'); p.reloadT = 0; }
+      p.cur = 0; for (const id in PACKS) { p.pack = makePack(id); look(id); }
+      p.pack = null; p.nades = p.stims = 0; look('kit'); o.none = /NONE LEFT/.test($('nadeTxt').textContent) && /NONE LEFT/.test($('stimTxt').textContent);
+      const n = G.active.length; grantBonus('napalm2', 2); updateHUD(0.2);
+      const row = document.querySelector('#callins .ci.bonus'); o.bonus = !!row && /NEW/.test(row.textContent) && row.querySelector('.badge').textContent === '×2' && G.active.length === n + 1;
+      o.bad = bad; startMission(SAVE.level); G.state = 'menu'; return o;
+    });
+    check(r.states && r.shown, 'stratagem rows: used up beats jammed beats cooling, extraction only waits for the pad, and typing keeps the codes that fit');
+    check(!r.bad.length && r.none, 'every weapon (full, empty, dry, reloading) and backpack fills the weapon panel; no grenades or stims says NONE LEFT ' + r.bad.slice(0, 4).join(' | '));
+    check(r.bonus, 'a mission reward gets its own marked row with its uses');
+  }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));
