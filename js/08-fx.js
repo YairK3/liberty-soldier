@@ -175,7 +175,7 @@ function updateLighting(w, sx, sy, vis, dt) {
 }
 
 function lightDisc(x, y, r, rgb, a) {
-  if (!inView(x, y, r)) return;
+  if (!inView(x, y, r)) return; if (LIT25.on) l25Note(x, y, r, rgb, a); // 08k
   FX.lctx.globalAlpha = Math.min(1, a);
   FX.lctx.drawImage(lightSprite(rgb), x - r, y - r, r * 2, r * 2);
 }
@@ -197,7 +197,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   gg.clearRect(0, 0, FX.glow.width, FX.glow.height);
   setT(lg, FX.lk); setT(gg, FX.gk);
   lg.globalCompositeOperation = 'lighter'; gg.globalCompositeOperation = 'lighter';
-  const L = lightDisc, E = glowDisc;
+  const L = lightDisc, E = glowDisc; if (LIT25.on) l25Begin();
   const t = G.t;
 
   // the soldier: flashlight cone + a warm fill around them
@@ -424,7 +424,7 @@ function postProcess(dt) {
   if (ctx.gl) { // WebGL renderer: the same steps as below, as one shader pass (GLX.grade in 08z-gl)
     const p = G.player, grain = AQ.level < 2;
     if (grain && !FX.grainTile) fxGrainTile();
-    GLX.grade(ctx, { curve: AQ.level < 3, toe: ATM.toe, sho: ATM.sho, sat: ATM.sat > 0.01 ? ATM.sat : 0, lift: ATM.lift, drain: p && !p.dead && p.hp < 35 ? 0.15 + 0.35 * (1 - p.hp / 35) : 0,
+    GLX.grade(ctx, { curve: AQ.level < 3, toe: ATM.toe, sho: ATM.sho, sat: Math.abs(ATM.sat) > 0.01 ? ATM.sat : 0, lift: ATM.lift, drain: p && !p.dead && p.hp < 35 ? 0.15 + 0.35 * (1 - p.hp / 35) : 0,
       grain: grain ? FX.grainTile : null, ga: 0.085, gx: Math.round(((Math.random() * 128) | 0) * DPR), gy: Math.round(((Math.random() * 128) | 0) * DPR) });
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; return;
   }
