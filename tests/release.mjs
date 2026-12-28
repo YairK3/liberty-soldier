@@ -29,7 +29,10 @@ try {
   });
   await page.goto(origin+'/');
   await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:90000});
-  if(await page.locator('#guideSkip').isVisible())await page.click('#guideSkip');
+  // a first launch asks for a difficulty, then shows the guide
+  await page.locator('#diffPick .dd-card').nth(1).click(); await page.click('#diffGo');
+  await page.click('#guideSkip');
+  assert.equal(await page.evaluate(()=>SAVE.diffSet&&SAVE.difficulty),1);
   await page.evaluate(() => openOperations());
   assert.equal(await page.locator('.ops-choice').count(),7);
   assert(await page.evaluate(async()=>{await document.fonts.ready;return document.fonts.check('bold 19px "Barlow Condensed"');}));
