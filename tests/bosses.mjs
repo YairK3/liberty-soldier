@@ -101,7 +101,7 @@ function installBossTest() {
     T.step(3, true, 'after the kill'); T.draw();
     if (B.parts.some(q => G.aliens.includes(q))) bad.push('parts still in the alien list'); if (G.coloN) bad.push('coloN ' + G.coloN); if (B.atk) bad.push('still attacking'); if (B.stag > 0) bad.push('still staggered');
     let z = 0; for (let i = 0; i < 180; i++) { z = Math.max(z, BOSS_Z.filter(q => q.own === B).length); T.step(1, true, 'after the kill'); } if (z) bad.push(z + ' danger zones outlive it');
-    if (G.world.main === 'boss' && G.world.colo.kind === kind && !(G.world.colo.dead && mainDone())) bad.push('objective not done'); else if (G.world.main === 'boss' && G.phase !== 'exfil') bad.push('extraction does not open');
+    if (B.boss) { if (!(G.world.colo.dead && mainDone())) bad.push('objective not done'); else if (G.phase !== 'exfil') bad.push('extraction does not open'); }
     return { at, mine, bad };
   };
   T.stagger = (kind, m) => {

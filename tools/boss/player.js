@@ -165,7 +165,13 @@ function installBossPlayer(o) {
       if (c.cat === 'pack' && !p.pack && !packPods) return { c, at: near };
       if (c.id === 'resupply' && !supplyOut) { const low = p.weapons.some(w => w && w.def.maxMags && !w.def.inf && w.mags <= w.def.maxMags * 0.3); if (low || p.stims <= 1 || p.nades <= 0) return { c, at: near }; }
     }
-    if (!B || !B.awake || B.dead) return null;
+    if (!B) { // no giant about: a sentry and strikes on the thick of whatever is coming
+      if (S.near.length < 5) return null; const foe = S.near.filter(a => d2(a.x, a.y, p.x, p.y) > 190 * 190).sort((a, b) => d2(a.x, a.y, p.x, p.y) - d2(b.x, b.y, p.x, p.y))[0];
+      for (const c of L) if (c.cat === 'defense' && c.pod !== 'barrier' && c.kind === 'pod' && !EMP_DEF[c.pod]) return { c, at: near };
+      if (foe) for (const c of L) if (own(c) && c.kind !== 'veil' && c.kind !== 'stun') { const sh = strikeShape(c) || { r: 60 }, q = sh.r || Math.max(60, sh.half || 60); if (q > 170) continue; return { c, r: q, at: () => { const f = S.near.filter(a => { const l = Math.hypot(a.x - p.x, a.y - p.y); return l > q + 50 && l < throwRange(c); })[0]; return f ? { x: f.x, y: f.y } : null; } }; }
+      return null;
+    }
+    if (!B.awake || B.dead) return null;
     for (const c of L) if (c.cat === 'defense' && c.pod !== 'barrier' && c.kind === 'pod' && !EMP_DEF[c.pod] && dist < 900) return { c, at: () => ({ x: p.x + Math.cos(away + 0.6) * 130, y: p.y + Math.sin(away + 0.6) * 130 }) };
     for (const c of L) if (own(c) || c.id === 'mines') {
       const sh = strikeShape(c) || { r: 60 }, r = sh.r || Math.max(60, (sh.half || 60)), type = c.code.length * K.typeT + 0.3;
@@ -219,7 +225,8 @@ function installBossPlayer(o) {
     return null;
   }
 
-  function step(dt, B) {
+  /* go: { x, y } = a place to be when there is no giant (tests/playtest.mjs) */
+  function step(dt, B, go) {
     const p = G.player; S.t += dt; S.dt = dt;
     for (const k in keys) keys[k] = false; mouse.down = false; mouse.consumed = false;
     if (p.dead) { S.type = null; S.mv.k = 'walk'; return; }
@@ -258,6 +265,7 @@ function installBossPlayer(o) {
       const strikeR = S.type && S.type.r ? Math.min(r2(S.type.r) , 340) : 0, rng = w.def.range || 600;
       let goal = { x: p.x, y: p.y };
       if (err) goal = err;
+      else if (!B && go) goal = { x: go.x, y: go.y, fetch: true };
       else if (B) {
         const c = B.kind === 'worm' && coloSurfaced(B) ? { x: B.head.gx, y: B.head.gy } : B, short = rng < 420;
         goal = { B, x: c.x, y: c.y, min: Math.max(short ? 130 : 210, strikeR), max: Math.max(short ? rng * 0.7 : 380, strikeR + 80), los: S.tgt || null };
@@ -283,7 +291,7 @@ function installBossPlayer(o) {
       const lead = Math.min(0.8, fly) - k, tx = aim.x + clamp(q.vx, -500, 500) * lead, ty = aim.y + clamp(q.vy, -500, 500) * lead;
       const a = Math.atan2(ty - p.y, tx - p.x) + S.err + S.errKick, l = Math.hypot(tx - p.x, ty - p.y) + (w.def.blast ? 30 : 0);
       const boss = !!aim.colo, open = B && B.gape && B.ex != null;
-      if (S.nadeT <= 0 && p.nades > 0 && B && ((open && d2(B.ex, B.ey, p.x, p.y) < 330 * 330) || (boss && l0 < 310 && l0 > 135 && worthNade(aim)) || (!boss && l0 < 300 && l0 > 135 && S.near.length > 3))) {
+      if (S.nadeT <= 0 && p.nades > 0 && ((open && d2(B.ex, B.ey, p.x, p.y) < 330 * 330) || (boss && l0 < 310 && l0 > 135 && worthNade(aim)) || (!boss && l0 < 300 && l0 > 135 && S.near.length > 3))) {
         const gx = open ? B.ex : aim.x, gy = open ? B.ey : aim.y; worldMouse(gx + (Math.random() - 0.5) * 60 * K.aim * 14, gy + (Math.random() - 0.5) * 60 * K.aim * 14); throwGrenade(); S.nadeT = 2.2 + Math.random(); return;
       }
       worldMouse(p.x + Math.cos(a) * l, p.y + Math.sin(a) * l);

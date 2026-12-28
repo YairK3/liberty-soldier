@@ -140,6 +140,11 @@ function installBot() {
         for (const wp of p.weapons) if (wp && wp === curWeapon() && wp.ammo <= 0 && wp.mags <= 0 && wp.def.maxMags && p.cur === 0) { wp.mags = wp.def.maxMags; B.refills++; }
         B.boss.step(dt, C); return;
       }
+      if (w.main === 'boss' && B.boss && mainDone()) { // the way home from a boss world: the same player, walking to the pad
+        const T = target(), d = Math.hypot(T.x - p.x, T.y - p.y); B.stage = T.why; B.stageT[T.why] = (B.stageT[T.why] || 0) + dt;
+        B.boss.step(dt, null, d > (T.tight ? 6 : 90) ? T : null); if (T.why === 'call' && d < 40 && !p.dead && !G.menu.ready) callStrat('extract', p.x, p.y);
+        return;
+      }
       for (const k in keys) keys[k] = false;
       mouse.down = false;
       if (p.dead || p.dropT > 0) return;
