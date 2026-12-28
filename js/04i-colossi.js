@@ -132,7 +132,8 @@ function coloArmour(a, kx, ky) {
     if (off > Math.PI * 0.75) return [2, 1.3, 'crit']; // the hot core at the back: needs a gun that pierces light armour
     if (B.phase >= 3 && off > Math.PI * 0.36) return [2, 1.2, 'crit']; // Foreclosure: the core glows through the flanks
     if (B.beamOn && off < 0.6) return [3, 1.3, 'crit']; // straight into the furnace mask while it burns
-    return off < Math.PI / 3 && !(B.cool > 0) ? [4, 1, 'hit'] : [3, 1, 'hit'];
+    if (off < Math.PI / 3) return B.brittle > 0 ? [2, 1, 'hit'] : [4, 1, 'hit']; // the front plate; frozen by a coolant tank (06f) it cracks like tin
+    return [3, 1, 'hit'];
   }
   if (r === 'shell') return B.open > 0 ? [0, 1.8, 'crit'] : [4, 1, 'hit'];
   return [3, 1, 'hit'];

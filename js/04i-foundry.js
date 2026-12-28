@@ -11,7 +11,7 @@
    Legs: B.legHp[i] / B.legBroke[i]. Explosives count for more, small arms for nothing. A broken leg staggers it (B.kneel seconds left:
    belly and core open), then drags behind; every one lost makes it slower to walk and turn.
    Phase 3 "Foreclosure": B.hot 0..1, faster, drops fire behind it, and its core shows from the sides too.
-   B.cool > 0 (foundryCool(B, sec), for the arena's coolant) = its front plate is off. Rocks up to FDRY.crush break under its feet
+   B.brittle > 0 (seconds, set by the arena's coolant tanks) = its front armour counts as 2 (coloArmour). Rocks up to FDRY.crush break under its feet
    (not rk.keep); it walks round bigger ones. B.busy = a stomp or a beam is running. */
 const FDRY = {
   legHp: 2000, legMax: 0.6, legTake: 0.03, // a leg's health (x difficulty), the most one hit can take of it, what losing one costs the boss
@@ -20,7 +20,7 @@ const FDRY = {
   mask: 62, reach: 640, beamW: 26, beamT: 2.4, beamSpin: [0.62, 0.7, 0.8], beamLead: 0.75, beamDmg: 8, tick: 0.12,
   front: 58, stompR: 140, stompDmg: 44, waveDmg: 22, waveR: [400, 470, 540],
   shells: [0, 8, 10], shellR: 60, shellDmg: 30, chim: [[-25, -33], [-32, 22], [28, -27]], // chimneys as in the 2.5D tower (E25.CH)
-  crush: 58,
+  crush: 58, cover: ['stones', 'lows', 'items'],
 };
 /* ---------- the walking factory ---------- */
 function foundryFootHome(B, i) {
@@ -30,10 +30,10 @@ function foundryFootHome(B, i) {
 function foundryKit(B) { // the fields of the fight, on the first placement
   B.legMax = FDRY.legHp * (G.diff ? G.diff.hp : 1); B.legHp = [B.legMax, B.legMax, B.legMax, B.legMax]; B.legBroke = [false, false, false, false];
   B.salvo = []; B.rearUp = 0; B.beamTell = 0; B.beamOn = false; B.beamA = B.ang; B.beamL = 0; B.beamDir = 1; B.beamX = B.x; B.beamY = B.y;
-  B.kneel = 0; B.hot = 0; B.cool = 0; B.legPend = 0; B.atkGap = 2.6; B.trailT = 0; B.busy = false;
+  B.kneel = 0; B.hot = 0; B.brittle = 0; B.mtN = 0; B.legPend = 0; B.atkGap = 2.6; B.trailT = 0; B.busy = false;
 }
+const foundryBelly = B => B.open > 0 || B.tell > 0; // unloading: only the mortar can run beside that
 const foundryBroke = B => (B.legBroke[0] ? 1 : 0) + (B.legBroke[1] ? 1 : 0) + (B.legBroke[2] ? 1 : 0) + (B.legBroke[3] ? 1 : 0);
-function foundryCool(B, sec) { B.cool = Math.max(B.cool || 0, sec); }
 BOSS_ON.foundry.stagger = (B, sec) => { B.open = 0; B.tell = 0; B.burst = 0; B.kneel = sec; }; // down on its knees
 BOSS_ON.foundry.recover = B => { B.kneel = 0; B.atkGap = Math.max(B.atkGap, 1.4); B.dropT = Math.max(B.dropT, 5); };
 BOSS_ON.foundry.phase = (B, n) => {
@@ -71,6 +71,7 @@ function foundryBeamLen(B, x, y, a, L) {
   const disc = (cx, cy, r, k) => { const fx = cx - x, fy = cy - y, t = fx * ca + fy * sa; if (t < 0 || t - r > L) return; const q = fx * fx + fy * fy - t * t; if (q >= r * r) return; const d = Math.max(0, t - Math.sqrt(r * r - q)); if (d < L) { L = d; what = k; } };
   for (const r of w.rocks) disc(r.x, r.y, r.r * 0.9, r);
   for (const q of w.props) disc(q.x, q.y, 28, q);
+  if (w.arena) for (const k of FDRY.cover) for (const q of w.arena[k] || []) if (q.r > 0 && !q.down) disc(q.x, q.y, q.r * 0.9, q); // the ring's stones, scrap heaps and tanks (06f-arena)
   for (const s of G.shields) if (d2(x, y, s.x, s.y) > s.r * s.r) disc(s.x, s.y, s.r, s);
   for (const e of EMP.list) {
     if (e.hp <= 0) continue;
@@ -106,7 +107,7 @@ function foundryFire(x, y, r, life, src) { G.fires.push({ x, y, r, life, max: li
 BOSS_ATK.foundry.push(
   { id: 'stomp', cd: 6,
     w: (B, p, dist) => dist < 230 ? 3 : 1.4,
-    can: (B, p, dist) => dist < 350 && !(B.legBroke[0] && B.legBroke[1]),
+    can: (B, p, dist) => !foundryBelly(B) && dist < 350 && !(B.legBroke[0] && B.legBroke[1]),
     start(B) { B.busy = true; B.st = { n: B.phase >= 3 ? 2 : 1 }; foundryStompZone(B, 1.2); },
     step(B, dt) {
       const s = B.st; s.t += dt;
@@ -118,7 +119,7 @@ BOSS_ATK.foundry.push(
     stop(B) { B.busy = false; } },
   { id: 'beam', cd: 9,
     w: (B, p, dist) => (dist > 240 ? 2.2 : 1) * (B.gunDead ? 1.4 : 1),
-    can: (B, p, dist) => dist < 640 && dist > 90 && Math.abs(angDiff(B.ang, Math.atan2(p.y - B.y, p.x - B.x))) < 1.1,
+    can: (B, p, dist) => !foundryBelly(B) && dist < 640 && dist > 90 && Math.abs(angDiff(B.ang, Math.atan2(p.y - B.y, p.x - B.x))) < 1.1,
     start(B, p) {
       B.busy = true; const an = Math.atan2(p.y - B.y, p.x - B.x), off = angDiff(B.ang, an);
       B.beamDir = Math.abs(off) > 0.5 ? (off > 0 ? -1 : 1) : Math.random() < 0.5 ? 1 : -1; // starts on the outer side when the soldier stands wide
@@ -154,10 +155,10 @@ BOSS_ATK.foundry.push(
     },
     stop(B) { B.beamOn = false; B.beamTell = 0; B.busy = false; } },
   { id: 'mortar', ph: 2, cd: 10,
-    w: (B, p, dist) => (dist > 380 ? 2.6 : 1.4) * (B.gunDead ? 1.4 : 1),
+    w: (B, p, dist) => !B.mtN ? 30 : (dist > 380 ? 2.6 : 1.4) * (B.gunDead ? 1.4 : 1),
     can: (B, p, dist) => dist < 1400,
     start(B, p, dist) {
-      const u = 1 / (dist || 1), back = Math.min(300, Math.max(0, dist - 130)); // the first one falls short, the rest walk up to him
+      B.mtN++; const u = 1 / (dist || 1), back = Math.min(300, Math.max(0, dist - 130)); // the first one falls short, the rest walk up to him
       B.mt = { n: FDRY.shells[B.phase - 1] + (G.diffIdx >= 3 ? 2 : 0), t: 0.5, k: 0, x: p.x - (p.x - B.x) * u * back, y: p.y - (p.y - B.y) * u * back };
       AU.play('fabpress', 0, B.x, B.y); AU.play('lockon', 0, B.x, B.y);
     },
@@ -225,13 +226,14 @@ function foundryClear(B, o) { // where a foot comes down: never on a boulder it 
 }
 function foundrySteer(B, want) { // turns the way it wants to go round big boulders ahead
   let bx = Math.cos(want), by = Math.sin(want);
-  for (const k of G.world.rocks) {
-    if (k.r <= FDRY.crush && !k.keep) continue;
-    const dx = B.x - k.x, dy = B.y - k.y, d = Math.hypot(dx, dy) || 1, far = d - k.r - B.d.r; if (far > 110) continue;
+  const see = k => {
+    const dx = B.x - k.x, dy = B.y - k.y, d = Math.hypot(dx, dy) || 1, far = d - k.r - B.d.r; if (far > 110) return;
     const f = clamp(1 - far / 110, 0, 1) * 1.6, s = -dy * bx + dx * by > 0 ? 1 : -1; // away from it, and past it on the nearer side
-    if (dx * bx + dy * by > d * 0.3) continue; // already behind
+    if (dx * bx + dy * by > d * 0.3) return; // already behind
     bx += dx / d * f - dy / d * s * f * 0.8; by += dy / d * f + dx / d * s * f * 0.8;
-  }
+  };
+  for (const k of G.world.rocks) if (k.r > FDRY.crush || k.keep) see(k);
+  const A = G.world.arena; if (A) for (const l of FDRY.cover) for (const q of A[l] || []) if (q.r > 0 && !q.down && (B.phase < 3 || l !== 'stones')) see(q); // it walks through the stones in its last phase
   return Math.atan2(by, bx);
 }
 function foundrySolid(B, p) { // solid hull: pushes the soldier (or his rover) out, along the hull when a boulder or wall is in the way
@@ -266,7 +268,8 @@ function updateFoundry(B, dt, p, alive) {
   const d = B.d, w = G.world, dx = p.x - B.x, dy = p.y - B.y, dist = Math.hypot(dx, dy) || 1, spd = G.diff ? G.diff.speed || 1 : 1, ph = B.phase - 1;
   for (let i = B.salvo.length - 1; i >= 0; i--) { const s = B.salvo[i]; s.t = s.z.t; if (s.z.done || !BOSS_Z.includes(s.z)) B.salvo.splice(i, 1); }
   if (B.chT) for (let i = 0; i < 3; i++) B.chT[i] = Math.max(0, B.chT[i] - dt);
-  B.cool = Math.max(0, B.cool - dt); if (ph >= 2) B.hot = Math.min(1, B.hot + dt / BOSS_K.roar);
+  if (B.brittle > 0 && B.brittle === B.britL) B.brittle = Math.max(0, B.brittle - dt); // unless the arena counted it down already this step
+  B.britL = B.brittle; if (ph >= 2) B.hot = Math.min(1, B.hot + dt / BOSS_K.roar);
   if (B.legPend && !(B.phaseT > 0)) { B.legPend = 0; B.stagCd = 0; bossStagger(B, 6, 'Leg broken'); }
   if (B.stag > 0) { // on its knees: nothing works
     B.kneel = B.stag; B.rearUp = Math.max(0, B.rearUp - dt * 4); foundryFeet(B, dt, false); foundryPlace(B); foundrySolid(B, p);
@@ -275,12 +278,12 @@ function updateFoundry(B, dt, p, alive) {
   }
   const roar = B.phaseT > 0;
   if (roar) { const f = B.phaseT / BOSS_K.roar; B.rearUp = 0.5 * Math.sin(Math.PI * clamp(f, 0, 1)); } else if (!B.atk) B.rearUp = Math.max(0, B.rearUp - dt * 4);
-  // attacks: one at a time, never while the belly is open
+  // attacks: one at a time; a stomp or a beam never starts while the belly is open
   const run = B.awake && bossStep(B, dt, p, alive); if (!run) B.busy = false;
   if (!run && B.awake && alive && !roar) {
     if (B.wasAtk) { const g = FDRY.gap[ph]; B.atkGap = rand(g[0], g[1]) * [1.2, 1, 0.92, 0.85][G.diffIdx || 0] * (B.gunDead ? ph >= 2 ? 0.75 : 0.9 : 1); }
     B.atkGap -= dt;
-    if (B.atkGap <= 0 && !(B.open > 0) && !(B.tell > 0)) { if (bossStart(B, bossPick(B, p, dist), p, dist)) B.burst = 0; else B.atkGap = 0.5; }
+    if (B.atkGap <= 0) { if (bossStart(B, bossPick(B, p, dist), p, dist)) B.burst = 0; else B.atkGap = 0.5; }
   }
   B.wasAtk = !!B.atk;
   const busy = B.busy, br = foundryBroke(B);
@@ -430,9 +433,9 @@ function foundryXY(B, P, lx, ly, h) { // a point of the hull (h above its base) 
   return [B.x + ca * x - sa * y, B.y + sa * x + ca * y - P.lift - h - P.rear * clamp((lx + 60) / 130, 0, 1.1)];
 }
 function foundryLeg(B, P, i, wreck) {
-  const f = B.feet[i], sx = i < 2 ? 1 : -1, sy = i % 2 ? 1 : -1, ca = Math.cos(B.ang), sa = Math.sin(B.ang), bk = B.legBroke && B.legBroke[i], hot = wreck ? 0 : B.hot || 0;
+  const f = B.feet[i], sx = i < 2 ? 1 : -1, sy = i % 2 ? 1 : -1, ca = Math.cos(B.ang), sa = Math.sin(B.ang), bk = wreck || (B.legBroke && B.legBroke[i]), hot = wreck ? 0 : B.hot || 0;
   const [hx, hy] = foundryXY(B, P, sx * 34, sy * 34, 0), up = Math.max(0, B.lift[i] || 0) * 17, sq = P.kneel * 10, fx = f.x + (ca * sx * 0.5 - sa * sy) * sq, fy = f.y + (sa * sx * 0.5 + ca * sy) * sq - up;
-  const o = bk ? 12 : 24, kx = (hx + fx) / 2 - sa * sy * o + ca * sx * 9, ky = (hy + fy) / 2 + ca * sy * o + sa * sx * 9 - (bk ? 8 : 26) + P.kneel * 12;
+  const o = bk ? 12 : 24, kx = (hx + fx) / 2 - sa * sy * o + ca * sx * 9, ky = (hy + fy) / 2 + ca * sy * o + sa * sx * 9 - (bk ? 8 : 26) + (wreck ? 14 : P.kneel * 12);
   const fl = B.legs[i].flash > 0 && !wreck, dead = bk || wreck;
   ctx.save(); ctx.translate(fx, fy); ctx.scale(1, 0.92); ctx.rotate(Math.atan2(fy + up - B.y, fx - B.x)); if (dead) ctx.globalAlpha = 0.95; ctx.drawImage(foundrySheets().foot, -FDS.W / 2, -FDS.H / 2, FDS.W, FDS.H); ctx.globalAlpha = 1; ctx.restore();
   ctx.lineCap = 'round';
@@ -475,7 +478,7 @@ function drawFoundry(B, wreck) {
   ctx.restore();
   // the furnace mask on the front: its mouth is the beam's
   const ch = B.beamTell > 0 ? 1 - B.beamTell : B.beamOn ? 1 : 0;
-  place(4); sheet(S.mask); if (B.cool > 0 && !wreck) { ctx.fillStyle = 'rgba(190,235,255,' + 0.35 * Math.min(1, B.cool) + ')'; fdPoly(ctx, FD_HULL); ctx.fill(); } // chilled plates
+  place(4); sheet(S.mask); if (B.brittle > 0 && !wreck) { ctx.fillStyle = 'rgba(190,235,255,' + 0.35 * Math.min(1, B.brittle) + ')'; fdPoly(ctx, FD_HULL); ctx.fill(); } // chilled plates
   if (!wreck) { fdGlow(70, 0, 11 + ch * 12, 0.55 + 0.15 * Math.sin(t * 9) + ch * 0.4); if (ch > 0) fdGlow(70, 0, 34 + ch * 22 + Math.sin(t * 40) * 3, ch * 0.7); for (const s of [-1, 1]) fdGlow(55, s * 11.5, 6 + ch * 3, 0.9); }
   else { ctx.fillStyle = '#1a0f0a'; ctx.fillRect(64, -7, 10, 14); }
   sheet(S.teeth); ctx.restore();
