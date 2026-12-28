@@ -104,6 +104,7 @@ function gprBolt(p, w, d, dt, held) {
   else if (gprTrig(p, d, held)) { AU.play('empty'); p.fireT = 0.3; msg('Out of bolts: pick some up'); swapWeapon(p.weapons[1] && p.weapons[1].ammo + p.weapons[1].mags > 0 ? 1 : 2); }
 }
 const GPR_BOLT = {
+  dark: true, // no tracer, no glow
   end(b, a) { if (!a && !b.wall && b.life <= 0) { gprStick(b.x, b.y, Math.atan2(b.vy, b.vx)); return true; } return false; }, // spent in the open: it sticks in the ground. Against rock it breaks
   hit(b, a, kind) {
     const an = Math.atan2(b.vy, b.vx);
