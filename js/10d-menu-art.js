@@ -4985,7 +4985,7 @@
   function studioName(id) {
     const d = stuWpn(id) || (typeof THROWABLES !== 'undefined' && THROWABLES[id]) || (typeof MELEE !== 'undefined' && MELEE[id]) || {};
     const cat = typeof PRIMARIES !== 'undefined' && PRIMARIES.includes(id) ? 'PRIMARY' : typeof SIDEARMS !== 'undefined' && SIDEARMS.includes(id) ? 'SIDEARM'
-      : STUDIO_THROW[id] ? 'THROWABLE' : STUDIO_MELEE[id] ? 'MELEE' : 'SUPPORT';
+      : STUDIO_THROW[id] ? 'THROWABLE' : STUDIO_MELEE[id] || (typeof MELEE !== 'undefined' && MELEE[id]) ? 'MELEE' : 'SUPPORT';
     return { name: String(d.name || id).toUpperCase(), cat };
   }
   /* the card render (level, muzzle right), its pixel bounds, muzzle and back end, read once from its pixels */

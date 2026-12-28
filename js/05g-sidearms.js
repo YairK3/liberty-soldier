@@ -138,7 +138,7 @@ function sdaFlares(dt) {
       const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.colo || a.under || a.emerge > 0) continue;
       const d = Math.hypot(a.x - f.x, a.y - f.y); if (d > SDA_C.flareR) continue;
       a.sdaMark = G.t + SDA_C.mark;
-      if (d < SDA_C.touch + a.r && !a.d.fly) a.burn = Math.max(a.burn || 0, 0.6); // walking over it sets them alight for a moment
+      if (a !== f.a && d < SDA_C.touch + a.r && !a.d.fly) a.burn = Math.max(a.burn || 0, 0.6); // walking over it sets them alight for a moment
     }
   }
 }
