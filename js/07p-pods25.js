@@ -79,10 +79,10 @@ function drawPickup25(pod) {
 /* ---------- stratagem beacons: footprint, ring and light column are drawn by drawBeacon ---------- */
 function pl25Beacon(b, hy) { if (!pl25Ok('kit-beacon')) return false; V25Q.add(v25Key(b.y + (b.stick ? b.stick.r + 1 : 0), hy), drawBeacon25, b, hy); }
 function drawBeacon25(b, hy) {
-  const rgb = catRgb(b.c), K = 1.25, on = thrStuck(b), st = on ? b.stick.r * 1.5 : 0, at = on ? thrStuckAt(b) : b; pl25Begin(at.x, at.y, hy + st);
+  const rgb = catRgb(b.c), on = thrStuck(b), K = on ? 1.9 : 1.25, st = on ? b.stick.r * 1.5 : 0, at = on ? thrStuckAt(b) : b; pl25Begin(at.x, at.y, hy + st);
   if (!PL25.shade) { const Y = -(hy + st + (b.landed ? 0 : 7)) * V25.KZ; ctx.translate(0, Y); ctx.rotate(thrBeaconRot(b)); ctx.translate(0, -Y); } // tumbles, bites, stands askew (04n-throw)
   pl25Cell('kit-beacon', 0, 0, 0, 0, 'rgb(' + rgb + ')', K);
-  if (!b.landed || Math.sin(G.t * (b.timer < 1 ? 30 : 12)) > 0) { POD25_L[2] = 16 * K; pl25Lamp(0, POD25_L, rgb, 8, 0.8); pl25Lamp(0, POD25_L, '255,255,255', 2.5, 0.9); }
+  if (!b.landed || Math.sin(G.t * (b.timer < 1 ? 30 : 12)) > 0) { POD25_L[2] = 16 * K; pl25Lamp(0, POD25_L, rgb, 8, 0.8); pl25Lamp(0, POD25_L, '255,255,255', on ? 5 : 2.5, 0.9); }
   pl25End();
 }
 const POD25_L = [0, 0, 0];

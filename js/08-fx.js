@@ -333,7 +333,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const b of G.beacons) {
     const rgb = b.c.cat === 'strike' ? '255,80,60' : b.c.cat === 'supply' ? '255,210,80' : b.c.cat === 'defense' ? '120,255,110' : '90,190,255';
     const pu = b.landed ? 0.6 + 0.3 * Math.sin(t * 12) : 0.5;
-    L(b.x, b.y, 150, rgb, pu); E(b.x, b.y + v25Lift(b.h + 20), V25.on ? 11 : 20, rgb, V25.on ? 0.6 : 1);
+    L(b.x, b.y, 150, rgb, pu); if (!thrStuck(b)) E(b.x, V25.on ? b.y + v25Lift(b.h + 20) : b.y - b.h - 11, V25.on ? 11 : 20, rgb, V25.on ? 0.6 : 1);
     if (b.landed && !g25On()) { const top = cy - VH / 2 / SCALE - 60; gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + catRgb(b.c) + ',.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(b.x, b.y); gg.lineTo(b.x, top); gg.stroke(); }
   }
   for (const L2 of G.lasers) { L(L2.x, L2.y, 300, '255,80,60', 1); L(L2.x, L2.y, 90, '255,240,230', 1); E(L2.x, L2.y, 70, '255,120,100', 1); }

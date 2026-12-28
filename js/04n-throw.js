@@ -209,7 +209,7 @@ function thrHandShown() { return !G.player.dead && (THR.on && THR.t > 0.03 || !!
 function thrDrawHand(p) {
   if (!thrHandShown() || p.ragT > 0) return; const H = thrHand(), lie = p.diveT > 0 || p.proneT > 0, ga = ctx.globalAlpha, x = H.f * 0.95, y = H.s * 1.05;
   if (!THR.on && !CM.ready) ctx.globalAlpha = ga * Math.min(1, THR.show / 0.1);
-  if (!lie) { ctx.lineCap = 'round'; ctx.strokeStyle = '#14171b'; ctx.lineWidth = 5.4; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(x, y); ctx.stroke(); ctx.strokeStyle = '#4a4f57'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(x, y); ctx.stroke();
+  if (!lie) { ctx.lineCap = 'round'; ctx.strokeStyle = '#14171b'; ctx.lineWidth = 5.4; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(x, y); ctx.stroke(); ctx.strokeStyle = '#6d6a5c'; ctx.lineWidth = 3.8; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(x, y); ctx.stroke();
     ctx.fillStyle = '#23262b'; ctx.beginPath(); ctx.arc(x, y, 2.7, 0, TAU); ctx.fill(); }
   if (THR.on) { ctx.save(); ctx.translate(x + 1.5, y - 1); if (!paintNade(THR_HELD, 0.8)) { ctx.fillStyle = THROWABLES[nadeId()].col; ctx.beginPath(); ctx.arc(0, 0, 3.8, 0, TAU); ctx.fill(); } ctx.restore(); }
   else if (CM.ready) { ctx.fillStyle = 'rgb(' + catRgb(CM.ready) + ')'; ctx.beginPath(); ctx.arc(x + 1.5, y - 1, 3.6, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 1.5, y - 1, 1.5, 0, TAU); ctx.fill(); }
@@ -221,7 +221,7 @@ function thrHand25(p, a, dx, dy, bob) {
   if (!thrHandShown()) return; const H = thrHand(), c = Math.cos(a), s = Math.sin(a), x = dx + c * H.f - s * H.s, y = dy + s * H.f + c * H.s, z = H.z + bob, ga = PL25.a;
   if (!THR.on && !CM.ready) PL25.a = ga * Math.min(1, THR.show / 0.1);
   const x0 = dx + c * 1 + s * 10, Y0 = (dy + s * 1 - c * 10) * V25.KY - (38 + bob + PL25.z) * V25.KZ, Y = y * V25.KY - (z + PL25.z) * V25.KZ, g0 = ctx.globalAlpha; ctx.globalAlpha = g0 * PL25.a; ctx.lineCap = 'round';
-  ctx.strokeStyle = '#15181c'; ctx.lineWidth = 5.6; ctx.beginPath(); ctx.moveTo(x0, Y0); ctx.lineTo(x, Y); ctx.stroke(); ctx.strokeStyle = '#3d4249'; ctx.lineWidth = 3.8; ctx.beginPath(); ctx.moveTo(x0, Y0 - 0.5); ctx.lineTo(x, Y - 0.5); ctx.stroke();
+  ctx.strokeStyle = '#15181c'; ctx.lineWidth = 5.6; ctx.beginPath(); ctx.moveTo(x0, Y0); ctx.lineTo(x, Y); ctx.stroke(); ctx.strokeStyle = '#5b5a50'; ctx.lineWidth = 3.8; ctx.beginPath(); ctx.moveTo(x0, Y0 - 0.5); ctx.lineTo(x, Y - 0.5); ctx.stroke();
   ctx.fillStyle = '#1f2226'; ctx.beginPath(); ctx.arc(x, Y, 2.8, 0, TAU); ctx.fill(); ctx.globalAlpha = g0; ctx.lineCap = 'butt';
   if (THR.on) { if (pl25Ok('kit-nades')) pl25Cell('kit-nades', Math.max(0, POD25_NADES.indexOf(nadeId())) * 8, x, y, z, null, 1.1); }
   else if (CM.ready && pl25Ok('kit-beacon')) pl25Cell('kit-beacon', 0, x, y, z, 'rgb(' + catRgb(CM.ready) + ')', 0.7);
@@ -240,8 +240,8 @@ function thrPlant(b) { // the spike bites: a thump and a ring of dust
   AU.play('beaconland', 0, b.x, b.y); feelShake(1.2, b.x, b.y);
   for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + b.ang, v = 45 + i % 3 * 16; part(b.x + Math.cos(a) * 3, b.y + Math.sin(a) * 3, Math.cos(a) * v, Math.sin(a) * v, 0.45, 5, 'rgba(150,130,110,.4)', 0.88, 12).kind = 3; }
 }
-function thrStick(b, a) { // where on its body it hit, in the enemy's own frame
-  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, k = Math.min(d, a.r * 0.55), t = Math.atan2(dy, dx) - a.ang; b.kx = Math.cos(t) * k; b.ky = Math.sin(t) * k; b.lean *= 3;
+function thrStick(b, a) { // where on its body it hit, in the enemy's own frame: on the side it was thrown from, clear of the light column in the middle
+  const dx = b.x - a.x - Math.cos(b.ang) * a.r * 0.8, dy = b.y - a.y - Math.sin(b.ang) * a.r * 0.8, d = Math.hypot(dx, dy) || 1, k = clamp(d, a.r * 0.6, a.r * 0.75), t = Math.atan2(dy, dx) - a.ang; b.kx = Math.cos(t) * k; b.ky = Math.sin(t) * k; b.lean *= 3;
 }
 function thrStuck(b) { return !!(b.stick && b.stick.hp > 0); }
 const THR_PT = { x: 0, y: 0 };

@@ -849,7 +849,7 @@ function drawBeacon(b) {
   if (V25.on || !thrStuck(b)) drawBeaconBody(b, b.x, b.y, b.h, rgb); // stuck to an enemy: drawn after it (thrDrawOver)
 }
 function drawBeaconBody(b, x, y, hy, rgb) { // turned about its foot once it stands, about its middle in the air
-  const mid = b.landed ? 0 : 6; ctx.save(); ctx.translate(x, y - hy - mid); ctx.rotate(thrBeaconRot(b)); ctx.translate(-b.x, hy + mid - b.y);
+  const mid = b.landed ? 0 : 6; ctx.save(); ctx.translate(x, y - hy - mid); ctx.rotate(thrBeaconRot(b)); if (thrStuck(b)) ctx.scale(1.6, 1.6); /* readable against a big body */ ctx.translate(-b.x, hy + mid - b.y);
   if (!paintBeacon(b, hy, rgb)) {
   { const g = ctx.createLinearGradient(b.x - 3, 0, b.x + 3, 0); g.addColorStop(0, '#5a606a'); g.addColorStop(0.4, '#3a3e46'); g.addColorStop(1, '#181a1e'); ctx.fillStyle = g; }
   ctx.fillRect(b.x - 3, b.y - hy - 9, 6, 9);
