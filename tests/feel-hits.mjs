@@ -65,6 +65,9 @@ try {
       return +best.toFixed(3); });
     check(C < 0.3, '80 enemies, all being hit every step: well under 0.3 ms', C);
   }
+  const Y = await page.evaluate(() => { window.__25d = true; const p = QLAB(), a = QBUG('skitter', p.x + 300, p.y); let far = 0; a.ang = Math.PI - 0.1; G.t += 1; sw25State(a, SWT.skitter, a.r); a.ang = -Math.PI + 0.1;
+    for (let i = 0; i < 30; i++) { G.t += 1 / 60; const S = sw25State(a, SWT.skitter, a.r); far = Math.max(far, Math.abs(angDiff(S.yaw, Math.PI))); } return +far.toFixed(2); });
+  check(Y < 0.15, '2.5D: a bug whose heading crosses 180 degrees turns the short way', Y);
   const T = await page.evaluate(() => { window.__25d = false; const p = QLAB(), a = QBUG('skitter', p.x + 300, p.y); damageAlien(a, 24, 900, 0, false, 9); const f1 = a.flash; for (let i = 0; i < 6; i++) damageAlien(a, 24, 900, 0, false, 9); a.flash = 0; damageAlien(a, 24, 900, 0, false, 9); const f8 = a.flash; SAVE.acc.flash = 0; const b = QBUG('skitter', p.x + 300, p.y + 90); damageAlien(b, 24, 900, 0, false, 9); const f0 = b.flash; SAVE.acc.flash = 1; return { f1, f8, f0 }; });
   check(T.f8 < T.f1 * 0.6 && T.f0 < T.f1 * 0.6, 'automatic fire shimmers instead of strobing, and the flash setting dims it', T);
 } finally { await g.close(); }
