@@ -287,6 +287,7 @@ function pingAt(x, y, a) {
 }
 function ping() {
   const p = G.player; if (!G.world || !p || p.dead) return null;
+  if (mapOpen()) return mapPing(); // on the tactical map: the waypoint goes where the cursor points (09c)
   const m = screenToWorld(mouse.sx, mouse.sy);
   return pingAt(m.x, m.y, pingTarget(m.x, m.y));
 }
@@ -294,22 +295,15 @@ function pingStep(dt) {
   if (PING.wp && (PING.wp.t -= dt) <= 0) PING.wp = null;
   for (let i = PING.tags.length - 1; i >= 0; i--) { const t = PING.tags[i]; t.t -= dt; if (t.t <= 0 || t.a.hp <= 0) PING.tags.splice(i, 1); }
 }
-/* markers for the minimap, tactical map, compass and edge arrows: wrap 06b's objPoints and objMini (06b loads after this file, so empReset installs it) */
+/* markers for the minimap, tactical map, compass and edge arrows: wrap 06b's objPoints (06b loads after this file, so empReset installs it) */
 function empMarkers() {
   if (objPoints.emp) return;
-  const basePoints = objPoints, baseMini = objMini;
+  const basePoints = objPoints;
   objPoints = function () {
     const out = basePoints();
     if (PING.wp) out.push([PING.wp.x, PING.wp.y, '#5affd2', 'WAYPOINT', 2, 'wp']);
     for (const t of PING.tags) out.push([t.a.x, t.a.y, '#ff5a3c', t.a.d.name.toUpperCase(), 1, 'tag']);
     return out;
-  };
-  objMini = function (c, k, pulse) {
-    baseMini(c, k, pulse);
-    for (const e of EMP.list) { c.fillStyle = '#7dff6a'; if (e.d.kind === 'wall') { c.strokeStyle = '#7dff6a'; c.lineWidth = 2; c.beginPath(); c.moveTo(e.x1 * k, e.y1 * k); c.lineTo(e.x2 * k, e.y2 * k); c.stroke(); } else c.fillRect(e.x * k - 2.5, e.y * k - 2.5, 5, 5); }
-    c.lineWidth = 1.3;
-    for (const t of PING.tags) { c.strokeStyle = '#ff5a3c'; c.beginPath(); c.arc(t.a.x * k, t.a.y * k, 4 + pulse * 1.5, 0, TAU); c.stroke(); }
-    if (PING.wp) { c.strokeStyle = '#5affd2'; miniDiamond(c, PING.wp.x * k, PING.wp.y * k, 4.5 + pulse); c.stroke(); }
   };
   objPoints.emp = true;
 }

@@ -452,7 +452,7 @@ button.big, .ship-card { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px)
 @keyframes streakPop { from { transform: translateX(-50%) scale(1.5); } to { transform: translateX(-50%); } }
 
 /* Tab map: panels step back so the map reads */
-#hud.map #strat, #hud.map #objectives, #hud.map #mission, #hud.map #compass, #hud.map #msg { opacity: .12; transition: opacity .12s; }
+#hud.map :is(#strat, #objectives, #mission, #compass, #msg, #wpn, #threatNote, #conditionNote) { opacity: 0; transition: opacity .12s; } /* the tactical map (09c) */
 #hud.map #mini, #hud.map #miniFrame { opacity: 0; }
 
 /* stratagem panel: the next arrow to press glows */

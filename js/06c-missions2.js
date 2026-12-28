@@ -6,7 +6,7 @@
    'demo' (Brood heart): a living hive organ that only the Sunder Charge (objective stratagem, given on these maps only) can
    break. The pod lands, you type its arming code at the pod (you can't move while typing), then SUNDER_T seconds count down to
    a SUNDER_R blast that kills everything inside, you included. Bugs swarm the pod when it lands.
-   Hooks: genObjectives / objStart / mainDone / mainCards / mainBrief / mainShort / mainStat / objPoints / objMini /
+   Hooks: genObjectives / objStart / mainDone / mainCards / mainBrief / mainShort / mainStat / objPoints /
    drawObjectives / objLights / objInteract / updateObjectives (06b), doneCount (06-mission), updateAliens (preyMove) /
    updateBullets (m2Bullet) / explode (m2Blast) (04-entities), buildActive (bonus list), drawTelegraphs (m2Marks, 09-render),
    ocIcon and the code panel header (10-hud), __g.win (11-main), sounds doors/rescue/yelp/armed/chargetick (01a-audio). */
@@ -469,13 +469,6 @@ function m2Points(out) {
   }
   if (H && !H.dead && G.phase === 'obj') out.push([H.x, H.y, '#ff7a4a', 'BROOD HEART', 2, 'heart']);
   if (C) out.push([C.x, C.y, '#ff4a2a', C.armed ? 'CHARGE ' + Math.ceil(C.t) : 'SUNDER CHARGE', 2, 'charge']);
-}
-function m2Mini(c, k, pulse) { // colonists as small white dots on the minimap
-  const E = G.world.evac;
-  c.fillStyle = '#f2f0e0';
-  if (E) for (const q of E.cols) if (q.st === 'run') c.fillRect(q.x * k - 1.2, q.y * k - 1.2, 2.4, 2.4);
-  if (E && E.open && !E.failed) { c.strokeStyle = 'rgba(154,216,255,.45)'; c.lineWidth = 1; c.setLineDash([2, 2]); c.beginPath(); E.path.forEach((q, i) => i ? c.lineTo(q.x * k, q.y * k) : c.moveTo(q.x * k, q.y * k)); c.stroke(); c.setLineDash([]); }
-  const C = G.charge; if (C && C.armed) { c.strokeStyle = 'rgba(255,60,30,' + (0.5 + 0.4 * pulse) + ')'; c.lineWidth = 1.2; c.beginPath(); c.arc(C.x * k, C.y * k, SUNDER_R * k, 0, TAU); c.stroke(); }
 }
 
 /* ---------- drawing (world space, from drawObjectives) ---------- */

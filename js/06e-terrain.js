@@ -5,7 +5,7 @@
   (terrSpeed) and small bugs (terrBugMul), leave deeper prints (terrFoot) or ripples. On cryo maps it also places w.vents.
   Hazards (HAZARDS in 02-data, run from updateHazard2): fire whirls (TERR.whirls wander, burn, leave G.fires), acid rain
   (G.hz.t / G.hz.on cycle with a warning, hurts in the open: rainShelter), cryo geysers (TERR.gey: idle, hiss, burst, chill).
-  Boosters: surefoot, lastwind (lastWind), muffle (alertPatrol), sense (terrMini/terrLights), pilot (startExtraction), rush (useStim).
+  Boosters: surefoot, lastwind (lastWind), muffle (alertPatrol), sense (terrLights, mapMarks), pilot (startExtraction), rush (useStim).
 */
 const TERR_KIND = {
   mud: { name: 'Mud', slow: 0.68, bug: 0.75, foot: { r: 8, c: 'rgba(20,11,4,.7)' }, tip: 'Mud: slow going' },
@@ -350,11 +350,6 @@ function terrLights(L, E) {
   if (!g25On()) for (const wh of TERR.whirls) { const fl = 0.85 + 0.15 * Math.sin(G.t * 17 + wh.ph); L(wh.x, wh.y - 20, 340, '255,120,40', 0.9 * fl); E(wh.x, wh.y - 50, 80, '255,170,70', 0.9 * fl); E(wh.x, wh.y - 120, 50, '255,110,40', 0.6); }
   if (!g25On()) for (const g of TERR.gey) if (g.st) L(g.x, g.y, g.st === 2 ? 200 : 110, '150,220,255', g.st === 2 ? 0.7 : 0.35);
   if (hasBooster('sense')) { const p = G.player; for (const sm of G.world.samples) if (!sm.taken && d2(sm.x, sm.y, p.x, p.y) < 900 * 900) E(sm.x, sm.y, 26, sm.rare ? '255,150,50' : '120,255,140', 0.6 + 0.3 * Math.sin(G.t * 4)); }
-}
-function terrMini(m, k) { // minimap: nearby samples (Sample Sense booster) and fire whirls
-  const p = G.player, w = G.world;
-  if (hasBooster('sense')) for (const sm of w.samples) if (!sm.taken && d2(sm.x, sm.y, p.x, p.y) < 900 * 900) { m.fillStyle = sm.rare ? '#ffa040' : '#7dff8a'; miniDiamond(m, sm.x * k, sm.y * k, 2.5); m.fill(); }
-  for (const wh of TERR.whirls) { m.fillStyle = 'rgba(255,120,40,' + (0.6 + 0.4 * Math.sin(G.t * 6)) + ')'; m.beginPath(); m.arc(wh.x * k, wh.y * k, 2.5, 0, TAU); m.fill(); }
 }
 function drawHazardScreen(dt, hi) { // screen space: acid rain streaks, tint and the HUD warning
   const h = G.hz;

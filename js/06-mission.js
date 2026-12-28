@@ -218,7 +218,6 @@ function updateMission(dt) {
   if (typeof updateTerrain === 'function') updateTerrain(dt); // terrain patches, burning, chill, boosters (06e)
   if (G.tut) { expireMessages(dt); updateTutorial(dt); return; }
   if (!G.intro && G.result == null) { updateClock(dt); if (G.hz) updateHazard(dt); updateReinforce(dt); }
-  if (keys.Tab && G.phase === 'obj' && !w.routes && !G.tut && !G.arcade) w.routes = planRecon(w);
   // terminals
   for (const t of w.terminals) {
     if (t.done) continue;

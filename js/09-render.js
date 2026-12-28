@@ -98,88 +98,15 @@ function updateZoom(dt) {
   SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1);
 }
 
-/* minimap */
-const mini = $('mini'), mctx = mini.getContext('2d'), MINI_S = 150;
-let miniBase = null, miniT = 0, HUD_DPR = 1;
-function hudDpr() { // the compass and minimap canvases are drawn at device resolution so text and dots stay sharp
+/* minimap: drawn by 09c-maps.js, which also sizes its canvas */
+const mini = $('mini'), mctx = mini.getContext('2d');
+let miniT = 0, HUD_DPR = 0;
+function hudDpr() { // the compass canvas is drawn at device resolution so its text stays sharp
   const d = Math.min(2, window.devicePixelRatio || 1);
-  if (d === HUD_DPR && mini.width === Math.round(MINI_S * d)) return;
-  HUD_DPR = d; mini.width = mini.height = Math.round(MINI_S * d);
+  if (d === HUD_DPR) return;
+  HUD_DPR = d;
   try { compassCv.width = Math.round(420 * d); compassCv.height = Math.round(46 * d); } catch (e) { /* compass not created yet */ }
-  if (miniBase && G.world) buildMinimapBase();
 }
-function buildMinimapBase() {
-  const w = G.world, S = MINI_S;
-  miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = Math.round(S * HUD_DPR);
-  const g = miniBase.getContext('2d'), k = S / w.W; g.scale(HUD_DPR, HUD_DPR);
-  g.fillStyle = w.pal.ground; g.fillRect(0, 0, S, S); g.fillStyle = 'rgba(4,8,14,.62)'; g.fillRect(0, 0, S, S); // a dark, desaturated read of the ground
-  g.strokeStyle = 'rgba(' + w.pal.crack + ',.45)'; g.lineWidth = 0.8;
-  for (const c of w.cracks) for (const l of c.lines) { g.beginPath(); g.moveTo(l[0] * k, l[1] * k); for (let i = 2; i < l.length; i += 2) g.lineTo(l[i] * k, l[i + 1] * k); g.stroke(); }
-  for (const n of w.nests) { const R = (w.pal.creep ? n.creepR : 150) * k, gr = g.createRadialGradient(n.x * k, n.y * k, 0, n.x * k, n.y * k, R); gr.addColorStop(0, 'rgba(150,60,30,.55)'); gr.addColorStop(1, 'rgba(150,60,30,0)'); g.fillStyle = gr; g.beginPath(); g.arc(n.x * k, n.y * k, R, 0, TAU); g.fill(); }
-  g.fillStyle = 'rgba(200,210,220,.17)';
-  for (const r of w.rocks) { g.beginPath(); g.arc(r.x * k, r.y * k, Math.max(0.8, r.r * k), 0, TAU); g.fill(); }
-  g.strokeStyle = 'rgba(160,200,255,.09)'; g.lineWidth = 1; g.beginPath(); // grid every 600 units, like the tactical map
-  for (let x = 600; x < w.W; x += 600) { g.moveTo(Math.round(x * k) + 0.5, 0); g.lineTo(Math.round(x * k) + 0.5, S); g.moveTo(0, Math.round(x * k) + 0.5); g.lineTo(S, Math.round(x * k) + 0.5); }
-  g.stroke();
-}
-function miniDiamond(g, x, y, r) { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); }
-function drawMinimap() {
-  const w = G.world, S = MINI_S, k = S / w.W, p = G.player, pulse = 0.5 + 0.5 * Math.sin(G.t * 5);
-  mctx.setTransform(HUD_DPR, 0, 0, HUD_DPR, 0, 0);
-  mctx.clearRect(0, 0, S, S);
-  mctx.globalAlpha = 0.62;
-  mctx.drawImage(miniBase, 0, 0, S, S);
-  mctx.globalAlpha = 1;
-  // view cone where the soldier is aiming
-  mctx.save(); mctx.translate(p.x * k, p.y * k);
-  const cone = mctx.createRadialGradient(0, 0, 0, 0, 0, 30); cone.addColorStop(0, 'rgba(255,240,200,.28)'); cone.addColorStop(1, 'rgba(255,240,200,0)');
-  mctx.fillStyle = cone; mctx.beginPath(); mctx.moveTo(0, 0); mctx.arc(0, 0, 30, p.ang - 0.45, p.ang + 0.45); mctx.closePath(); mctx.fill(); mctx.restore();
-  // view rect
-  mctx.strokeStyle = 'rgba(255,255,255,.22)'; mctx.lineWidth = 1;
-  mctx.strokeRect((G.cam.x - VW / 2 / SCALE) * k, (viewTopY(0)) * k, VW / SCALE * k, VH / SCALE / V25.KY * k);
-  for (const a of G.aliens) {
-    if (a.colo) continue; // colossi have their own marker (coloPoints)
-    if (!(G.intel || G.radarT > 0 || a.aggro || d2(a.x, a.y, p.x, p.y) < 700 * 700)) continue;
-    const big = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer' || a.d.hvy;
-    mctx.fillStyle = a.aggro ? 'rgba(255,70,50,.95)' : 'rgba(255,150,120,.55)';
-    const r = big ? 2 : 1.2; mctx.fillRect(a.x * k - r, a.y * k - r, r * 2, r * 2);
-  }
-  if (typeof terrMini === 'function') terrMini(mctx, k); // Sample Sense booster, fire whirls (06e)
-  for (const c of w.caches) if (!c.open && d2(c.x, c.y, p.x, p.y) < 900 * 900) { mctx.fillStyle = 'rgba(224,200,74,.75)'; mctx.fillRect(c.x * k - 1.5, c.y * k - 1.5, 3, 3); }
-  mctx.font = '700 8px "Barlow Condensed", sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
-  for (const n of w.nests) {
-    if (n.dead) continue;
-    mctx.fillStyle = '#ff9a3a'; miniDiamond(mctx, n.x * k, n.y * k, 4.5); mctx.fill(); mctx.strokeStyle = 'rgba(0,0,0,.6)'; mctx.lineWidth = 1; mctx.stroke();
-  }
-  for (const t of w.terminals) {
-    const x = t.x * k, y = t.y * k;
-    if (!t.done && G.phase === 'obj') { mctx.strokeStyle = 'rgba(79,195,255,' + (0.25 + 0.5 * pulse) + ')'; mctx.lineWidth = 1; mctx.strokeRect(x - 6 - pulse * 2, y - 6 - pulse * 2, 12 + pulse * 4, 12 + pulse * 4); }
-    mctx.fillStyle = t.done ? '#3a8a5a' : '#4fc3ff'; mctx.fillRect(x - 4.5, y - 4.5, 9, 9);
-    mctx.fillStyle = '#0a0e14'; mctx.fillText(t.done ? '✓' : t.label, x, y + 0.5);
-  }
-  if (w.tower && !w.tower.dead) { mctx.fillStyle = '#ff6a3a'; mctx.beginPath(); mctx.moveTo(w.tower.x * k, w.tower.y * k - 5); mctx.lineTo(w.tower.x * k + 4, w.tower.y * k + 3); mctx.lineTo(w.tower.x * k - 4, w.tower.y * k + 3); mctx.closePath(); mctx.fill(); }
-  if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) { mctx.fillStyle = '#ffd23c'; mctx.fillRect(w.blackbox.x * k - 2.5, w.blackbox.y * k - 2.5, 5, 5); }
-  objMini(mctx, k, pulse);
-  codaMini(mctx, k, pulse);
-  for (const sd of G.sampleDrops) { mctx.fillStyle = '#7dff8a'; miniDiamond(mctx, sd.x * k, sd.y * k, 3); mctx.fill(); }
-  for (const t of G.turrets) { mctx.fillStyle = '#7dff6a'; mctx.fillRect(t.x * k - 2, t.y * k - 2, 4, 4); }
-  roverMini(mctx, k);
-  for (const s of G.shields) { mctx.strokeStyle = 'rgba(160,230,255,.8)'; mctx.lineWidth = 1; mctx.beginPath(); mctx.arc(s.x * k, s.y * k, Math.max(2.5, s.r * k), 0, TAU); mctx.stroke(); }
-  for (const pod of G.pods) if (pod.landed && (pod.kind === 'weapon' || pod.kind === 'pack')) { mctx.fillStyle = '#4fc3ff'; miniDiamond(mctx, pod.x * k, pod.y * k, 3); mctx.fill(); }
-  for (const b of G.beacons) { mctx.fillStyle = 'rgb(' + catRgb(b.c) + ')'; mctx.beginPath(); mctx.arc(b.x * k, b.y * k, 2 + pulse, 0, TAU); mctx.fill(); }
-  const e = w.extract, ex = G.phase === 'exfil';
-  mctx.strokeStyle = ex ? '#ffd23c' : 'rgba(255,210,60,.4)'; mctx.lineWidth = 2;
-  mctx.beginPath(); mctx.arc(e.x * k, e.y * k, 6, 0, TAU); mctx.stroke();
-  if (ex) { mctx.strokeStyle = 'rgba(255,210,60,' + (1 - pulse) * 0.8 + ')'; mctx.lineWidth = 1; mctx.beginPath(); mctx.arc(e.x * k, e.y * k, 7 + pulse * 7, 0, TAU); mctx.stroke(); }
-  mctx.save(); mctx.translate(p.x * k, p.y * k); mctx.rotate(p.ang);
-  mctx.fillStyle = p.dead ? '#ff5a4a' : '#fff'; mctx.strokeStyle = 'rgba(0,0,0,.75)'; mctx.lineWidth = 1.5;
-  mctx.beginPath(); mctx.moveTo(6.5, 0); mctx.lineTo(-4, -4.5); mctx.lineTo(-2, 0); mctx.lineTo(-4, 4.5); mctx.closePath(); mctx.stroke(); mctx.fill();
-  mctx.restore();
-  mctx.textBaseline = 'alphabetic';
-  // north marker
-  mctx.fillStyle = 'rgba(255,90,60,.9)'; mctx.font = '700 10px "Barlow Condensed", sans-serif'; mctx.fillText('N', S / 2, 10);
-}
-
 /* ---------- world ---------- */
 const TRACE = [];
 let viewLeft, viewRight, viewTop, viewBottom, gndTop, gndBottom; // gnd*: the strip of ground on screen, without the margins
@@ -509,7 +436,7 @@ function draw(dt) {
   if (G.state === 'play') {
     if (p.dead) COMBAT.recap(p);
     else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); drawMarkers(); drawCrosshair(); }
-    if (keys.Tab) drawTacticalMap();
+    drawTacticalMap(dt);
   }
   if (GPU) GLX.present();
 }
@@ -875,67 +802,6 @@ function drawHitMarkers(dt, sx = 0, sy = 0) {
     ctx.restore();
   }
   ctx.globalAlpha = 1;
-}
-
-/* Tab: a big translucent tactical map over the play view, with a grid reference, labels and a legend */
-function drawTacticalMap() {
-  const w = G.world, S = Math.min(VW - 40, VH - 130) * 0.96, ox = (VW - S) / 2, oy = (VH - S) / 2 + 8, k = S / w.W, p = G.player, pulse = 0.5 + 0.5 * Math.sin(G.t * 5);
-  ctx.fillStyle = 'rgba(4,7,12,.72)'; ctx.fillRect(0, 0, VW, VH);
-  ctx.globalAlpha = 0.95; ctx.imageSmoothingEnabled = true; ctx.drawImage(miniBase, ox, oy, S, S); ctx.globalAlpha = 1;
-  // grid with letters across and numbers down
-  const step = 600, n = Math.ceil(w.W / step);
-  ctx.strokeStyle = 'rgba(160,200,255,.14)'; ctx.lineWidth = 1; ctx.beginPath();
-  for (let g = step; g < w.W; g += step) { ctx.moveTo(ox + g * k, oy); ctx.lineTo(ox + g * k, oy + S); ctx.moveTo(ox, oy + g * k); ctx.lineTo(ox + S, oy + g * k); }
-  ctx.stroke();
-  ctx.font = '600 11px "Barlow Condensed", sans-serif'; ctx.fillStyle = 'rgba(160,200,255,.55)'; ctx.textAlign = 'center';
-  for (let i = 0; i < n; i++) { const c = ox + (i + 0.5) * step * k; if (c > ox + S) break; ctx.fillText(String.fromCharCode(65 + i), c, oy - 5); ctx.fillText(i + 1, ox - 10, oy + (i + 0.5) * step * k + 4); }
-  // frame with corner brackets
-  ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.strokeRect(ox + 0.5, oy + 0.5, S - 1, S - 1);
-  ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 2; const B = 16;
-  for (const [cx, cy, sx, sy] of [[ox, oy, 1, 1], [ox + S, oy, -1, 1], [ox, oy + S, 1, -1], [ox + S, oy + S, -1, -1]]) { ctx.beginPath(); ctx.moveTo(cx + sx * B, cy - sy * 3); ctx.lineTo(cx - sx * 3, cy - sy * 3); ctx.lineTo(cx - sx * 3, cy + sy * B); ctx.stroke(); }
-  const label = (txt, x, y, col) => { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(txt, x, y); ctx.fillStyle = col; ctx.fillText(txt, x, y); };
-  ctx.font = '700 13px "Barlow Condensed", sans-serif';
-  drawRecon(ctx, ox, oy, k, label);
-  ctx.fillStyle = 'rgba(255,70,50,.9)';
-  for (const a of G.aliens) if (a.aggro) ctx.fillRect(ox + a.x * k - 1.5, oy + a.y * k - 1.5, 3, 3);
-  if (G.intel || G.radarT > 0) { ctx.fillStyle = 'rgba(255,150,120,.6)'; for (const a of G.aliens) if (!a.aggro && a.hp > 0) ctx.fillRect(ox + a.x * k - 1.5, oy + a.y * k - 1.5, 3, 3); } // the radar sweep / listening post: every bug
-  for (const c of w.caches) if (!c.open) { ctx.fillStyle = '#e0c84a'; ctx.fillRect(ox + c.x * k - 3, oy + c.y * k - 3, 6, 6); }
-  for (const nn of w.nests) { if (nn.dead) continue; const x = ox + nn.x * k, y = oy + nn.y * k; ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill(); label(nn.fab ? 'FABRICATOR · ' + nn.holes.filter(h => !h.dead).length + ' vents' : 'NEST · ' + nn.holes.filter(h => !h.dead).length + ' holes', x, y - 12, '#ff9a3a'); }
-  for (const t of w.terminals) { const x = ox + t.x * k, y = oy + t.y * k; ctx.fillStyle = t.done ? '#50dc8c' : '#4fc3ff'; ctx.fillRect(x - 6, y - 6, 12, 12); if (!t.done) { ctx.strokeStyle = 'rgba(79,195,255,' + (0.3 + 0.5 * pulse) + ')'; ctx.lineWidth = 1.5; ctx.strokeRect(x - 9 - pulse * 3, y - 9 - pulse * 3, 18 + pulse * 6, 18 + pulse * 6); } label('UPLINK ' + t.label + (t.done ? ' ✓' : ''), x, y - 12, t.done ? '#50dc8c' : '#4fc3ff'); }
-  if (w.tower && !w.tower.dead) { const x = ox + w.tower.x * k, y = oy + w.tower.y * k; ctx.fillStyle = '#ff6a3a'; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 7, y + 5); ctx.lineTo(x - 7, y + 5); ctx.closePath(); ctx.fill(); label('SPORE TOWER', x, y - 12, '#ff6a3a'); }
-  if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) { const x = ox + w.blackbox.x * k, y = oy + w.blackbox.y * k; ctx.fillStyle = '#ffd23c'; ctx.fillRect(x - 4, y - 4, 8, 8); label('BLACK BOX', x, y - 10, '#ffd23c'); }
-  objTactical(ctx, ox, oy, k, label, pulse);
-  for (const pod of G.pods) if (pod.recovery) {
-    const x = ox + pod.x * k, y = oy + pod.y * k;
-    ctx.fillStyle = '#8fdcff'; ctx.fillRect(x - 3, y - 3, 6, 6);
-    label(pod.kind === 'pack' ? pod.pack.def.short + ' PACK' : pod.weap.def.short, x, y + (pod.kind === 'pack' ? 25 : 12), '#8fdcff');
-  }
-  for (const sd of G.sampleDrops) { const x = ox + sd.x * k, y = oy + sd.y * k; ctx.fillStyle = '#7dff8a'; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); ctx.fill(); label('SAMPLES', x, y - 9, '#7dff8a'); }
-  for (const t of G.turrets) { ctx.fillStyle = '#7dff6a'; ctx.fillRect(ox + t.x * k - 3, oy + t.y * k - 3, 6, 6); }
-  roverTactical(ctx, ox, oy, k, label);
-  { const x = ox + w.extract.x * k, y = oy + w.extract.y * k; ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke(); if (G.phase === 'exfil') { ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,210,60,' + (1 - pulse) + ')'; ctx.beginPath(); ctx.arc(x, y, 10 + pulse * 12, 0, TAU); ctx.stroke(); } label('EXTRACTION', x, y - 14, '#ffd23c'); }
-  for (const b of G.beacons) { ctx.fillStyle = 'rgb(' + catRgb(b.c) + ')'; ctx.beginPath(); ctx.arc(ox + b.x * k, oy + b.y * k, 4, 0, TAU); ctx.fill(); }
-  { const x = ox + p.x * k, y = oy + p.y * k; // you, with a 50 m range ring
-    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, y, 500 * k, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ctx.save(); ctx.translate(x, y); ctx.rotate(p.ang); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-6, -7); ctx.lineTo(-3, 0); ctx.lineTo(-6, 7); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-    ctx.font = '700 12px "Barlow Condensed", sans-serif'; label('YOU', x, y + 22, '#fff'); }
-  // header: planet, grid square, objectives, clock
-  const gx = String.fromCharCode(65 + clamp(Math.floor(p.x / step), 0, 25)), gy = clamp(Math.floor(p.y / step), 0, 98) + 1;
-  ctx.textAlign = 'left'; ctx.font = '700 18px "Barlow Condensed", sans-serif'; label('TACTICAL MAP · ' + w.name.toUpperCase(), ox, oy - 22, '#e8ecf1');
-  ctx.textAlign = 'right'; ctx.font = '600 14px "Barlow Condensed", sans-serif';
-  const left = Math.max(0, missionLimit() - (G.clock || 0));
-  label('GRID ' + gx + gy + '  ·  ' + (G.phase === 'obj' ? mainShort() + '  ·  NESTS ' + (w.nests.length - nestsLeft()) + '/' + w.nests.length : 'EXTRACT') + '  ·  ' + (G.departed ? 'DESTROYER GONE' : 'DESTROYER ' + fmtTime(Math.ceil(left))), ox + S, oy - 22, '#c8d0da');
-  // legend
-  const items = [[w.sabotage ? '#5affc8' : '#4fc3ff', 'sq', w.sabotage ? 'Fuse' : 'Objective'], ['#ff9a3a', 'dia', nestWord(w, 1)], ['#ffd23c', 'ring', 'Extraction'], ['#e0c84a', 'sq', 'Supply cache'], ['#7dff6a', 'sq', 'Sentry'], ['#ff4632', 'dot', 'Pursuer']];
-  ctx.font = '600 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left';
-  let lx = ox; const ly = oy + S + 20;
-  for (const [col, sh, txt] of items) {
-    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 2;
-    if (sh === 'sq') ctx.fillRect(lx, ly - 9, 9, 9); else if (sh === 'dot') ctx.fillRect(lx + 2, ly - 7, 4, 4); else if (sh === 'ring') { ctx.beginPath(); ctx.arc(lx + 4.5, ly - 4.5, 4.5, 0, TAU); ctx.stroke(); } else { ctx.beginPath(); ctx.moveTo(lx + 4.5, ly - 10); ctx.lineTo(lx + 9.5, ly - 4.5); ctx.lineTo(lx + 4.5, ly + 1); ctx.lineTo(lx - 0.5, ly - 4.5); ctx.closePath(); ctx.fill(); }
-    ctx.fillStyle = '#c8d0da'; ctx.fillText(txt, lx + 15, ly); lx += 30 + ctx.measureText(txt).width;
-  }
-  ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(200,208,218,.6)'; ctx.fillText('Release ' + controlLabel('Tab') + ' to close', ox + S, ly);
-  ctx.textAlign = 'left';
 }
 
 /* arrows at the screen edge pointing to objectives */

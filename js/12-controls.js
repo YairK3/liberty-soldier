@@ -89,7 +89,7 @@ function pressAction(src, action, ev) {
   if (action === 'ShiftLeft' && c.sneak && keys[action]) keys.AltLeft = false;
   if (action === 'AltLeft' && c.sprint && keys[action]) keys.ShiftLeft = false;
   if (action === 'Mouse0') {
-    if (G.termPanel || CM.open) { mouse.consumed = true; return; }
+    if (G.termPanel || CM.open || mapClick()) { mouse.consumed = true; return; } // a click on the tactical map marks it (09c)
     const ready = !!CM.ready;
     if (ready) throwBeacon();
     mouse.down = true; mouse.consumed = ready;
@@ -192,7 +192,7 @@ function openControls() {
     } else if (tab === 'assist') {
       pane.innerHTML = '<div class="bind-grid two"><section>'+div('Input & effects')+row('sprint','Sprint',mode)+row('sneak','Sneak',mode)+row('focus','Focus aim',mode)+
         row('quick','Stratagem input',[[false,'Codes'],[true,'Codes + digits']])+row('blast','Explosion light',[[1,'Full'],[0.6,'Reduced'],[0.3,'Low']])+row('alerts','Threat captions',yes)+'</section>'+
-        '<section>'+div('HUD elements')+row('hud','HUD size',size)+row('map','Minimap size',size)+row('compass','Compass',yes)+
+        '<section>'+div('HUD elements')+row('hud','HUD size',size)+row('map','Minimap size',size)+row('near','Minimap view',[[false,'Whole planet'],[true,'Around you']])+row('compass','Compass',yes)+
         row('icons','Idle stratagems',yes)+row('orders','Major order',yes)+row('barks','Dialogue',yes)+row('streak','Kill streak',yes)+'</section></div>'+
         note2('Focus widens your view on foot. In Codes + digits, open stratagems and press a numbered slot, then aim and throw as usual. Flash and shake settings are also available in Graphics.');
     } else {

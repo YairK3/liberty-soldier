@@ -278,7 +278,7 @@ function drawCircuit(s, vis) {
   ctx.restore();
 }
 
-/* A single flood for the tactical route layer and seeded map checks. Stamp
+/* A single flood for seeded map checks (the tactical map has its own, 09c). Stamp
    only the bounds of each solid. The extra 4 units over the player's radius
    keep the 20-unit segments clear at the midpoint between two open cells. */
 function footRoutes(w) {
@@ -326,37 +326,6 @@ function footRoutes(w) {
     if (best >= 0) steps.push(pos(start));
     return steps;
   };
-}
-function planRecon(w) {
-  const routes = footRoutes(w);
-  const targets = w.sabotage ? w.sabotage.nodes.slice(1) : w.evac ? [w.evac.con] : w.heart ? [w.heart] :
-    w.cells || (w.den ? [w.den] : w.terminals);
-  const near = targets.slice().sort((a,b) => d2(w.start.x, w.start.y, a.x,a.y) - d2(w.start.x, w.start.y, b.x,b.y))[0];
-  const radar = w.pois.find(q => q.k === 'mast');
-  return [radar ? routes(radar, 64) : [], near && !w.den ? routes(near, w.heart ? 105 : 48) : []];
-}
-function drawRecon(c, ox, oy, k, label) {
-  const w = G.world;
-  if (G.phase !== 'obj' || G.arcade || G.tut) return;
-  c.save();
-  if (w.routes && G.clock < 180) {
-    for (let i = 0; i < w.routes.length; i++) {
-      c.strokeStyle = i ? '#ffd777a0' : '#6cdaffa0'; c.lineWidth = 1.7;
-      c.beginPath(); c.setLineDash([5,4]);
-      for (const p of w.routes[i]) c.lineTo(ox + p.x * k, oy + p.y * k);
-      c.stroke();
-    }
-    c.setLineDash([]);
-  }
-  for (const g of w.gates || []) if (!g.broken) {
-    c.strokeStyle = '#ffbb40'; c.lineWidth = 3; c.beginPath();
-    for (const q of g.blocks) c.lineTo(ox + q.x * k, oy + q.y * k);
-    c.stroke();
-  }
-  const x = ox + w.start.x * k, y = oy + w.start.y * k;
-  c.strokeStyle = '#aaffe4'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 250 * k, 0, TAU); c.stroke();
-  label('LZ · REGROUP', x, y - 250 * k - 3, '#aaffe4');
-  c.restore();
 }
 // Post-lighting indicators must remain legible on dark maps and low settings.
 function missionMarks() {

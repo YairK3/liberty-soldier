@@ -359,42 +359,14 @@ function objPoints() {
     }
   }
   m2Points(out); // 06c
-  for (const q of w.pois || []) if (q.k === 'mast' && !q.done) out.push([q.x, q.y, POI_DEF.mast.col, 'RADAR TOWER', 1, 'radar']); // 06d: on the compass and the screen edge until it's online (poiMini/poiTactical draw its glyph)
+  for (const q of w.pois || []) if (q.k === 'mast' && !q.done) out.push([q.x, q.y, POI_DEF.mast.col, 'RADAR TOWER', 1, 'radar']); // 06d: on the compass and the screen edge until it's online (09c draws its glyph)
   qmPoints(out); // 06e: the field camp
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
   const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
   coloPoints(out); // 04i
-  outPoints(out); // 06e: found enemy sites (glyphs drawn by outMini / outTactical)
+  outPoints(out); // 06e: found enemy sites (09c draws their glyphs)
   return out;
-}
-function objMini(c, k, pulse) {
-  const pg = G.alphaPing;
-  if (G.world.main === 'alpha' && !G.world.alphaDead && (!G.alphaSeen || G.alphaLost) && pg) { const f = clamp(pg.t / (G.alphaLost ? 4 : 12), 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 1.2; c.beginPath(); c.arc(pg.x * k, pg.y * k, Math.max(3, pg.r * k), 0, TAU); c.stroke(); }
-  m2Mini(c, k, pulse); // 06c: colonists, the evac route, the blast zone
-  poiMini(c, k, pulse); // 06d: sites (? until found), scanned caches and samples
-  outMini(c, k, pulse); // 06e
-  for (const q of objPoints()) {
-    if (q[5] === 'ping' || q[5] === 'radar' || q[5] === 'out') continue;
-    const x = q[0] * k, y = q[1] * k; c.fillStyle = q[2];
-    if (q[5] === 'gen') { c.fillRect(x - 4.5, y - 4.5, 9, 9); c.strokeStyle = 'rgba(79,195,255,' + (0.25 + 0.5 * pulse) + ')'; c.lineWidth = 1; c.strokeRect(x - 6 - pulse * 2, y - 6 - pulse * 2, 12 + pulse * 4, 12 + pulse * 4); }
-    else if (q[5] === 'alpha' || (q[5] === 'colo' && q[4] > 1)) { c.beginPath(); c.arc(x, y, 3.5 + pulse, 0, TAU); c.fill(); }
-    else { c.beginPath(); c.arc(x, y, 2.6, 0, TAU); c.fill(); }
-  }
-}
-function objTactical(c, ox, oy, k, label, pulse) {
-  const pg = G.alphaPing;
-  if (G.world.main === 'alpha' && !G.world.alphaDead && (!G.alphaSeen || G.alphaLost) && pg) { const f = clamp(pg.t / (G.alphaLost ? 4 : 12), 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 2; c.setLineDash([6, 5]); c.beginPath(); c.arc(ox + pg.x * k, oy + pg.y * k, Math.max(6, pg.r * k), 0, TAU); c.stroke(); c.setLineDash([]); }
-  for (const q of objPoints()) {
-    if (q[5] === 'radar' || q[5] === 'out') continue; // poiTactical and 06e draw their own
-    const x = ox + q[0] * k, y = oy + q[1] * k;
-    c.fillStyle = q[2];
-    if (q[5] === 'gen') c.fillRect(x - 6, y - 6, 12, 12);
-    else if (q[5] !== 'ping') { c.beginPath(); c.arc(x, y, q[5] === 'alpha' ? 7 : 5, 0, TAU); c.fill(); }
-    label(q[3] + (q[5] === 'gen' ? ' ' + G.world.gen.cells + '/3' : ''), x, y - 12, q[2]);
-  }
-  poiTactical(c, ox, oy, k, label, pulse); // 06d
-  outTactical(c, ox, oy, k, label, pulse); // 06e
 }
 
 /* ---------- world drawing (under the bugs) ---------- */

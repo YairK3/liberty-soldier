@@ -433,15 +433,6 @@ function roverLights(L, E, lg) {
     if (c.heat > 0.3) E(c.x - ca * 11 + Math.cos(c.gunA) * 22, c.y - sa * 11 + Math.sin(c.gunA) * 22 + mc25Up(c.x, c.y, 50), 8, '255,120,40', c.heat * 0.8);
   }
 }
-/* map markers: minimap (k = map scale) and tactical map (label from drawTacticalMap) */
-function roverMini(g, k) {
-  if (!G.rovers) return;
-  for (const c of G.rovers) if (!c.driver) { g.save(); g.translate(c.x * k, c.y * k); g.rotate(c.a); g.fillStyle = '#4fc3ff'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.fillRect(-3.5, -2.2, 7, 4.4); g.strokeRect(-3.5, -2.2, 7, 4.4); g.restore(); }
-}
-function roverTactical(g, ox, oy, k, label) {
-  if (!G.rovers) return;
-  for (const c of G.rovers) if (!c.driver) { const x = ox + c.x * k, y = oy + c.y * k; g.save(); g.translate(x, y); g.rotate(c.a); g.fillStyle = '#4fc3ff'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.fillRect(-6, -3.5, 12, 7); g.strokeRect(-6, -3.5, 12, 7); g.restore(); label('ROVER', x, y - 9, '#4fc3ff'); }
-}
 /* weapon panel while driving: rover armour in the health bar, speed big, gun heat in the bar, the driver's health small */
 function roverHud(p, dt) {
   const c = p.car, hp = clamp(c.hp / c.maxHp * 100, 0, 100), kmh = Math.round(roverSpeed(c) * 0.36);

@@ -2,7 +2,7 @@
 /* The Controls & HUD dialog (#controlDesk) is styled in dialogs.css. */
 #screen :focus-visible { outline: 2px solid #ffe375; outline-offset: 2px; }
 #screen .setcols #controlsBtn { margin-top: 6px; }
-#hud { --hud-scale: 1; --mini-scale: 1; --mini-size: 150px; --unit: var(--hud-scale); --top-zone: calc(22px + var(--mini-size) * var(--mini-scale)); }
+#hud { --hud-scale: 1; --mini-scale: 1; --mini-size: 176px; --unit: var(--hud-scale); --top-zone: calc(22px + var(--mini-size) * var(--mini-scale)); }
 #hud.noMap { --top-zone: 12px; }
 #hud.hide-compass #compass, #hud.hide-barks #bark, #hud.hide-streak #streak, #hud.hide-orders #objectives .mo,
 #hud.hide-icons #strat:not(.open) { display: none; }
@@ -35,12 +35,12 @@
 #center { max-width: 52vw; text-align: center; white-space: normal; font-size: clamp(17px,3vw,30px); }
 #tut, #term { font-size: calc(17px * var(--unit)); }
 @media (max-width: 1220px), (max-height: 670px) {
-  #hud { --unit: min(var(--hud-scale), 1.08); --mini-size: 122px; }
+  #hud { --unit: min(var(--hud-scale), 1.08); --mini-size: 142px; }
 
   #msg { top: 100px; }
 }
 @media (max-height: 570px), (max-width: 930px) {
-  #hud { --mini-size: 96px; --unit: min(var(--hud-scale), .94); }
+  #hud { --mini-size: 104px; --unit: min(var(--hud-scale), .94); }
   #msg { max-height: 78px; font-size: 13px; overflow: hidden; width: 43vw; top: 86px; }
   #conditionNote, #threatNote { font-size: 12px; }
   #threatNote { top: 48px; max-width: 50vw; }

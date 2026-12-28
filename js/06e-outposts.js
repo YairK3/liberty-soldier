@@ -12,7 +12,7 @@
              a jump pack hops them) with guards round a supply crate (E: samples, grenades, stims, ammo). Big from mission 4.
    aa, mortar and watch break to explosives (outBlast, from explode) or a demolition charge planted with E (5 s fuse).
    Hooks: genWorld (genOutposts) in 03; objStart (outStart), objInteract (outInteract), updateObjectives (updateOutposts),
-   drawObjectives (drawOutposts), objLights (outLights), objPoints (outPoints), objMini (outMini), objTactical (outTactical)
+   drawObjectives (drawOutposts), objLights (outLights), objPoints (outPoints), mapMarks (09c)
    in 06b; explode (outBlast) and player bullets (outBullet) in 04-entities; triggerCallin (outAirBlock) in 05-callins;
    drawOutAir in 09-render (after drawCodaAir); compass and edge markers (via objPoints), briefing (outBrief) and result rows (outRows) in
    10-hud; endMission XP (outXp) in 06-mission. */
@@ -360,41 +360,6 @@ function outBrief(objRow) {
   return h;
 }
 
-/* ---------- map glyphs ---------- */
-function outGlyph(c, k, x, y, s, col) {
-  c.fillStyle = col; c.strokeStyle = col; c.lineWidth = Math.max(1, s * 0.35);
-  if (k === 'aa') { c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s, y + s * 0.8); c.lineTo(x - s, y + s * 0.8); c.closePath(); c.fill(); }
-  else if (k === 'mortar') { c.beginPath(); c.arc(x, y + s * 0.4, s * 0.8, Math.PI, TAU); c.fill(); c.beginPath(); c.moveTo(x, y); c.lineTo(x + s * 0.7, y - s); c.stroke(); }
-  else if (k === 'watch') { c.beginPath(); c.moveTo(x - s, y); c.quadraticCurveTo(x, y - s * 1.1, x + s, y); c.quadraticCurveTo(x, y + s * 1.1, x - s, y); c.fill(); c.fillStyle = 'rgba(0,0,0,.8)'; c.beginPath(); c.arc(x, y, s * 0.35, 0, TAU); c.fill(); }
-  else { c.strokeRect(x - s, y - s, s * 2, s * 2); c.fillRect(x - s * 0.35, y - s * 0.35, s * 0.7, s * 0.7); }
-}
-function outMini(c, k, pulse) {
-  const S = G.world.outposts; if (!S) return;
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 9px "Barlow Condensed", sans-serif';
-  for (const q of S) {
-    const x = q.x * k, y = q.y * k;
-    if (!q.found) { c.fillStyle = 'rgba(255,150,130,.45)'; c.fillText('?', x, y + 0.5); continue; }
-    if (q.k === 'aa' && !q.dead) { c.strokeStyle = 'rgba(255,90,70,' + (0.35 + 0.25 * pulse) + ')'; c.lineWidth = 1; c.setLineDash([3, 3]); c.beginPath(); c.arc(x, y, AA_R * k, 0, TAU); c.stroke(); c.setLineDash([]); c.fillStyle = 'rgba(255,70,50,.07)'; c.fill(); }
-    c.globalAlpha = q.done ? 0.4 : 1;
-    c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(x, y, 4.6, 0, TAU); c.fill();
-    outGlyph(c, q.k, x, y, 2.6, q.done ? '#9aa2aa' : OUT_DEF[q.k].col);
-    c.globalAlpha = 1;
-  }
-}
-function outTactical(c, ox, oy, k, label, pulse) {
-  const S = G.world.outposts; if (!S) return;
-  for (const q of S) {
-    const x = ox + q.x * k, y = oy + q.y * k, D = OUT_DEF[q.k];
-    if (!q.found) { c.font = '800 16px "Barlow Condensed", sans-serif'; c.fillStyle = 'rgba(255,150,130,.5)'; c.fillText('?', x, y + 5); continue; }
-    if (q.k === 'aa' && !q.dead) { c.strokeStyle = 'rgba(255,90,70,.7)'; c.lineWidth = 1.5; c.setLineDash([6, 5]); c.beginPath(); c.arc(x, y, AA_R * k, 0, TAU); c.stroke(); c.setLineDash([]); c.fillStyle = 'rgba(255,70,50,.08)'; c.fill(); }
-    c.globalAlpha = q.done ? 0.5 : 1;
-    c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(x, y, 9, 0, TAU); c.fill();
-    outGlyph(c, q.k, x, y, 5, q.done ? '#9aa2aa' : D.col);
-    c.font = '700 13px "Barlow Condensed", sans-serif';
-    label(outName(q).toUpperCase() + (q.done ? ' ✓' : q.k === 'aa' ? ' · NO JETS' : ''), x, y - 13, q.done ? '#9aa2aa' : D.col);
-    c.globalAlpha = 1;
-  }
-}
 
 /* ---------- world drawing (from drawObjectives, under the bugs) ---------- */
 function outLabel(q, txt, dy, col) {

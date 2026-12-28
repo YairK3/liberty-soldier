@@ -13,7 +13,7 @@
               online. Holds 2 samples, 1 rare, and refills grenades and stims.
    'wreck'    Downed courier (from mission 2, half the maps): search nearby for reserve ammo, one stim and two samples.
    Hooks: genWorld (genPoi), objStart (poiStart), carrying (poiCarried), objInteract (poiInteract), updateObjectives (updatePoi),
-   drawObjectives (drawPoi), objLights (poiLights), objMini (poiMini), objTactical (poiTactical) in 06b; explode (poiBlast) in
+   drawObjectives (drawPoi), objLights (poiLights), mapMarks in 09c; explode (poiBlast) in
    04-entities; triggerCallinRaw / strikeShape (kind 'battery') and the drop message in 05-callins; drawPlayer (held shell) in
    09-render; compassMarks (poiCompass), ocIcon (poiIconKey), HUD cards (poiCard) and the result rows (poiRows) in 10-hud. */
 const RADAR_NEAR = [520, 1000], RADAR_SWEEP = 30; // the radar tower stands this far from the landing zone; online, it shows every bug for RADAR_SWEEP s
@@ -235,46 +235,6 @@ function radarBrief(objRow) { poiIcons(); return objRow('b opt', 'poimast', 'Rad
 function poiRows() { const P = G.world && G.world.pois; return P && P.length ? [['Sites cleared', G.poiDone || 0, '']] : []; }
 function poiCompass(add) { for (const q of G.world.pois || []) if (q.found && !q.done && q.k !== 'mast') add(q.x, q.y, POI_DEF[q.k].col, 0); }
 
-/* ---------- map glyphs: faint ? until found, an icon after, dim once cleared ---------- */
-function poiGlyph(c, k, x, y, s, col) {
-  c.fillStyle = col; c.strokeStyle = col; c.lineWidth = Math.max(1, s * 0.35);
-  if (k === 'battery') { c.beginPath(); c.arc(x, y + s * 0.3, s * 0.6, 0, TAU); c.fill(); c.beginPath(); c.moveTo(x, y + s * 0.3); c.lineTo(x + s * 1.1, y - s * 0.9); c.stroke(); }
-  else if (k === 'mast') { c.beginPath(); c.moveTo(x - s * 0.8, y + s); c.lineTo(x, y - s * 0.4); c.lineTo(x + s * 0.8, y + s); c.stroke(); c.beginPath(); c.arc(x, y - s * 0.5, s * 0.75, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
-  else if (k === 'vault') { c.fillRect(x - s, y - s * 0.8, s * 2, s * 1.6); c.fillStyle = 'rgba(0,0,0,.7)'; c.beginPath(); c.arc(x, y, s * 0.45, 0, TAU); c.fill(); }
-  else { c.beginPath(); c.moveTo(x - s, y - s); c.lineTo(x + s, y + s); c.moveTo(x + s, y - s); c.lineTo(x - s, y + s); c.stroke(); }
-}
-function poiMini(c, k, pulse) {
-  const w = G.world, P = w.pois; if (!P) return;
-  if (G.poiScan) { // a mast is online: every cache and sample shows
-    const p = G.player;
-    c.fillStyle = 'rgba(224,200,74,.75)'; for (const o of w.caches) if (!o.open && d2(o.x, o.y, p.x, p.y) >= 900 * 900) c.fillRect(o.x * k - 1.5, o.y * k - 1.5, 3, 3);
-    for (const sm of w.samples) if (!sm.taken) { c.fillStyle = sm.rare ? '#ff9a3a' : '#7dff8a'; c.fillRect(sm.x * k - 1, sm.y * k - 1, 2, 2); }
-  }
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 9px "Barlow Condensed", sans-serif';
-  for (const q of P) {
-    const x = q.x * k, y = q.y * k;
-    if (!q.found) { c.fillStyle = 'rgba(230,236,242,.45)'; c.fillText('?', x, y + 0.5); continue; }
-    c.globalAlpha = q.done ? 0.4 : 1;
-    c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(x, y, 4.6, 0, TAU); c.fill();
-    poiGlyph(c, q.k, x, y, 2.6, q.done ? '#9aa2aa' : POI_DEF[q.k].col);
-    if (q.k === 'mast' && !q.done) { c.strokeStyle = 'rgba(127,224,255,' + (0.25 + 0.5 * pulse) + ')'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 6 + pulse * 3, 0, TAU); c.stroke(); } // the radar tower stands out until it's online
-    c.globalAlpha = 1;
-  }
-}
-function poiTactical(c, ox, oy, k, label, pulse) {
-  const w = G.world, P = w.pois; if (!P) return;
-  if (G.poiScan) for (const sm of w.samples) if (!sm.taken) { const x = ox + sm.x * k, y = oy + sm.y * k; c.fillStyle = sm.rare ? '#ff9a3a' : '#7dff8a'; c.beginPath(); c.moveTo(x, y - 3.5); c.lineTo(x + 3.5, y); c.lineTo(x, y + 3.5); c.lineTo(x - 3.5, y); c.closePath(); c.fill(); }
-  for (const q of P) {
-    const x = ox + q.x * k, y = oy + q.y * k, D = POI_DEF[q.k];
-    if (!q.found) { c.font = '800 16px "Barlow Condensed", sans-serif'; c.fillStyle = 'rgba(230,236,242,.5)'; c.fillText('?', x, y + 5); continue; }
-    c.globalAlpha = q.done ? 0.5 : 1;
-    c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(x, y, 9, 0, TAU); c.fill();
-    poiGlyph(c, q.k, x, y, 5, q.done ? '#9aa2aa' : D.col);
-    c.font = '700 13px "Barlow Condensed", sans-serif';
-    label(D.name.toUpperCase() + (q.done ? ' ✓' : q.k === 'battery' ? ' ' + q.loaded + '/' + SHELLS : ''), x, y - 13, q.done ? '#9aa2aa' : D.col);
-    c.globalAlpha = 1;
-  }
-}
 
 /* ---------- world drawing (from drawObjectives) ---------- */
 function drawPoi(vis) {
