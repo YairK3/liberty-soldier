@@ -76,6 +76,7 @@ try{
   assert(dest>x+55);
   await g.waitForFunction(dx=>Wing.snapshot.drone.x===dx,dest);
   await wait(h,()=>Wing.input===0);
+  await h.evaluate(()=>__g.tp(G.world.extract.x-160,G.world.extract.y)); // the Control press above was a dive, and how far a dive carries is not this test's business
   const duration=await h.evaluate(()=>G.arcade.prep);
   assert.equal((await ticks(100)).prep,duration); // pilot outside circle, link must wait
   await g.keyboard.down('a');await wait(h,()=>Wing.input===4);await ticks(20);
