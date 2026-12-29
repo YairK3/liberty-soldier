@@ -149,6 +149,7 @@ function sw25Cell(g, im, L, j, cols, S, x, y, sil, cut) {
 }
 const SW25B = { x: 0, y: 0, fx: 0, fy: 0, cut: null, br: 1, fl: 0, add: 0 };
 function sw25Body(g, a, L, N, j, R, al, open, main) { // rear then front of one yaw
+  if (L.body) return L.body(g, a, L, N, j, R, al, main); // a type with layers of its own (07t)
   const B = SW25B, ga = g.globalAlpha; g.globalAlpha = ga * al;
   for (let l = 0; l < 2; l++) {
     const Y = l ? (open || L.f) : L.r; if (!Y) continue; const im = pimg(l ? (open ? N.o : N.f) : N.r), S = Y.w * R * (l ? 1 : B.br), x = B.x + (l ? B.fx : 0), y = B.y + (l ? B.fy : 0);
