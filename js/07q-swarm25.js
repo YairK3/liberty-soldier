@@ -115,6 +115,7 @@ function sw25Pose(a, T, R, ox, oy, oz, mode, s) {
         else { const q = v * v * (3 - 2 * v); F[o] = F[o + 2] + (tx - F[o + 2]) * q; F[o + 1] = F[o + 3] + (ty - F[o + 3]) * q; F[o + 4] = v; fz = Math.sin(Math.pow(v, 0.85) * Math.PI) * LZ; }
       }
       fx = F[o]; fy = F[o + 1];
+      if (T.grip && G.world.h25) fz += clamp(h25At(fx, fy) - h25At(a.x, a.y), -1.5 * R, 1.6 * R); // long legs find their own hold on a slope or a ledge
     }
     // two bones: constant lengths, bent in a plane that stands up from the hip-foot line and leans by T.lean
     let dx = fx - hx, dy = fy - hy, dz = fz - hz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
@@ -173,7 +174,7 @@ function sw25Dirt() { // a low bank of loose earth (snow on a frost planet), dra
 }
 /* the whole bug on the ground. jo = bugJolt(a, R) (07-art). Returns false when its art is not ready. */
 function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn for every bug before the depth-sorted bodies)
-  const t = a.type; if (!sw25Ok(t)) return false;
+  const t = a.art25 && sw25Ok(a.art25) ? a.art25 : a.type; if (!sw25Ok(t)) return false; // art25: a pose baked as sheets of its own, on the same rig
   const L = SWL25.types[t], N = sw25Names(t), T = sw25Rig(t), R = a.r, ga0 = g.globalAlpha, leg = a.leg || 0, now = G.t, st = a.state;
   swGait(a, T, R); const S = sw25State(a, T, R);
   // baked yaw: kept until the heading is well into the next one, then a short crossfade (none while it whips round)
@@ -193,6 +194,7 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   if (wind) { fwd = -0.05; ox -= ch * 0.06 * R; oy -= sh * 0.06 * R; oz -= 0.05 * R; ox += Math.sin(now * 53) * 0.012 * R; }
   if (crouch) { ox -= ch * 0.12 * R; oy -= sh * 0.12 * R; oz -= 0.13 * R; }
   if (leap) oz += Math.sin(clamp(1 - (a.stT || 0) / 0.35, 0, 1) * Math.PI) * 1.5 * R;
+  if (a.pose25) { ox += a.pose25.x; oy += a.pose25.y; oz += a.pose25.z; } // a special leans its body over its planted feet
   if (s < 1) oz -= (1 - s) * (T.hz[0] + 0.35) * R;
   if (Math.sin(now * 1.3 + leg * 9) > 0.94) fwd += Math.sin(now * 41) * 0.012;
   if (a.dk) { oz += a.dk.dz * R; fup += a.dk.fu; } // dying: the body sinks between its planted feet (04n-kills)
@@ -307,7 +309,7 @@ function drawCorpses25(vis) {
 }
 /* glow mask into the glow map E (projected drawing frame, additive), where sw25Draw last put the body */
 function sw25Glow(E, a) {
-  const t = a.type, L = SWL25.types[t]; if (!P25.on || !L || !L.g || !a.s25 || a.under || a.emerge > 0.3 || !sw25Ok(t)) return false; const im = pimg(sw25Names(t).g); if (!im) return false;
+  const t = a.art25 && sw25Ok(a.art25) ? a.art25 : a.type, L = SWL25.types[t]; if (!P25.on || !L || !L.g || !a.s25 || a.under || a.emerge > 0.3 || !sw25Ok(t)) return false; const im = pimg(sw25Names(t).g); if (!im) return false;
   const S = a.s25, C = L.g.c, W = L.g.w * a.r, j = S.j < 0 ? 0 : S.j, ga = E.globalAlpha, go = E.globalCompositeOperation, x = S.X, y = S.Y;
   let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1; al = Math.min(1, al + hitGlow(a));
   E.globalCompositeOperation = 'lighter'; E.globalAlpha = ga * al; sw25Put(E, im, L.g.nm, j, 8, C, x - W / 2, y - L.g.ay * W, W);
