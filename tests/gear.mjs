@@ -262,10 +262,10 @@ try {
         const dummy={x:1300,y:1800,ang:0,d:ALIENS[type],type,aggro:true,
           vx:0,vy:0,max:ALIENS[type].hp*DIFFS[1].hp,r:ALIENS[type].r};
         dummy.hp=dummy.max;
-        let frame=0;
-        for(;frame<500;frame++){
+        let frame=0, darts=0;
+        for(;frame<1200;frame++){
           mouse.down=!d.burst || !p.trigLock;const prev=G.shots;step();
-          for(let k=prev;k<G.shots;k++)damageAlien(dummy,d.dmg,type==='brute'?1:-1,0,true,d.pen);
+          for(let k=prev;k<G.shots;k++){ damageAlien(dummy,d.dmg,type==='brute'?1:-1,0,true,d.pen); if(d.boom&&++darts%d.boom[0]===0)damageAlien(dummy,gprBoom(d.boom[0]),type==='brute'?1:-1,0,true,3); }
           if(dummy.hp<=0)break;
         }
         clearKeys();

@@ -34,7 +34,7 @@ try {
   assert.equal(await page.evaluate(()=>SAVE.diffSet&&SAVE.difficulty),1);
   await page.evaluate(() => openOperations());
   assert.equal(await page.locator('.ops-choice').count(),7);
-  assert(await page.evaluate(async()=>{await document.fonts.ready;return document.fonts.check('bold 19px "Barlow Condensed"');}));
+  assert(await page.evaluate(async()=>{await document.fonts.load('bold 19px "Barlow Condensed"');return document.fonts.check('bold 19px "Barlow Condensed"');}));
   await page.click('#ops-defense');
   await page.waitForFunction(()=>G.state==='play'&&G.arcade.prep<11);
   await page.keyboard.press('Escape');

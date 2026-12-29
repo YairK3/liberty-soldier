@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const types = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.ogg':'audio/ogg','.webp':'image/webp','.json':'application/json','.wav':'audio/wav','.woff2':'font/woff2'};
-export async function game({root = fileURLToPath(new URL('../',import.meta.url)), freeze=false, viewport={width:1280,height:720}, seed=2804, init}={}) {
+export async function game({root = fileURLToPath(new URL('../',import.meta.url)), freeze=false, viewport={width:1280,height:720}, seed=2804, init, missing=null}={}) {
   const dir = resolve(root);
   const server = createServer(async (req,res)=>{
     try {
@@ -44,7 +44,7 @@ export async function game({root = fileURLToPath(new URL('../',import.meta.url))
     const open=async (suffix='')=>{
       if(!/[?&]view=/.test(suffix)) suffix+=(suffix?'&':'?')+'view='+(process.env.VIEW||'top');
       const page=await context.newPage();
-      page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());}); // a file the game asks for is missing
+      page.on('response',r=>{if(r.status()>=400&&!(missing&&missing.test(r.url())))errors.push(r.status()+" "+r.url());}); // a file the game asks for is missing (`missing`: ones the test takes away on purpose)
       page.on('pageerror',e=>{errors.push(e.stack||e.message); console.error(e);});
       await page.goto(url+suffix);
       await page.waitForFunction(()=>!document.getElementById('loading')||document.getElementById('loading').textContent.includes('Something went wrong'),null,{timeout:90000});

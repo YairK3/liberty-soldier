@@ -148,7 +148,7 @@ try {
       rocksAt=save;exit();o[type+'Exit']=!seated()&&freeSpot(p.x,p.y,p.r);
       enter();o[type+'Reentry']=seated();
       if(mech) {
-        walkerHurt(v,720,false,x+20,y);o.damage=v.driveHit&&v.feedHit;
+        walkerHurt(v,v.hp*.75,false,x+20,y);o.damage=v.driveHit&&v.feedHit;
         walkerDown(v);
       } else if(car) { hurtPlayer(1e5,false); updateRovers(step); }
       else {v.hp=0;updateEmplace(step);}

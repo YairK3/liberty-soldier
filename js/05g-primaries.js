@@ -26,6 +26,8 @@ Object.assign(WEAPONS, {
     stand: 'rifle', noAtt: ['hush', 'quick', 'drum'], gear: gprEmber, gearReload: gprVent, hud: gprEmberHud, cross: gprEmberCross },
 });
 PRIMARIES.push('needle', 'boltgun', 'ember');
+WEAPONS.needle.boom = [GPR.MAX, GPR.BASE * Math.pow(GPR.MAX, GPR.POW)]; // for the menus' time to kill (12-gear kitTime)
+WEAPONS.boltgun.serial = true; // the reload starts after `rate`, not with the shot
 Object.assign(GUN_TUNE, { needle: { brass: false }, boltgun: { brass: false, back: 4, turn: 0.03, w: 16 }, ember: { brass: false } }); // how they kick (04n-gun)
 Object.assign(PRIMARY_DESC, { needle: 'Sticking darts · R sets them off', boltgun: 'Silent · pins small enemies · reusable bolts', ember: 'No magazines · hotter hits harder' });
 Object.assign(UNLOCK_COST, { needle: { c: 8, r: 1 }, boltgun: { c: 8, r: 1 }, ember: { c: 10, r: 2 } });

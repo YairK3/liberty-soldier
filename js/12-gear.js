@@ -123,7 +123,7 @@ function shotTicks(sec) {
 function shotRate(d) {
   const ticks = shotTicks(d.rate);
   // Single-round launchers use the auto-reload path after every shot.
-  return Math.round(3600 / (d.mag === 1 && d.reload ? Math.max(ticks, shotTicks(kitReload('', d)) + 1) : ticks));
+  return Math.round(3600 / (d.serial ? ticks + 1 + shotTicks(kitReload('boltgun', d)) : d.mag === 1 && d.reload ? Math.max(ticks, shotTicks(kitReload('', d)) + 1) : ticks));
 }
 function kitReload(id, d) {
   const support = !PRIMARIES.includes(id) && !d.side;
@@ -135,10 +135,14 @@ function kitTime(id, d, type, rear) {
   if (d.pen < armour) return 'Block';
   const hit = d.dmg * (d.pellets || 1) * (d.pen === armour ? 0.5 : 1) * (rear && a.rear ? 1.5 : 1);
   let hits = Math.ceil(a.hp * DIFFS[1].hp / hit), ticks = 0;
+  if (d.boom) { // darts that go off together (05g Tally): every boom[0]th hit adds boom[1] at penetration 3
+    const blast = d.boom[1] * (3 < armour ? 0 : 3 === armour ? 0.5 : 1) * (rear && a.rear ? 1.5 : 1);
+    for (let i = 1, hp = a.hp * DIFFS[1].hp; i <= hits; i++) if ((hp -= hit + (i % d.boom[0] ? 0 : blast)) <= 0) hits = i;
+  }
   if (!Number.isFinite(hits) || hits < 1 || hits > 500) return '—';
   for (let i = 1; i < hits; i++) {
     const delay = d.burst && i % d.burst === 0 ? d.gap : d.rate;
-    ticks += Math.max(shotTicks(delay), i % d.mag === 0 ? 1 + shotTicks(kitReload(id, d)) : 0);
+    ticks += d.serial ? shotTicks(delay) + 1 + shotTicks(kitReload(id, d)) : Math.max(shotTicks(delay), i % d.mag === 0 ? 1 + shotTicks(kitReload(id, d)) : 0); // serial: the reload waits for the shot to finish (Quietus)
   }
   return hits === 1 ? '1 hit' : (ticks / 60).toFixed(2) + ' s';
 }
