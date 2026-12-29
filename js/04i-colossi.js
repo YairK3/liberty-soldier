@@ -16,7 +16,7 @@
    lanes, rings and the boss health bar), 10-hud (coloCard, coloBrief, ocIcon), 11-main musicMood (boss music via a.big).
    Debug/tests: spawnColossus(kind, x, y); window.__colossus = 'worm' | 'foundry' | 'fermata' | 'off' forces or blocks it. */
 const COLO = {
-  worm: { name: 'Diapason', fac: 'bugs', col: '#ff8a3a', hp: 7000, segs: 11, gap: 30, segR: 23, headR: 30, H: 140, lane: 820, arcSpd: 380, dig: 230, tell: 1.5, dmg: 55,
+  worm: { name: 'Diapason', fac: 'bugs', col: '#ff8a3a', hp: 12000, segs: 11, gap: 30, segR: 23, headR: 30, H: 140, lane: 820, arcSpd: 380, dig: 230, tell: 1.5, dmg: 55,
     tip: 'Optional. A huge burrowing worm. Watch the ground: move out of the red lane. Shoot its mouth and the glowing joints with heavy weapons and explosives.' },
   foundry: { name: 'Escheat', fac: 'tithe', col: '#ff5a48', hp: 8500, r: 54, speed: 34, turn: 0.35, gunHp: 1600, gap: 17, dmg: 34,
     tip: 'Optional. A walking factory that drops Bailiff squads. Shoot off its chin gun, hit the belly while it is open or the core at the back. Explosives at the legs.' },
@@ -81,8 +81,8 @@ function spawnColossus(kind, x, y) {
     B.head = coloPart(B, 'head', d.headR); B.head.big = true;
     for (let i = 0; i < d.segs; i++) coloPart(B, 'seg', d.segR - Math.max(0, i - d.segs + 4) * 2.5).k = i + 1;
     for (const a of B.parts) a.under = true;
-    B.s = 0; B.ux = 1; B.uy = 0; B.ex = x; B.ey = y; B.trail = [];
-    if (typeof d25Preload === 'function') d25Preload(); // 2.5D art (09b-diapason25), only with the 2.5D view on
+    B.s = 0; B.ux = 1; B.uy = 0; B.ex = x; B.ey = y; B.trail = []; wormInit(B);
+    wtopPreload(); if (typeof d25Preload === 'function') d25Preload(); // the painted worm: 04i-worm top-down, 2.5D art (09b-diapason25), only with the 2.5D view on
   } else if (kind === 'foundry') {
     B.body = coloPart(B, 'body', d.r); B.body.big = true;
     B.legs = []; B.feet = []; B.lift = [0, 0, 0, 0];
@@ -122,7 +122,8 @@ function coloWake(B, why) {
 function coloArmour(a, kx, ky) {
   const B = a.colo, r = a.role;
   if (B.stag > 0 && r !== 'gun') return [1, BOSS_K.stagMul, 'crit']; // staggered (04i-bosskit)
-  if (r === 'head') return B.state === 'rear' ? [2, 1.8, 'crit'] : [3, 1.5, 'crit']; // the mouth: wide open while it rears
+  if (r === 'head') return B.gape ? [1, 2, 'crit'] : B.state === 'rear' || B.state === 'song' ? [2, 1.8, 'crit'] : [3, 1.5, 'crit']; // the mouth: wide open while it rears, more so as the maw
+  if (r === 'seg' && B.broke && B.broke[a.k]) return [1, 1.4, 'crit']; // a cracked plate: anything hurts it
   if (r === 'seg') return coloGlow(B, a.k) > 0.55 ? [2, 1.3, 'crit'] : [4, 0.5, 'hit']; // a glowing joint, or plate (plates soak half, so one blast across many segments isn't a multi-kill)
   if (r === 'leg') return [3, 0.3, 'hit'];
   if (r === 'gun') return [2, 1, 'hit'];
@@ -136,7 +137,7 @@ function coloArmour(a, kx, ky) {
   if (r === 'shell') return B.open > 0 ? [0, 1.8, 'crit'] : [4, 1, 'hit'];
   return [3, 1, 'hit'];
 }
-function coloGlow(B, k) { return 0.5 + 0.5 * Math.sin(B.t * 3.2 - k * 0.9); } // a wave of light runs down the joints
+function coloGlow(B, k) { return wormGlow(B, k); } // a wave of light runs down the joints
 function coloHit(a, dmg, kx, ky, quiet, pen) {
   const B = a.colo;
   if (!B || B.dead || a.under || a.hp <= 0) return 'bounce';
@@ -165,7 +166,8 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
     }
     return kind;
   }
-  if (bossHurt(B, bossBlast(B, dealt))) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
+  const wound = bossBlast(B, dealt); if (a.role === 'seg') wormWound(B, a, wound); // plates crack (04i-worm)
+  if (bossHurt(B, wound)) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
   return kind;
 }
 
@@ -315,7 +317,7 @@ function coloBrief(objRow) {
 
 /* ---------- a campaign path's final boss (main objective 'boss', 06b) ---------- */
 const BOSS_TIP = {
-  worm: 'Final boss. The Diapason tunnels under you: leave the red lane, then hit its mouth and the glowing joints with heavy weapons.',
+  worm: 'Final boss. The Diapason tunnels under you: leave marked ground and dive through its rings. Hit its mouth and glowing joints, crack its plates, and throw a grenade down its open jaws.',
   foundry: 'Final boss. The Escheat walks and drops Bailiff squads: shoot off its chin gun, hit the open belly or the core at the back.',
   fermata: 'Final boss. The Fermata keeps Coda shields full: hit its shell while it is open.',
 };
@@ -340,12 +342,7 @@ function drawColoGround(vis) {
     if (B.kind === 'worm') {
       if (typeof is25d === 'function' && is25d() && d25Ground(B, vis)) continue; // 09b-diapason25: the 2.5D worm
       if (B.dead) continue;
-      if (!coloSurfaced(B) && vis(B.x, B.y, 120)) drawWormMound(B);
-      if (coloSurfaced(B)) { // holes where it went in and comes out, and the shadows of the body
-        const L = B.d.lane;
-        for (const s of [0, L]) { const hx = B.ex + B.ux * s, hy = B.ey + B.uy * s; if (!vis(hx, hy, 60)) continue; ctx.fillStyle = 'rgba(20,12,6,.75)'; ctx.beginPath(); ctx.ellipse(hx, hy, 34, 26, B.ang, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(120,90,60,.6)'; ctx.lineWidth = 4; ctx.stroke(); }
-        for (const a of B.parts) if (!a.under) coloShadow(a.gx + a.h * 0.15, a.gy + a.h * 0.08, a.r * (1.1 - a.h / B.d.H * 0.35), a.r * (0.7 - a.h / B.d.H * 0.25), 0.35 - a.h / B.d.H * 0.15);
-      }
+      drawWormGround(B, vis); // 04i-worm: mound, pit, holes, shadow
     } else if (B.kind === 'foundry') {
       if (typeof is25d === 'function' && is25d() && e25Ground(B, vis)) continue; // 09b-escheat25: the 2.5D foundry
       if (!vis(B.x, B.y, 160)) continue;
