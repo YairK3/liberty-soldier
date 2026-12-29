@@ -22,19 +22,19 @@ check(await page.evaluate(() => {
   o.codes = CALLIN_BY_ID.skiff.code === 'LDRRU' && CALLIN_BY_ID.bulwarkmech.code === 'LDURL' && codes.every(a => codes.every(b => a === b || !a.code.startsWith(b.code)));
   o.icons = ids.every(i => ICON[i] && WSIL[i] && MENU_ART.ICONS[i] && MENU_ART.sceneKit.SCENE_OF[i]);
   o.ship = ids.every(i => SM_DEPTS.some(d => d.strat.includes(i)));
-  o.costs = [...ids, 'vo_rotary', 'vo_launcher'].every(i => UNLOCK_COST[i] && !isUnlocked(i)) && !UNLOCK_COST.walker;
+  o.costs = [...ids, 'vo_rotary', 'vo_launcher'].every(i => UNLOCK_COST[i] && !isUnlocked(i)) && UNLOCK_COST.walker.c === 10;
   const s = sanitizeSave({ level: 3, vopt: { walker: 'vo_rotary', rover: 7, evil: 'x' } }), old = sanitizeSave({ level: 5, best: 5 });
   o.save = s.vopt.walker === 'vo_rotary' && !('rover' in s.vopt) && !('evil' in s.vopt) && JSON.stringify(old.vopt) === '{}';
   SAVE.vopt = { walker: 'vo_rotary' }; o.locked = vehPick('walker', WALKER) === WALKER; SAVE.vopt = { walker: 'nonsense' }; o.bad = vehPick('walker', WALKER) === WALKER; SAVE.vopt = {};
   o.def = vehPick('walker', WALKER) === WALKER && vehPick('rover', ROVER) === ROVER;
   return o;
-}), { there: 'both stratagems are pickable vehicles', codes: 'codes are right and none is a prefix of another', icons: 'icons, silhouettes and previews', ship: 'listed in Ship Management', costs: 'new gear is locked, the walker stays free', save: 'vopt is sanitised and old saves load', locked: 'an option you do not own is not used', bad: 'unknown options fall back', def: 'default options are the old vehicles' });
+}), { there: 'both stratagems are pickable vehicles', codes: 'codes are right and none is a prefix of another', icons: 'icons, silhouettes and previews', ship: 'listed in Ship Management', costs: 'new gear is locked, the walker keeps its price', save: 'vopt is sanitised and old saves load', locked: 'an option you do not own is not used', bad: 'unknown options fall back', def: 'default options are the old vehicles' });
 
 console.log('the option picker');
 check(await page.evaluate(async () => {
-  const o = {}; SAVE.unlocked = START_UNLOCKED.concat('rover'); SAVE.samples = { c: 8, r: 1 }; SAVE.vopt = {}; showStart(); setBriefTab('loadout'); LO.focus = 'walker'; LO.hover = null; loInfo(true);
+  const o = {}; SAVE.unlocked = START_UNLOCKED.concat('rover', 'walker'); SAVE.samples = { c: 8, r: 1 }; SAVE.vopt = {}; showStart(); setBriefTab('loadout'); LO.focus = 'walker'; LO.hover = null; loInfo(true);
   const b = i => document.querySelector('[data-vopt="walker:' + i + '"]'); o.shown = !!b(1) && !!b(1).querySelector('.t-cost');
-  b(1).click(); o.bought = SAVE.samples.c === 0 && SAVE.samples.r === 0 && isUnlocked('vo_rotary') && SAVE.vopt.walker === 'vo_rotary' && b(1).getAttribute('aria-pressed') === 'true'; o.trait = loTraits(CALLIN_BY_ID.walker).some(t => /Rotary/.test(t));
+  b(1).click(); o.bought = SAVE.samples.c === 0 && SAVE.samples.r === 0 && isUnlocked('vo_rotary') && SAVE.vopt.walker === 'vo_rotary' && b(1).getAttribute('aria-pressed') === 'true'; o.trait = loTraits(CALLIN_BY_ID.walker).some(t => /rotary/i.test(t));
   b(0).click(); o.back = !SAVE.vopt.walker && vehPick('walker', WALKER) === WALKER; b(1).click(); o.free = SAVE.vopt.walker === 'vo_rotary' && SAVE.samples.c === 0;
   LO.focus = 'rover'; loInfo(true); document.querySelector('[data-vopt="rover:1"]').click(); o.poor = !SAVE.vopt.rover && !isUnlocked('vo_launcher');
   LO.focus = 'skiff'; loInfo(true); o.none = !document.querySelector('[data-vopt]'); return o;

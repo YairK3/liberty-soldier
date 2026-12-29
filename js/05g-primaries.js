@@ -27,7 +27,7 @@ Object.assign(WEAPONS, {
 });
 PRIMARIES.push('needle', 'boltgun', 'ember');
 Object.assign(PRIMARY_DESC, { needle: 'Sticking darts · R sets them off', boltgun: 'Silent · pins small enemies · reusable bolts', ember: 'No magazines · hotter hits harder' });
-Object.assign(UNLOCK_COST, { needle: { c: 22, r: 1 }, boltgun: { c: 20, r: 1 }, ember: { c: 28, r: 2 } });
+Object.assign(UNLOCK_COST, { needle: { c: 8, r: 1 }, boltgun: { c: 8, r: 1 }, ember: { c: 10, r: 2 } });
 
 gearOn('reset', () => { GPR.tag.length = GPR.q.length = GPR.bolts.length = 0; GPR.pop = false; GPR.calm = 0; });
 

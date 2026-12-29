@@ -27,7 +27,7 @@ gearCallins([
     desc: 'A bomb that digs in and bursts from below. Breaks heavy armour and seals the whole nest it lands in.' },
   { id: 'gunship', name: 'Falcon Lookout', code: 'ULRUR', cd: 60, rearm: 140, delay: 0.6, kind: 'gunship', icon: 'gunship', cat: 'strike', falcon: 1, safe: true, tint: '#ff5a3c', trigger: gsShip, shape: k => ({ r: GSN.ship.R * k }), first: GSN.ship.come,
     desc: 'Falcon-1 circles for 14 s and picks off the most dangerous enemies. It never fires close to you.' },
-], { singular: { c: 14, r: 3 }, mirror: { c: 12, r: 2 }, burrower: { c: 12, r: 2 }, gunship: { c: 14, r: 2 } });
+], { singular: { c: 12, r: 2 }, mirror: { c: 10, r: 2 }, burrower: { c: 8, r: 1 }, gunship: { c: 10, r: 2 } });
 
 /* ---------- shared rules ---------- */
 function gsDmg() { return moduleLvl('targeting') >= 3 ? 1.25 : 1; }

@@ -19,12 +19,12 @@ try {
   await page.evaluate(setup);
   // locks, prices, codes, resupply
   await page.evaluate(() => {
-    const want = { cloakpack: ['DUDLR', 40, 4], rackpack: ['DULUD', 36, 3], hoverpack: ['DUUDR', 28, 2] };
+    const want = { cloakpack: ['DUDLR', 10, 2], rackpack: ['DULUD', 9, 1], hoverpack: ['DUUDR', 8, 1] };
     for (const id in want) { const c = CALLIN_BY_ID[id], [code, n, r] = want[id];
       must(c && c.code === code && c.cat === 'pack' && PACKS[c.pod], id + ' entry'); must(UNLOCK_COST[id].c === n && UNLOCK_COST[id].r === r && !isUnlocked(id), id + ' is locked and priced');
       must(!CALLINS.some(o => o !== c && (o.code.startsWith(code) || code.startsWith(o.code))), id + ' code is its own'); must(ICON[id] && MENU_ART.ICONS[id] && LO_TRAIT[id], id + ' menu entries');
       must(loTryBuy(id) !== false && isUnlocked(id), id + ' can be bought'); }
-    near(SAVE.samples.c, 200 - 104, 0, 'samples paid'); must(replaceSave(JSON.parse(JSON.stringify(SAVE))) !== false && isUnlocked('rackpack'), 'the save keeps them');
+    near(SAVE.samples.c, 200 - 27, 0, 'samples paid'); must(replaceSave(JSON.parse(JSON.stringify(SAVE))) !== false && isUnlocked('rackpack'), 'the save keeps them');
     SAVE.ship = { engineering: 2 }; must(makePack('rackpack').charges === 5 && gpkCloakMax() === 8 && gpkFuelMax() === 4, 'engineering bonus'); SAVE.ship = {};
   });
   // Mantle Cloak

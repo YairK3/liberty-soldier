@@ -18,7 +18,7 @@ Object.assign(THROWABLES, {
   choir: { name: 'DL-7 Choirboy', short: 'CHOIRBOY', extra: -1, seal: false, col: '#2f7a70', desc: 'Noisy lure for 7 s, then a small stun', fuse: 1.1, blast: thwChoir, draw: thwDraw },
   knives: { name: 'TK-8 Pinions', short: 'PINIONS', extra: 4, seal: false, col: '#aab4be', desc: 'Silent throwing knives · pick them up again', throw: thwKnife },
 });
-Object.assign(UNLOCK_COST, { sinkhole: { c: 30, r: 2 }, thermite: { c: 28, r: 1 }, choir: { c: 24, r: 1 }, knives: { c: 20, r: 0 } });
+Object.assign(UNLOCK_COST, { sinkhole: { c: 8, r: 1 }, thermite: { c: 7, r: 1 }, choir: { c: 6, r: 0 }, knives: { c: 5, r: 0 } });
 GEAR.sets.push('g-throwables');
 GEAR.sheets.push(() => THROWABLES[nadeId()].draw === thwDraw || nadeId() === 'knives' ? ['thw-kit'] : []);
 gearOn('reset', () => { THW.sinks.length = THW.burns.length = THW.lures.length = THW.stuck.length = 0; THW.nextT = 0; });

@@ -12,7 +12,7 @@ gearCallins([
     desc: 'Laser strands across your throw. Small enemies are cut and slowed; a heavy tears a strand down but pays for it. You pass safely.' },
   { id: 'effigy', name: 'Effigy Beacon', code: 'DULLD', cd: 85, delay: 1, kind: 'pod', pod: 'effigy', icon: 'effigy', cat: 'defense', tint: '#7dd65a', shape: () => ({ r: DEF_EF.blast }), land: pod => defEffigyAt(pod.x, pod.y, pod.ang),
     desc: 'A hologram of you that enemies attack for 20 s. It blows up when it breaks, or when you press E. Keep clear of the blast.' },
-], { brazier: { c: 26, r: 1 }, tripfence: { c: 22, r: 0 }, effigy: { c: 34, r: 2 } });
+], { brazier: { c: 7, r: 1 }, tripfence: { c: 6, r: 0 }, effigy: { c: 8, r: 1 } });
 
 const DEF_BZ = { range: 200, half: 0.45, rate: 0.045, dmg: 9, speed: 420, turn: 5, burn: 2.5, selfDps: 24 };
 const DEF_FN = { gap: 62, life: 70, energy: 1000, cut: 55, dps: 120, heavy: 700, z: [11, 21, 31] }; // energy = damage one strand can deal

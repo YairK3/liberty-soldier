@@ -48,8 +48,8 @@ Object.assign(BOOSTERS, {
   hardland: { name: 'Hard Landing', desc: 'Every pod you call lands with a shock wave that stuns and shoves enemies. So does your own.' },
   cornered: { name: 'Cornered', desc: 'Below 35 HP, each of your kills refills your stamina and heals 5 HP.' },
 });
-Object.assign(UNLOCK_COST, { magpie: { c: 12, r: 1 }, whisper: { c: 14, r: 2 }, sapper: { c: 14, r: 1 }, oathlast: { c: 18, r: 3 }, rampart: { c: 14, r: 1 }, cinder: { c: 16, r: 2 },
-  opener: { c: 12, r: 1 }, hardland: { c: 10, r: 1 }, cornered: { c: 8, r: 0 } });
+Object.assign(UNLOCK_COST, { magpie: { c: 7, r: 0 }, whisper: { c: 9, r: 2 }, sapper: { c: 8, r: 1 }, oathlast: { c: 10, r: 2 }, rampart: { c: 8, r: 1 }, cinder: { c: 9, r: 2 },
+  opener: { c: 7, r: 1 }, hardland: { c: 7, r: 1 }, cornered: { c: 5, r: 0 } });
 
 /* ---------- small helpers ---------- */
 function armMine(a) { const p = G.player; return !G.ally && !a.tut && !p.dead && p.dropT <= 0 && d2(a.x, a.y, p.x, p.y) < 900 * 900; } // his own kills only, near him

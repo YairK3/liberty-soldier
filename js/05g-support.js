@@ -223,6 +223,9 @@ function supDiscStep(b, dt) {
     g.back += dt; const sp = 560, a = Math.atan2(b.vy, b.vx), t = (5 + 7 * g.back) * dt, na = p.dead ? a : a + clamp(angDiff(a, Math.atan2(dy, dx)), -t, t); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; supDiscFlat(b);
     if (g.back > 3) b.life = 0;
   }
+  else if (g.n && D < 360 && !p.dead) { // a bounced disc that is nearly on its way to him bends the rest of the way, so it can be caught instead of circling round behind him
+    const va = Math.atan2(b.vy, b.vx), o = angDiff(va, Math.atan2(dy, dx)), sp = Math.hypot(b.vx, b.vy); if (Math.abs(o) < 0.22) { const na = va + clamp(o, -2 * dt, 2 * dt); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; }
+  }
   if ((g.back || g.n) && g.t > 0.2 && D < p.r + 13 && !p.dead && !(p.dropT > 0) && b.vx * dx + b.vy * dy > -1) {
     if (p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0 || p.mech || p.car || p.emp) return; // over his head, or off the hull
     b.on = false; b.life = -1;

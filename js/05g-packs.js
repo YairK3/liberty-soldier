@@ -27,7 +27,7 @@ gearCallins([
   { id: 'cloakpack', name: 'Mantle Cloak', code: 'DUDLR', cd: 120, delay: 1.5, kind: 'pod', pod: 'cloakpack', icon: 'cloakpack', cat: 'pack', tint: '#4fc3ff', desc: 'X: nearly invisible for 6 s. Hunters lose you. Attacking ends it, and the first hit is an ambush.' },
   { id: 'rackpack', name: 'Hornet Rack', code: 'DULUD', cd: 120, delay: 1.5, kind: 'pod', pod: 'rackpack', icon: 'rackpack', cat: 'pack', tint: '#4fc3ff', desc: 'X: two guided missiles at the most dangerous enemies near your cursor. 8 missiles, refilled by a Resupply.' },
   { id: 'hoverpack', name: 'Heron Wing', code: 'DUUDR', cd: 100, delay: 1.5, kind: 'pod', pod: 'hoverpack', icon: 'hoverpack', cat: 'pack', tint: '#4fc3ff', desc: 'Hold X to hover for 3 s, over water, low rocks and cliffs. You can shoot in the air, less accurately.' },
-], { cloakpack: { c: 40, r: 4 }, rackpack: { c: 36, r: 3 }, hoverpack: { c: 28, r: 2 } });
+], { cloakpack: { c: 10, r: 2 }, rackpack: { c: 9, r: 1 }, hoverpack: { c: 8, r: 1 } });
 GEAR.sets.push('g-packs');
 GEAR.sheets.push(() => { const L = SAVE.loadout || [], a = []; if (L.includes('cloakpack') || L.includes('rackpack') || L.includes('hoverpack')) a.push('gpk-drop'); if (L.includes('rackpack')) a.push('fld-shell'); return a; });
 function gpkEng() { return hasModule('engineering', 2); }
