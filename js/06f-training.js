@@ -41,6 +41,7 @@ function tutGroup(t, dist, n, lead) {
 }
 const tutLeft = t => (t.targets || []).filter(a => a.hp > 0).length;
 const tutCount = t => (t.n ? '<em>' + (t.n - tutLeft(t)) + '/' + t.n + '</em>' : '');
+const tutClick = () => (BIND.pad || controlLabel('Mouse0') !== 'LMB' ? '<b>LMB</b>' : '<b>left-click</b>'); // plain words unless it's bound to something else
 const tutHold = (on, key) => (on ? 'Tap' : 'Hold') + ' <kbd>' + key + '</kbd>';
 const TUT_STEPS = [
   { id: 'move', title: 'Get moving', note: 'A dive slips under bites and blasts.',
@@ -57,7 +58,7 @@ const TUT_STEPS = [
     },
     tick() { const w = G.player.weapons[0]; if (w && w.mags < 2) w.mags = 2; },
     parts: [
-      { text: t => 'Aim with the mouse, <b>click</b> to fire ' + tutCount(t), done: t => !!t.n && !tutLeft(t) },
+      { text: t => 'Aim' + (BIND.pad ? '' : ' with the mouse') + ', ' + tutClick() + ' to fire ' + tutCount(t), done: t => !!t.n && !tutLeft(t) },
       { text: () => '<kbd>R</kbd> to reload', done: t => t.got[0] && (t.reloaded || curWeapon().ammo === curWeapon().def.mag) },
     ] },
   { id: 'nade', title: 'Blow them up', note: 'Bug holes only close to explosives. Bullets do nothing.',
@@ -77,7 +78,7 @@ const TUT_STEPS = [
     parts: [
       { text: () => tutHold(SAVE.acc.sticky, 'Space'), done: t => t.sent || CM.open || !!CM.ready },
       { text: t => (BIND.pad ? 'D-pad' : 'Type') + ' <span class="code">' + arrowsHtml(CALLIN_BY_ID.precision.code, t.sent || CM.ready ? CALLIN_BY_ID.precision.code : CM.open ? CM.input : '') + '</span>', done: t => t.sent || !!CM.ready },
-      { text: () => 'Aim, <b>click</b> to throw', done: t => t.sent },
+      { text: () => 'Aim, ' + tutClick() + ' to throw', done: t => t.sent },
     ] },
   { id: 'patch', title: 'Patch up', note: 'Crates refill ammo, grenades and stims.',
     start(t) {

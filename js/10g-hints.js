@@ -152,8 +152,8 @@ const COACH = [
     text: () => { const n = SAVE.wins === 1 ? warPlanets(warState().s).filter(q => warStateOf(warState(), warPlanets(warState().s), q.i) === 'contested') : []; return (n.length > 1 ? 'Two fronts are open now. ' : '') + 'Free all ' + CAMP_N + ' planets on a front to face the giant that holds it. Next up: <b>' + G.world.name + '</b>.'; }, go: ['Open the war map', 'war'] },
   { id: 'm-bank', tab: 'mission', when: () => SAVE.wins > 0 && SAVE.samples.c + SAVE.samples.r > 0, at: '#tRail [data-term="ship"]', side: 'right', title: 'Spend your samples',
     text: () => { const g = typeof goalGet === 'function' ? goalGet() : null; return 'You banked <b>' + SAVE.samples.c + '</b> common' + (SAVE.samples.r ? ' and <b>' + SAVE.samples.r + '</b> rare' : '') + '. Ship Management turns them into new stratagems and upgrades for every drop.' + (g ? ' ' + (g.ready ? 'You can afford <b>' : 'Closest: <b>') + g.name + '</b>.' : ''); }, go: ['Show me', 'ship'] },
-  { id: 'm-squad', tab: 'loadout', when: () => SAVE.wins > 0, at: '#tBody .slo-card:not(.eq):not(.locked)', side: 'right', title: 'Change your kit', text: () => 'Pick one of your five slots, then a card. Cards with a padlock cost samples.' },
-  { id: 'm-ship', tab: 'ship', when: () => SAVE.wins > 0, at: '#tTabs', side: 'below', title: 'Ship Management', text: () => 'Stratagems adds new call-ins to your loadout. Ship Module makes the ones you have better, for good.' },
+  { id: 'm-squad', tab: 'loadout', when: () => SAVE.wins > 0, at: '#tBody .slo-bslot', side: 'right', title: 'Change your kit', text: () => 'Pick one of your five slots, then a card. Cards with a padlock cost samples.' },
+  { id: 'm-ship', tab: 'ship', when: () => SAVE.wins > 0, at: '#smCv', side: 'inside', far: true, title: 'Ship Management', text: () => 'The Stratagems tab adds new call-ins to your loadout. Ship Module makes what you have better, for good.' },
   { id: 'm-armory', tab: 'weaponry', when: () => SAVE.wins > 0, at: '#wpyCust, #wpyAct', side: 'above', title: 'Armory', text: () => 'Kills level up the gun you carry. Each level opens parts to fit here.' },
   { id: 'm-war', tab: 'war', when: () => SAVE.wins > 0, at: '#warMap', side: 'inside', title: 'The war map', text: () => 'One win frees a planet and opens the next. The last on each front is a boss.' },
 ];
@@ -186,7 +186,8 @@ function coachPlace() {
   if (c.side === 'right') { x = r.right + g; y = r.top + Math.min(0, r.height / 2 - 30); }
   else if (c.side === 'below') { x = r.right - w; y = r.bottom + g; if (r.left < innerWidth / 2) x = r.left; }
   else if (c.side === 'above') { x = r.right - w; y = r.top - h - g; }
-  else { x = r.left + 18; y = r.bottom - h - 18; }
+  else { x = c.far ? r.right - w - 18 : r.left + 18; // over a picture, in its emptier bottom corner
+    y = r.bottom - h - 18; }
   el.style.left = Math.round(clamp(x, 8, innerWidth - w - 8)) + 'px'; el.style.top = Math.round(clamp(y, 8, innerHeight - h - 8)) + 'px';
 }
 addEventListener('resize', () => { if (CO.cur) coachPlace(); });
