@@ -77,7 +77,7 @@ function tactSquad(a) {
   TACT.squads.push(s); return s;
 }
 function tactUnit(a) {
-  return a.tc = { sq: null, role: 'press', roleT: 0, side: 0, ang: NaN, arr: false, arrT: 0, tok: false, tokT: 0, shotT: 0, cov: null, covS: { x: 0, y: 0, px: 0, py: 0, t: 0 }, covT: 0, covPX: 0, covPY: 0, covR: 0, out: false, outT: 0, tokW: 0, lastF: -9, turned: false,
+  return a.tc = { sq: null, role: 'press', roleT: 0, side: 0, ang: NaN, arr: false, arrT: 0, tok: false, tokT: 0, shotT: 0, ask: 0, askT: -9, cov: null, covS: { x: 0, y: 0, px: 0, py: 0, t: 0 }, covT: 0, covPX: 0, covPY: 0, covR: 0, out: false, outT: 0, tokW: 0, lastF: -9, turned: false,
     hx: NaN, hy: NaN, spd: 1, R: 0, kind: tactKindOf(a), gx: a.x, gy: a.y, gT: 0, ok: false, dir: 0, chkT: 0, chkA: 0, chkX: 0, chkY: 0, failT: 0, backT: 0, bx: 0, by: 0, job: false, u: null };
 }
 function tactKindOf(a) { const P = tactP(); return (P.kind && P.kind(a)) || (a.d.sp && typeof a.d.sp.tact === 'string' && a.d.sp.tact) || TACT_KIND[a.type] || 'melee'; }
@@ -260,15 +260,24 @@ function tactTokens(p) {
     }
     if (!best) break; best.tc.tok = true; best.tc.tokT = t; N.melee++;
   }
+  for (let q = 0; q < 6; q++) { // ranged and heavy ones: whoever has been ready the longest, so nobody is left out
+    let best = null, bt = 1e9;
+    for (const s of TACT.squads) for (let k = 0; k < s.n; k++) {
+      const a = s.m[k], c = a.tc; if (c.tok || c.kind === 'melee' || t - c.askT > 0.15 || a.stun > 0 || N[c.kind] >= C[c.kind] || c.role === 'retreat' || c.role === 'hold') continue;
+      if (c.ask < bt) { bt = c.ask; best = a; }
+    }
+    if (!best) break; const c = best.tc; c.tok = true; c.tokT = t; c.shotT = 0; N[c.kind]++;
+  }
 }
 /* ranged and heavy units ask when they are ready; held = the attack may not start yet */
 function tactGate(a, c, dist) {
   const t = TACT.t;
   if (c.kind === 'melee') { if (!c.tok && dist > a.r + G.player.r + 30) { if (a.stT < 0.1) a.stT = 0.1; } else if (!c.tok) { if (a.atkT < 0.1) a.atkT = 0.1; if (a.stT < 0.1) a.stT = 0.1; } return; }
   const heavy = c.kind === 'heavy', v = heavy ? a.stT : a.atkT;
-  if (c.tok) { if (v > 0.4 && !c.shotT) c.shotT = t; return; }
+  const see = heavy || tactSee(a) || tactLobs(a);
+  if (c.tok) { if (v > 0.4 && !c.shotT) c.shotT = t; if (!see && v < 0.05) a.atkT = 0.05; return; } // on its way out of cover: no shot into the rock
   if (v > 0.12) return;
-  if (c.tokW < t && TACT.n[c.kind] < TACT.cap[c.kind] && (tactSee(a) || heavy || tactLobs(a))) { c.tok = true; c.tokT = t; c.shotT = 0; TACT.n[c.kind]++; return; }
+  if (c.tokW < t && (see || (c.role === 'cover' && c.cov && d2(a.x, a.y, c.cov.x, c.cov.y) < 40 * 40))) { if (t - c.askT > 0.15) c.ask = t; c.askT = t; } // stands in line; tactTokens serves whoever waits longest
   if (heavy) a.stT = 0.12; else a.atkT = 0.12;
 }
 
