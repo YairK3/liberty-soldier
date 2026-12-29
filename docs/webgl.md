@@ -44,7 +44,7 @@ Public API (all on `GLX`): `init(canvas, { software })`, `on`, `why`, `renderer`
 - `postProcess` calls `GLX.grade`: toe, shoulder, saturation, lift, low-health drain and film grain in one shader pass instead of five full-screen blend fills.
 - `ucBegin` (07n) reports "not cached", so units are drawn straight from their atlases.
 - `draw()` calls `GLX.begin()` first and `GLX.present()` last.
-- Texture warm-up (`GLWARM`, `glWarmStart/Step/Save` in 09-render): the painted sheets a biome and faction used are remembered per device (`localStorage['liberty.glwarm']`) and uploaded one every 40 ms from the moment the briefing picks the planet.
+- Texture warm-up, top-down view only (2.5D: `art25Warm`, docs/25d.md) (`GLWARM`, `glWarmStart/Step/Save` in 09-render): the painted sheets a biome and faction used are remembered per device (`localStorage['liberty.glwarm']`) and uploaded one every 40 ms from the moment the briefing picks the planet.
 
 ## Rules when you change drawing code
 
