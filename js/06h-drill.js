@@ -18,11 +18,11 @@
    and view into canvases; the block, pipe, lamps and flow are drawn live. One projection serves both views: height goes up the screen by
    DK.LZ (2.5D: the camera's own; top-down: the slight lean the painted towers have). */
 const DRILL = {
-  R: 50, NEAR: 640, FUSE: 12, LOWER: 16, HOLD: 230, BLAST: 330, HP: 1500, SPARE: [3, 2, 2, 1], BREAK: 1.25, // R: the solid deck; BREAK s without damage after a restart
+  R: 50, NEAR: 640, FUSE: 12, LOWER: 16, HOLD: 230, BLAST: 330, HP: 2600, SPARE: [3, 2, 2, 1], BREAK: 1.25, // R: the solid deck; BREAK s without damage after a restart
   LAYERS: [
-    { name: 'ICE', to: 250, dur: 72, col: '#8fd0ff', type: ['skitter', 'skitter', 'skitter', 'hunter'], n: 5, plan: [[0.05, 'wave'], [0.2, 'pump'], [0.36, 'wave'], [0.56, 'pump'], [0.7, 'wave'], [0.9, 'wave']] },
-    { name: 'BASALT', to: 580, dur: 80, col: '#c09a7a', type: ['skitter', 'skitter', 'hunter', 'spitter', 'skitter'], n: 6, heavy: 'brute', plan: [[0.05, 'wave'], [0.17, 'jam'], [0.36, 'wave2'], [0.5, 'pump'], [0.62, 'jam'], [0.7, 'wave'], [0.86, 'wave2']] },
-    { name: 'BROOD ROCK', to: 900, dur: 82, col: '#ff8a5a', type: ['skitter', 'hunter', 'skitter', 'spitter', 'hunter'], n: 6, heavy: 'charger', plan: [[0.05, 'wave2'], [0.22, 'dark'], [0.4, 'wave2'], [0.55, 'pump'], [0.66, 'jam'], [0.72, 'wave2'], [0.9, 'wave']] },
+    { name: 'ICE', to: 250, dur: 72, col: '#8fd0ff', type: ['skitter', 'skitter', 'skitter', 'hunter'], n: 4, plan: [[0.05, 'wave'], [0.2, 'pump'], [0.36, 'wave'], [0.56, 'pump'], [0.7, 'wave'], [0.9, 'wave']] },
+    { name: 'BASALT', to: 580, dur: 80, col: '#c09a7a', type: ['skitter', 'skitter', 'hunter', 'spitter', 'skitter'], n: 5, heavy: 'brute', plan: [[0.05, 'wave'], [0.17, 'jam'], [0.36, 'wave2'], [0.5, 'pump'], [0.62, 'jam'], [0.7, 'wave'], [0.86, 'wave2']] },
+    { name: 'BROOD ROCK', to: 900, dur: 82, col: '#ff8a5a', type: ['skitter', 'hunter', 'skitter', 'spitter', 'hunter'], n: 5, heavy: 'charger', plan: [[0.05, 'wave2'], [0.22, 'dark'], [0.4, 'wave2'], [0.55, 'pump'], [0.66, 'jam'], [0.72, 'wave2'], [0.9, 'wave']] },
   ],
   UP: {
     plate: { name: 'PLATING', tip: '+50% rig armour', col: '#9ac4e8' },
@@ -172,7 +172,9 @@ function dkPick(D, id) {
   if (id === 'plate') { D.T.max *= 1.5; }
   D.T.hp = Math.min(D.T.max, Math.max(D.T.hp + D.T.max * 0.35, D.T.max * 0.6)); // the crew patches her up on the way
   if (id === 'gun') { const q = missionSpot(G.world, D.x - 66, D.y + 52, 14); G.turrets.push({ type: 'sentry', x: q.x, y: q.y, ang: 0, ammo: 460, maxAmmo: 460, life: 400, maxLife: 400, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false }); }
-  msg(DRILL.UP[id].name + ' fitted · drilling on', '#7dff8a');
+  const p = G.player; if (!p.dead) { replenish(p, 1); p.nades = Math.max(p.nades, Math.min(maxNades(), p.nades + 3)); p.stims = Math.max(p.stims, Math.min(maxStims(), p.stims + 2)); p.hp = Math.max(p.hp, 100); } // the rig's locker
+  G.lives++;
+  msg(DRILL.UP[id].name + ' fitted · ammo, stims and one more reinforcement', '#7dff8a');
 }
 
 /* ---------- where the Swarm digs up ---------- */
@@ -191,7 +193,7 @@ function dkFissure(D, a, n, types, warn, to) {
 }
 function dkWave(D, two) {
   const Y = DRILL.LAYERS[D.ph], L = lvlScale(G.level), near = G.aliens.filter(a => a.hp > 0 && (a.siege || a.aggro) && dkNear(a, D, 900)).length;
-  let n = (Y.n + L * 0.3) * G.diff.group * (D.away ? 0.5 : 1); if (near > 20 * G.diff.cap) n *= 0.5; // still busy with the last ones
+  let n = (Y.n + L * 0.25) * G.diff.group * (D.away ? 0.5 : 1); if (near > 9) n *= near > 18 ? 0.35 : 0.6; // still busy with the last ones
   const a = D.lastA = (D.lastA == null ? Math.random() * TAU : D.lastA) + rand(1.6, 2.9), warn = D.ph ? 4.5 : 5, types = Y.type.slice();
   const f = dkFissure(D, a, two ? n * 0.65 : n, types, warn, 0);
   if (two) dkFissure(D, a + Math.PI + rand(-0.5, 0.5), n * 0.65, types, warn + 1.2, 1);
@@ -209,7 +211,8 @@ function dkFissures(D, dt) {
       f.next = 0.28; const type = f.heavy && f.out === 0 ? f.heavy : f.types[(Math.random() * f.types.length) | 0];
       const a = spawnAlien(type, f.x + rand(-22, 22), f.y + rand(-22, 22), true, true); f.out++;
       if (a) { a.emerge = 0.5; burst(a.x, a.y, 8, '#7a6a58', 110, 0.5, 3);
-        if (f.out % 3 && D.st === 'run') { let T = D.T, bd = d2(f.x, f.y, D.x, D.y); if (f.out % 3 === 2) for (const s of D.sats) { const d = d2(f.x, f.y, s.x, s.y); if (!s.T.dead && d < bd) { bd = d; T = s.T; } } siegeSend(T, [a]); } }
+        if (f.out % 5 && D.st === 'run') { // most go for the machines, one in five for him
+          let T = D.T, bd = d2(f.x, f.y, D.x, D.y); if (f.out % 5 > 2) for (const s of D.sats) { const d = d2(f.x, f.y, s.x, s.y); if (!s.T.dead && d < bd) { bd = d; T = s.T; } } siegeSend(T, [a]); } }
     }
     if (f.out >= f.n && f.t > f.warn + 0.28 * f.n + 0.8) { decal(f.x, f.y, 30, '', 4); D.fis.splice(i, 1); }
   }
@@ -228,6 +231,7 @@ function dkUpdate(w, dt, alive) {
   if (!D.seen && alive && dkNear(D, p, 720)) { D.seen = true; if (D.st === 'idle') msg('Drill rig ahead: start it when you are ready', '#ffd23c'); }
   if (D.st === 'done') { if (D.blastT >= 0) dkAfter(D, dt); return; }
   if (D.st === 'idle') return;
+  if (G.hz && G.hz.k === 'tremor' && G.phase === 'obj') { G.hz.t = Math.max(G.hz.t, 20); } // the drill's own tremors are enough
   D.away = !alive || !dkNear(D, p, DRILL.NEAR);
   D.safe = Math.max(0, D.safe - dt);
   dkJob(D, dt, p, alive); dkFissures(D, dt);
@@ -302,7 +306,7 @@ function dkThrough(D) {
 }
 function dkRush(D) {
   D.st = 'payload'; D.waveT = 16 * G.diff.wave;
-  const L = lvlScale(G.level), n = (17 + L * 0.8) * G.diff.group, m = 4, a = Math.random() * TAU, S = ['skitter', 'skitter', 'hunter', 'spitter'];
+  const L = lvlScale(G.level), n = (12 + L * 0.6) * G.diff.group, m = 4, a = Math.random() * TAU, S = ['skitter', 'skitter', 'hunter', 'spitter'];
   for (let k = 0; k < m; k++) { const f = dkFissure(D, a + k * TAU / m, n / m, S, 1.8 + k * 0.5); if (f && k < (G.diffIdx > 1 ? 2 : 1)) f.heavy = 'charger'; }
   D.scars = []; for (let k = 0; k < 11; k++) { let b = k / 11 * TAU + rand(-0.2, 0.2), x = Math.cos(b) * 40, y = Math.sin(b) * 40; const l = [x, y], len = rand(4, 8) | 0; for (let j = 0; j < len; j++) { b += rand(-0.35, 0.35); const s = rand(18, 34); x += Math.cos(b) * s; y += Math.sin(b) * s; l.push(x, y); } D.scars.push(l); }
   AU.play('siren'); msg('The ground is opening! Hook the payload on at the rig', '#ff6b5a');
@@ -705,7 +709,7 @@ function dkBot(w, p) {
   if (D.st === 'run') {
     if (D.brk) return rig('restart', !D.job); if (D.jam) return rig('jam', !D.job);
     if (D.dark) return sat(D.sats[2]); const s = D.sats.find(q => q.pump && q.down); if (s) return sat(s);
-    if (D.press > 0.62) return rig('vent', true); if (D.T.hp < D.T.max * 0.5 || D.job) return rig('repair', !D.job);
+    const foes = nearestAlien(p.x, p.y, 0, 150); if (D.press > 0.62) return rig('vent', true); if (!foes && D.T.hp < D.T.max * 0.6 || D.job) return rig('repair', !D.job);
   }
   return { x: D.x, y: D.y, why: 'guard', keep: 130 };
 }
