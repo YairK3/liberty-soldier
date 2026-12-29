@@ -15,6 +15,7 @@
      draw(a)                  top-down body, true = drawn; corpse(d) the same for the dead body
      pick25(a)                2.5D: the function the depth queue calls for it, or null
      ground(vis), air(vis)    its things on the ground / over everything (world space, both views)
+     marked(a)                true = it shows its own warning now, so the stealth SPOTTER plate stays off
      lights(L, E, vis), marks()   light and glow maps; screen-space warnings
    A mission shows at most two special types (specialRoster), so its art stays inside the memory plan (docs/25d.md). */
 const SPECIALS = {};
