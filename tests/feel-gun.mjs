@@ -19,7 +19,7 @@ for (const view of ['', '?view=25d&canvas2d']) {
     const o = {}, p = G.player;
     // cadence, reload time and swap time, measured step by step
     o.rate = {}; for (const id of [...PRIMARIES, ...SIDEARMS, 'mg', 'gl', 'arc', 'flame']) { const w = reset(id), at = []; let a = w.ammo; mouse.down = true; run(90, i => { if (w.ammo < a) { at.push(i); a = w.ammo; } }); mouse.down = false; const d = w.def, n = Math.min(at.length, d.burst || 9); o.rate[id] = n > 1 ? (at[n - 1] - at[0]) / (n - 1) - shotTicks(d.rate) : 0; }
-    o.rel = {}; for (const id of [...PRIMARIES, ...SIDEARMS, 'mg', 'gl', 'rocket', 'rail', 'arc', 'kestrel']) { const w = reset(id); w.ammo = 0; startReload(); const n = run(600, () => w.ammo === 0); o.rel[id] = n + 1 - shotTicks(w.def.reload * w2RelMul(p)); }
+    o.rel = {}; /* the Ember has no magazine to reload */  for (const id of [...PRIMARIES.filter(k => k !== 'ember'), ...SIDEARMS, 'mg', 'gl', 'rocket', 'rail', 'arc', 'kestrel']) { const w = reset(id); w.ammo = 0; startReload(); const n = run(600, () => w.ammo === 0); o.rel[id] = n + 1 - shotTicks(w.def.reload * w2RelMul(p)); }
     // the cone: tight first round, wide in a long burst, the old average over a normal burst
     o.cone = {}; for (const id of ['rifle', 'smg', 'mg', 'dmr', 'pistol', 'revolver', 'mpistol']) { const w = reset(id), g = gunProf(w), m = []; for (let i = 0; i < 40; i++) { m.push(gunMul(w)); GUN.k = 1 - (1 - GUN.k) * g.q; } o.cone[id] = [m[0], m.slice(0, g.n).reduce((a, b) => a + b) / g.n, m[39], g.n]; }
     o.flat = ['shotgun', 'gl', 'flame', 'rocket'].every(id => { const w = reset(id), a = gunMul(w); GUN.k = 1; return a === 1 && gunMul(w) === 1; });

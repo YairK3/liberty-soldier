@@ -91,7 +91,7 @@ function panelWeapon(p, dt) {
   PANEL.nades = p.nades;
   pnStims(p); packTile(pk);
   const o = p.weapons[p.cur === 2 ? p.lastMain : p.cur ? 0 : 1] || (p.cur === 2 ? p.weapons[0] : null), side = p.cur !== 2 && p.weapons[2];
-  HUD.set('wAlt', 'html', (o ? '<span>' + pnKey('Q') + o.def.short + (o.ammo + o.mags === 0 && !(o.def.w2 && o.def.w2 !== 'clip') ? ' <u>EMPTY</u>' : '') + '</span>' : '') + (side ? '<span>' + pnKey('3') + side.def.short + '</span>' : '') + '<span>' + pnKey('V') + (MELEE[SAVE.melee] || MELEE.knife).short + '</span>');
+  HUD.set('wAlt', 'html', (o ? '<span>' + pnKey('Q') + o.def.short + (o.ammo + o.mags === 0 && !(o.def.w2 && o.def.w2 !== 'clip') ? ' <u>EMPTY</u>' : '') + '</span>' : '') + (side ? '<span>' + pnKey('3') + side.def.short + '</span>' : '') + '<span>' + pnKey('V') + MELEE[meleeHand()].short + '</span>');
 }
 const pnBleed = p => p.bleed > 0 ? pnNote('BLEEDING ' + Math.ceil(p.bleed) + 's', 'r bl') : '';
 function packTile(k) {
@@ -130,20 +130,22 @@ function w2Panel(p, w, d) {
   }
 }
 function walkerPanel(p, dt) {
-  const k = p.mech, low = k.ammo <= WALKER.ammo * 0.2, sil = '<svg viewBox="0 0 64 20">' + WSIL.walker + '</svg>';
-  pnGun('MECH', 'Oathkeeper', sil); pnRide('mech', k, p, dt, 'PILOT');
-  pnAmmo(pnRound(k.ammo, '/' + WALKER.ammo, k.ammo === 0 ? 'empty' : low ? 'lowa' : ''), k.ammo === 0 ? pnNote('CANNON EMPTY', 'r') : low ? pnNote('CANNON LOW', 'o') : pnNote('AUTOCANNON'), k.ammo / WALKER.ammo, low ? 'low' : '', 13);
-  pnTileSet('stimTxt', pnTile('RMB', P_ROCKET, k.rockets, 'ROCKETS', k.rockets ? pnPips(k.rockets, WALKER.rockets, 'rk') : pnNote('EMPTY')), k.rockets ? k.salvoCd > 0 && k.salvoN <= 0 ? 'wait' : 'rkt' : 'none');
+  const k = p.mech, K = walkerK(k), low = k.ammo <= K.ammo * 0.2, sil = '<svg viewBox="0 0 64 20">' + (WSIL[K.id] || WSIL.walker) + '</svg>';
+  pnGun('MECH', K.label, sil); pnRide('mech', k, p, dt, 'PILOT');
+  pnAmmo(pnRound(k.ammo, '/' + K.ammo, k.ammo === 0 ? 'empty' : low ? 'lowa' : ''), k.ammo === 0 ? pnNote('CANNON EMPTY', 'r') : low ? pnNote('CANNON LOW', 'o') : pnNote(K.spin ? 'ROTARY CANNON' : 'AUTOCANNON'), k.ammo / K.ammo, low ? 'low' : '', 13);
+  if (!K.rockets) pnTileSet('stimTxt', ''); else pnTileSet('stimTxt', pnTile('RMB', P_ROCKET, k.rockets, 'ROCKETS', k.rockets ? pnPips(k.rockets, K.rockets, 'rk') : pnNote('EMPTY')), k.rockets ? k.salvoCd > 0 && k.salvoN <= 0 ? 'wait' : 'rkt' : 'none');
   pnTileSet('wPack', '');
   HUD.set('wState', 'html', pnBleed(p) + (k.driveHit ? pnNote('DRIVE DAMAGED', 'r') : '') + (k.feedHit ? pnNote('FEED DAMAGED', 'r') : ''));
   HUD.set('wAlt', 'html', '<span>' + pnKey('E') + 'EXIT</span>');
+  if (K.hud) K.hud(k); // other walkers (05g-vehicles)
 }
 function roverPanel(p, dt) {
-  const c = p.car, hot = c.hot > 0;
-  pnGun('ROVER', 'Dustjack', '<svg viewBox="0 0 64 20">' + WSIL.rover + '</svg>'); pnRide('car', c, p, dt, 'DRIVER');
+  const c = p.car, K = roverK(c), hot = c.hot > 0;
+  pnGun(K.name.toUpperCase(), K.label, '<svg viewBox="0 0 64 20">' + WSIL[K.sil || 'rover'] + '</svg>'); pnRide('car', c, p, dt, 'DRIVER');
   pnAmmo('<b>' + Math.round(roverSpeed(c) * 0.36) + '</b><small>KM/H</small>', hot ? pnNote('GUN OVERHEATED', 'r') : pnNote('GUN HEAT ' + Math.round(c.heat * 100) + '%', c.heat > 0.7 ? 'o' : ''), hot ? 1 : c.heat, hot ? 'w2ov' : 'w2heat');
   pnStims(p); pnTileSet('wPack', ''); HUD.set('wState', 'html', pnBleed(p));
-  HUD.set('wAlt', 'html', '<span>' + pnKey('Shift') + 'DRIFT</span><span>' + pnKey('E') + 'EXIT</span>');
+  HUD.set('wAlt', 'html', '<span>' + pnKey('Shift') + (K.shift || 'DRIFT') + '</span><span>' + pnKey('E') + 'EXIT</span>');
+  if (K.hud) K.hud(c); // the skiff (05g-vehicles)
 }
 function emplacePanel(p, dt) {
   const e = p.emp, d = e.d, cannon = d.kind === 'cannon', left = Math.max(0, Math.ceil(e.life));

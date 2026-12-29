@@ -100,8 +100,8 @@
     M.L('cover'); M.cyl([0, 0, hz + 12], [0, 0, hz + 30], 15, 3, {}); // stands in for the torso: shades the hips, never drawn
     return M; }
 
-  function torsoModel(wr) { const M = new P25Model('mxtorso' + (wr ? 'w' : '')); M.L('torso');
-    const P1 = 'mxPaint', P2 = 'mxPaint2';
+  function torsoModel(wr, v = {}) { const M = new P25Model('mxtorso' + (wr ? 'w' : '') + (v.name || '')); M.L('torso'); // v (set g-vehicles): other paint, arms instead of cannon and pod, number
+    const P1 = v.P1 || 'mxPaint', P2 = v.P2 || 'mxPaint2';
     M.group('ring', () => { M.cyl([0, 0, 60.5], [0, 0, 65], 14.5, 0.8, { m: 'mxDark', disp: '0.35*smoothstep(0.1,0.5,sin(30.0*atan(P.y,P.x)))' }); M.box([-2, 0, 65], [15, 12, 2.5], 1, { m: 'black' }); });
     M.group('hull', () => {
       M.box([-1, 0, 74], [19, 16, 9.5], 1.6, { m: P1, clip: [[0.7, 0, -0.72, 14.5], [0, 0.7, -0.72, 13], [0, -0.7, -0.72, 13], [-0.7, 0, -0.72, 15]], disp: sum(seam('x', -6), seam('x', 9), riv('x', 5, 0, 'z', 81)) });
@@ -149,7 +149,7 @@
     M.group('shoulderL', () => { M.cyl([-2, -16, 84], [-2, -27, 84], 6.6, 1, { m: 'mxDark' }); M.cyl([-2, -33.6, 84], [-2, -26, 84], 5, 0.8, { m: 'steel' });
       M.box([-3, -28, 93], [10.5, 8, 1.6], 0.8, { m: P1, rot: [16, 0, 0], clip: [[0.7, -0.7, 0, 9.6], [-0.7, -0.7, 0, 9.6]], disp: seam('x', -3) }); for (const x of [-1.2, 1.4]) M.box([x, -28, 94.65], [0.7, 6.4, 0.14], 0, { m: 'white', rot: [16, 0, 0] }); for (const x of [-10, 4.4]) M.sph([x, -26, 94.8], 0.75, { m: 'steel' });
       M.box([-3, -35.2, 87.4], [8, 1.2, 5], 0.6, { m: P1, clip: [[0.7, 0, -0.7, 6.4], [-0.7, 0, -0.7, 6.4]] }); M.box([-3, -36.5, 90], [7.4, 0.35, 0.9], 0.15, { m: 'hazard' }); });
-    M.frame([-2, cy, 84], [0, droop, 0], () => { M.group('cannon', () => {
+    if (v.left) v.left(M, P1, P2); else { M.frame([-2, cy, 84], [0, droop, 0], () => { M.group('cannon', () => {
       M.box([7, cy, cz], [14.5, 5.4, 6.2], 1.1, { m: P2, clip: [[0.7, 0, 0.7, 12.6]], disp: wr ? '0.0' : sum(seam('x', 2), riv('x', 5, -8, 'z', 75.5)) });
       M.box([8, cy - 5.6, cz + 1], [8, 0.5, 2.4], 0.2, { m: 'mxDark', disp: wr ? '0.0' : louv('x', 2.4, 0.4) });
       M.box([6, cy, cz + 6.4], [7, 2.4, 0.8], 0.3, { m: 'gun' });
@@ -157,9 +157,9 @@
       M.cyl([37, cy, cz], [54, cy, cz], 2.4, 0.2, { m: 'gun' }); M.cyl([51.5, cy, cz], [59.5, cy, cz], 3.7, 0.6, { m: 'mxDark', disp: '0.9*smoothstep(0.2,0.6,sin(P.x*2.6))' }); M.cyl([55, cy, cz], [61, cy, cz], 1.7, 0, { m: 'black', sub: 1 });
       ram(M, [20, cy, cz - 5.6], [37, cy, cz - 4.6], 1.4); }); });
     M.group('drum', () => { M.cyl([-6, cy - 6, 70], [-6, cy + 5, 70], 7.6, 1, { m: P1, disp: '0.3*smoothstep(0.35,0.1,abs(P.y+28.5))' }); M.cyl([-6, cy - 6.8, 70], [-6, cy, 70], 4.4, 0.4, { m: P2 }); M.cyl([-6, cy - 7.6, 70], [-6, cy, 70], 1.7, 0.3, { m: 'steel' });
-      M.chain([[-1, cy + 1, 64.5], [8, cy + 1, 66], [12, cy + 1, 74]], [2, 2, 2], { m: 'brass', disp: '0.45*smoothstep(0.0,0.5,sin(P.x*3.6+P.z*2.0))' }); });
+      M.chain([[-1, cy + 1, 64.5], [8, cy + 1, 66], [12, cy + 1, 74]], [2, 2, 2], { m: 'brass', disp: '0.45*smoothstep(0.0,0.5,sin(P.x*3.6+P.z*2.0))' }); }); }
     // right shoulder: rocket pod
-    M.group('pod', () => { M.cyl([-2, 16, 84], [-2, 25, 84], 6.6, 1, { m: 'mxDark' }); M.box([0, 26, 80], [7, 4, 5], 1, { m: 'mxDark' });
+    if (v.right) v.right(M, P1, P2); else M.group('pod', () => { M.cyl([-2, 16, 84], [-2, 25, 84], 6.6, 1, { m: 'mxDark' }); M.box([0, 26, 80], [7, 4, 5], 1, { m: 'mxDark' });
       M.box([2, 28.4, 91], [17, 10, 10.4], 1.4, { m: P1, clip: [[0, 0.7, 0.7, 12.8], [0, -0.7, 0.7, 12.8], [-0.7, 0, -0.7, 17]], disp: sum(seam('x', -8), seam('x', 10), riv('z', 5, 1, 'x', -11)) });
       M.box([19.3, 28.4, 91], [1, 9.2, 9.4], 0.4, { m: 'mxDark' });
       for (const y of [24, 32.8]) for (const z of [86.6, 95.4]) M.cyl([10, y, z], [24, y, z], 3.5, 0, { m: 'black', sub: 1 });
@@ -168,7 +168,7 @@
       M.box([13, 28.4, 103.3], [5.4, 5.4, 0.3], 0.1, { m: P1 }); M.tor([4.2, 28.4, 102.2], 1.1, 0.35, { m: 'steel', rot: [90, 0, 0] }); for (const y of [21.4, 35.4]) M.cyl([4.6, y - 1.4, 102], [4.6, y + 1.4, 102], 1, 0.2, { m: 'gun' });
       M.box([1, 28.4, 101.45], [0.5, 7.2, 0.15], 0, { m: 'white' }); M.box([19.9, 28.4, 101.4], [0.6, 7, 0.7], 0.2, { m: 'hazard' });
       for (const y of [24, 32.8]) M.cyl([-13, y, 91], [-18, y, 91], 3, 0.4, { m: 'gun' }); });
-    M.group('marks', () => { if (!wr) { digits(M, '07', [1, 38.5, 90], [1, 0, 0], [0, 0, 1], 8.5); }
+    M.group('marks', () => { if (!wr) { digits(M, v.num || '07', v.numAt || [1, 38.5, 90], [1, 0, 0], [0, 0, 1], 8.5); }
       M.box([-9, 13.4, 92.1], [6.5, 1.1, 0.2], 0.05, { m: 'white', sym: 1, tint: 0.8 });
       for (const k of [0, 1, 2]) M.box([-15 + k * 4, 16.4, 72], [0.8, 0.5, 4.4], 0.2, { m: 'hazard', sym: 1, rot: [0, 24, 0] }); });
     M.group('hoses', () => { M.chain([[-16, -13, 82], [-14, -21, 86], [-8, -25, 82]], [1.1, 1.1, 1.1], { m: 'black' }); M.chain([[-16, -13, 78], [-15, -20, 78], [-9, -24, 76]], [0.9, 0.9, 0.9], { m: 'mxNose' }); M.chain([[-18, 13, 84], [-19, 21, 88], [-14, 25, 90]], [1.1, 1.1, 1.1], { m: 'black' }); });
@@ -255,6 +255,8 @@
     M.group('ammo', () => { M.box([-2, 6.8, z - 2.2], [3.8, 2.4, 3.4], 0.5, { m: 'olive', disp: seam('z', z - 0.4, 0.3) }); M.box([-2, 6.8, z + 1.4], [1.4, 0.4, 0.4], 0.1, { m: 'gun' }); M.chain([[-1, 5.8, z + 1.2], [0, 4.4, z + 2.4], [0.4, 2.2, z + 0.8]], [1.1, 1.1, 1.1], { m: 'brass', disp: '0.35*smoothstep(0.0,0.5,sin(P.y*6.0))' });
       M.box([1, -4.2, z + 3.2], [2.6, 1.3, 1.3], 0.4, { m: 'mxDark' }); M.cyl([3.4, -4.2, z + 3.2], [3.9, -4.2, z + 3.2], 1, 0.1, { m: 'cyan' }); });
     return M; }
+
+  window.MECH25 = { legsModel, torsoModel, gunModel, person, digits, hazard, ram, seam, louv, riv, sum }; // for set g-vehicles
 
   /* ===================== specs ===================== */
   const DUST = { q: 0.84, qn: 0.74, dust: 0.5, dustC: [0.47, 0.41, 0.33] };

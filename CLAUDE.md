@@ -362,6 +362,13 @@ Read `docs/webgl.md` before changing drawing code. In short:
 - `js/11b-perf.js` (loaded only with `?perf`): speed readout and a log of slow frames; `?perf=run` is the speed test for a machine with a real graphics chip (own save key, never written; ends on a page with COPY).
 - 2.5D sheets are packed by `tools/bake/d25-pack.py` and `p25-pack.py` (cells cut to their content, origins on multiples of 4); `python3 tools/perf/air.py` lists sheets by empty pixels.
 
+## Gear packs: the arsenal (2026-12-29)
+- **Read `docs/gear-kit.md` before adding gear.** `js/02c-gear.js` holds the hooks (`gearOn`, `gearRun`, `gearAny`, `gearMul`, `gearSum`, `gearVal`), `gearCallins(list, costs)` and `gearLureArea`. A pack is `js/05g-<pack>.js` (rules, drawing) plus `js/13-<pack>.js` (icons, menu entries, scenes), a baker `tools/bake/p25/g-<pack>.js` and a test `tests/gear-<pack>.mjs`. New gear goes through hooks, not into the big files.
+- Packs: `primaries` (`needle` Tally, `boltgun` Quietus, `ember` Ember), `sidearms` (`flarepistol`, `sawnoff`; melee `maul`, `hatchet`), `throwables` (`sinkhole`, `thermite` Limpet, `choir`, `knives`), `armour` (`magpie`, `whisper`, `sapper`, `oathlast`, `rampart`, `cinder`; boosters `opener`, `hardland`, `cornered`), `support` (`harpoon`, `disc`, `cryo`), `packs` (`cloakpack`, `rackpack`, `hoverpack`), `strikes` (`singular`, `mirror`, `burrower`, `gunship`), `defences` (`brazier`, `tripfence`, `effigy`), `vehicles` (`skiff`, `bulwarkmech`).
+- Vehicles: walkers and rovers carry their stats in `K` (`roverK(c)`, `wk.K`); use it instead of `ROVER`/`WALKER`. Options `vo_rotary`, `vo_launcher` are bought like gear and picked in `SAVE.vopt[vehicle]`; `vehPick(kind, fallback)` gives the stats a pod spawns.
+- Prices: 5-12 common, 0-2 rare, like the older gear. Never price something players already own (Gas Strike and Arc Thrower stay free).
+- Balance: `node tools/perf/gear-sim.mjs ids=a,b base=rifle` measures gear against the same waves. Its bot can't steer the Sweepline, turn the skiff's fixed guns or use charged melee, so judge those by hand. Numbers and method: `docs/balance-2026-12-28.md`.
+
 ## Audio (2026-12-29)
 Read `docs/audio.md` (files, extension API, music sets, rules, Yair's picks) and the notes per part in `docs/audio/` before touching sound. It supersedes the older mix and music notes above: `AU` in 01a is the core, `js/01c-*` the score, `01d` ambience, `01e` the mix, `01f-*` the sounds by owner. Add sounds with `AU.bank` + `AU.def`, not by growing 01a. Tests: `tests/audio-*.mjs`; `tools/sound/record.mjs` records what the game plays and measures it.
 
