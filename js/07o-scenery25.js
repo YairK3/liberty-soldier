@@ -175,7 +175,7 @@ function t25Shadows(w, g, near) {
 function t25Lights(L0, gg, w, vis) {
   const nk = 0.2 + 0.8 * DN.dark, L = (x, y, r, c, a) => L0(x, y, r, c, a * nk); // by day the light map is near white: a strong warm light would clip to a green cast
   const t = G.t, K = T25R.K, up = (o, z) => o.y - (t25Z(w, o) + z) * K;
-  t25Glow(gg); gg.save(); gg.globalCompositeOperation = 'lighter';
+  t25Glow(gg); liq25Lights(L, w, vis); gg.save(); gg.globalCompositeOperation = 'lighter';
   const kit = t25KitOf(w), NL = kit.nest && kit.nest.light, RL = kit.rockLight || '255,110,40';
   if (kit.lights) kit.lights(L, gg, w, vis, up);
   else for (const c of w.cracks) if (vis(c.x, c.y, c.r + 60)) { const p = 0.2 + 0.05 * Math.sin(t * 2 + c.ph); for (const l of c.lines) for (let k = 2; k < l.length; k += 2) L((l[k] + l[k - 2]) / 2, (l[k + 1] + l[k - 1]) / 2 - t25At(w, l[k], l[k + 1]) * K, 85, '255,120,45', p); }
