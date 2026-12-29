@@ -38,7 +38,7 @@ for (const f of ['01-core.js', '02-data.js']) await page.addScriptTag({ content:
 await page.addScriptTag({ content: `
   var ctx = null, SCALE = 1, BASE_SCALE = 1, DPR = 1, VIEW_ZOOM = 1.2, AQ = { simpleLegs: false, crowd: false }, SOL2 = { k: 1.25, files: () => [] };
   var G = { t: 0, time: 0, aliens: [], player: { x: 0, y: 0, r: 11 }, world: { palName: 'Ash world', pal: { deco: 'ash' } }, puddles: [], lobs: [] };
-  var stalkerSeen = () => true, fxOn = () => true, MACH_ID = 'tithe', isMach = () => false, isCoda = () => false;
+  var stalkerSeen = () => true, fxOn = () => true, MACH_ID = 'tithe', SPECIALS = {}, hitPose = () => {}, blaJolt = () => {}, isMach = () => false, isCoda = () => false;
   function bar(x, y, w, f, col) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 4); }` });
 for (const f of ['07-art.js', '07c-painted.js', '07m-swarm.js', '07e-paint-bugs.js', '07n-units.js', '01b-view25d.js', '07q-swarm25pack.js', '07q-swarm25.js', '07q-swarm25legs.js', '07q-swarm25air.js', ...(o.gl ? ['08z-gl.js'] : [])]) {
   let s; try { s = await js(f); } catch { console.log('not there yet:', f); continue; } if (f === '07q-swarm25legs.js' && o.legs === '0') continue; await page.addScriptTag({ content: s }); }
@@ -46,6 +46,7 @@ const loose = []; for (const d of DIRS) for (const f of await readdir(d)) if (/^
 const res = await page.evaluate(async ({ o, layouts, loose }) => {
   for (const n of loose) delete SW25PK[n];
   for (const L of layouts) { if (L.legs) SWL25.legs = L.legs; SWL25.angles = L.angles || 32; SWL25.types = SWL25.types || {}; for (const k in L) if (!['types', 'legs', 'angles'].includes(k)) SWL25[k] = L[k]; for (const t in L.types) SWL25.types[t] = L.types[t]; }
+  for (const t in SWL25.types) if (!ALIENS[t]) ALIENS[t] = { name: t, r: +o.r || 16, hp: 100, speed: 105, dmg: 5, atk: 1, color: '#888', dark: '#333', armor: 0 }; // special types (js/04o-*): r= sets the size
   if (o.rig) { const q = JSON.parse(o.rig); for (const t in q) SWL25.types[t].rig = Object.assign({}, SWL25.types[t].rig, { t25: Object.assign({}, SWL25.types[t].rig.t25, q[t]) }); }
   if (typeof sw25Leg !== 'function') { // stand-in until 07p exists: the top-down leg sheet stretched along the projected segment
     for (const k in SW25LN) SW25LN[k] = 'sw-legs-' + k;

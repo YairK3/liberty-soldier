@@ -1,19 +1,19 @@
 /* Legato (js/04o-legato.js): perch, wind-up, strand, snare and every way out of it, resin, both views. node tests/enemies/legato.mjs [only=flat|25d] */
-import { game, assert } from '../harness.mjs';
+import assert from 'node:assert/strict'; import { game } from '../harness.mjs';
 const only = (process.argv[2] || '').split('=')[1], t0 = Date.now();
 const setup = () => {
   window.step = (n, fn) => { for (let i = 0; i < n; i++) { G.t += 1 / 60; buildAlienGrid(); updatePlayer(1 / 60); updateAliens(1 / 60); buildAlienGrid(); updateBullets(1 / 60); updateCallins(1 / 60); updateEffects(1 / 60); updateMission(1 / 60); if (fn && fn(i)) return i; } return -1; };
   window.fresh = (d = 230) => { // a clean open spot with one Legato that has just seen the soldier
     G.aliens.length = 0; legStart(); G.fires.length = G.booms.length = 0; G.shields.length = 0; G.patrols = []; const P = G.player; for (const c of Object.keys(keys)) keys[c] = false;
     Object.assign(P, { dead: false, hp: 100, dropT: 0, stam: 1, stims: 3, healT: 0, diveT: 0, proneT: 0, ragT: 0, jumpT: 0, swing: 0, meleeT: 0, inv: 0, vx: 0, vy: 0, z: 0, sprint: false, windDown: false });
-    if (!window.SPOT) { const w = G.world; let best = 1e9; for (let i = 0; i < 4000; i++) { const x = 500 + (i * 137) % (w.W - 1000), y = 500 + (i * 331) % (w.H - 1000); let bad = 0; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; for (const r of [60, 140, 230, 300]) { const X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r; if (!freeSpot(X, Y, 24)) bad++; if (w.h25 && Math.abs(h25At(X, Y) - h25At(x, y)) > 6) bad++; } } for (const n of w.nests) if (d2(x, y, n.x, n.y) < 700 * 700) bad += 20; if (TERR.grid && terrAt(x, y)) bad += 50; if (bad < best) { best = bad; window.SPOT = { x, y }; if (!bad) break; } } }
-    P.x = SPOT.x; P.y = SPOT.y; const a = spawnAlien('legato', P.x + d, P.y, true); a.emerge = 0; a.aggro = a.spotted = true; a.los = true; return a;
+    if (!window.SPOT) { const w = G.world; let best = 1e9; outCutRocks(w, w.rocks.slice()); /* room to move */ for (let i = 0; i < 12000; i++) { const x = 500 + (i * 137) % (w.W - 1000), y = 500 + (i * 331) % (w.H - 1000); let bad = 0; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; for (const r of [60, 140, 230, 300]) { const X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r; if (!freeSpot(X, Y, 24)) bad += r < 200 ? 9 : 1; if (w.h25 && Math.abs(h25At(X, Y) - h25At(x, y)) > 6) bad++; } } for (const n of w.nests) if (d2(x, y, n.x, n.y) < 700 * 700) bad += 20; if (TERR.grid && terrAt(x, y)) bad += 50; for (const m of w.maws) if (d2(x, y, m.x, m.y) < 400 * 400) bad += 50; if (bad < best) { best = bad; window.SPOT = { x, y }; if (!bad) break; } } }
+    P.x = SPOT.x; P.y = SPOT.y; G.maxAliens = 99; const a = spawnAlien('legato', P.x + d, P.y, true); G.maxAliens = 0; a.losT = 0; a.emerge = 0; a.aggro = a.spotted = true; a.los = true; return a;
   };
   window.snare = () => { const a = fresh(); a.atkT = 0; const n = step(240, () => { a.atkT = Math.min(a.atkT, 0); G.player.hp = 100; return !!LEG.sn; }); return n < 0 ? null : a; };
 };
 for (const view of ['flat', '25d']) {
   if (only && only !== view) continue;
-  const g = await game({ freeze: true, init: "window.__specials='legato'" }), p = await g.open(view === '25d' ? '?view=25d' : '');
+  const g = await game({ freeze: true, init: "window.__specials='legato'" }), p = await g.open('?view=' + (view === '25d' ? '25d' : 'top'));
   try {
     await p.evaluate(setup);
     const r = await p.evaluate(view => {
@@ -42,7 +42,7 @@ for (const view of ['flat', '25d']) {
       a = fresh(); const h = a.hp; damageAlien(a, 20, 1, 0); o.hurt = a.hp < h; damageAlien(a, 9999, 1, 0); step(2); o.dead = !G.aliens.includes(a);
       if (G.world.h25) { // cliffs don't stop it
         const w = G.world; let c = null; for (let i = 0; i < 60000 && !c; i++) { const x = 400 + (i * 97) % (w.W - 800), y = 400 + (i * 211) % (w.H - 800); for (const [ux, uy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (Math.abs(h25At(x + ux * 60, y + uy * 60) - h25At(x, y)) > 40 && freeSpot(x, y, 20) && freeSpot(x + ux * 60, y + uy * 60, 20) && h25LineBlocked(x, y, x + ux * 60, y + uy * 60)) { c = { x, y, X: x + ux * 60, Y: y + uy * 60 }; break; } }
-        if (c) { a = fresh(); a.x = c.x; a.y = c.y; P.x = c.X + (c.X - c.x) * 4; P.y = c.Y + (c.Y - c.y) * 4; let sec = -1; const step0 = SPECIALS.legato.step; SPECIALS.legato.step = b => { const d = Math.hypot(c.X - b.x, c.Y - b.y) || 1; FLY.x = (c.X - b.x) / d; FLY.y = (c.Y - b.y) / d; FLY.s = 105; b.goto = { x: c.X, y: c.Y }; }; sec = step(300, () => { P.hp = 100; return Math.hypot(a.x - c.X, a.y - c.Y) < 12; }); SPECIALS.legato.step = step0; o.climb = +(sec / 60).toFixed(2); o.dz = (h25At(c.X, c.Y) - h25At(c.x, c.y)) | 0; } else o.climb = 'no cliff'; }
+        if (c) { a = fresh(); a.x = c.x; a.y = c.y; P.x = c.X + (c.X - c.x) * 4; P.y = c.Y + (c.Y - c.y) * 4; let sec = -1; const step0 = SPECIALS.legato.step; SPECIALS.legato.step = b => { const d = Math.hypot(c.X - b.x, c.Y - b.y) || 1; FLY.x = (c.X - b.x) / d; FLY.y = (c.Y - b.y) / d; FLY.s = 105; b.goto = { x: c.X, y: c.Y }; }; sec = step(300, () => { P.hp = 100; a.los = true; a.losT = 9; /* else it goes looking for him */ return Math.hypot(a.x - c.X, a.y - c.Y) < 12; }); SPECIALS.legato.step = step0; o.climb = +(sec / 60).toFixed(2); o.dz = (h25At(c.X, c.Y) - h25At(c.x, c.y)) | 0; } else o.climb = 'no cliff'; }
       return o;
     }, view);
     console.log(view, JSON.stringify(r));
