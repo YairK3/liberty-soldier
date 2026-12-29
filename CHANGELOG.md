@@ -10,6 +10,19 @@
 - The Cantor is now a real boss with its own body: a charge, a ground-shaking stamp, a refrain that follows your steps and a choir call that hardens nearby bugs until you shoot its throat.
 - One explosion wounds a boss once, not once per body part. In 2.5D, shots that hit the Diapason's trunk where you see it now count.
 
+## 2026-12-29 · Smarter enemies, and six new ones
+- Enemies now hunt in groups. Some press you while others go round your side, some wait their turn instead of all biting at once, shooters use rocks for cover and climb to high ground, and a beaten group falls back to its friends and returns. How well they do it depends on the difficulty.
+- New Swarm enemy, the Sforzando (from mission 3): a swollen runner that digs in next to you, swells up and bursts. The burst throws you and hurts other bugs too, so shoot it while it is still in its own pack. Stunning it stops the burst, and killed by hand it gives you half a second to get away.
+- New Swarm enemy, the Refrain (from mission 5): its song mends the bugs around it and drives them on. Kill it and they falter.
+- New Tithe enemy, the Surety (from mission 4): a heavy with a wall-sized shield that others walk behind. Go round it, break the shield, or bait its slam and shoot the opening.
+- The Swarm: skitters close a ring round you and then rush in together, sooner if you reload or are badly hurt. A growl and snapping yellow jaws warn you. Hunters stay out of your aim and leap one after another. Spitters move after a few shots, a second heavy comes round your side, and Spewers shell you if you sit behind a rock too long.
+- The Tithe: Bailiffs take turns, one team shooting while the other runs, and fire at the place they last saw you. Shears attack from both sides at once and then pull back. Drones that see you tell the other squads. Smoke makes them spread out and hold their fire.
+- New Swarm enemy, the Legato (from mission 7): a long-legged spinner that climbs cliffs and throws sticky strands. A hit slows you and drags you toward it. Dive, use your melee or a stim to break free. Its resin burns.
+- New Tithe enemy, the Auditor (from mission 6): a marksman on three legs. A red beam follows you, locks and fires. Break its line of sight, use smoke, or dive when it locks. Its lens is the weak spot.
+- New Tithe enemy, the Notary (from mission 8): an engineer that hammers automatic guns into the ground and welds damaged machines. Kill it and its guns shut down.
+- Fixed: the strike that punishes leaving the map could stop with an error in the 2.5D view.
+- On planets with cliffs, spitters and other shooters no longer stop at the far end of their range, out of your sight. They come closer first.
+
 ## 2026-12-29 · Smoother running, part 2
 - 2.5D: painted art is stored packed on the graphics card, about a quarter of the memory for the same look, and the top-down art is no longer loaded next to it.
 - 2.5D: all of a planet's art is on the graphics card before the drop, so the first time an enemy, wreck, weapon or the dropship appears no longer causes a hitch. The dark screen before the drop lasts a few seconds longer.

@@ -117,7 +117,8 @@ function killDraw(d) {
   ctx.globalAlpha = ga * (1 - fade * fade);
   if (V25.on) {
     if (P.lean) { ctx.save(); ctx.translate(a.x, a.y + v25Lift(v25Z(a))); ctx.scale(1, 1 / V25.KY); ctx.rotate(P.lean); ctx.scale(1, V25.KY); ctx.translate(-a.x, -a.y - v25Lift(v25Z(a))); }
-    if (a.d.mach) { if (!(ti25Has(a.type) && pl25Hook(ti25Unit, a))) killFlatArt(a, P); } else if (!sw25Hook(killLive25, a, v25Z(a))) killFlatArt(a, P);
+    const pick = a.d.sp && a.d.mach && a.d.sp.pick25 && a.d.sp.pick25(a); // special machines draw themselves (04n-specials)
+    if (pick) pick(a); else if (a.d.mach) { if (!(ti25Has(a.type) && pl25Hook(ti25Unit, a))) killFlatArt(a, P); } else if (!sw25Hook(killLive25, a, v25Z(a))) killFlatArt(a, P);
     if (P.lean) ctx.restore();
   } else killFlatArt(a, P);
   ctx.globalAlpha = ga; a.dk = null; return true;
@@ -126,8 +127,9 @@ function killLive25(g, a) { return sw25Draw(g, a, KP); }
 function killFlatArt(a, P) {
   if (a.d.mach || a.d.fly) { // drawn whole, turned and shrunk about its middle
     ctx.save(); ctx.translate(a.x + P.x, a.y + P.y); ctx.rotate(P.r); ctx.scale(P.sx, P.sx); ctx.translate(-a.x, -a.y);
-    if (a.d.mach) drawMachine(a); else { drawFlyerShadow(a); drawFlyer(a); } ctx.restore(); return;
+    if (a.d.sp && a.d.sp.draw && a.d.sp.draw(a)) ; else if (a.d.mach) drawMachine(a); else { drawFlyerShadow(a); drawFlyer(a); } ctx.restore(); return;
   }
+  if (a.d.sp && a.d.sp.draw && a.d.sp.draw(a)) return; // reads the pose through bugJolt
   if (!swarmAlien(a, P)) drawAlienProc(a, P);
 }
 /* a crushed body: the corpse pressed flat and wide for as long as it lies there */
@@ -146,8 +148,9 @@ function killShadeOne(g, a) { return sw25Draw(g, a, KP, true); }
 /* 2.5D depth queue: what stands or flies among the soldiers and bugs. In the machines' shadow pass (pl25Shadows) only a machine has something to lay */
 function drawKill25(d) {
   const q = d.dg; if (!PL25.shade) { if (!killDraw(d)) drawCorpse(d); return; }
-  if (!q || !q.a || !q.a.d.mach || killIn(q) || G.t - q.t0 >= q.T || !ti25Has(q.a.type)) return;
-  killPose(q, G.t - q.t0); const ga = ctx.globalAlpha; ctx.globalAlpha = ga * (1 - 0.8 * KP.curl); pl25Hook(ti25Unit, q.a); ctx.globalAlpha = ga; q.a.dk = null;
+  if (!q || !q.a || !q.a.d.mach || killIn(q) || G.t - q.t0 >= q.T) return;
+  const pick = q.a.d.sp && q.a.d.sp.pick25 && q.a.d.sp.pick25(q.a); if (!pick && !ti25Has(q.a.type)) return;
+  killPose(q, G.t - q.t0); const ga = ctx.globalAlpha; ctx.globalAlpha = ga * (1 - 0.8 * KP.curl); if (pick) pick(q.a); else pl25Hook(ti25Unit, q.a); ctx.globalAlpha = ga; q.a.dk = null;
 }
 /* ---------- the step ---------- */
 function killStep(dt) { // from updateEffects
