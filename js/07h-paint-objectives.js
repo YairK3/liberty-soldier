@@ -38,6 +38,7 @@ function pobLabel(txt, x, y, col, px = 12) {
   ctx.globalAlpha *= active ? 1 : 0.72;
   ctx.textAlign = 'center';
   ctx.font = '700 ' + (active ? px : px * 0.82) + 'px "Barlow Condensed", sans-serif';
+  if (V25.on) { ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(txt, x, y); } // yellow on sunlit sand can't be read without an edge
   ctx.fillStyle = col;
   ctx.fillText(txt, x, y);
   ctx.restore();
