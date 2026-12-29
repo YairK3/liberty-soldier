@@ -77,6 +77,7 @@ try{
   assert(dest>x+55);
   await g.waitForFunction(dx=>Wing.snapshot.drone.x===dx,dest);
   await wait(h,()=>Wing.input===0);
+  await h.evaluate(()=>{const e=G.world.extract;__g.tp(e.x-122,e.y+16);}); // just outside the ring: where he lands depends on the map
   const duration=await h.evaluate(()=>G.arcade.prep);
   assert.equal((await ticks(100)).prep,duration); // pilot outside circle, link must wait
   await g.keyboard.down('a');await wait(h,()=>Wing.input===4);await ticks(20);
