@@ -3,12 +3,12 @@
    sforza1..3 are the same body swelling before it bursts (P.sw 0..1), baked without corpse and shadows of their own.
    Units: 1 = hitbox radius (13). +x forward, z up. */
 'use strict';
-mat('sfSac', { col: '#8f5f17', gloss: 0.8, spec: 0.85, sss: 0.86, bump: 0.3, pit: 0.05, mott: 0.8, wet: 0.9, emis: [0.02, 0.014, 0.0] });    // the skin of the sac: murky amber ...
-mat('sfSacG', { col: '#5d6420', gloss: 0.84, spec: 0.85, sss: 0.9, bump: 0.3, pit: 0.05, mott: 0.8, wet: 0.95, emis: [0.02, 0.035, 0.0] });  // ... going acid green where the bile has sunk
-mat('sfMid', { col: '#a87a1a', gloss: 0.84, spec: 0.85, sss: 0.92, bump: 0.22, pit: 0, mott: 0.65, wet: 0.9, emis: [0.05, 0.042, 0.0] });
-mat('sfHot', { col: '#b8961e', gloss: 0.86, spec: 0.85, sss: 1, bump: 0.18, pit: 0, mott: 0.6, wet: 0.9, emis: [0.1, 0.092, 0.004] });       // stretched thin
-mat('sfMurk', { col: '#4a3212', gloss: 0.8, spec: 0.8, sss: 0.6, bump: 0.3, pit: 0.05, mott: 0.8, wet: 0.9 });                              // something dark drifting inside
-mat('sfVein', { col: '#3a1a12', gloss: 0.7, spec: 0.7, sss: 0.15, bump: 0.3, pit: 0.1, mott: 0.4, wet: 0.8 });
+// wear 2.3..3 = stretched skin (swarm.js): vessels, dark thick patches and thin ones the light comes through
+mat('sfSac', { col: '#96651c', gloss: 0.72, spec: 0.7, sss: 0.62, bump: 0.35, pit: 0.05, mott: 0.5, wet: 0.8, wear: 2.3, emis: [0.05, 0.03, 0.0] });    // murky amber ...
+mat('sfSacG', { col: '#69701f', gloss: 0.76, spec: 0.7, sss: 0.62, bump: 0.35, pit: 0.05, mott: 0.5, wet: 0.85, wear: 2.3, emis: [0.04, 0.05, 0.0] });  // ... going acid green where the bile has sunk
+mat('sfMid', { col: '#a87c1c', gloss: 0.76, spec: 0.7, sss: 0.62, bump: 0.28, pit: 0, mott: 0.5, wet: 0.85, wear: 2.65, emis: [0.13, 0.1, 0.0] });
+mat('sfHot', { col: '#b08c1e', gloss: 0.8, spec: 0.75, sss: 0.62, bump: 0.22, pit: 0, mott: 0.45, wet: 0.9, wear: 3, emis: [0.26, 0.22, 0.01] });        // stretched thin
+mat('sfVein', { col: '#34150f', gloss: 0.7, spec: 0.6, sss: 0, bump: 0.3, pit: 0.1, mott: 0.4, wet: 0.8 });
 mat('sfFlap', { col: '#6e6426', gloss: 0.6, spec: 0.8, sss: 0.3, bump: 0.9, pit: 0.3, mott: 0.8, wet: 0.9 });                               // torn skin
 mat('sfWet', { col: '#8a7a1c', gloss: 0.9, spec: 1, sss: 0.7, bump: 0.3, pit: 0, mott: 0.5, wet: 1, emis: [0.05, 0.06, 0.0] });
 
@@ -25,8 +25,7 @@ function sfBuild(sw) { return function (P = {}) {
   M.part('r', () => {
     M.ell(C, S, { m: skin });
     M.ell([C[0] - 0.04, 0, C[2] - S[2] * 0.42], [S[0] * 0.86, S[1] * 0.86, S[2] * 0.62], { m: 'sfSacG', k: 0.14 });                           // the bile lies in the lower half
-    M.ell([C[0] - S[0] * 0.42, S[1] * 0.1, C[2] + S[2] * 0.2], [S[0] * 0.78, S[1] * 0.8, S[2] * 0.76], { m: skin, k: 0.2 });                  // it sags to the back and leans a little: no perfect ball
-    for (const q of [[0.75, 0.7, 0.3], [1.15, -1.5, 0.34], [0.9, 2.6, 0.32], [1.5, -0.45, 0.26], [1.45, 1.9, 0.3]]) M.ell(sfV(C, S.map(v => v * 0.83), q[0], q[1]), [R * q[2], R * q[2], R * q[2] * 0.9], { m: 'sfMurk', k: 0.1 }); // dark lumps seen through the skin
+    M.ell([C[0] - S[0] * 0.36, S[1] * 0.08, C[2] + S[2] * 0.14], [S[0] * 0.76, S[1] * 0.8, S[2] * 0.76], { m: skin, k: 0.2 });                  // it sags to the back and leans a little: no perfect ball
     const lob = [[1.25, 1.1, 1], [1.5, -0.8, 0.85], [1.0, -2.2, 0.9], [1.6, 2.5, 1], [0.6, 0.4, 0.6], [1.75, -2.7, 0.8], [0.95, 1.9, 0.7]];     // blisters where the skin gives way, bigger as it swells
     lob.forEach((l, i) => { const q = sfV(C, S.map(v => v * 0.84), l[0], l[1]), r = R * lerp(0.2, 0.36, e) * l[2]; M.ell(q, [r, r, r], { m: i & 1 ? 'sfSacG' : skin, k: 0.14 }); });
     // veins: branching cords from the stalk up over the skin
@@ -34,8 +33,8 @@ function sfBuild(sw) { return function (P = {}) {
       M.chain(pts, rad, { m: 'sfVein', sym: true, k: 0.035 });
       const a = sfV(C, S, 1.6, ph + Math.sin(0.44 * 7 + i * 2.1) * 0.17), b = sfV(C, S, 1.1, ph + 0.34), c = sfV(C, S, 0.72, ph + 0.42); M.chain([a, b, c], [0.03, 0.02, 0.008], { m: 'sfVein', sym: true, k: 0.03 }); }
     // the shell it has outgrown: arched ribs that once closed over the back, forced open and further apart the fuller it is
-    for (let i = 0; i < 4; i++) { const tx = lerp(-0.62, 0.72, i / 3) * lerp(1, 1.12, e), gap = lerp(0.16, 0.62, e) + (i % 2) * 0.1, len = [1.35, 1.6, 1.55, 1.25][i];
-      for (const sd of [1, -1]) { const pts = [], rad = []; for (let j = 0; j < 6; j++) { const t = (lerp(len, gap, j / 5) + (sd < 0 ? 0.07 * (i - 1) : 0)) * sd, k = 1.0; pts.push([C[0] - Math.sin(tx) * Math.cos(t * 0.55) * S[0] * k * 1.05, C[1] + Math.sin(t) * Math.cos(tx * 0.8) * S[1] * k, C[2] + Math.cos(t) * Math.cos(tx * 0.8) * S[2] * k]); rad.push([0.085, 0.1, 0.1, 0.085, 0.065, 0.02][j]); }
+    for (let i = 0; i < 4; i++) { const tx = lerp(-0.62, 0.72, i / 3) * lerp(1, 1.12, e), gap = lerp(0.16, 0.5, e) + (i % 2) * 0.1, len = [1.35, 1.6, 1.55, 1.25][i];
+      for (const sd of [1, -1]) { const pts = [], rad = []; for (let j = 0; j < 6; j++) { const t = (lerp(len, gap, j / 5) + (sd < 0 ? 0.07 * (i - 1) : 0)) * sd, k = lerp(1.03, 1.12, e); pts.push([C[0] - Math.sin(tx) * Math.cos(t * 0.55) * S[0] * k * 1.05, C[1] + Math.sin(t) * Math.cos(tx * 0.8) * S[1] * k, C[2] + Math.cos(t) * Math.cos(tx * 0.8) * S[2] * k]); rad.push([0.09, 0.115, 0.12, 0.105, 0.08, 0.025][j]); }
         M.chain(pts, rad, { m: i === 1 ? 'chitinD' : 'chitin', k: 0.02 });
         const q = pts[3]; M.cone(q, [q[0] - 0.16, q[1] * 1.12, q[2] + 0.2], 0.05, 0.008, { m: 'bone', k: 0.03 }); } }
     // the valve at the back, pinched shut; it gapes when the sac is full
