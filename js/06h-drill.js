@@ -722,7 +722,7 @@ mxAdd({
   win: w => { const D = w.drill; D.st = 'done'; D.m = dkTotal; D.fis.length = 0; D.job = D.offer = null; D.T.dead = true; for (const s of D.sats) s.T.dead = true; D.fall = 1; },
   blast: dkBlastAt, cards: dkCards, points: dkPoints, draw: dkDraw, air: dkAir, marks: dkMarks, lights: dkLights, bot: dkBot,
   short: w => 'BORE ' + (w.drill.st === 'done' ? '✓' : Math.floor(w.drill.m) + '/900 M'), stat: w => ['Depth', Math.floor(w.drill.m) + ' m'],
-  brief: (w, objRow) => { dkIcons(); return objRow('o', 'drill', 'Deep Bore', 'Start the drill · Keep pumps, power and rig alive for 900 m · Send a payload down and run'); },
+  brief: (w, objRow) => { dkIcons(); return objRow('o', 'drill', 'Guard the drill', 'Start the drill · Keep pumps, power and rig alive for 900 m · Send a payload down and run'); },
   icon: (cls, text) => /DEEP BORE|RIG ARMOUR|^HEAT|PRESSURE|POWER OUT|PAYLOAD/.test(text) ? 'drill' : null,
   mini: (w, c, k, pulse) => dkMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, label, pulse) => dkMini(w, c, k, pulse, ox, oy),
 });

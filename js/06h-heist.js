@@ -510,7 +510,7 @@ mxAdd({
   sheets: (w, L) => L.push('prop-vault', 'mech-rover', 'mech-rgun', 'mech-driver', 'mech-wheel'),
   short: w => { const H = w.heist; return 'LEDGER ' + (H.st === 'done' ? '✓' : H.st === 'plates' ? Math.min(H.got, H.need) + '/' + H.need + ' PLATES' : H.st === 'run' ? 'TO THE PAD' : 'VAULT OPEN'); },
   stat: w => ['Key plates', (w.heist.got || 0) + ' / ' + (w.heist.need || 3)],
-  brief: (w, objRow) => { hsIcons(); return objRow('o', 'heist', 'Black Ledger', 'Take the key plates from the ledger bearers · Rob the vault, quietly or not · Outrun the hunters to the pad'); },
+  brief: (w, objRow) => { hsIcons(); return objRow('o', 'heist', 'Rob the vault', 'Take the key plates from the ledger bearers · Rob the vault, quietly or not · Outrun the hunters to the pad'); },
   icon: (cls, text) => /BLACK LEDGER/.test(text) ? 'heist' : /VAULT GUARD/.test(text) ? 'heistal' : null,
   mini: (w, c, k, pulse) => hsMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, label, pulse) => hsMini(w, c, k, pulse, ox, oy),
 });

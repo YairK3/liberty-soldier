@@ -640,7 +640,7 @@ mxAdd({
   busy: w => { const D = w.skygun; return D.st === 'war' || D.st === 'fall' || D.tg.run || D.pw.left > 0; },
   cards: sgCards, points: sgPoints, draw: sgDraw, air: sgAir, sky: sgSky, marks: sgMarks, lights: sgLights, shot: sgShot, bot: sgBot,
   short: w => w.skygun.st === 'prep' ? 'GUN ' + sgDone3(w.skygun) + '/3' : w.skygun.st === 'done' ? 'SHIP ✓' : 'HITS ' + w.skygun.hits + '/3', stat: w => ['Hits', w.skygun.hits + '/3'],
-  brief: (w, objRow) => { sgIcons(); return objRow('o', 'skygun', 'Sky Hammer', 'Take the sky gun · Give it power and a fix · Put three shells into the warship'); },
+  brief: (w, objRow) => { sgIcons(); return objRow('o', 'skygun', 'Down the warship', 'Take the sky gun · Give it power and a fix · Put three shells into the warship'); },
   icon: (cls, text) => /SKY HAMMER|GUN ARMOUR|BREAKERS|TRACKING/.test(text) ? 'skygun' : null,
   mini: (w, c, k, pulse) => sgMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, label, pulse) => sgMini(w, c, k, pulse, ox, oy),
   sheets: (w, L) => L.push('prop-batbase', 'prop-batgun', 'prop-shell', 'prop-bunker', 'prop-crates', 'obj-uplink', 'obj-dish'),

@@ -426,7 +426,7 @@ mxAdd({
   done: w => w.convoy.st === 'done', done3: w => Math.min(2, (w.convoy.passed || 0) / 2 | 0), win: cvWin,
   cards: cvCards, points: cvPoints, draw: (w, vis) => cvDraw(w, vis), air: (w, vis) => cvAir(w, vis), marks: w => cvMarks(w), lights: (w, L, E) => cvLights(w, L, E), bot: cvBot,
   short: w => 'HAULER ' + (w.convoy.st === 'done' ? '✓' : Math.round(Math.max(0, w.convoy.L - w.convoy.s) / 10) + ' M'), stat: w => ['Road left', Math.round(Math.max(0, w.convoy.L - w.convoy.s) / 10) + ' m'],
-  brief: (w, objRow) => { cvIcons(); return objRow('o', 'convoy', 'The Long Haul', 'Start the hauler and stay near it · Clear the road ahead of it · Bring its reactor to the lighthouse'); },
+  brief: (w, objRow) => { cvIcons(); return objRow('o', 'convoy', 'Escort the hauler', 'Start the hauler and stay near it · Clear the road ahead of it · Bring its reactor to the lighthouse'); },
   icon: (cls, text) => /LONG HAUL|HAULER HULL|NEXT STOP/.test(text) ? 'convoy' : null,
   mini: (w, c, k, pulse) => cvMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, label, pulse) => cvMini(w, c, k, pulse, ox, oy, typeof label === 'function' ? label : null),
 });

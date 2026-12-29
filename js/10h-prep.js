@@ -254,18 +254,20 @@ function prepPin() { // X: the card you are looking at
 const PREP_MAIN = { // one line per main objective, by the glyph objRow gets; the full briefing stays in the tip
   uplink: 'Type the code, then hold each dish for 16 s', relay: 'Bring three cores back, then hold the relay', cantor: 'Follow its song and strike its back', nest: 'Blast every hole shut', fab: 'Blast every vent shut', spire: 'Break every prong', extract: 'Call the Heron and hold for 60 s',
   evac: 'Open the shelter and walk them to the lifter', heart: 'Call a Sunder Charge and get clear', blitz: 'Find and seal every nest, fast', camp: 'Hold the field camp against every side', worm: 'Stay out of the red lane, hit the glowing joints', foundry: 'Hit the open belly and the core behind',
+  convoy: 'Stay near it and clear the road ahead', heist: 'Take the key plates, then the ledger', drill: 'Keep rig, pumps and power alive for 900 m', skygun: 'Take the gun and fire three shells',
 };
+const PREP_EXIT = { waveoff: 'The first pad may get too hot. Run for the second', flak: 'Two flak sites cover the pad. Blow them up', laststand: 'The Heron is 2:30 out. Hold the camp', burn: 'Outrun the fire to the pad', wounded: 'It lands damaged. Fix both engines' }; // by w.exit (06g-exits)
 function prepObj(cls, icon, title, tip, tag) {
   const many = /^(\d+) × (.+)$/.exec(title); if (many && tag) { title = many[2]; tag = many[1] + ' ' + tag.toLowerCase() + 's'; } // '2 × Redoubt' reads 'Redoubt, 2 sites'
   const w = G.world, main = !tag, sab = w.sabotage && icon === 'relay';
   return '<div class="po ' + cls + (main ? ' main' : '') + '" data-mk="' + icon + '" data-tip="' + (main ? '' : title + '&#10;') + tip + '"><i>' + objIcon(icon) + '</i><span><b>' + title + '</b>' +
-    '<small>' + (main ? (sab ? 'Cut both fuses, or hold the hub' : PREP_MAIN[icon] || tip) : tag) + '</small></span></div>';
+    '<small>' + (main ? (sab ? 'Cut both fuses, or hold the hub' : icon === 'extract' && PREP_EXIT[w.exit] || PREP_MAIN[icon] || tip) : tag) + '</small></span></div>';
 }
 function prepMissionHtml() {
-  const w = G.world, nests = w.nestFree ? qmNestRow(prepObj, w) : prepObj('o', w.faction === CODA_ID ? 'spire' : w.faction === MACH_ID ? 'fab' : 'nest', w.nests.length + ' ' + nestWord(w, w.nests.length), w.nests.reduce((n, q) => n + q.holes.length, 0) + ' openings in all. Grenades dropped in, rockets and heavy strikes close them.');
-  const opt = (w.nestFree ? nests : '') + (w.optional ? optBrief(prepObj) : '') + roostBrief(prepObj) + radarBrief(prepObj) + coloBrief(prepObj) + outBrief(prepObj);
+  const w = G.world, need = nestNeed(w), nests = !need ? qmNestRow(prepObj, w) : prepObj('o', w.faction === CODA_ID ? 'spire' : w.faction === MACH_ID ? 'fab' : 'nest', need + (need < w.nests.length ? ' of ' + w.nests.length : '') + ' ' + nestWord(w, w.nests.length), w.nests.reduce((n, q) => n + q.holes.length, 0) + ' openings in all. Grenades dropped in, rockets and heavy strikes close them.');
+  const opt = (!need ? nests : '') + (w.optional ? optBrief(prepObj) : '') + roostBrief(prepObj) + radarBrief(prepObj) + coloBrief(prepObj) + outBrief(prepObj);
   return (typeof warAlertHtml === 'function' ? warAlertHtml() : '') + opBriefHtml() +
-    '<div class="po-main">' + mainBrief(prepObj) + (w.nestFree ? '' : nests) + prepObj('y', 'extract', 'Extract', 'Call the Heron at the pad with ↑ ← ↓ → ↑, hold for ' + (hasBooster('pilot') ? 45 : 60) + ' s, then stand on the ramp') + '</div>' +
+    '<div class="po-main">' + mainBrief(prepObj) + (!need ? '' : nests) + (EXITS[w.exit] && w.exit !== 'heron' ? exBrief(prepObj) : prepObj('y', 'extract', 'Extract', 'Call the Heron at the pad with ↑ ← ↓ → ↑, hold for ' + (hasBooster('pilot') ? 45 : 60) + ' s, then stand on the ramp')) + '</div>' +
     '<div class="po-opt">' + opt + '</div>' +
     '<div class="pm-row"><section class="pm-map">' + TERM.div('Drop zone', 'Sector scan') + '<div class="pm-view" id="prepMap"><canvas width="720" height="720"></canvas>' + prepMarks() + '</div>' + prepLegend() + '</section>' +
     '<section class="pm-intel">' + TERM.div('Enemy: ' + facInfo(w.faction).name, prepT().boss ? 'Boss world' : '') + prepFoes() + TERM.div('Conditions') + prepCond() + '</section></div>';

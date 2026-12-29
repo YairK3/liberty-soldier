@@ -251,7 +251,7 @@ mxAdd({
   keep: w => w.triangle.m.map(o => [o.x, o.y, 55]), solid: w => w.triangle.m.map(o => [o.x, o.y, 17]),
   cards(w, card) { const T = w.triangle, on = T.st === 'run'; return sdCard(card, w, 'triangle', on ? fmtTime(Math.max(0, T.t) + 0.99) : '', T.cur ? 'Tuning, stay close' : on ? 'Now mast ' + (T.k + 1) : 'Tune mast 1, then 2, then 3', on && T.t < 12, T.cur ? T.cur.prog : on ? T.k / 3 : null); },
   points(w, out) { const T = w.triangle; if (T.st === 'won') return; if (!T.seen) out.push([T.x, T.y, SD.col.triangle, 'MASTS', 2, 'opt']); else for (const o of T.m) if (!o.on) out.push([o.x, o.y, SD.col.triangle, 'MAST ' + o.n, o.n === T.k + 1 ? 2 : 1, 'opt']); },
-  ...sdUi('triangle', 'Lightning masts', 'Tune three masts in order, fast. Call-ins recharge twice as fast afterwards'), draw: (w, vis) => triDraw(w, vis), air: (w, vis) => triAir(w, vis), lights: (w, L, E) => triLights(w, L, E), sheets: (w, L) => L.push('prop-mast', 'prop-dish')
+  ...sdUi('triangle', 'Storm masts', 'Tune three masts in order, fast. Call-ins recharge twice as fast afterwards'), draw: (w, vis) => triDraw(w, vis), air: (w, vis) => triAir(w, vis), lights: (w, L, E) => triLights(w, L, E), sheets: (w, L) => L.push('prop-mast', 'prop-dish')
 });
 
 /* ---------- the chain gang ---------- */

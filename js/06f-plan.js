@@ -111,6 +111,7 @@ function planMain(level) {
 }
 /* the plan's own words for a mission, only in the first sector (later ones have no names) */
 function planName(level) { return !G.daily && !G.elite && !G.arcade && CAMP_PLAN[level - 1] || null; }
+function planTitleHtml() { const q = planName(G.level); return q ? '<div class="br-title"><b>' + q.title + '</b><span>' + q.hook + '</span></div>' : ''; }
 /* how many nests still have to go before extraction opens */
 function nestNeed(w) { return w.nestFree ? 0 : Math.min(w.nests.length, w.nestNeed == null ? 99 : w.nestNeed); }
 function nestsToGo() { const w = G.world; return Math.max(0, nestNeed(w) - (w.nests.length - nestsLeft())); }

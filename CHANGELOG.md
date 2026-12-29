@@ -8,7 +8,7 @@
 - New mission 10, Sky Hammer: retake a giant sky gun, dodge a warship's searchlight and shoot it out of the sky.
 - Extractions differ: the Heron may break off and move to a second pad, wait until you clear two flak guns, take two and a half minutes while you hold a camp, land with burning engines, or race a wall of fire.
 - Surprises during a mission: a shot-down pilot, a falling satellite, stray cargo, a stray barrage, a pack that hunts you, a herd crossing the map, a wounded titan, a jammer.
-- Six new side objectives that change the rest of the mission: fuel depot, sinkhole hoard, a bounty that hunts you, lightning masts, a chain gang to free, and a singer whose song you can record.
+- Six new side objectives that change the rest of the mission: fuel depot, sinkhole hoard, a bounty that hunts you, storm masts, a chain gang to free, and a singer whose song you can record.
 - New places to find: a lost sentry in a minefield, a Warden shrine with a bargain, a sealed armoury, a crashed freighter with a vehicle in it, a survivor who fights beside you, a sleeping nest and a Tithe pay chest.
 - Enemies come in waves with real rests between them, announced by sound and direction. How plain a trail you leave decides whether anyone is sent after you.
 - Evacuations: E tells the group to hold or run, colonists behave better under fire, and fewer enemies come at them on Swarm worlds.
