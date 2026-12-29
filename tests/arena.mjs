@@ -37,10 +37,10 @@ const placement = p => p.evaluate(() => { const out = [];
 
 try {
   for (const view of VIEWS) for (const L of LV) {
-    const p = await mission(view, L), tag = `${view} ${L}`, snap = async n => { if (shots) { await p.evaluate(() => { for (let i = 0; i < 12; i++) draw(1 / 60); document.querySelectorAll('#msgs > *').forEach(e => e.remove()); }); await p.waitForTimeout(500); await p.evaluate(() => { for (let i = 0; i < 6; i++) draw(1 / 60); updateHUD(0.1); }); await p.screenshot({ path: `${dir}/${L}-${view}${gl ? '-gl' : ''}-${n}.png` }); } };
+    const p = await mission(view, L), tag = `${view} ${L}`, snap = async n => { if (shots) { await p.evaluate(() => { for (let i = 0; i < 80; i++) draw(1 / 600); document.querySelectorAll('#msgs > *').forEach(e => e.remove()); }); await p.waitForTimeout(2200); await p.evaluate(() => { for (let i = 0; i < 6; i++) draw(1 / 60); updateHUD(0.1); }); await p.screenshot({ path: `${dir}/${L}-${view}${gl ? '-gl' : ''}-${n}.png` }); } };
     if (L === 11) {
       await p.evaluate(() => { __calm(); const A = G.world.arena, q = A.items[0]; __at(A.x + 60, A.y + 150); G.colossi[0].awake || 0; }); await snap('asleep');
-      await p.evaluate(() => { const A = G.world.arena, q = A.items[0]; __at(q.x + 30, q.y + 52); window.__q = q; }); await snap('thumper');
+      await p.evaluate(() => { const A = G.world.arena, q = A.items[0]; __at(q.x + 28, q.y + 46); window.__q = q; }); await snap('thumper');
       const r = await p.evaluate(() => { const q = __q, B = G.colossi[0], P = G.player; const used = arenaInteract(P), away = Math.atan2(q.y - G.world.arena.y, q.x - G.world.arena.x);
         const A = G.world.arena; P.x = A.x - Math.cos(away) * 120; P.y = A.y - Math.sin(away) * 120; const u0 = q.uses; let lured = 0, t = 0; __steps(66); window.__used = used;
         return { used, on: q.on, awake: B.awake }; }); check(r.used && r.on > 0 && r.awake, `${tag}: E starts the thumper and wakes the worm`);

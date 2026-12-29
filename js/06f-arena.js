@@ -168,7 +168,7 @@ function thumperBurst(A, q, B) {
   q.on = 0; q.uses++; q.dead = q.uses >= ARENA.THUMP_USES; q.cd = q.dead ? 0 : ARENA.THUMP_CD;
   A.rings.push({ x: q.x, y: q.y, t: 0, T: 0.9, r1: 330, hot: true });
   const tx = B.kind === 'worm' ? B.ex : B.x, ty = B.kind === 'worm' ? B.ey : B.y;
-  for (let i = 0; i < 4; i++) G.arcs.push({ x0: q.x, y0: q.y, x1: tx + rand(-50, 50), y1: ty + rand(-50, 50), t: 0.14 + i * 0.05 });
+  for (let i = 0; i < 4; i++) { const pts = [q.x, q.y], x1 = tx + rand(-50, 50), y1 = ty + rand(-50, 50); for (let k = 1; k < 7; k++) pts.push(lerp(q.x, x1, k / 7) + rand(-16, 16), lerp(q.y, y1, k / 7) + rand(-16, 16)); pts.push(x1, y1); G.arcs.push({ pts, t: 0.14 }); }
   addLight(q.x, q.y, 420, '120,230,255', 0.45, 1); burst(q.x, q.y, 18, '#9ff0ff', 240, 0.6, 3); coloDirt(q.x, q.y, 14, 240);
   AU.play('bigboom', 0, q.x, q.y); AU.play('arc', 0, q.x, q.y); G.shake = Math.max(G.shake, 8);
   if (q.dead) msg('That thumper is burnt out', '#9fb6c8');

@@ -48,7 +48,8 @@ function arenaGround(w, g, near) {
   const F = ARART_FLAT[A.kind].map(n => 'ar-' + n); if (!arReady(...F)) { ARART.miss = w; g.restore(); return; }
   const put = (n, i, x, y, al) => { const S = ARART.at[n], c = S.cells[i], im = pimg('p25/' + n), k = 1 / S.ppu; if (!near(x, y, Math.max(c[2], c[3]) * k)) return; g.globalAlpha = al; g.drawImage(im, c[0], c[1], c[2], c[3], x - c[4] * k, y - c[5] * k, c[2] * k, c[3] * k); g.globalAlpha = 1; };
   const D = arenaDress(A);
-  if (worm) { for (const q of D) if (q[0] === 'ar-pave') { blob(q[2] + 5, q[3] - 2, 62, '12,10,9', 0.22); put(...q); } blob(A.x, A.y, 176, '10,8,7', 0.6, 0.8); put('ar-seal', 0, A.x, A.y, 1); for (const q of D) if (q[0] === 'ar-fur') { blob(q[2], q[3], 66, '16,12,10', 0.4); put(...q); } }
+  if (worm) { for (const q of D) if (q[0] === 'ar-pave') { blob(q[2] + 5, q[3] - 2, 62, '12,10,9', 0.22); put(...q); } blob(A.x, A.y, 176, '10,8,7', 0.6, 0.8); put('ar-seal', 0, A.x, A.y, 1); for (let i = 0; i < 22; i++) { const a = r() * TAU, d = 90 + r() * 150; blob(A.x + Math.cos(a) * d, A.y + Math.sin(a) * d, 30 + r() * 55, r() < 0.3 ? '92,80,68' : '26,22,19', 0.34); } // ash blown over the slabs
+    for (const q of D) if (q[0] === 'ar-fur') { blob(q[2], q[3], 66, '16,12,10', 0.4); put(...q); } }
   else { blob(A.x, A.y, 168, '8,9,11', 0.7, 0.8); put('ar-plate', 0, A.x, A.y, 1); for (const q of D) { blob(q[2] + 4, q[3], 50, '14,14,16', 0.42); put(...q); } }
   for (const q of A.stones.concat(A.lows, A.items)) blob(q.x, q.y, q.r * 2.3, '6,6,7', 0.5); // where they stand
   g.restore();
