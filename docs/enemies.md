@@ -41,7 +41,7 @@
 
 **Debug:** `window.__tactDebug = true` draws squads, roles, slots, cover and tokens in both views. **Test:** `node tests/enemies/tactics.mjs [flat|25d]` tests the core with the factions' policies switched off, and prints the cost of 60 units.
 
-### The Tithe in a group
+## Tithe behaviour
 `js/04n-tithe.js` (header first; `TITHE` holds the timings per difficulty, `TM` the walking modes in `a.tc.u.mode`). A squad fights as one collection team:
 - **Bailiffs** work in two teams that take turns (`M.turn`, `titheBound`): one runs to its next place on an arc in front of the soldier, the other shoots from cover, from high ground, or from behind a Surety (`suretyCover`) or an Assessor. Runners never shoot. If he is out of sight, one or two fire at the spot where he was last seen (`titheSuppress`, `a.sup`; the aim laser points at that spot, `machAim` in 04f). Never on Easy.
 - **Shears** hold behind the line until at least two shooters have him in view (or he reloads, or stands behind an Assessor), go in together from both sides (`M.wave`), and pull back. `TITHE.REST` is the gap to push in.
@@ -52,3 +52,20 @@
 
 **Test:** `node tests/enemies/tithe-ai.mjs [flat|25d] [part of a name]`, about 20 s for both views.
 
+## Swarm behaviour
+`js/04n-swarm.js`, on top of the core. Numbers and per-difficulty rows (`SWM.D`, Easy to Extreme) are at the top of the file. `swarmThink` runs every 0.1 s over all hunting bugs within 950, across squads; `swarmSteer` turns the result into walking. Attacks are still each bug's own, with the same tells.
+
+| Bug | Behaviour |
+|---|---|
+| Skitters (4 or more) | Fan out into a crescent and wait at 175 until its horns are closed (`wait` at most), then surge. Starting a reload, dropping below 40 HP or shooting into them triggers the surge sooner. Fewer than 4 just come. Some (`dodge`) run from a grenade |
+| Hunters | Circle at 300 outside the aim, gather, run in and leap 0.27 s apart. If one is shot, the pack comes at once (not on Easy). After a miss they back off. With real height they look for a ledge to leap from |
+| Spitters | Cover and high ground from the core; new place after 3 shots; fall back once when rushed, then hold for 7 s |
+| Heavies | The nearest keeps him busy, the others walk round to his side; small bugs leave the lane of a charge |
+| Spewers | Shell the place he has sat in for `camp` seconds when they can't see him, never spot on |
+| Beaten pack | The last 1-2 of 7 or more, and hurt spitters or hunters, run to a nest or idle friends and come back with them (`home` = how many join). Off on Eradication and during extraction |
+
+**Tells:** 0.35-0.45 s before a surge, a growl and yellow jaws snapping over the skitters; red eyes over hunters running in, then the usual crouch.
+
+**Special bugs** (Sforzando, Refrain, Legato) keep their own steps; this file skips every type with a registry entry. `SPECIALS.swarm` is no unit (`fac: 'none'`), it only borrows the clock and the drawing hook.
+
+**Test:** `node tests/enemies/swarm-ai.mjs`. **Tuning:** `node tools/swarm-ai/measure.mjs [out.png] [--diff=] [--pack=] [--d25] [--off]` drops the same packs on a soldier and prints directions covered, damage and paired leaps; `--off` = every bug on its own.
