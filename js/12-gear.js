@@ -3,7 +3,7 @@
 /* G11. Only commit to a throw once its real footprint is legal. Offensive
    beacons can still attach to a moving creature on impact; pods stay put. */
 function podObstruction(c, x, y, ang) {
-  const wall = c.pod === 'barrier', mount = EMP_DEF[c.pod], vehicle = c.pod === 'walker' || c.pod === 'rover';
+  const wall = c.pod === 'barrier', mount = EMP_DEF[c.pod], vehicle = c.pod === 'walker' || c.pod === 'rover' || c.pod === 'skiff' || c.pod === 'bulwarkmech';
   const r = wall ? mount.th + 2 : mount ? mount.seat + 18 : vehicle ? 36 : 18;
   const solid = wall || mount || vehicle || TURRET_DEF[c.pod];
   const w = G.world;

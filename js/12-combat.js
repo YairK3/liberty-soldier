@@ -1,7 +1,7 @@
 /* Per-life feedback. G.time advances on simulation steps, including through the
    reinforcement countdown. No event state is advanced by rendering. */
 const COMBAT = (() => {
-  const own = src => !!src && /^(your |a mine$|a gas explosion$|a (rover|walker) (crash|blowing up)$|ramming |the Sunder Charge$)/.test(src);
+  const own = src => !!src && /^(your |a mine$|a gas explosion$|a (rover|walker|skiff) (crash|blowing up)$|ramming |the Sunder Charge$)/.test(src);
   function damage(p, src, hp, shield = 0) {
     if (!(hp > 0 || shield > 0)) return;
     const list = p.recent || (p.recent = []);

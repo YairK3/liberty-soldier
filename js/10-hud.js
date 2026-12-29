@@ -136,13 +136,13 @@ const SMALL = {
 
 /* weapon panel while piloting the walker: armour in the health bar, cannon rounds big, rockets as pips, the pilot's own health small */
 function walkerHud(p, dt) {
-  const wk = p.mech, hp = clamp(wk.hp / wk.maxHp * 100, 0, 100), lowA = wk.ammo <= WALKER.ammo * 0.2;
+  const wk = p.mech, K = walkerK(wk), hp = clamp(wk.hp / wk.maxHp * 100, 0, 100), lowA = wk.ammo <= K.ammo * 0.2;
   HUD.set('slot', 'text', 'MECH');
-  HUD.set('wName', 'text', 'OATHKEEPER');
-  HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL.walker + '</svg>');
-  HUD.set('roundTxt', 'html', '<b class="' + (wk.ammo === 0 ? 'empty' : lowA ? 'lowa' : '') + '">' + wk.ammo + '</b><small>/' + WALKER.ammo + '</small>');
+  HUD.set('wName', 'text', K.label);
+  HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + (WSIL[K.id] || WSIL.walker) + '</svg>');
+  HUD.set('roundTxt', 'html', '<b class="' + (wk.ammo === 0 ? 'empty' : lowA ? 'lowa' : '') + '">' + wk.ammo + '</b><small>/' + K.ammo + '</small>');
   { let mp = ''; for (let i = 0; i < WALKER.rockets; i++) mp += '<i' + (i < wk.rockets ? ' class="on rk"' : ' class="rk"') + '></i>'; HUD.set('magPips', 'html', mp + '<span class="rkl">RKT</span>'); }
-  HUD.set('ammoFill', 'width', (clamp(wk.ammo / WALKER.ammo, 0, 1) * 100).toFixed(1) + '%');
+  HUD.set('ammoFill', 'width', (clamp(wk.ammo / K.ammo, 0, 1) * 100).toFixed(1) + '%');
   HUD.set('ammoBar', 'cls', 'w-bar' + (lowA ? ' low' : ''));
   if (hp >= HUD.trail) { HUD.trail = hp; HUD.trailT = 0; } else { HUD.trailT += dt; if (HUD.trailT > 0.45) HUD.trail = Math.max(hp, HUD.trail - dt * 60); }
   if (hp < (HUD.lastHp == null ? hp : HUD.lastHp) - 0.5) { const el = $('hpBar'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
@@ -155,6 +155,7 @@ function walkerHud(p, dt) {
   HUD.set('stimTxt', 'html', '');
   HUD.set('wAlt', 'html', '<span><kbd>RMB</kbd>ROCKETS</span><span><kbd>E</kbd>EXIT</span>');
   HUD.set('wPack', 'html', '');
+  if (K.hud) K.hud(wk);
 }
 
 let callT = 0;
