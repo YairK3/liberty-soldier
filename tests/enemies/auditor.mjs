@@ -1,5 +1,6 @@
 /* Auditor (js/04o-auditor.js): perch, deploy, aim, lock, shot and every way out of it, rush, limits, both views. node tests/enemies/auditor.mjs [only=flat|25d] [shots=dir] */
-import { game, assert } from '../harness.mjs';
+import { game } from '../harness.mjs';
+import assert from 'node:assert/strict';
 const arg = k => (process.argv.find(s => s.startsWith(k + '=')) || '').split('=')[1], only = arg('only'), shots = arg('shots'), t0 = Date.now();
 const setup = () => {
   window.step = (n, fn) => { for (let i = 0; i < n; i++) { G.t += 1 / 60; buildAlienGrid(); updatePlayer(1 / 60); updateAliens(1 / 60); buildAlienGrid(); updateBullets(1 / 60); updateCallins(1 / 60); updateEffects(1 / 60); updateMission(1 / 60); if (fn && fn(i)) return i; } return -1; };
