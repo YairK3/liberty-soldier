@@ -100,6 +100,7 @@ function d25Spine(B) {
   // plates carry the state of the hitboxes beside them
   for (const p of B.parts) { if (p.under && !B.dead) continue; const hh = base + d25Hit(p.h); let best = null, bd = 1e9; for (const n of N) { const e = Math.hypot(n.x - p.gx, n.y - p.gy, n.h - hh) - n.r; if (e < bd) { bd = e; best = n; } if (p.flash > 0 && e < 40) n.fl = Math.max(n.fl, p.flash / 0.08); }
     if (best && p.flash > 0) best.fl = Math.max(best.fl, p.flash / 0.08);
+    if (best && p.hs && !B.dead) { const o = hitOff(p); best.x += o.x; best.y += o.y; } // the plate that was hit gives (04n-hits)
     if (best && p.role === 'seg' && bd < best.kd) { best.kd = bd; best.k = p.k; }
     if (best && p.role === 'head' && best.part === 'seg' && R && R.l < 0.5 && R.k >= 1 && !B.dead) { best.v = 2; best.gl = 1; } } // the wound where the mouth's hitbox is
   // headings: a frame carried up from the ground, so the back of the worm doesn't flip where the spine passes the vertical

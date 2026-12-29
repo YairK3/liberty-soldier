@@ -79,9 +79,10 @@ function drawPickup25(pod) {
 /* ---------- stratagem beacons: footprint, ring and light column are drawn by drawBeacon ---------- */
 function pl25Beacon(b, hy) { if (!pl25Ok('kit-beacon')) return false; V25Q.add(v25Key(b.y + (b.stick ? b.stick.r + 1 : 0), hy), drawBeacon25, b, hy); }
 function drawBeacon25(b, hy) {
-  const rgb = catRgb(b.c), K = 1.25, st = b.stick && b.stick.hp > 0 ? b.stick.r * 1.5 : 0; pl25Begin(b.x, b.y, hy + st);
+  const rgb = catRgb(b.c), on = thrStuck(b), K = on ? 1.9 : 1.25, st = on ? b.stick.r * 1.5 : 0, at = on ? thrStuckAt(b) : b; pl25Begin(at.x, at.y, hy + st);
+  if (!PL25.shade) { const Y = -(hy + st + (b.landed ? 0 : 7)) * V25.KZ; ctx.translate(0, Y); ctx.rotate(thrBeaconRot(b)); ctx.translate(0, -Y); } // tumbles, bites, stands askew (04n-throw)
   pl25Cell('kit-beacon', 0, 0, 0, 0, 'rgb(' + rgb + ')', K);
-  if (!b.landed || Math.sin(G.t * (b.timer < 1 ? 30 : 12)) > 0) { POD25_L[2] = 16 * K; pl25Lamp(0, POD25_L, rgb, 8, 0.8); pl25Lamp(0, POD25_L, '255,255,255', 2.5, 0.9); }
+  if (!b.landed || Math.sin(G.t * (b.timer < 1 ? 30 : 12)) > 0) { POD25_L[2] = 16 * K; pl25Lamp(0, POD25_L, rgb, 8, 0.8); pl25Lamp(0, POD25_L, '255,255,255', on ? 5 : 2.5, 0.9); }
   pl25End();
 }
 const POD25_L = [0, 0, 0];
@@ -89,8 +90,9 @@ const POD25_L = [0, 0, 0];
 const POD25_NADES = ['frag', 'contact', 'firebrand', 'stunnade', 'smokecan'];
 function pl25Nade(n) { if (!pl25Ok('kit-nades')) return false; V25Q.add(v25Key(n.y, n.h || 0), drawNade25, n); }
 function drawNade25(n) {
-  if (n.h > 0.5 || n.a25 === undefined) n.a25 = (n.t || 0) * 13 + n.sx; const i = Math.max(0, POD25_NADES.indexOf(n.k || 'frag')) * 8 + pl25Yaw(n.a25, 8);
-  pl25Begin(n.x, n.y, n.h || 0); if (n.fuse < 0.5 && Math.sin(G.t * 40) > 0) PL25.fl = 0.8; pl25Cell('kit-nades', i, 0, 0, 0, null, 1.3); if (PL25.fl) { POD25_L[2] = 5; pl25Lamp(0, POD25_L, '255,255,90', 14, 0.8); } pl25End();
+  const x = n.x + (n.dx || 0), y = n.y + (n.dy || 0), h = (n.h || 0) + (n.dz || 0), i = Math.max(0, POD25_NADES.indexOf(n.k || 'frag')) * 8 + pl25Yaw(n.spin || 0, 8), lit = thrLit(n); // 04n-throw
+  if (!PL25.shade && n.lx !== undefined) thrTrail(n, n.lx, n.ly + v25Lift(groundZ(n.lx, n.ly) + n.lh + 4), x, y + v25Lift(groundZ(x, y) + h + 4));
+  pl25Begin(x, y, h); if (lit) PL25.fl = 0.8; pl25Cell('kit-nades', i, 0, 0, 0, null, 1.3); if (lit) { POD25_L[2] = 5; pl25Lamp(0, POD25_L, '255,255,90', 14, 0.8); } pl25End();
 }
 /* ---------- samples, dropped samples, supply caches, the black box, mines ---------- */
 function pl25Sample(sm) { if (!pl25Ok('kit-samples')) return false; V25Q.add(v25Key(sm.y, 0), drawSample25, sm); }
@@ -171,7 +173,7 @@ function pl25PodLights(L, E, w, vis) {
   for (const m of w.samples) if (!m.taken && vis(m.x, m.y, 20)) E(m.x, up(m.x, m.y, 7), 12, m.rare ? '255,150,50' : '120,255,140', 0.45);
   for (const c of w.caches) if (!c.open && vis(c.x, c.y, 20) && Math.sin(t * 4 + c.x) > 0) E(c.x + 9, up(c.x, c.y + 9, 11), 7, '157,255,106', 0.7);
   for (const m of G.mines) if (m.arm <= 0 && Math.sin(m.blink * 4) > 0.3) E(m.x, up(m.x, m.y, 6), 8, '255,60,40', 0.9);
-  for (const n of G.nades) if (n.fuse < 0.5 && Math.sin(t * 40) > 0) E(n.x, up(n.x, n.y, (n.h || 0) + 5), 10, '255,255,90', 1);
+  for (const n of G.nades) if (thrLit(n)) E(n.x, up(n.x, n.y, (n.h || 0) + 5), 10, '255,255,90', 1);
   for (const j of G.jets) { const d = jetDist25(j), ca = Math.cos(j.ang), sa = Math.sin(j.ang), x = j.x + ca * d, y = j.y + sa * d; E(x - ca * 50, up(x, y - sa * 50, POD25.JET), 30, '255,170,90', 1); L(x, y, 160, '255,200,150', 0.3); }
 }
 function pods25FallLight(L, E, q) { const f = pl25FallK(q), a = pl25FallPt(q.x, q.y, f), x = a.x, y = a.y; L(x, y, 90 + (1 - f) * 170, '255,170,80', 0.9); E(x, y, 40, '255,190,110', 0.9); }
