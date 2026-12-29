@@ -269,6 +269,7 @@ function installBossPlayer(o) {
       else if (B) {
         const c = B.kind === 'worm' && coloSurfaced(B) ? { x: B.head.gx, y: B.head.gy } : B, short = rng < 420;
         goal = { B, x: c.x, y: c.y, min: Math.max(short ? 130 : 210, strikeR), max: Math.max(short ? rng * 0.7 : 380, strikeR + 80), los: S.tgt || null };
+        if (B.kind === 'marshal') { goal.back = B.ang + Math.PI; goal.min = Math.max(120, strikeR); } // the core on his back (04o)
         if (B.kind === 'foundry') {
           goal.back = B.ang + Math.PI;
           const A = K.flank && !(B.stag > 0) && !(B.stagCd > 4) && G.world.arena; let bd = 520 * 520;

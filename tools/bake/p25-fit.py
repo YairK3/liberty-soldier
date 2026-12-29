@@ -14,6 +14,7 @@ PPU = {'sol-prone': 4, 'sol-dead': 4, 'kit-cape': 4, 'kit-beacon': 6, 'kit-nades
        'mech-torso': 3.7, 'mech-torsow': 2.6, 'mech-legs': 3, 'mech-rover': 3.3, 'mech-roverw': 2.5, 'mech-rgun': 4.2, 'tur-atgun': 3.6, 'tur-hmg': 4, 'tur-wall': 4,
        'ship-jet': 2.8, 'ship-podgavel': 4, 'prop-vault': 3.2, 'prop-batgun': 3.2, 'prop-dish': 3.2, 'prop-pod': 4, 'prop-sentry': 4, 'prop-wreck': 3.4,
        'obj-dish': 4, 'obj-rotor': 4, 'obj-shelter': 3.2, 'obj-lifter': 3.2, 'camp-gate': 4, 'camp-gone': 3.6}
+PPU.update({'md-': 2.4, 'mdt-': 2.9})
 SHADOW = 0.75
 K = {'t': 0.75, 'n': 0.5, 'h': 0.5, 'g': 0.25}
 
