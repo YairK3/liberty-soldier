@@ -221,7 +221,7 @@ function renderLighting(w, sx, sy, vis, dt) {
       gg.globalCompositeOperation = 'lighter'; }
     if (!(typeof SOL2 !== 'undefined' && SOL2.t === G.t) && PL25.solT !== G.t && !(V25.on && (p.mech || p.car))) E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor (the painted soldier has its own visor glow)
     if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12, 26, catRgb(G.menu.ready), 1); // beacon in hand
-    const ld = aimPoint(attLaser()); if (V25.on) ld.y += v25Lift(groundZ(p.x, p.y) + V25.AIM_Z); L(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
+    const ld = aimLaser(); if (V25.on) ld.y += v25Lift(groundZ(p.x, p.y) + V25.AIM_Z); L(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
   }
   // event lights (muzzle flashes, explosions)
   let nSh = 0, events = 0;

@@ -8,9 +8,9 @@
 
    gunProf(w)   the character of a gun, derived from its numbers (recoil, rate, pellets, blast, ...), so a new gun needs no entry;
                 GUN_TUNE overrides single values. Everything scales with d.recoil, so a compensator or grip calms all of it.
-   gunOff(p, d) the spread of the next shot. The first shot after a rest is tight, holding the trigger opens the cone. The widest cone
+   gunMul(w)    how open the cone is (aimCone in 04n-aim uses it). The first shot after a rest is tight, holding the trigger opens the cone. The widest cone
                 is solved so that a magazine from rest (its first 15 rounds) averages exactly the old constant spread. Shotgun patterns,
-                launchers and the flamethrower keep the constant one. gunSpread(p) = the half angle right now (radians), for the crosshair.
+                launchers and the flamethrower keep the constant one.
    gunTrig()    the trigger, with a short memory (gunPress, from 12-controls): a click during the last moments of a shot, a swap or a
                 reload, or one that came and went between two simulation steps (hitstop), still fires.
    Reload beats sit where the recordings have their clicks (gunBeats). Once the new magazine is in (or a shell), leaving the gun keeps
@@ -89,8 +89,6 @@ function gunDry() { GUN.tap = 0; GUN.f -= 0.5; GUN.t += 0.02; } // the hammer fa
 
 /* ---------- spread ---------- */
 function gunMul(w) { const g = gunProf(w); return g.s0 + (g.s1 - g.s0) * GUN.k; }
-function gunOff(p, d) { const w = curWeapon(); return (Math.random() - 0.5) * d.spread * (injured('arm') ? INJ.armSpread : 1) * (w.def === d ? gunMul(w) : 1); }
-function gunSpread(p) { const w = curWeapon(); return w.def.spread * 0.5 * (injured('arm') ? INJ.armSpread : 1) * gunMul(w); }
 
 /* ---------- one shot ---------- */
 function gunKick(p, w) {

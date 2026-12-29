@@ -191,11 +191,11 @@ function openControls() {
         list.map(a=>'<button class="bind-row" data-action="'+a+'"><span>'+CONTROL_NAMES[a]+'</span><em>Press a key</em><kbd class="kc">'+physicalLabel(SAVE.controls.bind[a])+'</kbd></button>').join('')+'</section>').join('')+'</div>'+
         note2('Arrow keys also move and enter codes. Esc cancels or pauses. Enter advances lessons. Shift + Tab opens the map with default bindings. Alt + Tab switches apps.');
     } else if (tab === 'assist') {
-      pane.innerHTML = '<div class="bind-grid two"><section>'+div('Input & effects')+row('sprint','Sprint',mode)+row('sneak','Sneak',mode)+row('focus','Focus aim',mode)+
+      pane.innerHTML = '<div class="bind-grid two"><section>'+div('Input & effects')+row('sprint','Sprint',mode)+row('sneak','Sneak',mode)+row('focus','Focus aim',mode)+row('assist','Gamepad aim assist',[[true,'On'],[false,'Off']])+
         row('quick','Stratagem input',[[false,'Codes'],[true,'Codes + digits']])+row('blast','Explosion light',[[1,'Full'],[0.6,'Reduced'],[0.3,'Low']])+row('alerts','Threat captions',yes)+'</section>'+
         '<section>'+div('HUD elements')+row('hud','HUD size',size)+row('map','Minimap size',size)+row('compass','Compass',yes)+
         row('icons','Idle stratagems',yes)+row('orders','Major order',yes)+row('barks','Dialogue',yes)+row('streak','Kill streak',yes)+'</section></div>'+
-        note2('Focus widens your view on foot. In Codes + digits, open stratagems and press a numbered slot, then aim and throw as usual. Flash and shake settings are also available in Graphics.');
+        note2('Focus steadies your gun and looks further ahead, but you walk slower. In Codes + digits, open stratagems and press a numbered slot, then aim and throw as usual. Flash and shake settings are also available in Graphics.');
     } else {
       const pad = [
         ['Move / steer','Left stick'],['Aim / throw range','Right stick'],['Interact / continue','A'],['Dive / cancel','B'],['Reload','X'],['Swap','Y'],
@@ -299,11 +299,11 @@ function controlPad(pad, held) {
   }
   if (fresh & 512) { pauseGame(); return true; }
   const ax = pad.axes[2] || 0, ay = pad.axes[3] || 0;
-  if (ax * ax + ay * ay > 0.038) {
+  if (aimPad(ax, ay)) { // dead zone, slower across enemies (04n-aim)
     useDevice(true);
     const p = G.player, extent = Math.min(VW, VH) * 0.46;
-    mouse.sx = clamp(VW / 2 + (p.x-G.cam.x) * SCALE + ax * extent, 1, VW-1);
-    mouse.sy = clamp(VH / 2 + (w2sy(p.y, v25Z(p) + V25.AIM_Z) - VH / 2) + ay * extent, 1, VH-1);
+    mouse.sx = clamp(VW / 2 + (p.x-G.cam.x) * SCALE + AIM_PAD.x * extent, 1, VW-1);
+    mouse.sy = clamp(VH / 2 + (w2sy(p.y, v25Z(p) + V25.AIM_Z) - VH / 2) + AIM_PAD.y * extent, 1, VH-1);
     mouse.moved = true;
   }
   for (let i = 0; i < 20; i++) if (!(mask & (1<<i))) releaseAction('pad'+i);

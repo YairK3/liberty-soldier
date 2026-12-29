@@ -152,7 +152,7 @@ function w2Overheat(p, w) {
 }
 /* a projectile shot (tube and autocannon), with the same feel as the generic weapons */
 function w2Shot(p, w, d) {
-  const mx = p.x + Math.cos(p.ang) * 20, my = p.y + Math.sin(p.ang) * 20, a = p.ang + gunOff(p, d);
+  const mx = p.x + Math.cos(p.ang) * 20, my = p.y + Math.sin(p.ang) * 20, a = p.ang + aimOff(d);
   const b = fireBullet(mx, my, a, d.speed, d.dmg, 0, d.range / d.speed, d.blast, d.color);
   if (b && d.blast) armAt(b, mx, my, d.blast.r + 20, d.range); // bursts at the crosshair (04-entities)
   if (b) { b.pen = d.pen; b.impact = d.impact || 0; b.ipen = d.ipen || 0; b.ff = d.ff == null ? null : d.ff; b.pb = 16; b.src = d.w2 === 'tube' ? 'your own Gavel' : 'your own autocannon'; }
@@ -197,7 +197,7 @@ function w2Beam(p, w, d, dt) {
   w.tick = (w.tick || 0) - dt;
   if (w.tick <= 0) {
     w.tick = 0.1; G.shots++;
-    if (best) { const hk = damageAlien(best, (d.dmg + (d.dmgMax - d.dmg) * ramp) * 0.1, ca * 60, sa * 60, false, d.pen); G.hits++; G.hitMark.t = 0.12; G.hitMark.kill = best.hp <= 0; G.hitMark.kind = hk; if (hk === 'bounce') w.lockT = 0; }
+    if (best) { const hk = damageAlien(best, (d.dmg + (d.dmgMax - d.dmg) * ramp) * 0.1, ca * 60, sa * 60, false, d.pen); G.hits++; aimHit(best, hk); if (hk === 'bounce') w.lockT = 0; }
   }
   if (Math.random() < dt * 40) part(x1, y1, rand(-70, 70), rand(-70, 70), rand(0.15, 0.35), 2, Math.random() < 0.5 ? '#ffd27a' : '#ff7a3a', 0.85);
   if (!best && bt < d.range && Math.random() < dt * 8) decal(x1, y1, 5, 'rgba(30,20,15,.35)', 1); // scorches the rock face

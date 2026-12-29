@@ -81,6 +81,7 @@ function updateZoom(dt) {
   const p = G.player;
   let target = 1;
   if (G.state === 'play' && p) {
+    const steady = aimStep(p, dt); // steady aim, hit marks, damage arrows (04n-aim)
     if (G.intro) target = p.dropT > 0 ? 0.7 : 1;
     else {
       if (G.menu.ready) target = throwRange(G.menu.ready) > 400 ? 0.65 : 0.8;
@@ -90,7 +91,7 @@ function updateZoom(dt) {
       target *= VIEW_ZOOM; // closer camera for the painted art (long-range guns still pull out as far as before)
       if (!p.dead) target = Math.min(target, gunZoom(p));
       if (s25OnHigh()) target *= S25.VIEW; // 2.5D: a longer view from high ground (04l)
-      if (mouse.focus && !p.dead && !p.mech && !p.car && !p.emp && !G.menu.ready) target *= 0.82;
+      target *= steady;
     }
   }
   if (V25.on) target = dirZoom(target, dt); // director camera (09b): frames pods, bosses and the Heron
@@ -641,12 +642,12 @@ function drawPlayer(p) {
   if (pl25Manned(p)) { if (!PL25.shade) drawPlayerMarks(p, w); return; } // 2.5D: drawn with the gun he mans (07p-machines25)
   if (V25.on && pl25Hook(pl25Soldier, p)) { if (!PL25.shade) drawPlayerMarks(p, w); return; } // 2.5D (07p-soldier25)
   // laser sight from the muzzle to the aim point
-  if (G.state !== 'wing') { const t = aimPoint(attLaser()), lz = V25.on ? v25Lift(v25Z(p) + V25.AIM_Z) : 0, mx = p.x + Math.cos(p.ang) * 30, my = p.y + lz + Math.sin(p.ang) * 30;
+  if (G.state !== 'wing') { const t = aimLaser(), lz = V25.on ? v25Lift(v25Z(p) + V25.AIM_Z) : 0, mx = p.x + Math.cos(p.ang) * 30, my = p.y + lz + Math.sin(p.ang) * 30;
     t.y += lz; // 2.5D: at gun height, so the dot sits under the crosshair
     const gr = ctx.createLinearGradient(mx, my, t.x, t.y);
     gr.addColorStop(0, 'rgba(255,60,40,.35)'); gr.addColorStop(0.7, 'rgba(255,60,40,.35)'); gr.addColorStop(1, 'rgba(255,60,40,0)');
-    ctx.strokeStyle = gr; ctx.lineWidth = 1 / SCALE * 1.2; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, t.y); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.arc(t.x, t.y, 3 / SCALE * 1.2, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = gr; ctx.lineWidth = (1.2 - 0.5 * AIM.k) / SCALE; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, t.y); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.arc(t.x, t.y, (3.6 - 1.2 * AIM.k) / SCALE, 0, TAU); ctx.fill(); }
   const climb = p.climbT > 0 ? 0.6 + 0.4 * (1 - p.climbT / 0.4) : 1; // pops out of the pod
   const jh = G.world.h25 || p.ragT > 0 ? lift25(p) : jumpArc(p); // jump pack arc
   const ra = p.ragT > 0 ? p.ragAng : (p.diveT > 0 || p.proneT > 0) ? p.diveA : p.ang; // ragdoll spin / dive direction
@@ -851,24 +852,6 @@ function drawBeaconBody(b, x, y, hy, rgb) { // turned about its foot once it sta
   ctx.restore();
 }
 
-/* red chevrons around the soldier pointing at whatever hurt them */
-function drawHitMarkers(dt, sx = 0, sy = 0) {
-  const p = G.player;
-  const px = w2sx(p.x, sx), py = w2sy(p.y, v25Z(p), sy);
-  for (const h of HITDIR) {
-    if (h.t <= 0) continue;
-    h.t -= dt;
-    const a = h.ang, R = 90, f = clamp(h.t / 0.8, 0, 1);
-    ctx.save(); ctx.translate(px + Math.cos(a) * R, py + Math.sin(a) * R); ctx.rotate(a);
-    ctx.globalAlpha = f; ctx.fillStyle = '#ff3a2a';
-    ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-4, -12); ctx.lineTo(0, 0); ctx.lineTo(-4, 12); ctx.closePath();
-    ctx.lineWidth = 4; ctx.strokeStyle = '#090d14'; ctx.stroke(); ctx.fill();
-    ctx.strokeStyle = '#ffe3cc'; ctx.lineWidth = 1.1; ctx.stroke();
-    ctx.restore();
-  }
-  ctx.globalAlpha = 1;
-}
-
 /* Tab: a big translucent tactical map over the play view, with a grid reference, labels and a legend */
 function drawTacticalMap() {
   const w = G.world, S = Math.min(VW - 40, VH - 130) * 0.96, ox = (VW - S) / 2, oy = (VH - S) / 2 + 8, k = S / w.W, p = G.player, pulse = 0.5 + 0.5 * Math.sin(G.t * 5);
@@ -1054,51 +1037,5 @@ function drawMarkers() {
     ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,14,20,.42)'; ctx.fillRect(lx - tw / 2 - 4, ly - 9.5, tw + 8, 13);
     ctx.globalAlpha = 0.55; ctx.fillStyle = col; ctx.fillRect(lx - tw / 2 - 4, ly - 9.5, 1.5, 13);
     ctx.globalAlpha = 0.72; ctx.fillText(txt, lx, ly); ctx.globalAlpha = 1;
-  }
-}
-/* crosshair: blooms with recoil; a ring around it shows the magazine (red when low) or the reload filling up */
-function drawCrosshair() {
-  let x = mouse.sx, y = mouse.sy;
-  { const p = G.player; if (p && p.sway && !p.dead) { // hurt arm: the crosshair wobbles round the soldier with the aim
-    const px = w2sx(p.x), py = w2sy(p.y, v25Z(p) + V25.AIM_Z), c = Math.cos(p.sway), s = Math.sin(p.sway), ox = x - px, oy = y - py;
-    x = px + ox * c - oy * s; y = py + ox * s + oy * c;
-    ctx.strokeStyle = 'rgba(255,90,70,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(mouse.sx, mouse.sy, 4, 0, TAU); ctx.moveTo(mouse.sx, mouse.sy); ctx.lineTo(x, y); ctx.stroke(); } } // a faint mark where you point, tied to where the shot goes
-  const bl = G.bloom; // crosshair blooms with recoil
-  ctx.beginPath(); ctx.arc(x, y, 9 + bl, 0, TAU);
-  ctx.moveTo(x - 15 - bl, y); ctx.lineTo(x - 5 - bl, y); ctx.moveTo(x + 5 + bl, y); ctx.lineTo(x + 15 + bl, y);
-  ctx.moveTo(x, y - 15 - bl); ctx.lineTo(x, y - 5 - bl); ctx.moveTo(x, y + 5 + bl); ctx.lineTo(x, y + 15 + bl);
-  ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 4; ctx.stroke(); // dark outline: readable on snow and explosions
-  ctx.strokeStyle = CM.ready ? CM.ready.tint : '#fff'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = CM.ready ? CM.ready.tint : '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2); // centre dot
-  { const p = G.player, wp = !CM.ready && p && !p.dead ? curWeapon() : null;
-    if (wp && wp.def.w2 && w2Cross(x, y, bl, p, wp)) { /* charge, heat or clip ring (04e-weapons2) */ }
-    else if (wp && wp.def.mag > 1 || wp && p.reloadT > 0) {
-      const R = 22 + bl, a0 = Math.PI * 0.38, span = Math.PI * 0.76; // an arc on the right of the crosshair, filling bottom to top
-      const f = p.reloadT > 0 ? 1 - p.reloadT / (p.reloadMax || wp.def.reload) : wp.ammo / wp.def.mag;
-      ctx.lineCap = 'butt';
-      ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, a0 - span, a0); ctx.stroke();
-      // the arc runs from the bottom (a0) up to the top (a0 - span), counter-clockwise
-      ctx.strokeStyle = p.reloadT > 0 ? '#ffd23c' : f <= 0.25 ? '#ff5a4a' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 3;
-      if (f > 0) { ctx.beginPath(); ctx.arc(x, y, R, a0, a0 - span * clamp(f, 0, 1), true); ctx.stroke(); }
-      if (p.reloadT <= 0 && wp.ammo === 0) { ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(wp.mags > 0 ? 'RELOAD [R]' : 'NO AMMO', x, y + 40 + bl); ctx.fillStyle = '#ff5a4a'; ctx.fillText(wp.mags > 0 ? 'RELOAD [R]' : 'NO AMMO', x, y + 40 + bl); }
-    }
-  }
-  if (G.hitMark.t > 0) {
-    // X for a hit, slash for reduced damage, barred ring for ricochet,
-    // diamond for a critical. Preserve the shape on a lethal hit.
-    const kind = G.hitMark.kind, k = 8 + (.18 - G.hitMark.t) * 22;
-    ctx.save(); ctx.translate(x, y); ctx.beginPath();
-    if (kind === 'bounce') {
-      ctx.arc(0, 0, k, 0, TAU); ctx.moveTo(-k, 0); ctx.lineTo(k, 0);
-    } else if (kind === 'crit') {
-      ctx.moveTo(0, -k); ctx.lineTo(k, 0); ctx.lineTo(0, k); ctx.lineTo(-k, 0); ctx.closePath();
-    } else {
-      ctx.moveTo(-k, k); ctx.lineTo(-3, 3); ctx.moveTo(3, -3); ctx.lineTo(k, -k);
-      if (kind !== 'half') { ctx.moveTo(-k, -k); ctx.lineTo(-3, -3); ctx.moveTo(3, 3); ctx.lineTo(k, k); }
-    }
-    ctx.globalAlpha = Math.min(1, G.hitMark.t / .08);
-    ctx.lineWidth = 4.5; ctx.strokeStyle = '#060c15'; ctx.stroke();
-    ctx.strokeStyle = G.hitMark.kill ? '#ff6046' : kind === 'crit' ? '#ffbf42' : kind === 'hit' ? '#fff' : '#bac7d6';
-    ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
   }
 }

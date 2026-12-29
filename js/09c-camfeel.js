@@ -16,7 +16,7 @@ const CAM_K = {
   kw: 24, kz: 0.6, kx0: 0.5, kv0: 32, kMax: 20,   // kick spring: half of a shove shows at once, all of it 2 frames later, then back with a 10% overshoot
   foot: 11, soft: 7, dead: 2.6, pod: 6,           // how tightly the soldier is followed: on foot, thrown or diving, dead, in the pod
   lead: 0.12, leadMax: 34, carMax: 90, leadW: 4.5, // seconds of his own speed the view looks ahead, its limits, how lazily it swings over
-  cur: 0.22, curW: 9,                             // share of the cursor's distance from the middle of the screen
+  curW: 9,                                        // how fast the view swings to the cursor; how far is aimLead (04n-aim)
   tireAt: 2, tireK: 0.3, tireW: 0.4,              // a long firefight: above 2 px of shake on average over the last 2.5 s, the shake backs off, down to less than half
   hold: 0.5, r0: 0.06, stretch: 1.2,              // hitstop: frozen for the first half, then easing out over a slightly longer time (same total as a hard cut)
   gap: 8                                          // real seconds between two slow beats
@@ -105,7 +105,7 @@ function camFollow(dt) {
   S.px = x; S.py = y; S.pz = z;
   const v = Math.hypot(vx, vy), g = down || !v ? 0 : Math.min(K.lead, (p.car ? K.carMax : K.leadMax) / v);
   camEase(S.l.x, vx * g, K.leadW, dt); camEase(S.l.y, vy * g, K.leadW, dt);
-  const cur = down ? 0 : K.cur / zs; camEase(S.c.x, (mouse.sx - VW / 2) * cur, K.curW, dt); camEase(S.c.y, (mouse.sy - VH / 2) * cur / V25.KY, K.curW, dt); // on the 2.5D ground a step up the screen is a longer one
+  const cur = down ? 0 : aimLead() / zs; camEase(S.c.x, (mouse.sx - VW / 2) * cur, K.curW, dt); camEase(S.c.y, (mouse.sy - VH / 2) * cur / V25.KY, K.curW, dt); // on the 2.5D ground a step up the screen is a longer one
   if (V25.on) dirFollow(a, S.l.x.x + S.c.x.x, S.l.y.x + S.c.y.x); // 09b
   else { c.x = a.x + S.l.x.x + S.c.x.x; c.y = a.y + S.l.y.x + S.c.y.x; }
   S.cx = c.x; S.cy = c.y; S.cz = c.z || 0;

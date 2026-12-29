@@ -83,11 +83,11 @@ function pl25Soldier(p) {
 }
 /* red sight line: from the real muzzle down to the aiming height */
 function sol25Laser(p) {
-  if (G.state === 'wing' || p.emp) return; const t = aimPoint(attLaser()), gz = groundZ(p.x, p.y), M = pl25Muzzle(p), mx = M.x, my = M.y + v25Lift(gz + M.z), ty = t.y + v25Lift(gz + V25.AIM_Z);
+  if (G.state === 'wing' || p.emp) return; const t = aimLaser(), gz = groundZ(p.x, p.y), M = pl25Muzzle(p), mx = M.x, my = M.y + v25Lift(gz + M.z), ty = t.y + v25Lift(gz + V25.AIM_Z);
   if ((t.x - mx) * Math.cos(p.ang) + (t.y - M.y) * Math.sin(p.ang) < 4) return; // aiming closer than the muzzle
   const g = ctx.createLinearGradient(mx, my, t.x, ty); g.addColorStop(0, 'rgba(255,60,40,.4)'); g.addColorStop(0.7, 'rgba(255,60,40,.3)'); g.addColorStop(1, 'rgba(255,60,40,0)');
-  ctx.strokeStyle = g; ctx.lineWidth = 1.2 / SCALE; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, ty); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.ellipse(t.x, ty, 3.6 / SCALE, 3.6 / SCALE / V25.KY, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = g; ctx.lineWidth = (1.2 - 0.5 * AIM.k) / SCALE; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, ty); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.ellipse(t.x, ty, (3.6 - 1.2 * AIM.k) / SCALE, (3.6 - 1.2 * AIM.k) / SCALE / V25.KY, 0, 0, TAU); ctx.fill();
 }
 function sol25Flames(a, bob) {
   const N = PL25.meta['kit-pack-jump']; const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
