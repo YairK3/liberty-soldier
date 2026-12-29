@@ -144,6 +144,14 @@ const DLG_GLYPH = {
 };
 const GFX_GROUPS = [['Image', 0, 6], ['Performance & comfort', 6, 13]];
 
+/* a ?view= / ?canvas2d / ?webgl in the address beats the stored setting: once the player picks one here, it goes */
+function dropParams(...names) {
+  const u = new URL(location.href), had = names.filter(n => u.searchParams.has(n));
+  if (!had.length) return false;
+  for (const n of had) u.searchParams.delete(n);
+  try { history.replaceState(null, '', u); } catch (e) { return false; }
+  return true;
+}
 function openGraphics() {
   const old = $('graphics');
   if (old?.open) return;
@@ -208,6 +216,7 @@ function openGraphics() {
       if (key === 'view') { // like the renderer: reload at once from the ship, at the next launch from a mission
         viewWant = el.value === 'Top-down' ? 'top' : '25d';
         try { localStorage.setItem('liberty.view', viewWant); } catch (e) { /* private mode */ }
+        dropParams('view');
         const mid = G.world && (G.state === 'play' || G.state === 'pause');
         if (viewWant !== (V25.on ? '25d' : 'top') && !mid) { saveGame(); location.reload(); return; }
         return refresh();
@@ -215,8 +224,8 @@ function openGraphics() {
       if (key === 'renderer') { // takes effect on a reload: at once from the ship, at the next launch from a mission
         rendererWant = el.value === 'GPU' ? 'gpu' : 'canvas';
         try { localStorage.setItem('liberty.renderer', rendererWant); } catch (e) { /* private mode: nothing to keep */ }
-        const mid = G.world && (G.state === 'play' || G.state === 'pause');
-        if (rendererWant !== RENDERER && !mid) { saveGame(); location.reload(); return; }
+        const forced = dropParams('canvas2d', 'webgl'), mid = G.world && (G.state === 'play' || G.state === 'pause');
+        if ((forced || rendererWant !== RENDERER) && !mid) { saveGame(); location.reload(); return; }
         return refresh();
       }
       SAVE.graphics.preset = 'Custom';
