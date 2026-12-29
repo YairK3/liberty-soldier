@@ -13,9 +13,9 @@
 const WX25 = { off: false, w: null, map: null, G: null, crest: [], dirty: null, dirtyT: 0, t: 0, rel: 0, camS: 0, front: false, build: 0, ion: 9, ionK: 0, bolts: [], next: 4, shoot: [], shootT: 3, burst: 0, seed: 7, quads: 0, fill: 0, puffN: 0 };
 function wx25Rnd(a, b) { const s = WX25.seed = (WX25.seed + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; t = ((t ^ (t >>> 14)) >>> 0) / 4294967296; return a === undefined ? t : a + (b - a) * t; }
 const WX25_KIT = { // mist: its colour and how much of it by day; sand: what the wind drags along
-  hive: { mist: [0.60, 0.66, 0.58], day: 0.3, sand: [0.74, 0.58, 0.40], run: 0.26 },
-  ash: { mist: [0.50, 0.46, 0.45], day: 0.4, sand: [0.50, 0.45, 0.42], run: 0.36 },
-  frost: { mist: [0.72, 0.79, 0.88], day: 0.4, sand: [0.86, 0.91, 0.98], run: 0.5 },
+  hive: { mist: [0.76, 0.80, 0.70], day: 0.45, sand: [0.74, 0.58, 0.40], run: 0.26 },
+  ash: { mist: [0.62, 0.57, 0.56], day: 0.5, sand: [0.50, 0.45, 0.42], run: 0.36 },
+  frost: { mist: [0.78, 0.86, 0.97], day: 0.5, sand: [0.86, 0.91, 0.98], run: 0.5 },
 };
 const wx25Kit = w => WX25_KIT[w.pal.deco] || WX25_KIT.ash;
 
@@ -37,7 +37,7 @@ function wx25Map(w) {
 }
 function wx25Paint(H, x0, y0, x1, y1) {
   const { B, wet, nx } = WX25, W = x1 - x0, h = y1 - y0; if (W < 1 || h < 1) return; const d = WX25.g.createImageData(W, h), D = d.data;
-  for (let y = y0, p = 0; y < y1; y++) for (let x = x0; x < x1; x++, p += 4) { const i = x + y * nx, low = clamp((B[i] - H[i] - 1.5) / 21, 0, 1), hollow = 0.34 * s25ss(0.62, 0.86, s25gust(x * 8 + 900, y * 8 + 300, 6)) * (H[i] < 12 ? 1 : 0.4); // and shallow hollows in the open
+  for (let y = y0, p = 0; y < y1; y++) for (let x = x0; x < x1; x++, p += 4) { const i = x + y * nx, low = clamp((B[i] - H[i] - 1.5) / 21, 0, 1), hollow = 0.46 * s25ss(0.62, 0.86, s25gust(x * 8 + 900, y * 8 + 300, 6)) * (H[i] < 12 ? 1 : 0.4); // and shallow hollows in the open
     D[p] = clamp(H[i] + 64, 0, 255); D[p + 1] = 255 * Math.min(1, Math.max(low, wet[i], hollow)); D[p + 3] = 255; }
   WX25.g.putImageData(d, x0, y0);
 }
@@ -56,7 +56,7 @@ function wx25Update(dt) {
   const st = isStorm(w.weather);
   // the front: seen coming 2.5 s before the storm counts, over the soldier 2.5 s into it, off the screen soon after
   if (st) { if (!X.front && ((WX.warned && WX.next <= 2.5) || (WX.on > 0 && WX.gust < 0.04))) { X.front = true; X.rel = -640; } if (X.front) { X.rel += 130 * dt; if (X.rel > 900) X.front = false; } } else X.front = false;
-  const want = st ? (WX.on > 0 ? 1 : clamp(1 - WX.next / 28, 0, 1)) : TERR.rainK > 0.02 ? 1 : 0; X.build += clamp(want - X.build, -dt / 8, dt / 4); // clouds close up before a storm
+  const want = st ? (WX.on > 0 ? 1 : clamp(1 - WX.next / 28, 0, 1)) : TERR.rainK > 0.02 ? 1 : w.weather === 'blizzard' ? 1 : 0; X.build += clamp(want - X.build, -dt / 8, dt / 4); // clouds close up before a storm
   // lightning: with every flash of an ion storm, and now and then in the ash clouds at night or in a storm
   if (ATM.bolt.t < X.ion) wx25Bolt(1); X.ion = ATM.bolt.t;
   if (deco === 'ash' && !(G.hz && G.hz.k === 'ion' && G.hz.on > 0) && (DN.dark > 0.3 || (st && WX.gust > 0.4) || X.build > 0.75)) { X.next -= dt; if (X.next <= 0) { X.next = wx25Rnd() < 0.3 ? wx25Rnd(0.5, 1.1) : wx25Rnd(6, 14); wx25Bolt(0); } }
@@ -80,13 +80,13 @@ function wx25Bolt(ion) { // a forked stroke at the side of the view, never on to
 }
 
 /* ---------- clouds in the light map: from atmSkyLight; true = handled ---------- */
-const WX25_SH = [0.47, 0.53, 0.68];
+const WX25_SH = [0.38, 0.45, 0.62];
 function wx25Clouds(lg) {
   if (WX25.off || !g25On() || !SKY25.c0) return false; const s = SKY25, T = 1900, lit = ATM.lit, X = WX25, day = 1 - DN.dark, bl = X.build; s.cx = ATM.dx * 30 + 260; s.cy = ATM.dy * 30 + 140;
-  const K = Math.max(0.35 * day, Math.min(1, ATM.cloudK + 0.15)); wx25Tint(s, lit, day);
+  const K = Math.max(0.35 * day, Math.min(1, ATM.cloudK + 0.15), G.world.weather === 'blizzard' ? 0.8 : 0); // white flakes only show over snow that lies in shade wx25Tint(s, lit, day);
   const go = lg.globalCompositeOperation; lg.save(); worldXf(lg, FX.lk, ATM.sx, ATM.sy); lg.globalCompositeOperation = 'source-over';
   const hw = VW / 2 / SCALE + 60, hh = v25ViewY(VH / 2 / SCALE) + 160, lay = (im, T, ox, oy, a) => { if (a < 0.01) return; lg.globalAlpha = a; for (let y = Math.floor((G.cam.y - hh - oy) / T); y * T + oy < G.cam.y + hh; y++) for (let x = Math.floor((G.cam.x - hw - ox) / T); x * T + ox < G.cam.x + hw; x++) lg.drawImage(im, x * T + ox, y * T + oy, T + 0.5, T + 0.5); };
-  lay(s.ct0, T, s.cx, s.cy, (0.5 + 0.38 * day) * K); if (bl > 0.02) lay(s.ct1, T, s.cx, s.cy, 0.62 * bl * K); else lay(s.ct0, T * 0.41, s.cx * 1.7 + 300, s.cy * 1.7, 0.26 * K);
+  lay(s.ct0, T, s.cx, s.cy, (0.6 + 0.4 * day) * K); if (bl > 0.02) lay(s.ct1, T, s.cx, s.cy, 0.62 * bl * K); else lay(s.ct0, T * 0.41, s.cx * 1.7 + 300, s.cy * 1.7, 0.26 * K);
   lg.restore(); lg.globalAlpha = 1; lg.globalCompositeOperation = go; return true;
 }
 function wx25Tint(s, lit, day) { // the shade: sky light only, cooler than the sun; tinted on the card
@@ -100,14 +100,14 @@ function wx25Queue() {
   const w = G.world, kit = wx25Kit(w), S = ATM.sky, k = w.weather, deco = w.pal.deco, dens = k ? WX.dens : 0, st = isStorm(k), dark = DN.dark, lo = FX.reducedWeather; wx25Wind();
   sky25Weather('air', 1); // so the air is drawn even without fog, ash or snow about
   const calm = 1 - (st ? WX.gust : k === 'blizzard' ? 0.75 * dens : 0);
-  K.mist = (kit.day + 1.35 * S.mist + (k === 'fog' ? 0.5 * dens : 0) + 0.35 * Math.min(1, TERR.rainK || 0)) * calm; if (K.mist > 1.2) K.mist = 1.2; for (let i = 0; i < 3; i++) K.mistC[i] = kit.mist[i];
-  if (!lo) { const sh = S.shaft * (1 - dark * 0.6); K.shaft = 0.42 * sh * (0.35 + 0.65 * ATM.cloudK) + 0.03 * (1 - dark) * ATM.cloudK; for (let i = 0; i < 3; i++) K.sunC[i] = S.sun[i] / 255 * (i === 2 ? 0.8 : 1); }
+  K.mist = (kit.day + 2.2 * S.mist + 0.25 * dark + (k === 'fog' ? 0.5 * dens : 0) + 0.35 * Math.min(1, TERR.rainK || 0)) * calm; if (K.mist > 1.35) K.mist = 1.35; for (let i = 0; i < 3; i++) K.mistC[i] = kit.mist[i];
+  if (!lo) { const sh = S.shaft * (1 - dark * 0.6); K.shaft = 0.95 * sh * (0.35 + 0.65 * ATM.cloudK) + 0.03 * (1 - dark) * ATM.cloudK; for (let i = 0; i < 3; i++) K.sunC[i] = S.sun[i] / 255 * (i === 2 ? 0.8 : 1); }
   if (deco === 'frost' && k !== 'blizzard' && !lo) K.aur = s25ss(0.4, 0.85, dark) * 1.5 * (0.8 + 0.2 * Math.sin(X.t * 0.23)) * (1 - 0.35 * Math.min(1, G.hz && G.hz.k === 'ion' && G.hz.on > 0 ? 1 : 0));
-  K.snake = kit.run * (deco === 'frost' ? 1 : 0.9) + (st ? 0.6 * WX.gust : k === 'blizzard' ? 0.4 * dens : 0); if (TERR.rainK > 0.02) K.snake *= 1 - Math.min(1, TERR.rainK); if (k === 'fog') K.snake *= 0.35; if (deco === 'hive' && !st) K.snake *= 0.6; for (let i = 0; i < 3; i++) K.snakeC[i] = kit.sand[i];
+  K.snake = kit.run * (deco === 'frost' ? 1 : 0.9) + (st ? 0.6 * WX.gust : k === 'blizzard' ? 0.9 * dens : 0); if (TERR.rainK > 0.02) K.snake *= 1 - Math.min(1, TERR.rainK); if (k === 'fog') K.snake *= 0.35; if (deco === 'hive' && !st) K.snake *= 0.6; for (let i = 0; i < 3; i++) K.snakeC[i] = kit.sand[i];
   if (X.front) { K.front = 1; K.fx = G.cam.x * X.ux + G.cam.y * X.uy + X.rel; K.ahead = clamp(WX.dens * s25ss(-200, 500, X.rel), 0.1, 1); }
   // lights
   const ac = SAVE.acc.flash; for (const b of X.bolts) { const I = wx25BoltI(b.t) * b.k; if (I < 0.01) continue; s.fl2 = Math.max(s.fl2, 0.75 * I * ac * (b.ion ? 1 : 0.8)); lit25Light(b.x + b.side * 130, b.y - 30, b.z + 330, 1900, b.ion ? WX25_C.ion : WX25_C.volc, 3.1 * I * ac, true); lit25Light(b.x, b.y, b.z + 40, 300, WX25_C.ion, 2 * I * ac, false); }
-  for (let i = 0; i < X.shoot.length && i < 3; i++) { const m = X.shoot[i], f = wx25ShootK(m); lit25Light(m.x, m.y, d25G(m.x, m.y) + 210, 620, WX25_C.met, 1.9 * f * (0.4 + 0.6 * ac), i === 0); }
+  for (let i = 0; i < X.shoot.length && i < 3; i++) { const m = X.shoot[i], f = wx25ShootK(m); lit25Light(m.x, m.y, d25G(m.x, m.y) + 210, 560, WX25_C.met, (deco === 'frost' ? 0.5 : 1.3) * f * (0.4 + 0.6 * ac), i === 0); }
 }
 const WX25_C = { ion: [176, 200, 255], volc: [214, 176, 255], met: [190, 255, 225] };
 const wx25ShootK = m => { const u = m.t / m.life; return m.k * Math.min(1, u * 6) * Math.pow(1 - u, 0.6) * (0.85 + 0.15 * Math.sin(m.t * 90)); };
@@ -145,17 +145,17 @@ function wx25Cinders(V, d) {
 const X25W = v => v > 60 ? 1 : v < -60 ? -1 : v / 60;
 /* dusk on the hive planet: the ground lets go of its spores. They rise in drifts, and light runs through them in waves */
 function wx25Bloom(V) {
-  const h = DN.h, k = Math.max(s25ss(16.8, 18.2, h) * s25ss(22.6, 20.4, h), 0.55 * s25ss(4.2, 5.2, h) * s25ss(7.6, 6.6, h)) * (TERR.rainK > 0.1 ? 0 : 1) * (isStorm(G.world.weather) ? 1 - WX.gust : 1); WX25.bk = k; if (k < 0.03) return;
-  const s = SKY25, S = s.S, t = s.t, sy = V25.KY, W = Math.max(1000, Math.ceil((V.x1 - V.x0 + 200) / 200) * 200), H = Math.max(850, Math.ceil(((V.y1 - V.y0) / sy + 300) / 200) * 200), cx = (V.x0 + V.x1) / 2, cy = (V.y0 + V.y1) / 2 / sy + 40, N = Math.min(420, Math.round(300 * W * H / 850000 * (AQ.level > 0 ? 0.6 : 1)));
+  const h = DN.h, k = Math.max(s25ss(16.8, 18.2, h) * s25ss(22.6, 20.4, h), 0.55 * s25ss(4.2, 5.2, h) * s25ss(7.6, 6.6, h), 0.45 * DN.dark) * (TERR.rainK > 0.1 ? 0 : 1) * (isStorm(G.world.weather) ? 1 - WX.gust : 1); WX25.bk = k; if (k < 0.03) return;
+  const s = SKY25, S = s.S, t = s.t, sy = V25.KY, W = Math.max(1000, Math.ceil((V.x1 - V.x0 + 200) / 200) * 200), H = Math.max(850, Math.ceil(((V.y1 - V.y0) / sy + 300) / 200) * 200), cx = (V.x0 + V.x1) / 2, cy = (V.y0 + V.y1) / 2 / sy + 40, N = Math.min(560, Math.round(420 * W * H / 850000 * (AQ.level > 0 ? 0.6 : 1)));
   for (let i = 0; i < N; i++) { const P = 6 + 5 * s25r(i, 321), q = t / P + s25r(i, 322), cyc = Math.floor(q), u = q - cyc, e = i + cyc * 43;
-    const x = cx + s25wrap(s25r(e, 323) * W + s25r(e, 324) * 13 - cx, W) - W / 2, y = cy + s25wrap(s25r(e, 325) * H + s25r(e, 326) * 11 - cy, H) - H / 2, th = s25ss(0.45, 0.66, s25gust(x + 3000, y + 9000, 2.4)); if (th < 0.05) continue; // they come from patches of ground
+    const x = cx + s25wrap(s25r(e, 323) * W + s25r(e, 324) * 13 - cx, W) - W / 2, y = cy + s25wrap(s25r(e, 325) * H + s25r(e, 326) * 11 - cy, H) - H / 2, th = s25ss(0.4, 0.58, s25gust(x + 3000, y + 9000, 2.4)); if (th < 0.05) continue; // they come from patches of ground
     const z = 170 * Math.pow(u, 1.25) * (0.6 + 0.6 * s25r(i, 327)), dr = u * P, X = x + s.wx * dr * 0.9 + Math.sin(u * 6 + i) * 14 * u, y1 = y + s.wy * dr * 0.9 + Math.cos(u * 5 + i * 2) * 10 * u, gz = d25G(x, y), Y = d25Y(y1, gz + z); if (X < V.x0 - 40 || X > V.x1 + 40 || Y < V.y0 - 40 || Y > V.y1 + 60) continue; lit25Line(y1 + 4);
     const wv = Math.pow(0.5 + 0.5 * Math.sin((X * 0.8 + y1 * 0.6) * 0.012 - t * 1.5), 3), a = k * th * Math.min(1, u * 9) * (1 - u) * (0.28 + 1.0 * wv), warm = s25r(i, 328) < 0.3, r = warm ? 255 : 105, g = warm ? 176 : 255, b = warm ? 96 : 196, sz = 0.7 + 0.9 * s25r(i, 329), big = i % 13 === 0;
-    wx25Q(S.halo, X, Y, (big ? 46 : 17) * sz, (big ? 46 : 17) * sz, 1, 0, r, g, b, (big ? 0.24 : 0.5) * a); if (!big) wx25Q(S.core, X, Y, 2.5 * sz, 2.5 * sz, 1, 0, 255 - (255 - r) * 0.3, 255 - (255 - g) * 0.3, 255 - (255 - b) * 0.3, a);
+    wx25Q(S.halo, X, Y, (big ? 74 : 26) * sz, (big ? 74 : 26) * sz, 1, 0, r, g, b, (big ? 0.4 : 0.8) * a); if (!big) wx25Q(S.core, X, Y, 3.6 * sz, 3.6 * sz, 1, 0, 255 - (255 - r) * 0.3, 255 - (255 - g) * 0.3, 255 - (255 - b) * 0.3, a);
     if (z < 46) wx25Q(S.halo, X, d25Y(y1, gz), 44 * sz, 44 * sz * sy, 1, 0, r, g, b, 0.34 * a * (1 - z / 46)); }
 }
 function wx25Shooters() {
-  const S = SKY25.S; for (const m of WX25.shoot) { const f = wx25ShootK(m), x = m.x, y = d25Y(m.y, m.z), v = 0.19 * (0.5 + 0.5 * Math.min(1, m.t * 5)), dx = m.vx * v, dy = m.vy * v * V25.KY, l = Math.hypot(dx, dy) || 1, c = dx / l, n = dy / l;
+  const S = SKY25.S; for (const m of WX25.shoot) { const f = wx25ShootK(m), x = m.x, y = d25Y(m.y, m.z), v = 0.3 * (0.5 + 0.5 * Math.min(1, m.t * 5)), dx = m.vx * v, dy = m.vy * v * V25.KY, l = Math.hypot(dx, dy) || 1, c = dx / l, n = dy / l;
     const st = (w, L, r, g, b, a) => wx25Q(S.streak, x - c * l * L / 2, y - n * l * L / 2, l * L, w, c, n, r, g, b, a);
     st(26, 1.15, 60, 190, 150, 0.34 * f); st(8, 1, 120, 255, 205, 0.8 * f); st(3.4, 0.7, 240, 255, 250, f); wx25Q(S.halo, x, y, 58, 58, 1, 0, 130, 255, 210, 0.5 * f); wx25Q(S.halo, x, y, 15, 15, 1, 0, 255, 255, 255, f);
     for (let i = 0; i < 9; i++) { const u = (m.t * 2.2 + s25r(i + m.s, 331)) % 1, o = (s25r(i + m.s, 332) - 0.5) * 24 * u; wx25Q(S.core, x - c * l * u * 1.2 - n * o, y - n * l * u * 1.2 + c * o + 22 * u * u, 2.2, 2.2, 1, 0, 190, 255, 220, 0.8 * f * (1 - u)); } } // crumbs that fall behind

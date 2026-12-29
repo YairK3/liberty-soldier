@@ -55,7 +55,7 @@ function g25Queue() {
     const k = w.weather; if ((k === 'fog' || k === 'blizzard' || k === 'ashstorm' || k === 'duststorm') && WX.dens > 0.02) sky25Weather(k, WX.dens, V);
     if (TERR.rainK > 0.02) sky25Weather('acidrain', TERR.rainK, V);
     SKY25.eye = SKY25.eye || {}; SKY25.eye.x = p.x; SKY25.eye.y = p.y; const bz = k === 'blizzard'; // a blizzard never lets up, so it stays thin over the whole fight round the soldier
-    SKY25.eye.r = WEATHER[k] ? WEATHER[k].clear * (bz ? 1.8 : 1) : 230; SKY25.eye.k = bz ? 0.12 : 0.35;
+    SKY25.eye.r = WEATHER[k] ? WEATHER[k].clear * (bz ? 1.8 : 1) : 230; SKY25.eye.k = bz || isStorm(k) ? 0.08 : 0.35; // the soldier himself never drowns in dust
   }
 }
 /* the parts of the moving air drawn above; 08-fx, 08b and 08c skip theirs */

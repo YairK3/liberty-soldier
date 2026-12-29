@@ -210,6 +210,7 @@ function s25snow(d, bz) {
     if (X < V.x0 - 30 || X > V.x1 + 30 || Y < V.y0 - 30 || Y > V.y1 + 30) continue;
     const th = 1 - (0.55 + 0.3 * bz) * s25ss(0.62, 0.3, s25gust(X - wx * 0.8 + 5000, Y - wy * 0.8 + 5000, 3.4));
     s25litAt(X, Y, nl); const L = s25lit;
+    if (bz > 0.05 && i % 5 < 3) { const v = 0.6 + 0.8 * z, l = (16 + 40 * v * s25r(i, 28)) * (0.5 + bz), wY = s.wy * V25.KY + 0.32 * wl, wq = Math.hypot(s.wx, wY); s25q(S['soft' + (i & 1)], X, Y, l, 1.7 + 2.6 * z2, s.wx / wq, wY / wq, 240 * L[0], 246 * L[1], 255 * L[2], (0.42 + 0.3 * z) * th); continue; } // driven snow: drawn out along the wind
     if (z < 0.9) { const w = 2.1 + 3.4 * z2 + s25r(i, 27) * 1.5, a = t * sp * 1.4 + p; s25q(S['flake' + (i % 6)], X, Y, w * 1.5, w * 1.5 * (0.6 + 0.4 * Math.abs(Math.sin(t * sp * 1.7 + p * 3))), Math.cos(a), Math.sin(a), 236 * L[0], 243 * L[1], 252 * L[2], (0.5 + 0.45 * z) * th); }
     else { const q = (z - 0.9) * 10, w = 8 + 15 * q * q; s25q(S['soft' + (i & 1)], X, Y, w, w, 1, 0, 232 * L[0], 240 * L[1], 252 * L[2], (0.42 - 0.24 * q) * th); }
   }
@@ -253,9 +254,9 @@ ivec2 lim(ivec2 p) { return clamp(p, ivec2(0), ivec2(u_res) - 1); }
 float hAt(ivec2 p) { vec4 n = texelFetch(u_nh, lim(p), 0); return n.a > 0.5 ? n.b / n.a * u_hmax : 0.0; }
 vec3 gm(vec2 p) { vec3 t = textureLod(u_map, p / u_mw, 0.0).rgb; return vec3(t.r * 255.0 - 64.0, t.g, t.b); } // ground height, how low it lies between its surroundings (0-1), cliff crest
 vec3 aurora(vec2 p) { // curtains of light seen by what they cast: bands that fold and drift, with rays that run along them
-  float w = nz(p / 2100.0 + vec2(u_t * 0.0035, -u_t * 0.0022)).r, f = p.y / 430.0 + p.x / 1500.0 + (w - 0.5) * 5.0 + u_t * 0.035, e = fract(f), a = floor(f);
-  float c = smoothstep(0.0, 0.12, e) * exp(-e * 3.4), r = nz(vec2(p.x / 520.0 + f * 0.5 + u_t * 0.021, a * 0.37 + u_t * 0.006)).g, s = smoothstep(0.25, 0.75, nz(vec2(p.x / 2600.0 - u_t * 0.006, a * 0.23 + 0.1)).r);
-  return mix(vec3(0.10, 1.0, 0.52), vec3(0.55, 0.22, 1.0), smoothstep(0.12, 0.7, e)) * c * (0.35 + 1.3 * smoothstep(0.35, 0.75, r)) * (0.25 + 1.1 * s) * u_aur;
+  float w = nz(p / 2100.0 + vec2(u_t * 0.0035, -u_t * 0.0022)).r, f = p.y / 640.0 + p.x / 1900.0 + (w - 0.5) * 3.4 + u_t * 0.045, e = fract(f), a = floor(f);
+  float c = smoothstep(0.0, 0.34, e) * exp(-e * 2.5) * smoothstep(1.0, 0.8, e) * 1.25, r = nz(vec2(p.x / 1150.0 + p.y / 2600.0 + f * 0.3 + u_t * 0.014, a * 0.37 + u_t * 0.006)).g, s = smoothstep(0.25, 0.75, nz(vec2(p.x / 2600.0 - u_t * 0.006, a * 0.23 + 0.1)).r);
+  return mix(vec3(0.10, 1.0, 0.52), vec3(0.55, 0.22, 1.0), smoothstep(0.12, 0.7, e)) * c * (0.45 + 1.0 * smoothstep(0.25, 0.8, r)) * (0.25 + 1.1 * s) * u_aur;
 }
 vec3 wp(vec2 fc, float h) { vec2 ws = vec2(fc.x, u_res.y - fc.y) / u_k + u_o; return vec3(ws.x, (ws.y + h * u_hz) / u_sy, h); }
 `;
@@ -282,7 +283,7 @@ void main() {
   vec2 fc = floor(gl_FragCoord.xy) * 2.0 + 1.0; float h0 = hAt(ivec2(fc)); vec3 P = wp(fc, h0), C = vec3(0.0, u_hz, u_sy), acc = vec3(0.0), G = gm(P.xy);
   if (h0 < 1.0) { P = wp(fc, min(G.x, 0.0)); G = gm(P.xy); P = wp(fc, min(G.x, 0.0)); } // the buffer has no heights below 0: the floor of a trench comes from the map
   float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), zf = max(u_fog.a > 0.0 ? u_fh * 5.0 : 0.0, u_mist.a > 0.0 ? 64.0 : 0.0), zt = max(zf, u_st.a > 0.0 ? (u_front.x > 0.5 ? 430.0 : 230.0) : 0.0), tr = 1.0;
-  float eye = 1.0; if (u_eye.z > 0.0) eye = mix(u_eye.w, 1.0, smoothstep(u_eye.z * 0.35, u_eye.z * 1.5, length(P.xy - u_eye.xy)));
+  float eye = 1.0; if (u_eye.z > 0.0) eye = mix(u_eye.w, 1.0, smoothstep(u_eye.z * 0.42, u_eye.z * 1.5, length(P.xy - u_eye.xy)));
   // the light map holds the lamp, lava, nests and cloud shadows: read a little up the ray, it lights the air there too
   vec3 lm = textureLod(u_lm, vec2(fc.x, fc.y) / u_res + vec2(0.0, 12.0 * u_k / u_res.y), 2.0).rgb, amb = mix(u_amb, lm * 1.08, u_front.w); if (u_aur > 0.0) amb += aurora(P.xy) * 0.5;
   if (u_snk.a > 0.0 && P.z - G.x < 5.0) { // sand or snow that snakes over the ground, in gusts you can follow
@@ -296,18 +297,18 @@ void main() {
       if (Q.z < zf) { vec3 g = gm(Q.xy); float up = Q.z - g.x; if (up > -3.0) {
         if (u_mist.a > 0.0 && g.y > 0.02) { // mist lies in low ground like water, up to a level of its own, with a torn top
           vec2 p = Q.xy + vec2(-u_wd.y, u_wd.x) * g.x * 0.7 - u_drift * 0.8; float n = nz(p / 330.0 + vec2(0.0, Q.z * 0.002)).g * 0.6 + nz(p / 900.0 - u_t * 0.002).r * 0.4;
-          float lv = g.y * (12.0 + 34.0 * n), d = smoothstep(lv, lv * 0.35, up) * smoothstep(0.02, 0.3, g.y) * (0.3 + 1.1 * n), k = 1.0 - exp(-d * u_mist.a * (0.35 + 0.65 * eye) * ds * 0.06);
-          acc = mix(acc, u_mist.rgb * (amb * (0.62 + 0.7 * clamp(up / max(lv, 1.0), 0.0, 1.0) + 0.35 * (n - 0.5)) + u_flash * vec3(0.55, 0.6, 0.7)), k); tr *= 1.0 - k; }
+          float lv = g.y * (15.0 + 40.0 * n), d = smoothstep(lv, lv * 0.35, up) * smoothstep(0.02, 0.3, g.y) * (0.12 + 1.45 * smoothstep(0.32, 0.68, n)), k = 1.0 - exp(-d * u_mist.a * (0.35 + 0.65 * eye) * ds * 0.08);
+          acc = mix(acc, u_mist.rgb * (min(amb, u_amb * 0.55 + 0.36) * (0.62 + 0.7 * clamp(up / max(lv, 1.0), 0.0, 1.0) + 0.35 * (n - 0.5)) + u_flash * vec3(0.55, 0.6, 0.7)), k); tr *= 1.0 - k; }
         if (u_fog.a > 0.0) { vec3 F = Q; F.xy += vec2(-u_wd.y, u_wd.x) * g.x * 0.7; F.z = up * 0.6 + Q.z * 0.4; float d = fogD(F) * (1.0 + 1.2 * g.y), k = 1.0 - exp(-d * u_fog.a * eye * ds * 0.0125), e = fogD(F + vec3(u_sun.xy * 40.0, 14.0)); vec3 c = u_fog.rgb * (amb * clamp(0.72 + (d - e) * 0.3 + 0.5 * lift, 0.45, 1.2) + u_flash * vec3(0.55, 0.6, 0.7)); acc = mix(acc, c, k); tr *= 1.0 - k; } } }
       if (u_st.a > 0.0) {
         vec2 p = vec2(dot(Q.xy, u_wd) - u_roll, dot(Q.xy, vec2(-u_wd.y, u_wd.x))); float big = smoothstep(0.32, 0.68, nz(p / vec2(1500.0, 1900.0) + 0.3).r);
-        float d = stD(Q, big, 1.0), d2 = stD(Q + Ld, big, 0.0), hz = u_front.x > 0.5 ? mix(u_front.z, 1.0, smoothstep(0.0, 120.0, u_front.y - dot(Q.xy, u_wd))) : 1.0, k = 1.0 - exp(-(d * eye + 0.2 * hz * exp(-Q.z / 110.0) * (0.6 + 0.4 * eye)) * u_st.a * ds * 0.017); // lit from the sun side: the lee of a billow is dark
+        float d = stD(Q, big, 1.0), d2 = stD(Q + Ld, big, 0.0), hz = u_front.x > 0.5 ? mix(u_front.z, 1.0, smoothstep(0.0, 120.0, u_front.y - dot(Q.xy, u_wd))) : 1.0, k = 1.0 - exp(-(d * eye + 0.2 * hz * exp(-Q.z / 110.0) * (0.12 + 0.88 * eye)) * u_st.a * ds * 0.017); // lit from the sun side: the lee of a billow is dark
         float l = clamp(0.5 + (d - d2) * 0.5 + lift * 0.75, 0.24, 1.3); acc = mix(acc, mix(u_st.rgb * vec3(0.8, 0.86, 0.95), u_st.rgb, clamp(l, 0.0, 1.0)) * (amb * l + u_flash * 0.7), k); tr *= 1.0 - k; }
     }
     // lights scatter in what the ray crossed: closed-form airlight along the view ray
     float am = 1.0 - tr; vec3 al = vec3(0.0);
     for (int i = 0; i < 12; i++) { if (i >= u_n) break; vec4 L = u_LP[i]; if (L.w > 1500.0) continue; vec3 D = L.xyz - P; float b = dot(D, C), a = length(D - C * b); if (a > L.w) continue; float f = 1.0 - a / L.w; a = max(a, 26.0) + 10.0; float I = (atan((S - b) / a) + atan(b / a)) / a; al += u_LC[i].rgb * max(I, 0.0) * f * f; }
-    acc += (u_st.a > 0.0 ? u_st.rgb : u_fog.a > 0.0 ? u_fog.rgb : u_mist.rgb) * al * am * 9.0;
+    acc += (u_st.a > 0.0 ? u_st.rgb : u_fog.a > 0.0 ? u_fog.rgb : u_mist.rgb) * al * am * (u_st.a + u_fog.a > 0.0 ? 9.0 : 4.5);
   }
   if (u_sft.a > 0.0) { // sun through the gaps: a tall column of haze, each point lit or not by the cloud between it and the sun (u_sun)
     vec2 sl = C.xy / C.z - u_sun.xy / max(u_sun.z, 0.3) * 1.35; float T = 0.0, W = 0.0;
