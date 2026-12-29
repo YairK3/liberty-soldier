@@ -559,7 +559,7 @@ try {
     await deploy(page);
     await page.evaluate(() => { __g.god(); __g.win(); const e = G.world.extract; __g.tp(e.term ? e.term.x : e.x, e.term ? e.term.y : e.y); });
     await sleep(300);
-    check(await page.evaluate(() => G.phase === 'exfil'), 'objectives done switches to extraction');
+    check(await page.evaluate(() => { EX.id = 'heron'; return G.phase === 'exfil'; }), 'objectives done switches to extraction');
     await page.evaluate(() => { openMenu(); for (const ch of CALLIN_BY_ID.extract.code) menuArrow(ch, 'Arrow' + { U: 'Up', D: 'Down', L: 'Left', R: 'Right' }[ch]); closeMenu(); });
     await sleep(200);
     check(await page.evaluate(() => G.extractT > 0), 'the extraction code calls the Heron');

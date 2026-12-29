@@ -120,7 +120,7 @@ function nestsToGo() { const w = G.world; return Math.max(0, nestNeed(w) - (w.ne
    target T = { x, y, r, hp, max, dead, hurt(dmg, a) }. siegeSend(T, enemies) or siegePull(T, R, n) hand it attackers. They turn on the
    soldier when he gets in their face and go back to T when he leaves. Flyers and tunnellers never siege. */
 const SIEGE = { x: 0, y: 0, s: 0 };
-function siegeSend(T, list) { let n = 0; for (const a of list) if (a && a.hp > 0 && !a.d.fly && !a.d.under && !a.colo && !a.alpha && !a.tut && !a.big) { a.siege = T; a.rally = a.prey = null; n++; } return n; }
+function siegeSend(T, list) { let n = 0; for (const a of list) if (a && a.hp > 0 && !a.d.fly && !a.d.under && !a.d.sp && !a.colo && !a.alpha && !a.tut && !a.big) { a.siege = T; a.rally = a.prey = null; n++; } return n; }
 function siegePull(T, R, max) { // idle, rallied and hunting enemies within R of T, nearest first, until `max` are on it
   let on = 0; const free = [];
   for (const a of G.aliens) {
