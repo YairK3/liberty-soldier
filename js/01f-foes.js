@@ -57,7 +57,7 @@
     return p;
   }
   const who = (x, y) => { const A = typeof G !== 'undefined' && G.aliens; if (A && x != null) for (let i = A.length - 1; i >= 0; i--) if (A[i].x === x && A[i].y === y && !A[i].colo) return A[i]; return null; };
-  const play = (s, j, v) => K.smp('fo_' + s[0], s[1] * (v || 1), s[2] * rnd(1 - (j || .05), 1 + (j || .05)));
+  const play = (s, j, v) => !!s && !!s[0] && K.smp('fo_' + s[0], s[1] * (v || 1), s[2] * rnd(1 - (j || .05), 1 + (j || .05)));
 
   /* ---- sounds started here ---- the argument is a profile entry. Their names carry the rank in the mix: a tell beats a step */
   const bare = Object.create(null); // '!hu_tell' -> its entry without the mark

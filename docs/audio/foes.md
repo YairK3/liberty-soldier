@@ -9,7 +9,7 @@
 - **Beds** (`foe...` loops): legs and throats of the crowd, one pair left of you and one right, louder and faster with number and speed; wing beats, tunnelling, treads, rotor for the nearest unit that has them; dropship; fabricator.
 - A caller (reinforcements) repeats its call from where it stands every 1.25 s until it is through, dead or stunned.
 - Deaths: the type's voice, plus tearing when a blast killed it, sizzling when it burnt.
-- Only the recordings of the current front are held (about 32 MB decoded for the Swarm, 18 MB for the Tithe); `hold()` swaps them when the planet changes.
+- Only the recordings of the current front are held (about 41 MB decoded for the Swarm, 21 MB for the Tithe); `hold()` swaps them when the planet changes.
 - Warnings (`foetell`, and `roar`, `growl`, `screech`, `spinup`) use the `warn` bus, which neither ducks nor muffles. Steps, voices and hurt sounds have low priority and give way.
 - Yair's `roar_*` are a layer of the Brute, Titan and Cantor tells, `bugvoice_*` is over half of the small bugs' chatter, `squelch_*` stays every flesh hit, `smack_*` every armour hit.
 
