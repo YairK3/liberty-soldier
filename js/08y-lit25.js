@@ -39,7 +39,7 @@ function lit25ToWorld(v) { const s = V25.KY, c = V25.KZ; return [v[0], -v[1] * s
 function lit25Begin(w, h, cam) {
   LIT25.on = lit25Enabled(); LIT25.n = 0;
   if (!LIT25.on) return false;
-  if (!LIT25.nh || LIT25.nh.width !== w || LIT25.nh.height !== h) { if (LIT25.nh) LIT25.nh.destroy(); LIT25.nh = GLX.surface(w, h); }
+  if (!LIT25.nh || LIT25.nh.width !== w || LIT25.nh.height !== h) { if (LIT25.nh) LIT25.nh.destroy(); LIT25.nh = GLX.surface(w, h, { late: true }); }
   if (cam) { LIT25.cam.k = cam.k; LIT25.cam.ox = cam.ox; LIT25.cam.oy = cam.oy; }
   const g = LIT25.nh.getContext();
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h);
@@ -62,19 +62,19 @@ function lit25Shape(g, im, sx, sy, sw, sh, dx, dy, dw, dh, h0, h1) {
 const LIT25_AT = new WeakMap();
 const LIT25_CONV = `#version 300 es
 precision highp float;
-uniform sampler2D u_dst, u_c, u_n, u_hh; uniform vec2 u_px; uniform float u_sy, u_hz, u_hk; out vec4 o;
+uniform sampler2D u_dst, u_c, u_n, u_hh; uniform vec2 u_px, u_c_k; uniform float u_sy, u_hz, u_hk; out vec4 o;
 void main() {
   vec2 uv = vec2(gl_FragCoord.x, 1.0 / u_px.y - gl_FragCoord.y) * u_px; vec4 t = vec4(0.0);
-  for (int i = 0; i < 4; i++) { vec2 p = uv + (vec2(i & 1, i >> 1) - 0.5) * 0.5 * u_px; float a = textureLod(u_c, p, 0.0).a; vec3 n = normalize(textureLod(u_n, p, 0.0).rgb * 2.0 - 1.0 + 1e-5);
+  for (int i = 0; i < 4; i++) { vec2 p = uv + (vec2(i & 1, i >> 1) - 0.5) * 0.5 * u_px; float a = textureLod(u_c, p * u_c_k, 0.0).a; vec3 n = normalize(textureLod(u_n, p, 0.0).rgb * 2.0 - 1.0 + 1e-5);
     t += vec4(n.x * 0.5 + 0.5, (-n.y * u_sy + n.z * u_hz) * 0.5 + 0.5, textureLod(u_hh, p, 0.0).r * u_hk, 1.0) * a; }
   o = clamp(t * 0.25, 0.0, 1.0);
 }`;
-function lit25Atlas(col, n, h, hMax) {
+function lit25Atlas(col, n, h, hMax, keep) { // keep: n and h are needed once more
   if (!LIT25.on) return null; let s = LIT25_AT.get(col); if (s && s.ep === LIT25.ep) return s;
   for (const i of [col, n, h]) if (!i || (i.complete === false) || !(i.naturalWidth || i.width)) return null;
   const w = (col.naturalWidth || col.width) >> 1, hh = (col.naturalHeight || col.height) >> 1; if (s) s.destroy(); s = GLX.surface(w, hh); s.ep = LIT25.ep;
   if (!GLX.pass(s, LIT25_CONV, [['u_c', col], ['u_n', n], ['u_hh', h]], (gl, U) => { gl.uniform2f(U.u('u_px'), 1 / w, 1 / hh); gl.uniform1f(U.u('u_sy'), V25.KY); gl.uniform1f(U.u('u_hz'), V25.KZ); gl.uniform1f(U.u('u_hk'), (hMax || 255) / LIT25.HMAX); })) { s.destroy(); return null; }
-  for (const i of [n, h]) { GLX.free(i); if (i.__pn && typeof GLWARM !== 'undefined' && GLWARM.names) GLWARM.names.delete(i.__pn); } // both live on in s: no need to keep them on the card
+  if (!keep) for (const i of [n, h]) { GLX.free(i); if (i.__pn && typeof GLWARM !== 'undefined' && GLWARM.names) GLWARM.names.delete(i.__pn); } // both live on in s: no need to keep them on the card
   LIT25_AT.set(col, s); return s;
 }
 if (typeof GLX !== 'undefined') GLX.onRestore(() => { LIT25.ep++; }); // a lost context empties them
@@ -152,7 +152,7 @@ uniform sampler2D u_lm, u_sh; uniform float u_lmOn, u_sunK, u_spec, u_live; unif
 vec4 shadows(float h) {
   vec2 c = floor(gl_FragCoord.xy * 0.5 + 0.5), sz = vec2(textureSize(u_sh, 0)); vec4 s = vec4(0.0); float w = 0.0;
   for (int i = 0; i < 4; i++) { vec2 e = c + vec2(i & 1, i >> 1) * 2.0 - 1.0; vec4 t = texelFetch(u_nh, ivec2(clamp(e * 2.0, vec2(0.0), u_res - 1.0)), 0);
-    float k = 0.002 + exp(-max(0.0, abs(t.b / max(t.a, 0.004) * step(0.5, t.a) * u_hmax - h) - 7.0) * 0.25); s += texture(u_sh, e / sz) * k; w += k; }
+    float k = 0.002 + exp(-max(0.0, abs(t.b / max(t.a, 0.004) * step(0.5, t.a) * u_hmax - h) - 7.0) * 0.25); s += textureLod(u_sh, e / sz, 0.0) * k; w += k; }
   return s / w;
 }
 void main() {
@@ -168,7 +168,8 @@ void main() {
   float shape = u_live > 0.5 ? clamp(base / flat0, 0.0, 1.6) : 1.0; // baked sun: the colour art already has it
   vec3 lm = u_lmOn > 0.5 ? texture(u_lm, gl_FragCoord.xy / u_res).rgb : vec3(1.0);
   vec3 light = lm * shape, pts = vec3(0.0), spec = vec3(0.0);
-  vec4 SH = u_ns > 0 ? shadows(S.h) : vec4(1.0);
+  vec4 SH = vec4(1.0); bool near = false; for (int i = 0; i < 4; i++) if (i < u_ns && distance(u_LP[i].xyz, P) < u_LP[i].w) near = true;
+  if (near) SH = shadows(S.h);
   for (int i = 0; i < 24; i++) {
     if (i >= u_n) break;
     vec4 LP = u_LP[i], LC = u_LC[i];
@@ -195,6 +196,7 @@ void main() {
 }`;
 
 /* Relight target (default: the game buffer) in place. lm: the light map surface (any size, stretched over the buffer) or null. */
+const LIT25_ONE = { single: true };
 function lit25Pass(lm, target) {
   if (!LIT25.on) return false;
   const T = target || GLX.main, cam = LIT25.cam, P = LIT25.arrP, Cc = LIT25.arrC;
@@ -210,9 +212,10 @@ function lit25Pass(lm, target) {
     gl.uniform1f(U.u('u_sy'), V25.KY); gl.uniform1f(U.u('u_hz'), V25.KZ); gl.uniform1f(U.u('u_hmax'), LIT25.HMAX);
     gl.uniform1i(U.u('u_ns'), ns); gl.uniform4fv(U.u('u_LP'), P); gl.uniform4fv(U.u('u_LC'), Cc);
   };
-  if (ns) { // their shadows first, at half size
+  if (ns) { // their shadows first, at half size, and only where one of these lights reaches (a sphere of radius r is a circle of radius r on screen)
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < ns; i++) { const l = L[i], x = (l.x - cam.ox) * cam.k / 2, y = (d25Y(l.y, l.h) - cam.oy) * cam.k / 2, r = l.rad * cam.k / 2 + 6; x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); }
     const w = Math.ceil(T.width / 2), h = Math.ceil(T.height / 2); if (!LIT25.sh || LIT25.sh.width !== w || LIT25.sh.height !== h) { if (LIT25.sh) LIT25.sh.destroy(); LIT25.sh = GLX.surface(w, h); }
-    if (!GLX.pass(LIT25.sh, LIT25_SH, [['u_nh', LIT25.nh, 'near']], common)) return false;
+    if (!GLX.pass(LIT25.sh, LIT25_SH, [['u_nh', LIT25.nh, 'near']], common, { rect: [x0, y0, x1, y1] })) return false;
   }
   inputs.push(['u_sh', ns ? LIT25.sh : LIT25.nh, 'lin']);
   return GLX.pass(T, LIT25_FS, inputs, (gl, U) => {
@@ -220,5 +223,5 @@ function lit25Pass(lm, target) {
     gl.uniform1f(U.u('u_lmOn'), lm ? 1 : 0); gl.uniform1f(U.u('u_live'), LIT25.sunBaked ? 0 : 1); gl.uniform1f(U.u('u_sunK'), LIT25.sunK); gl.uniform1f(U.u('u_spec'), LIT25.spec);
     gl.uniform3f(U.u('u_sun'), sun[0] / sn, sun[1] / sn, sun[2] / sn);
     gl.uniform1i(U.u('u_n'), n); gl.uniform1i(U.u('u_dbg'), LIT25.debug | 0);
-  });
+  }, LIT25_ONE);
 }

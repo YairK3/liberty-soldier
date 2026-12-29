@@ -2,7 +2,7 @@
    Everything here is optional: an image that hasn't loaded (or failed) returns null and the procedural art in 07-art / 09-render
    draws instead. All painted art is lit from the top-left in SCREEN space, so turning things never rotates a baked image by more
    than half an angle step: 32-angle atlases are picked by facing and drawn with only the small remainder of rotation. */
-const PAINT = { img: {}, base: 'assets/painted/', tint: {}, sil: new Map(), silPixels: 0, biome: null, groundPat: null, groundFor: null };
+const PAINT = { img: {}, base: 'assets/painted/', tint: {}, sil: new Map(), silPixels: 0, biome: null, groundPat: null, groundFor: null, none25: {} };
 const PB = { // atlas layouts (see tools/bake/*.js and the json manifests next to the images)
   bugs: { skitter: [288, 3.4, 1], hunter: [240, 3.4, 1], spitter: [384, 3.4, 1], burrower: [448, 3.4, 0], spewer: [544, 3.4, 1], brute: [704, 3.4, 1], charger: [768, 3.4, 1], titan: [1536, 3.4, 1] }, // type: [cell px, world per R, glow]; full layout in PBT (07e-paint-bugs)
   bugGlow: { skitter: '130,255,90', hunter: '130,255,90', brute: '130,255,90', charger: '130,255,90', spitter: '210,255,90', spewer: '210,255,90', titan: '255,200,80' },
@@ -16,7 +16,7 @@ const PB = { // atlas layouts (see tools/bake/*.js and the json manifests next t
 // zooms, large variants and browsers without bitmap resizing. One resize at a time.
 const paintMips = { pending: [], busy: false, pixels: 0 };
 function queuePaintMip(name, im) {
-  if (typeof createImageBitmap !== 'function' || paintMips.pixels >= 24 * 1024 * 1024) return;
+  if (paintGpu25() || typeof createImageBitmap !== 'function' || paintMips.pixels >= 24 * 1024 * 1024) return;
   let ratio;
   const density = BASE_SCALE * DPR * VIEW_ZOOM;
   if (name.startsWith('ground-')) {
@@ -85,12 +85,14 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
       // Ground decor (and the mud and water materials) is first drawn when a tile with it bakes, mid-mission: a canvas decodes an
       // <img> on its first draw (20-30 ms each, and img.decode() does not help a canvas). A decoded ImageBitmap draws at once, so
       // these are kept as one (im.bm, returned by pimg in place of the image; it carries naturalWidth/Height and src like one).
-      if (PAINT_BM.test(name) && typeof createImageBitmap === 'function') {
+      if (PAINT_BM.test(name) && (!paintGpu25() || T25R.bad) && typeof createImageBitmap === 'function') {
         try { const bm = await createImageBitmap(im); if (im.retired) bm.close(); else { bm.naturalWidth = bm.width; bm.naturalHeight = bm.height; bm.src = im.src; bm.__pn = name; im.bm = bm; } } catch { /* draw the image */ }
         if (/^bones-/.test(name) && im.bm && typeof t2Shadow === 'function') t2Shadow(name, im.bm); // and its blurred shadow (built once)
       }
       if (im.retired) return;
-      im.ok = true; im.__pn = name; // its name, for the WebGL texture warm-up (glWarm in 09-render)
+      im.__pn = name; // its name, for the WebGL texture warm-up (glWarm in 09-render)
+      if (paintGpu25() && !im.bm && ART25.names && !ART25.names.has(name)) { await art25Late(im); if (im.retired) return; } // asked for in play
+      im.ok = true;
       queuePaintMip(name, im);
       if (!GT.w || !/^(gm|ground|pebbles|crater2?|lava|pool|ice|drift|resin|clumps|bones)-|^(scorch|basalt|ember|tufts)$/.test(name)) return;
       // A biome switch can finish dozens of tile textures across successive frames.
@@ -109,6 +111,7 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
   }
   return im.ok ? im.bm || im : null;
 }
+const paintGpu25 = () => V25.on && typeof GLX !== 'undefined' && GLX.on; // 2.5D on the graphics card: sheets go there straight from the file (08i-art25), nothing decoded is kept here
 const PAINT_BM = /^((pool|crater2|bones|pebbles|clumps|resin)-|gm-\w+-[45]m?$|(tufts|ember|scorch)$)/;
 const paintOn = () => !(SAVE && SAVE.gfx === 'painted-off');
 function paintBiomeOf(w) { const d = w && w.pal && w.pal.deco; return d === 'ash' || d === 'frost' ? d : 'hive'; }
@@ -133,6 +136,7 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
     delete PT2.shadow[name];
     delete PT2.pat[name];
   }
+  if (V25.on) { PAINT.faction = G.faction; pimg('scorch'); return; } // the tilted view has its own sheets (08i-art25). What it still draws flat comes on first use: 2 GB decoded stay out
   for (const n of ['pebbles-' + b, 'rocks-' + b, 'nest-' + b, 'nestweb-' + b, 'scorch', 'nestglow', 'nestwebglow']) pimg(n);
   for (let v = 0; v < 3; v++) { pimg('crater2-' + b + '-' + v); }
   if (b === 'ash') pimg('rocksglow-ash');
@@ -153,6 +157,7 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
 // hundreds of milliseconds. Prepare smaller sheets under the loader.
 // Keep this budget separate so these never crowd out the soldier or bugs.
 async function prepareScenery(b) {
+  if (paintGpu25()) return;
   let remaining = 12 * 1024 * 1024;
   const sheets = ['props-wreckpod', 'props-brokensentry', 'props-misc', 'nest-' + b, 'nestweb-' + b];
   const siteSheet = { battery: 'batgun', mast: 'mastdish', vault: 'vault', wreck: 'wreck' };
@@ -188,7 +193,7 @@ function paintLoadAll(b, prog, maxMs) { // resolves when every file has loaded o
   if (!paintOn()) return Promise.resolve();
   PAINT.biome = b; paintPreload(b);
   for (const set of window.PAINT_SETS) {
-    if (set.name === 'props' || set.name === 'objectives' || set.name === 'vehicles' || (V25.on && /25/.test(set.name))) { // 2.5D sets carry 25 in their name
+    if (V25.on ? /25/.test(set.name) : set.name === 'props' || set.name === 'objectives' || set.name === 'vehicles') { // 2.5D sets carry 25 in their name
       for (const name of set.files(b, G.world)) pimg(name);
     }
   }
@@ -222,6 +227,7 @@ function pTint(name, rgb) {
 function paintGround(w) { // the painted ground pattern for this world, or null
   if (!paintOn()) return null;
   const b = paintBiomeOf(w); if (PAINT.biome !== b || PAINT.faction !== G.faction) { PAINT.biome = b; paintPreload(b); }
+  if (V25.on && t25World(w) && !T25R.bad) { if (t25Ready(w)) return PAINT.none25[b] || (PAINT.none25[b] = { b }); if (G.state === 'menu') return null; } // the ground is 07o-terrain25's: painted, without the flat materials
   return gkGround(b); // layered materials (07k-ground): { b, pat, source }
 }
 function paintPebble(g, PT, x, y, size, seed) { const im = pimg('pebbles-' + PT.b); if (!im) return; const P = PB.peb; pCell(g, im, P.cell, P.cols, seed % P.n, x, y, size); }

@@ -13,6 +13,20 @@
 - Enemies come in waves with real rests between them, announced by sound and direction. How plain a trail you leave decides whether anyone is sent after you.
 - Evacuations: E tells the group to hold or run, colonists behave better under fire, and fewer enemies come at them on Swarm worlds.
 
+## 2026-12-29 · Smoother running, part 2
+- 2.5D: painted art is stored packed on the graphics card, about a quarter of the memory for the same look, and the top-down art is no longer loaded next to it.
+- 2.5D: all of a planet's art is on the graphics card before the drop, so the first time an enemy, wreck, weapon or the dropship appears no longer causes a hitch. The dark screen before the drop lasts a few seconds longer.
+- 2.5D: craters and new ground are painted by the graphics card, so digging blasts no longer stall the game.
+- Less work per frame for lighting, fog, smoke, markers and bug legs.
+- Fixed: the 2.5D view could crash when very many explosions went off at once.
+
+## 2026-12-29 · Smoother running, part 1
+- Big fights take less than half the processor time for enemies and shots.
+- Motion is more even: a frame that arrives a hair early or late no longer makes the game skip or repeat a step, and on displays faster than 60 Hz everything moves between steps instead of only the camera.
+- One slow moment no longer lowers the picture quality, quality no longer swings back and forth, and when it does drop the ground isn't redrawn.
+- 2.5D: the Diapason's art takes about half the graphics memory, with the same look.
+- Speed test: open the game with `?perf=run` in the address. It plays a set of busy fights by itself in both views and ends on a page with a COPY button. `?perf` shows a small speed readout while you play. Neither touches your save.
+
 ## 2026-12-29 · The arsenal
 - Three new primaries: the Tally sticks darts in a target and R sets them all off, the Quietus is a silent crossbow whose bolts pin small enemies and can be picked up again, and the Ember has no magazines but heats up, hits harder when hot and vents fire on R.
 - Two new sidearms: the Candle fires a flare that lights the night and marks what is near it, the Docket is a two-shell sawn-off. Two new melee weapons: hold V with the Breach Maul for a ground shock that cracks armour, or with the Throwing Hatchet to throw it.

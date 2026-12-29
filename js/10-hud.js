@@ -319,8 +319,8 @@ function planetColHtml() {
 }
 /* the mission briefing: defence alerts, operation, objectives, chips, difficulty and modifiers, Major Order */
 function missionBriefHtml(rookie) {
-  const w = G.world;
-  return (typeof warAlertHtml === 'function' ? warAlertHtml() : '') + opBriefHtml() + // 06e: operation offer or progress
+  const w = G.world, q = planName(G.level); // 06f: the mission's name and what is special about it
+  return (q ? '<div class="br-title"><b>' + q.title + '</b><span>' + q.hook + '</span></div>' : '') + (typeof warAlertHtml === 'function' ? warAlertHtml() : '') + opBriefHtml() + // 06e: operation offer or progress
     '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
       mainBrief(objRow) +
       (!nestNeed(w) ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' Nests', 'Seal every hole of a nest with explosives')) +

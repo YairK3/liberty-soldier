@@ -23,6 +23,10 @@ Object.assign(ALIENS, {
   flicker: { name: 'Flicker', r: 10, hp: 60, speed: 125, dmg: 15, atk: 1.1, color: '#b8aee0', dark: '#2a2344', armor: 0, coda: 1, ord: 'hunter' },
   requiem: { name: 'Requiem', r: 28, hp: 950, speed: 44, dmg: 32, atk: 6, color: '#8d84b0', dark: '#211b34', armor: 3, ward: 420, coda: 1, hvy: 1, ord: 'charger' },
 });
+{ // every unit type gets the same fields in the same order, so a.d.fly and the like stay fast with a dozen types on the map
+  const blank = {}; for (const t in ALIENS) for (const k in ALIENS[t]) blank[k] = undefined;
+  for (const t in ALIENS) ALIENS[t] = Object.assign({}, blank, ALIENS[t]);
+}
 const CODA_TYPES = ['murmur', 'lyre', 'vigil', 'flicker', 'requiem'];
 const CODA_SH = { delay: 3.5, regen: 0.35, small: 0.5, strong: 1.5, dot: 0.4 };
 Object.assign(BARKS, { killsC: ['Shattered!', 'Glass on the floor!', 'Song\'s over!', 'Curtain call!'], spire: ['Spire down!', 'That one went quiet!', 'Spire shattered!'] });

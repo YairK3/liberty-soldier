@@ -1,6 +1,6 @@
 # Pacing: how enemies arrive over a mission
 
-Code: `js/06g-pacing.js` (header = the contract). Profile per mission: `pace` in `CAMP_PLAN`. Test: `node tests/pacing.mjs`.
+Code: `js/06g-pacing.js` (header = the contract). Profile per mission: `pace` in `CAMP_PLAN`. Test: `node tests/enemy-pacing.mjs`.
 
 **Before**: nothing was sent over time. Enemies stood on the map, nests near the soldier dripped guards, and a unit that saw him could call a breach.
 **Now** a director runs one loop: rest, warning, peak, fade, rest. The rest clock only runs while things are quiet, so a fight he starts himself (or a breach
@@ -30,5 +30,5 @@ Every nest beyond `nestNeed` pays 2 samples (+1 rare for the last) and makes res
 
 ## Tuning
 
-- `node tests/pacing.mjs curves 8 [pace]`: eight minutes of a walking, shooting soldier on the same map in every profile, one character per 10 s.
+- `node tests/enemy-pacing.mjs curves 8 [pace]`: eight minutes of a walking, shooting soldier on the same map in every profile, one character per 10 s.
 - `node tests/playtest.mjs 5 --pace --pause=10 [--nopace]`: a whole mission with the bot, with and without the director. The bot's missions last 3-8 minutes, a person's 8-15, so it sees fewer peaks.

@@ -12,6 +12,10 @@
    noise, and lights them with V25.SUN, terrain shadows and ambient occlusion. A tile lives in the squashed ground frame: its pixel
    (x, y') shows whichever surface point projects to y' = y - z * KZ / KY.
 
+   With the WebGL renderer all of this happens in GLX's own context (t25GStep): a tile is a set of GLX surfaces, the shader's result is copied
+   into them on the GPU, decals and later marks are drawn as sprites, and a crater redraws only the rectangle it changed. Nothing goes through a
+   2D canvas except the small material masks, once per tile. The Canvas 2D renderer keeps t25TileStep's own context and canvases.
+
    Per tile: cv (colour), nh (view-space normal and height for the light pass, 08y), em (molten light on black, drawn live so it breathes),
    oc (colour cut out where the surface hides ground behind it) and strips: pieces of oc that go through the depth queue, so units
    behind a cliff are covered and units on top of it are not.
@@ -114,6 +118,7 @@ function t25At(w, x, y) { // height of the drawn surface
 if (V25.on) window.h25Changed = function (x, y, r) { const hf = G.world && G.world.h25; if (hf && hf.craters.length) T25R.dirty.push(hf.craters[hf.craters.length - 1]); };
 function t25Tick(w) {
   if (!T25R.dirty.length) return;
+  if (t25Gpu()) return t25GTick(w);
   const f = t25Field(w), S = GT.S; let any = null;
   for (const c of T25R.dirty) { const b = t25Bowl(f, c.x, c.y, c.r, c.d, true); any = any ? [Math.min(any[0], b[0]), Math.min(any[1], b[1]), Math.max(any[2], b[2]), Math.max(any[3], b[3])] : b;
     const R = c.r * 1.3 + 70, z = Math.abs(t25At(w, c.x, c.y)) * T25R.K + 12; // shadows and occlusion reach a little past the hole
@@ -124,37 +129,69 @@ function t25Tick(w) {
 }
 
 /* ---------- WebGL ---------- */
-function t25GL(kit) { // the context, with this kit's shader and materials in it
-  if (T25R.gl && T25R.gl.isContextLost()) { T25R.gl = null; T25R.w = null; T25R.tex = {}; T25R.fbo = null; T25R.kit = null; }
-  if (T25R.gl && T25R.kit === kit) return true;
+const t25Gpu = () => typeof GLX !== 'undefined' && GLX.on;
+function t25GL(kit) { // the context, with this kit's shader and materials in it: GLX's own when the game runs on it
+  if (T25R.gl && T25R.kit === kit && !T25R.gl.isContextLost()) return !T25R.arr;
+  if (!t25Gpu()) return t25Make(kit); if (GLX.lost) return false;
+  if (!T25R.rst) { T25R.rst = true; GLX.onRestore(() => { T25R.gl = T25R.kit = T25R.fbo = T25R.w = T25R.arr = T25R.pk = T25R.pkGL = null; T25R.tex = {}; T25R.ep = (T25R.ep || 0) + 1; GT.w = null; }); }
+  let ok = false; GLX.raw(() => { ok = t25Make(kit); }); return ok;
+}
+function t25Make(kit) {
+  if (T25R.gl && T25R.gl.isContextLost()) { T25R.gl = null; T25R.arr = null; T25R.pk = null; T25R.w = null; T25R.tex = {}; T25R.fbo = null; T25R.kit = null; }
+  if (T25R.gl && T25R.kit === kit) return !T25R.arr;
   try {
-    if (T25R.kit) { const o = T25R.gl; for (const n in T25R.tex) o.deleteTexture(T25R.tex[n]); o.deleteProgram(T25R.prog); T25R.kit = null; T25R.w = null; T25R.floor = null; T25R.bare = null; } // the last planet's
+    T25R.arr = null; if (T25R.kit) { const o = T25R.gl; for (const n in T25R.tex) o.deleteTexture(T25R.tex[n]); o.deleteProgram(T25R.prog); T25R.kit = null; T25R.w = null; T25R.floor = null; T25R.bare = null; } // the last planet's
     if (T25R.gl) T25R.gl = null;
-    const cv = T25R.cv = T25R.cv && T25R.cv.getContext('webgl2') && !T25R.cv.getContext('webgl2').isContextLost() ? T25R.cv : document.createElement('canvas'), gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+    const cv = T25R.cv = t25Gpu() ? null : T25R.cv && T25R.cv.getContext('webgl2') && !T25R.cv.getContext('webgl2').isContextLost() ? T25R.cv : document.createElement('canvas'), gl = t25Gpu() ? GLX.gl : cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('no WebGL2');
+    if (T25R.pkGL !== gl) { T25R.pkGL = gl; T25R.pk = GLX.texpack && (t25Gpu() || !GT_SOFT) ? TexPack(gl) : null; } const pk = T25R.pk;
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, t25FS(kit))); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     T25R.prog = p; T25R.u = {}; T25R.w = null; T25R.tex = {};
-    gl.useProgram(p); for (const n of ['uTile', 'uK', 'uZ', 'uSun', 'uFS', 'uWH', 'uMR']) T25R.u[n] = gl.getUniformLocation(p, n);
+    gl.useProgram(p); for (const n of ['uTile', 'uK', 'uZ', 'uSun', 'uFS', 'uWH', 'uMR', 'uMD']) T25R.u[n] = gl.getUniformLocation(p, n);
     const an = gl.getExtension('EXT_texture_filter_anisotropic');
     const up = (unit, name, srgb) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); return T25R.tex[name] = t; };
     // the material sheets as two texture arrays (colour in sRGB, normal + relief), colour at 2048 px, normals at 1024 to save video memory
     const cvs = document.createElement('canvas'), g = cvs.getContext('2d', { willReadFrequently: false });
     for (const [unit, sfx, fmt, N] of [[0, '', gl.SRGB8_ALPHA8, 2048], [1, '-n', gl.RGBA8, 1024]]) {
-      cvs.width = cvs.height = N; g.imageSmoothingQuality = 'high'; up(unit, 'arr' + unit); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(N) + 1, fmt, N, N, kit.mats.length);
+      cvs.width = cvs.height = N; g.imageSmoothingQuality = 'high'; up(unit, 'arr' + unit);
+      if (!unit && pk) { gl.deleteTexture(T25R.tex.arr0); T25R.tex.arr0 = pk.alloc(N, N, kit.mats.length, true); T25R.arr = { i: 0, at: null, src: null, N }; } // filled below, a slice at a time
+      else { gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(N) + 1, fmt, N, N, kit.mats.length);
       kit.mats.forEach((m, i) => { g.globalCompositeOperation = 'copy'; g.drawImage(pimg(t25Name(m) + sfx), 0, 0, N, N); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, N, N, 1, gl.RGBA, gl.UNSIGNED_BYTE, cvs); });
-      gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
       gl.uniform1i(gl.getUniformLocation(p, unit ? 'uNor' : 'uAlb'), unit); }
     const t2 = (unit, n, rep) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); const w = rep ? gl.REPEAT : gl.CLAMP_TO_EDGE; for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, q, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.uniform1i(gl.getUniformLocation(p, n), unit); return t; };
     T25R.tex.heat = t2(2, 'uHeat', true); if (kit.heat) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pimg(kit.heat)); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     T25R.tex.h = t2(3, 'uH'); T25R.tex.dec = t2(4, 'uDec'); T25R.tex.mask = t2(5, 'uMask'); if (kit.masks2) T25R.tex.mask2 = t2(6, 'uMask2');
     T25R.scr = T25R.scr || [0, 1, 2].map(() => document.createElement('canvas'));
-    T25R.gl = gl; T25R.kit = kit; return true;
+    T25R.gl = gl; T25R.kit = kit; if (T25R.arr) setTimeout(t25ArrStep, 0, T25R.arr); return !T25R.arr;
   } catch (e) { console.warn('2.5D terrain off:', e.message); T25R.bad = true; T25R.gl = null; return false; }
 }
-function t25Upload(w, r) { // the height field (or the texel rectangle r of it) to the GPU
+/* The colour sheets of the ground as BC7 (js/08y-texpack.js), a quarter of the video memory: each goes up as RGBA8, is encoded into its layer and
+   let go. A little per timer tick while the drop waits in the dark; t25Ready says no until the last one is in. Normals stay as they are (BC7 shows on them). */
+function t25ArrStep(A) { if (t25Gpu() && GLX.lost) return; if (t25Gpu()) GLX.raw(() => t25ArrStep0(A)); else t25ArrStep0(A); } // GLX shares its context: set its open batch aside
+function t25ArrStep0(A) {
+  const gl = T25R.gl, pk = T25R.pk, kit = T25R.kit; if (!gl || T25R.arr !== A || gl.isContextLost()) return;
+  const ok = pk.ready(); let wait = 8;
+  if (ok === null) { T25R.arr = null; T25R.pk = null; GLX.texpack = false; T25R.kit = null; for (const n in T25R.tex) gl.deleteTexture(T25R.tex[n]); T25R.tex = {}; gl.deleteProgram(T25R.prog); return; } // not here: the next t25GL takes the plain way
+  if (ok && !pk.busy()) {
+    gl.activeTexture(gl.TEXTURE0);
+    if (!A.at) {
+      if (!A.cv) { A.cv = document.createElement('canvas'); A.cv.width = A.cv.height = A.N; }
+      const g = A.cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.globalCompositeOperation = 'copy'; const im = pimg(t25Name(kit.mats[A.i])); if (!im) { setTimeout(t25ArrStep, 50, A); return; } g.drawImage(im, 0, 0, A.N, A.N);
+      if (!A.src) { A.src = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, A.src); gl.texStorage2D(gl.TEXTURE_2D, pk.levels(A.N, A.N), gl.SRGB8_ALPHA8, A.N, A.N); }
+      gl.bindTexture(gl.TEXTURE_2D, A.src); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, A.cv); gl.generateMipmap(gl.TEXTURE_2D); A.at = { l: 0, x: 0, y: 0 };
+    } else if (!pk.step(A.src, T25R.tex.arr0, A.N, A.N, A.at, 32768, A.i, true)) { A.at = null; A.i++; wait = 0; }
+    if (A.i === kit.mats.length) { gl.deleteTexture(A.src); T25R.arr = null; }
+    pk.mark(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(T25R.prog); gl.bindTexture(gl.TEXTURE_2D_ARRAY, T25R.tex.arr0);
+  }
+  if (T25R.arr) setTimeout(t25ArrStep, wait, A);
+}
+function t25Upload(w, r) { if (t25Gpu()) GLX.raw(() => t25Upload0(w, r)); else t25Upload0(w, r); } // the height field (or the texel rectangle r of it) to the GPU
+function t25Upload0(w, r) {
   const gl = T25R.gl, f = t25Field(w); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, T25R.tex.h);
   gl.pixelStorei(gl.UNPACK_ROW_LENGTH, f.nx);
   if (!r) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, f.nx, f.ny, 0, gl.RED, gl.FLOAT, f.H);
@@ -178,7 +215,7 @@ precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray uAlb, uNor; uniform sampler2D uHeat, uH, uDec, uMask, uMask2;
 uniform vec4 uTile;  // x0, y0 (ground frame), px per unit, px size
 uniform vec2 uZ;     // lowest and highest ground that can show in this tile
-uniform vec4 uMR;    // ground rectangle of the decal and mask canvases: x0, y0, w, h
+uniform vec4 uMR, uMD; // ground rectangles of the masks and of the decals: x0, y0, w, h
 uniform vec3 uSun; uniform float uK, uFS; uniform vec2 uWH;
 layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oN; layout(location = 2) out vec4 oE; layout(location = 3) out vec4 oO;
 const float KY = 0.8191520, KZ = 0.5735764;
@@ -222,7 +259,7 @@ void main() {
   vec3 N0 = normalize(vec3(-mix(g1, g2, 0.35) - sw * (1.0 - steep), 1.0));
   vec4 mk = texture(uMask, (p - uMR.xy) / uMR.zw); mk.rgb = mk.a > 0.004 ? mk.rgb / mk.a * mk.a : vec3(0);
   vec4 mk2 = MASK2;
-  vec4 dc = texture(uDec, (p - uMR.xy) / uMR.zw);
+  vec4 dc = texture(uDec, (p - uMD.xy) / uMD.zw);
   // broad noise fields, slope and what stands near: foot = just below higher ground, crest = just above lower ground
   float n1 = fb(p / 330.0), n2 = fb(p / 120.0 + 40.0), n3 = fb(p / 46.0 + 9.0), slope = length(mix(g1, g2, 0.6));
   float foot = 0.0, crest = 0.0; for (int i = 0; i < 8; i++) { float a = float(i) * 0.7853982; vec2 d = vec2(cos(a), sin(a)); float h1 = H(p + d * 13.0) - z, h2 = H(p + d * 28.0) - z; foot = max(foot, max(smoothstep(9.0, 26.0, h1), smoothstep(16.0, 44.0, h2) * 0.7)); crest = max(crest, smoothstep(12.0, 30.0, -h1)); }
@@ -254,10 +291,12 @@ function t25FS(kit) {
 
 /* ---------- one tile ---------- */
 const t25Cv = (o, k, px) => { let c = o && o[k]; if (!c) c = document.createElement('canvas'); if (c.width !== px) c.width = c.height = px; return c; };
-function t25Decals(w, g, m, near, r, m2) { // g: what lies on the ground, m, m2: the kit's masks; all in plain ground coordinates
+function t25Masks(w, m, near, m2) { // the kit's masks, in plain ground coordinates
   const kit = t25KitOf(w); m.globalCompositeOperation = 'lighter'; m.lineCap = m.lineJoin = 'round'; // additive, so masks mix in one canvas
   if (kit.masks) kit.masks(w, m, near); if (m2) { m2.globalCompositeOperation = 'lighter'; m2.lineCap = m2.lineJoin = 'round'; kit.masks2(w, m2, near); }
-  // decals
+}
+function t25Decals(w, g, near) { // what lies on the ground, in plain ground coordinates
+  const kit = t25KitOf(w);
   for (const n of w.nests) if (!n.fab && !n.spire && near(n.x, n.y, n.creepR * 1.2)) { const im = t25Floor(); if (im) { const S = n.creepR * 2.3; g.save(); g.translate(n.x, n.y); g.rotate(((n.x * 7 + n.y * 3) | 0) % 2 ? Math.PI : 0); g.globalAlpha = n.dead ? 0.7 : 0.96; g.drawImage(im, -S / 2, -S / 2, S, S); g.restore(); } }
   if (typeof site25Ground === 'function') site25Ground(w, g, near); // 07r-sites25: floor and wall shadows of the Swarm's sites
   if (typeof brood25Ground === 'function') brood25Ground(w, g, near); // 07r-brood25: the floor under the Belfry, spore tower, heart and eggs
@@ -274,8 +313,15 @@ function t25Decals(w, g, m, near, r, m2) { // g: what lies on the ground, m, m2:
 }
 const dcEmber = w => w.deco && w.deco.embers;
 function t25Scar(w, g, s) { // where the ground really has a hole, a crater scar is just its soot
+  if (g.gl && s.k !== 2 && s.k !== 4) { t25Print(g, s); return; }
   if (s.k === 4 && w.h25) { const im = pimg('scorch'); if (im) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot || 0); g.globalAlpha = 0.6; g.drawImage(im, -s.r * 1.25, -s.r * 1.25, s.r * 2.5, s.r * 2.5); g.restore(); g.globalAlpha = 1; } return; }
   stampScar(g, s);
+}
+const T25_PRINT = new Map();
+function t25Print(g, s) { // boot, walker and tyre prints on a GPU tile: a sprite per shape, so their edges stay smooth without multisampling
+  const R = s.r * 1.5 + 2, key = s.k + '|' + s.r + '|' + s.c; let c = T25_PRINT.get(key);
+  if (!c) { if (T25_PRINT.size > 60) T25_PRINT.clear(); c = document.createElement('canvas'); c.width = c.height = Math.ceil(R * 12); const q = c.getContext('2d'); q.scale(c.width / R / 2, c.width / R / 2); stampScar(q, { x: R, y: R, r: s.r, k: s.k, c: s.c, rot: 0 }); T25_PRINT.set(key, c); }
+  g.save(); g.translate(s.x, s.y); g.rotate(s.rot || 0); g.globalAlpha = 1; g.drawImage(c, -R, -R, R * 2, R * 2); g.restore();
 }
 function t25Floor() { // the nest floor, lit once with its normals
   if (T25R.floor) return T25R.floor; const kit = t25KitOf(G.world) || {}, nm = t25FloorName(kit), a = pimg(nm), b = pimg(nm + '-n'), T = kit.nest && kit.nest.floorTint || [1, 1, 1]; if (!a || !b) return null;
@@ -285,22 +331,26 @@ function t25Floor() { // the nest floor, lit once with its normals
     D[i] = D[i] * k * T[0] + s; D[i + 1] = D[i + 1] * k * T[1] + s * 0.92; D[i + 2] = D[i + 2] * k * T[2] + s * 0.86; }
   g.putImageData(A, 0, 0); return T25R.floor = c;
 }
-function t25TileJob(w, tx, ty, cv, old) { return { w, tx, ty, k: GT.k, cv, g: cv.getContext('2d'), t25: true, done: false, old25: old && old.x25 }; }
+function t25TileJob(w, tx, ty, cv, old) { if (t25Gpu()) return t25GJob(w, tx, ty, old); return { w, tx, ty, k: GT.k, cv, g: cv.getContext('2d'), t25: true, done: false, old25: old && old.x25 }; }
 /* one tile in 4 or 5 small steps, so a crater never holds up a frame: its decals, masks and the first half of the relief (T25_BANDS bands on the GPU),
    the rest of the relief, the two half-size maps (normals, molten light), the cliff pieces if it has any, and last the picture itself. Only one tile is in the works at a time (GT.job), so the
    scratch canvases and targets stay its own between steps. */
 const T25_BANDS = 2;
+function t25Range(f, x0, y0, SZ) { // the lowest and highest ground a tile can show (its own columns, with room for shadows and occlusion)
+  const K = T25R.K, F = T25R.F; let lo = 0, hi = 0; if (f.src) { const a = Math.max(0, Math.floor((x0 - 70) / F)), b = Math.min(f.nx - 1, Math.ceil((x0 + SZ + 10) / F)), c = Math.max(0, Math.floor((y0 - 72 * K - 8) / F)), d = Math.min(f.ny - 1, Math.ceil((y0 + SZ + 110 * K + 44) / F)); for (let y = c; y <= d; y += 2) for (let x = a; x <= b; x += 2) { const h = f.H[x + y * f.nx]; if (h < lo) lo = h; if (h > hi) hi = h; } if (hi - lo > 0.5) { hi += 3; lo -= 3; } }
+  return [lo, hi];
+}
 function t25TileStep(J) {
+  if (J.gpu) return t25GStep(J);
   if (J.ph) return t25TileMore(J);
   const { w, tx, ty, k } = J, gl = T25R.gl, S = GT.S, P = GT.P, px = J.cv.width, x0 = tx * S - P, y0 = ty * S - P, SZ = S + P * 2, K = T25R.K, f = t25Field(w), F = T25R.F;
   if (T25R.w !== w) t25Upload(w);
-  // the lowest and highest ground this tile can show (its own columns, with room for shadows and occlusion)
-  let lo = 0, hi = 0; if (f.src) { const a = Math.max(0, Math.floor((x0 - 70) / F)), b = Math.min(f.nx - 1, Math.ceil((x0 + SZ + 10) / F)), c = Math.max(0, Math.floor((y0 - 72 * K - 8) / F)), d = Math.min(f.ny - 1, Math.ceil((y0 + SZ + 110 * K + 44) / F)); for (let y = c; y <= d; y += 2) for (let x = a; x <= b; x += 2) { const h = f.H[x + y * f.nx]; if (h < lo) lo = h; if (h > hi) hi = h; } if (hi - lo > 0.5) { hi += 3; lo -= 3; } }
+  const [lo, hi] = t25Range(f, x0, y0, SZ);
   // decals and masks, in ground coordinates over everything the tile can see
   const gy0 = y0 + lo * K - 2, gy1 = y0 + SZ + hi * K + 2, gh = gy1 - gy0, dk = Math.min(k, 3), mkk = 1.25;
   const kit = t25KitOf(w), cx = (kit.masks2 ? [0, 1, 2] : [0, 1]).map(i => { const c = T25R.scr[i], q = i ? mkk : dk, W = Math.ceil(SZ * q), Hh = Math.ceil(gh * q); if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; } const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, Hh); g.setTransform(W / SZ, 0, 0, Hh / gh, -x0 * W / SZ, -gy0 * Hh / gh); return g; });
   const near = (x, y, r) => x + r > x0 && x - r < x0 + SZ && y + r > gy0 && y - r < gy1;
-  t25Decals(w, cx[0], cx[1], near, S, cx[2]);
+  t25Masks(w, cx[1], near, cx[2]); t25Decals(w, cx[0], near);
   const lava = !!kit.emits && kit.emits(w, near);
   J.gy0 = gy0; J.gh = gh; J.lo = lo; J.hi = hi; J.lava = lava; J.ph = 1; return t25TileMore(J);
 }
@@ -312,7 +362,7 @@ function t25TileMore(J) {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   [['dec', 4], ['mask', 5], ['mask2', 6]].forEach(([n, u], i) => { if (!T25R.tex[n]) return; gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, T25R.tex[n]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, T25R.scr[i]); });
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  const U = T25R.u; gl.uniform4f(U.uTile, x0, y0, k, px); gl.uniform1f(U.uK, K); gl.uniform2f(U.uZ, lo, hi); gl.uniform3f(U.uSun, ...V25.SUN); gl.uniform1f(U.uFS, F); gl.uniform2f(U.uWH, f.nx, f.ny); gl.uniform4f(U.uMR, x0, gy0, SZ, gh);
+  const U = T25R.u; gl.uniform4f(U.uTile, x0, y0, k, px); gl.uniform1f(U.uK, K); gl.uniform2f(U.uZ, lo, hi); gl.uniform3f(U.uSun, ...V25.SUN); gl.uniform1f(U.uFS, F); gl.uniform2f(U.uWH, f.nx, f.ny); gl.uniform4f(U.uMR, x0, gy0, SZ, gh); gl.uniform4f(U.uMD, x0, gy0, SZ, gh);
   }
   const b0 = Math.floor(px * (J.ph - 1) / T25_BANDS), b1 = Math.floor(px * J.ph / T25_BANDS);
   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T25R.fbo); gl.viewport(0, 0, px, px); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, b0, px, b1 - b0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
@@ -325,6 +375,106 @@ function t25TileMore(J) {
   if (typeof t25Litter === 'function') t25Litter(w, J.g, k, x0, y0, SZ); // small stones and debris, stamped upright
   J.done = true; return true;
 }
+/* ---------- the same tile on the GPU (GLX) ----------
+   A tile's pictures are surfaces with mip chains: cv, nh and em (half size), oc. A job marches the shader into shared targets (T25R.s0 = colour,
+   the rest renderbuffers) a bounded number of pixels per step, then copies the finished rectangle into the tile in one go.
+   A tile that was only dug (tile.dig, ground rectangle) or marked (tile.mk: marks stamped since it was baked, which the shader shades a little
+   differently) redraws just that rectangle; tile.full (images changed, new size) or a new tile redraws all of it. */
+const t25Union = (a, b) => !a ? b : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+function t25Surf(px) { const L = T25R.pool || (T25R.pool = []), i = L.findIndex(s => s.width === px); return i >= 0 ? L.splice(i, 1)[0] : GLX.surface(px, px, { mips: true }); }
+function t25Keep(s) { if (!s) return; const L = T25R.pool || (T25R.pool = []); L.push(s); if (L.length > 10) L.shift().destroy(); }
+function t25Free(X) { for (const n of ['cv', 'nh', 'em', 'oc']) { t25Keep(X[n]); X[n] = null; } t25MaskFree(X.mk); X.mk = null; } // a tile's pictures, back into the pool
+function t25MaskFree(m) { if (!m || !m.t.length) return; if (m.ep === (T25R.ep | 0)) { for (const t of m.t) GLX.gl.deleteTexture(t); GLX.texBytes -= m.bytes; } m.t = []; }
+function t25GTick(w) { // dig what was blown up since the last frame. A tile on its way keeps the heights it started with: its craters wait the few frames
+  const f = t25Field(w), S = GT.S, K = T25R.K, J = GT.job, wait = []; let n = 0;
+  for (const c of T25R.dirty) {
+    const m = c.d > 8 ? 70 : 34, R = c.r * 1.3 + m, z = Math.max(70, Math.abs(t25At(w, c.x, c.y)) + 12) * K; // how far shadows and occlusion of the new hole reach
+    const at = (tx, ty) => (tx + 1) * S > c.x - R && tx * S < c.x + R && (ty + 1) * S > c.y - R - z && ty * S < c.y + R + z;
+    if (n >= 4 || (J && J.gpu && J.ph && at(J.tx, J.ty))) { wait.push(c); continue; }
+    n++; t25Upload(w, t25Bowl(f, c.x, c.y, c.r, c.d, true)); const g = [c.x - R, c.y - R, c.x + R, c.y + R];
+    for (const t of GT.map.values()) if (t.x25 && at(t.tx, t.ty)) { t.stale = true; t.dig = t25Union(t.dig, g); }
+  }
+  T25R.dirty = wait;
+}
+function t25GMeans(L) { // mean colour of some tiles, read back once (the drop, under the black)
+  const s = GLX.surface(16 * L.length, 16), g = s.getContext(); L.forEach((t, i) => g.drawImage(t.cv, i * 16, 0, 16, 16)); const d = GLX.pixels(0, 0, 16 * L.length, 16, s); s.destroy();
+  return L.map((t, i) => { const m = [0, 0, 0]; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) for (let q = 0; q < 3; q++) m[q] += d[((y * L.length + i) * 16 + x) * 4 + q] / 256; return m; });
+}
+function t25GJob(w, tx, ty, old) { const k = GT.k; return { w, tx, ty, k, px: 2 * Math.ceil((GT.S + GT.P * 2) * k / 2), t25: true, gpu: true, done: false, ph: 0, old: old && old.x25 && old.x25.gpu ? old : null, cv: null, g: null }; }
+function t25GTargets(px) {
+  const gl = GLX.gl; if (T25R.fbo && T25R.px === px) return; if (T25R.fbo) { gl.deleteFramebuffer(T25R.fbo); T25R.rb.forEach(b => b && gl.deleteRenderbuffer(b)); T25R.rd.forEach(b => b && gl.deleteFramebuffer(b)); }
+  if (T25R.s0) T25R.s0.destroy(); T25R.s0 = GLX.surface(px, px); T25R.px = px;
+  GLX.raw(() => { const at = gl.COLOR_ATTACHMENT0; T25R.fbo = gl.createFramebuffer(); T25R.rb = [null]; T25R.rd = [null];
+    for (let i = 1; i < 4; i++) { const b = gl.createRenderbuffer(), f = gl.createFramebuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, b); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, px, px); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, b); T25R.rb.push(b); T25R.rd.push(f); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T25R.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, at, gl.TEXTURE_2D, T25R.s0.tex, 0); for (let i = 1; i < 4; i++) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at + i, gl.RENDERBUFFER, T25R.rb[i]);
+    gl.drawBuffers([0, 1, 2, 3].map(i => at + i)); });
+}
+function t25GMask(w, x0, y0, SZ, lo, hi) { // a tile's material masks: digging doesn't change them, so they are drawn and uploaded once, with room for the deepest hole
+  const kit = t25KitOf(w), K = T25R.K, q = 1.25, deep = w.h25 ? Math.min(lo, -74) : lo, y = y0 + Math.floor((deep * K - 2) * q) / q, W = Math.ceil(SZ * q), H = Math.ceil((SZ + ((w.h25 ? hi + 10 : hi) - deep) * K + 5) * q), h = H / q; // on a fixed pixel grid, so a tile looks the same however deep it is dug
+  const near = (a, b, r) => a + r > x0 && a - r < x0 + SZ && b + r > y && b - r < y + h, gl = GLX.gl;
+  const cx = (kit.masks2 ? [1, 2] : [1]).map(i => { const c = T25R.scr[i]; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H); g.setTransform(W / SZ, 0, 0, H / h, -x0 * W / SZ, -y * H / h); return g; });
+  t25Masks(w, cx[0], near, cx[1]);
+  const m = { t: [], r: [x0, y, SZ, h], lo: deep, hi: w.h25 ? hi + 10 : hi, lava: !!kit.emits && kit.emits(w, near), ep: T25R.ep | 0, bytes: W * H * 4 * cx.length }; GLX.texBytes += m.bytes;
+  GLX.raw(() => { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.activeTexture(gl.TEXTURE5);
+    cx.forEach((g, i) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, g.canvas); m.t.push(t); }); });
+  return m;
+}
+function t25GWarm(w) { // with the first view: everything that lies on this map's ground, drawn once very small, so its pictures are built and uploaded now and not in the middle of a run
+  if (t25Hives(w)) t25Floor(); const s = GLX.surface(64, 64), g = s.getContext(), k = 64 / Math.max(w.W, w.H); g.setTransform(k, 0, 0, k, 0, 0); t25Decals(w, g, () => true); GLX.warm(s); s.destroy();
+}
+function t25GPrep(J) { // masks if the tile has none yet, and what lies on the ground
+  const { w, tx, ty, k, px } = J, S = GT.S, P = GT.P, x0 = tx * S - P, y0 = ty * S - P, SZ = S + P * 2, K = T25R.K, f = t25Field(w), t = J.old, X = t && t.x25;
+  if (T25R.w !== w) t25Upload(w);
+  const [lo, hi] = t25Range(f, x0, y0, SZ); J.lo = lo; J.hi = hi; let R = null;
+  if (t) { const X = t.x25; if (X.k === k && !t.full && (X.nh || !lit25Enabled())) R = t25Union(t.dig, t.mk); J.was = { dig: t.dig, mk: t.mk, pend: t.pend, full: t.full }; if (X.mk && !t.full && X.mk.lo <= lo && X.mk.hi >= hi) J.mk = X.mk; t.dig = t.mk = t.pend = null; t.stale = t.full = false; }
+  if (!J.mk) J.mk = t25GMask(w, x0, y0, SZ, lo, hi);
+  // the pixel rectangle to redraw: even, so the half-size maps line up
+  J.r = [0, 0, px, px]; if (R) { const a = v => clamp(Math.floor((v) * k / 2) * 2, 0, px), b = v => clamp(Math.ceil((v) * k / 2) * 2, 0, px); J.r = [a(R[0] - x0), a(R[1] - hi * K - y0), b(R[2] - x0), b(R[3] - lo * K - y0)]; }
+  const [r0, r1, r2, r3] = J.r; J.row = r1; if (r2 <= r0 || r3 <= r1) { J.r[2] = J.r[0]; return; } // the change lies outside this tile after all
+  t25GTargets(px);
+  // decals over the ground this rectangle can show
+  const dk = Math.min(k, 3), X0 = x0 + r0 / k, X1 = x0 + r2 / k, Y0 = y0 + r1 / k + lo * K - 2, Y1 = y0 + r3 / k + hi * K + 2, W = Math.ceil(SZ * dk), need = Math.ceil((SZ + (hi - lo) * K + 5) * dk / 64) * 64;
+  let D = T25R.scr[0]; if (!GLX.isSurface(D) || D.width !== W || D.height < need) { if (GLX.isSurface(D)) D.destroy(); D = T25R.scr[0] = GLX.surface(W, need, { msaa: true }); }
+  const g = D.getContext(), gy = y0 + Math.floor((lo * K - 2) * dk) / dk; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, D.width, D.height); g.setTransform(dk, 0, 0, dk, -x0 * dk, -gy * dk);
+  t25Decals(w, g, (x, y, r) => x + r > X0 && x - r < X1 && y + r > Y0 && y - r < Y1);
+  J.dec = [x0, gy + D.height / dk, W / dk, -D.height / dk]; // upside down: surfaces are the GL way up
+}
+function t25GMarch(J, rows) {
+  const { w, k, px, lo, hi } = J, [r0, , r2, r3] = J.r, f = t25Field(w), D = T25R.scr[0], y1 = Math.min(r3, J.row + rows); GLX.warm(D); GLX.touch(T25R.s0);
+  GLX.raw(gl => { const T = T25R.tex, U = T25R.u, m = J.mk;
+    gl.useProgram(T25R.prog); [['arr0', 0], ['arr1', 1]].forEach(([n, u]) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindTexture(gl.TEXTURE_2D_ARRAY, T[n]); });
+    [T.heat, T.h, D.tex, m.t[0], m.t[1]].forEach((t, i) => { if (t) { gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, t); } });
+    gl.uniform4f(U.uTile, J.tx * GT.S - GT.P, J.ty * GT.S - GT.P, k, px); gl.uniform1f(U.uK, T25R.K); gl.uniform2f(U.uZ, lo, hi); gl.uniform3f(U.uSun, ...V25.SUN); gl.uniform1f(U.uFS, T25R.F); gl.uniform2f(U.uWH, f.nx, f.ny); gl.uniform4f(U.uMR, ...m.r); gl.uniform4f(U.uMD, ...J.dec);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T25R.fbo); gl.viewport(0, 0, px, px); gl.enable(gl.SCISSOR_TEST); gl.scissor(r0, px - y1, r2 - r0, y1 - J.row); gl.drawArrays(gl.TRIANGLES, 0, 3); });
+  J.row = y1; GLX.stats.passes++;
+}
+function t25GLand(J) { // the finished rectangle into the tile's own pictures
+  const { w, tx, ty, k, px, lo, hi } = J, S = GT.S, P = GT.P, x0 = tx * S - P, y0 = ty * S - P, [r0, r1, r2, r3] = J.r, O = J.old && J.old.x25, same = O && O.k === k;
+  const X = J.x25 = { gpu: true, k, mk: J.mk, lava: J.mk.lava, strips: hi > lo ? t25Strips(w, x0 + P, y0 + P, S, lo, hi) : [], cv: null, nh: null, em: null, oc: null }, s0 = T25R.s0;
+  if (typeof t25Litter === 'function') { const g = s0.getContext(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; t25Litter(w, g, k, x0, y0, S + P * 2); } GLX.warm(s0);
+  const part = r2 - r0 < px || r3 - r1 < px, out = [];
+  const to = (n, i, on, half) => { let s = same ? O[n] : null; if (!on) return; if (s) O[n] = null; else { s = t25Surf(half ? px / 2 : px); if (part) { const g = s.getContext(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px); } } X[n] = s; GLX.touch(s); out.push([i, s, half ? 2 : 1]); };
+  to('cv', 0, true); to('nh', 1, lit25Enabled(), true); to('em', 2, X.lava, true); to('oc', 3, X.strips.length > 0);
+  GLX.raw(gl => { for (const [i, s, h] of out) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, i ? T25R.rd[i] : s0.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, s.fbo); gl.blitFramebuffer(r0, px - r3, r2, px - r1, r0 / h, (px - r3) / h, r2 / h, (px - r1) / h, gl.COLOR_BUFFER_BIT, h > 1 ? gl.LINEAR : gl.NEAREST); GLX.stats.passes++; } });
+  for (const o of out) GLX.warm(o[1]); // mip chains now, one tile a frame, not all at once when a row of tiles scrolls into view
+  J.cv = X.cv; if (O && O.mk === J.mk) O.mk = null; if (O) t25Free(O);
+}
+function t25GStep(J) {
+  const px = J.px;
+  if (!J.ph) { t25GPrep(J); J.ph = 1; if (J.r[2] <= J.r[0]) { J.x25 = null; return J.done = true; } if ((J.r[2] - J.r[0]) * (J.r[3] - J.r[1]) > px * px * 0.5) return false; } // a small patch is drawn at once
+  if (J.row < J.r[3]) { t25GMarch(J, Math.ceil(px * px * (J.hi - J.lo > 0.5 ? 0.5 : 1) / (J.r[2] - J.r[0]))); return false; }
+  t25GLand(J); return J.done = true;
+}
+function t25GDone(J) { // a finished job into the map
+  const t = J.old, X = J.x25;
+  if (t) { if (X) { t.cv = X.cv; t.k = J.k; t.x25 = X; } }
+  else if (X) GT.map.set(J.key, { cv: X.cv, k: J.k, used: GT.frame, stale: !!J.stale, full: !!J.stale, tx: J.tx, ty: J.ty, x25: X, pend: J.pend, mk: J.pend ? J.pend.reduce((m, s) => t25Union(m, t25MarkBox(s)), null) : null });
+}
+function t25GDrop(J) { // left behind before it was finished: the tile still owes what the job was for
+  const t = J.old, q = J.was; if (J.mk && !(t && t.x25 && t.x25.mk === J.mk)) t25MaskFree(J.mk);
+  if (t && q) { t.stale = true; t.dig = t25Union(t.dig, q.dig); t.mk = t25Union(t.mk, q.mk); t.full = t.full || q.full; if (q.pend) t.pend = q.pend.concat(t.pend || []); }
+}
+const t25MarkBox = s => { const r = s.r * 1.5 + 2; return [s.x - r, s.y - r, s.x + r, s.y + r]; };
 /* Where the surface hides ground behind it: per 16-unit column, runs of hidden ground with the y of the edge that hides them. */
 function t25Strips(w, x0, y0, S, lo, hi) {
   const K = T25R.K, out = [], C = 16;
@@ -343,22 +493,22 @@ function t25Strips(w, x0, y0, S, lo, hi) {
 }
 
 /* ---------- drawing ---------- */
-function t25Marks(w) { // scorch, craters and prints left since a tile was baked: the tile in view that has waited longest, one a frame
-  let t = null; for (const q of GT.map.values()) if (q.pend && q.used === GT.frame && (!t || (q.pend[0].n25 || 0) < (t.pend[0].n25 || 0))) t = q;
+function t25Marks(w) { // scorch, craters and prints left since a tile was baked: the tile in or next to the view that has waited longest, one a frame
+  let t = null; for (const q of GT.map.values()) if (q.pend && q.used >= GT.frame - 1 && !(GT.job && GT.job.gpu && GT.job.old === q) && (!t || (q.pend[0].n25 || 0) < (t.pend[0].n25 || 0))) t = q;
   if (!t) return;
   const g = t.cv.getContext('2d'), k = t.k, x0 = t.tx * GT.S - GT.P, y0 = t.ty * GT.S - GT.P;
   for (const s of t.pend) { g.setTransform(k, 0, 0, k, -x0 * k, -(y0 + t25At(w, s.x, s.y) * T25R.K) * k); t25Scar(w, g, s); }
   t.pend = null;
 }
 function t25TileDraw(t, tx, ty) { // right after the tile's colour (drawGround): its normals for the light pass, its glow, its strips into the queue
-  const X = t.x25; if (!X) return; const S = GT.S, P = GT.P, hk = X.nh ? X.nh.width / (S + P * 2) : 1, x = tx * S - 0.5, y = ty * S - 0.5;
+  const X = t.x25; if (!X) return; const S = GT.S, P = GT.P, hk = X.gpu ? X.k / 2 : X.nh ? X.nh.width / (S + P * 2) : 1, x = tx * S - 0.5, y = ty * S - 0.5;
   if (X.nh) { const c = lit25Ctx(ctx); if (c) c.drawImage(X.nh, (P - 0.5) * hk, (P - 0.5) * hk, (S + 1) * hk, (S + 1) * hk, x, y, S + 1, S + 1); }
   if (X.em) { const op = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (t25KitOf(G.world).emK ?? 1) * (0.16 + 0.1 * Math.sin(G.t * 1.3 + tx) + 0.05 * Math.sin(G.t * 3.1 + ty * 2)); t25Em(ctx, X, tx, ty); ctx.globalAlpha = 1; ctx.globalCompositeOperation = op; }
   if (X.oc) for (const s of X.strips) V25Q.add(s.key, t25Strip, X, s);
 }
-function t25Em(g, X, tx, ty) { const S = GT.S, P = GT.P, k = X.em.width / (S + P * 2); g.drawImage(X.em, P * k, P * k, S * k, S * k, tx * S, ty * S, S, S); }
+function t25Em(g, X, tx, ty) { const S = GT.S, P = GT.P, k = X.gpu ? X.k / 2 : X.em.width / (S + P * 2); g.drawImage(X.em, P * k, P * k, S * k, S * k, tx * S, ty * S, S, S); }
 function t25Strip(X, s) {
-  const p = G.player, P = GT.P, S = GT.S, k = X.oc.width / (S + P * 2), hid = p && !p.dead && p.y < s.key && Math.abs(p.x - s.x - 8) < 44 && p.y - t25At(G.world, p.x, p.y) * T25R.K > s.y - 14 && p.y > s.key - s.d - 30;
+  const p = G.player, P = GT.P, S = GT.S, k = X.gpu ? X.k : X.oc.width / (S + P * 2), hid = p && !p.dead && p.y < s.key && Math.abs(p.x - s.x - 8) < 44 && p.y - t25At(G.world, p.x, p.y) * T25R.K > s.y - 14 && p.y > s.key - s.d - 30;
   s.fa += ((hid ? V25.FADE_A : 1) - s.fa) * 0.12;
   const tx = Math.floor(s.x / S) * S - P, ty = Math.floor((s.y + 0.01) / S) * S - P; ctx.globalAlpha = s.fa;
   ctx.drawImage(X.oc, (s.x - tx) * k, (s.y - ty) * k, s.w * k, s.h * k, s.x, s.y, s.w, s.h); ctx.globalAlpha = 1;
@@ -371,7 +521,7 @@ function t25Bare() {
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, N, N);
   const s = document.createElement('canvas'); s.width = s.height = 16; const sg = s.getContext('2d', { willReadFrequently: true }); sg.imageSmoothingQuality = 'high';
   const mean = cv => { sg.clearRect(0, 0, 16, 16); sg.drawImage(cv, 0, 0, 16, 16); const d = sg.getImageData(0, 0, 16, 16).data, m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let q = 0; q < 3; q++) m[q] += d[i + q] / 256; return m; };
-  const from = mean(c), tiles = [...GT.map.values()].slice(0, 24).map(t => mean(t.cv)), I = g.getImageData(0, 0, N, N), D = I.data;
+  const some = [...GT.map.values()].slice(0, 24), from = mean(c), tiles = some.length && some[0].x25 && some[0].x25.gpu ? t25GMeans(some) : some.map(t => mean(t.cv)), I = g.getImageData(0, 0, N, N), D = I.data;
   for (let q = 0; q < 3; q++) { const L = tiles.map(m => m[q]).sort((a, b) => a - b), k = L.length ? clamp(L[L.length >> 1] / Math.max(1, from[q]), 0.4, 2.2) : 0.88; for (let i = q; i < D.length; i += 4) D[i] *= k; } // the middle one: lava and pits don't count
   g.putImageData(I, 0, 0); return T25R.bare = c;
 }

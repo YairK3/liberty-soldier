@@ -23,13 +23,14 @@ function navBegin() {
   for (const g of G.gas) danger.push(g);
 }
 
-function navBlocked(x, y, r, avoid) {
+/* solids, emps and danger: navSearch passes only what is near its window */
+function navBlocked(x, y, r, avoid, solids = NAV.solids, emps = EMP.list, danger = NAV.danger) {
   if (x < r || y < r || x > G.world.W - r || y > G.world.H - r) return true;
   if (G.world.h25 && !H25.climb && h25Solid(x, y, r - 3)) return true; // 2.5D cliffs (04j)
   for (const b of rocksAt(x, y)) if (d2(x, y, b.x, b.y) < (b.r * .95 + r) ** 2) return true;
-  for (const b of NAV.solids) if (d2(x, y, b.x, b.y) < (b.r + r) ** 2) return true;
-  for (const e of EMP.list) if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return true;
-  if (avoid) for (const f of NAV.danger) if (d2(x, y, f.x, f.y) < (r + f.r) ** 2) return true;
+  for (const b of solids) if (d2(x, y, b.x, b.y) < (b.r + r) ** 2) return true;
+  for (const e of emps) if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return true;
+  if (avoid) for (const f of danger) if (d2(x, y, f.x, f.y) < (r + f.r) ** 2) return true;
   return false;
 }
 
@@ -62,6 +63,9 @@ function navSearch(a, tx, ty, avoid) {
   let best = NAV_CENTER, score = d2(a.x, a.y, tx, ty), tail = 1;
   const side = a.side * w, steps = [side, -side, 1, -1];
   const x0 = a.x - (w >> 1) * NAV_STEP, y0 = a.y - (w >> 1) * NAV_STEP;
+  const far = (w >> 1) * NAV_STEP * Math.SQRT2 + a.r + 3, near = o => d2(a.x, a.y, o.x, o.y) < (far + o.r) ** 2; // the window's corner plus the body
+  const solids = NAV.solids.filter(near), danger = avoid ? NAV.danger.filter(near) : solids;
+  const emps = EMP.list.filter(e => e.hp > 0 && empDist2(e, a.x, a.y) < (far + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2);
   for (let head = 0; head < tail && score > 144; head++) {
     const i = queue[head];
     for (const step of steps) {
@@ -69,7 +73,7 @@ function navSearch(a, tx, ty, avoid) {
       if (parent[j] !== -1 || Math.abs(j % w - i % w) > 1) continue;
       parent[j] = i;
       const x = x0 + j % w * NAV_STEP, y = y0 + Math.floor(j / w) * NAV_STEP;
-      if (navBlocked(x, y, a.r + 1, avoid)) continue;
+      if (navBlocked(x, y, a.r + 1, avoid, solids, emps, danger)) continue;
       queue[tail++] = j;
       const cost = d2(x, y, tx, ty);
       if (cost < score) { score = cost; best = j; }

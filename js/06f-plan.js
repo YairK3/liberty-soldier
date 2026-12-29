@@ -109,6 +109,8 @@ function planMain(level) {
   const pick = L => { const r = mulberry32((L * 24593) ^ 0x71a9), pool = (NEW_MAINS[factionFor(L)] || []).filter(id => ok(id, factionFor(L))); return r() > 0.28 || !pool.length ? null : pool[(r() * pool.length) | 0]; };
   const id = pick(level); return level % 7 && id !== pick(level - 1) ? id : null;
 }
+/* the plan's own words for a mission, only in the first sector (later ones have no names) */
+function planName(level) { return !G.daily && !G.elite && !G.arcade && CAMP_PLAN[level - 1] || null; }
 /* how many nests still have to go before extraction opens */
 function nestNeed(w) { return w.nestFree ? 0 : Math.min(w.nests.length, w.nestNeed == null ? 99 : w.nestNeed); }
 function nestsToGo() { const w = G.world; return Math.max(0, nestNeed(w) - (w.nests.length - nestsLeft())); }
