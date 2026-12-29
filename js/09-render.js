@@ -785,7 +785,7 @@ function drawPlayer(p) {
   { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(90,230,255,.35)'; ctx.beginPath(); ctx.ellipse(6, 0, 3.4, 5.6, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go; } // visor glow
   { const gt = (G.t * 0.45 + p.walk * 0.05) % 1.6; if (gt < 0.5) { ctx.fillStyle = 'rgba(255,255,255,' + Math.sin(gt / 0.5 * Math.PI) * 0.95 + ')'; ctx.fillRect(4.6, -4 + gt / 0.5 * 7, 1.6, 1.2); } } // visor glint
   } // end procedural soldier body
-  { const cr = carrying(); if (cr === G.world.blackbox) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } else if (cr && cr.shell) drawShellHeld(); else if (cr && cr.sheet) siteHeld(); else if (cr) drawCell(-14, 0, 0.8); } // carrying the black box or a power cell
+  { const cr = carrying(); if (cr === G.world.blackbox) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } else if (cr && cr.shell) drawShellHeld(); else if (cr && cr.held) cr.held(-14, 0); else if (cr && cr.sheet) siteHeld(); else if (cr) drawCell(-14, 0, 0.8); } // carrying the black box or a power cell
   if (CM.ready) { // holding the beacon
     ctx.fillStyle = 'rgb(' + catRgb(CM.ready) + ')'; ctx.beginPath(); ctx.arc(6, -10, 3.6, 0, TAU); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(6, -10, 1.5, 0, TAU); ctx.fill();

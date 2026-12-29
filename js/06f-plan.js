@@ -16,6 +16,7 @@
      done(w), done3(w), win(w)  'main': finished?; progress 0..3; debug: finish it now
      interact(w, p)             E pressed; true = used
      carried(w)                 the thing in the soldier's hands, or null (it needs .carried, .x, .y, .cool, .dropped)
+     carryUse(w, p)             E pressed with full hands, before the thing is put down; true = used
      bullet(w, b), blast(w, x, y, r, dmg)  a non-enemy round at (b.x, b.y): true = stopped; any explosion
      foeBullet(w, b)            an enemy round: true = stopped
      kill(w, a)                 an enemy died

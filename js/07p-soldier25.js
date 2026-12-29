@@ -67,7 +67,7 @@ function pl25Soldier(p) {
   const front = sa > 0.05, cape = () => { const f = clamp(L.cape + Math.sin(G.t * (3 + L.cape * 3)) * (0.18 + L.cape * 0.14), 0, 4), f0 = Math.floor(f), t = f - f0, n0 = SOL25_CAPE[f0]; if (pl25Ok(n0)) pl25Cell(n0, i, bx, by, bob, col);
     if (t > 0.05 && f0 < 4 && pl25Ok(SOL25_CAPE[f0 + 1])) { const q = P.a; P.a = q * t; P.nh = false; pl25Cell(SOL25_CAPE[f0 + 1], i, bx, by, bob, col); P.a = q; P.nh = true; } };
   const pack = () => { const cr = carrying(), id = cr === G.world.blackbox && cr ? 'blackbox' : p.pack ? p.pack.id : 'field', n = 'kit-pack-' + id; if (pl25Ok(n)) pl25Cell(n, i, bx, by, bob, col);
-    if (cr && cr !== G.world.blackbox) { const o = cr.shell ? 'prop-shell' : cr.sheet || 'obj-core'; if (pl25Ok(o)) pl25Cell(o, cr.sheet ? i : cr.shell ? pl25Yaw(a + Math.PI / 2, 16) : Math.floor(G.t * 6) % 8, bx - ca * 15, by - sa * 15, bob + (cr.shell ? 36 : 22), null, cr.shell ? 1 : 0.85); } };
+    if (cr && cr.held) { if (!P.shade) cr.held(bx - ca * 13, (by - sa * 13) * V25.KY - (bob + 26) * V25.KZ); } else if (cr && cr !== G.world.blackbox) { const o = cr.shell ? 'prop-shell' : cr.sheet || 'obj-core'; if (pl25Ok(o)) pl25Cell(o, cr.sheet ? i : cr.shell ? pl25Yaw(a + Math.PI / 2, 16) : Math.floor(G.t * 6) % 8, bx - ca * 15, by - sa * 15, bob + (cr.shell ? 36 : 22), null, cr.shell ? 1 : 0.85); } };
   if (front) { cape(); pack(); } // facing the camera: what hangs on his back is behind him
   pl25Cell(legs, li, 0, 0, 0, col); pl25Cell(body, i, bx, by, bob, col);
   const drawGun = () => { // recoil slides it back into the shoulder, a reload dips it and swings the muzzle off line
