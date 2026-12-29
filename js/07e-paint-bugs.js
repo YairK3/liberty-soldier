@@ -13,7 +13,7 @@ function swFiles(biome) {
 }
 const PBX = { wing: 256, wingW: 1.1, wingRoot: [0.3364, 0.0455], shield: 192, shieldW: 3.6, mound: 256, moundW: 3, moundG: 128, bile: 256 };
 function swOk(t) { const L = SWL.types[t]; return !!(L && SWT[t] && paintOn() && pimg('sw-' + t + '-f') && pimg('sw-' + t + '-x') && (!L.r || pimg('sw-' + t + '-r')) && pimg('sw-legs-' + SWT[t].legs)); }
-function pBugOk(t) { return swOk(t); } // 08-fx: painted bugs carry their own glow
+function pBugOk(t) { return (P25.on && (t === 'flyer' ? pimg('sw25-flyer25') : sw25Ok(t))) || swOk(t); } // 08-fx: painted bugs carry their own glow
 function pSilCell(key, im, sx, sy, c, h) { // white silhouette of one atlas cell, for the hurt flash (cached, bounded)
   if (!h) h = c; const cache = PAINT.sil;
   let s = cache.get(key);

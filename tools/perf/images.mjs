@@ -54,6 +54,7 @@ for (let run = 1; run <= +opt('runs', 2); run++) {
     ['heron', "G.extractT = 3; G.world.extract.x = G.player.x + 200; G.world.extract.y = G.player.y; G.phase = 'exfil'; __go('heron', 6)"]];
   for (const [tag, code] of steps) try { await page.evaluate(code); } catch (e) { console.log('  step ' + tag + ' failed: ' + e.message.split('\n')[0]); }
   const L = await page.evaluate(() => __up.L);
+  if (view === '25d') console.log(`run ${run} asked for in play, not on the mission's list: ` + (await page.evaluate(() => Object.keys(PAINT.img).filter(n => ART25.names && !ART25.names.has(n) && n !== 'scorch').join(', ')) || 'none'));
   for (const tag of ['load', 'drop', ...new Set(steps.map(s => s[0]))]) { const l = L.filter(u => u.tag === tag), pic = l.filter(u => u.kind === 'HTMLImageElement' || (u.kind === 'ImageBitmap' && u.w * u.h > 65536)), big = [...l].sort((a, b) => b.ms - a.ms);
     console.log(`run ${run} ${tag.padEnd(7)} uploads ${String(l.length).padStart(4)}, ${l.reduce((s, u) => s + u.mb, 0).toFixed(0).padStart(5)} MB, ${l.reduce((s, u) => s + u.ms, 0).toFixed(0).padStart(6)} ms; sheets ${String(pic.length).padStart(3)}, ${pic.reduce((s, u) => s + u.mb, 0).toFixed(0).padStart(5)} MB; longest ${big[0] ? big[0].ms.toFixed(0) + ' ms ' + big[0].n + ' ' + big[0].w + 'x' + big[0].h : '-'}`);
     if (why && tag !== 'load' && tag !== 'drop') console.log('   ' + l.filter(u => u.mb > 0.5).map(u => u.n + ' ' + u.mb.toFixed(0) + 'MB ' + u.ms.toFixed(0) + 'ms ' + u.kind[0]).join(', ')); }
