@@ -77,7 +77,7 @@ function tactSquad(a) {
   TACT.squads.push(s); return s;
 }
 function tactUnit(a) {
-  return a.tc = { sq: null, role: 'press', roleT: 0, side: 0, ang: NaN, arr: false, arrT: 0, tok: false, tokT: 0, shotT: 0, ask: 0, askT: -9, cov: null, covS: { x: 0, y: 0, px: 0, py: 0, t: 0 }, covT: 0, covPX: 0, covPY: 0, covR: 0, out: false, outT: 0, tokW: 0, lastF: -9, turned: false,
+  return a.tc = { sq: null, role: 'press', roleT: 0, side: 0, ang: NaN, arr: false, arrT: 0, tok: false, tokT: 0, shotT: 0, ask: 0, askT: -9, cov: null, covS: { x: 0, y: 0, px: 0, py: 0, t: 0 }, covT: 0, covPX: 0, covPY: 0, covR: 0, covA: 0, out: false, outT: 0, tokW: 0, lastF: -9, turned: false,
     hx: NaN, hy: NaN, spd: 1, R: 0, kind: tactKindOf(a), gx: a.x, gy: a.y, gT: 0, ok: false, dir: 0, chkT: 0, chkA: 0, chkX: 0, chkY: 0, failT: 0, backT: 0, bx: 0, by: 0, job: false, u: null };
 }
 function tactKindOf(a) { const P = tactP(); return (P.kind && P.kind(a)) || (a.d.sp && typeof a.d.sp.tact === 'string' && a.d.sp.tact) || TACT_KIND[a.type] || 'melee'; }
@@ -222,7 +222,7 @@ function tactHurt(a) { return !tdHeavy(a) && a.hp < a.max * 0.35; }
 /* a.los of a hunting unit only reaches 420 (awareness, 04i); machines look farther (mlos), and lobbed shots need no view */
 function tactSee(a) { return !!(a.los || (a.mlos && a.aggro)); }
 function tactLobs(a) { return a.type === 'spewer' || a.type === 'levy'; }
-function tactReach(a) { return a.d.mach || tactLobs(a) ? 560 : 400; } // farther than this it can't fight from cover
+function tactReach(a) { return clamp((a.d.keep || 0) + 40, 400, 520); } // cover farther out than this is no use: he'd be shot at from off the screen
 function tactSoldierHigh(s) { return !!G.world.h25 && h25Above(G.player.x, G.player.y, s.x, s.y) >= S25.HIGH; }
 function tactStrike(s) { s.goT = TACT.t; }
 /* falling back: to the nearest friends away from the soldier, else straight away from him */
@@ -396,6 +396,7 @@ function tactUseCover(a, c, p, dist, sp) {
   if (!v) { if (c.ang !== c.ang) tactAngle(a, c, 'support', 0); return false; }
   if (dist < 120) return false; // he is on top of it: fight
   if (d2(v.x, v.y, p.x, p.y) > (tactReach(a) + 25) ** 2) { c.cov = null; c.covT = t + 0.8; return false; } // he has moved off: after him
+  if (t - Math.max(c.tokT, c.covA) > 6) { c.cov = null; c.covT = t + 4; return false; } // no attack in 6 s: this is no good, go and find him
   const ready = a.atkT <= 0.35 && !(c.tokW > t) && (c.tok || TACT.n[c.kind] < TACT.cap[c.kind]); // no use standing in the open without a turn to shoot
   if (c.out) { if (a.atkT > 0.6 || t > c.outT) { c.out = false; } }
   else if (ready && d2(a.x, a.y, v.x, v.y) < 40 * 40) { c.out = true; c.outT = t + 2.6; }
@@ -464,7 +465,7 @@ function tactJobs(p) {
       else { // the place to shoot from: a step to the side (nearer side first), then a longer one
         const d = Math.hypot(p.x - x, p.y - y) || 1, ux = (p.x - x) / d, uy = (p.y - y) / d, rr = j.oy[j.i], k = j.ph - 1, sd = (k & 1 ? -1 : 1) * a.side, o = rr + a.r + (k < 2 ? 8 : 30), f = k < 2 ? 10 : 34;
         const px = x - uy * sd * o + ux * f, py = y + ux * sd * o + uy * f;
-        if (tactOpen(px, py, a.r) && tactClear(px, py)) { const v = c.covS; v.x = x; v.y = y; v.px = px; v.py = py; c.cov = v; c.covPX = p.x; c.covPY = p.y; c.covR = rr; end = true; }
+        if (tactOpen(px, py, a.r) && tactClear(px, py)) { const v = c.covS; v.x = x; v.y = y; v.px = px; v.py = py; if (!c.cov) c.covA = TACT.t; c.cov = v; c.covPX = p.x; c.covPY = p.y; c.covR = rr; end = true; }
         else if (++j.ph > 4) { j.ph = 0; j.i++; }
       }
     }
