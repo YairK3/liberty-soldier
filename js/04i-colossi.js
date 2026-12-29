@@ -16,9 +16,9 @@
    lanes, rings and the boss health bar), 10-hud (coloCard, coloBrief, ocIcon), 11-main musicMood (boss music via a.big).
    Debug/tests: spawnColossus(kind, x, y); window.__colossus = 'worm' | 'foundry' | 'fermata' | 'off' forces or blocks it. */
 const COLO = {
-  worm: { name: 'Diapason', fac: 'bugs', col: '#ff8a3a', hp: 7000, segs: 11, gap: 30, segR: 23, headR: 30, H: 140, lane: 820, arcSpd: 380, dig: 230, tell: 1.5, dmg: 55,
+  worm: { name: 'Diapason', fac: 'bugs', col: '#ff8a3a', hp: 19000, segs: 11, gap: 30, segR: 23, headR: 30, H: 140, lane: 820, arcSpd: 380, dig: 230, tell: 1.5, dmg: 55,
     tip: 'Optional. A huge burrowing worm. Watch the ground: move out of the red lane. Shoot its mouth and the glowing joints with heavy weapons and explosives.' },
-  foundry: { name: 'Escheat', fac: 'tithe', col: '#ff5a48', hp: 8500, r: 54, speed: 34, turn: 0.35, gunHp: 1600, gap: 17, dmg: 34,
+  foundry: { name: 'Escheat', fac: 'tithe', col: '#ff5a48', hp: 19000, r: 54, speed: 34, turn: 0.35, gunHp: 1600, gap: 17, dmg: 34,
     tip: 'Optional. A walking factory that drops Bailiff squads. Shoot off its chin gun, hit the belly while it is open or the core at the back. Explosives at the legs.' },
   fermata: { name: 'Fermata', fac: 'coda', col: '#d68cff', hp: 6000, r: 46, H: 70, speed: 60, dmg: 14, shieldR: 520,
     tip: 'Optional. A hovering conductor that keeps nearby Coda shields full. Its shell opens after each volley: hit it then.' },
@@ -81,8 +81,8 @@ function spawnColossus(kind, x, y) {
     B.head = coloPart(B, 'head', d.headR); B.head.big = true;
     for (let i = 0; i < d.segs; i++) coloPart(B, 'seg', d.segR - Math.max(0, i - d.segs + 4) * 2.5).k = i + 1;
     for (const a of B.parts) a.under = true;
-    B.s = 0; B.ux = 1; B.uy = 0; B.ex = x; B.ey = y; B.trail = [];
-    if (typeof d25Preload === 'function') d25Preload(); // 2.5D art (09b-diapason25), only with the 2.5D view on
+    B.s = 0; B.ux = 1; B.uy = 0; B.ex = x; B.ey = y; B.trail = []; wormInit(B);
+    wtopPreload(); if (typeof d25Preload === 'function') d25Preload(); // the painted worm: 04i-worm top-down, 2.5D art (09b-diapason25), only with the 2.5D view on
   } else if (kind === 'foundry') {
     B.body = coloPart(B, 'body', d.r); B.body.big = true;
     B.legs = []; B.feet = []; B.lift = [0, 0, 0, 0];
@@ -122,20 +122,24 @@ function coloWake(B, why) {
 function coloArmour(a, kx, ky) {
   const B = a.colo, r = a.role;
   if (B.stag > 0 && r !== 'gun') return [1, BOSS_K.stagMul, 'crit']; // staggered (04i-bosskit)
-  if (r === 'head') return B.state === 'rear' ? [2, 1.8, 'crit'] : [3, 1.5, 'crit']; // the mouth: wide open while it rears
+  if (r === 'head') return B.gape ? [1, 2, 'crit'] : B.state === 'rear' || B.state === 'song' ? [2, 1.8, 'crit'] : [3, 1.5, 'crit']; // the mouth: wide open while it rears, more so as the maw
+  if (r === 'seg' && B.broke && B.broke[a.k]) return [1, 1.4, 'crit']; // a cracked plate: anything hurts it
   if (r === 'seg') return coloGlow(B, a.k) > 0.55 ? [2, 1.3, 'crit'] : [4, 0.5, 'hit']; // a glowing joint, or plate (plates soak half, so one blast across many segments isn't a multi-kill)
-  if (r === 'leg') return [3, 0.3, 'hit'];
+  if (r === 'leg') return [3, 0.3, 'hit']; // the leg itself wears down in foundryLegHit
   if (r === 'gun') return [2, 1, 'hit'];
   if (r === 'body') {
     if (B.open > 0) return [1, 1.5, 'crit']; // belly open while it drops troops
     const off = Math.abs(angDiff(B.ang, Math.atan2(-ky, -kx)));
     if (off > Math.PI * 0.75) return [2, 1.3, 'crit']; // the hot core at the back: needs a gun that pierces light armour
-    return off < Math.PI / 3 ? [4, 1, 'hit'] : [3, 1, 'hit'];
+    if (B.phase >= 3 && off > Math.PI * 0.36) return [2, 1.2, 'crit']; // Foreclosure: the core glows through the flanks
+    if (B.beamOn && off < 0.6) return [3, 1.3, 'crit']; // straight into the furnace mask while it burns
+    if (off < Math.PI / 3) return B.brittle > 0 ? [2, 1, 'hit'] : [4, 1, 'hit']; // the front plate; frozen by a coolant tank (06f) it cracks like tin
+    return [3, 1, 'hit'];
   }
   if (r === 'shell') return B.open > 0 ? [0, 1.8, 'crit'] : [4, 1, 'hit'];
   return [3, 1, 'hit'];
 }
-function coloGlow(B, k) { return 0.5 + 0.5 * Math.sin(B.t * 3.2 - k * 0.9); } // a wave of light runs down the joints
+function coloGlow(B, k) { return wormGlow(B, k); } // a wave of light runs down the joints
 function coloHit(a, dmg, kx, ky, quiet, pen) {
   const B = a.colo;
   if (!B || B.dead || a.under || a.hp <= 0) return 'bounce';
@@ -143,7 +147,7 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
   let kind = am[2], f = am[1];
   if (B.stag > 0) f = Math.max(f, BOSS_K.stagMul); // staggered: open everywhere
   if (pen == null) pen = 3; // fire, lasers, pod crush: treated as a medium-heavy hit
-  dmg = Math.min(dmg, 2500); // a pod lands on a part: big, not a one-shot
+  BOSS_BLAST.tick = !!quiet; dmg = Math.min(dmg, 2500); // a pod lands on a part: big, not a one-shot
   if (pen < arm) { f *= 0.08; kind = 'bounce'; } // small arms barely scratch it
   else if (pen === arm) { f *= 0.5; if (kind !== 'crit') kind = 'half'; }
   const dealt = dmg * f;
@@ -164,7 +168,9 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
     }
     return kind;
   }
-  if (bossHurt(B, bossBlast(B, dealt))) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
+  const wound = bossBlast(B, dealt); if (a.role === 'seg') wormWound(B, a, wound); // plates crack (04i-worm)
+  const more = a.role === 'leg' ? foundryLegHit(B, a.k, dmg, pen) : 0; // legs wear down (04i-foundry)
+  if (bossHurt(B, wound + more)) coloDown(B, kx, ky); // 04i-bosskit: phases, and one wound per blast
   return kind;
 }
 
@@ -212,7 +218,7 @@ function updateColossi(dt) {
       }
     }
     bossTick(B, dt);
-    if (B.kind === 'worm') updateWorm(B, dt, p, alive);
+    if (B.kind === 'worm') { arenaLure(B); updateWorm(B, dt, p, alive); } // a running thumper draws it (06f)
     else if (B.kind === 'foundry') updateFoundry(B, dt, p, alive);
     else updateFermata(B, dt, p, alive);
     for (const a of B.parts) if (a.hp > 0) n++;
@@ -314,7 +320,7 @@ function coloBrief(objRow) {
 
 /* ---------- a campaign path's final boss (main objective 'boss', 06b) ---------- */
 const BOSS_TIP = {
-  worm: 'Final boss. The Diapason tunnels under you: leave the red lane, then hit its mouth and the glowing joints with heavy weapons.',
+  worm: 'Final boss. The Diapason tunnels under you: leave marked ground and dive through its rings. Hit its mouth and glowing joints, crack its plates, and throw a grenade down its open jaws.',
   foundry: 'Final boss. The Escheat walks and drops Bailiff squads: shoot off its chin gun, hit the open belly or the core at the back.',
   fermata: 'Final boss. The Fermata keeps Coda shields full: hit its shell while it is open.',
 };
@@ -323,7 +329,7 @@ function bossCard(card) {
   const w = G.world, c = w.colo; if (!c) return '';
   const B = (G.colossi || [])[0], name = 'KILL THE ' + bossName(w).toUpperCase();
   if (c.dead) return card('o ok colo', name, '✔');
-  return card('o colo' + (B && B.awake ? ' act' : ''), name, '', B && B.awake ? 'Final boss · heavy weapons' : 'Final boss · its lair is marked', B && B.hp < B.max ? B.hp / B.max : null);
+  return card('o colo' + (B && B.awake ? ' act' : ''), name, '', arenaHint(B) || B && B.awake ? arenaHint(B) || 'Final boss · heavy weapons' : 'Final boss · its lair is marked', B && B.hp < B.max ? B.hp / B.max : null);
 }
 function bossBrief(objRow) {
   const c = G.world.colo; if (!c) return '';
@@ -339,16 +345,11 @@ function drawColoGround(vis) {
     if (B.kind === 'worm') {
       if (typeof is25d === 'function' && is25d() && d25Ground(B, vis)) continue; // 09b-diapason25: the 2.5D worm
       if (B.dead) continue;
-      if (!coloSurfaced(B) && vis(B.x, B.y, 120)) drawWormMound(B);
-      if (coloSurfaced(B)) { // holes where it went in and comes out, and the shadows of the body
-        const L = B.d.lane;
-        for (const s of [0, L]) { const hx = B.ex + B.ux * s, hy = B.ey + B.uy * s; if (!vis(hx, hy, 60)) continue; ctx.fillStyle = 'rgba(20,12,6,.75)'; ctx.beginPath(); ctx.ellipse(hx, hy, 34, 26, B.ang, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(120,90,60,.6)'; ctx.lineWidth = 4; ctx.stroke(); }
-        for (const a of B.parts) if (!a.under) coloShadow(a.gx + a.h * 0.15, a.gy + a.h * 0.08, a.r * (1.1 - a.h / B.d.H * 0.35), a.r * (0.7 - a.h / B.d.H * 0.25), 0.35 - a.h / B.d.H * 0.15);
-      }
+      drawWormGround(B, vis); // 04i-worm: mound, pit, holes, shadow
     } else if (B.kind === 'foundry') {
       if (typeof is25d === 'function' && is25d() && e25Ground(B, vis)) continue; // 09b-escheat25: the 2.5D foundry
       if (!vis(B.x, B.y, 160)) continue;
-      coloShadow(B.x + 16, B.y + 22, 92, 70, B.dead ? 0.25 : 0.38);
+      foundryShadow(B);
       if (B.dead) drawFoundry(B, true);
     } else if (B.kind === 'fermata') {
       if (!vis(B.x, B.y, 120)) continue;
@@ -361,7 +362,7 @@ function drawColoGround(vis) {
 function drawColoAir(vis) {
   for (const B of G.colossi || []) {
     if (B.kind === 'worm') { if (typeof is25d === 'function' && is25d() && d25Air(B, vis)) continue; if ((coloSurfaced(B) || (B.dead && B.deadT < 30)) && B.parts.some(a => vis(a.gx || a.x, a.gy || a.y, 120))) drawWorm(B); }
-    else if (B.kind === 'foundry') { if (typeof is25d === 'function' && is25d() && e25Air(B, vis)) continue; if (!B.dead && vis(B.x, B.y, 170)) drawFoundry(B, false); }
+    else if (B.kind === 'foundry') { if (typeof is25d === 'function' && is25d() && e25Air(B, vis)) continue; drawFoundryAir(B, vis); }
     else if (!B.dead || !B.crashed) { if (vis(B.x, B.y, 140)) drawFermata(B); }
   }
 }
@@ -384,34 +385,15 @@ function coloLights(L, E) {
     if (B.kind === 'worm' && typeof is25d === 'function' && is25d() && d25Lights(B, L, E)) continue; // 09b-diapason25
     if (B.kind === 'foundry' && typeof is25d === 'function' && is25d() && e25Lights(B, L, E)) continue; // 09b-escheat25
     if (B.kind === 'worm' && coloSurfaced(B)) { const h = B.head; if (!h.under) { L(h.x, h.y, 160, '255,150,60', 0.4); E(h.x + Math.cos(B.ang) * 14, h.y + Math.sin(B.ang) * 14, 20, '255,180,80', 0.9); } for (const a of B.parts) if (!a.under && a.role === 'seg') { const gl = coloGlow(B, a.k); if (gl > 0.5) E(a.x, a.y, 16, '255,140,50', (gl - 0.5) * 1.4); } }
-    else if (B.kind === 'foundry') { const ca = Math.cos(B.ang), sa = Math.sin(B.ang); E(B.x - ca * 62, B.y - sa * 62 - 22, 14, '255,150,60', 0.8); L(B.x + ca * 60, B.y + sa * 60, 120, '255,80,60', 0.25); if (B.open > 0 || B.tell > 0) L(B.x, B.y, 140, '255,80,50', 0.6); }
+    else if (B.kind === 'foundry') foundryLights(B, L, E);
     else if (B.kind === 'fermata') { L(B.x, B.y - (B.h || 0), 180, '214,140,255', 0.45); E(B.x, B.y - (B.h || 0), 18, '230,170,255', B.open > 0 ? 1 : 0.6); }
   }
 }
 /* screen space, after the lighting (from drawTelegraphs): the worm's lane and burst ring, the factory's drop ring, the boss bar */
 function coloMarks() {
-  if (BOSS_Z.length) drawBossZones(); // 09c-boss-marks
-  const L = G.colossi; if (!L || !L.length) { bossBar(); return; } // a mini-boss has a bar too (09c-boss-show)
-  const z = SCALE, sx = x => w2sx(x), sy = (x, y) => w2sy(y, groundZ(x, y)), pulse = 0.5 + 0.5 * Math.sin(G.t * 18);
-  for (const B of L) {
-    if (B.dead) continue;
-    if (B.kind === 'worm' && (B.state === 'tell' || ((B.state === 'arc' || B.state === 'rear') && B.s < B.d.gap * 2))) {
-      const f = B.state === 'tell' ? 1 - clamp(B.stT / B.tellMax, 0, 1) : 1, ex = sx(B.ex), ey = sy(B.ex, B.ey);
-      if (B.mode === 'arc') { // the lane it will run along, with chevrons
-        const len = B.d.lane * z, w = (B.d.segR * 2 + 26) * z;
-        ctx.save(); ctx.translate(ex, ey); ctx.scale(1, V25.KY); ctx.rotate(B.ang);
-        ctx.fillStyle = 'rgba(255,80,40,' + (0.08 + 0.1 * f + 0.06 * pulse) + ')'; ctx.fillRect(0, -w / 2, len, w);
-        ctx.strokeStyle = 'rgba(255,110,60,.75)'; ctx.lineWidth = 2; ctx.setLineDash([12, 8]); ctx.strokeRect(0, -w / 2, len, w); ctx.setLineDash([]);
-        const cs = w * 0.25, sp = cs * 3, off = (G.t * 300 * z) % sp; ctx.strokeStyle = 'rgba(255,150,90,' + (0.3 + 0.3 * pulse) + ')'; ctx.lineWidth = Math.max(2, cs * 0.3); ctx.beginPath();
-        for (let d = 110 * z + off; d < len; d += sp) { ctx.moveTo(d - cs * 0.6, -cs); ctx.lineTo(d, 0); ctx.lineTo(d - cs * 0.6, cs); } ctx.stroke();
-        ctx.restore();
-        const dx2 = sx(B.ex + B.ux * B.d.lane), dy2 = sy(B.ex + B.ux * B.d.lane, B.ey + B.uy * B.d.lane); ctx.strokeStyle = 'rgba(255,110,60,.6)'; ctx.lineWidth = 2; ctx.beginPath(); groundArc(ctx, dx2, dy2, 40 * z, 0, TAU); ctx.stroke();
-      }
-      const R = 100 * z; // burst ring: fills in as it comes up
-      ctx.fillStyle = 'rgba(255,60,30,' + (0.12 + 0.18 * f) + ')'; ctx.beginPath(); groundArc(ctx, ex, ey, R * f, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,80,40,' + (0.6 + 0.4 * pulse) + ')'; ctx.lineWidth = 3; ctx.beginPath(); groundArc(ctx, ex, ey, R, 0, TAU); ctx.stroke();
-    }
-    if (B.kind === 'foundry' && B.tell > 0) { const R = 70 * z, x = sx(B.x), y = sy(B.x, B.y); ctx.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pulse) + ')'; ctx.lineWidth = 3; ctx.setLineDash([10, 6]); ctx.beginPath(); groundArc(ctx, x, y, R * (1.6 - B.tell / 1.3 * 0.6), 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
-  }
-  bossBar();
+  const L = G.colossi;
+  if (L) for (const B of L) if (!B.dead) drawBossTells(B); // 09c-boss-marks: the worm's burst and lane, the factory's drop ring
+  if (L) for (const B of L) if (!B.dead && B.kind === 'foundry') foundryMarks(B); // the beam's fan
+  if (BOSS_Z.length || MK.cracks.length) drawBossZones();
+  bossBar(); // a mini-boss has one too (09c-boss-show)
 }
