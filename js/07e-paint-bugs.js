@@ -88,24 +88,24 @@ function swarmAlien(a, jo) {
   if (s === 1 && !crouch && Math.abs(jo.sx - jo.sy) < 0.02 && ucBegin(ctx)) return swarmFast(a, jo, t, Ly, T, R, ga0, leap, wind);
   const cyc = a.gc || 0, gm = a.gm || 0, tw = TAU * cyc, leg = a.leg || 0;
   swShadow(a, t, Ly, R, s, leap ? 0.6 : 1);
-  ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(ang + jo.r); ctx.scale(s * (crouch ? 0.9 : 1) * jo.sx, s * (crouch ? 1.1 : 1) * jo.sy);
+  { const lx = jo.f * R * 0.6, ly = jo.s * R * 0.6, c = Math.cos(ang), n = Math.sin(ang); ctx.save(); ctx.translate(a.x + jo.x - c * lx + n * ly, a.y + jo.y - n * lx - c * ly); } ctx.rotate(ang + jo.r); ctx.scale(s * (crouch ? 0.9 : 1) * jo.sx, s * (crouch ? 1.1 : 1) * jo.sy);
   // legs under the body
   const far = AQ.simpleLegs || R * SCALE * DPR < 9 || d2(a.x, a.y, G.player.x, G.player.y) > (AQ.crowd ? 150 * 150 : 420 * 420);
   const swayY = Math.cos(tw * 2) * 0.025 * R * gm, yaw = Math.sin(tw) * T.sway * gm;
   const limg = pimg('sw-legs-' + T.legs); let lf = null;
-  if (far && !leap && t !== 'titan' && (lf = swLegFrame(t, T, cyc, ang))) ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R);
-  else { swPose(T, R, cyc, swayY, leap ? 2 : 0); swLegsDraw(ctx, T, R, ang, limg, SWL.legs[T.legs]); }
+  if (far && !leap && !a.dk && t !== 'titan' && (lf = swLegFrame(t, T, cyc, ang))) ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R);
+  else { swPose(T, R, cyc, swayY, leap || (a.dk && a.dk.air) ? 2 : 0, a.dk ? a.dk.curl : 0); swLegsDraw(ctx, T, R, ang, limg, SWL.legs[T.legs]); }
   // body: rear then front, hinged at the waist, swaying over the planted feet
   const fl = a.flash > 0 ? Math.min(1, a.flash / 0.06) * 0.85 : 0, pv = T.piv * R;
   const br = Math.sin(G.t * (T.brf || 2.3) + leg * 5) * T.br, twitch = Math.sin(G.t * 1.3 + leg * 9) > 0.94 ? Math.sin(G.t * 41) * 0.05 : 0;
   const add = wind ? 0.35 + 0.3 * Math.sin(G.t * 40) : a.burn > 0 ? 0.3 + 0.2 * Math.sin(G.t * 25 + leg * 7) : 0;
   const bob = 1 + Math.abs(Math.sin(tw)) * 0.012 * gm;
-  ctx.translate(0, swayY);
+  ctx.translate(jo.f * R * 0.6, swayY + jo.s * R * 0.6); // the feet hold on, the body gives (04n-hits)
   if (Ly.r) { const ra = -yaw * 1.5 + Math.sin(G.t * 1.9 + leg * 3) * (T.wag || 0.02) + (wind ? Math.sin(G.t * 30) * 0.03 : 0);
     ctx.save(); ctx.translate(pv, 0); ctx.rotate(ra); ctx.scale(1 + br, 1 + br * 1.4); ctx.translate(Ly.r.x * R - pv, 0);
     swCell(pimg('sw-' + t + '-r'), Ly.r, R, ang + jo.r + ra, t + 'r', fl, add); ctx.restore(); }
   { const fa = yaw * 0.7 + twitch + (a.bite > 0 ? Math.sin(G.t * 60) * 0.03 : 0);
-    const lg = a.lunge > 0 ? 0.3 * R : a.bite > 0 ? -0.14 * R * (1 - a.bite / 0.16) : wind ? -0.08 * R : 0; // rear back, then snap
+    const lg = (a.lunge > 0 ? 0.3 * R : a.bite > 0 ? -0.14 * R * (1 - a.bite / 0.16) : wind ? -0.08 * R : 0) + jo.f * R * 0.35; // rear back, then snap; the head is thrown farther than the body
     ctx.save(); ctx.translate(pv + lg, 0); ctx.rotate(fa); ctx.scale(bob, bob); ctx.translate(Ly.f.x * R - pv, 0);
     swCell(pimg('sw-' + t + '-f'), Ly.f, R, ang + jo.r + fa, t + 'f', fl, add); ctx.restore(); }
   // status
@@ -138,7 +138,8 @@ function swarmFast(a, jo, t, Ly, T, R, ga0, leap, wind) {
   let ang = a.ang; const hy = Math.min(0.06, 0.8 / (R * UC.a));
   if (a.ucA != null && Math.abs(Math.atan2(Math.sin(ang - a.ucA), Math.cos(ang - a.ucA))) < hy) ang = a.ucA; else a.ucA = ang;
   const cyc = a.gc || 0, gm = a.gm || 0, tw = TAU * cyc, leg = a.leg || 0;
-  const k = (jo.sx + jo.sy) / 2, th = ang + jo.r, ct = Math.cos(th), st = Math.sin(th), Ox = a.x + jo.x, Oy = a.y + jo.y;
+  const k = (jo.sx + jo.sy) / 2, th = ang + jo.r, ct = Math.cos(th), st = Math.sin(th); let Ox = a.x + jo.x, Oy = a.y + jo.y;
+  const Lx = (Math.cos(ang) * jo.f - Math.sin(ang) * jo.s) * R * 0.6, Lz = (Math.sin(ang) * jo.f + Math.cos(ang) * jo.s) * R * 0.6; Ox -= Lx; Oy -= Lz; // the legs take part of a shove, the body all of it (04n-hits)
   // baked ground shadow (world frame, not jolted)
   { const X = Ly.x, im = pimg('sw-' + t + '-x'), i = pIdx(ang), C = X.c, S = X.w * R, al = leap ? 0.6 : 1;
     ctx.globalAlpha = ga0 * al;
@@ -164,6 +165,7 @@ function swarmFast(a, jo, t, Ly, T, R, ga0, leap, wind) {
     }
   }
   // body: rear then front, hinged at the waist, swaying over the planted feet
+  Ox += Lx; Oy += Lz;
   const fl = a.flash > 0 ? Math.min(1, a.flash / 0.06) * 0.85 : 0, pv = T.piv * R;
   const br = Math.sin(G.t * (T.brf || 2.3) + leg * 5) * T.br, twitch = Math.sin(G.t * 1.3 + leg * 9) > 0.94 ? Math.sin(G.t * 41) * 0.05 : 0;
   const add = wind ? 0.35 + 0.3 * Math.sin(G.t * 40) : a.burn > 0 ? 0.3 + 0.2 * Math.sin(G.t * 25 + leg * 7) : 0;
@@ -172,7 +174,7 @@ function swarmFast(a, jo, t, Ly, T, R, ga0, leap, wind) {
     const bx = (pv + Math.cos(ra) * d) * k, by = (swayY + Math.sin(ra) * d) * k;
     swLayer(pimg('sw-' + t + '-r'), Ly.r, R, th + ra, t + 'r', fl, add, Ox + ct * bx - st * by, Oy + st * bx + ct * by, T.br < 0.02 ? k : k * (1 + 1.2 * br), ga0); }
   { const fa = yaw * 0.7 + twitch + (a.bite > 0 ? Math.sin(G.t * 60) * 0.03 : 0);
-    const lg = a.lunge > 0 ? 0.3 * R : a.bite > 0 ? -0.14 * R * (1 - a.bite / 0.16) : wind ? -0.08 * R : 0, d = bob * (Ly.f.x * R - pv);
+    const lg = (a.lunge > 0 ? 0.3 * R : a.bite > 0 ? -0.14 * R * (1 - a.bite / 0.16) : wind ? -0.08 * R : 0) + jo.f * R * 0.35, d = bob * (Ly.f.x * R - pv);
     const bx = (pv + lg + Math.cos(fa) * d) * k, by = (swayY + Math.sin(fa) * d) * k;
     swLayer(pimg('sw-' + t + '-f'), Ly.f, R, th + fa, t + 'f', fl, add, Ox + ct * bx - st * by, Oy + st * bx + ct * by, k, ga0); }
   // status
@@ -203,7 +205,8 @@ function paintFlyer(a) {
   const t = 'flyer', wi = pimg('bugwings'); if (!swOk(t) || !wi) return false;
   const Ly = SWL.types[t], T = SWT[t], ga0 = ctx.globalAlpha, R = a.r, h = a.h || 0, dive = a.state === 2, leg = a.leg || 0;
   const s = (a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1) * (1 + h / 260);
-  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang); ctx.scale(s, s);
+  const jo = bugJolt(a, R); // hits knock it about in the air
+  ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y - jo.z * 0.6); ctx.rotate(a.ang + jo.r); ctx.scale(s * jo.sx * (1 + jo.z / R * 0.12), s * jo.sy * (1 + jo.z / R * 0.12));
   swPose(T, R, 0, 0, 1); swLegsDraw(ctx, T, R, a.ang, pimg('sw-legs-' + T.legs), SWL.legs[T.legs], true);
   const ph = G.t * (dive ? 14 : a.state === 1 ? 40 : 30) + leg * 7, fl = dive ? 0.45 : 0.3 + 0.7 * Math.abs(Math.cos(ph)), f2 = 0.3 + 0.7 * Math.abs(Math.cos(ph - 0.6)), sw = dive ? 1.1 : 0.35, WR = R * 1.3;
   for (let side = -1; side <= 1; side += 2) { pWing(wi, 1, WR, side, 1.35, sw + 0.45, f2, ga0 * 0.25); pWing(wi, 0, WR, side, 1.75, sw, f2, ga0 * 0.25); } // last wingbeat ghost
@@ -213,7 +216,7 @@ function paintFlyer(a) {
   ctx.save(); ctx.translate(pv, 0); ctx.rotate(curl); ctx.translate(Ly.r.x * R - pv, 0); swCell(pimg('sw-' + t + '-r'), Ly.r, R, a.ang + curl, t + 'r', fla, add); ctx.restore();
   ctx.save(); ctx.translate(Ly.f.x * R, 0); swCell(pimg('sw-' + t + '-f'), Ly.f, R, a.ang, t + 'f', fla, add); ctx.restore();
   ctx.restore();
-  if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
+  if (a.stun > 0 && !blaDown(a)) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
   ctx.globalAlpha = ga0; return true;
 }
 /* ---------- Undertone mound ---------- */
@@ -265,8 +268,8 @@ function paintGlowBugs(gg, w, vis) {
       gg.save(); gg.translate(a.x, a.y); gg.rotate(a.ang - i / 16 * TAU); gg.globalAlpha = sw; gg.drawImage(c, (i % 4) * M, ((i / 4) | 0) * M, M, M, -S / 2, -S / 2, S, S); gg.restore(); continue; }
     const t = a.type; if (!swOk(t)) continue;
     const X = SWL.types[t].x, im = pimg('sw-' + t + '-x'), i = pIdx(a.ang), C = X.c, k = t === 'flyer' ? 1 + (a.h || 0) / 260 : 1, S = X.w * a.r * k, th = i / 32 * TAU;
-    let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1;
-    gg.save(); gg.translate(a.x, a.y); gg.rotate(a.ang - th); gg.translate(Math.cos(th) * X.x * a.r * k, Math.sin(th) * X.x * a.r * k); gg.globalAlpha = al;
+    let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1; al = Math.min(1.6, al + hitGlow(a));
+    gg.save(); gg.translate(a.x, a.y); gg.rotate(a.ang - th); gg.translate(Math.cos(th) * X.x * a.r * k, Math.sin(th) * X.x * a.r * k); gg.globalAlpha = Math.min(1, al);
     gg.drawImage(im, (i & 7) * C, (i >> 3) * C, C, C, -S / 2, -S / 2, S, S);
     if (a.d && a.d.rear) { gg.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 6 + (a.leg || 0)); gg.drawImage(im, (i & 7) * C, (i >> 3) * C, C, C, -S / 2, -S / 2, S, S); } // the weak spot throbs
     gg.restore(); }

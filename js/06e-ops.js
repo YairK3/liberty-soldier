@@ -133,7 +133,7 @@ function qmInteract(p) {
   for (const wp of p.weapons) if (wp) wp.mags = wp.def.maxMags;
   if (p.pack && p.pack.maxAmmo) p.pack.ammo = p.pack.maxAmmo;
   p.nades = maxNades(); C.crateT = 45;
-  msg('Camp crate: ammo and grenades refilled', '#e0c84a'); AU.play('pickup'); burst(C.crate.x, C.crate.y, 10, '#e0c84a', 90, 0.5, 3);
+  msg('Camp crate: ammo and grenades refilled', '#e0c84a'); AU.play('supply'); burst(C.crate.x, C.crate.y, 10, '#e0c84a', 90, 0.5, 3);
   return true;
 }
 /* a kill near the camp while it is under attack (damageAlien) */
@@ -235,9 +235,9 @@ function drawQuick(vis) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(k.x - 13, k.y - 9, 30, 22);
     ctx.fillStyle = C.crateT > 0 ? '#6a5a3a' : '#9a7a3a'; ctx.fillRect(k.x - 15, k.y - 12, 30, 22);
     ctx.fillStyle = '#e0c84a'; ctx.fillRect(k.x - 15, k.y - 3, 30, 4); ctx.strokeStyle = '#3a2a12'; ctx.lineWidth = 1.5; ctx.strokeRect(k.x - 15, k.y - 12, 30, 22);
-    if (!p.dead && d2(p.x, p.y, k.x, k.y) < 160 * 160) { ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#e0c84a'; ctx.fillText(C.crateT > 0 ? 'RESTOCKING ' + Math.ceil(C.crateT) + ' s' : d2(p.x, p.y, k.x, k.y) < 42 * 42 ? '[E] RESUPPLY' : 'CAMP CRATE', k.x, k.y - 18); }
+    if (!p.dead && d2(p.x, p.y, k.x, k.y) < 160 * 160) { wLabel(C.crateT > 0 ? 'RESTOCKING ' + Math.ceil(C.crateT) + ' s' : d2(p.x, p.y, k.x, k.y) < 42 * 42 ? usePrompt() + ' RESUPPLY' : 'CAMP CRATE', k.x, k.y - 18, '#e0c84a'); }
   }
-  if (C.st === 'idle' && !p.dead && d2(p.x, p.y, C.x, C.y) < 600 * 600) { ctx.textAlign = 'center'; ctx.font = '800 15px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#ffd23c'; ctx.fillText('STEP IN TO START THE DEFENCE', C.x, C.y - C.r - 12); }
+  if (C.st === 'idle' && !p.dead && d2(p.x, p.y, C.x, C.y) < 600 * 600) { wLabel('STEP IN TO START THE DEFENCE', C.x, C.y - C.r - 12, '#ffd23c'); }
   ctx.restore();
 }
 function qmLights(L, E) {
