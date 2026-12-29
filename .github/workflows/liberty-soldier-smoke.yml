@@ -29,9 +29,10 @@ permissions:
   contents: read
 
 jobs:
+  # plays the game in its default view, 2.5D: slow without a graphics card, so it has a job of its own
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,6 +44,20 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Play the game
         run: node tests/smoke.mjs
+
+  # the rules, and the renderers in the top-down view
+  logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright and Chromium
+        run: |
+          npm i --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
       - name: Logic tests
         run: node tests/logic.mjs
       - name: WebGL drawing layer against the browser canvas

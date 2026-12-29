@@ -691,7 +691,8 @@ function drawGround(w, vis, L, T, R, B) {
   const top = Math.floor((T - 1) / S), bottom = Math.floor((B + 1) / S);
   // The first view is baked at once (under the drop intro); after that tiles are baked as jobs a step at a time (bakeTileStep),
   // so a tile never costs more than one masked material layer per step. A tile still in the oven shows the bare base material.
-  const first = GT.map.size === 0;
+  // Behind the briefing (2.5D) nothing is baked at once: leafing through the planets would freeze on every one. The drop starts a fresh world.
+  const first = GT.map.size === 0 && !(rel && G.state === 'menu');
   GT.frame++;
   let urgent = null, ud = Infinity, refresh = null, rd = Infinity;
   if (first && rel && G.intro) { // 2.5D: the drop starts high and wide, so the ground it lands on is baked with the first view, under the black
@@ -729,7 +730,7 @@ function drawGround(w, vis, L, T, R, B) {
       }
     }
   }
-  if (rel && first) t25Bare();
+  if (rel && first) { T25R.bare = null; t25Bare(); } // one made behind the briefing had no tiles to take its colour from
   if (rel) t25Marks(w);
   // Keep the prefetch area warm; pick the missing tile nearest to where the camera will be.
   let ahead = null, ad = Infinity;
