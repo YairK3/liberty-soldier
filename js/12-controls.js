@@ -94,7 +94,8 @@ function pressAction(src, action, ev) {
     if (ready) throwBeacon();
     mouse.down = true; mouse.consumed = ready;
   } else if (action === 'Mouse2') {
-    if (CM.ready) cancelReady();
+    if (thrCancel()) { /* puts the grenade away (04n-throw) */ }
+    else if (CM.ready) cancelReady();
     else if (CM.open) closeMenu();
     else if (p.mech) mouse.rdown = true;
     else if (!p.car && !p.emp && !G.termPanel) mouse.focus = c.focus ? !mouse.focus : true;

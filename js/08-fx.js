@@ -333,7 +333,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const b of G.beacons) {
     const rgb = b.c.cat === 'strike' ? '255,80,60' : b.c.cat === 'supply' ? '255,210,80' : b.c.cat === 'defense' ? '120,255,110' : '90,190,255';
     const pu = b.landed ? 0.6 + 0.3 * Math.sin(t * 12) : 0.5;
-    L(b.x, b.y, 150, rgb, pu); E(b.x, b.y + v25Lift(b.h + 20), V25.on ? 11 : 20, rgb, V25.on ? 0.6 : 1);
+    L(b.x, b.y, 150, rgb, pu); if (!thrStuck(b)) E(b.x, V25.on ? b.y + v25Lift(b.h + 20) : b.y - b.h - 11, V25.on ? 11 : 20, rgb, V25.on ? 0.6 : 1);
     if (b.landed && !g25On()) { const top = cy - VH / 2 / SCALE - 60; gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + catRgb(b.c) + ',.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(b.x, b.y); gg.lineTo(b.x, top); gg.stroke(); }
   }
   for (const L2 of G.lasers) { L(L2.x, L2.y, 300, '255,80,60', 1); L(L2.x, L2.y, 90, '255,240,230', 1); E(L2.x, L2.y, 70, '255,120,100', 1); }
@@ -353,7 +353,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const tu of G.turrets) { L(tu.x, tu.y, 80, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.35); if (!(V25.on && PL25.ready)) E(tu.x, tu.y, 10, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.9); }
   if (!V25.on) for (const pod of G.pods) if (!pod.landed) { const h = pod.fall * POD_H, px = pod.x - Math.sin(POD_TILT) * h; L(px, pod.y - h, 80 + (1 - pod.fall) * 160, '255,170,80', 0.9); E(px, pod.y - h, 40, '255,190,110', 0.9); }
   else if (pod.kind === 'weapon' || pod.kind === 'pack') L(pod.x, pod.y, 70, '90,190,255', 0.35);
-  if (!V25.on) for (const n of G.nades) if (n.fuse < 0.5 && Math.sin(t * 40) > 0) E(n.x, n.y, 10, '255,255,90', 1);
+  if (!V25.on) for (const n of G.nades) if (thrLit(n)) E(n.x, n.y - (n.h || 0), 10, '255,255,90', 1);
   if (!V25.on) for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800, x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
     E(x - Math.cos(j.ang) * 42, y - Math.sin(j.ang) * 42, 34, '255,170,90', 1); L(x, y, 160, '255,200,150', 0.3);

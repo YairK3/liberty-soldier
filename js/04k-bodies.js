@@ -97,15 +97,19 @@ function nadeThrow(n) { // from throwGrenade
 }
 function nadeStep(n, dt) { // flight, bounces and rolling, from updateEffects
   if (n.hole) return;
-  const v0 = Math.hypot(n.vx, n.vy), hit = b25Step(n, dt, B25.nade);
+  const v0 = Math.hypot(n.vx, n.vy), hit = b25Step(n, dt, G.world.h25 ? B25.nade : THR.flat), first = !n.landed; // top-down uses this from the first touch on (04n-throw)
   n.h = n.z = Math.max(0, n.az - h25At(n.x, n.y));
   if (hit && n.k === 'contact') { n.fuse = 0; n.landed = true; return; }
-  if ((hit & 2) && v0 > 60) AU.play('tubedrop', 0, n.x, n.y);
+  if (hit && v0 > 60 && !n.sim && ((hit & 2) || first)) AU.play((hit & 2) ? 'stonehit' : 'metalhit', 0, n.x, n.y);
   if ((hit & 1) && n.h < 3) { // on the ground: drops into an open hole if one is close enough
     n.landed = true;
-    const o = THROWABLES[n.k || 'frag'].seal && holeNear(n.x, n.y, 30);
-    if (o) { n.x = o.h.x; n.y = o.h.y; n.az = h25At(n.x, n.y); n.h = n.z = n.vx = n.vy = n.vz = 0; n.gr = true; n.hole = o; n.fuse = Math.min(n.fuse, 0.3); }
+    nadeSeal(n);
   }
+}
+function nadeSeal(n) { // drops into an open hole within 30 (stun and smoke bounce off)
+  const o = THROWABLES[n.k || 'frag'].seal && holeNear(n.x, n.y, 30);
+  if (o) { n.landed = true; n.x = o.h.x; n.y = o.h.y; n.az = h25At(n.x, n.y); n.h = n.z = n.vx = n.vy = n.vz = 0; n.gr = true; n.hole = o; n.fuse = Math.min(n.fuse, 0.3); }
+  return !!o;
 }
 /* does a contact grenade in flight reach this bug's height? */
 function nadeTouch(n, a) { return n.az == null || Math.abs(n.h - (a.d.fly ? a.h || 0 : (a.z || 0) + a.r * 0.6)) < a.r + 8; }
