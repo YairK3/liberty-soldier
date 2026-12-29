@@ -275,7 +275,7 @@ function e25Beam(g, B, S) {
   }
 }
 /* a mortar shell: one arc from the chimney's mouth to the middle of its mark. u = share of the flight; shared result (x, y ground plan, z absolute) */
-const E25SH = { x: 0, y: 0, z: 0 }, E25AP = 330;
+const E25SH = { x: 0, y: 0, z: 0 }, E25AP = 620;
 function e25Shell(q, u) { const o = E25SH; if (q.e25x == null) { q.e25x = q.x0; q.e25y = q.y0; q.e25z = groundZ(q.x0, q.y0) + E25.CH[q.k || 0][2]; q.e25g = groundZ(q.x, q.y); }
   u = clamp(u, 0, 1); o.x = q.e25x + (q.x - q.e25x) * u; o.y = q.e25y + (q.y - q.e25y) * u; o.z = lerp(q.e25z, q.e25g, u) + 4 * E25AP * u * (1 - u); return o; }
 function e25ShellShade(B) { // on the ground: a shadow that runs to the mark and closes up as the shell comes down
