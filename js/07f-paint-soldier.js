@@ -59,7 +59,7 @@ function sol2TrimDraw(g, name, i, col) { // armour sets other than the default r
 }
 function sol2Gun(w) { // which gun atlas: the weapon itself, else a stand-in by kind
   const id = w && w.id; if (SOL2.guns.includes(id)) return id;
-  const d = w && w.def; if (!d) return 'rifle'; if (d.side) return 'pistol'; if (d.w2) return 'acannon'; return d.heavy ? 'mg' : 'rifle';
+  const d = w && w.def; if (!d) return 'rifle'; if (d.stand) return d.stand; if (d.side) return 'pistol'; if (d.w2) return 'acannon'; return d.heavy ? 'mg' : 'rifle';
 }
 function sol2Pose(gid) { const g = SOL2.man && SOL2.man.guns && SOL2.man.guns[gid]; return g ? g.pose : 'rifle'; }
 /* PS for drawPlayer: null while the art isn't ready (then 07c's part-1 soldier or the procedural one draws) */

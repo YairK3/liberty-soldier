@@ -141,7 +141,7 @@ function wpyStats(id) {
   const d = attDef(id), shot = d.dmg * (d.pellets || 1), rpm = shotRate(d), rel = kitReload(id, d);
   return [
     { k: 'dmg', n: 'DAMAGE', v: shot, t: wpyPad(shot), f: Math.sqrt(shot / 200), up: 1, tip: d.pellets ? d.pellets + ' pellets × ' + d.dmg : shot + ' per shot' },
-    { k: 'cap', n: 'CAPACITY', v: d.mag, t: wpyPad(d.mag), f: d.mag / 50, up: 1, tip: d.mag + ' rounds · ' + (d.inf ? 'endless spare mags' : d.mags + ' spare') },
+    { k: 'cap', n: 'CAPACITY', v: d.mag, t: wpyPad(d.mag), f: d.mag / 50, up: 1, tip: d.mag + ' rounds · ' + (d.heat ? 'then it overheats' : d.inf ? 'endless spare mags' : d.mags + ' spare') },
     { k: 'rate', n: 'FIRE RATE', v: rpm, t: wpyPad(rpm), f: rpm / 1200, up: 1, tip: rpm + ' rounds a minute' + (d.burst ? ' in a burst' : '') },
     { k: 'rec', n: 'RECOIL', v: d.recoil * 10, t: wpyPad(d.recoil * 10), f: d.recoil / 10, up: -1, tip: 'Kick ' + d.recoil.toFixed(1) },
     { k: 'rng', n: 'RANGE', v: d.range / 10, t: wpyPad(d.range / 10), f: d.range / 1000, up: 1, tip: Math.round(d.range / 10) + ' m' },
@@ -181,7 +181,7 @@ function wpyTraits(id) {
   if (d.pellets) t.push(d.pellets + '-PELLET SPREAD');
   if (d.incendiary) t.push('INCENDIARY');
   if (d.oneHand) t.push('ONE-HANDED');
-  if (d.inf) t.push('ENDLESS SPARE MAGS');
+  if (d.inf && !d.heat) t.push('ENDLESS SPARE MAGS'); if (d.traits) t.push(...d.traits); // gear packs: a gun's own rules
   if (d.spread <= 0.02) t.push('PRECISION');
   if ((d.noise || baseNoise(d)) < 300) t.push('QUIET');
   if (d.heavy) t.push('HEAVY');
@@ -316,7 +316,7 @@ function wpyDetailHtml(id) {
     '<div class="t-panel wpy-traits"><div class="t-div"><span>' + (cmp && gun ? 'TIME TO KILL' : kind === 'armour' ? 'ARMOUR TRAITS' : 'WEAPON TRAITS') + '</span><em>' + all + '</em></div>' +
     (cmp && gun ? wpyTtkHtml(id) + '<p class="wpy-note">Normal difficulty, every shot landing.</p>' : TERM.traits(wpyTraits(id))) + '</div>';
 }
-function wpyAttOpts(slot) { return ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === slot)); }
+function wpyAttOpts(slot) { return ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === slot && attFits(wpySel(WPY.tab), k))); }
 /* the attachment editor; keeps 04g's #attPanel contract (.att-b with data-slot/data-att, eight .att-stats rows) */
 function wpyCustHtml(id, hover) {
   const rec = (SAVE.wpn && SAVE.wpn[id]) || { k: 0 }, s = cfgState(id), lv = wpnLevel(id), nx = ATT_XP[lv], pv = ATT_XP[lv - 1], f = nx == null ? 1 : (rec.k - pv) / (nx - pv);
