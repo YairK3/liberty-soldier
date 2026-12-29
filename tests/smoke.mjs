@@ -188,25 +188,18 @@ try {
     await page.click('#diffPick .dd-card[data-dd="2"]');
     await page.keyboard.press('Enter');
     check(await page.evaluate(() => SAVE.difficulty === 2 && SAVE.diffSet && JSON.parse(localStorage.getItem('hive_drop_v1')).diffSet === true), 'the picked difficulty is saved');
-    check(await page.waitForSelector('#guide[open]', { timeout: 30000 }).then(() => true, () => false), 'first visit opens How to play');
-    await page.keyboard.press('ArrowRight');
-    check(await page.textContent('#guideCount') === '2 / 6', 'keyboard advances the guide');
-    await page.keyboard.press('ArrowLeft');
-    check(await page.isDisabled('#guideBack'), 'Back stops at the first card');
-    await page.click('#guideSkip');
-    check(await page.isVisible('#shipTerm #playBtn.guide-step[data-step="prep"]'), 'first visit highlights CONFIRM MISSION');
-    await page.click('#shipTerm [data-ttab="squad"]', { force: true }); // aria-disabled: a click is refused with a toast
-    check(await page.evaluate(() => TERM.tabId === 'prep'), 'SQUAD LOADOUT stays locked until the mission is confirmed');
-    await page.click('#shipTerm #playBtn');
-    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 30000 });
-    check(await page.isVisible('#shipTerm .slo-card.guide-step'), 'SQUAD LOADOUT highlights a stratagem');
-    await page.evaluate(() => { setBriefTab('mission'); LO.ready = true; setBriefTab('loadout'); });
-    check(await page.isVisible('#shipTerm #playBtn.guide-step[data-step="squad"]'), 'then the drop button');
+    check(await page.waitForFunction(() => G.state === 'play' && !!G.tut && !document.querySelector('dialog[open]'), null, { timeout: 60000 }).then(() => true, () => false), 'the answer drops a new player straight into the training');
     await page.reload();
     await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
     check(!await page.isVisible('#guide[open]') && !await page.isVisible('#diffPick[open]') && !await page.isVisible('.guide-step'), 'return visits skip the difficulty question, the guide and highlights');
+    await page.click('#shipTerm [data-ttab="squad"]', { force: true }); // aria-disabled: a click is refused with a toast
+    check(await page.evaluate(() => TERM.tabId === 'prep'), 'SQUAD LOADOUT stays locked until the mission is confirmed');
     await page.click('#howBtn');
-    for (let i = 0; i < 6; i++) await page.click('#guideNext');
+    await page.keyboard.press('ArrowRight');
+    check((await page.textContent('#guideCount')).startsWith('2 /'), 'keyboard advances the guide');
+    await page.keyboard.press('ArrowLeft');
+    check(await page.isDisabled('#guideBack'), 'Back stops at the first card');
+    for (let i = 0; i < 12 && await page.isVisible('#guide[open]'); i++) await page.click('#guideNext');
     check(!await page.isVisible('#guide[open]'), 'the briefing reopens the full guide');
     check(await page.evaluate(() => G.state === 'menu' && !!document.getElementById('playBtn')), 'a new player lands on the briefing with a deploy button');
     check(await page.evaluate(() => !document.getElementById('restartBtn')), 'a new player sees no Restart campaign button');
