@@ -1,9 +1,9 @@
 // The 2.5D Escheat: boots the game with ?view=25d (and without), spawns the walking foundry next to the soldier and steps it through
-// waking, walking, its belly drop, the loss of its chin gun and its death. Checks that nothing throws, that the 2.5D art draws, that the
+// waking, walking, its belly drop, every attack and state of the fight (SCENES), the loss of its chin gun and its death. Checks that nothing throws, that the 2.5D art draws, that the
 // feet and joints stay on the gameplay hitboxes, that the camera shows the whole tower when it wakes, and that the game's random stream
 // and the hitboxes don't change with the view.
 //   node tests/escheat25.mjs [shots-dir] [scene,scene]     (E25_GL=1 runs it on GLX, E25_LEVEL=12 picks the level)
-// With a shots dir it only writes 1920x1080 JPGs of the scenes (wake, walk, open, back, fall, wreck) through the game's own camera.
+// With a shots dir it only writes 1920x1080 JPGs of the scenes (wake, walk, open, back and the ones of SCENES) through the game's own camera.
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
@@ -14,6 +14,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = process.argv[2] || null, ONLY = process.argv[3] ? process.argv[3].split(',') : ['wake', 'walk', 'open', 'back', 'fall', 'wreck'];
+const SCENES = ['stomp', 'slam', 'tell', 'beam', 'mortar', 'shells', 'legs', 'kneel', 'roar', 'hot', 'frost', 'die', 'fall', 'wreck'];
 const LEVEL = +(process.env.E25_LEVEL || 12);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ogg': 'audio/ogg', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 const server = createServer(async (req, res) => {
@@ -58,12 +59,12 @@ async function open(view) {
 const SCENE = async (page, kind) => page.evaluate(async kind => {
   Math.random = mulberry32(7);
   const w = G.world, p = G.player, cx = w.W * 0.5, cy = w.H * 0.5; document.querySelectorAll('#msgs > *').forEach(e => e.remove()); G.msgs && (G.msgs.length = 0);
-  G.aliens.length = 0; G.colossi.length = 0; G.coloN = 0; p.hp = 1e9; p.x = cx; p.y = cy; p.dropT = 0; G.cam.x = cx; G.cam.y = cy; w.weather = null; if (typeof WX !== 'undefined') WX.dens = 0; if (V25.on) { E25.SM.length = 0; D25.DEB.length = 0; D25.CR.length = 0; }
+  G.aliens.length = 0; G.colossi.length = 0; G.coloN = 0; G.fires.length = 0; bossKitReset(); p.hp = 1e9; p.x = cx; p.y = cy; p.dropT = 0; G.cam.x = cx; G.cam.y = cy; w.weather = null; if (typeof WX !== 'undefined') WX.dens = 0; if (V25.on) { E25.SM.length = 0; D25.DEB.length = 0; D25.CR.length = 0; }
   const B = __g.spawnColossus('foundry', cx + (kind === 'fall' || kind === 'wreck' ? 260 : 60), cy - (kind === 'walk' ? 420 : 250)); B.ang = kind === 'back' ? -1.2 : 1.9; for (let i = 0; i < 4; i++) { const h = foundryFootHome(B, i); Object.assign(B.feet[i], { x: h.x, y: h.y, fx: h.x, fy: h.y, tx: h.x, ty: h.y, t: 0 }); } coloPlace(B, 0); buildAlienGrid();
   for (let i = 0; i < 300 && V25.on && !e25Ready(); i++) await new Promise(r => setTimeout(r, 100));
   const run = n => { for (let i = 0; i < n; i++) { __step(1); p.hp = 1e9; p.ragT = 0; } };
   B.dropT = 99; B.atkGap = 99; // only what the scene asks for
-  const atk = id => { bossStart(B, BOSS_ATK.foundry.find(a => a.id === id), p, Math.hypot(p.x - B.x, p.y - B.y)); }, ph = n => { while (B.phase < n) bossPhase(B, B.phase + 1); B.dropT = 99; B.atkGap = 99; }, up = () => { coloWake(B); run(30); if (B.e25) B.e25.wake = 9; }, leg = i => coloHit(B.legs[i], 1e5, 1, 0, false, 9);
+  const atk = id => { bossStart(B, BOSS_ATK.foundry.find(a => a.id === id), p, Math.hypot(p.x - B.x, p.y - B.y)); }, ph = n => { while (B.phase < n) bossPhase(B, B.phase + 1); B.dropT = 99; B.atkGap = 99; }, up = () => { G.patrols && (G.patrols.length = 0); w.outposts && w.outposts.forEach(o => { o.off = true; }); G.aliens = G.aliens.filter(a => a.colo); coloWake(B); run(30); if (B.e25) B.e25.wake = 9; }, leg = i => { for (let k = 0; k < 3; k++) coloHit(B.legs[i], 1e5, 1, 0, false, 9); };
   if (kind === 'stomp' || kind === 'slam') { p.y += 60; up(); atk('stomp'); run(kind === 'stomp' ? 60 : 78); }
   else if (kind === 'tell' || kind === 'beam') { p.y += 130; p.x += 60; up(); atk('beam'); run(kind === 'tell' ? 60 : 130); }
   else if (kind === 'mortar' || kind === 'shells') { ph(2); up(); run(90); atk('mortar'); run(kind === 'mortar' ? 72 : 115); }
@@ -99,6 +100,30 @@ try {
     if (kind === 'wake') check(await p25.evaluate(() => { const B = G.colossi[0], y = w2sy(B.y, groundZ(B.x, B.y) + 1200); return y > -20 && w2sy(G.player.y, 0) < VH - 20 && G.zoom < 0.95; }), 'as it wakes the camera takes in the whole tower and the soldier');
     if (kind === 'open') { check(a.open, 'the belly is open');
       check(await p25.evaluate(() => { const B = G.colossi[0]; return [0, 1, 2, 3].every(i => { const L = e25Leg(B, i), f = B.feet[i], th = Math.hypot(L.kx - L.hx, L.ky - L.hy, L.kz - L.hz), sh = Math.hypot(L.ax - L.kx, L.ay - L.ky, L.az - L.kz); return Math.hypot(L.ax - f.x, L.ay - f.y) < 1 && Math.abs(th - E25.TH) < 2 && Math.abs(sh - E25.SH) < 3 && L.kz > 200; }); }), 'the drawn legs stand on the gameplay feet and keep their length'); }
+  }
+  for (const kind of SCENES) {
+    const a = await SCENE(p25, kind), r = await p25.evaluate(kind => {
+      const B = G.colossi[0], S = B.e25, p = G.player, bad = [], ok = [], num = (o, at, d = 0) => { for (const k in o) { const v = o[k]; if (typeof v === 'number') { if (!Number.isFinite(v)) bad.push(at + k); } else if (v && typeof v === 'object' && d < 3 && k !== 'w' && k !== 'v') num(v, at + k + '.', d + 1); } }, want = (c, w) => { if (!c) ok.push(w); };
+      num(S, 'S.'); E25.SM.forEach((q, i) => num(q, 'smoke' + i + '.')); E25.SC.forEach(q => num(q, 'melt.')); D25.DEB.forEach(q => num(q, 'deb.'));
+      const W = e25Weak(B, []).map(q => q.slice()), has = k => W.some(q => q[0] === k), dist = (x, y, q) => Math.hypot(x - q.x, y - q.y);
+      for (const [k, x, y, , rad] of W) want(k === 'gun' ? dist(x, y, B.gun) < 4 : k === 'leg' ? B.legs.some(q => dist(x, y, q) < 1 && Math.abs(q.r - rad) < 6) : dist(x, y, B.body) < B.body.r + 12, 'the mark on the ' + k + ' is off its hitbox');
+      if (!B.dead) for (let i = 0; i < 4; i++) { const L = e25Leg(B, i), f = B.feet[i], up = i < 2 && B.rearUp > 0.02; if (!B.legBroke[i] && !up && !B.kneel) want(dist(L.ax, L.ay, f) < 4, 'foot ' + i + ' is drawn off its place'); if (B.legBroke[i]) want(L.kz < L.hz && S.bk[i] === 1, 'broken leg ' + i + ' still stands'); }
+      const q0 = B.salvo && B.salvo[0], e = e25BeamEnd(B);
+      if (kind === 'stomp') want(S.ru > 0.9 && S.dz > 30 && e25Leg(B, 0).up > 100, 'it does not rear');
+      if (kind === 'slam') want(S.ru === 0 && D25.DEB.length > 10, 'no blow');
+      if (kind === 'tell') want(S.btl > 0.5 && !B.beamOn, 'the mask is not charging');
+      if (kind === 'beam') { want(B.beamOn && S.bon > 0.9 && E25.SC.length > 2, 'no beam'); want(dist(e.x, e.y, { x: B.beamX, y: B.beamY }) < 0.01 && e25Pt(B, ...E25.MASK).z > groundZ(B.x, B.y) + 700, 'the beam is not where the game has it'); want(has('front'), 'the open furnace door is not marked');
+        const x = B.beamX0 + Math.cos(B.beamA) * 60, y = B.beamY0 + Math.sin(B.beamA) * 60, rk = { x, y, r: 26 }; G.world.rocks.push(rk); foundryBeamAt(B); const f = e25BeamEnd(B); want(Math.hypot(f.x - x, f.y - y) < 30, 'cover does not stop the drawn beam'); G.world.rocks.pop(); }
+      if (kind === 'mortar' || kind === 'shells') { want(!!q0, 'no shells'); if (q0) { const t = e25Shell(q0, 1), d = Math.hypot(t.x - q0.x, t.y - q0.y, t.z - groundZ(q0.x, q0.y)), h = e25Shell(q0, 0).z, m = e25Shell(q0, 0.3).z; want(d < 1 && h > 1000 && m > h, 'the shells do not fly from the chimneys to their marks'); } }
+      if (kind === 'legs') want(B.legBroke[0] && B.legBroke[3] && W.filter(q => q[0] === 'leg').length === 2, 'broken legs are still marked');
+      if (kind === 'kneel') want(B.stag > 0 && S.kn > 0.7 && S.op > 0.7 && S.dz < -60 && has('belly') && has('core'), 'it is not down on its knees with belly and core open');
+      if (kind === 'hot' || kind === 'roar') want(B.phase === 3 && (kind === 'roar' ? B.phaseT > 0 && S.surge > 0.3 : S.hot > 0.9), 'no overload');
+      if (kind === 'hot') { const x = p.x, y = p.y; p.x = B.x - Math.sin(B.ang) * 200; p.y = B.y + Math.cos(B.ang) * 200; want(e25Weak(B, []).some(q => q[0] === 'core'), 'the core is not marked from the side'); p.x = x; p.y = y; }
+      if (kind === 'frost') { want(S.fr > 0.9 && !!E25.FR['e25-hull'], 'no frost'); const st = B.stag, kn = B.kneel; B.stag = B.kneel = 0; const x = p.x, y = p.y; p.x = B.x + Math.cos(B.ang) * 200; p.y = B.y + Math.sin(B.ang) * 200; want(e25Weak(B, []).some(q => q[0] === 'front'), 'the frozen plates are not marked'); p.x = x; p.y = y; B.stag = st; B.kneel = kn; }
+      if (B.dead) want(kind === 'die' ? S.bi > 6 && !S.hit : kind === 'fall' ? e25Tilt(B) > 0.3 && !S.hit : S.hit && S.wi > 4, 'the death is not at its stage');
+      const t0 = performance.now(); for (const g of ['low', 'high']) { SAVE.gfx = g; draw(1 / 60); } return { bad: bad.slice(0, 4), ok, ms: performance.now() - t0 | 0 };
+    }, kind);
+    check(a.ready && !r.bad.length && !r.ok.length, `${kind}: drawn on high and low, all numbers finite, marks and feet on their hitboxes` + (r.bad.length ? ' | not finite: ' + r.bad : '') + (r.ok.length ? ' | ' + [...new Set(r.ok)].join('; ') : ''));
   }
   check(await p2d.evaluate(() => !Object.keys(PAINT.img).some(k => /^e25-/.test(k))), 'with the switch off its sheets are never asked for');
   const pos = page => page.evaluate(() => { const p = G.player; p.x = G.world.start.x; p.y = G.world.start.y; p.vx = p.vy = 0; /* the scenes before may leave him elsewhere: only the 2.5D view has cliffs and debris to walk round */ for (const n of G.world.nests) n.dead = true; if (G.patrols) G.patrols.length = 0; /* no other spawns: their timers depend on what was drawn before */ G.aliens.length = 0; G.colossi.length = 0; G.coloN = 0; Math.random = mulberry32(3); const B = __g.spawnColossus('foundry', p.x, p.y - 300); B.dropT = 2; for (let i = 0; i < 400; i++) { __step(1); p.hp = 1e9; } return B.parts.map(a => [Math.round(a.x * 10), Math.round(a.y * 10)]).join(';') + '|' + G.aliens.length; });
