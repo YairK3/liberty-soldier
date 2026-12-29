@@ -21,7 +21,7 @@ function startMission(level) {
   G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = G.shake = G.ca = 0; for (const l of LIGHTS) l.life = 0; D25.CR.length = D25.DEB.length = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
   falconReset(); walkerReset(); roverReset();
-  falconReset(); walkerReset(); empReset(); arsReset();
+  falconReset(); walkerReset(); empReset(); arsReset(); gearRun('reset');
   G.fires.length = 0; G.gas.length = 0; G.arcs.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
   if (!SAVE.loadout) SAVE.loadout = DEFAULT_LOADOUT.slice();
   G.bonus = {};
@@ -504,7 +504,7 @@ const TUT_STEPS = [
       t.targets = [tutTarget(48, 0)].filter(Boolean); msg('Press V to melee it', '#ffd23c'); return !t.targets.length;
     } },
   { text: () => 'Reload: <kbd>R</kbd>', done: t => G.player.reloadT > 0 || t.reloaded || curWeapon().ammo === curWeapon().def.mag },
-  { text: () => 'Grenade: <kbd>G</kbd>', done: t => G.player.nades < t.nades0 },
+  { text: () => 'Grenade: <kbd>G</kbd> · hold it to aim', done: t => G.player.nades < t.nades0 },
   { text: () => { const c = tutCallin(); return 'Stratagem: ' + (SAVE.acc.sticky ? 'tap' : 'hold') + ' <kbd>Space</kbd>, type <span class="code">' + arrowsHtml(c.code) + '</span> (' + c.name + ')'; },
     start: () => { // loan a fresh non-offensive code even on a strike-only loadout
       G.active = [CALLIN_BY_ID.resupply, ...G.active.filter(c => c.id !== 'resupply')];

@@ -82,7 +82,7 @@ function readControls(raw) {
   }
   const scale = k => CONTROL_SCALES.includes(c[k]) ? c[k] : 100;
   return { bind, hud: scale('hud'), map: scale('map'), blast: [0.3, 0.6, 1].includes(c.blast) ? c.blast : 1,
-    sprint: c.sprint === true, sneak: c.sneak === true, focus: c.focus === true, quick: c.quick === true,
+    sprint: c.sprint === true, sneak: c.sneak === true, focus: c.focus === true, assist: c.assist !== false, quick: c.quick === true,
     alerts: c.alerts !== false, compass: c.compass !== false, barks: c.barks !== false, streak: c.streak !== false,
     orders: c.orders !== false, icons: c.icons !== false };
 }

@@ -77,9 +77,10 @@ const LEGS = { walk: 108, run: 138, turn: 13, plant: 0.95 }; // world units cove
 function legState(p, ra) {
   const dt = clamp(G.t - (p.legT == null ? G.t : p.legT), 0, 0.05); p.legT = G.t;
   if (p.legA == null) { p.legA = ra; p.legPh = 0; p.legRun = 0; }
-  const sp = Math.hypot(p.vx, p.vy), moving = sp > 14;
+  if (p.mvPlant > 0) { p.legPh = movePlantPh(p.legPh, 0.25, dt); return p; } // a foot dug in (04n-move)
+  const mv = moveVel(p), sp = Math.hypot(mv.x, mv.y), moving = sp > 14;
   let tgt = p.legA, dir = 1;
-  if (moving) { tgt = Math.atan2(p.vy, p.vx); if (Math.abs(sol2AngD(tgt, ra)) > 1.9) { tgt += Math.PI; dir = -1; } } // back-pedalling
+  if (moving) { tgt = Math.atan2(mv.y, mv.x); if (Math.abs(sol2AngD(tgt, ra)) > 1.9) { tgt += Math.PI; dir = -1; } } // back-pedalling
   else if (Math.abs(sol2AngD(ra, p.legA)) > LEGS.plant) { tgt = ra; p.legShuf = 0.22; }
   else if (p.legShuf > 0) tgt = ra;
   const d = sol2AngD(tgt, p.legA), step = LEGS.turn * dt * (moving ? 1 : 0.8);
@@ -123,24 +124,24 @@ function paintCape2(p, PS, cp) {
   ctx.restore();
 }
 function paintSoldierBody2(p, PS, w, ra, jh) {
-  const d = w.def, K = SOL2.k / 1.38, rk = d.rate ? clamp((p.fireT - d.rate + 0.06) / 0.06, 0, 1) : 0, ang = PS.i / 32 * TAU;
-  const rl = p.reloadT > 0 ? Math.sin((1 - p.reloadT / (p.reloadMax || d.reload)) * Math.PI) : 0, tilt = -0.14 * rl, kick = rk * (1.2 + (d.recoil || 1) * 0.35);
+  const d = w.def, K = SOL2.k / 1.38, rk = gunRk(p, w), ang = PS.i / 32 * TAU;
+  const rl = GUN.rl, tilt = -0.14 * rl, kick = gunBody(p, w); // 04n-gun
   const G2 = SOL2.man.guns[PS.gid] || { muzzle: [36, 7.2], over: 0 }, gx = PS.lie ? (SOL2.man.proneDx || 4) : 0;
   const mvk = Math.min(1, Math.hypot(p.vx, p.vy) / 165), tw = PS.lie ? 0 : Math.sin((p.legPh || 0) * TAU) * 0.05 * mvk; // the shoulders swing against the stride
   ctx.save();
   if (PS.lie) { if (p.diveT > 0) ctx.scale(1 / 1.25, 1 / 0.82); else ctx.scale(1 / 1.12, 1 / 0.9); } // undo the procedural squash
   if (tilt) { ctx.translate(4, 3); ctx.rotate(tilt); ctx.translate(-4, -3); }
   if (tw) ctx.rotate(tw);
-  ctx.save(); ctx.translate(-kick * 0.35, 0); ctx.rotate(-ang); ctx.scale(K, K);
+  ctx.save(); ctx.translate(-kick, 0); ctx.rotate(-ang); ctx.scale(K, K);
   sol2Cell(ctx, PS.body, PS.i, PS.bim); sol2TrimDraw(ctx, PS.body, PS.i, PS.col);
   if (p.pack && !PS.lie) { const pn = 'pack-' + p.pack.id, pim = pimg(pn); if (pim) sol2Cell(ctx, pn, PS.i, pim); }
   ctx.restore();
   // the gun goes over the body: it was depth-tested against the body when it was baked, so hands and shoulder still cover it
-  { const gp = (G2.muzzle[1]) * K, dip = rl * 0.22; ctx.save(); ctx.translate(-kick + gx * K, 0);
+  { const gp = (G2.muzzle[1]) * K, dip = rl * 0.22 + GUN.low * 0.6; const po = feelPose(p); ctx.save(); ctx.translate(-kick + gx * K + po.gf, 0); if (po.gr) { ctx.translate(8 * K, gp); ctx.rotate(po.gr); ctx.translate(-8 * K, -gp); }
     if (dip) { ctx.translate(12 * K, gp); ctx.rotate(-dip); ctx.translate(-12 * K, -gp); } // the muzzle swings off line while he reloads
-    ctx.rotate(-ang); ctx.scale(K, K); sol2Cell(ctx, 'gun-' + PS.gid, PS.i, PS.gim); ctx.restore(); }
+    ctx.rotate(-ang); ctx.scale(K, K); sol2Cell(ctx, 'gun-' + PS.gid, PS.i, PS.gim); ctx.restore(); if (w.hot > 0.5 && GUN.low === 0) gunHot(w, G2.muzzle[0] * K - kick + gx * K + GUN.f, gp, 1, 0, d.side ? 6 : 12, 2.2); }
   if (rk > 0.2 && !d.flame && !d.arc && !d.w2 && w.id !== 'rocket') { // muzzle flash at the baked muzzle
-    const mx = (G2.muzzle[0] + gx) * K - kick, my = G2.muzzle[1] * K, fk = rk * (d.mag <= 1 || w.id === 'shotgun' || w.id === 'rail' || w.id === 'dmr' ? 1.5 : 1), go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
+    const mx = (G2.muzzle[0] + gx) * K - kick + GUN.f, my = G2.muzzle[1] * K, fk = rk * (d.mag <= 1 || w.id === 'shotgun' || w.id === 'rail' || w.id === 'dmr' ? 1.5 : 1), go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
     const f1 = (7 + Math.random() * 6) * fk, f2 = (3 + Math.random() * 2.5) * fk;
     ctx.fillStyle = 'rgba(255,170,60,' + 0.75 * rk + ')'; ctx.beginPath(); ctx.moveTo(mx, my - 2.2 * fk); ctx.lineTo(mx + f1, my); ctx.lineTo(mx, my + 2.2 * fk); ctx.lineTo(mx + f2 * 0.7, my + f2); ctx.lineTo(mx - 0.5, my); ctx.lineTo(mx + f2 * 0.7, my - f2); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(255,250,215,' + rk + ')'; ctx.beginPath(); ctx.ellipse(mx + f1 * 0.25, my, f1 * 0.3, 1.5 * fk, 0, 0, TAU); ctx.fill();
@@ -171,7 +172,7 @@ function paintDeadSoldier(p) {
 /* visor and gun lights into the glow map (from paintGlow) */
 function paintGlowSoldier(gg, p) {
   const PS = paintSoldier2(p, curWeapon(), 0); if (!PS) return false;
-  const ra = p.ragT > 0 ? p.ragAng : PS.lie ? p.diveA : p.ang, i = pIdx(ra), K = SOL2.k, jh = G.world.h25 ? lift25(p) : p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0;
+  const ra = p.ragT > 0 ? p.ragAng : PS.lie ? p.diveA : p.ang, i = pIdx(ra), K = SOL2.k, jh = G.world.h25 || p.ragT > 0 ? lift25(p) : jumpArc(p);
   gg.save(); gg.translate(p.x, p.y - jh * 34); gg.rotate(ra - i / 32 * TAU); gg.scale(K, K); gg.globalAlpha = 0.3;
   const bg = sol2A(PS.body).glow && pimg(PS.body + '-glow'); if (bg) sol2Cell(gg, PS.body, i, bg);
   const gn = 'gun-' + PS.gid, gG = sol2A(gn).glow && pimg(gn + '-glow'); if (gG) { if (PS.lie) gg.translate((SOL2.man.proneDx || 4) * Math.cos(i / 32 * TAU), (SOL2.man.proneDx || 4) * Math.sin(i / 32 * TAU)); gg.globalAlpha = 0.4; sol2Cell(gg, gn, i, gG); }

@@ -212,5 +212,18 @@ async function view(query, on) {
 }
 await Promise.all([view('?canvas2d&view=top', false), view('?canvas2d&view=25d', true)]);
 await view('?webgl&view=25d', true);
+{ // which view a player gets: 2.5D, unless they picked top-down in Graphics (the preview's old key doesn't count)
+  const fx = await game({ viewport: { width: 1000, height: 620 }, init: () => localStorage.setItem('liberty.guide.seen', '1') }), page = fx.page, load = async (keys, q = '') => {
+    await page.evaluate(k => { for (const n of ['liberty.view', 'liberty.camera']) k[n] ? localStorage.setItem(n, k[n]) : localStorage.removeItem(n); }, keys);
+    await page.goto(fx.url + q); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 }); return page.evaluate(() => is25d()); };
+  check(await load({}), 'a new player starts in 2.5D');
+  check(await load({ 'liberty.view': 'top' }), 'so does one who had switched the old preview off');
+  check(!await load({ 'liberty.camera': 'top' }), 'top-down picked in Graphics stays');
+  check(await load({ 'liberty.camera': 'top' }, '?view=25d'), 'the address wins over the setting');
+  await load({}); await page.evaluate(() => { document.getElementById('diffPick')?.remove(); openGraphics(); });
+  await Promise.all([page.waitForNavigation(), page.selectOption('#graphics-view', 'Top-down')]); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
+  check(await page.evaluate(() => !is25d() && localStorage.getItem('liberty.camera') === 'top'), 'Graphics, View, Top-down reloads the ship in the flat view');
+  await fx.close();
+}
 console.log(failures.length ? `\n${failures.length} problem(s).` : '\nAll good.');
 process.exit(failures.length ? 1 : 0);

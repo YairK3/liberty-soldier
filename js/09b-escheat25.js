@@ -40,7 +40,7 @@ const E25L = [0, 1, 2, 3].map(() => ({ hx: 0, hy: 0, hz: 0, kx: 0, ky: 0, kz: 0,
 /* leg i: hip on the hull, ankle over the foot, knee bent up and outward */
 function e25Leg(B, i) {
   const S = e25St(B), L = E25L[i], f = B.feet[i], sx = i < 2 ? 1 : -1, sy = i % 2 ? 1 : -1, ca = Math.cos(S.a), sa = Math.sin(S.a), g = groundZ(B.x, B.y);
-  const lx = sx * E25.HIP[0], ly = sy * E25.HIP[1]; L.hx = B.x + S.sx + ca * lx - sa * ly; L.hy = B.y + S.sy + sa * lx + ca * ly; L.hz = g + E25.HIP[2] + S.dz;
+  const lx = sx * E25.HIP[0], ly = sy * E25.HIP[1], hj = hitOff(B.body); L.hx = B.x + S.sx + hj.x + ca * lx - sa * ly; L.hy = B.y + S.sy + hj.y + sa * lx + ca * ly; L.hz = g + E25.HIP[2] + S.dz;
   const sq = B.dead ? clamp(-S.dz / 190, 0, 1) : 0, ox = ca * sx * 0.55 - sa * sy, oy = sa * sx * 0.55 + ca * sy, ol = Math.hypot(ox, oy); // the way this leg points
   const fx = f.x + ox / ol * 70 * sq, fy = f.y + oy / ol * 70 * sq; // the feet skid out as it goes down
   L.up = Math.max(0, (B.lift[i] || 0)) * 62; L.ax = fx; L.ay = fy; L.az = groundZ(fx, fy) + E25.ANKLE + L.up;
@@ -81,7 +81,7 @@ function e25DrawBody(B) {
   const furn = B.dead ? Math.max(0, 1 - B.deadT) : 0.72 + 0.14 * Math.sin(G.t * 5) + 0.08 * Math.sin(G.t * 13.7), tl = B.tell > 0 ? 0.5 + 0.5 * Math.sin(G.t * 20) : 0, fl = B.flash > 0 && !B.dead ? 0.22 : 0;
   const gun = () => { if (B.dead) return; const x = ca * 72, y = sa * 72, i = pl25Yaw(B.gunA, 32), r = S.kick * 9, z = PL25.z; PL25.a = Math.max(low, 0.75); PL25.ga = 0.9;
     if (B.gunDead) return; PL25.fl = B.gun.flash > 0 ? 0.8 : 0; PL25.z = 0; pl25Cell('e25-gun', i, x - Math.cos(B.gunA) * r, y - Math.sin(B.gunA) * r, S.dz * 0.4, null, E25.K); PL25.z = z; };
-  pl25Begin(B.x + S.sx, B.y + S.sy, S.dz); PL25.ga = furn;
+  const hj = hitOff(B.body); pl25Begin(B.x + S.sx + hj.x, B.y + S.sy + hj.y, S.dz); PL25.ga = furn; // big hits rock it on its legs (04n-hits)
   if (sa <= 0) gun(); PL25.fl = fl; PL25.ga = furn;
   if (low > 0.01) e25Part('e25-hopper', S, S.op > 0.5 ? PL25.meta['e25-hopper'].yaws : 0, low);
   if (!PL25.shade && !B.dead && (tl > 0 || S.op > 0)) { PL25.a = 1; pl25Lamp(S.a, [30, 0, 60 - S.dz], '255,90,40', 90, (0.25 + 0.35 * tl + 0.3 * S.op) * low); }

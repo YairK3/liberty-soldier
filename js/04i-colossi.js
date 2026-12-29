@@ -148,7 +148,7 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
   if (pen < arm) { f *= 0.08; kind = 'bounce'; } // small arms barely scratch it
   else if (pen === arm) { f *= 0.5; if (kind !== 'crit') kind = 'half'; }
   const dealt = dmg * f;
-  if (!quiet) a.flash = B.flash = 0.08; // fire and gas tick every frame: they would hold the bar white
+  if (kind === 'bounce') { if (!quiet) { a.flash = Math.max(a.flash, 0.02); hitDeflect(a, kx, ky); } } else if (!quiet) { hitFlash(a, kind, dealt); B.flash = Math.max(B.flash, a.flash); { const l = Math.hypot(kx, ky); if (l) hitJolt(a, dealt, kx / l, ky / l, kind); } } HITAT.a = null; // the part gives on its springs (04n-hits); fire and gas tick every frame and would hold the bar white
   if (!B.awake) coloWake(B);
   if (!quiet) {
     const kl = Math.hypot(kx, ky) || 1, hx = a.x - kx / kl * a.r * 0.7, hy = a.y - ky / kl * a.r * 0.7;
@@ -179,7 +179,7 @@ function coloDown(B, kx, ky) {
   if (B.lair) B.lair.dead = true;
   G.kills++; orderTick('colossus', 1);
   const x = B.kind === 'worm' ? B.head.x : B.x, y = B.kind === 'worm' ? B.head.y : B.y;
-  if (SAVE.acc.stop) G.stop = Math.max(G.stop || 0, 0.32); // a long beat of hitstop
+  feelStop(0.32); feelSlow(1.3, 0.35, true); // a long beat of hitstop, then a slow one
   G.shake = Math.max(G.shake, 24); G.flash = Math.max(G.flash || 0, 0.3); AU.muffle(1.2);
   blastFx(x, y, 120); AU.play('bigboom', 0, x, y); AU.play('heavy', 0, x, y);
   B.fx = []; // a chain of blasts down the body over the next 1.4 s (visual only)
@@ -560,7 +560,7 @@ function drawWorm(B) {
   segs.sort((p, q) => (q.role === 'head' ? -1 : q.k) - (p.role === 'head' ? -1 : p.k)); // tail first, head on top
   const fa = dead ? Math.max(0.35, 1 - B.deadT / 3) : 1;
   for (const a of segs) {
-    const x = a.x, y = a.y, R = a.r * (a.role === 'head' ? 1.05 : 1.08), fl = a.flash > 0 && !dead;
+    const J = bugJolt(a, a.r), x = a.x + J.x, y = a.y + J.y, R = a.r * (a.role === 'head' ? 1.05 : 1.08), fl = a.flash > 0 && !dead;
     if (a.role === 'head') { drawWormHead(B, a, R, fl, dead); continue; }
     const gl = dead ? 0 : coloGlow(B, a.k);
     ctx.save(); ctx.translate(x, y); ctx.rotate(B.ang);
@@ -578,7 +578,7 @@ function drawWorm(B) {
 }
 function drawWormHead(B, a, R, fl, dead) {
   const open = B.state === 'rear' ? 1 : 0.55 + 0.25 * Math.sin(B.t * 8);
-  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(B.ang); if (dead) ctx.globalAlpha = Math.max(0.35, 1 - B.deadT / 3);
+  { const J = bugJolt(a, a.r); ctx.save(); ctx.translate(a.x + J.x, a.y + J.y); ctx.rotate(B.ang + J.r); } if (dead) ctx.globalAlpha = Math.max(0.35, 1 - B.deadT / 3);
   ctx.fillStyle = '#2a160a'; // four mandibles spread round the maw
   for (let k = 0; k < 4; k++) { const an = (k - 1.5) * 0.55 * (0.7 + open * 0.6); ctx.save(); ctx.rotate(an); ctx.beginPath(); ctx.moveTo(R * 0.5, -R * 0.22); ctx.quadraticCurveTo(R * 1.5, -R * 0.35, R * 1.75, 0); ctx.quadraticCurveTo(R * 1.3, R * 0.08, R * 0.5, R * 0.22); ctx.fill(); ctx.restore(); }
   const g = ctx.createRadialGradient(-R * 0.3, -R * 0.4, R * 0.1, 0, 0, R * 1.1);

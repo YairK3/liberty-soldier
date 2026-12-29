@@ -220,7 +220,7 @@ async function play(level, run) {
   page.on('pageerror', e => errs.push(e.message));
   if (!SHOTS && !args.includes('--art')) await page.route('**/*.webp', r => r.abort()); // nothing is drawn: skip ~80 MB of art (--art loads it)
   await page.addInitScript(([s, f, d25, seed, why, main]) => { if (d25) window.__25d = true; if (why) window.__why = true; if (seed != null) { let n = seed | 0; Math.random = () => { n = (Math.imul(n, 1664525) + 1013904223) | 0; return (n >>> 0) / 4294967296; }; } localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; window.__main = main; }, [save(level), FACTION, D25, SEED == null ? null : +SEED + run * 7919 + level, args.includes('--why'), MAIN]);
-  await page.goto(URL_GAME + (opt('view') ? '?view=' + opt('view') : ''));
+  await page.goto(URL_GAME + '?view=' + (opt('view') || 'top'));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   await page.addScriptTag({ path: join(HERE, 'playbot.js') });
   await page.evaluate(installBot, CLASSIC);

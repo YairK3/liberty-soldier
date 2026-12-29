@@ -79,7 +79,7 @@ const GRAPHICS_ROWS = [
   ['shake', 'Screen shake', 0],
   ['flash', 'Bloom & flash', 0],
   ['terrain', 'Terrain distance', ['Near', 'Normal', 'Far']],
-  ['view', 'View', ['Top-down', '2.5D (preview)']], // kept per device (localStorage['liberty.view']), applied on reload: see V25 in 01b-view25d.js
+  ['view', 'View', ['2.5D', 'Top-down']], // kept per device (localStorage['liberty.camera']), applied on reload: see V25 in 01b-view25d.js
   ['renderer', 'Renderer', ['GPU', 'Compatibility']] // kept per device (localStorage), not in the save: see RENDERER in 09-render.js
 ];
 
@@ -180,9 +180,9 @@ function openGraphics() {
       const el = controls[i];
       el.id = 'graphics-' + key;
       if (key === 'view') { // 2.5D camera (01b-view25d.js, docs/25d.md); a change needs a reload
-        el.value = viewWant === '25d' ? '2.5D (preview)' : 'Top-down';
+        el.value = viewWant === '25d' ? '2.5D' : 'Top-down';
         el.closest('.gfx-row').querySelector('.gfx-k').textContent = viewWant !== (V25.on ? '25d' : 'top') ? 'View · after restart' : 'View';
-        el.closest('.gfx-row').title = 'Top-down is the classic camera. 2.5D tilts the camera to 55 degrees (work in progress).';
+        el.closest('.gfx-row').title = '2.5D looks at the ground from an angle. Top-down is the classic camera, straight from above, and is lighter on slow computers.';
         return;
       }
       if (key === 'renderer') { // GPU = WebGL (08z-gl.js); Compatibility = the browser's 2D canvas. A change needs a reload.
@@ -215,7 +215,7 @@ function openGraphics() {
       if (key === 'preset') return preset(el.value);
       if (key === 'view') { // like the renderer: reload at once from the ship, at the next launch from a mission
         viewWant = el.value === 'Top-down' ? 'top' : '25d';
-        try { localStorage.setItem('liberty.view', viewWant); } catch (e) { /* private mode */ }
+        try { localStorage.setItem('liberty.camera', viewWant); } catch (e) { /* private mode */ }
         dropParams('view');
         const mid = G.world && (G.state === 'play' || G.state === 'pause');
         if (viewWant !== (V25.on ? '25d' : 'top') && !mid) { saveGame(); location.reload(); return; }

@@ -97,7 +97,7 @@ function updateTerrain(dt) {
   const on = air ? null : terrAt(p.x, p.y);
   TERR.here = on;
   if (on && !TERR.told[on.k] && !G.tut) { TERR.told[on.k] = 1; msg(TERR_KIND[on.k].tip + (hasBooster('surefoot') ? ' (Sure Footing: not for you)' : ''), '#cfd8e0'); }
-  if (on && Math.hypot(p.vx, p.vy) > 30) { // ripples in water, splashes in mud, puffs in snow
+  if (on && Math.hypot(p.vx, p.vy) > 30 && !(G.t - p.mvStepT < 0.5)) { // ripples in water, splashes in mud, puffs in snow (on foot they come with each footfall: moveSplash, 04n-move)
     TERR.ft -= dt;
     if (TERR.ft <= 0) {
       TERR.ft = on.k === 'water' ? 0.17 : 0.24;
