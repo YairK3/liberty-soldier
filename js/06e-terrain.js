@@ -5,7 +5,7 @@
   (terrSpeed) and small bugs (terrBugMul), leave deeper prints (terrFoot) or ripples. On cryo maps it also places w.vents.
   Hazards (HAZARDS in 02-data, run from updateHazard2): fire whirls (TERR.whirls wander, burn, leave G.fires), acid rain
   (G.hz.t / G.hz.on cycle with a warning, hurts in the open: rainShelter), cryo geysers (TERR.gey: idle, hiss, burst, chill).
-  Boosters: surefoot, lastwind (lastWind), muffle (alertPatrol), sense (terrMini/terrLights), pilot (startExtraction), rush (useStim).
+  Boosters: surefoot, lastwind (lastWind), muffle (alertPatrol), sense (terrLights, mapMarks), pilot (startExtraction), rush (useStim).
 */
 const TERR_KIND = {
   mud: { name: 'Mud', slow: 0.68, bug: 0.75, foot: { r: 8, c: 'rgba(20,11,4,.7)' }, tip: 'Mud: slow going' },
@@ -351,11 +351,6 @@ function terrLights(L, E) {
   if (!g25On()) for (const g of TERR.gey) if (g.st) L(g.x, g.y, g.st === 2 ? 200 : 110, '150,220,255', g.st === 2 ? 0.7 : 0.35);
   if (hasBooster('sense')) { const p = G.player; for (const sm of G.world.samples) if (!sm.taken && d2(sm.x, sm.y, p.x, p.y) < 900 * 900) E(sm.x, sm.y, 26, sm.rare ? '255,150,50' : '120,255,140', 0.6 + 0.3 * Math.sin(G.t * 4)); }
 }
-function terrMini(m, k) { // minimap: nearby samples (Sample Sense booster) and fire whirls
-  const p = G.player, w = G.world;
-  if (hasBooster('sense')) for (const sm of w.samples) if (!sm.taken && d2(sm.x, sm.y, p.x, p.y) < 900 * 900) { m.fillStyle = sm.rare ? '#ffa040' : '#7dff8a'; miniDiamond(m, sm.x * k, sm.y * k, 2.5); m.fill(); }
-  for (const wh of TERR.whirls) { m.fillStyle = 'rgba(255,120,40,' + (0.6 + 0.4 * Math.sin(G.t * 6)) + ')'; m.beginPath(); m.arc(wh.x * k, wh.y * k, 2.5, 0, TAU); m.fill(); }
-}
 function drawHazardScreen(dt, hi) { // screen space: acid rain streaks, tint and the HUD warning
   const h = G.hz;
   if (!h || h.k !== 'acidrain' || G.tut || G.state !== 'play') return;
@@ -373,21 +368,5 @@ function drawHazardScreen(dt, hi) { // screen space: acid rain streaks, tint and
     }
     ctx.stroke();
   }
-  // the warning banner before it starts, then EXPOSED / SHELTERED while it falls
-  const warn = h.on <= 0 && h.t <= 8, cxp = VW / 2, y = Math.max(150, VH * 0.27) + (G.msgs && G.msgs.length > 3 ? 28 : 0); // below the message lines
-  if (!warn && !(h.on > 0)) return;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (warn) {
-    const fl = Math.sin(G.t * 8) > -0.3;
-    ctx.fillStyle = 'rgba(20,26,8,.72)'; ctx.fillRect(cxp - 210, y - 24, 420, 50);
-    ctx.strokeStyle = fl ? '#d8ff5a' : '#7a9a2a'; ctx.lineWidth = 2; ctx.strokeRect(cxp - 210, y - 24, 420, 50);
-    ctx.fillStyle = fl ? '#e8ff7a' : '#b6e04a'; ctx.font = '700 22px "Barlow Condensed", sans-serif'; ctx.fillText('⚠ ACID RAIN IN ' + Math.ceil(h.t) + ' S', cxp, y - 6);
-    ctx.fillStyle = '#e6eccf'; ctx.font = '600 14px "Barlow Condensed", sans-serif'; ctx.fillText('Get by a big rock or under a shield dome', cxp, y + 14);
-  } else {
-    const ex = TERR.exposed, pu = 0.75 + 0.25 * Math.sin(G.t * 9);
-    ctx.fillStyle = ex ? 'rgba(60,14,8,.72)' : 'rgba(10,34,18,.65)'; ctx.fillRect(cxp - 120, y - 15, 240, 30);
-    ctx.fillStyle = ex ? 'rgba(255,190,160,' + pu + ')' : '#8fe8a0'; ctx.font = '700 18px "Barlow Condensed", sans-serif';
-    ctx.fillText(ex ? 'ACID RAIN · EXPOSED' : 'ACID RAIN · SHELTERED', cxp, y + 1);
-  }
-  ctx.textBaseline = 'alphabetic';
+  // the warning and EXPOSED / SHELTERED: alertStrip (10h-alerts)
 }

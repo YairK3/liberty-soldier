@@ -223,8 +223,7 @@ function drawWatchMeter25(q) { // the spotting meter: an eye that fills
 }
 function drawTitheLabel25(q) {
   const [txt, col] = outText(q, d2(G.player.x, G.player.y, q.x, q.y)), fort = q.k === 'fort', y = tb25G(q.x, q.y, fort ? 48 : q.k === 'aa' ? 112 : q.k === 'mortar' ? 82 : 152);
-  ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(txt, q.x, y); ctx.fillStyle = col; ctx.fillText(txt, q.x, y);
-  if (!fort && q.hp < q.max && !q.off) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(q.x - 24, y + 6, 48, 5); ctx.fillStyle = OUT_DEF[q.k].col; ctx.fillRect(q.x - 24, y + 6, 48 * clamp(q.hp / q.max, 0, 1), 5); }
+  wLabel(txt, q.x, y, col, !fort && q.hp < q.max && !q.off ? q.hp / q.max : undefined);
 }
 pl25Shadows('drawFab25', 'drawVent25', 'drawFlak25', 'drawPit25', 'drawPylon25', 'drawTbConsole25', 'drawToss25', 'drawFence25', 'drawFencePost25', 'drawSiteCrate25');
 
@@ -274,6 +273,6 @@ function tb25Gate(g) { // true = drawn
 }
 /* deck and gate words go over everything, or the uplink standing there would hide them */
 function tb25Words(o, text, x, y, col, hp) { if (!V25.on) return false; const l = o.lab25 || (o.lab25 = {}); l.text = text; l.x = x; l.y = y; l.col = col; l.hp = hp; V25Q.add(SI25.top, drawWords25, l); return true; }
-function drawWords25(l) { deckLabel(l.text, l.x, l.y, l.col); if (l.hp < 1) bar(l.x, l.y + 8, 52, l.hp, '#ffc13b'); }
+function drawWords25(l) { wLabel(l.text, l.x, l.y, l.col, l.hp < 1 ? l.hp : undefined); }
 function drawFence25(b) { const g = b.gate, P = PL25; pl25Begin(b.x, b.y); pl25Fade(b, b.x, b.y, 12, g.broken ? 6 : 44); P.fl = g.fl25 || 0; P.ga = 0.7; pl25Cell('tb-fence', (g.broken ? 2 : g.hp < g.max * 0.5 ? 1 : 0) * 32 + pl25Yaw(g.a, 32)); P.fl = 0; pl25End(); }
 function drawFencePost25(p) { const g = p.g, on = !g.broken && Math.sin(G.t * 4 + p.x) > -0.3; pl25Begin(p.x, p.y); pl25Fade(p, p.x, p.y, 8, 56); PL25.ga = on ? 0.9 : 0.2; pl25Cell('tb-fpost', g.broken ? 1 : 0); if (on) pl25Lamp(0, [0, 0, 60], '255,130,60', 13, 0.7); pl25End(); }

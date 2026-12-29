@@ -357,40 +357,6 @@ function w2Cross(x, y, bl, p, wp) {
 }
 function w2StageName(w) { const s = w.plan[w.stage], nc = w.plan.filter(q => q === 'clip').length, i = w.plan.slice(0, w.stage + 1).filter(q => q === 'clip').length; return s === 'bolt' ? 'BOLT' : nc > 1 ? 'CLIP ' + i + '/' + nc : 'CLIP'; }
 
-/* ---------- HUD weapon panel (10-hud updateHUD) ---------- */
-function w2Hud(p, w, d) {
-  let big, pips = '', f = 0, cls = 'w-bar';
-  if (d.w2 === 'charge') {
-    if (w.cool > 0) { big = '<span class="w2s hot">COOLING ' + Math.ceil(w.cool) + 's</span>'; f = 1 - w.cool / (w.coolMax || d.cool); cls += ' w2cool'; }
-    else if (w.charge > 0) { big = '<span class="w2s ' + (w.over > 0 ? 'ov' : 'chg') + '">' + (w.charge < 1 ? 'CHARGING ' + Math.floor(w.charge * 100) + '%' : w.over > 0 ? 'OVERCHARGE' : 'RELEASE') + '</span>'; f = w.charge; cls += ' w2chg'; }
-    else { big = '<span class="w2s ok">READY</span>'; f = 1; cls += ' w2chg'; }
-    pips = '<em class="w2n">NO AMMO · HOLD TO CHARGE</em>';
-  } else if (d.w2 === 'tube') {
-    let spare = 0; for (const pd of G.pods) if (pd.kind === 'weapon' && pd.weap.id === 'tube' && d2(pd.x, pd.y, p.x, p.y) < 900 * 900) spare += 1 + (pd.stock || 0);
-    big = w.spent != null ? '<span class="w2s hot">SPENT</span>' : '<b>1</b><small>/1</small>'; f = w.spent != null ? 0 : 1;
-    pips = '<i class="tb' + (w.spent == null ? ' on' : '') + '"></i>' + (spare ? '<em class="w2n">+' + spare + ' IN POD</em>' : '<em class="w2n">LAST TUBE</em>');
-  } else if (d.w2 === 'clip') {
-    const rel = p.reloadT > 0;
-    if (rel && w.plan) { big = '<span class="rl">RELOADING</span>'; f = 1 - p.reloadT / (p.reloadMax || d.reload); cls += ' rel';
-      pips = w.plan.map((s, i) => '<span class="st' + (i < w.stage ? ' done' : i === w.stage ? ' on' : '') + '">' + (s === 'bolt' ? 'BOLT' : 'CLIP') + '</span>').join('<span class="st">›</span>');
-    } else {
-      big = '<b class="' + (w.ammo === 0 ? 'empty' : w.ammo <= 3 ? 'lowa' : '') + '">' + w.ammo + '</b><small>/' + d.mag + '</small>' + (w.needBolt && w.ammo > 0 ? '<small class="w2b"> BOLT</small>' : '');
-      f = w.ammo / d.mag; if (w.ammo <= 3) cls += ' low';
-      for (let i = 0; i < d.maxMags; i++) pips += '<i class="cl' + (i < w.mags ? ' on' : '') + '"></i>';
-      pips = '<em class="w2n">CLIPS</em>' + pips + (w.mags === 0 && w.ammo <= 3 ? '<span class="noammo">NO SPARE CLIPS</span>' : '');
-    }
-  } else if (d.w2 === 'beam') {
-    const h = w.heat || 0;
-    if (p.reloadT > 0) { big = '<span class="rl">NEW SINK</span>'; f = 1 - p.reloadT / (p.reloadMax || d.reload); cls += ' rel'; }
-    else if (w.vent > 0) { big = '<span class="w2s ov">VENTING ' + Math.ceil(w.vent) + 's</span>'; f = h; cls += ' w2ov'; }
-    else { big = '<b class="' + (h > 0.75 ? 'empty' : h > 0.45 ? 'lowa' : '') + '">' + Math.round(h * 100) + '</b><small>% HEAT</small>'; f = h; cls += ' w2heat'; }
-    for (let i = 0; i < d.maxMags; i++) pips += '<i class="sk' + (i < w.mags ? ' on' : '') + '"></i>';
-    pips = '<em class="w2n">SINKS</em>' + pips + (w.mags === 0 ? '<span class="noammo">NO SPARE SINKS</span>' : '');
-  }
-  HUD.set('roundTxt', 'html', big); HUD.set('magPips', 'html', pips);
-  HUD.set('ammoFill', 'width', (clamp(f, 0, 1) * 100).toFixed(1) + '%'); HUD.set('ammoBar', 'cls', cls);
-}
-
 /* ---------- loadout previews (10-hud weaponStats / startWeaponDemo) ---------- */
 function w2Stats(d) {
   if (d.w2 === 'charge') return [['Damage', d.dmg + ' · pierces', Math.min(1, Math.sqrt(d.dmg / 450))], ['Fire rate', d.charge + ' s charge', 0.25], ['Ammo', 'None · cools ' + d.cool + ' s', 1], ['Range', Math.round(d.range / 10) + ' m', Math.min(1, d.range / 1000)], ['Armour pen', 'Anti-tank', 1]];

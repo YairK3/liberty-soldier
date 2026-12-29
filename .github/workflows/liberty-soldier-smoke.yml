@@ -62,6 +62,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Logic tests
         run: node tests/logic.mjs
+      - name: Sound and music
+        run: node tests/audio-music.mjs && node tests/audio-mix.mjs && node tests/audio-ambience.mjs
       - name: WebGL drawing layer against the browser canvas
         run: node tests/gl2d.mjs
       - name: The game on the WebGL renderer

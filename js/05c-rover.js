@@ -66,7 +66,7 @@ function exitRover(p, eject) {
   p.x = pos.x; p.y = pos.y;
   p.vx = c.vx * .3; p.vy = c.vy * .3;
   if (eject) { p.inv = Math.max(p.inv, 0.25); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } }
-  AU.play('equip'); return true;
+  AU.play('hatch'); return true;
 }
 /* keys at the wheel: E gets out; kit keys do nothing */
 function roverKey(code) {
@@ -79,8 +79,8 @@ function roverKey(code) {
 function roverHurt(c, dmg, quiet, sx, sy) {
   if (!roverAlive(c)) return dmg;
   c.hp -= dmg; c.hitT = 0.12;
-  if (!quiet && sx != null) { const a = Math.atan2(sy - c.y, sx - c.x); burst(c.x + Math.cos(a) * 18, c.y + Math.sin(a) * 18, 4, '#ffd27a', 110, 0.25, 2); if (c.driver) AU.play('ping'); }
-  if (!c.lowWarn && c.hp < c.maxHp * 0.3 && c.hp > 0) { c.lowWarn = true; if (c.driver) { msg('Rover badly damaged', '#ff9a3a'); AU.play('beep', 1); } }
+  if (!quiet && sx != null) { const a = Math.atan2(sy - c.y, sx - c.x); burst(c.x + Math.cos(a) * 18, c.y + Math.sin(a) * 18, 4, '#ffd27a', 110, 0.25, 2); if (c.driver) AU.play('dent'); }
+  if (!c.lowWarn && c.hp < c.maxHp * 0.3 && c.hp > 0) { c.lowWarn = true; if (c.driver) { msg('Rover badly damaged', '#ff9a3a'); AU.play('vwarn', 1); } }
   if (c.hp <= 0) { roverDown(c); return 0; }
   return dmg * ROVER.expose;
 }
@@ -331,7 +331,7 @@ function updateRovers(dt) {
     const c = G.rovers[i];
     if (c.dead) { G.rovers.splice(i, 1); if (c.boom) roverBoom(c); continue; }
     c.hitT = Math.max(0, c.hitT - dt);
-    if (c.deploy > 0) { c.deploy -= dt; if (c.deploy <= 0) { AU.play('equip', 0, c.x, c.y); G.shake = Math.max(G.shake, 1.5); } }
+    if (c.deploy > 0) { c.deploy -= dt; if (c.deploy <= 0) { AU.play('hatch', 0, c.x, c.y); G.shake = Math.max(G.shake, 1.5); } }
     if (!c.driver) { // nobody at the wheel: it rolls to a stop, still dangerous while it moves
       if (roverSpeed(c) > 1) { roverStep(c, 0, 0, true, dt, 1); roverMove(c, dt); if (c.dead) continue; }
       c.rec = Math.max(0, c.rec - dt * 10); c.heat = Math.max(0, c.heat - ROVER.gun.cool * dt); c.hot = Math.max(0, c.hot - dt); c.rpm = 0;
@@ -420,7 +420,7 @@ function drawRover(c) {
     if (!p.dead && d2(p.x, p.y, c.x, c.y) < 220 * 220) {
       bar(c.x, c.y - 48, 40, c.hp / c.maxHp, c.hp < c.maxHp * 0.3 ? '#ff5a3c' : '#4fc3ff');
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      const lb = 'DUSTJACK' + (c.near ? ' ' + usePrompt() + ' DRIVE' : ''); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineJoin = 'round'; ctx.strokeText(lb, c.x, c.y - 54); ctx.fillText(lb, c.x, c.y - 54);
+      const lb = 'DUSTJACK' + (c.near ? ' ' + usePrompt() + ' DRIVE' : ''); wLabel(lb, c.x, c.y - 54, '#bfe8ff');
     }
   }
 }
@@ -437,37 +437,6 @@ function roverLights(L, E, lg) {
     } else L(c.x, c.y, 80, '120,200,255', 0.2);
     if (c.heat > 0.3) E(c.x - ca * 11 + Math.cos(c.gunA) * 22, c.y - sa * 11 + Math.sin(c.gunA) * 22 + mc25Up(c.x, c.y, 50), 8, '255,120,40', c.heat * 0.8);
   }
-}
-/* map markers: minimap (k = map scale) and tactical map (label from drawTacticalMap) */
-function roverMini(g, k) {
-  if (!G.rovers) return;
-  for (const c of G.rovers) if (!c.driver) { g.save(); g.translate(c.x * k, c.y * k); g.rotate(c.a); g.fillStyle = '#4fc3ff'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.fillRect(-3.5, -2.2, 7, 4.4); g.strokeRect(-3.5, -2.2, 7, 4.4); g.restore(); }
-}
-function roverTactical(g, ox, oy, k, label) {
-  if (!G.rovers) return;
-  for (const c of G.rovers) if (!c.driver) { const x = ox + c.x * k, y = oy + c.y * k; g.save(); g.translate(x, y); g.rotate(c.a); g.fillStyle = '#4fc3ff'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.fillRect(-6, -3.5, 12, 7); g.strokeRect(-6, -3.5, 12, 7); g.restore(); label('ROVER', x, y - 9, '#4fc3ff'); }
-}
-/* weapon panel while driving: rover armour in the health bar, speed big, gun heat in the bar, the driver's health small */
-function roverHud(p, dt) {
-  const c = p.car, hp = clamp(c.hp / c.maxHp * 100, 0, 100), kmh = Math.round(roverSpeed(c) * 0.36);
-  HUD.set('slot', 'text', 'ROVER');
-  HUD.set('wName', 'text', 'DUSTJACK');
-  HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL.rover + '</svg>');
-  HUD.set('roundTxt', 'html', '<b class="' + (c.hot > 0 ? 'empty' : '') + '">' + kmh + '</b><small>KM/H</small>');
-  HUD.set('magPips', 'html', c.hot > 0 ? '<span class="rkl">OVERHEAT</span>' : '<span class="rkl">GUN ' + Math.round(c.heat * 100) + '%</span>');
-  HUD.set('ammoFill', 'width', (clamp(c.heat, 0, 1) * 100).toFixed(1) + '%');
-  HUD.set('ammoBar', 'cls', 'w-bar' + (c.heat > 0.7 || c.hot > 0 ? ' low' : ''));
-  if (hp >= HUD.trail) { HUD.trail = hp; HUD.trailT = 0; } else { HUD.trailT += dt; if (HUD.trailT > 0.45) HUD.trail = Math.max(hp, HUD.trail - dt * 60); }
-  if (hp < (HUD.lastHp == null ? hp : HUD.lastHp) - 0.5) { const el = $('hpBar'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
-  HUD.lastHp = hp;
-  HUD.set('hpFill', 'width', hp.toFixed(1) + '%'); HUD.set('hpTrail', 'width', HUD.trail.toFixed(1) + '%'); HUD.set('shFill', 'width', '0%');
-  HUD.set('hpNum', 'text', Math.ceil(c.hp));
-  HUD.set('wpn', 'cls', 'mech' + (hp < 30 ? ' low' : ''));
-  HUD.set('stFill', 'width', (clamp(p.hp, 0, 100)).toFixed(1) + '%');
-  HUD.set('nadeTxt', 'html', '<span>DRIVER</span><small>' + Math.ceil(clamp(p.hp, 0, 100)) + '</small>');
-  HUD.set('stimTxt', 'html', '<span>STIM</span><small>' + p.stims + '</small>');
-  HUD.set('wAlt', 'html', '<span><kbd>Shift</kbd>DRIFT</span><span><kbd>E</kbd>EXIT</span>');
-  HUD.set('wPack', 'html', '');
 }
 /* the stratagem icon and the panel silhouette (ICON and WSIL live in 10-hud, which loads later) */
 function roverIcons() {

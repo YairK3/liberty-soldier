@@ -6,8 +6,7 @@ import {mkdir} from 'node:fs/promises';
 const shotDir=process.env.SHOTS;
 if(shotDir)await mkdir(shotDir,{recursive:true});
 const shot=async(p,name)=>{if(shotDir)await p.screenshot({path:shotDir+'/'+name+'.jpg',quality:88})};
-const {page:h,open,close}=await game({freeze:true,seed:2804,init:()=>{localStorage.setItem('liberty.guide.seen','1');
-  if(!localStorage.getItem('hive_drop_v1'))localStorage.setItem('hive_drop_v1','{"diffSet":true}');}});
+const {page:h,open,close}=await game({freeze:true,seed:2804,init:()=>{localStorage.setItem('liberty.guide.seen','1');if(!localStorage.getItem('hive_drop_v1'))localStorage.setItem('hive_drop_v1','{"diffSet":true,"tutDone":true}');}});
 const btn=async(p,s)=>p.locator('#'+s).click({timeout:6000});
 const wait=async(p,fn)=>p.waitForFunction(fn,null,{timeout:9000});
 const personal=()=>h.evaluate(()=>JSON.stringify([SAVE.xp,SAVE.samples,SAVE.kills,SAVE.deaths,SAVE.wins,SAVE.level,SAVE.wpn,SAVE.war,SAVE.ship,SAVE.lib,SAVE.mods,SAVE.order,SAVE.daily,localStorage.getItem(SAVE_KEY)]));
@@ -77,7 +76,7 @@ try{
   assert(dest>x+55);
   await g.waitForFunction(dx=>Wing.snapshot.drone.x===dx,dest);
   await wait(h,()=>Wing.input===0);
-  await h.evaluate(()=>{const e=G.world.extract;__g.tp(e.x-122,e.y+16);}); // just outside the ring: where he lands depends on the map
+  await h.evaluate(()=>__g.tp(G.world.extract.x-160,G.world.extract.y)); // the Control press above was a dive, and how far a dive carries is not this test's business
   const duration=await h.evaluate(()=>G.arcade.prep);
   assert.equal((await ticks(100)).prep,duration); // pilot outside circle, link must wait
   await g.keyboard.down('a');await wait(h,()=>Wing.input===4);await ticks(20);
