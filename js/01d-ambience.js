@@ -122,21 +122,21 @@ const AMB = (() => {
   AU.family({ ambfar: 'far', ambnest: 'far', thunder: 'far', quakesub: 'far', quakerock: 'far', raindrip: 'world', hiss: 'world', geyser: 'world', zap: 'world' });
   AU.range({ thunder: 6000, quakesub: 9000, hiss: 1300, geyser: 1500 }); AU.prio({ thunder: 2.2, quakesub: 2.4, geyser: 2, hiss: 2 }); AU.gap({ quakerock: .1, thunder: .5 });
   const smp = (g, ...a) => AU.kit.smp('amb-' + g, ...a);
-  AU.def({
-    ambfar(v) { return smp('one', v * 1.5, rnd(.92, 1.08)); },
-    ambnest(v) { return smp('one', v, rnd(.85, 1.1)); },
-    thunder(lag) { return smp('thunder', rnd(.9, 1.2) / (1 + lag * .28), rnd(.88, 1.04) - Math.min(.15, lag * .05), lag); },
+  AU.def({ // returning nothing: without its take a sound stays silent, there is no synth version to fall back on
+    ambfar(v) { smp('one', v * 1.5, rnd(.92, 1.08)); },
+    ambnest(v) { smp('one', v, rnd(.85, 1.1)); },
+    thunder(lag) { smp('thunder', rnd(.9, 1.2) / (1 + lag * .28), rnd(.88, 1.04) - Math.min(.15, lag * .05), lag); },
     /* the lightning of an ion storm (06-mission): the crack of the old take when it strikes close, and thunder that follows by distance */
     zap() {
       const now = AU.ctx.currentTime, lag = Math.random() < .3 ? rnd(0, .15) : rnd(.4, 2.6);
       if (now >= thunderT && AU.kit.SMP['amb-thunder']) { thunderT = now + rnd(1.8, 3.4); const a = Math.random() * TAU, d = 300 + lag * 700; AU.play('thunder', lag, G.cam.x + Math.cos(a) * d, G.cam.y + Math.sin(a) * d); if (lag > .3) return; }
       if (Math.random() < .45) return false; // the rest are far flashes without a sound of their own
     },
-    quakesub() { return smp('quake', 1.5, rnd(.9, 1.05)); },
-    quakerock(k) { return smp(k ? 'rockfall' : 'pebbles', k ? .8 : .6, rnd(.8, 1.05)); },
-    raindrip() { return smp('squelch', .4, rnd(1.5, 2.1)); },
-    hiss() { return smp('steam', .55, rnd(.95, 1.08)); },
-    geyser() { return smp('geyser', .85, rnd(.85, 1)); },
+    quakesub() { smp('quake', 1.5, rnd(.9, 1.05)); },
+    quakerock(k) { smp(k ? 'rockfall' : 'pebbles', k ? .8 : .6, rnd(.8, 1.05)); },
+    raindrip() { smp('squelch', .4, rnd(1.5, 2.1)); },
+    hiss() { smp('steam', .55, rnd(.95, 1.08)); },
+    geyser() { smp('geyser', .85, rnd(.85, 1)); },
   });
   function hazards(now) {
     const h = G.hz; if (!h) return;
