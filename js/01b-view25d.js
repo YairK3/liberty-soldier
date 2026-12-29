@@ -10,15 +10,16 @@
    With the switch off KY = 1 and KZ = 0, which is exactly the old top-down camera, so every helper here can be called
    unconditionally: off, it reduces to the old maths.
 
-   Switch: ?view=25d in the address, or Graphics -> View -> 2.5D (kept per device in localStorage['liberty.view'], applied on reload).
-   ?view=top forces it off. Read it through V25.on or is25d(); never cache KY/KZ before boot finishes (they are fixed after load). */
+   Switch: 2.5D is the game's normal view. Graphics -> View -> Top-down turns it off (kept per device in localStorage['liberty.camera'], applied on
+   reload); ?view=top or ?view=25d in the address wins over that. The preview's old key, 'liberty.view', is ignored: a 'top' in it only meant leaving
+   the unfinished preview, so everyone starts in 2.5D once. Read it through V25.on or is25d(); never cache KY/KZ before boot finishes (they are fixed after load). */
 const V25 = (() => {
   const want = (() => {
     try {
       const q = new URLSearchParams(location.search).get('view');
       if (q === '25d' || q === 'top') return q;
-      return localStorage.getItem('liberty.view') || 'top';
-    } catch (e) { return 'top'; }
+      return localStorage.getItem('liberty.camera') === 'top' ? 'top' : '25d';
+    } catch (e) { return '25d'; }
   })();
   const on = want === '25d', PITCH = 55, r = PITCH * Math.PI / 180;
   return {
