@@ -90,16 +90,12 @@ function paintGroundTube(tb, a) {
 /* ---------- beacon body (light column, rings and the blinking lamp stay live) ---------- */
 function paintBeacon(b, hy, rgb) {
   const y = b.y - hy - 8; // baked front view: the base sits 8 units below the sprite centre
-  if (hy > 0.5) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x + 1, b.y + 1, 5, 3, 0, 0, TAU); ctx.fill(); }
   if (!ppMisc(ctx, 'beacon', b.x, y)) return false; ppTrimItem('beacon', rgb, b.x, y); return true;
 }
 /* ---------- mines, grenades, shield emitters ---------- */
 function paintMine(m) { return ppMisc(ctx, 'mine', m.x, m.y); }
-function paintNade(n) {
-  if (n.fuse < 0.5 && Math.sin(G.t * 40) > 0) return false; // the fuse flash is drawn live
-  const y = n.y - (n.h || 0), col = THROWABLES[n.k || 'frag'].col;
-  if (n.h > 0.5) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(n.x, n.y, 4, 0, TAU); ctx.fill(); }
-  if (!ppMisc(ctx, 'nade', n.x, y, 1.15)) return false; ppTrimItem('nade', col, n.x, y, 1.15); return true;
+function paintNade(n, k = 1.15) { // at the origin of the current frame
+  if (!ppMisc(ctx, 'nade', 0, 0, k)) return false; ppTrimItem('nade', THROWABLES[n.k || 'frag'].col, 0, 0, k); return true;
 }
 function paintEmitters(vis) { if (!ppImg('props-misc')) return; for (const s of G.shields) if (vis(s.x, s.y, 30) && !pl25EmitterQ(s)) ppMisc(ctx, 'emitter', s.x, s.y, 1.35); }
 

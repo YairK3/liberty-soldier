@@ -221,7 +221,7 @@ function renderLighting(w, sx, sy, vis, dt) {
       gg.globalCompositeOperation = 'lighter'; }
     if (!(typeof SOL2 !== 'undefined' && SOL2.t === G.t) && PL25.solT !== G.t && !(V25.on && (p.mech || p.car))) E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor (the painted soldier has its own visor glow)
     if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12, 26, catRgb(G.menu.ready), 1); // beacon in hand
-    const ld = aimPoint(attLaser()); if (V25.on) ld.y += v25Lift(groundZ(p.x, p.y) + V25.AIM_Z); L(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
+    const ld = aimLaser(); if (V25.on) ld.y += v25Lift(groundZ(p.x, p.y) + V25.AIM_Z); L(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
   }
   // event lights (muzzle flashes, explosions)
   let nSh = 0, events = 0;
@@ -286,6 +286,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   walkerLights(L, E);
   roverLights(L, E, lg);
   w2Lights(L, E);
+  gearRun('lights', L, E, vis); // gear packs (02c)
   machLights(L, E, vis);
   specialsDraw('lights', L, E, vis);
   codaLights(L, E, vis);
@@ -304,10 +305,10 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (a.d.coda) { if (vis(a.x, a.y, 80)) codaLight(a, L, E); continue; }
     if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40)) continue;
     const hx = a.x + Math.cos(a.ang) * a.r * 1.1, hy = a.y + Math.sin(a.ang) * a.r * 1.1;
-    if (PGR && pBugOk(a.type)) { if (a.type === 'spitter') L(a.x, a.y, 60, '190,200,60', 0.15); if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
+    if ((PGR && pBugOk(a.type)) || (a.d.sp && a.d.sp.lights)) { if (a.type === 'spitter') L(a.x, a.y, 60, '190,200,60', 0.15); if (a.stun > 0 && !blaDown(a)) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
     E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', a.stalk && !stalkerSeen(a) ? 0.25 : 0.75); // a cloaked Stalker only shows faint eyes
     if (a.type === 'spitter') { L(a.x, a.y, 70, '255,170,40', 0.35); E(a.x - Math.cos(a.ang) * a.r * 0.8, a.y - Math.sin(a.ang) * a.r * 0.8, 26, '255,178,30', 0.55); }
-    if (a.stun > 0) L(a.x, a.y, 50, '120,200,255', 0.5);
+    if (a.stun > 0 && !blaDown(a)) L(a.x, a.y, 50, '120,200,255', 0.5);
     if (a.d.rear) E(a.x - Math.cos(a.ang) * a.r * 0.9, a.y - Math.sin(a.ang) * a.r * 0.9, 16, '140,255,80', 0.55 + 0.3 * Math.sin(G.t * 6 + a.leg)); // the weak spot glows
     else if (a.type === 'skitter' || a.type === 'hunter') E(a.x - Math.cos(a.ang) * a.r * 1.35, a.y - Math.sin(a.ang) * a.r * 1.35, 9, '140,255,80', 0.35 + 0.15 * Math.sin(G.t * 5 + a.leg)); // breathing vents
     if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4);
@@ -334,7 +335,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const b of G.beacons) {
     const rgb = b.c.cat === 'strike' ? '255,80,60' : b.c.cat === 'supply' ? '255,210,80' : b.c.cat === 'defense' ? '120,255,110' : '90,190,255';
     const pu = b.landed ? 0.6 + 0.3 * Math.sin(t * 12) : 0.5;
-    L(b.x, b.y, 150, rgb, pu); E(b.x, b.y + v25Lift(b.h + 20), V25.on ? 11 : 20, rgb, V25.on ? 0.6 : 1);
+    L(b.x, b.y, 150, rgb, pu); if (!thrStuck(b)) E(b.x, V25.on ? b.y + v25Lift(b.h + 20) : b.y - b.h - 11, V25.on ? 11 : 20, rgb, V25.on ? 0.6 : 1);
     if (b.landed && !g25On()) { const top = cy - VH / 2 / SCALE - 60; gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + catRgb(b.c) + ',.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(b.x, b.y); gg.lineTo(b.x, top); gg.stroke(); }
   }
   for (const L2 of G.lasers) { L(L2.x, L2.y, 300, '255,80,60', 1); L(L2.x, L2.y, 90, '255,240,230', 1); E(L2.x, L2.y, 70, '255,120,100', 1); }
@@ -354,7 +355,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const tu of G.turrets) { L(tu.x, tu.y, 80, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.35); if (!(V25.on && PL25.ready)) E(tu.x, tu.y, 10, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.9); }
   if (!V25.on) for (const pod of G.pods) if (!pod.landed) { const h = pod.fall * POD_H, px = pod.x - Math.sin(POD_TILT) * h; L(px, pod.y - h, 80 + (1 - pod.fall) * 160, '255,170,80', 0.9); E(px, pod.y - h, 40, '255,190,110', 0.9); }
   else if (pod.kind === 'weapon' || pod.kind === 'pack') L(pod.x, pod.y, 70, '90,190,255', 0.35);
-  if (!V25.on) for (const n of G.nades) if (n.fuse < 0.5 && Math.sin(t * 40) > 0) E(n.x, n.y, 10, '255,255,90', 1);
+  if (!V25.on) for (const n of G.nades) if (thrLit(n)) E(n.x, n.y - (n.h || 0), 10, '255,255,90', 1);
   if (!V25.on) for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800, x = j.x + Math.cos(j.ang) * dist, y = j.y + Math.sin(j.ang) * dist;
     E(x - Math.cos(j.ang) * 42, y - Math.sin(j.ang) * 42, 34, '255,170,90', 1); L(x, y, 160, '255,200,150', 0.3);
@@ -789,12 +790,6 @@ function fxChroma(dt) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   G.ca = Math.max(0, G.ca - dt * 2.5);
 }
-/* smooth camera shake: layered sines instead of white noise, so big hits roll instead of buzzing */
-function shakeOffset(sh) {
-  const t = G.t, amp = sh * 0.55 * Math.min(1, 0.45 + sh / 20);
-  return [amp * (Math.sin(t * 41.3) * 0.55 + Math.sin(t * 23.7 + 1.3) * 0.3 + Math.sin(t * 87.1 + 2.1) * 0.15), amp * (Math.sin(t * 37.9 + 0.7) * 0.55 + Math.sin(t * 19.3 + 2.6) * 0.3 + Math.sin(t * 79.4 + 0.4) * 0.15)];
-}
-
 /* explosion visuals (called by explode(); no gameplay in here) */
 function blastFx(x, y, r) {
   const hi = fxOn(), big = r >= 70, pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y) || 1;
@@ -821,8 +816,7 @@ function blastFx(x, y, r) {
   }
   addLight(x, y, r * 3.4, '255,180,110', big ? 0.62 : 0.42, 0.9 * SAVE.controls.blast, true); } // the blast lights the ground and throws rock shadows
   const near = clamp(1.2 - pd / 800, 0.15, 1.2);
-  G.kick.x += (pl.x - x) / pd * Math.min(9, r / 12) * near; G.kick.y += (pl.y - y) / pd * Math.min(9, r / 12) * near; // the camera is shoved away from the blast
-  G.kick.x = clamp(G.kick.x, -14, 14); G.kick.y = clamp(G.kick.y, -14, 14);
+  { const k = Math.min(9, r / 12) * near / pd; feelKick((pl.x - x) * k, (pl.y - y) * k, 1); } // the camera is shoved away from the blast
   if (r >= 95 && hi) G.ca = Math.max(G.ca || 0, clamp(1.1 - pd / 900, 0, 1) * Math.min(1, r / 140));
 }
 /* small hit effects (visual only) */

@@ -204,6 +204,13 @@ void main(){
   float dh = detail(p, M);
   float cav = clamp(1.0 + dh*46.0, 0.5, 1.2);
   vec3 alb = M.a.rgb; float sss = M.b.y;
+  // wear 2.3..3 marks stretched skin over a lit fluid (the Sforzando's sac): blood vessels, thick dark patches, hot thin ones; the higher, the further it is stretched
+  float memb = step(1.7, M.d.w), mHot = 0.0, mVein = 0.0; if (memb > 0.5) { float st = clamp((M.d.w - 2.3)/0.7, 0.0, 1.0); M.d.w = 0.0; vec3 q = p + 0.22*vec3(fbm(p*1.7 + 4.0), fbm(p*1.7 + 9.0), fbm(p*1.7 + 15.0));
+    float big = abs(fbm(q*1.45 + 21.0) - 0.5), fine = abs(fbm(q*4.0 + 33.0) - 0.5), wd = mix(1.0, 0.8, st);
+    mVein = max(smoothstep(0.03*wd, 0.008, big), 0.6*smoothstep(0.026*wd, 0.004, fine));
+    float face = clamp(dot(n0, V), 0.0, 1.0), th = smoothstep(0.32, 0.68, fbm(p*2.3 + 40.0));
+    mHot = clamp(pow(face, 1.6)*mix(mix(0.12, 0.28, st), 1.0, th)*mix(0.75, 1.0, st), 0.0, 1.0)*(1.0 - 0.92*mVein);
+    alb = mix(alb*vec3(0.3, 0.16, 0.12), alb*mix(vec3(1.0), vec3(1.45, 1.5, 1.1), st), smoothstep(0.02, 0.75, mHot)); }
   float mo = fbm(p*4.2 + 11.0), mo2 = fbm(p*17.0 + 3.0);
   alb *= mix(1.0, (0.55 + 0.9*mo)*(0.8 + 0.4*mo2), M.d.z);        // mottling
   alb *= uTumOn == 1 ? 0.85 : mix(0.6, 1.0, smoothstep(0.0, 0.42, p.z));                // dust and shade low on the body
@@ -242,8 +249,9 @@ void main(){
     col += film*M.b.w*(0.15 + 0.85*fres)*(0.2 + 0.8*kd)*ao*0.6; }
   vec3 em = M.c.rgb;
   if (uMode == 1) { // emissive only (glow mask): emitters + the inner light of sacs
-    vec3 g = em + M.a.rgb*sss*sss*(0.15 + 0.85*pow(clamp(dot(n0, V), 0.0, 1.0), 3.0))*0.38; float a = clamp(max(g.r, max(g.g, g.b)), 0.0, 1.0);
+    vec3 g = memb > 0.5 ? em*mHot*mHot*3.0 + M.a.rgb*vec3(1.1, 1.0, 0.7)*mHot*0.85 : em + M.a.rgb*sss*sss*(0.15 + 0.85*pow(clamp(dot(n0, V), 0.0, 1.0), 3.0))*0.38; float a = clamp(max(g.r, max(g.g, g.b)), 0.0, 1.0);
     o = vec4(pow(clamp(g/max(a, 1e-3), 0.0, 1.0), vec3(1.0/2.2)), a); return; }
+  if (memb > 0.5) em *= mHot*mHot*2.2;
   col += em*(0.7 + 0.3*dot(n, V));
   if (uTone.z > 0.0) { float l = dot(col, vec3(0.3,0.5,0.2)); col = mix(col, vec3(l), uTone.z); }
   o = vec4(tone(col), 1.0);
