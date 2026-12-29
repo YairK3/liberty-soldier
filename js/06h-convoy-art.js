@@ -73,14 +73,14 @@ function cvHaulerParts(broken) {
   if (broken) L.push();
   return L;
 }
-const cvCartParts = () => [cvBx(22, -2.5, 4, 58, 2.5, 7, CV_DK, { l: 0 }), cvPr('z', cvPoly(10, 27, 0, 0, 0.31), 2, 6, CV_ST, { l: 0 }), ...[-1, 1].map(s => cvPr('y', cvPoly(12, 8, -2, 8), s > 0 ? 25 : -31, s > 0 ? 31 : -25, [44, 45, 47], { l: s, dec: [cvDot(s * 31.1, s, -2, 8, 4, [150, 112, 44])] })), cvBx(-26, -14, 6, -21, 14, 13, CV_OCH, { l: 1, dec: cvHaz(-26.1, -13, 13, 7, 12, -1) })];
+const cvCartParts = () => [cvBx(36, -3, 4, 72, 3, 8, CV_DK, { l: 0 }), cvPr('z', cvPoly(8, 47, 0, 0, 0.39), 3, 8, CV_ST, { l: 0 }), ...[-1, 1].flatMap(s => [-17, 13].map(x => cvPr('y', cvPoly(14, 11, x, 11), s > 0 ? 44 : -54, s > 0 ? 54 : -44, [44, 45, 47], { l: s, dec: [cvDot(s * 54.1, s, x, 11, 6, [150, 112, 44]), cvDot(s * 54.1, s, x, 11, 2, [40, 42, 44])] }))), ...[-1, 1].map(s => cvBx(-30, s > 0 ? 42 : -55, 22, 26, s > 0 ? 55 : -42, 24.5, CV_OCH, { l: s + 1 })), cvBx(-46, -20, 6, -41, 20, 13, CV_OCH, { l: 1, dec: cvHaz(-46.1, -19, 19, 7, 12, -1) })];
 function cvBlockParts(mach) {
   const L = [], r = mulberry32(41), C = mach ? [CV_CON, [98, 92, 84], [84, 70, 54]] : [[92, 60, 42], [74, 52, 44], [120, 84, 46]];
-  for (let i = 0; i < 9; i++) { const y = -46 + i * 11.5, x = (r() - 0.5) * 16, s = 7 + r() * 7, h = 9 + r() * 12; L.push({ ...(mach ? cvBx(x - s, y - 8, 0, x + s, y + 7, h, C[i % 3]) : cvPr('z', cvPoly(7, 11 + r() * 5, x, y), 0, h + 10, C[i % 3], { tp: 0.45 })), yaw: (r() - 0.5) * 1.3, o: [x, y], l: 0 }); }
-  for (let i = 0; i < 4; i++) { const y = -30 + i * 20, x = (r() - 0.5) * 8, s = 6 + r() * 4; L.push({ ...(mach ? cvBx(x - s, y - 6, 14, x + s, y + 6, 24 + r() * 6, C[(i + 1) % 3]) : cvPr('z', cvPoly(6, 9, x, y), 14, 34, C[(i + 1) % 3], { tp: 0.3 })), yaw: (r() - 0.5) * 1.6, o: [x, y], l: 1 }); }
+  for (let i = 0; i < 11; i++) { const y = -56 + i * 11.2, x = (r() - 0.5) * 20, s = 10 + r() * 8, h = 13 + r() * 13; L.push({ ...(mach ? cvBx(x - s, y - 8, 0, x + s, y + 7, h, C[i % 3]) : cvPr('z', cvPoly(7, 11 + r() * 5, x, y), 0, h + 10, C[i % 3], { tp: 0.45 })), yaw: (r() - 0.5) * 1.3, o: [x, y], l: 0 }); }
+  for (let i = 0; i < 5; i++) { const y = -40 + i * 20, x = (r() - 0.5) * 8, s = 8 + r() * 5; L.push({ ...(mach ? cvBx(x - s, y - 7, 20, x + s, y + 7, 33 + r() * 8, C[(i + 1) % 3]) : cvPr('z', cvPoly(6, 11, x, y), 18, 44, C[(i + 1) % 3], { tp: 0.3 })), yaw: (r() - 0.5) * 1.6, o: [x, y], l: 1 }); }
   return L;
 }
-const cvBlockBeams = mach => { const r = mulberry32(12), B = []; for (let i = 0; i < 12; i++) { const y = -46 + i * 8.4, a = (r() - 0.5) * 2, z = 26 + r() * 20, c = mach ? (i % 3 ? [112, 104, 96] : [150, 84, 46]) : [126, 92, 50]; B.push([-14 + r() * 8, y, 4, 12 + r() * 8, y + a * 14, z, mach ? 2.6 : 3.4, c]); if (i % 3 === 0) B.push([12, y, 3, -14, y + a * 10, z * 0.9, 2.6, c]); } return B; };
+const cvBlockBeams = mach => { const r = mulberry32(12), B = []; for (let i = 0; i < 7; i++) { const y = -52 + i * 17, a = (r() - 0.5) * 2, z = 36 + r() * 18, c = mach ? (i % 3 ? [112, 104, 96] : [150, 84, 46]) : [126, 92, 50]; B.push([-14 + r() * 8, y, 4, 12 + r() * 8, y + a * 14, z, mach ? 2.6 : 3.4, c]); if (i % 3 === 0) B.push([12, y, 3, -14, y + a * 10, z * 0.9, 2.6, c]); } return B; };
 const CV_GOLD = [176, 134, 58], CV_TI = [54, 50, 54];
 const cvPylonParts = () => [cvPr('z', cvPoly(8, 16, 0, 0, 0.39), 0, 8, CV_TI, { l: 0 }), cvPr('z', cvPoly(8, 11, 0, 0, 0.39), 8, 66, CV_TI, { l: 1, tp: 0.7 }), ...[18, 34, 50].map(z => cvPr('z', cvPoly(8, 11.6 - z * 0.05, 0, 0, 0.39), z, z + 4, CV_GOLD, { l: 2 + z / 100 })), cvPr('z', cvPoly(8, 11, 0, 0, 0.39), 66, 72, CV_GOLD, { l: 3, tp: 0.6 })];
 const cvConParts = () => [cvBx(-10, -12, 0, 10, 12, 4, CV_TI, { l: 0 }), cvPr('y', [[-6, 4], [7, 4], [9, 20], [-1, 29], [-6, 29]], -9, 9, CV_TI, { l: 1, dec: [{ q: [[8.6, -7, 20.8], [8.6, 7, 20.8], [0, 7, 28.6], [0, -7, 28.6]], n: [0.66, 0, 0.75], raw: '#3a1a14', line: 'rgba(230,180,90,.8)' }] }), cvPr('z', cvPoly(6, 1.4, -4, -7), 29, 46, CV_GOLD, { l: 2, sm: 1 })];
@@ -95,8 +95,8 @@ function cvStand(e, o) { ctx.save(); v25Up(ctx, o.x, o.y, groundZ(o.x, o.y)); dk
 function cvShadow(e, o, a = 0.34) { ctx.save(); ctx.translate(o.x, o.y + v25Lift(groundZ(o.x, o.y))); ctx.globalAlpha = a; dkPut(e.sh); ctx.restore(); }
 const cvPt = (e, x, y, z) => dkP(x * e.ca - y * e.sa, x * e.sa + y * e.ca, z);
 const cvHaulerArt = C => cvBake('hauler', C.ang, cvHaulerParts, { r: 96, h: 66, snow: [[-74, -19, -60, 19, 33], [42, -14, 62, 14, 50], [-74, 20, -10, 35, 21], [-74, -35, -10, -20, 21]], beams: [[-52, 21, 21, 12, 21, 21, 1.6, [150, 156, 160]], [-52, -21, 21, 12, -21, 21, 1.6, [150, 156, 160]], [15, 8, 46, 24, 8, 34, 3, [120, 126, 130]], [15, -8, 46, 24, -8, 34, 3, [120, 126, 130]]], grime: 700 });
-const cvCartArt = e => cvBake('cart', e.cang, cvCartParts, { r: 64, h: 20 });
-const cvBlockArt = (q, m) => cvBake('block' + m, q.ang, () => cvBlockParts(m), { r: 66, h: 54, beams: cvBlockBeams(m), grime: 420, K: 4 });
+const cvCartArt = e => cvBake('cart', e.cang, cvCartParts, { r: 78, h: 28 });
+const cvBlockArt = (q, m) => cvBake('block' + m, q.ang, () => cvBlockParts(m), { r: 76, h: 60, beams: cvBlockBeams(m), grime: 420, K: 4 });
 const cvTowerArt = () => cvBake('tower', 0, cvTowerParts, { r: 60, h: 196, K: 4, grime: 900, snow: [[-34, -34, 34, 34, 12]] });
 const cvBayArt = (D, s) => cvBake('bay' + s, D.ang, cvBayParts(s), { r: 70, h: 52, snow: [[-56, -8, 56, 8, 15]] });
 
@@ -118,7 +118,7 @@ function cvDraw(w, vis) {
   if (C.pulse) cvRing(D.T, C.pulse.r, 1 - C.pulse.r / CONVOY.DOCKR);
 }
 function cvRoad(C, vis) { // two worn ruts, darker where the hauler has been; short pieces, only what is on screen
-  ctx.save(); ctx.lineCap = 'round'; const a = {}, b = {}, step = 64;
+  ctx.save(); ctx.lineCap = 'butt'; const a = {}, b = {}, step = 64;
   for (let s = 0; s < C.L; s += step) {
     cvAt(C, s, a); if (!vis(a.x, a.y, 120)) continue; cvAt(C, Math.min(C.L, s + step), b); const la = v25Lift(groundZ(a.x, a.y)), lb = v25Lift(groundZ(b.x, b.y)), been = s + step < C.s - 60;
     for (const v of [-27, 27]) for (const [wd, col] of been ? [[17, 'rgba(16,14,13,.24)'], [11, 'rgba(12,10,9,.26)']] : [[16, 'rgba(24,20,17,.17)'], [8, 'rgba(18,15,13,.12)']]) { ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.beginPath(); ctx.moveTo(a.x - Math.sin(a.ang) * v, a.y + Math.cos(a.ang) * v + la); ctx.lineTo(b.x - Math.sin(b.ang) * v, b.y + Math.cos(b.ang) * v + lb); ctx.stroke(); }
@@ -144,7 +144,7 @@ function cvDrawHauler(C) {
   if (e.ca * 0 + e.sa * DK.LZ > -0.5 || true) for (const s of [-1, 1]) { const p = cvPt(e, 75, s * 13, 26); if (e.sa > -0.35) dkLamp(p[0], p[1], C.st === 'idle' ? 9 : 17, '255,238,196', C.st === 'idle' ? 0.35 : 0.9); }
   const m = cvPt(e, -67, 12, 63), bad = burn || C.why && C.st === 'roll', on = Math.sin(t * (bad ? 10 : 4)) > 0; ctx.fillStyle = on ? '#ffe0b0' : '#5a3010'; ctx.beginPath(); ctx.arc(m[0], m[1], 2, 0, TAU); ctx.fill(); if (on && C.st !== 'idle') dkLamp(m[0], m[1], bad ? 24 : 15, bad ? '255,60,36' : '255,170,60', 1);
   const br = C.stops.find(q => q.k === 'part' && q.here && !q.done); if (br && Math.sin(t * 6) > -0.3) { const p = cvPt(e, 44, e.ca >= 0 ? 36 : -36, 6); dkLamp(p[0], p[1], 20, '255,120,40', 0.7); }
-  if (burn) for (let i = 0; i < 9; i++) { const f = (t * 1.6 + i * 0.37) % 1, p = cvPt(e, -58 + i * 14, Math.sin(i * 5) * 15, 26 + f * 34); dkLamp(p[0], p[1], 22 * (1 - f * 0.6), f < 0.35 ? '255,220,130' : '255,110,36', 0.85 * (1 - f)); }
+  if (burn) for (let i = 0; i < 16; i++) { const f = (t * 1.6 + i * 0.37) % 1, p = cvPt(e, -62 + i * 8, Math.sin(i * 5) * 15, 26 + f * 34); dkLamp(p[0], p[1], 27 * (1 - f * 0.6), f < 0.35 ? '255,220,130' : '255,110,36', 0.85 * (1 - f)); }
   if (C.flash > 0) dkLamp(0, -20, 70, '255,130,70', Math.min(0.5, C.flash * 3)); ctx.restore();
 }
 function cvDrawBlock(b) { cvStand(cvBlockArt(b, G.faction === MACH_ID), b); if (b.q.armed) { const p = dkP(0, 0, 26); dkLamp(p[0], p[1], 34, '255,60,30', Math.sin(G.t * 24) > 0 ? 1 : 0.3); } if (b.q.hp < 420) dkLamp(0, -10, 40, '255,120,40', 0.35); ctx.restore(); }
@@ -180,7 +180,8 @@ function cvSmoke(C, dt) {
   const hi = fxOn() ? 1 : 0.5, z = cvSide(C, 30, 0), put = (x, y, h, r, col, up) => { const q = part(x + rand(-3, 3), y + cvLift({ x, y }, h), G.wind.x * 0.4 + rand(-6, 6), -rand(up, up * 1.7), rand(1.2, 2.2), r, col, 0.98, 14); q.kind = 3; };
   if (Math.random() < dt * (C.v > 1 ? 10 : 3) * hi) put(z.x, z.y, 56, rand(4, 7), 'rgba(34,33,36,.4)', 20);
   if (C.v > 3 && Math.random() < dt * 14 * hi) { const s = cvSide(C, rand(-72, -40), Math.random() < 0.5 ? 30 : -30); put(s.x, s.y, 2, rand(6, 10), 'rgba(120,112,100,.2)', 5); }
-  if (C.burn > 0 && Math.random() < dt * 34 * hi) put(C.x + Math.cos(C.ang) * rand(-60, 60), C.y + Math.sin(C.ang) * rand(-60, 60), 44, rand(10, 17), 'rgba(24,22,24,.6)', 34); else if (C.hp < C.max * 0.5 && Math.random() < dt * 9 * hi) put(C.x + rand(-40, 40), C.y, 40, rand(6, 11), 'rgba(40,38,40,.5)', 24);
+  if (C.burn > 0 && Math.random() < dt * 34 * hi) { const v = rand(-66, 40), o = cvSide(C, v, rand(-16, 16)), q = part(o.x, o.y + cvLift(o, 34), rand(-8, 8), -rand(30, 62), rand(0.45, 0.8), rand(8, 14), '#ff8a3a', 0.97, 8); q.kind = 2; }
+  if (C.burn > 0 && Math.random() < dt * 20 * hi) put(C.x + Math.cos(C.ang) * rand(-60, 60), C.y + Math.sin(C.ang) * rand(-60, 60), 56, rand(7, 12), 'rgba(26,24,26,.42)', 40); else if (C.hp < C.max * 0.5 && Math.random() < dt * 9 * hi) put(C.x + rand(-40, 40), C.y, 40, rand(6, 11), 'rgba(40,38,40,.5)', 24);
 }
 function cvLights(w, L, E) {
   const C = w.convoy, t = G.t; if (!C.T) return; const ca = Math.cos(C.ang), sa = Math.sin(C.ang), at = (x, z) => [C.x + ca * x, C.y + sa * x + cvLift(C, z)];

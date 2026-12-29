@@ -16,7 +16,7 @@
      C.cart   the gun cart on the tow bar: a normal emplacement (05c) that is moved along every frame, so manning, heat and drawing come free
    Fairness: with the hull at 0 the hauler burns for CONVOY.BURN seconds instead of being lost; the clock and all damage wait while the
    soldier is dead or in his pod, and damage is a third while he is out of reach. Drawing: 06h-convoy-art.js. */
-const CONVOY = { NEAR: 560, V: 12, FIT: 16, HP: 3200, BURN: [75, 60, 48, 40], S0: 150, NOSE: 86, CART: 128, DOCKR: 760, NAME: { block: 'ROADBLOCK', part: 'BROKEN TRACK', ambush: 'AMBUSH?', gate: 'TOLL GATE', leak: 'FUEL FIRE' } };
+const CONVOY = { NEAR: 560, V: 12, FIT: 16, HP: 3200, BURN: [75, 60, 48, 40], S0: 150, NOSE: 86, CART: 142, DOCKR: 760, NAME: { block: 'ROADBLOCK', part: 'BROKEN TRACK', ambush: 'AMBUSH?', gate: 'TOLL GATE', leak: 'FUEL FIRE' } };
 
 /* ---------- the road ---------- */
 /* cheapest way over a 40-unit grid from every uplink slot; a rock only costs, and the few in the way are cleared out of the road */
@@ -71,7 +71,7 @@ function cvGen(w, level, c) {
   C.dock = { x: end.x, y: end.y, ang: end.ang, T };
   const kinds = ['block', 'part', 'ambush', mach ? 'gate' : 'leak'], at = [0.17, 0.4, 0.62, 0.83], cut = [];
   kinds.forEach((k, i) => {
-    const s = CONVOY.S0 + (C.L - CONVOY.S0) * at[i] + (c.rnd() - 0.5) * 60, q = cvPose(C, s, 30, {}), o = { k, s, x: q.x, y: q.y, ang: q.ang };
+    const s = CONVOY.S0 + (C.L - CONVOY.S0) * at[i] + (c.rnd() - 0.5) * 60, q = cvPose(C, k === 'gate' ? s + CONVOY.NOSE + 22 : s, 30, {}), o = { k, s, x: q.x, y: q.y, ang: q.ang };
     const beside = (lo, hi, pad) => { for (let j = 0; j < 160; j++) { const sd = c.rnd() < 0.5 ? -1 : 1, z = cvSide(q, (c.rnd() - 0.5) * 220, sd * (lo + c.rnd() * (hi - lo))); if (free(z.x, z.y, pad) && !w.nests.some(n => d2(n.x, n.y, z.x, z.y) < 380 * 380) && segClear(w, q.x, q.y, z.x, z.y, 14) && !path.some(v => d2(v.x, v.y, z.x, z.y) < (lo * 0.8) ** 2)) return z; } return cvSide(q, 0, lo); };
     if (k === 'part') o.stash = beside(270, 380, 50);
     if (k === 'gate') { o.py = [cvSide(q, 0, -62), cvSide(q, 0, 62)]; o.con = beside(150, 230, 40); }
@@ -345,7 +345,7 @@ function cvSolid(w) {
   const C = w.convoy, ca = Math.cos(C.ang), sa = Math.sin(C.ang), o = []; for (const v of [-46, 0, 46]) o.push([C.x + ca * v, C.y + sa * v, 34]);
   const D = C.dock; o.push([D.T.x, D.T.y, 40]); for (const v of [-46, 0, 46]) for (const s of [-78, 78]) { const q = cvSide(D, v, s); o.push([q.x, q.y, 11]); }
   for (const q of C.stops) {
-    if (q.k === 'gate') { for (const c of q.py) o.push([c.x, c.y, 14]); o.push([q.con.x, q.con.y, 13]); if (!q.done) for (const v of [-40, -20, 0, 20, 40]) { const c = cvSide(q, CONVOY.NOSE + 12, 0); o.push([q.x + (q.py[1].x - q.x) * v / 62, q.y + (q.py[1].y - q.y) * v / 62, 11]); } }
+    if (q.k === 'gate') { for (const c of q.py) o.push([c.x, c.y, 14]); o.push([q.con.x, q.con.y, 13]); if (!q.done) for (const v of [-40, -20, 0, 20, 40]) { o.push([q.x + (q.py[1].x - q.x) * v / 62, q.y + (q.py[1].y - q.y) * v / 62, 11]); } }
     if (q.k === 'block' && !q.done && C.T) { const b = cvBlockAt(C, q); for (const v of [-36, 0, 36]) { const c = cvSide(b, 0, v); o.push([c.x, c.y, 21]); } }
     if (q.stash) o.push([q.stash.x + 26, q.stash.y - 30, 24]);
   }
@@ -360,7 +360,7 @@ function cvNow(C) { // the one thing to do now
   const p = G.player, q = cvNext(C);
   if (C.st === 'idle') return 'Start it at its side · E';
   if (C.st === 'dock') return 'Lighthouse starting up · ' + Math.max(0, Math.ceil(5.2 - C.dockT)) + ' s';
-  if (C.burn > 0) return 'ON FIRE · put it out at its side · ' + Math.ceil(C.burn) + ' s';
+  if (C.burn > 0) return 'ON FIRE · E at its side';
   if (C.why === 'far') return p.dead || p.dropT > 0 ? 'Waiting for you to land' : 'Waiting for you · come back';
   if (C.why === 'block') return q.armed ? 'Charge set · stand back' : 'Stopped · blow the roadblock';
   if (C.why === 'part') return q.fit > 0 ? 'Crew fitting the wheel · ' + Math.ceil(q.fit) + ' s · hold them off' : q.part && q.part.carried ? 'Stopped · bring the wheel here' : 'Stopped · fetch the spare wheel';
