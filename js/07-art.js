@@ -1297,6 +1297,7 @@ function bugJolt(a, R) {
   const c = Math.cos(a.ang), sn = Math.sin(a.ang);
   if (a.bite > 0) { const m = -R * 0.22 * (1 - a.bite / 0.16); J.x += c * m; J.y += sn * m; J.sy *= 1.06; }
   else if (a.lunge > 0) { const m = R * 0.45 * (a.lunge / 0.12); J.x += c * m; J.y += sn * m; J.sx *= 1.1; }
+  if (a.boss) cantorPose(a, J); // 04o
   return J;
 }
 function drawAlien(a) {
@@ -1504,7 +1505,7 @@ function drawCorpse0(d) {
   if (age > 20) { d.on = false; return; }
   if (ALIENS[d.type] && ALIENS[d.type].mach) { drawMachWreck(d); return; }
   if (ALIENS[d.type] && ALIENS[d.type].coda) { drawCodaHusk(d); return; }
-  if (!BUG_ART[d.type] || paintCorpse(d, age)) return;
+  if (paintCorpse(d, age) || !BUG_ART[d.type]) return;
   bugCheck();
   const c = bugCorpse(d.type, d.r), vs = BUG_VS[d.type], sink = 1 - Math.min(1, age / 20) * 0.12; // slowly settles
   ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot + 0.4); ctx.scale(vs * sink, -vs * sink);

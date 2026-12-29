@@ -172,8 +172,8 @@ function sw25Dirt() { // a low bank of loose earth (snow on a frost planet), dra
 }
 /* the whole bug on the ground. jo = bugJolt(a, R) (07-art). Returns false when its art is not ready. */
 function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn for every bug before the depth-sorted bodies)
-  const t = a.type; if (!sw25Ok(t)) return false;
-  const L = SWL25.types[t], N = sw25Names(t), T = sw25Rig(t), R = a.r, ga0 = g.globalAlpha, leg = a.leg || 0, now = G.t, st = a.state;
+  const t = a.boss ? cantorSkin(a) : a.type; if (!sw25Ok(t)) return false;
+  const L = SWL25.types[t], N = sw25Names(t), T = sw25Rig(t), R = a.vr || a.r, ga0 = g.globalAlpha, leg = a.leg || 0, now = G.t, st = a.state;
   swGait(a, T, R); const S = sw25State(a, T, R);
   // baked yaw: kept until the heading is well into the next one, then a short crossfade (none while it whips round)
   const NA = SWL25.angles || 32, step = TAU / NA; let e = S.j < 0 ? 9 : S.yaw - S.j * step; e = Math.atan2(Math.sin(e), Math.cos(e));
@@ -181,8 +181,8 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   if (S.j < 0 || Math.abs(e) > step * 0.62) { let j = Math.round(S.yaw / step) % NA; if (j < 0) j += NA; S.jp = FD && S.j >= 0 && S.w < step / FD * 0.8 ? S.j : -1; S.j = j; S.k = S.jp < 0 ? 1 : 0; }
   else if (S.k < 1) { S.k = Math.min(1, S.k + S.dt / FD); if (S.k >= 1) S.jp = -1; }
   { let y = S.j * step; if (S.jp >= 0) { const d = Math.atan2(Math.sin((S.jp - S.j) * step), Math.cos((S.jp - S.j) * step)); y += d * (1 - S.k); } S.hy = y; } // the hips turn smoothly with the fade
-  const ch = Math.cos(S.hy), sh = Math.sin(S.hy), gm = a.gm || 0, tw = TAU * (a.gc || 0), hvy = t === 'brute' || t === 'charger' || t === 'titan';
-  const wind = st === 1 && (t === 'brute' || t === 'charger'), crouch = t === 'hunter' && st === 1, leap = t === 'hunter' && st === 2, s = a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.02, 1) : 1;
+  const ch = Math.cos(S.hy), sh = Math.sin(S.hy), gm = a.gm || 0, tw = TAU * (a.gc || 0), hvy = t === 'brute' || t === 'charger' || t === 'titan' || !!a.boss;
+  const wind = (st === 1 && (t === 'brute' || t === 'charger')) || !!(a.boss && a.boss.wind > 0), crouch = t === 'hunter' && st === 1, leap = t === 'hunter' && st === 2, s = a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.02, 1) : 1;
   // where the body is: gait bob and sway, breathing, bite, wind-up, leap, hits
   let ox = jo.x, oy = jo.y, oz = (Math.cos(tw * 2) * (hvy ? 0.022 : 0.035) - 0.01) * R * gm + Math.sin(now * (T.brf || 2.3) + leg * 5) * T.br * 0.6 * R * (1 - gm), fwd = 0, fup = 0;
   { const w = Math.sin(tw) * T.sway * 0.5 * R * gm; ox -= sh * w; oy += ch * w; }
@@ -191,6 +191,7 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   if (wind) { fwd = -0.05; ox -= ch * 0.06 * R; oy -= sh * 0.06 * R; oz -= 0.05 * R; ox += Math.sin(now * 53) * 0.012 * R; }
   if (crouch) { ox -= ch * 0.12 * R; oy -= sh * 0.12 * R; oz -= 0.13 * R; }
   if (leap) oz += Math.sin(clamp(1 - (a.stT || 0) / 0.35, 0, 1) * Math.PI) * 1.5 * R;
+  if (a.boss) oz += cantorLift(a) * R; // 04o
   if (s < 1) oz -= (1 - s) * (T.hz[0] + 0.35) * R;
   if (Math.sin(now * 1.3 + leg * 9) > 0.94) fwd += Math.sin(now * 41) * 0.012;
   const far = AQ.simpleLegs || R * SCALE * DPR < 9;
@@ -232,7 +233,7 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
 function sw25Shape(g, im, L, j, cols, S, x, y, h) { if (im) sw25PutShape(g, L.nm || im.__pn, j, cols, L.c, x - S / 2, y - L.ay * S, S, h); }
 /* ground shadow of one bug (draw() calls it for all of them before the depth queue, so no shadow lies on a body) */
 function sw25Shade(g, a) {
-  if (a.colo || a.under || a.type === 'flyer' || (a.d && (a.d.mach || a.d.coda)) || !sw25Ok(a.type)) return false;
+  if (a.colo || a.under || a.type === 'flyer' || (a.d && (a.d.mach || a.d.coda)) || !sw25Ok(a.boss ? cantorSkin(a) : a.type)) return false;
   const ga = g.globalAlpha; if (a.stalk) g.globalAlpha = ga * (a.cl == null ? 1 : a.cl); sw25Draw(g, a, bugJolt(a, a.r), true); g.globalAlpha = ga; return true;
 }
 /* Everything drawAlien does for a Swarm unit, in the tilted view (hook: first lines of drawAlien, 07-art). Returns false to fall back. */
@@ -240,7 +241,7 @@ function sw25Alien(g, a) {
   if (!P25.on || a.colo || (a.d && (a.d.mach || a.d.coda))) return false;
   if (a.type === 'flyer') return typeof sw25Flyer === 'function' && (typeof sw25FlyerShadow !== 'function' || (sw25FlyerShadow(g, a), true)) && sw25Flyer(g, a) !== false;
   if (a.under) return typeof sw25Mound === 'function' && sw25Mound(g, a) !== false;
-  if (!sw25Ok(a.type)) return false;
+  if (!sw25Ok(a.boss ? cantorSkin(a) : a.type)) return false;
   const ga0 = g.globalAlpha, sd = a.shield && typeof sw25Shield === 'function';
   if (a.stalk) { const want = stalkerSeen(a) ? 1 : 0.09; a.cl = a.cl == null ? want : a.cl + (want - a.cl) * 0.15; g.globalAlpha = ga0 * a.cl; }
   if (a.type === 'titan') g.globalAlpha = ga0 * v25Fade(a, a.x, a.y, a.r * 1.6, a.r * SWL25.types.titan.zmax); // see-through while the soldier stands behind it
@@ -257,7 +258,7 @@ function sw25Beam(g, a) { // the bile beam runs from the maw down to the ground 
   g.strokeStyle = 'rgba(255,160,30,.3)'; g.lineWidth = 30 + Math.sin(G.t * 40) * 4; g.stroke(); g.strokeStyle = 'rgba(255,210,90,.8)'; g.lineWidth = 11; g.stroke(); g.strokeStyle = 'rgba(255,255,220,.9)'; g.lineWidth = 3; g.stroke(); g.globalCompositeOperation = go;
 }
 function sw25Marks(g, a) { // the marks of drawAlienMarks (07-art), standing over the projected body
-  const R = a.r, t = a.type, L = SWL25.types[t], y0 = p25y(a.y, 0), top = p25y(a.y, (L.zmax || 0.6) * R) - R * 0.95;
+  const R = a.r, t = a.type, L = SWL25.types[a.boss ? cantorSkin(a) : t], y0 = p25y(a.y, 0), top = p25y(a.y, (L.zmax || 0.6) * R) - R * 0.95;
   if (a.calling > 0) { bar(a.x, top - 14, 44, 1 - a.calling / a.callMax, '#ff9a3a'); g.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; g.font = '700 16px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('!', a.x, top - 18); }
   if (a.stun > 0) { g.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(a.x, y0, R + 5, (R + 5) * P25.sp, 0, 0, TAU); g.stroke(); }
   if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max) bar(a.x, top - 6, 44, a.hp / a.max, '#ff6b4a');
@@ -301,8 +302,8 @@ function drawCorpses25(vis) {
 }
 /* glow mask into the glow map E (projected drawing frame, additive), where sw25Draw last put the body */
 function sw25Glow(E, a) {
-  const t = a.type, L = SWL25.types[t]; if (!P25.on || !L || !L.g || !a.s25 || a.under || a.emerge > 0.3 || !sw25Ok(t)) return false; const im = pimg(sw25Names(t).g); if (!im) return false;
-  const S = a.s25, C = L.g.c, W = L.g.w * a.r, j = S.j < 0 ? 0 : S.j, ga = E.globalAlpha, go = E.globalCompositeOperation, x = S.X, y = S.Y;
+  const t = a.boss ? cantorSkin(a) : a.type, L = SWL25.types[t]; if (!P25.on || !L || !L.g || !a.s25 || a.under || a.emerge > 0.3 || !sw25Ok(t)) return false; const im = pimg(sw25Names(t).g); if (!im) return false;
+  const S = a.s25, C = L.g.c, W = L.g.w * (a.vr || a.r), j = S.j < 0 ? 0 : S.j, ga = E.globalAlpha, go = E.globalCompositeOperation, x = S.X, y = S.Y;
   let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1;
   E.globalCompositeOperation = 'lighter'; E.globalAlpha = ga * al; sw25Put(E, im, L.g.nm, j, 8, C, x - W / 2, y - L.g.ay * W, W);
   if (a.d && a.d.rear) { E.globalAlpha = ga * (0.5 + 0.5 * Math.sin(G.t * 6 + (a.leg || 0))); sw25Put(E, im, L.g.nm, j, 8, C, x - W / 2, y - L.g.ay * W, W); } // the weak spot throbs
