@@ -108,7 +108,7 @@ async function view(query, on) {
     const got = () => Object.keys(PAINT.img).filter(n => n.startsWith('p25/')).length, o = { asked: got() };
     o.dressed = !!G.world.dress25; if (!V25.on) return o;
     const lo = SAVE.loadout; SAVE.loadout = DEFAULT_LOADOUT; const w1 = genWorld(1), w2 = Object.assign({}, w1, { main: 'evac', evac: {} }), mine = pl25Files('hive', w1), evac = pl25Files('ash', w2), any = (L, q) => L.some(n => n.includes(q)); // a mission only asks for what it can show
-    o.pick = any(mine, 'obj-uplink') && !any(mine, 'obj-colonist') && any(evac, 'obj-colonist') && !any(evac, 'obj-uplink') && !any(mine, 'mech-') && any(mine, 'sol-pistol-') && !any(mine, 'sol-shoulder-') || [mine.length, w1.main, w2.main, SAVE.primary].join(); SAVE.loadout = lo;
+    o.pick = any(mine, 'obj-uplink') && !any(mine, 'obj-shdoor') && any(evac, 'obj-shdoor') && !any(evac, 'obj-uplink') && !any(mine, 'mech-') && any(mine, 'sol-pistol-') && !any(mine, 'sol-shoulder-') || [mine.length, w1.main, w2.main, SAVE.primary].join(); SAVE.loadout = lo;
     o.dress = [1, 2, 3, 4, 5, 6].map(L => { const w = genWorld(L), D = w.dress25; return D.length > 8 && D.every(d => !w.rocks.some(r => d2(r.x, r.y, d.x, d.y) < (r.r + 20) ** 2)) && JSON.stringify(D) === JSON.stringify(genWorld(L).dress25); });
     clearTimeout(ART25.timer); ART25.w = G.world; // keep everything while it is all tried out
     const wt = PL25_WT[armour().wt], names = []; for (const n in PL25.at) if (!PL25.at[n].cut && (PL25.at[n].set !== 'soldier' || n.endsWith('-' + wt))) for (const l in PL25.at[n].f) if (GLX.on || (l !== 'n' && l !== 'h')) names.push(PL25.at[n].f[l]);

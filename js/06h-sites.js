@@ -532,7 +532,7 @@ function siteTactical(w, c, ox, oy, k, label) {
 
 mxAdd({
   id: 'sites', kind: 'poi', on: w => !!(w.sites && w.sites.length),
-  gen: genSites, room: w => w.sites.some(s => s.k === 'sleepers') ? siteSleepN() : 0, keep: siteKeep, solid: siteSolid, start: sitesStart, update: updateSites, interact: siteInteract,
+  gen: genSites, room: w => (w.sites.some(s => s.k === 'sleepers') ? siteSleepN() : 0) + (w.sites.some(s => s.k === 'survivor') ? 4 : 0), keep: siteKeep, solid: siteSolid, start: sitesStart, update: updateSites, interact: siteInteract,
   carried(w) { for (const s of w.sites) { if (s.cell && s.cell.carried) return s.cell; if (s.kit && s.kit.carried) return s.kit; } return null; },
   callin(w, b) { return b.c.kind === 'lure' && siteDecoy(b); },
   bullet: siteBullet, foeBullet: siteFoeBullet, blast: siteBlast,

@@ -253,7 +253,7 @@ function paceMarks() {
     ctx.globalAlpha = fade; deckLabel(q.label + (left > 0.2 ? ' · ' + Math.ceil(left) + ' s' : ''), clamp(l[0], 80, VW - 80), clamp(l[1], 100, VH - 90), q.col); ctx.restore();
   }
 }
-mxAdd({ id: 'pacing', kind: 'core', room: w => Math.min(8, w.nests.length * 2), start: paceStart, update: paceUpdate, marks: paceMarks,
+mxAdd({ id: 'pacing', kind: 'core', room: w => Math.min(11, Math.round(w.nests.length * 2.2)), start: paceStart, update: paceUpdate, marks: paceMarks,
   mini(w, c, k, pulse) { // the bearing on the minimap too
     if (PACE.w !== w || !PACE.tells.length) return; const p = G.player;
     for (const q of PACE.tells) { c.save(); c.translate(p.x * k, p.y * k); c.rotate(q.a); c.fillStyle = q.col; c.globalAlpha = 0.6 + 0.4 * Math.sin(G.t * 9); c.beginPath(); c.moveTo(20, 0); c.lineTo(28, -5); c.lineTo(28, 5); c.closePath(); c.fill(); c.restore(); }

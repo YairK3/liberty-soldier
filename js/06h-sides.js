@@ -349,7 +349,7 @@ function choirLull(w, C) { // three times during the last stand everything stops
   stunArea(e.x, e.y, 950, 5, 4, 1.5); msg('The song plays: they stand still!', SD.col.choir);
 }
 mxAdd({
-  id: 'choir', kind: 'opt', fac: ['bugs'], gen: choirGen, start: choirStart, update: choirUpdate, busy: w => w.choir.st === 'sing' && w.choir.hear,
+  id: 'choir', kind: 'opt', room: () => 6, fac: ['bugs'], gen: choirGen, start: choirStart, update: choirUpdate, busy: w => w.choir.st === 'sing' && w.choir.hear,
   keep: w => w.choir.p.map(q => [q.x, q.y, 100]),
   cards(w, card) { const C = w.choir, r = Math.floor(Math.min(1, C.rec || 0) * 100); return sdCard(card, w, 'choir', C.rec ? r + '%' : '', C.st === 'move' ? 'It is moving' : C.hear ? (C.see > 0.35 ? 'It is looking at you!' : 'Recording, stay out of its sight') : C.rec ? 'Get back in the ring' : 'Get close without being seen', C.see > 0.35, C.rec || null); },
   points(w, out) { const C = w.choir; if (C.st === 'sing') out.push([C.x, C.y, SD.col.choir, 'SINGER', 2, 'opt']); },
