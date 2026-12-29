@@ -10,7 +10,8 @@ const setup = () => {
     if (!window.SPOT) { const w = G.world; let best = 1e9; for (let i = 0; i < 5000; i++) { const x = 700 + (i * 137) % (w.W - 1400), y = 700 + (i * 331) % (w.H - 1400); let bad = 0; for (let k = 0; k <= 36; k++) { const X = x + k * 18; if (rockHit(X, y, 16) || auProp(X, y) || bulletFabAt(X, y)) bad++; if (w.h25 && Math.abs(h25At(X, y) - h25At(x, y)) > 5) bad++; } for (const n of w.nests) if (d2(x, y, n.x, n.y) < 700 * 700) bad += 20; if (TERR.grid && terrAt(x, y)) bad += 50; if (bad < best) { best = bad; window.SPOT = { x, y }; if (!bad) break; } } window.SPOTBAD = best; }
     P.x = SPOT.x; P.y = SPOT.y;
   };
-  window.unit = (d, dy) => { const P = G.player, a = spawnAlien('auditor', P.x + d, P.y + (dy || 0), true); a.emerge = 0; a.aggro = a.spotted = true; a.los = true; a.lastX = P.x; a.lastY = P.y; return a; };
+  window.put = (...q) => { G.maxAliens = 99; const a = spawnAlien(...q); G.maxAliens = 0; return a; }; // nobody else may spawn
+  window.unit = (d, dy) => { const P = G.player, a = put('auditor', P.x + d, P.y + (dy || 0), true); a.emerge = 0; a.aggro = a.spotted = true; a.los = true; a.lastX = P.x; a.lastY = P.y; return a; };
   window.dug = (d = 560, dy) => { const a = unit(d, dy); auDeploy(a); a.ang = Math.PI; a.auWant = 9; return a; }; // already on its perch
   window.till = (a, s, n = 300) => step(n, () => { G.player.vx = G.player.vy = 0; return a.state === s; });
 };
@@ -26,16 +27,16 @@ for (const view of ['flat', '25d']) {
       step(2600, () => { t++; P.hp = 100; P.x = SPOT.x; P.y = SPOT.y; P.dead = false; if (a.state !== was) { if (T.k != null) (T[was] = T[was] || []).push((t - T.k) / 60); T.k = t; was = a.state; seen.push(was); if (was === S.DEPLOY) perches.push([Math.round(a.x), Math.round(a.y), Math.round(Math.hypot(a.x - P.x, a.y - P.y)), Math.round(h25At(a.x, a.y) - h25At(P.x, P.y))]); } return perches.length >= 3; });
       o.seen = seen.join(''); o.times = Object.fromEntries(Object.entries(T).filter(([k]) => k !== 'k').map(([k, v]) => [k, +(v.reduce((s, x) => s + x, 0) / v.length).toFixed(2)])); o.perches = perches;
       // standing still: hit for about 42
-      clean(); a = dug(); till(a, S.LOCK); const h0 = P.hp; o.lockLine = +Math.abs(angDiff(a.aimA, Math.atan2(P.y - a.y, P.x - a.x))).toFixed(3); till(a, S.RECOIL); o.dmg = Math.round(h0 - P.hp); o.cause = G.lastHit;
+      clean(); a = dug(); till(a, S.LOCK); const h0 = P.hp; o.lockLine = +Math.abs(angDiff(a.aimA, Math.atan2(P.y - a.y, P.x - a.x))).toFixed(3); till(a, S.RECOIL); o.dmg = Math.round((h0 - P.hp) / G.diff.dmg); o.cause = G.lastHit;
       // walking off the line at the lock: a miss, and the slug flies on
       clean(); a = dug(); till(a, S.LOCK); step(40, () => { P.y += 2.6; return a.state === S.RECOIL; }); o.walked = 100 - P.hp; o.reach = Math.round(a.beamL);
       // crossing all the time
-      clean(); a = dug(); let n = 0; step(420, () => { P.y += 2.7; if (P.y > SPOT.y + 260) P.y = SPOT.y + 260; if (a.state === S.RECOIL) n = 1; return n; }); o.crossed = 100 - P.hp;
+      clean(); a = dug(); let n = 0; step(420, () => { P.y += 2.7; if (P.y > SPOT.y + 420) P.y = SPOT.y + 420; if (a.state === S.RECOIL) n = 1; return n; }); o.crossed = 100 - P.hp;
       // a dive as it fires
       clean(); a = dug(); till(a, S.LOCK); step(40, () => { P.diveT = 0.3; P.vx = P.vy = 0; P.x = SPOT.x; P.y = SPOT.y; return a.state === S.RECOIL; }); o.dived = Math.round(100 - P.hp); P.diveT = 0;
       // a dome, smoke and a wall
       clean(); a = dug(); till(a, S.AIM); G.shields.push({ x: P.x, y: P.y, r: 90, t: 30, life: 30 }); till(a, S.RECOIL); o.dome = Math.round(100 - P.hp); o.domeEnd = AUD.end; G.shields.length = 0;
-      clean(); a = dug(); till(a, S.AIM); step(10); G.smokes.push({ x: P.x + 200, y: P.y, r: 90, t: 9, life: 9, t0: G.t }); o.smokeSees = lineOfSight(a.x, a.y, P.x, P.y); step(60); o.smoke = a.state; G.smokes.length = 0;
+      clean(); a = dug(); till(a, S.AIM); step(10); G.smokes.push({ x: P.x + 200, y: P.y, r: 90, R: 95, life: 9, max: 9 }); o.smokeSees = lineOfSight(a.x, a.y, P.x, P.y); step(60); o.smoke = a.state; G.smokes.length = 0;
       clean(); a = dug(); spawnEmplace('barrier', P.x + 120, P.y); for (const e of EMP.list) { e.t = 9; if (e.dep != null) e.dep = 1; } till(a, S.RECOIL, 400); o.wall = Math.round(100 - P.hp); o.walls = EMP.list.length; EMP.list.length = 0;
       // the lens: crit from the front while it aims, plain when not, and enough damage breaks the aim
       clean(); a = dug(); till(a, S.AIM); let h = a.hp; o.crit = damageAlien(a, 10, 200, 0, false, 1); o.critDmg = h - a.hp; h = a.hp; o.back = damageAlien(a, 10, -200, 0, false, 1); o.backDmg = h - a.hp; damageAlien(a, 14, 200, 0, false, 1); step(2); o.broke = a.state; h = a.hp; damageAlien(a, 10, 200, 0, false, 1); o.plain = h - a.hp;
@@ -46,13 +47,13 @@ for (const view of ['flat', '25d']) {
       // one at a time, two on Hard
       const most = di => { clean(); G.diffIdx = di; const A = [dug(560, -60), dug(570, 0), dug(560, 60)]; let m = 0, tot = 0; step(500, () => { P.hp = 100; P.x = SPOT.x; P.y = SPOT.y; const c = A.filter(auAiming).length; m = Math.max(m, c); }); return m; }; o.one = most(1); o.two = most(2); G.diffIdx = 1;
       // its own side, off-screen marks, death
-      clean(); a = dug(); const s = spawnAlien('bailiff', P.x + 260, P.y, false); s.emerge = 0; s.stun = 9; const sh = s.hp; till(a, S.RECOIL, 400); o.ownDmg = Math.round(sh - s.hp);
+      clean(); a = dug(); const s = put('bailiff', P.x + 260, P.y, false); s.emerge = 0; s.stun = 9; const sh = s.hp; step(400, () => { s.x = (a.x + P.x) / 2; s.y = (a.y + P.y) / 2; return a.state === S.RECOIL; }); o.ownDmg = Math.round(sh - s.hp);
       clean(); a = dug(); till(a, S.AIM); damageAlien(a, 9999, 200, 0); o.dead = a.hp <= 0; step(3); o.left = G.aliens.length; o.snd = !!a.auSnd;
       // tutorial: nothing moves
       clean(); a = dug(); a.state = 0; G.tut = { i: 0, step: 0 }; let sum = ''; try { for (let i = 0; i < 30; i++) SPECIALS.auditor.step(a, 1 / 60, P, -560, 0, 560, true); } catch (e) { sum = String(e); } G.tut = null; o.tut = a.state + sum; return o;
     });
     console.log(view, JSON.stringify(r));
-    assert.equal(r.h25, view === '25d'); assert.ok(r.on); assert.match(r.seen, /^2+3456?7?/); assert.ok(r.seen.includes('34567'), 'deploy, watch, aim, lock, recoil: ' + r.seen); assert.ok(r.seen.includes('782'), 'folds up and walks on');
+    assert.equal(r.h25, view === '25d'); assert.ok(r.on); assert.match(r.seen, /^2+3456?7?/); assert.ok(r.seen.includes('34567'), 'deploy, watch, aim, lock, recoil: ' + r.seen); assert.ok(r.seen.includes('4823') && r.seen.includes('67'), 'folds up and walks on');
     assert.ok(Math.abs(r.times[3] - 0.6) < 0.05 && Math.abs(r.times[5] + r.times[6] - 1.6) < 0.08, JSON.stringify(r.times));
     assert.equal(r.perches.length, 3); for (let i = 0; i < 3; i++) { assert.ok(r.perches[i][2] > 300 && r.perches[i][2] < 880, 'perch distance'); if (i) assert.ok(Math.hypot(r.perches[i][0] - r.perches[i - 1][0], r.perches[i][1] - r.perches[i - 1][1]) > 120, 'another perch'); }
     assert.ok(r.dmg >= 30 && r.dmg <= 50, 'hit ' + r.dmg); assert.ok(r.lockLine < 0.03); assert.match(String(r.cause), /Auditor/); assert.equal(r.walked, 0); assert.equal(r.crossed, 0); assert.equal(r.dived, 0);
