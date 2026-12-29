@@ -64,7 +64,7 @@ const TUT_STEPS = [
   { id: 'nade', title: 'Blow them up', note: 'Bug holes only close to explosives. Bullets do nothing.',
     start(t) { tutGroup(t, 190, 5); },
     tick() { const p = G.player; if (p.nades < 1 && !G.nades.length) p.nades = 2; },
-    parts: [{ text: t => 'Aim at the group, <kbd>G</kbd> to throw ' + tutCount(t), done: t => !!t.n && !tutLeft(t) }] },
+    parts: [{ text: t => 'Aim at the group, <kbd>G</kbd> to throw' + (BIND.pad ? ' ' : ', or hold it to see the arc ') + tutCount(t), done: t => !!t.n && !tutLeft(t) }] },
   { id: 'strat', title: 'Call in a strike', note: 'Stay out of the red circle. Your own strikes hurt you too.', live: true,
     start(t) { // on loan, whatever the loadout: fresh, and safe to throw again if it was cancelled
       G.active = [CALLIN_BY_ID.precision, ...G.active.filter(c => c.id !== 'precision')];
