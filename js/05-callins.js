@@ -54,6 +54,7 @@ function falconRearm(c) { return (c && c.rearm || FALCON_REARM) * G.diff.cd * cd
 function tgtMul() { return 1 + 0.1 * moduleLvl('targeting'); }
 function strikeShape(c) {
   const k = tgtMul();
+  if (c.shape) return c.shape(k); // gear packs (02c)
   switch (c.kind) {
     case 'strafe': return { len: 440 + 104 * k + 34, half: 52 * k + 17 };
     case 'napalm': return { len: 320 + 100 * k, half: 50 * k };
@@ -78,7 +79,7 @@ function inShape(sh, cx, cy, ang, px, py, pad) {
   const la = ang + Math.PI / 2, dx = px - cx, dy = py - cy, u = dx * Math.cos(la) + dy * Math.sin(la), v = -dx * Math.sin(la) + dy * Math.cos(la);
   return Math.abs(u) < sh.len / 2 + pad && Math.abs(v) < sh.half + pad;
 }
-function throwRange(c) { return c && (c.kind === 'barrage' || c.kind === 'heavy' || c.kind === 'napalm2' || c.kind === 'nuke') ? 450 : 380; }
+function throwRange(c) { return c && c.range ? c.range : c && (c.kind === 'barrage' || c.kind === 'heavy' || c.kind === 'napalm2' || c.kind === 'nuke') ? 450 : 380; }
 function callinCd(c) { return c.cd * G.diff.cd * cdFactor() * (hasPerk('cd') ? 0.95 : 1) * (c.id === 'resupply' && hasModule('logistics') ? 0.75 : 1); }
 function usesLeft(c) { return c.uses - ((G.uses && G.uses[c.id]) || 0); } // stratagems with a per-mission limit (the walker)
 function falconMax(c) { return c.falcon + Math.min(2, moduleLvl('hangar')); }
@@ -148,7 +149,7 @@ function throwBeacon() {
     if (G.falcon.uses[c.id] <= 0) { G.cd[c.id] = falconRearm(c); G.falcon.re[c.id] = 1; msg(c.name + ' rearming', '#ff9a6a'); }
   } else G.cd[c.id] = callinCd(c);
   if (c.uses) { G.uses[c.id] = (G.uses[c.id] || 0) + 1; if (usesLeft(c) <= 0) G.cd[c.id] = 0; }
-  CM.ready = null; G.stratUsed++; bark('throw');
+  CM.ready = null; G.stratUsed++; statCall(c); bark('throw');
   if (G.range?.trial === c.id) G.range.deployed = true;
   if (c.bonus) { G.bonus[c.id]--; buildActive(); }
   if (c.kind === 'nuke') { msg('NUKE INBOUND. Get clear!', '#ff5a3c'); AU.play('siren'); }
@@ -214,6 +215,7 @@ function updateCallins(dt) {
   updateWalkers(dt);
   updateRovers(dt);
   updateEmplace(dt); // emplacements, walls, pings (05c)
+  gearRun('tick', dt); // gear packs (02c)
   updateArsenal(dt); // Kestrel missiles, Stormrod pylons, pavise, veil shells (05d)
   updateTurrets(dt);
   updateAreaEffects(dt);
@@ -251,6 +253,7 @@ function stunArea(x, y, R, small, heavy, titan) {
 }
 function triggerCallinRaw(b) {
   const c = b.c, x = b.x, y = b.y;
+  if (c.trigger) { c.trigger(b); return; } // gear packs (02c)
   if (c.kind === 'strafe') {
     const a = crossLine(b, 10, 440, (px, py, i) => G.strikes.push({ x: px + rand(-12, 12), y: py + rand(-12, 12), r: 52, dmg: 150, t: jetT(-220 + 440 * i / 9), warn: false }));
     G.jets.push({ x, y, ang: a, t: 0, max: 0.9 });
@@ -340,6 +343,7 @@ function updatePods(dt) {
         }
         pod.landed = true;
         landImpact(pod.x, pod.y, true, pod.kind === 'supply' || WEAPONS[pod.kind] || PACKS[pod.kind] ? 'petal' : null);
+        if (pod.source && pod.source.land) { pod.source.land(pod); G.pods.splice(i, 1); } else // gear packs (02c): land(pod) spawns the thing
         if (pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry') {
           const base = TURRET_DEF[pod.kind], am = Math.round(base.ammo * (hasModule('robotics', 2) ? 1.5 : 1) * (hasModule('robotics', 3) ? 1.3 : 1)), lf = base.life * (hasModule('robotics') ? 1.5 : 1);
           G.turrets.push({ type: pod.kind, x: pod.x, y: pod.y, ang: 0, ammo: am, maxAmmo: am, life: lf, maxLife: lf, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false });
@@ -405,7 +409,7 @@ function pickUpPack(pod, i) {
   const p = G.player, old = p.pack;
   p.pack = pod.pack; G.pods.splice(i, 1);
   if (old) G.pods.push({ kind: 'pack', pack: old, x: p.x + rand(-10, 10), y: p.y + rand(-10, 10), fall: 0, landed: true, used: false, life: 0 });
-  msg('Equipped ' + p.pack.def.name + (p.pack.id === 'jump' || p.pack.id === 'supplypack' ? ' (X to use)' : ''), '#4fc3ff');
+  msg('Equipped ' + p.pack.def.name + (p.pack.id === 'jump' || p.pack.id === 'supplypack' || p.pack.def.use ? ' (X to use)' : ''), '#4fc3ff');
   AU.play('pickup');
 }
 /* E: swap support weapon with one on the ground */
@@ -415,6 +419,7 @@ function interact() {
   { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : c.shell ? 'Shell dropped' : 'Power cell dropped'); return; } }
   if (walkerInteract(p)) return;
   if (roverInteract(p)) return;
+  if (gearAny('interact', p)) return; // gear packs (02c)
   if (empInteract(p)) return; // man or leave an emplacement (05c)
   if (objInteract(p)) return;
   for (const c of G.world.caches) if (!c.open && d2(p.x, p.y, c.x, c.y) < 40 * 40) { openCache(c); return; }

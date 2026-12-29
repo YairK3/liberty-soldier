@@ -31,7 +31,6 @@
 #threatNote::before { content: '!'; margin-right: 7px; display: inline-block; background: #ffb14d; color: #191d23; text-shadow: none; padding: 0 5px; }
 #conditionNote { bottom: 16px; border-left: 3px solid #8ad6ff; color: #caeaff; left: auto; right: 16px; transform: none; max-width: min(42vw,360px); }
 #threatNote:empty, #conditionNote:empty { display: none; }
-#hud:has(#threatNote:not(:empty)) #msg > div:not(.urgent) { display: none; }
 #center { max-width: 52vw; text-align: center; white-space: normal; font-size: clamp(17px,3vw,30px); }
 #tut, #term { font-size: calc(17px * var(--unit)); }
 @media (max-width: 1220px), (max-height: 670px) {
@@ -51,7 +50,6 @@
   #strat.open .ci { margin-top: 0; }
   #strat.open .ci .nm { font-size: 13px; }
   #strat.open .ci .sq { font-size: 12px; }
-  #hud:has(#strat.open) #msg { display: none; }
   #hud:has(#strat.open) #threatNote { max-width: 36vw; left: 51%; }
   #center { letter-spacing: 1px; font-size: 18px; }
 }
