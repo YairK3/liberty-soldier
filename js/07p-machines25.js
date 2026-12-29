@@ -17,7 +17,7 @@ function mc25Laser(mx, my, mz) {
   ctx.strokeStyle = g; ctx.lineWidth = 1.2 / SCALE; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke();
   ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.ellipse(tx, ty, 3.6 / SCALE, 3.6 / SCALE / V25.KY, 0, 0, TAU); ctx.fill();
 }
-function mc25Label(s, x, y) { ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); ctx.fillText(s, x, y); }
+function mc25Label(s, x, y) { wLabel(s, x, y, '#bfe8ff'); }
 function mc25Ring(x, y, r) { ctx.strokeStyle = 'rgba(255,210,60,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y + mc25Up(x, y, 0), r, 0, TAU); ctx.stroke(); } // you are here
 
 /* ---------- where the machine you control fires from (g25Muzzle in 08h, pl25ShotZ in 07p-soldier25) ---------- */
@@ -124,7 +124,7 @@ function pl25Nest(e) {
   if (man) pl25Gunner(p, e, a, i, back); if (!back) draw();
   if (P.shade) return; const y = e.y + mc25Up(e.x, e.y, 74);
   if (man) { const m = mc25At(e.x, e.y, e.gun, M.muzzle[0]); mc25Laser(m.x, m.y, m.z); }
-  if (e.near) { ctx.textAlign = 'center'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#c8ffb8'; ctx.fillText((at ? 'CANNON' : 'HMG') + ' ' + usePrompt(), e.x, y - 8); }
+  if (e.near) wLabel((at ? 'CANNON ' : 'HMG ') + usePrompt() + ' MAN IT', e.x, y - 8, '#c8ffb8');
   if (e.hp < e.maxHp) empBar(e.x, y - 2, e.hp / e.maxHp, 34);
 }
 /* the soldier at the gun: feet planted, both hands out on the grips; cape and pack hang behind him */

@@ -47,7 +47,7 @@ function applyControls() {
   const c = SAVE.controls;
   for (const a of CONTROL_ACTIONS) BIND.physical.set(c.bind[a], a);
   const el = $('hud');
-  el.style.setProperty('--hud-scale', c.hud / 100);
+  scaleApply(); // HUD size (10a-scale)
   el.style.setProperty('--mini-scale', c.map / 100);
   for (const k of ['compass','barks','streak','orders','icons']) el.classList.toggle('hide-'+k, !c[k]);
   HUD.invalidate();
@@ -89,7 +89,7 @@ function pressAction(src, action, ev) {
   if (action === 'ShiftLeft' && c.sneak && keys[action]) keys.AltLeft = false;
   if (action === 'AltLeft' && c.sprint && keys[action]) keys.ShiftLeft = false;
   if (action === 'Mouse0') {
-    if (G.termPanel || CM.open) { mouse.consumed = true; return; }
+    if (G.termPanel || CM.open || mapClick()) { mouse.consumed = true; return; } // a click on the tactical map marks it (09c)
     const ready = !!CM.ready;
     if (ready) throwBeacon();
     mouse.down = true; mouse.consumed = ready; if (!ready) gunPress(); // 04n-gun: remembers a quick click
@@ -193,7 +193,7 @@ function openControls() {
     } else if (tab === 'assist') {
       pane.innerHTML = '<div class="bind-grid two"><section>'+div('Input & effects')+row('sprint','Sprint',mode)+row('sneak','Sneak',mode)+row('focus','Focus aim',mode)+row('assist','Gamepad aim assist',[[true,'On'],[false,'Off']])+
         row('quick','Stratagem input',[[false,'Codes'],[true,'Codes + digits']])+row('blast','Explosion light',[[1,'Full'],[0.6,'Reduced'],[0.3,'Low']])+row('alerts','Threat captions',yes)+'</section>'+
-        '<section>'+div('HUD elements')+row('hud','HUD size',size)+row('map','Minimap size',size)+row('compass','Compass',yes)+
+        '<section>'+div('HUD elements')+'<label class="ctl-row"><span>HUD size</span><select data-hudsel>'+HUD_SIZES.map(([v,n])=>'<option value="'+v+'"'+(v===hudSize()?' selected':'')+'>'+n+'</option>').join('')+'</select></label>'+row('map','Minimap size',size)+row('near','Minimap view',[[false,'Whole planet'],[true,'Around you']])+row('compass','Compass',yes)+
         row('icons','Idle stratagems',yes)+row('orders','Major order',yes)+row('barks','Dialogue',yes)+row('streak','Kill streak',yes)+'</section></div>'+
         note2('Focus steadies your gun and looks further ahead, but you walk slower. In Codes + digits, open stratagems and press a numbered slot, then aim and throw as usual. Flash and shake settings are also available in Graphics.');
     } else {
@@ -253,6 +253,7 @@ function openControls() {
   };
   DLG.wire(dialog);
   pane.onchange = e => {
+    if ('hudsel' in e.target.dataset) { hudSet(e.target.value); return; }
     const key = e.target.dataset.pref;
     if (!key) return;
     SAVE.controls[key] = JSON.parse(e.target.value);
@@ -261,7 +262,7 @@ function openControls() {
   swap.onclick = () => { if (BIND.swap) { const {a,code,other} = BIND.swap; commit(a,code,other); } };
   $('controlReset').onclick = () => {
     if (tab === 'bindings') SAVE.controls.bind = readControls().bind;
-    else SAVE.controls = { ...readControls(), bind: SAVE.controls.bind };
+    else { SAVE.controls = { ...readControls(), bind: SAVE.controls.bind }; hudSet('auto'); }
     applyControls(); saveGame(); render(); note.textContent = 'Defaults restored for this tab.';
   };
   $('controlsClose').onclick = () => dialog.close();
@@ -308,7 +309,7 @@ function controlPad(pad, held) {
   }
   for (let i = 0; i < 20; i++) if (!(mask & (1<<i))) releaseAction('pad'+i);
   const panel = G.termPanel || CM.ready || CM.open;
-  const layout = [G.tut && TUT_STEPS[G.tut.i]?.info ? 'Enter' : 'KeyE', panel ? 'Escape' : 'KeyC', 'KeyR', 'KeyQ',
+  const layout = [tutEnter() ? 'Enter' : 'KeyE', panel ? 'Escape' : 'KeyC', 'KeyR', 'KeyQ',
     'Space', held(8) ? 'KeyZ' : 'KeyG', 'Mouse2', 'Mouse0', 'Tab', null, 'ShiftLeft', 'KeyV', 'KeyF', 'AltLeft', 'Digit3', 'KeyX',
     'KeyA', 'KeyD', 'KeyW', 'KeyS'];
   for (let i = 0; i < 20; i++) if (fresh & (1<<i)) {
@@ -382,6 +383,7 @@ function statusHud(p, dt) {
     if (SAVE.controls.alerts) {
       const a = G.calls?.caller;
       if (a && a.hp > 0 && a.calling > 0) threats.push('CALL ' + a.calling.toFixed(1) + 's');
+      if (TERR.exposed && G.hz?.on > 0 && G.extractT >= 0) threats.push('ACID RAIN · COVER'); // no strip for it during extraction
       if (G.stat.fire > 0 || G.stat.bile > 0 || G.stat.gas > 0) threats.push((G.stat.fire > 0 ? 'FIRE' : G.stat.gas > 0 ? 'GAS' : 'BILE') + ' · MOVE');
       else for (const a of G.aliens) {
         if (a.hp <= 0 || a.stun > 0) continue;
@@ -393,40 +395,15 @@ function statusHud(p, dt) {
         }
       }
     }
-    if (p.bleed > 0) labels.push('Bleeding ' + Math.ceil(p.bleed) + 's');
-    if (p.inj?.arm) labels.push('Arm · aim sway');
-    if (p.inj?.leg) labels.push('Leg · slowed');
     if (p.mech) {
-      if (p.mech.driveHit) labels.push('Drive damaged');
-      if (p.mech.feedHit) labels.push('Feed damaged');
       if (p.mech.hp < p.mech.maxHp * 0.3) threats.unshift('HULL CRITICAL');
     } else if (p.car?.hp < ROVER.hp * 0.3) threats.unshift('ROVER CRITICAL');
     else if (mouse.focus) labels.push('Focus');
-    if (p.windDown) labels.push('Recovering stamina');
-    top = threats.join('  /  '); state = labels.join('  •  ');
-  } else if (G.result === 'lose' && G.failWhy) top = G.failWhy;
-  HUD.set('threatNote', 'text', top);
+    top = threats.slice(0, 3).map(t => '<b' + (/^LOW HP/.test(t) ? ' class="hp"' : '') + '>' + t + '</b>').join(''); state = labels.join('  •  ');
+  }
+  HUD.set('threatNote', 'html', top);
   HUD.set('conditionNote','text',state);
 }
-function mountedHud(p) {
-  const e = p.emp, d = e.d, hp = clamp(e.hp / e.maxHp, 0, 1), cannon = d.kind === 'cannon';
-  const ammo = cannon ? e.ammo : Math.round(e.heat * 100);
-  const warn = cannon ? e.ammo <= 3 : e.over || e.heat > 0.8;
-  HUD.set('slot','text','MOUNT');
-  HUD.set('wName','text',d.name.toUpperCase());
-  HUD.set('wSil','html','');
-  HUD.set('roundTxt','html','<b class="'+(warn ? 'lowa' : '')+'">'+ammo+'</b><small>'+(cannon ? '/'+d.ammo : '% HEAT')+'</small>');
-  HUD.set('magPips','html','<span class="rkl">'+(e.over ? 'OVERHEAT' : cannon && e.load > 0 ? 'LOADING' : Math.ceil(e.life)+'s')+'</span>');
-  HUD.set('ammoFill','width', (100 * (cannon ? 1-clamp(e.load/d.rate,0,1) : e.heat))+'%');
-  HUD.set('ammoBar','cls','w-bar'+(warn?' low':''));
-  HUD.set('hpFill','width',(hp*100)+'%'); HUD.set('hpTrail','width','0%'); HUD.set('shFill','width','0%');
-  HUD.set('hpNum','text',Math.ceil(e.hp)); HUD.set('wpn','cls','mech'+(hp<0.3?' low':''));
-  HUD.set('stFill','width',clamp(p.hp,0,100)+'%');
-  HUD.set('nadeTxt','html','<span>GUNNER</span><small>'+Math.ceil(p.hp)+'</small>');
-  HUD.set('stimTxt','html','<span>STIM</span><small>'+p.stims+'</small>');
-  HUD.set('wAlt','html','<span><kbd>E</kbd>EXIT</span>'); HUD.set('wPack','html','');
-}
-
 /* Local clearance. Terrain uses the same contact radii as pushOut. The extra
    passenger checks only run on seat changes, never once per enemy. */
 function terrainRoom(x, y, r, except, rover = false) {
