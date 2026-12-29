@@ -1124,6 +1124,7 @@ try {
         const w = genWorld(L), w2 = genWorld(L), ks = w.pois.map(q => q.k); G.world = w;
         if (!['battery', 'mast', 'vault'].every(k => ks.includes(k)) || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
         { const m = w.pois.find(q => q.k === 'mast'), d = m && Math.hypot(m.x - w.start.x, m.y - w.start.y); if (!m || d > RADAR_NEAR[1] * 2.5) o.far = (o.far || []).concat(L + ':' + (d | 0)); }
+        if (w.post && w.nests.some(n => Math.hypot(n.x - w.post.x, n.y - w.post.y) < 650)) o.post = (o.post || []).concat(L);
         for (const q of w.pois) { if (!freeSpot(q.x, q.y, 40)) o.free = false; if (q.shells && (q.shells.length !== SHELLS || q.shells.some(s => !freeSpot(s.x, s.y, 12)))) o.free = false; }
       }
       const sc = SALVO.code; o.code = CALLINS.every(c => c.id === 'salvo' || (!c.code.startsWith(sc) && !sc.startsWith(c.code)));
@@ -1161,6 +1162,7 @@ try {
       return o;
     });
     check(r.gen.length === 0 && r.free, 'every map has a gun battery, a radar tower and a strongbox on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
+    check(!r.post, 'a listening post is never inside the range where a nest sends out hunting bugs' + (r.post ? ' ' + r.post : ''));
     check(!r.far, 'the radar tower stands near the landing zone on every map' + (r.far ? ' ' + r.far : ''));
     check(r.code, 'the Battery Salvo code is unique and no other code is a prefix of it, or it of them');
     check(r.hidden && r.found, 'sites start hidden and are found by walking near them; the radar tower is marked from the start');
