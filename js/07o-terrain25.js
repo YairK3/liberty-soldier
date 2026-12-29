@@ -333,7 +333,7 @@ function t25Decals(w, g, m, near, r, m2) { // g: what lies on the ground, m, m2:
 const dcEmber = w => w.deco && w.deco.embers;
 function t25Scar(w, g, s) { // where the ground really has a hole, a crater scar is just its soot
   if (s.b25) { brk25Mark(g, s); return; } // 07u-break25
-  if (s.k === 4 && w.h25) { const im = pimg('scorch'); if (im) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot || 0); g.globalAlpha = 0.6; g.drawImage(im, -s.r * 1.25, -s.r * 1.25, s.r * 2.5, s.r * 2.5); g.restore(); g.globalAlpha = 1; } return; }
+  if (s.k === 4 && w.h25) { const im = pimg('scorch'); if (im) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot || 0); g.globalAlpha = w.pal.deco === 'frost' ? 0.28 : 0.6; g.drawImage(im, -s.r * 1.25, -s.r * 1.25, s.r * 2.5, s.r * 2.5); g.restore(); g.globalAlpha = 1; } return; }
   stampScar(g, s);
 }
 function t25Floor() { // the nest floor, lit once with its normals
