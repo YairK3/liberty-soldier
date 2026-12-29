@@ -275,6 +275,7 @@ function streakHud(dt) { // kills within 2.5 s of each other chain up; shown ove
     if (HUD.streak >= 3) {
       const el = $('streak'), n = HUD.streak, tier = n >= 25 ? 4 : n >= 15 ? 3 : n >= 8 ? 2 : 1;
       el.innerHTML = '<b>×' + n + '</b><span>' + ['', 'Kill streak', 'Hot streak', 'Rampage', 'Unstoppable'][tier] + '</span><i></i>';
+      el.style.bottom = Math.round($('hud').getBoundingClientRect().bottom - $('wpn').getBoundingClientRect().top + 6) + 'px'; // the panel's height changes with the gun, injuries and the window: sit on its real top edge
       el.className = 't' + tier; void el.offsetWidth; el.classList.add('pop');
     }
   }

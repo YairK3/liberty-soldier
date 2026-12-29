@@ -76,6 +76,8 @@ for (const view of ['25d', 'top']) {
     performance.now = real; return { seen, pops, worst: Math.round(worst), flips, ms: +(cost / 900).toFixed(3) };
   });
   console.log(view, 'walk', JSON.stringify(m)); if (m.pops > 5 || !m.seen) bad.push(view + ' markers jump ' + JSON.stringify(m)); if (m.flips > 8) bad.push(view + ' target flips ' + m.flips);
+  const hid = await page.evaluate(() => { HUD.kills = 0; HUD.streak = 5; HUD.streakT = 2; G.kills = 4; streakHud(1 / 60); const a = document.getElementById('streak'), q = a.getBoundingClientRect(), w = document.getElementById('wpn').getBoundingClientRect(); return !q.height || q.bottom > w.top || q.left < 0; });
+  if (hid) bad.push(view + ' the kill streak covers the health bar or leaves the screen');
   await page.close();
 }
 await fx.close();
