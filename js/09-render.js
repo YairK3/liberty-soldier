@@ -1017,7 +1017,7 @@ function drawMarkers() {
     for (const t of w.terminals) if (!t.done) pts.push([t.x, t.y, '#4fc3ff', 'UPLINK ' + t.label]);
     for (const n of w.nests) if (!n.dead) pts.push([n.x, n.y, '#ff9a3a', nestTag()]);
   } else {
-    const pad = w.extract, board = G.shuttle?.state === 'wait', call = G.extractT < 0 && !G.shuttle;
+    const pad = w.extract, board = G.shuttle?.state === 'wait' && !G.shuttle.shut, call = G.extractT < 0 && !G.shuttle;
     pts.push([call ? pad.term.x : board ? pad.x - 79 : pad.x, call ? pad.term.y : pad.y, '#ffd23c', board ? 'BOARD RAMP' : call ? 'PAD TERMINAL' : 'EXTRACT']);
   }
   for (const b of G.beacons) if (b.landed) pts.push([b.x, b.y, 'rgb(' + catRgb(b.c) + ')', '']);

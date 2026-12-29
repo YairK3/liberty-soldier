@@ -595,10 +595,10 @@ function bakeTileRest(J) {
     else { softShadow(g, k, 5, 2, 3, 'rgba(6,4,2,.45)', () => g.ellipse(pr.x - 6 * c, pr.y - 6 * sn, 22, 12, pr.rot, 0, TAU)); }
   }
   if (!V25.on) for (const t of w.terminals) if (near(t.x, t.y, 70)) { softShadow(g, k, 9, 6, 8, 'rgba(6,4,2,.6)', () => g.rect(t.x - 38, t.y - 38, 76, 76)); softShadow(g, k, 22, 0, 0, 'rgba(6,4,2,.35)', () => g.rect(t.x - 40, t.y - 40, 80, 80)); }
-  if (!V25.on) { const e = w.extract; if (near(e.x, e.y, 140)) softShadow(g, k, 14, 7, 9, 'rgba(6,4,2,.6)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 98, e.y + Math.sin(a) * 98); } g.closePath(); });
+  if (!V25.on) for (const e of w.pads || [w.extract]) { if (near(e.x, e.y, 140)) softShadow(g, k, 14, 7, 9, 'rgba(6,4,2,.6)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 98, e.y + Math.sin(a) * 98); } g.closePath(); });
     if (e.term && near(e.term.x, e.term.y, 30)) softShadow(g, k, 5, 3, 4, 'rgba(6,4,2,.6)', () => g.rect(e.term.x - 11, e.term.y - 9, 22, 18)); }
   for (const t of w.terminals) if (near(t.x, t.y, 80)) softShadow(g, k, 7, 0, 0, 'rgba(4,3,3,.5)', () => g.rect(t.x - 42, t.y - 42, 84, 84)); // AO grime ring under the pads
-  { const e = w.extract; if (near(e.x, e.y, 150)) softShadow(g, k, 10, 0, 0, 'rgba(4,3,3,.5)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 104, e.y + Math.sin(a) * 104); } g.closePath(); }); }
+  for (const e of w.pads || [w.extract]) { if (near(e.x, e.y, 150)) softShadow(g, k, 10, 0, 0, 'rgba(4,3,3,.5)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 104, e.y + Math.sin(a) * 104); } g.closePath(); }); }
   for (const pr of w.props) if (near(pr.x, pr.y, 70)) softShadow(g, k, 8, 0, 0, 'rgba(4,3,3,.4)', () => g.arc(pr.x, pr.y, pr.kind === 'bunker' ? 30 : 20, 0, TAU));
   for (const n of w.nests) if (n.holes) for (const h of n.holes) if (near(h.x, h.y, 60)) softShadow(g, k, 10, 0, 0, 'rgba(4,3,3,.55)', () => g.arc(h.x, h.y, h.r * 1.7, 0, TAU)); // grime where the mounds meet the ground
   if (w.scars) for (const s of w.scars) if (near(s.x, s.y, s.r * 1.5)) stampScar(g, s, PT);
