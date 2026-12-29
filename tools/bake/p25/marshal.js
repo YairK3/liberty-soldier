@@ -7,7 +7,7 @@
 'use strict';
 (() => {
   const S2 = [-1, 1], add = (a, b) => a.map((v, i) => v + b[i]), { D, seam, louv, riv, sum, seg, ram, knee, digits, hazard, tally, eye, hole } = TI;
-  const TOP = 76, TSUN = [-0.42, -0.42, 0.8];
+  const BOXYAW = 1.1, TOP = 76, TSUN = [-0.42, -0.42, 0.8];
   mat25('mdCoat', { col: '#46525f', rough: 0.45, metal: 0.45, det: 'paint', wear: 1.0, grime: 0.7 });   // the coat: near-black blue plate
   mat25('mdLine', { col: '#8c2417', rough: 0.6, metal: 0.05, det: 'paint', wear: 0.8 });                // its red lining, the sash
 
@@ -92,6 +92,15 @@
   const clawM = () => { const M = new P25Model('mdclaw'); M.L('claw'); M.move([0, 0, 10], () => claw(M)); return M; };
   function deadM() { const M = new P25Model('mddead'); M.L('all'); body(M, 1); arm(M, 1, 'rest', 1); legs(M, [{ x: 10, z: 6, p: 20, y: 18 }, { x: -9, z: 3, p: -14, y: 16 }], Q.hz); return M; }
 
+  /* what it guards: a seized strongbox, closed under a red writ, and thrown open */
+  function boxM(open) { const M = new P25Model('mdbox' + open); M.L('box');
+    M.group('case', () => { M.box([0, 0, 12], [16, 24, 11], 1.6, { m: 'tiHull', disp: sum(riv('y', 6, 0, 'z', 4), riv('y', 6, 0, 'z', 20)) }); for (const s of S2) { M.box([0, s * 15, 12], [16.8, 2.2, 11.8], 0.6, { m: 'tiBrass' }); M.box([0, s * 21, 1.6], [17, 2.6, 1.6], 0.5, { m: 'tiInk' }); } if (open) M.box([0, 0, 21], [13, 20.4, 6], 0.4, { m: 'tiInk', sub: 1 }); });
+    if (open) { M.group('goods', () => { for (let i = 0; i < 5; i++) M.cyl([-6 + (i % 2) * 11, -14 + i * 7, 14], [-6 + (i % 2) * 11, -14 + i * 7, 21 + (i % 3)], 3, 0.5, { m: i % 2 ? 'tiBrass' : 'tiCore' }); });
+      M.group('lid', () => M.frame([-16, 0, 23], [0, -104, 0], () => { M.box([0, 0, 26], [16, 24, 3], 1.4, { m: 'tiHullL' }); for (const s of S2) M.box([0, s * 15, 26], [16.8, 2.2, 3.6], 0.6, { m: 'tiBrass' }); })); }
+    else { M.group('lid', () => { M.box([0, 0, 26], [16, 24, 3.4], 1.6, { m: 'tiHullL', clip: [[0.7, 0, 0.71, 28], [-0.7, 0, 0.71, 28]] }); for (const s of S2) M.box([0, s * 15, 26], [16.8, 2.2, 4], 0.6, { m: 'tiBrass' }); });
+      M.group('writ', () => { M.box([0, 0, 29.8], [16.4, 5, 0.6], 0.2, { m: 'mdLine' }); M.box([16.8, 0, 14], [0.6, 5, 13], 0.2, { m: 'mdLine' }); M.cyl([16.4, 0, 20], [19, 0, 20], 5, 0.5, { m: 'tiBrass' }); tally(M, [19.4, 0, 20], [0, 1, 0], [0, 0, 1], 2.4, 'tiInk'); M.sph([17.4, 9, 20], 1.4, { m: 'tiLamp' }); }); }
+    return M; }
+
   window.P25SETS.marshal = async o => { const nn = d => o.n ? +o.n : d, T = nn(32), L = nn(16), base = { ...TI.DUST, small: 1, expo: 0.8, misc: { rust: 0.6 } }, cache = {}, mem = (k, fn) => cache[k] || (cache[k] = fn());
     const fr = o.frames ? o.frames.split(',').map(Number) : [0, 1, 2, 3, 4, 5, 6, 7], out = {};
     const set = (pre, k, x) => { const A = (name, d) => ({ name: pre + name, ...base, ...x, ...d, ppu: d.ppu * k }), arms = (name, s, poses) => A(name, { cells: poses.length * T, model: i => mem('arm' + s + poses[(i / T) | 0], () => armM(s, poses[(i / T) | 0])), key: i => 'p' + ((i / T) | 0), yaw: i => yaw25(T)(i % T), vis: ['arm'], occ: ['body'], ppu: 2.9, dust: 0.2, meta: { cell: 'pose * 32 + yaw', yaws: T, poses, hand: poses.map(p => { const q = handAt(p); return [q[0], q[1] * s, q[2]]; }) } });
@@ -102,6 +111,7 @@
         A('shield', { cells: T, model: () => mem('s', shieldM), yaw: yaw25(T), vis: ['sh'], ppu: 3.2, meta: { cell: 'yaw', yaws: T, at: [SX, SY, 49] } }),
         A('lie', { cells: L, model: () => mem('sl', lieM), yaw: yaw25(L), tilt: () => [0, -90, 0, -46.2], tiltAt: [SX, SY, 49], vis: ['sh'], ppu: 2.3, meta: { cell: 'yaw', yaws: L, at: [SX, SY, 2.8] } }),
         A('claw', { cells: L, model: () => mem('c', clawM), yaw: yaw25(L), vis: ['claw'], ppu: 3.6, dust: 0, meta: { cell: 'yaw', yaws: L, z: 10, ring: [-6, 0, 0] } }),
+        A('box', { cells: 2, model: i => mem('x' + i, () => boxM(i)), key: i => 'o' + i, yaw: () => BOXYAW, vis: ['box'], ppu: 3, meta: { cell: 'open' } }),
         A('dead', { cells: L, model: () => mem('d', deadM), yaw: yaw25(L), tilt: () => [14, 83, 0, -43], tiltAt: [0, 0, 60], vis: ['all'], ppu: 2.6, dust: 0.3, misc: { char: 0.5, rust: 0.7 }, meta: { cell: 'yaw', yaws: L, smoke: [22, 0, 18] } }),
       ]; };
     const tilted = o.top ? [] : set('md-', 1, {}), flat = o.tilt ? [] : set('mdt-', 1.12, { pitch: TOP, sun: TSUN, layers: 'cgs' });
