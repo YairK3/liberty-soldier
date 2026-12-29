@@ -273,7 +273,7 @@ function updateMission(dt) {
   updateBreaches(dt);
   updateMachines(dt); // Tithe drops, rockets, fabricators (04f-machines)
   updateCodas(dt); // Coda rifts, shields, spires (04h-coda)
-  if (w.tower && !w.tower.dead && Math.random() < dt * 5) { const q = part(w.tower.x + 12 + rand(-6, 6), w.tower.y + brood25Y(w.tower, 122, -46), rand(-15, 15), -rand(20, 45), rand(1.5, 2.5), rand(5, 9), 'rgba(255,140,40,.35)', 0.97, 12); q.kind = 3; }
+  if (w.tower && !w.tower.dead && Math.random() < dt * 5) { const q = part(w.tower.x + 12 + rand(-6, 6), w.tower.y + brood25Y(w.tower, 122, -46), rand(-15, 15), -rand(20, 45), rand(1.5, 2.5), rand(5, 9), 'rgba(255,140,40,.35)', 0.97, 12); q.kind = 3; if (V25.on && brood25On()) q.gy = 0; }
   // patrols pick a new point when they reach theirs
   for (const pt of G.patrols) {
     if (pt.members.some(m => m.hp > 0 && (m.aggro || m.rally || m.inspectT > 0))) continue;

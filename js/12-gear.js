@@ -69,7 +69,7 @@ function refundPod(c, reason) {
 // supply and support capsules inflict landing damage at the same radius.
 function podDanger(x, y, alpha) {
   const close = !G.player.dead && d2(G.player.x, G.player.y, x, y) < POD_DANGER ** 2;
-  ctx.save(); ctx.globalAlpha *= alpha;
+  ctx.save(); ctx.globalAlpha *= alpha; y += v25Flat(x, y);
   ctx.beginPath(); ctx.arc(x, y, POD_DANGER, 0, TAU);
   ctx.fillStyle = close ? '#ff562942' : '#ff562913'; ctx.fill();
   ctx.lineWidth = (close ? 2.5 : 1.5) / SCALE;
@@ -81,7 +81,7 @@ function drawPlacement(c, t) {
   const invalid = !!t.reason, col = invalid ? '#ff916a' : '#ffffff';
   const text = invalid ? '× ' + t.reason : (t.moved ? 'Adjusted · ' : '') + '≈ ' + t.eta.toFixed(1) + ' s' +
     (c.kind === 'laser' ? ' · Tracks' : c.kind !== 'pod' && !['nuke', 'barrage'].includes(c.kind) ? ' · Sticky' : '');
-  ctx.save(); ctx.translate(t.x, t.y);
+  ctx.save(); ctx.translate(t.x, t.y + v25Flat(t.x, t.y));
   if (c.pod === 'barrier') {
     ctx.save(); ctx.rotate(t.ang + Math.PI / 2);
     ctx.fillStyle = invalid ? '#ff684788' : '#b3ffa966';

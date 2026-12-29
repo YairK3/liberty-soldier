@@ -414,7 +414,7 @@ function drawObjectives(vis) {
     ctx.fillStyle = '#5affc8'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText(c.dropped ? 'RECOVER CORE' : 'WARDEN CORE', c.x, c.y - 18);
   }
   if (G.alpha && G.alpha.hp > 0 && vis(G.alpha.x, G.alpha.y, 80)) { // a red ring marks the alpha
-    const a = G.alpha; ctx.strokeStyle = 'rgba(255,60,30,' + (0.45 + 0.25 * Math.sin(t * 4)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 12, 0, TAU); ctx.stroke();
+    const a = G.alpha; ctx.strokeStyle = 'rgba(255,60,30,' + (0.45 + 0.25 * Math.sin(t * 4)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y + v25Flat(a.x, a.y), a.r + 12, 0, TAU); ctx.stroke();
   }
   const cl = w.clutch;
   if (cl && vis(cl.x, cl.y, 90)) {
@@ -522,7 +522,7 @@ function updateRoost(dt, alive) {
   ro.flash = Math.max(0, ro.flash - dt);
   const dd = d2(p.x, p.y, ro.x, ro.y);
   if (alive && dd < (ro.r + p.r) ** 2) { const d = Math.sqrt(dd) || 1; p.x = ro.x + (p.x - ro.x) / d * (ro.r + p.r); p.y = ro.y + (p.y - ro.y) / d * (ro.r + p.r); } // solid
-  if (Math.random() < dt * 4) { const q = part(ro.x + 4 + rand(-8, 8), ro.y + brood25Y(ro, 164, -96), rand(-15, 15), -rand(20, 40), rand(1.5, 2.5), rand(4, 8), 'rgba(255,140,90,.3)', 0.97, 12); q.kind = 3; }
+  if (Math.random() < dt * 4) { const q = part(ro.x + 4 + rand(-8, 8), ro.y + brood25Y(ro, 164, -96), rand(-15, 15), -rand(20, 40), rand(1.5, 2.5), rand(4, 8), 'rgba(255,140,90,.3)', 0.97, 12); q.kind = 3; if (V25.on && brood25On()) q.gy = 0; }
   if (!alive || G.tut || dd > ROOST_R * ROOST_R) return;
   if (!ro.seen) { ro.seen = true; msg('Belfry: it keeps loosing Descants. Blast it', '#ff8a5a'); storyLine('Oath Actual: "That spire is singing the high part. The flyers answer it."'); }
   ro.spawnT -= dt;
@@ -531,7 +531,7 @@ function updateRoost(dt, alive) {
   let n = 0; for (const a of G.aliens) if (a.home === ro && a.hp > 0) n++;
   if (n >= 4 + G.diffIdx) return; // Include unaware circling flyers in the limit.
   const a = spawnAlien('flyer', ro.x + 4, ro.y - 90, false);
-  if (a) { a.home = ro; a.hr = rand(45, 110); a.h = 70; a.emerge = 0.3; a.stT = rand(1.5, 2.5); burst(ro.x + 4, ro.y + brood25Y(ro, 160, -90), 8, '#ffb08a', 90, 0.5, 2.5); AU.play('screech', 0, ro.x, ro.y); }
+  if (a) { a.home = ro; a.hr = rand(45, 110); a.h = 70; a.emerge = 0.3; a.stT = rand(1.5, 2.5); burst(ro.x + 4, ro.y + brood25Y(ro, 160, -90), 8, '#ffb08a', 90, 0.5, 2.5, V25.on && brood25On()); AU.play('screech', 0, ro.x, ro.y); }
 }
 /* the spire is a capsule from its base up to its crown (where it is drawn) */
 function roostHitAt(x, y, pad) {

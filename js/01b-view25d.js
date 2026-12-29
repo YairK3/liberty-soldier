@@ -95,6 +95,8 @@ function v25Up(g, x, y, z) {
 }
 /* World-y offset that lifts a point drawn inside the world transform by height z (for lines, rings and particles drawn flat). */
 function v25Lift(z) { return V25.on ? -z * V25.KZ / V25.KY : 0; }
+/* The same for something lying on the ground at (x, y): rings, danger circles and light pools drawn flat on a plateau or in a trench. */
+function v25Flat(x, y) { return V25.on ? v25Lift(groundZ(x, y)) : 0; }
 
 /* Depth sort key for upright things: nearer the camera = larger y = drawn later. Height only breaks ties (a flyer over a bug at the
    same ground y draws on top). Flat ground things (decals, scorch, puddles) are not sorted: they draw before every upright thing. */

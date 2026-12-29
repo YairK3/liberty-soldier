@@ -242,7 +242,7 @@ const COMBAT = (() => {
     ctx.beginPath();
     for (const b of BULLETS) {
       if (!b.on || b.from !== 1 || !inView(b.x, b.y, 20)) continue;
-      const x = b.x * z + ox, y = Y(b.x, b.y, b.z === undefined ? V25.AIM_Z : b.z);
+      const x = b.x * z + ox, y = V25.on ? w2sy(b.y, pl25ShotAbs(b), sy) : Y(b.x, b.y);
       const v = 7 / (Math.hypot(b.vx, b.vy) || 1), dx = b.vx * v, dy = b.vy * v;
       ctx.moveTo(x - dy, y + dx); ctx.lineTo(x + dx, y + dy); ctx.lineTo(x + dy, y - dx);
       any = true;
