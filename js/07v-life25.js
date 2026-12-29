@@ -8,15 +8,15 @@
 const LF25 = {
   off: false, w: null, t: -1, dt: 0, rnd: Math.random, biome: '', ok: false,
   A: [], F: [], FL: null, J: [], B: [], T: [], ti: 0, S: [], sn: 0, P: new Float32Array(3 * 40), pn: 0,  // animals, birds, their flock, jellies, bits, tracks, frights of this frame, what bends plants
-  NA: 24, NF: 14, NJ: 3, NB: 40, NT: 700,
-  dx: 0, dy: 0, wx: 1, wy: 0, wv: 200, fp: 0, nextA: 0, nextF: 6, nextG: 40, big: null, ammo: -1, z: 0, stepT: 0, N: null,
+  BK: 0.72, NA: 24, NF: 14, NJ: 3, NB: 40, NT: 700,
+  dx: 0, dy: 0, wx: 1, wy: 0, wv: 200, fp: 0, nextA: 0, nextF: 6, nextG: 40, big: null, lv: null, nextL: 6, ammo: -1, z: 0, stepT: 0, N: null,
   KIND: { // k size, v run, near = how close is too close, hop = seconds a leap takes, up = its height, herd = how many together
-    hare: { n: 'life-hare', k: 0.74, v: 215, near: 135, hop: 0.34, up: 9, herd: [2, 4], print: 4 },
-    hopper: { n: 'life-hopper', k: 0.78, v: 190, near: 140, hop: 0.3, up: 12, herd: [3, 5], print: 4 },
-    beetle: { n: 'life-beetle', k: 0.62, v: 125, near: 95, hop: 0, up: 0, herd: [5, 9], print: 5 },
-    moth: { n: 'life-moth', k: 0.75, v: 60, near: 70, fly: 20, herd: [6, 10] },
-    embermoth: { n: 'life-embermoth', k: 0.75, v: 60, near: 70, fly: 22, herd: [6, 10] },
-    dragonfly: { n: 'life-dragonfly', k: 0.75, v: 150, near: 60, fly: 15, herd: [3, 5] },
+    hare: { n: 'life-hare', k: 0.98, v: 215, near: 135, hop: 0.34, up: 9, herd: [2, 4], print: 4 },
+    hopper: { n: 'life-hopper', k: 0.95, v: 190, near: 140, hop: 0.3, up: 12, herd: [3, 5], print: 4 },
+    beetle: { n: 'life-beetle', k: 0.85, v: 125, near: 95, hop: 0, up: 0, herd: [5, 9], print: 5 },
+    moth: { n: 'life-moth', k: 1.25, v: 60, near: 70, lift: 6, fly: 20, herd: [6, 10] },
+    embermoth: { n: 'life-embermoth', k: 1.25, v: 60, near: 70, lift: 6, fly: 22, herd: [6, 10] },
+    dragonfly: { n: 'life-dragonfly', k: 1.1, v: 150, near: 60, lift: 6, fly: 15, herd: [3, 5] },
   },
   SET: { ash: ['beetle', 'embermoth'], hive: ['hopper', 'moth', 'dragonfly'], frost: ['hare'] }, BIRD: { ash: 'life-kite', hive: 'life-glide', frost: 'life-tern' },
 };
@@ -31,7 +31,7 @@ for (let i = 0; i < 8; i++) LF25.S.push({ x: 0, y: 0, r: 0 });
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'life25', files: (b, w) => {
   if (!V25.on || !LF25.SET[b]) return []; const L = ['p25/life-prints-' + b, 'p25/life-bits-' + b, 'p25/life-shadow'];
   for (const n of LF25.SET[b].map(k => LF25.KIND[k].n).concat(LF25.BIRD[b])) { const A = PL25.at[n]; if (A) for (const l in A.f) L.push(A.f[l]); }
-  if (b === 'frost') L.push('p25/life-jelly', 'p25/life-jelly-g'); return L; } });
+  if (b === 'frost') L.push('p25/life-jelly', 'p25/life-jelly-g'); { const A = PL25.at['life-whale']; if (A) for (const l in A.f) L.push(A.f[l]); } return L; } });
 if (V25.on) pl25Shadows('life25Crit');
 
 /* ---------- the wind: patches of stronger air that travel over the land with it ---------- */
@@ -50,7 +50,7 @@ function life25Sway(o) { // trees and dead wood: stiff, they creak
 }
 
 /* ---------- tracks ---------- */
-const LF25_PR = [[0, 9], [1, 15], [2, 17], [3, 8], [4, 9], [5, 8]]; // row in the sheet, half its size on the ground
+const LF25_PR = [[0, 13], [1, 24], [2, 25], [3, 9], [4, 12], [5, 9]]; // row in the sheet, half its size on the ground
 function life25Print(kind, x, y, ang, k, a) {
   const L = LF25, q = L.T[L.ti]; L.ti = (L.ti + 1) % L.NT; q.x = x; q.y = y; q.z = t25At(G.world, x, y) * T25R.K; q.k = LF25_PR[kind][0]; q.c = ((Math.round(ang / TAU * 16) % 16) + 16) % 16; q.s = LF25_PR[kind][1] * (k || 1); q.a = a || 1; q.t = G.t;
 }
@@ -80,7 +80,7 @@ function life25Spot(w, out, lo, hi) { // just out of sight, or at arrival anywhe
 /* ---------- a new mission ---------- */
 function life25Start(w) {
   const L = LF25, b = w.pal.deco; L.w = w; L.biome = b; L.rnd = mulberry32(((w.level | 0) * 7919) ^ 0x11fe25); for (const l of [L.A, L.F, L.J, L.B]) for (const q of l) q.on = false; for (const q of L.T) q.t = -1e9;
-  L.t = G.t; L.FL = null; L.big = null; L.nextA = 0; L.nextF = 5; L.nextG = 30; L.ammo = -1; L.z = 0; L.fp = 0; L.first = 3; const a = w.windA || 0; L.wx = Math.cos(a); L.wy = Math.sin(a); L.dx = L.dy = 0;
+  L.t = G.t; L.FL = null; L.big = L.lv = null; L.nextL = 6; L.nextA = 0; L.nextF = 5; L.nextG = 30; L.ammo = -1; L.z = 0; L.fp = 0; L.first = 3; const a = w.windA || 0; L.wx = Math.cos(a); L.wy = Math.sin(a); L.dx = L.dy = 0;
   if (!L.N) { L.N = new Float32Array(1024); const r = mulberry32(77); for (let i = 0; i < 1024; i++) L.N[i] = r(); }
 }
 function life25Ready(w) { const b = w.pal.deco; return !!(LF25.SET[b] && PL25.ready && paintOn() && pimg('p25/life-prints-' + b) && pimg('p25/life-bits-' + b)); }
@@ -100,9 +100,19 @@ function life25Update(w) {
   L.sn = 0; if (p) { const g = p.weapons && p.weapons[p.cur], am = g ? g.ammo + p.cur * 1e4 : -1; if (am < L.ammo && L.ammo - am < 50) life25Fright(p.x, p.y, gunSuppressed(g.def) ? 130 : 430); L.ammo = am;
     if (L.z > 6 && !(p.z > 1)) { for (let i = 0; i < 7; i++) life25Puff(p.x + life25R(-8, 8), p.y + life25R(-6, 6), 46, 7, 22, 0.55); life25Fright(p.x, p.y, 220); } L.z = p.z || 0; }
   for (const b of G.booms) if (b.t < 0.16 && inView(b.x, b.y, 500)) life25Fright(b.x, b.y, 200 + b.r * 2);
-  life25Herds(w, dt, p); life25Birds(w, dt, p); if (L.biome === 'frost') life25Jellies(w, dt); life25Loose(w, dt);
+  life25Herds(w, dt, p); life25Birds(w, dt, p); if (L.biome === 'frost') life25Jellies(w, dt); life25Loose(w, dt); life25Great(w, dt);
   if (L.big) { L.big.t += dt; L.big.x += L.big.vx * dt; L.big.y += L.big.vy * dt; if (L.big.t > L.big.life) L.big = null; }
   else if ((L.nextG -= dt) < 0) { L.nextG = life25R(70, 120); const a = life25R(-0.5, 0.5) + (L.rnd() < 0.5 ? 0 : Math.PI), v = 330, D = 1150; L.big = { t: 0, life: 2 * D / v, a, vx: Math.cos(a) * v, vy: Math.sin(a) * v, x: G.cam.x - Math.cos(a) * D + life25R(-120, 120), y: G.cam.y - Math.sin(a) * D + life25R(-120, 120) }; }
+}
+/* the great glider: only out over the strip beyond the border, along it, when the soldier is near enough to see it. The shadow above is the same animal, high up */
+function life25Great(w, dt) {
+  const L = LF25, q = L.lv; if (q) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; const u = (q.x - G.cam.x) * Math.sign(q.vx) + (q.y - G.cam.y) * Math.sign(q.vy); if (u > 1000 || q.t > 30) L.lv = null; return; }
+  if ((L.nextL -= dt) > 0) return; L.nextL = 3; const x = G.cam.x, y = G.cam.y, D = [w.W - x, w.H - y, x, y]; let s = 0; for (let i = 1; i < 4; i++) if (D[i] < D[s]) s = i; if (D[s] > (s & 1 ? 230 : 330)) return; // east, south, west, north
+  L.nextL = life25R(45, 80); const d = L.rnd() < 0.5 ? -1 : 1, v = 118, out = s === 1 ? 330 : s === 3 ? 130 : 240, ver = !(s & 1); // the border runs north-south
+  L.lv = { t: 0, vx: ver ? 0 : d * v, vy: ver ? d * v : 0, x: ver ? (s === 0 ? w.W + out : -out) : x - d * 900, y: ver ? y - d * 900 : s === 1 ? w.H + out : -out, yaw: ver ? (d > 0 ? 1 : 3) : d > 0 ? 0 : 2, a: ver ? d * Math.PI / 2 : d > 0 ? 0 : Math.PI };
+}
+function life25GreatDraw(q, k) { // six poses a beat, two of them blended so that a slow wing doesn't step
+  if (!pl25Ok('life-whale')) return; const f = q.t * 1.9 % 6, i = f | 0, u = f - i, z = 135 + 10 * Math.sin(q.t * 0.9); pl25Begin(q.x, q.y, z, 0); PL25.nh = false; PL25.ga = 0.25 + 0.5 * DN.dark; pl25Cell('life-whale', i * 4 + q.yaw, 0, 0, -95 * k, null, k); PL25.a = u; pl25Cell('life-whale', (i + 1) % 6 * 4 + q.yaw, 0, 0, -95 * k, null, k); pl25End();
 }
 function life25Herds(w, dt, p) {
   const L = LF25; let live = 0, free = 0; for (const c of L.A) if (c.on) live++; else free++;
@@ -184,25 +194,27 @@ function life25Loose(w, dt) { // leaves, flakes and drift: they lie, a gust take
 /* ---------- drawing ---------- */
 function life25Ground(w) { // on the finished ground, before anything stands on it
   LF25.ok = false; if (!V25.on || LF25.off || !life25Ready(w)) return; LF25.ok = true; life25Update(w);
-  const L = LF25, K = T25R.K, pr = pimg('p25/life-prints-' + L.biome), bits = pimg('p25/life-bits-' + L.biome), wet = WX.dens || 0, last = L.biome === 'frost' ? (w.weather === 'blizzard' ? lerp(120, 26, wet) : 150) : isStorm(w.weather) ? lerp(170, 40, WX.gust || 0) : 190, ga = L.biome === 'frost' ? 0.72 : 0.6;
+  const L = LF25, K = T25R.K, pr = pimg('p25/life-prints-' + L.biome), bits = pimg('p25/life-bits-' + L.biome), wet = WX.dens || 0, last = L.biome === 'frost' ? (w.weather === 'blizzard' ? lerp(120, 26, wet) : 150) : isStorm(w.weather) ? lerp(170, 40, WX.gust || 0) : 190, ga = L.biome === 'frost' ? 0.92 : 0.85;
   ctx.save();
   for (let i = 0; i < L.NT; i++) { const q = L.T[i], age = G.t - q.t; if (age > last || age < 0 || q.x < viewLeft - 20 || q.x > viewRight + 20 || q.y - q.z < gndTop - 20 || q.y - q.z > gndBottom + 20) continue; const f = age / last, s = q.s; ctx.globalAlpha = ga * q.a * (f < 0.4 ? 1 : (1 - f) / 0.6); ctx.drawImage(pr, q.c * 64, q.k * 64, 64, 64, q.x - s, q.y - q.z - s, s * 2, s * 2); }
   const wa = Math.atan2(L.wy, L.wx);
   for (const q of L.B) if (q.on && q.kind === 2) { const f = q.t / q.life, a = q.a * Math.sin(f * Math.PI) * (L.biome === 'frost' ? 0.62 : 0.3); if (a < 0.02) continue; ctx.save(); ctx.translate(q.x, q.y - q.gz * K); ctx.rotate(wa + 0.10 * Math.sin(q.t * 2.6 + q.ph)); ctx.globalAlpha = a; ctx.drawImage(bits, q.v * 256, 128, 256, 64, -q.s0, -q.s0 * q.s1, q.s0 * 2, q.s0 * q.s1 * 2); ctx.restore(); }
   for (const q of L.B) if (q.on && q.kind === 1) life25Leaf(bits, q, K);
   // shadows of what is in the air
-  if (L.FL && PL25.at[L.FL.k] && pl25Ok(L.FL.k)) { PL25.shade = true; for (const b of L.F) if (b.on && b.st === 1) { pl25Begin(b.x, b.y, b.z, b.gz); PL25.a = b.fa * clamp(1.05 - b.z / 260, 0.35, 0.9) * (1 - 0.6 * DN.dark); pl25Cell(L.FL.k, b.pose * 16 + pl25Yaw(b.a, 16), 0, 0, 0, null, 0.62); pl25End(); } PL25.shade = false; }
+  const lv = L.lv, sh = lv && pimg('p25/life-shadow'); if (sh) { ctx.save(); ctx.translate(lv.x + 135 * PL25.sx, lv.y + 135 * PL25.sy); ctx.rotate(lv.a); ctx.globalAlpha = 0.42 * (1 - 0.65 * DN.dark); ctx.drawImage(sh, -190, -170, 380, 340); ctx.restore(); }
+  if (L.FL && PL25.at[L.FL.k] && pl25Ok(L.FL.k)) { PL25.shade = true; for (const b of L.F) if (b.on && b.st === 1) { pl25Begin(b.x, b.y, b.z, b.gz); PL25.a = b.fa * clamp(1.05 - b.z / 260, 0.35, 0.9) * (1 - 0.6 * DN.dark); pl25Cell(L.FL.k, b.pose * 16 + pl25Yaw(b.a, 16), 0, 0, -26 * LF25.BK, null, LF25.BK); pl25End(); } PL25.shade = false; }
   if (L.biome === 'frost') for (const j of L.J) if (j.on) { const z = j.z, x = j.x + z * PL25.sx, y = j.y + z * PL25.sy - j.gz * K, R = 42 * j.k; ctx.globalAlpha = 0.26 * j.fa * (1 - 0.7 * DN.dark); ctx.drawImage(lightSprite('26,40,70'), x - R, y - R, R * 2, R * 2); }
   ctx.restore();
 }
 function life25Leaf(im, q, K) { const s = q.s0, f = (q.ph | 0) & 7, y = q.y - (q.gz + q.z) * K; if (q.z > 1) { ctx.globalAlpha = 0.22; ctx.drawImage(lightSprite('8,6,10'), q.x + q.z * PL25.sx - s * 0.8, q.y - q.gz * K + q.z * PL25.sy - s * 0.6, s * 1.6, s * 1.2); } ctx.globalAlpha = 0.95; ctx.drawImage(im, (q.v * 8 + f) * 64, 192, 64, 64, q.x - s, y - s, s * 2, s * 2); }
-function life25Crit(c) { const n = c.K ? c.K.n : c.n, A = PL25.at[n]; if (!A || !pl25Ok(n)) return; const Y = A.meta.yaws; pl25Begin(c.x, c.y, c.z, c.gz); PL25.a = c.fa; PL25.ga = 0.5; pl25Cell(n, c.pose * Y + pl25Yaw(c.a, Y), 0, 0, 0, null, c.K ? c.K.k : 0.62); pl25End(); }
+function life25Crit(c) { const n = c.K ? c.K.n : c.n, A = PL25.at[n]; if (!A || !pl25Ok(n)) return; const Y = A.meta.yaws; pl25Begin(c.x, c.y, c.z, c.gz); PL25.a = c.fa; PL25.ga = 0.5; const k = c.K ? c.K.k : LF25.BK; pl25Cell(n, c.pose * Y + pl25Yaw(c.a, Y), 0, 0, c.K && c.K.lift ? -c.K.lift * k : 0, null, k); pl25End(); }
 function life25Queue() { if (!life25On()) return; const L = LF25; for (const c of L.A) if (c.on && inView(c.x, c.y, 40)) v25Put(life25Crit, c); if (L.FL) for (const b of L.F) if (b.on && b.st !== 1 && inView(b.x, b.y, 40)) { b.n = L.FL.k; v25Put(life25Crit, b); } }
 function life25Air() { // over the units; small, thin or far from the soldier, so it hides nothing
   if (!life25On()) return; const L = LF25, bits = pimg('p25/life-bits-' + L.biome), K = T25R.K; ctx.save();
   if (bits) for (const q of L.B) if (q.on && q.kind === 0) { const f = q.t / q.life, s = lerp(q.s0, q.s1, Math.sqrt(f)); ctx.globalAlpha = q.a * (1 - f) * Math.min(1, f * 8); ctx.drawImage(bits, q.v * 128, 0, 128, 128, q.x - s, q.y - (q.gz + q.z) * K - s, s * 2, s * 2); }
-  if (L.FL && pl25Ok(L.FL.k)) for (const b of L.F) if (b.on && b.st === 1) { pl25Begin(b.x, b.y, b.z, b.gz); PL25.a = b.fa; PL25.nh = false; pl25Cell(L.FL.k, b.pose * 16 + pl25Yaw(b.a, 16), 0, 0, 0, null, 0.62); pl25End(); }
+  if (L.FL && pl25Ok(L.FL.k)) for (const b of L.F) if (b.on && b.st === 1) { pl25Begin(b.x, b.y, b.z, b.gz); PL25.a = b.fa; PL25.nh = false; pl25Cell(L.FL.k, b.pose * 16 + pl25Yaw(b.a, 16), 0, 0, -26 * LF25.BK, null, LF25.BK); pl25End(); }
   const im = L.biome === 'frost' && pimg('p25/life-jelly'); if (im) for (const j of L.J) if (j.on) { const s = 0.33 * j.k; ctx.save(); v25Up(ctx, j.x, j.y, j.gz + j.z); ctx.globalAlpha = 0.88 * j.fa; ctx.drawImage(im, (j.ph | 0) * 192, 0, 192, 288, -96 * s, -95 * s, 192 * s, 288 * s); ctx.restore(); }
+  if (L.lv) life25GreatDraw(L.lv, 1.15);
   const g = L.big, sh = g && pimg('p25/life-shadow'); if (sh) { ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.a); ctx.globalAlpha = 0.36 * (1 - 0.65 * DN.dark); const b = 1 + 0.035 * Math.sin(g.t * 1.3); ctx.drawImage(sh, -560, -330 * b, 1120, 660 * b); ctx.restore(); }
   ctx.restore();
 }

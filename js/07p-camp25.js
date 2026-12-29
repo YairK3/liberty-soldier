@@ -26,7 +26,7 @@ function pl25Camp(C) {
 function drawTent25(o) { // its open end looks at the middle of the camp
   const C = o.C, a = C.ang + Math.PI * 1.62; pl25Begin(o.x, o.y); pl25Fade(C.f25 || (C.f25 = {}), o.x, o.y, 32, 50); PL25.ga = 0.75 + 0.08 * Math.sin(G.t * 7) * Math.sin(G.t * 2.3); pl25Cell('camp-tent', pl25Yaw(a, 16)); pl25End();
 }
-function drawFlag25(o) { const n = PL25.at['camp-flag'].n, f = G.t * 9; pl25Begin(o.x, o.y); pl25Cell('camp-flag', Math.floor(f) % n); pl25End(); }
+function drawFlag25(o) { const n = PL25.at['camp-flag'].n, f = life25On() ? LF25.fp * 1.4 : G.t * 9; pl25Begin(o.x, o.y); pl25Cell('camp-flag', Math.floor(f) % n); pl25End(); }
 function drawRadio25(o) {
   const C = o.C, a = C.ang + Math.PI * 1.62; pl25Begin(o.x, o.y); pl25Cell('camp-radio', pl25Yaw(a, 16));
   pl25Lamp(pl25Yaw(a, 16) / 16 * TAU, PL25.meta['camp-radio'].lantern, '255,190,90', 16, 0.4 + 0.05 * Math.sin(G.t * 9)); pl25End();

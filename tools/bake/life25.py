@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The soft part of the 2.5D wildlife (js/07v-life25.js); the animals themselves are tools/bake/p25/life.js.
-usage: python3 tools/bake/life25.py [out=assets/painted/p25]      about 20 s, deterministic
-  life-prints-<planet>.webp, life-prints-n.webp   tracks seen from straight above, 64 px cells, 16 headings across; rows: boot, claw of a heavy, walker foot, tyre, small paws, claw dots.
-        Colour is what a dent does to the ground under the 2.5D sun (dark and light with alpha), -n the world normals for the light pass
+usage: python3 tools/bake/life25.py [out=assets/painted/p25]      about 20 s, deterministic; `trim` = only drop the layers the game doesn't use
+  life-prints-<planet>.webp   tracks seen from straight above, 64 px cells, 16 headings across; rows: boot, claw of a heavy, walker foot, tyre, small paws, claw dots.
+        Colour is what a dent does to the ground under the 2.5D sun (dark and light with alpha)
   life-bits-<planet>.webp   1024 x 320: 4 puffs of 128 | 4 wisps of drift, 256 x 64 | 2 x 8 tumbling leaves / ash flakes / snow clods of 64 | (last row) blown grass, unused cells empty
   life-jelly.webp, -g       the ice jelly, 8 frames of its pulse
   life-shadow.webp          what passes overhead: a soft shape, nose to the right"""
@@ -11,6 +11,14 @@ import numpy as np
 from PIL import Image
 out = next((a[4:] for a in sys.argv[1:] if a.startswith('out=')), os.path.join(os.path.dirname(__file__), '../../assets/painted/p25'))
 os.makedirs(out, exist_ok=True)
+if 'trim' in sys.argv: # after p25-run.mjs life: the game draws the animals without normals and heights
+    import json
+    P = os.path.join(out, 'life.json'); J = json.load(open(P))
+    for n, A in J.items():
+        A['layers'] = A['layers'].replace('n', '').replace('h', '')
+        for l in 'nh':
+            if os.path.exists(os.path.join(out, n + '-' + l + '.webp')): os.remove(os.path.join(out, n + '-' + l + '.webp'))
+    json.dump(J, open(P, 'w'), separators=(',', ':')); sys.exit()
 SUN = np.array([-.5, .3, .81]); SUN /= np.linalg.norm(SUN)
 def save(name, a, q=90, lossless=False): Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(out, name + '.webp'), quality=q, lossless=lossless, method=6, exact=lossless)
 def noise(h, w, cells, seed, octv=4, gain=.5, tile=False):
@@ -27,12 +35,13 @@ C, SS = 64, 3; N = C * SS
 yy, xx = np.mgrid[0:N, 0:N]; X0 = (xx + .5) / N * 2 - 1; Y0 = (yy + .5) / N * 2 - 1
 def ell(x, y, cx, cy, rx, ry, a=0): c, s = np.cos(a), np.sin(a); dx, dy = x - cx, y - cy; return np.hypot((dx * c + dy * s) / rx, (dy * c - dx * s) / ry) * min(rx, ry) - min(rx, ry) # rough distance
 def boot(x, y): d = np.minimum(ell(x, y, .17, 0, .40, .21), ell(x, y, -.36, .01, .21, .18)); return d, .035 * np.sign(np.sin(x * 38)) * (d < -.03)
-def claw(x, y): d = ell(x, y, -.2, 0, .3, .27); 
 def heavy(x, y):
+    x, y = x * 1.42 + .12, y * 1.42
     d = ell(x, y, -.16, 0, .26, .22)
     for a in (-.62, 0, .62): d = np.minimum(d, ell(x, y, .02 + .42 * np.cos(a), .46 * np.sin(a), .34, .085, a))
     return d, 0
 def mech(x, y):
+    x, y = x * 1.3 + .06, y * 1.3
     d = ell(x, y, -.14, 0, .44, .4)
     for a in (-.5, 0, .5): d = np.minimum(d, ell(x, y, .34 + .2 * np.cos(a), .46 * np.sin(a) * 1.1, .24, .13, a))
     return d, .03 * np.sign(np.sin(x * 26)) * (d < -.05)
@@ -45,13 +54,13 @@ def dots(x, y):
 KINDS = [boot, heavy, mech, tyre, paws, dots]
 grain = noise(N, N, 12, 5) - .5
 PL = { # wall softness, how far the rim is thrown up, relief, colour in the shade, colour in the light, strength of the dark floor, noise at the edge
-  'frost': (.15, .55, .62, (44, 66, 104), (250, 252, 255), .30, .10), 'ash': (.17, .4, .42, (16, 14, 18), (196, 188, 184), .24, .12), 'hive': (.14, .35, .40, (30, 15, 8), (238, 196, 150), .26, .12) }
+  'frost': (.15, .55, .62, (44, 66, 104), (250, 252, 255), .62, .10), 'ash': (.17, .4, .42, (16, 14, 18), (214, 204, 196), .60, .12), 'hive': (.14, .35, .40, (30, 15, 8), (244, 204, 158), .58, .12) }
 def layer(fn, a, soft, rim, rel, edge):
     c, s = np.cos(a), np.sin(a); x = X0 * c + Y0 * s; y = Y0 * c - X0 * s; d, tread = fn(x, y); d = d + grain * edge
     h = -sm(soft * .35, -soft, d) + rim * np.exp(-((d - soft * .75) / (soft * .55)) ** 2) * (.75 + grain * 1.6) + tread
     ends = sm(1, .78, np.maximum(np.abs(X0), np.abs(Y0))) if fn is not tyre else sm(1, .8, np.abs(x)) * sm(1, .9, np.maximum(np.abs(X0), np.abs(Y0)))
     h = h * ends; gy, gx = np.gradient(h, 2 / N); n = np.stack([-gx * rel * .3, -gy * rel * .3, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); return h, n
-nm = np.zeros((C * len(KINDS), C * 16, 4)); down = lambda a: a.reshape(C, SS, C, SS, -1).mean((1, 3))
+down = lambda a: a.reshape(C, SS, C, SS, -1).mean((1, 3))
 for pl, (soft, rim, rel, dk, lt, fl, edge) in PL.items():
     im = np.zeros((C * len(KINDS), C * 16, 4))
     for k, fn in enumerate(KINDS):
@@ -59,9 +68,7 @@ for pl, (soft, rim, rel, dk, lt, fl, edge) in PL.items():
             h, n = layer(fn, i / 16 * 2 * np.pi, soft, rim, rel * (1 if k != 5 else .7), edge * (1 if k != 5 else .4)); L = (n @ SUN) - SUN[2] # how much lighter or darker than flat ground
             dark = np.clip(-L * 2.1, 0, 1) + np.clip(-h, 0, 1) * fl; light = np.clip(L * 2.3, 0, 1) * (1 if pl == 'frost' else .5); dark = np.clip(dark, 0, .88); al = np.clip(dark + light * (1 - dark), 0, 1)
             col = (np.array(dk)[None, None] * dark[..., None] + np.array(lt)[None, None] * (light * (1 - dark))[..., None]); p = down(np.concatenate([col, al[..., None]], -1)); a = p[..., 3:]; im[k * C:(k + 1) * C, i * C:(i + 1) * C] = np.concatenate([p[..., :3] / np.maximum(a, 1e-3), a * 255], -1)
-            if pl == 'frost': q = down(n); cov = down(sm(.02, .14, np.abs(h))[..., None]); nm[k * C:(k + 1) * C, i * C:(i + 1) * C] = np.concatenate([(q * .5 + .5) * 255, cov * 255], -1)
     save('life-prints-' + pl, im, 92)
-save('life-prints-n', nm, lossless=True)
 
 # ---------- puffs, drift, loose things ----------
 BITS = {'frost': ((226, 236, 248), (150, 172, 204)), 'ash': ((168, 158, 152), (84, 78, 80)), 'hive': ((206, 164, 124), (124, 84, 58))}
@@ -76,9 +83,10 @@ for pl, (hi, lo) in BITS.items():
     for v in range(4):
         y, x = np.mgrid[0:128, 0:128]; x = (x + .5) / 64 - 1; y = (y + .5) / 64 - 1; g = noise(128, 128, 4, 10 + v, 5, .55); g2 = noise(128, 128, 4, 30 + v, 5, .55); r = np.hypot(x, y); d = sm(.98, .2, r + (.5 - g) * .85) * sm(1, .8, r); lum = np.clip(.62 - x * .22 - y * .42 + (g2 - .5) * 1.1, 0, 1)[..., None]
         im[0:128, v * 128:(v + 1) * 128] = np.concatenate([np.array(lo) * (1 - lum) + np.array(hi) * lum, (d * 235)[..., None]], -1)
-        # drift: long threads that fray at both ends
-        y, x = np.mgrid[0:64, 0:256]; x = (x + .5) / 128 - 1; y = (y + .5) / 32 - 1; b = noise(256, 256, 5, 50 + v, 4, .6); yi = np.clip(((y + 1) * 90).astype(int), 0, 255); xi = np.clip(((x + 1) * 28).astype(int) + 20 * v, 0, 255); th = b[yi, xi]; wv = y - .22 * np.sin(x * 2.4 + v * 1.7)
-        d = sm(1, .15, np.abs(wv) * 1.25) * sm(1, .45, np.abs(x)) * sm(.38, .72, th + .22 * (1 - np.abs(wv))); im[128 + 64 * (v // 4):192, v * 256:(v + 1) * 256] = np.concatenate([np.broadcast_to(np.array(hi), (64, 256, 3)) * 1., (d * 255)[..., None]], -1)
+        # drift: a braid of thin threads, each with its own beginning and end, in a breath of haze
+        y, x = np.mgrid[0:64, 0:256]; x = (x + .5) / 128 - 1; y = (y + .5) / 32 - 1; rr = np.random.RandomState(50 + v); d = np.zeros((64, 256)); wv = .2 * np.sin(x * 2.2 + v * 1.7)
+        for k in range(15): c = rr.uniform(-.55, .6); L0 = rr.uniform(.35, .85); y0 = rr.normal(0, .3); u = np.clip((x - c) / L0, -1, 1); line = y0 * (1 - .35 * np.abs(x)) + wv + .07 * np.sin(x * rr.uniform(3, 7) + k); wd = rr.uniform(.035, .085) * (1.15 - np.abs(u)); d = np.maximum(d, np.exp(-((y - line) / np.maximum(wd, .02)) ** 2) * (1 - u * u) ** 1.5 * rr.uniform(.45, 1))
+        d = np.clip(d + .22 * np.exp(-((y - wv) / .42) ** 2) * (1 - np.clip(np.abs(x), 0, 1) ** 2) ** 2, 0, 1) * sm(1, .8, np.abs(y)); im[128:192, v * 256:(v + 1) * 256] = np.concatenate([np.broadcast_to(np.array(hi), (64, 256, 3)) * 1., (d * 255)[..., None]], -1)
     for v in range(2):
         for f in range(8): im[192:256, (v * 8 + f) * 64:(v * 8 + f + 1) * 64] = leaf(pl, v, f)
     save('life-bits-' + pl, im[:256], 90)
