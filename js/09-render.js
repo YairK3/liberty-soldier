@@ -1027,7 +1027,7 @@ function drawMarkers() {
   for (const pod of G.pods) if (pod.recovery) pts.push([pod.x, pod.y, '#8fdcff', 'GEAR']);
   const p = G.player;
   // keep markers inside a frame that leaves room for the compass on top and the weapon panel at the bottom
-  const mL = 40, mR = 40, mT = bossBarOf() ? 116 : 74, mB = 46; // 04i: clear the boss bar
+  const mL = 40, mR = 40, mT = bossBarOf() ? Math.max(116, SHOW.y0 + 58) : 74, mB = 46; // 04i: clear the boss bar
   ctx.font = '600 9.5px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
   for (const q of pts) q.push(Math.hypot(q[0] - p.x, q[1] - p.y)); // nearest first, so it keeps its label when two crowd together
   pts.sort((a, b) => a[4] - b[4]);

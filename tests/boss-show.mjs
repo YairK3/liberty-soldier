@@ -66,7 +66,14 @@ try {
         q.down = n / 60; q.white = white; q.card = card; q.alive = !p.dead && p.hp === foes; run(1.5); q.downCalm = isCalm(); q.best = Object.entries(best).join();
         // skipping: not in the first moments, then at once; Esc skips and does not pause
         B = go(lv); run(0.3); q.early = !bossShowSkip() && SHOW.k === 'wake'; run(0.8); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true, cancelable: true })); q.esc = G.state === 'play' && SHOW.skip; run(0.7); q.skip = isCalm();
-        B = go(lv); run(1); dispatchEvent(new MouseEvent('mousedown', { button: 0 })); run(0.7); q.click = isCalm();
+        B = go(lv); run(1); dispatchEvent(new MouseEvent('mousedown', { button: 0 })); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true })); dispatchEvent(new MouseEvent('mouseup', { button: 0 })); run(0.3); q.click = SHOW.k === 'wake' && !SHOW.skip;
+        dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true })); q.click = q.click && SHOW.skip && !CM.open; run(0.7); q.click = q.click && isCalm();
+        // two giants at once: the second wakes during the first one's entrance, one dies while the other lives, then both in one step
+        { const A = go(lv); run(1); const C = spawnColossus(lv === 11 ? 'foundry' : 'worm', A.x + 700, A.y + 200); C.dropT = C.gunT = 99; if (!C.awake) coloWake(C); q.two = []; let n2 = 0; run(9, () => { n2++; return !!SHOW.k; }); if (n2 > 8 * 60 || !isCalm()) q.two.push('stuck after two entrances');
+          C.x = G.player.x + 200; C.y = G.player.y; coloDown(A, 1, 0); run(1); if (SHOW.B !== A || !coloEngaged()) q.two.push('no card or no bar for the living one'); run(9); if (!isCalm() || bossBarOf() !== C) q.two.push('after the first ' + JSON.stringify(calm()));
+          const A2 = go(lv), C2 = spawnColossus(lv === 11 ? 'foundry' : 'worm', A2.x + 300, A2.y); run(4.5); coloDown(A2, 1, 0); coloDown(C2, 1, 0); killPlayer(); run(9, null, false); if (!isCalm()) q.two.push('all dead at once ' + JSON.stringify(calm())); }
+        // calm: the camera stays with the soldier
+        SAVE.acc.kick = 0; B = go(lv); let far = 0, z = 0; run(3.4, () => { far = Math.max(far, SHOW.cam ? 1 : 0); z = Math.max(z, Math.abs(SHOW.mul - 1)); }); q.still = !far && !z; run(2); q.still = q.still && isCalm(); SAVE.acc.kick = 1;
         // cut off in the middle, at several moments
         q.cut = []; for (const what of ['die', 'result', 'quit', 'pause', 'restart', 'over']) for (const at of [0.2, 1.4, 3.1]) for (const which of ['wake', 'down']) {
           B = go(lv, which === 'wake'); p = G.player; if (which === 'down') { SHOW.seen[B.kind] = true; coloWake(B); run(0.2); coloDown(B, 1, 0); } run(at); if (!SHOW.k) { q.cut.push('no show ' + which + at); continue; }
@@ -84,7 +91,7 @@ try {
       { // a mini-boss through the same functions
         go(11, false, 1500); const p = G.player, m = G.miniBoss = { name: 'Cantor', col: '#c47aff', hp: 900, max: 1000, ghost: 1000, phase: 1, phases: [0.5], kind: 'cantor', x: p.x + 300, y: p.y - 60, awake: true, dead: false, epithet: 'Voice of the brood' };
         bossShowWake(m); o.miniQuiet = !SHOW.k; o.miniBar = bossBarOf() === m; bossShowPhase(m, 2); o.miniPh = SHOW.ban && SHOW.ban.txt; run(3); m.dead = true; bossShowDown(m); o.miniDown = !SHOW.k && SHOW.ban.txt; o.miniGone = !bossBarOf(); run(3);
-        m.dead = false; m.intro = true; bossShowWake(m); o.miniIntro = SHOW.k === 'wake'; run(5); m.dead = true; bossShowDown(m); o.miniEnd = SHOW.k === 'down'; run(10); o.miniCalm = isCalm(); G.miniBoss = null;
+        m.dead = false; m.intro = true; bossShowWake(m); o.miniIntro = SHOW.k === 'wake'; run(5); bossShowStagger(m, 3, 'Shield broken'); o.miniStag = stagLeft(m) > 2.9; run(4); o.miniStag = o.miniStag && stagLeft(m) === 0; m.dead = true; bossShowDown(m); o.miniEnd = SHOW.k === 'down'; run(10); o.miniCalm = isCalm(); G.miniBoss = null;
       }
       { const s = sanitizeSave({ bossBest: { worm1: 200, 'x!': 5, foundry2: 'a', foundry3: -4 } }); o.save = JSON.stringify(s.bossBest); }
       return o;
@@ -96,13 +103,19 @@ try {
       ok(q.calm && q.back < 0.45, N + 'then time, zoom and camera are his again (' + q.back.toFixed(2) + ' ' + q.why + ')'); ok(q.once, N + 'it plays once a mission');
       ok(q.phase && q.phaseEnd && q.lines, N + 'phase changes: banner, slow motion, a different line each'); ok(q.stag && q.stagEnd, N + 'stagger');
       ok(q.downK === 'down' && q.down > 4 && q.down < 8.9 && q.white > 1.4 && q.alive && q.downCalm, N + 'death: ' + q.down.toFixed(1) + ' s, white at ' + q.white.toFixed(1) + ' s, card "' + q.card + '", best ' + q.best);
-      ok(q.early && q.esc && q.skip && q.click, N + 'a key or a click skips it, Esc does not pause'); ok(!q.cut.length, N + 'dying, winning, quitting, restarting or pausing in the middle leaves nothing stuck ' + q.cut.join('; '));
+      ok(q.early && q.esc && q.skip && q.click, N + 'Esc or Space skips it without pausing or opening the menu; walking and shooting do not'); ok(!q.two.length, N + 'two giants at once ' + q.two.join('; ')); ok(q.still, N + 'with camera kick off the camera stays on the soldier'); ok(!q.cut.length, N + 'dying, winning, quitting, restarting or pausing in the middle leaves nothing stuck ' + q.cut.join('; '));
       ok(q.steps && q.noSlow, N + 'ends when only the simulation is stepped; no slow motion with hitstop off'); }
-    ok(r.miniQuiet && r.miniBar && r.miniPh === 'PHASE 2' && r.miniDown === 'CANTOR DOWN' && r.miniGone && r.miniIntro && r.miniEnd && r.miniCalm, view + ' mini-boss: bar, banners, the full show only with intro: true');
+    ok(r.miniQuiet && r.miniBar && r.miniPh === 'PHASE 2' && r.miniDown === 'CANTOR DOWN' && r.miniGone && r.miniIntro && r.miniEnd && r.miniCalm && r.miniStag, view + ' mini-boss: bar, banners, the full show only with intro: true ' + JSON.stringify(Object.fromEntries(Object.entries(r).filter(([k]) => k.startsWith("mini")))));
     ok(r.save === '{"worm1":200}', view + ' best times survive a save check, junk does not');
     const d = await page.evaluate(() => { draw = realDraw; const o = {}; for (const lv of [11, 12]) { SAVE.gfx = lv === 11 ? 'high' : 'low'; const B = go(lv); let n = 0; const real = draw; draw = dt => { if (n++ % 12 === 0) real(dt); }; run(4.8); const p = G.player; p.x = B.x + 200; bossPhase(B, 2); run(1); B.stagCd = B.phaseT = 0; bossStagger(B, 1); B.broke = [0, 1, 0, 1]; B.legHp = [5, 3, 0, 5]; B.legBroke = [0, 0, 1, 0]; run(1.5);
       real(0); const y0 = SHOW.y0 + 50; msg('A message'); updateHUD(0.016); run(0.4); real(0); o[lv] = [SHOW.y0, $('compass').getBoundingClientRect().bottom, y0, $('msg').getBoundingClientRect().top, !!bossBarOf()]; coloDown(B, 1, 0); run(9); draw = real; real(0); o[lv].push(isCalm(), $('msg').style.marginTop); } SAVE.gfx = 'high'; return o; });
     for (const lv of [11, 12]) ok(d[lv][0] >= d[lv][1] && d[lv][3] >= d[lv][2] - 1 && d[lv][4] && d[lv][5] && !d[lv][6], view + ' the bar hangs under the compass and messages start under it (' + d[lv].join(' ') + ')');
+    // small windows, and with the compass switched off: the bar touches neither the side panels nor the compass, messages stay below it
+    for (const [w, h] of [[1920, 1080], [1280, 720], [960, 540], [800, 450], [640, 400]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
+      const q = await page.evaluate(() => { draw = realDraw; const B = go(11); SHOW.k = ''; run(0.4, () => { SHOW.k = ''; }); msg('A message'); updateHUD(0.016); SHOW.rectT = -1; B.x = G.player.x + 200; B.y = G.player.y; for (let i = 0; i < 8; i++) { G.t += 0.05; realDraw(0); } const c = $('hud').parentElement; void c; const W = SHOW.barW, L = VW / 2 - W / 2, R = L + W, T = SHOW.y0, bot = T + 50, hit = id => { const e = $(id), q = e && e.getBoundingClientRect(); return !!q && q.width > 0 && q.right > L && q.left < R && q.bottom > T && q.top < bot; };
+        return { W, T, hits: ['strat', 'mini', 'mission', 'objectives', 'compass', 'wpn', 'msg'].filter(hit), m: $('msg').getBoundingClientRect().top, bot, on: !!bossBarOf() }; });
+      ok(q.on && !q.hits.length && q.m >= q.bot - 1, view + ' ' + w + 'x' + h + ': bar ' + q.W + ' px wide at ' + q.T + ', messages from ' + Math.round(q.m) + (q.hits.length ? ', touches ' + q.hits : '')); }
+    await page.setViewportSize({ width: vw, height: vh }); await page.emulateMedia({ reducedMotion: 'reduce' }); ok(await page.evaluate(() => { draw = () => {}; go(11); let m = 0; run(3, () => { if (SHOW.cam) m = 1; }); return SHOW.k === 'wake' && !m; }), view + ' prefers-reduced-motion keeps the camera on the soldier');
     await page.close();
   }
   for (const e of errors) console.log('  FAIL ' + e); ok(!errors.length, 'no page errors');
@@ -128,7 +141,7 @@ async function stills() {
           if (sc === 'stagger') { B.phase = 2; B.hp = B.max * 0.5; bossStagger(B, 5, W ? 'Thumper' : 'Leg broken'); run(1.6); }
           if (sc === 'blow') { coloDown(B, 1, 0); run(0.6); } if (sc === 'white') { coloDown(B, 1, 0); run(9, () => !SHOW.wt || SHOW.t < SHOW.wt + 0.3); } if (sc === 'dead') { coloDown(B, 1, 0); run(9, () => !SHOW.wt || SHOW.t < SHOW.wt + 2.2); } }
         await document.fonts.load('700 40px Rajdhani'); await document.fonts.load('600 40px Rajdhani');
-        for (let i = 0; i < 30; i++) { if (typeof AQ !== 'undefined') AQ.deadline = -1; realDraw(0); await new Promise(r => setTimeout(r, 5)); } if (G.state === 'play') updateHUD(0); realDraw(0); await new Promise(r => setTimeout(r, 350));
+        for (let i = 0; i < 30; i++) { if (typeof AQ !== 'undefined') AQ.deadline = -1; realDraw(0); await new Promise(r => setTimeout(r, 5)); } if (G.state === 'play') updateHUD(0); for (let i = 0; i < 8; i++) { G.t += 0.03; realDraw(0); } await new Promise(r => setTimeout(r, 350));
         return { k: SHOW.k, t: +SHOW.t.toFixed(2), st: B.state, dt: +B.deadT.toFixed(2), z: +(SCALE / BASE_SCALE).toFixed(2) };
       }, [lv, sc]);
       const f = join(dir, `${view}-${lv === 11 ? 'worm' : 'foundry'}-${sc}.jpg`); await page.screenshot({ path: f, type: 'jpeg', quality: 86, timeout: 120000 }); console.log(f, JSON.stringify(info));

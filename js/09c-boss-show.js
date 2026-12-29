@@ -4,7 +4,8 @@
    show = { sub, ph, down, line } for its own words; see SHOW_TXT).
      bossShowWake(B)      entrance: letterbox, the camera goes to the boss, slow motion, title card. B.boss or B.intro only, once per
                           mission and boss. bossShowPhase / bossShowStagger / bossShowDown: see below. bossShowHit(B, kind): from coloHit.
-     SHOW.k               'wake' or 'down' while a cinematic runs, else ''. Any key or click cuts it short (bossShowSkip).
+     SHOW.k               'wake' or 'down' while a cinematic runs, else ''. Space, Enter, Esc, or A / B on a pad cut it short (bossShowSkip); keys
+                          and clicks of the fight itself don't, or nobody holding W would ever see it.
    Time: the show runs on real time. bossShowTime(real, dt), called by frame() after hitstop, advances it and returns the slowed step.
    When something steps the game without frame() (tests, the bot), updateBossShow drives the same clock from the simulation, so a show
    always ends. SHOW.owe tells the two apart: simulation time that frame() has already accounted for.
@@ -12,24 +13,29 @@
    put back before every step; the shot is blended on top by SHOW.e, and the zoom by SHOW.mul, which updateZoom multiplies in. So nothing
    can stay stuck: with no show SHOW.mul is 1 and G.cam is the follow camera's own.
    The soldier can't be hurt during a cinematic and for SHOW_K.grace after it (bossShowSafe, asked by hurtPlayer).
-   Accessibility: SAVE.acc.stop off = no slow motion, flash scales the white-out, kick the shove, shake as everywhere. */
+   Accessibility: SAVE.acc.stop off = no slow motion, flash scales the white-out, kick the shove, shake as everywhere. prefers-reduced-motion or kick at 0
+   (showCalm): the camera stays on the soldier; letterbox and cards only fade. */
 const SHOW_TXT = {
-  worm: { sub: 'The First Voice', ph: ['The Hunt', 'Full Voice', 'Fury'], down: 'Silenced', line: {
+  worm: { sub: 'The First Voice', ph: ['The Hunt', 'Full Voice', 'Fury'], line: {
     2: 'Varga: "It is singing at full strength. When the ring comes, dive through it."',
     3: 'Varga: "It is hurt and it is furious. When it stands up tall, get out from under it."' } },
-  foundry: { sub: 'The Last Collector', ph: ['Assessment', 'Penalty', 'Foreclosure'], down: 'Liquidated', line: {
+  foundry: { sub: 'The Last Collector', ph: ['Assessment', 'Penalty', 'Foreclosure'], line: {
     2: 'Oath Actual: "It has shells in those chimneys. Keep moving and they land behind you."',
     3: 'Oath Actual: "The furnace is running away. Its core is open from the sides now."' } },
-  fermata: { sub: 'The Held Note', ph: [], down: 'Cut short', line: {} },
+  fermata: { sub: 'The Held Note', ph: [], line: {} },
 };
 const SHOW_NUM = ['', 'I', 'II', 'III', 'IV'];
 const SHOW_K = { wake: 3.5, card: 1.15, inn: 0.6, out: 0.55, noSkip: 0.6, grace: 1, max: 9, slow: 0.3, blow: 0.13, bar: 0.11 };
 const SHOW = {
   w: null, k: '', B: null, t: 0, T: 0, wt: 0, cam: false, noCam: false, skip: false, e: 0, e0: 0, mul: 1, owe: 0, rdt: 0, safeT: 0, slowT: 0, slowD: 1, slowK: 1,
   base: { x: 0, y: 0, z: 0 }, pose: { x: 0, v: 0, s: 0, on: false }, box: { x0: 0, x1: 0, v0: 0, v1: 0 }, seen: {}, rings: [], ban: null, card: null, staged: null, stagedT: 0, rag: 0,
-  bar: { B: null, tr: 1, hold: 0, last: 1, arm: 0, weak: 0, hit: 0, fill: 1, fade: 0, t: 0, leg: [] }, barOn: 0, cine: false, y0: 58, msgY: 0, rectT: -1, mg: '', pads: null // pads: buttons already held when it began don't skip it
+  bar: { B: null, tr: 1, hold: 0, last: 1, arm: 0, weak: 0, hit: 0, fill: 1, fade: 0, t: 0, leg: [] }, barOn: 0, cine: false, y0: 58, msgY: 0, rectT: -1, barB: null, barW: 0, mg: '', pads: null // pads: buttons already held when it began don't skip it
 };
-function showTxt(B) { return B.show || SHOW_TXT[B.kind] || { sub: B.epithet || '', ph: [], down: 'Down', line: {} }; }
+const SHOW_NONE = { sub: '', ph: [], line: {} };
+function showTxt(B) { return B.show || SHOW_TXT[B.kind] || SHOW_NONE; }
+function showPh(B, n) { const L = showTxt(B).ph; return (L && L[n - 1]) || ''; }
+const showMQ = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+function showCalm() { return !SAVE.acc.kick || !!(showMQ && showMQ.matches); }
 function showName(B) { return (B.d && B.d.name) || B.name || 'Giant'; }
 function showCol(B) { return (B.d && B.d.col) || B.col || '#ff8a3a'; }
 function showBig(B) { return !!(B.boss || B.intro); }
@@ -47,14 +53,14 @@ function bossShowWake(B) {
   const p = G.player, id = B.kind || showName(B); B.t0 = G.time || 0;
   if (!showBig(B) || SHOW.seen[id] || G.state !== 'play' || G.result || G.tut || G.range) return;
   SHOW.seen[id] = true; showBegin('wake', B, SHOW_K.wake);
-  SHOW.noCam = p.dead || p.dropT > 0; if (SHOW.noCam) { SHOW.k = ''; SHOW.card = null; showBanner(B, '', showName(B), showTxt(B).sub); return; } // on his way down: no camera to take
-  SHOW.card = { at: SHOW_K.card, a: showName(B).toUpperCase(), b: '', sub: showTxt(B).sub.toUpperCase(), foot: '', col: showCol(B) };
+  if (p.dead || p.dropT > 0) { SHOW.k = ''; SHOW.card = null; showBanner(B, '', showName(B), showTxt(B).sub || B.epithet); return; } // on his way down: no camera to take
+  SHOW.card = { at: SHOW_K.card, a: showName(B).toUpperCase(), b: '', sub: (showTxt(B).sub || B.epithet || '').toUpperCase(), foot: '', col: showCol(B) };
   if (B.kind === 'worm' && B.parts) SHOW.staged = B; // it comes up to show itself: updateBossShow
 }
 function bossShowPhase(B, n) {
   if (SHOW.w !== G.world) showReset();
   const T = showTxt(B), at = showAt(B), kick = SAVE.acc.kick, p = G.player, d = Math.hypot(at.x - p.x, at.y - p.y) || 1;
-  showBanner(B, SHOW_NUM[n] || '', T.ph[n - 1] || 'Phase ' + n, showName(B));
+  showBanner(B, SHOW_NUM[n] || '', showPh(B, n) || 'Phase ' + n, showName(B));
   showRing(at, 760, 0.9, showCol(B)); showRing(at, 460, 0.7, '#fff2d8');
   coloDirt(at.x, at.y, 16, 260); addLight(at.x, at.y, 420, showRgb(showCol(B)), 0.5, 0.9);
   if (!SHOW.k) { SHOW.slowT = SHOW.slowD = 0.75; SHOW.slowK = 0.25; SHOW.owe = Math.max(SHOW.owe, STEP * 3); }
@@ -64,12 +70,13 @@ function bossShowPhase(B, n) {
   if (T.line && T.line[n]) storyLine(T.line[n]);
 }
 function bossShowStagger(B, sec, why) { // the bar itself cracks open (bossBar): that is the message
-  void sec; if (SHOW.w !== G.world) showReset();
-  const at = showAt(B); B.stagTxt = (why || '').toUpperCase();
+  if (SHOW.w !== G.world) showReset();
+  const at = showAt(B); B.stagTxt = (why || '').toUpperCase(); B.stagMax = sec || B.stag || 1; B.stagEnd = G.t + B.stagMax;
   showRing(at, 420, 0.6, '#ffd75a'); G.shake = Math.max(G.shake, 10); addLight(at.x, at.y, 360, '255,215,110', 0.5, 0.9);
   if (!SHOW.k) { SHOW.slowT = SHOW.slowD = 0.35; SHOW.slowK = 0.35; SHOW.owe = Math.max(SHOW.owe, STEP * 3); }
   AU.play('shieldbreak', 0, at.x, at.y); AU.play('fracture', 0, at.x, at.y); AU.play('stagger', 0, at.x, at.y); AU.play('sting');
 }
+function stagLeft(B) { return B.dead ? 0 : B.stag != null ? Math.max(0, B.stag) : Math.max(0, (B.stagEnd || 0) - G.t); } // a mini-boss that keeps no count of its own still gets its timer
 function bossShowDown(B) {
   if (SHOW.w !== G.world) showReset();
   const p = G.player, T = showTxt(B), sec = Math.max(1, Math.round((G.time || 0) - (B.t0 || 0))), at = showAt(B); let foot = '';
@@ -78,8 +85,8 @@ function bossShowDown(B) {
     foot = 'TIME ' + fmtTime(sec) + (was && was <= sec ? '   ·   BEST ' + fmtTime(was) : was ? '   ·   NEW BEST' : ''); if (!was || sec < was) SAVE.bossBest[id] = sec;
   }
   showRing(at, 900, 1, showCol(B)); SHOW.slowT = 0; SHOW.staged = null;
-  if (!showBig(B) || G.state !== 'play' || G.result || p.dead || p.dropT > 0) { showBanner(B, '', showName(B) + ' ' + T.down.toLowerCase(), foot); return; }
-  showBegin('down', B, SHOW_K.max); SHOW.card = { at: 99, a: showName(B).toUpperCase(), b: T.down.toUpperCase(), sub: '', foot, col: showCol(B) };
+  if (!showBig(B) || G.state !== 'play' || G.result || p.dead || p.dropT > 0) { showBanner(B, '', showName(B) + ' ' + (T.down || 'down').toLowerCase(), foot); return; }
+  showBegin('down', B, SHOW_K.max); SHOW.card = { at: 99, a: showName(B).toUpperCase(), b: (T.down || 'down').toUpperCase(), sub: '', foot, col: showCol(B) };
 }
 function bossShowHit(B, kind) { // how the last hit went, for the bar: 'bounce' | 'half' | 'hit' | 'crit'
   const b = SHOW.bar; if (b.B !== B) return;
@@ -88,7 +95,7 @@ function bossShowHit(B, kind) { // how the last hit went, for the bar: 'bounce' 
 
 /* ---------- the clock ---------- */
 function showBegin(k, B, T) {
-  const S = SHOW; S.e0 = S.k ? S.e : 0; S.k = k; S.B = B; S.t = 0; S.T = T; S.wt = 0; S.skip = false; S.noCam = false; S.slowT = 0; S.owe = Math.max(S.owe, STEP * 3); S.rag = G.player.ragT; S.pads = new Set(BIND.down.keys());
+  const S = SHOW; S.e0 = S.k ? S.e : 0; S.k = k; S.B = B; S.t = 0; S.T = T; S.wt = 0; S.skip = false; S.noCam = showCalm(); S.slowT = 0; S.owe = Math.max(S.owe, STEP * 3); S.rag = G.player.ragT; S.pads = new Set(BIND.down.keys());
   if (!S.e0) S.pose.on = false;
   if (CM.open && !CM.ready) closeMenu();
 }
@@ -100,7 +107,7 @@ function showScale() { // how fast the game runs now
   const S = SHOW; if (!SAVE.acc.stop) return 1;
   let s = 1;
   if (S.k === 'wake') { const at = S.card ? S.card.at : 1; s = S.B.kind === 'worm' ? lerp(1, SHOW_K.slow, clamp((S.t - at - 0.1) / 0.4, 0, 1)) : lerp(0.7, SHOW_K.slow, clamp(S.t / 1.4, 0, 1)); s = lerp(1, s, clamp((S.T - S.t) / SHOW_K.out, 0, 1)); }
-  else if (S.k === 'down') s = S.t < 0.75 ? SHOW_K.blow : S.wt && !S.skip ? lerp(0.45, 1, clamp(1 - (S.T - S.t) / SHOW_K.out, 0, 1)) : lerp(SHOW_K.blow, 0.95, clamp((S.t - 0.75) / 0.5, 0, 1));
+  else if (S.k === 'down') s = S.t < 0.75 ? SHOW_K.blow : S.wt && !S.skip ? lerp(0.75, 1, clamp(1 - (S.T - S.t) / SHOW_K.out, 0, 1)) : lerp(SHOW_K.blow, 0.95, clamp((S.t - 0.75) / 0.5, 0, 1));
   else if (S.slowT > 0) s = lerp(1, S.slowK, clamp(S.slowT / S.slowD * 1.6, 0, 1));
   return s;
 }
@@ -125,9 +132,10 @@ function showTick(dt) { // real seconds
   if (S.ban && (S.ban.t += dt) > S.ban.T) S.ban = null;
   for (let i = S.rings.length - 1; i >= 0; i--) if ((S.rings[i].t += dt) > S.rings[i].T) S.rings.splice(i, 1);
   if (!S.k) return;
+  G.flash = Math.max(0, Math.min(G.flash || 0, 0.25) - dt * 2.2); // the blasts' own flash would hang in the air at this speed
   const t0 = S.t, B = S.B; S.t += dt;
   if ((p.dead || G.result) && !S.skip) { S.skip = true; S.e0 = 0; S.T = Math.min(S.T, S.t + SHOW_K.out); } // the soldier died all the same, or the mission is decided
-  for (const k of BIND.down.keys()) if (k.startsWith('pad') && !S.pads.has(k)) bossShowSkip(); // a gamepad button pressed since it began
+  for (const k of SHOW_PADS) if (BIND.down.has(k) && !S.pads.has(k)) bossShowSkip(); // pressed since it began
   if (S.k === 'wake' && S.card && t0 < S.card.at && S.t >= S.card.at && !S.skip) { const at = showAt(B); AU.play('bigboom', 0, at.x, at.y); AU.play(B.kind === 'foundry' ? 'mstep' : 'roar', 1, at.x, at.y); G.shake = Math.max(G.shake, 9); }
   if (S.k === 'down' && !S.wt && !S.skip && (S.t > 3.6 || (S.t > 1.5 && (B.deadT == null || B.deadT >= (B.kind === 'foundry' && V25.on ? 2.2 : 1.55))))) { // the last blast: white, then quiet
     const at = showAt(B); S.wt = S.t; S.card.at = S.t + 0.45; S.T = S.t + 3.5; blastFx(at.x, at.y, 150); showRing(at, 1000, 1.1, '#fff2d8'); G.shake = Math.max(G.shake, 22); AU.play('bigboom', 0, at.x, at.y); AU.play('heavy', 0, at.x, at.y); AU.muffle(3);
@@ -137,9 +145,8 @@ function showTick(dt) { // real seconds
   if (S.t >= S.T || S.t > SHOW_K.max) { if (S.k === 'wake') { S.bar.fill = 0; } S.k = ''; S.card = null; S.e = 0; S.safeT = SHOW_K.grace; S.skip = false; }
 }
 function showEase(f) { f = clamp(f, 0, 1); return f * f * (3 - 2 * f); }
-/* any key or click cuts a cinematic short. The press still does what it does, except Esc, which would open the pause screen */
-addEventListener('keydown', e => { if (SHOW.k && G.state === 'play' && !e.repeat && !e.metaKey && bossShowSkip() && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-addEventListener('mousedown', () => { if (SHOW.k && G.state === 'play') bossShowSkip(); }, true);
+const SHOW_KEYS = ['Space', 'Enter', 'NumpadEnter', 'Escape'], SHOW_PADS = ['pad0', 'pad1'];
+addEventListener('keydown', e => { if (SHOW.k && G.state === 'play' && !e.repeat && SHOW_KEYS.includes(e.code) && bossShowSkip()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // the press does nothing else: no menu, no pause
 
 /* ---------- the camera ---------- */
 function showBaseScale() { return BASE_SCALE * (G.zoom || 1) * (V25.on ? DIR.punch : 1); }
@@ -196,12 +203,12 @@ function drawBossShow() { // last thing draw() does
   showMsgRoom(on);
   if (!on || !showBusy()) return;
   const g = ctx; g.save(); drawShowRings();
-  if (S.k === 'down' && S.wt && !S.skip) { const f = S.t - S.wt, a = Math.min(f / 0.07, clamp(1 - (f - 0.22) / 1.1, 0, 1)) * 0.95 * SAVE.acc.flash; if (a > 0) { g.fillStyle = 'rgba(255,248,236,' + a.toFixed(3) + ')'; g.fillRect(0, 0, VW, VH); } }
+  if (S.k === 'down' && S.wt && !S.skip) { const f = S.t - S.wt, a = Math.min(f / 0.07, clamp(1 - (f - 0.22) / 1.1, 0, 1)) * 0.85 * SAVE.acc.flash; if (a > 0) { g.fillStyle = 'rgba(255,248,236,' + a.toFixed(3) + ')'; g.fillRect(0, 0, VW, VH); } }
   if (S.k && !G.player.dead) {
     const e = S.skip ? S.e : Math.max(S.e, showEase(S.t / 0.35) * showEase((S.T - S.t) / 0.4)), h = VH * SHOW_K.bar * e;
     g.fillStyle = '#000'; g.fillRect(0, 0, VW, h); g.fillRect(0, VH - h, VW, h + 1);
     if (S.card) drawShowCard(S.card, S.t - S.card.at, S.skip ? S.e : clamp((S.T - S.t) / 0.45, 0, 1));
-    if (!S.skip && S.t > 0.9) { g.globalAlpha = 0.55 * clamp((S.t - 0.9) * 2, 0, 1) * clamp((S.T - S.t) * 2, 0, 1); g.font = '600 13px "Barlow Condensed", sans-serif'; g.textAlign = 'right'; g.fillStyle = '#c8d0da'; g.fillText('Any key to skip', VW - 24, VH - h / 2 + 4); g.globalAlpha = 1; }
+    if (!S.skip && S.t > 0.9) { g.globalAlpha = 0.55 * clamp((S.t - 0.9) * 2, 0, 1) * clamp((S.T - S.t) * 2, 0, 1); g.font = '600 13px "Barlow Condensed", sans-serif'; g.textAlign = 'right'; g.fillStyle = '#c8d0da'; g.fillText(BIND.pad ? 'A  skip' : 'SPACE  skip', VW - 24, VH - h / 2 + 4); g.globalAlpha = 1; }
   }
   if (S.ban && !S.k && !G.player.dead) drawShowBanner(S.ban);
   g.restore();
@@ -219,7 +226,7 @@ function drawShowCard(c, t, al) {
   const s2 = Math.max(13, sz * 0.24), foot = c.sub || c.foot; if (foot) { const fn = showFont(s2, 600), tw = s2 * (c.sub ? 0.42 : 0.16); showWord(foot, cx - showWidth(foot, fn, tw) / 2, y + sz * 0.2 + s2 * 1.45, fn, tw, c.sub ? c.col : '#d6dde6', clamp((t - (down ? 0.9 : 0.4)) / 0.5, 0, 1), al); }
 }
 function drawShowBanner(b) { // a phase's name: short, clear of the middle of the screen
-  const g = ctx, al = Math.min(clamp(b.t / 0.12, 0, 1), clamp((b.T - b.t) / 0.4, 0, 1)), cx = VW / 2, sz = clamp(VH * 0.072, 26, 62), y = VH * 0.745;
+  const g = ctx, al = Math.min(clamp(b.t / 0.12, 0, 1), clamp((b.T - b.t) / 0.4, 0, 1)), cx = VW / 2, sz = clamp(VH * 0.072, 26, 62), y = VH * (VW > 1100 && VH > 600 ? 0.86 : 0.74); // clear of the weapon panel in small windows
   const font = showFont(sz), tr = sz * 0.14, w = showWidth(b.txt, font, tr), nw = b.num ? showWidth(b.num, font, 1) + sz * 0.75 : 0, x = cx - (w + nw) / 2, pop = 1 + 0.35 * Math.exp(-b.t * 16);
   showPlate(cx, y - sz * 0.92, sz * 1.62, Math.max((w + nw) * 1.6, 420), 0.66 * al);
   g.save(); g.translate(cx, y - sz * 0.3); g.scale(pop, pop); g.translate(-cx, -(y - sz * 0.3));
@@ -252,18 +259,18 @@ function showMsgRoom(on) { // the bar hangs under the compass, and the messages 
 }
 function bossBar() {
   const B = bossBarOf(), S = SHOW, b = S.bar, g = ctx; if (!B) { b.B = null; return; }
-  S.barOn = 3; const f = clamp(B.hp / B.max, 0, 1), dt = b.B === B ? clamp(G.t - b.t, 0, 0.05) : 0; b.t = G.t;
+  S.barOn = 3; S.barB = B; const f = clamp(B.hp / B.max, 0, 1), dt = b.B === B ? clamp(G.t - b.t, 0, 0.05) : 0; b.t = G.t;
   if (b.B !== B) { b.B = B; b.tr = b.last = f; b.arm = b.weak = b.hit = b.hold = 0; b.fade = 0; b.leg.length = 0; if (!S.seen[B.kind] || B.hp < B.max) b.fill = 1; }
   if (f < b.last - 0.0004) b.hold = 0.5; b.last = f; b.hold -= dt; if (b.hold <= 0) b.tr = Math.max(f, b.tr - 0.4 * dt); if (b.tr < f) b.tr = f; // the chunk just lost hangs on, then drains
   b.arm = Math.max(0, b.arm - dt * 2); b.weak = Math.max(0, b.weak - dt * 3.2); b.hit = Math.max(0, b.hit - dt * 9); b.fill = Math.min(1, b.fill + dt / 0.9); b.fade = Math.min(1, b.fade + dt * 5);
-  const small = VH < 560, W = Math.round(clamp(VW * 0.4, 230, 540)), H = small ? 7 : 9, x0 = Math.round(VW / 2 - W / 2), y0 = S.y0, col = showCol(B), rgb = showRgb(col), T = showTxt(B), al = b.fade;
-  const cuts = B.phases || BOSS_PH[B.kind] || [], n = cuts.length + 1, ph = B.phase || 1, st = B.stag > 0 ? Math.min(1, B.stag / 0.2, ((B.stagMax || B.stag) - B.stag) / 0.12) : 0, roar = B.phaseT > 0;
+  const small = VH < 560, W = Math.round(clamp(VW * 0.4, 230, 540)), H = small ? 7 : 9, x0 = Math.round(VW / 2 - W / 2), y0 = S.y0, col = showCol(B), rgb = showRgb(col), al = b.fade;
+  S.barW = W; const cuts = B.phases || BOSS_PH[B.kind] || [], n = cuts.length + 1, ph = B.phase || 1, sl = stagLeft(B), st = sl > 0 ? clamp(Math.min(sl / 0.2, ((B.stagMax || sl + 1) - sl) / 0.12), 0, 1) : 0, roar = B.phaseT > 0;
   g.save(); g.globalAlpha = al; showPlate(VW / 2, y0, 46, W * 1.35, 0.7 * al); g.globalAlpha = al;
   // name on the left; the phase it is in and a pip for each on the right
   const ty = y0 + 13; g.textAlign = 'left'; showWord(showName(B).toUpperCase(), x0, ty, showFont(small ? 14 : 17), small ? 1.6 : 2.4, '#f4efe4', 1, al);
   g.globalAlpha = al; let px = x0 + W - 5;
   if (n > 1) { for (let i = n; i >= 1; i--) { g.beginPath(); const r = i === ph ? 5 : 3.6; g.moveTo(px, ty - 5 - r); g.lineTo(px + r, ty - 5); g.lineTo(px, ty - 5 + r); g.lineTo(px - r, ty - 5); g.closePath(); g.fillStyle = i === ph ? col : i < ph ? 'rgba(255,255,255,.16)' : 'rgba(' + rgb + ',.45)'; g.fill(); px -= 13; } }
-  if (T.ph[ph - 1] && !small) { g.textAlign = 'right'; g.font = '600 13px "Barlow Condensed", sans-serif'; g.fillStyle = 'rgba(' + rgb + ',.95)'; g.fillText(T.ph[ph - 1].toUpperCase(), px + 2, ty - 0.5); }
+  if (showPh(B, ph) && !small) { g.textAlign = 'right'; g.font = '600 13px "Barlow Condensed", sans-serif'; g.fillStyle = 'rgba(' + rgb + ',.95)'; g.fillText(showPh(B, ph).toUpperCase(), px + 2, ty - 0.5); }
   // the bar, a piece for each phase; a stagger cracks it open along its length
   const by = y0 + 19, open = 7 * st, fill = b.fill * b.fill * (3 - 2 * b.fill), sf = Math.min(f, fill), tr = Math.min(b.tr, fill); let hi = 1;
   for (let i = 0; i < n; i++) {
@@ -284,7 +291,7 @@ function bossBar() {
   g.restore(); g.globalAlpha = 1; g.textAlign = 'left';
 }
 function drawBarBreak(B, x0, W, by, H, open, st, al) { // EXPOSED in the crack, on a strip of gold that runs out from both ends
-  const g = ctx, cy = by + H / 2 + open, h = open * 2 + 1, w = W * clamp(B.stag / (B.stagMax || B.stag), 0, 1), cx = x0 + W / 2, pu = 0.8 + 0.2 * Math.sin(G.t * 14);
+  const g = ctx, cy = by + H / 2 + open, h = open * 2 + 1, w = W * clamp(stagLeft(B) / (B.stagMax || 1), 0, 1), cx = x0 + W / 2, pu = 0.8 + 0.2 * Math.sin(G.t * 14);
   g.fillStyle = 'rgba(24,16,4,.9)'; g.fillRect(x0, cy - h / 2, W, h); g.fillStyle = 'rgba(255,205,70,' + pu.toFixed(3) + ')'; g.fillRect(cx - w / 2, cy - h / 2 + 1, w, h - 2);
   g.strokeStyle = '#fff3c4'; g.lineWidth = 1.4; g.beginPath(); for (let k = 0; k < 2; k++) { const y = cy + (k ? h / 2 : -h / 2); for (let i = 0; i <= 26; i++) { const x = x0 + W * i / 26, j = ((i * 7919 + k * 31) % 5 - 2) * 0.9 * st; if (i) g.lineTo(x, y + j); else g.moveTo(x, y + j); } } g.stroke(); // the torn edges
   if (st > 0.6) { const s = 'EXPOSED' + (B.stagTxt ? '  ·  ' + B.stagTxt : ''), fn = showFont(14); const sw = showWidth(s, fn, 2.4); g.fillStyle = 'rgba(255,205,70,1)'; g.fillRect(cx - sw / 2 - 8, cy - h / 2 + 1, sw + 16, h - 2); showWord(s, cx - sw / 2, cy + 4.6, fn, 2.4, '#1c1204', 1, al); g.globalAlpha = al; }
