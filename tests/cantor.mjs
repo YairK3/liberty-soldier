@@ -55,7 +55,7 @@ const game = await boot(), P = await cantorPlayer();
 try {
   for (const view of ['2d', '25d']) if (!only.some(v => /d$/.test(v)) || only.includes(view)) {
     const page = await game.open({ view, art: false, save: { level: 5, best: 5 } }); await page.evaluate(install); for (const [w, ok] of await page.evaluate(rules)) check(ok, view + ' ' + w);
-    if (view === '2d') { await page.addScriptTag({ content: P }); const r = []; for (const seed of [1, 2, 3, 4, 5, 6]) r.push(await page.evaluate(cantorFight, { level: 5, seed, diff: 1, skill: 'average', load: LOADS[seed % 2 ? 'starter' : 'mg'], max: 600, clean: true, hp: 1 })); const t = r.map(q => q.t).sort((x, y) => x - y), m = (t[2] + t[3]) / 2; check(r.every(q => q.dead) && m > 80 && m < 200, `an average player on Normal needs ${Math.round(m)} s (${t.map(Math.round).join(' ')}), ${r.reduce((s, q) => s + q.deaths, 0) / 6} deaths a fight`); }
+    if (view === '2d') { await page.addScriptTag({ content: P }); const r = []; for (const seed of [1, 2, 3, 4, 5, 6]) r.push(await page.evaluate(cantorFight, { level: 5, seed, diff: 1, skill: 'average', load: LOADS[seed % 2 ? 'starter' : 'mg'], max: 600, clean: true, hp: 1 })); const t = r.map(q => q.t).sort((x, y) => x - y), m = (t[2] + t[3]) / 2; check(r.every(q => q.dead) && m > 55 && m < 200, `alone with it an average player on Normal needs ${Math.round(m)} s (${t.map(Math.round).join(' ')}), ${r.reduce((s, q) => s + q.deaths, 0) / 6} deaths a fight`); }
     await page.close();
   }
   if (!only.includes('noart')) for (const view of ['2d', '25d']) if (!only.some(v => /d$/.test(v)) || only.includes(view)) { // its sheets: only on its missions, both skins, the brute until they are in

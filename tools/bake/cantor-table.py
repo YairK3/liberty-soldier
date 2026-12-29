@@ -1,6 +1,7 @@
 """Puts the Cantor's bakes into the game: python3 -I tools/bake/cantor-table.py <top-down bake dir> <2.5D bake dir>
 Copies the top-down sheets, packs the tilted ones (tools/swarm25/pack.py) and writes CANTOR_ART in js/04o-cantor.js (between /*CART<*/ and /*>CART*/)."""
-import sys, os, json, re, shutil, importlib.util
+import sys; sys.dont_write_bytecode = True
+import os, json, shutil, importlib.util
 from PIL import Image
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'); OUT, JS = os.path.join(ROOT, 'assets/painted'), os.path.join(ROOT, 'js/04o-cantor.js')
 s = importlib.util.spec_from_file_location('pack', os.path.join(ROOT, 'tools/swarm25/pack.py')); P = importlib.util.module_from_spec(s); s.loader.exec_module(P)

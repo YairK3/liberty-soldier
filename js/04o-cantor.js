@@ -13,7 +13,7 @@
    a.state    0 walks (can path) · CANTOR.busy an attack · CANTOR.dash the rush · CANTOR.open winded or down
    Art        'cantor' (whole) and 'cantorb' (shell broken) are two skins for the Swarm renderers (07e, 07q): cantorSkin(a). Baked by
               tools/bake/cantor.sh, layouts in CANTOR_ART; drawn at a.vr, a little larger than the hitbox a.r. */
-const CANTOR = { busy: 5, dash: 6, open: 8, r: 34, vr: 41, hp: 75, walk: 1.2, turn: 1.4,
+const CANTOR = { busy: 5, dash: 6, open: 8, r: 34, vr: 41, hp: 60, walk: 1.2, turn: 1.4,
   dashSpd: 450, dashT: 0.82, dashDmg: 36, stampR: 150, stampDmg: 34, ringDmg: 24, echoR: 80, echoDmg: 26, songR: 560, songT: 6, songBreak: 0.055, songSoak: 0.4, songSpd: 1.3, hitCap: 0.05, tear: 1.6 };
 const CANTOR_COL = '255,170,64';
 BOSS_PH.cantor = [0.5]; BOSS_ON.cantor = {}; BOSS_ATK.cantor = [];
@@ -23,7 +23,7 @@ function cantorStart(w) { // from objStart: every mission
   G.miniBoss = null; cantorArt(w.main === 'alpha');
 }
 function cantorMake(a) { // from spawnAlphaPack
-  a.r = CANTOR.r; a.vr = CANTOR.vr; a.hp = a.max = a.max * CANTOR.hp * (1 + Math.max(0, lvlScale(G.level) - 5) * 0.06);
+  a.r = CANTOR.r; a.vr = CANTOR.vr; a.hp = a.max = a.max * CANTOR.hp / Math.sqrt(G.diff.hp) * (1 + Math.max(0, lvlScale(G.level) - 5) * 0.06);
   a.boss = G.miniBoss = { kind: 'cantor', parts: [a], name: 'The Cantor', col: '#ffb048', d: { name: 'The Cantor', col: '#ffb048', r: CANTOR.r }, a, hp: a.hp, max: a.max, ghost: a.max, phase: 1, phases: [0.5],
     x: a.x, y: a.y, ang: a.ang, dead: false, deadT: 0, awake: false, stag: 0, stagCd: 0, phaseT: 0, t: 0, flash: 0, hitP: 0, lift: 0, liftTo: 0, wind: 0, chant: 0, need: 0, broke: 0, openT: 0, openMax: 1, n: 0, hurt: cantorHurt };
   return a.boss;
@@ -144,16 +144,16 @@ BOSS_ATK.cantor.push({ id: 'echo', cd: 7, w: (B, p, d) => d > 230 ? 2.6 : 0.8, c
     if (B.next > 0) return false;
     cantorOpen(a, 1.2); return true;
   } });
-BOSS_ATK.cantor.push({ id: 'song', cd: 24, w: 3.5, can: (B, p, d) => (B.phase > 1 ? B.n > 0 : B.n >= 2) && d < 600 && cantorFacing(B, p, 1),
+BOSS_ATK.cantor.push({ id: 'song', cd: 30, w: 3.5, can: (B, p, d) => (B.phase > 1 ? B.n > 0 : B.n >= 2) && d < 600 && cantorFacing(B, p, 1),
   start(B) {
     const a = B.a; B.chantT = CANTOR.songT * (B.phase > 1 ? 0.85 : 1) * (G.diffIdx === 0 ? 1.2 : 1); B.chant = 0.001; B.broke = 0; B.need = B.max * CANTOR.songBreak; B.beat = 0; B.next = 0; B.liftTo = 0.5; a.throat = true;
-    msg('The Cantor is singing · shoot its throat', '#ffb048'); if (!B.songs) spawnGroup(a.x, a.y, 3 * G.diff.group); B.songs = (B.songs || 0) + 1;
+    msg('The Cantor is singing · shoot its throat', '#ffb048'); if (!B.songs) spawnGroup(a.x, a.y, 3); B.songs = (B.songs || 0) + 1;
   },
   step(B, dt, p) {
     const a = B.a; B.next -= dt; B.chant = Math.min(1, B.chant + dt / B.chantT); heavyTurn(a, p.x - a.x, p.y - a.y, dt, 0.35);
     if (B.next <= 0) { B.next = 1.2; AU.play('cantorsing', B.beat % 3, a.x, a.y); B.beat++; B.wave = 0; cantorDrive(a, p, 1.7); }
     if (B.chant < 1) return false;
-    cantorDrive(a, p, 8); spawnGroup(a.x, a.y, (3 + lvlScale(G.level) * 0.6) * G.diff.group); msg('Its song is answered', '#ff6a3a'); // nobody stopped it
+    cantorDrive(a, p, 8); spawnGroup(a.x, a.y, 3 + lvlScale(G.level) * 0.6); msg('Its song is answered', '#ff6a3a'); // nobody stopped it
     B.need = 0; bossZone({ k: 'wave', x: a.x, y: a.y, r0: 60, r1: 620, spd: 400, band: 34, tell: 0.7, keep: true, dmg: CANTOR.ringDmg, src: 'the Cantor\'s song', own: B, col: CANTOR_COL, on: () => { G.shake = Math.max(G.shake, 8); AU.play('screech', 0, a.x, a.y); } });
     cantorOpen(a, 1.6); return true;
   }, stop(B) { B.chant = 0; B.need = 0; B.a.throat = false; } });
