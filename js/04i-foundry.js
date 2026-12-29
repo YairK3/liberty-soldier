@@ -14,7 +14,7 @@
    B.brittle > 0 (seconds, set by the arena's coolant tanks) = its front armour counts as 2 (coloArmour). Rocks up to FDRY.crush break under its feet
    (not rk.keep); it walks round bigger ones. B.busy = a stomp or a beam is running. */
 const FDRY = {
-  legHp: 2000, legMax: 0.6, legTake: 0.03, // a leg's health (x difficulty), the most one hit can take of it, what losing one costs the boss
+  legHp: 3600, legMax: 0.6, legTake: 0.03, // a leg's health (x difficulty), the most one hit can take of it, what losing one costs the boss
   speed: [34, 42, 58], turn: [0.35, 0.4, 0.46], legWalk: [1, 0.78, 0.55, 0.42, 0.32], legTurn: [1, 0.85, 0.7, 0.58, 0.5],
   gap: [[3, 3.9], [2.5, 3.2], [2, 2.5]], near: [260, 240, 200],
   mask: 62, reach: 640, beamW: 26, beamT: 2.4, beamSpin: [0.62, 0.7, 0.8], beamLead: 0.75, beamDmg: 8, tick: 0.12,
