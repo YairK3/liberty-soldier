@@ -11,6 +11,7 @@ const shot = async name => {
 try {
   await page.evaluate(() => {
     if ($('guide')?.open) $('guideSkip').click();
+    $('diffPick')?.close(); // the first-launch question
     replaceSave({level: 1, best: 3, wins: 1, difficulty: 1, xp: 420, samples: {c: 4, r: 2}, tutDone: true,
       wpn: {rifle:{k:150,a:{optic:'scope',mag:'drum'}}}, loadout: DEFAULT_LOADOUT.slice()});
     startMission(1); showStart();
@@ -48,7 +49,7 @@ try {
       const stock=WEAPONS[id];
       must(shotTicks(attApply(stock,['scope']).rate)>shotTicks(stock.rate), 'scope real interval cost for '+id);
     }
-    SAVE.mods=['slow']; must(Math.abs(briefCdMul()-1.4)<1e-6,'long cooldown briefing'); SAVE.mods=[];
+    SAVE.mods=['slow']; must(briefCdMul()===1,'old saved modifiers have no effect'); SAVE.mods=[];
     document.querySelector('.kit-dialog').close();
     const bad = {kits:[null, 7, {name:'Test',loadout:[null,'constructor','wrong']}]};
     must(sanitizeSave(bad).kits.length===1 && sanitizeSave({}).kits.length===0,'damaged preset filtering');
