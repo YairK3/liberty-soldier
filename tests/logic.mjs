@@ -2193,6 +2193,21 @@ try {
     check(r.pin && r.unpin, 'X pins a locked card as the goal and a click lets it go');
     check(r.prep && !r.html.length, 'the briefing draws its map, enemies, stakes and story on every planet (' + r.html.join('; ') + ')');
   }
+  console.log('Field tips');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, h = s => sanitizeSave(s).hints, ids = HINTS.concat(COACH).map(q => q.id);
+      o.fresh = JSON.stringify(h({})) === JSON.stringify({ on: true, vet: 0, seen: {} });
+      o.old = h({ wins: 5, best: 7, level: 7 }).vet === 7 && h({ wins: 1, best: 2, level: 2 }).vet === 0; // a veteran's save only gets tips for things past mission 7
+      const k = h({ wins: 9, best: 9, hints: { on: false, vet: 0, seen: { stim: 1, strat: 0, '<b>': 1 } } }); o.keep = !k.on && k.vet === 0 && Object.keys(k.seen).join() === 'stim';
+      o.bad = [null, 7, 'x', [], { seen: 'x', vet: -4, on: 1 }].every(v => { const q = h({ hints: v }); return q.on && q.vet === 0 && !Object.keys(q.seen).length; });
+      o.ids = new Set(ids).size === ids.length && ids.every(i => /^[a-z0-9-]{1,24}$/.test(i));
+      o.foes = Object.keys(ALIENS).filter(t => !ALIENS[t].coda && t !== 'skitter' && !HINT_FOES[t]).join();
+      return o;
+    });
+    check(r.fresh && r.old && r.keep && r.bad, 'the tips save: new players start fresh, veterans know what they have met, the switch and shown tips survive (' + JSON.stringify(r) + ')');
+    check(r.ids && !r.foes, 'tip ids are unique and savable, and every enemy has a line (missing: ' + r.foes + ')');
+  }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));

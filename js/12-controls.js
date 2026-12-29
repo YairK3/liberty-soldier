@@ -308,7 +308,7 @@ function controlPad(pad, held) {
   }
   for (let i = 0; i < 20; i++) if (!(mask & (1<<i))) releaseAction('pad'+i);
   const panel = G.termPanel || CM.ready || CM.open;
-  const layout = [G.tut && TUT_STEPS[G.tut.i]?.info ? 'Enter' : 'KeyE', panel ? 'Escape' : 'KeyC', 'KeyR', 'KeyQ',
+  const layout = [tutEnter() ? 'Enter' : 'KeyE', panel ? 'Escape' : 'KeyC', 'KeyR', 'KeyQ',
     'Space', held(8) ? 'KeyZ' : 'KeyG', 'Mouse2', 'Mouse0', 'Tab', null, 'ShiftLeft', 'KeyV', 'KeyF', 'AltLeft', 'Digit3', 'KeyX',
     'KeyA', 'KeyD', 'KeyW', 'KeyS'];
   for (let i = 0; i < 20; i++) if (fresh & (1<<i)) {

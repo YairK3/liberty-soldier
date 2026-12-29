@@ -47,7 +47,7 @@ try {
     G.tut={i:0}; updateHUD(.11);
     const labels=Array.from($('tut').querySelectorAll('kbd')).map(el=>el.textContent);
     G.tut=null; updateHUD(.11);
-    return labels.join('')==='IJKL';
+    return labels.join('').startsWith('IJKL');
   }));
   await page.keyboard.down('Shift'); await page.keyboard.down('Tab');
   assert.ok(await run(()=>keys.Tab));

@@ -438,7 +438,7 @@ function draw(dt) {
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
   if (G.state === 'play') {
     if (p.dead) COMBAT.recap(p);
-    else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); gearRun('screen', p); drawMarkers(); drawCrosshair(); }
+    else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); gearRun('screen', p); trainMarks() || drawMarkers(); drawCrosshair(); }
     drawTacticalMap(dt);
   }
   WL.n = 0; // world labels nobody drew this frame (09c-markers)

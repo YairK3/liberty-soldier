@@ -111,7 +111,7 @@ function systemsHtml(tab, rookie) {
   return '<div class="t-view sys-view sys-set"><div class="t-cols t-keep">' +
     '<div class="t-col"><div class="t-scroll">' +
       TERM.div('Gameplay', 'Applies from the next drop') + '<div class="sys-list">' + sysRow('Difficulty', DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)].desc, diffSegHtml(), 'sys-diff') +
-        sysRow('Tutorial on next drop', 'Practice moves and stratagems before the mission', '<input type="checkbox" id="tutChk" data-nav' + (G.wantTut ? ' checked' : '') + '>', 'chk set-tut', 'label') + '</div>' +
+        sysRow('Tutorial on next drop', 'Practice moves and stratagems before the mission', '<input type="checkbox" id="tutChk" data-nav' + (G.wantTut ? ' checked' : '') + '>', 'chk set-tut', 'label') + hintRowsHtml() + '</div>' +
       TERM.div('Display', 'Kept on this device') + '<div class="sys-list">' + sysRow('Graphics', 'Quality, effects, resolution and frame rate', TERM.btn('Configure', { kind: 'slate', id: 'graphicsBtn' })) +
         sysRow('HUD size', '<span data-hudtext>' + hudSizeText() + '</span>', hudSegHtml()) + (fullCan() ? sysRow('Fullscreen', 'Hold Esc or press F11 to leave', fullSegHtml()) : '') + '</div>' +
       TERM.div('Sound') + '<div class="sys-list">' + volHtml() + '</div>' +
@@ -147,6 +147,7 @@ TERM.add('systems', {
     bindRestart();
     bindDiffSeg(body);
     if ($('tutChk')) $('tutChk').onchange = e => { G.wantTut = e.target.checked; AU.init(); AU.play('beep', 3); };
+    hintBind();
     for (const b of body.querySelectorAll('.seg button, .vol input')) b.setAttribute('data-nav', '');
     for (const v of body.querySelectorAll('.vol input')) { sysVolFill(v); v.addEventListener('input', () => sysVolFill(v)); }
   },
@@ -154,8 +155,8 @@ TERM.add('systems', {
 
 /* ---------- difficulty: asked once on the first launch, then only here in Settings ----------
    SAVE.diffSet says the question was answered (sanitizeSave counts a save from before it as answered). diffFirst(next)
-   opens the picker when it hasn't been, else runs next at once; the guide's first run goes through it (10c-guide), and
-   MISSION PREP calls it after a wiped save. Calls while the picker is open queue their next. */
+   opens the picker when it hasn't been, else runs next at once; on a save nobody has played it is the whole first launch
+   (Drop in = straight into the training, See the ship first / Esc = MISSION PREP). MISSION PREP calls it after a wiped save. Calls while the picker is open queue their next. */
 const DIFF_TAG = ['Learn the ropes', 'The intended fight', 'Big swarms, lean caches', 'For veterans'];
 const diffCur = () => clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1);
 function diffSegHtml() {
@@ -194,32 +195,35 @@ function diffCardHtml(d, i) {
 function diffOpen() {
   $('diffPick')?.remove();
   const dialog = document.createElement('dialog');
+  const rookie = isRookie() && !SAVE.tutDone && G.state === 'menu'; // nobody has played on this save: one press drops you straight into the training
   dialog.id = 'diffPick'; dialog.className = 't-dlg t-brk dlg-diff';
   dialog.setAttribute('aria-labelledby', 'diffPickTitle');
   dialog.innerHTML = DLG.head({ id: 'diffPickTitle', title: 'Choose your difficulty', sub: 'You can change it any time in Systems · Settings', emblem: true, close: 'Normal', closeAria: 'Keep Normal' }) +
-    '<div class="dlg-body"><p class="dd-lead">How hard should the war be? This sets the size of the swarms, how hard they hit and how many reinforcements you get.</p>' +
+    '<div class="dlg-body"><p class="dd-lead">' + (rookie ? 'Drop onto a hostile planet, do the job, get out alive. How hard should it be?' : 'How hard should the war be? This sets the size of the swarms, how hard they hit and how many reinforcements you get.') + '</p>' +
     '<div class="dd-grid" role="radiogroup" aria-label="Difficulty">' + DIFFS.map(diffCardHtml).join('') + '</div></div>' +
-    DLG.foot(DLG.hint(['ArrowLeft', 'ArrowRight'], 'Choose') + DLG.hint('Enter', 'Confirm', 'Enter'),
-      '<button id="diffGo" class="t-btn amber"><b>Confirm</b>' + DLG.kc('Enter') + '</button>');
+    DLG.foot(DLG.hint(['ArrowLeft', 'ArrowRight'], 'Choose') + DLG.hint('Enter', rookie ? 'Drop in' : 'Confirm', 'Enter'),
+      (rookie ? '<button id="diffShip" class="t-btn"><b>See the ship first</b></button>' : '') +
+      '<button id="diffGo" class="t-btn amber"><b>' + (rookie ? 'Drop in' : 'Confirm') + '</b>' + DLG.kc('Enter') + '</button>');
   document.body.appendChild(dialog);
   let pick = diffCur();
   const cards = [...dialog.querySelectorAll('.dd-card')];
   const show = i => { pick = i; for (const c of cards) { const on = +c.dataset.dd === i; c.classList.toggle('on', on); c.setAttribute('aria-checked', on); } };
-  const done = () => { if (!dialog.open) return; diffSet(pick); dialog.close(); };
+  const done = go => { if (!dialog.open) return; diffSet(pick); dialog.close(); if (go && rookie) { DIFF_Q.length = 0; G.wantTut = true; deploy(); } };
   show(pick);
   DLG.wire(dialog);
   dialog.addEventListener('click', e => {
-    const c = e.target.closest('.dd-card'); if (c) { AU.init(); AU.play('beep', 2); show(+c.dataset.dd); if (e.detail > 1) done(); return; }
-    if (e.target.closest('#diffGo')) { AU.init(); AU.play('lock'); done(); }
+    const c = e.target.closest('.dd-card'); if (c) { AU.init(); AU.play('beep', 2); show(+c.dataset.dd); if (e.detail > 1) done(true); return; }
+    if (e.target.closest('#diffGo')) { AU.init(); AU.play('lock'); done(true); }
+    else if (e.target.closest('#diffShip')) { AU.init(); AU.play('beep', 2); done(); }
     else if (e.target.closest('.dlg-x')) { pick = 1; done(); }
   });
   dialog.addEventListener('focusin', e => { const c = e.target.closest && e.target.closest('.dd-card'); if (c) show(+c.dataset.dd); });
   dialog.addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const i = clamp(pick + (e.key === 'ArrowRight' ? 1 : -1), 0, DIFFS.length - 1); show(i); cards[i].focus(); AU.init(); AU.play('beep', 0); }
-    else if (e.key === 'Enter') { e.preventDefault(); AU.init(); AU.play('lock'); done(); }
+    else if (e.key === 'Enter' && !e.target.closest('#diffShip, .dlg-x')) { e.preventDefault(); AU.init(); AU.play('lock'); done(true); }
   });
   dialog.addEventListener('cancel', e => { e.preventDefault(); pick = 1; done(); }); // Esc keeps Normal
-  dialog.addEventListener('close', () => { dialog.remove(); if (typeof TERM !== 'undefined' && TERM.st.id === 'loadout' && typeof loDepSync === 'function') loDepSync(); diffDone(); });
+  dialog.addEventListener('close', () => { dialog.remove(); if (typeof TERM !== 'undefined' && TERM.st.id === 'loadout' && typeof loDepSync === 'function') loDepSync(); diffDone(); if (G.state === 'menu' && !document.querySelector('dialog[open]')) $('playBtn')?.focus({ preventScroll: true }); });
   dialog.showModal();
   cards[pick].focus();
 }

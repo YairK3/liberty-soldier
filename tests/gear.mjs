@@ -11,6 +11,7 @@ const shot = async name => {
 try {
   await page.evaluate(() => {
     if ($('guide')?.open) $('guideSkip').click();
+    $('diffPick')?.close(); // the first-launch question
     replaceSave({level: 1, best: 3, wins: 1, difficulty: 1, xp: 420, samples: {c: 4, r: 2}, tutDone: true,
       wpn: {rifle:{k:150,a:{optic:'scope',mag:'drum'}}}, loadout: DEFAULT_LOADOUT.slice()});
     startMission(1); showStart();
