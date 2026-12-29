@@ -32,6 +32,7 @@ const T25S = {
    v: per cell [ax, ay (foot, px), r (foot radius), top (height), 0 = no glow] }. Units are world units, for the boulders radii. */
 const T25_ONLY = [[t25Hives, /^([hf][vr]-)?(egg|hole|sac|stalk|spire)(-dead)?$/], [w => !w || !w.maws || w.maws.length, /^([hf][vr]-)?(maw|tentacle)$/], [w => !w || !w.bones || w.bones.length, /-bones$/]]; // sheets for things not every mission has
 function t25SceneFiles(kit, w) { const f = []; for (const n of kit.sheets) { if (T25_ONLY.some(([has, re]) => re.test(n) && !has(w))) continue; f.push('t25/' + n, 't25/' + n + '-n', 't25/' + n + '-h', 't25/' + n + '-s'); if (T25S[n].g) f.push('t25/' + n + '-g'); } return f; }
+const t25Hmax = (name, S) => S.hz * (S.hz < 10 ? (name.endsWith('-l') ? 58 : 26) : 1); // boulders are baked in radii
 const T25_IM = {}; // file names of a sheet
 const t25Im = n => T25_IM[n] || (T25_IM[n] = { c: 't25/' + n, n: 't25/' + n + '-n', h: 't25/' + n + '-h', g: 't25/' + n + '-g', s: 't25/' + n + '-s' });
 const t25NestSheet = (w, n) => { const K = t25KitOf(w); return K && K.nest && K.nest[n] || n; }; // the hive's own sheets on this planet
@@ -43,7 +44,7 @@ function t25Sprite(name, i, x, y, z, k, a, gl, lean) { // lean: its top shifted 
   ctx.save(); v25Up(ctx, x, y, z); if (lean) ctx.transform(1, 0, lean, 1, 0, 0); if (a < 1) ctx.globalAlpha = a;
   ctx.drawImage(im, sx, sy, cw, ch, dx, dy, dw, dh);
   if (gl > 0 && S.g && v[4] !== 0) { const g = pimg(N.g); if (g) { const e = g.width / im.width; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * gl; ctx.drawImage(g, sx * e, sy * e, cw * e, ch * e, dx, dy, dw, dh); ctx.globalCompositeOperation = 'source-over'; } }
-  const nh = lit25Ctx(ctx); if (nh) { const at = lit25Atlas(im, pimg(N.n), pimg(N.h), S.hz * (S.hz < 10 ? (name.endsWith('-l') ? 58 : 26) : 1)); if (at) { const e = at.width / im.width; nh.globalAlpha = a; nh.drawImage(at, sx * e, sy * e, cw * e, ch * e, dx, dy, dw, dh); nh.globalAlpha = 1; } }
+  const nh = lit25Ctx(ctx); if (nh) { const at = lit25Atlas(im, pimg(N.n), pimg(N.h), t25Hmax(name, S)); if (at) { const e = at.width / im.width; nh.globalAlpha = a; nh.drawImage(at, sx * e, sy * e, cw * e, ch * e, dx, dy, dw, dh); nh.globalAlpha = 1; } }
   ctx.restore(); return true;
 }
 function t25GlowSprite(g, name, i, x, y, z, k, a) { // the same cell in the glow map

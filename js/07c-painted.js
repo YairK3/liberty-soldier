@@ -16,7 +16,7 @@ const PB = { // atlas layouts (see tools/bake/*.js and the json manifests next t
 // zooms, large variants and browsers without bitmap resizing. One resize at a time.
 const paintMips = { pending: [], busy: false, pixels: 0 };
 function queuePaintMip(name, im) {
-  if (typeof createImageBitmap !== 'function' || paintMips.pixels >= 24 * 1024 * 1024) return;
+  if (paintGpu25() || typeof createImageBitmap !== 'function' || paintMips.pixels >= 24 * 1024 * 1024) return;
   let ratio;
   const density = BASE_SCALE * DPR * VIEW_ZOOM;
   if (name.startsWith('ground-')) {
@@ -85,7 +85,7 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
       // Ground decor (and the mud and water materials) is first drawn when a tile with it bakes, mid-mission: a canvas decodes an
       // <img> on its first draw (20-30 ms each, and img.decode() does not help a canvas). A decoded ImageBitmap draws at once, so
       // these are kept as one (im.bm, returned by pimg in place of the image; it carries naturalWidth/Height and src like one).
-      if (PAINT_BM.test(name) && typeof createImageBitmap === 'function') {
+      if (PAINT_BM.test(name) && !paintGpu25() && typeof createImageBitmap === 'function') {
         try { const bm = await createImageBitmap(im); if (im.retired) bm.close(); else { bm.naturalWidth = bm.width; bm.naturalHeight = bm.height; bm.src = im.src; bm.__pn = name; im.bm = bm; } } catch { /* draw the image */ }
         if (/^bones-/.test(name) && im.bm && typeof t2Shadow === 'function') t2Shadow(name, im.bm); // and its blurred shadow (built once)
       }
@@ -109,6 +109,7 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
   }
   return im.ok ? im.bm || im : null;
 }
+const paintGpu25 = () => V25.on && typeof GLX !== 'undefined' && GLX.on; // 2.5D on the graphics card: sheets go there straight from the file (08i-art25), nothing decoded is kept here
 const PAINT_BM = /^((pool|crater2|bones|pebbles|clumps|resin)-|gm-\w+-[45]m?$|(tufts|ember|scorch)$)/;
 const paintOn = () => !(SAVE && SAVE.gfx === 'painted-off');
 function paintBiomeOf(w) { const d = w && w.pal && w.pal.deco; return d === 'ash' || d === 'frost' ? d : 'hive'; }
@@ -153,6 +154,7 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
 // hundreds of milliseconds. Prepare smaller sheets under the loader.
 // Keep this budget separate so these never crowd out the soldier or bugs.
 async function prepareScenery(b) {
+  if (paintGpu25()) return;
   let remaining = 12 * 1024 * 1024;
   const sheets = ['props-wreckpod', 'props-brokensentry', 'props-misc', 'nest-' + b, 'nestweb-' + b];
   const siteSheet = { battery: 'batgun', mast: 'mastdish', vault: 'vault', wreck: 'wreck' };

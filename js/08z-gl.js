@@ -258,7 +258,7 @@ void main() {
   function dropRec(rec) { dropJob(rec); if (rec.tex && gl && rec.ep === ctxEpoch) gl.deleteTexture(rec.tex); if (rec.tex) X.texBytes -= rec.bytes; rec.tex = null; TEXLIST.delete(rec); }
   let ctxEpoch = 1; // bumps when the GL context is rebuilt: every texture is gone
   function isCanvas(s) { return s instanceof HTMLCanvasElement || (typeof OffscreenCanvas === 'function' && s instanceof OffscreenCanvas); }
-  function texOf(src) {
+  function texOf(src, px) { // px: the same picture already decoded (an ImageBitmap)
     if (src instanceof Surface) { if (src === bTarget) flush(); else if (src.pk) detour(drawPark, src); if (src.msaa) resolve(src); if (src.mipD) { src.mipD = false; src.bu |= 1; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.generateMipmap(gl.TEXTURE_2D); } return src; }
     if (src === mainCv) return texOf(MAIN);
     let rec = TEX.get(src);
@@ -273,8 +273,8 @@ void main() {
     const pack = canPack(rec, src, w, h), tw = pack ? (w + 3) & ~3 : w, th = pack ? (h + 3) & ~3 : h, fresh = !rec.tex || rec.w !== w || rec.h !== h;
     if (fresh) { if (rec.tex) { gl.deleteTexture(rec.tex); X.texBytes -= rec.bytes; } rec.tex = gl.createTexture(); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, rec.tex);
-    try { if (tw !== w || th !== h) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); } // BC7 wants multiples of 4: a clear edge
-      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch (e) { return null; } // a closed bitmap or a broken image
+    try { if (tw !== w || th !== h) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, px || src); } // BC7 wants multiples of 4: a clear edge
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, px || src); } catch (e) { return null; } // a closed bitmap or a broken image
     rec.ups++; rec.mips = !rec.cv || rec.ups < 3; // a canvas that keeps changing is not worth a mip chain each time
     if (rec.mips) gl.generateMipmap(gl.TEXTURE_2D);
     X.texBytes += (rec.mips ? 1.34 : 1) * tw * th * 4 - (fresh ? 0 : rec.bytes); rec.bytes = (rec.mips ? 1.34 : 1) * tw * th * 4;
@@ -1067,7 +1067,7 @@ void main() {
     });
   };
   X.touch = s => { if (!X.on || lost) return; if (s === bTarget) flush(); else if (s.pk) detour(drawPark, s); settleAny(s); s.mipD = s.mips; };
-  X.warm = src => { if (X.on && !lost) texOf(src); }; // upload ahead of time (loading screens)
+  X.warm = (src, px) => { if (X.on && !lost) texOf(src, px); }; // upload ahead of time (loading screens); px: src decoded elsewhere, not needed afterwards
   X.free = src => { const r = TEX.get(src); if (r) { if (r.tex) settleAny(r); TEX.delete(src); dropRec(r); } }; // let go of its texture now; drawing it again uploads it again
   X.packWait = () => PACK.q.length ? PACK.wait : (PACK.wait = 0); // bytes of RGBA8 uploads still to be encoded (loading code can hold back while this is high)
   X.isPacked = src => { const r = TEX.get(src); return !!(r && r.packed && r.tex); };
