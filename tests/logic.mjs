@@ -2149,6 +2149,50 @@ try {
     check(r.menu && r.hud && r.fit && r.set, 'menus and HUD follow the window, every HUD size fits and is kept on this device (' + JSON.stringify(r) + ')');
     check(r.win && r.free, 'the war table plays each liberation once and shows a freed sector until you move on');
   }
+  { // ===== Mission Prep and Squad Loadout (10h-prep): threats, readiness, suggested kit, NEW marks, card order =====
+    console.log('Mission prep and kit readiness');
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), F0 = G.faction, L0 = G.level, rnd = Math.random;
+      // the intel strip lists what the spawner can send, at every level
+      o.units = [];
+      for (const f of ['bugs', 'tithe']) for (const L of [1, 2, 3, 4, 6, 12]) {
+        G.faction = f; G.level = L; const seen = new Set(); for (let i = 0; i < 600; i++) { Math.random = () => (i + 0.5) / 600; seen.add(alienType()); } Math.random = rnd;
+        const list = prepUnits(f, L, { titan: false }).map(u => u.id); if ([...seen].sort().join() !== list.sort().join()) o.units.push(f + L + ': ' + [...seen] + ' / ' + list);
+      }
+      G.faction = F0; G.level = L0;
+      o.known = [...prepUnits('bugs', 12), ...prepUnits('tithe', 12)].every(u => PREP_UNIT[u.id] && PREP_ART.includes(u.id));
+      const t = prepThreats(genWorld(5), 5, 1), kit = (loadout, nade = 'stunnade') => ({ loadout, primary: 'rifle', sidearm: 'pistol', nade, nades: 4 }), row = (k, id) => prepReady(k, t).find(q => q.k === id);
+      const bare = kit([]), good = kit(['barrage', 'rocket', 'sentry', 'gas', 'lance'], 'frag');
+      o.gap = row(bare, 'holes').state === 'gap' && /seals/.test(row(bare, 'holes').text) && row(bare, 'armour').state === 'gap' && row(good, 'holes').state === 'ok' && row(good, 'armour').state === 'ok' && !!prepWorst(prepReady(bare, t));
+      o.nade = row(kit([], 'frag'), 'holes').state === 'thin' && /Only grenades/.test(row(kit([], 'frag'), 'holes').text);
+      o.caps = CALLINS.filter(loPickable).every(c => Object.values(prepCaps(c.id)).every(v => v >= 0 && v <= 9)) && PRIMARIES.every(id => prepCaps(id).pen >= 1);
+      const pool = START_UNLOCKED.filter(id => CALLIN_BY_ID[id] && loPickable(CALLIN_BY_ID[id])), k2 = kit(pool.slice(0, 2)), sg = prepSuggest(k2, t, pool, 5);
+      o.suggest = sg.slots.length === 5 && new Set(sg.slots.filter(Boolean)).size === sg.slots.filter(Boolean).length && sg.slots.filter(Boolean).every(id => pool.includes(id)) && sg.nade === 'frag' &&
+        prepScore({ ...k2, loadout: sg.slots.filter(Boolean), nade: sg.nade }, t) > prepScore(k2, t) && sg.slots.filter(id => id && CALLIN_BY_ID[id].cat === 'weapon').length <= 1;
+      o.save = sanitizeSave({}).loSeen === null && sanitizeSave({ loSeen: ['gas', 3] }).loSeen.join() === 'gas' && sanitizeSave({ loSeen: 'x' }).loSeen === null;
+      // on the screen: suggest and undo, the NEW mark, a pin with X, locked cards after owned ones
+      replaceSave({ level: 5, best: 5, tutDone: true, diffSet: true, samples: { c: 6, r: 0 }, unlocked: START_UNLOCKED.concat('gas'), loSeen: START_UNLOCKED.slice(), loadout: ['resupply'] }); startMission(5); G.state = 'menu';
+      document.querySelectorAll('dialog').forEach(d => d.close()); showStart(); setBriefTab('loadout');
+      const key = code => dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true })), before = SAVE.loadout.join();
+      o.isNew = !!document.querySelector('.slo-card[data-id="gas"] .slo-new') && document.querySelectorAll('.slo-new').length === 1;
+      key('KeyR'); const full = SAVE.loadout.length; key('KeyR'); o.undo = full === 5 && SAVE.loadout.join() === before;
+      const cards = [...document.querySelectorAll('.slo-sec[data-k] .slo-grid')].map(g => [...g.querySelectorAll('.slo-card')].map(c => +c.classList.contains('locked')).join(''));
+      o.order = cards.every(c => !/10/.test(c));
+      const lk = document.querySelector('.slo-card.locked[data-id]'); lk.focus(); lk.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); LO.hover = null; LO.focus = lk.dataset.id; loInfo(true); key('KeyX');
+      o.pin = SAVE.goal === lk.dataset.id && !!lk.querySelector('.slo-pin') && !!document.querySelector('#loInfo .gl-pin.on') && goalGet().id === lk.dataset.id;
+      document.querySelector('#loInfo .gl-pin').click(); o.unpin = !SAVE.goal && !document.querySelector('.slo-pin');
+      setBriefTab('mission'); o.prep = !!document.querySelector('#prepMap .pm.lz') && document.querySelectorAll('.pf').length === prepUnits(G.world.faction, 5, { roost: !!G.world.roost }).length && !!document.querySelector('.ps-m .gold') && !!document.querySelector('.ps-q p').textContent && !!document.querySelector('#playBtn');
+      o.html = []; for (let L = 1; L <= 12; L++) { startMission(L); const h = prepMissionHtml() + prepStakeHtml() + prepStoryHtml(); if (/undefined|NaN|null/.test(h)) o.html.push(L + ': ' + /.{30}(undefined|NaN|null).{20}/.exec(h)); }
+      replaceSave(JSON.parse(keep)); startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(!r.units.length && r.known, 'the intel strip lists exactly what a planet sends (' + r.units.join('; ') + ')');
+    check(r.gap && r.nade && r.caps, 'readiness names gaps, thin spots and what a full kit covers');
+    check(r.suggest && r.undo, 'the suggested kit uses owned items, covers more, and R puts the old one back (' + JSON.stringify(r) + ')');
+    check(r.save && r.isNew && r.order, 'NEW marks only fresh unlocks, survives odd saves; locked cards follow owned ones');
+    check(r.pin && r.unpin, 'X pins a locked card as the goal and a click lets it go');
+    check(r.prep && !r.html.length, 'the briefing draws its map, enemies, stakes and story on every planet (' + r.html.join('; ') + ')');
+  }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));

@@ -169,6 +169,7 @@ function sanitizeSave(s) {
   }));
   def.loadout = Array.isArray(s.loadout) ? s.loadout.filter(x => typeof x === 'string').slice(0, 12) : null;
   def.unlocked = Array.isArray(s.unlocked) ? s.unlocked.filter(x => typeof x === 'string').slice(0, 200) : null;
+  def.loSeen = Array.isArray(s.loSeen) ? s.loSeen.filter(x => typeof x === 'string' && x.length < 40).slice(0, 200) : null; // unlocked items already looked at on the loadout; null = everything owned so far (10h-prep)
   if (Array.isArray(s.ship)) { const o = {}; for (const id of s.ship) if (typeof id === 'string') o[id] = id === 'bridge' ? 2 : 1; def.ship = o; } // old saves: one-off modules become tier 1 (the old bridge already gave 90 s, tier 2)
   else if (s.ship && typeof s.ship === 'object') for (const id in s.ship) { const t = int(s.ship[id], 0, 0, 3); if (t) def.ship[id] = t; }
   const medals = s.medals && typeof s.medals === 'object' ? s.medals : {};
