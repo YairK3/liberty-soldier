@@ -1,5 +1,5 @@
 // node tests/pacing.mjs [shots-dir] [fast] : the main loop's step count, auto quality's decisions, and the speed readout (?perf, ?perf=run).
-// "fast" runs only the part without a browser.
+// "fast" runs only the part without a browser, "loop" stops before the speed readout.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const src = await readFile(new URL('../js/11-main.js', import.meta.url), 'utf8');
@@ -65,10 +65,10 @@ try {
   const motion = await t.page.evaluate(() => {
     const raf = window.requestAnimationFrame, draw0 = draw, out = {}; window.requestAnimationFrame = () => 0;
     const drive = (times, stop) => {
-      startMission(2); hideScreen(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true; G.stop = 0; const p = G.player; p.dropT = p.climbT = 0; p.hp = 1e9; G.patrols = [];
+      startMission(1); hideScreen(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true; G.stop = 0; const p = G.player; p.dropT = p.climbT = 0; p.hp = 1e9; G.patrols = []; G.world.grid = G.world.grid.map(() => []); TERR.whirls = []; terrSpeed = () => 1; clearKeys(); input.active = true;
       const seen = []; let now = lastT = performance.now(), n = 0; SMOOTH.score = 0; SMOOTH.on = false; stepDebt = 0;
       draw = () => { seen.push([p.x, G.t]); };
-      for (const ms of times) { G.aliens.length = 0; G.world.rocks.length = 0; clearKeys(); keys.KeyD = true; input.active = true; p.stam = 100; p.inj.leg = 0; if (stop && ++n === 200) G.stop = 0.06; now += ms; frame(now); }
+      for (const ms of times) { G.aliens.length = 0; keys.KeyD = true; p.stam = 1; p.inj = null; if (stop && ++n === 200) G.stop = 0.06; now += ms; frame(now); }
       clearKeys(); return seen;
     };
     const dx = s => s.slice(1).map((v, i) => v[0] - s[i][0]), even = (hz, jit = 0.2) => { const v = dx(drive(Array.from({ length: hz * 4 }, (_, i) => Math.round((1000 / hz + (Math.sin(i * 12.9) - Math.sin((i - 1) * 12.9)) * jit) * 10) / 10))).slice(-hz * 2); const m = v.reduce((a, b) => a + b) / v.length; return { per: +(m * hz).toFixed(1), off: +(Math.max(...v.map(d => Math.abs(d - m))) / m).toFixed(2) }; };
@@ -82,13 +82,15 @@ try {
   assert.ok(motion.spike[0] <= 3.05 && motion.spike[1] < 0.05, 'after a 90 ms frame: three steps, then even again'); assert.ok(motion.stop > 0.03 && motion.stop < 0.09, 'hitstop slows the game');
   // auto quality lowering the resolution keeps the baked ground and the picture is never blank
   const low = await t.page.evaluate(() => {
-    startMission(2); hideScreen(); G.state = 'play'; G.intro = null; G.stop = 0; G.player.dropT = 0; AQ.auto = true; for (let i = 0; i < 30; i++) draw(0.016);
+    startMission(2); hideScreen(); G.state = 'play'; G.intro = null; G.stop = 0; G.player.dropT = 0; SAVE.graphics = graphicsPreset('Auto'); applyGraphics(); for (let i = 0; i < 30; i++) draw(0.016);
     const tiles = () => [...GT.map.values()].map(t => t.k + ':' + !!t.stale).join(), was = tiles().split(',').slice(0, 6).join(), had = new Map(GT.map), k = GT.k, w = cv.width; let bakes = 0; const job = bakeTileJob; bakeTileJob = (...a) => { bakes += had.has(a[1] * 100003 + a[2]) ? 1 : 0; return job(...a); };
     const time = fn => { const a = performance.now(); fn(); return Math.round((performance.now() - a) * 10) / 10; }, plain = time(() => draw(0.016));
     AQ.level = 5; AQ.hot = 9; AQ.grace = 0; AQ.n = 0; for (let i = 0; i < 24 && AQ.level === 5; i++) autoQuality(0.06, 12);
     const ms = time(() => draw(0.016)); for (let i = 0; i < 40; i++) draw(0.016); const px = cv.width; bakeTileJob = job; const r = { level: AQ.level, smaller: px < w, k: GT.k === k, bakes, plain, ms }; applyGraphics(); G.state = 'menu'; return r;
   });
   console.log(JSON.stringify(low)); assert.deepEqual([low.level, low.smaller, low.k, low.bakes], [6, true, true, 0], 'a lower resolution bakes no ground again');
+  console.log('ok   the real loop: even motion, spikes, hitstop, resolution');
+  if (process.argv.includes('loop')) process.exit(0);
   await t.page.close();
   const p = await t.open('?perf&view=top&webgl');
   await p.evaluate(() => { document.getElementById('diffPick')?.remove(); G.wantTut = false; deploy(); });
