@@ -595,10 +595,10 @@ function bakeTileRest(J) {
     else { softShadow(g, k, 5, 2, 3, 'rgba(6,4,2,.45)', () => g.ellipse(pr.x - 6 * c, pr.y - 6 * sn, 22, 12, pr.rot, 0, TAU)); }
   }
   if (!V25.on) for (const t of w.terminals) if (near(t.x, t.y, 70)) { softShadow(g, k, 9, 6, 8, 'rgba(6,4,2,.6)', () => g.rect(t.x - 38, t.y - 38, 76, 76)); softShadow(g, k, 22, 0, 0, 'rgba(6,4,2,.35)', () => g.rect(t.x - 40, t.y - 40, 80, 80)); }
-  if (!V25.on) { const e = w.extract; if (near(e.x, e.y, 140)) softShadow(g, k, 14, 7, 9, 'rgba(6,4,2,.6)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 98, e.y + Math.sin(a) * 98); } g.closePath(); });
+  if (!V25.on) for (const e of w.pads || [w.extract]) { if (near(e.x, e.y, 140)) softShadow(g, k, 14, 7, 9, 'rgba(6,4,2,.6)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 98, e.y + Math.sin(a) * 98); } g.closePath(); });
     if (e.term && near(e.term.x, e.term.y, 30)) softShadow(g, k, 5, 3, 4, 'rgba(6,4,2,.6)', () => g.rect(e.term.x - 11, e.term.y - 9, 22, 18)); }
   for (const t of w.terminals) if (near(t.x, t.y, 80)) softShadow(g, k, 7, 0, 0, 'rgba(4,3,3,.5)', () => g.rect(t.x - 42, t.y - 42, 84, 84)); // AO grime ring under the pads
-  { const e = w.extract; if (near(e.x, e.y, 150)) softShadow(g, k, 10, 0, 0, 'rgba(4,3,3,.5)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 104, e.y + Math.sin(a) * 104); } g.closePath(); }); }
+  for (const e of w.pads || [w.extract]) { if (near(e.x, e.y, 150)) softShadow(g, k, 10, 0, 0, 'rgba(4,3,3,.5)', () => { for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; g.lineTo(e.x + Math.cos(a) * 104, e.y + Math.sin(a) * 104); } g.closePath(); }); }
   for (const pr of w.props) if (near(pr.x, pr.y, 70)) softShadow(g, k, 8, 0, 0, 'rgba(4,3,3,.4)', () => g.arc(pr.x, pr.y, pr.kind === 'bunker' ? 30 : 20, 0, TAU));
   for (const n of w.nests) if (n.holes) for (const h of n.holes) if (near(h.x, h.y, 60)) softShadow(g, k, 10, 0, 0, 'rgba(4,3,3,.55)', () => g.arc(h.x, h.y, h.r * 1.7, 0, TAU)); // grime where the mounds meet the ground
   if (w.scars) for (const s of w.scars) if (near(s.x, s.y, s.r * 1.5)) stampScar(g, s, PT);
@@ -691,7 +691,8 @@ function drawGround(w, vis, L, T, R, B) {
   const top = Math.floor((T - 1) / S), bottom = Math.floor((B + 1) / S);
   // The first view is baked at once (under the drop intro); after that tiles are baked as jobs a step at a time (bakeTileStep),
   // so a tile never costs more than one masked material layer per step. A tile still in the oven shows the bare base material.
-  const first = GT.map.size === 0;
+  // Behind the briefing (2.5D) nothing is baked at once: leafing through the planets would freeze on every one. The drop starts a fresh world.
+  const first = GT.map.size === 0 && !(rel && G.state === 'menu');
   GT.frame++;
   let urgent = null, ud = Infinity, refresh = null, rd = Infinity;
   if (first && rel && G.intro) { // 2.5D: the drop starts high and wide, so the ground it lands on is baked with the first view, under the black
@@ -729,7 +730,7 @@ function drawGround(w, vis, L, T, R, B) {
       }
     }
   }
-  if (rel && first) t25Bare();
+  if (rel && first) { T25R.bare = null; t25Bare(); } // one made behind the briefing had no tiles to take its colour from
   if (rel) t25Marks(w);
   // Keep the prefetch area warm; pick the missing tile nearest to where the camera will be.
   let ahead = null, ad = Infinity;
@@ -1287,15 +1288,16 @@ function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the 
 }
 /* sprite offsets from hitReact / the skitter bite (04-entities): a jolt back along the hit, a wobble while staggered, a
    rear-back and snap forward for the bite. Shared object, read at once. */
-const JOLT = { x: 0, y: 0, r: 0, sx: 1, sy: 1 };
+const JOLT = { x: 0, y: 0, z: 0, r: 0, sx: 1, sy: 1, f: 0, s: 0 }; // z up; f, s: the shove in the body's own frame, as a share of R (hitPose, 04n-hits)
 function bugJolt(a, R) {
-  const J = JOLT; J.x = J.y = J.r = 0; J.sx = J.sy = 1;
-  const big = (a.d && a.d.hvy) || a.type === 'brute' || a.type === 'charger' || a.type === 'titan';
-  if (a.jolt > 0) { const k = a.jolt / 0.09, m = R * (big ? 0.07 : 0.26) * k; J.x += a.jx * m; J.y += a.jy * m; J.sx = 1 - 0.08 * k; J.sy = 1 + 0.06 * k; }
-  if (a.stag > 0) J.r = Math.sin(G.t * 40) * 0.12;
+  if (a.dk) return a.dk; // dying: posed by killPose (04n-kills)
+  const J = JOLT; J.x = J.y = J.z = J.r = J.f = J.s = 0; J.sx = J.sy = 1;
+  hitPose(a, R, J);
+  if (a.stag > 0) J.r += Math.sin(G.t * 40) * 0.12 * Math.min(1, a.stag / 0.12);
   const c = Math.cos(a.ang), sn = Math.sin(a.ang);
   if (a.bite > 0) { const m = -R * 0.22 * (1 - a.bite / 0.16); J.x += c * m; J.y += sn * m; J.sy *= 1.06; }
   else if (a.lunge > 0) { const m = R * 0.45 * (a.lunge / 0.12); J.x += c * m; J.y += sn * m; J.sx *= 1.1; }
+  blaJolt(a, J, R); // ducking, rocking, scrambling up (04n-blast)
   return J;
 }
 function drawAlien(a) {
@@ -1366,7 +1368,7 @@ function drawAlienMarks(a, jo) {
     ctx.strokeStyle = 'rgba(110,150,190,.55)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, R * 1.4, -1, 1); ctx.stroke();
     ctx.strokeStyle = '#d6dee8'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
   }
-  if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
+  if (a.stun > 0 && !blaDown(a)) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
   if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max) bar(a.x, a.y - a.r - 14, 44, a.hp / a.max, '#ff6b4a');
   if (t === 'titan') {
     bar(a.x, a.y - a.r - 24, 140, a.hp / a.max, '#ffb21e');
@@ -1408,7 +1410,8 @@ function drawFlyer(a) {
   bugCheck();
   const ga0 = ctx.globalAlpha, t = 'flyer', R = a.r, h = a.h || 0, vs = BUG_VS[t], dive = a.state === 2;
   const s = (a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1) * (1 + h / 260); // a little bigger the higher (closer) it is
-  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang); ctx.scale(s * vs, s * vs); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const jo = bugJolt(a, R);
+  ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y - jo.z * 0.6); ctx.rotate(a.ang + jo.r); ctx.scale(s * vs * jo.sx, s * vs * jo.sy); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const lf = bugLegFrame(t, R, 0); ctx.drawImage(lf, -lf.e * R * 0.7, -lf.e * R * 0.7, lf.e * 1.4 * R, lf.e * 1.4 * R); // legs tucked in flight
   const ph = G.t * (dive ? 14 : a.state === 1 ? 40 : 30) + a.leg * 7, fl = dive ? 0.45 : 0.3 + 0.7 * Math.abs(Math.cos(ph)); // diving: wings swept back
   for (let ghost = 1; ghost >= 0; ghost--) { // a faint motion ghost of the last wingbeat, then the wings
@@ -1432,7 +1435,7 @@ function drawFlyer(a) {
   if (a.state === 1 && Math.sin(G.t * 40) > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,110,50,.35)'; bE(ctx, -R * 0.4, 0, R * 1.3, R * 0.6); ctx.fill(); ctx.globalCompositeOperation = go; } // screeching
   if (a.burn > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,30,' + (0.25 + 0.15 * Math.sin(G.t * 25 + a.leg * 7)) + ')'; bE(ctx, -R * 0.5, 0, R * 1.2, R * 0.6); ctx.fill(); ctx.globalCompositeOperation = go; }
   ctx.restore();
-  if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
+  if (a.stun > 0 && !blaDown(a)) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
   ctx.globalAlpha = ga0;
 }
 /* Undertone underground: a dirt mound that ripples along; swelling (about to burst) it grows, cracks and glows */
@@ -1489,11 +1492,12 @@ function bugCorpse(type, R) {
 }
 /* a corpse slides along its killing blow (corpseKick in 04-entities) and settles: pure in age, so nothing to update */
 function drawCorpse(d) {
+  if (killDraw(d)) return; // still going down (04n-kills)
   if (P25.on && sw25Hook(sw25Corpse, d, v25Z(d))) return; // 2.5D view (07q-swarm25)
   if (V25.on && ti25WreckHook(d)) return; // Tithe wrecks (07s-tithe25)
   if (d.body) { drawBody25(d); return; } // thrown bodies on maps with heights (04k)
   if (!d.vx && !d.vy) { drawCorpse0(d); return; }
-  const f = (1 - Math.exp(-9 * Math.min(G.t - d.t0, 1))) / 9, r0 = d.rot;
+  const f = killSlide(d), r0 = d.rot;
   d.rot = r0 + d.spin * f; ctx.save(); ctx.translate(d.vx * f, d.vy * f);
   drawCorpse0(d);
   ctx.restore(); d.rot = r0;

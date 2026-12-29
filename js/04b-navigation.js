@@ -10,6 +10,7 @@ function navBegin() {
   const w = G.world, solids = NAV.solids, danger = NAV.danger;
   solids.length = danger.length = 0;
   for (const q of w.pois || []) solids.push({ x: q.x, y: q.y, r: POI_DEF[q.k].solid });
+  for (const q of mxSolid(w)) solids.push({ x: q[0], y: q[1], r: q[2] }); // 06f
   if (w.evac) solids.push({ x: w.evac.x, y: w.evac.y, r: 46 });
   if (w.heart && !w.heart.dead) solids.push(w.heart);
   for (const sh of G.shields) solids.push(sh);

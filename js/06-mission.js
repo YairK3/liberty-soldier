@@ -21,7 +21,7 @@ function startMission(level) {
   G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
   falconReset(); walkerReset(); roverReset();
-  falconReset(); walkerReset(); empReset(); arsReset();
+  falconReset(); walkerReset(); empReset(); arsReset(); gearRun('reset');
   G.fires.length = 0; G.gas.length = 0; G.arcs.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
   if (!SAVE.loadout) SAVE.loadout = DEFAULT_LOADOUT.slice();
   G.bonus = {};
@@ -107,9 +107,10 @@ function groundType() {
 
 // The Heron signal brings in fresh squads even after every nest is sealed.
 // Enter on foot outside the camera, never through the detection-only breach system.
-function extractionWave(push = 1) {
-  const w = G.world, pad = w.extract, p = G.player;
-  const count = G.diff.extractWave + Math.floor(lvlScale(G.level) / 2);
+// o (06g-exits): dirs = bearings to come in on, mul / count = size, ok(x, y) = ground they may use, pad = where to, hunt = already after you
+function extractionWave(push = 1, o = {}) {
+  const w = G.world, pad = o.pad || w.extract, p = G.player, dirs = o.dirs && o.dirs.length ? o.dirs : null;
+  const count = o.count || Math.max(3, Math.round((G.diff.extractWave + Math.floor(lvlScale(G.level) / 2)) * (o.mul || 1)));
   const lanes = [], base = Math.atan2(w.H / 2 - pad.y, w.W / 2 - pad.x);
   // Search the near off-screen ring first, then widen for long-range
   // zoom or unusually large windows. Prefer clear lanes on different bearings.
@@ -117,10 +118,12 @@ function extractionWave(push = 1) {
     for (let i = 0; i < 24; i++) {
       const angle = base + (i * 5 + push * 2.5) * TAU / 24;
       const x = pad.x + Math.cos(angle) * radius, y = pad.y + Math.sin(angle) * radius;
-      if (inView(x, y, 90) || !freeSpot(x, y, 78) || d2(x, y, p.x, p.y) < 510 ** 2) continue;
+      if (inView(x, y, 90) || !freeSpot(x, y, 78) || d2(x, y, p.x, p.y) < 510 ** 2 || (o.ok && !o.ok(x, y))) continue;
+      const off = dirs ? Math.min(...dirs.map(q => Math.abs(angDiff(q, angle)))) : 0;
+      if (off > 0.6 && radius < 1280) continue; // from the announced side, unless there is no way in there
       if (lanes.some(q => d2(q.x, q.y, x, y) < 170 ** 2)) continue;
       const clear = lineOfSight(x, y, pad.x, pad.y);
-      lanes.push({ x, y, angle, score: radius + (clear ? 0 : 260) });
+      lanes.push({ x, y, angle, off, score: radius + (clear ? 0 : 260) + off * 700 });
     }
     if (lanes.length >= 6) break;
   }
@@ -128,14 +131,14 @@ function extractionWave(push = 1) {
   const target = {x:pad.x, y:pad.y};
   let sent = 0;
   for (; lanes.length && sent < count; sent++) {
-    const lane = lanes[Math.floor(sent / 5) % Math.min(6, lanes.length)];
+    const lane = dirs ? exLane(lanes, dirs, sent) : lanes[Math.floor(sent / 5) % Math.min(6, lanes.length)];
     const a0 = sent * 2.4, r = 16 + (sent % 3) * 12;
     const x = lane.x + Math.cos(a0) * r, y = lane.y + Math.sin(a0) * r;
     // Ground roles are translated by spawnAlien into the planet's faction.
     const type = push === 1 ? (sent % 5 === 4 ? 'hunter' : 'skitter') :
       push === 2 ? (sent % 4 === 0 ? (w.faction === MACH_ID && (G.level < 4 || sent % 8) ? 'skitter' : w.faction === MACH_ID ? 'spewer' : 'spitter') : sent % 2 ? 'hunter' : 'skitter') :
       sent === 0 ? 'brute' : sent % 3 ? 'hunter' : 'skitter';
-    const a = spawnAlien(type, x, y, false, true);
+    const a = spawnAlien(type, x, y, !!o.hunt, true);
     if (!a) break; // the hard population cap still wins on a crowded map
     a.emerge = 0; a.rally = target; a.push = push;
   }
@@ -259,15 +262,7 @@ function updateMission(dt) {
     }
   }
   // extraction
-  if (G.extractT >= 0) {
-    const before = G.extractT;
-    G.extractT -= dt;
-    // One push midway to approach, then a final push as the Heron arrives.
-    if (before > 35 && G.extractT <= 35) extractionWave(2);
-    if (before > 10 && G.extractT <= 10) extractionWave(3);
-    if (G.extractT <= 10 && !G.shuttle) { G.shuttle = { t: 0, state: 'approach', board: 0, ramp: 0, x: w.extract.x - 1500, y: w.extract.y - 500, h: 600 }; msg('Heron on approach', '#ffd23c'); AU.play('heron', 0, w.extract.x, w.extract.y); }
-    if (G.extractT <= 0) { G.extractT = -1; G.shuttle.state = 'wait'; msg('Heron landed. Board the ramp!', '#ffd23c'); }
-  }
+  exTick(dt); // 06g-exits: the call, the waves, the countdown, the way each mission ends
   if (G.shuttle) updateHeron(dt);
   updateObjectives(dt);
   updateBreaches(dt);
@@ -378,6 +373,7 @@ function updateHazard(dt) {
 function updateHeron(dt) {
   const s = G.shuttle, e = G.world.extract, p = G.player;
   s.t += dt;
+  if (exHeron(s, dt)) return; // breaking off, passing over (06g-exits)
   const ease = f => f * f * (3 - 2 * f);
   if (s.state === 'approach') {
     const f = clamp((10 - G.extractT) / 7, 0, 1), k = ease(f);
@@ -401,9 +397,9 @@ function updateHeron(dt) {
     }
   }
   if (s.state === 'wait') {
-    s.h = 0; s.ramp = Math.min(1, s.ramp + dt / 0.6);
+    s.h = 0; s.ramp = s.shut ? 0 : Math.min(1, s.ramp + dt / 0.6);
     const rx = e.x - 62 - 17, ry = e.y; // ramp centre
-    const on = !p.dead && p.dropT <= 0 && !G.result && Math.abs(p.x - rx) < 24 && Math.abs(p.y - ry) < 20;
+    const on = !s.shut && !p.dead && p.dropT <= 0 && !G.result && Math.abs(p.x - rx) < 24 && Math.abs(p.y - ry) < 20;
     if (on) { s.board += dt; if (s.board >= 1) { s.state = 'leave'; s.t = 0; G.result = 'win'; G.overT = 3; msg('Extracted!', '#7dff8a'); AU.play('done'); } }
     else s.board = 0;
   } else if (s.state === 'leave') { s.ramp = Math.max(0, s.ramp - dt * 2); s.h = s.t * s.t * 160; s.x = e.x + s.t * s.t * 220; }
@@ -504,7 +500,7 @@ const TUT_STEPS = [
       t.targets = [tutTarget(48, 0)].filter(Boolean); msg('Press V to melee it', '#ffd23c'); return !t.targets.length;
     } },
   { text: () => 'Reload: <kbd>R</kbd>', done: t => G.player.reloadT > 0 || t.reloaded || curWeapon().ammo === curWeapon().def.mag },
-  { text: () => 'Grenade: <kbd>G</kbd>', done: t => G.player.nades < t.nades0 },
+  { text: () => 'Grenade: <kbd>G</kbd> · hold it to aim', done: t => G.player.nades < t.nades0 },
   { text: () => { const c = tutCallin(); return 'Stratagem: ' + (SAVE.acc.sticky ? 'tap' : 'hold') + ' <kbd>Space</kbd>, type <span class="code">' + arrowsHtml(c.code) + '</span> (' + c.name + ')'; },
     start: () => { // loan a fresh non-offensive code even on a strike-only loadout
       G.active = [CALLIN_BY_ID.resupply, ...G.active.filter(c => c.id !== 'resupply')];

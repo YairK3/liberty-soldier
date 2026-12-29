@@ -21,7 +21,7 @@ const server = createServer(async (req, res) => {
   let body; try { body = await readFile(join(ROOT, p)); } catch { if (process.env.LOG404) console.error("404", p); res.writeHead(404).end(); return; } res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(body);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
+const URL_GAME = `http://127.0.0.1:${server.address().port}/?view=top`; // its numbers are for the flat top-down view
 const failures = [], errors = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
 { // all js files share one global scope: a second function with the same name silently replaces the first (hexRgb is old and its two versions print the same)
@@ -198,7 +198,7 @@ try {
       const o = {}, keep = { armour: SAVE.armour, unlocked: SAVE.unlocked && SAVE.unlocked.slice() };
       o.def = sanitizeSave({}).armour === DEFAULT_ARMOUR && sanitizeSave({ armour: 5 }).armour === DEFAULT_ARMOUR;
       const w = ARMOUR_WT[ARMOUR_BY_ID[DEFAULT_ARMOUR].wt]; o.neutral = w.spd === 1 && w.stam === 1 && w.dmg === 1 && ARMOUR_BY_ID[DEFAULT_ARMOUR].pas === 'none';
-      o.valid = ARMOURS.every(a => ARMOUR_WT[a.wt] && ARMOUR_PAS[a.pas] && /^#[0-9a-f]{6}$/i.test(a.col)) && ['light', 'medium', 'heavy'].every(k => ARMOURS.filter(a => a.wt === k).length === 2);
+      o.valid = ARMOURS.every(a => ARMOUR_WT[a.wt] && ARMOUR_PAS[a.pas] && /^#[0-9a-f]{6}$/i.test(a.col)) && ['light', 'medium', 'heavy'].every(k => ARMOURS.filter(a => a.wt === k).length >= 2);
       o.noClash = ARMOURS.every(a => !CALLIN_BY_ID[a.id] && !WEAPONS[a.id]);
       isUnlocked('x'); SAVE.unlocked = SAVE.unlocked.filter(id => id !== 'bulwark'); SAVE.armour = 'bulwark'; o.lockedFalls = armourId() === DEFAULT_ARMOUR;
       SAVE.armour = 'nope'; o.badFalls = armourId() === DEFAULT_ARMOUR;
@@ -211,7 +211,7 @@ try {
       return o;
     });
     check(r.def && r.neutral, 'the default armour is the Oath Line with no stat change or passive');
-    check(r.valid && r.noClash, 'six armour sets, two per weight class, with valid passives, colours and unique ids');
+    check(r.valid && r.noClash, 'armour sets in every weight class, with valid passives, colours and unique ids');
     check(r.lockedFalls && r.badFalls, 'a locked or unknown armour falls back to the default');
     check(r.nades === 2 && r.stims === 2, 'Bandolier gives +2 grenades and Field Kit +2 stims');
     check(r.heavy && r.light, 'heavy is slower and tougher, light faster and frailer');
@@ -1114,7 +1114,7 @@ try {
       const o = { gen: [], free: true };
       for (let L = 1; L <= 40; L++) {
         const w = genWorld(L), w2 = genWorld(L), ks = w.pois.map(q => q.k); G.world = w;
-        if (!['battery', 'mast', 'vault'].every(k => ks.includes(k)) || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
+        if (['mast', ...sitePlan(L).old].sort().join() !== ks.slice().sort().join() || w.pois[0].k !== 'mast' || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
         { const m = w.pois.find(q => q.k === 'mast'), d = m && Math.hypot(m.x - w.start.x, m.y - w.start.y); if (!m || d > RADAR_NEAR[1] * 2.5) o.far = (o.far || []).concat(L + ':' + (d | 0)); }
         for (const q of w.pois) { if (!freeSpot(q.x, q.y, 40)) o.free = false; if (q.shells && (q.shells.length !== SHELLS || q.shells.some(s => !freeSpot(s.x, s.y, 12)))) o.free = false; }
       }
@@ -1148,11 +1148,11 @@ try {
       o.code6 = G.termPanel && G.termPanel.t === v2 && v2.code.length === 6;
       for (const d of v2.code) termArrow(d); updatePoi(0.016, true); o.codeOpen = v2.open;
       // Tithe maps get sites too
-      window.__faction = 'tithe'; startMission(5); o.tithe = G.faction === MACH_ID && G.world.pois.length >= 3; delete window.__faction;
+      window.__faction = 'tithe'; startMission(5); o.tithe = G.faction === MACH_ID && G.world.pois.length + G.world.sites.length >= 3; delete window.__faction;
       G.result = null; startMission(1); G.state = 'menu';
       return o;
     });
-    check(r.gen.length === 0 && r.free, 'every map has a gun battery, a radar tower and a strongbox on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
+    check(r.gen.length === 0 && r.free, 'every map has the radar tower and the older sites its plan names (06h sitePlan) on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
     check(!r.far, 'the radar tower stands near the landing zone on every map' + (r.far ? ' ' + r.far : ''));
     check(r.code, 'the Battery Salvo code is unique and no other code is a prefix of it, or it of them');
     check(r.hidden && r.found, 'sites start hidden and are found by walking near them; the radar tower is marked from the start');
@@ -1506,7 +1506,7 @@ try {
       a = land(H); o.snapHush = a.sus === 0;
       // firing for real marks rounds loud or not from the fitted muzzle
       const shoot = d => { shotsClear(); G.noise = 0; for (const b of BULLETS) b.on = false; const w0 = p.weapons[0]; p.cur = 0; w0.def = d; w0.ammo = 5; p.fireT = 0; p.reloadT = 0; p.sprint = false; mouse.down = true; mouse.consumed = false; updatePlayer(1 / 60); mouse.down = false; const b = BULLETS.find(b => b.on); return { loud: b && b.loud, fr: SHOTS.fr }; };
-      G.aliens.length = 0; const s1r = shoot(R), s1h = shoot(H);
+      G.aliens.length = 0; MEL.t = 9; const s1r = shoot(R), s1h = shoot(H); // the melee swing from above is over: it holds the gun (04n-melee)
       o.fire = s1r.loud === true && s1r.fr > 0 && s1h.loud === false && s1h.fr === 0;
       for (const b of BULLETS) b.on = false; shotsClear();
       G.aliens.length = 0; window.__faction = undefined; startMission(1); G.state = 'menu';
