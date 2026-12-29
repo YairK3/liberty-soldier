@@ -13,6 +13,10 @@ function missionClear(w, x, y, r) {
   for (const o of w.pois || []) if (hits(o, POI_DEF[o.k].solid)) return false;
   for (const n of w.nests) if ((n.fab || n.spire) && d2(x, y, n.x, n.y) < (n.r + r) ** 2) return false;
   for (const o of w.pools) if (hits(o, o.r + 4)) return false;
+  if (w === G.world) for (const o of w.outposts || []) { // enemy sites and fort walls (06e)
+    if (o.k !== 'fort') { if (hits(o, OUT_DEF[o.k].solid)) return false; continue; }
+    for (const s of o.walls || []) if (h25SegDist(x, y, s.x0, s.y0, s.x1, s.y1) < r + 7) return false;
+  }
   if (w === G.world) for (const e of EMP.list) if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return false;
   return true;
 }

@@ -1659,6 +1659,44 @@ try {
     check(Object.values(pursuit).every(Boolean), 'Tithe warning, last seen position and reacquisition ' + JSON.stringify(pursuit));
   }
 
+  // ===== Fort walls: enemies use the gate, vehicles stay outside the walls =====
+  {
+    const r = await page.evaluate(() => {
+      const o = { far: [], through: [] }, hurt = hurtPlayer; hurtPlayer = () => {};
+      for (const fac of ['bugs', 'tithe']) { window.__faction = fac; for (const side of ['in', 'out']) {
+        startMission(5); G.state = 'play'; G.intro = null; G.hz = null; G.tut = null; G.colossi = [];
+        const w = G.world, p = G.player, q = w.outposts.find(f => f.k === 'fort'), n = [[0, -1], [1, 0], [0, 1], [-1, 0]][q.gap];
+        // the soldier in the yard, the pack behind the back wall; then the other way round
+        const inX = q.x + n[0] * 20, inY = q.y + n[1] * 20, outX = q.x - n[0] * (q.R + 60), outY = q.y - n[1] * (q.R + 60), px = side === 'in' ? inX : outX, py = side === 'in' ? inY : outY;
+        G.aliens.length = 0; p.dropT = 0; const pack = [];
+        for (let i = 0; i < 4; i++) {
+          const a = spawnAlien(fac === 'bugs' ? ['skitter', 'hunter', 'brute', 'charger'][i] : ['shear', 'bailiff', 'shear', 'assessor'][i], (side === 'in' ? outX : inX) + (i % 2) * 44 - 22, (side === 'in' ? outY : inY) + (i >> 1) * 44 - 22, true, true);
+          a.emerge = 0; a.hp = a.max = 1e6; pack.push(a);
+        }
+        const got = new Set();
+        for (let k = 0; k < 60 * 25 && got.size < 4; k++) {
+          p.x = px; p.y = py; p.hp = 100; p.ragT = p.diveT = 0; G.stop = 0;
+          for (const m of w.nests) m.spawnT = 9;
+          for (const a of G.aliens) if (!pack.includes(a)) a.hp = 0;
+          simulationStep();
+          for (const a of pack) if (a.type === 'bailiff' || a.type === 'assessor' ? a.hp > 0 : d2(a.x, a.y, px, py) < (a.r + p.r + 40) ** 2) got.add(a); // shooters may fire over the walls
+        }
+        for (const a of pack) if (!got.has(a)) o.far.push(fac + ' ' + side + ' ' + a.type);
+        if (side === 'in') for (const kind of ['walker', 'rover']) { // straight at the back wall from inside
+          G.aliens.length = 0; p.x = q.x; p.y = q.y;
+          const v = (kind === 'walker' ? spawnWalker : spawnRover)(q.x, q.y); v.deploy = 0; interact();
+          const key = n[0] ? (n[0] > 0 ? 'KeyA' : 'KeyD') : n[1] > 0 ? 'KeyW' : 'KeyS', aboard = !!(p.mech || p.car); let out = false;
+          for (let k = 0; k < 150; k++) { keys[key] = true; G.aliens.length = 0; simulationStep(); if (Math.max(Math.abs(v.x - q.x), Math.abs(v.y - q.y)) > q.R) out = true; }
+          keys[key] = false;
+          if (out || !aboard || d2(v.x, v.y, q.x, q.y) < 20 ** 2) o.through.push(fac + ' ' + kind);
+          if (p.mech) exitWalker(p); if (p.car) roverKey('KeyE'); G.walkers.length = G.rovers.length = 0;
+        }
+      } }
+      window.__faction = undefined; hurtPlayer = hurt; G.state = 'menu'; return o;
+    });
+    check(!r.far.length, 'enemies behind a fort wall come round through the gate' + (r.far.length ? ': ' + r.far.join(', ') : ''));
+    check(!r.through.length, 'a walker and a rover are stopped by fort walls' + (r.through.length ? ': ' + r.through.join(', ') : ''));
+  }
   await page.evaluate(() => { CODA_ON = true; }); // round-6 blocks were written with the Coda on
   console.log('Colossi (04i-colossi)');
   {

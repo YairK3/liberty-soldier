@@ -18,7 +18,7 @@ function startMission(level) {
   stealthReset(); STL.detector = STL.td = null; STL.pops.length = 0; STL.lostT = -99;
   G.detected = G.quietOptional = false;
   G.quietObjectives = G.takedowns = G.interruptions = G.stealthXP = 0;
-  G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
+  G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = G.shake = G.ca = 0; for (const l of LIGHTS) l.life = 0; D25.CR.length = D25.DEB.length = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
   falconReset(); walkerReset(); roverReset();
   falconReset(); walkerReset(); empReset(); arsReset();
