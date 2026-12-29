@@ -14,6 +14,7 @@ const BRK25 = {
   LITTER: 900, DONE: 900, // what is remembered for the tiles
   G: 900,                 // gravity
   BIG: 60,                // rocks above this only crack and shed pieces
+  warm: null, todo: [], wn: 0, making: new Map(),
   P: [], sheets: [], cracked: [], info: new Map(), cut: new Map(), char: new Map(), sil: new Map(), marks: new Map(),
   kit: { // the planet's own sheets: boulders for big stones, litter for small ones (its cells by kind)
     ash: { rock: 'rocks', lit: 'p25-litter', stones: [0, 1, 2, 3, 4, 5, 6], wood: [10, 11, 12], hot: true },
@@ -38,7 +39,7 @@ function brk25Blast(x, y, r, dmg, kind, bz) { // explode(): a blast at x, y (bz 
   brk25W(w).q.push({ x, y, r, dmg, kind });
 }
 function brk25Tick(dt) { // updateEffects
-  const w = G.world; if (!w || !t25World(w)) return; if (!w.brk25 && !G.fires.length && !brk25Crushers()) return;
+  const w = G.world; if (!w || !t25World(w)) return; if (t25Ready(w)) brk25Warm(w); if (!w.brk25 && !G.fires.length && !brk25Crushers()) return;
   const B = brk25W(w), mr = Math.random; Math.random = B.rnd; // the shared effect helpers draw from this stream while we use them
   try {
     B.t += dt;
@@ -111,14 +112,20 @@ function brk25Puff(w, B, x, y, R, n) { // a burst in the colour of the ground
 }
 
 /* the sprite cut up: pieces of a Voronoi pattern with jagged edges, the same for both sides of a crack */
-function brk25Info(n, i) { // where the picture is inside its cell, from a small copy
-  const key = n + i; let o = BRK25.info.get(key); if (o) return o; const im = pimg(t25Im(n).c); if (!im) return null;
-  const S = T25S[n], M = 40, c = document.createElement('canvas'); c.width = c.height = M; const g = c.getContext('2d', { willReadFrequently: true });
-  g.imageSmoothingQuality = 'high'; g.drawImage(im, (i % S.cols) * S.c[0], ((i / S.cols) | 0) * S.c[1], S.c[0], S.c[1], 0, 0, M, M);
-  const D = g.getImageData(0, 0, M, M).data, on = []; let x0 = M, y0 = M, x1 = 0, y1 = 0, cr = 0, cg = 0, cb = 0;
-  for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) { const p = (x + y * M) * 4; if (D[p + 3] < 130) continue; on.push([(x + 0.5) / M * S.c[0], (y + 0.5) / M * S.c[1]]); cr += D[p]; cg += D[p + 1]; cb += D[p + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (!on.length) return null; const m = on.length;
-  o = { on, x0: x0 / M * S.c[0], y0: y0 / M * S.c[1], x1: (x1 + 1) / M * S.c[0], y1: (y1 + 1) / M * S.c[1], col: [cr / m, cg / m, cb / m] }; BRK25.info.set(key, o); return o;
+function brk25Info(n, i) { // where the picture is inside its cell, from a small copy of the whole sheet (read back once)
+  let a = BRK25.info.get(n); if (!a) { a = brk25Sheet(n); if (!a) return null; BRK25.info.set(n, a); } return a[i];
+}
+function brk25Sheet(n) {
+  const im = pimg(t25Im(n).c); if (!im) return null; const S = T25S[n], M = 40, R = Math.ceil(S.v.length / S.cols), W = M * S.cols, c = document.createElement('canvas'); c.width = W; c.height = M * R; const g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'medium'; g.drawImage(im, 0, 0, S.c[0] * S.cols, S.c[1] * R, 0, 0, W, M * R); const D = g.getImageData(0, 0, W, M * R).data;
+  return S.v.map((_, i) => { const ox = (i % S.cols) * M, oy = ((i / S.cols) | 0) * M, on = []; let x0 = M, y0 = M, x1 = 0, y1 = 0, cr = 0, cg = 0, cb = 0;
+    for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) { const p = (ox + x + (oy + y) * W) * 4; if (D[p + 3] < 130) continue; on.push([(x + 0.5) / M * S.c[0], (y + 0.5) / M * S.c[1]]); cr += D[p]; cg += D[p + 1]; cb += D[p + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const m = on.length; return m ? { on, x0: x0 / M * S.c[0], y0: y0 / M * S.c[1], x1: (x1 + 1) / M * S.c[0], y1: (y1 + 1) / M * S.c[1], col: [cr / m, cg / m, cb / m] } : null; });
+}
+function brk25Warm(w) { // the first seconds of a mission: what the first blast needs, a bit a frame
+  if (BRK25.warm !== w) { BRK25.warm = w; BRK25.todo = [...new Set([...w.rocks.map(r => t25Skin(w, r).n), ...t25Deco(w).trees.map(o => o.n || 'p25-tree')])]; const k = w.pal.deco; if (k !== 'ash') for (const m of k === 'frost' ? ['earth', 'melt'] : ['char', 'spore']) for (let v = 0; v < 3; v++) BRK25.todo.push([m, v]); BRK25.todo.reverse(); }
+  const L = BRK25.todo; if (!L.length || (BRK25.wn = (BRK25.wn + 1) % 8)) return; const o = L[L.length - 1];
+  if (Array.isArray(o)) { if (brk25PatchStep(o[0], o[1], 24)) L.pop(); } else { L.pop(); if (!BRK25.info.has(o)) brk25Info(o, 0); }
 }
 function brk25Shards(q) {
   const key = q.n + q.i + ':' + q.seed; let c = BRK25.cut.get(key); if (c) return c; const I = brk25Info(q.n, q.i); if (!I) return null;
@@ -142,7 +149,7 @@ const brk25Path = (g, s, f, ox, oy) => { g.beginPath(); for (const e of s.pts) g
 function brk25Crack(q) { // the cracked picture: the pieces it still has, a little apart, over a dark inside
   const sh = brk25Shards(q), im = pimg(t25Im(q.n).c); if (!sh || !im) return null;
   const S = T25S[q.n], cw = S.c[0], ch = S.c[1], e = Math.min(1, 576 / ch), W = Math.ceil(cw * e), H = Math.ceil(ch * e), sx = (q.i % S.cols) * cw, sy = ((q.i / S.cols) | 0) * ch;
-  let c = null; const L = BRK25.cracked; if (L.length >= 10) { L.sort((a, b) => a.used - b.used); const o = L.shift(); c = o.cv; o.cv = null; }
+  let c = null; const L = BRK25.cracked; if (L.length >= 9) { L.sort((a, b) => a.used - b.used); const o = L.shift(); c = o.cv; o.cv = null; }
   if (!c) c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), sz = Math.max(sh.I.x1 - sh.I.x0, sh.I.y1 - sh.I.y0), keep = sh.list.filter(s => s.lost > q.st), gap = q.st > 1 ? 0.965 : 0.978;
   g.scale(e, e); g.imageSmoothingQuality = 'high'; const pic = () => g.drawImage(im, sx, sy, cw, ch, 0, 0, cw, ch);
   g.save(); g.beginPath(); for (const s of keep) { s.pts.forEach((p, k) => k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); } g.clip(); pic(); g.restore();
@@ -283,7 +290,7 @@ function brk25Charred(n, i) { // burnt black, most leaves gone
   const g = c.getContext('2d'), I = g.getImageData(0, 0, c.width, c.height), D = I.data, W = c.width;
   for (let p = 0; p < D.length; p += 4) { if (!D[p + 3]) continue; const r = D[p], gr = D[p + 1], b = D[p + 2], L = (r * 0.3 + gr * 0.55 + b * 0.15) * 0.3, x = (p / 4) % W, y = (p / 4 / W) | 0, leaf = gr > r * 1.04 && gr > b * 1.12;
     if (leaf && t25Noise(x / 7, y / 7) + 0.4 * t25Noise(x / 2.5, y / 2.5) < 0.98) { D[p + 3] = 0; continue; } D[p] = L * 1.08 + 5; D[p + 1] = L * 0.98 + 4; D[p + 2] = L * 0.92 + 4; }
-  g.putImageData(I, 0, 0); if (BRK25.char.size > 16) BRK25.char.delete(BRK25.char.keys().next().value); BRK25.char.set(key, c); return c;
+  g.putImageData(I, 0, 0); if (BRK25.char.size > 9) BRK25.char.delete(BRK25.char.keys().next().value); BRK25.char.set(key, c); return c;
 }
 function brk25Sil(n, i) { // its soft dark shape, the shadow it lies in
   const key = n + i; let c = BRK25.sil.get(key); if (c) return c; c = brk25Small(n, i, 96); if (!c) return null; const g = c.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#060504'; g.fillRect(0, 0, 999, 999); BRK25.sil.set(key, c); return c;
@@ -360,8 +367,12 @@ function brk25Mark(g, s) { // t25Scar
   const c = brk25Patch(s.b25, s.v), R = s.r * 1.3; g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.globalAlpha = s.b25 === 'earth' ? 0.9 : s.b25 === 'melt' ? 0.88 : s.b25 === 'spore' ? 0.5 : s.hot ? 0.95 : 0.7; g.drawImage(c, -R, -R, R * 2, R * 2); g.restore(); g.globalAlpha = 1;
 }
 function brk25Patch(k, v) { // earth: dark soil thrown out in rays; melt: snow gone, wet ground; char: burnt moss
-  const key = k + v; let c = BRK25.marks.get(key); if (c) return c; const N = 256; c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), I = g.createImageData(N, N), D = I.data, o = v * 37 + (k === 'melt' ? 200 : k === 'char' ? 400 : k === 'spore' ? 600 : 0), sm = t25Sm;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = (x + y * N) * 4, u = (x + 0.5) / N * 2 - 1, w = (y + 0.5) / N * 2 - 1, d = Math.hypot(u, w), a = Math.atan2(w, u), fine = t25Noise(x / 3 + o, y / 3), mid = t25Noise(x / 11 + o, y / 11 + 9), big = t25Noise(x / 34 + o, y / 34 + 5); let al, r, gr, b;
+  const c = BRK25.marks.get(k + v); if (c) return c; while (!brk25PatchStep(k, v, 256)); return BRK25.marks.get(k + v);
+}
+function brk25PatchStep(k, v, rows) { // so many rows more; true when it is done
+  const key = k + v, N = 256; if (BRK25.marks.has(key)) return true; let J = BRK25.making.get(key); if (!J) BRK25.making.set(key, J = { I: new ImageData(N, N), y: 0 });
+  const I = J.I, D = I.data, yy = Math.min(N, J.y + rows), o = v * 37 + (k === 'melt' ? 200 : k === 'char' ? 400 : k === 'spore' ? 600 : 0), sm = t25Sm;
+  for (let y = J.y; y < yy; y++) for (let x = 0; x < N; x++) { const p = (x + y * N) * 4, u = (x + 0.5) / N * 2 - 1, w = (y + 0.5) / N * 2 - 1, d = Math.hypot(u, w), a = Math.atan2(w, u), fine = t25Noise(x / 3 + o, y / 3), mid = t25Noise(x / 11 + o, y / 11 + 9), big = t25Noise(x / 34 + o, y / 34 + 5); let al, r, gr, b;
     if (k === 'earth') { const ca = Math.cos(a), sa = Math.sin(a), ray = t25Noise(ca * 7 + o, sa * 7 + 20) * 0.65 + t25Noise(ca * 19 + o, sa * 19 + 50) * 0.35, len = 0.42 + ray * 0.62, body = 1 - sm(len * 0.62, len, d + (mid - 0.5) * 0.12), clod = sm(0.58, 0.7, fine * 0.6 + mid * 0.5) * (1 - sm(len * 0.9, len * 1.25, d)); al = Math.max(body * (0.4 + 0.6 * sm(0.4, 0.75, fine * 0.7 + mid * 0.5)), clod * 0.85) * (1 - sm(0.9, 1, d)); const q = 0.62 + fine * 0.55 + (mid - 0.5) * 0.5; r = 86 * q; gr = 68 * q; b = 54 * q; }
     else if (k === 'melt') { const e = 0.66 + (big - 0.5) * 0.7 + (mid - 0.5) * 0.25; al = (1 - sm(e - 0.05, e + 0.09, d)) * (0.9 - 0.25 * sm(0.55, 0.8, mid)); const q = 0.7 + fine * 0.45, wet = sm(0.45, 0.7, big); r = 44 * q * (1 - wet * 0.35); gr = 43 * q * (1 - wet * 0.25); b = 42 * q; al *= 1 - sm(0.9, 1, d); }
     else if (k === 'spore') { const ca = Math.cos(a), sa = Math.sin(a), len = 0.45 + 0.6 * t25Noise(ca * 6 + o, sa * 6 + 20); al = (sm(0.5, 0.75, fine * 0.7 + mid * 0.45) * 0.75 + 0.28) * (1 - sm(len * 0.35, len, d)) * (1 - sm(0.9, 1, d)); const q = 0.85 + fine * 0.3; r = 196 * q; gr = 172 * q; b = 112 * q; }
@@ -369,7 +380,7 @@ function brk25Patch(k, v) { // earth: dark soil thrown out in rays; melt: snow g
       const e = 0.62 + (big - 0.5) * 0.7 + (mid - 0.5) * 0.45, burnt = 1 - sm(e - 0.3, e, d + (fine - 0.5) * 0.18), singe = 1 - sm(e, e + 0.2, d + (fine - 0.5) * 0.3), ash = sm(0.56, 0.8, mid + (fine - 0.5) * 0.5) * burnt; al = Math.max(burnt * (0.62 + 0.34 * sm(0.3, 0.6, fine * 0.6 + mid * 0.5)), singe * 0.55) * (1 - sm(0.88, 1, d));
       r = 84 + (24 - 84) * burnt + ash * 92; gr = 56 + (19 - 56) * burnt + ash * 88; b = 26 + (15 - 26) * burnt + ash * 82; }
     D[p] = r; D[p + 1] = gr; D[p + 2] = b; D[p + 3] = Math.max(0, Math.min(1, al)) * 255; }
-  g.putImageData(I, 0, 0); BRK25.marks.set(key, c); return c;
+  J.y = yy; if (yy < N) return false; const c = document.createElement('canvas'); c.width = c.height = N; c.getContext('2d').putImageData(I, 0, 0); BRK25.making.delete(key); BRK25.marks.set(key, c); return true;
 }
 function brk25Smo(B, x, y, r, T) { if (B.smo.length >= BRK25.SMOKE) B.smo.shift(); const s = { x, y, r, t: 0, T, e: B.rnd() * 0.3, p: [] }; for (let i = 0; i < 9; i++) { const a = B.rnd() * TAU, d = Math.sqrt(B.rnd()) * r; s.p.push([x + Math.cos(a) * d, y + Math.sin(a) * d, brk25R(B, 1.5, 4), B.rnd() * 9]); } B.smo.push(s); }
 function brk25Smoulder(w, B, dt) {
