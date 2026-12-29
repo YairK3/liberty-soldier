@@ -328,7 +328,7 @@ function hAt(x, y) { return h25At(x, y); } // the name the camera contract uses 
 const H25D = { cv: null, hf: null };
 function h25Shade(hf, gx0, gy0, gx1, gy1) {
   const { H, M, nx, ny } = hf, g = H25D.cv.getContext('2d');
-  gx0 = Math.max(0, gx0); gy0 = Math.max(0, gy0); gx1 = Math.min(nx - 1, gx1); gy1 = Math.min(ny - 1, gy1);
+  gx0 = Math.max(0, gx0); gy0 = Math.max(0, gy0); gx1 = Math.min(nx - 1, gx1); gy1 = Math.min(ny - 1, gy1); if (gx1 < gx0 || gy1 < gy0) return; // a blast outside the map (the out-of-bounds strike)
   const w = gx1 - gx0 + 1, im = g.createImageData(w, gy1 - gy0 + 1);
   for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
     const k = gx + gy * nx, dx = H[gx < nx - 1 ? k + 1 : k] - H[gx ? k - 1 : k], dy = H[gy < ny - 1 ? k + nx : k] - H[gy ? k - nx : k];
