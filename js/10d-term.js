@@ -172,7 +172,7 @@ const TERM = (() => {
     return (typeof goalTrackHtml === 'function' ? goalTrackHtml() : '') + '<div class="t-cur" data-tip="Samples buy stratagems, gear and ship upgrades. Medals: best result per mission.">' +
       '<span class="tc-c"><span class="t-cur-k">CMN</span>' + glyph('sample-c') + '<b>' + s.c + '</b></span><span class="tc-r"><span class="t-cur-k">RARE</span>' + glyph('sample-r') + '<b>' + s.r + '</b></span>' +
       '<span class="tc-m"><span class="t-cur-k">MEDALS</span>' + glyph('medal') + '<b>' + medals + '</b></span><span class="tc-s"><span class="t-cur-k">SECTOR ' + (SAVE.sector || 1) + '</span><b>' + (SAVE.lib || 0) + '%</b></span></div>' +
-      '<div class="t-rank" data-tip="Veteran rank · ' + (max ? 'max' : r.into + ' / ' + r.need + ' XP') + '"><b>' + (SAVE.prestige ? 'P' + SAVE.prestige + ' · ' : '') + 'Rank ' + r.rank + '</b><small>' + (max ? 'MAX RANK' : Math.round(xp * 100) + '% to next') + '</small><i><u style="width:' + Math.round(xp * 100) + '%"></u></i></div>';
+      awRankTele(r, max, xp); // insignia, rank and title (10g)
   }
   function footHtml() {
     const d = def(), cmp = d.compare && d.compare(st.tab), canBack = st.id !== HOME || (d.canBack && d.canBack(st.tab));

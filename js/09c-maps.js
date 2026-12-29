@@ -253,7 +253,7 @@ function mapPings(c, X, Y, r, f) { // enemies you tagged, and things coming down
 
 /* ---------- minimap ---------- */
 function mapSize() { // the canvas follows the size it has on screen (HUD options, small windows, display scale)
-  const key = HUD_DPR + '|' + VW + '|' + VH + '|' + SAVE.controls.map + '|' + SAVE.controls.hud; if (key === MAPS.sizeKey && mini.width > 1) return;
+  const key = HUD_DPR + '|' + hudK() + '|' + VW + '|' + VH + '|' + SAVE.controls.map + '|' + SAVE.controls.hud; if (key === MAPS.sizeKey && mini.width > 1) return;
   const s = mini.clientWidth; if (!s) return; // hidden: keep the last size
   MAPS.sizeKey = key; MAPS.S = s; MAPS.D = Math.min(3, window.devicePixelRatio || 1); mini.width = mini.height = Math.round(s * MAPS.D);
 }

@@ -119,11 +119,8 @@ function systemsHtml(tab, rookie) {
     '</div></div>' +
     '<div class="t-col"><div class="t-scroll">' +
       TERM.div('Service record', wtPad2(SAVE.wins || 0) + ' wins') +
-      '<div class="t-panel sys-rank">' + TERM.titleBlock(SAVE.prestige ? 'Prestige ' + SAVE.prestige : 'Veteran', 'Rank <b>' + r.rank + '</b>', max ? 'Maximum rank. Prestige to start over with +5% samples.' : (r.need - r.into) + ' XP to rank ' + (r.rank + 1)) +
-        '<div class="sys-xp">' + TERM.ticks(max ? 1 : r.into / r.need, 20) + '<b>' + (max ? 'MAX' : r.into + ' / ' + r.need + ' XP') + '</b></div>' +
+      '<div class="t-panel sys-rank">' + awRankHtml(r, max) + // insignia, title, XP, next perk (10g)
         '<div class="sys-stats">' + TERM.kv('Missions won', SAVE.wins || 0) + TERM.kv('Kills', SAVE.kills || 0) + TERM.kv('Deaths', SAVE.deaths || 0) + TERM.kv('Medals', medals) + '</div>' +
-        TERM.div('Rank perks') +
-        TERM.traits(VET_PERKS.map(p => [p.text + ' <em>R' + wtPad2(p.r) + '</em>', r.rank >= p.r ? '' : 'dim']).concat(SAVE.prestige ? [['+' + SAVE.prestige * 5 + '% samples from prestige <em>P' + wtPad2(SAVE.prestige) + '</em>', '']] : [])) +
         '<button class="t-btn wide' + (max ? ' amber' : ' slate') + ' restart" id="vetPrestige"' + (max ? '' : ' disabled') + ' data-nav><b>' + (max ? 'Prestige · rank 1, +5% samples' : 'Prestige · reach rank ' + VET_MAX) + '</b></button></div>' +
       TERM.div('Save data') + '<div class="sys-list sys-save">' +
         sysRow('Back up', 'Download this browser save as a file', TERM.btn('Export', { kind: 'slate', id: 'svExport', attrs: ' data-tip="Back up your browser save"' })) +
@@ -139,10 +136,13 @@ function sysVolFill(el) { el.style.setProperty('--v', el.value + '%'); }
 TERM.add('systems', {
   title: 'SYSTEMS', short: 'SYSTEM', order: 50,
   glyph: '<path fill-rule="evenodd" d="M10 2h4l.6 2.6 2.2 1 2.3-1.4 2.8 2.8-1.4 2.3 1 2.2L22 10v4l-2.6.6-1 2.2 1.4 2.3-2.8 2.8-2.3-1.4-2.2 1L14 22h-4l-.6-2.6-2.2-1-2.3 1.4-2.8-2.8 1.4-2.3-1-2.2L2 14v-4l2.6-.6 1-2.2-1.4-2.3 2.8-2.8 2.3 1.4 2.2-1zm2 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/>',
-  tabs: [['settings', 'SETTINGS'], ['controls', 'CONTROLS']],
-  alias: { settings: 'settings', controls: 'controls' },
-  render: tab => systemsHtml(tab, isRookie()),
+  tabs: [['settings', 'SETTINGS'], ['controls', 'CONTROLS'], ['awards', 'COMMENDATIONS']],
+  alias: { settings: 'settings', controls: 'controls', awards: 'awards' },
+  cats: tab => (tab === 'awards' ? AW_CATS : null), // 10g-awards.js
+  render: (tab, cat) => (tab === 'awards' ? awardsHtml(cat) : systemsHtml(tab, isRookie())),
   bind(body, tab) {
+    if (tab === 'awards') { awardsBind(body); return; }
+    if ($('awOpen')) $('awOpen').onclick = () => TERM.go('systems', 'awards');
     bindSettings(); // accessibility, volume, prestige, export / import / reset (each guarded by its element)
     bindRestart();
     bindDiffSeg(body);

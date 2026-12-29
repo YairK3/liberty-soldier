@@ -94,7 +94,7 @@ function startMission(level) {
       break;
     }
   }
-  campaignStart();
+  campaignStart(); awardsStart();
   objStart(); machStart(); codaStart();
   buildMinimapBase();
 }
@@ -464,6 +464,7 @@ function endMission() {
   if (SAVE.lib >= 100) { SAVE.lib = 0; SAVE.sector = (SAVE.sector || 1) + 1; G.libDone = true; }
   }
   statBank(win); // personal bests (10g-stats)
+  awardsAfterMission(win); // 10g: commendations and personal bests → G.awards
   opAfterMission(win); // 06e: operation progress and its end bonus (after the war map, which may move SAVE.level)
   saveGame();
   if (!G.daily && !G.range && !G.arcade) communityRecord(win ? 'win' : 'lose');
