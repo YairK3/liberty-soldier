@@ -12,9 +12,9 @@ function suretyTopLoad() { // called by the registry's start hook (04o): only on
 function suretyTopWarm() { for (const n in SUTOP.at) { pimg('sut/' + n); if (SUTOP.at[n].layers.includes('s')) pimg('sut/' + n + '-s'); } }
 
 /* ---------- the pose, shared by both views ---------- */
-const SUP = { body: '', b: 0, bz: 0, sh: -1, sa: 0, fx: 0, fz: 0, f: 0, L: null, jx: 0, jy: 0, hot: 0 };
+const SUPOSE = { body: '', b: 0, bz: 0, sh: -1, sa: 0, fx: 0, fz: 0, f: 0, L: null, jx: 0, jy: 0, hot: 0 };
 function suretyPose(a) {
-  const P = SUP, S = SURETY, k = a.r / SU_U.r0, st = a.state, L = P.L = ti25Gait(a, SU_U), J = bugJolt(a, a.r), D = a.suD || 0; P.jx = J.x; P.jy = J.y; P.hot = 0;
+  const P = SUPOSE, S = SURETY, k = a.r / SU_U.r0, st = a.state, L = P.L = ti25Gait(a, SU_U), J = bugJolt(a, a.r), D = a.suD || 0; P.jx = J.x; P.jy = J.y; P.hot = 0;
   P.f = L.mv < 0.3 ? 8 : ((Math.round(L.dist / 24 * 4) % 8) + 8) % 8; P.bz = SU_BOB[P.f] * k; P.b = 0; P.sh = -1; P.fx = P.fz = 0; P.sa = a.ang;
   if (a.suB) { P.body = st === 3 ? 'raise' : st === 4 || st === 0 && a.atkT > 1 ? 'strike' : 'baton'; P.b = st === 4 ? 5 : 0; P.hot = st === 3 || st === 4 ? 1 : 0;
     if (a.stun > 0) { P.bz -= 3 * k; P.jx += Math.sin(G.t * 9 + a.leg) * 1.4; } return P; } // dazed: sags and sways
@@ -26,7 +26,7 @@ function suretyPose(a) {
   return P;
 }
 const SU_BOB = [-2, -0.9, 0.5, -0.6, -2, -0.9, 0.5, -0.6, -1.4]; // as baked
-const suretyCell = (m, a) => { const p = m.poses[SUP.body]; return p[0] + pl25Yaw(a.ang, p[1]); };
+const suretyCell = (m, a) => { const p = m.poses[SUPOSE.body]; return p[0] + pl25Yaw(a.ang, p[1]); };
 
 /* ---------- 2.5D ---------- */
 function suretyPick(a) { return ti25On() && pl25Ok('su-legs', 'su-body', 'su-shield') ? drawSurety25 : null; }
