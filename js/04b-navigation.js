@@ -144,7 +144,11 @@ function fortRound(a, q, tx, ty) {
     if (!C[i]) continue;
     const d = Math.hypot(X(i) - ax, Y(i) - ay);
     if (d < 14 && !ends(i)) a.fortI = i;
-    if (a.fortI === i && d < 60 && !ends(i) || boxCrossed(ax, ay, X(i), Y(i), h)) continue; // already at this one, or it is behind the fort
+    if (boxCrossed(ax, ay, X(i), Y(i), h)) continue; // behind the fort
+    if (a.fortI === i && d < 60 && !ends(i)) { // turned already: on to the next one, unless it was pushed back so far that the wall hides that one again
+      const j = via(i, (i + 1) % 4) < via(i, (i + 3) % 4) ? (i + 1) % 4 : (i + 3) % 4;
+      if (d < 14 || C[j] && !boxCrossed(ax, ay, X(j), Y(j), h)) continue;
+    }
     const k = d + Math.min(left(i), via(i, (i + 1) % 4), via(i, (i + 3) % 4)) - (X(i) * ay - Y(i) * ax > 0 ? a.side : -a.side) * 8; // a pack splits round both sides
     if (k < cost) { cost = k; best = i; }
   }
@@ -155,6 +159,18 @@ function fortRound(a, q, tx, ty) {
   }
   FORT_VIA.x = q.x + X(best); FORT_VIA.y = q.y + Y(best); return FORT_VIA;
 }
+// Two wide bodies shoulder to shoulder at the gate would hold each other there for good: the one farther from it steps back.
+function gateBusy(a, q, nx, ny, along) {
+  const s = along < q.R ? 1 : -1, mine = Math.hypot(a.x - q.x - nx * q.R, a.y - q.y - ny * q.R);
+  if (mine > 110) return false;
+  for (const b of G.aliens) {
+    if (b === a || b.hp <= 0 || b.r <= 16 || b.d.fly || b.under || b.colo || d2(a.x, a.y, b.x, b.y) > (a.r + b.r + 10) ** 2) continue;
+    if (((b.x - q.x) * nx + (b.y - q.y) * ny < q.R ? 1 : -1) !== s) continue;
+    const his = Math.hypot(b.x - q.x - nx * q.R, b.y - q.y - ny * q.R);
+    if (his < mine - 1e-3 || Math.abs(his - mine) <= 1e-3 && b.side > a.side) return true;
+  }
+  return false;
+}
 function navFort(a, tx, ty) {
   for (const q of G.world.outposts || []) {
     if (q.k !== 'fort' || !q.walls || (Math.abs(a.x - q.x) > q.R + 700 || Math.abs(a.y - q.y) > q.R + 700)) continue;
@@ -164,6 +180,7 @@ function navFort(a, tx, ty) {
     const nx = [0, 1, 0, -1][q.gap], ny = [-1, 0, 1, 0][q.gap], r = Math.min(a.r, ROCK_FEET), off = r + 12; // the gate's direction from the middle
     const along = (a.x - q.x) * nx + (a.y - q.y) * ny, side = Math.abs((a.x - q.x) * ny - (a.y - q.y) * nx);
     const lane = side < Math.max(6, 37 - r) && Math.abs(along - q.R) < off + 14; // in front of the opening
+    if (!lane && a.r > 16 && gateBusy(a, q, nx, ny, along)) { FORT_VIA.x = a.x - nx * (inA ? 40 : -40); FORT_VIA.y = a.y - ny * (inA ? 40 : -40); return FORT_VIA; }
     const d = lane ? (inA ? q.R + off : q.R - off) : (inA ? q.R - off : q.R + off);
     FORT_VIA.x = q.x + nx * d; FORT_VIA.y = q.y + ny * d; return FORT_VIA;
   }
