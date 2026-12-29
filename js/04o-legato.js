@@ -203,7 +203,7 @@ function legSprites() {
       const z = f(i, j), o = (j * S + i) * 4, q = H[j * S + i]; if (q < 0.3) continue;
       const K = S * 0.09, nx = (f(i - 1, j) - f(i + 1, j)) * K, ny = (f(i, j - 1) - f(i, j + 1)) * K, l = 1 / Math.hypot(nx, ny, 1), dl = clamp((-0.5 * nx - 0.62 * ny + 0.62) * l, 0, 1), sp = Math.pow(clamp((-0.34 * nx - 0.46 * ny + 0.82) * l, 0, 1), 46), rim = 1 - clamp((q - 0.36) / 0.3, 0, 1);
       const m = 0.5 + 0.5 * Math.sin(i * 0.13 + 3 * Math.sin(j * 0.07 + v)) * Math.sin(j * 0.11 + v * 2), thick = clamp(z * 1.15 - m * 0.18, 0, 1), L = 0.42 + dl * 0.72 + (nx + ny > 0 ? 0.22 * clamp((nx + ny) * l, 0, 1) : 0); // light also gathers on the far side, as in amber
-      D[o] = Math.min(255, (lerp(236, 178, thick) * L) * (1 - rim * 0.62) + sp * 235); D[o + 1] = Math.min(255, (lerp(150, 86, thick) * L) * (1 - rim * 0.66) + sp * 215); D[o + 2] = Math.min(255, (lerp(44, 12, thick) * L) * (1 - rim * 0.6) + sp * 165); D[o + 3] = 255 * clamp((q - 0.3) / 0.07, 0, 1) * (v === 3 ? 1 : lerp(0.86, 0.96, z));
+      D[o] = Math.min(255, (lerp(206, 124, thick) * L) * (1 - rim * 0.62) + sp * 235); D[o + 1] = Math.min(255, (lerp(136, 70, thick) * L) * (1 - rim * 0.66) + sp * 215); D[o + 2] = Math.min(255, (lerp(38, 10, thick) * L) * (1 - rim * 0.6) + sp * 165); D[o + 3] = 255 * clamp((q - 0.3) / 0.07, 0, 1) * (v === 3 ? 1 : lerp(0.66, 0.9, z));
     }
     g.putImageData(im, 0, 0); LEGR.push(c);
   }
@@ -249,7 +249,7 @@ function legAir(vis) {
 }
 function legLights(L, E, vis) {
   const S = SPECIALS.legato; if (S.n) for (const a of G.aliens) if (a.d.sp === S && a.hp > 0 && vis(a.x, a.y, 160)) {
-    const k = a.state === 1 ? clamp(1 - a.stT / LGT.wind, 0, 1) : a.state === 2 ? 0.6 : 0, T = legTip(a), y = T.y + v25Lift(T.z); L(T.x, y, 60 + 90 * k, '255,170,60', 0.22 + 0.6 * k); if (k > 0) E(T.x, y, 10 + 20 * k, '255,180,70', 0.35 + 0.6 * k); }
+    const k = a.state === 1 ? clamp(1 - a.stT / LGT.wind, 0, 1) : a.state === 2 ? 0.6 : 0, T = legTip(a), y = T.y + v25Lift(T.z); L(T.x, y, 60 + 70 * k, '255,160,60', 0.2 + 0.28 * k); if (k > 0) E(T.x, y, 8 + 8 * k, '255,165,60', 0.2 + 0.3 * k); }
   for (const q of LEG.pt) if (q.t > 0) { const y = q.y + v25Lift(q.z); if (q.burn > 0) { L(q.x, y, q.r * 4, '255,130,40', 0.8 * Math.min(1, q.burn * 2)); E(q.x, y, q.r * 1.3, '255,130,40', 0.6 * Math.min(1, q.burn * 2)); } else L(q.x, y, q.r * 2, '255,170,70', 0.24); } // enough to see them at night
   const s = LEG.sh; if (s) { const y = s.y + v25Lift(s.az); L(s.x, y, 100, '255,180,80', 0.6); E(s.x, y, 15, '255,190,90', 0.7); }
   const n = LEG.sn; if (n) { const p = G.player, z = groundZ(p.x, p.y) + 14; L(p.x, p.y + v25Lift(z), 80, '255,170,70', 0.35); }
