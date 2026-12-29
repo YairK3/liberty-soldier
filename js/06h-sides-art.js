@@ -1,8 +1,8 @@
 /* ===================== side objectives: how they look, in both views (rules: 06h-sides.js) =====================
    Masts, prisoners, the ship, barrels and samples come from baked sheets; fuel tanks, the crust and the hole are drawn once into small
    canvases (siteCv, 06h-sites-art). Everything that stands goes through v25Put. */
-const SDA = { reg: false };
-function sdReg() { if (!SDA.reg && typeof pl25Shadows === 'function') { SDA.reg = true; pl25Shadows('sdDrawBit', 'sdDrawDrum', 'sdDrawLoot', 'sdDrawMast', 'sdDrawMan'); } }
+const SDART = { reg: false };
+function sdReg() { if (!SDART.reg && typeof pl25Shadows === 'function') { SDART.reg = true; pl25Shadows('sdDrawBit', 'sdDrawDrum', 'sdDrawLoot', 'sdDrawMast', 'sdDrawMan'); } }
 const sdSee = (x, y, m) => inView(x, y, m || 80);
 /* an upright picture standing on the ground: canvas origin = its foot */
 function sdUp(key, S, fn, x, y, k = 1, flip) { const c = siteCv(key, S, fn); ctx.save(); v25Up(ctx, x, y, groundZ(x, y)); if (flip) ctx.scale(-1, 1); ctx.drawImage(c, -S / 2 * k, -S / 2 * k, S * k, S * k); ctx.restore(); }
