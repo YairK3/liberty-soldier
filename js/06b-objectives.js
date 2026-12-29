@@ -129,6 +129,7 @@ function objInteract(p) {
   if (m2Interact(p)) return true; // 06c: shelter console, Sunder Charge
   if (qmInteract(p)) return true; // 06e: camp crate
   if (poiInteract(p)) return true; // 06d: mast, wreck, strongbox
+  if (arenaInteract(p)) return true; // 06f: thumpers, supply rack
   if (outInteract(p)) return true; // 06e: tower console, supply crate, demolition charge
   const po = G.world.post;
   if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('beep', 0); return true; }
@@ -365,6 +366,7 @@ function objPoints() {
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
   const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
   coloPoints(out); // 04i
+  arenaPoints(out); // 06f
   outPoints(out); // 06e: found enemy sites (glyphs drawn by outMini / outTactical)
   return out;
 }
@@ -374,6 +376,7 @@ function objMini(c, k, pulse) {
   m2Mini(c, k, pulse); // 06c: colonists, the evac route, the blast zone
   poiMini(c, k, pulse); // 06d: sites (? until found), scanned caches and samples
   outMini(c, k, pulse); // 06e
+  arenaMini(c, k, pulse); // 06f
   for (const q of objPoints()) {
     if (q[5] === 'ping' || q[5] === 'radar' || q[5] === 'out') continue;
     const x = q[0] * k, y = q[1] * k; c.fillStyle = q[2];
@@ -395,6 +398,7 @@ function objTactical(c, ox, oy, k, label, pulse) {
   }
   poiTactical(c, ox, oy, k, label, pulse); // 06d
   outTactical(c, ox, oy, k, label, pulse); // 06e
+  arenaTactical(c, ox, oy, k, label); // 06f
 }
 
 /* ---------- world drawing (under the bugs) ---------- */
@@ -447,6 +451,7 @@ function drawObjectives(vis) {
   drawMissions2(vis); // 06c
   drawPoi(vis); // 06d
   drawOutposts(vis); // 06e
+  drawArena(vis); // 07t
   drawQuick(vis); // 06e
 }
 function drawCell(x, y, s) {
@@ -489,6 +494,7 @@ function objLights(L, E) {
   poiLights(L, E); // 06d
   coloLights(L, E); // 04i
   outLights(L, E); // 06e
+  arenaLights(L, E); // 07t
   qmLights(L, E); // 06e
   const ro = w.roost; if (ro && !ro.dead && !(V25.on && brood25Light('roost', ro, L))) { const pu = 0.75 + 0.25 * Math.sin(t * 2.6 + ro.ph); L(ro.x, ro.y - 40, 190, '255,120,70', 0.5 * pu); E(ro.x + 4, ro.y - 92, 18, '255,150,90', pu); E(ro.x - 6, ro.y - 52, 9, '255,130,70', 0.6 * pu); }
 }

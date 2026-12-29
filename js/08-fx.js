@@ -35,7 +35,7 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, c
     const sp = Math.min(unit ? 1.5 : soft ? 2.6 : 1e9, 1 + ext / d); // the shadow widens with distance from the light
     lg.moveTo(bx + nx * 0.85, by + ny * 0.85); lg.lineTo(bx + ux * ext + nx * sp, by + uy * ext + ny * sp); lg.lineTo(bx + ux * ext - nx * sp, by + uy * ext - ny * sp); lg.lineTo(bx - nx * 0.85, by - ny * 0.85); lg.closePath();
   };
-  if (SHK !== G.t) { SHK = G.t; SHROCKS.length = 0; for (const rk of w.rocks) if (vis(rk.x, rk.y, 700 + rk.r)) SHROCKS.push(rk); } // rocks near the screen, gathered once per frame for every light
+  if (SHK !== G.t) { SHK = G.t; SHROCKS.length = 0; for (const rk of w.rocks) if (vis(rk.x, rk.y, 700 + rk.r)) SHROCKS.push(rk); if (w.arena) for (const rk of w.arena.stones) if (!rk.down) SHROCKS.push(rk); } // rocks near the screen, gathered once per frame for every light
   const pl = G.player;
   for (let pass = 0, np = soft ? 3 : 1; pass < np; pass++) {
     wk = soft ? [1.18, 0.92, 0.66][pass] : 1; lg.globalAlpha = soft ? alpha * 0.5 : alpha;

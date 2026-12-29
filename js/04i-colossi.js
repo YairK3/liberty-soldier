@@ -128,6 +128,7 @@ function coloArmour(a, kx, ky) {
   if (r === 'gun') return [2, 1, 'hit'];
   if (r === 'body') {
     if (B.open > 0) return [1, 1.5, 'crit']; // belly open while it drops troops
+    if (B.brittle > 0) return [1, 1.2, 'crit']; // frozen by a coolant tank (06f)
     const off = Math.abs(angDiff(B.ang, Math.atan2(-ky, -kx)));
     if (off > Math.PI * 0.75) return [2, 1.3, 'crit']; // the hot core at the back: needs a gun that pierces light armour
     return off < Math.PI / 3 ? [4, 1, 'hit'] : [3, 1, 'hit'];
@@ -212,7 +213,7 @@ function updateColossi(dt) {
       }
     }
     bossTick(B, dt);
-    if (B.kind === 'worm') updateWorm(B, dt, p, alive);
+    if (B.kind === 'worm') updateWorm(B, dt, arenaLure(B) || p, alive); // a running thumper draws it (06f)
     else if (B.kind === 'foundry') updateFoundry(B, dt, p, alive);
     else updateFermata(B, dt, p, alive);
     for (const a of B.parts) if (a.hp > 0) n++;
@@ -323,7 +324,7 @@ function bossCard(card) {
   const w = G.world, c = w.colo; if (!c) return '';
   const B = (G.colossi || [])[0], name = 'KILL THE ' + bossName(w).toUpperCase();
   if (c.dead) return card('o ok colo', name, '✔');
-  return card('o colo' + (B && B.awake ? ' act' : ''), name, '', B && B.awake ? 'Final boss · heavy weapons' : 'Final boss · its lair is marked', B && B.hp < B.max ? B.hp / B.max : null);
+  return card('o colo' + (B && B.awake ? ' act' : ''), name, '', arenaHint(B) || B && B.awake ? arenaHint(B) || 'Final boss · heavy weapons' : 'Final boss · its lair is marked', B && B.hp < B.max ? B.hp / B.max : null);
 }
 function bossBrief(objRow) {
   const c = G.world.colo; if (!c) return '';

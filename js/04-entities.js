@@ -1246,6 +1246,7 @@ function updateBullets(dt) {
       if (w.h25 && s25Step(b, sdt)) { dead = b.wall = true; if (!b.blast && !b.flame) { sparkHit(b.x, b.y, b.vx, b.vy, 4); if (b.from === 0) AU.play('stonehit', 0, b.x, b.y); } break; } // 2.5D: cliffs, trench lips, rims (04l)
       if (b.tx != null && (b.tx - b.x) * b.vx + (b.ty - b.y) * b.vy <= 0) { b.x = b.tx; b.y = b.ty; dead = true; break; } // reached the crosshair (armAt)
       if (b.blast && Math.random() < 0.6) part(b.x, b.y, rand(-20, 20), rand(-20, 20), 0.5, 4, 'rgba(200,200,200,.5)', 0.9, 10);
+      if (w.arena && b.from !== 1 && arenaBullet(b)) { dead = true; break; } // coolant tanks (06f)
       if (b.x < 0 || b.y < 0 || b.x > w.W || b.y > w.H || (w.gates && bulletGate(b)) || rockHit(b.x, b.y, 0)) { dead = b.wall = true; if (!b.blast && !b.flame) { sparkHit(b.x, b.y, b.vx, b.vy, 4); if (b.from === 0) AU.play('stonehit', 0, b.x, b.y); } break; }
       if (G.faction === MACH_ID && bulletFab(b)) { dead = true; break; } // fabricator walls
       if (G.faction === MACH_ID && b.from !== 1 && G.machDrops.length && bulletShip(b)) { dead = true; break; } // Tithe dropship hull
@@ -1361,6 +1362,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (G.world.pois) poiBlast(x, y, r, dmg); // strongbox doors, 06d
   if (G.machDrops.length) shipBlast(x, y, r, dmg);
   if (G.world.outposts) outBlast(x, y, r, dmg); // enemy installations, 06e
+  if (G.world.arena) arenaBlast(x, y, r, dmg); // coolant tanks (06f)
   walkerBlast(x, y, r, dmg);
   roverBlast(x, y, r, dmg);
   empBlast(x, y, r, dmg); // walls and emplacements (05c)

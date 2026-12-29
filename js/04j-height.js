@@ -29,6 +29,7 @@ function h25W() { return G.world && G.world.h25; }
 /* ---------- generation ---------- */
 function h25Clear(w) { // key points features must keep away from: [x, y, r, soft]; soft ones may sit on top of a plateau, just not on its edge
   const out = [[w.start.x, w.start.y, 60], [w.extract.x, w.extract.y, w.extract.r || 120]];
+  if (w.arena) out.push([w.arena.x, w.arena.y, w.arena.R]); // 06f: level ground for the boss
   for (const t of w.terminals || []) out.push([t.x, t.y, 60]);
   for (const n of w.nests || []) out.push([n.x, n.y, (n.creepR || 160) * 0.8]);
   for (const c of w.caches || []) out.push([c.x, c.y, 24, 1]);

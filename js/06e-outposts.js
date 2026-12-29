@@ -65,6 +65,7 @@ function genOutposts(w, level) {
     const big = k === 'fort' && forts === 0 && level >= 4, R = big ? 135 : 100;
     for (let i = 0; i < 1500; i++) {
       const x = 320 + rnd() * (W - 640), y = 320 + rnd() * (H - 640), f = i < 400 ? 1 : i < 800 ? 0.8 : i < 1200 ? 0.62 : 0.5; // late tries relax the spacing
+      if (arenaIn(w, x, y, R + 90)) continue; // 06f: the boss arena
       if (d2(x, y, w.start.x, w.start.y) < ((k === 'aa' ? 1350 : 1000) * f) ** 2) continue;
       if (k === 'aa' && d2(x, y, w.extract.x, w.extract.y) < (AA_R + 200) ** 2) continue; // never covers the landing pad
       if (keys.some(q => d2(x, y, q.x, q.y) < (500 * f) ** 2) || w.caches.some(c => d2(x, y, c.x, c.y) < (k === 'fort' ? R + 120 : 200) ** 2)) continue;
