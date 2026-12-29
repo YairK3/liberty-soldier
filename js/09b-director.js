@@ -44,6 +44,7 @@ function dirShot(dt) {
     if (B.kind === 'foundry') return e25Shot(B); // 09b-escheat25
     dirSee(B.x, B.y, 260, 170); return DIR_K.lane;
   }
+  { const m = mxMain(w), f = m && m.shot ? m.shot(w) : 1; if (f < 1) { DIR.why = m.id; return f; } } // 06f: a main objective's own big moments
   const h = G.shuttle; // the Heron on its way in: look up at it, then down with it
   if (h && w.extract && Math.hypot(w.extract.x - p.x, w.extract.y - p.y) < 700) { DIR.why = 'heron'; heronAt(h); dirSee(w.extract.x, w.extract.y, Math.min(620, FP.h + 60), 170); return DIR_K.heron; }
   if ((DIR.scanT -= dt) <= 0) { // a titan (or the Tithe's Assessor Prime) close by gets headroom

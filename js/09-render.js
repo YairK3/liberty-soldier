@@ -94,6 +94,7 @@ function updateZoom(dt) {
       target *= steady;
     }
   }
+  if (!V25.on && G.state === 'play' && p) { const m = mxMain(G.world); if (m && m.shot) target *= m.shot(G.world); } // 06f; in 2.5D the director asks
   if (V25.on) target = dirZoom(target, dt); // director camera (09b): frames pods, bosses and the Heron
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
   SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1) * feelZoom(dt); // feelZoom: hit and recoil pops (04n-feel)
@@ -469,6 +470,7 @@ function draw(dt) {
   if (!V25.on) for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) drawRock(r);
   if (!V25.on && G.player.jumpT > 0 && !G.player.dead) drawPlayer(G.player); // jump pack: he flies over the rocks
   drawColoAir(vis); // 04i: the surfaced worm, the walking factory, the conductor (tall: over the rocks)
+  mxRun('sky', w, vis); // 06f: things high in the air, over the rocks
   // jets
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
