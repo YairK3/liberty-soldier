@@ -1,5 +1,5 @@
 /* ---------- field tips and first-visit pointers ----------
-   Field tips: one short line above the stealth meter the first time something happens in a mission (#hint, hints.css).
+   Field tips: one short line at the foot of #soldierLane, above the stealth meter, the first time something happens in a mission (#hint, hints.css).
    One at a time, each once per save (SAVE.hints.seen), gone the moment you do the thing. In a heavy fight only tips
    with `save` (they get you out of trouble) may show, and one of those may push a calm tip aside; that one comes back
    later unless it was up long enough to read. A new tip needs an entry in HINTS and nothing else.
@@ -78,7 +78,7 @@ function hintTaught(step) { for (const id of HINT_TAUGHT[step] || []) hintSeen(i
 function hintOpen(h) { return !SAVE.hints.seen[h.id] && h.min > (SAVE.hints.vet || 0); }
 function hintEl() {
   let el = $('hint'); if (el) return el;
-  el = document.createElement('div'); el.id = 'hint'; el.setAttribute('role', 'status'); $('hud').appendChild(el); return el;
+  el = document.createElement('div'); el.id = 'hint'; el.setAttribute('role', 'status'); ($('soldierLane') || $('hud')).appendChild(el); return el; // under radio, barks and LOW HP (10h-alerts)
 }
 function hintDraw() {
   const h = HT.cur; HT.pad = BIND.pad;
