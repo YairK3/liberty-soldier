@@ -377,6 +377,7 @@ function draw(dt) {
   // player
   if (!V25.on) drawSoldierLayer(p, vis);
   for (const a of G.aliens) if (a.type === 'flyer' && vis(a.x, a.y, a.r * 3)) drawFlyer(a); // flyers sit above the ground layer
+  if (V25.on) life25Air(); // birds, jellies, puffs (07v-life25)
   if (G.range) drawRange(G.range);
   drawW2Fx(); // charge ring, charge bolts, heat beam
   drawMachAir(vis); // Tithe aim lasers, rockets, dropships

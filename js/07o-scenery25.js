@@ -86,14 +86,14 @@ function t25Deco(w) {
     else if (flat(q.x, q.y, 10)) litter.push({ x: q.x, y: q.y, i: h % T25S['p25-litter'].v.length, k: 0.55 + (h % 11) * 0.06 }); }
   return w.t25d = { trees, litter };
 }
-function t25Tree(o) { const w = G.world, z = t25Z(w, o); t25Sprite(o.n || 'p25-tree', o.i, o.x, o.y, z, o.k, v25Fade(o, o.x, o.y - z * T25R.K, o.r + 12, o.h * o.k), 0.3 + 0.1 * Math.sin(G.t * 2.3 + o.x)); }
+function t25Tree(o) { const w = G.world, z = t25Z(w, o); t25Sprite(o.n || 'p25-tree', o.i, o.x, o.y, z, o.k, v25Fade(o, o.x, o.y - z * T25R.K, o.r + 12, o.h * o.k), 0.3 + 0.1 * Math.sin(G.t * 2.3 + o.x), life25Sway(o)); }
 function t25Queue(vis) { // draw(): what the old layers don't know about
   const w = G.world; if (!V25.on || !t25Ready(w)) return;
   for (const o of t25Deco(w).trees) if (vis(o.x, o.y, 90)) v25Put(t25Tree, o);
   for (const b of w.bones) if (vis(b.x, b.y, b.len)) v25Put(t25Bones, b);
   for (const m of w.maws) if (vis(m.x, m.y, m.r * 3)) for (const o of t25MawParts(m).tent) v25Put(t25Tentacle, o);
   const kit = t25KitOf(w); if (kit.queue) kit.queue(w, vis);
-  marks25Queue(); // 07t-marks25
+  marks25Queue(); life25Queue(); // 07t-marks25, 07v-life25
 }
 /* ---------- sinkhole mouths and carcasses (looks only, neither has a collision) ----------
    The mouth lies on the ground and is drawn before everything that stands (t25Live), so nothing vanishes behind its throat; its
