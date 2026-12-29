@@ -84,7 +84,7 @@ const SCENE = async (page, kind) => page.evaluate(async kind => {
   else if (kind === 'fall') { run(60); coloDown(B, 1, 0); run(158); }
   else { run(60); coloDown(B, 1, 0); run(330); }
   G.shake = 0; G.flash = 0; for (const k in G.stat) G.stat[k] = 0; p.hurtT = 0; updateHUD(0.016); draw(1 / 60);
-  return { ready: V25.on ? e25Ready() : null, zoom: +G.zoom.toFixed(2), open: B.open > 0, dead: B.dead, S: B.e25 && { dz: B.e25.dz | 0, ru: +B.e25.ru.toFixed(2), kn: +B.e25.kn.toFixed(2), bon: B.e25.bon, hot: B.e25.hot, fr: B.e25.fr }, n: G.aliens.length };
+  return { at: [w2sx(p.x) | 0, w2sy(p.y, groundZ(p.x, p.y)) | 0, p.dead, p.ragT, p.jumpT], end: B.beamX == null ? 0 : [w2sx(B.beamX) | 0, w2sy(B.beamY, groundZ(B.beamX, B.beamY)) | 0], ready: V25.on ? e25Ready() : null, zoom: +G.zoom.toFixed(2), open: B.open > 0, dead: B.dead, S: B.e25 && { dz: B.e25.dz | 0, ru: +B.e25.ru.toFixed(2), kn: +B.e25.kn.toFixed(2), bon: B.e25.bon, hot: B.e25.hot, fr: B.e25.fr }, n: G.aliens.length };
 }, kind);
 
 try {
