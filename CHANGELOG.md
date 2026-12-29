@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-29 · Combat feel
+- Moving: the soldier sets off at once, stops cleanly, skids when you turn round at a sprint and leans into every change. Heavy armour feels heavy, light armour quick. Steps, prints and dust come when a boot really lands.
+- Diving: a burst, then a slide on your belly in which you can already shoot. Press a direction while sliding to roll out of it; hold the dive key to stay down and shoot tighter. Dive just before a hit lands and you get a short slow moment and some stamina back.
+- Focus: hold the right mouse button (LT on a gamepad) to look further, shoot tighter and walk slower. The crosshair now shows the real spread, turns dim when a rock is in the way and red when your own blast would reach you. Hit marks have their own shape for a hit, a glancing hit, a ricochet, a weak point and a kill.
+- Guns: every gun kicks, climbs and settles in its own way, the first shot after a rest is the most accurate, barrels smoke after long bursts, and reloads and swaps are animated. A reload that was cut short carries on where it stopped.
+- Enemies react where the shot hits them: small ones snap back, big ones rock, machines stutter and throw sparks, badly hurt ones limp.
+- Kills: how something dies depends on what killed it. It folds up in its stride, is thrown off its feet, burns, shivers, is crushed or comes apart. The big ones buckle and hit the ground with a thump.
+- Knife and fists: left, right, then a heavy finisher; a short lunge at an enemy just out of reach; a running slash from a sprint; a shove when you are swarmed. Silent takedowns are played out.
+- Grenades: tap to throw as before, or hold to see the arc, where it lands and the blast ring, and let go to throw. Right mouse puts it away. Swing at a live grenade at your feet to knock it away.
+- Blasts throw small enemies, knock over the ones behind them and make the rest duck. If you are flung yourself, hold a direction to roll out of the landing.
+- Camera: it follows the soldier without lag, looks a little ahead of where you run, and shakes less in long fights. The Shake, Kick and hitstop settings still apply to all of it.
+
+## 2026-12-28 · 2.5D is the normal view
+- The game now opens in the 2.5D view on every mission. The classic view straight from above is still there: Graphics, View, Top-down. Your save and progress stay as they are; if you had switched the 2.5D preview off before, pick Top-down once more.
+- 2.5D: switching planets in the briefing no longer freezes the game while the ground of each one is prepared.
+
 ## 2026-12-26 · 2.5D Tithe
 - 2.5D preview: the Tithe's troops and machines have new art made for the tilted camera. Bailiffs, Shears and Assessors walk on planted feet and aim apart from their legs, the Levy raises its rocket tubes, Liens hover over their shadow, bolts leave the real muzzles, and wrecks tumble and smoke. The Collector flies in overhead, drops troops out of its bay and leaves a burning wreck when shot down. The normal game is unchanged.
 

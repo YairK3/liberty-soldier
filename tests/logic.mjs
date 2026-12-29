@@ -21,7 +21,7 @@ const server = createServer(async (req, res) => {
   let body; try { body = await readFile(join(ROOT, p)); } catch { if (process.env.LOG404) console.error("404", p); res.writeHead(404).end(); return; } res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(body);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
+const URL_GAME = `http://127.0.0.1:${server.address().port}/?view=top`; // its numbers are for the flat top-down view
 const failures = [], errors = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
 { // all js files share one global scope: a second function with the same name silently replaces the first (hexRgb is old and its two versions print the same)
@@ -1506,7 +1506,7 @@ try {
       a = land(H); o.snapHush = a.sus === 0;
       // firing for real marks rounds loud or not from the fitted muzzle
       const shoot = d => { shotsClear(); G.noise = 0; for (const b of BULLETS) b.on = false; const w0 = p.weapons[0]; p.cur = 0; w0.def = d; w0.ammo = 5; p.fireT = 0; p.reloadT = 0; p.sprint = false; mouse.down = true; mouse.consumed = false; updatePlayer(1 / 60); mouse.down = false; const b = BULLETS.find(b => b.on); return { loud: b && b.loud, fr: SHOTS.fr }; };
-      G.aliens.length = 0; const s1r = shoot(R), s1h = shoot(H);
+      G.aliens.length = 0; MEL.t = 9; const s1r = shoot(R), s1h = shoot(H); // the melee swing from above is over: it holds the gun (04n-melee)
       o.fire = s1r.loud === true && s1r.fr > 0 && s1h.loud === false && s1h.fr === 0;
       for (const b of BULLETS) b.on = false; shotsClear();
       G.aliens.length = 0; window.__faction = undefined; startMission(1); G.state = 'menu';

@@ -39,7 +39,9 @@ export async function game({root = fileURLToPath(new URL('../',import.meta.url))
       }
     },{freeze,seed});
     if(init) await context.addInitScript(init);
+    // Rule tests run in the top-down view (flat ground, straight shots), unless the address asks for a view; 2.5D is the game's own default.
     const open=async (suffix='')=>{
+      if(!/[?&]view=/.test(suffix)) suffix+=(suffix.includes('?')?'&':'?')+'view=top';
       const page=await context.newPage();
       page.on('pageerror',e=>{errors.push(e.stack||e.message); console.error(e);});
       await page.goto(url+suffix);
