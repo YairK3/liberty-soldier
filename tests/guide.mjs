@@ -86,6 +86,17 @@ try {
       assert.ok(m.av && m.cv && m.loadoutv && m.weaponryv && m.warv, 'pointers stay on screen ' + JSON.stringify(m)); assert.ok(m.none && m.vet, 'once each, and not for veterans');
       console.log('Field tips and menu pointers');
     }
+    else { // practice can't kill you, targets come back when you wander off, and a skip starts a clean mission
+      const r = await page.evaluate(() => {
+        const o = {}, run = n => { for (let i = 0; i < n; i++) simulationStep(); };
+        G.state = 'menu'; G.wantTut = true; deploy(); G.intro = null; G.player.dropT = 0; run(60); killPlayer(); o.alive = !G.player.dead && G.clock === 0;
+        tutGo(1); run(5); const a = G.tut.targets[0]; a.x += 2000; for (const q of G.tut.targets.slice(1)) q.hp = 0; run(5); o.back = G.tut.targets.length === 3 && G.tut.targets.every(q => q.hp > 0 && Math.hypot(q.x - G.player.x, q.y - G.player.y) < 400);
+        G.kills = 6; G.uses.walker = 2; G.cd.sentry = 60; G.strikes.push({ t: 3 }); updateHUD(1 / 60); document.getElementById('tutSkip').click();
+        o.skip = !G.tut && G.kills === 0 && !G.uses.walker && !G.cd.sentry && !G.strikes.length && G.state === 'play' && SAVE.tutDone;
+        return o;
+      });
+      assert.deepEqual(r, { alive: true, back: true, skip: true }); console.log('Practice is safe, targets come back, skip starts clean');
+    }
     await page.close();
   }
 } catch (e) { console.log(e.stack.slice(0, 1500)); process.exitCode = 1; } finally { await fx.close(); }
