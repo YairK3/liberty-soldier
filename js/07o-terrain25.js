@@ -386,7 +386,7 @@ function t25GTargets(px) {
     gl.drawBuffers([0, 1, 2, 3].map(i => at + i)); });
 }
 function t25GMask(w, x0, y0, SZ, lo, hi) { // a tile's material masks: digging doesn't change them, so they are drawn and uploaded once, with room for the deepest hole
-  const kit = t25KitOf(w), K = T25R.K, q = 1.25, deep = w.h25 ? Math.min(lo, -74) : lo, y = y0 + deep * K - 2, h = SZ + ((w.h25 ? hi + 10 : hi) - deep) * K + 4, W = Math.ceil(SZ * q), H = Math.ceil(h * q);
+  const kit = t25KitOf(w), K = T25R.K, q = 1.25, deep = w.h25 ? Math.min(lo, -74) : lo, y = y0 + Math.floor((deep * K - 2) * q) / q, W = Math.ceil(SZ * q), H = Math.ceil((SZ + ((w.h25 ? hi + 10 : hi) - deep) * K + 5) * q), h = H / q; // on a fixed pixel grid, so a tile looks the same however deep it is dug
   const near = (a, b, r) => a + r > x0 && a - r < x0 + SZ && b + r > y && b - r < y + h, gl = GLX.gl;
   const cx = (kit.masks2 ? [1, 2] : [1]).map(i => { const c = T25R.scr[i]; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H); g.setTransform(W / SZ, 0, 0, H / h, -x0 * W / SZ, -y * H / h); return g; });
   t25Masks(w, cx[0], near, cx[1]);
@@ -409,9 +409,9 @@ function t25GPrep(J) { // masks if the tile has none yet, and what lies on the g
   const [r0, r1, r2, r3] = J.r; J.row = r1; if (r2 <= r0 || r3 <= r1) { J.r[2] = J.r[0]; return; } // the change lies outside this tile after all
   t25GTargets(px);
   // decals over the ground this rectangle can show
-  const dk = Math.min(k, 3), X0 = x0 + r0 / k, X1 = x0 + r2 / k, Y0 = y0 + r1 / k + lo * K - 2, Y1 = y0 + r3 / k + hi * K + 2, W = Math.ceil(SZ * dk), need = Math.ceil((SZ + (hi - lo) * K + 4) * dk / 64) * 64;
+  const dk = Math.min(k, 3), X0 = x0 + r0 / k, X1 = x0 + r2 / k, Y0 = y0 + r1 / k + lo * K - 2, Y1 = y0 + r3 / k + hi * K + 2, W = Math.ceil(SZ * dk), need = Math.ceil((SZ + (hi - lo) * K + 5) * dk / 64) * 64;
   let D = T25R.scr[0]; if (!GLX.isSurface(D) || D.width !== W || D.height < need) { if (GLX.isSurface(D)) D.destroy(); D = T25R.scr[0] = GLX.surface(W, need, { msaa: true }); }
-  const g = D.getContext(), gy = y0 + lo * K - 2; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, D.width, D.height); g.setTransform(dk, 0, 0, dk, -x0 * dk, -gy * dk);
+  const g = D.getContext(), gy = y0 + Math.floor((lo * K - 2) * dk) / dk; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, D.width, D.height); g.setTransform(dk, 0, 0, dk, -x0 * dk, -gy * dk);
   t25Decals(w, g, (x, y, r) => x + r > X0 && x - r < X1 && y + r > Y0 && y - r < Y1);
   J.dec = [x0, gy + D.height / dk, W / dk, -D.height / dk]; // upside down: surfaces are the GL way up
 }
