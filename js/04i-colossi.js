@@ -148,7 +148,7 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
   if (pen < arm) { f *= 0.08; kind = 'bounce'; } // small arms barely scratch it
   else if (pen === arm) { f *= 0.5; if (kind !== 'crit') kind = 'half'; }
   const dealt = dmg * f;
-  a.flash = 0.08; B.flash = 0.08;
+  if (!quiet) a.flash = B.flash = 0.08; // fire and gas tick every frame: they would hold the bar white
   if (!B.awake) coloWake(B);
   if (!quiet) {
     const kl = Math.hypot(kx, ky) || 1, hx = a.x - kx / kl * a.r * 0.7, hy = a.y - ky / kl * a.r * 0.7;
