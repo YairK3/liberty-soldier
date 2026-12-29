@@ -518,6 +518,7 @@ function bakeTileRest(J) {
     smoothBlob(g, p.x, p.y, p.r, p.edge); g.strokeStyle = 'rgba(' + pc[3] + ',.55)'; g.lineWidth = 1.2; g.stroke();
   }
   if (w.terr) bakeTerrain(g, w, near, GKT); // mud, shallow water, deep snow, cryo vents (06e)
+  if (w.arena) arenaGround(w, g, near); // the boss arena's floor (07t)
   // pebbles: cast shadow, body, lit cap
   if (!w.scatter) w.scatter = scatterTiles(w);
   const scatter = w.scatter.get(tx * 100003 + ty) || emptyScatter;

@@ -17,7 +17,7 @@
    the shadow layer on the ground, so no shadow ever lies on a body), then normally. pl25Cell also writes the light pass's normals and
    height and notes the glow for the bloom map. */
 const PL25 = {
-  on: V25.on, ready: false, wait: null, at: {}, meta: {}, shade: false, sets: ['soldier', 'guns', 'kit', 'mech', 'turret', 'ship', 'obj', 'prop', 'tithe', 'camp', 'field'],
+  on: V25.on, ready: false, wait: null, at: {}, meta: {}, shade: false, sets: ['soldier', 'guns', 'kit', 'mech', 'turret', 'ship', 'obj', 'prop', 'tithe', 'camp', 'field'].concat(GEAR.sets),
   x: 0, y: 0, gz: 0, z: 0,        // the thing being drawn: ground point, ground height, lift
   a: 1, fl: 0, ga: 0.85, nh: true, // alpha, white flash 0..1, glow strength, write normals; reset by pl25Begin
   sx: -V25.SUN[0] / V25.SUN[2], sy: -V25.SUN[1] / V25.SUN[2], // a point z up casts its shadow this far along x, y per unit of z
@@ -48,6 +48,7 @@ function pl25Use(w, wt) {
   const L = ['kit-beacon', 'kit-nades', 'kit-samples', 'kit-supply', 'kit-resupply', 'kit-case', 'kit-crate', 'kit-packdrop', 'kit-cape', 'kit-pack-field', 'ship-heron', 'ship-pad!', 'ship-padterm', 'ship-podfall', 'ship-podsol', 'ship-podsup', 'ship-podwpn', 'ship-jet', 'fld-mag'], add = a => { if (a) L.push(...a); };
   const guns = new Set([SAVE.primary, sidearmId()]), poses = new Set(['pistol']); if (SAVE.melee !== 'fists') guns.add('knife');
   for (const id of SAVE.loadout || []) { const c = CALLIN_BY_ID[id]; if (!c) continue; add(PL25_CALL[id]); if (WEAPONS[c.pod]) guns.add(c.pod); if (PACKS[c.pod]) L.push('kit-pack-' + c.pod + '!'); }
+  for (const f of GEAR.sheets) add(f(w, wt, guns)); // gear packs (02c): sheet name prefixes, or guns.add(id)
   for (const id of guns) { L.push('gun-' + id + '!'); const m = PL25.meta['gun-' + id]; if (m && m.pose) poses.add(m.pose); const d = WEAPONS[id] || {}; if (d.blast) L.push(d.impact && d.blast.r >= 50 ? 'fld-rocket' : 'fld-shell'); }
   for (const p of poses) L.push('sol-' + p + '-' + wt + '!'); for (const p of ['legs-walk', 'legs-run', 'legs-sprint', 'legs-stand', 'prone', 'dead']) L.push('sol-' + p + '-' + wt + '!');
   if (w) {
