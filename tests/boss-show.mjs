@@ -3,6 +3,7 @@
 // or the game is paused in the middle; phases, staggers, the death card and the health bar.
 //   node tests/boss-show.mjs                      the checks          (SHOW_GL=1 runs on GLX)
 //   node tests/boss-show.mjs <dir> [view] [scene,scene] [WxH]         stills: wake, card, bar, phase, armour, weak, stagger, blow, white, dead, mini
+//   LV=11|12 limits the stills to one boss
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -91,7 +92,7 @@ try {
       { // a mini-boss through the same functions
         go(11, false, 850); const p = G.player, m = G.miniBoss = { name: 'Cantor', col: '#c47aff', hp: 900, max: 1000, ghost: 1000, phase: 1, phases: [0.5], kind: 'cantor', x: p.x + 300, y: p.y - 60, awake: true, dead: false, epithet: 'Voice of the brood' };
         bossShowWake(m); o.miniQuiet = !SHOW.k; o.miniBar = bossBarOf() === m; bossShowPhase(m, 2); o.miniPh = SHOW.ban && SHOW.ban.txt; run(3); m.dead = true; bossShowDown(m); o.miniDown = !SHOW.k && SHOW.ban.txt; o.miniGone = !bossBarOf(); run(3);
-        m.dead = false; m.intro = true; bossShowWake(m); o.miniIntro = SHOW.k === 'wake'; run(5); bossShowStagger(m, 3, 'Shield broken'); o.miniStag = stagLeft(m) > 2.9; run(4); o.miniStag = o.miniStag && stagLeft(m) === 0; m.dead = true; bossShowDown(m); o.miniEnd = SHOW.k === 'down'; o.miniWhy = [p.dead, p.dropT, G.result, G.state, p.hp, G.lastCause].join(); run(10); o.miniCalm = isCalm(); G.miniBoss = null;
+        m.dead = false; m.intro = true; bossShowWake(m); o.miniIntro = SHOW.k === 'wake'; run(5); bossShowStagger(m, 3, 'Shield broken'); o.miniStag = stagLeft(m) > 2.9; run(4); o.miniStag = o.miniStag && stagLeft(m) === 0; m.dead = true; bossShowDown(m); o.miniEnd = SHOW.k === 'down'; run(10); o.miniCalm = isCalm(); G.miniBoss = null;
       }
       { const s = sanitizeSave({ bossBest: { worm1: 200, 'x!': 5, foundry2: 'a', foundry3: -4 } }); o.save = JSON.stringify(s.bossBest); }
       return o;
@@ -105,7 +106,7 @@ try {
       ok(q.downK === 'down' && q.down > 4 && q.down < 8.9 && q.white > 1.4 && q.alive && q.downCalm, N + 'death: ' + q.down.toFixed(1) + ' s, white at ' + q.white.toFixed(1) + ' s, card "' + q.card + '", best ' + q.best);
       ok(q.early && q.esc && q.skip && q.click, N + 'Esc or Space skips it without pausing or opening the menu; walking and shooting do not'); ok(!q.two.length, N + 'two giants at once ' + q.two.join('; ')); ok(q.still, N + 'with camera kick off the camera stays on the soldier'); ok(!q.cut.length, N + 'dying, winning, quitting, restarting or pausing in the middle leaves nothing stuck ' + q.cut.join('; '));
       ok(q.steps && q.noSlow, N + 'ends when only the simulation is stepped; no slow motion with hitstop off'); }
-    ok(r.miniQuiet && r.miniBar && r.miniPh === 'PHASE 2' && r.miniDown === 'CANTOR DOWN' && r.miniGone && r.miniIntro && r.miniEnd && r.miniCalm && r.miniStag, view + ' mini-boss: bar, banners, the full show only with intro: true ' + JSON.stringify(Object.fromEntries(Object.entries(r).filter(([k]) => k.startsWith("mini")))));
+    ok(r.miniQuiet && r.miniBar && r.miniPh === 'PHASE 2' && r.miniDown === 'CANTOR DOWN' && r.miniGone && r.miniIntro && r.miniEnd && r.miniCalm && r.miniStag, view + ' mini-boss: bar, banners, the full show only with intro: true');
     ok(r.save === '{"worm1":200}', view + ' best times survive a save check, junk does not');
     const d = await page.evaluate(() => { draw = realDraw; const o = {}; for (const lv of [11, 12]) { SAVE.gfx = lv === 11 ? 'high' : 'low'; const B = go(lv); let n = 0; const real = draw; draw = dt => { if (n++ % 12 === 0) real(dt); }; run(4.8); const p = G.player; p.x = B.x + 200; bossPhase(B, 2); run(1); B.stagCd = B.phaseT = 0; bossStagger(B, 1); B.broke = [0, 1, 0, 1]; B.legHp = [5, 3, 0, 5]; B.legBroke = [0, 0, 1, 0]; run(1.5);
       real(0); const y0 = SHOW.y0 + 50; msg('A message'); updateHUD(0.016); run(0.4); real(0); o[lv] = [SHOW.y0, $('compass').getBoundingClientRect().bottom, y0, $('msg').getBoundingClientRect().top, !!bossBarOf()]; coloDown(B, 1, 0); run(9); draw = real; real(0); o[lv].push(isCalm(), $('msg').style.marginTop); } SAVE.gfx = 'high'; return o; });
