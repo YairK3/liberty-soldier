@@ -130,7 +130,7 @@ function hsStart(w) {
   post(h.x, h.y, ['bailiff']);
   if (D >= 2) post(Q[2].x, Q[2].y, ['bailiff'], Q);
   if (D >= 1) { const s = 6 - H.gap - H.hatch - H.crack, m = hsAt(H, s, -90, 62), o = hsAt(H, s, 90, 62); post(m.x, m.y, ['bailiff'], [m, o]); } // outside, along the blind wall
-  if (D >= 3 || lvlScale(G.level) > 5) { const q = hsAt(H, H.gap, -92, -70); post(q.x, q.y, ['assessor']); }
+  if (D >= 2 && (D > 2 || lvlScale(G.level) > 5)) { const q = hsAt(H, H.gap, -92, -70); post(q.x, q.y, ['assessor']); }
   H.routes.forEach((r, i) => {
     const pt = { wx: r[0].x, wy: r[0].y, members: [], route: r, i: 0, wait: 2 + i, slow: 0, back: 1, bounce: true }, T = ['bailiff', 'shear', 'bailiff', 'shear'].slice(0, D >= 2 ? 4 : D ? 3 : 2);
     T.forEach((t, k) => { const ox = k ? Math.cos(k * 2.3) * 46 : 0, oy = k ? Math.sin(k * 2.3) * 46 : 0, a = spawnAlien(t, r[0].x + ox, r[0].y + oy, false, true); if (a) { a.emerge = 0; a.dropIn = 0; a.patrol = pt; a.offX = ox; a.offY = oy; if (!k) a.bearer = true; pt.members.push(a); } });
@@ -415,6 +415,7 @@ function hsDraw(w, vis) {
     } else if (A) {
       const f = A.floor; ctx.drawImage(f, H.x - f.R, H.y - f.R, f.R * 2, f.R * 2);
       { const n = HS_N[H.gap], v = H.pad, a = hsAt(H, H.gap, -13, 0), hz = n[1] !== 0; ctx.fillStyle = 'rgba(206,160,50,.35)'; for (let k = 0; k < 9; k++) if (k & 1) { const fk = k / 9, x = a.x + (hz ? 0 : (v.x - a.x) * fk), y = a.y + (hz ? (v.y - a.y) * fk : 0); for (const d of [0, 23]) ctx.fillRect(x + (hz ? d : 0), y + (hz ? 0 : d), hz ? 3 : 12, hz ? 12 : 3); } }
+      ctx.fillStyle = 'rgba(6,5,8,.2)'; for (const e of H.parts) if (e.n === 'tb-wall' || e.n === 'tb-tower') { const [a, b] = e.n === 'tb-tower' ? [15, 15] : e.i & 1 ? [6, 24] : [24, 6]; for (let k = 1; k < 4; k++) ctx.fillRect(e.x - a + k * 7, e.y - b + k * 8, a * 2, b * 2); } // the walls' shadow, down to the right
       for (const e of H.parts) { const r = e.n === 'tb-wall' ? 34 : e.n === 'tb-tower' ? 36 : e.n === 'tb-yard' ? 30 : e.i ? 0 : 22; if (r) ctx.drawImage(A.sh, e.x - r + 10, e.y - r + 13, r * 2, r * 2); }
       const S = H.stand || (H.stand = H.parts.map(e => ({ e, y: e.y, f: hsTop })).concat([{ e: q, y: q.y, f: hsVaultTop }, { e: H.con, y: H.con.y, f: o => hsPut(hsBake(G.world.pal).con, o) }], [H.frontG, H.hatchG, H.weak].flatMap(g => g.blocks.map(b => ({ e: b, y: b.y, f: hsBar })))).sort((a, b) => a.y - b.y));
       for (const o of S) o.f(o.e);
