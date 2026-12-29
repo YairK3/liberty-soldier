@@ -237,7 +237,7 @@ function updateArsenal(dt) {
     t.life -= dt; t.zapT = Math.max(0, t.zapT - dt);
     if (t.deploy > 0) { t.deploy -= dt; continue; }
     if (t.life <= 0) { G.blastSrc = 'your arc tower'; explode(t.x, t.y, 40, 60, false, true); G.blastSrc = null; msg('Stormrod offline', '#9fb6c8'); ARS.towers.splice(i, 1); continue; }
-    if (!t.warned && t.life < 5) { t.warned = true; AU.play('beep', 1, t.x, t.y); }
+    if (!t.warned && t.life < 5) { t.warned = true; AU.play('turretlow', 1, t.x, t.y); }
     if (Math.random() < dt * 6) part(t.x + rand(-4, 4), t.y - 26 + rand(-4, 4), rand(-40, 40), rand(-40, 40), 0.15, 1.5, '#cff4ff', 0.85);
     t.fireT -= dt;
     if (t.fireT <= 0) { const r = towerZap(t); t.fireT = r ? D.rate * (hasModule('robotics', 3) ? 0.77 : 1) : 0.2; if (r) t.zapT = 0.18; }

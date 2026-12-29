@@ -19,7 +19,7 @@ function fireBullet(x, y, ang, speed, dmg, from, life, blast, color) {
     bulletIdx = (bulletIdx + 1) % BULLETS.length;
     if (b.on) continue;
     b.on = true; b.x = x; b.y = y; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed;
-    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.mz = 0; b.att = false; b.tx = null; b.loud = from === 0; b.g = null; b.wall = false; b.az = 0; b.vz = 0;
+    b.life = b.max = life; b.dmg = dmg; b.from = from; b.blast = blast || null; b.color = color || '#fff'; b.flame = false; b.pierce = false; b.hits = null; b.pen = 1; b.impact = 0; b.ff = null; b.src = null; b.pb = 0; b.ipen = 0; b.mz = 0; b.att = false; b.tx = null; b.loud = from === 0; b.g = null; b.wall = false; b.az = 0; b.vz = 0; b.by = from === 0 ? statGun() : null; // 10g-stats
     if (G.world && G.world.h25) s25Launch(b, ang, speed, from); // 2.5D: height and slope (04l)
     return b;
   }
@@ -87,19 +87,7 @@ function bark(kind) {
   if ((G.barkCD || 0) > 0) return;
   const L = BARKS[kind]; G.bark = { text: L[(Math.random() * L.length) | 0], t: 1.5 }; G.barkCD = 4;
 }
-function msg(text, color) {
-  G.msgs = G.msgs || [];
-  const dup = G.msgs.find(m => m.text === text);
-  if (dup) { dup.t = 4.5; dup.count++; G.msgDirty = true; return; }
-  const priority = /failed|killed|no reinforcements|lost|breach|interrupted|incoming|critical|destroyed|evacuat|depart|left orbit|blocked|unsafe|clear!/i.test(text) ? 2
-    : /injured|shield down|bleeding|empty|damaged|jammed|dropped|out of ammo/i.test(text) ? 1 : 0;
-  G.msgs.push({ text, color: color || '#fff', t: 4.5, priority, count: 1 });
-  if (G.msgs.length > 4) {
-    const lowest = Math.min(...G.msgs.map(m => m.priority));
-    G.msgs.splice(G.msgs.findIndex(m => m.priority === lowest), 1);
-  }
-  G.msgDirty = true;
-}
+/* msg(text, color, kind): 10h-alerts.js */
 
 /* ---------- player ---------- */
 function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && isUnlocked(id) ? id : 'rifle'; }
@@ -185,7 +173,7 @@ function throwGrenade() {
 function useStim() {
   const p = G.player;
   if (p.dead || p.stims <= 0 || (p.hp >= 100 && !(hasModule('medical') && p.stam < 1) && !injNeedsStim(p))) return; // with the Medical Bay a stim at full health still refills stamina; a stim also fixes hurt limbs and bleeding
-  p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); blaStim(p); if (hasModule('medical')) p.stam = 1; injStim(p); if (hasBooster('rush')) { p.rushT = 6; p.stam = 1; } // Adrenal Dose booster (06e)
+  awTick('stim'); p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); blaStim(p); if (hasModule('medical')) p.stam = 1; injStim(p); if (hasBooster('rush')) { p.rushT = 6; p.stam = 1; } // Adrenal Dose booster (06e)
   burst(p.x, p.y, 12, '#7dff8a', 80, 0.6, 3);
 }
 /* melee: meleeAttack() and melStep() are in 04n-melee */
@@ -253,7 +241,7 @@ function killPlayer() {
   COMBAT.died(p);
   p.dead = true; p.hp = 0; G.deaths++;
   if (p.recap.self) G.ffDeaths = (G.ffDeaths || 0) + 1;
-  G.lastCause = p.recap.src;
+  G.lastCause = p.recap.src; statDeath(p.recap.src);
   G.shake = Math.max(G.shake, 12); p.hurtT = 1.2; AU.muffle(1.5); AU.play('pdeath');
   burst(p.x, p.y, 30, '#b22', 160, 0.8, 4);
   decal(p.x, p.y, 26, 'rgba(120,10,10,.55)', 1);
@@ -286,6 +274,7 @@ function jumpStomp(p) { // landing a jump knocks small bugs away and stuns them,
 }
 function footprint(p, x, y, a, r) { // a boot print under each footfall (04n-move), stamped into the ground for good
   const frost = G.world.pal.deco === 'frost', tf = typeof terrFoot === 'function' ? terrFoot(p) : null; // mud and deep snow leave deeper prints, water none (06e)
+  if (p.fpX != null) { const d = Math.hypot(p.x - p.fpX, p.y - p.fpY); if (d < 120) awTick('walk', d / 10); } p.fpX = p.x; p.fpY = p.y; // metres walked (10 units each), for commendations
   if (tf !== false) addScar({ x, y, r: tf ? tf.r : r || 5, k: 5, rot: a, t0: G.t, c: tf ? tf.c : frost ? 'rgba(62,78,104,.5)' : 'rgba(26,16,8,.32)' });
 }
 function updatePlayer(dt) {
@@ -853,11 +842,13 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   else if (!quiet && a.d.coda) codaHitFx(a, kx, ky);
   else if (!quiet) { const kl = Math.hypot(kx, ky) || 1; ichor(a.x + kx / kl * a.r * 0.4, a.y + ky / kl * a.r * 0.4, kx, ky, 3, Math.random() < 0.5 ? '#d8901e' : '#a8620e', 170); } // bile spray
   if (a.hp <= 0) {
+    awKill(a, kind, weak, quiet); // commendations (10g)
     if (G.attB && !a.tut) { G.attB = false; attKill(); } // primary kills level the weapon (04g)
     if (a.d.sp && a.d.sp.die) a.d.sp.die(a, kx, ky);
     G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); gearRun('kill', a, kx, ky, kind); qmOnKill(a); // 06e: Eradication count; // ord: a Coda unit counts as its bug counterpart for Major Orders
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
     const pk = G.player, mine = !G.ally && d2(a.x, a.y, pk.x, pk.y) < 900 * 900; // sentries, the dog, the Heron gunner and far-off kills don't tick or count toward the streak
+    statKill(a, mine, quiet); // 10g-stats
     if (mine) { G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t; }
     const chain = G.streak; // kill confirm: a tick that climbs with the chain, and a 2-frame hitstop for kills near you
     if (!quiet && !a.tut && mine) killBeat(a, chain, kind); // 04n-kills
@@ -1170,7 +1161,7 @@ function bulletAlienAt(b, x, y) {
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     if (a.hp > 0 && a.emerge <= 0 && !a.under && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3) && !(G.world.h25 && !s25Hits(b, a))) {
-      if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); hitAt(a, b); const hk = damageAlien(a, b.dmg * s25Dmg(b, a), b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; aimHit(a, hk); } } continue; }
+      if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); hitAt(a, b); STATS.by = b.by; const hk = damageAlien(a, b.dmg * s25Dmg(b, a), b.vx * 0.3, b.vy * 0.3, false, b.pen); STATS.by = null; if (b.from === 0) { if (b.hits.length === 1) G.hits++; aimHit(a, hk); } } continue; }
       return a;
     }
   }
@@ -1226,9 +1217,11 @@ function updateBullets(dt) {
       b.on = false;
       if (b.g && b.g.end && b.g.end(b, hitA)) continue; // gear packs (02c): true = handled (it may set b.on again to fly on)
       if (b.loud && b.from === 0) recordSnap(b); // unsuppressed rounds landing near enemies make them suspicious (04i)
+      STATS.by = b.by;
       if (b.blast) { const k0 = G.kills; if (hitA && b.impact) hitAt(hitA, b), damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; fx2Kind('a'); if (w.h25) S25.z = b.az; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; if (b.from === 0) aimBlast(b.x, b.y, b.blast.r, k0); } // rockets: a direct hit first
       else if (hitA) { G.attB = b.att; hitAt(hitA, b); const hk = damageAlien(hitA, b.dmg * s25Dmg(b, hitA), b.vx, b.vy, false, b.pen); G.attB = false; if (b.g && b.g.hit) b.g.hit(b, hitA, hk); if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0 && (b.flame || hk !== 'bounce')) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; aimHit(hitA, hk); } }
       else if (b.from === 1) burst(b.x, b.y, 5, isOrb(b) ? '#e2b8ff' : '#c8ff3a', 50, 0.3, 2.5);
+      STATS.by = null;
     }
   }
   G.ally = false;
@@ -1248,7 +1241,7 @@ function damageHole(n, h, dmg, quiet) {
 }
 function killHole(n, h) {
   if (h.dead) return;
-  h.dead = true; h.hp = 0; orderTick('holes', 1);
+  h.dead = true; h.hp = 0; orderTick('holes', 1); awTick('hole');
   for (let i = 0; i < 18; i++) { const q = part(h.x + rand(-8, 8), h.y + rand(-8, 8), rand(-45, 45), rand(-45, 45), rand(1, 1.6), rand(2, 3.5), '#5a4028', 0.97); q.kind = 1; q.h = 2; q.vh = rand(300, 540); } // dirt geyser
   for (let i = 0; i < 6; i++) { const q = part(h.x, h.y, rand(-30, 30), rand(-30, 30), rand(1.5, 2.5), 12, 'rgba(110,84,56,.45)', 0.95, 18); q.kind = 3; }
   decal(h.x, h.y, 32, '', 4);
@@ -1284,10 +1277,10 @@ function holeNear(x, y, r) { // nearest living bug hole within r (or null)
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255); }
 function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale on the damage to the player (mortar shells 0.5)
   const h25 = G.world.h25, bz = S25.z; S25.z = null; // 2.5D: height of the blast (04l)
-  const blastCause = G.blastSrc; // a secondary explosion may replace the global source
+  const blastCause = G.blastSrc, statN = STATS.n; // a secondary explosion may replace the global source
   if (V25.on) dirBlast(x, y, r); // director camera lean (09b-director, 2.5D only)
   blastFx(x, y, r); // fireball, sparks, embers, debris, dust ring, smoke, flash lights, camera shove (08-fx)
-  if (r > 100) { G.flash = Math.max(G.flash || 0, 0.15); AU.muffle(0.6); }
+  if (r > 100) { G.flash = Math.max(G.flash || 0, 0.15); AU.muffle(0.6, x, y); }
   decal(x, y, r * 0.9, '', 4); // scorch crater stamp
   { const pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y); G.shake = Math.max(G.shake, r / 9 * clamp(1.2 - pd / 800, 0.15, 1.2)); } // shake by distance
   const bk = FX2.nextT === G.t ? FX2.next : null; // 08e fx2Kind: a grenade or rocket, b a shell or bomb
@@ -1299,6 +1292,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
     const d = Math.sqrt(d2(x, y, a.x, a.y));
     if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
   }
+  statBlast(statN, blastCause); // 10g-stats
   blaBodies(x, y, r, bz); // everybody still standing is pushed, thrown or flinches (04n-blast)
   if (!G.world.h25) killShove(x, y, r); // corpses lying around (04n-kills)
   for (const nst of G.world.nests) {
