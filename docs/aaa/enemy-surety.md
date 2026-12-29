@@ -18,4 +18,4 @@ Bake (about 10 minutes each on a free machine):
     node tools/bake/p25-run.mjs surety with=_tithe,_tihelp view=top out=assets/painted/sut     # sut-*, top-down
 
 `n=8 frames=0,2,8 out=/tmp/x` makes a quick draft; the game needs the full yaw counts. The drawing code reads pose ranges from the layout's `meta`, but the counts above for legs and shield are fixed in `07t`.
-MEMLINE
+Memory (decoded, `node tools/perf/texmem.mjs p25/su- sut/`): 28 MB in 2.5D, 27 MB top-down; only the set of the view in use is loaded, and only on missions with Sureties. `fit` picks the sheet width that wastes least.

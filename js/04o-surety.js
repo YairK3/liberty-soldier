@@ -109,7 +109,7 @@ special('surety', { name: 'Surety', r: 18, hp: 300, speed: 58, dmg: 20, atk: 1.6
   init(a) { a.suH = a.suMax = SURETY.HP * (a.max ? a.max / a.d.hp : 1); a.suB = false; a.suFl = a.suL = a.suD = 0; a.front = 4; },
   start() { SURETY.drops.length = 0; suretyTopLoad(); },
   step: suretyStep, face: suretyFace, hurt: suretyHurt,
-  die(a) { if (!a.suB) { const D = SURETY.drops; if (D.length > 11) D.shift(); D.push({ x: a.x + Math.cos(a.ang) * 34, y: a.y + Math.sin(a.ang) * 34, rot: a.ang, t0: G.t, r: a.r }); AU.play('crash', 0.6, a.x, a.y); } },
+  die(a) { if (!a.suB) { const D = SURETY.drops; if (D.length > 11) D.shift(); D.push({ x: a.x + Math.cos(a.ang) * 50, y: a.y + Math.sin(a.ang) * 50, rot: a.ang + rand(-0.35, 0.35), t0: G.t, r: a.r }); AU.play('crash', 0.6, a.x, a.y); } },
   tick(dt) {
     const S = SURETY, p = G.player, D = S.drops; while (D.length && G.t - D[0].t0 > 20) D.shift(); if (!SPECIALS.surety.n) return;
     for (const a of G.aliens) {

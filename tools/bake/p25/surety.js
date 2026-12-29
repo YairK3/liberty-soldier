@@ -104,7 +104,7 @@
       { name: pre + '-body', cells: cells.length, model: i => mem('b' + cells[i][0], () => topM(cells[i][0])), key: i => cells[i][0], yaw: i => cells[i][1], vis: ['top'], ctx: ['legs'], ppu: p(2.3), ...base, dust: 0.3, meta: { cell: 'poses[name][0] + yaw of poses[name][1]', poses: at, core: [-23, 0, 55], eye: [12, 0, 75], vent: [-17.7, 10.5, 79] } },
       { name: pre + '-shield', cells: 3 * n, model: i => mem('s' + ((i / n) | 0), () => shieldM((i / n) | 0, TOP)), key: i => 's' + ((i / n) | 0), yaw: i => yaw25(n)(i % n), vis: ['sh'], ppu: p(2.35), ...base, dust: 0.25, meta: { cell: 'state * 32 + yaw', yaws: n, states: 3, slit: [21, 0, 63], face: 24 } },
       { name: pre + '-dead', cells: H, model: () => mem('w', wreckM), yaw: yaw25(H), tilt: () => [12, 78, 0, -30], tiltAt: [0, 0, 42], vis: ['all'], ppu: p(1.9), ...base, dust: 0.3, misc: { char: 0.6, rust: 0.7 }, meta: { cell: 'yaw', yaws: H, smoke: [6, 6, 16] } },
-      { name: pre + '-drop', cells: H / 2, model: () => mem('d', () => shieldM(1)), yaw: yaw25(H / 2), tilt: () => [4, 86, 0, -20], tiltAt: [22, 0, 40], vis: ['sh'], ppu: p(1.9), ...base, dust: 0.45, misc: { char: 0.25, rust: 0.8 }, meta: { cell: 'yaw', yaws: H / 2 } },
+      { name: pre + '-drop', cells: H / 2, model: () => mem('d', () => shieldM(1)), yaw: yaw25(H / 2), tilt: () => [4, 86, 0, -35], tiltAt: [22, 0, 40], vis: ['sh'], ppu: p(1.9), ...base, expo: 0.58, dust: 0.4, misc: { char: 0.45, rust: 0.9 }, meta: { cell: 'yaw', yaws: H / 2 } },
     ];
     const lay = await p25bakeAll(specs, o); return lay; };
 })();
