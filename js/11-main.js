@@ -140,7 +140,7 @@ function musicMood() {
   for (let i = 0; i < G.aliens.length; i++) {
     const a = G.aliens[i];
     if (!a.aggro && a.sus > ten) ten = a.sus;
-    if (!boss && (a.alpha || a.type === 'titan' || (a.big && (!a.colo || a.colo.awake))) && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 1000 * 1000) boss = true;
+    if (!boss && (a.alpha || (a.boss && a.aggro) || a.type === 'titan' || (a.big && (!a.colo || a.colo.awake))) && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 1000 * 1000) boss = true;
   }
   let nest = null;
   if (G.world) for (const n of G.world.nests) if (!n.dead) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (nest == null || d < nest) nest = d; }
