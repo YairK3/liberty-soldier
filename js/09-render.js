@@ -24,6 +24,7 @@ function glWarmStart(w) { // from startMission
   if (!GLWARM.timer) { GLWARM.timer = setInterval(glWarmStep, 40); GLX.onUpload = src => { const n = src.__pn; if (n && GLWARM.names && !GLWARM.names.has(n)) { GLWARM.names.add(n); GLWARM.dirty = true; } }; addEventListener('pagehide', glWarmSave); }
 }
 function glWarmStep() {
+  if (GLX.packWait() > 200 * 1048576) return; // let the encoder catch up, so loading never holds all sheets unpacked at once
   const q = GLWARM.q;
   for (let i = 0; i < 6 && q.length; i++) {
     const n = q.shift(), k = n.indexOf('~'), base = k < 0 ? n : n.slice(0, k);
