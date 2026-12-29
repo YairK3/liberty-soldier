@@ -4,7 +4,9 @@
 //   node tests/playtest.mjs [level ...] [--diff=1] [--runs=1] [--shots=dir] [--d25] [--view=25d] [--seed=n] [--quiet]
 //
 // --d25 plays with real height (cliffs, ramps, trenches: js/04j-height.js); --seed fixes Math.random; --quiet prints summaries only,
-// --why logs every stuck unit.
+// --why logs every stuck unit; --pause=n: walk instead of sprint and stand still n s before each new job, closer to a person;
+// --pace adds one JSON line per run with the threat curve (enemies hunting, once a second),
+// longest lull and peak and the damage taken (docs/missions-pacing.md).
 //
 // The bot walks to the objective, shoots the nearest bug it can see, uses stims, types terminal codes, throws the
 // mission stratagems it needs (Sunder Charge, extraction) and boards the Heron. Two shortcuts: it seals a bug hole
@@ -134,7 +136,7 @@ function installBot() {
       for (const k in keys) keys[k] = false;
       mouse.down = false;
       if (p.dead || p.dropT > 0) return;
-      const T = target(); B.stage = T.why; B.stageT[T.why] = (B.stageT[T.why] || 0) + dt;
+      let T = target(); B.stage = T.why; B.stageT[T.why] = (B.stageT[T.why] || 0) + dt;
       const d = Math.hypot(T.x - p.x, T.y - p.y);
       // actions at the target
       if (T.why === 'uplink' && d < 40 && !G.termPanel) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
@@ -156,6 +158,10 @@ function installBot() {
       const wpn = curWeapon();
       if (wpn && wpn.ammo <= 0 && wpn.mags <= 0 && p.reloadT <= 0) { wpn.mags = wpn.def.maxMags || 3; B.refills++; }
       if (wpn && wpn.ammo <= 0 && p.reloadT <= 0) startReload();
+      if (window.__pause) { // --pause=n: a person looks around before the next job: stand still n seconds whenever the kind of job changes
+        const job = T.why + (T.why === 'nest' ? w.nests.indexOf(T.n) : ''); if (job !== B.job) { B.job = job; if (!/hold|board|upload|spin|flee|arm|escort|guard|deliver/.test(T.why)) B.waitT = window.__pause; }
+        if (B.waitT > 0) { B.waitT -= dt; if (!T.run && d > 60) T = { x: p.x, y: p.y, why: 'look' }; }
+      }
       let aimX = T.x, aimY = T.y;
       if (foe) { const lead = 0.12; aimX = foe.x + (foe.vx || 0) * lead; aimY = foe.y + (foe.vy || 0) * lead; mouse.down = !carrying() || (wpn && wpn.def.oneHand); B.fight += dt; }
       const s = toScreen(aimX, aimY); mouse.sx = s.x; mouse.sy = s.y;
@@ -171,13 +177,15 @@ function installBot() {
       if (B.n % 30 === 0) { const mv = Math.hypot(p.x - B.lastX, p.y - B.lastY); if ((mx || my) && mv < 25 && !p.emp && !G.termPanel) { B.side = Math.random() < 0.5 ? 1 : -1; B.sideT = 0.9; B.sides = (B.sides || 0) + 1; } B.lastX = p.x; B.lastY = p.y; }
       if (B.sideT > 0) { B.sideT -= dt; const ox = mx, oy = my; mx = -oy * B.side + ox * 0.2; my = ox * B.side + oy * 0.2; }
       if (mx > 0.3) keys.KeyD = true; if (mx < -0.3) keys.KeyA = true; if (my > 0.3) keys.KeyS = true; if (my < -0.3) keys.KeyW = true;
-      if ((T.run || (!foe && d > 400)) && p.stam > 0.3 && !carrying()) keys.ShiftLeft = true;
+      if ((T.run || (!foe && d > 400 && !window.__pause)) && p.stam > 0.3 && !carrying()) keys.ShiftLeft = true;
     }
     window.simRun = function (sec, dt = 1 / 30) {
       const end = B.t + sec;
       while (B.t < end && G.state === 'play') {
-        const wasDead = G.player.dead;
+        const wasDead = G.player.dead, hp0 = G.player.hp;
         bot(dt); step(dt); B.t += dt;
+        if (!wasDead && G.player.hp < hp0) B.dmg = (B.dmg || 0) + hp0 - Math.max(0, G.player.hp);
+        if (G.result == null && (G.clock | 0) > (B.sec == null ? -1 : B.sec)) { B.sec = G.clock | 0; (B.curve = B.curve || []).push(G.phase === 'obj' ? G.aggroN || 0 : -1 - (G.aggroN || 0)); }
         if ((B.watchT += dt) >= 4) { B.watchT = 0; watchStuck(); }
         if (!wasDead && G.player.dead) { B.deaths++; B.log.push([+(G.clock || 0).toFixed(1), 'DEATH (' + (G.lastHit || '?') + ', stage ' + B.stage + ')']); }
         const ag = G.aggroN || 0; B.aggroPeak = Math.max(B.aggroPeak, ag); B.aggroSum += ag * dt;
@@ -188,6 +196,13 @@ function installBot() {
   }
 }
 
+/* the objective phase of a threat curve: longest stretch with nobody hunting, longest stretch with 6+ hunting (gaps up to 3 s don't end it) */
+function paceSums(curve, dmg) {
+  const c = curve.filter(v => v >= 0); let lull = 0, l = 0, peak = 0, k = 0, gap = 0, hot = 0;
+  for (const v of c) { l = v ? 0 : l + 1; lull = Math.max(lull, l); if (v >= 6) { hot++; k += gap + 1; gap = 0; peak = Math.max(peak, k); } else if (k && ++gap > 3) k = gap = 0; }
+  const bars = []; for (let i = 0; i < c.length; i += 10) bars.push(Math.round(c.slice(i, i + 10).reduce((a, b) => a + b, 0) / Math.min(10, c.length - i)));
+  return { obj: c.length, dmg: Math.round(dmg), lull, peak, quiet: Math.round(100 * c.filter(v => !v).length / Math.max(1, c.length)), hot: Math.round(100 * hot / Math.max(1, c.length)), avg: +(c.reduce((a, b) => a + b, 0) / Math.max(1, c.length)).toFixed(1), bars: bars.join(' ') };
+}
 async function play(level, run) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = [];
@@ -196,6 +211,7 @@ async function play(level, run) {
   await page.goto(URL_GAME + (opt('view') ? '?view=' + opt('view') : ''));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   await page.evaluate(installBot);
+  if (opt('pause')) await page.evaluate(n => { window.__pause = n; }, +opt('pause'));
   await page.evaluate(k => { const h = window.hurtPlayer; window.hurtPlayer = function (d, ...r) { return h.call(this, d * k, ...r); }; }, TOUGH);
   const info = await page.evaluate(() => { deploy(); G.intro = null; const w = G.world; return { main: w.main, opt: w.optional, faction: w.faction, nests: w.nests.length, hazard: w.hazard, tod: w.tod, weather: w.weather, size: w.W + 'x' + w.H }; });
   let r, shot = 0;
@@ -205,12 +221,13 @@ async function play(level, run) {
     if (SHOTS && i % 12 === 6) { await page.evaluate(() => simDraw()); await page.screenshot({ path: `${SHOTS}/L${level}-r${run}-${String(shot++).padStart(2, '0')}-${r.stage}.png` }); }
     if (r.state !== 'play') break;
   }
-  const out = await page.evaluate(() => ({ log: BOT.log, deaths: BOT.deaths, refills: BOT.refills, seals: BOT.seals, stageT: BOT.stageT, aggroPeak: BOT.aggroPeak, aggroAvg: BOT.aggroSum / Math.max(1, BOT.t), fight: BOT.fight, seen: BOT.seen, stuck: BOT.stuckN, stuckBy: BOT.stuckBy, buried: BOT.buried, buriedMe: BOT.buriedMe, botStuck: BOT.sides || 0, kills: G.kills, lives: G.lives, liberation: G.libGain }));
+  const out = await page.evaluate(() => ({ log: BOT.log, deaths: BOT.deaths, refills: BOT.refills, seals: BOT.seals, stageT: BOT.stageT, aggroPeak: BOT.aggroPeak, aggroAvg: BOT.aggroSum / Math.max(1, BOT.t), fight: BOT.fight, seen: BOT.seen, stuck: BOT.stuckN, stuckBy: BOT.stuckBy, buried: BOT.buried, buriedMe: BOT.buriedMe, botStuck: BOT.sides || 0, kills: G.kills, lives: G.lives, liberation: G.libGain, curve: BOT.curve || [], dmg: BOT.dmg || 0, sent: typeof PACE === 'object' ? PACE.log : null }));
   console.log(`\n=== Level ${level} run ${run}: ${info.main} / ${info.opt} / ${info.faction} / ${info.nests} nests / ${info.hazard || 'no hazard'} / ${info.tod} ${info.weather || ''} ===`);
   if (!QUIET) for (const [t, m] of out.log) console.log(String(t).padStart(7) + '  ' + m);
   console.log(`RESULT ${r.result} at clock ${r.clock && r.clock.toFixed(0)} s (sim ${r.t.toFixed(0)} s, real ${((Date.now() - t0) / 1000).toFixed(0)} s); deaths ${out.deaths}, kills ${out.kills}, fight ${out.fight.toFixed(0)} s, aggro peak ${out.aggroPeak} avg ${out.aggroAvg.toFixed(1)}, refills ${out.refills}, seals ${out.seals}`);
   console.log('stage time: ' + Object.entries(out.stageT).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '));
   console.log(`bugs stuck ${out.stuck} of ${out.seen} (${(100 * out.stuck / Math.max(1, out.seen)).toFixed(1)}%), in a cliff ${out.buried}, soldier in a cliff ${out.buriedMe}, bot sidesteps ${out.botStuck}; stuck by type: ` + (Object.entries(out.stuckBy).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', ') || 'none'));
+  if (args.includes('--pace')) console.log('PACE ' + JSON.stringify(Object.assign({ level, diff: DIFF, run, result: r.result, clock: Math.round(r.clock || 0), deaths: out.deaths, kills: out.kills, sent: out.sent }, paceSums(out.curve, out.dmg))));
   if (errs.length) console.log('PAGE ERRORS:\n  ' + [...new Set(errs)].join('\n  '));
   await page.close();
   return { level, main: info.main, result: r.result, clock: r.clock, deaths: out.deaths, errs: errs.length, kills: out.kills, stuck: out.stuck, seen: out.seen };
