@@ -357,6 +357,9 @@ Read `docs/webgl.md` before changing drawing code. In short:
 - `docs/25d.md` is the contract for the tilted view (`V25`, `js/01b-view25d.js`) and, under Heights, for the heightfield `G.world.h25` and its rules: `js/04j-height.js` (ground, cliffs, digging, sight), `04k-bodies.js` (grenade arcs, flying corpses, launched bugs, ragdoll, jump pack), `04l-shots25.js` (shots, cover, high ground, craters; constants in `S25`), `04m-movers25.js` (routes round cliffs, slopes, vehicles, safe spots). `w.h25` is null in the normal game: every hook must test it and leave flat play, including the order of `Math.random` calls, exactly as it is.
 - Tests: `node tests/height.mjs`, `bodies25.mjs`, `shots25.mjs`, `movers25.mjs`; bot missions with `tests/playtest.mjs 5 --d25`; stills with `node tools/shots/height.mjs <out>`.
 
+## Audio (2026-12-29)
+Read `docs/audio.md` (files, extension API, music sets, rules, Yair's picks) and the notes per part in `docs/audio/` before touching sound. It supersedes the older mix and music notes above: `AU` in 01a is the core, `js/01c-*` the score, `01d` ambience, `01e` the mix, `01f-*` the sounds by owner. Add sounds with `AU.bank` + `AU.def`, not by growing 01a. Tests: `tests/audio-*.mjs`; `tools/sound/record.mjs` records what the game plays and measures it.
+
 ## HUD, menus and progression pass (2026-12-29)
 Supersedes older notes on the same parts (the `updateHUD` panels, `drawMarkers`, minimap, `showResult` in 10-hud, `TUT_STEPS` in 06-mission). Each file's header lists its API.
 - **Panels** `js/10a-panels.js` + `panels.css` own `#wpn` (`panelWeapon`) and `#strat` (`panelStrat`), for foot, walker, rover, mounted guns and `w2` weapons (they replace `w2Hud`, `walkerHud`, `roverHud`, `mountedHud`). Stratagem rows persist (`SROW`, `rowSet`): don't write `#callins` HTML. `stratState`/`stratShown` are pure. Gear kit hooks `d.hud` and pack `def.txt` are honoured here.
