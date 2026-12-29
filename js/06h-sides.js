@@ -38,7 +38,7 @@ const sdOff = (w, x, y, pad) => mxKeep(w).every(q => d2(x, y, q[0], q[1]) > (q[2
 /* ---------- fuel depot ---------- */
 const DEPOT_TANKS = [[-60, -30], [2, -38], [62, -24], [-30, 28], [34, 34]];
 function depotGen(w, level, c) {
-  const q = c.spot(900, 130), a = c.rnd() * TAU, o = null; for (let k = 0; k < 8 && !(o && sdOff(w, o.x, o.y, 60)); k++) o = c.around(q.x, q.y, 340, 430, 40);
+  const q = c.spot(900, 130), a = c.rnd() * TAU; let o = null; for (let k = 0; k < 8 && !(o && sdOff(w, o.x, o.y, 60)); k++) o = c.around(q.x, q.y, 340, 430, 40);
   w.depot = { x: q.x, y: q.y, ang: a, tanks: DEPOT_TANKS.map(t => ({ x: q.x + t[0], y: q.y + t[1], r: 25 })), drum0: { x: o.x, y: o.y } };
 }
 function depotStart(w) {
@@ -99,7 +99,7 @@ function depotUse(w, p) {
   o.carried = true; if (D.st === 'idle') D.st = 'carry'; AU.play('pickup'); msg('It leaks. Carry it to the tanks', SD.col.depot); return true;
 }
 mxAdd({
-  id: 'depot', kind: 'opt', gen: depotGen, start: depotStart, update: depotUpdate, interact: depotUse, bullet: depotBullet, blast: depotBlast,
+  id: 'depot', kind: 'opt', room: () => 5, gen: depotGen, start: depotStart, update: depotUpdate, interact: depotUse, bullet: depotBullet, blast: depotBlast,
   foeBullet: (w, b) => w.depot.tanks.some(t => !t.gone && d2(b.x, b.y, t.x, t.y) < t.r * t.r),
   keep: w => [[w.depot.x, w.depot.y, 165], [w.depot.drum0.x, w.depot.drum0.y, 45]], solid: w => w.depot.tanks.filter(t => !t.gone).map(t => [t.x, t.y, t.r]),
   carried: w => (w.depot.drum && w.depot.drum.carried ? w.depot.drum : null), busy: w => w.depot.lit && sdLive(w.depot), kill(w, a) { const D = w.depot; if (D.blown && D.st !== 'won' && d2(a.x, a.y, D.x, D.y) < 420 * 420) D.got++; },
@@ -303,7 +303,7 @@ function capGuns(w, K) {
   for (const s of [-1, 1]) { const q = missionSpot(w, e.x + s * 150, e.y + 60, 14); G.turrets.push({ type: 'sentry', x: q.x, y: q.y, ang: s > 0 ? 0 : Math.PI, ammo: 420, maxAmmo: 420, life: 200, maxLife: 200, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false }); }
 }
 mxAdd({
-  id: 'captives', kind: 'opt', fac: ['tithe'], gen: capGen, start: capStart, update: capUpdate, interact: capUse, busy: w => w.captives.st === 'march',
+  id: 'captives', kind: 'opt', fac: ['tithe'], room: () => 4, gen: capGen, start: capStart, update: capUpdate, interact: capUse, busy: w => w.captives.st === 'march',
   keep(w) { const K = w.captives, out = [[K.sx, K.sy, 75]]; for (let s = 0; s <= K.L; s += 75) { const q = capAt(K, s); out.push([q.x, q.y, 62]); } return out; },
   cards(w, card) { const K = w.captives, n = K.pt ? capGuards(K) : 0, eta = Math.max(0, (K.L - K.s) / (K.loud ? SD.RUSH : SD.MARCH)); return sdCard(card, w, 'captives', K.st === 'march' ? (n ? (eta > 0 ? 'SHIP ' + fmtTime(eta + 0.99) : 4 - K.gone + ' LEFT') : '') : '', K.st !== 'march' ? 'Prisoners under guard' : n ? n + ' guard' + (n > 1 ? 's' : '') + ' left' : 'Free them · E', K.st === 'march' && n && eta < 12, K.st === 'march' && n ? 1 - K.s / K.L : null); },
   points(w, out) { const K = w.captives; if (sdLive(K)) { const h = capAt(K, K.s || 0); out.push([h.x, h.y, SD.col.captives, 'PRISONERS', 2, 'opt']); } },

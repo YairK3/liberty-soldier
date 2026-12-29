@@ -53,7 +53,7 @@ function startMission(level) {
   G.maxAliens = Math.round((50 + lvlScale(level) * 7) * G.diff.cap);
   G.msgs = []; G.msgDirty = true; G.storyQ = []; G.breachBanner = 0; G.calls = { used: 0, ready: 0, caller: null };
   // the bugs placed now fill at most 60% of the cap: the rest is room for nest spawns (objective waves may pass the cap)
-  const idleCap = Math.round(G.maxAliens * 0.6) - (G.world.roost ? 4 : 0) - (typeof outGuardRoom === 'function' ? outGuardRoom(G.world) : 0), room = () => G.aliens.length < idleCap;
+  const idleCap = Math.round(G.maxAliens * 0.6) - (G.world.roost ? 4 : 0) - (typeof outGuardRoom === 'function' ? outGuardRoom(G.world) : 0) - (G.arcade ? 0 : mxRoom(G.world)), room = () => G.aliens.length < idleCap;
   // nest guards first, so every nest keeps its guard
   for (const n of w.nests) for (let i = 0; i < G.diff.guards && room(); i++) {
     const a = spawnAlien(i === 0 && level > 1 ? 'spitter' : 'skitter', n.x + rand(-90, 90), n.y + rand(-90, 90), false);

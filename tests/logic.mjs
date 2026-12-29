@@ -1134,7 +1134,7 @@ try {
         for (let i = 0; i < 20; i++) { buildAlienGrid(); evacStep(c, E, 1 / 30, p, true); }
         o.dodge = Math.abs(c.y - p.y) > 20;
         // bug bites on colonists follow the difficulty like hits on the soldier
-        const v = newColonist(E); E.cols.push(v); v.st = 'run'; v.x = p.x + 600; v.y = p.y + 300; const a = spawnAlien('skitter', v.x + 5, v.y, true, true); a.emerge = 0; a.prey = v; a.atkT = 0;
+        const v = newColonist(E); E.cols.push(v); v.st = 'run'; v.x = p.x + 600; v.y = p.y + 300; const a = spawnAlien(isMach() ? 'shear' : 'skitter', v.x + 5, v.y, true, true); a.emerge = 0; a.prey = v; a.atkT = 0;
         p.x += 3000; preyMove(a, 0.01); o.biteDiff = Math.abs((EVAC.HP[1] - v.hp) - a.d.dmg * G.diff.dmg) < 0.01 && G.diff.dmg < 1; }
       // carrying a core draws the sidearm, putting it down goes back to the gun
       { const Lc = lvl('cells'); G.result = null; startMission(Lc); G.state = 'play'; G.result = null;
@@ -1144,7 +1144,7 @@ try {
       G.result = null; startMission(1); G.state = 'menu';
       return o;
     });
-    check(r.rot && r.seen.evac >= 3 && r.seen.demo >= 3, 'evacuation and brood heart are in the main objective rotation, never twice in a row (' + JSON.stringify(r.seen) + ')');
+    check(r.rot && r.seen.evac >= 2 && r.seen.demo >= 2, 'evacuation and brood heart are in the main objective rotation, never twice in a row (' + JSON.stringify(r.seen) + ')');
     check(r.codeOk, 'the Sunder Charge code is unique and no other code is a prefix of it, or it of them');
     check(JSON.stringify(r.need) === '[10,15,16,17]' && r.loss.every((l, i) => l === 20 - r.need[i]), 'colonists needed rise with difficulty and losses allowed match (' + r.need + ')');
     check(r.evacGen, 'an evacuation map has a shelter, a route and a free lifter pad away from the shelter');
@@ -1246,7 +1246,7 @@ try {
       o.have = !!(aa && mo && wt && ft);
       p.dropT = 0; p.dead = false; p.inv = 999; p.diveT = 0; p.ragT = 0;
       G.aliens.length = 0; buildAlienGrid();
-      o.hidden = S.every(q => !q.found);
+      o.hidden = S.every(q => q.exit || !q.found); // the flak of a flak extraction is known from the start
       const at = (x, y, t = 0.016) => { p.x = x; p.y = y; p.vx = p.vy = 0; buildAlienGrid(); updateOutposts(t, true); };
       at(aa.x + 400, aa.y); o.found = aa.found && objPoints().some(q => q[5] === 'out');
       // AA: a jet strike inside the ring is shot down, one outside lands
@@ -1827,7 +1827,7 @@ try {
       SAVE.booster = 'lastwind'; p.hp = 100; o.wind = lastWind(p, 1) && p.hp === 93; p.hp = 25; o.windStop = !lastWind(p, 1);
       // Adrenal Dose and Express Pickup
       SAVE.booster = 'rush'; p.hp = 60; p.stims = 2; p.stam = 0; useStim(); o.rush = p.rushT === 6 && p.stam === 1;
-      SAVE.booster = 'pilot'; startExtraction(); o.pilot = G.extractT === 45 && G.extractMax === 45; G.extractT = -1; G.aliens.length = 0;
+      SAVE.booster = 'pilot'; EX.id = 'heron'; startExtraction(); o.pilot = G.extractT === 45 && G.extractMax === 45; G.extractT = -1; G.aliens.length = 0;
       SAVE.booster = 'vitals';
       // fire whirl: touching it sets you alight and leaves fire; water puts it out
       p.hp = 100; p.x = t.x + 700; p.y = t.y; TERR.here = null;

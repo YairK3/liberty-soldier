@@ -27,6 +27,7 @@ function genObjectives(w, level) {
   const plan = planFor(level), mod = mxMain(w); w.plan = plan;
   if (w.main === plan.main) w.nestNeed = plan.nests;
   w.exit = MX.by[plan.exit] ? plan.exit : 'heron';
+  if (level > CAMP_PLAN.length && w.main !== 'boss' && w.main !== 'heist') { const r = mulberry32((level * 6151) ^ 0x3e17), L = ['heron', 'waveoff', 'laststand', 'burn', 'wounded'].concat(w.faction === MACH_ID ? 'flak' : []); w.exit = L[(r() * L.length) | 0]; } // later sectors: any way out
   if (mod) { w.terminals = []; if (mod.gen) mod.gen(w, level, { rnd, clear, around, slots }); }
   else if (w.main === 'sabotage') genSabotage(w, slots, level);
   else if (w.main === 'cells') { // the generator takes the uplink spot nearest the middle, two cells the other two, the third sits by the farthest nest
@@ -57,11 +58,12 @@ function genObjectives(w, level) {
   { const po = plan.opt; const mo = MX.by[po]; if (po && (mo && mo.kind === 'opt' && (!mo.fac || mo.fac.includes(w.faction || 'bugs')) || po === 'blackbox' && w.blackbox)) opt = po; } // 06f: the plan's side objective
   if (opt !== w.optional) { delete w.tower; delete w.blackbox; w.optional = opt; }
   const keys = () => [w.start, w.extract].concat(slots, w.nests, w.evac ? [w.evac.pad] : [], mxKeep(w).map(q => ({ x: q[0], y: q[1] })));
+  const taken = mod && mod.keep ? mod.keep(w) : [], off = (x, y, pad) => taken.every(q => d2(x, y, q[0], q[1]) > (q[2] + pad) ** 2); // ground of the main objective
   const spot = (minStart, pad) => {
     for (let i = 0; i < 400; i++) {
       const x = 300 + rnd() * (W - 600), y = 300 + rnd() * (H - 600);
       if (d2(x, y, w.start.x, w.start.y) < minStart * minStart || d2(x, y, w.extract.x, w.extract.y) < 600 * 600) continue;
-      if (keys().some(k => d2(x, y, k.x, k.y) < 420 * 420) || !clear(x, y, pad)) continue;
+      if (keys().some(k => d2(x, y, k.x, k.y) < 420 * 420) || !clear(x, y, pad) || !off(x, y, pad)) continue;
       return { x, y };
     }
     return around(W / 2, H / 2, 200, 500, pad);

@@ -16,7 +16,7 @@ function evacLossMax(di) { return EVAC_TOTAL - evacNeed(di); } // one more loss 
 /* the whistle (E beside a group): HOLD, everyone drops flat where they are (your own rounds pass over them, enemy hits do half), or RUN for the pad.
    NEED: how many of the 20 must get out; WALK / FOLLOW / RUN: speeds. FF: what your bullets do to a standing civilian; PREY / WAVE / HP: hunters per civilian, enemies sent at each group [base, per level] and health, by difficulty. The waves
    grow with the level only on Easy and Normal: later sectors press hard enough by themselves (measured with tests/evacsim.mjs) */
-const EVAC = { NEED: [10, 15, 16, 17], WALK: 76, FOLLOW: 118, RUN: 138, WHISTLE: 260, RUN_T: 5, FF: 0.35, HOLD: 0.3, PREY: [1, 2, 3, 4], WAVE: [[3, 0.15], [8, 0.1], [13, -0.3], [12, -0.8]], HP: [90, 80, 75, 70], KEEP: 230,
+const EVAC = { NEED: [10, 15, 16, 17], WALK: 76, FOLLOW: 118, RUN: 138, WHISTLE: 260, RUN_T: 5, FF: 0.35, HOLD: 0.3, PREY: [1, 2, 3, 4], WAVE: [[3, 0.15], [8, 0.1], [13, -0.3], [12, -0.8]], HP: [90, 80, 75, 70], KEEP: 230, SWARM: 0.6,
   DROP: [[4, 5], [2, 17], [2, 30], [2, 17]] }; // [first group they come for on the road, how many], by difficulty: a landing beside the road, called out while the group is still near the shelter
 const SUNDER_R = 320, SUNDER_T = 10;
 const SUNDER = { id: 'sunder', name: 'Sunder Charge', code: 'LULLDRD', cd: 6, delay: 2.0, kind: 'pod', pod: 'sunder', icon: 'sunder', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Objective stratagem. A heavy bomb pod: type its arming code, then get clear. 10 s later it levels everything nearby.' };
@@ -299,7 +299,7 @@ function evacRoad(E, f) { // the point a share f of the way along the road, and 
     s -= l;
   }
 }
-function evacWave() { const q = EVAC.WAVE[clamp(G.diffIdx | 0, 0, 3)]; return Math.max(2, q[0] + q[1] * lvlScale(G.level)) * Math.max(0.6, hiveFactor()); }
+function evacWave() { const q = EVAC.WAVE[clamp(G.diffIdx | 0, 0, 3)]; return Math.max(2, q[0] + q[1] * lvlScale(G.level)) * (isMach() ? 1 : EVAC.SWARM) * Math.max(0.6, hiveFactor()); }
 /* the group the whistle reaches: civilians on the road near the soldier */
 function evacGroup() {
   const E = G.world.evac, p = G.player; if (!E || !E.open || E.failed || p.dead || p.dropT > 0) return null;
@@ -350,7 +350,7 @@ function updateEvac(dt, alive) {
   if (out && E.group >= cut[0] && E.cutG !== E.group && E.queue === 0 && alive && !E.done && !E.failed) {
     E.cutG = E.group;
     const q = evacRoad(E, 0.66), sd = Math.random() < 0.5 ? -1 : 1, s = missionSpot(w, q.x - q.uy * sd * 120, q.y + q.ux * sd * 120, 40);
-    startBreach(s.x, s.y, cut[1]); E.cut = { x: s.x, y: s.y, t: 12 };
+    startBreach(s.x, s.y, cut[1] * (isMach() ? 1 : EVAC.SWARM)); E.cut = { x: s.x, y: s.y, t: 12 };
     msg('They are landing on the road: get the group down and clear it', '#ffb21e');
     if (!E.cutSaid) { E.cutSaid = true; storyLine('Varga: "They know the road now. People down, guns up."'); }
   }

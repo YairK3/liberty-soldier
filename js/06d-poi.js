@@ -48,7 +48,7 @@ function poiIconKey(text) { const t = text.toUpperCase(), k = siteIconKey(t); if
 function genPoi(w, level) {
   const rnd = mulberry32((level * 15731) ^ 0x9015a1), W = w.W, H = w.H;
   const kinds = ['battery', 'vault'];
-  if (level >= 2 && rnd() < 0.5) kinds.push('wreck');
+  if (level >= 2 && (rnd() < 0.5 || sitePlan(level).old.includes('wreck'))) kinds.push('wreck');
   for (let i = kinds.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
   kinds.unshift('mast'); // the radar tower goes first, a short walk from the landing zone (RADAR_NEAR), so it can be switched on early
   const clear = (x, y, pad) => x > 260 && y > 260 && x < W - 260 && y < H - 260 &&

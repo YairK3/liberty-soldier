@@ -84,7 +84,8 @@ function genSites(w, level, c) {
   w.sites = []; const L = siteRoutes(w), rnd = c.rnd;
   for (const [k, where, v] of sitePlan(level).sites) {
     let best = null, bs = 1e9;
-    const wet = q => { const R = SITE_DEF[k].keep - 10; return w.maws.concat(w.pools).some(o => d2(o.x, o.y, q.x, q.y) < (R + o.r) ** 2) || w.caches.some(o => d2(o.x, o.y, q.x, q.y) < 130 * 130); };
+    const wet = q => { const R = SITE_DEF[k].keep - 10; return w.maws.concat(w.pools).some(o => d2(o.x, o.y, q.x, q.y) < (R + o.r) ** 2) || w.caches.some(o => d2(o.x, o.y, q.x, q.y) < 130 * 130) ||
+      k === 'shrine' && [74, -74].some(r => !c.clear(q.x - r, q.y + 66, 26)) || k === 'armoury' && [-46, 0, 46].some(r => !c.clear(q.x - r, q.y + 92, 26)); }; // what you have to stand next to stays free
     for (let i = 0; i < 12; i++) {
       const q = c.spot(k === 'survivor' ? 700 : 850, i < 8 ? 95 : 75, 460) || c.spot(600, 62, 380); if (!q) continue;
       const off = siteOff(L, q.x, q.y), sc = (where === 'near' ? Math.abs(off - 330) : Math.max(0, 1000 - off)) + (wet(q) ? 5000 : 0);
@@ -99,6 +100,7 @@ function genSites(w, level, c) {
 function siteBuild(w, s, c, L) {
   const rnd = c.rnd, B = s.bits = [], at = (b, f, r, a, solid) => { const q = siteRel(s, f, r); B.push({ b, x: q.x, y: q.y, a: s.ang + (a || 0), r: solid || 0 }); };
   if (s.k === 'armoury' || s.k === 'chest') s.ang = Math.PI / 2 + (rnd() - 0.5) * 1.2; // doors face the camera
+  if (s.k === 'armoury') for (let i = 0; i < 12 && [-46, 0, 46].some(r => { const q = siteRel(s, 92, r); return !c.clear(q.x, q.y, 22); }); i++) s.ang = Math.PI / 2 + (rnd() - 0.5) * (i < 6 ? 1.2 : 0.2);
   if (s.k === 'outpost') {
     at('bunker', -62, -30, 0, 30); at('bags', 48, -34, -0.6); at('bags', 50, 36, 0.6); at('flag', -30, 62, 0.4); at('crates', -20, -84, 0.5, 18); at('wire', -4, 100, 1.5);
     s.gun = { x: s.x, y: s.y };
@@ -352,10 +354,11 @@ function siteDecoys(dt) {
 }
 
 /* ---------- sleepers ---------- */
+const siteSleepN = () => Math.min(9, Math.round((5 + lvlScale(G.level) * 0.35) * G.diff.group));
 function siteSleepStart(s) {
   s.noise = 0; s.woke = false; s.units = []; s.hushT = 0; for (const q of s.loot) q.taken = false;
   if (G.tut || G.arcade) return;
-  const n = Math.min(s.spots.length, Math.round((5 + lvlScale(G.level) * 0.35) * G.diff.group));
+  const n = siteSleepN();
   for (let i = 0; i < n; i++) {
     const q = s.spots[i], a = spawnAlien(i === 1 ? 'brute' : i % 3 === 2 ? 'hunter' : 'skitter', q.x, q.y, false, true); if (!a) break;
     Object.assign(a, { emerge: 0, asleep: s, lure: true, stalk: false, ang: Math.atan2(q.y - s.y, q.x - s.x) + rand(-0.6, 0.6), slHp: a.hp }); s.units.push(a);
@@ -486,7 +489,7 @@ function siteCards(w, card) {
       else h += card('y poi act', T, Math.floor(s.prog * 100) + '%', near(s, 105) ? 'Stay close' : 'Get back to it', s.prog);
     }
     if (s.k === 'sleepers' && !s.woke && s.units.length && near(s, 330)) h += card((s.noise > 0.55 ? 'r' : 'y') + ' poi act', 'NOISE', s.noise > 0.55 ? 'STIRRING' : 'ASLEEP', '', s.noise);
-    if (s.k === 'survivor' && s.c.with && !s.c.home) h += card((s.c.down ? 'r act' : 'g') + ' poi', s.who.toUpperCase(), s.c.down ? 'DOWN' : Math.round(s.c.hp / SURV_HP * 100) + '%', s.c.down ? 'Help them up' : '');
+    if (s.k === 'survivor' && s.c && s.c.with && !s.c.home) h += card((s.c.down ? 'r act' : 'g') + ' poi', s.who.toUpperCase(), s.c.down ? 'DOWN' : Math.round(s.c.hp / SURV_HP * 100) + '%', s.c.down ? 'Help them up' : '');
   }
   if (SI.hunt) h += card('r poi act', 'HUNTED', SI.hunt.n + '/3', 'Next party in ' + Math.max(0, Math.ceil(SI.hunt.t)) + ' s');
   return h;
@@ -510,7 +513,6 @@ const SITE_GLYPH = {
   chest: [[-1, -0.1, -0.8, -0.7, 0.8, -0.7, 1, -0.1], [-1, 0.05, -0.2, 0.05, -0.2, 0.35, 0.2, 0.35, 0.2, 0.05, 1, 0.05, 1, 0.8, -1, 0.8]],
   relay: [[-0.12, -0.2, 0.12, -0.2, 0.4, 1, -0.4, 1], [-0.45, -0.75, -0.2, -0.6, -0.2, -0.2, -0.45, -0.05, -0.75, -0.4], [0.45, -0.75, 0.2, -0.6, 0.2, -0.2, 0.45, -0.05, 0.75, -0.4]]
 };
-function siteGlyph(c, k, x, y, s) { for (const P of SITE_GLYPH[k]) { c.beginPath(); for (let i = 0; i < P.length; i += 2) c.lineTo(x + P[i] * s, y + P[i + 1] * s); c.closePath(); c.fill(); } }
 function siteIcons() {
   if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.site_relay) for (const k of SITE_KINDS) OBJ_ICON['site_' + k] = SITE_GLYPH[k].map((P, i) => { let d = ''; for (let j = 0; j < P.length; j += 2) d += (j ? 'L' : 'M') + (24 + P[j] * 20).toFixed(1) + ' ' + (24 + P[j + 1] * 20).toFixed(1); return '<path' + (i ? ' class="h"' : '') + ' d="' + d + 'z"/>'; }).join('');
   if (typeof ICON !== 'undefined' && !ICON.lure) ICON.lure = '<path d="M17 30h14l5 14H12z"/><path class="h" d="M20 14h8v14h-8z"/><path d="M14 6l4 4a12 12 0 0 0 0 16l-4 4a18 18 0 0 1 0-24zM34 6l-4 4a12 12 0 0 1 0 16l4 4a18 18 0 0 0 0-24z"/>';
@@ -521,16 +523,16 @@ function siteIconKey(t) { // HUD card title -> glyph
 }
 /* the maps list every site themselves (mapMarks in 09c-maps); this adds the survivor walking with you and the singing decoys */
 function siteMini(w, c, k) {
-  for (const s of w.sites) if (s.k === 'survivor' && s.c.with && !s.c.home) { c.fillStyle = s.c.down ? '#ff6a4a' : '#9dff9a'; c.beginPath(); c.arc(s.c.x * k, s.c.y * k, 2.4, 0, TAU); c.fill(); }
+  for (const s of w.sites) if (s.k === 'survivor' && s.c && s.c.with && !s.c.home) { c.fillStyle = s.c.down ? '#ff6a4a' : '#9dff9a'; c.beginPath(); c.arc(s.c.x * k, s.c.y * k, 2.4, 0, TAU); c.fill(); }
   for (const T of SI.decoys) { c.strokeStyle = SITE_SONG.tint; c.lineWidth = 1; c.beginPath(); c.arc(T.x * k, T.y * k, 3 + (T.ph * 4) % 6, 0, TAU); c.stroke(); }
 }
 function siteTactical(w, c, ox, oy, k, label) {
-  for (const s of w.sites) if (s.k === 'survivor' && s.c.with && !s.c.home) { const x = ox + s.c.x * k, y = oy + s.c.y * k; c.fillStyle = s.c.down ? '#ff6a4a' : '#9dff9a'; c.beginPath(); c.arc(x, y, 5, 0, TAU); c.fill(); label(s.who.toUpperCase(), x, y - 10, SITE_DEF[s.k].col); }
+  for (const s of w.sites) if (s.k === 'survivor' && s.c && s.c.with && !s.c.home) { const x = ox + s.c.x * k, y = oy + s.c.y * k; c.fillStyle = s.c.down ? '#ff6a4a' : '#9dff9a'; c.beginPath(); c.arc(x, y, 5, 0, TAU); c.fill(); label(s.who.toUpperCase(), x, y - 10, SITE_DEF[s.k].col); }
 }
 
 mxAdd({
   id: 'sites', kind: 'poi', on: w => !!(w.sites && w.sites.length),
-  gen: genSites, keep: siteKeep, solid: siteSolid, start: sitesStart, update: updateSites, interact: siteInteract,
+  gen: genSites, room: w => w.sites.some(s => s.k === 'sleepers') ? siteSleepN() : 0, keep: siteKeep, solid: siteSolid, start: sitesStart, update: updateSites, interact: siteInteract,
   carried(w) { for (const s of w.sites) { if (s.cell && s.cell.carried) return s.cell; if (s.kit && s.kit.carried) return s.kit; } return null; },
   callin(w, b) { return b.c.kind === 'lure' && siteDecoy(b); },
   bullet: siteBullet, foeBullet: siteFoeBullet, blast: siteBlast,

@@ -12,7 +12,7 @@ const install = () => {
     go(pace, L = LV[pace] || 5) {
       CAMP_PLAN[L - 1].pace = pace; SAVE.level = L; startMission(L); G.state = 'play'; G.intro = null; G.hz = null; EV.slots = 0;
       const p = G.player, w = G.world; p.dropT = p.climbT = 0; p.reinforce = 0; for (const a of G.aliens) if (!a.alpha) a.hp = 0; for (const a of G.aliens) if (a.alpha) { a.frozen = true; }
-      w.outposts.length = 0; for (const q of w.pois) q.done = true;
+      w.outposts.length = 0; if (w.roost) w.roost.dead = true; for (const q of w.pois) q.done = true;
       for (let i = 0; i < 3000; i++) { const x = rand(900, w.W - 900), y = rand(900, w.H - 900); if (evtOpen(x, y, 60) && w.nests.every(n => d2(x, y, n.x, n.y) > 1000 ** 2) && d2(x, y, w.start.x, w.start.y) > 700 ** 2 && (!w.den || d2(x, y, w.den.x, w.den.y) > 1100 ** 2)) { p.x = x; p.y = y; break; } }
       G.cam.x = p.x; G.cam.y = p.y; this.frame(); return w;
     },

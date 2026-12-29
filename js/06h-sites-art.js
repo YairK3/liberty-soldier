@@ -182,7 +182,7 @@ function drawSites(w, vis) {
   for (const s of w.sites) {
     if (s.cell && !s.cell.carried && !s.cell.used && vis(s.cell.x, s.cell.y, 60)) v25Put(drawSiteCell, s.cell, s);
     if (s.trail && s.trail.k === 'cable') siteCable(s, vis);
-    if (s.k === 'survivor' && vis(s.c.x, s.c.y, 60)) v25Put(drawSurvivor25, s.c, s);
+    if (s.k === 'survivor' && s.c && vis(s.c.x, s.c.y, 60)) v25Put(drawSurvivor25, s.c, s);
     if (!vis(s.x, s.y, 300)) continue;
     if (s.on && !s.done && s.k !== 'chest') { const R = { outpost: 105, hold: 130, relay: 140 }[s.k], q = s.k === 'hold' ? s.bay : s; siteRing(s.x, s.y, R, 'rgba(255,220,160,.35)', 2, true); pl25Prog(q.x, q.y, s.k === 'hold' ? 50 : 40, s.prog, SITE_DEF[s.k].col, 4); }
     for (const b of s.bits) v25Put(drawSiteBit, b, s);
@@ -233,7 +233,7 @@ function siteLights(w, L, E) {
     if (s.k === 'shrine') { L(s.x, s.y, 170, s.pick === 'blood' ? '255,110,90' : '120,255,214', s.pick === 'blood' ? 0.15 : 0.5); if (!s.pick) for (const q of s.stones) L(q.x, q.y, 70, SITE_COLR[q.id], 0.5); }
     else if (s.k === 'armoury') { const a = siteRel(s, 60, 0); L(a.x, a.y, s.open ? 190 : 90, s.open ? '170,215,255' : '255,90,60', s.open ? 0.6 * s.openT : 0.25); if (!s.cell.carried && !s.cell.used) L(s.cell.x, s.cell.y, 80, '120,190,255', 0.5); }
     else if (s.k === 'hold') L(s.bits[0].x, s.bits[0].y, 150, '255,150,70', 0.35 + 0.08 * Math.sin(G.t * 9));
-    else if (s.k === 'survivor') { if (!s.c.with) L(s.x, s.y, 130, SITE_ART.warm, 0.4); if (s.c.mz > 0) L(s.c.x, s.c.y, 90, '255,215,140', 0.7); }
+    else if (s.k === 'survivor' && s.c) { if (!s.c.with) L(s.x, s.y, 130, SITE_ART.warm, 0.4); if (s.c.mz > 0) L(s.c.x, s.c.y, 90, '255,215,140', 0.7); }
     else if (s.k === 'outpost') { if (!s.done) L(s.x, s.y, 80, '255,150,80', 0.22); for (const m of s.mines) if (m.on && m.t > 0) E(m.x, siteUp(m.x, m.y, 4), 12, '255,70,50', 1); }
     else if (s.k === 'chest') { L(s.x, s.y, s.shut > 0 ? 260 : 100, '255,170,80', 0.25 + 0.3 * s.shut); if (s.shut > 0) for (const q of s.posts) E(q.x, siteUp(q.x, q.y, 34), 12, '255,150,60', s.shut); }
     else if (s.k === 'relay') { L(s.x, s.y, 120, s.on || s.done ? '255,154,208' : '255,110,90', s.on ? 0.5 : 0.22); }

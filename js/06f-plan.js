@@ -11,6 +11,7 @@
                                 the rest: c = { rnd, clear, spot(minStart, pad, gap) or null }, and gen decides itself whether this map gets one
      keep(w)                    [[x, y, r], ...] ground nothing else may use: terrain, scenery, cliffs, craters, sites, call-ins
      solid(w)                   [[x, y, r], ...] solid right now: soldier, enemies, paths, pickups
+     room(w)                    how many waiting enemies start() places: the nests and patrols leave that many places under the idle cap
      start(w)                   mission start: reset ALL runtime state here (a retry reuses nothing)
      update(w, dt, alive)       every frame of a mission, both phases (check G.phase yourself)
      done(w), done3(w), win(w)  'main': finished?; progress 0..3; debug: finish it now
@@ -68,6 +69,7 @@ function mxRun(hook, w, a, b, c, d, e, f) { for (const m of MX.all) if (m[hook] 
 function mxText(hook, w, a, b, kinds) { let h = ''; for (const m of MX.all) if (m[hook] && (!kinds || kinds.includes(m.kind)) && m.on(w)) h += m[hook](w, a, b) || ''; return h; }
 function mxKeep(w) { const out = []; for (const m of MX.all) if (m.keep && m.on(w)) out.push(...m.keep(w)); return out; }
 function mxSolid(w) { const out = []; for (const m of MX.all) if (m.solid && m.on(w)) out.push(...m.solid(w)); return out; }
+function mxRoom(w) { let n = 0; for (const m of MX.all) if (m.room && m.on(w)) n += m.room(w); return n; }
 function mxIcon(cls, text) { for (const m of MX.all) if (m.icon && m.on(G.world)) { const k = m.icon(cls, text); if (k) return k; } return null; }
 
 /* ---------- the twelve missions ---------- */

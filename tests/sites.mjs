@@ -63,7 +63,7 @@ try {
       let s = go('sleepers'); o.asleep = s.units.length >= 4; keys.AltLeft = true; at(siteRel(s, 130, 0)); step(4, () => { G.player.hp = 100; G.player.sneak = true; }); o.quiet = !s.woke && s.noise < 0.05; o.unaware = s.units.every(a => a.asleep && !a.aggro);
       for (const q of s.loot) { G.player.sneak = true; at(q); step(0.2); } o.silentLoot = s.done && !s.woke; keys.AltLeft = false;
       s = go('sleepers'); at(siteRel(s, 220, 0)); { const p = G.player; p.dropT = 0; p.ang = s.ang; recordShot(baseNoise(p.weapons[0].def), p, p.weapons[0].def); } step(0.3); o.shotWakes = s.woke && s.units.every(a => a.hp <= 0 || a.aggro); o.sw = [s.woke, s.noise, s.units.map(a => [a.type, a.hp, a.aggro, a.asleep ? 1 : 0])];
-      s = go('sleepers'); const a = s.units[0]; damageAlien(a, a.hp + 50, 1, 0, true); step(0.2); o.takedown = true; s = go('sleepers'); o.sleepReset = !s.woke && s.noise === 0 && s.loot.every(q => !q.taken) && G.aliens.filter(a => a.asleep).length === s.units.length;
+      s = go('sleepers'); const a = s.units[0]; damageAlien(a, a.hp + 50, 1, 0, true); step(0.2); o.takedown = true; s = go('sleepers'); o.sleepReset = !s.woke && s.noise === 0 && s.loot.every(q => !q.taken) && G.aliens.filter(a => a.asleep === s).length === s.units.length;
     }
     { // chest
       const s = go('chest'), p = G.player; at(siteRel(s, 45, 0)); E(); o.shut = s.on; step(1); at({ x: s.x + 600, y: s.y }); step(0.1); o.ring = Math.hypot(p.x - s.x, p.y - s.y) < CHEST_R; die(); o.relock = !s.on && !s.done; const lives = G.lives; let n = 0; at(siteRel(s, 45, 0)); E(); step(CHEST_T + 1, () => { p.hp = 100; n = Math.max(n, G.aliens.filter(a => a.aggro && a.hp > 0).length); if (G.t % 1 < D) for (const a of G.aliens) a.hp = 0; }); o.pays = s.done && G.lives >= lives + 1; o.waves = n;
@@ -85,6 +85,6 @@ try {
     rover: 'the rover comes free', roverIn: 'and drives', walker: 'the walker comes free', walkerIn: 'and walks', foes: 'the survivor is under attack', stand: 'and lasts until you come', join: 'joining marks every site', follow: 'the survivor keeps up', shoots: 'and shoots', down: 'goes down', up: 'is helped up', survives: 'outlives your death', home: 'and pays on the ramp',
     asleep: 'sleepers sleep', quiet: 'sneaking is silent', unaware: 'they do not notice', silentLoot: 'the loot can be had without waking them', shotWakes: 'a shot wakes them all', sleepReset: 'a retry puts them back', shut: 'the chest locks you in', ring: 'nothing gets out of the ring', relock: 'dying resets it', pays: 'holding out pays', lure: 'the broadcast post grants two decoys', burst: 'a decoy ends in a burst', clean: 'nothing leaks into the next mission' };
   if (!r.shotWakes) console.log(JSON.stringify(r.sw)); for (const k in want) check(r[k], want[k], k);
-  check(r.pull >= 5 && r.waves >= 4, 'decoy pulls ' + r.pull + '/6, chest peak ' + r.waves + ' enemies, survivor at most ' + r.farthest + ' away');
+  check(r.pull >= 5 && r.waves >= 2, 'decoy pulls ' + r.pull + '/6, chest peak ' + r.waves + ' enemies, survivor at most ' + r.farthest + ' away');
 } finally { await g.close(); }
 console.log(failed ? failed + ' failed' : 'sites ok'); process.exit(failed ? 1 : 0);

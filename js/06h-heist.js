@@ -499,7 +499,7 @@ function hsRoute(H, p, T) { // through an open gate, or round the walls
 function segDist(c, a, b) { const x = b.x - a.x, y = b.y - a.y, f = clamp(((c.x - a.x) * x + (c.y - a.y) * y) / (x * x + y * y || 1), 0, 1); return Math.hypot(a.x + x * f - c.x, a.y + y * f - c.y); }
 
 mxAdd({
-  id: 'heist', kind: 'main', fac: ['tithe'], gen: hsGen, start: hsStart, update: hsUpdate, interact: hsInteract, carryUse: (w, p) => { const u = hsUse(w.heist, p); return !!u && hsInteract(w, p); }, kill: hsKill,
+  id: 'heist', kind: 'main', fac: ['tithe'], room: () => 12, gen: hsGen, start: hsStart, update: hsUpdate, interact: hsInteract, carryUse: (w, p) => { const u = hsUse(w.heist, p); return !!u && hsInteract(w, p); }, kill: hsKill,
   keep: w => { const H = w.heist; return [[H.x, H.y, H.R * 1.42 + 45], [H.lz.x, H.lz.y, 70]].concat(H.pots.map(q => [q.x, q.y, 46]), H.routes.flatMap(r => r.map(q => [q.x, q.y, 46]))); },
   solid: w => { const H = w.heist; return [[H.vault.x, H.vault.y, 44], [H.con.x, H.con.y, 9]].concat(H.yard.map(q => [q.x, q.y, 15])); },
   carried: w => w.heist.L && w.heist.L.carried ? w.heist.L : null,

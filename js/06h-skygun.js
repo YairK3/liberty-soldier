@@ -633,7 +633,7 @@ function sgBot(w, p) {
 
 if (typeof pl25Shadows === 'function') pl25Shadows('sgDrawMag', 'sgDrawShell');
 mxAdd({
-  id: 'skygun', kind: 'main', fac: ['tithe'], gen: sgGen, keep: sgKeep, solid: sgSolid, start: sgStart, update: sgUpdate, interact: sgInteract,
+  id: 'skygun', kind: 'main', fac: ['tithe'], room: () => 6, gen: sgGen, keep: sgKeep, solid: sgSolid, start: sgStart, update: sgUpdate, interact: sgInteract,
   carried: w => (w.skygun.shells || []).find(c => c.carried) || null,
   done: w => w.skygun.st === 'done', done3: w => w.skygun.st === 'prep' ? 0 : w.skygun.hits,
   win: w => { const D = w.skygun; D.st = 'done'; D.hits = 3; D.doneT = 99; D.T.dead = true; D.man = false; D.atk = D.job = D.shot = null; D.taken = D.pw.on = D.tg.on = D.tg.done = true; D.sh.mode = 'wreck'; D.sh.x = D.cr.x1; D.sh.y = D.cr.y1; D.lt.forEach(l => { l.on = false; }); for (const c of D.shells) { c.used = true; c.carried = false; } },
