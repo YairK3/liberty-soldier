@@ -28,9 +28,10 @@ function pSilCell(key, im, sx, sy, c, h) { // white silhouette of one atlas cell
   cache.set(key, s); PAINT.silPixels += c * h;
   return s;
 }
-/* draw that silhouette. On the GPU renderer it is the atlas itself drawn as an outline (GLX.flat): no canvas to build and upload in the middle of a fight */
+/* draw that silhouette. On the GPU renderer it is the atlas itself drawn as an outline (GLX.flat): no canvas to build and upload in the middle of a fight.
+   Tilted view only: its edge pixels are filtered a hair differently, and top-down keeps its exact picture */
 function pSilPut(g, key, im, sx, sy, c, h, dx, dy, dw, dh) {
-  if (g.gl) g.drawImage(im.__flat || (im.__flat = GLX.flat(im, 255, 255, 255)), sx, sy, c, h, dx, dy, dw, dh); else g.drawImage(pSilCell(key, im, sx, sy, c, h), dx, dy, dw, dh);
+  if (g.gl && V25.on) g.drawImage(im.__flat || (im.__flat = GLX.flat(im, 255, 255, 255)), sx, sy, c, h, dx, dy, dw, dh); else g.drawImage(pSilCell(key, im, sx, sy, c, h), dx, dy, dw, dh);
 }
 /* ---------- legs ---------- */
 /* draws the pose in SWP into g (the bug's own frame: +x = facing). `ang` is the bug's world angle (it picks the lit cells). */
