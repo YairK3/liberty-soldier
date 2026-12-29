@@ -97,7 +97,7 @@ function sysKeysHtml() {
   return '<div class="t-panel flat sys-keys">' + MENU_KEYS.map(([t, ...k]) => '<div><em>' + t + '</em><span>' + k.map(x => x === '-' ? '<i class="sys-to">–</i>' : TERM.kc(x)).join('') + '</span></div>').join('') + '</div>';
 }
 function systemsHtml(tab, rookie) {
-  if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
+  if (G.wantTut == null) G.wantTut = tutDue();
   if (tab === 'controls') {
     return '<div class="t-view sys-view sys-ctl"><div class="t-cols t-keep">' +
       '<div class="t-col"><div class="t-scroll">' + TERM.div('Field controls', typeof BIND !== 'undefined' && BIND.pad ? 'Gamepad' : 'Keyboard and mouse') + controlsHtml() + '</div></div>' +

@@ -105,7 +105,7 @@ function pl25Cell(name, i, dx, dy, dz, col, k) {
   ctx.globalAlpha = ga;
   if (P.nh && P.a > 0.6 && LIT25.on && A.f.n) { const nh = lit25Atlas(im, pimg(A.f.n), pimg(A.f.h), A.zmax), g = nh && lit25Ctx(ctx);
     if (g) { const q = nh.width / im.naturalWidth, r = nh.height / im.naturalHeight; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.drawImage(nh, c[0] * q, c[1] * r, c[2] * q, c[3] * r, x, y, w, h); } }
-  if (A.f.g && P.ga > 0) { const j = P.gn++, e = P.G[j] || (P.G[j] = {}); e.A = A; e.c = c; e.wx = P.x; e.wy = P.y; e.gz = P.gz; e.x = x; e.y = y; e.w = w; e.h = h; e.a = P.ga * P.a; }
+  if (A.f.g && P.ga > 0) { const j = P.gn++, e = P.G[j] || (P.G[j] = {}); e.A = A; e.c = c; e.wx = P.x; e.wy = P.y; e.gz = P.gz; e.x = x; e.y = y; e.w = w; e.h = h; e.a = P.ga * P.a; e.m = null; }
   return true;
 }
 /* the t layer times a colour: a tinted texture on the GPU renderer, a small cached canvas per cell on Canvas 2D */
@@ -121,7 +121,7 @@ function pl25Trim(A, i, c, col, x, y, w, h) {
 function pl25GlowAll(gg) {
   const P = PL25, go = gg.globalCompositeOperation; gg.globalCompositeOperation = 'lighter';
   for (let j = 0; j < P.gn; j++) { const e = P.G[j], im = pimg(e.A.f.g); if (!im) continue; const c = e.c, q = im.naturalWidth / e.A.w; // the glow layer may be smaller
-    gg.save(); v25Up(gg, e.wx, e.wy, e.gz); gg.globalAlpha = e.a; gg.drawImage(im, c[0] * q, c[1] * q, c[2] * q, c[3] * q, e.x, e.y, e.w, e.h); gg.restore(); }
+    gg.save(); v25Up(gg, e.wx, e.wy, e.gz); if (e.m) gg.transform(...e.m); gg.globalAlpha = e.a; gg.drawImage(im, c[0] * q, c[1] * q, c[2] * q, c[3] * q, e.x, e.y, e.w, e.h); gg.restore(); }
   gg.globalAlpha = 1; gg.globalCompositeOperation = go; P.gn = 0;
 }
 /* a soft round light drawn on a lamp (upright frame), so a lamp can blink without a glow layer of its own */

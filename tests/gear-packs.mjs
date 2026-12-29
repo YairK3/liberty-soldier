@@ -57,6 +57,8 @@ try {
       must(!k.on && p.jumpT <= 0 && Math.hypot(p.x - rock.x, p.y - rock.y) >= rock.r * 0.8 + p.r - 1, 'lands beside the rock, not in it (' + mid + ')');
       rock.r = 60; p.x = rock.x - 110; p.y = rock.y; keys.KeyX = keys.KeyD = true; usePack(); run(1.2); must(p.x < rock.x - 50, 'a tall rock stops him'); keys.KeyD = false; run(2.6); must(!k.on && k.fuel < 1, 'out of fuel, down again'); run(0.5); must(!k.on, 'holding X does not restart it');
       keys.KeyX = false; run(8.5); near(k.fuel, 3, 0.01, 'refuels on the ground'); keys.KeyX = true; usePack(); run(0.4); input.onDown('KeyC'); must(!k.on && p.diveT > 0, 'C dives out of the air'); keys.KeyX = false; run(1.5);
+      { const q = makePack('jump'); G.pods.push({ x: p.x, y: p.y, kind: 'pack', pack: q, landed: true, fall: 0, life: 0 }); k.fuel = 3; keys.KeyX = true; usePack(); run(0.4); interact(); run(0.3); must(p.pack === k && isFinite(p.x) && isFinite(p.y), 'E over a landed pack while hovering leaves him flying');
+        keys.KeyX = false; run(1.5); interact(); run(0.2); must(p.pack === q && isFinite(p.x), 'on the ground E swaps'); G.pods.length = 0; p.pack = k; k.fuel = 3; run(0.2); }
       keys.KeyX = true; usePack(); run(0.4); killPlayer(); must(p.dead, 'dies in the air'); run(0.3); must(G.pods.some(q => q.kind === 'pack' && q.pack === k), 'the pack drops'); keys.KeyX = false; draw(1 / 60);
     } finally { rocksAt = ra; }
   });

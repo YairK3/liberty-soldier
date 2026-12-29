@@ -283,6 +283,7 @@ function streakHud(dt) { // kills within 2.5 s of each other chain up; shown ove
     if (HUD.streak >= 3) {
       const el = $('streak'), n = HUD.streak, tier = n >= 25 ? 4 : n >= 15 ? 3 : n >= 8 ? 2 : 1;
       el.innerHTML = '<b>×' + n + '</b><span>' + ['', 'Kill streak', 'Hot streak', 'Rampage', 'Unstoppable'][tier] + '</span><i></i>';
+      el.style.bottom = Math.round($('hud').getBoundingClientRect().bottom - $('wpn').getBoundingClientRect().top + 6) + 'px'; // the panel's height changes with the gun, injuries and the window: sit on its real top edge
       el.className = 't' + tier; void el.offsetWidth; el.classList.add('pop');
     }
   }
@@ -314,7 +315,7 @@ function missionHud(dt) {
     if (w.optional === 'tower') card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', '', G.optDone ? '' : 'Jams stratagems nearby');
     else if (w.blackbox) card('y opt' + (G.optDone ? ' ok' : w.blackbox.carried ? ' act' : ''), 'BLACK BOX', '', G.optDone ? '' : w.blackbox.carried ? 'Carry it to the landing pad' : 'Find it and carry it to the pad');
     else extraOptCard(card);
-    roostCard(card); coloCard(card); // 04i
+    roostCard(card); coloCard(card); marshalCard(card); // 04i, 04o
     grp = 'poi'; poiCard(card); // 06d: shell carry, mast, wreck
     mxText('cards', w, card, pips, ['poi', 'event', 'core']); // 06f: sites, events
   } else if (G.result === 'win') card('y ok', 'EXTRACTED', '');
@@ -370,7 +371,7 @@ function alertsHud(dt) {
   alertMoments(dt);
   missionHud(dt);
   drawFeed();
-  const camp = G.world.camp, low = coloEngaged() || (camp && camp.st === 'on'); // a boss or kill bar sits under the compass
+  const camp = G.world.camp, low = bossBarOf() || (camp && camp.st === 'on'); // a boss or kill bar sits under the compass
   HUD.set('alertLane', 'cls', (low ? 'low' : '') + (G.intro ? ' intro' : ''));
   HUD.set('bark', 'text', G.bark && G.bark.t > 0 && !HUD_RADIO() ? '\u201C' + G.bark.text + '\u201D' : '');
 }

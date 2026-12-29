@@ -13,7 +13,7 @@ function cleanLoadout(list) {
   return out;
 }
 function buildActive() {
-  SAVE.loadout = cleanLoadout(SAVE.loadout);
+  SAVE.loadout = cleanLoadout(SAVE.loadout).filter(isUnlocked); // a locked id in an edited or damaged save isn't issued
   const bonus = CALLINS.filter(c => c.bonus && (G.bonus[c.id] || 0) > 0); // uplink rewards and objective stratagems (Sunder Charge, 06c)
   G.active = SAVE.loadout.map(id => CALLIN_BY_ID[id]).concat(bonus, [CALLIN_BY_ID.extract]);
 }
@@ -249,7 +249,7 @@ function stunArea(x, y, R, small, heavy, titan, frail) { // frail: they also tak
     if (!sec) continue; // too weak to hold this one, and it doesn't break its attack either
     a.stun = Math.max(a.stun || 0, sec);
     if (frail) a.frail = Math.max(a.frail || 0, G.t + a.stun);
-    if (a.alpha) { a.state = 0; a.stT = 1; a.open = false; a.marks = null; }
+    if (a.alpha) cantorStunned(a, sec); // 04o
     else if (a.type === 'brute') a.state = 0;
     else if (a.type === 'charger') { a.state = 0; a.stT = 2; }
     else if (a.type === 'titan') { a.state = 0; a.stT = 3; }
@@ -412,7 +412,7 @@ function pickUpWeapon(pod, i) {
 }
 function pickUpPack(pod, i) {
   if (G.pods[i] !== pod || !pod.pack || G.player.dead || G.player.dropT > 0) return;
-  const p = G.player, old = p.pack;
+  const p = G.player, old = p.pack; if (p.jumpT > 0) return; // in the air on the old one: land first (a new pack doesn't know how to finish that flight)
   p.pack = pod.pack; G.pods.splice(i, 1);
   if (old) G.pods.push({ kind: 'pack', pack: old, x: p.x + rand(-10, 10), y: p.y + rand(-10, 10), fall: 0, landed: true, used: false, life: 0 });
   msg('Equipped ' + p.pack.def.name + (p.pack.id === 'jump' || p.pack.id === 'supplypack' || p.pack.def.use ? ' (X to use)' : ''), '#4fc3ff');
@@ -568,7 +568,7 @@ function updateAreaEffects(dt) {
     if (f.life > 2 && !g25On() && Math.random() < dt * 30) part(f.x + rand(-f.r, f.r) * 0.7, f.y + rand(-f.r, f.r) * 0.7, rand(-10, 10), rand(-40, -10), rand(0.3, 0.6), rand(4, 8), Math.random() < 0.5 ? '#ff8a2a' : '#ffd25a', 0.92);
     if (!g25On() && Math.random() < dt * (SAVE.gfx === 'low' ? 1.5 : 3) && d2(f.x, f.y, G.cam.x, G.cam.y) < 1100 * 1100) { const q = part(f.x + rand(-f.r, f.r) * 0.5, f.y + rand(-f.r, f.r) * 0.5, G.wind.x * 2 + rand(-6, 6), -rand(20, 40), rand(3, 5), f.r * 0.3, 'rgba(38,32,28,.3)', 0.985, f.r * 0.35); q.kind = 3; } // smoke column
     queryAliens(f.x, f.y, f.r + ALIEN_REACH);
-    for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(f.x, f.y, a.x, a.y) < (f.r + a.r) ** 2) damageAlien(a, 70 * dt, 0, 0, true); }
+    for (let n = 0; n < nearN; n++) { const a = A[NEAR[n]]; if (d2(f.x, f.y, a.x, a.y) < (f.r + a.r) ** 2 && !(f.esc && a.colo)) damageAlien(a, 70 * dt, 0, 0, true); }
     if (pAlive && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) ** 2) { G.hitBy = f.src || 'your own fire'; G.stat.fire = 0.5; hurtPlayer(22 * dt, true); G.hitBy = null; }
   }
   for (let i = G.gas.length - 1; i >= 0; i--) {

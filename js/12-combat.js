@@ -230,6 +230,26 @@ const COMBAT = (() => {
     ctx.restore();
   }
 
+  // The parts of q's rim that no other area of the list covers: overlapping patches read as one zone, not as a chain of rings.
+  function openArcs(list, q) {
+    const cut = [], me = list.indexOf(q);
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i]; if (i === me || !(o.r > 0)) continue;
+      const dx = o.x - q.x, dy = o.y - q.y, d = Math.hypot(dx, dy);
+      if (d >= q.r + o.r || d <= q.r - o.r && (d < q.r - o.r || i > me)) continue; // apart, or it lies inside q (of two equal ones the first is drawn)
+      if (d <= o.r - q.r) return [];
+      const m = Math.atan2(dy, dx), h = Math.acos(clamp((d * d + q.r * q.r - o.r * o.r) / (2 * d * q.r), -1, 1));
+      let a = (m - h) % TAU; if (a < 0) a += TAU;
+      if (a + 2 * h > TAU) cut.push([a, TAU], [0, a + 2 * h - TAU]); else cut.push([a, a + 2 * h]);
+    }
+    if (!cut.length) return [[0, TAU]];
+    cut.sort((u, v) => u[0] - v[0]);
+    const out = []; let at = 0;
+    for (const [u, v] of cut) { if (u > at + .01) out.push([at, u]); if (v > at) at = v; }
+    if (at < TAU - .01) out.push([at, TAU]);
+    return out;
+  }
+
   // Screen-space silhouettes go above every lighting preset, flashes and smoke.
   // Draw a single batched path per warning type, with a dark keyline for snow.
   function overlay(sx, sy) {
@@ -243,7 +263,7 @@ const COMBAT = (() => {
     ctx.beginPath();
     for (const b of BULLETS) {
       if (!b.on || b.from !== 1 || !inView(b.x, b.y, 20)) continue;
-      const x = b.x * z + ox, y = Y(b.x, b.y, b.z === undefined ? V25.AIM_Z : b.z);
+      const x = b.x * z + ox, y = V25.on ? w2sy(b.y, pl25ShotAbs(b), sy) : Y(b.x, b.y);
       const v = 7 / (Math.hypot(b.vx, b.vy) || 1), dx = b.vx * v, dy = b.vy * v;
       ctx.moveTo(x - dy, y + dx); ctx.lineTo(x + dx, y + dy); ctx.lineTo(x + dy, y - dx);
       any = true;
@@ -264,7 +284,7 @@ const COMBAT = (() => {
       for (const q of list) {
         if (!(q.r > 0) || q.plain || !inView(q.x, q.y, q.r + 12)) continue;
         const x = q.x * z + ox, y = Y(q.x, q.y), r = q.r * z;
-        ctx.moveTo(x + r, y); groundArc(ctx, x, y, r, 0, TAU);
+        for (const [a0, a1] of openArcs(list, q)) { const c = Math.cos(a0) * r, n = Math.sin(a0) * r; ctx.moveTo(x + c, y + n * V25.KY); groundArc(ctx, x, y, r, a0, a1); }
         const d = d2(q.x, q.y, p.x, p.y);
         if (d < min) { min = d; nearest = q; }
       }
@@ -340,5 +360,5 @@ const COMBAT = (() => {
     ctx.restore();
   }
 
-  return { damage, died, resetLife, landing, descend, dropGear, checkDrops, lowMag, plate, event, heavy, overlay, recap };
+  return { openArcs, damage, died, resetLife, landing, descend, dropGear, checkDrops, lowMag, plate, event, heavy, overlay, recap };
 })();

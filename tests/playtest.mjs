@@ -1,27 +1,36 @@
 // Liberty Soldier playtest bot: plays whole missions in headless Chromium, faster than real time, and prints
 // a timeline (messages, deaths, objective steps) plus a summary per mission. A tuning aid, not a pass/fail test.
 //
-//   node tests/playtest.mjs [level ...] [--diff=1] [--runs=1] [--shots=dir] [--d25] [--view=25d] [--seed=n] [--quiet]
+//   node tests/playtest.mjs [level ...] [--diff=1] [--runs=1] [--tough=1] [--faction=tithe] [--shots=dir] [--d25] [--view=25d]
+//                           [--seed=n] [--quiet] [--why] [--json] [--main=blitz] [--loadout=a,b,c,d,e] [--classic] [--root=dir]
 //
 // --d25 plays with real height (cliffs, ramps, trenches: js/04j-height.js); --seed fixes Math.random; --quiet prints summaries only,
 // --exit=id plays another ending (06g-exits), --skip jumps straight to it from the farthest objective spot.
-// --why logs every stuck unit; --pause=n: walk instead of sprint and stand still n s before each new job, closer to a person;
+// --pause=n: walk instead of sprint and stand still n s before each new job, closer to a person (with --classic);
 // --nopace = without the pacing director (06g-pacing), for before and after;
 // --pace adds one JSON line per run with the threat curve (enemies hunting, once a second),
 // longest lull and peak and the damage taken (docs/missions-pacing.md).
+// --why logs every stuck unit. --tough scales damage to the soldier. --json prints one "JSON {...}" line per run (result, clock,
+// deaths and causes, stratagems thrown, stuck units, anomalies, seconds). --main=blitz|erad|sabotage|... forces the main objective.
 //
-// The bot walks to the objective, shoots the nearest bug it can see, uses stims, types terminal codes, throws the
-// mission stratagems it needs (Sunder Charge, extraction) and boards the Heron. Two shortcuts: it seals a bug hole
-// when it stands on it (as if it dropped a grenade in), and it refills a weapon that runs completely dry.
+// The bot (tests/playbot.js) plays every main objective, Blitz, Eradication and both final bosses: it finds its way on a grid,
+// steps or dives out of telegraphed attacks and its own strikes, types stratagem codes and throws the beacons at crowds, heavies,
+// holes and boss weak points, calls support weapons and resupply and picks them up, and picks the gun that pierces its target.
+// Awake bosses are fought by the simulated player of tools/boss/player.js (--skill=novice|average|good).
+// One shortcut: standing on a bug hole without a grenade seals it.
+// --root=dir plays the game of another checkout with this bot.
+// --classic plays with the old bot instead (walks, shoots the nearest bug, no strikes or dives; also refills a dry gun), so
+// numbers from before December 28 2026 can be compared.
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { cantorPlayer } from '../tools/boss/cantor-sim.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = (process.argv.find(a => a.startsWith('--root=')) || '').slice(7) || join(HERE, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ogg': 'audio/ogg', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const server = createServer(async (req, res) => {
   let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
@@ -35,13 +44,13 @@ const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
 const args = process.argv.slice(2), opt = k => (args.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const levels = args.filter(a => /^\d+$/.test(a)).map(Number);
 const TOUGH = +(opt('tough') || 1), DIFF = +(opt('diff') || 1), RUNS = +(opt('runs') || 1), SHOTS = opt('shots'), FACTION = opt('faction');
-const D25 = args.includes('--d25'), SEED = opt('seed'), QUIET = args.includes('--quiet');
+const D25 = args.includes('--d25'), CLASSIC = args.includes('--classic'), JSONL = args.includes('--json'), MAIN = opt('main'), SEED = opt('seed'), QUIET = args.includes('--quiet');
 if (SHOTS) await mkdir(SHOTS, { recursive: true });
 const browser = await chromium.launch();
 
 /* everything below runs inside the page */
 function stopLoop() { window.requestAnimationFrame = () => 0; } // no real-time loop: the bot steps the game itself
-function installBot() {
+function installBot(CLASSIC) {
   {
     window.requestAnimationFrame = () => 0;
     const _hc = window.hurtCol; window.hurtCol = function (c, dmg, src) { const was = c.st; const r = _hc.apply(this, arguments); if (was === 'run' && c.st === 'dead') BOT.log.push([+(G.clock || 0).toFixed(1), '  (colonist died: ' + src + ', blast ' + (G.blastSrc || '-') + ')']); return r; };
@@ -64,7 +73,7 @@ function installBot() {
       const c = CALLIN_BY_ID[id]; if (!c || !callinReady(c)) return false;
       openMenu(); for (const ch of c.code) menuArrow(ch);
       if (!G.menu.ready) { closeMenu && closeMenu(); return false; }
-      const s = toScreen(x, y); mouse.sx = s.x; mouse.sy = s.y; throwBeacon(); return true;
+      const s = toScreen(x, y); mouse.sx = s.x; mouse.sy = s.y; throwBeacon(); mouse.consumed = false; if (G.menu.ready) { cancelReady(); return false; } return true;
     }
     function target() { // where the bot wants to go, and what it wants to do there
       const w = G.world, p = G.player;
@@ -75,8 +84,8 @@ function installBot() {
         return { x: e.x, y: e.y + 60, why: 'hold' };
       }
       const main = mainTarget(w, p); if (main) return main;
+      if (typeof nestsToGo === 'function' ? !nestsToGo() : w.nestFree) return { x: w.extract.x, y: w.extract.y, why: 'wait' };
       let best = null, bd = 1e18; // then the nests, as many as the mission asks for
-      if (typeof nestsToGo === 'function' && !nestsToGo()) return { x: w.extract.x, y: w.extract.y, why: 'wait' };
       for (const n of w.nests) if (!n.dead) for (const h of n.holes) if (!h.dead) { const d = d2(p.x, p.y, h.x, h.y); if (d < bd) { bd = d; best = { x: h.x, y: h.y, why: 'nest', n, h, tight: true }; } }
       return best || { x: w.extract.x, y: w.extract.y, why: 'wait' };
     }
@@ -115,7 +124,25 @@ function installBot() {
         if (C && !C.unlocked) return { x: C.x, y: C.y, why: 'arm', tight: true, C };
         return { x: H.x, y: H.y, why: 'heart', keep: 200 };
       }
+      if (w.main === 'sabotage') { // both fuses unseen; the loud way (the hub) after being caught there for a while
+        const s = w.sabotage, h = s.hub;
+        if (s.active) return { x: h.x, y: h.y, why: 'hub', keep: 60 };
+        if ((B.caught || 0) > 40) return { x: h.x, y: h.y, why: 'override', tight: true, t: h };
+        let best = null, bd = 1e18; for (const o of s.nodes) if (!o.hub && !o.done) { const d = d2(p.x, p.y, o.x, o.y); if (d < bd) { bd = d; best = { x: o.x, y: o.y, why: 'fuse', tight: true, quiet: true, t: o }; } }
+        return best;
+      }
+      if (w.main === 'boss') { const b = G.colossi.find(o => !o.dead); return b ? { x: b.x, y: b.y, why: 'boss', keep: 300 } : null; }
+      if (w.main === 'erad') return { x: w.camp.x, y: w.camp.y, why: 'camp', keep: 50 };
       return null;
+    }
+    function act(T, d, dt) { // what E and the terminal codes do at the target
+      const p = G.player, w = G.world, code = () => { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); };
+      if ((T.why === 'uplink' || T.why === 'console' || T.why === 'arm' || T.why === 'override') && d < 40 && !G.termPanel) code();
+      if (T.why === 'fuse' && d < 130) { if (sabotageExposed(p)) B.caught = (B.caught || 0) + dt; else if (d < 45 && !G.termPanel) code(); }
+      if (T.use && d < 44 && !G.termPanel) code(); // mission modules (06f): press E here
+      if (T.hold && d < 30) keys.KeyE = true;
+      if (T.why === 'call' && d < 40) callStrat('extract', p.x, p.y);
+      if (T.why === 'heart' && d < 260 && !G.charge) callStrat('sunder', w.heart.x, w.heart.y);
     }
     /* every 4 s: how many hunting ground units went nowhere although they are out of reach of their target */
     const w25 = a => G.world.h25 ? h25Clr(a.x, a.y) | 0 : -1;
@@ -133,7 +160,7 @@ function installBot() {
       if (up && G.world.h25 && h25Cliff(p.x, p.y) && !(p.jumpT > 0)) B.buriedMe++;
       B.watch = now;
     }
-    function bot(dt) {
+    function classicBot(dt) {
       const p = G.player, w = G.world;
       for (const k in keys) keys[k] = false;
       mouse.down = false;
@@ -141,14 +168,8 @@ function installBot() {
       let T = target(); B.stage = T.why; B.stageT[T.why] = (B.stageT[T.why] || 0) + dt;
       const d = Math.hypot(T.x - p.x, T.y - p.y);
       // actions at the target
-      if (T.why === 'uplink' && d < 40 && !G.termPanel) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
-      if (T.why === 'console' && d < 40) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
-      if (T.why === 'arm' && d < 40) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
-      if (T.use && d < 44 && !G.termPanel) { interact(); if (G.termPanel) typeCode(G.termPanel.t.code); }
-      if (T.hold && d < 30) keys.KeyE = true;
-      if (T.why === 'call' && d < 40) callStrat('extract', p.x, p.y);
+      act(T, d, dt);
       if (T.why === 'nest' && d < 70) { killHole(T.n, T.h); B.seals++; }
-      if (T.why === 'heart' && d < 260 && !G.charge) callStrat('sunder', w.heart.x, w.heart.y);
       if (p.hp < 45 && p.stims > 0 && p.healT <= 0) useStim();
       // combat: the nearest bug in reach it can see
       let foe = null, fd = 1e18;
@@ -182,6 +203,12 @@ function installBot() {
       if (mx > 0.3) keys.KeyD = true; if (mx < -0.3) keys.KeyA = true; if (my > 0.3) keys.KeyS = true; if (my < -0.3) keys.KeyW = true;
       if ((T.run || (!foe && d > 400 && !window.__pause)) && p.stam > 0.3 && !carrying()) keys.ShiftLeft = true;
     }
+    const walk = CLASSIC ? classicBot : smartBot(B, { toScreen, target, act });
+    function bot(dt) { // a giant or a mini-boss that hunts you: the boss player of tools/boss/player.js knows its attacks and fights it until one of them is down
+      const p = G.player, M = G.miniBoss, C = CLASSIC ? null : (G.colossi || []).find(c => c.awake && !c.dead) || (M && M.awake && !M.dead && M.a && M.a.aggro && Math.hypot(M.x - p.x, M.y - p.y) < 640 ? M : null);
+      if (!C) return walk(dt);
+      B.fighter = B.fighter || installBossPlayer({ skill: window.__skill }); B.stage = 'boss fight'; B.stageT['boss fight'] = (B.stageT['boss fight'] || 0) + dt; B.fighter.step(dt, C);
+    }
     window.simRun = function (sec, dt = 1 / 30) {
       const end = B.t + sec;
       while (B.t < end && G.state === 'play') {
@@ -206,16 +233,28 @@ function paceSums(curve, dmg) {
   const bars = []; for (let i = 0; i < c.length; i += 10) bars.push(Math.round(c.slice(i, i + 10).reduce((a, b) => a + b, 0) / Math.min(10, c.length - i)));
   return { obj: c.length, dmg: Math.round(dmg), lull, peak, quiet: Math.round(100 * c.filter(v => !v).length / Math.max(1, c.length)), hot: Math.round(100 * hot / Math.max(1, c.length)), avg: +(c.reduce((a, b) => a + b, 0) / Math.max(1, c.length)).toFixed(1), bars: bars.join(' ') };
 }
+/* the starter loadout; on a final boss (level 11, 12, ...) what someone who got that far would bring */
+const BOSS_KIT = ['precision', 'heavy', 'rocket', 'resupply', 'sentry'];
+function save(level) {
+  const s = { level, best: level, wins: level - 1, difficulty: DIFF, tutDone: true };
+  const kit = opt('loadout') ? opt('loadout').split(',') : !CLASSIC && [0, 11].includes(level % 12) ? BOSS_KIT : null;
+  if (kit) { s.loadout = kit; s.unlocked = ['strafe', 'barrage', 'sentry', 'mg', 'resupply', 'precision', 'cluster', 'mines', ...kit]; }
+  return s;
+}
 async function play(level, run) {
+  const T0 = Date.now();
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.addInitScript(([s, f, d25, seed, why]) => { if (d25) window.__25d = true; if (why) window.__why = true; if (seed != null) { let n = seed | 0; Math.random = () => { n = (Math.imul(n, 1664525) + 1013904223) | 0; return (n >>> 0) / 4294967296; }; } localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; }, [{ level, best: level, wins: level - 1, difficulty: DIFF, tutDone: true }, FACTION, D25, SEED == null ? null : +SEED + run * 7919 + level, args.includes('--why')]);
+  if (!SHOTS && !args.includes('--art')) await page.route('**/*.webp', r => r.abort()); // nothing is drawn: skip ~80 MB of art (--art loads it)
+  await page.addInitScript(([s, f, d25, seed, why, main]) => { if (d25) window.__25d = true; if (why) window.__why = true; if (seed != null) { let n = seed | 0; Math.random = () => { n = (Math.imul(n, 1664525) + 1013904223) | 0; return (n >>> 0) / 4294967296; }; } localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; window.__main = main; }, [save(level), FACTION, D25, SEED == null ? null : +SEED + run * 7919 + level, args.includes('--why'), MAIN]);
   await page.goto(URL_GAME + '?view=' + (opt('view') || 'top'));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
-  await page.evaluate(installBot);
   if (args.includes('--nopace')) await page.evaluate(() => { window.__nopace = true; });
   if (opt('pause')) await page.evaluate(n => { window.__pause = n; }, +opt('pause'));
+  await page.addScriptTag({ path: join(HERE, 'playbot.js') }); await page.addScriptTag({ content: await cantorPlayer() }); await page.evaluate(k => { window.__skill = k; }, opt('skill') || 'average');
+  await page.evaluate(installBot, CLASSIC);
+  if (MAIN) await page.evaluate(() => { window.opMainFor = () => __main; });
   await page.evaluate(k => { const h = window.hurtPlayer; window.hurtPlayer = function (d, ...r) { const b = G.player.hp, o = h.call(this, d * k, ...r); if (G.player.hp < b) (window.__hurt = window.__hurt || []).push([G.time, b - G.player.hp]); return o; }; }, TOUGH);
   if (opt('exit')) await page.evaluate(([L, id]) => { CAMP_PLAN[L - 1].exit = id; }, [level, opt('exit')]);
   const info = await page.evaluate(() => { deploy(); G.intro = null; const w = G.world; return { main: w.main, opt: w.optional, faction: w.faction, nests: w.nests.length, hazard: w.hazard, tod: w.tod, weather: w.weather, size: w.W + 'x' + w.H }; });
@@ -227,7 +266,7 @@ async function play(level, run) {
     if (SHOTS && i % 12 === 6) { await page.evaluate(() => simDraw()); await page.screenshot({ path: `${SHOTS}/L${level}-r${run}-${String(shot++).padStart(2, '0')}-${r.stage}.png` }); }
     if (r.state !== 'play') break;
   }
-  const out = await page.evaluate(() => ({ pace: typeof PACE === 'undefined' ? null : PACE.id, peaks: typeof PACE === 'undefined' ? 0 : PACE.n, log: BOT.log, deaths: BOT.deaths, refills: BOT.refills, seals: BOT.seals, stageT: BOT.stageT, aggroPeak: BOT.aggroPeak, aggroAvg: BOT.aggroSum / Math.max(1, BOT.t), fight: BOT.fight, seen: BOT.seen, stuck: BOT.stuckN, stuckBy: BOT.stuckBy, buried: BOT.buried, buriedMe: BOT.buriedMe, botStuck: BOT.sides || 0, kills: G.kills, lives: G.lives, liberation: G.libGain, curve: BOT.curve || [], dmg: BOT.dmg || 0, sent: typeof PACE === 'object' ? PACE.log : null }));
+  const out = await page.evaluate(() => ({ pace: typeof PACE === 'undefined' ? null : PACE.id, peaks: typeof PACE === 'undefined' ? 0 : PACE.n, log: BOT.log, deaths: BOT.deaths, refills: BOT.refills, seals: BOT.seals, stageT: BOT.stageT, aggroPeak: BOT.aggroPeak, aggroAvg: BOT.aggroSum / Math.max(1, BOT.t), fight: BOT.fight, seen: BOT.seen, stuck: BOT.stuckN, stuckBy: BOT.stuckBy, buried: BOT.buried, buriedMe: BOT.buriedMe, botStuck: BOT.sides || 0, kills: G.kills, lives: G.lives, liberation: G.libGain, curve: BOT.curve || [], dmg: BOT.dmg || 0, anoms: BOT.anoms || {}, casts: BOT.casts || {}, dives: BOT.dives || 0, nades: BOT.nades || 0, ff: G.ffDeaths || 0, fail: G.failWhy || '', boss: (G.colossi || []).map(b => ({ kind: b.kind, hp: Math.max(0, b.hp / b.max) }))[0] || null, sent: typeof PACE === 'object' ? PACE.log : null }));
   console.log(`\n=== Level ${level} run ${run}: ${info.main} / ${info.opt} / ${info.faction} / ${info.nests} nests / ${info.hazard || 'no hazard'} / ${info.tod} ${info.weather || ''} ===`);
   if (!QUIET) for (const [t, m] of out.log) console.log(String(t).padStart(7) + '  ' + m);
   console.log(`RESULT ${r.result} at clock ${r.clock && r.clock.toFixed(0)} s (sim ${r.t.toFixed(0)} s, real ${((Date.now() - t0) / 1000).toFixed(0)} s); deaths ${out.deaths}, kills ${out.kills}, fight ${out.fight.toFixed(0)} s, aggro peak ${out.aggroPeak} avg ${out.aggroAvg.toFixed(1)}, refills ${out.refills}, seals ${out.seals}`);
@@ -236,6 +275,9 @@ async function play(level, run) {
   console.log('damage taken in the last minute: ' + ex.toFixed(0));
   console.log(`bugs stuck ${out.stuck} of ${out.seen} (${(100 * out.stuck / Math.max(1, out.seen)).toFixed(1)}%), in a cliff ${out.buried}, soldier in a cliff ${out.buriedMe}, bot sidesteps ${out.botStuck}; stuck by type: ` + (Object.entries(out.stuckBy).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', ') || 'none'));
   if (args.includes('--pace')) console.log('PACE ' + JSON.stringify(Object.assign({ level, diff: DIFF, run, result: r.result, pace: out.pace, peaks: out.peaks, clock: Math.round(r.clock || 0), deaths: out.deaths, kills: out.kills, sent: out.sent }, paceSums(out.curve, out.dmg))));
+  if (!CLASSIC) console.log('bot: ' + out.dives + ' dives, ' + out.nades + ' grenades, thrown ' + (Object.entries(out.casts).map(([k, v]) => k + ' ' + v).join(', ') || 'nothing') + (out.boss ? '; boss at ' + Math.round(out.boss.hp * 100) + '%' : '') + (out.fail ? '; failed: ' + out.fail : '') + '; anomalies ' + (Object.entries(out.anoms).map(([k, v]) => k + ' ' + v).join(', ') || 'none'));
+  const view = D25 ? '25d+height' : opt('view') || 'flat';
+  if (JSONL) console.log('JSON ' + JSON.stringify({ level, run, view, diff: DIFF, tough: TOUGH, seed: SEED == null ? null : +SEED, classic: CLASSIC || undefined, main: info.main, faction: info.faction, result: r.result || 'unfinished', clock: Math.round(r.clock || 0), deaths: out.deaths, causes: out.log.filter(l => l[1].startsWith('DEATH')).map(l => l[1].slice(7, -1)), ff: out.ff, kills: out.kills, stuckPct: +(100 * out.stuck / Math.max(1, out.seen)).toFixed(1), buried: out.buried, buriedMe: out.buriedMe, sidesteps: out.botStuck, casts: out.casts, dives: out.dives, nades: out.nades, seals: out.seals, refills: out.refills, boss: out.boss, fail: out.fail, stageT: Object.fromEntries(Object.entries(out.stageT).map(([k, v]) => [k, Math.round(v)])), anoms: out.anoms, errors: [...new Set(errs)], realS: Math.round((Date.now() - t0) / 1000), loadS: Math.round((t0 - T0) / 1000) }));
   if (errs.length) console.log('PAGE ERRORS:\n  ' + [...new Set(errs)].join('\n  '));
   await page.close();
   return { level, main: info.main, result: r.result, clock: r.clock, deaths: out.deaths, errs: errs.length, last: ex, kills: out.kills, stuck: out.stuck, seen: out.seen };

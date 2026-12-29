@@ -155,7 +155,7 @@ function stealthLost() {
 /* ---------- silent takedowns ---------- */
 function tdHeavy(a) { return a.d.hvy || a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.big || a.alpha; }
 function canTakedown(a) {
-  return a.hp > 0 && !a.aggro && !a.calling && !a.d.fly && !a.under && !a.emerge && a.type !== 'titan' && !a.big && !a.alpha && (a.sus || 0) < STEALTH.tdSus;
+  return a.hp > 0 && !a.colo && !a.aggro && !a.calling && !a.d.fly && !a.under && !a.emerge && a.type !== 'titan' && !a.big && !a.alpha && (a.sus || 0) < STEALTH.tdSus;
 }
 /* called from melStrike (04n-melee) for each bug the swing reaches; returns true when it handled the hit */
 function tryTakedown(a, p) {
@@ -206,7 +206,7 @@ function drawCones() {
   const p = G.player; if (!p || p.dead || G.tut) return;
   const show = sneakOn(p) || p.proneT > 0, S = STL.sight;
   for (const a of G.aliens) {
-    if (a.hp <= 0 || a.aggro || a.tut || a.d.fly || a.d.under || a.emerge > 0 || a.asleep) continue;
+    if (a.hp <= 0 || a.colo || a.aggro || a.tut || a.d.fly || a.d.under || a.emerge > 0 || a.asleep) continue;
     const sus = a.sus || 0;
     if (!show && sus < 0.12) continue;
     const dd = d2(a.x, a.y, p.x, p.y); if (dd > 700 * 700) continue;
@@ -259,7 +259,7 @@ function drawStealthMeter() {
 }
 // Keep one focus marker and a separate countdown when another unit calls.
 function drawStealthFocus(a, calling) {
-  if (!a || a.hp <= 0 || a.tut || G.player.dead || G.tut) return;
+  if (!a || a.hp <= 0 || a.tut || G.player.dead || G.tut || (a.boss && a.aggro)) return;
   if (!calling && a.d.sp && a.d.sp.marked && a.d.sp.marked(a)) return; // it shows a warning of its own (04n-specials)
   let [x, y] = stealthScr(a.x, a.y);
   const color = calling ? a.d.mach ? '#ff807b' : a.d.coda ? '#c08cff' : '#ffb14a' : a.aggro ? '#ff6752' : '#ffd23c';

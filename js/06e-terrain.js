@@ -25,6 +25,7 @@ function genTerrain(w, level) {
   for (const n of w.nests) keep.push({ x: n.x, y: n.y, r: 260 });
   for (const q of mxKeep(w)) keep.push({ x: q[0], y: q[1], r: q[2] }); // 06f
   for (const c of w.caches) keep.push({ x: c.x, y: c.y, r: 50 });
+  if (w.arena) keep.push({ x: w.arena.x, y: w.arena.y, r: w.arena.R }); // 06f
   const clear = (x, y, R) => !keep.some(k => d2(x, y, k.x, k.y) < (k.r + R) ** 2);
   w.terr = [];
   const n = level <= 1 ? 8 : 12 + (level % 5);

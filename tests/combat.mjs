@@ -165,6 +165,9 @@ try {
     return o;
   }));
 
+  // The defeat above opened the results screen, whose rows tick as they count up. Leave it the way a player does.
+  await page.evaluate(()=>$('againBtn').click());
+  await page.waitForFunction(()=>!$('resTerm') && !showResult.stop);
   // WebAudio tests look for gain actually reaching silence, measured peaks
   // and any increase in looping-source count on identical mission restarts.
   await page.evaluate(()=>{ SAVE.sound=true; SAVE.vol=SAVE.sfxVol=1; SAVE.musVol=0; AU.init(); });

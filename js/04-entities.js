@@ -41,7 +41,7 @@ for (let i = 0; i < 1000; i++) PARTS.push(warmShape({ life: 0, max: 1, x: 0, y: 
 let partIdx = 0;
 function part(x, y, vx, vy, life, size, color, drag, grow) {
   const p = PARTS[partIdx]; partIdx = (partIdx + 1) % PARTS.length;
-  p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = p.max = life; p.size = size; p.color = color; p.drag = drag == null ? 0.9 : drag; p.grow = grow || 0;
+  p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = p.max = life; p.size = size; p.color = color; p.drag = drag == null ? 0.9 : drag; p.grow = grow || 0; p.gy = V25.on && G.world && G.world.h25 ? v25Flat(x, y) : 0; // gy: how far the ground's height moves it on the tilted screen (0 for a caller that already lifted y)
   p.kind = 0; p.h = 0; p.vh = 0; p.bounced = false; p.ang = 0; p.sp = 0; p.add = -1; // add: additive blend, looked up lazily when drawn
   return p;
 }
@@ -55,6 +55,7 @@ let decalIdx = 0;
 const SCAR_DUMMY = { on: false, x: 0, y: 0, r: 0, rot: 0 };
 function decal(x, y, r, color, kind) {
   if ((kind === 2 || kind === 4) && G.world && G.world.scars) { addScar({ x, y, r, k: kind, rot: Math.random() * TAU, t0: G.t }); return SCAR_DUMMY; } // lasting, baked into the ground tiles
+  if (kind === 1 && g25Stain(x, y, r, color)) return SCAR_DUMMY; // 2.5D: a wet stain on the ground (08h)
   const d = DECALS[decalIdx]; decalIdx = (decalIdx + 1) % DECALS.length;
   d.on = true; d.x = x; d.y = y; d.r = r; d.color = color; d.kind = kind || 0; d.rot = Math.random() * TAU; d.t0 = G.t; d.vx = 0; d.vy = 0; d.spin = 0; d.z = 0; d.body = 0; d.big = false;
   d.s0 = G.t; d.dg = null; d.flat = d.trod = false; // corpses: 04n-kills
@@ -67,10 +68,10 @@ function corpseKick(cd, a, kx, ky) {
   const v = Math.min(k * 0.4, 380) * Math.pow(11 / Math.max(11, a.r), (a.d && a.d.hvy) || a.r > 24 ? 1.1 : 0.7);
   cd.vx = kx / k * v; cd.vy = ky / k * v; cd.spin = rand(-1, 1) * v / 120;
 }
-function burst(x, y, n, color, speed, life, size) {
+function burst(x, y, n, color, speed, life, size, lifted) { // lifted: y already includes the height
   for (let i = 0; i < n; i++) {
     const a = Math.random() * TAU, s = speed * (0.3 + Math.random());
-    part(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.6 + Math.random() * 0.6), size * (0.6 + Math.random() * 0.8), color, 0.88);
+    const q = part(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.6 + Math.random() * 0.6), size * (0.6 + Math.random() * 0.8), color, 0.88); if (lifted) q.gy = 0;
   }
 }
 
@@ -200,7 +201,7 @@ const HITDIR = [];
 for (let i = 0; i < 4; i++) HITDIR.push({ ang: 0, t: 0, max: 1, age: 0, amt: 0, x: 0, y: 0 }); // filled by aimHurt (04n-aim)
 function hurtPlayer(dmg, quiet, sx, sy, cause) {
   const p = G.player;
-  if (p.dead || p.inv > 0 || p.dropT > 0 || G.state !== 'play' || G.result) return;
+  if (p.dead || p.inv > 0 || p.dropT > 0 || G.state !== 'play' || G.result || bossShowSafe()) return; // safe during a boss's entrance and death (09c)
   if (G.tut) dmg *= 0.25; // the tutorial is forgiving
   if (hasBooster('vitals')) dmg *= 0.8;
   dmg *= G.diff.dmg;
@@ -338,7 +339,7 @@ function updatePlayer(dt) {
     diveReload(p, dt);
     if (G.world.h25) jumpStep25(p, dt); // 2.5D: up onto ledges and down again (04k)
     else { p.jumpT -= dt; p.x += p.jvx * dt; p.y += p.jvy * dt; p.vx = p.jvx * 0.2; p.vy = p.jvy * 0.2; }
-    if (Math.random() < dt * 40) part(p.x - p.jvx * 0.02, p.y - p.jvy * 0.02 + 6, rand(-30, 30), rand(10, 60), 0.3, rand(3, 5), Math.random() < 0.5 ? '#ffb04a' : '#ffe08a', 0.9);
+    if (Math.random() < dt * 40) { const q = part(p.x - p.jvx * 0.02, p.y - p.jvy * 0.02 + 6, rand(-30, 30), rand(10, 60), 0.3, rand(3, 5), Math.random() < 0.5 ? '#ffb04a' : '#ffe08a', 0.9); if (V25.on) q.gy = v25Lift(groundZ(p.x, p.y) + sol25Z(p) + 14); } // 2.5D: from the nozzles, up where he is
     if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('jumpland'); jumpStomp(p); diveJumpLand(p); }
     return;
   }
@@ -576,7 +577,7 @@ function newUnit(type, d, x, y, hp, atkT, aggro, ang, leg, side) {
     gait: undefined, losT: 0, alertT: 0, sus: 0, lookT: 0, lookA: undefined, lastX: undefined, lastY: undefined, inspectT: 0, flT: 0, los: undefined, spotted: undefined, unseen: 0,
     nav: undefined, h25x: undefined, h25y: undefined, guard: undefined, patrol: undefined, rally: undefined, push: undefined, prey: undefined, lure: undefined, offX: 0, offY: 0, home: undefined, hr: 0,
     jolt: 0, jx: 0, jy: 0, stun: 0, stag: 0, stagCd: 0, slow: 0, burn: 0, hitT0: 0, hitSum: 0, plateDamage: 0, bite: 0, lunge: 0, hitDone: undefined, calling: 0, callMax: 0,
-    cue: undefined, cueUntil: 0, heardHeavy: undefined, stalk: undefined, reveal: 0, shield: undefined, front: undefined, big: undefined, alpha: undefined, songNext: undefined, open: undefined, marks: undefined,
+    cue: undefined, cueUntil: 0, heardHeavy: undefined, stalk: undefined, reveal: 0, shield: undefined, front: undefined, big: undefined, alpha: undefined, boss: undefined, throat: undefined, song: 0, wide: undefined, open: undefined, marks: undefined,
     h: 0, orb: undefined, orbR: 0, under: undefined, z: 0, lz0: undefined, lz1: 0, az: 0, vz: 0, top: 0, imp: 0, asp: 0, air: undefined, gr: undefined, fell: 0, colo: undefined, tut: undefined, rangeDummy: undefined,
     mlosT: 0, mlos: undefined, burstN: 0, fireT: 0, stepT: 0, tx: 0, ty: 0, beepT: 0, aimX: 0, aimY: 0, atkT2: undefined, dropIn: undefined, landed: undefined, ucA: undefined,
     ox1: undefined, oy1: undefined, hs: undefined, airT: undefined, slid: undefined, gen: undefined, dnB: undefined, dn0: undefined, dnT: undefined, blT: undefined, blK: undefined, blX: undefined, blY: undefined, blF: undefined, blCd: undefined, beamA: undefined, beamL: undefined, mvBump: undefined, // 04n and 09c
@@ -730,8 +731,8 @@ function updateBreaches(dt) {
 /* brutes and chargers turn slowly (rad/s), so you can get round to their unarmoured back */
 const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
-function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || (p.jumpT > 0 && !gpkTall(a))) return; if (G.world.h25 && !(a.alpha && a.state === CANTOR.pulse) && !s25Reach(a)) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return;
-  const hp0 = p.hp; BLA.by = a; hurtPlayer(dmg, false, a.x, a.y, a.alpha ? (a.state === CANTOR.pulse ? 'Cantor resonance' : 'Cantor charge') : a.d.name + ' strike'); BLA.by = null;
+function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || (p.jumpT > 0 && !gpkTall(a))) return; if (G.world.h25 && !s25Reach(a)) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return;
+  const hp0 = p.hp; BLA.by = a; hurtPlayer(dmg, false, a.x, a.y, a.alpha ? 'the Cantor\'s tusks' : a.d.name + ' strike'); BLA.by = null;
   if (!p.dead) injHit(hp0 - p.hp, a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 'heavy' : Math.abs(angDiff(p.ang, Math.atan2(a.y - p.y, a.x - p.x))) < 1 ? 'front' : 'side'); } // heavy hits can injure a limb
 /* Descant (flyer): ignores rocks, circles you, then screeches, hovers 0.6 s (its dive spot shows as a growing shadow) and dives
    through that spot; one hit, then it climbs away. Only one Descant starts a dive every 0.5 s. a.h = drawn height. Writes FLY. */
@@ -844,6 +845,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     if (a.d.rear && off > Math.PI * 0.75) { arm = 0; dmg *= 1.5; kind = 'crit'; } // the glowing weak spot on the back
     if (a.type === 'titan' && a.state >= 1 && off < 0.6) { arm = 3; kind = 'crit'; } // open mouth while it charges and fires the beam
     if (GEAR.on.foeArmour) arm = gearVal('foeArmour', arm, a); // gear packs (02c)
+    if (a.throat && !a.open && off < Math.PI / 3) { arm = 0; dmg *= 1.5; kind = 'crit'; plateHit = false; } // the singing Cantor's throat (04o)
     if (a.open) { arm = 0; dmg *= 2; kind = 'crit'; } // a venting Requiem's open heart (04h-coda)
     if (pen < arm) { // ricochet
       a.aggro = true; if (!quiet) hitDeflect(a, kx, ky);
@@ -857,6 +859,8 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   const weak = kind === 'crit';
   if (G.range?.lane === 5 && weak && G.attB && !G.ally) G.range.weak = true;
   if (!a.aggro && !quiet && !G.ally && !a.tut && pen != null) { dmg *= STEALTH.ambush; kind = 'crit'; } // caught unaware (04i-stealth)
+  if (a.song > 0) dmg *= CANTOR.songSoak; // driven by the Cantor's song (04o)
+  if (a.boss && a.boss.hurt) dmg = a.boss.hurt(a, dmg, kind, quiet); // mini-bosses: phases, soaking (04o)
   a.hp -= dmg; if (!quiet) hitFlash(a, kind, dmg); a.aggro = true; if (a.stalk && !quiet) a.reveal = 1.5;
   if (a.hp > 0 && plateHit && !a.open) COMBAT.plate(a, dmg);
   if (!quiet) {
@@ -942,7 +946,7 @@ function updateAliens(dt) {
     if (pAlive && !G.tut) updateAwareness(a, dt, p, dx, dy, dist, sight, noise, ground);
     if (a.aggro && dist > 1600 && !a.calling) a.aggro = a.spotted = false;
     if (a.alpha && a.state && !a.aggro) { // A lost contact cannot resume an old charge on reacquisition.
-      a.state = 0; a.open = false; a.marks = null; a.stT = 0.8;
+      cantorReset(a, 0.8);
     }
     if (a.aggro) aggroN++;
     if (!a.heardHeavy && pAlive && a.aggro && dist < 480 && (a.r >= 25 || a.d.hvy)) COMBAT.heavy(a);
@@ -1036,7 +1040,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         wantX = dx / dist; wantY = dy / dist;
         const s2 = (dist > 200 ? 0.48 : Math.sin(a.leg * 4) * 0.4) * a.side; wantX += -dy / dist * s2; wantY += dx / dist * s2;
-        if (dist < 190 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.4; a.chx = dx / dist; a.chy = dy / dist; AU.play('growl', 0, a.x, a.y); }
+        if (dist < 190 && a.stT <= 0 && pAlive && !navWalled(a)) { a.state = 1; a.stT = 0.4; a.chx = dx / dist; a.chy = dy / dist; AU.play('growl', 0, a.x, a.y); }
         if (dist < a.r + p.r + 5 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.7, a); }
       } else if (a.state === 1) { spd = 0; a.chx = dx / dist; a.chy = dy / dist; if (a.stT <= 0) { a.state = 2; a.stT = 0.35; a.hitDone = false; } } // crouch
       else {
@@ -1078,7 +1082,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         heavyTurn(a, dx, dy, dt, HEAVY_TURN); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
         const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
-        if (dist < 420 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a))) { a.state = 1; a.stT = 0.7; AU.play('roar', 0, a.x, a.y); }
+        if (dist < 420 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a)) && !navWalled(a)) { a.state = 1; a.stT = 0.7; AU.play('roar', 0, a.x, a.y); }
         if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
         spd = 0; heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.6); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);
@@ -1094,7 +1098,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         heavyTurn(a, dx, dy, dt, HEAVY_TURN * 1.3); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
         const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
-        if (dist < 280 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a))) { a.state = 1; a.stT = 0.6; AU.play('roar', 0, a.x, a.y); }
+        if (dist < 280 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a)) && !navWalled(a)) { a.state = 1; a.stT = 0.6; AU.play('roar', 0, a.x, a.y); }
         if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
         heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.8); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);
@@ -1121,7 +1125,8 @@ function updateAliens(dt) {
         }
       }
     }
-    if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
+    if (a.song > 0) { a.song -= dt; spd *= CANTOR.songSpd; } // driven by the Cantor's song (04o)
+    if (a.slow > 0) { a.slow -= dt; spd *= a.state === CANTOR.dash ? 0.8 : 0.4; } // choking in gas
     if (GEAR.on.foeSpeed) spd *= gearMul('foeSpeed', a); // gear packs (02c)
     if (a.stag > 0) { a.stag -= dt; spd *= 0.12; } // staggered by a heavy hit (hitReact)
     if (a.hs) spd *= hitPace(a, spd, dt); // flinch and limp (04n-hits)
@@ -1157,7 +1162,7 @@ function updateAliens(dt) {
     const bx = a.x, by = a.y;
     if (a.d.fly || a.under) { a.x = clamp(a.x, 20, G.world.W - 20); a.y = clamp(a.y, 20, G.world.H - 20); } // over the rocks / under them
     else pushOut(a, a.r);
-    if (a.alpha && a.state === CANTOR.dash && Math.hypot(a.x - bx, a.y - by) > 1.5) cantorRecover(a);
+    if (a.alpha && a.state === CANTOR.dash && Math.hypot(a.x - bx, a.y - by) > 1.5) cantorCrash(a);
     if ((a.type === 'charger' || (G.world.h25 && a.type === 'brute' && !a.alpha && h25Clr(bx, by) < 19)) && a.state === 2 && Math.hypot(a.x - bx, a.y - by) > 1.5) { // crashed into a rock (2.5D: brutes crash into cliffs too)
       a.state = 0; a.stT = 2.5; a.stun = a.type === 'brute' ? 2.4 : 3.5; a.vx = a.vy = 0;
       for (let q = 0; q < 10; q++) { const pq = part(a.x + a.chx * a.r, a.y + a.chy * a.r, rand(-160, 160), rand(-160, 160), rand(0.8, 1.3), rand(1.8, 3), '#4a4440', 0.98); pq.kind = 1; pq.h = 2; pq.vh = rand(120, 260); }
@@ -1179,7 +1184,7 @@ function updateAliens(dt) {
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
     if (!a.aggro && pAlive && !G.tut) stealthLook(a, dt, sp > 25); // look around, turn toward what it noticed
   }
-  if (STL.lost && !STL.hunt) stealthLost();
+  if (STL.lost && !STL.hunt && !coloEngaged()) stealthLost();
   G.aggroN = aggroN; // drives the music
   shotsClear(); // flashes and landed rounds have been looked at (04i)
   G.chitT = (G.chitT || 0) - dt;
@@ -1194,10 +1199,11 @@ function updateAliens(dt) {
 /* the bug a non-bug bullet at (x, y) hits, or null. Piercing bullets damage every bug they touch once and keep going (returns null). */
 function bulletAlienAt(b, x, y) {
   const A = G.aliens;
+  if (V25.on && b.from !== 1 && G.colossi.length) { const c = d25Bullet(b, x, y); if (c) return c; } // the 2.5D worm is hit where it is drawn (09b-diapason25)
   queryAliens(x, y, 3 + ALIEN_REACH); // hit test is d < a.r + 3; the reach keeps a titan's edge in the query
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
-    if (a.hp > 0 && a.emerge <= 0 && !a.under && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3) && !(G.world.h25 && !s25Hits(b, a))) {
+    if (a.hp > 0 && a.emerge <= 0 && !a.under && !a.wide && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3) && !(G.world.h25 && !s25Hits(b, a))) {
       if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); hitAt(a, b); STATS.by = b.by; const hk = damageAlien(a, b.dmg * s25Dmg(b, a), b.vx * 0.3, b.vy * 0.3, false, b.pen); STATS.by = null; if (b.from === 0) { if (b.hits.length === 1) G.hits++; aimHit(a, hk); } } continue; }
       return a;
     }
@@ -1224,6 +1230,7 @@ function updateBullets(dt) {
       if (w.h25 && s25Step(b, sdt)) { dead = b.wall = true; if (!b.blast && !b.flame) { sparkHit(b.x, b.y, b.vx, b.vy, 4); if (b.from === 0) AU.play('stonehit', 0, b.x, b.y); } break; } // 2.5D: cliffs, trench lips, rims (04l)
       if (b.tx != null && (b.tx - b.x) * b.vx + (b.ty - b.y) * b.vy <= 0) { b.x = b.tx; b.y = b.ty; dead = true; break; } // reached the crosshair (armAt)
       if (b.blast && Math.random() < 0.6) part(b.x, b.y, rand(-20, 20), rand(-20, 20), 0.5, 4, 'rgba(200,200,200,.5)', 0.9, 10);
+      if (w.arena && b.from !== 1 && arenaBullet(b)) { dead = true; break; } // coolant tanks (06f)
       if (b.x < 0 || b.y < 0 || b.x > w.W || b.y > w.H || (w.gates && bulletGate(b)) || rockHit(b.x, b.y, 0)) { dead = b.wall = true; if (!b.blast && !b.flame) { sparkHit(b.x, b.y, b.vx, b.vy, 4); if (b.from === 0) AU.play('stonehit', 0, b.x, b.y); } break; }
       if (G.faction === MACH_ID && bulletFab(b)) { dead = true; break; } // fabricator walls
       if (SPECIALS.surety.n && b.from !== 1 && suretyBullet(b)) { dead = true; break; } // a Surety's raised shield (04o-surety)
@@ -1326,12 +1333,14 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   const bk = FX2.nextT === G.t ? FX2.next : null; // 08e fx2Kind: a grenade or rocket, b a shell or bomb
   AU.play(G.boomSnd || (bk === 'a' ? 'boom' : bk === 'b' ? 'bigboom' : !quiet && r > 75 ? 'bigboom' : 'boom'), 0, x, y); // G.boomSnd: a caller's own blast sound (meteors)
   queryAliens(x, y, r + ALIEN_REACH);
+  BOSS_BLAST.on = true; BOSS_BLAST.id++; // one blast wounds a boss once (04i-bosskit)
   const A = G.aliens; if (G.world.h25) B25.blast = r; // 2.5D: what this kills flies (04k)
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     const d = Math.sqrt(d2(x, y, a.x, a.y));
-    if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, G.blastPen || (r < 60 ? 3 : r < 100 ? 4 : 5)); } // blast pen 3-5 by size (G.blastPen: a caller's own, 05g-strikes)
+    const ar = a.wide || a.r; if (d < r + ar) { const f = (1 - 0.5 * d / (r + ar)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, G.blastPen || (r < 60 ? 3 : r < 100 ? 4 : 5)); } // blast pen 3-5 by size (G.blastPen: a caller's own, 05g-strikes)
   }
+  BOSS_BLAST.on = false; if (G.colossi.length) wormFeed(x, y, r, dmg); // down the Diapason's open mouth (04i-worm)
   statBlast(statN, blastCause); // 10g-stats
   blaBodies(x, y, r, bz); // everybody still standing is pushed, thrown or flinches (04n-blast)
   if (!G.world.h25) killShove(x, y, r); // corpses lying around (04n-kills)
@@ -1346,6 +1355,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (G.machDrops.length) shipBlast(x, y, r, dmg);
   mxRun('blast', G.world, x, y, r, dmg); // 06f
   if (G.world.outposts) outBlast(x, y, r, dmg); // enemy installations, 06e
+  if (G.world.arena) arenaBlast(x, y, r, dmg); // coolant tanks (06f)
   walkerBlast(x, y, r, dmg);
   roverBlast(x, y, r, dmg);
   empBlast(x, y, r, dmg); // walls and emplacements (05c)

@@ -42,7 +42,7 @@ function mxAdd(m) {
 const mxMain = w => { const m = MX.by[w.main]; return m && m.kind === 'main' ? m : null; };
 /* sites, events and extractions place themselves after the objectives and the old points of interest (genWorld) */
 function mxGen(w, level) {
-  const clear = (x, y, pad) => x > 240 && y > 240 && x < w.W - 240 && y < w.H - 240 && !w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + pad) ** 2) &&
+  const clear = (x, y, pad) => !arenaIn(w, x, y, pad + 100) && x > 240 && y > 240 && x < w.W - 240 && y < w.H - 240 && !w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + pad) ** 2) &&
     ![...w.pools, ...w.maws].some(q => d2(x, y, q.x, q.y) < (q.r + pad) ** 2) && !w.props.some(o => d2(x, y, o.x, o.y) < (pad + 60) ** 2);
   const E = w.evac, fixed = [w.start, w.extract, w.tower, w.blackbox, w.gen, w.den, w.clutch, w.post, w.roost, w.heart, w.camp, E, E && E.pad]
     .concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests, w.pois || []).filter(Boolean);

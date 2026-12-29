@@ -189,6 +189,7 @@ function genWorld(level) {
   securePickups(w);
   if (typeof genHeight25 === 'function') genHeight25(w, level); // 2.5D heightfield (04j), own RNG, null unless the 2.5D switch is on
   if (typeof genDress25 === 'function') genDress25(w, level); // 2.5D: debris of old battles (07p-field25), own RNG, nothing in the flat view
+  genMarshal(w, level); // the Distrainer and his strongbox (04o), own RNG, moves nothing
   return w;
 }
 
@@ -268,12 +269,13 @@ function genDeco(w, level) {
   for (let i = 0; i < 160; i++) { const x = q() * W, y = q() * H; if (!clear(x, y, 20)) continue; dc.clumps.push({ x, y, s: 5 + q() * 12, n: 4 + ((q() * 5) | 0), ph: q() * TAU, c: q() }); }
 }
 
+const ROCK_FEET = 34; // boulders stand 70 apart: anything wider than this (the Bile Titan) steps round them on its legs, or it wedges for good
 function pushOut(e, r, margin) { // margin: how far past the map edge this entity may go (the player may step out)
-  const w = G.world;
+  const w = G.world, feet = Math.min(r, ROCK_FEET);
   const list = rocksAt(e.x, e.y);
   for (let i = 0; i < list.length; i++) {
     const rk = list[i];
-    const dx = e.x - rk.x, dy = e.y - rk.y, rr = rk.r * 0.95 + r;
+    const dx = e.x - rk.x, dy = e.y - rk.y, rr = rk.r * 0.95 + feet;
     const dd = dx * dx + dy * dy;
     if (dd < rr * rr) {
       const d = Math.sqrt(dd) || 0.01;

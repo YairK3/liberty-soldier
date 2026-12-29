@@ -324,7 +324,7 @@ function solidRing(x, y, r) { // keeps the soldier and the bugs out of a round s
   const p = G.player;
   if (!p.dead && p.dropT <= 0 && !p.jumpT) { const dd = d2(p.x, p.y, x, y), rr = r + p.r; if (dd < rr * rr) { const d = Math.sqrt(dd) || 1; p.x = x + (p.x - x) / d * rr; p.y = y + (p.y - y) / d * rr; } }
   queryAliens(x, y, r + 40);
-  for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp <= 0 || a.d.fly || a.under) continue; const dd = d2(a.x, a.y, x, y), rr = r + a.r; if (dd < rr * rr) { const d = Math.sqrt(dd) || 1; a.x = x + (a.x - x) / d * rr; a.y = y + (a.y - y) / d * rr; } }
+  for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp <= 0 || a.d.fly || a.under) continue; const dd = d2(a.x, a.y, x, y), rr = r + Math.min(a.r, ROCK_FEET); if (dd < rr * rr) { const d = Math.sqrt(dd) || 1; a.x = x + (a.x - x) / d * rr; a.y = y + (a.y - y) / d * rr; } }
 }
 function updateEvac(dt, alive) {
   const w = G.world, E = w.evac, p = G.player; if (!E || G.tut) return;

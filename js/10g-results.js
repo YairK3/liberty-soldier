@@ -67,6 +67,7 @@ const RES_TIPS = [
 ];
 function resTip(why, killer) {
   for (const s of [why, killer]) if (s && s !== 'Out of reinforcements') for (const [re, t] of RES_TIPS) if (re.test(s)) return t;
+  if (G.elite) return 'One life here. Finish the side objective early for a reserve pod, and slip away from fights you can avoid.';
   return 'Reinforcements recharge while you stay alive. After a death, break contact and refill before you push again.';
 }
 /* the mission's best moments, at most n: [{ k, v, sub, pb }]. Records first, then the more telling ones, shown in a fixed order */
@@ -140,15 +141,16 @@ function showResult(win) {
   // the ledger: each row counts its value (v) and then its reward (x) up; vt / xh are static text. Only what happened gets a row
   const outs = outRows()[0], pois = poiRows()[0], outN = outs ? outs[1] : 0, poiN = pois ? pois[1] : 0, tagBest = '<em class="rs-pb">Best</em>';
   const stealth = [quiet && many(quiet, 'quiet objective'), G.takedowns && many(G.takedowns, 'silent kill'), G.interruptions && many(G.interruptions, 'call') + ' stopped'].filter(Boolean).join(' · ');
+  const back = G.deaths - (G.player.dead ? 1 : 0); // the death that ended it brought nobody back
   const rows = [
     { k: win ? 'Extraction' : 'Deployment', sub: win ? 'Shuttle boarded' : 'Paid win or lose', vt: win ? 'Complete' : 'Failed', vc: win ? 'up' : 'down', x: x.base },
     G.kills ? { k: 'Kills' + (STATS.best.kills ? tagBest : ''), sub: [G.shots && acc + '% accuracy', G.stratUsed && many(G.stratUsed, 'stratagem')].filter(Boolean).join(' · ') || 'Confirmed', v: G.kills, x: x.kills } : null,
-    G.deaths ? { k: 'Deaths', sub: G.ffDeaths ? G.ffDeaths + ' by your own fire' : 'Reinforced ' + many(G.deaths, 'time'), v: G.deaths, vc: 'down' } : null,
+    G.deaths ? { k: 'Deaths', sub: G.ffDeaths ? G.ffDeaths + ' by your own fire' : back ? 'Reinforced ' + many(back, 'time') : 'No way back', v: G.deaths, vc: 'down' } : null,
     win ? earn.c + earn.r ? { k: 'Samples extracted', sub: 'Pay ×' + earn.mult, v: earn.c + earn.r, xh: pills(earn.c, earn.r), smp: 1 } : null
       : G.samples ? { k: 'Samples lost', sub: G.salvage ? 'Half the common saved' : 'Nothing salvaged', v: lostS, vc: lostS ? 'down' : '', xh: G.salvage ? pills(G.salvage, 0) : null, smp: 1 } : null,
     outN ? { k: 'Enemy sites cleared', sub: outN + ' of ' + w.outposts.length, v: outN, x: outXp() || null } : null,
     poiN ? { k: 'Points of interest', sub: poiN + ' of ' + (w.pois.length + (w.sites || []).length), v: poiN } : null,
-    { k: 'Mission time', sub: win && medal === 'gold' ? 'Gold medal bonus' : 'Of ' + fmtTime(missionLimit()), v: Math.round(clock), time: 1, x: x.medal || null },
+    { k: 'Mission time', sub: win && medal === 'gold' ? 'Gold medal bonus' : 'Of ' + fmtTime(missionLimit()), v: Math.floor(clock), time: 1, x: x.medal || null },
     x.scale !== 1 || (G.mods || []).length ? { k: 'Difficulty', sub: DIFFS[di].name + ((G.mods || []).length ? ' · ' + G.mods.map(id => modById(id) ? modById(id).name : id).join(', ') : ''), xh: '×' + x.scale, cls: 'mult' } : null,
     G.stealthXP ? { k: 'Stealth bonus', sub: stealth || 'Unseen', x: G.stealthXP, cls: 'st', tip: 'Quiet objectives, silent kills and stopped calls. Not scaled by difficulty.' } : null,
     opPay ? { k: 'Operation bonus', sub: 'Grade ' + opPay.grade + ' · +' + opPay.c + ' common, +' + opPay.r + ' rare', x: opPay.xp, cls: 'op' } : null,
@@ -260,7 +262,7 @@ function showResult(win) {
         '<b>' + rkName(rk0) + '</b><small>' + rkSub(rk0) + '</small><i><u style="width:' + Math.round(rkFrac(rk0) * 100) + '%"></u></i></div>' +
     '</div></header>' +
     '<footer class="t-foot rs-foot"><div>' + hint('Enter', canRetry ? 'Retry' : 'Continue', 'data-rk="go"') + hint('Escape', 'Skip report', 'data-rk="skip" id="rsSkip"', 'rs-skip') + '</div>' +
-      '<div><span class="rs-saved"><i></i>Report filed · progress saved</span></div></footer></div>';
+      '<div><span class="rs-saved"><i></i>' + (saveFailed ? 'Not saved · export in Systems' : 'Report filed · progress saved') + '</span></div></footer></div>';
   screen.scrollTop = 0; MTIP.prepare();
   const root = $('resTerm'), button = canRetry ? $('retryBtn') : $('againBtn'), live = () => button.isConnected;
   if (next && $('rsPl')) resPlanet($('rsPl'), next.level, next.info.pal);

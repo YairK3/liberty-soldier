@@ -64,7 +64,7 @@ function paintExtractPad(e, on) {
   const tm = e.term; pobImg(ctx, tmi, tm.x, tm.y, 34, 30);
   ctx.fillStyle = on ? (Math.sin(G.t * 4) > 0 ? '#ffd23c' : '#9a7a20') : '#2a2a24'; ctx.fillRect(tm.x - 8, tm.y - 6, 16, 8);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (let k = 0; k < 3; k++) ctx.fillRect(tm.x - 8, tm.y - 5 + k * 2.5, 16, 0.5);
-  if (on && G.extractT < 0 && !G.shuttle) pobLabel('CALL EXTRACTION HERE', tm.x, tm.y - 16, '#ffd23c');
+  if (on && G.extractT < 0 && !G.shuttle && !G.arcade) pobLabel('CALL EXTRACTION HERE', tm.x, tm.y - 16, '#ffd23c');
   return true;
 }
 /* ---------- the Heron dropship (nose +x) ---------- */

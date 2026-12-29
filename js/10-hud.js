@@ -117,6 +117,7 @@ function ocIcon(cls, text) {
   if (/\bpoi\b/.test(cls)) return poiIconKey(text); // 06d
   if (/\bcolo\b/.test(cls)) return coloIconKey(); // 04i
   { const q = mxIcon(cls, text); if (q) return q; } // 06f
+  if (/\bmarshal\b/.test(cls)) return 'marshal'; // 04o
   { const q = qmIconKey(cls, text); if (q) return q; } // 06e: operation, Blitz, Eradication
   const t = text.toUpperCase();
   for (const [re, k] of [[/FABRICATOR|DROP/, 'fab'], [/SPIRE|RIFT/, 'spire'], [/EVACUATE|COLONIST/, 'evac'], [/HEART|SUNDER/, 'heart'], [/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE|GRID|FUSE|HUB/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/BELFRY/, 'roost'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
@@ -325,7 +326,7 @@ function missionBriefHtml(rookie) {
       mainBrief(objRow) +
       (!nestNeed(w) ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' Nests', 'Seal every hole of a nest with explosives')) +
       exBrief(objRow) +
-    '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + outBrief(objRow) + mxText('brief', w, objRow, null, ['poi', 'event', 'exit', 'core']) +
+    '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + marshalBrief(objRow) + outBrief(objRow) + mxText('brief', w, objRow, null, ['poi', 'event', 'exit', 'core']) +
     '</div>' +
     '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
       enemyChip(w) + envChips(w) + (w.sabotage ? '<span class="chip" data-tip="Sprint on metal and patrols hear you. Sneak around the gates or blast a shortcut. Unseen fuse overrides grant a rare sample.">INDUSTRIAL DECKS</span>' : '') + supplyBrief(w) + '</div>';
@@ -634,7 +635,7 @@ function openAccess() {
 }
 /* Settings tab: accessibility, volume, save tools (export, import, reset) */
 function settingsHtml(rookie) {
-  if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
+  if (G.wantTut == null) G.wantTut = tutDue();
   return '<div class="setcols"><div><button class="big alt" id="graphicsBtn">Graphics</button><button class="big alt" id="controlsBtn">Controls &amp; HUD</button><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Tutorial on next drop</label>' +
     '<h3 class="br-h" data-tip="Reduced motion starts with half shake and flashes, no hitstop">Accessibility</h3>' + accessHtml() +
     '<h3 class="br-h">Sound</h3>' + volHtml() + '</div>' +
@@ -673,7 +674,7 @@ function bindSettings() {
     r.onload = () => {
       let o = null; try { o = JSON.parse(r.result); } catch (x) { /* handled below */ }
       if (!o || typeof o !== 'object' || Array.isArray(o) || !('level' in o || 'samples' in o)) { msg('That file is not a Liberty Soldier save.', true); return; }
-      replaceSave(o); G.wantTut = null; G.daily = false; G.briefTab = 'settings'; AU.applyVol(); startMission(SAVE.level); showStart(); const m = $('svMsg'); if (m) m.textContent = 'Save imported.';
+      replaceSave(o); G.wantTut = null; G.daily = false; G.briefTab = 'settings'; AU.applyVol(); startMission(SAVE.level); showStart(); const m = $('svMsg'); if (m) m.textContent = saveFailed ? 'Imported for this session only · the browser did not store it' : 'Save imported.';
     };
     r.readAsText(f);
   };
@@ -796,6 +797,7 @@ function bindSetup() {
   bindMods();
   show();
 }
+function tutDue() { return !SAVE.tutDone && !SAVE.wins && !DEV; } // the tutorial plays by itself on the first drop only
 function deploy() {
   GUIDE.end();
   G.briefTab = 'mission'; if (typeof LO !== 'undefined') LO.ready = false; // the next briefing starts again at MISSION PREP
@@ -807,6 +809,7 @@ function deploy() {
   startMission(missionLevel()); // fresh mission with the chosen difficulty
   G.started = true;
   buildActive();
+  if (G.wantTut == null) G.wantTut = tutDue(); // Systems, which also sets it, may never have been opened
   if (G.wantTut && !G.arcade && !G.elite) { startTutorial(); G.wantTut = false; } // once; the box is unticked for the next briefing
   G.intro = { t: 0 }; G.player.dropT = 2.4; G.zoom = 0.7; // fade in, ship and planet name, then the drop
   G.state = 'play'; input.active = true;
@@ -832,6 +835,7 @@ const PZ_CAT = { strike: 'Strike', defense: 'Defense', weapon: 'Support weapon',
 /* the HUD objective cards (#objectives .oc) as terminal rows, so the pause lists exactly what the HUD shows;
    the Major Order, hazard and time of day go in a strip of tiles under them */
 function pauseObjHtml() {
+  if (G.range) return '<div class="t-empty">Training range · nothing here counts</div>';
   let h = '', c = '', cur = 0;
   // the objective at hand leads; optional ones and finished ones follow (a sub row stays with the card above it)
   const rows = [], rank = el => /\bok\b/.test(el.className) ? 3 : /\bact\b/.test(el.className) ? 0 : /\bopt\b/.test(el.className) ? 2 : 1;

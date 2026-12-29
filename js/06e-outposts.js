@@ -65,6 +65,7 @@ function genOutposts(w, level) {
     const big = k === 'fort' && forts === 0 && level >= 4, R = big ? 135 : 100;
     for (let i = 0; i < 1500; i++) {
       const x = 320 + rnd() * (W - 640), y = 320 + rnd() * (H - 640), f = i < 400 ? 1 : i < 800 ? 0.8 : i < 1200 ? 0.62 : 0.5; // late tries relax the spacing
+      if (arenaIn(w, x, y, R + 90)) continue; // 06f: the boss arena
       if (d2(x, y, w.start.x, w.start.y) < ((k === 'aa' ? 1350 : 1000) * f) ** 2) continue;
       if (k === 'aa' && d2(x, y, w.extract.x, w.extract.y) < (AA_R + 200) ** 2) continue; // never covers the landing pad
       if (keys.some(q => d2(x, y, q.x, q.y) < (500 * f) ** 2) || w.caches.some(c => d2(x, y, c.x, c.y) < (k === 'fort' ? R + 120 : 200) ** 2)) continue;
@@ -263,7 +264,7 @@ function fortCollide(q) {
   };
   if (!p.dead && p.dropT <= 0 && !(p.jumpT > 0) && !p.car && !p.mech) push(p, p.r);
   queryAliens(q.x, q.y, q.R * 1.5 + 40);
-  for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp > 0 && !a.d.fly && !a.under) push(a, a.r); }
+  for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp > 0 && !a.d.fly && !a.under) push(a, Math.min(a.r, ROCK_FEET)); } // a titan steps through the gate on its legs
 }
 function outMortar(q, dt, p, alive, dd) {
   q.kick = Math.max(0, q.kick - dt * 2.5);
@@ -315,7 +316,7 @@ function outWatch(q, dt, p, alive, dd) {
       startBreach(bx, by, Math.round((8 + lvlScale(G.level) * 1.2) * G.diff.group));
       msg(outName(q) + ' spotted you: reinforcements inbound', OUT_DEF.watch.col); AU.play('alarm', 0, q.x, q.y);
       queryAliens(p.x, p.y, 520);
-      for (let i = 0; i < nearN; i++) { const b = G.aliens[NEAR[i]]; if (b.hp > 0 && !b.tut) { b.aggro = true; b.spotted = true; b.alertT = 0.8; b.unseen = 0; } }
+      for (let i = 0; i < nearN; i++) { const b = G.aliens[NEAR[i]]; if (b.hp > 0 && !b.tut && !b.colo) { b.aggro = true; b.spotted = true; b.alertT = 0.8; b.unseen = 0; } }
     } else AU.play('lockon', 0, q.x, q.y);
   }
 }

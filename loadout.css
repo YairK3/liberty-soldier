@@ -364,6 +364,13 @@
 @media (max-height: 760px) { .slo-bp-ic > *, .slo-bp-ic .ib { width: 64px; height: 64px; } .slo-bp-ic .ib svg { width: 46px; height: 46px; } .slo-bp-ring { width: 100px; height: 100px; margin: -50px 0 0 -50px; } .slo-prev .slo-bprev { gap: 8px; } }
 @media (max-height: 680px) { .slo-bp-tag { display: none; } .slo-bp-ring { top: 50%; } }
 @container (max-width: 600px) { .slo-bslot { margin-left: 8px; } .slo-bslot::before { left: -9px; } .slo-bslot .slo-sn { font-size: 10.5px; letter-spacing: .03em; } }
+/* narrow windows (one column of cards): the slots take two rows and the kit check its own lines */
+@container (max-width: 380px) {
+  .slo-l .slo-slots { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px; } .slo-l .slo-bslot { margin-left: 0; } .slo-l .slo-bslot::before { display: none; }
+  .slo-l .slo-slot { height: 74px; } .slo-l .slo-sic > *, .slo-l .slo-sic .ib { width: 28px; height: 28px; } .slo-l .slo-sh b { letter-spacing: .06em; }
+  .slo-l .pr-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } .slo-l .pr-foot { flex-wrap: wrap; } .slo-l .pr-say { flex-basis: 100%; }
+}
+@media (max-width: 820px) { .slo-go.t-btn { grid-template-columns: 44px minmax(0, 1fr); } .slo-go-a { display: none; } .slo-go-t b { font-size: 16px; letter-spacing: .05em; } .slo-go-t small { letter-spacing: .04em; } }
 @media (prefers-reduced-motion: reduce) { .slo-bp-ring, .slo-bslot.t-flash .slo-sic > * { animation: none !important; } .slo-bslot:active { transform: none !important; } }
 /* the mission's name and what is special about it (planName, 06f-plan) */
 .br-title { margin: 0 0 14px; padding-left: 12px; border-left: 2px solid var(--accent-amber); }

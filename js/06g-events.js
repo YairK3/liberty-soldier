@@ -101,11 +101,11 @@ function evtEnd(how, text) {
 /* free, reachable ground lo..hi away from (x, y), out of view, clear of objectives, nests, bases and the pad; null = none */
 function evtSpot(lo, hi, o = {}) {
   const w = G.world, p = G.player, x0 = o.x ?? p.x, y0 = o.y ?? p.y, pad = o.pad || 40, S = w.sabotage;
-  const keys = [w.tower, w.blackbox, w.gen, w.den, w.clutch, w.post, w.roost, w.heart, w.camp, w.evac, w.evac && w.evac.pad].concat(w.terminals, w.cells || [], S ? S.nodes : [], w.pois || []).filter(Boolean), out = w.outposts || [];
+  const keys = [w.tower, w.blackbox, w.gen, w.den, w.clutch, w.post, w.roost, w.heart, w.camp, w.marshal, w.evac, w.evac && w.evac.pad].concat(w.terminals, w.cells || [], S ? S.nodes : [], w.pois || []).filter(Boolean), out = w.outposts || [];
   const own = mxKeep(w);
   for (let k = 0; k < 160; k++) {
     const f = k < 90 ? 1 : 0.7, a = o.ang != null ? o.ang + rand(-1, 1) * (o.arc || 0.5) * (1 + k / 160) : Math.random() * TAU, r = rand(lo, hi), x = x0 + Math.cos(a) * r, y = y0 + Math.sin(a) * r;
-    if (x < 260 || y < 260 || x > w.W - 260 || y > w.H - 260 || !evtOpen(x, y, pad) || (!o.seen && inView(x, y, pad + 40))) continue;
+    if (arenaIn(w, x, y, 220) || x < 260 || y < 260 || x > w.W - 260 || y > w.H - 260 || !evtOpen(x, y, pad) || (!o.seen && inView(x, y, pad + 40))) continue;
     if (d2(x, y, w.extract.x, w.extract.y) < (560 * f) ** 2 || d2(x, y, w.start.x, w.start.y) < 300 * 300) continue;
     if (w.nests.some(n => !n.dead && d2(x, y, n.x, n.y) < (540 * f) ** 2) || keys.some(q => d2(x, y, q.x, q.y) < (380 * f) ** 2) || out.some(q => d2(x, y, q.x, q.y) < (600 * f) ** 2) || own.some(q => d2(x, y, q[0], q[1]) < (q[2] + 220) ** 2)) continue;
     return { x, y };

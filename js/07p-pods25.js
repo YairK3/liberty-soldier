@@ -40,7 +40,7 @@ function drawFall25(q) {
 }
 /* where a falling pod is, as a flat-drawn point (sparks, lights) */
 function pl25FallPt(x, y, f) { const h = f * POD25.H, q = PL25_P; q.x = x - POD25.sx * h; q.y = y - POD25.sy * h + v25Lift(groundZ(x, y) + h + 14); return q; }
-function pl25FallSparks(x, y, f) { if (Math.random() > 0.7) return; const q = pl25FallPt(x, y, f); part(q.x, q.y, rand(-60, 60) - 80, rand(-60, 60) - 220, rand(0.2, 0.4), rand(1.5, 3), Math.random() < 0.5 ? '#ffd27a' : '#ff9a3a', 0.9); }
+function pl25FallSparks(x, y, f) { if (Math.random() > 0.7) return; const q = pl25FallPt(x, y, f); part(q.x, q.y, rand(-60, 60) - 80, rand(-60, 60) - 220, rand(0.2, 0.4), rand(1.5, 3), Math.random() < 0.5 ? '#ffd27a' : '#ff9a3a', 0.9).gy = 0; }
 
 /* ---------- planted pods ----------
    A petal pod remembers the pickup it brought (pr.p25), so it shows the crate, gun or tubes until they are taken. */
@@ -70,9 +70,9 @@ function drawPickup25(pod) {
   if (pod.kind === 'pack') { const D = pod.pack.def.drop25, n = D && pl25Ok(D[0]) ? D[0] : 'kit-packdrop', i = n === 'kit-packdrop' ? Math.max(0, POD25_PACKS.indexOf(pod.pack.id)) : D[1]; // on the pod's shelf, or on the ground
     pl25Begin(pod.x, pod.y, 0); if (pr) { PL25.a = pr.fa === undefined || sh ? 1 : pr.fa; if (!sh) pl25Cell(n, i, 0, 8, 30, POD25.YEL); } else { top = 44; pl25Cell(n, i, 0, 0, 0, POD25.YEL); } pl25End(); }
   else if (!pr) { pl25Begin(pod.x, pod.y, 0);
-    if (pod.kind === 'supply') pl25Cell('kit-resupply', pod.used ? 1 : 0); else { top = pod.near ? 40 : 30; const id = pod.weap.id; pl25Cell('kit-case', (id === 'rocket' || id === 'tube' ? 2 : 0) + (pod.near ? 1 : 0)); }
+    if (pod.kind !== 'weapon') pl25Cell('kit-resupply', pod.used ? 1 : 0); else { top = pod.near ? 40 : 30; const id = pod.weap.id; pl25Cell('kit-case', (id === 'rocket' || id === 'tube' ? 2 : 0) + (pod.near ? 1 : 0)); }
     pl25End(); }
-  if (sh || pod.recovery || pod.kind === 'supply') return; const d = pod.kind === 'weapon' && pod.weap.def;
+  if (sh || pod.recovery || pod.kind !== 'weapon' && pod.kind !== 'pack') return; const d = pod.kind === 'weapon' && pod.weap.def;
   if (d) pods25Text((d.w2 ? w2PodTxt(pod.weap, pod) : d.short + ' ' + (pod.weap.ammo + pod.weap.mags * d.mag)) + (pod.near && p.weapons[1] ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y, top, '#bfe8ff');
   else pods25Text(pod.pack.def.short + (pod.near && p.pack ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y, top, '#bfe8ff');
 }
@@ -123,14 +123,17 @@ function pl25Pad(e, on) {
 function pods25Down() { const s = G.shuttle; return !!s && s.h < 45; }
 function drawPadTerm25(tm, on) {
   pl25Begin(tm.x, tm.y, 0); PL25.ga = on ? (Math.sin(G.t * 4) > 0 ? 0.9 : 0.35) : 0.4; pl25Cell('ship-padterm', on ? 1 : 0); pl25End();
-  if (!PL25.shade && on && G.extractT < 0 && !G.shuttle) pods25Text('CALL EXTRACTION HERE', tm.x, tm.y, 50, '#ffd23c');
+  if (!PL25.shade && on && G.extractT < 0 && !G.shuttle && !G.arcade) pods25Text('CALL EXTRACTION HERE', tm.x, tm.y, 50, '#ffd23c');
 }
 /* ---------- what flies: the Heron and the strike jets, queued before the flush so their shadows lie under every body ---------- */
 function pl25Air() {
-  const s = G.shuttle, p = G.player;
+  const s = G.shuttle;
   if (s && pl25Ok('ship-heron')) fallWashQueue(s); // 09b-falls: the ash its engines blow up
-  if (s && pl25Ok('ship-heron')) V25Q.add(s.h > 40 ? POD25.TOP : p.x < s.x - 58 ? s.y - 45 : s.y + 55, drawHeron25, s); // on the ramp he stands in front of it
+  if (s && pl25Ok('ship-heron')) V25Q.add(s.h > 40 ? POD25.TOP : s.y + 55, drawHeron25, s);
   if (G.jets.length && pl25Ok('ship-jet')) for (const j of G.jets) { const d = jetDist25(j); if (inView(j.x + Math.cos(j.ang) * d, j.y + Math.sin(j.ang) * d, 420)) V25Q.add(POD25.TOP + 1, drawJet25, j, d); }
+}
+function rampKey25(e) { // whoever stands on the ramp (or runs up to it) is in front of the ship; everything else on the pad stays under its hull
+  const s = G.shuttle, k = v25Key(e.y, e.z); return s && s.h <= 40 && e.x < s.x - 58 && e.x > s.x - 150 && Math.abs(e.y - s.y) < 56 ? Math.max(k, s.y + 56) : k;
 }
 function pl25AirDone(n) { return pl25Ok(n); }
 const HER25 = { jet: [[-32, 62, 47], [-32, -62, 47]], red: [-20, -74, 88], grn: [-20, 74, 88], gun: [67, 43, 31] };
@@ -176,4 +179,4 @@ function pl25PodLights(L, E, w, vis) {
   for (const n of G.nades) if (thrLit(n)) E(n.x, up(n.x, n.y, (n.h || 0) + 5), 10, '255,255,90', 1);
   for (const j of G.jets) { const d = jetDist25(j), ca = Math.cos(j.ang), sa = Math.sin(j.ang), x = j.x + ca * d, y = j.y + sa * d; E(x - ca * 50, up(x, y - sa * 50, POD25.JET), 30, '255,170,90', 1); L(x, y, 160, '255,200,150', 0.3); }
 }
-function pods25FallLight(L, E, q) { const f = pl25FallK(q), a = pl25FallPt(q.x, q.y, f), x = a.x, y = a.y; L(x, y, 90 + (1 - f) * 170, '255,170,80', 0.9); E(x, y, 40, '255,190,110', 0.9); }
+function pods25FallLight(L, E, q) { const f = pl25FallK(q), a = pl25FallPt(q.x, q.y, f), x = a.x, y = a.y; lightDisc(x, y, 90 + (1 - f) * 170, '255,170,80', 0.9); E(x, y, 40, '255,190,110', 0.9); }

@@ -97,7 +97,7 @@ function updateZoom(dt) {
   if (!V25.on && G.state === 'play' && p) { const m = mxMain(G.world); if (m && m.shot) target *= m.shot(G.world); } // 06f; in 2.5D the director asks
   if (V25.on) target = dirZoom(target, dt); // director camera (09b): frames pods, bosses and the Heron
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
-  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1) * feelZoom(dt); // feelZoom: hit and recoil pops (04n-feel)
+  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1) * feelZoom(dt) * SHOW.mul; // feelZoom: hit and recoil pops (04n-feel)
 }
 
 /* minimap: drawn by 09c-maps.js, which also sizes its canvas */
@@ -147,7 +147,7 @@ function drawShot(b) {
 }
 function drawSoldierLayer(p, vis) {
   const hop = !V25.on && p.jumpT > 0; // jump pack, top-down: he flies over the rocks, so draw() draws him after them
-  if (!hop && !p.dead && !(G.shuttle && G.shuttle.state === 'leave')) v25Put(drawPlayer, p);
+  if (!hop && !p.dead && !(G.shuttle && G.shuttle.state === 'leave')) { if (V25.on) V25Q.add(rampKey25(p), drawPlayer, p); else drawPlayer(p); }
   else if (p.dead && p.deadX != null) { if (V25.on) V25Q.add(v25Key(p.deadY, 0), drawDeadSoldier, p); else drawDeadSoldier(p); }
   if (G.arcade) Arcade.draw();
   drawEmplace(vis, true); // the manned gun, over the gunner (05c)
@@ -170,6 +170,7 @@ function draw(dt) {
     gndTop = vy - vh; gndBottom = vy + vh; viewTop = vy - vh - 24; viewBottom = vy + vh + 24 + (V25.on ? V25.TALL * V25.KZ / V25.KY : 0); }
   const vis = inView, g25 = g25Begin(sx, sy) && g25On(); // 2.5D light and effects (08h); g25 = they draw the flat versions skipped below
   ctx.save();
+  if (V25.on) { V25T.on = true; V25T.n = 0; }
   worldMul(ctx, sx, sy); // 01b-view25d: the old top-down transform, or the tilted 2.5D one
 
   // ground layer: texture, haze, craters, lava cracks, bones, acid, maws, hive creep
@@ -185,15 +186,16 @@ function draw(dt) {
     if (!d.on || !vis(d.x, d.y, d.r)) continue;
     if (d.kind === 4) { drawCrater(d); continue; }
     if (d.kind === 3) { if (!V25.on) drawCorpse(d); continue; } // 2.5D: after the blood, below
-    if (d.kind === 6) { if (V25.on && pl25Hook(pl25Mag, d)) continue; ctx.save(); ctx.translate(d.x, d.y - (d.z || 0)); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
-    if (d.kind === 2) { ctx.globalAlpha = 0.85; ctx.drawImage(ART.hazeDark, d.x - d.r * 1.5, d.y - d.r * 1.5, d.r * 3, d.r * 3); ctx.globalAlpha = 1; continue; } // soft scorch
-    if (d.kind === 1 && ctx.gl) { const R = d.r * SPLAT_K; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.drawImage(splatSprite(d.color), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
+    const y = d.y + v25Flat(d.x, d.y);
+    if (d.kind === 6) { if (V25.on && pl25Hook(pl25Mag, d)) continue; ctx.save(); ctx.translate(d.x, y - (d.z || 0)); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
+    if (d.kind === 2) { ctx.globalAlpha = 0.85; ctx.drawImage(ART.hazeDark, d.x - d.r * 1.5, y - d.r * 1.5, d.r * 3, d.r * 3); ctx.globalAlpha = 1; continue; } // soft scorch
+    if (d.kind === 1 && ctx.gl) { const R = d.r * SPLAT_K; ctx.save(); ctx.translate(d.x, y); ctx.rotate(d.rot); ctx.drawImage(splatSprite(d.color), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
     ctx.fillStyle = d.color;
     ctx.beginPath();
     if (d.kind === 1) { // splat
-      for (let k = 0; k < 5; k++) { const a = d.rot + k * 1.3; ctx.moveTo(d.x + Math.cos(a) * d.r * 0.5, d.y + Math.sin(a) * d.r * 0.5); ctx.arc(d.x + Math.cos(a) * d.r * 0.5, d.y + Math.sin(a) * d.r * 0.5, d.r * (0.25 + (k % 3) * 0.12), 0, TAU); }
-      ctx.arc(d.x, d.y, d.r * 0.55, 0, TAU);
-    } else ctx.arc(d.x, d.y, d.r, 0, TAU);
+      for (let k = 0; k < 5; k++) { const a = d.rot + k * 1.3; ctx.moveTo(d.x + Math.cos(a) * d.r * 0.5, y + Math.sin(a) * d.r * 0.5); ctx.arc(d.x + Math.cos(a) * d.r * 0.5, y + Math.sin(a) * d.r * 0.5, d.r * (0.25 + (k % 3) * 0.12), 0, TAU); }
+      ctx.arc(d.x, y, d.r * 0.55, 0, TAU);
+    } else ctx.arc(d.x, y, d.r, 0, TAU);
     ctx.fill();
   }
 
@@ -291,7 +293,7 @@ function draw(dt) {
   } else AQ.crowd = false;
   // aliens
   if (P25.on) for (const a of G.aliens) if (vis(a.x, a.y, a.r * 4)) sw25Hook(sw25Shade, a, groundZ(a.x, a.y)); // 2.5D: every ground shadow lies under every body
-  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(V25.on && (a.d.sp && a.d.sp.pick25 && a.d.sp.pick25(a) || ti25Pick(a)) || (a.air ? drawAir25 : drawAlien), a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
+  for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else if (V25.on) V25Q.add(rampKey25(a), (a.d.sp && a.d.sp.pick25 && a.d.sp.pick25(a) || ti25Pick(a)) || (a.air ? drawAir25 : drawAlien), a); else drawAlien(a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
   { const a = melVictim(); if (a && vis(a.x, a.y, a.r * 3)) v25Put(V25.on && (a.d.sp && a.d.sp.pick25 && a.d.sp.pick25(a) || ti25Pick(a)) || drawAlien, a); } // held in a takedown (04n-melee)
   if (V25.on) { // 2.5D: rocks and the soldier sort with everything queued above, far to near; smoke, shells and air effects go on top
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);
@@ -383,9 +385,9 @@ function draw(dt) {
   // strike warnings
   for (const s of G.strikes) {
     if (!s.warn) continue;
-    const f = clamp(1 - s.t / 1.2, 0, 1);
+    const f = clamp(1 - s.t / 1.2, 0, 1), sy = s.y + v25Flat(s.x, s.y);
     ctx.strokeStyle = 'rgba(255,60,40,' + (0.3 + f * 0.6) + ')'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (1.4 - f * 0.4), 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s.x, sy, s.r * (1.4 - f * 0.4), 0, TAU); ctx.stroke();
     if (s.meteor && s.t < 0.9 && is25d()) { if (!g25) fallMeteor(s); } // 09b-falls
     else if (s.meteor && s.t < 0.9) { // a burning rock streaks in from the upper left
       const k = s.t / 0.9, hx = s.x - 260 * k, hy = s.y - 420 * k;
@@ -428,6 +430,8 @@ function draw(dt) {
     G.ca = 0; melDrawTrail(sx, sy);
     if (FX.weather) drawAtmosphere(sx, sy, dt);
   }
+  if (V25.on) e25Over(sx, sy); // 09b-escheat25: the Escheat's beam, fire and glow
+  if (V25.on) v25TextFlush(); // labels over sites and prompts, lit or not
   drawEnvOverlay(dt, hi); // night (low gfx), fog, snow, storms, flares (08b-daynight)
   if (typeof drawHazardScreen === 'function') drawHazardScreen(dt, hi); // acid rain streaks and warning banner (06e)
   if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.9, G.flash) * SAVE.acc.flash + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
@@ -449,10 +453,11 @@ function draw(dt) {
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
   if (G.state === 'play') {
     if (p.dead) COMBAT.recap(p);
-    else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); gearRun('screen', p); trainMarks() || drawMarkers(); drawCrosshair(); if (window.__tactDebug) tactDraw(); }
-    drawTacticalMap(dt);
+    else if (!bossShowCine()) { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); gearRun('screen', p); trainMarks() || drawMarkers(); drawCrosshair(); if (window.__tactDebug) tactDraw(); }
+    if (!bossShowCine()) drawTacticalMap(dt);
   }
   WL.n = 0; // world labels nobody drew this frame (09c-markers)
+  drawBossShow(); // 09c
   if (GPU) GLX.present();
 }
 
@@ -505,7 +510,7 @@ function drawFootprint(c, x, y, ang, alpha, dashed) {
   const p = G.player, hostile = c.cat === 'strike' || c.kind === 'mines' || c.kind === 'nuke' || c.cat === 'bonus';
   const danger = hostile && c.kind !== 'stun' && !c.safe && !p.dead && inShape(sh, x, y, ang, p.x, p.y, p.r);
   const rgb = danger ? '255,60,40' : catRgb(c), pulse = 0.75 + 0.25 * Math.sin(G.t * (danger ? 14 : 8));
-  ctx.save(); ctx.translate(x, y);
+  ctx.save(); ctx.translate(x, y + v25Flat(x, y));
   if (sh.along) { ctx.rotate(ang); ctx.translate(sh.fwd, 0); } // a lane along the throw (05d Creeping Barrage)
   else if (!sh.r) ctx.rotate(ang + Math.PI / 2);
   ctx.beginPath();
@@ -545,9 +550,9 @@ function drawSmokes(vis) {
   if (air25On()) return; // 2.5D: 07p-air25
   for (const s of G.smokes) {
     if (!vis(s.x, s.y, s.R + 40)) continue;
-    const fade = Math.min(1, s.life / 2) * Math.min(1, (s.max - s.life) / 0.3);
+    const fade = Math.min(1, s.life / 2) * Math.min(1, (s.max - s.life) / 0.3), up = v25Flat(s.x, s.y);
     for (let i = 0; i < 9; i++) {
-      const a = i / 9 * TAU + G.t * 0.15 * (i % 2 ? 1 : -1), d = i ? s.r * 0.45 : 0, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d - (i ? 0 : 6), r = s.r * (i ? 0.6 : 0.8) + Math.sin(G.t * 0.8 + i) * 4;
+      const a = i / 9 * TAU + G.t * 0.15 * (i % 2 ? 1 : -1), d = i ? s.r * 0.45 : 0, x = s.x + Math.cos(a) * d, y = s.y + up + Math.sin(a) * d - (i ? 0 : 6), r = s.r * (i ? 0.6 : 0.8) + Math.sin(G.t * 0.8 + i) * 4;
       if (r < 2) continue;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, 'rgba(178,182,186,' + 0.6 * fade + ')'); g.addColorStop(0.6, 'rgba(150,155,160,' + 0.42 * fade + ')'); g.addColorStop(1, 'rgba(140,145,150,0)');
@@ -569,7 +574,7 @@ function soldierCape(p, ra, sp) {
 function drawPlayer(p) {
   if (p.dropT > 0) { // drop pod (mission start and reinforcements: a blue beam marks the spot first)
     if (PL25.shade) return;
-    if (p.reinforce && !g25On()) drawBeam(p.x, p.y, '90,170,255', 1);
+    if (p.reinforce && !g25On()) drawBeam(p.x, p.y + v25Flat(p.x, p.y), '90,170,255', 1);
     if (p.dropT < 1.1 && !g25On() && !(V25.on && pl25Hook(drawFall25, p))) drawPod(p.x, p.y, p.dropT / 1.1, p.reinforce ? '90,170,255' : '255,210,80');
     return;
   }
@@ -747,37 +752,38 @@ function drawPlayer(p) {
 }
 /* reload ring, stamina bar and the beacon throw preview */
 function drawPlayerMarks(p, w) {
+  const py = p.y + v25Flat(p.x, p.y);
   if (p.reloadT > 0) {
     const f = 1 - p.reloadT / (p.reloadMax || w.def.reload);
     ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(p.x, p.y, 22, -Math.PI / 2, -Math.PI / 2 + f * TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, py, 22, -Math.PI / 2, -Math.PI / 2 + f * TAU); ctx.stroke();
   }
-  if (p.stam < 1) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(p.x - 16, p.y + 20, 32, 3); ctx.fillStyle = '#9fe8ff'; ctx.fillRect(p.x - 16, p.y + 20, 32 * p.stam, 3); }
+  if (p.stam < 1) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(p.x - 16, py + 20, 32, 3); ctx.fillStyle = '#9fe8ff'; ctx.fillRect(p.x - 16, py + 20, 32 * p.stam, 3); }
   thrDrawAim(p); // a grenade being aimed (04n-throw)
   // beacon throw preview
   if (CM.ready) {
-    const t = beaconTarget(CM.ready);
-    if (!t.reason && drawFootprint(CM.ready, t.x, t.y, t.ang, 0.8, true)) { ctx.fillStyle = 'rgba(255,90,60,' + (0.6 + 0.4 * Math.sin(G.t * 14)) + ')'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y - 34); }
+    const t = beaconTarget(CM.ready), ty = t.y + v25Flat(t.x, t.y);
+    if (!t.reason && drawFootprint(CM.ready, t.x, t.y, t.ang, 0.8, true)) { ctx.fillStyle = 'rgba(255,90,60,' + (0.6 + 0.4 * Math.sin(G.t * 14)) + ')'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y + v25Flat(p.x, p.y) - 34); }
     ctx.strokeStyle = t.reason ? '#ff6847' : CM.ready.tint; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
     thrBeaconPath(THR_B, t); ctx.stroke(); ctx.setLineDash([]); // the real flight (04n-throw)
-    ctx.fillStyle = 'rgba(' + catRgb(CM.ready) + ',.2)'; ctx.beginPath(); ctx.arc(t.x, t.y, 18, 0, TAU); ctx.fill(); ctx.stroke(); // landing circle
+    ctx.fillStyle = 'rgba(' + catRgb(CM.ready) + ',.2)'; ctx.beginPath(); ctx.arc(t.x, ty, 18, 0, TAU); ctx.fill(); ctx.stroke(); // landing circle
     drawPlacement(CM.ready, t);
   }
 }
 
 /* the stratagem beacon: impact area, light column, countdown ring, a small blinking cylinder that bounces once */
 function drawBeacon(b) {
-  const rgb = catRgb(b.c);
+  const rgb = catRgb(b.c), gy = b.y + v25Flat(b.x, b.y); // where the ground under it is on screen
   if (b.landed) {
-    if (drawFootprint(b.c, b.x, b.y, b.ang, 1) && Math.sin(G.t * 14) > -0.3) { const p = G.player; ctx.fillStyle = '#ff5a3c'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y - 34); }
-    if (!g25On()) drawBeam(b.x, b.y, rgb, 1);
+    if (drawFootprint(b.c, b.x, b.y, b.ang, 1) && Math.sin(G.t * 14) > -0.3) { const p = G.player; ctx.fillStyle = '#ff5a3c'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y + v25Flat(p.x, p.y) - 34); }
+    if (!g25On()) drawBeam(b.x, gy, rgb, 1);
     const prog = b.delay > 0 ? clamp(1 - b.timer / b.delay, 0, 1) : 1;
-    ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, gy, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();
   }
-  if (b.landed) { const pr = (G.t * 1.6) % 1; ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.6 * (1 - pr) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(b.x, b.y, 6 + pr * 22, (6 + pr * 22) * (V25.on ? 1 : 0.6), 0, 0, TAU); ctx.stroke(); } // signal pulse on the ground
+  if (b.landed) { const pr = (G.t * 1.6) % 1; ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.6 * (1 - pr) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(b.x, gy, 6 + pr * 22, (6 + pr * 22) * (V25.on ? 1 : 0.6), 0, 0, TAU); ctx.stroke(); } // signal pulse on the ground
   if (V25.on && pl25Hook(pl25Beacon, b, b.h)) return;
-  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(b.x + 1 + b.h * 0.25, b.y + 1 + b.h * 0.2, 5, 3, 0, 0, TAU); ctx.fill();
-  if (V25.on || !thrStuck(b)) drawBeaconBody(b, b.x, b.y, b.h, rgb); // stuck to an enemy: drawn after it (thrDrawOver)
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(b.x + 1 + b.h * 0.25, gy + 1 + b.h * 0.2, 5, 3, 0, 0, TAU); ctx.fill();
+  if (V25.on || !thrStuck(b)) drawBeaconBody(b, b.x, gy, b.h, rgb); // stuck to an enemy: drawn after it (thrDrawOver)
 }
 function drawBeaconBody(b, x, y, hy, rgb) { // turned about its foot once it stands, about its middle in the air
   const mid = b.landed ? 0 : 6; ctx.save(); ctx.translate(x, y - hy - mid); ctx.rotate(thrBeaconRot(b)); if (thrStuck(b)) ctx.scale(1.6, 1.6); /* readable against a big body */ ctx.translate(-b.x, hy + mid - b.y);

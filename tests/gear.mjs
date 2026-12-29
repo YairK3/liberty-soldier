@@ -2,7 +2,10 @@
 // CAPTURE=1 node tests/gear.mjs saves the illustrated verification record.
 import { game } from './harness.mjs';
 import assert from 'node:assert/strict';
-const { page, close } = await game({freeze:true, seed:161027});
+// A returning player: the first-launch questions (difficulty, then the guide) belong to smoke.mjs.
+const { page, close } = await game({freeze:true, seed:161027, init:()=>{
+  localStorage.setItem('liberty.guide.seen','1'); localStorage.setItem('hive_drop_v1','{"level":1,"diffSet":true}');
+}});
 const shot = async name => {
   if (!process.env.CAPTURE) return;
   await page.waitForTimeout(240);
@@ -49,7 +52,8 @@ try {
       const stock=WEAPONS[id];
       must(shotTicks(attApply(stock,['scope']).rate)>shotTicks(stock.rate), 'scope real interval cost for '+id);
     }
-    SAVE.mods=['slow']; must(briefCdMul()===1,'old saved modifiers have no effect'); SAVE.mods=[];
+    // Player-picked modifiers are gone: an old save's list must not stretch the cooldowns the menus show or the mission uses.
+    SAVE.mods=['slow']; must(briefCdMul()===1 && !playerMods().length,'old modifier picks ignored'); SAVE.mods=[];
     document.querySelector('.kit-dialog').close();
     const bad = {kits:[null, 7, {name:'Test',loadout:[null,'constructor','wrong']}]};
     must(sanitizeSave(bad).kits.length===1 && sanitizeSave({}).kits.length===0,'damaged preset filtering');
@@ -83,8 +87,8 @@ try {
     must(!$('rangeCode').querySelector('[value="walker"]'),'locked vehicle ineligible');
     const [soft, front, rear] = G.range.targets;
     shot(front.x,front.y); must(front.hp===front.max && G.hitMark.kind==='bounce','plate block');
-    shot(rear.x,rear.y); must(rear.max-rear.hp===33, 'weak hit');
-    shot(soft.x,soft.y); must(soft.max-soft.hp===22,'unarmoured hit');
+    shot(rear.x,rear.y); must(rear.max-rear.hp===36, 'weak hit');
+    shot(soft.x,soft.y); must(soft.max-soft.hp===24,'unarmoured hit');
     mouse.down=true; step(50); mouse.down=false; must(soft.hp<=0 && G.kills===1 && SAVE.wpn.rifle.k===150,'primary practice kills excluded');
     look();
   });
@@ -258,10 +262,10 @@ try {
         const dummy={x:1300,y:1800,ang:0,d:ALIENS[type],type,aggro:true,
           vx:0,vy:0,max:ALIENS[type].hp*DIFFS[1].hp,r:ALIENS[type].r};
         dummy.hp=dummy.max;
-        let frame=0;
-        for(;frame<500;frame++){
+        let frame=0, darts=0;
+        for(;frame<1200;frame++){
           mouse.down=!d.burst || !p.trigLock;const prev=G.shots;step();
-          for(let k=prev;k<G.shots;k++)damageAlien(dummy,d.dmg,type==='brute'?1:-1,0,true,d.pen);
+          for(let k=prev;k<G.shots;k++){ damageAlien(dummy,d.dmg,type==='brute'?1:-1,0,true,d.pen); if(d.boom&&++darts%d.boom[0]===0)damageAlien(dummy,gprBoom(d.boom[0]),type==='brute'?1:-1,0,true,3); }
           if(dummy.hp<=0)break;
         }
         clearKeys();
