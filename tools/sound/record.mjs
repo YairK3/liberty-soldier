@@ -1,4 +1,4 @@
-// Records what the game really plays: node tools/sound/record.mjs <out.wav> <scene.js> [sec=20] [level=5] [q=?view=25d]
+// Records what the game really plays: node tools/sound/record.mjs <out.wav> <scene.js> [sec=20] [level=5] [q=?view=25d] [pre=file run before the scene]
 // scene.js is run inside the page (async allowed; it may use every game global, plus wait(ms)). Drawing is switched off so that the game and
 // the sound run in real time on a machine without a GPU. Prints loudness, peak, the number of voices and window.__report if the scene sets it, then writes a 16-bit stereo wav.
 import { readFile, writeFile } from 'node:fs/promises';
@@ -16,7 +16,7 @@ const g = await game({ init: () => { // tap the master before it reaches the (ab
 try {
   const page = g.page; if (o.log) page.on('console', m => console.log(m.text())); if (o.q) await page.goto(g.url + o.q), await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   await page.mouse.click(5, 5);
-  const code = scene ? await readFile(scene, 'utf8') : '';
+  const code = (o.pre ? await readFile(o.pre, 'utf8') + '\n' : '') + (scene ? await readFile(scene, 'utf8') : '');
   const pcm = await page.evaluate(async ({ code, sec, level }) => {
     window.__auDebug = true; window.wait = ms => new Promise(r => setTimeout(r, ms)); window.draw = () => {}; try { draw = () => {}; } catch (e) {}
     SAVE.tutDone = true; SAVE.level = level; SAVE.best = Math.max(SAVE.best, level); SAVE.sound = true; SAVE.vol = SAVE.sfxVol = 1; AU.init(); await AU.ctx.resume(); await wait(6000); // let the samples decode

@@ -1,0 +1,7 @@
+// record.mjs scene (pre=tools/sound/moments-log.js): a giant from waking to its death. level=11 Diapason, level=12 Escheat, sec=60
+const R = await momentsLog(), p = G.player; for (const f of ['coloSmash', 'coloWake', 'foundryStep', 'lobBile']) R.wrap(f); const fb = window.fireBullet;
+let B = G.colossi[0]; if (!B) { const k = G.world.faction === 'tithe' ? 'foundry' : 'worm'; B = spawnColossus(k, p.x + 700, p.y); B.hp = B.max = B.max * 2.25; }
+G.aliens = G.aliens.filter(a => a.colo); G.patrols = []; p.x = B.x - 900; p.y = B.y; G.cam.x = p.x; G.cam.y = p.y; await wait(3500); p.x = B.x - 380; p.y = B.y + 60; G.cam.x = p.x; G.cam.y = p.y; coloWake(B);
+R.watch('state', () => B.state + (B.state === 'tell' ? ':' + B.mode : '')); R.watch('open', () => B.open > 0); R.watch('tell', () => B.tell > 0); R.watch('burst', () => B.burst > 0); R.watch('dove', () => !!B.dove); R.watch('slam', () => !!B.d25slam); R.watch('dead', () => B.dead); R.watch('gunDead', () => !!B.gunDead);
+let n = 0; const T = R.t(); setInterval(() => { p.hp = 100; p.dead = false; p.ragT = 0; for (let i = G.aliens.length - 1; i >= 0; i--) if (!G.aliens[i].colo && G.aliens.length > 24) G.aliens.splice(i, 1);
+  const q = (R.t() - T) / (window.__kill || 44), a = B.parts[(n++ * 3) % B.parts.length]; if (B.dead) return; p.vx = 60 * Math.sin(n / 40); if (R.t() - T > 6 && !a.under && a.hp > 0 && n % 6 === 0) damageAlien(a, 60, 1, 0, false, 3); const want = B.max * (1 - q); if (B.hp > want + B.max * .01) B.hp = Math.max(1, want); if (q >= 1) coloDown(B, 1, 0); }, 50);
