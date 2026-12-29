@@ -398,7 +398,7 @@ function missionMarks() {
   ctx.strokeStyle = '#141414a8'; ctx.lineWidth = 5; ctx.stroke();
   ctx.strokeStyle = boarding ? '#83ffb6' : '#ffd23c'; ctx.lineWidth = 2; ctx.stroke();
   if (boarding) {
-    deckLabel('BOARD · 1 s', x, y - 26 * z - 4, '#83ffb6');
+    if (d2(pad.x - 79, pad.y, G.player.x, G.player.y) < 170 * 170) deckLabel('BOARD · 1 s', x, y - 26 * z - 4, '#83ffb6'); // from farther off the objective marker (09c) names it, right on this spot
     bar(x, y + 26 * z + 4, 60, G.shuttle.board, '#83ffb6');
   } else if (waiting && inExtractZone()) deckLabel(controlLabel('Space') + '  ' + codeStr(CALLIN_BY_ID.extract.code), x, y + 40 * z, '#ffd23c');
   ctx.restore();
