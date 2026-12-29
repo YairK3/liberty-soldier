@@ -10,7 +10,7 @@ function pl25Tubes() { if (!pl25Ok('fld-tube')) return false; for (const t of W2
 function drawTube25(t) { pl25Begin(t.x, t.y, Math.max(0, t.h)); PL25.a = Math.min(1, t.life / 3) * (PL25.shade ? 0.9 : 1); pl25Cell('fld-tube', pl25Yaw(t.rot, 32)); pl25End(); }
 
 /* ---------- dropped magazine (decal kind 6): lies flat, so it is drawn with the ground ---------- */
-function pl25Mag(d) { if (!pl25Ok('fld-mag')) return false; pl25Begin(d.x, d.y, 0); pl25Flat('fld-mag', pl25Yaw(d.rot, 16)); pl25End(); }
+function pl25Mag(d) { if (!pl25Ok('fld-mag')) return false; pl25Begin(d.x, d.y, d.z || 0); pl25Flat('fld-mag', pl25Yaw(d.rot, 16)); pl25End(); }
 
 /* ---------- rockets, missiles and explosive shells in flight, over the glow of their motor ---------- */
 function pl25Round(b) {

@@ -81,6 +81,7 @@ function updateZoom(dt) {
   const p = G.player;
   let target = 1;
   if (G.state === 'play' && p) {
+    const steady = aimStep(p, dt); // steady aim, hit marks, damage arrows (04n-aim)
     if (G.intro) target = p.dropT > 0 ? 0.7 : 1;
     else {
       if (G.menu.ready) target = throwRange(G.menu.ready) > 400 ? 0.65 : 0.8;
@@ -90,12 +91,12 @@ function updateZoom(dt) {
       target *= VIEW_ZOOM; // closer camera for the painted art (long-range guns still pull out as far as before)
       if (!p.dead) target = Math.min(target, gunZoom(p));
       if (s25OnHigh()) target *= S25.VIEW; // 2.5D: a longer view from high ground (04l)
-      if (mouse.focus && !p.dead && !p.mech && !p.car && !p.emp && !G.menu.ready) target *= 0.82;
+      target *= steady;
     }
   }
   if (V25.on) target = dirZoom(target, dt); // director camera (09b): frames pods, bosses and the Heron
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
-  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1);
+  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1) * feelZoom(dt); // feelZoom: hit and recoil pops (04n-feel)
 }
 
 /* minimap */
@@ -217,7 +218,8 @@ function drawShot(b) {
   return false;
 }
 function drawSoldierLayer(p, vis) {
-  if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) v25Put(drawPlayer, p);
+  const hop = !V25.on && p.jumpT > 0; // jump pack, top-down: he flies over the rocks, so draw() draws him after them
+  if (!hop && !p.dead && !(G.shuttle && G.shuttle.state === 'leave')) v25Put(drawPlayer, p);
   else if (p.dead && p.deadX != null) { if (V25.on) V25Q.add(v25Key(p.deadY, 0), drawDeadSoldier, p); else drawDeadSoldier(p); }
   if (G.arcade) Arcade.draw();
   drawEmplace(vis, true); // the manned gun, over the gunner (05c)
@@ -229,9 +231,8 @@ function draw(dt) {
   if (GPU) GLX.begin();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#111'; ctx.fillRect(0, 0, VW, VH);
-  const sh = G.shake * SAVE.acc.shake;
-  const so = shakeOffset(sh), sx = so[0] + G.kick.x * SAVE.acc.kick, sy = so[1] + G.kick.y * SAVE.acc.kick; // smooth shake + recoil/blast kick
-  { const kd = Math.exp(-dt * 14); G.kick.x *= kd; G.kick.y *= kd; G.bloom = Math.max(0, G.bloom - dt * 25); }
+  const so = camOffset(dt), sx = so[0], sy = so[1]; // shake + recoil/blast kick (09c)
+  G.bloom = Math.max(0, G.bloom - dt * 25);
   atmTick(dt, sx, sy); // 08c-atmos: wind drift for the cloud, fog and particle layers, and this frame's sky light
   const cx = G.cam.x, cy = G.cam.y;
   const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE;
@@ -256,7 +257,7 @@ function draw(dt) {
     if (!d.on || !vis(d.x, d.y, d.r)) continue;
     if (d.kind === 4) { drawCrater(d); continue; }
     if (d.kind === 3) { if (!V25.on) drawCorpse(d); continue; } // 2.5D: after the blood, below
-    if (d.kind === 6) { if (V25.on && pl25Hook(pl25Mag, d)) continue; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
+    if (d.kind === 6) { if (V25.on && pl25Hook(pl25Mag, d)) continue; ctx.save(); ctx.translate(d.x, d.y - (d.z || 0)); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
     if (d.kind === 2) { ctx.globalAlpha = 0.85; ctx.drawImage(ART.hazeDark, d.x - d.r * 1.5, d.y - d.r * 1.5, d.r * 3, d.r * 3); ctx.globalAlpha = 1; continue; } // soft scorch
     if (d.kind === 1 && ctx.gl) { const R = d.r * SPLAT_K; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.drawImage(splatSprite(d.color), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
     ctx.fillStyle = d.color;
@@ -270,6 +271,7 @@ function draw(dt) {
 
   if (g25) g25Ground(); // burnt marks, spatter and shadows of what is in the air
   if (V25.on) drawCorpses25(vis);
+  killPieces(vis); // heads, abdomens and legs of what was blown apart (04n-kills)
   // uplinks and the extraction pad
   for (const t of w.terminals) {
     if (!vis(t.x, t.y, t.r + 30)) continue;
@@ -334,18 +336,17 @@ function draw(dt) {
   drawRovers(vis); // parked rovers (05c-rover)
   drawW2Ground(vis); // spent Gavel tubes
   drawEmplace(vis, false); // walls and unmanned guns (05c)
+  gearRun('ground', vis); // gear packs (02c)
   drawArsGround(vis); // Stormrod pylons (05d)
   // beacons
   for (const b of G.beacons) drawBeacon(b);
   for (const z of G.zones) drawFootprint(z.c, z.x, z.y, z.ang, Math.min(1, z.life / z.max * 2));
   // grenades
+  thrDrawGround(); // the ring of your own blast around you (04n-throw)
   for (const n of G.nades) {
     if (n.hole) continue; // dropped into a bug hole
     if (V25.on && pl25Hook(pl25Nade, n)) continue;
-    if (!paintNade(n)) {
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(n.x, n.y, 4, 0, TAU); ctx.fill();
-    ctx.fillStyle = n.fuse < 0.5 && Math.sin(G.t * 40) > 0 ? '#ff4' : THROWABLES[n.k || 'frag'].col; ctx.beginPath(); ctx.arc(n.x, n.y - (n.h || 0), 5, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(230,230,210,.5)'; ctx.fillRect(n.x - 1.5, n.y - (n.h || 0) - 6, 3, 2.5); } // cap
+    if (V25.on || !thrHigh(n)) thrDrawNade(n);
   }
 
   // Large crowds can submit over a thousand transformed leg segments before
@@ -362,6 +363,7 @@ function draw(dt) {
   // aliens
   if (P25.on) for (const a of G.aliens) if (vis(a.x, a.y, a.r * 4)) sw25Hook(sw25Shade, a, groundZ(a.x, a.y)); // 2.5D: every ground shadow lies under every body
   for (const a of G.aliens) if (vis(a.x, a.y, a.r * 3)) { if (a.type === 'flyer') drawFlyerShadow(a); else v25Put(V25.on && (a.d.sp && a.d.sp.pick25 && a.d.sp.pick25(a) || ti25Pick(a)) || (a.air ? drawAir25 : drawAlien), a); } // Descants: shadow now, body after the soldier; 2.5D: depth-sorted with the soldier
+  { const a = melVictim(); if (a && vis(a.x, a.y, a.r * 3)) v25Put(V25.on && (a.d.sp && a.d.sp.pick25 && a.d.sp.pick25(a) || ti25Pick(a)) || drawAlien, a); } // held in a takedown (04n-melee)
   if (V25.on) { // 2.5D: rocks and the soldier sort with everything queued above, far to near; smoke, shells and air effects go on top
     for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) v25Put(drawRock, r);
     t25Queue(vis); // burnt trees (07o-scenery25)
@@ -375,13 +377,14 @@ function draw(dt) {
   drawLobs(vis);
   drawSmokes(vis);
   // player
-  if (!V25.on) drawSoldierLayer(p, vis);
+  if (!V25.on) { drawSoldierLayer(p, vis); thrDrawOver(); } // grenades in the air, beacons stuck to something (04n-throw)
   for (const a of G.aliens) if (a.type === 'flyer' && vis(a.x, a.y, a.r * 3)) drawFlyer(a); // flyers sit above the ground layer
   if (G.range) drawRange(G.range);
   drawW2Fx(); // charge ring, charge bolts, heat beam
   specialsDraw('air', vis);
   drawMachAir(vis); // Tithe aim lasers, rockets, dropships
   drawCodaAir(vis); // Requiem beams
+  gearRun('air', vis);
   drawArsAir(vis); // Kestrel exhaust, Orbital Lance (05d)
   drawOutAir(vis); // 06e: mortar shells, flak
 
@@ -409,6 +412,7 @@ function draw(dt) {
   ctx.lineCap = 'round';
   for (const b of BULLETS) {
     if (!b.on || !vis(b.x, b.y, 20)) continue;
+    if (b.g && b.g.draw) { const gz = v25Shot(b); ctx.save(); ctx.translate(0, gz || 0); b.g.draw(b); ctx.restore(); continue; } // gear packs (02c)
     if (g25 && g25Tracer(b)) continue; // tracers with height (08g)
     const lz = v25Shot(b); if (lz) ctx.translate(0, lz);
     if (!drawShot(b)) TRACE.push(b);
@@ -464,6 +468,7 @@ function draw(dt) {
   if (!hi) drawBooms(vis);
   // rocks (entities can't overlap them)
   if (!V25.on) for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) drawRock(r);
+  if (!V25.on && G.player.jumpT > 0 && !G.player.dead) drawPlayer(G.player); // jump pack: he flies over the rocks
   drawColoAir(vis); // 04i: the surfaced worm, the walking factory, the conductor (tall: over the rocks)
   // jets
   for (const j of G.jets) {
@@ -484,11 +489,12 @@ function draw(dt) {
   if (hi) { updateLighting(w, sx, sy, vis, dt); compositeLighting();
     ctx.save(); worldMul(ctx, sx, sy); drawParticles(vis, true); drawBooms(vis); if (fx2On()) fx2Draw(vis, true); ctx.restore();
     if (g25) g25Over();
+    melDrawTrail(sx, sy); // the cut, over blood and bodies (04n-melee)
     if (FX.weather) drawAtmosphere(sx, sy, dt);
     fxChroma(dt); }
   else {
     for (const l of LIGHTS) if (l.life > 0) l.life -= dt;
-    G.ca = 0;
+    G.ca = 0; melDrawTrail(sx, sy);
     if (FX.weather) drawAtmosphere(sx, sy, dt);
   }
   drawEnvOverlay(dt, hi); // night (low gfx), fog, snow, storms, flares (08b-daynight)
@@ -502,15 +508,17 @@ function draw(dt) {
     ctx.globalAlpha = Math.min(k === 'stim' ? 0.35 : k === 'fire' ? 0.6 : 0.45, v * (k === 'fire' ? 1.1 : 0.9)) * (k === 'fire' ? 0.8 + 0.2 * Math.sin(G.t * 20) : 1); ctx.fillStyle = statVig[k]; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
   }
   if (p.hurtT > 0) { ctx.globalAlpha = Math.min(0.55, p.hurtT * 1.6); ctx.fillStyle = hurtVig; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
+  blaOverlay(); // concussion, heartbeat (04n-blast)
   if (hi) postProcess(dt); // includes the biome-tinted vignette
   else { ctx.fillStyle = vignette; ctx.fillRect(0, 0, VW, VH); }
+  camHeart(); // near death (09c)
   if (G.state === 'play') COMBAT.overlay(sx, sy);
   drawHitMarkers(dt, sx, sy); // reapply shake and kick so the direction aligns with the soldier
   drawIntro(dt);
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
   if (G.state === 'play') {
     if (p.dead) COMBAT.recap(p);
-    else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); drawMarkers(); drawCrosshair(); }
+    else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); gearRun('screen', p); drawMarkers(); drawCrosshair(); }
     if (keys.Tab) drawTacticalMap();
   }
   if (GPU) GLX.present();
@@ -635,18 +643,18 @@ function drawPlayer(p) {
   }
   if (p.mech) { drawWalker(p.mech); return; }
   if (p.car) { drawRover(p.car); return; }
-  const w = curWeapon();
+  const w = gunShown(p); // in a swap the old gun first goes down (04n-gun)
   if (pl25Manned(p)) { if (!PL25.shade) drawPlayerMarks(p, w); return; } // 2.5D: drawn with the gun he mans (07p-machines25)
   if (V25.on && pl25Hook(pl25Soldier, p)) { if (!PL25.shade) drawPlayerMarks(p, w); return; } // 2.5D (07p-soldier25)
   // laser sight from the muzzle to the aim point
-  if (G.state !== 'wing') { const t = aimPoint(attLaser()), lz = V25.on ? v25Lift(v25Z(p) + V25.AIM_Z) : 0, mx = p.x + Math.cos(p.ang) * 30, my = p.y + lz + Math.sin(p.ang) * 30;
+  if (G.state !== 'wing') { const t = aimLaser(), lz = V25.on ? v25Lift(v25Z(p) + V25.AIM_Z) : 0, mx = p.x + Math.cos(p.ang) * 30, my = p.y + lz + Math.sin(p.ang) * 30;
     t.y += lz; // 2.5D: at gun height, so the dot sits under the crosshair
     const gr = ctx.createLinearGradient(mx, my, t.x, t.y);
     gr.addColorStop(0, 'rgba(255,60,40,.35)'); gr.addColorStop(0.7, 'rgba(255,60,40,.35)'); gr.addColorStop(1, 'rgba(255,60,40,0)');
-    ctx.strokeStyle = gr; ctx.lineWidth = 1 / SCALE * 1.2; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, t.y); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.arc(t.x, t.y, 3 / SCALE * 1.2, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = gr; ctx.lineWidth = (1.2 - 0.5 * AIM.k) / SCALE; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, t.y); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.arc(t.x, t.y, (3.6 - 1.2 * AIM.k) / SCALE, 0, TAU); ctx.fill(); }
   const climb = p.climbT > 0 ? 0.6 + 0.4 * (1 - p.climbT / 0.4) : 1; // pops out of the pod
-  const jh = G.world.h25 ? lift25(p) : p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0; // jump pack arc
+  const jh = G.world.h25 || p.ragT > 0 ? lift25(p) : jumpArc(p); // jump pack arc
   const ra = p.ragT > 0 ? p.ragAng : (p.diveT > 0 || p.proneT > 0) ? p.diveA : p.ang; // ragdoll spin / dive direction
   const PS = paintSoldier(p, w, ra); // painted soldier (07f): its own baked shadow and walking legs replace the ellipses and stick legs below
   if (jh > 0 && !PS) { ctx.fillStyle = 'rgba(0,0,0,' + (0.35 - jh * 0.15) + ')'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 6, 17 * (1 - jh * 0.3), 13 * (1 - jh * 0.3), 0, 0, TAU); ctx.fill(); }
@@ -660,11 +668,12 @@ function drawPlayer(p) {
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) ctx.globalAlpha = 0.5;
   if (PS && typeof paintSoldierUnder === 'function') paintSoldierUnder(p, PS, ra, jh); // screen-lit shadow + legs facing the way he walks
   ctx.rotate(ra);
+  const FP0 = feelPose(p); ctx.translate(FP0.f, FP0.s); if (FP0.r) ctx.rotate(FP0.r); if (FP0.sx !== 1 || FP0.sy !== 1) ctx.scale(FP0.sx, FP0.sy); // recoil, lean, swing (04n-feel)
   const lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra); // light in the soldier's frame
   if (p.diveT > 0) ctx.scale(1.25, 0.82); else if (p.proneT > 0) ctx.scale(1.12, 0.9);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const sp = Math.hypot(p.vx, p.vy) / 165, wk = Math.min(1, sp), st = Math.sin(p.walk * 6) * 5 * wk * (p.sprint ? 1.4 : 1); // feet come together at rest
-  if (p.ragT <= 0 && p.diveT <= 0 && p.proneT <= 0) { if (p.sprint && sp > 0.5) ctx.scale(1.06, 0.96); else { const bob = 1 + Math.sin(G.t * 2) * 0.012 + Math.abs(Math.cos(p.walk * 6)) * 0.02 * wk; ctx.scale(bob, bob); } } // sprint lean / breathing and step bob
+  if (p.ragT <= 0 && p.diveT <= 0 && p.proneT <= 0) { { const bob = 1 + Math.sin(G.t * 2) * 0.012 + Math.abs(Math.cos(p.walk * 6)) * 0.02 * wk; ctx.scale(bob, bob); } } // breathing and step bob (the sprint lean is a pose: 04n-move)
   const limp = p.inj && p.inj.leg && p.ragT <= 0 && p.diveT <= 0 && p.proneT <= 0 ? wk : 0; // hurt leg: a lurch onto the good leg each step
   if (limp) { const lp = Math.max(0, Math.sin(p.walk * 6)); ctx.translate(-lp * 1.2 * limp, lp * 1.8 * limp); ctx.rotate(lp * 0.08 * limp); }
   if (!PS) {
@@ -710,9 +719,9 @@ function drawPlayer(p) {
   ctx.fillStyle = Math.sin(G.t * 3) > 0.6 ? '#7dff5a' : '#2a5a1a'; ctx.fillRect(-7.5, -5.5, 1.4, 1.4); // radio blink
   { const sw = Math.sin(p.walk * 4) * 3 - p.vx * 0.01; ctx.strokeStyle = '#15171a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-12, -6); ctx.quadraticCurveTo(-18, -10 + sw, -26 + sw, -15); ctx.stroke(); }
   // weapon
-  const rk = w.def.rate ? clamp((p.fireT - w.def.rate + 0.06) / 0.06, 0, 1) : 0; // recoil kick right after a shot
-  const rot = p.reloadT > 0 ? -0.6 * Math.sin((1 - p.reloadT / (p.reloadMax || w.def.reload)) * Math.PI) : p.sprint && sp > 0.5 ? -0.45 : 0; // reload tilt / port arms when sprinting
-  ctx.save(); ctx.translate(-rk * (1.5 + (w.def.recoil || 1) * 0.4), 0); if (rot) { ctx.translate(6, 4); ctx.rotate(rot); ctx.translate(-6, -4); }
+  const rk = gunRk(p, w), PG = feelPose(p); // muzzle flash right after a shot; the gun's own motion (04n-gun)
+  const rot = PG.gr + (GUN.rl > 0 || GUN.low > 0 ? -0.6 * GUN.rl - 0.5 * GUN.low : p.sprint && sp > 0.5 ? -0.45 : 0); // reload tilt / port arms when sprinting
+  ctx.save(); ctx.translate(PG.gf - gunBody(p, w), 0); if (rot) { ctx.translate(6, 4); ctx.rotate(rot); ctx.translate(-6, -4); }
   const side = w.def.side, bx = side ? 14 : 4; // sidearms: a short pistol held out at arm's length
   const long = side ? { revolver: 15, mpistol: 13 }[w.id] || 12 : { rocket: 30, mg: 28, rail: 34, flame: 24, gl: 22, smg: 17, dmr: 31, shotgun: 25, arc: 24 }[w.id] || w.def.long || 24, gh = side ? 4 : w.def.gh || w.id === 'rocket' || w.id === 'gl' ? 7 : w.id === 'dmr' || w.id === 'smg' ? 4 : 5;
   if (side) { ctx.fillStyle = '#22262c'; ctx.fillRect(bx, 4.5, 3.2, 5.5); if (w.id === 'mpistol') { ctx.fillStyle = '#16191e'; ctx.fillRect(bx + 0.4, 9.5, 2.4, 4); } } // grip (and the Hornet's long magazine)
@@ -784,25 +793,8 @@ function drawPlayer(p) {
   { const gt = (G.t * 0.45 + p.walk * 0.05) % 1.6; if (gt < 0.5) { ctx.fillStyle = 'rgba(255,255,255,' + Math.sin(gt / 0.5 * Math.PI) * 0.95 + ')'; ctx.fillRect(4.6, -4 + gt / 0.5 * 7, 1.6, 1.2); } } // visor glint
   } // end procedural soldier body
   { const cr = carrying(); if (cr === G.world.blackbox) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } else if (cr && cr.shell) drawShellHeld(); else if (cr) drawCell(-14, 0, 0.8); } // carrying the black box or a power cell
-  if (CM.ready) { // holding the beacon
-    ctx.fillStyle = 'rgb(' + catRgb(CM.ready) + ')'; ctx.beginPath(); ctx.arc(6, -10, 3.6, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(6, -10, 1.5, 0, TAU); ctx.fill();
-  }
-  if (p.swing > 0) { // melee animation
-    const k = 1 - p.swing / 0.2, side = p.swingSide;
-    if (SAVE.melee === 'fists') {
-      const ext = Math.sin(k * Math.PI) * 16, fy = side * 6;
-      ctx.strokeStyle = '#6c6f64'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(2, fy); ctx.lineTo(10 + ext, fy * 0.6); ctx.stroke();
-      ctx.fillStyle = '#33363a'; ctx.beginPath(); ctx.arc(12 + ext, fy * 0.6, 4.5, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,' + (1 - k) * 0.6 + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(14 + ext, fy * 0.6, 8 + k * 6, -0.8, 0.8); ctx.stroke();
-    } else {
-      const a0 = -0.9 * side, a = a0 + (1.8 * side) * k, R = 30;
-      ctx.strokeStyle = 'rgba(230,245,255,' + (1 - k) * 0.7 + ')'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(0, 0, R, Math.min(a0, a), Math.max(a0, a)); ctx.stroke(); // slash trail
-      ctx.save(); ctx.rotate(a); ctx.fillStyle = '#d8dde2'; ctx.beginPath(); ctx.moveTo(14, -1.8); ctx.lineTo(R + 4, 0); ctx.lineTo(14, 1.8); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#2a2c30'; ctx.fillRect(8, -2, 7, 4); ctx.restore();
-    }
-  }
+  thrDrawHand(p); // the throwing arm: grenade or beacon (04n-throw)
+  if (p.swing > 0 && !(p.diveT > 0)) melDrawArm(p); // 04n-melee
   ctx.restore(); ctx.globalAlpha = 1;
   const pk = p.pack;
   if (pk && pk.id === 'shieldpack' && pk.sh > 0) { // shield bubble
@@ -828,13 +820,13 @@ function drawPlayerMarks(p, w) {
     ctx.beginPath(); ctx.arc(p.x, p.y, 22, -Math.PI / 2, -Math.PI / 2 + f * TAU); ctx.stroke();
   }
   if (p.stam < 1) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(p.x - 16, p.y + 20, 32, 3); ctx.fillStyle = '#9fe8ff'; ctx.fillRect(p.x - 16, p.y + 20, 32 * p.stam, 3); }
+  thrDrawAim(p); // a grenade being aimed (04n-throw)
   // beacon throw preview
   if (CM.ready) {
     const t = beaconTarget(CM.ready);
     if (!t.reason && drawFootprint(CM.ready, t.x, t.y, t.ang, 0.8, true)) { ctx.fillStyle = 'rgba(255,90,60,' + (0.6 + 0.4 * Math.sin(G.t * 14)) + ')'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y - 34); }
     ctx.strokeStyle = t.reason ? '#ff6847' : CM.ready.tint; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
-    ctx.beginPath(); ctx.moveTo(p.x, p.y);
-    ctx.quadraticCurveTo((p.x + t.x) / 2, (p.y + t.y) / 2 - 60, t.x, t.y); ctx.stroke(); ctx.setLineDash([]);
+    thrBeaconPath(THR_B, t); ctx.stroke(); ctx.setLineDash([]); // the real flight (04n-throw)
     ctx.fillStyle = 'rgba(' + catRgb(CM.ready) + ',.2)'; ctx.beginPath(); ctx.arc(t.x, t.y, 18, 0, TAU); ctx.fill(); ctx.stroke(); // landing circle
     drawPlacement(CM.ready, t);
   }
@@ -849,34 +841,20 @@ function drawBeacon(b) {
     const prog = b.delay > 0 ? clamp(1 - b.timer / b.delay, 0, 1) : 1;
     ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();
   }
-  const lt = b.landed ? b.t - b.flight : 0, bounce = b.landed && lt < 0.3 ? Math.sin(lt / 0.3 * Math.PI) * 8 : 0, hy = b.h + bounce;
   if (b.landed) { const pr = (G.t * 1.6) % 1; ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.6 * (1 - pr) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(b.x, b.y, 6 + pr * 22, (6 + pr * 22) * (V25.on ? 1 : 0.6), 0, 0, TAU); ctx.stroke(); } // signal pulse on the ground
-  if (V25.on && pl25Hook(pl25Beacon, b, hy)) return;
+  if (V25.on && pl25Hook(pl25Beacon, b, b.h)) return;
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(b.x + 1 + b.h * 0.25, b.y + 1 + b.h * 0.2, 5, 3, 0, 0, TAU); ctx.fill();
+  if (V25.on || !thrStuck(b)) drawBeaconBody(b, b.x, b.y, b.h, rgb); // stuck to an enemy: drawn after it (thrDrawOver)
+}
+function drawBeaconBody(b, x, y, hy, rgb) { // turned about its foot once it stands, about its middle in the air
+  const mid = b.landed ? 0 : 6; ctx.save(); ctx.translate(x, y - hy - mid); ctx.rotate(thrBeaconRot(b)); if (thrStuck(b)) ctx.scale(1.6, 1.6); /* readable against a big body */ ctx.translate(-b.x, hy + mid - b.y);
   if (!paintBeacon(b, hy, rgb)) {
-  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(b.x + 1, b.y + 1, 5, 3, 0, 0, TAU); ctx.fill();
   { const g = ctx.createLinearGradient(b.x - 3, 0, b.x + 3, 0); g.addColorStop(0, '#5a606a'); g.addColorStop(0.4, '#3a3e46'); g.addColorStop(1, '#181a1e'); ctx.fillStyle = g; }
   ctx.fillRect(b.x - 3, b.y - hy - 9, 6, 9);
   ctx.fillStyle = 'rgb(' + rgb + ')'; ctx.globalAlpha = 0.7; ctx.fillRect(b.x - 3, b.y - hy - 5, 6, 1.2); ctx.globalAlpha = 1; // coloured band
   ctx.fillStyle = '#6a707a'; ctx.beginPath(); ctx.ellipse(b.x, b.y - hy - 9, 3, 1.4, 0, 0, TAU); ctx.fill(); }
   if (!b.landed || Math.sin(G.t * (b.timer < 1 ? 30 : 12)) > 0) { ctx.fillStyle = 'rgba(' + rgb + ',.35)'; ctx.beginPath(); ctx.arc(b.x, b.y - hy - 11, 5, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgb(' + rgb + ')'; ctx.beginPath(); ctx.arc(b.x, b.y - hy - 11, 2.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x - 0.6, b.y - hy - 11.6, 0.9, 0, TAU); ctx.fill(); }
-}
-
-/* red chevrons around the soldier pointing at whatever hurt them */
-function drawHitMarkers(dt, sx = 0, sy = 0) {
-  const p = G.player;
-  const px = w2sx(p.x, sx), py = w2sy(p.y, v25Z(p), sy);
-  for (const h of HITDIR) {
-    if (h.t <= 0) continue;
-    h.t -= dt;
-    const a = h.ang, R = 90, f = clamp(h.t / 0.8, 0, 1);
-    ctx.save(); ctx.translate(px + Math.cos(a) * R, py + Math.sin(a) * R); ctx.rotate(a);
-    ctx.globalAlpha = f; ctx.fillStyle = '#ff3a2a';
-    ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-4, -12); ctx.lineTo(0, 0); ctx.lineTo(-4, 12); ctx.closePath();
-    ctx.lineWidth = 4; ctx.strokeStyle = '#090d14'; ctx.stroke(); ctx.fill();
-    ctx.strokeStyle = '#ffe3cc'; ctx.lineWidth = 1.1; ctx.stroke();
-    ctx.restore();
-  }
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 /* Tab: a big translucent tactical map over the play view, with a grid reference, labels and a legend */
@@ -1065,51 +1043,5 @@ function drawMarkers() {
     ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,14,20,.42)'; ctx.fillRect(lx - tw / 2 - 4, ly - 9.5, tw + 8, 13);
     ctx.globalAlpha = 0.55; ctx.fillStyle = col; ctx.fillRect(lx - tw / 2 - 4, ly - 9.5, 1.5, 13);
     ctx.globalAlpha = 0.72; ctx.fillText(txt, lx, ly); ctx.globalAlpha = 1;
-  }
-}
-/* crosshair: blooms with recoil; a ring around it shows the magazine (red when low) or the reload filling up */
-function drawCrosshair() {
-  let x = mouse.sx, y = mouse.sy;
-  { const p = G.player; if (p && p.sway && !p.dead) { // hurt arm: the crosshair wobbles round the soldier with the aim
-    const px = w2sx(p.x), py = w2sy(p.y, v25Z(p) + V25.AIM_Z), c = Math.cos(p.sway), s = Math.sin(p.sway), ox = x - px, oy = y - py;
-    x = px + ox * c - oy * s; y = py + ox * s + oy * c;
-    ctx.strokeStyle = 'rgba(255,90,70,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(mouse.sx, mouse.sy, 4, 0, TAU); ctx.moveTo(mouse.sx, mouse.sy); ctx.lineTo(x, y); ctx.stroke(); } } // a faint mark where you point, tied to where the shot goes
-  const bl = G.bloom; // crosshair blooms with recoil
-  ctx.beginPath(); ctx.arc(x, y, 9 + bl, 0, TAU);
-  ctx.moveTo(x - 15 - bl, y); ctx.lineTo(x - 5 - bl, y); ctx.moveTo(x + 5 + bl, y); ctx.lineTo(x + 15 + bl, y);
-  ctx.moveTo(x, y - 15 - bl); ctx.lineTo(x, y - 5 - bl); ctx.moveTo(x, y + 5 + bl); ctx.lineTo(x, y + 15 + bl);
-  ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 4; ctx.stroke(); // dark outline: readable on snow and explosions
-  ctx.strokeStyle = CM.ready ? CM.ready.tint : '#fff'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = CM.ready ? CM.ready.tint : '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2); // centre dot
-  { const p = G.player, wp = !CM.ready && p && !p.dead ? curWeapon() : null;
-    if (wp && wp.def.w2 && w2Cross(x, y, bl, p, wp)) { /* charge, heat or clip ring (04e-weapons2) */ }
-    else if (wp && wp.def.mag > 1 || wp && p.reloadT > 0) {
-      const R = 22 + bl, a0 = Math.PI * 0.38, span = Math.PI * 0.76; // an arc on the right of the crosshair, filling bottom to top
-      const f = p.reloadT > 0 ? 1 - p.reloadT / (p.reloadMax || wp.def.reload) : wp.ammo / wp.def.mag;
-      ctx.lineCap = 'butt';
-      ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, a0 - span, a0); ctx.stroke();
-      // the arc runs from the bottom (a0) up to the top (a0 - span), counter-clockwise
-      ctx.strokeStyle = p.reloadT > 0 ? '#ffd23c' : f <= 0.25 ? '#ff5a4a' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 3;
-      if (f > 0) { ctx.beginPath(); ctx.arc(x, y, R, a0, a0 - span * clamp(f, 0, 1), true); ctx.stroke(); }
-      if (p.reloadT <= 0 && wp.ammo === 0) { ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(wp.mags > 0 ? 'RELOAD [R]' : 'NO AMMO', x, y + 40 + bl); ctx.fillStyle = '#ff5a4a'; ctx.fillText(wp.mags > 0 ? 'RELOAD [R]' : 'NO AMMO', x, y + 40 + bl); }
-    }
-  }
-  if (G.hitMark.t > 0) {
-    // X for a hit, slash for reduced damage, barred ring for ricochet,
-    // diamond for a critical. Preserve the shape on a lethal hit.
-    const kind = G.hitMark.kind, k = 8 + (.18 - G.hitMark.t) * 22;
-    ctx.save(); ctx.translate(x, y); ctx.beginPath();
-    if (kind === 'bounce') {
-      ctx.arc(0, 0, k, 0, TAU); ctx.moveTo(-k, 0); ctx.lineTo(k, 0);
-    } else if (kind === 'crit') {
-      ctx.moveTo(0, -k); ctx.lineTo(k, 0); ctx.lineTo(0, k); ctx.lineTo(-k, 0); ctx.closePath();
-    } else {
-      ctx.moveTo(-k, k); ctx.lineTo(-3, 3); ctx.moveTo(3, -3); ctx.lineTo(k, -k);
-      if (kind !== 'half') { ctx.moveTo(-k, -k); ctx.lineTo(-3, -3); ctx.moveTo(3, 3); ctx.lineTo(k, k); }
-    }
-    ctx.globalAlpha = Math.min(1, G.hitMark.t / .08);
-    ctx.lineWidth = 4.5; ctx.strokeStyle = '#060c15'; ctx.stroke();
-    ctx.strokeStyle = G.hitMark.kill ? '#ff6046' : kind === 'crit' ? '#ffbf42' : kind === 'hit' ? '#fff' : '#bac7d6';
-    ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
   }
 }
