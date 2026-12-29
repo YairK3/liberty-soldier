@@ -102,7 +102,7 @@ function updateZoom(dt) {
 const mini = $('mini'), mctx = mini.getContext('2d');
 let miniT = 0, HUD_DPR = 0;
 function hudDpr() { // the compass canvas is drawn at device resolution so its text stays sharp
-  const d = Math.min(2, window.devicePixelRatio || 1);
+  const d = Math.min(3, Math.min(2, window.devicePixelRatio || 1) * Math.max(1, hudK())); // and at the HUD size (10a-scale)
   if (d === HUD_DPR) return;
   HUD_DPR = d;
   try { compassCv.width = Math.round(420 * d); compassCv.height = Math.round(46 * d); } catch (e) { /* compass not created yet */ }

@@ -188,13 +188,14 @@ const TERM = (() => {
     const tele = $('tTele'); if (!tele) return;
     tele.innerHTML = teleHtml();
     if (pop) { const c = tele.querySelector('.t-cur'); c.classList.add('pop'); }
-    for (const d of list()) { const b = $('tBadge-' + d.id); if (b && d.badge) { const v = d.badge(); b.textContent = v || ''; b.className = /^(\d+)\/\1$/.test(v || '') ? 'full' : ''; } }
+    for (const d of list()) { const b = $('tBadge-' + d.id); if (b && d.badge) { const v = d.badge(); b.textContent = v || ''; b.className = v === 'NEW' ? 'new' : /^(\d+)\/\1$/.test(v || '') ? 'full' : ''; } }
     if (typeof goalChrome === 'function') goalChrome();
     fit();
   }
   /* (re)draws the active terminal: title, tabs, rail, footer and the body */
   function render(keepScroll) {
     const d = def(); if (!d || !$('shipTerm')) return;
+    const moved = st.shownTerm !== st.id; st.shownTerm = st.id;
     const body = $('tBody'), sc = keepScroll ? [...body.querySelectorAll('.t-scroll, .t-legacy')].map(e => e.scrollTop) : null;
     const view = st.id + ':' + st.tab, tabMoved = st.shown !== view, fk0 = focusKey();
     const fk = tabMoved && fk0 ? { none: true } : fk0; // another view: focus its picked (or first) item, not the old item's slot
@@ -203,6 +204,7 @@ const TERM = (() => {
     if (st.rendered && st.rendered.leave) try { st.rendered.leave(); } catch (e) { console.error(e); }
     $('tTitle').textContent = d.title;
     $('tSub').textContent = d.sub ? d.sub(st.tab) || '' : '';
+    if (moved) { const h = document.querySelector('#shipTerm .t-title'); h.classList.remove('fresh'); void h.offsetWidth; h.classList.add('fresh'); } // another terminal: its title wipes in
     $('tTabs').innerHTML = tabsHtml();
     $('tTabs').classList.toggle('fresh', tabMoved); // the hatching under the new tab slides in (only when the tab changed)
     $('tRail').innerHTML = railHtml();
@@ -310,7 +312,8 @@ const TERM = (() => {
     const a = ringTarget();
     if (!a) { r.classList.remove('on'); ringOn = null; return; }
     if (a !== ringOn) { ringClip = clipBox(a); if (!ringOn) r.classList.add('snap'); ringOn = a; }
-    const b = a.getBoundingClientRect(), c = ringClip.getBoundingClientRect(), p = 3;
+    const own = e => { const o = e.getBoundingClientRect(); return { left: uiLocal(o.left), top: uiLocal(o.top), right: uiLocal(o.right), bottom: uiLocal(o.bottom), width: uiLocal(o.width), height: uiLocal(o.height) }; };
+    const b = own(a), c = own(ringClip), p = 3; // the terminal is zoomed on big windows (10a-scale): work in its own px
     const x = Math.round(b.left) - p, y = Math.round(b.top) - p, w = Math.round(b.width) + 2 * p, h = Math.round(b.height) + 2 * p;
     const ct = Math.max(0, c.top - y), cb = Math.max(0, y + h - c.bottom), cl = Math.max(0, c.left - x), cr = Math.max(0, x + w - c.right);
     r.style.transform = 'translate(' + x + 'px,' + y + 'px)'; r.style.width = w + 'px'; r.style.height = h + 'px';
@@ -443,7 +446,7 @@ const TERM = (() => {
       const r = e.getBoundingClientRect(), b = sc.getBoundingClientRect(), s = getComputedStyle(sc), m = 6;
       const dy = !SCROLLS.test(s.overflowY) ? 0 : r.top < b.top + m ? r.top - b.top - m : r.bottom > b.bottom - m ? Math.min(r.bottom - b.bottom + m, r.top - b.top - m) : 0;
       const dx = !SCROLLS.test(s.overflowX) ? 0 : r.left < b.left + m ? r.left - b.left - m : r.right > b.right - m ? Math.min(r.right - b.right + m, r.left - b.left - m) : 0;
-      if (dx || dy) sc.scrollBy(dx, dy);
+      if (dx || dy) sc.scrollBy(uiLocal(dx), uiLocal(dy));
     }
     ring();
   }

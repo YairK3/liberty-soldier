@@ -8,48 +8,50 @@ function warLegendHtml() {
   return '<div class="wm-legend">' + k('k-lib', 'Liberated', 'Won: the next planet on its front is open') + k('k-con', 'Open', 'One win liberates it') + k('k-lock', 'Locked', 'Liberate the planet before it first') + k('k-atk', 'Boss world', 'Kill the colossus to free the front') +
     '<span class="wt-keys">' + TERM.kc('ArrowLeft') + TERM.kc('ArrowRight') + '<em>Front</em>' + TERM.kc('ArrowUp') + TERM.kc('ArrowDown') + '<em>Switch</em>' + TERM.kc('Enter') + '<em>Pick</em></span></div>';
 }
-/* the selected-planet card; bindWar (10b) fills #wmInfo through warInfoHtml on hover and while browsing */
+/* the selected-planet card; bindWar (10b) fills #wmInfo through warInfoHtml on hover and while browsing, and turns its globe */
+const WT_MAIN = { uplink: '3 uplinks', cells: 'Warden relay', alpha: 'The Cantor', evac: 'Evacuation', demo: 'Brood heart', blitz: 'Blitz', erad: 'Eradication', sabotage: 'Dead Circuit' };
 function wtPlanetHtml(w, P, i) {
-  const pl = P[i], inf = warInfo(pl.level), st = warStateOf(w, P, i), f = warFaction(pl.level);
-  const sel = pl.level === SAVE.level, hz = inf.hazard && HAZARDS[inf.hazard], medal = SAVE.medals && SAVE.medals[pl.level], F = WAR_PATHS[pl.path];
-  const word = st === 'contested' ? (pl.boss ? 'Boss world' : 'Open') : WAR_WORD[st];
-  return '<div class="wt-card t-brk' + (sel ? ' sel' : ' dim') + (pl.boss ? ' boss' : '') + '" style="--wc:' + (pl.boss && st !== 'liberated' ? '#ff4a3a' : WAR_COL[st]) + '" data-st="' + st + '">' +
-    '<div class="wt-ph"><b>' + TERM.esc(inf.name) + '</b><span class="t-badge wt-st">' + word + '</span></div>' +
-    '<small class="wt-sub">' + inf.biome + ' · ' + F.front + ' ' + (pl.k + 1) + '/' + CAMP_N + '</small>' +
-    '<div class="wt-kvs">' + TERM.kv('Mission', wtPad2(pl.level)) + TERM.kv('Enemy', warFactionName(f), f !== 'bugs' ? 'warn' : '') +
-      (pl.boss ? TERM.kv('Boss', inf.boss || 'Colossus', 'warn') : '') +
-      TERM.kv('Hazard', hz ? '<i style="color:' + hz.col + '">▲</i> ' + hz.name : 'None', hz ? '' : 'dim') + TERM.kv('Best medal', medal || 'None', medal ? 'medal ' + medal : 'dim') + '</div>' +
+  const pl = P[i], inf = warInfo(pl.level), st = warStateOf(w, P, i), f = warFaction(pl.level), here = w.s === (SAVE.sector || 1);
+  const sel = here && pl.level === SAVE.level, hz = inf.hazard && HAZARDS[inf.hazard], medal = SAVE.medals && SAVE.medals[pl.level], F = WAR_PATHS[pl.path], best = SAVE.elite && SAVE.elite[pl.level];
+  const word = st === 'contested' ? (pl.boss ? 'Boss world' : 'Open') : WAR_WORD[st], tod = TOD[inf.tod], wx = WEATHER[inf.weather];
+  const fact = (k, v, cls) => '<div class="' + (cls || '') + '"><small>' + k + '</small><b>' + v + '</b></div>';
+  return '<div class="wt-card t-brk' + (sel ? ' sel' : ' dim') + (pl.boss ? ' boss' : '') + '" style="--wc:' + (pl.boss && st !== 'liberated' ? '#ff6a54' : WAR_COL[st]) + '" data-st="' + st + '">' +
+    '<div class="wt-top"><canvas id="wtGlobe" data-i="' + i + '" data-st="' + st + '" aria-hidden="true"></canvas><div class="wt-ph"><span class="t-badge wt-st">' + word + '</span><b>' + TERM.esc(inf.name) + '</b>' +
+      '<small class="wt-sub">' + inf.biome + '<br>' + F.front + ' ' + (pl.k + 1) + ' of ' + CAMP_N + '</small></div></div>' +
+    '<div class="wt-facts">' + fact('Mission', wtPad2(pl.level)) + fact('Enemy', warFactionName(f), f !== 'bugs' ? 'tithe' : 'swarm') +
+      fact('Objective', pl.boss ? 'Kill the ' + (inf.boss || 'Colossus') : WT_MAIN[inf.main] || 'Uplinks', pl.boss ? 'warn' : '') + fact('Conditions', (tod ? tod.name : 'Day') + (wx ? ' · ' + wx.name : '')) +
+      fact('Hazard', hz ? '<i style="color:' + hz.col + '">▲</i> ' + hz.name : 'None', hz ? '' : 'dim') +
+      fact('Your best', medal ? '<i class="wt-md ' + medal + '"></i>' + medal + (best ? ' · ' + fmtTime(best) : '') : st === 'liberated' ? 'No medal' : 'Not won yet', medal ? 'md ' + medal : 'dim') + '</div>' +
     '<p class="wt-gain">' + warStepText(w, P, i) + '</p>' +
-    (sel ? '<div class="wt-target">' + TERM.CHECK + 'Deploy target</div>' : st === 'locked' ? '<div class="wt-target off">' + TERM.LOCK + 'Locked</div>'
+    (!here ? '' : sel ? '<div class="wt-target">' + TERM.CHECK + 'Deploy target</div>' : st === 'locked' ? '<div class="wt-target off">' + TERM.LOCK + 'Locked</div>'
       : '<button class="wm-go t-btn amber wide" data-lvl="' + pl.level + '" data-nav><b>Set as deploy target</b></button>') + '</div>';
 }
 warInfoHtml = wtPlanetHtml; // eslint-disable-line no-global-assign -- 10b's bindWar draws the card through this name
 /* one row per front: its planets as pips and how far the liberation has come */
 function wtFrontsHtml(w, P) {
   return WAR_PATHS.map((F, path) => {
-    const row = P.filter(pl => pl.path === path), n = row.filter(pl => w.p[pl.i] >= 100).length, done = n === CAMP_N, open = warStateOf(w, P, row[0].i) !== 'locked';
+    const row = P.filter(pl => pl.path === path), n = row.filter(pl => w.p[pl.i] >= 100).length, done = n === CAMP_N, open = warStateOf(w, P, row[0].i) !== 'locked', boss = warInfo(row[CAMP_N - 1].level).boss || 'colossus';
     const pips = row.map(pl => { const st = warStateOf(w, P, pl.i); return '<i class="wt-pip ' + st + (pl.boss ? ' boss' : '') + (pl.level === SAVE.level ? ' here' : '') + '" title="' + TERM.esc(warInfo(pl.level).name) + '"></i>'; }).join('');
-    const boss = warInfo(row[CAMP_N - 1].level).boss || 'colossus';
-    return '<div class="t-panel flat wt-front" style="--fc:' + F.col + '"><div class="wt-fh"><b>' + F.front + '</b><span>' + (done ? 'Liberated' : open ? n + '/' + CAMP_N : 'Locked') + '</span></div>' +
-      '<div class="wt-pips">' + pips + '</div><small>' + (done ? 'The ' + boss + ' is dead.' : open ? 'Final boss: the ' + boss + '.' : 'Opens when ' + TERM.esc(warInfo(P[0].level).name) + ' is liberated.') + '</small></div>';
+    const tip = done ? 'The ' + boss + ' is dead.' : open ? 'Final boss: the ' + boss + '.' : 'Opens when ' + TERM.esc(warInfo(P[0].level).name) + ' is liberated.';
+    return '<div class="wt-front" style="--fc:' + F.col + '" data-tip="' + tip + '"><b>' + F.front + '</b><span>' + (done ? 'Free' : open ? n + '/' + CAMP_N : 'Locked') + '</span><div class="wt-pips">' + pips + '</div></div>';
   }).join('');
 }
 function warTableHtml() {
-  const w = warState(), P = warPlanets(w.s), libN = P.filter(pl => w.p[pl.i] >= 100).length, lib = SAVE.lib || 0;
-  const bossN = P.filter(pl => pl.boss && w.p[pl.i] >= 100).length;
-  const goal = bossN ? 'One boss down. Finish the other front to free the sector.' : 'Fight along both fronts and kill each faction’s boss.';
-  const last = typeof frontLastHtml === 'function' ? frontLastHtml() : '';
-  return '<div class="t-view wt-view"><div class="t-cols t-keep">' +
+  const { w, P, freed } = warShown(), libN = P.filter(pl => w.p[pl.i] >= 100).length, lib = warLib(w);
+  const bossN = P.filter(pl => pl.boss && w.p[pl.i] >= 100).length, medals = P.filter(pl => SAVE.medals && SAVE.medals[pl.level]).length;
+  const goal = freed ? 'Every world on both fronts is free.' : bossN ? 'One boss down. Finish the other front to free the sector.' : 'Fight along both fronts and kill each faction’s boss.';
+  const last = !freed && typeof frontLastHtml === 'function' ? frontLastHtml() : '';
+  return '<div class="t-view wt-view' + (freed ? ' freed' : '') + '"><div class="t-cols t-keep">' +
     '<div class="t-col wt-map">' + TERM.div('Sector ' + w.s + ' · campaign war map', wtPad2(libN) + ' / ' + wtPad2(P.length) + ' liberated') +
       '<div class="wm-wrap t-brk dim"><canvas id="warMap" tabindex="0" data-nav aria-label="Campaign war map. Left and right move along a front, up and down switch fronts, Enter picks a planet."></canvas><i class="t-scan"></i>' +
-        '<span class="wt-hud tl">SEC ' + wtPad2(w.s) + ' · 2 FRONTS · ' + P.length + ' WORLDS</span><span class="wt-hud tr">BOSSES ' + bossN + '/2</span></div>' +
+        '<span class="wt-hud tl">' + (w.s > 1 ? 'SECTORS FREED ' + (w.s - (freed ? 0 : 1)) : '2 FRONTS · ' + P.length + ' WORLDS') + '</span><span class="wt-hud tr">MEDALS ' + medals + '/' + P.length + ' · BOSSES ' + bossN + '/2</span>' +
+        (freed ? '<div class="wt-freed" role="status"><small>Both fronts liberated</small><b>Sector ' + w.s + ' is free</b><p>The war moves on to a new sector with harder worlds.</p>' + TERM.btn('Enter sector ' + (w.s + 1), { kind: 'amber', id: 'wtNext' }) + '</div>' : '') + '</div>' +
       warLegendHtml() + '</div>' +
     '<div class="t-col wt-side"><div class="t-scroll">' +
-      '<div class="wt-camp">' + TERM.titleBlock('Sector ' + w.s + ' campaign', 'Liberation <b>' + lib + '%</b>', goal) +
-        '<div class="wt-libbar">' + TERM.ticks(lib / 100, 20) + '<b>' + wtPad2(libN) + '/' + wtPad2(P.length) + '</b></div></div>' +
-      TERM.div('Fronts') + '<div class="wt-fronts">' + wtFrontsHtml(w, P) + '</div>' +
-      TERM.div('Selected planet', 'Deploy M' + wtPad2(SAVE.level)) + '<div class="wm-info" id="wmInfo"></div>' +
-      (last ? TERM.div('Last report') + last : '') +
+      '<div class="wt-camp">' + TERM.titleBlock('Sector ' + w.s + ' campaign', 'Liberation <b>' + lib + '%</b>', goal) + '</div>' +
+      '<div class="t-panel flat wt-fronts">' + wtFrontsHtml(w, P) + '</div>' +
+      TERM.div('Selected planet', freed ? '' : 'Deploy M' + wtPad2(SAVE.level)) + '<div class="wm-info" id="wmInfo"></div>' +
+      (last ? '<div class="wt-last">' + last + '</div>' : '') +
     '</div></div>' +
   '</div></div>';
 }
@@ -63,12 +65,13 @@ TERM.add('war', {
   bind() {
     if (typeof bindWar === 'function') bindWar();
     const cv = $('warMap'); if (!cv) return;
+    const nx = $('wtNext'); if (nx) nx.onclick = () => { WARFX.run = WARFX.pending = null; AU.init(); AU.play('lock'); TERM.render(); }; // the freed sector makes way for the next one
     const tip = cv.onfocus; cv.onfocus = () => { if (tip && cv.matches(':focus-visible')) tip(); }; // the planet tip shows for keyboard focus only
     // the arrows browse planets in map order (10b). Past the last planet, Right and Down leave the map for the side
     // column instead of doing nothing, so a keyboard or gamepad can reach the alerts, the deploy button and operations.
     // the arrows browse planets (10b warNav). Past the end of a front (Right) or below the Tithe front (Down) they leave the
     // map for the side column instead of doing nothing, so a keyboard or gamepad can reach the deploy button.
-    const w = warState(), P = warPlanets(w.s), browse = cv.onkeydown;
+    const { w, P } = warShown(), browse = cv.onkeydown;
     WT.hi = Math.max(0, warIndexOf(SAVE.level));
     cv.onkeydown = e => {
       if (/^Arrow/.test(e.code) && warNav(P, WT.hi, e.code) == null && /^Arrow(Right|Down)$/.test(e.code)) { WT.out = true; return; } // the frame moves focus (onKey below lets it through)
@@ -76,7 +79,7 @@ TERM.add('war', {
       if (/^Arrow/.test(e.code)) { const n = warNav(P, WT.hi, e.code); if (n != null) WT.hi = n; }
     };
     const a = document.activeElement; // the map takes focus when nothing else holds it (opening the terminal, after a pick)
-    if (!a || a === document.body || !a.isConnected) cv.focus({ preventScroll: true });
+    if (!a || a === document.body || !a.isConnected) (nx || cv).focus({ preventScroll: true });
   },
   onKey(e) { // the focused map canvas browses planets with the arrows and picks with Enter itself (cv.onkeydown above and in 10b)
     if (!(document.activeElement && document.activeElement.id === 'warMap' && /^(Arrow|Enter$|Space$)/.test(e.code))) return false;
@@ -84,7 +87,7 @@ TERM.add('war', {
     return true;
   },
   select: () => 'Pick planet',
-  badge: () => { const w = warState(); return w ? w.p.filter(v => v >= 100).length + '/' + w.p.length : ''; },
+  badge: () => { const w = warState(); if (TERM.st.id !== 'war' && warFxLive(w) && WARFX.pending) return 'NEW'; return w ? w.p.filter(v => v >= 100).length + '/' + w.p.length : ''; },
 });
 
 /* ---------- SYSTEMS ---------- */
@@ -107,11 +110,12 @@ function systemsHtml(tab, rookie) {
   const danger = (id, label, desc, btn) => sysRow(label, desc, '<button class="t-btn red restart" id="' + id + '" data-nav><b>' + btn + '</b></button>', 'danger');
   return '<div class="t-view sys-view sys-set"><div class="t-cols t-keep">' +
     '<div class="t-col"><div class="t-scroll">' +
-      TERM.div('Gameplay', 'Applies from the next drop') + '<div class="sys-list">' + sysRow('Difficulty', DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)].desc, diffSegHtml(), 'sys-diff') + '</div>' +
-      TERM.div('Display') + '<div class="sys-list">' + sysRow('Graphics', 'Quality preset, effects, resolution and frame rate', TERM.btn('Configure', { kind: 'slate', id: 'graphicsBtn' })) + '</div>' +
-      TERM.div('Accessibility', 'Reduced motion starts at half') + '<div class="sys-list sys-acc">' + accessHtml() + '</div>' +
+      TERM.div('Gameplay', 'Applies from the next drop') + '<div class="sys-list">' + sysRow('Difficulty', DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)].desc, diffSegHtml(), 'sys-diff') +
+        sysRow('Tutorial on next drop', 'Practice moves and stratagems before the mission', '<input type="checkbox" id="tutChk" data-nav' + (G.wantTut ? ' checked' : '') + '>', 'chk set-tut', 'label') + '</div>' +
+      TERM.div('Display', 'Kept on this device') + '<div class="sys-list">' + sysRow('Graphics', 'Quality, effects, resolution and frame rate', TERM.btn('Configure', { kind: 'slate', id: 'graphicsBtn' })) +
+        sysRow('HUD size', '<span data-hudtext>' + hudSizeText() + '</span>', hudSegHtml()) + (fullCan() ? sysRow('Fullscreen', 'Hold Esc or press F11 to leave', fullSegHtml()) : '') + '</div>' +
       TERM.div('Sound') + '<div class="sys-list">' + volHtml() + '</div>' +
-      TERM.div('Training') + '<div class="sys-list">' + sysRow('Tutorial on next drop', 'Practice moves and stratagems before the mission', '<input type="checkbox" id="tutChk" data-nav' + (G.wantTut ? ' checked' : '') + '>', 'chk set-tut', 'label') + '</div>' +
+      TERM.div('Accessibility') + '<div class="sys-list sys-acc">' + accessHtml() + '</div>' +
     '</div></div>' +
     '<div class="t-col"><div class="t-scroll">' +
       TERM.div('Service record', wtPad2(SAVE.wins || 0) + ' wins') +

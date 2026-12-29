@@ -40,7 +40,8 @@ const WAR_INFO = new Map();
 function warInfo(level) {
   if (!WAR_INFO.has(level)) {
     const w = genWorld(level);
-    WAR_INFO.set(level, { name: w.name, biome: w.pal.name, pal: w.pal, hazard: w.hazard, boss: w.colo && w.colo.boss ? COLO[w.colo.kind].name : '' });
+    WAR_INFO.set(level, { name: w.name, biome: w.pal.name, pal: w.pal, hazard: w.hazard, boss: w.colo && w.colo.boss ? COLO[w.colo.kind].name : '',
+      main: w.sabotage ? 'sabotage' : w.main, tod: w.tod, hour: w.hour, weather: w.weather, nests: w.nests.length });
     if (WAR_INFO.size > 40) WAR_INFO.delete(WAR_INFO.keys().next().value);
   }
   return WAR_INFO.get(level);
@@ -106,6 +107,7 @@ function warAfterMission(level, win, di, opt, rnd, quit) {
   if (rep.from < 100 && rep.to >= 100) {
     for (const pl of P) if (!wasOpen[pl.i] && warOpen(w, P, pl.i)) rep.opened.push(warInfo(pl.level).name);
     rep.pathDone = warPathDone(w, P[k].path);
+    WARFX.pending = { s: w.s, i: k, opened: P.filter(pl => !wasOpen[pl.i] && warOpen(w, P, pl.i)).map(pl => pl.i), freed: !DEV && w.p.every(v => v >= 100) }; // the map plays it on its next visit (10b-warscene)
   }
   if (!DEV && w.p.every(v => v >= 100)) { // both bosses down: the sector is free and the next campaign starts fresh
     rep.freed = true; SAVE.sector = (SAVE.sector || 1) + 1; SAVE.war = { v: 2, s: SAVE.sector, p: [], n: 0 }; SAVE.lib = 0;
@@ -179,7 +181,7 @@ function warNav(P, hi, code) {
 }
 /* wires the tab, the planet column picker and the mission-tab alert; called from showStart */
 function bindWar() {
-  const w = warState(), P = warPlanets(w.s), cv = $('warMap');
+  let w = warState(), P = warPlanets(w.s); const cv = $('warMap');
   if (cv && cv._stop) cv._stop(); // re-bound on the same canvas (planet switch): stop the old draw loop first
   const pick = (lvl, viaKey) => {
     if (lvl === SAVE.level) return;
@@ -207,7 +209,8 @@ function bindWar() {
     if (refresh) refresh();
   });
   if (!cv) return;
-  let hi = Math.max(0, warIndexOf(SAVE.level)), hov = -1, raf = 0;
+  ({ w, P } = warShown()); // a sector you just freed stays on the table until you move on
+  let hi = w.s !== (SAVE.sector || 1) && (WARFX.pending || WARFX.run) ? (WARFX.pending || WARFX.run).i : Math.max(0, warIndexOf(SAVE.level)), hov = -1, raf = 0;
   const info = $('wmInfo');
   const showInfo = i => {
     if (info) info.innerHTML = warInfoHtml(w, P, i); const g = info && info.querySelector('.wm-go:not(.wm-op)'); if (g) g.onclick = () => pick(+g.dataset.lvl);
@@ -217,28 +220,27 @@ function bindWar() {
   showInfo(hi);
   refresh = () => showInfo(hi);
   let tip = $('wmtip'); if (!tip) { tip = document.createElement('div'); tip.id = 'wmtip'; tip.className = 'hidden'; document.body.appendChild(tip); }
-  const view = () => { // Reserve space below the last row for two-line labels.
-    const cw = cv.clientWidth || 600, ch = cv.clientHeight || 300, s = Math.min(cw / WAR_W, (ch - 22) / WAR_H);
-    const sx = Math.min(cw / WAR_W, s * 1.4);
-    return { s, sx, ox: (cw - WAR_W * sx) / 2, oy: (ch - 22 - WAR_H * s) / 2, cw, ch };
-  };
-  const at = (mx, my) => { const v = view(); let best = -1, bd = 1e9; for (const pl of P) { const d = Math.hypot(v.ox + pl.x * v.sx - mx, v.oy + pl.y * v.s - my); if (d < bd) { bd = d; best = pl.i; } } return bd < Math.max(22, 34 * v.s) ? best : -1; };
+  const seen = warSceneView(w, P), view = () => warView(cv.clientWidth || 600, cv.clientHeight || 300);
+  // pointer and tooltip positions: the terminal may be zoomed on big screens (uiK), the canvas works in its own pixels
+  const local = e => { const r = cv.getBoundingClientRect(); return [uiLocal(e.clientX, true) - uiLocal(r.left), uiLocal(e.clientY, true) - uiLocal(r.top)]; };
+  const at = (mx, my) => { const v = view(); let best = -1, bd = 1e9; for (const pl of P) { const d = Math.hypot(v.x(pl) - mx, v.y(pl) - my); if (d < bd) { bd = d; best = pl.i; } } return best >= 0 && bd < v.r(P[best]) + 14 ? best : -1; };
   const showTip = (i, r) => {
     tip.textContent = warTipText(w, P, i); tip.style.borderLeftColor = WAR_COL[warStateOf(w, P, i)]; tip.classList.remove('hidden');
-    const v = view(), px = r.left + v.ox + P[i].x * v.sx, py = r.top + v.oy + P[i].y * v.s, tw = tip.offsetWidth, th = tip.offsetHeight;
-    tip.style.left = clamp(px + 26, 8, innerWidth - tw - 8) + 'px'; tip.style.top = clamp(py - th / 2, 8, innerHeight - th - 8) + 'px';
+    // under a Swarm planet, over a Tithe one: clear of its name and inside the map. The tip is zoomed like the menus, so all in their px
+    const v = view(), pl = P[i], x0 = uiLocal(r.left), y0 = uiLocal(r.top), tw = tip.offsetWidth, th = tip.offsetHeight, e = v.r(pl) + (pl.boss ? 26 : 18);
+    tip.style.left = clamp(x0 + v.x(pl) - tw / 2, x0 + 8, Math.max(x0 + 8, x0 + v.cw - tw - 8)) + 'px'; tip.style.top = clamp(y0 + v.y(pl) + (pl.path ? -e - th : e), 8, Math.max(8, uiLocal(innerHeight, true) - th - 8)) + 'px';
   };
   cv.onfocus = () => showTip(hi, cv.getBoundingClientRect());
   cv.onblur = () => tip.classList.add('hidden');
   cv.onmousemove = e => {
-    const r = cv.getBoundingClientRect(), i = at(e.clientX - r.left, e.clientY - r.top);
+    const r = cv.getBoundingClientRect(), i = at(...local(e));
     cv.style.cursor = i >= 0 && warStateOf(w, P, i) !== 'locked' ? 'pointer' : 'default';
     if (i !== hov) { hov = i; if (i >= 0) showInfo(i); else showInfo(hi); }
     if (i < 0) { tip.classList.add('hidden'); return; }
     showTip(i, r);
   };
   cv.onmouseleave = () => { hov = -1; tip.classList.add('hidden'); showInfo(hi); };
-  cv.onclick = e => { const r = cv.getBoundingClientRect(), i = at(e.clientX - r.left, e.clientY - r.top); if (i >= 0) { tip.classList.add('hidden'); hi = i; pick(P[i].level); } };
+  cv.onclick = e => { const i = at(...local(e)); if (i >= 0) { tip.classList.add('hidden'); hi = i; pick(P[i].level); } };
   cv.onkeydown = e => {
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); pick(P[hi].level, true); return; }
     if (!/^Arrow/.test(e.code)) return;
@@ -246,93 +248,24 @@ function bindWar() {
     e.preventDefault(); if (n == null) return;
     hi = n; AU.init(); AU.play('tick'); showInfo(hi); showTip(hi, cv.getBoundingClientRect());
   };
-  const stars = []; { const r = mulberry32(w.s * 31 + 7); for (let i = 0; i < 140; i++) stars.push([r(), r(), 0.4 + r() * 1.2, r() * TAU]); }
+  const card = () => { const c = $('wtGlobe'); return c && c.isConnected ? c : null; };
+  let last = 0, still = '';
   const loop = now => {
     if (!cv.isConnected) { tip.classList.add('hidden'); return; }
     raf = requestAnimationFrame(loop);
     if (!cv.offsetParent) return; // tab hidden
-    const dpr = Math.min(2, window.devicePixelRatio || 1), cw = cv.clientWidth, ch = cv.clientHeight;
-    if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
-    drawWarMap(cv.getContext('2d'), dpr, view(), w, P, now / 1000, stars, hov >= 0 ? hov : hi, document.activeElement === cv);
+    const calm = TERM.reduced(), low = document.body.classList.contains('fx-low');
+    if (now - last < (calm ? 120 : low ? 62 : 30)) return; // ~30 pictures a second are plenty for a map (15 on low graphics)
+    const q = Math.min(2.5, (window.devicePixelRatio || 1) * uiK()), cw = cv.clientWidth, ch = cv.clientHeight, W = Math.round(cw * q), H = Math.round(ch * q);
+    const h = hov >= 0 ? hov : hi, foc = document.activeElement === cv, key = [W, H, h, foc, SAVE.level, w.p.join()].join('|');
+    if (calm && key === still) return; // reduced motion: a still map, redrawn only when something changed
+    last = now; still = key;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    drawWarScene(cv.getContext('2d'), q, view(), seen, w, P, now / 1000, h, foc, calm);
+    const c = card(); if (c) warCardGlobe(c, P[+c.dataset.i], seen.p[+c.dataset.i] >= 100, now / 1000, calm);
   };
   raf = requestAnimationFrame(loop);
   cv._stop = () => cancelAnimationFrame(raf);
-}
-function drawWarMap(g, dpr, v, w, P, t, stars, hi, focus) {
-  const { s, ox, oy, cw, ch } = v, X = pl => ox + pl.x * v.sx, Y = pl => oy + pl.y * s, R0 = Math.max(10, 21 * s);
-  const rOf = pl => pl.boss ? R0 * 1.45 : R0;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
-  const bg = g.createRadialGradient(cw * 0.3, ch * 0.4, 10, cw * 0.5, ch * 0.5, cw * 0.8); bg.addColorStop(0, '#0e1a2e'); bg.addColorStop(1, '#05080f');
-  g.fillStyle = bg; g.fillRect(0, 0, cw, ch);
-  for (const st of stars) { g.globalAlpha = 0.25 + 0.3 * Math.sin(t * 1.3 + st[3]); g.fillStyle = '#dfe8ff'; g.fillRect(st[0] * cw, st[1] * ch, st[2], st[2]); }
-  g.globalAlpha = 1;
-  // the two fronts: a faction-tinted band behind each path, its name at the left
-  const fs = Math.max(12, Math.round(15 * Math.min(1.25, s * 1.2)));
-  for (let path = 0; path < 2; path++) {
-    const F = WAR_PATHS[path], y = oy + F.y * s, h = 118 * s, col = F.col, x0 = ox + 120 * v.sx, x1 = ox + (WAR_W - 18) * v.sx;
-    const band = g.createLinearGradient(x0, 0, x1, 0);
-    band.addColorStop(0, warRgba(col, 0)); band.addColorStop(0.15, warRgba(col, 0.07)); band.addColorStop(1, warRgba(col, 0.14));
-    g.fillStyle = band; g.fillRect(x0, y - h / 2, x1 - x0, h);
-    g.strokeStyle = warRgba(col, 0.22); g.lineWidth = 1; g.setLineDash([3, 6]);
-    g.beginPath(); g.moveTo(x0, y - h / 2); g.lineTo(x1, y - h / 2); g.moveTo(x0, y + h / 2); g.lineTo(x1, y + h / 2); g.stroke(); g.setLineDash([]);
-    const done = warPathDone(w, path), n = w.p.slice(path * CAMP_N, path * CAMP_N + CAMP_N).filter(q => q >= 100).length;
-    g.textAlign = 'left'; g.font = '700 ' + (fs + 1) + 'px "Barlow Condensed", sans-serif'; g.fillStyle = col;
-    warFactionIcon(g, ox + 26 * v.sx, y - fs * 0.35, Math.max(6, fs * 0.5), F.f);
-    g.fillText(F.front.toUpperCase(), ox + 40 * v.sx, y - fs * 0.05);
-    g.font = '600 ' + (fs - 2) + 'px "Barlow Condensed", sans-serif'; g.fillStyle = done ? '#4fc3ff' : 'rgba(200,210,225,.7)';
-    g.fillText(done ? 'FRONT LIBERATED' : n + '/' + CAMP_N + ' LIBERATED', ox + 40 * v.sx, y + fs * 0.95);
-  }
-  // lanes along each path (liberated = solid blue with convoys, next = marching gold, locked = faint)
-  for (const [a, b] of P.lanes) {
-    const A = P[a], B = P[b], la = w.p[a] >= 100, lb = w.p[b] >= 100, open = warStateOf(w, P, b) !== 'locked';
-    g.beginPath(); g.moveTo(X(A), Y(A));
-    if (A.path !== B.path) { const my = (Y(A) + Y(B)) / 2; g.bezierCurveTo(X(A) - 40 * s, my, X(B) - 40 * s, my, X(B), Y(B)); } // the branch to the Tithe front
-    else g.lineTo(X(B), Y(B));
-    if (la && lb) { g.setLineDash([]); g.strokeStyle = 'rgba(79,195,255,.75)'; g.lineWidth = 3; }
-    else if (la && open) { g.setLineDash([8, 6]); g.lineDashOffset = -t * 16; g.strokeStyle = 'rgba(255,210,60,.75)'; g.lineWidth = 2.5; }
-    else { g.setLineDash([2, 7]); g.strokeStyle = 'rgba(140,150,165,.35)'; g.lineWidth = 1.4; }
-    g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
-    if (la && lb && A.path === B.path) { const f = (t * 0.25 + (a * 0.37 + b * 0.61)) % 1; g.fillStyle = '#bfe9ff'; g.beginPath(); g.arc(lerp(X(A), X(B), f), lerp(Y(A), Y(B), f), 2.2, 0, TAU); g.fill(); }
-  }
-  // the Super Destroyer in orbit at the left, with the drop lane to the first Swarm world
-  { const P0 = P[0], dx = ox + 62 * v.sx, dy = Y(P0) + 64 * s;
-    g.strokeStyle = 'rgba(79,195,255,.45)'; g.lineWidth = 1.5; g.setLineDash([3, 5]); g.beginPath(); g.moveTo(dx + 16 * s, dy - 6 * s); g.lineTo(X(P0) - rOf(P0) - 6, Y(P0)); g.stroke(); g.setLineDash([]);
-    warShip(g, dx, dy, Math.max(12, 22 * s));
-    g.textAlign = 'center'; g.font = '600 ' + (fs - 3) + 'px "Barlow Condensed", sans-serif'; g.fillStyle = 'rgba(160,190,230,.7)'; g.fillText('DESTROYER', dx, dy + 22 * s + fs * 0.6); }
-  // planets
-  g.textAlign = 'center';
-  for (const pl of P) {
-    const i = pl.i, x = X(pl), y = Y(pl), R = rOf(pl), st = warStateOf(w, P, i), inf = warInfo(pl.level), col = WAR_COL[st], sel = pl.level === SAVE.level;
-    if (pl.boss && st !== 'liberated') { // a slow red pulse round a boss world
-      const k = (t * 0.7) % 1; g.strokeStyle = 'rgba(255,74,58,' + (1 - k) * (st === 'locked' ? 0.35 : 0.8) + ')'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, R * (1.15 + k * 0.9), 0, TAU); g.stroke();
-      const gl = g.createRadialGradient(x, y, R * 0.8, x, y, R * 2.4); gl.addColorStop(0, 'rgba(255,60,40,.22)'); gl.addColorStop(1, 'rgba(255,60,40,0)'); g.fillStyle = gl; g.fillRect(x - R * 2.4, y - R * 2.4, R * 4.8, R * 4.8);
-    }
-    if (st === 'liberated') { const gr = g.createRadialGradient(x, y, R, x, y, R * 3.2); gr.addColorStop(0, 'rgba(79,195,255,.18)'); gr.addColorStop(1, 'rgba(79,195,255,0)'); g.fillStyle = gr; g.fillRect(x - R * 3.2, y - R * 3.2, R * 6.4, R * 6.4); }
-    const sg = g.createRadialGradient(x - R * 0.4, y - R * 0.4, R * 0.1, x, y, R);
-    sg.addColorStop(0, warMix(inf.pal.ground, 255, 0.35)); sg.addColorStop(0.6, inf.pal.ground); sg.addColorStop(1, warMix(inf.pal.ground, 0, 0.65));
-    g.globalAlpha = st === 'locked' ? 0.4 : 1; g.fillStyle = sg; g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill(); g.globalAlpha = 1;
-    g.lineWidth = pl.boss ? 3.5 : 3; g.strokeStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(x, y, R + 4, 0, TAU); g.stroke();
-    if (st === 'locked') { g.strokeStyle = 'rgba(140,150,165,.5)'; g.lineWidth = 1.5; g.setLineDash([3, 3]); g.beginPath(); g.arc(x, y, R + 4, 0, TAU); g.stroke(); g.setLineDash([]); }
-    else { g.strokeStyle = pl.boss && st === 'contested' ? '#ff4a3a' : col; g.beginPath(); g.arc(x, y, R + 4, 0, TAU); g.stroke(); }
-    if (pl.boss && st !== 'liberated') warSkull(g, x, y, R * 0.55, st === 'locked' ? 'rgba(220,225,232,.6)' : '#ffe9e2');
-    else if (st === 'locked') warLock(g, x, y, R * 0.5);
-    else if (st === 'liberated') warCheck(g, x, y, R * 0.45);
-    if (sel) { // drop reticle on the planet you deploy to
-      g.save(); g.translate(x, y); g.rotate(t * 0.6); g.strokeStyle = '#ffd23c'; g.lineWidth = 2;
-      for (let k = 0; k < 4; k++) { g.rotate(TAU / 4); g.beginPath(); g.arc(0, 0, R + 10, -0.45, 0.45); g.stroke(); }
-      g.restore();
-    }
-    if (i === hi && (focus || !sel)) { g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.arc(x, y, R + 15, 0, TAU); g.stroke(); g.setLineDash([]); }
-    // labels: the Swarm row above its planets, the Tithe row below, so the two rows never meet
-    g.font = '700 ' + fs + 'px "Barlow Condensed", sans-serif'; g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 3; g.lineJoin = 'round';
-    const up = pl.path === 0, ny = up ? y - R - 12 - fs : y + R + 8 + fs;
-    g.fillStyle = st === 'locked' ? 'rgba(160,168,180,.6)' : '#eef2f6';
-    g.strokeText(inf.name.toUpperCase(), x, ny); g.fillText(inf.name.toUpperCase(), x, ny);
-    g.font = '600 ' + (fs - 2) + 'px "Barlow Condensed", sans-serif';
-    const sub = pl.boss ? 'BOSS · ' + (inf.boss || 'COLOSSUS').toUpperCase() : st === 'locked' ? 'LOCKED' : st === 'liberated' ? 'LIBERATED' : 'M' + pl.level;
-    g.fillStyle = pl.boss && st !== 'liberated' ? (st === 'locked' ? 'rgba(255,110,90,.6)' : '#ff6a4a') : st === 'locked' ? 'rgba(140,150,165,.6)' : col;
-    g.strokeText(sub, x, ny + fs - 1); g.fillText(sub, x, ny + fs - 1);
-  }
 }
 function warRgba(hex, a) { const n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
 function warCheck(g, x, y, r) { g.strokeStyle = 'rgba(220,240,255,.9)'; g.lineWidth = Math.max(2, r * 0.32); g.lineCap = 'round'; g.beginPath(); g.moveTo(x - r * 0.7, y); g.lineTo(x - r * 0.15, y + r * 0.55); g.lineTo(x + r * 0.75, y - r * 0.5); g.stroke(); g.lineCap = 'butt'; }
@@ -364,6 +297,11 @@ function warLock(g, x, y, r) {
 function warFactionIcon(g, x, y, r, f) {
   g.save(); g.translate(x, y);
   if (f === 'coda') { g.fillStyle = '#c08cff'; g.strokeStyle = '#140a24'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -r * 1.15); g.lineTo(r * 0.6, 0); g.lineTo(0, r * 1.15); g.lineTo(-r * 0.6, 0); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, r * 0.22, 0, TAU); g.fill(); g.restore(); return; } // a Coda crystal
+  if (f === 'bugs') { // a pair of mandibles
+    g.strokeStyle = '#ff9a3a'; g.lineCap = 'round'; g.lineWidth = Math.max(2, r * 0.34);
+    for (const k of [-1, 1]) { g.beginPath(); g.moveTo(k * r * 0.25, r * 0.95); g.quadraticCurveTo(k * r * 1.35, r * 0.35, k * r * 0.3, -r * 0.95); g.stroke(); g.beginPath(); g.moveTo(k * r * 0.72, -r * 0.05); g.lineTo(k * r * 0.25, r * 0.05); g.stroke(); }
+    g.restore(); return;
+  }
   g.fillStyle = '#ff6a3a'; g.strokeStyle = '#1a0c06'; g.lineWidth = 1.5;
   g.beginPath();
   for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, rr = k % 2 ? r * 0.72 : r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }

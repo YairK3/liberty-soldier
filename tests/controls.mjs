@@ -19,9 +19,11 @@ try {
   assert.equal(await page.isVisible('#controlSwap'),true); await page.click('#controlSwap');
   assert.ok(await run(()=>SAVE.controls.bind.KeyV==='Mouse2'&&SAVE.controls.bind.Mouse2==='KeyV'));
   await page.click('[data-page="assist"]');
-  for (const [k,v] of Object.entries({focus:true,quick:true,sprint:true,sneak:true,blast:.3,map:115,hud:115})) {
+  for (const [k,v] of Object.entries({focus:true,quick:true,sprint:true,sneak:true,blast:.3,map:115})) {
     await page.selectOption('[data-pref="'+k+'"]',String(v));
   }
+  await page.selectOption('[data-hudsel]','large');
+  assert.ok(await run(()=>localStorage.getItem('liberty.hud')==='large' && hudK()>1 && getComputedStyle($('hud')).getPropertyValue('--hud-scale').trim()===String(hudK()) && SAVE.controls.hud===130));
   await shot('assist');
   await page.click('#controlsClose');
   assert.ok(await run(()=>sanitizeSave({controls:{bind:{KeyW:'Enter'}}}).controls.bind.KeyW==='KeyW' &&

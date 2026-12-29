@@ -7,7 +7,7 @@ import { game } from '../../tests/harness.mjs';
 const args = process.argv.slice(2), opt = (k, d) => { const a = args.find(s => s.startsWith(k + '=')); return a ? a.slice(k.length + 1) : d; }, plain = args.filter(a => !a.includes('='));
 const out = plain[0] || '/tmp/ui', fresh = +opt('new', 0), level = +opt('level', 5);
 const save = { level, best: level, wins: 9, kills: 2400, deaths: 14, diffSet: true, tutDone: true, difficulty: 1, samples: { c: 38, r: 9 }, xp: 5200, unlocked: ['gas', 'arc'], medals: { 1: 3, 2: 2, 3: 1 } };
-const menu = t => page => page.evaluate(t => { if (G.state !== 'menu') quitToMenu(); G.briefTab = t; showStart(); setBriefTab(t); }, t);
+const menu = t => page => page.evaluate(t => { if (G.state !== 'menu') { document.querySelectorAll('dialog').forEach(d => d.close()); G.state = 'menu'; } G.briefTab = t; showStart(); setBriefTab(t); }, t);
 // step the simulation; the drop's art must be in first
 const mission = (page, n, steps = 200, fn = '') => page.evaluate(async ({ n, steps, fn }) => {
   document.querySelectorAll('dialog').forEach(d => d.close()); SAVE.level = n; startMission(n); G.wantTut = false; deploy(); document.querySelectorAll('#diffPick').forEach(e => e.remove());
