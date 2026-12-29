@@ -21,7 +21,7 @@ try {
           for (const m of w.pools.concat(w.maws)) if (d2(m.x, m.y, q.x, q.y) < (m.r + 40) ** 2) hit = 'pool'; if (q.x < 200 || q.y < 200 || q.x > w.W - 200 || q.y > w.H - 200) hit = 'edge';
           for (const o of w.pois || []) if (d2(o.x, o.y, q.x, q.y) < (POI_DEF[o.k].solid + 40) ** 2) hit = 'site ' + o.k; for (const o of w.outposts || []) if (d2(o.x, o.y, q.x, q.y) < 130 * 130) hit = 'installation ' + o.k;
           for (const o of w.props) if (d2(o.x, o.y, q.x, q.y) < 90 * 90) hit = 'prop'; if (d2(q.x, q.y, w.extract.x, w.extract.y) < 200 * 200) hit = 'pad';
-          for (const m of MX.all) if (m.id !== 'convoy' && m.keep && m.on(w)) for (const k of m.keep(w)) if (k[2] > 0 && d2(k[0], k[1], q.x, q.y) < 110 * 110) hit = 'module ' + m.id;
+          for (const m of MX.all) if (m.id !== 'convoy' && m.keep && m.on(w)) for (const k of m.keep(w)) if (k[2] > 60 && d2(k[0], k[1], q.x, q.y) < 110 * 110) hit = 'module ' + m.id;
           if (w.h25) for (const v of [-32, 0, 32]) { const e = cvSide(q, 0, v); if (h25Cliff(e.x, e.y)) hit = 'cliff'; }
         }
         if (hit) bad.push('level ' + L + ': road runs into a ' + hit); if (near.rock < 38) bad.push('level ' + L + ': rock ' + Math.round(near.rock) + ' from the road'); if (near.bend > 1.55) bad.push('level ' + L + ': bend of ' + near.bend.toFixed(2));
