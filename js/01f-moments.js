@@ -105,7 +105,7 @@
   /* ================= giants =================
      A profile: kit = its recordings · voice(B) = where its mouth is · say = its named sounds
      when: [[test(B), sound, { fit(B): seconds until the attack lands (the take is TELL long and stretched to fit), at(B): place, rank, wait: s }]] starts as test turns true
-     loops: [[loop, volume(B), speed(B), at(B)]] · calls: { game sound: a sound, or 0 = silent because `when` covers it } · hit / weak: over the shot's own sound, body: instead of the flesh sound
+     loops: [[loop, volume(B), speed(B), at(B)]] · calls: { game sound: a sound, f(B, x, y) giving one, or 0 = silent because `when` covers it } · hit / weak: over the shot's own sound, body: instead of the flesh sound
      die: [[seconds after death, sound, 1 = only in the 2.5D view]] */
   const TELL = 1.5, mouth = B => B.head && !B.head.under ? B.head : B, rage = B => B.hp < B.max * .35, up = B => B.state === 'arc' || B.state === 'rear', A1 = { x: 0, y: 0 }, A2 = { x: 0, y: 0 }, hole = B => (A1.x = B.ex, A1.y = B.ey, A1);
   const far = B => (A2.x = B.ex + B.ux * B.d.lane, A2.y = B.ey + B.uy * B.d.lane, A2), gunAt = B => B.gun || B, tilt = () => typeof is25d === 'function' && is25d();
@@ -114,6 +114,7 @@
     const p = G.player; if (B.gunDead || !B.awake || B.burst > 0 || !(B.gunT <= .5) || p.dead || p.dropT > 0) return false; const g = B.gun, d = hyp(p.x - g.x, p.y - g.y);
     return d < 760 && Math.abs(angDiff(B.gunA, Math.atan2(p.y - g.y, p.x - g.x))) < .35 && lineOfSight(g.x, g.y, p.x, p.y);
   }
+  const HEAVY = ['es_step', 1, .95, .04], LIGHT = ['es_step', .7, 1.08, .04]; // it limps: one diagonal pair of legs lands harder, so the walk has a beat
   const BOSS = {
     worm: { kit: 'di', voice: mouth,
       wake: ['di_wake', 1.1], idle: B => B.state === 'rear' ? null : up(B) ? null : ['di_groan', .75, rage(B) ? 1.12 : 1, .05], hurt: ['di_hurt', .85, 1, .05], crack: ['di_crack', 1], rage: ['di_roar', 1.1, .92], hit: ['di_plate', .5, 1, .06], weak: ['di_weak', .8, 1, .04],
@@ -143,12 +144,12 @@
         [B => B.open > 0, ['es_open', 1, 1, .04]], [B => B.awake && !(B.open > 0), ['es_close', .75, 1, .05], { skip: 1 }],
         [B => B.gunDead, ['es_gundie', 1], { at: gunAt }],
       ],
-      feet: { lift: ['es_lift', .5, 1, .08], land: ['es_step', .95, 1, .05] },
+      feet: { lift: ['es_lift', .5, 1, .08] },
       loops: [
         ['moengine', B => B.awake ? .8 : .45, B => (B.awake ? .95 : .72) + .1 * Math.max(...B.lift) + (rage(B) ? .16 : 0)],
         ['mobelly', B => B.open > 0 ? 1 : B.tell > 0 ? .4 : rage(B) ? .45 : .12, B => B.open > 0 ? 1.15 : .85], // the furnace is loudest while you can shoot into it
       ],
-      calls: { roar: 0, dropalarm: 0, spinup: 0, fabpress: 0, mdie: 0, heavyservo: ['es_turn', .5, 1, .06], hbolt: ['es_gun', .62, 1, .05], mstep: ['es_step', .95, 1, .05] },
+      calls: { roar: 0, dropalarm: 0, spinup: 0, fabpress: 0, mdie: 0, heavyservo: ['es_turn', .5, 1, .06], hbolt: ['es_gun', .62, 1, .05], mstep: (B, x, y) => B.feet[0].x === x && B.feet[0].y === y || B.feet[3].x === x && B.feet[3].y === y ? HEAVY : LIGHT },
       die: [[0, ['es_fall', 1.05]], [.8, ['es_hull', 1.1], 1], [1.3, ['es_hull', 1], -1], [2.15, ['es_tower', 1.25], 1], [2.2, ['es_tower', .8, 1.15], -1]] },
     fermata: { kit: 'di', idle: B => ['di_groan', .4, 1.9, .05], hurt: ['di_hurt', .5, 1.6, .05], crack: ['di_crack', .7, 1.3], weak: ['di_weak', .7, 1.4], loops: [['modrone', B => B.awake ? .4 : .2, B => B.open > 0 ? 1.5 : 2]], die: [[0, ['di_die', .8, 1.4]]] }, // switched off with its faction; borrows the pipes
   };
@@ -174,15 +175,15 @@
     for (let i = 0; i < (P.when || []).length; i++) {
       const [test, s, o] = P.when[i], on = !!test(B), was = S.on[i]; S.on[i] = on; if (!on || was || now < (S.at[i] || 0)) continue;
       if (o && o.skip && !S.opened) { S.opened = true; continue; } S.at[i] = now + (o && o.wait || .1);
-      const at = o && o.at ? o.at(B) : v; if (o && o.fit) { FIT[0] = s[0]; FIT[1] = s[1]; FIT[2] = (o.len || TELL) / Math.max(.15, o.fit(B)); start('motell', FIT, at); } else start(o && o.rank || 'mogiant', s, at);
-      S.idleT = Math.max(S.idleT, now + 3);
+      const at = o && o.at ? o.at(B) : v; if (o && o.fit) { FIT[0] = s[0]; FIT[1] = s[1]; FIT[2] = (o.len || TELL) / Math.max(.15, o.fit(B)); start('motell', FIT, at); S.hurtT = Math.max(S.hurtT, now + o.fit(B)); /* nothing talks over a warning */ } else start(o && o.rank || 'mogiant', s, at);
+      S.idleT = Math.max(S.idleT, now + 1.2);
     }
     if (P.feet && B.feet) for (let i = 0; i < B.feet.length; i++) { const f = B.feet[i], up = f.t > 0; if (up && !S.feet[i]) start('mostep', P.feet.lift, f); S.feet[i] = up; }
     for (const [n, vol, rate, at] of P.loops || []) { const k = vol(B); if (k > .01) { const q = at ? at(B) : B; AU.loop(n, k, q.x, q.y); if (rate) AU.tune(n, rate(B)); } }
     const f = B.hp / B.max; if (B.max !== S.max) { S.max = B.max; S.hp = B.hp; S.ph = f > .75 ? 0 : f > .5 ? 1 : f > .25 ? 2 : 3; }
     const ph = f > .75 ? 0 : f > .5 ? 1 : f > .25 ? 2 : 3;
     if (ph > S.ph) { S.ph = ph; S.hp = B.hp; S.hurtT = now + 2; if (P.crack) start('mogiant', P.crack, v); } // a piece of it gives way at three quarters, half and a quarter
-    else if (P.hurt && S.hp - B.hp > B.max * .02 && now > S.hurtT) { S.hp = B.hp; S.hurtT = now + rnd(1.5, 2.6); start('movoice', P.hurt, v); }
+    else if (P.hurt && S.hp - B.hp > B.max * .025 && now > S.hurtT) { S.hp = B.hp; S.hurtT = now + rnd(2.6, 4.8); start('movoice', P.hurt, v); }
     if (!S.rage && rage(B)) { S.rage = true; if (P.rage) start('movoice', P.rage, v); S.idleT = now + 5; }
     if (now > S.idleT) { S.idleT = now + rnd(6, 11) * (S.rage ? .6 : 1) * (B.awake ? 1 : 1.4); const s = typeof P.idle === 'function' ? P.idle(B) : P.idle; if (s) start('movoice', s, v); }
   }
@@ -194,7 +195,7 @@
     for (const B of C) { if (B.x === x && B.y === y || B.ex === x && B.ey === y) return B; for (const a of B.parts) if (a.x === x && a.y === y) return B; if (B.feet) for (const f of B.feet) if (f.x === x && f.y === y) return B; if (B.gun && !B.gunDead && B.burst >= 0 && hyp(B.gun.x - x, B.gun.y - y) < 46) return B; }
     return null;
   }
-  const over = n => (arg, x, y) => { const B = whose(x, y); if (!B) return false; const P = prof(B); if (!ready(P)) return false; const s = P.calls && P.calls[n]; if (s === 0) return; if (!s) return false; return smp(s[0], s[1], (s[2] || 1) * rnd(1 - (s[3] || 0), 1 + (s[3] || 0))); };
+  const over = n => (arg, x, y) => { const B = whose(x, y); if (!B) return false; const P = prof(B); if (!ready(P)) return false; let s = P.calls && P.calls[n]; if (typeof s === 'function') s = s(B, x, y); if (s === 0) return; if (!s) return false; return smp(s[0], s[1], (s[2] || 1) * rnd(1 - (s[3] || 0), 1 + (s[3] || 0))); };
   const D = {}; for (const n of ['roar', 'rumble', 'screech', 'dropalarm', 'spinup', 'fabpress', 'mdie', 'heavyservo', 'hbolt', 'mstep', 'orb', 'orbcharge', 'riftopen', 'growl', 'heavygrowl', 'acid', 'servo']) D[n] = over(n);
   const struck = k => (arg, x, y) => { const B = whose(x, y), P = B && prof(B), s = P && P[k]; if (s && ready(P)) AU.play('mohit', s, x, y); return false; }; // on top of the shot's own sound, which stays
   D.ping = struck('hit'); D.crit = struck('weak');
