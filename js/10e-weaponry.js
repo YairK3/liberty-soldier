@@ -11,7 +11,7 @@
 const WPY_TABS = [['primary', 'PRIMARY'], ['secondary', 'SECONDARY'], ['melee', 'MELEE'], ['throwable', 'THROWABLE'], ['armour', 'ARMOUR']];
 /* the categories of each tab: [id, label, items]; items that aren't listed land in SPECIAL. The grid only shows the open category. */
 const WPY_GROUPS = {
-  primary: [['ar', 'ASSAULT RIFLES', ['rifle']], ['sg', 'SHOTGUNS', ['shotgun']], ['smg', 'SUBMACHINE GUNS', ['smg']], ['mk', 'MARKSMAN', ['dmr']]],
+  primary: [['ar', 'ASSAULT RIFLES', ['rifle']], ['sg', 'SHOTGUNS', ['shotgun']], ['smg', 'SMGS', ['smg']], ['mk', 'MARKSMAN', ['dmr']]],
   secondary: [['pistol', 'PISTOLS', ['pistol', 'revolver']], ['mp', 'MACHINE PISTOLS', ['mpistol']]],
   melee: [['blade', 'BLADES', ['knife']], ['unarmed', 'UNARMED', ['fists']]],
   throwable: [['ex', 'EXPLOSIVE', ['frag', 'contact']], ['fire', 'INCENDIARY', ['firebrand']], ['tac', 'TACTICAL', ['stunnade', 'smokecan']]],

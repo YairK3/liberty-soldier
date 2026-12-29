@@ -4,8 +4,8 @@
 WPY_GROUPS.throwable.find(g => g[0] === 'ex')[2].push('sinkhole');
 WPY_GROUPS.throwable.find(g => g[0] === 'fire')[2].push('thermite');
 WPY_GROUPS.throwable.find(g => g[0] === 'tac')[2].push('choir');
-WPY_GROUPS.throwable.push(['blade', 'THROWING KNIVES', ['knives']]);
-Object.assign(WPY_CLASS, { sinkhole: 'GRAVITY GRENADE', thermite: 'THERMITE CHARGE', choir: 'DECOY', knives: 'THROWING KNIVES' });
+WPY_GROUPS.throwable.push(['blade', 'KNIVES', ['knives']]);
+Object.assign(WPY_CLASS, { sinkhole: 'GRAVITY GRENADE', thermite: 'THERMITE CHARGE', choir: 'DECOY', knives: 'KNIVES' });
 Object.assign(WPY_BLURB, {
   sinkhole: 'Drags small enemies into one spot for 2 s, then collapses on them. It tugs at you too, and big ones barely move.',
   thermite: 'Clamps onto the first heavy or bug hole it touches and burns one spot for 4 s, armour or not. Wasted on a swarm.',

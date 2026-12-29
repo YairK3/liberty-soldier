@@ -3,7 +3,7 @@
 (() => {
   WPY_GROUPS.primary.find(g => g[0] === 'ar')[2].push('needle');
   WPY_GROUPS.primary.find(g => g[0] === 'mk')[2].push('boltgun');
-  WPY_GROUPS.primary.push(['heat', 'HEAT WEAPONS', ['ember']]);
+  WPY_GROUPS.primary.push(['heat', 'HEAT', ['ember']]);
   Object.assign(WPY_CLASS, { needle: 'NEEDLE RIFLE', boltgun: 'CROSSBOW', ember: 'HEAT CARBINE' });
   Object.assign(WPY_BLURB, {
     needle: 'Darts stick where they hit. R sets them all off, and eight in one target go off alone. More darts hit far harder.',
