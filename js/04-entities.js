@@ -775,8 +775,8 @@ function updateBreaches(dt) {
 /* brutes and chargers turn slowly (rad/s), so you can get round to their unarmoured back */
 const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
-function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; if (G.world.h25 && !(a.alpha && a.state === CANTOR.pulse) && !s25Reach(a)) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return;
-  const hp0 = p.hp; hurtPlayer(dmg, false, a.x, a.y, a.alpha ? (a.state === CANTOR.pulse ? 'Cantor resonance' : 'Cantor charge') : a.d.name + ' strike');
+function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; if (G.world.h25 && !s25Reach(a)) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return;
+  const hp0 = p.hp; hurtPlayer(dmg, false, a.x, a.y, a.alpha ? 'the Cantor\'s tusks' : a.d.name + ' strike');
   if (!p.dead) injHit(hp0 - p.hp, a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 'heavy' : Math.abs(angDiff(p.ang, Math.atan2(a.y - p.y, a.x - p.x))) < 1 ? 'front' : 'side'); } // heavy hits can injure a limb
 /* Descant (flyer): ignores rocks, circles you, then screeches, hovers 0.6 s (its dive spot shows as a growing shadow) and dives
    through that spot; one hit, then it climbs away. Only one Descant starts a dive every 0.5 s. a.h = drawn height. Writes FLY. */
@@ -885,6 +885,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     }
     if (a.d.rear && off > Math.PI * 0.75) { arm = 0; dmg *= 1.5; kind = 'crit'; } // the glowing weak spot on the back
     if (a.type === 'titan' && a.state >= 1 && off < 0.6) { arm = 3; kind = 'crit'; } // open mouth while it charges and fires the beam
+    if (a.throat && !a.open && off < Math.PI / 3) { arm = 0; dmg *= 1.5; kind = 'crit'; plateHit = false; } // the singing Cantor's throat (04o)
     if (a.open) { arm = 0; dmg *= 2; kind = 'crit'; } // a venting Requiem's open heart (04h-coda)
     if (pen < arm) { // ricochet
       a.aggro = true;
@@ -898,6 +899,8 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   const weak = kind === 'crit';
   if (G.range?.lane === 5 && weak && G.attB && !G.ally) G.range.weak = true;
   if (!a.aggro && !quiet && !G.ally && !a.tut && pen != null) { dmg *= STEALTH.ambush; kind = 'crit'; } // caught unaware (04i-stealth)
+  if (a.song > 0) dmg *= CANTOR.songSoak; // driven by the Cantor's song (04o)
+  if (a.boss && a.boss.hurt) dmg = a.boss.hurt(a, dmg, kind, quiet); // mini-bosses: phases, soaking (04o)
   a.hp -= dmg; if (!quiet) a.flash = 0.08; a.aggro = true; if (a.stalk && !quiet) a.reveal = 1.5;
   if (a.hp > 0 && plateHit && !a.open) COMBAT.plate(a, dmg);
   if (!quiet) {
@@ -926,7 +929,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     burst(a.x, a.y, 6, a.d.dark, 80, 0.8, 4);
     ichor(a.x, a.y, kx || 1, ky, a.r > 16 ? 16 : 9, '#e09a24', 260); ichor(a.x, a.y, -(kx || 1), -ky, 5, '#9a5a10', 140); // gush of ichor
     if (!fx2On()) decal(a.x, a.y, a.r * 1.5, 'rgba(230,160,30,.45)', 1); // bile splat (08e leaves its own stains on the GPU renderer)
-    const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; corpseKick(cd, a, kx, ky); // corpse, stays 20 s; slides along the killing blow
+    const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.boss ? cantorSkin(a) : a.type; if (a.vr) cd.r = a.vr; cd.rot = a.ang; corpseKick(cd, a, kx, ky); // corpse, stays 20 s; slides along the killing blow
     if (!G.tdQuiet) AU.play('die', 0, a.x, a.y); } // a silent takedown (04i-stealth) skips the death shriek
     if (a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.type === 'titan' || a.d.hvy) { G.stop = 0.06; G.shake = Math.max(G.shake, 8); } // a beat of hitstop on heavy kills
   } else if (!quiet) AU.play(kind === 'crit' ? 'crit' : a.d.mach || kind === 'half' ? 'metalhit' : 'hit', 0, a.x, a.y);
@@ -979,7 +982,7 @@ function updateAliens(dt) {
     if (pAlive && !G.tut) updateAwareness(a, dt, p, dx, dy, dist, sight, noise, ground);
     if (a.aggro && dist > 1600 && !a.calling) a.aggro = a.spotted = false;
     if (a.alpha && a.state && !a.aggro) { // A lost contact cannot resume an old charge on reacquisition.
-      a.state = 0; a.open = false; a.marks = null; a.stT = 0.8;
+      cantorReset(a, 0.8);
     }
     if (a.aggro) aggroN++;
     if (!a.heardHeavy && pAlive && a.aggro && dist < 480 && (a.r >= 25 || a.d.hvy)) COMBAT.heavy(a);
@@ -1149,7 +1152,8 @@ function updateAliens(dt) {
         }
       }
     }
-    if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
+    if (a.song > 0) { a.song -= dt; spd *= CANTOR.songSpd; } // driven by the Cantor's song (04o)
+    if (a.slow > 0) { a.slow -= dt; spd *= a.state === CANTOR.dash ? 0.8 : 0.4; } // choking in gas
     if (a.stag > 0) { a.stag -= dt; spd *= 0.12; } // staggered by a heavy hit (hitReact)
     if (TERR.grid && a.r < 16 && !a.d.fly) spd *= terrBugMul(a); // small bugs wade through mud, water and snow (06e)
     if (G.world.h25) spd *= h25BugMul(a); // 2.5D: titans haul themselves over cliffs (04m)
@@ -1181,7 +1185,7 @@ function updateAliens(dt) {
     const bx = a.x, by = a.y;
     if (a.d.fly || a.under) { a.x = clamp(a.x, 20, G.world.W - 20); a.y = clamp(a.y, 20, G.world.H - 20); } // over the rocks / under them
     else pushOut(a, a.r);
-    if (a.alpha && a.state === CANTOR.dash && Math.hypot(a.x - bx, a.y - by) > 1.5) cantorRecover(a);
+    if (a.alpha && a.state === CANTOR.dash && Math.hypot(a.x - bx, a.y - by) > 1.5) cantorCrash(a);
     if ((a.type === 'charger' || (G.world.h25 && a.type === 'brute' && !a.alpha && h25Clr(bx, by) < 19)) && a.state === 2 && Math.hypot(a.x - bx, a.y - by) > 1.5) { // crashed into a rock (2.5D: brutes crash into cliffs too)
       a.state = 0; a.stT = 2.5; a.stun = a.type === 'brute' ? 2.4 : 3.5; a.vx = a.vy = 0;
       for (let q = 0; q < 10; q++) { const pq = part(a.x + a.chx * a.r, a.y + a.chy * a.r, rand(-160, 160), rand(-160, 160), rand(0.8, 1.3), rand(1.8, 3), '#4a4440', 0.98); pq.kind = 1; pq.h = 2; pq.vh = rand(120, 260); }

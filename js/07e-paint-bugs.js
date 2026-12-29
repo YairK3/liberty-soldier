@@ -8,7 +8,7 @@
 function swFiles(biome) {
   const f = ['bile', 'moundglow', 'mound-' + biome, 'bugwings', 'bugshield'];
   for (const k in SWL.legs) f.push('sw-legs-' + k);
-  for (const t in SWL.types) { const L = SWL.types[t]; f.push('sw-' + t + '-f', 'sw-' + t + '-x'); if (L.r) f.push('sw-' + t + '-r'); if (L.d) f.push('sw-' + t + '-d'); if (L.alt) f.push('sw-' + t + '-a'); }
+  for (const t in SWL.types) { if (t.startsWith('cantor')) continue; /* only on its missions (04o) */ const L = SWL.types[t]; f.push('sw-' + t + '-f', 'sw-' + t + '-x'); if (L.r) f.push('sw-' + t + '-r'); if (L.d) f.push('sw-' + t + '-d'); if (L.alt) f.push('sw-' + t + '-a'); }
   return f;
 }
 const PBX = { wing: 256, wingW: 1.1, wingRoot: [0.3364, 0.0455], shield: 192, shieldW: 3.6, mound: 256, moundW: 3, moundG: 128, bile: 256 };
@@ -54,7 +54,7 @@ function swLegFrame(t, T, cyc, ang) {
   let c = F.map.get(key); if (c) return c;
   if (F.tick !== G.t) { F.tick = G.t; F.built = 0; }
   if (F.built >= 3) return null; F.built++;
-  const im = pimg('sw-legs-' + T.legs), R = ALIENS[t].r, k = Math.min(2.4, Math.max(1.2, SCALE * DPR)), ext = (Math.max(T.fx[0] + T.A, -T.fx[2] + T.A, T.fy[1]) + 0.35) * R, sz = Math.ceil(ext * 2 * k);
+  const im = pimg('sw-legs-' + T.legs), R = (ALIENS[t] || ALIENS.brute).r, k = Math.min(2.4, Math.max(1.2, SCALE * DPR)), ext = (Math.max(T.fx[0] + T.A, -T.fx[2] + T.A, T.fy[1]) + 0.35) * R, sz = Math.ceil(ext * 2 * k);
   if (F.pixels + sz * sz > 14e6) { for (const old of F.map.values()) old.width = 0; F.map.clear(); F.pixels = 0; }
   c = document.createElement('canvas'); c.width = c.height = sz; c.e = ext / R; const g = c.getContext('2d'); g.translate(sz / 2, sz / 2); g.scale(k, k);
   swPose(T, R, fi / F.NF, 0, 0); swLegsDraw(g, T, R, q / F.NQ * TAU, im, SWL.legs[T.legs]);
@@ -80,10 +80,10 @@ function swDisc(rgb) { let c = SWG[rgb]; if (c) return c; c = SWG[rgb] = documen
   gr.addColorStop(0, 'rgba(' + rgb + ',.9)'); gr.addColorStop(0.45, 'rgba(' + rgb + ',.35)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; }
 /* the whole painted bug (ground types). jo = bugJolt(a, R). Returns false when its art is not ready. */
 function swarmAlien(a, jo) {
-  const t = a.type; if (!swOk(t)) return false;
-  const Ly = SWL.types[t], T = SWT[t], R = a.r, ang = a.ang, ga0 = ctx.globalAlpha;
+  const t = a.boss ? cantorSkin(a) : a.type; if (!swOk(t)) return false;
+  const Ly = SWL.types[t], T = SWT[t], R = a.vr || a.r, ang = a.ang, ga0 = ctx.globalAlpha;
   const s = a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1;
-  const crouch = t === 'hunter' && a.state === 1, leap = t === 'hunter' && a.state === 2, wind = (a.state === 1 && (t === 'brute' || t === 'charger'));
+  const crouch = t === 'hunter' && a.state === 1, leap = t === 'hunter' && a.state === 2, wind = (a.state === 1 && (t === 'brute' || t === 'charger')) || !!(a.boss && a.boss.wind > 0);
   swGait(a, T, R);
   if (s === 1 && !crouch && Math.abs(jo.sx - jo.sy) < 0.02 && ucBegin(ctx)) return swarmFast(a, jo, t, Ly, T, R, ga0, leap, wind);
   const cyc = a.gc || 0, gm = a.gm || 0, tw = TAU * cyc, leg = a.leg || 0;
@@ -263,12 +263,12 @@ function paintGlowBugs(gg, w, vis) {
     if (a.under) { if (a.state !== 1) continue; const c = pTint('moundglow', '255,150,50'); if (!c || !pimg('mound-' + paintBiomeOf(w))) continue;
       const sw = 1 - clamp(a.stT / 0.7, 0, 1), i = ((Math.round(a.ang / TAU * 16) % 16) + 16) % 16, S = PBX.moundW * a.r * (1 + sw * 0.45), M = PBX.moundG;
       gg.save(); gg.translate(a.x, a.y); gg.rotate(a.ang - i / 16 * TAU); gg.globalAlpha = sw; gg.drawImage(c, (i % 4) * M, ((i / 4) | 0) * M, M, M, -S / 2, -S / 2, S, S); gg.restore(); continue; }
-    const t = a.type; if (!swOk(t)) continue;
-    const X = SWL.types[t].x, im = pimg('sw-' + t + '-x'), i = pIdx(a.ang), C = X.c, k = t === 'flyer' ? 1 + (a.h || 0) / 260 : 1, S = X.w * a.r * k, th = i / 32 * TAU;
-    let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1;
+    const t = a.boss ? cantorSkin(a) : a.type; if (!swOk(t)) continue;
+    const X = SWL.types[t].x, im = pimg('sw-' + t + '-x'), i = pIdx(a.ang), C = X.c, k = t === 'flyer' ? 1 + (a.h || 0) / 260 : a.vr ? a.vr / a.r : 1, S = X.w * a.r * k, th = i / 32 * TAU;
+    let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1; if (a.boss) al *= cantorGlow(a);
     gg.save(); gg.translate(a.x, a.y); gg.rotate(a.ang - th); gg.translate(Math.cos(th) * X.x * a.r * k, Math.sin(th) * X.x * a.r * k); gg.globalAlpha = al;
     gg.drawImage(im, (i & 7) * C, (i >> 3) * C, C, C, -S / 2, -S / 2, S, S);
-    if (a.d && a.d.rear) { gg.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 6 + (a.leg || 0)); gg.drawImage(im, (i & 7) * C, (i >> 3) * C, C, C, -S / 2, -S / 2, S, S); } // the weak spot throbs
+    if (a.d && a.d.rear && !a.boss) { gg.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 6 + (a.leg || 0)); gg.drawImage(im, (i & 7) * C, (i >> 3) * C, C, C, -S / 2, -S / 2, S, S); } // the weak spot throbs
     gg.restore(); }
   gg.globalAlpha = 1; gg.globalCompositeOperation = go;
 }

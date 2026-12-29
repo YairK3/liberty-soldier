@@ -244,7 +244,7 @@ function stunArea(x, y, R, small, heavy, titan) {
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || d2(x, y, a.x, a.y) >= (R + a.r) ** 2) continue;
     a.stun = Math.max(a.stun || 0, a.type === 'titan' || a.big ? titan : a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.d.hvy ? heavy : small);
-    if (a.alpha) { a.state = 0; a.stT = 1; a.open = false; a.marks = null; }
+    if (a.alpha) cantorStunned(a, heavy); // 04o
     else if (a.type === 'brute') a.state = 0;
     else if (a.type === 'charger') { a.state = 0; a.stT = 2; }
     else if (a.type === 'titan') { a.state = 0; a.stT = 3; }

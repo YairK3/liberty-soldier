@@ -1297,6 +1297,7 @@ function bugJolt(a, R) {
   const c = Math.cos(a.ang), sn = Math.sin(a.ang);
   if (a.bite > 0) { const m = -R * 0.22 * (1 - a.bite / 0.16); J.x += c * m; J.y += sn * m; J.sy *= 1.06; }
   else if (a.lunge > 0) { const m = R * 0.45 * (a.lunge / 0.12); J.x += c * m; J.y += sn * m; J.sx *= 1.1; }
+  if (a.boss) cantorPose(a, J); // 04o
   return J;
 }
 function drawAlien(a) {
@@ -1368,7 +1369,7 @@ function drawAlienMarks(a, jo) {
     ctx.strokeStyle = '#d6dee8'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
   }
   if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
-  if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max) bar(a.x, a.y - a.r - 14, 44, a.hp / a.max, '#ff6b4a');
+  if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max && !a.boss) bar(a.x, a.y - a.r - 14, 44, a.hp / a.max, '#ff6b4a');
   if (t === 'titan') {
     bar(a.x, a.y - a.r - 24, 140, a.hp / a.max, '#ffb21e');
     ctx.fillStyle = '#ffb21e'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BILE TITAN', a.x, a.y - a.r - 30);
@@ -1504,7 +1505,7 @@ function drawCorpse0(d) {
   if (age > 20) { d.on = false; return; }
   if (ALIENS[d.type] && ALIENS[d.type].mach) { drawMachWreck(d); return; }
   if (ALIENS[d.type] && ALIENS[d.type].coda) { drawCodaHusk(d); return; }
-  if (!BUG_ART[d.type] || paintCorpse(d, age)) return;
+  if (paintCorpse(d, age) || !BUG_ART[d.type]) return;
   bugCheck();
   const c = bugCorpse(d.type, d.r), vs = BUG_VS[d.type], sink = 1 - Math.min(1, age / 20) * 0.12; // slowly settles
   ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot + 0.4); ctx.scale(vs * sink, -vs * sink);

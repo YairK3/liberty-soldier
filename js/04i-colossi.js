@@ -395,6 +395,6 @@ function coloMarks() {
   const L = G.colossi;
   if (L) for (const B of L) if (!B.dead) drawBossTells(B); // 09c-boss-marks: the worm's burst and lane, the factory's drop ring
   if (L) for (const B of L) if (!B.dead && B.kind === 'foundry') foundryMarks(B); // the beam's fan
-  if (BOSS_Z.length || MK.cracks.length) drawBossZones();
+  if (BOSS_Z.length || MK.cracks.length) { const k = miniMask(); drawBossZones(); if (k) ctx.restore(); } // 04o: the marks go round a mini-boss, not over it
   bossBar(); // a mini-boss has one too (09c-boss-show)
 }

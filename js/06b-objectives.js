@@ -80,7 +80,7 @@ function storyLine(t) { if (t) (G.storyQ = G.storyQ || []).push({ t, at: (G.time
 function objStart() {
   const w = G.world;
   G.carryWas = false; G.player.carrySwap = null;
-  G.alpha = null; G.alphaPing = null; G.alphaPingT = 3; G.alphaSeen = G.alphaLost = false; G.intel = false;
+  G.alpha = null; G.alphaPing = null; G.alphaPingT = 3; G.alphaSeen = G.alphaLost = false; G.intel = false; cantorStart(w); // 04o
   roostStart(w); // first: its flock fills the room startMission kept for it under the idle cap
   if (w.main === 'alpha') spawnAlphaPack(w);
   m2Start(w); // 06c: evac and brood heart (after the Belfry flock, whose spawns respect the idle cap)
@@ -93,7 +93,7 @@ function spawnAlphaPack(w) {
   const pt = { wx: w.den.x, wy: w.den.y, members: [] };
   const a = spawnAlien('brute', w.den.x, w.den.y, false, true);
   if (!a) return;
-  a.alpha = true; a.songNext = false; a.open = false; a.emerge = 0; a.r = 34; a.hp = a.max = a.hp * Math.min(9, 4.5 + G.level * 0.5); a.patrol = pt; a.offX = 0; a.offY = 0; pt.members.push(a);
+  a.alpha = true; a.open = false; a.emerge = 0; cantorMake(a); a.patrol = pt; a.offX = 0; a.offY = 0; pt.members.push(a);
   const n = 4 + Math.min(3, (G.level / 3) | 0);
   for (let i = 0; i < n; i++) {
     const g = spawnAlien(i % 2 ? 'hunter' : alienType(), w.den.x + rand(-60, 60), w.den.y + rand(-60, 60), false, true);
@@ -172,7 +172,8 @@ function updateObjectives(dt) {
       if (g.spin >= 1) { g.done = true; msg('Warden relay online', '#4fc3ff'); storyLine('Oath Actual: "The relay is answering the Chorus. In a voice I do not know."'); grantBonus('nuke', 1); AU.play('done'); checkObjectives(); }
     }
   }
-  // the alpha: signal pings until you get close, a roar for help at half health, samples when it dies
+  if (w.main === 'alpha') cantorTick(dt); // 04o: its clocks, phases and staggers
+  // the alpha: signal pings until you get close, samples when it dies
   if (w.main === 'alpha' && !w.alphaDead) {
     const a = G.alpha;
     if (!a || a.hp <= 0) alphaDown(a);
@@ -193,7 +194,6 @@ function updateObjectives(dt) {
         }
       }
       if (G.alphaPing) G.alphaPing.t += dt;
-      if (!a.roared && a.hp < a.max * 0.5) { a.roared = true; spawnGroup(a.x, a.y, (4 + L) * hiveFactor()); msg('Cantor phase II · triple resonance!', '#ff6a3a'); }
     }
   }
   // egg clutch: hatches at a set mission time unless every egg is destroyed
@@ -290,7 +290,7 @@ function mainCards(card, pips) {
   if (w.main === 'alpha') {
     const a = G.alpha;
     if (w.alphaDead) return op + card('o ok', 'KILL THE CANTOR', '✔');
-    return op + card('o', 'KILL THE CANTOR', '', G.alphaLost ? 'Contact lost · follow the 4 s pulse' : G.alphaSeen ? 'Flank it · core opens after attacks' : 'Follow its song on the map', G.alphaSeen && a ? a.hp / a.max : null);
+    return op + card('o', 'KILL THE CANTOR', '', G.alphaLost ? 'Contact lost · follow the 4 s pulse' : G.alphaSeen ? a.boss.chant > 0 ? 'Singing · shoot its throat' : a.open ? 'Open · every hit counts double' : a.roared ? 'Its shell is broken' : 'Weak spot on its back' : 'Follow its song on the map', G.alphaSeen && a ? a.hp / a.max : null);
   }
   if (w.main === 'boss') return op + bossCard(card);
   const done = doneCount();
@@ -413,7 +413,7 @@ function drawObjectives(vis) {
     drawCell(c.x, c.y, 1); }
     ctx.fillStyle = '#5affc8'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText(c.dropped ? 'RECOVER CORE' : 'WARDEN CORE', c.x, c.y - 18);
   }
-  if (G.alpha && G.alpha.hp > 0 && vis(G.alpha.x, G.alpha.y, 80)) { // a red ring marks the alpha
+  if (G.alpha && G.alpha.hp > 0 && !G.alpha.boss && vis(G.alpha.x, G.alpha.y, 80)) { // a red ring marks the alpha
     const a = G.alpha; ctx.strokeStyle = 'rgba(255,60,30,' + (0.45 + 0.25 * Math.sin(t * 4)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 12, 0, TAU); ctx.stroke();
   }
   const cl = w.clutch;
@@ -489,7 +489,7 @@ function objLights(L, E) {
   if (w.cells) for (const c of w.cells) if (!c.delivered && !c.carried) { L(c.x, c.y, 90, '90,255,200', 0.5); E(c.x, c.y + v25Lift(16), 9, '90,255,200', 0.8); }
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched && !(V25.on && brood25Light('eggs', cl, L))) { L(cl.x, cl.y, 140, '170,230,80', 0.35 + 0.1 * Math.sin(t * 3)); E(cl.x, cl.y, 24, '170,230,80', 0.4); }
   const po = w.post; if (po) E(po.x, V25.on ? po.y + v25Lift(po.done ? 90 : 12) : po.y - (po.done ? 30 : 0), 6, '160,210,255', po.done ? (Math.sin(t * 6) > 0 ? 1 : 0.1) : 0.5);
-  if (G.alpha && G.alpha.hp > 0) L(G.alpha.x, G.alpha.y, 110, '255,70,40', 0.35);
+  cantorLights(L, E); // 04o
   m2Lights(L, E); // 06c
   poiLights(L, E); // 06d
   coloLights(L, E); // 04i
