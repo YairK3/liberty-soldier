@@ -92,9 +92,9 @@ const WIDE = page => page.evaluate(() => { const B = G.colossi[0], o = {}, z = G
 try {
   if (SHOTS) {
     await mkdir(SHOTS, { recursive: true }); const pg = await open('25d');
-    for (const kind of ONLY) { const a = await SCENE(pg, kind); await pg.evaluate(async n => { for (let i = 0; i < n; i++) { draw(0); await new Promise(r => setTimeout(r)); } }, process.env.D25_GL ? 12 : 40); // let the ground tiles catch up
+    for (const kind of ONLY) { const a = await SCENE(pg, kind); await pg.evaluate(async n => { for (let i = 0; i < n; i++) { draw(0); await new Promise(r => setTimeout(r)); } }, +(process.env.D25_DRAWS || (process.env.D25_GL ? 12 : 40))); // let the ground tiles catch up
      
-      await pg.screenshot({ path: join(SHOTS, kind + '.jpg'), type: 'jpeg', quality: 88, timeout: 240000 }); await WIDE(pg); await pg.evaluate(async n => { for (let i = 0; i < n; i++) { draw(0); await new Promise(r => setTimeout(r)); } }, process.env.D25_GL ? 12 : 40); await pg.screenshot({ path: join(SHOTS, kind + '-wide.jpg'), type: 'jpeg', quality: 88, timeout: 240000 }); console.log(kind, JSON.stringify(a)); }
+      await pg.screenshot({ path: join(SHOTS, kind + '.jpg'), type: 'jpeg', quality: 88, timeout: 240000 }); await WIDE(pg); await pg.evaluate(async n => { for (let i = 0; i < n; i++) { draw(0); await new Promise(r => setTimeout(r)); } }, +(process.env.D25_DRAWS || (process.env.D25_GL ? 12 : 40))); await pg.screenshot({ path: join(SHOTS, kind + '-wide.jpg'), type: 'jpeg', quality: 88, timeout: 240000 }); console.log(kind, JSON.stringify(a)); }
     for (const e of new Set(errors)) console.log('  FAIL ' + e); await browser.close(); server.close(); process.exit(errors.length ? 1 : 0);
   }
   const p25 = await open('25d'), p2d = await open('2d');

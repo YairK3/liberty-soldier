@@ -86,5 +86,7 @@ jobs:
         run: node tests/lit25.mjs
       - name: The 2.5D Tithe units
         run: node tests/tithe25.mjs
+      - name: Boss fights
+        run: node tests/bosses.mjs && node tests/boss-show.mjs && node tests/arena.mjs
       - name: 2.5D camera, falling things and boss
         run: node tests/director.mjs && node tests/falls.mjs && node tests/diapason25.mjs && node tests/escheat25.mjs
