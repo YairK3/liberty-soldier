@@ -66,11 +66,12 @@ cv.addEventListener('wheel', e => {
    50 ms cap. Ignore isolated stalls and leave headroom for explosions and camera motion. */
 const AQ = {
   buf: new Float32Array(24), n: 0, grace: 0, med: 0, fast: 0,
-  deadline: Infinity, level: 0, simpleLegs: false, glassOff: false
+  deadline: Infinity, level: 0, simpleLegs: false, glassOff: false,
+  hot: 0, wait: 6, since: 99 // seconds of overload in a row, calm needed before going up a level, seconds since the last step up
 };
 function aqReset(newMission) {
-  if (newMission) AQ.crowd = false;
-  AQ.n = AQ.fast = 0;
+  if (newMission) { AQ.crowd = false; AQ.wait = 6; }
+  AQ.n = AQ.fast = AQ.hot = 0;
   AQ.grace = newMission ? 0.45 : 0.25;
   stepDebt = 0;
 }
@@ -98,19 +99,25 @@ function autoQuality(rawDt, work) {
   AQ.med = samples[count >> 1];
   // Leave headroom for camera motion. Exclude the worst outlier and
   // cap the contribution of individual stalls to the frame budget.
-  let total = 0;
-  for (let i = 0; i < count - 1; i++) total += Math.min(samples[i], 0.1);
+  let total = 0, span = 0;
+  for (let i = 0; i < count; i++) { span += samples[i]; if (i < count - 1) total += Math.min(samples[i], 0.05); }
+  AQ.since += span;
   const slow = AQ.med > 0.032 || total > 0.029 * (count - 1) || samples[count - 3] > 0.034;
   // One change per window. Allow several seconds of headroom before probing
   // the next level up, including in the same mission.
   if (slow) {
-    AQ.fast = 0;
+    AQ.fast = 0; AQ.hot += span;
     if (AQ.level === WORLD_SCALE.length - 1) return;
+    // A burst of blasts may cost the cheap extras, but the resolution only gives way to 1.5 s of a really low frame rate.
+    if (WORLD_SCALE[AQ.level + 1] !== WORLD_SCALE[AQ.level] && (AQ.hot < 1.5 || AQ.med < 0.028)) return;
     AQ.level++;
+    if (AQ.since < 20) AQ.wait = Math.min(96, AQ.wait * 2); // the last step up didn't hold: try the next one later, so it doesn't swing back and forth
+    AQ.since = 99;
   } else {
+    AQ.hot = 0;
     AQ.fast = AQ.med < 0.020 && samples[count - 3] < 0.025 && work < 14 ? AQ.fast + count * AQ.med : 0;
-    if (AQ.fast < 6 || !AQ.level) return;
-    AQ.fast = 0;
+    if (AQ.fast < AQ.wait || !AQ.level) return;
+    AQ.fast = AQ.since = 0;
     AQ.level--;
   }
   AQ.grace = 0.15;
@@ -155,7 +162,44 @@ function footsteps(dt) {
   if (stepD > (p.sprint ? 34 : p.sneak ? 30 : 44)) { stepD = 0; AU.play('step', p.sprint ? 1.5 : p.sneak ? 0.45 : 1); }
 }
 const STEP = 1 / 60;
-let stepDebt = 0, lastT = performance.now();
+let stepDebt = 0, lastT = performance.now(), lastWork = 0;
+/* How many simulation steps a frame of dt seconds runs. Frame times of a 60 Hz display wobble by a tenth of a millisecond, and the
+   time left over can sit right on a step's edge: plain division then runs 0, 2, 0, 2 steps, which looks like stutter. So a frame
+   that lasts k steps runs k as long as the leftover stays within 3 ms of its range. Nothing is lost: the leftover is carried on. */
+function stepsDue(debt, dt) {
+  const k = Math.round(dt / STEP), left = debt - k * STEP;
+  if (k && Math.abs(dt - k * STEP) < 0.0025 && left > -0.003 && left < STEP + 0.003) return k;
+  return Math.max(0, Math.floor(debt / STEP + 1e-6));
+}
+/* Displays faster than 70 Hz (ProMotion, 144 Hz) show frames between two steps, where the camera moves and nothing else does. There
+   the soldier, his vehicle, enemies and grenades are drawn between their last two positions, and shots are drawn back along their path.
+   Only for the drawing: the real positions come back right after it. A 60 Hz display never uses this. */
+const SMOOTH = { on: false, score: 0, n: 0, w: null, o: [], px: [], py: [], pz: [], x: [], y: [], z: [], a: 1 };
+function smoothRate(rawDt) {
+  const S = SMOOTH; S.score = clamp(S.score + (rawDt < 0.0143 ? 1 : rawDt > 0.0155 ? -1 : 0), 0, 60);
+  S.on = !G.arcade && S.score > (S.on ? 15 : 45); if (!S.on) S.n = 0;
+}
+function smoothAdd(o) { const S = SMOOTH, i = S.n++; S.o[i] = o; S.px[i] = o.x; S.py[i] = o.y; S.pz[i] = o.z || 0; }
+function smoothMark() { // before the frame's last step
+  const S = SMOOTH, p = G.player; S.n = 0; S.w = G.world;
+  smoothAdd(p); if (p.mech) smoothAdd(p.mech); if (p.car) smoothAdd(p.car);
+  for (const a of G.aliens) if (!a.colo) smoothAdd(a);
+  for (const n of G.nades) smoothAdd(n);
+}
+function smoothPut() {
+  const S = SMOOTH, k = S.a = clamp(stepDebt / STEP, 0, 1); if (S.w !== G.world) S.n = 0;
+  for (let i = 0; i < S.n; i++) {
+    const o = S.o[i], x = S.x[i] = o.x, y = S.y[i] = o.y, z = S.z[i] = o.z;
+    if (Math.abs(x - S.px[i]) > 40 || Math.abs(y - S.py[i]) > 40) continue; // it was put somewhere else, it didn't walk there
+    o.x = lerp(S.px[i], x, k); o.y = lerp(S.py[i], y, k); if (z) o.z = lerp(S.pz[i], z, k);
+  }
+  for (const b of BULLETS) if (b.on && b.life < b.max) { b.x -= b.vx * STEP * (1 - k); b.y -= b.vy * STEP * (1 - k); }
+}
+function smoothBack() {
+  const S = SMOOTH, back = STEP * (1 - S.a);
+  for (let i = 0; i < S.n; i++) { const o = S.o[i]; o.x = S.x[i]; o.y = S.y[i]; if (S.z[i]) o.z = S.z[i]; }
+  for (const b of BULLETS) if (b.on && b.life < b.max) { b.x += b.vx * back; b.y += b.vy * back; }
+}
 // Single simulation authority for both solo and local team operations.
 function simulationStep() {
   G.t += STEP;
@@ -197,9 +241,10 @@ function frame(now) {
   if (G.state === 'play') {
     // Keep the existing 50 ms catch-up ceiling. Hitstop scales game time,
     // while rendering and input remain responsive between simulation ticks.
-    stepDebt += dt;
-    while (stepDebt >= STEP && G.state === 'play') {
+    stepDebt += dt; smoothRate(rawDt);
+    for (let n = SMOOTH.on ? Math.floor(stepDebt / STEP) : stepsDue(stepDebt, dt); n > 0 && G.state === 'play'; n--) {
       stepDebt -= STEP;
+      if (n === 1 && SMOOTH.on) smoothMark();
       simulationStep();
     }
     if (G.state === 'play') updateHUD(dt);
@@ -211,6 +256,7 @@ function frame(now) {
     // slow pan over the landing zone behind the menu
     G.cam.x = G.world.start.x + Math.cos(G.t * 0.1) * 200; G.cam.y = G.world.start.y + Math.sin(G.t * 0.1) * 120;
   }
+  const smooth = SMOOTH.on && G.state === 'play' && !paintingWorld; if (smooth) smoothPut();
   if (G.state === 'play' || G.state === 'over') {
     camFollow(dt);
   }
@@ -221,8 +267,10 @@ function frame(now) {
   // Terrain images invalidate the tile cache as they arrive. Wait for the opaque loader to leave.
   if (paintingWorld) return;
   AQ.deadline = fT0 + 1000 / 30 - 10; // reserve raster time before optional tile and material work
+  autoQuality(rawDt, lastWork); // before the drawing: a new resolution clears the canvas
   if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
-  autoQuality(rawDt, performance.now() - fT0);
+  if (smooth) smoothBack();
+  lastWork = performance.now() - fT0;
   syncGlass();
 }
 

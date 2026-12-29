@@ -30,8 +30,9 @@ function configureFrames(cap, showFPS) {
     const render = nextFrame, interval = 1000 / Number(cap);
     let due = 0;
     nextFrame = function capped(now) {
-      if (now < due - 0.5) { requestAnimationFrame(nextFrame); return; }
-      due = (now - due >= interval ? now : due) + interval;
+      // A display that runs a hair faster than the cap (60.1 Hz) is on time: without this it would drop a frame every few seconds.
+      if (now < due - 1) { requestAnimationFrame(nextFrame); return; }
+      due = (now < due || now - due >= interval ? now : due) + interval;
       render(now);
     };
   }
