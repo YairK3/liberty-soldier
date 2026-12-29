@@ -50,10 +50,18 @@ try {
       const s = sanitizeSave({ level: 1e12, best: 'a', samples: { c: -5, r: 'z' }, medals: { 3: 'gold', x: 'gold', 4: 'blue' }, ship: ['bridge', 'cannons'], order: { k: 'kills', goal: 'x', reward: 5 }, difficulty: -2, vol: 9 });
       out.level = s.level; out.best = s.best; out.samples = s.samples; out.medals = s.medals; out.ship = s.ship; out.order = s.order; out.diff = s.difficulty; out.vol = s.vol;
       const t = sanitizeSave(JSON.parse(JSON.stringify(sanitizeSave({ level: 7, best: 9, wins: 3, ship: { cannons: 2 }, medals: { 2: 'silver' } }))));
+      const evil = sanitizeSave({ level: null, vol: null, primary: 'constructor', melee: 'toString', armour: '__proto__', booster: 'valueOf', unlocked: ['constructor', 'laser'] });
+      out.evil = evil.level === 1 && evil.vol === 1 && evil.primary === 'rifle' && evil.melee === 'knife' && evil.armour === 'oathline' && evil.booster === 'vitals' && evil.unlocked.join() === 'laser';
+      const issued = (loadout, unlocked) => { const l = SAVE.loadout, u = SAVE.unlocked; SAVE.loadout = loadout; SAVE.unlocked = unlocked; buildActive(); const r = SAVE.loadout.join(); SAVE.loadout = l; SAVE.unlocked = u; buildActive(); return r; };
+      out.locked = issued(['strafe', 'walker'], START_UNLOCKED.slice()) === 'strafe'; out.oldKeeps = issued(['strafe', 'walker'], null) === 'strafe,walker';
+      const td = SAVE.tutDone, wn = SAVE.wins; SAVE.tutDone = false; SAVE.wins = 0; out.tut = tutDue(); SAVE.wins = 2; out.tutVet = !tutDue(); SAVE.tutDone = td; SAVE.wins = wn;
       out.roundtrip = t.level === 7 && t.best === 9 && t.wins === 3 && t.ship.cannons === 2 && t.medals[2] === 'silver';
       return out;
     });
     check(r.empty, 'null, strings and arrays give a default save');
+    check(r.evil, 'null numbers and ids named like built-in properties fall back to the defaults');
+    check(r.locked && r.oldKeeps, 'a locked stratagem is not issued, but an old save without an unlock list keeps what it had equipped');
+    check(r.tut && r.tutVet, 'the tutorial is due on a first drop, not once a mission has been won');
     check(r.level === 9999 && r.best >= r.level && r.samples.c === 0 && r.samples.r === 0, 'huge levels are clamped and bad samples become 0');
     check(JSON.stringify(r.medals) === '{"3":"gold"}', 'only valid medals survive');
     check(r.ship.bridge === 2 && r.ship.cannons === 1, 'an old array ship list becomes tiers (bridge 2, others 1)');

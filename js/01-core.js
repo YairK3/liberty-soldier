@@ -92,9 +92,10 @@ const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, controls: readControls(), level: 1
 function sanitizeSave(s) {
   const def = SAVE_DEFAULTS();
   if (!s || typeof s !== 'object' || Array.isArray(s)) s = {};
-  const num = (v, d, lo, hi) => { v = +v; return Number.isFinite(v) ? clamp(v, lo, hi) : d; };
+  const num = (v, d, lo, hi) => { v = v === '' || (typeof v !== 'number' && typeof v !== 'string') ? NaN : +v; return Number.isFinite(v) ? clamp(v, lo, hi) : d; }; // null, true and [] are damage, not 0 or 1
   const int = (v, d, lo, hi) => Math.floor(num(v, d, lo, hi));
   const str = (v, d) => (typeof v === 'string' && v.length < 40 ? v : d);
+  const id = (v, d) => (str(v, '') in {} ? d : str(v, d)); // 'constructor' and friends are found in every lookup table
   def.level = int(s.level, 1, 1, 9999);
   def.best = Math.max(def.level, int(s.best, 1, 1, 9999)); // the mission picker allows 1..best
   def.wins = int(s.wins, 0, 0, 1e9); def.kills = int(s.kills, 0, 0, 1e12); def.deaths = int(s.deaths, 0, 0, 1e9);
@@ -106,9 +107,9 @@ function sanitizeSave(s) {
   def.gfx = def.graphics.lighting === 'Off' ? 'low' : 'high';
   def.difficulty = int(s.difficulty, 1, 0, 3);
   def.diffSet = s.diffSet === true || (s.diffSet == null && (s.difficulty != null || s.level != null)); // asked once on the first launch (diffFirst); any save from before that question counts as answered
-  def.melee = str(s.melee, 'knife'); def.primary = str(s.primary, 'rifle'); def.booster = str(s.booster, 'vitals');
-  def.armour = str(s.armour, 'oathline'); // an unknown or locked id falls back to the Oath Line in armourId()
-  def.sidearm = str(s.sidearm, 'pistol'); def.nade = str(s.nade, 'frag'); // validated against SIDEARMS / THROWABLES (and unlocks) when used
+  def.melee = id(s.melee, 'knife'); def.primary = id(s.primary, 'rifle'); def.booster = id(s.booster, 'vitals');
+  def.armour = id(s.armour, 'oathline'); // an unknown or locked id falls back to the Oath Line in armourId()
+  def.sidearm = id(s.sidearm, 'pistol'); def.nade = id(s.nade, 'frag'); // validated against SIDEARMS / THROWABLES (and unlocks) when used
   def.tutDone = !!s.tutDone;
   def.wpn = {}; // weapon XP and attachments (04g-attachments.js): { id: { k: kills, a: { slot: attachment id }, cf, ci } }; ids are checked when used
   // cf = three saved slot maps and ci = the active one (0..3, 3 = stock) of the Weaponry screen (10e-weaponry.js); only kept with a valid cf
@@ -154,7 +155,7 @@ function sanitizeSave(s) {
     loadout: kitIds(k.loadout), att: kitIds(k.att)
   }));
   def.loadout = Array.isArray(s.loadout) ? s.loadout.filter(x => typeof x === 'string').slice(0, 12) : null;
-  def.unlocked = Array.isArray(s.unlocked) ? s.unlocked.filter(x => typeof x === 'string').slice(0, 200) : null;
+  def.unlocked = Array.isArray(s.unlocked) ? s.unlocked.filter(x => typeof x === 'string' && !(x in {})).slice(0, 200) : null;
   if (Array.isArray(s.ship)) { const o = {}; for (const id of s.ship) if (typeof id === 'string') o[id] = id === 'bridge' ? 2 : 1; def.ship = o; } // old saves: one-off modules become tier 1 (the old bridge already gave 90 s, tier 2)
   else if (s.ship && typeof s.ship === 'object') for (const id in s.ship) { const t = int(s.ship[id], 0, 0, 3); if (t) def.ship[id] = t; }
   const medals = s.medals && typeof s.medals === 'object' ? s.medals : {};
