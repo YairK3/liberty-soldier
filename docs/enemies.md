@@ -29,7 +29,7 @@
 | `flank` | arc round him to a free side, swings wide through his aim, waits for the others, then presses |
 | `ring` | holds a slot at `c.R` and drifts round him |
 | `support` | ranged: its own AI, from its own side |
-| `cover` | ranged: hides, steps out when it can shoot, goes back |
+| `cover` | ranged: hides within its own range of him, steps out when it can shoot, goes back; after 6 s without an attack it goes looking for him |
 | `high` | goes to the squad's high spot (height maps only) and shoots from there |
 | `hold`, `regroup`, `retreat` | stands; walks to friends; falls back 3.5 s at most, then not again for 14 s |
 
@@ -37,6 +37,6 @@
 
 **Asks.** `tactCover(a)` and `tactHighFor(sq)` queue a search; answers appear in `a.tc.cov` and `sq.high` some frames later. All searches share `TACT_LOS` = 6 sight lines a frame. Reads: `tactSoldierHigh`, `tactFacing`, `tactShaken`, `tactHurt`, `tactOpen`, `tactLoad`. Orders: `tactRetreat(a)`, `tactStrike(sq)`.
 
-**Difficulty** is `TACT_DIFF` (tokens per kind, share of flankers, cover, high ground, retreats, waiting). Easy has few tokens and no cover, height or retreats.
+**Difficulty** is `TACT_DIFF` (tokens per kind, share of flankers, cover, high ground, retreats, waiting). Easy has few tokens and no cover, height or retreats. Ranged and heavy units stand in line for a token: whoever has been ready the longest gets the next one.
 
 **Debug:** `window.__tactDebug = true` draws squads, roles, slots, cover and tokens in both views. **Test:** `node tests/enemies/tactics.mjs [flat|25d]` tests the core with the factions' policies switched off, and prints the cost of 60 units.
