@@ -125,6 +125,7 @@ function coloArmour(a, kx, ky) {
   if (r === 'head') return B.gape ? [1, 2, 'crit'] : B.state === 'rear' || B.state === 'song' ? [2, 1.8, 'crit'] : [3, 1.5, 'crit']; // the mouth: wide open while it rears, more so as the maw
   if (r === 'seg' && B.broke && B.broke[a.k]) return [1, 1.4, 'crit']; // a cracked plate: anything hurts it
   if (r === 'seg') return coloGlow(B, a.k) > 0.55 ? [2, 1.3, 'crit'] : [4, 0.5, 'hit']; // a glowing joint, or plate (plates soak half, so one blast across many segments isn't a multi-kill)
+  if (r === 'trunk') return a.br ? [1, 1.4, 'crit'] : [4, 0.5, 'hit']; // the tower above the hitboxes in 2.5D (d25Bullet)
   if (r === 'leg') return [3, 0.3, 'hit']; // the leg itself wears down in foundryLegHit
   if (r === 'gun') return [2, 1, 'hit'];
   if (r === 'body') {

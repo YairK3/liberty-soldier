@@ -207,7 +207,7 @@ function meleeAttack() {
     const a = G.aliens[NEAR[n]];
     if (a.hp <= 0 || a.emerge > 0 || a.under) continue;
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
-    if (d > m.range + a.r + p.r || (G.world.h25 && !s25Reach(a))) continue; // 2.5D: not up or down a cliff (04l)
+    if (d > m.range + (a.wide || a.r) + p.r || (G.world.h25 && !s25Reach(a))) continue; // 2.5D: not up or down a cliff (04l)
     if (d > a.r + 6 && Math.abs(angDiff(p.ang, Math.atan2(dy, dx))) > m.arc / 2) continue;
     MELEE_HITS.push(a);
   }
@@ -1216,10 +1216,11 @@ function updateAliens(dt) {
 /* the bug a non-bug bullet at (x, y) hits, or null. Piercing bullets damage every bug they touch once and keep going (returns null). */
 function bulletAlienAt(b, x, y) {
   const A = G.aliens;
+  if (V25.on && b.from !== 1 && G.colossi.length) { const c = d25Bullet(b, x, y); if (c) return c; } // the 2.5D worm is hit where it is drawn (09b-diapason25)
   queryAliens(x, y, 3 + ALIEN_REACH); // hit test is d < a.r + 3; the reach keeps a titan's edge in the query
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
-    if (a.hp > 0 && a.emerge <= 0 && !a.under && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3) && !(G.world.h25 && !s25Hits(b, a))) {
+    if (a.hp > 0 && a.emerge <= 0 && !a.under && !a.wide && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3) && !(G.world.h25 && !s25Hits(b, a))) {
       if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); const hk = damageAlien(a, b.dmg * s25Dmg(b, a), b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = hk; } } continue; }
       return a;
     }
@@ -1348,7 +1349,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     const d = Math.sqrt(d2(x, y, a.x, a.y));
-    if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
+    const ar = a.wide || a.r; if (d < r + ar) { const f = (1 - 0.5 * d / (r + ar)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
   }
   BOSS_BLAST.on = false; if (G.colossi.length) wormFeed(x, y, r, dmg); // down the Diapason's open mouth (04i-worm)
   if (G.world.h25) blastLift(x, y, r); // and light bugs that lived are thrown

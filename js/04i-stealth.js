@@ -155,7 +155,7 @@ function stealthLost() {
 /* ---------- silent takedowns ---------- */
 function tdHeavy(a) { return a.d.hvy || a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.big || a.alpha; }
 function canTakedown(a) {
-  return a.hp > 0 && !a.aggro && !a.calling && !a.d.fly && !a.under && !a.emerge && a.type !== 'titan' && !a.big && !a.alpha && (a.sus || 0) < STEALTH.tdSus;
+  return a.hp > 0 && !a.colo && !a.aggro && !a.calling && !a.d.fly && !a.under && !a.emerge && a.type !== 'titan' && !a.big && !a.alpha && (a.sus || 0) < STEALTH.tdSus;
 }
 /* called from meleeAttack for each bug the swing reaches; returns true when it handled the hit */
 function tryTakedown(a, p) {

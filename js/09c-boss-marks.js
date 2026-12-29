@@ -320,6 +320,7 @@ function mkGoesOff(z) {
   if (z.scar !== false && k !== 'light') { if (z.k === 'lane') for (let d = z.w * 0.5, i = 0; d < z.len && i < 7; d += Math.max(z.w * 0.9, z.len / 7), i++) decal(z.x + Math.cos(z.ang) * d, z.y + Math.sin(z.ang) * d, z.w * 0.55, '', 2); else if (z.k !== 'cone') decal(z.x, z.y, r * 0.7, '', k === 'dirt' && r > 40 ? 4 : 2); }
 }
 function mkCrack(z, r) { // glowing splits in the ground that cool in a second or so; L = closed outlines, wide at the root and thin at the tip
+  if (V25.on && z.own && z.own.kind === 'worm' && z.k !== 'wave') return; // the 2.5D worm tears its own (09b-diapason25), under its body and not over it
   const L = [], W0 = clamp(r / 15, 3, 7.5), jag = (x, y, a0, len, st, w, br, home) => {
     const c = [x, y], n = Math.max(3, Math.round(len / st)); let a = a0, k = 1;
     for (let i = 1; i <= n; i++) {

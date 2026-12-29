@@ -38,7 +38,7 @@ function dirShot(dt) {
     if (B.kind === 'worm') {
       if (d25Frame(B, DIR.fr)) { dirSee(B.ex, B.ey, 0, 130); dirSee(DIR.fr.x, DIR.fr.y, DIR.fr.top, 130); return DIR_K.boss; }
       if (B.dead) return 1;
-      if (B.state === 'tell') { dirSee(B.ex, B.ey, 120, 110); if (B.mode === 'arc') dirSee(B.ex + B.ux * B.d.lane, B.ey + B.uy * B.d.lane, 60, 60); else dirSee(B.ex, B.ey, 2000, 110); return B.mode === 'arc' ? DIR_K.lane : DIR_K.boss; } // where it is about to come up, before it does
+      if (B.state === 'tell') { dirSee(B.ex, B.ey, 120, 110); if (B.mode === 'arc') dirSee(B.ex + B.ux * B.d.lane, B.ey + B.uy * B.d.lane, 60, 60); else dirSee(B.ex, B.ey, B.mode === 'maw' ? 420 : 2000, B.mode === 'maw' ? 260 : 110); return B.mode === 'arc' ? DIR_K.lane : DIR_K.boss; } // where it is about to come up, before it does
       dirSee(B.x, B.y, 60, 90); return DIR_K.hunt;
     }
     if (B.kind === 'foundry') return e25Shot(B); // 09b-escheat25

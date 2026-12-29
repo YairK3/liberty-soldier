@@ -190,7 +190,7 @@ function w2Beam(p, w, d, dt) {
   let best = null, bt = L;
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.emerge > 0 || a.under) continue;
-    const ax = a.x - x0, ay = a.y - y0, t = ax * ca + ay * sa, R = a.r + 3; if (t < -R || t > bt + R) continue;
+    const ax = a.x - x0, ay = a.y - y0, t = ax * ca + ay * sa, R = (a.wide || a.r) + 3; if (t < -R || t > bt + R) continue;
     const perp = Math.abs(ax * sa - ay * ca); if (perp >= R || (G.world.h25 && !s25RayHits(a, t))) continue;
     const tt = Math.max(0, t - Math.sqrt(R * R - perp * perp)); if (tt < bt) { bt = tt; best = a; }
   }
