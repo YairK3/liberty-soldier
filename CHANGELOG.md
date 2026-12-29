@@ -12,6 +12,20 @@
 - New music, made for the game: an orchestral score for the Swarm front and a machine-like one for the Tithe front. It follows the fight: quiet while nobody hunts you, a pulse when something gets suspicious, full drums and brass when a big wave or a heavy arrives, and back to quiet when it is over. It keeps playing softly on the pause screen.
 - New mix: fights are much louder and clearer than quiet walks. Blasts push the music back for a moment, warnings cut through, far explosions arrive late and dull, sounds come from the right direction, and trenches and bases echo. When too much happens at once, the least important sounds give way.
 
+## 2026-12-29 · HUD, menus and progression
+- Weapon panel: a big health number and bar with injuries as chips, reload seconds, LAST MAG and OUT OF AMMO warnings, and tiles for grenades, stims and backpack with their keys. Vehicles and mounted guns use the same layout.
+- Stratagem panel: ready, cooling, used up and jammed look different. Typing a code hides what doesn't fit and enlarges the next arrow.
+- Alerts are ranked: danger first, then objectives, then the rest, in one place under the compass. Finishing an objective gets a proper banner that says what you earned and what comes next.
+- One clear marker for where to go, on the edge of the screen, the compass and the map. Crowded markers merge ("3 nests").
+- New minimap with the planet's real terrain, and a tactical map (hold Tab) with a suggested route, distances, danger zones and dropped samples. Click it to place a waypoint.
+- New hands-on training, about 45 one-time field tips, and pointers to the ship's screens after your first win. Switch tips off or see them again in Systems.
+- Results: your best moments, personal bests, what you missed for the next medal, your next planet, and instant retry after a loss.
+- 48 commendations in three tiers with titles, two armour trims and records, in Systems. Rank insignia, and service stars after rank 20. Old saves are credited for past progress.
+- Mission Prep shows a map of the drop zone, the enemies you will meet, the conditions and what is at stake. Squad Loadout rates your kit against the planet and can suggest one (R).
+- Pin anything locked as your goal and see its progress on every ship screen. Purchases get a short reveal. Weaponry shows a weapon's level track and its damage by armour.
+- War Table: turning planets, front lines, supply lines, medals, and a liberation animation after a win.
+- HUD size and fullscreen settings. Menus grow on large screens, and grey text is easier to read.
+
 ## 2026-12-29 · Combat feel
 - Moving: the soldier sets off at once, stops cleanly, skids when you turn round at a sprint and leans into every change. Heavy armour feels heavy, light armour quick. Steps, prints and dust come when a boot really lands.
 - Diving: a burst, then a slide on your belly in which you can already shoot. Press a direction while sliding to roll out of it; hold the dive key to stay down and shoot tighter. Dive just before a hit lands and you get a short slow moment and some stamina back.
