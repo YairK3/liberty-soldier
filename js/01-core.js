@@ -139,6 +139,8 @@ function sanitizeSave(s) {
     for (const k of Object.keys(s.elite)) if (/^[1-9]\d{1,3}$/.test(k) && +k > 10 && Number.isInteger(s.elite[k]) && s.elite[k] > 0)
       def.elite[k] = Math.min(1e6, s.elite[k]);
   def.trim = trimAllowed(def, s.trim) ? s.trim : 'issued';
+  def.pb = {}; // personal bests of one mission (10g-stats): 0 = none yet
+  for (const k of ['streak', 'blast', 'quiet', 'kills', 'clutch', 'quick']) def.pb[k] = int(s.pb && s.pb[k], 0, 0, 1e6);
   const op = s.op; // a running operation (06e-ops.js): old saves have none; a broken one is dropped
   if (op && typeof op === 'object' && Array.isArray(op.steps) && op.steps.length >= 2 && op.steps.length <= 3 && op.steps.every(x => typeof x === 'string' && x.length < 12)) {
     const n = op.steps.length, res = (Array.isArray(op.res) ? op.res : []).slice(0, n).map(v => (v ? 1 : 0)), i = int(op.i, res.length, 0, n - 1);

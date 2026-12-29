@@ -4,6 +4,7 @@ const COMBAT = (() => {
   const own = src => !!src && /^(your |a mine$|a gas explosion$|a (rover|walker) (crash|blowing up)$|ramming |the Sunder Charge$)/.test(src);
   function damage(p, src, hp, shield = 0) {
     if (!(hp > 0 || shield > 0)) return;
+    statHurt(src, hp);
     const list = p.recent || (p.recent = []);
     const t = G.time;
     // Fold consecutive ticks of the same hazard. Keep damage from earlier

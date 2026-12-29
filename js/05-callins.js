@@ -148,7 +148,7 @@ function throwBeacon() {
     if (G.falcon.uses[c.id] <= 0) { G.cd[c.id] = falconRearm(c); G.falcon.re[c.id] = 1; msg(c.name + ' rearming', '#ff9a6a'); }
   } else G.cd[c.id] = callinCd(c);
   if (c.uses) { G.uses[c.id] = (G.uses[c.id] || 0) + 1; if (usesLeft(c) <= 0) G.cd[c.id] = 0; }
-  CM.ready = null; G.stratUsed++; bark('throw');
+  CM.ready = null; G.stratUsed++; statCall(c); bark('throw');
   if (G.range?.trial === c.id) G.range.deployed = true;
   if (c.bonus) { G.bonus[c.id]--; buildActive(); }
   if (c.kind === 'nuke') { msg('NUKE INBOUND. Get clear!', '#ff5a3c'); AU.play('siren'); }
