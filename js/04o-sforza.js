@@ -6,7 +6,7 @@
      a.limp      killed stunned or by a silent takedown: the sac just drains, nothing bursts.
      a.sw        0..1 how full the sac is (drawing), a.sfG 0..1 how close you are, a.sfP phase of its pulse */
 const SF = {
-  near: 90, brace: 0.55, r: 85, dmg: 40, bug: 150,         // starts to swell, how long, blast radius, damage to you at its centre, to other bugs
+  near: 70, brace: 0.55, r: 85, dmg: 40, bug: 150,         // starts to swell, how long, blast radius, damage to you at its centre, to other bugs
   fuse: 0.16, melee: 0.5, link: 0.14,                      // from death to burst: shot, killed by hand (time to get away), set off by another one (+ distance)
   shy: 78, list: [], mine: false, chain: false, n: 0, cause: 'Sforzando burst',
 };
@@ -67,7 +67,7 @@ function sfShy(a, dt) {
   queryAliens(a.x, a.y, SF.shy + 20);
   for (let n = 0; n < nearN; n++) { const b = G.aliens[NEAR[n]]; if (b === a || b.hp <= 0 || b.r >= 25 || b.state || b.d.fly || b.under || b.colo || b.air || b.stun > 0 || b.bite > 0 || b.d.sp === a.d.sp) continue;
     const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; if (d > SF.shy) continue;
-    const f = 1500 * (1 - 0.6 * d / SF.shy) * dt; b.vx += dx / d * f; b.vy += dy / d * f; }
+    const f = 2600 * (1 - 0.6 * d / SF.shy) * dt; b.vx += dx / d * f; b.vy += dy / d * f; }
 }
 /* the burst. self: it did it on its own, so nothing it kills counts for you */
 function sfBurst(a, self) {
@@ -90,7 +90,7 @@ function sfBurst(a, self) {
   const p = G.player, dome = G.shields.some(s => d2(p.x, p.y, s.x, s.y) < s.r * s.r && d2(x, y, s.x, s.y) >= s.r * s.r);
   if (!p.dead && p.dropT <= 0 && !dome && !G.tut) { const d = Math.hypot(p.x - x, p.y - y) || 1;
     if (d < R + p.r) {
-      const low = p.diveT > 0 || p.proneT > 0 || p.jumpT > 0, dealt = SF.dmg * (1 - 0.7 * d / (R + p.r)) * (low ? 0.5 : 1) * (armourHas('lining') ? 0.5 : 1) * (h25 ? s25Cover(x, y, p.x, p.y, s25PlayerMid(p), bz) : 1), hp0 = p.hp;
+      const low = p.diveT > 0 || p.proneT > 0 || p.jumpT > 0, dealt = SF.dmg * (1 - 0.7 * Math.pow(d / (R + p.r), 1.6)) * (low ? 0.5 : 1) * (armourHas('lining') ? 0.5 : 1) * (h25 ? s25Cover(x, y, p.x, p.y, s25PlayerMid(p), bz) : 1), hp0 = p.hp;
       hurtPlayer(dealt, false, x, y, SF.cause); G.stat.bile = Math.max(G.stat.bile, 0.9);
       if (!p.dead && !p.mech && !p.car && !p.emp) { p.vx += (p.x - x) / d * 260; p.vy += (p.y - y) / d * 260;
         if (dealt >= 20 && hp0 - p.hp >= 8 && !low && !armourHas('lining')) { p.ragT = 0.5; p.ragAng = p.ang; p.rvx = (p.x - x) / d * 420; p.rvy = (p.y - y) / d * 420; p.spin = (Math.random() < 0.5 ? -1 : 1) * rand(9, 16); p.ragLand = 1; } // off your feet, as with any blast close by

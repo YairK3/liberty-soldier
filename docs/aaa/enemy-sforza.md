@@ -4,7 +4,7 @@ Swollen runner that bursts. Rules, sounds, blast and warning ring: `js/04o-sforz
 Model: `tools/bake/swarm-sforza.js`. Test: `node tests/enemies/sforza.mjs [only=flat|25d]`.
 
 ## Behaviour
-- Runs with the pack; within `SF.near` 90 units (and in sight) it digs in (`a.state` 1), shrieks, swells for `SF.brace` 0.55 s and bursts: radius 85, 40 damage at the centre,
+- Runs with the pack; within `SF.near` 70 units (and in sight) it digs in (`a.state` 1), shrieks, swells for `SF.brace` 0.55 s and bursts: radius 85, 40 damage at the centre,
   falling to 30% at the edge; half in a dive, prone or jump. Domes and Blast Lining work, walls and cliffs give cover in 2.5D.
 - A stun or being thrown calls the swelling off; a stagger holds it up.
 - Shot dead it fizzes 0.16 s (`a.doom`) and bursts where it stands: 150 damage and a shove to the bugs round it. The next Sforzando goes 0.14 s later plus its distance. Kills count for whoever set it off.
