@@ -9,8 +9,9 @@
 const TM = { none: 0, move: 1, wall: 2, hide: 3, smoke: 4 }; // move = running to its next place, wall = walks behind a Surety, hide = hurt, behind a heavy
 const TITHE = {
   SWAP: [3, 2.6, 2.3, 2],          // seconds a team moves before they swap
-  WAIT: [6, 5, 3.6, 2.6],          // longest the Shears wait for the line
-  WAVE: [6, 7, 9, 12],             // how long a wave of Shears lasts; the wait after it is the gap to push in
+  WAIT: [7, 6, 4.5, 3.5],          // longest the Shears wait for the line
+  WAVE: [6, 7, 9, 12],             // how long a wave of Shears lasts
+  REST: [5, 4, 3.2, 2.4],          // and the shortest wait after it: the gap to push in
   SUP: [0, 1.6, 1.2, 0.9],         // seconds between bursts at his last place (0 = never)
   SHELL: [9, 7, 5.5, 4.5],         // seconds between shells hurried up because he hides
   spotT: -9, beepT: 0, scanT: 0, told: null,
@@ -58,7 +59,7 @@ function titheSuppress(a, s) {
 /* ---------- the plan, every 0.4 s per squad ---------- */
 function tithePlan(s, D) {
   const M = s.mem, t = TACT.t, p = G.player, i = D.i;
-  if (M.turn === undefined) { M.turn = 0; M.swaps = 0; M.swapT = 0; M.wave = 0; M.waveT = t; M.supT = 0; M.shellT = 0; M.smokeT = 0; M.smoke = false; M.h0 = M.h1 = null; M.lb = s.b; M.ld = 330; M.broke = false; }
+  if (M.turn === undefined) { M.turn = 0; M.swaps = 0; M.swapT = 0; M.wave = 0; M.waveT = t; M.rest = 0; M.supT = 0; M.shellT = 0; M.smokeT = 0; M.smoke = false; M.h0 = M.h1 = null; M.lb = s.b; M.ld = 330; M.broke = false; }
   if (M.broke && s.n >= 6 && !tactShaken(s)) { M.broke = false; s.peak = s.n; } // friends joined: it counts anew
   if (D.retreat && tactShaken(s) && !M.broke) { M.broke = true; for (let k = 0; k < s.n; k++) if (!tdHeavy(s.m[k])) titheFallback(s.m[k]); }
 
@@ -89,8 +90,8 @@ function tithePlan(s, D) {
   const behind = M.h0 && M.h0.type === 'assessor' && titheRear(M.h0, p) || M.h1 && M.h1.type === 'assessor' && titheRear(M.h1, p);
   if (nB) {
     if (!front) { if (!M.wave || t - M.waveT > TITHE.WAVE[i]) { M.wave = 1; M.waveT = t; M.go = true; } } // on their own they don't wait
-    else if (M.wave) { if (t - M.waveT > TITHE.WAVE[i]) { M.wave = 0; M.waveT = t; } }
-    else if (!wait && s.dist < 640 && (set >= Math.min(2, front) && t - M.waveT > 1.2 || t - M.waveT > TITHE.WAIT[i] || behind || (blind > 0.8 && t - M.waveT > 1) || (i > 1 && p.reloadT > 0.5 && set))) { M.wave = 1; M.waveT = t; s.goT = -9; s.firstT = 0; M.go = true; }
+    else if (M.wave) { if (t - M.waveT > TITHE.WAVE[i]) { M.wave = 0; M.waveT = t; M.rest = TITHE.REST[i]; } }
+    else if (!wait && t - M.waveT > M.rest && s.dist < 640 && (set >= Math.min(2, front) && t - M.waveT > 1.2 || t - M.waveT > TITHE.WAIT[i] || behind || (blind > 0.8 && t - M.waveT > 1) || (i > 1 && p.reloadT > 0.5 && set))) { M.wave = 1; M.waveT = t; s.goT = -9; s.firstT = 0; M.go = true; }
   }
 
   let high = 0, bn = 0, shot = false;
