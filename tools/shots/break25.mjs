@@ -22,10 +22,10 @@ for (const lv of opt('levels', '1,2,3').split(',').map(Number)) {
           let s = Math.min(3, near(w.rocks).filter(o => !o.mark25).length) * 2 + Math.min(6, near(D.trees).length * (kase === 'fire' ? 2 : 1)) + Math.min(4, near(H).length * 0.2); if (kase === 'ice') s += t25Skin(w, r).n === 'fr-ice' ? 20 : 0; if (kase === 'column') s += /column|spire/.test(t25Skin(w, r).n) ? 20 : 0; if (kase === 'lava') { let d = 1e9; for (const c of w.cracks) for (const l of c.lines) for (let k = 0; k < l.length; k += 2) d = Math.min(d, Math.hypot(l[k] - r.x, l[k + 1] - r.y)); s += d < 160 ? 20 : 0; }
           if (s > bs) { bs = s; best = r; } }
         const c = window.SPOT = { x: best.x, y: best.y }; p.x = c.x - 170; p.y = c.y + 120; pushOut(p, p.r, 4); p.h25x = null;
-        window.CAM = () => { AQ.deadline = performance.now() + 1e7; G.aliens.length = 0; G.patrols = []; p.hp = 1e9; G.clock = 1; G.cam.x = c.x; G.cam.y = c.y - 20; G.zoom = zoom; SCALE = BASE_SCALE * VIEW_ZOOM * zoom; G.shake = 0; G.state = 'play'; };
-        window.RUN = async (s, ev = 4) => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) { CAM(); simulationStep(); CAM(); if (i % ev === ev - 1 || i > n - 4) { draw(1 / 15); ctx.gl && ctx.gl.finish && ctx.gl.finish(); if (i % 20 < ev) await new Promise(r => setTimeout(r, 0)); } } };
-        CAM(); GT.w = null; await RUN(0.5); for (let i = 0; i < 8; i++) draw(1 / 60);
-        window.SETTLE = async () => { GT.w = null; for (let i = 0; i < 12; i++) { CAM(); draw(1 / 60); await new Promise(r => setTimeout(r, 0)); let q = false; for (const t of GT.map.values()) if ((t.stale || t.pend) && t.used === GT.frame) { q = true; break; } if (!q && !GT.job && i > 3) break; } };
+        window.BRKCAM = () => { AQ.deadline = performance.now() + 1e7; G.aliens.length = 0; G.patrols = []; p.hp = 1e9; G.clock = 1; G.cam.x = c.x; G.cam.y = c.y - 20; G.zoom = zoom; SCALE = BASE_SCALE * VIEW_ZOOM * zoom; G.shake = 0; G.state = 'play'; };
+        window.RUN = async (s, ev = 4) => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) { BRKCAM(); simulationStep(); BRKCAM(); if (i % ev === ev - 1 || i > n - 4) { draw(1 / 15); ctx.gl && ctx.gl.finish && ctx.gl.finish(); if (i % 20 < ev) await new Promise(r => setTimeout(r, 0)); } } };
+        BRKCAM(); GT.w = null; await RUN(0.5); for (let i = 0; i < 8; i++) draw(1 / 60);
+        window.SETTLE = async () => { GT.w = null; for (let i = 0; i < 12; i++) { BRKCAM(); draw(1 / 60); await new Promise(r => setTimeout(r, 0)); let q = false; for (const t of GT.map.values()) if ((t.stale || t.pend) && t.used === GT.frame) { q = true; break; } if (!q && !GT.job && i > 3) break; } };
         window.NEAR25 = (L, r) => L.filter(o => Math.hypot(o.x - c.x, (o.y - c.y) * 1.3) < r);
         return [w.name, w.pal.deco, best.r | 0, t25Skin(w, best).n, 'rocks ' + w.rocks.length, 'trees near ' + NEAR25(D.trees, 260).length].join(' ');
       }, { lv, hour, kase, zoom });

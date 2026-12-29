@@ -14,7 +14,7 @@ const WX25 = { off: false, w: null, map: null, G: null, crest: [], dirty: null, 
 function wx25Rnd(a, b) { const s = WX25.seed = (WX25.seed + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; t = ((t ^ (t >>> 14)) >>> 0) / 4294967296; return a === undefined ? t : a + (b - a) * t; }
 const WX25_KIT = { // mist: its colour and how much of it by day; sand: what the wind drags along
   hive: { mist: [0.76, 0.80, 0.70], day: 0.45, sand: [0.74, 0.58, 0.40], run: 0.26 },
-  ash: { mist: [0.62, 0.57, 0.56], day: 0.5, sand: [0.50, 0.45, 0.42], run: 0.36 },
+  ash: { mist: [0.56, 0.50, 0.48], day: 0.4, k: 0.4, sand: [0.50, 0.45, 0.42], run: 0.36 },
   frost: { mist: [0.78, 0.86, 0.97], day: 0.5, sand: [0.86, 0.91, 0.98], run: 0.5 },
 };
 const wx25Kit = w => WX25_KIT[w.pal.deco] || WX25_KIT.ash;
@@ -101,7 +101,7 @@ function wx25Queue() {
   const w = G.world, kit = wx25Kit(w), S = ATM.sky, k = w.weather, deco = w.pal.deco, dens = k ? WX.dens : 0, st = isStorm(k), dark = DN.dark, lo = FX.reducedWeather; wx25Wind();
   sky25Weather('air', 1); // so the air is drawn even without fog, ash or snow about
   const calm = 1 - (st ? WX.gust : k === 'blizzard' ? 0.75 * dens : 0);
-  K.mist = (kit.day + 2.2 * S.mist + 0.25 * dark + (k === 'fog' ? 0.5 * dens : 0) + 0.35 * Math.min(1, TERR.rainK || 0)) * calm; if (K.mist > 1.35) K.mist = 1.35; for (let i = 0; i < 3; i++) K.mistC[i] = kit.mist[i];
+  K.mist = (kit.day + 2.2 * S.mist + 0.25 * dark + (k === 'fog' ? 0.5 * dens : 0) + 0.35 * Math.min(1, TERR.rainK || 0)) * calm; if (K.mist > 1.35) K.mist = 1.35; K.mist *= kit.k || 1; for (let i = 0; i < 3; i++) K.mistC[i] = kit.mist[i];
   if (!lo) { const sh = S.shaft * (1 - dark * 0.6); K.shaft = 0.95 * sh * (0.35 + 0.65 * ATM.cloudK) + 0.03 * (1 - dark) * ATM.cloudK; for (let i = 0; i < 3; i++) K.sunC[i] = S.sun[i] / 255 * (i === 2 ? 0.8 : 1); }
   if (deco === 'frost' && k !== 'blizzard' && !lo) K.aur = s25ss(0.6, 0.95, dark) * 0.7 * (0.8 + 0.2 * Math.sin(X.t * 0.23)) * (1 - 0.35 * Math.min(1, G.hz && G.hz.k === 'ion' && G.hz.on > 0 ? 1 : 0));
   K.snake = kit.run * (deco === 'frost' ? 1 : 0.9) + (st ? 0.6 * WX.gust : k === 'blizzard' ? 0.9 * dens : 0); if (TERR.rainK > 0.02) K.snake *= 1 - Math.min(1, TERR.rainK); if (k === 'fog') K.snake *= 0.35; if (deco === 'hive' && !st) K.snake *= 0.6; for (let i = 0; i < 3; i++) K.snakeC[i] = kit.sand[i];

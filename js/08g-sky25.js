@@ -297,7 +297,7 @@ void main() {
       if (Q.z < zf) { vec3 g = gm(Q.xy); float up = Q.z - g.x; if (up > -3.0) {
         if (u_mist.a > 0.0 && g.y > 0.02) { // mist lies in low ground like water, up to a level of its own, with a torn top
           vec2 p = Q.xy + vec2(-u_wd.y, u_wd.x) * g.x * 0.7 - u_drift * 0.8; float n = nz(p / 330.0 + vec2(0.0, Q.z * 0.002)).g * 0.35 + nz(p / 900.0 - u_t * 0.002).r * 0.25 + nz((p - u_drift * 0.5) / 145.0 + vec2(Q.z * 0.004, u_t * 0.006)).g * 0.4;
-          float lv = g.y * (15.0 + 40.0 * n), d = smoothstep(lv, lv * 0.35, up) * smoothstep(0.02, 0.3, g.y) * (0.03 + 1.6 * smoothstep(0.38, 0.66, n)), k = 1.0 - exp(-d * u_mist.a * (0.35 + 0.65 * eye) * ds * 0.07);
+          float lv = g.y * (15.0 + 40.0 * n), d = smoothstep(lv, lv * 0.35, up) * smoothstep(0.02, 0.3, g.y) * (0.03 + 1.6 * smoothstep(0.38, 0.66, n)), k = 1.0 - exp(-d * u_mist.a * (0.12 + 0.88 * eye) * ds * 0.07);
           acc = mix(acc, u_mist.rgb * (min(amb, u_amb * 0.55 + 0.36) * (0.62 + 0.7 * clamp(up / max(lv, 1.0), 0.0, 1.0) + 0.35 * (n - 0.5)) + u_flash * vec3(0.55, 0.6, 0.7)), k); tr *= 1.0 - k; }
         if (u_fog.a > 0.0) { vec3 F = Q; F.xy += vec2(-u_wd.y, u_wd.x) * g.x * 0.7; F.z = up * 0.6 + Q.z * 0.4; float d = fogD(F) * (1.0 + 1.2 * g.y), k = 1.0 - exp(-d * u_fog.a * eye * ds * 0.0125), e = fogD(F + vec3(u_sun.xy * 40.0, 14.0)); vec3 c = u_fog.rgb * (amb * clamp(0.72 + (d - e) * 0.3 + 0.5 * lift, 0.45, 1.2) + u_flash * vec3(0.55, 0.6, 0.7)); acc = mix(acc, c, k); tr *= 1.0 - k; } } }
       if (u_st.a > 0.0) {
