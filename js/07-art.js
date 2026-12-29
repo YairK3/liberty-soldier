@@ -1857,7 +1857,7 @@ function drawTerminal(t) {
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.font = 'bold 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(t.label, x - 10, y + 37);
   ctx.fillStyle = '#e8ecf1'; ctx.fillText(t.label, x - 11, y + 36);
   if (t.done) drawBeam(x + 12, y - 10, '120,255,170', 0.35); // data beam
-  else if (t.inside && !t.unlocked && !G.termPanel) { ctx.fillStyle = '#ffd23c'; ctx.font = 'bold 14px "Barlow Condensed", sans-serif'; ctx.fillText(usePrompt() + ' ACTIVATE UPLINK', x, y - P - 12); }
+  else if (t.inside && !t.unlocked && !G.termPanel) { wLabel(usePrompt() + ' ACTIVATE UPLINK', x, y - P - 12, '#ffd23c'); }
 }
 /* extraction: hexagonal landing pad with hazard edges, 4 floodlights and a terminal at the edge */
 function drawExtractPad(e, on) {
@@ -1876,7 +1876,7 @@ function drawExtractPad(e, on) {
   ctx.fillStyle = '#0c0f12'; ctx.fillRect(tm.x - 9, tm.y - 7, 18, 10);
   ctx.fillStyle = on ? (Math.sin(G.t * 4) > 0 ? '#ffd23c' : '#9a7a20') : '#3a3a30'; ctx.fillRect(tm.x - 8, tm.y - 6, 16, 8);
   ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(tm.x - 8, tm.y - 6, 16, 1);
-  if (on && G.extractT < 0 && !G.shuttle) { ctx.fillStyle = '#ffd23c'; ctx.font = 'bold 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('CALL EXTRACTION HERE', tm.x, tm.y - 16); }
+  if (on && G.extractT < 0 && !G.shuttle) { wLabel('CALL EXTRACTION HERE', tm.x, tm.y - 16, '#ffd23c'); }
 }
 /* the Heron dropship: shadow sweeps in, then the ship with engine glows; the ramp drops when it has landed */
 function drawHeron(s) {
@@ -1992,7 +1992,7 @@ function drawTower(t) {
   ctx.fillStyle = 'rgba(255,230,160,.8)'; ctx.beginPath(); ctx.arc(t.x + 10, t.y - 46, 3.5, 0, TAU); ctx.fill();
   if (t.flash > 0) t.flash -= 1 / 60;
   if (t.hp < t.max) bar(t.x, t.y - 66, 70, t.hp / t.max, '#ff9a3a');
-  ctx.fillStyle = '#ff9a3a'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SPORE TOWER', t.x, t.y - 74);
+  wLabel('SPORE TOWER', t.x, t.y - 74, '#ff9a3a');
 }
 function drawSamples(w, vis) {
   for (const sm of w.samples) {
@@ -2008,7 +2008,7 @@ function drawSamples(w, vis) {
     paintSampleDrop(sd);
     const pu = 0.5 + 0.5 * Math.sin(G.t * 6);
     ctx.strokeStyle = 'rgba(125,255,138,' + (0.4 + 0.5 * pu) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sd.x, sd.y, 18 + pu * 4, 0, TAU); ctx.stroke();
-    ctx.fillStyle = '#7dff8a'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SAMPLES', sd.x, sd.y - 26);
+    wLabel('SAMPLES', sd.x, sd.y - 26, '#7dff8a');
   }
   const p = G.player;
   for (const c of w.caches) { // supply caches: olive crate with a yellow stripe; E opens it
@@ -2033,7 +2033,7 @@ function drawSamples(w, vis) {
     if (!paintObj('blackbox', bb.x, bb.y, 28, 22)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bb.x - 8, bb.y - 4, 20, 14);
     ctx.fillStyle = '#16181b'; ctx.fillRect(bb.x - 10, bb.y - 7, 20, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(bb.x - 10, bb.y - 1, 20, 2); }
     ctx.fillStyle = Math.sin(G.t * 5) > 0 ? '#ff3a2a' : '#5a1410'; ctx.beginPath(); ctx.arc(bb.x + 6, bb.y - 4, 1.8, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ffd23c'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BLACK BOX', bb.x, bb.y - 14);
+    wLabel('BLACK BOX', bb.x, bb.y - 14, '#ffd23c');
   }
 }
 function drawBreaches(vis) {

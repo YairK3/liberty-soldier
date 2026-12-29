@@ -56,7 +56,7 @@ function brood25Smoke(o, f) { return o.hp < o.max * 0.5 && !(Math.sin(G.t * 23 +
 const BR25_L = { // height above the ground, label, colour, reach, size
   roost: [240, 'BELFRY', '#ff8a5a', 700, 12], tower: [158, 'SPORE TOWER', '#ff9a3a', 1e4, 12], heart: [158, 'BROOD HEART', '#ff9a6a', 600, 13], clutch: [108, 'TOLLMEN BROOD FARM', '#c8ff6a', 300, 11] };
 function drawBrood25Label(o, k) {
-  const L = BR25_L[k], y = o.y + v25Lift(groundZ(o.x, o.y) + L[0]); if (o.max && o.hp < o.max) bar(o.x, y + 8, 70, o.hp / o.max, L[2]); if (pl25Near(o, L[3])) pobLabel(L[1], o.x, y, L[2], L[4]);
+  const L = BR25_L[k], y = o.y + v25Lift(groundZ(o.x, o.y) + L[0]); const f = o.max && o.hp < o.max ? o.hp / o.max : undefined; if (f !== undefined || pl25Near(o, L[3])) pobLabel(L[1], o.x, y, L[2], f);
 }
 
 /* ---------- Belfry ---------- */
