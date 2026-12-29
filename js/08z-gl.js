@@ -243,7 +243,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
   }
   let stFmt = null;
   /* Contents a tile-based GPU would read back or write out for nothing are named: fresh(t) before a draw that covers all of t (nothing to
-     load; never right after t was resolved: ANGLE on Vulkan can put the clear before the resolve and the texture comes out black), dropStencil(t) when a pass on t ends with no clip in use (nothing to store). */
+     load; never right after t was resolved: on software ANGLE the resolved texture then came out black in some scenes), dropStencil(t) when a pass on t ends with no clip in use (nothing to store). */
   function fresh(t) { bindFbo(t); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, t.opaque ? 1 : 0); let m = gl.COLOR_BUFFER_BIT; if (t.sb && t.sbOn === (t.ms || t.fbo)) { m |= gl.STENCIL_BUFFER_BIT; gl.stencilMask(0xFF); gl.clearStencil(0); t.hasStencil = true; t.clipObj = null; } gl.clear(m); }
   const ST_ATT = [0];
   function dropStencil(t) { if (!t.hasStencil || t.clipObj || curFbo !== (t.ms || t.fbo)) return; ST_ATT[0] = stFmt ? gl.STENCIL_ATTACHMENT : gl.DEPTH_STENCIL_ATTACHMENT; gl.invalidateFramebuffer(gl.FRAMEBUFFER, ST_ATT); t.hasStencil = false; }
