@@ -312,7 +312,7 @@ function draw(dt) {
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
       if (!pod.recovery) ctx.fillText((pod.weap.def.w2 ? w2PodTxt(pod.weap, pod) : pod.weap.def.short + ' ' + (pod.weap.ammo + pod.weap.mags * pod.weap.def.mag)) + (pod.near && p.weapons[1] ? ' ' + usePrompt() : ''), pod.x, pod.y - 30);
     } else if (pod.kind === 'pack') { // a backpack waiting to be picked up
-      if (!paintPickup(pod)) {
+      if (!(pod.pack.def.drop && pod.pack.def.drop(pod)) && !paintPickup(pod)) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 8, pod.y - 6, 20, 18);
       ctx.fillStyle = '#3a5a7a'; ctx.fillRect(pod.x - 10, pod.y - 9, 20, 18); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.strokeRect(pod.x - 10, pod.y - 9, 20, 18);
       ctx.fillStyle = '#9fe8ff'; ctx.fillRect(pod.x - 4, pod.y - 3, 8, 3); }
@@ -695,10 +695,11 @@ function drawPlayer(p) {
     ctx.restore(); }
   if (PS) paintSoldierBody(p, PS, w, ra, jh); else {
   // backpack with a swaying antenna whip (a bigger, coloured one when a stratagem backpack is equipped)
-  if (p.pack) { const pc = { jump: '#5a6470', dog: '#3a5a7a', supplypack: '#4c6a4e', shieldpack: '#2e5f86', pavise: '#5c6670' }[p.pack.id]; ctx.fillStyle = pc; ctx.beginPath(); ctx.rect(-17, -9, 12, 18); ctx.fill(); soldierLit(-11, 0, 6, 9, lx, ly, 0.35); ctx.strokeStyle = 'rgba(196,218,236,.28)'; ctx.lineWidth = 1; ctx.strokeRect(-17, -9, 12, 18);
+  if (p.pack) { const pc = { jump: '#5a6470', dog: '#3a5a7a', supplypack: '#4c6a4e', shieldpack: '#2e5f86', pavise: '#5c6670' }[p.pack.id] || p.pack.def.col; ctx.fillStyle = pc; ctx.beginPath(); ctx.rect(-17, -9, 12, 18); ctx.fill(); soldierLit(-11, 0, 6, 9, lx, ly, 0.35); ctx.strokeStyle = 'rgba(196,218,236,.28)'; ctx.lineWidth = 1; ctx.strokeRect(-17, -9, 12, 18);
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-16, -3.5, 10, 1); ctx.fillRect(-16, 2.5, 10, 1);
     if (p.pack.id === 'jump') { ctx.fillStyle = '#2a2d33'; ctx.fillRect(-20, -9, 4, 6); ctx.fillRect(-20, 3, 4, 6); ctx.fillStyle = '#6a3a1c'; ctx.fillRect(-21, -8, 1.5, 4); ctx.fillRect(-21, 4, 1.5, 4);
       if (jh > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; for (const yy of [-6, 6]) { const fl2 = 10 + Math.random() * 7; const g2 = ctx.createLinearGradient(-20, 0, -20 - fl2, 0); g2.addColorStop(0, 'rgba(255,230,160,.95)'); g2.addColorStop(0.4, 'rgba(255,150,60,.7)'); g2.addColorStop(1, 'rgba(255,90,30,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(-20, yy - 2.5); ctx.lineTo(-20 - fl2, yy); ctx.lineTo(-20, yy + 2.5); ctx.closePath(); ctx.fill(); } ctx.globalCompositeOperation = go; } }
+    if (p.pack.def.draw) p.pack.def.draw(p, jh); // gear packs (05g-packs)
     if (p.pack.id === 'supplypack') { ctx.fillStyle = '#7dff8a'; ctx.fillRect(-12, -4, 2, 8); ctx.fillRect(-15, -1, 8, 2); }
     if (p.pack.id === 'shieldpack') { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(-14, -2, 6, 4); ctx.fillStyle = 'rgba(160,235,255,' + (0.3 + 0.3 * Math.sin(G.t * 5)) + ')'; ctx.fillRect(-15, -3, 8, 6); } }
   { // segmented field pack: three ribbed cells, lit tops, a yellow ID tab and side pouches

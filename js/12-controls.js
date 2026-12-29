@@ -483,6 +483,7 @@ function seatReset(p) {
 /* A single collision projection can put the player back inside a neighbouring
    rock. Retry tangential positions on contact and keep the better forward path. */
 function moveOnFoot(p, dx, dy, steer = true) {
+  if (gpkHoverMove(p, dx, dy)) return; // Heron Wing: in the air (05g-packs)
   const dist = Math.hypot(dx,dy);
   const n = Math.max(1, Math.ceil(dist/6));
   dx /= n; dy /= n;
