@@ -20,7 +20,7 @@ function navBegin() {
     for (const s of q.walls || []) walls.push(s);
     if (V25.on) for (const o of q.yard25 || []) solids.push({ x: o.x, y: o.y, r: 15 });
   }
-  for (const sh of G.shields) solids.push(sh);
+  for (const sh of G.shields) solids.push({ x: sh.x, y: sh.y, r: sh.r, full: true }); // the dome keeps the whole body out
   // Leave actual impacts to the vehicle code. A driver can still ram or be attacked.
   for (const v of G.rovers) if (!v.dead && v.deploy <= 0)
     danger.push({ x: v.x, y: v.y, r: ROVER.half + ROVER.r + 14 });
@@ -30,14 +30,16 @@ function navBegin() {
   for (const g of G.gas) danger.push(g);
 }
 
-function navBlocked(x, y, r, avoid) {
+// `pad` = spare room on top of the body: a planned way keeps 1, so it never grazes a corner the contact check would hold the body on.
+function navBlocked(x, y, r, avoid, pad = 0) {
+  const feet = Math.min(r, ROCK_FEET) + pad; r += pad; // boulders, walls and buildings stop the feet, not the wide body of a titan
   if (x < r || y < r || x > G.world.W - r || y > G.world.H - r) return true;
   if (G.world.h25 && !H25.climb && h25Solid(x, y, r - 3)) return true; // 2.5D cliffs (04j)
-  for (const b of rocksAt(x, y)) if (d2(x, y, b.x, b.y) < (b.r * .95 + Math.min(r, ROCK_FEET)) ** 2) return true;
-  for (const b of NAV.solids) if (d2(x, y, b.x, b.y) < (b.r + r) ** 2) return true;
+  for (const b of rocksAt(x, y)) if (d2(x, y, b.x, b.y) < (b.r * .95 + feet) ** 2) return true;
+  for (const b of NAV.solids) if (d2(x, y, b.x, b.y) < (b.r + (b.full ? r : feet)) ** 2) return true;
   for (const s of NAV.walls) { // fort walls run along x or y (fortWalls, 06e)
     const dx = x - clamp(x, Math.min(s.x0, s.x1), Math.max(s.x0, s.x1)), dy = y - clamp(y, Math.min(s.y0, s.y1), Math.max(s.y0, s.y1));
-    if (dx * dx + dy * dy < (r + 7) ** 2) return true;
+    if (dx * dx + dy * dy < (feet + 7) ** 2) return true;
   }
   for (const e of EMP.list) if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return true;
   if (avoid) for (const f of NAV.danger) if (d2(x, y, f.x, f.y) < (r + f.r) ** 2) return true;
@@ -48,9 +50,19 @@ function navBlocked(x, y, r, avoid) {
 // already embedded spawn free to escape, and tolerate rounding at tangencies.
 function navCheckContact(a, oldX, oldY) {
   if (G.world.h25) H25.climb = h25Over(a); // titans and leaping hunters pass cliffs (04m)
-  if (navBlocked(a.x, a.y, a.r - .01, false) && !navBlocked(oldX, oldY, a.r - .01, false)) {
-    a.x = oldX; a.y = oldY;
+  if (navBlocked(a.x, a.y, a.r, false, -.01) && !navBlocked(oldX, oldY, a.r, false, -.01)) {
+    navSlide(a);
+    if (navBlocked(a.x, a.y, a.r, false, -.01)) { a.x = oldX; a.y = oldY; }
   }
+}
+// Buildings and fort walls push a body out sideways, as boulders do. Taking the whole step back instead held anyone who grazed one for good.
+function navSlide(a) {
+  const feet = Math.min(a.r, ROCK_FEET), out = (x, y, r) => {
+    const dx = a.x - x, dy = a.y - y, dd = dx * dx + dy * dy; if (dd >= r * r || dd < 1e-4) return;
+    const k = r / Math.sqrt(dd); a.x = x + dx * k; a.y = y + dy * k;
+  };
+  for (const b of NAV.solids) out(b.x, b.y, b.r + (b.full ? a.r : feet));
+  for (const s of NAV.walls) out(clamp(a.x, Math.min(s.x0, s.x1), Math.max(s.x0, s.x1)), clamp(a.y, Math.min(s.y0, s.y1), Math.max(s.y0, s.y1)), feet + 7);
 }
 
 function navClear(a, x, y, limit, avoid) {
@@ -58,7 +70,7 @@ function navClear(a, x, y, limit, avoid) {
   const end = Math.min(len, limit), n = Math.ceil(end / 10);
   for (let i = 1; i <= n; i++) {
     const t = end * i / (len * n);
-    if (navBlocked(a.x + dx * t, a.y + dy * t, a.r + 1, avoid)) return false;
+    if (navBlocked(a.x + dx * t, a.y + dy * t, a.r, avoid, 1)) return false;
   }
   return true;
 }
@@ -80,7 +92,7 @@ function navSearch(a, tx, ty, avoid) {
       if (parent[j] !== -1 || Math.abs(j % w - i % w) > 1) continue;
       parent[j] = i;
       const x = x0 + j % w * NAV_STEP, y = y0 + Math.floor(j / w) * NAV_STEP;
-      if (navBlocked(x, y, a.r + 1, avoid)) continue;
+      if (navBlocked(x, y, a.r, avoid, 1)) continue;
       queue[tail++] = j;
       const cost = d2(x, y, tx, ty);
       if (cost < score) { score = cost; best = j; }
@@ -104,16 +116,32 @@ function boxCrossed(x0, y0, x1, y1, h) { // does the line pass through the squar
   }
   return lo < hi;
 }
-function fortRound(a, q, tx, ty) {
-  const ax = a.x - q.x, ay = a.y - q.y, gx = tx - q.x, gy = ty - q.y, h = q.R + 5 + a.r * .8, c = q.R + 14 + a.r;
-  if (!boxCrossed(ax, ay, gx, gy, h)) return null;
-  const X = i => (i === 0 || i === 3 ? -c : c), Y = i => (i < 2 ? -c : c), ends = i => !boxCrossed(X(i), Y(i), gx, gy, h); // corners in turn
-  const left = i => ends(i) ? Math.hypot(gx - X(i), gy - Y(i)) : 1e6;
-  let best = -1, cost = 1e9;
+// A boulder (or the next fort) can sit on a corner: that one is rounded further out, or left out when there is no room at all.
+// Looked up again every second, since a dome or an emplacement can come and go.
+function fortCorners(q, r, c) {
+  const kept = q.corners || (q.corners = {}), C = kept[r] || (kept[r] = { t: -1, at: [0, 0, 0, 0] }), at = C.at;
+  if (C.t >= 0 && G.clock >= C.t && G.clock < C.t + 1) return at;
+  C.t = G.clock;
   for (let i = 0; i < 4; i++) {
+    const sx = i === 0 || i === 3 ? -1 : 1, sy = i < 2 ? -1 : 1; at[i] = 0;
+    for (let o = 0; o <= 120 && !at[i]; o += 20) if (!navBlocked(q.x + sx * (c + o), q.y + sy * (c + o), r, false, 1)) at[i] = c + o;
+  }
+  return at;
+}
+function fortRound(a, q, tx, ty) {
+  const ax = a.x - q.x, ay = a.y - q.y, gx = tx - q.x, gy = ty - q.y, r = Math.min(a.r, ROCK_FEET), h = q.R + 5 + r * .8, c = q.R + 14 + r;
+  if (!boxCrossed(ax, ay, gx, gy, h)) return null;
+  const C = fortCorners(q, r, c), X = i => (i === 0 || i === 3 ? -C[i] : C[i]), Y = i => (i < 2 ? -C[i] : C[i]), ends = i => !boxCrossed(X(i), Y(i), gx, gy, h); // corners in turn
+  const left = i => C[i] && ends(i) ? Math.hypot(gx - X(i), gy - Y(i)) : 1e6;
+  const via = (i, j) => Math.hypot(X(i) - X(j), Y(i) - Y(j)) + left(j);
+  let best = -1, cost = 1e9;
+  if (a.fortQ !== q) { a.fortQ = q; a.fortI = -1; } // the corner it turned last: not back to that one the moment it is pushed a step off it
+  for (let i = 0; i < 4; i++) {
+    if (!C[i]) continue;
     const d = Math.hypot(X(i) - ax, Y(i) - ay);
-    if (d < 14 && !ends(i) || boxCrossed(ax, ay, X(i), Y(i), h)) continue; // already at this one, or it is behind the fort
-    const k = d + Math.min(left(i), 2 * c + Math.min(left((i + 1) % 4), left((i + 3) % 4))) - (X(i) * ay - Y(i) * ax > 0 ? a.side : -a.side) * 8; // a pack splits round both sides
+    if (d < 14 && !ends(i)) a.fortI = i;
+    if (a.fortI === i && d < 60 && !ends(i) || boxCrossed(ax, ay, X(i), Y(i), h)) continue; // already at this one, or it is behind the fort
+    const k = d + Math.min(left(i), via(i, (i + 1) % 4), via(i, (i + 3) % 4)) - (X(i) * ay - Y(i) * ax > 0 ? a.side : -a.side) * 8; // a pack splits round both sides
     if (k < cost) { cost = k; best = i; }
   }
   if (best < 0) { // still in the mouth of the gate: step clear of the walls first
@@ -129,9 +157,9 @@ function navFort(a, tx, ty) {
     const inA = Math.max(Math.abs(a.x - q.x), Math.abs(a.y - q.y)) < q.R, inT = Math.max(Math.abs(tx - q.x), Math.abs(ty - q.y)) < q.R;
     if (inA && inT) continue;
     if (!inA && !inT) { const c = fortRound(a, q, tx, ty); if (c) return c; continue; }
-    const nx = [0, 1, 0, -1][q.gap], ny = [-1, 0, 1, 0][q.gap], off = a.r + 12; // the gate's direction from the middle
+    const nx = [0, 1, 0, -1][q.gap], ny = [-1, 0, 1, 0][q.gap], r = Math.min(a.r, ROCK_FEET), off = r + 12; // the gate's direction from the middle
     const along = (a.x - q.x) * nx + (a.y - q.y) * ny, side = Math.abs((a.x - q.x) * ny - (a.y - q.y) * nx);
-    const lane = side < Math.max(6, 37 - a.r) && Math.abs(along - q.R) < off + 14; // in front of the opening
+    const lane = side < Math.max(6, 37 - r) && Math.abs(along - q.R) < off + 14; // in front of the opening
     const d = lane ? (inA ? q.R + off : q.R - off) : (inA ? q.R - off : q.R + off);
     FORT_VIA.x = q.x + nx * d; FORT_VIA.y = q.y + ny * d; return FORT_VIA;
   }
