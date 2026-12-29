@@ -4,6 +4,10 @@
 - New music, made for the game: an orchestral score for the Swarm front and a machine-like one for the Tithe front. It follows the fight: quiet while nobody hunts you, a pulse when something gets suspicious, full drums and brass when a big wave or a heavy arrives, and back to quiet when it is over. It keeps playing softly on the pause screen.
 - New mix: fights are much louder and clearer than quiet walks. Blasts push the music back for a moment, warnings cut through, far explosions arrive late and dull, sounds come from the right direction, and trenches and bases echo. When too much happens at once, the least important sounds give way.
 
+## 2026-12-28 · 2.5D is the normal view
+- The game now opens in the 2.5D view on every mission. The classic view straight from above is still there: Graphics, View, Top-down. Your save and progress stay as they are; if you had switched the 2.5D preview off before, pick Top-down once more.
+- 2.5D: switching planets in the briefing no longer freezes the game while the ground of each one is prepared.
+
 ## 2026-12-26 · 2.5D Tithe
 - 2.5D preview: the Tithe's troops and machines have new art made for the tilted camera. Bailiffs, Shears and Assessors walk on planted feet and aim apart from their legs, the Levy raises its rocket tubes, Liens hover over their shadow, bolts leave the real muzzles, and wrecks tumble and smoke. The Collector flies in overhead, drops troops out of its bay and leaves a burning wreck when shot down. The normal game is unchanged.
 
