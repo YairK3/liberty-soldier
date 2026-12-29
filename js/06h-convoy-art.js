@@ -218,7 +218,6 @@ function cvMarks(w) {
     if (q.k === 'block' && (q.seen || q.here)) { const b = cvBlockAt(C, q); if (cvNear(b, p, 520)) { const [x, y] = at(b, 58); if (q.armed) dkText(Math.max(0, q.armed).toFixed(1), x, y, 26, '#ff5a3c', 900); else if (!(u && u.q === q)) dkText('BLOW IT UP', x, y, 16, '#ffb070'); if (q.armed) { const [gx, gy] = at(b, 0); ctx.strokeStyle = 'rgba(255,90,50,.8)'; ctx.lineWidth = 2.5; ctx.beginPath(); groundArc(ctx, gx, gy, 105 * SCALE, 0, TAU); ctx.stroke(); } } }
     if (q.k === 'ambush' && q.foes && !q.sprung && cvNear(q, p, 620)) { const [x, y] = at(q, 26); dkText('MINES · ' + q.left + ' ENEMIES IN WAIT', x, y, 15, '#ffb070'); }
     if (q.k === 'gate' && q.seen && cvNear(q.con, p, 620) && !(u && u.q === q)) { const [x, y] = at(q.con, 60); dkText('GATE CONSOLE', x, y, 15, '#ffb070'); }
-    if (q.k === 'leak' && q.here && q.cut == null) { const [x, y] = at(cvAt(C, q.fire, CV_A), 40); if (cvNear(CV_A, p, 700)) dkText('FIRE', x, y, 18, Math.sin(t * 9) > 0 ? '#ff6a3a' : '#ffd0a0'); }
     if (q.part && !q.part.carried && cvNear(q.part, p, 520)) { const [x, y] = at(q.part, 34); dkText('SPARE WHEEL', x, y, 16, '#ffd23c'); }
   }
   if (J) { const [x, y] = at(p, 66), f = J.k === 'fix' ? C.hp / C.max : J.t / J.T; dkText(CV_JOB[J.k][1], x, y - 5, 15, '#ffd23c'); dkBar(x, y, 88, f, '#ffd23c'); }

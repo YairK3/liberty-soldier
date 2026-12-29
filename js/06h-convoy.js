@@ -92,7 +92,7 @@ function cvKeep(w) {
 /* ---------- mission start ---------- */
 function cvStart(w) {
   cvIcons(); const C = w.convoy;
-  Object.assign(C, { st: 'idle', s: CONVOY.S0, v: 0, why: '', hp: CONVOY.HP, max: CONVOY.HP, burn: 0, burns: 0, burnMax: 0, job: null, flash: 0, t: 0, seen: false, away: false, waveT: 0, idx: 0, calls: 0, dockT: 0, roll: 0, soundT: 0, pullT: 0, stuck: 0, cart: null, cartT: 0, rush: 0, pulse: null, trailT: 0, passed: 0, scanT: 0, farT: 0 });
+  Object.assign(C, { st: 'idle', s: CONVOY.S0, v: 0, why: '', hp: cvHull(), max: cvHull(), burn: 0, burns: 0, burnMax: 0, job: null, flash: 0, t: 0, seen: false, away: false, waveT: 0, idx: 0, calls: 0, dockT: 0, roll: 0, soundT: 0, pullT: 0, stuck: 0, cart: null, cartT: 0, rush: 0, pulse: null, trailT: 0, passed: 0, scanT: 0, farT: 0 });
   cvPose(C, C.s, 50, C);
   for (const q of C.stops) Object.assign(q, { done: false, seen: false, here: false, t: 0, hp: 420, left: 0, armed: 0, unlocked: false, foes: null, sprung: false, sweep: false, part: null, fit: 0, code: mxCode(q.k === 'gate' ? 5 : 4), head: 'OPEN THE TOLL GATE', label: '', open: 0, fire: 0, cut: null, pyhp: [320, 320], phase: 0 });
   C.T = [1, -1].map(v => { const T = { x: 0, y: 0, r: 34, max: C.max, dead: true, v, get hp() { return C.hp; }, hurt: d => cvHurt(C, d) }; MX.siege.push(T); return T; });
@@ -117,6 +117,8 @@ function cvHurt(C, dmg) {
   msg('Hauler on fire: put it out at its side!', '#ff5a3c'); AU.play('siren'); AU.play('boom', 0, C.x, C.y); G.shake = Math.max(G.shake, 9); addLight(C.x, C.y, 420, '255,140,60', 0.5, 1);
   storyLine(C.burns === 1 ? 'Varga: "Fire on the deck! If that reaches the reactor there is no convoy. Extinguisher is on the flank!"' : 'Oath Actual: "She is burning again, and faster. Get to her."');
 }
+const cvHull = () => Math.round(CONVOY.HP * (1 + 0.05 * Math.min(14, Math.max(0, G.level - 4))));
+const cvLvl = () => Math.min(7, lvlScale(G.level)); // later sectors already bring tougher bugs, so the waves stop growing
 const cvNear = (o, p, r) => d2(o.x, o.y, p.x, p.y) < r * r;
 const cvNext = C => C.stops.find(q => !q.done);
 const cvFace = C => C.s + CONVOY.NOSE; // where its blade is on the road
@@ -180,13 +182,13 @@ function cvWave(C, n, back) {
   for (let i = 0; i < 30; i++) {
     const a = back ? C.ang + Math.PI + rand(-0.8, 0.8) : C.ang + rand(-2.2, 2.2), d = rand(360, 480), x = C.x + Math.cos(a) * d, y = C.y + Math.sin(a) * d;
     if (!freeSpot(x, y, 40) || d2(x, y, p.x, p.y) < 240 * 240 || d2(x, y, G.world.start.x, G.world.start.y) < 200 * 200) continue;
-    startBreach(x, y, Math.max(3, n * G.diff.group * sc)); C.calls++; return true;
+    startBreach(x, y, Math.max(3, n * G.diff.group * sc * (G.diffIdx > 1 ? 1.3 : 1))); C.calls++; return true;
   }
   return false;
 }
 function cvPull(C, dt) {
   C.pullT -= dt; if (C.pullT > 0) return; C.pullT = 0.8; if (C.burn > 0 || C.st !== 'roll') return;
-  const n = 3 + Math.round(lvlScale(G.level) * 0.3) + (G.diffIdx > 1 ? 1 : 0); for (const T of C.T) siegePull(T, 560, n);
+  const n = 3 + Math.round(cvLvl() * 0.3) + (G.diffIdx > 1 ? 2 : 0); for (const T of C.T) siegePull(T, 560, n);
 }
 
 /* ---------- the stops ---------- */
@@ -244,7 +246,7 @@ function cvGuards(q, c, n, r) { // enemies that lie in wait: idle until they see
   for (let i = 0; i < n; i++) { const a = i / n * TAU, s = missionSpot(G.world, c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * 0.8, 18), b = spawnAlien(T[i % 4], s.x, s.y, false, true); if (b) { b.emerge = 0; b.hx = b.x; b.hy = b.y; b.cv = true; q.foes.push(b); } }
 }
 function cvAmbush(C, q, dt, p, alive) {
-  if (!q.foes) { if (q.done || !(d2(q.x, q.y, p.x, p.y) < 1050 * 1050 || q.s - C.s < 800) || C.st !== 'roll') return; const n = Math.max(3, Math.round((3.4 + lvlScale(G.level) * 0.3) * G.diff.group)); for (const c of q.nests) cvGuards(q, c, n, 54); q.n0 = q.foes.length; return; }
+  if (!q.foes) { if (q.done || !(d2(q.x, q.y, p.x, p.y) < 1050 * 1050 || q.s - C.s < 800) || C.st !== 'roll') return; const n = Math.max(3, Math.round((3.4 + cvLvl() * 0.3) * G.diff.group)); for (const c of q.nests) cvGuards(q, c, n, 54); q.n0 = q.foes.length; return; }
   for (const a of q.foes) if (a.hp > 0 && !a.aggro && !a.rally && d2(a.x, a.y, a.hx, a.hy) > 60 * 60) { a.wx = a.hx; a.wy = a.hy; a.wanderT = 2; }
   q.left = 0; for (const a of q.foes) if (a.hp > 0) q.left++;
   if (q.done) return;
@@ -262,7 +264,7 @@ function cvAmbush(C, q, dt, p, alive) {
 function cvPart(C, q, dt, p, alive) {
   if (q.fit > 0) { const b = q.fit; if (!C.away && C.burn <= 0) q.fit -= dt; if ((b / 1.6 | 0) !== (q.fit / 1.6 | 0)) { AU.play('acclip', 0, C.x, C.y); const z = cvSide(C, 44, 36); sparkHit(z.x, z.y, rand(-1, 1), 1, 4, 'a'); } if (q.fit <= 0) { AU.play('spinup', 0, C.x, C.y); cvPass(C, q, 'Track repaired'); } return; }
   const o = q.part; if (o.cool) o.cool = Math.max(0, o.cool - dt);
-  if (o.carried) { o.x = p.x; o.y = p.y; if (cvFlank(C, p.x, p.y) < 40 && alive) { o.carried = false; q.part = null; q.fit = CONVOY.FIT; AU.play('ram', 1, C.x, C.y); msg('The crew fits the wheel: hold them off', '#ffd23c'); cvWave(C, 4 + lvlScale(G.level) * 0.3, false); C.waveT = 30; } return; }
+  if (o.carried) { o.x = p.x; o.y = p.y; if (cvFlank(C, p.x, p.y) < 40 && alive) { o.carried = false; q.part = null; q.fit = CONVOY.FIT; AU.play('ram', 1, C.x, C.y); msg('The crew fits the wheel: hold them off', '#ffd23c'); cvWave(C, 4 + cvLvl() * 0.3, false); C.waveT = 30; } return; }
   if (alive && !p.mech && !p.car && !p.emp && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !o.cool && cvNear(o, p, 30)) { o.carried = true; msg('Drive wheel picked up: bring it to the hauler (E to drop)', '#ffd23c'); AU.play('pickup'); }
 }
 function cvTrackFx(C) { for (let i = 0; i < 14; i++) { const z = part(C.x + Math.cos(C.ang) * 40, C.y + Math.sin(C.ang) * 40 + 20, rand(-90, 90), rand(-40, 90), 1.2, rand(3, 6), '#4a4c50', 0.98); z.kind = 1; z.h = 6; z.vh = rand(80, 220); } }
@@ -308,9 +310,9 @@ function cvUpdate(w, dt, alive) {
   cvSmoke(C, dt);
   // trouble: a wave every so often on the road, quicker while it stands still
   if (!C.away && C.burn <= 0) C.waveT -= dt;
-  if (C.waveT <= 0) { const n = 3.4 + lvlScale(G.level) * 0.35, ok = cvWave(C, C.why ? n * 0.85 : n, C.why && C.why !== 'ambush' ? false : Math.random() < 0.4); C.waveT = ok ? (C.why ? 27 : 33) * G.diff.wave + rand(0, 6) : 6; }
-  if (left < 420 && !C.rush) { C.rush = 1; msg('Lighthouse in sight: last stretch!', '#ffd23c'); AU.play('siren'); storyLine('Varga: "There she is. And there they are. Everything they have left is behind us!"'); cvWave(C, 6 + lvlScale(G.level) * 0.4, true); C.waveT = 14; }
-  if (left < 200 && C.rush === 1) { C.rush = 2; cvWave(C, 6 + lvlScale(G.level) * 0.4, true); C.waveT = 60; }
+  if (C.waveT <= 0) { const n = 3.4 + cvLvl() * 0.35, ok = cvWave(C, C.why ? n * 0.85 : n, C.why && C.why !== 'ambush' ? false : Math.random() < 0.4); C.waveT = ok ? (C.why ? 27 : 33) * G.diff.wave + rand(0, 6) : 6; }
+  if (left < 420 && !C.rush) { C.rush = 1; msg('Lighthouse in sight: last stretch!', '#ffd23c'); AU.play('siren'); storyLine('Varga: "There she is. And there they are. Everything they have left is behind us!"'); cvWave(C, 6 + cvLvl() * 0.4, true); C.waveT = 14; }
+  if (left < 200 && C.rush === 1) { C.rush = 2; cvWave(C, 6 + cvLvl() * 0.4, true); C.waveT = 60; }
   if (C.cart && C.cart.hp <= 0 && !C.cartT) { C.cartT = 1; msg('Gun cart lost: the crew fits a new one at the next stop', '#ff9a6a'); }
   if (left <= 0.5 && !q) { C.st = 'dock'; C.dockT = 0; C.job = null; C.burn = 0; cvPlace(C); if (p.emp === C.cart && p.emp) leaveEmplace(p, true); AU.play('tubedrop', 0, C.x, C.y); AU.play('mechboot', 0, C.x, C.y); G.shake = Math.max(G.shake, 9); msg('Docked! Hold on while the lighthouse starts up', '#ffd23c'); storyLine('Oath Actual: "Reactor seated. Nine years dark. Come on."'); }
 }
@@ -408,7 +410,7 @@ function cvBot(w, p) {
   if (C.job) return C.job.k === 'fix' && nearestAlien(p.x, p.y, 0, 220) ? { x: C.x, y: C.y, why: 'guard', keep: 110 } : { x: p.x, y: p.y, why: C.job.k, tight: true };
   if (q && q.k === 'part' && q.part) { if (q.part.carried) return flank('wheel', false); return { x: q.part.x, y: q.part.y, why: 'fetch', tight: true }; }
   if (q && q.k === 'leak' && q.here && q.cut == null) { const s = Math.min(q.fire + 130, C.s - CONVOY.CART - 40), c = cvAt(C, s, {}); return { x: c.x, y: c.y, why: 'firebreak', tight: true, use: true }; }
-  if (q && q.seen && q.s - C.s < (window.__cvLazy ? 2 : 380) && !C.away) {
+  if (q && q.seen && q.s - C.s < 380 && !C.away) {
     if (q.k === 'block') { const b = cvBlockAt(C, q), a = Math.atan2(p.y - b.y, p.x - b.x), z = q.armed ? 210 : 66; return { x: b.x + Math.cos(a) * z, y: b.y + Math.sin(a) * z, why: 'roadblock', tight: true, use: !q.armed }; }
     if (q.k === 'gate') { const a = Math.atan2(p.y - q.con.y, p.x - q.con.x); return { x: q.con.x + Math.cos(a) * 30, y: q.con.y + Math.sin(a) * 30, why: 'gate', tight: true, use: true }; }
     if (q.k === 'ambush' && q.foes && !q.sprung) { const a = q.foes.find(a => a.hp > 0); if (a) return { x: a.x, y: a.y, why: 'scout', keep: 250 }; }
