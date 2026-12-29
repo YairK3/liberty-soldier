@@ -410,7 +410,7 @@ function pickUpWeapon(pod, i) {
 }
 function pickUpPack(pod, i) {
   if (G.pods[i] !== pod || !pod.pack || G.player.dead || G.player.dropT > 0) return;
-  const p = G.player, old = p.pack;
+  const p = G.player, old = p.pack; if (p.jumpT > 0) return; // in the air on the old one: land first (a new pack doesn't know how to finish that flight)
   p.pack = pod.pack; G.pods.splice(i, 1);
   if (old) G.pods.push({ kind: 'pack', pack: old, x: p.x + rand(-10, 10), y: p.y + rand(-10, 10), fall: 0, landed: true, used: false, life: 0 });
   msg('Equipped ' + p.pack.def.name + (p.pack.id === 'jump' || p.pack.id === 'supplypack' || p.pack.def.use ? ' (X to use)' : ''), '#4fc3ff');
