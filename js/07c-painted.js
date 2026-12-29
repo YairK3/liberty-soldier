@@ -85,12 +85,14 @@ function pimg(name) { // the loaded image or null (starts the load on first ask)
       // Ground decor (and the mud and water materials) is first drawn when a tile with it bakes, mid-mission: a canvas decodes an
       // <img> on its first draw (20-30 ms each, and img.decode() does not help a canvas). A decoded ImageBitmap draws at once, so
       // these are kept as one (im.bm, returned by pimg in place of the image; it carries naturalWidth/Height and src like one).
-      if (PAINT_BM.test(name) && !paintGpu25() && typeof createImageBitmap === 'function') {
+      if (PAINT_BM.test(name) && (!paintGpu25() || T25R.bad) && typeof createImageBitmap === 'function') {
         try { const bm = await createImageBitmap(im); if (im.retired) bm.close(); else { bm.naturalWidth = bm.width; bm.naturalHeight = bm.height; bm.src = im.src; bm.__pn = name; im.bm = bm; } } catch { /* draw the image */ }
         if (/^bones-/.test(name) && im.bm && typeof t2Shadow === 'function') t2Shadow(name, im.bm); // and its blurred shadow (built once)
       }
       if (im.retired) return;
-      im.ok = true; im.__pn = name; // its name, for the WebGL texture warm-up (glWarm in 09-render)
+      im.__pn = name; // its name, for the WebGL texture warm-up (glWarm in 09-render)
+      if (paintGpu25() && !im.bm && ART25.names && !ART25.names.has(name)) { await art25Late(im); if (im.retired) return; } // asked for in play
+      im.ok = true;
       queuePaintMip(name, im);
       if (!GT.w || !/^(gm|ground|pebbles|crater2?|lava|pool|ice|drift|resin|clumps|bones)-|^(scorch|basalt|ember|tufts)$/.test(name)) return;
       // A biome switch can finish dozens of tile textures across successive frames.
@@ -134,7 +136,7 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
     delete PT2.shadow[name];
     delete PT2.pat[name];
   }
-  if (V25.on) { pimg('scorch'); return; } // the tilted view has its own sheets (08i-art25). What it still draws flat comes on first use: 2 GB decoded stay out
+  if (V25.on) { PAINT.faction = G.faction; pimg('scorch'); return; } // the tilted view has its own sheets (08i-art25). What it still draws flat comes on first use: 2 GB decoded stay out
   for (const n of ['pebbles-' + b, 'rocks-' + b, 'nest-' + b, 'nestweb-' + b, 'scorch', 'nestglow', 'nestwebglow']) pimg(n);
   for (let v = 0; v < 3; v++) { pimg('crater2-' + b + '-' + v); }
   if (b === 'ash') pimg('rocksglow-ash');

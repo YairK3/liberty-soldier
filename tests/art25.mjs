@@ -41,6 +41,16 @@ try {
   for (const l of [7, 4]) { const h = await go(l), r = await page.evaluate(() => ({ ready: t25Ready(G.world), kit: t25KitOf(G.world) === T25_KITS.hive, total: art25Mem().total })); console.log('level ' + l + ' (hive)', h, r); assert.ok(r.ready && r.kit, 'the hive has its own ground'); assert.deepEqual(h.stray, []); assert.deepEqual(h.bad, []); assert.ok(r.total < 1229, 'under 1.2 GB: ' + r.total); }
   await go(8);
   const same = await page.evaluate(() => { const n = Object.values(PAINT.img).length; startMission(8); art25Use(G.world); return Object.values(PAINT.img).length - n; }); assert.equal(same, 0, 'restarting a mission loads nothing again');
+  // a flat sheet first asked for in play still loads, and is on the card before anything draws it
+  const late = await page.evaluate(async () => { const n = 'props-misc', t0 = performance.now(), first = pimg(n); while (!pimg(n) && performance.now() - t0 < 20000) await new Promise(r => setTimeout(r, 20)); const im = pimg(n); return { first: !!first, in: !!im, card: !!im && GLX.has(im), listed: ART25.names.has(n) }; });
+  assert.deepEqual(late, { first: false, in: true, card: true, listed: false }, 'a late flat sheet');
+  // a sheet that is missing or never arrives does not hold the drop for good, and the mission draws without it
+  await page.route(/sw25-brute-f\.webp/, r => r.abort()); await page.route(/sw25-hunter-f\.webp/, () => {});
+  const fail = await page.evaluate(async () => { for (const n in PAINT.img) if (/^sw25-/.test(n)) art25Drop(n); const max = ART25.MAX; ART25.MAX = 12; startMission(5); G.state = 'play'; let held = 0, t0 = performance.now();
+    while (dropWaiting(G.world, 0.1) && performance.now() - t0 < 60000) { held++; await new Promise(r => setTimeout(r, 100)); }
+    ART25.MAX = max; G.intro = null; G.player.dropT = 0; for (const t of ['brute', 'hunter', 'skitter']) spawnAlien(t, G.player.x + 90, G.player.y, true); for (let i = 0; i < 3; i++) draw(1 / 60);
+    return { held, left: art25Left(), bad: PAINT.img['sw25-brute-f'].bad === true }; });
+  console.log('missing sheets', fail); assert.ok(fail.held < 200, 'the drop goes ahead'); assert.ok(fail.bad && fail.left === 1);
   await page.close(); const top = await fx.open('?view=top&webgl');
   assert.equal(await top.evaluate(() => { startMission(5); return Object.keys(PAINT.img).filter(n => ART25.OWN.test(n)).length + (art25Waiting(G.world, 0.1) ? 1000 : 0); }), 0, 'top-down loads none of it');
   console.log('art25: ok');

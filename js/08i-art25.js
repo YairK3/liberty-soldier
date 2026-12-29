@@ -57,6 +57,9 @@ function art25Warm() { // everything on the list that GLX draws; also after a lo
 async function art25Pixels(im) { // decoded by a worker thread of the browser; null: GLX decodes the image itself
   try { return await createImageBitmap(await (await fetch(im.src, { cache: 'force-cache' })).blob()); } catch (e) { return null; }
 }
+async function art25Late(im) { // a sheet that is not on the list (flat art first drawn in play): on the card before anything draws it
+  if (GLX.lost) return; const bm = await art25Pixels(im); if (bm) { if (!im.retired) GLX.warm(im, bm); bm.close(); }
+}
 async function art25Pump(run) {
   const rest = ms => new Promise(r => setTimeout(r, ms)), here = () => ART25.run === run;
   while (here() && ART25.q.length) {
