@@ -677,7 +677,7 @@ TERM.add('loadout', {
   leave: () => { prepSaw(null); loStopPreview(); LO.root = null; },
   compare: tab => tab === 'squad',
   onCompare: () => loInfo(true),
-  hints: tab => tab === 'squad' ? [['R', 'Suggest kit'], ['Delete', 'Clear slot'], ['F', 'Drop']] : [['F', 'Confirm mission']],
+  hints: tab => tab === 'squad' ? [['Delete', 'Clear slot'], ['F', 'Drop']] : [['F', 'Confirm mission']],
   back: tab => { if (tab !== 'squad') return false; TERM.go('loadout', 'prep'); return true; }, // Esc: one step back
   canBack: tab => tab === 'squad',
   select: tab => tab === 'squad' ? 'Equip' : 'Select',

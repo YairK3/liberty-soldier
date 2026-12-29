@@ -207,7 +207,7 @@ function prepSuggestToggle() {
   LO.slots = s.slots; LO.active = loFirstEmpty(LO.slots); SAVE.nade = s.nade; LO.focus = null;
   AU.play('lock', 1); loCommit(); PREP.undo = undo; loRefresh();
   for (const b of LO.root.querySelectorAll('.slo-slot')) if (LO.slots[+b.dataset.slot] !== undo.slots[+b.dataset.slot]) TERM.flash(b);
-  TERM.toast('Kit set for ' + G.world.name + (s.nade !== kit.nade ? ' · Frag grenades equipped' : ''));
+  TERM.toast('Kit set' + (s.nade !== kit.nade ? ' · Frags equipped' : ''));
 }
 /* P: the presets of the Armory (12-gear: SAVE.kits), whole kits with weapons and armour */
 function prepPresets() { AU.init(); AU.play('beep', 1); G.briefTab = 'loadout'; presetMenu(); }
@@ -250,6 +250,7 @@ const PREP_MAIN = { // one line per main objective, by the glyph objRow gets; th
   evac: 'Open the shelter and walk them to the lifter', heart: 'Call a Sunder Charge and get clear', blitz: 'Find and seal every nest, fast', camp: 'Hold the field camp against every side', worm: 'Stay out of the red lane, hit the glowing joints', foundry: 'Hit the open belly and the core behind',
 };
 function prepObj(cls, icon, title, tip, tag) {
+  const many = /^(\d+) × (.+)$/.exec(title); if (many && tag) { title = many[2]; tag = many[1] + ' ' + tag.toLowerCase() + 's'; } // '2 × Redoubt' reads 'Redoubt, 2 sites'
   const w = G.world, main = !tag, sab = w.sabotage && icon === 'relay';
   return '<div class="po ' + cls + (main ? ' main' : '') + '" data-mk="' + icon + '" data-tip="' + (main ? '' : title + '&#10;') + tip + '"><i>' + objIcon(icon) + '</i><span><b>' + title + '</b>' +
     '<small>' + (main ? (sab ? 'Cut both fuses, or hold the hub' : PREP_MAIN[icon] || tip) : tag) + '</small></span></div>';
@@ -327,7 +328,7 @@ function prepFoes() {
   if (t.boss) { coloIcons(); h = '<div class="pf boss" data-tip="' + BOSS_TIP[w.colo.kind] + '"><span class="pf-i">' + objIcon(w.colo.kind) + '</span>' + pips(4) + '<b>' + COLO[w.colo.kind].name + '</b></div>'; }
   for (const u of prepUnits(w.faction, w.level, { roost: !!w.roost })) {
     const x = PREP_UNIT[u.id], i = PREP_ART.indexOf(u.id);
-    h += '<div class="pf' + (u.heavy ? ' hv' : '') + '" data-tip="' + u.name + ' · Armour ' + u.armour + (u.armour ? ' (' + PREP_PEN[u.armour].toLowerCase() + ')' : '') + (u.fly ? ' · Flies' : '') + '&#10;' + x[0] + '&#10;' + x[1] + '"><span class="pf-i"><svg viewBox="0 0 48 48">' + OBJ_ICON[w.faction === MACH_ID ? 'fab' : 'cantor'] + '</svg><i class="pf-p" style="--i:' + i + ';--n:' + (PREP_ART.length - 1) + '"></i></span>' + pips(u.armour) + '<b>' + u.name.replace('Bile ', '').replace('Assessor Prime', 'Prime') + '</b></div>';
+    h += '<div class="pf' + (u.heavy ? ' hv' : '') + '" data-tip="' + u.name + ' · Armour ' + u.armour + (u.armour ? ' (' + PREP_PEN[u.armour].toLowerCase() + ')' : '') + (u.fly ? ' · Flies' : '') + '&#10;' + x[0] + '&#10;' + x[1] + '"><span class="pf-i"><svg viewBox="0 0 48 48">' + OBJ_ICON[w.faction === MACH_ID ? 'fab' : 'cantor'] + '</svg><i class="pf-p" style="--i:' + i + ';--n:' + (PREP_ART.length - 1) + '"></i></span>' + pips(u.armour) + '<b' + (u.name.length > 8 ? ' class="ln"' : '') + '>' + u.name.replace('Bile ', '').replace('Assessor Prime', 'Prime') + '</b></div>';
   }
   return '<div class="pf-row">' + h + '</div>';
 }
@@ -359,7 +360,7 @@ function prepStakeHtml() {
   return '<div class="t-panel slo-kit ps">' + TERM.div('At stake', best ? 'Best: ' + best : 'No medal yet') +
     '<ul class="ps-m">' + row('gold', 'No deaths, under ' + fmtTime(m.gold)) + row('silver', '2 deaths at most, under ' + fmtTime(m.silver)) + row('bronze', 'Get out alive') + '</ul>' +
     (i >= 0 ? '<p class="ps-w' + (open ? ' on' : '') + '">' + warStepText(W, P, i) + '</p>' : '') +
-    '<p class="ps-s" data-tip="Pick them up and get out alive to bank them. Caches and sites hold more"><span>Samples on the ground</span><b>' + sc + TERM.glyph('sample-c') + (sr ? sr + TERM.glyph('sample-r') : '') + '</b></p></div>';
+    '<p class="ps-s" data-tip="Pick them up and get out alive to bank them. Caches and sites hold more"><span>Samples on the ground</span><b><span>' + sc + TERM.glyph('sample-c') + '</span>' + (sr ? '<span>' + sr + TERM.glyph('sample-r') + '</span>' : '') + '</b></p></div>';
 }
 function prepStoryHtml() { // one line of the campaign's story, under the planet
   const w = G.world, s = w.faction === MACH_ID ? titheIntel(w.level) : storyIntel(), m = /^([^:]+): "(.*)"$/.exec(s) || ['', '', s];
