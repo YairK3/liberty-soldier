@@ -290,6 +290,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   w2Lights(L, E);
   gearRun('lights', L, E, vis); // gear packs (02c)
   machLights(L, E, vis);
+  specialsDraw('lights', L, E, vis);
   codaLights(L, E, vis);
   dnLights(L, E, lg, gg, amb, w, vis); // night extras and flares (08b-daynight)
   if (!V25.on) { const e = w.extract; if (G.phase === 'exfil') for (let k = 0; k < 6; k += 1.5) { const a = (k | 0) / 6 * TAU; L(e.x + Math.cos(a) * 88, e.y + Math.sin(a) * 88, 110, '255,240,200', 0.5); E(e.x + Math.cos(a) * 88, e.y + Math.sin(a) * 88, 8, '255,250,220', 1); }
@@ -306,7 +307,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (a.d.coda) { if (vis(a.x, a.y, 80)) codaLight(a, L, E); continue; }
     if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40)) continue;
     const hx = a.x + Math.cos(a.ang) * a.r * 1.1, hy = a.y + Math.sin(a.ang) * a.r * 1.1;
-    if (PGR && pBugOk(a.type)) { if (a.type === 'spitter') L(a.x, a.y, 60, '190,200,60', 0.15); if (a.stun > 0 && !blaDown(a)) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
+    if ((PGR && pBugOk(a.type)) || (a.d.sp && a.d.sp.lights)) { if (a.type === 'spitter') L(a.x, a.y, 60, '190,200,60', 0.15); if (a.stun > 0 && !blaDown(a)) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
     E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', a.stalk && !stalkerSeen(a) ? 0.25 : 0.75); // a cloaked Stalker only shows faint eyes
     if (a.type === 'spitter') { L(a.x, a.y, 70, '255,170,40', 0.35); E(a.x - Math.cos(a.ang) * a.r * 0.8, a.y - Math.sin(a.ang) * a.r * 0.8, 26, '255,178,30', 0.55); }
     if (a.stun > 0 && !blaDown(a)) L(a.x, a.y, 50, '120,200,255', 0.5);
