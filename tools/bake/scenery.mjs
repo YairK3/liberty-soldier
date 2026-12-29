@@ -25,7 +25,7 @@ page.on('pageerror', e => { console.error('[pageerror]', e.message); process.exi
 await page.route('http://bake.local/**', async route => {
   const u = new URL(route.request().url()); let p = decodeURIComponent(u.pathname);
   if (p === '/' || p === '/index.html') return route.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' });
-  const file = p.startsWith('/src/') ? join(SRC, p.slice(5)) : p.startsWith('/painted/') ? join(OUT, p.slice(9)) : join(HERE, p);
+  const file = p.startsWith('/src/') ? join(SRC, p.slice(5)) : p.startsWith('/painted/') ? join(OUT, p.slice(9)) : p.startsWith('/prev/') ? join(PREV, p.slice(6)) : join(HERE, p);
   try { route.fulfill({ contentType: types[extname(file)] || 'application/octet-stream', body: await readFile(file) }); } catch { route.fulfill({ status: 404, body: '' }); }
 });
 let bytes = 0, files = 0;
