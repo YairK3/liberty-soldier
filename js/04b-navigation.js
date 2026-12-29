@@ -22,13 +22,15 @@ function navBegin() {
   for (const g of G.gas) danger.push(g);
 }
 
-function navBlocked(x, y, r, avoid) {
-  if (x < r || y < r || x > G.world.W - r || y > G.world.H - r) return true;
-  if (G.world.h25 && !H25.climb && h25Solid(x, y, r - 3)) return true; // 2.5D cliffs (04j)
-  for (const b of rocksAt(x, y)) if (d2(x, y, b.x, b.y) < (b.r * .95 + r) ** 2) return true;
-  for (const b of NAV.solids) if (d2(x, y, b.x, b.y) < (b.r + r) ** 2) return true;
-  for (const e of EMP.list) if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return true;
-  if (avoid) for (const f of NAV.danger) if (d2(x, y, f.x, f.y) < (r + f.r) ** 2) return true;
+function navBlocked(x, y, r, avoid) { // runs for every step of every probe: plain loops and products
+  const w = G.world;
+  if (x < r || y < r || x > w.W - r || y > w.H - r) return true;
+  if (w.h25 && !H25.climb && h25Solid(x, y, r - 3)) return true; // 2.5D cliffs (04j)
+  const rocks = rocksAt(x, y), solids = NAV.solids, E = EMP.list;
+  for (let i = 0; i < rocks.length; i++) { const b = rocks[i], q = b.r * .95 + r; if (d2(x, y, b.x, b.y) < q * q) return true; }
+  for (let i = 0; i < solids.length; i++) { const b = solids[i], q = b.r + r; if (d2(x, y, b.x, b.y) < q * q) return true; }
+  for (let i = 0; i < E.length; i++) { const e = E[i]; if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return true; }
+  if (avoid) for (let i = 0; i < NAV.danger.length; i++) { const f = NAV.danger[i], q = r + f.r; if (d2(x, y, f.x, f.y) < q * q) return true; }
   return false;
 }
 
