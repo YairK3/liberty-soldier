@@ -41,7 +41,7 @@ function e25Ready() { return is25d() && E25.ok && P25.on && paintOn() && pl25Ok(
 const e25Ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 /* drawing state of one boss, made on first use */
 function e25St(B) { return B.e25 || (B.e25 = { y: pl25Yaw(B.ang, 24), y0: 0, yt: 1, a: B.ang, dz: 0, sx: 0, sy: 0, vz: 0, op: 0, wake: -1, dir: 1, up: [0, 0, 0, 0], hop: {}, top: {}, legs: [{}, {}, {}, {}], smk: 0, hit: false, kick: 0,
-  dzs: 0, hx: 0, hy: 0, jx: 0, jy: 0, jvx: 0, jvy: 0, tx: 0, ty: 0, tvx: 0, tvy: 0, ru: 0, kn: 0, kv: 0, bk: [0, 0, 0, 0], drag: [null, null, null, null], bon: 0, btl: 0, hot: 0, burn: 0, ph: 1, surge: 0, mz: [0, 0, 0], al: 1, fr: 0, chl: [0, 0, 0], scx: 1e9, scy: 0, bi: 0, bv: 1 }); }
+  dzs: 0, hx: 0, hy: 0, jx: 0, jy: 0, jvx: 0, jvy: 0, tx: 0, ty: 0, tvx: 0, tvy: 0, ru: 0, kn: 0, kv: 0, bk: [0, 0, 0, 0], drag: [null, null, null, null], bon: 0, btl: 0, hot: 0, burn: 0, ph: 1, surge: 0, mz: [0, 0, 0], al: 1, fr: 0, chl: [0, 0, 0], scx: 1e9, scy: 0, bi: 0, bv: 1, lowA: 1, topA: 1, lgA: 1, gh: 0 }); }
 
 /* ---------- pose ---------- */
 const E25L = [0, 1, 2, 3].map(() => ({ hx: 0, hy: 0, hz: 0, kx: 0, ky: 0, kz: 0, ax: 0, ay: 0, az: 0, yt: 0, pt: 0, ys: 0, ps: 0, fy: 0, out: 0 }));
@@ -96,7 +96,7 @@ function e25Limb(name, x, y, h, yaw, pit) {
 function e25See(o, x, y, r, h) { const a = v25Fade(o, x, y, r, h), m = V25.FADE_A; return clamp(0.13 + (a - m) / (1 - m) * 0.87, 0.13, 1); } // fainter than a rock would get: up to four parts of it stand in front of one another
 function e25DrawLeg(i, B) {
   const S = e25St(B), L = e25Leg(B, i), f = S.legs[i];
-  pl25Begin(L.ax, L.ay, 0); PL25.a = B.dead ? S.al : S.bk[i] > 0 ? e25See(f, (L.ax + L.hx) / 2, Math.max(L.ay, L.hy), Math.abs(L.ax - L.hx) / 2 + 40, 250) : e25See(f, L.ax, L.ay, 42, 300); if (PL25.shade) PL25.a = S.al; const fl = B.legs[i].flash > 0 && !B.dead ? 0.35 : 0;
+  pl25Begin(L.ax, L.ay, 0); PL25.a = B.dead ? S.al : S.bk[i] > 0 ? e25See(f, (L.ax + L.hx) / 2, Math.max(L.ay, L.hy), Math.abs(L.ax - L.hx) / 2 + 40, 250) : e25See(f, L.ax, L.ay, 42, 300); S.lgA = Math.min(S.lgA, PL25.a); if (PL25.shade) PL25.a = S.al; const fl = B.legs[i].flash > 0 && !B.dead ? 0.35 : 0;
   PL25.fl = fl; pl25Cell('e25-foot', pl25Yaw(L.fy, 16), 0, 0, L.up, null, E25.K);
   e25Limb('e25-shin', L.kx, L.ky, L.kz, L.ys, L.ps); e25Limb('e25-thigh', L.hx, L.hy, L.hz, L.yt, L.pt); pl25End(); PL25.fl = 0;
 }
@@ -158,12 +158,18 @@ function e25Ground(B, vis) { // queues everything; true = drawn in 2.5D
   const x = w2sx(B.x), r = (B.dead ? 1150 : 330) * SCALE, y = w2sy(B.y, groundZ(B.x, B.y)); if (x < -r || x > VW + r || y < -330 * SCALE || y > VH + E25.TOP * V25.KZ * SCALE) return true;
   if (B.dead && B.deadT >= E25.HIT) { V25Q.add(B.y, e25DrawWreck, 0, B); V25Q.add(B.y + 26, e25DrawWreck, 1, B); return true; }
   for (let i = 0; i < 4; i++) { const L = e25Leg(B, i); V25Q.add(L.out < 0 ? Math.min(L.key, B.y - 1) : Math.max(L.key, B.y + 1), e25DrawLeg, i, B); }
-  V25Q.add(B.y, e25DrawBody, B); return true;
+  V25Q.add(B.y, e25DrawBody, B); S.lgA = 1; if (!B.dead) V25Q.add(B.y + 260, e25Ghost, B); return true;
+}
+/* Several faded parts in front of the soldier still add up to a wall, so he is drawn once more on top of them, faintly at first and then clearly */
+function e25Ghost(B) {
+  const p = G.player, S = B.e25, u = clamp((1 - Math.min(S.lowA, S.topA, S.lgA)) / 0.6, 0, 1); S.gh = p.dead || p.dropT > 0 ? 0 : u * 0.85; if (PL25.shade || S.gh < 0.03) return;
+  const n = PL25.gn; ctx.save(); ctx.globalAlpha = S.gh; drawPlayer(p); ctx.restore(); PL25.gn = n; // his lights are in the bloom map already
 }
 function e25Air(B, vis) { // smoke above everything, then the marks
   if (!e25Ready()) return false; void vis; if (!FX.smokeMask) buildBlastSprites(); const g = ctx; if (D25.chunk) d25DrawDebris();
+  const p = G.player, px = p.dead ? null : w2sx(p.x), py = p.dead ? 0 : w2sy(p.y, groundZ(p.x, p.y) + 30); // puffs that would hide the soldier thin out
   for (const q of E25.SM) { const k = q.t / q.life, s = q.s * (0.5 + 1.3 * Math.sqrt(k)), x = w2sx(q.x), y = w2sy(q.y, q.h); if (x < -s * SCALE || x > VW + s * SCALE || y < -s * SCALE || y > VH + s * SCALE) continue;
-    g.save(); v25Up(g, q.x, q.y, q.h); g.rotate(q.a + k * q.w); g.globalAlpha = q.al * Math.min(1, k * 7) * Math.pow(1 - k, 1.2); g.drawImage(smokeSprite(q.c, q.v % FX.smokeMask.length), -s, -s, s * 2, s * 2); g.restore(); }
+    g.save(); v25Up(g, q.x, q.y, q.h); g.rotate(q.a + k * q.w); g.globalAlpha = q.al * Math.min(1, k * 7) * Math.pow(1 - k, 1.2) * (px == null ? 1 : lerp(0.12, 1, clamp((Math.hypot(x - px, y - py) / SCALE - s * 0.55) / (s * 0.5 + 20), 0, 1))); g.drawImage(smokeSprite(q.c, q.v % FX.smokeMask.length), -s, -s, s * 2, s * 2); g.restore(); }
   g.globalAlpha = 1; if (!B.dead) e25Marks(B); return true;
 }
 /* brackets on what is worth shooting right now: the chin gun, the legs that can still be broken, the open belly, the furnace core while you
