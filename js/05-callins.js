@@ -424,6 +424,7 @@ function interact() {
     if (pod.landed && pod.kind === 'weapon' && d2(p.x, p.y, pod.x, pod.y) < 42 * 42) { pickUpWeapon(pod, i); return; }
     if (pod.landed && pod.kind === 'pack' && d2(p.x, p.y, pod.x, pod.y) < 42 * 42) { pickUpPack(pod, i); return; }
   }
+  evacWhistle(); // civilians nearby: hold or run (06c)
 }
 
 /* Cache contents are visible in drawCacheQuote before E is pressed. */
