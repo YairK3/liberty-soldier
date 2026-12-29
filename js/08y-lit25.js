@@ -123,6 +123,18 @@ float march(vec3 P, vec3 D, float far, int steps, float j) {
   }
   return sh;
 }
+// the same toward a low sun or the moon (08k), over a longer way; what is off screen throws nothing, so shadows fade toward the edge
+float marchSun(vec3 P, vec3 D, float far, float j) {
+  float sh = 1.0;
+  for (int i = 0; i < 16; i++) {
+    float u = (float(i) + j) / 16.0, t = 3.0 + far * u * u; vec3 Q = P + D * t; vec2 dv = proj(Q);
+    float ed = min(min(dv.x, dv.y), min(u_res.x - dv.x, u_res.y - dv.y)); if (ed < 1.0) break;
+    vec4 s = NH(dv); float d = s.b / max(s.a, 0.004) * u_hmax - Q.z;
+    if (s.a > 0.5 && d > 3.0 + t * 0.02 && d < 110.0) sh = min(sh, 1.0 - clamp((d - 3.0 - t * 0.02) / (3.0 + t * 0.06), 0.0, 1.0) * min(1.0, ed / 60.0));
+    if (sh < 0.02) break;
+  }
+  return sh;
+}
 // the surface seen at a pixel: normal (world), height, coverage, position
 struct Surf { vec3 N, P; float a, h; };
 Surf surf(vec2 dev) {
@@ -137,6 +149,7 @@ Surf surf(vec2 dev) {
 /* Shadows of the up to 4 brightest lights, one per channel, at half size. Neighbouring pixels start their steps at 16 different places (a 4x4
    pattern) and LIT25_FS averages exactly that block, so a small thing high up (a body, a flyer) casts one soft whole shadow instead of dots. */
 const LIT25_SH = LIT25_GLSL + `
+uniform vec4 u_lk; uniform vec3 u_ls;
 void main() {
   vec2 px = floor(gl_FragCoord.xy), q = mod(px, 4.0), f = px * 2.0 + 1.0; Surf S = surf(vec2(f.x, u_res.y - f.y));
   vec2 b = mod(q, 2.0), c = floor(q * 0.5); float j = (4.0 * (2.0 * b.x + 3.0 * b.y - 4.0 * b.x * b.y) + 2.0 * c.x + 3.0 * c.y - 4.0 * c.x * c.y + 0.5) / 16.0;
@@ -144,10 +157,12 @@ void main() {
   for (int i = 0; i < 4; i++) { if (i >= u_ns || u_LC[i].w < 0.5) break;
     vec3 Dv = u_LP[i].xyz - S.P; float d = length(Dv); if (d >= u_LP[i].w || dot(S.N, Dv) <= -0.15 * d) continue;
     r[i] = march(S.P + S.N * 2.5, Dv / max(d, 0.001), min(d, 300.0), 14, j); }
+  if (u_lk.z > 0.01 && dot(S.N, u_ls) > -0.1) r.a = marchSun(S.P + S.N * 3.0, u_ls, 420.0, j); // the hour's sun has the last channel
   o = r;
 }`;
 const LIT25_FS = LIT25_GLSL + `
 uniform sampler2D u_lm, u_sh; uniform float u_lmOn, u_sunK, u_spec, u_live; uniform vec3 u_sun; uniform int u_n, u_dbg;
+uniform vec4 u_lk; uniform vec3 u_ls, u_ll, u_lh, u_lg; uniform vec4 u_lr; // 08k-light25: on, shading, live shadows, darkness; sun, its light, shade / light, gain, rim (w: colour taken out of the ground)
 // the 4x4 block of the shadow buffer around this pixel (four bilinear reads on texel corners), without what lies at another height
 vec4 shadows(float h) {
   vec2 c = floor(gl_FragCoord.xy * 0.5 + 0.5), sz = vec2(textureSize(u_sh, 0)); vec4 s = vec4(0.0); float w = 0.0;
@@ -167,8 +182,17 @@ void main() {
   float flat0 = ambK + (1.0 - ambK) * u_sun.z;
   float shape = u_live > 0.5 ? clamp(base / flat0, 0.0, 1.6) : 1.0; // baked sun: the colour art already has it
   vec3 lm = u_lmOn > 0.5 ? texture(u_lm, gl_FragCoord.xy / u_res).rgb : vec3(1.0);
-  vec3 light = lm * shape, pts = vec3(0.0), spec = vec3(0.0);
-  vec4 SH = u_ns > 0 ? shadows(S.h) : vec4(1.0);
+  vec3 light = lm * shape, pts = vec3(0.0), spec = vec3(0.0), rim = vec3(0.0);
+  vec4 SH = u_ns > 0 || u_lk.z > 0.01 ? shadows(S.h) : vec4(1.0);
+  if (u_lk.x > 0.5) { // the sky's share of the light map turns into sun and shade; what lamps and fires added on top stays, softer on pale ground
+    alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.6, 0.1))), u_lr.w * (1.0 - 0.8 * S.a) * (1.0 - smoothstep(0.75, 0.95, max(alb.r, alb.g)))); // not lava and other bright things
+    vec3 sky = min(lm, u_ll), ex = lm - sky; float nl = dot(N, u_ls), sun = mix(1.0, SH.a, u_lk.z);
+    float w = mix(1.0, clamp((nl + 0.12) / (u_ls.z + 0.12), 0.0, 1.0), u_lk.y) * sun;
+    light = sky * mix(u_lh, u_lg * (1.0 + 0.5 * u_lk.y * max(nl - u_ls.z, 0.0)), w) + ex / (1.0 + 0.7 * dot(alb, vec3(0.3, 0.6, 0.1)) * u_lk.w);
+    float fr = 1.0 - max(dot(N, C), 0.0);
+    light = mix(light, vec3(dot(light, vec3(0.3, 0.6, 0.1))), 0.3 * S.a); // what stands keeps more of its own colour than the ground
+    rim = u_lr.rgb * fr * fr * smoothstep(-0.1, 0.6, nl) * sun * S.a * (0.3 + 1.4 * alb);
+  }
   for (int i = 0; i < 24; i++) {
     if (i >= u_n) break;
     vec4 LP = u_LP[i], LC = u_LC[i];
@@ -185,7 +209,7 @@ void main() {
   float knee = mix(2.4, 1.05, S.a), pm = max(pts.r, max(pts.g, pts.b)), sm = max(spec.r, max(spec.g, spec.b));
   if (pm > 0.001) pts *= knee * (1.0 - exp(-pm / knee)) / pm;
   if (sm > 0.001) spec *= 0.8 * (1.0 - exp(-sm / 0.8)) / sm;
-  vec3 col = alb * (light + pts) + spec * u_spec * alb.g * 2.0;
+  vec3 col = alb * (light + pts) + spec * u_spec * alb.g * 2.0 + rim;
   float cm = max(col.r, max(col.g, col.b)); // and what is left above 0.7 is squeezed with its hue kept
   if (cm > 0.7 && pm > 0.001) col *= mix(1.0, (0.7 + 0.3 * (1.0 - exp(-(cm - 0.7) / 0.3))) / cm, min(1.0, pm * 4.0) * S.a);
   if (u_dbg == 1) col = NH(floor(dev)).rgb * vec3(1.0, 1.0, 4.0);
@@ -200,21 +224,21 @@ function lit25Pass(lm, target) {
   const T = target || GLX.main, cam = LIT25.cam, P = LIT25.arrP, Cc = LIT25.arrC;
   // brightest first, so the shadowed ones and the ones kept when there are too many are the ones that matter
   const L = LIT25.L.slice(0, LIT25.n).sort((a, b) => (b.sh - a.sh) * 1e6 + b.w - a.w), n = Math.min(L.length, LIT25.MAXL);
-  let ns = 0;
+  let ns = 0; const cast = typeof l25Cast === 'function' ? l25Cast() : 0, msh = cast > 0.01 ? LIT25.MAXSH - 1 : LIT25.MAXSH; // 08k: the hour's long shadows take a channel
   for (let i = 0; i < n; i++) { const l = L[i]; P[i * 4] = l.x; P[i * 4 + 1] = l.y; P[i * 4 + 2] = l.h; P[i * 4 + 3] = l.rad;
-    Cc[i * 4] = l.r / 255 * l.a; Cc[i * 4 + 1] = l.g / 255 * l.a; Cc[i * 4 + 2] = l.b / 255 * l.a; Cc[i * 4 + 3] = l.sh && ns < LIT25.MAXSH ? (ns++, 1) : 0; }
+    Cc[i * 4] = l.r / 255 * l.a; Cc[i * 4 + 1] = l.g / 255 * l.a; Cc[i * 4 + 2] = l.b / 255 * l.a; Cc[i * 4 + 3] = l.sh && ns < msh ? (ns++, 1) : 0; }
   const sun = lit25ToWorld(LIT25.sunView), sn = Math.hypot(...sun);
   const inputs = [['u_nh', LIT25.nh, 'near']]; if (lm) inputs.push(['u_lm', lm, 'lin']); else inputs.push(['u_lm', LIT25.nh, 'near']);
   const common = (gl, U) => {
     gl.uniform2f(U.u('u_res'), T.width, T.height); gl.uniform2f(U.u('u_o'), cam.ox, cam.oy); gl.uniform1f(U.u('u_k'), cam.k);
     gl.uniform1f(U.u('u_sy'), V25.KY); gl.uniform1f(U.u('u_hz'), V25.KZ); gl.uniform1f(U.u('u_hmax'), LIT25.HMAX);
-    gl.uniform1i(U.u('u_ns'), ns); gl.uniform4fv(U.u('u_LP'), P); gl.uniform4fv(U.u('u_LC'), Cc);
+    gl.uniform1i(U.u('u_ns'), ns); gl.uniform4fv(U.u('u_LP'), P); gl.uniform4fv(U.u('u_LC'), Cc); if (typeof l25Set === 'function') l25Set(gl, U, cast);
   };
-  if (ns) { // their shadows first, at half size
+  if (ns || cast > 0.01) { // their shadows first, at half size
     const w = Math.ceil(T.width / 2), h = Math.ceil(T.height / 2); if (!LIT25.sh || LIT25.sh.width !== w || LIT25.sh.height !== h) { if (LIT25.sh) LIT25.sh.destroy(); LIT25.sh = GLX.surface(w, h); }
     if (!GLX.pass(LIT25.sh, LIT25_SH, [['u_nh', LIT25.nh, 'near']], common)) return false;
   }
-  inputs.push(['u_sh', ns ? LIT25.sh : LIT25.nh, 'lin']);
+  inputs.push(['u_sh', ns || cast > 0.01 ? LIT25.sh : LIT25.nh, 'lin']);
   return GLX.pass(T, LIT25_FS, inputs, (gl, U) => {
     common(gl, U);
     gl.uniform1f(U.u('u_lmOn'), lm ? 1 : 0); gl.uniform1f(U.u('u_live'), LIT25.sunBaked ? 0 : 1); gl.uniform1f(U.u('u_sunK'), LIT25.sunK); gl.uniform1f(U.u('u_spec'), LIT25.spec);

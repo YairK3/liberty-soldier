@@ -1,6 +1,7 @@
 /* Hive planet (2.5D): grass, ferns, broad-leaved plants, reeds and trees, seen from the tilted camera and lit by the 2.5D sun.
    Run: node tools/bake/scenery.mjs hiveflora25 [only=grass,plant,fungus,tree] [k=0,3] ss=2 prev=/tmp/t25/hive out=<repo>/assets/painted/t25, then t25-table.mjs
      hv-grass.*  12 tufts;  hv-plant.*  12: 0-4 ferns, 5-8 broad leaves, 9-11 reeds;  hv-tree.*  8: 0-3 dead and mossy, 4-6 with leaves, 7 a fallen trunk;
+     hv-cover.*  12 mats of ground plants, stamped into the ground tiles: 0-3 moss cushions, 4-6 creepers, 7-9 flowers, 10-11 dry straw;
      hv-fungus.*  8 clumps of toadstools with glowing spots
    How it works: a plant is a cloud of surface samples (ribbons for blades and leaves, tubes for stems and bark), dense enough to leave no
    gaps. The cloud is drawn into the camera's G-buffer and, for light, into depth maps along the sun and over the sky, so a branch casts the shadow of
@@ -10,6 +11,7 @@ const FL = {
   plant: { n: 12, cols: 4, u: 5, w: 432, h: 400, ax: 216, ay: 272, zs: 90, sh: { x0: -48, y0: -60, w: 136, h: 104, u: 2 }, make: flPlant },
   fungus: { n: 8, cols: 4, u: 5, w: 384, h: 400, ax: 192, ay: 272, zs: 90, sh: { x0: -48, y0: -64, w: 144, h: 108, u: 2 }, make: flFungus },
   tree: { n: 8, cols: 4, u: 4, w: 648, h: 592, ax: 324, ay: 456, zs: 170, sh: { x0: -90, y0: -120, w: 260, h: 176, u: 1.5 }, make: flTree },
+  cover: { n: 12, cols: 4, u: 5, w: 296, h: 224, ax: 148, ay: 124, zs: 40, sh: { x0: -30, y0: -24, w: 64, h: 46, u: 3 }, make: flCover },
 };
 function vn3(x, y, z, s) { const zi = Math.floor(z), f = fade(z - zi); return vn2(x, y, s + zi * 57) * (1 - f) + vn2(x, y, s + (zi + 1) * 57) * f; }
 function fb3(x, y, z, oct, s) { let a = 1, t = 0, n = 0; for (let i = 0; i < oct; i++) { t += a * vn3(x, y, z, s + i * 31); n += a; a *= 0.5; x = x * 2 + 17.3; y = y * 2 + 9.1; z = z * 2 + 5.7; } return t / n; }
@@ -67,6 +69,19 @@ function flPlant(k, st) { const S = new Flora(1300 + k * 23, st);
   else { const n = [46, 34, 58][k - 9], H = [42, 34, 50][k - 9]; for (let i = 0; i < n; i++) { const a = S.r() * TAU, d = Math.sqrt(S.r()) * 11, l = H * S.R(0.6, 1.08), dry = S.r() < 0.35, c = dry ? STRAW : mc(OLIVE, LIME, S.r()); S.blade([Math.cos(a) * d, Math.sin(a) * d * 0.7, 0], [Math.cos(a) * 0.14 + S.R(-0.08, 0.08), Math.sin(a) * 0.14, 1], l, t => 0.62 * (1 - t * t) + 0.08, S.R(0.05, 0.6), t => mk(mc(mk(c, 0.5), c, smooth(0, 0.4, t)), 0.9), { roll: S.R(-1, 1) }); }
     for (let i = 0; i < 9; i++) { const a = i * 2.4, d = S.R(1, 9), e = S.blade([Math.cos(a) * d, Math.sin(a) * d * 0.7, 0], [S.R(-0.07, 0.07), S.R(-0.07, 0.07), 1], H * S.R(0.85, 1.12), () => 0.3, 0.04, () => [0.20, 0.17, 0.05], { th: 0.1 }), h = S.R(5, 8), p = fadd(e.p, e.d, -h), q = e.p; S.limb([[...p, 0.6], [...fadd(p, fsub(q, p), 0.15), 1.25], [...fadd(p, fsub(q, p), 0.8), 1.2], [...q, 0.4]], (l, b, u, hh) => mk([0.125, 0.052, 0.020], 0.6 + hh * 0.8), { ridge: 0.05 }); }
     S.foot = 13; }
+  return S; }
+
+/* ---------- mats: low plants that grow together (at most 28 units from the middle, so a mat never crosses the edge of what a ground tile looks at) ---------- */
+function flCover(k, st) { const S = new Flora(2700 + k * 29, st), at = f => { const a = S.r() * TAU, d = Math.pow(S.r(), 0.62) * f; return [Math.cos(a) * d, Math.sin(a) * d * 0.72]; };
+  const dome = (x, y, R, c) => { const H = R * S.R(0.42, 0.6), n = R * R * 34 | 0, ph = S.r() * 9; for (let i = 0; i < n; i++) { const u = Math.sqrt(S.r()), a = S.r() * TAU, wob = 1 + 0.12 * Math.sin(a * 3 + ph) + 0.07 * Math.sin(a * 7 + ph * 2), X = Math.cos(a) * u * R * wob, Y = Math.sin(a) * u * R * wob, Z = H * Math.sqrt(1 - u * u), q = fb2((x + X) * 0.35, (y + Y) * 0.35, 3, 81), t = mc(mk(c, 0.45), mc(c, [0.30, 0.30, 0.055], q), smooth(0.1, 0.9, Z / H * 0.7 + q * 0.5));
+      S.blade([x + X, y + Y, Z], [Math.cos(a) * u + S.R(-0.35, 0.35), Math.sin(a) * u + S.R(-0.35, 0.35), 0.55 + (1 - u) * 0.6], S.R(0.8, 1.5), z => 0.17 * (1 - z) + 0.05, 0.3, z => mk(t, 0.75 + 0.6 * z), { th: 0.5 }); } };
+  if (k < 4) { const n = [9, 6, 13, 5][k]; for (let i = 0; i < n; i++) { const p = i ? at(19) : [0, 0], R = S.R(3, 6.4) * [1, 1.35, 0.8, 1.1][k] * (1 - Math.hypot(...p) / 48); dome(p[0], p[1], R, mc(OLIVE, S.r() < 0.5 ? LIME : FERN, S.r())); }
+    for (let i = 0; i < 26; i++) { const p = at(24); dome(p[0], p[1], S.R(0.9, 2), mc(OLIVE, LIME, S.r())); } for (let i = 0; i < 16; i++) { const p = at(16), e = S.blade([...p, 2], [S.R(-0.2, 0.2), S.R(-0.2, 0.2), 1], S.R(3, 6), () => 0.12, 0.3, () => [0.20, 0.09, 0.03]); S.limb([[...e.p, 0.35], [...fadd(e.p, e.d, 0.9), 0.5]], () => [0.40, 0.17, 0.04], { ridge: 0 }); } S.foot = 22; }
+  else if (k < 7) { const n = [9, 12, 7][k - 4], C = [[0.075, 0.115, 0.030], [0.120, 0.060, 0.036], [0.095, 0.125, 0.050]][k - 4]; for (let i = 0; i < n; i++) { let a = i / n * TAU + S.R(-0.3, 0.3), p = [S.R(-3, 3), S.R(-3, 3), 0.8]; const Q = [[...p, 0.5]], m = 7; for (let j = 1; j <= m; j++) { a += S.R(-0.65, 0.65); const L = S.R(2.6, 4); p = [p[0] + Math.cos(a) * L, p[1] + Math.sin(a) * L * 0.75, 0.7 + S.r() * 0.9]; Q.push([...p, 0.5 * (1 - j / m * 0.7)]); }
+      S.limb(Q, (l, b, u, h) => mk([0.13, 0.075, 0.035], 0.5 + h), { ridge: 0.05 }); for (let j = 1; j < Q.length; j++) for (let g = 0; g < 3; g++) { const f = S.r(), b = [0, 1, 2].map(z => mix(Q[j - 1][z], Q[j][z], f)), c = mk(mc(C, LIME, S.r() * 0.35), S.R(0.8, 1.35)); leaf(S, b, S.r() * TAU, S.R(2.8, 4.6), S.R(0.9, 1.4), S.R(0.1, 0.45), c, mk(c, 1.9), { droop: 1.1 }); } } S.foot = 22; }
+  else if (k < 10) { const P = [[0.62, 0.55, 0.40], [0.50, 0.30, 0.045], [0.36, 0.17, 0.42]][k - 7], mid = [[0.55, 0.33, 0.05], [0.16, 0.06, 0.02], [0.62, 0.50, 0.12]][k - 7]; for (let i = 0; i < 46; i++) { const p = at(22); for (let j = 0; j < 4; j++) leaf(S, [...p, 0.3], S.r() * TAU, S.R(2.6, 4.6), S.R(0.5, 0.9), S.R(0.3, 0.6), mk(mc(FERN, OLIVE, S.r()), S.R(0.9, 1.4)), LIME, { droop: 1.2 }); }
+    for (let i = 0; i < 30; i++) { const p = at(20), e = S.blade([...p, 0], [S.R(-0.25, 0.25), S.R(-0.05, 0.3), 1], S.R(3.5, 8), () => 0.13, 0.3, () => OLIVE), R = S.R(1.0, 1.7), v = S.R(0.8, 1.15); for (let j = 0; j < 6; j++) { const a = j / 6 * TAU + i; S.blade(e.p, [Math.cos(a), Math.sin(a), 0.35], R, z => R * 0.42 * Math.sin(Math.PI * Math.min(1, z * 0.75 + 0.2)) + 0.05, 0.5, z => mk(mc(mk(P, 0.6), P, smooth(0, 0.6, z)), v), { th: 0.8, fold: 0.1 }); } S.limb([[...e.p, 0.35], [...fadd(e.p, [0, 0.1, 1], 0.5), 0.3]], () => mid, { ridge: 0 }); } S.foot = 22; }
+  else { for (let i = 0; i < 300; i++) { const p = at(23), a = 0.25 + S.R(-0.8, 0.8) + (i % 3 ? 0 : Math.PI), c = mc(STRAW, S.r() < 0.4 ? [0.24, 0.15, 0.07] : [0.50, 0.42, 0.22], S.r()); S.blade([...p, S.R(0.2, 1.4)], [Math.cos(a), Math.sin(a), S.R(0.02, 0.35)], S.R(5, 11), z => 0.15 * (1 - z) + 0.05, S.R(0.4, 1), z => mk(c, 0.6 + 0.5 * z), { curl: S.R(-0.5, 0.5) }); } for (let i = 0; i < 3; i++) tuft(S, ...at(14), 26, 9, 0.9, 0.95, { r: 2.5 }); S.foot = 22; }
   return S; }
 
 /* ---------- fungi ---------- */

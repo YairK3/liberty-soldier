@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-29 · The planets, part 1
+- 2.5D view: new ground on all three planets. Ash has black folded lava flows, pale dunes, cracked basalt pavement and red cinder fields; frost has sunlit dunes, dark see-through ice lakes and deep blue crevasses; the hive has dust plains, dried red lake beds, sandstone pavements, moss basins and flowers.
+- 2.5D view: every hour has its own light. Low warm sun with long shadows at dawn and dusk, bright clean snow at noon, moonlit nights with coloured light from lava and nests, and a warmer, softer lamp.
+- 2.5D view: lava flows and cracks its crust, water glints and ripples, acid seethes and frost ponds steam. Blasts throw up a column of whatever they hit.
+- 2.5D view: the map no longer ends in black. Ash drops off to a lake of lava, frost breaks off above a sea of drift ice, and the hive ends at a canyon with forest and rivers far below.
+
 ## 2026-12-26 · 2.5D Tithe
 - 2.5D preview: the Tithe's troops and machines have new art made for the tilted camera. Bailiffs, Shears and Assessors walk on planted feet and aim apart from their legs, the Levy raises its rocket tubes, Liens hover over their shadow, bolts leave the real muzzles, and wrecks tumble and smoke. The Collector flies in overhead, drops troops out of its bay and leaves a burning wreck when shot down. The normal game is unchanged.
 

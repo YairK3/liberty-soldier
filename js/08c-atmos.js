@@ -143,6 +143,7 @@ function atmSky(pal) {
   for (let c = 0; c < 3; c++) { const bc = base[c] / 255; lit[c] = lerp(a[c], b[c], f) * bc; shd[c] = lerp(a[c + 3], b[c + 3], f) * (0.35 + 0.65 * bc); S.sun[c] = lerp(a[c], b[c], f) * 255; }
   { const gy = shd[0] * 0.3 + shd[1] * 0.55 + shd[2] * 0.15; for (let c = 0; c < 3; c++) shd[c] = lerp(gy, shd[c], B.cool); }
   S.stretch = lerp(a[6], b[6], f); S.shaft = lerp(a[7], b[7], f); S.mist = lerp(a[8], b[8], f) * B.mist;
+  if (V25.on) l25Sky(pal, h, lit, shd, S); // 2.5D: a look per planet and hour (08k)
   let cloudK = 1;
   const k = G.tut ? null : G.world && G.world.weather, dens = WX.dens, l = (lit[0] * 0.3 + lit[1] * 0.55 + lit[2] * 0.15);
   if (k === 'fog') { const gy = (lit[0] + lit[1] + lit[2]) / 3 * 0.86; for (let c = 0; c < 3; c++) lit[c] = lerp(lit[c], gy, 0.4 * dens); cloudK = 1 - 0.8 * dens; } // flat, soft grey light
@@ -396,5 +397,5 @@ function atmGrade(pal) {
   const key = ATM.key; if (ATM.gradeKey === key) return; ATM.gradeKey = key;
   const L = BIOME_LOOK[pal.weather] || BIOME_LOOK.ash, n = DN.dark, gd = ATM.sky.shaft * (1 - n) * ATM.cloudK;
   const mix = (f) => 'rgb(' + clamp(Math.round(L[f][0] + LOOK_NIGHT[f][0] * n + LOOK_GOLD[f][0] * gd), 0, 255) + ',' + clamp(Math.round(L[f][1] + LOOK_NIGHT[f][1] * n + LOOK_GOLD[f][1] * gd), 0, 255) + ',' + clamp(Math.round(L[f][2] + LOOK_NIGHT[f][2] * n + LOOK_GOLD[f][2] * gd), 0, 255) + ')';
-  ATM.toe = mix('toe'); ATM.sho = mix('sho'); ATM.lift = mix('lift'); ATM.sat = L.sat * (1 + 0.4 * n);
+  ATM.toe = mix('toe'); ATM.sho = mix('sho'); ATM.lift = mix('lift'); ATM.sat = L.sat * (1 + 0.4 * n); if (V25.on) l25Grade();
 }
