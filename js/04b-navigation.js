@@ -189,6 +189,14 @@ function navFort(a, tx, ty) {
 
 // Nobody charges, leaps or lunges at the soldier through a fort wall.
 function navWalled(a) { return !!navFort(a, G.player.x, G.player.y); }
+// Do a fort's walls stand between two places? (also true when the way through its gate happens to be straight)
+function fortBetween(x, y, tx, ty) {
+  for (const q of G.world.outposts || []) if (q.k === 'fort' && q.walls && Math.abs(x - q.x) < q.R + 700 && Math.abs(y - q.y) < q.R + 700) {
+    const i = Math.max(Math.abs(x - q.x), Math.abs(y - q.y)) < q.R, j = Math.max(Math.abs(tx - q.x), Math.abs(ty - q.y)) < q.R;
+    if (i !== j || !i && boxCrossed(x - q.x, y - q.y, tx - q.x, ty - q.y, q.R)) return true;
+  }
+  return false;
+}
 
 function navWaypoint(a, tx, ty, dt, speed) {
   const n = a.nav || (a.nav = { path: [], check: 0, retry: 0 });

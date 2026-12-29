@@ -161,7 +161,7 @@ function tactSectors(p) {
     const g = (c.role === 'flank' || c.role === 'ring' || c.role === 'press') && c.ang === c.ang ? c.ang : Math.atan2(a.y - p.y, a.x - p.x);
     occ[tactSec(g)] += a.r > 16 ? 2 : 1;
   }
-  for (let k = 0; k < TACT_N; k++) { const g = k / TACT_N * TAU, x = Math.cos(g), y = Math.sin(g); TACT.open[k] = tactOpen(p.x + x * 120, p.y + y * 120, 14) || tactOpen(p.x + x * 190, p.y + y * 190, 14) ? 1 : 0; }
+  for (let k = 0; k < TACT_N; k++) { const g = k / TACT_N * TAU, x = Math.cos(g), y = Math.sin(g), at = r => tactOpen(p.x + x * r, p.y + y * r, 14) && !fortBetween(p.x, p.y, p.x + x * r, p.y + y * r); TACT.open[k] = at(120) || at(190) ? 1 : 0; }
 }
 function tactSec(g) { return ((Math.round(g / TAU * TACT_N) % TACT_N) + TACT_N) % TACT_N; }
 function tactLoad(k) { return TACT.occ[((k % TACT_N) + TACT_N) % TACT_N]; }
@@ -331,6 +331,7 @@ function tactSteer(a, dt, p, dx, dy, dist, wx, wy, spd) {
     if (t > c.roleT || d2(a.x, a.y, c.bx, c.by) < 60 * 60 || tactStuck(a, c)) { c.role = 'regroup'; c.roleT = t + 1.4; }
     return tactGo(a, c.bx, c.by, sp * 1.05);
   }
+  if (c.kind !== 'fire' && fortBetween(a.x, a.y, p.x, p.y)) return false; // a fort's walls between them: first round to his side, then its place there
   if (P.steer) { const r = P.steer(a, c, s, p, dist, spd); if (r !== undefined) return r; }
   if (dist > TACT_FAR) return false;
   if (t > c.roleT && c.role !== 'press') { if (c.role === 'flank') c.failT = t + 4; c.role = 'press'; c.arr = false; c.gT = 0; c.dir = 0; }
