@@ -9,8 +9,12 @@
    Art: tools/bake/ashmarks25.js -> assets/painted/t25/lm-as-*, then node tools/bake/t25-table.mjs. */
 /* T25S: written by tools/bake/t25-table.mjs */
 Object.assign(T25S, {
+  'lm-as-arch': { c: [1112,528], cols: 1, u: 2.8, hz: 260, g: 0, s: [580,370, 1, 200, 270], v: [[560.8, 407, 34, 252, 0]] },
+  'lm-as-blades': { c: [1052,932], cols: 1, u: 2.8, hz: 340, g: 1, s: [580,500, 1, 190, 350], v: [[540.8, 679, 84, 330]] },
+  'lm-as-colossus': { c: [1016,1128], cols: 1, u: 2.8, hz: 330, g: 1, s: [580,480, 1, 230, 350], v: [[574.4, 873, 80, 318]] },
   'lm-as-cone': { c: [700,604], cols: 1, u: 2.8, hz: 150, g: 1, s: [400,350, 1, 150, 210], v: [[364, 309, 92, 146]] },
   'lm-as-fall': { c: [1416,820], cols: 1, u: 2.8, hz: 260, g: 1, s: [760,390, 1, 270, 250], v: [[673.6, 600, 236, 250]] },
+  'lm-as-hull': { c: [704,708], cols: 1, u: 2.8, hz: 270, g: 1, s: [560,430, 1, 140, 260], v: [[284, 447, 84, 262]] },
 });
 /* end T25S */
 const ash25Beat = (o, a, b) => a + b * (0.6 * Math.sin(G.t * 1.7 + o.ph) + 0.4 * Math.sin(G.t * 4.3 + o.ph * 3)); // slow breathing of something hot
