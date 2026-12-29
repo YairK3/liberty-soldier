@@ -10,7 +10,7 @@
 const GSN = {
   well: { R: 260, core: 115, T: 4, pull: 185, heavy: 60, you: 95, dmg: 850 },
   key: { r: 80, dmg: 2400, wait: 1, nest: 45 },
-  ship: { R: 340, orbit: 235, turn: 0.95, T: 14, come: 1.5, rate: 0.62, dmg: 260, pen: 4, safe: 120, fly: 0.2 },
+  ship: { R: 340, orbit: 235, turn: 0.95, T: 14, come: 1.5, rate: 0.62, dmg: 230, pen: 4, safe: 120, fly: 0.2 },
   beam: { r: 34, T: 7, speed: 215, dps: 700, you: 95, gap: 38, reach: 760 },
 };
 const GS = { wells: [], keys: [], seal: [], ships: [], shells: [], beams: [] };
@@ -25,7 +25,7 @@ gearCallins([
     desc: 'You steer the beam with your cursor for 7 s. It burns whatever it crosses, you included. Your guns are locked meanwhile.' },
   { id: 'burrower', name: 'Falcon Deepkey', code: 'URLUR', cd: 60, rearm: 100, delay: 0.5, kind: 'burrower', icon: 'burrower', cat: 'strike', falcon: 1, tint: '#ff5a3c', trigger: gsKey, shape: k => ({ r: GSN.key.r * k }), first: () => jetT(0) + 0.06 + GSN.key.wait,
     desc: 'A bomb that digs in and bursts from below. Breaks heavy armour and seals the whole nest it lands in.' },
-  { id: 'gunship', name: 'Falcon Lookout', code: 'ULRUR', cd: 60, rearm: 120, delay: 0.6, kind: 'gunship', icon: 'gunship', cat: 'strike', falcon: 1, safe: true, tint: '#ff5a3c', trigger: gsShip, shape: k => ({ r: GSN.ship.R * k }), first: GSN.ship.come,
+  { id: 'gunship', name: 'Falcon Lookout', code: 'ULRUR', cd: 60, rearm: 140, delay: 0.6, kind: 'gunship', icon: 'gunship', cat: 'strike', falcon: 1, safe: true, tint: '#ff5a3c', trigger: gsShip, shape: k => ({ r: GSN.ship.R * k }), first: GSN.ship.come,
     desc: 'Falcon-1 circles for 14 s and picks off the most dangerous enemies. It never fires close to you.' },
 ], { singular: { c: 14, r: 3 }, mirror: { c: 12, r: 2 }, burrower: { c: 12, r: 2 }, gunship: { c: 14, r: 2 } });
 
@@ -69,7 +69,7 @@ function gsWellStep(q, dt) {
   gsWellFx(q, dt, R);
   if (q.t < N.T) return true;
   AU.play('lance', 0, q.x, q.y); gsBlast(q.x, q.y, N.core * q.k, N.dmg * gsDmg(), 'your orbital undertow', 5);
-  G.booms.push({ x: q.x, y: q.y, r: 190 * q.k, t: 0, max: 0.5, color: '190,170,255' }); return false;
+  if (g25On()) G.booms.push({ x: q.x, y: q.y, r: 190 * q.k, t: 0, max: 0.5, color: '190,170,255' }); return false;
 }
 function gsWellFx(q, dt, R) { // dust, stones and light drawn in along a spiral
   const T = q.t / GSN.well.T, n = dt * (45 + 60 * T), c = g25On();
@@ -270,7 +270,7 @@ gearOn('air', vis => {
 gearOn('lights', (L, E, vis) => {
   for (const q of GS.wells) if (vis(q.x, q.y, 320)) { const f = Math.min(1, q.t * 2); L(q.x, q.y, 300, '150,120,255', 0.75 * f); L(q.x, q.y, 110, '230,215,255', 0.8 * f); E(q.x, q.y + v25Lift(groundZ(q.x, q.y) + 40), 62, '165,130,255', 0.6 * f); }
   for (const q of GS.keys) if (q.t >= 0) { const f = q.t / GSN.key.wait; L(q.x, q.y, 190, '255,130,60', 0.8 * f); E(q.x, q.y + v25Lift(groundZ(q.x, q.y)), 40, '255,120,50', 0.7 * f); }
-  for (const q of GS.beams) { L(q.x, q.y, 340, '255,190,100', 1); L(q.x, q.y, 110, '255,248,225', 1); if (!g25On()) E(q.x, q.y, 80, '255,200,110', 1); }
+  for (const q of GS.beams) { const k = g25On() ? 1 : 0.6; L(q.x, q.y, 340, '255,190,100', k); L(q.x, q.y, 110, '255,248,225', k); if (k < 1) E(q.x, q.y, 55, '255,200,110', 0.7); }
   for (const s of GS.shells) L(s.x, s.y, 70, '255,190,110', 0.4 * s.t / GSN.ship.fly);
   for (const q of GS.ships) { const P = gsShipAt(q, q.t); E(P.x - Math.cos(P.h) * 50, P.y - Math.sin(P.h) * 50 + v25Lift(V25.on ? groundZ(P.x, P.y) + POD25.JET : 0), 24, '255,160,80', 0.9); }
 });
