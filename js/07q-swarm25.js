@@ -80,7 +80,7 @@ function sw25State(a, T, R) {
   if (S.t === now) return S;
   const dt = now - S.t, mx = a.x - S.px, my = a.y - S.py, m = Math.hypot(mx, my), cut = !(dt < 0.3 && dt > 0) || m > R * 1.5 || S.T !== T;
   S.t = now; S.dt = cut ? 0 : dt; S.px = a.x; S.py = a.y; S.T = T;
-  let e = a.ang - S.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
+  let e = a.ang + hitTurn(a) - S.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); // a shot off-centre twists it (04n-hits)
   if (cut) { S.yaw = a.ang; S.j = -1; S.dx = Math.cos(a.ang); S.dy = Math.sin(a.ang); S.w = 0; }
   else { const y0 = S.yaw; S.yaw += e * (1 - Math.exp(-dt * (R > 24 ? 14 : 22))); S.w = Math.abs(S.yaw - y0) / dt;
     if (m > 0.002 * R) { const q = 1 - Math.exp(-dt * 12); S.dx += (mx / m - S.dx) * q; S.dy += (my / m - S.dy) * q; } }
@@ -150,6 +150,7 @@ function sw25Cell(g, im, L, j, cols, S, x, y, sil, cut) {
 }
 const SW25B = { x: 0, y: 0, fx: 0, fy: 0, cut: null, br: 1, fl: 0, add: 0 };
 function sw25Body(g, a, L, N, j, R, al, open, main) { // rear then front of one yaw
+  if (L.body) return L.body(g, a, L, N, j, R, al, main); // a type with layers of its own (07t)
   const B = SW25B, ga = g.globalAlpha; g.globalAlpha = ga * al;
   for (let l = 0; l < 2; l++) {
     const Y = l ? (open || L.f) : L.r; if (!Y) continue; const im = pimg(l ? (open ? N.o : N.f) : N.r), S = Y.w * R * (l ? 1 : B.br), x = B.x + (l ? B.fx : 0), y = B.y + (l ? B.fy : 0);
@@ -187,6 +188,7 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   // where the body is: gait bob and sway, breathing, bite, wind-up, leap, hits
   let ox = jo.x, oy = jo.y, oz = (Math.cos(tw * 2) * (hvy ? 0.022 : 0.035) - 0.01) * R * gm + Math.sin(now * (T.brf || 2.3) + leg * 5) * T.br * 0.6 * R * (1 - gm), fwd = 0, fup = 0;
   { const w = Math.sin(tw) * T.sway * 0.5 * R * gm; ox -= sh * w; oy += ch * w; }
+  oz += jo.z; fwd += jo.f * 0.3; fup -= jo.f * 0.3; // pressed onto its legs; a shot from ahead throws the head up and back
   if (a.stag > 0) { const w = Math.sin(now * 40) * 0.06 * R; ox -= sh * w; oy += ch * w; oz -= 0.05 * R; }
   if (a.bite > 0) { const q = 1 - a.bite / 0.16; fwd = -0.07 * q; fup = 0.13 * q; oz += 0.04 * R * q; } else if (a.lunge > 0) { const q = a.lunge / 0.12; fwd = 0.16 * q; fup = -0.05 * q; }
   if (wind) { fwd = -0.05; ox -= ch * 0.06 * R; oy -= sh * 0.06 * R; oz -= 0.05 * R; ox += Math.sin(now * 53) * 0.012 * R; }
@@ -195,8 +197,9 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   if (a.pose25) { ox += a.pose25.x; oy += a.pose25.y; oz += a.pose25.z; } // a special leans its body over its planted feet
   if (s < 1) oz -= (1 - s) * (T.hz[0] + 0.35) * R;
   if (Math.sin(now * 1.3 + leg * 9) > 0.94) fwd += Math.sin(now * 41) * 0.012;
+  if (a.dk) { oz += a.dk.dz * R; fup += a.dk.fu; } // dying: the body sinks between its planted feet (04n-kills)
   const far = AQ.simpleLegs || R * SCALE * DPR < 9;
-  sw25Pose(a, T, R, ox, oy, oz, leap ? 1 : 0, s < 1 ? s : 0);
+  sw25Pose(a, T, R, ox, oy, oz, leap || a.air || (a.dk && a.dk.air) ? 1 : 0, s < 1 ? s : 0);
   const B = SW25B, gx = a.x + ox, gy = a.y + oy; B.x = gx; B.y = p25y(gy, oz); S.X = B.x; S.Y = B.y; S.Z = oz;
   // the head may only move apart from the rear when it is on the near side (the front layer is cut away behind the rear)
   const op = clamp(0.35 + sh * 1.2, 0, 1); B.fx = ch * fwd * R * op; B.fy = (sh * fwd * P25.sp - fup * P25.cp) * R * op;
@@ -213,13 +216,15 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   SW25NH.on = s === 1 && ga0 > 0.4 && typeof lit25Shape === 'function' && LIT25.on; // whole and not cloaked: its shape goes along, in the same order as the colour
   for (let n = 0; n < near; n++) sw25LegOne(g, T, O[n]);
   g.globalAlpha = ga0;
-  const open = t === 'titan' && st >= 1 && L.o && pimg(N.o) ? L.o : null;
+  const open = t === 'titan' && st >= 1 && L.o && pimg(N.o) ? L.o : null, lean = jo.r * 0.45, sq = lean || jo.sx !== jo.sy;
+  if (sq) { const k = Math.abs(ch); g.save(); g.translate(B.x, B.y); if (lean) g.rotate(lean); g.scale(jo.sx * k + jo.sy * (1 - k), 1 + Math.min(0, jo.z / R) * 0.25); g.translate(-B.x, -B.y); } // the body rolls and gives, the legs stay
   if (S.jp >= 0) { // crossfade: the new yaw comes up over the old one, then the old one goes from under it, so the bug is never see-through
     if (S.k < 0.5) { sw25Body(g, a, L, N, S.jp, R, 1, open, false); sw25Body(g, a, L, N, S.j, R, S.k * 2, open, true); }
     else { sw25Body(g, a, L, N, S.jp, R, 2 - S.k * 2, open, false); sw25Body(g, a, L, N, S.j, R, 1, open, true); }
   } else sw25Body(g, a, L, N, S.j, R, 1, open, true);
   g.globalAlpha = ga0 * (s < 1 ? s : 1);
   if (L.nh && SW25NH.on) sw25Shape(g, pimg(N.nh), L.nh, S.j, 8, L.nh.w * R, B.x, B.y, SW25NH.z + oz);
+  if (sq) g.restore();
   for (let n = near; n < 6; n++) sw25LegOne(g, T, O[n]); SW25NH.on = false;
   g.globalAlpha = ga0;
   if (s < 1) { const w = R * (1.7 + 0.5 * s) * (t === 'titan' ? 1.3 : 1), q = Math.min(1, (1 - s) * 2.5); g.globalAlpha = ga0 * q; g.drawImage(sw25Dirt(), B.x - w, p25y(a.y, 0) + gc - w * 0.38, w * 2, w * 0.8); g.globalAlpha = ga0; } // heaved earth hides where it is cut
@@ -261,7 +266,7 @@ function sw25Beam(g, a) { // the bile beam runs from the maw down to the ground 
 function sw25Marks(g, a) { // the marks of drawAlienMarks (07-art), standing over the projected body
   const R = a.r, t = a.type, L = SWL25.types[t], y0 = p25y(a.y, 0), top = p25y(a.y, (L.zmax || 0.6) * R) - R * 0.95;
   if (a.calling > 0) { bar(a.x, top - 14, 44, 1 - a.calling / a.callMax, '#ff9a3a'); g.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; g.font = '700 16px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('!', a.x, top - 18); }
-  if (a.stun > 0) { g.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(a.x, y0, R + 5, (R + 5) * P25.sp, 0, 0, TAU); g.stroke(); }
+  if (a.stun > 0 && !blaDown(a)) { g.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(a.x, y0, R + 5, (R + 5) * P25.sp, 0, 0, TAU); g.stroke(); }
   if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max) bar(a.x, top - 6, 44, a.hp / a.max, '#ff6b4a');
   if (t === 'titan') { bar(a.x, top - 14, 140, a.hp / a.max, '#ffb21e'); g.fillStyle = '#ffb21e'; g.font = '700 13px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('BILE TITAN', a.x, top - 20);
     if (a.state === 2 && Math.sin(a.beamA) >= -0.3) sw25Beam(g, a);
@@ -297,15 +302,16 @@ function sw25CorpseShade(g, d) {
 /* 2.5D: every corpse lies on the blood and scorch marks (drawn before them, those covered a pile). Flat ones in the order they fell;
    bodies in the air or on top of others go through the depth queue with everything that stands. */
 function drawCorpses25(vis) {
-  for (const d of DECALS) if (d.on && d.kind === 3 && (d.z || 0) > 1 && vis(d.x, d.y, d.r * 3)) sw25Hook(sw25CorpseShade, d, groundZ(d.x, d.y));
+  killShade25(vis); // shadows of what is still going down (04n-kills)
+  for (const d of DECALS) if (d.on && d.kind === 3 && !d.dg && (d.z || 0) > 1 && vis(d.x, d.y, d.r * 3)) sw25Hook(sw25CorpseShade, d, groundZ(d.x, d.y));
   for (const d of DECALS) { if (!d.on || d.kind !== 3 || !vis(d.x, d.y, d.r * 2)) continue;
-    if ((d.z || 0) > 1 || d.lv > 0) V25Q.add(v25Key(d.y + (d.lv || 0) * 6, d.z), TI25_U[d.type] ? drawTi25Wreck : drawCorpse, d); else drawCorpse(d); }
+    if (d.dg) V25Q.add(v25Key(d.y, d.z), drawKill25, d); else if ((d.z || 0) > 1 || d.lv > 0) V25Q.add(v25Key(d.y + (d.lv || 0) * 6, d.z), TI25_U[d.type] ? drawTi25Wreck : drawCorpse, d); else drawCorpse(d); }
 }
 /* glow mask into the glow map E (projected drawing frame, additive), where sw25Draw last put the body */
 function sw25Glow(E, a) {
   const t = a.art25 && sw25Ok(a.art25) ? a.art25 : a.type, L = SWL25.types[t]; if (!P25.on || !L || !L.g || !a.s25 || a.under || a.emerge > 0.3 || !sw25Ok(t)) return false; const im = pimg(sw25Names(t).g); if (!im) return false;
   const S = a.s25, C = L.g.c, W = L.g.w * a.r, j = S.j < 0 ? 0 : S.j, ga = E.globalAlpha, go = E.globalCompositeOperation, x = S.X, y = S.Y;
-  let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1;
+  let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1; al = Math.min(1, al + hitGlow(a));
   E.globalCompositeOperation = 'lighter'; E.globalAlpha = ga * al; sw25Put(E, im, L.g.nm, j, 8, C, x - W / 2, y - L.g.ay * W, W);
   if (a.d && a.d.rear) { E.globalAlpha = ga * (0.5 + 0.5 * Math.sin(G.t * 6 + (a.leg || 0))); sw25Put(E, im, L.g.nm, j, 8, C, x - W / 2, y - L.g.ay * W, W); } // the weak spot throbs
   E.globalAlpha = ga; E.globalCompositeOperation = go; return true;
