@@ -477,7 +477,7 @@ function wpyKitsOpen(open) {
 /* ---------- armour stage: the painted soldier (07f atlases) turning on the stand ---------- */
 function wpySolDraw() {
   const cv = document.querySelector('#wpyStage .wpy-sol'); if (!cv) return false;
-  const id = wpySel('armour'), a = ARMOUR_BY_ID[id], gun = primaryId();
+  const id = wpySel('armour'), a = ARMOUR_BY_ID[id], gun = sol2Gun({ id: primaryId(), def: WEAPONS[primaryId()] }); // new guns have no top-down sheet: their stand-in
   const name = typeof SOL2_WT !== 'undefined' ? 'sol2-' + sol2Pose(gun) + '-' + SOL2_WT[a.wt] : '', col = armourTrim(a);
   if (!name || typeof sol2A !== 'function' || !sol2A(name) || !pimg(name) || !pimg('cape2-2') || !pimg('gun-' + gun) || (col !== '#f2c230' && !pimg(name + '-trim'))) return false;
   const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
