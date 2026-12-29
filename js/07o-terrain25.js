@@ -143,7 +143,7 @@ function t25GL(kit) { // the context, with this kit's shader and materials in it
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     const link = fs => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
-    const p = link(t25FS(kit)), q = T25R.fin = link(T25_FS_FIN); gl.useProgram(q); ['uA', 'uB', 'uC'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(q, n), 8 + i)); T25R.uq = { uP: gl.getUniformLocation(q, 'uP'), uSun: gl.getUniformLocation(q, 'uSun') };
+    const p = link(t25FS(kit)), q = T25R.fin = link(edge25Fin(T25_FS_FIN)); gl.useProgram(q); ['uA', 'uB', 'uC'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(q, n), 8 + i)); T25R.uq = { uP: gl.getUniformLocation(q, 'uP'), uSun: gl.getUniformLocation(q, 'uSun') };
     T25R.prog = p; T25R.u = {}; T25R.w = null; T25R.tex = {};
     gl.useProgram(p); for (const n of ['uTile', 'uK', 'uZ', 'uSun', 'uFS', 'uWH', 'uMR', 'uRG', 'uRD']) T25R.u[n] = gl.getUniformLocation(p, n);
     const an = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -306,7 +306,7 @@ void main() {
 function t25FS(kit) {
   const L = Object.assign({ sun: [1, 0.95, 0.86], sunK: 2.2, sky: [0.56, 0.68, 0.92], skyK: 0.4, bounce: [0.5, 0.42, 0.36], bounceK: 0.2 }, kit.lit), f = v => Number(v).toFixed(4), v3 = a => 'vec3(' + a.map(f).join(', ') + ')';
   const c = `const vec4 STEEP = vec4(${(kit.steep || [2.2, 4.5, 1.2, 2.6]).map(f).join(', ')});\nconst vec3 SUNC = ${v3(L.sun)}, SKYC = ${v3(L.sky)}, BNCC = ${v3(L.bounce)}; const float SUNK = ${f(L.sunK)}, SKYK = ${f(L.skyK)}, BNCK = ${f(L.bounceK)};\n`;
-  return T25_FS_A.replace('FNS\n', () => c + (kit.fns || '')).replace('MASK2', kit.masks2 ? 'texture(uMask2, (p - uMR.xy) / uMR.zw)' : 'vec4(0)') + kit.glsl + T25_FS_B.replace('POST\n', () => kit.post || '');
+  return edge25Splice(T25_FS_A.replace('FNS\n', () => c + (kit.fns || '')).replace('MASK2', kit.masks2 ? 'texture(uMask2, (p - uMR.xy) / uMR.zw)' : 'vec4(0)') + kit.glsl + T25_FS_B.replace('POST\n', () => kit.post || ''), kit); // edge25Splice: where the ground ends (07w-edge25)
 }
 
 /* ---------- one tile ---------- */
@@ -353,6 +353,7 @@ function t25TileStep(J) {
   if (T25R.w !== w) t25Upload(w);
   // the lowest and highest ground this tile can show (its own columns, with room for shadows and occlusion)
   let lo = 0, hi = 0; if (f.src) { const a = Math.max(0, Math.floor((x0 - 70) / F)), b = Math.min(f.nx - 1, Math.ceil((x0 + SZ + 10) / F)), c = Math.max(0, Math.floor((y0 - 72 * K - 8) / F)), d = Math.min(f.ny - 1, Math.ceil((y0 + SZ + 110 * K + 44) / F)); for (let y = c; y <= d; y += 2) for (let x = a; x <= b; x += 2) { const h = f.H[x + y * f.nx]; if (h < lo) lo = h; if (h > hi) hi = h; } if (hi - lo > 0.5) { hi += 3; lo -= 3; } }
+  if (edge25Reach(w, x0, y0, SZ)) lo = Math.min(lo, -EDGE25.D - 4); // 07w-edge25: past the border the ground breaks off
   // decals and masks, in ground coordinates over everything the tile can see
   const gy0 = y0 + lo * K - 2, gy1 = y0 + SZ + hi * K + 2, gh = gy1 - gy0, dk = Math.min(k, 3), mkk = 1.25;
   const kit = t25KitOf(w), cx = (kit.masks2 ? [0, 1, 2] : [0, 1]).map(i => { const c = T25R.scr[i], q = i ? mkk : dk, W = Math.ceil(SZ * q), Hh = Math.ceil(gh * q); if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; } const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, Hh); g.setTransform(W / SZ, 0, 0, Hh / gh, -x0 * W / SZ, -gy0 * Hh / gh); return g; });
@@ -369,13 +370,13 @@ function t25TileMore(J) {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   [['dec', 4], ['mask', 5], ['mask2', 6]].forEach(([n, u], i) => { if (!T25R.tex[n]) return; gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, T25R.tex[n]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, T25R.scr[i]); });
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  const U = T25R.u; gl.uniform4f(U.uTile, x0 - m0, y0 - m0, k, n1); { const M = T25R.reg; gl.uniform4f(U.uRG, M ? M.cell : 0, M ? M.nx : 1, M ? M.ny : 1, M && M.off || 0); gl.uniform2f(U.uRD, ...(M && M.dir || [1, 0])); } gl.uniform1f(U.uK, K); gl.uniform2f(U.uZ, lo, hi); gl.uniform3f(U.uSun, ...V25.SUN); gl.uniform1f(U.uFS, F); gl.uniform2f(U.uWH, f.nx, f.ny); gl.uniform4f(U.uMR, x0 - m0, gy0, n1 / k, gh);
+  const U = T25R.u; gl.uniform4f(U.uTile, x0 - m0, y0 - m0, k, n1); { const M = T25R.reg; gl.uniform4f(U.uRG, M ? M.cell : 0, M ? M.nx : 1, M ? M.ny : 1, M && M.off || 0); gl.uniform2f(U.uRD, ...(M && M.dir || [1, 0])); } gl.uniform1f(U.uK, K); gl.uniform2f(U.uZ, lo, hi); gl.uniform3f(U.uSun, ...V25.SUN); gl.uniform1f(U.uFS, F); gl.uniform2f(U.uWH, f.nx, f.ny); gl.uniform4f(U.uMR, x0 - m0, gy0, n1 / k, gh); edge25Uniform(gl, w, lo);
   }
   const b0 = Math.floor(n1 * (J.ph - 1) / T25_BANDS), b1 = Math.floor(n1 * J.ph / T25_BANDS); gl.useProgram(T25R.prog);
   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T25R.fb1); gl.viewport(0, 0, n1, n1); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, b0, n1, b1 - b0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
   if (J.ph === T25_BANDS) { gl.useProgram(T25R.fin); gl.uniform4f(T25R.uq.uP, ap, k, 0, 0); gl.uniform3f(T25R.uq.uSun, ...V25.SUN); T25R.t1.forEach((t, i) => { gl.activeTexture(gl.TEXTURE8 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T25R.fbo); gl.viewport(0, 0, px, px); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   J.ph++; return false; }
-  const X = J.x25 = J.x25 || { strips: hi > lo ? t25Strips(w, x0 + P, y0 + P, S, lo, hi) : [], lava, em: null, oc: null, nh: null }, O = J.old25 || {};
+  const X = J.x25 = J.x25 || { strips: hi > lo ? t25Strips(w, x0 + P, y0 + P, S, Math.max(lo, -76), hi) : [], lava, em: null, oc: null, nh: null }, O = J.old25 || {};
   const out = (i, c, s) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T25R.rd[i]); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, px, px, 0, 0, px, px, gl.COLOR_BUFFER_BIT, gl.NEAREST); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'copy'; g.drawImage(T25R.cv, 0, 0, s, s); g.globalCompositeOperation = 'source-over'; return c; };
   if (J.ph === T25_BANDS + 1) { J.ph++; if (lit25Enabled()) { X.nh = out(1, t25Cv(O, 'nh', px >> 1), px >> 1); } if (lava) X.em = out(2, t25Cv(O, 'em', px >> 1), px >> 1); if (X.nh || X.em) return false; }
   if (J.ph === T25_BANDS + 2) { J.ph++; if (X.strips.length) { X.oc = out(3, t25Cv(O, 'oc', px), px); return false; } }
@@ -436,12 +437,12 @@ function t25Bare() {
 /* what still moves on the relief (drawGround, after the tiles): sinkhole maws, at the height of their ground */
 function t25Live(w, vis) {
   for (const m of w.maws) if (vis(m.x, m.y, m.r * 3) && !t25Maw(m)) { ctx.save(); ctx.translate(0, v25Lift(t25At(w, m.x, m.y))); drawMaw(m); ctx.restore(); }
-  const kit = t25KitOf(w); if (kit.live) kit.live(w, vis);
+  const kit = t25KitOf(w); liq25Draw(w); if (kit.live) kit.live(w, vis); // liq25Draw: 07w-liquid25, everything that flows
 }
 /* the molten light in the glow map (renderLighting), in place of the flat crack and pool glows */
-function t25Glow(g) { const w = G.world; if (!t25World(w) || GT.w !== w) return false; const emK = t25KitOf(w).emK ?? 1; let any = false; g.save(); g.globalCompositeOperation = 'lighter';
+function t25Glow(g) { const w = G.world; if (!t25World(w) || GT.w !== w) return false; const emK = (t25KitOf(w).emK ?? 1) * liq25EmK(); let any = false; g.save(); g.globalCompositeOperation = 'lighter';
   for (const [key, t] of GT.map) if (t.x25) { any = true; if (t.x25.em && t.used === GT.frame) { const tx = Math.round(key / 100003), ty = key - tx * 100003; g.globalAlpha = emK * (0.5 + 0.12 * Math.sin(G.t * 1.3 + tx)); t25Em(g, t.x25, tx, ty); } }
-  g.restore(); return any; }
+  g.restore(); liq25Glow(g); edge25Glow(g, w); return any; }
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'terrain25', files: (b, w) => V25.on && T25_KITS[b] ? t25Files(T25_KITS[b], w) : [] });
 
 /* ---------- the ash kit ---------- */
