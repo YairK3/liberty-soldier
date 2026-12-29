@@ -194,8 +194,9 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   if (leap) oz += Math.sin(clamp(1 - (a.stT || 0) / 0.35, 0, 1) * Math.PI) * 1.5 * R;
   if (s < 1) oz -= (1 - s) * (T.hz[0] + 0.35) * R;
   if (Math.sin(now * 1.3 + leg * 9) > 0.94) fwd += Math.sin(now * 41) * 0.012;
+  if (a.dk) { oz += a.dk.dz * R; fup += a.dk.fu; } // dying: the body sinks between its planted feet (04n-kills)
   const far = AQ.simpleLegs || R * SCALE * DPR < 9;
-  sw25Pose(a, T, R, ox, oy, oz, leap ? 1 : 0, s < 1 ? s : 0);
+  sw25Pose(a, T, R, ox, oy, oz, leap || (a.dk && a.dk.air) ? 1 : 0, s < 1 ? s : 0);
   const B = SW25B, gx = a.x + ox, gy = a.y + oy; B.x = gx; B.y = p25y(gy, oz); S.X = B.x; S.Y = B.y; S.Z = oz;
   // the head may only move apart from the rear when it is on the near side (the front layer is cut away behind the rear)
   const op = clamp(0.35 + sh * 1.2, 0, 1); B.fx = ch * fwd * R * op; B.fy = (sh * fwd * P25.sp - fup * P25.cp) * R * op;
@@ -298,9 +299,10 @@ function sw25CorpseShade(g, d) {
 /* 2.5D: every corpse lies on the blood and scorch marks (drawn before them, those covered a pile). Flat ones in the order they fell;
    bodies in the air or on top of others go through the depth queue with everything that stands. */
 function drawCorpses25(vis) {
-  for (const d of DECALS) if (d.on && d.kind === 3 && (d.z || 0) > 1 && vis(d.x, d.y, d.r * 3)) sw25Hook(sw25CorpseShade, d, groundZ(d.x, d.y));
+  killShade25(vis); // shadows of what is still going down (04n-kills)
+  for (const d of DECALS) if (d.on && d.kind === 3 && !d.dg && (d.z || 0) > 1 && vis(d.x, d.y, d.r * 3)) sw25Hook(sw25CorpseShade, d, groundZ(d.x, d.y));
   for (const d of DECALS) { if (!d.on || d.kind !== 3 || !vis(d.x, d.y, d.r * 2)) continue;
-    if ((d.z || 0) > 1 || d.lv > 0) V25Q.add(v25Key(d.y + (d.lv || 0) * 6, d.z), TI25_U[d.type] ? drawTi25Wreck : drawCorpse, d); else drawCorpse(d); }
+    if (d.dg) V25Q.add(v25Key(d.y, d.z), drawKill25, d); else if ((d.z || 0) > 1 || d.lv > 0) V25Q.add(v25Key(d.y + (d.lv || 0) * 6, d.z), TI25_U[d.type] ? drawTi25Wreck : drawCorpse, d); else drawCorpse(d); }
 }
 /* glow mask into the glow map E (projected drawing frame, additive), where sw25Draw last put the body */
 function sw25Glow(E, a) {

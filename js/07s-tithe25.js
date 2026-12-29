@@ -44,6 +44,7 @@ function ti25Unit(a) {
     pl25Cell(U.legs, f * m.yaws + pl25Yaw(L.a, m.yaws), jx * 0.35, jy * 0.35, 0, null, k);
   }
   if (t === 'shear' && st === 1) bob -= 2.5 * k; else if (t === 'shear' && st === 4) { bob -= 1.5 * k; bx += ca * 4 * k; by += sa * 4 * k; }
+  if (a.dk) bob += a.dk.dz * a.r; // dying: sinks into its legs (04n-kills)
   P.z = z + bob + jz; const lean = jr && !P.shade; if (lean) { const y = jy * V25.KY - P.z * V25.KZ; ctx.save(); ctx.translate(jx, y); ctx.rotate(jr * 0.5); ctx.translate(-jx, -y); } // the hull rolls on its hips under a hit (04n-hits)
   P.ga = hot ? 1 : 0.8;
   if (t === 'levy') {
@@ -64,7 +65,7 @@ function ti25Unit(a) {
     if (t === 'shear' && st === 4) ti25Slash(an, clamp(a.stT / 0.22, 0, 1), k);
     if (a.burn > 0 || a.slow > 0) { const w = a.r * 2.1, y = -(z + U.mid * k) * V25.KZ, go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a.burn > 0 ? 0.5 + 0.2 * Math.sin(G.t * 25 + a.leg * 7) : 0.28; ctx.drawImage(lightSprite(a.burn > 0 ? '255,120,30' : '120,220,70'), -w, y - w, w * 2, w * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; }
   }
-  pl25End(); if (P.shade) return; ti25Marks(a, z, U.top * k0);
+  pl25End(); if (P.shade || a.dk) return; ti25Marks(a, z, U.top * k0);
 }
 function ti25Slash(an, f, k) { // the cut: a hot arc at blade height
   const q = pl25At(an, [6, 0, 26], k), go = ctx.globalCompositeOperation, r = 30 * k, a0 = an - 1.2 + (1 - f) * 0.6; ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';

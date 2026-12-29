@@ -93,8 +93,8 @@ function swarmAlien(a, jo) {
   const far = AQ.simpleLegs || R * SCALE * DPR < 9 || d2(a.x, a.y, G.player.x, G.player.y) > (AQ.crowd ? 150 * 150 : 420 * 420);
   const swayY = Math.cos(tw * 2) * 0.025 * R * gm, yaw = Math.sin(tw) * T.sway * gm;
   const limg = pimg('sw-legs-' + T.legs); let lf = null;
-  if (far && !leap && t !== 'titan' && (lf = swLegFrame(t, T, cyc, ang))) ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R);
-  else { swPose(T, R, cyc, swayY, leap ? 2 : 0); swLegsDraw(ctx, T, R, ang, limg, SWL.legs[T.legs]); }
+  if (far && !leap && !a.dk && t !== 'titan' && (lf = swLegFrame(t, T, cyc, ang))) ctx.drawImage(lf, -lf.e * R, -lf.e * R, lf.e * 2 * R, lf.e * 2 * R);
+  else { swPose(T, R, cyc, swayY, leap || (a.dk && a.dk.air) ? 2 : 0, a.dk ? a.dk.curl : 0); swLegsDraw(ctx, T, R, ang, limg, SWL.legs[T.legs]); }
   // body: rear then front, hinged at the waist, swaying over the planted feet
   const fl = a.flash > 0 ? Math.min(1, a.flash / 0.06) * 0.85 : 0, pv = T.piv * R;
   const br = Math.sin(G.t * (T.brf || 2.3) + leg * 5) * T.br, twitch = Math.sin(G.t * 1.3 + leg * 9) > 0.94 ? Math.sin(G.t * 41) * 0.05 : 0;
