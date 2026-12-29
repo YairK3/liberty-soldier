@@ -9,7 +9,7 @@
    What rises from the liquid (bubbles' sparks, smoke, steam, fumes, the column a blast throws up) are ordinary fx25 particles: updateLiq25, liq25Blast.
    Looks only: what hurts is decided in 04-entities (pools) and 06e-terrain, by the same shapes as before.
    Cost: 2 draw calls, 2 textures of 1.7 MB, no allocation per frame; the pixels are those of the patches in view (about a tenth of the screen). */
-const LQ25 = { off: false, w: null, M: null, z: -1, B: [], R: [], P: null, tick: 0, noise: null, wave: null, vis: [], ub: new Float32Array(24), ur: new Float32Array(48), rs: 0 };
+const LQ25 = { off: false, w: null, M: null, z: -1, B: [], R: [], P: null, tick: 0, noise: null, wave: null, vis: [], ub: new Float32Array(24), ur: new Float32Array(48), uf: new Float32Array(6), rs: 0 };
 const LQ_LAVA = 0, LQ_CRACK = 1, LQ_MUD = 2, LQ_WATER = 3, LQ_ACID = 4, LQ_POND = 5;
 const liq25On = () => V25.on && !LQ25.off && !!ctx.gl && fxOn() && !!G.world && GT.w === G.world && !!LQ25_BODY[G.world.pal.deco] && t25Ready(G.world);
 
@@ -41,7 +41,7 @@ function liq25Wave() { // RG slope of small waves, B the net of light they throw
 /* ---------- the shader ---------- */
 const LQ25_FS = `#version 300 es
 precision highp float;
-uniform sampler2D u_n, u_w; uniform float u_t, u_glow, u_day, u_rain; uniform vec3 u_sun, u_sky; uniform vec2 u_nb; uniform vec4 u_b[6], u_r[12];
+uniform sampler2D u_n, u_w; uniform float u_t, u_glow, u_day, u_rain; uniform vec3 u_sun, u_sky; uniform vec2 u_nb; uniform vec4 u_b[6], u_r[12]; uniform vec3 u_ft[2];
 in vec2 v_uv; in vec4 v_dat; out vec4 o;
 NOISE
 vec3 N(vec2 p) { return texture(u_n, p).rgb; }
@@ -52,14 +52,15 @@ vec2 rainRings(vec2 p) { vec2 s = vec2(0); for (int k = 0; k < 2; k++) { vec2 q 
 void main() {
   vec2 p = v_uv; float kd = floor(v_dat.x + 0.5), lvl = v_dat.y, t = u_t, e = fb(p / 46.0 + 9.0) - 0.5, a = 0.0; vec3 col = vec3(0), gl = vec3(0);
 BODY
+  if (kd == 2.0 || kd == 3.0) for (int i = 0; i < 2; i++) { vec2 q = abs(p - u_ft[i].xy); float k = smoothstep(u_ft[i].z, u_ft[i].z + 5.0, max(q.x, q.y)); col *= k; a *= k; } // a fort's floor lies on top of mud and water
   if (u_glow > 0.5) { o = vec4(clamp(gl, 0.0, 1.0), 0.0); return; }
   o = vec4(clamp(col, 0.0, 1.0), a); // premultiplied
 }`;
 const LQ25_MUD = k => `  if (kd == ${LQ_MUD}.0) { // wet mud: the sky lies in its hollows and the shine wanders as it settles
-    float m = smoothstep(0.34, 0.62, lvl + e * ${k}); if (m <= 0.0 || u_glow > 0.5) discard; vec3 q = N(p / 150.0 + 0.2), f = N(p / 47.0); float pud = smoothstep(0.50, 0.60, q.r * 0.75 + f.b * 0.3) * m;
+    float m = smoothstep(0.34, 0.62, lvl + e * ${k}); if (m <= 0.0 || u_glow > 0.5) discard; vec3 q = N(p / 150.0 + 0.2), f = N(p / 47.0); float pud = smoothstep(0.46, 0.55, q.r * 0.75 + f.b * 0.3) * m;
     vec2 n = (texture(u_w, p / 95.0 + t * vec2(0.006, 0.004)).rg + texture(u_w, p / 41.0 - t * vec2(0.005, 0.007)).rg - 1.0) * (0.35 + 0.5 * (1.0 - pud)) + rings(p) * pud * 0.6 + rainRings(p) * pud;
     vec3 nn = normalize(vec3(n + (f.b - 0.5) * 0.5 * (1.0 - pud), 1.0)), hv = normalize(u_sun + vec3(0.0, 0.574, 0.819)); float sp = pow(max(dot(nn, hv), 0.0), 26.0) * m * (0.35 + 0.65 * pud) * u_day, sk = pud * (0.30 + 0.9 * clamp(n.y + 0.2, 0.0, 1.0));
-    a = pud * 0.42; col = vec3(0.045, 0.032, 0.022) * a + u_sky * sk * 0.34 + vec3(1.0, 0.93, 0.80) * sp * 0.75; }
+    a = pud * 0.58; col = vec3(0.050, 0.036, 0.024) * a + u_sky * sk * 0.52 + vec3(1.0, 0.93, 0.80) * sp * 1.1; }
 `;
 const LQ25_BODY = {
   ash: LQ25_MUD('0.9') + `  if (kd < 1.5) {
@@ -129,7 +130,7 @@ function liq25Build(w) {
       for (const [u, lk] of [[-1, 0.42], [-0.62, 1], [0.62, 1], [1, 0.42]]) { const X = x + q.nx[j] * hw * u, Y = y + q.ny[j] * hw * u; v.push(vert(X, Y, hd ? z : t25At(w, X, Y), LQ_CRACK, l * lk, s, u)); }
       if (pa >= 0) for (let k = 0; k < 3; k++) I.push(pa + k, v[k], v[k + 1], pa + k, v[k + 1], pa + k + 1); pa = v[0]; } }
     S.push({ x: cr.x, y: cr.y, z: 0, r: cr.r, k: LQ_CRACK, o: cr, t: Math.random() * 2, off: ci * 77 }); });
-  const M = LQ25.M || (LQ25.M = { v: null, i: null, n: 0, ver: 0 }); M.v = new Float32Array(V); M.i = new Uint16Array(I); M.n = nv < 65535 ? I.length : 0; M.ver++; LQ25.w = w; LQ25.z = w.h25 ? w.h25.craters.length : 0;
+  const M = LQ25.M || (LQ25.M = { v: null, i: null, n: 0, ver: 0 }); M.v = new Float32Array(V); M.i = new Uint16Array(I); M.n = nv < 65535 ? I.length : 0; M.ver++; LQ25.uf.fill(-1e6); let f = 0; for (const q of w.outposts || []) if (q.k === 'fort' && f < 2) LQ25.uf.set([q.x, q.y, q.R + 4], f++ * 3); LQ25.w = w; LQ25.z = w.h25 ? w.h25.craters.length : 0;
 }
 function liq25Ready(w) { if (LQ25.w !== w) { LQ25.B.length = LQ25.R.length = 0; liq25Build(w); } else if (w.h25 && w.h25.craters.length !== LQ25.z && G.t - (LQ25.rt || 0) > 0.3) { LQ25.rt = G.t; liq25Build(w); } } // dug ground: the liquid lies lower
 
@@ -139,7 +140,7 @@ function liq25Mesh(g, glow) {
   let m = 0; const ring = (x, y, a, r) => { if (m >= 12) return; const o = m++ * 4; U.ur[o] = x; U.ur[o + 1] = y; U.ur[o + 2] = a; U.ur[o + 3] = r; };
   for (const q of U.R) ring(q.x, q.y, q.t / q.life, q.r); for (let i = TERR.ripples.length; i-- > 0 && m < 12;) { const q = TERR.ripples[i]; if (inView(q.x, q.y, 30)) ring(q.x, q.y, q.t / q.max, 24); }
   const wet = Math.max(TERR.rainK || 0, G.hz && G.hz.k === 'acidrain' && G.hz.on > 0 ? 1 : 0);
-  return GLX.mesh(g, U.M, liq25Src(w.pal.deco), [['u_n', liq25Noise(), 'rep'], ['u_w', liq25Wave(), 'rep']], (gl, P) => { gl.uniform1f(P.u('u_t'), G.t % 5000); gl.uniform1f(P.u('u_glow'), glow ? 1 : 0); gl.uniform1f(P.u('u_day'), day); gl.uniform1f(P.u('u_rain'), wet); gl.uniform3f(P.u('u_sun'), V25.SUN[0], V25.SUN[1], V25.SUN[2]); gl.uniform3f(P.u('u_sky'), 0.62, 0.72, 0.80); gl.uniform2f(P.u('u_nb'), n, m); gl.uniform4fv(P.u('u_b'), U.ub); gl.uniform4fv(P.u('u_r'), U.ur); }, glow);
+  return GLX.mesh(g, U.M, liq25Src(w.pal.deco), [['u_n', liq25Noise(), 'rep'], ['u_w', liq25Wave(), 'rep']], (gl, P) => { gl.uniform1f(P.u('u_t'), G.t % 5000); gl.uniform1f(P.u('u_glow'), glow ? 1 : 0); gl.uniform1f(P.u('u_day'), day); gl.uniform1f(P.u('u_rain'), wet); gl.uniform3f(P.u('u_sun'), V25.SUN[0], V25.SUN[1], V25.SUN[2]); gl.uniform3f(P.u('u_sky'), 0.62, 0.72, 0.80); gl.uniform2f(P.u('u_nb'), n, m); gl.uniform4fv(P.u('u_b'), U.ub); gl.uniform4fv(P.u('u_r'), U.ur); gl.uniform3fv(P.u('u_ft'), U.uf); }, glow);
 }
 function liq25Seen(w) { let any = false; for (const s of LQ25.P) { s.on = inView(s.x, s.y - s.z * T25R.K, s.r * 1.4); if (s.on) any = true; } return any; }
 function liq25Draw(w) { if (!liq25On()) return; liq25Ready(w); if (LQ25.any = liq25Seen(w)) liq25Mesh(ctx, false); }
@@ -183,8 +184,11 @@ const LQ25_COL = [[255, 120, 30], [255, 120, 30], [84, 58, 38], [196, 216, 210],
 function liq25Blast(x, y, r) { // explode(): a blast in liquid throws up a column of it
   if (!liq25On() || !fx25On()) return; const k = liq25At(G.world, x, y); if (k == null) return; fx25Ready();
   const C = LQ25_COL[k], lava = k < 2, S = Math.min(1.7, r / 80), wet = k >= 3; if (k !== LQ_CRACK) { liq25Ring(x, y, r * 1.5, 1.5); if (r > 40) liq25Ring(x, y, r * 0.8, 1.1); }
-  for (let i = 0, n = Math.round((k === LQ_MUD ? 12 : 22) * S); i < n; i++) { const j = i / n, a = i * 2.4, v = rand(8, 44) * S * (1.3 - j), q = fx25P(FX25_DIRT, x + Math.cos(a) * 9 * S, y + Math.sin(a) * 9 * S, 2, Math.cos(a) * v, Math.sin(a) * v, (170 + 330 * j) * S, rand(0.9, 1.4), rand(8, 13) * S, rand(15, 24) * S); q.r = C[0]; q.g = C[1]; q.b = C[2]; q.a = 0.9; q.grav = 560; q.str = 0.15; q.len = 34 * S; q.fout = 0.5; q.delay = rand(0, 0.07); }
+  if (k === LQ_MUD) for (let i = 0; i < 12; i++) { const a = i * 2.4, v = rand(8, 44) * S, q = fx25P(FX25_DIRT, x + Math.cos(a) * 9 * S, y + Math.sin(a) * 9 * S, 2, Math.cos(a) * v, Math.sin(a) * v, (170 + 28 * i) * S, rand(0.9, 1.4), rand(8, 13) * S, rand(15, 24) * S); q.r = C[0]; q.g = C[1]; q.b = C[2]; q.a = 0.9; q.grav = 560; q.str = 0.15; q.len = 34 * S; q.fout = 0.5; q.delay = rand(0, 0.07); }
+  else for (let i = 0, n = Math.round(46 * S); i < n; i++) { // a crown of long jets round the blast, higher than its fire, and a thick stem in front
+    const stem = i % 3 === 0, a = i * 2.4, R = (stem ? 0.12 : 0.42) * r, v = stem ? rand(5, 26) : rand(50, 120) * S, sz = stem ? rand(7, 12) * S : rand(3.5, 7) * S, q = fx25P(FX25_DROP, x + Math.cos(a) * R, y + Math.sin(a) * R + r * 0.34, 2, Math.cos(a) * v, Math.sin(a) * v, (stem ? rand(330, 620) : rand(260, 430)) * S, 2, sz, sz * 0.6), l = rand(0.82, 1.12);
+    q.r = C[0] * l; q.g = C[1] * l; q.b = C[2] * l; q.a = stem ? 0.62 : 0.8; q.grav = 700; q.str = 0.17; q.fout = 0.7; q.delay = rand(0, 0.09); q.fill = 0.4; }
   for (let i = 0, n = Math.round(34 * S); i < n; i++) { if (lava) { const a = Math.random() * TAU, v = rand(30, 190) * S, q = fx25P(FX25_ROCK, x, y, 4, Math.cos(a) * v, Math.sin(a) * v, rand(160, 460) * S, rand(1.4, 2.4), 0, 0); q.s0 = q.s1 = rand(1.6, 4); q.grav = 640; q.spin = rand(-9, 9); q.hot = 1; q.r = 60; q.g = 40; q.b = 34; q.fout = 0.8; q.trail = i % 6 ? 0 : 6; } else liq25Drop(x, y, rand(20, 170) * S, rand(130, 430) * S, rand(1.1, 2.6), C[0], C[1], C[2]); }
-  if (wet) for (let i = 0; i < 9; i++) { const a = i * 0.7, q = fx25Puff(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3, 6, Math.cos(a) * 60 * S, Math.sin(a) * 60 * S, rand(20, 90) * S, rand(1, 1.8), 10 * S, rand(34, 52) * S, C[0], C[1], C[2], 0.42); q.drag = 2.4; q.wind = 0.8; q.fin = 0.05; q.fout = 0.15; q.fill = 0.5; }
+  if (wet) for (let i = 0; i < 9; i++) { const a = i * 0.7, q = fx25Puff(x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.45 + r * 0.3, 6, Math.cos(a) * 60 * S, Math.sin(a) * 60 * S, rand(20, 90) * S, rand(1, 1.8), 10 * S, rand(34, 52) * S, C[0], C[1], C[2], 0.5); q.drag = 2.4; q.wind = 0.8; q.fin = 0.05; q.fout = 0.15; q.fill = 0.5; }
   if (lava) fx25Light(x, y, 20, 330 * S, 255, 130, 40, 1.2, 0.7, true);
 }

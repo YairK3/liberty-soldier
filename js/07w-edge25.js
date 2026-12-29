@@ -27,14 +27,14 @@ function edge25Vn(x, y) { const i = Math.floor(x), j = Math.floor(y), fx = x - i
 const edge25Rim = (x, y) => 418 + 96 * edge25Vn(x / 190, y / 190) + 44 * (edge25Vn(x / 58 + 7, y / 58) - 0.5) + 15 * (edge25Vn(x / 17, y / 17 + 3) - 0.5);
 function edge25H(w, x, y) { // height of the ground out there, relative to the plain (0 = level, -EDGE25.D = nothing left)
   const d = edge25Dist(w, x, y); if (d < EDGE25.IN - 24) return 0;
-  const e = d - edge25Rim(x, y), n = edge25Vn(x / 130 + 31, y / 130), l = 14 + 74 * n * n, S = t25Sm; return -5 * S(-34, 0, e) - (50 + 60 * n) * S(0, 9, e) - (EDGE25.D - 55 - 60 * n) * S(l, l + 34, e);
+  const e = d - edge25Rim(x, y), n = edge25Vn(x / 130 + 31, y / 130), l = 16 + 74 * n * n + 34 * (edge25Vn(x / 27 + 11, y / 27) - 0.5) * n + 16 * (edge25Vn(x / 11, y / 11 + 5) - 0.5), S = t25Sm; return -5 * S(-34, 0, e) - (50 + 60 * n) * S(0, 9, e) - (EDGE25.D - 55 - 60 * n) * S(l, l + 34, e);
 }
 const edge25Solid = (w, x, y, m) => edge25H(w, x, y) > -6 && edge25Dist(w, x, y) + (m || 0) < edge25Rim(x, y);
 const EDGE25_GLSL = `uniform vec4 uEdge; // map width, height, depth of the drop, 1 = this tile reaches the rim (js/07w-edge25.js has the same in JS)
 float edge25(vec2 p) {
   if (uEdge.w < 0.5) return 0.0;
   vec2 q = abs(p - uEdge.xy * 0.5) - uEdge.xy * 0.5; float d = min(q.x, q.y) <= 0.0 ? max(q.x, q.y) : pow(pow(q.x, 6.0) + pow(q.y, 6.0), 1.0 / 6.0); if (d < 360.0) return 0.0;
-  float e = d - (418.0 + 96.0 * vn(p / 190.0) + 44.0 * (vn(p / 58.0 + vec2(7, 0)) - 0.5) + 15.0 * (vn(p / 17.0 + vec2(0, 3)) - 0.5)), n = vn(p / 130.0 + vec2(31, 0)), l = 14.0 + 74.0 * n * n;
+  float e = d - (418.0 + 96.0 * vn(p / 190.0) + 44.0 * (vn(p / 58.0 + vec2(7, 0)) - 0.5) + 15.0 * (vn(p / 17.0 + vec2(0, 3)) - 0.5)), n = vn(p / 130.0 + vec2(31, 0)), l = 16.0 + 74.0 * n * n + 34.0 * (vn(p / 27.0 + vec2(11, 0)) - 0.5) * n + 16.0 * (vn(p / 11.0 + vec2(0, 5)) - 0.5);
   return -5.0 * smoothstep(-34.0, 0.0, e) - (50.0 + 60.0 * n) * smoothstep(0.0, 9.0, e) - (uEdge.z - 55.0 - 60.0 * n) * smoothstep(l, l + 34.0, e);
 }
 float H(vec2 p) { return H0(p) + edge25(p); }
@@ -57,8 +57,8 @@ function edge25Fin(src) { // the second pass, where there is one: takes the fade
 function edge25Uniform(gl, w, lo) { const P = T25R.prog; if (EDGE25.up !== P) { EDGE25.up = P; EDGE25.ul = gl.getUniformLocation(P, 'uEdge'); } gl.uniform4f(EDGE25.ul, w.W, w.H, EDGE25.D, lo < -EDGE25.D ? 1 : 0); }
 
 /* the cliff sinks into the haze of what is below; lava lights it from underneath */
-const EDGE25_FADE = { ash: '0.115, 0.045, 0.030', hive: '0.42, 0.40, 0.33', frost: '0.30, 0.40, 0.50' };
-const edge25FadeGLSL = deco => `  float eA = 1.0; if (uEdge.w > 0.5 && z < -12.0) { float dz = -z / uEdge.z, th = vn(vec2(p.x + p.y, z) / 60.0) * 0.16; eA = 1.0 - smoothstep(0.66, 0.97, dz + th); col = mix(col, vec3(${EDGE25_FADE[deco] || EDGE25_FADE.ash}), smoothstep(0.10, 0.85, dz) * 0.62);
+const EDGE25_FADE = { ash: '0.115, 0.045, 0.030', hive: '0.33, 0.33, 0.28', frost: '0.17, 0.28, 0.38' };
+const edge25FadeGLSL = deco => `  float eA = 1.0; if (uEdge.w > 0.5 && z < -12.0) { float dz = -z / uEdge.z, th = vn(vec2(p.x + p.y, z) / 60.0) * 0.16; eA = 1.0 - smoothstep(0.56, 0.92, dz + th); col = mix(col, vec3(${EDGE25_FADE[deco] || EDGE25_FADE.ash}), smoothstep(0.10, 0.85, dz) * 0.62);
     ${deco === 'ash' ? 'vec3 ug = vec3(0.62, 0.10, 0.012) * pow(smoothstep(0.38, 1.0, dz), 1.5) * (0.15 + 1.1 * rel * rel) * (0.4 + 0.6 * vn(vec2(p.x + p.y, z) / 34.0)) * (1.0 - 0.6 * max(N.z, 0.0)); col += ug; em += ug * 0.4;' : ''} }
 `;
 /* does a tile (its corner x0, y0, size s, in the squashed ground frame) reach the rim; is it all air */
@@ -91,17 +91,17 @@ const EDGE25_BODY = {
   float m = max(1.0 - smoothstep(wd, wd + 0.12, e), (1.0 - smoothstep(0.0, 0.10 + 0.2 * open, e2)) * 0.7), pu = 0.5 + 0.5 * sin(u_t * 0.5 + w.r * 14.0), tt = m * (0.6 + 0.25 * open + 0.15 * pu) + smoothstep(0.25, 0.8, sh) * 0.16 * (1.0 - v.a) + open * 0.12;
   vec3 crust = vec3(0.085, 0.06, 0.055) * (0.55 + 0.9 * w2.b) * (0.7 + 0.5 * smoothstep(0.1, 0.5, e2)); col = mix(crust, hot(clamp(tt, 0.0, 1.0)), smoothstep(0.08, 0.3, tt)); gl = smoothstep(0.3, 0.9, tt) * (1.0 - v.a) * 0.55;
   col = v.rgb * 0.95 + col * (1.0 - v.a) * mix(1.0, 0.72, smoothstep(0.4, 1.0, sh)); gl = max(gl, v.a * smoothstep(0.5, 0.9, v.r - v.b) * 0.4);
-  vec2 k = P - c * 0.24; float sm = smoothstep(0.50, 0.86, N(k / 1100.0 + u_t * vec2(0.0045, -0.002)).r * 0.75 + N(k / 420.0 + u_t * vec2(0.008, -0.004)).b * 0.38); // smoke lying over it, lit from below
-  col = mix(col, vec3(0.105, 0.075, 0.07) + vec3(0.10, 0.028, 0.012) * (1.0 - sm), sm * 0.82); gl *= 1.0 - sm * 0.8; col = mix(col, vec3(0.15, 0.06, 0.04), 0.16);`,
+  vec2 k = P - c * 0.24; float sm = smoothstep(0.46, 0.80, N(k / 1100.0 + u_t * vec2(0.0045, -0.002)).r * 0.75 + N(k / 420.0 + u_t * vec2(0.008, -0.004)).b * 0.38); // smoke lying over it, lit from below
+  col = mix(col, vec3(0.15, 0.115, 0.11) + vec3(0.13, 0.034, 0.012) * (1.0 - sm), sm * 0.90); gl *= 1.0 - sm * 0.8; col = mix(col, vec3(0.15, 0.06, 0.04), 0.16);`,
   frost: `  float sw = N(s / 520.0 + u_t * vec2(0.006, 0.003)).r + N(s / 190.0 - u_t * vec2(0.007, 0.01)).b * 0.5, gx = dFdx(sw), rip = N(s / vec2(130.0, 60.0) + u_t * vec2(0.012, 0.02)).r;
   col = mix(vec3(0.012, 0.045, 0.07), vec3(0.045, 0.12, 0.16), smoothstep(0.5, 1.0, sw)) + vec3(0.10, 0.17, 0.21) * smoothstep(0.66, 0.82, rip) * smoothstep(0.7, 1.0, sw); col += vec3(0.13, 0.2, 0.23) * smoothstep(0.12, 0.6, sh) * (0.35 + 0.65 * N(s / 60.0 + sin(u_t * 0.4) * 0.03).r); // brash and spray round the ice
-  col = v.rgb * 0.86 + col * (1.0 - v.a);
+  col = v.rgb * vec3(0.66, 0.73, 0.80) + col * (1.0 - v.a);
   vec2 k = P - c * 0.22; float cl = smoothstep(0.52, 0.86, N(k / 1300.0 + u_t * vec2(0.006, 0.0014)).r * 0.78 + N(k / 460.0 + u_t * vec2(0.010, 0.003)).b * 0.36), up = N(k / 460.0 + vec2(0.02, -0.03) + u_t * vec2(0.010, 0.003)).b - N(k / 460.0 + u_t * vec2(0.010, 0.003)).b;
-  col = mix(col, vec3(0.70, 0.78, 0.86) * (0.86 + clamp(up * 1.6, -0.25, 0.25)), cl * 0.86); col = mix(col, vec3(0.34, 0.45, 0.55), 0.20);`,
+  col = mix(col, vec3(0.60, 0.69, 0.78) * (0.86 + clamp(up * 1.6, -0.25, 0.25)), cl * 0.80); col = mix(col, vec3(0.17, 0.29, 0.39), 0.24);`,
   hive: `  float rip = N(s / vec2(110.0, 50.0) + u_t * vec2(0.014, 0.01)).r; col = mix(vec3(0.05, 0.10, 0.10), vec3(0.42, 0.47, 0.45), smoothstep(0.52, 0.85, rip) * 0.6 + 0.12);
   float cs = smoothstep(0.55, 0.75, N(q / 1500.0 + u_t * vec2(0.004, 0.002)).r); col = v.rgb * mix(0.98, 0.62, cs) + col * (1.0 - v.a);
   vec2 k = P - c * 0.24; float a1 = N(k / 1250.0 + u_t * vec2(0.005, 0.0012)).r, b1 = N(k / 430.0 + u_t * vec2(0.009, 0.002)).b, cl = smoothstep(0.52, 0.88, a1 * 0.78 + b1 * 0.36), up = N(k / 430.0 + vec2(0.02, -0.03) + u_t * vec2(0.009, 0.002)).b - b1; // mist in the canyon, thin over the mesas
-  col = mix(col, vec3(0.80, 0.77, 0.68) * (0.88 + clamp(up * 1.5, -0.22, 0.22)), cl * 0.84); col = mix(col, vec3(0.52, 0.52, 0.46), 0.22);`,
+  col = mix(col, vec3(0.80, 0.77, 0.68) * (0.88 + clamp(up * 1.5, -0.22, 0.22)), cl * 0.90); col = mix(col, vec3(0.52, 0.53, 0.48), 0.30);`,
 };
 const EDGE25_SRC = {}, EDGE25_FLAT = { ash: '#5a1c0a', frost: '#0c2632', hive: '#3c4636' };
 const edge25Sheet = w => 't25/edge-' + w.pal.deco;
