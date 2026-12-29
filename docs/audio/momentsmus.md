@@ -23,3 +23,10 @@ Stingers: `win` and `lose` have the score to themselves (D major, D minor). `dro
 `sh tools/music/fetch.sh`, then from the repo root `python3 tools/music/moments.py [menu] [extract] [boss-swarm] [boss-tithe] [stings] [wav=<dir>]` (1 to 3 min each). Seeds are fixed. `LEVELS` must match the js file; `*TARGET` is the loudness of each stem before the set is brought to -16 LUFS; `S.ride` is a fader curve over a section; `master` prints everything.
 Seams work as in swarm.md: a section starts with the previous one's ringing tail, after 40 ms of its own.
 
+## Measured (decoded Ogg, stereo loudness)
+menu -20.8 / -20.0 / -19.9 / -19.3 LUFS (a to d); extract call -22, hold -18, last -16; both bosses fight -18, heavy -16; highest peak of any sum 0.87. Stingers -14.5 (win, boss, bossdown) to -18 (lose).
+With the engine's 25 ms overlap the step at every section change is at most 0.2 of the 99.9th percentile sample step. In `last` and `heavy` 1-2 kHz lies 14-17 dB and 2-4 kHz 20-24 dB under the whole.
+The written theme note is among the three strongest pitch classes in about 70 % of the longer notes of the full `last` mix. Decoded at 48 kHz: extract and boss-swarm 52 MB a section, boss-tithe 59, menu 15; the six stingers 16 together.
+
+## Open
+Nobody has listened to it. Balance and phrasing were judged from loudness, spectra, pitch salience and onset timing. An extraction that follows another one starts with section `b` (the engine never begins with the section heard last), so its last 15 s carry the broad version of the Oath instead of the fast one.
