@@ -92,18 +92,18 @@ mat25('auGlass', { col: '#12080a', rough: 0.08, metal: 0.2, det: 'glass', wear: 
 
   const FP = [-60, -35, -10, 15, 40, 65], TP = [-90, -72, -54, -34]; // baked pitches of femur and tibia
   function specs(o, top) { const nn = d => o.n ? +o.n : d, cache = {}, mem = (k, fn) => cache[k] || (cache[k] = fn());
-    const base = top ? { ...TI.DUST, small: 1, fit: 1, expo: 0.92, misc: { rust: 0.85 }, pitch: 90, sun: [-0.45, -0.5, 0.74], layers: 'cgs' } : { ...TI.DUST, small: 1, fit: 1, expo: 0.8, misc: { rust: 0.85 } }, pre = top ? 'aut-' : 'au-';
+    const base = top ? { ...TI.DUST, small: { al: 6, n: 3, h: 3, g: 6 }, fit: 1, expo: 0.92, misc: { rust: 0.85 }, pitch: 90, sun: [-0.45, -0.5, 0.74], layers: 'cgs' } : { ...TI.DUST, small: { al: 6, n: 3, h: 3, g: 6 }, fit: 1, expo: 0.8, misc: { rust: 0.85 } }, pre = top ? 'aut-' : 'au-';
     const mk = pose => () => { const M = new P25Model('au' + pose); M.L('body'); body(M, pose); M.L('gun'); M.frame([0, 0, 0], [0, 0, 0], () => rifle(M), AU.grip); return M; };
-    const T = nn(32), pose = (name, p, n, ppu, meta) => ({ name: pre + name, cells: n, model: () => mem(p, mk(p)), yaw: yaw25(n), vis: ['body'], ppu, ...base, dust: 0.22, meta: { cell: 'yaw', yaws: n, ...meta } });
+    const T = nn(24), pose = (name, p, n, ppu, meta) => ({ name: pre + name, cells: n, model: () => mem(p, mk(p)), yaw: yaw25(n), vis: ['body'], ppu, ...base, dust: 0.22, meta: { cell: 'yaw', yaws: n, ...meta } });
     const limb = (name, fn, l, P, n, ppu, up) => ({ name: pre + name, cells: P.length * n, model: () => mem(name, () => { const M = new P25Model('au' + name); M.L('s'); fn(M, l); return M; }), yaw: i => yaw25(n)(i % n), tilt: i => [0, -P[(i / n) | 0], 0, up], vis: ['s'], ppu, ...base, layers: top ? 'c' : 'cnh', dust: 0.2, meta: { cell: 'pitch * yaws + yaw', yaws: n, pitches: P, up, len: l } });
-    const k = top ? 1.15 : 1, L = [
+    const k = top ? 1.05 : 1, L = [
       pose('travel', 'travel', T, 3.1 * k, { muzzle: [-6.5 + Math.cos(74 * D) * 66, 7.5, 57 + 66 * Math.sin(74 * D)] }),
-      pose('half', 'half', nn(16), 3 * k), pose('aim', 'aim', T, 3.2 * k, { lens: [15, 0, 73], muzzle: [AU.grip[0] + 66.4, AU.grip[1], AU.grip[2] + 1.6], hip: AU.hz }), pose('recoil', 'recoil', nn(16), 3 * k),
-      { ...pose('rifle', 'aim', T, 3.4 * k), vis: ['gun'], occ: ['body'], ctx: [], dust: 0.12 },
-      limb('femur', femur, AU.L1, FP, nn(12), 3.6 * k, 40), limb('tibia', tibia, AU.L2, TP, nn(12), 3.6 * k, 58),
-      { name: pre + 'dead', cells: nn(16), model: () => mem('wr', wreck), yaw: yaw25(nn(16)), tilt: () => [58, 24, 0, -24], tiltAt: [0, 0, 48], vis: ['all'], ppu: 2.8 * k, ...base, dust: 0.3, misc: { char: 0.5, rust: 0.7 }, meta: { cell: 'yaw', yaws: nn(16), smoke: [4, -4, 20] } },
+      pose('half', 'half', nn(12), 2.7 * k), pose('aim', 'aim', T, 3.2 * k, { lens: [15, 0, 73], muzzle: [AU.grip[0] + 66.4, AU.grip[1], AU.grip[2] + 1.6], hip: AU.hz }), pose('recoil', 'recoil', nn(16), 2.8 * k),
+      { ...pose('rifle', 'aim', T, 3.2 * k), vis: ['gun'], occ: ['body'], ctx: [], dust: 0.12 },
+      limb('femur', femur, AU.L1, FP, nn(12), 3.4 * k, 40), limb('tibia', tibia, AU.L2, TP, nn(12), 3.4 * k, 58),
+      { name: pre + 'dead', cells: nn(16), model: () => mem('wr', wreck), yaw: yaw25(nn(16)), tilt: () => [58, 24, 0, -24], tiltAt: [0, 0, 48], vis: ['all'], ppu: 2.4 * k, ...base, dust: 0.3, misc: { char: 0.5, rust: 0.7 }, meta: { cell: 'yaw', yaws: nn(16), smoke: [4, -4, 20] } },
     ];
-    if (!top) L.push({ name: 'au-tum', cells: 6 * nn(8), model: () => mem('tm', tumble), yaw: i => yaw25(nn(8))(i % nn(8)), tilt: i => [((i / nn(8)) | 0) % 2 ? 12 : -12, ((i / nn(8)) | 0) * 60, 0, 48 - 46], tiltAt: [0, 0, 46], vis: ['all'], ppu: 2.3, ...base, dust: 0.1, misc: { char: 0.3, rust: 0.6 }, meta: { cell: 'flip * yaws + yaw', yaws: nn(8), flips: 6, up: 48 } });
+    if (!top) L.push({ name: 'au-tum', cells: 6 * nn(6), model: () => mem('tm', tumble), yaw: i => yaw25(nn(6))(i % nn(6)), tilt: i => [((i / nn(6)) | 0) % 2 ? 12 : -12, ((i / nn(6)) | 0) * 60, 0, 48 - 46], tiltAt: [0, 0, 46], vis: ['all'], ppu: 1.8, ...base, dust: 0.1, misc: { char: 0.3, rust: 0.6 }, meta: { cell: 'flip * yaws + yaw', yaws: nn(6), flips: 6, up: 48 } });
     return L; }
   const run = top => o => p25bakeAll(specs(o, top), o); window.P25SETS.auditor = run(0); window.P25SETS['auditor-top'] = run(1);
 })();

@@ -73,6 +73,12 @@ function auKick(a) { if (a.state !== AU_ST.RECOIL) return 0; const t = AUD.RECOI
 function auPose(a) { const d = a.auDep || 0; return d < 0.18 ? 'travel' : d < 0.82 ? 'half' : a.state === AU_ST.RECOIL && a.stT > AUD.RECOIL - 0.3 ? 'recoil' : 'aim'; }
 
 /* ---------- 2.5D ---------- */
+/* the rifle has to lie on the beam: the nearest baked direction, turned about the grip by what is left */
+function auGun(a, x, y, z, k) {
+  const n = PL25.meta['au-rifle'].yaws, i = pl25Yaw(a.ang, n), an = i / n * TAU, c = Math.cos(an), s = Math.sin(an), KY = V25.KY, gx = x + (7 * c - 7.2 * s) * k, gy = (y + (7 * s + 7.2 * c) * k) * KY - (z + PL25.z + 60 * k) * V25.KZ;
+  if (PL25.shade) { pl25Cell('au-rifle', i, x, y, z, null, k); return; }
+  ctx.save(); ctx.translate(gx, gy); ctx.rotate(angDiff(Math.atan2(s * KY, c), Math.atan2(Math.sin(a.ang) * KY, Math.cos(a.ang)))); ctx.translate(-gx, -gy); pl25Cell('au-rifle', i, x, y, z, null, k); ctx.restore();
+}
 const AU25_ALL = ['au-travel', 'au-half', 'au-aim', 'au-recoil', 'au-rifle', 'au-femur', 'au-tibia'];
 function au25Pick() { return ti25On() ? drawAu25 : null; }
 function drawAu25(a) { if (!pl25Hook(au25Unit, a)) (a.air ? drawAir25 : drawAlien)(a); }
@@ -85,7 +91,7 @@ function au25Unit(a) {
   const i = pl25Yaw(a.ang + J.r * 0.5, ps.yaws), an = i / ps.yaws * TAU, ca = Math.cos(an), sa = Math.sin(an), sway = Math.sin(G.t * 1.7 + a.leg) * 0.5, bx = J.x - ca * kick * 4 * k, by = J.y - sa * kick * 4 * k, dz = (L.hz - AU25.HZ) * k + sway - kick * 2;
   P.a = rise; ctx.globalAlpha /= rise; P.ga = auAiming(a) ? 1 : 0.7;
   pl25Cell('au-' + pose, i, bx, by, dz, null, k);
-  const aim = pose === 'aim' || pose === 'recoil', i2 = aim ? pl25Yaw(a.ang, 32) : 0; if (aim) pl25Cell('au-rifle', i2, bx - ca * kick * 10 * k, by - sa * kick * 10 * k, dz, null, k);
+  const aim = pose === 'aim' || pose === 'recoil'; if (aim) auGun(a, bx - ca * kick * 10 * k, by - sa * kick * 10 * k, dz, k);
   if (!P.shade) {
     ctx.globalAlpha *= rise; auDrawLegs(a, L, z, true, false, k); ctx.globalAlpha /= rise; P.fl = 0;
     if (pose !== 'half') { const nod = pose === 'travel' ? 1 : 0; pl25Lamp(an, [(15 - nod) * k, 0, (73 - nod * 2) * k + dz], '255,60,36', (auAiming(a) ? 15 : 8) * k, auAiming(a) ? 0.85 : 0.5); }
@@ -105,8 +111,8 @@ function auDraw(a) {
   const k0 = a.r / 12 * AU25.k, h = a.dropIn && a.emerge > 0 ? a.emerge / 0.55 * 220 : 0, rise = !a.dropIn && a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1, k = k0 * rise * (1 + h / 600), L = auLegs(a), J = bugJolt(a, a.r), pose = auPose(a), kick = auKick(a), n = AU25.top['aut-' + pose].meta.yaws;
   const i = pl25Yaw(a.ang, n), an = i / n * TAU, bx = J.x - Math.cos(an) * kick * 4 * k, by = J.y - Math.sin(an) * kick * 4 * k, fl = AU25.fl = Math.min(0.7, (a.flash || 0) * 8), aim = pose === 'aim' || pose === 'recoil';
   if (h > 1) ti25Jet(a.x, a.y - h, a.r);
-  ctx.save(); ctx.translate(a.x, a.y - h); ctx.save(); ctx.translate(h * 0.4, h * 1.6); auDrawLegs(a, L, 0, false, true, k0); auTopShade('aut-' + pose, i, bx, by, k, 0.9); if (aim) auTopShade('aut-rifle', i, bx, by, k, 0.9); ctx.restore();
-  auDrawLegs(a, L, 0, false, false, k); auDrawLegs(a, L, 0, true, false, k); auTop('aut-' + pose, i, bx, by, k, fl); if (aim) auTop('aut-rifle', pl25Yaw(a.ang, 32), bx - Math.cos(an) * kick * 10 * k, by - Math.sin(an) * kick * 10 * k, k, fl);
+  ctx.save(); ctx.translate(a.x, a.y - h); ctx.save(); ctx.translate(h * 0.4, h * 1.6); auDrawLegs(a, L, 0, false, true, k0); auTopShade('aut-' + pose, i, bx, by, k, 0.9); if (aim) auTopShade('aut-rifle', pl25Yaw(a.ang, AU25.top['aut-rifle'].meta.yaws), bx, by, k, 0.9); ctx.restore();
+  auDrawLegs(a, L, 0, false, false, k); auDrawLegs(a, L, 0, true, false, k); auTop('aut-' + pose, i, bx, by, k, fl); if (aim) { const r = AU25.top['aut-rifle'].meta.yaws, j = pl25Yaw(a.ang, r), q = j / r * TAU, X = bx - Math.cos(an) * kick * 10 * k, Y = by - Math.sin(an) * kick * 10 * k, gx = X + (7 * Math.cos(q) - 7.2 * Math.sin(q)) * k, gy = Y + (7 * Math.sin(q) + 7.2 * Math.cos(q)) * k; ctx.save(); ctx.translate(gx, gy); ctx.rotate(angDiff(q, a.ang)); ctx.translate(-gx, -gy); auTop('aut-rifle', j, X, Y, k, fl); ctx.restore(); }
   const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
   if (a.burn > 0 || a.slow > 0) { ctx.globalAlpha = a.burn > 0 ? 0.5 + 0.2 * Math.sin(G.t * 25 + a.leg * 7) : 0.28; ctx.drawImage(lightSprite(a.burn > 0 ? '255,120,30' : '120,220,70'), -26, -26, 52, 52); ctx.globalAlpha = 1; }
   { const s = (auAiming(a) ? 12 : 6) * k; ctx.globalAlpha = auAiming(a) ? 0.9 : 0.55; ctx.drawImage(lightSprite('255,60,36'), bx + Math.cos(an) * 15 * k - s, by + Math.sin(an) * 15 * k - s, s * 2, s * 2); ctx.globalAlpha = 1; }
@@ -114,7 +120,7 @@ function auDraw(a) {
   ti25Marks(a, 0, 26); return true;
 }
 function auCorpse(d) {
-  if (V25.on || !auTopOk('aut-dead')) return false; const age = G.t - d.t0, k = d.r / 12 * AU25.k, i = pl25Yaw(d.rot + 0.25, 16);
+  if (V25.on || !auTopOk('aut-dead')) return false; const age = G.t - d.t0, k = d.r / 12 * AU25.k, i = pl25Yaw(d.rot + 0.25, AU25.top['aut-dead'].meta.yaws);
   ctx.save(); ctx.globalAlpha = clamp((20 - age) / 3, 0, 1); auTopShade('aut-dead', i, d.x, d.y, k, 0.8); auTop('aut-dead', i, d.x, d.y, k, 0); ctx.restore();
   if (age < 6 && Math.random() < 0.05) { const q = part(d.x + rand(-8, 8), d.y + rand(-8, 8), rand(-60, 60), rand(-60, 60), 0.25, 1.2, '#ffd890', 0.85); q.kind = 5; } return true;
 }
