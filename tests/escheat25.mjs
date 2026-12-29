@@ -62,15 +62,25 @@ const SCENE = async (page, kind) => page.evaluate(async kind => {
   const B = __g.spawnColossus('foundry', cx + (kind === 'fall' || kind === 'wreck' ? 260 : 60), cy - (kind === 'walk' ? 420 : 250)); B.ang = kind === 'back' ? -1.2 : 1.9; for (let i = 0; i < 4; i++) { const h = foundryFootHome(B, i); Object.assign(B.feet[i], { x: h.x, y: h.y, fx: h.x, fy: h.y, tx: h.x, ty: h.y, t: 0 }); } coloPlace(B, 0); buildAlienGrid();
   for (let i = 0; i < 300 && V25.on && !e25Ready(); i++) await new Promise(r => setTimeout(r, 100));
   const run = n => { for (let i = 0; i < n; i++) { __step(1); p.hp = 1e9; p.ragT = 0; } };
-  B.dropT = 99;
-  if (kind === 'wake') run(110);
+  B.dropT = 99; B.atkGap = 99; // only what the scene asks for
+  const atk = id => { bossStart(B, BOSS_ATK.foundry.find(a => a.id === id), p, Math.hypot(p.x - B.x, p.y - B.y)); }, ph = n => { while (B.phase < n) bossPhase(B, B.phase + 1); B.dropT = 99; B.atkGap = 99; }, up = () => { coloWake(B); run(30); if (B.e25) B.e25.wake = 9; }, leg = i => coloHit(B.legs[i], 1e5, 1, 0, false, 9);
+  if (kind === 'stomp' || kind === 'slam') { p.y += 60; up(); atk('stomp'); run(kind === 'stomp' ? 60 : 78); }
+  else if (kind === 'tell' || kind === 'beam') { p.y += 130; p.x += 60; up(); atk('beam'); run(kind === 'tell' ? 60 : 130); }
+  else if (kind === 'mortar' || kind === 'shells') { ph(2); up(); run(90); atk('mortar'); run(kind === 'mortar' ? 72 : 115); }
+  else if (kind === 'legs') { p.y += 80; up(); B.legHp[0] = B.legHp[3] = 0; B.legBroke[0] = B.legBroke[3] = true; run(80); }
+  else if (kind === 'kneel') { p.y += 80; up(); leg(0); run(75); }
+  else if (kind === 'hot') { p.y += 80; ph(3); G.aliens = G.aliens.filter(a => a.colo); up(); run(150); }
+  else if (kind === 'roar') { p.y += 80; up(); ph(3); run(50); }
+  else if (kind === 'frost') { p.y += 60; up(); B.brittle = 6; bossStagger(B, 3, 'Frozen'); run(50); }
+  else if (kind === 'die') { p.y += 80; run(60); coloDown(B, 1, 0); run(72); }
+  else   if (kind === 'wake') run(110);
   else if (kind === 'walk') run(360);
   else if (kind === 'open') { run(270); B.dropT = 0; run(130); }
   else if (kind === 'back') { B.turnless = 1; B.gunT = 99; run(270); }
-  else if (kind === 'fall') { run(60); coloDown(B, 1, 0); run(105); }
-  else { run(60); coloDown(B, 1, 0); run(300); }
+  else if (kind === 'fall') { run(60); coloDown(B, 1, 0); run(158); }
+  else { run(60); coloDown(B, 1, 0); run(330); }
   G.shake = 0; G.flash = 0; for (const k in G.stat) G.stat[k] = 0; p.hurtT = 0; updateHUD(0.016); draw(1 / 60);
-  return { ready: V25.on ? e25Ready() : null, zoom: +G.zoom.toFixed(2), open: B.open > 0, dead: B.dead, n: G.aliens.length };
+  return { ready: V25.on ? e25Ready() : null, zoom: +G.zoom.toFixed(2), open: B.open > 0, dead: B.dead, S: B.e25 && { dz: B.e25.dz | 0, ru: +B.e25.ru.toFixed(2), kn: +B.e25.kn.toFixed(2), bon: B.e25.bon, hot: B.e25.hot, fr: B.e25.fr }, n: G.aliens.length };
 }, kind);
 
 try {
