@@ -14,6 +14,8 @@
      kind(a)            'melee' | 'fire' | 'heavy' to override TACT_KIND; null = default
      plan(sq, D)        every ~0.4 s per squad: call tactRole() on members. D = the difficulty row (TACT_DIFF). Default: tactPlan(sq, D)
      steer(a, c, sq, p, dist, spd)   every frame before the core's role: true = you set TAC (use the helpers), false = its own AI, undefined = the core role
+     tick(dt)           every frame, before the planning
+     tick(dt)           every frame, before the planning
      tokens             { melee: [..4], fire: [..4], heavy: [..4] } per difficulty, instead of the core's numbers
      ring               distance at which melee units without a token circle (default 120)
 
@@ -125,7 +127,7 @@ function tactRegroup() { // every 0.4 s: drop the dead and the strays, take in n
 function tactTick(dt) {
   TACT.on = false; const p = G.player; if (G.tut || !G.world || !p) return;
   TACT.on = true; TACT.t += dt; TACT.dt = dt; TACT.los = TACT_LOS;
-  const t = TACT.t, L = TACT.squads;
+  const t = TACT.t, L = TACT.squads, pol = tactP(); if (pol.tick) pol.tick(dt);
   if (t >= TACT.planT) { TACT.planT = t + 0.4; tactRegroup(); }
   if (!L.length) { while (TACT.jobN) tactJobEnd(TACT.jobs[TACT.jobN - 1], TACT.jobN - 1); return; }
   if (t >= TACT.openT) { TACT.openT = t + 0.25; tactSectors(p); }

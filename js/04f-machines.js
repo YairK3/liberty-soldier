@@ -139,11 +139,11 @@ function updateMachine(a, dt, p, dx, dy, dist, pAlive, searching) {
         a.state = 1; a.stT = 0.45; a.aimX = p.x; a.aimY = p.y;
         if (squad) squad.volleyAt = G.time + 0.38;
       }
-    } else if (a.state === 1) { spd *= 0.15; wx = ux; wy = uy; if (!searching) { a.aimX = p.x; a.aimY = p.y; } if (a.stT <= 0) { a.state = 3; a.burstN = 3; a.stT = 0; } }
+    } else if (a.state === 1) { spd *= 0.15; wx = ux; wy = uy; if (!searching && !a.sup) { a.aimX = p.x; a.aimY = p.y; } if (a.stT <= 0) { a.state = 3; a.burstN = 3; a.stT = 0; } }
     else { // firing
       spd = 0;
-      if (a.stT <= 0 && a.burstN > 0) { a.stT = 0.12; a.burstN--; machBolt(a, a.r * 1.5, a.r * 0.3, 560, a.d.dmg, 0.07, BOLT_COL, searching ? dx : undefined, searching ? dy : undefined); AU.play('bolt', 0, a.x, a.y); }
-      if (a.burstN <= 0 && a.stT <= 0) { a.state = 0; a.atkT = a.d.atk * rand(0.8, 1.25); }
+      if (a.stT <= 0 && a.burstN > 0) { a.stT = 0.12; a.burstN--; machBolt(a, a.r * 1.5, a.r * 0.3, 560, a.d.dmg, a.sup ? 0.11 : 0.07, BOLT_COL, a.sup ? a.aimX - a.x : searching ? dx : undefined, a.sup ? a.aimY - a.y : searching ? dy : undefined); AU.play('bolt', 0, a.x, a.y); }
+      if (a.burstN <= 0 && a.stT <= 0) { a.state = 0; a.sup = false; a.atkT = a.d.atk * rand(0.8, 1.25); }
     }
     if (dist < a.r + p.r + 4 && a.atkT <= 0 && pAlive) { a.atkT = 1.2; bugHit(a.d.dmg, a); } // rifle butt
   } else if (t === 'shear') { // blade runner: weaves in, winds up 0.25 s (blades flare red), lunges
@@ -209,6 +209,9 @@ function machBolt(a, fwd, side, speed, dmg, spread, col, dirx, diry) {
   ti25Bolt(a, b, side);
   a.fireT = 0.08; addLight(mx, my, 70, '255,80,50', 0.35, 0.6);
 }
+/* where its aim laser points: at you, or at the place it keeps you pinned behind (a.sup, 04n-tithe) */
+function machAim(a) { MAIM.x = a.aimX; MAIM.y = a.aimY; return a.sup ? MAIM : G.player; }
+const MAIM = { x: 0, y: 0, z: 0 };
 /* facing for aggressive machines (called at the end of the alien loop): the Assessor turns by itself, the rest track you */
 function machFace(a, dt, dx, dy) {
   if (a.type === 'assessor') return;
@@ -589,7 +592,7 @@ function drawMachAir(vis) {
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (const a of G.aliens) { // red aim lasers before a burst
     if (a.hp <= 0 || a.state !== 1 || (a.type !== 'bailiff' && a.type !== 'assessor') || !vis(a.x, a.y, 600)) continue;
-    const p = G.player, an = a.type === 'assessor' ? a.ang : Math.atan2(p.y - a.y, p.x - a.x), L = a.type === 'assessor' ? 640 : Math.min(640, Math.hypot(p.x - a.x, p.y - a.y) + 40);
+    const p = machAim(a), an = a.type === 'assessor' ? a.ang : Math.atan2(p.y - a.y, p.x - a.x), L = a.type === 'assessor' ? 640 : Math.min(640, Math.hypot(p.x - a.x, p.y - a.y) + 40);
     ctx.strokeStyle = 'rgba(255,50,30,' + (0.35 + 0.3 * Math.sin(G.t * 40)) + ')'; ctx.lineWidth = a.type === 'assessor' ? 3 : 1.4;
     for (const sd of a.type === 'assessor' ? [-1, 1] : [0]) { const ox = -Math.sin(a.ang) * sd * a.r * 0.95 * 1.3, oy = Math.cos(a.ang) * sd * a.r * 0.95 * 1.3; ctx.beginPath(); ctx.moveTo(a.x + ox, a.y + oy); ctx.lineTo(a.x + ox + Math.cos(an) * L, a.y + oy + Math.sin(an) * L); ctx.stroke(); }
   }

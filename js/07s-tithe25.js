@@ -156,9 +156,9 @@ function ti25Queue(vis) {
 /* aim lasers from the real muzzles to the soldier's chest (instead of drawMachAir, which only handles the flat art) */
 function ti25Air(vis) {
   if (!ti25On() || !pl25Ok('ti-ship', 'ti-rocket', 'ti-bailiff')) return false;
-  const p = G.player, go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (const a of G.aliens) {
-    if (a.hp <= 0 || a.state !== 1 || (a.type !== 'bailiff' && a.type !== 'assessor') || !vis(a.x, a.y, 600)) continue; const as = a.type === 'assessor';
+    if (a.hp <= 0 || a.state !== 1 || (a.type !== 'bailiff' && a.type !== 'assessor') || !vis(a.x, a.y, 600)) continue; const p = machAim(a), as = a.type === 'assessor';
     for (const sd of as ? [-1, 1] : [1]) { const m = ti25Muzzle(a, sd), D = Math.hypot(p.x - m.x, p.y - m.y), an = as ? a.ang : Math.atan2(p.y - m.y, p.x - m.x), L = as ? 640 : Math.min(640, D + 40), tx = m.x + Math.cos(an) * L, ty = m.y + Math.sin(an) * L;
       const z0 = groundZ(a.x, a.y) + m.z, zp = groundZ(p.x, p.y) + 30 + (p.z || 0), z1 = z0 + (zp - z0) * Math.min(1.1, L / Math.max(40, D)), al = 0.35 + 0.3 * Math.sin(G.t * 40);
       const x0 = m.x, y0 = m.y + v25Lift(z0), y1 = ty + v25Lift(z1), g = ctx.createLinearGradient(x0, y0, tx, y1); g.addColorStop(0, 'rgba(255,50,30,' + al + ')'); g.addColorStop(0.8, 'rgba(255,50,30,' + al * 0.8 + ')'); g.addColorStop(1, 'rgba(255,50,30,0)');
