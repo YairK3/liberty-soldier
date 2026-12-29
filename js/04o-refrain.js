@@ -114,7 +114,7 @@ function refrainTick(dt) {
     if (!b.rfS) continue; const s = b.rfS;
     if (s.hp <= 0 || (!(b.rfM > 0) && t > b.rfD)) { b.rfS = null; b.rfM = 0; continue; }
     if (b.rfM > 0) { b.rfM -= dt; const k = tdHeavy(b) || b.type === 'spewer' ? RFR.mendH : RFR.mend; // fire keeps a wound open
-      if (b.hp < b.max && !(b.burn > 0)) { b.hp = Math.min(b.max, b.hp + b.max * k / RFR.song * dt); if (Math.random() < dt * 5) { const q = part(b.x + rand(-b.r, b.r), b.y + rand(-b.r, b.r) * 0.6, 0, -rand(24, 46), rand(0.4, 0.7), rand(1.6, 2.6), '#ff9cc4', 0.98); q.add = true; } } }
+      if (b.hp < b.max && !(b.burn > 0)) { b.hp = Math.min(b.max, b.hp + b.max * k / RFR.song * dt); if (Math.random() < dt * 5) { const q = part(b.x + rand(-b.r, b.r), b.y + rand(-b.r, b.r) * 0.6, 0, -rand(24, 46), rand(0.4, 0.7), rand(1.6, 2.6), '#ff9cc4', 0.98); q.add = 2; } } }
     if (t < b.rfN) b.stagCd = Math.max(b.stagCd || 0, t + 0.05);
     if (t < b.rfD && !(b.stun > 0) && !(b.stag > 0) && !(b.emerge > 0) && !b.air && !b.state) { b.x += b.vx * RFR.fast * dt; b.y += b.vy * RFR.fast * dt; } // driven on: not in a leap or a charge, those must stay as they are read
   }

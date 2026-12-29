@@ -15,11 +15,11 @@ for (const view of ['flat', '25d']) {
     const hold = b => { b.stun = 0; b.atkT = 9; b.d === ALIENS.brute && (b.stT = 9); };
     // 1. it leads: keeps its distance, then sings; the bugs near it mend, the brute less, the titan not at all
     clear(); let a = put('refrain', 380, 0), sk = [put('skitter', 300, 40), put('spitter', 330, -60)], br = put('brute', 290, 0), ti = put('titan', 340, 120); a.sgT = 0.1;
-    for (const b of [...sk, br, ti]) b.hp = b.max * 0.5; const h0 = [sk[0].hp / sk[0].max, br.hp / br.max, ti.hp];
+    for (const b of [...sk, br, ti]) b.hp = b.max * 0.5; const h0 = [sk[1].hp / sk[1].max, br.hp / br.max, ti.hp];
     out.wind = step(240, () => a.state === RFS.wind); const t0 = G.t; let near = 1e9;
     out.sing = step(120, () => { hold(br); return a.state === RFS.sing; }); out.windTime = G.t - t0; out.linked = 0; let grow = 0, draws = 0;
     step(170, i => { out.linked = Math.max(out.linked, G.aliens.filter(b => b.rfM > 0).length); near = Math.min(near, Math.hypot(a.x - P.x, a.y - P.y)); grow = Math.max(grow, a.fan); if (i % 60 === 0) { G.cam.x = a.x; G.cam.y = a.y; draw(DT); draws++; } });
-    out.mend = [sk[0].hp / sk[0].max - h0[0], br.hp / br.max - h0[1], ti.hp - h0[2]]; out.titanLed = !!ti.rfS; out.fan = grow; out.state = a.state; out.near = near;
+    out.mend = [sk[1].hp / sk[1].max - h0[0], br.hp / br.max - h0[1], ti.hp - h0[2]]; out.titanLed = !!ti.rfS; out.fan = grow; out.state = a.state; out.near = near;
     // 2. no stacking: two singers mend no faster than one
     clear(); a = put('refrain', 380, 30); let a2 = put('refrain', 380, -30), v = put('spitter', 340, 0); v.hp = 1; v.max = 1000; for (const q of [a, a2]) { q.state = RFS.sing; q.stT = 3; q.beatT = 0; }
     step(60, () => { v.atkT = 9; }); out.twoRate = (v.hp - 1) / v.max;
