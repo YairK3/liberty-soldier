@@ -18,11 +18,11 @@ const HOLD_R = { spitter: 340, spewer: 470, bailiff: 435, levy: 525, assessor: 3
 
 /* ---------- walkable cells ---------- */
 /* can a body that needs `need` clear units walk straight from a to b? Steps by the distance to the nearest cliff, so open ground is one or two looks. */
-function h25Walk(x0, y0, x1, y1, need) {
+function h25Walk(x0, y0, x1, y1, need, all) { // all: the end needs the full room too
   const d = Math.hypot(x1 - x0, y1 - y0); if (d < 1) return true;
   const ux = (x1 - x0) / d, uy = (y1 - y0) / d;
   for (let t = 0; t < d; ) {
-    const lim = d - t < need + 12 ? 3 : need - 1.5, c = h25Clr(x0 + ux * t, y0 + uy * t); // the target itself may stand right by a cliff
+    const lim = d - t < need + 12 && !all ? 3 : need - 1.5, c = h25Clr(x0 + ux * t, y0 + uy * t); // the target itself may stand right by a cliff
     if (c < lim) return false;
     t += Math.max(4, c - lim);
   }
@@ -161,10 +161,10 @@ function h25Descend(fl, x, y, need) {
   let gx = clamp((x / F) | 0, 0, nx - 1), gy = clamp((y / F) | 0, 0, ny - 1), k = gx + gy * nx;
   if (D[k] === 65535) { // standing in a blocked cell: the best open one around
     let bd = 65535, bk = -1;
-    for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) {
+    for (let R = 2; R <= 4 && bk < 0; R += 2) for (let oy = -R; oy <= R; oy++) for (let ox = -R; ox <= R; ox++) { // farther only in a pocket closed by a boulder
       const mx = gx + ox, my = gy + oy; if (mx < 0 || my < 0 || mx >= nx || my >= ny) continue;
       const v = D[mx + my * nx] + (Math.abs(ox) + Math.abs(oy)) * 5; if (D[mx + my * nx] === 65535 || v >= bd) continue;
-      if (h25Walk(x, y, (mx + 0.5) * F, (my + 0.5) * F, need)) { bd = v; bk = mx + my * nx; }
+      if (h25Walk(x, y, (mx + 0.5) * F, (my + 0.5) * F, need, true)) { bd = v; bk = mx + my * nx; }
     }
     if (bk < 0) return null; k = bk; gx = k % nx; gy = (k / nx) | 0;
   }
@@ -195,13 +195,26 @@ function h25LeapOk(a, ux, uy) {
   for (const l of [LEAP25 - 14, LEAP25, LEAP25 + 16]) { const x = a.x + ux * l, y = a.y + uy * l; if (h25Clr(x, y) < need || !freeSpot(x, y, a.r)) return false; }
   return true;
 }
+function h25LeapGain(a, ux, uy, tx, ty) { // the walk from the far side is shorter: no hopping into a pocket it has to walk back out of
+  const fl = h25Field(tx, ty, h25Cls(a.r)); if (!fl) return false;
+  const at = l => { const F = H25.FLOW, x = a.x + ux * l, y = a.y + uy * l; return fl.D[clamp((x / F) | 0, 0, F25.nx - 1) + clamp((y / F) | 0, 0, F25.ny - 1) * F25.nx]; };
+  return at(LEAP25) < at(0);
+}
+function h25Lost(a, n, tx, ty) { // 3 s without getting nearer: the short search (04b) is going back and forth in a pocket
+  const d = Math.hypot(tx - a.x, ty - a.y);
+  if (!(d > n.near - 20) || d2(tx, ty, n.gx, n.gy) > 100 * 100) { n.near = d; n.nearT = G.clock; n.gx = tx; n.gy = ty; }
+  return G.clock - n.nearT > 3;
+}
+function h25RockOn(a, x, y) {
+  const n = Math.ceil(Math.hypot(x - a.x, y - a.y) / 20); for (let i = 1; i < n; i++) if (rockHit(lerp(a.x, x, i / n), lerp(a.y, y, i / n), a.r + 2)) return true; return false;
+}
 function h25Hold(a) { HOLD25.x = a.x; HOLD25.y = a.y; return HOLD25; }
 /* a = a unit (or colonist) on its way to tx, ty; n = its a.nav. Returns the next point, HOLD25 = stay here, or null = walk straight */
 function h25Route(a, n, tx, ty) {
-  n.round = false;
+  const was = n.round; n.round = false;
   if (h25Climbs(a)) return null;
   const need = h25Need(a.r);
-  if (h25Walk(a.x, a.y, tx, ty, need)) return null;
+  if (h25Walk(a.x, a.y, tx, ty, need) && !((h25Lost(a, n, tx, ty) || was) && h25RockOn(a, tx, ty))) return null; // boulders on the straight way: keep to the way round, or it dithers between the two
   const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy) || 1;
   if (a.d) {
     if (!a.aggro && !a.patrol && !a.rally && !a.prey && !a.lure && !(a.inspectT > 0)) { a.wx = a.x; a.wy = a.y; return h25Hold(a); } // idle wandering: just pick another spot
@@ -209,7 +222,7 @@ function h25Route(a, n, tx, ty) {
     if (a.aggro) {
       const reach = a.d.sp ? a.d.reach || 0 : HOLD_R[a.type] || 0; // d.reach: special types (04n-specials)
       if (reach && a.los && d < reach && !tactTo(a, tx, ty)) return h25Hold(a); // near enough to shoot from here: no climbing (unless its squad sends it somewhere)
-      if (a.type === 'hunter' && !a.state && a.stT <= 0 && h25LeapOk(a, dx / d, dy / d)) {
+      if (a.type === 'hunter' && !a.state && a.stT <= 0 && h25LeapOk(a, dx / d, dy / d) && h25LeapGain(a, dx / d, dy / d, tx, ty)) {
         a.state = 1; a.stT = 0.4; a.chx = dx / d; a.chy = dy / d; AU.play('growl', 0, a.x, a.y); return h25Hold(a);
       }
     }

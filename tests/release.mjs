@@ -29,10 +29,12 @@ try {
   });
   await page.goto(origin+'/');
   await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:90000});
-  if(await page.locator('#guideSkip').isVisible())await page.click('#guideSkip');
+  // a first launch asks for a difficulty; "See the ship first" goes to the ship instead of straight into the training
+  await page.locator('#diffPick .dd-card').nth(1).click(); await page.click('#diffShip');
+  assert.equal(await page.evaluate(()=>SAVE.diffSet&&SAVE.difficulty),1);
   await page.evaluate(() => openOperations());
   assert.equal(await page.locator('.ops-choice').count(),7);
-  assert(await page.evaluate(async()=>{await document.fonts.ready;return document.fonts.check('bold 19px "Barlow Condensed"');}));
+  assert(await page.evaluate(async()=>{await document.fonts.load('bold 19px "Barlow Condensed"');return document.fonts.check('bold 19px "Barlow Condensed"');}));
   await page.click('#ops-defense');
   await page.waitForFunction(()=>G.state==='play'&&G.arcade.prep<11);
   await page.keyboard.press('Escape');

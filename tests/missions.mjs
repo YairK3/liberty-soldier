@@ -48,16 +48,22 @@ try {
     moveToPoint({x:G.alpha.x-100,y:G.alpha.y});updateObjectives(STEP);
     moveToPoint(w.start);updateObjectives(STEP);
     checkpoint(G.alphaLost && G.alphaPing && objPoints().some(q=>q[5]==='ping'),'Cantor reacquisition');
-    w=loadMap(3);p=G.player;const E=w.evac;
-    E.dead=1;checkpoint(!missionClear(w,E.x,E.y,18),'shelter wall after casualty');E.dead=0;
-    for(const n of w.nests)n.dead=true;
-    enterCode({...E.con,code:E.code});
-    moveToPoint(w.start);for(let i=0;i<180;i++) updateEvac(STEP,true);
-    checkpoint(E.waiting && !E.group,'first group waits');
-    moveToPoint(E.con);
-    for(let i=0;i<4500 && !E.done;i++){navBegin(); updateEvac(STEP,true);}
-    checkpoint(E.done && E.saved>=E.need,'unobstructed rescue '+E.saved);
-    w=loadMap(2);p=G.player; G.player.inv=100;
+    // Levels alternate between the two fronts (04f campPath): 2 is the Tithe's evacuation, 9 the Swarm's, 3 the brood heart.
+    const rescue=level=>{
+      w=loadMap(level);p=G.player;const E=w.evac;
+      checkpoint(E,'level '+level+' is an evacuation');
+      E.dead=1;checkpoint(!missionClear(w,E.x,E.y,18),'shelter wall after casualty');E.dead=0;
+      for(const n of w.nests)n.dead=true;
+      enterCode({...E.con,code:E.code});
+      moveToPoint(w.start);for(let i=0;i<180;i++) updateEvac(STEP,true);
+      checkpoint(E.waiting && !E.group,'first group waits');
+      moveToPoint(E.con);
+      for(let i=0;i<4500 && !E.done;i++){navBegin(); updateEvac(STEP,true);}
+      checkpoint(E.done && E.saved>=E.need,'unobstructed rescue '+E.saved);
+      return {saved:E.saved, losses:E.dead};
+    };
+    const rescues=[2,9].map(rescue);
+    w=loadMap(3);p=G.player; G.player.inv=100;
     const H=w.heart; moveToPoint({x:H.x+190,y:H.y}); updateZoom(1);
     mouse.sx=VW/2 - 190*SCALE;mouse.sy=VH/2;
     openMenu();for (const dir of SUNDER.code)menuArrow(dir);
@@ -70,9 +76,9 @@ try {
     enterCode(C); updateDemo(STEP,true); moveToPoint(w.start);
     for(let tick=0;tick<605;tick++){buildAlienGrid();updateDemo(STEP,true);}
     checkpoint(H.dead && !p.dead,'Sunder safe escape');
-    w=loadMap(2); G.departed=true; updateDemo(STEP,true);
+    w=loadMap(3); G.departed=true; updateDemo(STEP,true);
     checkpoint(G.result==='lose' && G.failWhy.includes('Sunder'),'unavailable charge cannot soft-lock the mission');
-    return {saved:E.saved, losses:E.dead, visibleRelay:spin>0};
+    return {rescues, visibleRelay:spin>0};
   }));
   for(const [level,faction] of [[7,'tithe'],[14,'bugs'],[28,'bugs']]){
     console.log('Sabotage',level,faction,await page.evaluate(({level,faction})=>{
@@ -108,7 +114,7 @@ try {
   }
   const timings=await page.evaluate(()=>{
     const times={};
-    for(const [name,level,budget] of [['uplink',1,14],['relay',8,17],['shelter',3,7],['Sunder',2,9]]) {
+    for(const [name,level,budget] of [['uplink',1,14],['relay',8,17],['shelter',9,7],['Sunder',3,9]]) {
       const w=loadMap(level,null,false), p=G.player, target=w.terminals[0] || w.gen || w.evac?.path[0] || w.heart;
       // Keep the soldier out of sight. Measure first entry into a radius
       // of 180 from an objective alarm using native patrols and live nests.

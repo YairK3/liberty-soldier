@@ -10,7 +10,7 @@ function wav(hz, sec) { // a quiet mono sine, 16 bit
   for (let i = 0; i < n; i++) b.writeInt16LE(Math.sin(i / RATE * hz * 6.28318) * 6000, 44 + i * 2);
   return b;
 }
-const g = await game({ freeze: true });
+const g = await game({ freeze: true, missing: /\/_t\/broken-/ });
 try {
   const { page } = g;
   // ---- pure logic

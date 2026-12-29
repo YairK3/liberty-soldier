@@ -18,7 +18,7 @@ function startMission(level) {
   stealthReset(); STL.detector = STL.td = null; STL.pops.length = 0; STL.lostT = -99;
   G.detected = G.quietOptional = false;
   G.quietObjectives = G.takedowns = G.interruptions = G.stealthXP = 0;
-  G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
+  G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = G.shake = G.ca = 0; for (const l of LIGHTS) l.life = 0; D25.CR.length = D25.DEB.length = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
   falconReset(); walkerReset(); roverReset();
   falconReset(); walkerReset(); empReset(); arsReset(); gearRun('reset');
@@ -271,7 +271,7 @@ function updateMission(dt) {
   updateMachines(dt); // Tithe drops, rockets, fabricators (04f-machines)
   specialsTick(dt); tactTick(dt); // special enemies, group tactics (04n)
   updateCodas(dt); // Coda rifts, shields, spires (04h-coda)
-  if (w.tower && !w.tower.dead && Math.random() < dt * 5) { const q = part(w.tower.x + 12 + rand(-6, 6), w.tower.y + brood25Y(w.tower, 122, -46), rand(-15, 15), -rand(20, 45), rand(1.5, 2.5), rand(5, 9), 'rgba(255,140,40,.35)', 0.97, 12); q.kind = 3; }
+  if (w.tower && !w.tower.dead && Math.random() < dt * 5) { const q = part(w.tower.x + 12 + rand(-6, 6), w.tower.y + brood25Y(w.tower, 122, -46), rand(-15, 15), -rand(20, 45), rand(1.5, 2.5), rand(5, 9), 'rgba(255,140,40,.35)', 0.97, 12); q.kind = 3; if (V25.on && brood25On()) q.gy = 0; }
   // patrols pick a new point when they reach theirs
   for (const pt of G.patrols) {
     if (pt.members.some(m => m.hp > 0 && (m.aggro || m.rally || m.inspectT > 0))) continue;

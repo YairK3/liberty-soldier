@@ -238,7 +238,7 @@ function awardsAfterMission(win) {
     if (G.diffIdx >= 3) up('ext');
     if (G.libDone) up('sector');
     if (G.earn) { n.common = (n.common || 0) + G.earn.c; n.rare = (n.rare || 0) + G.earn.r; }
-    const r = a.rec[G.level] || [0, 0, 0, 0, 0, 0, 0], tm = Math.max(1, Math.round(G.clock || 0));
+    const r = a.rec[G.level] || [0, 0, 0, 0, 0, 0, 0], tm = Math.max(1, Math.floor(G.clock || 0));
     r[0] = r[0] ? Math.min(r[0], tm) : tm; r[1] = Math.max(r[1], G.kills); if (!G.deaths) r[2] = 1;
     r[3 + G.diffIdx] = Math.max(r[3 + G.diffIdx], AW_MED[G.medal] || 0);
     a.rec[G.level] = r;

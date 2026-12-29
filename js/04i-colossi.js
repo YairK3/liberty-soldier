@@ -25,6 +25,7 @@ const COLO = {
 };
 const COLO_KIND = { bugs: 'worm', tithe: 'foundry', coda: 'fermata' };
 const BOSS_HP = 2.25; // hp multiplier when a colossus is a campaign path's final boss
+const FOUNDRY_EDGE = 420; // the Escheat walks no closer to the edge of the map than this
 const COLO_LAIR = 760; // waking range from the lair / the colossus
 G.colossi = []; G.coloN = 0;
 if (typeof ORDER_TYPES !== 'undefined' && !ORDER_TYPES.some(o => o.k === 'colossus')) ORDER_TYPES.push({ k: 'colossus', text: n => 'Kill ' + n + ' giants', goal: 2, min: 6 }); // Major Order
@@ -47,7 +48,9 @@ function genColossus(w, level, clear) {
   if (!kind || (o && o !== kind && COLO[o] && COLO[o].fac !== (w.faction || 'bugs'))) return;
   const rnd = mulberry32((level * 31337) ^ 0xc0105);
   rnd(); const ex = rnd() < 0.6;
-  if (w.main === 'boss' && w.den) { w.colo = { kind, x: w.den.x, y: w.den.y, dead: false, ex: false, boss: true }; return; } // the path's final world: the giant is the main objective
+  if (w.main === 'boss' && w.den) { // the factory keeps off the edge, so there is room to get behind it
+    const m = kind === 'foundry' ? FOUNDRY_EDGE + 140 : 0;
+    w.colo = { kind, x: clamp(w.den.x, m, w.W - m), y: clamp(w.den.y, m, w.H - m), dead: false, ex: false, boss: true }; return; } // the path's final world: the giant is the main objective
   if (!o) return; // the giants only appear on a campaign path's boss world now (or when a test forces one)
   const keys = [w.start, w.extract, w.tower, w.gen, w.den, w.clutch, w.post, w.roost, w.evac, w.evac && w.evac.pad, w.heart].concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests).filter(Boolean);
   for (let i = 0; i < 400; i++) {
@@ -145,7 +148,7 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
   if (pen < arm) { f *= 0.08; kind = 'bounce'; } // small arms barely scratch it
   else if (pen === arm) { f *= 0.5; if (kind !== 'crit') kind = 'half'; }
   const dealt = dmg * f;
-  if (kind === 'bounce') { a.flash = Math.max(a.flash, 0.02); if (!quiet) hitDeflect(a, kx, ky); } else { hitFlash(a, kind, dealt); B.flash = Math.max(B.flash, a.flash); if (!quiet) { const l = Math.hypot(kx, ky); if (l) hitJolt(a, dealt, kx / l, ky / l, kind); } } HITAT.a = null; // the part gives on its springs (04n-hits)
+  if (kind === 'bounce') { if (!quiet) { a.flash = Math.max(a.flash, 0.02); hitDeflect(a, kx, ky); } } else if (!quiet) { hitFlash(a, kind, dealt); B.flash = Math.max(B.flash, a.flash); { const l = Math.hypot(kx, ky); if (l) hitJolt(a, dealt, kx / l, ky / l, kind); } } HITAT.a = null; // the part gives on its springs (04n-hits); fire and gas tick every frame and would hold the bar white
   if (!B.awake) coloWake(B);
   if (!quiet) {
     const kl = Math.hypot(kx, ky) || 1, hx = a.x - kx / kl * a.r * 0.7, hy = a.y - ky / kl * a.r * 0.7;
@@ -186,6 +189,7 @@ function coloDown(B, kx, ky) {
   msg(B.d.name + ' down! It dropped samples', '#7dff8a'); AU.play('sting');
   storyLine(B.kind === 'worm' ? 'Varga: "It stopped singing. Grab what spilled out of it."' : B.kind === 'foundry' ? 'Oath Actual: "Factory is scrap. Good work."' : 'Varga: "The conductor is down. Hear that? Nothing."');
   if (B.kind === 'worm') for (const a of B.parts) { a.dh = a.h; } // the surfaced body slumps to the ground
+  checkObjectives(); // a boss world: extraction opens
 }
 
 /* ---------- per frame (from updateObjectives) ---------- */
@@ -212,7 +216,8 @@ function updateColossi(dt) {
     if (B.kind === 'worm') updateWorm(B, dt, p, alive);
     else if (B.kind === 'foundry') updateFoundry(B, dt, p, alive);
     else updateFermata(B, dt, p, alive);
-    for (const a of B.parts) if (a.hp > 0) n++;
+    if (B.awake && alive && d2(p.x, p.y, B.x, B.y) < 750 * 750) { STL.hunt++; STL.see++; } // the detection meter (04i-stealth) doesn't see the parts
+    for (const a of B.parts) if (a.hp > 0) { n++; a.aggro = B.awake; } // awake: turrets fire at it wherever you stand, and no backstabs
   }
   G.coloN = n;
 }
@@ -321,7 +326,9 @@ function wormStartAttack(B, p, dist) {
   if (B.mode === 'arc') { B.ex = p.x + p.vx * 0.35 - ux * 50; B.ey = p.y + p.vy * 0.35 - uy * 50; } // bursts up under you, then runs on along the lane
   else { B.ex = p.x - ux * 250; B.ey = p.y - uy * 250; } // rises a little way off, facing you
   B.ex = clamp(B.ex, 80, G.world.W - 80); B.ey = clamp(B.ey, 80, G.world.H - 80);
-  B.ux = ux; B.uy = uy; B.ang = Math.atan2(uy, ux);
+  let an = Math.atan2(uy, ux); // near the edge the lane turns, by as little as it takes, so it never dives outside the map
+  if (B.mode === 'arc') for (let k = 0, a0 = an; k < 32; k++) { an = a0 + (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 0.2; const x = B.ex + Math.cos(an) * d.lane, y = B.ey + Math.sin(an) * d.lane; if (x > 60 && y > 60 && x < G.world.W - 60 && y < G.world.H - 60) break; }
+  B.ux = Math.cos(an); B.uy = Math.sin(an); B.ang = an;
   B.state = 'tell'; B.tellMax = B.stT = d.tell * (G.diffIdx === 0 ? 1.25 : G.diffIdx === 3 ? 0.85 : 1);
   AU.play('rumble', 0, B.ex, B.ey);
 }
@@ -356,8 +363,10 @@ function updateFoundry(B, dt, p, alive) {
   const want = Math.atan2(ty - B.y, tx - B.x);
   B.ang += clamp(angDiff(B.ang, want), -d.turn * dt, d.turn * dt);
   const facing = Math.abs(angDiff(B.ang, want)) < 0.9;
-  if (v > 0 && facing) { B.x += Math.cos(B.ang) * v * dt; B.y += Math.sin(B.ang) * v * dt; }
-  B.x = clamp(B.x, 120, w.W - 120); B.y = clamp(B.y, 120, w.H - 120);
+  if (v > 0 && facing) { // never outward past FOUNDRY_EDGE: the soldier has to be able to circle it without leaving the mission area
+    const e = FOUNDRY_EDGE, x0 = B.x, y0 = B.y;
+    B.x = clamp(x0 + Math.cos(B.ang) * v * dt, Math.min(e, x0), Math.max(w.W - e, x0)); B.y = clamp(y0 + Math.sin(B.ang) * v * dt, Math.min(e, y0), Math.max(w.H - e, y0));
+  }
   // legs: diagonal pairs step in turn when the foot falls behind its home spot
   for (let i = 0; i < 4; i++) {
     const f = B.feet[i], h = foundryFootHome(B, i);
@@ -373,9 +382,9 @@ function updateFoundry(B, dt, p, alive) {
     }
     B.lift[i] = f.t > 0 ? Math.sin(f.t * Math.PI) : 0;
   }
-  // solid hull: pushes the soldier (or his rover) out
-  const o = p.car || p;
-  if (!p.dead && p.jumpT <= 0) { const rr = d.r + (p.car ? 18 : p.r), ex = o.x - B.x, ey = o.y - B.y, e2 = ex * ex + ey * ey; if (e2 < rr * rr) { const l = Math.sqrt(e2) || 1; o.x = B.x + ex / l * rr; o.y = B.y + ey / l * rr; if (p.car) { p.x = o.x; p.y = o.y; } } }
+  // solid hull: pushes the soldier (or his rover or walker) out
+  const o = p.car || p.mech || p;
+  if (!p.dead && p.jumpT <= 0) { const rr = d.r + (p.car ? 18 : p.r), ex = o.x - B.x, ey = o.y - B.y, e2 = ex * ex + ey * ey; if (e2 < rr * rr) { const l = Math.sqrt(e2) || 1; o.x = B.x + ex / l * rr; o.y = B.y + ey / l * rr; if (o !== p) { p.x = o.x; p.y = o.y; } } }
   if (!B.awake) { foundryPlace(B); return; }
   // chin gun: turns on its own and fires 5-bolt bursts
   if (!B.gunDead && alive) {

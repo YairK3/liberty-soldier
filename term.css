@@ -78,7 +78,7 @@ body.fx-low #shipTerm { backdrop-filter: none; -webkit-backdrop-filter: none; ba
 @keyframes tHatch { from { transform: scaleX(0); opacity: .4; } }
 span.t-tab { box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
 .t-tabs > .kc { margin-bottom: 9px; }
-.t-tab { position: relative; height: 34px; min-width: 104px; padding: 0 16px 10px; border: 1px solid transparent; border-bottom: 0; background: none; color: var(--text-muted);
+.t-tab { flex: none; position: relative; height: 34px; min-width: 104px; padding: 0 16px 10px; border: 1px solid transparent; border-bottom: 0; background: none; color: var(--text-muted);
   font: 600 14px/1 var(--font-head); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: color var(--t-ease), background var(--t-ease); }
 .t-tab::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--border-hairline); transition: background var(--t-ease); }
 .t-tab .t-tabn { position: absolute; right: 7px; bottom: 0; height: 8px; font: 700 11px/9px var(--font-mono); color: var(--text-dim); } /* centred on the hatching (bottom 1, 6 tall) */
@@ -624,6 +624,9 @@ label.sys-row { cursor: pointer; }
 .t-head:is([data-fit="8"]) .t-id { overflow: hidden; }
 .t-head:is([data-fit="8"]) .t-title { min-width: 0; }
 .t-head:is([data-fit="8"]) .t-title h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* nothing left to drop (narrow windows with five tabs): the telemetry goes, the tabs stay readable */
+.t-head.xs .t-tele { display: none; }
+.t-head.xs .t-tab { padding: 0 6px 10px; letter-spacing: .04em; }
 .t-foot:is([data-fit="1"],[data-fit="2"],[data-fit="3"],[data-fit="4"]) { gap: 12px; }
 .t-foot:is([data-fit="1"],[data-fit="2"],[data-fit="3"],[data-fit="4"]) > div { gap: 14px; }
 .t-foot:is([data-fit="2"],[data-fit="3"],[data-fit="4"]) .t-hint.sec span { display: none; }
@@ -668,7 +671,8 @@ label.sys-row { cursor: pointer; }
   #shipTerm { --t-rail: 48px; }
   .t-head, .t-foot { padding-left: 12px; padding-right: 12px; }
   .t-head { gap: 12px; }
-  .t-term { width: 40px; }
+  .t-term { width: 44px; }
+  .t-term span { font-size: 10px; letter-spacing: .02em; }
   .t-term.on::before { left: -4px; }
   .t-body { padding-left: 16px; padding-right: 16px; }
   /* one column: the whole column list scrolls, the panels inside keep their natural height */

@@ -393,6 +393,13 @@ Supersedes older notes on the same parts (the `updateHUD` panels, `drawMarkers`,
 - Rules: don't set `G.stop`, `G.kick` or `G.shake` by hand, use the helpers (hitstop has a budget). All shots on foot scatter by `aimOff(d)`, and the crosshair draws the same `aimCone(d)`. A new gun, enemy, grenade or melee weapon needs no entry here: the feel is derived from its numbers (`gunProf`, `hitMass`, `melHeavy`, `THROWABLES[k].touch/fuse/step/throw`). These files must not change damage, rate of fire or reload times.
 - Tests: `node tests/feel-<move|dive|aim|gun|camera|hits|kills|melee|throw|blast>.mjs`.
 
+## Playtest bot, gameplay tests and buildings (2026-12-29)
+- `tests/playtest.mjs` (the player is `tests/playbot.js`) plays every main objective, both bosses and sabotage, throws stratagems, dives, and reports units that stand still. It wins all 12 missions with `--tough=0.35`. Flags: `--diff --runs --seed --d25 --view= --json --shots --why`. `tests/harness.mjs` opens the game top-down unless the test names a view; `VIEW=25d node tests/<name>.mjs` runs it tilted; `missing:` allows files a test takes away on purpose.
+- The CI job `gameplay` runs the quick stepped tests; add new ones to its list, or they go out of date unseen.
+- Buildings and fort walls: `structPush(x, y, r)` (12-mission) keeps the walker and the rover out; `navFort`/`fortRound`/`navWalled` (04b) lead ground units through a fort's gate or round it. Rocks, walls and buildings stop a unit's feet (`ROCK_FEET`), not a titan's whole body.
+- Anything drawn flat on the ground in 2.5D (rings, lights, dust, decals) adds `v25Flat(x, y)` to its y; screen labels go through the `V25T` queue so night and weather don't darken them.
+- All js files share one scope: two functions with one name silently replace each other (it happened with `navWalled`). logic.mjs checks this first.
+
 ## Special enemies and group tactics (added 2026-12-29)
 - Read `docs/enemies.md` before touching enemy behaviour or adding a type. `js/04n-specials.js` is the registry of special types (stats, hooks, `SPECIAL_PLAN` = which mission shows which, at most two each); each type has `js/04o-<id>.js` and `js/07t-<id>25.js` and a page `docs/aaa/enemy-<id>.md` on rebaking. Its art loads only on its missions, budget 28 MB decoded per type.
 - `js/04n-tactics.js` is the squad core of both factions (roles, flanks, cover, high ground, attack tokens by difficulty in `TACT_DIFF`); `js/04n-swarm.js` and `js/04n-tithe.js` hold each side's own behaviour. Attacks stay in each unit's AI.

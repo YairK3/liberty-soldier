@@ -27,7 +27,7 @@ Object.assign(T25S, {
 function hv25Grow(w) { // { groves, plants (sway, drawn by hv25Plant), trees, litter }; built once per world
   if (w.hv25) return w.hv25;
   const r = mulberry32(((w.level | 0) * 48271) ^ 0x3a7e11), H = w.hv25 = { groves: [], plants: [], trees: [], litter: [] }, water = (w.terr || []).filter(t => t.k === 'water'), wet = (w.terr || []).filter(t => t.k !== 'snow');
-  const keep = [[w.start.x, w.start.y, 110], [w.extract.x, w.extract.y, 200]]; for (const t of w.terminals) keep.push([t.x, t.y, 120]); for (const n of w.nests) keep.push([n.x, n.y, n.creepR * 0.95]);
+  const keep = [[w.start.x, w.start.y, 110], [w.extract.x, w.extract.y, 200]]; for (const t of w.terminals.concat(w.sabotage ? w.sabotage.nodes : [])) keep.push([t.x, t.y, 120]); for (const g of w.gates || []) keep.push([g.x, g.y, 96]); for (const n of w.nests) keep.push([n.x, n.y, n.creepR * 0.95]);
   for (const o of [...w.pools, ...w.maws]) keep.push([o.x, o.y, o.r * 1.35 + 8]); for (const o of w.caches || []) keep.push([o.x, o.y, 40]); for (const o of w.props || []) keep.push([o.x, o.y, 56]); for (const o of w.pois || []) keep.push([o.x, o.y, 150]); for (const o of w.outposts || []) keep.push([o.x, o.y, 250]);
   for (const k of ['gen', 'den', 'post', 'roost', 'heart', 'tower', 'clutch', 'camp']) if (w[k] && w[k].x) keep.push([w[k].x, w[k].y, 130]); if (w.evac) for (const o of [w.evac, w.evac.pad]) if (o) keep.push([o.x, o.y, 170]);
   const clear = (x, y, m) => x > 30 && y > 30 && x < w.W - 30 && y < w.H - 30 && !keep.some(q => d2(x, y, q[0], q[1]) < (q[2] + m) ** 2) && !w.rocks.some(k => d2(x, y, k.x, k.y) < (k.r * 1.12 + m) ** 2), dry = (x, y) => !wet.some(t => inPatch(t, x, y));

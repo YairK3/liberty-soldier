@@ -131,6 +131,10 @@ function pilotWalker(p, dt) {
   wk.vx = lerp(wk.vx, Math.cos(wk.legA) * spd, k); wk.vy = lerp(wk.vy, Math.sin(wk.legA) * spd, k);
   p.x = wk.x; p.y = wk.y;
   moveOnFoot(p,wk.vx*dt,wk.vy*dt,len > .1);
+  if (structPush(p.x, p.y, WALKER.r)) { // buildings and fort walls (12-mission)
+    p.x = STRUCT.x; p.y = STRUCT.y;
+    if (!terrainRoom(p.x, p.y, WALKER.r - .015)) { p.x = ox; p.y = oy; } // wedged between a wall and a boulder
+  }
   wk.x = p.x; wk.y = p.y;
   p.vx = wk.vx; p.vy = wk.vy; // bugs lead their shots off this
   const moved = Math.hypot(wk.x - ox, wk.y - oy);

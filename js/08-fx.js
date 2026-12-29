@@ -27,6 +27,7 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, c
   if (!FX.shadows) return;
   const sv = typeof fx2V === 'function' && fx2On() ? fx2V('shadow') : 'a', soft = sv !== 'a' && !cut; // b, c: units and props cast too, with a stepped penumbra
   lg.globalCompositeOperation = cut ? 'destination-out' : 'source-over'; lg.fillStyle = cut ? '#000' : amb;
+  const up = v25Flat(lx, ly); if (up) lg.translate(0, up); // on the level the lamp stands on
   let wk = 1;
   const quad = (ox, oy, rr, len, unit) => { // unit: a body, not a rock. Its shadow stays short and narrow, and a body right at the lamp casts none (it threw a huge wedge)
     const dx = ox - lx, dy = oy - ly, d = Math.hypot(dx, dy); if (d < rr + (unit ? 26 : 4) || d > R + rr) return;
@@ -49,6 +50,7 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, c
     }
     lg.fill();
   }
+  if (up) lg.translate(0, -up);
   lg.globalAlpha = 1; lg.globalCompositeOperation = 'lighter';
 }
 
@@ -185,6 +187,9 @@ function glowDisc(x, y, r, rgb, a) {
   FX.gctx.globalAlpha = Math.min(1, a);
   FX.gctx.drawImage(lightSprite(rgb), x - r, y - r, r * 2, r * 2);
 }
+/* the same at the height of the ground there (maps with cliffs) */
+function groundLight(x, y, r, rgb, a) { lightDisc(x, y + v25Flat(x, y), r, rgb, a); }
+function groundGlow(x, y, r, rgb, a) { glowDisc(x, y + v25Flat(x, y), r, rgb, a); }
 function renderLighting(w, sx, sy, vis, dt) {
   if (!FX.light) fxResize();
   const lg = FX.lctx, gg = FX.gctx, p = G.player, cx = G.cam.x, cy = G.cam.y;
@@ -199,7 +204,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   gg.clearRect(0, 0, FX.glow.width, FX.glow.height);
   setT(lg, FX.lk); setT(gg, FX.gk);
   lg.globalCompositeOperation = 'lighter'; gg.globalCompositeOperation = 'lighter';
-  const L = lightDisc, E = glowDisc;
+  const L = V25.on && w.h25 ? groundLight : lightDisc, E = glowDisc, EG = V25.on && w.h25 ? groundGlow : glowDisc; // L, EG: a pool on the ground at (x, y); lightDisc and E: where it is on screen
   const t = G.t;
 
   // the soldier: flashlight cone + a warm fill around them
@@ -222,8 +227,8 @@ function renderLighting(w, sx, sy, vis, dt) {
         castShadows(gg, w, p.x, p.y, 470 * AL, 1, null, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62), true); }
       gg.globalCompositeOperation = 'lighter'; }
     if (!(typeof SOL2 !== 'undefined' && SOL2.t === G.t) && PL25.solT !== G.t && !(V25.on && (p.mech || p.car))) E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor (the painted soldier has its own visor glow)
-    if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12, 26, catRgb(G.menu.ready), 1); // beacon in hand
-    const ld = aimLaser(); if (V25.on) ld.y += v25Lift(groundZ(p.x, p.y) + V25.AIM_Z); L(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
+    if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12 + (V25.on ? v25Lift(v25Z(p) + 33) : 0), 26, catRgb(G.menu.ready), 1); // beacon in hand
+    const ld = aimLaser(); if (V25.on) ld.y += v25Lift(groundZ(p.x, p.y) + V25.AIM_Z); lightDisc(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
   }
   // event lights (muzzle flashes, explosions)
   let nSh = 0, events = 0;
@@ -233,7 +238,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (l.life <= 0 || !vis(l.x, l.y, l.r) || ++events > (FX.halfRate ? 16 : 48)) continue;
     const f = Math.max(0, l.life / l.max);
     if (LIT25.on) continue; // a real light in the 2.5D light pass (08y)
-    L(l.x, l.y, l.r, l.col, l.a * f); if (l.gk) E(l.x, l.y, Math.min(l.r * 0.5, 70), l.col, l.a * f * 0.7 * l.gk); // the glow stays tight: big lights only light the ground
+    L(l.x, l.y, l.r, l.col, l.a * f); if (l.gk) EG(l.x, l.y, Math.min(l.r * 0.5, 70), l.col, l.a * f * 0.7 * l.gk); // the glow stays tight: big lights only light the ground
     if (l.sh && f > 0.15 && nSh < (typeof fx2V === 'function' && fx2On() && fx2V('shadow') !== 'a' ? 5 : 2) && vis(l.x, l.y, l.r)) { nSh++; castShadows(lg, w, l.x, l.y, l.r * 0.8, Math.min(0.85, l.a * f * 0.8), amb, vis, false); }
   }
   g25Glow(gg); // 2.5D effects (08h)
@@ -241,7 +246,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   // lava cracks glow on the ground around them
   lg.lineCap = gg.lineCap = 'round'; lg.lineJoin = gg.lineJoin = 'round';
   const PGR = paintGround(w), rel = V25.on && t25Ready(w); // rel: the 2.5D ash world lights its own lava, rocks and hives (07o-scenery25)
-  if (rel) { t25Lights(L, gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
+  if (rel) { t25Lights(lightDisc, gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   if (FX.glowStrength && PGR) { paintGlow(gg, w, vis); paintGlowVehicles(gg, w, vis); paintGlowProps(gg, w, vis); paintGlowTithe(gg, w, vis); if (P25.on) sw25GlowAll(gg, vis); else paintGlowBugs(gg, w, vis); if (!rel) paintGlowTerrain(gg, w, vis); if (V25.on) d25Glow(gg, w, vis); gg.globalCompositeOperation = 'lighter'; }
   if (FX.glowStrength) paintGlowObjectives(gg, w, vis);
   if (V25.on) pl25GlowAll(gg); // 07p-player25
@@ -272,7 +277,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   const e25 = earth25(), sg = e25 ? e25.heat : 1; // 2.5D: snow and damp earth don't smoulder
   if (w.scars) for (let i = w.scars.length - 1; i >= 0; i--) { // fresh craters glow as they cool
     const s = w.scars[i]; if (s.t0 == null) continue; const age = t - s.t0; if (age > 2.5 || age < 0) break;
-    if (s.k === 4) { const f = (1 - age / 2.5) * sg; L(s.x, s.y, s.r * 1.8, '255,110,30', 0.4 * f); E(s.x, s.y, s.r * 0.7, '255,120,40', 0.55 * f * f); if (age < 0.35) E(s.x, s.y, s.r * 1.1, '255,190,110', (1 - age / 0.35) * 0.5 * sg); } // scorch: a hot flash, then embers cooling
+    if (s.k === 4) { const f = (1 - age / 2.5) * sg; L(s.x, s.y, s.r * 1.8, '255,110,30', 0.4 * f); EG(s.x, s.y, s.r * 0.7, '255,120,40', 0.55 * f * f); if (age < 0.35) EG(s.x, s.y, s.r * 1.1, '255,190,110', (1 - age / 0.35) * 0.5 * sg); } // scorch: a hot flash, then embers cooling
   }
   if (!rel) for (const pl of w.pools) { L(pl.x, pl.y, pl.r * 3.2, w.pal.pool[3], 0.45); E(pl.x, pl.y, pl.r * 1.3, w.pal.pool[3], 0.5); }
   if (!rel) for (const m of w.maws) { L(m.x, m.y, m.r * 3, '255,50,80', 0.3); E(m.x, m.y, m.r * 0.9, '255,60,90', 0.4); }
@@ -326,9 +331,9 @@ function renderLighting(w, sx, sy, vis, dt) {
     else if (!(b.g && b.g.dark)) E(b.x, by, 9, '255,220,140', 0.7);
   }
   // stratagem effects
-  for (const g of G.gas) { const f = Math.min(1, g.life / 1.5); L(g.x, g.y, g.r * 1.5, '130,220,90', 0.16 * f); E(g.x, g.y, g.r * 0.9, '140,230,90', 0.18 * f); } // toxic glow on the ground
-  for (const f of G.fires) { const fl = 0.78 + 0.12 * Math.sin(t * 13 + f.x) + 0.1 * Math.sin(t * 31 + f.y); L(f.x, f.y, f.r * 3.5, '255,120,40', 0.55 * fl * Math.min(1, f.life / 1.5)); E(f.x, f.y, f.r * 0.9, '255,150,60', 0.3 * fl); }
-  for (const bm of G.booms) { const f = (1 - bm.t / bm.max) * Math.cbrt(SAVE.controls.blast); L(bm.x, bm.y, bm.r * 2.8, bm.color || '255,170,90', f * f * f * 1.1); E(bm.x, bm.y, bm.r * 0.75, bm.color || '255,150,70', f * f * f * 0.75); }
+  for (const g of G.gas) { const f = Math.min(1, g.life / 1.5); L(g.x, g.y, g.r * 1.5, '130,220,90', 0.16 * f); EG(g.x, g.y, g.r * 0.9, '140,230,90', 0.18 * f); } // toxic glow on the ground
+  for (const f of G.fires) { const fl = 0.78 + 0.12 * Math.sin(t * 13 + f.x) + 0.1 * Math.sin(t * 31 + f.y); L(f.x, f.y, f.r * 3.5, '255,120,40', 0.55 * fl * Math.min(1, f.life / 1.5)); EG(f.x, f.y, f.r * 0.9, '255,150,60', 0.3 * fl); }
+  for (const bm of G.booms) { const f = (1 - bm.t / bm.max) * Math.cbrt(SAVE.controls.blast); L(bm.x, bm.y, bm.r * 2.8, bm.color || '255,170,90', f * f * f * 1.1); EG(bm.x, bm.y, bm.r * 0.75, bm.color || '255,150,70', f * f * f * 0.75); }
   for (const s of G.strikes) if (s.warn) { const f = clamp(1 - s.t / 1.2, 0, 1); L(s.x, s.y, s.r * 1.6, '255,60,40', 0.25 + 0.35 * f); }
   for (const s of G.strikes) { // falling meteors and ordnance glow, and light the ground as they come in
     if (s.meteor && s.t < 0.9) { const k = s.t / 0.9; meteorAt(s); E(FP.x, FP.y, 30, '255,190,90', 1); L(s.x, s.y, 60 + 140 * (1 - k), '255,150,60', 0.5 * (1 - k)); }
@@ -337,13 +342,13 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const b of G.beacons) {
     const rgb = b.c.cat === 'strike' ? '255,80,60' : b.c.cat === 'supply' ? '255,210,80' : b.c.cat === 'defense' ? '120,255,110' : '90,190,255';
     const pu = b.landed ? 0.6 + 0.3 * Math.sin(t * 12) : 0.5;
-    L(b.x, b.y, 150, rgb, pu); if (!thrStuck(b)) E(b.x, V25.on ? b.y + v25Lift(b.h + 20) : b.y - b.h - 11, V25.on ? 11 : 20, rgb, V25.on ? 0.6 : 1);
+    L(b.x, b.y, 150, rgb, pu); if (!thrStuck(b)) EG(b.x, V25.on ? b.y + v25Lift(b.h + 20) : b.y - b.h - 11, V25.on ? 11 : 20, rgb, V25.on ? 0.6 : 1);
     if (b.landed && !g25On()) { const top = cy - VH / 2 / SCALE - 60; gg.globalAlpha = 1; gg.strokeStyle = 'rgba(' + catRgb(b.c) + ',.5)'; gg.lineWidth = 18 / SCALE; gg.beginPath(); gg.moveTo(b.x, b.y); gg.lineTo(b.x, top); gg.stroke(); }
   }
-  for (const L2 of G.lasers) { L(L2.x, L2.y, 300, '255,80,60', 1); L(L2.x, L2.y, 90, '255,240,230', 1); E(L2.x, L2.y, 70, '255,120,100', 1); }
-  for (const b of G.beams) { const f = 1 - b.t / b.max; L(b.x, b.y, 220, '200,240,255', f); E(b.x, b.y, 60, '220,250,255', f); }
+  for (const L2 of G.lasers) { L(L2.x, L2.y, 300, '255,80,60', 1); L(L2.x, L2.y, 90, '255,240,230', 1); EG(L2.x, L2.y, 70, '255,120,100', 1); }
+  for (const b of G.beams) { const f = 1 - b.t / b.max; L(b.x, b.y, 220, '200,240,255', f); EG(b.x, b.y, 60, '220,250,255', f); }
   for (const s of G.shields) L(s.x, s.y, s.r * 1.4, '120,200,255', 0.35);
-  for (const b of G.breachEv) { const f = Math.min(1, b.t / 1.5); L(b.x, b.y, 220 * f, '255,120,30', 0.8); E(b.x, b.y, 40 * f, '255,150,50', 0.9); }
+  for (const b of G.breachEv) { const f = Math.min(1, b.t / 1.5); L(b.x, b.y, 220 * f, '255,120,30', 0.8); EG(b.x, b.y, 40 * f, '255,150,50', 0.9); }
   if (!V25.on) for (const sm of w.samples) if (!sm.taken) E(sm.x, sm.y, 12, sm.rare ? '255,150,50' : '120,255,140', 0.8);
   if (!V25.on) for (const c of w.caches) if (!c.open) E(c.x + 6, c.y - 4, 10, '224,200,74', 0.7);
   if (w.tower && !w.tower.dead && !(V25.on && brood25Light('tower', w.tower, L))) { L(w.tower.x + 12, w.tower.y - 44, 160, '255,130,40', 0.6); E(w.tower.x + 12, w.tower.y - 44, 22, '255,150,60', 1); }
@@ -352,7 +357,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   for (const pu of G.puddles) L(pu.x, pu.y, pu.r * 2.2, '255,160,30', 0.4 * Math.min(1, pu.life));
   if (!P25.on) for (const l of G.lobs) { const f = l.t / l.flight; E(lerp(l.sx, l.tx, f), lerp(l.sy, l.ty, f) - Math.sin(f * Math.PI) * 140, 16, '255,180,40', 1); }
   for (const a of G.aliens) if (a.type === 'titan' && a.state >= 1) { const ca = Math.cos(a.beamA), sa = Math.sin(a.beamA);
-    for (let k = 0; k <= (a.state === 2 ? 3 : 0); k++) { const x = a.x + ca * (a.r + k * 120), y = a.y + sa * (a.r + k * 120); L(x, y, 150, '255,170,40', 0.8); E(x, y, 40, '255,200,80', 0.9); } }
+    for (let k = 0; k <= (a.state === 2 ? 3 : 0); k++) { const x = a.x + ca * (a.r + k * 120), y = a.y + sa * (a.r + k * 120); L(x, y, 150, '255,170,40', 0.8); EG(x, y, 40, '255,200,80', 0.9); } }
   if (!V25.on) for (const m of G.mines) if (m.arm <= 0 && Math.sin(m.blink * 4) > 0.3) E(m.x, m.y, 8, '255,60,40', 0.9);
   for (const tu of G.turrets) { L(tu.x, tu.y, 80, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.35); if (!(V25.on && PL25.ready)) E(tu.x, tu.y, 10, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.9); }
   if (!V25.on) for (const pod of G.pods) if (!pod.landed) { const h = pod.fall * POD_H, px = pod.x - Math.sin(POD_TILT) * h; L(px, pod.y - h, 80 + (1 - pod.fall) * 160, '255,170,80', 0.9); E(px, pod.y - h, 40, '255,190,110', 0.9); }
@@ -673,7 +678,8 @@ function groupParticles(vis) {
 function drawParticles(vis, emis) {
   if (!emis) groupParticles(vis);
   buildBlastSprites();
-  const hi = fxOn(), base = ctx.getTransform();
+  const hi = fxOn(), base = ctx.getTransform(), high = V25.on; // high: each sits at the height of the ground it was thrown from
+  if (high) for (const L of particlePasses) for (const i of L) PARTS[i].y += PARTS[i].gy;
   let nb = 0; for (const b of G.booms) if (b.t < 0.5) nb++;
   const fireK = SAVE.controls.blast / Math.sqrt(Math.max(1, nb / 2)); // many blasts at once: keep the additive fire from blowing out to white
   for (let pass = emis ? 1 : 0; pass < (emis || !hi ? 3 : 1); pass++) {
@@ -738,6 +744,7 @@ function drawParticles(vis, emis) {
       ctx.stroke(); b.length = 0;
     }
   }
+  if (high) for (const L of particlePasses) for (const i of L) PARTS[i].y -= PARTS[i].gy;
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.lineCap = 'butt';
 }
 const SPARKB = [[], [], [], []];
@@ -750,12 +757,12 @@ function drawBooms(vis) {
   for (const b of G.booms) { // dark band inside the ring first, normal blending
     if (b.fx2 || !vis(b.x, b.y, b.r * 2.6)) continue;
     const rf = Math.min(1, b.t / 0.3); if (rf >= 1 || b.r < 30) continue;
-    const R = b.r * (0.3 + 2.1 * Math.pow(rf, 0.6)); ctx.globalAlpha = 0.8 * (1 - rf); ctx.drawImage(FX.ringDark, b.x - R, b.y - R, R * 2, R * 2);
+    const R = b.r * (0.3 + 2.1 * Math.pow(rf, 0.6)); ctx.globalAlpha = 0.8 * (1 - rf); ctx.drawImage(FX.ringDark, b.x - R, b.y + v25Flat(b.x, b.y) - R, R * 2, R * 2);
   }
   ctx.globalCompositeOperation = 'lighter';
   for (const b of G.booms) {
     if (b.fx2 || !vis(b.x, b.y, b.r * 2.6)) continue;
-    const f = b.t / b.max, k = 1 - f, col = b.color || '255,236,200';
+    const f = b.t / b.max, k = 1 - f, col = b.color || '255,236,200', up = v25Flat(b.x, b.y); if (up) ctx.translate(0, up);
     if (!b.color && b.t < 0.07) { // white-hot flash core, ~4 frames
       const fk = SAVE.acc.flash * (1 - b.t / 0.07); ctx.globalAlpha = fk * k0; const s = b.r * (0.7 + 0.5 * (1 - fk));
       ctx.drawImage(lightSprite('255,252,235'), b.x - s, b.y - s, s * 2, s * 2);
@@ -770,6 +777,7 @@ function drawBooms(vis) {
       ctx.drawImage(b.color ? lightSprite(col) : FX.ring, b.x - R, b.y - R, R * 2, R * 2);
       if (b.color) { ctx.strokeStyle = 'rgba(' + col + ',1)'; ctx.lineWidth = 2 + 3 * (1 - rf); ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, TAU); ctx.stroke(); }
     }
+    if (up) ctx.translate(0, -up);
   }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }

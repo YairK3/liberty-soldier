@@ -41,7 +41,7 @@ for (let i = 0; i < 1000; i++) PARTS.push(warmShape({ life: 0, max: 1, x: 0, y: 
 let partIdx = 0;
 function part(x, y, vx, vy, life, size, color, drag, grow) {
   const p = PARTS[partIdx]; partIdx = (partIdx + 1) % PARTS.length;
-  p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = p.max = life; p.size = size; p.color = color; p.drag = drag == null ? 0.9 : drag; p.grow = grow || 0;
+  p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = p.max = life; p.size = size; p.color = color; p.drag = drag == null ? 0.9 : drag; p.grow = grow || 0; p.gy = V25.on && G.world && G.world.h25 ? v25Flat(x, y) : 0; // gy: how far the ground's height moves it on the tilted screen (0 for a caller that already lifted y)
   p.kind = 0; p.h = 0; p.vh = 0; p.bounced = false; p.ang = 0; p.sp = 0; p.add = -1; // add: additive blend, looked up lazily when drawn
   return p;
 }
@@ -55,6 +55,7 @@ let decalIdx = 0;
 const SCAR_DUMMY = { on: false, x: 0, y: 0, r: 0, rot: 0 };
 function decal(x, y, r, color, kind) {
   if ((kind === 2 || kind === 4) && G.world && G.world.scars) { addScar({ x, y, r, k: kind, rot: Math.random() * TAU, t0: G.t }); return SCAR_DUMMY; } // lasting, baked into the ground tiles
+  if (kind === 1 && g25Stain(x, y, r, color)) return SCAR_DUMMY; // 2.5D: a wet stain on the ground (08h)
   const d = DECALS[decalIdx]; decalIdx = (decalIdx + 1) % DECALS.length;
   d.on = true; d.x = x; d.y = y; d.r = r; d.color = color; d.kind = kind || 0; d.rot = Math.random() * TAU; d.t0 = G.t; d.vx = 0; d.vy = 0; d.spin = 0; d.z = 0; d.body = 0; d.big = false;
   d.s0 = G.t; d.dg = null; d.flat = d.trod = false; // corpses: 04n-kills
@@ -67,10 +68,10 @@ function corpseKick(cd, a, kx, ky) {
   const v = Math.min(k * 0.4, 380) * Math.pow(11 / Math.max(11, a.r), (a.d && a.d.hvy) || a.r > 24 ? 1.1 : 0.7);
   cd.vx = kx / k * v; cd.vy = ky / k * v; cd.spin = rand(-1, 1) * v / 120;
 }
-function burst(x, y, n, color, speed, life, size) {
+function burst(x, y, n, color, speed, life, size, lifted) { // lifted: y already includes the height
   for (let i = 0; i < n; i++) {
     const a = Math.random() * TAU, s = speed * (0.3 + Math.random());
-    part(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.6 + Math.random() * 0.6), size * (0.6 + Math.random() * 0.8), color, 0.88);
+    const q = part(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.6 + Math.random() * 0.6), size * (0.6 + Math.random() * 0.8), color, 0.88); if (lifted) q.gy = 0;
   }
 }
 
@@ -338,7 +339,7 @@ function updatePlayer(dt) {
     diveReload(p, dt);
     if (G.world.h25) jumpStep25(p, dt); // 2.5D: up onto ledges and down again (04k)
     else { p.jumpT -= dt; p.x += p.jvx * dt; p.y += p.jvy * dt; p.vx = p.jvx * 0.2; p.vy = p.jvy * 0.2; }
-    if (Math.random() < dt * 40) part(p.x - p.jvx * 0.02, p.y - p.jvy * 0.02 + 6, rand(-30, 30), rand(10, 60), 0.3, rand(3, 5), Math.random() < 0.5 ? '#ffb04a' : '#ffe08a', 0.9);
+    if (Math.random() < dt * 40) { const q = part(p.x - p.jvx * 0.02, p.y - p.jvy * 0.02 + 6, rand(-30, 30), rand(10, 60), 0.3, rand(3, 5), Math.random() < 0.5 ? '#ffb04a' : '#ffe08a', 0.9); if (V25.on) q.gy = v25Lift(groundZ(p.x, p.y) + sol25Z(p) + 14); } // 2.5D: from the nozzles, up where he is
     if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('jumpland'); jumpStomp(p); diveJumpLand(p); }
     return;
   }
@@ -1031,7 +1032,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         wantX = dx / dist; wantY = dy / dist;
         const s2 = (dist > 200 ? 0.48 : Math.sin(a.leg * 4) * 0.4) * a.side; wantX += -dy / dist * s2; wantY += dx / dist * s2;
-        if (dist < 190 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.4; a.chx = dx / dist; a.chy = dy / dist; AU.play('growl', 0, a.x, a.y); }
+        if (dist < 190 && a.stT <= 0 && pAlive && !navWalled(a)) { a.state = 1; a.stT = 0.4; a.chx = dx / dist; a.chy = dy / dist; AU.play('growl', 0, a.x, a.y); }
         if (dist < a.r + p.r + 5 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.7, a); }
       } else if (a.state === 1) { spd = 0; a.chx = dx / dist; a.chy = dy / dist; if (a.stT <= 0) { a.state = 2; a.stT = 0.35; a.hitDone = false; } } // crouch
       else {
@@ -1073,7 +1074,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         heavyTurn(a, dx, dy, dt, HEAVY_TURN); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
         const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
-        if (dist < 420 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a))) { a.state = 1; a.stT = 0.7; AU.play('roar', 0, a.x, a.y); }
+        if (dist < 420 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a)) && !navWalled(a)) { a.state = 1; a.stT = 0.7; AU.play('roar', 0, a.x, a.y); }
         if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
         spd = 0; heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.6); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);
@@ -1089,7 +1090,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         heavyTurn(a, dx, dy, dt, HEAVY_TURN * 1.3); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
         const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
-        if (dist < 280 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a))) { a.state = 1; a.stT = 0.6; AU.play('roar', 0, a.x, a.y); }
+        if (dist < 280 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a)) && !navWalled(a)) { a.state = 1; a.stT = 0.6; AU.play('roar', 0, a.x, a.y); }
         if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
         heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.8); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);
@@ -1173,7 +1174,7 @@ function updateAliens(dt) {
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
     if (!a.aggro && pAlive && !G.tut) stealthLook(a, dt, sp > 25); // look around, turn toward what it noticed
   }
-  if (STL.lost && !STL.hunt) stealthLost();
+  if (STL.lost && !STL.hunt && !coloEngaged()) stealthLost();
   G.aggroN = aggroN; // drives the music
   shotsClear(); // flashes and landed rounds have been looked at (04i)
   G.chitT = (G.chitT || 0) - dt;

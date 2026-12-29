@@ -50,10 +50,18 @@ try {
       const s = sanitizeSave({ level: 1e12, best: 'a', samples: { c: -5, r: 'z' }, medals: { 3: 'gold', x: 'gold', 4: 'blue' }, ship: ['bridge', 'cannons'], order: { k: 'kills', goal: 'x', reward: 5 }, difficulty: -2, vol: 9 });
       out.level = s.level; out.best = s.best; out.samples = s.samples; out.medals = s.medals; out.ship = s.ship; out.order = s.order; out.diff = s.difficulty; out.vol = s.vol;
       const t = sanitizeSave(JSON.parse(JSON.stringify(sanitizeSave({ level: 7, best: 9, wins: 3, ship: { cannons: 2 }, medals: { 2: 'silver' } }))));
+      const evil = sanitizeSave({ level: null, vol: null, primary: 'constructor', melee: 'toString', armour: '__proto__', booster: 'valueOf', unlocked: ['constructor', 'laser'] });
+      out.evil = evil.level === 1 && evil.vol === 1 && evil.primary === 'rifle' && evil.melee === 'knife' && evil.armour === 'oathline' && evil.booster === 'vitals' && evil.unlocked.join() === 'laser';
+      const issued = (loadout, unlocked) => { const l = SAVE.loadout, u = SAVE.unlocked; SAVE.loadout = loadout; SAVE.unlocked = unlocked; buildActive(); const r = SAVE.loadout.join(); SAVE.loadout = l; SAVE.unlocked = u; buildActive(); return r; };
+      out.locked = issued(['strafe', 'walker'], START_UNLOCKED.slice()) === 'strafe'; out.oldKeeps = issued(['strafe', 'walker'], null) === 'strafe,walker';
+      const td = SAVE.tutDone, wn = SAVE.wins; SAVE.tutDone = false; SAVE.wins = 0; out.tut = tutDue(); SAVE.wins = 2; out.tutVet = !tutDue(); SAVE.tutDone = td; SAVE.wins = wn;
       out.roundtrip = t.level === 7 && t.best === 9 && t.wins === 3 && t.ship.cannons === 2 && t.medals[2] === 'silver';
       return out;
     });
     check(r.empty, 'null, strings and arrays give a default save');
+    check(r.evil, 'null numbers and ids named like built-in properties fall back to the defaults');
+    check(r.locked && r.oldKeeps, 'a locked stratagem is not issued, but an old save without an unlock list keeps what it had equipped');
+    check(r.tut && r.tutVet, 'the tutorial is due on a first drop, not once a mission has been won');
     check(r.level === 9999 && r.best >= r.level && r.samples.c === 0 && r.samples.r === 0, 'huge levels are clamped and bad samples become 0');
     check(JSON.stringify(r.medals) === '{"3":"gold"}', 'only valid medals survive');
     check(r.ship.bridge === 2 && r.ship.cannons === 1, 'an old array ship list becomes tiers (bridge 2, others 1)');
@@ -1172,6 +1180,7 @@ try {
         const w = genWorld(L), w2 = genWorld(L), ks = w.pois.map(q => q.k); G.world = w;
         if (!['battery', 'mast', 'vault'].every(k => ks.includes(k)) || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
         { const m = w.pois.find(q => q.k === 'mast'), d = m && Math.hypot(m.x - w.start.x, m.y - w.start.y); if (!m || d > RADAR_NEAR[1] * 2.5) o.far = (o.far || []).concat(L + ':' + (d | 0)); }
+        if (w.post && w.nests.some(n => Math.hypot(n.x - w.post.x, n.y - w.post.y) < 650)) o.post = (o.post || []).concat(L);
         for (const q of w.pois) { if (!freeSpot(q.x, q.y, 40)) o.free = false; if (q.shells && (q.shells.length !== SHELLS || q.shells.some(s => !freeSpot(s.x, s.y, 12)))) o.free = false; }
       }
       const sc = SALVO.code; o.code = CALLINS.every(c => c.id === 'salvo' || (!c.code.startsWith(sc) && !sc.startsWith(c.code)));
@@ -1209,6 +1218,7 @@ try {
       return o;
     });
     check(r.gen.length === 0 && r.free, 'every map has a gun battery, a radar tower and a strongbox on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
+    check(!r.post, 'a listening post is never inside the range where a nest sends out hunting bugs' + (r.post ? ' ' + r.post : ''));
     check(!r.far, 'the radar tower stands near the landing zone on every map' + (r.far ? ' ' + r.far : ''));
     check(r.code, 'the Battery Salvo code is unique and no other code is a prefix of it, or it of them');
     check(r.hidden && r.found, 'sites start hidden and are found by walking near them; the radar tower is marked from the start');
@@ -1718,6 +1728,22 @@ try {
       check(r.reached === 8 && !r.clips && r.searches <= 2 && (!['gap', 'open'].includes(kind) || r.through), kind + ' ' + JSON.stringify(r));
   }
   {
+    const left = await page.evaluate(() => { // a Bile Titan (r 60) between boulders spaced the way genWorld spaces them
+      const random = Math.random, faction = window.__faction;
+      try {
+        Math.random = mulberry32(4703); window.__faction = 'bugs';
+        startMission(3); G.tut = G.intro = null; G.aliens.length = 0;
+        const p = G.player, w = G.world;
+        w.grid.fill([{ x: 1090, y: 1040, r: 59 }, { x: 1247, y: 870, r: 83 }, { x: 1259, y: 1148, r: 35 }]); w.props = []; w.pois = []; w.evac = w.heart = null;
+        Object.assign(p, { x: 700, y: 1060, dropT: 0, hp: 1e9 });
+        const a = spawnAlien('titan', 1200, 1001, true, true); a.emerge = 0;
+        for (let i = 0; i < 900; i++) { Object.assign(p, { x: 700, y: 1060 }); buildAlienGrid(); updateAliens(STEP); }
+        return a.x;
+      } finally { Math.random = random; window.__faction = faction; }
+    });
+    check(left < 1000, 'a Bile Titan gets out from between boulders (x ' + Math.round(left) + ')');
+  }
+  {
     const pursuit = await page.evaluate(() => {
       const random = Math.random, faction = window.__faction;
       try {
@@ -1746,6 +1772,44 @@ try {
     check(Object.values(pursuit).every(Boolean), 'Tithe warning, last seen position and reacquisition ' + JSON.stringify(pursuit));
   }
 
+  // ===== Fort walls: enemies use the gate, vehicles stay outside the walls =====
+  {
+    const r = await page.evaluate(() => {
+      const o = { far: [], through: [] }, hurt = hurtPlayer; hurtPlayer = () => {};
+      for (const fac of ['bugs', 'tithe']) { window.__faction = fac; for (const side of ['in', 'out']) {
+        startMission(5); G.state = 'play'; G.intro = null; G.hz = null; G.tut = null; G.colossi = [];
+        const w = G.world, p = G.player, q = w.outposts.find(f => f.k === 'fort'), n = [[0, -1], [1, 0], [0, 1], [-1, 0]][q.gap];
+        // the soldier in the yard, the pack behind the back wall; then the other way round
+        const inX = q.x + n[0] * 20, inY = q.y + n[1] * 20, outX = q.x - n[0] * (q.R + 60), outY = q.y - n[1] * (q.R + 60), px = side === 'in' ? inX : outX, py = side === 'in' ? inY : outY;
+        G.aliens.length = 0; p.dropT = 0; const pack = [];
+        for (let i = 0; i < 4; i++) {
+          const a = spawnAlien(fac === 'bugs' ? ['skitter', 'hunter', 'brute', 'charger'][i] : ['shear', 'bailiff', 'shear', 'assessor'][i], (side === 'in' ? outX : inX) + (i % 2) * 44 - 22, (side === 'in' ? outY : inY) + (i >> 1) * 44 - 22, true, true);
+          a.emerge = 0; a.hp = a.max = 1e6; pack.push(a);
+        }
+        const got = new Set();
+        for (let k = 0; k < 60 * 25 && got.size < 4; k++) {
+          p.x = px; p.y = py; p.hp = 100; p.ragT = p.diveT = 0; G.stop = 0;
+          for (const m of w.nests) m.spawnT = 9;
+          for (const a of G.aliens) if (!pack.includes(a)) a.hp = 0;
+          simulationStep();
+          for (const a of pack) if (a.type === 'bailiff' || a.type === 'assessor' ? a.hp > 0 : d2(a.x, a.y, px, py) < (a.r + p.r + 40) ** 2) got.add(a); // shooters may fire over the walls
+        }
+        for (const a of pack) if (!got.has(a)) o.far.push(fac + ' ' + side + ' ' + a.type);
+        if (side === 'in') for (const kind of ['walker', 'rover']) { // straight at the back wall from inside
+          G.aliens.length = 0; p.x = q.x; p.y = q.y;
+          const v = (kind === 'walker' ? spawnWalker : spawnRover)(q.x, q.y); v.deploy = 0; interact();
+          const key = n[0] ? (n[0] > 0 ? 'KeyA' : 'KeyD') : n[1] > 0 ? 'KeyW' : 'KeyS', aboard = !!(p.mech || p.car); let out = false;
+          for (let k = 0; k < 150; k++) { keys[key] = true; G.aliens.length = 0; simulationStep(); if (Math.max(Math.abs(v.x - q.x), Math.abs(v.y - q.y)) > q.R) out = true; }
+          keys[key] = false;
+          if (out || !aboard || d2(v.x, v.y, q.x, q.y) < 20 ** 2) o.through.push(fac + ' ' + kind);
+          if (p.mech) exitWalker(p); if (p.car) roverKey('KeyE'); G.walkers.length = G.rovers.length = 0;
+        }
+      } }
+      window.__faction = undefined; hurtPlayer = hurt; G.state = 'menu'; return o;
+    });
+    check(!r.far.length, 'enemies behind a fort wall come round through the gate' + (r.far.length ? ': ' + r.far.join(', ') : ''));
+    check(!r.through.length, 'a walker and a rover are stopped by fort walls' + (r.through.length ? ': ' + r.through.join(', ') : ''));
+  }
   await page.evaluate(() => { CODA_ON = true; }); // round-6 blocks were written with the Coda on
   console.log('Colossi (04i-colossi)');
   {
@@ -1783,7 +1847,9 @@ try {
       const F = spawnColossus('foundry', p.x + 400, p.y); F.ang = Math.PI; foundryPlace(F); coloWake(F);
       const f0 = F.hp; o.front = damageAlien(F.body, 100, 1, 0, true, 2) === 'bounce' && F.hp < f0 && f0 - F.hp < 10;
       const f1 = F.hp; o.core = damageAlien(F.body, 100, -1, 0, true, 1) === 'bounce' && damageAlien(F.body, 100, -1, 0, true, 3) === 'crit' && f1 - F.hp > 100; // from behind: the core
+      { updateColossi(1 / 30); buildAlienGrid(); const x = p.x; p.x -= 200; o.turret = pickTurretTarget({ type: 'rsentry', x: F.x - 300, y: F.y }); o.turret = !!o.turret && !!o.turret.a.colo; p.x = x; o.stab = F.parts.some(a => { const g = a.aggro; a.aggro = false; const r = canTakedown(a); a.aggro = g; return r; }); }
       damageAlien(F.gun, 1e6, 1, 0, true, 4); o.gun = F.gunDead && F.gun.hp <= 0 && F.hp > 0;
+      { const x = p.x, y = p.y, M = p.mech = { x: F.x + 5, y: F.y }; updateColossi(1 / 60); o.hull = Math.hypot(M.x - F.x, M.y - F.y) > F.d.r && p.x === M.x; p.mech = null; p.x = x; p.y = y; }
       F.dropT = 0; let drop = 0; for (let i = 0; i < 300; i++) { buildAlienGrid(); updateColossi(1 / 30); updateAliens(1 / 30); } for (const a of G.aliens) if (a.esc === F && a.hp > 0) drop++;
       o.drop = drop >= 3 && G.aliens.every(a => a.colo || a.d.mach);
       G.aliens.length = 0; G.colossi.length = 0; updateColossi(0.016);
@@ -1795,10 +1861,20 @@ try {
     check(r.underSafe && r.armour, 'it cannot be hurt underground; small arms barely scratch it, heavy rounds bite and wake it');
     check(r.surfaced && r.bad === 0 && r.engaged, 'the worm hunts and surfaces with finite positions, and the boss bar picks it up (' + r.bad + ')');
     check(r.down, 'killing it counts a kill and the Major Order, spills 4 samples and clears every part');
+    check(r.hull, 'a piloted walker cannot walk through the factory');
+    check(r.turret && !r.stab, 'turrets fire at an awake giant however far you stand from it, and it cannot be backstabbed');
     check(r.front && r.core && r.gun, 'the walking factory: front plate bounces light rounds, the rear core takes crits, the chin gun can be shot off');
     check(r.drop, 'the walking factory drops a squad from its belly and does not tread on it');
   }
   console.log('Planet terrain, round-6 hazards and boosters');
+  {
+    const r = await page.evaluate(() => {
+      const chain = Array.from({ length: 6 }, (_, i) => ({ x: i * 34, y: (i % 2) * 12, r: 30 })), same = [{ x: 0, y: 0, r: 30 }, { x: 0, y: 0, r: 30 }, { x: 5, y: 0, r: 10 }];
+      const inside = chain.some(q => COMBAT.openArcs(chain, q).some(([a, b]) => { for (let k = 1; k < 20; k++) { const t = a + (b - a) * k / 20, x = q.x + Math.cos(t) * q.r, y = q.y + Math.sin(t) * q.r; if (chain.some(o => o !== q && Math.hypot(o.x - x, o.y - y) < o.r - 0.2)) return true; } return false; }));
+      return { inside, drawn: chain.every(q => COMBAT.openArcs(chain, q).length > 0), same: same.map(q => COMBAT.openArcs(same, q).length).join(), lone: COMBAT.openArcs([chain[0]], chain[0]).join() === '0,' + TAU };
+    });
+    check(!r.inside && r.drawn && r.same === '1,0,0' && r.lone, 'overlapping fire patches are outlined as one zone, not as a chain of rings (' + JSON.stringify(r) + ')');
+  }
   {
     const r = await page.evaluate(() => {
       const o = {}, keep = JSON.stringify(SAVE);
