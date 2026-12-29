@@ -12,6 +12,7 @@
 - New places to find: a lost sentry in a minefield, a Warden shrine with a bargain, a sealed armoury, a crashed freighter with a vehicle in it, a survivor who fights beside you, a sleeping nest and a Tithe pay chest.
 - Enemies come in waves with real rests between them, announced by sound and direction. How plain a trail you leave decides whether anyone is sent after you.
 - Evacuations: E tells the group to hold or run, colonists behave better under fire, and fewer enemies come at them on Swarm worlds.
+- The hauler, the drill rig and the fuse yards no longer show a label twice, or after there is nothing left to do there.
 
 ## 2026-12-29 · The planets
 - 2.5D view: new ground on all three planets. Ash has black folded lava flows, pale dunes, cracked basalt pavement and red cinder fields; frost has sunlit dunes, dark see-through ice lakes and deep blue crevasses; the hive has dust plains, dried red lake beds, sandstone pavements, moss basins and flowers.
@@ -28,6 +29,7 @@
 - The Diapason is now a three-phase fight: it drags you into a sinking pit, sings rings you dive through, and falls its full length on you. Throw a grenade down its open jaws, and crack its plates for good. It also has a new top-down look.
 - The Escheat is now a three-phase fight: it stomps, sweeps a furnace beam you can hide from behind cover, and walks mortar shells toward you. Blow off its legs to bring it to its knees. In its last phase it overheats, speeds up and leaves fire behind.
 - Both fight in their own arena, away from the map edge, with cover and a supply rack. Warden thumpers lure and stun the Diapason; coolant tanks freeze the Escheat.
+- The supply rack in the boss arenas has a dark corrugated roof instead of a pale box that looked washed out in fog.
 - Bosses get a proper show: an entrance with a title card (Space skips it), named phases, an EXPOSED timer when you stagger them, and a slow-motion death with your best time. The new health bar shows phases, recent damage and the parts you can break.
 - Every boss attack marks the ground before it lands, in one style you can learn.
 - New mini-boss on mission 8: the Distrainer, a Tithe captain with a tower shield and a harpoon arm, guards a strongbox with samples and a Tactical Nuke. Fighting him is optional.

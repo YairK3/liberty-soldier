@@ -151,11 +151,11 @@ function installBot(CLASSIC) {
       for (const a of G.aliens) {
         if (a.hp <= 0 || a.colo || a.emerge > 0 || a.d.fly || a.d.under || a.tut) continue;
         if (G.world.h25 && !h25Over(a) && h25Cliff(a.x, a.y)) B.buried++;
-        if (!a.aggro || a.calling > 0 || a.stun > 0 || !up) continue;
+        if (!a.aggro || a.calling > 0 || a.stun > 0 || !up || (a.siege && !a.siege.dead)) continue; // siege: busy with the drill, the truck or a pump, not with you
         const o = B.watch.get(a), tx = a.los || a.lastX == null ? p.x : a.lastX, ty = a.los || a.lastX == null ? p.y : a.lastY;
         const reach = a.los && { spitter: 520, spewer: 640, bailiff: 620, levy: 760, assessor: 640 }[a.type] || a.r + p.r + 30, d = Math.hypot(tx - a.x, ty - a.y);
         now.set(a, { x: a.x, y: a.y, far: d > reach });
-        if (o && o.far && d > reach) { B.seen++; if (Math.hypot(a.x - o.x, a.y - o.y) < 20) { B.stuckN++; const k = a.type + (a.los ? ' (sees you)' : ''); B.stuckBy[k] = (B.stuckBy[k] || 0) + 1; if (window.__why) B.log.push([+(G.clock || 0).toFixed(1), '  (stuck: ' + JSON.stringify([k, a.x | 0, a.y | 0, 'to', tx | 0, ty | 0, 'd', d | 0, 'state', a.state, 'stT', +a.stT?.toFixed(1), 'stag', a.stag || 0, 'nav', a.nav && [a.nav.round, a.nav.sub && [a.nav.sub.x | 0, a.nav.sub.y | 0], a.nav.path.length], 'clr', w25(a)]) + ')']); } }
+        if (o && a.type !== 'writ' && o.far && d > reach) { B.seen++; if (Math.hypot(a.x - o.x, a.y - o.y) < 20) { B.stuckN++; const k = a.type + (a.los ? ' (sees you)' : ''); B.stuckBy[k] = (B.stuckBy[k] || 0) + 1; if (window.__why) B.log.push([+(G.clock || 0).toFixed(1), '  (stuck: ' + JSON.stringify([k, a.x | 0, a.y | 0, 'to', tx | 0, ty | 0, 'd', d | 0, 'state', a.state, 'stT', +a.stT?.toFixed(1), 'stag', a.stag || 0, 'nav', a.nav && [a.nav.round, a.nav.sub && [a.nav.sub.x | 0, a.nav.sub.y | 0], a.nav.path.length], 'clr', w25(a)]) + ')']); } }
       }
       if (up && G.world.h25 && h25Cliff(p.x, p.y) && !(p.jumpT > 0)) B.buriedMe++;
       B.watch = now;
@@ -236,7 +236,8 @@ function paceSums(curve, dmg) {
 /* the starter loadout; on a final boss (level 11, 12, ...) what someone who got that far would bring */
 const BOSS_KIT = ['precision', 'heavy', 'rocket', 'resupply', 'sentry'];
 function save(level) {
-  const s = { level, best: level, wins: level - 1, difficulty: DIFF, tutDone: true };
+  const s = { level, best: level, wins: level - 1, difficulty: DIFF, tutDone: true }, sector = Math.ceil(level / 12);
+  if (sector > 1) Object.assign(s, { sector, war: { v: 2, s: sector, n: 0, p: Array.from({ length: 12 }, (_, i) => ((sector - 1) * 12 + 1 + 2 * (i % 6) + (i / 6 | 0) < level ? 100 : 0)) } }); // later campaigns: every planet before this one is won
   const kit = opt('loadout') ? opt('loadout').split(',') : !CLASSIC && [0, 11].includes(level % 12) ? BOSS_KIT : null;
   if (kit) { s.loadout = kit; s.unlocked = ['strafe', 'barrage', 'sentry', 'mg', 'resupply', 'precision', 'cluster', 'mines', ...kit]; }
   return s;

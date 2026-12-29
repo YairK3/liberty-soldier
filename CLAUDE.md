@@ -414,7 +414,7 @@ Supersedes older notes on main objectives, extraction, waves and nests where the
 
 ## Playtest bot, gameplay tests and buildings (2026-12-29)
 - `tests/playtest.mjs` (the player is `tests/playbot.js`) plays every main objective, both bosses and sabotage, throws stratagems, dives, and reports units that stand still. It wins all 12 missions with `--tough=0.35`. Flags: `--diff --runs --seed --d25 --view= --json --shots --why`. `tests/harness.mjs` opens the game top-down unless the test names a view; `VIEW=25d node tests/<name>.mjs` runs it tilted; `missing:` allows files a test takes away on purpose.
-- The CI job `gameplay` runs the quick stepped tests; add new ones to its list, or they go out of date unseen.
+- The CI jobs `gameplay`, `enemies` and `missions` run the quick stepped tests (20 minutes each at most); add new ones to one of their lists, or they go out of date unseen.
 - Buildings and fort walls: `structPush(x, y, r)` (12-mission) keeps the walker and the rover out; `navFort`/`fortRound`/`navWalled` (04b) lead ground units through a fort's gate or round it. Rocks, walls and buildings stop a unit's feet (`ROCK_FEET`), not a titan's whole body.
 - Anything drawn flat on the ground in 2.5D (rings, lights, dust, decals) adds `v25Flat(x, y)` to its y; screen labels go through the `V25T` queue so night and weather don't darken them.
 - All js files share one scope: two functions with one name silently replace each other (it happened with `navWalled`). logic.mjs checks this first.

@@ -304,7 +304,8 @@ function drawCircuit(s, vis) {
       ctx.fillStyle = '#ff7641'; ctx.fillRect(-7, -85, 14, 3); ctx.fillRect(-7, 82, 14, 3);
     }
     ctx.restore();
-    if (!g.broken && d2(g.x, g.y, G.player.x, G.player.y) < 320 ** 2) {
+    const s = G.world.sabotage; // gate i guards node i: nothing left to go in for once that fuse is cut or the job is done
+    if (!g.broken && !s.done && !s.nodes[G.world.gates.indexOf(g)].done && d2(g.x, g.y, G.player.x, G.player.y) < 320 ** 2) {
       const labelY = g.y + (up ? v25Lift(groundZ(g.x, g.y) + 74) : g.sa < -.55 ? -26 : 31);
       if (tb25Words(g, 'BREAK GATE  /  FLANK', g.x, labelY, '#ffd23c', g.hp / g.max)) continue;
       wLabel('BREAK GATE  /  FLANK', g.x, labelY, '#ffd23c', g.hp < g.max ? g.hp / g.max : undefined);
