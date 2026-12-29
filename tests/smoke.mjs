@@ -45,7 +45,7 @@ async function open(save, viewport = { width: 1280, height: 720 }, firstVisit = 
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   return page;
 }
-const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 15000 }); };
+const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: VIEW === '25d' ? 90000 : 15000 }); }; // 2.5D holds the drop until its art is in
 
 try {
   // Measure native output first, then let the normal controller adapt to the same swarm.
