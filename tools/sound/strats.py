@@ -13,10 +13,10 @@ def ice(i, r=1, d=.8): return cut('329744', [4.95, 5.68, 6.2, 6.68, 8.42, 4.03][
 snow = lambda r=1: whole('167081', r)
 sub = lambda i: [lambda: lp(cut('856174', .9, 1.2, 1.1, .8, at=.01, rel=.8), 160), lambda: lp(cut('470084', 0, 1.2, .7, rel=.6), 170), lambda: lp(thud(1, .62), 170)][i % 3]()
 def rain(parts, n, sec, seed, up=.12): # n bits coming down: dense at first, then thinning out
-    r = np.random.default_rng(seed); o = np.zeros(int((sec + 1.2) * SR))
+    r = np.random.default_rng(seed); o = np.zeros(int((sec + .5) * SR))
     for i in range(n):
         x = env(bend(parts[int(r.integers(len(parts)))], r.uniform(.8, 1.35)), .002, .1); t = up + (sec - up) * r.random() ** 1.7; k = int(t * SR); o[k:k + len(x)] += x[:len(o) - k] * r.uniform(.2, 1) * (1 - .6 * t / sec)
-    return env(o, .01, .6)
+    return env(o, .01, .5)
 def bang(i): # a big gun, close: how it cracks
     k, a, d = [('621002', 0, 1.3), ('187767', .13, 1.6), ('621003', 0, 1.3), ('448002', .13, 1.5), ('161341', .1, 1.2), ('187767', 6.33, 1.3)][i % 6]; return cut(k, a, d, rel=.7)
 def orbit(i): return cut('209769', [.28, 3.73, 4.78, 7.78][i % 4], [2.4, 1, 2.4, 2.6][i % 4], [1, .9, 1.12, .85][i % 4], rel=1)
@@ -36,16 +36,16 @@ G = {
  'sub': lambda: [sub(i) for i in range(3)],
  'crack': lambda: [hp(env(bang(i)[:int(.4 * SR)], .001, .25), 500) for i in range(5)],
  'tail': lambda: [hp(fall(cut('367702', a, 2.4, r, at=.06, rel=1.4), 1.3), 60) for a, r in ((3.7, 1.25), (4.1, 1.1), (.98, 1.3))] + [hp(cut('486022', 4.95, 2.3, 1, at=.03, rel=1.3), 80)],
- 'far': lambda: [layer((orbit(i), 1, 0), (lp(cut('367702', [7, 9.5, 12, 15][i], 2.4, .9, at=.3, rel=1.4), 500), .5, .15)) for i in range(4)],
+ 'far': lambda: [layer((orbit(i), 1, 0), (lp(cut('367702', [7, 9.5, 12, 15][i], 1.9, .9, at=.3, rel=1.2), 500), .5, .15)) for i in range(4)],
  'nuke': lambda: [layer((hp(cut('347853', 1.3, 2.4, .9, rel=1.5), 40), 1.1, 0), (whole('blastHeavy_0', .62), 1.2, 0), (sub(0), 1.1, .02), (cut('367702', 3.65, 6.5, .72, at=.4, rel=4), .85, .5), (cut('151447', 33, 6, .8, at=1, rel=3.5), .6, 1.4), (rain([rocks(j, .8, .5) for j in range(8)], 40, 3, 5, .6), .35, .3))],
  'suck': lambda: [env(swell(bend(seg('587173', .5, 1.6)[::-1], 1.1, .8), 1.6), .1, .03), env(swell(lp(bend(seg('275990', 10, 1.6), .7, 1.1), 2500), 1.6), .1, .03)],
  # ---- arriving from above
  'shell': lambda: [shell(i) for i in range(4)],
  'bomb': lambda: [env(swell(layer((bp(cut('486026', 1.5, 1.2, 1.1, .5, at=.1, rel=.02), 500, 5000), 1, 0), (cut('241837', .1, 1.1, .85, .7, at=.1, rel=.02), .8, 0)), 1), .06, .02)],
- 'shipgun': lambda: [layer((lp(bang(i), 900), 1, 0), (orbit(i), 1, .02)) for i in range(4)],
+ 'shipgun': lambda: [T(layer((lp(bang(i), 900), 1, 0), (orbit(i), 1, .02)), 1.7, .9) for i in range(4)],
  'orbcrack': lambda: [layer((hp(cut('347853', a, .8, r, rel=.6), 250), 1, 0), (hp(bang(i)[:int(.5 * SR)], 300), .8, 0)) for i, (a, r) in enumerate(((1.33, 1.3), (2.12, 1.25), (2.73, 1.4)))],
  'jetin': lambda: [env(swell(cut('275990', a, 1.5, .8, 1.02, at=.3, rel=.03), 1.8), .2, .03) for a in (11.6, 12.4)],
- 'jet': lambda: [layer((cut('275990', a, 3.2 * r, r * 1.2, r * .66, at=.12, rel=2), 1, 0), (cut('420560', b, 2.8, 1.25, .75, at=.15, rel=1.8), .5, .1)) for a, r, b in ((14.2, 1, .2), (15.1, .92, 9), (16.4, 1.1, 5))],
+ 'jet': lambda: [layer((cut('275990', a, 2.7 * r, r * 1.2, r * .66, at=.12, rel=2), 1, 0), (cut('420560', b, 2.8, 1.25, .75, at=.15, rel=1.8), .5, .1)) for a, r, b in ((14.2, 1, .2), (15.1, .92, 9), (16.4, 1.1, 5))],
  'gunrun': lambda: [layer((cut('424917', 2 + i * .7, .75, .82 - i * .04, rel=.12), 1, 0), (cut('183656', [4.9, 13.4, 26.6][i], .75, .9, rel=.15), .9, 0), (hp(orbit(i)[:int(1.4 * SR)], 120), .35, .5)) for i in range(3)],
  'bomblets': lambda: [layer(*[(cut('807384', [34.32, 49.82, 66.59, 85.92, 90.5, 95.1][(i + j) % 6], .09, .8 + .07 * j, rel=.03), 1 - j * .07, .04 + j * .055 + .02 * ((i * j) % 3)) for j in range(9)], (hp(pres(1, .6), 900), .5, 0)) for i in range(2)],
  'napalm': lambda: [layer((cut('244926', a, 1.6, r, r * .85, at=.03, rel=.8), 1, 0), (lp(cut('241840', .1, 1.2, .7, rel=.5), 700), .6, 0)) for a, r in ((.08, 1), (.6, .8), (1.3, 1.15))],
@@ -116,10 +116,10 @@ G = {
  'flakpop': lambda: [layer((orbit(i)[:int(1.2 * SR)], .8, 0), (lp(bang(i)[:int(.6 * SR)], 1800), 1, 0)) for i in range(4)],
  'armed': lambda: [layer((latch(2, .8), 1, 0), (cut('512474', .15, 1, 1.4, rel=.4), .7, .1), (whole('384698', .7), .8, .3))],
  'sample': lambda: [layer((coin(i, 1.3, .35), 1, 0), (hp(ice(i, 1.5, .25), 1500), .5, .02)) for i in range(5)],
- 'jdive': lambda: [layer((scrap(i, 1, 1), .8, .6), (cut('275990', 17 + i, 2.6, 1.1, .45, at=.05, rel=.8), 1, 0)) for i in range(2)], # a jet going down
+ 'jdive': lambda: [layer((scrap(i, 1, 1), .8, .6), (cut('275990', 17 + i, 2.6, 1.1, .45, at=.05, rel=.8), 1, 0)) for i in range(1)], # a jet going down
 }
 LOOPS = {
- 'lp_idle': lambda: level(loopof(lp(seg('450135', 14, 4.6), 5000))), 'lp_mid': lambda: level(loopof(sat(hp(seg('865228', 22, 4.6), 70), 3))), 'lp_high': lambda: level(loopof(seg('535040', .02, 1.65), .25)),
+ 'lp_idle': lambda: level(loopof(hp(lp(seg('450135', 14, 4.6), 5000), 90, 1))), 'lp_mid': lambda: level(loopof(hp(sat(hp(seg('865228', 22, 4.6), 70), 4), 120, 1))), 'lp_high': lambda: level(loopof(seg('535040', .02, 1.65), .25)),
  'lp_gravel': lambda: level(loopof(hp(seg('251661', 1, 4.6), 220))), 'lp_snow': lambda: level(bed(4, [x[:int(.5 * SR)] for x in (snow(1.1), snow(.9), snow(1.3))] + [ice(1, 1, .3)], 3, 44)),
  'lp_servo': lambda: level(loopof(bend(seg('401968', 6.2, 3.6), .8))), 'lp_smallservo': lambda: level(loopof(hp(seg('824121', 1, 2.6), 300))),
  'lp_dog': lambda: level(loopof(hp(bend(seg('387985', 8, 6), 2.3), 350))), 'lp_beacon': lambda: level(loopof(hp(seg('362975', 6, 3), 300))),

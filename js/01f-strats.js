@@ -13,10 +13,10 @@
   const inKit = f => (G.active || []).some(f), ids = (...a) => inKit(c => a.includes(c.id));
   const SETS = [
     [() => true, { sub: 3, crack: 5, tail: 4, far: 4, sizzle: 4, thunk: 4, podfall: 2, podland: 3, podopen: 3, crate: 3, supply: 3, shell: 4, key: 8, data: 6, sample: 5, relay: 3, click2: 4, sentry: 5, fold: 3, motordie: 2, gl: 3, rocket: 4, arczap: 5,
-      dent: 4, hatch: 3, cannon: 4, lp_beacon: 0, lp_smallservo: 0 }],
+      dent: 4, hatch: 3, lp_beacon: 0, lp_smallservo: 0 }],
     [() => ground() === 'dirt', { deb_dirt: 4 }], [() => ground() === 'rock', { deb_rock: 4 }], [() => ground() === 'snow', { deb_snow: 4 }],
-    [() => G.faction === 'tithe' || walking() || driving(), { deb_metal: 4 }],
-    [() => inKit(c => c.falcon || jets(c)) || some('aa'), { jetin: 2, jet: 3, gunrun: 3, bomblets: 2, napalm: 3, bomb: 1 }], [() => some('aa'), { flak: 4, flakpop: 4, jdive: 2 }],
+    [() => G.faction === 'tithe', { deb_metal: 4 }],
+    [() => inKit(c => c.falcon || jets(c)) || some('aa'), { jetin: 2, jet: 3, gunrun: 3, bomblets: 2, napalm: 3, bomb: 1 }], [() => some('aa'), { flak: 4, flakpop: 4, jdive: 1 }],
     [() => inKit(c => guns(c) || c.cat === 'strike') || some('battery'), { shipgun: 4, orbcrack: 3 }],
     [() => inKit(c => c.kind === 'nuke' || c.id === 'sunder') || !!G.world.heart, { nuke: 1, suck: 2, nbc: 1 }],
     [() => inKit(c => /gas|veil|smoke/.test(c.id)) || G.gas.length > 0, { gas: 3, lp_gashiss: 0 }], [() => inKit(c => /stun/.test(c.id)) || SAVE.nade === 'stun', { stun: 3 }],
@@ -24,7 +24,7 @@
     [() => ids('mortar') || some('mortar') || some('battery'), { mortar: 3 }], [() => ids('dog'), { dog: 4, lp_dog: 0 }],
     [() => walking(), { wstep: 5, wgun: 5, wboot: 1, lp_servo: 0 }], [() => driving(), { rstart: 1, rskid: 4, rbump: 4, rcrash: 3, rgun: 4, lp_idle: 0, lp_mid: 0, lp_high: 0 }],
     [() => walking() || driving(), () => { const g = ground(); return { ['gd_' + g]: 4, [g === 'snow' ? 'lp_snow' : 'lp_gravel']: 0 }; }],
-    [() => ids('hmgnest', 'atnest', 'barrier') || camp() || driving() || ids('beam'), { hmg: 5, atgun: 3, breech: 2, mount: 2, wallup: 1, wallhit: 4, overheat: 2 }], [() => some('battery') || ids('acannon'), { breech: 2 }],
+    [() => ids('hmgnest', 'atnest', 'barrier') || camp() || driving() || ids('beam'), { hmg: 5, atgun: 3, breech: 2, mount: 2, wallup: 1, wallhit: 4, overheat: 2 }], [() => some('battery') || ids('acannon', 'tube'), { breech: 2, cannon: 4 }],
     [() => ids('ccannon'), { charge: 3 }], [() => ids('tube'), { tubedrop: 2 }],
     [() => !!(G.world.gen || G.world.pois || G.world.sabotage), { core: 3, corelift: 2, genstart: 1, online: 1, lp_gen: 0, radar: 1, armed: 1 }], [() => !!G.world.evac, { door: 1, evac: 2, gasp: 7, crowd: 2 }], [() => some('vault'), { vault: 1 }],
   ];
@@ -55,14 +55,14 @@
     const t = now(), r = x == null ? 0 : radius(x, y), s = r ? cl(Math.sqrt(r / (big ? 95 : 62)), .72, 1.45) : 1, sp = x == null ? null : K.spatial(x, y, 3800, 380), d = sp ? sp.d : 0;
     E0 *= Math.exp(-(t - eT) / .55); eT = t; const e = E0; E0 += big ? 1 : .7; const thin = 1 / (1 + .16 * e), c = AU.ctx;
     // the main take through a slightly different tone each time
-    const f = c.createBiquadFilter(), hs = c.createBiquadFilter(); f.type = 'peaking'; f.frequency.value = rnd(110, 420); f.Q.value = .7; f.gain.value = rnd(-4, 4); hs.type = 'highshelf'; hs.frequency.value = 2600; hs.gain.value = rnd(-5, 2.5) - (s > 1 ? 1.5 : 0); f.connect(hs); hs.connect(K.out);
-    const far = d > 1100, dur = e > 5 ? .55 : e > 2.2 ? 1 : e > 1 ? 1.8 : 0;
+    const f = c.createBiquadFilter(), hs = c.createBiquadFilter(); f.type = 'peaking'; f.frequency.value = rnd(110, 420); f.Q.value = .7; f.gain.value = rnd(-4, 4); hs.type = 'highshelf'; hs.frequency.value = 2600; hs.gain.value = rnd(-5, 2.5) - (s > 1 ? 1.5 : 0); const g = c.createGain(); f.connect(hs); hs.connect(g); g.connect(K.out); g.gain.setValueAtTime(1, t + (d > 900 ? 1.4 : .5)); g.gain.linearRampToValueAtTime(e > 1 ? .3 : .5, t + (d > 900 ? 3 : 1.8)); // its low rumble makes room for what follows
+    const far = d > 1100, dur = e > 3 ? .5 : e > 1.6 ? .8 : e > .8 ? 1.4 : 0;
     K.smp(big ? 'blastHeavy' : 'blastA', (big ? .95 : .82) * cl(s, .8, 1.15) * thin * (far ? .5 : 1), rnd(.93, 1.08) / Math.pow(s, .55), 0, 0, dur, f);
     if (far) { J('far', 1.1 * thin * cl(s, .8, 1.3), 1 / Math.sqrt(s), .1); return; } // far away: the roll that crosses the plain, no debris
-    J('crack', .5 * thin * rnd(.6, 1.15), 1.05 / s, .12);
-    if (big || s > 1.1) J('sub', (big ? 1 : .55) * thin * s, 1 / s, .08, .015);
-    if (e < 3.5 || t > debT) { debT = t + .3; const g = metalNear(x, y) ? 'metal' : ground(); J('deb_' + g, (big ? .55 : .38) * s * thin * rnd(.75, 1.15), rnd(.88, 1.1), .1, .03 + .05 * s); }
-    if (t > tailT && d < 1000) { tailT = t + (e > 1 ? 1.1 : .55); J('tail', (big ? .5 : .3) * s * rnd(.8, 1.1), 1 / Math.sqrt(s), .1, .1); }
+    J('crack', .95 * thin * rnd(.7, 1.15), 1.05 / s, .12);
+    if (big || s > 1.1) J('sub', (big ? .8 : .45) * thin * s, 1 / s, .08, .015);
+    if (e < 3.5 || t > debT) { debT = t + .3; const g = metalNear(x, y) ? 'metal' : ground(); J('deb_' + g, (big ? 1 : .72) * s * thin * rnd(.75, 1.15), rnd(.88, 1.1), .1, .03 + .05 * s); }
+    if (t > tailT && d < 1000) { tailT = t + (e > 1 ? 1.1 : .55); J('tail', (big ? .75 : .45) * s * rnd(.8, 1.1), 1 / Math.sqrt(s), .1, .1); }
     if (big && s > .95 && after.length < 3 && x != null) after.push([t + rnd(.9, 1.3), x, y, s]);
   }
   function metalNear(x, y) { if (x == null || G.faction !== 'tithe' || !has('deb_metal')) return false; for (const n of G.world.nests) if (d2(n.x, n.y, x, y) < 170 * 170) return true; for (const q of G.world.outposts || []) if (d2(q.x, q.y, x, y) < 150 * 150) return true; return false; }
@@ -127,7 +127,7 @@
     hatch: alt('hatch', .5, 1, .05, 'equip'), vwarn: () => { if (!K.has('el_chargewarn')) return void AU.play('beep', 1); K.smp('el_chargewarn', .32, .85); K.smp('el_chargewarn', .32, .85, .2); },
     wbreach: () => { if (!has('dent')) return void AU.play('alarm'); J('dent', .8, .6, .05); J('sizzle', .5, 1.2, .05, .1); if (K.has('el_alarm')) K.smp('el_alarm', .35, 1.15, .1); }, motordie: () => { if (!J('motordie', .75, .85, .04)) AU.play('equip'); },
     /* the rover */
-    roverstart: () => { if (!has('rstart')) return false; S('rstart', .75, 1); }, rovergun: () => { if (!has('rgun')) return false; J('rgun', .5, 1, .04); }, roverhot: () => { if (!has('overheat')) return false; J('overheat', .5, 1.1, .05); },
+    roverstart: () => { if (!has('rstart')) return false; S('rstart', .75, 1); }, rovergun: () => { if (!has('rgun')) return false; J('rgun', .64, 1, .04); }, roverhot: () => { if (!has('overheat')) return false; J('overheat', .5, 1.1, .05); },
     crash: k => { if (!has('rcrash')) return false; const v = cl(k || .6, .25, 1); J('rcrash', .95 * v, 1.15 - .25 * v, .06); J('gd_' + ground(), .5 * v, .8, .08); },
     ram: b => { if (!has('rbump')) return false; J('rbump', b ? .8 : .5, b ? .75 : 1.05, .08); K.smp('squelch', b ? .4 : .3, rnd(.65, .85)); }, skid: () => { if (!has('rskid')) return false; if (ground() === 'snow') J('gd_snow', .4, 1.2, .12); else J('rskid', .38, 1, .08); },
     bump: k => { J('rbump', .42 * k, 1.1, .1); J('gd_' + ground(), .3 * k, 1, .1); },
@@ -162,7 +162,7 @@
     crateopen: () => { if (!J('crate', .6, 1, .05)) return void AU.play('pickup'); J('supply', .35, 1, .05, .35); },
   });
   AU.loopDef({ // sr_ beds: volume inside, the hook sets level and speed
-    engine: { group: 'sr_lp_idle', vol: .55, rate: k => .85 + k * .75 }, srmid: { group: 'sr_lp_mid', vol: .75, rate: k => .55 + k * .65, bus: 'own' }, srhigh: { group: 'sr_lp_high', vol: .5, rate: k => .6 + k * .5, bus: 'own' }, srroll: { group: 'sr_lp_gravel', vol: .55, rate: k => .7 + k * .5 }, srsnow: { group: 'sr_lp_snow', vol: .5, rate: k => .8 + k * .6 },
+    engine: { group: 'sr_lp_idle', vol: .45, rate: k => .85 + k * .75 }, srmid: { group: 'sr_lp_mid', vol: .6, rate: k => .55 + k * .65, bus: 'own' }, srhigh: { group: 'sr_lp_high', vol: .42, rate: k => .6 + k * .5, bus: 'own' }, srroll: { group: 'sr_lp_gravel', vol: .55, rate: k => .7 + k * .5 }, srsnow: { group: 'sr_lp_snow', vol: .5, rate: k => .8 + k * .6 },
     srservo: { group: 'sr_lp_servo', vol: .6, rate: k => k, bus: 'own' }, srturret: { group: 'sr_lp_smallservo', vol: .4, rate: k => k, range: 900 }, srdog: { group: 'sr_lp_dog', vol: .28, rate: k => k, range: 700 }, srbeacon: { group: 'sr_lp_beacon', vol: .3, rate: k => k, range: 1300 },
     srgen: { group: 'sr_lp_gen', vol: .7, rate: k => k, range: 1100 }, srpylon: { group: 'sr_lp_pylon', vol: .3, rate: k => k, range: 800 }, srgas: { group: 'sr_lp_gashiss', vol: .3, rate: k => k, range: 1000 },
   });
