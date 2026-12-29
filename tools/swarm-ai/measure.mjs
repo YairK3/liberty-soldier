@@ -1,5 +1,5 @@
 // How does the Swarm come at the soldier? Drops the same packs on him in a quiet arena, steps the game itself and measures it.
-//   node tools/swarm-ai/measure.mjs [out.png] [--runs=6] [--diff=1] [--d25] [--level=5] [--root=dir] [--pack=mixed|skitters|hunters|heavies|spitters] [--man=stand|kite]
+//   node tools/swarm-ai/measure.mjs [out.png] [--runs=6] [--diff=1] [--d25] [--level=5] [--off] [--root=dir] [--pack=mixed|skitters|hunters|heavies|spitters] [--man=stand|kite]
 // Prints, per pack and way of playing: sectors = how many of the 8 directions round him hold an enemy within 320 (mean while any is),
 // gap = widest open angle, behind = share of damage from outside his 120 degree view, per s = HP lost per second, leap pairs = share of
 // hunter leaps with another one inside a second from 50+ degrees away, time = seconds until the pack is dead (60 at most).
@@ -13,7 +13,8 @@ const PACKS = {
 };
 const out = args.find(a => a.endsWith('.png')), packs = opt('pack') ? [opt('pack')] : Object.keys(PACKS), men = opt('man') ? [opt('man')] : ['stand', 'kite'];
 const g = await game({ freeze: true, root: opt('root'), init: `localStorage.setItem('hive_drop_v1', JSON.stringify({ level: 5, best: 5, wins: 4, difficulty: ${+opt('diff', 1)}, diffSet: true, tutDone: true })); ${has('d25') ? 'window.__25d = true;' : ''}` });
-const p = g.page, shots = [];
+const p = g.page;
+if (has('off')) await p.evaluate(() => { window.tactSteer = () => false; window.tactTick = () => {}; SPECIALS.swarm.tick = () => {}; }); // every bug on its own, to compare with
 await p.evaluate(() => {
   window.arena = (pack, man, seed, level) => {
     let s = seed * 7919 + 13; Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 4294967296; };

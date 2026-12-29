@@ -73,7 +73,7 @@ function swarmSkitters(p) {
   for (let i = 0; i < n; i++) {
     const a = L[i]; a.swS = n < 3 ? a.swA : SWM.front + (n > 1 ? (i / (n - 1) * 2 - 1) * half : 0);
     a.swWing = n > 3 && (i < 2 || i > n - 3);
-    if (a.swD < 280 || !a.los) near++; if (a.swD < SWM.RING + 45) { wait++; if (a.swGo || Math.abs(angDiff(a.swA, a.swS)) < 0.5) ready++; }
+    if (a.swD < 430) near++; if (a.swD < SWM.RING + 45) { wait++; if (a.swGo || Math.abs(angDiff(a.swA, a.swS)) < 0.5) ready++; }
     if (a.swGo && a.swD > 340) a.swGo = false; // lost touch: back into the crescent
   }
   SWM.was = wait > 0 ? SWM.was + SWM.EVERY : 0;
@@ -107,8 +107,9 @@ function swarmHunters(p) {
   let n = 0, there = 0;
   for (const a of L) {
     if (a.swSt === 2 && a.state !== 2) { // the leap is over: a miss = away and round again
-      if (a.hitDone || a.swM === 'pin') { a.swM = 'bite'; a.swT = now + 1.4; } else { a.swM = 'off'; a.swT = now + rand(1.6, 2.4); }
+      if (a.hitDone && p.hp < a.swHp) { a.swM = 'bite'; a.swT = now + 1.4; } else { a.swM = 'off'; a.swT = now + rand(1.6, 2.4); }
     }
+    if (a.state !== 2) a.swHp = p.hp; // a leap he dived or jumped clear of is a miss too
     a.swSt = a.state;
     if ((a.swM === 'off' || a.swM === 'bite') && now > a.swT) a.swM = null;
     if (!a.swM) { a.swM = 'stalk'; a.swT = now; a.swS = null; }
@@ -120,8 +121,8 @@ function swarmHunters(p) {
   }
   if (!SWM.wave && n) { // go when the pack is in place, or tired of waiting
     const want = Math.min(n, swD('pack')); let old = 0; for (const a of L) if (a.swM === 'stalk') old = Math.max(old, now - a.swT);
-    if (there >= want || old > 5.5) {
-      let k = 0; for (const a of L) if (a.swM === 'stalk' && k < want && a.swD < 460) { a.swM = 'rush'; a.swT = 1e9; if (k++ < 2) AU.play('growl', 0, a.x, a.y); }
+    if (there >= want || old > 4.5) {
+      let k = 0; for (const a of L) if (a.swM === 'stalk' && k < want && a.swD < 460) { a.swM = 'rush'; a.swL = false; a.swT = 1e9; if (k++ < 2) AU.play('growl', 0, a.x, a.y); }
       if (k) SWM.wave = { t: now, go: 0 };
     }
   }
@@ -232,7 +233,7 @@ function swarmSteer(a, c, sq, p, dist, spd) {
     if (a.swM === 'bite' || !a.swM) return undefined;
     if (a.swM === 'rush') {
       const W = SWM.wave;
-      if (W && W.go && SWM.now >= a.swT) { swPress(a); c.tok = true; c.tokT = TACT.t; if (dist < 190) a.stT = 0; return false; } // its own AI crouches, growls and leaps
+      if (W && W.go && SWM.now >= a.swT) { swPress(a); c.tok = true; c.tokT = TACT.t; if (dist < 190 && !a.swL) { a.swL = true; a.stT = 0; } return false; } // its own AI crouches, growls and leaps
       return dist < SWM.HOLD ? tactArc(a, a.swS, SWM.HOLD, spd * 0.7) : tactGo(a, p.x, p.y, spd);
     }
     if (a.swM === 'off') return tactArc(a, a.swS == null ? c.ang : a.swS, SWM.STALK, spd * 1.1) || tactAway(a, spd);
