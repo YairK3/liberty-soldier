@@ -5,8 +5,8 @@
 'use strict';
 mat('lgShell', { col: '#6e5a44', gloss: 0.55, spec: 0.85, bump: 0.8, iri: 0.2, pit: 0.6, mott: 0.75, wet: 0.5 });       // smoky plate
 mat('lgPale', { col: '#c2a878', gloss: 0.45, spec: 0.6, bump: 0.6, pit: 0.3, ridge: 0.4, mott: 0.6, wet: 0.35 });       // dried resin along the plate edges
-mat('lgResin', { col: '#b8741c', gloss: 0.95, spec: 1.1, sss: 1, bump: 0.1, pit: 0, mott: 0.2, wet: 1, emis: [0.16, 0.075, 0.0] });
-mat('lgResinH', { col: '#e89a2c', gloss: 0.95, spec: 1.1, sss: 1, bump: 0.1, pit: 0, mott: 0.15, wet: 1, emis: [0.5, 0.24, 0.012] }); // swollen and lit before a throw
+mat('lgResin', { col: '#ad6a18', gloss: 0.9, spec: 1.0, sss: 0.7, bump: 0.2, pit: 0, mott: 0.4, wet: 1, wear: 2.35, emis: [0.12, 0.05, 0.0] }); // wear > 2: a skin the light comes through (swarm.js)
+mat('lgResinH', { col: '#c47a1c', gloss: 0.92, spec: 1.0, sss: 0.7, bump: 0.2, pit: 0, mott: 0.4, wet: 1, wear: 2.7, emis: [0.3, 0.13, 0.004] }); // swollen and lit before a throw
 mat('lgHusk', { col: '#7a5524', gloss: 0.5, spec: 0.5, sss: 0.3, bump: 0.9, pit: 0.5, mott: 0.8, wet: 0.7 });
 
 const LGRIG = { legs: 'a', hx: [0.4, 0.1, -0.16], hy: 0.22, fx: [1.75, 0.25, -1.55], fy: [1.55, 2.3, 1.7], l1: 1.05, l2: 1.5, A: 0.6, duty: 0.6, wk: 0.78, piv: -0.12, sway: 0.04, br: 0.02, brf: 1.8,
