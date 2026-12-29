@@ -13,7 +13,7 @@
    Drawing: 06h-sides-art.js. Test: tests/sides.mjs. */
 const SD = {
   DEPOT_R: 330, HEAT: 4.5, FIRE: 170, HOARD_R: 118, TRI_R: 285, TRI_T: 42, TUNE: 2, MARCH: 27, RUSH: 46, LOAD: 5, HEAR: 235, GAZE: 350, HALF: 0.4, SONG: 20,
-  col: { depot: '#ff9a4a', hoard: '#ffd76a', bounty: '#ff5a48', triangle: '#8fdcff', captives: '#ffc27a', choir: '#d9a8ff' },
+  col: { depot: '#ff9a4a', hoard: '#ffd76a', bounty: '#ff5a48', triangle: '#8fdcff', captives: '#ffc27a', choir: '#c890ff' },
   name: { depot: 'FUEL DEPOT', hoard: 'SINKHOLE HOARD', bounty: 'THE BOUNTY', triangle: 'LIGHTNING MASTS', captives: 'CHAIN GANG', choir: 'THE SINGER' }
 };
 const sdNear = (o, r) => { const p = G.player; return !p.dead && p.dropT <= 0 && d2(p.x, p.y, o.x, o.y) < r * r; };
@@ -33,10 +33,12 @@ function sdDirt(x, y, n, R) { // earth thrown up
   for (let i = 0; i < n / 5; i++) { const q = part(x + rand(-R, R), y + rand(-R, R), rand(-30, 30), rand(-30, 10), rand(1.4, 2.6), rand(12, 20), 'rgba(120,96,70,.4)', 0.96, 18); q.kind = 3; }
 }
 
+const sdOff = (w, x, y, pad) => mxKeep(w).every(q => d2(x, y, q[0], q[1]) > (q[2] + pad) ** 2); // clear of the main objective's ground
+
 /* ---------- fuel depot ---------- */
 const DEPOT_TANKS = [[-60, -30], [2, -38], [62, -24], [-30, 28], [34, 34]];
 function depotGen(w, level, c) {
-  const q = c.spot(900, 130), a = c.rnd() * TAU, o = c.around(q.x, q.y, 340, 430, 40);
+  const q = c.spot(900, 130), a = c.rnd() * TAU, o = null; for (let k = 0; k < 8 && !(o && sdOff(w, o.x, o.y, 60)); k++) o = c.around(q.x, q.y, 340, 430, 40);
   w.depot = { x: q.x, y: q.y, ang: a, tanks: DEPOT_TANKS.map(t => ({ x: q.x + t[0], y: q.y + t[1], r: 25 })), drum0: { x: o.x, y: o.y } };
 }
 function depotStart(w) {
@@ -167,7 +169,7 @@ function bountyStart(w) { Object.assign(w.bounty, { st: 'wait', t: 75, a: null, 
 function bountyArrive(w, B) {
   const p = G.player, m = isMach(), type = m ? (B.heavy ? 'assessor' : 'shear') : B.heavy ? 'charger' : 'hunter';
   const got = evtWave(p.x, p.y, 1 + (B.round ? B.round + (G.diffIdx > 1 ? 1 : 0) : 0), { types: [type, 'skitter', 'hunter'], aggro: true, far: 540 }), a = got[0]; if (!a) { B.t = 1.5; return; }
-  const k = a.r * (B.heavy ? 1.2 : 1.6) / a.r; a.shield = a.stalk = false; a.front = undefined; a.r *= k; a.max = (B.heavy ? 1900 : 850) * (1 + lvlScale(G.level) * 0.07) * G.diff.hp; a.hp = a.max * B.hp; a.bounty = true;
+  const k = a.r * (B.heavy ? 1.2 : 1.8) / a.r; a.shield = a.stalk = false; a.front = undefined; a.r *= k; a.max = (B.heavy ? 1900 : 850) * (1 + lvlScale(G.level) * 0.07) * G.diff.hp; a.hp = a.max * B.hp; a.bounty = true;
   a.d = Object.assign({}, a.d, { name: B.who, r: a.r, dmg: a.d.dmg * 1.25, speed: a.d.speed * (B.heavy ? 1.15 : 1.08) }); B.a = a; B.st = 'here'; B.x = a.x; B.y = a.y; B.warned = false;
   msg(B.round ? B.who + ' is back' + (got.length > 1 ? ', and not alone' : '') : B.who + ' has found you', SD.col.bounty); AU.play(m ? 'lockon' : 'roar', 0, p.x + (a.x - p.x) * 0.4, p.y + (a.y - p.y) * 0.4);
 }
@@ -207,7 +209,7 @@ mxAdd({
 function triGen(w, level, c) {
   let q = null, m = null;
   for (let k = 0; k < 14 && !m; k++) { q = c.spot(850, 60); const a0 = c.rnd() * TAU, R = SD.TRI_R - Math.min(70, k * 8);
-    for (let i = 0; i < 40 && !m; i++) { const a = a0 + i * 0.16, P = [0, 1, 2].map(j => ({ x: q.x + Math.cos(a + j * TAU / 3) * R, y: q.y + Math.sin(a + j * TAU / 3) * R })); if (P.every(o => c.clear(o.x, o.y, k < 9 ? 44 : 26) && !w.nests.some(n => d2(n.x, n.y, o.x, o.y) < 330 * 330) && d2(w.extract.x, w.extract.y, o.x, o.y) > 340 * 340)) m = P; } }
+    for (let i = 0; i < 40 && !m; i++) { const a = a0 + i * 0.16, P = [0, 1, 2].map(j => ({ x: q.x + Math.cos(a + j * TAU / 3) * R, y: q.y + Math.sin(a + j * TAU / 3) * R })); if (P.every(o => c.clear(o.x, o.y, k < 9 ? 44 : 26) && sdOff(w, o.x, o.y, 50) && !w.nests.some(n => d2(n.x, n.y, o.x, o.y) < 330 * 330) && d2(w.extract.x, w.extract.y, o.x, o.y) > 340 * 340)) m = P; } }
   if (!m) m = [0, 1, 2].map(() => c.around(q.x, q.y, 170, 300, 30));
   const f = c.rnd() < 0.5 ? 1 : -1, s = (c.rnd() * 3) | 0; m.forEach((o, i) => { o.n = ((s + f * i + 3) % 3) + 1; }); w.triangle = { x: q.x, y: q.y, m };
 }
@@ -257,8 +259,8 @@ function capGen(w, level, c) {
   let best = null;
   for (let k = 0; k < 40 && !best; k++) { const q = c.spot(850, 60), L = k < 22 ? 900 : k < 32 ? 700 : 480;
     for (let i = 0; i < 24 && !best; i++) { const a = c.rnd() * TAU, x = Math.cos(a), y = Math.sin(a); let ok = true;
-      for (let s = 0; s <= L && ok; s += 45) { const X = q.x + x * s, Y = q.y + y * s; ok = c.clear(X, Y, 26) && d2(X, Y, w.extract.x, w.extract.y) > 480 * 480 && d2(X, Y, w.start.x, w.start.y) > 420 * 420 && !w.nests.some(n => d2(X, Y, n.x, n.y) < 400 * 400); }
-      if (ok && c.clear(q.x + x * (L + 60), q.y + y * (L + 60), 60)) best = { x: q.x, y: q.y, ang: a, L }; } }
+      for (let s = 0; s <= L && ok; s += 45) { const X = q.x + x * s, Y = q.y + y * s; ok = c.clear(X, Y, 26) && sdOff(w, X, Y, 60) && d2(X, Y, w.extract.x, w.extract.y) > 480 * 480 && d2(X, Y, w.start.x, w.start.y) > 420 * 420 && !w.nests.some(n => d2(X, Y, n.x, n.y) < 400 * 400); }
+      if (ok && sdOff(w, q.x + x * (L + 70), q.y + y * (L + 70), 90) && c.clear(q.x + x * (L + 60), q.y + y * (L + 60), 60)) best = { x: q.x, y: q.y, ang: a, L }; } }
   if (!best) { const q = c.around(w.W / 2, w.H / 2, 200, 700, 60); best = { x: q.x, y: q.y, ang: 0, L: 480, poor: true }; }
   w.captives = best; best.sx = best.x + Math.cos(best.ang) * (best.L + 70); best.sy = best.y + Math.sin(best.ang) * (best.L + 70);
 }
