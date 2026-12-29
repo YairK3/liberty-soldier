@@ -1,4 +1,5 @@
-// node tools/perf/fill.mjs [scenes=ashblasts,barrage,napalm,nuke] [secs=8] [w=1440] [h=900] [dsf=2] [root=dir] [top=30] [out=file.json]
+// node tools/perf/fill.mjs [scenes=ashblasts,barrage,napalm,nuke] [secs=8] [w=1440] [h=900] [dsf=2] [root=dir] [top=30] [who=1] [out=file.json]
+// who=1 also lists which function drew the big quads (over 2% of the target).
 // How many pixels each frame fills, by target and texture: the cost of soft, stacked effects on a real card, which software WebGL
 // can't show. The game runs at full size but the GL draw calls are swallowed; their triangles are clipped to the target and
 // their areas added up. The clock is stepped (60 Hz) and seeded, so two checkouts (root=) see the same fight.
@@ -46,13 +47,13 @@ const page = await context.newPage(); page.on('pageerror', e => console.error('[
 page.setDefaultTimeout(300000);
 await page.goto('http://127.0.0.1:' + server.address().port + '/?view=25d&webgl'); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 240000 });
 for (const scene of opt('scenes', 'ashblasts').split(',')) {
-  const r = await page.evaluate(async ({ scene, secs }) => {
+  const r = await page.evaluate(async ({ scene, secs, who }) => {
     Math.random = mulberry32(47); SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0;
     SAVE.difficulty = 1; SAVE.mods = []; G.wantTut = false; SAVE.tutDone = true; SAVE.diffSet = true; document.getElementById('diffPick')?.remove(); window.__faction = 'bugs'; window.__colossus = 'off';
     GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset(); startMission(5); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
     const p = G.player, w = G.world; p.dropT = p.climbT = p.reinforce = 0; w.hour = 18.6; w.tod = todAt(18.6); w.weather = null; G.hz = null; envStart(); WX.dens = 0;
     await paintLoadAll(paintBiomeOf(w), null, 180000); GT.w = null; G.aliens.length = 0; G.patrols = []; G.maxAliens = 400; G.cam.x = p.x; G.cam.y = p.y;
-    const T = ['skitter', 'skitter', 'hunter', 'spitter', 'brute'], M = __fill; let k = 0, bt = 0; M.on = false; M.by = {}; M.frames = 0; Math.random = mulberry32(47);
+    const T = ['skitter', 'skitter', 'hunter', 'spitter', 'brute'], M = __fill; M.who = {}; if (who && !window.__who) { window.__who = 1; const C = Object.getPrototypeOf(ctx); for (const f of ['fillRect', 'fill', 'drawImage']) { const o = C[f]; C[f] = function (...a) { if (M.on) { let w, h; if (f === 'fillRect') { w = a[2]; h = a[3]; } else if (f === 'drawImage') { w = a.length > 5 ? a[7] : a.length > 3 ? a[3] : a[0].width; h = a.length > 5 ? a[8] : a.length > 3 ? a[4] : a[0].height; } const m = this.getTransform(), S = this.canvas, W = S.width * S.height, q = w == null ? 0 : Math.abs((m.a * m.d - m.b * m.c) * w * h); if (q > W * 0.02 || w == null) { const st = new Error().stack.split('\n').slice(2, 5).map(l => l.trim().replace(/^at (\S+).*\/([^/]+?)\?[^:]*:(\d+).*$/, '$1 $2:$3')).join(' < '), k = S.width + 'x' + S.height + ' ' + f + ' ' + st, e = M.who[k] || (M.who[k] = [0, 0]); e[0] += Math.min(q, W); e[1]++; } } return o.apply(this, a); }; } } let k = 0, bt = 0; M.on = false; M.by = {}; M.frames = 0; Math.random = mulberry32(47);
     const keep = () => { p.hp = 1e9; p.dead = false; G.clock = 0; G.stop = 0; p.ragT = 0; for (const q of p.weapons) if (q) { q.ammo = q.def.mag; q.mags = 9; } for (let g = 0; G.aliens.length < 48 && g < 12; g++) { const an = k * 2.399, r = 230 + (k * 53) % 260, a = spawnAlien(T[k++ % 5], p.x + Math.cos(an) * r, p.y + Math.sin(an) * r, true, true); if (a) { a.emerge = 0; pushOut(a, a.r, 2); } } };
     for (let i = 0; i < 40; i++) keep(); buildAlienGrid();
     const at = (r0, r1, r, kind) => { const a = Math.random() * 6.28, d = r0 + Math.random() * (r1 - r0); fx2Kind(kind); explode(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, r, 0, true); };
@@ -66,9 +67,10 @@ for (const scene of opt('scenes', 'ashblasts').split(',')) {
       if (scene === 'nuke' && (f + warm) % 300 === 150) at(200, 260, 420, 'b');
       const drawn = f < 0 || f % 6 === 0; if (!drawn) continue; M.on = f >= 0; if (f === 0) ut = dt = 0; const b = sum(); AQ.deadline = performance.now() + 1e7; const t0 = performance.now(); draw(1 / 60); if (f >= 0) { js += performance.now() - t0; M.frames++; per.push(sum() - b); live.push(FX25.n); if (FX25.lowres) heavy++; } if (f % 60 === 0) await new Promise(r => setTimeout(r)); }
     M.on = false; window.fx25Update = uo; window.fx25Draw = dro; mouse.down = false; per.sort((a, b) => a - b); const F = M.frames;
-    return { px: cv.width + 'x' + cv.height, frames: F, mean: sum() / F / 1e6, p95: per[per.length * 0.95 | 0] / 1e6, max: per[per.length - 1] / 1e6, half: heavy / F, particles: live.reduce((a, b) => a + b, 0) / F, maxParticles: Math.max(...live), upMs: ut / (F * 6), drMs: dt / F, by: Object.entries(M.by).map(([k, v]) => [k, v.px / F / 1e6, v.n / F]).sort((a, b) => b[1] - a[1]) };
-  }, { scene, secs: +opt('secs', 8) });
+    return { px: cv.width + 'x' + cv.height, frames: F, mean: sum() / F / 1e6, p95: per[per.length * 0.95 | 0] / 1e6, max: per[per.length - 1] / 1e6, half: heavy / F, particles: live.reduce((a, b) => a + b, 0) / F, maxParticles: Math.max(...live), who: Object.entries(M.who).map(([k, v]) => [k, v[0] / F / 1e6, v[1] / F]).sort((a, b) => b[1] - a[1]).slice(0, 45), upMs: ut / (F * 6), drMs: dt / F, by: Object.entries(M.by).map(([k, v]) => [k, v.px / F / 1e6, v.n / F]).sort((a, b) => b[1] - a[1]) };
+  }, { scene, secs: +opt('secs', 8), who: !!opt('who') });
   out[scene] = r; console.log(`${scene}: ${r.px}, ${r.frames} frames | filled ${r.mean.toFixed(1)} Mpx a frame, p95 ${r.p95.toFixed(1)}, max ${r.max.toFixed(1)} | particles ${r.particles.toFixed(0)} (max ${r.maxParticles}) | half-size ${(r.half * 100).toFixed(0)}% | fx25Update ${r.upMs.toFixed(2)} ms, fx25Draw ${r.drMs.toFixed(2)} ms`);
+  for (const [k, px, n] of r.who) console.log('  who ' + px.toFixed(2).padStart(7) + ' Mpx  ' + n.toFixed(1).padStart(6) + ' x  ' + k);
   for (const [k, px, n] of r.by.slice(0, TOP)) console.log('  ' + px.toFixed(2).padStart(7) + ' Mpx  ' + n.toFixed(0).padStart(5) + ' quads  ' + k);
 }
 if (opt('out')) await writeFile(resolve(opt('out')), JSON.stringify(out)); await browser.close(); server.close(); process.exit(0);
