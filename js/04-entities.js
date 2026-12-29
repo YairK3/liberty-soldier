@@ -1267,7 +1267,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   const blastCause = G.blastSrc, statN = STATS.n; // a secondary explosion may replace the global source
   if (V25.on) dirBlast(x, y, r); // director camera lean (09b-director, 2.5D only)
   blastFx(x, y, r); // fireball, sparks, embers, debris, dust ring, smoke, flash lights, camera shove (08-fx)
-  if (r > 100) { G.flash = Math.max(G.flash || 0, 0.15); AU.muffle(0.6); }
+  if (r > 100) { G.flash = Math.max(G.flash || 0, 0.15); AU.muffle(0.6, x, y); }
   decal(x, y, r * 0.9, '', 4); // scorch crater stamp
   { const pl = G.player, pd = Math.hypot(pl.x - x, pl.y - y); G.shake = Math.max(G.shake, r / 9 * clamp(1.2 - pd / 800, 0.15, 1.2)); } // shake by distance
   const bk = FX2.nextT === G.t ? FX2.next : null; // 08e fx2Kind: a grenade or rocket, b a shell or bomb
