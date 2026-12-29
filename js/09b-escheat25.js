@@ -132,7 +132,7 @@ function e25Marks(B) {
   if (!B.awake) return; const p = G.player, z = groundZ(B.x, B.y) + V25.AIM_Z, w = B.t * 0.7, ca = Math.cos(B.ang), sa = Math.sin(B.ang), pu = 1 + 0.06 * Math.sin(B.t * 6);
   if (!B.gunDead) e25Mark(B.x + ca * 72, B.y + sa * 72, z + 12, 25 * pu, w, '#ffb45a', 0.85);
   if (B.open > 0) e25Mark(B.x, B.y, z + 48, 66 * pu, -w, '#ffe2a8', 1);
-  else { const off = Math.abs(angDiff(B.ang, Math.atan2(p.y - B.y, p.x - B.x))), k = clamp((off - 2.1) / 0.3, 0, 1); if (k > 0) e25Mark(B.x - ca * 62, B.y - sa * 62, z + 60, 38 * pu, w, '#ffe2a8', k); }
+  else { const off = Math.abs(angDiff(B.ang, Math.atan2(p.y - B.y, p.x - B.x))), k = clamp((off - 2.1) / 0.3, 0, 1); if (k > 0) e25Mark(B.x - ca * 62, B.y - sa * 62, z + 26, 38 * pu, w, '#ffe2a8', k); }
 }
 function e25Lights(B, L, E) { // replaces the factory's lights in coloLights
   if (!e25Ready()) return false; const S = e25St(B), ca = Math.cos(S.a), sa = Math.sin(S.a), fk = 0.85 + 0.15 * Math.sin(G.t * 7.3), g = groundZ(B.x, B.y), pt = typeof lit25Light === 'function';
