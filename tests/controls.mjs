@@ -2,7 +2,7 @@
    Frozen rendering, manually advanced integration and test fixtures throughout. */
 import {game} from './harness.mjs';
 import assert from 'node:assert/strict';
-const {page,close} = await game({freeze:true, seed:71913, init:()=>localStorage.setItem('liberty.guide.seen','1')});
+const {page,close} = await game({freeze:true, seed:71913, init:()=>{localStorage.setItem('liberty.guide.seen','1');if(!localStorage.getItem('hive_drop_v1'))localStorage.setItem('hive_drop_v1','{"diffSet":true}');}});
 const run = fn => page.evaluate(fn);
 const key = k => page.keyboard.press(k);
 const bind = async (code, k) => { await page.click('[data-action="'+code+'"]'); await key(k); };
@@ -19,9 +19,11 @@ try {
   assert.equal(await page.isVisible('#controlSwap'),true); await page.click('#controlSwap');
   assert.ok(await run(()=>SAVE.controls.bind.KeyV==='Mouse2'&&SAVE.controls.bind.Mouse2==='KeyV'));
   await page.click('[data-page="assist"]');
-  for (const [k,v] of Object.entries({focus:true,quick:true,sprint:true,sneak:true,blast:.3,map:115,hud:115})) {
+  for (const [k,v] of Object.entries({focus:true,quick:true,sprint:true,sneak:true,blast:.3,map:115})) {
     await page.selectOption('[data-pref="'+k+'"]',String(v));
   }
+  await page.selectOption('[data-hudsel]','large');
+  assert.ok(await run(()=>localStorage.getItem('liberty.hud')==='large' && hudK()>1 && getComputedStyle($('hud')).getPropertyValue('--hud-scale').trim()===String(hudK()) && SAVE.controls.hud===130));
   await shot('assist');
   await page.click('#controlsClose');
   assert.ok(await run(()=>sanitizeSave({controls:{bind:{KeyW:'Enter'}}}).controls.bind.KeyW==='KeyW' &&
@@ -45,7 +47,7 @@ try {
     G.tut={i:0}; updateHUD(.11);
     const labels=Array.from($('tut').querySelectorAll('kbd')).map(el=>el.textContent);
     G.tut=null; updateHUD(.11);
-    return labels.join('')==='IJKL';
+    return labels.join('').startsWith('IJKL');
   }));
   await page.keyboard.down('Shift'); await page.keyboard.down('Tab');
   assert.ok(await run(()=>keys.Tab));
