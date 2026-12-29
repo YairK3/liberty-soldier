@@ -34,6 +34,7 @@ const HINT_FOES = {
   surety: [4, 'Its shield stops bullets. Get round to its side or back.', 1],
   auditor: [6, 'A sniper. Break the red beam before it locks.', 1],
   notary: [8, 'It plants guns. Kill it and they shut down.'],
+  writ: [5, 'A planted gun. Shoot it, or stay out of its red line.'],
 };
 const HINTS = [
   // trouble: these may show in a heavy fight
