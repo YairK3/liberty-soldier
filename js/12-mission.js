@@ -72,7 +72,7 @@ function circuitInteract(p) {
   const node = s.nodes.find(o => !o.done && d2(p.x, p.y, o.x, o.y) < 58 ** 2);
   if (!node) return false;
   if (!node.hub && sabotageExposed(p)) msg('Fuse locked · break contact or use the override hub', '#ff975a');
-  else { G.termPanel = { t: node, input: '', err: 0 }; AU.play('beep', 0); }
+  else { G.termPanel = { t: node, input: '', err: 0 }; AU.play('keyin', 0); }
   return true;
 }
 function updateCircuit(w, dt, alive) {
@@ -97,11 +97,11 @@ function updateCircuit(w, dt, alive) {
     if (!o.unlocked) continue;
     if (o.hub) {
       s.active = true;
-      AU.play('alarm'); msg('Override committed · hold the hub for 24 s', '#ff975a');
+      AU.play('linkup'); msg('Override committed · hold the hub for 24 s', '#ff975a');
       spawnGroup(o.x, o.y, (6 + lvlScale(G.level)) * hiveFactor(), 13);
     } else {
       o.done = true; s.count++;
-      AU.play('done');
+      AU.play('linkdone');
       if (s.count === 1) msg('Fuse ' + o.label + ' offline · cut the other link', '#5affc8');
     }
   }
@@ -124,7 +124,7 @@ function updateCircuit(w, dt, alive) {
     for (const o of s.nodes) o.done = true;
     if (s.active) G.carried.c += 2; else G.carried.r++;
     msg(s.active ? 'Hub overloaded · +2 samples' : 'Grid disabled · +1 rare sample', '#7dff8a');
-    AU.play('done'); grantBonus('nuke', 1); checkObjectives();
+    AU.play('online'); grantBonus('nuke', 1); checkObjectives();
   }
 }
 function circuitCards(s, card) {

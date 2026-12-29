@@ -66,7 +66,7 @@ function exitRover(p, eject) {
   p.x = pos.x; p.y = pos.y;
   p.vx = c.vx * .3; p.vy = c.vy * .3;
   if (eject) { p.inv = Math.max(p.inv, 0.25); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } }
-  AU.play('equip'); return true;
+  AU.play('hatch'); return true;
 }
 /* keys at the wheel: E gets out; kit keys do nothing */
 function roverKey(code) {
@@ -79,8 +79,8 @@ function roverKey(code) {
 function roverHurt(c, dmg, quiet, sx, sy) {
   if (!roverAlive(c)) return dmg;
   c.hp -= dmg; c.hitT = 0.12;
-  if (!quiet && sx != null) { const a = Math.atan2(sy - c.y, sx - c.x); burst(c.x + Math.cos(a) * 18, c.y + Math.sin(a) * 18, 4, '#ffd27a', 110, 0.25, 2); if (c.driver) AU.play('ping'); }
-  if (!c.lowWarn && c.hp < c.maxHp * 0.3 && c.hp > 0) { c.lowWarn = true; if (c.driver) { msg('Rover badly damaged', '#ff9a3a'); AU.play('beep', 1); } }
+  if (!quiet && sx != null) { const a = Math.atan2(sy - c.y, sx - c.x); burst(c.x + Math.cos(a) * 18, c.y + Math.sin(a) * 18, 4, '#ffd27a', 110, 0.25, 2); if (c.driver) AU.play('dent'); }
+  if (!c.lowWarn && c.hp < c.maxHp * 0.3 && c.hp > 0) { c.lowWarn = true; if (c.driver) { msg('Rover badly damaged', '#ff9a3a'); AU.play('vwarn', 1); } }
   if (c.hp <= 0) { roverDown(c); return 0; }
   return dmg * ROVER.expose;
 }
@@ -326,7 +326,7 @@ function updateRovers(dt) {
     const c = G.rovers[i];
     if (c.dead) { G.rovers.splice(i, 1); if (c.boom) roverBoom(c); continue; }
     c.hitT = Math.max(0, c.hitT - dt);
-    if (c.deploy > 0) { c.deploy -= dt; if (c.deploy <= 0) { AU.play('equip', 0, c.x, c.y); G.shake = Math.max(G.shake, 1.5); } }
+    if (c.deploy > 0) { c.deploy -= dt; if (c.deploy <= 0) { AU.play('hatch', 0, c.x, c.y); G.shake = Math.max(G.shake, 1.5); } }
     if (!c.driver) { // nobody at the wheel: it rolls to a stop, still dangerous while it moves
       if (roverSpeed(c) > 1) { roverStep(c, 0, 0, true, dt, 1); roverMove(c, dt); if (c.dead) continue; }
       c.rec = Math.max(0, c.rec - dt * 10); c.heat = Math.max(0, c.heat - ROVER.gun.cool * dt); c.hot = Math.max(0, c.hot - dt); c.rpm = 0;
