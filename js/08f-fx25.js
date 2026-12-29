@@ -10,7 +10,7 @@
    A puff's `heat` picks one of 12 burn stages: white-hot, orange with black creases, glowing cracks, plain smoke. */
 const FX25 = {
   N: 2600, P: [], fr: 0, n: 0, live: 0, quads: 0, // pool, search start, number of particles in ORD, last frame's counts
-  ORD: new Uint16Array(2600), KEY: new Float32Array(2600),
+  ORD: new Uint16Array(5200), KEY: new Float32Array(2600),
   em: [], li: [], bl: [], caps: [], wake: [], // ground fires, short lights, blast lights, mushroom caps, smoke columns
   amb: null, // [r, g, b] 0..1: light on smoke; null = from the atmosphere (08c) or LIT25.sunK
   A: null, step: 0, tmp: null, // baked art
@@ -128,6 +128,7 @@ function fx25BakeSplats() { // four wet stains, from above
 /* ---------- particles ---------- */
 function fx25P(k, x, y, h, vx, vy, vh, life, s0, s1) { // a particle, with every field at its default. h is above the ground at (x, y), kept in gz
   const P = FX25.P; if (!P.length) for (let i = 0; i < FX25.N; i++) P.push({ on: false, listed: false, x: 0, y: 0, h: 0, vx: 0, vy: 0, vh: 0, t: 0, life: 0, s0: 0, s1: 0, tex: null, cap: null });
+  if (FX25.n >= FX25.ORD.length) return FX25.spare || (FX25.spare = {}); // ORD has twice the pool: a slot freed and used again within one update is listed twice until the update ends
   let i = FX25.fr, n = 0; while (P[i].on || P[i].listed) { i = i + 1 === FX25.N ? 0 : i + 1; if (++n >= FX25.N) return FX25.spare || (FX25.spare = {}); } FX25.fr = i + 1 === FX25.N ? 0 : i + 1;
   const q = P[i]; q.on = true; q.k = k; q.x = x; q.y = y; q.h = h; q.gz = d25G(x, y); q.vx = vx; q.vy = vy; q.vh = vh; q.t = 0; q.life = life; q.s0 = s0; q.s1 = s1;
   q.r = q.g = q.b = 255; q.a = 1; q.v = (Math.random() * 4) | 0; q.rot = Math.random() * TAU; q.spin = 0; q.drag = 0; q.grav = 0; q.wind = 0; q.rise = 0; q.fin = 0; q.fout = 0.5; q.delay = 0;

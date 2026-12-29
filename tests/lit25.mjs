@@ -40,6 +40,9 @@ const r = await page.evaluate(() => {
     lit25Shape(ctx, c, 0, 0, 32, 32, 0, 0, 100, 50, 40, 120); lit25Shape(ctx, c, 0, 0, 32, 32, 100, 0, 100, 50, -20);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(LIT25.nh, 0, 0); const px = x => { const d = GLX.pixels(x, 25, 1, 1); return [d[0], d[1], Math.round(d[2] / 255 * LIT25.HMAX)]; }; o.raise = [px(3), px(50), px(97), px(150)]; o.shapeOff = GLX.shape; }
   for (const n in LAB_SCENES) labScene(LAB_SCENES[n].step ? { time: 0.2, ...LAB_SCENES[n] } : LAB_SCENES[n]);
+  { // a full particle pool whose expiring puffs make room for new trail smoke within the same update
+    fx25Clear(); for (let i = 0; i < FX25.N; i++) { const q = fx25P(i % 2 ? FX25_ROCK : FX25_PUFF, 0, 0, 300, 0, 0, 0, i % 2 ? 9 : 0.01, 5, 5); if (i % 2) { q.trail = 9; q.tt = 0; } }
+    const n0 = FX25.n; for (let i = 0; i < 3; i++) fx25Update(1 / 60); o.full = [n0, FX25.n, FX25.ORD.subarray(0, FX25.n).every(i => FX25.P[i] && FX25.P[i].on)]; }
   o.scenes = Object.keys(LAB_SCENES).length; fx25Clear(); sky25Clear(); V25.on = false; o.off = [lit25Begin(100, 100), lit25Pass(null), fx25On()]; V25.on = true; return o;
 });
 await browser.close(); server.close(); console.log(r);
@@ -52,5 +55,6 @@ assert.ok(Math.abs(r.behind - r.body) < 12 && r.front > r.body + 60, 'effects go
 assert.ok(r.low.used[0] === false && r.low.used[1] === true && r.low.effect > 2 && r.low.diff < r.low.effect * 0.2 && r.low.stray === 0 && !r.low.picks[1] && r.low.picks[2], 'a barrage drawn at half size matches the full-size smoke');
 assert.ok(r.conv < 3, 'baked world normals and heights convert to the NH format');
 { const [a, b, c, d] = r.raise; assert.ok(Math.abs(a[2] - 82) < 6 && Math.abs(b[2] - 120) < 6 && Math.abs(c[2] - 158) < 6 && Math.abs(d[2] - 20) < 6 && Math.abs(a[0] - 200) < 3 && Math.abs(d[1] - 60) < 3 && r.shapeOff === null, 'shape cells take a height from where they are drawn: ' + JSON.stringify(r.raise)); }
+assert.ok(r.full[0] === 2600 && r.full[1] === 2600 && r.full[2], 'a full particle pool keeps running: ' + r.full);
 assert.deepEqual(r.off, [false, false, false], 'nothing runs with the switch off');
 console.log('2.5D light and effects: ' + r.scenes + ' scenes ok');
