@@ -219,7 +219,7 @@ function drawShowCard(c, t, al) {
   if (t <= 0 || al <= 0) return;
   const down = !!c.b, sz0 = clamp(VW * (down ? 0.062 : 0.078), 30, VH * 0.155), full = down ? c.a + ' ' + c.b : c.a; let sz = sz0, tr = sz * 0.16;
   { const w = showWidth(full, showFont(sz), tr); if (w > VW * 0.88) { sz *= VW * 0.88 / w; tr = sz * 0.16; } }
-  const font = showFont(sz), w = showWidth(full, font, tr), cx = VW / 2, y = down ? VH * 0.5 + sz * 0.3 : VH * (1 - SHOW_K.bar) - sz * 0.62, x = cx - w / 2;
+  const font = showFont(sz), w = showWidth(full, font, tr), cx = VW / 2, y = down ? VH * 0.76 : VH * (1 - SHOW_K.bar) - sz * 0.62, x = cx - w / 2;
   { const y0 = y - sz * 1.25, y1 = down ? y + sz * 1.05 : VH * (1 - SHOW_K.bar); showPlate(cx, y0, y1 - y0, Math.max(w * 1.8, VW * 0.5), 0.72 * al * clamp(t * 3, 0, 1), 0.35, down ? 0.25 : 0); } // the entrance's runs into the letterbox
   const f = clamp(t / 0.55, 0, 1);
   showWord(c.a, x, y, font, tr, '#f6f1e6', f, al);
