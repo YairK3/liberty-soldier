@@ -481,7 +481,7 @@ function tutTarget(dist, side) {
   for (let k = 0; k < 20; k++) {
     const a0 = p.ang + side * 0.35 + (k ? rand(-0.6, 0.6) : 0);
     const x = p.x + Math.cos(a0) * dist, y = p.y + Math.sin(a0) * dist;
-    if (!freeSpot(x, y, 16)) continue;
+    if (!freeSpot(x, y, 16) || k < 18 && !lineOfSight(p.x, p.y, x, y)) continue; // not behind a rock: the lesson is to shoot it from here
     const a = spawnAlien('skitter', x, y, false);
     if (a) { a.emerge = 0; a.stun = 1e9; a.tut = true; a.ang = Math.atan2(p.y - y, p.x - x); }
     return a;
