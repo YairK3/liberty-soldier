@@ -264,6 +264,7 @@ function installBossPlayer(o) {
       S.planT = K.think;
       const strikeR = S.type && S.type.r ? Math.min(r2(S.type.r) , 340) : 0, rng = w.def.range || 600;
       let goal = { x: p.x, y: p.y };
+      if (err && !B && go && (S.detour = (S.detour || 0) + 0.2) > 12) err = null; // on the way home: a few errands, not a life of them
       if (err) goal = err;
       else if (!B && go) goal = { x: go.x, y: go.y, fetch: true };
       else if (B) {

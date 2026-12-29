@@ -18,7 +18,7 @@
 const COLO = {
   worm: { name: 'Diapason', fac: 'bugs', col: '#ff8a3a', hp: 19000, segs: 11, gap: 30, segR: 23, headR: 30, H: 140, lane: 820, arcSpd: 380, dig: 230, tell: 1.5, dmg: 55,
     tip: 'Optional. A huge burrowing worm. Watch the ground: move out of the red lane. Shoot its mouth and the glowing joints with heavy weapons and explosives.' },
-  foundry: { name: 'Escheat', fac: 'tithe', col: '#ff5a48', hp: 19000, r: 54, speed: 34, turn: 0.35, gunHp: 1600, gap: 17, dmg: 34,
+  foundry: { name: 'Escheat', fac: 'tithe', col: '#ff5a48', hp: 19000, r: 54, speed: 34, turn: 0.35, gunHp: 1600, gap: 21, dmg: 34,
     tip: 'Optional. A walking factory that drops Bailiff squads. Shoot off its chin gun, hit the belly while it is open or the core at the back. Explosives at the legs.' },
   fermata: { name: 'Fermata', fac: 'coda', col: '#d68cff', hp: 6000, r: 46, H: 70, speed: 60, dmg: 14, shieldR: 520,
     tip: 'Optional. A hovering conductor that keeps nearby Coda shields full. Its shell opens after each volley: hit it then.' },

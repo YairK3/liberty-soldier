@@ -17,9 +17,9 @@ const FDRY = {
   legHp: 3600, legMax: 0.6, legTake: 0.03, // a leg's health (x difficulty), the most one hit can take of it, what losing one costs the boss
   speed: [34, 42, 58], turn: [0.35, 0.4, 0.46], legWalk: [1, 0.78, 0.55, 0.42, 0.32], legTurn: [1, 0.85, 0.7, 0.58, 0.5],
   gap: [[3, 3.9], [2.5, 3.2], [2, 2.5]], near: [260, 240, 200],
-  mask: 62, reach: 640, beamW: 26, beamT: 2.4, beamSpin: [0.62, 0.7, 0.8], beamLead: 0.75, beamDmg: 8, tick: 0.12,
+  mask: 62, reach: 640, beamW: 26, beamT: 2.4, beamSpin: [0.62, 0.7, 0.8], beamLead: 0.75, beamDmg: 11, tick: 0.12,
   front: 58, stompR: 140, stompDmg: 44, waveDmg: 22, waveR: [400, 470, 540],
-  shells: [0, 8, 10], shellR: 60, shellDmg: 30, chim: [[-25, -33], [-32, 22], [28, -27]], // chimneys as in the 2.5D tower (E25.CH)
+  shells: [0, 8, 10], shellR: 60, shellDmg: 36, chim: [[-25, -33], [-32, 22], [28, -27]], // chimneys as in the 2.5D tower (E25.CH)
   crush: 58, cover: ['stones', 'lows', 'items'],
 };
 /* ---------- the walking factory ---------- */
@@ -319,7 +319,7 @@ function updateFoundry(B, dt, p, alive) {
   if (B.tell > 0) { B.tell -= dt; if (B.tell <= 0) { B.open = 3; B.spawned = 0; B.next = 0.5; AU.play('fabpress', 0, B.x, B.y); } }
   else if (B.open > 0) {
     B.open -= dt; B.next -= dt;
-    const want2 = 4 + (G.level >= 9 ? 1 : 0) + (G.diffIdx >= 2 ? 1 : 0);
+    const want2 = 4 + (G.diffIdx >= 3 ? 1 : 0);
     if (B.next <= 0 && B.spawned < want2) {
       B.next = 0.3; B.spawned++;
       const type = B.spawned === 3 && G.level >= 8 ? 'shear' : 'bailiff';
@@ -330,7 +330,7 @@ function updateFoundry(B, dt, p, alive) {
     if (B.open <= 0) { B.dropT = d.gap * (G.diff ? G.diff.wave : 1) * rand(0.9, 1.15) * (ph >= 2 ? 1.3 : 1); B.atkGap = Math.max(B.atkGap, 1.2); }
   } else if (B.dropT <= 0 && !B.atk && !roar && alive && dist < 1100) {
     let mine = 0; for (const a of G.aliens) if (a.esc === B && a.hp > 0) mine++;
-    if (mine < 7 || B.called) { B.tell = 1.3; B.called = false; AU.play('dropalarm', 0, B.x, B.y); } else B.dropT = 4;
+    if (mine < 5 || B.called) { B.tell = 1.3; B.called = false; AU.play('dropalarm', 0, B.x, B.y); } else B.dropT = 4;
   }
   foundryPlace(B);
 }
