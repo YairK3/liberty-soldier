@@ -83,7 +83,8 @@ function wx25Bolt(ion) { // a forked stroke at the side of the view, never on to
 const WX25_SH = [0.38, 0.45, 0.62];
 function wx25Clouds(lg) {
   if (WX25.off || !g25On() || !SKY25.c0) return false; const s = SKY25, T = 1900, lit = ATM.lit, X = WX25, day = 1 - DN.dark, bl = X.build; s.cx = ATM.dx * 30 + 260; s.cy = ATM.dy * 30 + 140;
-  const K = Math.max(0.35 * day, Math.min(1, ATM.cloudK + 0.15), G.world.weather === 'blizzard' ? 0.8 : 0); // white flakes only show over snow that lies in shade wx25Tint(s, lit, day);
+  // a blizzard is overcast: white flakes only show over snow that lies in shade
+  const K = Math.max(0.35 * day, Math.min(1, ATM.cloudK + 0.15), G.world.weather === 'blizzard' ? 0.8 : 0); wx25Tint(s, lit, day);
   const go = lg.globalCompositeOperation; lg.save(); worldXf(lg, FX.lk, ATM.sx, ATM.sy); lg.globalCompositeOperation = 'source-over';
   const hw = VW / 2 / SCALE + 60, hh = v25ViewY(VH / 2 / SCALE) + 160, lay = (im, T, ox, oy, a) => { if (a < 0.01) return; lg.globalAlpha = a; for (let y = Math.floor((G.cam.y - hh - oy) / T); y * T + oy < G.cam.y + hh; y++) for (let x = Math.floor((G.cam.x - hw - ox) / T); x * T + ox < G.cam.x + hw; x++) lg.drawImage(im, x * T + ox, y * T + oy, T + 0.5, T + 0.5); };
   lay(s.ct0, T, s.cx, s.cy, (0.6 + 0.4 * day) * K); if (bl > 0.02) lay(s.ct1, T, s.cx, s.cy, 0.62 * bl * K); else lay(s.ct0, T * 0.41, s.cx * 1.7 + 300, s.cy * 1.7, 0.26 * K);
