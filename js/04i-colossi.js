@@ -50,7 +50,7 @@ function genColossus(w, level, clear) {
   rnd(); const ex = rnd() < 0.6;
   if (w.main === 'boss' && w.den) { w.colo = { kind, x: w.den.x, y: w.den.y, dead: false, ex: false, boss: true }; genArena(w, level); return; } // the path's final world: the giant is the main objective
   if (!o) return; // the giants only appear on a campaign path's boss world now (or when a test forces one)
-  const keys = [w.start, w.extract, w.tower, w.gen, w.den, w.clutch, w.post, w.roost, w.evac, w.evac && w.evac.pad, w.heart].concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests).filter(Boolean);
+  const keys = [w.start, w.extract, w.tower, w.gen, w.den, w.clutch, w.post, w.roost, w.evac, w.evac && w.evac.pad, w.heart].concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests, mxKeep(w).map(q => ({ x: q[0], y: q[1] }))).filter(Boolean);
   for (let i = 0; i < 400; i++) {
     const x = 400 + rnd() * (w.W - 800), y = 400 + rnd() * (w.H - 800);
     if (d2(x, y, w.start.x, w.start.y) < 1300 * 1300 || d2(x, y, w.extract.x, w.extract.y) < 800 * 800) continue;

@@ -561,7 +561,7 @@ try {
     await deploy(page);
     await page.evaluate(() => { __g.god(); __g.win(); const e = G.world.extract; __g.tp(e.term ? e.term.x : e.x, e.term ? e.term.y : e.y); });
     await sleep(300);
-    check(await page.evaluate(() => G.phase === 'exfil'), 'objectives done switches to extraction');
+    check(await page.evaluate(() => { EX.id = 'heron'; return G.phase === 'exfil'; }), 'objectives done switches to extraction');
     await page.evaluate(() => { openMenu(); for (const ch of CALLIN_BY_ID.extract.code) menuArrow(ch, 'Arrow' + { U: 'Up', D: 'Down', L: 'Left', R: 'Right' }[ch]); closeMenu(); });
     await sleep(200);
     check(await page.evaluate(() => G.extractT > 0), 'the extraction code calls the Heron');
@@ -579,7 +579,7 @@ try {
     const pick = await page.evaluate(() => { const r = {}; for (let L = 2; L <= 30; L++) { const m = mainFor(L); if (!r[m]) r[m] = L; const o = genWorld(L).optional; if (!r[o]) r[o] = L; } return r; });
     await page.close();
     check(pick.cells && pick.alpha && pick.evac && pick.demo && pick.eggs && pick.post, 'missions 2-30 include every new objective (' + JSON.stringify(pick) + ')');
-    const lvl = async L => { page = await open({ level: L, best: L, difficulty: 1, tutDone: true }); await deploy(page); await page.evaluate(() => __g.god()); };
+    const lvl = async L => { page = await open({ level: L, best: L, sector: Math.floor((L - 1) / 12) + 1, difficulty: 1, tutDone: true }); await deploy(page); await page.evaluate(() => __g.god()); };
     await lvl(pick.cells);
     for (let i = 0; i < 3; i++) {
       await page.evaluate(i => { const c = G.world.cells[i]; G.aliens.length = 0; __g.tp(c.x, c.y); }, i); await sleep(250);

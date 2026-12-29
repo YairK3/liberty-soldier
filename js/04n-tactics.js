@@ -85,7 +85,7 @@ function tactUnit(a) {
 function tactKindOf(a) { const P = tactP(); return (P.kind && P.kind(a)) || (a.d.sp && typeof a.d.sp.tact === 'string' && a.d.sp.tact) || TACT_KIND[a.type] || 'melee'; }
 function tactKind(a) { return a.tc ? a.tc.kind : tactKindOf(a); }
 function tactJoins(a) {
-  if (!a.aggro || a.hp <= 0 || a.colo || a.d.fly || a.d.under || a.d.coda || a.alpha || a.big || a.type === 'titan' || a.lure || a.prey || a.tut || a.emerge > 0) return false;
+  if (!a.aggro || a.hp <= 0 || a.colo || a.d.fly || a.d.under || a.d.coda || a.alpha || a.big || a.type === 'titan' || a.siege || a.lure || a.prey || a.tut || a.emerge > 0) return false;
   const P = tactP(); return P.join ? !!P.join(a) : !a.d.sp || !!a.d.sp.tact;
 }
 function tactAdd(s, a) { const c = a.tc || tactUnit(a); s.m[s.n++] = a; c.sq = s; if (s.n > s.peak) s.peak = s.n; }

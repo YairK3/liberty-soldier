@@ -149,7 +149,7 @@ function showResult(win) {
     win ? earn.c + earn.r ? { k: 'Samples extracted', sub: 'Pay ×' + earn.mult, v: earn.c + earn.r, xh: pills(earn.c, earn.r), smp: 1 } : null
       : G.samples ? { k: 'Samples lost', sub: G.salvage ? 'Half the common saved' : 'Nothing salvaged', v: lostS, vc: lostS ? 'down' : '', xh: G.salvage ? pills(G.salvage, 0) : null, smp: 1 } : null,
     outN ? { k: 'Enemy sites cleared', sub: outN + ' of ' + w.outposts.length, v: outN, x: outXp() || null } : null,
-    poiN ? { k: 'Points of interest', sub: poiN + ' of ' + w.pois.length, v: poiN } : null,
+    poiN ? { k: 'Points of interest', sub: poiN + ' of ' + (w.pois.length + (w.sites || []).length), v: poiN } : null,
     { k: 'Mission time', sub: win && medal === 'gold' ? 'Gold medal bonus' : 'Of ' + fmtTime(missionLimit()), v: Math.floor(clock), time: 1, x: x.medal || null },
     x.scale !== 1 || (G.mods || []).length ? { k: 'Difficulty', sub: DIFFS[di].name + ((G.mods || []).length ? ' · ' + G.mods.map(id => modById(id) ? modById(id).name : id).join(', ') : ''), xh: '×' + x.scale, cls: 'mult' } : null,
     G.stealthXP ? { k: 'Stealth bonus', sub: stealth || 'Unseen', x: G.stealthXP, cls: 'st', tip: 'Quiet objectives, silent kills and stopped calls. Not scaled by difficulty.' } : null,

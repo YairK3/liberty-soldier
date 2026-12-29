@@ -102,7 +102,7 @@ try {
     for(let i=0;i<22;i++) spawnAlien('hunter',x+35*Math.cos(i),y+35*Math.sin(i),true,true);
     const w=G.world, t=w.terminals[0]; t.unlocked=true; t.progress=.6;
     G.fires.push({x,y,r:160,life:7,max:10});
-    G.extractT=28;
+    G.phase="exfil"; G.extractT=G.extractMax=28;
     buildAlienGrid();
     for(let i=0;i<245 && p.dead;i++) updatePlayer(dt);
     o.reinforce=!p.dead && p.dropT>2.7 && !p.inj && !p.recap && !p.recent.length && !G.lastHit;

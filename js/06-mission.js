@@ -53,7 +53,7 @@ function startMission(level) {
   G.maxAliens = Math.round((50 + lvlScale(level) * 7) * G.diff.cap);
   G.msgs = []; G.msgDirty = true; G.storyQ = []; G.breachBanner = 0; G.calls = { used: 0, ready: 0, caller: null };
   // the bugs placed now fill at most 60% of the cap: the rest is room for nest spawns (objective waves may pass the cap)
-  const idleCap = Math.round(G.maxAliens * 0.6) - (G.world.roost ? 4 : 0) - (typeof outGuardRoom === 'function' ? outGuardRoom(G.world) : 0), room = () => G.aliens.length < idleCap;
+  const idleCap = Math.round(G.maxAliens * 0.6) - (G.world.roost ? 4 : 0) - (typeof outGuardRoom === 'function' ? outGuardRoom(G.world) : 0) - (G.arcade ? 0 : mxRoom(G.world)), room = () => G.aliens.length < idleCap;
   // nest guards first, so every nest keeps its guard
   for (const n of w.nests) for (let i = 0; i < G.diff.guards && room(); i++) {
     const a = spawnAlien(i === 0 && level > 1 ? 'spitter' : 'skitter', n.x + rand(-90, 90), n.y + rand(-90, 90), false);
@@ -107,9 +107,10 @@ function groundType() {
 
 // The Heron signal brings in fresh squads even after every nest is sealed.
 // Enter on foot outside the camera, never through the detection-only breach system.
-function extractionWave(push = 1) {
-  const w = G.world, pad = w.extract, p = G.player;
-  const count = G.diff.extractWave + Math.floor(lvlScale(G.level) / 2);
+// o (06g-exits): dirs = bearings to come in on, mul / count = size, ok(x, y) = ground they may use, pad = where to, hunt = already after you
+function extractionWave(push = 1, o = {}) {
+  const w = G.world, pad = o.pad || w.extract, p = G.player, dirs = o.dirs && o.dirs.length ? o.dirs : null;
+  const count = o.count || Math.max(3, Math.round((G.diff.extractWave + Math.floor(lvlScale(G.level) / 2)) * (o.mul || 1)));
   const lanes = [], base = Math.atan2(w.H / 2 - pad.y, w.W / 2 - pad.x);
   // Search the near off-screen ring first, then widen for long-range
   // zoom or unusually large windows. Prefer clear lanes on different bearings.
@@ -117,10 +118,12 @@ function extractionWave(push = 1) {
     for (let i = 0; i < 24; i++) {
       const angle = base + (i * 5 + push * 2.5) * TAU / 24;
       const x = pad.x + Math.cos(angle) * radius, y = pad.y + Math.sin(angle) * radius;
-      if (inView(x, y, 90) || !freeSpot(x, y, 78) || d2(x, y, p.x, p.y) < 510 ** 2) continue;
+      if (inView(x, y, 90) || !freeSpot(x, y, 78) || d2(x, y, p.x, p.y) < 510 ** 2 || (o.ok && !o.ok(x, y))) continue;
+      const off = dirs ? Math.min(...dirs.map(q => Math.abs(angDiff(q, angle)))) : 0;
+      if (off > 0.6 && radius < 1280) continue; // from the announced side, unless there is no way in there
       if (lanes.some(q => d2(q.x, q.y, x, y) < 170 ** 2)) continue;
       const clear = lineOfSight(x, y, pad.x, pad.y);
-      lanes.push({ x, y, angle, score: radius + (clear ? 0 : 260) });
+      lanes.push({ x, y, angle, off, score: radius + (clear ? 0 : 260) + off * 700 });
     }
     if (lanes.length >= 6) break;
   }
@@ -128,14 +131,14 @@ function extractionWave(push = 1) {
   const target = {x:pad.x, y:pad.y};
   let sent = 0;
   for (; lanes.length && sent < count; sent++) {
-    const lane = lanes[Math.floor(sent / 5) % Math.min(6, lanes.length)];
+    const lane = dirs ? exLane(lanes, dirs, sent) : lanes[Math.floor(sent / 5) % Math.min(6, lanes.length)];
     const a0 = sent * 2.4, r = 16 + (sent % 3) * 12;
     const x = lane.x + Math.cos(a0) * r, y = lane.y + Math.sin(a0) * r;
     // Ground roles are translated by spawnAlien into the planet's faction.
     const type = push === 1 ? (sent % 5 === 4 ? 'hunter' : 'skitter') :
       push === 2 ? (sent % 4 === 0 ? (w.faction === MACH_ID && (G.level < 4 || sent % 8) ? 'skitter' : w.faction === MACH_ID ? 'spewer' : 'spitter') : sent % 2 ? 'hunter' : 'skitter') :
       sent === 0 ? 'brute' : sent % 3 ? 'hunter' : 'skitter';
-    const a = spawnAlien(type, x, y, false, true);
+    const a = spawnAlien(type, x, y, !!o.hunt, true);
     if (!a) break; // the hard population cap still wins on a crowded map
     a.emerge = 0; a.rally = target; a.push = push;
   }
@@ -182,7 +185,7 @@ function spawnGuard(n, type, force = false) {
 }
 /* smaller reinforcements as hive nests die: 1 with all nests alive, 0.3 with none left */
 function hiveFactor() { const n = G.world.nests.length; return n ? 0.3 + 0.7 * nestsLeft() / n : 1; }
-function doneCount() { const w = G.world; if (w.main === 'blitz' || w.main === 'erad') return qmDone3(w); if (w.sabotage) return w.sabotage.done ? 3 : w.sabotage.active ? Math.floor(w.sabotage.hub.progress * 3) : w.sabotage.count; return w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.main === 'boss' ? (mainDone() ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
+function doneCount() { const w = G.world; { const m = mxMain(w); if (m) return m.done(w) ? 3 : Math.min(2, m.done3 ? m.done3(w) | 0 : 0); } if (w.main === 'blitz' || w.main === 'erad') return qmDone3(w); if (w.sabotage) return w.sabotage.done ? 3 : w.sabotage.active ? Math.floor(w.sabotage.hub.progress * 3) : w.sabotage.count; return w.main === 'evac' || w.main === 'demo' ? m2Done3(w) : w.main === 'cells' ? w.gen.cells : w.main === 'alpha' ? (w.alphaDead ? 3 : 0) : w.main === 'boss' ? (mainDone() ? 3 : 0) : w.terminals.filter(t => t.done).length; } // main objective progress out of 3
 function nestsLeft() { return G.world.nests.filter(n => !n.dead).length; }
 
 function checkObjectives() {
@@ -192,10 +195,10 @@ function checkObjectives() {
   // Count completed sites only, never partial progress or repeat checks.
   if (!G.detected && !G.tut) {
     const w = G.world;
-    const primary = ['cells', 'alpha', 'evac', 'demo', 'sabotage'].includes(w.main) ? Number(mainDone()) : doneCount();
+    const primary = ['cells', 'alpha', 'evac', 'demo', 'sabotage'].includes(w.main) || mxMain(w) ? Number(mainDone()) : doneCount();
     G.quietObjectives = primary + w.nests.length - nestsLeft();
   }
-  if (mainDone() && (nestsLeft() === 0 || G.world.nestFree)) { // nestFree: Eradication (06e), nests are optional
+  if (mainDone() && nestsToGo() === 0) { // nestFree: Eradication (06e), nests are optional
     G.phase = 'exfil';
     msg('Objectives complete. Go to extraction!', '#ffd23c');
     AU.play('done');
@@ -249,22 +252,14 @@ function updateMission(dt) {
     n.flash = Math.max(0, n.flash - dt); n.pulse += dt * 2;
     const dd = alive && !G.tut ? d2(p.x, p.y, n.x, n.y) : 1e9;
     if (dd > 900 * 900 || d2(p.x, p.y, w.start.x, w.start.y) < 250 ** 2) continue;
-    n.spawnT -= dt;
+    n.spawnT -= dt * paceTrickle(n); // 06g-pacing
     if (n.spawnT <= 0) {
       n.spawnT = Math.max(2.5, 6 - lvlScale(G.level) * 0.4) * rand(0.8, 1.2) * G.diff.nest;
-      spawnGuard(n, Math.random() < 0.15 + lvlScale(G.level) * 0.03 ? 'spitter' : 'skitter');
+      spawnGuard(n, paceGuardType(n) || (Math.random() < 0.15 + lvlScale(G.level) * 0.03 ? 'spitter' : 'skitter'));
     }
   }
   // extraction
-  if (G.extractT >= 0) {
-    const before = G.extractT;
-    G.extractT -= dt;
-    // One push midway to approach, then a final push as the Heron arrives.
-    if (before > 35 && G.extractT <= 35) extractionWave(2);
-    if (before > 10 && G.extractT <= 10) extractionWave(3);
-    if (G.extractT <= 10 && !G.shuttle) { G.shuttle = { t: 0, state: 'approach', board: 0, ramp: 0, x: w.extract.x - 1500, y: w.extract.y - 500, h: 600 }; msg('Heron on approach', '#ffd23c'); AU.play('heron', 0, w.extract.x, w.extract.y); }
-    if (G.extractT <= 0) { G.extractT = -1; G.shuttle.state = 'wait'; msg('Heron landed. Board the ramp!', '#ffd23c'); }
-  }
+  exTick(dt); // 06g-exits: the call, the waves, the countdown, the way each mission ends
   if (G.shuttle) updateHeron(dt);
   updateObjectives(dt);
   updateBreaches(dt);
@@ -376,6 +371,7 @@ function updateHazard(dt) {
 function updateHeron(dt) {
   const s = G.shuttle, e = G.world.extract, p = G.player;
   s.t += dt;
+  if (exHeron(s, dt)) return; // breaking off, passing over (06g-exits)
   const ease = f => f * f * (3 - 2 * f);
   if (s.state === 'approach') {
     const f = clamp((10 - G.extractT) / 7, 0, 1), k = ease(f);
@@ -399,9 +395,9 @@ function updateHeron(dt) {
     }
   }
   if (s.state === 'wait') {
-    s.h = 0; s.ramp = Math.min(1, s.ramp + dt / 0.6);
+    s.h = 0; s.ramp = s.shut ? 0 : Math.min(1, s.ramp + dt / 0.6);
     const rx = e.x - 62 - 17, ry = e.y; // ramp centre
-    const on = !p.dead && p.dropT <= 0 && !G.result && Math.abs(p.x - rx) < 24 && Math.abs(p.y - ry) < 20;
+    const on = !s.shut && !p.dead && p.dropT <= 0 && !G.result && Math.abs(p.x - rx) < 24 && Math.abs(p.y - ry) < 20;
     if (on) { s.board += dt; if (s.board >= 1) { s.state = 'leave'; s.t = 0; G.result = 'win'; G.overT = 3; msg('Extracted!', '#7dff8a'); AU.play('done'); } }
     else s.board = 0;
   } else if (s.state === 'leave') { s.ramp = Math.max(0, s.ramp - dt * 2); s.h = s.t * s.t * 160; s.x = e.x + s.t * s.t * 220; }

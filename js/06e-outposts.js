@@ -58,7 +58,7 @@ function genOutposts(w, level) {
     (noRock || !w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + pad) ** 2)) && !w.pools.some(q => d2(x, y, q.x, q.y) < (q.r + pad) ** 2) &&
     !w.maws.some(m => d2(x, y, m.x, m.y) < (m.r + pad) ** 2) && !w.props.some(o => d2(x, y, o.x, o.y) < (pad + 50) ** 2);
   const E = w.evac, keys = [w.start, w.extract, w.tower, w.blackbox, w.gen, w.den, w.clutch, w.post, w.roost, w.heart, E, E && E.pad, E && E.path[1]]
-    .concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests, w.pois || []).filter(Boolean); // sabotage fuse rooms keep their gates clear
+    .concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests, w.pois || [], mxKeep(w).map(q => ({ x: q[0], y: q[1] }))).filter(Boolean); // sabotage fuse rooms keep their gates clear
   w.outposts = [];
   let forts = 0;
   for (const k of outKinds(fac, level)) {

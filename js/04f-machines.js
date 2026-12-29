@@ -253,8 +253,8 @@ function machDeath(a, kx, ky, dmg, quiet, pen, kind) {
 const DROP_ARRIVE = 3, DROP_GAP = 0.5, DROP_LINGER = 3.5, SHIP_HP = 1600, SHIP_R = 54, SHIP_FALL = 1.5;
 /* the dropship can be shot down: armoured (hits scale with the weapon's pen), so rockets, the railgun and big blasts bring it down while a rifle only scratches it.
    Down, it spirals out of the sky, crashes in a blast that kills what it carried and anyone under it. */
-function machDrop(x, y, n) {
-  const th = G.level >= 3 && !G.tut && Math.random() < 0.6 ? ['squad', 'heavy', 'artillery', 'blades'][(Math.random() * 4) | 0] : null;
+function machDrop(x, y, n, th0) {
+  const th = th0 || G.level >= 3 && !G.tut && Math.random() < 0.6 ? th0 || ['squad', 'heavy', 'artillery', 'blades'][(Math.random() * 4) | 0] : null;
   const mul = th === 'blades' ? 1.3 : th === 'heavy' ? 0.55 : 1, a = Math.random() * TAU;
   G.machDrops.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th, dx: Math.cos(a), dy: Math.sin(a), end: 0, hp: SHIP_HP * (G.diff && G.diff.hp || 1), maxHp: SHIP_HP * (G.diff && G.diff.hp || 1), flash: 0, down: 0 });
   G.breachName = th ? { squad: 'SQUAD DROP', heavy: 'HEAVY DROP', artillery: 'ARTILLERY DROP', blades: 'SHEAR DROP' }[th] : 'TITHE DROP';

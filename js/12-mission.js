@@ -13,6 +13,7 @@ function missionClear(w, x, y, r) {
   for (const o of w.pois || []) if (hits(o, POI_DEF[o.k].solid)) return false;
   for (const n of w.nests) if ((n.fab || n.spire) && d2(x, y, n.x, n.y) < (n.r + r) ** 2) return false;
   for (const o of w.pools) if (hits(o, o.r + 4)) return false;
+  for (const q of mxSolid(w)) if (d2(x, y, q[0], q[1]) < (q[2] + r) ** 2) return false; // 06f
   if (w === G.world) for (const o of w.outposts || []) { // enemy sites and fort walls (06e)
     if (o.k !== 'fort') { if (hits(o, OUT_DEF[o.k].solid)) return false; continue; }
     for (const s of o.walls || []) if (h25SegDist(x, y, s.x0, s.y0, s.x1, s.y1) < r + 7) return false;
@@ -334,6 +335,7 @@ function footRoutes(w) {
   if (w.evac) add(w.evac, 46);
   if (w.roost && !w.roost.dead) add(w.roost, 30);
   if (w.tower && !w.tower.dead) add(w.tower, 26);
+  for (const q of mxSolid(w)) add({ x: q[0], y: q[1] }, q[2]); // 06f
   const start = Math.floor(w.start.x / step) + Math.floor(w.start.y / step) * width;
   let count = 0;
   if (back[start] === -1) queue[count++] = back[start] = start;
@@ -390,7 +392,7 @@ function missionMarks() {
   const pad = w.extract;
   if (!inView(pad.x, pad.y, 180)) return;
   ctx.save();
-  const boarding = G.shuttle?.state === 'wait', waiting = G.extractT < 0 && !G.shuttle;
+  const boarding = G.shuttle?.state === 'wait' && !G.shuttle.shut, waiting = G.extractT < 0 && !G.shuttle;
   const x = sx(waiting ? pad.term.x : boarding ? pad.x - 79 : pad.x), y = waiting ? sy(pad.term.x, pad.term.y) : sy(pad.x, pad.y);
   ctx.beginPath();
   if (boarding) ctx.rect(x - 24 * z, y - 20 * z, 48 * z, 40 * z);

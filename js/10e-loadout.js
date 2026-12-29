@@ -623,7 +623,7 @@ function loadoutPrepHtml() {
   const s = loDeploy();
   return '<div class="t-view slo-prep brief" id="loScreen">' +
     '<div class="slo-pl war-l" id="loPl">' + planetColHtml() + prepStoryHtml() + '</div>' +
-    '<div class="slo-ms t-scroll" id="loMs">' + TERM.div('Objectives', G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + prepMissionHtml() + '</div>' +
+    '<div class="slo-ms t-scroll" id="loMs">' + planTitleHtml() + TERM.div('Objectives', G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + prepMissionHtml() + '</div>' +
     '<div class="slo-dk">' +
       '<div class="t-panel slo-kit slo-dep">' + TERM.div('Deployment', G.daily ? 'HARD · FIXED' : '') +
         '<button class="slo-kv slo-dkv" data-goterm="systems" data-nav data-tip="Difficulty is set in Systems · Settings">' + TERM.kv('DIFFICULTY', '<span class="bf-diff" id="bfDiff" data-d="' + s.di + '">' + DIFFS[s.di].name + '</span>') + '</button>' +

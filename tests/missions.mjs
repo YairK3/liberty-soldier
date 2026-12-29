@@ -48,7 +48,7 @@ try {
     moveToPoint({x:G.alpha.x-100,y:G.alpha.y});updateObjectives(STEP);
     moveToPoint(w.start);updateObjectives(STEP);
     checkpoint(G.alphaLost && G.alphaPing && objPoints().some(q=>q[5]==='ping'),'Cantor reacquisition');
-    // Levels alternate between the two fronts (04f campPath): 2 is the Tithe's evacuation, 9 the Swarm's, 3 the brood heart.
+    // Levels alternate between the two fronts (04f campPath): 2 is the Tithe's evacuation, 27 one of the Swarm's, 3 the brood heart.
     const rescue=level=>{
       w=loadMap(level);p=G.player;const E=w.evac;
       checkpoint(E,'level '+level+' is an evacuation');
@@ -62,7 +62,7 @@ try {
       checkpoint(E.done && E.saved>=E.need,'unobstructed rescue '+E.saved);
       return {saved:E.saved, losses:E.dead};
     };
-    const rescues=[2,9].map(rescue);
+    const rescues=[2,27].map(rescue);
     w=loadMap(3);p=G.player; G.player.inv=100;
     const H=w.heart; moveToPoint({x:H.x+190,y:H.y}); updateZoom(1);
     mouse.sx=VW/2 - 190*SCALE;mouse.sy=VH/2;
@@ -114,7 +114,7 @@ try {
   }
   const timings=await page.evaluate(()=>{
     const times={};
-    for(const [name,level,budget] of [['uplink',1,14],['relay',8,17],['shelter',9,7],['Sunder',3,9]]) {
+    for(const [name,level,budget] of [['uplink',1,14],['relay',8,17],['shelter',27,7],['Sunder',3,9]]) {
       const w=loadMap(level,null,false), p=G.player, target=w.terminals[0] || w.gen || w.evac?.path[0] || w.heart;
       // Keep the soldier out of sight. Measure first entry into a radius
       // of 180 from an objective alarm using native patrols and live nests.
@@ -183,7 +183,7 @@ try {
     assert.ok(r.win && r.max<=r.cap && r.count.every(n=>n===r.expected));
     assert.ok(r.times.every(t=>t!==null && t<60) && r.heavy!==null && r.heavy<60);
     assert.ok(r.shots>0 && r.hits>0 && r.kills>0);
-    assert.ok(r.bearings.every(b=>b.length>=2));
+    assert.ok(new Set(r.bearings.flat()).size>=3 && r.bearings[0].join()!==r.bearings[1].join()); // a wave comes from the one side the Heron calls out, and the side changes (06g-exits)
   }
   if(process.env.CAPTURE) {
     await mkdir('docs/missions',{recursive:true});

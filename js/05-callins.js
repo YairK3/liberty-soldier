@@ -45,7 +45,7 @@ function jamReason() {
   if (G.departed) return 'The destroyer has left orbit';
   if (G.hz && G.hz.on > 0 && G.hz.k === 'ion') return 'Ion storm: stratagems offline';
   if (t && !t.dead && d2(p.x, p.y, t.x, t.y) < 500 * 500) return 'Stratagems jammed: destroy the spore tower';
-  return '';
+  return mxAny('jam', G.world, p) || ''; // 06f: a mission module's jammer
 }
 function jammed() { return !!jamReason(); }
 /* Falcon-1: each jet strike has a few uses, then rearms on its own (Orbital Cannons and the Hangar shorten it) */
@@ -68,6 +68,7 @@ function strikeShape(c) {
     case 'nuke': return { r: 370 };
     case 'laser': return { r: 60 };
     case 'mines': return { r: 150 + (hasModule('robotics', 2) ? 78 : 62) };
+    case 'lure': return { r: 150 }; // Song Decoy (06h): its burst
     case 'battery': return { r: SALVO_SPREAD + SALVO_R * k }; // Battery Salvo (06d)
   }
   return c.pod === 'shield' ? { r: 115 } : arsShape(c); // round-6 strikes (05d-arsenal)
@@ -323,6 +324,7 @@ function triggerCallinRaw(b) {
     burst(x, y, 20, '#ccc', 160, 0.5, 3);
     AU.play('mines', 0, x, y);
   } else if (c.kind === 'flare') { launchFlare(x, y); // 08b-daynight
+  } else if (mxAny('callin', G.world, b)) { // 06f: a mission module's own call-in (Song Decoy, 06h)
   } else if (c.kind === 'battery') { poiSalvo(b); // 06d: the loaded gun battery fires
   } else if (c.kind === 'lance' || c.kind === 'creep' || c.kind === 'veil') { arsTrigger(b); // 05d-arsenal
   } else if (c.kind === 'pod') {
@@ -420,7 +422,7 @@ function pickUpPack(pod, i) {
 function interact() {
   const p = G.player;
   if (p.dead) return;
-  { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : c.shell ? 'Shell dropped' : 'Power cell dropped'); return; } }
+  { const c = carrying(); if (c && mxAny('carryUse', G.world, p)) return; if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : c.mxName ? c.mxName + ' set down' : c.shell ? 'Shell dropped' : 'Power cell dropped'); return; } }
   if (walkerInteract(p)) return;
   if (roverInteract(p)) return;
   if (gearAny('interact', p)) return; // gear packs (02c)
@@ -433,6 +435,7 @@ function interact() {
     if (pod.landed && pod.kind === 'weapon' && d2(p.x, p.y, pod.x, pod.y) < 42 * 42) { pickUpWeapon(pod, i); return; }
     if (pod.landed && pod.kind === 'pack' && d2(p.x, p.y, pod.x, pod.y) < 42 * 42) { pickUpPack(pod, i); return; }
   }
+  if (evacWhistle()) return; // civilians nearby: hold or run (06c)
   gearAny('interactLast', p); // gear packs (02c): E with nothing else in reach
 }
 
@@ -639,14 +642,5 @@ function termArrow(dir) {
 function startExtraction() {
   if (G.range) return rangeBoarding();
   if (G.extractT >= 0 || G.shuttle || G.result != null) return;
-  G.extractT = G.extractMax = hasBooster('pilot') ? 45 : 60; // Express Pickup booster: 45 s
-  G.stratUsed++; bark('extract');
-  const { x, y, titan } = G.world.extract;
-  extractionWave();
-  if (titan && titan.hp > 0) {
-    titan.rally = { x, y };
-    if (G.faction === MACH_ID) { msg('ASSESSOR PRIME DETECTED', '#ff5a48'); AU.play('dropalarm'); } else if (G.faction === CODA_ID) { msg('GREAT REQUIEM DETECTED', CODA_COL); AU.play('riftopen'); } else { msg('BILE TITAN DETECTED', '#ffb21e'); AU.play('alarm'); }
-  }
-  msg('Heron inbound. Hold the pad!', '#ffd23c');
-  AU.play('alarm');
+  exCall(); // 06g-exits
 }

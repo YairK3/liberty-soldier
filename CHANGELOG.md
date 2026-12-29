@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-29 · The missions
+- Each of the 12 missions now has its own name, objective, pace and ending. Only as many nests have to go as the mission says; the rest are optional.
+- New mission 4, The Long Haul: escort a crawling hauler through roadblocks, ambushes and a toll gate, man its gun cart, and light up a dead lighthouse that burns everything around it.
+- New mission 6, Black Ledger: take key plates from the Tithe's ledger bearers, break into their vault quietly or loudly, and race the ledger to the pad with hunters behind you.
+- New mission 9, Deep Bore: keep a drill, its pumps and its generator alive for 900 metres, pick upgrades on the way down, then send a bomb after it and run.
+- New mission 10, Sky Hammer: retake a giant sky gun, dodge a warship's searchlight and shoot it out of the sky.
+- Extractions differ: the Heron may break off and move to a second pad, wait until you clear two flak guns, take two and a half minutes while you hold a camp, land with burning engines, or race a wall of fire.
+- Surprises during a mission: a shot-down pilot, a falling satellite, stray cargo, a stray barrage, a pack that hunts you, a herd crossing the map, a wounded titan, a jammer.
+- Six new side objectives that change the rest of the mission: fuel depot, sinkhole hoard, a bounty that hunts you, storm masts, a chain gang to free, and a singer whose song you can record.
+- New places to find: a lost sentry in a minefield, a Warden shrine with a bargain, a sealed armoury, a crashed freighter with a vehicle in it, a survivor who fights beside you, a sleeping nest and a Tithe pay chest.
+- Enemies come in waves with real rests between them, announced by sound and direction. How plain a trail you leave decides whether anyone is sent after you.
+- Evacuations: E tells the group to hold or run, colonists behave better under fire, and fewer enemies come at them on Swarm worlds.
+
 ## 2026-12-29 · The planets
 - 2.5D view: new ground on all three planets. Ash has black folded lava flows, pale dunes, cracked basalt pavement and red cinder fields; frost has sunlit dunes, dark see-through ice lakes and deep blue crevasses; the hive has dust plains, dried red lake beds, sandstone pavements, moss basins and flowers.
 - 2.5D view: every hour has its own light. Low warm sun with long shadows at dawn and dusk, bright clean snow at noon, moonlit nights with coloured light from lava and nests, and a warmer, softer lamp.

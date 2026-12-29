@@ -588,7 +588,7 @@ function drawIntro(dt) {
     ctx.font = '700 ' + Math.round(clamp(VW / 15, 30, 72)) + 'px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#fff';
     ctx.fillText(G.world.name.toUpperCase(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72));
     ctx.font = '600 ' + Math.round(clamp(VW / 60, 11, 15)) + 'px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#aab4c0';
-    ctx.fillText('MISSION ' + G.level + ' · ' + storyIntroLine() + (G.world.hazard ? ' · HAZARD: ' + HAZARDS[G.world.hazard].name.toUpperCase() : '') + envIntro(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72) + 26);
+    const q = planName(G.level); ctx.fillText('MISSION ' + G.level + (q ? ' · ' + q.title.toUpperCase() : '') + ' · ' + storyIntroLine() + (G.world.hazard ? ' · HAZARD: ' + HAZARDS[G.world.hazard].name.toUpperCase() : '') + envIntro(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72) + 26);
     ctx.globalAlpha = 1;
   }
   if (t > 3.2) G.intro = null;

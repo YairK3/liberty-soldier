@@ -10,7 +10,8 @@ function mainFor(level) {
   let m = 'uplink';
   for (let L = 2; L <= level; L++) { const q = typeof quickFor === 'function' ? quickFor(L, m) : null; if (q) { m = q; continue; } /* 06e: Blitz or Eradication */ const opts = MAINS.filter(x => x !== m && !((x === 'alpha' || x === 'demo') && factionFor(L) !== 'bugs') && !(x === 'evac' && factionFor(L) === CODA_ID)); /* no Cantor or brood heart on Tithe maps */ m = opts[(mulberry32((L * 7919) ^ 0x0b1ec7)() * opts.length) | 0]; }
   // One new slot per seven. Never alter the RNG choices for existing missions.
-  if (typeof campBoss === 'function' && campBoss(level)) return 'boss'; // 04f: the last world of each campaign path
+  if (typeof campBoss === 'function' && campBoss(level)) return 'boss';
+  { const q = planMain(level); if (q) return q; } // 06f: the campaign plan; // 04f: the last world of each campaign path
   return level > 0 && level % 7 === 0 ? 'sabotage' : m;
 }
 function genObjectives(w, level) {
@@ -23,7 +24,12 @@ function genObjectives(w, level) {
     return { x: clamp(cx + lo, 250, W - 250), y: cy };
   };
   const slots = w.terminals.slice();
-  if (w.main === 'sabotage') genSabotage(w, slots, level);
+  const plan = planFor(level), mod = mxMain(w); w.plan = plan;
+  if (w.main === plan.main) w.nestNeed = plan.nests;
+  w.exit = MX.by[plan.exit] ? plan.exit : 'heron';
+  if (level > CAMP_PLAN.length && w.main !== 'boss' && w.main !== 'heist') { const r = mulberry32((level * 6151) ^ 0x3e17), L = ['heron', 'waveoff', 'laststand', 'burn', 'wounded'].concat(w.faction === MACH_ID ? 'flak' : []); w.exit = L[(r() * L.length) | 0]; } // later sectors: any way out
+  if (mod) { w.terminals = []; if (mod.gen) mod.gen(w, level, { rnd, clear, around, slots }); }
+  else if (w.main === 'sabotage') genSabotage(w, slots, level);
   else if (w.main === 'cells') { // the generator takes the uplink spot nearest the middle, two cells the other two, the third sits by the farthest nest
     slots.sort((a, b) => d2(a.x, a.y, W / 2, H / 2) - d2(b.x, b.y, W / 2, H / 2));
     const g = slots[0];
@@ -49,13 +55,15 @@ function genObjectives(w, level) {
   if (level >= 2 && (swap || (w.main === 'cells' && opt === 'blackbox') || (w.main === 'demo' && opt === 'tower'))) opt = rnd() < 0.5 ? 'eggs' : 'post';
   if (w.faction && w.faction !== 'bugs' && (opt === 'eggs' || opt === 'tower')) opt = 'post'; // Tithe maps: no brood farm or spore tower
   if (w.main === 'boss' && opt === 'tower') opt = 'post'; // no stratagem jammer on a boss world
+  { const po = plan.opt; const mo = MX.by[po]; if (po && (mo && mo.kind === 'opt' && (!mo.fac || mo.fac.includes(w.faction || 'bugs')) || po === 'blackbox' && w.blackbox)) opt = po; } // 06f: the plan's side objective
   if (opt !== w.optional) { w.tower = w.blackbox = undefined; w.optional = opt; }
-  const keys = () => [w.start, w.extract].concat(slots, w.nests, w.evac ? [w.evac.pad] : []);
+  const keys = () => [w.start, w.extract].concat(slots, w.nests, w.evac ? [w.evac.pad] : [], mxKeep(w).map(q => ({ x: q[0], y: q[1] })));
+  const taken = mod && mod.keep ? mod.keep(w) : [], off = (x, y, pad) => taken.every(q => d2(x, y, q[0], q[1]) > (q[2] + pad) ** 2); // ground of the main objective
   const spot = (minStart, pad) => {
-    for (let i = 0; i < 400; i++) {
-      const x = 300 + rnd() * (W - 600), y = 300 + rnd() * (H - 600);
-      if (d2(x, y, w.start.x, w.start.y) < minStart * minStart || d2(x, y, w.extract.x, w.extract.y) < 600 * 600) continue;
-      if (keys().some(k => d2(x, y, k.x, k.y) < 420 * 420) || !clear(x, y, pad)) continue;
+    for (let i = 0; i < 3000; i++) {
+      const x = 300 + rnd() * (W - 600), y = 300 + rnd() * (H - 600), f = i < 400 ? 1 : i < 800 ? 0.75 : 0.55, room = i < 1200 ? pad : pad * (i < 2000 ? 0.75 : 0.5); // crowded maps: closer together, never on top of each other
+      if (d2(x, y, w.start.x, w.start.y) < (minStart * f) ** 2 || d2(x, y, w.extract.x, w.extract.y) < (600 * f) ** 2) continue;
+      if (keys().some(k => d2(x, y, k.x, k.y) < (420 * f) ** 2) || !clear(x, y, room) || !off(x, y, room)) continue;
       return { x, y };
     }
     return around(W / 2, H / 2, 200, 500, pad);
@@ -72,6 +80,7 @@ function genObjectives(w, level) {
     }
     w.post = { x: c.x, y: c.y, prog: 0, planting: false, done: false };
   }
+  w.optMod = opt; { const m = MX.by[opt]; if (m && m.kind === 'opt' && m.gen) m.gen(w, level, { rnd, clear, around, spot, slots }); }
   genRoost(w, level, clear);
   genColossus(w, level, clear); // 04i: an optional giant from mission 6 (own RNG)
 }
@@ -92,6 +101,7 @@ function objStart() {
   coloStart(w); // 04i: the colossus (if this map has one)
   outStart(w); // 06e: enemy installations
   qmStart(w); // 06e: Eradication camp, Blitz message
+  mxStart(w); // 06f: mission modules
 }
 function spawnAlphaPack(w) {
   const pt = { wx: w.den.x, wy: w.den.y, members: [] };
@@ -107,6 +117,7 @@ function spawnAlphaPack(w) {
 }
 function mainDone() {
   const w = G.world;
+  { const m = mxMain(w); if (m) return !!m.done(w); }
   if (w.sabotage) return w.sabotage.done;
   if (w.main === 'cells') return w.gen.done;
   if (w.main === 'alpha') return !!w.alphaDead;
@@ -120,7 +131,7 @@ function carrying() {
   const w = G.world;
   if (w.blackbox && w.blackbox.carried) return w.blackbox;
   if (w.cells) for (const c of w.cells) if (c.carried) return c;
-  return poiCarried(); // 06d: a battery shell
+  return poiCarried() || mxAny('carried', w); // 06d: a battery shell; 06f
 }
 function dropCarried(p, cool) {
   const c = carrying(); if (!c) return false;
@@ -133,6 +144,7 @@ function objInteract(p) {
   if (m2Interact(p)) return true; // 06c: shelter console, Sunder Charge
   if (qmInteract(p)) return true; // 06e: camp crate
   if (poiInteract(p)) return true; // 06d: mast, wreck, strongbox
+  if (mxAny('interact', G.world, p)) return true; // 06f
   if (arenaInteract(p)) return true; // 06f: thumpers, supply rack
   if (outInteract(p)) return true; // 06e: tower console, supply crate, demolition charge
   const po = G.world.post;
@@ -232,6 +244,7 @@ function updateObjectives(dt) {
   updateQuick(dt, alive); // 06e
   updateRoost(dt, alive);
   updateColossi(dt); // 04i
+  mxUpdate(w, dt, alive); // 06f
   carryHands(p);
 }
 /* picking up a core, the black box or a shell draws the sidearm (one-handed, so you can still shoot); putting it down goes back to the gun you had */
@@ -282,6 +295,7 @@ function bulletEgg(b) {
 function mainCards(card, pips) {
   const w = G.world;
   const op = opCard(card); // 06e: operation progress on top
+  { const m = mxMain(w); if (m) return op + m.cards(w, card, pips); }
   if (w.sabotage) return op + circuitCards(w.sabotage, card);
   if (w.main === 'blitz' || w.main === 'erad') return op + qmCards(card);
   if (w.main === 'evac' || w.main === 'demo') return op + m2Cards(card, pips);
@@ -306,12 +320,14 @@ function mainCards(card, pips) {
 }
 function extraOptCard(card) {
   const w = G.world;
+  { const m = MX.by[w.optional]; if (m && m.kind === 'opt') return m.cards ? m.cards(w, card) : ''; }
   if (w.clutch) { const cl = w.clutch, left = cl.hatchAt - (G.clock || 0); return card('g opt' + (cl.done ? ' ok' : ''), 'BROOD FARM', cl.done ? '✔' : cl.hatched ? '✖' : fmtTime(Math.max(0, Math.ceil(left))), cl.hatched ? 'Hatched' : ''); }
   if (w.post) { const po = w.post; return card('b opt' + (po.done ? ' ok' : ''), 'LISTENING POST', po.done ? '✔' : po.planting ? Math.floor(po.prog * 100) + '%' : '', po.planting ? '' : 'Plant it unseen · E', po.planting ? po.prog : null); }
   return '';
 }
 function mainShort() { // tactical map header
   const w = G.world;
+  { const m = mxMain(w); if (m) return m.short(w); }
   if (w.sabotage) return w.sabotage.done ? 'GRID OFFLINE' : w.sabotage.active ? 'OVERRIDE ' + Math.floor(w.sabotage.hub.progress * 100) + '%' : 'FUSES ' + w.sabotage.count + '/2';
   if (w.main === 'evac' || w.main === 'demo') return m2Short();
   if (w.main === 'blitz' || w.main === 'erad') return qmShort(); // 06e
@@ -322,6 +338,7 @@ function mainShort() { // tactical map header
 }
 function mainStat() { // pause screen tile: [label, value]
   const w = G.world;
+  { const m = mxMain(w); if (m) return m.stat(w); }
   if (w.sabotage) return ['Sabotage', mainShort()];
   if (w.main === 'evac' || w.main === 'demo') return m2Stat();
   if (w.main === 'blitz' || w.main === 'erad') return qmStat(); // 06e
@@ -332,6 +349,7 @@ function mainStat() { // pause screen tile: [label, value]
 }
 function mainBrief(objRow) {
   const w = G.world;
+  { const m = mxMain(w); if (m) return m.brief(w, objRow); }
   if (w.sabotage) return objRow('b', 'relay', 'Sabotage · Dead Circuit', 'Cut both fuses unseen or defend the override hub for 24 s');
   if (w.main === 'evac' || w.main === 'demo') return m2Brief(objRow);
   if (w.main === 'blitz' || w.main === 'erad') return qmBrief(objRow); // 06e
@@ -342,6 +360,7 @@ function mainBrief(objRow) {
 }
 function optBrief(objRow) {
   const w = G.world;
+  { const m = MX.by[w.optional]; if (m && m.kind === 'opt') return m.brief ? m.brief(w, objRow) : ''; }
   if (w.optional === 'tower') return objRow('o opt', 'tower', 'Spore tower', 'Destroy the jammer with explosives or heavy rounds', 'Optional');
   if (w.optional === 'eggs') return objRow('g opt', 'eggs', 'Brood farm', 'Destroy the eggs before they hatch', 'Optional');
   if (w.optional === 'post') return objRow('b opt', 'post', 'Listening post', 'Plant near a nest undetected to track enemies', 'Optional');
@@ -370,6 +389,7 @@ function objPoints() {
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
   const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
   coloPoints(out); // 04i
+  mxRun('points', w, out); // 06f
   arenaPoints(out); // 06f
   outPoints(out); // 06e: found enemy sites (09c draws their glyphs)
   return out;
@@ -427,6 +447,7 @@ function drawObjectives(vis) {
   drawOutposts(vis); // 06e
   drawArena(vis); // 07t
   drawQuick(vis); // 06e
+  mxRun('draw', w, vis); // 06f
 }
 function drawCell(x, y, s) {
   if (paintCell(x, y, s)) return;
@@ -470,6 +491,7 @@ function objLights(L, E) {
   outLights(L, E); // 06e
   arenaLights(L, E); // 07t
   qmLights(L, E); // 06e
+  mxRun('lights', w, L, E); // 06f
   const ro = w.roost; if (ro && !ro.dead && !(V25.on && brood25Light('roost', ro, L))) { const pu = 0.75 + 0.25 * Math.sin(t * 2.6 + ro.ph); L(ro.x, ro.y - 40, 190, '255,120,70', 0.5 * pu); E(ro.x + 4, ro.y - 92, 18, '255,150,90', pu); E(ro.x - 6, ro.y - 52, 9, '255,130,70', 0.6 * pu); }
 }
 
@@ -480,7 +502,7 @@ function genRoost(w, level, clear) {
   if (w.faction && w.faction !== 'bugs') return; // no Belfry on Tithe maps
   const rnd = mulberry32((level * 26189) ^ 0x500575);
   if (level < 3 || rnd() > 0.45) return;
-  const keys = [w.start, w.extract, w.tower, w.gen, w.den, w.clutch, w.post, w.evac, w.evac && w.evac.pad, w.heart].concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests).filter(Boolean);
+  const keys = [w.start, w.extract, w.tower, w.gen, w.den, w.clutch, w.post, w.evac, w.evac && w.evac.pad, w.heart].concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests, mxKeep(w).map(q => ({ x: q[0], y: q[1] }))).filter(Boolean);
   for (let i = 0; i < 400; i++) {
     const x = 300 + rnd() * (w.W - 600), y = 300 + rnd() * (w.H - 600);
     if (d2(x, y, w.start.x, w.start.y) < 1200 * 1200 || d2(x, y, w.extract.x, w.extract.y) < 700 * 700) continue;

@@ -6,7 +6,7 @@ import { loadGame, missions, heavyLoadout, sheetSize, PARTS } from '../tools/per
 /* What a mission may load, MB as RGBA8 with mips (packed as BC7 it is about a third). The game's own lists, worked out without a browser. The table:
    node tools/perf/texmem.mjs missions. A part marked * is over its allowance in docs/25d.md (Memory): its limit is the value of 2026-12-29. Shrink
    the sheet or load it only where it is needed before raising a number. */
-const LIMIT = { ground: 300, scenery: 395 /* * 200; with the landmarks and animals of PR 77 */, units: 485 /* * 400 */, special: 75, bases: 120, soldier: 175 /* * 150 */, machines: 75, objectives: 205 /* * with machines 250 */, boss: 285 /* * 250 */, mini: 65, arena: 30 };
+const LIMIT = { ground: 300, scenery: 395 /* * 200; with the landmarks and animals of PR 77 */, units: 485 /* * 400 */, special: 75, bases: 120, soldier: 175 /* * 150 */, machines: 176 /* a vehicle that lies on the map: the freighter's rover or walker, the heist's cart; 84 without */, objectives: 222 /* * with machines 250; sites and surprise events included */, boss: 285 /* * 250 */, mini: 65, arena: 30 };
 const TOTAL = 700, TOTAL_HEAVY = 800; // packed, all parts; tiles, light buffers and effects need up to 350 more, and 1200 is the end
 {
   const G = await loadGame(), over = [], rows = missions(G), heavy = missions(G, { loadout: heavyLoadout(G, 5) });
