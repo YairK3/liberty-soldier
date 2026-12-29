@@ -221,6 +221,7 @@ function hsUse(H, p) {
     if (hsIn(H, p)) { if (hsNear(H.hatchG, p, 74)) return { k: 'lever', o: H.hatchG, label: 'PULL THE HATCH LEVER' }; }
     else if (hsNear(H.con, p, 48)) return { k: 'code', o: H.con, label: 'HATCH CODE' };
   }
+  if (H.st === 'grab' && hsNear(H.L, p, 46) && !carrying()) return { k: 'take', o: H.L, label: 'LIFT THE LEDGER' };
   if (H.st === 'plates' && hsNear(H.pad, p, 46)) return H.got >= H.need ? { k: 'turn', o: H.pad, label: 'TURN THE LOCKS' } : { k: 'no', o: H.pad, label: 'NEEDS ' + (H.need - H.got) + ' KEY PLATE' + (H.need - H.got > 1 ? 'S' : '') };
   return null;
 }
@@ -232,6 +233,7 @@ function hsInteract(w, p) {
   else if (u.k === 'drop') { hsSet(H.frontG, false); const n = H.guards.concat(G.aliens).filter((a, i, l) => a.hp > 0 && a.aggro && hsIn(H, a) && l.indexOf(a) === i).length; msg(!hsIn(H, p, 12) && n ? 'Gate down: ' + n + ' shut in behind you' : 'Gate down', '#7dff8a'); }
   else if (u.k === 'lift') { H.job = { k: 'lift', o: H.winch, t: 0, T: 4.5, name: 'CRANKING' }; AU.play('empmount', 0, p.x, p.y); }
   else if (u.k === 'turn') { H.job = { k: 'turn', o: H.pad, t: H.turned, T: HEIST.TURN * H.need, name: 'TURNING THE LOCKS' }; AU.play('empmount', 0, p.x, p.y); msg('Stay close while the locks turn', HEIST.GOLD); }
+  else if (u.k === 'take') { H.L.carried = true; AU.play('pickup'); hsGrab(w, H, p); }
   else if (u.k === 'smoke') hsSmoke(H, u.o);
   else if (u.k === 'car') { const c = u.o; if (!reachableSeat(p.x, p.y, c)) { msg('Boarding blocked. Approach the rover from another side.'); return true; } H.L.carried = false; H.L.car = c; boardRover(p, c); }
   return true;
@@ -265,8 +267,8 @@ function hsLedger(w, H, dt, p, alive) {
     L.x = L.car.x; L.y = L.car.y;
     if (p.car !== L.car) { L.car = null; if (alive && hsFoot(p)) { L.carried = true; L.x = p.x; L.y = p.y; } else Object.assign(L, missionSpot(w, L.x, L.y), { dropped: true }); }
   } else if (L.carried) { L.x = p.x; L.y = p.y; if (!alive) { L.carried = false; L.dropped = true; Object.assign(L, missionSpot(w, p.x, p.y)); } }
-  else if (alive && hsFoot(p) && p.diveT <= 0 && p.ragT <= 0 && !L.cool && hsNear(L, p, 28) && !carrying()) {
-    L.carried = true; L.dropped = false; AU.play('pickup'); if (H.st === 'grab') hsGrab(w, H, p); else msg('Ledger recovered', HEIST.GOLD);
+  else if (H.st === 'run' && alive && hsFoot(p) && p.diveT <= 0 && p.ragT <= 0 && !L.cool && hsNear(L, p, 28) && !carrying()) {
+    L.carried = true; L.dropped = false; AU.play('pickup'); msg('Ledger recovered', HEIST.GOLD);
   }
   if ((L.carried || L.car) && H.st === 'run' && alive && hsNear(L, w.extract, 105)) hsFinish(w, H);
 }
@@ -299,7 +301,7 @@ function hsIcons() {
 }
 function hsNow(H) {
   if (H.st === 'plates') return H.job ? (H.al.s === 3 ? 'Locks turning, slowed by the alarm' : 'Locks turning · stay close') : H.got >= H.need ? (hsIn(H, G.player) ? 'Turn the plates at the vault · E' : 'Get into the compound') : 'Take plates from the bearers';
-  if (H.st === 'grab') return H.hatchG.broken || H.weak.broken ? 'Lift the ledger, then run' : 'Open a second way out, or crank the gate after';
+  if (H.st === 'grab') return H.hatchG.broken || H.weak.broken ? 'Lift the ledger · E, then run' : 'Open a second way out, or crank the gate after';
   if (H.L.car) return 'Drive it to the pad'; if (!H.L.carried) return 'Pick the ledger up again';
   return hsIn(H, G.player, 6) ? (H.hatchG.broken || H.weak.broken ? 'Out by the ' + (H.hatchG.broken ? 'hatch' : 'broken wall') : 'Crank the gate or pull the hatch lever · E') : 'Carry it to the pad';
 }
@@ -478,7 +480,7 @@ function hsBot(w, p) {
     if (H.got < H.need) { let b = null, bd = 1e18; for (const q of H.bear) if (!q.plate.got) { const d = d2(p.x, p.y, q.plate.x, q.plate.y); if (d < bd) { bd = d; b = q; } } return b.plate.out ? go(b.plate, 'plate') : { x: b.plate.x, y: b.plate.y, why: 'bearer', keep: 190 }; }
     return go(H.pad, 'vault', hsIn(H, p) && !!hsUse(H, p));
   }
-  if (!L.carried && !L.car) return go(L, 'ledger');
+  if (!L.carried && !L.car) return go(L, 'ledger', H.st === 'grab' && hsNear(L, p, 40) && !!hsUse(H, p));
   if (hsIn(H, p, 8)) return H.frontG.broken || H.hatchG.broken ? go(w.extract, 'pad') : { x: H.hatchG.x - HS_N[H.hatch][0] * 34, y: H.hatchG.y - HS_N[H.hatch][1] * 34, why: 'lever', tight: true, use: !!hsUse(H, p) };
   return go(w.extract, 'pad');
 }
