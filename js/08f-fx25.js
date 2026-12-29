@@ -156,13 +156,13 @@ function fx25Update(dt) {
   const P = FX25.P, O = FX25.ORD, K = FX25.KEY, wx = G.wind.x, wy = G.wind.y, sy = V25.KY, hz = V25.KZ;
   for (const c of FX25.caps) { c.t += dt; const u = c.t / c.T, e = 1 - Math.exp(-2.1 * u); c.h = c.r * (0.3 + c.up * e); c.R = c.r * (0.2 + 0.5 * e); c.rho = c.r * (0.16 + 0.16 * e); c.w = 5.2 * Math.exp(-1.5 * u); c.x += wx * 0.9 * dt * e; c.y += wy * 0.9 * dt * e; }
   while (FX25.caps.length && FX25.caps[0].t > 9) FX25.caps.shift();
-  let m = 0, ns = 0, nb = 0;
+  let m = 0, ns = 0, nb = 0; const ks = Math.max(1, (FX25.nSp / 500) ** 2), kb = Math.max(1, (FX25.nBn / 32) ** 2); // stains and burnt patches lie for ten seconds and more: when there are very many they all fade faster, so they can't use up the pool and leave the next blast without particles
   for (let z = 0; z < FX25.n; z++) { // particles born in this loop are appended and stepped too
     const i = O[z], q = P[i]; if (!q.on) { q.listed = false; continue; }
 
     O[m++] = i;
     if (q.delay > 0) { q.delay -= dt; continue; }
-    q.t += dt; if (q.t >= q.life) { q.on = false; q.listed = false; m--; continue; }
+    q.t += q.k !== FX25_MARK ? dt : dt * (q.tex === 'sp' ? ks : kb); if (q.t >= q.life) { q.on = false; q.listed = false; m--; continue; }
     if (q.k === FX25_MARK) { if (q.tex === 'sp') ns++; else nb++; continue; } // lies still
     if (q.drag) { const d = Math.exp(-q.drag * dt); q.vx *= d; q.vy *= d; q.vh *= d; }
     if (q.orb) { q.h += q.vh * dt; haz25Orb(q, q.orb); q.rot += q.spin * dt; continue; } // part of a fire whirl (08j-hazard25)
@@ -198,8 +198,7 @@ function fx25Earth() { // the planet's dust colour
   const hx = G.world && G.world.pal ? G.world.pal.ground : '#5a5048', E = FX25.earth || (FX25.earth = [0, 0, 0]); if (FX25.earthK !== hx) { FX25.earthK = hx; const v = parseInt(hx.slice(1), 16); E[0] = Math.min(230, (v >> 16 & 255) * 1.45 + 30); E[1] = Math.min(220, (v >> 8 & 255) * 1.4 + 25); E[2] = Math.min(210, (v & 255) * 1.3 + 20); } return E;
 }
 function fx25Ember(x, y, h, spread, up, life) { const a = Math.random() * TAU, d = Math.random() * spread, q = fx25P(FX25_EMBER, x + Math.cos(a) * d, y + Math.sin(a) * d, h, Math.cos(a) * rand(4, 30), Math.sin(a) * rand(4, 30), rand(0.5, 1.4) * up, life, rand(0.9, 1.7), 0.5); q.g = rand(110, 180); q.b = 40; q.drag = 0.6; q.wind = 1.7; q.rise = 10; q.flick = rand(12, 26); q.fout = 0.4; return q; }
-/* stains and burnt patches lie for ten seconds and more; when there are very many, new ones fade sooner, so they never use up the pool and leave the next blast without particles */
-function fx25Splat(x, y, s, r, g, b, life) { if (FX25.nSp > 500 && s < 20) life *= (500 / FX25.nSp) ** 2; const q = fx25P(FX25_MARK, x, y, 0, 0, 0, 0, life, s, s * 1.05); q.tex = 'sp'; q.r = r; q.g = g; q.b = b; q.a = 0.92; q.fin = 0.07; q.fout = 0.7; return q; }
+function fx25Splat(x, y, s, r, g, b, life) { const q = fx25P(FX25_MARK, x, y, 0, 0, 0, 0, life, s, s * 1.05); q.tex = 'sp'; q.r = r; q.g = g; q.b = b; q.a = 0.92; q.fin = 0.07; q.fout = 0.7; return q; }
 
 /* ---------- the effects ---------- */
 /* an explosion at x, y, height h above the ground, blast radius r. look: a fireball, b shockwave, c firestorm */
@@ -211,7 +210,7 @@ function fx25Blast(x, y, h, r, look) {
   const fl = B * (SAVE.acc.flash == null ? 1 : SAVE.acc.flash) / (1 + near * 0.9) * (e25 ? Math.sqrt(e25.glare) : 1); // a stick of bombs: each flash adds to its neighbours', so later ones are dimmer
   const N = n => Math.max(1, Math.round(n * ld)), E = fx25Earth(), T = Math.sqrt(clamp(S / 90, 0.45, 2.2));
   // on the ground: burnt patch and its coals
-  { const m = fx25P(FX25_MARK, x, y, 0, 0, 0, 0, 11 * Math.min(1, 32 / (FX25.nBn + 1)), r * 1.05, r * 1.05); m.tex = 'burn'; m.r = 20; m.g = 17; m.b = 15; m.a = v === 'b' ? 0.6 : 0.8; m.fout = 0.6; m.fin = 0.05;
+  { const m = fx25P(FX25_MARK, x, y, 0, 0, 0, 0, 11, r * 1.05, r * 1.05); m.tex = 'burn'; m.r = 20; m.g = 17; m.b = 15; m.a = v === 'b' ? 0.6 : 0.8; m.fout = 0.6; m.fin = 0.05;
     const c = fx25P(FX25_GLOWG, x, y, 0, 0, 0, 0, v === 'c' ? 5 : 2.8, r * 0.95, r * 0.95); c.tex = 'coal'; c.a = (v === 'b' ? 0.5 : 0.9) * B; c.fout = 0.05; c.rot = m.rot; c.fin = 0.1; }
   // flash
   { const q = fx25P(FX25_FLASH, x, y, h + S * 0.3, 0, 0, 0, v === 'b' ? 0.12 : 0.085, S * (v === 'b' ? 1.25 : 0.95), S * (v === 'b' ? 1.8 : 1.35)); q.tex = 'dot'; q.r = 255; q.g = v === 'b' ? 246 : 226; q.b = v === 'b' ? 228 : 170; q.a = (v === 'b' ? 0.8 : 0.6) * fl; q.fout = 0; q.rot = 0;
