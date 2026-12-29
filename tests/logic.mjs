@@ -124,7 +124,7 @@ try {
       SAVE.xp = [1, 2, 3].reduce((n, r) => n + xpForRank(r), 0); o.perk = hasPerk('nade') && !hasPerk('pay1') && maxNades() === 4 + Math.min(2, moduleLvl('armory')) + 1;
       SAVE.xp = 0; startMission(2); G.kills = 20; G.result = 'win'; G.carried = { c: 1, r: 0 }; endMission();
       o.gain = G.xpGain; o.after = SAVE.xp;
-      SAVE.xp = 1e9; SAVE.prestige = 2; o.pay = Math.abs(vetPay() - (0.05 + 0.1 + 0.1)) < 1e-9;
+      SAVE.xp = 1e9; SAVE.prestige = 2; o.pay = Math.abs(vetPay() - (0.1 + 0.1 + 0.1)) < 1e-9;
       SAVE.xp = 0; SAVE.prestige = 0;
       return o;
     });
@@ -292,7 +292,7 @@ try {
       // endless spare magazines
       w.ammo = 0; const m0 = w.mags; startReload(); for (let i = 0; i < 120; i++) updatePlayer(0.016); o.inf = w.ammo === w.def.mag && w.mags === m0;
       // fires one-handed while carrying
-      o.oneHand = SIDEARMS.every(k => WEAPONS[k].oneHand && WEAPONS[k].inf && AU.names().includes(WEAPONS[k].sound));
+      o.oneHand = SIDEARMS.every(k => (WEAPONS[k].oneHand || WEAPONS[k].both) && WEAPONS[k].inf && AU.names().includes(WEAPONS[k].sound));
       // out of ammo on the primary falls back to the sidearm
       swapWeapon(0); p.weapons[0].ammo = 0; p.weapons[0].mags = 0; p.fireT = 0; mouse.down = true; updatePlayer(0.016); mouse.down = false; o.fallback = p.cur === 2;
       // smoke blocks line of sight; stun grenade stuns; frag in a bug hole seals it, smoke doesn't
@@ -314,7 +314,7 @@ try {
     check(r.drawn && r.back, 'key 3 draws the sidearm fast and puts it away again');
     check(r.burst === 3, 'the Hornet fires a three-round burst per click (' + r.burst + ')');
     check(r.inf, 'sidearm reloads never use up spare magazines');
-    check(r.oneHand, 'every sidearm is one-handed, endless and has its own sound');
+    check(r.oneHand, 'every sidearm is one-handed (or says it needs both hands), endless and has its own sound');
     check(r.fallback, 'an empty primary falls back to the sidearm');
     check(r.losBefore && r.smoke, 'a smoke cloud blocks line of sight');
     check(r.stun, 'a stun grenade stuns a brute');
@@ -1492,6 +1492,7 @@ try {
         }
       } finally { window.explode = ex; window.stunArea = st; window.nadeBlast = nb; }
       o.nade = Object.keys(THROWABLES).filter(k => {
+        if (THROWABLES[k].draw || THROWABLES[k].throw) return false; // gear-pack throwables act over time: tests/gear-throwables.mjs measures those
         const N = WPY_NADE[k], R = real[k];
         return !N || N.dmg !== R.dmg || N.r !== R.r || N.dur !== R.dur || R.at == null ||
           (N.fuse ? R.thrown !== N.fuse || Math.abs(R.at - N.fuse) > 0.02 : Math.abs(R.at - 0.4) > 0.02); // fuse 0 = goes off where it lands

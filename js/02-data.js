@@ -3,14 +3,14 @@ const ARW = { U: '↑', D: '↓', L: '←', R: '→' };
 
 const WEAPONS = {
   rifle: { name: 'AR-7 Rifle', short: 'RIFLE', mag: 30, mags: 8, maxMags: 10, recoil: 2, rate: 0.1, dmg: 24, spread: 0.05, speed: 950, reload: 1.5, range: 700, sound: 'shot', color: '#ffe27a', pen: 1 },
-  mg: { name: 'M-90 Machine Gun', short: 'MG', recoil: 3, heavy: true, mag: 100, mags: 2, maxMags: 3, rate: 0.065, dmg: 30, spread: 0.09, speed: 1000, reload: 3.2, range: 800, sound: 'mg', color: '#ffcf5a', pen: 2 },
-  rocket: { name: 'RL-4 Rocket Launcher', short: 'ROCKET', recoil: 12, heavy: true, mag: 1, mags: 8, maxMags: 8, rate: 0.6, dmg: 0, impact: 700, blast: { r: 85, dmg: 320 }, spread: 0, speed: 560, reload: 1.6, flags: 'A direct hit does 700 and pierces any armour', range: 900, sound: 'rocket', color: '#ff8a3a', backblast: true, pen: 4 },
+  mg: { name: 'M-90 Machine Gun', short: 'MG', recoil: 3, heavy: true, mag: 100, mags: 3, maxMags: 4, rate: 0.065, dmg: 30, spread: 0.09, speed: 1000, reload: 3.2, range: 800, sound: 'mg', color: '#ffcf5a', pen: 2 },
+  rocket: { name: 'RL-4 Rocket Launcher', short: 'ROCKET', recoil: 12, heavy: true, mag: 1, mags: 10, maxMags: 10, rate: 0.6, dmg: 0, impact: 700, blast: { r: 85, dmg: 320 }, spread: 0, speed: 560, reload: 1.6, flags: 'A direct hit does 700 and pierces any armour', range: 900, sound: 'rocket', color: '#ff8a3a', backblast: true, pen: 4 },
   flame: { name: 'F-12 Flamethrower', short: 'FLAME', recoil: 0, mag: 150, mags: 2, maxMags: 3, rate: 0.035, dmg: 10, spread: 0.3, speed: 430, reload: 2.6, range: 310, sound: 'flame', color: '#ff9a3a', flame: true, pen: null, flags: 'Ignores armour and sets bugs on fire' }, // fire ignores armour
-  rail: { name: 'RG-2 Railgun', short: 'RAIL', recoil: 8, heavy: true, mag: 1, mags: 14, maxMags: 20, rate: 0.8, dmg: 420, spread: 0, speed: 3200, reload: 1.0, range: 1000, sound: 'rail', color: '#9fe8ff', pierce: true, pen: 4, flags: 'Pierces every bug in a line' },
+  rail: { name: 'RG-2 Railgun', short: 'RAIL', recoil: 8, heavy: true, mag: 1, mags: 19, maxMags: 24, rate: 0.8, dmg: 420, spread: 0, speed: 3200, reload: 1.0, range: 1000, sound: 'rail', color: '#9fe8ff', pierce: true, pen: 4, flags: 'Pierces every bug in a line' },
   arc: { name: 'AT-3 Arc Thrower', short: 'ARC', recoil: 3, mag: 24, mags: 4, maxMags: 6, rate: 0.5, dmg: 70, spread: 0, speed: 1, reload: 2.2, range: 300, sound: 'arc', color: '#9fe8ff', pen: 3, arc: { chain: 5, hop: 150 }, flags: 'Chains through up to 5 bugs, stuns small ones' }, // lightning chains from bug to bug
   /* other primaries, picked on the briefing screen */
   shotgun: { name: 'SG-8 Scattergun', short: 'SCATTER', mag: 8, mags: 6, maxMags: 8, recoil: 6, rate: 0.6, dmg: 24, pellets: 8, spread: 0.34, speed: 900, reload: 2.2, range: 320, sound: 'shotgun', color: '#ff9a3a', pen: 1, incendiary: true, flags: 'Incendiary pellets: bugs burn for 3 s' },
-  smg: { name: 'SMG-9 Ranger', short: 'SMG', flags: 'One-handed: fires while carrying the black box', mag: 40, mags: 7, maxMags: 9, recoil: 1.2, rate: 0.07, dmg: 17, spread: 0.08, speed: 900, reload: 1.3, range: 520, sound: 'smg', color: '#ffe27a', pen: 1, oneHand: true }, // one-handed: fires while carrying the black box
+  smg: { name: 'SMG-9 Ranger', short: 'SMG', flags: 'One-handed: fires while carrying the black box', mag: 40, mags: 9, maxMags: 11, recoil: 1.2, rate: 0.07, dmg: 18, spread: 0.08, speed: 900, reload: 1.3, range: 520, sound: 'smg', color: '#ffe27a', pen: 1, oneHand: true }, // one-handed: fires while carrying the black box
   dmr: { name: 'MR-3 Marksman', short: 'MARKSMAN', mag: 15, mags: 6, maxMags: 8, recoil: 5, rate: 0.38, dmg: 75, spread: 0.008, speed: 1500, reload: 2.0, range: 950, sound: 'dmr', color: '#fff0a0', pen: 2 },
   gl: { name: 'GL-6 Grenade Launcher', short: 'GL', recoil: 5, mag: 8, mags: 3, maxMags: 4, rate: 0.45, dmg: 0, blast: { r: 65, dmg: 180 }, spread: 0.03, speed: 520, reload: 2.8, range: 480, sound: 'gl', color: '#ffb347', pen: 2 },
   /* sidearms (key 3): one-handed, quick to draw, endless spare magazines (inf) */
@@ -26,11 +26,11 @@ const CALLINS = [
   { id: 'cluster', name: 'Cluster Bomb', code: 'URDDR', cd: 30, delay: 0.5, kind: 'cluster', icon: 'cluster', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Wide blast' },
   { id: 'napalm', name: 'Napalm Strike', code: 'URDU', cd: 35, delay: 0.4, kind: 'napalm', icon: 'napalm', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: '8 s fire trail' },
   { id: 'heavy', name: 'Heavy Bomb', code: 'URDLD', cd: 45, rearm: 75, delay: 0.5, kind: 'heavy', icon: 'heavy', cat: 'strike', falcon: 2, tint: '#ff5a3c', desc: 'Titans and nests · keep clear' },
-  { id: 'barrage', name: 'Orbital Barrage', code: 'RDLUU', cd: 70, delay: 1.0, kind: 'barrage', icon: 'barrage', cat: 'strike', tint: '#ff5a3c', desc: '6 s barrage · keep clear' },
-  { id: 'laser', name: 'Orbital Laser', code: 'RDURD', cd: 90, delay: 0.8, kind: 'laser', icon: 'laser', cat: 'strike', tint: '#ff5a3c', desc: 'Tracks aliens for 8 s' },
+  { id: 'barrage', name: 'Orbital Barrage', code: 'RDLUU', cd: 50, delay: 1.0, kind: 'barrage', icon: 'barrage', cat: 'strike', tint: '#ff5a3c', desc: '6 s barrage · keep clear' },
+  { id: 'laser', name: 'Orbital Laser', code: 'RDURD', cd: 75, delay: 0.8, kind: 'laser', icon: 'laser', cat: 'strike', tint: '#ff5a3c', desc: 'Tracks aliens for 8 s' },
   { id: 'gas', name: 'Gas Strike', code: 'RRDL', cd: 45, delay: 0.5, kind: 'gas', icon: 'gas', cat: 'strike', tint: '#9dff6a', desc: '10 s slow and damage · keep clear' },
-  { id: 'stun', name: 'Stun Field', code: 'RUDLR', cd: 40, delay: 0.4, kind: 'stun', icon: 'stun', cat: 'strike', tint: '#9fe8ff', desc: 'Freezes aliens for 6 s' },
-  { id: 'sentry', name: 'Sentry Turret', code: 'DURRU', cd: 75, delay: 1.2, kind: 'pod', pod: 'sentry', icon: 'sentry', cat: 'defense', tint: '#7dd65a', desc: '45 s auto fire' },
+  { id: 'stun', name: 'Stun Field', code: 'RUDLR', cd: 40, delay: 0.4, kind: 'stun', icon: 'stun', cat: 'strike', tint: '#9fe8ff', desc: '6 s freeze · 30% more damage taken' },
+  { id: 'sentry', name: 'Sentry Turret', code: 'DURRU', cd: 75, delay: 1.2, kind: 'pod', pod: 'sentry', icon: 'sentry', cat: 'defense', tint: '#7dd65a', desc: '55 s auto fire' },
   { id: 'mortar', name: 'Mortar Sentry', code: 'DURRR', cd: 90, delay: 1.2, kind: 'pod', pod: 'mortar', icon: 'mortar', cat: 'defense', tint: '#7dd65a', desc: '60 s long range · keep clear' },
   { id: 'rsentry', name: 'Rocket Sentry', code: 'DURRL', cd: 100, delay: 1.2, kind: 'pod', pod: 'rsentry', icon: 'rsentry', cat: 'defense', tint: '#7dd65a', desc: '60 s anti-armour' },
   { id: 'mines', name: 'Minefield', code: 'DLUR', cd: 60, delay: 0.6, kind: 'mines', icon: 'mines', cat: 'defense', tint: '#7dd65a', desc: '14 bug-triggered mines · keep clear' },
@@ -41,12 +41,12 @@ const CALLINS = [
   { id: 'rail', name: 'Railgun', code: 'DRDULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'rail', icon: 'rail', cat: 'weapon', tint: '#4fc3ff', desc: 'Pierces lines of enemies' },
   { id: 'gl', name: 'Grenade Launcher', code: 'DLULD', cd: 110, delay: 1.5, kind: 'pod', pod: 'gl', icon: 'gl', cat: 'weapon', tint: '#4fc3ff', desc: '8 explosive rounds' },
   { id: 'arc', name: 'Arc Thrower', code: 'DRULR', cd: 110, delay: 1.5, kind: 'pod', pod: 'arc', icon: 'arc', cat: 'weapon', tint: '#4fc3ff', desc: 'Chains to 5 enemies' },
-  { id: 'walker', name: 'Oathkeeper Walker', code: 'LDRDU', cd: 300, delay: 2.0, kind: 'pod', pod: 'walker', icon: 'walker', cat: 'weapon', uses: 2, tint: '#4fc3ff', desc: 'E to board · cannon and rockets' },
+  { id: 'walker', name: 'Oathkeeper Walker', code: 'LDRDU', cd: 260, delay: 2.0, kind: 'pod', pod: 'walker', icon: 'walker', cat: 'weapon', uses: 2, tint: '#4fc3ff', desc: 'E to board · cannon and rockets' },
   /* backpacks: one on your back at a time (X uses it); dropped where you die */
   { id: 'jump', name: 'Jump Pack', code: 'DUUDU', cd: 90, delay: 1.5, kind: 'pod', pod: 'jump', icon: 'jump', cat: 'pack', tint: '#4fc3ff', desc: 'X to leap · 5 s recharge' },
   { id: 'dog', name: 'Guard Dog', code: 'DUULR', cd: 120, delay: 1.5, kind: 'pod', pod: 'dog', icon: 'dog', cat: 'pack', tint: '#4fc3ff', desc: 'Automatic defence drone' },
   { id: 'supplypack', name: 'Supply Pack', code: 'DLDDR', cd: 120, delay: 1.5, kind: 'pod', pod: 'supplypack', icon: 'supplypack', cat: 'pack', tint: '#4fc3ff', desc: 'X for ammo, grenade and stim · 4 uses' },
-  { id: 'shieldpack', name: 'Shield Pack', code: 'DULRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'shieldpack', icon: 'shieldpack', cat: 'pack', tint: '#4fc3ff', desc: '150 damage shield · recharges' },
+  { id: 'shieldpack', name: 'Shield Pack', code: 'DULRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'shieldpack', icon: 'shieldpack', cat: 'pack', tint: '#4fc3ff', desc: '200 damage shield · bursts when it breaks' },
   { id: 'resupply', name: 'Resupply', code: 'DDRU', cd: 70, delay: 1.5, kind: 'pod', pod: 'supply', icon: 'supply', cat: 'supply', tint: '#e0c84a', desc: 'Ammo, grenades and stims' },
   /* uplink rewards: not in the loadout picker, limited uses (G.bonus[id]) */
   { id: 'napalm2', name: 'Napalm Barrage', code: 'LRLRD', cd: 4, delay: 0.4, kind: 'napalm2', icon: 'napalm', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Uplink reward. Carpets a wide area in fire.' },
@@ -76,9 +76,9 @@ const SIDEARM_DESC = { pistol: 'Quiet · unlimited ammo', revolver: '6 rounds ·
 /* throwables (G), one type per mission, picked on the briefing. extra = carried count vs. frag; seal = drops into bug holes and seals them */
 const THROWABLES = {
   frag: { name: 'HG-1 Frag', short: 'FRAG', extra: 0, seal: true, col: '#3a4a2a', desc: '1.6 s fuse · large blast' },
-  contact: { name: 'HG-3 Contact', short: 'CONTACT', extra: 0, seal: true, col: '#7a3328', desc: 'Impact · small blast' },
+  contact: { name: 'HG-3 Contact', short: 'CONTACT', extra: 2, seal: true, col: '#7a3328', desc: 'Impact · small blast · +2 carried' },
   firebrand: { name: 'HG-5 Firebrand', short: 'FIREBRAND', extra: -1, seal: true, col: '#b4502a', desc: '8 s fire' },
-  stunnade: { name: 'HG-7 Stun', short: 'STUN', extra: -1, seal: false, col: '#2f6a8c', desc: 'Stuns for 4 s · heavies 2 s' },
+  stunnade: { name: 'HG-7 Stun', short: 'STUN', extra: -1, seal: false, col: '#2f6a8c', desc: '4 s stun, heavies 2 s · 30% more damage taken' },
   smokecan: { name: 'HG-2 Smoke', short: 'SMOKE', extra: 1, seal: false, col: '#8a8f94', desc: 'Blocks vision for 12 s' },
 };
 
@@ -147,7 +147,7 @@ const PACKS = { // backpack stats (Engineering Bay adds the bonus in brackets)
   jump: { name: 'Jump Pack', short: 'JUMP', cd: 5, dist: 270 },
   dog: { name: 'Guard Dog', short: 'DOG', ammo: 400, range: 280, rate: 0.12, dmg: 20 }, // (+100 ammo)
   supplypack: { name: 'Supply Pack', short: 'SUPPLY', charges: 4 }, // (+1)
-  shieldpack: { name: 'Shield Pack', short: 'SHIELD', hp: 150, delay: 4, regen: 60 }, // (+50 hp)
+  shieldpack: { name: 'Shield Pack', short: 'SHIELD', hp: 200, delay: 4, regen: 60 }, // (+50 hp)
 };
 /* Super Destroyer modules: permanent upgrades bought with samples on the briefing screen */
 /* Super Destroyer modules: each has 3 tiers bought in order with samples (c = common, r = rare) */
@@ -158,8 +158,8 @@ const SHIP_MODULES = [
   { id: 'hangar', name: 'Expanded Hangar', tiers: ['Falcon-1 jet strikes get +1 use.', 'Falcon-1 jet strikes get +2 uses.', 'Falcon-1 rearms 30% faster.'] },
   { id: 'armory', name: 'Armory', tiers: ['Carry 1 more grenade and stim.', 'Carry 2 more grenades and stims.', 'Grenades blast 30% wider.'] },
   { id: 'engineering', name: 'Engineering Bay', tiers: ['Support weapons drop with +1 magazine.', 'Backpacks get more charges, ammo and shield.', 'Support weapons reload 25% faster.'] },
-  { id: 'robotics', name: 'Robotics Workshop', tiers: ['Sentries and shield domes last 50% longer; minefields drop 20 mines.', 'Sentries carry 50% more ammo; mine blasts are 25% wider.', 'Sentries fire 30% faster and carry 30% more ammo.'] },
-  { id: 'hellpod', name: 'Hellpod Bay', tiers: ['Stratagem pods land 40% sooner.', 'Your reinforcement pod crushes a wider area.', 'Reinforce in 2 s instead of 4 s.'] },
+  { id: 'robotics', name: 'Robotics Workshop', tiers: ['Sentries and shield domes last 50% longer; sentries carry 25% more ammo; minefields drop 20 mines.', 'Sentries carry 50% more ammo; mine blasts are 25% wider.', 'Sentries fire 30% faster and carry 30% more ammo.'] },
+  { id: 'hellpod', name: 'Hellpod Bay', tiers: ['Stratagem pods land 40% sooner.', 'All pods crush a wider area and stun what is near.', 'Reinforce in 2 s instead of 4 s, unhurt for the first 5 s.'] },
   { id: 'medical', name: 'Medical Bay', tiers: ['Stims also refill your stamina, even at full health.', 'Slowly heal to 50 HP after 5 s without damage.', 'Carry 2 more stims.'] },
   { id: 'logistics', name: 'Logistics Deck', tiers: ['Resupply cooldown −25%.', 'Resupply pods also heal you to full.', 'Supply caches give double.'] },
   { id: 'scramblers', name: 'Signal Scramblers', tiers: ['Bugs take 25% longer to spot you.', 'Bugs see 15% less far.', 'Your gunfire is heard 30% less far.'] },
@@ -214,17 +214,17 @@ const modById = id => MODIFIERS.find(m => m.id === id);
 const VET_MAX = 20;
 const VET_PERKS = [
   { id: 'nade', r: 3, text: '+1 grenade' },
-  { id: 'pay1', r: 5, text: '+5% samples' },
+  { id: 'pay1', r: 5, text: '+10% samples' },
   { id: 'stim', r: 8, text: '+1 stim' },
-  { id: 'cd', r: 10, text: 'Stratagem cooldowns −5%' },
-  { id: 'reinf', r: 14, text: 'Reinforcements recharge 10% faster' },
+  { id: 'cd', r: 10, text: 'Stratagem cooldowns −10%' },
+  { id: 'reinf', r: 14, text: 'Reinforcements recharge 20% faster' },
   { id: 'pay2', r: 18, text: '+10% samples' },
 ];
 const xpForRank = r => 150 + 75 * r; // XP to climb from rank r to r + 1
 function rankOf(xp) { let r = 1; while (r < VET_MAX && xp >= xpForRank(r)) { xp -= xpForRank(r); r++; } return { rank: r, into: r >= VET_MAX ? 0 : xp, need: r >= VET_MAX ? 0 : xpForRank(r) }; }
 const vetRank = () => rankOf(SAVE.xp).rank;
 const hasPerk = id => { const p = VET_PERKS.find(x => x.id === id); return !!p && vetRank() >= p.r; };
-const vetPay = () => (hasPerk('pay1') ? 0.05 : 0) + (hasPerk('pay2') ? 0.1 : 0) + 0.05 * SAVE.prestige;
+const vetPay = () => (hasPerk('pay1') ? 0.1 : 0) + (hasPerk('pay2') ? 0.1 : 0) + 0.05 * SAVE.prestige;
 
 /* Daily Op: the (UTC) date picks the planet, two modifiers and Hard difficulty, the same for everyone that day */
 function dayKey() { return new Date().toISOString().slice(0, 10); }

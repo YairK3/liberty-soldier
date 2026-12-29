@@ -14,7 +14,7 @@ function resSrc(src) {
 }
 function resOwn(src) { return /^your |mine$|gas explosion|Sunder|(rover|walker) (crash|blowing)|^ramming/.test(src || ''); }
 function resGunName(id) {
-  return { mech: 'Walker', car: 'Rover gun', emp: 'Emplacement', strike: 'Strikes', nade: THROWABLES[nadeId()].name, melee: SAVE.melee === 'fists' ? 'Fists' : 'Knife' }[id] || (WEAPONS[id] ? WEAPONS[id].name : id);
+  return { mech: 'Walker', car: 'Rover gun', emp: 'Emplacement', strike: 'Strikes', nade: THROWABLES[nadeId()].name, melee: MELEE[meleeId()].name }[id] || (WEAPONS[id] ? WEAPONS[id].name : id);
 }
 /* what missed the next medal tier. Pure: { next: 'gold'|'silver'|null, text } */
 function resMedalGap(medal, deaths, t, gold, silver) {

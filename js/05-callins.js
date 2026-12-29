@@ -49,7 +49,7 @@ function jamReason() {
 }
 function jammed() { return !!jamReason(); }
 /* Falcon-1: each jet strike has a few uses, then rearms on its own (Orbital Cannons and the Hangar shorten it) */
-function falconRearm(c) { return (c && c.rearm || FALCON_REARM) * G.diff.cd * cdFactor() * (hasModule('hangar', 3) ? 0.7 : 1); }
+function falconRearm(c) { return (c && c.rearm || FALCON_REARM) * G.diff.cd * cdFactor() * (hasPerk('cd') ? 0.9 : 1) * (hasModule('hangar', 3) ? 0.7 : 1); }
 /* the real danger area of a stratagem (matches the code that spawns the blasts), used for the aim preview and beacon */
 function tgtMul() { return 1 + 0.1 * moduleLvl('targeting'); }
 function strikeShape(c) {
@@ -81,7 +81,7 @@ function inShape(sh, cx, cy, ang, px, py, pad) {
   return Math.abs(u) < sh.len / 2 + pad && Math.abs(v) < sh.half + pad;
 }
 function throwRange(c) { return c && c.range ? c.range : c && (c.kind === 'barrage' || c.kind === 'heavy' || c.kind === 'napalm2' || c.kind === 'nuke') ? 450 : 380; }
-function callinCd(c) { return c.cd * G.diff.cd * cdFactor() * (hasPerk('cd') ? 0.95 : 1) * (c.id === 'resupply' && hasModule('logistics') ? 0.75 : 1); }
+function callinCd(c) { return c.cd * G.diff.cd * cdFactor() * (hasPerk('cd') ? 0.9 : 1) * (c.id === 'resupply' && hasModule('logistics') ? 0.75 : 1); }
 function usesLeft(c) { return c.uses - ((G.uses && G.uses[c.id]) || 0); } // stratagems with a per-mission limit (the walker)
 function falconMax(c) { return c.falcon + Math.min(2, moduleLvl('hangar')); }
 function falconReset() { G.falcon.rearm = 0; G.falcon.re = {}; for (const c of CALLINS) if (c.falcon) G.falcon.uses[c.id] = falconMax(c); }
@@ -241,11 +241,14 @@ function triggerCallin(b) {
   if (last > 0) G.zones.push({ c: b.c, x: b.x, y: b.y, ang: b.ang, life: last + 0.15, max: last + 0.15 });
 }
 /* stun everything in a circle (small bugs / heavies / titans); interrupts charges and the titan's beam */
-function stunArea(x, y, R, small, heavy, titan) {
+function stunArea(x, y, R, small, heavy, titan, frail) { // frail: they also take FRAIL times the damage while it lasts
   queryAliens(x, y, R + ALIEN_REACH);
   for (let n = 0; n < nearN; n++) {
     const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || d2(x, y, a.x, a.y) >= (R + a.r) ** 2) continue;
-    a.stun = Math.max(a.stun || 0, a.type === 'titan' || a.big ? titan : a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.d.hvy ? heavy : small);
+    const sec = a.type === 'titan' || a.big ? titan : a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.d.hvy ? heavy : small;
+    if (!sec) continue; // too weak to hold this one, and it doesn't break its attack either
+    a.stun = Math.max(a.stun || 0, sec);
+    if (frail) a.frail = Math.max(a.frail || 0, G.t + a.stun);
     if (a.alpha) { a.state = 0; a.stT = 1; a.open = false; a.marks = null; }
     else if (a.type === 'brute') a.state = 0;
     else if (a.type === 'charger') { a.state = 0; a.stT = 2; }
@@ -308,7 +311,7 @@ function triggerCallinRaw(b) {
     AU.play('laserup', 0, x, y);
   } else if (c.kind === 'stun') {
     const R = 180 * tgtMul();
-    stunArea(x, y, R, 6, 3.5, 1.5);
+    stunArea(x, y, R, 6, 3.5, 1.5, true);
     G.booms.push({ x, y, r: R, t: 0, max: 0.6, color: '120,200,255', stun: 1 });
     for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, r = Math.random() * R; part(x + Math.cos(a) * r, y + Math.sin(a) * r, 0, 0, rand(0.3, 0.8), 3, '#9fe8ff', 0.9); }
     AU.play('stun', 0, x, y);
@@ -348,7 +351,7 @@ function updatePods(dt) {
         landImpact(pod.x, pod.y, true, pod.kind === 'supply' || WEAPONS[pod.kind] || PACKS[pod.kind] ? 'petal' : null);
         if (pod.source && pod.source.land) { pod.source.land(pod); G.pods.splice(i, 1); } else // gear packs (02c): land(pod) spawns the thing
         if (pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry') {
-          const base = TURRET_DEF[pod.kind], am = Math.round(base.ammo * (hasModule('robotics', 2) ? 1.5 : 1) * (hasModule('robotics', 3) ? 1.3 : 1)), lf = base.life * (hasModule('robotics') ? 1.5 : 1);
+          const base = TURRET_DEF[pod.kind], am = Math.round(base.ammo * (hasModule('robotics', 2) ? 1.5 : hasModule('robotics') ? 1.25 : 1) * (hasModule('robotics', 3) ? 1.3 : 1)), lf = base.life * (hasModule('robotics') ? 1.5 : 1);
           G.turrets.push({ type: pod.kind, x: pod.x, y: pod.y, ang: 0, ammo: am, maxAmmo: am, life: lf, maxLife: lf, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false });
           G.pods.splice(i, 1);
         } else if (pod.kind === 'walker') {
@@ -432,7 +435,8 @@ function interact() {
     if (pod.landed && pod.kind === 'weapon' && d2(p.x, p.y, pod.x, pod.y) < 42 * 42) { pickUpWeapon(pod, i); return; }
     if (pod.landed && pod.kind === 'pack' && d2(p.x, p.y, pod.x, pod.y) < 42 * 42) { pickUpPack(pod, i); return; }
   }
-  evacWhistle(); // civilians nearby: hold or run (06c)
+  if (evacWhistle()) return; // civilians nearby: hold or run (06c)
+  gearAny('interactLast', p); // gear packs (02c): E with nothing else in reach
 }
 
 /* Cache contents are visible in drawCacheQuote before E is pressed. */
@@ -535,7 +539,7 @@ function updateTurrets(dt) {
           AU.play('mortar', 0, t.x, t.y);
         } else if (t.type === 'rsentry') {
           t.fireT = 1.6 * (hasModule('robotics', 3) ? 0.77 : 1);
-          const tb = fireBullet(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, t.ang, 620, 0, 2, 1.2, { r: 64, dmg: 300 }, '#ff8a3a'); if (tb) { tb.pen = 4; tb.ff = 0.3; tb.src = 'your rocket sentry'; }
+          const tb = fireBullet(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, t.ang, 620, 0, 2, 1.2, { r: 64, dmg: 300 }, '#ff8a3a'); if (tb) { tb.pen = 4; tb.impact = 400; tb.ff = 0.3; tb.src = 'your rocket sentry'; }
           part(t.x - Math.cos(t.ang) * 14, t.y - Math.sin(t.ang) * 14, -Math.cos(t.ang) * 120, -Math.sin(t.ang) * 120, 0.4, 10, 'rgba(200,200,200,.5)', 0.9, 16);
           addLight(t.x + Math.cos(t.ang) * 24, t.y + Math.sin(t.ang) * 24, 140, '255,170,90', 0.1, 1);
           AU.play('rsentry', 0, t.x, t.y);

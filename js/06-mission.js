@@ -304,7 +304,7 @@ function updateMission(dt) {
 }
 
 /* the reinforcement budget recharges one at a time while you're below the maximum (not after the destroyer leaves) */
-function reinforceTime() { return [150, 120, 90, 60][moduleLvl('bridge')] * G.diff.recover * (hasPerk('reinf') ? 0.9 : 1); }
+function reinforceTime() { return [150, 120, 90, 60][moduleLvl('bridge')] * G.diff.recover * (hasPerk('reinf') ? 0.8 : 1); }
 function updateReinforce(dt) {
   if (G.arcade || G.elite || G.departed || G.lives >= G.maxLives) { G.reinfT = 0; return; }
   if (G.player.dead) return; // paused while you wait for the pod
