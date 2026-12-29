@@ -1406,6 +1406,7 @@ try {
         }
       } finally { window.explode = ex; window.stunArea = st; window.nadeBlast = nb; }
       o.nade = Object.keys(THROWABLES).filter(k => {
+        if (THROWABLES[k].draw || THROWABLES[k].throw) return false; // gear-pack throwables act over time: tests/gear-throwables.mjs measures those
         const N = WPY_NADE[k], R = real[k];
         return !N || N.dmg !== R.dmg || N.r !== R.r || N.dur !== R.dur || R.at == null ||
           (N.fuse ? R.thrown !== N.fuse || Math.abs(R.at - N.fuse) > 0.02 : Math.abs(R.at - 0.4) > 0.02); // fuse 0 = goes off where it lands

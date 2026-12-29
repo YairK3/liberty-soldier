@@ -341,6 +341,7 @@ function draw(dt) {
   // grenades
   for (const n of G.nades) {
     if (n.hole) continue; // dropped into a bug hole
+    if (THROWABLES[n.k || 'frag'].draw && THROWABLES[n.k].draw(n)) continue; // gear packs (02c): own art, both views
     if (V25.on && pl25Hook(pl25Nade, n)) continue;
     if (!paintNade(n)) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(n.x, n.y, 4, 0, TAU); ctx.fill();
