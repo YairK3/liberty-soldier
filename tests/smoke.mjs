@@ -596,7 +596,7 @@ try {
     await lvl(pick.alpha);
     const a0 = await page.evaluate(() => ({ ok: !!G.alpha && G.alpha.alpha && G.alpha.hp > ALIENS.brute.hp * 2.5, n: G.world.samples.length }));
     check(a0.ok, 'an alpha mission spawns a big brute');
-    await page.evaluate(() => { const a = G.alpha; a.hp = 1; damageAlien(a, 50, 1, 0); }); await sleep(300);
+    await page.evaluate(() => { const a = G.alpha; a.hp = 1; damageAlien(a, 50, 1, 0); }); await page.waitForFunction(() => G.world.alphaDead, null, { timeout: 30000 }).catch(() => {}); // a slow runner may not have stepped a frame yet
     check(await page.evaluate(n => G.world.alphaDead && G.world.samples.length === n + 3, a0.n), 'killing the alpha completes it and drops samples');
     await page.close();
     await lvl(pick.eggs);
