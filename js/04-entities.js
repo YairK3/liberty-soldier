@@ -869,7 +869,7 @@ function hitReact(a, dmg, kx, ky) {
 function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) return;
   if (a.colo) return coloHit(a, dmg, kx, ky, quiet, pen); // a colossus part: its own armour, damage goes to the boss (04i-colossi)
-  if (GEAR.on.dealt) dmg *= gearMul('dealt', a, pen, quiet); // gear packs (02c)
+  if (GEAR.on.dealt) dmg *= gearMul('dealt', a, pen, quiet, dmg); // gear packs (02c)
   if (a.under) dmg *= 0.5; // a tunnelling Undertone: only blasts reach it, at half
   if (a.shp > 0) {
     const hit = codaShieldHit(a, dmg, kx, ky, quiet, pen);
@@ -887,6 +887,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     }
     if (a.d.rear && off > Math.PI * 0.75) { arm = 0; dmg *= 1.5; kind = 'crit'; } // the glowing weak spot on the back
     if (a.type === 'titan' && a.state >= 1 && off < 0.6) { arm = 3; kind = 'crit'; } // open mouth while it charges and fires the beam
+    if (GEAR.on.foeArmour) arm = gearVal('foeArmour', arm, a); // gear packs (02c)
     if (a.open) { arm = 0; dmg *= 2; kind = 'crit'; } // a venting Requiem's open heart (04h-coda)
     if (pen < arm) { // ricochet
       a.aggro = true;
@@ -1152,6 +1153,7 @@ function updateAliens(dt) {
       }
     }
     if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
+    if (GEAR.on.foeSpeed) spd *= gearMul('foeSpeed', a); // gear packs (02c)
     if (a.stag > 0) { a.stag -= dt; spd *= 0.12; } // staggered by a heavy hit (hitReact)
     if (TERR.grid && a.r < 16 && !a.d.fly) spd *= terrBugMul(a); // small bugs wade through mud, water and snow (06e)
     if (G.world.h25) spd *= h25BugMul(a); // 2.5D: titans haul themselves over cliffs (04m)
