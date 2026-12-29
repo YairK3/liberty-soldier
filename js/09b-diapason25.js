@@ -177,7 +177,7 @@ function d25Spine(B) {
     if (best && p.role === 'seg' && bd < best.kd) { best.kd = bd; best.k = p.k; }
     if (best && p.role === 'head' && best.part === 'seg' && R && R.l < 0.5 && R.k >= 1 && !B.dead) { best.v = 2; best.gl = 1; } // the wound where the mouth's hitbox is
     if (p.role === 'seg' && B.broke && B.broke[p.k]) { let q = null, qd = 1e9; for (const n of N) if (n.part === 'seg') { const e = Math.hypot(n.x - p.gx, n.y - p.gy, n.h - hh) - (S.br[p.k] === n.i ? 26 : 0); if (e < qd) { qd = e; q = n; } } if (q) { S.br[p.k] = q.i; q.br = true; q.v = 2; } } }
-  if (up && B.broke && B.brkN && !B.dead) for (const p of B.parts) if (p.under && p.k && B.broke[p.k]) { const n = N[2 + Math.round((p.k - 1) / (B.d.segs - 1) * (N.length - 1) * 0.6)]; if (n && n.part === 'seg' && n.k < 0) { n.br = true; n.v = 2; } } // the ones whose joint is still under the ground: up on the trunk (d25Bullet counts a hit there) // a cracked plate stays a wound; it keeps to one plate while the body slides past its hitbox
+  if (up && B.broke && B.brkN && !B.dead) for (const p of B.parts) if (p.k && B.broke[p.k] && (p.under || N.length > 13)) { const n = N[2 + Math.round((p.k - 1) / (B.d.segs - 1) * (N.length - 1) * 0.6)]; if (n && n.part === 'seg' && n.k < 0) { n.br = true; n.v = 2; } } // standing tall, its hitboxes crowd at the foot: the wounds are torn open up the trunk too, and d25Bullet counts a hit there // a cracked plate stays a wound; it keeps to one plate while the body slides past its hitbox
   if (S.tr && S.tr.flash > 0) for (const n of N) if (n.i === S.tr.ni) n.fl = 1; // a shot at the trunk above the hitboxes (d25Bullet)
   // headings: a frame carried up from the ground, so the back of the worm doesn't flip where the spine passes the vertical
   const beat = B.sing && !B.dead ? d25Beat(B) : -1, hurt = !B.dead && B.hp < B.max * 0.334; let rx = B.ux, ry = B.uy;
@@ -273,7 +273,8 @@ function d25Bullet(b, x, y) {
     for (const a of B.parts) { if (a.under || a.hp <= 0) continue; const ax = a.x - x, ay = a.y - y, t = ax * ux + ay * uy; if (t < -a.r || t > wt || Math.abs(ax * uy - ay * ux) > a.r + 4 || !d25Weak(B, a)) continue; wt = t; weak = a; }
     let a = weak || (node && node.part === 'head' ? B.head : hit);
     if (!a && node.k > 0) { a = B.parts[node.k]; if (a.under || (d25Weak(B, a) && !node.br)) a = null; }
-    if (!a) { const S = d25Mem(B); a = S.tr || (S.tr = { type: 'colo_seg', role: 'trunk', d: COLO_PD.seg, colo: B, r: 40, hp: 1e9, max: 1e9, ang: 0, flash: 0, emerge: 0, k: 0, x, y, gx: x, gy: y, h: 0, ni: 0 }); a.br = !!node.br; a.x = a.gx = x + ux * 24; a.y = a.gy = y + uy * 24; a.ni = node.i; }
+    if (!a && (B.state === 'down' || B.stag > 0)) { let e = 1e9; for (const q of B.parts) { if (q.under || q.hp <= 0) continue; const f = d2(q.gx, q.gy, node.x, node.y); if (f < e) { e = f; a = q; } } } // it lies open from end to end: no plate stops a shot
+    if (!a) { const S = d25Mem(B); a = S.tr || (S.tr = { type: 'colo_seg', role: 'trunk', d: COLO_PD.seg, colo: B, r: 40, hp: 1e9, max: 1e9, ang: 0, flash: 0, emerge: 0, k: 0, x, y, gx: x, gy: y, h: 0, ni: 0 }); a.br = !!node.br; a.lit = !!B.sing; a.x = a.gx = x + ux * 24; a.y = a.gy = y + uy * 24; a.ni = node.i; }
     if (!b.pierce) return a;
     if (!b.hits.includes(a)) { b.hits.push(a); const hk = damageAlien(a, b.dmg, b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = B.dead; G.hitMark.kind = hk; } }
   }
@@ -310,6 +311,11 @@ function d25DrawNode(n, B) { // called by the depth queue, inside the squashed w
   if (n.part === 'head') { lay('d25-head-0', al * clamp((0.95 - op) * 4, 0, 1)); lay('d25-head-1', al * op); } else { lay(d25File(n), al); if (n.hal > 0.03 && al > 0.1) { const im = pimg(d25File(n) + '-g'), q = n.r * (1.5 + 0.5 * n.hal); g.globalCompositeOperation = 'lighter'; if (im) { g.globalAlpha = Math.min(1, n.hal * 1.3) * al; d25Blit(g, im, s, (im.naturalWidth || im.width) / (s.C * D25L.yaws)); } g.globalAlpha = 0.62 * Math.min(1, n.hal) * al; g.drawImage(lightSprite('255,120,40'), -q, -q, q * 2, q * 2); g.globalCompositeOperation = 'source-over'; } }
   g.restore();
 }
+/* the wound in a cracked plate, always on the side we see: a torn split with side cracks, black at the lips, molten inside */
+const D25_GASH = [0, 1, 2].map(v => { const rnd = mulberry32(900 + v), L = []; const ray = (x, y, a, len, w) => { const n = 6, q = []; for (let i = 0; i <= n; i++) { q.push(x, y, a, w * Math.pow(1 - i / n, 0.7) * (0.7 + 0.6 * rnd())); a += (i & 1 ? 1 : -1) * (0.25 + rnd() * 0.5); x += Math.cos(a) * len / n; y += Math.sin(a) * len / n; if (w > 0.1 && (i === 2 || i === 4)) ray(x, y, a + (i === 2 ? 1 : -1) * (0.7 + rnd() * 0.5), len * 0.45, w * 0.45); } L.push(q); }; const a = 0.5 + v * 0.9; ray(0, 0, a, 0.72, 0.15); ray(0, 0, a + Math.PI, 0.66, 0.15); return L; });
+function d25Wound(n, B) { const g = ctx; if (B.dead || n.al < 0.05) return; g.save(); v25Up(g, n.x, n.y, n.h); const q = n.r * 1.25; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 * Math.min(1, n.hal) * n.al; g.drawImage(lightSprite('255,120,40'), -q, -q, q * 2, q * 2); g.globalCompositeOperation = 'source-over'; d25Gash(g, n, n.al); g.restore(); }
+function d25Gash(g, n, al) { const S = D25_GASH[(n.i + 7) % 3], k = n.r * 0.95, ht = 0.8 + 0.2 * Math.sin(G.t * 17 + n.i);
+  g.save(); g.scale(k, k); g.globalAlpha = al; g.fillStyle = 'rgba(16,5,2,.88)'; d25CrackPath(g, S, 1.55, 0, 0); g.fill(); g.fillStyle = '#e2560f'; d25CrackPath(g, S, 1, 0, 0); g.fill(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = al * ht; g.fillStyle = '#ffb040'; d25CrackPath(g, S, 0.5, 0, 0); g.fill(); g.restore(); g.globalCompositeOperation = 'source-over'; }
 /* put the body into the depth queue: far to near along the view, keys never smaller than the ground they stand on */
 function d25Queue(B, N) {
   const S = d25Queue.s || (d25Queue.s = []); S.length = 0;
@@ -318,11 +324,12 @@ function d25Queue(B, N) {
   for (const n of N) { n.dk = n.y * V25.KZ + n.h * V25.KY; S.push(n); }
   if (N.length > 1 && N[0].part === 'head') { const a = N[0], b = N[1], f = a.ty * V25.KZ + a.tz * V25.KY; a.dk = f > -0.15 ? Math.max(a.dk, b.dk + 0.01) : Math.min(a.dk, b.dk - 0.01); } // over its neck when it faces us, behind it when it looks away
   S.sort((a, b) => a.dk - b.dk);
-  let key = -1e9; const L = B.d.lane;
+  let key = -1e9, w1 = null, w2 = null; const L = B.d.lane;
   for (const n of S) { key = Math.max(key + 0.001, n.y + (n.h - B.d25base < n.r * 1.4 ? n.r * 0.35 : 0)); if (!d25OnScreen(n)) continue;
     const far = B.state === 'arc' && (n.x - B.ex) * B.ux + (n.y - B.ey) * B.uy > L / 2; n.hx = B.ex + (far ? B.ux * L : 0); n.hy = B.ey + (far ? B.uy * L : 0);
-    n.al = fa; if (hid && D25.occ > 0.01 && key > p.y) { const e = Math.hypot(n.x - p.x, d25SY(n.y, n.h) - py) / n.r; n.al = fa * (1 - D25.occ * (1 - 0.4 - 0.6 * d25Ease((e - 0.9) / 1.0))); }
-    V25Q.add(key, d25DrawNode, n, B); }
+    n.al = fa; if (hid && D25.occ > 0.01 && key > p.y) { const e = Math.hypot(n.x - p.x, d25SY(n.y, n.h) - py) / n.r; n.al = fa * (1 - D25.occ * (1 - 0.28 - 0.72 * d25Ease((e - 0.9) / 1.0))); }
+    V25Q.add(key, d25DrawNode, n, B); if (w1) V25Q.add(key + 0.0004, d25Wound, w1, B); w1 = w2; w2 = n.br ? n : null; } // a wound shows over the next plate, which overlaps its own
+  if (w1) V25Q.add(key + 0.0005, d25Wound, w1, B); if (w2) V25Q.add(key + 0.0006, d25Wound, w2, B);
 }
 
 /* ---------- rock: chunk sprites (small ray-cast polyhedra lit by the 2.5D sun), used by rims, the mound and flying debris ---------- */
@@ -401,11 +408,11 @@ function d25PitArt() {
   const C = 560, R = WORM.pitR + 14, k = 2 * R / C, cv = document.createElement('canvas'); cv.width = cv.height = C; const g = cv.getContext('2d'), im = g.createImageData(C, C), K = V25.KZ / V25.KY, S = V25.SUN, e25 = earth25(), c0 = e25 ? e25.clod : hexRgb(pal.dirt || '#5a4632').map(v => +v * 1.25 + 8), c1 = e25 ? e25.dust.map(v => v * 0.8) : hexRgb(pal.ground).map(v => +v * 1.3 + 26);
   const N = 64, T = new Float32Array(N * N), rnd = mulberry32(4242); for (let i = 0; i < T.length; i++) T[i] = rnd();
   const nz = (u, v) => { u = ((u % N) + N) % N; v = ((v % N) + N) % N; const i = u | 0, j = v | 0, a = d25Ease(u - i), b = d25Ease(v - j), i1 = (i + 1) % N, j1 = (j + 1) % N; return lerp(lerp(T[j * N + i], T[j * N + i1], a), lerp(T[j1 * N + i], T[j1 * N + i1], a), b); };
-  const hz = (x, y) => { const r = Math.hypot(x, y), a = Math.atan2(y, x) / TAU * N, n1 = nz(x / 34 + 9, y / 34), rr = r + (n1 - 0.5) * 30, step = 30, q = rr / step, f = q - Math.floor(q), t = (Math.floor(q) + d25Ease(clamp((f - 0.62) / 0.38, 0, 1))) * step; // broken terraces
-    const d = r < D25.HOLE ? D25_PITD + (D25.HOLE - r) * 4 : d25PitZ(lerp(rr, t, 0.75)); return -d + (nz(x / 9, y / 9 + 30) - 0.5) * 7 * clamp((R - r) / 60, 0, 1) - 5 * Math.pow(nz(a * 1.0, r / 90 + 7), 6); };
+  const hz = (x, y) => { const r = Math.hypot(x, y), a = Math.atan2(y, x) / TAU * N, n1 = nz(x / 34 + 9, y / 34), rr = r + (n1 - 0.5) * 22, step = 34, q = rr / step, f = q - Math.floor(q), t = (Math.floor(q) + d25Ease(clamp((f - 0.62) / 0.38, 0, 1))) * step; // broken terraces
+    const d = r < D25.HOLE ? D25_PITD + (D25.HOLE - r) * 4 : d25PitZ(lerp(rr, t, 0.75)); return -d + (nz(x / 13, y / 13 + 30) - 0.5) * 4.5 * clamp((R - r) / 60, 0, 1) - 3 * Math.pow(nz(a * 1.0, r / 90 + 7), 8); };
   for (let py = 0; py < C; py++) for (let px = 0; px < C; px++) { const X = (px + 0.5) * k - R, Y = (py + 0.5) * k - R; let y = Y, z = 0, d = 0; if (Math.hypot(X, Y) > R + 2) continue;
     for (; d < 150; d += 3) { y = Y - d * K; z = hz(X, y); if (-z <= d) break; }
-    const r = Math.hypot(X, y), nx = hz(X - 1.5, y) - hz(X + 1.5, y), ny = hz(X, y - 1.5) - hz(X, y + 1.5), l = Math.hypot(nx, ny, 3), lit = Math.max(0, (nx * S[0] + ny * S[1] + 3 * S[2]) / l), dp = clamp(-z / D25_PITD, 0, 3), m = nz(X / 21 + 3, y / 21 + 50) * 0.7 + nz(X / 5, y / 5) * 0.3, sh = (0.28 + 1.2 * Math.pow(lit, 1.6)) * (1 - 0.35 * Math.min(1, dp)) * (0.75 + 0.5 * nz(X / 2.3, y / 2.3)), i = (py * C + px) * 4, thr = clamp((D25.HOLE - r) / 26, 0, 1);
+    const r = Math.hypot(X, y), nx = hz(X - 1.5, y) - hz(X + 1.5, y), ny = hz(X, y - 1.5) - hz(X, y + 1.5), l = Math.hypot(nx, ny, 3), lit = Math.max(0, (nx * S[0] + ny * S[1] + 3 * S[2]) / l), dp = clamp(-z / D25_PITD, 0, 3), m = nz(X / 21 + 3, y / 21 + 50) * 0.7 + nz(X / 5, y / 5) * 0.3, sh = (0.42 + 1.0 * Math.pow(lit, 1.5)) * (1 - 0.35 * Math.min(1, dp)) * (0.75 + 0.5 * nz(X / 2.3, y / 2.3)), i = (py * C + px) * 4, thr = clamp((D25.HOLE - r) / 26, 0, 1);
     for (let c = 0; c < 3; c++) im.data[i + c] = clamp(lerp(lerp(c1[c], c0[c], m) * sh, [14, 7, 4][c], thr), 0, 255);
     const er = Math.hypot(X, Y); im.data[i + 3] = 255 * clamp((R - er - nz(X / 26 + 20, Y / 26) * 34) / 30, 0, 1); }
   g.putImageData(im, 0, 0); return (D25.pit = cv);
@@ -492,6 +499,7 @@ function d25Glow(gg, w, vis) {
       gg.save(); v25Up(gg, n.x, n.y, n.h); if (s.rot) gg.rotate(s.rot);
       const cv = pimg(d25File(n, op > 0.5)); if (cv && n.al > 0.5) { gg.globalCompositeOperation = 'destination-out'; gg.globalAlpha = 0.9; d25Blit(gg, cv, s, 1); gg.globalCompositeOperation = 'lighter'; } // nearer plates hide the glow behind them
       const im = pimg(d25File(n, op > 0.5) + '-g'); if (im) { gg.globalAlpha = clamp((n.part === 'head' ? 0.75 : 0.1 + 0.6 * n.gl + 0.35 * n.hal) * cool * n.al, 0, 1); d25Blit(gg, im, s, (im.naturalWidth || im.width) / (s.C * D25L.yaws)); }
+      if (n.br && !B.dead) { gg.save(); gg.scale(n.r * 0.95, n.r * 0.95); gg.globalAlpha = 0.8 * n.al; gg.fillStyle = '#ff8a2c'; d25CrackPath(gg, D25_GASH[(n.i + 7) % 3], 0.9, 0, 0); gg.fill(); gg.restore(); }
       gg.restore(); }
   }
   const sp = lightSprite('255,130,40'); for (const q of D25.DEB) if (q.e) { gg.save(); v25Up(gg, q.x, q.y, q.h); gg.globalAlpha = 0.3 * clamp(q.life * 2, 0, 1); gg.drawImage(sp, -q.s * 1.3, -q.s * 1.3, q.s * 2.6, q.s * 2.6); gg.restore(); }
