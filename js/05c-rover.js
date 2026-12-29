@@ -415,7 +415,7 @@ function drawRover(c) {
     if (!p.dead && d2(p.x, p.y, c.x, c.y) < 220 * 220) {
       bar(c.x, c.y - 48, 40, c.hp / c.maxHp, c.hp < c.maxHp * 0.3 ? '#ff5a3c' : '#4fc3ff');
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      const lb = 'DUSTJACK' + (c.near ? ' ' + usePrompt() + ' DRIVE' : ''); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineJoin = 'round'; ctx.strokeText(lb, c.x, c.y - 54); ctx.fillText(lb, c.x, c.y - 54);
+      const lb = 'DUSTJACK' + (c.near ? ' ' + usePrompt() + ' DRIVE' : ''); wLabel(lb, c.x, c.y - 54, '#bfe8ff');
     }
   }
 }

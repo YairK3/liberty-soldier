@@ -28,6 +28,8 @@
   max-width: 48vw; padding: 4px 10px; letter-spacing: .06em; box-shadow: 0 2px 6px #0006; z-index: 1;
 }
 #threatNote { top: 57px; border: 1px solid #f7905a; color: #ffdfbb; }
+#hud.boss #threatNote { margin-top: 48px; }
+#hud.boss #msg { margin-top: 48px; }
 #threatNote::before { content: '!'; margin-right: 7px; display: inline-block; background: #ffb14d; color: #191d23; text-shadow: none; padding: 0 5px; }
 #conditionNote { bottom: 16px; border-left: 3px solid #8ad6ff; color: #caeaff; left: auto; right: 16px; transform: none; max-width: min(42vw,360px); }
 #threatNote:empty, #conditionNote:empty { display: none; }

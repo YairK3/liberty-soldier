@@ -4,7 +4,7 @@
 const POD25 = { H: 1100, sx: 0.31, sy: 0.05, YEL: 'rgb(255,206,80)', BLU: 'rgb(90,180,255)', GRN: 'rgb(120,255,110)', JET: 170, TOP: 1e6 }; // H, sx, sy = S25K.pod (08g): fall height, lean per unit of height
 pl25Shadows('drawPodProp', 'drawPickup25', 'drawBeacon25', 'drawNade25', 'drawSample25', 'drawSampleDrop25', 'drawCache25', 'drawBlackbox25', 'drawMine25', 'drawPadTerm25', 'drawHeron25', 'drawJet25', 'drawFall25');
 function pods25Bio() { const d = G.world.pal.deco; return d === 'ash' ? 1 : d === 'frost' ? 2 : 0; }
-function pods25Text(s, x, y, z, col, px) { ctx.fillStyle = col; ctx.font = 'bold ' + (px || 11) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s, x, y + v25Lift(groundZ(x, y) + z)); }
+function pods25Text(s, x, y, z, col) { wLabel(s, x, y + v25Lift(groundZ(x, y) + z), col); }
 function pods25Ring(x, y, r, col, w) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(x, y + v25Lift(groundZ(x, y)), r, 0, TAU); ctx.stroke(); }
 
 /* ---------- falling pods ----------
@@ -73,8 +73,8 @@ function drawPickup25(pod) {
     if (pod.kind === 'supply') pl25Cell('kit-resupply', pod.used ? 1 : 0); else { top = pod.near ? 40 : 30; const id = pod.weap.id; pl25Cell('kit-case', (id === 'rocket' || id === 'tube' ? 2 : 0) + (pod.near ? 1 : 0)); }
     pl25End(); }
   if (sh || pod.recovery || pod.kind === 'supply') return; const d = pod.kind === 'weapon' && pod.weap.def;
-  if (d) pods25Text((d.w2 ? w2PodTxt(pod.weap, pod) : d.short + ' ' + (pod.weap.ammo + pod.weap.mags * d.mag)) + (pod.near && p.weapons[1] ? ' ' + usePrompt() : ''), pod.x, pod.y, top, '#bfe8ff');
-  else pods25Text(pod.pack.def.short + (pod.near && p.pack ? ' ' + usePrompt() : ''), pod.x, pod.y, top, '#bfe8ff');
+  if (d) pods25Text((d.w2 ? w2PodTxt(pod.weap, pod) : d.short + ' ' + (pod.weap.ammo + pod.weap.mags * d.mag)) + (pod.near && p.weapons[1] ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y, top, '#bfe8ff');
+  else pods25Text(pod.pack.def.short + (pod.near && p.pack ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y, top, '#bfe8ff');
 }
 /* ---------- stratagem beacons: footprint, ring and light column are drawn by drawBeacon ---------- */
 function pl25Beacon(b, hy) { if (!pl25Ok('kit-beacon')) return false; V25Q.add(v25Key(b.y + (b.stick ? b.stick.r + 1 : 0), hy), drawBeacon25, b, hy); }
@@ -121,7 +121,7 @@ function pl25Pad(e, on) {
 function pods25Down() { const s = G.shuttle; return !!s && s.h < 45; }
 function drawPadTerm25(tm, on) {
   pl25Begin(tm.x, tm.y, 0); PL25.ga = on ? (Math.sin(G.t * 4) > 0 ? 0.9 : 0.35) : 0.4; pl25Cell('ship-padterm', on ? 1 : 0); pl25End();
-  if (!PL25.shade && on && G.extractT < 0 && !G.shuttle) pods25Text('CALL EXTRACTION HERE', tm.x, tm.y, 50, '#ffd23c', 13);
+  if (!PL25.shade && on && G.extractT < 0 && !G.shuttle) pods25Text('CALL EXTRACTION HERE', tm.x, tm.y, 50, '#ffd23c');
 }
 /* ---------- what flies: the Heron and the strike jets, queued before the flush so their shadows lie under every body ---------- */
 function pl25Air() {

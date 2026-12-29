@@ -346,7 +346,7 @@ function outBullet(b) {
 }
 
 /* ---------- HUD, results, briefing ---------- */
-function outPoints(out) { for (const q of G.world.outposts || []) if (q.found && !q.done) out.push([q.x, q.y, OUT_DEF[q.k].col, outName(q).toUpperCase(), 0, 'out']); }
+function outPoints(out) { for (const q of G.world.outposts || []) if (q.found && !q.done) out.push([q.x, q.y, OUT_DEF[q.k].col, outName(q).toUpperCase(), 0, 'out', 'o' + q.k]); }
 function outRows() { const S = G.world && G.world.outposts; return S && S.length ? [['Enemy sites cleared', G.outDone || 0, '']] : []; }
 function outXp() { return G.outXp || 0; }
 function outBrief(objRow) {
@@ -363,14 +363,13 @@ function outBrief(objRow) {
 
 /* ---------- world drawing (from drawObjectives, under the bugs) ---------- */
 function outLabel(q, txt, dy, col) {
-  ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif';
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(txt, q.x, q.y + dy); ctx.fillStyle = col || OUT_DEF[q.k].col; ctx.fillText(txt, q.x, q.y + dy);
+  wLabel(txt, q.x, q.y + dy, col || OUT_DEF[q.k].col);
 }
 function outText(q, dd) { // a site's label and its colour; dd = squared distance to the soldier
   const p = G.player, nm = outName(q).toUpperCase(), near = dd < (OUT_DEF[q.k].solid + 42) ** 2;
-  if (q.k === 'fort') return [q.open ? nm + ' · LOOTED' : dd < 46 * 46 ? '[E] OPEN THE CRATE' : nm + ' · SUPPLY CRATE', q.open ? '#9aa2aa' : '#ffe08a'];
-  if (q.k === 'watch') return [q.off ? nm + ' · OFF' : d2(p.x, p.y, q.con.x, q.con.y) < 44 * 44 ? '[E] HACK THE CONSOLE' : near && !q.charge ? '[E] PLANT CHARGE' : nm + ' · SHOOT THE LAMP', OUT_DEF[q.k].col];
-  return [q.charge ? 'CHARGE SET · GET CLEAR' : near ? '[E] PLANT CHARGE' : nm + (q.k === 'aa' ? ' · NO JETS NEARBY' : ' · EXPLOSIVES'), OUT_DEF[q.k].col];
+  if (q.k === 'fort') return [q.open ? nm + ' · LOOTED' : dd < 46 * 46 ? usePrompt() + ' OPEN THE CRATE' : nm + ' · SUPPLY CRATE', q.open ? '#9aa2aa' : '#ffe08a'];
+  if (q.k === 'watch') return [q.off ? nm + ' · OFF' : d2(p.x, p.y, q.con.x, q.con.y) < 44 * 44 ? usePrompt() + ' HACK THE CONSOLE' : near && !q.charge ? usePrompt() + ' PLANT CHARGE' : nm + ' · SHOOT THE LAMP', OUT_DEF[q.k].col];
+  return [q.charge ? 'CHARGE SET · GET CLEAR' : near ? usePrompt() + ' PLANT CHARGE' : nm + (q.k === 'aa' ? ' · NO JETS NEARBY' : ' · EXPLOSIVES'), OUT_DEF[q.k].col];
 }
 function drawOutposts(vis) {
   const S = G.world.outposts; if (!S) return;

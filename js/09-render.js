@@ -237,7 +237,7 @@ function draw(dt) {
       ctx.beginPath(); ctx.arc(pod.x, pod.y, 24, 0, TAU); ctx.stroke();
       if (pod.weap.def.w2) drawW2Pod(pod);
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      if (!pod.recovery) ctx.fillText((pod.weap.def.w2 ? w2PodTxt(pod.weap, pod) : pod.weap.def.short + ' ' + (pod.weap.ammo + pod.weap.mags * pod.weap.def.mag)) + (pod.near && p.weapons[1] ? ' ' + usePrompt() : ''), pod.x, pod.y - 30);
+      if (!pod.recovery) wLabel((pod.weap.def.w2 ? w2PodTxt(pod.weap, pod) : pod.weap.def.short + ' ' + (pod.weap.ammo + pod.weap.mags * pod.weap.def.mag)) + (pod.near && p.weapons[1] ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y - 30, '#bfe8ff');
     } else if (pod.kind === 'pack') { // a backpack waiting to be picked up
       if (!paintPickup(pod)) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 8, pod.y - 6, 20, 18);
@@ -245,7 +245,7 @@ function draw(dt) {
       ctx.fillStyle = '#9fe8ff'; ctx.fillRect(pod.x - 4, pod.y - 3, 8, 3); }
       ctx.strokeStyle = 'rgba(79,195,255,' + (0.5 + 0.4 * Math.sin(G.t * 5)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(pod.x, pod.y, 22, 0, TAU); ctx.stroke();
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      if (!pod.recovery) ctx.fillText(pod.pack.def.short + (pod.near && p.pack ? ' ' + usePrompt() : ''), pod.x, pod.y - 28);
+      if (!pod.recovery) wLabel(pod.pack.def.short + (pod.near && p.pack ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y - 28, '#bfe8ff');
     } else if (pod.kind === 'supply') {
       if (!paintPickup(pod)) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(pod.x - 14, pod.y - 10, 32, 28);
@@ -441,6 +441,7 @@ function draw(dt) {
     else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); gearRun('screen', p); drawMarkers(); drawCrosshair(); }
     drawTacticalMap(dt);
   }
+  WL.n = 0; // world labels nobody drew this frame (09c-markers)
   if (GPU) GLX.present();
 }
 
@@ -807,7 +808,6 @@ function drawHitMarkers(dt, sx = 0, sy = 0) {
   ctx.globalAlpha = 1;
 }
 
-/* arrows at the screen edge pointing to objectives */
 /* stealth feedback over each bug, in screen space so the lighting doesn't dim it: yellow ? while suspicious, red ! when it spots you */
 /* danger lanes: where a winding-up charger/brute will run and where the titan's beam will sweep (screen space, above the lighting) */
 function drawTelegraphs() {
@@ -859,79 +859,9 @@ function drawBugAlerts() {
   }
   ctx.globalAlpha = 1;
 }
-/* screen rects of the HUD panels, so edge markers don't hide under them (refreshed a few times a second; the stratagem panel grows while Space is held) */
-const HUD_RECTS = { t: -1, list: [] };
-function hudRects() {
-  if (G.t - HUD_RECTS.t < 0.25 && HUD_RECTS.t >= 0) return HUD_RECTS.list;
-  HUD_RECTS.t = G.t; HUD_RECTS.list.length = 0;
-  for (const id of ['strat', 'wpn', 'mini', 'mission', 'objectives']) {
-    const el = $(id); if (!el) continue;
-    const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) HUD_RECTS.list.push(r);
-  }
-  return HUD_RECTS.list;
-}
 function walkFrame(ca, sa, f) { // where a ray from the screen centre meets the frame inset by f = [left, right, top, bottom]
   const tx = ca > 0 ? (VW - f[1] - VW / 2) / ca : ca < 0 ? (f[0] - VW / 2) / ca : 1e9, ty = sa > 0 ? (VH - f[3] - VH / 2) / sa : sa < 0 ? (f[2] - VH / 2) / sa : 1e9, t = Math.max(0, Math.min(tx, ty));
   return [VW / 2 + ca * t, VH / 2 + sa * t];
-}
-function drawMarkers() {
-  const w = G.world;
-  const pts = [];
-  if (G.phase === 'obj') {
-    for (const t of w.terminals) if (!t.done) pts.push([t.x, t.y, '#4fc3ff', 'UPLINK ' + t.label]);
-    for (const n of w.nests) if (!n.dead) pts.push([n.x, n.y, '#ff9a3a', nestTag()]);
-  } else {
-    const pad = w.extract, board = G.shuttle?.state === 'wait', call = G.extractT < 0 && !G.shuttle;
-    pts.push([call ? pad.term.x : board ? pad.x - 79 : pad.x, call ? pad.term.y : pad.y, '#ffd23c', board ? 'BOARD RAMP' : call ? 'PAD TERMINAL' : 'EXTRACT']);
-  }
-  for (const b of G.beacons) if (b.landed) pts.push([b.x, b.y, 'rgb(' + catRgb(b.c) + ')', '']);
-  if (w.tower && !w.tower.dead) pts.push([w.tower.x, w.tower.y, '#ff6a3a', 'SPORE TOWER']);
-  if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) pts.push([w.blackbox.x, w.blackbox.y, '#ffd23c', 'BLACK BOX']);
-  for (const q of objPoints()) pts.push(q.slice(0, 4));
-  for (const sd of G.sampleDrops) pts.push([sd.x, sd.y, '#7dff8a', 'SAMPLES']);
-  for (const pod of G.pods) if (pod.recovery) pts.push([pod.x, pod.y, '#8fdcff', 'GEAR']);
-  const p = G.player;
-  // keep markers inside a frame that leaves room for the compass on top and the weapon panel at the bottom
-  const mL = 40, mR = 40, mT = coloEngaged() ? 116 : 74, mB = 46; // 04i: clear the boss bar
-  ctx.font = '600 9.5px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-  for (const q of pts) q.push(Math.hypot(q[0] - p.x, q[1] - p.y)); // nearest first, so it keeps its label when two crowd together
-  pts.sort((a, b) => a[4] - b[4]);
-  const boxes = [];
-  let nestLbl = false; // only the nearest off-screen nest gets a label; the others keep their arrow (8 nest labels drowned the screen edge)
-  for (const [x, y, col, label] of pts) {
-    const sx = w2sx(x), sy = w2sy(y, groundZ(x, y));
-    if (sx > 30 && sx < VW - 30 && sy > 30 && sy < VH - 30) continue;
-    const a = Math.atan2(sy - VH / 2, sx - VW / 2), ca = Math.cos(a), sa = Math.sin(a);
-    // walk out from the centre to the frame edge; if that spot is under a HUD panel, pull one side of the frame in past the panel
-    // (the side or the top/bottom, whichever moves the marker less) and walk again
-    let f = [mL, mR, mT, mB], e = walkFrame(ca, sa, f);
-    for (let it = 0; it < 4; it++) {
-      const o = hudRects().find(r => e[0] > r.left - 22 && e[0] < r.right + 22 && e[1] > r.top - 18 && e[1] < r.bottom + 18); if (!o) break;
-      const side = f.slice(), vert = f.slice();
-      if (ca < 0) side[0] = o.right + 34; else side[1] = VW - o.left + 34;
-      if (sa < 0) vert[2] = o.bottom + 30; else vert[3] = VH - o.top + 30;
-      let best = null, bd = 1e9;
-      for (const g of [side, vert]) {
-        if (g[0] > VW / 2 - 30 || g[1] > VW / 2 - 30 || g[2] > VH / 2 - 30 || g[3] > VH / 2 - 30) continue; // would cross the middle
-        const q = walkFrame(ca, sa, g), d = Math.hypot(q[0] - e[0], q[1] - e[1]); if (d < bd) { bd = d; best = [g, q]; }
-      }
-      if (!best) break; // panels everywhere (tiny window): keep this spot
-      f = best[0]; e = best[1];
-    }
-    const ex = e[0], ey = e[1];
-    const dist = Math.round(Math.hypot(x - p.x, y - p.y) / 10);
-    ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.scale(0.62, 0.62); // smaller, quieter callouts
-    ctx.globalAlpha = 0.72; ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-5, -9); ctx.lineTo(-1, 0); ctx.lineTo(-5, 9); ctx.closePath(); ctx.stroke(); ctx.fill();
-    ctx.restore();
-    if (label === 'NEST' || label === 'FAB') { if (nestLbl) continue; nestLbl = true; }
-    const txt = (label ? label + ' ' : '') + dist + 'm', lx = ex - ca * 22, ly = ey - sa * 18 + 4, tw = ctx.measureText(txt).width;
-    if (boxes.some(b => Math.abs(b[0] - lx) < (b[2] + tw) / 2 + 8 && Math.abs(b[1] - ly) < 17)) continue; // the arrow stays, the crowded label goes
-    boxes.push([lx, ly, tw]);
-    ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,14,20,.42)'; ctx.fillRect(lx - tw / 2 - 4, ly - 9.5, tw + 8, 13);
-    ctx.globalAlpha = 0.55; ctx.fillStyle = col; ctx.fillRect(lx - tw / 2 - 4, ly - 9.5, 1.5, 13);
-    ctx.globalAlpha = 0.72; ctx.fillText(txt, lx, ly); ctx.globalAlpha = 1;
-  }
 }
 /* crosshair: blooms with recoil; a ring around it shows the magazine (red when low) or the reload filling up */
 function drawCrosshair() {
