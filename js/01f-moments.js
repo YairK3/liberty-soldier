@@ -175,7 +175,7 @@
     for (let i = 0; i < (P.when || []).length; i++) {
       const [test, s, o] = P.when[i], on = !!test(B), was = S.on[i]; S.on[i] = on; if (!on || was || now < (S.at[i] || 0)) continue;
       if (o && o.skip && !S.opened) { S.opened = true; continue; } S.at[i] = now + (o && o.wait || .1);
-      const at = o && o.at ? o.at(B) : v; if (o && o.fit) { FIT[0] = s[0]; FIT[1] = s[1]; FIT[2] = (o.len || TELL) / Math.max(.15, o.fit(B)); start('motell', FIT, at); S.hurtT = Math.max(S.hurtT, now + o.fit(B)); /* nothing talks over a warning */ } else start(o && o.rank || 'mogiant', s, at);
+      const at = o && o.at ? o.at(B) : v; if (o && o.fit) { FIT[0] = s[0]; FIT[1] = s[1]; FIT[2] = (o.len || TELL) / Math.max(.15, o.fit(B)); start('motell', FIT, at); S.hurtT = Math.max(S.hurtT, now + o.fit(B) + 1); /* nothing talks over a warning */ } else start(o && o.rank || 'mogiant', s, at);
       S.idleT = Math.max(S.idleT, now + 1.2);
     }
     if (P.feet && B.feet) for (let i = 0; i < B.feet.length; i++) { const f = B.feet[i], up = f.t > 0; if (up && !S.feet[i]) start('mostep', P.feet.lift, f); S.feet[i] = up; }
