@@ -504,7 +504,7 @@ const TUT_STEPS = [
       t.targets = [tutTarget(48, 0)].filter(Boolean); msg('Press V to melee it', '#ffd23c'); return !t.targets.length;
     } },
   { text: () => 'Reload: <kbd>R</kbd>', done: t => G.player.reloadT > 0 || t.reloaded || curWeapon().ammo === curWeapon().def.mag },
-  { text: () => 'Grenade: <kbd>G</kbd>', done: t => G.player.nades < t.nades0 },
+  { text: () => 'Grenade: <kbd>G</kbd> · hold it to aim', done: t => G.player.nades < t.nades0 },
   { text: () => { const c = tutCallin(); return 'Stratagem: ' + (SAVE.acc.sticky ? 'tap' : 'hold') + ' <kbd>Space</kbd>, type <span class="code">' + arrowsHtml(c.code) + '</span> (' + c.name + ')'; },
     start: () => { // loan a fresh non-offensive code even on a strike-only loadout
       G.active = [CALLIN_BY_ID.resupply, ...G.active.filter(c => c.id !== 'resupply')];

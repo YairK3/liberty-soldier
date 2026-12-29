@@ -54,6 +54,7 @@ function decal(x, y, r, color, kind) {
   if ((kind === 2 || kind === 4) && G.world && G.world.scars) { addScar({ x, y, r, k: kind, rot: Math.random() * TAU, t0: G.t }); return SCAR_DUMMY; } // lasting, baked into the ground tiles
   const d = DECALS[decalIdx]; decalIdx = (decalIdx + 1) % DECALS.length;
   d.on = true; d.x = x; d.y = y; d.r = r; d.color = color; d.kind = kind || 0; d.rot = Math.random() * TAU; d.t0 = G.t; d.vx = 0; d.vy = 0; d.spin = 0; d.z = 0; d.body = 0; d.big = false;
+  d.s0 = G.t; d.dg = null; d.flat = d.trod = false; // corpses: 04n-kills
   return d;
 }
 /* a kill shoves the corpse along the killing blow: it slides (and spins a little) and settles in ~0.3 s. Drawn by corpseOff (07-art). */
@@ -131,7 +132,7 @@ function usePack() {
     const l = Math.hypot(mx, my), a = l > 0 ? Math.atan2(my, mx) : p.ang;
     p.jumpT = p.jumpMax = 0.55; p.jvx = Math.cos(a) * k.def.dist / 0.55; p.jvy = Math.sin(a) * k.def.dist / 0.55; k.cd = k.def.cd; p.diveT = 0; p.proneT = 0; // a reload in progress keeps going
     for (let i = 0; i < 10; i++) { const q = part(p.x, p.y, rand(-80, 80), rand(-80, 80), 0.8, 9, 'rgba(160,150,140,.4)', 0.92, 16); q.kind = 3; }
-    AU.play('jump'); addLight(p.x, p.y, 200, '255,170,90', 0.2, 1);
+    diveJumpGo(p); AU.play('jump'); addLight(p.x, p.y, 200, '255,170,90', 0.2, 1);
   } else if (k.id === 'supplypack') {
     if (k.charges <= 0) { msg('Supply pack empty', '#ff9a3a'); AU.play('err'); return; }
     const need = p.weapons.some(w => reserveGain(w, 1)) || p.nades < maxNades() || p.stims < maxStims();
@@ -161,8 +162,8 @@ function startReload() {
   if (w.def.w2) { w2StartReload(p, w); return; } // support weapons with their own reloads (04e-weapons2)
   if (w.def.gearReload && w.def.gearReload(p, w)) return; // gear packs (02c): a weapon's own R
   if (p.reloadT > 0 || p.dead || w.ammo >= w.def.mag || w.mags <= 0) return;
+  if (gunResume(p, w)) return; // the rest of a reload that was cut short (04n-gun)
   p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1) * (armourHas('hands') ? 0.75 : 1) * gearMul('reload', p, w) * (injured('arm') ? INJ.armReload : 1); AU.play('reload', w.id); if (w.def.mag > 1) bark('reload'); // single-shot weapons reload every shot: no bark spam
-  if (w.def.mag > 1) { const md = decal(p.x + rand(-6, 6), p.y + rand(-6, 6), 3, '#25272b', 6); md.rot = p.ang + rand(-1, 1); } // the old magazine drops, with whatever was left in it
   if (G.tut) G.tut.reloaded = true;
 }
 /* slots: 0 primary, 1 support, 2 sidearm. Q / wheel toggle primary and support (sidearm if there's no support); from the sidearm they go back. 3 again goes back too. */
@@ -179,64 +180,17 @@ function throwGrenade() {
   const p = G.player;
   if (p.dead || p.dropT > 0 || p.nades <= 0) return;
   if (THROWABLES[nadeId()].throw && THROWABLES[nadeId()].throw(p)) return; // gear packs (02c): thrown its own way
-  p.nades--;
-  const m = aimPoint(320 * gearMul('throw', p));
-  const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 1;
-  const k = nadeId();
-  G.nades.push({ x: p.x, y: p.y, sx: p.x, sy: p.y, tx: m.x, ty: m.y, t: 0, flight: 0.25 + d / 700, fuse: THROWABLES[k].fuse || (k === 'contact' ? 9 : k === 'frag' ? 1.6 : 1.1), k });
-  if (G.world.h25) nadeThrow(G.nades[G.nades.length - 1]); // 2.5D: a real arc over the terrain (04k)
-  AU.play('nade');
+  p.nades--; const t = thrTarget(p); thrGo(p, t.x, t.y); // 04n-throw
 }
 function useStim() {
   const p = G.player;
   if (p.dead || p.stims <= 0 || (p.hp >= 100 && !(hasModule('medical') && p.stam < 1) && !injNeedsStim(p))) return; // with the Medical Bay a stim at full health still refills stamina; a stim also fixes hurt limbs and bleeding
-  p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); if (hasModule('medical')) p.stam = 1; injStim(p); if (hasBooster('rush')) { p.rushT = 6; p.stam = 1; } // Adrenal Dose booster (06e)
+  p.stims--; p.healT = 1; G.stat.stim = 0.9; AU.play('stim'); blaStim(p); if (hasModule('medical')) p.stam = 1; injStim(p); if (hasBooster('rush')) { p.rushT = 6; p.stam = 1; } // Adrenal Dose booster (06e)
   burst(p.x, p.y, 12, '#7dff8a', 80, 0.6, 3);
 }
-/* melee: V or middle mouse. Hits every alien in an arc in front of the soldier. */
-const MELEE_HITS = [];
-function meleeAttack() {
-  const p = G.player;
-  if (p.dead || p.dropT > 0 || p.meleeT > 0 || G.menu.open) return;
-  const m = MELEE[SAVE.melee] || MELEE.knife;
-  if (m.attack && m.attack(p, m)) return; // gear packs (02c)
-  p.meleeT = m.cd; p.swing = 0.2; p.swingSide = -p.swingSide;
-  MELEE_HITS.length = 0;
-  queryAliens(p.x, p.y, m.range + p.r + ALIEN_REACH); // hit test is d < range + a.r + p.r
-  for (let n = 0; n < nearN; n++) {
-    const a = G.aliens[NEAR[n]];
-    if (a.hp <= 0 || a.emerge > 0 || a.under) continue;
-    const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
-    if (d > m.range + a.r + p.r || (G.world.h25 && !s25Reach(a))) continue; // 2.5D: not up or down a cliff (04l)
-    if (d > a.r + 6 && Math.abs(angDiff(p.ang, Math.atan2(dy, dx))) > m.arc / 2) continue;
-    MELEE_HITS.push(a);
-  }
-  if (G.tut && MELEE_HITS.some(a => a.tut)) G.tut.melee = (G.tut.melee || 0) + 1; // the tutorial's melee step wants a hit on its target
-  let tdN = 0;
-  for (const a of MELEE_HITS) { // act after the NEAR loop (damageAlien never queries, but keep the rule)
-    if (tryTakedown(a, p)) { tdN++; continue; } // an unaware bug: silent takedown (04i-stealth)
-    const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
-    const mk = damageAlien(a, m.dmg, dx / d * m.knock, dy / d * m.knock, false, m.pen);
-    if (a.hp > 0 && m.stun && mk !== 'bounce') { /* a punch that bounces off armour doesn't daze */ a.stun = Math.max(a.stun || 0, m.stun); a.vx = dx / d * m.knock * 0.4; a.vy = dy / d * m.knock * 0.4; }
-    if (m.hit) m.hit(a, p, mk); // gear packs (02c)
-    burst(a.x - dx / d * a.r, a.y - dy / d * a.r, 6, SAVE.melee === 'fists' ? '#fff1c0' : a.d.color, 120, 0.25, 2.5);
-  }
-  if (tdN && tdN === MELEE_HITS.length) return; // a clean takedown makes no other sound
-  AU.play(MELEE_HITS.length ? m.sound || (SAVE.melee === 'fists' ? 'punch' : 'slash') : 'swing');
-  if (MELEE_HITS.length) G.shake = Math.max(G.shake, SAVE.melee === 'fists' ? 3 : 2);
-}
+/* melee: meleeAttack() and melStep() are in 04n-melee */
 
-/* dive: C or Ctrl. 0.45 s forward at 1.6x, then 0.35 s getting up; costs 25% stamina */
-function startDive() {
-  const p = G.player;
-  if (p.dead || p.dropT > 0 || p.jumpT > 0 || p.diveT > 0 || p.proneT > 0 || p.ragT > 0 || p.stam < 0.25 || G.menu.open || G.termPanel) return;
-  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
-  if (!mx && !my) { mx = Math.cos(p.ang); my = Math.sin(p.ang); }
-  const l = Math.hypot(mx, my) || 1;
-  const dl = injured('leg') ? INJ.legDive : 1; // a hurt leg: a short dive
-  p.stam -= 0.25; p.diveA = Math.atan2(my, mx); p.dvx = mx / l * 165 * 1.6 * dl; p.dvy = my / l * 165 * 1.6 * dl; p.diveT = 0.45;
-  AU.play('swing');
-}
+/* dive: startDive() in 04n-dive.js */
 
 /* the point the player is aiming at, clamped to maxD from the player */
 function aimPoint(maxD) {
@@ -250,8 +204,7 @@ function aimPoint(maxD) {
 }
 
 const HITDIR = [];
-for (let i = 0; i < 4; i++) HITDIR.push({ ang: 0, t: 0 });
-let hitIdx = 0;
+for (let i = 0; i < 4; i++) HITDIR.push({ ang: 0, t: 0, max: 1, age: 0, amt: 0, x: 0, y: 0 }); // filled by aimHurt (04n-aim)
 function hurtPlayer(dmg, quiet, sx, sy, cause) {
   const p = G.player;
   if (p.dead || p.inv > 0 || p.dropT > 0 || G.state !== 'play' || G.result) return;
@@ -270,14 +223,14 @@ function hurtPlayer(dmg, quiet, sx, sy, cause) {
     const ab = Math.min(k.sh, dmg); k.sh -= ab; dmg -= ab; k.shT = k.def.delay; k.hitT = 0.15;
     COMBAT.damage(p, src, 0, ab);
     if (k.sh <= 0) { p.shieldLostT = G.time + 1.25; msg('Shield down!', '#4fc3ff'); AU.play('shieldbreak'); }
-    if (dmg <= 0) { if (!quiet) AU.play('shieldhit'); return; }
+    if (dmg <= 0) { if (!quiet) { AU.play('shieldhit'); blaHit(p, ab, sx, sy, src, true); } return; }
   }
   const hpBefore = p.hp;
   p.hp -= dmg; p.calmT = 0; G.lastHit = src;
   COMBAT.damage(p, src, Math.min(hpBefore, dmg));
   if (hpBefore >= 35 && p.hp < 35 && p.hp > 0) bark('lowhp'); p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
-  if (!quiet) { G.shake = Math.max(G.shake, clamp(4 + dmg * 0.25, 3, 14)); AU.play('hurt'); burst(p.x, p.y, 6, '#d33', 90, 0.4, 3); if (dmg >= 30) AU.muffle(0.4); }
-  if (sx != null) { const h = HITDIR[hitIdx]; hitIdx = (hitIdx + 1) % HITDIR.length; h.ang = Math.atan2(sy - p.y, sx - p.x); h.t = 0.8; }
+  if (!quiet) { blaHit(p, dmg, sx, sy, src); /* 04n-blast */ AU.play('hurt'); burst(p.x, p.y, 6, '#d33', 90, 0.4, 3); if (dmg >= 30) AU.muffle(0.4); }
+  if (sx != null) aimHurt(sx, sy, dmg);
   gearRun('hurtDone', p, hpBefore - p.hp, quiet);
   if (p.hp <= 0 && !gearAny('lethal', p)) killPlayer(); // gear packs (02c): true = saved, and the hook has set p.hp above 0
 }
@@ -331,14 +284,9 @@ function jumpStomp(p) { // landing a jump knocks small bugs away and stuns them,
   }
   G.booms.push({ x: p.x, y: p.y, r: 60, t: 0.05, max: 0.35, color: '255,200,140', stun: 1 }); G.shake = Math.max(G.shake, 4);
 }
-function footprint(p) { // boot prints every 26 units walked, stamped into the ground for good
-  if (p.fpX == null || d2(p.x, p.y, p.fpX, p.fpY) > 80 * 80) { p.fpX = p.x; p.fpY = p.y; return; }
-  const dx = p.x - p.fpX, dy = p.y - p.fpY;
-  if (dx * dx + dy * dy < 26 * 26) return;
-  const a = Math.atan2(dy, dx), sd = (p.fpS = -(p.fpS || 1)) * 3.5, frost = G.world.pal.deco === 'frost';
-  const tf = typeof terrFoot === 'function' ? terrFoot(p) : null; // mud and deep snow leave deeper prints, water none (06e)
-  if (tf !== false) addScar({ x: p.x - Math.sin(a) * sd, y: p.y + Math.cos(a) * sd, r: tf ? tf.r : 5, k: 5, rot: a, t0: G.t, c: tf ? tf.c : frost ? 'rgba(62,78,104,.5)' : 'rgba(26,16,8,.32)' });
-  p.fpX = p.x; p.fpY = p.y;
+function footprint(p, x, y, a, r) { // a boot print under each footfall (04n-move), stamped into the ground for good
+  const frost = G.world.pal.deco === 'frost', tf = typeof terrFoot === 'function' ? terrFoot(p) : null; // mud and deep snow leave deeper prints, water none (06e)
+  if (tf !== false) addScar({ x, y, r: tf ? tf.r : r || 5, k: 5, rot: a, t0: G.t, c: tf ? tf.c : frost ? 'rgba(62,78,104,.5)' : 'rgba(26,16,8,.32)' });
 }
 function updatePlayer(dt) {
   const p = G.player;
@@ -365,43 +313,39 @@ function updatePlayer(dt) {
     return;
   }
   p.inv = Math.max(0, p.inv - dt);
+  thrUpdate(p, dt); // winding up a grenade, the throwing arm (04n-throw)
+  gunTick(p, dt); // the gun in his hands: recoil, reload and swap motion, trigger memory, barrel heat (04n-gun)
   w2Tick(p, dt); // charge cool-downs, beam heat, spent tubes (04e-weapons2)
   { const mu = CM.mute; if (mu) for (const k in mu) if (!keys[k]) delete mu[k]; } // un-mute released code keys before any branch: the walker, rover and gun seats return early, and a key left muted there stopped them moving that way
   if (p.mech && pilotWalker(p, dt)) return; // piloting the walker: its own movement and weapons
   if (p.car && driveRover(p, dt)) return; // driving the rover (05c-rover)
   if (p.emp && manEmplace(p, dt)) return; // manning an emplacement (05c-emplace)
   if (p.pack) updatePack(p, dt);
+  moveRest(p, dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
-  p.meleeT = Math.max(0, p.meleeT - dt); p.swing = Math.max(0, p.swing - dt); p.climbT = Math.max(0, (p.climbT || 0) - dt);
-  if (p.hp < 35) { p.heartT = (p.heartT || 0) - dt; if (p.heartT <= 0) { p.heartT = 0.9; AU.play('heart'); } }
+  melStep(p, dt); p.climbT = Math.max(0, (p.climbT || 0) - dt);
   if (p.healT > 0) { p.healT -= dt; p.hp = Math.min(100, p.hp + 100 * dt); }
   updateInjury(p, dt); // limb injuries: aim sway, bleeding (04c-injury)
+  blaHurt(p, dt); // how a hit moves him, the heartbeat, getting up after a fling (04n-blast)
 
   // aim
-  { const m = screenToWorld(mouse.sx, mouse.sy); p.ang = closeAim(p,m) + (p.sway || 0); }
+  { const m = screenToWorld(mouse.sx, mouse.sy); p.sway *= 1 - AIMK.sway * AIM.k; p.ang = closeAim(p,m) + (p.sway || 0); aimLook(p, dt); } // 04n-aim: steady aim, the line of fire
 
-  // ragdoll (flung by a blast), dive and getting up: no other actions
+  diveTick(p, dt); // early dive presses, perfect dodge, the dive's pose (04n-dive)
+  // ragdoll (flung by a blast): no other actions
   if (p.ragT > 0) {
-    if (G.world.h25) { ragStep25(p, dt); return; } // 2.5D: flung through the air, off ledges too (04k)
-    p.ragT -= dt; p.ragAng += p.spin * dt; p.x += p.rvx * dt; p.y += p.rvy * dt;
-    const f = Math.pow(0.03, dt); p.rvx *= f; p.rvy *= f; p.vx = p.vy = 0; pushOut(p, p.r, 380);
-    if (p.ragT <= 0) for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 1, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; }
+    if (blaRolling(p, dt)) return; // rolling out of the fall (04n-blast)
+    if (G.world.h25) ragStep25(p, dt); else blaRag(p, dt); // flung through the air: over real ground, off ledges too (04k), or the flat arc (04n-blast)
     return;
   }
   if (G.world.h25 && p.z > 0 && p.jumpT <= 0) { h25Fall(p, dt); if (p.dead) return; } // 2.5D: falling after a dive off an edge (04m)
-  if (p.reloadT > 0 && (p.diveT > 0 || p.jumpT > 0 || p.proneT > 0) && curWeapon().def.w2) w2ReloadTick(p, curWeapon(), dt);
-  else if (p.reloadT > 0 && (p.diveT > 0 || p.jumpT > 0 || p.proneT > 0)) { p.reloadT -= dt; if (p.reloadT <= 0) { const rw = curWeapon(); rw.ammo = rw.def.mag; if (!rw.def.inf) rw.mags--; p.reloadT = 0; } } // reloading carries on through dives and jumps
-  if (p.diveT > 0) {
-    p.diveT -= dt; moveOnFoot(p,p.dvx * dt,p.dvy * dt,false); p.vx = p.dvx * 0.3; p.vy = p.dvy * 0.3;
-    if (p.diveT <= 0) { p.proneT = 0.35; for (let i = 0; i < 6; i++) { const q = part(p.x, p.y, rand(-70, 70), rand(-70, 70), 0.8, 7, 'rgba(150,130,110,.4)', 0.92, 12); q.kind = 3; } }
-    return;
-  }
-  if (p.proneT > 0) { p.proneT -= dt; p.vx *= 0.8; p.vy *= 0.8; return; }
+  if (p.diveT > 0 || p.proneT > 0) { diveStep(p, dt); return; } // diving, prone, rolling out, getting up (04n-dive)
   if (p.jumpT > 0) { // jump pack: flies over bugs and rocks, lands where it can
+    diveReload(p, dt);
     if (G.world.h25) jumpStep25(p, dt); // 2.5D: up onto ledges and down again (04k)
     else { p.jumpT -= dt; p.x += p.jvx * dt; p.y += p.jvy * dt; p.vx = p.jvx * 0.2; p.vy = p.jvy * 0.2; }
     if (Math.random() < dt * 40) part(p.x - p.jvx * 0.02, p.y - p.jvy * 0.02 + 6, rand(-30, 30), rand(10, 60), 0.3, rand(3, 5), Math.random() < 0.5 ? '#ffb04a' : '#ffe08a', 0.9);
-    if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('jumpland'); jumpStomp(p); }
+    if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('jumpland'); jumpStomp(p); diveJumpLand(p); }
     return;
   }
 
@@ -420,7 +364,7 @@ function updatePlayer(dt) {
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
   const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && len > 0.1;
-  const wantFire = mouse.down && !mouse.consumed && !G.menu.ready && !G.menu.open && p.reloadT <= 0 && !(carrying() && !curWeapon().def.oneHand); // pulling the trigger ends a sprint
+  const wantFire = thrAiming() || gunWants(p) && !G.menu.ready && !G.menu.open && p.reloadT <= 0 && !(carrying() && !curWeapon().def.oneHand); // pulling the trigger ends a sprint
   p.sneak = !!(keys.AltLeft || keys.AltRight); // Alt: sneak (04i-stealth)
   if (p.stam <= 0.02) p.windDown = true;
   else if (p.stam >= 0.20) p.windDown = false; // stop the one-frame sprint/recovery loop at exhaustion
@@ -429,13 +373,13 @@ function updatePlayer(dt) {
   if (p.sprint) p.stam = Math.max(0, p.stam - dt * (lungs ? 0.18 : 0.28) * (injured('leg') ? 1.6 : 1)); else p.stam = Math.min(1, p.stam + dt * (len > 0.1 ? 0.12 : 0.22) * (lungs ? 1.4 : 1) * heat * envStam() * armourWt().stam);
   const wcur = curWeapon(), held = carrying();
   const slow = (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 && !hasBooster('surefoot') ? 0.55 : 1) * (typeof terrSpeed === 'function' ? terrSpeed(p) : 1) * (G.world.h25 ? h25SlopeMul(p.x, p.y, mx, my) : 1); // 2.5D: slopes (04m)
-  const sp = 165 * (p.sprint ? (injured('leg') ? INJ.legSprint : 1.55) : p.sneak ? STEALTH.sneakSpd : 1) * slow * injSpeed(p, slow) * armourWt().spd * gearMul('speed', p); // a hurt leg limps (capped against the other slows)
-  const k = 1 - Math.exp(-dt * 14);
-  p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
-  moveOnFoot(p, (p.vx + WX.px) * dt, (p.vy + WX.py) * dt, len > 0.1);
-  footprint(p);
-  p.walk += Math.hypot(p.vx, p.vy) * dt * 0.06;
+  const sp = 165 * (p.sprint ? (injured('leg') ? INJ.legSprint : 1.55) : p.sneak ? STEALTH.sneakSpd : 1) * slow * injSpeed(p, slow) * armourWt().spd * gearMul('speed', p) * aimWalk(); // a hurt leg limps (capped against the other slows)
+  moveWalk(p, mx, my, sp, dt); // velocity, the step, feet and lean (04n-move)
 
+  gunStep(p, dt, held);
+}
+/* the gun in hand, one step: from updatePlayer on his feet, from diveStep (04n-dive) while he slides or lies prone */
+function gunStep(p, dt, held) {
   // weapon
   const w = curWeapon(), d = w.def;
   if (d.w2) { w2Fire(p, w, d, dt, held); return; } // charge cannon, tubes, autocannon, heat beam (04e-weapons2)
@@ -446,11 +390,9 @@ function updatePlayer(dt) {
     p.reloadT -= dt;
     if (p.reloadT <= 0) { w.ammo = d.mag; if (!d.inf) w.mags--; p.reloadT = 0; }
   } else {
-    const trig = mouse.down && !mouse.consumed && !(held && !d.oneHand);
-    if (!mouse.down) p.trigLock = false;
+    const trig = gunTrig() && !(held && !d.oneHand);
+    if (!mouse.down || GUN.tap > 0) p.trigLock = false;
     const firing = d.burst ? p.burstN > 0 || (trig && !p.trigLock) : trig; // burst weapons: one burst per click
-    if (!firing && (p.heat || 0) > 4 && Math.random() < dt * 12) { const q = part(p.x + Math.cos(p.ang) * 24, p.y + Math.sin(p.ang) * 24, rand(-10, 10), -rand(10, 30), 0.9, 3, 'rgba(190,190,190,.35)', 0.95, 8); q.kind = 3; } // muzzle smoke after a burst
-    if (!firing) p.heat = Math.max(0, (p.heat || 0) - dt * 6);
     if (firing && !G.menu.ready && !G.menu.open && !p.sprint && p.fireT <= 0) {
       if (w.ammo > 0) {
         w.ammo--; COMBAT.lowMag(w); p.fireT = d.rate;
@@ -459,7 +401,7 @@ function updatePlayer(dt) {
         let a = p.ang;
         if (d.arc) { fireArc(p, d, mx2, my2); G.shots++; }
         else for (let pi = 0; pi < (d.pellets || 1); pi++) { // the scattergun fires several pellets
-          a = p.ang + (Math.random() - 0.5) * d.spread * (injured('arm') ? INJ.armSpread : 1) * gearMul('spread', p, w);
+          a = p.ang + aimOff(d);
           const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : d.pellets ? rand(0.85, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
           if (nb && d.blast) { nb.src = 'your ' + d.name; armAt(nb, mx2, my2, d.blast.r + 20, d.range); } // explosive rounds burst at the crosshair
           if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; nb.impact = d.impact || 0; if (d.pierce) nb.hits = []; nb.pb = 16; nb.att = p.cur === 0; nb.loud = !d.flame && !gunSuppressed(d); if (d.shot) d.shot(nb, p, w); } // pb: also checks the 16 units between the body and the muzzle
@@ -467,19 +409,13 @@ function updatePlayer(dt) {
         }
         if (d.flame) part(mx2, my2, Math.cos(a) * 60, Math.sin(a) * 60, 0.06, 6, '#ffd27a', 0.8); else muzzleFx(mx2, my2, p.ang, d.blast || d.pierce || d.pellets, null, muzzleKind(d));
         if (d.flame || d.pierce || !fx2On()) addLight(mx2, my2, d.flame ? 110 : d.pierce ? 240 : 190, d.flame ? '255,140,60' : d.pierce ? '150,225,255' : '255,200,120', d.flame ? 0.08 : 0.06, d.flame ? 1 : 1.3);
-        if (!d.flame && !d.blast) { // ejected shell casing
-          const ea = p.ang + Math.PI / 2 + rand(-0.3, 0.3);
-          brass(p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, ea, d.pellets ? 3.2 : d.pierce ? 3 : 2.4, d.pellets ? '#b8342a' : null);
-        }
         if (d.backblast) { for (let i = 0; i < 6; i++) part(p.x - Math.cos(p.ang) * 14, p.y - Math.sin(p.ang) * 14, -Math.cos(p.ang + rand(-0.5, 0.5)) * 120, -Math.sin(p.ang + rand(-0.5, 0.5)) * 120, 0.5, 6, 'rgba(200,200,200,.6)', 0.9, 14); }
-        G.shake = Math.max(G.shake, d.backblast || d.pierce ? 5 : d.flame ? 0.5 : 1.5);
-        G.kick.x -= Math.cos(p.ang) * (d.recoil || 0); G.kick.y -= Math.sin(p.ang) * (d.recoil || 0); G.bloom = Math.min(injured('arm') ? 20 : 14, G.bloom + (d.recoil || 0) * (injured('arm') ? 1.6 : 0.9) + (injured('arm') ? 1.5 : 0)); p.heat = (p.heat || 0) + 1; // recoil
-        const kick = d.backblast || d.pierce ? 120 : d.flame ? 1 : 8; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
+        gunKick(p, w); // recoil, push, camera, spread, casing (04n-gun)
         if (d.flame) AU.loop('flame'); else AU.play(d.sound);
         recordShot((d.noise || (d.flame ? 220 : d.blast || d.backblast ? 520 : d.pierce ? 480 : d.oneHand ? 300 : 380)) * (hasModule('scramblers', 3) ? 0.7 : 1), p, d); // bugs hear gunfire and see the flash (04i)
         if (w.ammo === 0 && w.mags > 0) startReload();
       } else if (w.mags > 0) startReload();
-      else { AU.play('empty'); p.fireT = 0.3; if (p.cur !== 2) { const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); } } // fall back to the primary, then the sidearm
+      else { AU.play('empty'); gunDry(); p.fireT = 0.3; if (p.cur !== 2) { const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); } } // fall back to the primary, then the sidearm
     }
   }
 }
@@ -487,7 +423,7 @@ function updatePlayer(dt) {
 /* a thrown grenade goes off, by type (THROWABLES). Armory T3 widens the blasts 30%. */
 function nadeBlast(n) {
   const k = n.k || 'frag', wide = hasModule('armory', 3) ? 1.3 : 1;
-  const prior = G.blastSrc; G.blastSrc = 'your ' + (THROWABLES[k]?.name || 'grenade');
+  const k0 = G.kills, prior = G.blastSrc; G.blastSrc = 'your ' + (THROWABLES[k]?.name || 'grenade');
   if (THROWABLES[k]?.blast) { THROWABLES[k].blast(n, wide); G.blastSrc = prior; if (n.hole) killHole(n.hole.n, n.hole.h); return; } // gear packs (02c)
   if (k !== 'firebrand') fx2Kind('a');
   if (k === 'frag') explode(n.x, n.y, 110 * wide, 260, true);
@@ -499,7 +435,7 @@ function nadeBlast(n) {
     for (let i = 0; i < 28; i++) { const a = Math.random() * TAU, r = Math.random() * R; part(n.x + Math.cos(a) * r, n.y + Math.sin(a) * r, 0, 0, rand(0.3, 0.8), 3, '#9fe8ff', 0.9); }
     AU.play('stun', 0, n.x, n.y); recordNoise(200, n);
   } else if (k === 'smokecan') { G.smokes.push({ x: n.x, y: n.y, r: 0, R: 115 * wide, life: 12, max: 12 }); AU.play('smoke', 0, n.x, n.y); }
-  G.blastSrc = prior;
+  G.blastSrc = prior; if (k !== 'smokecan' && k !== 'stunnade') aimBlast(n.x, n.y, 143, k0);
   if (n.hole) killHole(n.hole.n, n.hole.h); // only blast types ever drop into a hole
 }
 /* smoke clouds: grow over 1 s, block bug line of sight (lineOfSight), thin out over the last 2 s */
@@ -548,7 +484,7 @@ function fireArc(p, d, x0, y0) {
     pts.push(a.x, a.y); px = a.x; py = a.y;
     addLight(a.x, a.y, 120, '150,225,255', 0.15, 1);
   }
-  if (ARC_HITS.length) { G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = ARC_HITS.some(a => a.hp <= 0); G.hitMark.kind = 'hit'; }
+  if (ARC_HITS.length) { G.hits++; for (const a of ARC_HITS) aimHit(a, 'hit'); }
   G.arcs.push({ pts, t: 0.14 });
 }
 
@@ -776,7 +712,7 @@ function updateBreaches(dt) {
 const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
 function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; if (G.world.h25 && !(a.alpha && a.state === CANTOR.pulse) && !s25Reach(a)) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return;
-  const hp0 = p.hp; hurtPlayer(dmg, false, a.x, a.y, a.alpha ? (a.state === CANTOR.pulse ? 'Cantor resonance' : 'Cantor charge') : a.d.name + ' strike');
+  const hp0 = p.hp; BLA.by = a; hurtPlayer(dmg, false, a.x, a.y, a.alpha ? (a.state === CANTOR.pulse ? 'Cantor resonance' : 'Cantor charge') : a.d.name + ' strike'); BLA.by = null;
   if (!p.dead) injHit(hp0 - p.hp, a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 'heavy' : Math.abs(angDiff(p.ang, Math.atan2(a.y - p.y, a.x - p.x))) < 1 ? 'front' : 'side'); } // heavy hits can injure a limb
 /* Descant (flyer): ignores rocks, circles you, then screeches, hovers 0.6 s (its dive spot shows as a growing shadow) and dives
    through that spot; one hit, then it climbs away. Only one Descant starts a dive every 0.5 s. a.h = drawn height. Writes FLY. */
@@ -848,13 +784,13 @@ function updateBurrower(a, dt, p, dx, dy, dist, pAlive) {
 /* bile spewer artillery: an arcing glob with a ground marker, splash damage and a lingering puddle */
 function lobBile(x, y, tx, ty) { G.lobs.push({ sx: x, sy: y, tx, ty, t: 0, flight: 1.1 }); if (G.world.h25) lobAim(G.lobs[G.lobs.length - 1]); AU.play('acid', 0, x, y); }
 /* armour: pen below armour bounces off with sparks, equal pen does half damage, higher pen full. pen undefined = ignores armour (fire, lasers, crushing). */
-/* hit reactions: every hit jolts the sprite back along the shot (a.jolt, drawn by drawAlien); hits that add up to STAG.dmg
+/* hit reactions: every hit shoves the drawn body (hitJolt, 04n-hits; a.jolt marks a fresh hit); hits that add up to STAG.dmg
    within STAG.win s stagger a light bug (a.stag: slowed, can't attack, a leaping hunter drops out of its leap), then it can't
    be staggered again for STAG.cd s, so heavy guns punch without stun-locking. Heavies only jolt. */
 const STAG = { dmg: 45, win: 0.06, cd: 0.55, min: 0.14, max: 0.32 };
-function hitReact(a, dmg, kx, ky) {
+function hitReact(a, dmg, kx, ky, kind, soft) {
   const kl = Math.hypot(kx, ky);
-  if (kl > 0) { a.jx = kx / kl; a.jy = ky / kl; a.jolt = 0.09; }
+  if (kl > 0) { a.jx = kx / kl; a.jy = ky / kl; a.jolt = 0.09; if (!a.under) hitJolt(a, dmg, a.jx, a.jy, kind, soft); } // springs: 04n-hits
   if (a.d.hvy || a.d.fly || a.under || a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.type === 'spewer' || a.big) return;
   if (G.t - (a.hitT0 || -9) > STAG.win) { a.hitT0 = G.t; a.hitSum = 0; }
   a.hitSum += dmg;
@@ -887,7 +823,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     if (a.type === 'titan' && a.state >= 1 && off < 0.6) { arm = 3; kind = 'crit'; } // open mouth while it charges and fires the beam
     if (a.open) { arm = 0; dmg *= 2; kind = 'crit'; } // a venting Requiem's open heart (04h-coda)
     if (pen < arm) { // ricochet
-      a.aggro = true;
+      a.aggro = true; if (!quiet) hitDeflect(a, kx, ky);
       const kl = Math.hypot(kx, ky) || 1, ra = Math.atan2(-ky, -kx) + rand(-1, 1);
       for (let i = 0; i < 4; i++) part(a.x - kx / kl * a.r * 0.8, a.y - ky / kl * a.r * 0.8, Math.cos(ra + rand(-0.4, 0.4)) * rand(150, 300), Math.sin(ra + rand(-0.4, 0.4)) * rand(150, 300), 0.25, 1.8, '#fff2b0', 0.85);
       if (!quiet) { COMBAT.event(a, 'bounce'); AU.play('ping', 0, a.x, a.y); if (fx2On()) { const kl = Math.hypot(kx, ky) || 1; sparkHit(a.x - kx / kl * a.r * 0.7, a.y - ky / kl * a.r * 0.7, kx, ky, 2, 'c'); } } // a ricochet flash where the shot glanced off
@@ -898,17 +834,17 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   const weak = kind === 'crit';
   if (G.range?.lane === 5 && weak && G.attB && !G.ally) G.range.weak = true;
   if (!a.aggro && !quiet && !G.ally && !a.tut && pen != null) { dmg *= STEALTH.ambush; kind = 'crit'; } // caught unaware (04i-stealth)
-  a.hp -= dmg; if (!quiet) a.flash = 0.08; a.aggro = true; if (a.stalk && !quiet) a.reveal = 1.5;
+  a.hp -= dmg; if (!quiet) hitFlash(a, kind, dmg); a.aggro = true; if (a.stalk && !quiet) a.reveal = 1.5;
   if (a.hp > 0 && plateHit && !a.open) COMBAT.plate(a, dmg);
   if (!quiet) {
     const staggering = a.stag > 0;
-    hitReact(a, dmg, kx, ky);
+    hitReact(a, dmg, kx, ky, kind, pen == null && dmg < 15);
     if (kind === 'crit') COMBAT.event(a, weak ? 'weak' : 'ambush');
     else if (kind === 'half') COMBAT.event(a, 'half');
     if (a.hp > 0 && !staggering && a.stag > 0) { COMBAT.event(a, 'stagger'); AU.play('stagger', 0, a.x, a.y); }
   }
   const kb = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 0.02 : a.type === 'spewer' ? 0.06 : 0.12;
-  a.vx += kx * kb; a.vy += ky * kb;
+  hitKnock(a, dmg, kx, ky, kb, HITAT.a === a); HITAT.a = null;
   if (!quiet && a.d.mach) machHitFx(a, kx, ky);
   else if (!quiet && a.d.coda) codaHitFx(a, kx, ky);
   else if (!quiet) { const kl = Math.hypot(kx, ky) || 1; ichor(a.x + kx / kl * a.r * 0.4, a.y + ky / kl * a.r * 0.4, kx, ky, 3, Math.random() < 0.5 ? '#d8901e' : '#a8620e', 170); } // bile spray
@@ -919,16 +855,16 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     const pk = G.player, mine = !G.ally && d2(a.x, a.y, pk.x, pk.y) < 900 * 900; // sentries, the dog, the Heron gunner and far-off kills don't tick or count toward the streak
     if (mine) { G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t; }
     const chain = G.streak; // kill confirm: a tick that climbs with the chain, and a 2-frame hitstop for kills near you
-    if (!quiet && !a.tut && mine) { AU.play('killtick', chain); if (kind === 'crit') AU.play('crit'); const pp = G.player; if (SAVE.acc.stop && G.stop < 0.02 && d2(a.x, a.y, pp.x, pp.y) < 450 * 450) G.stop = 0.02; }
+    if (!quiet && !a.tut && mine) killBeat(a, chain, kind); // 04n-kills
     if (mine && G.streak >= 5) { bark(a.d.mach ? 'killsM' : a.d.coda ? 'killsC' : 'kills'); G.streak = 0; }
-    if (a.d.mach) machDeath(a, kx, ky); else if (a.d.coda) codaDeath(a, kx, ky); else {
+    if (a.d.mach) machDeath(a, kx, ky, dmg, quiet, pen, kind); else if (a.d.coda) codaDeath(a, kx, ky); else {
     burst(a.x, a.y, a.type === 'brute' ? 26 : 12, a.d.color, 140, 0.6, 3.5);
     burst(a.x, a.y, 6, a.d.dark, 80, 0.8, 4);
     ichor(a.x, a.y, kx || 1, ky, a.r > 16 ? 16 : 9, '#e09a24', 260); ichor(a.x, a.y, -(kx || 1), -ky, 5, '#9a5a10', 140); // gush of ichor
     if (!fx2On()) decal(a.x, a.y, a.r * 1.5, 'rgba(230,160,30,.45)', 1); // bile splat (08e leaves its own stains on the GPU renderer)
-    const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; corpseKick(cd, a, kx, ky); // corpse, stays 20 s; slides along the killing blow
+    killBody(a, dmg, kx, ky, quiet, pen, kind); // how it dies, and the corpse (stays 20 s): 04n-kills
     if (!G.tdQuiet) AU.play('die', 0, a.x, a.y); } // a silent takedown (04i-stealth) skips the death shriek
-    if (a.type === 'brute' || a.type === 'charger' || a.type === 'spewer' || a.type === 'titan' || a.d.hvy) { G.stop = 0.06; G.shake = Math.max(G.shake, 8); } // a beat of hitstop on heavy kills
+    if (killHeavy(a)) { feelStop(0.06); feelShake(6, a.x, a.y); } // a beat on heavy kills; the thump comes when it hits the ground (killLand)
   } else if (!quiet) AU.play(kind === 'crit' ? 'crit' : a.d.mach || kind === 'half' ? 'metalhit' : 'hit', 0, a.x, a.y);
   return kind;
 }
@@ -950,7 +886,7 @@ function updateAliens(dt) {
   for (let i = 0; i < A.length; i++) {
     const a = A[i];
     if (a.hp <= 0) continue;
-    a.flash = Math.max(0, a.flash - dt); if (a.reveal > 0) a.reveal -= dt; if (a.jolt > 0) a.jolt -= dt; if (a.lunge > 0) a.lunge -= dt;
+    a.flash = Math.max(0, a.flash - dt); if (a.reveal > 0) a.reveal -= dt; if (a.jolt > 0) a.jolt -= dt; if (a.lunge > 0) a.lunge -= dt; hitStep(a, dt);
     if (a.colo) { a.burn = a.stun = a.slow = 0; continue; } // colossus parts are moved by their boss (04i-colossi)
     if (a.emerge > 0) { a.emerge -= dt; continue; }
     if (a.burn > 0) { // burning: damage over time, ignores armour
@@ -1151,6 +1087,7 @@ function updateAliens(dt) {
     }
     if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
     if (a.stag > 0) { a.stag -= dt; spd *= 0.12; } // staggered by a heavy hit (hitReact)
+    if (a.hs) spd *= hitPace(a, spd, dt); // flinch and limp (04n-hits)
     if (TERR.grid && a.r < 16 && !a.d.fly) spd *= terrBugMul(a); // small bugs wade through mud, water and snow (06e)
     if (G.world.h25) spd *= h25BugMul(a); // 2.5D: titans haul themselves over cliffs (04m)
     const k = 1 - Math.exp(-dt * (a.d.fly ? (a.state === 2 ? 40 : 4) : a.type === 'hunter' && a.state === 2 ? 60 : a.state === 2 ? 3 : 8));
@@ -1162,6 +1099,7 @@ function updateAliens(dt) {
       const b = A[j]; if (b.hp <= 0 || !a.d.fly !== !b.d.fly || a.under || b.under || b.air) continue; // flyers only shove flyers, tunnellers nobody
       const sx = a.x - b.x, sy = a.y - b.y, rr = a.r + b.r;
       const dd = sx * sx + sy * sy;
+      if (a.hs && a.hs.shv > 0 && dd < (rr + 5) ** 2) hitBump(a, b, sx, sy, dd); // a shoved body bumps the next one (04n-hits)
       if (ground && dd <= 0.01) {
         a.y += i < j ? -1 : 1;
       } else if (ground && !committed && dd >= rr * rr && dd < (rr + 7) ** 2) {
@@ -1197,7 +1135,7 @@ function updateAliens(dt) {
     if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
     else if (a.aggro && a.d.mach) machFace(a, dt, dx, dy);
     else if (a.aggro && a.d.coda) codaFace(a, dt, dx, dy);
-    else if (sp > 25) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
+    else if (sp > 25 && !(a.hs && hitPushed(a))) { const ta = Math.atan2(a.vy, a.vx); a.ang += angDiff(a.ang, a.aggro && a.state !== 2 && (a.type === 'spitter' || a.type === 'spewer') ? Math.atan2(dy, dx) : ta) * Math.min(1, dt * 10); }
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
     if (!a.aggro && pAlive && !G.tut) stealthLook(a, dt, sp > 25); // look around, turn toward what it noticed
   }
@@ -1220,7 +1158,7 @@ function bulletAlienAt(b, x, y) {
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     if (a.hp > 0 && a.emerge <= 0 && !a.under && d2(x, y, a.x, a.y) < (a.r + 3) * (a.r + 3) && !(G.world.h25 && !s25Hits(b, a))) {
-      if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); const hk = damageAlien(a, b.dmg * s25Dmg(b, a), b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = hk; } } continue; }
+      if (b.pierce) { if (!b.hits.includes(a)) { b.hits.push(a); hitAt(a, b); const hk = damageAlien(a, b.dmg * s25Dmg(b, a), b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; aimHit(a, hk); } } continue; }
       return a;
     }
   }
@@ -1275,8 +1213,8 @@ function updateBullets(dt) {
       b.on = false;
       if (b.g && b.g.end && b.g.end(b, hitA)) continue; // gear packs (02c): true = handled (it may set b.on again to fly on)
       if (b.loud && b.from === 0) recordSnap(b); // unsuppressed rounds landing near enemies make them suspicious (04i)
-      if (b.blast) { if (hitA && b.impact) damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; fx2Kind('a'); if (w.h25) S25.z = b.az; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; } // rockets: a direct hit first
-      else if (hitA) { G.attB = b.att; const hk = damageAlien(hitA, b.dmg * s25Dmg(b, hitA), b.vx, b.vy, false, b.pen); G.attB = false; if (b.g && b.g.hit) b.g.hit(b, hitA, hk); if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0 && (b.flame || hk !== 'bounce')) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = hitA.hp <= 0; G.hitMark.kind = hk; } }
+      if (b.blast) { const k0 = G.kills; if (hitA && b.impact) hitAt(hitA, b), damageAlien(hitA, b.impact, b.vx, b.vy, false, b.ipen || 5); if (b.src) G.blastSrc = b.src; fx2Kind('a'); if (w.h25) S25.z = b.az; explode(b.x, b.y, b.blast.r, b.blast.dmg, true, false, b.ff); G.blastSrc = null; if (b.from === 0) aimBlast(b.x, b.y, b.blast.r, k0); } // rockets: a direct hit first
+      else if (hitA) { G.attB = b.att; hitAt(hitA, b); const hk = damageAlien(hitA, b.dmg * s25Dmg(b, hitA), b.vx, b.vy, false, b.pen); G.attB = false; if (b.g && b.g.hit) b.g.hit(b, hitA, hk); if ((b.inc || b.flame) && b.from === 0 && hitA.hp > 0 && (b.flame || hk !== 'bounce')) hitA.burn = Math.max(hitA.burn || 0, b.inc ? 3 : 2); /* set on fire */ if (b.from === 0) { if (!b.flame) G.hits++; aimHit(hitA, hk); } }
       else if (b.from === 1) burst(b.x, b.y, 5, isOrb(b) ? '#e2b8ff' : '#c8ff3a', 50, 0.3, 2.5);
     }
   }
@@ -1304,7 +1242,7 @@ function killHole(n, h) {
   G.shake = Math.max(G.shake, 5);
   const left = n.holes.filter(o => !o.dead).length;
   if (left) { msg((n.fab ? 'Vent sealed (' : n.spire ? 'Prong shattered (' : 'Bug hole sealed (') + left + ' left)', '#d59cff'); AU.play('boom'); return; }
-  n.dead = true;
+  n.dead = true; killNest(); if (d2(n.x, n.y, G.player.x, G.player.y) < 700 * 700) feelSlow(0.6, 0.4); // the last hole of a nest
   G.booms.push({ x: n.x, y: n.y, r: 110, t: 0, max: 0.7 });
   const nl = G.world.nests.filter(x => !x.dead).length;
   if (n.fab) { fabDown(n); msg(nl ? 'Fabricator destroyed (' + nl + ' left)' : 'All fabricators destroyed', '#d59cff'); bark('fab'); }
@@ -1348,7 +1286,8 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
     const d = Math.sqrt(d2(x, y, a.x, a.y));
     if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
   }
-  if (G.world.h25) blastLift(x, y, r); // and light bugs that lived are thrown
+  blaBodies(x, y, r, bz); // everybody still standing is pushed, thrown or flinches (04n-blast)
+  if (!G.world.h25) killShove(x, y, r); // corpses lying around (04n-kills)
   for (const nst of G.world.nests) {
     if (nst.dead || d2(x, y, nst.x, nst.y) > (r + 140) ** 2) continue;
     for (const h of nst.holes) { if (h.dead) continue; const d = Math.sqrt(d2(x, y, h.x, h.y)); if (d < r + h.r) damageHole(nst, h, dmg * (1 - 0.5 * d / (r + h.r))); }
@@ -1370,7 +1309,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
     const d = Math.sqrt(d2(x, y, p.x, p.y));
     if (d < r + p.r) {
       const dealt = dmg * (1 - 0.5 * d / (r + p.r)) * 0.45 * (p.diveT > 0 || p.proneT > 0 ? 0.5 : 1) * (ffMul == null ? 1 : ffMul) * (armourHas('lining') ? 0.5 : 1) * (h25 ? s25Cover(x, y, p.x, p.y, s25PlayerMid(p), bz) : 1); // diving halves blast damage, so does Blast Lining; 2.5D: so does ground in between
-      const hp0 = p.hp; G.hitBy = blastCause || 'your own explosion'; hurtPlayer(dealt, false, x, y); G.hitBy = null;
+      const hp0 = p.hp; G.hitBy = blastCause || 'your own explosion'; BLA.kind = 'blast'; hurtPlayer(dealt, false, x, y); BLA.kind = null; G.hitBy = null;
       p.vx += (p.x - x) / (d || 1) * 300; p.vy += (p.y - y) / (d || 1) * 300;
       if (dealt >= 15 && hp0 - p.hp >= 8 && !p.dead && !armourHas('lining')) { // ragdoll: flung away, spinning (not when the shield pack soaked it)
         p.ragT = 0.6; p.diveT = 0; p.proneT = 0; p.ragAng = p.ang;
@@ -1380,13 +1319,13 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
       if (!p.dead) injHit(hp0 - p.hp, 'blast', d < (r + p.r) * 0.45); // a blast at your feet hurts a leg, farther out an arm
     }
   }
+  blaNear(p, x, y, r); // near misses rock him, close ones ring in his ears (04n-blast)
   if (h25) s25Dig(x, y, r, bk, bz); // 2.5D: the hole it leaves (04l)
 }
 
 /* ---------- small effects ---------- */
 function updateEffects(dt) {
-  if (FX2.P.length) fx2Update(dt);
-  g25Update(dt); // 2.5D effects (08h)
+  if (!camFxOwn()) { if (FX2.P.length) fx2Update(dt); g25Update(dt); } // textured and 2.5D effects (08e, 08h); per frame during hitstop and slow beats (09c)
   for (let i = 0; i < PARTS.length; i++) {
     const p = PARTS[i];
     if (p.life <= 0) continue;
@@ -1411,21 +1350,12 @@ function updateEffects(dt) {
   G.windA += dt * 0.05; G.wind.x = Math.cos(G.windA) * 16; G.wind.y = Math.sin(G.windA) * 7 - 5;
   for (let i = G.booms.length - 1; i >= 0; i--) { const b = G.booms[i]; b.t += dt; if (b.t >= b.max) G.booms.splice(i, 1); }
   updateSmokes(dt);
+  blaStep(dt); // pushes on their way, loose things in the air (04n-blast)
   if (G.world.h25) updateBodies25(dt); // 2.5D: flying and sliding bodies (04k)
+  killStep(dt); // dying beats and pieces (04n-kills)
   // grenades
   for (let i = G.nades.length - 1; i >= 0; i--) {
-    const n = G.nades[i];
-    n.t += dt;
-    if (n.az != null) nadeStep(n, dt); // 2.5D: real flight (04k)
-    else if (n.t < n.flight) { const f = n.t / n.flight; n.x = lerp(n.sx, n.tx, f); n.y = lerp(n.sy, n.ty, f); n.h = Math.sin(f * Math.PI) * 40; }
-    else {
-      n.h = 0;
-      if (!n.landed) { n.landed = true; const T = THROWABLES[n.k || 'frag'], hit = T.seal && holeNear(n.x, n.y, 30); if (hit) { n.x = hit.h.x; n.y = hit.h.y; n.hole = hit; n.fuse = Math.min(n.fuse, 0.3); } else if (n.k === 'contact' || T.touch) n.fuse = 0; } // it rolls into the hole (stun and smoke bounce off)
-    }
-    if ((n.k === 'contact' || THROWABLES[n.k || 'frag'].touch) && !n.landed && n.t > 0.08) { queryAliens(n.x, n.y, 12 + ALIEN_REACH); for (let q = 0; q < nearN; q++) { const a = G.aliens[NEAR[q]]; if (a.hp > 0 && a.emerge <= 0 && d2(a.x, a.y, n.x, n.y) < (a.r + 6) ** 2 && nadeTouch(n, a)) { n.fuse = 0; n.hitA = a; break; } } } // goes off on the first bug it touches
-    n.fuse -= dt;
-    if (THROWABLES[n.k || 'frag'].step) THROWABLES[n.k].step(n, dt); // gear packs (02c)
-    if (n.fuse <= 0) { G.nades.splice(i, 1); nadeBlast(n); }
+    const n = G.nades[i]; if (thrStep(n, dt)) { G.nades.splice(i, 1); nadeBlast(n); } // flight, bounces, beeps (04n-throw)
   }
   // bile globs and puddles
   const pl = G.player;
