@@ -12,7 +12,7 @@
    Retreat    a beaten pack (or a badly hurt spitter or hunter) runs to the nearest nest or friends and comes back with them. */
 const SWM = {
   EVERY: 0.1, RANGE: 950,
-  RING: 175, WAIT: 2.4,     // skitters: where the crescent waits, how long at most
+  RING: 175, WAIT: 1.8,     // skitters: where the crescent waits, how long at most
   STALK: 300, HOLD: 205,    // hunters: circling distance, where they wait for the last one before the leap (a leap starts below 190)
   FLANK: 270,               // second heavy: distance of its walk round you
   // by difficulty (Easy .. Extreme). bite: skitters pressing at once (more in a surge), pack: hunters in one rush, dodge: share that sees a grenade coming,
@@ -20,7 +20,7 @@ const SWM = {
   D: { bite: [3, 5, 8, 12], pack: [2, 3, 4, 5], dodge: [0.25, 0.4, 0.6, 0.75], surge: [1, 1.06, 1.15, 1.22], camp: [9, 7, 5, 4], home: [0, 3, 5, 7] },
   t: 0, dt: 0.016, now: 0, di: 1, front: 0, seenX: 0, seenY: 0,
   surge: 0, warn: 0, surgeCd: 0, was: 0, hp: 100, reload: false, nMarks: 0,
-  sk: [], hu: [], he: [], ra: [], lanes: [], nades: 0, peak: 0, peakT: 0, homeCd: 0, wave: null,
+  sk: [], hu: [], he: [], ra: [], lanes: [], nades: 0, n: 0, lost: 0, peak: 0, peakT: 0, homeCd: 0, wave: null,
   campX: 0, campY: 0, campT: 0,
 };
 const swD = k => SWM.D[k][SWM.di];
@@ -30,7 +30,7 @@ function swarmOn() { return !G.tut && G.faction === 'bugs'; }
 function swHold(a) { const c = a.tc; if (c) { c.role = 'hold'; c.roleT = 1e9; c.tok = false; } } // out of the queue for tokens (its walking comes from swarmSteer)
 function swPress(a) { const c = a.tc; if (c && c.role === 'hold') { c.role = 'press'; c.roleT = 0; } }
 function swarmStart() {
-  SWM.t = SWM.now = SWM.surge = SWM.warn = SWM.peak = SWM.homeCd = SWM.campT = SWM.was = 0; SWM.surgeCd = 3; SWM.reload = false; SWM.hp = 100;
+  SWM.t = SWM.now = SWM.surge = SWM.warn = SWM.peak = SWM.homeCd = SWM.campT = SWM.was = 0; SWM.surgeCd = 2; SWM.reload = false; SWM.hp = 100; SWM.n = SWM.lost = 0;
   SWM.sk.length = SWM.hu.length = SWM.he.length = SWM.ra.length = SWM.lanes.length = 0; SWM.wave = null; SWM.world = G.world;
 }
 
@@ -80,8 +80,10 @@ function swarmSkitters(p) {
   // an opening: you started a reload, or you just got badly hurt
   const re = p.reloadT > 0.4 && !p.mech && !p.car, open = (re && !SWM.reload) || (p.hp < 40 && SWM.hp >= 40); SWM.reload = re; SWM.hp = p.hp;
   const full = wait >= 3 && ready >= wait * 0.75 && wait >= near * 0.7;
+  if (n < SWM.n && SWM.surge <= 0) SWM.lost += SWM.n - n; SWM.n = n;
+  const shot = SWM.lost >= Math.max(2, n * 0.2); if (shot || SWM.surge > 0) SWM.lost = 0; // you shoot into the crescent: no more waiting
   if (n >= 4 && wait >= 3 && SWM.surge <= 0 && SWM.warn <= 0) {
-    if (open && SWM.surgeCd <= 0) swarmSurge(p, 0.35);
+    if ((open || shot) && SWM.surgeCd <= 0) swarmSurge(p, 0.35);
     else if ((full || SWM.was > SWM.WAIT) && L.some(swWaits)) swarmSurge(p, 0.45);
   } else if (n < 4) for (const a of L) a.swGo = true; // too few for a crescent
   for (const a of L) if (a.swGo) swPress(a); else swHold(a); // tokens only for those who press
@@ -115,13 +117,14 @@ function swarmHunters(p) {
     if (!a.swM) { a.swM = 'stalk'; a.swT = now; a.swS = null; }
     if (a.swM === 'bite') swPress(a); else if (a.swM !== 'rush' || !W || !W.go) swHold(a);
     if (a.swM !== 'stalk') continue;
-    n++;
+    n++; if (a.hp < a.swHp0) a.swT -= 2.5; a.swHp0 = a.hp; // shot at while it stalks: the pack comes sooner
+
     if (a.swS == null || now > (a.swN || 0)) swarmSlot(a, p, n - 1);
     if (a.swGX != null && (Math.abs(angDiff(a.swA, a.swS)) < 0.45 && a.swD < SWM.STALK + 70 || (a.swHigh && d2(a.x, a.y, a.swGX, a.swGY) < 30 * 30))) there++;
   }
   if (!SWM.wave && n) { // go when the pack is in place, or tired of waiting
     const want = Math.min(n, swD('pack')); let old = 0; for (const a of L) if (a.swM === 'stalk') old = Math.max(old, now - a.swT);
-    if (there >= want || old > 4.5) {
+    if (there >= want || old > 3.8) {
       let k = 0; for (const a of L) if (a.swM === 'stalk' && k < want && a.swD < 460) { a.swM = 'rush'; a.swL = false; a.swT = 1e9; if (k++ < 2) AU.play('growl', 0, a.x, a.y); }
       if (k) SWM.wave = { t: now, go: 0 };
     }
@@ -239,7 +242,7 @@ function swarmSteer(a, c, sq, p, dist, spd) {
     if (a.swM === 'off') return tactArc(a, a.swS == null ? c.ang : a.swS, SWM.STALK, spd * 1.1) || tactAway(a, spd);
     if (a.swS == null || dist > 560) return false;
     if (a.swHigh) return tactGo(a, p.x + Math.cos(a.swS) * 158, p.y + Math.sin(a.swS) * 158, spd);
-    return tactArc(a, a.swS, dist > SWM.STALK + 60 ? dist - 60 : SWM.STALK, spd);
+    return tactArc(a, a.swS, dist > SWM.STALK + 60 ? dist - 60 : SWM.STALK, spd * (tactFacing(a.swA) < 0.45 ? 1.25 : 1)); // quick through your aim
   }
   if (t === 'spitter') {
     if (a.swM === 'move') return tactGo(a, a.swGX, a.swGY, spd);
