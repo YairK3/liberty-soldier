@@ -360,6 +360,9 @@ Read `docs/webgl.md` before changing drawing code. In short:
 - Units are built by `newUnit()` (04-entities): add any new per-unit field there, so all units keep one hidden class; a field added later only costs speed.
 - Main loop (11-main): `stepsDue(debt, dt)` decides the simulation steps of a frame; `camAhead` (09c) draws bodies between steps. Auto quality lowers the resolution only after 1.5 s of a low frame rate, and that never re-bakes ground tiles. Test: `node tests/pacing.mjs`.
 - `js/11b-perf.js` (loaded only with `?perf`): speed readout and a log of slow frames; `?perf=run` is the speed test for a machine with a real graphics chip (own save key, never written; ends on a page with COPY).
+- 2.5D sheets: decoded, uploaded and encoded to BC7 (`js/08y-texpack.js`, `?rawtex` turns it off, software renderers need `?texpack`) before the drop by `art25Warm` (08i). 2.5D never loads top-down sheets: put a flat sheet drawn there in a 25 set and never ask `pimg` for a top-down one, not even to test whether it is loaded. Check with `node tools/perf/images.mjs why=1`, `node tools/perf/texmem.mjs missions` and `tests/art25.mjs` (budget per mission).
+- Ground tiles and craters are baked on the GPU (`GLX.raw`, `GLX.touch`; 07o-terrain25). Render passes: read "Render passes" in docs/webgl.md before drawing between `g25Light` and `postProcess`; `capture.mjs passes=1` lists a frame's passes. Things drawn by the hundred on GLX use `GLX.sprite` with numbers in `GLX.Q`.
+- Measuring: `tools/perf/frame.mjs` (script time and garbage of a frame), `fill.mjs` (pixels filled, `who=1`), `passes.mjs`, `images.mjs`, `bench.mjs`.
 - 2.5D sheets are packed by `tools/bake/d25-pack.py` and `p25-pack.py` (cells cut to their content, origins on multiples of 4); `python3 tools/perf/air.py` lists sheets by empty pixels.
 
 ## Gear packs: the arsenal (2026-12-29)

@@ -93,7 +93,7 @@ function g25Light(lm) {
   const p = G.player, t = ATM.torch; // the soldier's lamp gives shape to what stands around him; its cone is in the light map
   if (!p.dead && p.dropT <= 0 && t > 0.05) lit25Light(p.x + Math.cos(p.ang) * 14, p.y + Math.sin(p.ang) * 14, d25G(p.x, p.y) + (p.z || 0) + 30, 260, '255,228,196', 0.4 * t * g25Snow(), true);
   LIT25.sunK = clamp(1 - DN.dark * 1.05, 0, 1);
-  return lit25Pass(lm);
+  const ok = lit25Pass(lm); if (ok && fx25On()) sky25March(); return ok;
 }
 function g25Over() { if (g25On()) g25Frame(() => { air25Back(); fx25Draw(); sky25Draw(); air25Over(); }); }
 /* gg = the glow map's context, in the world transform: these effects give screen-world coordinates, so the ground squash comes off meanwhile */

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 · Smoother running, part 2
+- 2.5D: painted art is stored packed on the graphics card, about a quarter of the memory for the same look, and the top-down art is no longer loaded next to it.
+- 2.5D: all of a planet's art is on the graphics card before the drop, so the first time an enemy, wreck, weapon or the dropship appears no longer causes a hitch. The dark screen before the drop lasts a few seconds longer.
+- 2.5D: craters and new ground are painted by the graphics card, so digging blasts no longer stall the game.
+- Less work per frame for lighting, fog, smoke, markers and bug legs.
+- Fixed: the 2.5D view could crash when very many explosions went off at once.
+
 ## 2026-12-29 · Smoother running, part 1
 - Big fights take less than half the processor time for enemies and shots.
 - Motion is more even: a frame that arrives a hair early or late no longer makes the game skip or repeat a step, and on displays faster than 60 Hz everything moves between steps instead of only the camera.
