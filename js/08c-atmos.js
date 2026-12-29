@@ -233,7 +233,7 @@ function atmBloom() {
   const gw = FX.glow.width, gh = FX.glow.height;
   if (!ATM.b4 || ATM.b4.lw !== gw || ATM.b4.lh !== gh) { for (const k of ['b4', 'b8', 'b16', 'gfin']) if (ATM[k] && ATM[k].destroy) ATM[k].destroy(); ATM.b4 = fxSurf(gw, gh); ATM.b8 = fxSurf(gw >> 1, gh >> 1, { opaque: true }); ATM.b16 = fxSurf(gw >> 2, gh >> 2); ATM.gfin = fxSurf(gw, gh); }
   const b4 = ATM.b4, b8 = ATM.b8, b16 = ATM.b16, c4 = b4.getContext('2d'), c8 = b8.getContext('2d'), c16 = b16.getContext('2d'), gf = ATM.gfin.getContext('2d');
-  if (!GLX.on || !GLX.pass(b4, ATM_BURN, [['u_src', GLX.main, 'lin']], ATM_BURNU)) { // on the GPU renderer both steps in one
+  if (!GLX.on || !V25.on || !GLX.pass(b4, ATM_BURN, [['u_src', GLX.main, 'lin']], ATM_BURNU)) { // 2.5D: both steps in one (a rounding step apart from these)
     c4.globalCompositeOperation = 'copy'; c4.globalAlpha = 1; c4.drawImage(cv, 0, 0, gw, gh);
     c4.globalCompositeOperation = 'color-burn'; c4.fillStyle = 'rgb(66,70,78)'; c4.fillRect(0, 0, gw, gh); // keep what is brighter than ~0.72
   }

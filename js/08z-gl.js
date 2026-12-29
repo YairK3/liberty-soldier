@@ -243,7 +243,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
   }
   let stFmt = null;
   /* Contents a tile-based GPU would read back or write out for nothing are named: fresh(t) before a draw that covers all of t (nothing to
-     load), dropStencil(t) when a pass on t ends with no clip in use (nothing to store). */
+     load; never right after t was resolved: ANGLE on Vulkan can put the clear before the resolve and the texture comes out black), dropStencil(t) when a pass on t ends with no clip in use (nothing to store). */
   function fresh(t) { bindFbo(t); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, t.opaque ? 1 : 0); let m = gl.COLOR_BUFFER_BIT; if (t.sb && t.sbOn === (t.ms || t.fbo)) { m |= gl.STENCIL_BUFFER_BIT; gl.stencilMask(0xFF); gl.clearStencil(0); t.hasStencil = true; t.clipObj = null; } gl.clear(m); }
   const ST_ATT = [0];
   function dropStencil(t) { if (!t.hasStencil || t.clipObj || curFbo !== (t.ms || t.fbo)) return; ST_ATT[0] = stFmt ? gl.STENCIL_ATTACHMENT : gl.DEPTH_STENCIL_ATTACHMENT; gl.invalidateFramebuffer(gl.FRAMEBUFFER, ST_ATT); t.hasStencil = false; }
@@ -1075,9 +1075,9 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
      and grain (an opaque tile canvas, overlaid at alpha o.ga, moved by o.gx, o.gy device pixels). Colours are CSS strings. */
   X.grade = function (c, o) {
     if (!X.on || lost) return;
-    const t = c._t; if (bTarget !== t) switchTo(t); flush(); let d = t.tex; if (t.ss) leaveSingle(t); else d = copyOf(t).tex; const col = s => parseColor(s) || [0, 0, 0, 1];
+    const t = c._t; if (bTarget !== t) switchTo(t); flush(); let d = t.tex; const one = t.ss; if (one) leaveSingle(t); else d = copyOf(t).tex; const col = s => parseColor(s) || [0, 0, 0, 1];
     const gr = o.grain ? texOf(o.grain) : null;
-    bTarget = t; if (t.msaa) fresh(t); else bindFbo(t); useProg(PROG_POST, t); gl.disable(gl.BLEND); blendOn = false; bBlend = -1; gl.disable(gl.STENCIL_TEST);
+    bTarget = t; if (one) fresh(t); else bindFbo(t); useProg(PROG_POST, t); gl.disable(gl.BLEND); blendOn = false; bBlend = -1; gl.disable(gl.STENCIL_TEST);
     const toe = col(o.toe), sho = col(o.sho), lift = col(o.lift), P = PROG_POST;
     gl.uniform3f(P.u_toe, toe[0] / 255, toe[1] / 255, toe[2] / 255); gl.uniform3f(P.u_sho, sho[0] / 255, sho[1] / 255, sho[2] / 255); gl.uniform3f(P.u_lift, lift[0] / 255, lift[1] / 255, lift[2] / 255);
     gl.uniform4f(P.u_k, o.curve ? 1 : 0, o.curve ? o.sat || 0 : 0, o.drain || 0, gr ? o.ga : 0); gl.uniform1f(P.u_h, t._h);
@@ -1115,7 +1115,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     let d = null; const whole = !(o && (o.blend || o.rect));
     if (o && o.single && t.msaa && t.isMain) single(t);
     if (t.ss && whole) d = flip2(t); else if (P.dst) d = copyOf(t).tex;
-    bTarget = t; if (whole) fresh(t); else bindFbo(t);
+    bTarget = t; if (whole && !(d && t.msaa)) fresh(t); else bindFbo(t);
     useProg(P, t);
     for (let i = 0; i < tx.length / 2; i++) { const inp = inputs[i], r = tx[i * 2]; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx[i * 2 + 1]); r.bu |= 1 << i; gl.bindSampler(i, inp[2] === 'near' ? SMP.near : SMP.lin); gl.uniform1i(P.u(inp[0]), i); const k = P.u(inp[0] + '_k'); if (k) gl.uniform2f(k, r.w / (r.tw || r.w), r.h / (r.th || r.h)); }
     if (set) set(gl, P);
