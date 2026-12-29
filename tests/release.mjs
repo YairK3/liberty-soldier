@@ -29,8 +29,8 @@ try {
   });
   await page.goto(origin+'/');
   await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:90000});
-  // a first launch asks for a difficulty, then shows the guide
-  await page.locator('#diffPick .dd-card').nth(1).click(); await page.click('#diffGo');
+  // a first launch asks for a difficulty; "See the ship first" goes to the guide instead of straight into the training
+  await page.locator('#diffPick .dd-card').nth(1).click(); await page.click('#diffShip');
   await page.click('#guideSkip');
   assert.equal(await page.evaluate(()=>SAVE.diffSet&&SAVE.difficulty),1);
   await page.evaluate(() => openOperations());
