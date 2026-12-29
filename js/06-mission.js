@@ -481,7 +481,7 @@ function tutTarget(dist, side) {
   for (let k = 0; k < 20; k++) {
     const a0 = p.ang + side * 0.35 + (k ? rand(-0.6, 0.6) : 0);
     const x = p.x + Math.cos(a0) * dist, y = p.y + Math.sin(a0) * dist;
-    if (!freeSpot(x, y, 16)) continue;
+    if (!freeSpot(x, y, 16) || k < 18 && !lineOfSight(p.x, p.y, x, y)) continue; // not behind a rock: the lesson is to shoot it from here
     const a = spawnAlien('skitter', x, y, false);
     if (a) { a.emerge = 0; a.stun = 1e9; a.tut = true; a.ang = Math.atan2(p.y - y, p.x - x); }
     return a;
@@ -494,7 +494,7 @@ function tutCallin() { // the stratagem the tutorial teaches: Resupply if picked
 const TUT_STEPS = [
   { text: () => 'Move: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>', done: t => t.moved > 220 },
   { text: () => 'Sprint: ' + (SAVE.controls.sprint ? 'tap' : 'hold') + ' <kbd>Shift</kbd>', done: t => t.sprint > 0.8 },
-  { text: () => 'Dive: <kbd>C</kbd> while moving. Dodges bites and blasts', done: () => G.player.diveT > 0 },
+  { text: () => 'Dive: <kbd>C</kbd> while moving. Dodges bites and blasts', done: t => { if (G.player.diveT > 0) t.dived = true; return t.dived && G.player.diveT <= 0; } }, // once he is down: the next step places targets in sight of him
   { text: () => 'Aim with the mouse, <b>click</b> to shoot the 3 frozen aliens', start: t => { t.targets = [tutTarget(210, -1), tutTarget(240, 0), tutTarget(210, 1)].filter(Boolean); },
     done: t => t.targets.every(a => a.hp <= 0) },
   { text: () => 'Melee: <kbd>V</kbd> the alien next to you', start: t => { t.melee = 0; t.targets = [tutTarget(48, 0)].filter(Boolean); },

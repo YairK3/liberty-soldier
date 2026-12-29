@@ -52,7 +52,7 @@ function up25Mast(t) { // the dish on its tower, and the data beam once it is do
   const at = MIS25.meta('obj-dish', 'at'), x = t.x + at[0], y = t.y + at[1]; pl25Begin(x, y); pl25Fade(t, x, y, 18, 96); PL25.ga = t.unlocked || t.done ? 0.85 : 0.3; pl25Turn('obj-dish', up25Dish(t), 32); pl25End();
   if (t.done) drawBeam(x, y + v25Lift(groundZ(x, y) + 88), '120,255,170', 0.35);
 }
-function up25Letter(t) { ctx.font = 'bold 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; const y = t.y + 40 + v25Lift(groundZ(t.x, t.y) + 7); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(t.label, t.x + 1, y + 1); ctx.fillStyle = '#e8ecf1'; ctx.fillText(t.label, t.x, y); }
+function up25Letter(t) { const T = V25T.on; V25T.on = false; /* painted on the slab: it stays under whoever stands there */ ctx.font = 'bold 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; const y = t.y + 40 + v25Lift(groundZ(t.x, t.y) + 7); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(t.label, t.x + 1, y + 1); ctx.fillStyle = '#e8ecf1'; ctx.fillText(t.label, t.x, y); V25T.on = T; }
 function pl25UpBand(t, b) {
   pl25Begin(t.x, t.y); if (b.k === 1) pl25Fade(t, t.x + 12, t.y - 11, 18, 96); pl25Cell(b.n, t.done ? 2 : t.unlocked ? 1 : 0); pl25End(); if (b.k === 1) up25Mast(t);
   if (b.k === 2) up25Letter(t);

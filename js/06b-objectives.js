@@ -65,7 +65,11 @@ function genObjectives(w, level) {
     for (let k = 0; k < 7; k++) { const a = k / 6 * TAU + rnd() * 0.5, d = k ? 28 + rnd() * 18 : 0; eggs.push({ x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d, r: 11 + rnd() * 3, ph: rnd() * TAU, hp: 90, dead: false }); }
     w.clutch = { x: c.x, y: c.y, eggs, hatchAt: 540 + rnd() * 240, warned: 0, done: false, hatched: false, touched: false };
   } else if (opt === 'post') {
-    const n = w.nests[(rnd() * w.nests.length) | 0], c = around(n.x, n.y, 700, 820, 40); // outside the range where the nest sends out hunting bugs (650)
+    let c = null, bd = -1; // 700-820 from a nest: outside the range where nests send out hunting bugs (650), of all of them, not just this one
+    for (let k = 0; k < 40 && bd < 660; k++) {
+      const n = w.nests[(rnd() * w.nests.length) | 0], q = around(n.x, n.y, 700, 820, 40), d = Math.min(...w.nests.map(m => Math.hypot(m.x - q.x, m.y - q.y)));
+      if (d > bd) { bd = d; c = q; }
+    }
     w.post = { x: c.x, y: c.y, prog: 0, planting: false, done: false };
   }
   genRoost(w, level, clear);

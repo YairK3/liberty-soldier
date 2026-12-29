@@ -152,7 +152,20 @@ function groundArc(g, x, y, r, a0, a1, ccw) { if (V25.on) g.ellipse(x, y, r, r *
 function viewTopY(pad) { return G.cam.y - VH / 2 / SCALE / V25.KY - (V25.on ? camZ() * V25.KZ / V25.KY : 0) - pad; }
 /* how high a shot flies: its own absolute height b.az when the map has heights (04l-shots25), else gun height coming down from the muzzle (07p-soldier25). Returns the world-y offset to draw it with. */
 function v25Shot(b) { return V25.on ? v25Lift(pl25ShotAbs(b)) : 0; }
-/* Text drawn in the squashed world frame would come out flattened: stand it up. Installed on the game's context in 2.5D only. */
+/* Text drawn in the squashed world frame would come out flattened: stand it up. Installed on the game's context in 2.5D only.
+   While draw() paints the world (V25T.on) labels wait in V25T.q and v25TextFlush() writes them after the light map: at night
+   the light map would darken a prompt until nobody can read it. */
+const V25T = { on: false, n: 0, q: [] };
+function v25TextFlush() {
+  const T = V25T; T.on = false; if (!T.n) return;
+  ctx.save();
+  for (let i = 0; i < T.n; i++) { const o = T.q[i];
+    ctx.setTransform(o.a, 0, 0, o.a, o.e, o.f); ctx.globalAlpha = o.al; ctx.font = o.font; ctx.textAlign = o.ta; ctx.textBaseline = o.tb;
+    if (o.st) { ctx.strokeStyle = o.col; ctx.lineWidth = o.lw; ctx.lineJoin = 'round'; ctx.strokeText(o.s, 0, 0); } else {
+      if (!i || !T.q[i - 1].st || T.q[i - 1].s !== o.s) { ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.strokeText(o.s, 0, 0); } // yellow on sunlit sand needs an edge
+      ctx.fillStyle = o.col; ctx.fillText(o.s, 0, 0); } }
+  ctx.restore(); T.n = 0;
+}
 function v25Text(g) {
   if (!V25.on) return;
   for (const m of ['fillText', 'strokeText']) {
@@ -160,6 +173,8 @@ function v25Text(g) {
     g[m] = function (s, x, y, w) {
       const t = this.getTransform();
       if (Math.abs(t.b) > 1e-6 || Math.abs(t.c) > 1e-6 || Math.abs(t.d / t.a - V25.KY) > 1e-3) return w === undefined ? raw.call(this, s, x, y) : raw.call(this, s, x, y, w);
+      if (V25T.on && w === undefined) { const T = V25T, o = T.q[T.n] || (T.q[T.n] = {}), st = m === 'strokeText'; T.n++;
+        o.s = s; o.a = t.a; o.e = t.a * x + t.e; o.f = t.d * y + t.f; o.al = this.globalAlpha; o.font = this.font; o.ta = this.textAlign; o.tb = this.textBaseline; o.st = st; o.col = st ? this.strokeStyle : this.fillStyle; o.lw = this.lineWidth; return; }
       this.save(); this.translate(x, y); this.scale(1, 1 / V25.KY);
       if (w === undefined) raw.call(this, s, 0, 0); else raw.call(this, s, 0, 0, w);
       this.restore();
