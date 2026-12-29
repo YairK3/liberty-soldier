@@ -93,3 +93,4 @@
 .bn.award { --k: #f5b82e; } .bn.award .bn-ic { animation: alStamp .32s cubic-bezier(.2,1.5,.5,1); } .bn.award .bn-ic svg { width: 34px; height: 34px; }
 .bn.award > q { background: linear-gradient(100deg, transparent 38%, rgba(255,236,170,.5) 50%, transparent 62%); transform: translateX(-100%); animation: alSweep .7s .12s ease-out; }
 @media (prefers-reduced-motion: reduce) { .bn.award .bn-ic, .bn.award > q { animation: none; } }
+#resTerm .rs-xp-h .rk-ins { align-self: center; margin: -5px -2px -5px 0; }

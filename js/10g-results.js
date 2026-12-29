@@ -160,7 +160,7 @@ function showResult(win) {
     '<div class="rs-rows">' + rows.slice(0, n0).map((r, i) => rowHtml(r, i)).join('') + (none.length ? '<p class="rs-none">' + none.join(' · ') + '</p>' : '') + '</div>' +
     '<div class="rs-sum">' + rows.slice(n0).map((r, i) => rowHtml(r, n0 + i)).join('') + '</div></div>';
   // new commendations (10g-awards), else the closest ones to earn
-  const got = G.awards || [], soon = typeof awardsNext === 'function' ? awardsNext(got.length ? 1 : 2) || [] : [];
+  const got = G.awards || [], soon = typeof awardsNext === 'function' ? awardsNext(got.length ? 1 : 2) || [] : [], gotPay = got.reduce((n, a) => n + a.pay.c + a.pay.r, 0); // on top of the ledger's total
   const awardRow = (a, isNew) => '<div class="rs-aw' + (isNew ? ' new' : '') + '"><i>' + (/^\s*<svg/.test(a.icon || '') ? a.icon : '<svg viewBox="0 0 48 48">' + (a.icon || '') + '</svg>') + '</i><span><b>' + a.name + '</b><small>' + a.text + '</small></span>' +
     (isNew ? (a.pay ? pills(a.pay.c || 0, a.pay.r || 0) : '') : resTicks(a.at / a.of, a.at / a.of, 10) + '<em>' + a.at + ' / ' + a.of + '</em>') + '</div>';
   const awards = got.length || soon.length ? '<div class="rs-awb' + (got.length ? ' got' : '') + '">' + TERM.div(got.length ? (got.length > 1 ? got.length + ' commendations earned' : 'Commendation earned') : 'Commendations', got.length ? '' : 'Closest') +
@@ -181,11 +181,15 @@ function showResult(win) {
     : '<section class="rs-medal t-brk" id="rsMedal"><div id="medal"><div class="rs-await"><i></i><span>Assessing<small>Mission rating</small></span></div></div>' + tiers + '</section>';
   // the rank: a bar that fills through each new rank, and the next perk
   const rk = rankOf(SAVE.xp || 0), rk0 = rankOf(Math.max(0, (SAVE.xp || 0) - (G.xpGain || 0)));
-  const rkFrac = r => r.rank >= VET_MAX ? 1 : r.into / Math.max(1, r.need), rkName = r => (SAVE.prestige ? 'P' + SAVE.prestige + ' · ' : '') + 'Rank ' + r.rank;
+  // past the last rank the bar runs to the next service star (10g-awards)
+  const xp1 = SAVE.xp || 0, xp0 = Math.max(0, xp1 - (G.xpGain || 0)), star = vetStars(xp1) - vetStars(xp0), stars = (SAVE.aw && SAVE.aw.n.star) || 0, over = r => Math.max(0, (r === rk ? xp1 : xp0) - VET_FULL) % VET_STAR;
+  const rkNum = r => r.rank >= VET_MAX ? over(r) + ' / ' + VET_STAR + ' XP to star ' + (r === rk ? stars + 1 : stars - star + 1) : r.into + ' / ' + r.need + ' XP';
+  const rkFrac = r => r.rank >= VET_MAX ? over(r) / VET_STAR : r.into / Math.max(1, r.need), rkName = r => (SAVE.prestige ? 'P' + SAVE.prestige + ' · ' : '') + 'Rank ' + r.rank;
   const rkSub = r => r.rank >= VET_MAX ? 'Max rank' : Math.round(rkFrac(r) * 100) + '% to next', perks = VET_PERKS.filter(p => p.r > rk0.rank && p.r <= rk.rank), perkN = VET_PERKS.find(p => p.r > rk.rank);
-  const rankBox = '<section class="t-panel rs-xp" id="rsXp"><div class="rs-xp-h"><b id="rsXpR">' + rkName(rk0) + '</b><span id="rsXpN">' + (rk0.rank >= VET_MAX ? 'Max rank' : rk0.into + ' / ' + rk0.need + ' XP') + '</span><em>' + XP(G.xpGain || 0) + '</em></div>' +
+  const rankBox = '<section class="t-panel rs-xp" id="rsXp"><div class="rs-xp-h">' + rankInsignia(rk0.rank, SAVE.prestige, 32) + '<b id="rsXpR">' + rkName(rk0) + '</b><span id="rsXpN">' + rkNum(rk0) + '</span><em>' + XP(G.xpGain || 0) + '</em></div>' +
     '<div class="rs-xp-b"><b style="width:' + rkFrac(rk0) * 100 + '%"></b><u id="rsXpF" style="width:' + rkFrac(rk0) * 100 + '%"></u></div>' +
     (perks.length ? '<p class="rs-perk" id="rsPerk"><b>New perk</b> ' + perks.map(p => p.text).join(' · ') + '</p>' : '') +
+    (star > 0 ? '<p class="rs-perk" id="rsPerk"><b>' + (star > 1 ? star + ' service stars' : 'Service star') + ' earned</b></p>' : '') +
     (perkN ? '<p class="rs-perkn">Next perk at rank ' + perkN.r + ' · <b>' + perkN.text + '</b></p>' : '') + '</section>';
   // the next purchase
   const goal = G.daily ? null : resGoal();
@@ -244,7 +248,7 @@ function showResult(win) {
         (G.opRes ? '<span class="rs-op">Operation ' + G.opRes.name + '</span>' : '') +
         '<em>' + w.pal.name + (fac ? ' · <i style="color:' + fac.col + '">' + fac.short + '</i>' : '') + '</em></div>' +
     '</div><div class="t-tele rs-tele">' +
-      '<div class="rs-tm" id="rsBank" data-tip="Sample bank after this mission"><small>Sample bank' + (banked > 0 ? '<em>+' + banked + '</em>' : '') + '</small><b>' + TERM.glyph('sample-c') + s.c + ' ' + TERM.glyph('sample-r') + s.r + '</b></div>' +
+      '<div class="rs-tm" id="rsBank" data-tip="Sample bank after this mission"><small>Sample bank' + (banked + gotPay > 0 ? '<em>+' + (banked + gotPay) + '</em>' : '') + '</small><b>' + TERM.glyph('sample-c') + s.c + ' ' + TERM.glyph('sample-r') + s.r + '</b></div>' +
       (G.daily ? '' : '<div class="rs-tm" data-tip="Sector liberation: every planet at 100% frees the sector"><small>Sector ' + (SAVE.sector || 1) + '</small><b>' + (SAVE.lib || 0) + '%</b></div>') +
       '<div class="t-rank rs-rank" id="rsRank" data-tip="' + esc('Veteran rank · ' + (rk.rank >= VET_MAX ? 'max' : rk.into + ' / ' + rk.need + ' XP')) + '">' +
         '<b>' + rkName(rk0) + '</b><small>' + rkSub(rk0) + '</small><i><u style="width:' + Math.round(rkFrac(rk0) * 100) + '%"></u></i></div>' +
@@ -274,7 +278,9 @@ function showResult(win) {
   const fillRank = () => {
     const f = $('rsXpF'), name = $('rsXpR'), num = $('rsXpN'), box = $('rsXp'), chip = $('rsRank'); if (!f) return;
     const land = () => {
-      f.style.width = rkFrac(rk) * 100 + '%'; name.textContent = rkName(rk); num.textContent = rk.rank >= VET_MAX ? 'Max rank' : rk.into + ' / ' + rk.need + ' XP';
+      f.style.width = rkFrac(rk) * 100 + '%'; name.textContent = rkName(rk); num.textContent = rkNum(rk);
+      if (rk.rank !== rk0.rank) box.querySelector('.rk-ins').outerHTML = rankInsignia(rk.rank, SAVE.prestige, 32);
+      if (star > 0 && rk0.rank >= VET_MAX) { box.classList.add('up'); box.querySelector('.rs-xp-b b').style.width = '0'; }
       if (rk.rank > rk0.rank) { box.classList.add('up'); box.querySelector('.rs-xp-b b').style.width = '0'; }
       $('rsPerk')?.classList.add('in');
       if (chip) { chip.querySelector('b').textContent = rkName(rk); chip.querySelector('small').innerHTML = (rk.rank > rk0.rank ? '<span class="rs-ru">Rank up</span> · ' : '') + rkSub(rk); chip.querySelector('u').style.width = Math.round(rkFrac(rk) * 100) + '%'; if (rk.rank > rk0.rank) chip.classList.add('pop', 'up'); }

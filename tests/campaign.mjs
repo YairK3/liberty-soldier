@@ -46,9 +46,9 @@ try {
     G.result='win'; G.overT=3; pauseGame();
     if(G.state!=='over'||!G.settled) throw Error('pause bypassed pending settlement');
     const first=exportSave(); endMission();showResult(true);
-    return [first===exportSave(),SAVE.samples, SAVE.war.p[0], SAVE.wpn.rifle.k,G.xpGain,G.receipt.total,CommunityWar.stats().current.length];
+    return [first===exportSave(),SAVE.samples, SAVE.war.p[0], SAVE.wpn.rifle.k,G.xpGain,G.receipt.total,CommunityWar.stats().current.length,G.awards.map(a=>a.id).join()]; // the first gold pays 1 sample as a commendation, once, on top of the receipt
   });
-  assert.deepEqual(rewards,[true,{c:5,r:1},100,20,290,6,1]);
+  assert.deepEqual(rewards,[true,{c:6,r:1},100,20,290,6,1,'gold1']);
   if(dir) await page.waitForSelector('#medal .medal');
   await shot('results');
   await page.click('#againBtn');

@@ -216,7 +216,7 @@ function awGrant(pay) {
       if (!pay) continue;
       const w = awPay(d, t);
       SAVE.samples.c += w.c; SAVE.samples.r += w.r;
-      out.push({ id: d.id + (t + 1), name: d.name + ' ' + AW_NUM[t], text: awText(d, t), icon: awIcon(d, t + 1), pay: w, title: d.title && d.title[1] === t + 1 ? d.title[0] : '' });
+      out.push({ id: d.id + (t + 1), name: d.name + ' ' + AW_NUM[t], text: awText(d, t) + (d.title && d.title[1] === t + 1 ? ' · New title: ' + d.title[0] : ''), icon: awIcon(d, t + 1), pay: w });
     }
   }
   return out;
