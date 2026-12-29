@@ -96,9 +96,12 @@ function install(cfg) {
     const D = Math.hypot(t.x - p.x, t.y - p.y), f = d.speed > 10 && !o.fix ? Math.min(0.5, D / d.speed) : 0, x = t.x + (t.vx || 0) * f, y = t.y + (t.vy || 0) * f, a = Math.atan2(y - p.y, x - p.x) + S.jit;
     S.aim(p.x + Math.cos(a) * D, p.y + Math.sin(a) * D);
     mouse.down = true;
+    if (w && w.id === 'needle' && gprTagged() && ((t.gpD && t.gpD.length * 6 + gprBoom(t.gpD.length) >= t.hp + 6) || w.ammo === 0)) gearAny('key', 'KeyR'); // set off once it kills
     if (d.w2 === 'charge' && w) mouse.down = !(w.charge >= 1 || w.lock || w.cool > 0); // let go at full charge
-    else if (d.lock) mouse.down = !(t.r >= 20 || t.d.hvy) || ARS.lock.k >= 1;
+    else if (d.lock === true) mouse.down = !(t.r >= 20 || t.d.hvy) || ARS.lock.k >= 1;
     else if (d.burst) mouse.down = !(p.trigLock && p.burstN <= 0);
+    else if (w && w.id === 'ember') { if (w.heat >= 0.88 && !w.over && !(p.reloadT > 0)) startReload(p); mouse.down = !(w.heat >= 0.88) && !w.over && !(p.reloadT > 0); } // a flame vent just before it locks
+    else if (d === WEAPONS.boltgun || (w && w.id === 'boltgun')) mouse.down = !(p.reloadT > 0) && S.steps % 2 === 0;
     else if (d.gear) mouse.down = (S.t % 1.6) < 1.5; // unknown trigger: hold 1.5 s, let go 0.1 s
   };
   S.hold = id => { const p = G.player, slot = PRIMARIES.includes(id) ? 0 : SIDEARMS.includes(id) ? 2 : 1, w = makeWeapon(id); p.weapons[slot] = w; p.cur = slot; p.lastMain = slot === 2 ? 0 : slot; p.fireT = p.reloadT = 0; return w; };
@@ -144,8 +147,8 @@ function install(cfg) {
     while (S.t < sec) {
       S.spawn(); S.tally(); const p = G.player, v = p.mech || p.car || p.emp;
       if (!seat && S.t > tried && S.t > 2 && !w && c.kind === 'pod' && !TURRET_DEF[c.pod] && c.pod !== 'shield' && !TOWER_DEF[c.pod] && c.pod !== 'barrier') { tried = S.t + 0.5; S.px = p.x = 1800 + D - 40; interact(); seat = !!(p.mech || p.car || p.emp); if (seat) first = S.t; }
-      if (v) { const dd = p.car ? { range: ROVER.gun.range, speed: 1150, pen: 2 } : p.mech ? { range: WALKER.range, speed: 1000, pen: 3 } : p.emp.d.kind === 'gun' ? p.emp.d : { ...p.emp.d, pen: 5 };
-        S.gun(dd); mouse.rdown = !!(p.mech && S.tgt && (S.tgt.r >= 24 || S.t % 10 > 7));
+      if (v) { const dd = p.car ? { range: ROVER.gun.range, speed: 1150, pen: 2 } : p.mech ? { range: (p.mech.K || WALKER).range, speed: p.mech.K === HEARTH ? 5 : 1000, pen: p.mech.K === HEARTH ? 9 : 3 } : p.emp.d.kind === 'gun' ? p.emp.d : { ...p.emp.d, pen: 5 };
+        S.gun(dd); mouse.rdown = !!(p.mech && p.mech.K !== HEARTH && S.tgt && (S.tgt.r >= 24 || S.t % 10 > 7));
         if (p.car || p.mech) { const a = S.t * (p.mech ? 0.4 : 0.9), // drive in a loop, as a player would
            tx = 2100 + Math.cos(a) * 260, ty = 1800 + Math.sin(a) * 200, ux = tx - p.x, uy = ty - p.y; keys.KeyD = ux > 30; keys.KeyA = ux < -30; keys.KeyS = uy > 30; keys.KeyW = uy < -30; } }
       else if (w) S.gun(w.def, w); else if (seat) mouse.down = false;

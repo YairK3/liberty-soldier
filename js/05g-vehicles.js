@@ -166,7 +166,7 @@ function skiffSight(c, dy) {
 
 /* ---------- Hearthguard Walker ---------- */
 const HEARTH = Object.assign({}, WALKER, {
-  id: 'bulwarkmech', hp: 1000, speed: 82, torsoTurn: 5, legTurn: 5, ammo: 900, rockets: 0, // fuel: 0.035 s a puff, about 31 s of fire
+  id: 'bulwarkmech', hp: 1200, speed: 88, torsoTurn: 5, legTurn: 5, ammo: 1200, rockets: 0, // fuel: 0.035 s a puff, about 42 s of fire
   rate: 0.035, dmg: 12, range: 330,
   sh: { hp: 700, up: 0.22, arc: 1.05, delay: 4, regen: 90, broke: 8, slow: 0.6 },
   shove: { r: 96, arc: 0.9, dmg: 60, cd: 1.5, small: 1.2, heavy: 0.4 },
@@ -286,7 +286,7 @@ function vehTopLauncher(c, gx, gy, K, s) { // stubby drum launcher on the roof r
 /* ---------- stratagems and 2.5D sheets ---------- */
 gearCallins([
   { id: 'skiff', name: 'Kite Skiff', code: 'LDRRU', cd: 120, delay: 1.5, kind: 'pod', pod: 'skiff', icon: 'skiff', cat: 'weapon', uses: 3, tint: '#4fc3ff', desc: 'E to ride · fast, fragile, guns ahead', land(pod) { spawnRover(pod.x, pod.y, SKIFF); } },
-  { id: 'bulwarkmech', name: 'Hearthguard Walker', code: 'LDURL', cd: 300, delay: 2, kind: 'pod', pod: 'bulwarkmech', icon: 'bulwarkmech', cat: 'weapon', uses: 2, tint: '#4fc3ff', desc: 'E to board · flames and a front shield', land(pod) { spawnWalker(pod.x, pod.y, HEARTH); } },
+  { id: 'bulwarkmech', name: 'Hearthguard Walker', code: 'LDURL', cd: 260, delay: 2, kind: 'pod', pod: 'bulwarkmech', icon: 'bulwarkmech', cat: 'weapon', uses: 2, tint: '#4fc3ff', desc: 'E to board · flames and a front shield', land(pod) { spawnWalker(pod.x, pod.y, HEARTH); } },
 ], { skiff: { c: 8, r: 1 }, bulwarkmech: { c: 12, r: 2 } });
 GEAR.sets.push('g-vehicles');
 GEAR.sheets.push(() => {

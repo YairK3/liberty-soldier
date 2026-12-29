@@ -38,6 +38,20 @@ Damage from things that aren't the soldier's own hands: set `G.ally = true` arou
 Never call anything that queries aliens while looping over `NEAR`; collect first, act after.
 Lures: make `q = { x, y, r, life, bite(a) }`, call `gearLureArea(q, R, max)` every half second. All factions follow it.
 
+### Hooks added by the packs (December 2026)
+
+Same rules as above: `gearRun` calls everybody, `gearAny` stops at the first true, `gearMul` multiplies, `gearVal` passes a value through.
+
+- `blocked(x, y, r)` (any): something of yours stands there, pods and seats keep off.
+- `interactLast(p)` (any): E with nothing else in reach.
+- `melee(id)` (val): what is in his hand now, for example `fists` while the hatchet is out.
+- `swing25(p, a, bob)`, `swingFlat(p)` (any): draw your own melee swing in 2.5D or top-down.
+- `body25(cell, x, y, z)`, `body2d(g, frame, col, id)` (run): plates over the soldier's body. `cell` and `frame` are the angle, +32 lying down. `body2d` also draws the Armory turntable.
+- `foeSpeed(a)` (mul), `foeArmour(armour, a)` (val): slow an enemy, change its armour for this hit.
+- `dealt(a, pen, quiet, dmg)` (mul): damage you do.
+- `flareLit(lit, x, y)` (val): is this spot lit at night.
+- A backpack with `def.draw` in `PACKS` draws itself instead of the baked pack sheet.
+
 ## Art
 
 - 2.5D is the main view: every new thing gets its own p25 model. Make a bake file `tools/bake/p25/g-<pack>.js`, add `GEAR.sets.push('g-<pack>')` to `05g-<pack>.js`, and name the sheets a mission needs with `GEAR.sheets.push((w, wt, guns) => [...prefixes])`.

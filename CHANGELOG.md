@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-29 · The arsenal
+- Three new primaries: the Tally sticks darts in a target and R sets them all off, the Quietus is a silent crossbow whose bolts pin small enemies and can be picked up again, and the Ember has no magazines but heats up, hits harder when hot and vents fire on R.
+- Two new sidearms: the Candle fires a flare that lights the night and marks what is near it, the Docket is a two-shell sawn-off. Two new melee weapons: hold V with the Breach Maul for a ground shock that cracks armour, or with the Throwing Hatchet to throw it.
+- Four new throwables: the Sinkhole drags small enemies together, the Limpet burns through a heavy's armour or a bug hole, the Choirboy sings to lure enemies away, and Pinions are silent throwing knives.
+- Six new armour sets that change how you play: Magpie Rig, Whisper Shroud, Sapper Harness, Last Oath, Rampart Shell and Cinder Plate. Each shows on the soldier. Three new boosters: Opening Move, Hard Landing and Cornered.
+- Sixteen new stratagems. Support weapons: Tether (a harpoon on a cable), Skipjack (saw discs that bounce and come back to be caught) and Hoarfrost (freezes enemies so they shatter). Backpacks: Mantle Cloak, Hornet Rack and Heron Wing. Strikes: Orbital Undertow, Orbital Sweepline (you steer the beam), Falcon Deepkey (seals a whole nest) and Falcon Lookout (a gunship that circles). Defences: Brazier Sentry, Tripline Fence and Effigy Beacon. Vehicles: the Kite Skiff and the Hearthguard Walker, which has a flamethrower and a shield.
+- The Oathkeeper Walker can carry a rotary gun and the Dustjack Rover a grenade launcher. Pick them under the vehicle on the Loadout terminal.
+- Weak gear is worth taking now. Among others, the Oathkeeper is tougher, carries more rounds and comes back sooner. All numbers, before and after, are in docs/balance-2026-12-28.md.
+- Everything you already own stays unlocked.
+
 ## 2026-12-26 · 2.5D Tithe
 - 2.5D preview: the Tithe's troops and machines have new art made for the tilted camera. Bailiffs, Shears and Assessors walk on planted feet and aim apart from their legs, the Levy raises its rocket tubes, Liens hover over their shadow, bolts leave the real muzzles, and wrecks tumble and smoke. The Collector flies in overhead, drops troops out of its bay and leaves a burning wreck when shot down. The normal game is unchanged.
 

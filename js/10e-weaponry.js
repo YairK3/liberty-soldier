@@ -186,7 +186,6 @@ function wpyTraits(id) {
   if (d.spread <= 0.02) t.push('PRECISION');
   if ((d.noise || baseNoise(d)) < 300) t.push('QUIET');
   if (d.heavy) t.push('HEAVY');
-  if (d.traits) t.push(...d.traits); // gear packs (02c)
   return t;
 }
 const wpyTk = f => Math.max(f > 0 ? 1 : 0, clamp(Math.round(f * 10), 0, 10));

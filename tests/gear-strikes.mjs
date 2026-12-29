@@ -19,7 +19,7 @@ assert.deepEqual(r.clash, []); assert.ok(!r.warn.some(w => /code/i.test(w)), r.w
 for (const c of r.rows) { assert.ok(c.listed && c.icon && c.art && c.scene && c.trait > 1 && c.dept === 1 && c.cat === 'strike' && c.cost.c > 0 && c.locked && c.desc > 20, JSON.stringify(c)); assert.ok(c.stats.callin > 0 && c.stats.cd > 0); assert.equal(c.sec, ['burrower', 'gunship'].includes(c.id) ? 'falcon' : 'orbital'); }
 
 r = await run('locks and cost', () => { const id = 'singular'; SAVE.samples = { c: 5, r: 0 }; const poor = loTryBuy(id), open0 = isUnlocked(id); SAVE.samples = { c: 20, r: 5 }; loTryBuy(id); const o = { poor, open0, open1: isUnlocked(id), left: { ...SAVE.samples } }; return o; });
-assert.ok(!r.open0 && r.open1); assert.deepEqual(r.left, { c: 6, r: 2 });
+assert.ok(!r.open0 && r.open1); assert.deepEqual(r.left, { c: 8, r: 3 });
 await page.evaluate(() => { SAVE.unlocked.push('burrower', 'gunship', 'mirror'); });
 
 r = await run('Undertow', () => {

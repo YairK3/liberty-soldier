@@ -9,7 +9,7 @@
    Flags on WEAPONS read elsewhere: noAtt (04g attFits: parts this gun can't take), stand (07f sol2Gun: which painted gun stands in top-down),
    cross (09-render drawCrosshair). */
 const GPR = {
-  MAX: 8, LIFE: 15, BASE: 7, POW: 1.5, SPL: 0.35, SELF: 0.45, // darts
+  MAX: 8, LIFE: 15, BASE: 7, POW: 1.5, SPL: 0.35, SELF: 0.3, // darts
   PIN: 1.5, PICK: 24, KEEP: 40,                                // bolts: pin time, pick-up reach, most on the ground
   FLARE: 0.8, HOT: 0.75, REST: 0.45,                           // carbine: vent that burns, pen 2 from here, pause before it cools
   tag: [], q: [], pop: false, bolts: [], calm: 0, say: 0,
@@ -18,7 +18,7 @@ GEAR.sets.push('g-primaries');
 GEAR.sheets.push(() => (SAVE.primary === 'boltgun' ? ['prim-bolt'] : []));
 
 Object.assign(WEAPONS, {
-  needle: { name: 'NR-6 Tally', short: 'TALLY', flags: 'Darts stay in the target. R sets them off, 8 go off alone', mag: 32, mags: 6, maxMags: 8, recoil: 1, rate: 0.1, dmg: 6, spread: 0.045, speed: 1050, reload: 1.9, range: 600, sound: 'mpistol', color: '#ffd27a', pen: 1, noise: 280,
+  needle: { name: 'NR-6 Tally', short: 'TALLY', flags: 'Darts stay in the target. R sets them off, 8 go off alone', mag: 32, mags: 7, maxMags: 9, recoil: 1, rate: 0.1, dmg: 6, spread: 0.045, speed: 1050, reload: 1.9, range: 600, sound: 'mpistol', color: '#ffd27a', pen: 1, noise: 280,
     stand: 'smg', noAtt: [], shot(b) { b.g = GPR_DART; }, hud: gprNeedleHud },
   boltgun: { name: 'XB-1 Quietus', short: 'QUIETUS', flags: 'Silent. Pins small enemies. Bolts can be picked up again', mag: 1, mags: 13, maxMags: 17, recoil: 3, rate: 0.25, dmg: 190, spread: 0.008, speed: 1150, reload: 1.25, range: 720, sound: 'throw', color: '#e8e2c8', pen: 2, noise: 60,
     stand: 'dmr', noAtt: ['brake', 'hush', 'hider', 'quick', 'drum'], gear: gprBolt, hud: gprBoltHud },
