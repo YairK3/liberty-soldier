@@ -6,8 +6,8 @@
      node tools/bake/p25-run.mjs auditor-top with=_tithe,_tihelp,auditor
    World units, +x forward, +y right, z up; the hip ring is modelled at z = 44 (AU.hz) and moved by the game. */
 'use strict';
-mat25('auCloth', { col: '#8c2f20', rough: 0.95, det: 'cloth', wear: 0.35, grime: 0.75 });  // the mantle: oxblood canvas
-mat25('auClothD', { col: '#4e2019', rough: 0.95, det: 'cloth', wear: 0.3, grime: 0.8 });  // its inner folds
+mat25('auCloth', { col: '#74241a', rough: 0.95, det: 'cloth', wear: 0.35, grime: 0.75 });  // the mantle: oxblood canvas
+mat25('auClothD', { col: '#4d1a14', rough: 0.95, det: 'cloth', wear: 0.3, grime: 0.8 });  // its inner folds
 mat25('auGlass', { col: '#12080a', rough: 0.08, metal: 0.2, det: 'glass', wear: 0, emis: [0.34, 0.03, 0.02] }); // the big lens: dark glass, red deep inside
 (() => {
   const S2 = [-1, 1], { seam, louv, riv, sum, seg, ram, tally, D } = TI;
@@ -36,7 +36,7 @@ mat25('auGlass', { col: '#12080a', rough: 0.08, metal: 0.2, det: 'glass', wear: 
       for (let k = 0; k < n; k++) { const an = -half + da * k; // ribs: the angle from up, in the y-z plane; hanging, the fan is turned over
         M.group('rib' + (k >> 2), () => M.frame([0, 0, 0], [open < 0.5 ? 180 + an * 1 : an, 0, 0], () => { M.cone([0, 0, 2], [0, 0, L + 1.5], 0.62, 0.4, { m: 'tiBrass' }); M.sph([0, 0, L + 2.4], 0.85, { m: k === 3 || k === 4 ? 'tiLamp' : 'tiSteel' }); }));
         if (k === n - 1) continue; const h = da / 2 * D, w = Math.tan(h) * L + 0.6, a2 = an + da / 2; // one gore of canvas, cut to a wedge, its rim sagging between the ribs
-        M.group('gore' + (k >> 1), () => M.frame([0, 0, 0], [open < 0.5 ? 180 + a2 : a2, 0, 0], () => M.box([(k % 2 ? 0.35 : -0.35) - (1 - open) * 0.5, 0, L / 2 + 0.5], [0.42, w, L / 2 - 1.2], 0.1, { m: k % 2 && open < 0.5 ? 'auClothD' : 'auCloth',
+        M.group('gore' + (k >> 1), () => M.frame([0, 0, 0], [open < 0.5 ? 180 + a2 : a2, 0, 0], () => M.box([(k % 2 ? 0.35 : -0.35) - (1 - open) * 0.5, 0, L / 2 + 0.5], [0.42, w, L / 2 - 1.2], 0.1, { m: k % 2 ? 'auClothD' : 'auCloth', rot: [0, 0, (k % 2 ? -1 : 1) * (15 + 12 * (1 - open))], // pleated like a paper fan
           clip: [[0, Math.cos(h), -Math.sin(h), Math.sin(h) * (L / 2 + 0.5)], [0, -Math.cos(h), -Math.sin(h), Math.sin(h) * (L / 2 + 0.5)]], disp: `0.32*sin(length(P.yz-vec2(0.0,63.0))*0.9)*0.6+0.2*sin(P.y*1.3)` }))); }
       M.group('collar', () => { M.sph([0, 0, 0], 3, { m: 'tiGun' }); M.cyl([-1.6, 0, 0], [1.4, 0, 0], 3.6, 0.4, { m: 'tiBrass' }); M.cyl([-2.4, 0, 0], [-1.4, 0, 0], 1.6, 0.2, { m: 'tiInk' }); });
     }, piv);
@@ -60,10 +60,10 @@ mat25('auGlass', { col: '#12080a', rough: 0.08, metal: 0.2, det: 'glass', wear: 
     M.frame([0, 0, 73], [0, Q.nod, 0], () => {
       M.group('head', () => { // the lens barrel between the fork's arms
         M.cyl([-7, 0, 73], [9, 0, 73], 5.5, 0.7, { m: 'tiHull', disp: sum(seam('x', 1.5, 0.35), seam('x', -3.5, 0.3)) }); M.cyl([3.4, 0, 73], [7.6, 0, 73], 6.2, 0.4, { m: 'tiGun', disp: '0.35*smoothstep(0.0,0.6,sin(26.0*atan(P.z-73.0,P.y)))' }); // focus ring
-        M.cyl([9, 0, 73], [14, 0, 73], 7, 0.4, { m: 'tiHullL' }); M.tor([14, 0, 73], 6.5, 0.85, { m: 'tiBrass', rot: [0, 90, 0] }); M.cyl([13, 0, 73], [16, 0, 73], 5.6, 0, { m: 'tiInk', sub: 1 });
+        M.cyl([9, 0, 73], [13.4, 0, 73], 7.7, 0.5, { m: 'tiHullL' }); M.tor([13.6, 0, 73], 7.2, 0.95, { m: 'tiBrass', rot: [0, 90, 0] }); M.cyl([12.4, 0, 73], [16, 0, 73], 6.4, 0, { m: 'tiInk', sub: 1 });
         for (const s of S2) M.cyl([0, s * 5, 73], [0, s * 7.4, 73], 2.5, 0.3, { m: 'tiBrass' }); });
-      M.group('lens', () => { M.sph([9.4, 0, 73], 5.4, { m: wr ? 'tiDead' : 'auGlass' }); if (!wr) { M.sph([13.4, 0, 73], 2, { m: 'tiEye' }); } M.tor([13.6, 0, 73], 3.6, 0.28, { m: 'tiSteel', rot: [0, 90, 0] }); });
-      M.group('hood', () => { M.box([15.6, 0, 79.4], [4.4, 5.4, 0.6], 0.2, { m: 'tiHullD', rot: [0, 9, 0], clip: [[0.75, 0.66, 0, 5.4], [0.75, -0.66, 0, 5.4]] }); M.box([-9.4, 0, 73], [2.8, 3.8, 4], 0.6, { m: 'tiRed', disp: seam('z', 73, 0.3) }); M.box([-12.4, 0, 73], [0.4, 2.2, 2.2], 0.1, { m: 'tiInk' });
+      M.group('lens', () => { M.sph([10.6, 0, 73], 6.4, { m: wr ? 'tiDead' : 'auGlass' }); if (!wr) { M.sph([15.6, 0, 73.8], 2.3, { m: 'tiEye' }); } M.tor([14.6, 0, 73], 4.8, 0.32, { m: 'tiSteel', rot: [0, 90, 0] }); });
+      M.group('hood', () => { M.box([12.6, 0, 81.2], [3, 4.6, 0.6], 0.2, { m: 'tiHullD', rot: [0, -10, 0], clip: [[0.75, 0.66, 0, 4.4], [0.75, -0.66, 0, 4.4]] }); M.box([-9.4, 0, 73], [2.8, 3.8, 4], 0.6, { m: 'tiRed', disp: seam('z', 73, 0.3) }); M.box([-12.4, 0, 73], [0.4, 2.2, 2.2], 0.1, { m: 'tiInk' });
         M.cyl([-2, -2.6, 80.6], [7, -2.6, 80.6], 1.5, 0.2, { m: 'tiGun' }); M.cyl([7, -2.6, 80.6], [7.6, -2.6, 80.6], 1, 0.1, { m: wr ? 'tiDead' : 'tiLamp' }); M.box([1, -1.6, 78.8], [1.6, 1, 1], 0.2, { m: 'tiHullD' }); // range finder
         M.cyl([-5, 3, 77], [-7, 3.4, 91], 0.32, 0, { m: 'tiInk' }); M.box([-6.6, 3.3, 88], [1.6, 0.2, 1.1], 0, { m: 'tiRed' }); });
     });
@@ -92,7 +92,7 @@ mat25('auGlass', { col: '#12080a', rough: 0.08, metal: 0.2, det: 'glass', wear: 
 
   const FP = [-60, -35, -10, 15, 40, 65], TP = [-90, -72, -54, -34]; // baked pitches of femur and tibia
   function specs(o, top) { const nn = d => o.n ? +o.n : d, cache = {}, mem = (k, fn) => cache[k] || (cache[k] = fn());
-    const base = top ? { ...TI.DUST, small: 1, expo: 0.92, misc: { rust: 0.85 }, pitch: 90, sun: [-0.45, -0.5, 0.74], layers: 'cgs' } : { ...TI.DUST, small: 1, expo: 0.8, misc: { rust: 0.85 } }, pre = top ? 'aut-' : 'au-';
+    const base = top ? { ...TI.DUST, small: 1, fit: 1, expo: 0.92, misc: { rust: 0.85 }, pitch: 90, sun: [-0.45, -0.5, 0.74], layers: 'cgs' } : { ...TI.DUST, small: 1, fit: 1, expo: 0.8, misc: { rust: 0.85 } }, pre = top ? 'aut-' : 'au-';
     const mk = pose => () => { const M = new P25Model('au' + pose); M.L('body'); body(M, pose); M.L('gun'); M.frame([0, 0, 0], [0, 0, 0], () => rifle(M), AU.grip); return M; };
     const T = nn(32), pose = (name, p, n, ppu, meta) => ({ name: pre + name, cells: n, model: () => mem(p, mk(p)), yaw: yaw25(n), vis: ['body'], ppu, ...base, dust: 0.22, meta: { cell: 'yaw', yaws: n, ...meta } });
     const limb = (name, fn, l, P, n, ppu, up) => ({ name: pre + name, cells: P.length * n, model: () => mem(name, () => { const M = new P25Model('au' + name); M.L('s'); fn(M, l); return M; }), yaw: i => yaw25(n)(i % n), tilt: i => [0, -P[(i / n) | 0], 0, up], vis: ['s'], ppu, ...base, layers: top ? 'c' : 'cnh', dust: 0.2, meta: { cell: 'pitch * yaws + yaw', yaws: n, pitches: P, up, len: l } });
