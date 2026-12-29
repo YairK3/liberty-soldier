@@ -188,25 +188,18 @@ try {
     await page.click('#diffPick .dd-card[data-dd="2"]');
     await page.keyboard.press('Enter');
     check(await page.evaluate(() => SAVE.difficulty === 2 && SAVE.diffSet && JSON.parse(localStorage.getItem('hive_drop_v1')).diffSet === true), 'the picked difficulty is saved');
-    check(await page.waitForSelector('#guide[open]', { timeout: 30000 }).then(() => true, () => false), 'first visit opens How to play');
-    await page.keyboard.press('ArrowRight');
-    check(await page.textContent('#guideCount') === '2 / 6', 'keyboard advances the guide');
-    await page.keyboard.press('ArrowLeft');
-    check(await page.isDisabled('#guideBack'), 'Back stops at the first card');
-    await page.click('#guideSkip');
-    check(await page.isVisible('#shipTerm #playBtn.guide-step[data-step="prep"]'), 'first visit highlights CONFIRM MISSION');
-    await page.click('#shipTerm [data-ttab="squad"]', { force: true }); // aria-disabled: a click is refused with a toast
-    check(await page.evaluate(() => TERM.tabId === 'prep'), 'SQUAD LOADOUT stays locked until the mission is confirmed');
-    await page.click('#shipTerm #playBtn');
-    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 30000 });
-    check(await page.isVisible('#shipTerm .slo-card.guide-step'), 'SQUAD LOADOUT highlights a stratagem');
-    await page.evaluate(() => { setBriefTab('mission'); LO.ready = true; setBriefTab('loadout'); });
-    check(await page.isVisible('#shipTerm #playBtn.guide-step[data-step="squad"]'), 'then the drop button');
+    check(await page.waitForFunction(() => G.state === 'play' && !!G.tut && !document.querySelector('dialog[open]'), null, { timeout: 60000 }).then(() => true, () => false), 'the answer drops a new player straight into the training');
     await page.reload();
     await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
     check(!await page.isVisible('#guide[open]') && !await page.isVisible('#diffPick[open]') && !await page.isVisible('.guide-step'), 'return visits skip the difficulty question, the guide and highlights');
+    await page.click('#shipTerm [data-ttab="squad"]', { force: true }); // aria-disabled: a click is refused with a toast
+    check(await page.evaluate(() => TERM.tabId === 'prep'), 'SQUAD LOADOUT stays locked until the mission is confirmed');
     await page.click('#howBtn');
-    for (let i = 0; i < 6; i++) await page.click('#guideNext');
+    await page.keyboard.press('ArrowRight');
+    check((await page.textContent('#guideCount')).startsWith('2 /'), 'keyboard advances the guide');
+    await page.keyboard.press('ArrowLeft');
+    check(await page.isDisabled('#guideBack'), 'Back stops at the first card');
+    for (let i = 0; i < 12 && await page.isVisible('#guide[open]'); i++) await page.click('#guideNext');
     check(!await page.isVisible('#guide[open]'), 'the briefing reopens the full guide');
     check(await page.evaluate(() => G.state === 'menu' && !!document.getElementById('playBtn')), 'a new player lands on the briefing with a deploy button');
     check(await page.evaluate(() => !document.getElementById('restartBtn')), 'a new player sees no Restart campaign button');
@@ -260,17 +253,19 @@ try {
       const cards = [...document.querySelectorAll('#tBody .wpy-card')], oath = document.querySelector('#tBody .wpy-card[data-wid="oathline"]');
       return { tab: document.getElementById('shipTerm').dataset.tab, medium, sets: new Set(all.map(c => c.dataset.wid)).size, cards: cards.length, eq: cards.filter(c => c.classList.contains('eq')).map(c => c.dataset.wid), badge: !!oath && !!oath.querySelector('.t-badge.eq') };
     });
-    check(a0.tab === 'armour' && a0.medium === 'oathline,mender' && a0.sets === 6 && a0.cards === 2 && a0.eq.join() === 'oathline' && a0.badge, 'the Weaponry ARMOUR tab shows one weight class at a time, six sets in all, with the Oath Line equipped (' + JSON.stringify(a0) + ')');
+    check(a0.tab === 'armour' && a0.medium === 'oathline,mender,sapper,oathlast' && a0.sets === 12 && a0.cards === 4 && a0.eq.join() === 'oathline' && a0.badge, 'the Weaponry ARMOUR tab shows one weight class at a time, twelve sets in all, with the Oath Line equipped (' + JSON.stringify(a0) + ')');
     await page.click('#tBody .t-cat[data-tcat="heavy"]');
     await page.click(card('bulwark'));
     const picked = await page.evaluate(() => ({ sel: document.querySelector('#tBody .wpy-card.on').dataset.wid, arm: SAVE.armour, c: SAVE.samples.c }));
+    await page.click('#wpyEquip'); // UNLOCK, then the same button is EQUIP NOW
+    const own1 = await page.evaluate(() => ({ arm: SAVE.armour, own: SAVE.unlocked.includes('bulwark'), mo: !!document.querySelector('.gl-mo'), btn: document.querySelector('#wpyEquip').textContent }));
     await page.click('#wpyEquip');
     const bought = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="bulwark"]'); return { arm: SAVE.armour, c: SAVE.samples.c, eq: b.classList.contains('eq') && !b.classList.contains('locked') && !!b.querySelector('.t-badge.eq'), oath: !!document.querySelector('#tBody .wpy-card[data-wid="oathline"]')?.classList.contains('eq') }; });
     await page.click(card('anvil'));
     await page.click('#wpyEquip'); // 4 samples can't buy the Anvil (8 + 1 rare)
     const poor = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="anvil"]'); return { arm: SAVE.armour, c: SAVE.samples.c, locked: b.classList.contains('locked') && !b.classList.contains('eq') && !SAVE.unlocked.includes('anvil') }; });
     check(picked.sel === 'bulwark' && picked.arm === 'oathline' && picked.c === 10, 'clicking an armour card only selects it');
-    check(bought.arm === 'bulwark' && bought.c === 4 && bought.eq && !bought.oath, 'EQUIP on a locked set buys and wears it (' + JSON.stringify(bought) + ')');
+    check(own1.arm === 'oathline' && own1.own && own1.mo && /EQUIP NOW/.test(own1.btn) && bought.arm === 'bulwark' && bought.c === 4 && bought.eq && !bought.oath, 'UNLOCK buys the set, EQUIP NOW wears it (' + JSON.stringify(bought) + ')');
     check(poor.arm === 'bulwark' && poor.c === 4 && poor.locked, 'a set you cannot afford stays locked (' + JSON.stringify(poor) + ')');
     const d = await page.evaluate(() => {
       const o = { samples: document.querySelectorAll('#screen .t-cur').length + document.querySelectorAll('#screen .lo-samples').length, hzChip: !!document.querySelector('.br-chips .chip.hz'), moWhy: !!document.querySelector('.mo-why') };
@@ -414,13 +409,13 @@ try {
     await key('c'); const c1 = await st(); await key('z'); const z1 = await st();
     check(c1.cat === 'sg' && c1.sel === 'shotgun' && z1.cat === 'ar' && z1.sel === 'rifle', 'C and Z change the category and select its card');
     const shown = await page.evaluate(() => [...document.querySelectorAll('#tBody .wpy-card')].map(c => c.dataset.wid).join());
-    check(shown === 'rifle', 'the grid shows only the open category (' + shown + ')');
+    check(shown === 'rifle,needle', 'the grid shows only the open category (' + shown + ')');
     // Enter on the SECONDARY tab: refuses what you can't afford, buys what you can, equips what you own
     await key('e'); await key('ArrowRight'); const rev = await st(); await key('ArrowLeft'); const l1 = await st(); await key('ArrowRight'); await key('Enter'); const revE = await st();
     check(rev.focus === 'revolver' && l1.sel === 'pistol' && l1.focus === 'pistol', 'the arrow keys move the selection between the cards of a category (' + rev.sel + ' ' + l1.sel + ')');
     check(rev.sel === 'revolver' && !revE.rev && revE.side === 'pistol' && revE.c === 20, 'Enter on a sidearm you cannot afford changes nothing');
-    await key('c'); const mp = await st(); await key('Enter'); const mpE = await st();
-    check(mp.sel === 'mpistol' && mpE.mp && mpE.side === 'mpistol' && mpE.c === 15 && await page.isVisible('#tBody .wpy-card.eq[data-wid="mpistol"] .t-badge.eq'), 'Enter buys a locked sidearm with samples and equips it (' + JSON.stringify({ side: mpE.side, c: mpE.c }) + ')');
+    await key('c'); const mp = await st(); await key('Enter'); const mpB = await st(); await key('Enter'); const mpE = await st();
+    check(mp.sel === 'mpistol' && mpB.mp && mpB.side === 'pistol' && mpE.mp && mpE.side === 'mpistol' && mpE.c === 15 && await page.isVisible('#tBody .wpy-card.eq[data-wid="mpistol"] .t-badge.eq'), 'Enter buys a locked sidearm with samples, Enter again equips it (' + JSON.stringify({ side: mpE.side, c: mpE.c }) + ')');
     await key('z'); await key('Enter'); const pE = await st();
     check(pE.sel === 'pistol' && pE.side === 'pistol' && pE.c === 15, 'Enter equips an owned sidearm');
     // R cycles the rifle's configs: 1 → 2 (empty), F customises config 2 by keyboard, Esc closes the editor first
@@ -596,7 +591,7 @@ try {
     await lvl(pick.alpha);
     const a0 = await page.evaluate(() => ({ ok: !!G.alpha && G.alpha.alpha && G.alpha.hp > ALIENS.brute.hp * 2.5, n: G.world.samples.length }));
     check(a0.ok, 'an alpha mission spawns a big brute');
-    await page.evaluate(() => { const a = G.alpha; a.hp = 1; damageAlien(a, 50, 1, 0); }); await sleep(300);
+    await page.evaluate(() => { const a = G.alpha; a.hp = 1; damageAlien(a, 50, 1, 0); }); await page.waitForFunction(() => G.world.alphaDead, null, { timeout: 30000 }).catch(() => {}); // a slow runner may not have stepped a frame yet
     check(await page.evaluate(n => G.world.alphaDead && G.world.samples.length === n + 3, a0.n), 'killing the alpha completes it and drops samples');
     await page.close();
     await lvl(pick.eggs);
@@ -760,7 +755,7 @@ try {
   console.log('The Coda (third faction, high and low graphics)');
   {
     const page = await open({ level: 6, best: 6, tutDone: true });
-    const b = await page.evaluate(() => { CODA_ON = true; window.__faction = 'coda'; startMission(SAVE.level); showStart(); const t = document.body.textContent; return { chip: /ENEMY: THE CODA/.test(t), spires: /Spire/.test(t) }; });
+    const b = await page.evaluate(() => { CODA_ON = true; window.__faction = 'coda'; startMission(SAVE.level); showStart(); const t = document.body.textContent; return { chip: /ENEMY: THE CODA/i.test(t), spires: /Spire/.test(t) }; });
     check(b.chip && b.spires, 'the briefing names the Coda and their spires');
     await deploy(page);
     const r = await page.evaluate(async () => {

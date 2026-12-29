@@ -7,6 +7,53 @@
 - 2.5D: the Diapason's art takes about half the graphics memory, with the same look.
 - Speed test: open the game with `?perf=run` in the address. It plays a set of busy fights by itself in both views and ends on a page with a COPY button. `?perf` shows a small speed readout while you play. Neither touches your save.
 
+## 2026-12-29 · The arsenal
+- Three new primaries: the Tally sticks darts in a target and R sets them all off, the Quietus is a silent crossbow whose bolts pin small enemies and can be picked up again, and the Ember has no magazines but heats up, hits harder when hot and vents fire on R.
+- Two new sidearms: the Candle fires a flare that lights the night and marks what is near it, the Docket is a two-shell sawn-off. Two new melee weapons: hold V with the Breach Maul for a ground shock that cracks armour, or with the Throwing Hatchet to throw it.
+- Four new throwables: the Sinkhole drags small enemies together, the Limpet burns through a heavy's armour or a bug hole, the Choirboy sings to lure enemies away, and Pinions are silent throwing knives.
+- Six new armour sets that change how you play: Magpie Rig, Whisper Shroud, Sapper Harness, Last Oath, Rampart Shell and Cinder Plate. Each shows on the soldier. Three new boosters: Opening Move, Hard Landing and Cornered.
+- Fifteen new stratagems. Support weapons: Tether (a harpoon on a cable), Skipjack (saw discs that bounce and come back to be caught) and Hoarfrost (freezes enemies so they shatter). Backpacks: Mantle Cloak, Hornet Rack and Heron Wing. Strikes: Orbital Undertow, Orbital Sweepline (you steer the beam), Falcon Deepkey (seals a whole nest) and Falcon Lookout (a gunship that circles). Defences: Brazier Sentry, Tripline Fence and Effigy Beacon. Vehicles: the Kite Skiff and the Hearthguard Walker, which has a flamethrower and a shield.
+- The Oathkeeper Walker can carry a rotary gun and the Dustjack Rover a grenade launcher. Pick them under the vehicle on the Loadout terminal.
+- Weak gear is worth taking now. Among others, the Oathkeeper is tougher, carries more rounds and comes back sooner. All numbers, before and after, are in docs/balance-2026-12-28.md.
+- Everything you already own stays unlocked.
+## 2026-12-29 · Sound and music
+- The soldier: footsteps change with the ground, armour rustles by weight, breath and heartbeat follow the fight. Guns keep their shots and gain an echo by place, a deeper punch, falling brass and a click when the magazine is empty; bullets sound different in rock, snow, metal and flesh, and enemy shots crack past your head.
+- Menus and stratagem codes click like real switches, keys and relays.
+- Stratagems, turrets, the walker, the rover and objectives have new recorded sounds with several takes. Blasts keep their sound but never repeat exactly: debris, ground and echo change, and far ones roll like thunder.
+- The drop, the dropship and both final bosses have full sound: the pod's fall, the worm moving under the ground before you see it, the foundry's footfalls, and a sound for each boss attack that ends as the attack lands.
+- Fixed: calling the extraction now counts as a stratagem used, and the soldier says a line.
+- More new music: a theme for the ship before the drop, a rising score for the extraction countdown, one for each final boss, and short pieces for landing, a finished objective, a boss waking or falling, winning and losing.
+- Planets have their own voice, made from field recordings: insects and calls on hive worlds, wind and creaking stone on ash worlds, wind and cracking ice on frost worlds, different by day and by night. Storms, rain, thunder, nests, fabricators, lava and acid can all be heard, and grow louder as you come near.
+- Every enemy has its own sounds, with several takes each: warnings before it attacks, steps, voices, pain and different deaths. Swarms sound like a crowd, the Tithe like machines.
+- New music, made for the game: an orchestral score for the Swarm front and a machine-like one for the Tithe front. It follows the fight: quiet while nobody hunts you, a pulse when something gets suspicious, full drums and brass when a big wave or a heavy arrives, and back to quiet when it is over. It keeps playing softly on the pause screen.
+- New mix: fights are much louder and clearer than quiet walks. Blasts push the music back for a moment, warnings cut through, far explosions arrive late and dull, sounds come from the right direction, and trenches and bases echo. When too much happens at once, the least important sounds give way.
+
+## 2026-12-29 · HUD, menus and progression
+- Weapon panel: a big health number and bar with injuries as chips, reload seconds, LAST MAG and OUT OF AMMO warnings, and tiles for grenades, stims and backpack with their keys. Vehicles and mounted guns use the same layout.
+- Stratagem panel: ready, cooling, used up and jammed look different. Typing a code hides what doesn't fit and enlarges the next arrow.
+- Alerts are ranked: danger first, then objectives, then the rest, in one place under the compass. Finishing an objective gets a proper banner that says what you earned and what comes next.
+- One clear marker for where to go, on the edge of the screen, the compass and the map. Crowded markers merge ("3 nests").
+- New minimap with the planet's real terrain, and a tactical map (hold Tab) with a suggested route, distances, danger zones and dropped samples. Click it to place a waypoint.
+- New hands-on training, about 45 one-time field tips, and pointers to the ship's screens after your first win. Switch tips off or see them again in Systems.
+- Results: your best moments, personal bests, what you missed for the next medal, your next planet, and instant retry after a loss.
+- 48 commendations in three tiers with titles, two armour trims and records, in Systems. Rank insignia, and service stars after rank 20. Old saves are credited for past progress.
+- Mission Prep shows a map of the drop zone, the enemies you will meet, the conditions and what is at stake. Squad Loadout rates your kit against the planet and can suggest one (R).
+- Pin anything locked as your goal and see its progress on every ship screen. Purchases get a short reveal. Weaponry shows a weapon's level track and its damage by armour.
+- War Table: turning planets, front lines, supply lines, medals, and a liberation animation after a win.
+- HUD size and fullscreen settings. Menus grow on large screens, and grey text is easier to read.
+
+## 2026-12-29 · Combat feel
+- Moving: the soldier sets off at once, stops cleanly, skids when you turn round at a sprint and leans into every change. Heavy armour feels heavy, light armour quick. Steps, prints and dust come when a boot really lands.
+- Diving: a burst, then a slide on your belly in which you can already shoot. Press a direction while sliding to roll out of it; hold the dive key to stay down and shoot tighter. Dive just before a hit lands and you get a short slow moment and some stamina back.
+- Focus: hold the right mouse button (LT on a gamepad) to look further, shoot tighter and walk slower. The crosshair now shows the real spread, turns dim when a rock is in the way and red when your own blast would reach you. Hit marks have their own shape for a hit, a glancing hit, a ricochet, a weak point and a kill.
+- Guns: every gun kicks, climbs and settles in its own way, the first shot after a rest is the most accurate, barrels smoke after long bursts, and reloads and swaps are animated. A reload that was cut short carries on where it stopped.
+- Enemies react where the shot hits them: small ones snap back, big ones rock, machines stutter and throw sparks, badly hurt ones limp.
+- Kills: how something dies depends on what killed it. It folds up in its stride, is thrown off its feet, burns, shivers, is crushed or comes apart. The big ones buckle and hit the ground with a thump.
+- Knife and fists: left, right, then a heavy finisher; a short lunge at an enemy just out of reach; a running slash from a sprint; a shove when you are swarmed. Silent takedowns are played out.
+- Grenades: tap to throw as before, or hold to see the arc, where it lands and the blast ring, and let go to throw. Right mouse puts it away. Swing at a live grenade at your feet to knock it away.
+- Blasts throw small enemies, knock over the ones behind them and make the rest duck. If you are flung yourself, hold a direction to roll out of the landing.
+- Camera: it follows the soldier without lag, looks a little ahead of where you run, and shakes less in long fights. The Shake, Kick and hitstop settings still apply to all of it.
+
 ## 2026-12-28 · 2.5D is the normal view
 - The game now opens in the 2.5D view on every mission. The classic view straight from above is still there: Graphics, View, Top-down. Your save and progress stay as they are; if you had switched the 2.5D preview off before, pick Top-down once more.
 - 2.5D: switching planets in the briefing no longer freezes the game while the ground of each one is prepared.

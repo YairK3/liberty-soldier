@@ -5,13 +5,14 @@
    are separate atlases placed by offsets in the owner's frame, so recoil, steering, strides and deploys stay live. Each hook
    returns false while its images are loading (or failed), and the procedural drawing runs instead. Ground shadows are baked into
    the cells (except the drone and the jet, which fly). */
-(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'vehicles', files: () => Object.keys(PV).concat(PV_GLOW) });
+(window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'vehicles', files: () => Object.keys(PV).filter(n => !PV[n][3] || vehTopUse(PV[n][3])).concat(PV_GLOW) });
 const PV = { // name: [cell px, world units, columns]
   'v-tbase': [432, 72, 1], 'v-sentry': [288, 48, 8], 'v-sbarrel': [204, 34, 8], 'v-mortar': [300, 50, 8], 'v-mtube': [300, 50, 8], 'v-rsentry': [300, 50, 8], 'v-rtube': [252, 42, 8],
   'v-wtorso': [576, 96, 8], 'v-wtorsod': [384, 96, 8], 'v-wgun': [396, 66, 8], 'v-whip': [312, 52, 8], 'v-wstrut': [312, 52, 8], 'v-wfoot': [240, 40, 8], 'v-wknee': [120, 20, 1],
   'v-rbody': [576, 96, 8], 'v-rbodyw': [384, 96, 8], 'v-rwheel': [156, 26, 16], 'v-rgun': [264, 44, 8], 'v-pilot': [120, 20, 8],
   'v-hmgbase': [520, 104, 8], 'v-atbase': [540, 108, 8], 'v-hmg': [506, 92, 8], 'v-atgun': [610, 122, 8], 'v-wall': [276, 46, 12], 'v-wpost': [132, 22, 1],
   'v-dog': [204, 34, 8], 'v-jet': [450, 100, 8],
+  'v-skiff': [368, 92, 8, 'skiff'], 'v-rider': [112, 28, 8, 'skiff'], 'v-hearth': [440, 125.71, 8, 'bulwarkmech'], 'v-rotary': [484, 138.29, 8, 'vo_rotary'], 'v-rgl': [280, 56, 8, 'vo_launcher'], // gear pack: loaded when you bring it (vehTopUse)
 };
 const PV_GLOW = ['v-sentryg', 'v-mortarg', 'v-rsentryg', 'v-rtubeg', 'v-wtorsog', 'v-pilotg', 'v-dogg', 'v-jetg'];
 const PVS = { sil: new Map() };
@@ -73,7 +74,7 @@ function paintTurret(t) {
 /* ---------- walker (from drawWalker, parked and piloted; the laser sight and bars stay procedural) ---------- */
 const PV_WK = 1.25;
 function paintWalker(wk) {
-  const dark = wk.doom > 0 || wk.spent > 0, body = dark ? 'v-wtorsod' : 'v-wtorso';
+  const dark = wk.doom > 0 || wk.spent > 0, own = wk.K && wk.K.paint && pvOk(wk.K.paint), body = own ? wk.K.paint : dark ? 'v-wtorsod' : 'v-wtorso';
   if (!pvOk(body, 'v-wgun', 'v-whip', 'v-wstrut', 'v-wfoot', 'v-wknee')) return false;
   const t = G.t, dep = wk.deploy > 0 ? 1 - wk.deploy : 1, e = 1 - (1 - dep) * (1 - dep), s = 0.72 + 0.28 * e, K = PV_WK * s, flash = wk.hitT > 0 ? wk.hitT / 0.12 : 0;
   if (wk.pilot) { ctx.strokeStyle = 'rgba(255,210,60,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(wk.x, wk.y + 3, 40, 34, 0, 0, TAU); ctx.stroke(); }
@@ -93,16 +94,18 @@ function paintWalker(wk) {
   for (const leg of legs) hazardBand(...leg.knee, 10 * s, la);
   pvRot(ctx, 'v-whip', wk.x, wk.y, la, 0, 0, s);
   const ta = wk.torsoA, ct = Math.cos(ta), st = Math.sin(ta);
-  pvRot(ctx, body, wk.x, wk.y, ta, 0, 0, s);
-  pvRot(ctx, 'v-wgun', wk.x, wk.y, ta, (28 - wk.recC * 5) * PV_WK * s, -19.5 * PV_WK * s, s);
-  if (!dark) pvRot(ctx, 'v-wgun', wk.x, wk.y, ta, (28 - wk.recC * 5) * K, 19.5 * K, s);
+  pvRot(ctx, body, wk.x, wk.y, ta, own ? -wk.recC * 1.2 : 0, 0, s); if (own && dark) pvFlash(body, wk.x, wk.y, ta, 0, 0, s, '#000', 0.5);
+  const top = wk.K && wk.K.top; // other kinds bring their own arms (05g-vehicles)
+  if (top) { if (wk.K === HEARTH && !own) pvFlash(body, wk.x, wk.y, ta, 0, 0, s, '#a8441f', 0.3); ctx.save(); ctx.translate(wk.x, wk.y); ctx.rotate(ta); ctx.scale(K, K); top(wk, dark, own); ctx.restore(); }
+  else pvRot(ctx, 'v-wgun', wk.x, wk.y, ta, (28 - wk.recC * 5) * PV_WK * s, -19.5 * PV_WK * s, s);
+  if (!dark && !top) pvRot(ctx, 'v-wgun', wk.x, wk.y, ta, (28 - wk.recC * 5) * K, 19.5 * K, s);
   if (flash > 0) { pvFlash(body, wk.x, wk.y, ta, 0, 0, s, '#fff', 0.45 * flash); }
   if (wk.doom > 0 && Math.sin(t * 30) > 0) pvFlash(body, wk.x, wk.y, ta, 0, 0, s, '#ff3c1e', 0.35);
   const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
   if (wk.pilot && !dark) { const vx = wk.x + ct * 19 * K, vy = wk.y + st * 19 * K; ctx.globalAlpha = 0.55 + 0.15 * Math.sin(t * 5); ctx.drawImage(lightSprite('120,240,255'), vx - 7, vy - 7, 14, 14); ctx.globalAlpha = 1; }
   if (!dark) { const bx = wk.x - ct * 4 * K + st * 11 * K, by = wk.y - st * 4 * K - ct * 11 * K; if (Math.sin(t * 3) > 0.5) { ctx.drawImage(lightSprite(wk.pilot ? '125,255,90' : '255,210,60'), bx - 3, by - 3, 6, 6); } }
   ctx.globalCompositeOperation = go;
-  if (wk.recC > 0.5) { const mx = wk.x + ct * 50 * K + st * 19.5 * K, my = wk.y + st * 50 * K - ct * 19.5 * K; pvMuzzle(mx, my, ta, wk.recC, 14, 3.4); }
+  if (wk.recC > 0.5 && !top) { const mx = wk.x + ct * 50 * K + st * 19.5 * K, my = wk.y + st * 50 * K - ct * 19.5 * K; pvMuzzle(mx, my, ta, wk.recC, 14, 3.4); }
   return true;
 }
 
@@ -121,10 +124,11 @@ function paintRover(c) {
   if (flash > 0) pvFlash(body, c.x, c.y, a, 0, 0, s, '#fff', 0.45 * flash);
   if (c.driver) pvRot(ctx, 'v-pilot', c.x, c.y, a, -2 * K, -4.5 * K, s);
   const gx = c.x - ca * 9 * K, gy = c.y - sa * 9 * K, ga = c.gunA, cg = Math.cos(ga), sg = Math.sin(ga);
+  if (c.K && c.K.topGun) c.K.topGun(c, gx, gy, K, s); else {
   pvRot(ctx, 'v-rgun', gx, gy, ga, (10 - c.rec * 2.5) * K, 0, s);
   if (c.heat > 0.05) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,' + (140 - 100 * c.heat | 0) + ',40,' + (c.heat * 0.75) + ')'; ctx.lineWidth = 2.6 * K; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(gx + cg * (12 - c.rec * 2.5) * K, gy + sg * (12 - c.rec * 2.5) * K); ctx.lineTo(gx + cg * (23 - c.rec * 2.5) * K, gy + sg * (23 - c.rec * 2.5) * K); ctx.stroke(); ctx.globalCompositeOperation = go; }
-  if (c.rec > 0.5) pvMuzzle(gx + cg * (25.5 - c.rec * 2.5) * K, gy + sg * (25.5 - c.rec * 2.5) * K, ga, c.rec, 9, 2.2);
+  if (c.rec > 0.5) pvMuzzle(gx + cg * (25.5 - c.rec * 2.5) * K, gy + sg * (25.5 - c.rec * 2.5) * K, ga, c.rec, 9, 2.2); }
   if (c.driver) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; for (const sd of [-1, 1]) { const x = c.x + (26 * ca - sd * 7.6 * sa) * K, y = c.y + (26 * sa + sd * 7.6 * ca) * K; ctx.drawImage(lightSprite('255,245,210'), x - 5, y - 5, 10, 10); } ctx.globalCompositeOperation = go; }
   return true;
 }

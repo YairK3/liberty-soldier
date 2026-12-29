@@ -4,7 +4,7 @@
 const POD25 = { H: 1100, sx: 0.31, sy: 0.05, YEL: 'rgb(255,206,80)', BLU: 'rgb(90,180,255)', GRN: 'rgb(120,255,110)', JET: 170, TOP: 1e6 }; // H, sx, sy = S25K.pod (08g): fall height, lean per unit of height
 pl25Shadows('drawPodProp', 'drawPickup25', 'drawBeacon25', 'drawNade25', 'drawSample25', 'drawSampleDrop25', 'drawCache25', 'drawBlackbox25', 'drawMine25', 'drawPadTerm25', 'drawHeron25', 'drawJet25', 'drawFall25');
 function pods25Bio() { const d = G.world.pal.deco; return d === 'ash' ? 1 : d === 'frost' ? 2 : 0; }
-function pods25Text(s, x, y, z, col, px) { ctx.fillStyle = col; ctx.font = 'bold ' + (px || 11) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s, x, y + v25Lift(groundZ(x, y) + z)); }
+function pods25Text(s, x, y, z, col) { wLabel(s, x, y + v25Lift(groundZ(x, y) + z), col); }
 function pods25Ring(x, y, r, col, w) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(x, y + v25Lift(groundZ(x, y)), r, 0, TAU); ctx.stroke(); }
 
 /* ---------- falling pods ----------
@@ -67,21 +67,22 @@ function pl25Pickup(pod) {
 }
 function drawPickup25(pod) {
   const pr = pods25Prop(pod), p = G.player, sh = PL25.shade; let top = 86;
-  if (pod.kind === 'pack') { const i = Math.max(0, POD25_PACKS.indexOf(pod.pack.id)); // on the pod's shelf, or on the ground
-    pl25Begin(pod.x, pod.y, 0); if (pr) { PL25.a = pr.fa === undefined || sh ? 1 : pr.fa; if (!sh) pl25Cell('kit-packdrop', i, 0, 8, 30, POD25.YEL); } else { top = 44; pl25Cell('kit-packdrop', i, 0, 0, 0, POD25.YEL); } pl25End(); }
+  if (pod.kind === 'pack') { const D = pod.pack.def.drop25, n = D && pl25Ok(D[0]) ? D[0] : 'kit-packdrop', i = n === 'kit-packdrop' ? Math.max(0, POD25_PACKS.indexOf(pod.pack.id)) : D[1]; // on the pod's shelf, or on the ground
+    pl25Begin(pod.x, pod.y, 0); if (pr) { PL25.a = pr.fa === undefined || sh ? 1 : pr.fa; if (!sh) pl25Cell(n, i, 0, 8, 30, POD25.YEL); } else { top = 44; pl25Cell(n, i, 0, 0, 0, POD25.YEL); } pl25End(); }
   else if (!pr) { pl25Begin(pod.x, pod.y, 0);
     if (pod.kind === 'supply') pl25Cell('kit-resupply', pod.used ? 1 : 0); else { top = pod.near ? 40 : 30; const id = pod.weap.id; pl25Cell('kit-case', (id === 'rocket' || id === 'tube' ? 2 : 0) + (pod.near ? 1 : 0)); }
     pl25End(); }
   if (sh || pod.recovery || pod.kind === 'supply') return; const d = pod.kind === 'weapon' && pod.weap.def;
-  if (d) pods25Text((d.w2 ? w2PodTxt(pod.weap, pod) : d.short + ' ' + (pod.weap.ammo + pod.weap.mags * d.mag)) + (pod.near && p.weapons[1] ? ' ' + usePrompt() : ''), pod.x, pod.y, top, '#bfe8ff');
-  else pods25Text(pod.pack.def.short + (pod.near && p.pack ? ' ' + usePrompt() : ''), pod.x, pod.y, top, '#bfe8ff');
+  if (d) pods25Text((d.w2 ? w2PodTxt(pod.weap, pod) : d.short + ' ' + (pod.weap.ammo + pod.weap.mags * d.mag)) + (pod.near && p.weapons[1] ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y, top, '#bfe8ff');
+  else pods25Text(pod.pack.def.short + (pod.near && p.pack ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y, top, '#bfe8ff');
 }
 /* ---------- stratagem beacons: footprint, ring and light column are drawn by drawBeacon ---------- */
 function pl25Beacon(b, hy) { if (!pl25Ok('kit-beacon')) return false; V25Q.add(v25Key(b.y + (b.stick ? b.stick.r + 1 : 0), hy), drawBeacon25, b, hy); }
 function drawBeacon25(b, hy) {
-  const rgb = catRgb(b.c), K = 1.25, st = b.stick && b.stick.hp > 0 ? b.stick.r * 1.5 : 0; pl25Begin(b.x, b.y, hy + st);
+  const rgb = catRgb(b.c), on = thrStuck(b), K = on ? 1.9 : 1.25, st = on ? b.stick.r * 1.5 : 0, at = on ? thrStuckAt(b) : b; pl25Begin(at.x, at.y, hy + st);
+  if (!PL25.shade) { const Y = -(hy + st + (b.landed ? 0 : 7)) * V25.KZ; ctx.translate(0, Y); ctx.rotate(thrBeaconRot(b)); ctx.translate(0, -Y); } // tumbles, bites, stands askew (04n-throw)
   pl25Cell('kit-beacon', 0, 0, 0, 0, 'rgb(' + rgb + ')', K);
-  if (!b.landed || Math.sin(G.t * (b.timer < 1 ? 30 : 12)) > 0) { POD25_L[2] = 16 * K; pl25Lamp(0, POD25_L, rgb, 8, 0.8); pl25Lamp(0, POD25_L, '255,255,255', 2.5, 0.9); }
+  if (!b.landed || Math.sin(G.t * (b.timer < 1 ? 30 : 12)) > 0) { POD25_L[2] = 16 * K; pl25Lamp(0, POD25_L, rgb, 8, 0.8); pl25Lamp(0, POD25_L, '255,255,255', on ? 5 : 2.5, 0.9); }
   pl25End();
 }
 const POD25_L = [0, 0, 0];
@@ -89,8 +90,9 @@ const POD25_L = [0, 0, 0];
 const POD25_NADES = ['frag', 'contact', 'firebrand', 'stunnade', 'smokecan'];
 function pl25Nade(n) { if (!pl25Ok('kit-nades')) return false; V25Q.add(v25Key(n.y, n.h || 0), drawNade25, n); }
 function drawNade25(n) {
-  if (n.h > 0.5 || n.a25 === undefined) n.a25 = (n.t || 0) * 13 + n.sx; const i = Math.max(0, POD25_NADES.indexOf(n.k || 'frag')) * 8 + pl25Yaw(n.a25, 8);
-  pl25Begin(n.x, n.y, n.h || 0); if (n.fuse < 0.5 && Math.sin(G.t * 40) > 0) PL25.fl = 0.8; pl25Cell('kit-nades', i, 0, 0, 0, null, 1.3); if (PL25.fl) { POD25_L[2] = 5; pl25Lamp(0, POD25_L, '255,255,90', 14, 0.8); } pl25End();
+  const x = n.x + (n.dx || 0), y = n.y + (n.dy || 0), h = (n.h || 0) + (n.dz || 0), i = Math.max(0, POD25_NADES.indexOf(n.k || 'frag')) * 8 + pl25Yaw(n.spin || 0, 8), lit = thrLit(n); // 04n-throw
+  if (!PL25.shade && n.lx !== undefined) thrTrail(n, n.lx, n.ly + v25Lift(groundZ(n.lx, n.ly) + n.lh + 4), x, y + v25Lift(groundZ(x, y) + h + 4));
+  pl25Begin(x, y, h); if (lit) PL25.fl = 0.8; pl25Cell('kit-nades', i, 0, 0, 0, null, 1.3); if (lit) { POD25_L[2] = 5; pl25Lamp(0, POD25_L, '255,255,90', 14, 0.8); } pl25End();
 }
 /* ---------- samples, dropped samples, supply caches, the black box, mines ---------- */
 function pl25Sample(sm) { if (!pl25Ok('kit-samples')) return false; V25Q.add(v25Key(sm.y, 0), drawSample25, sm); }
@@ -121,7 +123,7 @@ function pl25Pad(e, on) {
 function pods25Down() { const s = G.shuttle; return !!s && s.h < 45; }
 function drawPadTerm25(tm, on) {
   pl25Begin(tm.x, tm.y, 0); PL25.ga = on ? (Math.sin(G.t * 4) > 0 ? 0.9 : 0.35) : 0.4; pl25Cell('ship-padterm', on ? 1 : 0); pl25End();
-  if (!PL25.shade && on && G.extractT < 0 && !G.shuttle) pods25Text('CALL EXTRACTION HERE', tm.x, tm.y, 50, '#ffd23c', 13);
+  if (!PL25.shade && on && G.extractT < 0 && !G.shuttle) pods25Text('CALL EXTRACTION HERE', tm.x, tm.y, 50, '#ffd23c');
 }
 /* ---------- what flies: the Heron and the strike jets, queued before the flush so their shadows lie under every body ---------- */
 function pl25Air() {
@@ -171,7 +173,7 @@ function pl25PodLights(L, E, w, vis) {
   for (const m of w.samples) if (!m.taken && vis(m.x, m.y, 20)) E(m.x, up(m.x, m.y, 7), 12, m.rare ? '255,150,50' : '120,255,140', 0.45);
   for (const c of w.caches) if (!c.open && vis(c.x, c.y, 20) && Math.sin(t * 4 + c.x) > 0) E(c.x + 9, up(c.x, c.y + 9, 11), 7, '157,255,106', 0.7);
   for (const m of G.mines) if (m.arm <= 0 && Math.sin(m.blink * 4) > 0.3) E(m.x, up(m.x, m.y, 6), 8, '255,60,40', 0.9);
-  for (const n of G.nades) if (n.fuse < 0.5 && Math.sin(t * 40) > 0) E(n.x, up(n.x, n.y, (n.h || 0) + 5), 10, '255,255,90', 1);
+  for (const n of G.nades) if (thrLit(n)) E(n.x, up(n.x, n.y, (n.h || 0) + 5), 10, '255,255,90', 1);
   for (const j of G.jets) { const d = jetDist25(j), ca = Math.cos(j.ang), sa = Math.sin(j.ang), x = j.x + ca * d, y = j.y + sa * d; E(x - ca * 50, up(x, y - sa * 50, POD25.JET), 30, '255,170,90', 1); L(x, y, 160, '255,200,150', 0.3); }
 }
 function pods25FallLight(L, E, q) { const f = pl25FallK(q), a = pl25FallPt(q.x, q.y, f), x = a.x, y = a.y; L(x, y, 90 + (1 - f) * 170, '255,170,80', 0.9); E(x, y, 40, '255,190,110', 0.9); }

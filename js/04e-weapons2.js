@@ -8,17 +8,17 @@
    drawCrosshair, pod label) and 10-hud (weapon panel, previews, ICON/WSIL). */
 Object.assign(WEAPONS, {
   ccannon: { name: 'EC-9 Lodestar', short: 'LODESTAR', w2: 'charge', heavy: true, recoil: 10, mag: 1, mags: 0, maxMags: 0, rate: 0.3, dmg: 620, spread: 0, speed: 6000, reload: 0, range: 1100, sound: 'chargefire', color: '#a8f4ff', pierce: true, pen: 4, charge: 1.2, over: 0.6, cool: 4, long: 32, gh: 6, flags: 'No ammo. Overcharge and it fires by itself' },
-  tube: { name: 'DT-2 Gavel', short: 'GAVEL', w2: 'tube', recoil: 14, mag: 1, mags: 0, maxMags: 0, rate: 0.5, dmg: 0, impact: 1100, blast: { r: 60, dmg: 220 }, spread: 0, speed: 620, reload: 0, range: 950, sound: 'tube', color: '#ff8a3a', backblast: true, pen: 5, stock: 3, long: 30, gh: 8, flags: 'One shot, then you drop it. The pod holds three' },
+  tube: { name: 'DT-2 Gavel', short: 'GAVEL', w2: 'tube', recoil: 14, mag: 1, mags: 0, maxMags: 0, rate: 0.5, dmg: 0, impact: 1100, blast: { r: 60, dmg: 480 }, spread: 0, speed: 620, reload: 0, range: 950, sound: 'tube', color: '#ff8a3a', backblast: true, pen: 5, stock: 3, long: 30, gh: 8, flags: 'One shot, then you drop it. The pod holds three' },
   acannon: { name: 'AC-5 Thresher', short: 'THRESHER', w2: 'clip', heavy: true, recoil: 7, mag: 10, clip: 5, mags: 8, maxMags: 10, rate: 0.32, dmg: 0, impact: 130, ipen: 3, blast: { r: 34, dmg: 70 }, ff: 0.4, spread: 0.025, speed: 1300, reload: 1.4, bolt: 0.8, range: 950, sound: 'acannon', color: '#ffc85a', pen: 3, long: 32, gh: 6, flags: 'Flak shells. Reloads 5 at a time; an empty gun takes two clips and the bolt' },
-  beam: { name: 'HB-3 Searline', short: 'SEARLINE', w2: 'beam', mag: 1, mags: 4, maxMags: 6, rate: 0.05, dmg: 120, dmgMax: 380, ramp: 1.4, heatT: 3.2, coolR: 0.45, ventT: 5, spread: 0, speed: 1, reload: 1.8, range: 340, sound: 'beam', color: '#ff6a3a', pen: 3, long: 26, gh: 5, flags: 'Hurts more the longer it stays on one bug. Overheats; spare heat sinks act as mags' },
+  beam: { name: 'HB-3 Searline', short: 'SEARLINE', w2: 'beam', mag: 1, mags: 4, maxMags: 6, rate: 0.05, dmg: 120, dmgMax: 420, ramp: 1.4, heatT: 4, coolR: 0.45, ventT: 5, spread: 0, speed: 1, reload: 1.8, range: 340, sound: 'beam', color: '#ff6a3a', pen: 3, long: 26, gh: 5, melt: 1, flags: 'Hurts more the longer it stays on one bug, then melts heavy plates. Overheats; spare heat sinks act as mags' },
 });
 { // new stratagems go in after the other support weapons (before the walker), so the loadout picker groups them
   const at = CALLINS.findIndex(c => c.id === 'walker');
   CALLINS.splice(at < 0 ? CALLINS.length - 1 : at, 0,
     { id: 'ccannon', name: 'Charge Cannon', code: 'DRLUR', cd: 140, delay: 1.5, kind: 'pod', pod: 'ccannon', icon: 'ccannon', cat: 'weapon', tint: '#4fc3ff', desc: 'Hold to charge · unlimited ammo' },
-    { id: 'tube', name: 'Gavel Tubes', code: 'DLLRU', cd: 60, delay: 1.5, kind: 'pod', pod: 'tube', icon: 'tube', cat: 'weapon', tint: '#4fc3ff', desc: '2 single-use anti-tank tubes' },
+    { id: 'tube', name: 'Gavel Tubes', code: 'DLLRU', cd: 60, delay: 1.5, kind: 'pod', pod: 'tube', icon: 'tube', cat: 'weapon', tint: '#4fc3ff', desc: '3 single-use tubes · each seals a hole' },
     { id: 'acannon', name: 'Autocannon', code: 'DLDRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'acannon', icon: 'acannon', cat: 'weapon', tint: '#4fc3ff', desc: 'Flak · reload before empty' },
-    { id: 'beam', name: 'Heat Beam', code: 'DRRLD', cd: 110, delay: 1.5, kind: 'pod', pod: 'beam', icon: 'beam', cat: 'weapon', tint: '#4fc3ff', desc: 'Sustained damage · swap heat sinks' });
+    { id: 'beam', name: 'Heat Beam', code: 'DRRLD', cd: 110, delay: 1.5, kind: 'pod', pod: 'beam', icon: 'beam', cat: 'weapon', tint: '#4fc3ff', desc: 'Builds up, then melts heavy plates' });
 }
 Object.assign(UNLOCK_COST, { ccannon: { c: 8, r: 1 }, tube: { c: 5, r: 0 }, acannon: { c: 8, r: 1 }, beam: { c: 7, r: 0 } });
 
@@ -120,7 +120,7 @@ function w2DropTube(p, t) { // the spent tube goes over the shoulder and stays o
 function w2Fire(p, w, d, dt, held) {
   p.fireT -= dt;
   if (p.reloadT > 0) { w2ReloadTick(p, w, dt); return; }
-  const raw = mouse.down && !mouse.consumed, blocked = G.menu.ready || G.menu.open || (held && !d.oneHand) || p.sprint, trig = raw && !blocked;
+  const raw = mouse.down && !mouse.consumed, blocked = G.menu.ready || G.menu.open || (held && !d.oneHand) || p.sprint, trig = raw && !blocked, shot = gunTrig() && !blocked; // shot: the trigger with its short memory (04n-gun)
   if (!mouse.down) p.trigLock = false;
   if (d.w2 === 'charge') {
     if (w.lock && !raw) w.lock = false;
@@ -130,13 +130,13 @@ function w2Fire(p, w, d, dt, held) {
     if (was < 1 && w.charge >= 1) AU.play('chargewarn');
     if (r === 'fire') w2FireCharge(p, w, d);
   } else if (d.w2 === 'tube') {
-    if (w.spent == null && trig && p.fireT <= 0 && w.ammo > 0) { w.ammo = 0; w2Shot(p, w, d); w.spent = 0.45; }
+    if (w.spent == null && shot && p.fireT <= 0 && w.ammo > 0) { w.ammo = 0; w2Shot(p, w, d); w.spent = 0.45; }
   } else if (d.w2 === 'clip') {
-    if (!trig || p.fireT > 0) return;
+    if (!shot || p.fireT > 0) return;
     if (w.needBolt && w.ammo > 0) { w2StartReload(p, w); return; } // a reload was cut short before the bolt
     if (w.ammo > 0) { w.ammo--; COMBAT.lowMag(w); w2Shot(p, w, d); if (w.ammo === 0 && w.mags > 0) w2StartReload(p, w); }
     else if (w.mags > 0) w2StartReload(p, w);
-    else { AU.play('empty'); p.fireT = 0.3; msg('Out of ammo'); const pw = p.weapons[0]; swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); }
+    else { AU.play('empty'); gunDry(); p.fireT = 0.3; msg('Out of ammo'); const pw = p.weapons[0]; swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); }
   } else if (d.w2 === 'beam') {
     if (w.vent > 0) { beamStep(w, d, dt, false); if (Math.random() < dt * 18) w2Steam(p, 0.6); return; }
     if ((w.heat || 0) >= 1) { w2Overheat(p, w); return; }
@@ -152,17 +152,15 @@ function w2Overheat(p, w) {
 }
 /* a projectile shot (tube and autocannon), with the same feel as the generic weapons */
 function w2Shot(p, w, d) {
-  const mx = p.x + Math.cos(p.ang) * 20, my = p.y + Math.sin(p.ang) * 20, a = p.ang + (Math.random() - 0.5) * d.spread * (injured('arm') ? INJ.armSpread : 1);
+  const mx = p.x + Math.cos(p.ang) * 20, my = p.y + Math.sin(p.ang) * 20, a = p.ang + aimOff(d);
   const b = fireBullet(mx, my, a, d.speed, d.dmg, 0, d.range / d.speed, d.blast, d.color);
   if (b && d.blast) armAt(b, mx, my, d.blast.r + 20, d.range); // bursts at the crosshair (04-entities)
   if (b) { b.pen = d.pen; b.impact = d.impact || 0; b.ipen = d.ipen || 0; b.ff = d.ff == null ? null : d.ff; b.pb = 16; b.src = d.w2 === 'tube' ? 'your own Gavel' : 'your own autocannon'; }
   G.shots++; p.fireT = d.rate;
   muzzleFx(mx, my, p.ang, true, null, muzzleKind(d)); addLight(mx, my, 210, '255,190,110', 0.07, 1.3);
   if (d.backblast) for (let i = 0; i < 8; i++) part(p.x - Math.cos(p.ang) * 14, p.y - Math.sin(p.ang) * 14, -Math.cos(p.ang + rand(-0.5, 0.5)) * 140, -Math.sin(p.ang + rand(-0.5, 0.5)) * 140, 0.6, 7, 'rgba(200,200,200,.6)', 0.9, 16);
-  else { const ea = p.ang + Math.PI / 2 + rand(-0.3, 0.3); brass(p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, ea, 3.64); } // a big brass case
-  G.shake = Math.max(G.shake, d.backblast ? 6 : 3);
-  G.kick.x -= Math.cos(p.ang) * d.recoil; G.kick.y -= Math.sin(p.ang) * d.recoil; G.bloom = Math.min(14, G.bloom + d.recoil * 0.9);
-  const kick = d.backblast ? 120 : 40; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
+  else gunBrass(p, w); // a big brass case
+  gunKick(p, w); // 04n-gun
   AU.play(d.sound);
   recordNoise(520 * (hasModule('scramblers', 3) ? 0.7 : 1), p);
 }
@@ -178,8 +176,7 @@ function w2FireCharge(p, w, d) {
   G.shots++; p.fireT = d.rate;
   muzzleFx(mx, my, p.ang, true); addLight(mx, my, 300, '150,235,255', 0.15, 1.6); addLight(mx + ca * L, my + sa * L, 140, '150,235,255', 0.2, 1.2);
   for (let i = 0; i < 14; i++) { const s = Math.random() * L; part(mx + ca * s, my + sa * s, rand(-40, 40), rand(-40, 40), rand(0.2, 0.5), 2, '#bff6ff', 0.85); }
-  G.shake = Math.max(G.shake, 7); G.kick.x -= ca * d.recoil; G.kick.y -= sa * d.recoil; G.bloom = Math.min(14, G.bloom + 9);
-  p.vx -= ca * 150; p.vy -= sa * 150;
+  gunKick(p, w); // 04n-gun
   AU.play('chargefire'); recordNoise(520 * (hasModule('scramblers', 3) ? 0.7 : 1), p);
 }
 /* the heat beam: a hitscan each frame to the first bug (or rock); damage lands in 0.1 s ticks and climbs while the target stays the same */
@@ -194,13 +191,14 @@ function w2Beam(p, w, d, dt) {
     const perp = Math.abs(ax * sa - ay * ca); if (perp >= R || (G.world.h25 && !s25RayHits(a, t))) continue;
     const tt = Math.max(0, t - Math.sqrt(R * R - perp * perp)); if (tt < bt) { bt = tt; best = a; }
   }
-  if (best !== w.tgt) { w.tgt = best; w.lockT = 0; } else if (best) w.lockT = (w.lockT || 0) + dt;
+  if (best !== w.tgt) { w.tgt = best; w.lockT = Math.min(d.ramp, w.lockT || 0) * 0.5; } // half the build-up carries over to the next target
+  else if (best) w.lockT = (w.lockT || 0) + dt;
   const ramp = best ? Math.min(1, w.lockT / d.ramp) : 0, x1 = x0 + ca * bt, y1 = y0 + sa * bt;
   W2.beam = { x0: p.x + ca * 30, y0: p.y + sa * 30, x1, y1, hit: !!best, ramp, heat: w.heat, life: 0.05 };
   w.tick = (w.tick || 0) - dt;
   if (w.tick <= 0) {
     w.tick = 0.1; G.shots++;
-    if (best) { const hk = damageAlien(best, (d.dmg + (d.dmgMax - d.dmg) * ramp) * 0.1, ca * 60, sa * 60, false, d.pen); G.hits++; G.hitMark.t = 0.12; G.hitMark.kill = best.hp <= 0; G.hitMark.kind = hk; if (hk === 'bounce') w.lockT = 0; }
+    if (best) { const hk = damageAlien(best, (d.dmg + (d.dmgMax - d.dmg) * ramp) * 0.1, ca * 60, sa * 60, false, d.pen + (ramp >= 1 ? d.melt : 0)); G.hits++; aimHit(best, hk); if (hk === 'bounce') w.lockT = 0; }
   }
   if (Math.random() < dt * 40) part(x1, y1, rand(-70, 70), rand(-70, 70), rand(0.15, 0.35), 2, Math.random() < 0.5 ? '#ffd27a' : '#ff7a3a', 0.85);
   if (!best && bt < d.range && Math.random() < dt * 8) decal(x1, y1, 5, 'rgba(30,20,15,.35)', 1); // scorches the rock face
@@ -356,40 +354,6 @@ function w2Cross(x, y, bl, p, wp) {
   return false;
 }
 function w2StageName(w) { const s = w.plan[w.stage], nc = w.plan.filter(q => q === 'clip').length, i = w.plan.slice(0, w.stage + 1).filter(q => q === 'clip').length; return s === 'bolt' ? 'BOLT' : nc > 1 ? 'CLIP ' + i + '/' + nc : 'CLIP'; }
-
-/* ---------- HUD weapon panel (10-hud updateHUD) ---------- */
-function w2Hud(p, w, d) {
-  let big, pips = '', f = 0, cls = 'w-bar';
-  if (d.w2 === 'charge') {
-    if (w.cool > 0) { big = '<span class="w2s hot">COOLING ' + Math.ceil(w.cool) + 's</span>'; f = 1 - w.cool / (w.coolMax || d.cool); cls += ' w2cool'; }
-    else if (w.charge > 0) { big = '<span class="w2s ' + (w.over > 0 ? 'ov' : 'chg') + '">' + (w.charge < 1 ? 'CHARGING ' + Math.floor(w.charge * 100) + '%' : w.over > 0 ? 'OVERCHARGE' : 'RELEASE') + '</span>'; f = w.charge; cls += ' w2chg'; }
-    else { big = '<span class="w2s ok">READY</span>'; f = 1; cls += ' w2chg'; }
-    pips = '<em class="w2n">NO AMMO · HOLD TO CHARGE</em>';
-  } else if (d.w2 === 'tube') {
-    let spare = 0; for (const pd of G.pods) if (pd.kind === 'weapon' && pd.weap.id === 'tube' && d2(pd.x, pd.y, p.x, p.y) < 900 * 900) spare += 1 + (pd.stock || 0);
-    big = w.spent != null ? '<span class="w2s hot">SPENT</span>' : '<b>1</b><small>/1</small>'; f = w.spent != null ? 0 : 1;
-    pips = '<i class="tb' + (w.spent == null ? ' on' : '') + '"></i>' + (spare ? '<em class="w2n">+' + spare + ' IN POD</em>' : '<em class="w2n">LAST TUBE</em>');
-  } else if (d.w2 === 'clip') {
-    const rel = p.reloadT > 0;
-    if (rel && w.plan) { big = '<span class="rl">RELOADING</span>'; f = 1 - p.reloadT / (p.reloadMax || d.reload); cls += ' rel';
-      pips = w.plan.map((s, i) => '<span class="st' + (i < w.stage ? ' done' : i === w.stage ? ' on' : '') + '">' + (s === 'bolt' ? 'BOLT' : 'CLIP') + '</span>').join('<span class="st">›</span>');
-    } else {
-      big = '<b class="' + (w.ammo === 0 ? 'empty' : w.ammo <= 3 ? 'lowa' : '') + '">' + w.ammo + '</b><small>/' + d.mag + '</small>' + (w.needBolt && w.ammo > 0 ? '<small class="w2b"> BOLT</small>' : '');
-      f = w.ammo / d.mag; if (w.ammo <= 3) cls += ' low';
-      for (let i = 0; i < d.maxMags; i++) pips += '<i class="cl' + (i < w.mags ? ' on' : '') + '"></i>';
-      pips = '<em class="w2n">CLIPS</em>' + pips + (w.mags === 0 && w.ammo <= 3 ? '<span class="noammo">NO SPARE CLIPS</span>' : '');
-    }
-  } else if (d.w2 === 'beam') {
-    const h = w.heat || 0;
-    if (p.reloadT > 0) { big = '<span class="rl">NEW SINK</span>'; f = 1 - p.reloadT / (p.reloadMax || d.reload); cls += ' rel'; }
-    else if (w.vent > 0) { big = '<span class="w2s ov">VENTING ' + Math.ceil(w.vent) + 's</span>'; f = h; cls += ' w2ov'; }
-    else { big = '<b class="' + (h > 0.75 ? 'empty' : h > 0.45 ? 'lowa' : '') + '">' + Math.round(h * 100) + '</b><small>% HEAT</small>'; f = h; cls += ' w2heat'; }
-    for (let i = 0; i < d.maxMags; i++) pips += '<i class="sk' + (i < w.mags ? ' on' : '') + '"></i>';
-    pips = '<em class="w2n">SINKS</em>' + pips + (w.mags === 0 ? '<span class="noammo">NO SPARE SINKS</span>' : '');
-  }
-  HUD.set('roundTxt', 'html', big); HUD.set('magPips', 'html', pips);
-  HUD.set('ammoFill', 'width', (clamp(f, 0, 1) * 100).toFixed(1) + '%'); HUD.set('ammoBar', 'cls', cls);
-}
 
 /* ---------- loadout previews (10-hud weaponStats / startWeaponDemo) ---------- */
 function w2Stats(d) {

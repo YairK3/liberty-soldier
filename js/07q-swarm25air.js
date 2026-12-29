@@ -41,10 +41,10 @@ function sw25FlyerShadow(g, a) {
 }
 function sw25Flyer(g, a) {
   const im = sw25AirIm('flyer25', 'sw25-flyer25'); if (!im) return false; const L = SWL25.flyer25, C = L.c; sw25FlyStep(a, L.flap);
-  const n = L.n, i = sw25Idx(a.fy, n), S = L.w * a.r * sw25FlyScale(a), x = a.x, y = p25y(a.y, sw25FlyZ(a)), ga = g.globalAlpha, j = a.fr * n + i, nm = 'sw25-flyer25', th = i / n * TAU;
+  const n = L.n, i = sw25Idx(a.fy, n), S = L.w * a.r * sw25FlyScale(a), jo = bugJolt(a, a.r), x = a.x + jo.x, y = p25y(a.y + jo.y, sw25FlyZ(a) + jo.z), jr = jo.r, ga = g.globalAlpha, j = a.fr * n + i, nm = 'sw25-flyer25', th = i / n * TAU;
   // between two baked yaws the sprite leans the rest of the way (at most 7 degrees): reads as banking, and hides the steps
   let r = Math.atan2(Math.sin(a.fy) * P25.sp, Math.cos(a.fy)) - Math.atan2(Math.sin(th) * P25.sp, Math.cos(th)); r = Math.atan2(Math.sin(r), Math.cos(r));
-  g.save(); g.translate(x, y); g.rotate(r);
+  g.save(); g.translate(x, y); g.rotate(r + jr * 0.9);
   if (a.state === 2) for (let k = 2; k > 0; k--) { const d = k * a.r * 1.1; g.globalAlpha = ga * (0.34 - k * 0.11); sw25Put(g, im, nm, j, n, C, -a.chx * d - S / 2, -a.chy * d * P25.sp - d * 0.2 - S / 2, S); } // the stoop smears
   g.globalAlpha = ga; sw25Put(g, im, nm, j, n, C, -S / 2, -S / 2, S);
   if (L.nh && sw25Lit()) sw25PutShape(g, 'sw25-flyer25-nh', j, n, L.nh.c, -S / 2, -S / 2, S, SW25NH.z + sw25FlyZ(a) - L.z0 * S / L.w); // its shape for the light pass; the cell's centre is z0 radii up

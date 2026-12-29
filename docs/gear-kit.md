@@ -38,6 +38,22 @@ Damage from things that aren't the soldier's own hands: set `G.ally = true` arou
 Never call anything that queries aliens while looping over `NEAR`; collect first, act after.
 Lures: make `q = { x, y, r, life, bite(a) }`, call `gearLureArea(q, R, max)` every half second. All factions follow it.
 
+Feel (docs/feel.md): a gun with its own `gear()` takes its trigger from `gunTrig()`, its scatter from `aimOff(d)`, calls `gunKick(p, w)` after each round and `aimHit(a, kind)` on a hit. Its character can go into `GUN_TUNE[id]` (`brass: false` = no spent case). Mounted guns call `gunMount`. Shake, kick and hitstop only through `feelShake`, `feelKick` and `feelStop`. A melee weapon with `attack` keeps its own rhythm (no combo or lunge), and `MEL.now` is true while a blow deals its damage.
+
+### Hooks added by the packs (December 2026)
+
+Same rules as above: `gearRun` calls everybody, `gearAny` stops at the first true, `gearMul` multiplies, `gearVal` passes a value through.
+
+- `blocked(x, y, r)` (any): something of yours stands there, pods and seats keep off.
+- `interactLast(p)` (any): E with nothing else in reach.
+- `melee(id)` (val): what is in his hand now, for example `fists` while the hatchet is out.
+- `swing25(p, a, bob)`, `swingFlat(p)` (any): draw your own melee swing in 2.5D or top-down.
+- `body25(cell, x, y, z)`, `body2d(g, frame, col, id)` (run): plates over the soldier's body. `cell` and `frame` are the angle, +32 lying down. `body2d` also draws the Armory turntable.
+- `foeSpeed(a)` (mul), `foeArmour(armour, a)` (val): slow an enemy, change its armour for this hit.
+- `dealt(a, pen, quiet, dmg)` (mul): damage you do.
+- `flareLit(lit, x, y)` (val): is this spot lit at night.
+- A backpack with `def.draw` in `PACKS` draws itself instead of the baked pack sheet.
+
 ## Art
 
 - 2.5D is the main view: every new thing gets its own p25 model. Make a bake file `tools/bake/p25/g-<pack>.js`, add `GEAR.sets.push('g-<pack>')` to `05g-<pack>.js`, and name the sheets a mission needs with `GEAR.sheets.push((w, wt, guns) => [...prefixes])`.
@@ -53,6 +69,10 @@ Lures: make `q = { x, y, r, life, bite(a) }`, call `gearLureArea(q, R, max)` eve
 - Preview: `MENU_ART.scene(id, { pal, P, hero }, draw)`; drawing helpers in `MENU_ART.sceneKit`.
 - Weaponry terminal: `WPY_GROUPS`, `WPY_CLASS`, `WPY_BLURB`, `WPY_NADE`. Loadout: `LO_TRAIT`, `LO_BOOST`, `LO_VEHICLE`. Ship: `SM_DEPTS`, `SM_TRAIT_X`. Compare table: `KIT_ROLE` in 12-gear.
 - Cost: `UNLOCK_COST[id] = { c, r }`. Never add a cost to something players already have.
+
+- In a mission: a gun's `d.hud` and a vehicle's `K.hud` draw the ammo block with the helpers of `10a-panels.js` (`pnAmmo`, `pnNote`, `pnBar`, `pnPips`, `pnTileSet`); a pack sets `def.txt`.
+- Gear check before the drop: add a stratagem's strengths to `PREP_STRIKE` in `10h-prep.js`.
+- Maps: `gearOn('mapMarks', (dot) => dot(obj, 'box', colour, 'Name'))` marks things you placed.
 
 ## Codes in use by the gear packs
 

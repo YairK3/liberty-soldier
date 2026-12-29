@@ -3,7 +3,7 @@
 /* G11. Only commit to a throw once its real footprint is legal. Offensive
    beacons can still attach to a moving creature on impact; pods stay put. */
 function podObstruction(c, x, y, ang) {
-  const wall = c.pod === 'barrier', mount = EMP_DEF[c.pod], vehicle = c.pod === 'walker' || c.pod === 'rover';
+  const wall = c.pod === 'barrier', mount = EMP_DEF[c.pod], vehicle = c.pod === 'walker' || c.pod === 'rover' || c.pod === 'skiff' || c.pod === 'bulwarkmech';
   const r = wall ? mount.th + 2 : mount ? mount.seat + 18 : vehicle ? 36 : 18;
   const solid = wall || mount || vehicle || TURRET_DEF[c.pod];
   const w = G.world;
@@ -18,7 +18,7 @@ function podObstruction(c, x, y, ang) {
     if (EMP.list.some(e => e.hp > 0 && empDist2(e, px, py) < (r + (e.d.th || e.d.r)) ** 2) ||
         G.turrets.some(a => d2(a.x, a.y, px, py) < (r + 19) ** 2) ||
         G.rovers.some(a => !a.dead && d2(a.x, a.y, px, py) < (r + 32) ** 2) ||
-        G.walkers.some(a => !a.spent && d2(a.x, a.y, px, py) < (r + 24) ** 2)) return 'Equipment in the way';
+        G.walkers.some(a => !a.spent && d2(a.x, a.y, px, py) < (r + 24) ** 2) || gearAny('blocked', px, py, r)) return 'Equipment in the way'; // gear packs (02c)
   }
   return '';
 }
@@ -62,7 +62,7 @@ function refundPod(c, reason) {
   G.cd[c.id] = 0;
   if (c.uses) G.uses[c.id] = Math.max(0, (G.uses[c.id] || 0) - 1);
   if (c.bonus) { G.bonus[c.id] = (G.bonus[c.id] || 0) + 1; buildActive(); }
-  G.stratUsed = Math.max(0, G.stratUsed - 1);
+  G.stratUsed = Math.max(0, G.stratUsed - 1); statCall(c, -1);
   msg(reason + ' · ' + c.name + ' refunded', '#ffd23c');
   AU.play('err');
 }
@@ -201,7 +201,7 @@ function compareGear() {
    missing item never changes the active kit or buys replacement equipment. */
 function currentKit(name) {
   return { name, loadout: SAVE.loadout.slice(), primary: primaryId(), sidearm: sidearmId(),
-    nade: nadeId(), armour: armourId(), melee: SAVE.melee, booster: SAVE.booster, att: attEquipped(primaryId()) };
+    nade: nadeId(), armour: armourId(), melee: meleeId(), booster: SAVE.booster, att: attEquipped(primaryId()) };
 }
 function kitProblem(k) {
   if (!k || !k.name || !Array.isArray(k.loadout) || !k.loadout.length) return 'Choose at least one stratagem';
@@ -209,7 +209,7 @@ function kitProblem(k) {
       !PRIMARIES.includes(k.primary) || !SIDEARMS.includes(k.sidearm) ||
       !Object.hasOwn(THROWABLES, k.nade) || !Object.hasOwn(ARMOUR_BY_ID, k.armour) ||
       !Object.hasOwn(MELEE, k.melee) || !Object.hasOwn(BOOSTERS, k.booster)) return 'Unavailable equipment';
-  if ([...k.loadout, k.primary, k.sidearm, k.nade, k.armour].some(id => !isUnlocked(id))) return 'Locked equipment';
+  if ([...k.loadout, k.primary, k.sidearm, k.nade, k.armour, k.melee].some(id => !isUnlocked(id))) return 'Locked equipment';
   if (!Array.isArray(k.att) || k.att.some(a => !Object.hasOwn(ATTACH, a) || !attUnlocked(k.primary, a)) ||
       new Set(k.att.map(a => ATTACH[a].slot)).size !== k.att.length) return 'Unavailable attachment';
   return '';

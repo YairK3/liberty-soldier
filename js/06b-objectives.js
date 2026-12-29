@@ -131,7 +131,7 @@ function objInteract(p) {
   if (poiInteract(p)) return true; // 06d: mast, wreck, strongbox
   if (outInteract(p)) return true; // 06e: tower console, supply crate, demolition charge
   const po = G.world.post;
-  if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('beep', 0); return true; }
+  if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('keyin', 0); return true; }
   return false;
 }
 
@@ -151,24 +151,24 @@ function updateObjectives(dt) {
         c.x = p.x; c.y = p.y;
         if (d2(p.x, p.y, g.x, g.y) < g.r * g.r) {
           c.carried = false; c.delivered = true; c.x = g.x; c.y = g.y; g.cells++;
-          msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('done'); storyLine(RELAY_LINES[g.cells - 1]);
+          msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('corein'); storyLine(RELAY_LINES[g.cells - 1]);
           if (g.cells < 3) { grantBonus('napalm2', 2); spawnGroup(g.x, g.y, (2 + L * 0.6) * hiveFactor()); }
         }
       } else if (alive && !p.mech && !p.car && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !c.cool && d2(p.x, p.y, c.x, c.y) < 28 * 28) {
-        c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('pickup');
+        c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('corelift');
         if (!c.touched) { c.touched = true; spawnGroup(c.x, c.y, (2 + L * 0.8) * hiveFactor()); } // the bugs feel it move
       }
     }
     if (g.cells >= 3 && !g.done) {
       const inside = alive && d2(p.x, p.y, g.x, g.y) < 150 * 150;
       g.inside = inside;
-      if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('alarm'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 17); }
+      if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('genwake'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 17); }
       if (inside) {
         const before = g.spin; g.spin = Math.min(1, g.spin + dt / 20);
         if (((before * 20) | 0) !== ((g.spin * 20) | 0)) AU.play('upload');
         if (before < 0.5 && g.spin >= 0.5) spawnGroup(g.x, g.y, (3 + L) * hiveFactor(), 9);
       }
-      if (g.spin >= 1) { g.done = true; msg('Warden relay online', '#4fc3ff'); storyLine('Oath Actual: "The relay is answering the Chorus. In a voice I do not know."'); grantBonus('nuke', 1); AU.play('done'); checkObjectives(); }
+      if (g.spin >= 1) { g.done = true; msg('Warden relay online', '#4fc3ff'); storyLine('Oath Actual: "The relay is answering the Chorus. In a voice I do not know."'); grantBonus('nuke', 1); AU.play('online'); checkObjectives(); }
     }
   }
   // the alpha: signal pings until you get close, a roar for help at half health, samples when it dies
@@ -235,7 +235,7 @@ function carryHands(p) {
   if (p.dead) p.carrySwap = null;
   if (held && !G.carryWas) {
     const w = curWeapon();
-    if (w && !w.def.oneHand && p.weapons[2]) { p.carrySwap = p.cur; swapWeapon(2); msg('Sidearm drawn: it fires one-handed', '#ffd23c'); }
+    if (w && !w.def.oneHand && p.weapons[2]?.def.oneHand) { p.carrySwap = p.cur; swapWeapon(2); msg('Sidearm drawn: it fires one-handed', '#ffd23c'); }
   } else if (!held && G.carryWas && p.carrySwap != null) {
     if (p.cur === 2 && p.weapons[p.carrySwap]) swapWeapon(p.carrySwap);
     p.carrySwap = null;
@@ -245,7 +245,7 @@ function carryHands(p) {
 function alphaDown(a) {
   const w = G.world;
   if (w.alphaDead || w.main !== 'alpha') return;
-  w.alphaDead = true;
+  w.alphaDead = true; awTick('cantor');
   G.radarT = Math.max(G.radarT, 45);
   const x = a ? a.x : w.den.x, y = a ? a.y : w.den.y;
   w.samples.push({ x: x + 14, y, rare: true, taken: false }, { x: x - 14, y: y + 8, rare: false, taken: false }, { x, y: y - 16, rare: false, taken: false });
@@ -359,42 +359,14 @@ function objPoints() {
     }
   }
   m2Points(out); // 06c
-  for (const q of w.pois || []) if (q.k === 'mast' && !q.done) out.push([q.x, q.y, POI_DEF.mast.col, 'RADAR TOWER', 1, 'radar']); // 06d: on the compass and the screen edge until it's online (poiMini/poiTactical draw its glyph)
+  for (const q of w.pois || []) if (q.k === 'mast' && !q.done) out.push([q.x, q.y, POI_DEF.mast.col, 'RADAR TOWER', 1, 'radar']); // 06d: on the compass and the screen edge until it's online (09c draws its glyph)
   qmPoints(out); // 06e: the field camp
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
   const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
   coloPoints(out); // 04i
-  outPoints(out); // 06e: found enemy sites (glyphs drawn by outMini / outTactical)
+  outPoints(out); // 06e: found enemy sites (09c draws their glyphs)
   return out;
-}
-function objMini(c, k, pulse) {
-  const pg = G.alphaPing;
-  if (G.world.main === 'alpha' && !G.world.alphaDead && (!G.alphaSeen || G.alphaLost) && pg) { const f = clamp(pg.t / (G.alphaLost ? 4 : 12), 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 1.2; c.beginPath(); c.arc(pg.x * k, pg.y * k, Math.max(3, pg.r * k), 0, TAU); c.stroke(); }
-  m2Mini(c, k, pulse); // 06c: colonists, the evac route, the blast zone
-  poiMini(c, k, pulse); // 06d: sites (? until found), scanned caches and samples
-  outMini(c, k, pulse); // 06e
-  for (const q of objPoints()) {
-    if (q[5] === 'ping' || q[5] === 'radar' || q[5] === 'out') continue;
-    const x = q[0] * k, y = q[1] * k; c.fillStyle = q[2];
-    if (q[5] === 'gen') { c.fillRect(x - 4.5, y - 4.5, 9, 9); c.strokeStyle = 'rgba(79,195,255,' + (0.25 + 0.5 * pulse) + ')'; c.lineWidth = 1; c.strokeRect(x - 6 - pulse * 2, y - 6 - pulse * 2, 12 + pulse * 4, 12 + pulse * 4); }
-    else if (q[5] === 'alpha' || (q[5] === 'colo' && q[4] > 1)) { c.beginPath(); c.arc(x, y, 3.5 + pulse, 0, TAU); c.fill(); }
-    else { c.beginPath(); c.arc(x, y, 2.6, 0, TAU); c.fill(); }
-  }
-}
-function objTactical(c, ox, oy, k, label, pulse) {
-  const pg = G.alphaPing;
-  if (G.world.main === 'alpha' && !G.world.alphaDead && (!G.alphaSeen || G.alphaLost) && pg) { const f = clamp(pg.t / (G.alphaLost ? 4 : 12), 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 2; c.setLineDash([6, 5]); c.beginPath(); c.arc(ox + pg.x * k, oy + pg.y * k, Math.max(6, pg.r * k), 0, TAU); c.stroke(); c.setLineDash([]); }
-  for (const q of objPoints()) {
-    if (q[5] === 'radar' || q[5] === 'out') continue; // poiTactical and 06e draw their own
-    const x = ox + q[0] * k, y = oy + q[1] * k;
-    c.fillStyle = q[2];
-    if (q[5] === 'gen') c.fillRect(x - 6, y - 6, 12, 12);
-    else if (q[5] !== 'ping') { c.beginPath(); c.arc(x, y, q[5] === 'alpha' ? 7 : 5, 0, TAU); c.fill(); }
-    label(q[3] + (q[5] === 'gen' ? ' ' + G.world.gen.cells + '/3' : ''), x, y - 12, q[2]);
-  }
-  poiTactical(c, ox, oy, k, label, pulse); // 06d
-  outTactical(c, ox, oy, k, label, pulse); // 06e
 }
 
 /* ---------- world drawing (under the bugs) ---------- */
@@ -407,7 +379,7 @@ function drawObjectives(vis) {
     if (V25.on) { v25Put(drawCore25, c); continue; } // 07p-mission25
     if (!paintCell(c.x, c.y, 1)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(c.x + 3, c.y + 7, 10, 5, 0, 0, TAU); ctx.fill();
     drawCell(c.x, c.y, 1); }
-    ctx.fillStyle = '#5affc8'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText(c.dropped ? 'RECOVER CORE' : 'WARDEN CORE', c.x, c.y - 18);
+    wLabel(c.dropped ? 'RECOVER CORE' : 'WARDEN CORE', c.x, c.y - 18, '#5affc8');
   }
   if (G.alpha && G.alpha.hp > 0 && vis(G.alpha.x, G.alpha.y, 80)) { // a red ring marks the alpha
     const a = G.alpha; ctx.strokeStyle = 'rgba(255,60,30,' + (0.45 + 0.25 * Math.sin(t * 4)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 12, 0, TAU); ctx.stroke();
@@ -427,7 +399,7 @@ function drawObjectives(vis) {
       ctx.fillStyle = 'rgba(170,230,80,' + (0.35 + 0.25 * Math.sin(t * 4 + e.ph)) + ')'; ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r * 0.45 * s, e.r * 0.6 * s, e.ph, 0, TAU); ctx.fill();
       if (e.flash > 0) e.flash -= 1 / 60;
     }
-    if (!b25 && !cl.done && !cl.hatched && d2(p.x, p.y, cl.x, cl.y) < 300 * 300) { ctx.fillStyle = '#c8ff6a'; ctx.fillText('TOLLMEN BROOD FARM', cl.x, cl.y - 62); }
+    if (!b25 && !cl.done && !cl.hatched && d2(p.x, p.y, cl.x, cl.y) < 300 * 300) { wLabel('TOLLMEN BROOD FARM', cl.x, cl.y - 62, '#c8ff6a'); }
   }
   const po = w.post;
   if (V25.on && po && vis(po.x, po.y, 60)) v25Put(drawPost25, po); // 07p-mission25
@@ -440,7 +412,7 @@ function drawObjectives(vis) {
       if (!pp) { ctx.fillStyle = '#2c3238'; ctx.fillRect(po.x - 11, po.y - 6, 22, 12); ctx.fillStyle = '#9fd0ff'; ctx.fillRect(po.x - 11, po.y - 1, 22, 2); }
       if (po.planting) { ctx.strokeStyle = '#9fd0ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(po.x, po.y, 26, -Math.PI / 2, -Math.PI / 2 + po.prog * TAU); ctx.stroke(); }
       const dd = d2(p.x, p.y, po.x, po.y);
-      if (dd < 120 * 120) { ctx.fillStyle = '#9fd0ff'; ctx.fillText(po.planting ? 'PLANTING… STAY HIDDEN' : dd < 40 * 40 ? usePrompt() + ' PLANT LISTENING POST' : 'LISTENING POST', po.x, po.y - 16); }
+      if (dd < 120 * 120) { wLabel(po.planting ? 'PLANTING… STAY HIDDEN' : dd < 40 * 40 ? usePrompt() + ' PLANT LISTENING POST' : 'LISTENING POST', po.x, po.y - 16, '#9fd0ff'); }
     }
   }
   if (w.roost && vis(w.roost.x, w.roost.y - 60, 160)) v25Put(drawRoost, w.roost);
@@ -475,7 +447,7 @@ function drawGenerator(g) {
     ctx.fillStyle = '#15191d'; ctx.fillRect(sx - 5, sy - 4, 10, 8);
     if (k < g.cells) { ctx.fillStyle = '#5affc8'; ctx.fillRect(sx - 3, sy - 2, 6, 4); }
   }
-  if (d2(G.player.x, G.player.y, g.x, g.y) < 260 * 260) { ctx.fillStyle = 'rgb(' + col + ')'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y - 40); }
+  if (d2(G.player.x, G.player.y, g.x, g.y) < 260 * 260) { wLabel(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y - 40, 'rgb(' + col + ')'); }
 }
 /* lights for renderLighting (08-fx): L = light map, E = glow map */
 function objLights(L, E) {
@@ -539,7 +511,7 @@ function roostHitAt(x, y, pad) {
 function bulletRoost(b) { // true if the bullet stops here
   if (!roostHitAt(b.x, b.y, 0)) return false;
   if (b.pen >= 3) damageRoost(b.dmg);
-  else { sparkHit(b.x, b.y, b.vx, b.vy, 3, 'c'); if (b.from === 0) { AU.play('ping', 0, b.x, b.y); G.hitMark.t = 0.18; G.hitMark.kill = false; G.hitMark.kind = 'bounce'; } }
+  else { sparkHit(b.x, b.y, b.vx, b.vy, 3, 'c'); if (b.from === 0) { AU.play('ping', 0, b.x, b.y); aimHit(null, 'bounce'); } }
   return true;
 }
 function roostBlast(x, y, r, dmg) {
@@ -598,5 +570,5 @@ function drawRoost(ro) {
   for (let k = 0; k < 6; k++) { const a = t * (0.8 + k * 0.07) + k * 1.05 + ro.ph, rr = 70 + (k % 3) * 22, x = cx + Math.cos(a) * rr, y = cy - 30 + Math.sin(a) * rr * 0.45, w = 5 + Math.abs(Math.sin(t * 14 + k)) * 3;
     ctx.beginPath(); ctx.moveTo(x - w, y - 2); ctx.quadraticCurveTo(x - w * 0.4, y - 3, x, y + 1); ctx.quadraticCurveTo(x + w * 0.4, y - 3, x + w, y - 2); ctx.quadraticCurveTo(x, y + 0.5, x - w, y - 2); ctx.fill(); }
   if (ro.hp < ro.max) bar(ro.x, ro.y - H - 30, 70, ro.hp / ro.max, '#ff8a5a');
-  if (d2(G.player.x, G.player.y, ro.x, ro.y) < 700 * 700) { ctx.fillStyle = '#ff8a5a'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BELFRY', ro.x, ro.y - H - 38); }
+  if (d2(G.player.x, G.player.y, ro.x, ro.y) < 700 * 700) { wLabel('BELFRY', ro.x, ro.y - H - 38, '#ff8a5a'); }
 }

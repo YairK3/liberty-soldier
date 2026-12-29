@@ -204,18 +204,6 @@
 .slo-kit .bf-diff { display: inline-block; padding: 2px 8px 1px; font: 700 13px/1.2 var(--font-head); letter-spacing: .14em; text-transform: uppercase; }
 .slo-dk .slo-confirm { margin-top: auto; }
 .slo-dkv .t-kv { border-bottom: 0; }
-/* DROP SEQUENCE: the steps to the surface, the current one lit */
-.slo-steps ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.slo-steps li { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 0; color: var(--text-dim); }
-.slo-steps li + li::before { content: ''; position: absolute; left: 13px; top: -9px; height: 16px; border-left: 1px dashed rgba(148,163,184,.3); }
-.slo-steps li > i { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid rgba(148,163,184,.35); font: normal 700 12px/1 var(--font-mono); }
-.slo-steps li span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.slo-steps li b { font: 700 14px/1 var(--font-head); letter-spacing: .12em; }
-.slo-steps li small { font: 500 12px/1.2 var(--font-head); letter-spacing: .04em; color: var(--text-dim); }
-.slo-steps li.on { color: #fff; }
-.slo-steps li.on > i { border-color: var(--accent-amber); background: var(--accent-amber); color: #0b0e13; box-shadow: 0 0 12px rgba(245,184,46,.35); }
-.slo-steps li.on small { color: var(--text-muted); }
-@media (max-height: 760px) { .slo-steps li small { display: none; } .slo-steps li { padding: 5px 0; } }
 
 /* briefing pieces shown inside MISSION PREP, re-dressed in the terminal style (style.css styles them under .brief) */
 /* planet column: name, biome, the ◀ MISSION n ▶ picker as a keycap bar, Daily Op as a slate button, liberation bars */
