@@ -22,7 +22,7 @@
    Squad sq: m[0..n-1] members (order may change), n, peak (most it had), x, y centre, b bearing of the squad seen from the soldier, dist,
      seen (TACT.t when a member last saw him), px, py (where), born, id, patrol, mem (free scratch object for the policy, emptied for a new squad).
    Unit a.tc = c: sq, role, roleT (role ends at this TACT.t), side (-1, 0, 1), ang (its slot: world angle round the soldier), arr (it is there), tok (attack token),
-     cov (cover spot or null: x, y hidden; px, py beside it with a clear shot), hx, hy (high spot, NaN = none), spd (speed factor, set it freely), kind, u (free for the policy).
+     cov (cover spot or null: x, y hidden; px, py beside it with a clear shot), hx, hy (high spot, NaN = none), spd (speed factor, set it freely), linkT (the squad keeps it from searching on its own until then), kind, u (free for the policy).
 
    Roles: tactRole(a, role, side, secs) (same role again = only extends it):
      press     go for him: its own AI with a token, else closes in on its own side and circles until one is free
@@ -79,7 +79,7 @@ function tactSquad(a) {
   TACT.squads.push(s); return s;
 }
 function tactUnit(a) {
-  return a.tc = { sq: null, role: 'press', roleT: 0, side: 0, ang: NaN, arr: false, arrT: 0, tok: false, tokT: 0, shotT: 0, ask: 0, askT: -9, cov: null, covS: { x: 0, y: 0, px: 0, py: 0, t: 0 }, covT: 0, covPX: 0, covPY: 0, covR: 0, covA: 0, out: false, outT: 0, tokW: 0, lastF: -9, turned: false,
+  return a.tc = { sq: null, role: 'press', roleT: 0, linkT: 0, side: 0, ang: NaN, arr: false, arrT: 0, tok: false, tokT: 0, shotT: 0, ask: 0, askT: -9, cov: null, covS: { x: 0, y: 0, px: 0, py: 0, t: 0 }, covT: 0, covPX: 0, covPY: 0, covR: 0, covA: 0, out: false, outT: 0, tokW: 0, lastF: -9, turned: false,
     hx: NaN, hy: NaN, spd: 1, R: 0, kind: tactKindOf(a), gx: a.x, gy: a.y, gT: 0, ok: false, dir: 0, chkT: 0, chkA: 0, chkX: 0, chkY: 0, failT: 0, backT: 0, bx: 0, by: 0, job: false, u: null };
 }
 function tactKindOf(a) { const P = tactP(); return (P.kind && P.kind(a)) || (a.d.sp && typeof a.d.sp.tact === 'string' && a.d.sp.tact) || TACT_KIND[a.type] || 'melee'; }
@@ -148,7 +148,7 @@ function tactTick(dt) {
   TACT.losMax = Math.max(TACT.losMax, TACT_LOS - TACT.los);
 }
 /* is the squad still on him? (then a member that can't see him keeps its role instead of walking to where it saw him last) */
-function tactLink(a) { const c = a.tc; return !!(TACT.on && c && c.sq && TACT.t - c.sq.seen < 3); }
+function tactLink(a) { const c = a.tc; return !!(TACT.on && c && c.sq && (TACT.t - c.sq.seen < 3 || c.linkT > TACT.t)); }
 
 /* does the squad send it to a place other than the soldier? (route finder, 04m: a unit that can shoot doesn't stop on its way then) */
 function tactTo(a, x, y) { return !!(TACT.on && a.tc && a.tc.sq) && d2(x, y, G.player.x, G.player.y) > 60 * 60; }

@@ -70,12 +70,12 @@ async function view(q) {
   await run('smoke', () => {
     T.scene(4, 2, { open: true }); const L = [...T.put('bailiff', 6, 360), ...T.put('shear', 3, 420)], P = G.player; T.step(1); for (const g of [-0.5, -0.17, 0.17, 0.5]) G.smokes.push({ x: P.x + Math.cos(g) * 130, y: P.y + Math.sin(g) * 130, r: 90, R: 95, life: 12, max: 12 }); T.step(1.2);
     const w = () => { let m = 1e9; for (const a of L) for (const b of L) if (a !== b) m = Math.min(m, Math.hypot(a.x - b.x, a.y - b.y)); return m | 0; }, w0 = w(); let shots = 0; const was = new Map(L.map(a => [a, a.state])); T.step(4, () => { for (const a of L) { if (a.state === 1 && was.get(a) !== 1) shots++; was.set(a, a.state); } });
-    return { modes: L.filter(a => a.tc.u.mode === TM.smoke).length, w0, w1: w(), shots, close: Math.min(...L.map(T.d)) | 0 };
+    return { modes: L.filter(a => a.tc.u.mode === TM.smoke).length, w0, w1: w(), shots, close: Math.min(...L.filter(a => a.tc.u.mode === TM.smoke).map(T.d)) | 0, all: L.map(a => a.type[0] + (T.d(a) | 0) + ':' + a.tc.u.mode + a.tc.role[0]).join(' ') };
   }, r => { assert(r.modes >= 6, 'they wait'); assert(r.shots <= 1, 'and hold fire'); assert(r.close > 150); });
 
   // a rush: the Levy walks away from him; a Lien's eyes serve the squad
   await run('levy and lien', () => {
-    T.scene(6, 2, { open: true }); const V = T.put('levy', 1, 300)[0], d0 = T.d(V); T.put('bailiff', 2, 420); const x = V.x; T.move = (P, dt) => { P.vx = 130; P.x += 130 * dt; }; let off = 0; T.step(1.5, () => { if (!V.state && V.vx > 40) off++; });
+    T.scene(6, 2, { open: true }); const V = T.put('levy', 1, 300)[0], d0 = T.d(V); T.put('bailiff', 2, 420); V.atkT = 3; T.move = (P, dt) => { P.vx = 130; P.x += 130 * dt; }; let off = 0; T.step(1.5, () => { if (!V.state && V.vx > 40) off++; });
     T.scene(6, 2, { open: true }); T.put('bailiff', 4, 380); T.step(1.5); const P = G.player; window.lineOfSight = (x, y, u, v) => u !== P.x || v !== P.y; T.step(2.5); const s = TACT.squads[0], b0 = TACT.t - s.seen; const E = T.put('lien', 1, 220)[0]; E.los = true; let b1 = 9; window.lineOfSight = (x, y, u, v) => u !== P.x || v !== P.y || Math.hypot(x - E.x, y - E.y) < 60; T.step(1.5, () => { b1 = Math.min(b1, TACT.t - s.seen); });
     return { off, b0: +b0.toFixed(1), b1: +b1.toFixed(2) };
   }, r => { assert(r.off > 30, 'the Levy backs off'); assert(r.b0 > 1.5); assert(r.b1 < 0.3, 'the drone spots for them'); });

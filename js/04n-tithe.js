@@ -104,7 +104,7 @@ function tithePlan(s, D) {
       if (h && titheBehind(u, a, h)) { u.mode = TM.hide; u.heavy = h; u.until = t + 4; c.backT = t + 14; c.tok = false; tactRole(a, 'hold', 0, 1); continue; }
       if (titheFallback(a)) continue;
     }
-    if (wait && !a.los && d > 130) { // spread out on an arc and wait for it to clear
+    if (wait && !a.los && d > 130) { c.linkT = t + 0.7; // spread out on an arc and wait for it to clear
       if (u.mode !== TM.smoke) { const g = s.b + ((k + 0.5) / s.n - 0.5) * Math.min(1.7, 0.24 * s.n), r = clamp(d, 230, 430) + (k & 1 ? 26 : 0), x = s.px + Math.cos(g) * r, y = s.py + Math.sin(g) * r, ok = tactOpen(x, y, a.r); u.x = ok ? x : a.x; u.y = ok ? y : a.y; u.mode = TM.smoke; }
       tactRole(a, 'hold', 0, 1); continue;
     }
@@ -175,7 +175,7 @@ function titheSteer(a, c, s, p, dist) {
       const shut = dist < 340 ? ((a.x - p.x) * p.vx + (a.y - p.y) * p.vy) / dist : 0; // how fast he comes at it
       if (dist < 250 || shut > 110) return tactAway(a, sp * 1.35);
       if (!a.los && dist < 600) { // no view: shells the place the squad tells it, from where it stands
-        if (c.tok && a.atkT <= 0 && !p.dead && !G.tut && d2(a.x, a.y, s.px, s.py) < 680 * 680) { a.state = 1; a.stT = 1.25; a.beepT = 0; const q = Math.random() * TAU, r = rand(0, 34); a.tx = s.px + Math.cos(q) * r; a.ty = s.py + Math.sin(q) * r; }
+        if (c.tok && a.atkT <= 0 && !p.dead && !G.tut && d2(a.x, a.y, s.px, s.py) < 680 * 680) { a.state = 1; a.stT = 1.1; a.beepT = 0; const q = Math.random() * TAU, r = rand(0, 34); a.tx = s.px + Math.cos(q) * r; a.ty = s.py + Math.sin(q) * r; }
         return dist > 500 ? undefined : tactHold(a);
       }
       return undefined;
