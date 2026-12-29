@@ -8,27 +8,28 @@
 const AMB = (() => {
   const DIR = 'sounds/amb/', MAX = 40, MBS = .3365; // MB per second of 32-bit stereo at 44.1 kHz
   /* gain of each bed (every file is at -24 LUFS) and, for places, how far it carries */
-  const BED = { day: .5, night: .5, fog: .62, blizzard: 1.2, ashstorm: 1.25, duststorm: 1.25, ion: .95, rain: .95, heat: .24, ship: .16 };
-  const PLACE = { brood: [1, 850, 120], works: [.9, 950, 130], lava: [.62, 520, 60], acid: [.5, 460, 50], maw: [.75, 560, 60], hum: [.42, 420, 60], whirl: [1.15, 1300, 90] };
+  const BED = { day: .5, night: .5, fog: .62, blizzard: 1.7, ashstorm: 1.7, duststorm: 1.7, ion: 1.1, rain: 1.35, heat: .24, ship: .16 };
+  const TRIM = { hive: 1.35, ash: .95, frost: 1.3 }; // the ash wind carries more low end
+  const PLACE = { brood: [.75, 850, 120], works: [.9, 950, 130], lava: [.62, 520, 60], acid: [.5, 460, 50], maw: [.75, 560, 60], hum: [.42, 420, 60], whirl: [1.15, 1300, 90] };
   /* spots per planet: group: [takes, level, weight by day, weight by night, nearest, farthest] */
   const SPOTS = {
     hive: { howl: [4, .6, 1, .6, 900, 1800], toad: [3, .5, .5, 1.4, 500, 1200], hoot: [3, .45, .3, 1.4, 600, 1500], bellow: [3, .6, .8, .8, 800, 1700], shriek: [3, .42, .8, .7, 700, 1700], rasp: [4, .3, 1.3, .9, 350, 900], gurgle: [3, .6, .9, .7, 350, 800], squelch: [4, .42, 1.2, .8, 300, 700] },
     ash: { eruption: [4, .9, 1.2, 1.4, 1000, 2000], creak: [4, .55, 1.1, 1, 400, 1100], rockfall: [4, .55, .9, .7, 600, 1500], pebbles: [3, .5, 1.2, .8, 300, 800], moan: [3, .5, .4, .9, 1000, 1900], windhowl: [3, .5, 1, 1.2, 500, 1300] },
     frost: { iceboom: [4, .9, 1.1, 1.4, 700, 1800], calving: [2, .6, .5, .4, 1200, 2000], groan: [5, .5, 1.2, 1.4, 500, 1400], icecrack: [4, .42, 1.2, 1, 350, 1000], slump: [2, .6, .7, .5, 500, 1300], windhowl: [3, .5, 1, 1.2, 500, 1300], moan: [3, .45, .25, .7, 1100, 1900] },
   };
-  const NEAR = { brood: { gurgle: [3, .7], squelch: [4, .5] } }; // extra wet movement right at a living nest
-  const KEEP = { ion: { thunder: 4 }, tremor: { rockfall: 4, pebbles: 3, quake: 1 }, cryo: { steam: 2, geyser: 2 } }; // takes a hazard needs at a moment's notice
+  const NEAR = { brood: { gurgle: [3, .5], squelch: [4, .4] } }; // extra wet movement right at a living nest
+  const KEEP = { ion: { thunder: 4 }, tremor: { rockfall: 4, pebbles: 3, quake: 1 }, cryo: { steam: 2, geyser: 2 }, acidrain: { squelch: 4 } }; // takes a hazard needs at a moment's notice
   const T = {}, kept = {}; // running or loading tracks by name; hazard takes by group
-  let world = null, biome = null, tickT = 0, nearT = 0, near = {}, gust = 1, gustTo = 1, gustT = 0, next = null, lastG = [], lastT = [], nestT = 0, nestN = null, thunderT = 0, quakeOn = false, failed = false, on = false, tuned = false;
+  let world = null, biome = null, tickT = 0, nearT = 0, near = {}, gust = 1, gustTo = 1, gustT = 0, next = null, lastG = [], lastT = [], nestT = 0, nestN = null, thunderT = 0, quakeOn = false, dripT = 0, dripN = 0, failed = false, on = false, tuned = false;
 
   /* ---- what should play ---- pure: s = { biome, dark, weather, dens, gust, storm, rain, ion, heat, fight, dead } -> { file: level } */
   function ambWant(s) {
     const w = {}; if (!s.biome) return { ship: BED.ship };
-    const wx = s.weather === 'fog' ? s.dens : s.weather === 'blizzard' ? .55 + .45 * s.dens : s.weather ? s.storm : 0;
+    const tr = TRIM[s.biome] || 1, wx = s.weather === 'fog' ? s.dens : s.weather === 'blizzard' ? .55 + .45 * s.dens : s.weather ? s.storm : 0;
     let k = 1 - .15 * Math.min(1, s.fight || 0); if (s.dead) k *= .45;
     const under = 1 - (s.weather === 'fog' ? .35 * wx : .6 * wx) - .35 * Math.max(s.rain || 0, s.ion || 0), a = Math.min(1, Math.max(0, s.dark)) * Math.PI / 2;
     const d = Math.cos(a), n = Math.sin(a);
-    if (d > .08) w[s.biome + '-day'] = BED.day * d * under * k; if (n > .08) w[s.biome + '-night'] = BED.night * n * under * k;
+    if (d > .08) w[s.biome + '-day'] = BED.day * tr * d * under * k; if (n > .08) w[s.biome + '-night'] = BED.night * tr * n * under * k;
     if (s.weather && wx > .02) w[s.weather] = BED[s.weather] * wx * (s.gust == null ? 1 : s.gust) * k;
     if (s.ion) w.ion = BED.ion * s.ion * k; if (s.rain) w.rain = BED.rain * s.rain * k; if (s.heat) w.heat = BED.heat * k * (1 - .5 * s.dark);
     return w;
@@ -91,7 +92,7 @@ const AMB = (() => {
   function choose(bio, dark, rand = Math.random) { // weighted, but none of the last three groups and none of the last ten takes
     const S = SPOTS[bio], names = Object.keys(S).filter(g => !lastG.includes(g)), wt = g => S[g][2] * (1 - dark) + S[g][3] * dark;
     let r = rand() * names.reduce((s, g) => s + wt(g), 0), g = names[0]; for (const n of names) { r -= wt(n); if (r <= 0) { g = n; break; } }
-    const free = Array.from({ length: S[g][0] }, (_, i) => g + '_' + i).filter(t => !lastT.includes(t)), all = free.length ? free : [g + '_' + ((rand() * S[g][0]) | 0)], take = all[(rand() * all.length) | 0];
+    const free = Array.from({ length: S[g][0] }, (_, i) => g + '_' + i).filter(t => !lastT.includes(t)), all = free.length ? free : [lastT.find(t => t.startsWith(g + '_'))], take = all[(rand() * all.length) | 0];
     lastG.push(g); if (lastG.length > 3) lastG.shift(); lastT.push(take); if (lastT.length > 10) lastT.shift();
     return { g, take };
   }
@@ -118,7 +119,7 @@ const AMB = (() => {
   /* ---- sounds that go through AU.play ---- */
   const F = AU.mix.families;
   F.far = { prio: .7, cap: 5, range: 2600, near: 260, bus: 'fx' };
-  AU.family({ ambfar: 'far', ambnest: 'far', thunder: 'far', quakesub: 'far', quakerock: 'far', hiss: 'world', geyser: 'world', zap: 'world' });
+  AU.family({ ambfar: 'far', ambnest: 'far', thunder: 'far', quakesub: 'far', quakerock: 'far', raindrip: 'world', hiss: 'world', geyser: 'world', zap: 'world' });
   AU.range({ thunder: 6000, quakesub: 9000, hiss: 1300, geyser: 1500 }); AU.prio({ thunder: 2.2, quakesub: 2.4, geyser: 2, hiss: 2 }); AU.gap({ quakerock: .1, thunder: .5 });
   const smp = (g, ...a) => AU.kit.smp('amb-' + g, ...a);
   AU.def({
@@ -129,10 +130,11 @@ const AMB = (() => {
     zap() {
       const now = AU.ctx.currentTime, lag = Math.random() < .3 ? rnd(0, .15) : rnd(.4, 2.6);
       if (now >= thunderT && AU.kit.SMP['amb-thunder']) { thunderT = now + rnd(1.8, 3.4); const a = Math.random() * TAU, d = 300 + lag * 700; AU.play('thunder', lag, G.cam.x + Math.cos(a) * d, G.cam.y + Math.sin(a) * d); if (lag > .3) return; }
-      return false;
+      if (Math.random() < .45) return false; // the rest are far flashes without a sound of their own
     },
     quakesub() { return smp('quake', 1.5, rnd(.9, 1.05)); },
     quakerock(k) { return smp(k ? 'rockfall' : 'pebbles', k ? .8 : .6, rnd(.8, 1.05)); },
+    raindrip() { return smp('squelch', .4, rnd(1.5, 2.1)); },
     hiss() { return smp('steam', .55, rnd(.95, 1.08)); },
     geyser() { return smp('geyser', .85, rnd(.85, 1)); },
   });
@@ -144,6 +146,9 @@ const AMB = (() => {
       quakeOn = q;
       if (quakes.length && now > quakes[0]) { quakes.shift(); const a = Math.random() * TAU, d = rnd(250, 1000); AU.play('quakerock', Math.random() < .6 ? 1 : 0, G.cam.x + Math.cos(a) * d, G.cam.y + Math.sin(a) * d); }
     } else if (h.k === 'cryo' && typeof TERR !== 'undefined') for (const q of TERR.gey) { if (q.st === 2 && q.ambS !== 2 && d2(q.x, q.y, G.cam.x, G.cam.y) < 1300 * 1300) AU.play('geyser', 0, q.x, q.y); q.ambS = q.st; }
+    else if (h.k === 'acidrain' && typeof TERR !== 'undefined') { // the first heavy drops, and the dripping afterwards
+      if (TERR.rainK > .02) dripT = now + 9; if (TERR.rainK < .6 && now < dripT && now > dripN) { dripN = now + rnd(.25, 1.3); const a = Math.random() * TAU, d = rnd(60, 420); AU.play('raindrip', 0, G.cam.x + Math.cos(a) * d, G.cam.y + Math.sin(a) * d); }
+    }
   }
   const quakes = [];
 
@@ -168,7 +173,7 @@ const AMB = (() => {
     if (!(s.dead)) { spots(s, now); nestSpot(now); } hazards(now);
     if (failed) return false;
   }
-  function leave(fade) { for (const n in T) drop(T[n], fade); hold(null); next = nestN = null; near = {}; quakes.length = 0; quakeOn = false; thunderT = 0; nearT = 0; }
+  function leave(fade) { for (const n in T) drop(T[n], fade); hold(null); next = nestN = null; near = {}; quakes.length = 0; quakeOn = false; thunderT = dripT = 0; nearT = 0; }
   AU.mod.ambience = tick;
   AU.onReset(() => { quakes.length = 0; if (next) next.at = Math.max(next.at, AU.ctx.currentTime + 2); tickT = 0; }); // a new mission changes G.world, which clears the rest
   AU.mix.onStart((o, I) => { if (I.urgent && I.fam !== 'self') AU.mix.duck('amb', .6, .5, .7, .05); else if (I.fam === 'gun') AU.mix.duck('amb', .75, .25, .8, .1); }); // room for warnings and for the soldier's own gun
