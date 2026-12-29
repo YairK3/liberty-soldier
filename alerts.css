@@ -92,9 +92,11 @@
 #threatNote b { padding: 3px 11px 3px 9px; background: rgba(40, 16, 6, .94); border-left: 4px solid var(--al-warn); color: #ffe6cc; font-weight: 700; letter-spacing: .06em; }
 #threatNote b.hp { border-left-color: #ff4a32; background: rgba(66, 8, 6, .95); color: #fff; }
 
-/* streak: over the weapon panel, out of the fight */
-#hud #streak { left: 16px; top: auto; bottom: calc(184px * var(--unit)); transform: none; transform-origin: left bottom; scale: var(--unit); display: grid; grid-template-columns: auto auto; align-items: baseline; justify-content: start; column-gap: 9px; padding: 1px 14px 5px 10px; background: linear-gradient(90deg, rgba(9,13,20,.88) 70%, rgba(9,13,20,.35)); font-size: 15px; letter-spacing: .12em; text-transform: uppercase; transition: opacity .35s; --k: #e8ecf1; }
+/* streak: on top of the weapon panel, out of the fight (streakHud in 10h-alerts sets the exact bottom) */
+#hud #streak { left: 16px; top: auto; bottom: calc(230px * var(--unit)); zoom: 1; transform: none; transform-origin: left bottom; scale: var(--unit); display: grid; grid-template-columns: auto auto; align-items: baseline; justify-content: start; column-gap: 9px; padding: 1px 14px 5px 10px; background: linear-gradient(90deg, rgba(9,13,20,.88) 70%, rgba(9,13,20,.35)); font-size: 15px; letter-spacing: .12em; text-transform: uppercase; transition: opacity .35s; --k: #e8ecf1; }
 #hud #streak:empty { display: none; }
+#hud #streak.pop { animation-name: alStreak; }
+@keyframes alStreak { from { transform: scale(1.3); } to { transform: none; } }
 #hud #streak b { margin: 0; font-size: 28px; line-height: 1.1; letter-spacing: 0; color: var(--k); font-variant-numeric: tabular-nums; }
 #hud #streak span { color: #e8ecf1; }
 #streak i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--k); transform-origin: left; transform: scaleX(0); }
@@ -168,7 +170,7 @@
   .bn { grid-template-columns: 32px 1fr auto; padding-block: 4px; } .bn-ic { width: 30px; height: 30px; } .bn-ic svg { width: 20px; height: 20px; }
   #soldierLane { left: 62%; width: 38vw; font-size: 12.5px; bottom: 44px; }
   #hud #objectives, #hud #mission { width: 180px; } #mission .fac { display: none; }
-  #hud #objectives .oc.now b { font-size: 17px; } #hud #objectives .oc.now > span { font-size: 16px; } #hud #objectives .oc.now > span::before { font-size: 11px; letter-spacing: .04em; white-space: nowrap; }
+  #hud #objectives .oc.now { grid-template-columns: 26px minmax(0, 1fr) auto; } #hud #objectives .oc.now b { font-size: 17px; } #hud #objectives .oc.now > span { font-size: 16px; } #hud #objectives .oc.now > span::before { font-size: 11px; letter-spacing: .04em; white-space: nowrap; }
   #hud #objectives .oc:is(.hz, .env, .ok):not(.act) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #alertLane *, #soldierLane *, #streak, #hud #objectives .oc { animation: none !important; } #streak.pop i { animation: alDrain 2.5s linear forwards !important; } }

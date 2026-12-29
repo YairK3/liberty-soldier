@@ -206,7 +206,7 @@ function drawCones() {
   const p = G.player; if (!p || p.dead || G.tut) return;
   const show = sneakOn(p) || p.proneT > 0, S = STL.sight;
   for (const a of G.aliens) {
-    if (a.hp <= 0 || a.aggro || a.tut || a.d.fly || a.d.under || a.emerge > 0) continue;
+    if (a.hp <= 0 || a.colo || a.aggro || a.tut || a.d.fly || a.d.under || a.emerge > 0) continue;
     const sus = a.sus || 0;
     if (!show && sus < 0.12) continue;
     const dd = d2(a.x, a.y, p.x, p.y); if (dd > 700 * 700) continue;

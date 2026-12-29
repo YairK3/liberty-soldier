@@ -634,7 +634,7 @@ function openAccess() {
 }
 /* Settings tab: accessibility, volume, save tools (export, import, reset) */
 function settingsHtml(rookie) {
-  if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
+  if (G.wantTut == null) G.wantTut = tutDue();
   return '<div class="setcols"><div><button class="big alt" id="graphicsBtn">Graphics</button><button class="big alt" id="controlsBtn">Controls &amp; HUD</button><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Tutorial on next drop</label>' +
     '<h3 class="br-h" data-tip="Reduced motion starts with half shake and flashes, no hitstop">Accessibility</h3>' + accessHtml() +
     '<h3 class="br-h">Sound</h3>' + volHtml() + '</div>' +
@@ -673,7 +673,7 @@ function bindSettings() {
     r.onload = () => {
       let o = null; try { o = JSON.parse(r.result); } catch (x) { /* handled below */ }
       if (!o || typeof o !== 'object' || Array.isArray(o) || !('level' in o || 'samples' in o)) { msg('That file is not a Liberty Soldier save.', true); return; }
-      replaceSave(o); G.wantTut = null; G.daily = false; G.briefTab = 'settings'; AU.applyVol(); startMission(SAVE.level); showStart(); const m = $('svMsg'); if (m) m.textContent = 'Save imported.';
+      replaceSave(o); G.wantTut = null; G.daily = false; G.briefTab = 'settings'; AU.applyVol(); startMission(SAVE.level); showStart(); const m = $('svMsg'); if (m) m.textContent = saveFailed ? 'Imported for this session only · the browser did not store it' : 'Save imported.';
     };
     r.readAsText(f);
   };
@@ -796,6 +796,7 @@ function bindSetup() {
   bindMods();
   show();
 }
+function tutDue() { return !SAVE.tutDone && !SAVE.wins && !DEV; } // the tutorial plays by itself on the first drop only
 function deploy() {
   GUIDE.end();
   G.briefTab = 'mission'; if (typeof LO !== 'undefined') LO.ready = false; // the next briefing starts again at MISSION PREP
@@ -807,6 +808,7 @@ function deploy() {
   startMission(missionLevel()); // fresh mission with the chosen difficulty
   G.started = true;
   buildActive();
+  if (G.wantTut == null) G.wantTut = tutDue(); // Systems, which also sets it, may never have been opened
   if (G.wantTut && !G.arcade && !G.elite) { startTutorial(); G.wantTut = false; } // once; the box is unticked for the next briefing
   G.intro = { t: 0 }; G.player.dropT = 2.4; G.zoom = 0.7; // fade in, ship and planet name, then the drop
   G.state = 'play'; input.active = true;
@@ -832,6 +834,7 @@ const PZ_CAT = { strike: 'Strike', defense: 'Defense', weapon: 'Support weapon',
 /* the HUD objective cards (#objectives .oc) as terminal rows, so the pause lists exactly what the HUD shows;
    the Major Order, hazard and time of day go in a strip of tiles under them */
 function pauseObjHtml() {
+  if (G.range) return '<div class="t-empty">Training range · nothing here counts</div>';
   let h = '', c = '', cur = 0;
   // the objective at hand leads; optional ones and finished ones follow (a sub row stays with the card above it)
   const rows = [], rank = el => /\bok\b/.test(el.className) ? 3 : /\bact\b/.test(el.className) ? 0 : /\bopt\b/.test(el.className) ? 2 : 1;

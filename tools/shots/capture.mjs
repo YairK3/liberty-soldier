@@ -88,7 +88,7 @@ for (const [name, sc] of Object.entries(SCENES)) {
     AQ.auto = false; AQ.level = 0;
     SAVE.difficulty = 1; SAVE.mods = []; G.wantTut = false; SAVE.tutDone = true;
     window.__faction = sc.faction || 'bugs'; window.__colossus = 'off';
-    if (sc.lineup || sc.vehicles) SAVE.loadout = ['walker', 'rover', 'sentry', 'mortar', 'rsentry'];
+    if (sc.lineup || sc.vehicles) SAVE.unlocked = START_UNLOCKED.concat(SAVE.loadout = ['walker', 'rover', 'sentry', 'mortar', 'rsentry']);
     SAVE.diffSet = true; document.getElementById('diffPick')?.remove(); // the first-launch difficulty dialog would cover the picture
     GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
     startMission(sc.level); G.started = true; buildActive();

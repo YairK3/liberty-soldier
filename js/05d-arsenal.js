@@ -282,10 +282,10 @@ function drawArsAir(vis) {
     if (m.tgt && m.tgt.hp > 0) { ctx.fillStyle = 'rgba(255,90,60,' + (0.5 + 0.5 * Math.sin(G.t * 30)) + ')'; ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, TAU); ctx.fill(); } // seeker blink
   }
   if (!g25On()) for (const L of ARS.lances) { // the rail shot: a white-hot core, a blue sheath, a ring on the ground
-    const f = 1 - L.t / 0.6, top = viewTopY(60);
-    ctx.fillStyle = 'rgba(150,210,255,' + 0.35 * f + ')'; ctx.fillRect(L.x - 22 * f, top, 44 * f, L.y - top);
-    ctx.fillStyle = 'rgba(255,255,255,' + 0.95 * f + ')'; ctx.fillRect(L.x - 5 * f, top, 10 * f, L.y - top);
-    ctx.strokeStyle = 'rgba(190,230,255,' + f + ')'; ctx.lineWidth = 4 * f; ctx.beginPath(); ctx.arc(L.x, L.y, 30 + (1 - f) * 120, 0, TAU); ctx.stroke();
+    const f = 1 - L.t / 0.6, top = viewTopY(60), ly = L.y + v25Flat(L.x, L.y);
+    ctx.fillStyle = 'rgba(150,210,255,' + 0.35 * f + ')'; ctx.fillRect(L.x - 22 * f, top, 44 * f, ly - top);
+    ctx.fillStyle = 'rgba(255,255,255,' + 0.95 * f + ')'; ctx.fillRect(L.x - 5 * f, top, 10 * f, ly - top);
+    ctx.strokeStyle = 'rgba(190,230,255,' + f + ')'; ctx.lineWidth = 4 * f; ctx.beginPath(); ctx.arc(L.x, ly, 30 + (1 - f) * 120, 0, TAU); ctx.stroke();
   }
   ctx.globalCompositeOperation = go;
 }

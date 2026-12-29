@@ -255,7 +255,8 @@ function drawW2Ground(vis) { // spent tubes on the ground (and in the air for a 
 }
 function drawW2Fx() {
   if (air25On()) return; // 2.5D: 07p-air25
-  const p = G.player, go = ctx.globalCompositeOperation;
+  const p = G.player, go = ctx.globalCompositeOperation, gz = p ? v25Flat(p.x, p.y) : 0, gun = v25Lift(V25.AIM_Z); // 2.5D: his ground, and the gun above it
+  if (V25.on) ctx.translate(0, gz + gun);
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (const b of W2.bolts) { // charge cannon bolt: a thick white-blue line that thins out
     const f = b.life / b.max;
@@ -273,6 +274,7 @@ function drawW2Fx() {
     ctx.strokeStyle = 'rgba(255,' + (170 + 70 * bm.ramp | 0) + ',' + (90 + 140 * bm.ramp | 0) + ',' + fl + ')'; ctx.lineWidth = 2 + 1.5 * bm.ramp; ctx.beginPath(); ctx.moveTo(bm.x0, bm.y0); ctx.lineTo(bm.x1, bm.y1); ctx.stroke();
     ctx.fillStyle = 'rgba(255,220,160,' + fl + ')'; ctx.beginPath(); ctx.arc(bm.x1, bm.y1, 4 + 4 * bm.ramp, 0, TAU); ctx.fill();
   }
+  if (V25.on) ctx.translate(0, -gun);
   if (p && !p.dead && p.dropT <= 0 && !p.mech && !p.car) {
     const w = curWeapon();
     if (w && w.def.w2 === 'charge' && (w.charge > 0 || w.cool > 0)) { // the charge ring round the soldier, and the orb at the muzzle
@@ -280,12 +282,13 @@ function drawW2Fx() {
       if (w.charge > 0) {
         ctx.strokeStyle = 'rgba(' + col + ',.85)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, 27, -Math.PI / 2, -Math.PI / 2 + TAU * w.charge); ctx.stroke();
         ctx.strokeStyle = 'rgba(' + col + ',.2)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(p.x, p.y, 27, 0, TAU); ctx.stroke();
-        const mx = p.x + Math.cos(p.ang) * 38, my = p.y + Math.sin(p.ang) * 38, r = 2 + 6 * w.charge + (ov ? Math.random() * 3 : 0);
+        const mx = p.x + Math.cos(p.ang) * 38, my = p.y + gun + Math.sin(p.ang) * 38, r = 2 + 6 * w.charge + (ov ? Math.random() * 3 : 0);
         ctx.fillStyle = 'rgba(' + col + ',.5)'; ctx.beginPath(); ctx.arc(mx, my, r * 1.8, 0, TAU); ctx.fill();
         ctx.fillStyle = 'rgba(240,252,255,.95)'; ctx.beginPath(); ctx.arc(mx, my, r * 0.7, 0, TAU); ctx.fill();
       } else { ctx.strokeStyle = 'rgba(255,140,70,.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 27, -Math.PI / 2, -Math.PI / 2 + TAU * (w.cool / (w.coolMax || w.def.cool))); ctx.stroke(); }
     }
   }
+  if (V25.on) ctx.translate(0, -gz);
   ctx.globalCompositeOperation = go; ctx.lineCap = 'butt';
 }
 /* light and glow maps (called from renderLighting) */

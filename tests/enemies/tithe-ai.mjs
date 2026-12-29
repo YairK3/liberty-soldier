@@ -90,7 +90,7 @@ async function view(q) {
 
   // behind a Surety's shield
   await run('shield wall', () => {
-    T.scene(6, 2, { open: true, sp: 'surety' }); const Q = T.put('surety', 1, 340)[0], B = T.put('bailiff', 4, 420); T.step(3); return { wall: B.filter(a => a.tc.u.mode === TM.wall).length, behind: B.filter(a => T.d(a) > T.d(Q) + 20 && Math.abs(angDiff(T.g(a), T.g(Q))) < 0.45).length };
+    T.scene(6, 2, { open: true, sp: 'surety' }); const Q = T.put('surety', 1, 340)[0], B = T.put('bailiff', 4, 420); T.step(2); let wall = 0, behind = 0; T.step(1.5, () => { wall = Math.max(wall, B.filter(a => a.tc.u.mode === TM.wall).length); behind = Math.max(behind, B.filter(a => T.d(a) > T.d(Q) + 20 && Math.abs(angDiff(T.g(a), T.g(Q))) < 0.45).length); }); return { wall, behind }; // the most at once: they also step out to shoot
   }, r => { assert(r.wall >= 2); assert(r.behind >= 3); });
 
   // a whole fight with everybody, drawn, with a soldier who walks in circles; nothing in the tutorial

@@ -36,7 +36,7 @@ function vehLauncher(p, c, dt) {
   if (b) { b.pen = 3; b.impact = 60; b.ipen = 3; b.ff = g.ff; b.src = 'your own roof launcher'; armAt(b, mx, my, g.min, g.range); }
   G.shots++;
   muzzleFx(mx, my, a, true, null, 'b'); addLight(mx, my, 170, '255,190,110', 0.07, V25.on ? 0.4 : 1.1);
-  for (let i = 0; i < 3; i++) { const q = part(mx, my, ca * rand(30, 90) + rand(-20, 20), sa * rand(30, 90) + rand(-20, 20), 0.6, 6, 'rgba(200,200,200,.4)', 0.9, 12); q.kind = 3; }
+  for (let i = 0; i < 3; i++) { const q = part(mx, my, ca * rand(30, 90) + rand(-20, 20), sa * rand(30, 90) + rand(-20, 20), 0.6, 6, 'rgba(200,200,200,.4)', 0.9, 12); q.kind = 3; q.gy += v25Lift(50); }
   gunMount(a, 2, 2.5);
   AU.play('gl'); recordNoise(500 * (hasModule('scramblers', 3) ? 0.7 : 1), c);
   if (c.heat >= 1) vehOverheat(c);
@@ -211,7 +211,7 @@ function hearthGuns(p, wk, dt) {
     const b = fireBullet(mx, my, base + rand(-0.11, 0.11), 430 * rand(0.8, 1.1), K.dmg, 0, K.range / 430, null, '#ff9a3a');
     if (b) { b.flame = true; b.pen = null; b.pb = 40; }
   }
-  addLight(mx, my, 130, '255,140,60', 0.08, 1); part(mx, my, ca * 60, sa * 60, 0.06, 8, '#ffd27a', 0.8);
+  addLight(mx, my, 130, '255,140,60', 0.08, 1); part(mx, my, ca * 60, sa * 60, 0.06, 8, '#ffd27a', 0.8).gy += v25Lift(80); // at the nozzle, not at its feet
   feelShake(0.6);
 }
 const HEARTH_HITS = [];

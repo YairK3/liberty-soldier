@@ -25,6 +25,7 @@ const COLO = {
 };
 const COLO_KIND = { bugs: 'worm', tithe: 'foundry', coda: 'fermata' };
 const BOSS_HP = 2.25; // hp multiplier when a colossus is a campaign path's final boss
+const FOUNDRY_EDGE = 420; // the Escheat walks no closer to the edge of the map than this
 const COLO_LAIR = 760; // waking range from the lair / the colossus
 G.colossi = []; G.coloN = 0;
 if (typeof ORDER_TYPES !== 'undefined' && !ORDER_TYPES.some(o => o.k === 'colossus')) ORDER_TYPES.push({ k: 'colossus', text: n => 'Kill ' + n + ' giants', goal: 2, min: 6 }); // Major Order
@@ -153,7 +154,7 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
   if (pen < arm) { f *= 0.08; kind = 'bounce'; } // small arms barely scratch it
   else if (pen === arm) { f *= 0.5; if (kind !== 'crit') kind = 'half'; }
   const dealt = dmg * f;
-  if (kind === 'bounce') { a.flash = Math.max(a.flash, 0.02); if (!quiet) hitDeflect(a, kx, ky); } else { hitFlash(a, kind, dealt); B.flash = Math.max(B.flash, a.flash); if (!quiet) { const l = Math.hypot(kx, ky); if (l) hitJolt(a, dealt, kx / l, ky / l, kind); } } HITAT.a = null; // the part gives on its springs (04n-hits)
+  if (kind === 'bounce') { if (!quiet) { a.flash = Math.max(a.flash, 0.02); hitDeflect(a, kx, ky); } } else if (!quiet) { hitFlash(a, kind, dealt); B.flash = Math.max(B.flash, a.flash); { const l = Math.hypot(kx, ky); if (l) hitJolt(a, dealt, kx / l, ky / l, kind); } } HITAT.a = null; // the part gives on its springs (04n-hits); fire and gas tick every frame and would hold the bar white
   bossShowHit(B, kind); // 09c
   if (!B.awake) coloWake(B);
   if (!quiet) {
@@ -196,6 +197,7 @@ function coloDown(B, kx, ky) {
   msg(B.d.name + ' down! It dropped samples', '#7dff8a'); AU.play('sting');
   storyLine(B.kind === 'worm' ? 'Varga: "It stopped singing. Grab what spilled out of it."' : B.kind === 'foundry' ? 'Oath Actual: "Factory is scrap. Good work."' : 'Varga: "The conductor is down. Hear that? Nothing."');
   if (B.kind === 'worm') for (const a of B.parts) { a.dh = a.h; } // the surfaced body slumps to the ground
+  checkObjectives(); // a boss world: extraction opens
 }
 
 /* ---------- per frame (from updateObjectives) ---------- */
@@ -224,7 +226,8 @@ function updateColossi(dt) {
     if (B.kind === 'worm') { arenaLure(B); updateWorm(B, dt, p, alive); } // a running thumper draws it (06f)
     else if (B.kind === 'foundry') updateFoundry(B, dt, p, alive);
     else updateFermata(B, dt, p, alive);
-    for (const a of B.parts) if (a.hp > 0) n++;
+    if (B.awake && alive && d2(p.x, p.y, B.x, B.y) < 750 * 750) { STL.hunt++; STL.see++; } // the detection meter (04i-stealth) doesn't see the parts
+    for (const a of B.parts) if (a.hp > 0) { n++; a.aggro = B.awake; } // awake: turrets fire at it wherever you stand, and no backstabs
   }
   G.coloN = n;
 }

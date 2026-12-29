@@ -1,5 +1,7 @@
 // Instrument the number of draw calls for an Auto-preset crowded landing.
+// legDraws = leg sprites a frame: single segments from the leg sheets plus whole six-leg frames (swLegFrame).
 // GAME_ROOT can point at the original ZIP contents for a matched comparison.
+import assert from 'node:assert/strict';
 import {game} from './harness.mjs';
 const {page,close}=await game({root:process.env.GAME_ROOT,freeze:true,seed:47});
 try{
@@ -17,8 +19,12 @@ try{
     const proto=CanvasRenderingContext2D.prototype;
     const saved=proto.drawImage;
     let all=0,legs=0;
-    const sheets=new Set(['tan','red','amb'].flatMap(k=>[pimg('buglegs-'+k),pimg('buglegs-'+k)?.mip]).filter(Boolean));
-    proto.drawImage=function(im,...args){all++;if(sheets.has(im))legs++;return saved.call(this,im,...args);};
+    const names=typeof SWL==='undefined'?['buglegs-tan','buglegs-red','buglegs-amb']:Object.keys(SWL.legs).map(k=>'sw-legs-'+k);
+    const sheets=new Set(names.flatMap(k=>[pimg(k),pimg(k)?.mip]).filter(Boolean));
+    proto.drawImage=function(im,...args){all++;if(this===ctx&&sheets.has(im))legs++;return saved.call(this,im,...args);};
+    if(typeof swLegFrame==='function'){const f=swLegFrame;swLegFrame=(...a)=>{const im=f(...a);if(im)sheets.add(im);return im;};}
+    // the unit sprite cache draws its own copy of the frame it is given
+    if(typeof ucDraw==='function'){const f=ucDraw;ucDraw=(im,...a)=>{const ok=f(im,...a);if(ok&&sheets.has(im))legs++;return ok;};}
     const costs=[];
     for(let n=-15;n<30;n++) {
       G.t=4+n/60;for(const a of G.aliens){a.gait=n/9+a.x;a.ang=n*.024+a.y;}
@@ -28,7 +34,8 @@ try{
     }
     proto.drawImage=saved;
     costs.sort((a,b)=>a-b);
-    return {frames:costs.length,drawImage:all/costs.length,legSegments:legs/costs.length,median:costs[15],p95:costs[28]};
+    return {frames:costs.length,drawImage:all/costs.length,legDraws:legs/costs.length,median:costs[15],p95:costs[28]};
   });
   console.log(JSON.stringify(stats));
+  assert(stats.legDraws>0,'no leg draws counted: the painted swarm or this counter is out of date');
 }finally{await close();}

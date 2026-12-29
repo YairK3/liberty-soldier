@@ -131,16 +131,16 @@ pl25Shadows('drawSiteCrate25', 'drawSitePods25', 'drawSiteMound25', 'drawSiteCha
 /* ---------- light, shots ---------- */
 function site25Lights(q, L) { // outLights: true = done. The glow itself comes from the atlases' glow layer
   if (!V25.on || q.fac !== 'bugs' || q.k === 'watch' || !site25On()) return false;
-  const nk = 0.2 + 0.8 * DN.dark, t = G.t, at = (x, y, z, r, c, a) => L(x, y + v25Lift(groundZ(x, y) + z), r, c, a * nk); // weak by day: the light map is near white then
+  const nk = 0.2 + 0.8 * DN.dark, t = G.t, at = (x, y, z, r, c, a) => lightDisc(x, y + v25Lift(groundZ(x, y) + z), r, c, a * nk); // weak by day: the light map is near white then
   if (q.k === 'fort') { for (const p of site25Parts(q)) if (p.n === 'site25-tower') at(p.x, p.y, 50, 130, '255,160,80', 0.42); else if (p.n === 'site25-gate') at(p.x, p.y, 10, 90, '255,150,70', 0.4); if (!q.open) at(q.x, q.y, 10, 90, '255,224,138', 0.3); return true; }
   if (q.dead) { at(q.x, q.y, 10, 80, '255,120,60', 0.15 + 0.08 * Math.sin(t * 9 + q.ph)); return true; }
-  if (q.k === 'aa') { const f = q.fireT > 0 ? 0.6 * Math.abs(Math.sin(t * 25)) : 0; at(q.x, q.y, 40, 170, '255,170,80', 0.4); if (f) L(q.x, q.y + v25Lift(groundZ(q.x, q.y) + 40), 190, '255,190,100', f * 0.5); }
+  if (q.k === 'aa') { const f = q.fireT > 0 ? 0.6 * Math.abs(Math.sin(t * 25)) : 0; at(q.x, q.y, 40, 170, '255,170,80', 0.4); if (f) lightDisc(q.x, q.y + v25Lift(groundZ(q.x, q.y) + 40), 190, '255,190,100', f * 0.5); }
   else at(q.x, q.y, 30, 130, '255,170,40', 0.35 + q.kick * 0.5);
   return true;
 }
 function site25Spit(q) { // outMortar: the gob leaves the vent, not the ground
   if (!V25.on || !site25On()) return false; const c = Math.cos(q.aim), s = Math.sin(q.aim), x = q.x + c * 14, y = q.y + s * 14;
-  if (fx25On()) { fx25Blood(x, y, 46, c, s, 12, '#ffb21e', 110); fx25Light(x, y, 54, 170, 255, 180, 60, 1.2, 0.2); } else burst(x, y + v25Lift(groundZ(x, y) + 46), 12, '#ffb21e', 120, 0.5, 3); return true;
+  if (fx25On()) { fx25Blood(x, y, 46, c, s, 12, '#ffb21e', 110); fx25Light(x, y, 54, 170, 255, 180, 60, 1.2, 0.2); } else burst(x, y + v25Lift(groundZ(x, y) + 46), 12, '#ffb21e', 120, 0.5, 3, true); return true;
 }
 /* world-y offsets for a mortar shell on its way (f = 0..1): from the vent down to the ground it hits; its shadow; 0 top-down */
 function site25Lift(s, f) { return V25.on ? v25Lift(lerp(groundZ(s.sx, s.sy) + (s.bug ? 46 : tb25Head()), groundZ(s.tx, s.ty), f)) : 0; }

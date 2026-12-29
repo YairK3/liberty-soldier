@@ -10,6 +10,37 @@
 - The Cantor is now a real boss with its own body: a charge, a ground-shaking stamp, a refrain that follows your steps and a choir call that hardens nearby bugs until you shoot its throat.
 - One explosion wounds a boss once, not once per body part. In 2.5D, shots that hit the Diapason's trunk where you see it now count.
 
+## 2026-12-29 · Playtest fixes
+- Mission 12: killing the Escheat (and mission 11: the Diapason) now opens extraction at once. Before, the mission could hang with the boss dead.
+- The Escheat stays away from the edge of the map, so you can get behind it to its weak core without leaving the mission area. The Diapason no longer dives outside the map.
+- Enemies find their way through a fort's gate and round its walls instead of trembling at the nearest wall, and nobody charges or leaps through a wall.
+- The walker and the rover no longer drive through buildings and fort walls.
+- Bile Titans no longer get wedged between boulders.
+- Supply caches no longer stand in acid pools, and drops no longer land inside enemy sites.
+- Damaged or edited saves no longer break the menus. If the browser can't store your save, the results screen now says so.
+- Picking a view or renderer in Graphics now also works when the address had asked for another one.
+- Screen shake, lights and boss debris no longer carry over into the next mission.
+- Fixed a crash in the 2.5D view when many explosions went off at once.
+- Your walker can no longer walk through the Escheat, and shooting at the marker on its rear core hits it from the sides too.
+- Turrets fire at a boss that is awake even when you are far away, and the detection meter shows that it sees you. Bosses no longer show a backstab prompt or stuck "!" marks, and the boss bar no longer stays white while the boss burns.
+- 2.5D: beacon and strike circles, the throw preview, the reload ring, light pools, dust and fire sit on the plateau or trench they belong to, and the jump pack's flames follow you through the air.
+- 2.5D: prompts and site labels are readable at night and on bright sand.
+- 2.5D: acid rain lightning no longer whites out the screen by day and follows the flash setting.
+- 2.5D: oil and blood look wet and lie under the wreck, bullet chips have the planet's colour, bodies on the pad no longer show through the Heron, and plants no longer grow through the fuse stations.
+- Listening posts are never placed next to a nest or fabricator.
+- The acid rain warning no longer overlaps messages.
+- Titans, chargers and packs no longer get stuck at fort corners, gates and buildings, and hunters no longer leap into dead ends.
+- The kill streak no longer covers your health.
+- Overlapping fire, gas and bile patches show one outline instead of a chain of rings.
+- Menus stay readable in a narrow window.
+- The weapon comparison shows real kill times for the Tally and the Quietus.
+- Colonists and small bugs no longer get stuck against cliffs.
+- Swapping backpacks while hovering with the Heron Wing no longer breaks the game, and the Hearthguard's flames come only from its nozzle.
+- The objective card fits in small windows, and the Armour tab shows your soldier with the newer guns too.
+- Results show the right mission time and number of reinforcements, and slow motion no longer carries over into the next mission.
+- Suggest Kit treats the Kite Skiff and the Hearthguard Walker as vehicles.
+- Clearer texts in the training range, Last Light and Extraction Defense, and at the Heron's ramp.
+
 ## 2026-12-29 · Smarter enemies, and six new ones
 - Enemies now hunt in groups. Some press you while others go round your side, some wait their turn instead of all biting at once, shooters use rocks for cover and climb to high ground, and a beaten group falls back to its friends and returns. How well they do it depends on the difficulty.
 - New Swarm enemy, the Sforzando (from mission 3): a swollen runner that digs in next to you, swells up and bursts. The burst throws you and hurts other bugs too, so shoot it while it is still in its own pack. Stunning it stops the burst, and killed by hand it gives you half a second to get away.

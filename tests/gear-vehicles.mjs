@@ -82,7 +82,7 @@ check(await page.evaluate(() => {
 console.log('2.5D');
 await page.close(); const p25 = await fx.open('?view=25d'); await p25.evaluate(lib);
 check(await p25.evaluate(async () => {
-  const o = {}; SAVE.unlocked = START_UNLOCKED.concat('skiff', 'bulwarkmech', 'rover', 'vo_rotary', 'vo_launcher'); SAVE.loadout = ['skiff', 'bulwarkmech', 'walker', 'rover']; SAVE.vopt = { walker: 'vo_rotary', rover: 'vo_launcher' }; const p = T.begin(5); buildActive(); await PL25.wait;
+  const o = {}; SAVE.unlocked = START_UNLOCKED.concat('skiff', 'bulwarkmech', 'walker', 'rover', 'vo_rotary', 'vo_launcher'); SAVE.loadout = ['skiff', 'bulwarkmech', 'walker', 'rover']; SAVE.vopt = { walker: 'vo_rotary', rover: 'vo_launcher' }; const p = T.begin(5); buildActive(); await PL25.wait;
   const F = pl25Files('', G.world).join(' '); o.files = ['veh-skiff', 'veh-rider', 'veh-hearth', 'veh-hshield', 'veh-rotary', 'veh-rgl', 'mech-legs', 'mech-rover'].every(n => F.includes(n)) && !/mech-torso|mech-rgun/.test(F);
   SAVE.vopt = {}; SAVE.loadout = ['walker', 'rover']; const F2 = pl25Files('', G.world).join(' '); o.lean = !F2.includes('veh-') && F2.includes('mech-torso') && F2.includes('mech-rgun'); SAVE.loadout = ['skiff', 'bulwarkmech', 'walker', 'rover'];
   const N = []; for (const n in PL25.at) if (/^(veh-|mech-)/.test(n)) N.push(PL25.at[n].f.c, PL25.at[n].f.s); for (let t = 0; t < 200 && N.some(f => f && !pimg(f)); t++) await new Promise(r => setTimeout(r, 50));

@@ -237,11 +237,11 @@ function foundrySteer(B, want) { // turns the way it wants to go round big bould
   return Math.atan2(by, bx);
 }
 function foundrySolid(B, p) { // solid hull: pushes the soldier (or his rover) out, along the hull when a boulder or wall is in the way
-  const o = p.car || p; if (p.dead || p.jumpT > 0) return;
+  const o = p.car || p.mech || p; if (p.dead || p.jumpT > 0) return;
   const rr = B.d.r + (p.car ? 18 : p.r), ex = o.x - B.x, ey = o.y - B.y; if (ex * ex + ey * ey >= rr * rr) return;
   const a0 = Math.atan2(ey, ex), w = G.world, r = p.car ? 18 : p.r; let a = a0;
   for (let i = 0; i < 24; i++) { a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.26; const x = B.x + Math.cos(a) * (rr + 1), y = B.y + Math.sin(a) * (rr + 1); if (x > r && y > r && x < w.W - r && y < w.H - r && !rockHit(x, y, r + 1) && !EMP.list.some(e => e.hp > 0 && empDist2(e, x, y) < (r + (e.d.th || e.d.r || 0)) ** 2)) break; if (i === 23) a = a0; }
-  o.x = B.x + Math.cos(a) * rr; o.y = B.y + Math.sin(a) * rr; if (p.car) { p.x = o.x; p.y = o.y; }
+  o.x = B.x + Math.cos(a) * rr; o.y = B.y + Math.sin(a) * rr; if (o !== p) { p.x = o.x; p.y = o.y; }
 }
 function foundryFeet(B, dt, walk) { // diagonal pairs step in turn when a foot falls behind its home spot; a broken one is dragged
   for (let i = 0; i < 4; i++) {
@@ -296,9 +296,10 @@ function updateFoundry(B, dt, p, alive) {
   const face = Math.atan2(ty - B.y, tx - B.x), want = v > 0 ? foundrySteer(B, face) : face;
   const turn = busy || roar ? 0 : FDRY.turn[ph] * FDRY.legTurn[br];
   B.ang += clamp(angDiff(B.ang, want), -turn * dt, turn * dt);
+  const x0 = B.x, y0 = B.y, fe = FOUNDRY_EDGE;
   if (v > 0 && Math.abs(angDiff(B.ang, want)) < 0.9) { B.x += Math.cos(B.ang) * v * dt; B.y += Math.sin(B.ang) * v * dt; } else v = 0;
   if (B.boss && w.arena && w.arena.R) { const a = w.arena, R = a.R - 70, ax = B.x - a.x, ay = B.y - a.y, l = Math.hypot(ax, ay); if (l > R) { B.x = a.x + ax / l * R; B.y = a.y + ay / l * R; } } // it doesn't leave its arena
-  B.x = clamp(B.x, 160, w.W - 160); B.y = clamp(B.y, 160, w.H - 160);
+  B.x = clamp(B.x, Math.min(fe, x0), Math.max(w.W - fe, x0)); B.y = clamp(B.y, Math.min(fe, y0), Math.max(w.H - fe, y0)); // never outward past that: the soldier has to be able to circle it without leaving the mission area
   foundryFeet(B, dt, true);
   foundrySolid(B, p);
   if (B.hot > 0.5 && v > 0 && (B.trailT -= dt) <= 0) { B.trailT = 0.6; foundryFire(B.x - Math.cos(B.ang) * 84 + rand(-14, 14), B.y - Math.sin(B.ang) * 84 + rand(-14, 14), 28, 5, 'the Escheat fire trail'); }

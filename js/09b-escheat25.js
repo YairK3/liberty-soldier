@@ -184,7 +184,7 @@ function e25Weak(B, out) { // what the marks show: [what, x, y, height above the
   if (!B.gunDead) out.push(['gun', B.x + ca * 72, B.y + sa * 72, 24, 25, 0.85, 0]);
   for (let i = 0; i < 4; i++) if (B.legHp && B.legHp[i] > 0 && !(B.legBroke && B.legBroke[i])) { const L = B.legs[i]; out.push(['leg', L.x, L.y, 26, 20, down ? 1 : B.legs[i].flash > 0 ? 1 : 0.55, down ? 1 : 0]); }
   if (B.open > 0 || down) out.push(['belly', B.x, B.y, 60, 66, 1, 1]);
-  const off = Math.abs(angDiff(B.ang, Math.atan2(p.y - B.y, p.x - B.x))), k = down ? 1 : B.open > 0 ? 0 : clamp((off - (B.phase > 2 ? 1.08 : 2.25)) / 0.15, 0, 1); if (k > 0) out.push(['core', B.x - ca * 62, B.y - sa * 62, 72, 38, k, 1]);
+  const off = Math.abs(angDiff(B.ang, Math.atan2(p.y - B.y, p.x - B.x))), k = down ? 1 : B.open > 0 ? 0 : clamp((off - (B.phase > 2 ? 1.08 : 2.25)) / 0.15, 0, 1); if (k > 0) out.push(['core', B.x - ca * 62, B.y - sa * 62, 38, 38, k, 1]);
   if (!down && !(B.open > 0) && off < 0.9 && (B.brittle > 0 || B.beamOn)) out.push(['front', B.x + ca * 50, B.y + sa * 50, 105, 44, 1, B.brittle > 0 ? 2 : 1]); // frozen plates, or the furnace door wide open behind the beam
   return out;
 }

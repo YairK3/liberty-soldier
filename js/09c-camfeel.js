@@ -95,7 +95,7 @@ function camFollowSoldier(dt) { // camFollow (09c-boss-show) wraps it
   const S = CAM, K = CAM_K, a = S.a, down = p.dead && p.deadX != null, x = down ? p.deadX : p.x, y = down ? p.deadY : p.y, z = groundZ(x, y);
   const zs = BASE_SCALE * (G.zoom || 1), ox = V25.on ? DIR.ox : 0, ov = V25.on ? DIR.ov : 0; // zs without the zoom pops, or every hit would tug at the cursor's lead
   if (S.w !== G.world || c.x !== S.cx || c.y !== S.cy || (c.z || 0) !== S.cz) { // new mission, or something else placed the camera: go on from there
-    if (S.w !== G.world) { S.w = G.world; for (const q of [S.l.x, S.l.y, S.c.x, S.c.y]) q.x = q.v = 0; S.dead = S.deadV = 0; }
+    if (S.w !== G.world) { S.w = G.world; S.slowT = 0; for (const q of [S.l.x, S.l.y, S.c.x, S.c.y]) q.x = q.v = 0; S.dead = S.deadV = 0; }
     a.x = c.x - S.l.x.x - S.c.x.x - ox; a.y = c.y - S.l.y.x - S.c.y.x; a.z = (c.z || 0) + (V25.on ? ov / V25.KZ : 0); a.vx = a.vy = a.vz = 0; S.px = x; S.py = y; S.pz = z;
   }
   const cut = Math.hypot(x - S.px, y - S.py) > 60 + 900 * dt; // moved to another place (reinforcement, teleport): glide there
