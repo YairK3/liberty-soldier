@@ -833,6 +833,7 @@ const PZ_CAT = { strike: 'Strike', defense: 'Defense', weapon: 'Support weapon',
 /* the HUD objective cards (#objectives .oc) as terminal rows, so the pause lists exactly what the HUD shows;
    the Major Order, hazard and time of day go in a strip of tiles under them */
 function pauseObjHtml() {
+  if (G.range) return '<div class="t-empty">Training range · nothing here counts</div>';
   let h = '', c = '', cur = 0;
   // the objective at hand leads; optional ones and finished ones follow (a sub row stays with the card above it)
   const rows = [], rank = el => /\bok\b/.test(el.className) ? 3 : /\bact\b/.test(el.className) ? 0 : /\bopt\b/.test(el.className) ? 2 : 1;
