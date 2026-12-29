@@ -128,14 +128,14 @@ function s25lightning(d) {
   const a = -2.4 + s25r(i, 72) * 1.7; SKY25.bolt.x = Math.cos(a) * 900; SKY25.bolt.y = Math.sin(a) * 900; return Math.min(1.2, f) * d;
 }
 /* the flash setting (Accessibility) dims lightning too; under a lit sky a stroke is only a flicker, or it bleaches the whole screen */
-function s25Eye() { return (typeof SAVE === 'undefined' || SAVE.acc.flash == null ? 1 : SAVE.acc.flash) * (typeof DN === 'undefined' ? 1 : lerp(0.3, 1, clamp(DN.dark, 0, 1))); }
+function s25FlashK() { return (typeof SAVE === 'undefined' || SAVE.acc.flash == null ? 1 : SAVE.acc.flash) * (typeof DN === 'undefined' ? 1 : lerp(0.3, 1, clamp(DN.dark, 0, 1))); }
 function s25weather(k) { const s = SKY25; for (let i = 0; i < s.n.we; i++) if (s.Q.we[i].k === k) return s.Q.we[i].d; return 0; }
 
 function sky25Lights() {
   if (!LIT25.on) return; if (SKY25.done) s25empty();
   const s = SKY25, Q = s.Q, n = s.n, t = s.t, V = s.V, C = LIT25.cam;
   if (LIT25.nh && !n.we) { V.x0 = C.ox; V.y0 = C.oy; V.x1 = C.ox + LIT25.nh.width / C.k; V.y1 = C.oy + LIT25.nh.height / C.k; }
-  s.flash = Math.max(s25lightning(s25weather('lightning')), s25lightning(s25weather('acidrain') * 0.8)) * s25Eye();
+  s.flash = Math.max(s25lightning(s25weather('lightning')), s25lightning(s25weather('acidrain') * 0.8)) * s25FlashK();
   if (s.flash > 0.01) lit25Light((V.x0 + V.x1) / 2 + s.bolt.x, (V.y0 + V.y1) / 2 / V25.KY + s.bolt.y, 1000, 3600, S25C.bolt, s.flash * 6, true);
   for (let i = 0; i < n.la; i++) { const o = Q.la[i], f = o.w / 16 * Math.min(1, o.t * 5), j = 0.85 + 0.15 * Math.sin(t * 47 + i) * Math.sin(t * 29);
     lit25Light(o.x, o.y + 4, o.gz + 26, 520, S25C.hot, 2.3 * f * j, true); lit25Light(o.x, o.y, o.gz + 120, 440, S25C.red, 1.1 * f * j, false); lit25Light(o.x, o.y, o.gz + 260, 460, S25C.red, 0.8 * f, false); }
