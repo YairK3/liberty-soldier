@@ -77,7 +77,7 @@ function gprNeedleHud(p, w, d) {
   const rel = p.reloadT > 0, n = gprTagged(), low = w.ammo <= d.mag * 0.25;
   HUD.set('roundTxt', 'html', rel ? '<span class="rl">RELOADING</span>' : '<b class="' + (w.ammo === 0 ? 'empty' : low ? 'lowa' : '') + '">' + w.ammo + '</b><small>/' + d.mag + '</small>');
   let m = ''; for (let i = 0; i < w.mags; i++) m += '<i class="on"></i>';
-  HUD.set('magPips', 'html', n ? '<span class="w2s hot">R: SET OFF ' + n + '</span>' : m || '<span class="noammo">NO SPARE MAGS</span>');
+  HUD.set('magPips', 'html', n ? '<span class="w2s hot">R: SET OFF ' + n + '</span><em class="w2n">' + w.mags + ' MAGS</em>' : m || '<span class="noammo">NO SPARE MAGS</span>');
   HUD.set('ammoFill', 'width', ((rel ? 1 - p.reloadT / p.reloadMax : w.ammo / d.mag) * 100).toFixed(1) + '%'); HUD.set('ammoBar', 'cls', 'w-bar' + (rel ? ' rel' : low ? ' low' : ''));
 }
 
@@ -199,7 +199,7 @@ function gprGround(q) { // a bolt standing in the ground
   ctx.globalAlpha = 0.35; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-c * 11 + 5, -s * 11 + 6); ctx.stroke();
   gprShaft(-c * 14, -s * 14, 0, 0, 1); ctx.restore();
 }
-function gprGround25(q) { if (!pl25Ok('prim-bolt')) return false; pl25Begin(q.x, q.y, 0); pl25Cell('prim-bolt', pl25Yaw(q.ang, 16)); pl25End(); }
+function gprGround25(q) { if (!pl25Ok('prim-bolt')) return false; pl25Begin(q.x, q.y, 0); pl25Cell('prim-bolt', pl25Yaw(q.ang, 16), 0, 0, 0, null, 1.35); pl25End(); }
 if (typeof window !== 'undefined') window.gprGround = gprGround;
 let GPR_SH = false;
 gearOn('ground', vis => {
