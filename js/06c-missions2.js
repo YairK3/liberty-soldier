@@ -11,13 +11,13 @@
    updateBullets (m2Bullet) / explode (m2Blast) (04-entities), buildActive (bonus list), drawTelegraphs (m2Marks, 09-render),
    ocIcon and the code panel header (10-hud), __g.win (11-main), sounds doors/rescue/yelp/armed/chargetick (01a-audio). */
 const EVAC_TOTAL = 20, EVAC_GROUP = 4, EVAC_GAP = 40, EVAC_CALL = 320, EVAC_HOT = 170; // EVAC_HOT: no group comes out with a bug this close to the door; EVAC_CALL: the next group leaves only with the soldier this close to the door
-const EVAC_NEED = [10, 12, 13, 14]; // colonists you must get out, by difficulty (Easy .. Extreme)
-function evacNeed(di) { return EVAC_NEED[clamp(di | 0, 0, EVAC_NEED.length - 1)]; }
+function evacNeed(di) { return EVAC.NEED[clamp(di | 0, 0, 3)]; }
 function evacLossMax(di) { return EVAC_TOTAL - evacNeed(di); } // one more loss than this fails the mission
 /* the whistle (E beside a group): HOLD, everyone drops flat where they are (your own rounds pass over them, enemy hits do half), or RUN for the pad.
-   FF: what your bullets do to a standing civilian; PREY / WAVE / HP: hunters per civilian, enemies sent at each group [base, per level] and health, by difficulty. The waves
+   NEED: how many of the 20 must get out; WALK / FOLLOW / RUN: speeds. FF: what your bullets do to a standing civilian; PREY / WAVE / HP: hunters per civilian, enemies sent at each group [base, per level] and health, by difficulty. The waves
    grow with the level only on Easy and Normal: later sectors press hard enough by themselves (measured with tests/evacsim.mjs) */
-const EVAC = { WHISTLE: 260, RUN_T: 6, FF: 0.35, HOLD: 0.3, PREY: [1, 1, 1, 2], WAVE: [[3, 0.15], [4, 0.1], [8, -0.3], [12, -0.8]], HP: [90, 80, 75, 70], KEEP: 230 };
+const EVAC = { NEED: [10, 15, 16, 17], WALK: 76, FOLLOW: 118, RUN: 138, WHISTLE: 260, RUN_T: 5, FF: 0.35, HOLD: 0.3, PREY: [1, 2, 3, 4], WAVE: [[3, 0.15], [8, 0.1], [13, -0.3], [12, -0.8]], HP: [90, 80, 75, 70], KEEP: 230,
+  DROP: [[4, 5], [2, 17], [2, 30], [2, 17]] }; // [first group they come for on the road, how many], by difficulty: a landing beside the road, called out while the group is still near the shelter
 const SUNDER_R = 320, SUNDER_T = 10;
 const SUNDER = { id: 'sunder', name: 'Sunder Charge', code: 'LULLDRD', cd: 6, delay: 2.0, kind: 'pod', pod: 'sunder', icon: 'sunder', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Objective stratagem. A heavy bomb pod: type its arming code, then get clear. 10 s later it levels everything nearby.' };
 if (!CALLIN_BY_ID.sunder) { CALLINS.push(SUNDER); CALLIN_BY_ID.sunder = SUNDER; }
@@ -86,7 +86,7 @@ function m2Start(w) {
   const E = w.evac;
   if (E) {
     E.code = ''; for (let k = 0; k < 5; k++) E.code += 'UDLR'[(Math.random() * 4) | 0];
-    Object.assign(E, { head: 'SHELTER DOORS', label: '', unlocked: false, open: false, doorT: 0, left: EVAC_TOTAL, hold: false, holdAt: null, runT: 0, whistles: 0, queue: 0, spawnT: 0, relT: 0, group: 0,
+    Object.assign(E, { head: 'SHELTER DOORS', label: '', unlocked: false, open: false, doorT: 0, left: EVAC_TOTAL, hold: false, holdAt: null, runT: 0, whistles: 0, cutG: 0, cut: null, cutSaid: false, waitMsg: false, taught: false, callT: 0, waiting: false, hot: false, queue: 0, spawnT: 0, relT: 0, group: 0,
       saved: 0, dead: 0, need: evacNeed(G.diffIdx), done: false, failed: false, cols: [], half: false, seen: false,
       lift: { st: 'down', t: 0, waitT: 0 } });
   }
@@ -127,9 +127,10 @@ function m2Interact(p) {
 }
 
 /* ---------- colonists ---------- */
+const colMax = () => EVAC.HP[clamp(G.diffIdx | 0, 0, 3)];
 function newColonist(E) {
   const d = E.path[0], r = Math.random;
-  return { x: d.x + rand(-8, 8), y: d.y + rand(-8, 8), vx: 0, vy: 0, r: 7, hp: EVAC.HP[clamp(G.diffIdx | 0, 0, 3)], st: 'run', wp: 1, scare: 0, calm: 0, flash: 0, anim: r() * 6, ang: E.ang,
+  return { x: d.x + rand(-8, 8), y: d.y + rand(-8, 8), vx: 0, vy: 0, r: 7, hp: colMax(), st: 'run', wp: 1, scare: 0, calm: 0, flash: 0, anim: r() * 6, ang: E.ang,
     ox: rand(-26, 26), oy: rand(-26, 26), suit: COL_SUIT[(r() * COL_SUIT.length) | 0], skin: COL_SKIN[(r() * COL_SKIN.length) | 0], hood: r() < 0.5, deadT: 0 };
 }
 function hurtCol(c, dmg, src) {
@@ -224,7 +225,7 @@ function evacStep(c, E, dt, p, alive) {
   while (c.wp < last && d2(c.x, c.y, E.path[c.wp + 1].x, E.path[c.wp + 1].y) < d2(E.path[c.wp].x, E.path[c.wp].y, E.path[c.wp + 1].x, E.path[c.wp + 1].y)) c.wp++; // already past this bend
   const tg = E.path[c.wp], tx = tg.x - c.x, ty = tg.y - c.y, td = Math.hypot(tx, ty) || 1;
   if (td < 30 && c.wp < last) c.wp++;
-  let wx = tx / td, wy = ty / td, spd = E.runT > 0 ? 160 : 112;
+  let wx = tx / td, wy = ty / td, spd = E.runT > 0 ? EVAC.RUN : EVAC.WALK;
   if (E.runT > 0) { c.scare = 0; c.calm = 1; }
   // A frightened civilian may leave the clear route or get pulled behind
   // cover. Budget detours with the same local planner as the escort's enemies.
@@ -248,7 +249,7 @@ function evacStep(c, E, dt, p, alive) {
     else { const bx = c.x - bug.x, by = c.y - bug.y, bl = Math.hypot(bx, by) || 1; wx = bx / bl * 0.8 + wx * 0.45; wy = by / bl * 0.8 + wy * 0.45; spd = 150; c.calm = Math.max(c.calm, 0.6); }
   } else if (E.runT <= 0 && !recovering && alive && pd < 170 && pv > 40 && !p.mech && (p.vx * tx + p.vy * ty) > 0) { // follow the soldier while he moves close by
     const fx = p.x - Math.cos(p.ang) * 40 + c.ox - c.x, fy = p.y - Math.sin(p.ang) * 40 + c.oy - c.y, fl = Math.hypot(fx, fy); // they huddle behind his back, not in front of his gun
-    if (fl > 14) { wx = fx / fl; wy = fy / fl; spd = Math.min(165, 60 + fl * 1.6); } else spd = 0;
+    if (fl > 14) { wx = fx / fl; wy = fy / fl; spd = Math.min(EVAC.FOLLOW, 60 + fl * 1.6); } else spd = 0;
   }
   if (!recovering && alive && !p.mech && !p.car) { // never stand in the soldier's line of fire: step out of it, even when cowering
     const ax = Math.cos(p.ang), ay = Math.sin(p.ang), rx = c.x - p.x, ry = c.y - p.y, along = rx * ax + ry * ay, perp = ry * ax - rx * ay;
@@ -288,6 +289,15 @@ function evacHold(c, E, dt) { // flat on the ground in a tight ring round the sp
   const dx = c.slot.x - c.x, dy = c.slot.y - c.y, d = Math.hypot(dx, dy);
   c.down = d < 60; c.scare = c.down ? 0.25 : 0; c.best = Infinity; c.stuck = 0;
   evacMove(c, E, dt, dx, dy, d > 6 ? Math.min(165, 60 + d * 2) : 0);
+}
+function evacRoad(E, f) { // the point a share f of the way along the road, and its direction
+  let L = 0; const P = E.path; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
+  let s = L * f;
+  for (let i = 1; ; i++) {
+    const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    if (s <= l || i === P.length - 1) { const k = Math.min(1, s / l); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, ux: (b.x - a.x) / l, uy: (b.y - a.y) / l }; }
+    s -= l;
+  }
 }
 function evacWave() { const q = EVAC.WAVE[clamp(G.diffIdx | 0, 0, 3)]; return Math.max(2, q[0] + q[1] * lvlScale(G.level)) * Math.max(0.6, hiveFactor()); }
 /* the group the whistle reaches: civilians on the road near the soldier */
@@ -335,6 +345,16 @@ function updateEvac(dt, alive) {
   if (!out) { E.hold = false; E.runT = 0; }
   else if (E.hold && !alive) { E.hold = false; E.runT = EVAC.RUN_T; } // the soldier is down: they make a break for it instead of lying there
   if (out && !E.taught && alive && evacGroup()) { E.taught = true; storyLine('Varga: "They listen to you. ' + usePrompt() + ' beside them: down, and again: run."'); }
+  /* from the second or third group on they know the road: a landing beside it, far enough ahead to get the group down and clear it first */
+  const cut = EVAC.DROP[clamp(G.diffIdx | 0, 0, 3)];
+  if (out && E.group >= cut[0] && E.cutG !== E.group && E.queue === 0 && alive && !E.done && !E.failed) {
+    E.cutG = E.group;
+    const q = evacRoad(E, 0.66), sd = Math.random() < 0.5 ? -1 : 1, s = missionSpot(w, q.x - q.uy * sd * 120, q.y + q.ux * sd * 120, 40);
+    startBreach(s.x, s.y, cut[1]); E.cut = { x: s.x, y: s.y, t: 12 };
+    msg('They are landing on the road: get the group down and clear it', '#ffb21e');
+    if (!E.cutSaid) { E.cutSaid = true; storyLine('Varga: "They know the road now. People down, guns up."'); }
+  }
+  if (E.cut && (E.cut.t -= dt) <= 0) E.cut = null;
   E.relT -= dt;
   // groups leave the shelter one after another: when the last group is through (or after EVAC_GAP s), and only once the soldier
   // is back at the door to lead them, so a group never walks out alone while he is dead or fighting across the map
@@ -478,7 +498,7 @@ function m2Bullet(b) { // a non-bug bullet at (b.x, b.y): colonists take it (fri
 }
 function m2Blast(x, y, r, dmg) {
   const E = G.world.evac; if (!E || !E.cols.length) return;
-  const src = G.blastSrc === 'a meteor' ? 'hazard' : 'ff';
+  const src = G.blastSrc && !G.blastSrc.startsWith('your') && !G.blastSrc.startsWith('the Sunder') ? 'hazard' : 'ff';
   for (const c of E.cols) {
     if (c.st !== 'run') continue;
     const d = Math.hypot(c.x - x, c.y - y);
@@ -492,13 +512,13 @@ function updateMissions2(dt, alive) { updateEvac(dt, alive); updateDemo(dt, aliv
 function m2Cards(card, pips) {
   const w = G.world;
   if (w.main === 'evac') {
-    const E = w.evac, out = E.cols.filter(c => c.st === 'run').length, lost = evacLossMax(G.diffIdx);
+    const E = w.evac, out = E.cols.filter(c => c.st === 'run').length, lost = evacLossMax(G.diffIdx); let hunt = 0; for (const a of G.aliens) if (a.hp > 0 && a.prey && a.prey.st === 'run') hunt++;
     const status = E.failed ? 'QUOTA LOST' : E.done ? 'QUOTA MET' : !E.open ? 'Open shelter · E at console' :
       E.hot ? 'Clear shelter entrance' : E.waiting ? 'Return to shelter door' :
       E.hold ? 'Down · ' + usePrompt() + ' to run' : E.runT > 0 ? 'Running for the pad' : E.queue ? 'Group ' + E.group + ' departing' : out ? (evacGroup() ? usePrompt() + ' to hold' : out + ' en route') : E.left ? 'Next group preparing' : 'All groups released';
     let h = card('b' + (E.done ? ' ok' : ''), 'EVACUATE COLONISTS', E.saved + '/' + E.need,
       status, E.done ? null : E.saved / E.need);
-    if (E.open && !E.done && !E.failed) h += card('b sub', 'LOST ' + E.dead + '/' + lost, 'Group ' + E.group + '/5',
+    if (E.open && !E.done && !E.failed) h += card('b sub' + (hunt ? ' act' : ''), 'LOST ' + E.dead + '/' + lost, hunt ? hunt + (hunt === 1 ? ' enemy' : ' enemies') + ' on them' : 'Group ' + E.group + '/5',
       E.dead === lost ? 'Next loss fails the mission' : (lost + 1 - E.dead) + ' losses to failure');
     return h;
   }
@@ -538,6 +558,7 @@ function m2Points(out) {
     const busy = E.left + E.queue > 0 || E.cols.some(c => c.st === 'run');
     if (G.phase === 'obj' && !E.open) out.push([E.con.x, E.con.y, '#4fc3ff', 'SHELTER', 2, 'shelter']);
     if (E.open && busy) out.push([E.pad.x, E.pad.y, '#9ad8ff', 'LIFTER PAD', G.phase === 'obj' ? 2 : 1, 'evacpad']);
+    if (E.cut) out.push([E.cut.x, E.cut.y, '#ff7a4a', 'ENEMY ON THE ROAD', 2, 'evaccut']);
     if (E.waiting) out.push([E.path[0].x, E.path[0].y, '#ffd23c', 'COLONISTS WAITING', 2, 'shelter']);
   }
   if (H && !H.dead && G.phase === 'obj') out.push([H.x, H.y, '#ff7a4a', 'BROOD HEART', 2, 'heart']);
@@ -664,7 +685,7 @@ function drawColonist(c) {
   ctx.fillStyle = fl ? '#fff' : c.skin; ctx.beginPath(); ctx.arc(1.5, 0, 3.6, 0, TAU); ctx.fill();
   ctx.fillStyle = c.hood ? c.suit : '#2a1e14'; ctx.beginPath(); ctx.arc(0.5, 0, 3.7, Math.PI * 0.5, Math.PI * 1.5); ctx.fill(); // hood or hair
   ctx.restore();
-  if (!board && c.hp < 50) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 8, y - 15, 16, 3); ctx.fillStyle = c.hp > 20 ? '#9ad8ff' : '#ff6a4a'; ctx.fillRect(x - 8, y - 15, 16 * clamp(c.hp / 50, 0, 1), 3); }
+  if (!board && c.hp < colMax() * 0.7) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 8, y - 15, 16, 3); ctx.fillStyle = c.hp > colMax() * 0.4 ? '#9ad8ff' : '#ff6a4a'; ctx.fillRect(x - 8, y - 15, 16 * clamp(c.hp / colMax(), 0, 1), 3); }
   if (cower) { ctx.fillStyle = '#fff2a0'; ctx.textAlign = 'center'; ctx.font = '800 12px "Barlow Condensed", sans-serif'; ctx.fillText('!', x, y - 17); }
 }
 function drawHeart(H) {
@@ -731,11 +752,20 @@ function m2Marks() {
     ctx.fillStyle = ok ? '#7dff8a' : '#ffb21e'; ctx.textAlign = 'center'; ctx.font = '700 14px "Barlow Condensed", sans-serif'; if (!a.reason) deckLabel(ok ? 'REACHES THE HEART' : 'TOO FAR FROM THE HEART', clamp(sx(a.x), 100, VW - 100), clamp(sy(a.x, a.y) - 52, 72, VH - 40), ok ? '#7dff8a' : '#ffb21e');
   }
 }
+/* an enemy that has picked a civilian wears a red wedge, pointing at whom it is after: that one first */
+function evacHunter(a) {
+  if (a.stalk && !stalkerSeen(a)) return;
+  const x = w2sx(a.x), y = w2sy(a.y, groundZ(a.x, a.y)) - (a.r * (V25.on ? 3.1 : 1.9) + 8 + Math.sin(G.t * 9) * 1.5) * SCALE, s = 7 * Math.max(1, SCALE * 0.7);
+  if (x < 0 || y < 0 || x > VW || y > VH) return;
+  ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x, y - s * 0.55); ctx.lineTo(x + s, y - s); ctx.lineTo(x, y + s * 0.8); ctx.closePath();
+  ctx.fillStyle = '#ff4a34'; ctx.strokeStyle = 'rgba(10,4,2,.8)'; ctx.lineWidth = 2; ctx.stroke(); ctx.fill();
+}
 /* over the group: what E does now, HOLD / RUN as you call it, and the aim line of a rifleman who has picked a civilian */
 function evacMarks() {
   const E = G.world.evac, g = evacGroup();
   for (const a of G.aliens) {
-    if (!(a.preyT > 0) || !a.prey || a.hp <= 0) continue;
+    if (!a.prey || a.hp <= 0 || a.prey.st !== 'run') continue;
+    if (!(a.preyT > 0)) { evacHunter(a); continue; }
     const c = a.prey, x0 = w2sx(a.x), y0 = w2sy(a.y, groundZ(a.x, a.y) + V25.AIM_Z), x1 = w2sx(c.x), y1 = w2sy(c.y, groundZ(c.x, c.y) + (V25.on ? 12 : 0)), k = 1 - a.preyT / 0.95;
     ctx.strokeStyle = 'rgba(255,60,40,' + (0.25 + 0.55 * k) + ')'; ctx.lineWidth = 1 + 1.5 * k; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,90,60,.9)'; ctx.lineWidth = 2; ctx.beginPath(); groundArc(ctx, x1, w2sy(c.y, groundZ(c.x, c.y)), (26 - 12 * k) * SCALE, 0, TAU); ctx.stroke();

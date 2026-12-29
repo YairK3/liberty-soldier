@@ -1039,7 +1039,7 @@ try {
       startMission(Le); G.state = 'play'; G.result = null; E = G.world.evac; E.open = true; E.doorT = 1;
       const c = newColonist(E); E.cols.push(c); G.player.x = c.x + 2000; buildAlienGrid(); explode(c.x, c.y, 60, 500, true);
       o.blastKills = c.st === 'dead' && E.dead === 1 && G.evacFF === 1;
-      const b = newColonist(E); E.cols.push(b); o.bullet = m2Bullet({ x: b.x, y: b.y, dmg: 20, from: 0 }) && b.hp === 30;
+      const b = newColonist(E); E.cols.push(b); o.bullet = m2Bullet({ x: b.x, y: b.y, dmg: 20, from: 0 }) && Math.abs(b.hp - (EVAC.HP[1] - 20 * EVAC.FF)) < 0.01;
       for (let i = 0; E.dead <= evacLossMax(G.diffIdx) && i < 40; i++) { const q = newColonist(E); E.cols.push(q); hurtCol(q, 999, 'bug'); }
       o.fail = E.failed && G.result === 'lose' && /colonists/i.test(G.failWhy || '');
       // brood heart: the Sunder Charge is given only here; a miss refunds it, a hit completes the objective
@@ -1079,7 +1079,7 @@ try {
         o.dodge = Math.abs(c.y - p.y) > 20;
         // bug bites on colonists follow the difficulty like hits on the soldier
         const v = newColonist(E); E.cols.push(v); v.st = 'run'; v.x = p.x + 600; v.y = p.y + 300; const a = spawnAlien('skitter', v.x + 5, v.y, true, true); a.emerge = 0; a.prey = v; a.atkT = 0;
-        p.x += 3000; preyMove(a, 0.01); o.biteDiff = Math.abs((50 - v.hp) - a.d.dmg * G.diff.dmg) < 0.01 && G.diff.dmg < 1; }
+        p.x += 3000; preyMove(a, 0.01); o.biteDiff = Math.abs((EVAC.HP[1] - v.hp) - a.d.dmg * G.diff.dmg) < 0.01 && G.diff.dmg < 1; }
       // carrying a core draws the sidearm, putting it down goes back to the gun
       { const Lc = lvl('cells'); G.result = null; startMission(Lc); G.state = 'play'; G.result = null;
         const p = G.player, cell = G.world.cells[0]; p.dead = false; p.dropT = 0; G.aliens.length = 0; p.cur = 0;
@@ -1090,7 +1090,7 @@ try {
     });
     check(r.rot && r.seen.evac >= 3 && r.seen.demo >= 3, 'evacuation and brood heart are in the main objective rotation, never twice in a row (' + JSON.stringify(r.seen) + ')');
     check(r.codeOk, 'the Sunder Charge code is unique and no other code is a prefix of it, or it of them');
-    check(JSON.stringify(r.need) === '[10,12,13,14]' && r.loss.every((l, i) => l === 20 - r.need[i]), 'colonists needed rise with difficulty and losses allowed match (' + r.need + ')');
+    check(JSON.stringify(r.need) === '[10,15,16,17]' && r.loss.every((l, i) => l === 20 - r.need[i]), 'colonists needed rise with difficulty and losses allowed match (' + r.need + ')');
     check(r.evacGen, 'an evacuation map has a shelter, a route and a free lifter pad away from the shelter');
     check(r.startCount, 'an evacuation starts with 20 colonists in the shelter and no Sunder Charge');
     check(r.done && r.extraPays, 'getting the needed colonists out completes it; extra colonists pay a sample');
