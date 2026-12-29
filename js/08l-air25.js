@@ -103,7 +103,7 @@ function wx25Queue() {
   const calm = 1 - (st ? WX.gust : k === 'blizzard' ? 0.75 * dens : 0);
   K.mist = (kit.day + 2.2 * S.mist + 0.25 * dark + (k === 'fog' ? 0.5 * dens : 0) + 0.35 * Math.min(1, TERR.rainK || 0)) * calm; if (K.mist > 1.35) K.mist = 1.35; for (let i = 0; i < 3; i++) K.mistC[i] = kit.mist[i];
   if (!lo) { const sh = S.shaft * (1 - dark * 0.6); K.shaft = 0.95 * sh * (0.35 + 0.65 * ATM.cloudK) + 0.03 * (1 - dark) * ATM.cloudK; for (let i = 0; i < 3; i++) K.sunC[i] = S.sun[i] / 255 * (i === 2 ? 0.8 : 1); }
-  if (deco === 'frost' && k !== 'blizzard' && !lo) K.aur = s25ss(0.4, 0.85, dark) * 1.5 * (0.8 + 0.2 * Math.sin(X.t * 0.23)) * (1 - 0.35 * Math.min(1, G.hz && G.hz.k === 'ion' && G.hz.on > 0 ? 1 : 0));
+  if (deco === 'frost' && k !== 'blizzard' && !lo) K.aur = s25ss(0.6, 0.95, dark) * 0.7 * (0.8 + 0.2 * Math.sin(X.t * 0.23)) * (1 - 0.35 * Math.min(1, G.hz && G.hz.k === 'ion' && G.hz.on > 0 ? 1 : 0));
   K.snake = kit.run * (deco === 'frost' ? 1 : 0.9) + (st ? 0.6 * WX.gust : k === 'blizzard' ? 0.9 * dens : 0); if (TERR.rainK > 0.02) K.snake *= 1 - Math.min(1, TERR.rainK); if (k === 'fog') K.snake *= 0.35; if (deco === 'hive' && !st) K.snake *= 0.6; for (let i = 0; i < 3; i++) K.snakeC[i] = kit.sand[i];
   if (X.front) { K.front = 1; K.fx = G.cam.x * X.ux + G.cam.y * X.uy + X.rel; K.ahead = clamp(WX.dens * s25ss(-200, 500, X.rel), 0.1, 1); }
   // lights
