@@ -1053,7 +1053,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         wantX = dx / dist; wantY = dy / dist;
         const s2 = (dist > 200 ? 0.48 : Math.sin(a.leg * 4) * 0.4) * a.side; wantX += -dy / dist * s2; wantY += dx / dist * s2;
-        if (dist < 190 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.4; a.chx = dx / dist; a.chy = dy / dist; AU.play('growl', 0, a.x, a.y); }
+        if (dist < 190 && a.stT <= 0 && pAlive && !navWalled(a)) { a.state = 1; a.stT = 0.4; a.chx = dx / dist; a.chy = dy / dist; AU.play('growl', 0, a.x, a.y); }
         if (dist < a.r + p.r + 5 && a.atkT <= 0) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.7, a); }
       } else if (a.state === 1) { spd = 0; a.chx = dx / dist; a.chy = dy / dist; if (a.stT <= 0) { a.state = 2; a.stT = 0.35; a.hitDone = false; } } // crouch
       else {
@@ -1095,7 +1095,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         heavyTurn(a, dx, dy, dt, HEAVY_TURN); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
         const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
-        if (dist < 420 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a))) { a.state = 1; a.stT = 0.7; AU.play('roar', 0, a.x, a.y); }
+        if (dist < 420 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a)) && !navWalled(a)) { a.state = 1; a.stT = 0.7; AU.play('roar', 0, a.x, a.y); }
         if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
         spd = 0; heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.6); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);
@@ -1111,7 +1111,7 @@ function updateAliens(dt) {
       if (a.state === 0) {
         heavyTurn(a, dx, dy, dt, HEAVY_TURN * 1.3); wantX = Math.cos(a.ang); wantY = Math.sin(a.ang);
         const facing = Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 0.5;
-        if (dist < 280 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a))) { a.state = 1; a.stT = 0.6; AU.play('roar', 0, a.x, a.y); }
+        if (dist < 280 && a.stT <= 0 && pAlive && facing && !(G.world.h25 && h25Round(a)) && !navWalled(a)) { a.state = 1; a.stT = 0.6; AU.play('roar', 0, a.x, a.y); }
         if (dist < a.r + p.r + 6 && a.atkT <= 0 && Math.abs(angDiff(a.ang, Math.atan2(dy, dx))) < 1.1) { a.atkT = a.d.atk; bugHit(a.d.dmg, a); }
       } else if (a.state === 1) { // wind-up: aim tracks slowly
         heavyTurn(a, dx, dy, dt, HEAVY_TURN * 0.8); a.chx = Math.cos(a.ang); a.chy = Math.sin(a.ang);

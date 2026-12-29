@@ -148,7 +148,7 @@ function updateMachine(a, dt, p, dx, dy, dist, pAlive, searching) {
   } else if (t === 'shear') { // blade runner: weaves in, winds up 0.25 s (blades flare red), lunges
     if (a.state === 0) {
       wx = ux; wy = uy; const s = Math.sin(a.leg * 4) * 0.4 * a.side; wx += -uy * s; wy += ux * s;
-      if (dist < 95 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.25; AU.play('servo', 2, a.x, a.y); }
+      if (dist < 95 && a.stT <= 0 && pAlive && !navWalled(a)) { a.state = 1; a.stT = 0.25; AU.play('servo', 2, a.x, a.y); }
       if (dist < a.r + p.r + 5 && a.atkT <= 0 && pAlive) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
     } else if (a.state === 1) { spd = 0; a.chx = ux; a.chy = uy; if (a.stT <= 0) { a.state = 4; a.stT = 0.22; a.hitDone = false; AU.play('slash', 0, a.x, a.y); } }
     else {
