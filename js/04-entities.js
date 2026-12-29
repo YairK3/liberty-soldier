@@ -1315,11 +1315,13 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   }
   blaNear(p, x, y, r); // near misses rock him, close ones ring in his ears (04n-blast)
   if (h25) s25Dig(x, y, r, bk, bz); // 2.5D: the hole it leaves (04l)
+  if (V25.on) brk25Blast(x, y, r, dmg, bk, bz); // 2.5D: rocks, trees and plants (07u-break25)
 }
 
 /* ---------- small effects ---------- */
 function updateEffects(dt) {
   if (!camFxOwn()) { if (FX2.P.length) fx2Update(dt); g25Update(dt); } // textured and 2.5D effects (08e, 08h); per frame during hitstop and slow beats (09c)
+  if (V25.on) brk25Tick(dt); // breaking rocks, falling trees (07u-break25)
   if (V25.on) updateLiq25(dt); // bubbles, smoke and rings on liquids (07w)
   for (let i = 0; i < PARTS.length; i++) {
     const p = PARTS[i];

@@ -314,6 +314,7 @@ const t25Cv = (o, k, px) => { let c = o && o[k]; if (!c) c = document.createElem
 function t25Decals(w, g, m, near, r, m2) { // g: what lies on the ground, m, m2: the kit's masks; all in plain ground coordinates
   const kit = t25KitOf(w); m.globalCompositeOperation = 'lighter'; m.lineCap = m.lineJoin = 'round'; // additive, so masks mix in one canvas
   if (kit.masks) kit.masks(w, m, near); if (m2) { m2.globalCompositeOperation = 'lighter'; m2.lineCap = m2.lineJoin = 'round'; kit.masks2(w, m2, near); }
+  brk25Masks(w, m, near); // gravel where a rock was (07u-break25)
   // decals
   for (const n of w.nests) if (!n.fab && !n.spire && near(n.x, n.y, n.creepR * 1.2)) { const im = t25Floor(); if (im) { const S = n.creepR * 2.3; g.save(); g.translate(n.x, n.y); g.rotate(((n.x * 7 + n.y * 3) | 0) % 2 ? Math.PI : 0); g.globalAlpha = n.dead ? 0.7 : 0.96; g.drawImage(im, -S / 2, -S / 2, S, S); g.restore(); } }
   if (typeof site25Ground === 'function') site25Ground(w, g, near); // 07r-sites25: floor and wall shadows of the Swarm's sites
@@ -331,7 +332,8 @@ function t25Decals(w, g, m, near, r, m2) { // g: what lies on the ground, m, m2:
 }
 const dcEmber = w => w.deco && w.deco.embers;
 function t25Scar(w, g, s) { // where the ground really has a hole, a crater scar is just its soot
-  if (s.k === 4 && w.h25) { const im = pimg('scorch'); if (im) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot || 0); g.globalAlpha = 0.6; g.drawImage(im, -s.r * 1.25, -s.r * 1.25, s.r * 2.5, s.r * 2.5); g.restore(); g.globalAlpha = 1; } return; }
+  if (s.b25) { brk25Mark(g, s); return; } // 07u-break25
+  if (s.k === 4 && w.h25) { const im = pimg('scorch'); if (im) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot || 0); g.globalAlpha = w.pal.deco === 'frost' ? 0.28 : 0.6; g.drawImage(im, -s.r * 1.25, -s.r * 1.25, s.r * 2.5, s.r * 2.5); g.restore(); g.globalAlpha = 1; } return; }
   stampScar(g, s);
 }
 function t25Floor() { // the nest floor, lit once with its normals
@@ -382,6 +384,7 @@ function t25TileMore(J) {
   if (J.ph === T25_BANDS + 2) { J.ph++; if (X.strips.length) { X.oc = out(3, t25Cv(O, 'oc', px), px); return false; } }
   out(0, J.cv, px);
   if (typeof t25Litter === 'function') t25Litter(w, J.g, k, x0, y0, SZ); // small stones and debris, stamped upright
+  brk25Ground(w, J.g, k, x0, y0, SZ); // fallen trees and stumps (07u-break25)
   J.done = true; return true;
 }
 /* Where the surface hides ground behind it: per 16-unit column, runs of hidden ground with the y of the edge that hides them. */
