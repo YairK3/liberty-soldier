@@ -1,6 +1,27 @@
 // 2.5D: a mission loads only its own sheets, lets go of the others, and holds the drop until they are in (js/08i-art25.js).
 import assert from 'node:assert/strict';
 import { game } from './harness.mjs';
+import { loadGame, missions, heavyLoadout, sheetSize, PARTS } from '../tools/perf/sheets.mjs';
+
+/* What a mission may load, MB as RGBA8 with mips (packed as BC7 it is about a third). The game's own lists, worked out without a browser. The table:
+   node tools/perf/texmem.mjs missions. A part marked * is over its allowance in docs/25d.md (Memory): its limit is the value of 2026-12-29. Shrink
+   the sheet or load it only where it is needed before raising a number. */
+const LIMIT = { ground: 300, scenery: 300 /* * 200 */, units: 485 /* * 400 */, bases: 120, soldier: 175 /* * 150 */, machines: 75, objectives: 205 /* * with machines 250 */, boss: 285 /* * 250 */ };
+const TOTAL = 700, TOTAL_HEAVY = 800; // packed, all parts; tiles, light buffers and effects need up to 350 more, and 1200 is the end
+{
+  const G = await loadGame(), over = [], rows = missions(G), heavy = missions(G, { loadout: heavyLoadout(G, 5) });
+  for (const m of rows) for (const p in LIMIT) if (m.cost[p] > LIMIT[p]) over.push(`mission ${m.level} (${m.planet}, ${m.faction}) ${p}: ${m.cost[p].toFixed(0)} MB, limit ${LIMIT[p]}`);
+  for (const [L, max, what] of [[rows, TOTAL, ''], [heavy, TOTAL_HEAVY, ' with the heaviest loadout']]) for (const m of L) if (m.packed.total > max) over.push(`mission ${m.level}${what}: ${m.packed.total.toFixed(0)} MB packed, limit ${max}`);
+  assert.deepEqual(over, [], 'sheets over budget');
+  for (const m of rows) {
+    const has = re => m.names.filter(n => re.test(n)).slice(0, 4), at = 'mission ' + m.level;
+    assert.deepEqual(m.names.filter(n => !sheetSize(n)[0]), [], at + ': every sheet on the list exists'); assert.equal(m.cost.other, 0, at + ': every sheet belongs to a part (partOf in tools/perf/sheets.mjs)');
+    assert.deepEqual(has(m.faction === 'tithe' ? /^(sw25|brood25|site25|d25)-/ : /^(p25\/ti-|e25-)/), [], at + ': no sheets of the other faction');
+    if (m.main !== 'boss') assert.deepEqual(has(/^[de]25-/), [], at + ': no boss');
+    for (const [k, re] of [['hive', /^t25\/(m-)?hv-/], ['frost', /^t25\/(m-)?f[vr]-/], ['ash', /^t25\/(rocks|p25-|m-(ash|crust|molten))/]]) if (k !== m.planet) assert.deepEqual(has(re), [], at + ': no sheets of another planet');
+  }
+  console.log('budgets ok; heaviest: ' + PARTS.filter(p => LIMIT[p]).map(p => p + ' ' + Math.max(...rows.map(m => m.cost[p])).toFixed(0)).join(', ') + '; packed ' + Math.max(...rows.map(m => m.packed.total)).toFixed(0) + ', heavy loadout ' + Math.max(...heavy.map(m => m.packed.total)).toFixed(0));
+}
 const fx = await game({ freeze: true, seed: 47, init: () => localStorage.setItem('liberty.guide.seen', '1') });
 try {
   await fx.page.close(); const page = await fx.open('?dev&view=25d&webgl');
@@ -8,9 +29,9 @@ try {
     startMission(level); G.state = 'play'; const w = G.world; let held = 0; const t0 = performance.now();
     while (art25Waiting(w, 0.1) && performance.now() - t0 < 60000) { held++; await new Promise(r => setTimeout(r, 100)); }
     const own = Object.keys(PAINT.img).filter(n => ART25.OWN.test(n));
-    return { held, left: art25Left(), own: own.length, listed: ART25.names.size, stray: own.filter(n => !ART25.names.has(n)).slice(0, 5), d25: own.filter(n => n.startsWith('d25-')).length, ash: own.filter(n => n.startsWith('t25/m-')).length, bad: own.filter(n => PAINT.img[n].bad) };
+    return { held, left: art25Left(), own: own.length, listed: ART25.names.size, stray: own.filter(n => !ART25.names.has(n)).slice(0, 5), d25: own.filter(n => n.startsWith('d25-')).length, ash: own.filter(n => n.startsWith('t25/m-')).length, bad: own.filter(n => PAINT.img[n].bad), flat: Object.keys(PAINT.img).filter(n => !ART25.OWN.test(n) && n !== 'scorch') };
   }, level);
-  const a = await go(5); assert.equal(a.left, 0, 'everything in before the drop'); assert.deepEqual(a.stray, []); assert.deepEqual(a.bad, []); assert.equal(a.d25, 0, 'no worm on level 5');
+  const a = await go(5); assert.equal(a.left, 0, 'everything in before the drop'); assert.deepEqual(a.stray, []); assert.deepEqual(a.bad, []); assert.equal(a.d25, 0, 'no worm on level 5'); assert.deepEqual(a.flat, [], 'the top-down sheets stay out of the tilted view');
   const mem = await page.evaluate(() => { // one busy picture: what it keeps on the card, and what lets go
     G.intro = null; G.player.dropT = 0; for (const [i, t] of ['skitter', 'hunter', 'spitter', 'brute', 'charger', 'spewer', 'skitter', 'hunter'].entries()) spawnAlien(t, G.player.x + 90 * Math.cos(i), G.player.y + 90 * Math.sin(i), true);
     for (let i = 0; i < 3; i++) draw(1 / 60); const m = art25Mem(); const im = pimg('sw25-skitter-f'), had = GLX.has(im); return { ...m, had, dropped: (art25Drop('sw25-skitter-f'), GLX.has(im)) }; });

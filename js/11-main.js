@@ -268,7 +268,7 @@ function frame(now) {
   if (paintingWorld) return;
   AQ.deadline = fT0 + 1000 / 30 - 10; // reserve raster time before optional tile and material work
   autoQuality(rawDt, lastWork); // before the drawing: a new resolution clears the canvas
-  if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
+  if (G.state === 'play' || ((G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0 && !(G.state === 'menu' && art25Loading(G.world)))) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
   if (smooth) smoothBack();
   lastWork = performance.now() - fT0;
   syncGlass();

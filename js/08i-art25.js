@@ -22,12 +22,14 @@ function art25Use(w) { // the sheets of this mission, and only those
   if (!V25.on || !paintOn() || ART25.w === w) return; clearTimeout(ART25.timer);
   const L = ART25.names = art25List(w); ART25.w = w; for (const n in PAINT.img) if (n.includes('^') && L.has(n.split('^')[0])) L.add(n); // parts cut out of a sheet (pl25Cut) stay with it
   for (const n of Object.keys(PAINT.img)) if (ART25.OWN.test(n) && !L.has(n) && !(/^[de]25-/.test(n) && G.colossi && G.colossi.length)) art25Drop(n);
+  PL25.tint.clear(); // tints hold on to their sheet
   for (const n of L) pimg(n);
   art25Warm();
 }
 /* startMission also runs while you leaf through the missions in the briefing, so the change waits until you stay on one */
 function art25Start(w) { if (!V25.on || !w) return; clearTimeout(ART25.timer); ART25.timer = setTimeout(() => { if (G.world === w) art25Use(w); }, 1500); }
 function art25Left() { let k = 0; for (const n of ART25.names || []) { const im = PAINT.img[n]; if (im ? !im.ok && !im.bad : true) k++; } return k; }
+const art25Loading = w => V25.on && paintOn() && (ART25.w !== w || art25Left() > 0); // the menu draws no backdrop until then: it would load the flat art instead
 function art25Waiting(w, dt) { // frame(): true while the drop has to wait
   if (!V25.on || !w || !paintOn()) return false; art25Use(w);
   const g = t25Waiting(w, dt); if (ART25.waitW !== w) { ART25.waitW = w; ART25.wait = 0; }

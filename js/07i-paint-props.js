@@ -101,7 +101,7 @@ function paintNade(n) {
   if (n.h > 0.5) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(n.x, n.y, 4, 0, TAU); ctx.fill(); }
   if (!ppMisc(ctx, 'nade', n.x, y, 1.15)) return false; ppTrimItem('nade', col, n.x, y, 1.15); return true;
 }
-function paintEmitters(vis) { if (!ppImg('props-misc')) return; for (const s of G.shields) if (vis(s.x, s.y, 30) && !pl25EmitterQ(s)) ppMisc(ctx, 'emitter', s.x, s.y, 1.35); }
+function paintEmitters(vis) { if (!G.shields.length || !ppImg('props-misc')) return; for (const s of G.shields) if (vis(s.x, s.y, 30) && !pl25EmitterQ(s)) ppMisc(ctx, 'emitter', s.x, s.y, 1.35); }
 
 /* ---------- glow map (called from renderLighting right after paintGlow) ---------- */
 function ppGlowRot(gg, name, rgb, ang, x, y, a) { const c = pTint('propsglow-' + name, rgb); if (!c) return; gg.globalAlpha = a; ppRot(gg, name, ang, x, y, c); }

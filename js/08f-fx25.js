@@ -10,7 +10,7 @@
    A puff's `heat` picks one of 12 burn stages: white-hot, orange with black creases, glowing cracks, plain smoke. */
 const FX25 = {
   N: 2600, P: [], fr: 0, n: 0, live: 0, quads: 0, // pool, search start, number of particles in ORD, last frame's counts
-  ORD: new Uint16Array(2600), KEY: new Float32Array(2600),
+  ORD: new Uint16Array(5200), KEY: new Float32Array(5200), // twice N: a particle that ends and is reborn while the list is stepped is in it twice
   em: [], li: [], bl: [], caps: [], wake: [], // ground fires, short lights, blast lights, mushroom caps, smoke columns
   amb: null, // [r, g, b] 0..1: light on smoke; null = from the atmosphere (08c) or LIT25.sunK
   A: null, step: 0, tmp: null, // baked art
