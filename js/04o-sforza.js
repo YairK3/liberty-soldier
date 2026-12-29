@@ -85,8 +85,8 @@ function sfBurst(a, self) {
   if (h25) B25.blast = R;
   for (const b of V) { const d = Math.hypot(b.x - x, b.y - y) || 1, ux = (b.x - x) / d, uy = (b.y - y) / d, f = (1 - 0.55 * d / (R + b.r)) * (h25 && !b.colo ? s25Cover(x, y, b.x, b.y, s25BugMid(b), bz) : 1);
     damageAlien(b, SF.bug * f, ux * 900, uy * 900, false, 4); if (b.doom > 0) b.doom = b.doomMax = b.doom + d / 900; // the next one goes later the further off it is
-    if (b.hp > 0) { if (fire) b.burn = Math.max(b.burn || 0, 2.5); if (b.r < 19 && !b.colo) { b.stag = Math.max(b.stag || 0, 0.4); if (!h25) { const m = 420 * f * Math.min(1, 13 / b.r); b.vx += ux * m; b.vy += uy * m; } } } }
-  if (h25) blastLift(x, y, R); // 2.5D: what lived is thrown through the air
+    if (b.hp > 0) { if (fire) b.burn = Math.max(b.burn || 0, 2.5); if (b.r < 19 && !b.colo) { b.stag = Math.max(b.stag || 0, 0.4); } } }
+  blaBodies(x, y, R, bz); if (!h25) killShove(x, y, R); // what lived is thrown (04n-blast), bodies lying about are shoved
   // you
   const p = G.player, dome = G.shields.some(s => d2(p.x, p.y, s.x, s.y) < s.r * s.r && d2(x, y, s.x, s.y) >= s.r * s.r);
   if (!p.dead && p.dropT <= 0 && !dome && !G.tut) { const d = Math.hypot(p.x - x, p.y - y) || 1;
