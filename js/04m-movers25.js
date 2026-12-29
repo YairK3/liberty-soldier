@@ -184,7 +184,7 @@ function h25Descend(fl, x, y, need) {
 
 /* ---------- who goes where ---------- */
 /* units that ignore cliffs: titans and Primes climb them, a leaping hunter sails over */
-function h25Climbs(a) { return a.type === 'titan' || !!a.big || !!a.d.climb; }
+function h25Climbs(a) { return a.type === 'titan' || !!a.big || !!(a.d && a.d.climb); }
 function h25Over(a) { return h25Climbs(a) || (a.type === 'hunter' && a.state === 2); }
 function h25Cls(r) { return r > 16 ? 1 : 0; }
 /* a hunter can clear a cliff if there is one close ahead and room to land behind it */
