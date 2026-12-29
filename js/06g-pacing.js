@@ -6,9 +6,10 @@
      fade    nothing more until he has dealt with it, then a real rest: longer if it hurt, shorter if it was easy
    Each `pace` value of CAMP_PLAN is one profile in PACES. They differ in size, mix, direction, number of waves and length of the rest.
 
-   Rules: nothing appears in view (evtWave, paceDropSpot). A soldier who was never seen, who sneaks, or whom nobody has seen or heard for
-   `mem` seconds is left alone. Quiet during an objective's own defence (evtDefence, module hook busy(w)), a surprise event, a hold, carried
-   by death, and from the moment extraction opens. Off (old rules, nests and callers unchanged) in Blitz, Eradication, elite missions, the arcade,
+   Rules: nothing appears in view (evtWave, paceDropSpot). PACE.trace says how plain his trail is: being seen, shooting loud,
+   running and driving lay one, walking slowly does, sneaking wipes it out. Under 0.5, or while he sneaks unseen, nobody is sent; and while no enemy has
+   seen him yet, whoever is sent only comes to look (no drops then). Quiet during an objective's own defence (evtDefence, module hook busy(w)), a surprise event, a hold, death,
+   and from the moment extraction opens. Off (old rules, nests and callers unchanged) in Blitz, Eradication, elite missions, the arcade,
    the training range and the tutorial.
 
      paceState()     { on, pace, st, heat 0..1, t seconds left of this rest, n peaks so far, busy, hidden }
@@ -17,30 +18,29 @@
      paceTrickle(n), paceGuardType(n), paceCall()   used by the nests and by a caller's breach (06-mission, 04-entities)
 
    It also gives every nest a character (NEST_KIN: who guards it and how fast it sends more) and pays for nests beyond the number needed. */
-const PACE = { on: false, w: null, id: 'calm', P: null, st: 'rest', t: 0, heat: 0, hurt: 0, hp: 100, n: 0, wave: 0, gap: 0, hold: 0, tick: 0, seen: 1e9, sneak: 9, noise: 1e9, busy: false, hx: 0, hy: 0, hT: 0, lx: 0, ly: 0, ang: 0,
+const PACE = { on: false, w: null, id: 'calm', P: null, st: 'rest', t: 0, heat: 0, hurt: 0, hp: 100, n: 0, wave: 0, gap: 0, hold: 0, tick: 0, sneak: 9, trace: 0, shots: 0, busy: false, hx: 0, hy: 0, hT: 0, lx: 0, ly: 0, ang: 0,
   tells: [], out: [], lie: [], skill: 1, ease: 0, cost: 0, sealed: 0, side: 0, said: false, late: 0 };
 
-/* n + lv * level = how many (times G.diff.group), rest = seconds, waves = per peak, gap between them, tell = seconds of warning, mem = seconds after the last
-   contact during which he still counts as found, nest = how fast nests send guards, call = size of the breach a caller brings.
+/* n + lv * level = how many (times G.diff.group), rest = seconds, waves = per peak, gap between them, tell = seconds of warning, nest = how fast nests send guards, call = size of the breach a caller brings.
    from: 'behind' 'ahead' 'any' 'giant' 'side'. how: 'walk' | 'lie' (waits for him) | 'drop' (breach or Collector) | 'search' (goes where he was last seen) */
 const PACES = {
-  calm:    { n: 2.6, lv: 0.1, rest: [80, 105], first: 60, waves: 1, tell: 4, mem: 60, nest: 0.9, call: 0.9, from: 'ahead', how: 'walk', mix: ['skitter', 'skitter', 'skitter', 'spitter'], label: 'SMALL PACK',
+  calm:    { n: 2.6, lv: 0.1, rest: [80, 105], first: 60, waves: 1, tell: 4, nest: 0.9, call: 0.9, from: 'ahead', how: 'walk', mix: ['skitter', 'skitter', 'skitter', 'spitter'], label: 'SMALL PACK',
     say: 'Varga: "Small pack ahead. Take your time and pick them off."' },
-  hunted:  { n: 3.4, lv: 0.15, rest: [26, 40], first: 35, waves: 1, tell: 3, mem: 130, nest: 0.7, call: 0.75, from: 'behind', how: 'walk', mix: ['hunter', 'hunter', 'skitter'], label: 'ON YOUR TRAIL',
+  hunted:  { n: 3.4, lv: 0.15, rest: [26, 40], first: 35, waves: 1, tell: 3, nest: 0.7, call: 0.75, from: 'behind', how: 'walk', mix: ['hunter', 'hunter', 'skitter'], label: 'ON YOUR TRAIL',
     say: 'Varga: "They have your scent. Keep looking behind you."' },
-  swarm:   { n: 13, lv: 0.35, rest: [100, 130], first: 55, waves: 2, gap: 9, tell: 9, mem: 110, nest: 0.65, call: 0.7, from: 'any', how: 'drop', th: ['swarm', 'blades', 'choir'], mix: ['skitter'], label: 'SWARM', loud: true,
+  swarm:   { n: 13, lv: 0.35, rest: [100, 130], first: 55, waves: 2, gap: 9, tell: 9, nest: 0.65, call: 0.7, from: 'any', how: 'drop', th: ['swarm', 'blades', 'choir'], mix: ['skitter'], label: 'SWARM', loud: true,
     say: 'Varga: "Hear that? The whole colony is moving. Find a good spot, now!"' },
-  ambush:  { n: 5.4, lv: 0.2, rest: [62, 92], first: 45, waves: 1, tell: 3.5, mem: 200, nest: 0.75, call: 0.8, from: 'ahead', how: 'lie', mix: ['hunter', 'spitter', 'skitter', 'hunter', 'skitter', 'spitter'], label: 'SOMETHING LIES AHEAD', soft: true,
+  ambush:  { n: 5.4, lv: 0.2, rest: [62, 92], first: 45, waves: 1, tell: 3.5, nest: 0.75, call: 0.8, from: 'ahead', how: 'lie', mix: ['hunter', 'spitter', 'skitter', 'hunter', 'skitter', 'spitter'], label: 'SOMETHING LIES AHEAD', soft: true,
     say: 'Varga: "Too quiet. If I wanted to jump you, I\'d do it up ahead."' },
-  hunt:    { n: 4, lv: 0.15, rest: [50, 70], first: 45, waves: 1, tell: 4, mem: 120, nest: 0.75, call: 0.75, from: 'giant', how: 'walk', mix: ['skitter', 'hunter', 'skitter', 'spitter', 'hunter'], label: 'FROM THE CANTOR',
+  hunt:    { n: 4, lv: 0.15, rest: [50, 70], first: 45, waves: 1, tell: 4, nest: 0.75, call: 0.75, from: 'giant', how: 'walk', mix: ['skitter', 'hunter', 'skitter', 'spitter', 'hunter'], label: 'FROM THE CANTOR',
     say: 'Varga: "These come straight from the big one. Follow their tracks back."' },
-  stealth: { n: 4, lv: 0.15, rest: [40, 55], first: 5, waves: 1, tell: 9, mem: 7, nest: 0.7, call: 0.75, from: 'any', how: 'search', mix: ['spitter', 'hunter', 'skitter', 'spitter'], label: 'SEARCH PARTY',
+  stealth: { n: 4, lv: 0.15, rest: [40, 55], first: 5, waves: 1, tell: 9, nest: 0.7, call: 0.75, from: 'any', how: 'search', mix: ['spitter', 'hunter', 'skitter', 'spitter'], label: 'SEARCH PARTY',
     say: 'Varga: "Somebody raised the alarm. Shut them up, or get out of there."' },
-  siege:   { n: 3.2, lv: 0.12, rest: [44, 60], first: 45, waves: 2, gap: 12, tell: 4, mem: 120, nest: 0.7, call: 0.7, from: 'side', how: 'walk', mix: ['skitter', 'spitter', 'skitter', 'hunter'], heavy: 3, label: 'PUSH',
+  siege:   { n: 3.2, lv: 0.12, rest: [44, 60], first: 45, waves: 2, gap: 12, tell: 4, nest: 0.7, call: 0.7, from: 'side', how: 'walk', mix: ['skitter', 'spitter', 'skitter', 'hunter'], heavy: 3, label: 'PUSH',
     say: 'Varga: "They push one side at a time. When it goes quiet, watch the other one."' },
-  war:     { n: 4.4, lv: 0.1, rest: [58, 80], first: 40, waves: 1, tell: 4, mem: 150, nest: 0.7, call: 0.7, from: 'any', how: 'drop', drops: 2, th: ['pack', 'squad', 'wardens'], mix: ['hunter', 'spitter'], label: 'LANDING', loud: true,
+  war:     { n: 4.4, lv: 0.1, rest: [58, 80], first: 40, waves: 1, tell: 4, nest: 0.7, call: 0.7, from: 'any', how: 'drop', drops: 2, th: ['pack', 'squad', 'wardens'], mix: ['hunter', 'spitter'], label: 'LANDING', loud: true,
     say: 'Varga: "Multiple landings round you! Pick one side and break through it."' },
-  boss:    { n: 2.2, lv: 0.08, rest: [70, 95], first: 40, waves: 1, tell: 4, mem: 120, nest: 0.7, call: 0.7, from: 'giant', how: 'walk', mix: ['brute', 'skitter', 'skitter', 'hunter'], label: 'ESCORT',
+  boss:    { n: 2.2, lv: 0.08, rest: [70, 95], first: 40, waves: 1, tell: 4, nest: 0.7, call: 0.7, from: 'giant', how: 'walk', mix: ['brute', 'skitter', 'skitter', 'hunter'], label: 'ESCORT',
     say: 'Varga: "Its escort knows you\'re here. It will be bigger. Much bigger."' },
 };
 
@@ -85,18 +85,19 @@ function paceNow() { PACE.t = 0; PACE.hold = 0; }
 /* ---------- the loop ---------- */
 function paceStart(w) {
   const plan = planFor(G.level) || {}, id = PACES[plan.pace] ? plan.pace : 'calm', P = PACES[id], p = G.player;
-  Object.assign(PACE, { w, id, P, st: 'rest', t: P.first, heat: 0, hurt: 0, hp: 100, n: 0, wave: 0, gap: 0, hold: 0, tick: 0, seen: 1e9, sneak: 9, noise: 1e9, busy: false, hx: 0, hy: 0, hT: 0, lx: p.x, ly: p.y, ang: 0, skill: 1, ease: 0, cost: 0, sealed: 0, side: Math.random() * TAU, said: false, late: 0, chase: 0, noteT: 0,
+  Object.assign(PACE, { w, id, P, st: 'rest', t: P.first, heat: 0, hurt: 0, hp: 100, n: 0, wave: 0, gap: 0, hold: 0, tick: 0, sneak: 9, trace: 0, shots: 0, busy: false, hx: 0, hy: 0, hT: 0, lx: p.x, ly: p.y, ang: 0, skill: 1, ease: 0, cost: 0, sealed: 0, side: Math.random() * TAU, said: false, late: 0, chase: 0, noteT: 0,
     on: !(window.__nopace || w.limit || G.range || G.arcade || G.elite || G.daily || G.tut || w.main === 'blitz' || w.main === 'erad') });
   PACE.tells.length = PACE.out.length = PACE.lie.length = 0;
   for (const n of w.nests) n.kin = null;
   if (PACE.on) paceNests(w, G.level);
 }
-/* nobody knows where he is: never seen this mission, sneaking or lying low, or out of sight and quiet for long enough */
-function paceHidden() { return !G.detected || PACE.sneak < 4 && STL.hunt === 0 || Math.min(PACE.seen, PACE.noise) > PACE.P.mem; }
+/* nobody knows where he is */
+function paceHidden() { return STL.hunt === 0 && (PACE.sneak < 4 || PACE.trace < 0.5) || PACE.P.how === 'drop' && !G.detected; }
 function paceSense(dt, p, alive) {
   const S = PACE, lost = alive ? Math.max(0, S.hp - p.hp) : 0; S.hp = alive ? p.hp : 100;
   S.hurt = Math.max(0, S.hurt + lost - S.hurt * dt / 12); if (S.st !== 'rest') S.cost += lost;
-  S.seen = STL.see > 0 ? 0 : S.seen + dt; S.sneak = p.sneak || p.proneT > 0 ? 0 : S.sneak + dt; S.noise = G.noise > 0 ? 0 : S.noise + dt;
+  S.sneak = p.sneak || p.proneT > 0 ? 0 : S.sneak + dt; const v = Math.hypot(p.vx, p.vy), gun = p.weapons[p.cur], loud = G.shots > S.shots && !gunSuppressed(gun && gun.def); S.shots = G.shots;
+  S.trace = clamp(STL.see > 0 ? 1 : S.trace + (loud ? 0.12 : 0) + dt * (S.sneak <= 0 ? -0.05 : p.car || p.mech ? 0.05 : p.sprint && v > 60 ? 0.025 : v > 40 ? 0.011 : 0), 0, 1);
   S.hT += dt; if (S.hT > 1) { // which way he is going: smoothed over some seconds
     S.hT = 0; const dx = p.x - S.lx, dy = p.y - S.ly; S.lx = p.x; S.ly = p.y; if (Math.hypot(dx, dy) < 500) { S.hx = S.hx * 0.8 + dx; S.hy = S.hy * 0.8 + dy; }
   }
@@ -201,7 +202,8 @@ function paceSend(k) {
     const L = evtWave(p.x, p.y, n, { types: mix, dir, arc: 0.45, far: Math.max(640, paceView() + 120) }); if (!L.length) return false;
     for (const a of L) { a.rally = null; a.wx = a.x; a.wy = a.y; a.ang = Math.atan2(p.y - a.y, p.x - a.x); a.lieT = 60; S.lie.push(a); } S.out.push(...L); return true;
   }
-  const L = evtWave(p.x, p.y, n, { types: mix, dir, arc: 0.4, aggro: true, far: Math.max(580, paceView() + 60) }); S.out.push(...L);
+  const L = evtWave(p.x, p.y, n, { types: mix, dir, arc: 0.4, aggro: G.detected, far: Math.max(580, paceView() + 60) }); S.out.push(...L);
+  if (!G.detected) for (const a of L) a.rally = { x: p.x, y: p.y }; // each its own copy: they come to look, not to kill
   if (k && L.length) S.tells.push({ a: dir, t: 2.5, at: 0, label: P.label, col: '#ff9a3a' });
   return L.length > 0;
 }
