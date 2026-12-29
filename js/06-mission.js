@@ -338,9 +338,9 @@ function bankOrder() {
 function updateClock(dt) {
   G.clock += dt;
   const left = missionLimit() - G.clock; // 06e: Blitz and Eradication run shorter
-  if (left <= 300 && G.warned < 1) { G.warned = 1; msg('5 min to departure · stock up on supplies', '#ffd23c'); AU.play('alarm'); }
-  if (left <= 60 && G.warned < 2) { G.warned = 2; msg(G.world.heart && !G.world.heart.dead && !G.charge ? '60 s left · deploy Sunder before departure!' : '60 s to departure · final resupply and reinforcement window', '#ff6b5a'); AU.play('alarm'); }
-  if (left <= 0 && !G.departed) { G.departed = true; CM.ready = null; closeMenu(); msg('Destroyer gone · no call-ins or lives. Caches and extraction still work.', '#ff6b5a'); AU.play('lose'); }
+  if (left <= 300 && G.warned < 1) { G.warned = 1; msg('5 min to departure · stock up on supplies', '#ffd23c'); AU.play('moclock', 1); }
+  if (left <= 60 && G.warned < 2) { G.warned = 2; msg(G.world.heart && !G.world.heart.dead && !G.charge ? '60 s left · deploy Sunder before departure!' : '60 s to departure · final resupply and reinforcement window', '#ff6b5a'); AU.play('moclock', 2); }
+  if (left <= 0 && !G.departed) { G.departed = true; CM.ready = null; closeMenu(); msg('Destroyer gone · no call-ins or lives. Caches and extraction still work.', '#ff6b5a'); AU.play('moclock', 3); }
 }
 /* planet hazards (G.hz.k): ion storms, meteor showers, tremors. Heat only changes stamina (updatePlayer). */
 function updateHazard(dt) {
@@ -396,7 +396,7 @@ function updateHeron(dt) {
         const gx = s.x + (V25.on ? 67 : 20), gy = V25.on ? s.y + 43 : s.y - s.h * 0.4, a = Math.atan2(t.y - gy, t.x - gx) + rand(-0.04, 0.04);
         const b = fireBullet(gx, gy, a, 1300, 32, 2, 0.6, null, '#ffcf5a'); if (b) { b.pen = 2; if (V25.on) pl25HeronShot(b, s, t); } if (G.world.h25) s25High(b, 30 + s.h);
         addLight(gx, gy, 120, '255,200,120', 0.06, 1);
-        s.shots = (s.shots || 0) + 1; if (s.shots % 3 === 0) AU.play('mg');
+        s.shots = (s.shots || 0) + 1; if (s.shots % 3 === 0) AU.play('herongun', 0, gx, gy);
       }
     }
   }
