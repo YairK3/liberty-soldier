@@ -19,7 +19,7 @@ function glWarmStart(w) { // from startMission
   glWarmSave();
   GLWARM.key = paintBiomeOf(w) + '|' + (w.faction || 'bugs') + (V25.on ? '|25d' : '');
   let all = {}; try { all = JSON.parse(localStorage.getItem('liberty.glwarm') || '{}') || {}; } catch (e) { all = {}; }
-  GLWARM.names = new Set(Array.isArray(all[GLWARM.key]) ? all[GLWARM.key].filter(n => typeof n === 'string') : []);
+  GLWARM.names = new Set(Array.isArray(all[GLWARM.key]) ? all[GLWARM.key].filter(n => typeof n === 'string' && (!V25.on || ART25.OWN.test(n))) : []);
   GLWARM.q = [...GLWARM.names]; GLWARM.dirty = false; GLWARM.tries = 0;
   if (!GLWARM.timer) { GLWARM.timer = setInterval(glWarmStep, 40); GLX.onUpload = src => { const n = src.__pn; if (n && GLWARM.names && !GLWARM.names.has(n)) { GLWARM.names.add(n); GLWARM.dirty = true; } }; addEventListener('pagehide', glWarmSave); }
 }

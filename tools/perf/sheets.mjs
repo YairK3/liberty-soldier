@@ -34,11 +34,11 @@ export async function loadGame(search = '?view=25d&dev') {
 
 /* what one sheet costs, MB: images get mips; a colour sheet's normals and height end up in one texture of half its width and height (lit25Atlas,
    08y) and are let go; the ground materials live in two texture arrays of fixed size (t25GL, 07o). */
-export const PARTS = ['ground', 'scenery', 'units', 'bases', 'soldier', 'machines', 'boss', 'other'];
+export const PARTS = ['ground', 'scenery', 'units', 'bases', 'soldier', 'machines', 'objectives', 'boss', 'other'];
 export function partOf(n) {
   if (/^t25\/((\w+-)?floor|m-)/.test(n)) return 'ground'; if (/^t25/.test(n)) return 'scenery';
   if (/^(sw25-|p25\/ti-)/.test(n)) return 'units'; if (/^(site25|brood25|p25\/tb-)/.test(n)) return 'bases'; if (/^[de]25-/.test(n)) return 'boss';
-  if (/^p25\/(sol-|gun-|kit-(cape|pack|knife))/.test(n)) return 'soldier'; if (/^p25\//.test(n)) return 'machines'; return 'other';
+  if (/^p25\/(sol-|gun-|kit-(cape|pack|knife))/.test(n)) return 'soldier'; if (/^p25\/(obj|prop|camp)-/.test(n)) return 'objectives'; if (/^p25\//.test(n)) return 'machines'; return 'other';
 }
 const SIZE = new Map();
 export function sheetSize(n) { let s = SIZE.get(n); if (!s) { const f = ROOT + 'assets/painted/' + n + '.webp'; SIZE.set(n, s = existsSync(f) ? webpSize(f) : [0, 0]); } return s; }
@@ -49,7 +49,9 @@ export function sheetMB(n, all) {
   const m = /^(.*)-([nh])$/.exec(n); if (m && !/^sw25-/.test(n) && all.has(m[1])) return m[2] === 'n' ? sheetSize(m[1]).reduce((a, v) => a * (v >> 1), 4) / MB : 0;
   return full * MIPS;
 }
-export function costOf(names) { const o = Object.fromEntries(PARTS.map(p => [p, 0])), all = new Set(names); let t = 0; for (const n of all) { const v = sheetMB(n, all); o[partOf(n)] += v; t += v; } o.total = t; o.sheets = all.size; return o; }
+/* the same once the card has packed it as BC7 (08y-texpack; canPack and packSkip in 08z-gl): a quarter, except shape data and small sheets */
+export function packedMB(n, all) { const v = sheetMB(n, all), [w, h] = sheetSize(n); return /-(n|h|nh|dn|tn)$/.test(n) || w * h < 65536 ? v : v / 4; }
+export function costOf(names, packed) { const o = Object.fromEntries(PARTS.map(p => [p, 0])), all = new Set(names), mb = packed ? packedMB : sheetMB; let t = 0; for (const n of all) { const v = mb(n, all); o[partOf(n)] += v; t += v; } o.total = t; o.sheets = all.size; return o; }
 
 /* the stratagems that cost most memory together, for the worst case the player can bring */
 export function heavyLoadout(G, level) {
@@ -61,6 +63,6 @@ export function heavyLoadout(G, level) {
 /* one row a mission: { level, planet, faction, main, names, cost }. o.loadout, o.armour: what the player brings (else a new player's) */
 export function missions(G, o = {}) {
   const { run } = G; run(`SAVE.loadout = ${o.loadout ? JSON.stringify(o.loadout) : 'DEFAULT_LOADOUT.slice()'}; SAVE.armour = ${JSON.stringify(o.armour || 'oathline')}`);
-  const out = []; for (let level = 1; level <= 12; level++) { const r = JSON.parse(run(`(() => { const w = G.world = genWorld(${level}); G.faction = w.faction; G.level = ${level}; return JSON.stringify({ level: ${level}, planet: w.pal.deco, faction: w.faction, main: w.main, names: [...art25List(w)] }); })()`)); r.cost = costOf(r.names); out.push(r); }
+  const out = []; for (let level = 1; level <= 12; level++) { const r = JSON.parse(run(`(() => { const w = G.world = genWorld(${level}); G.faction = w.faction; G.level = ${level}; return JSON.stringify({ level: ${level}, planet: w.pal.deco, faction: w.faction, main: w.main, names: [...art25List(w)] }); })()`)); r.cost = costOf(r.names); r.packed = costOf(r.names, true); out.push(r); }
   return out;
 }
