@@ -217,7 +217,8 @@ function drawShot(b) {
   return false;
 }
 function drawSoldierLayer(p, vis) {
-  if (!p.dead && !(G.shuttle && G.shuttle.state === 'leave')) v25Put(drawPlayer, p);
+  const hop = !V25.on && p.jumpT > 0; // jump pack, top-down: he flies over the rocks, so draw() draws him after them
+  if (!hop && !p.dead && !(G.shuttle && G.shuttle.state === 'leave')) v25Put(drawPlayer, p);
   else if (p.dead && p.deadX != null) { if (V25.on) V25Q.add(v25Key(p.deadY, 0), drawDeadSoldier, p); else drawDeadSoldier(p); }
   if (G.arcade) Arcade.draw();
   drawEmplace(vis, true); // the manned gun, over the gunner (05c)
@@ -461,6 +462,7 @@ function draw(dt) {
   if (!hi) drawBooms(vis);
   // rocks (entities can't overlap them)
   if (!V25.on) for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) drawRock(r);
+  if (!V25.on && G.player.jumpT > 0 && !G.player.dead) drawPlayer(G.player); // jump pack: he flies over the rocks
   drawColoAir(vis); // 04i: the surfaced worm, the walking factory, the conductor (tall: over the rocks)
   // jets
   for (const j of G.jets) {
@@ -644,7 +646,7 @@ function drawPlayer(p) {
     ctx.strokeStyle = gr; ctx.lineWidth = 1 / SCALE * 1.2; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, t.y); ctx.stroke();
     ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.arc(t.x, t.y, 3 / SCALE * 1.2, 0, TAU); ctx.fill(); }
   const climb = p.climbT > 0 ? 0.6 + 0.4 * (1 - p.climbT / 0.4) : 1; // pops out of the pod
-  const jh = G.world.h25 ? lift25(p) : p.jumpT > 0 ? Math.sin((1 - p.jumpT / p.jumpMax) * Math.PI) : 0; // jump pack arc
+  const jh = G.world.h25 ? lift25(p) : jumpArc(p); // jump pack arc
   const ra = p.ragT > 0 ? p.ragAng : (p.diveT > 0 || p.proneT > 0) ? p.diveA : p.ang; // ragdoll spin / dive direction
   const PS = paintSoldier(p, w, ra); // painted soldier (07f): its own baked shadow and walking legs replace the ellipses and stick legs below
   if (jh > 0 && !PS) { ctx.fillStyle = 'rgba(0,0,0,' + (0.35 - jh * 0.15) + ')'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 6, 17 * (1 - jh * 0.3), 13 * (1 - jh * 0.3), 0, 0, TAU); ctx.fill(); }

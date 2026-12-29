@@ -308,7 +308,7 @@ function jumpStep25(p, dt) {
   const f = clamp(1 - p.jumpT / p.jumpMax, 0, 1), v = Math.hypot(p.jvx, p.jvy) || 1, ux = p.jvx / v, uy = p.jvy / v;
   let ahead = -1e9; for (let s = 0; s <= 48; s += 8) ahead = Math.max(ahead, h25At(p.x + ux * s, p.y + uy * s));
   if (ahead - p.jz0 > JUMP_UP) ahead = -1e9; // too high for the jets
-  const want = lerp(p.jz0, p.jz1, f) + 160 * f * (1 - f);
+  const want = lerp(p.jz0, p.jz1, f) + 40 * jumpArcAt(f);
   if (p.jumpT > 0 && ahead + 8 > p.jz) p.jz = Math.min(ahead + 8, p.jz + 460 * dt); else p.jz += clamp(want - p.jz, -420 * dt, 420 * dt);
   const nx = p.x + p.jvx * dt, ny = p.y + p.jvy * dt;
   if (p.jumpT > 0) {

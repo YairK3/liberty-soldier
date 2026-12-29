@@ -130,7 +130,7 @@ function usePack() {
     const l = Math.hypot(mx, my), a = l > 0 ? Math.atan2(my, mx) : p.ang;
     p.jumpT = p.jumpMax = 0.55; p.jvx = Math.cos(a) * k.def.dist / 0.55; p.jvy = Math.sin(a) * k.def.dist / 0.55; k.cd = k.def.cd; p.diveT = 0; p.proneT = 0; // a reload in progress keeps going
     for (let i = 0; i < 10; i++) { const q = part(p.x, p.y, rand(-80, 80), rand(-80, 80), 0.8, 9, 'rgba(160,150,140,.4)', 0.92, 16); q.kind = 3; }
-    AU.play('jump'); addLight(p.x, p.y, 200, '255,170,90', 0.2, 1);
+    diveJumpGo(p); AU.play('jump'); addLight(p.x, p.y, 200, '255,170,90', 0.2, 1);
   } else if (k.id === 'supplypack') {
     if (k.charges <= 0) { msg('Supply pack empty', '#ff9a3a'); AU.play('err'); return; }
     const need = p.weapons.some(w => reserveGain(w, 1)) || p.nades < maxNades() || p.stims < maxStims();
@@ -221,17 +221,7 @@ function meleeAttack() {
   if (MELEE_HITS.length) G.shake = Math.max(G.shake, SAVE.melee === 'fists' ? 3 : 2);
 }
 
-/* dive: C or Ctrl. 0.45 s forward at 1.6x, then 0.35 s getting up; costs 25% stamina */
-function startDive() {
-  const p = G.player;
-  if (p.dead || p.dropT > 0 || p.jumpT > 0 || p.diveT > 0 || p.proneT > 0 || p.ragT > 0 || p.stam < 0.25 || G.menu.open || G.termPanel) return;
-  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
-  if (!mx && !my) { mx = Math.cos(p.ang); my = Math.sin(p.ang); }
-  const l = Math.hypot(mx, my) || 1;
-  const dl = injured('leg') ? INJ.legDive : 1; // a hurt leg: a short dive
-  p.stam -= 0.25; p.diveA = Math.atan2(my, mx); p.dvx = mx / l * 165 * 1.6 * dl; p.dvy = my / l * 165 * 1.6 * dl; p.diveT = 0.45;
-  AU.play('swing');
-}
+/* dive: startDive() in 04n-dive.js */
 
 /* the point the player is aiming at, clamped to maxD from the player */
 function aimPoint(maxD) {
@@ -369,7 +359,8 @@ function updatePlayer(dt) {
   // aim
   { const m = screenToWorld(mouse.sx, mouse.sy); p.ang = closeAim(p,m) + (p.sway || 0); }
 
-  // ragdoll (flung by a blast), dive and getting up: no other actions
+  diveTick(p, dt); // early dive presses, perfect dodge, the dive's pose (04n-dive)
+  // ragdoll (flung by a blast): no other actions
   if (p.ragT > 0) {
     if (G.world.h25) { ragStep25(p, dt); return; } // 2.5D: flung through the air, off ledges too (04k)
     p.ragT -= dt; p.ragAng += p.spin * dt; p.x += p.rvx * dt; p.y += p.rvy * dt;
@@ -378,19 +369,13 @@ function updatePlayer(dt) {
     return;
   }
   if (G.world.h25 && p.z > 0 && p.jumpT <= 0) { h25Fall(p, dt); if (p.dead) return; } // 2.5D: falling after a dive off an edge (04m)
-  if (p.reloadT > 0 && (p.diveT > 0 || p.jumpT > 0 || p.proneT > 0) && curWeapon().def.w2) w2ReloadTick(p, curWeapon(), dt);
-  else if (p.reloadT > 0 && (p.diveT > 0 || p.jumpT > 0 || p.proneT > 0)) { p.reloadT -= dt; if (p.reloadT <= 0) { const rw = curWeapon(); rw.ammo = rw.def.mag; if (!rw.def.inf) rw.mags--; p.reloadT = 0; } } // reloading carries on through dives and jumps
-  if (p.diveT > 0) {
-    p.diveT -= dt; moveOnFoot(p,p.dvx * dt,p.dvy * dt,false); p.vx = p.dvx * 0.3; p.vy = p.dvy * 0.3;
-    if (p.diveT <= 0) { p.proneT = 0.35; for (let i = 0; i < 6; i++) { const q = part(p.x, p.y, rand(-70, 70), rand(-70, 70), 0.8, 7, 'rgba(150,130,110,.4)', 0.92, 12); q.kind = 3; } }
-    return;
-  }
-  if (p.proneT > 0) { p.proneT -= dt; p.vx *= 0.8; p.vy *= 0.8; return; }
+  if (p.diveT > 0 || p.proneT > 0) { diveStep(p, dt); return; } // diving, prone, rolling out, getting up (04n-dive)
   if (p.jumpT > 0) { // jump pack: flies over bugs and rocks, lands where it can
+    diveReload(p, dt);
     if (G.world.h25) jumpStep25(p, dt); // 2.5D: up onto ledges and down again (04k)
     else { p.jumpT -= dt; p.x += p.jvx * dt; p.y += p.jvy * dt; p.vx = p.jvx * 0.2; p.vy = p.jvy * 0.2; }
     if (Math.random() < dt * 40) part(p.x - p.jvx * 0.02, p.y - p.jvy * 0.02 + 6, rand(-30, 30), rand(10, 60), 0.3, rand(3, 5), Math.random() < 0.5 ? '#ffb04a' : '#ffe08a', 0.9);
-    if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('jumpland'); jumpStomp(p); }
+    if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('jumpland'); jumpStomp(p); diveJumpLand(p); }
     return;
   }
 
@@ -421,6 +406,10 @@ function updatePlayer(dt) {
   const sp = 165 * (p.sprint ? (injured('leg') ? INJ.legSprint : 1.55) : p.sneak ? STEALTH.sneakSpd : 1) * slow * injSpeed(p, slow) * armourWt().spd; // a hurt leg limps (capped against the other slows)
   moveWalk(p, mx, my, sp, dt); // velocity, the step, feet and lean (04n-move)
 
+  gunStep(p, dt, held);
+}
+/* the gun in hand, one step: from updatePlayer on his feet, from diveStep (04n-dive) while he slides or lies prone */
+function gunStep(p, dt, held) {
   // weapon
   const w = curWeapon(), d = w.def;
   if (d.w2) { w2Fire(p, w, d, dt, held); return; } // charge cannon, tubes, autocannon, heat beam (04e-weapons2)
@@ -443,7 +432,7 @@ function updatePlayer(dt) {
         let a = p.ang;
         if (d.arc) { fireArc(p, d, mx2, my2); G.shots++; }
         else for (let pi = 0; pi < (d.pellets || 1); pi++) { // the scattergun fires several pellets
-          a = p.ang + (Math.random() - 0.5) * d.spread * (injured('arm') ? INJ.armSpread : 1);
+          a = p.ang + (Math.random() - 0.5) * d.spread * (injured('arm') ? INJ.armSpread : 1) * diveSteady(p);
           const nb = fireBullet(mx2, my2, a, d.speed * (d.flame ? rand(0.8, 1.1) : d.pellets ? rand(0.85, 1.1) : 1), d.dmg, 0, d.range / d.speed, d.blast, d.color);
           if (nb && d.blast) { nb.src = 'your ' + d.name; armAt(nb, mx2, my2, d.blast.r + 20, d.range); } // explosive rounds burst at the crosshair
           if (nb) { nb.flame = !!d.flame; nb.inc = !!d.incendiary; nb.pierce = !!d.pierce; nb.pen = d.pen; nb.impact = d.impact || 0; if (d.pierce) nb.hits = []; nb.pb = 16; nb.att = p.cur === 0; nb.loud = !d.flame && !gunSuppressed(d); } // pb: also checks the 16 units between the body and the muzzle
