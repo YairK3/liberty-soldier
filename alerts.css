@@ -170,7 +170,7 @@
   .bn { grid-template-columns: 32px 1fr auto; padding-block: 4px; } .bn-ic { width: 30px; height: 30px; } .bn-ic svg { width: 20px; height: 20px; }
   #soldierLane { left: 62%; width: 38vw; font-size: 12.5px; bottom: 44px; }
   #hud #objectives, #hud #mission { width: 180px; } #mission .fac { display: none; }
-  #hud #objectives .oc.now b { font-size: 17px; } #hud #objectives .oc.now > span { font-size: 16px; } #hud #objectives .oc.now > span::before { font-size: 11px; letter-spacing: .04em; white-space: nowrap; }
+  #hud #objectives .oc.now { grid-template-columns: 26px minmax(0, 1fr) auto; } #hud #objectives .oc.now b { font-size: 17px; } #hud #objectives .oc.now > span { font-size: 16px; } #hud #objectives .oc.now > span::before { font-size: 11px; letter-spacing: .04em; white-space: nowrap; }
   #hud #objectives .oc:is(.hz, .env, .ok):not(.act) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #alertLane *, #soldierLane *, #streak, #hud #objectives .oc { animation: none !important; } #streak.pop i { animation: alDrain 2.5s linear forwards !important; } }
