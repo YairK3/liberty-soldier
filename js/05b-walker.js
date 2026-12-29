@@ -1,7 +1,7 @@
 /* ===================== Oathkeeper walker: a pilotable stratagem mech (call-in, board with E, two weapons, own armour) ===================== */
 const WALKER = {
-  hp: 1000, r: 24, speed: 105, legTurn: 6, torsoTurn: 8, stride: 44,
-  ammo: 260, rate: 0.12, dmg: 40, range: 650, // autocannon arm, pen 3
+  hp: 1400, r: 24, speed: 105, legTurn: 6, torsoTurn: 8, stride: 44,
+  ammo: 300, rate: 0.12, dmg: 40, range: 650, // autocannon arm, pen 3
   rockets: 12, salvo: 4, gap: 0.14, salvoCd: 1.5, blast: { r: 62, dmg: 220 }, impact: 450, // rocket pod: 3 salvos of 4, pen 4 blast / 5 direct
   doom: 1.8, // seconds from breach to blast
 };

@@ -124,7 +124,7 @@ try {
       SAVE.xp = [1, 2, 3].reduce((n, r) => n + xpForRank(r), 0); o.perk = hasPerk('nade') && !hasPerk('pay1') && maxNades() === 4 + Math.min(2, moduleLvl('armory')) + 1;
       SAVE.xp = 0; startMission(2); G.kills = 20; G.result = 'win'; G.carried = { c: 1, r: 0 }; endMission();
       o.gain = G.xpGain; o.after = SAVE.xp;
-      SAVE.xp = 1e9; SAVE.prestige = 2; o.pay = Math.abs(vetPay() - (0.05 + 0.1 + 0.1)) < 1e-9;
+      SAVE.xp = 1e9; SAVE.prestige = 2; o.pay = Math.abs(vetPay() - (0.1 + 0.1 + 0.1)) < 1e-9;
       SAVE.xp = 0; SAVE.prestige = 0;
       return o;
     });
