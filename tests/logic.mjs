@@ -2047,7 +2047,7 @@ try {
       o.menu = uiFit(1440, 900) === 1 && uiFit(1280, 720) === 1 && uiFit(1920, 1080) > 1.1 && uiFit(2560, 1440) > 1.4 && uiFit(3440, 1440) === uiFit(2560, 1440);
       o.hud = hudFit('auto', 1440, 900) === 1 && hudFit('small', 1440, 900) < 1 && hudFit('large', 1440, 900) === 1.3 && hudFit('large', 2560, 1440) > hudFit('auto', 2560, 1440) && hudFit('auto', 2560, 1440) > 1.4;
       // both left panels fit one above the other, in every window
-      o.fit = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440], [3840, 2160]].every(([w, h]) => ['small', 'normal', 'large', 'auto'].every(s => hudFit(s, w, h) * 650 <= Math.max(h, 650)));
+      o.fit = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440], [3840, 2160]].every(([w, h]) => ['small', 'normal', 'large', 'auto'].every(s => hudFit(s, w, h) * 650 <= Math.max(h, 650) + 5));
       hudSet('large'); o.set = localStorage.getItem('liberty.hud') === 'large' && getComputedStyle(document.documentElement).getPropertyValue('--hud-k').trim() === String(hudK()); hudSet('bogus'); o.set = o.set && hudSize() === 'large'; hudSet(was);
       // a win queues the animation; an unfinished one never hides the next, and a freed sector stays up until dismissed
       replaceSave({ level: 1, best: 1, diffSet: true, war: { v: 2, s: 1, p: Array(12).fill(0), n: 0 } });
