@@ -28,11 +28,11 @@ const crom = (P, n) => { const o = [], at = i => P[clamp(i, 0, P.length - 1)]; f
 
 /* ---------- the landmarks ---------- (cls: how js/07t places it) */
 const MARKS = {
-  blades: { ppu: 3.5, box: [-150, -218, 150, 78], zs: 260, r: 84, make() { const s = new Mark(3); // a crown of great clear blades, glowing at the root
+  blades: { ppu: 3.5, box: [-150, -218, 150, 78], zs: 260, r: 76, make() { const s = new Mark(3); // a crown of great clear blades, glowing at the root
     const B = [[-8, -16, -0.07, -0.05, 262, 23, 1.7], [22, -26, 0.2, -0.1, 214, 19, 1.6], [-36, -16, -0.27, -0.06, 188, 18, 1.7], [14, 10, 0.1, 0.12, 150, 16, 1.5], [44, -6, 0.42, 0.0, 158, 15, 1.6], [-24, 20, -0.2, 0.2, 122, 14, 1.5], [-58, 6, -0.55, 0.06, 126, 14, 1.5], [34, 28, 0.34, 0.3, 92, 12, 1.4], [0, 40, 0.02, 0.42, 74, 11, 1.4], [-44, 38, -0.48, 0.42, 76, 11, 1.4], [62, -26, 0.66, -0.18, 100, 11, 1.4], [-64, -26, -0.72, -0.14, 96, 11, 1.4], [62, 22, 0.75, 0.3, 58, 9, 1.3], [-14, 56, -0.15, 0.7, 42, 8, 1.3], [-70, 26, -0.85, 0.3, 50, 8, 1.3], [24, 54, 0.3, 0.7, 36, 7, 1.3], [4, -42, 0.05, -0.3, 170, 15, 1.4]];
     for (const [x, y, tx, ty, L, w, e] of B) s.block({ c: [x, y, 0], a: [tx, ty, 1], L, w, e, n: 6, taper: 0.72, tip: 1.22, tips: 3, sink: 20 });
     s.glow = 1.7; s.milk = 0.4; s.snow = 4; s.path = 95; s.blend = 1; s.abs = 1.3; s.skirt = 13; s.core = [0, 0, 8, 135]; return s; } },
-  beast: { ppu: 3.5, box: [-165, -205, 165, 118], zs: 190, r: 112, make() { const s = new Mark(5); // a walker of another age, caught between two steps
+  beast: { ppu: 3.5, box: [-165, -205, 165, 118], zs: 190, r: 98, make() { const s = new Mark(5); // a walker of another age, caught between two steps
     s.block({ c: [-8, 10, 0], a: [0, -0.2, 1], L: 146, w: 96, e: 0.94, n: 8, taper: 0.82, tip: 0.36, tips: 4, ph: 0.35 }); s.block({ c: [50, 14, 0], L: 112, w: 56, n: 6, taper: 0.76, tip: 0.6, a: [0.1, 0.04, 1] }); s.block({ c: [-62, 26, 0], L: 84, w: 46, n: 6, taper: 0.76, tip: 0.65, a: [-0.12, 0.05, 1] });
     s.block({ c: [14, 66, 0], L: 34, w: 40, n: 6, taper: 0.7, tip: 0.7, a: [0.02, 0.2, 1] }); s.block({ c: [88, 52, 0], L: 40, w: 20, n: 5, taper: 0.5, a: [0.4, 0.3, 1] }); s.block({ c: [-92, 58, 0], L: 34, w: 17, n: 5, taper: 0.5, a: [-0.4, 0.3, 1] });
     const H = { solid: 1, m: 3, k: 9 }, B = { solid: 1, m: 4, k: 2 }, T = { solid: 1, m: 5, k: 1.5 };
@@ -193,7 +193,7 @@ void main(){ vec2 px = gl_FragCoord.xy, uv = uView.xy + px*uView.z; o0 = o1 = o2
     float fr = clamp(edge*0.75 + smoothstep(0.50, 0.72, m2 + 0.22*m3 - 0.1 + 0.16*n0.z - 0.14*n0.x)*0.55 + smoothstep(16.0, 0.0, P.z)*0.45*m3, 0.0, 0.92)*mix(0.3, 1.0, winM(P)); // hoar frost: on arrises, in patches, at the foot
     float ndv = max(dot(n, V), 0.0), F = 0.035 + 0.965*pow(1.0 - ndv, 5.0); vec3 rf = env(reflect(-V, n))*min(F*1.5 + 0.02, 0.75)*(0.35 + 0.65*ao); vec3 HV = normalize(uL + V); float nh = max(dot(n, HV), 0.0); rf += KEY*sh*(pow(nh, 260.0)*1.6 + pow(nh, 40.0)*0.10);
     float fl = step(7.5, iI), sk = vn(vec3(P.xy*0.42, P.z*0.035)), s2 = vn(vec3(P.xy*0.9 + 9.0, P.z*0.11)); vec3 fa = mix(vec3(0.37, 0.43, 0.48), mix(vec3(0.10, 0.27, 0.40), vec3(0.42, 0.50, 0.56), smoothstep(0.30, 0.72, sk*0.65 + s2*0.35 + 0.25*n0.y - 0.12)), fl); fr = max(fr, fl*0.86); Ei = max(Ei, fl*vec3(0.008, 0.11, 0.22)*uQ.x*(1.0 - sk)*(0.25 + 0.75*ao)*2.5); vec3 fc = light(fa, n, max(sh, 0.12), ao, 0.4, zN); vec3 c = I + rf; col = mix(c, fc, fr); E = Ei*(1.0 - fr*0.75); float a = 1.0 - clamp(T.g, 0.0, 1.0)*(1.0 - fr); A = clamp(max(a, 0.50), 0.0, 1.0); col += T*(1.0 - fr)*vec3(0.15, 0.25, 0.31)*(0.45 + 0.55*ao); col += max(T.b - T.g, 0.0)*vec3(0.10, 0.22, 0.30)*(1.0 - fr); col /= mix(1.0, A, 0.55); if (P.z < 3.0) A *= smoothstep(-0.5, 3.0, P.z); }
-  o0 = vec4(col + E*0.75, A); o1 = vec4(n, max(P.z, 0.0)); o2 = vec4(E, 1.0); }`;
+  o0 = vec4(col + E*0.42, A); o1 = vec4(n, max(P.z, 0.0)); o2 = vec4(E, 1.0); }`;
 
 const FG = {};
 async function fmSetup(w, h) {
