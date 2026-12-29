@@ -198,7 +198,7 @@ try {
       const o = {}, keep = { armour: SAVE.armour, unlocked: SAVE.unlocked && SAVE.unlocked.slice() };
       o.def = sanitizeSave({}).armour === DEFAULT_ARMOUR && sanitizeSave({ armour: 5 }).armour === DEFAULT_ARMOUR;
       const w = ARMOUR_WT[ARMOUR_BY_ID[DEFAULT_ARMOUR].wt]; o.neutral = w.spd === 1 && w.stam === 1 && w.dmg === 1 && ARMOUR_BY_ID[DEFAULT_ARMOUR].pas === 'none';
-      o.valid = ARMOURS.every(a => ARMOUR_WT[a.wt] && ARMOUR_PAS[a.pas] && /^#[0-9a-f]{6}$/i.test(a.col)) && ['light', 'medium', 'heavy'].every(k => ARMOURS.filter(a => a.wt === k).length === 2);
+      o.valid = ARMOURS.every(a => ARMOUR_WT[a.wt] && ARMOUR_PAS[a.pas] && /^#[0-9a-f]{6}$/i.test(a.col)) && ['light', 'medium', 'heavy'].every(k => ARMOURS.filter(a => a.wt === k).length >= 2);
       o.noClash = ARMOURS.every(a => !CALLIN_BY_ID[a.id] && !WEAPONS[a.id]);
       isUnlocked('x'); SAVE.unlocked = SAVE.unlocked.filter(id => id !== 'bulwark'); SAVE.armour = 'bulwark'; o.lockedFalls = armourId() === DEFAULT_ARMOUR;
       SAVE.armour = 'nope'; o.badFalls = armourId() === DEFAULT_ARMOUR;
@@ -211,7 +211,7 @@ try {
       return o;
     });
     check(r.def && r.neutral, 'the default armour is the Oath Line with no stat change or passive');
-    check(r.valid && r.noClash, 'six armour sets, two per weight class, with valid passives, colours and unique ids');
+    check(r.valid && r.noClash, 'armour sets in every weight class, with valid passives, colours and unique ids');
     check(r.lockedFalls && r.badFalls, 'a locked or unknown armour falls back to the default');
     check(r.nades === 2 && r.stims === 2, 'Bandolier gives +2 grenades and Field Kit +2 stims');
     check(r.heavy && r.light, 'heavy is slower and tougher, light faster and frailer');

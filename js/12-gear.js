@@ -40,6 +40,7 @@ function beaconTarget(c) {
 // Earliest impact offset from launch. Cluster and barrage timings include
 // random scatter, so the preview gives the lower bound for those strikes.
 function firstImpact(c, x, y) {
+  if (c.first != null) return typeof c.first === 'function' ? c.first(x, y) : c.first; // gear packs (02c)
   switch (c.kind) {
     case 'pod': return 1;
     case 'precision': return 0.05;

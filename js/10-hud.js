@@ -131,7 +131,52 @@ function updateHUD(dt) {
   if (G.range) rangeStatus();
   const p = G.player, w = G.world;
   statusHud(p, dt);
+<<<<<<< HEAD
   panelWeapon(p, dt); // bottom-left weapon and health panel (10a-panels)
+=======
+  if (p.emp) mountedHud(p); else if (p.mech) walkerHud(p, dt); else if (p.car) roverHud(p, dt); else { // piloting: the panel shows the walker
+  const wpn = curWeapon(), d = wpn.def;
+  HUD.set('slot', 'text', 'W' + (p.cur + 1));
+  HUD.set('wName', 'text', d.name.toUpperCase());
+  HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL[wpn.id] + '</svg>' + attHudTag());
+  if (d.hud) d.hud(p, wpn, d); else if (d.w2) w2Hud(p, wpn, d); else { // charge, heat, tubes or clips (04e-weapons2)
+  const reloading = p.reloadT > 0, lowA = wpn.ammo <= d.mag * 0.25;
+  HUD.set('roundTxt', 'html', reloading ? '<span class="rl">RELOADING</span>' : '<b class="' + (wpn.ammo === 0 ? 'empty' : lowA ? 'lowa' : '') + '">' + wpn.ammo + '</b><small>/' + d.mag + '</small>');
+  { let mp = ''; // spare magazines as pips (a count when there are too many to draw)
+    if (d.inf) mp = '<em>' + SMALL.mag + '×∞</em>';
+    else if (d.maxMags <= 10) for (let i = 0; i < d.maxMags; i++) mp += '<i' + (i < wpn.mags ? ' class="on"' : '') + '></i>';
+    else mp = '<em>' + SMALL.mag + '×' + wpn.mags + '</em>';
+    HUD.set('magPips', 'html', mp + (wpn.mags === 0 && wpn.ammo <= d.mag * 0.25 ? '<span class="noammo">NO SPARE MAGS</span>' : ''));
+  }
+  const ammoF = reloading ? 1 - p.reloadT / (p.reloadMax || d.reload) : wpn.ammo / d.mag;
+  HUD.set('ammoFill', 'width', (clamp(ammoF, 0, 1) * 100).toFixed(1) + '%');
+  HUD.set('ammoBar', 'cls', 'w-bar' + (reloading ? ' rel' : lowA ? ' low' : ''));
+  }
+  { // health: the bar drops at once, a pale trail follows after a short delay
+    const hp = clamp(p.hp, 0, 100);
+    if (hp >= HUD.trail) { HUD.trail = hp; HUD.trailT = 0; } else { HUD.trailT += dt; if (HUD.trailT > 0.45) HUD.trail = Math.max(hp, HUD.trail - dt * 60); }
+    if (hp < (HUD.lastHp == null ? hp : HUD.lastHp) - 0.5) { const el = $('hpBar'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+    HUD.lastHp = hp;
+    HUD.set('hpFill', 'width', hp.toFixed(1) + '%'); HUD.set('hpTrail', 'width', HUD.trail.toFixed(1) + '%');
+    HUD.set('hpNum', 'text', p.dead ? 'KIA' : Math.ceil(hp));
+    const pk = p.pack, sh = pk && pk.id === 'shieldpack' ? pk.sh / pk.maxSh : 0;
+    HUD.set('shFill', 'width', (sh * 100).toFixed(1) + '%');
+    HUD.set('wpn', 'cls', (hp < 35 && !p.dead ? 'low' : '') + (p.healT > 0 ? ' heal' : ''));
+    { const dc = injDollCls(p); if (HUD.dollCls !== dc) { HUD.dollCls = dc; $('doll').setAttribute('class', dc); } } // limb doll (an SVG: className is read-only)
+  }
+  HUD.set('stFill', 'width', (clamp(p.stam, 0, 1) * 100).toFixed(1) + '%');
+  HUD.set('nadeTxt', 'html', SMALL.nade + '<span>' + p.nades + '</span><small>/' + maxNades() + '</small><em class="nk">' + THROWABLES[nadeId()].short + '</em>');
+  { let pips = ''; for (let i = 0; i < maxStims(); i++) pips += '<i class="pip' + (i < p.stims ? ' on' : '') + '">' + SMALL.stim + '</i>'; HUD.set('stimTxt', 'html', pips); } // stims as syringe pips
+  const other = p.weapons[p.cur === 2 ? p.lastMain : p.cur ? 0 : 1] || (p.cur === 2 ? p.weapons[0] : null), side = p.cur !== 2 && p.weapons[2];
+  HUD.set('wAlt', 'html', (other ? '<span><kbd>Q</kbd>' + other.def.short + (other.ammo + other.mags === 0 ? ' <u>EMPTY</u>' : '') + '</span>' : '') + (side ? '<span><kbd>3</kbd>' + side.def.short + '</span>' : '') + '<span><kbd>V</kbd>' + (MELEE[SAVE.melee] || MELEE.knife).short + '</span>');
+  { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 48 48">' + ICON[pk.id] + '</svg>' + (pk.def.txt ? pk.def.txt(pk) : pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : (pk.id === 'pavise' ? 'PAVISE ' : 'SHIELD ') + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
+  }
+
+  // kill streak: kills within 2.5 s of each other chain up
+  if (G.kills > (HUD.kills | 0)) { const n = G.kills - (HUD.kills | 0); HUD.streak = (HUD.streakT > 0 ? HUD.streak : 0) + n; HUD.streakT = 2.5; if (HUD.streak >= 3) { const el = $('streak'); el.innerHTML = '<b>×' + HUD.streak + '</b> KILL STREAK'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
+  HUD.kills = G.kills;
+  if (HUD.streakT > 0) { HUD.streakT -= dt; if (HUD.streakT <= 0) $('streak').classList.remove('pop'); }
+>>>>>>> origin/main
 
   // tutorial box
   if (G.tut) {
