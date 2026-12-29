@@ -48,7 +48,7 @@ try {
     { CAMP_PLAN[5].exit = 'waveoff'; G.arcade = { prep: 0, duo: false, final: null }; startMission(6); G.arcade = null; ok(EX.id === 'heron' && !G.world.exB, 'arcade: not the plain pad'); }
     // every map has room: a second pad within reach, flak that covers the first
     for (let L = 1; L <= 12; L++) { CAMP_PLAN[L - 1].exit = 'waveoff'; let w = genWorld(L); const d = w.exB ? exDist(w.exB, w.extract) : 0; ok(d > 1000 && d < 2600, 'level ' + L + ': second pad at ' + (d | 0)); if (w.exB) ok(!w.rocks.some(r => exDist(r, w.exB) < r.r + 118), 'level ' + L + ': rock on the second pad');
-      CAMP_PLAN[L - 1].exit = 'flak'; w = genWorld(L); ok(w.exFlak.length === 2, 'level ' + L + ': ' + w.exFlak.length + ' flak sites'); }
+      CAMP_PLAN[L - 1].exit = 'flak'; w = genWorld(L); ok(w.exFlak.length === 2 || (w.arena && w.exFlak.length === 1) /* a boss arena leaves less room */, 'level ' + L + ': ' + w.exFlak.length + ' flak sites'); }
     CAMP_PLAN.forEach((q, i) => { q.exit = plan0[i]; });
     return bad;
   });

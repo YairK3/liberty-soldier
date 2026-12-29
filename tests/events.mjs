@@ -3,10 +3,10 @@ import { game } from './harness.mjs';
 const g = await game({ freeze: true }); let bad = [];
 try {
   bad = await g.page.evaluate(() => {
-    const bad = [], ok = (c, t) => { if (!c) bad.push(t); }, frame = () => { G.zoom = 1; simulationStep(); G.cam.x = G.player.x; G.cam.y = G.player.y; };
+    const w0 = () => G.world, bad = [], ok = (c, t) => { if (!c) bad.push(t); }, frame = () => { G.zoom = 1; simulationStep(); G.cam.x = G.player.x; G.cam.y = G.player.y; };
     const run = (n, cb) => { for (let i = 0; i < n * 60; i++) { if (cb && cb(i)) return true; frame(); } return false; };
     const go = L => { SAVE.level = L; startMission(L); G.state = 'play'; G.intro = null; G.hz = null; const p = G.player, w = G.world; p.dropT = p.climbT = 0; p.reinforce = 0; EV.slots = 0;
-      for (let i = 0; i < 1500; i++) { const x = rand(700, w.W - 700), y = rand(700, w.H - 700); if (evtOpen(x, y, 60) && !evtTaken(x, y, 440)) { p.x = x; p.y = y; break; } } G.cam.x = p.x; G.cam.y = p.y; frame(); };
+      for (let i = 0; i < 1500; i++) { const x = rand(700, w.W - 700), y = rand(700, w.H - 700); if (evtOpen(x, y, 60) && !evtTaken(x, y, 440) && !(w0().arena && Math.hypot(x - w0().arena.x, y - w0().arena.y) < 1500) /* a boss that is awake holds events back */) { p.x = x; p.y = y; break; } } G.cam.x = p.x; G.cam.y = p.y; frame(); };
     const quiet = () => { for (const a of G.aliens) if (!a.ev && a !== (EV.live || {}).a) a.hp = 0; }, clean = t => { ok(!evtBusy(), t + ': still live'); ok(!MX.siege.some(q => q.evt), t + ': leaves a siege target'); ok(!jamReason(), t + ': call-ins still down (' + jamReason() + ')'); ok(!(G.termPanel && G.termPanel.t.head === 'SATELLITE CORE'), t + ': leaves its code panel open'); };
     const near = (x, y) => { const p = G.player; p.x = x; p.y = y; p.hp = 100; pushOut(p, p.r); };
     const L = { pilot: 5, sat: 5, cargo: 5, barrage: 5, scent: 5, herd: 5, giant: 5, jammer: 4 };
@@ -37,7 +37,7 @@ try {
     const seen = new Set(); let runs = 0, none = 0;
     for (let L = 2; L <= 12; L++) for (let k = 0; k < 2; k++) {
       go(L); evtPlan(G.world); if (G.world.limit) continue; ok(EV.slots === 1 || EV.slots === 2, 'mission ' + L + ': ' + EV.slots + ' events'); for (const id of EV.order) ok(evtFits(EV.def[id], G.world), id + ' does not belong in mission ' + L);
-      EV.wait = 0.5; const p = G.player; runs++; let s = false; for (let i = 0; i < 40 && !s; i++) { quiet(); G.calls.caller = null; for (let j = 0; j < 10; j++) frame(); s = evtBusy(); if (i % 10 === 9) for (let m = 0; m < 300; m++) { const x = rand(700, G.world.W - 700), y = rand(700, G.world.H - 700); if (evtOpen(x, y, 60) && !evtTaken(x, y, 440)) { near(x, y); break; } } } if (s) seen.add(EV.live.id); else none++;
+      EV.wait = 0.5; const p = G.player; runs++; let s = false; for (let i = 0; i < 40 && !s; i++) { quiet(); G.calls.caller = null; for (let j = 0; j < 10; j++) frame(); s = evtBusy(); if (i % 10 === 9) for (let m = 0; m < 300; m++) { const x = rand(700, G.world.W - 700), y = rand(700, G.world.H - 700); if (evtOpen(x, y, 60) && !evtTaken(x, y, 440) && !(w0().arena && Math.hypot(x - w0().arena.x, y - w0().arena.y) < 1500) /* a boss that is awake holds events back */) { near(x, y); break; } } } if (s) seen.add(EV.live.id); else none++;
     }
     ok(none <= 2, 'no event in ' + none + ' of ' + runs + ' missions'); ok(seen.size >= 5, 'too little variety: ' + [...seen]);
     go(1); EV.slots = 1; EV.wait = 0; run(5); ok(!evtBusy(), 'an event in mission 1 before the first uplink');

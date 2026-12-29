@@ -126,6 +126,15 @@ jobs:
             shots25 \
             movers25 \
             art25 \
+            mission-modules \
+            convoy \
+            heist \
+            skygun \
+            events \
+            exits \
+            sides \
+            sites \
+            enemy-pacing \
             tithe-bases25 \
             swarm-cost \
             markers \
