@@ -364,7 +364,7 @@ function updatePods(dt) {
           const sl = 30 * (hasModule('robotics') ? 1.5 : 1);
           G.shields.push({ x: pod.x, y: pod.y, r: 115, life: sl, max: sl });
           G.pods.splice(i, 1);
-          AU.play('stim');
+          AU.play('shieldup');
         } else if (WEAPONS[pod.kind]) {
           pod.weap = makeWeapon(pod.kind); pod.kind = 'weapon';
           if (hasModule('engineering')) pod.weap.mags = Math.min(pod.weap.def.maxMags + 1, pod.weap.mags + 1);
@@ -390,7 +390,7 @@ function updatePods(dt) {
       p.nades = maxNades(); p.stims = maxStims(); if (hasModule('logistics', 2) && !p.dead) p.hp = 100;
       if (p.pack) { p.pack.ammo = p.pack.maxAmmo; if (p.pack.def.charges) p.pack.charges = Math.max(p.pack.charges, p.pack.def.charges + (hasModule('engineering', 2) ? 1 : 0)); }
       msg('Resupplied', '#7dff8a');
-      AU.play('pickup');
+      AU.play('supply');
     } else if (pod.kind === 'weapon' && (!p.weapons[1] || p.weapons[1].ammo + p.weapons[1].mags === 0)) { // empty slot, or an empty gun: swap automatically
       pickUpWeapon(pod, i);
     } else if (pod.kind === 'pack' && !p.pack) {
@@ -406,7 +406,7 @@ function pickUpWeapon(pod, i) {
   if (!w2KeepPod(pod)) G.pods.splice(i, 1); // a tube pod keeps its other tubes
   if (old && old.ammo + old.mags > 0) G.pods.push({ kind: 'weapon', weap: old, x: p.x + rand(-10, 10), y: p.y + rand(-10, 10), fall: 0, landed: true, used: false, life: 0 });
   msg('Picked up ' + pod.weap.def.name, '#4fc3ff');
-  AU.play('pickup');
+  AU.play('weaponup');
 }
 function pickUpPack(pod, i) {
   if (G.pods[i] !== pod || !pod.pack || G.player.dead || G.player.dropT > 0) return;
@@ -414,7 +414,7 @@ function pickUpPack(pod, i) {
   p.pack = pod.pack; G.pods.splice(i, 1);
   if (old) G.pods.push({ kind: 'pack', pack: old, x: p.x + rand(-10, 10), y: p.y + rand(-10, 10), fall: 0, landed: true, used: false, life: 0 });
   msg('Equipped ' + p.pack.def.name + (p.pack.id === 'jump' || p.pack.id === 'supplypack' || p.pack.def.use ? ' (X to use)' : ''), '#4fc3ff');
-  AU.play('pickup');
+  AU.play('weaponup');
 }
 /* E: swap support weapon with one on the ground */
 function interact() {
@@ -427,7 +427,7 @@ function interact() {
   if (empInteract(p)) return; // man or leave an emplacement (05c)
   if (objInteract(p)) return;
   for (const c of G.world.caches) if (!c.open && d2(p.x, p.y, c.x, c.y) < 40 * 40) { openCache(c); return; }
-  for (const t of G.world.terminals) if (t.inside && !t.unlocked && !t.done) { G.termPanel = { t, input: '', err: 0 }; AU.play('beep', 0); return; } // uplink code panel
+  for (const t of G.world.terminals) if (t.inside && !t.unlocked && !t.done) { G.termPanel = { t, input: '', err: 0 }; AU.play('keyin', 0); return; } // uplink code panel
   for (let i = 0; i < G.pods.length; i++) {
     const pod = G.pods[i];
     if (pod.landed && pod.kind === 'weapon' && d2(p.x, p.y, pod.x, pod.y) < 42 * 42) { pickUpWeapon(pod, i); return; }
@@ -440,7 +440,7 @@ function interact() {
 function openCache(c) {
   if (c.open) return;
   const p=G.player, q=cacheContents(p,G.world);
-  c.open = true; AU.play('pickup'); burst(c.x, c.y, 10, '#e0c84a', 90, 0.5, 3);
+  c.open = true; AU.play('crateopen'); burst(c.x, c.y, 10, '#e0c84a', 90, 0.5, 3);
   orderTick('caches', 1); awTick('cache');
   replenish(p,q.fraction);
   if (q.dog) p.pack.ammo+=q.dog;
@@ -509,7 +509,7 @@ function updateTurrets(dt) {
       msg((t.type === 'mortar' ? 'Mortar sentry' : t.type === 'rsentry' ? 'Rocket sentry' : 'Sentry') + (t.ammo <= 0 ? ' out of ammo' : ' offline'), '#9fb6c8');
       G.turrets.splice(i, 1); continue;
     }
-    if (!t.warned && (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1))) { t.warned = true; AU.play('beep', 1, t.x, t.y); }
+    if (!t.warned && (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1))) { t.warned = true; AU.play('turretlow', 1, t.x, t.y); }
     const mortar = t.type === 'mortar', D = TURRET_DEF[t.type], range = D.range;
     if (t.target && (t.target.hp <= 0 || d2(t.x, t.y, t.target.x, t.target.y) > (range + 20) ** 2)) t.target = null;
     if (t.target && !mortar && t.losT <= 0) { t.losT = 0.25; if (!lineOfSight(t.x, t.y, t.target.x, t.target.y)) t.target = null; }
@@ -630,8 +630,8 @@ function updateAreaEffects(dt) {
 function termArrow(dir) {
   const P = G.termPanel; if (!P) return;
   if (P.t.code[P.input.length] === dir) {
-    P.input += dir; AU.play('beep', P.input.length);
-    if (P.input.length === P.t.code.length) { P.t.unlocked = true; G.termPanel = null; AU.play('lock'); }
+    P.input += dir; AU.play('keyin', P.input.length);
+    if (P.input.length === P.t.code.length) { P.t.unlocked = true; G.termPanel = null; AU.play('keyok'); }
   } else { P.input = ''; P.err = 0.35; AU.play('err'); }
 }
 

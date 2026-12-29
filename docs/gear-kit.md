@@ -70,6 +70,10 @@ Same rules as above: `gearRun` calls everybody, `gearAny` stops at the first tru
 - Weaponry terminal: `WPY_GROUPS`, `WPY_CLASS`, `WPY_BLURB`, `WPY_NADE`. Loadout: `LO_TRAIT`, `LO_BOOST`, `LO_VEHICLE`. Ship: `SM_DEPTS`, `SM_TRAIT_X`. Compare table: `KIT_ROLE` in 12-gear.
 - Cost: `UNLOCK_COST[id] = { c, r }`. Never add a cost to something players already have.
 
+- In a mission: a gun's `d.hud` and a vehicle's `K.hud` draw the ammo block with the helpers of `10a-panels.js` (`pnAmmo`, `pnNote`, `pnBar`, `pnPips`, `pnTileSet`); a pack sets `def.txt`.
+- Gear check before the drop: add a stratagem's strengths to `PREP_STRIKE` in `10h-prep.js`.
+- Maps: `gearOn('mapMarks', (dot) => dot(obj, 'box', colour, 'Name'))` marks things you placed.
+
 ## Codes in use by the gear packs
 
 DRLLU DLRDU DRURD (support), DUDLR DULUD DUUDR (packs), RDLRU URLUR ULRUR RUUDL (strikes), DRULL DRLDD DULLD (defences), LDRRU LDURL (vehicles).

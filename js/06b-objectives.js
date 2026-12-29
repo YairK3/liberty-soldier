@@ -131,7 +131,7 @@ function objInteract(p) {
   if (poiInteract(p)) return true; // 06d: mast, wreck, strongbox
   if (outInteract(p)) return true; // 06e: tower console, supply crate, demolition charge
   const po = G.world.post;
-  if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('beep', 0); return true; }
+  if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('keyin', 0); return true; }
   return false;
 }
 
@@ -151,24 +151,24 @@ function updateObjectives(dt) {
         c.x = p.x; c.y = p.y;
         if (d2(p.x, p.y, g.x, g.y) < g.r * g.r) {
           c.carried = false; c.delivered = true; c.x = g.x; c.y = g.y; g.cells++;
-          msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('done'); storyLine(RELAY_LINES[g.cells - 1]);
+          msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('corein'); storyLine(RELAY_LINES[g.cells - 1]);
           if (g.cells < 3) { grantBonus('napalm2', 2); spawnGroup(g.x, g.y, (2 + L * 0.6) * hiveFactor()); }
         }
       } else if (alive && !p.mech && !p.car && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !c.cool && d2(p.x, p.y, c.x, c.y) < 28 * 28) {
-        c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('pickup');
+        c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('corelift');
         if (!c.touched) { c.touched = true; spawnGroup(c.x, c.y, (2 + L * 0.8) * hiveFactor()); } // the bugs feel it move
       }
     }
     if (g.cells >= 3 && !g.done) {
       const inside = alive && d2(p.x, p.y, g.x, g.y) < 150 * 150;
       g.inside = inside;
-      if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('alarm'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 17); }
+      if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('genwake'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 17); }
       if (inside) {
         const before = g.spin; g.spin = Math.min(1, g.spin + dt / 20);
         if (((before * 20) | 0) !== ((g.spin * 20) | 0)) AU.play('upload');
         if (before < 0.5 && g.spin >= 0.5) spawnGroup(g.x, g.y, (3 + L) * hiveFactor(), 9);
       }
-      if (g.spin >= 1) { g.done = true; msg('Warden relay online', '#4fc3ff'); storyLine('Oath Actual: "The relay is answering the Chorus. In a voice I do not know."'); grantBonus('nuke', 1); AU.play('done'); checkObjectives(); }
+      if (g.spin >= 1) { g.done = true; msg('Warden relay online', '#4fc3ff'); storyLine('Oath Actual: "The relay is answering the Chorus. In a voice I do not know."'); grantBonus('nuke', 1); AU.play('online'); checkObjectives(); }
     }
   }
   // the alpha: signal pings until you get close, a roar for help at half health, samples when it dies

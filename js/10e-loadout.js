@@ -339,7 +339,7 @@ function loTryBuy(id) {
   if (!loAfford(cost)) { AU.play('err'); TERM.shake($('loBuy')); TERM.shake(card); TERM.toast('Not enough samples', true); return false; }
   const onBtn = document.activeElement && document.activeElement.id === 'loBuy'; // the info column is redrawn: keyboard focus goes back to the card
   loBuy(id); AU.play('pickup'); LO.focus = id;
-  loRefresh(); buyMoment({ stage: $('loPrev').parentElement, id, name: CALLIN_BY_ID[id].name, stamp: 'UNLOCKED', cost }); TERM.flash(card, true);
+  loRefresh(); buyMoment({ stage: ($('loPrev') || {}).parentElement, id, name: CALLIN_BY_ID[id].name, stamp: 'UNLOCKED', cost }); TERM.flash(card, true);
   if (onBtn && card) card.focus({ preventScroll: true });
   return true;
 }

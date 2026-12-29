@@ -1,0 +1,5 @@
+// record.mjs scene (pre=tools/sound/moments-log.js): the destroyer's clock (5 min, 1 min, gone), low health, the last life, a Bile Titan and a loss. sec=62, level=5, music off
+const R = await momentsLog(), p = G.player; SAVE.musVol = 0; AU.applyVol(); G.aliens.length = 0; G.patrols = []; G.maxAliens = 5; const lim = missionLimit(), cap = () => { for (let i = G.aliens.length - 1; i >= 0; i--) if (!G.aliens[i]._keep) G.aliens.splice(i, 1); };
+R.watch('warned', () => G.warned); R.watch('departed', () => !!G.departed); R.watch('lives', () => G.lives); setInterval(cap, 200);
+G.clock = lim - 301; await wait(7000); G.clock = lim - 61; await wait(9000); p.hp = 28; p.inv = 1e9; const k = setInterval(() => { p.hp = Math.min(p.hp, 28); p.dead = false; }, 30); await wait(8000); p.hp = 12; clearInterval(k); const k2 = setInterval(() => p.hp = 12, 30); await wait(4000); clearInterval(k2); p.hp = 100;
+G.lives = 1; await wait(200); G.lives = 0; await wait(5000); const a = spawnAlien('titan', p.x + 600, p.y, true, true); if (a) { a._keep = true; a.speed = 0; } await wait(6000); G.aliens.length = 0; G.clock = lim - 1; await wait(12000); G.result = 'lose'; G.overT = 3.5;

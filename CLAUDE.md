@@ -364,6 +364,9 @@ Read `docs/webgl.md` before changing drawing code. In short:
 - Prices: 5-12 common, 0-2 rare, like the older gear. Never price something players already own (Gas Strike and Arc Thrower stay free).
 - Balance: `node tools/perf/gear-sim.mjs ids=a,b base=rifle` measures gear against the same waves. Its bot can't steer the Sweepline, turn the skiff's fixed guns or use charged melee, so judge those by hand. Numbers and method: `docs/balance-2026-12-28.md`.
 
+## Audio (2026-12-29)
+Read `docs/audio.md` (files, extension API, music sets, rules, Yair's picks) and the notes per part in `docs/audio/` before touching sound. It supersedes the older mix and music notes above: `AU` in 01a is the core, `js/01c-*` the score, `01d` ambience, `01e` the mix, `01f-*` the sounds by owner. Add sounds with `AU.bank` + `AU.def`, not by growing 01a. Tests: `tests/audio-*.mjs`; `tools/sound/record.mjs` records what the game plays and measures it.
+
 ## HUD, menus and progression pass (2026-12-29)
 Supersedes older notes on the same parts (the `updateHUD` panels, `drawMarkers`, minimap, `showResult` in 10-hud, `TUT_STEPS` in 06-mission). Each file's header lists its API.
 - **Panels** `js/10a-panels.js` + `panels.css` own `#wpn` (`panelWeapon`) and `#strat` (`panelStrat`), for foot, walker, rover, mounted guns and `w2` weapons (they replace `w2Hud`, `walkerHud`, `roverHud`, `mountedHud`). Stratagem rows persist (`SROW`, `rowSet`): don't write `#callins` HTML. `stratState`/`stratShown` are pure. Gear kit hooks `d.hud` and pack `def.txt` are honoured here.

@@ -50,7 +50,7 @@ await fx.page.evaluate(prep); let o = await fx.page.evaluate(rules); report(o, '
 const m = await fx.page.evaluate(() => {
   const ids = ['sinkhole', 'thermite', 'choir', 'knives'], o = {}; replaceSave({ tutDone: true, samples: { c: 200, r: 20 }, loadout: DEFAULT_LOADOUT.slice(), nade: 'sinkhole' });
   o.locked = nadeId() === 'frag' && ids.every(id => !isUnlocked(id) && UNLOCK_COST[id].c >= 4); o.old = JSON.stringify(sanitizeSave({ nade: 'frag' }).nade) === '"frag"';
-  SAVE.diffSet = true; TERM.open(); TERM.go('weaponry', 'throwable'); const c0 = SAVE.samples.c; WPY.sel.throwable = 'knives'; weaponryRefresh(true); document.querySelector('#wpyEquip').click(); o.buy = isUnlocked('knives') && c0 - SAVE.samples.c === UNLOCK_COST.knives.c && SAVE.nade === 'knives';
+  SAVE.diffSet = true; TERM.open(); TERM.go('weaponry', 'throwable'); const c0 = SAVE.samples.c; WPY.sel.throwable = 'knives'; weaponryRefresh(true); document.querySelector('#wpyEquip').click();  document.querySelector('#wpyEquip').click(); o.buy = isUnlocked('knives') && c0 - SAVE.samples.c === UNLOCK_COST.knives.c && SAVE.nade === 'knives';
   o.menu = ids.every(id => WPY_CLASS[id] && WPY_BLURB[id] && wpyTraits(id).length > 3 && wpyStats(id).length === 5 && wpyRealArt(id)); return o;
 });
 check(m.locked && m.old && m.buy, 'locked behind samples, bought and equipped on the Weaponry terminal'); check(m.menu, 'class, blurb, traits, stats and a render for each');

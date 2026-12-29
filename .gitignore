@@ -3,3 +3,4 @@ node_modules
 desktop/build
 # Local secrets written by `elevenlabs onboard`
 /.env
+__pycache__/

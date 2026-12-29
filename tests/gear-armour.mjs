@@ -63,7 +63,7 @@ try {
   check(r.err === '', 'frames draw in every set ' + r.err);
   // menus: each set can be looked at and bought
   const m = await page.evaluate(() => { SAVE.unlocked = SAVE.unlocked.filter(x => x !== 'magpie'); SAVE.armour = 'oathline'; SAVE.samples = { c: 60, r: 9 }; G.started = false; showStart(); TERM.go('weaponry', 'armour'); const o = { card: document.querySelectorAll('.wpy-card[data-wid]').length };
-    wpySelect('magpie'); document.getElementById('wpyEquip').click(); o.bought = SAVE.armour === 'magpie' && SAVE.samples.c === 60 - UNLOCK_COST.magpie.c; const s = JSON.parse(JSON.stringify(SAVE)); o.save = sanitizeSave(s).armour === 'magpie'; TERM.go('loadout', 'squad'); o.boost = ['opener', 'hardland', 'cornered'].every(id => document.querySelector('.slo-bcard[data-boost="' + id + '"]')); return o; });
+    wpySelect('magpie'); document.getElementById('wpyEquip').click(); document.getElementById('wpyEquip').click(); o.bought = SAVE.armour === 'magpie' && SAVE.samples.c === 60 - UNLOCK_COST.magpie.c; const s = JSON.parse(JSON.stringify(SAVE)); o.save = sanitizeSave(s).armour === 'magpie'; TERM.go('loadout', 'squad'); o.boost = ['opener', 'hardland', 'cornered'].every(id => document.querySelector('.slo-bcard[data-boost="' + id + '"]')); return o; });
   check(m.card >= 4, 'armour cards show'); check(m.bought, 'a set is bought and worn'); check(m.save, 'the save keeps it'); check(m.boost, 'booster cards show');
   console.log(n + ' checks');
 } finally { await fx.close(); }
