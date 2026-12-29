@@ -59,7 +59,7 @@ function genColossus(w, level, clear) {
   }
 }
 function coloStart(w) {
-  G.colossi = []; G.coloN = 0; bossKitReset(); arenaStart(w);
+  G.colossi = []; G.coloN = 0; bossKitReset(); arenaStart(w); marshalStart(w); // 06f; 04o: the Distrainer
   if (!w.colo || w.colo.dead || G.tut) return;
   const B = spawnColossus(w.colo.kind, w.colo.x, w.colo.y);
   if (B) B.lair = w.colo;
@@ -109,7 +109,7 @@ function coloMove(B, x, y) {
   coloPlace(B);
 }
 function coloWake(B, why) {
-  if (B.awake || B.dead) return;
+  if (B.awake || B.dead) return; if (B.kind === 'marshal') return marshalWake(B); // 04o
   B.awake = true; B.seenT = 0; bossShowWake(B);
   if (B.kind === 'worm') { B.state = 'hunt'; B.stT = 1.2; }
   const d = B.d;
@@ -120,7 +120,7 @@ function coloWake(B, why) {
 
 /* ---------- damage (from damageAlien) ---------- */
 function coloArmour(a, kx, ky) {
-  const B = a.colo, r = a.role;
+  const B = a.colo, r = a.role; if (r === 'marshal' && !(B.stag > 0)) return marshalArmour(a, kx, ky); // 04o
   if (B.stag > 0 && r !== 'gun') return [1, BOSS_K.stagMul, 'crit']; // staggered (04i-bosskit)
   if (r === 'head') return B.gape ? [1, 2, 'crit'] : B.state === 'rear' || B.state === 'song' ? [2, 1.8, 'crit'] : [3, 1.5, 'crit']; // the mouth: wide open while it rears, more so as the maw
   if (r === 'seg' && B.broke && B.broke[a.k]) return [1, 1.4, 'crit']; // a cracked plate: anything hurts it
@@ -144,6 +144,7 @@ function coloGlow(B, k) { return wormGlow(B, k); } // a wave of light runs down 
 function coloHit(a, dmg, kx, ky, quiet, pen) {
   const B = a.colo;
   if (!B || B.dead || a.under || a.hp <= 0) return 'bounce';
+  if (a.role === 'marshal' && marshalBlock(B, a, dmg, kx, ky, quiet, pen)) return 'bounce'; // 04o: his tower shield
   const am = coloArmour(a, kx, ky), arm = am[0];
   let kind = am[2], f = am[1];
   if (B.stag > 0) f = Math.max(f, BOSS_K.stagMul); // staggered: open everywhere
@@ -177,7 +178,7 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
 
 /* ---------- death ---------- */
 function coloDown(B, kx, ky) {
-  if (B.dead) return;
+  if (B.dead) return; if (B.kind === 'marshal') return marshalDown(B); // 04o
   B.dead = true; B.hp = 0; B.deadT = 0; B.stag = 0; bossStop(B); bossShowDown(B);
   for (const a of B.parts) if (a.hp > 0) { a.hp = 0; }
   G.coloN = 0; for (const o of G.colossi) if (!o.dead) for (const a of o.parts) if (a.hp > 0) G.coloN++;
@@ -198,7 +199,7 @@ function coloDown(B, kx, ky) {
 
 /* ---------- per frame (from updateObjectives) ---------- */
 function updateColossi(dt) {
-  updateBossZones(dt); updateBossShow(dt); updateArena(dt); // 04i-bosskit, 09c, 06f
+  updateBossZones(dt); updateBossShow(dt); updateArena(dt); updateMarshal(dt); // 04i-bosskit, 09c, 06f, 04o
   const L = G.colossi; if (!L || !L.length) return;
   const p = G.player, alive = !p.dead && p.dropT <= 0;
   let n = 0;
@@ -293,6 +294,7 @@ function coloEngaged() { // the colossus whose health bar shows: awake, alive an
 }
 function coloSurfaced(B) { return B.kind !== 'worm' || !!WORM_UP[B.state]; }
 function coloPoints(out) {
+  marshalPoints(out); // 04o
   const w = G.world;
   for (const B of G.colossi || []) {
     if (B.dead) continue;
@@ -342,6 +344,7 @@ function bossBrief(objRow) {
 function coloShadow(x, y, rx, ry, a) { ctx.fillStyle = 'rgba(0,0,0,' + a + ')'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.fill(); }
 /* ground layer (before the bugs): mounds and lanes under the dirt, worm holes, shadows, wrecks */
 function drawColoGround(vis) {
+  drawMarshalGround(vis); // 04o
   for (const B of G.colossi || []) {
     if (B.kind === 'worm') {
       if (typeof is25d === 'function' && is25d() && d25Ground(B, vis)) continue; // 09b-diapason25: the 2.5D worm
@@ -381,6 +384,7 @@ function drawFermata(B) {
 }
 /* lights (from objLights) */
 function coloLights(L, E) {
+  marshalLights(L, E); // 04o
   for (const B of G.colossi || []) {
     if (B.dead) continue;
     if (B.kind === 'worm' && typeof is25d === 'function' && is25d() && d25Lights(B, L, E)) continue; // 09b-diapason25
