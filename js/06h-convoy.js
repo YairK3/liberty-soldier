@@ -16,7 +16,7 @@
      C.cart   the gun cart on the tow bar: a normal emplacement (05c) that is moved along every frame, so manning, heat and drawing come free
    Fairness: with the hull at 0 the hauler burns for CONVOY.BURN seconds instead of being lost; the clock and all damage wait while the
    soldier is dead or in his pod, and damage is a third while he is out of reach. Drawing: 06h-convoy-art.js. */
-const CONVOY = { NEAR: 560, V: 12, FIT: 16, HP: 3200, BURN: [75, 60, 48, 40], S0: 150, NOSE: 86, CART: 142, DOCKR: 760, NAME: { block: 'ROADBLOCK', part: 'BROKEN TRACK', ambush: 'AMBUSH?', gate: 'TOLL GATE', leak: 'FUEL FIRE' } };
+const CONVOY = { NEAR: 560, V: 11, FIT: 16, HP: 3200, BURN: [75, 60, 48, 40], S0: 150, NOSE: 86, CART: 142, DOCKR: 760, NAME: { block: 'ROADBLOCK', part: 'BROKEN TRACK', ambush: 'AMBUSH?', gate: 'TOLL GATE', leak: 'FUEL FIRE' } };
 
 /* ---------- the road ---------- */
 /* cheapest way over a 40-unit grid from every uplink slot; a rock only costs, and the few in the way are cleared out of the road */
@@ -408,7 +408,7 @@ function cvBot(w, p) {
   if (C.job) return C.job.k === 'fix' && nearestAlien(p.x, p.y, 0, 220) ? { x: C.x, y: C.y, why: 'guard', keep: 110 } : { x: p.x, y: p.y, why: C.job.k, tight: true };
   if (q && q.k === 'part' && q.part) { if (q.part.carried) return flank('wheel', false); return { x: q.part.x, y: q.part.y, why: 'fetch', tight: true }; }
   if (q && q.k === 'leak' && q.here && q.cut == null) { const s = Math.min(q.fire + 130, C.s - CONVOY.CART - 40), c = cvAt(C, s, {}); return { x: c.x, y: c.y, why: 'firebreak', tight: true, use: true }; }
-  if (q && q.seen && q.s - C.s < 380 && !C.away) {
+  if (q && q.seen && q.s - C.s < (window.__cvLazy ? 2 : 380) && !C.away) {
     if (q.k === 'block') { const b = cvBlockAt(C, q), a = Math.atan2(p.y - b.y, p.x - b.x), z = q.armed ? 210 : 66; return { x: b.x + Math.cos(a) * z, y: b.y + Math.sin(a) * z, why: 'roadblock', tight: true, use: !q.armed }; }
     if (q.k === 'gate') { const a = Math.atan2(p.y - q.con.y, p.x - q.con.x); return { x: q.con.x + Math.cos(a) * 30, y: q.con.y + Math.sin(a) * 30, why: 'gate', tight: true, use: true }; }
     if (q.k === 'ambush' && q.foes && !q.sprung) { const a = q.foes.find(a => a.hp > 0); if (a) return { x: a.x, y: a.y, why: 'scout', keep: 250 }; }

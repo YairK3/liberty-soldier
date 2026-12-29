@@ -162,7 +162,7 @@ function cvDrawTower(T) {
   const l = dkP(0, 0, 164), on = C.st === 'done' ? 1 : C.st === 'dock' ? clamp((C.dockT - 3.8) / 1.4, 0, 1) * (0.6 + 0.4 * Math.random()) : 0; for (let i = 0; i < 6; i++) { const w = dkP(0, 20, 34 + i * 17), lit = C.st === 'done' || C.st === 'dock' && C.dockT > 0.7 + i * 0.6; ctx.fillStyle = lit ? '#d8f6ff' : '#15191c'; ctx.fillRect(-2.4, w[1] - 3, 4.8, 6 * DK.LZ + 2); if (lit) dkLamp(0, w[1], 13, '150,230,255', 0.8); }
   if (on) { ctx.fillStyle = 'rgba(236,252,255,' + on + ')'; ctx.fillRect(-9, l[1] - 7 * DK.LZ, 18, 14 * DK.LZ); dkLamp(l[0], l[1], 46 + 6 * Math.sin(G.t * 9), '190,240,255', on); } else dkLamp(l[0], l[1], 14, '255,90,50', 0.4 + 0.4 * Math.sin(G.t * 2.2)); ctx.restore();
 }
-function cvRing(T, r, k) { ctx.save(); ctx.translate(T.x, T.y + v25Lift(groundZ(T.x, T.y))); ctx.globalCompositeOperation = 'lighter'; for (const [w, a, c] of [[60, 0.14, '90,200,255'], [26, 0.3, '140,225,255'], [7, 0.9, '235,252,255']]) { ctx.strokeStyle = 'rgba(' + c + ',' + a * clamp(k * 1.6, 0, 1) + ')'; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, Math.max(1, r - w / 3), 0, TAU); ctx.stroke(); } ctx.restore(); }
+function cvRing(T, r, k) { ctx.save(); ctx.translate(T.x, T.y + v25Lift(groundZ(T.x, T.y))); ctx.globalCompositeOperation = 'lighter'; for (const [w, a, c] of [[110, 0.07, '60,150,220'], [74, 0.08, '80,180,240'], [44, 0.11, '110,205,255'], [20, 0.18, '150,226,255'], [5, 0.75, '235,252,255']]) { ctx.strokeStyle = 'rgba(' + c + ',' + a * clamp(k * 1.6, 0, 1) + ')'; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, Math.max(1, r - w / 3), 0, TAU); ctx.stroke(); } ctx.restore(); }
 
 /* over the units: the gate's beams, the wheel on his back, the light going up and sweeping round */
 function cvAir(w, vis) {
