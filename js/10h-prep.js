@@ -147,7 +147,7 @@ const prepScore = (kit, t) => prepReady(kit, t).reduce((s, r) => s + (r.need ? M
    fewer jet strikes where flak waits. What you already carry wins ties and keeps its slot. */
 function prepSuggest(kit, t, pool, n) {
   const nade = prepSeals(kit.nade) || !t.rows.holes ? kit.nade : 'frag', base = { primary: kit.primary, sidearm: kit.sidearm, nade, nades: kit.nades };
-  const pick = pool.includes('resupply') ? ['resupply'] : [], kind = id => { const c = CALLIN_BY_ID[id]; return c.pod === 'walker' || c.pod === 'rover' ? 'v' : c.cat === 'weapon' ? 'w' : c.cat === 'pack' ? 'p' : ''; };
+  const pick = pool.includes('resupply') ? ['resupply'] : [], kind = id => { const c = CALLIN_BY_ID[id]; return LO_VEHICLE.has(c.pod) ? 'v' : c.cat === 'weapon' ? 'w' : c.cat === 'pack' ? 'p' : ''; };
   const bulk = id => { const c = prepCaps(id); return Math.min(c.pen || 0, 5) + (c.crowd || 0) + (c.holes || 0) + (c.air || 0) + (c.deny || 0) + (c.heavy || 0); };
   while (pick.length < n) {
     const s0 = prepScore({ ...base, loadout: pick }, t); let best = null, bs = -1;
