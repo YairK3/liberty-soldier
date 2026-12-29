@@ -633,7 +633,7 @@ function openAccess() {
 }
 /* Settings tab: accessibility, volume, save tools (export, import, reset) */
 function settingsHtml(rookie) {
-  if (G.wantTut == null) G.wantTut = !SAVE.tutDone;
+  if (G.wantTut == null) G.wantTut = tutDue();
   return '<div class="setcols"><div><button class="big alt" id="graphicsBtn">Graphics</button><button class="big alt" id="controlsBtn">Controls &amp; HUD</button><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Tutorial on next drop</label>' +
     '<h3 class="br-h" data-tip="Reduced motion starts with half shake and flashes, no hitstop">Accessibility</h3>' + accessHtml() +
     '<h3 class="br-h">Sound</h3>' + volHtml() + '</div>' +
@@ -672,7 +672,7 @@ function bindSettings() {
     r.onload = () => {
       let o = null; try { o = JSON.parse(r.result); } catch (x) { /* handled below */ }
       if (!o || typeof o !== 'object' || Array.isArray(o) || !('level' in o || 'samples' in o)) { msg('That file is not a Liberty Soldier save.', true); return; }
-      replaceSave(o); G.wantTut = null; G.daily = false; G.briefTab = 'settings'; AU.applyVol(); startMission(SAVE.level); showStart(); const m = $('svMsg'); if (m) m.textContent = 'Save imported.';
+      replaceSave(o); G.wantTut = null; G.daily = false; G.briefTab = 'settings'; AU.applyVol(); startMission(SAVE.level); showStart(); const m = $('svMsg'); if (m) m.textContent = saveFailed ? 'Imported for this session only · the browser did not store it' : 'Save imported.';
     };
     r.readAsText(f);
   };
@@ -692,7 +692,7 @@ function setupLoadoutHtml() {
     armourSetHtml() + '</div>' +
     '<div class="set-col">' +
     '<div class="set"><div class="set-h">Melee <kbd data-binding="KeyV">' + controlLabel('KeyV') + '</kbd></div><span class="seg" id="meleeSeg">' +
-    Object.keys(MELEE).map(k => '<button data-melee="' + k + '" data-tip="' + MELEE[k].desc + '">' + MELEE[k].name + '</button>').join('') + '</span></div>' +
+    lockSeg(Object.keys(MELEE), 'melee', k => MELEE[k].name, k => MELEE[k].desc) + '</span></div>' +
     '<div class="set"><div class="set-h">Sidearm <kbd data-binding="Digit3">' + controlLabel('Digit3') + '</kbd></div><span class="seg" id="sideSeg">' + lockSeg(SIDEARMS, 'side', k => WEAPONS[k].short, k => WEAPONS[k].name + ' · ' + SIDEARM_DESC[k]) + '</span></div>' +
     '<div class="set"><div class="set-h">Throwable <kbd data-binding="KeyG">' + controlLabel('KeyG') + '</kbd></div><span class="seg" id="nadeSeg">' + lockSeg(Object.keys(THROWABLES), 'nade', k => THROWABLES[k].short, k => { const T = THROWABLES[k]; return T.desc + (T.seal ? ' · seals holes' : ' · cannot seal holes') + ' · carry ' + (4 + T.extra); }) + '</span></div>' +
     '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' + lockSeg(Object.keys(BOOSTERS), 'boost', k => BOOSTERS[k].name, k => BOOSTERS[k].name + ': ' + BOOSTERS[k].desc) + '</span></div>' +
@@ -759,7 +759,7 @@ function bindSetup() {
     const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
     if ($('diff')) { $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc; }
     { const bd = $('bfDiff'); if (bd) { bd.textContent = d.name; bd.dataset.d = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); } }
-    for (const b of $('meleeSeg').children) b.classList.toggle('on', b.dataset.melee === SAVE.melee);
+    for (const b of $('meleeSeg').children) b.classList.toggle('on', b.dataset.melee === meleeId());
     const pid = primaryId();
     for (const b of $('primSeg').children) b.classList.toggle('on', b.dataset.prim === pid);
     $('primDesc').textContent = '';
@@ -790,11 +790,12 @@ function bindSetup() {
   for (const b of $('primSeg').children) { b.onfocus = preview; b.onblur = restore; }
   bindLockSeg($('boostSeg'), 'boost', 'booster', k => BOOSTERS[k].name, () => show()); // new boosters are bought with samples
   if ($('diff')) $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
-  $('meleeSeg').onclick = e => { const b = e.target.closest('[data-melee]'); if (!b) return; SAVE.melee = b.dataset.melee; saveGame(); AU.init(); AU.play('swing'); show(); };
+  bindLockSeg($('meleeSeg'), 'melee', 'melee', k => MELEE[k].name, () => show());
   bindArmour();
   bindMods();
   show();
 }
+function tutDue() { return !SAVE.tutDone && !SAVE.wins && !DEV; } // the tutorial plays by itself on the first drop only
 function deploy() {
   GUIDE.end();
   G.briefTab = 'mission'; if (typeof LO !== 'undefined') LO.ready = false; // the next briefing starts again at MISSION PREP
@@ -806,6 +807,7 @@ function deploy() {
   startMission(missionLevel()); // fresh mission with the chosen difficulty
   G.started = true;
   buildActive();
+  if (G.wantTut == null) G.wantTut = tutDue(); // Systems, which also sets it, may never have been opened
   if (G.wantTut && !G.arcade && !G.elite) { startTutorial(); G.wantTut = false; } // once; the box is unticked for the next briefing
   G.intro = { t: 0 }; G.player.dropT = 2.4; G.zoom = 0.7; // fade in, ship and planet name, then the drop
   G.state = 'play'; input.active = true;

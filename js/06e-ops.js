@@ -133,7 +133,7 @@ function qmInteract(p) {
   for (const wp of p.weapons) if (wp) wp.mags = wp.def.maxMags;
   if (p.pack && p.pack.maxAmmo) p.pack.ammo = p.pack.maxAmmo;
   p.nades = maxNades(); C.crateT = 45;
-  msg('Camp crate: ammo and grenades refilled', '#e0c84a'); AU.play('pickup'); burst(C.crate.x, C.crate.y, 10, '#e0c84a', 90, 0.5, 3);
+  msg('Camp crate: ammo and grenades refilled', '#e0c84a'); AU.play('supply'); burst(C.crate.x, C.crate.y, 10, '#e0c84a', 90, 0.5, 3);
   return true;
 }
 /* a kill near the camp while it is under attack (damageAlien) */

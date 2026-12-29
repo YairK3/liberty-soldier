@@ -14,7 +14,7 @@ function resSrc(src) {
 }
 function resOwn(src) { return /^your |mine$|gas explosion|Sunder|(rover|walker) (crash|blowing)|^ramming/.test(src || ''); }
 function resGunName(id) {
-  return { mech: 'Walker', car: 'Rover gun', emp: 'Emplacement', strike: 'Strikes', nade: THROWABLES[nadeId()].name, melee: SAVE.melee === 'fists' ? 'Fists' : 'Knife' }[id] || (WEAPONS[id] ? WEAPONS[id].name : id);
+  return { mech: 'Walker', car: 'Rover gun', emp: 'Emplacement', strike: 'Strikes', nade: THROWABLES[nadeId()].name, melee: MELEE[meleeId()].name }[id] || (WEAPONS[id] ? WEAPONS[id].name : id);
 }
 /* what missed the next medal tier. Pure: { next: 'gold'|'silver'|null, text } */
 function resMedalGap(medal, deaths, t, gold, silver) {
@@ -254,7 +254,7 @@ function showResult(win) {
         '<b>' + rkName(rk0) + '</b><small>' + rkSub(rk0) + '</small><i><u style="width:' + Math.round(rkFrac(rk0) * 100) + '%"></u></i></div>' +
     '</div></header>' +
     '<footer class="t-foot rs-foot"><div>' + hint('Enter', canRetry ? 'Retry' : 'Continue', 'data-rk="go"') + hint('Escape', 'Skip report', 'data-rk="skip" id="rsSkip"', 'rs-skip') + '</div>' +
-      '<div><span class="rs-saved"><i></i>Report filed · progress saved</span></div></footer></div>';
+      '<div><span class="rs-saved"><i></i>' + (saveFailed ? 'Not saved · export in Systems' : 'Report filed · progress saved') + '</span></div></footer></div>';
   screen.scrollTop = 0; MTIP.prepare();
   const root = $('resTerm'), button = canRetry ? $('retryBtn') : $('againBtn'), live = () => button.isConnected;
   if (next && $('rsPl')) resPlanet($('rsPl'), next.level, next.info.pal);

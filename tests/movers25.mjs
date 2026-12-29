@@ -105,6 +105,23 @@ try {
   check(swarm.reduce((n, r) => n + r.stuck, 0) <= 0.18 * swarm.reduce((n, r) => n + r.seen, 0), 'hardly anyone gets stuck', swarm);
   check(swarm.every(r => r.near > 15), 'the swarm gets up the ramps', swarm);
 
+  const wedge = await run(() => { // places where units used to stand for good: [type, level, from, to, 2.5D?]
+    const out = [], C = [
+      ['titan', 5, 3183, 3116, 2900, 2467, true], ['titan', 5, 3183, 3116, 2900, 2467, false], // a boulder on a fort's corner
+      ['titan', 9, 1235, 2064, 590, 2468, true], ['assessor', 8, 1143, 428, 416, 589, true], ['levy', 8, 993, 644, 416, 589, true], // a building on the way round a cliff
+      ['hunter', 11, 1003, 1061, 1537, 430, true], ['skitter', 9, 1749, 701, 1093, 1175, false]]; // a leap into a pocket; past a fort
+    for (const [type, level, x, y, px, py, d25] of C) {
+      T.start(level, d25); T.put(px, py); const a = T.bug(type, x, y); a.hp = a.max = 1e7;
+      let t = 0; for (let n = 0; n < 2700 && !t; n++) { G.stop = 0; simulationStep(); G.oobT = 10; G.player.hp = 100; T.put(px, py); for (const n of G.world.nests) n.spawnT = 9; for (const b of G.aliens) if (b !== a) b.hp = 0; a.aggro = a.spotted = true; a.unseen = 0; a.lastX = px; a.lastY = py; if (n > 60 && a.los && d2(a.x, a.y, px, py) < ({ titan: 520, assessor: 640, levy: 760 }[type] || 0) ** 2 || Math.hypot(a.x - px, a.y - py) < a.r + 50) t = n / 60; }
+      out.push([type, level, d25, +t.toFixed(1), a.x | 0, a.y | 0]);
+    }
+    T.start(5, false); const w = G.world, q = w.pois[0], a = T.bug('hunter', 0, 0), r = POI_DEF[q.k].solid + a.r; navBegin(); // brushing past a building
+    let x = q.x - 3, y = q.y + r + 0.01; for (let i = 0; i < 20; i++) { a.x = x + 3; a.y = y - 0.1; navCheckContact(a, x, y); x = a.x; y = a.y; }
+    return { out, graze: x - q.x };
+  });
+  check(wedge.out.every(r => r[3]), 'nobody is held for good at fort corners, buildings or in pockets', wedge.out);
+  check(wedge.graze > 30, 'a unit that brushes a building slides along it', wedge.graze);
+
   const patrol = await run(() => { // no player to chase: suspicious and patrolling units get round too
     const out = [];
     T.start(5, true); T.put(G.world.start.x, G.world.start.y);

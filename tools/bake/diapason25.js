@@ -243,10 +243,7 @@ async function fullD25(o) {
       const at = [C, C >> 1, C >> 1, C >> 1].map(c => mk2d(NY * c, NP * c)), gs = at.map(c => { const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; return g; });
       for (let r = 0; r < NP; r++) for (let i = 0; i < NY; i++) { const cv = render25(part, C * ss, i / NY * Math.PI * 2, P.pitches[r] * Math.PI / 180, v);
         gs.forEach((g, k) => { const c = k ? C >> 1 : C; g.drawImage(cv[k], i * c, r * c, c, c); }); if (i === NY - 1) await new Promise(r => setTimeout(r)); }
-      const Q = [+(o.q || 0.84), 0.74, 0.7, 0.72];
-      for (let k = 0; k < 4; k++) await window.__emit(file + ['', '-n', '-h', '-g'][k] + '.webp', at[k].toDataURL('image/webp', Q[k]));
-      const cells = []; for (let r = 0; r < NP; r++) for (let i = 0; i < NY; i++) cells.push([i * C, r * C, C, C, C / 2, C / 2 + P.half * CAM25.KZ * C / P.span]);
-      await window.__emit(file + '.json', { ...manifest25({ name: file, ppu: C / P.span, cols: NY, angles: NY, cell: [C, C], cells: cells.slice(0, 1), hmax: P.half * 2, r: 1, h: P.half * 2, layers: ['color', 'n', 'h', 'g'], gScale: 0.5 }), nScale: 0.5, hScale: 0.5, pitches: P.pitches, unit: 'plate radius', cellsNote: 'regular grid: column = yaw, row = pitch, same anchor in every cell' });
+      for (let k = 0; k < 4; k++) await window.__emit(file + ['', '-n', '-h', '-g'][k] + '.webp', at[k].toDataURL('image/webp', +(o.q || 1)));
       console.log(file, ((performance.now() - t0) / 1000).toFixed(0) + ' s');
     }
   }

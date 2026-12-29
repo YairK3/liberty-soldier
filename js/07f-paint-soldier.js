@@ -59,7 +59,7 @@ function sol2TrimDraw(g, name, i, col) { // armour sets other than the default r
 }
 function sol2Gun(w) { // which gun atlas: the weapon itself, else a stand-in by kind
   const id = w && w.id; if (SOL2.guns.includes(id)) return id;
-  const d = w && w.def; if (!d) return 'rifle'; if (d.side) return 'pistol'; if (d.w2) return 'acannon'; return d.heavy ? 'mg' : 'rifle';
+  const d = w && w.def; if (!d) return 'rifle'; if (d.stand) return d.stand; if (d.side) return 'pistol'; if (d.w2) return 'acannon'; return d.heavy ? 'mg' : 'rifle';
 }
 function sol2Pose(gid) { const g = SOL2.man && SOL2.man.guns && SOL2.man.guns[gid]; return g ? g.pose : 'rifle'; }
 /* PS for drawPlayer: null while the art isn't ready (then 07c's part-1 soldier or the procedural one draws) */
@@ -133,9 +133,10 @@ function paintSoldierBody2(p, PS, w, ra, jh) {
   if (tilt) { ctx.translate(4, 3); ctx.rotate(tilt); ctx.translate(-4, -3); }
   if (tw) ctx.rotate(tw);
   ctx.save(); ctx.translate(-kick, 0); ctx.rotate(-ang); ctx.scale(K, K);
-  sol2Cell(ctx, PS.body, PS.i, PS.bim); sol2TrimDraw(ctx, PS.body, PS.i, PS.col);
-  if (p.pack && !PS.lie) { const pn = 'pack-' + p.pack.id, pim = pimg(pn); if (pim) sol2Cell(ctx, pn, PS.i, pim); }
+  sol2Cell(ctx, PS.body, PS.i, PS.bim); sol2TrimDraw(ctx, PS.body, PS.i, PS.col); gearRun('body2d', ctx, PS.lie ? PS.i + 32 : PS.i, PS.col); // gear packs (02c)
+  if (p.pack && !PS.lie && !p.pack.def.draw) { const pn = 'pack-' + p.pack.id, pim = pimg(pn); if (pim) sol2Cell(ctx, pn, PS.i, pim); }
   ctx.restore();
+  if (p.pack && !PS.lie && p.pack.def.draw) p.pack.def.draw(p, jh); // gear packs (05g-packs)
   // the gun goes over the body: it was depth-tested against the body when it was baked, so hands and shoulder still cover it
   { const gp = (G2.muzzle[1]) * K, dip = rl * 0.22 + GUN.low * 0.6; const po = feelPose(p); ctx.save(); ctx.translate(-kick + gx * K + po.gf, 0); if (po.gr) { ctx.translate(8 * K, gp); ctx.rotate(po.gr); ctx.translate(-8 * K, -gp); }
     if (dip) { ctx.translate(12 * K, gp); ctx.rotate(-dip); ctx.translate(-12 * K, -gp); } // the muzzle swings off line while he reloads
@@ -174,7 +175,7 @@ function paintGlowSoldier(gg, p) {
   const PS = paintSoldier2(p, curWeapon(), 0); if (!PS) return false;
   const ra = p.ragT > 0 ? p.ragAng : PS.lie ? p.diveA : p.ang, i = pIdx(ra), K = SOL2.k, jh = G.world.h25 || p.ragT > 0 ? lift25(p) : jumpArc(p);
   gg.save(); gg.translate(p.x, p.y - jh * 34); gg.rotate(ra - i / 32 * TAU); gg.scale(K, K); gg.globalAlpha = 0.3;
-  const bg = pimg(PS.body + '-glow'); if (bg && sol2A(PS.body).glow) sol2Cell(gg, PS.body, i, bg);
-  const gn = 'gun-' + PS.gid, gG = pimg(gn + '-glow'); if (gG && sol2A(gn).glow) { if (PS.lie) gg.translate((SOL2.man.proneDx || 4) * Math.cos(i / 32 * TAU), (SOL2.man.proneDx || 4) * Math.sin(i / 32 * TAU)); gg.globalAlpha = 0.4; sol2Cell(gg, gn, i, gG); }
+  const bg = sol2A(PS.body).glow && pimg(PS.body + '-glow'); if (bg) sol2Cell(gg, PS.body, i, bg);
+  const gn = 'gun-' + PS.gid, gG = sol2A(gn).glow && pimg(gn + '-glow'); if (gG) { if (PS.lie) gg.translate((SOL2.man.proneDx || 4) * Math.cos(i / 32 * TAU), (SOL2.man.proneDx || 4) * Math.sin(i / 32 * TAU)); gg.globalAlpha = 0.4; sol2Cell(gg, gn, i, gG); }
   gg.restore(); gg.globalAlpha = 1; return true;
 }

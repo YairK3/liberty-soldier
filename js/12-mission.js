@@ -13,8 +13,43 @@ function missionClear(w, x, y, r) {
   for (const o of w.pois || []) if (hits(o, POI_DEF[o.k].solid)) return false;
   for (const n of w.nests) if ((n.fab || n.spire) && d2(x, y, n.x, n.y) < (n.r + r) ** 2) return false;
   for (const o of w.pools) if (hits(o, o.r + 4)) return false;
+  if (w === G.world) for (const o of w.outposts || []) { // enemy sites and fort walls (06e)
+    if (o.k !== 'fort') { if (hits(o, OUT_DEF[o.k].solid)) return false; continue; }
+    for (const s of o.walls || []) if (h25SegDist(x, y, s.x0, s.y0, s.x1, s.y1) < r + 7) return false;
+  }
   if (w === G.world) for (const e of EMP.list) if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return false;
   return true;
+}
+
+/* Buildings (sites, shelter, brood heart, Belfry, fabricators, fort walls) around a circle: pushes it out and leaves the
+   result in STRUCT (x, y and the last wall's normal nx, ny); false = nothing touched. The soldier on foot and the enemies are kept out by
+   solidRing, fortCollide and updateMachines; a walker or rover has its own position, so those never moved it. */
+const STRUCT = { x: 0, y: 0, nx: 0, ny: 0 };
+function structPush(x, y, r) {
+  const w = G.world, S = STRUCT; let hit = false;
+  S.x = x; S.y = y; S.nx = S.ny = 0;
+  const out = (ox, oy, rad) => {
+    const dx = S.x - ox, dy = S.y - oy, rr = rad + r - .005, dd = dx * dx + dy * dy;
+    if (dd >= rr * rr) return;
+    const d = Math.sqrt(dd); S.nx = d ? dx / d : 1; S.ny = d ? dy / d : 0;
+    S.x = ox + S.nx * (rad + r); S.y = oy + S.ny * (rad + r); hit = true;
+  };
+  for (const q of w.pois || []) out(q.x, q.y, POI_DEF[q.k].solid);
+  for (const n of w.nests) if (n.fab || n.spire) out(n.x, n.y, n.r);
+  if (w.evac) out(w.evac.x, w.evac.y, 46);
+  if (w.heart && !w.heart.dead) out(w.heart.x, w.heart.y, w.heart.r);
+  if (w.roost && !w.roost.dead) out(w.roost.x, w.roost.y, w.roost.r);
+  if (V25.on && w.gen) out(w.gen.x, w.gen.y, 34);
+  for (const q of w.outposts || []) {
+    if (q.k !== 'fort') { if (!q.dead) out(q.x, q.y, OUT_DEF[q.k].solid); continue; }
+    if (d2(S.x, S.y, q.x, q.y) > (q.R * 1.5 + r + 20) ** 2) continue;
+    for (const s of q.walls || []) {
+      const vx = s.x1 - s.x0, vy = s.y1 - s.y0, t = clamp(((S.x - s.x0) * vx + (S.y - s.y0) * vy) / (vx * vx + vy * vy), 0, 1);
+      out(s.x0 + vx * t, s.y0 + vy * t, 7);
+    }
+    if (V25.on) for (const o of q.yard25 || []) out(o.x, o.y, 15);
+  }
+  return hit;
 }
 
 // The reserved corridors between boulders are 70 units wide. Search inward from
@@ -31,6 +66,7 @@ function missionSpot(w, x, y, r = 20) {
 function securePickups(w) {
   const correct = o => Object.assign(o, missionSpot(w, o.x, o.y, 20));
   for (const o of w.samples) correct(o);
+  for (const o of w.caches || []) correct(o); // level 20 had one standing in an acid pool
   for (const q of w.pois) if (q.shells) for (const o of q.shells) correct(o);
   for (const o of w.cells || []) correct(o);
   if (w.blackbox) correct(w.blackbox);
@@ -72,7 +108,7 @@ function circuitInteract(p) {
   const node = s.nodes.find(o => !o.done && d2(p.x, p.y, o.x, o.y) < 58 ** 2);
   if (!node) return false;
   if (!node.hub && sabotageExposed(p)) msg('Fuse locked · break contact or use the override hub', '#ff975a');
-  else { G.termPanel = { t: node, input: '', err: 0 }; AU.play('beep', 0); }
+  else { G.termPanel = { t: node, input: '', err: 0 }; AU.play('keyin', 0); }
   return true;
 }
 function updateCircuit(w, dt, alive) {
@@ -97,11 +133,11 @@ function updateCircuit(w, dt, alive) {
     if (!o.unlocked) continue;
     if (o.hub) {
       s.active = true;
-      AU.play('alarm'); msg('Override committed · hold the hub for 24 s', '#ff975a');
+      AU.play('linkup'); msg('Override committed · hold the hub for 24 s', '#ff975a');
       spawnGroup(o.x, o.y, (6 + lvlScale(G.level)) * hiveFactor(), 13);
     } else {
       o.done = true; s.count++;
-      AU.play('done');
+      AU.play('linkdone');
       if (s.count === 1) msg('Fuse ' + o.label + ' offline · cut the other link', '#5affc8');
     }
   }
@@ -124,7 +160,7 @@ function updateCircuit(w, dt, alive) {
     for (const o of s.nodes) o.done = true;
     if (s.active) G.carried.c += 2; else G.carried.r++;
     msg(s.active ? 'Hub overloaded · +2 samples' : 'Grid disabled · +1 rare sample', '#7dff8a');
-    AU.play('done'); grantBonus('nuke', 1); checkObjectives();
+    AU.play('online'); grantBonus('nuke', 1); checkObjectives();
   }
 }
 function circuitCards(s, card) {

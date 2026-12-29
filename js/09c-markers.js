@@ -161,7 +161,7 @@ function navHit(l, t, r, b) { // index of a placed box it touches, -1 if free
   return -1;
 }
 function navBox(l, t, r, b) { const q = MRK.boxes[MRK.nb] || (MRK.boxes[MRK.nb] = [0, 0, 0, 0]); MRK.nb++; q[0] = l; q[1] = t; q[2] = r; q[3] = b; }
-function navWalled(l, t, r, b) { if (l < 6 || r > VW - 6 || t < 6 || b > VH - 6) return true; for (const q of MRK.rects) if (l < q.right && r > q.left && t < q.bottom && b > q.top) return true; return false; }
+function navCovered(l, t, r, b) { if (l < 6 || r > VW - 6 || t < 6 || b > VH - 6) return true; for (const q of MRK.rects) if (l < q.right && r > q.left && t < q.bottom && b > q.top) return true; return false; }
 
 /* ---------- drawing the markers ---------- */
 const navDist = d => Math.round(d / 10) + ' m';
@@ -204,7 +204,7 @@ function drawMarkers() {
       let ok = false, sx = mx, sy = my;
       for (let i = 0; i < 9 && !ok; i++) { // 0, then out both ways in turn, first the way it went last time
         const st = i ? Math.ceil(i / 2) * ((i & 1) === (t.slide === -1 ? 0 : 1) ? 1 : -1) * (horiz ? 40 : 34) * k : 0; sx = mx + (horiz ? st : 0); sy = my + (horiz ? 0 : st);
-        ok = navHit(sx + lo, sy - hh, sx + hi, sy + hh) < 0 && (mode === 2 || !navWalled(sx - R - 4, sy - R - 4, sx + R + 4, sy + R + 4)); if (ok && i) t.slide = Math.sign(st);
+        ok = navHit(sx + lo, sy - hh, sx + hi, sy + hh) < 0 && (mode === 2 || !navCovered(sx - R - 4, sy - R - 4, sx + R + 4, sy + R + 4)); if (ok && i) t.slide = Math.sign(st);
       }
       if (ok || prim) { if (ok) { mx = sx; my = sy; } navBox(mx + lo, my - hh, mx + hi, my + hh); } else show = false; // no room: the compass still has it
     }

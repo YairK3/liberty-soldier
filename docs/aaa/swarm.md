@@ -47,7 +47,7 @@ ochre chitin, bone blades and spikes, amber/acid bile, small hot amber eyes and 
 - `js/08-fx.js` `renderLighting`, the painted-bug line: the condition is now `PGR && pBugOk(a.type)` (the flyer used to fall through
   to the old procedural eye blob) and the spitter's body light is smaller and bile-green.
 - `tests/smoke.mjs`, `tests/scenes.mjs`: `pimg('bug-skitter')` → `pimg('sw-skitter-f')` (the "painted art loaded" probe).
-- `tests/swarm-cost.mjs` (a tuning aid, not in CI) still counts the removed `buglegs-*` sheets; its leg counter now reads 0.
+- `tests/swarm-cost.mjs` (a tuning aid, not in CI) counts leg draws from the `sw-legs-*` sheets and the cached six-leg frames.
 
 ## Status, size, performance
 - All nine types done to the same standard; logic and smoke tests pass. Checked: shield skitter, cloaked stalker, hunter crouch

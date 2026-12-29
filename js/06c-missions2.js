@@ -117,8 +117,8 @@ function m2Win(w) { // debug helper (__g.win)
 /* ---------- interaction ---------- */
 function m2Interact(p) {
   const w = G.world, E = w.evac, C = G.charge;
-  if (E && !E.open && !E.unlocked && d2(p.x, p.y, E.con.x, E.con.y) < 46 * 46) { G.termPanel = { t: E, input: '', err: 0 }; AU.play('beep', 0); return true; }
-  if (C && !C.armed && !C.unlocked && d2(p.x, p.y, C.x, C.y) < 48 * 48) { G.termPanel = { t: C, input: '', err: 0 }; AU.play('beep', 0); return true; }
+  if (E && !E.open && !E.unlocked && d2(p.x, p.y, E.con.x, E.con.y) < 46 * 46) { G.termPanel = { t: E, input: '', err: 0 }; AU.play('keyin', 0); return true; }
+  if (C && !C.armed && !C.unlocked && d2(p.x, p.y, C.x, C.y) < 48 * 48) { G.termPanel = { t: C, input: '', err: 0 }; AU.play('keyin', 0); return true; }
   return false;
 }
 
@@ -155,7 +155,7 @@ function evacSave(c) {
 function evacCheck(E) {
   if (E.done || E.failed) return;
   if (E.saved >= E.need) {
-    E.done = true; msg('Evacuation goal met', '#4fc3ff'); AU.play('done');
+    E.done = true; msg('Evacuation goal met', '#4fc3ff'); AU.play('evacdone');
     storyLine('Oath Actual: "Lifters away. Command lists those people as citizens again, not losses."');
     if (G.phase === 'obj') grantBonus('nuke', 1);
     checkObjectives();
@@ -245,7 +245,7 @@ function solidRing(x, y, r) { // keeps the soldier and the bugs out of a round s
   const p = G.player;
   if (!p.dead && p.dropT <= 0 && !p.jumpT) { const dd = d2(p.x, p.y, x, y), rr = r + p.r; if (dd < rr * rr) { const d = Math.sqrt(dd) || 1; p.x = x + (p.x - x) / d * rr; p.y = y + (p.y - y) / d * rr; } }
   queryAliens(x, y, r + 40);
-  for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp <= 0 || a.d.fly || a.under) continue; const dd = d2(a.x, a.y, x, y), rr = r + a.r; if (dd < rr * rr) { const d = Math.sqrt(dd) || 1; a.x = x + (a.x - x) / d * rr; a.y = y + (a.y - y) / d * rr; } }
+  for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp <= 0 || a.d.fly || a.under) continue; const dd = d2(a.x, a.y, x, y), rr = r + Math.min(a.r, ROCK_FEET); if (dd < rr * rr) { const d = Math.sqrt(dd) || 1; a.x = x + (a.x - x) / d * rr; a.y = y + (a.y - y) / d * rr; } }
 }
 function updateEvac(dt, alive) {
   const w = G.world, E = w.evac, p = G.player; if (!E || G.tut) return;
@@ -255,7 +255,7 @@ function updateEvac(dt, alive) {
   if (G.termPanel && G.termPanel.t === E && (!alive || d2(p.x, p.y, E.con.x, E.con.y) > 70 * 70)) G.termPanel = null;
   if (!E.open) {
     if (!E.unlocked) return;
-    E.open = true; E.relT = 2.2; AU.play('doors', 0, E.x, E.y); AU.play('alarm');
+    E.open = true; E.relT = 2.2; AU.play('doors', 0, E.x, E.y); AU.play('evacalarm');
     msg('Shelter open: guard the colonists to the lifter pad', '#4fc3ff');
     storyLine('Oath Actual: "Shelter reports twenty souls. I intend to report twenty back."');
     const m = E.path[E.path.length > 2 ? 1 : 0]; spawnGroup((m.x + E.pad.x) / 2, (m.y + E.pad.y) / 2, (3 + L) * hiveFactor(), 9);

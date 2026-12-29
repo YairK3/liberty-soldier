@@ -672,7 +672,7 @@ function crackJag(cr) { // a fracture line through the planet's crack: a slow me
 }
 function drawGround(w, vis, L, T, R, B) {
   if (ART.world !== w) buildWorldArt(w);
-  const k = clamp(Math.round(BASE_SCALE * DPR * (typeof VIEW_ZOOM === 'number' ? VIEW_ZOOM : 1) * 4) / 4, 1, GT.cap); // the screen's density at the default zoom
+  const k = clamp(Math.round(BASE_SCALE * DPR / (AQ.auto ? QUALITY : 1) * (typeof VIEW_ZOOM === 'number' ? VIEW_ZOOM : 1) * 4) / 4, 1, GT.cap); // the screen's density at the default zoom; auto quality lowering the resolution doesn't re-bake the ground, least of all mid-fight
   if (GT.w !== w) groundReset(w, k);
   const rel = V25.on && t25Ready(w); if (rel) { t25Tick(w); if (T25R.live !== w) { T25R.live = w; groundReset(w, k); } } // 2.5D: digging; tiles baked before the relief art was ready
   // Resolution changes don't invalidate the terrain. Draw each cached tile at its
@@ -1585,7 +1585,7 @@ function drawAreaUnder(vis) { // drawn under the aliens
   ctx.globalCompositeOperation = 'lighter';
   if (!g25On()) for (const f of G.fires) { // 2.5D: standing flames (08h)
     if (!vis(f.x, f.y, f.r * 1.5)) continue;
-    const fade = Math.min(1, f.life / 1.5);
+    const fade = Math.min(1, f.life / 1.5), up = v25Flat(f.x, f.y); if (up) ctx.translate(0, up);
     ctx.globalAlpha = 0.2 * fade; ctx.drawImage(lightSprite('255,110,30'), f.x - f.r * 1.3, f.y - f.r * 1.3, f.r * 2.6, f.r * 2.6);
     for (let k = 0; k < 7; k++) { // flame tongues stretched upwards
       const a = k * 0.9 + f.x * 0.01, rr = f.r * 0.62 * (((k * 37) % 10) / 10), tx = f.x + Math.cos(a) * rr, ty = f.y + Math.sin(a) * rr * 0.8;
@@ -1594,13 +1594,14 @@ function drawAreaUnder(vis) { // drawn under the aliens
       ctx.globalAlpha = 0.25 * fade * fl; ctx.drawImage(softSprite('#ffe08a'), tx - h * 0.15, ty - h * 0.6, h * 0.3, h * 0.7);
     }
     for (let k = 0; k < 2; k++) { const wob = Math.sin(G.t * 7 + k * 2 + f.x) * 4; ctx.globalAlpha = 0.07 * fade; ctx.drawImage(softSprite('#ffb060'), f.x - f.r * 0.6 + wob, f.y - f.r * (1 + k * 0.4), f.r * 1.2, f.r * 0.9); } // heat shimmer
+    if (up) ctx.translate(0, -up);
   }
   ctx.globalCompositeOperation = 'source-over';
   if (!air25On()) for (const g of G.gas) { // toxic cloud: drifting green puffs (2.5D: 07p-air25)
     if (!vis(g.x, g.y, g.r * 1.5)) continue;
     const fade = Math.min(1, g.life / 1.5, (g.max - g.life) / 0.4);
     for (let k = 0; k < 9; k++) {
-      const a = k * 0.7 + G.t * 0.25 * (k % 2 ? 1 : -1), rr = g.r * (0.25 + 0.55 * ((k * 41) % 10) / 10), x = g.x + Math.cos(a) * rr, y = g.y + Math.sin(a) * rr * 0.85, s = g.r * (0.7 + 0.2 * Math.sin(G.t * 1.3 + k));
+      const a = k * 0.7 + G.t * 0.25 * (k % 2 ? 1 : -1), rr = g.r * (0.25 + 0.55 * ((k * 41) % 10) / 10), x = g.x + Math.cos(a) * rr, y = g.y + v25Flat(g.x, g.y) + Math.sin(a) * rr * 0.85, s = g.r * (0.7 + 0.2 * Math.sin(G.t * 1.3 + k));
       ctx.globalAlpha = 0.28 * fade; ctx.drawImage(softSprite('#8fdc5a'), x - s, y - s, s * 2, s * 2);
     }
   }
@@ -1630,10 +1631,10 @@ function drawBile(vis) {
     ctx.strokeStyle = 'rgba(255,230,140,' + 0.6 * f * (1 - bt) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(pu.x + Math.cos(sd * 3) * r * 0.4, pu.y + Math.sin(sd * 3) * r * 0.3, 1.5 + bt * 3, 0, TAU); ctx.stroke();
   }
   for (const l of G.lobs) { // ground marker where the glob will land
-    const f = l.t / l.flight;
-    ctx.fillStyle = 'rgba(255,140,20,' + 0.12 * f + ')'; ctx.beginPath(); ctx.arc(l.tx, l.ty, 60 * (1.3 - 0.3 * f), 0, TAU); ctx.fill();
+    const f = l.t / l.flight, ty = l.ty + v25Flat(l.tx, l.ty);
+    ctx.fillStyle = 'rgba(255,140,20,' + 0.12 * f + ')'; ctx.beginPath(); ctx.arc(l.tx, ty, 60 * (1.3 - 0.3 * f), 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(255,160,30,' + (0.4 + 0.5 * f) + ')'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
-    ctx.beginPath(); ctx.arc(l.tx, l.ty, 60 * (1.3 - 0.3 * f), 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(l.tx, ty, 60 * (1.3 - 0.3 * f), 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   }
 }
 function drawLobs(vis) {
@@ -1673,19 +1674,20 @@ function drawOrbitalLaser(L) {
 function drawAreaOver(vis) { // drawn over the aliens
   if (!air25On()) for (const s of G.shields) { // 2.5D: a standing dome (07p-air25)
     if (!vis(s.x, s.y, s.r)) continue;
-    const blink = s.life < 3 && Math.sin(G.t * 20) > 0 ? 0.4 : 1;
+    const blink = s.life < 3 && Math.sin(G.t * 20) > 0 ? 0.4 : 1, up = v25Flat(s.x, s.y); if (up) ctx.translate(0, up);
     ctx.fillStyle = 'rgba(120,210,255,' + 0.1 * blink + ')'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(160,230,255,' + 0.7 * blink + ')'; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.strokeStyle = 'rgba(160,230,255,' + 0.25 * blink + ')'; ctx.lineWidth = 1; ctx.setLineDash([12, 10]); ctx.lineDashOffset = G.t * 20;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 0.8, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(255,255,255,' + 0.12 * blink + ')'; ctx.beginPath(); ctx.ellipse(s.x - s.r * 0.35, s.y - s.r * 0.4, s.r * 0.35, s.r * 0.15, -0.6, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(200,245,255,' + 0.8 * blink + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(s.x, s.y, s.r + 5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(s.life / s.max, 0, 1)); ctx.stroke(); // time left
+    if (up) ctx.translate(0, -up);
   }
   if (g25On()) return; // 2.5D: 08g-sky25 draws the beams
-  for (const L of G.lasers) drawOrbitalLaser(L);
+  for (const L of G.lasers) { const up = v25Flat(L.x, L.y); if (up) ctx.translate(0, up); drawOrbitalLaser(L); if (up) ctx.translate(0, -up); }
   for (const b of G.beams) {
     const f = b.t / b.max;
-    ctx.fillStyle = 'rgba(200,240,255,' + (1 - f) * 0.8 + ')'; ctx.fillRect(b.x - b.w * (1 - f) / 2, b.y - 900, b.w * (1 - f), 900);
+    ctx.fillStyle = 'rgba(200,240,255,' + (1 - f) * 0.8 + ')'; ctx.fillRect(b.x - b.w * (1 - f) / 2, b.y + v25Flat(b.x, b.y) - 900, b.w * (1 - f), 900);
   }
 }
 
@@ -2037,11 +2039,12 @@ function drawSamples(w, vis) {
 function drawBreaches(vis) {
   for (const b of G.breachEv) {
     if (!vis(b.x, b.y, 130)) continue;
-    const f = Math.min(1, b.t / 1.5), R = 70 * f, rr = mulberry32((b.x * 13 + b.y) | 0);
+    const f = Math.min(1, b.t / 1.5), R = 70 * f, rr = mulberry32((b.x * 13 + b.y) | 0), up = v25Flat(b.x, b.y); if (up) ctx.translate(0, up);
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * f; ctx.drawImage(lightSprite('255,120,30'), b.x - R * 1.8, b.y - R * 1.8, R * 3.6, R * 3.6); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.strokeStyle = '#ffb04a'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();
     for (let k = 0; k < 9; k++) { let a = rr() * TAU, x = b.x, y = b.y; ctx.moveTo(x, y); for (let j = 0; j < 4; j++) { a += (rr() - 0.5) * 0.8; const l = R * (0.2 + rr() * 0.25); x += Math.cos(a) * l; y += Math.sin(a) * l; ctx.lineTo(x, y); } }
     ctx.stroke();
     if (b.t > 1.5) { ctx.fillStyle = '#140804'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 24, 18, 0, 0, TAU); ctx.fill(); }
+    if (up) ctx.translate(0, -up);
   }
 }

@@ -10,15 +10,15 @@
    startMission → arsReset, 09-render (drawFootprint `along`/`safe`, pod colour, drawArsGround, drawArsAir, drawLockOn, drawPlayer:
    pack colour, drawPavise, drawLockGun), 10-hud (ICON/WSIL merge, pack readout), 01a-audio (sounds). */
 Object.assign(WEAPONS, {
-  kestrel: { name: 'ML-8 Kestrel', short: 'KESTREL', lock: true, heavy: true, recoil: 12, mag: 1, mags: 5, maxMags: 6, rate: 0.7, dmg: 0, impact: 1300, ipen: 6, blast: { r: 58, dmg: 240 }, spread: 0, speed: 430, reload: 2.4,
+  kestrel: { name: 'ML-8 Kestrel', short: 'KESTREL', lock: true, heavy: true, recoil: 12, mag: 1, mags: 7, maxMags: 8, rate: 0.7, dmg: 0, impact: 1300, ipen: 6, blast: { r: 58, dmg: 240 }, spread: 0, speed: 430, reload: 2.4,
     range: 1000, sound: 'kestrel', color: '#ff8a3a', backblast: true, pen: 4, long: 30, gh: 7, flags: 'Aim at a heavy for 1 s to lock on; the missile steers into it' },
 });
 Object.assign(PACKS, { pavise: { name: 'Pavise Shield', short: 'PAVISE', hp: 400, delay: 3, regen: 80 } }); // (+50 hp with the Engineering Bay)
 { // each new stratagem goes in after the last one of its category, so the loadout picker groups them
   const NEW = [
-    { id: 'lance', name: 'Orbital Lance', code: 'RRLDR', cd: 110, delay: 1.4, kind: 'lance', icon: 'lance', cat: 'strike', tint: '#ff5a3c', desc: 'One huge rail shot at the biggest, most armoured enemy near the beacon.' },
-    { id: 'creep', name: 'Creeping Barrage', code: 'RDDLR', cd: 85, delay: 1.0, kind: 'creep', icon: 'creep', cat: 'strike', tint: '#ff5a3c', desc: 'Rows of shells walk away from you along your throw for 8 s. Don\'t follow too close.' },
-    { id: 'veil', name: 'Orbital Veil', code: 'RURD', cd: 70, delay: 0.8, kind: 'veil', icon: 'veil', cat: 'strike', tint: '#c8d0d8', safe: true, desc: 'A wall of smoke across your throw for 20 s. Enemies can\'t see through it.' },
+    { id: 'lance', name: 'Orbital Lance', code: 'RRLDR', cd: 80, delay: 1.4, kind: 'lance', icon: 'lance', cat: 'strike', tint: '#ff5a3c', desc: 'One huge rail shot at the biggest enemy near the beacon, and two lighter ones at the next heavies.' },
+    { id: 'creep', name: 'Creeping Barrage', code: 'RDDLR', cd: 60, delay: 1.0, kind: 'creep', icon: 'creep', cat: 'strike', tint: '#ff5a3c', desc: 'Rows of shells walk away from you along your throw for 8 s. Don\'t follow too close.' },
+    { id: 'veil', name: 'Orbital Veil', code: 'RURD', cd: 50, delay: 0.8, kind: 'veil', icon: 'veil', cat: 'strike', tint: '#c8d0d8', safe: true, desc: 'A wall of smoke across your throw for 20 s. Enemies can\'t see through it.' },
     { id: 'stormrod', name: 'Stormrod Pylon', code: 'DURLR', cd: 110, delay: 1.2, kind: 'pod', pod: 'stormrod', icon: 'stormrod', cat: 'defense', tint: '#7dd65a', desc: 'An arc tower that zaps nearby enemies for 50 s. It zaps you too if you get close; go prone to stay safe.' },
     { id: 'kestrel', name: 'Kestrel Launcher', code: 'DRDDU', cd: 130, delay: 1.5, kind: 'pod', pod: 'kestrel', icon: 'kestrel', cat: 'weapon', tint: '#4fc3ff', desc: 'Aim at a heavy for a second to lock on, then fire a missile that steers into it.' },
     { id: 'pavise', name: 'Pavise Shield', code: 'DULDR', cd: 120, delay: 1.5, kind: 'pod', pod: 'pavise', icon: 'pavise', cat: 'pack', tint: '#4fc3ff', desc: 'A plate that stops hits from the front while it holds. Your back stays open. Recharges when you stop getting hit.' },
@@ -35,7 +35,7 @@ Object.assign(UNLOCK_COST, { lance: { c: 10, r: 2 }, creep: { c: 8, r: 1 }, veil
 const TOWER_DEF = { stormrod: { life: 50, range: 250, rate: 0.9, dmg: 110, chain: 4, hop: 130, pen: 3, selfR: 75, selfDmg: 30 } };
 const LOCK_T = 1, LOCK_CONE = 0.22, LOCK_TURN = 4.2; // seconds to lock, aim cone (rad), missile turn rate (rad/s)
 const PAV_ARC = 1.1; // the pavise covers ±1.1 rad around your aim
-const LANCE_R = 240, LANCE_DMG = 3500;
+const LANCE_R = 240, LANCE_DMG = 3500, LANCE_SIDE = 1500; // the biggest target, then the next two heavies
 const ARS = { missiles: [], towers: [], later: [], lances: [], lock: { t: null, k: 0, tick: 0, seen: 0 } };
 
 function arsReset() { ARS.missiles.length = 0; ARS.towers.length = 0; ARS.later.length = 0; ARS.lances.length = 0; ARS.lock.t = null; ARS.lock.k = 0; }
@@ -163,13 +163,18 @@ function arsTrigger(b) {
 }
 function fireLance(b) {
   const L = moduleLvl('targeting'), R = LANCE_R * tgtMul();
-  let tgt = b.stick && b.stick.hp > 0 ? b.stick : null;
-  if (!tgt) {
-    queryAliens(b.x, b.y, R + ALIEN_REACH); let bs = -1;
-    for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.emerge > 0 || a.under || d2(a.x, a.y, b.x, b.y) > (R + a.r) ** 2) continue; const s = lanceScore(a); if (s > bs) { bs = s; tgt = a; } }
+  let tgt = b.stick && b.stick.hp > 0 ? b.stick : null; const rest = [];
+  {
+    const fixed = tgt; queryAliens(b.x, b.y, R + ALIEN_REACH); let bs = -1;
+    for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp <= 0 || a.emerge > 0 || a.under || d2(a.x, a.y, b.x, b.y) > (R + a.r) ** 2) continue; const s = lanceScore(a); if (arsBig(a) && !a.colo) rest.push([s, a]); if (!fixed && s > bs) { bs = s; tgt = a; } }
   }
   const x = tgt ? tgt.x : b.x, y = tgt ? tgt.y : b.y;
   if (tgt) arsHeavyHit(tgt, LANCE_DMG * (L >= 3 ? 1.25 : 1), 0, 1);
+  rest.sort((q, r) => r[0] - q[0]);
+  for (const [, a] of rest.filter(q => q[1] !== tgt).slice(0, 2)) { // two lighter rails for the next heavies (never a second hit on a colossus)
+    const ax = a.x, ay = a.y; arsHeavyHit(a, LANCE_SIDE * (L >= 3 ? 1.25 : 1), 0, 1);
+    G.beams.push({ x: ax, y: ay, t: 0, max: 0.35, w: 18 }); ARS.lances.push({ x: ax, y: ay, t: 0 }); addLight(ax, ay, 420, '200,235,255', 0.3, 1.1);
+  }
   G.blastSrc = 'your orbital lance'; fx2Kind('b'); explode(x, y, 45, 260, true); G.blastSrc = null;
   G.beams.push({ x, y, t: 0, max: 0.5, w: 34 }); ARS.lances.push({ x, y, t: 0 });
   G.booms.push({ x, y, r: 150, t: 0, max: 0.5, color: '200,235,255' });
@@ -237,7 +242,7 @@ function updateArsenal(dt) {
     t.life -= dt; t.zapT = Math.max(0, t.zapT - dt);
     if (t.deploy > 0) { t.deploy -= dt; continue; }
     if (t.life <= 0) { G.blastSrc = 'your arc tower'; explode(t.x, t.y, 40, 60, false, true); G.blastSrc = null; msg('Stormrod offline', '#9fb6c8'); ARS.towers.splice(i, 1); continue; }
-    if (!t.warned && t.life < 5) { t.warned = true; AU.play('beep', 1, t.x, t.y); }
+    if (!t.warned && t.life < 5) { t.warned = true; AU.play('turretlow', 1, t.x, t.y); }
     if (Math.random() < dt * 6) part(t.x + rand(-4, 4), t.y - 26 + rand(-4, 4), rand(-40, 40), rand(-40, 40), 0.15, 1.5, '#cff4ff', 0.85);
     t.fireT -= dt;
     if (t.fireT <= 0) { const r = towerZap(t); t.fireT = r ? D.rate * (hasModule('robotics', 3) ? 0.77 : 1) : 0.2; if (r) t.zapT = 0.18; }
@@ -277,10 +282,10 @@ function drawArsAir(vis) {
     if (m.tgt && m.tgt.hp > 0) { ctx.fillStyle = 'rgba(255,90,60,' + (0.5 + 0.5 * Math.sin(G.t * 30)) + ')'; ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, TAU); ctx.fill(); } // seeker blink
   }
   if (!g25On()) for (const L of ARS.lances) { // the rail shot: a white-hot core, a blue sheath, a ring on the ground
-    const f = 1 - L.t / 0.6, top = viewTopY(60);
-    ctx.fillStyle = 'rgba(150,210,255,' + 0.35 * f + ')'; ctx.fillRect(L.x - 22 * f, top, 44 * f, L.y - top);
-    ctx.fillStyle = 'rgba(255,255,255,' + 0.95 * f + ')'; ctx.fillRect(L.x - 5 * f, top, 10 * f, L.y - top);
-    ctx.strokeStyle = 'rgba(190,230,255,' + f + ')'; ctx.lineWidth = 4 * f; ctx.beginPath(); ctx.arc(L.x, L.y, 30 + (1 - f) * 120, 0, TAU); ctx.stroke();
+    const f = 1 - L.t / 0.6, top = viewTopY(60), ly = L.y + v25Flat(L.x, L.y);
+    ctx.fillStyle = 'rgba(150,210,255,' + 0.35 * f + ')'; ctx.fillRect(L.x - 22 * f, top, 44 * f, ly - top);
+    ctx.fillStyle = 'rgba(255,255,255,' + 0.95 * f + ')'; ctx.fillRect(L.x - 5 * f, top, 10 * f, ly - top);
+    ctx.strokeStyle = 'rgba(190,230,255,' + f + ')'; ctx.lineWidth = 4 * f; ctx.beginPath(); ctx.arc(L.x, ly, 30 + (1 - f) * 120, 0, TAU); ctx.stroke();
   }
   ctx.globalCompositeOperation = go;
 }

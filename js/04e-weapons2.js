@@ -8,17 +8,17 @@
    drawCrosshair, pod label) and 10-hud (weapon panel, previews, ICON/WSIL). */
 Object.assign(WEAPONS, {
   ccannon: { name: 'EC-9 Lodestar', short: 'LODESTAR', w2: 'charge', heavy: true, recoil: 10, mag: 1, mags: 0, maxMags: 0, rate: 0.3, dmg: 620, spread: 0, speed: 6000, reload: 0, range: 1100, sound: 'chargefire', color: '#a8f4ff', pierce: true, pen: 4, charge: 1.2, over: 0.6, cool: 4, long: 32, gh: 6, flags: 'No ammo. Overcharge and it fires by itself' },
-  tube: { name: 'DT-2 Gavel', short: 'GAVEL', w2: 'tube', recoil: 14, mag: 1, mags: 0, maxMags: 0, rate: 0.5, dmg: 0, impact: 1100, blast: { r: 60, dmg: 220 }, spread: 0, speed: 620, reload: 0, range: 950, sound: 'tube', color: '#ff8a3a', backblast: true, pen: 5, stock: 3, long: 30, gh: 8, flags: 'One shot, then you drop it. The pod holds three' },
+  tube: { name: 'DT-2 Gavel', short: 'GAVEL', w2: 'tube', recoil: 14, mag: 1, mags: 0, maxMags: 0, rate: 0.5, dmg: 0, impact: 1100, blast: { r: 60, dmg: 480 }, spread: 0, speed: 620, reload: 0, range: 950, sound: 'tube', color: '#ff8a3a', backblast: true, pen: 5, stock: 3, long: 30, gh: 8, flags: 'One shot, then you drop it. The pod holds three' },
   acannon: { name: 'AC-5 Thresher', short: 'THRESHER', w2: 'clip', heavy: true, recoil: 7, mag: 10, clip: 5, mags: 8, maxMags: 10, rate: 0.32, dmg: 0, impact: 130, ipen: 3, blast: { r: 34, dmg: 70 }, ff: 0.4, spread: 0.025, speed: 1300, reload: 1.4, bolt: 0.8, range: 950, sound: 'acannon', color: '#ffc85a', pen: 3, long: 32, gh: 6, flags: 'Flak shells. Reloads 5 at a time; an empty gun takes two clips and the bolt' },
-  beam: { name: 'HB-3 Searline', short: 'SEARLINE', w2: 'beam', mag: 1, mags: 4, maxMags: 6, rate: 0.05, dmg: 120, dmgMax: 380, ramp: 1.4, heatT: 3.2, coolR: 0.45, ventT: 5, spread: 0, speed: 1, reload: 1.8, range: 340, sound: 'beam', color: '#ff6a3a', pen: 3, long: 26, gh: 5, flags: 'Hurts more the longer it stays on one bug. Overheats; spare heat sinks act as mags' },
+  beam: { name: 'HB-3 Searline', short: 'SEARLINE', w2: 'beam', mag: 1, mags: 4, maxMags: 6, rate: 0.05, dmg: 120, dmgMax: 420, ramp: 1.4, heatT: 4, coolR: 0.45, ventT: 5, spread: 0, speed: 1, reload: 1.8, range: 340, sound: 'beam', color: '#ff6a3a', pen: 3, long: 26, gh: 5, melt: 1, flags: 'Hurts more the longer it stays on one bug, then melts heavy plates. Overheats; spare heat sinks act as mags' },
 });
 { // new stratagems go in after the other support weapons (before the walker), so the loadout picker groups them
   const at = CALLINS.findIndex(c => c.id === 'walker');
   CALLINS.splice(at < 0 ? CALLINS.length - 1 : at, 0,
     { id: 'ccannon', name: 'Charge Cannon', code: 'DRLUR', cd: 140, delay: 1.5, kind: 'pod', pod: 'ccannon', icon: 'ccannon', cat: 'weapon', tint: '#4fc3ff', desc: 'Hold to charge · unlimited ammo' },
-    { id: 'tube', name: 'Gavel Tubes', code: 'DLLRU', cd: 60, delay: 1.5, kind: 'pod', pod: 'tube', icon: 'tube', cat: 'weapon', tint: '#4fc3ff', desc: '2 single-use anti-tank tubes' },
+    { id: 'tube', name: 'Gavel Tubes', code: 'DLLRU', cd: 60, delay: 1.5, kind: 'pod', pod: 'tube', icon: 'tube', cat: 'weapon', tint: '#4fc3ff', desc: '3 single-use tubes · each seals a hole' },
     { id: 'acannon', name: 'Autocannon', code: 'DLDRL', cd: 120, delay: 1.5, kind: 'pod', pod: 'acannon', icon: 'acannon', cat: 'weapon', tint: '#4fc3ff', desc: 'Flak · reload before empty' },
-    { id: 'beam', name: 'Heat Beam', code: 'DRRLD', cd: 110, delay: 1.5, kind: 'pod', pod: 'beam', icon: 'beam', cat: 'weapon', tint: '#4fc3ff', desc: 'Sustained damage · swap heat sinks' });
+    { id: 'beam', name: 'Heat Beam', code: 'DRRLD', cd: 110, delay: 1.5, kind: 'pod', pod: 'beam', icon: 'beam', cat: 'weapon', tint: '#4fc3ff', desc: 'Builds up, then melts heavy plates' });
 }
 Object.assign(UNLOCK_COST, { ccannon: { c: 8, r: 1 }, tube: { c: 5, r: 0 }, acannon: { c: 8, r: 1 }, beam: { c: 7, r: 0 } });
 
@@ -191,13 +191,14 @@ function w2Beam(p, w, d, dt) {
     const perp = Math.abs(ax * sa - ay * ca); if (perp >= R || (G.world.h25 && !s25RayHits(a, t))) continue;
     const tt = Math.max(0, t - Math.sqrt(R * R - perp * perp)); if (tt < bt) { bt = tt; best = a; }
   }
-  if (best !== w.tgt) { w.tgt = best; w.lockT = 0; } else if (best) w.lockT = (w.lockT || 0) + dt;
+  if (best !== w.tgt) { w.tgt = best; w.lockT = Math.min(d.ramp, w.lockT || 0) * 0.5; } // half the build-up carries over to the next target
+  else if (best) w.lockT = (w.lockT || 0) + dt;
   const ramp = best ? Math.min(1, w.lockT / d.ramp) : 0, x1 = x0 + ca * bt, y1 = y0 + sa * bt;
   W2.beam = { x0: p.x + ca * 30, y0: p.y + sa * 30, x1, y1, hit: !!best, ramp, heat: w.heat, life: 0.05 };
   w.tick = (w.tick || 0) - dt;
   if (w.tick <= 0) {
     w.tick = 0.1; G.shots++;
-    if (best) { const hk = damageAlien(best, (d.dmg + (d.dmgMax - d.dmg) * ramp) * 0.1, ca * 60, sa * 60, false, d.pen); G.hits++; aimHit(best, hk); if (hk === 'bounce') w.lockT = 0; }
+    if (best) { const hk = damageAlien(best, (d.dmg + (d.dmgMax - d.dmg) * ramp) * 0.1, ca * 60, sa * 60, false, d.pen + (ramp >= 1 ? d.melt : 0)); G.hits++; aimHit(best, hk); if (hk === 'bounce') w.lockT = 0; }
   }
   if (Math.random() < dt * 40) part(x1, y1, rand(-70, 70), rand(-70, 70), rand(0.15, 0.35), 2, Math.random() < 0.5 ? '#ffd27a' : '#ff7a3a', 0.85);
   if (!best && bt < d.range && Math.random() < dt * 8) decal(x1, y1, 5, 'rgba(30,20,15,.35)', 1); // scorches the rock face
@@ -254,7 +255,8 @@ function drawW2Ground(vis) { // spent tubes on the ground (and in the air for a 
 }
 function drawW2Fx() {
   if (air25On()) return; // 2.5D: 07p-air25
-  const p = G.player, go = ctx.globalCompositeOperation;
+  const p = G.player, go = ctx.globalCompositeOperation, gz = p ? v25Flat(p.x, p.y) : 0, gun = v25Lift(V25.AIM_Z); // 2.5D: his ground, and the gun above it
+  if (V25.on) ctx.translate(0, gz + gun);
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (const b of W2.bolts) { // charge cannon bolt: a thick white-blue line that thins out
     const f = b.life / b.max;
@@ -272,6 +274,7 @@ function drawW2Fx() {
     ctx.strokeStyle = 'rgba(255,' + (170 + 70 * bm.ramp | 0) + ',' + (90 + 140 * bm.ramp | 0) + ',' + fl + ')'; ctx.lineWidth = 2 + 1.5 * bm.ramp; ctx.beginPath(); ctx.moveTo(bm.x0, bm.y0); ctx.lineTo(bm.x1, bm.y1); ctx.stroke();
     ctx.fillStyle = 'rgba(255,220,160,' + fl + ')'; ctx.beginPath(); ctx.arc(bm.x1, bm.y1, 4 + 4 * bm.ramp, 0, TAU); ctx.fill();
   }
+  if (V25.on) ctx.translate(0, -gun);
   if (p && !p.dead && p.dropT <= 0 && !p.mech && !p.car) {
     const w = curWeapon();
     if (w && w.def.w2 === 'charge' && (w.charge > 0 || w.cool > 0)) { // the charge ring round the soldier, and the orb at the muzzle
@@ -279,12 +282,13 @@ function drawW2Fx() {
       if (w.charge > 0) {
         ctx.strokeStyle = 'rgba(' + col + ',.85)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, 27, -Math.PI / 2, -Math.PI / 2 + TAU * w.charge); ctx.stroke();
         ctx.strokeStyle = 'rgba(' + col + ',.2)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(p.x, p.y, 27, 0, TAU); ctx.stroke();
-        const mx = p.x + Math.cos(p.ang) * 38, my = p.y + Math.sin(p.ang) * 38, r = 2 + 6 * w.charge + (ov ? Math.random() * 3 : 0);
+        const mx = p.x + Math.cos(p.ang) * 38, my = p.y + gun + Math.sin(p.ang) * 38, r = 2 + 6 * w.charge + (ov ? Math.random() * 3 : 0);
         ctx.fillStyle = 'rgba(' + col + ',.5)'; ctx.beginPath(); ctx.arc(mx, my, r * 1.8, 0, TAU); ctx.fill();
         ctx.fillStyle = 'rgba(240,252,255,.95)'; ctx.beginPath(); ctx.arc(mx, my, r * 0.7, 0, TAU); ctx.fill();
       } else { ctx.strokeStyle = 'rgba(255,140,70,.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 27, -Math.PI / 2, -Math.PI / 2 + TAU * (w.cool / (w.coolMax || w.def.cool))); ctx.stroke(); }
     }
   }
+  if (V25.on) ctx.translate(0, -gz);
   ctx.globalCompositeOperation = go; ctx.lineCap = 'butt';
 }
 /* light and glow maps (called from renderLighting) */

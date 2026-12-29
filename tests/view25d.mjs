@@ -198,6 +198,15 @@ async function view(query, on) {
     check(JSON.stringify(rt) === JSON.stringify(b.cam), 'the game and the bakers use the same camera and sun');
     check(Math.abs(b.top[0] - 128) < 8 && Math.abs(b.top[1] - 128) < 14 && b.top[2] > 240 && b.hi[0] > 235 && b.front[3] === 255 && b.back[3] === 0, 'a baked dome has its apex, normals and height where the camera puts them');
   }
+  { // dust, stains and rings follow the ground: a plateau lifts them up the tilted screen, the top-down view never moves them
+    const r = await page.evaluate(() => {
+      const w = G.world, had = w.h25, c = had && had.cliffs[0]; if (!had) w.h25 = genWorld(2).h25;
+      const c2 = c || (w.h25 && w.h25.cliffs[0]), at = c2 || w.start, z = groundZ(at.x, at.y);
+      const out = { z, flat: v25Flat(at.x, at.y), lift: v25Lift(z), gy: part(at.x, at.y, 0, 0, 0.01, 1, '#fff').gy };
+      w.h25 = had; return out;
+    });
+    check(on ? r.z > 10 && r.lift < -5 && Math.abs(r.flat - r.lift) < 1e-6 && Math.abs(r.gy - r.lift) < 1e-6 : r.flat === 0 && r.gy === 0, 'effects on the ground sit at its height (' + (on ? 'plateau ' + r.z.toFixed(0) + ', lift ' + r.lift.toFixed(1) : 'top-down: not moved') + ')');
+  }
   check(!fx.errors.length, 'no page errors' + (fx.errors.length ? ': ' + fx.errors.join(' | ') : ''));
   await fx.browser.close(); fx.server?.close?.();
 }

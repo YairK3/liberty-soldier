@@ -24,7 +24,8 @@ const server = createServer(async (req, res) => {
   catch { res.writeHead(404).end(); }
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
+const VIEW = process.env.VIEW || 'top'; // VIEW=25d plays the same in the tilted view
+const URL_GAME = `http://127.0.0.1:${server.address().port}/?view=${VIEW}`;
 
 const failures = [], errors = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
@@ -35,6 +36,7 @@ async function open(save, viewport = { width: 1280, height: 720 }, firstVisit = 
   const page = await browser.newPage({ viewport });
   page.on('pageerror', e => errors.push('page error: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) errors.push('console error: ' + m.text()); });
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + new URL(r.url()).pathname); }); // the game asks for a file that isn't there
   await page.addInitScript(({ save, firstVisit }) => {
     if (!firstVisit) localStorage.setItem('liberty.guide.seen', '1');
     if (save) localStorage.setItem('hive_drop_v1', JSON.stringify(save));
@@ -253,7 +255,7 @@ try {
       const cards = [...document.querySelectorAll('#tBody .wpy-card')], oath = document.querySelector('#tBody .wpy-card[data-wid="oathline"]');
       return { tab: document.getElementById('shipTerm').dataset.tab, medium, sets: new Set(all.map(c => c.dataset.wid)).size, cards: cards.length, eq: cards.filter(c => c.classList.contains('eq')).map(c => c.dataset.wid), badge: !!oath && !!oath.querySelector('.t-badge.eq') };
     });
-    check(a0.tab === 'armour' && a0.medium === 'oathline,mender' && a0.sets === 6 && a0.cards === 2 && a0.eq.join() === 'oathline' && a0.badge, 'the Weaponry ARMOUR tab shows one weight class at a time, six sets in all, with the Oath Line equipped (' + JSON.stringify(a0) + ')');
+    check(a0.tab === 'armour' && a0.medium === 'oathline,mender,sapper,oathlast' && a0.sets === 12 && a0.cards === 4 && a0.eq.join() === 'oathline' && a0.badge, 'the Weaponry ARMOUR tab shows one weight class at a time, twelve sets in all, with the Oath Line equipped (' + JSON.stringify(a0) + ')');
     await page.click('#tBody .t-cat[data-tcat="heavy"]');
     await page.click(card('bulwark'));
     const picked = await page.evaluate(() => ({ sel: document.querySelector('#tBody .wpy-card.on').dataset.wid, arm: SAVE.armour, c: SAVE.samples.c }));
@@ -409,7 +411,7 @@ try {
     await key('c'); const c1 = await st(); await key('z'); const z1 = await st();
     check(c1.cat === 'sg' && c1.sel === 'shotgun' && z1.cat === 'ar' && z1.sel === 'rifle', 'C and Z change the category and select its card');
     const shown = await page.evaluate(() => [...document.querySelectorAll('#tBody .wpy-card')].map(c => c.dataset.wid).join());
-    check(shown === 'rifle', 'the grid shows only the open category (' + shown + ')');
+    check(shown === 'rifle,needle', 'the grid shows only the open category (' + shown + ')');
     // Enter on the SECONDARY tab: refuses what you can't afford, buys what you can, equips what you own
     await key('e'); await key('ArrowRight'); const rev = await st(); await key('ArrowLeft'); const l1 = await st(); await key('ArrowRight'); await key('Enter'); const revE = await st();
     check(rev.focus === 'revolver' && l1.sel === 'pistol' && l1.focus === 'pistol', 'the arrow keys move the selection between the cards of a category (' + rev.sel + ' ' + l1.sel + ')');
@@ -591,7 +593,7 @@ try {
     await lvl(pick.alpha);
     const a0 = await page.evaluate(() => ({ ok: !!G.alpha && G.alpha.alpha && G.alpha.hp > ALIENS.brute.hp * 2.5, n: G.world.samples.length }));
     check(a0.ok, 'an alpha mission spawns a big brute');
-    await page.evaluate(() => { const a = G.alpha; a.hp = 1; damageAlien(a, 50, 1, 0); }); await sleep(300);
+    await page.evaluate(() => { const a = G.alpha; a.hp = 1; damageAlien(a, 50, 1, 0); }); await page.waitForFunction(() => G.world.alphaDead, null, { timeout: 30000 }).catch(() => {}); // a slow runner may not have stepped a frame yet
     check(await page.evaluate(n => G.world.alphaDead && G.world.samples.length === n + 3, a0.n), 'killing the alpha completes it and drops samples');
     await page.close();
     await lvl(pick.eggs);

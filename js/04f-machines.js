@@ -148,7 +148,7 @@ function updateMachine(a, dt, p, dx, dy, dist, pAlive, searching) {
   } else if (t === 'shear') { // blade runner: weaves in, winds up 0.25 s (blades flare red), lunges
     if (a.state === 0) {
       wx = ux; wy = uy; const s = Math.sin(a.leg * 4) * 0.4 * a.side; wx += -uy * s; wy += ux * s;
-      if (dist < 95 && a.stT <= 0 && pAlive) { a.state = 1; a.stT = 0.25; AU.play('servo', 2, a.x, a.y); }
+      if (dist < 95 && a.stT <= 0 && pAlive && !navWalled(a)) { a.state = 1; a.stT = 0.25; AU.play('servo', 2, a.x, a.y); }
       if (dist < a.r + p.r + 5 && a.atkT <= 0 && pAlive) { a.atkT = a.d.atk; bugHit(a.d.dmg * 0.6, a); }
     } else if (a.state === 1) { spd = 0; a.chx = ux; a.chy = uy; if (a.stT <= 0) { a.state = 4; a.stT = 0.22; a.hitDone = false; AU.play('slash', 0, a.x, a.y); } }
     else {
@@ -314,7 +314,7 @@ function updateMachines(dt) {
     const rr = FAB_R + p.r, ddx = p.x - n.x, ddy = p.y - n.y, dd = ddx * ddx + ddy * ddy;
     if (!p.dead && p.jumpT <= 0 && dd < rr * rr) { const l = Math.sqrt(dd) || 1; p.x = n.x + ddx / l * rr; p.y = n.y + ddy / l * rr; }
     queryAliens(n.x, n.y, FAB_R + ALIEN_REACH);
-    for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.d.fly) continue; const r2 = FAB_R + a.r, ex = a.x - n.x, ey = a.y - n.y, e2 = ex * ex + ey * ey; if (e2 < r2 * r2) { const l = Math.sqrt(e2) || 1; a.x = n.x + ex / l * r2; a.y = n.y + ey / l * r2; } }
+    for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.d.fly) continue; const r2 = FAB_R + Math.min(a.r, ROCK_FEET), ex = a.x - n.x, ey = a.y - n.y, e2 = ex * ex + ey * ey; if (e2 < r2 * r2) { const l = Math.sqrt(e2) || 1; a.x = n.x + ex / l * r2; a.y = n.y + ey / l * r2; } }
     for (const h of n.holes) if (h.open > 0) h.open = Math.max(0, h.open - dt);
     if (!tb25On() && d2(n.x, n.y, G.cam.x, G.cam.y) < 1100 * 1100 && Math.random() < dt * (n.dead ? 3 : 4)) { const sx = n.dead ? n.x + rand(-20, 20) : n.x + (Math.random() < 0.5 ? -22 : 24), sy = n.dead ? n.y + rand(-20, 20) : n.y - 30; const q = part(sx, sy, rand(-10, 10), -rand(25, 50), rand(2, 3.5), rand(6, 10), n.dead ? 'rgba(40,36,34,.55)' : 'rgba(90,88,86,.45)', 0.97, 14); q.kind = 3; q.ang = Math.random() * TAU; }
   }
@@ -565,13 +565,14 @@ function drawMachWorld(vis) {
   if (!G.machDrops.length && !G.machRockets.length && !isMach()) return;
   for (const d of G.machDrops) {
     if (!vis(d.x, d.y, 120) || d.spawned >= d.n) continue;
-    const pu = 0.5 + 0.5 * Math.sin(G.t * 10), f = Math.min(1, d.t / DROP_ARRIVE);
+    const pu = 0.5 + 0.5 * Math.sin(G.t * 10), f = Math.min(1, d.t / DROP_ARRIVE), up = v25Flat(d.x, d.y); if (up) ctx.translate(0, up);
     ctx.strokeStyle = 'rgba(255,60,40,' + (0.45 + 0.35 * pu) + ')'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]); ctx.lineDashOffset = -G.t * 40;
     ctx.beginPath(); ctx.arc(d.x, d.y, 70, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(255,50,30,' + (0.08 + 0.1 * f) + ')'; ctx.beginPath(); ctx.arc(d.x, d.y, 70 * f, 0, TAU); ctx.fill();
     for (let k = 0; k < 4; k++) { const an = k * Math.PI / 2 + G.t * 0.8, r0 = 84 + pu * 6; ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.moveTo(d.x + Math.cos(an) * r0, d.y + Math.sin(an) * r0); ctx.lineTo(d.x + Math.cos(an + 0.12) * (r0 + 14), d.y + Math.sin(an + 0.12) * (r0 + 14)); ctx.lineTo(d.x + Math.cos(an - 0.12) * (r0 + 14), d.y + Math.sin(an - 0.12) * (r0 + 14)); ctx.closePath(); ctx.fill(); }
+    if (up) ctx.translate(0, -up);
   }
-  const ring = (x, y, f) => { // a Levy target: closes in as the rocket nears
+  const ring = (x, y, f) => { y += v25Flat(x, y); // a Levy target: closes in as the rocket nears
     const r = 58 * (1.4 - 0.4 * f); ctx.strokeStyle = 'rgba(255,60,40,' + (0.5 + 0.4 * Math.sin(G.t * 24)) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
     ctx.fillStyle = 'rgba(255,40,20,' + (0.08 + 0.18 * f) + ')'; ctx.beginPath(); ctx.arc(x, y, 58 * f, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x - 12, y); ctx.lineTo(x + 12, y); ctx.moveTo(x, y - 12); ctx.lineTo(x, y + 12); ctx.stroke();

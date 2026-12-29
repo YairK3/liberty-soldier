@@ -49,7 +49,7 @@ function genObjectives(w, level) {
   if (level >= 2 && (swap || (w.main === 'cells' && opt === 'blackbox') || (w.main === 'demo' && opt === 'tower'))) opt = rnd() < 0.5 ? 'eggs' : 'post';
   if (w.faction && w.faction !== 'bugs' && (opt === 'eggs' || opt === 'tower')) opt = 'post'; // Tithe maps: no brood farm or spore tower
   if (w.main === 'boss' && opt === 'tower') opt = 'post'; // no stratagem jammer on a boss world
-  if (opt !== w.optional) { delete w.tower; delete w.blackbox; w.optional = opt; }
+  if (opt !== w.optional) { w.tower = w.blackbox = undefined; w.optional = opt; }
   const keys = () => [w.start, w.extract].concat(slots, w.nests, w.evac ? [w.evac.pad] : []);
   const spot = (minStart, pad) => {
     for (let i = 0; i < 400; i++) {
@@ -65,7 +65,11 @@ function genObjectives(w, level) {
     for (let k = 0; k < 7; k++) { const a = k / 6 * TAU + rnd() * 0.5, d = k ? 28 + rnd() * 18 : 0; eggs.push({ x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d, r: 11 + rnd() * 3, ph: rnd() * TAU, hp: 90, dead: false }); }
     w.clutch = { x: c.x, y: c.y, eggs, hatchAt: 540 + rnd() * 240, warned: 0, done: false, hatched: false, touched: false };
   } else if (opt === 'post') {
-    const n = w.nests[(rnd() * w.nests.length) | 0], c = around(n.x, n.y, 700, 820, 40); // outside the range where the nest sends out hunting bugs (650)
+    let c = null, bd = -1; // 700-820 from a nest: outside the range where nests send out hunting bugs (650), of all of them, not just this one
+    for (let k = 0; k < 40 && bd < 660; k++) {
+      const n = w.nests[(rnd() * w.nests.length) | 0], q = around(n.x, n.y, 700, 820, 40), d = Math.min(...w.nests.map(m => Math.hypot(m.x - q.x, m.y - q.y)));
+      if (d > bd) { bd = d; c = q; }
+    }
     w.post = { x: c.x, y: c.y, prog: 0, planting: false, done: false };
   }
   genRoost(w, level, clear);
@@ -131,7 +135,7 @@ function objInteract(p) {
   if (poiInteract(p)) return true; // 06d: mast, wreck, strongbox
   if (outInteract(p)) return true; // 06e: tower console, supply crate, demolition charge
   const po = G.world.post;
-  if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('beep', 0); return true; }
+  if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('keyin', 0); return true; }
   return false;
 }
 
@@ -151,24 +155,24 @@ function updateObjectives(dt) {
         c.x = p.x; c.y = p.y;
         if (d2(p.x, p.y, g.x, g.y) < g.r * g.r) {
           c.carried = false; c.delivered = true; c.x = g.x; c.y = g.y; g.cells++;
-          msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('done'); storyLine(RELAY_LINES[g.cells - 1]);
+          msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('corein'); storyLine(RELAY_LINES[g.cells - 1]);
           if (g.cells < 3) { grantBonus('napalm2', 2); spawnGroup(g.x, g.y, (2 + L * 0.6) * hiveFactor()); }
         }
       } else if (alive && !p.mech && !p.car && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !c.cool && d2(p.x, p.y, c.x, c.y) < 28 * 28) {
-        c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('pickup');
+        c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('corelift');
         if (!c.touched) { c.touched = true; spawnGroup(c.x, c.y, (2 + L * 0.8) * hiveFactor()); } // the bugs feel it move
       }
     }
     if (g.cells >= 3 && !g.done) {
       const inside = alive && d2(p.x, p.y, g.x, g.y) < 150 * 150;
       g.inside = inside;
-      if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('alarm'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 17); }
+      if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('genwake'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 17); }
       if (inside) {
         const before = g.spin; g.spin = Math.min(1, g.spin + dt / 20);
         if (((before * 20) | 0) !== ((g.spin * 20) | 0)) AU.play('upload');
         if (before < 0.5 && g.spin >= 0.5) spawnGroup(g.x, g.y, (3 + L) * hiveFactor(), 9);
       }
-      if (g.spin >= 1) { g.done = true; msg('Warden relay online', '#4fc3ff'); storyLine('Oath Actual: "The relay is answering the Chorus. In a voice I do not know."'); grantBonus('nuke', 1); AU.play('done'); checkObjectives(); }
+      if (g.spin >= 1) { g.done = true; msg('Warden relay online', '#4fc3ff'); storyLine('Oath Actual: "The relay is answering the Chorus. In a voice I do not know."'); grantBonus('nuke', 1); AU.play('online'); checkObjectives(); }
     }
   }
   // the alpha: signal pings until you get close, a roar for help at half health, samples when it dies
@@ -235,7 +239,7 @@ function carryHands(p) {
   if (p.dead) p.carrySwap = null;
   if (held && !G.carryWas) {
     const w = curWeapon();
-    if (w && !w.def.oneHand && p.weapons[2]) { p.carrySwap = p.cur; swapWeapon(2); msg('Sidearm drawn: it fires one-handed', '#ffd23c'); }
+    if (w && !w.def.oneHand && p.weapons[2]?.def.oneHand) { p.carrySwap = p.cur; swapWeapon(2); msg('Sidearm drawn: it fires one-handed', '#ffd23c'); }
   } else if (!held && G.carryWas && p.carrySwap != null) {
     if (p.cur === 2 && p.weapons[p.carrySwap]) swapWeapon(p.carrySwap);
     p.carrySwap = null;
@@ -382,7 +386,7 @@ function drawObjectives(vis) {
     wLabel(c.dropped ? 'RECOVER CORE' : 'WARDEN CORE', c.x, c.y - 18, '#5affc8');
   }
   if (G.alpha && G.alpha.hp > 0 && vis(G.alpha.x, G.alpha.y, 80)) { // a red ring marks the alpha
-    const a = G.alpha; ctx.strokeStyle = 'rgba(255,60,30,' + (0.45 + 0.25 * Math.sin(t * 4)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 12, 0, TAU); ctx.stroke();
+    const a = G.alpha; ctx.strokeStyle = 'rgba(255,60,30,' + (0.45 + 0.25 * Math.sin(t * 4)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y + v25Flat(a.x, a.y), a.r + 12, 0, TAU); ctx.stroke();
   }
   const cl = w.clutch;
   if (cl && vis(cl.x, cl.y, 90)) {
@@ -490,7 +494,7 @@ function updateRoost(dt, alive) {
   ro.flash = Math.max(0, ro.flash - dt);
   const dd = d2(p.x, p.y, ro.x, ro.y);
   if (alive && dd < (ro.r + p.r) ** 2) { const d = Math.sqrt(dd) || 1; p.x = ro.x + (p.x - ro.x) / d * (ro.r + p.r); p.y = ro.y + (p.y - ro.y) / d * (ro.r + p.r); } // solid
-  if (Math.random() < dt * 4) { const q = part(ro.x + 4 + rand(-8, 8), ro.y + brood25Y(ro, 164, -96), rand(-15, 15), -rand(20, 40), rand(1.5, 2.5), rand(4, 8), 'rgba(255,140,90,.3)', 0.97, 12); q.kind = 3; }
+  if (Math.random() < dt * 4) { const q = part(ro.x + 4 + rand(-8, 8), ro.y + brood25Y(ro, 164, -96), rand(-15, 15), -rand(20, 40), rand(1.5, 2.5), rand(4, 8), 'rgba(255,140,90,.3)', 0.97, 12); q.kind = 3; if (V25.on && brood25On()) q.gy = 0; }
   if (!alive || G.tut || dd > ROOST_R * ROOST_R) return;
   if (!ro.seen) { ro.seen = true; msg('Belfry: it keeps loosing Descants. Blast it', '#ff8a5a'); storyLine('Oath Actual: "That spire is singing the high part. The flyers answer it."'); }
   ro.spawnT -= dt;
@@ -499,7 +503,7 @@ function updateRoost(dt, alive) {
   let n = 0; for (const a of G.aliens) if (a.home === ro && a.hp > 0) n++;
   if (n >= 4 + G.diffIdx) return; // Include unaware circling flyers in the limit.
   const a = spawnAlien('flyer', ro.x + 4, ro.y - 90, false);
-  if (a) { a.home = ro; a.hr = rand(45, 110); a.h = 70; a.emerge = 0.3; a.stT = rand(1.5, 2.5); burst(ro.x + 4, ro.y + brood25Y(ro, 160, -90), 8, '#ffb08a', 90, 0.5, 2.5); AU.play('screech', 0, ro.x, ro.y); }
+  if (a) { a.home = ro; a.hr = rand(45, 110); a.h = 70; a.emerge = 0.3; a.stT = rand(1.5, 2.5); burst(ro.x + 4, ro.y + brood25Y(ro, 160, -90), 8, '#ffb08a', 90, 0.5, 2.5, V25.on && brood25On()); AU.play('screech', 0, ro.x, ro.y); }
 }
 /* the spire is a capsule from its base up to its crown (where it is drawn) */
 function roostHitAt(x, y, pad) {

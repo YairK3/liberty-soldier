@@ -165,6 +165,9 @@ try {
     return o;
   }));
 
+  // The defeat above opened the results screen, whose rows tick as they count up. Leave it the way a player does.
+  await page.evaluate(()=>$('againBtn').click());
+  await page.waitForFunction(()=>!$('resTerm') && !showResult.stop);
   // WebAudio tests look for gain actually reaching silence, measured peaks
   // and any increase in looping-source count on identical mission restarts.
   await page.evaluate(()=>{ SAVE.sound=true; SAVE.vol=SAVE.sfxVol=1; SAVE.musVol=0; AU.init(); });
@@ -191,7 +194,9 @@ try {
     SAVE.sound=true; SAVE.sfxVol=0; AU.applyVol(true); wake(); await wait(360); AU.play('lowmag'); const effectsOff=await maxOver(6);
     SAVE.sfxVol=1; AU.applyVol(true); AU.play('barrage'); AU.loop('fire'); wake();
     await wait(70); G.state='pause'; wake(); await wait(680); const pause=peak();
-    startMission(1); G.state='play'; AU.update(1/60,false,false,0,false,{live:false}); await wait(470); const reset=peak();
+    // Only what the last mission left ringing counts here: the new one's own drop pod, planet bed and game loop are held silent meanwhile.
+    const live=AU.update, play=AU.play; AU.kit.amb.disconnect(); AU.play=()=>{}; startMission(1); G.state='play'; G.intro=null; G.player.dropT=0; live(1/60,false,false,0,false,{live:false}); AU.update=()=>{};
+    await wait(470); const reset=peak(); AU.update=live; AU.play=play;
     return {quiet,crowd,muted,effectsOff,pause,reset,first,repeated};
   });
   console.log('WebAudio',audio);

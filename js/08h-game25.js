@@ -16,6 +16,9 @@ function g25Blast(x, y, r, look) { if (!fx25On()) return false; fx25Blast(x, y, 
 function g25Muzzle(x, y, ang, big, col, kind) { if (!fx25On()) return false; const mm = pl25MachMuzzle(x, y); if (mm) { fx25Muzzle(mm.x, mm.y, mm.z, ang, big, col, kind); return true; } const p = G.player, own = p && Math.hypot(p.x - x, p.y - y) < 40; if (own && !p.mech && !p.car && !p.emp && !p.dead && Math.abs(sol2AngD(ang, p.ang)) < 0.6) { const m = pl25Muzzle(p); fx25Muzzle(m.x, m.y, m.z, ang, big, col, kind); return true; } fx25Muzzle(x, y, own && p.mech ? 46 : own ? G25.GUN + (p.z || 0) : 18, ang, big, col, kind); return true; }
 function g25Ichor(x, y, dx, dy, n, col, sp) { if (!fx25On()) return false; fx25Blood(x, y, 12, dx, dy, n, col, sp); return true; }
 function g25Spark(x, y, vx, vy, n, kind) { if (!fx25On()) return false; fx25Impact(x, y, 14, vx, vy, n, kind); return true; }
+function g25Stain(x, y, r, col) { // blood, oil and bile puddles left on the ground: col = 'rgba(r,g,b,a)'
+  const m = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(col); if (!m || !g25On()) return false; const s = fx25Splat(x, y, r * 1.5, +m[1], +m[2], +m[3], 20); s.a = Math.min(0.9, m[4] * 1.7); s.fout = 0.85; return true;
+}
 function g25Clear() { if (typeof FX25 === 'undefined') return; if (lit25Enabled() && FX2.loaded === FX2_TEX.length) fx25Ready(); fx25Clear(); sky25Clear(); air25Clear(); G25.fires = new WeakMap(); G25.lasers = new WeakMap(); }
 
 function g25Update(dt) {
@@ -60,7 +63,7 @@ function g25Queue() {
 /* the parts of the moving air drawn above; 08-fx, 08b and 08c skip theirs */
 function g25Air(k) { return g25On() && (k === 'ash' || k === 'snow' || k === 'fog' || k === 'blizzard' || k === 'ashstorm' || k === 'duststorm' || k === 'acidrain'); }
 /* bullets drawn here as tracers (the rest, bolts, orbs, acid, rockets and flames, keep their own drawing) */
-function g25Tracer(b) { return b.from !== 1 && !b.blast && !b.flame; }
+function g25Tracer(b) { return !(b.g && b.g.dark) && b.from !== 1 && !b.blast && !b.flame; }
 const G25C = new Map();
 function g25Col(c) { let r = G25C.get(c); if (r === undefined) { const m = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(c || ''); if (m) { const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]; r = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).join(','); } else r = '255,190,90'; G25C.set(c, r); } return r; }
 
