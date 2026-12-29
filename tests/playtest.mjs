@@ -2,9 +2,11 @@
 // a timeline (messages, deaths, objective steps) plus a summary per mission. A tuning aid, not a pass/fail test.
 //
 //   node tests/playtest.mjs [level ...] [--diff=1] [--runs=1] [--shots=dir] [--d25] [--view=25d] [--seed=n] [--quiet]
+//                          [--skill=novice|average|good] [--load=starter|rockets|strikes|mg|late]
 //
 // --d25 plays with real height (cliffs, ramps, trenches: js/04j-height.js); --seed fixes Math.random; --quiet prints summaries only,
 // --why logs every stuck unit.
+// On a boss world (11, 12) the simulated player of tools/boss/player.js takes over for the fight, with --skill and --load.
 //
 // The bot walks to the objective, shoots the nearest bug it can see, uses stims, types terminal codes, throws the
 // mission stratagems it needs (Sunder Charge, extraction) and boards the Heron. Two shortcuts: it seals a bug hole
@@ -14,6 +16,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { LOADS } from '../tools/boss/boot.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -32,6 +35,7 @@ const args = process.argv.slice(2), opt = k => (args.find(a => a.startsWith('--'
 const levels = args.filter(a => /^\d+$/.test(a)).map(Number);
 const TOUGH = +(opt('tough') || 1), DIFF = +(opt('diff') || 1), RUNS = +(opt('runs') || 1), SHOTS = opt('shots'), FACTION = opt('faction');
 const D25 = args.includes('--d25'), SEED = opt('seed'), QUIET = args.includes('--quiet');
+const SKILL = opt('skill') || 'average', LOAD = LOADS[opt('load') || 'starter'];
 if (SHOTS) await mkdir(SHOTS, { recursive: true });
 const browser = await chromium.launch();
 
@@ -71,6 +75,7 @@ function installBot() {
         return { x: e.x, y: e.y + 60, why: 'hold' };
       }
       const main = mainTarget(w, p); if (main) return main;
+      if (w.main === 'boss' && w.nestFree) return { x: w.extract.x, y: w.extract.y, why: 'wait' }; // the boss was the mission
       let best = null, bd = 1e18; // then the nests
       for (const n of w.nests) if (!n.dead) for (const h of n.holes) if (!h.dead) { const d = d2(p.x, p.y, h.x, h.y); if (d < bd) { bd = d; best = { x: h.x, y: h.y, why: 'nest', n, h, tight: true }; } }
       return best || { x: w.extract.x, y: w.extract.y, why: 'wait' };
@@ -109,6 +114,7 @@ function installBot() {
         if (C && !C.unlocked) return { x: C.x, y: C.y, why: 'arm', tight: true, C };
         return { x: H.x, y: H.y, why: 'heart', keep: 200 };
       }
+      if (w.main === 'boss' && w.colo) { const C = (G.colossi || [])[0]; return { x: C && C.awake ? C.x : w.colo.x, y: C && C.awake ? C.y : w.colo.y, why: 'boss', keep: 300 }; }
       return null;
     }
     /* every 4 s: how many hunting ground units went nowhere although they are out of reach of their target */
@@ -127,8 +133,32 @@ function installBot() {
       if (up && G.world.h25 && h25Cliff(p.x, p.y) && !(p.jumpT > 0)) B.buriedMe++;
       B.watch = now;
     }
+    /* the next point of the shortest way to a place, over a 40-unit grid of the whole map (searched every 5 s) */
+    function wayTo(p, T) {
+      const w = G.world, C = 40, W = Math.ceil(w.W / C), H = Math.ceil(w.H / C), at = (x, y) => clamp(y / C | 0, 0, H - 1) * W + clamp(x / C | 0, 0, W - 1), P = B.way;
+      if (!P || P.until < B.t || d2(P.tx, P.ty, T.x, T.y) > 60 * 60) {
+        const from = new Int32Array(W * H).fill(-1), goal = at(T.x, T.y), s0 = at(p.x, p.y), Q = [goal]; from[goal] = goal; // from the target outwards: every cell knows its next step
+        for (let i = 0; i < Q.length && from[s0] < 0; i++) { const k = Q[i], cx = k % W, cy = k / W | 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const x = cx + ox, y = cy + oy; if (x < 0 || y < 0 || x >= W || y >= H) continue; const n = y * W + x; if (from[n] >= 0) continue; if (n !== s0 && (!terrainRoom((x + 0.5) * C, (y + 0.5) * C, 20) || w.pois.some(q => d2(q.x, q.y, (x + 0.5) * C, (y + 0.5) * C) < 80 * 80))) continue; from[n] = k; Q.push(n); } }
+        B.way = { from, tx: T.x, ty: T.y, until: B.t + 5 };
+      }
+      const F = B.way.from; let k = at(p.x, p.y); if (F[k] < 0) return T;
+      for (let i = 0; i < 4 && F[k] !== k; i++) k = F[k];
+      return { x: (k % W + 0.5) * C, y: ((k / W | 0) + 0.5) * C };
+    }
     function bot(dt) {
-      const p = G.player, w = G.world;
+      const p = G.player, w = G.world, C = (G.colossi || []).find(c => c.awake && !c.dead);
+      if (C) { // the giant is awake: the boss player fights it until one of them is down
+        B.boss = B.boss || installBossPlayer({ skill: window.__skill }); B.stage = 'boss fight'; B.stageT['boss fight'] = (B.stageT['boss fight'] || 0) + dt;
+        for (const wp of p.weapons) if (wp && wp === curWeapon() && wp.ammo <= 0 && wp.mags <= 0 && wp.def.maxMags && p.cur === 0) { wp.mags = wp.def.maxMags; B.refills++; }
+        B.boss.step(dt, C); return;
+      }
+      if (w.main === 'boss' && B.boss && mainDone()) { // the way home from a boss world: the same player, walking to the pad
+        const T = target(), d = Math.hypot(T.x - p.x, T.y - p.y); B.stage = T.why; B.stageT[T.why] = (B.stageT[T.why] || 0) + dt;
+        B.boss.step(dt, null, d > (T.tight ? 6 : 90) ? d > 160 ? wayTo(p, T) : T : null);
+        if (T.tight && d < 60 && d > 6 && p.diveT <= 0) { for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) keys[k] = false; const mx = (T.x - p.x) / d, my = (T.y - p.y) / d; if (mx > 0.3) keys.KeyD = true; if (mx < -0.3) keys.KeyA = true; if (my > 0.3) keys.KeyS = true; if (my < -0.3) keys.KeyW = true; }
+ if (T.why === 'call' && d < 40 && !p.dead && !G.menu.ready) callStrat('extract', p.x, p.y);
+        return;
+      }
       for (const k in keys) keys[k] = false;
       mouse.down = false;
       if (p.dead || p.dropT > 0) return;
@@ -189,9 +219,10 @@ async function play(level, run) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.addInitScript(([s, f, d25, seed, why]) => { if (d25) window.__25d = true; if (why) window.__why = true; if (seed != null) { let n = seed | 0; Math.random = () => { n = (Math.imul(n, 1664525) + 1013904223) | 0; return (n >>> 0) / 4294967296; }; } localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; }, [{ level, best: level, wins: level - 1, difficulty: DIFF, tutDone: true }, FACTION, D25, SEED == null ? null : +SEED + run * 7919 + level, args.includes('--why')]);
+  await page.addInitScript(([s, f, d25, seed, why]) => { if (d25) window.__25d = true; if (why) window.__why = true; if (seed != null) { let n = seed | 0; Math.random = () => { n = (Math.imul(n, 1664525) + 1013904223) | 0; return (n >>> 0) / 4294967296; }; } localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; }, [{ level, best: level, wins: level - 1, difficulty: DIFF, tutDone: true, primary: LOAD.primary, sidearm: LOAD.sidearm, armour: LOAD.armour, ship: LOAD.ship, loadout: LOAD.loadout, unlocked: opt('load') ? [...new Set([...LOAD.loadout, LOAD.primary, LOAD.sidearm, LOAD.armour || 'oathline', 'strafe', 'barrage', 'sentry', 'mg', 'resupply', 'precision', 'cluster', 'mines'])] : undefined }, FACTION, D25, SEED == null ? null : +SEED + run * 7919 + level, args.includes('--why')]);
   await page.goto(URL_GAME + (opt('view') ? '?view=' + opt('view') : ''));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
+  await page.addScriptTag({ path: join(ROOT, 'tools/boss/player.js') }); await page.evaluate(k => { window.__skill = k; }, SKILL);
   await page.evaluate(installBot);
   await page.evaluate(k => { const h = window.hurtPlayer; window.hurtPlayer = function (d, ...r) { return h.call(this, d * k, ...r); }; }, TOUGH);
   const info = await page.evaluate(() => { deploy(); G.intro = null; const w = G.world; return { main: w.main, opt: w.optional, faction: w.faction, nests: w.nests.length, hazard: w.hazard, tod: w.tod, weather: w.weather, size: w.W + 'x' + w.H }; });

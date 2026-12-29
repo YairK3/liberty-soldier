@@ -29,6 +29,7 @@ function h25W() { return G.world && G.world.h25; }
 /* ---------- generation ---------- */
 function h25Clear(w) { // key points features must keep away from: [x, y, r, soft]; soft ones may sit on top of a plateau, just not on its edge
   const out = [[w.start.x, w.start.y, 60], [w.extract.x, w.extract.y, w.extract.r || 120]];
+  if (w.arena) out.push([w.arena.x, w.arena.y, w.arena.R]); // 06f: level ground for the boss
   for (const t of w.terminals || []) out.push([t.x, t.y, 60]);
   for (const n of w.nests || []) out.push([n.x, n.y, (n.creepR || 160) * 0.8]);
   for (const c of w.caches || []) out.push([c.x, c.y, 24, 1]);
@@ -146,7 +147,15 @@ function genHeight25(w, level) {
     hf.H.fill(0); h25Stamp(w, hf); h25FlowReset();
   }
   for (const o of w.samples || []) h25Free(o, 11);
-  for (const c of w.caches || []) h25Free(c, 14);
+  h25FlowBuild(w.start.x, w.start.y);
+  const fl = H25.flow, onWay = (x, y) => fl.D[((x / H25.FLOW) | 0) + ((y / H25.FLOW) | 0) * fl.nx] < 65535;
+  for (const c of w.caches || []) { // a cache wedged between a cliff and a rock slides out to the nearest spot you can walk to
+    h25Free(c, 14); if (onWay(c.x, c.y)) continue;
+    for (let i = 1, x = c.x, y = c.y; i < 160; i++) {
+      const a = i * 2.4, d = 6 + i * 1.6, cx = clamp(x + Math.cos(a) * d, 60, w.W - 60), cy = clamp(y + Math.sin(a) * d, 60, w.H - 60);
+      if (onWay(cx, cy) && !h25Solid(cx, cy, 24) && !w.rocks.some(r => d2(cx, cy, r.x, r.y) < (r.r + 24) ** 2)) { c.x = cx; c.y = cy; break; }
+    }
+  }
   for (const q of w.pois || []) for (const o of q.shells || []) h25Free(o, 14);
   if (w.blackbox) h25Free(w.blackbox, 14);
   G.world = G0; H25.flow = null;
