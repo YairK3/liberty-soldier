@@ -55,7 +55,7 @@ try {
   }), 'bombs start at the jet and land on their targets; orbital shells have no jet');
   await page.evaluate(() => deploy());
   await page.waitForFunction(() => G.state === 'play' && G.player.dropT > 0 && G.player.dropT < 1.1, null, { timeout: 20000 }).catch(() => {});
-  await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 20000 });
+  await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 90000 }); // software rendering: the first 2.5D frame alone takes 15 s or more on a CI runner
   check(true, 'the opening drop pod lands');
   const call = async (id, dx, dy) => page.evaluate(({ id, dx, dy }) => {
     __g.god(); G.hz = null; G.cd[id] = 0; CM.ready = null; openMenu();
