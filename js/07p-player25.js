@@ -17,11 +17,11 @@
    the shadow layer on the ground, so no shadow ever lies on a body), then normally. pl25Cell also writes the light pass's normals and
    height and notes the glow for the bloom map. */
 const PL25 = {
-  on: V25.on, ready: false, wait: null, at: {}, meta: {}, shade: false, sets: ['soldier', 'guns', 'kit', 'mech', 'turret', 'ship', 'obj', 'prop', 'tithe', 'camp', 'field', 'surety', 'auditor', 'notary'].concat(GEAR.sets),
+  on: V25.on, ready: false, wait: null, at: {}, meta: {}, shade: false, sets: ['soldier', 'guns', 'kit', 'mech', 'turret', 'ship', 'obj', 'prop', 'tithe', 'camp', 'field', 'life', 'surety', 'auditor', 'notary'].concat(GEAR.sets),
   x: 0, y: 0, gz: 0, z: 0,        // the thing being drawn: ground point, ground height, lift
   a: 1, fl: 0, ga: 0.85, nh: true, // alpha, white flash 0..1, glow strength, write normals; reset by pl25Begin
   sx: -V25.SUN[0] / V25.SUN[2], sy: -V25.SUN[1] / V25.SUN[2], // a point z up casts its shadow this far along x, y per unit of z
-  only: { tithe: MACH_ID, tbase: MACH_ID, surety: MACH_ID, auditor: MACH_ID, notary: MACH_ID }, // sets loaded only on that faction's missions
+  only: { tithe: MACH_ID, tbase: MACH_ID, life: '-', surety: MACH_ID, auditor: MACH_ID, notary: MACH_ID }, // sets loaded only on that faction's missions
   G: [], gn: 0, fns: new Set(), reg: [], solT: -1, tint: new Map(),
 };
 const PL25_LAYERS = ['n', 'h', 'g', 't', 's'];

@@ -36,7 +36,7 @@ export async function loadGame(search = '?view=25d&dev') {
    08y) and are let go; the ground materials live in two texture arrays of fixed size (t25GL, 07o). */
 export const PARTS = ['ground', 'scenery', 'units', 'special', 'bases', 'soldier', 'machines', 'objectives', 'boss', 'mini', 'arena', 'other'];
 export function partOf(n) {
-  if (/^t25\/((\w+-)?floor|m-)/.test(n)) return 'ground'; if (/^t25/.test(n)) return 'scenery';
+  if (/^t25\/((\w+-)?floor|m-)/.test(n)) return 'ground'; if (/^(t25|p25\/life-)/.test(n)) return 'scenery';
   if (/^(sw25-cantor|p25\/md-)/.test(n)) return 'mini'; if (/^p25\/ar-/.test(n)) return 'arena'; // the Cantor and the Distrainer; the boss arenas
   if (/^(sw25-(sforza|refrain|legato)|p25\/(su|sup|au|auditor|nt)-)/.test(n)) return 'special'; // docs/enemies.md, at most two types a mission
   if (/^(sw25-|p25\/ti-)/.test(n)) return 'units'; if (/^(site25|brood25|p25\/tb-)/.test(n)) return 'bases'; if (/^[de]25-/.test(n)) return 'boss';

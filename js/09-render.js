@@ -309,6 +309,7 @@ function draw(dt) {
   // player
   if (!V25.on) { drawSoldierLayer(p, vis); thrDrawOver(); } // grenades in the air, beacons stuck to something (04n-throw)
   for (const a of G.aliens) if (a.type === 'flyer' && vis(a.x, a.y, a.r * 3)) drawFlyer(a); // flyers sit above the ground layer
+  if (V25.on) life25Air(); // birds, jellies, puffs (07v-life25)
   if (G.range) drawRange(G.range);
   drawW2Fx(); // charge ring, charge bolts, heat beam
   specialsDraw('air', vis);
@@ -818,6 +819,7 @@ function drawTelegraphs() {
     if (sx < -reach || sy < -reach || sx > VW + reach || sy > VH + reach) continue;
     const pulse = 0.5 + 0.5 * Math.sin(G.t * 22);
     ctx.save(); ctx.translate(sx, sy); ctx.scale(1, V25.KY); ctx.rotate(ang);
+    if (V25.on) { ctx.fillStyle = 'rgba(64,0,12,.28)'; ctx.fillRect(a.r * z * 0.6, -w / 2 * z, len * z, w * z); } // a dark bed, or the orange is lost on ground in evening light
     ctx.fillStyle = a.type === 'titan' ? 'rgba(255,178,30,' + (0.12 + 0.1 * pulse) + ')' : 'rgba(255,90,40,' + (0.1 + 0.1 * pulse) + ')';
     ctx.fillRect(a.r * z * 0.6, -w / 2 * z, len * z, w * z);
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,15,20,.7)';
