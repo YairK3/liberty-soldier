@@ -235,7 +235,7 @@ function carryHands(p) {
   if (p.dead) p.carrySwap = null;
   if (held && !G.carryWas) {
     const w = curWeapon();
-    if (w && !w.def.oneHand && p.weapons[2]) { p.carrySwap = p.cur; swapWeapon(2); msg('Sidearm drawn: it fires one-handed', '#ffd23c'); }
+    if (w && !w.def.oneHand && p.weapons[2]?.def.oneHand) { p.carrySwap = p.cur; swapWeapon(2); msg('Sidearm drawn: it fires one-handed', '#ffd23c'); }
   } else if (!held && G.carryWas && p.carrySwap != null) {
     if (p.cur === 2 && p.weapons[p.carrySwap]) swapWeapon(p.carrySwap);
     p.carrySwap = null;

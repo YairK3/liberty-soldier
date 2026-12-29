@@ -64,7 +64,7 @@ const wpyItems = tab => wpyRoster(tab).flatMap(c => c.ids);
 function wpyKind(id) { return PRIMARIES.includes(id) ? 'primary' : SIDEARMS.includes(id) ? 'sidearm' : MELEE[id] ? 'melee' : ARMOUR_BY_ID[id] ? 'armour' : 'nade'; }
 function wpyTabOf(id) { const k = wpyKind(id); return k === 'primary' || k === 'armour' || k === 'melee' ? k : k === 'nade' ? 'throwable' : 'secondary'; }
 function wpyOn(kind) { // what you carry in that slot right now
-  return kind === 'primary' ? primaryId() : kind === 'sidearm' ? sidearmId() : kind === 'melee' ? (MELEE[SAVE.melee] ? SAVE.melee : 'knife') : kind === 'armour' ? armourId() : nadeId();
+  return kind === 'primary' ? primaryId() : kind === 'sidearm' ? sidearmId() : kind === 'melee' ? meleeId() : kind === 'armour' ? armourId() : nadeId();
 }
 const wpyEquipped = id => wpyOn(wpyKind(id)) === id;
 const wpyDef = id => WEAPONS[id] || MELEE[id] || THROWABLES[id] || ARMOUR_BY_ID[id];
@@ -173,6 +173,7 @@ function wpyTraits(id) {
     t.push(WPY_PEN[m.pen] || WPY_PEN[0], 'SILENT TAKEDOWN');
     if (m.knock > 400) t.push('HEAVY KNOCKBACK');
     if (m.stun) t.push('STUN');
+    if (m.traits) t.push(...m.traits); // gear packs (02c)
     return t;
   }
   const d = attDef(id);
@@ -185,6 +186,7 @@ function wpyTraits(id) {
   if (d.spread <= 0.02) t.push('PRECISION');
   if ((d.noise || baseNoise(d)) < 300) t.push('QUIET');
   if (d.heavy) t.push('HEAVY');
+  if (d.traits) t.push(...d.traits); // gear packs (02c)
   return t;
 }
 const wpyTk = f => Math.max(f > 0 ? 1 : 0, clamp(Math.round(f * 10), 0, 10));

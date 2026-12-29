@@ -103,6 +103,8 @@ function msg(text, color) {
 /* ---------- player ---------- */
 function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && isUnlocked(id) ? id : 'rifle'; }
 function sidearmId() { const id = SAVE.sidearm; return SIDEARMS.includes(id) && isUnlocked(id) ? id : 'pistol'; }
+function meleeId() { const id = SAVE.melee; return Object.hasOwn(MELEE, id) && isUnlocked(id) ? id : 'knife'; }
+function meleeHand() { return gearVal('melee', meleeId()); } // what is in his hand now: gear packs may answer 'fists' while a weapon is thrown (02c)
 function nadeId() { if (G.range?.nade) return G.range.nade; const id = SAVE.nade; return THROWABLES[id] && isUnlocked(id) ? id : 'frag'; }
 function hasBooster(id) { return SAVE.booster === id && (!UNLOCK_COST[id] || isUnlocked(id)); } // a locked booster in an edited save does nothing
 function armourId() { const id = SAVE.armour; return ARMOUR_BY_ID[id] && isUnlocked(id) ? id : DEFAULT_ARMOUR; }
@@ -198,8 +200,8 @@ const MELEE_HITS = [];
 function meleeAttack() {
   const p = G.player;
   if (p.dead || p.dropT > 0 || p.meleeT > 0 || G.menu.open) return;
-  const m = MELEE[SAVE.melee] || MELEE.knife;
-  if (m.attack && m.attack(p, m)) return; // gear packs (02c)
+  const hand = meleeHand(); let m = MELEE[hand];
+  { const own = m.attack && m.attack(p, m); if (own === true) return; if (own) m = own; } // gear packs (02c): true = handled itself, an object = the numbers for this swing
   p.meleeT = m.cd; p.swing = 0.2; p.swingSide = -p.swingSide;
   MELEE_HITS.length = 0;
   queryAliens(p.x, p.y, m.range + p.r + ALIEN_REACH); // hit test is d < range + a.r + p.r
@@ -219,11 +221,11 @@ function meleeAttack() {
     const mk = damageAlien(a, m.dmg, dx / d * m.knock, dy / d * m.knock, false, m.pen);
     if (a.hp > 0 && m.stun && mk !== 'bounce') { /* a punch that bounces off armour doesn't daze */ a.stun = Math.max(a.stun || 0, m.stun); a.vx = dx / d * m.knock * 0.4; a.vy = dy / d * m.knock * 0.4; }
     if (m.hit) m.hit(a, p, mk); // gear packs (02c)
-    burst(a.x - dx / d * a.r, a.y - dy / d * a.r, 6, SAVE.melee === 'fists' ? '#fff1c0' : a.d.color, 120, 0.25, 2.5);
+    burst(a.x - dx / d * a.r, a.y - dy / d * a.r, 6, hand === 'fists' ? '#fff1c0' : a.d.color, 120, 0.25, 2.5);
   }
   if (tdN && tdN === MELEE_HITS.length) return; // a clean takedown makes no other sound
-  AU.play(MELEE_HITS.length ? m.sound || (SAVE.melee === 'fists' ? 'punch' : 'slash') : 'swing');
-  if (MELEE_HITS.length) G.shake = Math.max(G.shake, SAVE.melee === 'fists' ? 3 : 2);
+  AU.play(MELEE_HITS.length ? m.sound || (hand === 'fists' ? 'punch' : 'slash') : 'swing');
+  if (MELEE_HITS.length) G.shake = Math.max(G.shake, hand === 'fists' ? 3 : 2);
 }
 
 /* dive: C or Ctrl. 0.45 s forward at 1.6x, then 0.35 s getting up; costs 25% stamina */

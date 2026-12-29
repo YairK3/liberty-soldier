@@ -187,7 +187,7 @@ function tryTakedown(a, p) {
 function takedownTarget() {
   const p = G.player;
   if (!p || p.dead || p.dropT > 0 || p.mech || p.car || p.emp || G.tut) return null;
-  const m = MELEE[SAVE.melee] || MELEE.knife;
+  const m = MELEE[meleeHand()];
   let best = null, bd = 1e9;
   for (const a of G.aliens) {
     if (!canTakedown(a)) continue;

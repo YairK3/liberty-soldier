@@ -201,7 +201,7 @@ function compareGear() {
    missing item never changes the active kit or buys replacement equipment. */
 function currentKit(name) {
   return { name, loadout: SAVE.loadout.slice(), primary: primaryId(), sidearm: sidearmId(),
-    nade: nadeId(), armour: armourId(), melee: SAVE.melee, booster: SAVE.booster, att: attEquipped(primaryId()) };
+    nade: nadeId(), armour: armourId(), melee: meleeId(), booster: SAVE.booster, att: attEquipped(primaryId()) };
 }
 function kitProblem(k) {
   if (!k || !k.name || !Array.isArray(k.loadout) || !k.loadout.length) return 'Choose at least one stratagem';
@@ -209,7 +209,7 @@ function kitProblem(k) {
       !PRIMARIES.includes(k.primary) || !SIDEARMS.includes(k.sidearm) ||
       !Object.hasOwn(THROWABLES, k.nade) || !Object.hasOwn(ARMOUR_BY_ID, k.armour) ||
       !Object.hasOwn(MELEE, k.melee) || !Object.hasOwn(BOOSTERS, k.booster)) return 'Unavailable equipment';
-  if ([...k.loadout, k.primary, k.sidearm, k.nade, k.armour].some(id => !isUnlocked(id))) return 'Locked equipment';
+  if ([...k.loadout, k.primary, k.sidearm, k.nade, k.armour, k.melee].some(id => !isUnlocked(id))) return 'Locked equipment';
   if (!Array.isArray(k.att) || k.att.some(a => !Object.hasOwn(ATTACH, a) || !attUnlocked(k.primary, a)) ||
       new Set(k.att.map(a => ATTACH[a].slot)).size !== k.att.length) return 'Unavailable attachment';
   return '';

@@ -236,7 +236,7 @@ try {
       // endless spare magazines
       w.ammo = 0; const m0 = w.mags; startReload(); for (let i = 0; i < 120; i++) updatePlayer(0.016); o.inf = w.ammo === w.def.mag && w.mags === m0;
       // fires one-handed while carrying
-      o.oneHand = SIDEARMS.every(k => WEAPONS[k].oneHand && WEAPONS[k].inf && AU.names().includes(WEAPONS[k].sound));
+      o.oneHand = SIDEARMS.every(k => (WEAPONS[k].oneHand || WEAPONS[k].both) && WEAPONS[k].inf && AU.names().includes(WEAPONS[k].sound));
       // out of ammo on the primary falls back to the sidearm
       swapWeapon(0); p.weapons[0].ammo = 0; p.weapons[0].mags = 0; p.fireT = 0; mouse.down = true; updatePlayer(0.016); mouse.down = false; o.fallback = p.cur === 2;
       // smoke blocks line of sight; stun grenade stuns; frag in a bug hole seals it, smoke doesn't
@@ -258,7 +258,7 @@ try {
     check(r.drawn && r.back, 'key 3 draws the sidearm fast and puts it away again');
     check(r.burst === 3, 'the Hornet fires a three-round burst per click (' + r.burst + ')');
     check(r.inf, 'sidearm reloads never use up spare magazines');
-    check(r.oneHand, 'every sidearm is one-handed, endless and has its own sound');
+    check(r.oneHand, 'every sidearm is one-handed (or says it needs both hands), endless and has its own sound');
     check(r.fallback, 'an empty primary falls back to the sidearm');
     check(r.losBefore && r.smoke, 'a smoke cloud blocks line of sight');
     check(r.stun, 'a stun grenade stuns a brute');
