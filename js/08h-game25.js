@@ -92,7 +92,7 @@ function g25Ground() { if (g25On()) g25Frame(() => { fx25DrawGround(); sky25Draw
 /* the lights of the frame, then the relit scene. lm = the game's light map (FX.light). False = not handled, multiply as before */
 function g25Light(lm) {
   if (!LIT25.on) return false; SKY25.lm = lm;
-  lit25FromEvents(); if (fx25On()) { fx25Lights(); haz25Lights(); sky25Lights(); }
+  lit25FromEvents(); marks25Lit(); if (fx25On()) { fx25Lights(); haz25Lights(); sky25Lights(); }
   const p = G.player, t = ATM.torch; // the soldier's lamp gives shape to what stands around him; its cone is in the light map
   if (!p.dead && p.dropT <= 0 && t > 0.05) lit25Light(p.x + Math.cos(p.ang) * 14, p.y + Math.sin(p.ang) * 14, d25G(p.x, p.y) + (p.z || 0) + 30, 260, '255,214,164', 0.4 * t * g25Snow(), true);
   l25Scene(); // lava, plants and nests light what stands beside them (08k)
