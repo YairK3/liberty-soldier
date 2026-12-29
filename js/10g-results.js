@@ -61,6 +61,7 @@ const RES_TIPS = [
 ];
 function resTip(why, killer) {
   for (const s of [why, killer]) if (s && s !== 'Out of reinforcements') for (const [re, t] of RES_TIPS) if (re.test(s)) return t;
+  if (G.elite) return 'One life here. Finish the side objective early for a reserve pod, and slip away from fights you can avoid.';
   return 'Reinforcements recharge while you stay alive. After a death, break contact and refill before you push again.';
 }
 /* the mission's best moments, at most n: [{ k, v, sub, pb }]. Records first, then the more telling ones, shown in a fixed order */
