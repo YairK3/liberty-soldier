@@ -489,19 +489,22 @@ void main() {
   /* ---------- the context ---------- */
   const IDENT = [1, 0, 0, 1, 0, 0];
   class Ctx {
-    constructor(t) { this._t = t; this.gl = true; this.canvas = t.isMain ? mainCv : t; this._stack = []; this._px = []; this._subs = []; this._closed = []; this._reset(); }
+    constructor(t) { this._t = t; this.gl = true; this.canvas = t.isMain ? mainCv : t; this._stack = []; this._sn = 0; this._px = []; this._subs = []; this._closed = []; this._reset(); }
     _reset() {
       this.a = 1; this.b = 0; this.c = 0; this.d = 1; this.e = 0; this.f = 0;
       this._ga = 1; this._blend = 0; this._fs = '#000000'; this._fc = [0, 0, 0, 1]; this._fp = null; this._ss = '#000000'; this._sc = [0, 0, 0, 1]; this._sp = null;
       this.lineWidth = 1; this.lineCap = 'butt'; this.lineJoin = 'miter'; this.miterLimit = 10; this._dash = null; this.lineDashOffset = 0;
       this.font = '10px sans-serif'; this.textAlign = 'start'; this.textBaseline = 'alphabetic'; this.imageSmoothingEnabled = true; this.imageSmoothingQuality = 'low';
-      this._clip = null; this._stack.length = 0; this._px.length = 0; this._subs.length = 0; this._closed.length = 0; this._cx = 0; this._cy = 0; this._has = false;
+      this._clip = null; this._sn = 0; this._px.length = 0; this._subs.length = 0; this._closed.length = 0; this._cx = 0; this._cy = 0; this._has = false;
       this.shadowBlur = 0; this.shadowColor = 'rgba(0,0,0,0)'; this.shadowOffsetX = 0; this.shadowOffsetY = 0; this.filter = 'none';
     }
     /* state */
-    save() { this._stack.push([this.a, this.b, this.c, this.d, this.e, this.f, this._ga, this._blend, this._fs, this._fc, this._fp, this._ss, this._sc, this._sp, this.lineWidth, this.lineCap, this.lineJoin, this.miterLimit, this._dash, this.lineDashOffset, this.font, this.textAlign, this.textBaseline, this._clip, this.imageSmoothingEnabled]); }
-    restore() { const s = this._stack.pop(); if (!s) return; this.a = s[0]; this.b = s[1]; this.c = s[2]; this.d = s[3]; this.e = s[4]; this.f = s[5]; this._ga = s[6]; this._blend = s[7]; this._fs = s[8]; this._fc = s[9]; this._fp = s[10]; this._ss = s[11]; this._sc = s[12]; this._sp = s[13];
-      this.lineWidth = s[14]; this.lineCap = s[15]; this.lineJoin = s[16]; this.miterLimit = s[17]; this._dash = s[18]; this.lineDashOffset = s[19]; this.font = s[20]; this.textAlign = s[21]; this.textBaseline = s[22]; this._clip = s[23]; this.imageSmoothingEnabled = s[24]; }
+    save() { // the entries are kept and filled again: a new array each time was a good part of a frame's garbage
+      const q = this._stack[this._sn] || (this._stack[this._sn] = { n: new Float64Array(10), blend: 0, fs: null, fc: null, fp: null, ss: null, sc: null, sp: null, cap: null, join: null, dash: null, font: null, ta: null, tb: null, clip: null, smooth: true }), n = q.n; this._sn++;
+      n[0] = this.a; n[1] = this.b; n[2] = this.c; n[3] = this.d; n[4] = this.e; n[5] = this.f; n[6] = this._ga; n[7] = this.lineWidth; n[8] = this.miterLimit; n[9] = this.lineDashOffset;
+      q.blend = this._blend; q.fs = this._fs; q.fc = this._fc; q.fp = this._fp; q.ss = this._ss; q.sc = this._sc; q.sp = this._sp; q.cap = this.lineCap; q.join = this.lineJoin; q.dash = this._dash; q.font = this.font; q.ta = this.textAlign; q.tb = this.textBaseline; q.clip = this._clip; q.smooth = this.imageSmoothingEnabled; }
+    restore() { if (!this._sn) return; const q = this._stack[--this._sn], n = q.n; this.a = n[0]; this.b = n[1]; this.c = n[2]; this.d = n[3]; this.e = n[4]; this.f = n[5]; this._ga = n[6]; this.lineWidth = n[7]; this.miterLimit = n[8]; this.lineDashOffset = n[9];
+      this._blend = q.blend; this._fs = q.fs; this._fc = q.fc; this._fp = q.fp; this._ss = q.ss; this._sc = q.sc; this._sp = q.sp; this.lineCap = q.cap; this.lineJoin = q.join; this._dash = q.dash; this.font = q.font; this.textAlign = q.ta; this.textBaseline = q.tb; this._clip = q.clip; this.imageSmoothingEnabled = q.smooth; q.fp = q.sp = q.clip = null; }
     get globalAlpha() { return this._ga; } set globalAlpha(v) { if (v >= 0 && v <= 1) this._ga = +v; }
     get globalCompositeOperation() { return BNAME[this._blend]; } set globalCompositeOperation(v) { const b = B[v]; if (b !== undefined) this._blend = b; }
     get fillStyle() { return this._fs; }
@@ -542,10 +545,11 @@ void main() {
       if (!ccw) { if (sw >= T) sw = T; else if (sw < 0) sw = T - ((-sw) % T); } else { if (sw <= -T) sw = -T; else if (sw > 0) sw = -(T - (sw % T)); } // as browsers do it: a start that is past the end wraps to a full turn less the difference
       const rd = Math.max(rx, ry) * this._k(), n = Math.max(2, Math.ceil(Math.abs(sw) * 1.3), Math.min(256, Math.ceil(Math.abs(sw) * Math.sqrt(rd) * 0.85) + 1));
       const cr = rot ? Math.cos(rot) : 1, sr = rot ? Math.sin(rot) : 0, st = sw / n, cs = Math.cos(st), sn = Math.sin(st);
-      let ux = Math.cos(a0), uy = Math.sin(a0);
+      let ux = Math.cos(a0), uy = Math.sin(a0); const P = this._px;
       for (let i = 0; i <= n; i++) {
         const lx = ux * rx, ly = uy * ry, px = x + lx * cr - ly * sr, py = y + lx * sr + ly * cr;
-        if (i === 0) { if (this._has) this._pt(px, py); else this.moveTo(px, py); } else this._pt(px, py);
+        if (i === 0 && !this._has) this.moveTo(px, py); else P.push(this.a * px + this.c * py + this.e, this.b * px + this.d * py + this.f); // _pt, without boxing its numbers
+        if (i === n) { this._cx = px; this._cy = py; }
         const nx = ux * cs - uy * sn; uy = ux * sn + uy * cs; ux = nx;
       }
     }
@@ -938,10 +942,11 @@ void main() {
 
   /* A sprite turned about its middle, for the many small parts drawn per frame (bug legs): the numbers come in X.Q, so nothing is boxed or
      allocated. Q = source x, y, w, h; middle x, y; width, height; cos, sin of its turn. m = the context whose transform places it, c = the one it
-     is drawn on (they differ for shape sprites). h0, h1 as in X.shape, given in Q[10], Q[11] when shape is true. */
-  const Q = X.Q = new Float64Array(12);
+     is drawn on (they differ for shape sprites). h0, h1 as in X.shape, given in Q[10], Q[11] when shape is true. tint: src is drawn in the colour
+     Q[12], Q[13], Q[14] (0-255), as with X.tint. */
+  const Q = X.Q = new Float64Array(15);
   function shapeCol(h, a) { const v = Math.max(-255, Math.min(255, Math.round(h * 255))); return (a << 24 | (v > 0 ? v : 0) << 16 | (v < 0 ? -v : 0) << 8) >>> 0; }
-  X.sprite = function (c, m, src, shape) {
+  X.sprite = function (c, m, src, shape, tint) {
     if (lost) return; const rec = texOf(src); if (!rec || !rec.tex) return;
     const ga = c._ga, t = c._t; if (ga <= 0) return;
     const smp = !c.imageSmoothingEnabled ? SMP.near : rec.mips ? SMP.mip : SMP.lin;
@@ -953,8 +958,8 @@ void main() {
     }
     if (P) { F = P.pkB.f; U = P.pkB.u; I = P.pkB.i; v = P.pkNv; n = P.pkNi; }
     else { add = begin(c); need(4, 6); unit = slotFor(rec, smp); F = VF; U = VU; I = IB; v = nv; n = ni; }
-    const al = (ga * 255 + 0.5) | 0, colL = shape ? shapeCol(Q[10], al) : (al << 24 | al << 16 | al << 8 | al) >>> 0, colR = shape ? shapeCol(Q[11], al) : colL;
-    const info = ((shape ? 5 : 1) | unit << 8 | add) >>> 0, sx = Q[0], sy = Q[1], sw = Q[2], sh = Q[3], w = rec.tw || rec.w, h = rec.th || rec.h, fl = rec.flip;
+    const al = (ga * 255 + 0.5) | 0, colL = shape ? shapeCol(Q[10], al) : tint ? ((ga * 255 + 0.5) << 24 | (Q[14] * ga + 0.5) << 16 | (Q[13] * ga + 0.5) << 8 | (Q[12] * ga + 0.5)) >>> 0 : (al << 24 | al << 16 | al << 8 | al) >>> 0, colR = shape ? shapeCol(Q[11], al) : colL;
+    const info = ((shape ? 5 : 1) | unit << 8 | add | (depOn && X.depthLine != null ? Math.max(1, Math.min(65535, Math.round(X.depthLine) + 8192)) << 16 : 0)) >>> 0, sx = Q[0], sy = Q[1], sw = Q[2], sh = Q[3], w = rec.tw || rec.w, h = rec.th || rec.h, fl = rec.flip;
     let v0 = sy / h, v1 = (sy + sh) / h, b0 = (sy + 0.5) / h, b1 = (sy + sh - 0.5) / h, a0 = (sx + 0.5) / w, a1 = (sx + sw - 0.5) / w; const u0 = sx / w, u1 = (sx + sw) / w;
     if (a0 > a1) a0 = a1 = (a0 + a1) / 2; if (b0 > b1) b0 = b1 = (b0 + b1) / 2;
     if (fl) { v0 = 1 - v0; v1 = 1 - v1; const q = 1 - b0; b0 = 1 - b1; b1 = q; }

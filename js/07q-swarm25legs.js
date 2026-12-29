@@ -16,9 +16,10 @@ function sw25LegSet(k) { // unpack a set's layout once: src rects per segment, r
       o.x[base + n] = o.x[base + bn]; o.y[base + n] = o.y[base + bn]; o.r[base + n] = o.r[base + bn]; } }
   return o;
 }
-/* one segment from (x0,y0,z0) to (x1,y1,z1), world units, into g (the drawing frame of p25y). set 'a' | 'b' | 'c'; seg 0 femur (hip to knee),
+/* one segment from (x0,y0,z0) = P[p..p+2] to (x1,y1,z1) = P[p+3..p+5] (an array, so the numbers aren't boxed), world units, into g (the drawing frame of p25y). set 'a' | 'b' | 'c'; seg 0 femur (hip to knee),
    1 tibia (knee to foot). thick multiplies the baked thickness, which goes with the segment's length (pass the rig's wk). */
-function sw25Leg(g, set, seg, x0, y0, z0, x1, y1, z1, thick) {
+function sw25Leg(g, set, seg, P, p, thick) {
+  const x0 = P[p], y0 = P[p + 1], z0 = P[p + 2], x1 = P[p + 3], y1 = P[p + 4], z1 = P[p + 5];
   let S = SW25L.set[set]; if (!S || S.lay !== SWL25.legs[set]) { if (!SWL25.legs || !SWL25.legs[set]) return false; S = SW25L.set[set] = sw25LegSet(set); }
   const im = pimg(S.name); if (!im) return false;
   const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, L = Math.sqrt(dx * dx + dy * dy + dz * dz); if (L < 1e-3) return true;
@@ -44,7 +45,8 @@ function sw25Leg(g, set, seg, x0, y0, z0, x1, y1, z1, thick) {
 /* its shadow on the ground: a soft strip between the two points' shadows (same sun as the baked body shadow). Strips fade out over
    the joint, so two that meet there add up to one. Fainter where the segment is high above the ground. */
 const SW25SX = SW25SUN[0], SW25SY = SW25SUN[1];
-function sw25LegShadow(g, x0, y0, z0, x1, y1, z1, thick) {
+function sw25LegShadow(g, P, p, thick) {
+  const x0 = P[p], y0 = P[p + 1], z0 = P[p + 2], x1 = P[p + 3], y1 = P[p + 4], z1 = P[p + 5];
   let c = SW25L.sh; if (!c) { c = SW25L.sh = document.createElement('canvas'); c.width = 64; c.height = 16; const q = c.getContext('2d'), I = q.createImageData(64, 16);
     for (let y = 0; y < 16; y++) for (let x = 0; x < 64; x++) { const u = Math.min(1, Math.min(x + 0.5, 63.5 - x) / 16), t = Math.max(0, 1 - Math.abs(y - 7.5) / 7.5), n = (y * 64 + x) * 4; I.data[n] = 5; I.data[n + 1] = 4; I.data[n + 2] = 8; I.data[n + 3] = 255 * u * t * t * (3 - 2 * t); }
     q.putImageData(I, 0, 0); }

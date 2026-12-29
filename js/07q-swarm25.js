@@ -136,9 +136,9 @@ function sw25Pose(a, T, R, ox, oy, oz, mode, s) {
 }
 function sw25LegOne(g, T, i) {
   const P = SW25P, p = i * 9, th = T.wk[i >> 1], near = SW25K[i] >= 0.2;
-  if (near) sw25Leg(g, T.legs, 0, P[p], P[p + 1], P[p + 2], P[p + 3], P[p + 4], P[p + 5], th);
-  sw25Leg(g, T.legs, 1, P[p + 3], P[p + 4], P[p + 5], P[p + 6], P[p + 7], P[p + 8], th);
-  if (!near) sw25Leg(g, T.legs, 0, P[p], P[p + 1], P[p + 2], P[p + 3], P[p + 4], P[p + 5], th);
+  if (near) sw25Leg(g, T.legs, 0, P, p, th);
+  sw25Leg(g, T.legs, 1, P, p + 3, th);
+  if (!near) sw25Leg(g, T.legs, 0, P, p, th);
 }
 /* one atlas cell with its ground point at the drawing-frame point (x, y); cut = drawing-frame distance below that point where
    the sprite is cut off (a bug climbing out of the ground), null = whole */
@@ -205,7 +205,7 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   const hz = Math.max(0, oz), sx = gx + hz * SW25SUN[0], syy = p25y(gy + hz * SW25SUN[1], 0), sa = (leap ? 0.65 : 1) * s;
   if (L.s) { const im = pimg(N.s), W = L.s.w * R; if (S.jp >= 0) { g.globalAlpha = ga0 * sa * (1 - S.k); sw25Cell(g, im, L.s, S.jp, 8, W, sx, syy, null, null); } g.globalAlpha = ga0 * sa * (S.jp >= 0 ? S.k : 1); sw25Cell(g, im, L.s, S.j, 8, W, sx, syy, null, null); }
   g.globalAlpha = ga0 * (s < 1 ? s : 1); const P = SW25P;
-  if (!far && typeof sw25LegShadow === 'function') for (let i = 0; i < 54; i += 9) { const th = T.wk[i / 18 | 0]; sw25LegShadow(g, P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4], P[i + 5], th, T.legs, 0); sw25LegShadow(g, P[i + 3], P[i + 4], P[i + 5], P[i + 6], P[i + 7], P[i + 8], th, T.legs, 1); }
+  if (!far && typeof sw25LegShadow === 'function') for (let i = 0; i < 54; i += 9) { const th = T.wk[i / 18 | 0]; sw25LegShadow(g, P, i, th); sw25LegShadow(g, P, i + 3, th); }
   g.globalAlpha = ga0; S.dt = 0; /* the body pass of this frame poses the same legs again without moving on */ return true; }
   const O = SW25O, near = SW25Q.near; g.globalAlpha = ga0 * (s < 1 ? s : 1);
   SW25NH.on = s === 1 && ga0 > 0.4 && typeof lit25Shape === 'function' && LIT25.on; // whole and not cloaked: its shape goes along, in the same order as the colour
