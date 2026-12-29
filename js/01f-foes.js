@@ -65,7 +65,7 @@
   const one = s => { play(s); };
   AU.def({ foetell: one, foeact: one, foestep: s => { play(s, .08); }, foebig: s => { play(s, .06); }, foevoice: s => { play(s, .1); }, foealert: s => { play(s, .08); }, foehurt: s => { play(s, .1); }, foecall: s => { play(s, .03); } });
   AU.family({ foetell: 'tell', foeact: 'call', foestep: 'step', foebig: 'tread', foevoice: 'voice', foealert: 'voice', foehurt: 'voice', foecall: 'warn' });
-  Object.assign(AU.mix.families, { tell: { prio: 2.6, cap: 5, range: 1500, near: 380, bus: 'warn', gain: .85 }, tread: { prio: 1.7, cap: 5, range: 1700, near: 240, bus: 'fx' } });
+  Object.assign(AU.mix.families, { tell: { prio: 2.6, cap: 5, range: 1500, near: 380, bus: 'warn', gain: 1.15 }, tread: { prio: 1.7, cap: 5, range: 1700, near: 240, bus: 'fx' } });
   AU.prio({ foealert: 1.6, foehurt: 1, foecall: 3 }); AU.range({ foecall: 4200, foeact: 1500, foevoice: 1150 }); AU.gain({ foecall: 1 });
   AU.gap({ foetell: .05, foeact: .03, foestep: .05, foebig: .07, foevoice: .12, foealert: .3, foehurt: .09, foecall: .5 });
   const start = (n, s, a) => AU.play(n, s, a.x, a.y);
@@ -108,7 +108,7 @@
     fabpress: () => K.smp('fo_fab_press', .45, rnd(.93, 1.07)), dropship: () => K.smp('fo_ma_drop', .65, rnd(.97, 1.03)),
     bugcall: () => called(BUGCALL), machinecall: () => called(MACHCALL),
   });
-  AU.prio({ rumble: 2.4 });
+  AU.prio({ rumble: 2.4 }); AU.gain({ spinup: 1.3 });
   const BUGCALL = ['bugcall', .55, 1], MACHCALL = ['ma_call', .5, 1]; let callT = 0;
   function called(s) { const c = G.calls && G.calls.caller; if (!c || !K.has('fo_' + s[0])) return false; callT = AU.ctx.currentTime + 1.5; start('foecall', s, c); } // comes from the caller, so you can hear where it is
 
@@ -134,8 +134,8 @@
     if (first) { a._fa = !!a.aggro; a._ft = a.atkT || 0; a._fd = Math.random() * 40; a._fv = now + rnd(1, 5); if (!far && a.emerge > 0 && !p.mach && now > hatchT) { hatchT = now + .22; start('foevoice', HATCH, a); } return; }
     if (far) { a._fa = !!a.aggro; return; }
     if (s !== was) {
-      const e = p.on && p.on[s]; if (e) tell(e, a, now);
-      if (a.alpha && was === 7) start('foeact', PULSE, a); // the Cantor's song breaks
+      const e = p.on && p.on[s]; if (a.alpha && was === 7) { start('foeact', PULSE, a); if (e) start('foealert', e, a); } // the Cantor's song breaks, and it stands open
+      else if (e) tell(e, a, now);
       if (was === 2 && s === 0 && a.stun > 0 && p.wind) { if (a.stun > 2.3) start('foeact', CRASH, a); else start('foevoice', p.wind, a); } // ran itself out: winded
     }
     if (a.bite > 0 && !a._fb && !p.mach) start('foeact', BITE, a); a._fb = a.bite > 0;
