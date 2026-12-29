@@ -10,10 +10,11 @@
    A puff's `heat` picks one of 12 burn stages: white-hot, orange with black creases, glowing cracks, plain smoke. */
 const FX25 = {
   N: 2600, P: [], fr: 0, n: 0, live: 0, quads: 0, // pool, search start, number of particles in ORD, last frame's counts
-  nSp: 0, nBn: 0, ORD: new Uint16Array(5200), KEY: new Float32Array(2600),
+  ORD: new Uint16Array(5200), KEY: new Float32Array(5200), // twice N: a particle that ends and is reborn while the list is stepped is in it twice
   em: [], li: [], bl: [], caps: [], wake: [], // ground fires, short lights, blast lights, mushroom caps, smoke columns
   amb: null, // [r, g, b] 0..1: light on smoke; null = from the atmosphere (08c) or LIT25.sunK
   A: null, step: 0, tmp: null, // baked art
+  nSp: 0, // stains on the ground
   lit: new Float32Array(5), xf: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, w: 1280, h: 800 },
 };
 const FX25_CELL = 128, FX25_DIRS = 16, FX25_VAR = 4, FX25_STG = 12, FX25_FLM = 20;
@@ -138,11 +139,11 @@ function fx25BakeSplats() { // four wet stains, from above
 /* ---------- particles ---------- */
 function fx25P(k, x, y, h, vx, vy, vh, life, s0, s1) { // a particle, with every field at its default. h is above the ground at (x, y), kept in gz
   const P = FX25.P, O = FX25.ORD; if (!P.length) for (let i = 0; i < FX25.N; i++) P.push({ on: false, listed: false, x: 0, y: 0, h: 0, vx: 0, vy: 0, vh: 0, t: 0, life: 0, s0: 0, s1: 0, tex: null, cap: null });
-  let i = FX25.fr, n = 0; if (FX25.n >= O.length) return FX25.spare || (FX25.spare = {}); while (P[i].on || P[i].listed) { i = i + 1 === FX25.N ? 0 : i + 1; if (++n >= FX25.N) return FX25.spare || (FX25.spare = {}); } FX25.fr = i + 1 === FX25.N ? 0 : i + 1;
+  let i = FX25.fr, n = 0; while (P[i].on || P[i].listed) { i = i + 1 === FX25.N ? 0 : i + 1; if (++n >= FX25.N) return FX25.spare || (FX25.spare = {}); } FX25.fr = i + 1 === FX25.N ? 0 : i + 1;
   const q = P[i]; q.on = true; q.k = k; q.x = x; q.y = y; q.h = h; q.gz = d25G(x, y); q.vx = vx; q.vy = vy; q.vh = vh; q.t = 0; q.life = life; q.s0 = s0; q.s1 = s1;
   q.r = q.g = q.b = 255; q.a = 1; q.v = (Math.random() * 4) | 0; q.rot = Math.random() * TAU; q.spin = 0; q.drag = 0; q.grav = 0; q.wind = 0; q.rise = 0; q.fin = 0; q.fout = 0.5; q.delay = 0;
   q.heat = 0; q.cool = 1; q.hot = 1; q.str = 0; q.len = 0; q.flick = 0; q.trail = 0; q.tt = 0; q.tex = null; q.cap = null; q.orb = null; q.fill = 0; q.ca = q.cp = q.cr = 0; q.sh = 0; q.ng = false; q.splat = 0; q.lift = 0; q.sx = q.sy = 0; q.flip = Math.random() < 0.5 ? -1 : 1;
-  q.listed = true; O[FX25.n++] = i; return q; // ORD has room to spare: during an update, places of the particles that just ended are only given back at its end
+  q.listed = true; O[FX25.n++] = i; return q;
 }
 function fx25Puff(x, y, h, vx, vy, vh, life, s0, s1, r, g, b, a) { const q = fx25P(FX25_PUFF, x, y, h, vx, vy, vh, life, s0, s1); q.r = r; q.g = g; q.b = b; q.a = a; q.spin = rand(-0.5, 0.5); return q; }
 function fx25Light(x, y, h, r, cr, cg, cb, a, life, sh) { // a short light (muzzle flash, impact)
@@ -156,14 +157,14 @@ function fx25Update(dt) {
   const P = FX25.P, O = FX25.ORD, K = FX25.KEY, wx = G.wind.x, wy = G.wind.y, sy = V25.KY, hz = V25.KZ;
   for (const c of FX25.caps) { c.t += dt; const u = c.t / c.T, e = 1 - Math.exp(-2.1 * u); c.h = c.r * (0.3 + c.up * e); c.R = c.r * (0.2 + 0.5 * e); c.rho = c.r * (0.16 + 0.16 * e); c.w = 5.2 * Math.exp(-1.5 * u); c.x += wx * 0.9 * dt * e; c.y += wy * 0.9 * dt * e; }
   while (FX25.caps.length && FX25.caps[0].t > 9) FX25.caps.shift();
-  let m = 0, ns = 0, nb = 0; const ks = Math.max(1, (FX25.nSp / 500) ** 2), kb = Math.max(1, (FX25.nBn / 32) ** 2); // stains and burnt patches lie for ten seconds and more: when there are very many they all fade faster, so they can't use up the pool and leave the next blast without particles
+  let m = 0, ns = 0; const ks = Math.max(1, (FX25.nSp / 500) ** 2); // stains lie for ten seconds and more: over 500 of them they all fade faster, or they use up the pool and the next blast has no particles
   for (let z = 0; z < FX25.n; z++) { // particles born in this loop are appended and stepped too
     const i = O[z], q = P[i]; if (!q.on) { q.listed = false; continue; }
 
     O[m++] = i;
     if (q.delay > 0) { q.delay -= dt; continue; }
-    q.t += q.k !== FX25_MARK ? dt : dt * (q.tex === 'sp' ? ks : kb); if (q.t >= q.life) { q.on = false; q.listed = false; m--; continue; }
-    if (q.k === FX25_MARK) { if (q.tex === 'sp') ns++; else nb++; continue; } // lies still
+    q.t += q.tex === 'sp' ? dt * ks : dt; if (q.t >= q.life) { q.on = false; q.listed = false; m--; continue; }
+    if (q.k === FX25_MARK) { if (q.tex === 'sp') ns++; continue; } // lies still
     if (q.drag) { const d = Math.exp(-q.drag * dt); q.vx *= d; q.vy *= d; q.vh *= d; }
     if (q.orb) { q.h += q.vh * dt; haz25Orb(q, q.orb); q.rot += q.spin * dt; continue; } // part of a fire whirl (08j-hazard25)
     if (q.cap) { // carried round the rolling ring of a mushroom cap: up through the middle, out over the top, down the outside
@@ -178,7 +179,7 @@ function fx25Update(dt) {
     if (q.trail && q.t < q.life * 0.7 && (q.tt -= dt) <= 0) { q.tt = (q.hot > 0 ? 0.07 : 0.08) * (FX25.n > 700 ? 2 : 1); const f = 1 - q.t / q.life; // smoke, and fire if it burns, left hanging behind a chunk
       const s = fx25Puff(q.x, q.y, q.h, q.vx * 0.12 + rand(-5, 5), q.vy * 0.12 + rand(-5, 5), 8, rand(0.55, 1.05) * (0.5 + f), q.trail * 0.55, q.trail * rand(1.3, 2), 44, 40, 38, 0.5 * f); s.wind = 0.9; s.rise = 14; s.fout = 0.15; s.drag = 1.5; if (q.hot > 0) { s.heat = 0.95; s.cool = rand(0.16, 0.3); s.a = 0.62 * f; } }
   }
-  FX25.n = m; FX25.nSp = ns; FX25.nBn = nb;
+  FX25.n = m; FX25.nSp = ns;
   for (const w of FX25.wake) { w.t += dt; if ((w.n -= dt) > 0) continue; w.n = w.gap; const f = 1 - w.t / w.life, d = Math.random() * w.r * 0.22, a = Math.random() * TAU; // the stem under a cap: hot at first, then only smoke
     const s = fx25Puff(w.x + Math.cos(a) * d, w.y + Math.sin(a) * d, w.r * 0.1, Math.cos(a) * 6, Math.sin(a) * 6, w.r * rand(1, 1.5) * (0.45 + 0.55 * f), rand(1.9, 2.9) * w.L, w.r * rand(0.16, 0.24), w.r * rand(0.4, 0.62), w.cr, w.cg, w.cb, 0.8 * w.a); s.drag = 0.8; s.wind = 0.9; s.rise = 8; s.fin = 0.12; s.fout = 0.3; s.heat = w.heat * f; s.cool = 0.5 + 0.5 * f; s.sh = 0.5; }
   for (let i = FX25.wake.length; i-- > 0;) if (FX25.wake[i].t >= FX25.wake[i].life) FX25.wake.splice(i, 1);
