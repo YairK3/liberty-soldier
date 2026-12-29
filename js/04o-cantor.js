@@ -24,7 +24,7 @@ function cantorStart(w) { // from objStart: every mission
 }
 function cantorMake(a) { // from spawnAlphaPack
   a.r = CANTOR.r; a.vr = CANTOR.vr; a.hp = a.max = a.max * CANTOR.hp * (1 + Math.max(0, lvlScale(G.level) - 5) * 0.06);
-  a.boss = G.miniBoss = { kind: 'cantor', name: 'The Cantor', col: '#ffb048', d: { name: 'The Cantor', col: '#ffb048', r: CANTOR.r }, a, hp: a.hp, max: a.max, ghost: a.max, phase: 1, phases: [0.5],
+  a.boss = G.miniBoss = { kind: 'cantor', parts: [a], name: 'The Cantor', col: '#ffb048', d: { name: 'The Cantor', col: '#ffb048', r: CANTOR.r }, a, hp: a.hp, max: a.max, ghost: a.max, phase: 1, phases: [0.5],
     x: a.x, y: a.y, ang: a.ang, dead: false, deadT: 0, awake: false, stag: 0, stagCd: 0, phaseT: 0, t: 0, flash: 0, hitP: 0, lift: 0, liftTo: 0, wind: 0, chant: 0, need: 0, broke: 0, openT: 0, openMax: 1, n: 0, hurt: cantorHurt };
   return a.boss;
 }
@@ -193,14 +193,15 @@ function cantorPose(a, J) { // from bugJolt: rearing up brings it nearer to a ca
 function cantorLift(a) { return a.boss.kind === 'cantor' ? a.boss.lift * 0.34 : 0; } // 2.5D: body height, in hitbox radii
 function cantorLights(L, E) { // from objLights
   const a = G.alpha, B = a && a.boss; if (!B || a.hp <= 0) return; const s = Math.sin(G.t * 5) * 0.08, c = Math.cos(a.ang), n = Math.sin(a.ang), z = a.r;
-  L(a.x, a.y, B.chant > 0 ? 260 : 150, '255,150,60', (B.chant > 0 ? 0.2 : B.phase > 1 ? 0.13 : 0.07) * (1 + s * 2));
+  L(a.x, a.y, B.chant > 0 ? 260 : 150, '255,150,60', (B.chant > 0 ? 0.2 : B.phase > 1 ? 0.05 : 0.07) * (1 + s * 2));
   if (B.chant > 0) E(a.x + c * z * 1.2, a.y + n * z * 1.2, 30, '255,170,60', 0.3 + s);
 }
+function cantorGlow(a) { const B = a.boss; return B.chant > 0 || a.open || B.phaseT > 0 ? 0.85 : B.phase > 1 ? 0.5 : 0.6; } // its glow mask, how bright
 /* the danger marks leave a hole where a mini-boss stands, so you see it wind up (from coloMarks; true: restore the context after) */
 function miniMask() {
   const B = G.miniBoss, a = B && B.a; if (!a || B.dead || !(a.hp > 0) || !BOSS_Z.some(z => z.own === B)) return false;
   const r = (a.vr || a.r) * SCALE, [x, y] = stealthScr(a.x, a.y); if (x < -r * 2 || y < -r * 2 || x > VW + r * 2 || y > VH + r * 2) return false;
-  ctx.save(); ctx.beginPath(); ctx.rect(-4, -4, VW + 8, VH + 8); if (V25.on) ctx.ellipse(x, y - r * 0.62, r * 1.5, r * 1.35, 0, 0, TAU); else ctx.arc(x, y, r * 1.35, 0, TAU); ctx.clip('evenodd'); return true;
+  ctx.save(); ctx.beginPath(); ctx.rect(-4, -4, VW + 8, VH + 8); if (V25.on) ctx.ellipse(x, y - r * 0.62, r * 1.5, r * 1.35, 0, 0, TAU); else ctx.arc(x, y, r * 1.6, 0, TAU); ctx.clip('evenodd'); return true;
 }
 function cantorSpot(a, f, h) { return [w2sx(a.x + Math.cos(a.ang) * a.r * f), w2sy(a.y + Math.sin(a.ang) * a.r * f, groundZ(a.x, a.y) + (V25.on ? a.r * h : 0))]; }
 /* over the picture, under the HUD (from drawTelegraphs): the song and who follows it, where to shoot, how long it stays open */

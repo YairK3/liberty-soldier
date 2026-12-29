@@ -261,7 +261,7 @@ function sw25Marks(g, a) { // the marks of drawAlienMarks (07-art), standing ove
   const R = a.r, t = a.type, L = SWL25.types[a.boss ? cantorSkin(a) : t], y0 = p25y(a.y, 0), top = p25y(a.y, (L.zmax || 0.6) * R) - R * 0.95;
   if (a.calling > 0) { bar(a.x, top - 14, 44, 1 - a.calling / a.callMax, '#ff9a3a'); g.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; g.font = '700 16px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('!', a.x, top - 18); }
   if (a.stun > 0) { g.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(a.x, y0, R + 5, (R + 5) * P25.sp, 0, 0, TAU); g.stroke(); }
-  if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max) bar(a.x, top - 6, 44, a.hp / a.max, '#ff6b4a');
+  if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max && !a.boss) bar(a.x, top - 6, 44, a.hp / a.max, '#ff6b4a');
   if (t === 'titan') { bar(a.x, top - 14, 140, a.hp / a.max, '#ffb21e'); g.fillStyle = '#ffb21e'; g.font = '700 13px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('BILE TITAN', a.x, top - 20);
     if (a.state === 2 && Math.sin(a.beamA) >= -0.3) sw25Beam(g, a);
   }
@@ -304,9 +304,9 @@ function drawCorpses25(vis) {
 function sw25Glow(E, a) {
   const t = a.boss ? cantorSkin(a) : a.type, L = SWL25.types[t]; if (!P25.on || !L || !L.g || !a.s25 || a.under || a.emerge > 0.3 || !sw25Ok(t)) return false; const im = pimg(sw25Names(t).g); if (!im) return false;
   const S = a.s25, C = L.g.c, W = L.g.w * (a.vr || a.r), j = S.j < 0 ? 0 : S.j, ga = E.globalAlpha, go = E.globalCompositeOperation, x = S.X, y = S.Y;
-  let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1;
+  let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1; if (a.boss) al *= cantorGlow(a);
   E.globalCompositeOperation = 'lighter'; E.globalAlpha = ga * al; sw25Put(E, im, L.g.nm, j, 8, C, x - W / 2, y - L.g.ay * W, W);
-  if (a.d && a.d.rear) { E.globalAlpha = ga * (0.5 + 0.5 * Math.sin(G.t * 6 + (a.leg || 0))); sw25Put(E, im, L.g.nm, j, 8, C, x - W / 2, y - L.g.ay * W, W); } // the weak spot throbs
+  if (a.d && a.d.rear && !a.boss) { E.globalAlpha = ga * (0.5 + 0.5 * Math.sin(G.t * 6 + (a.leg || 0))); sw25Put(E, im, L.g.nm, j, 8, C, x - W / 2, y - L.g.ay * W, W); } // the weak spot throbs
   E.globalAlpha = ga; E.globalCompositeOperation = go; return true;
 }
 /* the glow map in 2.5D (08-fx renderLighting, instead of paintGlowBugs); E has the squashed world transform */

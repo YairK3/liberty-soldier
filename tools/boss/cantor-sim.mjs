@@ -18,7 +18,7 @@ export function cantorFight(o) { // in the page
   SAVE.difficulty = o.diff; SAVE.best = 12; SAVE.primary = L.primary; SAVE.sidearm = L.sidearm; SAVE.armour = L.armour || 'oathline'; SAVE.nade = 'frag'; SAVE.booster = 'vitals'; SAVE.ship = Object.assign({}, L.ship); SAVE.unlocked = Object.keys(UNLOCK_COST).concat(START_UNLOCKED); SAVE.loadout = L.loadout.slice(); SAVE.gfx = 'low'; SAVE.wpn = {}; G.wantTut = false;
   for (const k of ['play', 'loop', 'tune', 'update', 'muffle']) if (AU[k]) AU[k] = () => {};
   startMission(o.level); G.state = 'play'; G.intro = null; window.__manual = true; input.active = false; document.querySelectorAll('#screen').forEach(e => e.classList.add('hidden'));
-  const w = G.world, p = G.player, a = G.alpha, B = G.miniBoss; if (!B) return { error: 'no Cantor on level ' + o.level }; B.parts = [a]; if (o.hp !== 1) a.hp = a.max = B.hp = B.max = B.max * o.hp;
+  const w = G.world, p = G.player, a = G.alpha, B = G.miniBoss; if (!B) return { error: 'no Cantor on level ' + o.level }; if (o.hp !== 1) a.hp = a.max = B.hp = B.max = B.max * o.hp;
   if (o.clean) { for (const n of w.nests) { n.dead = true; for (const h of n.holes) h.dead = true; } w.outposts = []; G.aliens = G.aliens.filter(q => q === a || a.patrol.members.includes(q)); G.patrols = [a.patrol]; }
   let q = null; for (let r = 420; r < 800 && !q; r += 30) for (let k = 0; k < 24 && !q; k++) { const g = k * 0.262, x = a.x + Math.cos(g) * r, y = a.y + Math.sin(g) * r; if (x > 80 && y > 80 && x < w.W - 80 && y < w.H - 80 && freeSpot(x, y, 20)) q = { x, y }; }
   p.x = q.x; p.y = q.y; p.dropT = 0; p.weapons[0] = makeWeapon(primaryId()); p.weapons[2] = makeWeapon(sidearmId()); p.stims = maxStims(); p.nades = maxNades(); G.cam.x = p.x; G.cam.y = p.y; buildActive();

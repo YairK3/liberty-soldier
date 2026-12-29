@@ -265,10 +265,10 @@ function paintGlowBugs(gg, w, vis) {
       gg.save(); gg.translate(a.x, a.y); gg.rotate(a.ang - i / 16 * TAU); gg.globalAlpha = sw; gg.drawImage(c, (i % 4) * M, ((i / 4) | 0) * M, M, M, -S / 2, -S / 2, S, S); gg.restore(); continue; }
     const t = a.boss ? cantorSkin(a) : a.type; if (!swOk(t)) continue;
     const X = SWL.types[t].x, im = pimg('sw-' + t + '-x'), i = pIdx(a.ang), C = X.c, k = t === 'flyer' ? 1 + (a.h || 0) / 260 : a.vr ? a.vr / a.r : 1, S = X.w * a.r * k, th = i / 32 * TAU;
-    let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1;
+    let al = a.stalk && !stalkerSeen(a) ? 0.15 : 0.78 + 0.22 * Math.sin(G.t * 4 + (a.leg || 0)); if (t === 'titan' && a.state >= 1) al = 1; if (a.boss) al *= cantorGlow(a);
     gg.save(); gg.translate(a.x, a.y); gg.rotate(a.ang - th); gg.translate(Math.cos(th) * X.x * a.r * k, Math.sin(th) * X.x * a.r * k); gg.globalAlpha = al;
     gg.drawImage(im, (i & 7) * C, (i >> 3) * C, C, C, -S / 2, -S / 2, S, S);
-    if (a.d && a.d.rear) { gg.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 6 + (a.leg || 0)); gg.drawImage(im, (i & 7) * C, (i >> 3) * C, C, C, -S / 2, -S / 2, S, S); } // the weak spot throbs
+    if (a.d && a.d.rear && !a.boss) { gg.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 6 + (a.leg || 0)); gg.drawImage(im, (i & 7) * C, (i >> 3) * C, C, C, -S / 2, -S / 2, S, S); } // the weak spot throbs
     gg.restore(); }
   gg.globalAlpha = 1; gg.globalCompositeOperation = go;
 }
