@@ -169,7 +169,7 @@ function updateHUD(dt) {
   HUD.set('slot', 'text', 'W' + (p.cur + 1));
   HUD.set('wName', 'text', d.name.toUpperCase());
   HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL[wpn.id] + '</svg>' + attHudTag());
-  if (d.w2) w2Hud(p, wpn, d); else { // charge, heat, tubes or clips (04e-weapons2)
+  if (d.hud) d.hud(p, wpn, d); else if (d.w2) w2Hud(p, wpn, d); else { // charge, heat, tubes or clips (04e-weapons2)
   const reloading = p.reloadT > 0, lowA = wpn.ammo <= d.mag * 0.25;
   HUD.set('roundTxt', 'html', reloading ? '<span class="rl">RELOADING</span>' : '<b class="' + (wpn.ammo === 0 ? 'empty' : lowA ? 'lowa' : '') + '">' + wpn.ammo + '</b><small>/' + d.mag + '</small>');
   { let mp = ''; // spare magazines as pips (a count when there are too many to draw)
@@ -199,7 +199,7 @@ function updateHUD(dt) {
   { let pips = ''; for (let i = 0; i < maxStims(); i++) pips += '<i class="pip' + (i < p.stims ? ' on' : '') + '">' + SMALL.stim + '</i>'; HUD.set('stimTxt', 'html', pips); } // stims as syringe pips
   const other = p.weapons[p.cur === 2 ? p.lastMain : p.cur ? 0 : 1] || (p.cur === 2 ? p.weapons[0] : null), side = p.cur !== 2 && p.weapons[2];
   HUD.set('wAlt', 'html', (other ? '<span><kbd>Q</kbd>' + other.def.short + (other.ammo + other.mags === 0 ? ' <u>EMPTY</u>' : '') + '</span>' : '') + (side ? '<span><kbd>3</kbd>' + side.def.short + '</span>' : '') + '<span><kbd>V</kbd>' + (MELEE[SAVE.melee] || MELEE.knife).short + '</span>');
-  { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 48 48">' + ICON[pk.id] + '</svg>' + (pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : (pk.id === 'pavise' ? 'PAVISE ' : 'SHIELD ') + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
+  { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 48 48">' + ICON[pk.id] + '</svg>' + (pk.def.txt ? pk.def.txt(pk) : pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : (pk.id === 'pavise' ? 'PAVISE ' : 'SHIELD ') + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
   }
 
   // kill streak: kills within 2.5 s of each other chain up
@@ -245,10 +245,7 @@ function updateHUD(dt) {
     obj += poiCard(card); // 06d: shell carry, mast, wreck
     obj += mxText('cards', w, card, pips, ['poi', 'event', 'core']); // 06f
   } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
-  else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stay in the ramp box · 1 s', G.shuttle.board || 0);
-  else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + .99), w.extract.signal || 'The Heron is landing');
-  else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), w.extract.signal || '', 1 - G.extractT / (G.extractMax || 60));
-  else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml(CALLIN_BY_ID.extract.code) + '</span> · 3 waves');
+  else obj += exCards(card); // 06g-exits
   if (ORDERS_ON && SAVE.order && !G.tut && !G.arcade && !isRookie()) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
   if (G.hz) { const hz = HAZARDS[G.hz.k], hx = typeof hazardNote === 'function' ? hazardNote(G.hz) : null, hn = hx ? hx.t : G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + ((hx ? hx.act : G.hz.on > 0 || G.hz.quake > 0) ? ' act' : ''), hz.name.toUpperCase(), '', hn); } // acid rain, fire whirls, geysers: hazardNote (06e)
   obj += frontCard(card);
@@ -314,7 +311,7 @@ function updateHUD(dt) {
   let c = '';
   if (p.dead) c = ''; // countdown and remaining lives on the death recap
   else if (G.oob) c = 'LEAVING MISSION AREA ' + Math.ceil(G.oobT);
-  else if (G.extractT >= 0) c = 'HERON INBOUND ' + fmtTime(G.extractT + 0.99);
+  else if (G.extractT >= 0) c = exBanner();
   HUD.set('center', 'text', c);
 
   if (HUD.mapHeld !== !!keys.Tab) { HUD.mapHeld = !!keys.Tab; $('hud').classList.toggle('map', HUD.mapHeld); }
@@ -538,7 +535,7 @@ function missionBriefHtml(rookie) {
     '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
       mainBrief(objRow) +
       (!nestNeed(w) ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' Nests', 'Seal every hole of a nest with explosives')) +
-      objRow('y', 'extract', 'Extract', 'Call the Heron at the pad and hold for 60 s') +
+      exBrief(objRow) +
     '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + outBrief(objRow) + mxText('brief', w, objRow, null, ['poi', 'event', 'exit', 'core']) +
     '</div>' +
     '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
@@ -1238,7 +1235,7 @@ function showResult(win) {
     win ? { k: 'Samples extracted', sub: (rec.lostC || 0) + ' common · ' + (rec.lostR || 0) + ' rare × ' + earn.mult + ' pay', v: earn.c + earn.r, xh: pills(earn.c, earn.r), smp: 1 }
       : { k: 'Samples lost', sub: 'Half of ' + (rec.lostC || 0) + ' common salvaged · ' + (rec.lostR || 0) + ' rare lost', v: lostS, vc: lostS ? 'down' : '', xh: G.salvage ? pills(G.salvage, 0) : null, smp: 1 },
     ...outRows().map(r => ({ k: r[0], sub: 'Of ' + w.outposts.length + ' installation' + (w.outposts.length > 1 ? 's' : '') + ' on the planet', v: r[1], x: outXp() || null })),
-    ...poiRows().map(r => ({ k: 'Points of interest', sub: r[0] + ' · ' + w.pois.length + ' on the planet', v: r[1] })),
+    ...poiRows().map(r => ({ k: 'Points of interest', sub: r[0] + ' · ' + (w.pois.length + (w.sites || []).length) + ' on the planet', v: r[1] })),
     { k: 'Mission time', sub: win && !G.daily ? 'Gold under ' + fmtTime(gold) + ' with no deaths' : 'Destroyer window ' + fmtTime(missionLimit()), v: Math.round(G.clock || 0), time: 1, x: x.medal || null },
     { k: 'Difficulty', sub: DIFFS[di].name + ((G.mods || []).length ? ' · ' + G.mods.map(id => modById(id) ? modById(id).name : id).join(', ') : ''), xh: '×' + x.scale, cls: 'mult' },
     { k: 'Stealth bonus', sub: 'Quiet objectives ' + quiet + ' · silent kills ' + (G.takedowns || 0) + ' · calls stopped ' + (G.interruptions || 0), x: G.stealthXP || 0, tip: 'Quiet objectives, silent kills and stopped calls. Not scaled by difficulty.' },

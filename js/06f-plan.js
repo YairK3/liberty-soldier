@@ -16,14 +16,20 @@
      done(w), done3(w), win(w)  'main': finished?; progress 0..3; debug: finish it now
      interact(w, p)             E pressed; true = used
      carried(w)                 the thing in the soldier's hands, or null (it needs .carried, .x, .y, .cool, .dropped)
+     carryUse(w, p)             E pressed with full hands, before the thing is put down; true = used
      bullet(w, b), blast(w, x, y, r, dmg)  a non-enemy round at (b.x, b.y): true = stopped; any explosion
      foeBullet(w, b)            an enemy round: true = stopped
      kill(w, a)                 an enemy died
+     jam(w, p)                  why call-ins are down for the soldier now (a short sentence), or nothing
+     busy(w)                    true during an active defence of yours: no surprise event starts or runs down its clock (06g-events)
      cards(w, card, pips), short(w), stat(w), brief(w, objRow), icon(cls, text)   HUD cards, map header, pause tile [label, value], briefing tile, OBJ_ICON key
      points(w, out)             markers: out.push([x, y, colour, label, priority 1-3, tag])
      mini(w, c, k, pulse), tactical(w, c, ox, oy, k, label, pulse)   extra drawing on the two maps
      draw(w, vis), air(w, vis), marks(w), lights(w, L, E)   world under units (use v25Put for anything standing), over units, screen space, light and glow map
+     sky(w, vis)                high in the air: over the rocks too
      sheets(w, L)               2.5D: push the p25 sheet names it needs
+     callin(w, b)               a landed beacon whose stratagem kind is the module's own (b = { c, x, y, ang }); true = handled
+     shot(w)                    'main': zoom floor for a big moment (1 = nothing); in 2.5D first call dirSee(x, y, top, r) for what must be in the picture
      bot(w, p)                  tests/playtest.mjs: { x, y, why, tight?, keep?, use? } or null; use: true = press E there (and type the code) */
 const MX = { all: [], by: {}, siege: [], keepW: null, keepL: null };
 function mxAdd(m) {

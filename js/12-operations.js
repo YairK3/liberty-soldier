@@ -77,7 +77,7 @@ const Arcade = (() => {
     try { startMission(1); } finally { SAVE.mods=mods; }
     const w=G.world, e=w.extract, p=G.player;
     G.aliens.length=G.patrols.length=0;
-    w.terminals.length=w.nests.length=w.samples.length=w.pois.length=0;
+    w.terminals.length=w.nests.length=w.samples.length=w.pois.length=w.sites.length=0;
     for(const k of ['post','tower','blackbox','clutch','roost','optional','radar']) delete w[k];
     G.hz=null; G.storyQ=[]; G.intro=null; G.phase='exfil';
     G.lives=G.maxLives=duo?2:1;

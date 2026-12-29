@@ -389,7 +389,7 @@ function missionMarks() {
   const pad = w.extract;
   if (!inView(pad.x, pad.y, 180)) return;
   ctx.save();
-  const boarding = G.shuttle?.state === 'wait', waiting = G.extractT < 0 && !G.shuttle;
+  const boarding = G.shuttle?.state === 'wait' && !G.shuttle.shut, waiting = G.extractT < 0 && !G.shuttle;
   const x = sx(waiting ? pad.term.x : boarding ? pad.x - 79 : pad.x), y = waiting ? sy(pad.term.x, pad.term.y) : sy(pad.x, pad.y);
   ctx.beginPath();
   if (boarding) ctx.rect(x - 24 * z, y - 20 * z, 48 * z, 40 * z);

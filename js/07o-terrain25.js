@@ -268,7 +268,7 @@ function t25Decals(w, g, m, near, r, m2) { // g: what lies on the ground, m, m2:
   if (kit.shadows) kit.shadows(w, g, near);
   const soft = (x, y, rx, ry, a) => { const q = g.createRadialGradient(0, 0, 0.45, 0, 0, 1); q.addColorStop(0, 'rgba(5,4,4,' + a + ')'); q.addColorStop(1, 'rgba(5,4,4,0)'); g.save(); g.translate(x, y); g.scale(rx, ry); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
   for (const t of w.terminals) if (near(t.x, t.y, 90)) soft(t.x + 8, t.y - 3, 74, 70, 0.6);
-  { const e = w.extract; if (near(e.x, e.y, 170)) soft(e.x + 9, e.y - 4, 150, 146, 0.6); if (e.term && near(e.term.x, e.term.y, 30)) soft(e.term.x + 4, e.term.y - 1, 22, 18, 0.6); }
+  for (const e of w.pads || [w.extract]) { if (near(e.x, e.y, 170)) soft(e.x + 9, e.y - 4, 150, 146, 0.6); if (e.term && near(e.term.x, e.term.y, 30)) soft(e.term.x + 4, e.term.y - 1, 22, 18, 0.6); }
   for (const p of w.props) if (near(p.x, p.y, 70)) soft(p.x + 7, p.y - 3, p.kind === 'bunker' ? 58 : 34, p.kind === 'bunker' ? 48 : 24, 0.55);
   if (w.scars) for (const s of w.scars) if (near(s.x, s.y, s.r * 1.6)) t25Scar(w, g, s);
 }
