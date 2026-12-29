@@ -161,7 +161,8 @@ try {
   });
   console.log('Cantor charge, open core, second phase, dodge, rewards and retry passed');
   const jumps = await page.evaluate(()=>{
-    const before={level:G.level, faction:G.faction, diff:G.diff}, random=Math.random, jumps=[];
+    const before={level:G.level, faction:G.faction, diff:G.diff}, random=Math.random, jumps=[], mix=specialMix;
+    specialMix=()=>{}; // the planned special enemies differ per mission on purpose (SPECIAL_PLAN); this checks the regular mix under them
     try {
       for(const faction of ['bugs','tithe'])for(const diff of DIFFS){
         G.diff=diff;G.faction=faction;
@@ -183,7 +184,7 @@ try {
         jumps.push([faction,diff.name,at,max/100]);
       }
       return jumps;
-    } finally {Math.random=random;Object.assign(G,before);}
+    } finally {Math.random=random;specialMix=mix;Object.assign(G,before);}
   });
   console.log('Largest adjacent planet jumps in heavy share [faction, tier, level, percentage points]',jumps);
 } finally {await close();}

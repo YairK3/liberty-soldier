@@ -112,6 +112,7 @@ jobs:
           failed=""
           for t in \
             gear \
+            balance \
             combat \
             controls \
             graphics \
