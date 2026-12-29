@@ -206,9 +206,6 @@ function codeStr(c) { return c.split('').map(k => ARW[k]).join(''); }
 function recoverSampleDrops(p) {
   for (let i = G.sampleDrops.length - 1; i >= 0; i--) { const sd = G.sampleDrops[i]; if (d2(p.x, p.y, sd.x, sd.y) < 28 * 28) { G.carried.c += sd.c; G.carried.r += sd.r; G.sampleDrops.splice(i, 1); msg('Samples recovered', '#7dff8a'); AU.play('pickup'); } }
 }
-function expireMessages(dt) {
-  if (G.msgs) for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) { G.msgs.splice(i, 1); G.msgDirty = true; } }
-}
 function updateMission(dt) {
   if (G.range) return rangeTick(dt);
   const w = G.world, p = G.player;
@@ -304,7 +301,7 @@ function updateMission(dt) {
   else G.oobT = 10;
   if (G.overT > 0) { G.overT -= dt; if (G.overT <= 0) endMission(); }
   // story lines (queued 1.8 s after progress, on the game clock so a pause doesn't lose them)
-  if (G.storyQ && G.storyQ.length && G.storyQ[0].at <= G.time) msg(G.storyQ.shift().t, '#9ad8ff');
+  if (G.storyQ && G.storyQ.length && G.storyQ[0].at <= G.time) msg(G.storyQ.shift().t, '#9ad8ff', 'story');
   campaignReserve();
   if (G.optDone && !G.detected && !G.tut) G.quietOptional = true;
   // messages expire

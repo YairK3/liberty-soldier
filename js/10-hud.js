@@ -24,15 +24,7 @@ const HUD = (() => {
 
 /* objective cards: update the cards in place (matched by title) instead of rewriting the list, so a ticking timer
    doesn't restart every card's fade-in animation (that made the lower cards flash and look see-through) */
-let cardsHtml = null;
-function setCards(html) {
-  if (html === cardsHtml) return;
-  cardsHtml = html; html = promptText(html);
-  const box = $('objectives'), t = document.createElement('template'); t.innerHTML = html;
-  const nw = [...t.content.children], old = [...box.children], title = el => (el.querySelector('span') || el).textContent;
-  if (nw.length !== old.length || nw.some((el, i) => title(el) !== title(old[i]))) { box.replaceChildren(...nw); return; }
-  nw.forEach((el, i) => { const o = old[i]; if (o.className !== el.className) o.className = el.className; if (o.innerHTML !== el.innerHTML) o.innerHTML = el.innerHTML; });
-}
+let cardsHtml = null; // setCards: 10h-alerts.js
 /* ---------- icons (inline SVG, drawn for this game) ---------- */
 const ARROW_SVG = '<path d="M6 .5 11.5 6.5H8.2V11.5H3.8V6.5H.5Z"/>';
 function arrowsHtml(code, typed, dim) {
@@ -141,11 +133,6 @@ function updateHUD(dt) {
   statusHud(p, dt);
   panelWeapon(p, dt); // bottom-left weapon and health panel (10a-panels)
 
-  // kill streak: kills within 2.5 s of each other chain up
-  if (G.kills > (HUD.kills | 0)) { const n = G.kills - (HUD.kills | 0); HUD.streak = (HUD.streakT > 0 ? HUD.streak : 0) + n; HUD.streakT = 2.5; if (HUD.streak >= 3) { const el = $('streak'); el.innerHTML = '<b>×' + HUD.streak + '</b> KILL STREAK'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
-  HUD.kills = G.kills;
-  if (HUD.streakT > 0) { HUD.streakT -= dt; if (HUD.streakT <= 0) $('streak').classList.remove('pop'); }
-
   // tutorial box
   if (G.tut) {
     const st = TUT_STEPS[G.tut.i];
@@ -156,44 +143,10 @@ function updateHUD(dt) {
     P.err = Math.max(0, P.err - dt);
     HUD.set('term', 'html', '<div class="term-h">' + (P.t.head || 'UPLINK ' + P.t.label) + ' · ENTER CODE</div><div class="term-c">' + arrowsHtml(P.t.code, P.input) + '</div><div class="term-f">' + (BIND.pad ? 'D-pad · B to close' : '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd> · <kbd>Esc</kbd> close') + '</div>');
   }
-  HUD.set('bark', 'text', G.bark && G.bark.t > 0 ? '\u201C' + G.bark.text + '\u201D' : '');
   HUD.set('term', 'cls', G.termPanel ? (G.termPanel.err > 0 ? 'err' : '') : 'hidden');
   HUD.set('tut', 'cls', !G.tut ? 'hidden' : TUT_STEPS[G.tut.i].big ? 'big' : '');
 
-  // mission info (top right, under the minimap) and objective cards
-  const lim = missionLimit(), left = Math.max(0, lim - (G.clock || 0)); // destroyer countdown (shorter on Blitz and Eradication maps)
-  HUD.set('mission', 'html', '<b>' + w.name.toUpperCase() + '</b> · M' + G.level + ' · ' + w.pal.name.toUpperCase() + ' · <b class="fac" style="color:' + facInfo(w.faction).col + '">' + facInfo(w.faction).short + '</b>' +
-    '<span class="' + (G.departed || left < 180 ? 'late' : '') + '"><small>DESTROYER</small>' + (G.departed ? 'LEFT ORBIT' : fmtTime(Math.ceil(left))) + '</span>' +
-    '<i class="tbar"><u style="width:' + (left / lim * 100).toFixed(1) + '%"></u></i>' +
-    '<em>' + SKULL + G.kills + (G.lives != null ? ' <svg viewBox="0 0 48 48">' + ICON.reinforce + '</svg>' + (G.departed || G.lives === 0 ? 'FINAL LIFE' : G.lives) : '') + '</em>');
-  const done = doneCount(), nl = nestsLeft();
-  let obj = '';
-  // a card: diamond, text, count, optional sub line and progress bar (0..1)
-  const card = (cls, text, cnt, sub, f) => '<div class="oc ' + cls + '">' + objIcon(ocIcon(cls, text)) + '<span>' + text + '</span>' + (cnt ? '<b>' + cnt + '</b>' : '') + (sub ? '<small>' + sub + '</small>' : '') + (f != null ? '<q><u style="width:' + (clamp(f, 0, 1) * 100).toFixed(1) + '%"></u></q>' : '') + '</div>';
-  const pips = (n, of) => { let h = '<span class="opips">'; for (let i = 0; i < of; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h + '</span>'; };
-  if (G.arcade) obj += Arcade.cards(card);
-  if (G.arcade && G.arcade.prep > 0) { /* the pad link replaces campaign objectives */ }
-  else if (G.phase === 'obj') {
-    obj += mainCards(card, pips);
-    obj += card('o' + (nl === 0 ? ' ok' : '') + (w.nestFree ? ' opt' : ''), 'DESTROY ' + nestWord(w, 2).toUpperCase(), (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
-    if (w.optional === 'tower') obj += card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', G.optDone ? '✔' : '', '');
-    else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', '');
-    else obj += extraOptCard(card);
-    obj += roostCard(card);
-    obj += coloCard(card); // 04i
-    obj += poiCard(card); // 06d: shell carry, mast, wreck
-  } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
-  else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stay in the ramp box · 1 s', G.shuttle.board || 0);
-  else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + .99), w.extract.signal || 'The Heron is landing');
-  else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), w.extract.signal || '', 1 - G.extractT / (G.extractMax || 60));
-  else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml(CALLIN_BY_ID.extract.code) + '</span> · 3 waves');
-  if (ORDERS_ON && SAVE.order && !G.tut && !G.arcade && !isRookie()) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
-  if (G.hz) { const hz = HAZARDS[G.hz.k], hx = typeof hazardNote === 'function' ? hazardNote(G.hz) : null, hn = hx ? hx.t : G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + ((hx ? hx.act : G.hz.on > 0 || G.hz.quake > 0) ? ' act' : ''), hz.name.toUpperCase(), '', hn); } // acid rain, fire whirls, geysers: hazardNote (06e)
-  obj += frontCard(card);
-  obj += envCard(card); // time of day and weather (08b-daynight)
-  if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Recover dropped samples' : '');
-  if ((G.breachBanner || 0) > 0) obj = card('o act', G.breachName || 'BUG BREACH', '') + obj;
-  setCards(obj);
+  alertsHud(dt); // planet block, objective cards, messages, banners, streak (10h-alerts)
   // Keep the compass at native pixel density. Limit label layout and
   // rasterization to 30 Hz under load, independent of simulation hitstop.
   const now = performance.now();
@@ -202,27 +155,7 @@ function updateHUD(dt) {
     nextCompass = now + 32;
   }
 
-  // messages
-  if (G.msgDirty) {
-    G.msgDirty = false;
-    const box = $('msg'), live = G.msgs || [];
-    for (const el of [...box.children]) if (!el.classList.contains('out') && !live.includes(el._m)) { el.classList.add('out'); setTimeout(() => el.remove(), 320); }
-    for (const m of live) {
-      if (!m.el || !m.el.isConnected) {
-        const el = document.createElement('div'); el.style.color = m.color; el._m = m; m.el = el;
-        el.classList.toggle('urgent', !!m.priority); el.style.order = -m.priority; box.appendChild(el);
-      }
-      if (m.count !== m.shown) { m.shown = m.count; m.el.innerHTML = promptText(m.text) + (m.count > 1 ? ' ×' + m.count : ''); }
-    }
-  }
-
   panelStrat(p, dt); // top-left stratagem panel (10a-panels)
-  // center banner
-  let c = '';
-  if (p.dead) c = ''; // countdown and remaining lives on the death recap
-  else if (G.oob) c = 'LEAVING MISSION AREA ' + Math.ceil(G.oobT);
-  else if (G.extractT >= 0) c = 'HERON INBOUND ' + fmtTime(G.extractT + 0.99);
-  HUD.set('center', 'text', c);
 
   if (HUD.mapHeld !== !!keys.Tab) { HUD.mapHeld = !!keys.Tab; $('hud').classList.toggle('map', HUD.mapHeld); }
   miniT -= dt;

@@ -381,6 +381,7 @@ function statusHud(p, dt) {
     if (SAVE.controls.alerts) {
       const a = G.calls?.caller;
       if (a && a.hp > 0 && a.calling > 0) threats.push('CALL ' + a.calling.toFixed(1) + 's');
+      if (TERR.exposed && G.hz?.on > 0 && G.extractT >= 0) threats.push('ACID RAIN · COVER'); // no strip for it during extraction
       if (G.stat.fire > 0 || G.stat.bile > 0 || G.stat.gas > 0) threats.push((G.stat.fire > 0 ? 'FIRE' : G.stat.gas > 0 ? 'GAS' : 'BILE') + ' · MOVE');
       else for (const a of G.aliens) {
         if (a.hp <= 0 || a.stun > 0) continue;
@@ -396,9 +397,9 @@ function statusHud(p, dt) {
       if (p.mech.hp < p.mech.maxHp * 0.3) threats.unshift('HULL CRITICAL');
     } else if (p.car?.hp < ROVER.hp * 0.3) threats.unshift('ROVER CRITICAL');
     else if (mouse.focus) labels.push('Focus');
-    top = threats.join('  /  '); state = labels.join('  •  ');
-  } else if (G.result === 'lose' && G.failWhy) top = G.failWhy;
-  HUD.set('threatNote', 'text', top);
+    top = threats.slice(0, 3).map(t => '<b' + (/^LOW HP/.test(t) ? ' class="hp"' : '') + '>' + t + '</b>').join(''); state = labels.join('  •  ');
+  }
+  HUD.set('threatNote', 'html', top);
   HUD.set('conditionNote','text',state);
 }
 /* Local clearance. Terrain uses the same contact radii as pushOut. The extra
