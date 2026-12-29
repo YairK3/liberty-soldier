@@ -6,7 +6,7 @@ import {mkdir} from 'node:fs/promises';
 const shotDir=process.env.SHOTS;
 if(shotDir)await mkdir(shotDir,{recursive:true});
 const shot=async(p,name)=>{if(shotDir)await p.screenshot({path:shotDir+'/'+name+'.jpg',quality:88})};
-const {page:h,open,close}=await game({freeze:true,seed:2804,init:()=>localStorage.setItem('liberty.guide.seen','1')});
+const {page:h,open,close}=await game({freeze:true,seed:2804,init:()=>{localStorage.setItem('liberty.guide.seen','1');if(!localStorage.getItem('hive_drop_v1'))localStorage.setItem('hive_drop_v1','{"diffSet":true,"tutDone":true}');}});
 const btn=async(p,s)=>p.locator('#'+s).click({timeout:6000});
 const wait=async(p,fn)=>p.waitForFunction(fn,null,{timeout:9000});
 const personal=()=>h.evaluate(()=>JSON.stringify([SAVE.xp,SAVE.samples,SAVE.kills,SAVE.deaths,SAVE.wins,SAVE.level,SAVE.wpn,SAVE.war,SAVE.ship,SAVE.lib,SAVE.mods,SAVE.order,SAVE.daily,localStorage.getItem(SAVE_KEY)]));

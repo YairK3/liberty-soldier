@@ -26,8 +26,8 @@ const SCENES = {
   strat: page => mission(page, level, 200, () => { openMenu(); menuArrow(G.active[0].code[0]); }),
   extract: page => mission(page, level, 200, () => { __g.win(); const e = G.world.extract; __g.tp(e.x + 60, e.y + 120); startExtraction(); }),
   pause: async page => { await mission(page, level); await page.evaluate(() => pauseGame()); },
-  win: async page => { await mission(page, level, 200, () => { G.kills = 143; G.shots = 900; G.hits = 610; G.carried = { c: 14, r: 2 }; G.clock = 640; __g.win(); G.result = 'win'; endMission(); }); await page.waitForTimeout(6000); await page.evaluate(() => showResult.skip && showResult.skip()); },
-  loss: async page => { await mission(page, level, 200, () => { G.kills = 61; G.shots = 500; G.hits = 200; G.carried = { c: 9, r: 0 }; G.clock = 480; G.deaths = 6; G.result = 'lose'; endMission(); }); await page.waitForTimeout(6000); await page.evaluate(() => showResult.skip && showResult.skip()); },
+  win: async page => { await mission(page, level, 200, () => { G.kills = 143; G.shots = 900; G.hits = 610; G.carried = { c: 14, r: 2 }; G.clock = 640; __g.win(); G.result = 'win'; endMission(); }); await page.waitForTimeout(6000); await page.evaluate(() => showResult.skip && !document.querySelector('#resTerm.done') && showResult.skip()); },
+  loss: async page => { await mission(page, level, 200, () => { G.kills = 61; G.shots = 500; G.hits = 200; G.carried = { c: 9, r: 0 }; G.clock = 480; G.deaths = 6; G.result = 'lose'; endMission(); }); await page.waitForTimeout(6000); await page.evaluate(() => showResult.skip && !document.querySelector('#resTerm.done') && showResult.skip()); },
 };
 if (opt('file')) Object.assign(SCENES, (await import(pathToFileURL(resolve(opt('file'))).href)).default(mission, menu));
 await mkdir(out, { recursive: true });
