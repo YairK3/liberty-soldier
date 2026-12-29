@@ -144,7 +144,7 @@ function t25Make(kit) {
     if (T25R.gl) T25R.gl = null;
     const cv = T25R.cv = t25Gpu() ? null : T25R.cv && T25R.cv.getContext('webgl2') && !T25R.cv.getContext('webgl2').isContextLost() ? T25R.cv : document.createElement('canvas'), gl = t25Gpu() ? GLX.gl : cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('no WebGL2');
-    if (T25R.pkGL !== gl) { T25R.pkGL = gl; T25R.pk = GLX.texpack ? TexPack(gl) : null; } const pk = T25R.pk;
+    if (T25R.pkGL !== gl) { T25R.pkGL = gl; T25R.pk = GLX.texpack && (t25Gpu() || !GT_SOFT) ? TexPack(gl) : null; } const pk = T25R.pk;
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, t25FS(kit))); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
@@ -493,8 +493,8 @@ function t25Strips(w, x0, y0, S, lo, hi) {
 }
 
 /* ---------- drawing ---------- */
-function t25Marks(w) { // scorch, craters and prints left since a tile was baked: the tile in view that has waited longest, one a frame
-  let t = null; for (const q of GT.map.values()) if (q.pend && q.used === GT.frame && !(GT.job && GT.job.gpu && GT.job.old === q) && (!t || (q.pend[0].n25 || 0) < (t.pend[0].n25 || 0))) t = q;
+function t25Marks(w) { // scorch, craters and prints left since a tile was baked: the tile in or next to the view that has waited longest, one a frame
+  let t = null; for (const q of GT.map.values()) if (q.pend && q.used >= GT.frame - 1 && !(GT.job && GT.job.gpu && GT.job.old === q) && (!t || (q.pend[0].n25 || 0) < (t.pend[0].n25 || 0))) t = q;
   if (!t) return;
   const g = t.cv.getContext('2d'), k = t.k, x0 = t.tx * GT.S - GT.P, y0 = t.ty * GT.S - GT.P;
   for (const s of t.pend) { g.setTransform(k, 0, 0, k, -x0 * k, -(y0 + t25At(w, s.x, s.y) * T25R.K) * k); t25Scar(w, g, s); }
