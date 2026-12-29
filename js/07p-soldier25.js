@@ -48,7 +48,7 @@ function sol25In(wt) { const A = PL25.at['sol-pistol-' + wt]; return !!(A && PAI
 const SOL25_NEED = ['sol-pistol-', // the other poses only load with a gun that needs them (pl25Use)
   'sol-legs-walk-', 'sol-legs-run-', 'sol-legs-sprint-', 'sol-legs-stand-', 'sol-prone-', 'sol-dead-'];
 function pl25Soldier(p) {
-  const w = curWeapon(), d = w.def, wt = sol25Wt(), gun = sol25Gun(w), swing = p.swing > 0, lie = sol25Lie(p), mg = PL25.meta[gun] || {}, col = armourTrim();
+  const w = gunShown(p), d = w.def, wt = sol25Wt(), gun = sol25Gun(w), swing = p.swing > 0, lie = sol25Lie(p), mg = PL25.meta[gun] || {}, col = armourTrim();
   const body = lie ? 'sol-prone-' + wt : sol25Name('sol-', swing ? 'pistol' : mg.pose || 'rifle', wt), L = sol25Legs(p), legs = sol25Name('sol-legs-', L.g, wt);
   if (!pl25Ok(body, gun) || (!lie && !pl25Ok(legs))) return false;
   if (!PL25.shade) { sol25Laser(p); PL25.solT = G.t; }
@@ -56,15 +56,15 @@ function pl25Soldier(p) {
   const po = feelPose(p), pf = po.f, ps = po.s, pgf = po.gf, pgr = Math.round(po.gr / TAU * 32), ra = (p.ragT > 0 ? p.ragAng : lie ? p.diveA : p.ang) + po.r, pz = po.z, i = pl25Yaw(ra, 32), a = i / 32 * TAU, ca = Math.cos(a), sa = Math.sin(a), P = PL25;
   pl25Begin(p.x + ca * pf - sa * ps, p.y + sa * pf + ca * ps, z + dive + climb + pz); // the pose: recoil, lean, swing (04n-feel)
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) P.fl = 0.4;
-  const rk = d.rate ? clamp((p.fireT - d.rate + 0.06) / 0.06, 0, 1) : 0, kick = rk * (1 + (d.recoil || 1) * 0.4), rl = p.reloadT > 0 ? Math.sin((1 - p.reloadT / (p.reloadMax || d.reload)) * Math.PI) : 0;
+  const kick = gunBody(p, w); // the shoulders' share of the recoil (04n-gun)
   if (lie) { // on his front, the gun ahead of him
     const c = Math.cos(ra), s = Math.sin(ra); P.a = 1; pl25Cell(body, i, 0, 0, 0, col);
-    if (!P.shade && !(p.ragT > 0)) { const gi = (i + pgr + 64) % 32, g = gi / 32 * TAU; pl25Cell(gun, gi, c * 21.5 - Math.cos(g) * (8 + kick), s * 21.5 - Math.sin(g) * (8 + kick), -29); } // it turns about his shoulder, to where he aims
+    if (!P.shade && !(p.ragT > 0)) { const gi = (i + pgr + 64) % 32, g = gi / 32 * TAU; pl25Cell(gun, gi, c * 21.5 - Math.cos(g) * (8 + kick - pgf), s * 21.5 - Math.sin(g) * (8 + kick - pgf), -29); } // it turns about his shoulder, to where he aims
     pl25End(); if (!P.shade) sol25Pack(p, z); return true;
   }
   const ml = moveLegs(p), mlx = -ml.x, mly = -ml.y; // the feet stay put under the lean
   const nL = 16, F = L.g === 'stand' ? 0 : Math.floor(L.ph * 8 + 0.5) % 8, li = F * nL + pl25Yaw(L.a, nL), mL = P.meta[legs], limp = p.inj && p.inj.leg && L.g !== 'stand' ? Math.max(0, Math.sin(L.ph * TAU)) * 1.6 : 0;
-  const bob = (L.g === 'stand' ? Math.sin(G.t * 2) * 0.25 - 0.3 : mL.bob ? mL.bob[F] : 0) - limp, bx = -ca * kick * 0.3, by = -sa * kick * 0.3;
+  const bob = (L.g === 'stand' ? Math.sin(G.t * 2) * 0.25 - 0.3 : mL.bob ? mL.bob[F] : 0) - limp, bx = -ca * kick, by = -sa * kick;
   if (P.shade) { P.a = 0.8; pl25Cell(legs, li, mlx, mly, 0); P.a = 0.75; pl25Cell(body, i, bx, by, bob); pl25End(); sol25Pack(p, z); return true; }
   const front = sa > 0.05, cape = () => { const f = clamp(L.cape + Math.sin(G.t * (3 + L.cape * 3)) * (0.18 + L.cape * 0.14), 0, 4), f0 = Math.floor(f), t = f - f0, n0 = SOL25_CAPE[f0]; if (pl25Ok(n0)) pl25Cell(n0, i, bx, by, bob, col);
     if (t > 0.05 && f0 < 4 && pl25Ok(SOL25_CAPE[f0 + 1])) { const q = P.a; P.a = q * t; P.nh = false; pl25Cell(SOL25_CAPE[f0 + 1], i, bx, by, bob, col); P.a = q; P.nh = true; } };
@@ -74,7 +74,7 @@ function pl25Soldier(p) {
   pl25Cell(legs, li, mlx, mly, 0, col); pl25Cell(body, i, bx, by, bob, col);
   const drawGun = () => { // recoil slides it back into the shoulder, a reload dips it and swings the muzzle off line
     if (swing) { melDrawBlade25(p, bob); return; } // 04n-melee
-    const gi = (i + (rl > 0.1 ? Math.round(rl * 1.6) : 0) + pgr + 64) % 32; pl25Cell(gun, gi, ca * (pgf - kick * 1.6), sa * (pgf - kick * 1.6), bob - rl * 2.6); };
+    gun25(p, w, gun, i, a, pgf, pgr, bob); };
   if (!front) { drawGun(); cape(); pack(); } else drawGun();
   if (p.pack && p.pack.id === 'pavise' && pl25Ok('kit-pavise')) { P.fl = p.pack.hitT > 0 ? 0.6 : 0; if (p.pack.sh > 0) pl25Cell('kit-pavise', i, bx, by, bob, col); P.fl = 0; }
   if (p.pack && p.pack.id === 'jump' && p.jumpT > 0) sol25Flames(a, bob);

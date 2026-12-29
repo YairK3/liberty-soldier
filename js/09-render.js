@@ -637,7 +637,7 @@ function drawPlayer(p) {
   }
   if (p.mech) { drawWalker(p.mech); return; }
   if (p.car) { drawRover(p.car); return; }
-  const w = curWeapon();
+  const w = gunShown(p); // in a swap the old gun first goes down (04n-gun)
   if (pl25Manned(p)) { if (!PL25.shade) drawPlayerMarks(p, w); return; } // 2.5D: drawn with the gun he mans (07p-machines25)
   if (V25.on && pl25Hook(pl25Soldier, p)) { if (!PL25.shade) drawPlayerMarks(p, w); return; } // 2.5D (07p-soldier25)
   // laser sight from the muzzle to the aim point
@@ -713,9 +713,9 @@ function drawPlayer(p) {
   ctx.fillStyle = Math.sin(G.t * 3) > 0.6 ? '#7dff5a' : '#2a5a1a'; ctx.fillRect(-7.5, -5.5, 1.4, 1.4); // radio blink
   { const sw = Math.sin(p.walk * 4) * 3 - p.vx * 0.01; ctx.strokeStyle = '#15171a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-12, -6); ctx.quadraticCurveTo(-18, -10 + sw, -26 + sw, -15); ctx.stroke(); }
   // weapon
-  const rk = w.def.rate ? clamp((p.fireT - w.def.rate + 0.06) / 0.06, 0, 1) : 0; // recoil kick right after a shot
-  const rot = p.reloadT > 0 ? -0.6 * Math.sin((1 - p.reloadT / (p.reloadMax || w.def.reload)) * Math.PI) : p.sprint && sp > 0.5 ? -0.45 : 0; // reload tilt / port arms when sprinting
-  ctx.save(); ctx.translate(-rk * (1.5 + (w.def.recoil || 1) * 0.4), 0); if (rot) { ctx.translate(6, 4); ctx.rotate(rot); ctx.translate(-6, -4); }
+  const rk = gunRk(p, w), PG = feelPose(p); // muzzle flash right after a shot; the gun's own motion (04n-gun)
+  const rot = PG.gr + (GUN.rl > 0 || GUN.low > 0 ? -0.6 * GUN.rl - 0.5 * GUN.low : p.sprint && sp > 0.5 ? -0.45 : 0); // reload tilt / port arms when sprinting
+  ctx.save(); ctx.translate(PG.gf - gunBody(p, w), 0); if (rot) { ctx.translate(6, 4); ctx.rotate(rot); ctx.translate(-6, -4); }
   const side = w.def.side, bx = side ? 14 : 4; // sidearms: a short pistol held out at arm's length
   const long = side ? { revolver: 15, mpistol: 13 }[w.id] || 12 : { rocket: 30, mg: 28, rail: 34, flame: 24, gl: 22, smg: 17, dmr: 31, shotgun: 25, arc: 24 }[w.id] || w.def.long || 24, gh = side ? 4 : w.def.gh || w.id === 'rocket' || w.id === 'gl' ? 7 : w.id === 'dmr' || w.id === 'smg' ? 4 : 5;
   if (side) { ctx.fillStyle = '#22262c'; ctx.fillRect(bx, 4.5, 3.2, 5.5); if (w.id === 'mpistol') { ctx.fillStyle = '#16191e'; ctx.fillRect(bx + 0.4, 9.5, 2.4, 4); } } // grip (and the Hornet's long magazine)

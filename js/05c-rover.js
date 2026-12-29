@@ -310,7 +310,7 @@ function roverGun(p, c, dt) {
       G.shots++;
       muzzleFx(mx, my, a, false, null, 'b'); addLight(mx, my, 170, '255,210,120', 0.05, V25.on ? 0.4 : 1.1);
       { const ea = c.gunA + Math.PI / 2 + rand(-0.4, 0.4); brass(bx, by, ea, 2.8); }
-      G.shake = Math.max(G.shake, 1.2); G.kick.x -= ca * 0.6; G.kick.y -= sa * 0.6; G.bloom = Math.min(10, G.bloom + 0.6);
+      gunMount(c.gunA, 0.7, 1.2); G.bloom = Math.min(10, G.bloom + 0.6);
       AU.play('rovergun');
       recordNoise(480 * (hasModule('scramblers', 3) ? 0.7 : 1), c);
       if (c.heat >= 1) { c.heat = 1; c.hot = g.lock; msg('Gun overheated', '#ff9a3a'); AU.play('roverhot', 0, c.x, c.y); }
