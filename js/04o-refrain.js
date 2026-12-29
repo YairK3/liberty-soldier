@@ -142,10 +142,10 @@ function refrainGround(vis) { // the pulse ring under a singer: its reach, and a
   if (V25.on) for (const a of G.aliens) if (a.type === 'refrain' && a.fan > 0.05 && a.hp > 0 && vis(a.x, a.y, 90)) sw25Hook(refrain25Shade, a, v25Z(a));
   for (const a of G.aliens) { if (a.type !== 'refrain' || a.hp <= 0 || (a.state !== RFS.wind && a.state !== RFS.sing) || !vis(a.x, a.y, RFR.R + 40)) continue;
     const wind = a.state === RFS.wind, f = wind ? 1 - clamp(a.stT / RFR.wind, 0, 1) : 1, R = RFR.R, al = wind ? f : Math.min(1, a.stT / 0.25); ctx.save(); ctx.translate(a.x, a.y + v25Lift(v25Z(a))); ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, R); g.addColorStop(0, `rgba(${RFC},${0.2 * al})`); g.addColorStop(0.7, `rgba(${RFC},${0.05 * al})`); g.addColorStop(1, `rgba(${RFC},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
+    const g = ctx.createRadialGradient(0, 0, 10, 0, 0, R); g.addColorStop(0, `rgba(${RFC},${0.1 * al})`); g.addColorStop(0.7, `rgba(${RFC},${0.04 * al})`); g.addColorStop(1, `rgba(${RFC},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
     ctx.strokeStyle = `rgba(${RFC},${0.55 * al})`; ctx.lineWidth = 2; ctx.setLineDash([16, 12]); ctx.lineDashOffset = -G.t * 26; ctx.beginPath(); ctx.arc(0, 0, wind ? R * (0.25 + 0.75 * f) : R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    if (!wind) for (let k = 0; k < 3; k++) { const u = (RFR.beat - a.beatT) / RFR.beat - k * 0.07; if (u <= 0 || u >= 1) continue; const q = 1 - (1 - u) * (1 - u), r = 14 + (R - 14) * q, n = 40, am = 5 * (1 - u); // three strings of a wave, trembling
-      ctx.strokeStyle = `rgba(${RFC},${(0.75 - k * 0.2) * (1 - u) * al})`; ctx.lineWidth = 4.5 * (1 - u) + 1; ctx.beginPath(); for (let i = 0; i <= n; i++) { const th = i / n * TAU, rr = r + Math.sin(th * 16 + G.t * 30) * am; if (i) ctx.lineTo(Math.cos(th) * rr, Math.sin(th) * rr); else ctx.moveTo(Math.cos(th) * rr, Math.sin(th) * rr); } ctx.stroke(); }
+    if (!wind) for (let k = 0; k < 3; k++) { const u = (RFR.beat - a.beatT) / RFR.beat - k * 0.07; if (u <= 0 || u >= 1) continue; const q = 1 - (1 - u) * (1 - u), r = 14 + (R - 14) * q, n = 96, am = 5 * (1 - u); // three strings of a wave, trembling
+      ctx.strokeStyle = `rgba(${RFC},${(0.75 - k * 0.2) * (1 - u) * al})`; ctx.lineWidth = 2.4 * (1 - u) + 1; ctx.beginPath(); for (let i = 0; i <= n; i++) { const th = i / n * TAU, rr = r + Math.sin(th * 14 + G.t * 30) * am; if (i) ctx.lineTo(Math.cos(th) * rr, Math.sin(th) * rr); else ctx.moveTo(Math.cos(th) * rr, Math.sin(th) * rr); } ctx.stroke(); }
     ctx.restore(); }
 }
 /* one thread: a slack string from the fan to the bug, swinging like a plucked one, with beads of light running along it */
@@ -171,13 +171,13 @@ function refrainAir(vis) {
 function refrainLights(L, E, vis) {
   for (const a of G.aliens) { if (a.hp <= 0) continue;
     if (a.type === 'refrain') { if (!vis(a.x, a.y, 300) || a.emerge > 0) continue; const f = a.fan || 0, pu = a.state === RFS.sing ? 0.75 + 0.25 * Math.sin((RFR.beat - a.beatT) * Math.PI) : 1, y = a.y + v25Lift(v25Z(a) + refrainTopZ(a) * 0.8);
-      L(a.x, a.y, 70 + 200 * f * pu, '255,90,150', 0.35 + 0.65 * f * pu); if (f > 0.05) E(a.x, y, 26 + 34 * f * pu, '255,80,150', 0.5 * f * pu); }
-    else if (a.rfM > 0 && vis(a.x, a.y, 60)) E(a.x, a.y + v25Lift(v25Z(a)), a.r * 1.5, '255,90,160', 0.35); }
+      L(a.x, a.y, 70 + 150 * f * pu, '255,90,150', 0.25 + 0.25 * f * pu); if (f > 0.05) E(a.x, y, 24 + 26 * f * pu, '255,60,140', 0.24 * f * pu); } // low, so the plates themselves stay the brightest thing
+    else if (a.rfM > 0 && vis(a.x, a.y, 60)) E(a.x, a.y + v25Lift(v25Z(a)), a.r * 1.5, '255,90,160', 0.2); }
 }
 /* over everything: its sign and health bar, so it always reads as the one to shoot first, and the words when a song breaks */
 function refrainMarks() {
   ctx.save(); ctx.textAlign = 'center';
-  for (const a of G.aliens) { if (a.type !== 'refrain' || a.hp <= 0 || a.emerge > 0 || !(a.aggro || a.hp < a.max)) continue; const x = w2sx(a.x), y = w2sy(a.y, v25Z(a) + (V25.on ? a.r * 3.1 : 0)) - (V25.on ? 8 : a.r * 2.1 * SCALE + 6); if (x < -40 || y < -20 || x > VW + 40 || y > VH + 60) continue;
+  for (const a of G.aliens) { if (a.type !== 'refrain' || a.hp <= 0 || a.emerge > 0 || !(a.aggro || a.hp < a.max)) continue; const x = w2sx(a.x), y = w2sy(a.y, v25Z(a) + (V25.on ? a.r * 3.5 : 0)) - (V25.on ? 8 : a.r * 2.1 * SCALE + 6); if (x < -40 || y < -20 || x > VW + 40 || y > VH + 60) continue;
     const sing = a.state === RFS.wind || a.state === RFS.sing, w = 46, s = sing ? 1.15 + 0.12 * Math.sin(G.t * 18) : 1;
     ctx.fillStyle = 'rgba(8,12,18,.85)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 7); ctx.fillStyle = '#ff6ea8'; ctx.fillRect(x - w / 2, y, w * clamp(a.hp / a.max, 0, 1), 5);
     ctx.save(); ctx.translate(x, y - 13); ctx.scale(s, s); ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(10, 0); ctx.lineTo(0, 11); ctx.lineTo(-10, 0); ctx.closePath(); ctx.fillStyle = sing ? '#ff6ea8' : 'rgba(14,16,24,.92)'; ctx.fill(); ctx.strokeStyle = sing ? '#fff' : '#ff6ea8'; ctx.lineWidth = 1.8; ctx.stroke(); // a diamond with its fan in it

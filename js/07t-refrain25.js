@@ -10,6 +10,7 @@ if (REFRAIN25) {
   const T = REFRAIN25.top.types; for (let i = 0; i < 5; i++) { const t = 'refrain' + (i || ''); hid(SWL.types, t, i ? Object.assign({}, T.refrain, T[t], { d: undefined }) : T.refrain); hid(SWT, t, T.refrain.rig); if (i) hid(ALIENS, t, ALIENS.refrain); }
   PAINT_SETS.push({ name: 'refrain25', files: (b, w) => P25.on && specialOn(w, 'refrain') ? Object.keys(L).filter(l => L[l].c && (l[0] !== 'n' && l !== 'dn' && l !== 'tn' || typeof lit25Ctx === 'function')).map(l => L[l].nm) : [] });
 }
+{ const ok = pBugOk; pBugOk = t => t === 'refrain' && V25.on ? !!(REFRAIN25 && pimg('sw25-refrain-f')) : ok(t); } // 08-fx asks if a bug glows by itself; in 2.5D the answer must not fetch the top-down sheets
 const REFRAIN_TOP = []; if (REFRAIN25) for (const t in REFRAIN25.top.types) for (const l of 'rfxd') if (REFRAIN25.top.types[t][l]) REFRAIN_TOP.push('sw-' + t + '-' + l);
 function refrainLoad() { if (REFRAIN25 && !V25.on && paintOn() && G.faction !== MACH_ID && specialOn(G.world, 'refrain')) for (const n of REFRAIN_TOP) pimg(n); }
 

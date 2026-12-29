@@ -16,3 +16,5 @@ Rebake:
     python3 -I tools/swarm25/pack-refrain.py /tmp/rf/b25 /tmp/rf/top       # packs both and writes REFRAIN25
 
 `layers=r2,f` bakes only those sheets (the others keep their layout if the folder already holds a bake); `angles=8 ss=1 preview=1 prevdir=<dir>` is a quick look. Always bake into a folder.
+
+Memory: 27.4 MB decoded in 2.5D; the scales that keep it there are `SCALE` in the packer (the tumbling body is stored at 0.7).
