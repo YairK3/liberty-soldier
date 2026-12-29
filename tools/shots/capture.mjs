@@ -154,7 +154,7 @@ for (const [name, sc] of Object.entries(SCENES)) {
     return { p: [p.x | 0, p.y | 0], cam: [G.cam.x | 0, G.cam.y | 0], scale: SCALE, state: G.state, map: [w.W, w.H], bugs: G.aliens.length, hp: p.hp, dead: p.dead };
   }, { sc, hud: HUD });
   if (opt('debug')) console.log(dbg);
-  await shotPage.screenshot({ path: join(out, name + '.png') });
+  await shotPage.screenshot({ path: join(out, name + '.png'), timeout: 180000 });
   console.log(name, ((Date.now() - t0) / 1000).toFixed(1) + 's');
   if (PASSES) { const r = await shotPage.evaluate(passesFrame); console.log('  ' + r.rows.join('\n  ') + '\n  ' + JSON.stringify(r.sum) + '\n  targets MB: ' + r.mem); }
 }
