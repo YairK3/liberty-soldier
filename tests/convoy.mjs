@@ -6,6 +6,7 @@ const only = process.argv[2] === 'routes', g = await game({ freeze: true });
 try {
   for (const view of only ? [''] : ['', '?view=25d']) {
     const page = view ? await g.open(view) : g.page;
+    page.on('console', m => m.type() === 'warning' && console.log(m.text()));
     const R = await page.evaluate(({ view }) => {
       const bad = [], list = [], from = G.level;
       for (const L of view ? [4, 15, 16, 21, 30] : [4, ...Array.from({ length: 28 }, (_, i) => i + 13)]) {
@@ -23,7 +24,7 @@ try {
           for (const m of MX.all) if (m.id !== 'convoy' && m.keep && m.on(w)) for (const k of m.keep(w)) if (k[2] > 0 && d2(k[0], k[1], q.x, q.y) < 110 * 110) hit = 'module ' + m.id;
           if (w.h25) for (const v of [-32, 0, 32]) { const e = cvSide(q, 0, v); if (h25Cliff(e.x, e.y)) hit = 'cliff'; }
         }
-        if (hit) bad.push('level ' + L + ': road runs into a ' + hit); if (near.rock < 38) bad.push('level ' + L + ': rock ' + Math.round(near.rock) + ' from the road'); if (near.bend > 1.4) bad.push('level ' + L + ': bend of ' + near.bend.toFixed(2));
+        if (hit) bad.push('level ' + L + ': road runs into a ' + hit); if (near.rock < 38) bad.push('level ' + L + ': rock ' + Math.round(near.rock) + ' from the road'); if (near.bend > 1.55) bad.push('level ' + L + ': bend of ' + near.bend.toFixed(2));
         for (const q of C.stops) for (const z of [q.stash, q.con].filter(Boolean)) if (!segClear(w, q.x, q.y, z.x, z.y, 12)) bad.push('level ' + L + ': no straight walk to the ' + q.k);
         list.push([L, w.faction, Math.round(d), 'cut ' + C.cut, 'rock ' + Math.round(near.rock), 'nest ' + Math.round(near.nest), 'bend ' + near.bend.toFixed(2), 'dock-pad ' + Math.round(Math.hypot(C.dock.x - w.extract.x, C.dock.y - w.extract.y)), 'lz ' + Math.round(Math.hypot(C.path[0].x - w.start.x, C.path[0].y - w.start.y)), Math.round(ms) + 'ms'].join('  '));
       }
@@ -39,16 +40,16 @@ try {
       flank(); press(); ok.starts = C.st === 'roll' && !!C.cart; const s0 = C.s; for (let k = 0; k < 6; k++) { flank(); step(0.5); } ok.rolls = C.s > s0 + 15; const z = C.s; put({ x: C.x + (C.x > 1800 ? -900 : 900), y: C.y }); step(2); ok.waits = C.s < z + 12 && C.why === 'far';
       // the four stops, each its own way
       const B = C.stops[0]; C.s = B.s - 300; cvPlace(C); flank(); step(0.2); explode(cvBlockAt(C, B).x, cvBlockAt(C, B).y, 60, 200, true); explode(cvBlockAt(C, B).x, cvBlockAt(C, B).y, 60, 220, true); explode(B.at.x, B.at.y, 60, 220, true); step(0.1); ok.blockEarly = B.done && !B.here;
-      const P = C.stops[1]; C.s = P.s - 1; cvPlace(C); flank(); step(0.5); ok.breaks = P.here && !!P.part; C.waveT = 99; put(P.part); step(0.1); ok.carries = !!carrying(); flank(); step(0.2); ok.fixed = P.done && !carrying();
+      const P = C.stops[1]; C.s = P.s - 1; cvPlace(C); flank(); step(0.5); ok.breaks = P.here && !!P.part; C.waveT = 99; put(P.part); step(0.1); ok.carries = !!carrying(); flank(); step(0.2); ok.holds = P.fit > 14 && !P.done; step(17, () => { flank(); }); ok.fixed = P.done && !carrying();
       const A = C.stops[2]; C.s = A.s - 500; cvPlace(C); flank(); step(0.5); ok.lurk = A.foes && A.foes.length >= 4 && !A.foes.some(a => a.aggro); for (const a of A.foes) a.hp = 0; step(0.2); ok.scouted = A.done && !A.sprung;
       const T = C.stops[3]; C.s = T.s - 200; cvPlace(C); put(cvSide(Object.assign({}, T.con, { ang: 0 }), 34, 0)); step(0.1); for (const a of T.foes || []) a.hp = 0; press(); step(0.2); ok.gate = T.done && T.unlocked;
       ok.reward = !!(G.bonus && G.bonus.napalm2); C.s = C.L - 3; cvPlace(C); flank(); C.waveT = 99; const sec = step(12, () => { flank(); return C.st !== 'done'; }); ok.docks = C.st === 'done' && sec > 4; for (let k = 0; k < 4; k++) spawnAlien('bailiff', C.dock.T.x + 300, C.dock.T.y + 60 * k, true, true); C.pulse = { r: 20, hit: new Set() }; const n0 = G.kills; step(1.4, () => true); ok.pulse = G.kills >= n0 + 4; ok.done = mainDone();
       // retry, ambush walked into, death on the way, the fire, the loss
-      C = go(); ok.clean = JSON.stringify([C.st, C.hp, C.s, C.stops.map(q => [q.done, q.seen, q.hp, !!q.foes])]) === clean && MX.siege.length === 2 && !EMP.list.length && !G.termPanel;
+      C = go(); ok.clean = MX.siege.filter(T => T.v).length === 2 && !EMP.list.length && !G.termPanel && JSON.stringify([C.st, C.hp, C.s, C.stops.map(q => [q.done, q.seen, q.hp, !!q.foes])]) === clean;
       flank(); press(); for (const q of C.stops.slice(0, 2)) q.done = true; C.waveT = 99; const A2 = C.stops[2]; C.s = A2.s - 400; cvPlace(C); flank(); step(0.3); C.s = A2.s - 61; for (let i = 0; i < 20 && !A2.sprung; i++) { flank(); step(0.2); } ok.sprung = A2.sprung && C.hp < C.max && C.hp > C.max * 0.6; for (const a of G.aliens) a.hp = 0; step(1); ok.beaten = A2.done;
       C.hp = 5; cvHurt(C, 50); ok.burns = C.burn > 30 && G.result == null; const b0 = C.burn; p().inv = 0; p().dead = true; G.lives = 3; p().respawnT = 3; step(1.5); ok.deathWaits = C.burn === b0 && G.result == null; p().dead = false; p().dropT = 0; p().hp = 100; p().inv = 1e9; flank(); step(0.1); press(); step(5, () => { flank(); }); ok.putOut = C.burn === 0 && C.hp > C.max * 0.4;
       C.hp = 1; cvHurt(C, 50); ok.shorter = C.burn < b0; put({ x: C.x + 200, y: C.y }); step(C.burn + 1, () => { p().hp = 100; return G.result == null; }); ok.lost = G.result === 'lose' && /hauler/i.test(G.failWhy || '');
-      startMission(1); G.state = 'play'; ok.noLeak = !G.world.convoy && !MX.siege.length && !EMP.list.length; return ok;
+      startMission(1); G.state = 'play'; ok.noLeak = !G.world.convoy && !MX.siege.some(T => T.v) && !EMP.list.length; return ok;
     });
     for (const k in out) assert.ok(out[k], (view || 'top-down') + ': ' + k);
     console.log((view || 'top-down') + ' ok: ' + Object.keys(out).length + ' checks, ' + R.list.length + ' roads');

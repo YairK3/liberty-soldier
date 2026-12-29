@@ -110,7 +110,7 @@ function cvDraw(w, vis) {
   for (const q of C.stops) {
     if (q.k === 'block' && !q.done && C.T) { const b = cvBlockAt(C, q); if (vis(b.x, b.y, 120)) { b.q = q; cvShadow(cvBlockArt(b, mach), b); v25Put(cvDrawBlock, b); } }
     if (q.k === 'gate' && vis(q.x, q.y, 260)) { q.py.forEach((c, i) => { c.i = i; c.q = q; cvShadow(cvBake('pyl', 0, cvPylonParts, { r: 26, h: 76, K: 4 }), c); v25Put(cvDrawPylon, c); }); q.con.q = q; v25Put(cvDrawCon, q.con); }
-    if (q.stash && vis(q.stash.x, q.stash.y, 90)) { const s = q.tr || (q.tr = { x: q.stash.x + 26, y: q.stash.y - 30, ang: 0.5 }); cvShadow(cvBake('truck', s.ang, cvWreckParts, { r: 48, h: 30, K: 4 }), s); v25Put(cvDrawTruck, s); if (!q.here || q.part && !q.part.carried) v25Put(cvDrawWheel, q.part || q.stash); }
+    if (q.stash && vis(q.stash.x, q.stash.y, 90)) { const s = q.tr || (q.tr = { x: q.stash.x + 26, y: q.stash.y - 30, ang: 0.5 }); cvShadow(cvBake('truck', s.ang, cvWreckParts, { r: 48, h: 30, K: 4 }), s); v25Put(cvDrawTruck, s); if (!q.here && !q.done || q.part && !q.part.carried) v25Put(cvDrawWheel, q.part || q.stash); }
     if (q.mines && !q.sprung && vis(q.x, q.y, 90)) for (const m of q.mines) { m.off = q.sweep; cvShadow(cvBake('mine', 0, cvMineParts, { r: 12, h: 8, K: 4 }), m, 0.4); v25Put(cvDrawMine, m); }
   }
   if (C.st === 'roll' || C.st === 'idle' || C.st === 'dock' || C.st === 'done') if (vis(C.x, C.y, 160)) { cvShadow(cvHaulerArt(C), C, 0.4); v25Put(cvDrawHauler, C); }
@@ -209,7 +209,7 @@ function cvMarks(w) {
   if (C.st === 'done') { ctx.restore(); return; }
   const u = cvUse(C, p), J = C.job;
   if (cvNear(C, p, 620)) {
-    const [x, y0] = at(C, V25.on ? 96 : 110), y = clamp(y0, 130, VH - 120), hot = C.burn > 0, txt = C.st === 'idle' ? 'HAULER' : C.st === 'dock' ? 'DOCKED' : hot ? 'ON FIRE ' + Math.ceil(C.burn) : { far: 'WAITING FOR YOU', block: 'ROADBLOCK', part: 'TRACK BROKEN', ambush: 'UNDER ATTACK', gate: 'TOLL GATE', leak: 'FUEL LEAK' }[C.why] || (C.hp < C.max * 0.35 ? 'NEEDS REPAIR' : 'HAULER');
+    const [x, y0] = at(C, V25.on ? 96 : 110), y = clamp(y0, 130, VH - 120), hot = C.burn > 0, txt = C.st === 'idle' ? 'HAULER' : C.st === 'dock' ? 'DOCKED' : hot ? 'ON FIRE ' + Math.ceil(C.burn) : { far: 'WAITING FOR YOU', block: 'ROADBLOCK', part: (cvNext(C) || C).fit > 0 ? 'FITTING THE WHEEL ' + Math.ceil(cvNext(C).fit) : 'TRACK BROKEN', ambush: 'UNDER ATTACK', gate: 'TOLL GATE', leak: 'FUEL LEAK' }[C.why] || (C.hp < C.max * 0.35 ? 'NEEDS REPAIR' : 'HAULER');
     dkText(txt, x, y, hot ? 23 : 18, hot || C.why ? (Math.sin(t * 8) > 0 ? '#ff7a4a' : '#ffd0b0') : '#ffe2a0'); if (C.st === 'roll') dkBar(x, y + 7, 92, hot ? C.burn / C.burnMax : C.hp / C.max, hot || C.hp < C.max * 0.35 ? '#ff4a2a' : '#ffb21e');
   }
   for (const q of C.stops) {

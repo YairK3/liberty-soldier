@@ -16,7 +16,7 @@
      C.cart   the gun cart on the tow bar: a normal emplacement (05c) that is moved along every frame, so manning, heat and drawing come free
    Fairness: with the hull at 0 the hauler burns for CONVOY.BURN seconds instead of being lost; the clock and all damage wait while the
    soldier is dead or in his pod, and damage is a third while he is out of reach. Drawing: 06h-convoy-art.js. */
-const CONVOY = { NEAR: 560, V: 15, HP: 3200, BURN: [75, 60, 48, 40], S0: 150, NOSE: 86, CART: 128, DOCKR: 760, NAME: { block: 'ROADBLOCK', part: 'BROKEN TRACK', ambush: 'AMBUSH?', gate: 'TOLL GATE', leak: 'FUEL FIRE' } };
+const CONVOY = { NEAR: 560, V: 12, FIT: 16, HP: 3200, BURN: [75, 60, 48, 40], S0: 150, NOSE: 86, CART: 128, DOCKR: 760, NAME: { block: 'ROADBLOCK', part: 'BROKEN TRACK', ambush: 'AMBUSH?', gate: 'TOLL GATE', leak: 'FUEL FIRE' } };
 
 /* ---------- the road ---------- */
 /* cheapest way over a 40-unit grid from every uplink slot; a rock only costs, and the few in the way are cleared out of the road */
@@ -29,7 +29,7 @@ function cvRoute(w, slots, relax) {
   hard.push([w.start.x, w.start.y, 190], [w.extract.x, w.extract.y, 300]);
   const hit = (x, y) => { for (const q of hard) if (d2(x, y, q[0], q[1]) < q[2] * q[2]) return true; return x < 270 || y < 270 || x > w.W - 270 || y > w.H - 270; };
   for (let i = 0; i < N; i++) { const x = (i % n + 0.5) * S, y = ((i / n | 0) + 0.5) * S; let c = hit(x, y) ? 0 : 1; if (c) for (const r of w.rocks) if (d2(x, y, r.x, r.y) < (r.r + 58) ** 2) c += r.r / 7; cost[i] = c; }
-  const lo = CONVOY.S0 + 2080, hi = CONVOY.S0 + (relax ? 2700 : 2560); let best = null; // rounding the corners off takes about a tenth
+  const lo = CONVOY.S0 + 2260, hi = CONVOY.S0 + (relax ? 2780 : 2640); let best = null; // rounding the corners off takes about a tenth
   for (const s of slots) {
     const D = new Float64Array(N).fill(1e9), P = new Int32Array(N).fill(-1), Len = new Float32Array(N), Q = [], at = (s.x / S | 0) + (s.y / S | 0) * n;
     const push = (i, d) => { let k = Q.length; Q.push([d, i]); while (k) { const u = (k - 1) >> 1; if (Q[u][0] <= Q[k][0]) break; const t = Q[u]; Q[u] = Q[k]; Q[k] = t; k = u; } };
@@ -94,7 +94,7 @@ function cvStart(w) {
   cvIcons(); const C = w.convoy;
   Object.assign(C, { st: 'idle', s: CONVOY.S0, v: 0, why: '', hp: CONVOY.HP, max: CONVOY.HP, burn: 0, burns: 0, burnMax: 0, job: null, flash: 0, t: 0, seen: false, away: false, waveT: 0, idx: 0, calls: 0, dockT: 0, roll: 0, soundT: 0, pullT: 0, stuck: 0, cart: null, cartT: 0, rush: 0, pulse: null, trailT: 0, passed: 0, scanT: 0, farT: 0 });
   cvPose(C, C.s, 50, C);
-  for (const q of C.stops) Object.assign(q, { done: false, seen: false, here: false, t: 0, hp: 420, left: 0, armed: 0, unlocked: false, foes: null, sprung: false, sweep: false, part: null, code: mxCode(q.k === 'gate' ? 5 : 4), head: 'OPEN THE TOLL GATE', label: '', open: 0, fire: 0, cut: null, pyhp: [320, 320], phase: 0 });
+  for (const q of C.stops) Object.assign(q, { done: false, seen: false, here: false, t: 0, hp: 420, left: 0, armed: 0, unlocked: false, foes: null, sprung: false, sweep: false, part: null, fit: 0, code: mxCode(q.k === 'gate' ? 5 : 4), head: 'OPEN THE TOLL GATE', label: '', open: 0, fire: 0, cut: null, pyhp: [320, 320], phase: 0 });
   C.T = [1, -1].map(v => { const T = { x: 0, y: 0, r: 34, max: C.max, dead: true, v, get hp() { return C.hp; }, hurt: d => cvHurt(C, d) }; MX.siege.push(T); return T; });
   cvPlace(C);
 }
@@ -260,8 +260,9 @@ function cvAmbush(C, q, dt, p, alive) {
   q.t += dt; const need = q.left; if (need <= 1 && cvFoes(C, 420) <= 2 || q.t > 45) cvPass(C, q, 'Ambush beaten');
 }
 function cvPart(C, q, dt, p, alive) {
+  if (q.fit > 0) { const b = q.fit; if (!C.away && C.burn <= 0) q.fit -= dt; if ((b / 1.6 | 0) !== (q.fit / 1.6 | 0)) { AU.play('acclip', 0, C.x, C.y); const z = cvSide(C, 44, 36); sparkHit(z.x, z.y, rand(-1, 1), 1, 4, 'a'); } if (q.fit <= 0) { AU.play('spinup', 0, C.x, C.y); cvPass(C, q, 'Track repaired'); } return; }
   const o = q.part; if (o.cool) o.cool = Math.max(0, o.cool - dt);
-  if (o.carried) { o.x = p.x; o.y = p.y; if (cvFlank(C, p.x, p.y) < 40 && alive) { o.carried = false; q.part = null; AU.play('ram', 1, C.x, C.y); AU.play('spinup', 0, C.x, C.y); cvPass(C, q, 'Track repaired'); } return; }
+  if (o.carried) { o.x = p.x; o.y = p.y; if (cvFlank(C, p.x, p.y) < 40 && alive) { o.carried = false; q.part = null; q.fit = CONVOY.FIT; AU.play('ram', 1, C.x, C.y); msg('The crew fits the wheel: hold them off', '#ffd23c'); cvWave(C, 4 + lvlScale(G.level) * 0.3, false); C.waveT = 30; } return; }
   if (alive && !p.mech && !p.car && !p.emp && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !o.cool && cvNear(o, p, 30)) { o.carried = true; msg('Drive wheel picked up: bring it to the hauler (E to drop)', '#ffd23c'); AU.play('pickup'); }
 }
 function cvTrackFx(C) { for (let i = 0; i < 14; i++) { const z = part(C.x + Math.cos(C.ang) * 40, C.y + Math.sin(C.ang) * 40 + 20, rand(-90, 90), rand(-40, 90), 1.2, rand(3, 6), '#4a4c50', 0.98); z.kind = 1; z.h = 6; z.vh = rand(80, 220); } }
@@ -362,7 +363,7 @@ function cvNow(C) { // the one thing to do now
   if (C.burn > 0) return 'ON FIRE · put it out at its side · ' + Math.ceil(C.burn) + ' s';
   if (C.why === 'far') return p.dead || p.dropT > 0 ? 'Waiting for you to land' : 'Waiting for you · come back';
   if (C.why === 'block') return q.armed ? 'Charge set · stand back' : 'Stopped · blow the roadblock';
-  if (C.why === 'part') return q.part && q.part.carried ? 'Stopped · bring the wheel here' : 'Stopped · fetch the spare wheel';
+  if (C.why === 'part') return q.fit > 0 ? 'Crew fitting the wheel · ' + Math.ceil(q.fit) + ' s · hold them off' : q.part && q.part.carried ? 'Stopped · bring the wheel here' : 'Stopped · fetch the spare wheel';
   if (C.why === 'ambush') return 'Stopped · clear the attackers';
   if (C.why === 'gate') return q && q.k === 'gate' && !q.done ? 'Stopped · code at the console, or blow up a pylon' : 'Gate opening';
   if (C.why === 'leak') return q.cut != null ? 'Firebreak cut' : 'Stopped · cut the fuel trail · ' + Math.max(0, Math.ceil((C.s - CONVOY.CART + 20 - q.fire) / 13.5)) + ' s';
