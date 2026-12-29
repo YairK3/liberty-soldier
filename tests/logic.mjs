@@ -1868,6 +1868,14 @@ try {
   console.log('Planet terrain, round-6 hazards and boosters');
   {
     const r = await page.evaluate(() => {
+      const chain = Array.from({ length: 6 }, (_, i) => ({ x: i * 34, y: (i % 2) * 12, r: 30 })), same = [{ x: 0, y: 0, r: 30 }, { x: 0, y: 0, r: 30 }, { x: 5, y: 0, r: 10 }];
+      const inside = chain.some(q => COMBAT.openArcs(chain, q).some(([a, b]) => { for (let k = 1; k < 20; k++) { const t = a + (b - a) * k / 20, x = q.x + Math.cos(t) * q.r, y = q.y + Math.sin(t) * q.r; if (chain.some(o => o !== q && Math.hypot(o.x - x, o.y - y) < o.r - 0.2)) return true; } return false; }));
+      return { inside, drawn: chain.every(q => COMBAT.openArcs(chain, q).length > 0), same: same.map(q => COMBAT.openArcs(same, q).length).join(), lone: COMBAT.openArcs([chain[0]], chain[0]).join() === '0,' + TAU };
+    });
+    check(!r.inside && r.drawn && r.same === '1,0,0' && r.lone, 'overlapping fire patches are outlined as one zone, not as a chain of rings (' + JSON.stringify(r) + ')');
+  }
+  {
+    const r = await page.evaluate(() => {
       const o = {}, keep = JSON.stringify(SAVE);
       // hazard pick by biome
       const sn = hazardKeys('snow'), sp = hazardKeys('spores'), as = hazardKeys('ash');
