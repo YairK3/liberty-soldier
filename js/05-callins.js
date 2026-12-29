@@ -419,7 +419,7 @@ function pickUpPack(pod, i) {
 function interact() {
   const p = G.player;
   if (p.dead) return;
-  { const c = carrying(); if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : c.mxName ? c.mxName + ' set down' : c.shell ? 'Shell dropped' : 'Power cell dropped'); return; } }
+  { const c = carrying(); if (c && mxAny('carryUse', G.world, p)) return; if (c) { dropCarried(p, true); msg(c === G.world.blackbox ? 'Black box dropped' : c.mxName ? c.mxName + ' set down' : c.shell ? 'Shell dropped' : 'Power cell dropped'); return; } }
   if (walkerInteract(p)) return;
   if (roverInteract(p)) return;
   if (gearAny('interact', p)) return; // gear packs (02c)
