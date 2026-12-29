@@ -17,6 +17,7 @@ input.onDown = (code, e) => {
   if (CM.open || (p.dead && code !== 'KeyM')) return;
   if (walkerKey(code)) return; // piloting: E climbs out, kit keys do nothing
   if (roverKey(code)) return; // driving: E gets out (05c-rover)
+  if (gearAny('key', code)) return; // gear packs (02c)
   if (empKey(code)) return; // manning a gun: E leaves, kit keys do nothing (05c)
   if (code === 'KeyE' && (p.dropT > 0 || p.ragT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0)) return;
   if (code === 'KeyR') startReload();
