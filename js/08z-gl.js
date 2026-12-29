@@ -69,7 +69,7 @@ vec4 ramp(float t, int row) { return texture(u_ramp, vec2(clamp(t, 0.0, 1.0) * (
 vec4 source() {
   int mode = v_info.x, unit = v_info.y & 15, row = v_info.z + v_info.w * 256;
   vec4 c = v_col;
-  if (mode == 1) { vec2 dx = dFdx(v_uv) * 0.75, dy = dFdy(v_uv) * 0.75; c *= samp(unit, clamp(v_uv, v_bnd.xy, v_bnd.zw), dx, dy);
+  if (mode == 1) { vec2 dx = dFdx(v_uv) * 0.75, dy = dFdy(v_uv) * 0.75; vec4 s = samp(unit, clamp(v_uv, v_bnd.xy, v_bnd.zw), dx, dy); c *= (v_info.y & 32) != 0 ? vec4(s.a) : s; // 32: X.flat, only the outline
     if (row > 0 && u_dk.x > 0.0) { // X.depth: hidden where the scene's surface stands nearer the camera than this sprite's ground line
       vec2 fc = gl_FragCoord.xy * u_ds; vec4 s = texelFetch(u_dep, ivec2(fc), 0);
       if (s.a > 0.5) c *= 1.0 - smoothstep(u_dk.z, u_dk.w, u_dk.y - fc.y + s.b / s.a * u_dk.x - (float(row) - 8192.0)); } }
@@ -161,7 +161,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     gl.uniform1i(gl.getUniformLocation(p, 'u_ramp'), 12); gl.uniform1i(gl.getUniformLocation(p, 'u_par'), 13);
     const d = gl.getUniformLocation(p, 'u_dst'); if (d) gl.uniform1i(d, 14); const dst = !!d || gl.isContextLost();
     const dp = gl.getUniformLocation(p, 'u_dep'); if (dp) gl.uniform1i(dp, 15);
-    return { p, dst, res: gl.getUniformLocation(p, 'u_res'), mode: gl.getUniformLocation(p, 'u_mode'), w: 0, h: 0 };
+    return { p, dst, res: gl.getUniformLocation(p, 'u_res'), mode: gl.getUniformLocation(p, 'u_mode'), dk: gl.getUniformLocation(p, 'u_dk'), ds: gl.getUniformLocation(p, 'u_ds'), w: 0, h: 0 };
   }
   function newBuf() {
     const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer();
@@ -306,6 +306,9 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     if (src instanceof Surface) { if (src === bTarget) flush(); else if (src.pk) detour(drawPark, src); else if (src.dq.length || src.clr) detour(drawLate, src); if (src.msaa) resolve(src); if (src.mipD) { src.mipD = false; src.bu |= 1; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.generateMipmap(gl.TEXTURE_2D); } return src; }
     if (src === mainCv) return texOf(MAIN);
     let rec = TEX.get(src);
+    if (rec && rec.tex && rec.ep === ctxEpoch) { // known: reading an element's size is slow, so images are checked once a frame and canvases only for a new drawing or size
+      if (rec.cv ? rec.v === (src.__glv | 0) && rec.w === src.width && rec.h === src.height : rec.last === X.frame) { rec.last = X.frame; return rec; }
+    }
     const w = src.naturalWidth || src.videoWidth || src.width, h = src.naturalHeight || src.videoHeight || src.height;
     if (!(w > 0 && h > 0)) return null;
     if (rec && rec.tex && rec.ep === ctxEpoch && rec.w === w && rec.h === h && (!rec.cv || rec.v === (src.__glv | 0))) { rec.last = X.frame; return rec; }
@@ -388,10 +391,11 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     SPARE.push(CUR); CUR = t.pkB; VF = CUR.f; VU = CUR.u; IB = CUR.i; nv = t.pkNv; ni = t.pkNi; nslot = t.pkNs;
     for (let i = 0; i < nslot; i++) { slotTex[i] = t.pkTex[i]; slotSmp[i] = t.pkSmp[i]; t.pkTex[i] = t.pkSmp[i] = null; }
     bBlend = t.pkBlend; bAdv = 0; bClip = t.pkClip; t.pk = false; t.pkB = null; t.pkClip = null;
-    const k = PARK.indexOf(t); if (k >= 0) PARK.splice(k, 1);
+    unlist(t);
     bTarget = t; tDirty = true;
   }
-  function dropPark(t) { if (!t.pk) return; SPARE.push(t.pkB); for (let i = 0; i < t.pkNs; i++) t.pkTex[i] = t.pkSmp[i] = null; t.pk = false; t.pkB = null; t.pkClip = null; const k = PARK.indexOf(t); if (k >= 0) PARK.splice(k, 1); }
+  function unlist(t) { let k = PARK.indexOf(t); if (k < 0) return; for (; k < PARK.length - 1; k++) PARK[k] = PARK[k + 1]; PARK.pop(); } // (splice makes an array each time)
+  function dropPark(t) { if (!t.pk) return; SPARE.push(t.pkB); for (let i = 0; i < t.pkNs; i++) t.pkTex[i] = t.pkSmp[i] = null; t.pk = false; t.pkB = null; t.pkClip = null; unlist(t); }
   function drawPark(t) { unpark(t); flush(); }
   function drawParked() { while (PARK.length) drawPark(PARK[PARK.length - 1]); }
   function settle(r) { // draw the parked batches that sample r (no open batch)
@@ -527,6 +531,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     if (COL.size > 6000) COL.clear();
     COL.set(s, c || false); return c || false;
   }
+  const MTXT = new Map(); // text sizes by font and string (emptied when a web font arrives)
   function scratch() { return scratch2d || (scratch2d = document.createElement('canvas').getContext('2d')); }
 
   /* ---------- gradients and patterns (recorded on the native objects by the 2D patches) ---------- */
@@ -559,19 +564,22 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
   /* ---------- the context ---------- */
   const IDENT = [1, 0, 0, 1, 0, 0];
   class Ctx {
-    constructor(t) { this._t = t; this.gl = true; this.canvas = t.isMain ? mainCv : t; this._stack = []; this._px = []; this._subs = []; this._closed = []; this._reset(); }
+    constructor(t) { this._t = t; this.gl = true; this.canvas = t.isMain ? mainCv : t; this._stack = []; this._sn = 0; this._px = []; this._subs = []; this._closed = []; this._reset(); }
     _reset() {
       this.a = 1; this.b = 0; this.c = 0; this.d = 1; this.e = 0; this.f = 0;
       this._ga = 1; this._blend = 0; this._fs = '#000000'; this._fc = [0, 0, 0, 1]; this._fp = null; this._ss = '#000000'; this._sc = [0, 0, 0, 1]; this._sp = null;
       this.lineWidth = 1; this.lineCap = 'butt'; this.lineJoin = 'miter'; this.miterLimit = 10; this._dash = null; this.lineDashOffset = 0;
       this.font = '10px sans-serif'; this.textAlign = 'start'; this.textBaseline = 'alphabetic'; this.imageSmoothingEnabled = true; this.imageSmoothingQuality = 'low';
-      this._clip = null; this._stack.length = 0; this._px.length = 0; this._subs.length = 0; this._closed.length = 0; this._cx = 0; this._cy = 0; this._has = false;
+      this._clip = null; this._sn = 0; this._px.length = 0; this._subs.length = 0; this._closed.length = 0; this._cx = 0; this._cy = 0; this._has = false;
       this.shadowBlur = 0; this.shadowColor = 'rgba(0,0,0,0)'; this.shadowOffsetX = 0; this.shadowOffsetY = 0; this.filter = 'none';
     }
     /* state */
-    save() { this._stack.push([this.a, this.b, this.c, this.d, this.e, this.f, this._ga, this._blend, this._fs, this._fc, this._fp, this._ss, this._sc, this._sp, this.lineWidth, this.lineCap, this.lineJoin, this.miterLimit, this._dash, this.lineDashOffset, this.font, this.textAlign, this.textBaseline, this._clip, this.imageSmoothingEnabled]); }
-    restore() { const s = this._stack.pop(); if (!s) return; this.a = s[0]; this.b = s[1]; this.c = s[2]; this.d = s[3]; this.e = s[4]; this.f = s[5]; this._ga = s[6]; this._blend = s[7]; this._fs = s[8]; this._fc = s[9]; this._fp = s[10]; this._ss = s[11]; this._sc = s[12]; this._sp = s[13];
-      this.lineWidth = s[14]; this.lineCap = s[15]; this.lineJoin = s[16]; this.miterLimit = s[17]; this._dash = s[18]; this.lineDashOffset = s[19]; this.font = s[20]; this.textAlign = s[21]; this.textBaseline = s[22]; this._clip = s[23]; this.imageSmoothingEnabled = s[24]; }
+    save() { // the entries are kept and filled again: a new array each time was a good part of a frame's garbage
+      const q = this._stack[this._sn] || (this._stack[this._sn] = { n: new Float64Array(10), blend: 0, fs: null, fc: null, fp: null, ss: null, sc: null, sp: null, cap: null, join: null, dash: null, font: null, ta: null, tb: null, clip: null, smooth: true }), n = q.n; this._sn++;
+      n[0] = this.a; n[1] = this.b; n[2] = this.c; n[3] = this.d; n[4] = this.e; n[5] = this.f; n[6] = this._ga; n[7] = this.lineWidth; n[8] = this.miterLimit; n[9] = this.lineDashOffset;
+      q.blend = this._blend; q.fs = this._fs; q.fc = this._fc; q.fp = this._fp; q.ss = this._ss; q.sc = this._sc; q.sp = this._sp; q.cap = this.lineCap; q.join = this.lineJoin; q.dash = this._dash; q.font = this.font; q.ta = this.textAlign; q.tb = this.textBaseline; q.clip = this._clip; q.smooth = this.imageSmoothingEnabled; }
+    restore() { if (!this._sn) return; const q = this._stack[--this._sn], n = q.n; this.a = n[0]; this.b = n[1]; this.c = n[2]; this.d = n[3]; this.e = n[4]; this.f = n[5]; this._ga = n[6]; this.lineWidth = n[7]; this.miterLimit = n[8]; this.lineDashOffset = n[9];
+      this._blend = q.blend; this._fs = q.fs; this._fc = q.fc; this._fp = q.fp; this._ss = q.ss; this._sc = q.sc; this._sp = q.sp; this.lineCap = q.cap; this.lineJoin = q.join; this._dash = q.dash; this.font = q.font; this.textAlign = q.ta; this.textBaseline = q.tb; this._clip = q.clip; this.imageSmoothingEnabled = q.smooth; q.fp = q.sp = q.clip = null; }
     get globalAlpha() { return this._ga; } set globalAlpha(v) { if (v >= 0 && v <= 1) this._ga = +v; }
     get globalCompositeOperation() { return BNAME[this._blend]; } set globalCompositeOperation(v) { const b = B[v]; if (b !== undefined) this._blend = b; }
     get fillStyle() { return this._fs; }
@@ -612,10 +620,11 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
       if (!ccw) { if (sw >= T) sw = T; else if (sw < 0) sw = T - ((-sw) % T); } else { if (sw <= -T) sw = -T; else if (sw > 0) sw = -(T - (sw % T)); } // as browsers do it: a start that is past the end wraps to a full turn less the difference
       const rd = Math.max(rx, ry) * this._k(), n = Math.max(2, Math.ceil(Math.abs(sw) * 1.3), Math.min(256, Math.ceil(Math.abs(sw) * Math.sqrt(rd) * 0.85) + 1));
       const cr = rot ? Math.cos(rot) : 1, sr = rot ? Math.sin(rot) : 0, st = sw / n, cs = Math.cos(st), sn = Math.sin(st);
-      let ux = Math.cos(a0), uy = Math.sin(a0);
+      let ux = Math.cos(a0), uy = Math.sin(a0); const P = this._px;
       for (let i = 0; i <= n; i++) {
         const lx = ux * rx, ly = uy * ry, px = x + lx * cr - ly * sr, py = y + lx * sr + ly * cr;
-        if (i === 0) { if (this._has) this._pt(px, py); else this.moveTo(px, py); } else this._pt(px, py);
+        if (i === 0 && !this._has) this.moveTo(px, py); else P.push(this.a * px + this.c * py + this.e, this.b * px + this.d * py + this.f); // _pt, without boxing its numbers
+        if (i === n) { this._cx = px; this._cy = py; }
         const nx = ux * cs - uy * sn; uy = ux * sn + uy * cs; ux = nx;
       }
     }
@@ -681,7 +690,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     /* images */
     drawImage(src, a1, a2, a3, a4, a5, a6, a7, a8) {
       if (lost || !src) return;
-      let tint = null; if (src.glTint) { tint = src.glTint; src = src.glSrc; }
+      let tint = null, flat = 0; if (src.glTint) { tint = src.glTint; flat = src.glFlat ? 32 << 8 : 0; src = src.glSrc; }
       const t = this._t; let rec;
       if (src === t || (src === mainCv && t === MAIN)) rec = copyOf(t); else rec = texOf(src);
       if (!rec || !rec.tex) return;
@@ -693,8 +702,8 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
       const unit = slotFor(rec, !this.imageSmoothingEnabled ? SMP.near : rec.mips ? SMP.mip : SMP.lin);
       if (tint) { const ta = ga * tint[3]; pCol = ((ta * 255 + 0.5) << 24 | (tint[2] * ta + 0.5) << 16 | (tint[1] * ta + 0.5) << 8 | (tint[0] * ta + 0.5)) >>> 0; }
       else { const v = (ga * 255 + 0.5) | 0; pCol = (v << 24 | v << 16 | v << 8 | v) >>> 0; }
-      let pR = pCol; if (X.shape) { const q = (h, a) => { const v = Math.max(-255, Math.min(255, Math.round(h * 255))); return (a << 24 | (v > 0 ? v : 0) << 16 | (v < 0 ? -v : 0) << 8) >>> 0; }, al = (ga * 255 + 0.5) | 0; pCol = q(X.shape[0], al); pR = q(X.shape[1], al); }
-      const info = ((X.shape ? 5 : 1) | unit << 8 | add | (depOn && X.depthLine != null ? Math.max(1, Math.min(65535, Math.round(X.depthLine) + 8192)) << 16 : 0)) >>> 0;
+      let pR = pCol; if (X.shape) { const al = (ga * 255 + 0.5) | 0; pCol = shapeCol(X.shape[0], al); pR = shapeCol(X.shape[1], al); }
+      const info = ((X.shape ? 5 : 1) | unit << 8 | add | flat | (depOn && X.depthLine != null ? Math.max(1, Math.min(65535, Math.round(X.depthLine) + 8192)) << 16 : 0)) >>> 0;
       const tw = rec.tw || rec.w, th = rec.th || rec.h; let u0 = sx / tw, u1 = (sx + sw) / tw, v0 = sy / th, v1 = (sy + sh) / th;
       // the sampled area never leaves the source rectangle (as the canvas does), so atlas cells can't bleed into each other
       let bu0 = (Math.min(sx, sx + sw) + 0.5) / tw, bu1 = (Math.max(sx, sx + sw) - 0.5) / tw, bv0 = (Math.min(sy, sy + sh) + 0.5) / th, bv1 = (Math.max(sy, sy + sh) - 0.5) / th;
@@ -767,6 +776,11 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
         if (bAdv) flush();
         return;
       }
+      if (nsub === 1 && starFan(px, info[0], info[1])) { // arrowheads, darts, chevrons: a fan from the right corner covers them exactly once
+        if (this._paint(this._fc, this._fp, add)) fan(STAR, 0, info[1] - info[0]);
+        if (bAdv) flush();
+        return;
+      }
       // stencil, then cover: exact for any path
       if (X.debug) why('stencil'); flush(); stencilFor(t); X.stats.stencil++; direct = true;
       gl.enable(gl.STENCIL_TEST); gl.colorMask(false, false, false, false); gl.stencilFunc(gl.ALWAYS, 0, 0xFF);
@@ -822,7 +836,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     /* text: drawn once into a small canvas (white), then a tinted sprite */
     fillText(s, x, y) { this._text(s, x, y, 0); }
     strokeText(s, x, y) { this._text(s, x, y, 1); }
-    measureText(s) { const g = scratch(); g.font = this.font; return g.measureText(s); }
+    measureText(s) { const key = this.font + '|' + s; let m = MTXT.get(key); if (!m) { const g = scratch(); g.font = this.font; m = g.measureText(s); if (MTXT.size > 600) MTXT.clear(); MTXT.set(key, m); } return m; }
     _text(s, x, y, stroke) {
       if (lost) return; s = String(s); if (!s) return;
       const col = stroke ? this._sc : this._fc; const al = col[3] * this._ga; if (al <= 0) return;
@@ -874,6 +888,24 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     const base = nv; for (let i = i0; i < i1; i += 2) vtx(px[i], px[i + 1]);
     for (let i = 1; i < n - 1; i++) { IB[ni++] = base; IB[ni++] = base + i; IB[ni++] = base + i + 1; }
   }
+  /* a small outline that isn't convex but can be seen whole from one of its corners: its points into STAR, starting at that corner. The
+     triangles then all wind the same way and span less than a full turn round it, so none of them overlap. */
+  const STAR = [];
+  function starFan(px, i0, i1) {
+    const n = (i1 - i0) >> 1; if (n > 16) return false;
+    for (let k = 0; k < n; k++) {
+      const vx = px[i0 + k * 2], vy = px[i0 + k * 2 + 1]; let sg = 0, turn = 0, ok = true;
+      for (let j = 1; j < n - 1; j++) {
+        const a = i0 + (k + j) % n * 2, b = i0 + (k + j + 1) % n * 2, ax = px[a] - vx, ay = px[a + 1] - vy, bx = px[b] - vx, by = px[b + 1] - vy, cr = ax * by - ay * bx, dt = ax * bx + ay * by;
+        if (Math.abs(cr) < 1e-7) { if (dt < 0) { ok = false; break; } continue; } // a repeated point, or an edge that runs back through the corner
+        if (sg && (cr > 0) !== (sg > 0)) { ok = false; break; } sg = cr; turn += Math.atan2(Math.abs(cr), dt);
+      }
+      if (!ok || !sg || turn > 6.28) continue;
+      for (let j = 0; j < n; j++) { const a = i0 + (k + j) % n * 2; STAR[j * 2] = px[a]; STAR[j * 2 + 1] = px[a + 1]; }
+      return true;
+    }
+    return false;
+  }
   // stroke-space vertex -> device
   function sv(x, y) { return vtx(SK.a * x + SK.c * y + SK.e, SK.b * x + SK.d * y + SK.f); }
   function tri(a, b, c) { IB[ni++] = a; IB[ni++] = b; IB[ni++] = c; }
@@ -891,7 +923,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     if (closed) { joinAt(P, o, cnt, 0, h); cL = JR[0]; cR = JR[1]; pL = JR[2]; pR = JR[3]; }
     for (let i = 0; i < segs; i++) {
       const ia = o + i * 2, ib = o + ((i + 1) % cnt) * 2, ax = P[ia], ay = P[ia + 1], bx = P[ib], by = P[ib + 1];
-      let dx = bx - ax, dy = by - ay; const len = Math.hypot(dx, dy) || 1e-9; dx /= len; dy /= len; const nx = -dy * h, ny = dx * h;
+      let dx = bx - ax, dy = by - ay; const len = Math.sqrt(dx * dx + dy * dy) || 1e-9; dx /= len; dy /= len; const nx = -dy * h, ny = dx * h;
       if (i === 0 && !closed) {
         let sx = ax, sy = ay; if (SK.cap === 2) { sx -= dx * h; sy -= dy * h; }
         pL = sv(sx + nx, sy + ny); pR = sv(sx - nx, sy - ny);
@@ -914,7 +946,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
   function joinAt(P, o, cnt, i, h) {
     const ip = o + ((i + cnt - 1) % cnt) * 2, ic = o + i * 2, inx = o + ((i + 1) % cnt) * 2;
     const px = P[ic], py = P[ic + 1];
-    let d0x = px - P[ip], d0y = py - P[ip + 1], d1x = P[inx] - px, d1y = P[inx + 1] - py; const l0 = Math.hypot(d0x, d0y) || 1e-9, l1 = Math.hypot(d1x, d1y) || 1e-9;
+    let d0x = px - P[ip], d0y = py - P[ip + 1], d1x = P[inx] - px, d1y = P[inx + 1] - py; const l0 = Math.sqrt(d0x * d0x + d0y * d0y) || 1e-9, l1 = Math.sqrt(d1x * d1x + d1y * d1y) || 1e-9;
     d0x /= l0; d0y /= l0; d1x /= l1; d1y /= l1;
     const cr = d0x * d1y - d0y * d1x, dt = d0x * d1x + d0y * d1y;
     const n0x = -d0y * h, n0y = d0x * h, n1x = -d1y * h, n1y = d1x * h;
@@ -927,7 +959,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
       return JR;
     }
     // miter vector: p ± m are where the two offset lines meet
-    const q = 1 / (1 + dt), mx = (n0x + n1x) * q, my = (n0y + n1y) * q, ml = Math.hypot(mx, my) / h; // ml = 1 / cos(half the turn)
+    const q = 1 / (1 + dt), mx = (n0x + n1x) * q, my = (n0y + n1y) * q, ml = Math.sqrt(mx * mx + my * my) / h; // ml = 1 / cos(half the turn)
     const s = cr > 0 ? 1 : -1; // the inside of the turn is the +normal side when turning that way
     const innerOk = ml * h <= Math.min(l0, l1) + h * 0.01;
     const smooth = SK.join === 1 && dt > 0.97; // a round join this shallow looks the same as a miter
@@ -957,7 +989,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     let left = (dash[di] - pos) * ds, on = (di & 1) === 0, m = 0;
     if (on) { DP[0] = P[0]; DP[1] = P[1]; m = 2; }
     for (let i = 0; i < segs; i++) {
-      const ax = P[i * 2], ay = P[i * 2 + 1], j = ((i + 1) % cnt) * 2, bx = P[j], by = P[j + 1]; let len = Math.hypot(bx - ax, by - ay), t = 0;
+      const ax = P[i * 2], ay = P[i * 2 + 1], j = ((i + 1) % cnt) * 2, bx = P[j], by = P[j + 1]; let len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)), t = 0;
       if (len < 1e-9) continue;
       while (len - t > left) {
         t += left; const x = ax + (bx - ax) * t / len, y = ay + (by - ay) * t / len;
@@ -986,6 +1018,41 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     });
     direct = false; gl.colorMask(true, true, true, true); if (sb !== bBlend) setBlend(sb);
   }
+
+  /* A sprite turned about its middle, for the many small parts drawn per frame (bug legs): the numbers come in X.Q, so nothing is boxed or
+     allocated. Q = source x, y, w, h; middle x, y; width, height; cos, sin of its turn. m = the context whose transform places it, c = the one it
+     is drawn on (they differ for shape sprites). h0, h1 as in X.shape, given in Q[10], Q[11] when shape is true. tint: src is drawn in the colour
+     Q[12], Q[13], Q[14] (0-255), as with X.tint. */
+  const Q = X.Q = new Float64Array(15);
+  function shapeCol(h, a) { const v = Math.max(-255, Math.min(255, Math.round(h * 255))); return (a << 24 | (v > 0 ? v : 0) << 16 | (v < 0 ? -v : 0) << 8) >>> 0; }
+  X.sprite = function (c, m, src, shape, tint) {
+    if (lost) return; const rec = texOf(src); if (!rec || !rec.tex) return;
+    const ga = c._ga, t = c._t; if (ga <= 0) return;
+    const smp = !c.imageSmoothingEnabled ? SMP.near : rec.mips ? SMP.mip : SMP.lin;
+    let P = null, unit = -1, add = 0, F, U, I, v, n;
+    if (t !== bTarget && t.pk && !t.pkClip && !c._clip && !c._blend && t.pkBlend === 0 && t.pkNv + 4 <= MAXV && t.pkNi + 6 <= MAXI) { // straight onto the end of t's parked batch: no switching there and back
+      for (let i = 0; i < t.pkNs; i++) if (t.pkTex[i] === rec && t.pkSmp[i] === smp) { unit = i; break; }
+      if (unit < 0 && t.pkNs < NS) { unit = t.pkNs++; t.pkTex[unit] = rec; t.pkSmp[unit] = smp; rec.rd = true; }
+      if (unit >= 0) P = t;
+    }
+    if (P) { F = P.pkB.f; U = P.pkB.u; I = P.pkB.i; v = P.pkNv; n = P.pkNi; }
+    else { add = begin(c); need(4, 6); unit = slotFor(rec, smp); F = VF; U = VU; I = IB; v = nv; n = ni; }
+    const al = (ga * 255 + 0.5) | 0, colL = shape ? shapeCol(Q[10], al) : tint ? ((ga * 255 + 0.5) << 24 | (Q[14] * ga + 0.5) << 16 | (Q[13] * ga + 0.5) << 8 | (Q[12] * ga + 0.5)) >>> 0 : (al << 24 | al << 16 | al << 8 | al) >>> 0, colR = shape ? shapeCol(Q[11], al) : colL;
+    const info = ((shape ? 5 : 1) | unit << 8 | add | (depOn && X.depthLine != null ? Math.max(1, Math.min(65535, Math.round(X.depthLine) + 8192)) << 16 : 0)) >>> 0, sx = Q[0], sy = Q[1], sw = Q[2], sh = Q[3], w = rec.tw || rec.w, h = rec.th || rec.h, fl = rec.flip;
+    let v0 = sy / h, v1 = (sy + sh) / h, b0 = (sy + 0.5) / h, b1 = (sy + sh - 0.5) / h, a0 = (sx + 0.5) / w, a1 = (sx + sw - 0.5) / w; const u0 = sx / w, u1 = (sx + sw) / w;
+    if (a0 > a1) a0 = a1 = (a0 + a1) / 2; if (b0 > b1) b0 = b1 = (b0 + b1) / 2;
+    if (fl) { v0 = 1 - v0; v1 = 1 - v1; const q = 1 - b0; b0 = 1 - b1; b1 = q; }
+    const bA = ((a0 < 0 ? 0 : a0 > 1 ? 1 : a0) * 65535 + 0.5 | 0) | ((b0 < 0 ? 0 : b0 > 1 ? 1 : b0) * 65535 + 0.5 | 0) << 16, bB = ((a1 < 0 ? 0 : a1 > 1 ? 1 : a1) * 65535 + 0.5 | 0) | ((b1 < 0 ? 0 : b1 > 1 ? 1 : b1) * 65535 + 0.5 | 0) << 16;
+    const co = Q[8], sn = Q[9], hw = Q[6] / 2, hh = Q[7] / 2, ex = m.a * Q[4] + m.c * Q[5] + m.e, ey = m.b * Q[4] + m.d * Q[5] + m.f;
+    const ax = (m.a * co + m.c * sn) * hw, ay = (m.b * co + m.d * sn) * hw, cx = (m.c * co - m.a * sn) * hh, cy = (m.d * co - m.b * sn) * hh; // half its width and height on the target
+    let o = v * 8;
+    F[o] = ex - ax - cx; F[o + 1] = ey - ay - cy; F[o + 2] = u0; F[o + 3] = v0; U[o + 4] = colL; U[o + 5] = info; U[o + 6] = bA; U[o + 7] = bB; o += 8;
+    F[o] = ex + ax - cx; F[o + 1] = ey + ay - cy; F[o + 2] = u1; F[o + 3] = v0; U[o + 4] = colR; U[o + 5] = info; U[o + 6] = bA; U[o + 7] = bB; o += 8;
+    F[o] = ex + ax + cx; F[o + 1] = ey + ay + cy; F[o + 2] = u1; F[o + 3] = v1; U[o + 4] = colR; U[o + 5] = info; U[o + 6] = bA; U[o + 7] = bB; o += 8;
+    F[o] = ex - ax + cx; F[o + 1] = ey - ay + cy; F[o + 2] = u0; F[o + 3] = v1; U[o + 4] = colL; U[o + 5] = info; U[o + 6] = bA; U[o + 7] = bB;
+    I[n] = v; I[n + 1] = v + 1; I[n + 2] = v + 2; I[n + 3] = v; I[n + 4] = v + 2; I[n + 5] = v + 3;
+    if (P) { P.pkNv = v + 4; P.pkNi = n + 6; } else { nv = v + 4; ni = n + 6; if (bAdv) flush(); }
+  };
 
   /* ---------- 2D patches ---------- */
   let patched = false;
@@ -1039,7 +1106,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     X.on = true;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; X.lost = true; });
     canvas.addEventListener('webglcontextrestored', () => { ctxEpoch++; lost = false; X.lost = false; TXT.clear(); X.texBytes = 0; for (const r of TEXLIST) { r.tex = null; r.bytes = 0; r.job = null; } TEXLIST.clear(); PACK.q.length = 0; PACK.wait = 0; initGL(); for (const s of SURFS) { if (s.ss) leaveSingle(s); s.tex = s.fbo = s.ms = s.rb = s.sb = s.sbOn = s.tex2 = s.fbo2 = s.sb1 = null; s.bytes = 0; s._alloc(); } for (const f of lostHandlers) f(); });
-    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { for (const v of TXT.values()) { const r = TEX.get(v.cv); if (r) dropRec(r); } TXT.clear(); });
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { for (const v of TXT.values()) { const r = TEX.get(v.cv); if (r) dropRec(r); } TXT.clear(); MTXT.clear(); });
     return MAIN.getContext();
   };
   X.onRestore = f => lostHandlers.push(f);
@@ -1049,6 +1116,8 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
   /* a white sprite drawn in a colour: one texture for every colour, so tinted lights and particles share a batch. r, g, b 0-255, a 0-1.
      A 2D canvas context can draw it too (patch2D builds the tinted canvas on first use). */
   X.tint = (src, r, g, b, a) => ({ glTint: [Math.max(0, Math.min(255, r)), Math.max(0, Math.min(255, g)), Math.max(0, Math.min(255, b)), a == null ? 1 : a], glSrc: src, width: src.width, height: src.height, cv: null });
+  /* the outline of src filled with one colour (hurt flashes): src's colours are ignored, only its coverage counts. Takes the same source rectangles as src. */
+  X.flat = (src, r, g, b, a) => { const t = X.tint(src, r, g, b, a); t.glFlat = true; return t; };
   X.color = s => parseColor(s);
   function tintCanvas(t) {
     if (t.cv) return t.cv;
@@ -1101,7 +1170,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     if (!X.on || lost) return; X.flush(); depOn = !!src; X.depthLine = null;
     const r = src ? texOf(src) : null, h = src ? src.height : 0;
     gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, r ? r.tex : null); gl.bindSampler(15, r ? SMP.near : null); // let go of it at the end: drawing into a texture that is still bound is an error
-    gl.useProgram(PROG.p); curProg = PROG; gl.uniform4f(gl.getUniformLocation(PROG.p, 'u_dk'), r ? px : 0, h, near || 0, far || 1); gl.uniform1f(gl.getUniformLocation(PROG.p, 'u_ds'), ds || 1);
+    gl.useProgram(PROG.p); curProg = PROG; gl.uniform4f(PROG.dk, r ? px : 0, h, near || 0, far || 1); gl.uniform1f(PROG.ds, ds || 1);
   };
 
   /* o.single: c is the game buffer and from here to the final grade it is drawn without multisampling (see single above). o.blend: lay the

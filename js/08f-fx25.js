@@ -306,8 +306,9 @@ function fx25End() { const X = FX25.xf; ctx.setTransform(X.a, X.b, X.c, X.d, X.e
 /* one quad: cell of a tinted sheet centred on screen-world (x, y), half sizes w, h, turned by rot, then flattened by q (1 = upright billboard, V25.KY = lying on the ground) */
 function fx25Q(tn, sx, sy, sw, sh, x, y, w, h, rot, q, r, g, b, a) {
   const X = FX25.xf, px = X.a * x + X.e, py = X.d * y + X.f, R = (w > h ? w : h) * 1.42 * X.d; if (px < -R || py < -R || px > X.w + R || py > X.h + R) return; // the camera never turns, so X.b = X.c = 0
-  const c = rot ? Math.cos(rot) : 1, s = rot ? Math.sin(rot) : 0, t = tn.glTint; t[0] = r > 255 ? 255 : r; t[1] = g > 255 ? 255 : g; t[2] = b > 255 ? 255 : b; t[3] = 1;
-  ctx.globalAlpha = a > 1 ? 1 : a; ctx.setTransform(X.a * c, X.d * s * q, -X.a * s, X.d * c * q, px, py); ctx.drawImage(tn, sx, sy, sw, sh, -w, -h, w * 2, h * 2); FX25.quads++;
+  const Q = GLX.Q, M = FX25.m || (FX25.m = { a: 1.5, b: 0, c: 0, d: 1.5, e: 0.5, f: 0.5 }); M.a = X.a; M.d = X.d * q; M.e = px; M.f = py; // GLX.sprite (08z): no context state and no boxed numbers per puff
+  Q[0] = sx; Q[1] = sy; Q[2] = sw; Q[3] = sh; Q[4] = Q[5] = 0; Q[6] = w * 2; Q[7] = h * 2; Q[8] = rot ? Math.cos(rot) : 1; Q[9] = rot ? Math.sin(rot) : 0; Q[12] = r > 255 ? 255 : r; Q[13] = g > 255 ? 255 : g; Q[14] = b > 255 ? 255 : b;
+  ctx.globalAlpha = a > 1 ? 1 : a; GLX.sprite(ctx, M, tn.glSrc, false, true); FX25.quads++;
 }
 function fx25Fade(q, k) { return q.a * (q.fin && q.t < q.fin ? q.t / q.fin : 1) * (k > q.fout ? (1 - k) / (1 - q.fout) : 1); }
 function fx25Size(q, k) { return q.s0 + (q.s1 - q.s0) * (1 - (1 - k) * (1 - k)); }
