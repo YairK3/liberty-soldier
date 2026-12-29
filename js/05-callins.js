@@ -360,7 +360,7 @@ function updatePods(dt) {
         } else if (EMP_DEF[pod.kind]) {
           spawnEmplace(pod.kind, pod.x, pod.y, pod.ang); G.pods.splice(i, 1); // 05c
         } else if (pod.kind === 'shield') {
-          const sl = 40 * (hasModule('robotics') ? 1.5 : 1);
+          const sl = 30 * (hasModule('robotics') ? 1.5 : 1);
           G.shields.push({ x: pod.x, y: pod.y, r: 115, life: sl, max: sl });
           G.pods.splice(i, 1);
           AU.play('stim');
