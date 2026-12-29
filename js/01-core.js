@@ -20,7 +20,12 @@ const SAVE_VER = 2;
 /* Dev mode: ?dev in the address unlocks every mission, weapon, stratagem, ship module and trim, for testing. It runs on
    its own copy of the save (made from the real one the first time), so the real progress is never written. */
 const DEV = typeof location !== 'undefined' && !['0', null].includes(new URLSearchParams(location.search).get('dev'));
-const STORE_KEY = DEV ? SAVE_KEY + '_dev' : SAVE_KEY;
+/* ?perf shows the speed readout, ?perf=run plays the speed test (11b-perf.js, loaded only then). The test starts from a fresh save
+   under a key that is never written, and nothing else on this device can be changed while it runs. */
+const PERF = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('perf') : null, PERF_RUN = PERF === 'run';
+const STORE_KEY = PERF_RUN ? SAVE_KEY + '_perf' : DEV ? SAVE_KEY + '_dev' : SAVE_KEY;
+if (PERF_RUN && !new URLSearchParams(location.search).has('view')) location.replace('?' + new URLSearchParams([...new URLSearchParams(location.search), ['view', '25d'], ['perfstage', '1']])); // both views: 2.5D first, then top-down
+if (PERF_RUN) for (const k of ['setItem', 'removeItem', 'clear']) { const f = Storage.prototype[k]; Storage.prototype[k] = function (...a) { if (this !== localStorage) return f.apply(this, a); }; }
 const SUIT_TRIMS = {
   issued: { label: 'Issued', col: '' },
   tide: { label: 'Tide', col: '#27deff' },
@@ -205,6 +210,7 @@ const SAVE = (() => {
   return s;
 })();
 function writeProfile(profile) {
+  if (PERF_RUN) return;
   try {
     // A second window used by Wing may still hold yesterday's campaign.
     // Never replace a newer on-disk profile with that window's stale copy.

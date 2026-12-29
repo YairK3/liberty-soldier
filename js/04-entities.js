@@ -10,8 +10,11 @@ const G = {
 };
 
 /* ---------- pools (no per-frame allocation) ---------- */
+/* tells the JS engine up front that these fields hold fractions; found out one by one mid-fight, each makes it throw its compiled code away */
+function warmShape(o) { for (const k in o) { const v = o[k]; if (typeof v === 'number') { o[k] = 0.5; o[k] = v; } } return o; }
 const BULLETS = [];
-for (let i = 0; i < 500; i++) BULLETS.push({ on: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, dmg: 0, from: 0, blast: null, color: '#fff', flame: false, pierce: false, hits: null });
+for (let i = 0; i < 500; i++) BULLETS.push(warmShape({ on: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, dmg: 0, from: 0, blast: null, color: '#fff', flame: false, pierce: false, hits: null, pen: 1, impact: 0, ff: null, src: null, pb: 0, ipen: 0, mz: 0, att: false, tx: null, ty: 0, loud: false,
+  az: 0, vz: 0, za: 0, zd: 0, zg: 0, g0: 0, hg: 0, lift: 0, hz0: 0, hzd: 0 }));
 let bulletIdx = 0;
 function fireBullet(x, y, ang, speed, dmg, from, life, blast, color) {
   for (let n = 0; n < BULLETS.length; n++) {
@@ -34,7 +37,7 @@ function armAt(b, x0, y0, minD, maxD) {
   b.tx = x0 + b.vx / l * d; b.ty = y0 + b.vy / l * d;
 }
 const PARTS = [];
-for (let i = 0; i < 1000; i++) PARTS.push({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 1, color: '#fff', drag: 0.9, grow: 0, kind: 0, h: 0, vh: 0, bounced: false, ang: 0, sp: 0, add: -1 });
+for (let i = 0; i < 1000; i++) PARTS.push(warmShape({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 1, color: '#fff', drag: 0.9, grow: 0, kind: 0, h: 0, vh: 0, bounced: false, ang: 0, sp: 0, add: -1 }));
 let partIdx = 0;
 function part(x, y, vx, vy, life, size, color, drag, grow) {
   const p = PARTS[partIdx]; partIdx = (partIdx + 1) % PARTS.length;
@@ -565,15 +568,28 @@ function queryAliens(x, y, rad) {
   }
 }
 
+/* Every field a unit may get later, so all units share one hidden class: with fields added on the fly there were ~50 of them, and each
+   number read or written in updateAliens went through the slow path and left garbage. undefined where some code tests for null. */
+function newUnit(type, d, x, y, hp, atkT, aggro, ang, leg, side) {
+  return {
+    type, d, x, y, vx: 0, vy: 0, r: d.r, hp, max: hp, atkT, aggro,
+    ang, wanderT: 0, wx: x, wy: y, state: 0, stT: 0, chx: 0, chy: 0, flash: 0, emerge: 0.5, leg, side,
+    gait: undefined, losT: 0, alertT: 0, sus: 0, lookT: 0, lookA: undefined, lastX: undefined, lastY: undefined, inspectT: 0, flT: 0, los: undefined, spotted: undefined, unseen: 0,
+    nav: undefined, h25x: undefined, h25y: undefined, guard: undefined, patrol: undefined, rally: undefined, push: undefined, prey: undefined, lure: undefined, offX: 0, offY: 0, home: undefined, hr: 0,
+    jolt: 0, jx: 0, jy: 0, stun: 0, stag: 0, stagCd: 0, slow: 0, burn: 0, hitT0: 0, hitSum: 0, plateDamage: 0, bite: 0, lunge: 0, hitDone: undefined, calling: 0, callMax: 0,
+    cue: undefined, cueUntil: 0, heardHeavy: undefined, stalk: undefined, reveal: 0, shield: undefined, front: undefined, big: undefined, alpha: undefined, songNext: undefined, open: undefined, marks: undefined,
+    h: 0, orb: undefined, orbR: 0, under: undefined, z: 0, lz0: undefined, lz1: 0, az: 0, vz: 0, top: 0, imp: 0, asp: 0, air: undefined, gr: undefined, fell: 0, colo: undefined, tut: undefined, rangeDummy: undefined,
+    mlosT: 0, mlos: undefined, burstN: 0, fireT: 0, stepT: 0, tx: 0, ty: 0, beepT: 0, aimX: 0, aimY: 0, atkT2: undefined, dropIn: undefined, landed: undefined, ucA: undefined,
+    ox1: undefined, oy1: undefined, hs: undefined, airT: undefined, slid: undefined, gen: undefined, dnB: undefined, dn0: undefined, dnT: undefined, blT: undefined, blK: undefined, blX: undefined, blY: undefined, blF: undefined, blCd: undefined, beamA: undefined, beamL: undefined, mvBump: undefined, // 04n and 09c
+  };
+}
+warmShape(newUnit('skitter', ALIENS.skitter, 0, 0, 1, 0, false, 0, 0, 1));
 function spawnAlien(type, x, y, aggro, force) {
   if (G.aliens.length - (G.coloN || 0) >= (force ? G.maxAliens * 2 : G.maxAliens)) return null; // forced spawns (breaches, the titan) may pass the cap, but not without end
   const was = type; if (G.faction === MACH_ID) type = machSwap(type); else if (G.faction === CODA_ID) type = codaSwap(type); // Tithe / Coda maps: bug types become their units (04f, 04h)
   const d = ALIENS[type];
   const hp = d.hp * (1 + (lvlScale(G.level) - 1) * 0.08) * G.diff.hp;
-  const a = {
-    type, d, x, y, vx: 0, vy: 0, r: d.r, hp, max: hp, atkT: Math.random() * d.atk, aggro: !!aggro,
-    ang: Math.random() * TAU, wanderT: 0, wx: x, wy: y, state: 0, stT: 0, chx: 0, chy: 0, flash: 0, emerge: 0.5, leg: Math.random() * 10, side: Math.random() < 0.5 ? 1 : -1,
-  };
+  const a = newUnit(type, d, x, y, hp, Math.random() * d.atk, !!aggro, Math.random() * TAU, Math.random() * 10, Math.random() < 0.5 ? 1 : -1);
   // variants (not in the tutorial or on early missions): a Stalker is a cloaked hunter, a Shield Skitter hides behind a plate
   if (!G.tut) {
     const L = lvlScale(G.level);

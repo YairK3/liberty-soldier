@@ -23,6 +23,14 @@
 - The kill streak no longer covers your health.
 - Overlapping fire, gas and bile patches show one outline instead of a chain of rings.
 - Menus stay readable in a narrow window.
+- The weapon comparison shows real kill times for the Tally and the Quietus.
+
+## 2026-12-29 · Smoother running, part 1
+- Big fights take less than half the processor time for enemies and shots.
+- Motion is more even: a frame that arrives a hair early or late no longer makes the game skip or repeat a step, and on displays faster than 60 Hz everything moves between steps instead of only the camera.
+- One slow moment no longer lowers the picture quality, quality no longer swings back and forth, and when it does drop the ground isn't redrawn.
+- 2.5D: the Diapason's art takes about half the graphics memory, with the same look.
+- Speed test: open the game with `?perf=run` in the address. It plays a set of busy fights by itself in both views and ends on a page with a COPY button. `?perf` shows a small speed readout while you play. Neither touches your save.
 
 ## 2026-12-29 · The arsenal
 - Three new primaries: the Tally sticks darts in a target and R sets them all off, the Quietus is a silent crossbow whose bolts pin small enemies and can be picked up again, and the Ember has no magazines but heats up, hits harder when hot and vents fire on R.
