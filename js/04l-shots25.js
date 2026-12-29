@@ -221,6 +221,7 @@ function s25Keep(w) {
   for (const o of w.outposts || []) add(o, o.k === 'fort' ? (o.R || 130) * 1.42 + 10 : 60);
   if (w.arena) for (const L of ['stones', 'lows', 'items']) for (const q of w.arena[L]) add(q, q.r + 12); // 06f
   if (w.sabotage) for (const o of w.sabotage.nodes || []) add(o, 100);
+  for (const q of mxKeep(w)) out.push([q[0], q[1], q[2]]); // 06f
   for (const g of w.gates || []) for (const q of g.blocks || []) add(q, (q.r || 20) + 8);
   S25.keepW = w; return S25.keep = out;
 }

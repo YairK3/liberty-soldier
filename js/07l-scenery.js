@@ -88,6 +88,7 @@ function sceneryDeco(w) {
   for (const k of ['caches', 'samples', 'cells']) for (const o of w[k] || []) add(o, 60);
   for (const o of w.props || []) add(o, 90); for (const o of w.pois || []) add(o, 210); for (const o of w.outposts || []) add(o, 330);
   for (const k of ['gen', 'den', 'post', 'roost', 'heart', 'tower', 'blackbox', 'clutch', 'camp', 'colo']) add(w[k], 170);
+  for (const q of mxKeep(w)) keep.push(q[0], q[1], q[2] + 40); // 06f
   if (w.evac) { add(w.evac, 220); add(w.evac.pad, 200); add(w.evac.con, 100); }
   for (const o of w.terr || []) if (o.k === 'water') keep.push(o.x, o.y, o.R + 10);
   const free = (x, y, pad) => { if (x < 60 || y < 60 || x > w.W - 60 || y > w.H - 60) return false;

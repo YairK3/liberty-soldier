@@ -304,7 +304,7 @@ function campaignElite() {
   const best = SAVE.elite[SAVE.level];
   const dlg = campaignDialog('Elite operation / M' + SAVE.level + ' · ' + G.world.name + ' · ' + DIFFS[SAVE.difficulty].name, 'Last Light',
     '<div class="campaign-banner"><strong>One life on arrival</strong><p>Go straight for extraction after the main objectives, or risk a detour. ' +
-    'Complete the ' + ({ post: 'listening post', tower: 'spore tower', eggs: 'brood farm', blackbox: 'black box' }[G.world.optional] || 'side') +
+    'Complete the ' + optName(G.world) + // 06h-sides
     ' objective before orbital departure to earn one reserve pod. It never recharges, even with Extra Reinforcements.</p></div>' +
     '<p>Your selected kit, difficulty and modifiers apply. Wins, losses and quitting after two minutes affect the campaign. ' +
     'A restart repeats this challenge. Returning to the briefing turns it off.</p>' +

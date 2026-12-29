@@ -153,7 +153,7 @@ function alertIcon(kind, text) {
 }
 
 /* ---------- watching the mission: objective, nest, reinforcement and end moments ---------- */
-function alertSnap() { const w = G.world; return { main: mainDone(), n: doneCount(), nests: nestsLeft(), phase: G.phase, dead: !!G.player.dead, result: G.result }; }
+function alertSnap() { const w = G.world; return { main: mainDone(), n: doneCount(), nests: nestsToGo(), phase: G.phase, dead: !!G.player.dead, result: G.result }; }
 function alertGains() { // take the bonus stratagems granted this moment out of the feed
   const g = []; for (const m of G.msgs || []) if (m.hold > 0 && !m.hide) { m.hide = true; m.t = 0.1; g.push(m.head); } return g;
 }
@@ -172,8 +172,8 @@ function alertWatch() {
     if (b.main && !a.main) moment({ k: 'done', rank: 2, icon: AL_CHECK, label: 'Objective complete', title: alertMainName(w), gains: alertGains(), next: nx(), life: 4.6, min: 2 });
     else if (b.n > a.n && (w.main === 'uplink' || w.main === 'cells' || w.sabotage)) moment({ k: 'step', rank: 2, icon: AL_CHECK, label: alertMainName(w), title: w.sabotage ? 'Fuse cut' : w.main === 'cells' ? 'Core installed' : 'Uplink complete', n: b.n, of: w.sabotage ? 2 : 3, gains: alertGains(), next: nx(), life: 3.6 });
     if (b.nests < a.nests) {
-      const of = w.nests.length, n = of - b.nests, wd = nestWord(w, 1);
-      if (!b.nests) moment({ k: 'done', rank: 2, icon: AL_CHECK, label: 'Objective complete', title: 'All ' + nestWord(w, 2).toLowerCase() + ' destroyed', gains: alertGains(), next: nx(), life: 4.6, min: 2 });
+      const of = nestNeed(w), n = of - b.nests, wd = nestWord(w, 1);
+      if (!b.nests) moment({ k: 'done', rank: 2, icon: AL_CHECK, label: 'Objective complete', title: (of < w.nests.length ? 'Enough ' : 'All ') + nestWord(w, 2).toLowerCase() + ' destroyed', gains: alertGains(), next: nx(), life: 4.6, min: 2 });
       else moment({ k: 'step', rank: 2, icon: objIcon(alertFoe()), label: b.nests + ' left', title: wd + ' destroyed', n, of, life: 2.6 });
     }
   }
@@ -190,14 +190,18 @@ function alertWatch() {
 }
 function alertMainName(w) {
   if (w.sabotage) return 'Grid offline';
+  { const M = mxMain(w); if (M) return M.title || M.stat(w)[0]; }
   return { uplink: 'Upload data', cells: 'Warden relay', alpha: 'Cantor killed', evac: 'Colonists evacuated', demo: 'Brood heart broken', erad: 'Camp held', boss: w.main === 'boss' ? bossName(w) + ' killed' : '' }[w.main] || 'Main objective';
 }
 /* the task right now: { title, line, d (metres), icon } */
 function alertNearest(L) { let b = null, bd = 1e18; for (const o of L) { const d = d2(o.x, o.y, G.player.x, G.player.y); if (d < bd) { bd = d; b = o; } } return b; }
+function alertPts(w) { const M = mxMain(w), out = []; if (M && M.points) M.points(w, out); const hi = Math.max(0, ...out.map(q => q[4])); return out.filter(q => q[4] === hi).map(q => ({ x: q[0], y: q[1] })); }
 function alertTask() {
   const w = G.world, p = G.player, at = o => alertDist(o.x, o.y);
   if (G.phase !== 'obj') { const t = w.extract.term; return { k: 'ex', title: 'Extract', line: 'Pad terminal · ' + at(t) + ' m', d: at(t), icon: objIcon('extract') }; }
   if (!mainDone() || w.main === 'blitz') {
+    const M = mxMain(w); // 06f: a module's first card says what to do now
+    if (M) { const c = []; M.cards(w, (cls, t, n, s) => { c.push([cls, t, s]); return ' '; }, () => ''); const o = c.find(q => !/\b(ok|sub)\b/.test(q[0])) || c[0] || ['', 'Main objective', ''], q = alertNearest(alertPts(w)); return { k: 'main', title: o[1].charAt(0) + o[1].slice(1).toLowerCase(), line: (o[2] || '').replace(/<[^>]+>/g, ''), d: q ? at(q) : null, icon: objIcon(ocIcon(o[0], o[1])) }; }
     if (w.main === 'blitz') { /* the nests are the job */ }
     else if (w.sabotage) return { k: 'main', title: 'Cut both fuses', line: 'Enter codes unseen', icon: objIcon('relay') };
     else if (w.main === 'uplink') {
@@ -212,10 +216,10 @@ function alertTask() {
     else if (w.main === 'demo') return { k: 'main', title: 'Break the brood heart', line: 'Call the Sunder Charge beside it', d: at(w.heart), icon: objIcon('heart') };
     else if (w.main === 'erad') return { k: 'main', title: 'Eradicate', line: 'Reach the field camp · ' + at(w.camp) + ' m', d: at(w.camp), icon: objIcon('hazard') };
   }
-  const left = w.nests.filter(n => !n.dead), n = alertNearest(left), wd = nestWord(w, left.length === 1 ? 1 : 2).toLowerCase();
+  const left = nestsToGo() ? w.nests.filter(n => !n.dead) : [], n = alertNearest(left), wd = nestWord(w, left.length === 1 ? 1 : 2).toLowerCase();
   if (!n) return { k: 'nest', title: 'Go to extraction', line: '', icon: objIcon('extract') };
   const open = n.holes.filter(h => !h.dead).length, dd = at(n), hole = n.fab ? 'vent' : n.spire ? 'prong' : 'hole';
-  return { k: 'nest', title: 'Destroy ' + (left.length === 1 ? 'the last ' : left.length + ' ') + wd, d: dd, icon: objIcon(alertFoe()), line: dd < 45 ? (n.spire ? 'Blast the prongs' : 'Grenade the ' + hole + 's') + ' · ' + open + ' left' : 'Nearest · ' + dd + ' m' };
+  return { k: 'nest', title: 'Destroy ' + (left.length === 1 ? 'the last ' : nestsToGo() + ' ') + wd, d: dd, icon: objIcon(alertFoe()), line: dd < 45 ? (n.spire ? 'Blast the prongs' : 'Grenade the ' + hole + 's') + ' · ' + open + ' left' : 'Nearest · ' + dd + ' m' };
 }
 
 /* ---------- the running state under the compass ---------- */
@@ -223,10 +227,14 @@ function alertStrip() {
   const h = G.hz, s = G.shuttle, w = G.world, max = G.extractMax || 60;
   if (G.player.dead || G.result != null || G.tut) return null;
   if (G.oob) return { k: 'danger', ic: 'hazard', t: 'Leaving the mission area', s: 'Turn back or be shelled', n: Math.ceil(G.oobT), f: G.oobT / 10 };
+  if (s && s.state === 'wait' && s.shut) return null; // 06g-exits: the damaged Heron, its card has the numbers
   if (s && s.state === 'wait') return { k: 'go', ic: 'extract', t: 'Board the Heron', s: s.board > 0 ? 'Hold still' : 'Stand on the ramp · ' + alertDist(w.extract.x - 79, w.extract.y) + ' m', n: '', f: s.board || 0 };
   if (G.extractT >= 0) {
-    const last = G.extractT <= 10;
-    return { k: last ? 'hot' : 'ex', ic: 'extract', t: last ? 'Heron landing' : 'Heron inbound', s: 'Hold the pad' + (w.extract.signal ? ' · ' + w.extract.signal : ''), n: fmtTime(G.extractT + 0.99), f: 1 - G.extractT / max, marks: [(max - 35) / max, (max - 10) / max] };
+    const last = G.extractT <= 10, b = exBanner(); // 06g-exits: what this way out wants said here
+    if (!b) return null;
+    if (EX.warn > 0) return { k: 'danger', ic: 'hazard', t: 'Fire mission', s: 'Run for the pad', n: Math.ceil(EX.warn), f: EX.warn / EXB.warn };
+    if (b.startsWith('NEW PAD')) return { k: 'hot', ic: 'extract', t: 'Run to the new pad', s: alertDist(w.extract.x, w.extract.y) + ' m ' + exDirName(Math.atan2(w.extract.y - G.player.y, w.extract.x - G.player.x)), n: fmtTime(G.extractT + 0.99), f: 1 - G.extractT / max };
+    return { k: last ? 'hot' : 'ex', ic: 'extract', t: last ? 'Heron landing' : 'Heron inbound', s: w.extract.signal || (EX.plan.length ? exWaveLine() : 'Hold the pad'), n: fmtTime(G.extractT + 0.99), f: 1 - G.extractT / max, marks: EX.plan.map(W => (max - W.t) / max) };
   }
   if (h && h.k === 'acidrain') {
     if (h.on > 0) return TERR.exposed ? { k: 'danger', ic: 'hazard', t: 'Acid rain · exposed', s: 'Get by a big rock or under a dome', n: Math.ceil(h.on), f: h.on / 22 } : { k: 'ok', ic: 'hazard', t: 'Acid rain · sheltered', s: 'Stay put', n: Math.ceil(h.on), f: h.on / 22 };
@@ -294,14 +302,14 @@ function missionHud(dt) {
     '<i class="fac" style="color:' + facInfo(w.faction).col + '">' + facInfo(w.faction).short + '</i></p>');
   // cards: every card(...) call lands in L with the group it belongs to; layout decides which one is the task now
   const L = []; let grp = 'main';
-  const card = (cls, text, cnt, sub, f) => { const pips = /^<span class="opips">/.test(sub || ''); L.push({ grp, cls, text, cnt: cnt == null ? '' : String(cnt), sub: pips ? '' : sub || '', pips: pips ? sub.replace(/^<span class="opips">|<\/span>$/g, '') : '', f }); return ''; };
+  const card = (cls, text, cnt, sub, f) => { const pips = /^<span class="opips">/.test(sub || ''); L.push({ grp, cls, text, cnt: cnt == null ? '' : String(cnt), sub: pips ? '' : sub || '', pips: pips ? sub.replace(/^<span class="opips">|<\/span>$/g, '') : '', f }); return ' '; }; // truthy: callers test whether a card was drawn
   const pips = (n, of) => { let h = '<span class="opips">'; for (let i = 0; i < of; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h + '</span>'; };
-  const nl = nestsLeft(); let now = 'main';
+  const need = nestNeed(w), nl = nestsToGo(); let now = 'main';
   if (G.arcade) Arcade.cards(card);
   if (G.arcade && G.arcade.prep > 0) { /* the pad link replaces campaign objectives */ }
   else if (G.phase === 'obj') {
     mainCards(card, pips);
-    grp = 'nest'; card('o' + (nl === 0 ? ' ok' : '') + (w.nestFree ? ' opt' : ''), 'DESTROY ' + nestWord(w, 2).toUpperCase(), (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
+    grp = 'nest'; { const of = need || w.nests.length, gone = Math.min(of, w.nests.length - nestsLeft()); if (of) card('o' + (gone >= of ? ' ok' : '') + (need ? '' : ' opt'), 'DESTROY ' + nestWord(w, 2).toUpperCase(), gone + '/' + of, of <= 8 ? pips(gone, of) : ''); }
     if (w.main === 'blitz' || mainDone()) now = 'nest';
     grp = 'opt';
     if (w.optional === 'tower') card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', '', G.optDone ? '' : 'Jams stratagems nearby');
@@ -309,10 +317,9 @@ function missionHud(dt) {
     else extraOptCard(card);
     roostCard(card); coloCard(card); marshalCard(card); // 04i, 04o
     grp = 'poi'; poiCard(card); // 06d: shell carry, mast, wreck
+    mxText('cards', w, card, pips, ['poi', 'event', 'core']); // 06f: sites, events
   } else if (G.result === 'win') card('y ok', 'EXTRACTED', '');
-  else if (G.shuttle && G.shuttle.state === 'wait') card('y', 'BOARD THE HERON', '', 'Stay on the ramp for 1 s');
-  else if (G.extractT >= 0 || G.shuttle) card('y', 'HOLD THE PAD', '', w.extract.signal || 'Stay alive until it lands'); // the countdown is under the compass
-  else card('y', 'EXTRACT', '', '<span class="code">' + arrowsHtml(CALLIN_BY_ID.extract.code) + '</span> at the pad terminal');
+  else exCards(card); // 06g-exits: each way out has its own
   grp = 'cond';
   if (G.sampleDrops.length) { const s = alertNearest(G.sampleDrops); let n = 0; for (const o of G.sampleDrops) n += o.c + o.r; card('g act', 'SAMPLES DROPPED', n, 'Pick them up · ' + Math.round(alertDist(s.x, s.y) / 5) * 5 + ' m'); }
   if (G.hz) { const hz = HAZARDS[G.hz.k], told = G.hz.k === 'acidrain' && AL.strip && AL.strip.f != null && /^Acid/.test(AL.strip.t), hx = told ? { act: false, t: '' } : typeof hazardNote === 'function' ? hazardNote(G.hz) : null, act = hx ? hx.act : G.hz.on > 0 || G.hz.quake > 0 || G.hz.warned, hn = hx ? hx.t : G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : act ? 'In ' + Math.max(1, Math.ceil(G.hz.t)) + ' s' : ''; card('hz' + (act ? ' act' : ''), hz.name.toUpperCase(), '', hn); } // acid rain, fire whirls, geysers: hazardNote (06e)

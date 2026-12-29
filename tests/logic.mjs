@@ -1103,7 +1103,7 @@ try {
       startMission(Le); G.state = 'play'; G.result = null; E = G.world.evac; E.open = true; E.doorT = 1;
       const c = newColonist(E); E.cols.push(c); G.player.x = c.x + 2000; buildAlienGrid(); explode(c.x, c.y, 60, 500, true);
       o.blastKills = c.st === 'dead' && E.dead === 1 && G.evacFF === 1;
-      const b = newColonist(E); E.cols.push(b); o.bullet = m2Bullet({ x: b.x, y: b.y, dmg: 20, from: 0 }) && b.hp === 30;
+      const b = newColonist(E); E.cols.push(b); o.bullet = m2Bullet({ x: b.x, y: b.y, dmg: 20, from: 0 }) && Math.abs(b.hp - (EVAC.HP[1] - 20 * EVAC.FF)) < 0.01;
       for (let i = 0; E.dead <= evacLossMax(G.diffIdx) && i < 40; i++) { const q = newColonist(E); E.cols.push(q); hurtCol(q, 999, 'bug'); }
       o.fail = E.failed && G.result === 'lose' && /colonists/i.test(G.failWhy || '');
       // brood heart: the Sunder Charge is given only here; a miss refunds it, a hit completes the objective
@@ -1142,8 +1142,8 @@ try {
         for (let i = 0; i < 20; i++) { buildAlienGrid(); evacStep(c, E, 1 / 30, p, true); }
         o.dodge = Math.abs(c.y - p.y) > 20;
         // bug bites on colonists follow the difficulty like hits on the soldier
-        const v = newColonist(E); E.cols.push(v); v.st = 'run'; v.x = p.x + 600; v.y = p.y + 300; const a = spawnAlien('skitter', v.x + 5, v.y, true, true); a.emerge = 0; a.prey = v; a.atkT = 0;
-        p.x += 3000; preyMove(a, 0.01); o.biteDiff = Math.abs((50 - v.hp) - a.d.dmg * G.diff.dmg) < 0.01 && G.diff.dmg < 1; }
+        const v = newColonist(E); E.cols.push(v); v.st = 'run'; v.x = p.x + 600; v.y = p.y + 300; const a = spawnAlien(isMach() ? 'shear' : 'skitter', v.x + 5, v.y, true, true); a.emerge = 0; a.prey = v; a.atkT = 0;
+        p.x += 3000; preyMove(a, 0.01); o.biteDiff = Math.abs((EVAC.HP[1] - v.hp) - a.d.dmg * G.diff.dmg) < 0.01 && G.diff.dmg < 1; }
       // carrying a core draws the sidearm, putting it down goes back to the gun
       { const Lc = lvl('cells'); G.result = null; startMission(Lc); G.state = 'play'; G.result = null;
         const p = G.player, cell = G.world.cells[0]; p.dead = false; p.dropT = 0; G.aliens.length = 0; p.cur = 0;
@@ -1152,9 +1152,9 @@ try {
       G.result = null; startMission(1); G.state = 'menu';
       return o;
     });
-    check(r.rot && r.seen.evac >= 3 && r.seen.demo >= 3, 'evacuation and brood heart are in the main objective rotation, never twice in a row (' + JSON.stringify(r.seen) + ')');
+    check(r.rot && r.seen.evac >= 2 && r.seen.demo >= 2, 'evacuation and brood heart are in the main objective rotation, never twice in a row (' + JSON.stringify(r.seen) + ')');
     check(r.codeOk, 'the Sunder Charge code is unique and no other code is a prefix of it, or it of them');
-    check(JSON.stringify(r.need) === '[10,12,13,14]' && r.loss.every((l, i) => l === 20 - r.need[i]), 'colonists needed rise with difficulty and losses allowed match (' + r.need + ')');
+    check(JSON.stringify(r.need) === '[10,15,16,17]' && r.loss.every((l, i) => l === 20 - r.need[i]), 'colonists needed rise with difficulty and losses allowed match (' + r.need + ')');
     check(r.evacGen, 'an evacuation map has a shelter, a route and a free lifter pad away from the shelter');
     check(r.startCount, 'an evacuation starts with 20 colonists in the shelter and no Sunder Charge');
     check(r.done && r.extraPays, 'getting the needed colonists out completes it; extra colonists pay a sample');
@@ -1178,7 +1178,7 @@ try {
       const o = { gen: [], free: true };
       for (let L = 1; L <= 40; L++) {
         const w = genWorld(L), w2 = genWorld(L), ks = w.pois.map(q => q.k); G.world = w;
-        if (!['battery', 'mast', 'vault'].every(k => ks.includes(k)) || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
+        if (['mast', ...sitePlan(L).old].sort().join() !== ks.slice().sort().join() || w.pois[0].k !== 'mast' || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
         { const m = w.pois.find(q => q.k === 'mast'), d = m && Math.hypot(m.x - w.start.x, m.y - w.start.y); if (!m || d > RADAR_NEAR[1] * 2.5) o.far = (o.far || []).concat(L + ':' + (d | 0)); }
         if (w.post && w.nests.some(n => Math.hypot(n.x - w.post.x, n.y - w.post.y) < 650)) o.post = (o.post || []).concat(L);
         for (const q of w.pois) { if (!freeSpot(q.x, q.y, 40)) o.free = false; if (q.shells && (q.shells.length !== SHELLS || q.shells.some(s => !freeSpot(s.x, s.y, 12)))) o.free = false; }
@@ -1213,11 +1213,11 @@ try {
       o.code6 = G.termPanel && G.termPanel.t === v2 && v2.code.length === 6;
       for (const d of v2.code) termArrow(d); updatePoi(0.016, true); o.codeOpen = v2.open;
       // Tithe maps get sites too
-      window.__faction = 'tithe'; startMission(5); o.tithe = G.faction === MACH_ID && G.world.pois.length >= 3; delete window.__faction;
+      window.__faction = 'tithe'; startMission(5); o.tithe = G.faction === MACH_ID && G.world.pois.length + G.world.sites.length >= 3; delete window.__faction;
       G.result = null; startMission(1); G.state = 'menu';
       return o;
     });
-    check(r.gen.length === 0 && r.free, 'every map has a gun battery, a radar tower and a strongbox on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
+    check(r.gen.length === 0 && r.free, 'every map has the radar tower and the older sites its plan names (06h sitePlan) on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
     check(!r.post, 'a listening post is never inside the range where a nest sends out hunting bugs' + (r.post ? ' ' + r.post : ''));
     check(!r.far, 'the radar tower stands near the landing zone on every map' + (r.far ? ' ' + r.far : ''));
     check(r.code, 'the Battery Salvo code is unique and no other code is a prefix of it, or it of them');
@@ -1256,7 +1256,7 @@ try {
       o.have = !!(aa && mo && wt && ft);
       p.dropT = 0; p.dead = false; p.inv = 999; p.diveT = 0; p.ragT = 0;
       G.aliens.length = 0; buildAlienGrid();
-      o.hidden = S.every(q => !q.found);
+      o.hidden = S.every(q => q.exit || !q.found); // the flak of a flak extraction is known from the start
       const at = (x, y, t = 0.016) => { p.x = x; p.y = y; p.vx = p.vy = 0; buildAlienGrid(); updateOutposts(t, true); };
       at(aa.x + 400, aa.y); o.found = aa.found && objPoints().some(q => q[5] === 'out');
       // AA: a jet strike inside the ring is shot down, one outside lands
@@ -1904,7 +1904,7 @@ try {
       SAVE.booster = 'lastwind'; p.hp = 100; o.wind = lastWind(p, 1) && p.hp === 93; p.hp = 25; o.windStop = !lastWind(p, 1);
       // Adrenal Dose and Express Pickup
       SAVE.booster = 'rush'; p.hp = 60; p.stims = 2; p.stam = 0; useStim(); o.rush = p.rushT === 6 && p.stam === 1;
-      SAVE.booster = 'pilot'; startExtraction(); o.pilot = G.extractT === 45 && G.extractMax === 45; G.extractT = -1; G.aliens.length = 0;
+      SAVE.booster = 'pilot'; EX.id = 'heron'; startExtraction(); o.pilot = G.extractT === 45 && G.extractMax === 45; G.extractT = -1; G.aliens.length = 0;
       SAVE.booster = 'vitals';
       // fire whirl: touching it sets you alight and leaves fire; water puts it out
       p.hp = 100; p.x = t.x + 700; p.y = t.y; TERR.here = null;

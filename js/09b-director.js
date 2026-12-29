@@ -71,6 +71,7 @@ function dirShot(dt) {
     const f = dirBossBox(B); if (f >= 1) { b.x0 = -60; b.x1 = 60; b.v0 = -70; b.v1 = 60; return 1; }
     b.x0 = Math.min(b.x0, -60); b.x1 = Math.max(b.x1, 60); b.v0 = Math.min(b.v0, -70); b.v1 = Math.max(b.v1, 60); return f;
   }
+  { const m = mxMain(w), f = m && m.shot ? m.shot(w) : 1; if (f < 1) { DIR.why = m.id; return f; } } // 06f: a main objective's own big moments
   const m = G.miniBoss; // a mini-boss (04o) gets the headroom a titan gets
   if (m && !m.dead && m.awake !== false && Math.hypot(m.x - p.x, m.y - p.y) < 700) { DIR.why = 'boss'; dirSee(m.x, m.y, m.top || 220, 110); return DIR_K.big; }
   const h = G.shuttle; // the Heron on its way in: look up at it, then down with it

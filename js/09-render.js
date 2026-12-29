@@ -94,6 +94,7 @@ function updateZoom(dt) {
       target *= steady;
     }
   }
+  if (!V25.on && G.state === 'play' && p) { const m = mxMain(G.world); if (m && m.shot) target *= m.shot(G.world); } // 06f; in 2.5D the director asks
   if (V25.on) target = dirZoom(target, dt); // director camera (09b): frames pods, bosses and the Heron
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
   SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1) * feelZoom(dt) * SHOW.mul; // feelZoom: hit and recoil pops (04n-feel)
@@ -318,6 +319,7 @@ function draw(dt) {
   gearRun('air', vis);
   drawArsAir(vis); // Kestrel exhaust, Orbital Lance (05d)
   drawOutAir(vis); // 06e: mortar shells, flak
+  mxRun('air', w, vis); // 06f: mission modules, over the units
 
   // arc thrower bolts: jagged, flickering lines
   const gunZ = V25.on ? v25Lift(groundZ(p.x, p.y) + V25.AIM_Z) : 0; // 2.5D: bolts and tracers fly at gun height
@@ -401,6 +403,7 @@ function draw(dt) {
   if (!V25.on) for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) drawRock(r);
   if (!V25.on && G.player.jumpT > 0 && !G.player.dead) drawPlayer(G.player); // jump pack: he flies over the rocks
   drawColoAir(vis); // 04i: the surfaced worm, the walking factory, the conductor (tall: over the rocks)
+  mxRun('sky', w, vis); // 06f: things high in the air, over the rocks
   // jets
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
@@ -728,7 +731,7 @@ function drawPlayer(p) {
   { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(90,230,255,.35)'; ctx.beginPath(); ctx.ellipse(6, 0, 3.4, 5.6, 0, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go; } // visor glow
   { const gt = (G.t * 0.45 + p.walk * 0.05) % 1.6; if (gt < 0.5) { ctx.fillStyle = 'rgba(255,255,255,' + Math.sin(gt / 0.5 * Math.PI) * 0.95 + ')'; ctx.fillRect(4.6, -4 + gt / 0.5 * 7, 1.6, 1.2); } } // visor glint
   } // end procedural soldier body
-  { const cr = carrying(); if (cr === G.world.blackbox) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } else if (cr && cr.shell) drawShellHeld(); else if (cr) drawCell(-14, 0, 0.8); } // carrying the black box or a power cell
+  { const cr = carrying(); if (cr === G.world.blackbox) { ctx.fillStyle = '#16181b'; ctx.fillRect(-20, -7, 12, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(-20, -1, 12, 2); } else if (cr && cr.shell) drawShellHeld(); else if (cr && cr.held) cr.held(-14, 0); else if (cr && cr.sheet) siteHeld(); else if (cr) drawCell(-14, 0, 0.8); } // carrying the black box or a power cell
   thrDrawHand(p); // the throwing arm: grenade or beacon (04n-throw)
   if (p.swing > 0 && !(p.diveT > 0) && !gearAny('swingFlat', p)) melDrawArm(p); // 04n-melee
   ctx.restore(); ctx.globalAlpha = 1;
@@ -806,6 +809,7 @@ function drawTelegraphs() {
   m2Marks(); // 06c: Sunder Charge blast zone and countdown
   coloMarks(); // 04i: worm lanes, drop rings, the boss health bar
   qmMarks(); // 06e: Eradication kill bar
+  mxRun('marks', G.world); // 06f
   for (const a of G.aliens) {
     if (a.hp <= 0 || a.state !== 1) continue;
     let len, w, ang;

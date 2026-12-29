@@ -372,3 +372,7 @@
 }
 @media (max-width: 820px) { .slo-go.t-btn { grid-template-columns: 44px minmax(0, 1fr); } .slo-go-a { display: none; } .slo-go-t b { font-size: 16px; letter-spacing: .05em; } .slo-go-t small { letter-spacing: .04em; } }
 @media (prefers-reduced-motion: reduce) { .slo-bp-ring, .slo-bslot.t-flash .slo-sic > * { animation: none !important; } .slo-bslot:active { transform: none !important; } }
+/* the mission's name and what is special about it (planName, 06f-plan) */
+.br-title { margin: 0 0 14px; padding-left: 12px; border-left: 2px solid var(--accent-amber); }
+.br-title b { display: block; font: 700 26px/1.05 var(--font-head); letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+.br-title span { display: block; margin-top: 4px; font: 500 14px/1.25 var(--font-head); color: var(--text-muted); }

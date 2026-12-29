@@ -1,5 +1,5 @@
 /* ===================== points of interest (added 2026-12-10) =====================
-   Side sites scattered on every map (w.pois, placed by genPoi at the end of genWorld with its own RNG, so the seeded layout never
+   Side sites (which mission has which: SITE_PLAN in 06h-sites.js; only the radar tower is on every map) (w.pois, placed by genPoi at the end of genWorld with its own RNG, so the seeded layout never
    shifts). Each is a faint "?" on the minimap and tactical map until you come within POI_SEE (or the radar tower is online),
    then it gets its own glyph there and a compass mark until it is cleared.
    'battery'  Old gun battery: 3 shells lie around it; carry them to the gun one at a time (like the black box, carrying()).
@@ -42,20 +42,20 @@ function poiIcons() {
   }
 }
 const POI_ICON_KEY = { battery: 'poibat', mast: 'poimast', vault: 'poivault', wreck: 'poiwreck' };
-function poiIconKey(text) { const t = text.toUpperCase(); return /BATTERY|SHELL/.test(t) ? 'poibat' : /MAST|RADAR/.test(t) ? 'poimast' : /STRONGBOX/.test(t) ? 'poivault' : 'poiwreck'; }
+function poiIconKey(text) { const t = text.toUpperCase(), k = siteIconKey(t); if (k) return k; return /BATTERY|SHELL/.test(t) ? 'poibat' : /MAST|RADAR/.test(t) ? 'poimast' : /STRONGBOX/.test(t) ? 'poivault' : 'poiwreck'; }
 
 /* ---------- generation (end of genWorld, own RNG) ---------- */
 function genPoi(w, level) {
   const rnd = mulberry32((level * 15731) ^ 0x9015a1), W = w.W, H = w.H;
   const kinds = ['battery', 'vault'];
-  if (level >= 2 && rnd() < 0.5) kinds.push('wreck');
+  if (level >= 2 && (rnd() < 0.5 || sitePlan(level).old.includes('wreck'))) kinds.push('wreck');
   for (let i = kinds.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
   kinds.unshift('mast'); // the radar tower goes first, a short walk from the landing zone (RADAR_NEAR), so it can be switched on early
   const clear = (x, y, pad) => x > 260 && y > 260 && x < W - 260 && y < H - 260 &&
     !w.rocks.some(r => d2(x, y, r.x, r.y) < (r.r + pad) ** 2) && !w.pools.some(q => d2(x, y, q.x, q.y) < (q.r + pad) ** 2) &&
     !w.maws.some(m => d2(x, y, m.x, m.y) < (m.r + pad) ** 2) && !w.props.some(o => d2(x, y, o.x, o.y) < (pad + 60) ** 2);
   const E = w.evac, keys = [w.start, w.extract, w.tower, w.blackbox, w.gen, w.den, w.clutch, w.post, w.roost, w.heart, w.camp, E, E && E.pad, E && E.path[1]]
-    .concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests).filter(Boolean);
+    .concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests, mxKeep(w).map(q => ({ x: q[0], y: q[1] }))).filter(Boolean);
   w.pois = [];
   for (const k of kinds) {
     for (let i = 0; i < 1200; i++) {
@@ -78,6 +78,7 @@ function genPoi(w, level) {
       w.pois.push(q); break;
     }
   }
+  const old = sitePlan(level).old; w.pois = w.pois.filter(q => q.k === 'mast' || old.includes(q.k)); // which of them this mission keeps (06h); the places are drawn as before, so none of them moves
 }
 
 /* ---------- runtime setup (from objStart) ---------- */

@@ -134,7 +134,7 @@ function col25(c, x, y, z) {
   if (cower) { pose = 5; x += Math.sin(G.t * 50) * 0.8; } else if (!board && c.vx * c.vx + c.vy * c.vy > 64) { const f = c.anim / 3.42; pose = 1 + Math.floor((f - Math.floor(f)) * 4) % 4; } // anim grows 0.09 a unit walked, a stride is 38
   pl25Begin(x, y, z); if (c.flash > 0) P.fl = Math.min(1, c.flash * 6); pl25Cell('obj-colonist', pose * 16 + pl25Yaw(ang, 16), 0, 0, 0, c.suit); pl25End();
   if (P.shade || board) return; const top = y + v25Lift(groundZ(x, y) + (cower ? 46 : 60));
-  if (c.hp < 50) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 10, top, 20, 4); ctx.fillStyle = c.hp > 20 ? '#9ad8ff' : '#ff6a4a'; ctx.fillRect(x - 10, top, 20 * clamp(c.hp / 50, 0, 1), 4); }
+  if (c.hp < colMax() * 0.7) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 10, top, 20, 4); ctx.fillStyle = c.hp > colMax() * 0.4 ? '#9ad8ff' : '#ff6a4a'; ctx.fillRect(x - 10, top, 20 * clamp(c.hp / colMax(), 0, 1), 4); }
   if (cower) { ctx.fillStyle = '#fff2a0'; ctx.textAlign = 'center'; ctx.font = '800 14px "Barlow Condensed", sans-serif'; ctx.fillText('!', x, top - 3); }
 }
 

@@ -25,7 +25,7 @@ const COMBAT = (() => {
     if (p.pack) lost.push(p.pack.def.short || p.pack.def.name);
     if (G.carried.c) lost.push(G.carried.c + ' common');
     if (G.carried.r) lost.push(G.carried.r + ' rare');
-    if (c) lost.push(c === G.world.blackbox ? 'Black box' : c.shell ? 'Shell' : 'Power cell');
+    if (c) lost.push(c === G.world.blackbox ? 'Black box' : c.mxName ? c.mxName : c.shell ? 'Shell' : 'Power cell');
     const injuries = [];
     if (injured('arm')) injuries.push('Arm injury');
     if (injured('leg')) injuries.push('Leg injury');
@@ -75,13 +75,13 @@ const COMBAT = (() => {
     return false;
   }
   function landing(p) {
-    const w = G.world, x = clamp(p.x, 40, w.W - 40), y = clamp(p.y, 40, w.H - 40);
+    const w = G.world, at = exSafe(p.x, p.y) || p, x = clamp(at.x, 40, w.W - 40), y = clamp(at.y, 40, w.H - 40); // 06g-exits: never behind the fire line
     let best, min = Infinity;
     const turn = G.deaths * 2.4;
     for (let i = 0; i < 64; i++) {
       const a = i * 2.4 + turn, radius = 112 + 94 * (i >> 4);
       const q = missionSpot(w, x + radius * Math.cos(a), y + radius * Math.sin(a), 21);
-      if (occupied(q.x, q.y)) continue;
+      if (occupied(q.x, q.y) || exSafe(q.x, q.y)) continue;
       const risk = danger(q.x, q.y);
       let cost = (risk === 'Hostiles' ? 4000 : risk ? 16000 : 0) + Math.hypot(q.x - x, q.y - y);
       for (const b of G.aliens) if (b.hp > 0 && d2(q.x, q.y, b.x, b.y) < 300 ** 2) {
@@ -98,7 +98,7 @@ const COMBAT = (() => {
     // only. Deliberately steering onto a target remains possible.
     if (p.dropT <= 0) {
       let q = missionSpot(G.world, p.x, p.y, 17);
-      if (occupied(q.x, q.y)) q = landing(p);
+      if (occupied(q.x, q.y) || exSafe(q.x, q.y)) q = landing(p);
       p.x = q.x; p.y = q.y;
       p.landingWarning = '';
       return;

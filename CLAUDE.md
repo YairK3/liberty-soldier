@@ -405,6 +405,13 @@ Supersedes older notes on the same parts (the `updateHUD` panels, `drawMarkers`,
 - Rules: don't set `G.stop`, `G.kick` or `G.shake` by hand, use the helpers (hitstop has a budget). All shots on foot scatter by `aimOff(d)`, and the crosshair draws the same `aimCone(d)`. A new gun, enemy, grenade or melee weapon needs no entry here: the feel is derived from its numbers (`gunProf`, `hitMass`, `melHeavy`, `THROWABLES[k].touch/fuse/step/throw`). These files must not change damage, rate of fire or reload times.
 - Tests: `node tests/feel-<move|dive|aim|gun|camera|hits|kills|melee|throw|blast>.mjs`.
 
+## Missions pass (2026-12-29)
+Supersedes older notes on main objectives, extraction, waves and nests where they differ.
+- `js/06f-plan.js`: `CAMP_PLAN` (one line per mission of sector 1: title, main, opt, nests, exit, pace, events), the module registry `MX`/`mxAdd` (docs/mission-modules.md lists the hooks) and sieges (`siegeSend`, `siegePull`: enemies that attack a thing instead of the soldier). Later sectors keep the old rotation with the new mains mixed in. Only `nestNeed(w)` nests must go (`nestsToGo()` left).
+- New content is a module in its own file, not code in the big ones: mains `06h-drill`, `06h-convoy`, `06h-heist`, `06h-skygun`; side objectives `06h-sides`; places `06h-sites`; surprise events `06g-events` (director) and `06g-events2` (the events, `evtForce(id)`); extractions `06g-exits` (`w.exit`, state `EX`); waves and rests `06g-pacing` (docs/missions-pacing.md). Each header explains its state and rules.
+- A module that places enemies at the start reserves them with `room(w)`, or `startMission` overfills the 60% idle cap (logic.mjs checks it).
+- Tune evacuations with `node tests/evacsim.mjs [levels] --diff= --runs= --skill=decent,mediocre`; `EVAC.SWARM` scales them on Swarm maps. Stills: `tools/shots/events.mjs`, `sites.mjs`, `sides.mjs`.
+
 ## Playtest bot, gameplay tests and buildings (2026-12-29)
 - `tests/playtest.mjs` (the player is `tests/playbot.js`) plays every main objective, both bosses and sabotage, throws stratagems, dives, and reports units that stand still. It wins all 12 missions with `--tough=0.35`. Flags: `--diff --runs --seed --d25 --view= --json --shots --why`. `tests/harness.mjs` opens the game top-down unless the test names a view; `VIEW=25d node tests/<name>.mjs` runs it tilted; `missing:` allows files a test takes away on purpose.
 - The CI job `gameplay` runs the quick stepped tests; add new ones to its list, or they go out of date unseen.

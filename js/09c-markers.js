@@ -63,9 +63,9 @@ function navGather() {
   const w = G.world, obj = G.phase === 'obj', c = carrying(); MRK.n = 0;
   if (obj) {
     for (const t of w.terminals) if (!t.done) navAdd('uplink', 'uplink', t.x, t.y, '#4fc3ff', 'UPLINK ' + t.label, t.unlocked ? 3 : 2, t.unlocked ? t.progress : -1);
-    for (const n of w.nests) if (!n.dead) navAdd('nest', n.fab ? 'fab' : n.spire ? 'spire' : 'nest', n.x, n.y, '#ff9a3a', nestTag(), w.main === 'blitz' ? 2 : w.nestFree ? 0 : 1, -1);
+    for (const n of w.nests) if (!n.dead) navAdd('nest', n.fab ? 'fab' : n.spire ? 'spire' : 'nest', n.x, n.y, '#ff9a3a', nestTag(), w.main === 'blitz' ? 2 : nestsToGo() ? 1 : 0, -1);
   }
-  const pad = w.extract, box = w.blackbox && w.blackbox.carried, board = G.shuttle && G.shuttle.state === 'wait', call = G.extractT < 0 && !G.shuttle;
+  const pad = w.extract, box = w.blackbox && w.blackbox.carried, board = G.shuttle && G.shuttle.state === 'wait' && !G.shuttle.shut, call = G.extractT < 0 && !G.shuttle;
   if (obj) navAdd('extract', 'extract', pad.x, pad.y, '#ffd23c', box ? 'DELIVER BLACK BOX' : 'EXTRACTION', box ? 3 : -1, -1);
   else navAdd('extract', 'extract', call ? pad.term.x : board ? pad.x - 79 : pad.x, call ? pad.term.y : pad.y, '#ffd23c', board ? 'BOARD THE HERON' : call ? 'CALL EXTRACTION' : d2(pad.x, pad.y, G.player.x, G.player.y) > 170 * 170 ? 'RETURN TO THE PAD' : 'HOLD THE PAD', 3, -1);
   for (const b of G.beacons) if (b.landed) navAdd('beacon', b.c.icon, b.x, b.y, 'rgb(' + catRgb(b.c) + ')', '', 1, -1);
@@ -81,6 +81,7 @@ function navGather() {
     navAdd(k, k === 'colo' ? navColoIcon(name) : NAV_KIND[k] || (k === 'out' && q[6]) || 'order', q[0], q[1], q[2], name, tier, prog);
   }
   for (const q of w.pois || []) if (q.found && !q.done && q.k !== 'mast') { const mine = q.k === 'battery' && c && c.shell; navAdd('poi', 'poi' + (q.k === 'battery' ? 'bat' : q.k), q.x, q.y, POI_DEF[q.k].col, mine ? 'LOAD THE GUN' : POI_DEF[q.k].name.toUpperCase(), mine ? 3 : 0, -1); }
+  for (const s of w.sites || []) if (s.found && !s.done) navAdd('poi', 'site_' + s.k, s.x, s.y, SITE_DEF[s.k].col, SITE_DEF[s.k].name.toUpperCase(), 0, -1);
   for (const sd of G.sampleDrops) navAdd('sample', 'samples', sd.x, sd.y, '#7dff8a', 'YOUR SAMPLES', 1, -1);
   for (const pod of G.pods) if (pod.recovery) navAdd('gear', 'gear', pod.x, pod.y, '#8fdcff', 'YOUR GEAR', 1, -1);
 }

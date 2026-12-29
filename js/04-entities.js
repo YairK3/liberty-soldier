@@ -690,11 +690,11 @@ function spotted(a) {
   }
 }
 /* bug breach: the ground cracks open with an orange glow, then 10-20 bugs climb out one after another */
-function startBreach(x, y, n) {
+function startBreach(x, y, n, th0) { // th0: a fixed theme (06g-pacing)
   for (let k = 0; k < 10 && !freeSpot(x, y, 40); k++) { x += rand(-40, 40); y += rand(-40, 40); }
-  if (G.faction === MACH_ID) return machDrop(x, y, n); // the Tithe drops in from a Collector instead
-  if (G.faction === CODA_ID) return codaRift(x, y, n); // the Coda warp in through a rift (04h-coda)
-  const th = G.level >= 3 && !G.tut && Math.random() < 0.6 ? ['swarm', 'pack', 'heavy', 'artillery'][(Math.random() * 4) | 0] : null; // themed breaches: a clear threat to answer
+  if (G.faction === MACH_ID) return machDrop(x, y, n, th0); // the Tithe drops in from a Collector instead
+  if (G.faction === CODA_ID) return codaRift(x, y, n, th0); // the Coda warp in through a rift (04h-coda)
+  const th = th0 || G.level >= 3 && !G.tut && Math.random() < 0.6 ? th0 || ['swarm', 'pack', 'heavy', 'artillery'][(Math.random() * 4) | 0] : null; // themed breaches: a clear threat to answer
   const mul = th === 'swarm' ? 1.4 : th === 'heavy' ? 0.5 : 1;
   G.breachEv.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th }); // breaches were too big: 65%, at least 4
   G.breachName = th ? th.toUpperCase() + ' BREACH' : 'BUG BREACH';
@@ -879,7 +879,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     awKill(a, kind, weak, quiet); // commendations (10g)
     if (G.attB && !a.tut) { G.attB = false; attKill(); } // primary kills level the weapon (04g)
     if (a.d.sp && a.d.sp.die) a.d.sp.die(a, kx, ky);
-    G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); gearRun('kill', a, kx, ky, kind); qmOnKill(a); // 06e: Eradication count; // ord: a Coda unit counts as its bug counterpart for Major Orders
+    G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); gearRun('kill', a, kx, ky, kind); qmOnKill(a); mxRun('kill', G.world, a); // 06e: Eradication count; 06f: mission modules; // ord: a Coda unit counts as its bug counterpart for Major Orders
     if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
     const pk = G.player, mine = !G.ally && d2(a.x, a.y, pk.x, pk.y) < 900 * 900; // sentries, the dog, the Heron gunner and far-off kills don't tick or count toward the streak
     statKill(a, mine, quiet); // 10g-stats
@@ -924,6 +924,7 @@ function updateAliens(dt) {
       if (Math.random() < dt * 18) part(a.x + rand(-a.r, a.r) * 0.6, a.y + rand(-a.r, a.r) * 0.6, rand(-10, 10), rand(-50, -20), rand(0.25, 0.5), rand(3, 6), Math.random() < 0.5 ? '#ff8a2a' : '#ffd25a', 0.92);
       if (a.hp <= 0) continue;
     }
+    if (a.asleep) { siteAsleep(a, noise); continue; } // 06h
     const ground = !a.d.fly && !a.d.under && !a.d.coda;
     const oldX = a.x, oldY = a.y;
     if (G.range && a.rangeDummy) { a.vx = a.vy = 0; continue; }
@@ -969,7 +970,7 @@ function updateAliens(dt) {
       if (a.calling <= 0) {
         G.calls.caller = null;
         G.calls.used++;
-        startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group));
+        startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group * paceCall()));
       }
     } else if (a.rally && !inspecting && !a.aggro && !a.prey && !a.lure) {
       // Search the alarm location at full speed. The player still has to be detected.
@@ -984,6 +985,10 @@ function updateAliens(dt) {
       a.stT -= dt;
       if (inspecting) spd *= 0.62;
       if (tdHeavy(a)) heavyTurn(a, dx, dy, dt, HEAVY_TURN);
+    } else if (a.siege && siegeMove(a, dt)) { // attacking a structure or a vehicle (06f)
+      wantX = SIEGE.x; wantY = SIEGE.y; spd = SIEGE.s;
+    } else if (a.prey && a.d.mach && preyMove(a, dt)) { // a machine that has picked a civilian (06c)
+      wantX = PREY.x; wantY = PREY.y; spd = PREY.s;
     } else if (a.d.sp && a.aggro && !(a.lure || a.prey)) { // special types (04n-specials)
       a.d.sp.step(a, dt, p, dx, dy, dist, pAlive, searching);
       wantX = FLY.x; wantY = FLY.y; spd = FLY.s;
@@ -1106,10 +1111,10 @@ function updateAliens(dt) {
         if (a.stT <= 0) { a.state = 0; a.stT = 2.2; a.stun = 1.1; } // winded after a charge
       }
     }
-    const tac = ground && a.aggro && pAlive && !G.tut && (!searching || tactLink(a)) && !committed && !a.state && !(a.bite > 0) && !(a.calling > 0) && !a.lure && !a.prey && !a.alpha && tactSteer(a, dt, p, dx, dy, dist, wantX, wantY, spd); // 04n-tactics
+    const tac = ground && a.aggro && pAlive && !G.tut && (!searching || tactLink(a)) && !committed && !a.state && !(a.bite > 0) && !(a.calling > 0) && !a.siege && !a.lure && !a.prey && !a.alpha && tactSteer(a, dt, p, dx, dy, dist, wantX, wantY, spd); // 04n-tactics
     if (tac) { wantX = TAC.x; wantY = TAC.y; spd = TAC.s; }
     if (ground && !G.tut && !committed && !a.state && !(a.bite > 0) && spd > 0 && (wantX || wantY)) {
-      const goal = a.lure || a.prey || (!a.aggro && !inspecting && a.rally) || (a.aggro && !searching && a.goto); // a.goto: a special's own spot (Legato)
+      const goal = (a.siege && !(a.siegeRest > 0) && a.siege) || a.lure || a.prey || (!a.aggro && !inspecting && a.rally) || (a.aggro && !searching && a.goto); // a.goto: a special's own spot (Legato)
       const gx = goal ? goal.x : tac ? TAC.gx : a.aggro || inspecting ? tx : a.wx, gy = goal ? goal.y : tac ? TAC.gy : a.aggro || inspecting ? ty : a.wy;
       // Preserve strafing and retreats when a ranged unit has a clear shot.
       if (d2(a.x, a.y, gx, gy) > 36 ** 2 && (gx - a.x) * wantX + (gy - a.y) * wantY > 1) {
@@ -1170,7 +1175,8 @@ function updateAliens(dt) {
     empPush(a); // walls and emplacements are solid; hunting bugs attack them (05c)
     if (ground) navCheckContact(a, oldX, oldY);
     const sp = a.vx * a.vx + a.vy * a.vy;
-    if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
+    if (a.siege && !(a.siegeRest > 0)) { /* siegeMove turns it (06f) */ }
+    else if (a.aggro && (a.type === 'brute' || a.type === 'charger')) { if (a.state === 2) a.ang = Math.atan2(a.chy, a.chx); }
     else if (a.aggro && a.d.sp && a.d.sp.face) a.d.sp.face(a, dt, dx, dy);
     else if (a.aggro && a.d.mach) machFace(a, dt, dx, dy);
     else if (a.aggro && a.d.coda) codaFace(a, dt, dx, dy);
@@ -1237,8 +1243,11 @@ function updateBullets(dt) {
         if ((w.evac || w.heart) && m2Bullet(b)) { dead = true; break; } // colonists (friendly fire) and the brood heart, 06c
         if (w.tower && !w.tower.dead && d2(b.x, b.y, w.tower.x, w.tower.y) < w.tower.r * w.tower.r) { damageTower(b.dmg * (b.pen >= 2 ? 1 : 0.25)); dead = true; break; }
         if (w.roost && !w.roost.dead && bulletRoost(b)) { dead = true; break; }
+        if (mxAny('bullet', w, b)) { dead = true; break; } // mission modules, 06f
         if (w.outposts && w.outposts.length && outBullet(b)) { dead = true; break; } // enemy installations, 06e
         if (b.flame) for (const nst of w.nests) if (!nst.dead) for (const h of nst.holes) if (!h.dead && d2(b.x, b.y, h.x, h.y) < h.r * h.r) damageHole(nst, h, b.dmg * 0.1, true); // bug holes only fear explosives
+      } else if ((MX.siege.length && siegeBullet(b)) || mxAny('foeBullet', w, b)) { // 06f: a vehicle or structure under attack
+        dead = true; break;
       } else if (EMP.list.length && empBullet(b)) { // a wall or emplacement stops enemy shots (05c)
         dead = true; break;
       } else if (shieldBlocks(b.x, b.y)) {
@@ -1344,6 +1353,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   if (G.world.evac) m2Blast(x, y, r, dmg); // colonists, 06c
   if (G.world.pois) poiBlast(x, y, r, dmg); // strongbox doors, 06d
   if (G.machDrops.length) shipBlast(x, y, r, dmg);
+  mxRun('blast', G.world, x, y, r, dmg); // 06f
   if (G.world.outposts) outBlast(x, y, r, dmg); // enemy installations, 06e
   if (G.world.arena) arenaBlast(x, y, r, dmg); // coolant tanks (06f)
   walkerBlast(x, y, r, dmg);

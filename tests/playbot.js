@@ -252,7 +252,7 @@ window.smartBot = function (B, H) {
     mouse.down = false; mouse.rdown = false;
     if (p.dead || p.dropT > 0) { B.cast = null; if (CM.ready) cancelReady(); closeMenu(); mouse.consumed = false; return; }
     if (B.fetch) B.fetch.t -= dt;
-    const main = H.target(), T = errand(p, main) || main;
+    const main = H.target(), T = errand(p, main) || main; if (main.use || main.hold) main.tight = true;
     B.stage = T.why; B.stageT[T.why] = (B.stageT[T.why] || 0) + dt;
     watch(dt, main, p);
     let d = Math.hypot(T.x - p.x, T.y - p.y);

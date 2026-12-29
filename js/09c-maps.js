@@ -185,6 +185,7 @@ function mapMarks() {
     const D = POI_DEF[q.k], m = mark(q.x, q.y, 'circle', q.done ? 'done' : q.found ? 'open' : 'unk', D.col, { battery: 'poibat', mast: 'poimast', vault: 'poivault', wreck: 'poiwreck' }[q.k], D.name, 0, q);
     m.go = !!q.on && !q.done; if (q.k === 'battery') m.sub = q.loaded + '/' + SHELLS;
   }
+  for (const q of w.sites || []) mark(q.x, q.y, 'circle', q.done ? 'done' : q.found ? 'open' : 'unk', SITE_DEF[q.k].col, 'site_' + q.k, SITE_DEF[q.k].name, 0, q); // 06h
   for (const q of w.outposts || []) {
     const m = mark(q.x, q.y, 'tri', q.done ? 'done' : q.found ? 'open' : 'unk', MAP_COL.site, OUT_ICON_KEY[q.k], outName(q), 0, q);
     if (q.found && !q.done && !q.dead) { if (q.k === 'aa') { m.warn = AA_R; m.sub = 'NO JETS'; } }
@@ -195,7 +196,7 @@ function mapMarks() {
   if (w.post && w.post.done) mark(w.post.x, w.post.y, 'circle', 'done', '', 'post', 'Listening post');
   if (w.roost && w.roost.dead) mark(w.roost.x, w.roost.y, 'circle', 'done', '', 'roost', 'Belfry');
   // main objectives and nests
-  for (const n of w.nests) { const m = mark(n.x, n.y, 'diamond', n.dead ? 'done' : 'open', MAP_COL.nest, n.fab ? 'fab' : n.spire ? 'spire' : 'nest', nestWord(w, 1), !w.nestFree, n), left = n.holes.filter(h => !h.dead).length; m.sub = left + (n.fab ? ' VENT' : n.spire ? ' PRONG' : ' HOLE') + (left === 1 ? '' : 'S'); }
+  for (const n of w.nests) { const m = mark(n.x, n.y, 'diamond', n.dead ? 'done' : 'open', MAP_COL.nest, n.fab ? 'fab' : n.spire ? 'spire' : 'nest', nestWord(w, 1), nestsToGo() > 0, n), left = n.holes.filter(h => !h.dead).length; m.sub = left + (n.fab ? ' VENT' : n.spire ? ' PRONG' : ' HOLE') + (left === 1 ? '' : 'S'); }
   for (const t of w.terminals) { const m = mark(t.x, t.y, 'square', t.done ? 'done' : 'open', MAP_COL.main, 'uplink', 'Uplink ' + t.label, 1, t); m.tag = t.label; m.go = !t.done && (t.active || t.unlocked); }
   if (w.gen && w.gen.done) mark(w.gen.x, w.gen.y, 'square', 'done', '', 'relay', 'Warden relay', 1);
   if (w.sabotage) for (const o of w.sabotage.nodes) if (o.done) mark(o.x, o.y, 'square', 'done', '', 'relay', 'Fuse', 1);
@@ -286,6 +287,7 @@ function drawMinimap() {
   for (const s of G.shields) { c.strokeStyle = 'rgba(180,235,255,.95)'; c.lineWidth = 1.2; c.beginPath(); c.arc(X(s.x), Y(s.y), Math.max(3, s.r * k), 0, TAU); c.stroke(); }
   for (const h of TERR.whirls) { c.fillStyle = '#ff8a30'; c.beginPath(); c.arc(X(h.x), Y(h.y), 2.4, 0, TAU); c.fill(); }
   if (G.codaRifts && G.codaRifts.length && !near) codaMini(c, k, f);
+  c.save(); c.translate(-mx * k, -my * k); mxRun('mini', w, c, k, 0.5 + 0.5 * Math.sin(G.t * 5)); c.restore(); // 06f: routes, rings, fronts
   drawBunches(c, X, Y, 1.55 * sK, S);
   for (let i = 0; i < MAPS.n; i++) {
     const m = MAPS.list[i]; let x = X(m.x), y = Y(m.y);
@@ -400,6 +402,7 @@ function mapOverlay() {
     if (m.warn) { c.fillStyle = 'rgba(255,50,30,.1)'; c.strokeStyle = 'rgba(255,100,80,.95)'; c.lineWidth = 1.8; c.setLineDash([7, 5]); c.beginPath(); c.arc(X(m.x), Y(m.y), m.warn * k, 0, TAU); c.fill(); c.stroke(); c.setLineDash([]); } }
   if (w.main === 'alpha' && !w.alphaDead && (!G.alphaSeen || G.alphaLost) && G.alphaPing) { c.fillStyle = 'rgba(255,106,58,.12)'; c.strokeStyle = 'rgba(255,140,90,.95)'; c.lineWidth = 2; c.setLineDash([3, 5]); c.beginPath(); c.arc(X(G.alphaPing.x), Y(G.alphaPing.y), Math.max(8, G.alphaPing.r * k), 0, TAU); c.fill(); c.stroke(); c.setLineDash([]); }
   for (const g of w.gates || []) if (!g.broken) { for (const [col, lw] of [['rgba(8,11,15,.9)', 6], ['#ffbb40', 3]]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); for (const q of g.blocks) c.lineTo(X(q.x), Y(q.y)); c.stroke(); } }
+  mxRun('tactical', w, c, ox, oy, k, (t, x, y, col) => { c.textAlign = 'center'; c.font = mapFont(13 * K); say(t, x, y, col); }, 0.5); // 06f
   // the plan: faint legs between the later stops, a bright line to the first
   const O = MAPS.order, live = G.state === 'play' && !G.tut && !G.range && O.length > 0;
   if (live) {

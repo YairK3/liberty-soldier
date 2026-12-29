@@ -27,7 +27,7 @@ const MSRC = { hook: "the Distrainer's harpoon", slam: "the Distrainer's fist", 
 function genMarshal(w, level) {
   const o = typeof window !== 'undefined' ? window.__marshal : null;
   if (o === 'off' || (!o && level !== MARSHAL.level) || w.faction !== MACH_ID || w.main === 'boss') return;
-  const rnd = mulberry32((level * 48611) ^ 0xd157), keys = [w.gen, w.den, w.clutch, w.post, w.roost, w.tower, w.blackbox, w.evac, w.evac && w.evac.pad, w.heart, w.camp].concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests, w.pois || [], w.outposts || [], w.caches || []).filter(Boolean), hf = w.h25;
+  const rnd = mulberry32((level * 48611) ^ 0xd157), keys = [w.gen, w.den, w.clutch, w.post, w.roost, w.tower, w.blackbox, w.evac, w.evac && w.evac.pad, w.heart, w.camp].concat(w.terminals, w.cells || [], w.sabotage ? w.sabotage.nodes : [], w.nests, w.pois || [], w.outposts || [], w.caches || []).filter(Boolean).concat(mxKeep(w).map(q => ({ x: q[0], y: q[1] }))), hf = w.h25;
   const near = (x, y, r) => { let n = 0; for (const q of w.rocks) if (d2(x, y, q.x, q.y) < (q.r + r) ** 2) n++; for (const q of w.props) if (d2(x, y, q.x, q.y) < (24 + r) ** 2) n++; return n; };
   const flat = (x, y, r) => { if (!hf) return true; const at = (px, py) => clamp(px / hf.cell | 0, 0, hf.nx - 1) + clamp(py / hf.cell | 0, 0, hf.ny - 1) * hf.nx, z = hf.H[at(x, y)]; for (let q = 0; q <= r; q += 24) for (let k = 0; k < 16; k++) if (Math.abs(hf.H[at(x + Math.cos(k * TAU / 16) * q, y + Math.sin(k * TAU / 16) * q)] - z) > 9) return false; return true; }; // 2.5D: level ground to fight on
   for (let i = 0; i < 2400; i++) {

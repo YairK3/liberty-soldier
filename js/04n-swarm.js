@@ -50,7 +50,7 @@ function swarmThink(p) {
   const { sk, hu, he, ra, lanes } = SWM; sk.length = hu.length = he.length = ra.length = lanes.length = 0;
   let sx = 0, sy = 0, light = 0, lead = 0;
   for (const a of G.aliens) {
-    if (a.hp <= 0 || !a.aggro || a.emerge > 0 || a.tut || a.colo || a.d.fly || a.d.under || a.d.sp || a.alpha || a.lure || a.prey || a.air || (!a.tc && a.type !== 'titan')) continue;
+    if (a.hp <= 0 || !a.aggro || a.emerge > 0 || a.tut || a.colo || a.d.fly || a.d.under || a.d.sp || a.alpha || a.siege || a.lure || a.prey || a.air || (!a.tc && a.type !== 'titan')) continue;
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1; if (d > SWM.RANGE) continue;
     a.swD = d; a.swA = Math.atan2(dy, dx);
     if (a.los) { SWM.seenX = p.x; SWM.seenY = p.y; }
