@@ -107,11 +107,11 @@
      when: [[test(B), sound, { fit(B): seconds until the attack lands (the take is TELL long and stretched to fit), at(B): place, rank, wait: s }]] starts as test turns true
      loops: [[loop, volume(B), speed(B), at(B)]] · calls: { game sound: a sound, f(B, x, y) giving one, or 0 = silent because `when` covers it } · hit / weak: over the shot's own sound, body: instead of the flesh sound
      die: [[seconds after death, sound, 1 = only in the 2.5D view]] */
-  const TELL = 1.5, mouth = B => B.head && !B.head.under ? B.head : B, rage = B => B.hp < B.max * .35, up = B => B.state === 'arc' || B.state === 'rear', A1 = { x: 0, y: 0 }, A2 = { x: 0, y: 0 }, hole = B => (A1.x = B.ex, A1.y = B.ey, A1);
+  const TELL = 1.5, mouth = B => B.head && !B.head.under ? B.head : B, rage = B => B.hp < B.max * .35, UP = { arc: 1, rear: 1, maw: 1, song: 1, slam: 1 }, TALL = { rear: 1, song: 1, slam: 1 }, up = B => !!UP[B.state], A1 = { x: 0, y: 0 }, A2 = { x: 0, y: 0 }, hole = B => (A1.x = B.ex, A1.y = B.ey, A1);
   const far = B => (A2.x = B.ex + B.ux * B.d.lane, A2.y = B.ey + B.uy * B.d.lane, A2), gunAt = B => B.gun || B, tilt = () => typeof is25d === 'function' && is25d();
   const grow = B => B.state === 'tell' && B.tellMax ? cl(1 - B.stT / B.tellMax, 0, 1) : 0;
   function willFire(B) { // the Escheat's gun has no wind-up of its own: this is the half second before it opens up
-    const p = G.player; if (B.gunDead || !B.awake || B.burst > 0 || !(B.gunT <= .5) || p.dead || p.dropT > 0) return false; const g = B.gun, d = hyp(p.x - g.x, p.y - g.y);
+    const p = G.player; if (B.gunDead || !B.awake || B.busy || B.stag > 0 || B.burst > 0 || !(B.gunT <= .5) || p.dead || p.dropT > 0) return false; const g = B.gun, d = hyp(p.x - g.x, p.y - g.y);
     return d < 760 && Math.abs(angDiff(B.gunA, Math.atan2(p.y - g.y, p.x - g.x))) < .35 && lineOfSight(g.x, g.y, p.x, p.y);
   }
   const HEAVY = ['es_step', 1, .95, .04], LIGHT = ['es_step', .62, 1.08, .04]; // it limps: one diagonal pair of legs lands harder, so the walk has a beat
@@ -119,20 +119,24 @@
     worm: { kit: 'di', voice: mouth,
       wake: ['di_wake', 1.1], idle: B => B.state === 'rear' ? null : up(B) ? null : ['di_groan', .75, rage(B) ? 1.12 : 1, .05], hurt: ['di_hurt', .85, 1, .05], crack: ['di_crack', 1], rage: ['di_roar', 1.1, .92], hit: ['di_plate', .5, 1, .06], weak: ['di_weak', .8, 1, .04],
       when: [
-        [B => B.state === 'tell' && B.mode !== 'rear', ['di_tell', .95], { fit: B => B.stT, at: hole }], // coming up under you: rock tearing, rising
-        [B => B.state === 'tell' && B.mode === 'rear', ['di_rear', .95], { fit: B => B.stT, at: hole }], // about to rear up: a chord drawing breath
+        [B => B.state === 'tell' && !TALL[B.mode], ['di_tell', .95], { fit: B => B.stT, at: hole }], // coming up under you: rock tearing, rising
+        [B => B.state === 'tell' && !!TALL[B.mode], ['di_rear', .95], { fit: B => B.stT, at: hole }], // about to rear up: a chord drawing breath
         [up, ['di_erupt', 1.15, 1, .04], { at: hole }],
         [B => B.state === 'arc' && B.s > B.d.lane * .3, ['di_roar', .7, 1.08, .04], { rank: 'movoice' }],
         [B => B.state === 'arc' && B.s >= B.d.lane * (tilt() ? .955 : 1), ['di_dive', 1.05, 1, .04], { at: far }],
         [B => B.state === 'rear' && B.s >= B.d.lane * .36 && B.hold > 3, ['di_roar', 1, 1, .04], { rank: 'movoice' }],
         [B => B.state === 'rear' && B.hold > B.spit && B.spit <= .45, ['di_inhale', .7], { fit: B => B.spit, len: .45, rank: 'motell' }], // a gulp before every spit
         [B => B.d25slam && B.state === 'rear', ['di_slam', 1]],
+        [B => B.gape, ['di_roar', 1.05, .9, .04]], // the jaws stand open
+        [B => B.state === 'down', ['di_slam', 1.1, .95]], // its whole length hits the ground
+        [B => B.stag > 0, ['di_hurt', 1.1, .85], { rank: 'movoice' }],
+        [B => B.state === 'down' && B.slide > 0, ['di_sink', .9, 1, .05]],
         [B => B.state === 'recover', ['di_sink', .7, 1, .05]],
       ],
       loops: [
         ['moquake', B => !B.awake ? .3 : B.state === 'tell' ? .8 + .5 * grow(B) : up(B) ? .4 : B.state === 'recover' ? .5 : .85, B => (B.awake ? 1 : .7) + .3 * grow(B) + (rage(B) ? .12 : 0)], // under the ground, where it really is
-        ['modrone', B => B.state === 'rear' ? (B.hold > 0 ? .85 : .5) : B.state === 'arc' ? .3 : 0, B => rage(B) ? 1.06 : 1, mouth],
-        ['mogrind', B => B.state === 'arc' ? .9 : B.state === 'rear' ? (B.s < B.d.lane * .36 || B.hold <= 0 ? .75 : .15) : 0, B => B.state === 'arc' ? 1.1 : .9, hole],
+        ['modrone', B => B.state === 'song' ? .95 : B.state === 'slam' ? .7 : B.state === 'rear' ? (B.hold > 0 ? .85 : .5) : B.state === 'arc' ? .3 : 0, B => rage(B) ? 1.06 : 1, mouth],
+        ['mogrind', B => B.state === 'arc' || B.state === 'maw' ? .9 : B.state === 'down' ? (B.slide > 0 ? .8 : .1) : B.state === 'rear' ? (B.s < B.d.lane * .36 || B.hold <= 0 ? .75 : .15) : 0, B => B.state === 'arc' ? 1.1 : .9, hole],
       ],
       calls: { roar: 0, rumble: 0, screech: ['di_spit', .8, 1, .05] },
       die: [[0, ['di_die', 1.2]], [.55, ['di_bone', .6, 1, .1]], [1.0, ['di_bone', .7, .9, .1]], [2.1, ['di_bone', .6, .85, .1]], [2.7, ['di_sink', .6, .8]]] },
@@ -143,6 +147,8 @@
         [B => B.tell > 0, ['es_alarm', .85], { fit: B => B.tell, len: 1.3 }], // the squad alarm: ends as the belly opens
         [B => B.open > 0, ['es_open', 1, 1, .04]], [B => B.awake && !(B.open > 0), ['es_close', .75, 1, .05], { skip: 1 }],
         [B => B.gunDead, ['es_gundie', 1], { at: gunAt }],
+        [B => B.beamTell > 0, ['es_horn', .9, .85]], [B => B.rearUp > .15 && B.busy, ['es_groan', 1, .8, .05]], // the furnace beam and the stomp
+        [B => B.stag > 0, ['es_crack', 1.1]], [B => B.stag > 0, ['es_groan', 1.1, .7], { rank: 'movoice' }], [B => B.hot > .3, ['es_horn', 1.1, 1.2]],
       ],
       feet: { lift: ['es_lift', .5, 1, .08] },
       loops: [

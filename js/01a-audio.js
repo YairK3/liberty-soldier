@@ -726,7 +726,7 @@ const AU = (() => {
       for (const fr of [55, 55.6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(); }
       mus = { g, next: now + 0.1, step: 0, rhythm: 0, ext: 0, ten: 0, boss: 0, fin: 0 };
     }
-    mus.g.gain.setTargetAtTime(now < muffleUntil ? 0.03 : 0.06, now, now < muffleUntil ? 0.05 : 0.5); // the music ducks under big blasts
+    mus.g.gain.setTargetAtTime((now < muffleUntil ? 0.03 : 0.06) * (mus.boss > 0.03 ? 1 - 0.9 * (mus.hush || 0) : 1), now, now < muffleUntil ? 0.05 : 0.5); // the music ducks under big blasts
     mus.ten += ((mood.tension || 0) - mus.ten) * Math.min(1, dt * 0.7); // stealth: a bug is getting suspicious
     mus.boss += ((mood.boss ? 1 : 0) - mus.boss) * Math.min(1, dt * 0.6); // a Cantor or Bile Titan is near
     mus.fin += ((mood.final ? 1 : 0) - mus.fin) * Math.min(1, dt * 2); // the last seconds of the extraction countdown
@@ -743,7 +743,7 @@ const AU = (() => {
         if (st % 8 === 0) tone(698, 1.2, 'sine', 0.05 * mus.ten, 0.985, d, musBus);
         if (st % 8 === 2) tone(740, 1.0, 'sine', 0.04 * mus.ten, 0.985, d, musBus);
       }
-      if (mus.boss > 0.03) { // boss: a driving low pulse and a heavy hit on the bar
+      if (mus.boss > 0.03 && !(BX.music && BX.music(mus, d, st, musBus))) { // boss (01c-boss-audio plays the colossus fights): a driving low pulse and a heavy hit on the bar
         tone(82, 0.2, 'sawtooth', 0.07 * mus.boss, 0.8, d, musBus);
         if (st % 4 === 2) tone(165, 0.12, 'square', 0.03 * mus.boss, 0.7, d, musBus);
         if (st % 8 === 0) tone(65, 0.5, 'sine', 0.3 * mus.boss, 0.4, d, musBus);
@@ -788,6 +788,9 @@ const AU = (() => {
       else { const i = VO.indexOf(o); if (i >= 0) finish(i); } // it chose to stay silent
     }
   }
+  /* for other sound files (01c-boss-audio): the synth helpers and the tables; fn may return { music } */
+  const BX = { music: null };
+  function ext(fn) { Object.assign(BX, fn({ S, K, ELARG, GAP, LOOP_DEF, TUNE, priority, tone, hiss, thump, clank, click, pops, grit, src, lfo, crackle, smp, has, dest, get ctx() { return ctx; }, get noise() { return noise; } }) || {}); }
   /* ---- extension API for the files that load after this one (01c music, 01d ambience, 01e mix, 01f sounds) ----
      AU.bank({ group: ['file', ...] })   add sample groups (files in sounds/, no extension); play them with kit.smp(group, vol, rate, delay, off, dur, out)
      AU.def({ name(arg, x, y) {...} })   add or replace a sound. Inside it, everything lands in the right positional output. Return false to fall
@@ -809,7 +812,7 @@ const AU = (() => {
   const kit = { smp, tone, hiss, grit, has, fetchBuf, spatial, thump, click, clank, SMP, BANK, LOOPS,
     get out() { if (CUR) CUR.own = true; return OUT; }, get sfx() { return sfx; }, get shots() { return shots; }, get alerts() { return warnings; }, get wet() { return wet; }, get amb() { return amb; }, get music() { return musBus; }, get master() { return master; }, get paused() { return paused; } };
   Object.defineProperties(MIX, { where: { get: () => place }, buses: { get: () => IN }, ducks: { get: () => DUCK }, limiter: { get: () => limiter }, tone: { get: () => revOut }, verb: { get: () => revIn.gain } });
-  return { bank, def, loopDef, kit, mod: MOD, gap: o => Object.assign(GAP, o), alert: (...n) => n.forEach(x => { priority.add(x); delete INFO[x]; }),
+  return { ext, bank, def, loopDef, kit, mod: MOD, gap: o => Object.assign(GAP, o), alert: (...n) => n.forEach(x => { priority.add(x); delete INFO[x]; }),
     family: o => retable('fam', o), range: o => retable('range', o), prio: o => retable('prio', o), gain: o => retable('gain', o),
     mix: Object.assign(MIX, { table: retable, duck, place: setPlace, onStart: f => MIX.starts.push(f), info, voices: VO, families: FAMS, spatial, LEVEL }), hook: f => HOOKS.push(f), onReset: f => RESETS.push(f),
     init, resetField, play, loop, tune, muffle, update, applyVol, names: () => [...new Set(Object.keys(S).concat(Object.keys(X)))], loaded: () => Object.keys(SMP).length + '/' + Object.keys(BANK).length, get ctx() { return ctx; } };

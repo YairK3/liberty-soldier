@@ -11,6 +11,7 @@
 // The bot (tests/playbot.js) plays every main objective, Blitz, Eradication and both final bosses: it finds its way on a grid,
 // steps or dives out of telegraphed attacks and its own strikes, types stratagem codes and throws the beacons at crowds, heavies,
 // holes and boss weak points, calls support weapons and resupply and picks them up, and picks the gun that pierces its target.
+// Awake bosses are fought by the simulated player of tools/boss/player.js (--skill=novice|average|good).
 // One shortcut: standing on a bug hole without a grenade seals it.
 // --root=dir plays the game of another checkout with this bot.
 // --classic plays with the old bot instead (walks, shoots the nearest bug, no strikes or dives; also refills a dry gun), so
@@ -20,6 +21,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { cantorPlayer } from '../tools/boss/cantor-sim.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -189,7 +191,12 @@ function installBot(CLASSIC) {
       if (mx > 0.3) keys.KeyD = true; if (mx < -0.3) keys.KeyA = true; if (my > 0.3) keys.KeyS = true; if (my < -0.3) keys.KeyW = true;
       if ((T.run || (!foe && d > 400)) && p.stam > 0.3 && !carrying()) keys.ShiftLeft = true;
     }
-    const bot = CLASSIC ? classicBot : smartBot(B, { toScreen, target, act });
+    const walk = CLASSIC ? classicBot : smartBot(B, { toScreen, target, act });
+    function bot(dt) { // a giant or a mini-boss that hunts you: the boss player of tools/boss/player.js knows its attacks and fights it until one of them is down
+      const p = G.player, M = G.miniBoss, C = CLASSIC ? null : (G.colossi || []).find(c => c.awake && !c.dead) || (M && M.awake && !M.dead && M.a && M.a.aggro && Math.hypot(M.x - p.x, M.y - p.y) < 640 ? M : null);
+      if (!C) return walk(dt);
+      B.fighter = B.fighter || installBossPlayer({ skill: window.__skill }); B.stage = 'boss fight'; B.stageT['boss fight'] = (B.stageT['boss fight'] || 0) + dt; B.fighter.step(dt, C);
+    }
     window.simRun = function (sec, dt = 1 / 30) {
       const end = B.t + sec;
       while (B.t < end && G.state === 'play') {
@@ -222,7 +229,7 @@ async function play(level, run) {
   await page.addInitScript(([s, f, d25, seed, why, main]) => { if (d25) window.__25d = true; if (why) window.__why = true; if (seed != null) { let n = seed | 0; Math.random = () => { n = (Math.imul(n, 1664525) + 1013904223) | 0; return (n >>> 0) / 4294967296; }; } localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; window.__main = main; }, [save(level), FACTION, D25, SEED == null ? null : +SEED + run * 7919 + level, args.includes('--why'), MAIN]);
   await page.goto(URL_GAME + '?view=' + (opt('view') || 'top'));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
-  await page.addScriptTag({ path: join(HERE, 'playbot.js') });
+  await page.addScriptTag({ path: join(HERE, 'playbot.js') }); await page.addScriptTag({ content: await cantorPlayer() }); await page.evaluate(k => { window.__skill = k; }, opt('skill') || 'average');
   await page.evaluate(installBot, CLASSIC);
   if (MAIN) await page.evaluate(() => { window.opMainFor = () => __main; });
   await page.evaluate(k => { const h = window.hurtPlayer; window.hurtPlayer = function (d, ...r) { return h.call(this, d * k, ...r); }; }, TOUGH);

@@ -152,7 +152,7 @@ function mapMark(c, m, x, y, r, big) {
 /* ---------- what is on the map ---------- */
 const MAP_KIND = { // objPoints kinds → icon, required, shape
   gen: ['relay', 1], cell: ['relay', 1], alpha: ['cantor', 1], ping: ['cantor', 1], circuit: ['relay', 1], shelter: ['evac', 1], evacpad: ['extract', 1], heart: ['heart', 1], charge: ['hazard', 1],
-  camp: ['camp', 1], colo: ['worm', 1], eggs: ['eggs', 0], post: ['post', 0], roost: ['roost', 0]
+  camp: ['camp', 1], colo: ['worm', 1], eggs: ['eggs', 0], post: ['post', 0], roost: ['roost', 0], marshal: ['marshal', 0]
 };
 function mark(x, y, sh, st, col, icon, name, req, ref) {
   const L = MAPS.list, m = L[MAPS.n] || (L[MAPS.n] = {}); MAPS.n++;
@@ -179,6 +179,7 @@ function mapMarks() {
     const m = mapDot(q, 'cross', '#8fdcff', q.recovery ? 'Your gear' : 'Supply pod');
     if (q.recovery) m.sub = q.kind === 'pack' ? q.pack.def.short + ' PACK' : q.weap.def.short;
   }
+  arenaMarks(); // 06f: a boss arena's machines
   // sites: ? until found
   for (const q of w.pois || []) {
     const D = POI_DEF[q.k], m = mark(q.x, q.y, 'circle', q.done ? 'done' : q.found ? 'open' : 'unk', D.col, { battery: 'poibat', mast: 'poimast', vault: 'poivault', wreck: 'poiwreck' }[q.k], D.name, 0, q);

@@ -56,7 +56,7 @@ function mk25Part(n, i, x, y, k) { const S = T25S[n], v = S.v[i], q = k / S.u; r
 function genMarks25(w, level) { // end of genWorld
   const M = MARKS25[w.pal && w.pal.deco]; if (!V25.on || !M || w.marks25) return; const rnd = mulberry32((level * 7907) ^ 0x3a4b25), L = w.marks25 = [], keep = h25Clear(w), hf = w.h25;
   for (const q of keep) if ([w.maws, w.pools, w.vents, w.props, w.caches].some(l => (l || []).some(o => o.x === q[0] && o.y === q[1]))) q[3] = 1; // no objective: only not on top of it
-  for (const s of w.samples || []) keep.push([s.x, s.y, 20, 1]); for (const g of w.gates || []) keep.push([g.x, g.y, 130]); for (const d of w.dress25 || []) keep.push([d.x, d.y, 50, 1]); for (const p of w.patrols || []) if (p.x != null) keep.push([p.x, p.y, 40, 1]);
+  for (const s of w.samples || []) keep.push([s.x, s.y, 20, 1]); for (const g of w.gates || []) keep.push([g.x, g.y, 130]); if (w.marshal) keep.push([w.marshal.x, w.marshal.y, 90], [w.marshal.box.x, w.marshal.box.y, 50]); for (const d of w.dress25 || []) keep.push([d.x, d.y, 50, 1]); for (const p of w.patrols || []) if (p.x != null) keep.push([p.x, p.y, 40, 1]);
   const H = (x, y) => hf ? hf.H[clamp(Math.round(x / hf.cell), 0, hf.nx - 1) + clamp(Math.round(y / hf.cell), 0, hf.ny - 1) * hf.nx] : 0;
   const level25 = (x, y, r, t) => { if (!hf) return true; const z = H(x, y); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, f = i & 1 ? 1 : 0.55; if (Math.abs(H(x + Math.cos(a) * r * f, y + Math.sin(a) * r * f) - z) > t) return false; } return true; };
   // nothing that matters may stand under it or right behind it, where its picture would cover it (hw = half width, up = how far up the ground it reaches)

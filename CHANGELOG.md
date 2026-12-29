@@ -11,6 +11,16 @@
 - 2.5D view: the planets are alive. Hoppers, hares, beetles, birds, moths and dragonflies flee from you, wind bends the plants, and everyone leaves tracks. None of it can be shot or shows on the map.
 - Missions start faster in 2.5D on computers without a graphics card.
 
+## 2026-12-29 · Boss fights
+- The Diapason is now a three-phase fight: it drags you into a sinking pit, sings rings you dive through, and falls its full length on you. Throw a grenade down its open jaws, and crack its plates for good. It also has a new top-down look.
+- The Escheat is now a three-phase fight: it stomps, sweeps a furnace beam you can hide from behind cover, and walks mortar shells toward you. Blow off its legs to bring it to its knees. In its last phase it overheats, speeds up and leaves fire behind.
+- Both fight in their own arena, away from the map edge, with cover and a supply rack. Warden thumpers lure and stun the Diapason; coolant tanks freeze the Escheat.
+- Bosses get a proper show: an entrance with a title card (Space skips it), named phases, an EXPOSED timer when you stagger them, and a slow-motion death with your best time. The new health bar shows phases, recent damage and the parts you can break.
+- Every boss attack marks the ground before it lands, in one style you can learn.
+- New mini-boss on mission 8: the Distrainer, a Tithe captain with a tower shield and a harpoon arm, guards a strongbox with samples and a Tactical Nuke. Fighting him is optional.
+- The Cantor is now a real boss with its own body: a charge, a ground-shaking stamp, a refrain that follows your steps and a choir call that hardens nearby bugs until you shoot its throat.
+- One explosion wounds a boss once, not once per body part. In 2.5D, shots that hit the Diapason's trunk where you see it now count.
+
 ## 2026-12-29 · Playtest fixes
 - Mission 12: killing the Escheat (and mission 11: the Diapason) now opens extraction at once. Before, the mission could hang with the boss dead.
 - The Escheat stays away from the edge of the map, so you can get behind it to its weak core without leaving the mission area. The Diapason no longer dives outside the map.

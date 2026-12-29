@@ -338,6 +338,7 @@ async function bakeCell(name, v, ss, k) { const D = N25[name], s = GEN[name](v),
 
 /* ---------- nest floor: flat, unlit, straight down ---------- */
 /* floor.webp = albedo (no sun in it, crevices darkened) with alpha, floor-n.webp = world normal, floor-g.webp = glow seeping out between the roots (half size).
+   floor-n.webp is kept at 1024 px like the other normal sheets (16 MB less on the card): halve it after a rebake.
    2048 px = FL.ext world units; a nest of creep radius R draws it R * 2.3 wide (made for R = 265). */
 const FL = { size: 2048, ext: 610 };
 function floorTendrils(S, ppu) { // stamped centre lines; every pixel keeps the sample whose tube lies on top there, the exact profile comes from tendrilAt()

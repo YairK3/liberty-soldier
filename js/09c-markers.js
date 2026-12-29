@@ -10,7 +10,7 @@
    motion  the drawn point is the exact point plus an offset (t.ox, t.oy) that soaks up every jump and fades out.
    WL      wLabel(text, x, y, colour, fraction): a label or [E] prompt over a thing, called from the world drawing at world-frame coordinates.
            Collected and drawn after the lighting, so night, fog and the ground colour never swallow it.
-   bossBar the colossus health bar under the compass (called by coloMarks). */
+   bossHud  the HUD makes room for a boss's health bar (bossBar, 09c-boss-show). */
 const MRK = { list: [], src: [], n: 0, w: null, at: 0, next: 0, prim: null, rects: [], rectAt: 0, boxes: [], nb: 0, cmp: [], boss: false, calm: false, k: 1, top: 60, ph: '' };
 const NAV_H = { uplink: 130, gen: 130, circuit: 130, shelter: 110, evacpad: 50, heart: 150, tower: 150, roost: 200, nest: 70, camp: 60, radar: 180, colo: 120, cell: 40, extract: 50, term: 50, out: 90 }; // how tall it stands in 2.5D
 const NAV_ONE = { nest: 'NEST', fab: 'FAB', uplink: 'UPLINK', cell: 'CORE', circuit: 'FUSE', out: 'SITE', sample: 'SAMPLES', gear: 'GEAR', tag: 'TARGET' };
@@ -57,7 +57,7 @@ function navAdd(kind, icon, x, y, col, name, tier, prog) {
   const q = MRK.src[MRK.n] || (MRK.src[MRK.n] = {}); MRK.n++;
   q.kind = kind; q.icon = icon; q.x = x; q.y = y; q.col = col; q.name = name; q.tier = tier; q.prog = prog; q.used = false;
 }
-const NAV_KIND = { gen: 'relay', cell: 'relay', alpha: 'cantor', ping: 'cantor', shelter: 'evac', evacpad: 'evac', heart: 'heart', charge: 'sunder', radar: 'poimast', camp: 'camp', eggs: 'eggs', post: 'post', roost: 'roost', colo: 'colo', circuit: 'relay', wp: 'wp', tag: 'tag' };
+const NAV_KIND = { gen: 'relay', cell: 'relay', alpha: 'cantor', ping: 'cantor', shelter: 'evac', evacpad: 'evac', heart: 'heart', charge: 'sunder', radar: 'poimast', camp: 'camp', eggs: 'eggs', post: 'post', roost: 'roost', marshal: 'marshal', colo: 'colo', circuit: 'relay', wp: 'wp', tag: 'tag' };
 const NAV_BUSY = { charge: 1, wp: 1 };
 function navGather() {
   const w = G.world, obj = G.phase === 'obj', c = carrying(); MRK.n = 0;
@@ -347,19 +347,4 @@ function drawCompass() {
 
 /* ---------- the boss bar ---------- */
 function bossHud(on) { if (on === MRK.boss) return; MRK.boss = on; MRK.rectAt = 0; $('hud').classList.toggle('boss', on); }
-function bossBar(B) {
-  bossHud(!!B); if (!B) return;
-  const k = navK(), W = Math.min(460 * k, VW * 0.44), x = Math.round(VW / 2 - W / 2), y = Math.round(MRK.top + 5), h = 42 * k, by = y + 24 * k, bh = 11 * k, f = clamp(B.hp / B.max, 0, 1), g = clamp(B.ghost / B.max, 0, 1);
-  ctx.save(); navPlate(x - 10, y, W + 20, h, null, 0.88); ctx.fillStyle = B.d.col; ctx.fillRect(x - 10, y, 3, h); ctx.fillRect(x + W + 7, y, 3, h);
-  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.font = navFont(700, Math.round(17 * k)); ctx.fillStyle = '#f6f2ec'; const nm = B.d.name.toUpperCase(); ctx.fillText(nm, x, y + 18 * k); const nw = navWidth(nm, ctx.font);
-  const open = B.open > 0, gun = B.kind === 'foundry' && !B.gunDead ? Math.ceil(clamp(B.gunHp / (B.d.gunHp * (G.diff ? G.diff.hp : 1)), 0, 1) * 100) : -1;
-  ctx.font = navFont(700, Math.round(13 * k));
-  if (open) { const s = 'WEAK POINT OPEN', w = navWidth(s, ctx.font) + 12 * k; ctx.fillStyle = '#ffb21e'; ctx.fillRect(x + nw + 10 * k, y + 5 * k, w, 16 * k); ctx.fillStyle = '#14181e'; ctx.fillText(s, x + nw + 16 * k, y + 17.4 * k); }
-  else if (gun >= 0) { ctx.fillStyle = '#c3ccd6'; ctx.fillText('CHIN GUN ' + gun + '%', x + nw + 12 * k, y + 17.4 * k); }
-  ctx.textAlign = 'right'; ctx.font = navFont(700, Math.round(17 * k)); ctx.fillStyle = f < 0.25 ? '#ff8a6a' : '#f6f2ec'; ctx.fillText(Math.ceil(f * 100) + '%', x + W, y + 18 * k);
-  ctx.fillStyle = '#05070a'; ctx.fillRect(x - 1, by - 1, W + 2, bh + 2); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x, by, W, bh);
-  ctx.fillStyle = '#fff0dc'; ctx.fillRect(x, by, W * g, bh); ctx.fillStyle = B.flash > 0 ? '#fff' : B.d.col; ctx.fillRect(x, by, W * f, bh);
-  ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x, by, W * f, 2);
-  ctx.fillStyle = 'rgba(5,7,10,.75)'; for (let i = 1; i < 10; i++) ctx.fillRect(Math.round(x + W * i / 10), by, i === 5 ? 2 : 1, bh);
-  ctx.restore();
-}
+/* bossBar() itself is in 09c-boss-show */

@@ -36,7 +36,7 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, c
     const sp = Math.min(unit ? 1.5 : soft ? 2.6 : 1e9, 1 + ext / d); // the shadow widens with distance from the light
     lg.moveTo(bx + nx * 0.85, by + ny * 0.85); lg.lineTo(bx + ux * ext + nx * sp, by + uy * ext + ny * sp); lg.lineTo(bx + ux * ext - nx * sp, by + uy * ext - ny * sp); lg.lineTo(bx - nx * 0.85, by - ny * 0.85); lg.closePath();
   };
-  if (SHK !== G.t) { SHK = G.t; SHROCKS.length = 0; for (const rk of w.rocks) if (!rk.mk25 && vis(rk.x, rk.y, 700 + rk.r)) SHROCKS.push(rk); } // rocks near the screen, gathered once per frame for every light (not 2.5D landmarks: the edge would cut across their tall picture)
+  if (SHK !== G.t) { SHK = G.t; SHROCKS.length = 0; for (const rk of w.rocks) if (!rk.mk25 && vis(rk.x, rk.y, 700 + rk.r)) SHROCKS.push(rk); if (w.arena) for (const rk of w.arena.stones) if (!rk.down) SHROCKS.push(rk); } // rocks near the screen, gathered once per frame for every light (not 2.5D landmarks: the edge would cut across their tall picture)
   const pl = G.player;
   for (let pass = 0, np = soft ? 3 : 1; pass < np; pass++) {
     wk = soft ? [1.18, 0.92, 0.66][pass] : 1; lg.globalAlpha = soft ? alpha * 0.5 : alpha;
@@ -313,7 +313,7 @@ function renderLighting(w, sx, sy, vis, dt) {
     if (a.d.coda) { if (vis(a.x, a.y, 80)) codaLight(a, L, E); continue; }
     if (a.emerge > 0 || a.under || !vis(a.x, a.y, 40)) continue;
     const hx = a.x + Math.cos(a.ang) * a.r * 1.1, hy = a.y + Math.sin(a.ang) * a.r * 1.1;
-    if ((PGR && pBugOk(a.type)) || (a.d.sp && a.d.sp.lights)) { if (a.type === 'spitter') L(a.x, a.y, 60, '190,200,60', 0.15); if (a.stun > 0 && !blaDown(a)) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
+    if ((PGR && pBugOk(a.boss ? cantorSkin(a) : a.type)) || (a.d.sp && a.d.sp.lights)) { if (a.type === 'spitter') L(a.x, a.y, 60, '190,200,60', 0.15); if (a.stun > 0 && !blaDown(a)) L(a.x, a.y, 50, '120,200,255', 0.5); if (a.burn > 0) L(a.x, a.y, 60, '255,130,40', 0.4); continue; } // painted bugs carry their own glow masks (07c)
     E(hx, hy, a.type === 'brute' ? 16 : 10, '255,220,80', a.stalk && !stalkerSeen(a) ? 0.25 : 0.75); // a cloaked Stalker only shows faint eyes
     if (a.type === 'spitter') { L(a.x, a.y, 70, '255,170,40', 0.35); E(a.x - Math.cos(a.ang) * a.r * 0.8, a.y - Math.sin(a.ang) * a.r * 0.8, 26, '255,178,30', 0.55); }
     if (a.stun > 0 && !blaDown(a)) L(a.x, a.y, 50, '120,200,255', 0.5);

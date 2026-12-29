@@ -55,7 +55,7 @@ function killBody(a, dmg, kx, ky, quiet, pen, kind) {
   KILL.n++;
   if (k === 'gib') { killGib(a, ux, uy, kx || ky ? 1 : 0); return k; }
   const d = decal(a.x, a.y, a.r, '', 3), m = k === 'drop' ? 0.45 : k === 'spray' ? 0.3 : k === 'snap' ? 0.25 : k === 'back' ? 1.15 : 1; // how much of the blow the body takes along
-  d.type = a.type; d.rot = a.ang; d.big = !!a.big; corpseKick(d, a, kx * m, ky * m);
+  d.type = a.boss ? cantorSkin(a) : a.type; if (a.vr) d.r = a.vr; d.rot = a.ang; d.big = !!a.big; corpseKick(d, a, kx * m, ky * m);
   if (k === 'crush') { d.flat = true; killPuff(a.x, a.y, a.r, 2, 60); }
   if (k !== 'crush' && k !== 'blast' && k !== 'fall') killStride(a, d, k === 'burn' ? 1.3 : k === 'back' || k === 'snap' ? 0 : 1);
   killGhost(a, d, k, ux, uy);

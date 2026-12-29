@@ -147,7 +147,7 @@ function musicMood() {
   for (let i = 0; i < G.aliens.length; i++) {
     const a = G.aliens[i];
     if (!a.aggro && a.sus > ten) ten = a.sus;
-    if (!boss && (a.alpha || a.type === 'titan' || (a.big && (!a.colo || a.colo.awake))) && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 1000 * 1000) boss = true;
+    if (!boss && (a.alpha || (a.boss && a.aggro) || a.type === 'titan' || (a.big && (!a.colo || a.colo.awake))) && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 1000 * 1000) boss = true;
   }
   let nest = null;
   if (G.world) for (const n of G.world.nests) if (!n.dead) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (nest == null || d < nest) nest = d; }
@@ -194,6 +194,7 @@ function frame(now) {
   if (G.state === 'pause') dt = 0;
   if ((GLX.dark = V25.on && G.state === 'play' && !!G.intro && G.intro.t < 0.02 && dropWaiting(G.world, rawDt))) { drawHeld(); return; } // the drop waits in the dark until the planet's art is in
   dt = camTime(dt); const real = CAM.real; // hitstop and slow beats (09c); the camera runs on real time
+  dt = bossShowTime(real, dt); // slow motion of a boss's entrance, phases and death (09c-boss-show)
   if (G.state === 'play') {
     // Keep the existing 50 ms catch-up ceiling. Hitstop scales game time,
     // while rendering and input remain responsive between simulation ticks.

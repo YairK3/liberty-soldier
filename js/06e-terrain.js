@@ -24,6 +24,7 @@ function genTerrain(w, level) {
   for (const t of w.sabotage ? w.sabotage.nodes : []) keep.push({ x: t.x, y: t.y, r: 170 }); // fuse rooms (12-mission)
   for (const n of w.nests) keep.push({ x: n.x, y: n.y, r: 260 });
   for (const c of w.caches) keep.push({ x: c.x, y: c.y, r: 50 });
+  if (w.arena) keep.push({ x: w.arena.x, y: w.arena.y, r: w.arena.R }); // 06f
   const clear = (x, y, R) => !keep.some(k => d2(x, y, k.x, k.y) < (k.r + R) ** 2);
   w.terr = [];
   const n = level <= 1 ? 8 : 12 + (level % 5);
