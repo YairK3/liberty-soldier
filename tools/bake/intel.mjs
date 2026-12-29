@@ -15,12 +15,12 @@ const url = await page.evaluate(async cell => {
     G.aliens.length = 0; const a = spawnAlien(type, 1800, 1800, false); if (big) a.r = 34; // not a.big: that draws the name plate over it
     Object.assign(a, { emerge: 0, dropIn: 0, shield: false, stalk: false, under: false, state: type === 'burrower' ? 2 : 0, ang: 0.62, hp: 1, max: 1, flash: 0, h: 0 });
     const o = ctx; ctx = q; q.setTransform(k, 0, 0, k * V25.KY, N / 2 - a.x * k, N * 0.62 - a.y * k * V25.KY);
-    try { (V25.on && ti25Pick(a) || drawAlien)(a); } finally { ctx = o; q.setTransform(1, 0, 0, 1, 0, 0); }
+    try { (V25.on && (a.d.sp && a.d.sp.pick25 && a.d.sp.pick25(a) || ti25Pick(a)) || drawAlien)(a); } finally { ctx = o; q.setTransform(1, 0, 0, 1, 0, 0); }
     return c;
   };
   for (let i = 0; i < PREP_ART.length; i++) {
     const type = PREP_ART[i].split('+')[0], big = type !== PREP_ART[i], k = 120 / ALIENS[type].r;
-    startMission(ALIENS[type].mach ? 4 : 5); if (typeof art25Use === 'function') art25Use(G.world);
+    window.__specials = ALIENS[type].sp ? type : ''; startMission(ALIENS[type].mach ? 4 : 5); if (typeof art25Use === 'function') art25Use(G.world);
     let best = null; for (let t = 0; t < 60; t++) { best = shot(type, !!big, 900, k * (big ? 0.7 : 1)); await sleep(250); if (t > 6 && !art25Left()) break; }
     best = shot(type, !!big, 900, k * (big ? 0.7 : 1));
     // crop to the solid pixels (the soft ground shadow may run out of the frame)

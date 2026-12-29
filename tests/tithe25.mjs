@@ -18,7 +18,7 @@ const run = async renderer => {
       for (const n of [U.body, U.legs, U.pod]) if (n) ok(c.has(n) && c.has('s:' + n), t + ' state ' + st + ': ' + n + ' or its shadow missing');
     }
     ok(shot(() => Object.assign(mk('assessor', 1), { big: true, r: 34 })).has('ti-assessor'), 'Prime not drawn');
-    for (const t in TI25_U) for (const b of [{}, { body: 1, z: 40, pitch: 2, roll: 0.4, sid: 3 }, { body: 2, z: 9, lv: 1 }]) { // flat, flying, on a pile
+    for (const t in TI25_U) if (!ALIENS[t].sp) for (const b of [{}, { body: 1, z: 40, pitch: 2, roll: 0.4, sid: 3 }, { body: 2, z: 9, lv: 1 }]) { // flat, flying, on a pile
       const c = shot(() => Object.assign(decal(p.x + 40, p.y + 20, ALIENS[t].r, '', 3), { type: t }, b)), U = TI25_U[t], n = b.body === 1 && U.tum || U.dead; ok(c.has(n) && c.has('s:' + n), t + ' wreck ' + JSON.stringify(b) + ' missing ' + n); }
     // the ship: arriving, hovering, shot down; where it can be hit is where it is drawn
     const ship = { x: p.x, y: p.y, n: 6, spawned: 1, next: 9, dx: 0.8, dy: 0.6, end: 0, hp: 900, maxHp: 1600, flash: 0.1, down: 0 };

@@ -28,6 +28,12 @@ const HINT_FOES = {
   assessor: [2, 'Armoured in front. The red core on its back is soft.', 1],
   levy: [4, 'Its rockets land in the ring. Keep moving, and hit it from behind.', 1],
   lien: [4, 'A drone with thin skin. Shoot it down first.'],
+  sforza: [3, 'It digs in, swells and bursts. Shoot it before it reaches you.', 1],
+  refrain: [5, 'Its song heals the others. Kill it first.', 1],
+  legato: [7, 'Its resin snares you. Dive to break free: <kbd>C</kbd>.', 1],
+  surety: [4, 'Its shield stops bullets. Get round to its side or back.', 1],
+  auditor: [6, 'A sniper. Break the red beam before it locks.', 1],
+  notary: [8, 'It plants guns. Kill it and they shut down.'],
 };
 const HINTS = [
   // trouble: these may show in a heavy fight

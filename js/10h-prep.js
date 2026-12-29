@@ -8,7 +8,7 @@
 
 /* ---------- who you will meet ---------- */
 /* portraits: assets/painted/intel.webp, one square per id in this order, baked by tools/bake/intel.mjs from the 2.5D art */
-const PREP_ART = ['skitter', 'spitter', 'hunter', 'brute', 'charger', 'spewer', 'flyer', 'burrower', 'titan', 'bailiff', 'shear', 'assessor', 'levy', 'lien', 'assessor+big'];
+const PREP_ART = ['skitter', 'spitter', 'hunter', 'brute', 'charger', 'spewer', 'flyer', 'burrower', 'titan', 'bailiff', 'shear', 'assessor', 'levy', 'lien', 'assessor+big', 'sforza', 'refrain', 'surety'];
 const PREP_UNIT = { // what it does, then where to hit it
   skitter: ['Runs in and bites, always in numbers.', 'No armour. Spread fire and fire itself clear them.'],
   spitter: ['Keeps its distance and spits bile.', 'No armour. Shoot it before it settles.'],
@@ -26,12 +26,21 @@ const PREP_UNIT = { // what it does, then where to hit it
   lien: ['A drone that harries you from above.', 'No armour, but mines and mortars miss it.'],
   'assessor+big': ['An oversized Assessor. Guards the pickup.', 'Weak spot: the core on its back.'],
 };
+Object.assign(PREP_UNIT, { // special types (docs/enemies.md)
+  sforza: ['Digs in beside you, swells and bursts.', 'Shoot it inside its own pack: the burst hurts them too.'],
+  refrain: ['Its song heals the pack and drives it on.', 'Kill it first. Hitting it mid-song breaks the song.'],
+  legato: ['Climbs cliffs and snares you in resin.', 'Dive to break free. It is weak up close.'],
+  surety: ['A walking shield the others hide behind.', 'Go round it, or break the shield with heavy weapons.'],
+  auditor: ['Snipes along a red beam from far off.', 'Break the line when the beam locks. Shoot the lens.'],
+  notary: ['Plants automatic guns and welds the heavies.', 'Kill it and its guns shut down.'],
+});
 const PREP_PEN = ['NONE', 'LIGHT', 'MEDIUM', 'HEAVY', 'ANTI-TANK'];
 /* the unit types of a mission, most common first. The levels match alienType (04-entities) and machType (04f); logic.mjs compares them */
 function prepUnits(faction, level, o = {}) {
   const L = lvlScale(level), u = (id, share, big) => { const d = ALIENS[id], f = Math.max(d.armor || 0, d.front || 0); return { id: big ? id + '+big' : id, name: big ? d.name + ' Prime' : d.name, armour: f, body: d.armor || 0, rear: !!d.rear, back: d.back, fly: !!d.fly, heavy: f >= 3 || !!big, share }; };
-  if (faction === 'tithe') return [u('bailiff', 40), u('shear', 30), u('assessor', 8), L >= 3 && u('levy', 5), L >= 3 && u('lien', 5), o.titan !== false && level >= 4 && u('assessor', 1, true)].filter(Boolean);
-  return [u('skitter', 50), u('spitter', 22), u('hunter', 15), u('brute', 8), L >= 2 && u('charger', 5), L >= 3 && u('spewer', 5), (L >= 3 || o.roost) && u('flyer', 4), L >= 4 && u('burrower', 3), o.titan !== false && level >= 4 && u('titan', 1)].filter(Boolean);
+  const sp = specialRoster(level, faction).map(id => u(id, 6));
+  if (faction === 'tithe') return [u('bailiff', 40), u('shear', 30), u('assessor', 8), L >= 3 && u('levy', 5), L >= 3 && u('lien', 5), o.titan !== false && level >= 4 && u('assessor', 1, true), ...sp].filter(Boolean);
+  return [u('skitter', 50), u('spitter', 22), u('hunter', 15), u('brute', 8), L >= 2 && u('charger', 5), L >= 3 && u('spewer', 5), (L >= 3 || o.roost) && u('flyer', 4), L >= 4 && u('burrower', 3), o.titan !== false && level >= 4 && u('titan', 1), ...sp].filter(Boolean);
 }
 
 /* ---------- readiness: what a kit can do against a planet (pure, tested in logic.mjs) ---------- */
