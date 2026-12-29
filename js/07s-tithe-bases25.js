@@ -116,12 +116,12 @@ function tb25Boom(x, y, h, r, look) { if (g25On()) fx25Blast(x, y, h, r, look); 
 function tb25Burn(x, y, r, life) { if (g25On()) fx25Fire(x, y, r, life); }
 function tb25Smoke(x, y, h, s, c, a, up) {
   if (g25On()) { const q = fx25Puff(x, y, h, rand(-5, 5), rand(-5, 5), up || 34, rand(2.2, 3.4), s, s * rand(2.4, 3.2), c, c * 0.97, c * 0.94, a); q.wind = 1; q.drag = 0.35; q.fin = 0.25; q.fout = 0.3; return q; }
-  const q = part(x, y + v25Lift(groundZ(x, y) + h), rand(-8, 8), -(up || 34) * 0.7, rand(1.8, 2.8), s, 'rgba(' + (c | 0) + ',' + (c | 0) + ',' + (c | 0) + ',' + a + ')', 0.97, s * 1.4); q.kind = 3; q.ang = Math.random() * TAU; return q;
+  const q = part(x, y + v25Lift(groundZ(x, y) + h), rand(-8, 8), -(up || 34) * 0.7, rand(1.8, 2.8), s, 'rgba(' + (c | 0) + ',' + (c | 0) + ',' + (c | 0) + ',' + a + ')', 0.97, s * 1.4); q.gy = 0; q.kind = 3; q.ang = Math.random() * TAU; return q;
 }
 function tb25Chunk(x, y, h) {
   const a = Math.random() * TAU, sp = rand(60, 220);
   if (g25On()) { const q = fx25P(FX25_ROCK, x, y, h, Math.cos(a) * sp, Math.sin(a) * sp, rand(120, 340), rand(1.8, 3), 0, 0); q.s0 = q.s1 = rand(2.4, 6); q.grav = 820; q.spin = rand(-11, 11); q.fout = 0.85; q.r = 74; q.g = 72; q.b = 70; if (Math.random() < 0.4) { q.hot = 1; q.trail = 5; } return; }
-  const q = part(x, y + v25Lift(h), Math.cos(a) * sp, Math.sin(a) * sp, rand(1, 1.8), rand(2, 4), '#4a4f55', 0.97); q.kind = 1; q.h = 4; q.vh = rand(200, 400);
+  const q = part(x, y + v25Lift(h), Math.cos(a) * sp, Math.sin(a) * sp, rand(1, 1.8), rand(2, 4), '#4a4f55', 0.97); q.gy = 0; q.kind = 1; q.h = 4; q.vh = rand(200, 400);
 }
 function tb25Toss(kind, x, y, ang) { // a turret head or a chimney thrown clear
   const a = Math.random() * TAU, sp = rand(40, 90), n = kind === 'tb-fab' ? 2 : 1;
@@ -147,7 +147,7 @@ function tb25Tick(dt) {
 function tb25Hurt(o, hp, dt, r, z, x, y) { // smoke from two thirds, fire and sparks from one third
   if (hp > 0.67) return; const bad = hp <= 0.34;
   if (Math.random() < dt * (bad ? 7 : 3)) { const s = tb25Smoke(x + rand(-r, r), y + rand(-r, r) * 0.5, z, rand(6, 10), bad ? 34 : 58, bad ? 0.62 : 0.42, 38); if (bad && g25On()) { s.heat = 0.9; s.cool = rand(0.2, 0.4); } }
-  if (bad && Math.random() < dt * 5) tb25Ember(x, y, z, r); if (bad && Math.random() < dt * 0.8) { burst(x + rand(-r, r), tb25G(x, y, z * 0.7), 7, '#ffd890', 130, 0.35, 1.6); AU.play('ping', 0, x, y); }
+  if (bad && Math.random() < dt * 5) tb25Ember(x, y, z, r); if (bad && Math.random() < dt * 0.8) { burst(x + rand(-r, r), tb25G(x, y, z * 0.7), 7, '#ffd890', 130, 0.35, 1.6, true); AU.play('ping', 0, x, y); }
 }
 function tb25Ember(x, y, h, r) { if (g25On()) fx25Ember(x, y, h, r, 34, rand(0.8, 1.6)); }
 function drawToss25(o) {
@@ -248,7 +248,7 @@ function tb25Pod(q, n) { // where flak round n leaves the barrels, as world x, y
 const tb25Head = () => tb25On() ? 62 : 20; // height a mortar shell starts at
 
 /* ---------- light: L = light map, E = glow map (the atlases carry their own glow) ---------- */
-function tb25L(L, x, y, z, r, c, a) { L(x, tb25G(x, y, z), r, c, a * (0.2 + 0.8 * DN.dark)); } // weak by day: the light map is near white then
+function tb25L(L, x, y, z, r, c, a) { lightDisc(x, tb25G(x, y, z), r, c, a * (0.2 + 0.8 * DN.dark)); } // weak by day: the light map is near white then
 function tb25FabLights(n, L) { // machLights
   if (!tb25On()) return false; const pu = 0.6 + 0.4 * Math.sin(n.pulse || 0);
   if (n.dead) { tb25L(L, n.x, n.y, 14, 130, '255,90,40', 0.35 + 0.1 * Math.sin(G.t * 9)); return true; }
@@ -258,9 +258,9 @@ function tb25Lights(q, L) { // outLights
   if (q.fac !== 'tithe' || !tb25On()) return false; const t = G.t;
   if (q.k === 'fort') { for (const p of tb25Parts(q)) if (p.n === 'tb-tower') tb25L(L, p.x, p.y, 60, 130, '255,90,60', 0.4); else if (p.n === 'tb-gate') tb25L(L, p.x, p.y, 8, p.i ? 130 : 80, '255,190,110', 0.45); if (!q.open) tb25L(L, q.x, q.y, 10, 90, '255,224,138', 0.3); return true; }
   if (q.dead) { tb25L(L, q.x, q.y, 10, 100, '255,120,60', 0.3 + 0.1 * Math.sin(t * 9 + q.ph)); return true; }
-  if (q.k === 'aa') { tb25L(L, q.x, q.y, 20, 150, '255,80,60', 0.4); if (q.fireT > 0) L(q.x, tb25G(q.x, q.y, 80), 210, '255,200,120', 0.18 * Math.abs(Math.sin(t * 25))); }
+  if (q.k === 'aa') { tb25L(L, q.x, q.y, 20, 150, '255,80,60', 0.4); if (q.fireT > 0) lightDisc(q.x, tb25G(q.x, q.y, 80), 210, '255,200,120', 0.18 * Math.abs(Math.sin(t * 25))); }
   else if (q.k === 'mortar') tb25L(L, q.x, q.y, 20, 120, '255,200,130', 0.35 + q.kick * 0.5);
-  else { if (!q.off) { const col = q.lock > 0 ? '255,80,60' : '255,236,170'; for (const d of [120, 260, 400]) L(q.x + Math.cos(q.sweep) * d, tb25G(q.x, q.y, 0) + Math.sin(q.sweep) * d, 70 + d * 0.35, col, (0.4 - d / 1600) * (0.35 + 0.65 * DN.dark)); } tb25L(L, q.con.x, q.con.y, 16, 50, q.off ? '90,255,140' : '255,216,90', 0.4); }
+  else { if (!q.off) { const col = q.lock > 0 ? '255,80,60' : '255,236,170'; for (const d of [120, 260, 400]) lightDisc(q.x + Math.cos(q.sweep) * d, tb25G(q.x, q.y, 0) + Math.sin(q.sweep) * d, 70 + d * 0.35, col, (0.4 - d / 1600) * (0.35 + 0.65 * DN.dark)); } tb25L(L, q.con.x, q.con.y, 16, 50, q.off ? '90,255,140' : '255,216,90', 0.4); }
   return true;
 }
 

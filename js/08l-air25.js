@@ -107,7 +107,7 @@ function wx25Queue() {
   K.snake = kit.run * (deco === 'frost' ? 1 : 0.9) + (st ? 0.6 * WX.gust : k === 'blizzard' ? 0.9 * dens : 0); if (TERR.rainK > 0.02) K.snake *= 1 - Math.min(1, TERR.rainK); if (k === 'fog') K.snake *= 0.35; if (deco === 'hive' && !st) K.snake *= 0.6; for (let i = 0; i < 3; i++) K.snakeC[i] = kit.sand[i];
   if (X.front) { K.front = 1; K.fx = G.cam.x * X.ux + G.cam.y * X.uy + X.rel; K.ahead = clamp(WX.dens * s25ss(-200, 500, X.rel), 0.1, 1); }
   // lights
-  const ac = SAVE.acc.flash; for (const b of X.bolts) { const I = wx25BoltI(b.t) * b.k; if (I < 0.01) continue; s.fl2 = Math.max(s.fl2, 0.75 * I * ac * (b.ion ? 1 : 0.8)); lit25Light(b.x + b.side * 130, b.y - 30, b.z + 330, 1900, b.ion ? WX25_C.ion : WX25_C.volc, 3.1 * I * ac, true); lit25Light(b.x, b.y, b.z + 40, 300, WX25_C.ion, 2 * I * ac, false); }
+  const ac = SAVE.acc.flash; for (const b of X.bolts) { const I = wx25BoltI(b.t) * b.k; if (I < 0.01) continue; s.fl2 = Math.max(s.fl2, 0.75 * I * s25FlashK() * (b.ion ? 1 : 0.8)); lit25Light(b.x + b.side * 130, b.y - 30, b.z + 330, 1900, b.ion ? WX25_C.ion : WX25_C.volc, 3.1 * I * ac, true); lit25Light(b.x, b.y, b.z + 40, 300, WX25_C.ion, 2 * I * ac, false); }
   for (let i = 0; i < X.shoot.length && i < 3; i++) { const m = X.shoot[i], f = wx25ShootK(m); lit25Light(m.x, m.y, d25G(m.x, m.y) + 210, 560, WX25_C.met, (deco === 'frost' ? 0.5 : 1.3) * f * (0.4 + 0.6 * ac), i === 0); }
 }
 const WX25_C = { ion: [176, 200, 255], volc: [214, 176, 255], met: [200, 218, 255] };

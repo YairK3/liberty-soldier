@@ -83,7 +83,7 @@ function sceneryDeco(w) {
   const r = mulberry32(((w.level | 0) * 92821) ^ 0x5ce7e41), items = [], D = SCN.deco, keep = [];
   const add = (o, pad) => { if (o && typeof o.x === 'number') keep.push(o.x, o.y, pad + (o.r || o.R || 0)); };
   add(w.start, 130); add(w.extract, 230); if (w.extract && w.extract.term) add(w.extract.term, 80);
-  for (const t of w.terminals) add(t, 170); for (const n of w.nests) keep.push(n.x, n.y, (n.creepR || 260) + 30);
+  for (const t of w.terminals.concat(w.sabotage ? w.sabotage.nodes : [])) add(t, 170); for (const n of w.nests) keep.push(n.x, n.y, (n.creepR || 260) + 30);
   for (const k of ['pools', 'maws']) for (const o of w[k] || []) add(o, 26);
   for (const k of ['caches', 'samples', 'cells']) for (const o of w[k] || []) add(o, 60);
   for (const o of w.props || []) add(o, 90); for (const o of w.pois || []) add(o, 210); for (const o of w.outposts || []) add(o, 330);

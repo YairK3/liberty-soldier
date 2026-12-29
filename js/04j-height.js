@@ -300,7 +300,7 @@ function h25Step(e, ox, oy, r) {
         if (gl < 0.05) break;
         nx += gx / gl * (need - c + 0.1); ny += gy / gl * (need - c + 0.1); c = h25Clr(nx, ny);
       }
-      if (c < need - 2 || h25LineBlocked(x, y, nx, ny)) break; // a corner: stay put
+      if (c < need - 2 || (h25LineBlocked(x, y, nx, ny) && h25Clr((x + nx) / 2, (y + ny) / 2) < need - 2)) break; // a corner: stay put. (The cliff mask alone is too coarse: a small body at its legal distance can stand in a cell that rounds to cliff.)
     }
     x = nx; y = ny;
   }

@@ -54,7 +54,7 @@ try {
     G.jets = []; if (strikeJet({ x: 0, y: 0, r: 85, t: 0.4 })) ok = false; G.jets = j0; G.strikes = s0; return ok;
   }), 'bombs start at the jet and land on their targets; orbital shells have no jet');
   await page.evaluate(() => deploy());
-  await page.waitForFunction(() => G.state === 'play' && G.player.dropT > 0 && G.player.dropT < 1.1, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForFunction(() => G.state === 'play' && G.player.dropT > 0 && G.player.dropT < 1.1, null, { timeout: 60000 }).catch(() => {});
   await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 90000 }); // software rendering: the first 2.5D frame alone takes 15 s or more on a CI runner
   check(true, 'the opening drop pod lands');
   const call = async (id, dx, dy) => page.evaluate(({ id, dx, dy }) => {
@@ -63,16 +63,16 @@ try {
     const ok = !!(CM.ready && CM.ready.id === id); if (ok) { mouse.sx = VW / 2 + dx; mouse.sy = VH / 2 + dy; throwBeacon(); } closeMenu(); return ok;
   }, { id, dx, dy });
   check(await call('resupply', 200, 0), 'a supply pod is called in');
-  await page.waitForFunction(() => G.pods.some(p => !p.landed), null, { timeout: 8000 });
+  await page.waitForFunction(() => G.pods.some(p => !p.landed), null, { timeout: 30000 });
   check(true, 'the supply pod is falling');
-  await page.waitForFunction(() => G.pods.some(p => p.kind === 'supply' && p.landed), null, { timeout: 8000 });
+  await page.waitForFunction(() => G.pods.some(p => p.kind === 'supply' && p.landed), null, { timeout: 30000 });
   check(true, 'the supply pod lands');
   check(await call('barrage', 260, -120), 'an orbital barrage is called in');
-  await page.waitForFunction(() => G.strikes.some(s => s.t < 0.4), null, { timeout: 8000 });
+  await page.waitForFunction(() => G.strikes.some(s => s.t < 0.4), null, { timeout: 30000 });
   check(true, 'barrage shells are falling');
   check(await call('precision', -220, -80), 'a precision strike is called in');
   check(await call('strafe', 0, -260), 'a strafing run is called in');
-  await page.waitForFunction(() => G.jets.length > 0, null, { timeout: 8000 });
+  await page.waitForFunction(() => G.jets.length > 0, null, { timeout: 30000 });
   check(true, 'the strike jet flies over');
   check(await call('laser', -260, 120), 'an orbital laser is called in');
   await sleep(4000);

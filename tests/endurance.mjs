@@ -3,7 +3,8 @@
 // Sparse drawing is intentional. For real-time frame pacing use smoke + scenes.
 import {game} from './harness.mjs';
 import assert from 'node:assert/strict';
-const {page,context,close}=await game({freeze:true,seed:4909,init:()=>localStorage.setItem('liberty.guide.seen','1')});
+const {page,context,close}=await game({freeze:true,seed:4909,init:()=>{localStorage.setItem('liberty.guide.seen','1');
+  if(!localStorage.getItem('hive_drop_v1'))localStorage.setItem('hive_drop_v1','{"diffSet":true}');}});
 try{
   const session=await context.newCDPSession(page);
   const mem=async label=>{

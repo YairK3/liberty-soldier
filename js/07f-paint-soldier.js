@@ -175,7 +175,7 @@ function paintGlowSoldier(gg, p) {
   const PS = paintSoldier2(p, curWeapon(), 0); if (!PS) return false;
   const ra = p.ragT > 0 ? p.ragAng : PS.lie ? p.diveA : p.ang, i = pIdx(ra), K = SOL2.k, jh = G.world.h25 || p.ragT > 0 ? lift25(p) : jumpArc(p);
   gg.save(); gg.translate(p.x, p.y - jh * 34); gg.rotate(ra - i / 32 * TAU); gg.scale(K, K); gg.globalAlpha = 0.3;
-  const bg = pimg(PS.body + '-glow'); if (bg && sol2A(PS.body).glow) sol2Cell(gg, PS.body, i, bg);
-  const gn = 'gun-' + PS.gid, gG = pimg(gn + '-glow'); if (gG && sol2A(gn).glow) { if (PS.lie) gg.translate((SOL2.man.proneDx || 4) * Math.cos(i / 32 * TAU), (SOL2.man.proneDx || 4) * Math.sin(i / 32 * TAU)); gg.globalAlpha = 0.4; sol2Cell(gg, gn, i, gG); }
+  const bg = sol2A(PS.body).glow && pimg(PS.body + '-glow'); if (bg) sol2Cell(gg, PS.body, i, bg);
+  const gn = 'gun-' + PS.gid, gG = sol2A(gn).glow && pimg(gn + '-glow'); if (gG) { if (PS.lie) gg.translate((SOL2.man.proneDx || 4) * Math.cos(i / 32 * TAU), (SOL2.man.proneDx || 4) * Math.sin(i / 32 * TAU)); gg.globalAlpha = 0.4; sol2Cell(gg, gn, i, gG); }
   gg.restore(); gg.globalAlpha = 1; return true;
 }

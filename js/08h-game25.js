@@ -16,6 +16,9 @@ function g25Blast(x, y, r, look) { if (!fx25On()) return false; fx25Blast(x, y, 
 function g25Muzzle(x, y, ang, big, col, kind) { if (!fx25On()) return false; const mm = pl25MachMuzzle(x, y); if (mm) { fx25Muzzle(mm.x, mm.y, mm.z, ang, big, col, kind); return true; } const p = G.player, own = p && Math.hypot(p.x - x, p.y - y) < 40; if (own && !p.mech && !p.car && !p.emp && !p.dead && Math.abs(sol2AngD(ang, p.ang)) < 0.6) { const m = pl25Muzzle(p); fx25Muzzle(m.x, m.y, m.z, ang, big, col, kind); return true; } fx25Muzzle(x, y, own && p.mech ? 46 : own ? G25.GUN + (p.z || 0) : 18, ang, big, col, kind); return true; }
 function g25Ichor(x, y, dx, dy, n, col, sp) { if (!fx25On()) return false; fx25Blood(x, y, 12, dx, dy, n, col, sp); return true; }
 function g25Spark(x, y, vx, vy, n, kind) { if (!fx25On()) return false; fx25Impact(x, y, 14, vx, vy, n, kind); return true; }
+function g25Stain(x, y, r, col) { // blood, oil and bile puddles left on the ground: col = 'rgba(r,g,b,a)'
+  const m = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(col); if (!m || !g25On()) return false; const s = fx25Splat(x, y, r * 1.5, +m[1], +m[2], +m[3], 20); s.a = Math.min(0.9, m[4] * 1.7); s.fout = 0.85; return true;
+}
 function g25Clear() { if (typeof FX25 === 'undefined') return; if (lit25Enabled() && FX2.loaded === FX2_TEX.length) fx25Ready(); fx25Clear(); sky25Clear(); wx25Clear(); air25Clear(); G25.fires = new WeakMap(); G25.lasers = new WeakMap(); }
 
 function g25Update(dt) {

@@ -263,7 +263,7 @@ function fortCollide(q) {
   };
   if (!p.dead && p.dropT <= 0 && !(p.jumpT > 0) && !p.car && !p.mech) push(p, p.r);
   queryAliens(q.x, q.y, q.R * 1.5 + 40);
-  for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp > 0 && !a.d.fly && !a.under) push(a, a.r); }
+  for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp > 0 && !a.d.fly && !a.under) push(a, Math.min(a.r, ROCK_FEET)); } // a titan steps through the gate on its legs
 }
 function outMortar(q, dt, p, alive, dd) {
   q.kick = Math.max(0, q.kick - dt * 2.5);
@@ -315,7 +315,7 @@ function outWatch(q, dt, p, alive, dd) {
       startBreach(bx, by, Math.round((8 + lvlScale(G.level) * 1.2) * G.diff.group));
       msg(outName(q) + ' spotted you: reinforcements inbound', OUT_DEF.watch.col); AU.play('alarm', 0, q.x, q.y);
       queryAliens(p.x, p.y, 520);
-      for (let i = 0; i < nearN; i++) { const b = G.aliens[NEAR[i]]; if (b.hp > 0 && !b.tut) { b.aggro = true; b.spotted = true; b.alertT = 0.8; b.unseen = 0; } }
+      for (let i = 0; i < nearN; i++) { const b = G.aliens[NEAR[i]]; if (b.hp > 0 && !b.tut && !b.colo) { b.aggro = true; b.spotted = true; b.alertT = 0.8; b.unseen = 0; } }
     } else AU.play('lockon', 0, q.x, q.y);
   }
 }
