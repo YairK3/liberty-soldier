@@ -52,9 +52,9 @@ function pl25Soldier(p) {
   const body = lie ? 'sol-prone-' + wt : sol25Name('sol-', swing ? 'pistol' : mg.pose || 'rifle', wt), L = sol25Legs(p), legs = sol25Name('sol-legs-', L.g, wt);
   if (!pl25Ok(body, gun) || (!lie && !pl25Ok(legs))) return false;
   if (!PL25.shade) { sol25Laser(p); PL25.solT = G.t; }
-  const z = sol25Z(p), rag = p.ragT > 0 && !G.world.h25 ? Math.sin((1 - p.ragT / 0.6) * Math.PI) * 26 : 0, dive = p.diveT > 0 ? diveLift(p) : 0, climb = p.climbT > 0 ? Math.sin(p.climbT / 0.4 * Math.PI) * 16 : 0;
+  const z = sol25Z(p), dive = p.diveT > 0 ? diveLift(p) : 0, climb = p.climbT > 0 ? Math.sin(p.climbT / 0.4 * Math.PI) * 16 : 0;
   const po = feelPose(p), pf = po.f, ps = po.s, pgf = po.gf, pgr = Math.round(po.gr / TAU * 32), ra = (p.ragT > 0 ? p.ragAng : lie ? p.diveA : p.ang) + po.r, pz = po.z, i = pl25Yaw(ra, 32), a = i / 32 * TAU, ca = Math.cos(a), sa = Math.sin(a), P = PL25;
-  pl25Begin(p.x + ca * pf - sa * ps, p.y + sa * pf + ca * ps, z + rag + dive + climb + pz); // the pose: recoil, lean, swing (04n-feel)
+  pl25Begin(p.x + ca * pf - sa * ps, p.y + sa * pf + ca * ps, z + dive + climb + pz); // the pose: recoil, lean, swing (04n-feel)
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) P.fl = 0.4;
   const rk = d.rate ? clamp((p.fireT - d.rate + 0.06) / 0.06, 0, 1) : 0, kick = rk * (1 + (d.recoil || 1) * 0.4), rl = p.reloadT > 0 ? Math.sin((1 - p.reloadT / (p.reloadMax || d.reload)) * Math.PI) : 0;
   if (lie) { // on his front, the gun ahead of him

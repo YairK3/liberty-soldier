@@ -16,7 +16,7 @@ const B25 = {
   nade: { e: 0.3, keep: 0.1, wall: 0.4, fric: 150, roll: 0.4, pad: 2, mg: 0 },
   body: { e: 0.28, keep: 0.5, wall: 0.35, fric: 620, roll: 0.75, pad: 4, mg: 0 },
   bug: { e: 0.15, keep: 0.4, wall: 0.25, fric: 700, roll: 0.5, pad: 6, mg: 0 },
-  rag: { e: 0.2, keep: 0.45, wall: 0.25, fric: 700, roll: 0.5, pad: 8, mg: 380 },
+  rag: { e: 0.3, keep: 0.45, wall: 0.25, fric: 700, roll: 0.5, pad: 8, mg: 380 },
   fallBug: 25, fallMan: 70,        // drops shorter than this don't hurt (bugs: below where they were thrown from; the soldier: from the top of his flight)
 };
 /* slope at a point: B25.gx, B25.gy */
@@ -149,7 +149,7 @@ function corpse25(d, a, kx, ky) { // from corpseKick: a = the unit that just die
 }
 function bodyFling(b, d, vx, vy, vz) {
   d.body = 1; b.x = d.x; b.y = d.y; b.az = d.az; b.vx = vx; b.vy = vy; b.vz = vz; b.gr = vz <= 0 && d.az <= h25At(d.x, d.y) + 1; b.imp = 0;
-  const q = Math.min(1, Math.hypot(vx, vy, vz) / 400), s = Math.random() < 0.5 ? -1 : 1;
+  b.wait = 0; const q = Math.min(1, Math.hypot(vx, vy, vz) / 400), s = Math.random() < 0.5 ? -1 : 1;
   b.sp = s * rand(3, 8) * q; b.pr = -rand(5, 11) * q; b.rr = rand(-7, 7) * q; if (vz <= 0) b.pr = b.rr = 0;
 }
 /* a free simulation slot; when all are busy the oldest body already on the ground is put to rest */
@@ -190,6 +190,7 @@ function updateBodies25(dt) {
   for (let i = L.length - 1; i >= 0; i--) {
     const b = L[i], d = b.d; if (!d) continue; // slot taken this frame
     if (!bodyOwns(b)) { bodyDrop(i); continue; }
+    if (b.wait > 0) { b.wait -= dt; continue; } // the push of a blast hasn't reached it yet (04n-blast)
     b.t += dt;
     let sup = 0; SUP.lv = 0;
     if (b.az - h25At(b.x, b.y) < 110) { bodySupport(b, b.x, b.y); sup = SUP.z; }
@@ -239,43 +240,17 @@ function drawBody25(d) {
 
 /* ---------- live bugs thrown by a blast ---------- */
 function canLaunch(a) { return a.hp > 0 && !a.colo && !a.d.fly && !a.d.under && !(a.emerge > 0) && a.r < 19 && !tdHeavy(a) && !a.tut && !a.rangeDummy; }
-/* after explode() has dealt its damage: throw what lived through it, and the bodies lying around */
-function blastLift(x, y, r) {
-  B25.blast = 0; if (r < 50) return; // a Firebrand (55) still knocks them over
-  const A = G.aliens; queryAliens(x, y, r + ALIEN_REACH);
-  const P0 = clamp(r / 100, 0.6, 1.4);
-  for (let i = 0; i < nearN; i++) {
-    const a = A[NEAR[i]]; if (a.hp <= 0 || !(a.jolt >= 0.089)) continue; // jolt was set by this blast: a shield or armour that stopped it also stops the throw
-    const dx = a.x - x, dy = a.y - y, d = Math.hypot(dx, dy) || 1, f = 1 - d / (r + a.r); if (f < 0.12) continue;
-    if (canLaunch(a)) launchBug(a, dx / d * 200 * P0 * b25Mass(a.r) * (0.5 + f), dy / d * 200 * P0 * b25Mass(a.r) * (0.5 + f), Math.min(420, 330 * P0 * b25Mass(a.r) * (0.45 + f * 0.7)));
-    else if (tdHeavy(a) && r >= 90 && f > 0.35 && !a.colo && !a.alpha && !a.big && a.type !== 'titan' && !a.state && !(a.stag > 0) && !a.under && !(a.emerge > 0)) { a.stag = 0.35; a.atkT = Math.max(a.atkT, 0.35); } // heavies only rock back on their feet
-  }
-  const S = B25.sleep;
-  for (let i = S.length - 1; i >= 0; i--) {
-    if (i >= S.length) continue; const s = S[i], dd = d2(s.x, s.y, x, y); if (s.body !== 2 || dd > r * r) continue;
-    const d = Math.sqrt(dd) || 1, P = P0 * b25Mass(s.r) * (1 - d / r); if (P > 0.12) bodyWakeAt(i, (s.x - x) / d * 260 * P, (s.y - y) / d * 260 * P, 330 * P);
-  }
-}
-function launchBug(a, vx, vy, vz) {
-  const g = h25At(a.x, a.y); a.az = g + (a.z || 0); a.air = true; a.gr = false; a.vx = vx; a.vy = vy; a.vz = vz; a.top = a.az; a.imp = 0;
-  a.asp = (Math.random() < 0.5 ? -1 : 1) * rand(5, 11); a.state = 0; a.bite = 0; a.lunge = 0; a.stag = 0; a.lz0 = null; a.stT = Math.max(a.stT, 0.8);
+/* thrown by blaDo (04n-blast), on every map. dn = the shortest time down after landing */
+function launchBug(a, vx, vy, vz, dn) {
+  const h25 = G.world.h25, g = h25 ? h25At(a.x, a.y) : 0, mc = a.d.mach; if (!h25) { vz *= BLA_K.flatUp; vx *= BLA_K.flatGo; vy *= BLA_K.flatGo; }
+  if (mc) { vz *= 0.7; vx *= 1.2; vy *= 1.2; } // machines are heavy for their size: lower, and they skid
+  a.az = g + (a.z || 0); a.air = true; a.gr = false; a.vx = vx; a.vy = vy; a.vz = vz; a.top = a.az; a.imp = 0; a.airT = G.t; a.slid = 0; a.gen = 0; a.dnB = dn == null ? 0.3 : dn; a.dn0 = 0;
+  a.asp = (Math.random() < 0.5 ? -1 : 1) * rand(5, 11) * (vz > 170 ? 1 : 0.5) * (mc ? 0.6 : 1); a.state = 0; a.bite = 0; a.lunge = 0; a.stag = 0; a.lz0 = null; a.stT = Math.max(a.stT, 0.8);
   a.stun = Math.max(a.stun || 0, 0.3); // counts as stunned for everyone who asks (calls stop, no attacks)
 }
-function airStep(a, dt) { // from updateAliens, instead of thinking and walking
-  const hit = b25Step(a, dt, B25.bug); a.ang += a.asp * dt; a.z = Math.max(0, a.az - h25At(a.x, a.y)); a.leg += dt * 3;
-  a.stun = Math.max(a.stun || 0, 0.3);
-  if (hit & 1) {
-    const drop = a.top - a.az; a.top = Math.min(a.top, a.az); a.asp *= 0.3; a.fell = Math.max(a.fell || 0, drop, a.imp * 0.15);
-    if (drop > B25.fallBug) { damageAlien(a, drop - B25.fallBug, 0, 0, true); if (a.hp <= 0) return; }
-  }
-  if (!a.gr) return;
-  a.air = false; a.z = a.vz = 0; a.vx *= 0.3; a.vy *= 0.3; a.stun = 0.6 + Math.min(0.8, (a.fell || 0) / 160); a.fell = 0;
-  a.h25x = null; pushOut(a, a.r); // off a cliff face or a boulder's foot
-}
-function drawAir25(a) { // flat renderer: a flying bug over its shadow (the 2.5D art lifts by a.z itself)
-  if (window.P25 && P25.on) { drawAlien(a); return; }
-  const k = clamp(1 - a.z / 260, 0.35, 1); ctx.fillStyle = 'rgba(0,0,0,' + 0.35 * k + ')'; ctx.beginPath(); ctx.ellipse(a.x, a.y, a.r * 1.4 * k, a.r * k, 0, 0, TAU); ctx.fill();
-  ctx.save(); ctx.translate(0, -a.z); drawAlien(a); ctx.restore();
+function airStep(a, dt) { blaAir(a, dt); } // from updateAliens, instead of thinking and walking
+function drawAir25(a) { // the 2.5D art lifts by a.z itself
+  if (window.P25 && P25.on) drawAlien(a); else blaDrawAir(a);
 }
 
 /* ---------- the soldier: ragdoll and jump pack ---------- */
@@ -284,19 +259,19 @@ function ragStep25(p, dt) { // explode() and coloSmash set p.ragT 0.6 and rvx/rv
   const b = RAG;
   if (!p.rag25 || p.ragT > 0.5 || b.p !== p) {
     const v = Math.hypot(p.rvx, p.rvy) || 1, s = Math.min(1.2, v / 520) * 235 / v;
-    p.rag25 = true; p.over25 = false; b.p = p; b.x = p.x; b.y = p.y; b.az = h25At(p.x, p.y) + (p.z || 0); b.vx = p.rvx * s; b.vy = p.rvy * s; b.vz = 245; b.gr = false; b.peak = b.az; p.jumpT = 0; p.jz = null; p.ragT = 0.3;
+    p.rag25 = true; p.over25 = false; b.p = p; b.x = p.x; b.y = p.y; b.az = h25At(p.x, p.y) + (p.z || 0); b.vx = p.rvx * s; b.vy = p.rvy * s; b.vz = 245; b.gr = false; b.peak = b.az; p.jumpT = 0; p.jz = null; p.ragT = 0.3; p.spin = clamp(p.spin, -8, 8);
   }
   const hit = b25Step(b, dt, B25.rag);
   p.ragAng += p.spin * dt; p.vx = p.vy = 0; p.x = b.x; p.y = b.y; p.z = Math.max(0, b.az - h25At(b.x, b.y)); p.vz = b.vz; b.peak = Math.max(b.peak, b.az);
   if (hit & 1) {
-    const drop = b.peak - b.az; b.peak = b.az; p.spin *= 0.4;
+    const drop = b.peak - b.az; b.peak = b.az; p.spin *= 0.4; blaThud(p, b.imp);
     if (drop > B25.fallMan) { hurtPlayer(Math.min(45, (drop - B25.fallMan) * 0.5), false, null, null, 'a long fall'); if (p.dead) return; }
   }
   if (!b.gr) { p.ragT = 0.3; return; }
+  blaScrape(p, Math.hypot(b.vx, b.vy), dt);
   p.ragT = Math.min(p.ragT, 0.12) - dt;
   if (p.ragT <= 0) {
-    p.ragT = 0; ground25(p);
-    for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 1, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; }
+    p.ragT = 0; ground25(p); blaUp(p);
   }
 }
 function ground25(p) { p.z = p.vz = 0; p.rag25 = p.over25 = false; p.jz = null; p.h25x = null; pushOut(p, p.r, 380); } // back on his feet (or dead) on free ground

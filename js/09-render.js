@@ -256,7 +256,7 @@ function draw(dt) {
     if (!d.on || !vis(d.x, d.y, d.r)) continue;
     if (d.kind === 4) { drawCrater(d); continue; }
     if (d.kind === 3) { if (!V25.on) drawCorpse(d); continue; } // 2.5D: after the blood, below
-    if (d.kind === 6) { if (V25.on && pl25Hook(pl25Mag, d)) continue; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
+    if (d.kind === 6) { if (V25.on && pl25Hook(pl25Mag, d)) continue; ctx.save(); ctx.translate(d.x, d.y - (d.z || 0)); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
     if (d.kind === 2) { ctx.globalAlpha = 0.85; ctx.drawImage(ART.hazeDark, d.x - d.r * 1.5, d.y - d.r * 1.5, d.r * 3, d.r * 3); ctx.globalAlpha = 1; continue; } // soft scorch
     if (d.kind === 1 && ctx.gl) { const R = d.r * SPLAT_K; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.drawImage(splatSprite(d.color), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
     ctx.fillStyle = d.color;
@@ -502,6 +502,7 @@ function draw(dt) {
     ctx.globalAlpha = Math.min(k === 'stim' ? 0.35 : k === 'fire' ? 0.6 : 0.45, v * (k === 'fire' ? 1.1 : 0.9)) * (k === 'fire' ? 0.8 + 0.2 * Math.sin(G.t * 20) : 1); ctx.fillStyle = statVig[k]; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
   }
   if (p.hurtT > 0) { ctx.globalAlpha = Math.min(0.55, p.hurtT * 1.6); ctx.fillStyle = hurtVig; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
+  blaOverlay(); // concussion, heartbeat (04n-blast)
   if (hi) postProcess(dt); // includes the biome-tinted vignette
   else { ctx.fillStyle = vignette; ctx.fillRect(0, 0, VW, VH); }
   camHeart(); // near death (09c)
@@ -647,7 +648,7 @@ function drawPlayer(p) {
     ctx.strokeStyle = gr; ctx.lineWidth = 1 / SCALE * 1.2; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(t.x, t.y); ctx.stroke();
     ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.arc(t.x, t.y, 3 / SCALE * 1.2, 0, TAU); ctx.fill(); }
   const climb = p.climbT > 0 ? 0.6 + 0.4 * (1 - p.climbT / 0.4) : 1; // pops out of the pod
-  const jh = G.world.h25 ? lift25(p) : jumpArc(p); // jump pack arc
+  const jh = G.world.h25 || p.ragT > 0 ? lift25(p) : jumpArc(p); // jump pack arc
   const ra = p.ragT > 0 ? p.ragAng : (p.diveT > 0 || p.proneT > 0) ? p.diveA : p.ang; // ragdoll spin / dive direction
   const PS = paintSoldier(p, w, ra); // painted soldier (07f): its own baked shadow and walking legs replace the ellipses and stick legs below
   if (jh > 0 && !PS) { ctx.fillStyle = 'rgba(0,0,0,' + (0.35 - jh * 0.15) + ')'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 6, 17 * (1 - jh * 0.3), 13 * (1 - jh * 0.3), 0, 0, TAU); ctx.fill(); }

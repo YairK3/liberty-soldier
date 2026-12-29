@@ -196,7 +196,7 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   if (Math.sin(now * 1.3 + leg * 9) > 0.94) fwd += Math.sin(now * 41) * 0.012;
   if (a.dk) { oz += a.dk.dz * R; fup += a.dk.fu; } // dying: the body sinks between its planted feet (04n-kills)
   const far = AQ.simpleLegs || R * SCALE * DPR < 9;
-  sw25Pose(a, T, R, ox, oy, oz, leap || (a.dk && a.dk.air) ? 1 : 0, s < 1 ? s : 0);
+  sw25Pose(a, T, R, ox, oy, oz, leap || a.air || (a.dk && a.dk.air) ? 1 : 0, s < 1 ? s : 0);
   const B = SW25B, gx = a.x + ox, gy = a.y + oy; B.x = gx; B.y = p25y(gy, oz); S.X = B.x; S.Y = B.y; S.Z = oz;
   // the head may only move apart from the rear when it is on the near side (the front layer is cut away behind the rear)
   const op = clamp(0.35 + sh * 1.2, 0, 1); B.fx = ch * fwd * R * op; B.fy = (sh * fwd * P25.sp - fup * P25.cp) * R * op;
@@ -263,7 +263,7 @@ function sw25Beam(g, a) { // the bile beam runs from the maw down to the ground 
 function sw25Marks(g, a) { // the marks of drawAlienMarks (07-art), standing over the projected body
   const R = a.r, t = a.type, L = SWL25.types[t], y0 = p25y(a.y, 0), top = p25y(a.y, (L.zmax || 0.6) * R) - R * 0.95;
   if (a.calling > 0) { bar(a.x, top - 14, 44, 1 - a.calling / a.callMax, '#ff9a3a'); g.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; g.font = '700 16px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('!', a.x, top - 18); }
-  if (a.stun > 0) { g.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(a.x, y0, R + 5, (R + 5) * P25.sp, 0, 0, TAU); g.stroke(); }
+  if (a.stun > 0 && !blaDown(a)) { g.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(a.x, y0, R + 5, (R + 5) * P25.sp, 0, 0, TAU); g.stroke(); }
   if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max) bar(a.x, top - 6, 44, a.hp / a.max, '#ff6b4a');
   if (t === 'titan') { bar(a.x, top - 14, 140, a.hp / a.max, '#ffb21e'); g.fillStyle = '#ffb21e'; g.font = '700 13px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('BILE TITAN', a.x, top - 20);
     if (a.state === 2 && Math.sin(a.beamA) >= -0.3) sw25Beam(g, a);
