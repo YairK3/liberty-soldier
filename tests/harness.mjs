@@ -39,8 +39,12 @@ export async function game({root = fileURLToPath(new URL('../',import.meta.url))
       }
     },{freeze,seed});
     if(init) await context.addInitScript(init);
+    // Top-down unless the test names a view: the default view of the game may change, what a test means must not.
+    // VIEW=25d node tests/<name>.mjs runs a top-down test in the tilted view, to look for trouble there.
     const open=async (suffix='')=>{
+      if(!/[?&]view=/.test(suffix)) suffix+=(suffix?'&':'?')+'view='+(process.env.VIEW||'top');
       const page=await context.newPage();
+      page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());}); // a file the game asks for is missing
       page.on('pageerror',e=>{errors.push(e.stack||e.message); console.error(e);});
       await page.goto(url+suffix);
       await page.waitForFunction(()=>!document.getElementById('loading')||document.getElementById('loading').textContent.includes('Something went wrong'),null,{timeout:90000});

@@ -20,7 +20,7 @@ const server = createServer(async (req, res) => {
   catch { res.writeHead(404).end(); }
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
+const URL_GAME = `http://127.0.0.1:${server.address().port}/?view=top`;
 
 const out = process.argv[2] || join(ROOT, 'docs/graphics');
 await mkdir(out, { recursive: true });

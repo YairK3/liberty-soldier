@@ -41,7 +41,7 @@ const server = createServer(async (req, res) => {
   }
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
+const URL_GAME = `http://127.0.0.1:${server.address().port}/?view=top`;
 const out = process.argv[2] || '/tmp/scenes';
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch();

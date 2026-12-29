@@ -21,7 +21,7 @@ const server = createServer(async (req, res) => {
   let body; try { body = await readFile(join(ROOT, p)); } catch { if (process.env.LOG404) console.error("404", p); res.writeHead(404).end(); return; } res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(body);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
+const URL_GAME = `http://127.0.0.1:${server.address().port}/?view=top`;
 const failures = [], errors = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
 { // all js files share one global scope: a second function with the same name silently replaces the first (hexRgb is old and its two versions print the same)

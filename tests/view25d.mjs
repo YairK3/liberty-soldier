@@ -201,7 +201,7 @@ async function view(query, on) {
   check(!fx.errors.length, 'no page errors' + (fx.errors.length ? ': ' + fx.errors.join(' | ') : ''));
   await fx.browser.close(); fx.server?.close?.();
 }
-await Promise.all([view('?canvas2d', false), view('?canvas2d&view=25d', true)]);
+await Promise.all([view('?canvas2d&view=top', false), view('?canvas2d&view=25d', true)]);
 await view('?webgl&view=25d', true);
 console.log(failures.length ? `\n${failures.length} problem(s).` : '\nAll good.');
 process.exit(failures.length ? 1 : 0);

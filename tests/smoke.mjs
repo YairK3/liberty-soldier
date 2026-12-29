@@ -24,7 +24,8 @@ const server = createServer(async (req, res) => {
   catch { res.writeHead(404).end(); }
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const URL_GAME = `http://127.0.0.1:${server.address().port}/`;
+const VIEW = process.env.VIEW || 'top'; // VIEW=25d plays the same in the tilted view
+const URL_GAME = `http://127.0.0.1:${server.address().port}/?view=${VIEW}`;
 
 const failures = [], errors = [];
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failures.push(what); };
@@ -35,6 +36,7 @@ async function open(save, viewport = { width: 1280, height: 720 }, firstVisit = 
   const page = await browser.newPage({ viewport });
   page.on('pageerror', e => errors.push('page error: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) errors.push('console error: ' + m.text()); });
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + new URL(r.url()).pathname); }); // the game asks for a file that isn't there
   await page.addInitScript(({ save, firstVisit }) => {
     if (!firstVisit) localStorage.setItem('liberty.guide.seen', '1');
     if (save) localStorage.setItem('hive_drop_v1', JSON.stringify(save));
@@ -43,7 +45,7 @@ async function open(save, viewport = { width: 1280, height: 720 }, firstVisit = 
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   return page;
 }
-const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 15000 }); };
+const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: VIEW === '25d' ? 90000 : 15000 }); }; // 2.5D holds the drop until its art is in
 
 try {
   // Measure native output first, then let the normal controller adapt to the same swarm.

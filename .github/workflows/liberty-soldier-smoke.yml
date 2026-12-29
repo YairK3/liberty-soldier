@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'play.py'
       - '*.css'
       - 'js/**'
       - 'sounds/**'
@@ -17,6 +18,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'play.py'
       - '*.css'
       - 'js/**'
       - 'sounds/**'
@@ -72,7 +74,7 @@ jobs:
       - name: 2.5D camera, falling things and boss
         run: node tests/director.mjs && node tests/falls.mjs && node tests/diapason25.mjs && node tests/escheat25.mjs
 
-  # weapons and kits, damage and recovery, objectives and extraction, stepped by hand (about a minute each)
+  # the quick stepped tests of weapons, damage, objectives, controls, menus, campaign, stealth and the 2.5D ground: CI didn't run them and they went out of date unseen
   gameplay:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -85,9 +87,29 @@ jobs:
         run: |
           npm i --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
-      - name: Weapons, kits and the training range
-        run: node tests/gear.mjs
-      - name: Damage, death and recovery
-        run: node tests/combat.mjs
-      - name: Objectives and extraction
-        run: node tests/missions.mjs
+      # one name per line; every test runs even when an earlier one fails
+      - name: Gameplay tests
+        run: |
+          failed=""
+          for t in \
+            gear \
+             combat \
+             missions \
+             controls \
+            graphics \
+            operations \
+            campaign \
+            stealth \
+            dev \
+            release \
+            height \
+            bodies25 \
+            shots25 \
+            movers25 \
+            art25 \
+            tithe-bases25 \
+            swarm-cost \
+          ; do
+            echo "::group::$t"; node tests/$t.mjs || failed="$failed $t"; echo "::endgroup::"
+          done
+          [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }
