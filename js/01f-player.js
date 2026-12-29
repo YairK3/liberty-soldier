@@ -85,7 +85,7 @@
   const defs = {};
   for (const n in GUN) defs[n] = () => shoot(n);
   for (const n in HEAVY) defs[n] = (a, x) => { const k = HEAVY[n]; if (x == null) { s('punch', .3 * k, j(.06)); s('tail_big', .16 * k, j(.05), .09); } return false; };
-  defs.guntail = D => { tail(D, Math.min(1, F.n / 8)); };
+  defs.guntail = D => { if (D) tail(D, Math.min(1, F.n / 8)); };
   defs.casing = (kind, x, y) => {
     const g = ground(x, y), h = HARD[g] || 0; if (kind === 'hull') { s('hull', h ? .3 : .16, j(.06)); return; }
     if (g === 'water' || g === 'mud') { s('brass_soft', .12, .8); return; }

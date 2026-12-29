@@ -22,7 +22,7 @@
   const has = g => K.has('mo_' + g), smp = (g, v, r, delay) => K.smp('mo_' + g, v == null ? 1 : v, r || 1, delay || 0);
 
   /* ---- ranks ---- a sound is [group, volume, speed, speed wobble, delay, repeats, seconds between them]; the name it is started under decides who makes room for whom */
-  const say = s => { for (let i = 0; i < (s[5] || 1); i++) smp(s[0], s[1], (s[2] || 1) * rnd(1 - (s[3] || 0), 1 + (s[3] || 0)), (s[4] || 0) + i * (s[6] || 1)); };
+  const say = s => { if (!Array.isArray(s)) return; for (let i = 0; i < (s[5] || 1); i++) smp(s[0], s[1], (s[2] || 1) * rnd(1 - (s[3] || 0), 1 + (s[3] || 0)), (s[4] || 0) + i * (s[6] || 1)); };
   Object.assign(M.families, { giant: { prio: 2.9, cap: 7, range: 4600, near: 520, bus: 'big' }, gianthit: { prio: 2.3, cap: 4, range: 1900, near: 420, bus: 'own' } });
   AU.def({ mogiant: say, mostep: say, movoice: say, motell: say, mohit: say, moair: say, moradio: say, moself: say, mofar: say });
   AU.family({ mogiant: 'giant', mostep: 'giant', movoice: 'giant', motell: 'tell', mohit: 'gianthit', moair: 'giant', moradio: 'ui', moself: 'self', mofar: 'ui', herongun: 'ally' });

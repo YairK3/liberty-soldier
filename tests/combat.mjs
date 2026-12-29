@@ -192,7 +192,7 @@ try {
     SAVE.sfxVol=1; AU.applyVol(true); AU.play('barrage'); AU.loop('fire'); wake();
     await wait(70); G.state='pause'; wake(); await wait(680); const pause=peak();
     // Only what the last mission left ringing counts here: the new one's own drop pod, planet bed and game loop are held silent meanwhile.
-    const live=AU.update, play=AU.play; AU.play=()=>{}; startMission(1); G.state='play'; live(1/60,false,false,0,false,{live:false}); AU.update=()=>{};
+    const live=AU.update, play=AU.play; AU.kit.amb.disconnect(); AU.play=()=>{}; startMission(1); G.state='play'; G.intro=null; G.player.dropT=0; live(1/60,false,false,0,false,{live:false}); AU.update=()=>{};
     await wait(470); const reset=peak(); AU.update=live; AU.play=play;
     return {quiet,crowd,muted,effectsOff,pause,reset,first,repeated};
   });
