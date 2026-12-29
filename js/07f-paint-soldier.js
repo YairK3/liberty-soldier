@@ -77,9 +77,10 @@ const LEGS = { walk: 108, run: 138, turn: 13, plant: 0.95 }; // world units cove
 function legState(p, ra) {
   const dt = clamp(G.t - (p.legT == null ? G.t : p.legT), 0, 0.05); p.legT = G.t;
   if (p.legA == null) { p.legA = ra; p.legPh = 0; p.legRun = 0; }
-  const sp = Math.hypot(p.vx, p.vy), moving = sp > 14;
+  if (p.mvPlant > 0) { p.legPh = movePlantPh(p.legPh, 0.25, dt); return p; } // a foot dug in (04n-move)
+  const mv = moveVel(p), sp = Math.hypot(mv.x, mv.y), moving = sp > 14;
   let tgt = p.legA, dir = 1;
-  if (moving) { tgt = Math.atan2(p.vy, p.vx); if (Math.abs(sol2AngD(tgt, ra)) > 1.9) { tgt += Math.PI; dir = -1; } } // back-pedalling
+  if (moving) { tgt = Math.atan2(mv.y, mv.x); if (Math.abs(sol2AngD(tgt, ra)) > 1.9) { tgt += Math.PI; dir = -1; } } // back-pedalling
   else if (Math.abs(sol2AngD(ra, p.legA)) > LEGS.plant) { tgt = ra; p.legShuf = 0.22; }
   else if (p.legShuf > 0) tgt = ra;
   const d = sol2AngD(tgt, p.legA), step = LEGS.turn * dt * (moving ? 1 : 0.8);

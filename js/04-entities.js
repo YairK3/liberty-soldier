@@ -324,14 +324,9 @@ function jumpStomp(p) { // landing a jump knocks small bugs away and stuns them,
   }
   G.booms.push({ x: p.x, y: p.y, r: 60, t: 0.05, max: 0.35, color: '255,200,140', stun: 1 }); G.shake = Math.max(G.shake, 4);
 }
-function footprint(p) { // boot prints every 26 units walked, stamped into the ground for good
-  if (p.fpX == null || d2(p.x, p.y, p.fpX, p.fpY) > 80 * 80) { p.fpX = p.x; p.fpY = p.y; return; }
-  const dx = p.x - p.fpX, dy = p.y - p.fpY;
-  if (dx * dx + dy * dy < 26 * 26) return;
-  const a = Math.atan2(dy, dx), sd = (p.fpS = -(p.fpS || 1)) * 3.5, frost = G.world.pal.deco === 'frost';
-  const tf = typeof terrFoot === 'function' ? terrFoot(p) : null; // mud and deep snow leave deeper prints, water none (06e)
-  if (tf !== false) addScar({ x: p.x - Math.sin(a) * sd, y: p.y + Math.cos(a) * sd, r: tf ? tf.r : 5, k: 5, rot: a, t0: G.t, c: tf ? tf.c : frost ? 'rgba(62,78,104,.5)' : 'rgba(26,16,8,.32)' });
-  p.fpX = p.x; p.fpY = p.y;
+function footprint(p, x, y, a, r) { // a boot print under each footfall (04n-move), stamped into the ground for good
+  const frost = G.world.pal.deco === 'frost', tf = typeof terrFoot === 'function' ? terrFoot(p) : null; // mud and deep snow leave deeper prints, water none (06e)
+  if (tf !== false) addScar({ x, y, r: tf ? tf.r : r || 5, k: 5, rot: a, t0: G.t, c: tf ? tf.c : frost ? 'rgba(62,78,104,.5)' : 'rgba(26,16,8,.32)' });
 }
 function updatePlayer(dt) {
   const p = G.player;
@@ -364,6 +359,7 @@ function updatePlayer(dt) {
   if (p.car && driveRover(p, dt)) return; // driving the rover (05c-rover)
   if (p.emp && manEmplace(p, dt)) return; // manning an emplacement (05c-emplace)
   if (p.pack) updatePack(p, dt);
+  moveRest(p, dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
   p.meleeT = Math.max(0, p.meleeT - dt); p.swing = Math.max(0, p.swing - dt); p.climbT = Math.max(0, (p.climbT || 0) - dt);
   if (p.hp < 35) { p.heartT = (p.heartT || 0) - dt; if (p.heartT <= 0) { p.heartT = 0.9; AU.play('heart'); } }
@@ -423,11 +419,7 @@ function updatePlayer(dt) {
   const wcur = curWeapon(), held = carrying();
   const slow = (p.reloadT > 0 ? 0.85 : 1) * (wcur.def.heavy ? 0.85 : 1) * (held ? 0.65 : 1) * (G.hz && G.hz.quake > 0 && !hasBooster('surefoot') ? 0.55 : 1) * (typeof terrSpeed === 'function' ? terrSpeed(p) : 1) * (G.world.h25 ? h25SlopeMul(p.x, p.y, mx, my) : 1); // 2.5D: slopes (04m)
   const sp = 165 * (p.sprint ? (injured('leg') ? INJ.legSprint : 1.55) : p.sneak ? STEALTH.sneakSpd : 1) * slow * injSpeed(p, slow) * armourWt().spd; // a hurt leg limps (capped against the other slows)
-  const k = 1 - Math.exp(-dt * 14);
-  p.vx = lerp(p.vx, mx * sp, k); p.vy = lerp(p.vy, my * sp, k);
-  moveOnFoot(p, (p.vx + WX.px) * dt, (p.vy + WX.py) * dt, len > 0.1);
-  footprint(p);
-  p.walk += Math.hypot(p.vx, p.vy) * dt * 0.06;
+  moveWalk(p, mx, my, sp, dt); // velocity, the step, feet and lean (04n-move)
 
   // weapon
   const w = curWeapon(), d = w.def;

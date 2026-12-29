@@ -2,7 +2,7 @@
    Loaded after 05b-walker. Hooks: hurtPlayer / killPlayer / updatePlayer / sightRange / explode (04-entities), pod landing,
    pod pick-ups, interact and updateCallins (05-callins), startMission (06-mission), black box / cell pick-ups (06-mission, 06b),
    renderLighting (08-fx), zoom, draw, drawPlayer, minimap and tactical map (09-render), the weapon panel (10-hud), keys,
-   middle mouse and footsteps (11-main), tyre marks (stampScar kind 9, 07-art), sounds in 01a-audio. While driving, p.car = the rover. */
+   middle mouse (11-main), tyre marks (stampScar kind 9, 07-art), sounds in 01a-audio. While driving, p.car = the rover. */
 const ROVER = {
   hp: 650, r: 17, half: 15, // two collision circles of r 17, 15 ahead of and behind the centre; drawn about 70 × 42
   accel: 360, maxSpd: 400, rev: 170, brake: 900, roll: 120, // units/s and units/s²

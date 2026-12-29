@@ -29,8 +29,9 @@ function pl25ShotAbs(b) {
 /* legs: heading, gait and phase from the ground really covered; planted at rest until the body has turned too far */
 function sol25Legs(p) {
   const L = p.l25 || (p.l25 = { a: p.ang, ph: 0, t: G.t, shuf: 0, cape: 0, g: 'stand' }), dt = clamp(G.t - L.t, 0, 0.05); L.t = G.t;
-  const sp = Math.hypot(p.vx, p.vy), mv = sp > 14; let tgt = L.a, dir = 1;
-  if (mv) { tgt = Math.atan2(p.vy, p.vx); if (Math.abs(sol2AngD(tgt, p.ang)) > 1.9) { tgt += Math.PI; dir = -1; } } // back-pedalling
+  if (p.mvPlant > 0 && L.g !== 'stand') { L.ph = movePlantPh(L.ph, 0, dt); return L; } // a foot dug in (04n-move)
+  const gv = moveVel(p), sp = Math.hypot(gv.x, gv.y), mv = sp > 14; let tgt = L.a, dir = 1;
+  if (mv) { tgt = Math.atan2(gv.y, gv.x); if (Math.abs(sol2AngD(tgt, p.ang)) > 1.9) { tgt += Math.PI; dir = -1; } } // back-pedalling
   else if (Math.abs(sol2AngD(p.ang, L.a)) > SOL25.twist) { tgt = p.ang; L.shuf = 0.22; } else if (L.shuf > 0) tgt = p.ang;
   const d = sol2AngD(tgt, L.a), st = SOL25.turn * dt; L.a += Math.abs(d) < st ? d : Math.sign(d) * st;
   L.g = mv ? (sp > 205 || (p.sprint && sp > 170) ? 'sprint' : sp > 95 ? 'run' : 'walk') : L.shuf > 0 ? 'walk' : 'stand';
@@ -61,15 +62,16 @@ function pl25Soldier(p) {
     if (!P.shade && !(p.ragT > 0)) pl25Cell(gun, i, c * (13.5 - kick), s * (13.5 - kick), -29);
     pl25End(); if (!P.shade) sol25Pack(p, z); return true;
   }
+  const ml = moveLegs(p), mlx = -ml.x, mly = -ml.y; // the feet stay put under the lean
   const nL = 16, F = L.g === 'stand' ? 0 : Math.floor(L.ph * 8 + 0.5) % 8, li = F * nL + pl25Yaw(L.a, nL), mL = P.meta[legs], limp = p.inj && p.inj.leg && L.g !== 'stand' ? Math.max(0, Math.sin(L.ph * TAU)) * 1.6 : 0;
   const bob = (L.g === 'stand' ? Math.sin(G.t * 2) * 0.25 - 0.3 : mL.bob ? mL.bob[F] : 0) - limp, bx = -ca * kick * 0.3, by = -sa * kick * 0.3;
-  if (P.shade) { P.a = 0.8; pl25Cell(legs, li, 0, 0, 0); P.a = 0.75; pl25Cell(body, i, bx, by, bob); pl25End(); sol25Pack(p, z); return true; }
+  if (P.shade) { P.a = 0.8; pl25Cell(legs, li, mlx, mly, 0); P.a = 0.75; pl25Cell(body, i, bx, by, bob); pl25End(); sol25Pack(p, z); return true; }
   const front = sa > 0.05, cape = () => { const f = clamp(L.cape + Math.sin(G.t * (3 + L.cape * 3)) * (0.18 + L.cape * 0.14), 0, 4), f0 = Math.floor(f), t = f - f0, n0 = SOL25_CAPE[f0]; if (pl25Ok(n0)) pl25Cell(n0, i, bx, by, bob, col);
     if (t > 0.05 && f0 < 4 && pl25Ok(SOL25_CAPE[f0 + 1])) { const q = P.a; P.a = q * t; P.nh = false; pl25Cell(SOL25_CAPE[f0 + 1], i, bx, by, bob, col); P.a = q; P.nh = true; } };
   const pack = () => { const cr = carrying(), id = cr === G.world.blackbox && cr ? 'blackbox' : p.pack ? p.pack.id : 'field', n = 'kit-pack-' + id; if (pl25Ok(n)) pl25Cell(n, i, bx, by, bob, col);
     if (cr && cr !== G.world.blackbox) { const o = cr.shell ? 'prop-shell' : 'obj-core'; if (pl25Ok(o)) pl25Cell(o, cr.shell ? pl25Yaw(a + Math.PI / 2, 16) : Math.floor(G.t * 6) % 8, bx - ca * 15, by - sa * 15, bob + (cr.shell ? 36 : 22), null, cr.shell ? 1 : 0.85); } };
   if (front) { cape(); pack(); } // facing the camera: what hangs on his back is behind him
-  pl25Cell(legs, li, 0, 0, 0, col); pl25Cell(body, i, bx, by, bob, col);
+  pl25Cell(legs, li, mlx, mly, 0, col); pl25Cell(body, i, bx, by, bob, col);
   const drawGun = () => { // recoil slides it back into the shoulder, a reload dips it and swings the muzzle off line
     if (swing) { sol25Melee(p, a, bob); return; }
     const gi = (i + (rl > 0.1 ? Math.round(rl * 1.6) : 0) + pgr + 64) % 32; pl25Cell(gun, gi, ca * (pgf - kick * 1.6), sa * (pgf - kick * 1.6), bob - rl * 2.6); };
