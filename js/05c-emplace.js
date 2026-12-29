@@ -105,7 +105,7 @@ function leaveEmplace(p, forced = false) {
   if (!pos) return false;
   seatReset(p); p.emp = null; e.man = false;
   p.x = pos.x; p.y = pos.y;
-  AU.play('equip'); return true;
+  AU.play('hatch'); return true;
 }
 /* keys while manning: E leaves; C/Ctrl leaves and the dive goes ahead; kit keys do nothing */
 function empKey(code) {
@@ -173,7 +173,7 @@ function empHurt(e, dmg, sx, sy, quiet) {
 function empShield(p, dmg, quiet, sx, sy) {
   const e = p.emp; if (!e || quiet || sx == null) return dmg;
   if (Math.abs(angDiff(e.gun, Math.atan2(sy - e.y, sx - e.x))) > EMP_SHIELD) return dmg;
-  empHurt(e, dmg, sx, sy); AU.play('ping'); return 0;
+  empHurt(e, dmg, sx, sy); AU.play('dent'); return 0;
 }
 /* explode() and Levy rockets */
 function empBlast(x, y, r, dmg) {
@@ -260,7 +260,7 @@ function empRemove(e, i, broke) {
     msg(e.d.kind === 'wall' ? 'Wall down' : e.d.name + ' destroyed', '#ff6b5a');
   } else {
     for (let k = 0; k < 10; k++) { const q = part(e.x + rand(-18, 18), e.y + rand(-18, 18), rand(-50, 50), rand(-50, 50), 1.2, 11, 'rgba(160,150,140,.4)', 0.94, 18); q.kind = 3; }
-    AU.play('equip', 0, e.x, e.y);
+    AU.play('mountfold', 0, e.x, e.y);
   }
 }
 
