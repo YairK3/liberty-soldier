@@ -14,7 +14,7 @@
              through mdCell; mdPlain until they are in. Layout constants come from the sheets' meta. Hooks: coloStart, updateColossi,
              coloArmour, coloHit, coloWake, coloDown, coloPoints, coloLights, drawColoGround, drawColoAir (04i-colossi), genWorld (03), 10-hud. */
 const MARSHAL = {
-  name: 'The Distrainer', col: '#ff6a3a', rgb: '255,96,48', level: 8, r: 25, k: 1.15, hp: 30000, shield: 5000, arc: 1.05, wake: 430, leash: 1050,
+  name: 'The Distrainer', col: '#ff6a3a', rgb: '255,96,48', level: 8, r: 31, k: 1.45, hp: 30000, shield: 5000, arc: 1.05, wake: 430, leash: 1050,
   speed: [80, 122], run: 210, turn: [1.5, 2.3], reach: 620, wait: [1.35, 0.75],
   dmg: { hook: 12, slam: 36, bash: 28, whirl: 26, toss: 32 },
   show: { sub: 'Bailiff Captain', ph: ['Seizure', 'Contempt'], down: 'Repossessed', line: { 2: 'Varga: "He dropped the shield. He is faster now, and he has a second hook."' } },
@@ -34,9 +34,9 @@ function genMarshal(w, level) {
     const x = 420 + rnd() * (w.W - 840), y = 420 + rnd() * (w.H - 840), f = i < 800 ? 1 : i < 1600 ? 0.8 : 0.62;
     if (d2(x, y, w.start.x, w.start.y) < (1250 * f) ** 2 || d2(x, y, w.extract.x, w.extract.y) < (950 * f) ** 2) continue;
     if (i < 1600 && d2(x, y, w.start.x, w.start.y) > 2000 * 2000) continue; // not in the far corner, if there is a choice
-    if (keys.some(k => d2(x, y, k.x, k.y) < (520 * f) ** 2) || near(x, y, 120 * f) || (w.pools || []).some(q => d2(x, y, q.x, q.y) < (170 * f) ** 2) || (w.maws || []).some(q => d2(x, y, q.x, q.y) < (190 * f) ** 2)) continue;
+    if (keys.some(k => d2(x, y, k.x, k.y) < (520 * f) ** 2) || near(x, y, 120 * f) || (w.pools || []).some(q => d2(x, y, q.x, q.y) < (170 * f) ** 2) || (w.maws || []).some(q => d2(x, y, q.x, q.y) < (330 * f) ** 2)) continue;
     const c = near(x, y, 400); if (c < 3 || !flat(x, y, 190 * f)) continue; // rocks to hide behind, close by
-    const a = Math.atan2(y - w.start.y, x - w.start.x), bx = x + Math.cos(a) * 78, by = y + Math.sin(a) * 78; if (near(bx, by, 26)) continue; // the box behind him, as seen from where you drop
+    const a = Math.atan2(y - w.start.y, x - w.start.x), bx = x + Math.cos(a) * 96, by = y + Math.sin(a) * 96; if (near(bx, by, 26)) continue; // the box behind him, as seen from where you drop
     w.marshal = { x, y, ang: a + Math.PI, box: { x: bx, y: by, open: false }, found: false, dead: false }; return;
   }
 }
@@ -50,7 +50,7 @@ function marshalStart(w) { // from coloStart: a new mission
 }
 function spawnMarshal(x, y, ang) {
   const df = G.diff ? G.diff.hp : 1, hp = MARSHAL.hp * df, B = { kind: 'marshal', type: 'marshal', w: G.world, d: Object.assign({}, MARSHAL_PD, { hp }), name: MARSHAL.name, col: MARSHAL.col, show: MARSHAL.show, phases: BOSS_PH.marshal, x, y, r: MARSHAL.r, ang: ang == null ? Math.random() * TAU : ang, hp, max: hp, ghost: hp,
-    shield: MARSHAL.shield * df, shMax: MARSHAL.shield * df, shT: 0, awake: false, dead: false, aggro: true, phase: 1, phaseT: 0, stag: 0, stagCd: 0, stagWhy: '', atk: null, atkT: 0, last: null, parts: [], t: 0, flash: 0, hitP: 0, n: 0, deadT: 0, top: 150,
+    shield: MARSHAL.shield * df, shMax: MARSHAL.shield * df, shT: 0, awake: false, dead: false, aggro: true, phase: 1, phaseT: 0, stag: 0, stagCd: 0, stagWhy: '', atk: null, atkT: 0, last: null, parts: [], t: 0, flash: 0, hitP: 0, n: 0, deadT: 0, top: 180,
     home: { x, y }, wait: 1, still: 0, lostT: 0, jam: 0, gait: 0, legA: 0, mv: 0, pose: 'rest', poseL: 'rest', kneel: 0, lean: 0, claws: [null, null], pull: null, toss: null, lie: null, spin: 0, nav: null };
   B.legA = B.ang; const a = coloPart(B, 'marshal', MARSHAL.r); a.big = true; B.a = a; G.coloN = Math.max(0, G.coloN); G.miniBoss = B; return B;
 }
@@ -78,7 +78,7 @@ function marshalBlock(B, a, dmg, kx, ky, quiet, pen) { // the shield takes a hit
   if (!B.awake) coloWake(B);
   const w = pen == null ? 0.5 : pen <= 1 ? 0.4 : pen === 2 ? 0.7 : 1, one = bossBlast(B, Math.min(dmg, 1200) * w); B.shT = 0.12; a.flash = 0;
   if (!quiet) {
-    const s = Math.atan2(-ky, -kx), hx = B.x + Math.cos(s) * 34, hy = B.y + Math.sin(s) * 34; for (let i = 0; i < 3; i++) { const ra = s + rand(-1, 1), q = part(hx, hy, Math.cos(ra) * rand(140, 280), Math.sin(ra) * rand(140, 280), 0.24, 1.8, '#ffe0a0', 0.86); q.kind = 5; }
+    const s = Math.atan2(-ky, -kx), hx = B.x + Math.cos(s) * 42, hy = B.y + Math.sin(s) * 42; for (let i = 0; i < 3; i++) { const ra = s + rand(-1, 1), q = part(hx, hy, Math.cos(ra) * rand(140, 280), Math.sin(ra) * rand(140, 280), 0.24, 1.8, '#ffe0a0', 0.86); q.kind = 5; }
     COMBAT.event(a, 'bounce'); AU.play('shieldhit', 1, B.x, B.y);
   }
   if (B.phaseT > 0) return true;
@@ -113,7 +113,7 @@ const MRAY = { rock: false };
 function marshalHook(B, p, side, tell) { // one shot of the harpoon: the lane follows you, then holds still
   const S = B.shot = { side, st: 'tell', t: 0, hit: false, caught: false };
   B[side > 0 ? 'pose' : 'poseL'] = side > 0 ? 'raise' : 'rest';
-  S.z = bossZone({ k: 'lane', x: B.x, y: B.y, ang: B.ang, len: 200, w: 46, tell, dmg: MARSHAL.dmg.hook, src: MSRC.hook, fling: false, col: MARSHAL.rgb, own: B, scar: false,
+  S.z = bossZone({ k: 'lane', x: B.x, y: B.y, ang: B.ang, len: 200, w: 46, tell, dmg: MARSHAL.dmg.hook, src: MSRC.hook, fling: false, col: MARSHAL.rgb, own: B, scar: false, fx: 'light',
     follow(z, dt) { if (z.t < z.tell * 0.62) { marshalTurn(B, p.x, p.y, z.t < 0.1 ? 30 : 3.4, dt); z.ang = B.ang; } z.x = B.x; z.y = B.y; z.len = marshalRay(B.x, B.y, z.ang, MARSHAL.reach, MRAY); z.rock = MRAY.rock; },
     on(z) {
       z.len = marshalRay(B.x, B.y, z.ang, MARSHAL.reach, MRAY); z.rock = MRAY.rock; S.st = 'out'; S.t = 0; S.len = z.len; S.a = z.ang; B[side > 0 ? 'pose' : 'poseL'] = 'thrust'; B.claws[side > 0 ? 0 : 1] = { a: z.ang, d: 30, to: z.len };
@@ -124,8 +124,8 @@ function marshalHook(B, p, side, tell) { // one shot of the harpoon: the lane fo
 }
 function marshalSlam(B, tell, quick) {
   const c = Math.cos(B.ang), s = Math.sin(B.ang); B.pose = 'raise'; B.claws[0] = null;
-  bossZone({ k: 'disc', x: B.x + c * 56, y: B.y + s * 56, r: 108, tell, dmg: MARSHAL.dmg.slam, src: MSRC.slam, col: MARSHAL.rgb, own: B, exact: !!quick, on(z) { B.pose = 'thrust'; B.kneel = 1; G.shake = Math.max(G.shake, 10); AU.play('boom', 0, z.x, z.y); marshalDent(z.x, z.y, z.r, 90); } });
-  if (B.phase >= 2) bossZone({ k: 'wave', x: B.x + c * 56, y: B.y + s * 56, r0: 60, r1: 400, spd: 360, band: 30, tell: tell + 0.05, exact: !!quick, dmg: 20, src: MSRC.slam, col: MARSHAL.rgb, own: B });
+  bossZone({ k: 'disc', x: B.x + c * 64, y: B.y + s * 64, r: 112, tell, dmg: MARSHAL.dmg.slam, src: MSRC.slam, col: MARSHAL.rgb, own: B, exact: !!quick, on(z) { B.pose = 'thrust'; B.kneel = 1; G.shake = Math.max(G.shake, 10); AU.play('boom', 0, z.x, z.y); marshalDent(z.x, z.y, z.r, 90); } });
+  if (B.phase >= 2) bossZone({ k: 'wave', x: B.x + c * 64, y: B.y + s * 64, r0: 60, r1: 400, spd: 360, band: 30, tell: tell + 0.05, exact: !!quick, dmg: 20, src: MSRC.slam, col: MARSHAL.rgb, own: B });
 }
 function marshalDent(x, y, r, dmg) { walkerBlast(x, y, r, dmg); roverBlast(x, y, r, dmg); empBlast(x, y, r, dmg * 2); }
 function marshalRest(B) { B.pose = B.poseL = 'rest'; B.kneel = 0; B.lean = 0; B.shot = null; B.claws[0] = B.claws[1] = null; B.pull = null; B.spin = 0; }
@@ -148,7 +148,7 @@ BOSS_ATK.marshal = [
           const q = B.pull, dx = B.x - p.x, dy = B.y - p.y, D = Math.hypot(dx, dy) || 1; q.t += dt; if (c) { c.to = c.d = D; c.a = Math.atan2(-dy, -dx); }
           const v = Math.min(480, 160 + q.t * 900) * dt, nx = p.x + dx / D * v, ny = p.y + dy / D * v;
           if (!alive || p.jumpT > 0 || p.mech || p.car || q.t > 1.6 || !terrainRoom(nx, ny, p.r - 3)) { B.pull = null; S.st = 'reel'; S.t = 0; S.need = 0.8; if (alive) AU.play('clank', 0, p.x, p.y); return false; }
-          if (D < 82) { B.pull = null; if (c) B.claws[S.side > 0 ? 0 : 1] = null; B.ang = Math.atan2(p.y - B.y, p.x - B.x); marshalSlam(B, bossTell(0.95), true); S.st = 'slam'; S.t = 0; S.need = bossTell(0.95) + (B.phase >= 2 ? 0.9 : 1.4); return false; }
+          if (D < 92) { B.pull = null; if (c) B.claws[S.side > 0 ? 0 : 1] = null; B.ang = Math.atan2(p.y - B.y, p.x - B.x); marshalSlam(B, bossTell(0.95), true); S.st = 'slam'; S.t = 0; S.need = bossTell(0.95) + (B.phase >= 2 ? 0.9 : 1.4); return false; }
           p.x = nx; p.y = ny; p.vx = p.vy = 0; p.diveT = 0; return false;
         }
         if (S.t < 0.24) return false;
@@ -186,7 +186,7 @@ BOSS_ATK.marshal = [
   { id: 'whirl', ph: 2, cd: 9, w: (B, p, d) => d < 210 ? 2.6 : 1, can: (B, p, d) => !B.mustToss && d < 270,
     start(B) {
       B.pose = 'raise'; B.poseL = 'rest'; B.wT = bossTell(1.15); AU.play('spinup', 0, B.x, B.y);
-      bossZone({ k: 'disc', x: B.x, y: B.y, r: 205, tell: 1.15, hold: 1, dmg: MARSHAL.dmg.whirl, src: MSRC.whirl, col: MARSHAL.rgb, own: B, fx: 'spark', scar: false, on() { AU.play('harpoon', 0, B.x, B.y); marshalDent(B.x, B.y, 200, 60); } });
+      bossZone({ k: 'disc', x: B.x, y: B.y, r: 205, tell: 1.15, hold: 1, dmg: MARSHAL.dmg.whirl, src: MSRC.whirl, col: MARSHAL.rgb, own: B, fx: 'light', scar: false, on() { AU.play('harpoon', 0, B.x, B.y); marshalDent(B.x, B.y, 200, 60); } });
     },
     step(B, dt) {
       const t = B.atkT - B.wT;
@@ -208,8 +208,8 @@ function updateMarshal(dt) {
   const w = G.world, B = marshalOf(), q = w.marshal; if (!B) return;
   const p = G.player, alive = !p.dead && p.dropT <= 0, D = Math.hypot(p.x - B.x, p.y - B.y) || 1;
   if (B.toss) { const s = B.toss; s.t += dt; s.d = Math.min(s.len, s.d + 1500 * dt); if (s.d >= s.len) { B.lie = { x: s.x + Math.cos(s.a) * s.d, y: s.y + Math.sin(s.a) * s.d, a: s.a + 2, t: G.t }; B.toss = null; G.shake = Math.max(G.shake, 5); AU.play('tubedrop', 0, B.lie.x, B.lie.y); coloDirt(B.lie.x, B.lie.y, 10, 150); } }
-  if (q && q.dead && !q.box.open && alive && d2(p.x, p.y, q.box.x, q.box.y) < 74 * 74) marshalLoot(q);
-  if (q) solidRing(q.box.x, q.box.y, 19);
+  if (q && q.dead && !q.box.open && alive && d2(p.x, p.y, q.box.x, q.box.y) < 80 * 80) marshalLoot(q);
+  if (q) solidRing(q.box.x, q.box.y, 21);
   if (B.dead) { B.deadT += dt; if (B.fx) for (let i = B.fx.length - 1; i >= 0; i--) if (B.deadT > B.fx[i]) { blastFx(B.x + rand(-14, 14), B.y + rand(-14, 14), 34); AU.play('boom', 0, B.x, B.y); B.fx.splice(i, 1); } if (B.deadT > 1.45 && !B.fell) { B.fell = true; blastFx(B.x, B.y, 95); AU.play('bigboom', 0, B.x, B.y); G.shake = Math.max(G.shake, 14); decal(B.x, B.y, 60, '', 4); for (let i = 0; i < 24; i++) mdChip(B.x, B.y, Math.random() * TAU); } return; }
   if (G.aliens.indexOf(B.a) < 0) { G.miniBoss = null; return; } // a test cleared the aliens
   B.t += dt; B.flash = Math.max(0, B.flash - dt); B.shT = Math.max(0, B.shT - dt); B.hitP = Math.max(0, B.hitP - dt); B.ghost = B.ghost > B.hp ? Math.max(B.hp, B.ghost - B.max * 0.25 * dt) : B.hp;
@@ -269,7 +269,7 @@ function marshalLights(L, E) {
   const B = marshalOf(), q = G.world.marshal; if (!B) return;
   if (q && !q.box.open) L(q.box.x, q.box.y, 80, q.dead ? '255,205,110' : '255,90,50', 0.35);
   if (B.dead) { if (B.fell && B.deadT < 24) L(B.x, B.y, 120, '255,120,50', 0.45 * (1 - B.deadT / 24) * (0.85 + 0.15 * Math.sin(G.t * 17))); return; }
-  const c = Math.cos(B.ang), s = Math.sin(B.ang), pu = B.stag > 0 ? 0.9 + 0.3 * Math.sin(G.t * 12) : 0.5; L(B.x - c * 40, B.y - s * 40, 120, '255,140,60', pu); if (!V25.on) E(B.x - c * 25, B.y - s * 25 - 20, 18, '255,150,60', pu); // 2.5D: the sheets' own glow layer
+  const c = Math.cos(B.ang), s = Math.sin(B.ang), pu = B.stag > 0 ? 0.8 + 0.25 * Math.sin(G.t * 12) : 0.28; L(B.x - c * 52, B.y - s * 52, 120, '255,140,60', pu); if (!V25.on) E(B.x - c * 33, B.y - s * 33 - 26, 12, '255,150,60', pu); // 2.5D: the sheets' own glow layer
   for (const k of B.claws) if (k) { L(B.x + Math.cos(k.a) * k.d, B.y + Math.sin(k.a) * k.d, 70, '255,90,50', 0.4); }
 }
 
@@ -319,8 +319,8 @@ function mdBody(B) {
   if (front) sh();
   if (!shade) {
     const m = mdMeta('body'), at = v => [(v[0] * c - v[1] * s) * k + bx, (v[0] * s + v[1] * c) * k + by, v[2] * k + z], C = at(m.core), e = at(m.eye), pu = 0.5 + 0.5 * Math.sin(G.t * (hot ? 14 : 4));
-    if (s < 0.35 || !V25.on) mdLamp(C[0], C[1], C[2], '255,140,50', (hot ? 34 : 22) * k, 0.45 + 0.35 * pu); // the weak spot breathes
-    if (s > -0.2) mdLamp(e[0], e[1], e[2], '255,50,30', (B.awake ? 13 : 8) * k, B.dead ? 0.2 : 0.55 + 0.25 * pu);
+    if (s < 0.35 || !V25.on) mdLamp(C[0], C[1], C[2], '255,140,50', (hot ? 26 : 14) * k, (hot ? 0.5 : 0.22) + (hot ? 0.4 : 0.2) * pu); // the weak spot breathes
+    if (s > -0.2) mdLamp(e[0], e[1], e[2], '255,50,30', (B.awake ? 9 : 6) * k, B.dead ? 0.2 : 0.4 + 0.25 * pu);
   }
   mdEnd(); MD.fl = 0;
   if (!shade) for (let j = 0; j < 2; j++) if (B.claws[j]) mdClaw(B, B.claws[j], j, z, bx, by, c, s);
@@ -345,7 +345,7 @@ function mdPlain(B) { // until the sheets are in
 function mdBox(b) {
   const q = G.world.marshal, ok = V25.on ? P25.on && PL25.ready && paintOn() && pl25Ok('md-box') : MD.at && paintOn() && pimg('p25/mdt-box'), shade = mdShade();
   if (!ok) { if (!shade) { ctx.save(); v25Up(ctx, b.x, b.y, groundZ(b.x, b.y)); ctx.fillStyle = '#39434d'; ctx.fillRect(-22, -14, 44, 26); ctx.fillStyle = b.open ? '#ffb45a' : '#8c2417'; ctx.fillRect(-22, -4, 44, 6); ctx.restore(); } return true; }
-  mdBegin(b.x, b.y); MD.fl = 0; mdCell('box', b.open ? 1 : 0, 0, 0, 0, 1.05); if (!shade && q.dead) mdLamp(0, 0, 18, '255,200,100', b.open ? 30 : 38, b.open ? 0.35 : 0.4 + 0.25 * Math.sin(G.t * 5)); mdEnd(); return true;
+  mdBegin(b.x, b.y); MD.fl = 0; mdCell('box', b.open ? 1 : 0, 0, 0, 0, 1); if (!shade && q.dead) mdLamp(0, 0, 18, '255,200,100', b.open ? 30 : 38, b.open ? 0.35 : 0.4 + 0.25 * Math.sin(G.t * 5)); mdEnd(); return true;
 }
 function mdLay(a, x, y, z) { const i = mdYaw(a, 16), b = i / 16 * TAU, k = MARSHAL.k, m = mdMeta('lie').at; mdCell('lie', i, x - (m[0] * Math.cos(b) - m[1] * Math.sin(b)) * k, y - (m[0] * Math.sin(b) + m[1] * Math.cos(b)) * k, z, k); } // turns about its own middle
 function mdLie(q) { if (V25.on ? !(P25.on && PL25.ready && pl25Ok('md-lie')) : !MD.at || !pimg('p25/mdt-lie')) return true; mdBegin(q.x, q.y); MD.fl = 0; mdLay(q.a, 0, 0, 0); mdEnd(); return true; }
@@ -358,5 +358,5 @@ function mdTwice(fn, e) { MD.sh = true; fn(e); MD.sh = false; fn(e); } // from a
 function drawMarshalGround(vis) { // from drawColoGround; queued by depth in 2.5D
   const B = marshalOf(); if (!B) return; const q = G.world.marshal, s = B.toss;
   if (B.lie && vis(B.lie.x, B.lie.y, 80)) v25Put(drawMarshalLie, B.lie); if (q && vis(q.box.x, q.box.y, 80)) v25Put(drawMarshalBox, q.box);
-  if (vis(B.x, B.y, B.claws[0] || B.claws[1] ? 700 : 190)) v25Put(drawMarshal, B); if (s && vis(s.x, s.y, 700)) { if (V25.on) V25Q.add(v25Key(s.y + Math.sin(s.a) * s.d, 40), drawMarshalToss, s); else drawMarshalToss(s); }
+  if (vis(B.x, B.y, B.claws[0] || B.claws[1] ? 700 : 230)) v25Put(drawMarshal, B); if (s && vis(s.x, s.y, 700)) { if (V25.on) V25Q.add(v25Key(s.y + Math.sin(s.a) * s.d, 40), drawMarshalToss, s); else drawMarshalToss(s); }
 }

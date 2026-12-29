@@ -94,11 +94,11 @@
 
   /* what it guards: a seized strongbox, closed under a red writ, and thrown open */
   function boxM(open) { const M = new P25Model('mdbox' + open); M.L('box');
-    M.group('case', () => { M.box([0, 0, 12], [16, 24, 11], 1.6, { m: 'tiHull', disp: sum(riv('y', 6, 0, 'z', 4), riv('y', 6, 0, 'z', 20)) }); for (const s of S2) { M.box([0, s * 15, 12], [16.8, 2.2, 11.8], 0.6, { m: 'tiBrass' }); M.box([0, s * 21, 1.6], [17, 2.6, 1.6], 0.5, { m: 'tiInk' }); } if (open) M.box([0, 0, 21], [13, 20.4, 6], 0.4, { m: 'tiInk', sub: 1 }); });
+    M.group('case', () => { M.box([0, 0, 12], [16, 24, 11], 1.6, { m: 'mdCoat', disp: sum(riv('y', 6, 0, 'z', 4), riv('y', 6, 0, 'z', 20)) }); for (const s of S2) { M.box([0, s * 16, 12], [16.8, 1.3, 11.8], 0.5, { m: 'tiBrass' }); M.box([0, s * 21, 1.6], [17, 2.6, 1.6], 0.5, { m: 'tiInk' }); } if (open) M.box([0, 0, 21], [13, 20.4, 6], 0.4, { m: 'tiInk', sub: 1 }); });
     if (open) { M.group('goods', () => { for (let i = 0; i < 5; i++) M.cyl([-6 + (i % 2) * 11, -14 + i * 7, 14], [-6 + (i % 2) * 11, -14 + i * 7, 21 + (i % 3)], 3, 0.5, { m: i % 2 ? 'tiBrass' : 'tiCore' }); });
-      M.group('lid', () => M.frame([-16, 0, 23], [0, -104, 0], () => { M.box([0, 0, 26], [16, 24, 3], 1.4, { m: 'tiHullL' }); for (const s of S2) M.box([0, s * 15, 26], [16.8, 2.2, 3.6], 0.6, { m: 'tiBrass' }); })); }
-    else { M.group('lid', () => { M.box([0, 0, 26], [16, 24, 3.4], 1.6, { m: 'tiHullL', clip: [[0.7, 0, 0.71, 28], [-0.7, 0, 0.71, 28]] }); for (const s of S2) M.box([0, s * 15, 26], [16.8, 2.2, 4], 0.6, { m: 'tiBrass' }); });
-      M.group('writ', () => { M.box([0, 0, 29.8], [16.4, 5, 0.6], 0.2, { m: 'mdLine' }); M.box([16.8, 0, 14], [0.6, 5, 13], 0.2, { m: 'mdLine' }); M.cyl([16.4, 0, 20], [19, 0, 20], 5, 0.5, { m: 'tiBrass' }); tally(M, [19.4, 0, 20], [0, 1, 0], [0, 0, 1], 2.4, 'tiInk'); M.sph([17.4, 9, 20], 1.4, { m: 'tiLamp' }); }); }
+      M.group('lid', () => M.frame([-16, 0, 23], [0, -104, 0], () => { M.box([0, 0, 26], [16, 24, 3], 1.4, { m: 'mdCoat' }); for (const s of S2) M.box([0, s * 16, 26], [16.8, 1.3, 3.6], 0.6, { m: 'tiBrass' }); })); }
+    else { M.group('lid', () => { M.box([0, 0, 26], [16, 24, 3.4], 1.6, { m: 'mdCoat', disp: seam('y', 0, 0.3), clip: [[0.7, 0, 0.71, 28], [-0.7, 0, 0.71, 28]] }); for (const s of S2) M.box([0, s * 16, 26], [16.8, 1.3, 4], 0.5, { m: 'tiBrass' }); });
+      M.group('writ', () => { M.box([0, 0, 29.8], [16.4, 3.4, 0.6], 0.2, { m: 'mdLine' }); M.box([16.8, 0, 14], [0.6, 3.4, 13], 0.2, { m: 'mdLine' }); M.cyl([16.4, 0, 20], [19, 0, 20], 5, 0.5, { m: 'tiBrass' }); tally(M, [19.4, 0, 20], [0, 1, 0], [0, 0, 1], 2.4, 'tiInk'); M.sph([17.4, 9, 20], 1.4, { m: 'tiLamp' }); }); }
     return M; }
 
   window.P25SETS.marshal = async o => { const nn = d => o.n ? +o.n : d, T = nn(32), L = nn(16), base = { ...TI.DUST, small: 1, expo: 0.8, misc: { rust: 0.6 } }, cache = {}, mem = (k, fn) => cache[k] || (cache[k] = fn());
