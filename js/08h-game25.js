@@ -97,7 +97,7 @@ function g25Light(lm) {
   if (!p.dead && p.dropT <= 0 && t > 0.05) lit25Light(p.x + Math.cos(p.ang) * 14, p.y + Math.sin(p.ang) * 14, d25G(p.x, p.y) + (p.z || 0) + 30, 260, '255,214,164', 0.4 * t * g25Snow(), true);
   l25Scene(); // lava, plants and nests light what stands beside them (08k)
   LIT25.sunK = clamp(1 - DN.dark * 1.05, 0, 1);
-  return lit25Pass(lm);
+  const ok = lit25Pass(lm); if (ok && fx25On()) sky25March(); return ok;
 }
 function g25Over() { if (g25On()) g25Frame(() => { air25Back(); fx25Draw(); sky25Draw(); wx25Draw(); air25Over(); }); }
 /* gg = the glow map's context, in the world transform: these effects give screen-world coordinates, so the ground squash comes off meanwhile */

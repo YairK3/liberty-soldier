@@ -57,7 +57,7 @@ function paintMachBody(a, R, vs, J, sc) {
   } else {
   ctx.save(); ctx.translate(hx, hy); if (roll) ctx.rotate(roll); ctx.rotate(-i / 32 * TAU); if (lurch) ctx.scale(bob, bob);
   ctx.drawImage(im, i % 8 * T.cell, Math.floor((hot + i) / 8) * T.cell, T.cell, T.cell, kick - S / 2, -S / 2, S, S); // baked final: no runtime relief pass
-  if (a.flash > 0) { const sl = pSil('tithe-' + k, T.cell, hot + i); if (sl) { ctx.globalAlpha *= Math.min(0.8, a.flash * 9); ctx.drawImage(sl, -S / 2 + kick, -S / 2, S, S); } }
+  if (a.flash > 0) { const n = hot + i; ctx.globalAlpha *= Math.min(0.8, a.flash * 9); pSilPut(ctx, 'tithe-' + k + ':' + n, im, (n % 8) * T.cell, (n >> 3) * T.cell, T.cell, T.cell, -S / 2 + kick, -S / 2, S, S); }
   ctx.restore(); }
   // live accents in the procedural frame (R units)
   const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.save(); ctx.translate(hx, hy); ctx.rotate(J.r);

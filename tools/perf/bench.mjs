@@ -1,5 +1,6 @@
 // node tools/perf/bench.mjs [renderer=both|gl|2d] [scenes=a,b] [secs=8] [w=1440] [h=900] [dsf=1] [quality=Ultra] [channel=chrome] [headed=1]
-//                           [uncapped=1] [root=dir] [out=file.json] [shots=dir] [force=1] [why=1] [view=top|25d]
+//                           [uncapped=1] [root=dir] [out=file.json] [shots=dir] [force=1] [why=1] [view=top|25d] [pack=1]
+// pack=1: sheets as BC7 also on a software renderer (?texpack); after each scene waits until all are packed and prints the texture memory then.
 // view=25d tilts the camera; compare it on the ash scenes (scenes=ash,ashswarm,ashblasts,ashtitan), the planet with 2.5D art.
 // Frame-rate benchmark of busy fights, for comparing the WebGL renderer (default) with the Canvas 2D one (?canvas2d).
 // Each scene keeps a fixed number of enemies alive round an invulnerable, firing soldier and runs the real simulation and draw
@@ -55,7 +56,7 @@ for (const rend of renderers) {
   });
   const page = await context.newPage();
   page.on('pageerror', e => console.error('[page error]', e.message));
-  await page.goto(base + '?view=' + opt('view', 'top') + (rend === '2d' ? '&canvas2d' : opt('force', '0') === '1' ? '&webgl' : ''));
+  await page.goto(base + '?view=' + opt('view', 'top') + (rend === '2d' ? '&canvas2d' : opt('force', '0') === '1' ? '&webgl' : '') + (opt('pack') ? '&texpack' : ''));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 180000 });
   const info = await page.evaluate(() => { let r = ''; try { const c = document.createElement('canvas').getContext('webgl2'), e = c.getExtension('WEBGL_debug_renderer_info'); r = e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER); } catch (e) { }
     return { gpu: r, glx: typeof GLX !== 'undefined' && !!GLX.on, dpr: devicePixelRatio, ua: navigator.userAgent.replace(/^.*(Chrome\/[\d.]+).*$/, '$1') }; });
@@ -104,6 +105,8 @@ for (const rend of renderers) {
     results.push({ renderer: rend, scene: name, ...r });
     console.log(rend.padEnd(3) + name.padEnd(10) + ' ' + r.fps.toFixed(1).padStart(6) + ' fps  1% low ' + r.low1.toFixed(1).padStart(6) + '  script ' + r.jsMs.toFixed(1).padStart(5) + ' ms  frames>33ms ' + String(r.over33).padStart(3) + '  ' + r.px + '  bugs ' + r.bugs + (r.texMB != null ? '  draws ' + r.draws.toFixed(0) + '  passes ' + r.passes.toFixed(0) + '  uploads ' + r.uploads.toFixed(2) + '  tex ' + r.texMB + ' MB' : ''));
     if (r.why) console.log('     stencil fills ' + r.stencil.toFixed(1) + ' | batch ends per frame: ' + r.why.map(e => e[0] + ' ' + e[1]).join(whyOn2 ? '\n       ' : ', '));
+    if (rend === 'gl') { const m = await page.evaluate(async pack => { const t0 = performance.now(); while (pack && GLX.packWait() && performance.now() - t0 < 240000) await new Promise(r => setTimeout(r, 100)); const m = art25Mem(); return { ...m, packs: GLX.packs, left: Math.round(GLX.packWait() / 1048576), s: (performance.now() - t0) / 1000 }; }, !!opt('pack'));
+      console.log('     textures: sheets and buffers ' + m.glx + ' MB, ground materials ' + m.ground + ' MB' + (opt('pack') ? ' with ' + m.packs + ' sheets packed (' + m.left + ' MB not yet, ' + m.s.toFixed(0) + ' s more)' : '')); }
     if (opt('shots')) { await mkdir(resolve(opt('shots')), { recursive: true }); await page.screenshot({ path: join(resolve(opt('shots')), rend + '-' + name + '.png') }); }
   }
   await context.close();

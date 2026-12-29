@@ -30,6 +30,9 @@ const fr25Wind = [Math.cos(0.25), Math.sin(0.25)]; // the prevailing wind (GK_WI
 /* Shadows of standing things are black pictures in the decal canvas. This copies how strong they are into the blue of mask 2, before soot and
    tracks are drawn over them, so the shader can take the sun away there (and leave the sky's light) instead of painting them black. */
 function cold25Shadows(w, g) {
+  if (g.gl) { // a tile on the GPU: a picture of its own, which the shader reads in place of that blue (uShd)
+    const D = g.canvas; if (D !== T25R.scr[0]) return; let s = T25R.shd; if (!s || s.width !== D.width || s.height !== D.height) { if (s) s.destroy(); s = T25R.shd = GLX.surface(D.width, D.height); }
+    const q = s.getContext(); q.setTransform(1, 0, 0, 1, 0, 0); q.globalAlpha = 1; q.globalCompositeOperation = 'copy'; q.drawImage(D, 0, 0); q.globalCompositeOperation = 'source-over'; T25R.shdOn = true; return; }
   const m = T25R.scr[2], c = T25R.shc = T25R.shc || document.createElement('canvas'); if (c.width !== m.width || c.height !== m.height) { c.width = m.width; c.height = m.height; }
   const t = c.getContext('2d'), h = m.getContext('2d'); t.globalCompositeOperation = 'copy'; t.drawImage(g.canvas, 0, 0, c.width, c.height); t.globalCompositeOperation = 'source-in'; t.fillStyle = '#00f'; t.fillRect(0, 0, c.width, c.height);
   h.save(); h.setTransform(1, 0, 0, 1, 0, 0); h.globalAlpha = 1; h.globalCompositeOperation = 'lighter'; h.drawImage(c, 0, 0); h.restore();

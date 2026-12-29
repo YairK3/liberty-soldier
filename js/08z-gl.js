@@ -36,7 +36,7 @@ const GLX = (() => {
      GPU (every Apple chip) can be asked to do. Parked batches are drawn when their surface is sampled (texOf), when a
      texture they name is about to change (settle), and at the end of the frame. */
   let depOn = false; // X.depth is on: images carry their ground line
-  const PARK = [], SPARE = []; let tDirty = false, advCopy = null, lastDrawn = null;
+  const PARK = [], SPARE = [], LATE = [], DPOOL = []; let tDirty = false, advCopy = null, lastDrawn = null;
   // the paint of the primitive being emitted: colour, info word, and uv as an affine function of the device position
   let pCol = 0, pInfo = 0, pUA = 0, pUB = 0, pUC = 0, pVA = 0, pVB = 0, pVC = 0;
 
@@ -69,7 +69,7 @@ vec4 ramp(float t, int row) { return texture(u_ramp, vec2(clamp(t, 0.0, 1.0) * (
 vec4 source() {
   int mode = v_info.x, unit = v_info.y & 15, row = v_info.z + v_info.w * 256;
   vec4 c = v_col;
-  if (mode == 1) { vec2 dx = dFdx(v_uv) * 0.75, dy = dFdy(v_uv) * 0.75; c *= samp(unit, clamp(v_uv, v_bnd.xy, v_bnd.zw), dx, dy);
+  if (mode == 1) { vec2 dx = dFdx(v_uv) * 0.75, dy = dFdy(v_uv) * 0.75; vec4 s = samp(unit, clamp(v_uv, v_bnd.xy, v_bnd.zw), dx, dy); c *= (v_info.y & 32) != 0 ? vec4(s.a) : s; // 32: X.flat, only the outline
     if (row > 0 && u_dk.x > 0.0) { // X.depth: hidden where the scene's surface stands nearer the camera than this sprite's ground line
       vec2 fc = gl_FragCoord.xy * u_ds; vec4 s = texelFetch(u_dep, ivec2(fc), 0);
       if (s.a > 0.5) c *= 1.0 - smoothstep(u_dk.z, u_dk.w, u_dk.y - fc.y + s.b / s.a * u_dk.x - (float(row) - 8192.0)); } }
@@ -144,7 +144,9 @@ void main() {
   o = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
-  let PROG_POST = null;
+  const FS_COPY = `#version 300 es
+precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = texelFetch(u_dst, ivec2(gl_FragCoord.xy), 0); }`;
+  let PROG_POST = null, PROG_COPY = null;
   let PROG = null, PROG_ADV = null, SMP = null, rampTex = null, parTex = null, lostHandlers = [];
   const RAMP_H = 1024, RAMP = new Uint8Array(256 * 4 * RAMP_H), PAR = new Float32Array(8 * RAMP_H);
   let rampN = 0, rampLo = RAMP_H, rampHi = -1, epoch = 1;
@@ -157,25 +159,26 @@ void main() {
     gl.useProgram(p);
     for (let i = 0; i < NS; i++) gl.uniform1i(gl.getUniformLocation(p, 'u_t' + i), i);
     gl.uniform1i(gl.getUniformLocation(p, 'u_ramp'), 12); gl.uniform1i(gl.getUniformLocation(p, 'u_par'), 13);
-    const d = gl.getUniformLocation(p, 'u_dst'); if (d) gl.uniform1i(d, 14);
+    const d = gl.getUniformLocation(p, 'u_dst'); if (d) gl.uniform1i(d, 14); const dst = !!d || gl.isContextLost();
     const dp = gl.getUniformLocation(p, 'u_dep'); if (dp) gl.uniform1i(dp, 15);
-    return { p, res: gl.getUniformLocation(p, 'u_res'), mode: gl.getUniformLocation(p, 'u_mode'), w: 0, h: 0 };
+    return { p, dst, res: gl.getUniformLocation(p, 'u_res'), mode: gl.getUniformLocation(p, 'u_mode'), dk: gl.getUniformLocation(p, 'u_dk'), ds: gl.getUniformLocation(p, 'u_ds'), w: 0, h: 0 };
+  }
+  function newBuf() {
+    const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    for (let k = 0; k < 5; k++) gl.enableVertexAttribArray(k);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 32, 8);
+    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 32, 16); gl.vertexAttribIPointer(3, 4, gl.UNSIGNED_BYTE, 32, 20);
+    gl.vertexAttribPointer(4, 4, gl.UNSIGNED_SHORT, true, 32, 24);
+    return { vao, vb, ib };
   }
   function initGL() {
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); blendOn = true;
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     ANISO = gl.getExtension('EXT_texture_filter_anisotropic');
-    PROG = compile(VS, FS); PROG_ADV = compile(VS, FS_ADV); PROG_POST = compile(VS, FS_POST); for (const k of ['u_toe', 'u_sho', 'u_lift', 'u_k', 'u_gr', 'u_h']) PROG_POST[k] = gl.getUniformLocation(PROG_POST.p, k); curProg = null;
-    bufs = []; bufI = 0;
-    for (let i = 0; i < NBUF; i++) {
-      const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer();
-      gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-      for (let k = 0; k < 5; k++) gl.enableVertexAttribArray(k);
-      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 32, 8);
-      gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 32, 16); gl.vertexAttribIPointer(3, 4, gl.UNSIGNED_BYTE, 32, 20);
-      gl.vertexAttribPointer(4, 4, gl.UNSIGNED_SHORT, true, 32, 24);
-      bufs.push({ vao, vb, ib });
-    }
+    PROG = compile(VS, FS); PROG_ADV = compile(VS, FS_ADV); PROG_POST = compile(VS, FS_POST); PROG_COPY = compile(VS, FS_COPY); for (const k of ['u_toe', 'u_sho', 'u_lift', 'u_k', 'u_gr', 'u_h']) PROG_POST[k] = gl.getUniformLocation(PROG_POST.p, k); curProg = null;
+    DPOOL.length = 0; for (const t of LATE) { t.dq.length = 0; t.clr = false; }
+    bufs = []; bufI = 0; for (let i = 0; i < NBUF; i++) bufs.push(newBuf());
     const smp = (wrap, min, mag, an) => { const s = gl.createSampler(); gl.samplerParameteri(s, gl.TEXTURE_WRAP_S, wrap); gl.samplerParameteri(s, gl.TEXTURE_WRAP_T, wrap); gl.samplerParameteri(s, gl.TEXTURE_MIN_FILTER, min); gl.samplerParameteri(s, gl.TEXTURE_MAG_FILTER, mag);
       if (an && ANISO) gl.samplerParameterf(s, ANISO.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(ANISO.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); return s; };
     SMP = { lin: smp(gl.CLAMP_TO_EDGE, gl.LINEAR, gl.LINEAR), mip: smp(gl.CLAMP_TO_EDGE, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, 1),
@@ -197,19 +200,21 @@ void main() {
   class Surface {
     constructor(w, h, o) { o = o || {}; this._w = Math.max(1, Math.ceil(w)); this._h = Math.max(1, Math.ceil(h)); this.msaa = o.msaa ? 4 : 0; this.opaque = !!o.opaque; this.glow = !!o.glow; // glow: 'lighter' adds colour without covering, so the buffer can be laid over a scene later
       this.isMain = !!o.main;
-      this.flip = true; this.mips = false; this.tex = null; this.fbo = null; this.ms = null; this.rb = null; this.sb = null; this.msDirty = false; this.clipObj = null; this.hasStencil = false; this.wantStencil = !!o.stencil; this.ctx = null; this.lw = this._w; this.lh = this._h; this.alive = true; this.pk = false; this.pkB = null; this.pkNv = 0; this.pkNi = 0; this.pkNs = 0; this.pkTex = new Array(NS); this.pkSmp = new Array(NS); this.pkBlend = 0; this.pkClip = null; this.rd = false;
+      this.dq = []; this.clr = false; this.late = !!o.late; if (this.late) LATE.push(this); // late: see softFlush
+      this.ss = false; this.tex2 = this.fbo2 = this.keep = this.sb1 = null; // ss: see single
+      this.flip = true; this.mips = !!o.mips; this.mipD = false; this.bu = 1; this.bytes = 0; this.tex = null; this.fbo = null; this.ms = null; this.rb = null; this.sb = null; this.msDirty = false; this.clipObj = null; this.hasStencil = false; this.wantStencil = !!o.stencil; this.ctx = null; this.lw = this._w; this.lh = this._h; this.alive = true; this.pk = false; this.pkB = null; this.pkNv = 0; this.pkNi = 0; this.pkNs = 0; this.pkTex = new Array(NS); this.pkSmp = new Array(NS); this.pkBlend = 0; this.pkClip = null; this.rd = false;
       SURFS.add(this); this._alloc(); }
     get width() { return this._w; } set width(v) { v = Math.max(1, Math.ceil(v)); if (v !== this._w) { this._w = v; this._realloc(); } else this._clear(); }
     get height() { return this._h; } set height(v) { v = Math.max(1, Math.ceil(v)); if (v !== this._h) { this._h = v; this._realloc(); } else this._clear(); }
     get w() { return this._w; } get h() { return this._h; }
     getContext() { return this.ctx || (this.ctx = new Ctx(this)); }
     _realloc() { settleAny(this); if (bTarget === this) { nv = ni = nslot = 0; bTarget = null; } if (this.pk) dropPark(this); this._free(); this._alloc(); if (this.ctx) this.ctx._reset(); }
-    _free() { if (!gl) return; gl.deleteTexture(this.tex); gl.deleteFramebuffer(this.fbo); if (this.ms) gl.deleteFramebuffer(this.ms); if (this.rb) gl.deleteRenderbuffer(this.rb); if (this.sb) gl.deleteRenderbuffer(this.sb); this.tex = this.fbo = this.ms = this.rb = this.sb = null; this.hasStencil = false; }
+    _free() { if (!gl) return; X.texBytes -= this.bytes; this.bytes = 0; if (this.ss) leaveSingle(this); this.dq.length = 0; this.clr = false; gl.deleteTexture(this.tex2); gl.deleteFramebuffer(this.fbo2); if (this.sb1) gl.deleteRenderbuffer(this.sb1); this.tex2 = this.fbo2 = this.sb1 = null; gl.deleteTexture(this.tex); gl.deleteFramebuffer(this.fbo); if (this.ms) gl.deleteFramebuffer(this.ms); if (this.rb) gl.deleteRenderbuffer(this.rb); if (this.sb) gl.deleteRenderbuffer(this.sb); this.tex = this.fbo = this.ms = this.rb = this.sb = this.sbOn = null; this.hasStencil = false; }
     _alloc() {
       if (!gl || lost) return;
       const w = this._w, h = this._h;
       this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+      gl.texStorage2D(gl.TEXTURE_2D, this.mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, gl.RGBA8, w, h); if (this.mips) X.texBytes += this.bytes = 1.34 * w * h * 4; // buffers kept as pictures count as textures
       this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0);
       if (this.msaa) {
         const n = Math.min(this.msaa, gl.getParameter(gl.MAX_SAMPLES));
@@ -221,20 +226,59 @@ void main() {
       if (this.wantStencil) stencilFor(this);
       this._clear();
     }
-    _clear() { if (!gl || lost) return; settleAny(this); if (bTarget === this) { nv = ni = nslot = 0; } if (this.pk) dropPark(this); bindFbo(this); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, this.opaque ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); this.msDirty = !!this.msaa; }
-    destroy() { if (gl && !lost) settleAny(this); if (bTarget === this) { nv = ni = nslot = 0; bTarget = null; } if (this.pk) dropPark(this); this._free(); SURFS.delete(this); this.alive = false; }
+    _clear() { if (!gl || lost) return; settleAny(this); if (bTarget === this) { nv = ni = nslot = 0; } if (this.pk) dropPark(this); dropLate(this); bindFbo(this); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, this.opaque ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); this.msDirty = !!this.msaa; this.mipD = this.mips; }
+    destroy() { if (gl && !lost) settleAny(this); if (bTarget === this) { nv = ni = nslot = 0; bTarget = null; } if (this.pk) dropPark(this); this._free(); SURFS.delete(this); if (this.late) LATE.splice(LATE.indexOf(this), 1); this.alive = false; }
   }
-  function stencilFor(t) {
-    if (t.hasStencil) return;
-    t.sb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, t.sb);
-    if (t.msaa) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(t.msaa, gl.getParameter(gl.MAX_SAMPLES)), gl.DEPTH24_STENCIL8, t._w, t._h); else gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, t._w, t._h);
-    bindFbo(t); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, t.sb);
+  function stencilFor(t) { // 8 bits are all the paths and clips need (packed depth + stencil is 5 to 8 times the memory); it only holds something while a path or a clip is being drawn
+    if (t.hasStencil) return; bindFbo(t);
+    if (!t.sb) {
+      const mk = f => { t.sb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, t.sb); if (t.msaa) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(t.msaa, gl.getParameter(gl.MAX_SAMPLES)), f, t._w, t._h); else gl.renderbufferStorage(gl.RENDERBUFFER, f, t._w, t._h); };
+      if (stFmt === null) { mk(gl.STENCIL_INDEX8); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, t.sb); stFmt = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE || gl.isContextLost();
+        if (!stFmt) { gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, null); gl.deleteRenderbuffer(t.sb); mk(gl.DEPTH24_STENCIL8); } }
+      else mk(stFmt ? gl.STENCIL_INDEX8 : gl.DEPTH24_STENCIL8);
+      t.sbOn = null;
+    }
+    const f = t.ms || t.fbo; if (t.sbOn !== f) { gl.framebufferRenderbuffer(gl.FRAMEBUFFER, stFmt ? gl.STENCIL_ATTACHMENT : gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, t.sb); t.sbOn = f; }
     gl.stencilMask(0xFF); gl.clearStencil(0); gl.disable(gl.SCISSOR_TEST); gl.clear(gl.STENCIL_BUFFER_BIT); t.hasStencil = true; t.clipObj = null;
   }
+  let stFmt = null;
+  /* Contents a tile-based GPU would read back or write out for nothing are named: fresh(t) before a draw that covers all of t (nothing to
+     load; never right after t was resolved: on software ANGLE the resolved texture then came out black in some scenes), dropStencil(t) when a pass on t ends with no clip in use (nothing to store). */
+  function fresh(t) { bindFbo(t); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, t.opaque ? 1 : 0); let m = gl.COLOR_BUFFER_BIT; if (t.sb && t.sbOn === (t.ms || t.fbo)) { m |= gl.STENCIL_BUFFER_BIT; gl.stencilMask(0xFF); gl.clearStencil(0); t.hasStencil = true; t.clipObj = null; } gl.clear(m); }
+  const ST_ATT = [0];
+  function dropStencil(t) { if (!t.hasStencil || t.clipObj || curFbo !== (t.ms || t.fbo)) return; ST_ATT[0] = stFmt ? gl.STENCIL_ATTACHMENT : gl.DEPTH_STENCIL_ATTACHMENT; gl.invalidateFramebuffer(gl.FRAMEBUFFER, ST_ATT); t.hasStencil = false; }
+  /* After the 2.5D light pass the game buffer holds one colour a pixel and only soft sprites and whole-screen passes follow until the final
+     grade, so that stretch is drawn into plain textures (tex, tex2 in turn: a pass reads one and writes the other) and the 4x
+     multisampled buffer, four times the traffic, is left alone: single -> ... -> leaveSingle (X.grade writes the multisampled buffer
+     whole). A path drawn in between needs smooth edges: toMulti moves the picture over first. */
+  function flip2(t) { // the picture is now what reading gives; drawing goes to the other texture. Returns the one to read
+    if (!t.tex2) { t.tex2 = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.tex2); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, t._w, t._h);
+      t.fbo2 = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo2); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex2, 0); curFbo = undefined; }
+    const x = t.tex, f = t.fbo; t.tex = t.tex2; t.fbo = t.fbo2; t.tex2 = x; t.fbo2 = f; t.hasStencil = false; t.clipObj = null; return x;
+  }
+  function single(t) { resolve(t); t.keep = { ms: t.ms, rb: t.rb, sb: t.sb, msaa: t.msaa, on: t.sbOn }; t.ms = t.rb = null; t.sb = t.sb1; t.sbOn = null; t.msaa = 0; t.ss = true; t.hasStencil = false; t.clipObj = null; }
+  function leaveSingle(t) { const k = t.keep; t.sb1 = t.sb; t.ms = k.ms; t.rb = k.rb; t.sb = k.sb; t.sbOn = k.on; t.msaa = k.msaa; t.keep = null; t.ss = false; t.hasStencil = false; t.clipObj = null; t.msDirty = true; }
+  function toMulti(t) { if (bTarget !== t) switchTo(t); flush(); const x = t.tex; leaveSingle(t); fresh(t); cover(PROG_COPY, t, x); tDirty = true; }
+  function cover(P, t, dst) { // one draw over all of t with program P, no blending; dst: the texture u_dst reads
+    useProg(P, t); gl.disable(gl.BLEND); blendOn = false; bBlend = -1; gl.disable(gl.STENCIL_TEST);
+    if (dst) { gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, dst); gl.bindSampler(14, SMP.near); }
+    fullQuad(t);
+  }
+  function fullQuad(t) {
+    const w = t._w, h = t._h; let q = 0;
+    for (let i = 0; i < 4; i++) { VF[q] = i === 1 || i === 2 ? w : 0; VF[q + 1] = i >= 2 ? h : 0; VF[q + 2] = 0; VF[q + 3] = 0; VU[q + 4] = 0; VU[q + 5] = 0; VU[q + 6] = 0; VU[q + 7] = 0; q += 8; }
+    IB[0] = 0; IB[1] = 1; IB[2] = 2; IB[3] = 0; IB[4] = 2; IB[5] = 3;
+    const b = bufs[bufI]; bufI = (bufI + 1) % NBUF;
+    gl.bindVertexArray(b.vao); gl.bindBuffer(gl.ARRAY_BUFFER, b.vb);
+    gl.bufferData(gl.ARRAY_BUFFER, VF, gl.STREAM_DRAW, 0, 4 * STRIDE); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, IB, gl.STREAM_DRAW, 0, 6);
+    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+    X.stats.draws++; counted(t); t.msDirty = !!t.msaa; t.mipD = t.mips; nv = ni = 0; nslot = 0;
+  }
+  function counted(t) { if (lastDrawn !== t) { lastDrawn = t; X.stats.passes++; } }
   function bindFbo(t) { const f = t.ms || t.fbo; if (curFbo !== f) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); curFbo = f; } gl.viewport(0, 0, t._w, t._h); }
   function resolve(t) { // multisampled buffer -> its texture
     if (!t.msaa || !t.msDirty) return;
-    if (bTarget === t) flush();
+    if (bTarget === t) flush(); dropStencil(t);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, t.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fbo); gl.disable(gl.SCISSOR_TEST);
     gl.blitFramebuffer(0, 0, t._w, t._h, 0, 0, t._w, t._h, gl.COLOR_BUFFER_BIT, gl.NEAREST); curFbo = undefined; t.msDirty = false;
     if (bTarget) bindFbo(bTarget);
@@ -255,31 +299,64 @@ void main() {
   /* ---------- textures from images and canvases ---------- */
   const TEX = new WeakMap(), TEXLIST = new Set();
   const REG = typeof FinalizationRegistry === 'function' ? new FinalizationRegistry(rec => dropRec(rec)) : null;
-  function dropRec(rec) { if (rec.tex && gl && rec.ep === ctxEpoch) gl.deleteTexture(rec.tex); if (rec.tex) X.texBytes -= rec.bytes; rec.tex = null; TEXLIST.delete(rec); }
+  function dropRec(rec) { dropJob(rec); if (rec.tex && gl && rec.ep === ctxEpoch) gl.deleteTexture(rec.tex); if (rec.tex) X.texBytes -= rec.bytes; rec.tex = null; TEXLIST.delete(rec); }
   let ctxEpoch = 1; // bumps when the GL context is rebuilt: every texture is gone
   function isCanvas(s) { return s instanceof HTMLCanvasElement || (typeof OffscreenCanvas === 'function' && s instanceof OffscreenCanvas); }
-  function texOf(src) {
-    if (src instanceof Surface) { if (src === bTarget) flush(); else if (src.pk) detour(drawPark, src); if (src.msaa) resolve(src); return src; }
+  function texOf(src, px) { // px: the same picture already decoded (an ImageBitmap)
+    if (src instanceof Surface) { if (src === bTarget) flush(); else if (src.pk) detour(drawPark, src); else if (src.dq.length || src.clr) detour(drawLate, src); if (src.msaa) resolve(src); if (src.mipD) { src.mipD = false; src.bu |= 1; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.generateMipmap(gl.TEXTURE_2D); } return src; }
     if (src === mainCv) return texOf(MAIN);
     let rec = TEX.get(src);
+    if (rec && rec.tex && rec.ep === ctxEpoch) { // known: reading an element's size is slow, so images are checked once a frame and canvases only for a new drawing or size
+      if (rec.cv ? rec.v === (src.__glv | 0) && rec.w === src.width && rec.h === src.height : rec.last === X.frame) { rec.last = X.frame; return rec; }
+    }
     const w = src.naturalWidth || src.videoWidth || src.width, h = src.naturalHeight || src.videoHeight || src.height;
     if (!(w > 0 && h > 0)) return null;
     if (rec && rec.tex && rec.ep === ctxEpoch && rec.w === w && rec.h === h && (!rec.cv || rec.v === (src.__glv | 0))) { rec.last = X.frame; return rec; }
-    if (!rec) { rec = { rd: false, tex: null, w: 0, h: 0, flip: false, mips: false, cv: isCanvas(src), v: -1, ups: 0, last: 0, bytes: 0, ep: 0, ref: typeof WeakRef === 'function' ? new WeakRef(src) : null }; TEX.set(src, rec); if (REG) REG.register(src, rec); }
-    if (rec.ep !== ctxEpoch) { rec.tex = null; rec.bytes = 0; rec.ep = ctxEpoch; rec.ups = 0; }
+    if (!rec) { rec = { rd: false, bu: 0, tex: null, w: 0, h: 0, flip: false, mips: false, cv: isCanvas(src), v: -1, ups: 0, last: 0, bytes: 0, ep: 0, ref: typeof WeakRef === 'function' ? new WeakRef(src) : null }; TEX.set(src, rec); if (REG) REG.register(src, rec); }
+    if (rec.ep !== ctxEpoch) { rec.tex = null; rec.bytes = 0; rec.ep = ctxEpoch; rec.ups = 0; rec.job = null; }
+    dropJob(rec);
     // a full batch may still name this texture
     if (rec.tex) settleAny(rec);
-    const fresh = !rec.tex || rec.w !== w || rec.h !== h;
+    const pack = canPack(rec, src, w, h), tw = pack ? (w + 3) & ~3 : w, th = pack ? (h + 3) & ~3 : h, fresh = !rec.tex || rec.w !== w || rec.h !== h;
     if (fresh) { if (rec.tex) { gl.deleteTexture(rec.tex); X.texBytes -= rec.bytes; } rec.tex = gl.createTexture(); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, rec.tex);
-    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch (e) { return null; } // a closed bitmap or a broken image
+    try { if (tw !== w || th !== h) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, px || src); } // BC7 wants multiples of 4: a clear edge
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, px || src); } catch (e) { return null; } // a closed bitmap or a broken image
     rec.ups++; rec.mips = !rec.cv || rec.ups < 3; // a canvas that keeps changing is not worth a mip chain each time
     if (rec.mips) gl.generateMipmap(gl.TEXTURE_2D);
-    X.texBytes += (rec.mips ? 1.34 : 1) * w * h * 4 - (fresh ? 0 : rec.bytes); rec.bytes = (rec.mips ? 1.34 : 1) * w * h * 4;
-    rec.w = w; rec.h = h; rec.v = src.__glv | 0; rec.last = X.frame; TEXLIST.add(rec); X.stats.uploads++;
+    X.texBytes += (rec.mips ? 1.34 : 1) * tw * th * 4 - (fresh ? 0 : rec.bytes); rec.bytes = (rec.mips ? 1.34 : 1) * tw * th * 4;
+    rec.w = w; rec.h = h; rec.tw = tw; rec.th = th; rec.packed = false; if (pack) queuePack(rec); rec.v = src.__glv | 0; rec.last = X.frame; TEXLIST.add(rec); X.stats.uploads++;
     if (X.onUpload && !rec.cv) X.onUpload(src);
     if (X.debug) why('upload ' + (src.id || src.__n || (src.src ? src.src.replace(/^.*\//, '') : src.constructor.name)) + ' ' + w + 'x' + h);
     return rec;
+  }
+  /* Painted sheets become BC7 on the card (js/08y-texpack.js), a quarter of the memory: drawn from the RGBA8 upload at first, encoded a few
+     bands of blocks a frame, then swapped. Only sheets with a name (__pn, from pimg) in the tilted view; top-down keeps its exact pixels. */
+  const PACK = { q: [], E: null, ep: 0, timer: 0, at: 0, off: false, wait: 0, n: 16384, t0: 0 };
+  function canPack(rec, src, w, h) { return !rec.raw && !rec.cv && !!src.__pn && w * h >= 65536 && !PACK.off && typeof V25 !== 'undefined' && V25.on && X.texpack && !X.packSkip.test(src.__pn); }
+  function queuePack(rec) { rec.job = { l: 0, x: 0, y: 0, ny: 0, dst: null, bytes: 0 }; PACK.q.push(rec); PACK.wait += rec.bytes; if (!PACK.timer) PACK.timer = setInterval(packIdle, 12); }
+  function dropJob(rec) { const j = rec.job; if (!j) return; rec.job = null; PACK.wait -= rec.bytes; const i = PACK.q.indexOf(rec); if (i >= 0) PACK.q.splice(i, 1); if (j.dst) { if (rec.ep === ctxEpoch) gl.deleteTexture(j.dst); X.texBytes -= j.bytes; } }
+  function packIdle() { if (!PACK.q.length) { clearInterval(PACK.timer); PACK.timer = 0; } else if (packFree() || performance.now() - PACK.at > 100) packStep(0); } // no frames are being drawn, or none that matter
+  function packFree() { return X.dark || (typeof G !== 'undefined' && G.state !== 'play'); } // X.dark: the drop is held on a black screen (frame() in 11-main)
+  function packStep(blocks) { // encode about that many 4x4 blocks; 0: as many as this card does in about 25 ms (PACK.n, learned as it goes)
+    if (!PACK.q.length || lost) return;
+    if (PACK.ep !== ctxEpoch) { PACK.ep = ctxEpoch; PACK.E = TexPack(gl); curProg = null; }
+    const ok = PACK.E ? PACK.E.ready() : null; curFbo = undefined;
+    if (ok === false) return;
+    if (ok && PACK.E.busy()) return; // never more than one helping in the card's queue
+    if (!blocks) { const t = performance.now() - PACK.t0; if (PACK.t0) PACK.n = t < 25 ? Math.min(131072, PACK.n * 1.5) : t > 50 ? Math.max(2048, PACK.n / 2) : PACK.n; blocks = PACK.n; PACK.t0 = performance.now(); } else PACK.t0 = 0;
+    if (!ok) { PACK.off = true; while (PACK.q.length) dropJob(PACK.q[0]); return; }
+    while (blocks > 0 && PACK.q.length) {
+      const rec = PACK.q[0], j = rec.job;
+      if (!j.dst) { j.dst = PACK.E.alloc(rec.tw, rec.th); j.bytes = PACK.E.size(rec.tw, rec.th); X.texBytes += j.bytes; }
+      const n = PACK.E.step(rec.tex, j.dst, rec.tw, rec.th, j, blocks); if (n) blocks -= Math.max(n, 512); // a small mip still costs a render pass
+      if (!n) { PACK.q.shift(); PACK.wait -= rec.bytes; gl.deleteTexture(rec.tex); X.texBytes -= rec.bytes; rec.tex = j.dst; rec.bytes = j.bytes; rec.job = null; rec.packed = true; X.packs++; }
+    }
+    PACK.E.mark(); blendOn = false; curProg = null; curFbo = undefined; if (bTarget) tDirty = true; else bBlend = -1; // the state step() changed
+  }
+  function rawOf(src) { // a sheet whose texture has to be exactly its size (patterns, shader passes)
+    let r = texOf(src); if (!r || !r.tw || (r.tw === r.w && r.th === r.h)) return r;
+    settleAny(r); dropRec(r); r.raw = true; r.packed = false; return texOf(src);
   }
   function trimTextures() { // over budget: let go of what hasn't been drawn for a while, oldest first
     if (X.texBytes <= X.texBudget) return;
@@ -289,7 +366,7 @@ void main() {
   }
   function slotFor(rec, smp) {
     for (let i = 0; i < nslot; i++) if (slotTex[i] === rec && slotSmp[i] === smp) return i;
-    if (nslot === NS) { if (X.debug) why('textures'); flush(); }
+    if (nslot === NS) { if (X.debug) why('textures'); softFlush(); }
     slotTex[nslot] = rec; slotSmp[nslot] = smp; rec.rd = true; return nslot++;
   }
 
@@ -315,10 +392,11 @@ void main() {
     SPARE.push(CUR); CUR = t.pkB; VF = CUR.f; VU = CUR.u; IB = CUR.i; nv = t.pkNv; ni = t.pkNi; nslot = t.pkNs;
     for (let i = 0; i < nslot; i++) { slotTex[i] = t.pkTex[i]; slotSmp[i] = t.pkSmp[i]; t.pkTex[i] = t.pkSmp[i] = null; }
     bBlend = t.pkBlend; bAdv = 0; bClip = t.pkClip; t.pk = false; t.pkB = null; t.pkClip = null;
-    const k = PARK.indexOf(t); if (k >= 0) PARK.splice(k, 1);
+    unlist(t);
     bTarget = t; tDirty = true;
   }
-  function dropPark(t) { if (!t.pk) return; SPARE.push(t.pkB); for (let i = 0; i < t.pkNs; i++) t.pkTex[i] = t.pkSmp[i] = null; t.pk = false; t.pkB = null; t.pkClip = null; const k = PARK.indexOf(t); if (k >= 0) PARK.splice(k, 1); }
+  function unlist(t) { let k = PARK.indexOf(t); if (k < 0) return; for (; k < PARK.length - 1; k++) PARK[k] = PARK[k + 1]; PARK.pop(); } // (splice makes an array each time)
+  function dropPark(t) { if (!t.pk) return; SPARE.push(t.pkB); for (let i = 0; i < t.pkNs; i++) t.pkTex[i] = t.pkSmp[i] = null; t.pk = false; t.pkB = null; t.pkClip = null; unlist(t); }
   function drawPark(t) { unpark(t); flush(); }
   function drawParked() { while (PARK.length) drawPark(PARK[PARK.length - 1]); }
   function settle(r) { // draw the parked batches that sample r (no open batch)
@@ -332,29 +410,61 @@ void main() {
   function settleAny(r) { // r (a texture record or a surface) is about to change: draw every batch that samples it first
     if (!r.rd) return; r.rd = false;
     for (let i = 0; i < nslot; i++) if (slotTex[i] === r) { flush(); break; }
-    if (PARK.length) detour(settle, r);
+    if (PARK.length) detour(settle, r); settleLate(r);
   }
   function switchTo(t) { // drawing moves to surface t
-    park(); if (t.rd) { t.rd = false; if (PARK.length) settle(t); }
+    park(); if (t.rd) { t.rd = false; bTarget = null; settleLate(t); if (PARK.length) settle(t); }
     if (t.pk) unpark(t); else { nv = ni = nslot = 0; bClip = null; if (bAdv) { bBlend = -1; bAdv = 0; } }
     bTarget = t; tDirty = true;
   }
+  /* A surface made with late: true (the light, glow and shape buffers of the game) keeps its full batches on the GPU's side, in t.dq, and
+     draws them all when it is read. Else each one that fills up while the scene is drawn would end the scene's render pass, and
+     its whole multisampled buffer would be written out and read back. A whole-buffer clear waits the same way (t.clr). */
+  let direct = false; // a path or a clip is going through the stencil: in order, now
+  function softFlush() {
+    const t = bTarget; if (!t || !t.late || !ni || bAdv || bClip || direct) return flush();
+    if (X.debug) X.stats.late = (X.stats.late | 0) + 1;
+    pushRamps(); const e = DPOOL.pop() || { b: newBuf(), n: 0, bl: 0, ns: 0, tx: new Array(NS), sm: new Array(NS) }; upload(e.b);
+    e.n = ni; e.bl = bBlend; e.ns = nslot; for (let i = 0; i < nslot; i++) { e.tx[i] = slotTex[i]; e.sm[i] = slotSmp[i]; }
+    t.dq.push(e); X.stats.verts += nv; nv = ni = nslot = 0;
+  }
+  function dropLate(t) { for (const e of t.dq) DPOOL.push(e); t.dq.length = 0; t.clr = false; }
+  function late(t) { // draw what waits on t (t is or becomes the bound target; the caller restores the batch state)
+    if (!t.dq.length && !t.clr) return; const bb = bBlend, ba = bAdv; bindFbo(t);
+    if (t.clr) { t.clr = false; gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, t.opaque ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    gl.disable(gl.STENCIL_TEST); useProg(PROG, t);
+    for (const e of t.dq) { setBlend(e.bl); gl.bindVertexArray(e.b.vao); for (let i = 0; i < e.ns; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, e.tx[i].tex); gl.bindSampler(i, e.sm[i]); e.tx[i].bu |= 1 << i; e.tx[i] = e.sm[i] = null; }
+      unhook(t, e.ns);
+      gl.drawElements(gl.TRIANGLES, e.n, gl.UNSIGNED_SHORT, 0); X.stats.draws++; DPOOL.push(e); }
+    if (t.dq.length) counted(t); t.dq.length = 0; t.msDirty = !!t.msaa; bBlend = bb; bAdv = ba; tDirty = true;
+  }
+  function drawLate(t) { bTarget = t; late(t); }
+  function settleLate(r) { for (const t of LATE) if (t !== r) for (const e of t.dq) if (e.tx.indexOf(r) >= 0) { detour(drawLate, t); break; } }
+  function drawAllLate() { for (const t of LATE) if (t.dq.length || t.clr) detour(drawLate, t); }
+  function pushRamps() {
+    if (rampHi < rampLo) return;
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); // the ramp bytes are premultiplied already
+    gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, rampTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, rampLo, 256, rampHi - rampLo + 1, gl.RGBA, gl.UNSIGNED_BYTE, RAMP, rampLo * 1024);
+    gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, parTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, rampLo, 2, rampHi - rampLo + 1, gl.RGBA, gl.FLOAT, PAR, rampLo * 8);
+    rampLo = RAMP_H; rampHi = -1; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  }
+  function upload(b) {
+    gl.bindVertexArray(b.vao); gl.bindBuffer(gl.ARRAY_BUFFER, b.vb);
+    gl.bufferData(gl.ARRAY_BUFFER, VF, gl.STREAM_DRAW, 0, nv * STRIDE); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, IB, gl.STREAM_DRAW, 0, ni);
+  }
+  function unhook(t, n) { // t is still bound from when it was sampled: GL refuses to draw into it (units from n up; the ones below were just set)
+    if (!t.bu || t.ms) return; for (let i = n; i < NS; i++) if (t.bu >> i & 1) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } t.bu = 0;
+  }
   function flush() {
+    if (bTarget && (bTarget.dq.length || bTarget.clr)) late(bTarget);
     if (tDirty) sync();
     if (!ni || !bTarget) { nv = ni = 0; return; }
     bindFbo(bTarget);
-    if (rampHi >= rampLo) {
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); // the ramp bytes are premultiplied already
-      gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, rampTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, rampLo, 256, rampHi - rampLo + 1, gl.RGBA, gl.UNSIGNED_BYTE, RAMP, rampLo * 1024);
-      gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, parTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, rampLo, 2, rampHi - rampLo + 1, gl.RGBA, gl.FLOAT, PAR, rampLo * 8);
-      rampLo = RAMP_H; rampHi = -1; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    }
-    const b = bufs[bufI]; bufI = (bufI + 1) % NBUF;
-    gl.bindVertexArray(b.vao); gl.bindBuffer(gl.ARRAY_BUFFER, b.vb);
-    gl.bufferData(gl.ARRAY_BUFFER, VF, gl.STREAM_DRAW, 0, nv * STRIDE); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, IB, gl.STREAM_DRAW, 0, ni);
-    for (let i = 0; i < nslot; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, slotTex[i].tex); gl.bindSampler(i, slotSmp[i]); }
+    pushRamps(); const b = bufs[bufI]; bufI = (bufI + 1) % NBUF; upload(b);
+    for (let i = 0; i < nslot; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, slotTex[i].tex); gl.bindSampler(i, slotSmp[i]); slotTex[i].bu |= 1 << i; }
+    unhook(bTarget, nslot);
     gl.drawElements(gl.TRIANGLES, ni, gl.UNSIGNED_SHORT, 0);
-    X.stats.draws++; X.stats.verts += nv; bTarget.msDirty = !!bTarget.msaa; if (lastDrawn !== bTarget) { lastDrawn = bTarget; X.stats.passes++; }
+    X.stats.draws++; X.stats.verts += nv; bTarget.msDirty = !!bTarget.msaa; bTarget.mipD = bTarget.mips; counted(bTarget);
     nv = ni = 0; nslot = 0;
   }
   function setBlend(b) {
@@ -386,7 +496,7 @@ void main() {
     if (bTarget !== t) switchTo(t);
     if (bBlend !== b || bClip !== c._clip || bAdv) {
       if (X.debug && ni) why(bAdv || b >= 20 ? 'adv' : bBlend !== b ? 'blend:' + BNAME[bBlend] + '>' + BNAME[b] : 'clip');
-      flush();
+      softFlush(); if (t.late && (b >= 20 || c._clip || t.clipObj)) flush();
       if (bBlend !== b) setBlend(b);
       if (t.clipObj !== c._clip) applyClip(t, c._clip);
       { bClip = c._clip; if (bClip) { gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0x80, 0x80); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.stencilMask(0); } else gl.disable(gl.STENCIL_TEST); }
@@ -397,7 +507,7 @@ void main() {
   }
   let pRec = null, pSmp = null; // the pattern texture of the paint in use: a flush in the middle of a shape must give it a slot again
   function why(k) { if (X.debug > 1) { const m = (new Error().stack || '').split('\n').find((l, i) => i > 1 && !/08z-gl/.test(l)); if (m) k += ' @' + m.replace(/^\s*at\s+/, '').replace(/\(?https?:\/\/[^/]+\/js\//, '(').replace(/\?v=[^:]*/, ''); } const w = X.stats.why || (X.stats.why = {}); w[k] = (w[k] | 0) + 1; }
-  function need(v, i) { if (nv + v > MAXV || ni + i > MAXI) { if (X.debug) why('full'); flush(); if (pRec) pInfo = ((pInfo & ~0x0F00) | slotFor(pRec, pSmp) << 8) >>> 0; } }
+  function need(v, i) { if (nv + v > MAXV || ni + i > MAXI) { if (X.debug) why('full'); softFlush(); if (pRec) pInfo = ((pInfo & ~0x0F00) | slotFor(pRec, pSmp) << 8) >>> 0; } }
 
   /* ---------- colours ---------- */
   const COL = new Map(); let scratch2d = null;
@@ -422,6 +532,7 @@ void main() {
     if (COL.size > 6000) COL.clear();
     COL.set(s, c || false); return c || false;
   }
+  const MTXT = new Map(); // text sizes by font and string (emptied when a web font arrives)
   function scratch() { return scratch2d || (scratch2d = document.createElement('canvas').getContext('2d')); }
 
   /* ---------- gradients and patterns (recorded on the native objects by the 2D patches) ---------- */
@@ -443,7 +554,7 @@ void main() {
   function rampRow(m) {
     if (m.ep === epoch && m.rv === m.v && m.row >= 0) return m.row;
     if (m.rv !== m.v || !m.ramp) bakeRamp(m);
-    if (rampN >= RAMP_H) { flush(); if (PARK.length) detour(drawParked); rampN = 0; epoch++; }
+    if (rampN >= RAMP_H) { flush(); if (PARK.length) detour(drawParked); drawAllLate(); rampN = 0; epoch++; }
     const row = rampN++; RAMP.set(m.ramp, row * 1024);
     const p = m.p, o = row * 8;
     if (m.k === 3) { PAR[o] = p[0]; PAR[o + 1] = p[1]; PAR[o + 2] = p[2]; PAR[o + 4] = p[3]; PAR[o + 5] = p[4]; PAR[o + 6] = p[5]; }
@@ -454,19 +565,22 @@ void main() {
   /* ---------- the context ---------- */
   const IDENT = [1, 0, 0, 1, 0, 0];
   class Ctx {
-    constructor(t) { this._t = t; this.gl = true; this.canvas = t.isMain ? mainCv : t; this._stack = []; this._px = []; this._subs = []; this._closed = []; this._reset(); }
+    constructor(t) { this._t = t; this.gl = true; this.canvas = t.isMain ? mainCv : t; this._stack = []; this._sn = 0; this._px = []; this._subs = []; this._closed = []; this._reset(); }
     _reset() {
       this.a = 1; this.b = 0; this.c = 0; this.d = 1; this.e = 0; this.f = 0;
       this._ga = 1; this._blend = 0; this._fs = '#000000'; this._fc = [0, 0, 0, 1]; this._fp = null; this._ss = '#000000'; this._sc = [0, 0, 0, 1]; this._sp = null;
       this.lineWidth = 1; this.lineCap = 'butt'; this.lineJoin = 'miter'; this.miterLimit = 10; this._dash = null; this.lineDashOffset = 0;
       this.font = '10px sans-serif'; this.textAlign = 'start'; this.textBaseline = 'alphabetic'; this.imageSmoothingEnabled = true; this.imageSmoothingQuality = 'low';
-      this._clip = null; this._stack.length = 0; this._px.length = 0; this._subs.length = 0; this._closed.length = 0; this._cx = 0; this._cy = 0; this._has = false;
+      this._clip = null; this._sn = 0; this._px.length = 0; this._subs.length = 0; this._closed.length = 0; this._cx = 0; this._cy = 0; this._has = false;
       this.shadowBlur = 0; this.shadowColor = 'rgba(0,0,0,0)'; this.shadowOffsetX = 0; this.shadowOffsetY = 0; this.filter = 'none';
     }
     /* state */
-    save() { this._stack.push([this.a, this.b, this.c, this.d, this.e, this.f, this._ga, this._blend, this._fs, this._fc, this._fp, this._ss, this._sc, this._sp, this.lineWidth, this.lineCap, this.lineJoin, this.miterLimit, this._dash, this.lineDashOffset, this.font, this.textAlign, this.textBaseline, this._clip, this.imageSmoothingEnabled]); }
-    restore() { const s = this._stack.pop(); if (!s) return; this.a = s[0]; this.b = s[1]; this.c = s[2]; this.d = s[3]; this.e = s[4]; this.f = s[5]; this._ga = s[6]; this._blend = s[7]; this._fs = s[8]; this._fc = s[9]; this._fp = s[10]; this._ss = s[11]; this._sc = s[12]; this._sp = s[13];
-      this.lineWidth = s[14]; this.lineCap = s[15]; this.lineJoin = s[16]; this.miterLimit = s[17]; this._dash = s[18]; this.lineDashOffset = s[19]; this.font = s[20]; this.textAlign = s[21]; this.textBaseline = s[22]; this._clip = s[23]; this.imageSmoothingEnabled = s[24]; }
+    save() { // the entries are kept and filled again: a new array each time was a good part of a frame's garbage
+      const q = this._stack[this._sn] || (this._stack[this._sn] = { n: new Float64Array(10), blend: 0, fs: null, fc: null, fp: null, ss: null, sc: null, sp: null, cap: null, join: null, dash: null, font: null, ta: null, tb: null, clip: null, smooth: true }), n = q.n; this._sn++;
+      n[0] = this.a; n[1] = this.b; n[2] = this.c; n[3] = this.d; n[4] = this.e; n[5] = this.f; n[6] = this._ga; n[7] = this.lineWidth; n[8] = this.miterLimit; n[9] = this.lineDashOffset;
+      q.blend = this._blend; q.fs = this._fs; q.fc = this._fc; q.fp = this._fp; q.ss = this._ss; q.sc = this._sc; q.sp = this._sp; q.cap = this.lineCap; q.join = this.lineJoin; q.dash = this._dash; q.font = this.font; q.ta = this.textAlign; q.tb = this.textBaseline; q.clip = this._clip; q.smooth = this.imageSmoothingEnabled; }
+    restore() { if (!this._sn) return; const q = this._stack[--this._sn], n = q.n; this.a = n[0]; this.b = n[1]; this.c = n[2]; this.d = n[3]; this.e = n[4]; this.f = n[5]; this._ga = n[6]; this.lineWidth = n[7]; this.miterLimit = n[8]; this.lineDashOffset = n[9];
+      this._blend = q.blend; this._fs = q.fs; this._fc = q.fc; this._fp = q.fp; this._ss = q.ss; this._sc = q.sc; this._sp = q.sp; this.lineCap = q.cap; this.lineJoin = q.join; this._dash = q.dash; this.font = q.font; this.textAlign = q.ta; this.textBaseline = q.tb; this._clip = q.clip; this.imageSmoothingEnabled = q.smooth; q.fp = q.sp = q.clip = null; }
     get globalAlpha() { return this._ga; } set globalAlpha(v) { if (v >= 0 && v <= 1) this._ga = +v; }
     get globalCompositeOperation() { return BNAME[this._blend]; } set globalCompositeOperation(v) { const b = B[v]; if (b !== undefined) this._blend = b; }
     get fillStyle() { return this._fs; }
@@ -507,10 +621,11 @@ void main() {
       if (!ccw) { if (sw >= T) sw = T; else if (sw < 0) sw = T - ((-sw) % T); } else { if (sw <= -T) sw = -T; else if (sw > 0) sw = -(T - (sw % T)); } // as browsers do it: a start that is past the end wraps to a full turn less the difference
       const rd = Math.max(rx, ry) * this._k(), n = Math.max(2, Math.ceil(Math.abs(sw) * 1.3), Math.min(256, Math.ceil(Math.abs(sw) * Math.sqrt(rd) * 0.85) + 1));
       const cr = rot ? Math.cos(rot) : 1, sr = rot ? Math.sin(rot) : 0, st = sw / n, cs = Math.cos(st), sn = Math.sin(st);
-      let ux = Math.cos(a0), uy = Math.sin(a0);
+      let ux = Math.cos(a0), uy = Math.sin(a0); const P = this._px;
       for (let i = 0; i <= n; i++) {
         const lx = ux * rx, ly = uy * ry, px = x + lx * cr - ly * sr, py = y + lx * sr + ly * cr;
-        if (i === 0) { if (this._has) this._pt(px, py); else this.moveTo(px, py); } else this._pt(px, py);
+        if (i === 0 && !this._has) this.moveTo(px, py); else P.push(this.a * px + this.c * py + this.e, this.b * px + this.d * py + this.f); // _pt, without boxing its numbers
+        if (i === n) { this._cx = px; this._cy = py; }
         const nx = ux * cs - uy * sn; uy = ux * sn + uy * cs; ux = nx;
       }
     }
@@ -543,7 +658,7 @@ void main() {
         else { pUA = iv[0]; pUB = iv[2]; pUC = iv[4]; pVA = iv[1]; pVB = iv[3]; pVC = iv[5]; pInfo = (3 | add | row << 16) >>> 0; }
         return true;
       }
-      const P = pat.__p, rec = texOf(P.src); if (!rec) return false;
+      const P = pat.__p, rec = rawOf(P.src); if (!rec) return false;
       let m = iv; if (P.m) { const q = P.m, det = q[0] * q[3] - q[1] * q[2]; if (Math.abs(det) < 1e-12) return false; const i = 1 / det, pi = [q[3] * i, -q[1] * i, -q[2] * i, q[0] * i, (q[2] * q[5] - q[3] * q[4]) * i, (q[1] * q[4] - q[0] * q[5]) * i];
         m = [pi[0] * iv[0] + pi[2] * iv[1], pi[1] * iv[0] + pi[3] * iv[1], pi[0] * iv[2] + pi[2] * iv[3], pi[1] * iv[2] + pi[3] * iv[3], pi[0] * iv[4] + pi[2] * iv[5] + pi[4], pi[1] * iv[4] + pi[3] * iv[5] + pi[5]]; }
       pSmp = rec.mips ? SMP.repMip : SMP.rep; pRec = rec; const unit = slotFor(rec, pSmp), sy = rec.flip ? -1 : 1;
@@ -562,10 +677,12 @@ void main() {
     clearRect(x, y, w, h) {
       if (lost) return; const t = this._t;
       if (this.b === 0 && this.c === 0 && !this._clip) { // axis aligned: a scissored clear
-        if (bTarget !== t) switchTo(t); flush(); bindFbo(t);
         let x0 = this.a * x + this.e, x1 = this.a * (x + w) + this.e, y0 = this.d * y + this.f, y1 = this.d * (y + h) + this.f; if (x0 > x1) { const q = x0; x0 = x1; x1 = q; } if (y0 > y1) { const q = y0; y0 = y1; y1 = q; }
         x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); x1 = Math.min(t._w, Math.round(x1)); y1 = Math.min(t._h, Math.round(y1)); if (x1 <= x0 || y1 <= y0) return;
-        gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, t._h - y1, x1 - x0, y1 - y0); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, t.opaque ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); t.msDirty = !!t.msaa; return;
+        if (bTarget !== t) switchTo(t);
+        if (t.late && !x0 && !y0 && x1 === t._w && y1 === t._h) { nv = ni = nslot = 0; dropLate(t); t.clr = true; return; }
+        flush(); bindFbo(t);
+        gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, t._h - y1, x1 - x0, y1 - y0); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, t.opaque ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); t.msDirty = !!t.msaa; t.mipD = t.mips; return;
       }
       const bl = this._blend, fs = this._fs, fc = this._fc, fp = this._fp, ga = this._ga; this._blend = 4; this._fc = [0, 0, 0, 1]; this._fp = null; this._ga = 1; this.fillRect(x, y, w, h); this._blend = bl; this._fs = fs; this._fc = fc; this._fp = fp; this._ga = ga;
     }
@@ -574,7 +691,7 @@ void main() {
     /* images */
     drawImage(src, a1, a2, a3, a4, a5, a6, a7, a8) {
       if (lost || !src) return;
-      let tint = null; if (src.glTint) { tint = src.glTint; src = src.glSrc; }
+      let tint = null, flat = 0; if (src.glTint) { tint = src.glTint; flat = src.glFlat ? 32 << 8 : 0; src = src.glSrc; }
       const t = this._t; let rec;
       if (src === t || (src === mainCv && t === MAIN)) rec = copyOf(t); else rec = texOf(src);
       if (!rec || !rec.tex) return;
@@ -586,11 +703,11 @@ void main() {
       const unit = slotFor(rec, !this.imageSmoothingEnabled ? SMP.near : rec.mips ? SMP.mip : SMP.lin);
       if (tint) { const ta = ga * tint[3]; pCol = ((ta * 255 + 0.5) << 24 | (tint[2] * ta + 0.5) << 16 | (tint[1] * ta + 0.5) << 8 | (tint[0] * ta + 0.5)) >>> 0; }
       else { const v = (ga * 255 + 0.5) | 0; pCol = (v << 24 | v << 16 | v << 8 | v) >>> 0; }
-      let pR = pCol; if (X.shape) { const q = (h, a) => { const v = Math.max(-255, Math.min(255, Math.round(h * 255))); return (a << 24 | (v > 0 ? v : 0) << 16 | (v < 0 ? -v : 0) << 8) >>> 0; }, al = (ga * 255 + 0.5) | 0; pCol = q(X.shape[0], al); pR = q(X.shape[1], al); }
-      const info = ((X.shape ? 5 : 1) | unit << 8 | add | (depOn && X.depthLine != null ? Math.max(1, Math.min(65535, Math.round(X.depthLine) + 8192)) << 16 : 0)) >>> 0;
-      let u0 = sx / rec.w, u1 = (sx + sw) / rec.w, v0 = sy / rec.h, v1 = (sy + sh) / rec.h;
+      let pR = pCol; if (X.shape) { const al = (ga * 255 + 0.5) | 0; pCol = shapeCol(X.shape[0], al); pR = shapeCol(X.shape[1], al); }
+      const info = ((X.shape ? 5 : 1) | unit << 8 | add | flat | (depOn && X.depthLine != null ? Math.max(1, Math.min(65535, Math.round(X.depthLine) + 8192)) << 16 : 0)) >>> 0;
+      const tw = rec.tw || rec.w, th = rec.th || rec.h; let u0 = sx / tw, u1 = (sx + sw) / tw, v0 = sy / th, v1 = (sy + sh) / th;
       // the sampled area never leaves the source rectangle (as the canvas does), so atlas cells can't bleed into each other
-      let bu0 = (Math.min(sx, sx + sw) + 0.5) / rec.w, bu1 = (Math.max(sx, sx + sw) - 0.5) / rec.w, bv0 = (Math.min(sy, sy + sh) + 0.5) / rec.h, bv1 = (Math.max(sy, sy + sh) - 0.5) / rec.h;
+      let bu0 = (Math.min(sx, sx + sw) + 0.5) / tw, bu1 = (Math.max(sx, sx + sw) - 0.5) / tw, bv0 = (Math.min(sy, sy + sh) + 0.5) / th, bv1 = (Math.max(sy, sy + sh) - 0.5) / th;
       if (bu0 > bu1) bu0 = bu1 = (bu0 + bu1) / 2; if (bv0 > bv1) bv0 = bv1 = (bv0 + bv1) / 2;
       if (rec.flip) { v0 = 1 - v0; v1 = 1 - v1; const q = 1 - bv0; bv0 = 1 - bv1; bv1 = q; }
       const bA = ((bu0 < 0 ? 0 : bu0 > 1 ? 1 : bu0) * 65535 + 0.5 | 0) | ((bv0 < 0 ? 0 : bv0 > 1 ? 1 : bv0) * 65535 + 0.5 | 0) << 16, bB = ((bu1 < 0 ? 0 : bu1 > 1 ? 1 : bu1) * 65535 + 0.5 | 0) | ((bv1 < 0 ? 0 : bv1 > 1 ? 1 : bv1) * 65535 + 0.5 | 0) << 16;
@@ -645,6 +762,7 @@ void main() {
       }
       if (!nsub) return;
       const t = this._t; if (X1 < 0 || Y1 < 0 || X0 > t._w || Y0 > t._h) return; // off the buffer
+      if (t.ss) { toMulti(t); begin(this); }
       if (simple && nsub > 1) { // several convex pieces: fine as plain fans if they can't interact
         const solid = !this._fp && this._fc[3] * this._ga >= 0.999 && this._blend === 0 && rule !== 'evenodd';
         let same = true; for (let i = 1; i < nsub; i++) if (info[i * 8 + 2] !== info[2]) { same = false; break; }
@@ -659,8 +777,13 @@ void main() {
         if (bAdv) flush();
         return;
       }
+      if (nsub === 1 && starFan(px, info[0], info[1])) { // arrowheads, darts, chevrons: a fan from the right corner covers them exactly once
+        if (this._paint(this._fc, this._fp, add)) fan(STAR, 0, info[1] - info[0]);
+        if (bAdv) flush();
+        return;
+      }
       // stencil, then cover: exact for any path
-      if (X.debug) why('stencil'); flush(); stencilFor(t); X.stats.stencil++;
+      if (X.debug) why('stencil'); flush(); stencilFor(t); X.stats.stencil++; direct = true;
       gl.enable(gl.STENCIL_TEST); gl.colorMask(false, false, false, false); gl.stencilFunc(gl.ALWAYS, 0, 0xFF);
       if (rule === 'evenodd') { gl.stencilMask(0x01); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT); }
       else { gl.stencilMask(0x7F); gl.stencilOpSeparate(gl.FRONT, gl.KEEP, gl.KEEP, gl.INCR_WRAP); gl.stencilOpSeparate(gl.BACK, gl.KEEP, gl.KEEP, gl.DECR_WRAP); }
@@ -672,7 +795,7 @@ void main() {
       if (this._clip) gl.stencilFunc(gl.LESS, 0x80, 0xFF); else gl.stencilFunc(gl.NOTEQUAL, 0, 0x7F);
       if (painted) { need(4, 6); quad(X0 - 1, Y0 - 1, X1 + 1, Y0 - 1, X1 + 1, Y1 + 1, X0 - 1, Y1 + 1); }
       else { pCol = 0; pInfo = 0; need(4, 6); gl.colorMask(false, false, false, false); quad(X0 - 1, Y0 - 1, X1 + 1, Y0 - 1, X1 + 1, Y1 + 1, X0 - 1, Y1 + 1); }
-      flush(); gl.colorMask(true, true, true, true);
+      flush(); direct = false; gl.colorMask(true, true, true, true);
       if (this._clip) { gl.stencilFunc(gl.EQUAL, 0x80, 0x80); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.stencilMask(0); } else gl.disable(gl.STENCIL_TEST);
     }
     clip(rule, r2) { // the current clip ∩ the current path
@@ -688,6 +811,7 @@ void main() {
       if (lost) return; const px = this._px, subs = this._subs, ns = subs.length; if (!ns) return;
       let lw = this.lineWidth; if (!(lw > 0)) return;
       const iv = this._inv(); if (!iv) return;
+      if (this._t.ss) toMulti(this._t);
       const add = begin(this);
       // hairlines: never thinner than a device pixel, fade instead (what coverage antialiasing does)
       const k = this._k(); let fade = 1; if (lw * k < 1) { fade = lw * k; lw = 1 / k; }
@@ -713,7 +837,7 @@ void main() {
     /* text: drawn once into a small canvas (white), then a tinted sprite */
     fillText(s, x, y) { this._text(s, x, y, 0); }
     strokeText(s, x, y) { this._text(s, x, y, 1); }
-    measureText(s) { const g = scratch(); g.font = this.font; return g.measureText(s); }
+    measureText(s) { const key = this.font + '|' + s; let m = MTXT.get(key); if (!m) { const g = scratch(); g.font = this.font; m = g.measureText(s); if (MTXT.size > 600) MTXT.clear(); MTXT.set(key, m); } return m; }
     _text(s, x, y, stroke) {
       if (lost) return; s = String(s); if (!s) return;
       const col = stroke ? this._sc : this._fc; const al = col[3] * this._ga; if (al <= 0) return;
@@ -765,6 +889,24 @@ void main() {
     const base = nv; for (let i = i0; i < i1; i += 2) vtx(px[i], px[i + 1]);
     for (let i = 1; i < n - 1; i++) { IB[ni++] = base; IB[ni++] = base + i; IB[ni++] = base + i + 1; }
   }
+  /* a small outline that isn't convex but can be seen whole from one of its corners: its points into STAR, starting at that corner. The
+     triangles then all wind the same way and span less than a full turn round it, so none of them overlap. */
+  const STAR = [];
+  function starFan(px, i0, i1) {
+    const n = (i1 - i0) >> 1; if (n > 16) return false;
+    for (let k = 0; k < n; k++) {
+      const vx = px[i0 + k * 2], vy = px[i0 + k * 2 + 1]; let sg = 0, turn = 0, ok = true;
+      for (let j = 1; j < n - 1; j++) {
+        const a = i0 + (k + j) % n * 2, b = i0 + (k + j + 1) % n * 2, ax = px[a] - vx, ay = px[a + 1] - vy, bx = px[b] - vx, by = px[b + 1] - vy, cr = ax * by - ay * bx, dt = ax * bx + ay * by;
+        if (Math.abs(cr) < 1e-7) { if (dt < 0) { ok = false; break; } continue; } // a repeated point, or an edge that runs back through the corner
+        if (sg && (cr > 0) !== (sg > 0)) { ok = false; break; } sg = cr; turn += Math.atan2(Math.abs(cr), dt);
+      }
+      if (!ok || !sg || turn > 6.28) continue;
+      for (let j = 0; j < n; j++) { const a = i0 + (k + j) % n * 2; STAR[j * 2] = px[a]; STAR[j * 2 + 1] = px[a + 1]; }
+      return true;
+    }
+    return false;
+  }
   // stroke-space vertex -> device
   function sv(x, y) { return vtx(SK.a * x + SK.c * y + SK.e, SK.b * x + SK.d * y + SK.f); }
   function tri(a, b, c) { IB[ni++] = a; IB[ni++] = b; IB[ni++] = c; }
@@ -782,7 +924,7 @@ void main() {
     if (closed) { joinAt(P, o, cnt, 0, h); cL = JR[0]; cR = JR[1]; pL = JR[2]; pR = JR[3]; }
     for (let i = 0; i < segs; i++) {
       const ia = o + i * 2, ib = o + ((i + 1) % cnt) * 2, ax = P[ia], ay = P[ia + 1], bx = P[ib], by = P[ib + 1];
-      let dx = bx - ax, dy = by - ay; const len = Math.hypot(dx, dy) || 1e-9; dx /= len; dy /= len; const nx = -dy * h, ny = dx * h;
+      let dx = bx - ax, dy = by - ay; const len = Math.sqrt(dx * dx + dy * dy) || 1e-9; dx /= len; dy /= len; const nx = -dy * h, ny = dx * h;
       if (i === 0 && !closed) {
         let sx = ax, sy = ay; if (SK.cap === 2) { sx -= dx * h; sy -= dy * h; }
         pL = sv(sx + nx, sy + ny); pR = sv(sx - nx, sy - ny);
@@ -805,7 +947,7 @@ void main() {
   function joinAt(P, o, cnt, i, h) {
     const ip = o + ((i + cnt - 1) % cnt) * 2, ic = o + i * 2, inx = o + ((i + 1) % cnt) * 2;
     const px = P[ic], py = P[ic + 1];
-    let d0x = px - P[ip], d0y = py - P[ip + 1], d1x = P[inx] - px, d1y = P[inx + 1] - py; const l0 = Math.hypot(d0x, d0y) || 1e-9, l1 = Math.hypot(d1x, d1y) || 1e-9;
+    let d0x = px - P[ip], d0y = py - P[ip + 1], d1x = P[inx] - px, d1y = P[inx + 1] - py; const l0 = Math.sqrt(d0x * d0x + d0y * d0y) || 1e-9, l1 = Math.sqrt(d1x * d1x + d1y * d1y) || 1e-9;
     d0x /= l0; d0y /= l0; d1x /= l1; d1y /= l1;
     const cr = d0x * d1y - d0y * d1x, dt = d0x * d1x + d0y * d1y;
     const n0x = -d0y * h, n0y = d0x * h, n1x = -d1y * h, n1y = d1x * h;
@@ -818,7 +960,7 @@ void main() {
       return JR;
     }
     // miter vector: p ± m are where the two offset lines meet
-    const q = 1 / (1 + dt), mx = (n0x + n1x) * q, my = (n0y + n1y) * q, ml = Math.hypot(mx, my) / h; // ml = 1 / cos(half the turn)
+    const q = 1 / (1 + dt), mx = (n0x + n1x) * q, my = (n0y + n1y) * q, ml = Math.sqrt(mx * mx + my * my) / h; // ml = 1 / cos(half the turn)
     const s = cr > 0 ? 1 : -1; // the inside of the turn is the +normal side when turning that way
     const innerOk = ml * h <= Math.min(l0, l1) + h * 0.01;
     const smooth = SK.join === 1 && dt > 0.97; // a round join this shallow looks the same as a miter
@@ -848,7 +990,7 @@ void main() {
     let left = (dash[di] - pos) * ds, on = (di & 1) === 0, m = 0;
     if (on) { DP[0] = P[0]; DP[1] = P[1]; m = 2; }
     for (let i = 0; i < segs; i++) {
-      const ax = P[i * 2], ay = P[i * 2 + 1], j = ((i + 1) % cnt) * 2, bx = P[j], by = P[j + 1]; let len = Math.hypot(bx - ax, by - ay), t = 0;
+      const ax = P[i * 2], ay = P[i * 2 + 1], j = ((i + 1) % cnt) * 2, bx = P[j], by = P[j + 1]; let len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)), t = 0;
       if (len < 1e-9) continue;
       while (len - t > left) {
         t += left; const x = ax + (bx - ax) * t / len, y = ay + (by - ay) * t / len;
@@ -863,7 +1005,7 @@ void main() {
   /* ---------- clipping: bit 0x80 of the stencil buffer marks the clip region ---------- */
   function applyClip(t, clip) { // the batch is flushed
     t.clipObj = clip; if (!clip) return;
-    stencilFor(t); useProg(PROG, t);
+    stencilFor(t); useProg(PROG, t); direct = true;
     gl.enable(gl.STENCIL_TEST); gl.disable(gl.SCISSOR_TEST); gl.stencilMask(0xFF); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT); gl.colorMask(false, false, false, false);
     pCol = 0; pInfo = 0; pUA = pUB = pUC = pVA = pVB = pVC = 0;
     const sb = bBlend; if (bAdv) setBlend(0);
@@ -875,8 +1017,43 @@ void main() {
       gl.stencilMask(0xFF); gl.stencilFunc(gl.LESS, 0x80, i ? 0xFF : 0x7F); gl.stencilOp(gl.ZERO, gl.ZERO, gl.REPLACE);
       need(4, 6); quad(0, 0, t._w, 0, t._w, t._h, 0, t._h); flush();
     });
-    gl.colorMask(true, true, true, true); if (sb !== bBlend) setBlend(sb);
+    direct = false; gl.colorMask(true, true, true, true); if (sb !== bBlend) setBlend(sb);
   }
+
+  /* A sprite turned about its middle, for the many small parts drawn per frame (bug legs): the numbers come in X.Q, so nothing is boxed or
+     allocated. Q = source x, y, w, h; middle x, y; width, height; cos, sin of its turn. m = the context whose transform places it, c = the one it
+     is drawn on (they differ for shape sprites). h0, h1 as in X.shape, given in Q[10], Q[11] when shape is true. tint: src is drawn in the colour
+     Q[12], Q[13], Q[14] (0-255), as with X.tint. */
+  const Q = X.Q = new Float64Array(15);
+  function shapeCol(h, a) { const v = Math.max(-255, Math.min(255, Math.round(h * 255))); return (a << 24 | (v > 0 ? v : 0) << 16 | (v < 0 ? -v : 0) << 8) >>> 0; }
+  X.sprite = function (c, m, src, shape, tint) {
+    if (lost) return; const rec = texOf(src); if (!rec || !rec.tex) return;
+    const ga = c._ga, t = c._t; if (ga <= 0) return;
+    const smp = !c.imageSmoothingEnabled ? SMP.near : rec.mips ? SMP.mip : SMP.lin;
+    let P = null, unit = -1, add = 0, F, U, I, v, n;
+    if (t !== bTarget && t.pk && !t.pkClip && !c._clip && !c._blend && t.pkBlend === 0 && t.pkNv + 4 <= MAXV && t.pkNi + 6 <= MAXI) { // straight onto the end of t's parked batch: no switching there and back
+      for (let i = 0; i < t.pkNs; i++) if (t.pkTex[i] === rec && t.pkSmp[i] === smp) { unit = i; break; }
+      if (unit < 0 && t.pkNs < NS) { unit = t.pkNs++; t.pkTex[unit] = rec; t.pkSmp[unit] = smp; rec.rd = true; }
+      if (unit >= 0) P = t;
+    }
+    if (P) { F = P.pkB.f; U = P.pkB.u; I = P.pkB.i; v = P.pkNv; n = P.pkNi; }
+    else { add = begin(c); need(4, 6); unit = slotFor(rec, smp); F = VF; U = VU; I = IB; v = nv; n = ni; }
+    const al = (ga * 255 + 0.5) | 0, colL = shape ? shapeCol(Q[10], al) : tint ? ((ga * 255 + 0.5) << 24 | (Q[14] * ga + 0.5) << 16 | (Q[13] * ga + 0.5) << 8 | (Q[12] * ga + 0.5)) >>> 0 : (al << 24 | al << 16 | al << 8 | al) >>> 0, colR = shape ? shapeCol(Q[11], al) : colL;
+    const info = ((shape ? 5 : 1) | unit << 8 | add | (depOn && X.depthLine != null ? Math.max(1, Math.min(65535, Math.round(X.depthLine) + 8192)) << 16 : 0)) >>> 0, sx = Q[0], sy = Q[1], sw = Q[2], sh = Q[3], w = rec.tw || rec.w, h = rec.th || rec.h, fl = rec.flip;
+    let v0 = sy / h, v1 = (sy + sh) / h, b0 = (sy + 0.5) / h, b1 = (sy + sh - 0.5) / h, a0 = (sx + 0.5) / w, a1 = (sx + sw - 0.5) / w; const u0 = sx / w, u1 = (sx + sw) / w;
+    if (a0 > a1) a0 = a1 = (a0 + a1) / 2; if (b0 > b1) b0 = b1 = (b0 + b1) / 2;
+    if (fl) { v0 = 1 - v0; v1 = 1 - v1; const q = 1 - b0; b0 = 1 - b1; b1 = q; }
+    const bA = ((a0 < 0 ? 0 : a0 > 1 ? 1 : a0) * 65535 + 0.5 | 0) | ((b0 < 0 ? 0 : b0 > 1 ? 1 : b0) * 65535 + 0.5 | 0) << 16, bB = ((a1 < 0 ? 0 : a1 > 1 ? 1 : a1) * 65535 + 0.5 | 0) | ((b1 < 0 ? 0 : b1 > 1 ? 1 : b1) * 65535 + 0.5 | 0) << 16;
+    const co = Q[8], sn = Q[9], hw = Q[6] / 2, hh = Q[7] / 2, ex = m.a * Q[4] + m.c * Q[5] + m.e, ey = m.b * Q[4] + m.d * Q[5] + m.f;
+    const ax = (m.a * co + m.c * sn) * hw, ay = (m.b * co + m.d * sn) * hw, cx = (m.c * co - m.a * sn) * hh, cy = (m.d * co - m.b * sn) * hh; // half its width and height on the target
+    let o = v * 8;
+    F[o] = ex - ax - cx; F[o + 1] = ey - ay - cy; F[o + 2] = u0; F[o + 3] = v0; U[o + 4] = colL; U[o + 5] = info; U[o + 6] = bA; U[o + 7] = bB; o += 8;
+    F[o] = ex + ax - cx; F[o + 1] = ey + ay - cy; F[o + 2] = u1; F[o + 3] = v0; U[o + 4] = colR; U[o + 5] = info; U[o + 6] = bA; U[o + 7] = bB; o += 8;
+    F[o] = ex + ax + cx; F[o + 1] = ey + ay + cy; F[o + 2] = u1; F[o + 3] = v1; U[o + 4] = colR; U[o + 5] = info; U[o + 6] = bA; U[o + 7] = bB; o += 8;
+    F[o] = ex - ax + cx; F[o + 1] = ey - ay + cy; F[o + 2] = u0; F[o + 3] = v1; U[o + 4] = colL; U[o + 5] = info; U[o + 6] = bA; U[o + 7] = bB;
+    I[n] = v; I[n + 1] = v + 1; I[n + 2] = v + 2; I[n + 3] = v; I[n + 4] = v + 2; I[n + 5] = v + 3;
+    if (P) { P.pkNv = v + 4; P.pkNi = n + 6; } else { nv = v + 4; ni = n + 6; if (bAdv) flush(); }
+  };
 
   /* ---------- 2D patches ---------- */
   let patched = false;
@@ -906,6 +1083,8 @@ void main() {
   /* Returns the context for the game canvas, or null when the browser's own 2D canvas should be used instead: no WebGL2, WebGL2
      only through a software rasteriser (unless o.software allows it), or shaders that don't compile here. Everything that can fail
      is tried on a scratch canvas first, because a canvas that has given out a WebGL context can never give a 2D one. */
+  // off: ?rawtex or localStorage 'liberty.texpack' = 'off'. A software renderer (tests) would spend its time encoding: off unless ?texpack.
+  X.texpack = true; X.packs = 0; X.packSkip = /-(n|h|nh|dn|tn)$/; // shape data (normals, heights)
   X.init = function (canvas, o) {
     const attrs = { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !(o && o.software) };
     let g = null;
@@ -923,18 +1102,23 @@ void main() {
     gl = X.gl = g; mainCv = canvas;
     try { patch2D(); initGL(); } catch (e) { console.warn(e); gl = X.gl = null; X.why = String(e && e.message || e); return null; }
     MAIN = X.main = new Surface(canvas.width, canvas.height, { msaa: true, opaque: true, main: true, stencil: true });
+    { let ls = null; try { ls = localStorage.getItem('liberty.texpack'); } catch (e) { /* storage off */ } const q = typeof location !== 'undefined' ? location.search : '';
+      X.texpack = typeof TexPack === 'function' && ls !== 'off' && !/[?&]rawtex\b/.test(q) && (/[?&]texpack\b/.test(q) || !/swiftshader|llvmpipe|software|basic render/i.test(X.renderer || '')); }
     X.on = true;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; X.lost = true; });
-    canvas.addEventListener('webglcontextrestored', () => { ctxEpoch++; lost = false; X.lost = false; TXT.clear(); X.texBytes = 0; TEXLIST.clear(); initGL(); for (const s of SURFS) { s.tex = s.fbo = s.ms = s.rb = s.sb = null; s._alloc(); } for (const f of lostHandlers) f(); });
-    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { for (const v of TXT.values()) { const r = TEX.get(v.cv); if (r) dropRec(r); } TXT.clear(); });
+    canvas.addEventListener('webglcontextrestored', () => { ctxEpoch++; lost = false; X.lost = false; TXT.clear(); X.texBytes = 0; for (const r of TEXLIST) { r.tex = null; r.bytes = 0; r.job = null; } TEXLIST.clear(); PACK.q.length = 0; PACK.wait = 0; initGL(); for (const s of SURFS) { if (s.ss) leaveSingle(s); s.tex = s.fbo = s.ms = s.rb = s.sb = s.sbOn = s.tex2 = s.fbo2 = s.sb1 = null; s.bytes = 0; s._alloc(); } for (const f of lostHandlers) f(); });
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { for (const v of TXT.values()) { const r = TEX.get(v.cv); if (r) dropRec(r); } TXT.clear(); MTXT.clear(); });
     return MAIN.getContext();
   };
   X.onRestore = f => lostHandlers.push(f);
+  /* o: msaa, opaque, glow (see Surface), mips: a buffer that is drawn rarely and shown often (ground tiles): it gets a mip chain, renewed when it was drawn to */
   X.surface = (w, h, o) => new Surface(w, h, o);
   X.isSurface = s => s instanceof Surface;
   /* a white sprite drawn in a colour: one texture for every colour, so tinted lights and particles share a batch. r, g, b 0-255, a 0-1.
      A 2D canvas context can draw it too (patch2D builds the tinted canvas on first use). */
   X.tint = (src, r, g, b, a) => ({ glTint: [Math.max(0, Math.min(255, r)), Math.max(0, Math.min(255, g)), Math.max(0, Math.min(255, b)), a == null ? 1 : a], glSrc: src, width: src.width, height: src.height, cv: null });
+  /* the outline of src filled with one colour (hurt flashes): src's colours are ignored, only its coverage counts. Takes the same source rectangles as src. */
+  X.flat = (src, r, g, b, a) => { const t = X.tint(src, r, g, b, a); t.glFlat = true; return t; };
   X.color = s => parseColor(s);
   function tintCanvas(t) {
     if (t.cv) return t.cv;
@@ -945,11 +1129,14 @@ void main() {
   X.begin = function () { // start of a frame: follow the canvas size
     if (!X.on || lost) return; X.frame++;
     if (MAIN._w !== mainCv.width || MAIN._h !== mainCv.height) { MAIN._w = mainCv.width; MAIN._h = mainCv.height; MAIN._realloc(); }
+    const now = performance.now(), gap = now - PACK.at; PACK.at = now;
+    if (PACK.q.length && !packFree()) packStep(gap < 20 ? 4096 : 1024); // in play a sliver, less while frames run late
+    if (MAIN.ss) leaveSingle(MAIN); if (bTarget !== MAIN) switchTo(MAIN); nv = ni = nslot = 0; fresh(MAIN); MAIN.msDirty = true; // every frame paints the whole buffer
     X.last = X.stats; X.stats = { draws: 0, verts: 0, stencil: 0, uploads: 0, adv: 0, text: 0, parks: 0, passes: 0 };
     if ((X.frame & 63) === 0) trimTextures();
   };
   X.present = function () { // the game buffer, resolved straight onto the screen
-    if (!X.on || lost) return; flush(); drawParked(); tDirty = false;
+    if (!X.on || lost) return; flush(); drawParked(); drawAllLate(); if (MAIN.ss) { switchTo(MAIN); toMulti(MAIN); } tDirty = false; dropStencil(MAIN);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, MAIN.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.disable(gl.SCISSOR_TEST);
     gl.blitFramebuffer(0, 0, MAIN._w, MAIN._h, 0, 0, MAIN._w, MAIN._h, gl.COLOR_BUFFER_BIT, gl.NEAREST); curFbo = undefined; bTarget = null; bBlend = -1;
   };
@@ -958,27 +1145,20 @@ void main() {
      and grain (an opaque tile canvas, overlaid at alpha o.ga, moved by o.gx, o.gy device pixels). Colours are CSS strings. */
   X.grade = function (c, o) {
     if (!X.on || lost) return;
-    const t = c._t; if (bTarget !== t) switchTo(t); flush(); const d = copyOf(t), col = s => parseColor(s) || [0, 0, 0, 1];
+    const t = c._t; if (bTarget !== t) switchTo(t); flush(); let d = t.tex; const one = t.ss; if (one) leaveSingle(t); else d = copyOf(t).tex; const col = s => parseColor(s) || [0, 0, 0, 1];
     const gr = o.grain ? texOf(o.grain) : null;
-    bTarget = t; bindFbo(t); useProg(PROG_POST, t); gl.disable(gl.BLEND); blendOn = false; bBlend = -1; gl.disable(gl.STENCIL_TEST);
+    bTarget = t; if (one) fresh(t); else bindFbo(t); useProg(PROG_POST, t); gl.disable(gl.BLEND); blendOn = false; bBlend = -1; gl.disable(gl.STENCIL_TEST);
     const toe = col(o.toe), sho = col(o.sho), lift = col(o.lift), P = PROG_POST;
     gl.uniform3f(P.u_toe, toe[0] / 255, toe[1] / 255, toe[2] / 255); gl.uniform3f(P.u_sho, sho[0] / 255, sho[1] / 255, sho[2] / 255); gl.uniform3f(P.u_lift, lift[0] / 255, lift[1] / 255, lift[2] / 255);
     gl.uniform4f(P.u_k, o.curve ? 1 : 0, o.curve ? o.sat || 0 : 0, o.drain || 0, gr ? o.ga : 0); gl.uniform1f(P.u_h, t._h);
     if (gr) { gl.uniform4f(P.u_gr, o.gx, o.gy, 1 / gr.w, 1 / gr.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gr.tex); gl.bindSampler(0, SMP.rep); }
-    gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, d.tex); gl.bindSampler(14, SMP.near);
-    const w = t._w, h = t._h; let q = 0;
-    for (let i = 0; i < 4; i++) { VF[q] = i === 1 || i === 2 ? w : 0; VF[q + 1] = i >= 2 ? h : 0; VF[q + 2] = 0; VF[q + 3] = 0; VU[q + 4] = 0; VU[q + 5] = 0; VU[q + 6] = 0; VU[q + 7] = 0; q += 8; }
-    IB[0] = 0; IB[1] = 1; IB[2] = 2; IB[3] = 0; IB[4] = 2; IB[5] = 3;
-    const b = bufs[bufI]; bufI = (bufI + 1) % NBUF;
-    gl.bindVertexArray(b.vao); gl.bindBuffer(gl.ARRAY_BUFFER, b.vb);
-    gl.bufferData(gl.ARRAY_BUFFER, VF, gl.STREAM_DRAW, 0, 4 * STRIDE); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, IB, gl.STREAM_DRAW, 0, 6);
-    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
-    X.stats.draws++; t.msDirty = !!t.msaa; nv = ni = 0; nslot = 0;
+    cover(P, t, d);
   };
   /* A custom full-screen fragment pass over target c (used by the 2.5D light pass, js/08y-lit25.js). fs = fragment shader source
      (#version 300 es; u_dst = a copy of what c shows now, read with texelFetch(u_dst, ivec2(gl_FragCoord.xy), 0); output 'o').
      inputs = [[uniformName, surface | image | canvas, 'lin'|'near'], ...] on units 0-11 (surfaces are the GL way up: sample them
-     at gl_FragCoord.xy / size). set(gl, P) sets the other uniforms; P.u(name) is a cached uniform location. Blending is off. */
+     at gl_FragCoord.xy / size). An image's texture may be a little larger than the image: a shader that declares 'uniform vec2 <name>_k' gets the
+     share it fills, others get an exact one. set(gl, P) sets the other uniforms; P.u(name) is a cached uniform location. Blending is off. */
   const PASS = new Map();
   /* 2.5D: let images drawn from here on hide behind tall things. src = a surface the size of the game buffer whose B / A is the
      height of what is on screen (0..1) and A its coverage; px = device pixels that a height of 1 lifts a point up the screen;
@@ -991,28 +1171,27 @@ void main() {
     if (!X.on || lost) return; X.flush(); depOn = !!src; X.depthLine = null;
     const r = src ? texOf(src) : null, h = src ? src.height : 0;
     gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, r ? r.tex : null); gl.bindSampler(15, r ? SMP.near : null); // let go of it at the end: drawing into a texture that is still bound is an error
-    gl.useProgram(PROG.p); curProg = PROG; gl.uniform4f(gl.getUniformLocation(PROG.p, 'u_dk'), r ? px : 0, h, near || 0, far || 1); gl.uniform1f(gl.getUniformLocation(PROG.p, 'u_ds'), ds || 1);
+    gl.useProgram(PROG.p); curProg = PROG; gl.uniform4f(PROG.dk, r ? px : 0, h, near || 0, far || 1); gl.uniform1f(PROG.ds, ds || 1);
   };
 
-  X.pass = function (c, fs, inputs, set) {
+  /* o.single: c is the game buffer and from here to the final grade it is drawn without multisampling (see single above). o.blend: lay the
+     (premultiplied) output over c instead of replacing it. o.rect: [x0, y0, x1, y1], top row first: only this part of c is needed. */
+  X.pass = function (c, fs, inputs, set, o) {
     if (!X.on || lost) return false;
     const t = c._t || c; if (bTarget !== t) switchTo(t); flush();
     let P = PASS.get(fs);
     if (!P) { P = compile(VS, fs); const L = new Map(); P.u = n => { let v = L.get(n); if (v === undefined) { v = gl.getUniformLocation(P.p, n); L.set(n, v); } return v; }; PASS.set(fs, P); curProg = null; }
-    const tx = []; for (const inp of inputs || []) { const r = texOf(inp[1]); if (!r) return false; tx.push(r); }
-    const d = copyOf(t);
-    bTarget = t; bindFbo(t); useProg(P, t); gl.disable(gl.BLEND); blendOn = false; bBlend = -1; gl.disable(gl.STENCIL_TEST);
-    (inputs || []).forEach((inp, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx[i].tex); gl.bindSampler(i, inp[2] === 'near' ? SMP.near : SMP.lin); gl.uniform1i(P.u(inp[0]), i); });
-    gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, d.tex); gl.bindSampler(14, SMP.near);
+    const tx = []; for (const inp of inputs || []) { const r = P.u(inp[0] + '_k') ? texOf(inp[1]) : rawOf(inp[1]); if (!r) return false; tx.push(r, r.tex); }
+    let d = null; const whole = !(o && (o.blend || o.rect));
+    if (o && o.single && t.msaa && t.isMain) single(t);
+    if (t.ss && whole) d = flip2(t); else if (P.dst) d = copyOf(t).tex;
+    bTarget = t; if (whole && !(d && t.msaa)) fresh(t); else bindFbo(t);
+    useProg(P, t);
+    for (let i = 0; i < tx.length / 2; i++) { const inp = inputs[i], r = tx[i * 2]; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx[i * 2 + 1]); r.bu |= 1 << i; gl.bindSampler(i, inp[2] === 'near' ? SMP.near : SMP.lin); gl.uniform1i(P.u(inp[0]), i); const k = P.u(inp[0] + '_k'); if (k) gl.uniform2f(k, r.w / (r.tw || r.w), r.h / (r.th || r.h)); }
     if (set) set(gl, P);
-    const w = t._w, h = t._h; let q = 0;
-    for (let i = 0; i < 4; i++) { VF[q] = i === 1 || i === 2 ? w : 0; VF[q + 1] = i >= 2 ? h : 0; VF[q + 2] = 0; VF[q + 3] = 0; VU[q + 4] = 0; VU[q + 5] = 0; VU[q + 6] = 0; VU[q + 7] = 0; q += 8; }
-    IB[0] = 0; IB[1] = 1; IB[2] = 2; IB[3] = 0; IB[4] = 2; IB[5] = 3;
-    const b = bufs[bufI]; bufI = (bufI + 1) % NBUF;
-    gl.bindVertexArray(b.vao); gl.bindBuffer(gl.ARRAY_BUFFER, b.vb);
-    gl.bufferData(gl.ARRAY_BUFFER, VF, gl.STREAM_DRAW, 0, 4 * STRIDE); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, IB, gl.STREAM_DRAW, 0, 6);
-    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
-    X.stats.draws++; X.stats.passes++; t.msDirty = !!t.msaa; nv = ni = 0; nslot = 0;
+    if (o && o.blend) { setBlend(0); gl.disable(gl.STENCIL_TEST); if (d) { gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, d); gl.bindSampler(14, SMP.near); } fullQuad(t); bBlend = -1; return true; }
+    if (o && o.rect) { const x0 = Math.max(0, Math.floor(o.rect[0])), y0 = Math.max(0, Math.floor(o.rect[1])), x1 = Math.min(t._w, Math.ceil(o.rect[2])), y1 = Math.min(t._h, Math.ceil(o.rect[3])); if (x1 <= x0 || y1 <= y0) { bBlend = -1; return true; } gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, t._h - y1, x1 - x0, y1 - y0); }
+    cover(P, t, d); if (o && o.rect) gl.disable(gl.SCISSOR_TEST);
     return true;
   };
   /* Triangles with a fragment shader of their own, drawn in place over target c (moving liquids and the land beyond the border, js/07w-*).
@@ -1028,7 +1207,7 @@ void main() { vec2 p = a_pos * u_xf.xy + u_xf.zw; v_uv = a_uv; v_dat = a_dat; gl
     const t = c._t; if (bTarget !== t) switchTo(t); flush();
     let P = PASS.get(fs);
     if (!P) { P = compile(VSM, fs); const L = new Map(); P.u = n => { let v = L.get(n); if (v === undefined) { v = gl.getUniformLocation(P.p, n); L.set(n, v); } return v; }; const p = P.p; P.at = ['a_pos', 'a_uv', 'a_dat'].map(n => gl.getAttribLocation(p, n)); PASS.set(fs, P); curProg = null; }
-    for (let i = 0; i < inputs.length; i++) { const r = texOf(inputs[i][1]); if (!r) return false; inputs[i][3] = r; }
+    for (let i = 0; i < inputs.length; i++) { const r = rawOf(inputs[i][1]); if (!r) return false; inputs[i][3] = r; }
     if (bTarget !== t) switchTo(t);
     let B = MESH.get(M);
     if (!B) { if (MESH.size > 8) { const [k, b] = MESH.entries().next().value; gl.deleteBuffer(b.vb); gl.deleteBuffer(b.ib); gl.deleteVertexArray(b.vao); MESH.delete(k); } B = { vao: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer(), ver: -1, at: null }; MESH.set(M, B); }
@@ -1036,18 +1215,33 @@ void main() { vec2 p = a_pos * u_xf.xy + u_xf.zw; v_uv = a_uv; v_dat = a_dat; gl
     if (B.ver !== M.ver) { B.ver = M.ver; gl.bufferData(gl.ARRAY_BUFFER, M.v, gl.DYNAMIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, M.i, gl.DYNAMIC_DRAW); }
     if (B.at !== P) { B.at = P; for (let k = 0; k < 8; k++) gl.disableVertexAttribArray(k); P.at.forEach((a, k) => { if (a < 0) return; gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, k === 2 ? 4 : 2, gl.FLOAT, false, 32, k * 8); }); }
     bindFbo(t); useProg(P, t); setBlend(add ? 1 : 0); bBlend = -1; gl.disable(gl.STENCIL_TEST);
-    for (let i = 0; i < inputs.length; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, inputs[i][3].tex); gl.bindSampler(i, inputs[i][2] === 'rep' ? SMP.repMip : inputs[i][2] === 'near' ? SMP.near : SMP.lin); gl.uniform1i(P.u(inputs[i][0]), i); inputs[i][3] = null; }
+    for (let i = 0; i < inputs.length; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, inputs[i][3].tex); inputs[i][3].bu |= 1 << i; gl.bindSampler(i, inputs[i][2] === 'rep' ? SMP.repMip : inputs[i][2] === 'near' ? SMP.near : SMP.lin); gl.uniform1i(P.u(inputs[i][0]), i); inputs[i][3] = null; }
     gl.uniform4f(P.u('u_xf'), c.a, c.d, c.e, c.f); if (set) set(gl, P);
-    gl.drawElements(gl.TRIANGLES, M.n, gl.UNSIGNED_SHORT, 0); X.stats.draws++; X.stats.verts += M.n; t.msDirty = !!t.msaa; tDirty = true; nv = ni = 0; nslot = 0;
+    gl.drawElements(gl.TRIANGLES, M.n, gl.UNSIGNED_SHORT, 0); X.stats.draws++; X.stats.verts += M.n; counted(t); t.msDirty = !!t.msaa; t.mipD = t.mips; tDirty = true; nv = ni = 0; nslot = 0;
     return true;
   };
   X.onRestore(() => { PASS.clear(); MESH.clear(); depOn = false; });
-  X.flush = () => { flush(); if (PARK.length) detour(drawParked); };
-  X.warm = src => { if (X.on && !lost) texOf(src); }; // upload ahead of time (loading screens)
+  X.flush = () => { flush(); if (PARK.length) detour(drawParked); drawAllLate(); };
+  X.scene = src => { if (X.on && !lost && bTarget && bTarget !== src) { if (src.pk) detour(drawPark, src); } else flush(); if (src && src.hasStencil) dropStencil(src); }; // draw all that waits for src now, while its render pass is still open
+  /* Raw WebGL in the middle of a frame: fn(gl) runs with the open batch set aside, blending, stencil, scissor and samplers off and no
+     premultiply on uploads; it may change any state but must reset UNPACK_ROW_LENGTH / SKIP_*. Surfaces it samples need X.warm(s) before,
+     surfaces it writes (s.fbo, the GL way up) X.touch(s). */
+  X.raw = function (fn) {
+    if (!X.on || lost) return;
+    detour(() => {
+      gl.disable(gl.BLEND); blendOn = false; gl.disable(gl.STENCIL_TEST); gl.disable(gl.SCISSOR_TEST); gl.bindVertexArray(null); for (let i = 0; i < NS; i++) gl.bindSampler(i, null);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      try { fn(gl); } finally { gl.disable(gl.SCISSOR_TEST); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); curFbo = undefined; curProg = null; lastDrawn = null; }
+    });
+  };
+  X.touch = s => { if (!X.on || lost) return; if (s === bTarget) flush(); else if (s.pk) detour(drawPark, s); settleAny(s); s.mipD = s.mips; };
+  X.warm = (src, px) => { if (X.on && !lost) texOf(src, px); }; // upload ahead of time (loading screens); px: src decoded elsewhere, not needed afterwards
   X.free = src => { const r = TEX.get(src); if (r) { if (r.tex) settleAny(r); TEX.delete(src); dropRec(r); } }; // let go of its texture now; drawing it again uploads it again
+  X.packWait = () => PACK.q.length ? PACK.wait : (PACK.wait = 0); // bytes of RGBA8 uploads still to be encoded (loading code can hold back while this is high)
+  X.isPacked = src => { const r = TEX.get(src); return !!(r && r.packed && r.tex); };
   X.has = src => { const r = TEX.get(src); return !!(r && r.tex && r.ep === ctxEpoch); };
-  X.pixels = function (x, y, w, h) { // read back from the game buffer (tests)
-    X.flush(); if (bTarget === MAIN) flush(); resolve(MAIN); gl.bindFramebuffer(gl.FRAMEBUFFER, MAIN.fbo); curFbo = undefined; const out = new Uint8Array(w * h * 4); gl.readPixels(x, MAIN._h - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out); if (bTarget) bindFbo(bTarget); return out;
+  X.pixels = function (x, y, w, h, s) { // read back from the game buffer (tests) or from surface s: stalls, so never in a fight
+    const t = s || MAIN; X.flush(); if (bTarget === t) flush(); if (!t.ss) resolve(t); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); curFbo = undefined; const out = new Uint8Array(w * h * 4); gl.readPixels(x, t._h - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out); if (bTarget) bindFbo(bTarget); return out;
   };
   X.Surface = Surface; X.Ctx = Ctx;
   return X;

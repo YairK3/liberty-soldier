@@ -206,7 +206,7 @@ function brk25Spray(w, B, rk, n, dx, dy, bt, f) { // small stones thrown up with
 function brk25Stoned(w, B, p) { p.cv = null; const o = brk25Stone(w, B, p.s, p.ice); p.n = o.n; p.i = o.i; p.k = o.k; } // a shard becomes a stone of its size where it lands (under its dust)
 function brk25Pieces(w, B, dt) {
   for (const p of BRK25.P) { if (!p.on) continue; p.t += dt;
-    if (p.st === 2) { const t = GT.map.get(p.key); if (!t || t.cv !== p.tcv || p.t > 9) p.on = false; continue; } // its tile has it now
+    if (p.st === 2) { const t = GT.map.get(p.key); if (!t || t.x25 !== p.tcv || p.t > 9) p.on = false; continue; } // its tile has it now
     const fl = h25At(p.x, p.y);
     if (p.st === 0) { p.vz -= BRK25.G * dt; const ox = p.x, oy = p.y; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.a += p.va * dt; const f2 = h25At(p.x, p.y);
       if (f2 > p.z + 14) { p.x = ox; p.y = oy; p.vx *= -0.35; p.vy *= -0.35; } // against a cliff
@@ -227,14 +227,14 @@ function brk25Rest(w, B, p) { // done moving: litter now
   p.a = 0; p.st = 2; p.t = 0; const o = { x: p.x, y: p.y, n: p.n, i: p.i, k: p.k }; brk25Litter(w, B, o); brk25Tile(w, p);
   if (p.bt) { p.bt.n--; if (B.batch.includes(p.bt)) { p.bt.it.push(o); return; } } brk25Stale(w, p.x - 12, p.y - 12, p.x + 12, p.y + 12);
 }
-function brk25Tile(w, p) { const S = GT.S; p.key = Math.floor(p.x / S) * 100003 + Math.floor((p.y - t25At(w, p.x, p.y) * T25R.K) / S); const t = GT.map.get(p.key); p.tcv = t && t.cv; }
+function brk25Tile(w, p) { const S = GT.S; p.key = Math.floor(p.x / S) * 100003 + Math.floor((p.y - t25At(w, p.x, p.y) * T25R.K) / S); const t = GT.map.get(p.key); p.tcv = t && t.x25; }
 function brk25Settle(w, B, o) { // a stone that is simply there (under the dust), shown live until its tile is baked
   const p = brk25New(B), it = { x: o.x, y: o.y, n: o.n, i: o.i, k: o.k }; brk25Litter(w, B, it); o.bt.it.push(it); if (!p) return; Object.assign(p, o); p.z = h25At(o.x, o.y); p.st = 2; p.bt = null; brk25Tile(w, p);
 }
 function brk25Stale(w, x0, y0, x1, y1) { // these tiles need a new picture
   if (!t25Ready(w) || GT.w !== w) return; const S = GT.S, z = t25At(w, (x0 + x1) / 2, (y0 + y1) / 2) * T25R.K;
-  for (const t of GT.map.values()) if (t.x25 && (t.tx + 1) * S > x0 && t.tx * S < x1 && (t.ty + 1) * S > y0 - z - 10 && t.ty * S < y1 - z + 10) t.stale = true;
-  if (GT.job && GT.job.t25) GT.job.stale = true;
+  for (const t of GT.map.values()) if (t.x25 && (t.tx + 1) * S > x0 && t.tx * S < x1 && (t.ty + 1) * S > y0 - z - 10 && t.ty * S < y1 - z + 10) { t.stale = true; if (t.x25.gpu) { t.dig = t25Union(t.dig, [x0, y0, x1, y1]); if (t.x25.mk) t.x25.mk.old = true; } } // on the GPU: only this rectangle, with new masks
+  if (GT.job && GT.job.t25) { GT.job.stale = true; if (GT.job.mk) GT.job.mk.old = true; }
 }
 
 /* ---------- trees, toadstools, plants ---------- */
@@ -306,11 +306,11 @@ function brk25Add(w, B, o) { // it stays: stamped into the tiles that show it, o
   o.z = t25At(w, o.x, o.y); o.left = 0; B.done.push(o); if (B.done.length > BRK25.DONE) B.done.shift();
   if (GT.w !== w || !t25Ready(w)) return; const [x0, y0, x1, y1] = brk25Box(o), S = GT.S, P = GT.P;
   for (let ty = Math.floor((y0 - P) / S); ty <= Math.floor((y1 + P) / S); ty++) for (let tx = Math.floor((x0 - P) / S); tx <= Math.floor((x1 + P) / S); tx++) { const key = tx * 100003 + ty, t = GT.map.get(key); if (!t || !t.x25) continue;
-    let q = B.st.get(key); if (!q || q.t !== t || q.cv !== t.cv) { if (q) for (const e of q.it) e.left--; B.st.set(key, q = { t, cv: t.cv, it: [], at: GT.frame }); } q.it.push(o); o.left++; }
+    let q = B.st.get(key); if (!q || q.t !== t || q.cv !== t.x25) { if (q) for (const e of q.it) e.left--; B.st.set(key, q = { t, cv: t.x25, it: [], at: GT.frame }); } q.it.push(o); o.left++; }
 }
 function brk25Stamps(w, B) { // once a frame (brk25Queue)
   let n = 0; for (const [key, q] of B.st) { const t = GT.map.get(key), end = () => { for (const e of q.it) e.left--; B.st.delete(key); };
-    if (t !== q.t || t.cv !== q.cv) { end(); continue; } if (t.stale && GT.frame - q.at < 400) continue; if (n++) continue; // a new picture of that tile will have it
+    if (t !== q.t || t.x25 !== q.cv) { end(); continue; } if (t.stale && GT.frame - q.at < 400) continue; if (n++) continue; // a new picture of that tile will have it
     const g = t.cv.getContext('2d'), k = t.k, x0 = t.tx * GT.S - GT.P, y0 = t.ty * GT.S - GT.P; for (const o of q.it) brk25Stamp(g, o, k, x0, y0); g.setTransform(1, 0, 0, 1, 0, 0); end(); }
 }
 function brk25Stamp(g, o, k, x0, y0) { g.setTransform(k, 0, 0, k / V25.KY, (o.x - x0) * k, (o.y - o.z * T25R.K - y0) * k); brk25DoneDraw(g, o); }
