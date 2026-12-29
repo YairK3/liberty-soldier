@@ -126,7 +126,7 @@ throwRange = function (c) { return armRange0(c) * (armourHas('reach') ? ARM.reac
 gearOn('lethal', p => {
   if (!ARMS.oath || !armourHas('oath') || G.range || G.tut || G.lastHit === 'leaving the mission area') return false;
   ARMS.oath = false; p.hp = ARM.oathHp; p.inv = ARM.oathT; p.bleed = 0;
-  msg('LAST OATH · not yet', '#ff6a5a'); AU.play('shieldbreak'); AU.play('heart'); G.shake = Math.max(G.shake, 10); G.stop = 0.06;
+  msg('LAST OATH · not yet', '#ff6a5a'); AU.play('shieldbreak'); AU.play('heart'); feelShake(10); feelStop(0.06);
   G.booms.push({ x: p.x, y: p.y, r: 90, t: 0, max: 0.6, color: '255,90,70', stun: 1 }); addLight(p.x, p.y, 260, '255,110,80', 0.5, 1.2);
   for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; part(p.x, p.y, Math.cos(a) * 170, Math.sin(a) * 170, 0.5, 3, '#ff7a5a', 0.9); }
   return true;
@@ -156,7 +156,7 @@ function armBraceTick(dt, p) {
 }
 function armReact(p) {
   const S = ARM.shock, n = armShock(p.x, p.y, S.r, { dmg: S.dmg, push: S.push, burn: S.burn, stun: 0.45, stunBig: 0.2 });
-  G.booms.push({ x: p.x, y: p.y, r: S.r, t: 0.03, max: 0.4, color: '255,140,60', stun: 1 }); addLight(p.x, p.y, 320, '255,140,60', 0.3, 1.4); G.shake = Math.max(G.shake, 8);
+  G.booms.push({ x: p.x, y: p.y, r: S.r, t: 0.03, max: 0.4, color: '255,140,60', stun: 1 }); addLight(p.x, p.y, 320, '255,140,60', 0.3, 1.4); feelShake(8);
   for (let i = 0; i < 26; i++) { const a = i / 26 * TAU + rand(-0.1, 0.1), s = rand(220, 420); part(p.x + Math.cos(a) * 16, p.y + Math.sin(a) * 16, Math.cos(a) * s, Math.sin(a) * s, rand(0.25, 0.5), rand(3, 7), i % 3 ? '#ff8a2a' : '#ffd25a', 0.88); }
   AU.play('boom', 0, p.x, p.y); if (typeof recordNoise === 'function') recordNoise(320, p); return n;
 }

@@ -64,7 +64,7 @@ function sdaSlam(p) {
   for (const a of SDA_L) {
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1, big = tdHeavy(a) || a.type === 'spewer';
     if (big) continue; // heavies only feel the head itself
-    if (MELEE_HITS.indexOf(a) < 0) damageAlien(a, SDA_C.shockDmg, dx / d * 80, dy / d * 80, false, 1);
+    if (MEL_LIST.indexOf(a) < 0) damageAlien(a, SDA_C.shockDmg, dx / d * 80, dy / d * 80, false, 1);
     if (a.hp <= 0) continue;
     a.stag = Math.max(a.stag || 0, SDA_C.shockStag); a.atkT = Math.max(a.atkT, a.stag); a.bite = 0; if (a.type === 'hunter' && a.state >= 1) { a.state = 0; a.stT = 1.2; }
     a.vx = dx / d * SDA_C.shockPush; a.vy = dy / d * SDA_C.shockPush;
@@ -72,7 +72,7 @@ function sdaSlam(p) {
   SDA.rings.push({ x, y, t: 0, r: R, rot: Math.random() * TAU });
   for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + rand(-0.15, 0.15), v = rand(110, 190), q = part(x + Math.cos(a) * 12, y + Math.sin(a) * 12, Math.cos(a) * v, Math.sin(a) * v, rand(0.5, 0.9), 7, 'rgba(' + hexRgb(G.world.pal.ground) + ',.5)', 0.9, 16); q.kind = 3; }
   for (let i = 0; i < 9; i++) { const q = part(x, y, rand(-150, 150), rand(-150, 150), 0.9, rand(2, 3.6), G.world.pal.pebble, 0.95); q.kind = 1; q.h = 2; q.vh = rand(90, 190); }
-  G.shake = Math.max(G.shake, 7); AU.play('mechstep', 0, x, y); AU.play('stonehit', 0, x, y); recordNoise(280, p); // it is not a quiet weapon
+  feelShake(7); feelKick(Math.cos(p.ang), Math.sin(p.ang), 5); feelStop(0.05); AU.play('mechstep', 0, x, y); AU.play('stonehit', 0, x, y); recordNoise(280, p); // it is not a quiet weapon
 }
 
 /* ---------- the hatchet out of your hand: SDA.hat = { st: 'air' | 'stuck' | 'ground', x, y, z, ang, t, a } ---------- */
@@ -245,9 +245,10 @@ function sdaHatShape(g) {
 gearOn('swingFlat', p => { // 09-render drawPlayer, in the soldier's frame: true = drawn
   const o = sdaPose(); if (!o) return false; const maul = o.id === 'maul';
   if (!maul && o.full && o.k > 0.35) return true;
+  ctx.save(); if (p.poses && p.poses.melee) ctx.rotate(-p.poses.melee.r); // the shoulders are already turned (04n-melee)
   ctx.save(); ctx.rotate(o.q); const s = o.hold ? 0.8 + 0.2 * o.hold : o.full ? 1.25 - 0.25 * o.k : 1; ctx.translate(maul ? 11 : 13, 0); ctx.scale(s, s * (o.side > 0 || maul ? 1 : -1)); (maul ? sdaMaulShape : sdaHatShape)(ctx); ctx.restore();
   if (!o.hold && !o.full) { const s0 = -1.1 * o.side; sdaArc(0, 0, maul ? 38 : 28, 1, Math.min(s0, o.q), Math.max(s0, o.q), 1 - o.k, maul); }
-  return true;
+  ctx.restore(); return true;
 });
 function sdaHatFly(b) { // it spins flat, 3 turns a second
   const q = (G.t * 20) % TAU;

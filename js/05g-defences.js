@@ -100,7 +100,7 @@ function defFenceStep(F, dt) {
         s.on = false; s.snap = 0.35; const f = 0.4 + 0.6 * s.e / s.max; s.e = 0;
         arsHeavyHit(a, DEF_FN.heavy * f, a.vx * 0.2, a.vy * 0.2);
         if (a.hp > 0 && !a.colo) stunArea(a.x, a.y, 0, 1.4, 1.4, 0.9);
-        defSparks(qx, qy, 16); addLight(qx, qy, 260, '120,255,140', 0.25, 1.2); G.shake = Math.max(G.shake, 3); AU.play('arczap', 0, qx, qy); msg('Tripline torn', '#ff9a3a'); continue;
+        defSparks(qx, qy, 16); addLight(qx, qy, 260, '120,255,140', 0.25, 1.2); feelShake(3); AU.play('arczap', 0, qx, qy); msg('Tripline torn', '#ff9a3a'); continue;
       }
       const hp0 = a.hp + (a.shp || 0);
       if (!(G.t - (a.defCut || -9) < 0.45)) { damageAlien(a, DEF_FN.cut, (qx - a.x) * 4, (qy - a.y) * 4, false); defSparks(qx, qy, 5); AU.play('ping', 0, qx, qy); addLight(qx, qy, 110, '120,255,140', 0.1, 0.8); }

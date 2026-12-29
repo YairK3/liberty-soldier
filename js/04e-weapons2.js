@@ -120,7 +120,7 @@ function w2DropTube(p, t) { // the spent tube goes over the shoulder and stays o
 function w2Fire(p, w, d, dt, held) {
   p.fireT -= dt;
   if (p.reloadT > 0) { w2ReloadTick(p, w, dt); return; }
-  const raw = mouse.down && !mouse.consumed, blocked = G.menu.ready || G.menu.open || (held && !d.oneHand) || p.sprint, trig = raw && !blocked;
+  const raw = mouse.down && !mouse.consumed, blocked = G.menu.ready || G.menu.open || (held && !d.oneHand) || p.sprint, trig = raw && !blocked, shot = gunTrig() && !blocked; // shot: the trigger with its short memory (04n-gun)
   if (!mouse.down) p.trigLock = false;
   if (d.w2 === 'charge') {
     if (w.lock && !raw) w.lock = false;
@@ -130,13 +130,13 @@ function w2Fire(p, w, d, dt, held) {
     if (was < 1 && w.charge >= 1) AU.play('chargewarn');
     if (r === 'fire') w2FireCharge(p, w, d);
   } else if (d.w2 === 'tube') {
-    if (w.spent == null && trig && p.fireT <= 0 && w.ammo > 0) { w.ammo = 0; w2Shot(p, w, d); w.spent = 0.45; }
+    if (w.spent == null && shot && p.fireT <= 0 && w.ammo > 0) { w.ammo = 0; w2Shot(p, w, d); w.spent = 0.45; }
   } else if (d.w2 === 'clip') {
-    if (!trig || p.fireT > 0) return;
+    if (!shot || p.fireT > 0) return;
     if (w.needBolt && w.ammo > 0) { w2StartReload(p, w); return; } // a reload was cut short before the bolt
     if (w.ammo > 0) { w.ammo--; COMBAT.lowMag(w); w2Shot(p, w, d); if (w.ammo === 0 && w.mags > 0) w2StartReload(p, w); }
     else if (w.mags > 0) w2StartReload(p, w);
-    else { AU.play('empty'); p.fireT = 0.3; msg('Out of ammo'); const pw = p.weapons[0]; swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); }
+    else { AU.play('empty'); gunDry(); p.fireT = 0.3; msg('Out of ammo'); const pw = p.weapons[0]; swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); }
   } else if (d.w2 === 'beam') {
     if (w.vent > 0) { beamStep(w, d, dt, false); if (Math.random() < dt * 18) w2Steam(p, 0.6); return; }
     if ((w.heat || 0) >= 1) { w2Overheat(p, w); return; }
@@ -152,17 +152,15 @@ function w2Overheat(p, w) {
 }
 /* a projectile shot (tube and autocannon), with the same feel as the generic weapons */
 function w2Shot(p, w, d) {
-  const mx = p.x + Math.cos(p.ang) * 20, my = p.y + Math.sin(p.ang) * 20, a = p.ang + (Math.random() - 0.5) * d.spread * (injured('arm') ? INJ.armSpread : 1);
+  const mx = p.x + Math.cos(p.ang) * 20, my = p.y + Math.sin(p.ang) * 20, a = p.ang + aimOff(d);
   const b = fireBullet(mx, my, a, d.speed, d.dmg, 0, d.range / d.speed, d.blast, d.color);
   if (b && d.blast) armAt(b, mx, my, d.blast.r + 20, d.range); // bursts at the crosshair (04-entities)
   if (b) { b.pen = d.pen; b.impact = d.impact || 0; b.ipen = d.ipen || 0; b.ff = d.ff == null ? null : d.ff; b.pb = 16; b.src = d.w2 === 'tube' ? 'your own Gavel' : 'your own autocannon'; }
   G.shots++; p.fireT = d.rate;
   muzzleFx(mx, my, p.ang, true, null, muzzleKind(d)); addLight(mx, my, 210, '255,190,110', 0.07, 1.3);
   if (d.backblast) for (let i = 0; i < 8; i++) part(p.x - Math.cos(p.ang) * 14, p.y - Math.sin(p.ang) * 14, -Math.cos(p.ang + rand(-0.5, 0.5)) * 140, -Math.sin(p.ang + rand(-0.5, 0.5)) * 140, 0.6, 7, 'rgba(200,200,200,.6)', 0.9, 16);
-  else { const ea = p.ang + Math.PI / 2 + rand(-0.3, 0.3); brass(p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, ea, 3.64); } // a big brass case
-  G.shake = Math.max(G.shake, d.backblast ? 6 : 3);
-  G.kick.x -= Math.cos(p.ang) * d.recoil; G.kick.y -= Math.sin(p.ang) * d.recoil; G.bloom = Math.min(14, G.bloom + d.recoil * 0.9);
-  const kick = d.backblast ? 120 : 40; p.vx -= Math.cos(p.ang) * kick; p.vy -= Math.sin(p.ang) * kick;
+  else gunBrass(p, w); // a big brass case
+  gunKick(p, w); // 04n-gun
   AU.play(d.sound);
   recordNoise(520 * (hasModule('scramblers', 3) ? 0.7 : 1), p);
 }
@@ -178,8 +176,7 @@ function w2FireCharge(p, w, d) {
   G.shots++; p.fireT = d.rate;
   muzzleFx(mx, my, p.ang, true); addLight(mx, my, 300, '150,235,255', 0.15, 1.6); addLight(mx + ca * L, my + sa * L, 140, '150,235,255', 0.2, 1.2);
   for (let i = 0; i < 14; i++) { const s = Math.random() * L; part(mx + ca * s, my + sa * s, rand(-40, 40), rand(-40, 40), rand(0.2, 0.5), 2, '#bff6ff', 0.85); }
-  G.shake = Math.max(G.shake, 7); G.kick.x -= ca * d.recoil; G.kick.y -= sa * d.recoil; G.bloom = Math.min(14, G.bloom + 9);
-  p.vx -= ca * 150; p.vy -= sa * 150;
+  gunKick(p, w); // 04n-gun
   AU.play('chargefire'); recordNoise(520 * (hasModule('scramblers', 3) ? 0.7 : 1), p);
 }
 /* the heat beam: a hitscan each frame to the first bug (or rock); damage lands in 0.1 s ticks and climbs while the target stays the same */
@@ -201,7 +198,7 @@ function w2Beam(p, w, d, dt) {
   w.tick = (w.tick || 0) - dt;
   if (w.tick <= 0) {
     w.tick = 0.1; G.shots++;
-    if (best) { const hk = damageAlien(best, (d.dmg + (d.dmgMax - d.dmg) * ramp) * 0.1, ca * 60, sa * 60, false, d.pen + (ramp >= 1 ? d.melt : 0)); G.hits++; G.hitMark.t = 0.12; G.hitMark.kill = best.hp <= 0; G.hitMark.kind = hk; if (hk === 'bounce') w.lockT = 0; }
+    if (best) { const hk = damageAlien(best, (d.dmg + (d.dmgMax - d.dmg) * ramp) * 0.1, ca * 60, sa * 60, false, d.pen + (ramp >= 1 ? d.melt : 0)); G.hits++; aimHit(best, hk); if (hk === 'bounce') w.lockT = 0; }
   }
   if (Math.random() < dt * 40) part(x1, y1, rand(-70, 70), rand(-70, 70), rand(0.15, 0.35), 2, Math.random() < 0.5 ? '#ffd27a' : '#ff7a3a', 0.85);
   if (!best && bt < d.range && Math.random() < dt * 8) decal(x1, y1, 5, 'rgba(30,20,15,.35)', 1); // scorches the rock face

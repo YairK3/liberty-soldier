@@ -37,7 +37,7 @@ function vehLauncher(p, c, dt) {
   G.shots++;
   muzzleFx(mx, my, a, true, null, 'b'); addLight(mx, my, 170, '255,190,110', 0.07, V25.on ? 0.4 : 1.1);
   for (let i = 0; i < 3; i++) { const q = part(mx, my, ca * rand(30, 90) + rand(-20, 20), sa * rand(30, 90) + rand(-20, 20), 0.6, 6, 'rgba(200,200,200,.4)', 0.9, 12); q.kind = 3; }
-  G.shake = Math.max(G.shake, 2.5); G.kick.x -= ca * 2; G.kick.y -= sa * 2;
+  gunMount(a, 2, 2.5);
   AU.play('gl'); recordNoise(500 * (hasModule('scramblers', 3) ? 0.7 : 1), c);
   if (c.heat >= 1) vehOverheat(c);
 }
@@ -83,7 +83,7 @@ function skiffZ(c) { return (c.driver ? 3 : 0) + Math.sin(G.t * 4.2 + c.x * 0.00
 function skiffFire(p, c, dt) {
   const g = SKIFF.gun;
   c.fireT -= dt; c.rec = Math.max(0, c.rec - dt * 12);
-  if (c.boosting && !c.boost0) { AU.play('jump', 0, c.x, c.y); G.shake = Math.max(G.shake, 2); } c.boost0 = c.boosting;
+  if (c.boosting && !c.boost0) { AU.play('jump', 0, c.x, c.y); feelShake(2); } c.boost0 = c.boosting;
   if (c.hot > 0) { vehHot(c, dt); return; }
   if (!(mouse.down && !mouse.consumed) || G.menu.ready || G.menu.open || G.termPanel) { if (c.fireT < -0.25) c.heat = Math.max(0, c.heat - g.cool * dt); return; }
   if (c.fireT > 0) return;
@@ -94,7 +94,7 @@ function skiffFire(p, c, dt) {
   if (b) { b.pen = g.pen; b.pb = 34; b.vx += c.vx * 0.3; b.vy += c.vy * 0.3; }
   G.shots++;
   muzzleFx(mx, my, a, false, null, 'b'); addLight(mx, my, 130, '255,210,120', 0.05, V25.on ? 0.4 : 1);
-  G.shake = Math.max(G.shake, 0.8); G.bloom = Math.min(8, G.bloom + 0.4);
+  gunMount(a, 0.5, 0.8); G.bloom = Math.min(8, G.bloom + 0.4);
   AU.play('sentry', 0, mx, my); recordNoise(400 * (hasModule('scramblers', 3) ? 0.7 : 1), c);
   if (c.heat >= 1) vehOverheat(c);
 }
@@ -189,7 +189,7 @@ function hearthBlock(wk, dmg, quiet, sx, sy) {
   if (!hearthShield(wk) || sx == null || /^your/.test(G.hitBy || '')) return dmg;
   const a = Math.atan2(sy - wk.y, sx - wk.x); if (Math.abs(angDiff(wk.torsoA, a)) > HEARTH.sh.arc) return dmg;
   const ab = Math.min(wk.shHp, dmg); wk.shHp -= ab; wk.shT = HEARTH.sh.delay; wk.shHit = 0.15;
-  if (!quiet) { const x = wk.x + Math.cos(a) * 46, y = wk.y + Math.sin(a) * 46; for (let i = 0; i < 5; i++) part(x, y, Math.cos(a + rand(-1, 1)) * rand(80, 200), Math.sin(a + rand(-1, 1)) * rand(80, 200), 0.25, 2, '#fff2b0', 0.85); AU.play('pavise', 0, x, y); G.shake = Math.max(G.shake, 2); }
+  if (!quiet) { const x = wk.x + Math.cos(a) * 46, y = wk.y + Math.sin(a) * 46; for (let i = 0; i < 5; i++) part(x, y, Math.cos(a + rand(-1, 1)) * rand(80, 200), Math.sin(a + rand(-1, 1)) * rand(80, 200), 0.25, 2, '#fff2b0', 0.85); AU.play('pavise', 0, x, y); feelShake(2); }
   if (wk.shHp <= 0) { wk.shHp = 0; wk.shOut = HEARTH.sh.broke; msg('Shield buckled! Back in ' + HEARTH.sh.broke + ' s', '#ff9a3a'); AU.play('pavbreak', 0, wk.x, wk.y); }
   return dmg - ab;
 }
@@ -212,7 +212,7 @@ function hearthGuns(p, wk, dt) {
     if (b) { b.flame = true; b.pen = null; b.pb = 40; }
   }
   addLight(mx, my, 130, '255,140,60', 0.08, 1); part(mx, my, ca * 60, sa * 60, 0.06, 8, '#ffd27a', 0.8);
-  G.shake = Math.max(G.shake, 0.6);
+  feelShake(0.6);
 }
 const HEARTH_HITS = [];
 function hearthShove(wk) {
@@ -227,7 +227,7 @@ function hearthShove(wk) {
     const push = small ? 46 : 16; a.x += dx / l * push; a.y += dy / l * push; pushOut(a, a.r); a.stun = Math.max(a.stun || 0, small ? S.small : S.heavy);
   }
   for (let i = 0; i < 9; i++) { const o = rand(-34, 34), q = part(wk.x + ca * 50 - sa * o, wk.y + sa * 50 + ca * o, ca * rand(80, 200), sa * rand(80, 200), 0.45, 8, 'rgba(170,155,135,.35)', 0.9, 14); q.kind = 3; }
-  G.shake = Math.max(G.shake, HEARTH_HITS.length ? 5 : 2.5); G.kick.x += ca * 3; G.kick.y += sa * 3;
+  feelShake(HEARTH_HITS.length ? 5 : 2.5); feelKick(ca, sa, HEARTH_HITS.length ? 5 : 3); if (HEARTH_HITS.length) feelStop(0.05);
   AU.play(HEARTH_HITS.length ? 'ram' : 'swing', 1, wk.x, wk.y); recordNoise(300, wk);
 }
 function hearthHud(wk) {

@@ -38,6 +38,8 @@ Damage from things that aren't the soldier's own hands: set `G.ally = true` arou
 Never call anything that queries aliens while looping over `NEAR`; collect first, act after.
 Lures: make `q = { x, y, r, life, bite(a) }`, call `gearLureArea(q, R, max)` every half second. All factions follow it.
 
+Feel (docs/feel.md): a gun with its own `gear()` takes its trigger from `gunTrig()`, its scatter from `aimOff(d)`, calls `gunKick(p, w)` after each round and `aimHit(a, kind)` on a hit. Its character can go into `GUN_TUNE[id]` (`brass: false` = no spent case). Mounted guns call `gunMount`. Shake, kick and hitstop only through `feelShake`, `feelKick` and `feelStop`. A melee weapon with `attack` keeps its own rhythm (no combo or lunge), and `MEL.now` is true while a blow deals its damage.
+
 ### Hooks added by the packs (December 2026)
 
 Same rules as above: `gearRun` calls everybody, `gearAny` stops at the first true, `gearMul` multiplies, `gearVal` passes a value through.

@@ -69,7 +69,7 @@ function thwLimpet(n, wide) {
 function thwLimpetPos(b) { const a = b.a; if (!a) return; const q = a.ang + b.off; b.x = a.x + Math.cos(q) * b.d; b.y = a.y + Math.sin(q) * b.d; b.z = (a.z || 0) + Math.min(64, a.r * 0.95) + (a.d.fly ? a.h || 0 : 0); }
 function thwLimpetWork(b, dt) { // one frame of burning
   const L = THW.limp;
-  if (b.a) { const a = b.a, h = a.hp; damageAlien(a, L.dps * dt, 0, 0, true); if (a.hp <= 0 && h > 0) { G.hitMark.t = 0.18; G.hitMark.kill = true; G.hitMark.kind = 'hit'; } return; }
+  if (b.a) { const a = b.a, h = a.hp; damageAlien(a, L.dps * dt, 0, 0, true); if (a.hp <= 0 && h > 0) { aimHit(a, 'hit'); } return; }
   if (b.hole) { if (!b.hole.h.dead && b.t > L.hole) { killHole(b.hole.n, b.hole.h); b.hole = null; } return; }
   b.tick -= dt; if (b.tick > 0) return; b.tick = 0.25; // lying on the ground: a small hot patch, and it eats through whatever is built there
   const T = []; queryAliens(b.x, b.y, b.r + ALIEN_REACH); for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp > 0 && !a.under && !a.d.fly && !(a.emerge > 0) && d2(a.x, a.y, b.x, b.y) < (b.r + a.r * 0.5) ** 2) T.push(a); }
@@ -114,7 +114,7 @@ const THW_KNIFE = {
     if (a) {
       const un = !a.aggro && !a.tut, k0 = G.tdQuiet, dmg = S.dmg * s25Dmg(b, a) * (un ? S.sneak : 1);
       if (un) G.tdQuiet = true; const kind = damageAlien(a, dmg, b.vx * 0.5, b.vy * 0.5, false, S.pen); G.tdQuiet = k0; // a kill from hiding makes no death shriek
-      G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = kind; AU.play('slash', 0, a.x, a.y);
+      G.hits++; aimHit(a, kind); AU.play('slash', 0, a.x, a.y);
       const l = Math.hypot(b.vx, b.vy) || 1; thwDrop(b.x - b.vx / l * 10, b.y - b.vy / l * 10, Math.atan2(b.vy, b.vx));
     } else { const l = Math.hypot(b.vx, b.vy) || 1, o = b.wall ? 9 : 0; thwDrop(b.x - b.vx / l * o, b.y - b.vy / l * o, Math.atan2(b.vy, b.vx)); if (!b.wall) AU.play('step', 0, b.x, b.y); }
     return true;

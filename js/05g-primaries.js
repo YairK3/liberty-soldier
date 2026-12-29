@@ -26,6 +26,7 @@ Object.assign(WEAPONS, {
     stand: 'rifle', noAtt: ['hush', 'quick', 'drum'], gear: gprEmber, gearReload: gprVent, hud: gprEmberHud, cross: gprEmberCross },
 });
 PRIMARIES.push('needle', 'boltgun', 'ember');
+Object.assign(GUN_TUNE, { needle: { brass: false }, boltgun: { brass: false, back: 4, turn: 0.03, w: 16 }, ember: { brass: false } }); // how they kick (04n-gun)
 Object.assign(PRIMARY_DESC, { needle: 'Sticking darts · R sets them off', boltgun: 'Silent · pins small enemies · reusable bolts', ember: 'No magazines · hotter hits harder' });
 Object.assign(UNLOCK_COST, { needle: { c: 8, r: 1 }, boltgun: { c: 8, r: 1 }, ember: { c: 10, r: 2 } });
 
@@ -58,7 +59,7 @@ function gprPop(o) {
   if (!a.colo) { queryAliens(a.x, a.y, R + ALIEN_REACH); for (let i = 0; i < nearN; i++) { const e = G.aliens[NEAR[i]]; if (e !== a && e.hp > 0 && !e.colo && !e.under && !(e.emerge > 0) && d2(e.x, e.y, a.x, a.y) < (R + e.r) * (R + e.r)) near.push(e); } }
   if (a.hp > 0) { // the side the darts sit on counts, so darts in the back count as a hit from behind
     G.attB = true; const k = damageAlien(a, dmg, -cx / l * 260, -cy / l * 260, false, 3); G.attB = false;
-    G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = k;
+    aimHit(a, k);
   }
   for (const e of near) { const dx = e.x - a.x, dy = e.y - a.y, d = Math.hypot(dx, dy) || 1; G.attB = true; damageAlien(e, dmg * GPR.SPL, dx / d * 160, dy / d * 160, false, 2); G.attB = false; }
   const pd = Math.hypot(p.x - a.x, p.y - a.y);
@@ -82,13 +83,13 @@ function gprNeedleHud(p, w, d) {
 }
 
 /* ---------- Quietus: bolts ---------- */
-function gprTrig(p, d, held) { return mouse.down && !mouse.consumed && !(held && !d.oneHand) && !G.menu.ready && !G.menu.open && !p.sprint; }
+function gprTrig(p, d, held) { return gunTrig() && !(held && !d.oneHand) && !G.menu.ready && !G.menu.open && !p.sprint; }
 function gprShoot(p, w, d, dmg, pen) { // one round from the muzzle, with everything every gun does
-  const c = Math.cos(p.ang), s = Math.sin(p.ang), arm = injured('arm');
-  const b = fireBullet(p.x + c * 20, p.y + s * 20, p.ang + (Math.random() - 0.5) * d.spread * (arm ? INJ.armSpread : 1) * gearMul('spread', p, w), d.speed, dmg, 0, d.range / d.speed, null, d.color);
+  const c = Math.cos(p.ang), s = Math.sin(p.ang);
+  const b = fireBullet(p.x + c * 20, p.y + s * 20, p.ang + aimOff(d), d.speed, dmg, 0, d.range / d.speed, null, d.color);
   if (b) { b.pen = pen; b.pb = 16; b.att = p.cur === 0; b.loud = !gunSuppressed(d); }
-  G.shots++; G.shake = Math.max(G.shake, 1.5); G.kick.x -= c * d.recoil; G.kick.y -= s * d.recoil; G.bloom = Math.min(arm ? 20 : 14, G.bloom + d.recoil * (arm ? 1.6 : 0.9) + (arm ? 1.5 : 0));
-  p.vx -= c * 8; p.vy -= s * 8; p.fireT = d.rate; AU.play(d.sound);
+  G.shots++; gunKick(p, w); // 04n-gun
+  p.fireT = d.rate; AU.play(d.sound);
   return b;
 }
 function gprBolt(p, w, d, dt, held) {
@@ -163,7 +164,7 @@ function gprVent(p, w) { // R. Always takes over: there is nothing to reload
   AU.play('vent'); for (let i = 0; i < 4 + h * 6; i++) gprSmoke(p, 0.5 + h * 0.5);
   if (h >= GPR.FLARE) {
     for (let i = 0; i < 18; i++) { const b = fireBullet(p.x + Math.cos(p.ang) * 16, p.y + Math.sin(p.ang) * 16, p.ang + (i / 17 - 0.5) * 1.1 + rand(-0.05, 0.05), rand(330, 460), 6, 0, 0.3, null, '#ff9a3a'); if (b) { b.flame = b.inc = true; b.pen = null; b.pb = 12; b.loud = false; b.att = p.cur === 0; b.src = 'your own fire'; } }
-    AU.play('flameon'); addLight(p.x + Math.cos(p.ang) * 50, p.y + Math.sin(p.ang) * 50, 260, '255,150,60', 0.3, 1.4); G.shake = Math.max(G.shake, 3); recordShot(d.noise, p, d);
+    AU.play('flameon'); addLight(p.x + Math.cos(p.ang) * 50, p.y + Math.sin(p.ang) * 50, 260, '255,150,60', 0.3, 1.4); feelShake(3); recordShot(d.noise, p, d);
   }
   return true;
 }

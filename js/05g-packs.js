@@ -121,7 +121,7 @@ function gpkMissile(p, tgt, side) {
   b.pen = 4; b.impact = R.impact; b.ipen = R.ipen; b.pb = 0; b.src = 'your own Hornet missile';
   ARS.missiles.push({ b, blast, tgt, t: 0 }); G.shots++;
   for (let i = 0; i < 5; i++) { const q = part(x - ca * 14, y - sa * 14, -Math.cos(p.ang + rand(-0.5, 0.5)) * 90, -Math.sin(p.ang + rand(-0.5, 0.5)) * 90, 0.5, 5, 'rgba(200,200,200,.5)', 0.9, 12); q.kind = 3; }
-  muzzleFx(x, y, a0 + off, false, null, 'c'); addLight(x, y, 150, '255,190,110', 0.08, 1.1); G.shake = Math.max(G.shake, 2.5);
+  muzzleFx(x, y, a0 + off, false, null, 'c'); addLight(x, y, 150, '255,190,110', 0.08, 1.1); feelShake(2.5); feelKick(-ca, -sa, 3);
   AU.play('rlaunch', 0, x, y); return b;
 }
 function gpkRackTick(p, k, dt) { // the marks on what the next volley would take

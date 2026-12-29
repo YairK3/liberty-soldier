@@ -22,6 +22,7 @@ Object.assign(WEAPONS, {
   cryo: { name: 'CS-2 Hoarfrost', short: 'HOARFROST', gear: supCryo, hud: supCryoHud, recoil: 0, mag: 70, mags: 3, maxMags: 4, rate: 0.1, dmg: 4.5, spread: 0.27, speed: 430, reload: 2.6, range: 270, sound: 'gas',
     color: '#9fdcff', pen: null, long: 26, gh: 6, flags: 'Freezes small enemies, slows heavies and makes their armour brittle. A heavy blow shatters what is frozen' },
 });
+Object.assign(GUN_TUNE, { harpoon: { brass: false, back: 6, rise: 0.1, w: 11, share: 0.6, push: 60 }, disc: { brass: false, back: 5, rise: 0.12, w: 13, share: 0.5 }, cryo: { brass: false, back: 0.8, turn: 0.01, rise: 0.01, push: 1, shake: 0.5 } }); // how they kick (04n-gun)
 gearCallins([
   { id: 'harpoon', name: 'Tether', code: 'DRLLU', cd: 110, delay: 1.5, kind: 'pod', pod: 'harpoon', icon: 'harpoon', cat: 'weapon', tint: '#4fc3ff', desc: 'Harpoon on a cable. Winches small enemies to your feet, holds a heavy for 6 s. Hold fire to pull yourself to a rock or a heavy.' },
   { id: 'disc', name: 'Skipjack', code: 'DLRDU', cd: 120, delay: 1.5, kind: 'pod', pod: 'disc', icon: 'disc', cat: 'weapon', tint: '#4fc3ff', desc: 'Throws saw discs that bounce off rocks and heavies, harder each time. Face a returning disc to catch it, or it cuts you.' },
@@ -61,7 +62,7 @@ function supReloading(p, w, d, dt) {
   return true;
 }
 function supEmpty(p, w) { if (w.mags > 0) { startReload(); return; } AU.play('empty'); p.fireT = 0.3; const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(pw.ammo + pw.mags > 0 ? 0 : 2); }
-function supMark(a, k) { G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = k; }
+function supMark(a, k) { G.hits++; aimHit(a, k); }
 function supPuff(x, y, h, vx, vy, vh, life, s0, s1, r, g, b, a) { // smoke that works in every view
   if (air25On()) { const q = fx25Puff(x, y, h, vx, vy, vh, life, s0, s1, r, g, b, a); q.drag = 2.4; q.wind = 0.5; q.fout = 0.15; return q; }
   const q = part(x, y + v25Lift(h) * 0.9, vx, vy, life, s0 * 1.2, 'rgba(' + r + ',' + g + ',' + b + ',' + (a * 0.8).toFixed(2) + ')', 0.92, (s1 - s0) / life); q.kind = 3; return q;
@@ -74,12 +75,12 @@ function supHarpoon(p, w, d, dt, held) {
   if (R) { if (trig) R.held += dt; else R.held = 0; return; } // the winch runs in supRopeTick
   if (supReloading(p, w, d, dt) || !trig || p.fireT > 0) return;
   if (w.ammo <= 0) { supEmpty(p, w); return; }
-  const a = p.ang + (Math.random() - 0.5) * (injured('arm') ? INJ.armSpread * 0.02 : 0), mx = p.x + Math.cos(a) * 20, my = p.y + Math.sin(a) * 20;
+  const a = p.ang + aimOff(d) + (Math.random() - 0.5) * (injured('arm') ? INJ.armSpread * 0.02 : 0), mx = p.x + Math.cos(a) * 20, my = p.y + Math.sin(a) * 20;
   const b = fireBullet(mx, my, a, d.speed, d.dmg, 0, d.range / d.speed, null, d.color); if (!b) return;
   w.ammo--; p.fireT = d.rate; G.shots++;
   b.pen = d.pen; b.pb = 16; b.g = SUP_DART;
   SPK.rope = { st: 'fly', b, w, a: null, x: mx, y: my, z: groundZ(mx, my) + 30, ang: a, t: 0, held: 0, block: 0, stuck: 0, reel: false, ref: true, snd: 0, tug: 0 };
-  G.kick.x -= Math.cos(p.ang) * d.recoil; G.kick.y -= Math.sin(p.ang) * d.recoil; G.shake = Math.max(G.shake, 3); G.bloom = Math.min(14, G.bloom + d.recoil * 0.7);
+  gunKick(p, w); // 04n-gun
   recordShot(260, p, d); muzzleFx(mx, my, p.ang, false, null, 'c'); AU.play('tube');
   for (let i = 0; i < 4; i++) supPuff(mx, my, 32, Math.cos(a + rand(-0.4, 0.4)) * 90, Math.sin(a + rand(-0.4, 0.4)) * 90, 8, 0.5, 4, 13, 205, 208, 210, 0.4);
 }
@@ -150,7 +151,7 @@ function supRopeTick(dt) {
 }
 function supRopePull(R, a, p, ux, uy, D, dt) { // a small enemy comes along on its back
   const near = p.r + a.r + 14; a.aggro = true;
-  if (D <= near) { a.stun = Math.max(a.stun || 0, SUP_ROPE.lay); a.vx = a.vy = 0; AU.play('punch', 0, a.x, a.y); G.shake = Math.max(G.shake, 2); supRopeBack(false); return; }
+  if (D <= near + 0.5) { a.stun = Math.max(a.stun || 0, SUP_ROPE.lay); a.vx = a.vy = 0; AU.play('punch', 0, a.x, a.y); feelShake(2); supRopeBack(false); return; }
   const v = Math.min(SUP_ROPE.pull, (D - near) / dt); a.stun = Math.max(a.stun || 0, 0.14); a.vx = -ux * v / 0.85; a.vy = -uy * v / 0.85; a.ang += angDiff(a.ang, Math.atan2(-uy, -ux)) * Math.min(1, dt * 12);
   if (R.last != null) R.stuck = R.last - D < v * dt * 0.25 ? R.stuck + dt : 0; R.last = D;
   if (R.stuck > 0.4) { a.stun = 0.5; a.vx = a.vy = 0; supRopeBack(false); return; }
@@ -230,7 +231,7 @@ function supDiscStep(b, dt) {
     if (p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0 || p.mech || p.car || p.emp) return; // over his head, or off the hull
     b.on = false; b.life = -1;
     const own = p.weapons.includes(g.w);
-    if (own && Math.abs(angDiff(p.ang, Math.atan2(-dy, -dx))) < SUP_DISC.arc) { supDiscGain(g.w); G.kick.x += b.vx * 0.006; G.kick.y += b.vy * 0.006; SPK.caught = G.t; AU.play('pickup'); AU.play('equip'); return; }
+    if (own && Math.abs(angDiff(p.ang, Math.atan2(-dy, -dx))) < SUP_DISC.arc) { supDiscGain(g.w); feelKick(b.vx / 1000, b.vy / 1000, 6); SPK.caught = G.t; AU.play('pickup'); AU.play('equip'); return; }
     hurtPlayer(SUP_DISC.self, false, b.x, b.y, 'your own disc'); AU.play('slash'); supDiscLie(p.x + dx * 0.5, p.y + dy * 0.5, g.w);
   }
 }
@@ -249,7 +250,7 @@ function supCryo(p, w, d, dt, held) {
   if (w.ammo <= 0) { if (p.fireT <= 0) supEmpty(p, w); return; }
   SPK.spray = 0.12; AU.loop('gas', 0.6, p.x, p.y); supSprayFx(p, d, dt);
   if (p.fireT > 0) return;
-  p.fireT += d.rate; if (p.fireT < 0) p.fireT = d.rate; w.ammo--; COMBAT.lowMag(w); recordNoise(150, p);
+  p.fireT += d.rate; if (p.fireT < 0) p.fireT = d.rate; w.ammo--; COMBAT.lowMag(w); gunKick(p, w); w.hot = 0; recordNoise(150, p);
   const ca = Math.cos(p.ang), sa = Math.sin(p.ang), R = d.range, z0 = groundZ(p.x, p.y) + (p.z || 0) + 26, hit = [];
   queryAliens(p.x + ca * R * 0.5, p.y + sa * R * 0.5, R * 0.5 + 40 + ALIEN_REACH);
   for (let n = 0; n < nearN; n++) {
@@ -340,7 +341,7 @@ gearOn('foeSpeed', a => { let m = 1; const R = SPK.rope; if (R && R.a === a && R
 gearOn('foeArmour', (arm, a) => a.supBrit > 0 ? Math.max(0, arm - 1) : arm);
 gearOn('dealt', (a, pen, quiet, dmg) => { // a frozen body under a heavy blow
   if (!(a.supIce > 0) || quiet || !(dmg > 0)) return 1;
-  const p = G.player, melee = MELEE_HITS.includes(a) && p.meleeT > 0 && p.swing > 0.18 && !G.ally;
+  const p = G.player, melee = MEL.now && !G.ally;
   if (!melee && dmg < 60 && !(pen >= 3)) return 1;
   a.supIce = 0; a.supF = 0; a.stun = Math.min(a.stun || 0, 0.4); supBreak(a); SPK.pops.push({ a, x: a.x, y: a.y });
   return Math.max(2.5, 1 + SUP_COLD.shatter / dmg);
