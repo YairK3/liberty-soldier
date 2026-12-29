@@ -24,7 +24,7 @@ const DEF = { braz: [], fences: [], effs: [], holo: new Map() };
 function defBrazierAt(x, y, ang) {
   const D = TURRET_DEF.brazier, am = Math.round(D.ammo * (hasModule('robotics', 2) ? 1.5 : 1) * (hasModule('robotics', 3) ? 1.3 : 1)), lf = D.life * (hasModule('robotics') ? 1.5 : 1);
   const t = { type: 'brazier', x, y, ang: ang || 0, ammo: am, maxAmmo: am, life: lf, maxLife: lf, fireT: 1, target: null, tScore: 0, retarget: 0, losT: 0, ringT: 3, warned: false, on: 0, patchT: 0.5, hot: 0 };
-  t.g = { ang: 0, hit: (b, a) => { if (a.hp > 0 && !a.colo) a.burn = Math.max(a.burn || 0, DEF_BZ.burn); } }; // carried by its flames; ang steers how they are drawn (07p-air25)
+  t.g = { ang: 0, jet: { x, y, z: 40, ang: 0 }, hit: (b, a) => { if (a.hp > 0 && !a.colo) a.burn = Math.max(a.burn || 0, DEF_BZ.burn); } }; // carried by its flames; ang steers how they are drawn (07p-air25)
   DEF.braz.push(t); AU.play('deploy', 0, x, y); return t;
 }
 /* is (x, y) in the flames a brazier throws along ang? pad widens it by a body */
@@ -47,7 +47,7 @@ function defBrazierStep(t, dt) {
   if (!t.target) { t.ang += dt * 0.6; return true; }
   const diff = angDiff(t.ang, Math.atan2(t.target.y - t.y, t.target.x - t.x)); t.ang += clamp(diff, -dt * DEF_BZ.turn, dt * DEF_BZ.turn);
   if (Math.abs(diff) > 0.3) return true;
-  t.on = 0.12; t.hot = Math.min(1, t.hot + dt * 1.6); t.g.ang = t.ang;
+  t.on = 0.12; t.hot = Math.min(1, t.hot + dt * 1.6); t.g.ang = t.g.jet.ang = t.ang; { const m = PL25.ready && PL25.meta['def-brazier'], q = m ? m.muzzle[0] : [26, 0, 40]; t.g.jet.x = t.x + Math.cos(t.ang) * q[0]; t.g.jet.y = t.y + Math.sin(t.ang) * q[0]; t.g.jet.z = q[2]; }
   AU.loop('flame', 0.8, t.x, t.y);
   const rate = DEF_BZ.rate * (hasModule('robotics', 3) ? 0.77 : 1), ca = Math.cos(t.ang), sa = Math.sin(t.ang);
   while (t.fireT <= 0 && t.ammo > 0) {
@@ -160,7 +160,7 @@ gearOn('tick', dt => {
 gearOn('interactLast', () => { const q = defArmed(); if (!q) return false; DEF.effs.splice(DEF.effs.indexOf(q), 1); defBoom(q); return true; });
 gearOn('blocked', (x, y, r) => DEF.braz.some(t => d2(t.x, t.y, x, y) < (r + 19) ** 2) || DEF.fences.some(F => F.posts.some(q => d2(q.x, q.y, x, y) < (r + 8) ** 2)));
 function defMarks() { // minimap and tactical map, wrapped once like the emplacements' marks (05c)
-  if (DEF.marks) return; DEF.marks = true; const mini = objMini, tac = objTactical;
+  if (DEF.marks) return; DEF.marks = true; pl25Shadows('drawDefBrazier', 'drawDefPost', 'drawDefEffigy'); const mini = objMini, tac = objTactical;
   const all = (c, ox, oy, k, s) => {
     c.fillStyle = '#7dff6a'; for (const t of DEF.braz) c.fillRect(ox + t.x * k - s, oy + t.y * k - s, s * 2, s * 2);
     c.lineWidth = s * 0.7; for (const F of DEF.fences) for (const q of F.spans) { c.strokeStyle = q.on ? '#7dff6a' : 'rgba(125,255,106,.3)'; c.beginPath(); c.moveTo(ox + q.a.x * k, oy + q.a.y * k); c.lineTo(ox + q.b.x * k, oy + q.b.y * k); c.stroke(); }
@@ -176,7 +176,7 @@ gearOn('lights', (L, E, vis) => {
   }
   for (const F of DEF.fences) if (vis(F.x, F.y, 260)) for (const s of F.spans) { const k = defGlowK(s); if (k <= 0) continue;
     for (let i = 0; i <= 3; i++) { const x = lerp(s.a.x, s.b.x, i / 3), y = lerp(s.a.y, s.b.y, i / 3), up = V25.on ? v25Lift(21) : -12; L(x, y, 55, '110,255,130', 0.3 * k); E(x, y + up, 20, '110,255,130', 0.16 * k + (s.hit > 0 ? 0.2 : 0)); } }
-  for (const q of DEF.effs) if (vis(q.x, q.y, 200)) { const k = q.up * defFlick(q); L(q.x, q.y, 150, '90,170,255', 0.65 * k); E(q.x, q.y + (V25.on ? v25Lift(30) : 0), 34, '90,170,255', 0.28 * k); }
+  for (const q of DEF.effs) if (vis(q.x, q.y, 200)) { const k = q.up * defFlick(q); L(q.x, q.y, 150, '90,170,255', 0.65 * k); E(q.x, q.y + (V25.on ? v25Lift(30) : 0), 34, '80,150,255', 0.14 * k); }
 });
 gearOn('ground', vis => {
   for (const t of DEF.braz) if (vis(t.x, t.y, 60)) v25Put(drawDefBrazier, t);
@@ -261,7 +261,7 @@ function defHoloCell(im, c, key) {
   const M = DEF.holo; let cv = M.get(key); if (cv) return cv; if (M.size > 90) M.clear();
   const w = Math.max(1, Math.ceil(c[2])), h = Math.max(1, Math.ceil(c[3])); cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), src = () => g.drawImage(im, c[0], c[1], c[2], c[3], 0, 0, w, h);
   src(); g.globalCompositeOperation = 'color'; g.fillStyle = '#1f8dff'; g.fillRect(0, 0, w, h);
-  g.globalCompositeOperation = 'color-dodge'; g.fillStyle = '#5f8fae'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'screen'; g.fillStyle = '#0c3566'; g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = '#8fc4ff'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#04182e'; g.fillRect(0, 0, w, h);
   g.globalCompositeOperation = 'destination-in'; src(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.42)'; for (let y = (c[1] | 0) % 5; y < h; y += 5) g.fillRect(0, y, w, 1.6);
   M.set(key, cv); return cv;
 }
@@ -275,13 +275,13 @@ function pl25DefEffigy(q) {
   pl25Begin(q.x, q.y, 0); P.ga = 0.95 * defFlick(q); pl25Cell('def-puck', Math.round(pa / Math.PI * 16) % 16, 0, 0, 0);
   if (!P.shade) {
     const k = q.up * defFlick(q), go = ctx.globalCompositeOperation, ga = ctx.globalAlpha, KZ = V25.KZ, g = ctx.createLinearGradient(0, -8 * KZ, 0, -62 * KZ); // the cone of light he stands in
-    g.addColorStop(0, 'rgba(110,190,255,' + 0.42 * k + ')'); g.addColorStop(1, 'rgba(110,190,255,0)'); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-5, -8 * KZ); ctx.lineTo(5, -8 * KZ); ctx.lineTo(19, -62 * KZ); ctx.lineTo(-19, -62 * KZ); ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = go;
+    g.addColorStop(0, 'rgba(80,160,255,' + 0.16 * k + ')'); g.addColorStop(1, 'rgba(110,190,255,0)'); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-5, -8 * KZ); ctx.lineTo(5, -8 * KZ); ctx.lineTo(19, -62 * KZ); ctx.lineTo(-19, -62 * KZ); ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = go;
     if (pl25Ok(body, gun, legs)) {
       const F = q.moving ? Math.floor(q.ph * 8) % 8 : 0, li = F * 16 + pl25Yaw(q.face, 16), dz = 8 + Math.sin(G.t * 2.6 + q.seed) * 0.8, gl = Math.sin(G.t * 13 + q.seed) * Math.sin(G.t * 3.1 + q.seed) > 0.82 || q.hitT > 0 ? rand(-3, 3) : 0; // now and then the picture slips sideways
       const all = () => { const hang = () => { if (pl25Ok('kit-cape1')) defHolo25(q, 'kit-cape1', i, dz); if (pl25Ok('kit-pack-field')) defHolo25(q, 'kit-pack-field', i, dz); }; if (sa > 0.05) hang(); defHolo25(q, legs, li, dz); defHolo25(q, body, i, dz); defHolo25(q, gun, i, dz); if (sa <= 0.05) hang(); };
-      ctx.save(); ctx.translate(gl, 0); ctx.globalAlpha = ga * 0.8 * k; all(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * (0.42 + (q.hitT > 0 ? 0.5 : 0)) * k; all(); ctx.restore();
+      ctx.save(); ctx.translate(gl, 0); ctx.globalAlpha = ga * 0.88 * k; all(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * (0.14 + (q.hitT > 0 ? 0.35 : 0)) * k; all(); ctx.restore();
     }
-    pl25Lamp(0, P.meta['def-puck'].lens, '120,200,255', 15, 0.8 * k);
+    pl25Lamp(0, P.meta['def-puck'].lens, '90,170,255', 11, 0.6 * k);
   }
   pl25End(); if (!P.shade) defEffBar(q, q.y + mc25Up(q.x, q.y, 78));
 }
@@ -301,4 +301,3 @@ function drawDefEffigy(q) {
   else { ctx.rotate(i / 32 * TAU); ctx.globalAlpha = 0.7 * k; ctx.fillStyle = '#3f9dff'; ctx.beginPath(); ctx.ellipse(-3, 0, 11, 15, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#bfe4ff'; ctx.beginPath(); ctx.arc(2, 0, 7, 0, TAU); ctx.fill(); ctx.fillRect(4, 6, 24, 3); }
   ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; defEffBar(q, q.y - 36);
 }
-pl25Shadows('drawDefBrazier', 'drawDefPost', 'drawDefEffigy');

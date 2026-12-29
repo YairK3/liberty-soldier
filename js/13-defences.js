@@ -10,7 +10,7 @@ Object.assign(SM_TRAIT_X, { brazier: ['Automated', 'Incendiary', 'Ignores armour
 { const at = (id, after, ...ids) => { const s = SM_DEPTS.find(d => d.id === id).strat, i = s.indexOf(after); s.splice(i < 0 ? s.length : i + 1, 0, ...ids); }; at('rob', 'rsentry', 'brazier'); at('rob', 'stormrod', 'tripfence', 'effigy'); }
 
 (() => {
-  const A = MENU_ART, K = A.sceneKit, { spr, sprGlow, rng, cl, sm, bug, soldier, blast, flames, smokePuff } = K, TAU = Math.PI * 2;
+  const A = MENU_ART, K = A.sceneKit, { spr, sprGlow, rng, cl, sm, bug, soldier, blast, smokePuff } = K, TAU = Math.PI * 2;
   /* icons for the ship terminal: B body, S shade, H highlight, K ink, W white-hot */
   const R = (x, y, w, h, f = 'B', rx = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}"/>`, P = (d, f = 'B') => `<path d="${d}" fill="${f}"/>`, C = (x, y, r, f = 'B') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
   Object.assign(A.ICONS, {
@@ -29,6 +29,12 @@ Object.assign(SM_TRAIT_X, { brazier: ['Automated', 'Incendiary', 'Ignores armour
   const poly = (g, f, ...p) => { g.fillStyle = f; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
   const after = (T, te, p) => (((T - te) % p) + p) % p;
 
+  function fire(g, x0, x1, y, hgt, t, k, seed) { // low flames that fade out at both ends
+    if (k <= 0.01) return; const r = rng(seed), n = Math.max(8, (x1 - x0) / 2.6 | 0), go = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) { const u = r(), per = 0.45 + r() * 0.5, ph = (t / per + r()) % 1, mid = 1 - Math.pow(Math.abs(u * 2 - 1), 2.4), H = hgt * (0.35 + 0.75 * mid) * k, x = x0 + u * (x1 - x0) + Math.sin(t * 5 + i) * 3 * ph, sz = (4 + 7 * r()) * (1.15 - 0.75 * ph) * (0.7 + 0.5 * mid);
+      g.save(); g.translate(x, y - 2 - ph * H); g.scale(1, 1.75); spr(g, sprGlow(ph < 0.22 ? '255,222,140' : ph < 0.6 ? '255,136,42' : '214,60,18'), 0, 0, sz, k * (0.35 + 0.4 * mid) * Math.min(1, (1 - ph) * 1.7)); g.restore(); }
+    g.globalCompositeOperation = go;
+  }
   function brazier(g, x, y, s, hot) {
     g.save(); g.translate(x, y); g.scale(s, s); shade(g, 0, 0, 34, 0.5); g.lineCap = 'round'; g.lineJoin = 'round';
     for (const [k, c] of [[4.6, '#0c0f12'], [2.6, '#333a35'], [0.8, '#6d7560']]) { g.strokeStyle = c; g.lineWidth = k; g.beginPath(); for (const d of [-1, 0.15, 1]) { g.moveTo(d * 3, -20); g.lineTo(d * 14, -13); g.lineTo(d * 21, -1.5); } g.stroke(); }
@@ -48,9 +54,9 @@ Object.assign(SM_TRAIT_X, { brazier: ['Automated', 'Incendiary', 'Ignores armour
       const hitT = 1.45 + d, X = w * fx, v = 46, a = T - hitT; if (a > 2.6) continue;
       const px = a < 0 ? X - a * v : X - 16 * (1 - Math.exp(-a * 3)); if (px > w + 60) continue; shade(g, px, y + 1, 22 * bs, 0.45 * cl((2.6 - a) / 0.5));
       g.save(); g.globalAlpha = cl((2.6 - a) / 0.5); if (a > 0.7) { g.translate(px, y); g.scale(1, 1 - 0.3 * sm((a - 0.7) / 0.4)); g.translate(-px, -y); } bug(g, px, y, bs, a < 0.8 ? T * 9 + d * 7 : 2, -1, a > 0.35 ? '#0a0605' : '#140d09', a < 0.7 && 'rgba(200,255,90,.9)'); g.restore();
-      if (a > 0) flames(g, px - 17 * bs, px + 17 * bs, y, 30 * bs, t + d, cl(a / 0.25) * cl((2.5 - a) / 0.9), 11 + d * 9 | 0);
+      if (a > 0) fire(g, px - 17 * bs, px + 17 * bs, y, 30 * bs, t + d, cl(a / 0.25) * cl((2.5 - a) / 0.9), 11 + d * 9 | 0);
     }
-    flames(g, w * 0.46, w * 0.74, 222, 24, t, on * 0.7 + 0.5 * cl((T - 1.8) / 0.4) * cl((5 - T) / 0.9) * (1 - on), 5); pool(g, w * 0.5, 224, w * 0.4, '255,120,40', 0.5 * on);
+    fire(g, w * 0.46, w * 0.74, 222, 24, t, on * 0.7 + 0.5 * cl((T - 1.8) / 0.4) * cl((5 - T) / 0.9) * (1 - on), 5); pool(g, w * 0.5, 224, w * 0.4, '255,120,40', 0.5 * on);
     const [mx, my] = brazier(g, x, GR, s, on);
     if (on > 0.01) { // the jet: puffs that widen and cool from white to red as they fly
       const N = 46, go = g.globalCompositeOperation; for (let i = 0; i < N; i++) { const r = rng(i * 7 + 3), sd = r() * 2 - 1, k = ((t * 1.9 + i / N) % 1), sp = 5 + 27 * Math.pow(k, 0.8) * 1.05, px = mx + k * reach, py = my + sd * k * 34 + k * k * 34 - 6 * Math.sin(k * 3);
@@ -91,7 +97,7 @@ Object.assign(SM_TRAIT_X, { brazier: ['Automated', 'Incendiary', 'Ignores armour
     soldier(g, w * 0.13, 224, 2.05, -0.02);
     const B = [[1, 203, 1.35, 1.6, 30], [1, 214, 1.6, 2.0, 44], [1, 223, 1.85, 2.5, 34], [-1, 205, 1.4, 1.9, -36], [-1, 222, 1.8, 2.7, -42]]; // side, lane, size, arrival, stop
     const swarm = back => { for (const [sd, by, bs, ta, stop] of B) { if ((by < y) !== back) continue; const away = Math.max(0, ta - T) * 105; let px = X + stop * 1.15 + sd * away, py = by, al = 1, rot = 0; if (sd < 0 && px < w * 0.2) continue;
-      if (a > 0) { const k = cl(a / 0.6), d = Math.sign(stop); px += d * 95 * (1 - (1 - k) * (1 - k)); py -= 70 * 4 * k * (1 - k) * 0.5; rot = d * k * 3.1; al = cl((1.25 - a) / 0.4); if (al <= 0) continue; } if (px > w + 60) continue;
+      if (a > 0) { const k = cl(a / 0.6), d = Math.sign(stop); px += d * 95 * (1 - (1 - k) * (1 - k)); py -= 70 * 4 * k * (1 - k) * 0.5; rot = d * k * (2.4 + (by % 5) * 0.5); py -= (by % 7) * 6 * Math.sin(k * 3.1); al = cl((1.25 - a) / 0.4); if (al <= 0) continue; } if (px > w + 60) continue;
       const lunge = T > ta && a < 0 ? Math.max(0, Math.sin((T - ta) * 8 + by)) * 7 : 0; shade(g, px, by + 1, 20 * bs, 0.45 * al); g.save(); g.globalAlpha = al; g.translate(px - sd * lunge, py - 9 * bs); g.rotate(rot); bug(g, 0, 9 * bs, bs, T * (T < ta ? 11 : 5) + by, -sd, '#140d09', 'rgba(200,255,90,.9)'); g.restore(); } };
     swarm(true);
     if (a < 0) { const low = cl((T - 3) / 1.1), fl = on * (0.86 + 0.14 * Math.sin(t * 21)) * (1 - 0.45 * low * (Math.sin(t * 47) > 0 ? 1 : 0)), slip = low > 0 ? Math.sin(t * 71) * 4 * low : Math.sin(t * 13) * Math.sin(t * 3.1) > 0.8 ? 3 : 0;
