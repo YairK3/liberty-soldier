@@ -57,7 +57,7 @@ for (const view of ['25d', 'top']) {
     const r = await page.evaluate(async src => {
       try { (0, eval)('(' + src + ')')(); } catch (e) { return { err: e.message }; }
       settle(90); await shots(4); settle(4); await shots(10);
-      return { txt: WL.near.map(q => q.txt), panels: MRK.list.filter(t => t.mode === 1 && t.a > 0.9 && t !== MRK.prim && navWalled(t.px - t.R, t.py - t.R, t.px + t.R, t.py + t.R)).map(t => t.kind), prim: MRK.prim && MRK.prim.name };
+      return { txt: WL.near.map(q => q.txt), panels: MRK.list.filter(t => t.mode === 1 && t.a > 0.9 && t !== MRK.prim && navCovered(t.px - t.R, t.py - t.R, t.px + t.R, t.py + t.R)).map(t => t.kind), prim: MRK.prim && MRK.prim.name };
     }, fn.toString());
     if (out) await writeFile(out + '/' + view + '-' + name + '.jpg', await page.screenshot({ type: 'jpeg', quality: 80 }));
     const hit = !r.err && r.txt.find(t => new RegExp(want).test(t) && (!use || t.includes('[')));
