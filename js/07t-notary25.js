@@ -25,14 +25,14 @@ function ntSunk(i, dx, dy, sink, k) {
 function ntDepth(a) { return 9 + (NT.BLOWS - a.stT / NT.PLANT * NT.BLOWS | 0) * 3.6; } // deeper with every blow
 function notary25(a) {
   const U = TI25_U.notary, P = PL25, M = P.meta, k0 = a.r / U.r0, L = ti25Gait(a, U), z = ti25Lift(a), rise = !a.dropIn && a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1, k = k0 * (0.6 + 0.4 * rise), J = bugJolt(a, a.r), st = a.state;
-  const i = pl25Yaw(a.ang + J.r * 0.5, 32), an = i / 32 * TAU, ca = Math.cos(an), sa = Math.sin(an), pose = ntPose(a), m = M['nt-legs'], f = L.mv < 0.3 ? m.stand : ((Math.round(L.dist / m.step * m.frames / 2) % m.frames) + m.frames) % m.frames;
+  const i = pl25Yaw(a.ang + J.r * 0.5, 24), an = i / 24 * TAU, ca = Math.cos(an), sa = Math.sin(an), pose = ntPose(a), m = M['nt-legs'], f = L.mv < 0.3 ? m.stand : ((Math.round(L.dist / m.step * m.frames / 2) % m.frames) + m.frames) % m.frames;
   if (ti25Fall(a) > 1 && !P.shade) ti25Jet(a.x, a.y + mc25Up(a.x, a.y, z), a.r);
   pl25Begin(a.x, a.y, z); P.a *= rise; P.fl = Math.min(0.75, (a.flash || 0) * 8); P.ga = 0.85;
   const lean = pose === 3 ? 1.6 * k : pose === 1 ? -1.2 * k : 0, bob = (m.bob[f] || 0) * k - (pose === 3 ? 1.4 * k : 0), bx = J.x + ca * lean, by = J.y + sa * lean, s = st === 1 && a.spot, far = s && s.y < a.y;
   if (far) ntSunk(pl25Yaw(s.ang, 8), s.x - a.x, s.y - a.y, ntDepth(a), 1);
   P.z = z + bob; pl25Cell('nt-body', i, bx, by, 0, null, k); P.z = z; pl25Cell('nt-legs', f * m.yaws + pl25Yaw(L.a, m.yaws), J.x * 0.4, J.y * 0.4, 0, null, k);
   if (s && !far) { const fl = P.fl; P.fl = 0; ntSunk(pl25Yaw(s.ang, 8), s.x - a.x, s.y - a.y, ntDepth(a), 1); P.fl = fl; }
-  P.z = z + bob; pl25Cell('nt-crane', pose * 32 + i, bx, by, 0, null, k);
+  P.z = z + bob; pl25Cell('nt-crane', pose * 24 + i, bx, by, 0, null, k);
   if (!P.shade) {
     P.fl = 0; const t = NT_TIP[pose], fk = 0.7 + 0.3 * Math.sin(G.t * 37 + a.leg * 9); pl25Lamp(an, [t[0] * k, t[1] * k, t[2] * k], '150,205,255', (st === 3 ? 13 : 6) * k, fk); // the torch's pilot flame
     if (st === 4) pl25Lamp(an, [20.4 * k, 0, 32 * k], '255,50,30', 11 * k, 0.6 + 0.3 * Math.sin(G.t * 30));
@@ -72,11 +72,11 @@ function ntCell(name, i, n, ang, x, y, k, sh, white) {
 function ntDraw(a) {
   if (!ntTop('ntt-body', 'ntt-legs', 'ntt-crane', 'ntt-writ')) return false;
   const L = ti25Gait(a, TI25_U.notary), J = bugJolt(a, a.r), drop = a.dropIn && a.emerge > 0, h = drop ? a.emerge / 0.55 * 220 : 0, k = a.r / 14 * (!drop && a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1) * (1 + h / 600), m = NTT.at['ntt-legs'].meta, pose = ntPose(a);
-  const f = L.mv < 0.3 ? m.stand : ((Math.round(L.dist / m.step * m.frames / 2) % m.frames) + m.frames) % m.frames, li = f * m.yaws + pl25Yaw(L.a, m.yaws), i = pl25Yaw(a.ang, 32), x = a.x + J.x, y = a.y + J.y - h, sx = a.x + h * 0.4, sy = a.y + h * 0.6, ga = ctx.globalAlpha;
+  const f = L.mv < 0.3 ? m.stand : ((Math.round(L.dist / m.step * m.frames / 2) % m.frames) + m.frames) % m.frames, li = f * m.yaws + pl25Yaw(L.a, m.yaws), i = pl25Yaw(a.ang, 24), x = a.x + J.x, y = a.y + J.y - h, sx = a.x + h * 0.4, sy = a.y + h * 0.6, ga = ctx.globalAlpha;
   ctx.globalAlpha = ga * Math.max(0.3, 1 - h / 320); ntCell('ntt-legs', li, 16, L.a, sx, sy, k, 1); ctx.globalAlpha = ga;
   if (a.state === 1 && a.spot) { const s = a.spot; ntCell('ntt-writ', pl25Yaw(s.ang, 8), 8, s.ang, s.x, s.y, 1, 1); ntCell('ntt-writ', pl25Yaw(s.ang, 8), 8, s.ang, s.x, s.y, 1.1 - 0.02 * ntDepth(a) / 4); }
   const ln = pose === 3 ? 1.6 * k : pose === 1 ? -1.2 * k : 0, bx = x + Math.cos(a.ang) * ln, by = y + Math.sin(a.ang) * ln;
-  ntCell('ntt-body', i, 32, a.ang, bx, by, k, 0, a.flash); ntCell('ntt-legs', li, 16, L.a, x, y, k, 0, a.flash); ntCell('ntt-crane', pose * 32 + i, 32, a.ang, bx, by, k, 0, a.flash);
+  ntCell('ntt-body', i, 24, a.ang, bx, by, k, 0, a.flash); ntCell('ntt-legs', li, 16, L.a, x, y, k, 0, a.flash); ntCell('ntt-crane', pose * 24 + i, 24, a.ang, bx, by, k, 0, a.flash);
   const t = NT_TIP[pose], c = Math.cos(a.ang), s = Math.sin(a.ang); ntLamp(bx + (t[0] * c - t[1] * s) * k, by + (t[0] * s + t[1] * c) * k, 0, a.state === 3 ? 13 : 6, '150,205,255', 0.7 + 0.3 * Math.sin(G.t * 37 + a.leg * 9)); ntLamp(bx + 20 * c * k, by + 20 * s * k, 0, a.state === 4 ? 12 : 6, '255,60,40', 0.8);
   if (a.burn > 0 || a.slow > 0) ntLamp(a.x, a.y - h, 0, a.r * 2, a.burn > 0 ? '255,120,30' : '120,220,70', a.burn > 0 ? 0.5 + 0.2 * Math.sin(G.t * 25) : 0.3);
   if (a.calling > 0) bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff5a48'); if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y - h, a.r + 5, 0, TAU); ctx.stroke(); }
