@@ -1156,12 +1156,13 @@ function updateAliens(dt) {
     queryAliens(a.x, a.y, a.r + 30);
     for (let n = 0; n < nearN; n++) {
       const j = NEAR[n]; if (j === i) continue;
-      const b = A[j]; if (b.hp <= 0 || !a.d.fly !== !b.d.fly || a.under || b.under || b.air) continue; // flyers only shove flyers, tunnellers nobody
-      const sx = a.x - b.x, sy = a.y - b.y, rr = a.r + b.r;
-      const dd = sx * sx + sy * sy;
+      const b = A[j], sx = a.x - b.x, sy = a.y - b.y, rr = a.r + b.r;
+      const dd = sx * sx + sy * sy, r7 = rr + 7;
+      if (dd >= r7 * r7) continue; // most of the cell's units are out of touch: nothing else to look up
+      if (b.hp <= 0 || !a.d.fly !== !b.d.fly || a.under || b.under || b.air) continue; // flyers only shove flyers, tunnellers nobody
       if (ground && dd <= 0.01) {
         a.y += i < j ? -1 : 1;
-      } else if (ground && !committed && dd >= rr * rr && dd < (rr + 7) ** 2) {
+      } else if (ground && !committed && dd >= rr * rr) {
         const spread = (rr + 7 - Math.sqrt(dd)) * .035 / rr;
         a.x += sx * spread; a.y += sy * spread;
       } else if (dd < rr * rr && dd > 0.01) {
