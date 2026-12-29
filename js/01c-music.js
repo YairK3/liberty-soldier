@@ -110,7 +110,7 @@ const MUSIC = (() => {
     const s = MUSIC_SETS[name], p = { name, t0: T, beat: 60 / s.bpm, bar: s.beats * 60 / s.bpm, out: ctx.createGain(), gains: {}, state: null };
     p.out.connect(air);
     const lv = level(s, state); for (const t of s.stems) { const g = p.gains[t] = ctx.createGain(); g.gain.value = lv[t] || 0; g.connect(p.out); }
-    p.state = state; voices(p, c, T); SEEN[name] = (c.i + 1) % s.sections.length; return p;
+    p.state = state; voices(p, c, T); SEEN[name] = s.first ? 0 : (c.i + 1) % s.sections.length; return p;
   }
   function leave(T, tau) { // let the running set go
     if (!P) return; const p = P; P = null;

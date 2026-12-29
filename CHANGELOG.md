@@ -1,6 +1,9 @@
 # Changelog
 
 ## 2026-12-29 · Sound and music, part 1
+- More new music: a theme for the ship before the drop, a rising score for the extraction countdown, one for each final boss, and short pieces for landing, a finished objective, a boss waking or falling, winning and losing.
+- Planets have their own voice, made from field recordings: insects and calls on hive worlds, wind and creaking stone on ash worlds, wind and cracking ice on frost worlds, different by day and by night. Storms, rain, thunder, nests, fabricators, lava and acid can all be heard, and grow louder as you come near.
+- Every enemy has its own sounds, with several takes each: warnings before it attacks, steps, voices, pain and different deaths. Swarms sound like a crowd, the Tithe like machines.
 - New music, made for the game: an orchestral score for the Swarm front and a machine-like one for the Tithe front. It follows the fight: quiet while nobody hunts you, a pulse when something gets suspicious, full drums and brass when a big wave or a heavy arrives, and back to quiet when it is over. It keeps playing softly on the pause screen.
 - New mix: fights are much louder and clearer than quiet walks. Blasts push the music back for a moment, warnings cut through, far explosions arrive late and dull, sounds come from the right direction, and trenches and bases echo. When too much happens at once, the least important sounds give way.
 

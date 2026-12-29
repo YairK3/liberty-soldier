@@ -7,7 +7,7 @@ Object.assign(MUSIC_SETS, {
     dir: 'sounds/music/menu/', sections: ['a', 'b', 'c', 'd'], stems: ['mix'],
     levels: { calm: { mix: 1 } },
   },
-  extract: { // 30.0 s a section, so the 60 s countdown is a + b; the Oath comes in with `last`
+  extract: { first: true, /* always from section a: the countdown is a + b */ // 30.0 s a section, so the 60 s countdown is a + b; the Oath comes in with `last`
     bpm: 144, beats: 4, bars: 18, key: 'D minor / F major',
     dir: 'sounds/music/extract/', sections: ['a', 'b'], stems: ['pulse', 'strings', 'brass', 'theme', 'drums'],
     levels: {
