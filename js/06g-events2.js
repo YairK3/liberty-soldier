@@ -57,7 +57,7 @@ function evtFree(e) { // drop the event's own siege targets
 /* ---------- a pilot to reach and to hold for ---------- */
 const PILOT = { near: 120, wait: 34, hp: 420 };
 evtAdd({
-  id: 'pilot', name: 'SHOT-DOWN PILOT', card: 'PILOT DOWN', col: '#8fdcff', icon: 'evpilot', min: 2, sheets: ['prop-wreck', 'obj-lifter', 'obj-colonist'],
+  id: 'pilot', name: 'SHOT-DOWN PILOT', card: 'PILOT DOWN', col: '#8fdcff', icon: 'evpilot', min: 2, can: w => w.main !== 'boss', sheets: ['prop-wreck', 'obj-lifter', 'obj-colonist'],
   pick(e) {
     for (let k = 0; k < 12; k++) {
       const s = evtSpot(850, 1700, { pad: 62 }); if (!s) return false;
@@ -284,7 +284,9 @@ evtAdd({
     if (e.go > 0) { e.go -= dt; return; }
     e.next -= dt; if (e.next <= 0 && e.left > 0) {
       e.next = 0.5; for (let i = 0; i < 3 && e.left > 0; i++) {
-        e.left--; const v = rand(-1, 1) * L.half * 0.85, x = L.x0 - sa * v + ca * rand(-20, 20), y = L.y0 + ca * v + sa * rand(-20, 20); if (!freeSpot(x, y, 18) || inView(x, y, 30)) continue;
+        e.left--; const v = rand(-1, 1) * L.half * 0.85; let x = 0, y = 0, k = 0;
+        for (; k < 10; k++) { const u = rand(-20, 20) - k * 90; x = L.x0 - sa * v + ca * u; y = L.y0 + ca * v + sa * u; if (freeSpot(x, y, 18) && !inView(x, y, 30)) break; } // farther back while the start is in sight
+        if (k === 10) continue;
         const a = spawnAlien(e.left % 9 === 4 ? 'spitter' : 'skitter', x, y, false, true); if (!a) continue;
         a.emerge = 0; a.shield = false; a.front = undefined; a.ev = e; a.lane = v; a.ang = L.ang; e.out.push(a);
       }
@@ -303,7 +305,8 @@ evtAdd({
       if (Math.random() < dt * 2.2 && inView(a.x, a.y, 20)) { const q = part(a.x - ca * 12, a.y - sa * 12, rand(-14, 14), rand(-14, 6), rand(0.8, 1.4), rand(7, 12), 'rgba(' + hexRgb(G.world.pal.ground) + ',.35)', 0.96, 14); q.kind = 3; }
     }
     if (near && e.boom <= 0) { e.boom = 2.4; AU.play('rumble'); G.shake = Math.max(G.shake, 1.6); }
-    if (!e.left && !e.out.length) this.done(e); else if (!e.left && e.t > 25 && !e.out.some(a => !a.mad)) e.t = 25; // only the angry ones are left
+    if (!e.left && (!e.out.length || (e.n >= 3 && e.t < 0.3))) this.done(e); // whoever is still angry then keeps fighting, the hunt is paid
+    else if (!e.left && e.t > 25 && !e.out.some(a => !a.mad)) e.t = 25; // only the angry ones are left
   },
   done(e) { const c = Math.min(8, Math.floor(e.n / 3)); if (c) evtPay(c, e.n >= 18 ? 1 : 0); evtEnd(c ? 'won' : 'late', c ? 'Herd hunted: ' + e.n + ' killed, ' + c + ' samples' + (e.n >= 18 ? ', 1 rare' : '') : 'The herd has moved on'); },
   kill(e, a) { if (a.ev === e) e.n++; },

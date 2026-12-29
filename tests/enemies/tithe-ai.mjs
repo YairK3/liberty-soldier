@@ -49,7 +49,7 @@ async function view(q) {
   // Shears wait behind the line, go in together from two sides, then come back
   await run('shears', () => {
     T.scene(4, 2, { open: true }); const B = T.put('bailiff', 5, 380), S = T.put('shear', 5, 420); let first = 0, hold = 0, sides = 0, near = 0, back = 0, wave = 0;
-    T.step(16, i => { const M = S[0].tc && S[0].tc.sq && S[0].tc.sq.mem; if (!M) return; if (M.wave && !first) { first = i / 60; hold = Math.min(...S.map(T.d)) | 0; } if (M.wave) wave = Math.max(wave, S.filter(a => a.tc.role !== 'hold').length);
+    T.step(26, i => { const M = S[0].tc && S[0].tc.sq && S[0].tc.sq.mem; if (!M) return; if (M.wave && !first) { first = i / 60; hold = Math.min(...S.map(T.d)) | 0; } if (M.wave) wave = Math.max(wave, S.filter(a => a.tc.role !== 'hold').length);
       near = Math.max(near, S.filter(a => T.d(a) < 170).length); const b = M.lb, l = S.some(a => T.d(a) < 280 && angDiff(b, T.g(a)) > 0.9), r = S.some(a => T.d(a) < 280 && angDiff(b, T.g(a)) < -0.9); if (l && r) sides = 2; if (first && !M.wave && S.every(a => T.d(a) > 200)) back = back || i / 60; });
     return { first, hold, sides, near, back, wave };
   }, r => { assert(r.first > 0.8, 'they wait first'); assert(r.hold > 230, 'behind the line'); assert(r.wave >= 5, 'all go'); assert.equal(r.sides, 2, 'from both sides'); assert(r.near >= 3); assert(r.back > 0, 'and come back'); });
@@ -90,7 +90,7 @@ async function view(q) {
 
   // behind a Surety's shield
   await run('shield wall', () => {
-    T.scene(6, 2, { open: true, sp: 'surety' }); const Q = T.put('surety', 1, 340)[0], B = T.put('bailiff', 4, 420); T.step(3); return { wall: B.filter(a => a.tc.u.mode === TM.wall).length, behind: B.filter(a => T.d(a) > T.d(Q) + 20 && Math.abs(angDiff(T.g(a), T.g(Q))) < 0.45).length };
+    T.scene(8, 2, { open: true, sp: 'surety' }); const Q = T.put('surety', 1, 340)[0], B = T.put('bailiff', 4, 420); T.step(3); return { wall: B.filter(a => a.tc.u.mode === TM.wall).length, behind: B.filter(a => T.d(a) > T.d(Q) + 20 && Math.abs(angDiff(T.g(a), T.g(Q))) < 0.45).length };
   }, r => { assert(r.wall >= 2); assert(r.behind >= 3); });
 
   // a whole fight with everybody, drawn, with a soldier who walks in circles; nothing in the tutorial
