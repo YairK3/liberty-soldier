@@ -21,8 +21,9 @@ const SI25 = { ok: false, miss: null, lab: [], top: 1e6 - 1, pt: { x: 0, y: 0 } 
 if (V25.on) for (const n in SITE25) { const A = PL25.at[n] = SITE25[n]; A.name = n; A.set = 'site'; A.cut = true; A.sh = false; A.f = { c: n, n: n + '-n', h: n + '-h', g: n + '-g', s: n + '-s' }; PL25.meta[n] = A.meta; } // cut: not in the player side's file list; the shadows are ours
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'sites25', files: (b, w) => {
   if (!V25.on || (w && w.faction && w.faction !== 'bugs')) return []; const lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, out = T25_KITS[b] ? [] : ['t25/floor', 't25/floor-n']; // a planet with 2.5D ground has the floor in its set
-  for (const n in SITE25) for (const l in SITE25[n].f) if (lit || (l !== 'n' && l !== 'h')) out.push(SITE25[n].f[l]); return out; } });
-function site25Ready() { const w = G.world; if (SI25.ok === w) return true; let ok = true; for (const n in SITE25) if (!pimg(n) || !pimg(n + '-s')) ok = false; if (ok) SI25.ok = w; return ok; }
+  for (const n in SITE25) if (site25Has(w, n)) for (const l in SITE25[n].f) if (lit || (l !== 'n' && l !== 'h')) out.push(SITE25[n].f[l]); return out; } });
+const site25Has = (w, n) => !w || !w.outposts || w.outposts.some(q => q.k === (n === 'site25-pods' ? 'aa' : n === 'site25-mound' ? 'mortar' : 'fort')); // only what this planet has is loaded
+function site25Ready() { const w = G.world; if (SI25.ok === w) return true; let ok = true; for (const n in SITE25) if (site25Has(w, n)) if (!pimg(n) || !pimg(n + '-s')) ok = false; if (ok) SI25.ok = w; return ok; }
 function site25On() { return V25.on && P25.on && PL25.ready && paintOn() && site25Ready(); }
 
 /* ---------- the parts of a warren ---------- */

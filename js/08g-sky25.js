@@ -284,21 +284,22 @@ void main() {
   }
   o = clamp(vec4(acc, 1.0 - tr) + (fract(jit * 7.31) - 0.5) / 255.0, 0.0, 1.0);
 }`;
-/* full resolution: standing acid on the ground, then the air laid over it, upsampled along the edges of things */
+/* full resolution: standing acid on the ground, then the air laid over it, upsampled along the edges of things. Both only dim what is there and
+   add to it, so the result is blended over the scene (rgb added, a = how much of the scene goes) and the scene is never read. */
 const S25_MIX = S25_HEAD + `
 void main() {
-  ivec2 fp = ivec2(gl_FragCoord.xy); vec3 col = texelFetch(u_dst, fp, 0).rgb; vec4 nh = texelFetch(u_nh, fp, 0); float h = nh.a > 0.5 ? nh.b / nh.a * u_hmax : 0.0;
+  ivec2 fp = ivec2(gl_FragCoord.xy); vec3 col = vec3(0.0); float keep = 1.0; vec4 nh = texelFetch(u_nh, fp, 0); float h = nh.a > 0.5 ? nh.b / nh.a * u_hmax : 0.0;
   if (u_wet > 0.0) { // dark hollows that mirror the lights and the lightning
     vec3 P = wp(gl_FragCoord.xy, 0.0), C = vec3(0.0, u_hz, u_sy); float g = 1.0 - nh.a, m = smoothstep(0.585, 0.65, nz(P.xy / 820.0 + 0.2).r * 0.55 + nz(P.xy / 260.0).g * 0.45) * g * u_wet;
     vec2 rp = P.xy / 330.0, e = vec2(0.012, 0.0); float t = u_t * 0.05, n0 = nz(rp + t).b + nz(rp * 1.7 - t).b; vec2 wv = vec2(n0 - nz(rp + e + t).b - nz(rp * 1.7 + e - t).b, n0 - nz(rp + e.yx + t).b - nz(rp * 1.7 + e.yx - t).b);
-    vec3 N = normalize(vec3(wv * 0.38, 1.0)); col *= 1.0 - g * u_wet * 0.2 - m * 0.45;
+    vec3 N = normalize(vec3(wv * 0.38, 1.0)); keep = 1.0 - g * u_wet * 0.2 - m * 0.45;
     float sky = nz(P.xy / 620.0 + wv * 0.12 - u_drift / 900.0).r; vec3 sp = u_amb * vec3(0.10, 0.125, 0.08) * (0.25 + 1.2 * smoothstep(0.3, 0.8, sky)) + u_flash * vec3(0.3, 0.34, 0.4) * (0.4 + sky);
     for (int i = 0; i < 8; i++) { if (i >= u_n) break; if (u_LP[i].w > 1500.0) continue; vec3 D = u_LP[i].xyz - P; float d = length(D), at = max(0.0, 1.0 - d / u_LP[i].w); sp += u_LC[i].rgb * at * (pow(max(dot(N, normalize(D / d + C)), 0.0), 70.0) * 1.1 + 0.04); }
     col += sp * m;
   }
   vec2 q = gl_FragCoord.xy * 0.5 - 0.5, b = floor(q + 0.5), f = q - b; ivec2 mx = textureSize(u_lo, 0) - 1; vec4 a = vec4(0.0); float w = 0.0; // 3x3 tent: also hides the dither of the march
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 c = clamp(ivec2(b) + ivec2(x, y), ivec2(0), mx); vec2 t = max(vec2(0.0), 1.5 - abs(vec2(x, y) - f)); float k = t.x * t.y / (1.0 + abs(hAt(c * 2 + 1) - h) * 0.25) + 1e-4; a += texelFetch(u_lo, c, 0) * k; w += k; }
-  a /= w; o = vec4(clamp(col * (1.0 - a.a) + a.rgb, 0.0, 1.0), 1.0);
+  a /= w; o = clamp(vec4(col * (1.0 - a.a) + a.rgb, 1.0 - keep * (1.0 - a.a)), 0.0, 1.0);
 }`;
 /* rgb = the colour of the stuff itself; fog: density of the height fog, fh: how high it stands; st: storm density */
 const S25W = {
@@ -306,13 +307,19 @@ const S25W = {
   snow: { rgb: [0.6, 0.66, 0.74], fog: 0.16, fh: 34, st: 0 }, blizzard: { rgb: [0.66, 0.72, 0.8], fog: 0.3, fh: 30, st: 0.68 },
   ashstorm: { rgb: [0.43, 0.375, 0.345], fog: 0, fh: 30, st: 1 }, duststorm: { rgb: [0.72, 0.54, 0.36], fog: 0, fh: 30, st: 1 },
 };
-const S25F = new Float32Array(4), S25T = new Float32Array(4);
+const S25F = new Float32Array(4), S25T = new Float32Array(4), S25_LAY = { blend: true };
+function s25light(s) { const A = s.air, m = s.amb, q = LIT25.sunK; for (let i = 0; i < 3; i++) A[i] = m ? m[i] : i === 0 ? 0.17 + 0.83 * q : i === 1 ? 0.2 + 0.78 * q : 0.3 + 0.65 * q; }
+/* the march needs only the shape buffer and the lights: done right after the light pass (g25Light), so the drawing on the scene that follows is not interrupted */
+function sky25March() {
+  const s = SKY25; if (!LIT25.on || !s.n.we) return; s25build();
+  s25light(s); s.lay = s25air();
+}
 function s25air() {
   const s = SKY25, Q = s.Q.we, F = S25F, T = S25T; let fh = 1, wet = 0; F.fill(0); T.fill(0);
   for (let i = 0; i < s.n.we; i++) { const w = S25W[Q[i].k], d = Q[i].d; if (!w) continue; if (Q[i].k === 'acidrain') wet = d;
     if (w.fog) { const a = w.fog * d, k = a / (F[3] + a); for (let j = 0; j < 3; j++) F[j] += (w.rgb[j] - F[j]) * k; fh += (w.fh - fh) * k; F[3] += a; }
     if (w.st) { for (let j = 0; j < 3; j++) T[j] = w.rgb[j]; T[3] = d * w.st; } }
-  if (!F[3] && !T[3]) return;
+  if (!F[3] && !T[3]) return null;
   const N = LIT25.nh, C = LIT25.cam, sun = lit25ToWorld(LIT25.sunView), wl = Math.hypot(s.wx, s.wy) || 1, e = s.eye, lw = (N.width + 1) >> 1, lh = (N.height + 1) >> 1;
   if (!s.low || s.low.width !== lw || s.low.height !== lh) { if (s.low) s.low.destroy(); s.low = GLX.surface(lw, lh); }
   const set = (gl, U) => {
@@ -321,14 +328,13 @@ function s25air() {
     gl.uniform3f(U.u('u_sun'), sun[0], sun[1], sun[2]); gl.uniform3f(U.u('u_amb'), s.air[0], s.air[1], s.air[2]); gl.uniform4fv(U.u('u_fog'), F); gl.uniform4fv(U.u('u_st'), T); gl.uniform1f(U.u('u_fh'), fh);
     gl.uniform4f(U.u('u_eye'), e ? e.x : 0, e ? e.y : 0, e ? e.r : 0, e ? e.k : 1); gl.uniform1i(U.u('u_n'), Math.min(LIT25.n, LIT25.MAXL)); gl.uniform4fv(U.u('u_LP'), LIT25.arrP); gl.uniform4fv(U.u('u_LC'), LIT25.arrC); };
   GLX.pass(s.low, S25_AIR, [['u_nh', N, 'near'], ['u_nz', s.nz, 'lin']], set);
-  GLX.pass(s.g, S25_MIX, [['u_nh', N, 'near'], ['u_nz', s.nz, 'lin'], ['u_lo', s.low, 'near']], set);
+  return () => GLX.pass(s.g, S25_MIX, [['u_nh', N, 'near'], ['u_nz', s.nz, 'lin'], ['u_lo', s.low, 'near']], set, S25_LAY);
 }
 
 /* ---------- after the light pass ---------- */
 function sky25Draw() {
   if (!LIT25.on) return; const s = SKY25, n = s.n; s.done = true; if (!(n.tr + n.la + n.co + n.sh + n.st + n.we)) return;
-  { const A = s.air, m = s.amb, q = LIT25.sunK; for (let i = 0; i < 3; i++) A[i] = m ? m[i] : i === 0 ? 0.17 + 0.83 * q : i === 1 ? 0.2 + 0.78 * q : 0.3 + 0.65 * q; }
-  const g = s25open(), Q = s.Q; if (n.we) s25air();
+  if (!s.lay) sky25March(); s25light(s); const g = s25open(), Q = s.Q; if (s.lay) { s.lay(); s.lay = null; }
   const bz = s25weather('blizzard'), snow = s25weather('snow'), storm = Math.max(s25weather('ashstorm'), s25weather('duststorm')), ash = s25weather('ash'), as = s25weather('ashstorm'), rain = s25weather('acidrain');
   lit25Depth(true); g.globalCompositeOperation = 'source-over';
   if (ash || as) s25ash(Math.min(1, ash + as * 0.6), as > 0); if (storm) s25grit(storm, s25weather('duststorm') ? S25GD : S25GW);

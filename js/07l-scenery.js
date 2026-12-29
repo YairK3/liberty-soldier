@@ -28,7 +28,7 @@ function sceneryFiles(b) { // everything this file draws for one biome (the load
 { // paintPreload (07c) asks for a fixed list; add ours, so paintLoadAll waits for them and a biome switch requests them
   const pre = paintPreload;
   paintPreload = function (b) { pre(b); for (const o of ['hive', 'ash', 'frost']) if (o !== b && PAINT.img['deco-' + o]) { PAINT.img['deco-' + o].retired = true; delete PAINT.img['deco-' + o]; } // 07c retires the other biome sheets; ours too
-    for (const n of sceneryFiles(b)) pimg(n); };
+    if (!V25.on) for (const n of sceneryFiles(b)) pimg(n); };
 }
 /* a half-size copy for the usual zoom (the atlases are sized for 2x screens); kept in im.scenery, which paintPreload closes on a biome switch */
 function scnHalf(im) {

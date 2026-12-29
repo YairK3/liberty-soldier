@@ -11,16 +11,18 @@
    is its share of living vents. */
 const TB25 = { set: ['tb-fab', 'tb-vent', 'tb-wall', 'tb-tower', 'tb-gate', 'tb-yard', 'tb-base', 'tb-wreck', 'tb-flak', 'tb-tube', 'tb-lamp', 'tb-con', 'tb-pad'], grid: ['tb-deck', 'tb-fence', 'tb-fpost'],
   t: -1, ok: false, miss: null, later: [], toss: [], pt: { x: 0, y: 0 } };
+const TB25_K = { 'tb-flak': 'aa', 'tb-tube': 'mortar', 'tb-lamp': 'watch', 'tb-con': 'watch' }; // sheets for one kind of site: loaded where the planet has one
+function tb25Set(w) { if (TB25.setW !== w) { TB25.setW = w; TB25.setL = TB25.set.filter(n => !TB25_K[n] || (w.outposts || []).some(q => q.k === TB25_K[n])); } return TB25.setL; }
 const tb25World = w => !!(w && w.faction === MACH_ID);
 if (PL25.on) { PL25.sets.push('tbase'); // 07p has started its requests already: this one joins them
   PL25.wait = Promise.all([PL25.wait, fetch(PAINT.base + 'p25/tbase.json?v=' + (window.__VER || 1)).then(r => r.ok ? r.json() : null).then(m => { if (m) { pl25Add('tbase', m); for (const n in m) if (PL25.at[n]) PL25.at[n].cut = true; } }).catch(() => {})]); } // cut: not the player side's files
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'tithebases25', files: (b, w) => {
   w = w || G.world; if (!V25.on || !w) return []; const lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, out = [];
-  for (const n of (tb25World(w) ? TB25.set : []).concat(w.sabotage ? TB25.grid : [])) { const A = PL25.at[n]; if (A) for (const l in A.f) if (lit || (l !== 'n' && l !== 'h')) out.push(A.f[l]); } return out; } });
+  for (const n of (tb25World(w) ? tb25Set(w) : []).concat(w.sabotage ? TB25.grid : [])) { const A = PL25.at[n]; if (A) for (const l in A.f) if (lit || (l !== 'n' && l !== 'h')) out.push(A.f[l]); } return out; } });
 /* is the 2.5D art of this mission's Tithe sites in? asked many times a frame, looked up once */
 function tb25On() {
   if (!V25.on || !P25.on || !PL25.ready || !paintOn() || !tb25World(G.world)) return false;
-  if (TB25.t !== G.t || !TB25.ok) { TB25.t = G.t; TB25.ok = pl25Ok(...TB25.set); }
+  if (TB25.t !== G.t || !TB25.ok) { TB25.t = G.t; TB25.ok = pl25Ok(...tb25Set(G.world)); }
   return TB25.ok;
 }
 const tb25GridOn = () => V25.on && P25.on && PL25.ready && paintOn() && !!(G.world && G.world.sabotage) && pl25Ok(...TB25.grid); // a Dead Circuit can be on a Swarm mission too (level 7)
