@@ -40,6 +40,7 @@ function beaconTarget(c) {
 // Earliest impact offset from launch. Cluster and barrage timings include
 // random scatter, so the preview gives the lower bound for those strikes.
 function firstImpact(c, x, y) {
+  if (c.first != null) return typeof c.first === 'function' ? c.first(x, y) : c.first; // gear packs (02c)
   switch (c.kind) {
     case 'pod': return 1;
     case 'precision': return 0.05;
@@ -61,7 +62,7 @@ function refundPod(c, reason) {
   G.cd[c.id] = 0;
   if (c.uses) G.uses[c.id] = Math.max(0, (G.uses[c.id] || 0) - 1);
   if (c.bonus) { G.bonus[c.id] = (G.bonus[c.id] || 0) + 1; buildActive(); }
-  G.stratUsed = Math.max(0, G.stratUsed - 1);
+  G.stratUsed = Math.max(0, G.stratUsed - 1); statCall(c, -1);
   msg(reason + ' · ' + c.name + ' refunded', '#ffd23c');
   AU.play('err');
 }

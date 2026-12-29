@@ -696,7 +696,7 @@
     const vx = cx - vw / 2, vy = cy - vh / 2 + (size === 'stage' ? vh * 0.03 : 0);
     let body;
     if (o.locked) {
-      body = `<g fill="#3a4350" fill-opacity=".55" transform="translate(0 -1.2)">${sil}</g><g fill="#0b0e12">${sil}</g><g fill="none" stroke="#5a6675" stroke-opacity=".35" stroke-width=".8">${sil}</g>`;
+      body = `<g fill="#aebccd" fill-opacity=".6" transform="translate(0 -1)">${sil}</g><g fill="#252d38">${sil}</g><g fill="none" stroke="#8494a8" stroke-opacity=".55" stroke-width=".8">${sil}</g>`;
     } else {
       const paint = parts.map(q => `<path d="${q[0]}" fill="url(#${p}${q[1]})"${q[3] ? ' fill-rule="evenodd"' : ''}/>`).join('');
       const det = def.det() + Object.keys(def.det2 || {}).filter(k => !taken.has(k)).map(k => def.det2[k]).join('') + attDet;
@@ -721,6 +721,7 @@
       `<defs>${defs}</defs>${under}${body}</svg>`;
   }
   A.setWeaponArt({ render, ids: () => Object.keys(W), has: id => !!W[id], W, ATT_ART });
+  A.wpnKit = { W, MAT, ATT_ART, rr, ch, pg, el, ln, pth, fl, slots, holes, bolt, txt, hz, shine, glow }; // new weapon renders: MENU_ART.wpnKit.W[id] = { box, parts, det, det2, anchor }
 })();
 
 /* ===================== preview scenes: animated canvas dioramas for the menu viewports ===================== */
@@ -5302,4 +5303,7 @@
     return h;
   }
   A.setPreview({ start, sceneFor, SC });
+  /* new preview scenes: scene(id, meta, draw) with meta { pal, P, hero } and draw(g, h, t, u, T): t seconds, u 0..1 in the loop, T = u * P; h.w = width of the 240-unit-tall stage */
+  A.scene = (id, meta, draw) => { SCENE_OF[id] = 'x:' + id; SC['x:' + id] = (g, h, t, u) => { draw(g, h, t, u, u * h.sc.P); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }; SC['x:' + id].meta = () => meta; };
+  A.sceneKit = Object.assign({ SC, SCENE_OF, ORB_SCN, JET_SCN, DEF_SCN, POD_KIND, BH, GY, spr, sprGlow, rng, cl, sm }, window.__maPrim);
 })();

@@ -1,11 +1,11 @@
-/* ===================== commendations, titles, personal bests, rank insignia =====================
+/* ===================== commendations, titles, records per mission, rank insignia =====================
    Commendations (AW_LIST): three tiers each, counted from play and never gated. Save: SAVE.aw =
      { n: { counter: total }, t: { id: tiers earned 0..3 }, s: [stratagem ids called at least once], title: id | '',
        rec: { level: [best win time s, most kills in a win, won without dying 0/1, best medal on Easy, Normal, Hard, Extreme (0..3)] } }
    (sanitised in 01-core; null = a save from before this file: awardsInit fills the counters from what the save proves and marks
    the tiers they reach as earned WITHOUT pay).
    During a mission the hooks add to AW.run (awTick / awKill, one line each at the event); awardsAfterMission (endMission) and
-   awardsQuit (quitPenalty) bank it. A tier reached mid-mission shows a message; its pay arrives when the mission is banked.
+   awardsQuit (quitPenalty) bank it. A tier reached mid-mission shows a banner; its pay arrives when the mission is banked.
    A counter is either a key of SAVE.aw.n or a function in AW_FN that reads another part of the save.
    For other screens: awardsAfterMission(win) → G.awards, awardsNext(n), awTierCount(), awTitle(), rankInsignia(rank, prestige, size),
    rankBand(rank), vetStars(xp). View: Systems → COMMENDATIONS (awardsHtml / awardsBind); rank panel: awRankHtml. Styles: awards.css. */
@@ -17,6 +17,7 @@ const awWpnK = ids => ids.reduce((s, id) => s + ((SAVE.wpn && SAVE.wpn[id] && SA
 /* counters read from other parts of the save */
 const AW_FN = {
   gold: () => { const L = new Set(Object.keys(SAVE.medals || {}).filter(k => SAVE.medals[k] === 'gold')), R = (SAVE.aw && SAVE.aw.rec) || {}; for (const k in R) if (R[k].slice(3).includes(3)) L.add(k); return L.size; }, // different missions
+  best: () => (SAVE.pb && SAVE.pb.kills) || 0, // the one-mission records live in SAVE.pb (10g-stats)
   elite: () => Object.keys(SAVE.elite || {}).length, prest: () => SAVE.prestige || 0, seen: () => (SAVE.aw && SAVE.aw.s.length) || 0,
   wrifle: () => awWpnK(['rifle']), wshot: () => awWpnK(['shotgun']), wsmg: () => awWpnK(['smg']), wdmr: () => awWpnK(['dmr']),
 };
@@ -163,7 +164,7 @@ function awTierCount() { let n = 0; for (const d of AW_LIST) n += awTier(d.id); 
 /* from startMission: a new mission starts counting at zero */
 function awardsStart() {
   awardsInit(); AW.run = {}; AW.at = {}; AW.told = {}; AW.toasts = 0; AW.toastT = -99; G.awards = null;
-  for (const d of AW_LIST) { const t = awTier(d.id); if (t < 3 && !AW_FN[d.key] && d.key !== 'best') AW.at[d.key] = Math.max(1, d.goals[t] - awRaw(d.key)); }
+  for (const d of AW_LIST) { const t = awTier(d.id); if (t < 3 && !AW_FN[d.key]) AW.at[d.key] = Math.max(1, d.goals[t] - awRaw(d.key)); }
 }
 /* one event: called from the game code at the moment it happens */
 function awTick(key, n = 1) {
@@ -176,7 +177,8 @@ function awToast(key) { // rare on purpose: two per mission at most, a tier once
   if (AW.toasts >= 2 || G.time - AW.toastT < 20 || G.state !== 'play') return;
   const d = AW_LIST.find(x => x.key === key); if (!d) return;
   AW.toasts++; AW.toastT = G.time;
-  msg('★ Commendation · ' + d.name + ' ' + AW_NUM[awTier(d.id)], '#f5b82e'); AU.play('sting');
+  const t = awTier(d.id), w = awPay(d, t); // paid when the mission is banked; anything about the mission itself outranks it (10h-alerts)
+  moment({ k: 'award', rank: 1.5, icon: awIcon(d, t + 1), label: 'Commendation earned', title: d.name + ' ' + AW_NUM[t], sub: awText(d, t), life: 3.4, gains: w.c ? ['+' + w.c + ' sample' + (w.c > 1 ? 's' : '') + (w.r ? ' · +' + w.r + ' rare' : '')] : null }); AU.play('sting');
 }
 /* every enemy that dies (from damageAlien, before the primary's own bookkeeping clears G.attB) */
 function awKill(a, kind, weak, quiet) {
@@ -189,7 +191,7 @@ function awKill(a, kind, weak, quiet) {
   if (weak) awTick('weak'); else if (kind === 'crit') awTick('ambush');
   const p = G.player;
   if (G.awArea || /stratagem|orbital|gas explosion|a mine|Sunder/.test(src)) awTick('strike');
-  else if (/^your HG-/.test(src)) awTick('nade');
+  else if (/^your [A-Z]/.test(src)) awTick('nade');
   else if (quiet || /blowing up|crash|charge$|tower$/.test(src)) return; // burning, wrecks: nobody's weapon
   else if (p.mech || p.car || p.emp) awTick('ride');
   else if (p.swing === 0.2 && !src) awTick('fist'); // set by meleeAttack this very step
@@ -202,7 +204,6 @@ function awBank() {
   r.td = G.takedowns || r.td || 0; r.call = G.interruptions || 0; r.quiet = (G.quietObjectives || 0) + Number(!!G.quietOptional);
   r.poi = G.poiDone || 0; r.out = G.outDone || 0; r.opt = G.optDone ? 1 : 0; r.fall = G.deaths || 0; r.civ = (E && E.saved) || 0;
   for (const k in r) if (r[k] && k !== 'prim') a.n[k] = Math.round((a.n[k] || 0) + r[k]);
-  a.n.best = Math.max(a.n.best || 0, G.kills || 0);
   AW.run = {};
 }
 /* marks every tier the counters have reached; pay = false only for the backfill of an old save */
@@ -238,7 +239,6 @@ function awardsAfterMission(win) {
     if (G.libDone) up('sector');
     if (G.earn) { n.common = (n.common || 0) + G.earn.c; n.rare = (n.rare || 0) + G.earn.r; }
     const r = a.rec[G.level] || [0, 0, 0, 0, 0, 0, 0], tm = Math.max(1, Math.round(G.clock || 0));
-    G.newBest = { time: !r[0] || tm < r[0], kills: G.kills > r[1] };
     r[0] = r[0] ? Math.min(r[0], tm) : tm; r[1] = Math.max(r[1], G.kills); if (!G.deaths) r[2] = 1;
     r[3 + G.diffIdx] = Math.max(r[3 + G.diffIdx], AW_MED[G.medal] || 0);
     a.rec[G.level] = r;
@@ -351,6 +351,11 @@ function awTotalsHtml() {
   const n = awardsInit().n, k = (n.swarm || 0) + (n.tithe || 0);
   return '<div class="sys-stats aw-tot">' + [['Enemies killed', awN(k)], ['Missions won', awN(n.win || 0)], ['Won clean', awN(n.clean || 0)], ['Holes sealed', awN(n.hole || 0)], ['Stratagems', awN(n.strat || 0)], ['Takedowns', awN(n.td || 0)], ['Samples', awN((n.common || 0) + (n.rare || 0))], ['Km walked', awN((n.walk || 0) / 1000)]].map(([a, b]) => TERM.kv(a, b)).join('') + '</div>';
 }
+/* the best of any one mission: SAVE.pb, kept by 10g-stats */
+function awBestsHtml() {
+  const b = SAVE.pb || {}, u = t => '<small>' + t + '</small>';
+  return '<div class="sys-stats aw-tot aw-pbs">' + [['Longest streak', b.streak && '×' + b.streak], ['Most kills', b.kills && awN(b.kills)], ['Biggest blast', b.blast && b.blast + u('kills')], ['Silent kills', b.quiet && awN(b.quiet)], ['Closest call', b.clutch && b.clutch + u('HP')], ['Fastest objective', b.quick && fmtTime(b.quick)]].map(([k, v]) => TERM.kv(k, v || '–')).join('') + '</div>';
+}
 function awTrimHtml() { // the next armour trim commendations unlock
   const n = awTierCount(), t = Object.values(SUIT_TRIMS).filter(x => x.aw).find(x => n < x.aw);
   return '<div class="aw-sum">' + TERM.ticks(n / AW_TIERS, 36) + '<b>' + n + ' / ' + AW_TIERS + ' tiers</b>' + (t ? '<em><i style="background:' + t.col + '"></i>' + t.label + ' armour trim at ' + t.aw + '</em>' : '') + '</div>';
@@ -361,7 +366,7 @@ function awardsHtml(cat) {
   return '<div class="t-view sys-view aw-view"><div class="t-cols t-keep">' +
     '<div class="t-col">' + awTrimHtml() + '<div class="aw-cats">' + TERM.catTabs() + '</div><div class="t-scroll"><div class="aw-grid">' + L.map(awCardHtml).join('') + '</div>' +
       TERM.div('Almost there') + '<div class="aw-soon">' + awardsNext(3).map(o => '<button data-soon="' + o.id + '" data-nav>' + o.icon + '<span><b>' + o.name + '</b><small>' + o.text + '</small></span><em>' + awN(o.at) + ' / ' + awN(o.of) + '</em></button>').join('') + '</div></div></div>' +
-    '<div class="t-col"><div class="t-scroll"><div class="t-panel aw-det" id="awDet">' + awDetailHtml(AW.cur) + '</div>' + awTitlesHtml() + TERM.div('Lifetime') + awTotalsHtml() + TERM.div('Personal bests', 'Sector ' + (SAVE.sector || 1)) + awRecordsHtml() + '</div></div>' +
+    '<div class="t-col"><div class="t-scroll"><div class="t-panel aw-det" id="awDet">' + awDetailHtml(AW.cur) + '</div>' + awTitlesHtml() + TERM.div('Lifetime') + awTotalsHtml() + TERM.div('Best in one mission') + awBestsHtml() + TERM.div('By mission', 'Sector ' + (SAVE.sector || 1)) + awRecordsHtml() + '</div></div>' +
   '</div></div>';
 }
 function awardsBind(body) {

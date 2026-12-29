@@ -21,7 +21,7 @@ function startMission(level) {
   G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
   G.carried = { c: 0, r: 0 }; G.optDone = false; G.kick.x = G.kick.y = 0; G.bloom = 0;
   falconReset(); walkerReset(); roverReset();
-  falconReset(); walkerReset(); empReset(); arsReset();
+  falconReset(); walkerReset(); empReset(); arsReset(); gearRun('reset');
   G.fires.length = 0; G.gas.length = 0; G.arcs.length = 0; G.beams.length = 0; G.lasers.length = 0; G.mines.length = 0; G.shields.length = 0;
   if (!SAVE.loadout) SAVE.loadout = DEFAULT_LOADOUT.slice();
   G.bonus = {};
@@ -43,7 +43,7 @@ function startMission(level) {
   opApplyMods(); // 06e: operation-wide modifiers
   { const h = document.getElementById('hud'); if (h) h.classList.toggle('noMap', G.mods.includes('blackout')); }
   G.shots = 0; G.hits = 0; G.stratUsed = 0;
-  G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
+  statStart(); G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
   G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
   envStart(); // day/night and weather (08b-daynight)
@@ -206,9 +206,6 @@ function codeStr(c) { return c.split('').map(k => ARW[k]).join(''); }
 function recoverSampleDrops(p) {
   for (let i = G.sampleDrops.length - 1; i >= 0; i--) { const sd = G.sampleDrops[i]; if (d2(p.x, p.y, sd.x, sd.y) < 28 * 28) { G.carried.c += sd.c; G.carried.r += sd.r; G.sampleDrops.splice(i, 1); msg('Samples recovered', '#7dff8a'); AU.play('pickup'); } }
 }
-function expireMessages(dt) {
-  if (G.msgs) for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) { G.msgs.splice(i, 1); G.msgDirty = true; } }
-}
 function updateMission(dt) {
   if (G.range) return rangeTick(dt);
   const w = G.world, p = G.player;
@@ -217,6 +214,7 @@ function updateMission(dt) {
   updateEnv(dt); // weather gusts, wind, flares (08b-daynight)
   if (typeof updateTerrain === 'function') updateTerrain(dt); // terrain patches, burning, chill, boosters (06e)
   if (G.tut) { expireMessages(dt); updateTutorial(dt); return; }
+  statTick(p); // 10g-stats
   if (!G.intro && G.result == null) { updateClock(dt); if (G.hz) updateHazard(dt); updateReinforce(dt); }
   if (keys.Tab && G.phase === 'obj' && !w.routes && !G.tut && !G.arcade) w.routes = planRecon(w);
   // terminals
@@ -304,7 +302,7 @@ function updateMission(dt) {
   else G.oobT = 10;
   if (G.overT > 0) { G.overT -= dt; if (G.overT <= 0) endMission(); }
   // story lines (queued 1.8 s after progress, on the game clock so a pause doesn't lose them)
-  if (G.storyQ && G.storyQ.length && G.storyQ[0].at <= G.time) msg(G.storyQ.shift().t, '#9ad8ff');
+  if (G.storyQ && G.storyQ.length && G.storyQ[0].at <= G.time) msg(G.storyQ.shift().t, '#9ad8ff', 'story');
   campaignReserve();
   if (G.optDone && !G.detected && !G.tut) G.quietOptional = true;
   // messages expire
@@ -466,6 +464,7 @@ function endMission() {
   SAVE.lib = (SAVE.lib || 0) + G.libGain; G.libDone = false;
   if (SAVE.lib >= 100) { SAVE.lib = 0; SAVE.sector = (SAVE.sector || 1) + 1; G.libDone = true; }
   }
+  statBank(win); // personal bests (10g-stats)
   awardsAfterMission(win); // 10g: commendations and personal bests → G.awards
   opAfterMission(win); // 06e: operation progress and its end bonus (after the war map, which may move SAVE.level)
   saveGame();

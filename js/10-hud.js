@@ -7,31 +7,24 @@ const HUD = (() => {
     cache[key] = val;
     const el = $(id);
     if (prop === 'text') el.textContent = val;
-    else if (prop === 'html') el.innerHTML = /^(wAlt|wPack|tut|term|callHint|callins)$/.test(id) ? promptText(val) : val;
+    else if (prop === 'html') el.innerHTML = /^(wAlt|wPack|tut|term|callHint|magPips|nadeTxt|stimTxt|wState)$/.test(id) ? promptText(val) : val;
     else if (prop === 'width') el.style.width = val;
     else if (prop === 'cls') el.className = val;
   }
   function invalidate() {
     for (const k in cache) delete cache[k];
+    H.ver++;
     cardsHtml = null;
     if (G.msgs?.length) { for (const m of G.msgs) m.shown = null; G.msgDirty = true; }
   }
-  function reset() { invalidate(); H.trail = 100; H.trailT = 0; H.lastHp = null; H.kills = 0; H.streak = 0; H.streakT = 0; const s = $('streak'); if (s) s.className = ''; }
-  const H = { set, reset, invalidate, trail: 100, trailT: 0, lastHp: null, kills: 0, streak: 0, streakT: 0 };
+  function reset() { invalidate(); H.kills = 0; H.streak = 0; H.streakT = 0; const s = $('streak'); if (s) s.className = ''; }
+  const H = { set, reset, invalidate, ver: 0, kills: 0, streak: 0, streakT: 0 };
   return H;
 })();
 
 /* objective cards: update the cards in place (matched by title) instead of rewriting the list, so a ticking timer
    doesn't restart every card's fade-in animation (that made the lower cards flash and look see-through) */
-let cardsHtml = null;
-function setCards(html) {
-  if (html === cardsHtml) return;
-  cardsHtml = html; html = promptText(html);
-  const box = $('objectives'), t = document.createElement('template'); t.innerHTML = html;
-  const nw = [...t.content.children], old = [...box.children], title = el => (el.querySelector('span') || el).textContent;
-  if (nw.length !== old.length || nw.some((el, i) => title(el) !== title(old[i]))) { box.replaceChildren(...nw); return; }
-  nw.forEach((el, i) => { const o = old[i]; if (o.className !== el.className) o.className = el.className; if (o.innerHTML !== el.innerHTML) o.innerHTML = el.innerHTML; });
-}
+let cardsHtml = null; // setCards: 10h-alerts.js
 /* ---------- icons (inline SVG, drawn for this game) ---------- */
 const ARROW_SVG = '<path d="M6 .5 11.5 6.5H8.2V11.5H3.8V6.5H.5Z"/>';
 function arrowsHtml(code, typed, dim) {
@@ -134,41 +127,19 @@ const SMALL = {
   stim: '<svg class="sm" viewBox="0 0 16 16"><path d="M1 6.8h9v2.4H1zM10 5.6h3v4.8h-3zM13 7.4h2.5v1.2H13zM2.6 4.6h1.4v6.8H2.6z"/></svg>',
 };
 
-/* weapon panel while piloting the walker: armour in the health bar, cannon rounds big, rockets as pips, the pilot's own health small */
-function walkerHud(p, dt) {
-  const wk = p.mech, hp = clamp(wk.hp / wk.maxHp * 100, 0, 100), lowA = wk.ammo <= WALKER.ammo * 0.2;
-  HUD.set('slot', 'text', 'MECH');
-  HUD.set('wName', 'text', 'OATHKEEPER');
-  HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL.walker + '</svg>');
-  HUD.set('roundTxt', 'html', '<b class="' + (wk.ammo === 0 ? 'empty' : lowA ? 'lowa' : '') + '">' + wk.ammo + '</b><small>/' + WALKER.ammo + '</small>');
-  { let mp = ''; for (let i = 0; i < WALKER.rockets; i++) mp += '<i' + (i < wk.rockets ? ' class="on rk"' : ' class="rk"') + '></i>'; HUD.set('magPips', 'html', mp + '<span class="rkl">RKT</span>'); }
-  HUD.set('ammoFill', 'width', (clamp(wk.ammo / WALKER.ammo, 0, 1) * 100).toFixed(1) + '%');
-  HUD.set('ammoBar', 'cls', 'w-bar' + (lowA ? ' low' : ''));
-  if (hp >= HUD.trail) { HUD.trail = hp; HUD.trailT = 0; } else { HUD.trailT += dt; if (HUD.trailT > 0.45) HUD.trail = Math.max(hp, HUD.trail - dt * 60); }
-  if (hp < (HUD.lastHp == null ? hp : HUD.lastHp) - 0.5) { const el = $('hpBar'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
-  HUD.lastHp = hp;
-  HUD.set('hpFill', 'width', hp.toFixed(1) + '%'); HUD.set('hpTrail', 'width', HUD.trail.toFixed(1) + '%'); HUD.set('shFill', 'width', '0%');
-  HUD.set('hpNum', 'text', Math.ceil(wk.hp));
-  HUD.set('wpn', 'cls', 'mech' + (hp < 30 ? ' low' : ''));
-  HUD.set('stFill', 'width', (clamp(p.hp, 0, 100)).toFixed(1) + '%');
-  HUD.set('nadeTxt', 'html', '<span>PILOT</span><small>' + Math.ceil(clamp(p.hp, 0, 100)) + '</small>');
-  HUD.set('stimTxt', 'html', '');
-  HUD.set('wAlt', 'html', '<span><kbd>RMB</kbd>ROCKETS</span><span><kbd>E</kbd>EXIT</span>');
-  HUD.set('wPack', 'html', '');
-}
-
-let callT = 0;
 function updateHUD(dt) {
   if (G.range) rangeStatus();
   const p = G.player, w = G.world;
-  // weapon panel (bottom-left): weapon, big round count, magazine pips, ammo/reload bar, health with a damage trail, stamina, kit
   statusHud(p, dt);
+<<<<<<< HEAD
+  panelWeapon(p, dt); // bottom-left weapon and health panel (10a-panels)
+=======
   if (p.emp) mountedHud(p); else if (p.mech) walkerHud(p, dt); else if (p.car) roverHud(p, dt); else { // piloting: the panel shows the walker
   const wpn = curWeapon(), d = wpn.def;
   HUD.set('slot', 'text', 'W' + (p.cur + 1));
   HUD.set('wName', 'text', d.name.toUpperCase());
   HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL[wpn.id] + '</svg>' + attHudTag());
-  if (d.w2) w2Hud(p, wpn, d); else { // charge, heat, tubes or clips (04e-weapons2)
+  if (d.hud) d.hud(p, wpn, d); else if (d.w2) w2Hud(p, wpn, d); else { // charge, heat, tubes or clips (04e-weapons2)
   const reloading = p.reloadT > 0, lowA = wpn.ammo <= d.mag * 0.25;
   HUD.set('roundTxt', 'html', reloading ? '<span class="rl">RELOADING</span>' : '<b class="' + (wpn.ammo === 0 ? 'empty' : lowA ? 'lowa' : '') + '">' + wpn.ammo + '</b><small>/' + d.mag + '</small>');
   { let mp = ''; // spare magazines as pips (a count when there are too many to draw)
@@ -198,13 +169,14 @@ function updateHUD(dt) {
   { let pips = ''; for (let i = 0; i < maxStims(); i++) pips += '<i class="pip' + (i < p.stims ? ' on' : '') + '">' + SMALL.stim + '</i>'; HUD.set('stimTxt', 'html', pips); } // stims as syringe pips
   const other = p.weapons[p.cur === 2 ? p.lastMain : p.cur ? 0 : 1] || (p.cur === 2 ? p.weapons[0] : null), side = p.cur !== 2 && p.weapons[2];
   HUD.set('wAlt', 'html', (other ? '<span><kbd>Q</kbd>' + other.def.short + (other.ammo + other.mags === 0 ? ' <u>EMPTY</u>' : '') + '</span>' : '') + (side ? '<span><kbd>3</kbd>' + side.def.short + '</span>' : '') + '<span><kbd>V</kbd>' + (MELEE[SAVE.melee] || MELEE.knife).short + '</span>');
-  { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 48 48">' + ICON[pk.id] + '</svg>' + (pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : (pk.id === 'pavise' ? 'PAVISE ' : 'SHIELD ') + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
+  { const pk = p.pack; HUD.set('wPack', 'html', !pk ? '' : '<svg viewBox="0 0 48 48">' + ICON[pk.id] + '</svg>' + (pk.def.txt ? pk.def.txt(pk) : pk.id === 'jump' ? (pk.cd > 0 ? '<u>' + Math.ceil(pk.cd) + 's</u>' : '<kbd>X</kbd> JUMP') : pk.id === 'supplypack' ? '<kbd>X</kbd> ×' + pk.charges : pk.id === 'dog' ? 'DOG ' + pk.ammo : (pk.id === 'pavise' ? 'PAVISE ' : 'SHIELD ') + Math.round(pk.sh / pk.maxSh * 100) + '%')); }
   }
 
   // kill streak: kills within 2.5 s of each other chain up
   if (G.kills > (HUD.kills | 0)) { const n = G.kills - (HUD.kills | 0); HUD.streak = (HUD.streakT > 0 ? HUD.streak : 0) + n; HUD.streakT = 2.5; if (HUD.streak >= 3) { const el = $('streak'); el.innerHTML = '<b>×' + HUD.streak + '</b> KILL STREAK'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   HUD.kills = G.kills;
   if (HUD.streakT > 0) { HUD.streakT -= dt; if (HUD.streakT <= 0) $('streak').classList.remove('pop'); }
+>>>>>>> origin/main
 
   // tutorial box
   if (G.tut) {
@@ -216,44 +188,10 @@ function updateHUD(dt) {
     P.err = Math.max(0, P.err - dt);
     HUD.set('term', 'html', '<div class="term-h">' + (P.t.head || 'UPLINK ' + P.t.label) + ' · ENTER CODE</div><div class="term-c">' + arrowsHtml(P.t.code, P.input) + '</div><div class="term-f">' + (BIND.pad ? 'D-pad · B to close' : '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd> · <kbd>Esc</kbd> close') + '</div>');
   }
-  HUD.set('bark', 'text', G.bark && G.bark.t > 0 ? '\u201C' + G.bark.text + '\u201D' : '');
   HUD.set('term', 'cls', G.termPanel ? (G.termPanel.err > 0 ? 'err' : '') : 'hidden');
   HUD.set('tut', 'cls', !G.tut ? 'hidden' : TUT_STEPS[G.tut.i].big ? 'big' : '');
 
-  // mission info (top right, under the minimap) and objective cards
-  const lim = missionLimit(), left = Math.max(0, lim - (G.clock || 0)); // destroyer countdown (shorter on Blitz and Eradication maps)
-  HUD.set('mission', 'html', '<b>' + w.name.toUpperCase() + '</b> · M' + G.level + ' · ' + w.pal.name.toUpperCase() + ' · <b class="fac" style="color:' + facInfo(w.faction).col + '">' + facInfo(w.faction).short + '</b>' +
-    '<span class="' + (G.departed || left < 180 ? 'late' : '') + '"><small>DESTROYER</small>' + (G.departed ? 'LEFT ORBIT' : fmtTime(Math.ceil(left))) + '</span>' +
-    '<i class="tbar"><u style="width:' + (left / lim * 100).toFixed(1) + '%"></u></i>' +
-    '<em>' + SKULL + G.kills + (G.lives != null ? ' <svg viewBox="0 0 48 48">' + ICON.reinforce + '</svg>' + (G.departed || G.lives === 0 ? 'FINAL LIFE' : G.lives) : '') + '</em>');
-  const done = doneCount(), nl = nestsLeft();
-  let obj = '';
-  // a card: diamond, text, count, optional sub line and progress bar (0..1)
-  const card = (cls, text, cnt, sub, f) => '<div class="oc ' + cls + '">' + objIcon(ocIcon(cls, text)) + '<span>' + text + '</span>' + (cnt ? '<b>' + cnt + '</b>' : '') + (sub ? '<small>' + sub + '</small>' : '') + (f != null ? '<q><u style="width:' + (clamp(f, 0, 1) * 100).toFixed(1) + '%"></u></q>' : '') + '</div>';
-  const pips = (n, of) => { let h = '<span class="opips">'; for (let i = 0; i < of; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h + '</span>'; };
-  if (G.arcade) obj += Arcade.cards(card);
-  if (G.arcade && G.arcade.prep > 0) { /* the pad link replaces campaign objectives */ }
-  else if (G.phase === 'obj') {
-    obj += mainCards(card, pips);
-    obj += card('o' + (nl === 0 ? ' ok' : '') + (w.nestFree ? ' opt' : ''), 'DESTROY ' + nestWord(w, 2).toUpperCase(), (w.nests.length - nl) + '/' + w.nests.length, w.nests.length <= 8 ? pips(w.nests.length - nl, w.nests.length) : '');
-    if (w.optional === 'tower') obj += card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', G.optDone ? '✔' : '', '');
-    else if (w.blackbox) obj += card('y opt' + (G.optDone ? ' ok' : ''), 'BLACK BOX', G.optDone ? '✔' : w.blackbox.carried ? 'CARRYING' : '', '');
-    else obj += extraOptCard(card);
-    obj += roostCard(card);
-    obj += coloCard(card); // 04i
-    obj += poiCard(card); // 06d: shell carry, mast, wreck
-  } else if (G.result === 'win') obj += card('y ok', 'EXTRACTED', '');
-  else if (G.shuttle && G.shuttle.state === 'wait') obj += card('y act', 'BOARD THE HERON', '', 'Stay in the ramp box · 1 s', G.shuttle.board || 0);
-  else if (G.shuttle) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + .99), w.extract.signal || 'The Heron is landing');
-  else if (G.extractT >= 0) obj += card('y act', 'HOLD THE PAD', fmtTime(G.extractT + 0.99), w.extract.signal || '', 1 - G.extractT / (G.extractMax || 60));
-  else obj += card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml(CALLIN_BY_ID.extract.code) + '</span> · 3 waves');
-  if (ORDERS_ON && SAVE.order && !G.tut && !G.arcade && !isRookie()) { const o = SAVE.order, n = Math.min(o.goal, o.prog + (G.ord || 0)); obj += card('mo', 'MAJOR ORDER', n + '/' + o.goal, '', n / o.goal); }
-  if (G.hz) { const hz = HAZARDS[G.hz.k], hx = typeof hazardNote === 'function' ? hazardNote(G.hz) : null, hn = hx ? hx.t : G.hz.on > 0 ? 'Storm: ' + Math.ceil(G.hz.on) + ' s' : G.hz.quake > 0 ? 'Quake!' : ''; obj += card('hz' + ((hx ? hx.act : G.hz.on > 0 || G.hz.quake > 0) ? ' act' : ''), hz.name.toUpperCase(), '', hn); } // acid rain, fire whirls, geysers: hazardNote (06e)
-  obj += frontCard(card);
-  obj += envCard(card); // time of day and weather (08b-daynight)
-  if (G.carried.c + G.carried.r > 0 || G.sampleDrops.length) obj += card('g', 'SAMPLES', G.carried.c + (G.carried.r ? ' · ' + G.carried.r + ' rare' : ''), G.sampleDrops.length ? 'Recover dropped samples' : '');
-  if ((G.breachBanner || 0) > 0) obj = card('o act', G.breachName || 'BUG BREACH', '') + obj;
-  setCards(obj);
+  alertsHud(dt); // planet block, objective cards, messages, banners, streak (10h-alerts)
   // Keep the compass at native pixel density. Limit label layout and
   // rasterization to 30 Hz under load, independent of simulation hitstop.
   const now = performance.now();
@@ -262,58 +200,7 @@ function updateHUD(dt) {
     nextCompass = now + 32;
   }
 
-  // messages
-  if (G.msgDirty) {
-    G.msgDirty = false;
-    const box = $('msg'), live = G.msgs || [];
-    for (const el of [...box.children]) if (!el.classList.contains('out') && !live.includes(el._m)) { el.classList.add('out'); setTimeout(() => el.remove(), 320); }
-    for (const m of live) {
-      if (!m.el || !m.el.isConnected) {
-        const el = document.createElement('div'); el.style.color = m.color; el._m = m; m.el = el;
-        el.classList.toggle('urgent', !!m.priority); el.style.order = -m.priority; box.appendChild(el);
-      }
-      if (m.count !== m.shown) { m.shown = m.count; m.el.innerHTML = promptText(m.text) + (m.count > 1 ? ' ×' + m.count : ''); }
-    }
-  }
-
-  // stratagem panel (top-left, throttled)
-  callT -= dt;
-  if (callT <= 0 || CM.open !== HUD.lastOpen || CM.input !== HUD.lastInput || CM.ready !== HUD.lastReady) {
-    callT = 0.12; HUD.lastOpen = CM.open; HUD.lastInput = CM.input; HUD.lastReady = CM.ready;
-    const typing = CM.open && CM.input;
-    let reinf = G.departed ? 'No orbital support' : G.lives > 0 ? 'Ready' : 'Final life';
-    if (!G.elite && !G.departed && G.lives < G.maxLives && !G.tut) reinf += ' · +1 in ' + fmtTime(Math.ceil(reinforceTime() - (G.reinfT || 0)));
-    if (p.dead && G.result == null) reinf = 'Inbound ' + Math.max(0, Math.ceil(p.respawnT)) + 's';
-    let h = '<div class="ci info' + (CM.open ? ' off' : '') + '">' + iconBox('reinforce', 'supply', G.departed ? 0 : G.lives) + '<div class="tx"><div class="nm">Reinforce</div><div class="sq">' + reinf + '</div></div></div>';
-    let slot = 0;
-    for (const c of G.active) {
-      if (!callinVisible(c)) continue;
-      slot++;
-      const cd = G.cd[c.id] || 0, rdy = callinReady(c);
-      const match = typing && rdy && c.code.startsWith(CM.input);
-      const isReady = CM.ready === c;
-      let sq;
-      if (isReady) sq = '<span class="go">Click to throw · RMB cancels</span>';
-      else if (jammed() && c.kind !== 'extract') sq = '<span class="cdt">JAMMED</span>';
-      else if (c.uses && usesLeft(c) <= 0) sq = '<span class="cdt">Used up</span>';
-      else if (c.falcon && G.falcon.re[c.id]) sq = '<span class="cdt">' + fmtTime(cd + 0.99) + '</span> ' + arrowsHtml(c.code, '', true);
-      else if (cd > 0) sq = '<span class="cdt">' + fmtTime(cd + 0.99) + '</span> ' + arrowsHtml(c.code, '', true);
-      else if (!rdy && c.kind === 'extract') sq = '<span class="cdt">Go to the pad terminal</span>';
-      else sq = arrowsHtml(c.code, match ? CM.input : '', false);
-      const cls = (CM.flashT > 0 && CM.flashId === c.id ? ' flash' : '') + (rdy ? '' : ' cd') + (!rdy && cd <= 0 ? ' na' : '') + (jammed() && c.kind !== 'extract' ? ' jam' : '') + ((typing && !match) || (CM.ready && !isReady) ? ' off' : '') + (match ? ' on' : '') + (isReady ? ' rdy' : '');
-      const fr = c.falcon && G.falcon.re[c.id], cdMax = fr ? falconRearm(c) : c.falcon ? 2 : callinCd(c), cdv = cd;
-      h += '<div class="ci' + cls + '">' + iconBox(c.icon, c.cat, c.bonus ? G.bonus[c.id] : c.falcon ? (G.falcon.uses[c.id] || 0) : c.uses ? usesLeft(c) : null, cdv > 0 && cdMax > 0 ? cdv / cdMax : 0, Math.ceil(cdv)) + '<div class="tx"><div class="nm">' + (CM.open && !BIND.pad && SAVE.controls.quick && slot <= 10 ? '<kbd class="quick">' + slot % 10 + '</kbd> ' : '') + c.name + '</div><div class="sq">' + sq + '</div></div></div>';
-    }
-    HUD.set('callins', 'html', h);
-    HUD.set('strat', 'cls', (CM.open || CM.ready ? 'open' : '') + (CM.err > 0 ? ' err' : '')); // collapsed to icons unless Space is held
-  }
-  HUD.set('callHint', 'html', CM.open ? BIND.pad ? 'D-pad · enter code' : (SAVE.controls.quick ? 'Digits select · ' : '') + '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd>' + (CM.via === 'arrows' && CM.input ? ' · WASD moves' : '') : '');
-  // center banner
-  let c = '';
-  if (p.dead) c = ''; // countdown and remaining lives on the death recap
-  else if (G.oob) c = 'LEAVING MISSION AREA ' + Math.ceil(G.oobT);
-  else if (G.extractT >= 0) c = 'HERON INBOUND ' + fmtTime(G.extractT + 0.99);
-  HUD.set('center', 'text', c);
+  panelStrat(p, dt); // top-left stratagem panel (10a-panels)
 
   if (HUD.mapHeld !== !!keys.Tab) { HUD.mapHeld = !!keys.Tab; $('hud').classList.toggle('map', HUD.mapHeld); }
   miniT -= dt;
@@ -1212,196 +1099,7 @@ function bindVol() {
 }
 pauseGame.refresh = () => { G.state = 'play'; pauseGame(); };
 function resumeGame() { hideScreen(); G.state = 'play'; input.active = true; AU.init(); aqReset(false); }
-/* ---------- results: the after-action report as a full-screen ship terminal (styles in result.css) ----------
-   The same frame as the pause screen: a header (MISSION COMPLETE / FAILED, planet / mission / difficulty, sample
-   bank, sector, veteran rank), the MISSION LEDGER on the left (rows count up one by one with a tick: the value,
-   then the reward; the total lands last) and the ASSESSMENT on the right (medal, liberation bars that slide from
-   the old value, Major Order and operation cards, the debrief line) over the continue button, key hints in the
-   footer. Enter, Space or a click continue after 0.6 s (a pad's A through menuPad, which finds #againBtn focused);
-   Esc or a pad's B finish the count at once (showResult.skip). A second render supersedes the first one's timers. */
-function showResult(win) {
-  G.state = 'over'; input.active = false; clearKeys();
-  if (showResult.stop) showResult.stop();
-  const w = G.world, di = G.diffIdx, rec = G.receipt || {}, x = rec.xp || { base: 0, kills: 0, medal: 0, scale: 1 }, esc = TERM.esc;
-  const acc = G.shots ? Math.min(100, Math.round(G.hits / G.shots * 100)) : 0, medal = G.medal || '', earn = G.earn || { c: 0, r: 0, mult: 1 };
-  const XP = n => '+' + Math.round(n) + ' XP', nests = (w.nests || []).length, gold = (8 + nests) * 60, silver = (12 + nests) * 60;
-  const pills = (c, r) => '<span class="rs-smp">' + (c || !r ? TERM.glyph('sample-c') + '<span>+' + c + '</span>' : '') + (r ? TERM.glyph('sample-r') + '<span>+' + r + '</span>' : '') + '</span>';
-  const opPay = G.opRes && G.opRes.done && G.opRes.pay; // an operation's end bonus is paid after the mission's own sums
-  const lostS = (G.samples || 0) - (G.salvage || 0), sec = G.libDone ? (SAVE.sector || 2) - 1 : (SAVE.sector || 1);
-  const quiet = (G.quietObjectives || 0) + Number(G.quietOptional || 0), banked = (rec.total || 0) + (opPay ? opPay.c + opPay.r : 0);
-  // the ledger: each row counts its value (v) and then its reward (x) up; vt / xh are static text
-  const rows = [
-    { k: win ? 'Extraction' : 'Mission', sub: win ? 'Shuttle boarded' : 'Deployment credit', vt: win ? 'Complete' : 'Failed', vc: win ? 'up' : 'down', x: x.base },
-    { k: 'Kills', sub: acc + '% accuracy · ' + (G.stratUsed || 0) + ' stratagems', v: G.kills, x: x.kills },
-    { k: 'Deaths', sub: G.ffDeaths ? 'Own fire · ' + G.ffDeaths : G.deaths ? 'Reinforced ' + G.deaths + '×' : 'No reinforcements used', v: G.deaths, vc: G.deaths ? 'down' : '' },
-    win ? { k: 'Samples extracted', sub: (rec.lostC || 0) + ' common · ' + (rec.lostR || 0) + ' rare × ' + earn.mult + ' pay', v: earn.c + earn.r, xh: pills(earn.c, earn.r), smp: 1 }
-      : { k: 'Samples lost', sub: 'Half of ' + (rec.lostC || 0) + ' common salvaged · ' + (rec.lostR || 0) + ' rare lost', v: lostS, vc: lostS ? 'down' : '', xh: G.salvage ? pills(G.salvage, 0) : null, smp: 1 },
-    ...outRows().map(r => ({ k: r[0], sub: 'Of ' + w.outposts.length + ' installation' + (w.outposts.length > 1 ? 's' : '') + ' on the planet', v: r[1], x: outXp() || null })),
-    ...poiRows().map(r => ({ k: 'Points of interest', sub: r[0] + ' · ' + w.pois.length + ' on the planet', v: r[1] })),
-    { k: 'Mission time', sub: win && !G.daily ? 'Gold under ' + fmtTime(gold) + ' with no deaths' : 'Destroyer window ' + fmtTime(missionLimit()), v: Math.round(G.clock || 0), time: 1, x: x.medal || null },
-    { k: 'Difficulty', sub: DIFFS[di].name + ((G.mods || []).length ? ' · ' + G.mods.map(id => modById(id) ? modById(id).name : id).join(', ') : ''), xh: '×' + x.scale, cls: 'mult' },
-    { k: 'Stealth bonus', sub: 'Quiet objectives ' + quiet + ' · silent kills ' + (G.takedowns || 0) + ' · calls stopped ' + (G.interruptions || 0), x: G.stealthXP || 0, tip: 'Quiet objectives, silent kills and stopped calls. Not scaled by difficulty.' },
-    ...(opPay ? [{ k: 'Operation bonus', sub: 'Grade ' + opPay.grade + ' · +' + opPay.c + ' common, +' + opPay.r + ' rare', x: opPay.xp }] : []),
-    { k: 'Total', sub: G.rankUp ? 'Rank up · rank ' + G.rankUp : 'Rank ' + vetRank(), v: banked, pre: TERM.glyph('sample-c'), plus: 1, x: G.xpGain || 0, cls: 'total', vc: 'up' },
-  ];
-  const rowHtml = (r, i) => '<div class="rs-row' + (r.cls ? ' ' + r.cls : '') + (r.v == null && !r.vt ? ' nv' : '') + '" id="rr' + i + '"' + (r.tip ? ' data-tip="' + esc(r.tip) + '"' : '') + '>' +
-    '<span class="rs-k">' + r.k + (r.sub ? '<small>' + r.sub + '</small>' : '') + '</span>' +
-    '<b class="rs-v' + (r.vc ? ' ' + r.vc : '') + '">' + (r.pre || '') + '<span class="n">' + (r.vt || (r.v == null ? '' : '–')) + '</span></b>' +
-    '<em class="rs-x">' + (r.xh != null ? r.xh : r.x != null ? '<span class="n">–</span>' : '<i class="nil">—</i>') + '</em></div>';
-  const n0 = rows.findIndex(r => r.cls === 'mult'); // difficulty, stealth, operation bonus and the total sit under the rule
-  const perk = G.rankUp && VET_PERKS.find(p => p.r === G.rankUp);
-  const ledger = '<div class="t-panel rs-ledger"><div class="rs-lh"><span>Entry</span><span>Value</span><span>Reward</span></div>' +
-    '<div class="rs-rows">' + rows.slice(0, n0).map((r, i) => rowHtml(r, i)).join('') + '</div>' +
-    '<div class="rs-sum">' + rows.slice(n0).map((r, i) => rowHtml(r, n0 + i)).join('') + '</div></div>' +
-    (perk ? '<div class="rs-perk" id="rsPerk"><b>Rank ' + G.rankUp + '</b> perk unlocked · ' + perk.text + '</div>' : '') +
-    receiptHtml(win);
-  // the medal frame: the medal drops in when the count ends; a loss shows the cause instead, a Daily Op its score
-  const tiers = '<ul class="rs-tiers">' + [['gold', '0 KIA · under ' + fmtTime(gold)], ['silver', '≤2 KIA · under ' + fmtTime(silver)], ['bronze', 'Any extraction']]
-    .map(t => '<li class="' + t[0] + '" data-m="' + t[0] + '"><i></i><b>' + t[0] + '</b><span>' + t[1] + '</span></li>').join('') + '</ul>';
-  const why = (k, v, c) => v ? '<div class="t-kv"><span>' + k + '</span><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></div>' : '';
-  const medalBox = !win
-    ? '<section class="rs-medal t-brk fail"><div id="medal"><div class="rs-fail"><i>✕</i><span>No medal<small>Mission failed</small></span></div></div>' +
-      '<div class="rs-why">' + why('Cause', G.failWhy || 'Extraction failed', 'down') + why('Last hit', G.lastCause) + why('Salvaged', G.salvage ? G.salvage + ' common' : 'Nothing', G.salvage ? 'up' : '') + (G.dayScore ? why('Daily score', G.dayScore.score + (G.dayScore.best ? ' · best' : '')) : '') + '</div></section>'
-    : G.daily ? '<section class="rs-medal t-brk"><div id="medal"><div class="rs-daily"><b>' + (G.dayScore ? G.dayScore.score : 0) + '</b><span>Daily score<small>' + (G.dayScore && G.dayScore.best ? 'Best today' : 'Today’s best stands') + '</small></span></div></div>' +
-      '<div class="rs-why">' + why('Pay', '×' + earn.mult) + why('Kills', String(G.kills)) + why('Time', fmtTime(G.clock || 0)) + '</div></section>'
-    : '<section class="rs-medal t-brk" id="rsMedal"><div id="medal"><div class="rs-await"><i></i><span>Assessing<small>Mission rating</small></span></div></div>' + tiers + '</section>';
-  const libFrom = G.libDone ? clamp(100 - (G.libGain || 0), 0, 100) : clamp((SAVE.lib || 0) - (G.libGain || 0), 0, 100), libTo = G.libDone ? 100 : (SAVE.lib || 0);
-  const o = ORDERS_ON ? SAVE.order : null;
-  const mo = G.orderDone ? '<div class="t-panel rs-card mo done"><div class="rs-card-h"><span>Major order</span><b class="up">Complete ✔</b></div><p>' + G.orderDone.text + '</p><div class="rs-card-f">' + resTicks(1, 1, 20) + pills(G.orderDone.reward.c, G.orderDone.reward.r) + '</div></div>'
-    : o && ORDER_TYPES.some(t => t.k === o.k) ? '<div class="t-panel rs-card mo"><div class="rs-card-h"><span>Major order ' + (o.n || 1) + '</span>' + (G.ord ? '<b class="up">+' + G.ord + '</b>' : '<b class="nil">No progress</b>') + '</div><p>' + orderText(o) + '</p>' +
-      '<div class="rs-card-f">' + resTicks((o.prog - (G.ord || 0)) / o.goal, o.prog / o.goal, 20) + '<b>' + o.prog + ' / ' + o.goal + '</b><em>Reward</em>' + pills(o.reward.c, o.reward.r) + '</div></div>' : '';
-  const line = typeof storyDebrief === 'function' ? storyDebrief(win) || '' : '', q = /^([^:"]{2,30}):\s*"?([\s\S]*?)"?$/.exec(line);
-  const intel = line ? '<figure class="rs-intel"><figcaption>Debrief' + (q ? ' · ' + q[1] : '') + '</figcaption><blockquote>' + (q ? q[2] : line) + '</blockquote></figure>' : '';
-  const progress = (G.daily ? '' : TERM.div('Liberation', 'Sector ' + sec) + (typeof warResHtml === 'function' ? warResHtml() : '') +
-      resLibBar({ id: 'libFill', k: 'Sector ' + sec, sub: 'Sector liberation', from: libFrom, to: libTo, gain: G.libGain || 0, ev: G.libDone ? ['<small class="up">✔ Sector liberated</small>'] : [] })) +
-    (mo || G.opRes ? TERM.div('Orders') + mo + opResHtml() : ''); // 06e: operation progress or summary
-  // header: the bank after this mission, and the rank as it was before (it moves when the total lands)
-  const s = SAVE.samples, rk = rankOf(SAVE.xp || 0), rk0 = rankOf(Math.max(0, (SAVE.xp || 0) - (G.xpGain || 0)));
-  const rkFrac = r => r.rank >= VET_MAX ? 1 : r.into / Math.max(1, r.need), rkName = r => (SAVE.prestige ? 'P' + SAVE.prestige + ' · ' : '') + 'Rank ' + r.rank;
-  const rkSub = r => r.rank >= VET_MAX ? 'Max rank' : Math.round(rkFrac(r) * 100) + '% to next';
-  const fac = typeof facInfo === 'function' ? facInfo(w.faction) : null;
-  const mode = G.daily ? 'Daily op · mission ' + G.level : 'Mission ' + G.level;
-  const hint = (k, label, attrs, cls) => '<button class="t-hint' + (cls ? ' ' + cls : '') + '" type="button" ' + attrs + '>' + TERM.kc(k) + '<span>' + label + '</span></button>';
-  const label = G.daily ? 'Daily briefing' : (opAgainText() || (win ? 'Mission ' + SAVE.level + ' briefing' : 'Back to briefing'));
-  MTIP.hide();
-  const screen = $('screen');
-  screen.className = 'term-bg rs-bg';
-  screen.innerHTML = '<div id="resTerm" class="' + (win ? 'win' : 'lose') + (G.daily ? ' is-daily' : '') + '" role="dialog" aria-modal="true" aria-labelledby="rsTitle">' +
-    '<main class="t-body rs-body"><div class="t-view"><div class="t-cols">' +
-      '<section class="t-col rs-left"><h2 class="rs-h2">Mission ledger<em>M' + String(G.level).padStart(2, '0') + ' · ' + fmtTime(G.clock || 0) + ' on the ground</em></h2>' +
-        '<div class="t-scroll">' + ledger + '</div></section>' +
-      '<section class="t-col rs-right"><h2 class="rs-h2">Assessment<em>' + (G.daily ? 'Daily op · no campaign progress' : G.libDone ? 'Sector ' + sec + ' liberated' : 'Sector ' + sec + ' · ' + (SAVE.lib || 0) + '% liberated') + '</em></h2>' +
-        '<div class="t-scroll">' + medalBox + progress + intel + '</div>' +
-        '<div class="rs-cmd">' + TERM.btn(label, { kind: 'amber rs-go', wide: true, id: 'againBtn', key: 'Enter' }) + '</div></section>' +
-    '</div></div></main>' +
-    '<header class="t-head rs-head"><div class="t-id">' +
-      '<div class="t-title"><span class="t-emb">' + TERM.emblem() + '</span><h1 class="rs-h" id="rsTitle">' + (win ? 'Mission complete' : 'Mission failed') + '</h1>' +
-        '<span class="rs-chip"><i></i>' + (G.daily ? 'Daily op report' : 'After-action report') + '</span></div>' +
-      '<div class="rs-sub"><b>' + w.name + '</b><span>' + mode + '</span><span class="rs-diff" data-d="' + di + '">' + DIFFS[di].name + '</span>' +
-        (G.opRes ? '<span class="rs-op">Operation ' + G.opRes.name + '</span>' : '') +
-        '<em>' + w.pal.name + (fac ? ' · <i style="color:' + fac.col + '">' + fac.short + '</i>' : '') + '</em></div>' +
-    '</div><div class="t-tele rs-tele">' +
-      '<div class="rs-tm" id="rsBank" data-tip="Sample bank after this mission"><small>Sample bank' + (banked > 0 ? '<em>+' + banked + '</em>' : '') + '</small><b>' + TERM.glyph('sample-c') + s.c + ' ' + TERM.glyph('sample-r') + s.r + '</b></div>' +
-      (G.daily ? '' : '<div class="rs-tm" data-tip="Sector liberation: every planet at 100% frees the sector"><small>Sector ' + (SAVE.sector || 1) + '</small><b>' + (SAVE.lib || 0) + '%</b></div>') +
-      '<div class="t-rank rs-rank" id="rsRank" data-tip="' + esc('Veteran rank · ' + (rk.rank >= VET_MAX ? 'max' : rk.into + ' / ' + rk.need + ' XP') + (perk ? '\nRank ' + G.rankUp + ': ' + perk.text : '')) + '">' +
-        '<b>' + rkName(rk0) + '</b><small>' + rkSub(rk0) + '</small><i><u style="width:' + Math.round(rkFrac(rk0) * 100) + '%"></u></i></div>' +
-    '</div></header>' +
-    '<footer class="t-foot rs-foot"><div>' + hint('Enter', 'Continue', 'data-rk="go"') + hint('Escape', 'Skip report', 'data-rk="skip" id="rsSkip"', 'rs-skip') + '</div>' +
-      '<div><span class="rs-saved"><i></i>Report filed · progress saved</span></div></footer></div>';
-  screen.scrollTop = 0; MTIP.prepare();
-  const root = $('resTerm'), button = $('againBtn'), live = () => button.isConnected;
-  pauseFade(root); // a column that scrolls fades at its foot (short windows)
-  // the count: steps run on timers; skip() runs the rest at once, without the per-row ticks
-  const steps = [], timers = [];
-  let fast = false, done = false, ready = false, gone = false;
-  const at = (t, fn) => steps.push({ t, fn });
-  const run = s => { if (s.ran || !live()) return; s.ran = true; s.fn(); };
-  const count = (el, to, fmt) => { // eased count-up over 0.4 s
-    if (fast || !el) { if (el) el.textContent = fmt(to); return; }
-    const t0 = performance.now(), step = now => { const f = Math.min(1, (now - t0) / 400), e = 1 - (1 - f) ** 3; el.textContent = fmt(f < 1 ? Math.round(to * e) : to); if (f < 1 && el.isConnected && !fast) requestAnimationFrame(step); else el.textContent = fmt(to); };
-    requestAnimationFrame(step);
-  };
-  const follow = el => { // keep the row being counted in view when the ledger scrolls (short windows)
-    const sc = el.closest('.t-scroll'); if (!sc || sc.scrollHeight <= sc.clientHeight) return;
-    const r = el.getBoundingClientRect(), b = sc.getBoundingClientRect();
-    if (r.bottom > b.bottom - 4) sc.scrollTo({ top: sc.scrollTop + r.bottom - b.bottom + 12, behavior: fast || TERM.reduced() ? 'auto' : 'smooth' });
-  };
-  const STEP = 330, T0 = 300;
-  rows.forEach((r, i) => at(T0 + i * STEP, () => { // count each row up in turn
-    const el = $('rr' + i); if (!el) return;
-    el.classList.add('in'); if (!fast) { AU.play('tick'); follow(el); }
-    if (r.smp) $('rsBank')?.classList.add('pop');
-    if (r.cls === 'total') {
-      const k = $('rsRank');
-      if (k) { k.querySelector('b').textContent = rkName(rk); k.querySelector('small').innerHTML = (G.rankUp ? '<span class="rs-ru">Rank up</span> · ' : '') + rkSub(rk); k.querySelector('u').style.width = Math.round(rkFrac(rk) * 100) + '%'; if (G.rankUp) k.classList.add('pop', 'up'); }
-      $('rsPerk')?.classList.add('in');
-    }
-    if (r.v != null && !r.vt) count(el.querySelector('.rs-v .n'), r.v, n => r.time ? fmtTime(n) : (r.plus ? '+' : '') + n);
-    count(el.querySelector('.rs-x .n'), r.x || 0, XP);
-  }));
-  const tEnd = T0 + rows.length * STEP;
-  if (typeof warResAnim === 'function') at(T0 + 500, () => warResAnim(0)); // the planet bar slides to its new value, then the sector bar
-  at(T0 + 1100, () => { const f = $('libFill'); if (f) { f.style.width = libTo + '%'; resLibCount(f); } });
-  at(T0 + 1700, () => { for (const t of root.querySelectorAll('.rs-ticks')) t.classList.add('go'); });
-  if (medal) at(tEnd + 200, () => {
-    const m = $('medal'); if (!m) return;
-    m.innerHTML = '<div class="medal ' + medal + '"><i></i><span><em>Mission medal</em>' + medal.toUpperCase() + (G.medalNew ? '<small>NEW BEST</small>' : '<small>Mission ' + G.level + ' · best ' + (SAVE.medals[G.level] || medal) + '</small>') + '</span></div>';
-    const box = $('rsMedal'); if (box) { box.classList.add('got', medal); box.querySelector('[data-m="' + medal + '"]')?.classList.add('on'); }
-    AU.play('done');
-  });
-  const finish = () => { done = true; $('rsSkip')?.classList.add('done'); root.classList.add('done'); pauseFade(root); };
-  at(tEnd + 260, finish);
-  for (const s of steps) timers.push(setTimeout(() => run(s), s.t));
-  const skip = () => { // Esc / B: the whole report at once
-    if (done || gone || !live()) return false;
-    fast = true; root.classList.add('fast');
-    for (const s of steps.slice().sort((a, b) => a.t - b.t)) run(s);
-    const last = $('rr' + (rows.length - 1)); if (last) follow(last);
-    AU.play(medal ? 'done' : 'tick');
-    return true;
-  };
-  const go = () => { if (gone) return; gone = true; stop(); startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart(); };
-  const onKey = e => {
-    if (G.state !== 'over' || !live() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-    if (e.code === 'Escape') { e.preventDefault(); skip(); }
-    else if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && ready) { e.preventDefault(); go(); }
-  };
-  const stop = () => { for (const t of timers) clearTimeout(t); removeEventListener('keydown', onKey); if (showResult.stop === stop) showResult.stop = showResult.skip = null; };
-  showResult.stop = stop; showResult.skip = skip;
-  addEventListener('keydown', onKey);
-  timers.push(setTimeout(() => { // a held key from the fight doesn't skip the screen; then the button takes focus, so a pad's A presses it (menuPad)
-    if (gone || !live()) return;
-    ready = true;
-    const a = document.activeElement; if (!a || a === document.body || !a.isConnected) button.focus({ preventScroll: true });
-  }, 600));
-  button.onclick = go;
-  const foot = root.querySelector('.rs-foot');
-  foot.onmousedown = e => { if (e.target.closest('.t-hint')) e.preventDefault(); }; // hints never take focus from the button
-  foot.onclick = e => { const t = e.target.closest('[data-rk]'); if (!t) return; AU.init(); if (t.dataset.rk === 'go') go(); else skip(); };
-}
-addEventListener('resize', () => { if (G.state === 'over' && $('resTerm')) pauseFade($('resTerm')); });
-/* results: a segmented liberation bar that slides from the old value to the new one (the fill keeps its id: libFill, warFill) */
-function resLibBar(o) {
-  const d = Math.round(o.to - o.from), k = d > 0 ? 'gain' : d < 0 ? 'loss' : 'same';
-  return '<div class="rs-lib ' + k + (o.cls ? ' ' + o.cls : '') + '"><div class="rs-lib-h"><span><small>' + o.sub + '</small>' + o.k + '</span><b class="' + (o.gain > 0 ? 'up' : o.gain < 0 ? 'down' : '') + '">' + (o.gain >= 0 ? '+' : '') + o.gain + '%</b></div>' +
-    '<div class="rs-seg"><b style="width:' + o.from + '%"></b><i id="' + o.id + '" style="width:' + o.from + '%" data-from="' + o.from + '" data-to="' + o.to + '"></i></div>' +
-    '<div class="rs-lib-f"><span>' + o.from + '% → <b class="rs-pct">' + o.from + '%</b></span>' + (o.ev && o.ev.length ? '<div class="rs-ev">' + o.ev.join('') + '</div>' : '') + '</div></div>';
-}
-/* counts a bar's percentage readout along with its slide */
-function resLibCount(f) {
-  const el = f && f.closest('.rs-lib') && f.closest('.rs-lib').querySelector('.rs-pct'); if (!el) return;
-  const a = +f.dataset.from || 0, b = +f.dataset.to || 0, t0 = performance.now(), fast = !!f.closest('#resTerm.fast') || TERM.reduced();
-  if (fast) { el.textContent = b + '%'; return; }
-  const step = now => { const t = Math.min(1, (now - t0) / 1200), e = 1 - (1 - t) ** 3; el.textContent = Math.round(a + (b - a) * e) + '%'; if (t < 1 && el.isConnected) requestAnimationFrame(step); };
-  requestAnimationFrame(step);
-}
-/* a tick bar from an old fraction to a new one: kept segments white, gained ones green (they light up in turn once .go is set) */
-function resTicks(from, to, n) {
-  const a = Math.round(clamp(from, 0, 1) * n), b = Math.round(clamp(to, 0, 1) * n);
-  let h = '<span class="t-ticks rs-ticks" aria-hidden="true">';
-  for (let i = 0; i < n; i++) h += '<i class="' + (i < Math.min(a, b) ? 'on' : i < b ? 'up' : i < a ? 'down' : '') + '" style="--i:' + Math.max(0, i - Math.min(a, b)) + '"></i>';
-  return h + '</span>';
-}
+/* results: showResult lives in 10g-results.js */
 /* ---------- war-table artwork (Dec 2026): metallic primary renders, armour plates, ship blueprints ---------- */
 /* shared gradients for the weapon renders; ids are prefixed wa- and identical in every copy */
 const WART_DEFS = '<defs><linearGradient id="wa-s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9c3cd"/><stop offset=".42" stop-color="#5d6772"/><stop offset="1" stop-color="#1f252c"/></linearGradient>' +

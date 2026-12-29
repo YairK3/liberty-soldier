@@ -87,3 +87,9 @@
 @media (max-width: 1100px) { .aw-grid { grid-template-columns: minmax(0, 1fr); } .aw-sum > em { display: none; } .aw-cats .t-cats { flex-wrap: wrap; justify-content: flex-start; row-gap: 6px; } .rk-road { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 8px; } }
 @media (max-height: 760px) { #shipTerm .aw-card { min-height: 74px; padding-top: 6px; padding-bottom: 6px; } .aw-cb { gap: 4px; } }
 @media (max-width: 720px) { .aw-view > .t-cols { grid-template-columns: minmax(0, 1fr); } }
+.aw-tot.aw-pbs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .aw-pbs .t-kv:nth-child(n+4) { border-top: 1px solid var(--border-hairline); } .aw-pbs .t-kv:nth-child(5) { border-left: 1px solid var(--border-hairline); } .aw-pbs .t-kv:nth-child(4) { border-left: 0; }
+.aw-pbs .t-kv b small { margin-left: 4px; font: 600 11px/1 var(--font-mono); color: #a3aec2; }
+/* the in-mission banner (10h-alerts moment, kind 'award') */
+.bn.award { --k: #f5b82e; } .bn.award .bn-ic { animation: alStamp .32s cubic-bezier(.2,1.5,.5,1); } .bn.award .bn-ic svg { width: 34px; height: 34px; }
+.bn.award > q { background: linear-gradient(100deg, transparent 38%, rgba(255,236,170,.5) 50%, transparent 62%); transform: translateX(-100%); animation: alSweep .7s .12s ease-out; }
+@media (prefers-reduced-motion: reduce) { .bn.award .bn-ic, .bn.award > q { animation: none; } }
