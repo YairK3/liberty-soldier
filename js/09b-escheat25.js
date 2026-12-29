@@ -41,7 +41,7 @@ function e25Ready() { return is25d() && E25.ok && P25.on && paintOn() && pl25Ok(
 const e25Ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 /* drawing state of one boss, made on first use */
 function e25St(B) { return B.e25 || (B.e25 = { y: pl25Yaw(B.ang, 24), y0: 0, yt: 1, a: B.ang, dz: 0, sx: 0, sy: 0, vz: 0, op: 0, wake: -1, dir: 1, up: [0, 0, 0, 0], hop: {}, top: {}, legs: [{}, {}, {}, {}], smk: 0, hit: false, kick: 0,
-  dzs: 0, hx: 0, hy: 0, jx: 0, jy: 0, jvx: 0, jvy: 0, tx: 0, ty: 0, tvx: 0, tvy: 0, ru: 0, kn: 0, kv: 0, bk: [0, 0, 0, 0], drag: [null, null, null, null], bon: 0, btl: 0, hot: 0, burn: 0, ph: 1, surge: 0, mz: [0, 0, 0], al: 1, fr: 0, chl: [0, 0, 0], scx: 1e9, scy: 0, bi: 0 }); }
+  dzs: 0, hx: 0, hy: 0, jx: 0, jy: 0, jvx: 0, jvy: 0, tx: 0, ty: 0, tvx: 0, tvy: 0, ru: 0, kn: 0, kv: 0, bk: [0, 0, 0, 0], drag: [null, null, null, null], bon: 0, btl: 0, hot: 0, burn: 0, ph: 1, surge: 0, mz: [0, 0, 0], al: 1, fr: 0, chl: [0, 0, 0], scx: 1e9, scy: 0, bi: 0, bv: 1 }); }
 
 /* ---------- pose ---------- */
 const E25L = [0, 1, 2, 3].map(() => ({ hx: 0, hy: 0, hz: 0, kx: 0, ky: 0, kz: 0, ax: 0, ay: 0, az: 0, yt: 0, pt: 0, ys: 0, ps: 0, fy: 0, out: 0 }));
@@ -115,7 +115,7 @@ function e25Frost(name, S, off, a) {
   if (F.i !== i || F.im !== im) { F.i = i; F.im = im; const cv = F.cv = document.createElement('canvas'); cv.width = c[2]; cv.height = c[3]; const g = cv.getContext('2d'), r = mulberry32(i * 31 + 5), an = S.y / 24 * TAU, ca = Math.cos(an), sa = Math.sin(an);
     g.drawImage(im, c[0], c[1], c[2], c[3], 0, 0, c[2], c[3]); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(176,214,238,.62)'; g.fillRect(0, 0, c[2], c[3]);
     for (let k = 0; k < 260; k++) { const x = r() * c[2], y = r() * c[3], q = 4 + r() * 20, t = r() * TAU; g.strokeStyle = 'rgba(240,250,255,' + (0.12 + 0.4 * r()) + ')'; g.lineWidth = 0.8 + r() * 1.6; g.beginPath(); for (let b = 0; b < 3; b++) { g.moveTo(x, y); g.lineTo(x + Math.cos(t + b * 1.05) * q, y + Math.sin(t + b * 1.05) * q); } g.stroke(); } // needles of rime
-    g.globalCompositeOperation = 'destination-in'; const x0 = c[4] + ca * 78 / s, y0 = c[5] + (sa * 78 * V25.KY - (name === 'e25-hull' ? 275 : 110) * V25.KZ) / s, R = 125 / s, q = g.createRadialGradient(x0, y0, R * 0.25, x0, y0, R); q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(0.55, 'rgba(0,0,0,.8)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, c[2], c[3]); }
+    g.globalCompositeOperation = 'destination-in'; const x0 = c[4] + ca * 78 / s, y0 = c[5] + (sa * 78 * V25.KY - (name === 'e25-hull' ? 275 : 110) * V25.KZ) / s, R = 160 / s, q = g.createRadialGradient(x0, y0, R * 0.25, x0, y0, R); q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(0.55, 'rgba(0,0,0,.8)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, c[2], c[3]); }
   F.z = PL25.z; const an = S.y / 24 * TAU, ga = ctx.globalAlpha; ctx.globalAlpha = ga * a * S.fr * clamp(Math.sin(an) * 1.4 + 0.95, 0, 0.92); ctx.drawImage(F.cv, 0, 0, c[2], c[3], -c[4] * s, -PL25.z * V25.KZ - c[5] * s, c[2] * s, c[3] * s); ctx.globalAlpha = ga;
 }
 function e25Leant(name, S, off, a, l) { ctx.save(); const n = PL25.gn; e25Lean(...l); e25Part(name, S, off, a); if (S.fr > 0.01 && !PL25.shade && name !== 'e25-tower' && a > 0.01) e25Frost(name, S, off, a); ctx.restore(); if (!PL25.shade) e25Glow1(n, l); }
@@ -126,7 +126,7 @@ function e25DrawBody(B) {
     if (B.gunDead) return; PL25.fl = B.gun.flash > 0 ? 0.8 : 0; PL25.z = 0; pl25Cell('e25-gun', i, x - Math.cos(B.gunA) * r, y - Math.sin(B.gunA) * r, Math.max(-6, S.dz * 0.4 + S.ru * 70), null, E25.K); PL25.z = z; };
   pl25Begin(B.x + S.sx, B.y + S.sy, S.dz); PL25.ga = furn; const dz = S.dz, hz = Math.max(dz, -22); // on its knees the hull comes down over the belly, which can't sink into the ground
   if (sa <= 0) gun(); PL25.fl = fl; PL25.ga = furn;
-  if (low > 0.01) { if (!B.dead) PL25.z = hz; e25Leant('e25-hopper', S, S.op > 0.5 ? PL25.meta['e25-hopper'].yaws : 0, low, E25LN[0]); PL25.z = dz; }
+  if (low > 0.01) { if (!B.dead) PL25.z = hz; PL25.ga = furn * (1 - 0.75 * S.fr); e25Leant('e25-hopper', S, S.op > 0.5 ? PL25.meta['e25-hopper'].yaws : 0, low, E25LN[0]); PL25.z = dz; }
   if (!PL25.shade && !B.dead && (tl > 0 || S.op > 0)) { PL25.a = 1; pl25Lamp(S.a, [30, 0, 60 - S.dz], '255,90,40', 90 + 40 * S.kn, (0.25 + 0.35 * tl + 0.3 * S.op + 0.3 * S.kn) * (1 - 0.7 * S.fr) * low); }
   if (sa > 0) gun(); PL25.fl = fl; PL25.ga = furn;
   if (B.dead && B.deadT >= E25.HIT) { pl25End(); PL25.fl = 0; return; }
@@ -265,9 +265,11 @@ function e25Beam(g, B, S) {
     const k = S.bon, e = e25BeamEnd(B), EY = d25Y(e.y, e.z), fl = 0.9 + 0.1 * Math.sin(t * 61) * Math.sin(t * 37), L = Math.hypot(e.x - mx, EY - MY); g.globalCompositeOperation = 'lighter';
     { const u = clamp(120 / (B.beamL || 600), 0, 0.9), gx = lerp(B.x, e.x, u), gy = lerp(B.y, e.y, u), f = q => e25Line(lerp(gy, e.y, q), 0, 0); e25Strip(g, Sp.red, gx, d25Y(gy, groundZ(gx, gy)), e.x, EY, 120 * V25.KY, 0.55 * k * fl, LIT25.on ? 6 : 1, f); e25Strip(g, Sp.org, gx, d25Y(gy, groundZ(gx, gy)), e.x, EY, 34 * V25.KY, 0.6 * k, LIT25.on ? 6 : 1, f); }
     const f = q => e25Line(lerp(my, e.y, q) + 8, lerp(mz, e.z, q), g0); // depth along it
-    e25Strip(g, Sp.red, mx, MY, e.x, EY, 230 * k, 0.5 * k * fl, n, f); e25Strip(g, Sp.org, mx, MY, e.x, EY, 104 * k, 0.85 * k * fl, n, f);
-    e25Strip(g, Sp.fil, mx, MY, e.x, EY, 74 * k, 0.8 * k, n, f, t * 2600, 300); e25Strip(g, Sp.fil, mx, MY, e.x, EY, 46 * k, 0.9 * k, n, f, t * 3900 + 90, 210);
-    e25Strip(g, Sp.yel, mx, MY, e.x, EY, 52 * k, k, n, f); e25Strip(g, Sp.wht, mx, MY, e.x, EY, (17 + 3 * Math.sin(t * 43)) * k, k, n, f); void L;
+    { const p = G.player, py = d25Y(p.y, groundZ(p.x, p.y) + 16), u = clamp(((p.x - mx) * (e.x - mx) + (py - MY) * (EY - MY)) / (L * L || 1), 0, 1), d = Math.hypot(p.x - lerp(mx, e.x, u), py - lerp(MY, EY, u)), out = B.beamX0 != null && foundrySeg2(B, p.x, p.y) > (FDRY.beamW + 14) ** 2; S.bv += ((out && !p.dead && d < 75 ? 0.3 : 1) - S.bv) * 0.2; } // overhead it only crosses him in the picture: it thins out so he stays in sight
+    const bv = S.bv;
+    e25Strip(g, Sp.red, mx, MY, e.x, EY, 230 * k, 0.5 * k * fl * bv, n, f); e25Strip(g, Sp.org, mx, MY, e.x, EY, 104 * k, 0.85 * k * fl * bv, n, f);
+    e25Strip(g, Sp.fil, mx, MY, e.x, EY, 74 * k, 0.8 * k * bv, n, f, t * 2600, 300); e25Strip(g, Sp.fil, mx, MY, e.x, EY, 46 * k, 0.9 * k * bv, n, f, t * 3900 + 90, 210);
+    e25Strip(g, Sp.yel, mx, MY, e.x, EY, 52 * k, k * bv, n, f); e25Strip(g, Sp.wht, mx, MY, e.x, EY, (17 + 3 * Math.sin(t * 43)) * k, k * bv, n, f);
     e25Line(my + 20, mz, g0); e25Halo(g, '255,150,70', mx, MY, 230 * fl, 0.8 * k * vis); e25Halo(g, '255,248,232', mx, MY, 72, k * vis);
     e25Line(e.y + 26, 0, 0); e25Halo(g, '255,90,30', e.x, EY, 330 * fl, 0.75 * k, V25.KY); e25Halo(g, '255,190,110', e.x, EY - 10, 150 * fl, 0.95 * k, 0.8); e25Halo(g, '255,250,238', e.x, EY - 6, 62, k, 0.85);
     for (let q = 0; q < 2; q++) { const u = (t * 2.6 + q * 0.5) % 1; e25Halo(g, '255,120,50', e.x, EY, 60 + 190 * u, 0.5 * k * (1 - u), V25.KY); }
@@ -313,7 +315,7 @@ function e25Over(sx, sy) {
       if (S.kn > 0.05 || S.hot > 0.3) { const q = e25Pt(B, -64, 0, 75), k = Math.max(S.kn, S.hot * 0.6), f = clamp(0.55 - Math.sin(S.a), 0, 1); e25Line(q.y + 10, 0, 0); e25Halo(g, '255,140,50', q.x, d25Y(q.y, q.z), 190, 0.8 * k * f); e25Halo(g, '255,246,220', q.x, d25Y(q.y, q.z), 58 + 8 * Math.sin(G.t * 27), k * f); } // the core flares
       if (S.kn > 0.05) { const q = e25Pt(B, 30, 0, 70); e25Line(q.y + 80, 0, 0); e25Halo(g, '255,130,50', q.x, d25Y(q.y, q.z), 230, 0.5 * S.kn * (1 - 0.8 * S.fr) * (0.85 + 0.15 * Math.sin(G.t * 19)), 0.8); }
       if (S.fr > 0.03) for (const n of ['e25-hull', 'e25-hopper']) { const F = E25.FR[n], A = PL25.at[n]; if (!F || !F.cv) continue; const c = A.cells[F.i], q = E25.K / A.ppu, a = S.lowA * S.fr * clamp(Math.sin(S.a) * 1.4 + 0.95, 0, 1); if (a < 0.03) continue; // the rime glitters
-        g.save(); g.translate(B.x + S.sx, d25Y(B.y + S.sy, g0)); g.transform(...e25LeanM(...(l => [l[0], l[1], l[2] + S.dz, l[3], l[4]])(E25LN[n === 'e25-hull' ? 1 : 0]))); e25Line(B.y + 60, 0, 0); g.globalAlpha = 0.2 * a * (0.9 + 0.1 * Math.sin(G.t * 9)); g.drawImage(F.cv, 0, 0, c[2], c[3], -c[4] * q, -F.z * V25.KZ - c[5] * q, c[2] * q, c[3] * q); g.restore(); }
+        g.save(); g.translate(B.x + S.sx, d25Y(B.y + S.sy, g0)); g.transform(...e25LeanM(...(l => [l[0], l[1], l[2] + S.dz, l[3], l[4]])(E25LN[n === 'e25-hull' ? 1 : 0]))); e25Line(B.y + 60, 0, 0); g.globalAlpha = 0.27 * a * (0.9 + 0.1 * Math.sin(G.t * 9)); g.drawImage(F.cv, 0, 0, c[2], c[3], -c[4] * q, -F.z * V25.KZ - c[5] * q, c[2] * q, c[3] * q); g.restore(); }
       e25Beam(g, B, S); e25Salvo(g, B, S); }
     else if (B.deadT >= E25.HIT) { const t = B.deadT - E25.HIT, k = clamp((22 - t) / 8, 0, 1) * Math.min(1, t * 3); if (k > 0) for (let i = 0; i < 15; i++) { const u = (i * 0.618) % 1, x = B.x + S.dir * (i < 3 ? -40 + i * 40 : 90 + 900 * u), y = B.y + 26 + ((i * 37) % 50) - 6, h = 40 + ((i * 29) % 50), s = (24 + ((i * 17) % 34)) * (0.6 + 0.4 * k); g.globalCompositeOperation = 'source-over'; e25Line(y + 40, 0, 0); e25Flame(g, im, x, d25Y(y, groundZ(x, y) + h), s, i * 1.9, k * S.al); g.globalCompositeOperation = 'lighter'; e25Halo(g, '255,115,40', x, d25Y(y, groundZ(x, y) + h) - s * 0.5, s * 3.2, 0.42 * k * S.al); } } }
   // fireballs on the tower without 08f (Canvas 2D, low graphics)

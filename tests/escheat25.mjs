@@ -73,6 +73,9 @@ const SCENE = async (page, kind) => page.evaluate(async kind => {
   else if (kind === 'hot') { p.y += 80; ph(3); G.aliens = G.aliens.filter(a => a.colo); up(); run(150); }
   else if (kind === 'roar') { p.y += 80; up(); ph(3); run(50); }
   else if (kind === 'frost') { p.y += 60; up(); B.brittle = 6; bossStagger(B, 3, 'Frozen'); run(50); }
+  else if (kind === 'cold') { p.y += 60; up(); B.brittle = 6; run(50); }
+  else if (kind === 'side') { p.x = B.x + 330; p.y = B.y + 20; B.ang = 0.1; B.feet.forEach((f, i) => { const h = foundryFootHome(B, i); Object.assign(f, { x: h.x, y: h.y }); }); up(); atk('beam'); run(150); } // the beam to one side
+  else if (kind === 'north') { p.x = B.x - 40; p.y = B.y - 190; B.ang = -1.6; B.feet.forEach((f, i) => { const h = foundryFootHome(B, i); Object.assign(f, { x: h.x, y: h.y }); }); up(); atk('beam'); run(150); } // the soldier behind the tower: it fades
   else if (kind === 'die') { p.y += 80; run(60); coloDown(B, 1, 0); run(72); }
   else   if (kind === 'wake') run(110);
   else if (kind === 'walk') run(360);
@@ -87,8 +90,8 @@ const SCENE = async (page, kind) => page.evaluate(async kind => {
 try {
   if (SHOTS) {
     await mkdir(SHOTS, { recursive: true }); const pg = await open('25d');
-    for (const kind of ONLY) { const a = await SCENE(pg, kind); await pg.evaluate(async n => { for (let i = 0; i < n; i++) { if (typeof AQ !== 'undefined') AQ.deadline = -1; draw(0); await new Promise(r => setTimeout(r)); } }, process.env.E25_GL ? 14 : 40); // let the ground tiles catch up
-      await pg.screenshot({ path: join(SHOTS, kind + '.jpg'), type: 'jpeg', quality: 88, timeout: 240000 }); console.log(kind, JSON.stringify(a)); }
+    for (const kind of ONLY) { const a = await SCENE(pg, kind); const ms = await pg.evaluate(async n => { const f = e25Over; let t = 0; window.e25Over = (a, b) => { const q = performance.now(); f(a, b); t += performance.now() - q; }; for (let i = 0; i < n; i++) { if (typeof AQ !== 'undefined') AQ.deadline = -1; draw(0); await new Promise(r => setTimeout(r)); } window.e25Over = f; return t / n; }, process.env.E25_GL ? 14 : 40); // let the ground tiles catch up
+      await pg.screenshot({ path: join(SHOTS, kind + '.jpg'), type: 'jpeg', quality: 88, timeout: 240000 }); console.log(kind, JSON.stringify(a), 'e25Over ' + ms.toFixed(2) + ' ms'); }
     for (const e of new Set(errors)) console.log('  FAIL ' + e); await browser.close(); server.close(); process.exit(errors.length ? 1 : 0);
   }
   const [p25, p2d] = await Promise.all([open('25d'), open('2d')]);
