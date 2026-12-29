@@ -133,6 +133,18 @@ function installBot() {
       if (up && G.world.h25 && h25Cliff(p.x, p.y) && !(p.jumpT > 0)) B.buriedMe++;
       B.watch = now;
     }
+    /* the next point of the shortest way to a place, over a 40-unit grid of the whole map (searched every 5 s) */
+    function wayTo(p, T) {
+      const w = G.world, C = 40, W = Math.ceil(w.W / C), H = Math.ceil(w.H / C), at = (x, y) => clamp(y / C | 0, 0, H - 1) * W + clamp(x / C | 0, 0, W - 1), P = B.way;
+      if (!P || P.until < B.t || d2(P.tx, P.ty, T.x, T.y) > 60 * 60) {
+        const from = new Int32Array(W * H).fill(-1), goal = at(T.x, T.y), s0 = at(p.x, p.y), Q = [goal]; from[goal] = goal; // from the target outwards: every cell knows its next step
+        for (let i = 0; i < Q.length && from[s0] < 0; i++) { const k = Q[i], cx = k % W, cy = k / W | 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const x = cx + ox, y = cy + oy; if (x < 0 || y < 0 || x >= W || y >= H) continue; const n = y * W + x; if (from[n] >= 0) continue; if (n !== s0 && (!terrainRoom((x + 0.5) * C, (y + 0.5) * C, 20) || w.pois.some(q => d2(q.x, q.y, (x + 0.5) * C, (y + 0.5) * C) < 80 * 80))) continue; from[n] = k; Q.push(n); } }
+        B.way = { from, tx: T.x, ty: T.y, until: B.t + 5 };
+      }
+      const F = B.way.from; let k = at(p.x, p.y); if (F[k] < 0) return T;
+      for (let i = 0; i < 4 && F[k] !== k; i++) k = F[k];
+      return { x: (k % W + 0.5) * C, y: ((k / W | 0) + 0.5) * C };
+    }
     function bot(dt) {
       const p = G.player, w = G.world, C = (G.colossi || []).find(c => c.awake && !c.dead);
       if (C) { // the giant is awake: the boss player fights it until one of them is down
@@ -142,7 +154,9 @@ function installBot() {
       }
       if (w.main === 'boss' && B.boss && mainDone()) { // the way home from a boss world: the same player, walking to the pad
         const T = target(), d = Math.hypot(T.x - p.x, T.y - p.y); B.stage = T.why; B.stageT[T.why] = (B.stageT[T.why] || 0) + dt;
-        B.boss.step(dt, null, d > (T.tight ? 6 : 90) ? T : null); if (T.why === 'call' && d < 40 && !p.dead && !G.menu.ready) callStrat('extract', p.x, p.y);
+        B.boss.step(dt, null, d > (T.tight ? 6 : 90) ? d > 160 ? wayTo(p, T) : T : null);
+        if (T.tight && d < 60 && d > 6 && p.diveT <= 0) { for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) keys[k] = false; const mx = (T.x - p.x) / d, my = (T.y - p.y) / d; if (mx > 0.3) keys.KeyD = true; if (mx < -0.3) keys.KeyA = true; if (my > 0.3) keys.KeyS = true; if (my < -0.3) keys.KeyW = true; }
+ if (T.why === 'call' && d < 40 && !p.dead && !G.menu.ready) callStrat('extract', p.x, p.y);
         return;
       }
       for (const k in keys) keys[k] = false;
