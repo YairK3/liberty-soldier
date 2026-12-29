@@ -54,7 +54,7 @@ function genObjectives(w, level) {
   if (level >= 2 && (swap || (w.main === 'cells' && opt === 'blackbox') || (w.main === 'demo' && opt === 'tower'))) opt = rnd() < 0.5 ? 'eggs' : 'post';
   if (w.faction && w.faction !== 'bugs' && (opt === 'eggs' || opt === 'tower')) opt = 'post'; // Tithe maps: no brood farm or spore tower
   if (w.main === 'boss' && opt === 'tower') opt = 'post'; // no stratagem jammer on a boss world
-  { const po = plan.opt; if (po && (MX.by[po] || po === 'blackbox' && w.blackbox)) opt = po; } // 06f: the plan's side objective
+  { const po = plan.opt; const mo = MX.by[po]; if (po && (mo && mo.kind === 'opt' && (!mo.fac || mo.fac.includes(w.faction || 'bugs')) || po === 'blackbox' && w.blackbox)) opt = po; } // 06f: the plan's side objective
   if (opt !== w.optional) { delete w.tower; delete w.blackbox; w.optional = opt; }
   const keys = () => [w.start, w.extract].concat(slots, w.nests, w.evac ? [w.evac.pad] : [], mxKeep(w).map(q => ({ x: q[0], y: q[1] })));
   const spot = (minStart, pad) => {
