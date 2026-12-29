@@ -10,7 +10,7 @@
 /* ---------- shell ---------- */
 dialog.t-dlg {
   position: fixed; inset: 0; margin: auto; box-sizing: border-box;
-  width: min(var(--dlg-w, 760px), calc(100vw - 32px)); max-width: none; height: fit-content; max-height: calc(100vh - 32px);
+  width: min(var(--dlg-w, 760px), calc(100vw / var(--ui-k, 1) - 32px)); max-width: none; height: fit-content; max-height: calc(100vh / var(--ui-k, 1) - 32px);
   padding: 0; overflow: visible; border: 1px solid var(--border-hairline); border-radius: 0;
   background: linear-gradient(180deg, rgba(21,26,34,.98) 0%, rgba(12,15,20,.985) 55%, rgba(9,11,15,.99) 100%);
   color: var(--text-primary); font: 500 15px/1.35 var(--font-head); letter-spacing: .02em; text-align: left;
@@ -38,7 +38,7 @@ body.fx-low dialog.t-dlg::backdrop { -webkit-backdrop-filter: none; backdrop-fil
 .dlg-glyph svg { width: 20px; height: 20px; display: block; fill: currentColor; }
 .dlg-tt { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
 .dlg-tt h2 { margin: 0; font: 700 23px/1 var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 #000; }
-.dlg-tt small { font: 600 10px/1.1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlg-tt small { font: 600 11px/1.1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dlg-x { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 6px; border: 1px solid var(--border-hairline); background: rgba(9,11,15,.5);
   color: var(--text-muted); font: 600 13px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; transition: color var(--t-ease), border-color var(--t-ease), background var(--t-ease); }
 .dlg-x:hover, .dlg-x:focus-visible { color: var(--accent-amber); border-color: rgba(245,184,46,.6); background: rgba(245,184,46,.06); outline: none; }
@@ -58,7 +58,7 @@ body.fx-low dialog.t-dlg::backdrop { -webkit-backdrop-filter: none; backdrop-fil
 .dlg-acts { flex: none; display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .dlg-acts .t-btn { height: 36px; padding: 0 18px; font-size: 14px; }
 dialog.t-dlg .t-btn:focus-visible { outline: none; border-color: var(--accent-amber); }
-dialog.t-dlg .t-btn .kc { height: 18px; min-width: 18px; font-size: 9px; }
+dialog.t-dlg .t-btn .kc { height: 18px; min-width: 18px; font-size: 11px; }
 dialog.t-dlg .t-btn[hidden] { display: none; }
 dialog.t-dlg .t-div { margin-bottom: 6px; }
 
@@ -98,7 +98,7 @@ dialog.t-dlg option:disabled { color: #525e75; }
 .gfx-row:hover, .ctl-row:hover { background: rgba(255,255,255,.025); }
 .gfx-row:focus-within, .ctl-row:focus-within { background: linear-gradient(90deg, rgba(245,184,46,.1), rgba(245,184,46,0) 85%); }
 .gfx-row:focus-within::before, .ctl-row:focus-within::before { background: var(--accent-amber); box-shadow: 0 0 8px rgba(245,184,46,.6); }
-.gfx-n { flex: none; width: 18px; font: 700 10px/1 var(--font-mono); font-style: normal; color: var(--text-dim); }
+.gfx-n { flex: none; width: 18px; font: 700 11px/1 var(--font-mono); font-style: normal; color: var(--text-dim); }
 .gfx-k, .ctl-row > span { flex: 1; min-width: 0; font: 600 14px/1.1 var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color var(--t-ease); }
 .gfx-k, .ctl-row > span { padding-top: 2px; } /* Rajdhani caps sit high in their line box: line them up with the control's text */
 .gfx-row:hover .gfx-k, .ctl-row:hover > span, .gfx-row:focus-within .gfx-k, .ctl-row:focus-within > span, .gfx-row:focus-within .gfx-n { color: #fff; }
@@ -108,7 +108,7 @@ dialog.t-dlg option:disabled { color: #525e75; }
 .g-steps { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0 0 16px; padding: 0; }
 .g-steps li { position: relative; padding-top: 11px; overflow: hidden; font: 600 11px/1 var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; text-overflow: ellipsis; cursor: pointer; transition: color var(--t-ease); }
 .g-steps li::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: rgba(82,94,117,.45); transition: background var(--t-ease), box-shadow var(--t-ease); }
-.g-steps li i { margin-right: 5px; font: 700 10px/1 var(--font-mono); font-style: normal; }
+.g-steps li i { margin-right: 5px; font: 700 11px/1 var(--font-mono); font-style: normal; }
 .g-steps li:hover { color: #fff; }
 .g-steps li.seen { color: var(--text-muted); } .g-steps li.seen::before { background: rgba(241,245,249,.55); }
 .g-steps li.on { color: var(--accent-amber); } .g-steps li.on::before { background: var(--accent-amber); box-shadow: 0 0 8px rgba(245,184,46,.55); }
@@ -154,7 +154,7 @@ dialog.t-dlg option:disabled { color: #525e75; }
 .ops-txt { min-width: 0; }
 .ops-txt b { display: block; font: 700 17px/1.1 var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: #fff; }
 .ops-txt small { display: block; margin-top: 5px; font: 500 14px/1.3 'Barlow Condensed', var(--font-head); letter-spacing: .02em; color: var(--text-muted); }
-.ops-n { align-self: start; display: inline-flex; align-items: center; gap: 4px; font: 700 9px/1 var(--font-mono); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
+.ops-n { align-self: start; display: inline-flex; align-items: center; gap: 4px; font: 700 11px/1 var(--font-mono); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
 .ops-n svg { width: 10px; height: 10px; fill: currentColor; }
 .ops-choice:disabled { cursor: default; background: rgba(17,21,28,.55); }
 .ops-choice:disabled .ops-ico, .ops-choice:disabled .ops-txt { opacity: .5; }
@@ -193,7 +193,7 @@ dialog.t-dlg option:disabled { color: #525e75; }
   transition: background var(--t-ease), color var(--t-ease), border-color var(--t-ease); }
 .bind-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bind-row .kc { min-width: 30px; height: 22px; padding: 0 6px; font-size: 11px; transition: border-color var(--t-ease), color var(--t-ease); }
-.bind-row em { display: none; font: 700 10px/1 var(--font-mono); font-style: normal; letter-spacing: .1em; color: var(--accent-amber); white-space: nowrap; }
+.bind-row em { display: none; font: 700 11px/1 var(--font-mono); font-style: normal; letter-spacing: .1em; color: var(--accent-amber); white-space: nowrap; }
 button.bind-row:hover { background: var(--bg-card-hover); border-color: var(--border-hairline); color: #fff; }
 button.bind-row:hover .kc { border-color: var(--accent-amber); }
 .bind-row:focus-visible { outline: none; color: #fff; border-color: rgba(245,184,46,.7); background: linear-gradient(90deg, rgba(245,184,46,.1), var(--bg-card-hover)); }
@@ -234,7 +234,7 @@ button.bind-row:hover .kc { border-color: var(--accent-amber); }
 }
 @media (max-width: 860px) {
   .gfx-cols, .bind-grid, .bind-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .g-steps li { font-size: 0; } .g-steps li i { font-size: 10px; margin: 0; }
+  .g-steps li { font-size: 0; } .g-steps li i { font-size: 11px; margin: 0; }
   .dlg-keys .t-hint > span { display: none; }
 }
 @media (max-width: 640px) {
@@ -267,5 +267,5 @@ button.bind-row:hover .kc { border-color: var(--accent-amber); }
 .dd-t { font: 600 12px/1.2 var(--font-head); letter-spacing: .04em; color: var(--text-muted); margin-bottom: auto; }
 .dd-kv { display: flex; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid rgba(148,163,184,.1); font: 600 11px/1.1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
 .dd-kv b { color: var(--text-primary); font-weight: 700; }
-.dd-rec { position: absolute; right: 10px; top: 10px; font: normal 700 9px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-amber); }
+.dd-rec { position: absolute; right: 10px; top: 10px; font: normal 700 11px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-amber); }
 @media (max-width: 720px) { .dd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dd-card { min-height: 0; } }
