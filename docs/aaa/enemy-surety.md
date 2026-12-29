@@ -10,7 +10,7 @@ Rules in `js/04o-surety.js`, drawing in `js/07t-surety25.js`, model in `tools/ba
 - `suretyCover(unit)` gives that unit's slot behind the nearest living Surety within 350, or null. The returned object is reused.
 
 ## Art
-Legs (8 walk frames and standing, 16 yaws), body (guard 32 yaws, heave and shove 16, baton 24, raise and strike 12), shield (whole / cracked / glowing, 32 yaws), wreck, dropped shield. The shield is its own sheet, so it is drawn before or after the body by facing, and moves on its own (slam, hit jolt, stun).
+Legs (8 walk frames and standing, 16 yaws), body (guard and baton 24 yaws, heave and shove 12, raise and strike 12), shield (whole / cracked / glowing, 32 yaws), wreck, dropped shield. The shield is its own sheet, so it is drawn before or after the body by facing, and moves on its own (slam, hit jolt, stun).
 
 Bake (about 10 minutes each on a free machine):
 

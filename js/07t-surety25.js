@@ -107,8 +107,8 @@ function suretyLights(L, E, vis) {
   if (!SPECIALS.surety.n) return; const tilt = V25.on;
   for (const a of G.aliens) {
     if (a.type !== 'surety' || a.hp <= 0 || !vis(a.x, a.y, 100)) continue; const c = Math.cos(a.ang), s = Math.sin(a.ang), k = a.r / 18, up = (x, y, z) => y + (tilt ? mc25Up(x, y, z) : 0);
-    L(a.x - c * 26, a.y - s * 26, 62, '255,130,50', 0.4); if (!tilt) E(a.x - c * 25 * k, a.y - s * 25 * k, 11, '255,140,60', 0.75);
-    if (!a.suB) { const st = suretyStage(a), x = a.x + c * 27 * k, y = a.y + s * 27 * k; L(x + c * 14, y + s * 14, 54, st === 2 ? '255,110,40' : '255,60,40', st === 2 ? 0.45 : a.state === 1 ? 0.5 : 0.2); if (!tilt) for (const e of [-12, 0, 12]) E(x - s * e, y + c * e, st === 2 ? 9 : 6, st === 2 ? '255,120,50' : '255,70,45', 0.55); }
+    L(a.x - c * 26, a.y - s * 26, 58, '255,130,50', tilt ? 0.4 : 0.22); if (!tilt) E(a.x - c * 25 * k, a.y - s * 25 * k, 9, '255,140,60', 0.5);
+    if (!a.suB) { const st = suretyStage(a), x = a.x + c * 27 * k, y = a.y + s * 27 * k; L(x + c * 14, y + s * 14, 54, st === 2 ? '255,110,40' : '255,60,40', st === 2 ? 0.45 : a.state === 1 ? 0.5 : tilt ? 0.2 : 0.12); if (!tilt) for (const e of [-12, 0, 12]) E(x - s * e, y + c * e, st === 2 ? 9 : 6, st === 2 ? '255,120,50' : '255,70,45', 0.55); }
     else if (a.state === 3 || a.state === 4) { const x = a.x + c * 24 - s * 20, y = a.y + s * 24 + c * 20; L(x, y, 70, '255,130,60', 0.5); if (!tilt) E(x, y, 12, '255,150,80', 0.8); }
   }
 }

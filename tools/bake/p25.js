@@ -391,6 +391,7 @@ function p25pack(cells, maxW, al) { // al: cells start on multiples of al px wit
                                 // or { al, n, h, g }: these divisors instead, al a common multiple of them. sd: divisor of the shadow (4)
      tilt: i => [rx,ry,rz,up],  // turn the whole model (tumbling bodies, wrecks) without a new shader; tiltAt: the point it turns about
      pad: 2,                    // world units of margin around the content
+     fit: 1,                    // try sheet widths up to maxW and keep the smallest sheet
    }
    Writes <name>.webp (colour), <name>-n.webp, <name>-h.webp, <name>-g.webp, <name>-t.webp, <name>-s.webp and returns the layout
    { cells: [[x, y, w, h, ox, oy], ...] (ox, oy = the model origin on the ground, in px from the cell's top-left), ppu, zmax, w, h, layers }.
@@ -425,7 +426,9 @@ async function p25atlas(spec, emit) {
       scells.push(p25crop({ s: S }, ['s'], 's', sw, shh, -X0 * ppu / sd, -Y0 * ppu / sd, 5)); }
     if (keyOf(i + 1 < n ? i + 1 : i) !== keyOf(i)) p25drop();
   }
-  const [AW, AH] = p25pack(cells, spec.maxW || 4096, spec.small ? spec.small.al || 4 : 0), [SW, SH] = scells.length ? p25pack(scells, 2048) : [0, 0];
+  const al = spec.small ? spec.small.al || 4 : 0; let mw = spec.maxW || 4096;
+  if (spec.fit) { let bA = 1e12; for (let m = 1000, top = mw; m <= top; m += 24) { const [w, h] = p25pack(cells, m, al); if (h <= 4096 && w * h < bA) { bA = w * h; mw = m; } } } // the sheet width that wastes least
+  const [AW, AH] = p25pack(cells, mw, al), [SW, SH] = scells.length ? p25pack(scells, 2048) : [0, 0];
   const some = k => want.includes(k) && cells.some(c => c.d[k].some((v, j) => (j & 3) === 3 && v > 3)), has = { c: true, n: true, h: true, s: scells.length > 0, g: some('g'), t: some('t') };
   const files = {};
   for (const k of P25_LAYERS) { if (!has[k] || !want.includes(k)) continue; const cv = k === 's' ? p25canvas(SW, SH) : p25canvas(AW, AH), g = cv.getContext('2d'); for (const c of k === 's' ? scells : cells) g.putImageData(new ImageData(c.d[k], c.w, c.h), c.x, c.y);
