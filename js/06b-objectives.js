@@ -49,7 +49,7 @@ function genObjectives(w, level) {
   if (level >= 2 && (swap || (w.main === 'cells' && opt === 'blackbox') || (w.main === 'demo' && opt === 'tower'))) opt = rnd() < 0.5 ? 'eggs' : 'post';
   if (w.faction && w.faction !== 'bugs' && (opt === 'eggs' || opt === 'tower')) opt = 'post'; // Tithe maps: no brood farm or spore tower
   if (w.main === 'boss' && opt === 'tower') opt = 'post'; // no stratagem jammer on a boss world
-  if (opt !== w.optional) { delete w.tower; delete w.blackbox; w.optional = opt; }
+  if (opt !== w.optional) { w.tower = w.blackbox = undefined; w.optional = opt; }
   const keys = () => [w.start, w.extract].concat(slots, w.nests, w.evac ? [w.evac.pad] : []);
   const spot = (minStart, pad) => {
     for (let i = 0; i < 400; i++) {

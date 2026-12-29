@@ -25,3 +25,4 @@ jobs() {
 jobs | while read -r set rest; do [ $# -eq 0 ] || case " $* " in *" $set "*) ;; *) continue ;; esac; echo "$set $rest"; done |
   xargs -P 4 -I{} sh -c 'n=$(echo "{}" | tr " =,/" "____"); node tools/bake/p25-run.mjs {} > "/tmp/p25/log/$n.log" 2>&1 && echo "ok {}" || echo "FAILED {}"' 2>&1 | tee /tmp/p25/log/all.log
 python3 tools/bake/p25-fit.py # down to the sizes the memory plan allows
+python3 tools/bake/p25-pack.py # cells cut to what is drawn in them and packed

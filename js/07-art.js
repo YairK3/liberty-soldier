@@ -673,7 +673,7 @@ function crackJag(cr) { // a fracture line through the planet's crack: a slow me
 }
 function drawGround(w, vis, L, T, R, B) {
   if (ART.world !== w) buildWorldArt(w);
-  const k = clamp(Math.round(BASE_SCALE * DPR * (typeof VIEW_ZOOM === 'number' ? VIEW_ZOOM : 1) * 4) / 4, 1, GT.cap); // the screen's density at the default zoom
+  const k = clamp(Math.round(BASE_SCALE * DPR / (AQ.auto ? QUALITY : 1) * (typeof VIEW_ZOOM === 'number' ? VIEW_ZOOM : 1) * 4) / 4, 1, GT.cap); // the screen's density at the default zoom; auto quality lowering the resolution doesn't re-bake the ground, least of all mid-fight
   if (GT.w !== w) groundReset(w, k);
   const rel = V25.on && t25Ready(w); if (rel) { t25Tick(w); if (T25R.live !== w) { T25R.live = w; groundReset(w, k); } } // 2.5D: digging; tiles baked before the relief art was ready
   // Resolution changes don't invalidate the terrain. Draw each cached tile at its
