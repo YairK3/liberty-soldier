@@ -369,6 +369,7 @@ function siteWake(s) {
   if (n) { msg('They are awake!', '#ff5a48'); AU.play(G.faction === MACH_ID ? 'alarm' : 'roar', 0, s.x, s.y); G.shake = Math.max(G.shake, 6); }
 }
 function siteSleepers(s, dt, alive, p, dd) {
+  if (!s.woke && s.noise >= 1) siteWake(s);
   if (!s.woke) {
     let live = 0; for (const a of s.units) { if (a.hp <= 0) continue; live++; if (a.hp < a.slHp - 0.01 || a.aggro) { siteWake(s); break; } }
     if (!live) s.woke = true;
