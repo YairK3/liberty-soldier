@@ -1876,7 +1876,7 @@ function drawExtractPad(e, on) {
   ctx.fillStyle = '#0c0f12'; ctx.fillRect(tm.x - 9, tm.y - 7, 18, 10);
   ctx.fillStyle = on ? (Math.sin(G.t * 4) > 0 ? '#ffd23c' : '#9a7a20') : '#3a3a30'; ctx.fillRect(tm.x - 8, tm.y - 6, 16, 8);
   ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(tm.x - 8, tm.y - 6, 16, 1);
-  if (on && G.extractT < 0 && !G.shuttle) { wLabel('CALL EXTRACTION HERE', tm.x, tm.y - 16, '#ffd23c'); }
+  if (on && G.extractT < 0 && !G.shuttle && !G.arcade) { wLabel('CALL EXTRACTION HERE', tm.x, tm.y - 16, '#ffd23c'); }
 }
 /* the Heron dropship: shadow sweeps in, then the ship with engine glows; the ramp drops when it has landed */
 function drawHeron(s) {
