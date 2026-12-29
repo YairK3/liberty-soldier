@@ -137,7 +137,8 @@ const float SHK = 1.05;
   float big = fb(p / 800.0 + 33.0) + edge * 0.07 + fine * 0.02, grn = fb(p / 640.0 + 171.0) + edge * 0.10, bnd = abs(fb(p / 480.0 + 77.0) - 0.48) + edge * 0.05;
   float wClay = smoothstep(0.412, 0.385, big) * flat_ * (1.0 - 0.8 * moss) * (1.0 - low);
   float wSlab = max(smoothstep(0.560, 0.590, big), smoothstep(0.5, 0.9, up * 0.55 + crest * 0.5 + (n2 - 0.5) * 1.2)) * (1.0 - water) * flat_ * 1.05;
-  float basin = max(smoothstep(0.25, 0.75, moss + (n2 - 0.5) * 0.9 * step(0.02, moss) + edge * 0.5 * step(0.02, moss)), smoothstep(0.57, 0.62, grn) * smoothstep(0.40, 0.52, n2 + fine * 0.2)) * (1.0 - smoothstep(0.55, 1.1, slope)) * (1.0 - wSlab * 0.6);
+  float rag = (vn(p * RT / 21.0 + 5.0) - 0.5) * 0.5 + (vn(p * RT / 8.5) - 0.5) * 0.45; // moss frays out at its edge, or a border that happens to run straight reads as a seam
+  float basin = max(smoothstep(0.2, 0.8, moss + ((n2 - 0.5) * 0.75 + edge * 0.5 + rag) * smoothstep(0.02, 0.15, moss)), smoothstep(0.57, 0.62, grn) * smoothstep(0.40, 0.52, n2 + fine * 0.2)) * (1.0 - smoothstep(0.55, 1.1, slope)) * (1.0 - wSlab * 0.6);
   float wDamp = max(smoothstep(0.03, 0.45, water + edge * 0.35 * step(0.01, water)) * 1.5, max(low * 0.8, max(smoothstep(0.54, 0.60, grn), smoothstep(0.02, 0.3, moss + edge * 0.3 * step(0.02, moss))) * 0.72)) * (1.0 - smoothstep(0.5, 0.9, slope));
   float wScr = clamp(max(min(mk.g, 0.4) * 2.4 * (0.45 + n3 * 0.9), foot * (0.5 + n3 * 0.9)) + (1.0 - smoothstep(0.012, 0.045, bnd)) * smoothstep(0.42, 0.56, n2) * 0.85, 0.0, 1.1);
   float wMoss = basin * (1.0 - smoothstep(0.55, 0.75, water)) * 1.15;
