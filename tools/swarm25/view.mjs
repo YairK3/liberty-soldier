@@ -38,7 +38,7 @@ for (const f of ['01-core.js', '02-data.js']) await page.addScriptTag({ content:
 await page.addScriptTag({ content: `
   var ctx = null, SCALE = 1, BASE_SCALE = 1, DPR = 1, VIEW_ZOOM = 1.2, AQ = { simpleLegs: false, crowd: false }, SOL2 = { k: 1.25, files: () => [] };
   var G = { t: 0, time: 0, aliens: [], player: { x: 0, y: 0, r: 11 }, world: { palName: 'Ash world', pal: { deco: 'ash' } }, puddles: [], lobs: [] };
-  var stalkerSeen = () => true, fxOn = () => true, MACH_ID = 'tithe', SPECIALS = {}, hitPose = () => {}, blaJolt = () => {}, isMach = () => false, isCoda = () => false;
+  var stalkerSeen = () => true, fxOn = () => true, MACH_ID = 'tithe', SPECIALS = {}, hitPose = () => {}, blaJolt = () => {}, blaDown = () => 0, drawKill25 = () => false, hitGlow = () => 0, hitTurn = () => 0, killDraw = () => false, killPose = () => {}, killShade25 = () => false, killSlide = () => 0, specialRoster = () => [], /* 04n-*: the game's hit and death feel */ isMach = () => false, isCoda = () => false;
   function bar(x, y, w, f, col) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 6); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 4); }` });
 for (const f of ['07-art.js', '07c-painted.js', '07m-swarm.js', '07e-paint-bugs.js', '07n-units.js', '01b-view25d.js', '07q-swarm25pack.js', '07q-swarm25.js', '07q-swarm25legs.js', '07q-swarm25air.js', ...(o.gl ? ['08z-gl.js'] : [])]) {
   let s; try { s = await js(f); } catch { console.log('not there yet:', f); continue; } if (f === '07q-swarm25legs.js' && o.legs === '0') continue; await page.addScriptTag({ content: s }); }
