@@ -67,6 +67,7 @@ function dirZoom(target, dt) {
   } else {
     if (DIR.drop) { DIR.drop = false; if (!p.dead) S.p.v += DIR_K.land * kick; } // down: punch in, then settle
     const floor = dirShot(dt);
+    if (floor >= 1) { const e = edge25Cam(G.world, p); z = e.z; ox = e.ox; ov = e.ov; } // 07w-edge25: a look over the border
     if (floor < 1) {
       if (floor === DIR_K.boss) w = DIR_K.wBoss;
       const b = DIR.box, W = VW - 320, H = VH - (floor === DIR_K.boss ? 130 : 230), need = Math.min(W / (b.x1 - b.x0), H / (b.v1 - b.v0)) / BASE_SCALE; // room left by the HUD

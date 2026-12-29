@@ -77,10 +77,12 @@ function g25TorchBake(wide, edge, near, far) { // light from (0, H/2) to the rig
   g.putImageData(I, 0, 0); return c;
 }
 function g25Torch(lg, p, a, len, al, narrow = 1) {
+  if (l25Torch(lg, p, a, len, al, narrow)) return; // 08k
   const T = G25T.cone || (G25T.cone = g25TorchBake(0.54, 0.62, 0.95, 0.5)), h = len * 1.25 * narrow;
   lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = Math.min(1, a * g25Snow() * (al > 1 ? 1.2 : 1)); lg.drawImage(T, 0, -h / 2, len, h); lg.restore();
 }
 function g25TorchAir(gg, p, a, len) { // dust in the beam, for the glow map
+  if (l25TorchAir(gg, p, a, len)) return; // 08k
   const T = G25T.air || (G25T.air = g25TorchBake(0.5, 0.9, 0.8, 0.12)), h = len * 1.25;
   gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = Math.min(1, a * g25Snow()); gg.drawImage(T, 4, -h / 2, len, h); gg.restore();
 }
@@ -91,7 +93,8 @@ function g25Light(lm) {
   if (!LIT25.on) return false;
   lit25FromEvents(); marks25Lit(); if (fx25On()) { fx25Lights(); haz25Lights(); sky25Lights(); }
   const p = G.player, t = ATM.torch; // the soldier's lamp gives shape to what stands around him; its cone is in the light map
-  if (!p.dead && p.dropT <= 0 && t > 0.05) lit25Light(p.x + Math.cos(p.ang) * 14, p.y + Math.sin(p.ang) * 14, d25G(p.x, p.y) + (p.z || 0) + 30, 260, '255,228,196', 0.4 * t * g25Snow(), true);
+  if (!p.dead && p.dropT <= 0 && t > 0.05) lit25Light(p.x + Math.cos(p.ang) * 14, p.y + Math.sin(p.ang) * 14, d25G(p.x, p.y) + (p.z || 0) + 30, 260, '255,214,164', 0.4 * t * g25Snow(), true);
+  l25Scene(); // lava, plants and nests light what stands beside them (08k)
   LIT25.sunK = clamp(1 - DN.dark * 1.05, 0, 1);
   return lit25Pass(lm);
 }
