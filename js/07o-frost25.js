@@ -73,6 +73,7 @@ T25_KITS.frost = {
   },
   masks2(w, m, near) { // r bare ice, g slush ponds (they hurt)
     for (const o of w.deco && w.deco.ice || []) if (near(o.x, o.y, o.R * 2)) for (let i = 0; i < 26; i++) { smoothBlob(m, o.x, o.y, o.R * (1.66 - i * 0.023), o.edge); m.fillStyle = 'rgba(255,0,0,.04)'; m.fill(); }
+    for (const p of w.pools) if (near(p.x, p.y, p.r * 2.7)) for (let i = 0; i < 8; i++) { smoothBlob(m, p.x, p.y, p.r * (2.5 - i * 0.1), p.edge); m.fillStyle = 'rgba(0,0,255,.13)'; m.fill(); } // snow all round them, never harmless dark ice
     for (const p of w.pools) if (near(p.x, p.y, p.r * 1.7)) for (let i = 0; i < 12; i++) { smoothBlob(m, p.x, p.y, p.r * (1.5 - i * 0.075), p.edge); m.fillStyle = 'rgba(0,255,0,.085)'; m.fill(); }
   },
   shadows: cold25Shadows,
@@ -112,7 +113,7 @@ const float SHK = 1.0;
   // which ground: snow everywhere; loose powder in the lee, in hollows and in deep patches; ice where the wind scours it bare; stones at the feet of rocks and walls
   float lee = foot * smoothstep(0.1, -0.6, dot(normalize(g2 + 1e-5), vec2(0.969, 0.247)));
   float wPow = clamp(mk.b * 1.3 + lee * 0.9 + smoothstep(0.54, 0.68, n1 + (n2 - 0.5) * 0.5) * (1.0 - smoothstep(0.3, 0.7, slope)) + smoothstep(-8.0, -22.0, z) * smoothstep(0.35, 0.15, slope) * 0.7, 0.0, 1.3);
-  float pool = smoothstep(0.66, 0.76, mk2.g + (n3 - 0.5) * 0.12 * step(0.02, mk2.g)), iceIn = max(smoothstep(0.30, 0.62, mk2.r + (st - 0.5) * 0.9 * step(0.02, mk2.r) + (n3 - 0.5) * 0.3 * step(0.02, mk2.r)), lake), wIce = clamp(max(iceIn * 1.6, mk2.g * 3.6) - lee - mk.g * 0.6, 0.0, 1.6) * (1.0 - smoothstep(0.25, 0.6, mk.b + ((st - 0.5) * 1.1 + (n3 - 0.5) * 0.5) * step(0.02, mk.b)));
+  float pool = smoothstep(0.66, 0.76, mk2.g + (n3 - 0.5) * 0.12 * step(0.02, mk2.g)), iceIn = max(smoothstep(0.30, 0.62, mk2.r + (st - 0.5) * 0.9 * step(0.02, mk2.r) + (n3 - 0.5) * 0.3 * step(0.02, mk2.r)), lake), wIce = clamp(max(iceIn * 1.6, mk2.g * 3.6) - lee - mk.g * 0.6, 0.0, 1.6) * (1.0 - smoothstep(0.3, 0.62, mk2.b + (n3 - 0.5) * 0.7 * step(0.02, mk2.b))) * (1.0 - smoothstep(0.25, 0.6, mk.b + ((st - 0.5) * 1.1 + (n3 - 0.5) * 0.5) * step(0.02, mk.b)));
   float wScr = clamp(max(mk.g * (0.2 + n3 * 0.8), foot * (0.25 + n3) - lee * 0.5) + band * 0.85 + smoothstep(0.62, 1.0, slope + (n3 - 0.5) * 0.9 + (n2 - 0.5) * 0.7) * 0.6, 0.0, 1.15);
   Mat G0 = frGround(0, p, 512.0), G1 = frGround(1, p, 460.0), G2 = mat(2, p / 640.0, 0.0), G3 = frGround(3, p, 400.0);
   float dust = (1.0 - smoothstep(0.42, 0.95, max(mk2.r, smoothstep(0.575, 0.68, big)) + (st - 0.5) * 0.5)) * smoothstep(0.30, 0.62, st + (n3 - 0.5) * 0.4 + (vn(p / 4.0) - 0.5) * 0.12); // snow blown thin over the shores
