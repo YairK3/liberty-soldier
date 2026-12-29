@@ -274,17 +274,17 @@ function fx25Blood(x, y, h, dx, dy, n, col, sp) {
   for (let i = 0, m = kill ? 4 : 1; i < m; i++) { const q = fx25Puff(x, y, h, Math.cos(a0) * S * rand(0.1, 0.5), Math.sin(a0) * S * rand(0.1, 0.5), rand(8, 40), kill ? rand(0.4, 0.65) : 0.28, 4, kill ? rand(16, 26) : 11, r * 0.8, g * 0.8, b * 0.8, 0.5); q.drag = 4; q.fin = 0.02; q.fout = 0.15; q.grav = 30; }
   if (kill) { const p = fx25Splat(x + Math.cos(a0) * 8, y + Math.sin(a0) * 8, 44, r * 0.8, g * 0.75, b * 0.7, 16); p.s0 = 12; p.cool = 5; p.delay = 0.06; p.fin = 0.12; }
 }
-const FX25_GRIT = [176, 166, 154];
+const FX25_GRIT = [176, 166, 154], FX25_CHIP = [150, 140, 130]; // dust and chips of ash rock; the other planets have their own (earth25)
 /* a bullet stopping at height h while flying along vx, vy. kind: a sparks (metal), b grit (rock), c ricochet (armour) */
 function fx25Impact(x, y, h, vx, vy, n, kind) {
   if (!fx25On()) return; fx25Ready();
-  let v = fx2V('impact'); if (v === 'm') v = kind || 'b'; if (h == null) h = 14; n = n || 3; const e25 = earth25(), gr = e25 && v === 'b' ? e25.dust : FX25_GRIT, a0 = Math.atan2(-vy, -vx), ca = Math.cos(a0), sa = Math.sin(a0);
+  let v = fx2V('impact'); if (v === 'm') v = kind || 'b'; if (h == null) h = 14; n = n || 3; const e25 = earth25(), gr = e25 && v === 'b' ? e25.dust : FX25_GRIT, cl = e25 ? e25.clod : FX25_CHIP, a0 = Math.atan2(-vy, -vx), ca = Math.cos(a0), sa = Math.sin(a0);
   const spark = (spread, v0, v1, up, life) => { const a = a0 + rand(-spread, spread), s = rand(v0, v1), q = fx25P(FX25_STREAK, x, y, h, Math.cos(a) * s, Math.sin(a) * s, rand(-0.1, up) * s, life * rand(0.6, 1.4), 1.1, 0.4); q.g = 208; q.b = 128; q.drag = 3.2; q.grav = 520; q.str = 0.045; q.fout = 0.3; q.ng = true; return q; };
   const dust = (s1, a, life, sp) => { const q = fx25Puff(x, y, h, ca * sp + rand(-18, 18), sa * sp + rand(-18, 18), rand(10, 50), life, 2.5, s1, gr[0], gr[1], gr[2], a); q.drag = 3; q.wind = 1; q.fin = 0.03; q.fout = 0.2; return q; };
   const star = (tex, s0, s1, life) => { const q = fx25P(FX25_FLASH, x, y, h, 0, 0, 0, life, s0, s1); q.tex = tex; q.g = 226; q.b = 170; q.fout = 0; q.ng = true; return q; };
   if (v === 'a') { for (let i = 0, m = n * 3 + 2; i < m; i++) spark(1.05, 240, 720, 0.9, 0.38); star('star_04', 15, 24, 0.08); dust(15, 0.35, 0.6, 50); fx25Light(x, y, h, 95, 255, 208, 140, 1.1, 0.07); }
   else if (v === 'b') { for (let i = 0; i < 4; i++) dust(rand(17, 29), 0.6, rand(0.7, 1.2), rand(40, 150));
-    for (let i = 0, m = n + 3; i < m; i++) { const a = a0 + rand(-1.1, 1.1), s = rand(60, 210), q = fx25P(FX25_ROCK, x, y, h, Math.cos(a) * s, Math.sin(a) * s, rand(70, 210), rand(0.7, 1.2), 0, 0); q.s0 = q.s1 = rand(1.6, 3.2); q.hot = 0; q.grav = 700; q.spin = rand(-14, 14); q.r = 150; q.g = 140; q.b = 130; q.fout = 0.75; }
+    for (let i = 0, m = n + 3; i < m; i++) { const a = a0 + rand(-1.1, 1.1), s = rand(60, 210), q = fx25P(FX25_ROCK, x, y, h, Math.cos(a) * s, Math.sin(a) * s, rand(70, 210), rand(0.7, 1.2), 0, 0); q.s0 = q.s1 = rand(1.6, 3.2); q.hot = 0; q.grav = 700; q.spin = rand(-14, 14); q.r = cl[0]; q.g = cl[1]; q.b = cl[2]; q.fout = 0.75; }
     for (let i = 0; i < 2; i++) spark(0.8, 200, 420, 0.7, 0.15); fx25Light(x, y, h, 60, 255, 208, 140, 0.6, 0.05); }
   else { const f = star('star_08', 14, 32, 0.1); f.spin = 6; const q = spark(1.2, 850, 1200, 0.5, 0.4); q.s0 = 1.7; q.drag = 1.2; q.str = 0.075; for (let i = 0; i < n; i++) spark(0.7, 200, 480, 0.8, 0.18); dust(8, 0.22, 0.4, 30); fx25Light(x, y, h, 125, 255, 220, 160, 1.2, 0.08); }
 }

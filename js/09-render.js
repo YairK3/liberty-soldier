@@ -256,15 +256,16 @@ function draw(dt) {
     if (!d.on || !vis(d.x, d.y, d.r)) continue;
     if (d.kind === 4) { drawCrater(d); continue; }
     if (d.kind === 3) { if (!V25.on) drawCorpse(d); continue; } // 2.5D: after the blood, below
-    if (d.kind === 6) { if (V25.on && pl25Hook(pl25Mag, d)) continue; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
-    if (d.kind === 2) { ctx.globalAlpha = 0.85; ctx.drawImage(ART.hazeDark, d.x - d.r * 1.5, d.y - d.r * 1.5, d.r * 3, d.r * 3); ctx.globalAlpha = 1; continue; } // soft scorch
-    if (d.kind === 1 && ctx.gl) { const R = d.r * SPLAT_K; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.drawImage(splatSprite(d.color), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
+    const y = d.y + v25Flat(d.x, d.y);
+    if (d.kind === 6) { if (V25.on && pl25Hook(pl25Mag, d)) continue; ctx.save(); ctx.translate(d.x, y); ctx.rotate(d.rot); ctx.fillStyle = d.color; ctx.fillRect(-3.5, -1.8, 7, 3.6); ctx.restore(); continue; } // dropped magazine
+    if (d.kind === 2) { ctx.globalAlpha = 0.85; ctx.drawImage(ART.hazeDark, d.x - d.r * 1.5, y - d.r * 1.5, d.r * 3, d.r * 3); ctx.globalAlpha = 1; continue; } // soft scorch
+    if (d.kind === 1 && ctx.gl) { const R = d.r * SPLAT_K; ctx.save(); ctx.translate(d.x, y); ctx.rotate(d.rot); ctx.drawImage(splatSprite(d.color), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
     ctx.fillStyle = d.color;
     ctx.beginPath();
     if (d.kind === 1) { // splat
-      for (let k = 0; k < 5; k++) { const a = d.rot + k * 1.3; ctx.moveTo(d.x + Math.cos(a) * d.r * 0.5, d.y + Math.sin(a) * d.r * 0.5); ctx.arc(d.x + Math.cos(a) * d.r * 0.5, d.y + Math.sin(a) * d.r * 0.5, d.r * (0.25 + (k % 3) * 0.12), 0, TAU); }
-      ctx.arc(d.x, d.y, d.r * 0.55, 0, TAU);
-    } else ctx.arc(d.x, d.y, d.r, 0, TAU);
+      for (let k = 0; k < 5; k++) { const a = d.rot + k * 1.3; ctx.moveTo(d.x + Math.cos(a) * d.r * 0.5, y + Math.sin(a) * d.r * 0.5); ctx.arc(d.x + Math.cos(a) * d.r * 0.5, y + Math.sin(a) * d.r * 0.5, d.r * (0.25 + (k % 3) * 0.12), 0, TAU); }
+      ctx.arc(d.x, y, d.r * 0.55, 0, TAU);
+    } else ctx.arc(d.x, y, d.r, 0, TAU);
     ctx.fill();
   }
 

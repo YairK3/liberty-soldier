@@ -52,6 +52,7 @@ let decalIdx = 0;
 const SCAR_DUMMY = { on: false, x: 0, y: 0, r: 0, rot: 0 };
 function decal(x, y, r, color, kind) {
   if ((kind === 2 || kind === 4) && G.world && G.world.scars) { addScar({ x, y, r, k: kind, rot: Math.random() * TAU, t0: G.t }); return SCAR_DUMMY; } // lasting, baked into the ground tiles
+  if (kind === 1 && g25Stain(x, y, r, color)) return SCAR_DUMMY; // 2.5D: a wet stain on the ground (08h)
   const d = DECALS[decalIdx]; decalIdx = (decalIdx + 1) % DECALS.length;
   d.on = true; d.x = x; d.y = y; d.r = r; d.color = color; d.kind = kind || 0; d.rot = Math.random() * TAU; d.t0 = G.t; d.vx = 0; d.vy = 0; d.spin = 0; d.z = 0; d.body = 0; d.big = false;
   return d;
