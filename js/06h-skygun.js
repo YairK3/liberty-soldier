@@ -83,8 +83,9 @@ function sgStart(w) {
     if (D.T.hp <= 0) { if (away) D.T.hp = 1; else sgBreak(D); }
   } };
   MX.siege.push(D.T);
-  if (!G.tut) { // the crew that holds the gun
-    const L = lvlScale(G.level), n = Math.round((4.4 + L * 0.16) * Math.min(1.25, G.diff.group)), kinds = ['bailiff', 'shear', 'shear', 'bailiff', G.diffIdx > 1 ? 'assessor' : 'shear', 'bailiff', 'shear', 'levy', 'shear', 'bailiff', 'shear'];
+  if (!G.tut) { // the crew that holds the gun; no patrol starts on top of it, one fight at a time
+    G.patrols = G.patrols.filter(pt => { if (!pt.members.some(m => sgNear(m, D, 900))) return true; for (const m of pt.members) { const i = G.aliens.indexOf(m); if (i >= 0) G.aliens.splice(i, 1); } return false; });
+    const L = lvlScale(G.level), n = Math.round((4.4 + L * 0.16) * Math.min(1.1, G.diff.group)), kinds = ['bailiff', 'shear', 'shear', 'bailiff', G.diffIdx > 1 ? 'bailiff' : 'shear', 'bailiff', 'shear', 'bailiff', 'shear', 'bailiff', 'shear'];
     for (let i = 0; i < n; i++) { const b = i / n * TAU, q = missionSpot(w, D.x + Math.cos(b) * (105 + (i % 3) * 34), D.y + Math.sin(b) * (105 + (i % 3) * 34), 20), e = spawnAlien(kinds[i % kinds.length], q.x, q.y, false, true); if (e) { e.ang = b; e.skyCrew = true; } }
   }
 }
@@ -144,12 +145,16 @@ function sgJob(D, dt, p, alive) {
 function sgPay(D, p) { grantBonus('napalm2', 1); if (!p.dead) { replenish(p, 0.6); p.stims = Math.min(maxStims(), p.stims + 1); } }
 function sgCheck(D) {
   if (D.st !== 'prep' || !sgReady(D)) return;
-  D.st = 'war'; D.T.dead = false; G.lives++; AU.play('siren'); msg('Sky gun online. Load it: shells are at the magazine', '#7fe0ff');
+  D.st = 'war'; D.T.dead = false; G.lives++; sgSentry(D); AU.play('siren'); msg('Sky gun and its sentries online. Load it: shells are at the magazine', '#7fe0ff');
   storyLine('Oath Actual: "Three shells, three lift engines. She will come for the gun the moment it is loaded. Let her."');
 }
 function sgDrop(o, r, n) { // a Collector lands troops r away from something, on the far side from him, with its usual ring and siren
   const p = G.player, a = Math.atan2(o.y - p.y, o.x - p.x) + rand(-0.9, 0.9), q = missionSpot(G.world, o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, 40);
   machDrop(q.x, q.y, Math.max(4, n * 1.55 * G.diff.group)); G.machDrops[G.machDrops.length - 1].sky = true;
+}
+const sgFew = n => { let k = 0; for (const a of G.aliens) if (a.hp > 0 && (a.aggro || a.siege) && sgNear(a, G.world.skygun, 800)) k++; return k > 14 ? 2.6 : k > 7 ? n * 0.6 : n; }; // still busy with the last ones
+function sgSentry(D) { // the gun's own close defence comes back with the power
+  G.turrets = G.turrets.filter(q => !q.sky); for (const s of [-1, 1]) { const q = missionSpot(G.world, D.x + s * 118, D.y + 44, 14); G.turrets.push({ type: 'sentry', x: q.x, y: q.y, ang: s > 0 ? 0 : Math.PI, ammo: 380, maxAmmo: 380, life: 150, maxLife: 150, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false, sky: true }); }
 }
 function sgBreak(D) {
   D.brk = true; D.T.dead = true; D.T.hp = 0; D.man = false; D.lock = 0; D.job = null; fx2Kind('b'); blastFx(D.x, D.y, 90); AU.play('bigboom', 0, D.x, D.y); AU.play('alarm'); G.shake = Math.max(G.shake, 12);
@@ -261,8 +266,8 @@ function sgHit(D) {
   AU.play('bigboom', 0, S.x, S.y); AU.play('fracture'); G.stop = Math.max(G.stop || 0, 0.12); G.shake = Math.max(G.shake, 16); G.flash = Math.max(G.flash || 0, 0.35); addLight(e.x, y, 1100, '255,190,120', 0.8, 1.3);
   for (let i = 0; i < 26; i++) { const q = part(e.x, y, rand(-190, 190), rand(-120, 160), rand(1.2, 2.2), rand(4, 9), i % 4 ? '#3a3a38' : '#ff9a4a', 0.985); q.kind = 1; q.h = 20; q.vh = rand(60, 320); }
   G.cheer = 0; const p = G.player, L = lvlScale(G.level);
-  if (D.hits === 1) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); msg('HIT! One engine gone. She is dropping troops on the gun', '#7dff8a'); sgDrop(D, 380, 6.5 + L * 0.25); storyLine('Oath Actual: "Confirmed hit. She is changing guns. Expect whole lines of fire now."'); }
-  else if (D.hits === 2) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); msg('HIT! She is losing height. More troops on the way', '#7dff8a'); sgDrop(D, 380, 6 + L * 0.25); D.drop2 = 7; storyLine('Varga: "One left! She has lit the cutter. Do not stand on anything that glows."'); }
+  if (D.hits === 1) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); msg('HIT! One engine gone. She is dropping troops on the gun', '#7dff8a'); sgDrop(D, 380, sgFew(5 + L * 0.2)); storyLine('Oath Actual: "Confirmed hit. She is changing guns. Expect whole lines of fire now."'); }
+  else if (D.hits === 2) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); msg('HIT! She is losing height. More troops on the way', '#7dff8a'); sgDrop(D, 380, sgFew(5 + L * 0.2)); sgSentry(D); D.drop2 = 8; storyLine('Varga: "One left! She has lit the cutter. Do not stand on anything that glows."'); }
   else sgFall(D);
 }
 
@@ -326,7 +331,7 @@ function sgUpdate(w, dt, alive) {
       if (T.prog >= 1) { T.run = false; T.on = T.done = true; AU.play('sting'); msg('Fix on the warship: the gun can see her', '#7dff8a'); sgPay(D, p); sgCheck(D); }
     }
   } else {
-    if (D.drop2 > 0 && (D.drop2 -= dt) <= 0) sgDrop(D, 400, 5);
+    if (D.drop2 > 0 && (D.drop2 -= dt) <= 0) sgDrop(D, 400, sgFew(4.5));
     if ((D.pullT -= dt) <= 0) { D.pullT = 1; if (!D.brk) siegePull(D.T, 640, 4 + D.hits); }
     for (const c of D.shells) { c.cool = Math.max(0, c.cool - dt); if (!c.carried) continue; c.x = p.x; c.y = p.y;
       if (alive && !D.loaded && !D.brk && sgNear(D, p, SKY.R + 40)) { c.carried = false; c.used = true; D.loaded = true; AU.play('tubedrop', 0, D.x, D.y); AU.play('sinkin', 0, D.x, D.y); msg('Loaded', '#7dff8a'); G.shake = Math.max(G.shake, 3); } }
@@ -618,8 +623,8 @@ function sgBot(w, p) {
     if (!D.taken) return sgHeld(D) ? { x: D.x, y: D.y, why: 'clear', keep: 270 } : ring(D, SKY.R + 20, 'take', !busy); if (!D.pw.on) { const b = D.pw.br.filter(q => !q.up).sort((a, c) => d2(a.x, a.y, p.x, p.y) - d2(c.x, c.y, p.x, p.y))[0]; if (b) return ring(b, 24, 'power', !busy); }
     return D.tg.run ? { x: D.tg.x + 70, y: D.tg.y + 60, why: 'track', keep: 90 } : ring(D.tg, 60, 'track', true);
   }
-  if (D.brk) return ring(D, SKY.R + 20, 'repair', !busy);
-  if (D.loaded) return ring(D, SKY.R + 20, 'man', D.sh.mode === 'pass' && D.sh.over > 0); if (D.shot || D.shells.every(c => c.used)) return { x: D.x, y: D.y, why: 'guard', keep: 150 };
+  if (D.brk && (busy || !nearestAlien(p.x, p.y, 0, 150))) return ring(D, SKY.R + 20, 'repair', !busy); if (D.brk || D.loaded && !(D.sh.mode === 'pass' && D.sh.over > 0)) return { x: D.x, y: D.y, why: 'guard', keep: 170 };
+  if (D.loaded) return ring(D, SKY.R + 20, 'man', true); if (D.shot || D.shells.every(c => c.used)) return { x: D.x, y: D.y, why: 'guard', keep: 150 };
   if (D.shells.includes(carrying())) return ring(D, SKY.R + 20, 'carry', false);
   const c = D.shells.filter(q => !q.used).sort((a, b) => d2(a.x, a.y, p.x, p.y) - d2(b.x, b.y, p.x, p.y))[0]; return Object.assign(ring(c, 20, 'shell', true));
 }
