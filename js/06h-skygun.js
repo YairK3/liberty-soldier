@@ -16,7 +16,7 @@
    Drawing: gun, dish, Collectors are painted sheets, scaled; the ship, reactor, breakers, nets and wreck are baked once from shaded solids with
    the dk* helpers of 06h-drill (one projection for both views: height goes up the screen by DK.LZ). */
 const SKY = {
-  R: 60, SEE: 0.9, LR: 108, PASS: 30, AWAY: 20, LOCK: 1.7, AIM: 50, FIX: 18, HOLD: 180, HP: 2600, FALL: 7.5, SLIDE: 2.4, GK: 1.75, // GK: how much the painted battery is scaled up
+  R: 60, SEE: 0.9, LR: 108, PASS: 30, AWAY: 25, LOCK: 1.7, AIM: 50, FIX: 18, HOLD: 180, HP: 2600, FALL: 7.5, SLIDE: 2.4, GK: 1.75, // GK: how much the painted battery is scaled up
   Z: [330, 285, 225], TRIP: [20, 17, 15, 13], REST: [15, 12, 9.5, 8],
   ENG: [[172, 122, 46], [-18, 122, 46], [-206, 122, 46]], // the lift engines he shoots at, in the ship's own frame (x along the hull)
 };
@@ -72,7 +72,7 @@ function sgStart(w) {
   if (w.pois) w.pois = w.pois.filter(q => q.k !== 'battery'); // one gun that wants shells is enough on a map
   Object.assign(D, { st: 'prep', hits: 0, taken: false, brk: false, flash: 0, kick: 0, aim: -Math.PI / 2, man: false, lock: 0, loaded: false, job: null, atk: null, shot: null, t: 0, rest: 14, grace: 10, seen: false, told: {}, pullT: 0, fallT: 0, sky: [], gunK: 0, botAim: false, down: false, prev: false, lootT: 0 });
   Object.assign(D.pw, { on: false, left: 0 }); for (const b of D.pw.br) b.up = false;
-  Object.assign(D.tg, { on: false, run: false, prog: 0, unlocked: false, done: false, id: 'T' });
+  Object.assign(D.tg, { on: false, run: false, prog: 0, unlocked: false, done: false, id: 'T', letter: 'T', label: 'T' });
   D.shells = [0, 1, 2].map(k => ({ x: D.mag.x + (k - 1) * 30, y: D.mag.y + 42, k, carried: false, used: false, cool: 0 }));
   const a = Math.atan2(w.start.y - D.y, w.start.x - D.x) + Math.PI;
   D.sh = { x: clamp(D.x + Math.cos(a) * 500, 0, w.W), y: D.y + Math.sin(a) * 400, z: SKY.Z[0], mode: 'patrol', t: 0, vx: 0, vy: 0, fa: 1, roll: 0 };
@@ -84,13 +84,13 @@ function sgStart(w) {
   } };
   MX.siege.push(D.T);
   if (!G.tut) { // the crew that holds the gun
-    const L = lvlScale(G.level), n = Math.round((6 + L * 0.2) * Math.min(1.25, G.diff.group)), kinds = ['bailiff', 'bailiff', 'shear', 'bailiff', 'assessor', 'shear', 'bailiff', 'bailiff', 'shear', 'levy', 'bailiff'];
+    const L = lvlScale(G.level), n = Math.round((4.4 + L * 0.16) * Math.min(1.25, G.diff.group)), kinds = ['bailiff', 'shear', 'shear', 'bailiff', G.diffIdx > 1 ? 'assessor' : 'shear', 'bailiff', 'shear', 'levy', 'shear', 'bailiff', 'shear'];
     for (let i = 0; i < n; i++) { const b = i / n * TAU, q = missionSpot(w, D.x + Math.cos(b) * (105 + (i % 3) * 34), D.y + Math.sin(b) * (105 + (i % 3) * 34), 20), e = spawnAlien(kinds[i % kinds.length], q.x, q.y, false, true); if (e) { e.ang = b; e.skyCrew = true; } }
   }
 }
 const sgSay = (D, k, t) => { if (!D.told[k]) { D.told[k] = true; storyLine(t); } };
 const sgReady = D => D.taken && D.pw.on && D.tg.on;
-const sgHeld = D => { let n = 0; for (const a of G.aliens) if (a.hp > 0 && a.d.mach && !a.d.fly && sgNear(a, D, 230)) n++; return n; };
+const sgHeld = D => { let n = 0; for (const a of G.aliens) if (a.skyCrew && a.hp > 0 && sgNear(a, D, 260)) n++; return n; };
 const sgSpot = (D, k, out) => { const e = SKY.ENG[k], S = D.sh; out = out || {}; out.x = S.x + e[0] * D.s; out.y = S.y + e[1]; out.z = S.z + e[2]; return out; };
 const sgHid = p => { // nothing up there can see him
   const D = G.world.skygun; for (const n of D.nets) if (sgNear(n, p, 46)) return true;
@@ -204,7 +204,7 @@ function sgAtk(D, dt, p, alive) {
     A.fire = (A.fire || 0) + dt; if (A.fire > 0.42) { A.fire = 0; G.fires.push({ x, y, r: 26, life: 4, max: 4, src: "the warship's cutter beam" }); decal(x, y, 24, '', 2); }
     if (Math.random() < dt * 40) sparkHit(x, y, rand(-1, 1), -1, 2, 'a');
   }
-  if (A.t >= A.end) { D.atk = null; D.rest = SKY.REST[sgDi()] * (D.tg.run ? 0.6 : 1); }
+  if (A.t >= A.end) { D.atk = null; D.rest = SKY.REST[sgDi()] * (D.tg.run ? 0.6 : D.taken ? 1 : 1.6); }
 }
 
 /* ---------- the ship ---------- */
@@ -261,8 +261,8 @@ function sgHit(D) {
   AU.play('bigboom', 0, S.x, S.y); AU.play('fracture'); G.stop = Math.max(G.stop || 0, 0.12); G.shake = Math.max(G.shake, 16); G.flash = Math.max(G.flash || 0, 0.35); addLight(e.x, y, 1100, '255,190,120', 0.8, 1.3);
   for (let i = 0; i < 26; i++) { const q = part(e.x, y, rand(-190, 190), rand(-120, 160), rand(1.2, 2.2), rand(4, 9), i % 4 ? '#3a3a38' : '#ff9a4a', 0.985); q.kind = 1; q.h = 20; q.vh = rand(60, 320); }
   G.cheer = 0; const p = G.player, L = lvlScale(G.level);
-  if (D.hits === 1) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); msg('HIT! One engine gone. She is dropping troops on the gun', '#7dff8a'); sgDrop(D, 380, 5 + L * 0.2); storyLine('Oath Actual: "Confirmed hit. She is changing guns. Expect whole lines of fire now."'); }
-  else if (D.hits === 2) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); msg('HIT! She is losing height. More troops on the way', '#7dff8a'); sgDrop(D, 380, 4 + L * 0.2); D.drop2 = 7; storyLine('Varga: "One left! She has lit the cutter. Do not stand on anything that glows."'); }
+  if (D.hits === 1) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); msg('HIT! One engine gone. She is dropping troops on the gun', '#7dff8a'); sgDrop(D, 380, 6.5 + L * 0.25); storyLine('Oath Actual: "Confirmed hit. She is changing guns. Expect whole lines of fire now."'); }
+  else if (D.hits === 2) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); msg('HIT! She is losing height. More troops on the way', '#7dff8a'); sgDrop(D, 380, 6 + L * 0.25); D.drop2 = 7; storyLine('Varga: "One left! She has lit the cutter. Do not stand on anything that glows."'); }
   else sgFall(D);
 }
 
@@ -326,7 +326,7 @@ function sgUpdate(w, dt, alive) {
       if (T.prog >= 1) { T.run = false; T.on = T.done = true; AU.play('sting'); msg('Fix on the warship: the gun can see her', '#7dff8a'); sgPay(D, p); sgCheck(D); }
     }
   } else {
-    if (D.drop2 > 0 && (D.drop2 -= dt) <= 0) sgDrop(D, 400, 4);
+    if (D.drop2 > 0 && (D.drop2 -= dt) <= 0) sgDrop(D, 400, 5);
     if ((D.pullT -= dt) <= 0) { D.pullT = 1; if (!D.brk) siegePull(D.T, 640, 4 + D.hits); }
     for (const c of D.shells) { c.cool = Math.max(0, c.cool - dt); if (!c.carried) continue; c.x = p.x; c.y = p.y;
       if (alive && !D.loaded && !D.brk && sgNear(D, p, SKY.R + 40)) { c.carried = false; c.used = true; D.loaded = true; AU.play('tubedrop', 0, D.x, D.y); AU.play('sinkin', 0, D.x, D.y); msg('Loaded', '#7dff8a'); G.shake = Math.max(G.shake, 3); } }
@@ -615,7 +615,7 @@ function sgBot(w, p) {
   if (D.st === 'fall') { const C = D.cr; return Math.abs(p.y - C.y) < 200 ? { x: p.x, y: C.y + (p.y < C.y ? -300 : 300), why: 'clear', run: true } : { x: p.x + 1, y: p.y, why: 'watch' }; }
   if (D.man) { D.botAim = true; return { x: p.x, y: p.y, why: 'aim', tight: true }; }
   if (D.st === 'prep') {
-    if (!D.taken) return ring(D, SKY.R + 20, 'take', !busy); if (!D.pw.on) { const b = D.pw.br.filter(q => !q.up).sort((a, c) => d2(a.x, a.y, p.x, p.y) - d2(c.x, c.y, p.x, p.y))[0]; if (b) return ring(b, 24, 'power', !busy); }
+    if (!D.taken) return sgHeld(D) ? { x: D.x, y: D.y, why: 'clear', keep: 270 } : ring(D, SKY.R + 20, 'take', !busy); if (!D.pw.on) { const b = D.pw.br.filter(q => !q.up).sort((a, c) => d2(a.x, a.y, p.x, p.y) - d2(c.x, c.y, p.x, p.y))[0]; if (b) return ring(b, 24, 'power', !busy); }
     return D.tg.run ? { x: D.tg.x + 70, y: D.tg.y + 60, why: 'track', keep: 90 } : ring(D.tg, 60, 'track', true);
   }
   if (D.brk) return ring(D, SKY.R + 20, 'repair', !busy);
