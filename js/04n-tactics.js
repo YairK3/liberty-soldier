@@ -249,7 +249,9 @@ function tactTokens(p) {
   for (const s of TACT.squads) for (let k = 0; k < s.n; k++) {
     const a = s.m[k], c = a.tc; if (!c.tok) continue;
     const far = d2(a.x, a.y, p.x, p.y) > 300 * 300;
-    if (a.stun > 0 || (!a.state && (c.kind === 'fire' ? (c.shotT ? t > c.shotT + 0.45 : t > c.tokT + 2) : c.kind === 'melee' ? far || t > c.tokT + 5 : t > c.tokT + 5))) { c.tok = false; c.tokW = t + (c.kind === 'fire' ? 0.2 : 0.8); } else N[c.kind]++;
+    if (a.stun > 0 || (!a.state && (c.kind === 'fire' ? (c.shotT ? t > c.shotT + 0.45 : t > c.tokT + 2) : c.kind === 'melee' ? far || t > c.tokT + 5 : t > c.tokT + 5))) { c.tok = false; c.tokW = t + (c.kind === 'fire' ? 0.2 : 0.8); }
+    else if (N[c.kind] >= C[c.kind] && !a.state && !(a.bite > 0)) c.tok = false; // the cap went down (he left his vehicle, the crowd thinned)
+    else N[c.kind]++;
   }
   for (let q = 0; q < 6 && N.melee < C.melee; q++) { // the nearest ones first
     let best = null, bd = 260 * 260;
