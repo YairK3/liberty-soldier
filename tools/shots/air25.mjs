@@ -1,5 +1,5 @@
 // node tools/shots/air25.mjs <out-dir> [scene,scene...] [n=1] [dt=0.3] [root=dir] [w=1280] [h=720] [scenes=file.json]
-// Weather, air and sky in the tilted view: n stills of each scene, dt seconds of game time apart, through the real frame.
+// Weather, air and sky in the tilted view: n stills of each scene, dt seconds of game time apart, through the real frame. [off=1]
 // Scene: level, hour, weather, gust (0-1, held), front (seconds since a storm broke: the wall rolls in; negative = before it),
 // at (JS that gives the spot from w, default w.start), x/y (offset from it), ang (where the lamp points), pack (enemies), run (seconds stepped first), rain,
 // hz (hazard state), js (run once before the first still), step (run before every step).
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const A = process.argv.slice(2), opt = (k, d) => { const a = A.find(s => s.startsWith(k + '=')); return a ? a.slice(k.length + 1) : d; }, plain = A.filter(s => !/^\w+=/.test(s));
-const out = plain[0] || '/tmp/air25', only = plain[1] && plain[1].split(','), N = +opt('n', 1), DT = +opt('dt', 0.3), root = opt('root');
+const out = plain[0] || '/tmp/air25', only = plain[1] && plain[1].split(','), N = +opt('n', 1), DT = +opt('dt', 0.3), root = opt('root'), OFF = opt('off'); // off=1: without 08l-air25, for a before
 const TRENCH = '(w.h25&&w.h25.trenches[0]?{x:w.h25.trenches[0].pts[w.h25.trenches[0].pts.length>>1][0],y:w.h25.trenches[0].pts[w.h25.trenches[0].pts.length>>1][1]}:w.start)', CLIFF = '(w.h25&&w.h25.cliffs[0]||w.start)';
 const S = {
   'hive-day': { level: 1, hour: 12 }, 'hive-dawn': { level: 4, hour: 6.4, at: TRENCH, y: 120 }, 'hive-dusk': { level: 7, hour: 18.8 }, 'hive-night': { level: 7, hour: 23, at: TRENCH, y: 90 }, 'hive-dust': { level: 10, hour: 15, weather: 'duststorm', gust: 1 }, 'hive-front': { level: 10, hour: 15, weather: 'duststorm', front: 0 }, 'hive-rain': { level: 4, hour: 11, rain: 1 },
@@ -27,6 +27,7 @@ await page.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType
 await page.addInitScript(() => { localStorage.setItem('liberty.guide.seen', '1'); let n = 47; Math.random = () => { const v = n = (Math.imul(n, 1664525) + 1013904223) | 0; return (v >>> 0) / 4294967296; };
   const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => f.name === 'frame' || f.name === 'capped' || (typeof nextFrame !== 'undefined' && f === nextFrame) ? 0 : raf(f); });
 await page.goto('http://127.0.0.1:' + server.address().port + '/?dev&webgl&view=25d'); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 300000 });
+if (OFF) await page.evaluate(() => { WX25.off = true; });
 for (const [name, sc] of Object.entries(S)) {
   if (only && !only.includes(name)) continue; const t0 = Date.now();
   await page.evaluate(async sc => {

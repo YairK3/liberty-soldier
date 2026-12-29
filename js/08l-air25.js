@@ -10,7 +10,7 @@
    Drawn here as quads of the sky atlas: spindrift off cliff edges, lightning, meteor showers, dying cinders, the spore bloom.
      wx25Clear (g25Clear) · wx25Update(dt) (g25Update) · wx25Queue (g25Queue: state and lights) · wx25Draw (g25Over) · wx25Glow(E) (g25Glow)
    Own random stream (wx25Rnd): the game's Math.random order never moves. Flashes scale with SAVE.acc.flash. */
-const WX25 = { w: null, map: null, G: null, crest: [], dirty: null, dirtyT: 0, t: 0, rel: 0, camS: 0, front: false, build: 0, ion: 9, ionK: 0, bolts: [], next: 4, shoot: [], shootT: 3, burst: 0, seed: 7, quads: 0, fill: 0, puffN: 0 };
+const WX25 = { off: false, w: null, map: null, G: null, crest: [], dirty: null, dirtyT: 0, t: 0, rel: 0, camS: 0, front: false, build: 0, ion: 9, ionK: 0, bolts: [], next: 4, shoot: [], shootT: 3, burst: 0, seed: 7, quads: 0, fill: 0, puffN: 0 };
 function wx25Rnd(a, b) { const s = WX25.seed = (WX25.seed + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; t = ((t ^ (t >>> 14)) >>> 0) / 4294967296; return a === undefined ? t : a + (b - a) * t; }
 const WX25_KIT = { // mist: its colour and how much of it by day; sand: what the wind drags along
   hive: { mist: [0.60, 0.66, 0.58], day: 0.3, sand: [0.74, 0.58, 0.40], run: 0.26 },
@@ -47,7 +47,7 @@ function wx25Dug(dt) { // new craters fill with mist too, a few seconds later an
 }
 
 function wx25Clear() { const X = WX25; X.w = null; X.t = X.rel = X.build = 0; X.front = false; X.bolts.length = X.shoot.length = 0; X.next = 4; X.shootT = 2; X.burst = 0; X.seed = 7; X.ion = 9; X.dug = 0; X.dirtyT = 0; X.camS = NaN; const K = SKY25.sky; K.mist = K.shaft = K.aur = K.snake = K.front = 0; SKY25.map = null; SKY25.lm = null; SKY25.fl2 = 0; }
-const wx25Live = () => g25On() && FX.weather && !G.tut && G.world && G.world.hour != null;
+const wx25Live = () => !WX25.off && g25On() && FX.weather && !G.tut && G.world && G.world.hour != null;
 const wx25Wind = () => { const s = SKY25, l = Math.hypot(s.wx, s.wy) || 1; WX25.ux = s.wx / l; WX25.uy = s.wy / l; };
 
 /* ---------- time ---------- */
@@ -82,7 +82,7 @@ function wx25Bolt(ion) { // a forked stroke at the side of the view, never on to
 /* ---------- clouds in the light map: from atmSkyLight; true = handled ---------- */
 const WX25_SH = [0.47, 0.53, 0.68];
 function wx25Clouds(lg) {
-  if (!g25On() || !SKY25.c0) return false; const s = SKY25, T = 1900, lit = ATM.lit, X = WX25, day = 1 - DN.dark, bl = X.build; s.cx = ATM.dx * 30 + 260; s.cy = ATM.dy * 30 + 140;
+  if (WX25.off || !g25On() || !SKY25.c0) return false; const s = SKY25, T = 1900, lit = ATM.lit, X = WX25, day = 1 - DN.dark, bl = X.build; s.cx = ATM.dx * 30 + 260; s.cy = ATM.dy * 30 + 140;
   const K = Math.max(0.35 * day, Math.min(1, ATM.cloudK + 0.15)); wx25Tint(s, lit, day);
   const go = lg.globalCompositeOperation; lg.save(); worldXf(lg, FX.lk, ATM.sx, ATM.sy); lg.globalCompositeOperation = 'source-over';
   const hw = VW / 2 / SCALE + 60, hh = v25ViewY(VH / 2 / SCALE) + 160, lay = (im, T, ox, oy, a) => { if (a < 0.01) return; lg.globalAlpha = a; for (let y = Math.floor((G.cam.y - hh - oy) / T); y * T + oy < G.cam.y + hh; y++) for (let x = Math.floor((G.cam.x - hw - ox) / T); x * T + ox < G.cam.x + hw; x++) lg.drawImage(im, x * T + ox, y * T + oy, T + 0.5, T + 0.5); };
