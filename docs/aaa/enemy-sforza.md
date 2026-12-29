@@ -25,3 +25,7 @@ node tools/bake/swarm-run.mjs         model=sforza only=$T out=/tmp/sf/b0
 python3 tools/swarm25/pack-sforza.py /tmp/sf/b25 /tmp/sf/b0
 ```
 The packer writes the images to `assets/painted/` and the layout tables between the markers in `js/07t-sforza25.js` (never `SWL25`, `SW25PK` or `SWL`). Quick look: add `angles=8 layers=r,f,s,d preview=1 prevdir=/tmp/sf`.
+
+The skin of the sac is a mode of the shared baker: a material with `wear` 2.3..3 gets blood vessels, dark thick patches and thin ones the light comes through (`memb` in `swarm.js`); all other materials stay below 1.4 and bake as before.
+`08-fx.js` skips the generic eye glow for special enemies that bring their own `lights`.
+Memory: 21.7 MB decoded for the 2.5D sheets.

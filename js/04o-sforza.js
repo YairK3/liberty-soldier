@@ -36,8 +36,8 @@ special('sforza', { name: 'Sforzando', r: 13, hp: 60, speed: 168, dmg: SF.dmg, a
     if (hand) AU.play('screech', 0, a.x, a.y); else AU.play('acid', 0, a.x, a.y);
     return Math.max(0, a.hp - 0.5) / k;
   },
-  die(a) { if (a.doom < 0) return; if (a.limp) G.puddles.push({ x: a.x, y: a.y, r: 24, life: 2.5, max: 2.5 }); },
-  start() { SF.list.length = 0; SF.mine = SF.chain = false; },
+  die(a) { if (a.doom < 0) return; if (a.limp) G.puddles.push({ x: a.x - Math.sin(a.ang) * 20, y: a.y + Math.cos(a.ang) * 20, r: 15, life: 2.5, max: 2.5 }); }, // beside it: not under whoever stabbed it from behind
+  start() { SF.list.length = 0; SF.mine = SF.chain = false; if (!V25.on && paintOn() && specialOn(G.world, 'sforza') && G.faction === 'bugs') sfSheets(false).forEach(pimg); }, // 2.5D sheets: 08i-art25
   tick(dt) { sfTick(dt); },
   ground(vis) { sfGround(vis); },
   lights(L, E, vis) { sfLights(L, E, vis); },
@@ -131,9 +131,9 @@ function sfFx25(x, y, h, fire, N, F) { // 2.5D (08f particles: x, y on the groun
 }
 function sfFx2(x, y, fire, N, F) { // top-down on the GPU renderer (08e)
   const T = FX2.tex, R = SF.r;
-  { const q = fx2(T.light_01, x, y, 0, 0, 0.12, R * 0.9, R * 1.5, 1, 236, 240, 110, 0.8 * F); q.fout = 0; const s = fx2(T.circle_05, x, y, 0, 0, 0.28, R * 0.4, R * 1.9, 1, 214, 226, 84, 0.5); s.fout = 0; s.rot = 0; }
-  addLight(x, y, R * 3.2, '214,220,84', 0.32, F, true);
-  for (let i = 0, n = N(fire ? 8 : 18); i < n; i++) { const a = i * 2.4, sp = rand(130, 300), c = SF_COL[i % 4], q = fx2(fx2Pick(FX2_SMOKE), x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.4, 0.7), 10, rand(30, 48), 0, c[0] * 0.85, c[1] * 0.85, c[2] * 0.8, 0.85); q.drag = 4.4; q.fout = 0.12; q.spin = rand(-2, 2); }
+  { const q = fx2(T.light_01, x, y, 0, 0, 0.1, R * 0.7, R * 1.1, 1, 226, 232, 96, 0.5 * F); q.fout = 0; q.ng = true; const s = fx2(T.circle_05, x, y, 0, 0, 0.24, R * 0.4, R * 1.9, 1, 190, 206, 70, 0.28); s.fout = 0; s.rot = 0; s.ng = true; }
+  addLight(x, y, R * 3, '214,220,84', 0.28, 0.5 * F, true, 0.25); // dim in the glow map, or the bloom hides the splash
+  for (let i = 0, n = N(fire ? 8 : 18); i < n; i++) { const a = i * 2.4, sp = rand(130, 300), c = SF_COL[i % 4], q = fx2(fx2Pick(FX2_SMOKE), x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.45, 0.8), 12, rand(30, 48), 0, c[0] * 0.8, c[1] * 0.8, c[2] * 0.7, 0.95); q.drag = 4.4; q.fout = 0.12; q.spin = rand(-2, 2); }
   for (let i = 0, n = N(50); i < n; i++) { const a = Math.random() * TAU, sp = rand(160, 560), c = SF_COL[i % 4], q = fx2(T.trace_01, x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.25, 0.5), rand(1.6, 3), 1, 0, c[0], c[1], c[2], 0.95); q.drag = 3.4; q.str = 0.05; q.fout = 0.5; }
   for (let i = 0, n = N(12); i < n; i++) { const a = Math.random() * TAU, sp = rand(60, 210), k = i % 3 === 0, q = fx2(T['dirt_0' + (1 + i % 3)], x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(1.4, 2.4), rand(4, 7), rand(4, 7), 0, k ? 74 : 140, k ? 40 : 124, k ? 28 : 44, 1); q.h = 2; q.vh = rand(180, 360); q.grav = 900; q.spin = rand(-9, 9); q.fout = 0.8; }
   for (let i = 0; i < 11; i++) { const a = Math.random() * TAU, d = i ? rand(20, 84) : 0, s = i ? rand(12, 28) : 50, c = SF_COL[(i + 1) % 4], q = fx2(T['dirt_0' + (1 + i % 3)], x + Math.cos(a) * d, y + Math.sin(a) * d, 0, 0, 13, s * 0.4, s, 0, c[0] * 0.6, c[1] * 0.56, c[2] * 0.5, 0.85); q.under = true; q.fin = 0.03; q.fout = 0.7; q.delay = d / 600; }
