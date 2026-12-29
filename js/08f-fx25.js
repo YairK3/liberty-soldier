@@ -14,6 +14,7 @@ const FX25 = {
   em: [], li: [], bl: [], caps: [], wake: [], // ground fires, short lights, blast lights, mushroom caps, smoke columns
   amb: null, // [r, g, b] 0..1: light on smoke; null = from the atmosphere (08c) or LIT25.sunK
   A: null, step: 0, tmp: null, // baked art
+  nSp: 0, // stains on the ground
   lit: new Float32Array(5), xf: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, w: 1280, h: 800 },
 };
 const FX25_CELL = 128, FX25_DIRS = 16, FX25_VAR = 4, FX25_STG = 12, FX25_FLM = 20;
@@ -48,8 +49,18 @@ const FX25_BAKE = [
   () => fx25BakePuff(0), () => fx25BakePuff(1), () => fx25BakePuff(2), () => fx25BakePuff(3),
   () => fx25BakeFlames(), () => { fx25BakeRocks(); fx25BakeDirt(); }, () => { fx25BakeGround(); fx25BakeSplats(); },
   () => { const B = FX25.B, A = {}; for (const k in B) A[k] = GLX.tint(B[k], 255, 255, 255, 1); for (const k of ['trace_01', 'star_04', 'star_08', 'flare_01', ...FX2_MUZ, 'flame_01', 'flame_02', 'flame_03', 'flame_04']) A[k] = GLX.tint(FX2.tex[k], 255, 255, 255, 1); for (const k in A) GLX.warm(A[k].glSrc); // on the graphics card before the first blast
-    A.mz = FX2_MUZ.map(k => A[k]); FX25.A = A; FX25.tmp = null; },
+    A.mz = FX2_MUZ.map(k => A[k]); FX25.tmp = null; FX25.A0 = A; },
+  () => { const A = FX25.A0, C = FX25_CELL; for (const k in A) if (A[k].glSrc) fx25Boxes(A[k], ...({ lit: [C, C], em: [C, C], fl: [FX25_FW, FX25_FH], sp: [160, 160], dt: [64, 160], rk: [FX25_RK, FX25_RK] }[k] || [])); A.dot.soft = true; FX25.A = A; },
 ];
+/* where each cell of a sheet has a picture at all (a puff covers half of its cell): fx25Q draws only that part */
+function fx25Boxes(tn, w, h) {
+  const s = tn.glSrc, W = s.naturalWidth || s.width, H = s.naturalHeight || s.height, c = document.createElement('canvas'); c.width = W; c.height = H; w = w || W; h = h || H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(s, 0, 0); const D = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer), n = W / w | 0, B = new Uint16Array(n * (H / h | 0) * 4);
+  for (let q = 0; q < B.length; q += 4) { const X = (q / 4 % n) * w, Y = (q / 4 / n | 0) * h; let l = w, t = h, r = 0, b = 0;
+    for (let y = 0; y < h; y++) for (let x = 0, p = (Y + y) * W + X; x < w; x++, p++) if (D[p] >>> 24) { if (x < l) l = x; if (x >= r) r = x + 1; if (y < t) t = y; b = y + 1; }
+    if (r) { B[q] = Math.max(0, l - 2); B[q + 1] = Math.max(0, t - 2); B[q + 2] = Math.min(w, r + 2); B[q + 3] = Math.min(h, b + 2); } }
+  tn.box = B; tn.boxN = n;
+}
 function fx25BakeStep() { if (FX25.A) return true; FX25_BAKE[FX25.step++](); return !!FX25.A; }
 function fx25Ready() { while (!fx25BakeStep()); return true; }
 function fx25BakePuff(v) {
@@ -127,12 +138,12 @@ function fx25BakeSplats() { // four wet stains, from above
 
 /* ---------- particles ---------- */
 function fx25P(k, x, y, h, vx, vy, vh, life, s0, s1) { // a particle, with every field at its default. h is above the ground at (x, y), kept in gz
-  const P = FX25.P; if (!P.length) for (let i = 0; i < FX25.N; i++) P.push({ on: false, listed: false, x: 0, y: 0, h: 0, vx: 0, vy: 0, vh: 0, t: 0, life: 0, s0: 0, s1: 0, tex: null, cap: null });
+  const P = FX25.P, O = FX25.ORD; if (!P.length) for (let i = 0; i < FX25.N; i++) P.push({ on: false, listed: false, x: 0, y: 0, h: 0, vx: 0, vy: 0, vh: 0, t: 0, life: 0, s0: 0, s1: 0, tex: null, cap: null });
   let i = FX25.fr, n = 0; while (P[i].on || P[i].listed) { i = i + 1 === FX25.N ? 0 : i + 1; if (++n >= FX25.N) return FX25.spare || (FX25.spare = {}); } FX25.fr = i + 1 === FX25.N ? 0 : i + 1;
   const q = P[i]; q.on = true; q.k = k; q.x = x; q.y = y; q.h = h; q.gz = d25G(x, y); q.vx = vx; q.vy = vy; q.vh = vh; q.t = 0; q.life = life; q.s0 = s0; q.s1 = s1;
   q.r = q.g = q.b = 255; q.a = 1; q.v = (Math.random() * 4) | 0; q.rot = Math.random() * TAU; q.spin = 0; q.drag = 0; q.grav = 0; q.wind = 0; q.rise = 0; q.fin = 0; q.fout = 0.5; q.delay = 0;
   q.heat = 0; q.cool = 1; q.hot = 1; q.str = 0; q.len = 0; q.flick = 0; q.trail = 0; q.tt = 0; q.tex = null; q.cap = null; q.orb = null; q.fill = 0; q.ca = q.cp = q.cr = 0; q.sh = 0; q.ng = false; q.splat = 0; q.lift = 0; q.sx = q.sy = 0; q.flip = Math.random() < 0.5 ? -1 : 1;
-  q.listed = true; FX25.ORD[FX25.n++] = i; return q;
+  q.listed = true; O[FX25.n++] = i; return q;
 }
 function fx25Puff(x, y, h, vx, vy, vh, life, s0, s1, r, g, b, a) { const q = fx25P(FX25_PUFF, x, y, h, vx, vy, vh, life, s0, s1); q.r = r; q.g = g; q.b = b; q.a = a; q.spin = rand(-0.5, 0.5); return q; }
 function fx25Light(x, y, h, r, cr, cg, cb, a, life, sh) { // a short light (muzzle flash, impact)
@@ -146,13 +157,14 @@ function fx25Update(dt) {
   const P = FX25.P, O = FX25.ORD, K = FX25.KEY, wx = G.wind.x, wy = G.wind.y, sy = V25.KY, hz = V25.KZ;
   for (const c of FX25.caps) { c.t += dt; const u = c.t / c.T, e = 1 - Math.exp(-2.1 * u); c.h = c.r * (0.3 + c.up * e); c.R = c.r * (0.2 + 0.5 * e); c.rho = c.r * (0.16 + 0.16 * e); c.w = 5.2 * Math.exp(-1.5 * u); c.x += wx * 0.9 * dt * e; c.y += wy * 0.9 * dt * e; }
   while (FX25.caps.length && FX25.caps[0].t > 9) FX25.caps.shift();
-  let m = 0;
+  let m = 0, ns = 0; const ks = Math.max(1, (FX25.nSp / 500) ** 2); // stains lie for ten seconds and more: over 500 of them they all fade faster, or they use up the pool and the next blast has no particles
   for (let z = 0; z < FX25.n; z++) { // particles born in this loop are appended and stepped too
     const i = O[z], q = P[i]; if (!q.on) { q.listed = false; continue; }
 
     O[m++] = i;
     if (q.delay > 0) { q.delay -= dt; continue; }
-    q.t += dt; if (q.t >= q.life) { q.on = false; q.listed = false; m--; continue; }
+    q.t += q.tex === 'sp' ? dt * ks : dt; if (q.t >= q.life) { q.on = false; q.listed = false; m--; continue; }
+    if (q.k === FX25_MARK) { if (q.tex === 'sp') ns++; continue; } // lies still
     if (q.drag) { const d = Math.exp(-q.drag * dt); q.vx *= d; q.vy *= d; q.vh *= d; }
     if (q.orb) { q.h += q.vh * dt; haz25Orb(q, q.orb); q.rot += q.spin * dt; continue; } // part of a fire whirl (08j-hazard25)
     if (q.cap) { // carried round the rolling ring of a mushroom cap: up through the middle, out over the top, down the outside
@@ -167,7 +179,7 @@ function fx25Update(dt) {
     if (q.trail && q.t < q.life * 0.7 && (q.tt -= dt) <= 0) { q.tt = (q.hot > 0 ? 0.07 : 0.08) * (FX25.n > 700 ? 2 : 1); const f = 1 - q.t / q.life; // smoke, and fire if it burns, left hanging behind a chunk
       const s = fx25Puff(q.x, q.y, q.h, q.vx * 0.12 + rand(-5, 5), q.vy * 0.12 + rand(-5, 5), 8, rand(0.55, 1.05) * (0.5 + f), q.trail * 0.55, q.trail * rand(1.3, 2), 44, 40, 38, 0.5 * f); s.wind = 0.9; s.rise = 14; s.fout = 0.15; s.drag = 1.5; if (q.hot > 0) { s.heat = 0.95; s.cool = rand(0.16, 0.3); s.a = 0.62 * f; } }
   }
-  FX25.n = m;
+  FX25.n = m; FX25.nSp = ns;
   for (const w of FX25.wake) { w.t += dt; if ((w.n -= dt) > 0) continue; w.n = w.gap; const f = 1 - w.t / w.life, d = Math.random() * w.r * 0.22, a = Math.random() * TAU; // the stem under a cap: hot at first, then only smoke
     const s = fx25Puff(w.x + Math.cos(a) * d, w.y + Math.sin(a) * d, w.r * 0.1, Math.cos(a) * 6, Math.sin(a) * 6, w.r * rand(1, 1.5) * (0.45 + 0.55 * f), rand(1.9, 2.9) * w.L, w.r * rand(0.16, 0.24), w.r * rand(0.4, 0.62), w.cr, w.cg, w.cb, 0.8 * w.a); s.drag = 0.8; s.wind = 0.9; s.rise = 8; s.fin = 0.12; s.fout = 0.3; s.heat = w.heat * f; s.cool = 0.5 + 0.5 * f; s.sh = 0.5; }
   for (let i = FX25.wake.length; i-- > 0;) if (FX25.wake[i].t >= FX25.wake[i].life) FX25.wake.splice(i, 1);
@@ -306,9 +318,15 @@ function fx25End() { const X = FX25.xf; ctx.setTransform(X.a, X.b, X.c, X.d, X.e
 /* one quad: cell of a tinted sheet centred on screen-world (x, y), half sizes w, h, turned by rot, then flattened by q (1 = upright billboard, V25.KY = lying on the ground) */
 function fx25Q(tn, sx, sy, sw, sh, x, y, w, h, rot, q, r, g, b, a) {
   const X = FX25.xf, px = X.a * x + X.e, py = X.d * y + X.f, R = (w > h ? w : h) * 1.42 * X.d; if (px < -R || py < -R || px > X.w + R || py > X.h + R) return; // the camera never turns, so X.b = X.c = 0
-  const Q = GLX.Q, M = FX25.m || (FX25.m = { a: 1.5, b: 0, c: 0, d: 1.5, e: 0.5, f: 0.5 }); M.a = X.a; M.d = X.d * q; M.e = px; M.f = py; // GLX.sprite (08z): no context state and no boxed numbers per puff
-  Q[0] = sx; Q[1] = sy; Q[2] = sw; Q[3] = sh; Q[4] = Q[5] = 0; Q[6] = w * 2; Q[7] = h * 2; Q[8] = rot ? Math.cos(rot) : 1; Q[9] = rot ? Math.sin(rot) : 0; Q[12] = r > 255 ? 255 : r; Q[13] = g > 255 ? 255 : g; Q[14] = b > 255 ? 255 : b;
-  ctx.globalAlpha = a > 1 ? 1 : a; GLX.sprite(ctx, M, tn.glSrc, false, true); FX25.quads++;
+  const c = rot ? Math.cos(rot) : 1, s = rot ? Math.sin(rot) : 0;
+  let x0 = -w, y0 = -h, x1 = w, y1 = h; const B = tn.box; FX25.quads++;
+  if (B && (w > 0 ? w : -w) * X.a * 3.4 > sw) { // the empty margins of the picture are not drawn (small quads read blurred copies, whose edges reach further out, and cost nothing)
+    if (tn.soft) { const e = 0.002 / a + 0.011; if (e >= 1) return; const m = Math.ceil((1 - Math.sqrt(Math.log(e) / -4.5)) * 64) - 2; if (m > 0) { sx += m; sy += m; sw -= m * 2; sh -= m * 2; x0 += w * m / 64; x1 = -x0; y0 += h * m / 64; y1 = -y0; } } // a faint dot is smaller: past here it changes no pixel by even half a step
+    else { const i = (Math.round(sy / sh) * tn.boxN + Math.round(sx / sw)) * 4, l = B[i], u = B[i + 1], r = B[i + 2], d = B[i + 3], kx = 2 * w / sw, ky = 2 * h / sh; if (!r) return; sx += l; sy += u; sw = r - l; sh = d - u; x0 += l * kx; y0 += u * ky; x1 = x0 + sw * kx; y1 = y0 + sh * ky; } }
+  if (X.box) { if (px - R < X.x0) X.x0 = px - R; if (py - R < X.y0) X.y0 = py - R; if (px + R > X.x1) X.x1 = px + R; if (py + R > X.y1) X.y1 = py + R; }
+  const Q = GLX.Q, M = FX25.m || (FX25.m = { a: 1.5, b: 0, c: 0, d: 1.5, e: 0.5, f: 0.5 }), mx = (x0 + x1) / 2, my = (y0 + y1) / 2; M.a = X.a; M.d = X.d * q; M.e = px; M.f = py; // GLX.sprite (08z): no context state and no boxed numbers per puff
+  Q[0] = sx; Q[1] = sy; Q[2] = sw; Q[3] = sh; Q[4] = mx * c - my * s; Q[5] = mx * s + my * c; Q[6] = x1 - x0; Q[7] = y1 - y0; Q[8] = c; Q[9] = s; Q[12] = r > 255 ? 255 : r; Q[13] = g > 255 ? 255 : g; Q[14] = b > 255 ? 255 : b;
+  ctx.globalAlpha = a > 1 ? 1 : a; GLX.sprite(ctx, M, tn.glSrc, false, true);
 }
 function fx25Fade(q, k) { return q.a * (q.fin && q.t < q.fin ? q.t / q.fin : 1) * (k > q.fout ? (1 - k) / (1 - q.fout) : 1); }
 function fx25Size(q, k) { return q.s0 + (q.s1 - q.s0) * (1 - (1 - k) * (1 - k)); }
@@ -328,7 +346,7 @@ function fx25DrawGround() {
   // shadows of what is in the air, thrown along the sun by day, straight below and faint at night
   const n = FX25.n; for (let z = 0; z < n; z++) { const q = P[O[z]]; if (q.k > FX25_ROCK || !q.on || q.delay > 0) continue; const k = q.t / q.life;
     if (q.k === FX25_ROCK) { if (q.s0 > 2) fx25Q(A.dot, 0, 0, 128, 128, q.x + shx * q.h, d25Y(q.y + shy * q.h, q.gz), q.s0 * 1.7, q.s0 * 1.7, 0, sy, 0, 0, 0, 0.6 * fx25Fade(q, k) / (1 + q.h * 0.012)); continue; }
-    if (!q.sh || (n > 500 && z & 1)) continue; const hot = q.heat > 0 ? 1 - Math.min(1, q.t / q.cool) : 0, s = fx25Size(q, k) * 1.25 + q.h * 0.1, a = q.sh * fx25Fade(q, k) * (0.1 + 0.22 * sk) * (1 - hot * 0.8) / (1 + q.h * 0.002); if (a > 0.01) fx25Q(A.dot, 0, 0, 128, 128, q.x + shx * q.h, d25Y(q.y + shy * q.h, q.gz), s, s, 0, sy, 8, 8, 12, a); }
+    if (!q.sh || (n > 500 && O[z] & 1)) continue; const hot = q.heat > 0 ? 1 - Math.min(1, q.t / q.cool) : 0, s = fx25Size(q, k) * 1.25 + q.h * 0.1, a = q.sh * fx25Fade(q, k) * (0.1 + 0.22 * sk) * (1 - hot * 0.8) / (1 + q.h * 0.002); if (a > 0.01) fx25Q(A.dot, 0, 0, 128, 128, q.x + shx * q.h, d25Y(q.y + shy * q.h, q.gz), s, s, 0, sy, 8, 8, 12, a); }
   fx25End();
 }
 
@@ -352,7 +370,7 @@ function fx25Draw() {
   { const w = Math.ceil(X.w / 2), h = Math.ceil(X.h / 2); H2 = FX25.half; if (!H2 || H2.width !== w || H2.height !== h) { if (H2) H2.destroy(); H2 = FX25.half = GLX.surface(w, h, { glow: true }); } } // made with the first effect, not in the middle of a barrage
   if (half) { const w = H2.width, h = H2.height;
     lit25Depth(false); fx25End(); base = big.getTransform(); ctx = H2.getContext(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, w, h);
-    ctx.setTransform(X.a / 2, 0, 0, X.d / 2, X.e / 2, X.f / 2); fx25Start(); X.w = w; X.h = h; lit25Depth(true, 2); }
+    ctx.setTransform(X.a / 2, 0, 0, X.d / 2, X.e / 2, X.f / 2); fx25Start(); X.w = w; X.h = h; X.box = true; X.x0 = w; X.y0 = h; X.x1 = X.y1 = 0; lit25Depth(true, 2); }
   // smoke, fire, earth, stones, flames: back to front ('lighter' and 'source-over' share a batch on an opaque buffer)
   for (let z = 0; z < n; z++) { const q = P[O[z]]; if (q.k > FX25_FLAME) break; if (!q.on || q.delay > 0) continue;
     const k = q.t / q.life, s = fx25Size(q, k), a = fx25Fade(q, k); if (a < 0.01) continue; lit25Line(q.y + s * 0.4);
@@ -378,7 +396,9 @@ function fx25Draw() {
       ctx.globalCompositeOperation = 'source-over'; fx25Q(A.fl, f * FX25_FW, q.v * FX25_FH, FX25_FW, FX25_FH, q.x + G.wind.x * H * 0.004, d25Y(q.y, q.gz) - H * 0.92, s * 0.92 * q.flip, H, G.wind.x * 0.006, 1, 255, 255, 255, Math.min(1, grow * 1.5) * 0.96);
     } }
   FX25.fill = fill * 4.5 * LIT25.cam.k * LIT25.cam.k / (LIT25.nh.width * LIT25.nh.height); // screens' worth of puffs
-  if (half) { lit25Depth(false); fx25End(); ctx = big; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(H2, 0, 0, H2.width * 2, H2.height * 2); ctx.setTransform(base); fx25Start(); lit25Depth(true); }
+  if (half) { X.box = false; lit25Depth(false); fx25End(); ctx = big; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    const x0 = Math.max(0, Math.floor(X.x0) - 2), y0 = Math.max(0, Math.floor(X.y0) - 2), w = Math.min(H2.width, Math.ceil(X.x1) + 2) - x0, h = Math.min(H2.height, Math.ceil(X.y1) + 2) - y0; if (w > 0 && h > 0) ctx.drawImage(H2, x0, y0, w, h, x0 * 2, y0 * 2, w * 2, h * 2); // only where something was drawn
+    ctx.setTransform(base); fx25Start(); lit25Depth(true); }
   // sparks, embers, flashes on top
   ctx.globalCompositeOperation = 'lighter';
   for (let z = n; z-- > 0;) { const q = P[O[z]]; if (q.k < FX25_STREAK) break; if (!q.on || q.delay > 0 || q.k === FX25_MARK || q.k === FX25_GLOWG) continue;
