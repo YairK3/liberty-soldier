@@ -10,7 +10,7 @@
    A puff's `heat` picks one of 12 burn stages: white-hot, orange with black creases, glowing cracks, plain smoke. */
 const FX25 = {
   N: 2600, P: [], fr: 0, n: 0, live: 0, quads: 0, // pool, search start, number of particles in ORD, last frame's counts
-  ORD: new Uint16Array(5200), KEY: new Float32Array(2600),
+  nSp: 0, nBn: 0, ORD: new Uint16Array(5200), KEY: new Float32Array(2600),
   em: [], li: [], bl: [], caps: [], wake: [], // ground fires, short lights, blast lights, mushroom caps, smoke columns
   amb: null, // [r, g, b] 0..1: light on smoke; null = from the atmosphere (08c) or LIT25.sunK
   A: null, step: 0, tmp: null, // baked art
@@ -156,13 +156,14 @@ function fx25Update(dt) {
   const P = FX25.P, O = FX25.ORD, K = FX25.KEY, wx = G.wind.x, wy = G.wind.y, sy = V25.KY, hz = V25.KZ;
   for (const c of FX25.caps) { c.t += dt; const u = c.t / c.T, e = 1 - Math.exp(-2.1 * u); c.h = c.r * (0.3 + c.up * e); c.R = c.r * (0.2 + 0.5 * e); c.rho = c.r * (0.16 + 0.16 * e); c.w = 5.2 * Math.exp(-1.5 * u); c.x += wx * 0.9 * dt * e; c.y += wy * 0.9 * dt * e; }
   while (FX25.caps.length && FX25.caps[0].t > 9) FX25.caps.shift();
-  let m = 0;
+  let m = 0, ns = 0, nb = 0;
   for (let z = 0; z < FX25.n; z++) { // particles born in this loop are appended and stepped too
     const i = O[z], q = P[i]; if (!q.on) { q.listed = false; continue; }
 
     O[m++] = i;
     if (q.delay > 0) { q.delay -= dt; continue; }
     q.t += dt; if (q.t >= q.life) { q.on = false; q.listed = false; m--; continue; }
+    if (q.k === FX25_MARK) { if (q.tex === 'sp') ns++; else nb++; continue; } // lies still
     if (q.drag) { const d = Math.exp(-q.drag * dt); q.vx *= d; q.vy *= d; q.vh *= d; }
     if (q.orb) { q.h += q.vh * dt; haz25Orb(q, q.orb); q.rot += q.spin * dt; continue; } // part of a fire whirl (08j-hazard25)
     if (q.cap) { // carried round the rolling ring of a mushroom cap: up through the middle, out over the top, down the outside
@@ -177,7 +178,7 @@ function fx25Update(dt) {
     if (q.trail && q.t < q.life * 0.7 && (q.tt -= dt) <= 0) { q.tt = (q.hot > 0 ? 0.07 : 0.08) * (FX25.n > 700 ? 2 : 1); const f = 1 - q.t / q.life; // smoke, and fire if it burns, left hanging behind a chunk
       const s = fx25Puff(q.x, q.y, q.h, q.vx * 0.12 + rand(-5, 5), q.vy * 0.12 + rand(-5, 5), 8, rand(0.55, 1.05) * (0.5 + f), q.trail * 0.55, q.trail * rand(1.3, 2), 44, 40, 38, 0.5 * f); s.wind = 0.9; s.rise = 14; s.fout = 0.15; s.drag = 1.5; if (q.hot > 0) { s.heat = 0.95; s.cool = rand(0.16, 0.3); s.a = 0.62 * f; } }
   }
-  FX25.n = m;
+  FX25.n = m; FX25.nSp = ns; FX25.nBn = nb;
   for (const w of FX25.wake) { w.t += dt; if ((w.n -= dt) > 0) continue; w.n = w.gap; const f = 1 - w.t / w.life, d = Math.random() * w.r * 0.22, a = Math.random() * TAU; // the stem under a cap: hot at first, then only smoke
     const s = fx25Puff(w.x + Math.cos(a) * d, w.y + Math.sin(a) * d, w.r * 0.1, Math.cos(a) * 6, Math.sin(a) * 6, w.r * rand(1, 1.5) * (0.45 + 0.55 * f), rand(1.9, 2.9) * w.L, w.r * rand(0.16, 0.24), w.r * rand(0.4, 0.62), w.cr, w.cg, w.cb, 0.8 * w.a); s.drag = 0.8; s.wind = 0.9; s.rise = 8; s.fin = 0.12; s.fout = 0.3; s.heat = w.heat * f; s.cool = 0.5 + 0.5 * f; s.sh = 0.5; }
   for (let i = FX25.wake.length; i-- > 0;) if (FX25.wake[i].t >= FX25.wake[i].life) FX25.wake.splice(i, 1);
@@ -197,7 +198,8 @@ function fx25Earth() { // the planet's dust colour
   const hx = G.world && G.world.pal ? G.world.pal.ground : '#5a5048', E = FX25.earth || (FX25.earth = [0, 0, 0]); if (FX25.earthK !== hx) { FX25.earthK = hx; const v = parseInt(hx.slice(1), 16); E[0] = Math.min(230, (v >> 16 & 255) * 1.45 + 30); E[1] = Math.min(220, (v >> 8 & 255) * 1.4 + 25); E[2] = Math.min(210, (v & 255) * 1.3 + 20); } return E;
 }
 function fx25Ember(x, y, h, spread, up, life) { const a = Math.random() * TAU, d = Math.random() * spread, q = fx25P(FX25_EMBER, x + Math.cos(a) * d, y + Math.sin(a) * d, h, Math.cos(a) * rand(4, 30), Math.sin(a) * rand(4, 30), rand(0.5, 1.4) * up, life, rand(0.9, 1.7), 0.5); q.g = rand(110, 180); q.b = 40; q.drag = 0.6; q.wind = 1.7; q.rise = 10; q.flick = rand(12, 26); q.fout = 0.4; return q; }
-function fx25Splat(x, y, s, r, g, b, life) { const q = fx25P(FX25_MARK, x, y, 0, 0, 0, 0, life, s, s * 1.05); q.tex = 'sp'; q.r = r; q.g = g; q.b = b; q.a = 0.92; q.fin = 0.07; q.fout = 0.7; return q; }
+/* stains and burnt patches lie for ten seconds and more; when there are very many, new ones fade sooner, so they never use up the pool and leave the next blast without particles */
+function fx25Splat(x, y, s, r, g, b, life) { if (FX25.nSp > 500 && s < 20) life *= (500 / FX25.nSp) ** 2; const q = fx25P(FX25_MARK, x, y, 0, 0, 0, 0, life, s, s * 1.05); q.tex = 'sp'; q.r = r; q.g = g; q.b = b; q.a = 0.92; q.fin = 0.07; q.fout = 0.7; return q; }
 
 /* ---------- the effects ---------- */
 /* an explosion at x, y, height h above the ground, blast radius r. look: a fireball, b shockwave, c firestorm */
@@ -209,7 +211,7 @@ function fx25Blast(x, y, h, r, look) {
   const fl = B * (SAVE.acc.flash == null ? 1 : SAVE.acc.flash) / (1 + near * 0.9) * (e25 ? Math.sqrt(e25.glare) : 1); // a stick of bombs: each flash adds to its neighbours', so later ones are dimmer
   const N = n => Math.max(1, Math.round(n * ld)), E = fx25Earth(), T = Math.sqrt(clamp(S / 90, 0.45, 2.2));
   // on the ground: burnt patch and its coals
-  { const m = fx25P(FX25_MARK, x, y, 0, 0, 0, 0, 11, r * 1.05, r * 1.05); m.tex = 'burn'; m.r = 20; m.g = 17; m.b = 15; m.a = v === 'b' ? 0.6 : 0.8; m.fout = 0.6; m.fin = 0.05;
+  { const m = fx25P(FX25_MARK, x, y, 0, 0, 0, 0, 11 * Math.min(1, 32 / (FX25.nBn + 1)), r * 1.05, r * 1.05); m.tex = 'burn'; m.r = 20; m.g = 17; m.b = 15; m.a = v === 'b' ? 0.6 : 0.8; m.fout = 0.6; m.fin = 0.05;
     const c = fx25P(FX25_GLOWG, x, y, 0, 0, 0, 0, v === 'c' ? 5 : 2.8, r * 0.95, r * 0.95); c.tex = 'coal'; c.a = (v === 'b' ? 0.5 : 0.9) * B; c.fout = 0.05; c.rot = m.rot; c.fin = 0.1; }
   // flash
   { const q = fx25P(FX25_FLASH, x, y, h + S * 0.3, 0, 0, 0, v === 'b' ? 0.12 : 0.085, S * (v === 'b' ? 1.25 : 0.95), S * (v === 'b' ? 1.8 : 1.35)); q.tex = 'dot'; q.r = 255; q.g = v === 'b' ? 246 : 226; q.b = v === 'b' ? 228 : 170; q.a = (v === 'b' ? 0.8 : 0.6) * fl; q.fout = 0; q.rot = 0;
@@ -342,7 +344,7 @@ function fx25DrawGround() {
   // shadows of what is in the air, thrown along the sun by day, straight below and faint at night
   const n = FX25.n; for (let z = 0; z < n; z++) { const q = P[O[z]]; if (q.k > FX25_ROCK || !q.on || q.delay > 0) continue; const k = q.t / q.life;
     if (q.k === FX25_ROCK) { if (q.s0 > 2) fx25Q(A.dot, 0, 0, 128, 128, q.x + shx * q.h, d25Y(q.y + shy * q.h, q.gz), q.s0 * 1.7, q.s0 * 1.7, 0, sy, 0, 0, 0, 0.6 * fx25Fade(q, k) / (1 + q.h * 0.012)); continue; }
-    if (!q.sh || (n > 500 && z & 1)) continue; const hot = q.heat > 0 ? 1 - Math.min(1, q.t / q.cool) : 0, s = fx25Size(q, k) * 1.25 + q.h * 0.1, a = q.sh * fx25Fade(q, k) * (0.1 + 0.22 * sk) * (1 - hot * 0.8) / (1 + q.h * 0.002); if (a > 0.01) fx25Q(A.dot, 0, 0, 128, 128, q.x + shx * q.h, d25Y(q.y + shy * q.h, q.gz), s, s, 0, sy, 8, 8, 12, a); }
+    if (!q.sh || (n > 500 && O[z] & 1)) continue; const hot = q.heat > 0 ? 1 - Math.min(1, q.t / q.cool) : 0, s = fx25Size(q, k) * 1.25 + q.h * 0.1, a = q.sh * fx25Fade(q, k) * (0.1 + 0.22 * sk) * (1 - hot * 0.8) / (1 + q.h * 0.002); if (a > 0.01) fx25Q(A.dot, 0, 0, 128, 128, q.x + shx * q.h, d25Y(q.y + shy * q.h, q.gz), s, s, 0, sy, 8, 8, 12, a); }
   fx25End();
 }
 

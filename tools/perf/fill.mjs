@@ -1,5 +1,6 @@
-// node tools/perf/fill.mjs [scenes=ashblasts,barrage,napalm,nuke] [secs=8] [w=1440] [h=900] [dsf=2] [root=dir] [top=30] [who=1] [out=file.json]
-// who=1 also lists which function drew the big quads (over 2% of the target).
+// node tools/perf/fill.mjs [scenes=ashblasts,barrage,napalm,nuke] [secs=8] [w=1440] [h=900] [dsf=2] [root=dir] [top=30] [who=1] [cpu=1] [out=file.json]
+// who=1 also lists which function drew the big quads (over 2% of the target). cpu=1 leaves the meter off and prints script time instead
+// (GL calls still swallowed): draw(), the particles, and the functions with the most self time.
 // How many pixels each frame fills, by target and texture: the cost of soft, stacked effects on a real card, which software WebGL
 // can't show. The game runs at full size but the GL draw calls are swallowed; their triangles are clipped to the target and
 // their areas added up. The clock is stepped (60 Hz) and seeded, so two checkouts (root=) see the same fight.
@@ -47,7 +48,8 @@ const page = await context.newPage(); page.on('pageerror', e => console.error('[
 page.setDefaultTimeout(300000);
 await page.goto('http://127.0.0.1:' + server.address().port + '/?view=25d&webgl'); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 240000 });
 for (const scene of opt('scenes', 'ashblasts').split(',')) {
-  const r = await page.evaluate(async ({ scene, secs, who }) => {
+  const cdp = opt('cpu') && await context.newCDPSession(page); if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start'); }
+  const r = await page.evaluate(async ({ scene, secs, who, cpu }) => {
     Math.random = mulberry32(47); SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0;
     SAVE.difficulty = 1; SAVE.mods = []; G.wantTut = false; SAVE.tutDone = true; SAVE.diffSet = true; document.getElementById('diffPick')?.remove(); window.__faction = 'bugs'; window.__colossus = 'off';
     GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset(); startMission(5); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
@@ -59,17 +61,19 @@ for (const scene of opt('scenes', 'ashblasts').split(',')) {
     const at = (r0, r1, r, kind) => { const a = Math.random() * 6.28, d = r0 + Math.random() * (r1 - r0); fx2Kind(kind); explode(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, r, 0, true); };
     const live = []; let peak = 0, js = 0, up = 0, heavy = 0, warm = 150; const per = []; const uo = fx25Update, dro = fx25Draw; let ut = 0, dt = 0; window.fx25Update = d => { const a = performance.now(); uo(d); ut += performance.now() - a; }; window.fx25Draw = () => { const a = performance.now(); dro(); dt += performance.now() - a; };
     const sum = () => { let s = 0; for (const q in M.by) if (!q.startsWith('tex') || 1) s += M.by[q].px; return s; };
-    for (let f = -warm, N = secs * 60; f < N; f++) { keep(); const an = G.t * 0.7; mouse.sx = VW / 2 + Math.cos(an) * 240; mouse.sy = VH / 2 + Math.sin(an) * 150; p.ang = Math.atan2(Math.sin(an) * 150, Math.cos(an) * 240); mouse.down = true; simulationStep(); G.state = 'play';
+    const N = secs * 60; for (let f = -warm; f < N; f++) { keep(); const an = G.t * 0.7; mouse.sx = VW / 2 + Math.cos(an) * 240; mouse.sy = VH / 2 + Math.sin(an) * 150; p.ang = Math.atan2(Math.sin(an) * 150, Math.cos(an) * 240); mouse.down = true; simulationStep(); G.state = 'play';
       bt += 1 / 60; if (scene === 'ashblasts' && bt > 0.22) { bt = 0; at(170, 370, 80, 'a'); }
       if (scene === 'barrage' && f % 180 === 0) for (let i = 0; i < 12; i++) at(120, 520, 105, 'b');
       if (scene === 'creep' && f % 6 === 0) at(100, 500, 95, 'b');
       if (scene === 'napalm' && f % 20 === 0) at(120, 420, 90, 'c');
       if (scene === 'nuke' && (f + warm) % 300 === 150) at(200, 260, 420, 'b');
-      const drawn = f < 0 || f % 6 === 0; if (!drawn) continue; M.on = f >= 0; if (f === 0) ut = dt = 0; const b = sum(); AQ.deadline = performance.now() + 1e7; const t0 = performance.now(); draw(1 / 60); if (f >= 0) { js += performance.now() - t0; M.frames++; per.push(sum() - b); live.push(FX25.n); if (FX25.lowres) heavy++; } if (f % 60 === 0) await new Promise(r => setTimeout(r)); }
+      const drawn = cpu || f < 0 || f % 6 === 0; if (!drawn) continue; M.on = f >= 0 && !cpu; if (f === 0) ut = dt = 0; const b = sum(); AQ.deadline = performance.now() + 1e7; const t0 = performance.now(); draw(1 / 60); if (f >= 0) { js += performance.now() - t0; M.frames++; per.push(sum() - b); live.push(FX25.n); if (FX25.lowres) heavy++; } if (f % 60 === 0) await new Promise(r => setTimeout(r)); }
     M.on = false; window.fx25Update = uo; window.fx25Draw = dro; mouse.down = false; per.sort((a, b) => a - b); const F = M.frames;
-    return { px: cv.width + 'x' + cv.height, frames: F, mean: sum() / F / 1e6, p95: per[per.length * 0.95 | 0] / 1e6, max: per[per.length - 1] / 1e6, half: heavy / F, particles: live.reduce((a, b) => a + b, 0) / F, maxParticles: Math.max(...live), who: Object.entries(M.who).map(([k, v]) => [k, v[0] / F / 1e6, v[1] / F]).sort((a, b) => b[1] - a[1]).slice(0, 45), upMs: ut / (F * 6), drMs: dt / F, by: Object.entries(M.by).map(([k, v]) => [k, v.px / F / 1e6, v.n / F]).sort((a, b) => b[1] - a[1]) };
-  }, { scene, secs: +opt('secs', 8), who: !!opt('who') });
+    return { px: cv.width + 'x' + cv.height, frames: F, mean: sum() / F / 1e6, p95: per[per.length * 0.95 | 0] / 1e6, max: per[per.length - 1] / 1e6, half: heavy / F, particles: live.reduce((a, b) => a + b, 0) / F, maxParticles: Math.max(...live), who: Object.entries(M.who).map(([k, v]) => [k, v[0] / F / 1e6, v[1] / F]).sort((a, b) => b[1] - a[1]).slice(0, 45), jsMs: js / F, upMs: ut / N, drMs: dt / F, by: Object.entries(M.by).map(([k, v]) => [k, v.px / F / 1e6, v.n / F]).sort((a, b) => b[1] - a[1]) };
+  }, { scene, secs: +opt('secs', 8), who: !!opt('who'), cpu: !!opt('cpu') });
   out[scene] = r; console.log(`${scene}: ${r.px}, ${r.frames} frames | filled ${r.mean.toFixed(1)} Mpx a frame, p95 ${r.p95.toFixed(1)}, max ${r.max.toFixed(1)} | particles ${r.particles.toFixed(0)} (max ${r.maxParticles}) | half-size ${(r.half * 100).toFixed(0)}% | fx25Update ${r.upMs.toFixed(2)} ms, fx25Draw ${r.drMs.toFixed(2)} ms`);
+  if (cdp) { const { profile: Q } = await cdp.send('Profiler.stop'), T = {}, by = {}; for (const n of Q.nodes) T[n.id] = n; let all = 0; Q.samples.forEach((id, i) => { const c = T[id].callFrame, k = (c.functionName || '(anon)') + ' ' + c.url.replace(/^.*\//, '').replace(/\?.*/, '') + ':' + (c.lineNumber + 1), d = Math.max(0, Q.timeDeltas[i]); by[k] = (by[k] || 0) + d; all += d; });
+    console.log(`  draw() ${r.jsMs.toFixed(2)} ms script a frame`); for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, TOP)) console.log('  ' + (v / 1000 / (r.frames + 150)).toFixed(3).padStart(8) + ' ms  ' + k); continue; }
   for (const [k, px, n] of r.who) console.log('  who ' + px.toFixed(2).padStart(7) + ' Mpx  ' + n.toFixed(1).padStart(6) + ' x  ' + k);
   for (const [k, px, n] of r.by.slice(0, TOP)) console.log('  ' + px.toFixed(2).padStart(7) + ' Mpx  ' + n.toFixed(0).padStart(5) + ' quads  ' + k);
 }
