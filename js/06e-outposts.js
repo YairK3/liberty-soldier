@@ -263,7 +263,7 @@ function fortCollide(q) {
   };
   if (!p.dead && p.dropT <= 0 && !(p.jumpT > 0) && !p.car && !p.mech) push(p, p.r);
   queryAliens(q.x, q.y, q.R * 1.5 + 40);
-  for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp > 0 && !a.d.fly && !a.under) push(a, a.r); }
+  for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp > 0 && !a.d.fly && !a.under) push(a, Math.min(a.r, ROCK_FEET)); } // a titan steps through the gate on its legs
 }
 function outMortar(q, dt, p, alive, dd) {
   q.kick = Math.max(0, q.kick - dt * 2.5);

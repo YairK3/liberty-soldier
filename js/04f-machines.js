@@ -314,7 +314,7 @@ function updateMachines(dt) {
     const rr = FAB_R + p.r, ddx = p.x - n.x, ddy = p.y - n.y, dd = ddx * ddx + ddy * ddy;
     if (!p.dead && p.jumpT <= 0 && dd < rr * rr) { const l = Math.sqrt(dd) || 1; p.x = n.x + ddx / l * rr; p.y = n.y + ddy / l * rr; }
     queryAliens(n.x, n.y, FAB_R + ALIEN_REACH);
-    for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.d.fly) continue; const r2 = FAB_R + a.r, ex = a.x - n.x, ey = a.y - n.y, e2 = ex * ex + ey * ey; if (e2 < r2 * r2) { const l = Math.sqrt(e2) || 1; a.x = n.x + ex / l * r2; a.y = n.y + ey / l * r2; } }
+    for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.d.fly) continue; const r2 = FAB_R + Math.min(a.r, ROCK_FEET), ex = a.x - n.x, ey = a.y - n.y, e2 = ex * ex + ey * ey; if (e2 < r2 * r2) { const l = Math.sqrt(e2) || 1; a.x = n.x + ex / l * r2; a.y = n.y + ey / l * r2; } }
     for (const h of n.holes) if (h.open > 0) h.open = Math.max(0, h.open - dt);
     if (!tb25On() && d2(n.x, n.y, G.cam.x, G.cam.y) < 1100 * 1100 && Math.random() < dt * (n.dead ? 3 : 4)) { const sx = n.dead ? n.x + rand(-20, 20) : n.x + (Math.random() < 0.5 ? -22 : 24), sy = n.dead ? n.y + rand(-20, 20) : n.y - 30; const q = part(sx, sy, rand(-10, 10), -rand(25, 50), rand(2, 3.5), rand(6, 10), n.dead ? 'rgba(40,36,34,.55)' : 'rgba(90,88,86,.45)', 0.97, 14); q.kind = 3; q.ang = Math.random() * TAU; }
   }
