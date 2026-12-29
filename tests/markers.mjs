@@ -17,7 +17,7 @@ const CASES = [
   [8, 'mast', () => { const q = poi('mast'); at(q.x + 10, q.y + 50); }, 'POWER THE MAST', 1],
   [8, 'vault', () => { const q = poi('vault'); G.poiScan = true; at(q.x, q.y + 74); }, 'ENTER THE CODE', 1],
   [8, 'sealed', () => { const q = poi('vault'); G.poiScan = false; at(q.x, q.y + 74); }, 'USE EXPLOSIVES'],
-  [8, 'battery', () => { const q = poi('battery'); at(q.x, q.y + 90); }, 'GUN BATTERY 0/3'],
+  [9, 'battery', () => { const q = poi('battery'); at(q.x, q.y + 90); }, 'GUN BATTERY 0/3'],
   [8, 'fort', () => { const q = site('fort'); at(q.x, q.y + 34); }, 'OPEN THE CRATE', 1],
   [8, 'mortar', () => { const q = site('mortar'); at(q.x, q.y + OUT_DEF.mortar.solid + 26); }, 'PLANT CHARGE', 1],
   [8, 'watch', () => { const q = site('watch'); at(q.con.x, q.con.y + 14); }, 'HACK THE CONSOLE', 1],

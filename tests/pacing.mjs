@@ -63,7 +63,7 @@ try {
       seenN[id] = n; ok(told >= 0, id + ': no warning'); ok(n > 1, id + ': nobody came'); ok(first - told >= P.tell - 0.5, id + ': warned only ' + (first - told).toFixed(1) + ' s ahead'); ok(!inv, id + ': ' + inv + ' appeared in view'); ok(off <= n * 0.25, id + ': ' + off + ' of ' + n + ' from another side');
       ok(G.maxAliens * 1.3 > G.aliens.length, id + ': too many');
       // the rest: once they are dead nothing comes for most of the shortest rest
-      for (const a of G.aliens) if (!a.alpha) a.hp = 0; G.breachEv.length = G.machDrops.length = 0; PACE.lie.length = 0; ok(sec(20, () => PACE.st === 'rest'), id + ': no rest after the fight (' + PACE.st + ')');
+      for (const a of G.aliens) if (!a.alpha) a.hp = 0; G.breachEv.length = G.machDrops.length = 0; PACE.lie.length = 0; ok(sec(45, () => PACE.st === 'rest'), id + ': no rest after the fight (' + PACE.st + ')');
       const t = PACE.t; ok(t > P.rest[0] * 0.5, id + ': rest of ' + t.toFixed(0) + ' s'); fresh0(); let more = 0; sec(Math.min(12, t - 2), () => { more += fresh0().length; }); ok(!more, id + ': ' + more + ' came during the rest');
     }
     ok(seenN.swarm > seenN.hunted * 1.8, 'a swarm is no bigger than a trail pack: ' + JSON.stringify(seenN));

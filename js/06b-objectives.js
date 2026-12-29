@@ -60,10 +60,10 @@ function genObjectives(w, level) {
   const keys = () => [w.start, w.extract].concat(slots, w.nests, w.evac ? [w.evac.pad] : [], mxKeep(w).map(q => ({ x: q[0], y: q[1] })));
   const taken = mod && mod.keep ? mod.keep(w) : [], off = (x, y, pad) => taken.every(q => d2(x, y, q[0], q[1]) > (q[2] + pad) ** 2); // ground of the main objective
   const spot = (minStart, pad) => {
-    for (let i = 0; i < 400; i++) {
-      const x = 300 + rnd() * (W - 600), y = 300 + rnd() * (H - 600);
-      if (d2(x, y, w.start.x, w.start.y) < minStart * minStart || d2(x, y, w.extract.x, w.extract.y) < 600 * 600) continue;
-      if (keys().some(k => d2(x, y, k.x, k.y) < 420 * 420) || !clear(x, y, pad) || !off(x, y, pad)) continue;
+    for (let i = 0; i < 3000; i++) {
+      const x = 300 + rnd() * (W - 600), y = 300 + rnd() * (H - 600), f = i < 400 ? 1 : i < 800 ? 0.75 : 0.55, room = i < 1200 ? pad : pad * (i < 2000 ? 0.75 : 0.5); // crowded maps: closer together, never on top of each other
+      if (d2(x, y, w.start.x, w.start.y) < (minStart * f) ** 2 || d2(x, y, w.extract.x, w.extract.y) < (600 * f) ** 2) continue;
+      if (keys().some(k => d2(x, y, k.x, k.y) < (420 * f) ** 2) || !clear(x, y, room) || !off(x, y, room)) continue;
       return { x, y };
     }
     return around(W / 2, H / 2, 200, 500, pad);
