@@ -125,10 +125,13 @@ function drawPadTerm25(tm, on) {
 }
 /* ---------- what flies: the Heron and the strike jets, queued before the flush so their shadows lie under every body ---------- */
 function pl25Air() {
-  const s = G.shuttle, p = G.player;
+  const s = G.shuttle;
   if (s && pl25Ok('ship-heron')) fallWashQueue(s); // 09b-falls: the ash its engines blow up
-  if (s && pl25Ok('ship-heron')) V25Q.add(s.h > 40 ? POD25.TOP : p.x < s.x - 58 ? s.y - 45 : s.y + 55, drawHeron25, s); // on the ramp he stands in front of it
+  if (s && pl25Ok('ship-heron')) V25Q.add(s.h > 40 ? POD25.TOP : s.y + 55, drawHeron25, s);
   if (G.jets.length && pl25Ok('ship-jet')) for (const j of G.jets) { const d = jetDist25(j); if (inView(j.x + Math.cos(j.ang) * d, j.y + Math.sin(j.ang) * d, 420)) V25Q.add(POD25.TOP + 1, drawJet25, j, d); }
+}
+function rampKey25(e) { // whoever stands on the ramp (or runs up to it) is in front of the ship; everything else on the pad stays under its hull
+  const s = G.shuttle, k = v25Key(e.y, e.z); return s && s.h <= 40 && e.x < s.x - 58 && e.x > s.x - 150 && Math.abs(e.y - s.y) < 56 ? Math.max(k, s.y + 56) : k;
 }
 function pl25AirDone(n) { return pl25Ok(n); }
 const HER25 = { jet: [[-32, 62, 47], [-32, -62, 47]], red: [-20, -74, 88], grn: [-20, 74, 88], gun: [67, 43, 31] };
