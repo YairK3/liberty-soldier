@@ -122,6 +122,17 @@ try {
   check(wedge.out.every(r => r[3]), 'nobody is held for good at fort corners, buildings or in pockets', wedge.out);
   check(wedge.graze > 30, 'a unit that brushes a building slides along it', wedge.graze);
 
+  const small = await run(() => { // small bodies resting against a cliff, walking into it at a slant: they used to be held there for good
+    const out = [];
+    for (const [lv, x, y, tx, ty] of [[9, 2500.2, 2374, 1, 0], [9, 2276.2, 3481.5, -1, 0], [9, 1253.6, 2915.2, 0.93, 0.37], [9, 875.5, 2534.8, 0.82, -0.57], [6, 2909.1, 1602.6, 0.88, 0.48]]) {
+      T.start(lv, true); const b = { x, y, d: {}, r: 7 };
+      for (let n = 0; n < 30; n++) { const ox = b.x, oy = b.y; b.x += tx * 1.8; b.y += ty * 1.8; h25Step(b, ox, oy, 7); }
+      out.push(Math.round(Math.hypot(b.x - x, b.y - y)));
+    }
+    return out;
+  });
+  check(small.every(d => d > 20), 'a small body slides along a cliff it walks into', small);
+
   const patrol = await run(() => { // no player to chase: suspicious and patrolling units get round too
     const out = [];
     T.start(5, true); T.put(G.world.start.x, G.world.start.y);

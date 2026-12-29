@@ -159,7 +159,7 @@ function h25Descend(fl, x, y, need) {
   let gx = clamp((x / F) | 0, 0, nx - 1), gy = clamp((y / F) | 0, 0, ny - 1), k = gx + gy * nx;
   if (D[k] === 65535) { // standing in a blocked cell: the best open one around
     let bd = 65535, bk = -1;
-    for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) {
+    for (let R = 2; R <= 4 && bk < 0; R += 2) for (let oy = -R; oy <= R; oy++) for (let ox = -R; ox <= R; ox++) { // farther only in a pocket closed by a boulder
       const mx = gx + ox, my = gy + oy; if (mx < 0 || my < 0 || mx >= nx || my >= ny) continue;
       const v = D[mx + my * nx] + (Math.abs(ox) + Math.abs(oy)) * 5; if (D[mx + my * nx] === 65535 || v >= bd) continue;
       if (h25Walk(x, y, (mx + 0.5) * F, (my + 0.5) * F, need, true)) { bd = v; bk = mx + my * nx; }
