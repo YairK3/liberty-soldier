@@ -147,7 +147,7 @@ function installBot(CLASSIC) {
         const o = B.watch.get(a), tx = a.los || a.lastX == null ? p.x : a.lastX, ty = a.los || a.lastX == null ? p.y : a.lastY;
         const reach = a.los && { spitter: 520, spewer: 640, bailiff: 620, levy: 760, assessor: 640 }[a.type] || a.r + p.r + 30, d = Math.hypot(tx - a.x, ty - a.y);
         now.set(a, { x: a.x, y: a.y, far: d > reach });
-        if (o && o.far && d > reach) { B.seen++; if (Math.hypot(a.x - o.x, a.y - o.y) < 20) { B.stuckN++; const k = a.type + (a.los ? ' (sees you)' : ''); B.stuckBy[k] = (B.stuckBy[k] || 0) + 1; if (window.__why) B.log.push([+(G.clock || 0).toFixed(1), '  (stuck: ' + JSON.stringify([k, a.x | 0, a.y | 0, 'to', tx | 0, ty | 0, 'd', d | 0, 'state', a.state, 'stT', +a.stT?.toFixed(1), 'stag', a.stag || 0, 'nav', a.nav && [a.nav.round, a.nav.sub && [a.nav.sub.x | 0, a.nav.sub.y | 0], a.nav.path.length], 'clr', w25(a)]) + ')']); } }
+        if (o && a.type !== 'writ' && o.far && d > reach) { B.seen++; if (Math.hypot(a.x - o.x, a.y - o.y) < 20) { B.stuckN++; const k = a.type + (a.los ? ' (sees you)' : ''); B.stuckBy[k] = (B.stuckBy[k] || 0) + 1; if (window.__why) B.log.push([+(G.clock || 0).toFixed(1), '  (stuck: ' + JSON.stringify([k, a.x | 0, a.y | 0, 'to', tx | 0, ty | 0, 'd', d | 0, 'state', a.state, 'stT', +a.stT?.toFixed(1), 'stag', a.stag || 0, 'nav', a.nav && [a.nav.round, a.nav.sub && [a.nav.sub.x | 0, a.nav.sub.y | 0], a.nav.path.length], 'clr', w25(a)]) + ')']); } }
       }
       if (up && G.world.h25 && h25Cliff(p.x, p.y) && !(p.jumpT > 0)) B.buriedMe++;
       B.watch = now;

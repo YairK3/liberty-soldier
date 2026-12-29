@@ -22,6 +22,8 @@ mat25('arIce', { col: '#9fc6da', rough: 0.12, det: 'none', wear: 0, grime: 0.1, 
 mat25('arFrost', { col: '#c4dce8', rough: 0.6, det: 'none', wear: 0, grime: 0.2, emis: [0.03, 0.06, 0.08] });
 mat25('arTank', { col: '#7f97a4', rough: 0.4, metal: 0.2, det: 'paint', wear: 0.9, grime: 0.6 });
 mat25('arGauge', { col: '#2a6a8a', rough: 0.15, det: 'none', wear: 0, emis: [0.3, 0.95, 1.4] });
+mat25('arRoof', { col: '#3a412c', rough: 0.7, metal: 0.2, det: 'metal', wear: 0.7, grime: 1 });   // the rack's corrugated roof
+mat25('arSign', { col: '#8a867a', rough: 0.7, det: 'paint', wear: 1, grime: 1 });
 mat25('arBaleA', { col: '#6e4a33', rough: 0.85, metal: 0.4, det: 'metal', wear: 0.6, grime: 1 });
 mat25('arBaleB', { col: '#4f565c', rough: 0.6, metal: 0.6, det: 'metal', wear: 0.8, grime: 1 });
 mat25('arBaleC', { col: '#7c6b3a', rough: 0.7, metal: 0.3, det: 'paint', wear: 1, grime: 1 });
@@ -160,7 +162,7 @@ function junk(k) { const M = new P25Model('junk' + k), r = rng(141 + k);
 /* ---------- supply rack: ours, dropped at the rim. st 0 stocked, 1 empty ---------- */
 function rack(st) { const M = new P25Model('rack' + st);
   M.group('fr', () => { for (const x of [-22, 22]) for (const y of [-11, 11]) M.box([x, y, 25], [1.6, 1.6, 25], 0.4, { m: 'gun' }); for (const z of [5, 24, 43]) { M.box([0, 0, z], [23, 12, 1.1], 0.3, { m: 'oliveD' }); M.box([0, 12.6, z], [23, 0.6, 1.7], 0.2, { m: 'hazard' }); } M.box([0, -11.6, 25], [22, 0.6, 20], 0.2, { m: 'olive' }); });
-  M.group('roof', () => { M.box([0, 0, 51], [25, 14, 1.6], 0.6, { m: 'olive', rot: [-7, 0, 0] }); M.box([0, 0, 52.6], [9, 6, 0.5], 0.2, { m: 'white', rot: [-7, 0, 0] }); M.cyl([19, 9, 51], [19, 9, 56], 1.9, 0.5, { m: st ? 'redL' : 'greenL' }); });
+  M.group('roof', () => { M.box([0, 0, 51], [25, 14, 1.6], 0.6, { m: 'arRoof', rot: [-7, 0, 0] }); for (let i = 0; i < 7; i++) M.box([-21 + i * 7, 0, 52.4], [0.9, 13.4, 0.7], 0.4, { m: 'arRoof', rot: [-7, 0, 0] }); for (const x of [-17.5, 10.5]) M.box([x, 0, 53], [1.3, 14.4, 0.5], 0.2, { m: 'strap', rot: [-7, 0, 0] }); M.box([-3.5, 2, 53.2], [5.4, 3.4, 0.4], 0.2, { m: 'arSign', rot: [-7, 0, 0] }); M.cyl([19, 9, 51], [19, 9, 56], 1.9, 0.5, { m: st ? 'redL' : 'greenL' }); });
   const crate = (x, z, w, h, m) => { M.box([x, 1.5, z + h], [w, 8.6, h], 0.7, { m }); M.box([x, 10.4, z + h], [w * 0.5, 0.5, h * 0.4], 0.2, { m: 'white' }); M.box([x, 10.6, z + h * 1.7], [w * 0.24, 0.6, 0.7], 0.2, { m: 'steel' }); };
   if (!st) { M.group('l0', () => { crate(-12, 6, 8.4, 6.6, 'olive'); crate(8, 6, 11, 7.4, 'oliveD'); }); M.group('l1', () => { crate(-14, 25, 6.6, 5.4, 'hazard'); for (let i = 0; i < 6; i++) M.box([-2.6 + i * 4.2, 5, 29.6], [1.5, 5, 4.6], 0.3, { m: 'poly', rot: [8, 0, 0] }); for (let i = 0; i < 4; i++) M.ell([-15 + i * 5.4, 8, 15.4 + 5.6], [2, 2, 2.4], { m: 'oliveD' }); }); }
   else M.group('l0', () => { crate(9, 6, 9, 5.4, 'oliveD'); M.box([-11, 3, 26.6], [5, 6, 1.2], 0.3, { m: 'poly', rot: [0, 0, 24] }); });
