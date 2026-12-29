@@ -93,6 +93,7 @@ function updateZoom(dt) {
       if (mouse.focus && !p.dead && !p.mech && !p.car && !p.emp && !G.menu.ready) target *= 0.82;
     }
   }
+  if (!V25.on && G.state === 'play' && p) { const m = mxMain(G.world); if (m && m.shot) target *= m.shot(G.world); } // 06f; in 2.5D the director asks
   if (V25.on) target = dirZoom(target, dt); // director camera (09b): frames pods, bosses and the Heron
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
   SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1);

@@ -27,6 +27,7 @@
      draw(w, vis), air(w, vis), marks(w), lights(w, L, E)   world under units (use v25Put for anything standing), over units, screen space, light and glow map
      sheets(w, L)               2.5D: push the p25 sheet names it needs
      callin(w, b)               a landed beacon whose stratagem kind is the module's own (b = { c, x, y, ang }); true = handled
+     shot(w)                    'main': zoom floor for a big moment (1 = nothing); in 2.5D first call dirSee(x, y, top, r) for what must be in the picture
      bot(w, p)                  tests/playtest.mjs: { x, y, why, tight?, keep?, use? } or null; use: true = press E there (and type the code) */
 const MX = { all: [], by: {}, siege: [], keepW: null, keepL: null };
 function mxAdd(m) {
