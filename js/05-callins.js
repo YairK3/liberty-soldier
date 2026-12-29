@@ -45,7 +45,7 @@ function jamReason() {
   if (G.departed) return 'The destroyer has left orbit';
   if (G.hz && G.hz.on > 0 && G.hz.k === 'ion') return 'Ion storm: stratagems offline';
   if (t && !t.dead && d2(p.x, p.y, t.x, t.y) < 500 * 500) return 'Stratagems jammed: destroy the spore tower';
-  return '';
+  return mxAny('jam', G.world, p) || ''; // 06f: a mission module's jammer
 }
 function jammed() { return !!jamReason(); }
 /* Falcon-1: each jet strike has a few uses, then rearms on its own (Orbital Cannons and the Hangar shorten it) */
