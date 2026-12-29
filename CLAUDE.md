@@ -399,3 +399,8 @@ Supersedes older notes on the same parts (the `updateHUD` panels, `drawMarkers`,
 - Buildings and fort walls: `structPush(x, y, r)` (12-mission) keeps the walker and the rover out; `navFort`/`fortRound`/`navWalled` (04b) lead ground units through a fort's gate or round it. Rocks, walls and buildings stop a unit's feet (`ROCK_FEET`), not a titan's whole body.
 - Anything drawn flat on the ground in 2.5D (rings, lights, dust, decals) adds `v25Flat(x, y)` to its y; screen labels go through the `V25T` queue so night and weather don't darken them.
 - All js files share one scope: two functions with one name silently replace each other (it happened with `navWalled`). logic.mjs checks this first.
+
+## Special enemies and group tactics (added 2026-12-29)
+- Read `docs/enemies.md` before touching enemy behaviour or adding a type. `js/04n-specials.js` is the registry of special types (stats, hooks, `SPECIAL_PLAN` = which mission shows which, at most two each); each type has `js/04o-<id>.js` and `js/07t-<id>25.js` and a page `docs/aaa/enemy-<id>.md` on rebaking. Its art loads only on its missions, budget 28 MB decoded per type.
+- `js/04n-tactics.js` is the squad core of both factions (roles, flanks, cover, high ground, attack tokens by difficulty in `TACT_DIFF`); `js/04n-swarm.js` and `js/04n-tithe.js` hold each side's own behaviour. Attacks stay in each unit's AI.
+- Tests: `node tests/enemies/<tactics|swarm-ai|tithe-ai|sforza|refrain|legato|surety|auditor|notary>.mjs`. Tools: `tests/enemies/deaths.mjs` (what kills the soldier), `duel.mjs` (damage by enemy on flat and high ground), `cost.mjs`. `window.__specials = 'sforza,refrain'` forces types, `window.__tactDebug = true` draws squads.

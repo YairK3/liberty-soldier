@@ -126,6 +126,16 @@ jobs:
             art25 \
             tithe-bases25 \
             swarm-cost \
+            markers \
+            enemies/tactics \
+            enemies/swarm-ai \
+            enemies/tithe-ai \
+            enemies/sforza \
+            enemies/refrain \
+            enemies/legato \
+            enemies/surety \
+            enemies/auditor \
+            enemies/notary \
           ; do
             echo "::group::$t"; node tests/$t.mjs || failed="$failed $t"; echo "::endgroup::"
           done

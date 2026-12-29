@@ -2,7 +2,7 @@
 // Loads tools/bake/swarm.js (SDF renderer) and swarm-models.js (the creatures) into headless Chromium (WebGL2 on SwiftShader),
 // calls window.bakeSwarm(opts) and writes every file it emits into assets/painted/ (or out=). Deterministic.
 // preview=1 also writes <out>/prev-<type>.png contact sheets. After a full bake it rewrites the layout table in js/07m-swarm.js.
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -25,7 +25,7 @@ await page.exposeFunction('__emit', async (file, data) => {
   if (file === 'swarm.json' || file === 'swarm25.json') layout = data;
   await writeFile(p, buf); bytes += buf.length; n++; console.log('wrote', file, (buf.length / 1024).toFixed(0) + ' KB', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
 });
-for (const f of ['swarm.js', 'swarm-models.js', 'swarm25-extras.js']) await page.addScriptTag({ content: await readFile(join(HERE, f), 'utf8') });
+for (const f of ['swarm.js', 'swarm-models.js', 'swarm25-extras.js', ...(await readdir(HERE)).filter(f => /^swarm-(sforza|refrain|legato)\.js$/.test(f))]) await page.addScriptTag({ content: await readFile(join(HERE, f), 'utf8') }); // the special enemies' own model files come last
 const T25 = 'tilt' in opts || opts.mode === '25'; // 2.5D bake: node tools/bake/swarm-run.mjs tilt=55 [only=...]
 try { opts.prev = JSON.parse(await readFile(join(OUT, T25 ? 'swarm25.json' : 'swarm.json'), 'utf8')); } catch { /* first bake */ }
 try { await page.evaluate(async o => await (o.T25 ? window.bakeSwarm25(o) : window.bakeSwarm(o)), Object.assign({}, opts, { T25 })); } catch (e) { console.error(String(e.message || e).slice(0, 4000)); process.exitCode = 1; }
