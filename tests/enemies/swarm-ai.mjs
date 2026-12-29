@@ -7,7 +7,7 @@ const setup = () => {
   // a clean arena in the most open spot of the map: `units` = [[type, bearing, distance], ...], the soldier can't die and looks east
   window.arena = (units, opt = {}) => {
     startMission(5); G.state = 'play'; G.intro = null; G.aliens.length = 0; G.patrols = []; G.nades.length = 0; const P = G.player, w = G.world; P.dropT = P.climbT = 0; G.diffIdx = opt.diff == null ? 2 : opt.diff;
-    if (!arena.at) { let bs = 1e9; for (let i = 0; i < 700; i++) { const x = 600 + Math.random() * (w.W - 1200), y = 600 + Math.random() * (w.H - 1200); let c = w.nests.some(n => d2(n.x, n.y, x, y) < 600 * 600) ? 90 : 0; for (let k = 0; k < 16; k++) for (const r of [90, 180, 280, 380]) { const qx = x + Math.cos(k / 16 * TAU) * r, qy = y + Math.sin(k / 16 * TAU) * r; if (!freeSpot(qx, qy, 24) || !lineOfSight(x, y, qx, qy)) c++; } if (c < bs) { bs = c; arena.at = [x, y]; } } }
+    if (!arena.at) { let bs = 1e9; for (let i = 0; i < 700; i++) { const x = 600 + Math.random() * (w.W - 1200), y = 600 + Math.random() * (w.H - 1200); let c = w.nests.some(n => d2(n.x, n.y, x, y) < 600 * 600) || (w.outposts || []).some(q => d2(q.x, q.y, x, y) < 700 * 700) ? 900 : 0; /* nor by a fort: nobody leaps through its walls */ for (let k = 0; k < 16; k++) for (const r of [90, 180, 280, 380]) { const qx = x + Math.cos(k / 16 * TAU) * r, qy = y + Math.sin(k / 16 * TAU) * r; if (!freeSpot(qx, qy, 24) || !lineOfSight(x, y, qx, qy)) c++; } if (c < bs) { bs = c; arena.at = [x, y]; } } }
     P.x = arena.at[0]; P.y = arena.at[1]; P.ang = 0; buildAlienGrid();
     return units.map(([t, b, d]) => { const a = spawnAlien(t, P.x + Math.cos(b) * d, P.y + Math.sin(b) * d, true, true); a.emerge = 0; a.stalk = a.shield = false; a.front = undefined; a.los = true; return a; });
   };
