@@ -138,9 +138,9 @@ S surf(vec3 p, vec3 n, float m){ S s; s.rough = 0.8; s.e = vec3(0.0); s.th = 0.0
   if (m < 2.5) { float k = fb(vec3(p.xy/9.0, p.z/40.0)); s.a = mix(vec3(0.30, 0.215, 0.20), vec3(0.62, 0.50, 0.42), k)*(0.30 + 1.3*t.a); s.a = mix(s.a, vec3(0.16, 0.055, 0.10)*(0.5 + t.a), smoothstep(150.0, 270.0, p.z + 40.0*(k - 0.5))*0.7); float mo = smoothstep(90.0, 10.0, p.z + 70.0*(fb(p/20.0) - 0.5))*smoothstep(0.38, 0.52, fb(p/12.0 + 5.0)); s.a = mix(s.a, mossC(p, n), mo*0.9); s.th = 0.12;
     float sp = smoothstep(0.80, 0.86, vn(p/6.5 + 40.0)); s.e = GL*sp*0.55*smoothstep(8.0, 40.0, p.z); s.a = mix(s.a, vec3(0.30, 0.75, 0.68), sp*0.8); return s; }
   if (m < 3.5) { map(p); float e = clamp(gE, 0.0, 1.0), a = gA, k = fb(p/19.0), fib = fb2(vec3(cos(a)*30.0, sin(a)*30.0, e*2.0)); float sc = gW/150.0; // wine-red velvet, violet to the rim, pale scales, veins of light
-    vec3 c = mix(vec3(0.050, 0.010, 0.026), vec3(0.200, 0.026, 0.070), smoothstep(0.0, 0.75, e + (k - 0.5)*0.5)); c = mix(c, vec3(0.155, 0.075, 0.200), smoothstep(0.66, 0.97, e)*0.85); c *= (0.62 + 0.6*k)*(0.75 + 0.5*fib);
+    vec3 c = mix(vec3(0.040, 0.010, 0.018), vec3(0.150, 0.020, 0.040), smoothstep(0.0, 0.75, e + (k - 0.5)*0.5)); c = mix(c, vec3(0.110, 0.060, 0.140), smoothstep(0.66, 0.97, e)*0.85); c *= (0.62 + 0.6*k)*(0.75 + 0.5*fib);
     vec2 u = vec2(cos(a), sin(a))*e*gW/(13.0*mix(1.0, 0.7, step(sc, 0.9))), ci = floor(u); float best = 9.0, bh = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ vec2 q = ci + vec2(x, y); float h = h2(q + gW); vec2 c2 = q + 0.5 + (vec2(h, h2(q + 7.0 + gW)) - 0.5)*0.8; float dd = length(u - c2)*(0.75 + 0.6*vn(vec3(u*3.0, 1.0)))/(0.12 + 0.36*h*h); if (dd < best) { best = dd; bh = h; } }
-    float wart = smoothstep(1.0, 0.75, best)*step(e, 0.90)*step(0.25, n.z)*step(0.40, bh); c = mix(c, vec3(0.46, 0.36, 0.27)*(0.45 + 0.9*k), wart*0.9); 
+    float wart = smoothstep(1.0, 0.75, best)*step(e, 0.90)*step(0.25, n.z)*step(0.40, bh); c = mix(c, vec3(0.36, 0.27, 0.19)*(0.40 + 0.9*k), wart*0.9); 
     float rays = smoothstep(0.55, 0.95, cos(a*26.0 + 2.0*sin(e*9.0 + a*3.0)))*smoothstep(0.62, 0.95, e), rm = smoothstep(0.972, 0.998, gE); s.a = mix(c, vec3(0.30, 0.34, 0.36), rm*0.6); s.th = 0.35; s.rough = 0.55; s.bump = 0.25; s.e = GL*(rm*(0.12 + 0.55*fib*smoothstep(0.35, 0.65, vn(vec3(cos(a)*6.0, sin(a)*6.0, 2.0)))) + rays*0.22*smoothstep(0.70, 1.0, e)) + GL*wart*step(0.80, bh)*0.16; if (n.z < -0.1) { s.e = GL*0.5; }
     float mo = smoothstep(0.55, 0.66, fb(p/26.0 + 31.0))*smoothstep(0.6, 0.2, e); s.a = mix(s.a, mossC(p, n), mo*0.6*(1.0 - wart)); return s; }
   s.a = vec3(0.45, 0.80, 0.76); s.th = 0.8; s.rough = 0.4; s.bump = 0.0; s.e = GL*(0.50 + 0.5*vn(p/9.0)); return s; }
@@ -174,7 +174,7 @@ vec2 map(vec3 p){ float bb = length((p - vec3(0, 0, 90))/vec3(1.0, 0.9, 1.0)) - 
   return res; }
 const vec3 GL = vec3(0.10, 0.86, 0.80);
 S surf(vec3 p, vec3 n, float m){ S s; if (m < 1.5) { s.a = mix(earth(p, n), mossC(p, n), smoothstep(0.42, 0.55, fb(p/14.0))); s.rough = 0.9; s.e = vec3(0.0); s.th = 0.0; s.bump = 1.0; return s; }
-  if (m > 3.5) { s.a = vec3(0.35, 0.8, 0.75); s.rough = 0.5; s.e = GL*0.9; s.th = 0.5; s.bump = 0.0; return s; }
+  if (m > 3.5) { s.a = vec3(0.14, 0.36, 0.33); s.rough = 0.5; s.e = GL*(0.10 + 0.75*smoothstep(0.35, 0.75, vn(p/1.7))); s.th = 0.3; s.bump = 0.0; return s; }
   s = boneS(p, n, 0.62); vec3 q = vec3(RR*p.xy, p.z); q.x += 6.0; q.z += 7.0 + q.x*0.10; vec3 a = vec3(q.x, abs(q.y), q.z);
   if (m > 2.5) { float k = fb(vec3(p.xy/10.0, p.z/26.0)); s.a *= mix(vec3(0.62, 0.46, 0.33), vec3(0.95, 0.88, 0.78), smoothstep(120.0, 240.0, p.z + k*50.0)); }
   float in_ = smoothstep(26.0, 10.0, length(a - vec3(0, 36, 65))); s.a *= 1.0 - 0.75*in_; s.e = GL*in_*0.13; return s; }
@@ -182,20 +182,20 @@ float relief(vec3 p, vec3 n, float m){ return m < 1.5 ? tri(p, n, 70.0, 0.0).a*2
 
 /* ---------- 5. the Ribs: the rest of it, standing open, tall enough to walk through. One cell per rib, each with its own depth; the backbone is a sheet of its own (HM.spine) ---------- */
 const HM_RIBS = HM_BONE + `
-bool gAll = false; float rib(vec3 p, float i, float sd){ float k = 1.0 - 0.045*(i - 2.5)*(i - 2.5)*0.55, h = h1(i*3.0 + sd*1.7 + 5.0); if (i > 6.5 || i < -0.5) return 1e3; float lean = (h - 0.5)*26.0 + 10.0, cut = h < 0.24 ? 0.55 : 1.0; vec3 pr = vec3(0, 12, 6), P[7]; float s = 1e3;
+bool gAll = false; float rib(vec3 p, float i, float sd){ float k = 1.0 - 0.045*(i - 2.5)*(i - 2.5)*0.55, h = h1(i*3.0 + sd*1.7 + 5.0); if (i > 5.5 || i < 0.5) return 1e3; float lean = (h - 0.5)*26.0 + 10.0, cut = h < 0.24 ? 0.55 : 1.0; vec3 pr = vec3(0, 12, 6), P[7]; float s = 1e3;
   P[0] = vec3(0, 10, 9); P[1] = vec3(0, 44, 6); P[2] = vec3(0, 82, 30); P[3] = vec3(0, 98, 74); P[4] = vec3(0, 92, 120); P[5] = vec3(0, 68, 160); P[6] = vec3(0, 34, 184);
   float R[7]; R[0] = 9.0; R[1] = 8.5; R[2] = 8.6; R[3] = 7.8; R[4] = 6.8; R[5] = 5.2; R[6] = 2.2;
   for (int j = 0; j < 6; j++){ if (float(j)/6.0 > cut) break; vec3 a = P[j]*k, b = P[j + 1]*k; a.x += lean*a.z*a.z/33000.0*k; b.x += lean*b.z*b.z/33000.0*k; s = smin(s, cone(p*vec3(0.8, 1, 1), a*vec3(0.8, 1, 1), b*vec3(0.8, 1, 1), R[j]*k, R[j + 1]*k), 3.0); } return s; }
 vec2 map(vec3 p){ bool all = gAll || uCut.x < -1e4; p = p.yxz; float bb = box(p - vec3(0, 0, 90), vec3(225, 108, 105), 20.0); if (bb > 40.0) return vec2(bb*0.85, 0.0);
   float yc = 16.0*sin(p.x/120.0); vec3 q = vec3(p.x, p.y - yc, p.z); float sd = sign(q.y); vec3 s = vec3(q.x, abs(q.y), q.z); vec2 res = vec2(1e3, 0.0);
   float x = (p.x + 174.0)/58.0, i = floor(x + 0.5); float d = 1e3; if (all) for (float k = -1.0; k <= 1.0; k += 1.0) d = min(d, rib(s - vec3((i + k)*58.0 - 174.0, 0, 0), i + k, sd)); else if (uCut.x > -0.5) return vec2((rib(s - vec3(uCut.x*58.0 - 174.0, 0, 0), uCut.x, sd) + (fb2(p/13.0) - 0.5)*2.2)*0.85, 2.0);
-  float v = 29.0, j = clamp(floor(p.x/v + 0.5), -8.0, 8.0), sz = 1.0 - 0.055*max(0.0, abs(j + 1.0) - 4.0); vec3 b = q - vec3(j*v, 0, -2); float ve = cone(b, vec3(-9, 0, 0), vec3(9, 0, 0), 12.0*sz, 13.5*sz); ve = smin(ve, cone(b, vec3(0, 0, 6), vec3(-7, 0, 23.0*sz), 5.5, 2.5), 5.0); ve = smin(ve, cone(vec3(b.x, abs(b.y), b.z), vec3(0, 8, 4), vec3(-4, 22, 6), 5.0, 3.0), 4.0); // half-buried backbone
+  float v = 29.0, j = clamp(floor(p.x/v + 0.5), -6.0, 6.0), sz = 1.0 - 0.09*max(0.0, abs(j) - 3.0); vec3 b = q - vec3(j*v, 0, -2); float ve = cone(b, vec3(-9, 0, 0), vec3(9, 0, 0), 12.0*sz, 13.5*sz); ve = smin(ve, cone(b, vec3(0, 0, 6), vec3(-7, 0, 23.0*sz), 5.5, 2.5), 5.0); ve = smin(ve, cone(vec3(b.x, abs(b.y), b.z), vec3(0, 8, 4), vec3(-4, 22, 6), 5.0, 3.0), 4.0); // half-buried backbone
   d = smin(d, ve, 5.0); d += (fb2(p/13.0) - 0.5)*2.2; res = un(res, vec2(d*0.85, 2.0));
-  float mo = (s.y/ (30.0 + 9.0*vn(vec3(p.x/20.0, 0, 0)))), mz = 5.0*(1.0 - smoothstep(0.2, 1.0, mo)) + 2.6*(fb2(vec3(p.xy/7.0, 0)) - 0.5) - 1.4*smoothstep(0.8, 1.1, mo) - 6.0*smoothstep(225.0, 250.0, abs(p.x)); res = un(res, vec2((p.z - mz)*0.75, 1.0)); return res; }
+  float mo = (s.y/ (30.0 + 9.0*vn(vec3(p.x/20.0, 0, 0)))), mz = 5.0*(1.0 - smoothstep(0.2, 1.0, mo)) + 2.6*(fb2(vec3(p.xy/7.0, 0)) - 0.5) - 1.4*smoothstep(0.8, 1.1, mo) - 6.0*smoothstep(160.0, 190.0, abs(p.x) + 14.0*vn(p/11.0)); res = un(res, vec2((p.z - mz)*0.75, 1.0)); return res; }
 S surf(vec3 p, vec3 n, float m){ S s; if (m < 1.5) { s.a = mix(earth(p, n), mossC(p, n), smoothstep(0.40, 0.52, fb(p/14.0))); s.rough = 0.9; s.e = vec3(0.0); s.th = 0.0; s.bump = 1.0; return s; } s = boneS(p, n, 0.66); return s; }
 float relief(vec3 p, vec3 n, float m){ return m < 1.5 ? tri(p, n, 70.0, 0.0).a*2.0 : boneR(p, n); }`;
-HM.ribs = { r: 34, top: 205, back: 60, box: [-124, 124, 70], zs: 210, sh: [-2, -2, 4, 4], step: 0.7, all: true, parts: [0, 1, 2, 3, 4, 5, 6].map(i => ({ id: i, y: i * 58 - 174 })), glsl: HM_RIBS };
-HM.spine = { r: 40, top: 40, back: 36, box: [-64, 64, 500], zs: 210, sh: [-150, -160, 520, 640], step: 0.7, all: true, parts: [{ id: -2, y: -226 }], glsl: HM_RIBS };
+HM.ribs = { r: 34, top: 205, back: 60, box: [-124, 124, 70], zs: 210, sh: [-2, -2, 4, 4], step: 0.7, all: true, parts: [1, 2, 3, 4, 5].map(i => ({ id: i, y: i * 58 - 174 })), glsl: HM_RIBS };
+HM.spine = { r: 40, top: 40, back: 36, box: [-64, 64, 400], zs: 210, sh: [-150, -140, 520, 540], step: 0.7, all: true, parts: [{ id: -2, y: -196 }], glsl: HM_RIBS };
 
 
 /* ---------- 6. the Seed Ship: a colony lander, nose down since before the war, flowering ---------- */
