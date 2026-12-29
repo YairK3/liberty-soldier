@@ -1188,7 +1188,7 @@ function updateAliens(dt) {
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
     if (!a.aggro && pAlive && !G.tut) stealthLook(a, dt, sp > 25); // look around, turn toward what it noticed
   }
-  if (STL.lost && !STL.hunt) stealthLost();
+  if (STL.lost && !STL.hunt && !coloEngaged()) stealthLost();
   G.aggroN = aggroN; // drives the music
   shotsClear(); // flashes and landed rounds have been looked at (04i)
   G.chitT = (G.chitT || 0) - dt;

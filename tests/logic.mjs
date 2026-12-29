@@ -1758,6 +1758,7 @@ try {
       const F = spawnColossus('foundry', p.x + 400, p.y); F.ang = Math.PI; foundryPlace(F); coloWake(F);
       const f0 = F.hp; o.front = damageAlien(F.body, 100, 1, 0, true, 2) === 'bounce' && F.hp < f0 && f0 - F.hp < 10;
       const f1 = F.hp; o.core = damageAlien(F.body, 100, -1, 0, true, 1) === 'bounce' && damageAlien(F.body, 100, -1, 0, true, 3) === 'crit' && f1 - F.hp > 100; // from behind: the core
+      { updateColossi(1 / 30); buildAlienGrid(); const x = p.x; p.x -= 200; o.turret = pickTurretTarget({ type: 'rsentry', x: F.x - 300, y: F.y }); o.turret = !!o.turret && !!o.turret.a.colo; p.x = x; o.stab = F.parts.some(a => { const g = a.aggro; a.aggro = false; const r = canTakedown(a); a.aggro = g; return r; }); }
       damageAlien(F.gun, 1e6, 1, 0, true, 4); o.gun = F.gunDead && F.gun.hp <= 0 && F.hp > 0;
       F.dropT = 0; let drop = 0; for (let i = 0; i < 300; i++) { buildAlienGrid(); updateColossi(1 / 30); updateAliens(1 / 30); } for (const a of G.aliens) if (a.esc === F && a.hp > 0) drop++;
       o.drop = drop >= 3 && G.aliens.every(a => a.colo || a.d.mach);
@@ -1770,6 +1771,7 @@ try {
     check(r.underSafe && r.armour, 'it cannot be hurt underground; small arms barely scratch it, heavy rounds bite and wake it');
     check(r.surfaced && r.bad === 0 && r.engaged, 'the worm hunts and surfaces with finite positions, and the boss bar picks it up (' + r.bad + ')');
     check(r.down, 'killing it counts a kill and the Major Order, spills 4 samples and clears every part');
+    check(r.turret && !r.stab, 'turrets fire at an awake giant however far you stand from it, and it cannot be backstabbed');
     check(r.front && r.core && r.gun, 'the walking factory: front plate bounces light rounds, the rear core takes crits, the chin gun can be shot off');
     check(r.drop, 'the walking factory drops a squad from its belly and does not tread on it');
   }

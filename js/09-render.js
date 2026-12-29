@@ -897,7 +897,7 @@ function drawTacticalMap() {
   ctx.font = '700 13px "Barlow Condensed", sans-serif';
   drawRecon(ctx, ox, oy, k, label);
   ctx.fillStyle = 'rgba(255,70,50,.9)';
-  for (const a of G.aliens) if (a.aggro) ctx.fillRect(ox + a.x * k - 1.5, oy + a.y * k - 1.5, 3, 3);
+  for (const a of G.aliens) if (a.aggro && !a.colo) ctx.fillRect(ox + a.x * k - 1.5, oy + a.y * k - 1.5, 3, 3);
   if (G.intel || G.radarT > 0) { ctx.fillStyle = 'rgba(255,150,120,.6)'; for (const a of G.aliens) if (!a.aggro && a.hp > 0) ctx.fillRect(ox + a.x * k - 1.5, oy + a.y * k - 1.5, 3, 3); } // the radar sweep / listening post: every bug
   for (const c of w.caches) if (!c.open) { ctx.fillStyle = '#e0c84a'; ctx.fillRect(ox + c.x * k - 3, oy + c.y * k - 3, 6, 6); }
   for (const nn of w.nests) { if (nn.dead) continue; const x = ox + nn.x * k, y = oy + nn.y * k; ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill(); label(nn.fab ? 'FABRICATOR · ' + nn.holes.filter(h => !h.dead).length + ' vents' : 'NEST · ' + nn.holes.filter(h => !h.dead).length + ' holes', x, y - 12, '#ff9a3a'); }

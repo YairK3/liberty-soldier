@@ -315,7 +315,7 @@ function outWatch(q, dt, p, alive, dd) {
       startBreach(bx, by, Math.round((8 + lvlScale(G.level) * 1.2) * G.diff.group));
       msg(outName(q) + ' spotted you: reinforcements inbound', OUT_DEF.watch.col); AU.play('alarm', 0, q.x, q.y);
       queryAliens(p.x, p.y, 520);
-      for (let i = 0; i < nearN; i++) { const b = G.aliens[NEAR[i]]; if (b.hp > 0 && !b.tut) { b.aggro = true; b.spotted = true; b.alertT = 0.8; b.unseen = 0; } }
+      for (let i = 0; i < nearN; i++) { const b = G.aliens[NEAR[i]]; if (b.hp > 0 && !b.tut && !b.colo) { b.aggro = true; b.spotted = true; b.alertT = 0.8; b.unseen = 0; } }
     } else AU.play('lockon', 0, q.x, q.y);
   }
 }

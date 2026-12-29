@@ -161,7 +161,7 @@ function drawThreatGlints() {
   const near = Math.max(W && veil >= dark * 0.6 ? W.clear * (1.25 - 0.25 * WX.dens) * 0.85 : 0, dark > 0.2 ? 240 : 0), FAR = 640;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'lighter';
   for (const a of G.aliens) {
-    if (!a.aggro || a.hp <= 0 || a.tut || a.under || a.emerge > 0 || (a.stalk && !stalkerSeen(a))) continue;
+    if (!a.aggro || a.colo || a.hp <= 0 || a.tut || a.under || a.emerge > 0 || (a.stalk && !stalkerSeen(a))) continue;
     const dd = Math.hypot(a.x - p.x, a.y - p.y); if (dd < near || dd > FAR) continue;
     const ca = Math.cos(a.ang), sa = Math.sin(a.ang), hx = a.x + ca * a.r * 0.9, hy = a.y + sa * a.r * 0.9 - (V25.on ? 0 : a.h || 0);
     const sx = w2sx(hx), sy = w2sy(hy, v25Z(a) + (a.h || 0) + a.r * 0.6);

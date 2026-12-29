@@ -216,7 +216,8 @@ function updateColossi(dt) {
     if (B.kind === 'worm') updateWorm(B, dt, p, alive);
     else if (B.kind === 'foundry') updateFoundry(B, dt, p, alive);
     else updateFermata(B, dt, p, alive);
-    for (const a of B.parts) if (a.hp > 0) n++;
+    if (B.awake && alive && d2(p.x, p.y, B.x, B.y) < 750 * 750) { STL.hunt++; STL.see++; } // the detection meter (04i-stealth) doesn't see the parts
+    for (const a of B.parts) if (a.hp > 0) { n++; a.aggro = B.awake; } // awake: turrets fire at it wherever you stand, and no backstabs
   }
   G.coloN = n;
 }
