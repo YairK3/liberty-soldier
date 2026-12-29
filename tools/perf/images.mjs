@@ -11,13 +11,13 @@ const fx = await game({ root: opt('root'), freeze: true, seed: 47, viewport: { w
   localStorage.setItem('liberty.guide.seen', '1');
   const B = window.__bm = new Set(), C = window.__cv = new Set(), cib = window.createImageBitmap.bind(window), ce = document.createElement.bind(document);
   window.createImageBitmap = async (...a) => { const b = await cib(...a); B.add(new WeakRef(b)); return b; };
-  document.createElement = (n, ...a) => { const e = ce(n, ...a); if (n === 'canvas') C.add(new WeakRef(e)); return e; };
+  document.createElement = (n, ...a) => { const e = ce(n, ...a); if (n === 'canvas') { C.add(new WeakRef(e)); e.__by = (new Error().stack.split('\n').slice(2).map(l => l.trim().split(' ')[1]).filter(l => !/^(fxCanvas|http)/.test(l)).slice(0, 2).join('<')); } return e; };
   const U = window.__up = { L: [], tag: 'load' }, P = WebGL2RenderingContext.prototype; let last = null;
   for (const f of ['texImage2D', 'texSubImage2D', 'texSubImage3D', 'compressedTexImage2D', 'compressedTexSubImage2D', 'generateMipmap']) { const o = P[f];
     P[f] = function (...a) { const t = performance.now(), r = o.apply(this, a), ms = performance.now() - t, s = a[a.length - 1];
       if (f === 'generateMipmap') { if (last) last.ms += ms; return r; }
       const im = s && typeof s === 'object' && !ArrayBuffer.isView(s), w = im ? s.naturalWidth || s.width : /Tex/.test(f) && !/Sub/.test(f) ? a[3] : 0, h = im ? s.naturalHeight || s.height : w ? a[4] : 0;
-      if (w * h > 4096) U.L.push(last = { tag: U.tag, ms, mb: w * h * 4 / 1048576, n: im ? s.__pn || (s.src || '').replace(/^.*painted\/|\?.*$/g, '') || s.constructor.name : 'data', w, h, kind: im ? s.constructor.name : 'data' }); else last = null;
+      if (w * h > 4096) U.L.push(last = { tag: U.tag, ms, mb: w * h * 4 / 1048576, n: im ? s.__pn || (s.src || '').replace(/^.*painted\/|\?.*$/g, '') || s.__by || s.constructor.name : 'data', w, h, kind: im ? s.constructor.name : 'data' }); else last = null;
       return r; }; }
 } });
 const rss = async () => { // of the biggest renderer process and of the GPU process, MB
@@ -30,7 +30,7 @@ for (let run = 1; run <= +opt('runs', 2); run++) {
   const page = await fx.open('?dev&view=' + view + (rend === 'gl' ? '&webgl' : '&canvas2d')), cdp = await fx.context.newCDPSession(page);
   const mem = async tag => { await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(400);
     const m = await page.evaluate(() => { const live = (S, own) => { let mb = 0, n = 0; const L = []; for (const r of S) { const o = r.deref(); if (!o || !o.width || (own && o === cv)) continue; n++; mb += o.width * o.height * 4 / 1048576; L.push(o); } return { mb: Math.round(mb), n, L }; };
-      const b = live(__bm), c = live(__cv, true), top = L => L.sort((p, q) => q.width * q.height - p.width * p.height).slice(0, 14).map(o => (o.__pn || o.id || '?') + ' ' + o.width + 'x' + o.height);
+      const b = live(__bm), c = live(__cv, true), top = L => L.sort((p, q) => q.width * q.height - p.width * p.height).slice(0, 14).map(o => (o.__pn || o.id || o.__by || '?') + ' ' + o.width + 'x' + o.height);
       return { bitmaps: b.mb, nb: b.n, canvases: c.mb, nc: c.n, tex: GLX.on ? Math.round(GLX.texBytes / 1048576) : 0, sheets: Object.keys(PAINT.img).length, topB: top(b.L), topC: top(c.L) }; });
     const p = await rss(); console.log(`run ${run} ${tag.padEnd(12)} kept: bitmaps ${m.bitmaps} MB (${m.nb}), canvases ${m.canvases} MB (${m.nc}); textures ${m.tex} MB; process ${p.renderer} MB, gpu process ${p.gpu} MB; ${m.sheets} sheets asked for`);
     if (why) console.log('   bitmaps: ' + m.topB.join(', ') + '\n   canvases: ' + m.topC.join(', ')); };
@@ -56,7 +56,7 @@ for (let run = 1; run <= +opt('runs', 2); run++) {
   const L = await page.evaluate(() => __up.L);
   for (const tag of ['load', 'drop', ...new Set(steps.map(s => s[0]))]) { const l = L.filter(u => u.tag === tag), pic = l.filter(u => u.kind === 'HTMLImageElement' || (u.kind === 'ImageBitmap' && u.w * u.h > 65536)), big = [...l].sort((a, b) => b.ms - a.ms);
     console.log(`run ${run} ${tag.padEnd(7)} uploads ${String(l.length).padStart(4)}, ${l.reduce((s, u) => s + u.mb, 0).toFixed(0).padStart(5)} MB, ${l.reduce((s, u) => s + u.ms, 0).toFixed(0).padStart(6)} ms; sheets ${String(pic.length).padStart(3)}, ${pic.reduce((s, u) => s + u.mb, 0).toFixed(0).padStart(5)} MB; longest ${big[0] ? big[0].ms.toFixed(0) + ' ms ' + big[0].n + ' ' + big[0].w + 'x' + big[0].h : '-'}`);
-    if (why && tag !== 'load' && tag !== 'drop') console.log('   ' + pic.map(u => u.n + ' ' + u.mb.toFixed(0) + 'MB ' + u.ms.toFixed(0) + 'ms ' + u.kind[0]).join(', ')); }
+    if (why && tag !== 'load' && tag !== 'drop') console.log('   ' + l.filter(u => u.mb > 0.5).map(u => u.n + ' ' + u.mb.toFixed(0) + 'MB ' + u.ms.toFixed(0) + 'ms ' + u.kind[0]).join(', ')); }
   await mem('after fight');
   await page.close();
 }

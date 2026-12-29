@@ -20,8 +20,8 @@ function art25Drop(name) {
 }
 function art25Use(w) { // the sheets of this mission, and only those
   if (!V25.on || !paintOn() || ART25.w === w) return; clearTimeout(ART25.timer);
-  const L = ART25.names = art25List(w); ART25.w = w;
-  for (const n of Object.keys(PAINT.img)) if (ART25.OWN.test(n) && !L.has(n.split('^')[0]) && !(/^[de]25-/.test(n) && G.colossi && G.colossi.length)) art25Drop(n);
+  const L = ART25.names = art25List(w); ART25.w = w; for (const n in PAINT.img) if (n.includes('^') && L.has(n.split('^')[0])) L.add(n); // parts cut out of a sheet (pl25Cut) stay with it
+  for (const n of Object.keys(PAINT.img)) if (ART25.OWN.test(n) && !L.has(n) && !(/^[de]25-/.test(n) && G.colossi && G.colossi.length)) art25Drop(n);
   for (const n of L) pimg(n);
   art25Warm();
 }
@@ -47,7 +47,7 @@ function art25Zmax(c) { // height at 255 of a colour sheet's height layer, as it
 function art25Warm() { // everything on the list that GLX draws; also after a lost context
   if (typeof GLX === 'undefined' || !GLX.on || !ART25.names) return;
   const L = ART25.names, kit = t25KitOf(ART25.w), ground = new Set(kit ? t25Files(kit, ART25.w) : []), Q = ART25.q = []; ART25.z = null; // the ground's own materials: t25GL
-  for (const n of [...L, ...ART25_MORE]) { if (ground.has(n)) continue;
+  for (const n of [...L, ...ART25_MORE]) { if (ground.has(n) || n.includes('^')) continue;
     const m = /^(.*)-[nh]$/.exec(n); if (m && L.has(m[1]) && art25Zmax(m[1])) continue; // goes with its colour sheet
     const lit = L.has(n + '-n') && L.has(n + '-h') && art25Zmax(n); Q.push(lit ? [n, n + '-n', n + '-h'] : [n]); }
   ART25.all = ART25.left = Q.length; const run = ++ART25.run; for (let i = 0; i < 3; i++) art25Pump(run);
@@ -75,7 +75,7 @@ function art25Up(J, ims, bm) {
   ims.forEach((im, i) => GLX.warm(im, bm[i]));
   if (J.length < 3) return; const on = LIT25.on; LIT25.on = lit25Enabled(); // outside a frame it may not be set yet
   try { const c = J[0], z = art25Zmax(c), cut = ART25_CUT()[c.slice(4)];
-    if (cut) for (const b of pl25Cut(c.slice(4), cut[0], cut[1]) || []) { const A = PL25.at[b.n]; lit25Atlas(pimg(A.f.c), ims[1], ims[2], z, true); }
+    if (cut) for (const b of pl25Cut(c.slice(4), cut[0], cut[1]) || []) { const A = PL25.at[b.n]; ART25.names.add(A.f.c); lit25Atlas(pimg(A.f.c), ims[1], ims[2], z, true); }
     lit25Atlas(ims[0], ims[1], ims[2], z);
   } finally { LIT25.on = on; }
 }
