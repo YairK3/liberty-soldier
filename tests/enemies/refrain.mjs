@@ -26,7 +26,7 @@ for (const view of ['flat', '25d']) {
     // 3. a hit cuts the song and stuns it; the mending stops
     clear(); a = put('refrain', 380, 0); v = put('brute', 330, 0); v.stT = 99; v.hp = 100; a.state = RFS.sing; a.stT = 3; a.beatT = 0; step(20); out.ledBefore = v.rfM > 0; damageAlien(a, 20, 1, 0, false, 1); out.cut = [a.state === RFS.lead, a.stun > 0.5, v.rfM]; const h1 = v.hp; step(30); out.mendAfter = v.hp - h1; out.pop = RFR.pops.length;
     // 4. its death makes them falter
-    clear(); a = put('refrain', 380, 0); const pack = [put('skitter', 330, 0), put('skitter', 340, 60), put('spitter', 330, -60)]; a.state = RFS.sing; a.stT = 3; a.beatT = 0; step(10); damageAlien(a, 9999, 1, 0, false, 1); out.falter = pack.map(b => [b.rfF > 0, b.stag > 0, b.rfS === null]); out.corpse = DECALS.some(d => d.on && d.kind === 3 && d.type === 'refrain');
+    clear(); a = put('refrain', 380, 0); const pack = [put('skitter', 330, 0), put('skitter', 340, 60), put('spitter', 330, -60)]; a.state = RFS.sing; a.stT = 3; a.beatT = 0; step(10); damageAlien(a, a.hp + 5, 1, 0, false, 1); out.falter = pack.map(b => [b.rfF > 0, b.stag > 0, b.rfS === null]); out.corpse = DECALS.some(d => d.on && d.kind === 3 && d.type === 'refrain');
     G.cam.x = P.x + 330; G.cam.y = P.y; step(5); draw(DT); G.t += 0.4; draw(DT);
     // 5. pressed: it backs off, then cowers, and only hits after a wind-up
     clear(); a = put('refrain', 150, 0); put('spitter', 420, 0).atkT = 99; const seen = new Set(); let d0 = 150, d1 = 0; step(150, () => { seen.add(a.state); d1 = Math.max(d1, Math.hypot(a.x - P.x, a.y - P.y)); }); out.back = seen.has(RFS.back) && d1 > d0 + 60;

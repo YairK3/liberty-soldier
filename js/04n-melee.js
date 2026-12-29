@@ -115,7 +115,7 @@ function melStrike(p) {
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1, light = melLight(a), plate = a.front != null || a.d.front != null || a.d.back != null;
     let ux = dx / d, uy = dy / d; const sx = uy * side, sy = -ux * side; // sx, sy: the way the blade travels (it starts on +side)
     if (light && !plate) { const c = MEL.fist ? 0.25 : 0.6, l = Math.hypot(1, c); ux = (ux + sx * c) / l; uy = (uy + sy * c) / l; } // armour asks where the hit came from, so plated ones keep the true direction
-    const kn = m.knock * (heavy ? (MEL.fist ? 1.5 : 2.2) : run ? 1.6 : 1), mk = damageAlien(a, a === two ? dmg * 2 : dmg, ux * kn, uy * kn, false, m.pen);
+    const kn = m.knock * (heavy ? (MEL.fist ? 1.5 : 2.2) : run ? 1.6 : 1); MEL.blow = true; const mk = damageAlien(a, a === two ? dmg * 2 : dmg, ux * kn, uy * kn, false, m.pen); MEL.blow = false; // MEL.blow: a hit by hand (04o-sforza asks)
     if (a.hp > 0 && !a.colo && light && mk !== 'bounce') {
       if (m.stun) a.stun = Math.max(a.stun || 0, m.stun * (heavy ? 1.3 : 1)); // a punch that bounces off armour doesn't daze
       const v = MEL.fist ? kn * 0.4 : kn * 0.8; a.vx = ux * v; a.vy = uy * v;

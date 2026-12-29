@@ -30,13 +30,13 @@ special('sforza', { name: 'Sforzando', r: 13, hp: 60, speed: 168, dmg: SF.dmg, a
     const k = (pen === 0 ? 0.5 : 1) * (!a.aggro && !quiet && !G.ally && !a.tut && pen != null ? STEALTH.ambush : 1); // what damageAlien still does to the number
     if (a.hp > dmg * k) return dmg;
     if (G.tdQuiet || (a.stun > 0 && !a.air)) { a.limp = true; return dmg; }
-    const p = G.player, hand = !quiet && MELEE_HITS.includes(a) && p.swing === 0.2 && !G.attB;
+    const hand = !quiet && !!MEL.blow;
     a.doom = a.doomMax = hand ? SF.melee : SF.chain ? SF.link + rand(0, 0.07) : SF.fuse;
     a.mine = SF.chain ? SF.mine : !G.ally && !(quiet && !(a.burn > 0)); a.att = !!G.attB; a.dkx = kx || 0; a.dky = ky || 0; a.state = 0; a.sw0 = a.sw;
     if (hand) AU.play('screech', 0, a.x, a.y); else AU.play('acid', 0, a.x, a.y);
     return Math.max(0, a.hp - 0.5) / k;
   },
-  die(a) { if (a.doom < 0) return; if (a.limp) G.puddles.push({ x: a.x - Math.sin(a.ang) * 20, y: a.y + Math.cos(a.ang) * 20, r: 15, life: 2.5, max: 2.5 }); }, // beside it: not under whoever stabbed it from behind
+  die(a) { if (a.doom < 0) return; if (a.limp) { const p = G.player, l = Math.hypot(a.x - p.x, a.y - p.y) || 1; G.puddles.push({ x: a.x + (a.x - p.x) / l * 16, y: a.y + (a.y - p.y) / l * 16, r: 15, life: 2.5, max: 2.5 }); } }, // on the far side: not under whoever stabbed it
   start() { SF.list.length = 0; SF.mine = SF.chain = false; if (!V25.on && paintOn() && specialOn(G.world, 'sforza') && G.faction === 'bugs') sfSheets(false).forEach(pimg); }, // 2.5D sheets: 08i-art25
   tick(dt) { sfTick(dt); },
   ground(vis) { sfGround(vis); },
@@ -77,6 +77,7 @@ function sfBurst(a, self) {
   if (V25.on) dirBlast(x, y, R);
   // the body itself: torn skin and legs, thrown up
   a.doom = -1; a.sw = 0; if (h25) B25.blast = 60; const kl = Math.hypot(a.dkx || 0, a.dky || 0) || 1, an = Math.random() * TAU; G.attB = SF.mine && a.att; if (self) G.kills--; // it wasn't killed
+  KILL.force = 'blast'; // its own torn body (04n-kills), not loose pieces
   damageAlien(a, a.hp + 1e5, a.dkx ? a.dkx / kl * 260 : Math.cos(an) * 160, a.dky ? a.dky / kl * 260 : Math.sin(an) * 160, false); G.attB = false; if (h25) B25.blast = 0;
   if (SF.mine) { G.hitMark.t = 0.18; G.hitMark.kill = true; }
   // other bugs: hard, and thrown
