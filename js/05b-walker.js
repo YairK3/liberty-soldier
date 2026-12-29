@@ -344,7 +344,7 @@ function drawWalker(wk) {
       bar(wk.x, wk.y - 56, 44, wk.hp / wk.maxHp, wk.hp < wk.maxHp * 0.3 ? '#ff5a3c' : '#4fc3ff');
       ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(wk.x - 22, wk.y - 50, 44, 3); ctx.fillStyle = '#ffd27a'; ctx.fillRect(wk.x - 21, wk.y - 49.5, 42 * clamp(wk.ammo / walkerK(wk).ammo, 0, 1), 2);
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      const lb = walkerK(wk).label + (wk.near ? ' ' + usePrompt() + ' BOARD' : ''); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineJoin = 'round'; ctx.strokeText(lb, wk.x, wk.y - 62); ctx.fillText(lb, wk.x, wk.y - 62);
+      const lb = walkerK(wk).label + (wk.near ? ' ' + usePrompt() + ' BOARD' : ''); wLabel(lb, wk.x, wk.y - 62, '#bfe8ff');
     }
   }
 }

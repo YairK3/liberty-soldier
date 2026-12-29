@@ -160,15 +160,13 @@ function supRopePull(R, a, p, ux, uy, D, dt) { // a small enemy comes along on i
   for (let n = 0; n < nearN; n++) { const o = G.aliens[NEAR[n]]; if (o === a || !supLive(o) || o.colo || supHeavy(o) || o.d.fly || o.stun > 0.2 || o.tut || d2(o.x, o.y, a.x, a.y) > (o.r + a.r + 5) ** 2) continue; o.stun = 0.6; o.aggro = true; supCalm(o); o.vx = -ux * 160 + uy * 120; o.vy = -uy * 160 - ux * 120; }
   if (Math.random() < dt * 40) supPuff(a.x, a.y, 3, rand(-25, 25), rand(-25, 25), 8, 0.7, 5, 14, 150, 138, 122, 0.35);
 }
-function supRopeHud(p, w, d) {
-  const R = SPK.rope, rel = p.reloadT > 0; let big, f = 1, cls = 'w-bar', pips = '<em>' + SMALL.mag + '×' + w.mags + '</em>';
-  if (R && R.st === 'heavy') { const l = Math.max(0, R.hold - R.t); big = '<span class="w2s' + (l < 1.5 ? ' ov' : '') + '">HOLDING ' + l.toFixed(1) + 's</span>'; f = l / R.hold; cls += l < 1.5 ? ' low' : ''; }
-  else if (R && R.st === 'rock') big = '<span class="w2s">ANCHORED</span>';
-  else if (R) big = '<span class="w2s">' + (R.st === 'fly' ? 'CABLE OUT' : 'WINCH') + '</span>';
-  else if (rel) { big = '<span class="rl">LOADING</span>'; f = 1 - p.reloadT / (p.reloadMax || d.reload); cls += ' rel'; }
-  else { big = '<b class="' + (w.ammo ? '' : 'empty') + '">' + w.ammo + '</b><small>/1</small>'; f = w.ammo; }
-  if (R && (R.st === 'heavy' || R.st === 'rock')) pips += '<span class="rkl">R LETS GO</span>'; else if (!w.mags && !w.ammo) pips += '<span class="noammo">NO HARPOONS</span>';
-  HUD.set('roundTxt', 'html', big); HUD.set('magPips', 'html', pips); HUD.set('ammoFill', 'width', (clamp(f, 0, 1) * 100).toFixed(1) + '%'); HUD.set('ammoBar', 'cls', cls);
+function supRopeHud(p, w, d) { // the pn* helpers: 10a-panels
+  const R = SPK.rope, rel = p.reloadT > 0, spare = '<em class="' + (w.mags ? '' : 'z') + '">' + SMALL.mag + '×' + w.mags + '</em>', go = pnNote(pnKey('R') + ' LETS GO');
+  if (R && R.st === 'heavy') { const l = Math.max(0, R.hold - R.t); pnAmmo('<b class="' + (l < 1.5 ? 'empty' : '') + '">' + l.toFixed(1) + '</b><small>s</small>', pnNote('HOLDING', 'c') + go, l / R.hold, l < 1.5 ? 'low' : ''); }
+  else if (R && R.st === 'rock') pnAmmo(pnWord('ANCHORED', 'ok'), go, 1, '');
+  else if (R) pnAmmo(pnWord(R.st === 'fly' ? 'CABLE OUT' : 'WINCH', 'ok'), spare, 1, '');
+  else if (rel) pnAmmo('<b class="rt">' + p.reloadT.toFixed(1) + '</b><small>s</small>', pnNote('LOADING', 'y') + spare, 1 - p.reloadT / (p.reloadMax || d.reload), 'rel');
+  else pnAmmo(pnRound(w.ammo, '/1', w.ammo ? '' : 'empty'), w.ammo || w.mags ? spare : pnNote('NO HARPOONS', 'r'), w.ammo, w.ammo ? '' : 'low');
 }
 
 /* ================= RD-7 Skipjack ================= */
@@ -469,8 +467,7 @@ function supScreen(p) {
 }
 gearOn('screen', supScreen);
 function supCryoHud(p, w, d) {
-  const rel = p.reloadT > 0, f = rel ? 1 - p.reloadT / (p.reloadMax || d.reload) : w.ammo / d.mag; let pips = '<em class="w2n">TANKS</em>';
-  for (let i = 0; i < d.maxMags; i++) pips += '<i class="sk' + (i < w.mags ? ' on' : '') + '"></i>';
-  HUD.set('roundTxt', 'html', rel ? '<span class="rl">NEW TANK</span>' : '<b class="' + (w.ammo === 0 ? 'empty' : f <= 0.25 ? 'lowa' : '') + '">' + Math.ceil(f * 100) + '</b><small>% COLD</small>');
-  HUD.set('magPips', 'html', pips + (w.mags === 0 && f <= 0.25 && !rel ? '<span class="noammo">NO SPARE TANKS</span>' : '')); HUD.set('ammoFill', 'width', (clamp(f, 0, 1) * 100).toFixed(1) + '%'); HUD.set('ammoBar', 'cls', 'w-bar' + (rel ? ' rel' : f <= 0.25 ? ' low' : ''));
+  const rel = p.reloadT > 0, f = w.ammo / d.mag, low = f <= 0.25, tanks = '<em class="' + (w.mags ? '' : 'z') + '">TANKS ×' + w.mags + '</em>' + pnPips(w.mags, d.maxMags, 'sk');
+  if (rel) pnAmmo('<b class="rt">' + p.reloadT.toFixed(1) + '</b><small>s</small>', pnNote('NEW TANK', 'y') + tanks, 1 - p.reloadT / (p.reloadMax || d.reload), 'rel');
+  else pnAmmo('<b class="' + (w.ammo === 0 ? 'empty' : low ? 'lowa' : '') + '">' + Math.ceil(f * 100) + '</b><small>% COLD</small>', w.mags ? tanks : pnNote(low ? 'NO SPARE TANKS' : 'LAST TANK', low ? 'r' : 'o'), f, low ? 'low' : '');
 }

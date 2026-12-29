@@ -159,16 +159,12 @@ gearOn('tick', dt => {
 });
 gearOn('interactLast', () => { const q = defArmed(); if (!q) return false; DEF.effs.splice(DEF.effs.indexOf(q), 1); defBoom(q); return true; });
 gearOn('blocked', (x, y, r) => DEF.braz.some(t => d2(t.x, t.y, x, y) < (r + 19) ** 2) || DEF.fences.some(F => F.posts.some(q => d2(q.x, q.y, x, y) < (r + 8) ** 2)));
-function defMarks() { // minimap and tactical map, wrapped once like the emplacements' marks (05c)
-  if (DEF.marks) return; DEF.marks = true; pl25Shadows('drawDefBrazier', 'drawDefPost', 'drawDefEffigy'); const mini = objMini, tac = objTactical;
-  const all = (c, ox, oy, k, s) => {
-    c.fillStyle = '#7dff6a'; for (const t of DEF.braz) c.fillRect(ox + t.x * k - s, oy + t.y * k - s, s * 2, s * 2);
-    c.lineWidth = s * 0.7; for (const F of DEF.fences) for (const q of F.spans) { c.strokeStyle = q.on ? '#7dff6a' : 'rgba(125,255,106,.3)'; c.beginPath(); c.moveTo(ox + q.a.x * k, oy + q.a.y * k); c.lineTo(ox + q.b.x * k, oy + q.b.y * k); c.stroke(); }
-    c.fillStyle = '#6fc0ff'; for (const q of DEF.effs) { c.beginPath(); c.arc(ox + q.x * k, oy + q.y * k, s * 1.2, 0, TAU); c.fill(); }
-  };
-  objMini = function (c, k, pulse) { mini(c, k, pulse); all(c, 0, 0, k, 2); };
-  objTactical = function (c, ox, oy, k, label, pulse) { tac(c, ox, oy, k, label, pulse); all(c, ox, oy, k, 3); };
-}
+gearOn('mapMarks', dot => {
+  for (const t of DEF.braz) dot(t, 'box', '#7dff6a', 'Your turrets');
+  for (const F of DEF.fences) for (const q of F.posts) dot(q, 'box', '#7dff6a', 'Trip fence');
+  for (const q of DEF.effs) dot(q, 'man', '#6fc0ff', 'Effigy');
+});
+function defMarks() { if (!DEF.marks) { DEF.marks = true; pl25Shadows('drawDefBrazier', 'drawDefPost', 'drawDefEffigy'); } }
 gearOn('lights', (L, E, vis) => {
   for (const t of DEF.braz) if (vis(t.x, t.y, 260)) {
     const ca = Math.cos(t.ang), sa = Math.sin(t.ang), up = V25.on ? v25Lift(26) : 0; L(t.x, t.y, 80, '255,120,50', 0.3 + 0.25 * t.hot); E(t.x + ca * 30, t.y + sa * 30 + up, 9 + 6 * t.hot, '255,140,50', 0.45 + 0.4 * t.hot);

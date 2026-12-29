@@ -134,6 +134,62 @@ try {
     check(r.pay, 'prestige and high-rank perks add up in the sample bonus');
   }
 
+  console.log('Commendations');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), again = x => sanitizeSave(JSON.parse(JSON.stringify(x)));
+      o.data = AW_LIST.length >= 40 && new Set(AW_LIST.map(d => d.id)).size === AW_LIST.length && AW_LIST.every(d => /^[a-z]{1,10}$/.test(d.id) && /^[a-z]{1,10}$/.test(d.key) && AW_CATS.some(c => c[0] === d.cat) && d.goals.length === 3 && d.goals[0] < d.goals[1] && d.goals[1] < d.goals[2] && d.text.includes('#') && /viewBox="0 0 48 48"/.test(awIcon(d, 1)) && !/undefined|"[BSHK]"/.test(awIcon(d, 1)));
+      o.pay = AW_LIST.reduce((n, d) => n + [0, 1, 2].reduce((m, t) => m + awPay(d, t).c, 0), 0);
+      // backfill: an old save's progress counts, and pays nothing
+      replaceSave({ level: 12, best: 12, wins: 34, kills: 5000, deaths: 20, sector: 2, prestige: 1, samples: { c: 7, r: 2 }, medals: { 1: 'gold', 2: 'silver', 3: 'gold', 5: 'bronze' }, wpn: { dmr: { k: 900, a: {} } } });
+      o.back = SAVE.samples.c === 7 && SAVE.samples.r === 2 && awTier('win') === 2 && awTier('swarm') === 2 && awTier('tithe') === 2 && awTier('gold') === 1 && awTier('dmr') === 2 && awTier('worm') === 1 && awTier('sector') === 1 && awTier('prest') === 1 && awTier('ext') === 0 && awTier('td') === 0;
+      const t0 = JSON.stringify(SAVE.aw); awardsInit(); awardsStart(); o.once = JSON.stringify(SAVE.aw) === t0;
+      o.trip = JSON.stringify(again(SAVE).aw) === t0;
+      const bad = sanitizeSave({ aw: { n: { win: 'x', swarm: -4, '<b>': 3, hole: 7.9 }, t: { win: 9, 'a b': 1 }, s: ['nuke', 5, '<i>', 'nuke'], title: '<b>', rec: { 3: [90, 1e99, 5, 9, 'x'], x: [1], 4: 'no' } } }).aw;
+      o.clean = JSON.stringify(bad) === JSON.stringify({ n: { win: 0, swarm: 0, hole: 7 }, t: { win: 3 }, s: ['nuke'], title: '', rec: { 3: [90, 1e6, 1, 3, 0, 0, 0] } });
+      o.junk = [5, 'x', []].every(v => sanitizeSave({ aw: v }).aw === null);
+      // a mission: events count once, a win pays each new tier once and keeps the bests
+      replaceSave({ level: 1, best: 1, tutDone: true, difficulty: 2, aw: { n: { hole: 24, win: 4 }, t: {} } });
+      startMission(1); G.state = 'play'; const p = G.player, foe = () => { const a = spawnAlien('skitter', p.x + 300, p.y, true); a.emerge = 0; return a; };
+      p.cur = 2; damageAlien(foe(), 999, 1, 0, false, 1); G.ally = true; damageAlien(foe(), 999, 1, 0, false, 1); G.ally = false;
+      G.blastSrc = 'your HG-1 Frag'; damageAlien(foe(), 999, 1, 0, false, 4); G.blastSrc = null; G.awArea = true; damageAlien(foe(), 999, 0, 0, true); G.awArea = false;
+      const q = foe(); q.aggro = false; q.sus = 0; tryTakedown(q, p);
+      const R = AW.run; o.kinds = R.swarm === 5 && R.side === 1 && R.ally === 1 && R.nade === 1 && R.strike === 1 && R.td === 1 && R.fist === 1;
+      AL.q = []; awTick('hole'); const Q = () => AL.q.filter(m => m.k === 'award'); o.toast = Q().length === 1 && Q()[0].title === 'Plugged I' && /<svg/.test(Q()[0].icon) && Q()[0].rank < 2; awTick('hole'); o.toastOnce = Q().length === 1;
+      G.carried = { c: 0, r: 0 }; G.clock = 300; G.result = 'win'; endMission();
+      const ids = G.awards.map(a => a.id), pay = G.awards.reduce((n, a) => n + a.pay.c, 0);
+      o.won = ids.includes('hole1') && ids.includes('win1') && SAVE.samples.c === pay && SAVE.aw.n.win === 5 && SAVE.aw.n.hard === 1 && SAVE.aw.n.clean === 1 && G.awards.every(a => a.name && a.text && /<svg/.test(a.icon));
+      o.pb = SAVE.pb.kills === G.kills && awVal(AW_BY.best) === G.kills && !('best' in SAVE.aw.n);
+      o.rec = SAVE.aw.rec[1].join() === [300, G.kills, 1, 0, 0, 3, 0].join();
+      const c = SAVE.samples.c; awardsAfterMission(true); o.noDouble = SAVE.samples.c === c && SAVE.aw.n.win === 5 && JSON.parse(localStorage.getItem(STORE_KEY)).aw.t.win === 1;
+      // practice never counts; quitting keeps the count; the next ones are open and sorted
+      G.settled = false; startMission(1); G.tut = { i: 0 }; awTick('hole', 50); o.practice = !AW.run.hole; G.tut = null; awTick('stim', 3); quitPenalty(); o.quit = SAVE.aw.n.stim === 3;
+      const nx = awardsNext(5); o.next = nx.length === 5 && nx.every((a, i) => a.at < a.of && (!i || a.at / a.of <= nx[i - 1].at / nx[i - 1].of));
+      // titles and trims only when earned
+      SAVE.aw.title = 'worm'; const t1 = awTitle(); SAVE.aw.t.worm = 1; o.title = t1 === 'Recruit' && awTitle() === 'Choirbreaker';
+      o.trim = !trimAllowed(SAVE, 'garnet') && (() => { for (const d of AW_LIST.slice(0, 12)) SAVE.aw.t[d.id] = 3; return trimAllowed(SAVE, 'garnet') && !trimAllowed(SAVE, 'cobalt'); })();
+      o.stars = vetStars(VET_FULL) === 0 && vetStars(VET_FULL + VET_STAR) === 1 && rankOf(VET_FULL).rank === VET_MAX && rankOf(VET_FULL - 1).rank === VET_MAX - 1;
+      o.ins = [1, 4, 5, 12, 17, 19, 20].every(k => /<svg/.test(rankInsignia(k, 3)) && !/NaN|undefined/.test(rankInsignia(k, 3)));
+      // the view: every category lists its cards, a title can be worn
+      G.state = 'menu'; showStart(); setBriefTab('awards');
+      o.view = TERM.tabId === 'awards' && AW_CATS.every(([c]) => { TERM.go('systems', 'awards', c, true); return document.querySelectorAll('#tBody .aw-card').length === AW_LIST.filter(d => d.cat === c).length; });
+      document.querySelector('#tBody [data-title="hole"]').click(); o.wear = SAVE.aw.title === 'hole' && document.querySelector('.t-rank small').textContent === 'Hole Plugger';
+      setBriefTab('settings'); o.svc = !!document.querySelector('.sys-rank .rk-ins') && !!document.querySelector('#vetPrestige');
+      replaceSave(JSON.parse(keep)); setBriefTab('mission'); startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.data && r.pay < 400, r.pay + ' common samples in total for every commendation; each has three rising goals, text and a drawn icon');
+    check(r.back && r.once && r.trip, 'an old save is credited once for what it proves, without pay, and survives a save and load');
+    check(r.clean && r.junk, 'damaged commendation data is repaired or dropped');
+    check(r.kinds, 'kills count for the weapon, sentry, throwable, strike or takedown that made them');
+    check(r.toast && r.toastOnce, 'reaching a tier in the field queues one banner');
+    check(r.won && r.rec && r.noDouble && r.pb, 'a win pays each new tier once and records time, kills and the medal by difficulty; the one-mission records are read from SAVE.pb');
+    check(r.practice && r.quit && r.next, 'training does not count, quitting keeps the count, and the closest commendations come sorted');
+    check(r.title && r.trim && r.stars && r.ins, 'titles and trims need their tiers; service stars start past the last rank');
+    check(r.view && r.wear && r.svc, 'the Commendations tab lists every category, a title can be worn, and Settings shows the insignia');
+    if (Object.values(r).some(v => v === false)) console.log(r);
+  }
+
   console.log('Bug variants and music');
   {
     const r = await page.evaluate(() => {
@@ -1366,6 +1422,36 @@ try {
     check(r.panel && r.click && r.commit && r.clear && r.lockClick && r.lockFit, 'the Weaponry customise panel lists every slot and stat and fits (into the active config), clears and refuses attachments');
   }
 
+  // ===== Goals and purchases (10g-goal.js) =====
+  console.log('Goals and purchases');
+  {
+    const r = await page.evaluate(() => {
+      const keep = JSON.stringify(SAVE), o = {};
+      o.def = sanitizeSave({}).goal === null && sanitizeSave({ goal: 'armory:2' }).goal === 'armory:2' && [7, 'x y', 'armory:9', { a: 1 }].every(g => sanitizeSave({ goal: g }).goal === null);
+      SAVE.goal = null; SAVE.ship = {}; SAVE.unlocked = []; SAVE.samples = { c: 0, r: 0 };
+      const s0 = goalGet(); SAVE.samples = { c: 500, r: 50 }; const s1 = goalGet();
+      o.steady = s0.id === s1.id && !s0.pinned && !s0.ready && s0.frac === 0 && s1.ready && s1.frac === 1; // the suggestion doesn't move with the bank
+      SAVE.samples = { c: 7, r: 0 }; o.pin = goalPin('armory:2'); const g = goalGet(), A = SHIP_TIER_COST;
+      o.tiers = g.id === 'armory:2' && g.pinned && g.cost.c === A[0].c + A[1].c && g.cost.r === (A[0].r || 0) + (A[1].r || 0) && !g.ready && g.have.c === 7 && g.frac > 0 && g.frac < 1;
+      o.off = goalPin('armory:2') === false && SAVE.goal === null;
+      o.bare = goalPin('cannons') && SAVE.goal === 'cannons:1'; SAVE.ship = { cannons: 1 };
+      o.owned = goalGet().id !== 'cannons:1' && goalPin('cannons:1') === false && goalPin('nonsense') === false && goalPin('constructor') === false;
+      o.names = goalAll().every(id => { const i = goalInfo(id); return i && i.name && i.icon && i.cost.c + i.cost.r > 0; });
+      for (const id of goalAll()) { const m = goalMod(id); if (m) SAVE.ship[m.m.id] = 3; else SAVE.unlocked.push(id); }
+      SAVE.goal = null; o.done = goalGet() === null && goalTrackHtml() === '';
+      // the damage panel uses damageAlien's rule: rifle pen 1 = half on light armour, nothing above
+      const a = wpyArm('rifle'), d = attDef('rifle'); o.arm = a[1] === a[0] / 2 && a[2] === 0 && a[3] === 0 && Math.abs(a[0] - d.dmg * 60 / shotTicks(d.rate)) < 1e-6;
+      Object.assign(SAVE, JSON.parse(keep)); saveGame(); return o;
+    });
+    check(r.def, 'SAVE.goal defaults to null and only keeps a well-formed id');
+    check(r.steady, 'the suggested goal stays the same while samples come in');
+    check(r.pin && r.tiers && r.off, 'a pinned module tier costs every tier up to it; pinning it again clears it');
+    check(r.bare && r.owned, 'a bare module id pins its next tier; owned and unknown ids are never a goal');
+    check(r.names, 'every locked item has a name, an icon and a price');
+    check(r.done, 'with everything owned there is no goal and no tracker');
+    check(r.arm, 'damage by armour follows the armour rule and the real fire rate');
+  }
+
   // ===== Weaponry screen (10e-weaponry.js): roster, throwable numbers, weapon configs, stat rows =====
   console.log('Weaponry screen');
   {
@@ -1933,6 +2019,195 @@ try {
     check(r.term && r.render, 'the terminal shows the slots, one card per pickable stratagem, the preview and an enabled CONFIRM LOADOUT');
     check(r.cleared, 'clearing slot 2 saves a compact loadout to SAVE and localStorage and leaves the slot empty');
     check(r.lockedNot && r.bought && r.poor && r.badge, 'a locked stratagem is not equipped; buying it costs its exact price and fills the empty slot; one you cannot afford stays locked; badges show the slot number');
+  }
+  { // HUD panels (10a-panels): stratagem row states, what stays while typing, every weapon and seat fills the weapon panel
+    const r = await page.evaluate(() => {
+      const o = {}, S = (id, q) => stratState(CALLIN_BY_ID[id], { ready: false, cd: 0, jam: false, bonus: 1, left: 1, ...q });
+      o.states = S('strafe', { ready: true }) === 'ready' && S('strafe', { cd: 9 }) === 'cool' && S('strafe', { cd: 9, jam: true }) === 'jam' && S('walker', { left: 0, jam: true }) === 'out' &&
+        S('nuke', { bonus: 0, ready: true }) === 'out' && S('extract', { jam: true }) === 'away' && S('extract', { ready: true, jam: true }) === 'ready';
+      const a = CALLIN_BY_ID.strafe, b = CALLIN_BY_ID.nuke;
+      o.shown = stratShown(a, '', null) && stratShown(a, a.code.slice(0, 2), null) && !stratShown(a, 'LL', null) && stratShown(a, 'LL', a) && !stratShown(b, '', a);
+      startMission(5); G.state = 'play'; const p = G.player; p.dropT = 0; G.intro = null;
+      const bad = [], look = n => { updateHUD(0.2); const t = $('roundTxt').textContent + $('magPips').textContent + $('nadeTxt').textContent + $('stimTxt').textContent + $('wPack').textContent; if (!$('roundTxt').textContent || !$('hpNum').textContent || /undefined|NaN|null/.test(t)) bad.push(n + ':' + t); };
+      for (const id in WEAPONS) { p.weapons[1] = makeWeapon(id); p.cur = 1; look(id); const w = p.weapons[1]; w.ammo = 0; look(id + ' empty'); w.mags = 0; look(id + ' dry'); w.mags = 2; startReload(); look(id + ' reload'); p.reloadT = 0; }
+      p.cur = 0; for (const id in PACKS) { p.pack = makePack(id); look(id); }
+      p.pack = null; p.nades = p.stims = 0; look('kit'); o.none = /NONE LEFT/.test($('nadeTxt').textContent) && /NONE LEFT/.test($('stimTxt').textContent);
+      const n = G.active.length; grantBonus('napalm2', 2); updateHUD(0.2);
+      const row = document.querySelector('#callins .ci.bonus'); o.bonus = !!row && /NEW/.test(row.textContent) && row.querySelector('.badge').textContent === '×2' && G.active.length === n + 1;
+      o.bad = bad; startMission(SAVE.level); G.state = 'menu'; return o;
+    });
+    check(r.states && r.shown, 'stratagem rows: used up beats jammed beats cooling, extraction only waits for the pad, and typing keeps the codes that fit');
+    check(!r.bad.length && r.none, 'every weapon (full, empty, dry, reloading) and backpack fills the weapon panel; no grenades or stims says NONE LEFT ' + r.bad.slice(0, 4).join(' | '));
+    check(r.bonus, 'a mission reward gets its own marked row with its uses');
+  }
+  // ===== Alerts (10h-alerts.js) =====
+  console.log('Alerts');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, k = t => alertParse(t).kind;
+      o.kinds = k('A bug is calling for help: kill or stun it!') === 'danger' && k('Arm injured') === 'warn' && k('+2 samples') === 'gain' && k('Fuse A offline · cut the other link') === 'obj' && k('Fire out') === 'info';
+      const p = alertParse('Belfry down (+3 samples, +1 rare)'); o.pay = p.head === 'Belfry down' && p.pay === '+3 samples, +1 rare';
+      o.split = alertParse('Gate down · direct route open').rest === 'Direct route open';
+      const mk = (id, kind) => ({ id, kind, priority: ALERT_RANK[kind], t: ALERT_LIFE[kind], text: '' + id }), L = [mk(1, 'info'), mk(2, 'gain'), mk(3, 'warn'), mk(4, 'danger'), mk(5, 'story')];
+      alertStep(L, 0.1, 2); o.order = L.filter(m => m.on).map(m => m.id).join() === '3,4,5';
+      for (let i = 0; i < 400; i++) alertStep(L, 0.1, 2); o.empties = L.length === 0;
+      startMission(3); G.state = 'play'; G.intro = null; G.player.dropT = 0; updateHUD(0.02);
+      G.msgs.length = 0; msg('Arm injured'); msg('Arm injured'); msg('+1 sample'); msg('+2 samples'); msg('+1 rare sample');
+      o.merge = G.msgs.length === 2 && G.msgs[0].count === 2 && G.msgs[1].sc === 3 && G.msgs[1].sr === 1;
+      AL.cur = null; AL.q.length = 0; moment({ k: 'done', rank: 2, title: 'a', life: 5 }); alertMoments(0.1); moment({ k: 'danger', rank: 3, title: 'b', life: 2 }); alertMoments(1.2); alertMoments(0.1);
+      o.cut = AL.cur.title === 'b'; for (let i = 0; i < 22; i++) alertMoments(0.1); o.back = AL.cur && AL.cur.title === 'a';
+      updateHUD(0.02); const now = document.querySelectorAll('#objectives .oc.now'), el = now[0]; G.clock = (G.clock || 0) + 3; updateHUD(0.02);
+      o.now = now.length === 1 && document.querySelector('#objectives .oc.now') === el;
+      G.msgs.length = 0; AL.cur = null; AL.q.length = 0; startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.kinds && r.pay && r.split, 'messages are sorted into danger, trouble, gain, objective and info, with their pay and detail split off');
+    check(r.order && r.empties, 'the feed shows the most important lines first and never keeps an old one');
+    check(r.merge, 'repeated messages and sample pickups merge into one line');
+    check(r.cut && r.back, 'a danger banner cuts in and the completed objective comes back after it');
+    check(r.now, 'one card is the current objective and a ticking clock does not rebuild it');
+  }
+  { // ===== Results screen (10g-stats, 10g-results): highlights, personal bests, medal gap, tips, retry =====
+    console.log('Results screen');
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), pb = { streak: 5, clutch: 20 };
+      const beat = statMerge(pb, { streak: 9, blast: 4, quiet: 0, kills: 10, clutch: 30, quick: 60 }), beat2 = statMerge(pb, { streak: 9, clutch: 12, quick: 80 });
+      o.pb = pb.streak === 9 && pb.blast === 4 && !pb.quiet && pb.clutch === 12 && pb.quick === 60 && Object.keys(beat).join() === 'streak' && Object.keys(beat2).join() === 'clutch';
+      o.save = sanitizeSave({}).pb.streak === 0 && sanitizeSave({ pb: { streak: 7, clutch: -4, kills: 'x' } }).pb.streak === 7 && sanitizeSave({ pb: { clutch: -4, kills: 'x' } }).pb.clutch === 0 && sanitizeSave({ pb: 3 }).pb.kills === 0;
+      const g = resMedalGap('silver', 0, 638, 600, 840), h = resMedalGap('bronze', 3, 850, 600, 840), i = resMedalGap('silver', 1, 500, 600, 840), k = resMedalGap('gold', 0, 500, 600, 840);
+      o.gap = g.next === 'gold' && /^39 s too slow for gold$|^38 s/.test(g.text) && h.next === 'silver' && /death too many and 1\d s too slow for silver/.test(h.text) && i.text === 'One death too many for gold' && k.next === null;
+      o.tips = /destroyer|clock/i.test(resTip('The destroyer left orbit', 'Charger strike')) && /Charger/.test(resTip('Out of reinforcements', 'Charger strike')) && resTip(null, null).length > 20;
+      // a loss: what killed you, a retry that drops on the same planet with nothing lost, and the way back to the ship
+      const run = (win, f) => { document.querySelectorAll('dialog').forEach(d => d.close()); startMission(3); G.started = true; G.state = 'play'; G.kills = 12; G.clock = 700; STATS.streak = 9; STATS.quick = 90; if (f) f(); G.result = win ? 'win' : 'lose'; endMission(); showResult.skip(); };
+      replaceSave({ level: 3, best: 3, tutDone: true, diffSet: true, xp: 700, samples: { c: 3, r: 0 }, war: { v: 2, s: 1, p: [100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], n: 1 } });
+      const q = s => document.querySelector('#resTerm ' + s), war = JSON.stringify(SAVE.war.p);
+      run(false, () => { G.deaths = 4; STATS.killers = { 'Charger strike': 3, 'Spitter acid': 1 }; STATS.hurt = { 'Charger strike': 300 }; });
+      o.loss = !!q('#retryBtn') && !!q('#againBtn') && /Charger/.test(q('#medal').textContent) && /Charger/.test(q('.rs-tip').textContent) && !q('#libFill') && !!q('#rr0') && ![...document.querySelectorAll('#resTerm .rs-row')].some(e => /Samples|interest/i.test(e.textContent));
+      const xp = SAVE.xp; q('#retryBtn').click(); // the button waits 0.6 s for keys only
+      o.retry = G.state === 'play' && G.level === 3 && G.kills === 0 && !document.getElementById('resTerm') && SAVE.xp === xp && JSON.stringify(SAVE.war.p) === war && STATS.streak === 0;
+      run(true, () => { G.awards = [{ id: 'a', name: 'Test medal', text: 'x', icon: '<path d="M0 0h9v9z"/>', pay: { c: 1, r: 0 } }]; });
+      const nx = resNext();
+      o.win = !q('#retryBtn') && q('#againBtn').textContent.includes(nx.info.name) && q('.rs-next').textContent.includes(nx.info.biome) && !!q('#libFill') && !!q('#warFill') && !!q('#medal .medal') && !!q('.rs-moments') && document.querySelectorAll('#resTerm #libFill').length === 1;
+      q('#againBtn').click(); o.next = G.level === nx.level && !!document.getElementById('shipTerm');
+      replaceSave(JSON.parse(keep)); startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.pb && r.save, 'personal bests keep the better value (health and time: the lower), flag only beaten records and survive bad saves');
+    check(r.gap && r.tips, 'the medal says what missed the next tier, and a loss gives a tip for its cause (' + JSON.stringify(r) + ')');
+    check(r.loss && r.retry, 'a loss names the killer, shows only what happened and retries the same planet without touching the war or XP');
+    check(r.win && r.next, 'a win names the next planet and its button goes there');
+  }
+  { // maps (09c-maps): one plan with the markers, everything required in it, a way there that crosses nothing solid
+    const r = await page.evaluate(() => {
+      const o = {}, bad = []; let same = 0, n = 0;
+      for (const l of [1, 3, 4, 5, 8]) {
+        startMission(l); G.state = 'play'; G.intro = null; const p = G.player, w = G.world; p.dropT = 0; MRK.w = null; navRefresh(performance.now()); MAPS.a = 1; mapReady(); mapMarks(); mapPlan();
+        const O = MAPS.order, T = MRK.prim, need = MAPS.list.slice(0, MAPS.n).filter(m => m.req && m.st === 'open').length; n++;
+        if (T && Math.hypot(T.tx - O[0].x, T.ty - O[0].y) < 90) same++; else bad.push(l + ' ' + (T && T.name) + '/' + O[0].name);
+        if (O.length !== need + 1 || !O[O.length - 1].pad) bad.push(l + ' stops ' + O.length + '/' + need);
+        if (!MAPS.path) bad.push(l + ' no path'); else for (let i = 1; i < MAPS.path.length; i++) for (let k = 0; k <= 10; k++) { const x = lerp(MAPS.path[i - 1][0], MAPS.path[i][0], k / 10), y = lerp(MAPS.path[i - 1][1], MAPS.path[i][1], k / 10); if (w.rocks.some(q => d2(q.x, q.y, x, y) < (q.r * 0.8) ** 2)) { bad.push(l + ' through a rock'); k = 99; } }
+        if (!w.sabotage) { pingAt(w.extract.x, w.extract.y, null); navRefresh(performance.now()); mapMarks(); mapPlan(); if (MAPS.order[0].sh !== 'wp') bad.push(l + ' ping not first'); PING.wp = null; }
+      }
+      G.sampleDrops.push({ x: 900, y: 900, c: 3, r: 1 }); mapMarks(); o.drop = MAPS.list.slice(0, MAPS.n).some(m => m.sh === 'gem' && m.x === 900);
+      MAPS.a = 0; o.bad = bad; o.same = same === n; startMission(SAVE.level); G.state = 'menu'; return o;
+    });
+    check(r.same && !r.bad.length && r.drop, 'the tactical map starts with the target the markers show, lists every required stop, ends at the pad and walks round rocks ' + r.bad.join(' | '));
+  }
+  { // markers (09c): what to go to, where the marker sits, what a label says
+    const r = await page.evaluate(() => {
+      const t = (kind, tier, dist) => ({ live: true, kind, tier, dist }), o = {};
+      const up = t('uplink', 2, 900), nest = t('nest', 1, 100), busy = t('uplink', 3, 2000), wp = t('wp', 2, 3000), out = t('out', 0, 50);
+      o.pick = navPick([out, nest, up], null) === up && navPick([up, busy, nest], up) === busy && navPick([up, busy, wp], busy) === wp && navPick([out, t('beacon', 1, 5)], null) === null;
+      const a = t('uplink', 2, 500), b = t('uplink', 2, 480); o.keep = navPick([a, b], a) === a && navPick([a, b], null) === b;
+      const keep = MRK.rects.slice(); MRK.rects.length = 0; MRK.rects.push({ left: VW - 200, right: VW, top: 0, bottom: VH });
+      const A = navPlace(VW / 2, VH / 2, VW + 900, VH / 2, 20); o.wall = !A.in && Math.abs(A.x - (VW - 220)) < 1; o.view = navPlace(VW / 2, VH / 2, VW / 2 + 60, VH / 2, 20).in; MRK.rects.length = 0; MRK.rects.push(...keep);
+      const q = wlParse('OATHKEEPER [E] BOARD'), z = wlParse('[E] PLANT CHARGE'), c = wlParse('WARDEN RELAY 1/3'); o.parse = q.use && q.pre === 'OATHKEEPER' && q.act === 'BOARD' && z.act === 'PLANT CHARGE' && !c.use && Math.abs(c.f - 1 / 3) < 1e-9 && q.rank < z.rank && z.rank < wlParse('[E] OPEN CACHE').rank;
+      o.text = navText({ kind: 'nest', icon: 'nest' }, '', '90 m', 3) === '3 NESTS  90 m' && navText({ kind: 'nest', icon: 'fab' }, '', '', 2) === '2 FABS' && navText({ kind: 'uplink' }, '', '50 m', 1) === '50 m';
+      return o;
+    });
+    check(r.pick && r.keep, 'the marked target is the ping, then what is in progress, then the nearest main objective, and does not flip between two at the same distance');
+    check(r.wall && r.view && r.parse && r.text, 'edge markers stop at HUD panels; labels and prompts are read into key, action and progress; crowded markers say how many');
+  }
+  // ===== Menu and HUD size, the war table's animation (10a-scale, 10b-warscene) =====
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), was = hudSize();
+      o.menu = uiFit(1440, 900) === 1 && uiFit(1280, 720) === 1 && uiFit(1920, 1080) > 1.1 && uiFit(2560, 1440) > 1.4 && uiFit(3440, 1440) === uiFit(2560, 1440);
+      o.hud = hudFit('auto', 1440, 900) === 1 && hudFit('small', 1440, 900) < 1 && hudFit('large', 1440, 900) === 1.3 && hudFit('large', 2560, 1440) > hudFit('auto', 2560, 1440) && hudFit('auto', 2560, 1440) > 1.4;
+      // both left panels fit one above the other, in every window
+      o.fit = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440], [3840, 2160]].every(([w, h]) => ['small', 'normal', 'large', 'auto'].every(s => hudFit(s, w, h) * 650 <= Math.max(h, 650) + 5));
+      hudSet('large'); o.set = localStorage.getItem('liberty.hud') === 'large' && getComputedStyle(document.documentElement).getPropertyValue('--hud-k').trim() === String(hudK()); hudSet('bogus'); o.set = o.set && hudSize() === 'large'; hudSet(was);
+      // a win queues the animation; an unfinished one never hides the next, and a freed sector stays up until dismissed
+      replaceSave({ level: 1, best: 1, diffSet: true, war: { v: 2, s: 1, p: Array(12).fill(0), n: 0 } });
+      warAfterMission(1, true, 1, false); o.win = WARFX.pending && WARFX.pending.i === 0 && WARFX.pending.opened.length === 2 && !WARFX.pending.freed;
+      warSceneView(warState(), warPlanets(1)); o.win = o.win && WARFX.run && !WARFX.pending;
+      SAVE.war.p = SAVE.war.p.map((v, i) => (i === 11 ? 0 : 100)); warAfterMission(12, true, 1, false);
+      const s = warShown(); o.free = SAVE.sector === 2 && s.freed && s.w.s === 1 && s.P[0].level === 1;
+      WARFX.pending = WARFX.run = null; o.free = o.free && !warShown().freed && warShown().w.s === 2;
+      replaceSave(JSON.parse(keep)); startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.menu && r.hud && r.fit && r.set, 'menus and HUD follow the window, every HUD size fits and is kept on this device (' + JSON.stringify(r) + ')');
+    check(r.win && r.free, 'the war table plays each liberation once and shows a freed sector until you move on');
+  }
+  { // ===== Mission Prep and Squad Loadout (10h-prep): threats, readiness, suggested kit, NEW marks, card order =====
+    console.log('Mission prep and kit readiness');
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), F0 = G.faction, L0 = G.level, rnd = Math.random;
+      // the intel strip lists what the spawner can send, at every level
+      o.units = [];
+      for (const f of ['bugs', 'tithe']) for (const L of [1, 2, 3, 4, 6, 12]) {
+        G.faction = f; G.level = L; const seen = new Set(); for (let i = 0; i < 600; i++) { Math.random = () => (i + 0.5) / 600; seen.add(alienType()); } Math.random = rnd;
+        const list = prepUnits(f, L, { titan: false }).map(u => u.id); if ([...seen].sort().join() !== list.sort().join()) o.units.push(f + L + ': ' + [...seen] + ' / ' + list);
+      }
+      G.faction = F0; G.level = L0;
+      o.known = [...prepUnits('bugs', 12), ...prepUnits('tithe', 12)].every(u => PREP_UNIT[u.id] && PREP_ART.includes(u.id));
+      const t = prepThreats(genWorld(5), 5, 1), kit = (loadout, nade = 'stunnade') => ({ loadout, primary: 'rifle', sidearm: 'pistol', nade, nades: 4 }), row = (k, id) => prepReady(k, t).find(q => q.k === id);
+      const bare = kit([]), good = kit(['barrage', 'rocket', 'sentry', 'gas', 'lance'], 'frag');
+      o.gap = row(bare, 'holes').state === 'gap' && /seals/.test(row(bare, 'holes').text) && row(bare, 'armour').state === 'gap' && row(good, 'holes').state === 'ok' && row(good, 'armour').state === 'ok' && !!prepWorst(prepReady(bare, t));
+      o.nade = row(kit([], 'frag'), 'holes').state === 'thin' && /Only grenades/.test(row(kit([], 'frag'), 'holes').text);
+      o.caps = CALLINS.filter(loPickable).every(c => Object.values(prepCaps(c.id)).every(v => v >= 0 && v <= 9)) && PRIMARIES.every(id => prepCaps(id).pen >= 1);
+      const pool = START_UNLOCKED.filter(id => CALLIN_BY_ID[id] && loPickable(CALLIN_BY_ID[id])), k2 = kit(pool.slice(0, 2)), sg = prepSuggest(k2, t, pool, 5);
+      o.suggest = sg.slots.length === 5 && new Set(sg.slots.filter(Boolean)).size === sg.slots.filter(Boolean).length && sg.slots.filter(Boolean).every(id => pool.includes(id)) && sg.nade === 'frag' &&
+        prepScore({ ...k2, loadout: sg.slots.filter(Boolean), nade: sg.nade }, t) > prepScore(k2, t) && sg.slots.filter(id => id && CALLIN_BY_ID[id].cat === 'weapon').length <= 1;
+      o.save = sanitizeSave({}).loSeen === null && sanitizeSave({ loSeen: ['gas', 3] }).loSeen.join() === 'gas' && sanitizeSave({ loSeen: 'x' }).loSeen === null;
+      // on the screen: suggest and undo, the NEW mark, a pin with X, locked cards after owned ones
+      replaceSave({ level: 5, best: 5, tutDone: true, diffSet: true, samples: { c: 6, r: 0 }, unlocked: START_UNLOCKED.concat('gas'), loSeen: START_UNLOCKED.slice(), loadout: ['resupply'] }); startMission(5); G.state = 'menu';
+      document.querySelectorAll('dialog').forEach(d => d.close()); showStart(); setBriefTab('loadout');
+      const key = code => dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true })), before = SAVE.loadout.join();
+      o.isNew = !!document.querySelector('.slo-card[data-id="gas"] .slo-new') && document.querySelectorAll('.slo-new').length === 1;
+      key('KeyR'); const full = SAVE.loadout.length; key('KeyR'); o.undo = full === 5 && SAVE.loadout.join() === before;
+      const cards = [...document.querySelectorAll('.slo-sec[data-k] .slo-grid')].map(g => [...g.querySelectorAll('.slo-card')].map(c => +c.classList.contains('locked')).join(''));
+      o.order = cards.every(c => !/10/.test(c));
+      const lk = document.querySelector('.slo-card.locked[data-id]'); lk.focus(); lk.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); LO.hover = null; LO.focus = lk.dataset.id; loInfo(true); key('KeyX');
+      o.pin = SAVE.goal === lk.dataset.id && !!lk.querySelector('.slo-pin') && !!document.querySelector('#loInfo .gl-pin.on') && goalGet().id === lk.dataset.id;
+      document.querySelector('#loInfo .gl-pin').click(); o.unpin = !SAVE.goal && !document.querySelector('.slo-pin');
+      setBriefTab('mission'); o.prep = !!document.querySelector('#prepMap .pm.lz') && document.querySelectorAll('.pf').length === prepUnits(G.world.faction, 5, { roost: !!G.world.roost }).length && !!document.querySelector('.ps-m .gold') && !!document.querySelector('.ps-q p').textContent && !!document.querySelector('#playBtn');
+      o.html = []; for (let L = 1; L <= 12; L++) { startMission(L); const h = prepMissionHtml() + prepStakeHtml() + prepStoryHtml(); if (/undefined|NaN|null/.test(h)) o.html.push(L + ': ' + /.{30}(undefined|NaN|null).{20}/.exec(h)); }
+      replaceSave(JSON.parse(keep)); startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(!r.units.length && r.known, 'the intel strip lists exactly what a planet sends (' + r.units.join('; ') + ')');
+    check(r.gap && r.nade && r.caps, 'readiness names gaps, thin spots and what a full kit covers');
+    check(r.suggest && r.undo, 'the suggested kit uses owned items, covers more, and R puts the old one back (' + JSON.stringify(r) + ')');
+    check(r.save && r.isNew && r.order, 'NEW marks only fresh unlocks, survives odd saves; locked cards follow owned ones');
+    check(r.pin && r.unpin, 'X pins a locked card as the goal and a click lets it go');
+    check(r.prep && !r.html.length, 'the briefing draws its map, enemies, stakes and story on every planet (' + r.html.join('; ') + ')');
+  }
+  console.log('Field tips');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, h = s => sanitizeSave(s).hints, ids = HINTS.concat(COACH).map(q => q.id);
+      o.fresh = JSON.stringify(h({})) === JSON.stringify({ on: true, vet: 0, seen: {} });
+      o.old = h({ wins: 5, best: 7, level: 7 }).vet === 7 && h({ wins: 1, best: 2, level: 2 }).vet === 0; // a veteran's save only gets tips for things past mission 7
+      const k = h({ wins: 9, best: 9, hints: { on: false, vet: 0, seen: { stim: 1, strat: 0, '<b>': 1 } } }); o.keep = !k.on && k.vet === 0 && Object.keys(k.seen).join() === 'stim';
+      o.bad = [null, 7, 'x', [], { seen: 'x', vet: -4, on: 1 }].every(v => { const q = h({ hints: v }); return q.on && q.vet === 0 && !Object.keys(q.seen).length; });
+      o.ids = new Set(ids).size === ids.length && ids.every(i => /^[a-z0-9-]{1,24}$/.test(i));
+      o.foes = Object.keys(ALIENS).filter(t => !ALIENS[t].coda && t !== 'skitter' && !HINT_FOES[t]).join();
+      return o;
+    });
+    check(r.fresh && r.old && r.keep && r.bad, 'the tips save: new players start fresh, veterans know what they have met, the switch and shown tips survive (' + JSON.stringify(r) + ')');
+    check(r.ids && !r.foes, 'tip ids are unique and savable, and every enemy has a line (missing: ' + r.foes + ')');
   }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {

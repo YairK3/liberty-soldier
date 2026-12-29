@@ -74,12 +74,10 @@ gearOn('tick', dt => {
   }
   for (let i = 0; i < GPR.q.length; i++) { const o = GPR.q[i]; if ((o.t -= dt) <= 0) { GPR.q.splice(i--, 1); gprPop(o); } }
 });
-function gprNeedleHud(p, w, d) {
-  const rel = p.reloadT > 0, n = gprTagged(), low = w.ammo <= d.mag * 0.25;
-  HUD.set('roundTxt', 'html', rel ? '<span class="rl">RELOADING</span>' : '<b class="' + (w.ammo === 0 ? 'empty' : low ? 'lowa' : '') + '">' + w.ammo + '</b><small>/' + d.mag + '</small>');
-  let m = ''; for (let i = 0; i < w.mags; i++) m += '<i class="on"></i>';
-  HUD.set('magPips', 'html', n ? '<span class="w2s hot">R: SET OFF ' + n + '</span><em class="w2n">' + w.mags + ' MAGS</em>' : m || '<span class="noammo">NO SPARE MAGS</span>');
-  HUD.set('ammoFill', 'width', ((rel ? 1 - p.reloadT / p.reloadMax : w.ammo / d.mag) * 100).toFixed(1) + '%'); HUD.set('ammoBar', 'cls', 'w-bar' + (rel ? ' rel' : low ? ' low' : ''));
+function gprNeedleHud(p, w, d) { // the pn* helpers: 10a-panels
+  const rel = p.reloadT > 0, n = gprTagged(), low = w.ammo <= d.mag * 0.25, mags = '<em class="' + (w.mags ? '' : 'z') + '">' + SMALL.mag + '×' + w.mags + '</em>';
+  const line = n ? pnNote(pnKey('R') + ' SET OFF ' + n, 'r') + mags : rel ? pnNote('RELOADING', 'y') + mags : !w.mags ? pnNote(w.ammo ? low ? 'LAST ROUNDS' : 'LAST MAG' : 'OUT OF AMMO', low ? 'r' : 'o') : mags + pnPips(w.mags, d.maxMags);
+  pnAmmo(rel ? '<b class="rt">' + p.reloadT.toFixed(1) + '</b><small>s</small>' : pnRound(w.ammo, '/' + d.mag, w.ammo === 0 ? 'empty' : low ? 'lowa' : ''), line, rel ? 1 - p.reloadT / p.reloadMax : w.ammo / d.mag, rel ? 'rel' : low ? 'low' : '', d.mag);
 }
 
 /* ---------- Quietus: bolts ---------- */
@@ -137,9 +135,7 @@ gearOn('tick', () => { // walk over a bolt to take it back, whatever is in hand
 });
 function gprBoltHud(p, w, d) {
   const n = w.ammo + w.mags, rel = p.reloadT > 0, g = GPR.bolts.length;
-  HUD.set('roundTxt', 'html', '<b class="' + (n === 0 ? 'empty' : n <= 3 ? 'lowa' : '') + '">' + n + '</b><small> BOLTS</small>');
-  HUD.set('magPips', 'html', rel ? '<span class="w2s">DRAWING</span>' : g ? '<em class="w2n">' + g + ' TO PICK UP</em>' : n === 0 ? '<span class="noammo">NO BOLTS LEFT</span>' : '<span class="w2s ok">LOADED</span>');
-  HUD.set('ammoFill', 'width', ((rel ? 1 - p.reloadT / p.reloadMax : w.ammo) * 100).toFixed(1) + '%'); HUD.set('ammoBar', 'cls', 'w-bar' + (rel ? ' rel' : n <= 3 ? ' low' : ''));
+  pnAmmo(pnRound(n, ' BOLTS', n === 0 ? 'empty' : n <= 3 ? 'lowa' : ''), (rel ? pnNote('DRAWING', 'y') : n === 0 ? pnNote('NO BOLTS LEFT', 'r') : pnNote('LOADED', 'c')) + (g ? pnNote(g + ' TO PICK UP') : ''), rel ? 1 - p.reloadT / p.reloadMax : w.ammo, rel ? 'rel' : n <= 3 ? 'low' : '');
 }
 
 /* ---------- Ember: heat ---------- */
@@ -179,10 +175,9 @@ gearOn('tick', dt => { // heat runs on in the holster too
 });
 function gprHeatState(p, w) { const h = w.heat || 0; return w.over > 0 ? ['OVERHEATED ' + Math.ceil(w.over) + 's', '#ff5a4a'] : w.vent ? ['VENTING', '#ffd23c'] : h >= GPR.FLARE ? ['R: FIRE VENT', '#ff5a4a'] : h >= GPR.HOT ? ['HOT', '#ff8a4a'] : null; }
 function gprEmberHud(p, w, d) {
-  const h = w.heat || 0, s = gprHeatState(p, w);
-  HUD.set('roundTxt', 'html', w.over > 0 ? '<span class="w2s ov">' + s[0] + '</span>' : w.vent ? '<span class="rl">VENTING</span>' : '<b class="' + (h >= GPR.HOT ? 'empty' : h > 0.45 ? 'lowa' : '') + '">' + Math.round(h * 100) + '</b><small>% HEAT</small>');
-  HUD.set('magPips', 'html', '<em class="w2n">' + (h >= GPR.FLARE && !w.over && !w.vent ? 'R: FIRE VENT' : 'DAMAGE ' + Math.round(gprHeatDmg(d, h))) + '</em>');
-  HUD.set('ammoFill', 'width', (h * 100).toFixed(1) + '%'); HUD.set('ammoBar', 'cls', 'w-bar' + (w.over > 0 ? ' w2ov' : w.vent ? ' rel' : ' w2heat'));
+  const h = w.heat || 0;
+  pnAmmo(w.over > 0 ? '<b class="empty">' + Math.ceil(w.over) + '</b><small>s</small>' : '<b class="' + (h >= GPR.HOT ? 'empty' : h > 0.45 ? 'lowa' : '') + '">' + Math.round(h * 100) + '</b><small>% HEAT</small>',
+    w.over > 0 ? pnNote('OVERHEATED', 'r') : w.vent ? pnNote('VENTING', 'y') : (h >= GPR.FLARE ? pnNote(pnKey('R') + ' FIRE VENT', 'r') : '') + pnNote('DAMAGE ' + Math.round(gprHeatDmg(d, h))), h, w.over > 0 ? 'w2ov' : w.vent ? 'rel' : 'w2heat');
 }
 function gprEmberCross(x, y, bl, p, w) { // heat arc round the crosshair, a tick where the vent starts to burn
   const R = 22 + bl, a0 = Math.PI * 0.38, span = Math.PI * 0.76, h = w.heat || 0, s = gprHeatState(p, w), t = a0 - span * GPR.FLARE;

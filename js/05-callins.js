@@ -150,7 +150,7 @@ function throwBeacon() {
     if (G.falcon.uses[c.id] <= 0) { G.cd[c.id] = falconRearm(c); G.falcon.re[c.id] = 1; msg(c.name + ' rearming', '#ff9a6a'); }
   } else G.cd[c.id] = callinCd(c);
   if (c.uses) { G.uses[c.id] = (G.uses[c.id] || 0) + 1; if (usesLeft(c) <= 0) G.cd[c.id] = 0; }
-  CM.ready = null; G.stratUsed++; bark('throw');
+  CM.ready = null; G.stratUsed++; awCalled(c.id); statCall(c); bark('throw');
   if (G.range?.trial === c.id) G.range.deployed = true;
   if (c.bonus) { G.bonus[c.id]--; buildActive(); }
   if (c.kind === 'nuke') { msg('NUKE INBOUND. Get clear!', '#ff5a3c'); AU.play('siren'); }
@@ -219,7 +219,7 @@ function updateCallins(dt) {
   gearRun('tick', dt); // gear packs (02c)
   updateArsenal(dt); // Kestrel missiles, Stormrod pylons, pavise, veil shells (05d)
   updateTurrets(dt);
-  updateAreaEffects(dt);
+  G.awArea = true; updateAreaEffects(dt); G.awArea = false; // fire, gas, laser and mine kills count as strikes (10g)
 }
 
 /* a line of points across the throw direction (so runs never sweep back over the thrower) */
@@ -441,7 +441,7 @@ function openCache(c) {
   if (c.open) return;
   const p=G.player, q=cacheContents(p,G.world);
   c.open = true; AU.play('pickup'); burst(c.x, c.y, 10, '#e0c84a', 90, 0.5, 3);
-  orderTick('caches', 1);
+  orderTick('caches', 1); awTick('cache');
   replenish(p,q.fraction);
   if (q.dog) p.pack.ammo+=q.dog;
   p.nades+=q.nades; p.stims+=q.stims; G.carried.c+=q.samples;

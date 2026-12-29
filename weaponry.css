@@ -47,7 +47,7 @@
 .wpy-card:hover .wpy-art > * { transform: scale(1.05); }
 /* locked: the art kit already draws a dark silhouette with a rim (.ma-locked); the placeholders are blacked out here */
 .wpy-card.locked .wpy-art > .ma-locked { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .65)); }
-.wpy-card.locked .wpy-art > .wpy-ph { filter: brightness(.22) grayscale(1) drop-shadow(0 0 1px rgba(148, 163, 184, .55)); }
+.wpy-card.locked .wpy-art > .wpy-ph { filter: brightness(.42) grayscale(1) drop-shadow(0 0 1px rgba(148, 163, 184, .55)); }
 .wpy-tl { position: absolute; left: 8px; top: 7px; z-index: 1; display: flex; gap: 7px; align-items: center; }
 .wpy-tl .t-badge.lvl { font-weight: 500; font-size: 10px; letter-spacing: .04em; color: #7f8aa6; }
 .wpy-tl .t-badge.eq { height: 15px; font-size: 9px; padding: 0 8px 0 5px; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); box-shadow: 0 0 10px rgba(74, 222, 128, .25); }
@@ -229,7 +229,7 @@
 .wpy-act .t-btn > b > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 3; }
 .wpy-act .t-btn .t-costs { letter-spacing: 0; }
 .wpy-act .t-btn.slate:not(:disabled):hover { border-color: #cbd5e1; }
-.wpy-act .t-btn.slate.on { border-color: #cbd5e1; background: rgba(60, 70, 86, .75); }
+.wpy-act .t-btn.slate.on:not(.gl-pin) { border-color: #cbd5e1; background: rgba(60, 70, 86, .75); }
 .wpy-act .t-btn.slate:disabled { opacity: .5; }
 .wpy-act .t-btn.green.done { cursor: default; box-shadow: inset 0 0 18px rgba(74, 222, 128, .08); }
 .wpy-act .t-btn.amber.poor { border-color: rgba(239, 68, 68, .6); color: #fca5a5; box-shadow: none; }
@@ -325,3 +325,63 @@
 @media (max-width: 900px) {
   .wpy-l::after, .wpy-l::before { display: none; }
 }
+
+/* ---------- text you can read: this screen's quiet greys sit above 4.5:1 on the dark panels, nothing under 11 px ---------- */
+.wpy { --text-dim: #8491ad; --text-muted: #a4b0c9; }
+.wpy .t-badge.lvl, .wpy-tl .t-badge.lvl { font-size: 11px; color: var(--text-muted); }
+.wpy-tl .t-badge.eq { height: 17px; font-size: 11px; }
+.wpy-cr small { font-size: 11px; letter-spacing: .02em; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wpy-cr b { font-size: 12px; color: #cfd7e2; }
+.wpy-mini, .wpy-xp small { font-size: 11px; }
+.wpy-cust .att-stats em { font-size: 11px; }
+.wpy-detail .t-div, .wpy-more .t-div, .wpy-carry .t-div { font-size: 12px; }
+.wpy .t-div > em { font-size: 11px; color: var(--text-muted); }
+.wpy-detail .t-stat { color: #aab5cc; }
+.wpy-title .t-tb small { font-size: 12px; }
+.wpy-title .t-tb p { color: #b4bfd3; }
+.wpy-lk { font-style: normal; color: #f9a8a8; } .wpy-lk.ok { color: var(--accent-owned-hi); }
+
+/* ---------- always compared with what you carry: the last column is the difference ---------- */
+.wpy-dv { font: 700 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.wpy-dv.up { color: var(--accent-owned-hi); } .wpy-dv.down { color: #f98080; } .wpy-dv.same { color: var(--text-dim); }
+#shipTerm .wpy-stats.vs .t-ticks > i.up { background: var(--accent-owned-hi); }
+#shipTerm .wpy-stats.vs .t-ticks > i.down { background: #f87171; opacity: .8; }
+#shipTerm .wpy-stats.vs .t-ticks > i.gap { opacity: .4; }
+
+/* ---------- damage by armour class ---------- */
+.wpy-arm > div { display: grid; grid-template-columns: 7.4em minmax(0, 1fr) 7.6em; align-items: center; gap: 10px; height: calc(var(--wpy-row) - 1px); font: 600 13px/1 var(--font-head); letter-spacing: .06em; color: #aab5cc; }
+.wpy-arm i { position: relative; height: 8px; background: rgba(100, 116, 139, .24); }
+.wpy-arm u { display: block; height: 100%; background: #e6ebf2; transition: width 160ms ease-out; }
+.wpy-arm .half u { background: repeating-linear-gradient(-45deg, #e6ebf2 0 3px, rgba(230, 235, 242, .38) 3px 6px); }
+.wpy-arm s { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--accent-amber); box-shadow: 0 0 0 1px rgba(9, 11, 15, .8); } /* the carried one */
+.wpy-arm b { font: 700 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; color: var(--text-primary); }
+.wpy-arm .no b { color: #f98080; font-size: 11px; letter-spacing: -.02em; }
+.wpy-arm .no i { background: repeating-linear-gradient(-45deg, rgba(248, 113, 113, .3) 0 2px, transparent 2px 6px); }
+.wpy-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; max-height: calc(var(--wpy-row) * 2 - 6px); overflow: hidden; }
+.wpy-chips span { height: 18px; padding: 0 7px; border: 1px solid var(--border-hairline); border-left: 2px solid var(--accent-amber); font: 600 11px/17px var(--font-head); letter-spacing: .07em; color: #dbe2eb; white-space: nowrap; }
+.wpy-chips span.dim { border-left-color: var(--text-dim); color: var(--text-muted); }
+
+/* ---------- under the cards: the weapon's levels and what is still locked ---------- */
+.wpy-more { margin-top: 22px; display: flex; flex-direction: column; gap: 20px; }
+.wpy-more .t-div b { font: 700 12px/1 var(--font-mono); letter-spacing: 0; color: var(--accent-amber); }
+.wpy-track { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding-top: 4px; }
+.wpy-track::before, .wpy-track::after { content: ''; position: absolute; top: 14px; left: calc(100% / 12); height: 3px; width: calc(100% * 10 / 12); background: rgba(100, 116, 139, .34); }
+.wpy-track::after { width: calc(100% * 10 / 12 * var(--f)); background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber-glow); }
+.wpy-track > div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; color: var(--text-dim); }
+.wpy-track > div > b { position: relative; z-index: 1; display: grid; place-items: center; width: 23px; height: 23px; margin-bottom: 3px; border: 1px solid #55617a; background: #11151c; font: 700 12px/1 var(--font-mono); color: var(--text-muted); }
+.wpy-track .got > b { border-color: var(--accent-amber); background: var(--accent-amber); color: #14100a; }
+.wpy-track .nx > b { border: 2px solid var(--accent-amber); color: var(--accent-amber); }
+.wpy-track span { display: flex; gap: 5px; height: 17px; }
+.wpy-track .att-i { width: 17px; height: 17px; }
+.wpy-track .got { color: #dbe2eb; } .wpy-track .nx { color: #fff; }
+.wpy-track small { font: 600 11px/1.05 var(--font-head); letter-spacing: .04em; white-space: nowrap; }
+.wpy-lv.off { opacity: .8; }
+.wpy-tz { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; height: 48px; margin: 0 0 6px; padding: 0 12px 0 8px; border: 1px solid var(--border-hairline); background: rgba(17, 21, 28, .7); text-align: left; cursor: pointer; transition: border-color var(--t-ease), background-color var(--t-ease); }
+.wpy-tz:hover { border-color: var(--border-bright); background: var(--bg-card-hover); }
+.wpy-tzi { height: 34px; display: grid; place-items: center; }
+.wpy-tzi > svg, .wpy-tzi > .wpy-ph { width: 100%; height: 34px; filter: drop-shadow(0 0 1px rgba(170, 186, 208, .8)); }
+.wpy-tzn { min-width: 0; } .wpy-tzn b, .wpy-tzn small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wpy-tzn b { font: 600 14px/1.1 var(--font-head); letter-spacing: .06em; color: #e4e9f0; }
+.wpy-tzn small { margin-top: 3px; font: 500 12px/1.1 var(--font-head); letter-spacing: .02em; color: var(--text-muted); }
+@media (max-height: 820px) { .wpy-more { margin-top: 14px; gap: 12px; } .wpy-tz { height: 42px; margin-bottom: 4px; } .wpy-arm > div { font-size: 12px; } }
+@media (max-width: 1280px) { .wpy-arm > div { grid-template-columns: 6.6em minmax(0, 1fr) 7em; gap: 7px; } .wpy-tz { grid-template-columns: 58px minmax(0, 1fr) auto; gap: 8px; } }

@@ -108,7 +108,7 @@ function skiffTrail(c, dt, sp) { // blown dust, snow or spray under the ducts; a
 }
 function skiffHud(c) {
   const b = c.bst == null ? 1 : c.bst;
-  if (!(c.hot > 0)) HUD.set('magPips', 'html', '<span class="rkl">GUN ' + Math.round(c.heat * 100) + '% · ' + (c.bstLock || b < SKIFF.boost.min && !c.boosting ? 'BOOST LOW' : 'BOOST ' + Math.round(b * 100) + '%') + '</span>');
+  if (!(c.hot > 0)) HUD.set('magPips', 'html', pnNote('GUN ' + Math.round(c.heat * 100) + '%', c.heat > 0.7 ? 'o' : '') + (c.bstLock || b < SKIFF.boost.min && !c.boosting ? pnNote('BOOST LOW', 'r') : pnNote('BOOST ' + Math.round(b * 100) + '%', 'c')));
   HUD.set('shFill', 'width', (b * 100).toFixed(1) + '%');
 }
 function skiffLights(c, L, E, lg) {
@@ -231,11 +231,10 @@ function hearthShove(wk) {
   AU.play(HEARTH_HITS.length ? 'ram' : 'swing', 1, wk.x, wk.y); recordNoise(300, wk);
 }
 function hearthHud(wk) {
-  const S = HEARTH.sh, f = wk.shHp == null ? 1 : wk.shHp / S.hp, fuel = wk.ammo / HEARTH.ammo;
-  HUD.set('roundTxt', 'html', '<b class="' + (wk.ammo === 0 ? 'empty' : fuel < 0.2 ? 'lowa' : '') + '">' + Math.ceil(fuel * 100) + '</b><small>% FUEL</small>');
-  HUD.set('magPips', 'html', '<span class="rkl">' + (wk.shOut > 0 ? 'SHIELD OUT ' + Math.ceil(wk.shOut) + 's' : 'SHIELD ' + Math.ceil(f * 100) + '%') + '</span>');
+  const S = HEARTH.sh, f = wk.shHp == null ? 1 : wk.shHp / S.hp, fuel = wk.ammo / HEARTH.ammo, low = fuel < 0.2;
+  pnAmmo('<b class="' + (wk.ammo === 0 ? 'empty' : low ? 'lowa' : '') + '">' + Math.ceil(fuel * 100) + '</b><small>% FUEL</small>', wk.ammo === 0 ? pnNote('OUT OF FUEL', 'r') : pnNote('FLAMETHROWER'), fuel, low ? 'low' : '');
+  pnTileSet('stimTxt', pnTile('RMB', '', wk.shOut > 0 ? Math.ceil(wk.shOut) + 's' : Math.ceil(f * 100) + '%', 'SHIELD', wk.shOut > 0 ? pnNote('DOWN') : pnBar(f)), wk.shOut > 0 ? 'none warn' : 'rkt');
   HUD.set('shFill', 'width', (f * 100).toFixed(1) + '%');
-  HUD.set('wAlt', 'html', '<span><kbd>RMB</kbd>SHIELD</span><span><kbd>E</kbd>EXIT</span>');
 }
 
 /* ---------- top-down arms, drawn in the torso's frame (x forward, light from the top left) by drawWalker and paintWalker ---------- */
