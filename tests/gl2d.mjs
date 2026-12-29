@@ -24,7 +24,7 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 500 } });
 const errors = []; page.on('pageerror', e => { errors.push(e.message); console.error(e); }); page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('[page]', m.text()); });
-await page.goto('http://127.0.0.1:' + server.address().port + '/');
+await page.goto('http://127.0.0.1:' + server.address().port + '/?view=top');
 
 const results = await page.evaluate(async (only) => {
   const W = 512, H = 384, TAU = Math.PI * 2;
