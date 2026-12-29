@@ -382,9 +382,9 @@ function updateFoundry(B, dt, p, alive) {
     }
     B.lift[i] = f.t > 0 ? Math.sin(f.t * Math.PI) : 0;
   }
-  // solid hull: pushes the soldier (or his rover) out
-  const o = p.car || p;
-  if (!p.dead && p.jumpT <= 0) { const rr = d.r + (p.car ? 18 : p.r), ex = o.x - B.x, ey = o.y - B.y, e2 = ex * ex + ey * ey; if (e2 < rr * rr) { const l = Math.sqrt(e2) || 1; o.x = B.x + ex / l * rr; o.y = B.y + ey / l * rr; if (p.car) { p.x = o.x; p.y = o.y; } } }
+  // solid hull: pushes the soldier (or his rover or walker) out
+  const o = p.car || p.mech || p;
+  if (!p.dead && p.jumpT <= 0) { const rr = d.r + (p.car ? 18 : p.r), ex = o.x - B.x, ey = o.y - B.y, e2 = ex * ex + ey * ey; if (e2 < rr * rr) { const l = Math.sqrt(e2) || 1; o.x = B.x + ex / l * rr; o.y = B.y + ey / l * rr; if (o !== p) { p.x = o.x; p.y = o.y; } } }
   if (!B.awake) { foundryPlace(B); return; }
   // chin gun: turns on its own and fires 5-bolt bursts
   if (!B.gunDead && alive) {
