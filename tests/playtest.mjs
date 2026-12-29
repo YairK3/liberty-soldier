@@ -6,6 +6,7 @@
 // --d25 plays with real height (cliffs, ramps, trenches: js/04j-height.js); --seed fixes Math.random; --quiet prints summaries only,
 // --exit=id plays another ending (06g-exits), --skip jumps straight to it from the farthest objective spot.
 // --why logs every stuck unit; --pause=n: walk instead of sprint and stand still n s before each new job, closer to a person;
+// --nopace = without the pacing director (06g-pacing), for before and after;
 // --pace adds one JSON line per run with the threat curve (enemies hunting, once a second),
 // longest lull and peak and the damage taken (docs/missions-pacing.md).
 //
@@ -213,6 +214,7 @@ async function play(level, run) {
   await page.goto(URL_GAME + '?view=' + (opt('view') || 'top'));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   await page.evaluate(installBot);
+  if (args.includes('--nopace')) await page.evaluate(() => { window.__nopace = true; });
   if (opt('pause')) await page.evaluate(n => { window.__pause = n; }, +opt('pause'));
   await page.evaluate(k => { const h = window.hurtPlayer; window.hurtPlayer = function (d, ...r) { const b = G.player.hp, o = h.call(this, d * k, ...r); if (G.player.hp < b) (window.__hurt = window.__hurt || []).push([G.time, b - G.player.hp]); return o; }; }, TOUGH);
   if (opt('exit')) await page.evaluate(([L, id]) => { CAMP_PLAN[L - 1].exit = id; }, [level, opt('exit')]);
@@ -225,7 +227,7 @@ async function play(level, run) {
     if (SHOTS && i % 12 === 6) { await page.evaluate(() => simDraw()); await page.screenshot({ path: `${SHOTS}/L${level}-r${run}-${String(shot++).padStart(2, '0')}-${r.stage}.png` }); }
     if (r.state !== 'play') break;
   }
-  const out = await page.evaluate(() => ({ log: BOT.log, deaths: BOT.deaths, refills: BOT.refills, seals: BOT.seals, stageT: BOT.stageT, aggroPeak: BOT.aggroPeak, aggroAvg: BOT.aggroSum / Math.max(1, BOT.t), fight: BOT.fight, seen: BOT.seen, stuck: BOT.stuckN, stuckBy: BOT.stuckBy, buried: BOT.buried, buriedMe: BOT.buriedMe, botStuck: BOT.sides || 0, kills: G.kills, lives: G.lives, liberation: G.libGain, curve: BOT.curve || [], dmg: BOT.dmg || 0, sent: typeof PACE === 'object' ? PACE.log : null }));
+  const out = await page.evaluate(() => ({ pace: typeof PACE === 'undefined' ? null : PACE.id, peaks: typeof PACE === 'undefined' ? 0 : PACE.n, log: BOT.log, deaths: BOT.deaths, refills: BOT.refills, seals: BOT.seals, stageT: BOT.stageT, aggroPeak: BOT.aggroPeak, aggroAvg: BOT.aggroSum / Math.max(1, BOT.t), fight: BOT.fight, seen: BOT.seen, stuck: BOT.stuckN, stuckBy: BOT.stuckBy, buried: BOT.buried, buriedMe: BOT.buriedMe, botStuck: BOT.sides || 0, kills: G.kills, lives: G.lives, liberation: G.libGain, curve: BOT.curve || [], dmg: BOT.dmg || 0, sent: typeof PACE === 'object' ? PACE.log : null }));
   console.log(`\n=== Level ${level} run ${run}: ${info.main} / ${info.opt} / ${info.faction} / ${info.nests} nests / ${info.hazard || 'no hazard'} / ${info.tod} ${info.weather || ''} ===`);
   if (!QUIET) for (const [t, m] of out.log) console.log(String(t).padStart(7) + '  ' + m);
   console.log(`RESULT ${r.result} at clock ${r.clock && r.clock.toFixed(0)} s (sim ${r.t.toFixed(0)} s, real ${((Date.now() - t0) / 1000).toFixed(0)} s); deaths ${out.deaths}, kills ${out.kills}, fight ${out.fight.toFixed(0)} s, aggro peak ${out.aggroPeak} avg ${out.aggroAvg.toFixed(1)}, refills ${out.refills}, seals ${out.seals}`);
@@ -233,7 +235,7 @@ async function play(level, run) {
   const ex = await page.evaluate(() => { const T = G.time; return (window.__hurt || []).filter(q => q[0] > T - 60).reduce((s, q) => s + q[1], 0); });
   console.log('damage taken in the last minute: ' + ex.toFixed(0));
   console.log(`bugs stuck ${out.stuck} of ${out.seen} (${(100 * out.stuck / Math.max(1, out.seen)).toFixed(1)}%), in a cliff ${out.buried}, soldier in a cliff ${out.buriedMe}, bot sidesteps ${out.botStuck}; stuck by type: ` + (Object.entries(out.stuckBy).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', ') || 'none'));
-  if (args.includes('--pace')) console.log('PACE ' + JSON.stringify(Object.assign({ level, diff: DIFF, run, result: r.result, clock: Math.round(r.clock || 0), deaths: out.deaths, kills: out.kills, sent: out.sent }, paceSums(out.curve, out.dmg))));
+  if (args.includes('--pace')) console.log('PACE ' + JSON.stringify(Object.assign({ level, diff: DIFF, run, result: r.result, pace: out.pace, peaks: out.peaks, clock: Math.round(r.clock || 0), deaths: out.deaths, kills: out.kills, sent: out.sent }, paceSums(out.curve, out.dmg))));
   if (errs.length) console.log('PAGE ERRORS:\n  ' + [...new Set(errs)].join('\n  '));
   await page.close();
   return { level, main: info.main, result: r.result, clock: r.clock, deaths: out.deaths, errs: errs.length, last: ex, kills: out.kills, stuck: out.stuck, seen: out.seen };

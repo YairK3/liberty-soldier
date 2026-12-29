@@ -242,8 +242,8 @@ function codaDeath(a, kx, ky) {
 /* ---------- rifts: warp-in portals bring the reinforcements ---------- */
 /* replaces startBreach on Coda maps: a violet ring tears open (1.6 s), units step through one by one, it closes */
 const RIFT_OPEN = 1.6;
-function codaRift(x, y, n) {
-  const th = G.level >= 4 && !G.tut && Math.random() < 0.6 ? ['choir', 'wardens', 'blink', 'heavy'][(Math.random() * 4) | 0] : null;
+function codaRift(x, y, n, th0) {
+  const th = th0 || G.level >= 4 && !G.tut && Math.random() < 0.6 ? th0 || ['choir', 'wardens', 'blink', 'heavy'][(Math.random() * 4) | 0] : null;
   const mul = th === 'choir' ? 1.4 : th === 'heavy' ? 0.5 : th === 'wardens' ? 0.6 : 1;
   G.codaRifts.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th, end: 0 });
   G.breachName = th ? { choir: 'CHOIR RIFT', wardens: 'VIGIL RIFT', blink: 'FLICKER RIFT', heavy: 'REQUIEM RIFT' }[th] : 'CODA RIFT';

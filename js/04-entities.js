@@ -671,11 +671,11 @@ function spotted(a) {
   }
 }
 /* bug breach: the ground cracks open with an orange glow, then 10-20 bugs climb out one after another */
-function startBreach(x, y, n) {
+function startBreach(x, y, n, th0) { // th0: a fixed theme (06g-pacing)
   for (let k = 0; k < 10 && !freeSpot(x, y, 40); k++) { x += rand(-40, 40); y += rand(-40, 40); }
-  if (G.faction === MACH_ID) return machDrop(x, y, n); // the Tithe drops in from a Collector instead
-  if (G.faction === CODA_ID) return codaRift(x, y, n); // the Coda warp in through a rift (04h-coda)
-  const th = G.level >= 3 && !G.tut && Math.random() < 0.6 ? ['swarm', 'pack', 'heavy', 'artillery'][(Math.random() * 4) | 0] : null; // themed breaches: a clear threat to answer
+  if (G.faction === MACH_ID) return machDrop(x, y, n, th0); // the Tithe drops in from a Collector instead
+  if (G.faction === CODA_ID) return codaRift(x, y, n, th0); // the Coda warp in through a rift (04h-coda)
+  const th = th0 || G.level >= 3 && !G.tut && Math.random() < 0.6 ? th0 || ['swarm', 'pack', 'heavy', 'artillery'][(Math.random() * 4) | 0] : null; // themed breaches: a clear threat to answer
   const mul = th === 'swarm' ? 1.4 : th === 'heavy' ? 0.5 : 1;
   G.breachEv.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th }); // breaches were too big: 65%, at least 4
   G.breachName = th ? th.toUpperCase() + ' BREACH' : 'BUG BREACH';
@@ -940,7 +940,7 @@ function updateAliens(dt) {
       if (a.calling <= 0) {
         G.calls.caller = null;
         G.calls.used++;
-        startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group));
+        startBreach(a.x, a.y, Math.round((10 + lvlScale(G.level) * 1.5) * hiveFactor() * G.diff.group * paceCall()));
       }
     } else if (a.rally && !inspecting && !a.aggro && !a.prey && !a.lure) {
       // Search the alarm location at full speed. The player still has to be detected.

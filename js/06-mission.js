@@ -255,10 +255,10 @@ function updateMission(dt) {
     n.flash = Math.max(0, n.flash - dt); n.pulse += dt * 2;
     const dd = alive && !G.tut ? d2(p.x, p.y, n.x, n.y) : 1e9;
     if (dd > 900 * 900 || d2(p.x, p.y, w.start.x, w.start.y) < 250 ** 2) continue;
-    n.spawnT -= dt;
+    n.spawnT -= dt * paceTrickle(n); // 06g-pacing
     if (n.spawnT <= 0) {
       n.spawnT = Math.max(2.5, 6 - lvlScale(G.level) * 0.4) * rand(0.8, 1.2) * G.diff.nest;
-      spawnGuard(n, Math.random() < 0.15 + lvlScale(G.level) * 0.03 ? 'spitter' : 'skitter');
+      spawnGuard(n, paceGuardType(n) || (Math.random() < 0.15 + lvlScale(G.level) * 0.03 ? 'spitter' : 'skitter'));
     }
   }
   // extraction
