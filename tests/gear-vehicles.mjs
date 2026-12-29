@@ -9,7 +9,7 @@ const lib = () => { // runs in the page
     clear() { G.aliens.length = 0; G.patrols = []; G.pods.length = 0; mouse.down = mouse.rdown = mouse.consumed = false; for (const k in keys) keys[k] = false; for (const b of BULLETS) b.on = false; buildAlienGrid(); },
     aim(x, y) { G.cam.x = G.player.x; G.cam.y = G.player.y; const s = { x: VW / 2 + (x - G.cam.x) * SCALE, y: VH / 2 + (y - G.cam.y) * SCALE * (V25.on ? V25.KY : 1) }; mouse.sx = mouse.x = s.x; mouse.sy = mouse.y = s.y; },
     put(type, x, y) { const a = spawnAlien(type, x, y, false); a.emerge = 0; a.x = x; a.y = y; buildAlienGrid(); return a; },
-    land(id) { const c = CALLIN_BY_ID[id], p = G.player; G.pods.push({ kind: c.pod, x: p.x + 70, y: p.y, ang: 0, source: c, fall: 0.01, landed: false, used: false, life: 0 }); updatePods(0.05); },
+    land(id, dx = 70) { const c = CALLIN_BY_ID[id], p = G.player; G.pods.push({ kind: c.pod, x: p.x + dx, y: p.y, ang: 0, source: c, fall: 0.01, landed: false, used: false, life: 0 }); updatePods(0.05); },
     on(v, list) { v.deploy = 0; const p = G.player; p.x = v.x + 30; p.y = v.y; p.inv = 0; return list === 'mech' ? walkerInteract(p) : roverInteract(p); },
   };
 };
@@ -70,10 +70,11 @@ check(await page.evaluate(() => {
 
 console.log('options in the field, drawing');
 check(await page.evaluate(() => {
-  const o = {}, p = T.begin(); SAVE.vopt = { walker: 'vo_rotary', rover: 'vo_launcher' }; T.land('walker'); T.land('rover'); const wk = G.walkers[0], c = G.rovers[0]; o.picked = wk.K === VEH_ROTARY && c.K === VEH_LAUNCH;
-  T.on(wk, 'mech'); wk.torsoA = 0; T.aim(wk.x + 300, wk.y); wk.fireT = 0; mouse.down = true; for (let i = 0; i < 20; i++) walkerGuns(p, wk, 1 / 60); o.spin = wk.ammo === 520; for (let i = 0; i < 90; i++) walkerGuns(p, wk, 1 / 60); o.rate = wk.ammo < 505 && wk.ammo > 485; o.same = Math.abs(VEH_ROTARY.ammo * VEH_ROTARY.dmg / (WALKER.ammo * WALKER.dmg) - 1) < 0.05; T.clear(); exitWalker(p, true);
+  const o = {}, p = T.begin(); SAVE.vopt = { walker: 'vo_rotary', rover: 'vo_launcher' }; T.land('walker'); T.land('rover', -90); const wk = G.walkers[0], c = G.rovers[0]; o.picked = wk.K === VEH_ROTARY && c.K === VEH_LAUNCH;
+  T.on(wk, 'mech'); wk.torsoA = 0; T.aim(wk.x + 300, wk.y); wk.fireT = 0; mouse.down = true; for (let i = 0; i < 20; i++) walkerGuns(p, wk, 1 / 60); o.spin = wk.ammo === 600; for (let i = 0; i < 90; i++) walkerGuns(p, wk, 1 / 60); o.rate = wk.ammo < 585 && wk.ammo > 565; o.same = Math.abs(VEH_ROTARY.ammo * VEH_ROTARY.dmg / (WALKER.ammo * WALKER.dmg) - 1) < 0.05; T.clear(); exitWalker(p, true);
   T.on(c); c.gunA = 0; T.aim(c.x + 250, c.y); mouse.down = true; c.fireT = 0; vehLauncher(p, c, 0.016); const b = BULLETS.find(b => b.on); o.shell = b && b.blast && b.tx != null && Math.hypot(b.tx - c.x, b.ty - c.y) < 330 && /^your/.test(b.src); T.clear();
   exitRover(p, true); SAVE.vopt = {}; o.stock = spawnWalker(1000, 1000).K === WALKER && spawnRover(1200, 1000).K === ROVER;
+  G.walkers.length = G.rovers.length = 0; G.world.rocks = []; for (const c of G.world.grid) c.length = 0;
   for (const [f, K, x] of [[spawnWalker, HEARTH, 60], [spawnWalker, VEH_ROTARY, -90], [spawnRover, SKIFF, 160], [spawnRover, VEH_LAUNCH, -170]]) f(p.x + x, p.y + 40, K).deploy = 0;
   const w = G.walkers; w[w.length - 1].spent = 3; for (let i = 0; i < 4; i++) { updateWalkers(0.016); updateRovers(0.016); G.t += 0.016; draw(0.016); } const s = G.rovers.find(r => r.K === SKIFF); T.on(s); for (let i = 0; i < 3; i++) { keys.KeyD = true; mouse.down = true; driveRover(p, 0.016); draw(0.016); updateHUD(0.016); } keys.KeyD = false; o.drew = true; return o;
 }), { picked: 'pods bring the fitted options', spin: 'the rotary gun spins up first', rate: 'then fires 20 a second', same: 'same total damage as the cannon belt', shell: 'the launcher bursts at the crosshair and names you', stock: 'without options the old vehicles land', drew: 'everything draws top-down' });

@@ -7,7 +7,7 @@
 
 /* ---------- vehicle options ---------- */
 const VEH_ROTARY = Object.assign({}, WALKER, { // same total damage as the cannon belt, faster but only medium armour and a spin-up
-  opt: 'vo_rotary', ammo: 520, rate: 0.05, dmg: 20, pen: 2, spin: 0.6, spread: 0.055, range: 600, lowN: 60, sound: 'rovergun',
+  opt: 'vo_rotary', ammo: 600, rate: 0.05, dmg: 20, pen: 2, spin: 0.6, spread: 0.055, range: 600, lowN: 60, sound: 'rovergun',
   online: 'Oathkeeper online. Hold LMB to spin up. RMB: rockets. E: climb out', feedMsg: 'Feed damaged · slower rotary gun',
   tick(wk) { const s = wk.spin || 0; if (s > 0 && !(wk.spin0 > 0)) AU.play('spinup', 0, wk.x, wk.y); wk.spin0 = s; wk.brl = (wk.brl || 0) + s * 0.55; },
   top: vehTopRotary, paint: 'v-rotary',
@@ -15,7 +15,7 @@ const VEH_ROTARY = Object.assign({}, WALKER, { // same total damage as the canno
 const VEH_GL = { rate: 0.6, speed: 640, range: 560, blast: { r: 58, dmg: 120 }, min: 90, heat: 0.15, cool: 0.32, ff: 0.6 };
 const VEH_LAUNCH = Object.assign({}, ROVER, { opt: 'vo_launcher', fire: vehLauncher, topGun: vehTopLauncher });
 const VEH_OPT = { // the first one of each is what the vehicle has always had
-  walker: [{ id: '', name: 'Autocannon', K: WALKER, tip: 'Heavy rounds, pierces heavy armour. 260 rounds.' }, { id: 'vo_rotary', name: 'Rotary gun', K: VEH_ROTARY, tip: 'Faster, after a short spin-up. Medium armour only. 520 rounds.' }],
+  walker: [{ id: '', name: 'Autocannon', K: WALKER, tip: 'Heavy rounds, pierces heavy armour. 300 rounds.' }, { id: 'vo_rotary', name: 'Rotary gun', K: VEH_ROTARY, tip: 'Faster, after a short spin-up. Medium armour only. 600 rounds.' }],
   rover: [{ id: '', name: 'Machine gun', K: ROVER, tip: 'Steady fire at one target. Overheats.' }, { id: 'vo_launcher', name: 'Grenade launcher', K: VEH_LAUNCH, tip: 'Blasts at the crosshair. Seals holes. Slow, and it can hurt you.' }],
 };
 Object.assign(UNLOCK_COST, { vo_rotary: { c: 8, r: 1 }, vo_launcher: { c: 8, r: 1 } });
@@ -73,7 +73,7 @@ function skiffStep(c, mx, my, shift, dt) {
   } else c.steer = lerp(c.steer, 0, 1 - Math.exp(-dt * 6));
   const ca = Math.cos(c.a), sa = Math.sin(c.a), top = (c.boosting ? B.spd : K.maxSpd) * len * align;
   let vf = c.vx * ca + c.vy * sa, vr = -c.vx * sa + c.vy * ca;
-  if (len > 0.1 && vf < top) vf = Math.min(top, vf + (c.boosting ? B.accel : K.accel) * len * dt * (1 - 0.4 * Math.max(0, vf) / K.maxSpd)); else vf = vf > top ? Math.max(top, vf - K.drag * (vf > K.maxSpd ? 3 : len > 0.1 ? 2.2 : 1) * dt) : Math.min(0, vf + K.drag * dt);
+  if (len > 0.1 && vf <= top) vf = Math.min(top, vf + (c.boosting ? B.accel : K.accel) * len * dt * (1 - 0.4 * Math.max(0, vf) / K.maxSpd)); else vf = vf > top ? Math.max(top, vf - K.drag * (vf > K.maxSpd ? 3 : len > 0.1 ? 2.2 : 1) * dt) : Math.min(0, vf + K.drag * dt);
   vr *= Math.exp(-K.grip * dt);
   c.vx = ca * vf - sa * vr; c.vy = sa * vf + ca * vr; c.thr = len; c.slip = Math.abs(vr);
 }
