@@ -70,9 +70,9 @@ function drawPickup25(pod) {
   if (pod.kind === 'pack') { const i = Math.max(0, POD25_PACKS.indexOf(pod.pack.id)); // on the pod's shelf, or on the ground
     pl25Begin(pod.x, pod.y, 0); if (pr) { PL25.a = pr.fa === undefined || sh ? 1 : pr.fa; if (!sh) pl25Cell('kit-packdrop', i, 0, 8, 30, POD25.YEL); } else { top = 44; pl25Cell('kit-packdrop', i, 0, 0, 0, POD25.YEL); } pl25End(); }
   else if (!pr) { pl25Begin(pod.x, pod.y, 0);
-    if (pod.kind === 'supply') pl25Cell('kit-resupply', pod.used ? 1 : 0); else { top = pod.near ? 40 : 30; const id = pod.weap.id; pl25Cell('kit-case', (id === 'rocket' || id === 'tube' ? 2 : 0) + (pod.near ? 1 : 0)); }
+    if (pod.kind !== 'weapon') pl25Cell('kit-resupply', pod.used ? 1 : 0); else { top = pod.near ? 40 : 30; const id = pod.weap.id; pl25Cell('kit-case', (id === 'rocket' || id === 'tube' ? 2 : 0) + (pod.near ? 1 : 0)); }
     pl25End(); }
-  if (sh || pod.recovery || pod.kind === 'supply') return; const d = pod.kind === 'weapon' && pod.weap.def;
+  if (sh || pod.recovery || pod.kind !== 'weapon' && pod.kind !== 'pack') return; const d = pod.kind === 'weapon' && pod.weap.def;
   if (d) pods25Text((d.w2 ? w2PodTxt(pod.weap, pod) : d.short + ' ' + (pod.weap.ammo + pod.weap.mags * d.mag)) + (pod.near && p.weapons[1] ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y, top, '#bfe8ff');
   else pods25Text(pod.pack.def.short + (pod.near && p.pack ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y, top, '#bfe8ff');
 }
