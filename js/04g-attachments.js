@@ -10,7 +10,7 @@ const ATTACH = {
   scope: { slot: 'optic', name: 'Farcry 3× Scope', short: '3× SCOPE', lvl: 4, m: { spread: 0.45, range: 1.25, rate: 1.2 }, laser: 1.5, tip: 'Spread −55%, range +25%, laser +50% · Shot interval +20%.' },
   brake: { slot: 'muzzle', name: 'Brakeline Compensator', short: 'BRAKE', lvl: 1, m: { recoil: 0.6, spread: 0.85 }, noise: 1.25, tip: 'Recoil −40%, spread −15% · Noise +25%' },
   hush: { slot: 'muzzle', name: 'Hushcan Suppressor', short: 'HUSH', lvl: 3, m: { dmg: 0.9, speed: 0.9 }, noise: 0.5, tip: 'Noise −50% · Damage −10%, slower rounds.' },
-  hider: { slot: 'muzzle', name: 'Cinder Flash Hider', short: 'HIDER', lvl: 5, m: { recoil: 1.1 }, noise: 0.85, night: 0.85, tip: 'Night detection and noise −15% · Recoil +10%.' },
+  hider: { slot: 'muzzle', name: 'Cinder Flash Hider', short: 'HIDER', lvl: 5, m: { recoil: 1.1 }, noise: 0.75, night: 0.7, tip: 'Night detection −30%, noise −25%, flash seen from 40% less far · Recoil +10%.' },
   quick: { slot: 'mag', name: 'Snapline Quick Mag', short: 'QUICK', lvl: 2, mag: 0.7, mags: 3, m: { reload: 0.65 }, tip: 'Reload −35%, +3 spare mags · Magazine −30%.' },
   drum: { slot: 'mag', name: 'Rattler Drum', short: 'DRUM', lvl: 4, mag: 1.5, mags: -2, m: { reload: 1.35 }, tip: 'Magazine +50% · Reload +35%, −2 spare mags.' },
   grip: { slot: 'under', name: 'Steadfast Grip', short: 'GRIP', lvl: 1, m: { recoil: 0.65, spread: 0.85 }, tip: 'Recoil −35%, spread −15%.' },
@@ -36,7 +36,8 @@ function attSvg(id, cls) { return '<svg class="' + (cls || 'att-i') + '" viewBox
 function wpnRec(id) { const w = SAVE.wpn || (SAVE.wpn = {}); return w[id] || (w[id] = { k: 0, a: {} }); }
 function wpnLevelOf(k) { let l = 1; while (l < ATT_XP.length && k >= ATT_XP[l]) l++; return l; } // pure: proficiency → level 1..6
 function wpnLevel(id) { return DEV ? ATT_XP.length : wpnLevelOf((SAVE.wpn && SAVE.wpn[id] && SAVE.wpn[id].k) || 0); }
-function attUnlocked(wid, aid) { const a = ATTACH[aid]; return !!a && wpnLevel(wid) >= a.lvl; }
+function attFits(wid, aid) { const no = WEAPONS[wid] && WEAPONS[wid].noAtt; return !no || !no.includes(aid); } // gear packs: a gun may refuse parts that make no sense on it
+function attUnlocked(wid, aid) { const a = ATTACH[aid]; return !!a && attFits(wid, aid) && wpnLevel(wid) >= a.lvl; }
 /* the equipped ids for a primary, dropping unknown, misplaced or locked ones */
 function attEquipped(wid) {
   if (!PRIMARIES.includes(wid)) return [];
@@ -61,7 +62,8 @@ function attApply(d, ids) {
   for (const id of ids) { const a = ATTACH[id]; if (!a) continue; for (const k in a.m || {}) m[k] = (m[k] || 1) * a.m[k]; mag *= a.mag || 1; mags += a.mags || 0; noise *= a.noise || 1; }
   for (const k in m) if (typeof o[k] === 'number') o[k] = o[k] * m[k];
   if (m.dmg) o.dmg = Math.max(1, Math.round(o.dmg));
-  o.mag = Math.max(2, Math.round(d.mag * mag)); o.mags = Math.max(1, d.mags + mags); o.maxMags = Math.max(o.mags, d.maxMags + mags);
+  o.mag = Math.max(Math.min(2, d.mag), Math.round(d.mag * mag)); o.mags = Math.max(1, d.mags + mags); o.maxMags = Math.max(o.mags, d.maxMags + mags);
+  if (d.mag === 1 && m.rate) o.reload *= m.rate; // single shot: the interval is the reload
   o.noise = Math.round(baseNoise(d) * noise); o.att = ids.slice();
   return o;
 }
@@ -108,7 +110,7 @@ function attPanelHtml(wid, hover) {
   let h = '<div class="att-h" data-tip="1 proficiency per primary kill · 20 per successful campaign extraction"><span class="set-h">Attachments</span><b>LV ' + lv + '</b><i class="att-xp"><u style="width:' + Math.round(f * 100) + '%"></u></i><small>' + (nx == null ? 'MAX' : rec.k + '/' + nx + ' pts') + '</small></div><div class="att-body"><div class="att-slots">';
   for (const [s, nm] of ATT_SLOTS) {
     h += '<div class="att-row"><span>' + nm + '</span>';
-    const ids = ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === s));
+    const ids = ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === s && attFits(wid, k)));
     for (const id of ids) {
       const a = ATTACH[id], lk = a && lv < a.lvl, on = id === 'none' ? !sel[s] : sel[s] === id;
       h += '<button class="att-b' + (on ? ' on' : '') + (lk ? ' locked' : '') + '" data-slot="' + s + '" data-att="' + id + '" data-tip="' + (a ? a.name + ' · ' + a.tip + (lk ? ' · ' + ATT_XP[a.lvl - 1] + ' points' : '') : 'Remove attachment') + '">' + attSvg(id) + '<small>' + (lk ? 'LV ' + a.lvl : a ? a.short : 'NONE') + '</small></button>';

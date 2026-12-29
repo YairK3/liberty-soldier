@@ -204,7 +204,7 @@ function checkObjectives() {
 function codeStr(c) { return c.split('').map(k => ARW[k]).join(''); }
 
 function recoverSampleDrops(p) {
-  for (let i = G.sampleDrops.length - 1; i >= 0; i--) { const sd = G.sampleDrops[i]; if (d2(p.x, p.y, sd.x, sd.y) < 28 * 28) { G.carried.c += sd.c; G.carried.r += sd.r; G.sampleDrops.splice(i, 1); msg('Samples recovered', '#7dff8a'); AU.play('pickup'); } }
+  for (let i = G.sampleDrops.length - 1; i >= 0; i--) { const sd = G.sampleDrops[i]; if (d2(p.x, p.y, sd.x, sd.y) < 28 * 28) { G.carried.c += sd.c; G.carried.r += sd.r; G.sampleDrops.splice(i, 1); msg('Samples recovered', '#7dff8a'); AU.play('samplepick'); } }
 }
 function updateMission(dt) {
   if (G.range) return rangeTick(dt);
@@ -227,7 +227,7 @@ function updateMission(dt) {
       t.active = true;
       msg('Uplink ' + t.label + ': uploading…', '#4fc3ff');
       spawnGroup(t.x, t.y, (3 + lvlScale(G.level) * 1.5) * hiveFactor(), 14);
-      AU.play('alarm');
+      AU.play('linkup');
     }
     const before = t.progress;
     t.progress = Math.min(1, t.progress + dt / 16);
@@ -239,7 +239,7 @@ function updateMission(dt) {
       msg(left ? 'Uplink ' + t.label + ' done' : 'All uplinks done', '#4fc3ff');
       if (doneCount() < 3) grantBonus('napalm2', 2); else grantBonus('nuke', 1); // uplink rewards
       storyLine(storyUplink(doneCount() - 1));
-      AU.play('done');
+      AU.play('linkdone');
       checkObjectives();
     }
   }
@@ -286,12 +286,12 @@ function updateMission(dt) {
   }
   // samples: walk over them; they're lost on death unless you recover the drop
   if (alive) {
-    for (const sm of w.samples) if (!sm.taken && d2(p.x, p.y, sm.x, sm.y) < 24 * 24) { sm.taken = true; if (sm.rare) G.carried.r++; else G.carried.c++; msg(sm.rare ? '+1 rare sample' : '+1 sample', sm.rare ? '#ff9a3a' : '#7dff8a'); AU.play('pickup'); }
+    for (const sm of w.samples) if (!sm.taken && d2(p.x, p.y, sm.x, sm.y) < 24 * 24) { sm.taken = true; if (sm.rare) G.carried.r++; else G.carried.c++; msg(sm.rare ? '+1 rare sample' : '+1 sample', sm.rare ? '#ff9a3a' : '#7dff8a'); AU.play('samplepick'); }
     recoverSampleDrops(p);
     const bb = w.blackbox; // optional: carry the black box to the landing pad
     if (bb && !bb.delivered) {
       if (bb.carried) { bb.x = p.x; bb.y = p.y; if (d2(p.x, p.y, w.extract.x, w.extract.y) < 96 * 96) { bb.carried = false; bb.delivered = true; G.optDone = true; G.carried.c += 3; G.carried.r += 1; msg('Black box delivered (+3 samples, +1 rare)', '#7dff8a'); AU.play('sting'); } }
-      else if (!p.mech && !p.car && p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool && !carrying()) { bb.carried = true; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('pickup'); }
+      else if (!p.mech && !p.car && p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool && !carrying()) { bb.carried = true; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('corelift'); }
       if (bb.cool) bb.cool = Math.max(0, bb.cool - dt);
     }
   }
@@ -309,7 +309,7 @@ function updateMission(dt) {
 }
 
 /* the reinforcement budget recharges one at a time while you're below the maximum (not after the destroyer leaves) */
-function reinforceTime() { return [150, 120, 90, 60][moduleLvl('bridge')] * G.diff.recover * (hasPerk('reinf') ? 0.9 : 1); }
+function reinforceTime() { return [150, 120, 90, 60][moduleLvl('bridge')] * G.diff.recover * (hasPerk('reinf') ? 0.8 : 1); }
 function updateReinforce(dt) {
   if (G.arcade || G.elite || G.departed || G.lives >= G.maxLives) { G.reinfT = 0; return; }
   if (G.player.dead) return; // paused while you wait for the pod
@@ -335,9 +335,9 @@ function bankOrder() {
 function updateClock(dt) {
   G.clock += dt;
   const left = missionLimit() - G.clock; // 06e: Blitz and Eradication run shorter
-  if (left <= 300 && G.warned < 1) { G.warned = 1; msg('5 min to departure · stock up on supplies', '#ffd23c'); AU.play('alarm'); }
-  if (left <= 60 && G.warned < 2) { G.warned = 2; msg(G.world.heart && !G.world.heart.dead && !G.charge ? '60 s left · deploy Sunder before departure!' : '60 s to departure · final resupply and reinforcement window', '#ff6b5a'); AU.play('alarm'); }
-  if (left <= 0 && !G.departed) { G.departed = true; CM.ready = null; closeMenu(); msg('Destroyer gone · no call-ins or lives. Caches and extraction still work.', '#ff6b5a'); AU.play('lose'); }
+  if (left <= 300 && G.warned < 1) { G.warned = 1; msg('5 min to departure · stock up on supplies', '#ffd23c'); AU.play('moclock', 1); }
+  if (left <= 60 && G.warned < 2) { G.warned = 2; msg(G.world.heart && !G.world.heart.dead && !G.charge ? '60 s left · deploy Sunder before departure!' : '60 s to departure · final resupply and reinforcement window', '#ff6b5a'); AU.play('moclock', 2); }
+  if (left <= 0 && !G.departed) { G.departed = true; CM.ready = null; closeMenu(); msg('Destroyer gone · no call-ins or lives. Caches and extraction still work.', '#ff6b5a'); AU.play('moclock', 3); }
 }
 /* planet hazards (G.hz.k): ion storms, meteor showers, tremors. Heat only changes stamina (updatePlayer). */
 function updateHazard(dt) {
@@ -393,7 +393,7 @@ function updateHeron(dt) {
         const gx = s.x + (V25.on ? 67 : 20), gy = V25.on ? s.y + 43 : s.y - s.h * 0.4, a = Math.atan2(t.y - gy, t.x - gx) + rand(-0.04, 0.04);
         const b = fireBullet(gx, gy, a, 1300, 32, 2, 0.6, null, '#ffcf5a'); if (b) { b.pen = 2; if (V25.on) pl25HeronShot(b, s, t); } if (G.world.h25) s25High(b, 30 + s.h);
         addLight(gx, gy, 120, '255,200,120', 0.06, 1);
-        s.shots = (s.shots || 0) + 1; if (s.shots % 3 === 0) AU.play('mg');
+        s.shots = (s.shots || 0) + 1; if (s.shots % 3 === 0) AU.play('herongun', 0, gx, gy);
       }
     }
   }

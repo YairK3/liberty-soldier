@@ -95,7 +95,7 @@ function poiStart(w) {
 function poiLeft(w) { return (w.pois || []).filter(q => !q.done).length; }
 function poiFind(q, near) {
   if (q.found) return; q.found = true;
-  if (near) { msg('Site found: ' + POI_DEF[q.k].name, POI_DEF[q.k].col); AU.play('ping'); }
+  if (near) { msg('Site found: ' + POI_DEF[q.k].name, POI_DEF[q.k].col); AU.play('sitefound'); }
 }
 function poiClear(q, text) { q.done = true; G.poiDone = (G.poiDone || 0) + 1; msg(text, POI_DEF[q.k].col); AU.play('sting'); }
 /* the shell the soldier is carrying, or null (06b carrying()) */
@@ -109,10 +109,10 @@ function poiInteract(p) {
   const P = G.world.pois; if (!P) return false;
   for (const q of P) {
     const dd = d2(p.x, p.y, q.x, q.y);
-    if (q.k === 'mast' && !q.done && !q.on && dd < 64 * 64) { q.on = true; poiFind(q); msg('Radar tower spinning up: stay close', POI_DEF.mast.col); AU.play('spinup', 0, q.x, q.y); poiWave(q, 1); return true; }
-    if (q.k === 'wreck' && !q.done && !q.on && dd < 70 * 70) { q.on = true; poiFind(q); msg('Searching the wreck: stay close', POI_DEF.wreck.col); AU.play('beep', 0); poiWave(q, 0.6); return true; }
+    if (q.k === 'mast' && !q.done && !q.on && dd < 64 * 64) { q.on = true; poiFind(q); msg('Radar tower spinning up: stay close', POI_DEF.mast.col); AU.play('mastup', 0, q.x, q.y); poiWave(q, 1); return true; }
+    if (q.k === 'wreck' && !q.done && !q.on && dd < 70 * 70) { q.on = true; poiFind(q); msg('Searching the wreck: stay close', POI_DEF.wreck.col); AU.play('search', 0); poiWave(q, 0.6); return true; }
     if (q.k === 'vault' && !q.open && dd < 82 * 82) {
-      if (G.poiScan) { G.termPanel = { t: q, input: '', err: 0 }; AU.play('beep', 0); }
+      if (G.poiScan) { G.termPanel = { t: q, input: '', err: 0 }; AU.play('keyin', 0); }
       else { msg('Sealed. Blast it open, or get the code from the radar tower', POI_DEF.vault.col); AU.play('err'); }
       return true;
     }
@@ -149,7 +149,7 @@ function updatePoi(dt, alive) {
           q.on = false; G.carried.c += 2;
           replenish(p, 0.75);
           p.stims = Math.min(maxStims(), p.stims + 1);
-          AU.play('pickup'); poiClear(q, 'Courier salvaged · ammo, medical kit, +2 samples');
+          AU.play('supply'); poiClear(q, 'Courier salvaged · ammo, medical kit, +2 samples');
         }
       }
     } else if (q.k === 'vault' && !q.open) {
@@ -167,7 +167,7 @@ function poiBattery(q, dt, p, alive) {
     q.salvo.splice(i, 1); q.kick = 1;
     const mx = q.x + Math.cos(q.aim) * 64, my = q.y + Math.sin(q.aim) * 64;
     if (!pl25BatShot(q)) { G.booms.push({ x: mx, y: my, r: 34, t: 0, max: 0.25 }); burst(mx, my, 12, '#c8bca8', 160, 0.7, 4); addLight(mx, my, 260, '255,200,130', 0.25, 1); } // 2.5D: at the raised muzzle (07p-mission25)
-    AU.play('mortar', 0, mx, my);
+    AU.play('batterygun', 0, mx, my);
     if (d2(p.x, p.y, q.x, q.y) < 700 * 700) G.shake = Math.max(G.shake, 5);
   }
   if (q.done) return;
@@ -178,13 +178,13 @@ function poiBattery(q, dt, p, alive) {
       s.x = p.x; s.y = p.y;
       if (d2(p.x, p.y, q.x, q.y) < 74 * 74) {
         s.carried = false; s.loaded = true; s.x = q.x; s.y = q.y; q.loaded++; q.flash = 0.3;
-        AU.play('acclip', 0, q.x, q.y);
+        AU.play('breech', 0, q.x, q.y);
         if (q.loaded >= SHELLS) { poiClear(q, 'Battery loaded: Battery Salvo ready'); grantBonus('salvo', 2); }
         else msg('Shell loaded (' + q.loaded + '/' + SHELLS + ')', POI_DEF.battery.col);
       }
     } else if (alive && !p.mech && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !s.cool && d2(p.x, p.y, s.x, s.y) < 26 * 26) {
       s.carried = true; poiFind(q);
-      msg('Shell: carry it to the gun (E drops)', POI_DEF.battery.col); AU.play('pickup');
+      msg('Shell: carry it to the gun (E drops)', POI_DEF.battery.col); AU.play('corelift');
       if (!q.touched) { q.touched = true; poiWave(q, 0.7); }
     }
   }

@@ -60,7 +60,7 @@ function thrUpdate(p, dt) {
         const sp = Math.hypot(p.vx, p.vy); if (sp > THR.walk) { p.vx *= THR.walk / sp; p.vy *= THR.walk / sp; }
         if (mouse.down && !mouse.consumed) { mouse.consumed = true; THR.eat = true; if (!THR.md) { thrRelease(); mouse.consumed = true; } } // a click throws; a trigger already held waits
         THR.md = mouse.down;
-        if (THR.on) thrPreview(p);
+        if (THR.on && !THROWABLES[nadeId()].throw) thrPreview(p); // knives fly straight (05g-throwables)
       }
     }
   }
@@ -258,6 +258,6 @@ function thrBeaconPath(b, t) { // the dotted line of the throw preview (drawPlay
 const THR_B = {};
 function thrHigh(n) { return (n.h || 0) > 10; }
 function thrDrawOver() { // top-down, over bugs and the soldier: grenades up in the air, and beacons on the back of what they stuck to
-  for (const n of G.nades) if (thrHigh(n) && !n.hole) thrDrawNade(n);
+  for (const n of G.nades) if (thrHigh(n) && !n.hole && !THROWABLES[n.k || 'frag'].draw) thrDrawNade(n);
   for (const b of G.beacons) if (thrStuck(b)) { const o = thrStuckAt(b); drawBeaconBody(b, o.x, o.y, b.stick.r * 0.2, catRgb(b.c)); }
 }

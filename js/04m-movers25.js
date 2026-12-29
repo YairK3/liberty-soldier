@@ -297,7 +297,7 @@ function h25Pull(c, dt) {
 /* one end of a rover against a cliff: pushes it out along HIT25.nx/ny and returns the impact speed (like the rocks in roverCollide) */
 const HIT25 = { nx: 0, ny: 0 };
 function h25RoverHit(c, cx, cy) {
-  const need = h25Need(ROVER.r), k = h25Clr(cx, cy); if (k >= need) return 0;
+  const need = h25Need(roverK(c).r), k = h25Clr(cx, cy); if (k >= need) return 0;
   let gx = h25Clr(cx + 5, cy) - h25Clr(cx - 5, cy), gy = h25Clr(cx, cy + 5) - h25Clr(cx, cy - 5), l = Math.hypot(gx, gy);
   if (l < 0.05) { gx = c.x - cx; gy = c.y - cy; l = Math.hypot(gx, gy) || 1; }
   gx /= l; gy /= l; c.x += gx * (need - k); c.y += gy * (need - k);
@@ -328,6 +328,6 @@ function h25Place(a) {
 }
 /* where a stratagem beacon or its pod really ends up when it is thrown at a ledge */
 function h25Pod(x, y, c) {
-  const id = c && c.pod, m = EMP_DEF[id], r = m ? (m.kind === 'wall' ? m.th + 2 : m.seat + 18) : id === 'walker' || id === 'rover' ? 36 : 18;
+  const id = c && c.pod, m = EMP_DEF[id], r = m ? (m.kind === 'wall' ? m.th + 2 : m.seat + 18) : id === 'walker' || id === 'rover' || id === 'skiff' || id === 'bulwarkmech' ? 36 : 18;
   return h25Clr(x, y) < h25Need(r) ? h25Spot(x, y, r) : { x, y };
 }

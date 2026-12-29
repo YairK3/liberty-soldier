@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-29 · The arsenal
+- Three new primaries: the Tally sticks darts in a target and R sets them all off, the Quietus is a silent crossbow whose bolts pin small enemies and can be picked up again, and the Ember has no magazines but heats up, hits harder when hot and vents fire on R.
+- Two new sidearms: the Candle fires a flare that lights the night and marks what is near it, the Docket is a two-shell sawn-off. Two new melee weapons: hold V with the Breach Maul for a ground shock that cracks armour, or with the Throwing Hatchet to throw it.
+- Four new throwables: the Sinkhole drags small enemies together, the Limpet burns through a heavy's armour or a bug hole, the Choirboy sings to lure enemies away, and Pinions are silent throwing knives.
+- Six new armour sets that change how you play: Magpie Rig, Whisper Shroud, Sapper Harness, Last Oath, Rampart Shell and Cinder Plate. Each shows on the soldier. Three new boosters: Opening Move, Hard Landing and Cornered.
+- Fifteen new stratagems. Support weapons: Tether (a harpoon on a cable), Skipjack (saw discs that bounce and come back to be caught) and Hoarfrost (freezes enemies so they shatter). Backpacks: Mantle Cloak, Hornet Rack and Heron Wing. Strikes: Orbital Undertow, Orbital Sweepline (you steer the beam), Falcon Deepkey (seals a whole nest) and Falcon Lookout (a gunship that circles). Defences: Brazier Sentry, Tripline Fence and Effigy Beacon. Vehicles: the Kite Skiff and the Hearthguard Walker, which has a flamethrower and a shield.
+- The Oathkeeper Walker can carry a rotary gun and the Dustjack Rover a grenade launcher. Pick them under the vehicle on the Loadout terminal.
+- Weak gear is worth taking now. Among others, the Oathkeeper is tougher, carries more rounds and comes back sooner. All numbers, before and after, are in docs/balance-2026-12-28.md.
+- Everything you already own stays unlocked.
+## 2026-12-29 · Sound and music
+- The soldier: footsteps change with the ground, armour rustles by weight, breath and heartbeat follow the fight. Guns keep their shots and gain an echo by place, a deeper punch, falling brass and a click when the magazine is empty; bullets sound different in rock, snow, metal and flesh, and enemy shots crack past your head.
+- Menus and stratagem codes click like real switches, keys and relays.
+- Stratagems, turrets, the walker, the rover and objectives have new recorded sounds with several takes. Blasts keep their sound but never repeat exactly: debris, ground and echo change, and far ones roll like thunder.
+- The drop, the dropship and both final bosses have full sound: the pod's fall, the worm moving under the ground before you see it, the foundry's footfalls, and a sound for each boss attack that ends as the attack lands.
+- Fixed: calling the extraction now counts as a stratagem used, and the soldier says a line.
+- More new music: a theme for the ship before the drop, a rising score for the extraction countdown, one for each final boss, and short pieces for landing, a finished objective, a boss waking or falling, winning and losing.
+- Planets have their own voice, made from field recordings: insects and calls on hive worlds, wind and creaking stone on ash worlds, wind and cracking ice on frost worlds, different by day and by night. Storms, rain, thunder, nests, fabricators, lava and acid can all be heard, and grow louder as you come near.
+- Every enemy has its own sounds, with several takes each: warnings before it attacks, steps, voices, pain and different deaths. Swarms sound like a crowd, the Tithe like machines.
+- New music, made for the game: an orchestral score for the Swarm front and a machine-like one for the Tithe front. It follows the fight: quiet while nobody hunts you, a pulse when something gets suspicious, full drums and brass when a big wave or a heavy arrives, and back to quiet when it is over. It keeps playing softly on the pause screen.
+- New mix: fights are much louder and clearer than quiet walks. Blasts push the music back for a moment, warnings cut through, far explosions arrive late and dull, sounds come from the right direction, and trenches and bases echo. When too much happens at once, the least important sounds give way.
+
 ## 2026-12-29 · HUD, menus and progression
 - Weapon panel: a big health number and bar with injuries as chips, reload seconds, LAST MAG and OUT OF AMMO warnings, and tiles for grenades, stims and backpack with their keys. Vehicles and mounted guns use the same layout.
 - Stratagem panel: ready, cooling, used up and jammed look different. Typing a code hides what doesn't fit and enlarges the next arrow.

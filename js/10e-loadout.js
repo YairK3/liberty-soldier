@@ -197,6 +197,7 @@ function loInfoHtml(c) {
       TERM.kv(st.rearm ? 'REARM' : 'COOLDOWN', st.cd + ' SEC' + loDelta(st.cd, b && b.cd, true)) +
       TERM.kv('USES', st.usesTxt + loDelta(st.uses, b && b.uses, false)) +
     '</div></div>' +
+    vehOptHtml(c.id) + // vehicle weapon choice (13-vehicles)
     '<div class="t-panel flat slo-box">' + TERM.div('STRATAGEM TRAITS', prepLifts(c.id).length ? 'FILLS: ' + prepLifts(c.id).map(prepLabel).join(', ') : '') + TERM.traits(loTraits(c)) + '</div>' +
     '<div class="t-panel flat slo-box slo-call">' + TERM.div('CALL-IN CODE', c.code.length + ' INPUTS') +
       '<div class="slo-pad"><span class="slo-hold">HOLD ' + TERM.kc('Space') + '</span><span class="slo-keys">' + [...c.code].map(k => '<i class="slo-k">' + loArrows(k, 16) + '</i>').join('') + '</span></div></div>' + act;
@@ -338,7 +339,7 @@ function loTryBuy(id) {
   if (!loAfford(cost)) { AU.play('err'); TERM.shake($('loBuy')); TERM.shake(card); TERM.toast('Not enough samples', true); return false; }
   const onBtn = document.activeElement && document.activeElement.id === 'loBuy'; // the info column is redrawn: keyboard focus goes back to the card
   loBuy(id); AU.play('pickup'); LO.focus = id;
-  loRefresh(); buyMoment({ stage: $('loPrev').parentElement, id, name: CALLIN_BY_ID[id].name, stamp: 'UNLOCKED', cost }); TERM.flash(card, true);
+  loRefresh(); buyMoment({ stage: ($('loPrev') || {}).parentElement, id, name: CALLIN_BY_ID[id].name, stamp: 'UNLOCKED', cost }); TERM.flash(card, true);
   if (onBtn && card) card.focus({ preventScroll: true });
   return true;
 }

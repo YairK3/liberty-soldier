@@ -1,17 +1,22 @@
 /* ===================== Oathkeeper walker: a pilotable stratagem mech (call-in, board with E, two weapons, own armour) ===================== */
 const WALKER = {
-  hp: 1000, r: 24, speed: 105, legTurn: 6, torsoTurn: 8, stride: 44,
-  ammo: 260, rate: 0.12, dmg: 40, range: 650, // autocannon arm, pen 3
+  hp: 1400, r: 24, speed: 105, legTurn: 6, torsoTurn: 8, stride: 44,
+  ammo: 300, rate: 0.12, dmg: 40, range: 650, // autocannon arm, pen 3
   rockets: 12, salvo: 4, gap: 0.14, salvoCd: 1.5, blast: { r: 62, dmg: 220 }, impact: 450, // rocket pod: 3 salvos of 4, pen 4 blast / 5 direct
   doom: 1.8, // seconds from breach to blast
 };
+WALKER.label = 'OATHKEEPER'; WALKER.online = 'Oathkeeper online. RMB: rockets. E: climb out';
+/* other walkers and the rotary arm are WALKER with changed fields (05g-vehicles.js): wk.K. Extra fields: spin (s to full speed), guns(p, wk, dt) instead of
+   walkerGuns, block(wk, dmg, quiet, sx, sy) = damage left for the hull, mul(wk) = speed, tick(wk, dt), top(wk) = arms of the top-down art, hud(wk) */
+function walkerK(wk) { return wk.K || WALKER; }
 const WALKER_SWALLOW = ['KeyR', 'KeyG', 'KeyF', 'KeyV', 'KeyC', 'ControlLeft', 'ControlRight', 'Digit1', 'Digit2', 'Digit3', 'KeyQ', 'KeyX']; // no grenades, stims, melee, dives, swaps or packs inside
 const WK_HITS = [];
 
 function walkerReset() { G.walkers = []; G.uses = {}; }
-function spawnWalker(x, y) {
+function spawnWalker(x, y, K) {
+  K = K || vehPick('walker', WALKER);
   const p = G.player, a = p && !p.dead ? Math.atan2(p.y - y, p.x - x) : -Math.PI / 2;
-  const wk = { x, y, vx: 0, vy: 0, hp: WALKER.hp, maxHp: WALKER.hp, legA: a, torsoA: a, ammo: WALKER.ammo, rockets: WALKER.rockets, salvoN: 0, salvoT: 0, salvoCd: 0, fireT: 0, tube: 0,
+  const wk = { x, y, vx: 0, vy: 0, K, hp: K.hp, maxHp: K.hp, legA: a, torsoA: a, ammo: K.ammo, rockets: K.rockets, salvoN: 0, salvoT: 0, salvoCd: 0, fireT: 0, tube: 0,
     recC: 0, recR: 0, step: 0, mv: 0, deploy: 1, pilot: false, doom: 0, spent: 0, hitT: 0, smokeT: 0, beepT: 0, near: false, lowWarn: false };
   G.walkers.push(wk);
   return wk;
@@ -34,7 +39,7 @@ function boardWalker(p, wk) {
   seatReset(p); p.mech = wk; wk.pilot = true; p.x = wk.x; p.y = wk.y; p.r = WALKER.r; p.vx = p.vy = 0;
   p.reloadT = 0; p.sprint = false; p.diveT = p.proneT = p.jumpT = 0; p.swing = 0;
   wk.vx = wk.vy = 0; wk.fireT = 0.3;
-  msg('Oathkeeper online. RMB: rockets. E: climb out', '#4fc3ff');
+  msg(walkerK(wk).online, '#4fc3ff');
   AU.play('mechboot');
   for (let i = 0; i < 6; i++) { const q = part(wk.x + rand(-14, 14), wk.y + rand(-14, 14), rand(-40, 40), rand(-40, 40), 0.8, 8, 'rgba(160,150,140,.35)', 0.92, 12); q.kind = 3; }
 }
@@ -46,9 +51,9 @@ function exitWalker(p, eject) {
   seatReset(p); p.mech = null; p.r = 13; p.vx = p.vy = 0;
   wk.pilot = false; wk.vx = wk.vy = 0; wk.salvoN = 0;
   p.x = pos.x; p.y = pos.y;
-  if (wk.ammo === 0 && wk.rockets === 0) wk.spent = 5;
+  if (wk.ammo === 0 && wk.rockets === 0 && walkerK(wk).rockets) wk.spent = 5;
   if (eject) { p.inv = Math.max(p.inv, 0.6); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } }
-  AU.play('equip'); return true;
+  AU.play('hatch'); return true;
 }
 /* keys while piloting: E climbs out; kit keys do nothing (RMB or F fires rockets, read in walkerGuns) */
 function walkerKey(code) {
@@ -60,10 +65,11 @@ function walkerKey(code) {
 /* damage that would hit the pilot hits the walker (hurtPlayer routes here); parked walkers take blast damage via walkerBlast */
 function walkerHurt(wk, dmg, quiet, sx, sy) {
   if (!walkerAlive(wk)) return;
+  if (wk.K && wk.K.block && (dmg = wk.K.block(wk, dmg, quiet, sx, sy)) <= 0) return; // a raised shield (05g-vehicles)
   wk.hp -= dmg; wk.hitT = 0.12;
   if (wk.pilot) {
     const p = G.player; p.calmT = 0; G.lastHit = G.hitBy || 'the bugs';
-    if (!quiet) { G.shake = Math.max(G.shake, clamp(2 + dmg * 0.12, 2, 8)); AU.play('ping'); }
+    if (!quiet) { G.shake = Math.max(G.shake, clamp(2 + dmg * 0.12, 2, 8)); AU.play('dent'); }
     if (sx != null) aimHurt(sx, sy, dmg);
   }
   if (!quiet && sx != null) { const a = Math.atan2(sy - wk.y, sx - wk.x); burst(wk.x + Math.cos(a) * WALKER.r, wk.y + Math.sin(a) * WALKER.r, 4, '#ffd27a', 110, 0.25, 2); }
@@ -73,15 +79,15 @@ function walkerHurt(wk, dmg, quiet, sx, sy) {
   }
   if (wk.hp > 0 && wk.hp <= wk.maxHp * .3 && !wk.feedHit) {
     wk.feedHit = true;
-    if (wk.pilot) msg('Feed damaged · slower cannon cycle', '#ffbd65');
+    if (wk.pilot) msg(walkerK(wk).feedMsg || 'Feed damaged · slower cannon cycle', '#ffbd65');
   }
-  if (!wk.lowWarn && wk.hp < wk.maxHp * 0.3 && wk.hp > 0) { wk.lowWarn = true; if (wk.pilot) { msg('Walker armour critical', '#ff9a3a'); AU.play('beep', 1); } }
+  if (!wk.lowWarn && wk.hp < wk.maxHp * 0.3 && wk.hp > 0) { wk.lowWarn = true; if (wk.pilot) { msg('Walker armour critical', '#ff9a3a'); AU.play('vwarn', 1); } }
   if (wk.hp <= 0) walkerDown(wk);
 }
 function walkerDown(wk) {
   wk.hp = 0; wk.doom = WALKER.doom;
   if (G.player.mech === wk) exitWalker(G.player, true);
-  msg('Walker breached. Get clear!', '#ff5a3c'); AU.play('alarm', 0, wk.x, wk.y);
+  msg('Walker breached. Get clear!', '#ff5a3c'); AU.play('wbreach', 0, wk.x, wk.y);
 }
 function walkerBlast(x, y, r, dmg) { // explode() hook: parked walkers take blast damage like a soldier would
   if (!G.walkers) return;
@@ -94,14 +100,14 @@ function walkerBlast(x, y, r, dmg) { // explode() hook: parked walkers take blas
 
 /* piloting: called from updatePlayer instead of the soldier's own movement and weapons */
 function pilotWalker(p, dt) {
-  const wk = p.mech;
+  const wk = p.mech, K = walkerK(wk);
   if (!walkerAlive(wk)) { p.mech = null; p.r = 13; return false; }
   p.hurtT = Math.max(0, p.hurtT - dt); p.meleeT = Math.max(0, p.meleeT - dt); p.swing = 0; p.climbT = 0;
   if (p.healT > 0) { p.healT -= dt; p.hp = Math.min(100, p.hp + 100 * dt); }
   p.stam = Math.min(1, p.stam + dt * 0.22); p.sprint = false; p.reloadT = 0;
   if (p.pack) updatePack(p, dt); // the guard dog keeps flying, the shield keeps charging
   // torso follows the mouse at a capped rate
-  { const m = screenToWorld(mouse.sx, mouse.sy), want = Math.atan2(m.y - wk.y, m.x - wk.x); wk.torsoA += clamp(angDiff(wk.torsoA, want), -WALKER.torsoTurn * dt, WALKER.torsoTurn * dt); }
+  { const m = screenToWorld(mouse.sx, mouse.sy), want = Math.atan2(m.y - wk.y, m.x - wk.x); wk.torsoA += clamp(angDiff(wk.torsoA, want), -K.torsoTurn * dt, K.torsoTurn * dt); }
   p.ang = wk.torsoA;
   // legs: turn toward the stick (screen directions) quickly and walk that way
   let mx = 0, my = 0;
@@ -116,9 +122,9 @@ function pilotWalker(p, dt) {
   let spd = 0;
   if (len > 0.1) { // top-down: the legs swing to face the stick (W up the screen...) and it walks that way; the torso aims with the mouse
     const dir = Math.atan2(my, mx);
-    wk.legA += clamp(angDiff(wk.legA, dir), -WALKER.legTurn * dt, WALKER.legTurn * dt);
+    wk.legA += clamp(angDiff(wk.legA, dir), -K.legTurn * dt, K.legTurn * dt);
     const f = Math.max(0.35, Math.cos(angDiff(wk.legA, dir))); // a sharp turn slows it, but it never stalls
-    spd = WALKER.speed * (wk.driveHit ? .85 : 1) * f * len * (G.hz && G.hz.quake > 0 ? 0.7 : 1);
+    spd = K.speed * (K.mul ? K.mul(wk) : 1) * (wk.driveHit ? .85 : 1) * f * len * (G.hz && G.hz.quake > 0 ? 0.7 : 1);
     if (G.world.h25) spd *= h25SlopeMul(wk.x, wk.y, mx, my); // 2.5D slopes (04m)
   }
   const k = 1 - Math.exp(-dt * 5), ox = wk.x, oy = wk.y;
@@ -131,8 +137,8 @@ function pilotWalker(p, dt) {
   walkerStride(wk, moved + Math.abs(angDiff(la0, wk.legA)) * 16, dt);
   p.walk += moved * 0.06;
   if (moved > 0.3) walkerCrush(wk);
-  walkerGuns(p, wk, dt);
-  if (wk.ammo <= 0 && wk.rockets <= 0 && wk.salvoN <= 0 && !wk.dry) {
+  (K.guns || walkerGuns)(p, wk, dt);
+  if (K.rockets && wk.ammo <= 0 && wk.rockets <= 0 && wk.salvoN <= 0 && !wk.dry) {
     wk.dry = true; if (exitWalker(p, false)) msg('Walker dry. Climbing out', '#9fb6c8');
   }
   return true;
@@ -172,6 +178,7 @@ function walkerSquash(a, x, y) {
   else { damageAlien(a, 25, dx / l * 120, dy / l * 120, true, 3); a.stun = Math.max(a.stun || 0, 0.2); }
 }
 function walkerGuns(p, wk, dt) {
+  const K = walkerK(wk);
   wk.fireT -= dt; wk.salvoCd -= dt; wk.recC = Math.max(0, wk.recC - dt * 9); wk.recR = Math.max(0, wk.recR - dt * 6);
   const busy = G.menu.ready || G.menu.open || G.termPanel, ca = Math.cos(wk.torsoA), sa = Math.sin(wk.torsoA);
   const at = (ox, oy) => ({ x: wk.x + ca * ox - sa * oy, y: wk.y + sa * ox + ca * oy });
@@ -180,17 +187,19 @@ function walkerGuns(p, wk, dt) {
     return wk.torsoA + clamp(angDiff(wk.torsoA, a), -.38, .38) + rand(-spread, spread);
   };
   // left arm: autocannon
-  if (mouse.down && !mouse.consumed && !busy && wk.fireT <= 0) {
+  const trig = mouse.down && !mouse.consumed && !busy;
+  if (K.spin) wk.spin = clamp((wk.spin || 0) + (trig && wk.ammo > 0 ? dt : -dt) / K.spin, 0, 1); // rotary arm: runs up before the first round
+  if (trig && wk.fireT <= 0 && (!K.spin || wk.spin >= 1 || wk.ammo <= 0)) {
     if (wk.ammo > 0) {
-      wk.ammo--; if (wk.ammo === 20) msg('Walker · 20 rounds left', '#ffb351'); wk.fireT = WALKER.rate * (wk.feedHit ? 1.25 : 1); wk.recC = 1;
-      const m = at(58, -24), a = aimFrom(m, 700, 0.03);
-      const b = fireBullet(m.x, m.y, a, 1150, WALKER.dmg, 0, WALKER.range / 1150, null, '#ffd27a');
-      if (b) { b.pen = 3; b.pb = 40; }
+      wk.ammo--; if (wk.ammo === (K.lowN || 20)) msg('Walker · ' + wk.ammo + ' rounds left', '#ffb351'); wk.fireT = (K.spin ? Math.max(wk.fireT, -dt) : 0) + K.rate * (wk.feedHit ? 1.25 : 1); wk.recC = 1;
+      const m = at(58, -24), a = aimFrom(m, 700, K.spread || 0.03);
+      const b = fireBullet(m.x, m.y, a, 1150, K.dmg, 0, K.range / 1150, null, '#ffd27a');
+      if (b) { b.pen = K.pen || 3; b.pb = 40; }
       G.shots++;
       muzzleFx(m.x, m.y, a, true, null, 'b'); addLight(m.x, m.y, 230, '255,200,120', 0.06, V25.on ? 0.4 : 1.3);
       { const c = at(10, -24), ea = wk.torsoA - Math.PI / 2 + rand(-0.4, 0.4); brass(c.x, c.y, ea, 3.36); }
-      gunMount(wk.torsoA, 1.5, 2); G.bloom = Math.min(14, G.bloom + 1.1);
-      AU.play('mechgun');
+      gunMount(wk.torsoA, K.spin ? 0.5 : 1.5, K.spin ? 1.2 : 2); G.bloom = Math.min(14, G.bloom + 1.1);
+      AU.play(K.sound || 'mechgun');
       recordNoise(520 * (hasModule('scramblers', 3) ? 0.7 : 1), wk);
     } else { AU.play('empty'); wk.fireT = 0.4; }
   }
@@ -224,12 +233,13 @@ function updateWalkers(dt) {
     const wk = G.walkers[i];
     wk.hitT = Math.max(0, wk.hitT - dt);
     if (wk.deploy > 0) { wk.deploy -= dt; if (wk.deploy <= 0) { AU.play('mechstep', 0, wk.x, wk.y); G.shake = Math.max(G.shake, 2); } }
-    if (!wk.pilot) { wk.mv = lerp(wk.mv, 0, 1 - Math.exp(-dt * 4)); wk.recC = Math.max(0, wk.recC - dt * 9); wk.recR = Math.max(0, wk.recR - dt * 6); }
+    if (wk.K && wk.K.tick) wk.K.tick(wk, dt);
+    if (!wk.pilot) { if (wk.spin) wk.spin = Math.max(0, wk.spin - dt); wk.mv = lerp(wk.mv, 0, 1 - Math.exp(-dt * 4)); wk.recC = Math.max(0, wk.recC - dt * 9); wk.recR = Math.max(0, wk.recR - dt * 6); }
     wk.near = !p.dead && !p.mech && p.dropT <= 0 && wk.deploy <= 0 && walkerAlive(wk) && d2(p.x, p.y, wk.x, wk.y) < (WALKER.r + 36) ** 2;
     wk.smokeT -= dt;
     if (wk.doom > 0) { // breached: sparks, smoke and a fast beep, then it goes up
       wk.doom -= dt; wk.beepT -= dt;
-      if (wk.beepT <= 0) { wk.beepT = wk.doom < 0.8 ? 0.12 : 0.3; AU.play('beep', 1, wk.x, wk.y); }
+      if (wk.beepT <= 0) { wk.beepT = wk.doom < 0.8 ? 0.12 : 0.3; AU.play('vwarn', 1, wk.x, wk.y); }
       if (Math.random() < dt * 30) part(wk.x + rand(-16, 16), wk.y + rand(-16, 16), rand(-120, 120), rand(-120, 120), 0.3, 2, Math.random() < 0.5 ? '#ffd27a' : '#fff', 0.85);
       if (wk.smokeT <= 0) { wk.smokeT = 0.05; const q = part(wk.x + rand(-10, 10), wk.y + rand(-10, 10), G.wind.x * 2 + rand(-10, 10), -rand(30, 60), 1.4, 10, 'rgba(30,26,24,.5)', 0.97, 22); q.kind = 3; }
       if (wk.doom <= 0) {
@@ -242,7 +252,7 @@ function updateWalkers(dt) {
     }
     if (wk.spent > 0) { // out of ammo: powers down and is lifted away (smoke puff)
       wk.spent -= dt;
-      if (wk.spent <= 0) { G.walkers.splice(i, 1); for (let k = 0; k < 12; k++) { const q = part(wk.x + rand(-18, 18), wk.y + rand(-18, 18), rand(-60, 60), rand(-60, 60), 1.2, 12, 'rgba(160,150,140,.4)', 0.94, 18); q.kind = 3; } AU.play('equip', 0, wk.x, wk.y); }
+      if (wk.spent <= 0) { G.walkers.splice(i, 1); for (let k = 0; k < 12; k++) { const q = part(wk.x + rand(-18, 18), wk.y + rand(-18, 18), rand(-60, 60), rand(-60, 60), 1.2, 12, 'rgba(160,150,140,.4)', 0.94, 18); q.kind = 3; } AU.play('motordie', 0, wk.x, wk.y); }
       continue;
     }
     if (wk.hp < wk.maxHp * 0.4 && wk.smokeT <= 0) { wk.smokeT = wk.hp < wk.maxHp * 0.2 ? 0.08 : 0.18; const q = part(wk.x - Math.cos(wk.torsoA) * 14 + rand(-6, 6), wk.y - Math.sin(wk.torsoA) * 14 + rand(-6, 6), G.wind.x * 2 + rand(-8, 8), -rand(20, 40), 1.6, 7, 'rgba(40,36,34,.4)', 0.97, 16); q.kind = 3; }
@@ -284,6 +294,7 @@ function drawWalker(wk) {
   const ra = wk.torsoA, lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra);
   const M = (x0, y0, w, h) => metalFill(x0 + w / 2 + lx * w / 2, y0 + h / 2 + ly * h / 2, x0 + w / 2 - lx * w / 2, y0 + h / 2 - ly * h / 2, '#a8aeb6', '#5c6168', '#2a2d32');
   ctx.strokeStyle = 'rgba(197,214,226,.25)'; ctx.lineWidth = 1.2;
+  if (wk.K && wk.K.top) wk.K.top(wk, dark); else {
   // left arm: autocannon (recoils along the barrel)
   { const rc = wk.recC * 5;
     ctx.fillStyle = '#16191d'; ctx.fillRect(12 - rc, -21.5, 32, 5); ctx.fillStyle = 'rgba(190,200,210,.4)'; ctx.fillRect(13 - rc, -21.4, 30, 1);
@@ -301,6 +312,7 @@ function drawWalker(wk) {
       ctx.fillStyle = '#0c0d0f'; ctx.beginPath(); ctx.arc(tx - rc, ty, 3.1, 0, TAU); ctx.fill();
       if (k < loaded && !dark) { ctx.fillStyle = '#ff8a3a'; ctx.beginPath(); ctx.arc(tx - rc + 0.6, ty, 1.7, 0, TAU); ctx.fill(); } }
     ctx.fillStyle = '#1a1c20'; ctx.fillRect(18 - rc, 12, 3, 16); }
+  }
   // hull: angular khaki armour with a lit edge, side plates and seams
   ctx.beginPath(); ctx.moveTo(24, -10); ctx.lineTo(28, 0); ctx.lineTo(24, 10); ctx.lineTo(8, 16); ctx.lineTo(-12, 15); ctx.lineTo(-19, 8); ctx.lineTo(-19, -8); ctx.lineTo(-12, -15); ctx.lineTo(8, -16); ctx.closePath();
   { const g = ctx.createLinearGradient(lx * 22, ly * 18, -lx * 22, -ly * 18); g.addColorStop(0, dark ? '#5a5648' : '#b4ae8c'); g.addColorStop(0.45, dark ? '#46433a' : '#8f8a6e'); g.addColorStop(1, dark ? '#2a2822' : '#5a5644'); ctx.fillStyle = g; }
@@ -330,9 +342,9 @@ function drawWalker(wk) {
     const p = G.player, close = !p.dead && d2(p.x, p.y, wk.x, wk.y) < 220 * 220;
     if (close) {
       bar(wk.x, wk.y - 56, 44, wk.hp / wk.maxHp, wk.hp < wk.maxHp * 0.3 ? '#ff5a3c' : '#4fc3ff');
-      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(wk.x - 22, wk.y - 50, 44, 3); ctx.fillStyle = '#ffd27a'; ctx.fillRect(wk.x - 21, wk.y - 49.5, 42 * clamp(wk.ammo / WALKER.ammo, 0, 1), 2);
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(wk.x - 22, wk.y - 50, 44, 3); ctx.fillStyle = '#ffd27a'; ctx.fillRect(wk.x - 21, wk.y - 49.5, 42 * clamp(wk.ammo / walkerK(wk).ammo, 0, 1), 2);
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      const lb = 'OATHKEEPER' + (wk.near ? ' ' + usePrompt() + ' BOARD' : ''); wLabel(lb, wk.x, wk.y - 62, '#bfe8ff');
+      const lb = walkerK(wk).label + (wk.near ? ' ' + usePrompt() + ' BOARD' : ''); wLabel(lb, wk.x, wk.y - 62, '#bfe8ff');
     }
   }
 }

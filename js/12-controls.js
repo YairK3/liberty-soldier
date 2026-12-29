@@ -397,7 +397,7 @@ function statusHud(p, dt) {
     }
     if (p.mech) {
       if (p.mech.hp < p.mech.maxHp * 0.3) threats.unshift('HULL CRITICAL');
-    } else if (p.car?.hp < ROVER.hp * 0.3) threats.unshift('ROVER CRITICAL');
+    } else if (p.car?.hp < p.car?.maxHp * 0.3) threats.unshift(roverK(p.car).name.toUpperCase() + ' CRITICAL');
     else if (mouse.focus) labels.push('Focus');
     top = threats.slice(0, 3).map(t => '<b' + (/^LOW HP/.test(t) ? ' class="hp"' : '') + '>' + t + '</b>').join(''); state = labels.join('  •  ');
   }
@@ -409,7 +409,7 @@ function statusHud(p, dt) {
 function terrainRoom(x, y, r, except, rover = false) {
   if (G.world.h25 && !G.player.over25 && h25Solid(x, y, r - 1.5)) return false; // 2.5D cliffs, unless he is diving off one (04m)
   for (const b of rocksAt(x,y)) {
-    if (rover && !b.gate && !b.dress && b.r <= 24) continue;
+    if (rover && !b.gate && !b.dress && b.r <= (rover === true ? 24 : rover)) continue;
     if (d2(x,y,b.x,b.y) < (r + b.r * .95) ** 2) return false;
   }
   for (const e of EMP.list) if (e !== except && e.hp > 0 && empDist2(e,x,y) < (r + (e.d.kind==='wall' ? e.d.th : e.d.r)) ** 2) return false;
@@ -461,6 +461,7 @@ function seatReset(p) {
 /* A single collision projection can put the player back inside a neighbouring
    rock. Retry tangential positions on contact and keep the better forward path. */
 function moveOnFoot(p, dx, dy, steer = true) {
+  if (gpkHoverMove(p, dx, dy)) return; // Heron Wing: in the air (05g-packs)
   const dist = Math.hypot(dx,dy);
   const n = Math.max(1, Math.ceil(dist/6));
   dx /= n; dy /= n;

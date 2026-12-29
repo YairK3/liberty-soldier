@@ -46,7 +46,7 @@ const PL25_POI = { battery: ['prop-bat', 'prop-shell'], mast: ['prop-mast', 'pro
 const PL25_PROP = { wreckpod: ['prop-pod'], brokensentry: ['prop-sentry'], bunker: ['prop-bunker'], flag: ['prop-fallen', 'prop-flag'] };
 function pl25Use(w, wt) {
   const L = ['kit-beacon', 'kit-nades', 'kit-samples', 'kit-supply', 'kit-resupply', 'kit-case', 'kit-crate', 'kit-packdrop', 'kit-cape', 'kit-pack-field', 'ship-heron', 'ship-pad!', 'ship-padterm', 'ship-podfall', 'ship-podsol', 'ship-podsup', 'ship-podwpn', 'ship-jet', 'fld-mag'], add = a => { if (a) L.push(...a); };
-  const guns = new Set([SAVE.primary, sidearmId()]), poses = new Set(['pistol']); if (SAVE.melee !== 'fists') guns.add('knife');
+  const guns = new Set([SAVE.primary, sidearmId()]), poses = new Set(['pistol']); if (meleeId() === 'knife') guns.add('knife');
   for (const id of SAVE.loadout || []) { const c = CALLIN_BY_ID[id]; if (!c) continue; add(PL25_CALL[id]); if (WEAPONS[c.pod]) guns.add(c.pod); if (PACKS[c.pod]) L.push('kit-pack-' + c.pod + '!'); }
   for (const f of GEAR.sheets) add(f(w, wt, guns)); // gear packs (02c): sheet name prefixes, or guns.add(id)
   for (const id of guns) { L.push('gun-' + id + '!'); const m = PL25.meta['gun-' + id]; if (m && m.pose) poses.add(m.pose); const d = WEAPONS[id] || {}; if (d.blast) L.push(d.impact && d.blast.r >= 50 ? 'fld-rocket' : 'fld-shell'); }

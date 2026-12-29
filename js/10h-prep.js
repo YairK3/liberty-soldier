@@ -60,6 +60,12 @@ const PREP_STRIKE = {
   mines: { pen: 4, crowd: 2, deny: 3 }, // 14 blasts r 62, 280; flyers pass over
   shield: { deny: 2 }, barrier: { deny: 2 },
   walker: { pen: 5, crowd: 2, holes: 2, air: 2, heavy: 2 }, rover: { pen: 2, crowd: 2, air: 2 },
+  // the arsenal (05g): from its numbers
+  singular: { pen: 4, crowd: 3, holes: 1, deny: 2, heavy: 1 }, mirror: { pen: 9, crowd: 3, deny: 1, heavy: 2 }, burrower: { pen: 5, crowd: 1, holes: 3 }, gunship: { pen: 3, crowd: 3, air: 2, deny: 3, heavy: 1 },
+  brazier: { pen: 9, crowd: 3, deny: 3 }, tripfence: { pen: 4, crowd: 2, deny: 3 }, effigy: { crowd: 2, deny: 3 },
+  harpoon: { pen: 4, deny: 1, heavy: 1 }, disc: { pen: 3, crowd: 3, heavy: 1 }, cryo: { pen: 9, crowd: 3, deny: 2, heavy: 2 },
+  cloakpack: {}, hoverpack: {}, rackpack: { pen: 4, crowd: 1, heavy: 2 },
+  skiff: { pen: 2, crowd: 2, air: 2 }, bulwarkmech: { pen: 9, crowd: 3, deny: 3 },
   jump: {}, shieldpack: {}, pavise: {}, supplypack: { nade: 1 }, dog: { pen: 2, crowd: 1, air: 2, deny: 1 },
 };
 /* points a gun earns, from its stats */
