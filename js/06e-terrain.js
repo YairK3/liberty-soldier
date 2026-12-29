@@ -368,21 +368,5 @@ function drawHazardScreen(dt, hi) { // screen space: acid rain streaks, tint and
     }
     ctx.stroke();
   }
-  // the warning banner before it starts, then EXPOSED / SHELTERED while it falls
-  const warn = h.on <= 0 && h.t <= 8, cxp = VW / 2, y = Math.max(150, VH * 0.27); // below the message lines
-  if (!warn && !(h.on > 0)) return;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (warn) {
-    const fl = Math.sin(G.t * 8) > -0.3;
-    ctx.fillStyle = 'rgba(20,26,8,.72)'; ctx.fillRect(cxp - 210, y - 24, 420, 50);
-    ctx.strokeStyle = fl ? '#d8ff5a' : '#7a9a2a'; ctx.lineWidth = 2; ctx.strokeRect(cxp - 210, y - 24, 420, 50);
-    ctx.fillStyle = fl ? '#e8ff7a' : '#b6e04a'; ctx.font = '700 22px "Barlow Condensed", sans-serif'; ctx.fillText('⚠ ACID RAIN IN ' + Math.ceil(h.t) + ' S', cxp, y - 6);
-    ctx.fillStyle = '#e6eccf'; ctx.font = '600 14px "Barlow Condensed", sans-serif'; ctx.fillText('Get by a big rock or under a shield dome', cxp, y + 14);
-  } else {
-    const ex = TERR.exposed, pu = 0.75 + 0.25 * Math.sin(G.t * 9);
-    ctx.fillStyle = ex ? 'rgba(60,14,8,.72)' : 'rgba(10,34,18,.65)'; ctx.fillRect(cxp - 120, y - 15, 240, 30);
-    ctx.fillStyle = ex ? 'rgba(255,190,160,' + pu + ')' : '#8fe8a0'; ctx.font = '700 18px "Barlow Condensed", sans-serif';
-    ctx.fillText(ex ? 'ACID RAIN · EXPOSED' : 'ACID RAIN · SHELTERED', cxp, y + 1);
-  }
-  ctx.textBaseline = 'alphabetic';
+  // the warning and EXPOSED / SHELTERED: alertStrip (10h-alerts)
 }

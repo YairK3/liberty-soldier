@@ -433,28 +433,6 @@ function roverLights(L, E, lg) {
     if (c.heat > 0.3) E(c.x - ca * 11 + Math.cos(c.gunA) * 22, c.y - sa * 11 + Math.sin(c.gunA) * 22 + mc25Up(c.x, c.y, 50), 8, '255,120,40', c.heat * 0.8);
   }
 }
-/* weapon panel while driving: rover armour in the health bar, speed big, gun heat in the bar, the driver's health small */
-function roverHud(p, dt) {
-  const c = p.car, hp = clamp(c.hp / c.maxHp * 100, 0, 100), kmh = Math.round(roverSpeed(c) * 0.36);
-  HUD.set('slot', 'text', 'ROVER');
-  HUD.set('wName', 'text', 'DUSTJACK');
-  HUD.set('wSil', 'html', '<svg viewBox="0 0 64 20">' + WSIL.rover + '</svg>');
-  HUD.set('roundTxt', 'html', '<b class="' + (c.hot > 0 ? 'empty' : '') + '">' + kmh + '</b><small>KM/H</small>');
-  HUD.set('magPips', 'html', c.hot > 0 ? '<span class="rkl">OVERHEAT</span>' : '<span class="rkl">GUN ' + Math.round(c.heat * 100) + '%</span>');
-  HUD.set('ammoFill', 'width', (clamp(c.heat, 0, 1) * 100).toFixed(1) + '%');
-  HUD.set('ammoBar', 'cls', 'w-bar' + (c.heat > 0.7 || c.hot > 0 ? ' low' : ''));
-  if (hp >= HUD.trail) { HUD.trail = hp; HUD.trailT = 0; } else { HUD.trailT += dt; if (HUD.trailT > 0.45) HUD.trail = Math.max(hp, HUD.trail - dt * 60); }
-  if (hp < (HUD.lastHp == null ? hp : HUD.lastHp) - 0.5) { const el = $('hpBar'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
-  HUD.lastHp = hp;
-  HUD.set('hpFill', 'width', hp.toFixed(1) + '%'); HUD.set('hpTrail', 'width', HUD.trail.toFixed(1) + '%'); HUD.set('shFill', 'width', '0%');
-  HUD.set('hpNum', 'text', Math.ceil(c.hp));
-  HUD.set('wpn', 'cls', 'mech' + (hp < 30 ? ' low' : ''));
-  HUD.set('stFill', 'width', (clamp(p.hp, 0, 100)).toFixed(1) + '%');
-  HUD.set('nadeTxt', 'html', '<span>DRIVER</span><small>' + Math.ceil(clamp(p.hp, 0, 100)) + '</small>');
-  HUD.set('stimTxt', 'html', '<span>STIM</span><small>' + p.stims + '</small>');
-  HUD.set('wAlt', 'html', '<span><kbd>Shift</kbd>DRIFT</span><span><kbd>E</kbd>EXIT</span>');
-  HUD.set('wPack', 'html', '');
-}
 /* the stratagem icon and the panel silhouette (ICON and WSIL live in 10-hud, which loads later) */
 function roverIcons() {
   if (typeof ICON !== 'undefined' && !ICON.rover) ICON.rover = '<path d="M6 30h4l3-10h18l7 10h4v8H6z"/><path class="h" d="M15 22h7v7h-9zM24 22h5l5 7h-10z"/><path d="M14 12h2v9h-2zM15 12h10v3H15z"/><path d="M8 34a6 6 0 1 1 0 .1zM34 34a6 6 0 1 1 0 .1z"/><path class="h" d="M10.5 37.5a2.5 2.5 0 1 1 0 .1zM36.5 37.5a2.5 2.5 0 1 1 0 .1z"/>';
