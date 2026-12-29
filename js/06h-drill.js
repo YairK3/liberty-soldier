@@ -677,7 +677,7 @@ function dkMarks(w) {
   const near = dkNear(D, p, 520), u = dkUse(D, p), J = D.job;
   if (near && D.st !== 'quiet') { // name, state, and the depth gauge standing beside the tower
     const [x, y] = at(D, V25.on ? 226 : 222), ty = clamp(y, 150, VH - 120), live = D.st === 'run' || D.st === 'stop';
-    dkText(D.st === 'idle' ? 'DRILL RIG' : D.st === 'payload' ? (!D.low ? 'HOOK THE PAYLOAD ON' : D.held ? 'LOWERING THE PAYLOAD' : 'WINCH STOPPED') : D.brk ? 'BROKEN DOWN' : D.jam ? 'BIT JAMMED' : D.hot ? 'OVERHEATED' : D.vent > 0 ? 'VENTING' : Math.floor(D.m) + ' m', x, ty, 20, D.brk || D.jam || D.hot || D.st === 'payload' ? '#ff7a4a' : '#ffe2a0');
+    if (D.st !== 'idle') /* the marker already names it (objPoints) */ dkText(D.st === 'payload' ? (!D.low ? 'HOOK THE PAYLOAD ON' : D.held ? 'LOWERING THE PAYLOAD' : 'WINCH STOPPED') : D.brk ? 'BROKEN DOWN' : D.jam ? 'BIT JAMMED' : D.hot ? 'OVERHEATED' : D.vent > 0 ? 'VENTING' : Math.floor(D.m) + ' m', x, ty, 20, D.brk || D.jam || D.hot || D.st === 'payload' ? '#ff7a4a' : '#ffe2a0');
     if (live) dkBar(x, ty + 7, 74, D.T.hp / D.T.max, D.T.hp > D.T.max * 0.35 ? '#ffb21e' : '#ff4a2a');
     if (D.low && D.st === 'payload') dkBar(x, ty + 7, 110, D.low, D.held ? '#ffd23c' : '#ff4a2a');
     if (live && D.ph === 2 && D.st === 'run') dkBar(x, ty + 18, 74, D.press, D.press > 0.7 ? '#ff4a2a' : '#e8f0f6');

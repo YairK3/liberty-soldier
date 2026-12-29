@@ -12,6 +12,7 @@
 - New places to find: a lost sentry in a minefield, a Warden shrine with a bargain, a sealed armoury, a crashed freighter with a vehicle in it, a survivor who fights beside you, a sleeping nest and a Tithe pay chest.
 - Enemies come in waves with real rests between them, announced by sound and direction. How plain a trail you leave decides whether anyone is sent after you.
 - Evacuations: E tells the group to hold or run, colonists behave better under fire, and fewer enemies come at them on Swarm worlds.
+- The hauler, the drill rig and the fuse yards no longer show a label twice, or after there is nothing left to do there.
 
 ## 2026-12-29 · The planets
 - 2.5D view: new ground on all three planets. Ash has black folded lava flows, pale dunes, cracked basalt pavement and red cinder fields; frost has sunlit dunes, dark see-through ice lakes and deep blue crevasses; the hive has dust plains, dried red lake beds, sandstone pavements, moss basins and flowers.

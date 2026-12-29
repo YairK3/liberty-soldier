@@ -22,7 +22,7 @@ for (const lv of levels) {
     console.log('== ' + lv, info);
     for (const s of spots) {
       const ok = await page.evaluate(s => {
-        const w = G.world, p = G.player, q = (w.outposts || []).find(o => o.k === s), n = w.nests[0], m = (w.terminals || [])[0] || w.gen || w.evac || w.heart || w.camp || w.den;
+        const w = G.world, p = G.player, q = (w.outposts || []).find(o => o.k === s), n = w.nests[0], m = (w.terminals || [])[0] || w.gen || w.evac || w.heart || w.camp || w.den || w.drill || w.heist || w.skygun || w.convoy;
         const at = s === 'start' ? w.start : s === 'nest' ? n : s === 'main' ? m : s === 'extract' ? w.extract : q; if (!at) return false;
         const back = s === 'start' ? 0 : s === 'fort' ? 260 : 190; p.x = at.x - back * 0.7; p.y = at.y + back * 0.8; if (typeof pushOut === 'function') pushOut(p, p.r, 2);
         const cam = () => { G.cam.x = p.x; G.cam.y = p.y - (V25.on ? 40 : 0); G.zoom = 1; SCALE = BASE_SCALE * VIEW_ZOOM; }; p.ang = -0.9; mouse.x = innerWidth * 0.62; mouse.y = innerHeight * 0.3; cam(); GT.w = null; /* bake the whole view at once */

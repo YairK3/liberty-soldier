@@ -211,7 +211,7 @@ function cvMarks(w) {
   const u = cvUse(C, p), J = C.job;
   if (cvNear(C, p, 620)) {
     const [x, y0] = at(C, V25.on ? 96 : 110), y = clamp(y0, 130, VH - 120), hot = C.burn > 0, txt = C.st === 'idle' ? 'HAULER' : C.st === 'dock' ? 'DOCKED' : hot ? 'ON FIRE ' + Math.ceil(C.burn) : { far: 'WAITING FOR YOU', block: 'ROADBLOCK', part: (cvNext(C) || C).fit > 0 ? 'FITTING THE WHEEL ' + Math.ceil(cvNext(C).fit) : 'TRACK BROKEN', ambush: 'UNDER ATTACK', gate: 'TOLL GATE', leak: 'FUEL LEAK' }[C.why] || (C.hp < C.max * 0.35 ? 'NEEDS REPAIR' : 'HAULER');
-    dkText(txt, x, y, hot ? 23 : 18, hot || C.why ? (Math.sin(t * 8) > 0 ? '#ff7a4a' : '#ffd0b0') : '#ffe2a0'); if (C.st === 'roll') dkBar(x, y + 7, 92, hot ? C.burn / C.burnMax : C.hp / C.max, hot || C.hp < C.max * 0.35 ? '#ff4a2a' : '#ffb21e');
+    if (txt !== 'HAULER') /* the marker already names it (objPoints) */ dkText(txt, x, y, hot ? 23 : 18, hot || C.why ? (Math.sin(t * 8) > 0 ? '#ff7a4a' : '#ffd0b0') : '#ffe2a0'); if (C.st === 'roll') dkBar(x, y + 7, 92, hot ? C.burn / C.burnMax : C.hp / C.max, hot || C.hp < C.max * 0.35 ? '#ff4a2a' : '#ffb21e');
   }
   for (const q of C.stops) {
     if (q.done || C.st !== 'roll') continue;
