@@ -6,7 +6,7 @@ const src = await readFile(new URL('../js/11-main.js', import.meta.url), 'utf8')
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
 
 // ---- steps per frame
-const { stepsDue, STEP } = new Function(cut('const STEP = 1 / 60;', 'let stepDebt') + cut('function stepsDue', '/* Displays faster') + 'return { stepsDue, STEP };')();
+const { stepsDue, STEP } = new Function(cut('const STEP = 1 / 60;', 'let stepDebt') + cut('function stepsDue', '// Single simulation') + 'return { stepsDue, STEP };')();
 function play(hz, secs, { start = 0, jitter = 0, spike = 0 } = {}) { // frame times rounded to 0.1 ms, as Chrome gives them
   let debt = start, last = 0, steps = 0, real = 0; const per = [];
   for (let i = 1; i <= secs * hz; i++) {
