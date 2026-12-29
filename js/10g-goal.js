@@ -71,7 +71,7 @@ function goalPin(id) {
   if (id && !goalCost(id)) return false;
   SAVE.goal = id && SAVE.goal !== id ? id : null; saveGame();
   AU.init(); AU.play(SAVE.goal ? 'lock' : 'beep', 1);
-  if (typeof TERM !== 'undefined' && $('shipTerm')) { TERM.toast(SAVE.goal ? 'GOAL SET · ' + goalName(id).toUpperCase() : 'GOAL CLEARED'); TERM.chrome(); goalPinSync(); }
+  if (typeof TERM !== 'undefined' && $('shipTerm')) { TERM.toast(SAVE.goal ? 'GOAL SET · ' + goalName(id).toUpperCase() : 'GOAL CLEARED'); TERM.chrome(); goalPinSync(); if (typeof prepPinSync === 'function') prepPinSync(); }
   return !!SAVE.goal;
 }
 /* opens an item in the terminal that sells it, with it picked and focused */

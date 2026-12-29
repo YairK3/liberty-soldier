@@ -80,8 +80,9 @@ function prepCaps(id) { // a stratagem, a gun or a throwable id → { pen, crowd
   if (c && TURRET_DEF[c.pod]) return { sentry: { pen: 2, crowd: 2, air: 2, deny: 3 }, mortar: { pen: 4, crowd: 3, deny: 3 }, rsentry: { pen: 4, crowd: 1, deny: 2, heavy: 3 } }[c.pod] || { deny: 2 };
   if (c && EMP_DEF[c.pod]) { const e = EMP_DEF[c.pod]; return e.kind === 'gun' ? { pen: e.pen, crowd: 3, air: 2, deny: 2 } : { pen: 5, crowd: 1, holes: 2, deny: 2, heavy: 3 }; }
   if (c && TOWER_DEF[c.pod]) return { pen: TOWER_DEF[c.pod].pen, crowd: 3, air: 2, deny: 3 };
+  if (c && c.caps) return c.caps; // new gear can state its own points
   const w = WEAPONS[c ? c.pod : id];
-  return w ? prepGun(w) : {};
+  return w ? prepGun(w) : c && c.cat === 'strike' ? { pen: 3, crowd: 2, holes: 1 } : c && c.cat === 'defense' ? { pen: 2, crowd: 1, deny: 2 } : {};
 }
 /* the planet's demands: { rows: { k: need }, front: the toughest front plate's unit, ... } */
 function prepThreats(w, level, di) {
@@ -225,24 +226,22 @@ function prepSaw(id) { // looked at: the mark goes when you move on to another c
   }
   PREP.look = id;
 }
-const prepFrac = c => { const s = SAVE.samples, need = c.c + (c.r || 0) * 3; return need ? (Math.min(s.c, c.c) + Math.min(s.r, c.r || 0) * 3) / need : 1; }; // a rare sample weighs three
-function prepPinned(id) { const g = typeof goalGet === 'function' && goalGet(); return !!g && g.id === id && !!g.pinned; }
+const prepFrac = c => { const b = SAVE.samples, need = goalWorth(c); return need ? goalWorth({ c: Math.min(b.c, c.c || 0), r: Math.min(b.r, c.r || 0) }) / need : 1; };
+const prepPinned = id => SAVE.goal === id;
 /* owned first in their usual order, then locked ones from the one you are closest to paying for */
 function prepOrder(list) {
-  return list.map((c, i) => ({ c, i, lock: loCost(c.id) })).sort((a, b) => !a.lock !== !b.lock ? (a.lock ? 1 : -1) : a.lock ? prepFrac(b.lock) - prepFrac(a.lock) || a.lock.c + 3 * (a.lock.r || 0) - b.lock.c - 3 * (b.lock.r || 0) || a.i - b.i : a.i - b.i).map(x => x.c);
+  return list.map((c, i) => ({ c, i, lock: loCost(c.id) })).sort((a, b) => !a.lock !== !b.lock ? (a.lock ? 1 : -1) : a.lock ? prepFrac(b.lock) - prepFrac(a.lock) || goalWorth(a.lock) - goalWorth(b.lock) || a.i - b.i : a.i - b.i).map(x => x.c);
 }
 function prepCardExtra(id, cost) { // corner marks and the saving bar of a card
-  if (cost) return '<i class="slo-prog" style="--f:' + prepFrac(cost).toFixed(3) + '"></i>' + (prepPinned(id) ? '<i class="slo-pin" title="Your goal">' + PREP_PIN + '</i>' : '');
+  if (cost) return '<i class="slo-prog" style="--f:' + prepFrac(cost).toFixed(3) + '"></i>' + (prepPinned(id) ? '<i class="slo-pin" title="Your goal">' + GOAL_PIN + '</i>' : '');
   return prepNew(id) ? '<i class="slo-new">NEW</i>' : LO.slots.includes(id) || BOOSTERS[id] ? '' : prepLifts(id).length ? '<i class="slo-fit" title="Closes a gap on this planet"></i>' : '';
 }
-const PREP_PIN = '<svg viewBox="0 0 12 12"><path d="M4 0h4v1L7.500 5 10 7v1H6.700L6 12l-.700-4H2V7l2.500-2L4 1z"/></svg>';
-function prepPinHtml(id) { // beside UNLOCK in the info column
-  if (typeof goalPin !== 'function') return '';
-  const on = prepPinned(id); return '<button class="t-btn slate slo-pinb' + (on ? ' on' : '') + '" id="loPin" data-pin="' + id + '" data-tip="' + (on ? 'This is your goal' : 'Save up for this: shows your progress in the menus and after missions') + '" aria-label="Set as goal">' + PREP_PIN + TERM.kc('G') + '</button>';
-}
-function prepPin(id) {
-  if (typeof goalPin !== 'function' || !id || !UNLOCK_COST[id] || isUnlocked(id)) return false;
-  AU.init(); AU.play('lock', 1); goalPin(id); saveGame(); loRefresh(); loInfo(true); return true;
+const prepPinHtml = id => goalPinBtn(id, 'slo-pinb'); // beside UNLOCK in the info column (10g-goal: X, or a click)
+function prepPinSync() { if (LO.root && LO.root.querySelector('.slo-card')) loRefresh(); } // the pin marks on the cards (called by goalPin)
+function prepPin() { // X: the card you are looking at
+  const f = LO.hover || LO.focus || '', id = /^b:/.test(f) ? f.slice(2) : (loShown() || {}).id;
+  if (!id || !goalCost(id)) return false;
+  goalPin(id); return true;
 }
 
 /* ---------- MISSION PREP: objectives ---------- */
@@ -356,11 +355,11 @@ function prepStakeHtml() {
   const w = G.world, m = prepMedals(w), best = !G.daily && SAVE.medals && SAVE.medals[SAVE.level], rank = { bronze: 1, silver: 2, gold: 3 };
   const row = (k, txt) => '<li class="' + k + (best && rank[best] >= rank[k] ? ' won' : '') + '"><i></i><b>' + k.toUpperCase() + '</b><span>' + txt + '</span></li>';
   const W = warState(), P = warPlanets(W.s), i = warIndexOf(SAVE.level), open = i >= 0 && warStateOf(W, P, i) !== 'liberated';
-  const g = typeof goalGet === 'function' ? goalGet() : null;
+  let sc = 0, sr = 0; for (const q of w.samples) if (q.rare) sr++; else sc++;
   return '<div class="t-panel slo-kit ps">' + TERM.div('At stake', best ? 'Best: ' + best : 'No medal yet') +
     '<ul class="ps-m">' + row('gold', 'No deaths, under ' + fmtTime(m.gold)) + row('silver', '2 deaths at most, under ' + fmtTime(m.silver)) + row('bronze', 'Get out alive') + '</ul>' +
     (i >= 0 ? '<p class="ps-w' + (open ? ' on' : '') + '">' + warStepText(W, P, i) + '</p>' : '') +
-    (g ? '<button class="ps-g" id="prepGoal" data-nav data-tip="' + (g.ready ? 'You can afford it. Go and get it' : 'What you are saving for') + '"><span>' + (g.ready ? 'Ready to buy' : 'Saving for') + '</span><b>' + g.name + '</b><em style="--f:' + clamp(g.frac || 0, 0, 1) + '"></em></button>' : '') + '</div>';
+    '<p class="ps-s" data-tip="Pick them up and get out alive to bank them. Caches and sites hold more"><span>Samples on the ground</span><b>' + sc + TERM.glyph('sample-c') + (sr ? sr + TERM.glyph('sample-r') : '') + '</b></p></div>';
 }
 function prepStoryHtml() { // one line of the campaign's story, under the planet
   const w = G.world, s = w.faction === MACH_ID ? titheIntel(w.level) : storyIntel(), m = /^([^:]+): "(.*)"$/.exec(s) || ['', '', s];
@@ -378,5 +377,4 @@ function bindPrepMission(el) {
   const light = k => { for (const m of el.querySelectorAll('[data-mk]')) m.classList.toggle('hl', !!k && k !== '?' && m.dataset.mk === k); if (map) map.classList.toggle('dimmed', !!k && k !== '?' && !!map.querySelector('.hl')); };
   const over = e => { const t = e.target.closest && e.target.closest('[data-mk]'); light(t ? t.dataset.mk : ''); };
   el.addEventListener('mouseover', over); el.addEventListener('focusin', over); el.addEventListener('mouseleave', () => light(''));
-  const gb = $('prepGoal'); if (gb) gb.onclick = () => { const g = goalGet(); if (g && g.open) { AU.init(); AU.play('beep', 1); g.open(); } };
 }

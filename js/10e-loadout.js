@@ -338,8 +338,7 @@ function loTryBuy(id) {
   if (!loAfford(cost)) { AU.play('err'); TERM.shake($('loBuy')); TERM.shake(card); TERM.toast('Not enough samples', true); return false; }
   const onBtn = document.activeElement && document.activeElement.id === 'loBuy'; // the info column is redrawn: keyboard focus goes back to the card
   loBuy(id); AU.play('pickup'); LO.focus = id;
-  TERM.chrome(true); TERM.toast(CALLIN_BY_ID[id].name + ' unlocked');
-  loRefresh(); TERM.flash(card, true);
+  loRefresh(); buyMoment({ stage: $('loPrev').parentElement, id, name: CALLIN_BY_ID[id].name, stamp: 'UNLOCKED', cost }); TERM.flash(card, true);
   if (onBtn && card) card.focus({ preventScroll: true });
   return true;
 }
@@ -393,7 +392,6 @@ function bindLoadoutSquad(root) {
     else if (buy) loTryBuy(buy.dataset.buy);
     else if (e.target.closest('#loSuggest')) prepSuggestToggle();
     else if (e.target.closest('#loPresets')) prepPresets();
-    else if (e.target.closest('#loPin')) prepPin(e.target.closest('#loPin').dataset.pin);
     else if (e.target.closest('#playBtn')) loConfirm();
   };
   el.oncontextmenu = e => { const slot = e.target.closest('.slo-slot'); if (slot) { e.preventDefault(); loClear(+slot.dataset.slot); } }; // loClear skips an empty slot
@@ -539,8 +537,7 @@ function loBoostBuy(id) {
   SAVE.samples.c -= cost.c || 0; SAVE.samples.r -= cost.r || 0;
   if (!SAVE.unlocked.includes(id)) { SAVE.unlocked.push(id); (SAVE.loSeen || (SAVE.loSeen = [])).push(id); }
   SAVE.booster = id; saveGame(); AU.play('pickup'); LO.focus = 'b:' + id;
-  TERM.chrome(true); TERM.toast(BOOSTERS[id].name + ' unlocked and equipped');
-  loRefresh(); loBoostLegacySync(); TERM.flash(card, true); TERM.flash(LO.root.querySelector('.slo-bslot'));
+  loRefresh(); buyMoment({ stage: $('loPrev').parentElement, id, name: BOOSTERS[id].name, stamp: 'UNLOCKED', cost }); loBoostLegacySync(); TERM.flash(card, true); TERM.flash(LO.root.querySelector('.slo-bslot'));
   if (refocus && card) card.focus({ preventScroll: true });
   return true;
 }
@@ -691,7 +688,7 @@ TERM.add('loadout', {
     if (tab !== 'squad' || !LO.root) return false;
     if (k === 'KeyR') { if (!e.repeat) prepSuggestToggle(); return true; }
     if (k === 'KeyP') { prepPresets(); return true; }
-    if (k === 'KeyG') return prepPin(/^b:/.test(LO.hover || LO.focus || '') ? (LO.hover || LO.focus).slice(2) : (loShown() || {}).id);
+    if (k === 'KeyX') return !e.repeat && prepPin();
     if (k === 'Enter' && e.repeat) return true; // a held Enter would toggle the focused card on every repeat
     const nav = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }[k];
     if (nav) return loNav(nav[0], nav[1]);

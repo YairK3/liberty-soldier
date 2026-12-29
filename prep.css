@@ -76,10 +76,8 @@
 .ps-m i { flex: none; width: 11px; height: 11px; border: 2px solid var(--m); border-radius: 50%; } .ps-m .won i { background: var(--m); box-shadow: 0 0 8px color-mix(in srgb, var(--m) 60%, transparent); }
 .ps-m b { flex: none; width: 54px; font: 700 13px/1 var(--font-head); letter-spacing: .08em; color: var(--m); }
 .ps-w { margin: 4px 0 0; padding-top: 8px; border-top: 1px solid rgba(148,163,184,.12); font: 500 14px/1.25 var(--font-head); color: var(--pt); } .ps-w.on { color: var(--accent-owned-hi); }
-.ps-g { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; align-items: baseline; width: 100%; padding: 7px 9px; border: 1px solid var(--border-hairline); background: rgba(9,11,15,.5); color: var(--text-primary); text-align: left; cursor: pointer; }
-.ps-g:hover { border-color: var(--accent-amber); }
-.ps-g span { font: 600 13px/1 var(--font-head); color: var(--pt); } .ps-g b { font: 700 14px/1 var(--font-head); letter-spacing: .04em; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ps-g em { grid-column: 1 / 3; height: 3px; background: linear-gradient(90deg, var(--accent-amber) calc(var(--f) * 100%), rgba(148,163,184,.2) 0); }
+.ps-s { display: flex; align-items: center; justify-content: space-between; margin: 7px 0 0; padding-top: 8px; border-top: 1px solid rgba(148,163,184,.12); font: 500 14px/1.2 var(--font-head); color: var(--pt); }
+.ps-s b { display: inline-flex; align-items: center; gap: 4px; font: 700 14px/1 var(--font-mono); color: var(--text-primary); } .ps-s .t-g { width: 12px; height: 12px; } .ps-s .t-g + .t-g { margin-left: 4px; }
 .slo-dk .slo-confirm { position: sticky; bottom: 0; z-index: 3; } /* never scrolls out of view */
 .ps-q { margin: 12px 0 0; padding: 10px 4px 0; border-top: 1px solid var(--border-hairline); text-align: left; }
 .ps-q cite { font: normal 700 12px/1 var(--font-head); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-amber); }
@@ -115,7 +113,7 @@
 .slo-btag, .slo-bnote { font-size: 11px; } .slo-sh b { color: var(--pt); } .slo-cat > b small { font-size: 11px; color: var(--pt); }
 .slo-go-t small { font-size: 11px; letter-spacing: .1em; } .slo-go-s { color: var(--pt); }
 .slo .t-tb p { color: #c6cfde; }
-.slo-pinb.t-btn { flex: none; min-width: 0; width: auto; height: 40px; padding: 0 10px; gap: 7px; } .slo-pinb svg { width: 15px; height: 15px; fill: currentColor; } .slo-pinb.on { color: var(--accent-amber); border-color: var(--accent-amber); }
+.slo-buy .slo-pinb.t-btn { flex: none; min-width: 0; height: 40px; padding: 0 10px; gap: 8px; } .slo-pinb.t-btn b { font-size: 0; gap: 0; } .slo-pinb b svg { width: 16px; height: 16px; }
 
 /* ---------- small and large windows ---------- */
 @media (min-height: 1000px) { .slo-prep { grid-template-columns: 280px minmax(0, 1fr) 350px; } .po.main { padding-block: 15px; } .pc { padding-block: 9px; } .pf b { font-size: 13px; } }
