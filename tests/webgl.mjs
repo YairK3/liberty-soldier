@@ -77,6 +77,33 @@ try {
     el.value = 'GPU'; el.dispatchEvent(new Event('input', { bubbles: true })); r.back = localStorage.getItem('liberty.renderer'); document.getElementById('graphics').close(); return r; });
   assert.deepEqual([row.v0, row.stored, row.still, row.back], ['GPU', 'canvas', true, 'gpu']); assert.match(row.label, /restart/i);
   console.log('ok   Renderer setting');
+  // painted sheets as BC7 (js/08y-texpack.js): on a software renderer only with ?texpack
+  assert.equal(await gl.evaluate(() => GLX.texpack), false, 'no packing on a software renderer');
+  const tp = await fx.open('?webgl&view=25d&texpack'); quiet(tp);
+  const pk = await tp.evaluate(async () => {
+    const sheet = async (w, h, name) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); // cells on clear ground: gradients, thin outlines, soft edges
+      for (let y = 8; y < h - 60; y += 64) for (let x = 8; x < w - 60; x += 64) { const q = g.createRadialGradient(x + 20, y + 18, 2, x + 24, y + 24, 24), k = (x * 7 + y * 3) % 360; q.addColorStop(0, `hsl(${k},60%,75%)`); q.addColorStop(0.9, `hsl(${k},50%,20%)`); q.addColorStop(1, `hsla(${k},50%,20%,0)`); g.fillStyle = q; g.fillRect(x, y, 48, 48); g.strokeStyle = '#e8d9b0'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + 4, y + 44); g.lineTo(x + 40, y + 6); g.stroke(); }
+      g.fillStyle = '#c83'; g.fillRect(w - 9, h - 9, 9, 9); const b = await createImageBitmap(c); b.naturalWidth = w; b.naturalHeight = h; b.__pn = name; return b; };
+    const W = Math.min(500, cv.width), H = Math.min(380, cv.height), shot = im => { GLX.begin(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#667'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(im, im.width - W, im.height - H, W, H, 0, 0, W, H); ctx.drawImage(im, 0, 0, im.width, im.height, 0, 0, 120, 90); ctx.fillStyle = ctx.createPattern(im, 'repeat'); return GLX.pixels(0, 0, W, H); };
+    const diff = (a, b) => { let s = 0, far = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); s += d; if (d > 32) far++; } return [s / a.length, far / a.length * 100]; };
+    const until = async f => { const t = performance.now(); while (!f() && performance.now() - t < 60000) await new Promise(r => setTimeout(r, 20)); return f(); };
+    clearTimeout(ART25.timer); ART25.w = G.world; ART25.names = null; ART25.run++; for (const im of Object.values(PAINT.img)) GLX.free(im); // the mission's own sheets would stand in front of these in the queue for minutes
+    await until(() => !GLX.packWait()); G.state = 'play'; const r = {}, a = await sheet(517, 390, 'test-a'), n = await sheet(516, 388, 'test-n'), big = await sheet(1500, 1100, 'test-b'), out = { on: GLX.texpack };
+    const m0 = GLX.texBytes; const raw = shot(a), m1 = GLX.texBytes; out.early = GLX.isPacked(a); GLX.warm(n); out.shape = GLX.packWait() < 2 * 516 * 390 * 4 * 1.34 - 1e5;
+    const seen = []; GLX.warm(big); for (let i = 0; i < 3; i++) seen.push(diff(raw, shot(a))[0]); // drawable while it is being packed
+    out.during = Math.max(...seen); out.done = await until(() => GLX.isPacked(a)); out.diff = diff(raw, shot(a)); out.err = GLX.gl.getError();
+    GLX.free(big); out.left = GLX.packWait(); GLX.free(n); GLX.free(a); out.leak = GLX.texBytes - m0; out.raw = m1 - m0;
+    GLX.warm(a); await until(() => GLX.isPacked(a)); const m2 = GLX.texBytes; GLX.free(a); out.bc = m2 - GLX.texBytes;
+    // a context lost halfway through: packed again from the image
+    GLX.warm(big); const base = GLX.texBytes; GLX.begin(); const ext = GLX.gl.getExtension('WEBGL_lose_context'); ext.loseContext(); await new Promise(r => setTimeout(r, 60)); ext.restoreContext(); await until(() => !GLX.lost); out.lostWait = GLX.packWait();
+    const back = shot(a); out.lost = diff(raw, back); out.again = await until(() => GLX.isPacked(a)); out.lost2 = diff(raw, shot(a)); return out;
+  });
+  assert.ok(pk.on && !pk.early && pk.done && pk.again, 'a sheet is packed, also after a lost context ' + JSON.stringify(pk));
+  assert.ok(pk.during < 0.01 && pk.diff[0] < 1 && pk.diff[1] < 0.1 && pk.lost[0] < 0.01 && pk.lost2[0] < 1, 'it looks the same before, while and after ' + JSON.stringify(pk));
+  assert.ok(pk.err === 0 && pk.shape && pk.left === 0 && pk.lostWait === 0 && Math.abs(pk.leak) < 1, 'shape data stays as it is, and nothing is left over ' + JSON.stringify(pk));
+  assert.ok(pk.raw / pk.bc > 3.9, 'a quarter of the memory ' + JSON.stringify(pk));
+  await tp.close(); const rt = await fx.open('?webgl&view=25d&texpack&rawtex'); assert.equal(await rt.evaluate(() => GLX.texpack), false, '?rawtex turns packing off'); await rt.close();
+  console.log('ok   BC7 sheets: ' + (pk.raw / pk.bc).toFixed(1) + 'x smaller, mean diff ' + pk.diff[0].toFixed(2));
   assert.deepEqual(fx.errors, []);
   console.log('\nWebGL renderer: all checks passed');
 } finally { await fx.browser.close(); }

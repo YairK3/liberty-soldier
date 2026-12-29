@@ -45,7 +45,7 @@ function sw25Rect(nm, j, cols, C, x0, y0, S, cut) { // source and target rectang
   R[0] = r[o]; R[1] = r[o + 1]; R[2] = r[o + 2]; R[3] = h; R[4] = x0 + r[o + 4] * k; R[5] = y0 + r[o + 5] * k; R[6] = r[o + 2] * k; R[7] = h * k; return true;
 }
 function sw25Put(g, im, nm, j, cols, C, x0, y0, S, cut) { const R = SW25R; if (sw25Rect(nm, j, cols, C, x0, y0, S, cut)) g.drawImage(im, R[0], R[1], R[2], R[3], R[4], R[5], R[6], R[7]); }
-function sw25PutSil(g, key, im, nm, j, cols, C, x0, y0, S) { const R = SW25R; if (sw25Rect(nm, j, cols, C, x0, y0, S)) g.drawImage(pSilCell(key + j, im, R[0], R[1], R[2], R[3]), R[4], R[5], R[6], R[7]); } // its white silhouette (hurt flash)
+function sw25PutSil(g, key, im, nm, j, cols, C, x0, y0, S) { const R = SW25R; if (sw25Rect(nm, j, cols, C, x0, y0, S)) pSilPut(g, g.gl ? key : key + j, im, R[0], R[1], R[2], R[3], R[4], R[5], R[6], R[7]); } // its white silhouette (hurt flash)
 function sw25PutShape(g, nm, j, cols, C, x0, y0, S, h) { const R = SW25R, im = pimg(nm); if (im && sw25Rect(nm, j, cols, C, x0, y0, S)) lit25Shape(g, im, R[0], R[1], R[2], R[3], R[4], R[5], R[6], R[7], h); } // its shape for the light pass, h = height of what the sheet calls 0
 const sw25Lit = () => typeof lit25Shape === 'function' && LIT25.on;
 const SW25N = {}; // atlas names per type, so nothing is concatenated per bug per frame
@@ -103,7 +103,7 @@ function sw25Pose(a, T, R, ox, oy, oz, mode, s) {
       if (S.cut) { const off = moving ? (swing ? -1 : 1 - 2 * c / T.duty) * A : 0; F[o] = rx + S.dx * off; F[o + 1] = ry + S.dy * off; F[o + 4] = -1; F[o + 5] = 0; }
       if (F[o + 4] < 0) { // planted: is it time to lift?
         if (!swing) F[o + 5] = 0;
-        const ex = F[o] - rx, ey = F[o + 1] - ry, hd = Math.hypot(F[o] - hx, F[o + 1] - hy, hz), far = hd > dm || hd < Math.abs(l1 - l2) * 1.15; // out of reach, or folded up under the body
+        const ex = F[o] - rx, ey = F[o + 1] - ry, hd = Math.sqrt((F[o] - hx) * (F[o] - hx) + (F[o + 1] - hy) * (F[o + 1] - hy) + hz * hz), far = hd > dm || hd < Math.abs(l1 - l2) * 1.15; // out of reach, or folded up under the body
         let go = 0; if (moving && swing && !F[o + 5]) go = 1; else if (far && oz < 0.3 * R) go = 2; else if (!moving && up < 2 && ex * ex + ey * ey > 0.05 * R * R) go = 2;
         if (go) { F[o + 2] = F[o]; F[o + 3] = F[o + 1]; F[o + 4] = 0; F[o + 5] = 1; F[o + 6] = go; up++; }
       }
@@ -111,16 +111,16 @@ function sw25Pose(a, T, R, ox, oy, oz, mode, s) {
         let v = F[o + 4] + dt * (F[o + 6] === 2 ? 1 : 0.35) * (R > 40 ? 2.4 : 6);
         if (moving && F[o + 6] === 1) v = swing ? Math.max(v, (c - T.duty) / (1 - T.duty)) : 1; else if (F[o + 6] === 1) F[o + 6] = 2;
         if (v >= 1) { // land, never farther out than the leg reaches (it would touch down short and then slide to the spot)
-          const ax = tx - hx, ay = ty - hy, w = Math.min(1, Math.sqrt(Math.max(0, dm * dm - hz * hz)) * 0.998 / (Math.hypot(ax, ay) || 1)); F[o] = hx + ax * w; F[o + 1] = hy + ay * w; F[o + 4] = -1; }
+          const ax = tx - hx, ay = ty - hy, w = Math.min(1, Math.sqrt(Math.max(0, dm * dm - hz * hz)) * 0.998 / (Math.sqrt(ax * ax + ay * ay) || 1)); F[o] = hx + ax * w; F[o + 1] = hy + ay * w; F[o + 4] = -1; }
         else { const q = v * v * (3 - 2 * v); F[o] = F[o + 2] + (tx - F[o + 2]) * q; F[o + 1] = F[o + 3] + (ty - F[o + 3]) * q; F[o + 4] = v; fz = Math.sin(Math.pow(v, 0.85) * Math.PI) * LZ; }
       }
       fx = F[o]; fy = F[o + 1];
     }
     // two bones: constant lengths, bent in a plane that stands up from the hip-foot line and leans by T.lean
     let dx = fx - hx, dy = fy - hy, dz = fz - hz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
-    if (d > dm) { const g = Math.hypot(dx, dy) || 1, w = Math.sqrt(Math.max(0, dm * dm - dz * dz)) / g; dx *= w; dy *= w; d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; if (d > dm) { dz *= dm / d; d = dm; } } // out of reach: the foot is dragged along the ground
+    if (d > dm) { const g = Math.sqrt(dx * dx + dy * dy) || 1, w = Math.sqrt(Math.max(0, dm * dm - dz * dz)) / g; dx *= w; dy *= w; d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; if (d > dm) { dz *= dm / d; d = dm; } } // out of reach: the foot is dragged along the ground
     const mn = Math.abs(l1 - l2) * 1.02 + 1e-4;
-    if (d < mn && Math.abs(dz) < mn) { const g = Math.hypot(dx, dy) || 1, w = Math.sqrt(mn * mn - dz * dz) / g; dx *= w; dy *= w; d = mn; } // too close to fold: a foot in the air swings out round the hip
+    if (d < mn && Math.abs(dz) < mn) { const g = Math.sqrt(dx * dx + dy * dy) || 1, w = Math.sqrt(mn * mn - dz * dz) / g; dx *= w; dy *= w; d = mn; } // too close to fold: a foot in the air swings out round the hip
     const dd = d < mn ? mn : d, ux = dx / d, uy = dy / d, uz = dz / d;
     const al = (l1 * l1 + dd * dd - l2 * l2) / (2 * dd), ac = Math.sqrt(Math.max(0, l1 * l1 - al * al)), nl = Math.sqrt(Math.max(1e-6, 1 - uz * uz)), le = T.lean[i], cl = Math.cos(le) * ac, sl = Math.sin(le) * ac;
     const nx = -uz * ux / nl, ny = -uz * uy / nl; // n = up made perpendicular to the leg; b = u x n is level
@@ -128,7 +128,7 @@ function sw25Pose(a, T, R, ox, oy, oz, mode, s) {
     P[p + 3] = hx + ux * al + nx * cl + (uy / nl) * sl; P[p + 4] = hy + uy * al + ny * cl - (ux / nl) * sl; P[p + 5] = hz + uz * al + nl * cl;
     P[p + 6] = hx + dx; P[p + 7] = hy + dy; P[p + 8] = hz + dz;
     // depth: how far toward the camera the leg points at rest
-    const wx = T.fx[k] - T.hx[k], wy = side * (T.fy[k] - T.hy[k]); SW25K[i] = (sh * wx + ch * wy) / Math.hypot(wx, wy);
+    const wx = T.fx[k] - T.hx[k], wy = side * (T.fy[k] - T.hy[k]); SW25K[i] = (sh * wx + ch * wy) / Math.sqrt(wx * wx + wy * wy);
   }
   S.cut = false;
   for (let i = 0; i < 6; i++) { let n = i; while (n > 0 && SW25K[SW25O[n - 1]] > SW25K[i]) { SW25O[n] = SW25O[n - 1]; n--; } SW25O[n] = i; }
@@ -136,9 +136,9 @@ function sw25Pose(a, T, R, ox, oy, oz, mode, s) {
 }
 function sw25LegOne(g, T, i) {
   const P = SW25P, p = i * 9, th = T.wk[i >> 1], near = SW25K[i] >= 0.2;
-  if (near) sw25Leg(g, T.legs, 0, P[p], P[p + 1], P[p + 2], P[p + 3], P[p + 4], P[p + 5], th);
-  sw25Leg(g, T.legs, 1, P[p + 3], P[p + 4], P[p + 5], P[p + 6], P[p + 7], P[p + 8], th);
-  if (!near) sw25Leg(g, T.legs, 0, P[p], P[p + 1], P[p + 2], P[p + 3], P[p + 4], P[p + 5], th);
+  if (near) sw25Leg(g, T.legs, 0, P, p, th);
+  sw25Leg(g, T.legs, 1, P, p + 3, th);
+  if (!near) sw25Leg(g, T.legs, 0, P, p, th);
 }
 /* one atlas cell with its ground point at the drawing-frame point (x, y); cut = drawing-frame distance below that point where
    the sprite is cut off (a bug climbing out of the ground), null = whole */
@@ -208,7 +208,7 @@ function sw25Draw(g, a, jo, shade) { // shade: only the ground shadows (drawn fo
   const hz = Math.max(0, oz), sx = gx + hz * SW25SUN[0], syy = p25y(gy + hz * SW25SUN[1], 0), sa = (leap ? 0.65 : 1) * s;
   if (L.s) { const im = pimg(N.s), W = L.s.w * R; if (S.jp >= 0) { g.globalAlpha = ga0 * sa * (1 - S.k); sw25Cell(g, im, L.s, S.jp, 8, W, sx, syy, null, null); } g.globalAlpha = ga0 * sa * (S.jp >= 0 ? S.k : 1); sw25Cell(g, im, L.s, S.j, 8, W, sx, syy, null, null); }
   g.globalAlpha = ga0 * (s < 1 ? s : 1); const P = SW25P;
-  if (!far && typeof sw25LegShadow === 'function') for (let i = 0; i < 54; i += 9) { const th = T.wk[i / 18 | 0]; sw25LegShadow(g, P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4], P[i + 5], th, T.legs, 0); sw25LegShadow(g, P[i + 3], P[i + 4], P[i + 5], P[i + 6], P[i + 7], P[i + 8], th, T.legs, 1); }
+  if (!far && typeof sw25LegShadow === 'function') for (let i = 0; i < 54; i += 9) { const th = T.wk[i / 18 | 0]; sw25LegShadow(g, P, i, th); sw25LegShadow(g, P, i + 3, th); }
   g.globalAlpha = ga0; S.dt = 0; /* the body pass of this frame poses the same legs again without moving on */ return true; }
   const O = SW25O, near = SW25Q.near; g.globalAlpha = ga0 * (s < 1 ? s : 1);
   SW25NH.on = s === 1 && ga0 > 0.4 && typeof lit25Shape === 'function' && LIT25.on; // whole and not cloaked: its shape goes along, in the same order as the colour

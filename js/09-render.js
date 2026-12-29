@@ -16,18 +16,18 @@ const GPU = !!ctx.gl; // the game canvas is a GLX context
 const GLWARM = { key: '', names: null, q: [], dirty: false, tries: 0, timer: 0 };
 function glWarmStart(w) { // from startMission
   if (!GPU) return;
-  glWarmSave();
-  GLWARM.key = paintBiomeOf(w) + '|' + (w.faction || 'bugs') + (V25.on ? '|25d' : '');
+  glWarmSave(); if (V25.on) { GLWARM.names = null; GLWARM.q.length = 0; return; } // 08i-art25 does this in 2.5D
+  GLWARM.key = paintBiomeOf(w) + '|' + (w.faction || 'bugs');
   let all = {}; try { all = JSON.parse(localStorage.getItem('liberty.glwarm') || '{}') || {}; } catch (e) { all = {}; }
   GLWARM.names = new Set(Array.isArray(all[GLWARM.key]) ? all[GLWARM.key].filter(n => typeof n === 'string') : []);
   GLWARM.q = [...GLWARM.names]; GLWARM.dirty = false; GLWARM.tries = 0;
   if (!GLWARM.timer) { GLWARM.timer = setInterval(glWarmStep, 40); GLX.onUpload = src => { const n = src.__pn; if (n && GLWARM.names && !GLWARM.names.has(n)) { GLWARM.names.add(n); GLWARM.dirty = true; } }; addEventListener('pagehide', glWarmSave); }
 }
 function glWarmStep() {
+  if (GLX.packWait() > 200 * 1048576) return; // let the encoder catch up, so loading never holds all sheets unpacked at once
   const q = GLWARM.q;
   for (let i = 0; i < 6 && q.length; i++) {
     const n = q.shift(), k = n.indexOf('~'), base = k < 0 ? n : n.slice(0, k);
-    if (V25.on && ART25.OWN.test(base) && ART25.names && !ART25.names.has(base)) continue; // another mission's
     pimg(base); const im = PAINT.img[base];
     if (!im || im.bad) continue;
     let src = !im.ok ? null : k < 0 ? im.bm || im : n.endsWith('~m') ? im.mip : im.scenery;

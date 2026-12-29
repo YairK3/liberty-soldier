@@ -12,8 +12,9 @@ function swFiles(biome) {
   return f;
 }
 const PBX = { wing: 256, wingW: 1.1, wingRoot: [0.3364, 0.0455], shield: 192, shieldW: 3.6, mound: 256, moundW: 3, moundG: 128, bile: 256 };
-function swOk(t) { const L = SWL.types[t]; return !!(L && SWT[t] && paintOn() && pimg('sw-' + t + '-f') && pimg('sw-' + t + '-x') && (!L.r || pimg('sw-' + t + '-r')) && pimg('sw-legs-' + SWT[t].legs)); }
-function pBugOk(t) { return swOk(t); } // 08-fx: painted bugs carry their own glow
+const SWNM = {}; // names per type: asked for every bug, every frame
+function swOk(t) { const L = SWL.types[t]; if (!(L && SWT[t] && paintOn())) return false; const n = SWNM[t] || (SWNM[t] = ['sw-' + t + '-f', 'sw-' + t + '-x', L.r ? 'sw-' + t + '-r' : null, 'sw-legs-' + SWT[t].legs]); return !!(pimg(n[0]) && pimg(n[1]) && (!n[2] || pimg(n[2])) && pimg(n[3])); }
+function pBugOk(t) { return (P25.on && (t === 'flyer' ? pimg('sw25-flyer25') : sw25Ok(t))) || swOk(t); } // 08-fx: painted bugs carry their own glow
 function pSilCell(key, im, sx, sy, c, h) { // white silhouette of one atlas cell, for the hurt flash (cached, bounded)
   if (!h) h = c; const cache = PAINT.sil;
   let s = cache.get(key);
@@ -26,6 +27,11 @@ function pSilCell(key, im, sx, sy, c, h) { // white silhouette of one atlas cell
   g.drawImage(im, sx, sy, c, h, 0, 0, c, h); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c, h);
   cache.set(key, s); PAINT.silPixels += c * h;
   return s;
+}
+/* draw that silhouette. On the GPU renderer it is the atlas itself drawn as an outline (GLX.flat): no canvas to build and upload in the middle of a fight.
+   Tilted view only: its edge pixels are filtered a hair differently, and top-down keeps its exact picture */
+function pSilPut(g, key, im, sx, sy, c, h, dx, dy, dw, dh) {
+  if (g.gl && V25.on) g.drawImage(im.__flat || (im.__flat = GLX.flat(im, 255, 255, 255)), sx, sy, c, h, dx, dy, dw, dh); else g.drawImage(pSilCell(key, im, sx, sy, c, h), dx, dy, dw, dh);
 }
 /* ---------- legs ---------- */
 /* draws the pose in SWP into g (the bug's own frame: +x = facing). `ang` is the bug's world angle (it picks the lit cells). */
@@ -67,7 +73,7 @@ function swCell(im, L, R, wang, key, fl, add) {
   ctx.rotate(-j / 32 * TAU);
   ucCrop(im, C); ucCell(ctx, im, j, sx, sy, C, -S / 2, -S / 2, S, S);
   if (add > 0) { const go = ctx.globalCompositeOperation, ga = ctx.globalAlpha; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * add; ucCell(ctx, im, j, sx, sy, C, -S / 2, -S / 2, S, S); ctx.globalCompositeOperation = go; ctx.globalAlpha = ga; }
-  if (fl > 0) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * fl; ctx.drawImage(pSilCell(key + j, im, sx, sy, C), -S / 2, -S / 2, S, S); ctx.globalAlpha = ga; }
+  if (fl > 0) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * fl; pSilPut(ctx, key + j, im, sx, sy, C, C, -S / 2, -S / 2, S, S); ctx.globalAlpha = ga; }
   ctx.rotate(j / 32 * TAU);
 }
 function swShadow(a, t, L, R, s, alpha) { // baked ground shadow of the whole body (rows below the glow rows of the x atlas)
@@ -127,7 +133,7 @@ function swLayer(im, L, R, wang, key, fl, add, wx, wy, sc, ga0) {
   const j = pIdx(wang), C = L.c, S = L.w * R * sc, sx = (j & 7) * C, sy = (j >> 3) * C, rot = wang - j / 32 * TAU;
   if (ucDraw(im, j, sx, sy, C, S, S, rot, wx, wy, false)) {
     if (add > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga0 * add; ucDraw(im, j, sx, sy, C, S, S, rot, wx, wy, false); ctx.globalCompositeOperation = go; ctx.globalAlpha = ga0; }
-    if (fl > 0) { ctx.globalAlpha = ga0 * fl; if (!ucDraw(im, j, sx, sy, C, S, S, rot, wx, wy, true)) { swBugXf(wx, wy, rot, sc, sc); ctx.drawImage(pSilCell(key + j, im, sx, sy, C), -L.w * R / 2, -L.w * R / 2, L.w * R, L.w * R); swUnXf(); } ctx.globalAlpha = ga0; }
+    if (fl > 0) { ctx.globalAlpha = ga0 * fl; if (!ucDraw(im, j, sx, sy, C, S, S, rot, wx, wy, true)) { swBugXf(wx, wy, rot, sc, sc); pSilPut(ctx, key + j, im, sx, sy, C, C, -L.w * R / 2, -L.w * R / 2, L.w * R, L.w * R); swUnXf(); } ctx.globalAlpha = ga0; }
     return;
   }
   swBugXf(wx, wy, wang, sc, sc); swCell(im, L, R, wang, key, fl, add); swUnXf();

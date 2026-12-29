@@ -225,12 +225,18 @@ function atmLightPost(lg, w, vis) { // from updateLighting, after every light is
 /* The lit scene is copied to a quarter-size buffer, everything below a threshold is burnt away (color-burn with a constant is a
    per-channel threshold), the rest is blurred by down- and up-scaling, tinted warm and added to a copy of the glow map, which
    compositeLighting then draws once. No extra full-screen pass. */
+const ATM_BURN = `#version 300 es
+precision highp float; uniform sampler2D u_src; uniform vec2 u_px; out vec4 o;
+void main() { vec3 b = floor(textureLod(u_src, gl_FragCoord.xy * u_px, 0.0).rgb * 255.0 + 0.5) / 255.0, s = vec3(66.0, 70.0, 78.0) / 255.0; o = vec4(mix(1.0 - min(vec3(1.0), (1.0 - b) / s), vec3(1.0), step(1.0, b)), 1.0); }`;
+const ATM_BURNU = (gl, U) => gl.uniform2f(U.u('u_px'), 1 / ATM.b4.width, 1 / ATM.b4.height);
 function atmBloom() {
   const gw = FX.glow.width, gh = FX.glow.height;
-  if (!ATM.b4 || ATM.b4.lw !== gw || ATM.b4.lh !== gh) { for (const k of ['b4', 'b8', 'b16', 'gfin']) if (ATM[k] && ATM[k].destroy) ATM[k].destroy(); ATM.b4 = fxSurf(gw, gh); ATM.b8 = fxSurf(gw >> 1, gh >> 1); ATM.b16 = fxSurf(gw >> 2, gh >> 2); ATM.gfin = fxSurf(gw, gh); }
+  if (!ATM.b4 || ATM.b4.lw !== gw || ATM.b4.lh !== gh) { for (const k of ['b4', 'b8', 'b16', 'gfin']) if (ATM[k] && ATM[k].destroy) ATM[k].destroy(); ATM.b4 = fxSurf(gw, gh); ATM.b8 = fxSurf(gw >> 1, gh >> 1, { opaque: true }); ATM.b16 = fxSurf(gw >> 2, gh >> 2); ATM.gfin = fxSurf(gw, gh); }
   const b4 = ATM.b4, b8 = ATM.b8, b16 = ATM.b16, c4 = b4.getContext('2d'), c8 = b8.getContext('2d'), c16 = b16.getContext('2d'), gf = ATM.gfin.getContext('2d');
-  c4.globalCompositeOperation = 'copy'; c4.globalAlpha = 1; c4.drawImage(cv, 0, 0, gw, gh);
-  c4.globalCompositeOperation = 'color-burn'; c4.fillStyle = 'rgb(66,70,78)'; c4.fillRect(0, 0, gw, gh); // keep what is brighter than ~0.72
+  if (!GLX.on || !V25.on || !GLX.pass(b4, ATM_BURN, [['u_src', GLX.main, 'lin']], ATM_BURNU)) { // 2.5D: both steps in one (a rounding step apart from these)
+    c4.globalCompositeOperation = 'copy'; c4.globalAlpha = 1; c4.drawImage(cv, 0, 0, gw, gh);
+    c4.globalCompositeOperation = 'color-burn'; c4.fillStyle = 'rgb(66,70,78)'; c4.fillRect(0, 0, gw, gh); // keep what is brighter than ~0.72
+  }
   c8.globalCompositeOperation = 'copy'; c8.drawImage(b4, 0, 0, gw, gh, 0, 0, b8.lw, b8.lh);
   c16.globalCompositeOperation = 'copy'; c16.drawImage(b8, 0, 0, b8.lw, b8.lh, 0, 0, b16.lw, b16.lh);
   c8.globalCompositeOperation = 'lighter'; c8.globalAlpha = 0.8; c8.drawImage(b16, 0, 0, b16.lw, b16.lh, 0, 0, b8.lw, b8.lh); c8.globalAlpha = 1;

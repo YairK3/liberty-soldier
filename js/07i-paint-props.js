@@ -97,7 +97,7 @@ function paintMine(m) { return ppMisc(ctx, 'mine', m.x, m.y); }
 function paintNade(n, k = 1.15) { // at the origin of the current frame
   if (!ppMisc(ctx, 'nade', 0, 0, k)) return false; ppTrimItem('nade', THROWABLES[n.k || 'frag'].col, 0, 0, k); return true;
 }
-function paintEmitters(vis) { if (!ppImg('props-misc')) return; for (const s of G.shields) if (vis(s.x, s.y, 30) && !pl25EmitterQ(s)) ppMisc(ctx, 'emitter', s.x, s.y, 1.35); }
+function paintEmitters(vis) { if (!G.shields.length || !ppImg('props-misc')) return; for (const s of G.shields) if (vis(s.x, s.y, 30) && !pl25EmitterQ(s)) ppMisc(ctx, 'emitter', s.x, s.y, 1.35); }
 
 /* ---------- glow map (called from renderLighting right after paintGlow) ---------- */
 function ppGlowRot(gg, name, rgb, ang, x, y, a) { const c = pTint('propsglow-' + name, rgb); if (!c) return; gg.globalAlpha = a; ppRot(gg, name, ang, x, y, c); }
