@@ -289,7 +289,8 @@ void main() {
   function canPack(rec, src, w, h) { return !rec.raw && !rec.cv && !!src.__pn && w * h >= 65536 && !PACK.off && typeof V25 !== 'undefined' && V25.on && X.texpack && !X.packSkip.test(src.__pn); }
   function queuePack(rec) { rec.job = { l: 0, x: 0, y: 0, ny: 0, dst: null, bytes: 0 }; PACK.q.push(rec); PACK.wait += rec.bytes; if (!PACK.timer) PACK.timer = setInterval(packIdle, 12); }
   function dropJob(rec) { const j = rec.job; if (!j) return; rec.job = null; PACK.wait -= rec.bytes; const i = PACK.q.indexOf(rec); if (i >= 0) PACK.q.splice(i, 1); if (j.dst) { if (rec.ep === ctxEpoch) gl.deleteTexture(j.dst); X.texBytes -= j.bytes; } }
-  function packIdle() { if (!PACK.q.length) { clearInterval(PACK.timer); PACK.timer = 0; } else if (performance.now() - PACK.at > 100) packStep(0); } // no frames are being drawn: a menu, or loading
+  function packIdle() { if (!PACK.q.length) { clearInterval(PACK.timer); PACK.timer = 0; } else if (packFree() || performance.now() - PACK.at > 100) packStep(0); } // no frames are being drawn, or none that matter
+  function packFree() { return X.dark || (typeof G !== 'undefined' && G.state !== 'play'); } // X.dark: the drop is held on a black screen (frame() in 11-main)
   function packStep(blocks) { // encode about that many 4x4 blocks; 0: as many as this card does in about 25 ms (PACK.n, learned as it goes)
     if (!PACK.q.length || lost) return;
     if (PACK.ep !== ctxEpoch) { PACK.ep = ctxEpoch; PACK.E = TexPack(gl); curProg = null; }
@@ -983,7 +984,7 @@ void main() {
     X.last = X.stats; X.stats = { draws: 0, verts: 0, stencil: 0, uploads: 0, adv: 0, text: 0, parks: 0, passes: 0 };
     if ((X.frame & 63) === 0) trimTextures();
     const now = performance.now(), gap = now - PACK.at; PACK.at = now;
-    if (PACK.q.length) packStep(typeof G !== 'undefined' && G.state !== 'play' ? 16384 : gap < 20 ? 4096 : 1024); // in play a sliver, less while frames run late
+    if (PACK.q.length && !packFree()) packStep(gap < 20 ? 4096 : 1024); // in play a sliver, less while frames run late
   };
   X.present = function () { // the game buffer, resolved straight onto the screen
     if (!X.on || lost) return; flush(); drawParked(); tDirty = false;

@@ -236,7 +236,7 @@ function frame(now) {
   let dt = rawDt > 0.05 ? 0.05 : rawDt;
   if (dt <= 0) return;
   if (G.state === 'pause') dt = 0;
-  if (V25.on && G.state === 'play' && G.intro && G.intro.t < 0.02 && dropWaiting(G.world, rawDt)) { drawHeld(); return; } // the drop waits in the dark until the planet's art is in
+  if (V25.on && G.state === 'play' && G.intro && G.intro.t < 0.02 && (GLX.dark = dropWaiting(G.world, rawDt))) { drawHeld(); return; } // the drop waits in the dark until the planet's art is in
   if (G.stop > 0) { G.stop -= dt; if (SAVE.acc.stop) dt *= 0.15; } // hitstop (can be switched off in the settings)
   if (G.state === 'play') {
     // Keep the existing 50 ms catch-up ceiling. Hitstop scales game time,
