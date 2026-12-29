@@ -40,8 +40,9 @@ function ntFree(x, y, px, py) {
 function ntFind(a, p) {
   const go = ntRoute(), w = G.world, gd = go.on ? Math.hypot(go.x - p.x, go.y - p.y) : 1, fx = go.on ? p.x + (go.x - p.x) / gd * Math.min(gd, 200) : p.x, fy = go.on ? p.y + (go.y - p.y) / gd * Math.min(gd, 200) : p.y;
   const z0 = w.h25 ? h25At(p.x, p.y) : 0, toP = Math.atan2(p.y - a.y, p.x - a.x); let best = null, bs = 0.9;
-  for (let i = 0; i < 7; i++) {
-    const an = toP + rand(-1.9, 1.9), r = rand(40, 240), x = a.x + Math.cos(an) * r, y = a.y + Math.sin(an) * r, d = Math.hypot(p.x - x, p.y - y);
+  for (let i = 0; i < (w.h25 ? 36 : 7); i++) { // on maps with heights, the later tries only look for ledges above the soldier
+    const an = toP + rand(-1.9, 1.9), r = rand(40, i < 7 ? 240 : 300), x = a.x + Math.cos(an) * r, y = a.y + Math.sin(an) * r, d = Math.hypot(p.x - x, p.y - y);
+    if (i >= 7 && h25At(x, y) - z0 < 25) continue;
     if (d > NT.RANGE - 25 || !ntFree(x, y, p.x, p.y)) continue;
     const bx = (x - p.x) / d, by = (y - p.y) / d, sx = x + bx * NT.ARM, sy = y + by * NT.ARM; if (navBlocked(sx, sy, a.r, true) || (w.h25 && h25LineBlocked(sx, sy, x, y))) continue;
     if (!lineOfSight(x, y, p.x, p.y)) continue;
@@ -81,7 +82,7 @@ function ntSpark(x, y, z, n) { // bright drops from the hammer or the arc: heigh
 }
 
 special('notary', { name: 'Notary', r: 14, hp: 150, speed: 84, dmg: 9, atk: 1.6, color: '#7c858e', dark: '#262b31', keep: 430, reach: 520, armor: 0, mach: 1 }, {
-  fac: 'tithe', ready: false, max: 2, weight: L => Math.min(7, 3 + L * 0.4), tex: ['nt-'],
+  fac: 'tithe', ready: true, max: 2, weight: L => Math.min(7, 3 + L * 0.4), tex: ['nt-'],
   init(a) { a.plantT = rand(1.2, 2.6); a.spot = a.job = a.ally = null; a.thinkT = Math.random() * 0.4; },
   start() { NT.writs.length = 0; NT.scan = 0; NT.said = -99; },
   step(a, dt, p, dx, dy, dist, pAlive, searching) {
@@ -151,7 +152,7 @@ function ntSlump(w) {
   ntSpark(w.x, w.y, 22, 6); AU.play('mdie', 0, w.x, w.y); addLight(w.x, w.y, 90, '255,170,90', 0.25, 0.7);
 }
 special('writ', { name: 'Writ', r: 10, hp: 110, speed: 0, dmg: 6, atk: 2.3, color: '#7c858e', dark: '#262b31', armor: 0, mach: 1 }, {
-  fac: 'tithe', ready: false, weight: () => 0, max: 0,
+  fac: 'tithe', ready: true, weight: () => 0, max: 0,
   init(a) { a.ax = a.x; a.ay = a.y; a.state = 1; a.stT = NT.OPEN; a.life = NT.LIFE; a.off = 0; a.beam = 0; a.beamT = 0; a.home = a.ang; a.sweep = Math.random() * 6; },
   step(a, dt, p, dx, dy, dist, pAlive) {
     FLY.x = FLY.y = FLY.s = 0; a.stT -= dt; a.fireT = Math.max(0, a.fireT - dt); if (a.state === 1) { if (a.stT <= 0) { a.state = 3; a.atkT = rand(0.3, 0.8); } return; } // unfolding
