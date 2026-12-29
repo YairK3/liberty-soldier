@@ -519,24 +519,13 @@ function siteIconKey(t) { // HUD card title -> glyph
   if (/HUNTED/.test(t)) return 'site_shrine'; if (/NOISE/.test(t)) return 'site_sleepers'; const s = SI.surv; if (s && t === s.who.toUpperCase()) return 'site_survivor';
   for (const k of SITE_KINDS) if (t === SITE_DEF[k].name.toUpperCase()) return 'site_' + k; return null;
 }
+/* the maps list every site themselves (mapMarks in 09c-maps); this adds the survivor walking with you and the singing decoys */
 function siteMini(w, c, k) {
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 9px "Barlow Condensed", sans-serif';
-  for (const s of w.sites) {
-    const live = s.k === 'survivor' && s.c.with && !s.c.home, x = (live ? s.c.x : s.x) * k, y = (live ? s.c.y : s.y) * k;
-    if (!s.found) { c.fillStyle = 'rgba(230,236,242,.45)'; c.fillText('?', x, y + 0.5); continue; }
-    if (live) { c.fillStyle = s.c.down ? '#ff6a4a' : '#9dff9a'; c.beginPath(); c.arc(x, y, 2.4, 0, TAU); c.fill(); continue; }
-    c.globalAlpha = s.done ? 0.4 : 1; c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(x, y, 4.8, 0, TAU); c.fill(); c.fillStyle = s.done ? '#9aa2aa' : SITE_DEF[s.k].col; siteGlyph(c, s.k, x, y, 3); c.globalAlpha = 1;
-  }
+  for (const s of w.sites) if (s.k === 'survivor' && s.c.with && !s.c.home) { c.fillStyle = s.c.down ? '#ff6a4a' : '#9dff9a'; c.beginPath(); c.arc(s.c.x * k, s.c.y * k, 2.4, 0, TAU); c.fill(); }
   for (const T of SI.decoys) { c.strokeStyle = SITE_SONG.tint; c.lineWidth = 1; c.beginPath(); c.arc(T.x * k, T.y * k, 3 + (T.ph * 4) % 6, 0, TAU); c.stroke(); }
 }
 function siteTactical(w, c, ox, oy, k, label) {
-  for (const s of w.sites) {
-    const live = s.k === 'survivor' && s.c.with && !s.c.home, x = ox + (live ? s.c.x : s.x) * k, y = oy + (live ? s.c.y : s.y) * k, D = SITE_DEF[s.k];
-    if (!s.found) { c.textAlign = 'center'; c.font = '800 16px "Barlow Condensed", sans-serif'; c.fillStyle = 'rgba(230,236,242,.5)'; c.fillText('?', x, y + 5); continue; }
-    c.globalAlpha = s.done && !live ? 0.5 : 1; c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(x, y, 9, 0, TAU); c.fill();
-    c.fillStyle = s.done && !live ? '#9aa2aa' : D.col; siteGlyph(c, s.k, x, y, 5.5); c.font = '700 13px "Barlow Condensed", sans-serif';
-    label(live ? s.who.toUpperCase() : D.name.toUpperCase() + (s.done ? ' ✓' : ''), x, y - 13, s.done && !live ? '#9aa2aa' : D.col); c.globalAlpha = 1;
-  }
+  for (const s of w.sites) if (s.k === 'survivor' && s.c.with && !s.c.home) { const x = ox + s.c.x * k, y = oy + s.c.y * k; c.fillStyle = s.c.down ? '#ff6a4a' : '#9dff9a'; c.beginPath(); c.arc(x, y, 5, 0, TAU); c.fill(); label(s.who.toUpperCase(), x, y - 10, SITE_DEF[s.k].col); }
 }
 
 mxAdd({

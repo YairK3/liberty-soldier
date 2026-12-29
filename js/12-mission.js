@@ -73,7 +73,7 @@ function circuitInteract(p) {
   const node = s.nodes.find(o => !o.done && d2(p.x, p.y, o.x, o.y) < 58 ** 2);
   if (!node) return false;
   if (!node.hub && sabotageExposed(p)) msg('Fuse locked · break contact or use the override hub', '#ff975a');
-  else { G.termPanel = { t: node, input: '', err: 0 }; AU.play('beep', 0); }
+  else { G.termPanel = { t: node, input: '', err: 0 }; AU.play('keyin', 0); }
   return true;
 }
 function updateCircuit(w, dt, alive) {
@@ -98,11 +98,11 @@ function updateCircuit(w, dt, alive) {
     if (!o.unlocked) continue;
     if (o.hub) {
       s.active = true;
-      AU.play('alarm'); msg('Override committed · hold the hub for 24 s', '#ff975a');
+      AU.play('linkup'); msg('Override committed · hold the hub for 24 s', '#ff975a');
       spawnGroup(o.x, o.y, (6 + lvlScale(G.level)) * hiveFactor(), 13);
     } else {
       o.done = true; s.count++;
-      AU.play('done');
+      AU.play('linkdone');
       if (s.count === 1) msg('Fuse ' + o.label + ' offline · cut the other link', '#5affc8');
     }
   }
@@ -125,7 +125,7 @@ function updateCircuit(w, dt, alive) {
     for (const o of s.nodes) o.done = true;
     if (s.active) G.carried.c += 2; else G.carried.r++;
     msg(s.active ? 'Hub overloaded · +2 samples' : 'Grid disabled · +1 rare sample', '#7dff8a');
-    AU.play('done'); grantBonus('nuke', 1); checkObjectives();
+    AU.play('online'); grantBonus('nuke', 1); checkObjectives();
   }
 }
 function circuitCards(s, card) {
@@ -222,11 +222,10 @@ function makeDeck() {
   }
   return art;
 }
-function deckLabel(text, x, y, col) {
-  ctx.save(); ctx.fillStyle = '#10191eeb'; ctx.font = '700 11px "Barlow Condensed", sans-serif';
-  ctx.textAlign = 'center'; const w = ctx.measureText(text).width;
-  ctx.fillRect(x - w / 2 - 6, y - 12, w + 12, 17); ctx.fillStyle = col; ctx.fillText(text, x, y);
-  ctx.restore();
+function deckLabel(text, x, y, col) { // screen space; labels in the world frame use wLabel (09c-markers)
+  const f = navFont(700, Math.round(14 * navK())); ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  const w = navWidth(text, f); navPlate(x - w / 2 - 9, y - 15, w + 18, 21, col);
+  ctx.font = f; ctx.fillStyle = col; ctx.fillText(text, x, y); ctx.restore();
 }
 function drawCircuit(s, vis) {
   ctx.save();
@@ -246,7 +245,7 @@ function drawCircuit(s, vis) {
     const near = d2(o.x, o.y, G.player.x, G.player.y) < 58 ** 2 && !G.termPanel;
     const title = o.done ? 'OFFLINE' : s.active ? (o.hub ? 'HOLD THE DECK' : 'BYPASSED') :
       (near ? '[' + controlLabel('KeyE') + '] ' : '') + (o.hub ? 'OVERRIDE · 90 s LIMIT' : o.head + ' · UNSEEN');
-    if (!tb25Words(o, title, o.x, o.y + v25Lift(groundZ(o.x, o.y) + 150), col)) deckLabel(title, o.x, o.y - 62, col);
+    if (!tb25Words(o, title, o.x, o.y + v25Lift(groundZ(o.x, o.y) + 150), col)) wLabel(title, o.x, o.y - 62, col);
   }
   for (const g of G.world.gates) {
     if (!vis(g.x, g.y, 130)) continue;
@@ -272,14 +271,13 @@ function drawCircuit(s, vis) {
     if (!g.broken && d2(g.x, g.y, G.player.x, G.player.y) < 320 ** 2) {
       const labelY = g.y + (up ? v25Lift(groundZ(g.x, g.y) + 74) : g.sa < -.55 ? -26 : 31);
       if (tb25Words(g, 'BREAK GATE  /  FLANK', g.x, labelY, '#ffd23c', g.hp / g.max)) continue;
-      deckLabel('BREAK GATE  /  FLANK', g.x, labelY, '#ffd23c');
-      if (g.hp < g.max) bar(g.x, labelY + 8, 52, g.hp / g.max, '#ffc13b');
+      wLabel('BREAK GATE  /  FLANK', g.x, labelY, '#ffd23c', g.hp < g.max ? g.hp / g.max : undefined);
     }
   }
   ctx.restore();
 }
 
-/* A single flood for the tactical route layer and seeded map checks. Stamp
+/* A single flood for seeded map checks (the tactical map has its own, 09c). Stamp
    only the bounds of each solid. The extra 4 units over the player's radius
    keep the 20-unit segments clear at the midpoint between two open cells. */
 function footRoutes(w) {
@@ -328,37 +326,6 @@ function footRoutes(w) {
     if (best >= 0) steps.push(pos(start));
     return steps;
   };
-}
-function planRecon(w) {
-  const routes = footRoutes(w);
-  const targets = w.sabotage ? w.sabotage.nodes.slice(1) : w.evac ? [w.evac.con] : w.heart ? [w.heart] :
-    w.cells || (w.den ? [w.den] : w.terminals);
-  const near = targets.slice().sort((a,b) => d2(w.start.x, w.start.y, a.x,a.y) - d2(w.start.x, w.start.y, b.x,b.y))[0];
-  const radar = w.pois.find(q => q.k === 'mast');
-  return [radar ? routes(radar, 64) : [], near && !w.den ? routes(near, w.heart ? 105 : 48) : []];
-}
-function drawRecon(c, ox, oy, k, label) {
-  const w = G.world;
-  if (G.phase !== 'obj' || G.arcade || G.tut) return;
-  c.save();
-  if (w.routes && G.clock < 180) {
-    for (let i = 0; i < w.routes.length; i++) {
-      c.strokeStyle = i ? '#ffd777a0' : '#6cdaffa0'; c.lineWidth = 1.7;
-      c.beginPath(); c.setLineDash([5,4]);
-      for (const p of w.routes[i]) c.lineTo(ox + p.x * k, oy + p.y * k);
-      c.stroke();
-    }
-    c.setLineDash([]);
-  }
-  for (const g of w.gates || []) if (!g.broken) {
-    c.strokeStyle = '#ffbb40'; c.lineWidth = 3; c.beginPath();
-    for (const q of g.blocks) c.lineTo(ox + q.x * k, oy + q.y * k);
-    c.stroke();
-  }
-  const x = ox + w.start.x * k, y = oy + w.start.y * k;
-  c.strokeStyle = '#aaffe4'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 250 * k, 0, TAU); c.stroke();
-  label('LZ · REGROUP', x, y - 250 * k - 3, '#aaffe4');
-  c.restore();
 }
 // Post-lighting indicators must remain legible on dark maps and low settings.
 function missionMarks() {

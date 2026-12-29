@@ -77,16 +77,16 @@ function mxIcon(cls, text) { for (const m of MX.all) if (m.icon && m.on(G.world)
    An id with no module yet falls back to the old rotation, so a plan line can land before its objective does. */
 const CAMP_PLAN = [
   { title: 'First Signal', hook: 'Wake three uplinks and get out alive', main: 'uplink', opt: 'blackbox', nests: 99, exit: 'heron', pace: 'calm' },
-  { title: 'Night Lifters', hook: 'Walk twenty colonists out under meteor fire', main: 'evac', opt: 'bounty', nests: 2, exit: 'heron', pace: 'hunted' },
-  { title: 'Cold Heart', hook: 'Put a charge on the brood heart and run', main: 'demo', opt: 'choir', nests: 3, exit: 'heron', pace: 'swarm' },
-  { title: 'The Long Haul', hook: 'Bring a crawling hauler across the map', main: 'convoy', opt: 'triangle', nests: 2, exit: 'heron', pace: 'ambush' },
-  { title: 'The Cantor', hook: 'Track a giant by its song and kill it', main: 'alpha', opt: 'hoard', nests: 3, exit: 'heron', pace: 'hunt' },
+  { title: 'Night Lifters', hook: 'Walk twenty colonists out under meteor fire', main: 'evac', opt: 'bounty', nests: 2, exit: 'waveoff', pace: 'hunted' },
+  { title: 'Cold Heart', hook: 'Put a charge on the brood heart and run', main: 'demo', opt: 'choir', nests: 3, exit: 'burn', pace: 'swarm' },
+  { title: 'The Long Haul', hook: 'Bring a crawling hauler across the map', main: 'convoy', opt: 'triangle', nests: 2, exit: 'flak', pace: 'ambush' },
+  { title: 'The Cantor', hook: 'Track a giant by its song and kill it', main: 'alpha', opt: 'hoard', nests: 3, exit: 'wounded', pace: 'hunt' },
   { title: 'Black Ledger', hook: 'Rob the Tithe, then outrun everything it owns', main: 'heist', opt: 'depot', nests: 0, exit: 'heron', pace: 'stealth' },
-  { title: 'Dead Circuit', hook: 'Cut the grid unseen, or hold the hub loud', main: 'sabotage', opt: 'bounty', nests: 2, exit: 'heron', pace: 'stealth' },
-  { title: 'The Old Voice', hook: 'Carry three Warden cores through a war', main: 'cells', opt: 'captives', nests: 2, exit: 'heron', pace: 'swarm' },
-  { title: 'Deep Bore', hook: 'Keep a drill alive all the way down', main: 'drill', opt: 'triangle', nests: 2, exit: 'heron', pace: 'siege' },
-  { title: 'Sky Hammer', hook: 'Take a cannon and shoot a ship out of the sky', main: 'skygun', opt: 'depot', nests: 2, exit: 'heron', pace: 'war' },
-  { title: 'Diapason', hook: 'Kill what sings under the ground', main: 'boss', opt: null, nests: 0, exit: 'heron', pace: 'boss' },
+  { title: 'Dead Circuit', hook: 'Cut the grid unseen, or hold the hub loud', main: 'sabotage', opt: 'bounty', nests: 2, exit: 'waveoff', pace: 'stealth' },
+  { title: 'The Old Voice', hook: 'Carry three Warden cores through a war', main: 'cells', opt: 'captives', nests: 2, exit: 'flak', pace: 'swarm' },
+  { title: 'Deep Bore', hook: 'Keep a drill alive all the way down', main: 'drill', opt: 'triangle', nests: 2, exit: 'laststand', pace: 'siege' },
+  { title: 'Sky Hammer', hook: 'Take a cannon and shoot a ship out of the sky', main: 'skygun', opt: 'depot', nests: 2, exit: 'wounded', pace: 'war' },
+  { title: 'Diapason', hook: 'Kill what sings under the ground', main: 'boss', opt: null, nests: 0, exit: 'burn', pace: 'boss' },
   { title: 'Escheat', hook: 'Bring down the walking foundry', main: 'boss', opt: null, nests: 0, exit: 'heron', pace: 'boss' },
 ];
 const NEW_MAINS = { bugs: ['drill', 'convoy'], tithe: ['convoy', 'heist', 'skygun'], coda: [] };
@@ -104,7 +104,7 @@ function planMain(level) {
     return !!id && (MAINS.includes(id) || id === 'sabotage' || !!(m && m.kind === 'main')) && (!fac || fac.includes(f));
   };
   if (level <= CAMP_PLAN.length) { const id = CAMP_PLAN[level - 1].main; return id !== 'boss' && ok(id, factionFor(level)) ? id : null; }
-  const pick = L => { const r = mulberry32((L * 24593) ^ 0x71a9), pool = (NEW_MAINS[factionFor(L)] || []).filter(id => ok(id, factionFor(L))); return r() > 0.4 || !pool.length ? null : pool[(r() * pool.length) | 0]; };
+  const pick = L => { const r = mulberry32((L * 24593) ^ 0x71a9), pool = (NEW_MAINS[factionFor(L)] || []).filter(id => ok(id, factionFor(L))); return r() > 0.28 || !pool.length ? null : pool[(r() * pool.length) | 0]; };
   const id = pick(level); return level % 7 && id !== pick(level - 1) ? id : null;
 }
 /* how many nests still have to go before extraction opens */

@@ -32,16 +32,7 @@ function pobSil(n) { // white silhouette of a whole image, for hit flashes
 }
 function pobFlash(n, x, y, w, h, a) { if (a <= 0) return; const s = pobSil(n); if (!s) return; const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(1, a); pobImg(ctx, s, x, y, w, h); ctx.globalAlpha = ga; }
 function paintObj(n, x, y, w, h) { const im = pob(n); if (!im) return false; pobImg(ctx, im, x, y, w, h); return true; }
-function pobLabel(txt, x, y, col, px = 12) {
-  const active = txt.startsWith(usePrompt()) || txt.startsWith('CALL ');
-  ctx.save();
-  ctx.globalAlpha *= active ? 1 : 0.72;
-  ctx.textAlign = 'center';
-  ctx.font = '700 ' + (active ? px : px * 0.82) + 'px "Barlow Condensed", sans-serif';
-  ctx.fillStyle = col;
-  ctx.fillText(txt, x, y);
-  ctx.restore();
-}
+function pobLabel(txt, x, y, col, f) { wLabel(txt, x, y, col, f); } // drawn over the lighting by 09c-markers; f = 0..1 adds a bar
 
 /* ---------- uplink terminal ---------- */
 function paintTerminal(t) {
@@ -61,7 +52,7 @@ function paintTerminal(t) {
   ctx.font = 'bold 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(t.label, x - 10, y + 37); ctx.fillStyle = '#e8ecf1'; ctx.fillText(t.label, x - 11, y + 36);
   if (t.done) drawBeam(x + 12, y - 10, '120,255,170', 0.35);
-  else if (t.inside && !t.unlocked && !G.termPanel) pobLabel(usePrompt() + ' ACTIVATE UPLINK', x, y - P - 12, '#ffd23c', 14);
+  else if (t.inside && !t.unlocked && !G.termPanel) pobLabel(usePrompt() + ' ACTIVATE UPLINK', x, y - P - 12, '#ffd23c');
   return true;
 }
 /* ---------- extraction pad ---------- */
@@ -73,7 +64,7 @@ function paintExtractPad(e, on) {
   const tm = e.term; pobImg(ctx, tmi, tm.x, tm.y, 34, 30);
   ctx.fillStyle = on ? (Math.sin(G.t * 4) > 0 ? '#ffd23c' : '#9a7a20') : '#2a2a24'; ctx.fillRect(tm.x - 8, tm.y - 6, 16, 8);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (let k = 0; k < 3; k++) ctx.fillRect(tm.x - 8, tm.y - 5 + k * 2.5, 16, 0.5);
-  if (on && G.extractT < 0 && !G.shuttle) pobLabel('CALL EXTRACTION HERE', tm.x, tm.y - 16, '#ffd23c', 13);
+  if (on && G.extractT < 0 && !G.shuttle) pobLabel('CALL EXTRACTION HERE', tm.x, tm.y - 16, '#ffd23c');
   return true;
 }
 /* ---------- the Heron dropship (nose +x) ---------- */
@@ -101,7 +92,7 @@ function paintGenerator(g) {
   const core = pob('core');
   for (let k = 0; k < 3; k++) { const sx = g.x - 20 + k * 20, sy = g.y + 18;
     if (k < g.cells) { if (core) ctx.drawImage(core, sx - 5, sy - 6.5, 10, 13); else { ctx.fillStyle = '#5affc8'; ctx.fillRect(sx - 3, sy - 2, 6, 4); } } }
-  if (d2(G.player.x, G.player.y, g.x, g.y) < 260 * 260) pobLabel(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y - 40, 'rgb(' + col + ')', 11);
+  if (d2(G.player.x, G.player.y, g.x, g.y) < 260 * 260) pobLabel(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y - 40, 'rgb(' + col + ')');
   return true;
 }
 function paintCell(x, y, s) { const im = pob('core'); if (!im) return false; ctx.drawImage(im, x - 10 * s, y - 13 * s, 20 * s, 26 * s); return true; }
@@ -125,8 +116,7 @@ function paintRoost(ro) {
   ctx.fillStyle = 'rgba(40,20,10,.75)';
   for (let k = 0; k < 6; k++) { const a = t * (0.8 + k * 0.07) + k * 1.05 + ro.ph, rr = 70 + (k % 3) * 22, x = cx + Math.cos(a) * rr, y = cy - 30 + Math.sin(a) * rr * 0.45, w = 5 + Math.abs(Math.sin(t * 14 + k)) * 3;
     ctx.beginPath(); ctx.moveTo(x - w, y - 2); ctx.quadraticCurveTo(x - w * 0.4, y - 3, x, y + 1); ctx.quadraticCurveTo(x + w * 0.4, y - 3, x + w, y - 2); ctx.quadraticCurveTo(x, y + 0.5, x - w, y - 2); ctx.fill(); }
-  if (ro.hp < ro.max) bar(ro.x, ro.y - H - 30, 70, ro.hp / ro.max, '#ff8a5a');
-  if (d2(G.player.x, G.player.y, ro.x, ro.y) < 700 * 700) pobLabel('BELFRY', ro.x, ro.y - H - 38, '#ff8a5a');
+  if (d2(G.player.x, G.player.y, ro.x, ro.y) < 700 * 700) pobLabel('BELFRY', ro.x, ro.y - H - 32, '#ff8a5a', ro.hp < ro.max ? ro.hp / ro.max : undefined);
   return true;
 }
 function paintTower(t) {
@@ -135,8 +125,7 @@ function paintTower(t) {
   const pu = 0.6 + 0.4 * Math.sin(G.t * 3 + t.ph);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45 + 0.35 * pu; ctx.drawImage(lightSprite('255,140,40'), t.x + 12 - 13, t.y - 44 - 13, 26, 26); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   if (t.flash > 0) { pobFlash('tower', t.x, t.y - 15, 130, 150, t.flash * 6); t.flash -= 1 / 60; }
-  if (t.hp < t.max) bar(t.x, t.y - 66, 70, t.hp / t.max, '#ff9a3a');
-  pobLabel('SPORE TOWER', t.x, t.y - 74, '#ff9a3a');
+  pobLabel('SPORE TOWER', t.x, t.y - 68, '#ff9a3a', t.hp < t.max ? t.hp / t.max : undefined);
   return true;
 }
 /* ---------- evacuation: shelter, lift pad and lifter, colonists ---------- */
@@ -204,7 +193,7 @@ function paintHeart(H) {
   pobImg(ctx, body, H.x, H.y, 120 * s, 110 * s);
   if (H.flash > 0) pobFlash('heart', H.x, H.y, 120 * s, 110 * s, H.flash * 6);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + beat * 0.6; ctx.drawImage(lightSprite('255,170,120'), H.x - 3 - 16, H.y - 4 - 16, 32, 32); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  if (d2(G.player.x, G.player.y, H.x, H.y) < 600 * 600) pobLabel('BROOD HEART', H.x, H.y - H.r - 26, '#ff9a6a', 13);
+  if (d2(G.player.x, G.player.y, H.x, H.y) < 600 * 600) pobLabel('BROOD HEART', H.x, H.y - H.r - 26, '#ff9a6a');
   return true;
 }
 /* ---------- points of interest ---------- */

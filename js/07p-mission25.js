@@ -27,7 +27,7 @@ function pl25Turn(name, ang, n, dx, dy, dz) {
   let f = ang / TAU * n; f -= Math.floor(f / n) * n; const i = Math.floor(f) % n, t = clamp((f - Math.floor(f) - 0.32) / 0.36, 0, 1); pl25Cell(name, t === 1 ? (i + 1) % n : i, dx, dy, dz); if (t === 0 || t === 1) return;
   const a = P.a, g = P.ga, h = P.nh; P.a = a * t; P.ga = 0; P.nh = false; pl25Cell(name, (i + 1) % n, dx, dy, dz); P.a = a; P.ga = g; P.nh = h;
 }
-function pl25Label(txt, x, y, h, col, px) { pobLabel(txt, x, y + v25Lift(groundZ(x, y) + h), col, px); } // over something h tall, in the world frame
+function pl25Label(txt, x, y, h, col, f) { pobLabel(txt, x, y + v25Lift(groundZ(x, y) + h), col, f); } // over something h tall, in the world frame
 function pl25Prog(x, y, r, f, col, lw) { const gy = y + v25Lift(groundZ(x, y)); ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, gy, r, 0, TAU); ctx.stroke(); ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(x, gy, r, -Math.PI / 2, -Math.PI / 2 + f * TAU); ctx.stroke(); }
 const pl25Near = (o, r) => d2(G.player.x, G.player.y, o.x, o.y) < r * r;
 
@@ -45,7 +45,7 @@ function pl25Terminal(t) {
   if (!MIS25.cut['obj-uplink']) { up25Mast(t); up25Letter(t); }
   const x = t.x, y = t.y;
   pl25Begin(x, y); const on = t.done || Math.sin(G.t * 5) > 0; if (on) for (const m of MIS25.meta('obj-uplink', 'beacons')) pl25Lamp(0, m, t.done ? '90,255,150' : '255,70,50', 7, 0.9); pl25End();
-  if (!t.done && t.inside && !t.unlocked && !G.termPanel) pl25Label(usePrompt() + ' ACTIVATE UPLINK', x, y - 14, 138, '#ffd23c', 14);
+  if (!t.done && t.inside && !t.unlocked && !G.termPanel) pl25Label(usePrompt() + ' ACTIVATE UPLINK', x, y - 14, 138, '#ffd23c');
 }
 function up25Dish(t) { return t.done ? 0.6 : t.unlocked ? G.t * 0.8 : 0.2; }
 function up25Mast(t) { // the dish on its tower, and the data beam once it is done
@@ -68,7 +68,7 @@ function pl25Relay(g) {
   const S = MIS25.meta('obj-relay', 'sockets'); for (let k = 0; k < g.cells && k < 3; k++) { P.ga = 0.85; pl25Cell('obj-core', (Math.floor(t * 6) + k * 3) % 8, S[k][0], S[k][1], S[k][2]); }
   if (st) pl25Lamp(0, MIS25.meta('obj-relay', 'heart'), col, 26, 0.35);
   pl25End(); if (P.shade) return;
-  if (pl25Near(g, 260)) pl25Label(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y, 138, 'rgb(' + col + ')', 11);
+  if (pl25Near(g, 260)) pl25Label(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y, 138, 'rgb(' + col + ')');
 }
 function pl25Core(c) {
   if (!pl25Ok('obj-core')) return false; const h = 2 + Math.sin(G.t * 2.4 + c.x) * 1.5; // it hums a little above the dust
@@ -76,7 +76,7 @@ function pl25Core(c) {
 }
 function drawCore25(c) { // queued from drawObjectives (06b)
   if (!pl25Hook(pl25Core, c) && !paintCell(c.x, c.y, 1)) drawCell(c.x, c.y, 1); if (PL25.shade) return;
-  pl25Label(c.dropped ? 'RECOVER CORE' : 'WARDEN CORE', c.x, c.y, 40, '#5affc8', 11);
+  pl25Label(c.dropped ? 'RECOVER CORE' : 'WARDEN CORE', c.x, c.y, 40, '#5affc8');
 }
 
 /* ---------- listening post ---------- */
@@ -87,7 +87,7 @@ function pl25Post(po) {
 }
 function drawPost25(po) { // queued from drawObjectives (06b)
   if (!pl25Hook(pl25Post, po)) paintPost(po); if (PL25.shade) { if (po.planting && !po.done) pl25Prog(po.x, po.y, 26, po.prog, '#9fd0ff', 4); return; }
-  if (!po.done && pl25Near(po, 120)) pl25Label(po.planting ? 'PLANTING… STAY HIDDEN' : pl25Near(po, 40) ? usePrompt() + ' PLANT LISTENING POST' : 'LISTENING POST', po.x, po.y, po.planting ? 92 : 26, '#9fd0ff', 11);
+  if (!po.done && pl25Near(po, 120)) pl25Label(po.planting ? 'PLANTING… STAY HIDDEN' : pl25Near(po, 40) ? usePrompt() + ' PLANT LISTENING POST' : 'LISTENING POST', po.x, po.y, po.planting ? 92 : 26, '#9fd0ff');
 }
 
 /* ---------- evacuation ---------- */
@@ -186,7 +186,7 @@ function pl25ShellGnd(s) { if (!pl25Ok('prop-shellgnd')) return false; pl25Begin
 function drawShell25(s) { // queued from drawPoi (06d)
   if (PL25.shade) { const pu = 0.5 + 0.5 * Math.sin(G.t * 4 + s.rot); ctx.strokeStyle = 'rgba(255,178,74,' + (0.25 + 0.35 * pu) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.x, s.y + v25Lift(groundZ(s.x, s.y)), 18 + pu * 2, 0, TAU); ctx.stroke(); }
   if (!pl25Hook(pl25ShellGnd, s)) paintShell(s); if (PL25.shade) return;
-  if (!carrying() && pl25Near(s, 200)) pl25Label('SHELL', s.x, s.y, 28, '#ffb24a', 11);
+  if (!carrying() && pl25Near(s, 200)) pl25Label('SHELL', s.x, s.y, 28, '#ffb24a');
 }
 function pl25Mast(q) {
   if (!pl25Ok('prop-mast', 'prop-dish')) return false; const P = PL25, t = G.t, live = q.on || q.done, spin = (q.done ? t * 1.6 : q.on ? t * (0.5 + q.prog * 3) : 0.6) - Math.PI / 2, y = q.y + v25Lift(groundZ(q.x, q.y));

@@ -84,7 +84,6 @@ function dirZoom(target, dt) {
 /* the follow camera: a = the point that follows the soldier (09c), lx, ly = lead in ground units, and the framing offset, taken up the
    screen as height so that sound and spawning still use the ground around the soldier */
 function dirFollow(a, lx, ly) {
-  const eng = !!coloEngaged(); if (eng !== DIR.eng) { DIR.eng = eng; const m = document.getElementById('msg'); if (m) m.style.marginTop = eng ? '34px' : ''; } // messages start under the boss's health bar
   const c = G.cam, mx = VW * 0.4 / SCALE, my = VH * 0.38 / SCALE, lv = ly * V25.KY; // the soldier never leaves this part of the screen, also while zoom and offset are still moving
   c.x = a.x + clamp(lx + DIR.ox, -mx, mx); c.y = a.y + ly; c.z = a.z - (clamp(lv + DIR.ov, -my, my) - lv) / V25.KZ;
 }

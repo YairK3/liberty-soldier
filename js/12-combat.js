@@ -4,6 +4,7 @@ const COMBAT = (() => {
   const own = src => !!src && /^(your |a mine$|a gas explosion$|a (rover|walker) (crash|blowing up)$|ramming |the Sunder Charge$)/.test(src);
   function damage(p, src, hp, shield = 0) {
     if (!(hp > 0 || shield > 0)) return;
+    statHurt(src, hp);
     const list = p.recent || (p.recent = []);
     const t = G.time;
     // Fold consecutive ticks of the same hazard. Keep damage from earlier
@@ -210,7 +211,7 @@ const COMBAT = (() => {
     ctx.font = font(14); ctx.fillText(r.self ? 'KIA   /   SELF-DAMAGE' : 'KIA   /   LAST 8 SECONDS', 18, 19);
     ctx.textAlign = 'right'; ctx.fillStyle = blue; ctx.fillText(status, 396, 19, 176);
     ctx.textAlign = 'left'; ctx.font = font(21); ctx.fillStyle = paper;
-    ctx.fillText(r.src.toUpperCase(), 18, 44, 376);
+    ctx.fillText((r.self || !/^(an?|the) /i.test(r.src) ? r.src : 'killed by ' + r.src).toUpperCase(), 18, 44, 376);
     const amount = n => n < .05 ? '<0.1' : String(Math.round(n * 10) / 10);
     let y = 70;
     for (const e of r.events) {
@@ -334,7 +335,7 @@ const COMBAT = (() => {
       const label = !weapon ? pod.pack.def.name.toUpperCase() :
         w.def.w2 ? w2PodTxt(w, pod) : w.def.short + ' · ' + (w.ammo + w.mags * w.def.mag);
       const equipped = weapon ? p.weapons[1] : p.pack;
-      tag(label + (pod.near && equipped ? ' ' + usePrompt() : ''), pod.x * z + ox, Y(pod.x, pod.y) - (weapon ? 48 : 70) * s, blue, s);
+      wLabel(label + (pod.near && equipped ? ' ' + usePrompt() + ' SWAP' : ''), pod.x, pod.y + v25Lift(groundZ(pod.x, pod.y) + 40) - (V25.on ? 0 : weapon ? 30 : 42), blue); // 09c-markers
     }
     ctx.restore();
   }

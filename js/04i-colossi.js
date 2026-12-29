@@ -174,7 +174,7 @@ function coloDown(B, kx, ky) {
   for (const a of B.parts) if (a.hp > 0) { a.hp = 0; }
   G.coloN = 0; for (const o of G.colossi) if (!o.dead) for (const a of o.parts) if (a.hp > 0) G.coloN++;
   if (B.lair) B.lair.dead = true;
-  G.kills++; orderTick('colossus', 1);
+  G.kills++; orderTick('colossus', 1); awTick(B.kind === 'worm' ? 'worm' : B.kind === 'foundry' ? 'esch' : 'ferm');
   const x = B.kind === 'worm' ? B.head.x : B.x, y = B.kind === 'worm' ? B.head.y : B.y;
   feelStop(0.32); feelSlow(1.3, 0.35, true); // a long beat of hitstop, then a slow one
   G.shake = Math.max(G.shake, 24); G.flash = Math.max(G.flash || 0, 0.3); AU.muffle(1.2);
@@ -655,7 +655,7 @@ function coloLights(L, E) {
 }
 /* screen space, after the lighting (from drawTelegraphs): the worm's lane and burst ring, the factory's drop ring, the boss bar */
 function coloMarks() {
-  const L = G.colossi; if (!L || !L.length) return;
+  const L = G.colossi; if (!L || !L.length) { bossHud(false); return; }
   const z = SCALE, sx = x => w2sx(x), sy = (x, y) => w2sy(y, groundZ(x, y)), pulse = 0.5 + 0.5 * Math.sin(G.t * 18);
   for (const B of L) {
     if (B.dead) continue;
@@ -678,13 +678,5 @@ function coloMarks() {
     if (B.kind === 'foundry' && B.tell > 0) { const R = 70 * z, x = sx(B.x), y = sy(B.x, B.y); ctx.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pulse) + ')'; ctx.lineWidth = 3; ctx.setLineDash([10, 6]); ctx.beginPath(); groundArc(ctx, x, y, R * (1.6 - B.tell / 1.3 * 0.6), 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
   }
   // boss health bar under the compass
-  const B = coloEngaged(); if (!B) return;
-  const W = Math.min(440, VW * 0.42), x0 = Math.round(VW / 2 - W / 2), y0 = VH < 560 ? 66 : 92, f = clamp(B.hp / B.max, 0, 1), gf = clamp(B.ghost / B.max, 0, 1);
-  ctx.fillStyle = 'rgba(10,12,16,.62)'; ctx.fillRect(x0 - 8, y0 - 17, W + 16, 33);
-  ctx.textAlign = 'center'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.fillStyle = B.d.col; ctx.fillText(B.d.name.toUpperCase() + (B.kind === 'foundry' && !B.gunDead ? '  ·  CHIN GUN ' + Math.ceil(clamp(B.gunHp / (B.d.gunHp * (G.diff ? G.diff.hp : 1)), 0, 1) * 100) + '%' : ''), VW / 2, y0 - 4);
-  ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(x0 - 1, y0 + 1, W + 2, 10);
-  ctx.fillStyle = 'rgba(255,240,220,.75)'; ctx.fillRect(x0, y0 + 2, W * gf, 8); // the chunk just lost
-  ctx.fillStyle = B.flash > 0 ? '#fff' : B.d.col; ctx.fillRect(x0, y0 + 2, W * f, 8);
-  ctx.fillStyle = 'rgba(0,0,0,.45)'; for (let k = 1; k < 10; k++) ctx.fillRect(x0 + W * k / 10, y0 + 2, 1, 8);
-  ctx.textAlign = 'left';
+  bossBar(coloEngaged()); // 09c-markers
 }

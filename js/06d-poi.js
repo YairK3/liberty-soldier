@@ -13,9 +13,9 @@
               online. Holds 2 samples, 1 rare, and refills grenades and stims.
    'wreck'    Downed courier (from mission 2, half the maps): search nearby for reserve ammo, one stim and two samples.
    Hooks: genWorld (genPoi), objStart (poiStart), carrying (poiCarried), objInteract (poiInteract), updateObjectives (updatePoi),
-   drawObjectives (drawPoi), objLights (poiLights), objMini (poiMini), objTactical (poiTactical) in 06b; explode (poiBlast) in
+   drawObjectives (drawPoi), objLights (poiLights), mapMarks in 09c; explode (poiBlast) in
    04-entities; triggerCallinRaw / strikeShape (kind 'battery') and the drop message in 05-callins; drawPlayer (held shell) in
-   09-render; compassMarks (poiCompass), ocIcon (poiIconKey), HUD cards (poiCard) and the result rows (poiRows) in 10-hud. */
+   09-render; found sites on the compass (navGather, 09c-markers), ocIcon (poiIconKey), HUD cards (poiCard) and the result rows (poiRows) in 10-hud. */
 const RADAR_NEAR = [520, 1000], RADAR_SWEEP = 30; // the radar tower stands this far from the landing zone; online, it shows every bug for RADAR_SWEEP s
 const POI_SEE = 520, MAST_T = 14, MAST_HOLD = 190, WRECK_T = 5, VAULT_HP = 220, SHELLS = 3;
 const POI_DEF = {
@@ -95,7 +95,7 @@ function poiStart(w) {
 function poiLeft(w) { return (w.pois || []).filter(q => !q.done).length; }
 function poiFind(q, near) {
   if (q.found) return; q.found = true;
-  if (near) { msg('Site found: ' + POI_DEF[q.k].name, POI_DEF[q.k].col); AU.play('ping'); }
+  if (near) { msg('Site found: ' + POI_DEF[q.k].name, POI_DEF[q.k].col); AU.play('sitefound'); }
 }
 function poiClear(q, text) { q.done = true; G.poiDone = (G.poiDone || 0) + 1; msg(text, POI_DEF[q.k].col); AU.play('sting'); }
 /* the shell the soldier is carrying, or null (06b carrying()) */
@@ -109,10 +109,10 @@ function poiInteract(p) {
   const P = G.world.pois; if (!P) return false;
   for (const q of P) {
     const dd = d2(p.x, p.y, q.x, q.y);
-    if (q.k === 'mast' && !q.done && !q.on && dd < 64 * 64) { q.on = true; poiFind(q); msg('Radar tower spinning up: stay close', POI_DEF.mast.col); AU.play('spinup', 0, q.x, q.y); poiWave(q, 1); return true; }
-    if (q.k === 'wreck' && !q.done && !q.on && dd < 70 * 70) { q.on = true; poiFind(q); msg('Searching the wreck: stay close', POI_DEF.wreck.col); AU.play('beep', 0); poiWave(q, 0.6); return true; }
+    if (q.k === 'mast' && !q.done && !q.on && dd < 64 * 64) { q.on = true; poiFind(q); msg('Radar tower spinning up: stay close', POI_DEF.mast.col); AU.play('mastup', 0, q.x, q.y); poiWave(q, 1); return true; }
+    if (q.k === 'wreck' && !q.done && !q.on && dd < 70 * 70) { q.on = true; poiFind(q); msg('Searching the wreck: stay close', POI_DEF.wreck.col); AU.play('search', 0); poiWave(q, 0.6); return true; }
     if (q.k === 'vault' && !q.open && dd < 82 * 82) {
-      if (G.poiScan) { G.termPanel = { t: q, input: '', err: 0 }; AU.play('beep', 0); }
+      if (G.poiScan) { G.termPanel = { t: q, input: '', err: 0 }; AU.play('keyin', 0); }
       else { msg('Sealed. Blast it open, or get the code from the radar tower', POI_DEF.vault.col); AU.play('err'); }
       return true;
     }
@@ -149,7 +149,7 @@ function updatePoi(dt, alive) {
           q.on = false; G.carried.c += 2;
           replenish(p, 0.75);
           p.stims = Math.min(maxStims(), p.stims + 1);
-          AU.play('pickup'); poiClear(q, 'Courier salvaged · ammo, medical kit, +2 samples');
+          AU.play('supply'); poiClear(q, 'Courier salvaged · ammo, medical kit, +2 samples');
         }
       }
     } else if (q.k === 'vault' && !q.open) {
@@ -167,7 +167,7 @@ function poiBattery(q, dt, p, alive) {
     q.salvo.splice(i, 1); q.kick = 1;
     const mx = q.x + Math.cos(q.aim) * 64, my = q.y + Math.sin(q.aim) * 64;
     if (!pl25BatShot(q)) { G.booms.push({ x: mx, y: my, r: 34, t: 0, max: 0.25 }); burst(mx, my, 12, '#c8bca8', 160, 0.7, 4); addLight(mx, my, 260, '255,200,130', 0.25, 1); } // 2.5D: at the raised muzzle (07p-mission25)
-    AU.play('mortar', 0, mx, my);
+    AU.play('batterygun', 0, mx, my);
     if (d2(p.x, p.y, q.x, q.y) < 700 * 700) G.shake = Math.max(G.shake, 5);
   }
   if (q.done) return;
@@ -178,13 +178,13 @@ function poiBattery(q, dt, p, alive) {
       s.x = p.x; s.y = p.y;
       if (d2(p.x, p.y, q.x, q.y) < 74 * 74) {
         s.carried = false; s.loaded = true; s.x = q.x; s.y = q.y; q.loaded++; q.flash = 0.3;
-        AU.play('acclip', 0, q.x, q.y);
+        AU.play('breech', 0, q.x, q.y);
         if (q.loaded >= SHELLS) { poiClear(q, 'Battery loaded: Battery Salvo ready'); grantBonus('salvo', 2); }
         else msg('Shell loaded (' + q.loaded + '/' + SHELLS + ')', POI_DEF.battery.col);
       }
     } else if (alive && !p.mech && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !s.cool && d2(p.x, p.y, s.x, s.y) < 26 * 26) {
       s.carried = true; poiFind(q);
-      msg('Shell: carry it to the gun (E drops)', POI_DEF.battery.col); AU.play('pickup');
+      msg('Shell: carry it to the gun (E drops)', POI_DEF.battery.col); AU.play('corelift');
       if (!q.touched) { q.touched = true; poiWave(q, 0.7); }
     }
   }
@@ -234,48 +234,7 @@ function poiCard(card) {
 /* briefing tile: the radar tower is on every map, close to the drop */
 function radarBrief(objRow) { poiIcons(); return objRow('b opt', 'poimast', 'Radar tower', 'E + hold ' + MAST_T + ' s to reveal sites, samples and enemies (' + RADAR_SWEEP + ' s)', 'Optional'); }
 function poiRows() { const P = G.world && G.world.pois; return P && P.length ? [['Sites cleared', G.poiDone || 0, '']] : []; }
-function poiCompass(add) { for (const q of G.world.pois || []) if (q.found && !q.done && q.k !== 'mast') add(q.x, q.y, POI_DEF[q.k].col, 0); for (const s of G.world.sites || []) if (s.found && !s.done) add(s.x, s.y, SITE_DEF[s.k].col, 0); }
 
-/* ---------- map glyphs: faint ? until found, an icon after, dim once cleared ---------- */
-function poiGlyph(c, k, x, y, s, col) {
-  c.fillStyle = col; c.strokeStyle = col; c.lineWidth = Math.max(1, s * 0.35);
-  if (k === 'battery') { c.beginPath(); c.arc(x, y + s * 0.3, s * 0.6, 0, TAU); c.fill(); c.beginPath(); c.moveTo(x, y + s * 0.3); c.lineTo(x + s * 1.1, y - s * 0.9); c.stroke(); }
-  else if (k === 'mast') { c.beginPath(); c.moveTo(x - s * 0.8, y + s); c.lineTo(x, y - s * 0.4); c.lineTo(x + s * 0.8, y + s); c.stroke(); c.beginPath(); c.arc(x, y - s * 0.5, s * 0.75, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
-  else if (k === 'vault') { c.fillRect(x - s, y - s * 0.8, s * 2, s * 1.6); c.fillStyle = 'rgba(0,0,0,.7)'; c.beginPath(); c.arc(x, y, s * 0.45, 0, TAU); c.fill(); }
-  else { c.beginPath(); c.moveTo(x - s, y - s); c.lineTo(x + s, y + s); c.moveTo(x + s, y - s); c.lineTo(x - s, y + s); c.stroke(); }
-}
-function poiMini(c, k, pulse) {
-  const w = G.world, P = w.pois; if (!P) return;
-  if (G.poiScan) { // a mast is online: every cache and sample shows
-    const p = G.player;
-    c.fillStyle = 'rgba(224,200,74,.75)'; for (const o of w.caches) if (!o.open && d2(o.x, o.y, p.x, p.y) >= 900 * 900) c.fillRect(o.x * k - 1.5, o.y * k - 1.5, 3, 3);
-    for (const sm of w.samples) if (!sm.taken) { c.fillStyle = sm.rare ? '#ff9a3a' : '#7dff8a'; c.fillRect(sm.x * k - 1, sm.y * k - 1, 2, 2); }
-  }
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 9px "Barlow Condensed", sans-serif';
-  for (const q of P) {
-    const x = q.x * k, y = q.y * k;
-    if (!q.found) { c.fillStyle = 'rgba(230,236,242,.45)'; c.fillText('?', x, y + 0.5); continue; }
-    c.globalAlpha = q.done ? 0.4 : 1;
-    c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(x, y, 4.6, 0, TAU); c.fill();
-    poiGlyph(c, q.k, x, y, 2.6, q.done ? '#9aa2aa' : POI_DEF[q.k].col);
-    if (q.k === 'mast' && !q.done) { c.strokeStyle = 'rgba(127,224,255,' + (0.25 + 0.5 * pulse) + ')'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 6 + pulse * 3, 0, TAU); c.stroke(); } // the radar tower stands out until it's online
-    c.globalAlpha = 1;
-  }
-}
-function poiTactical(c, ox, oy, k, label, pulse) {
-  const w = G.world, P = w.pois; if (!P) return;
-  if (G.poiScan) for (const sm of w.samples) if (!sm.taken) { const x = ox + sm.x * k, y = oy + sm.y * k; c.fillStyle = sm.rare ? '#ff9a3a' : '#7dff8a'; c.beginPath(); c.moveTo(x, y - 3.5); c.lineTo(x + 3.5, y); c.lineTo(x, y + 3.5); c.lineTo(x - 3.5, y); c.closePath(); c.fill(); }
-  for (const q of P) {
-    const x = ox + q.x * k, y = oy + q.y * k, D = POI_DEF[q.k];
-    if (!q.found) { c.font = '800 16px "Barlow Condensed", sans-serif'; c.fillStyle = 'rgba(230,236,242,.5)'; c.fillText('?', x, y + 5); continue; }
-    c.globalAlpha = q.done ? 0.5 : 1;
-    c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(x, y, 9, 0, TAU); c.fill();
-    poiGlyph(c, q.k, x, y, 5, q.done ? '#9aa2aa' : D.col);
-    c.font = '700 13px "Barlow Condensed", sans-serif';
-    label(D.name.toUpperCase() + (q.done ? ' ✓' : q.k === 'battery' ? ' ' + q.loaded + '/' + SHELLS : ''), x, y - 13, q.done ? '#9aa2aa' : D.col);
-    c.globalAlpha = 1;
-  }
-}
 
 /* ---------- world drawing (from drawObjectives) ---------- */
 function drawPoi(vis) {
@@ -301,7 +260,7 @@ function drawShell(s) {
   ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); shellShape(22); ctx.restore(); }
   const p = G.player, pu = 0.5 + 0.5 * Math.sin(G.t * 4 + s.rot);
   ctx.strokeStyle = 'rgba(255,178,74,' + (0.25 + 0.35 * pu) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.x, s.y, 16 + pu * 2, 0, TAU); ctx.stroke();
-  if (!carrying() && d2(p.x, p.y, s.x, s.y) < 200 * 200) { ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#ffb24a'; ctx.fillText('SHELL', s.x, s.y - 20); }
+  if (!carrying() && d2(p.x, p.y, s.x, s.y) < 200 * 200) { wLabel('SHELL', s.x, s.y - 20, '#ffb24a'); }
 }
 function drawShellHeld() { if (paintShellHeld()) return; ctx.save(); ctx.translate(-13, 0); ctx.rotate(Math.PI / 2); shellShape(18); ctx.restore(); } // in drawPlayer's frame
 function drawBattery(q) {
