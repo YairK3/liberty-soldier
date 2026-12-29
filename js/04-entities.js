@@ -957,6 +957,8 @@ function updateAliens(dt) {
       if (tdHeavy(a)) heavyTurn(a, dx, dy, dt, HEAVY_TURN);
     } else if (a.siege && siegeMove(a, dt)) { // attacking a structure or a vehicle (06f)
       wantX = SIEGE.x; wantY = SIEGE.y; spd = SIEGE.s;
+    } else if (a.prey && a.d.mach && preyMove(a, dt)) { // a machine that has picked a civilian (06c)
+      wantX = PREY.x; wantY = PREY.y; spd = PREY.s;
     } else if (a.d.mach && (a.aggro || a.d.fly)) { // Tithe machines: their own AI (04f-machines), writes FLY
       updateMachine(a, dt, p, dx, dy, dist, pAlive, searching);
       wantX = FLY.x; wantY = FLY.y; spd = FLY.s;

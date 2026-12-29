@@ -191,7 +191,7 @@ function paintColonist(c) {
   ctx.restore(); ctx.globalAlpha = 1;
   if (c.st === 'dead') return true;
   const board = c.st === 'board';
-  if (!board && c.hp < 50) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 8, y - 15, 16, 3); ctx.fillStyle = c.hp > 20 ? '#9ad8ff' : '#ff6a4a'; ctx.fillRect(x - 8, y - 15, 16 * clamp(c.hp / 50, 0, 1), 3); }
+  if (!board && c.hp < colMax() * 0.7) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 8, y - 15, 16, 3); ctx.fillStyle = c.hp > colMax() * 0.4 ? '#9ad8ff' : '#ff6a4a'; ctx.fillRect(x - 8, y - 15, 16 * clamp(c.hp / colMax(), 0, 1), 3); }
   if (c.scare > 0 && !board) { ctx.fillStyle = '#fff2a0'; ctx.textAlign = 'center'; ctx.font = '800 12px "Barlow Condensed", sans-serif'; ctx.fillText('!', x, y - 17); }
   return true;
 }
