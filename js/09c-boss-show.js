@@ -29,7 +29,7 @@ const SHOW_K = { wake: 3.5, card: 1.15, inn: 0.6, out: 0.55, noSkip: 0.6, grace:
 const SHOW = {
   w: null, k: '', B: null, t: 0, T: 0, wt: 0, cam: false, noCam: false, skip: false, e: 0, e0: 0, mul: 1, owe: 0, rdt: 0, safeT: 0, slowT: 0, slowD: 1, slowK: 1,
   base: { x: 0, y: 0, z: 0 }, pose: { x: 0, v: 0, s: 0, on: false }, box: { x0: 0, x1: 0, v0: 0, v1: 0 }, seen: {}, rings: [], ban: null, card: null, staged: null, stagedT: 0, rag: 0,
-  bar: { B: null, tr: 1, hold: 0, last: 1, arm: 0, weak: 0, hit: 0, fill: 1, fade: 0, t: 0, leg: [] }, barOn: 0, cine: false, y0: 58, msgY: 0, rectT: -1, barB: null, barW: 0, mg: '', pads: null // pads: buttons already held when it began don't skip it
+  bar: { B: null, tr: 1, hold: 0, last: 1, arm: 0, weak: 0, hit: 0, fill: 1, fade: 0, t: 0, leg: [] }, barOn: 0, cine: false, y0: 58, msgY: 0, rectT: -1, wpnR: 0, barW: 0, mg: '', pads: null // pads: buttons already held when it began don't skip it
 };
 const SHOW_NONE = { sub: '', ph: [], line: {} };
 function showTxt(B) { return B.show || SHOW_TXT[B.kind] || SHOW_NONE; }
@@ -189,9 +189,11 @@ function showWord(txt, x, y, font, tr, col, f, al) {
   g.globalAlpha = 1; return w;
 }
 const showFont = (px, w) => (w || 700) + ' ' + Math.round(px) + 'px Rajdhani, "Barlow Condensed", sans-serif';
-function showPlate(cx, y0, h, w, a) { // a soft dark band behind words
+function showPlate(cx, y0, h, w, a, up, dn) { // a soft dark band behind words; up, dn = the part of its height that fades out above and below
   const g = ctx, gr = g.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0); gr.addColorStop(0, 'rgba(6,8,12,0)'); gr.addColorStop(0.25, 'rgba(6,8,12,' + a + ')'); gr.addColorStop(0.75, 'rgba(6,8,12,' + a + ')'); gr.addColorStop(1, 'rgba(6,8,12,0)');
-  g.fillStyle = gr; g.fillRect(cx - w / 2, y0, w, h);
+  const A = g.globalAlpha, N = 7, top = Math.round(y0), bot = Math.round(y0 + h), et = Math.round(h * up), eb = Math.round(h * dn); g.fillStyle = gr; g.fillRect(cx - w / 2, top + et, w, bot - top - et - eb);
+  for (let i = 0; i < N; i++) { g.globalAlpha = A * showEase((i + 0.5) / N); let a0 = Math.round(et * i / N), a1 = Math.round(et * (i + 1) / N); if (a1 > a0) g.fillRect(cx - w / 2, top + a0, w, a1 - a0); a0 = Math.round(eb * i / N); a1 = Math.round(eb * (i + 1) / N); if (a1 > a0) g.fillRect(cx - w / 2, bot - a1, w, a1 - a0); }
+  g.globalAlpha = A;
 }
 function showLine(cx, y, half, f, col, al) { // a thin line that draws itself outward from a small diamond
   const g = ctx, L = half * showEase(f); if (L < 1) return; const gr = g.createLinearGradient(cx - L, 0, cx + L, 0), c = showRgb(col); gr.addColorStop(0, 'rgba(' + c + ',0)'); gr.addColorStop(0.2, 'rgba(' + c + ',1)'); gr.addColorStop(0.8, 'rgba(' + c + ',1)'); gr.addColorStop(1, 'rgba(' + c + ',0)');
@@ -208,7 +210,7 @@ function drawBossShow() { // last thing draw() does
     const e = S.skip ? S.e : Math.max(S.e, showEase(S.t / 0.35) * showEase((S.T - S.t) / 0.4)), h = VH * SHOW_K.bar * e;
     g.fillStyle = '#000'; g.fillRect(0, 0, VW, h); g.fillRect(0, VH - h, VW, h + 1);
     if (S.card) drawShowCard(S.card, S.t - S.card.at, S.skip ? S.e : clamp((S.T - S.t) / 0.45, 0, 1));
-    if (!S.skip && S.t > 0.9) { g.globalAlpha = 0.55 * clamp((S.t - 0.9) * 2, 0, 1) * clamp((S.T - S.t) * 2, 0, 1); g.font = '600 13px "Barlow Condensed", sans-serif'; g.textAlign = 'right'; g.fillStyle = '#c8d0da'; g.fillText(BIND.pad ? 'A  skip' : 'SPACE  skip', VW - 24, VH - h / 2 + 4); g.globalAlpha = 1; }
+    if (!S.skip && S.t > 0.9) { g.globalAlpha = 0.8 * clamp((S.t - 0.9) * 2, 0, 1) * clamp((S.T - S.t) * 2, 0, 1); g.font = '600 16px "Barlow Condensed", sans-serif'; g.textAlign = 'right'; g.fillStyle = '#c8d0da'; g.fillText(BIND.pad ? 'A  skip' : 'SPACE  skip', VW - 24, VH - h / 2 + 4); g.globalAlpha = 1; }
   }
   if (S.ban && !S.k && !G.player.dead) drawShowBanner(S.ban);
   g.restore();
@@ -218,7 +220,7 @@ function drawShowCard(c, t, al) {
   const down = !!c.b, sz0 = clamp(VW * (down ? 0.062 : 0.078), 30, VH * 0.155), full = down ? c.a + ' ' + c.b : c.a; let sz = sz0, tr = sz * 0.16;
   { const w = showWidth(full, showFont(sz), tr); if (w > VW * 0.88) { sz *= VW * 0.88 / w; tr = sz * 0.16; } }
   const font = showFont(sz), w = showWidth(full, font, tr), cx = VW / 2, y = down ? VH * 0.5 + sz * 0.3 : VH * (1 - SHOW_K.bar) - sz * 0.62, x = cx - w / 2;
-  showPlate(cx, y - sz * 1.0, sz * (down ? 1.75 : 1.65), Math.max(w * 1.5, VW * 0.5), 0.62 * al * clamp(t * 3, 0, 1));
+  { const y0 = y - sz * 1.25, y1 = down ? y + sz * 1.05 : VH * (1 - SHOW_K.bar); showPlate(cx, y0, y1 - y0, Math.max(w * 1.8, VW * 0.5), 0.72 * al * clamp(t * 3, 0, 1), 0.35, down ? 0.25 : 0); } // the entrance's runs into the letterbox
   const f = clamp(t / 0.55, 0, 1);
   showWord(c.a, x, y, font, tr, '#f6f1e6', f, al);
   if (down) showWord(c.b, x + showWidth(c.a + ' ', font, tr) + tr, y, font, tr, c.col, clamp((t - 0.45) / 0.5, 0, 1), al);
@@ -226,9 +228,9 @@ function drawShowCard(c, t, al) {
   const s2 = Math.max(13, sz * 0.24), foot = c.sub || c.foot; if (foot) { const fn = showFont(s2, 600), tw = s2 * (c.sub ? 0.42 : 0.16); showWord(foot, cx - showWidth(foot, fn, tw) / 2, y + sz * 0.2 + s2 * 1.45, fn, tw, c.sub ? c.col : '#d6dde6', clamp((t - (down ? 0.9 : 0.4)) / 0.5, 0, 1), al); }
 }
 function drawShowBanner(b) { // a phase's name: short, clear of the middle of the screen
-  const g = ctx, al = Math.min(clamp(b.t / 0.12, 0, 1), clamp((b.T - b.t) / 0.4, 0, 1)), cx = VW / 2, sz = clamp(VH * 0.072, 26, 62), y = VH * (VW > 1100 && VH > 600 ? 0.86 : 0.74); // clear of the weapon panel in small windows
-  const font = showFont(sz), tr = sz * 0.14, w = showWidth(b.txt, font, tr), nw = b.num ? showWidth(b.num, font, 1) + sz * 0.75 : 0, x = cx - (w + nw) / 2, pop = 1 + 0.35 * Math.exp(-b.t * 16);
-  showPlate(cx, y - sz * 0.92, sz * 1.62, Math.max((w + nw) * 1.6, 420), 0.66 * al);
+  const g = ctx, al = Math.min(clamp(b.t / 0.12, 0, 1), clamp((b.T - b.t) / 0.4, 0, 1)), sz = clamp(VH * 0.072, 26, 62), y = VH * 0.86;
+  const font = showFont(sz), tr = sz * 0.14, w = showWidth(b.txt, font, tr), nw = b.num ? showWidth(b.num, font, 1) + sz * 0.75 : 0, cx = Math.min(Math.max(VW / 2, SHOW.wpnR + 18 + (w + nw) / 2), Math.max(VW / 2, VW - 10 - (w + nw) / 2)), x = cx - (w + nw) / 2, pop = 1 + 0.35 * Math.exp(-b.t * 16);
+  showPlate(cx, y - sz * 1.05, sz * 2, Math.max((w + nw) * 1.8, 460), 0.7 * al, 0.2, 0.25);
   g.save(); g.translate(cx, y - sz * 0.3); g.scale(pop, pop); g.translate(-cx, -(y - sz * 0.3));
   if (b.num) { g.globalAlpha = al; g.fillStyle = b.col; const bw = nw - sz * 0.3; g.fillRect(x - sz * 0.1, y - sz * 0.74, bw, sz * 0.88); showWord(b.num, x - sz * 0.1 + (bw - showWidth(b.num, font, 1)) / 2, y, font, 1, '#14100c', 1, al); }
   showWord(b.txt, x + nw, y, font, tr, '#f6f1e6', 1, al); g.restore();
@@ -254,23 +256,23 @@ function bossBarOf() { // whose bar shows: an awake colossus within 1600 (coloEn
 }
 function showMsgRoom(on) { // the bar hangs under the compass, and the messages start under the bar, whatever the HUD's size
   const S = SHOW, m = $('msg'), has = on && S.barOn > 0; if (S.barOn > 0) S.barOn--;
-  if (S.rectT < 0 || Math.abs(G.t - S.rectT) > 0.5) { S.rectT = G.t; const c = $('compass').getBoundingClientRect(); S.y0 = c.height > 0 ? Math.round(c.bottom) + 4 : 12; const r = m.getBoundingClientRect(); S.msgY = r.top - (parseFloat(m.style.marginTop) || 0); }
+  if (S.rectT < 0 || Math.abs(G.t - S.rectT) > 0.5) { S.rectT = G.t; const c = $('compass').getBoundingClientRect(); S.y0 = c.height > 0 ? Math.round(c.bottom) + 4 : 12; const r = m.getBoundingClientRect(); const q = $('wpn').getBoundingClientRect(); S.wpnR = q.width ? q.right : 0; S.msgY = r.top - (parseFloat(m.style.marginTop) || 0); }
   const mg = has ? Math.max(0, S.y0 + 50 - S.msgY) + 'px' : ''; if (mg !== S.mg) { S.mg = mg; m.style.marginTop = mg; }
 }
 function bossBar() {
   const B = bossBarOf(), S = SHOW, b = S.bar, g = ctx; if (!B) { b.B = null; return; }
-  S.barOn = 3; S.barB = B; const f = clamp(B.hp / B.max, 0, 1), dt = b.B === B ? clamp(G.t - b.t, 0, 0.05) : 0; b.t = G.t;
+  S.barOn = 3; const f = clamp(B.hp / B.max, 0, 1), dt = b.B === B ? clamp(G.t - b.t, 0, 0.05) : 0; b.t = G.t;
   if (b.B !== B) { b.B = B; b.tr = b.last = f; b.arm = b.weak = b.hit = b.hold = 0; b.fade = 0; b.leg.length = 0; if (!S.seen[B.kind] || B.hp < B.max) b.fill = 1; }
   if (f < b.last - 0.0004) b.hold = 0.5; b.last = f; b.hold -= dt; if (b.hold <= 0) b.tr = Math.max(f, b.tr - 0.4 * dt); if (b.tr < f) b.tr = f; // the chunk just lost hangs on, then drains
   b.arm = Math.max(0, b.arm - dt * 2); b.weak = Math.max(0, b.weak - dt * 3.2); b.hit = Math.max(0, b.hit - dt * 9); b.fill = Math.min(1, b.fill + dt / 0.9); b.fade = Math.min(1, b.fade + dt * 5);
   const small = VH < 560, W = Math.round(clamp(VW * 0.4, 230, 540)), H = small ? 7 : 9, x0 = Math.round(VW / 2 - W / 2), y0 = S.y0, col = showCol(B), rgb = showRgb(col), al = b.fade;
   S.barW = W; const cuts = B.phases || BOSS_PH[B.kind] || [], n = cuts.length + 1, ph = B.phase || 1, sl = stagLeft(B), st = sl > 0 ? clamp(Math.min(sl / 0.2, ((B.stagMax || sl + 1) - sl) / 0.12), 0, 1) : 0, roar = B.phaseT > 0;
-  g.save(); g.globalAlpha = al; showPlate(VW / 2, y0, 46, W * 1.35, 0.7 * al); g.globalAlpha = al;
+  g.save(); g.globalAlpha = al; showPlate(VW / 2, y0 - 2, 50, W * 2.05, 0.8 * al, 0.08, 0.3); g.globalAlpha = al;
   // name on the left; the phase it is in and a pip for each on the right
   const ty = y0 + 13; g.textAlign = 'left'; showWord(showName(B).toUpperCase(), x0, ty, showFont(small ? 14 : 17), small ? 1.6 : 2.4, '#f4efe4', 1, al);
   g.globalAlpha = al; let px = x0 + W - 5;
   if (n > 1) { for (let i = n; i >= 1; i--) { g.beginPath(); const r = i === ph ? 5 : 3.6; g.moveTo(px, ty - 5 - r); g.lineTo(px + r, ty - 5); g.lineTo(px, ty - 5 + r); g.lineTo(px - r, ty - 5); g.closePath(); g.fillStyle = i === ph ? col : i < ph ? 'rgba(255,255,255,.16)' : 'rgba(' + rgb + ',.45)'; g.fill(); px -= 13; } }
-  if (showPh(B, ph) && !small) { g.textAlign = 'right'; g.font = '600 13px "Barlow Condensed", sans-serif'; g.fillStyle = 'rgba(' + rgb + ',.95)'; g.fillText(showPh(B, ph).toUpperCase(), px + 2, ty - 0.5); }
+  if (showPh(B, ph) && !small) { g.textAlign = 'right'; g.font = '600 13px "Barlow Condensed", sans-serif'; g.fillStyle = '#e6dccd'; g.fillText(showPh(B, ph).toUpperCase(), px + 2, ty - 0.5); }
   // the bar, a piece for each phase; a stagger cracks it open along its length
   const by = y0 + 19, open = 7 * st, fill = b.fill * b.fill * (3 - 2 * b.fill), sf = Math.min(f, fill), tr = Math.min(b.tr, fill); let hi = 1;
   for (let i = 0; i < n; i++) {
@@ -304,7 +306,7 @@ function drawBarParts(B, b, x0, W, y, al) { // what can be broken off it, and ho
     for (let i = 0; B.legHp && i < 4; i++) { const br = !!(B.legBroke && B.legBroke[i]), hp = B.legHp[i]; b.leg[i] = Math.max(b.leg[i] || 0, hp || 0); drawBarPart(x, y, 0, br ? 0 : b.leg[i] ? clamp(hp / b.leg[i], 0, 1) : 1); x += 17; }
     if (B.gun) drawBarPart(x, y, 1, B.gunDead ? 0 : clamp(B.gunHp / (B.d.gunHp * (G.diff ? G.diff.hp : 1)), 0, 1));
   }
-  const s = B.phaseT > 0 || b.arm > 0.05 ? 'ARMOURED' : b.weak > 0.05 ? 'WEAK SPOT' : ''; if (s) { g.globalAlpha = al * Math.min(1, B.phaseT > 0 ? 1 : (s === 'ARMOURED' ? b.arm : b.weak) * 2.5); g.textAlign = 'right'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.fillStyle = s === 'ARMOURED' ? '#b4bfcb' : '#ffdf6a'; g.fillText(s, x0 + W, y + 8); }
+  const s = B.phaseT > 0 || b.arm > 0.05 ? 'ARMOURED' : b.weak > 0.05 ? 'WEAK SPOT' : ''; if (s) { g.globalAlpha = al * Math.min(1, B.phaseT > 0 ? 1 : (s === 'ARMOURED' ? b.arm : b.weak) * 2.5); g.textAlign = 'right'; g.font = '700 12px "Barlow Condensed", sans-serif'; g.fillStyle = s === 'ARMOURED' ? '#dce4ec' : '#ffdf6a'; g.fillText(s, x0 + W, y + 8); }
 }
 function drawBarPart(x, y, gun, f) { // a small leg or gun that empties as it is shot, struck through once it is gone
   const g = ctx, c = f <= 0 ? 'rgba(255,255,255,.22)' : f < 0.4 ? '#ffb43c' : '#d6dce4'; g.fillStyle = c;

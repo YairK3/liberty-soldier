@@ -89,9 +89,9 @@ try {
         SAVE.acc.stop = false; B = go(lv); let mn = 1; run(5, () => { mn = Math.min(mn, showScale()); }); q.noSlow = mn === 1 && isCalm(); SAVE.acc.stop = true;
       }
       { // a mini-boss through the same functions
-        go(11, false, 1500); const p = G.player, m = G.miniBoss = { name: 'Cantor', col: '#c47aff', hp: 900, max: 1000, ghost: 1000, phase: 1, phases: [0.5], kind: 'cantor', x: p.x + 300, y: p.y - 60, awake: true, dead: false, epithet: 'Voice of the brood' };
+        go(11, false, 850); const p = G.player, m = G.miniBoss = { name: 'Cantor', col: '#c47aff', hp: 900, max: 1000, ghost: 1000, phase: 1, phases: [0.5], kind: 'cantor', x: p.x + 300, y: p.y - 60, awake: true, dead: false, epithet: 'Voice of the brood' };
         bossShowWake(m); o.miniQuiet = !SHOW.k; o.miniBar = bossBarOf() === m; bossShowPhase(m, 2); o.miniPh = SHOW.ban && SHOW.ban.txt; run(3); m.dead = true; bossShowDown(m); o.miniDown = !SHOW.k && SHOW.ban.txt; o.miniGone = !bossBarOf(); run(3);
-        m.dead = false; m.intro = true; bossShowWake(m); o.miniIntro = SHOW.k === 'wake'; run(5); bossShowStagger(m, 3, 'Shield broken'); o.miniStag = stagLeft(m) > 2.9; run(4); o.miniStag = o.miniStag && stagLeft(m) === 0; m.dead = true; bossShowDown(m); o.miniEnd = SHOW.k === 'down'; run(10); o.miniCalm = isCalm(); G.miniBoss = null;
+        m.dead = false; m.intro = true; bossShowWake(m); o.miniIntro = SHOW.k === 'wake'; run(5); bossShowStagger(m, 3, 'Shield broken'); o.miniStag = stagLeft(m) > 2.9; run(4); o.miniStag = o.miniStag && stagLeft(m) === 0; m.dead = true; bossShowDown(m); o.miniEnd = SHOW.k === 'down'; o.miniWhy = [p.dead, p.dropT, G.result, G.state, p.hp, G.lastCause].join(); run(10); o.miniCalm = isCalm(); G.miniBoss = null;
       }
       { const s = sanitizeSave({ bossBest: { worm1: 200, 'x!': 5, foundry2: 'a', foundry3: -4 } }); o.save = JSON.stringify(s.bossBest); }
       return o;
@@ -127,7 +127,7 @@ async function stills() {
     const page = await open(view, lv);
     for (const sc of want) {
       const info = await page.evaluate(async ([lv, sc]) => {
-        draw = () => {}; const B = go(lv, false), p = G.player, W = lv === 11;
+        let acc = 0, nd = 0; draw = dt => { acc += dt; if (SHOW.k === 'down' && ++nd % (V25.on ? 24 : 8) === 0) { realDraw(acc); acc = 0; } }; const B = go(lv, false), p = G.player, W = lv === 11;
         for (let i = 0; i < 300 && V25.on && !(W ? d25Ready() : e25Ready()); i++) await new Promise(r => setTimeout(r, 100));
         const live = () => { SHOW.seen[B.kind] = true; coloWake(B); run(0.5); };
         const near = () => { p.x = B.x - 230; p.y = B.y + 190; };
