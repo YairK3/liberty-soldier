@@ -10,9 +10,9 @@ const lab = () => {
     w.rocks.length = 0; for (const c of w.grid) c.length = 0; w.outposts = []; w.pois = []; w.props = []; w.hazard = null; G.hz = null; w.roost = null; w.optional = null; w.terr = []; TERR.here = null; WX.px = WX.py = 0;
     if (w.h25) { w.h25.H.fill(0); w.h25.craters.length = 0; for (let y = 0; y < w.h25.ny; y++) for (let x = 0; x < w.h25.nx; x++) if (y * 8 <= 700) w.h25.H[x + y * w.h25.nx] = 80; h25Mask(w.h25, 0, 0, w.h25.nx - 1, w.h25.ny - 1); }
     clearKeys(); mouse.down = false; G.menu.open = false; G.menu.ready = null; for (const b of BULLETS) b.on = false; G.stop = 0; G.shake = 0; G.kick.x = G.kick.y = 0; FEEL.stopT = -9; FEEL.stopSum = 0;
-    const p = G.player; Object.assign(p, { dropT: 0, climbT: 0, x: 1200, y: 900, vx: 0, vy: 0, inv: 0, hp: 100, h25x: null, stam: 1, diveT: 0, proneT: 0, ragT: 0, jumpT: 0, reloadT: 0, meleeT: 0, z: 0, ang: 0 }); AIM(1500, 900); G.wave = 1e9; TICK(12); return p;
+    const p = G.player; Object.assign(p, { dropT: 0, climbT: 0, x: 1200, y: 900, vx: 0, vy: 0, inv: 0, hp: 100, h25x: null, stam: 1, diveT: 0, proneT: 0, ragT: 0, jumpT: 0, reloadT: 0, meleeT: 0, z: 0, ang: 0 }); AIMAT(1500, 900); G.wave = 1e9; TICK(12); return p;
   };
-  window.AIM = (x, y) => { window.__aim = [x, y]; }; screenToWorld = () => ({ x: __aim[0], y: __aim[1] });
+  window.AIMAT = (x, y) => { window.__aim = [x, y]; }; screenToWorld = () => ({ x: __aim[0], y: __aim[1] });
   window.MOB = (t, dx, dy = 0, hold = true, aggro = true) => { const a = spawnAlien(t, G.player.x + dx, G.player.y + dy, aggro, true); a.emerge = 0; a.dropIn = 0; if (hold) a.stun = 99; a.ang = aggro ? Math.PI : 0; return a; };
   window.TICK = (n, f) => { for (let i = 0; i < n; i++) { G.t += 1 / 60; G.time += 1 / 60; buildAlienGrid(); updatePlayer(1 / 60); updateAliens(1 / 60); buildAlienGrid(); updateBullets(1 / 60); updateEffects(1 / 60); if (f && f(i)) break; } };
   window.HIT = () => { buildAlienGrid(); meleeAttack(); };
@@ -35,7 +35,7 @@ try {
       p = LAB(d25); a = MOB('skitter', R + 24); keys.KeyA = true; TICK(10); a.x = p.x + R + 20; h = a.hp; const x = p.x; HIT(); TICK(8); o.back = a.hp === h && p.x < x; keys.KeyA = false;
       p = LAB(d25); a = MOB('skitter', R + 80); h = a.hp; HIT(); TICK(10); o.far = a.hp === h && Math.abs(p.x - 1200) < 6;
       p = LAB(d25); a = MOB('skitter', R + 24); h = a.hp; p.stam = 0.02; HIT(); TICK(10); o.tired = Math.abs(p.x - 1200) < 6;
-      if (d25) { p = LAB(d25); p.y = 720; p.h25x = null; AIM(1200, 300); TICK(20); p.vx = p.vy = 0; const y = p.y; a = MOB('skitter', 0, 0); a.x = p.x; a.y = y - R - 20; h = a.hp; HIT(); TICK(10); o.cliff = a.hp === h && Math.abs(p.y - y) < 8; }
+      if (d25) { p = LAB(d25); p.y = 720; p.h25x = null; AIMAT(1200, 300); TICK(20); p.vx = p.vy = 0; const y = p.y; a = MOB('skitter', 0, 0); a.x = p.x; a.y = y - R - 20; h = a.hp; HIT(); TICK(10); o.cliff = a.hp === h && Math.abs(p.y - y) < 8; }
       return o; }, d25);
     check(!L.early && L.hit && L.n <= 7 && L.moved > 12 && L.moved < 40 && L.stam < 0.96, 'a step out of reach: lunges and lands within 7 steps, for stamina', L);
     check(L.back && L.far && L.tired && L.cliff !== false, 'no lunge while backing off, too far, out of breath or up a cliff', L);

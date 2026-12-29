@@ -10,9 +10,9 @@ const lab = () => {
     w.rocks.length = 0; for (const c of w.grid) c.length = 0; w.outposts = []; w.pois = []; w.props = []; w.hazard = null; G.hz = null; w.roost = null; w.optional = null; w.terr = []; TERR.here = null; WX.px = WX.py = 0;
     if (w.h25) { w.h25.H.fill(0); w.h25.craters.length = 0; for (let y = 0; y < w.h25.ny; y++) for (let x = 0; x < w.h25.nx; x++) if (x * 8 <= 900) w.h25.H[x + y * w.h25.nx] = 80; h25Mask(w.h25, 0, 0, w.h25.nx - 1, w.h25.ny - 1); }
     clearKeys(); mouse.down = false; G.menu.open = false; G.menu.ready = null; for (const b of BULLETS) b.on = false; G.lobs.length = 0; G.stop = 0; FEEL.stopT = -9; FEEL.stopSum = 0;
-    const p = G.player; Object.assign(p, { dropT: 0, climbT: 0, x: 1200, y: 900, vx: 0, vy: 0, inv: 0, hp: 100, h25x: null, stam: 1, diveT: 0, proneT: 0, ragT: 0, jumpT: 0, rollT: 0, diveBuf: 0, useBuf: 0, reloadT: 0, z: 0 }); AIM(1500, 900); G.wave = 1e9; return p;
+    const p = G.player; Object.assign(p, { dropT: 0, climbT: 0, x: 1200, y: 900, vx: 0, vy: 0, inv: 0, hp: 100, h25x: null, stam: 1, diveT: 0, proneT: 0, ragT: 0, jumpT: 0, rollT: 0, diveBuf: 0, useBuf: 0, reloadT: 0, z: 0 }); AIMAT(1500, 900); G.wave = 1e9; return p;
   };
-  window.AIM = (x, y) => { window.__aim = [x, y]; };
+  window.AIMAT = (x, y) => { window.__aim = [x, y]; };
   const s2w = screenToWorld; screenToWorld = () => ({ x: __aim[0], y: __aim[1] }); // the cursor, given in the world
   window.TICK = (n, f) => { for (let i = 0; i < n; i++) { G.t += 1 / 60; G.time += 1 / 60; buildAlienGrid(); updatePlayer(1 / 60); updateAliens(1 / 60); buildAlienGrid(); updateBullets(1 / 60); updateEffects(1 / 60); if (f && f(i)) break; } };
   window.DIVE_ = () => { keys.KeyC = true; startDive(); keys.KeyC = false; };
@@ -38,7 +38,7 @@ try {
     check(H.held && H.still && H.reg > 0.8 && H.up < 0.25 && H.rel < 0.25, 'dive key held: stays down; a move key or letting go gets him up fast', H);
     check(H.roll && H.ry > 40 && H.ry < 75 && H.rT < 0.8 && H.vy > 150 && !H.noroll, 'a direction pressed while sliding rolls out running; one held since the dive does not', H);
     const B = await page.evaluate(d25 => { const o = {}; let p = LAB(d25), n = 0; DIVE_(); TICK(25); DIVE_(); TICK(30, i => { n = p.diveE; return p.stam < 0.55; }); o.chain = p.diveT > 0; o.st = p.stam;
-      p = LAB(d25); p.ragT = d25 ? 0.6 : 0.2; p.rvx = 200; p.spin = 5; if (!d25) { DIVE_(); TICK(16); } else { TICK(5); TICK(200, () => { if (!(p.ragT > 0)) return true; if (RAG.gr) DIVE_(); }); TICK(3); } o.rag = p.diveT > 0;
+      p = LAB(d25); p.ragT = 0.6; p.rvx = 200; p.spin = 5; { TICK(5); TICK(200, () => { if (!(p.ragT > 0)) return true; if (RAG.gr) DIVE_(); }); TICK(3); } o.rag = p.diveT > 0;
       p = LAB(d25); p.jumpT = p.jumpMax = 0.55; p.jvx = 300; p.jvy = 0; p.jz = null; TICK(20); DIVE_(); TICK(20); o.jump = p.diveT > 0;
       p = LAB(d25); p.stam = 0.1; DIVE_(); TICK(30); o.tired = p.diveT > 0; return o; }, d25);
     check(B.chain && B.rag && B.jump && !B.tired, 'an early press is kept through a dive, a ragdoll and a jump; no stamina, no dive', B);

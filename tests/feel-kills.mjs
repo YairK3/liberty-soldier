@@ -14,7 +14,7 @@ for (const view of ['', '?view=25d']) {
     };
     const step = n => { for (let i = 0; i < n; i++) { G.stop = 0; G.player.hp = 100; G.player.inv = 9; simulationStep(); } };
     const calm = () => { G.aliens.length = 0; for (const d of DECALS) { d.on = false; d.dg = null; } step(1); G.aliens.length = 0; KILL.gibT = -9; KILL.fight = 0; };
-    const put = (type, dx = 150, dy = 0) => { const p = G.player, a = spawnAlien(type, p.x + dx, p.y + dy, true, true); a.emerge = 0; a.dropIn = a.shield = a.stalk = false; a.x = p.x + dx; a.y = p.y + dy; a.vx = a.vy = 0; return a; };
+    const put = (type, dx = 150, dy = 0) => { const p = G.player, a = spawnAlien(type, p.x + dx, p.y + dy, true, true); a.emerge = 0; delete a.front; a.dropIn = a.shield = a.stalk = false; a.x = p.x + dx; a.y = p.y + dy; a.vx = a.vy = 0; return a; };
     const ghost = a => KILL.G.find(q => q.a === a);
     const draws = () => { AQ.deadline = performance.now() + 1e7; draw(1 / 60); };
     const o = {}; begin('bugs'); o.h25 = !!G.world.h25; const p = G.player;

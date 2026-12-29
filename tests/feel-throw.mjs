@@ -10,10 +10,10 @@ const setup = () => {
     G.aliens.length = 0; G.patrols.length = 0; G.wave = 1e9; for (const n of w.nests) { n.dead = true; for (const h of n.holes) h.dead = true; }
     w.rocks.length = 0; for (const c of w.grid) c.length = 0; w.outposts = []; w.pois = []; w.props = []; w.hazard = null; G.hz = null; w.roost = w.optional = null;
     if (w.h25) { w.h25.H.fill(0); h25Mask(w.h25, 0, 0, w.h25.nx - 1, w.h25.ny - 1); }
-    p.dropT = 0; p.climbT = 0; p.x = 1500; p.y = 1500; p.inv = 0; p.h25x = null; p.nades = 5; G.nades.length = 0; G.beacons.length = 0; clearKeys(); G.cam.x = p.x; G.cam.y = p.y; AIM(200, 0); STEPS(2); return p;
+    p.dropT = 0; p.climbT = 0; p.x = 1500; p.y = 1500; p.inv = 0; p.h25x = null; p.nades = 5; G.nades.length = 0; G.beacons.length = 0; clearKeys(); G.cam.x = p.x; G.cam.y = p.y; AIMAT(200, 0); STEPS(2); return p;
   };
-  window.AIM = (dx, dy) => { const p = G.player; window.__aim = [dx, dy]; mouse.sx = w2sx(p.x + dx); mouse.sy = w2sy(p.y + dy, groundZ(p.x + dx, p.y + dy) + (V25.on ? V25.AIM_Z : 0)); };
-  window.STEPS = (n, f) => { for (let i = 0; i < n; i++) { G.cam.x = G.player.x; G.cam.y = G.player.y; if (window.__aim) AIM(...window.__aim); simulationStep(); G.aliens = G.aliens.filter(a => a.keep); if (f) f(i); } };
+  window.AIMAT = (dx, dy) => { const p = G.player; window.__aim = [dx, dy]; mouse.sx = w2sx(p.x + dx); mouse.sy = w2sy(p.y + dy, groundZ(p.x + dx, p.y + dy) + (V25.on ? V25.AIM_Z : 0)); };
+  window.STEPS = (n, f) => { for (let i = 0; i < n; i++) { G.cam.x = G.player.x; G.cam.y = G.player.y; if (window.__aim) AIMAT(...window.__aim); simulationStep(); G.aliens = G.aliens.filter(a => a.keep); if (f) f(i); } };
   window.ROCK = (x, y, r) => { const rk = { x, y, r, out: [], top: [] }; G.world.rocks.push(rk); for (const c of G.world.grid) c.push(rk); return rk; };
   window.KEY = on => on ? pressAction('t', 'KeyG') : releaseAction('t');
 };
@@ -36,20 +36,20 @@ async function suite(page, name) {
   check(C.rmb && !C.focus && C.dive && C.pause && C.none, 'right mouse, a dive or losing the keys put it away, nothing is spent', C);
   check(C.both, 'a tap just before a dive or with right mouse is still thrown', C);
   check(C.quiet && C.again && C.click && C.noshot && C.once, 'a held trigger waits and carries on, a click throws once', C);
-  const R = await page.evaluate(() => { const o = { worst: 0, off: 0, settle: 0, roll: 0, bounce: 0 }; for (const [x, y] of [[200, 0], [320, 0], [60, 40], [-150, 120], [0, -260], [10, 0]]) { LAB('smokecan'); AIM(x, y); STEPS(1); KEY(true); STEPS(20); const e = [THR.x, THR.y]; KEY(false); const n = G.nades[0]; let land = -1, still = -1, lx = 0, ly = 0, up = 0; for (let i = 0; i < 100 && G.nades.length; i++) { const px = n.x, py = n.y; STEPS(1); if (n.landed && land < 0) { land = i; lx = n.x; ly = n.y; } if (land >= 0) up = Math.max(up, n.h); if (land >= 0 && still < 0 && Math.hypot(n.x - px, n.y - py) < 0.2 && n.h < 0.5) still = i; }
+  const R = await page.evaluate(() => { const o = { worst: 0, off: 0, settle: 0, roll: 0, bounce: 0 }; for (const [x, y] of [[200, 0], [320, 0], [60, 40], [-150, 120], [0, -260], [10, 0]]) { LAB('smokecan'); AIMAT(x, y); STEPS(1); KEY(true); STEPS(20); const e = [THR.x, THR.y]; KEY(false); const n = G.nades[0]; let land = -1, still = -1, lx = 0, ly = 0, up = 0; for (let i = 0; i < 100 && G.nades.length; i++) { const px = n.x, py = n.y; STEPS(1); if (n.landed && land < 0) { land = i; lx = n.x; ly = n.y; } if (land >= 0) up = Math.max(up, n.h); if (land >= 0 && still < 0 && Math.hypot(n.x - px, n.y - py) < 0.2 && n.h < 0.5) still = i; }
       o.worst = Math.max(o.worst, Math.hypot(n.x - e[0], n.y - e[1])); o.roll = Math.max(o.roll, Math.hypot(n.x - lx, n.y - ly)); o.off = Math.max(o.off, Math.hypot(n.x - n.tx, n.y - n.ty)); o.settle = Math.max(o.settle, (still - land) / 60); o.bounce = Math.max(o.bounce, up); } return o; });
   check(R.worst < 1 && R.off < 18 && R.settle < 0.36 && R.bounce > 3, 'it hops, rolls a little and lies where the preview said', R);
-  const B = await page.evaluate(() => { const o = {}; let p = LAB('smokecan'); ROCK(1640, 1500, 45); AIM(240, 0); STEPS(1); KEY(true); STEPS(20); KEY(false); let n = G.nades[0]; const top = []; STEPS(60, () => top.push(n.h)); o.over = Math.hypot(n.x - n.tx, n.y - n.ty); o.clear = THR.wall < 0;
-    p = LAB('smokecan'); ROCK(1640, 1500, 45); AIM(150, 0); STEPS(1); KEY(true); STEPS(20); const e = [THR.x, THR.y]; KEY(false); n = G.nades[0]; STEPS(125); o.edge = Math.hypot(n.x - 1640, n.y - 1500) - 45 * 0.9; o.same = Math.hypot(n.x - e[0], n.y - e[1]);
-    p = LAB('smokecan'); ROCK(1575, 1500, 62); AIM(300, 0); STEPS(1); KEY(true); STEPS(20); o.shown = [THR.wall, Math.round(THR.x)]; const e2 = [THR.x, THR.y]; KEY(false); n = G.nades[0]; STEPS(125); o.same2 = Math.hypot(n.x - e2[0], n.y - e2[1]);
-    p = LAB('frag'); const ne = G.world.nests[0], h = ne.holes[0]; ne.dead = false; h.dead = false; h.x = 1700; h.y = 1500; h.hp = 9999; ne.holes.length = 1; o.seal = []; for (const d of [0, 29, 45]) { h.dead = false; ne.dead = false; p.nades = 5; G.nades.length = 0; AIM(200, d); STEPS(1); KEY(true); STEPS(15); const seen = !!THR.hole; KEY(false); STEPS(110); o.seal.push([seen, h.dead]); } return o; });
+  const B = await page.evaluate(() => { const o = {}; let p = LAB('smokecan'); ROCK(1640, 1500, 45); AIMAT(240, 0); STEPS(1); KEY(true); STEPS(20); KEY(false); let n = G.nades[0]; const top = []; STEPS(60, () => top.push(n.h)); o.over = Math.hypot(n.x - n.tx, n.y - n.ty); o.clear = THR.wall < 0;
+    p = LAB('smokecan'); ROCK(1640, 1500, 45); AIMAT(150, 0); STEPS(1); KEY(true); STEPS(20); const e = [THR.x, THR.y]; KEY(false); n = G.nades[0]; STEPS(125); o.edge = Math.hypot(n.x - 1640, n.y - 1500) - 45 * 0.9; o.same = Math.hypot(n.x - e[0], n.y - e[1]);
+    p = LAB('smokecan'); ROCK(1575, 1500, 62); AIMAT(300, 0); STEPS(1); KEY(true); STEPS(20); o.shown = [THR.wall, Math.round(THR.x)]; const e2 = [THR.x, THR.y]; KEY(false); n = G.nades[0]; STEPS(125); o.same2 = Math.hypot(n.x - e2[0], n.y - e2[1]);
+    p = LAB('frag'); const ne = G.world.nests[0], h = ne.holes[0]; ne.dead = false; h.dead = false; h.x = 1700; h.y = 1500; h.hp = 9999; ne.holes.length = 1; o.seal = []; for (const d of [0, 29, 45]) { h.dead = false; ne.dead = false; p.nades = 5; G.nades.length = 0; AIMAT(200, d); STEPS(1); KEY(true); STEPS(15); const seen = !!THR.hole; KEY(false); STEPS(110); o.seal.push([seen, h.dead]); } return o; });
   check(B.over < 18 && B.clear && B.edge > 0 && B.same < 1, 'over a boulder, and off one it was aimed at', B);
   check(B.same2 < 1, 'a throw right against a boulder ends where the preview says', B);
   check(B.seal[0][0] && B.seal[0][1] && B.seal[1][0] && B.seal[1][1] && !B.seal[2][0], 'bug holes take a grenade within 30, and the preview shows it', B.seal);
-  const D = await page.evaluate(() => { const o = {}; let p = LAB('frag'); AIM(300, 0); keys.KeyA = true; startDive(); STEPS(6); const x = p.x; KEY(true); STEPS(4); KEY(false); STEPS(25); const n = G.nades[0]; keys.KeyA = false; o.drop = n && Math.abs(n.x - x) < 60; STEPS(20); o.away = Math.abs(p.x - n.x);
-    p = LAB('contact'); AIM(300, 0); startDive(); STEPS(3); KEY(true); STEPS(2); KEY(false); o.contact = G.nades.length === 1 && Math.hypot(G.nades[0].tx - p.x, G.nades[0].ty - p.y) > 200;
-    p = LAB(); AIM(700, 0); keys.KeyD = keys.ShiftLeft = true; STEPS(40); throwGrenade(); o.far = G.nades[0].tx - p.x; keys.KeyD = keys.ShiftLeft = false; p = LAB(); AIM(700, 0); STEPS(2); throwGrenade(); o.still = G.nades[0].tx - p.x;
-    p = LAB('frag'); AIM(25, 0); STEPS(1); throwGrenade(); STEPS(40); const q = G.nades[0], x0 = q.x; meleeAttack(); STEPS(30); o.kick = q.x - x0; o.lies = q.h; return o; });
+  const D = await page.evaluate(() => { const o = {}; let p = LAB('frag'); AIMAT(300, 0); keys.KeyA = true; startDive(); STEPS(6); const x = p.x; KEY(true); STEPS(4); KEY(false); STEPS(25); const n = G.nades[0]; keys.KeyA = false; o.drop = n && Math.abs(n.x - x) < 60; STEPS(20); o.away = Math.abs(p.x - n.x);
+    p = LAB('contact'); AIMAT(300, 0); startDive(); STEPS(3); KEY(true); STEPS(2); KEY(false); o.contact = G.nades.length === 1 && Math.hypot(G.nades[0].tx - p.x, G.nades[0].ty - p.y) > 200;
+    p = LAB(); AIMAT(700, 0); keys.KeyD = keys.ShiftLeft = true; STEPS(40); throwGrenade(); o.far = G.nades[0].tx - p.x; keys.KeyD = keys.ShiftLeft = false; p = LAB(); AIMAT(700, 0); STEPS(2); throwGrenade(); o.still = G.nades[0].tx - p.x;
+    p = LAB('frag'); AIMAT(25, 0); STEPS(1); throwGrenade(); STEPS(40); const q = G.nades[0], x0 = q.x; meleeAttack(); STEPS(30); o.kick = q.x - x0; o.lies = q.h; return o; });
   check(D.drop && D.away > 40 && D.contact, 'a tap in a dive drops it there; contact grenades are still thrown', D);
   check(D.far > 340 && D.far < 375 && Math.abs(D.still - 320) < 3, 'a sprint carries a throw a little further', D);
   check(D.kick > 80 && D.kick < 220, 'a melee swing knocks a live grenade away', D);
@@ -60,7 +60,7 @@ async function suite(page, name) {
   check(S.push && S.cock < -0.5 && S.q > 0.5 && S.up > 30 && S.at < 1 && S.h === 0 && S.swing > 0.2, 'a beacon is whipped out, flies as long as before, bites and quivers', S);
   check(S.lock, 'no shot for 0.3 s after a beacon throw', S);
   check(S.stuck && S.on && S.mid, 'it sticks where it hit; the strike still follows the middle of the enemy', S);
-  await page.evaluate(() => { LAB(); AIM(120, 60); STEPS(1); G.cam.x = G.player.x; KEY(true); STEPS(25); draw(1 / 60); KEY(false); for (let i = 0; i < 6; i++) { STEPS(15); draw(1 / 60); } });
+  await page.evaluate(() => { LAB(); AIMAT(120, 60); STEPS(1); G.cam.x = G.player.x; KEY(true); STEPS(25); draw(1 / 60); KEY(false); for (let i = 0; i < 6; i++) { STEPS(15); draw(1 / 60); } });
   check(true, 'it draws');
 }
 try {

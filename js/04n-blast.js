@@ -283,7 +283,7 @@ function blaUp(p) {
   const b = blaBody(p); p.diveA = p.ragAng; p.spin = 0;
   if (p.dead) return;
   if (blaDir(b) && p.stam >= BLA_K.rollStam) { blaRoll(p, b); return; }
-  p.proneT = BLA_K.up; b.up = BLA_K.up;
+  p.proneT = BLA_K.up; b.up = BLA_K.up; p.diveT = p.rollT = p.rollBuf = p.dvx = p.dvy = 0; p.diveLow = p.diveUp = true; p.diveE = DIVE.again + 0.01; // the end of a dive, for 04n-dive: he gets up, and may dive again
 }
 function blaRoll(p, b) { p.stam -= BLA_K.rollStam; b.roll = BLA_K.roll; p.ragT = 0.1; p.ragAng = Math.atan2(b.ry, b.rx); p.diveA = p.ragAng; p.rag25 = false; AU.play('swing'); }
 /* the roll itself: true while it runs (first thing in the ragdoll branch of updatePlayer) */
