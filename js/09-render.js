@@ -468,6 +468,7 @@ function draw(dt) {
   // rocks (entities can't overlap them)
   if (!V25.on) for (const r of w.rocks) if (vis(r.x, r.y, r.r + 30)) drawRock(r);
   drawColoAir(vis); // 04i: the surfaced worm, the walking factory, the conductor (tall: over the rocks)
+  mxRun('sky', w, vis); // 06f: things high in the air, over the rocks
   // jets
   for (const j of G.jets) {
     const f = j.t / j.max, dist = -1400 + f * 2800;
