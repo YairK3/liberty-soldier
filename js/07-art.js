@@ -733,11 +733,7 @@ function drawGround(w, vis, L, T, R, B) {
       }
     }
   }
-<<<<<<< HEAD
-  if (rel && first) { t25Bare(); if (t25Gpu()) t25GWarm(w); }
-=======
-  if (rel && first) { T25R.bare = null; t25Bare(); } // one made behind the briefing had no tiles to take its colour from
->>>>>>> claude/project-thread-e8kzrc
+  if (rel && first) { T25R.bare = null; t25Bare(); if (t25Gpu()) t25GWarm(w); } // a bare colour made behind the briefing had no tiles to take it from
   if (rel) t25Marks(w);
   // Keep the prefetch area warm; pick the missing tile nearest to where the camera will be.
   let ahead = null, ad = Infinity;
