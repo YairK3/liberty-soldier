@@ -254,7 +254,7 @@ for (let i = 0; i < 4; i++) HITDIR.push({ ang: 0, t: 0 });
 let hitIdx = 0;
 function hurtPlayer(dmg, quiet, sx, sy, cause) {
   const p = G.player;
-  if (p.dead || p.inv > 0 || p.dropT > 0 || G.state !== 'play' || G.result) return;
+  if (p.dead || p.inv > 0 || p.dropT > 0 || G.state !== 'play' || G.result || bossShowSafe()) return; // safe during a boss's entrance and death (09c)
   if (G.tut) dmg *= 0.25; // the tutorial is forgiving
   if (hasBooster('vitals')) dmg *= 0.8;
   dmg *= G.diff.dmg;

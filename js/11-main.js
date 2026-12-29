@@ -170,7 +170,8 @@ function simulationStep() {
   updateEffects(STEP);
   updateMission(STEP);
 }
-function camFollow(dt) { // the soldier, leading a little toward the cursor
+function camFollow(dt) { bossCamOff(); camFollowSoldier(dt); bossCamOn(); } // a boss's entrance and death borrow the picture (09c-boss-show)
+function camFollowSoldier(dt) { // the soldier, leading a little toward the cursor
   const p = G.player, k = 1 - Math.exp(-dt * 6);
   if (V25.on) { dirFollow(k); return; } // director camera (09b)
   const m = screenToWorld(mouse.sx, mouse.sy);
@@ -193,7 +194,8 @@ function frame(now) {
   if (dt <= 0) return;
   if (G.state === 'pause') dt = 0;
   if (V25.on && G.state === 'play' && G.intro && G.intro.t < 0.02 && dropWaiting(G.world, rawDt)) { drawHeld(); return; } // the drop waits in the dark until the planet's art is in
-  if (G.stop > 0) { G.stop -= dt; if (SAVE.acc.stop) dt *= 0.15; } // hitstop (can be switched off in the settings)
+  const real = dt; if (G.stop > 0) { G.stop -= dt; if (SAVE.acc.stop) dt *= 0.15; } // hitstop (can be switched off in the settings)
+  dt = bossShowTime(real, dt); // slow motion of a boss's entrance, phases and death (09c-boss-show)
   if (G.state === 'play') {
     // Keep the existing 50 ms catch-up ceiling. Hitstop scales game time,
     // while rendering and input remain responsive between simulation ticks.

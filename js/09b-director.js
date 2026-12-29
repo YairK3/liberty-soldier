@@ -12,7 +12,7 @@
 const DIR = {
   punch: 1, ox: 0, ov: 0, zoom: 1, // offset of the picture's centre (x, and v down the screen), zoom multiplier now in force
   s: { z: { x: 1, v: 0 }, p: { x: 0, v: 0 }, x: { x: 0, v: 0 }, v: { x: 0, v: 0 }, kx: { x: 0, v: 0 }, kv: { x: 0, v: 0 } },
-  why: '', drop: false, w: null, box: { x0: 0, x1: 0, v0: 0, v1: 0 }, fr: { x: 0, y: 0, top: 0 }, scanT: 0, big: null
+  why: '', drop: false, w: null, box: { x0: 0, x1: 0, v0: 0, v1: 0 }, fr: { x: 0, y: 0, top: 0 }, st: { key: '', B: null, x0: 0, x1: 0, v0: 0, v1: 0 }, scanT: 0, big: null
 };
 const DIR_K = {
   dropZoom: 0.52, dropH: 520, dropW: 5, land: 2.6,         // pod: zoom while it is high, height the camera looks up to, spring, landing pop
@@ -27,6 +27,39 @@ function dirSee(x, y, top, r) {
   const p = G.player, b = DIR.box, X = x - p.x, v = (y - p.y) * V25.KY - (groundZ(x, y) - groundZ(p.x, p.y)) * V25.KZ;
   b.x0 = Math.min(b.x0, X - r); b.x1 = Math.max(b.x1, X + r); b.v0 = Math.min(b.v0, v - top * V25.KZ - r * 0.4); b.v1 = Math.max(b.v1, v + r * V25.KY);
 }
+/* the boss alone, without the soldier: fills DIR.box (relative to the soldier's feet) and returns the zoom floor. 09c-boss-show frames its
+   entrance and death with it. While the worm stands out of the ground the shot only grows, so its swaying never moves the camera and
+   aiming stays steady; it starts afresh with each attack. */
+function dirBossBox(B) {
+  const b = DIR.box, p = G.player; b.x0 = b.v0 = 1e9; b.x1 = b.v1 = -1e9;
+  const f = dirBoss(B); if (f >= 1 || B.kind !== 'worm' || !WORM_UP[B.state] || B.dead) { DIR.st.key = ''; return f; }
+  const S = DIR.st, key = B.state + (B.n || 0), pv = p.y * V25.KY - groundZ(p.x, p.y) * V25.KZ;
+  if (S.key !== key || S.B !== B) { S.key = key; S.B = B; S.x0 = S.v0 = 1e9; S.x1 = S.v1 = -1e9; }
+  b.x0 = (S.x0 = Math.min(S.x0, b.x0 + p.x)) - p.x; b.x1 = (S.x1 = Math.max(S.x1, b.x1 + p.x)) - p.x;
+  b.v0 = (S.v0 = Math.min(S.v0, b.v0 + pv)) - pv; b.v1 = (S.v1 = Math.max(S.v1, b.v1 + pv)) - pv; return f;
+}
+function dirLane(B, len, top, r) { dirSee(B.ex + B.ux * len, B.ey + B.uy * len, top, r); }
+function dirBoss(B) {
+  if (B.kind === 'worm') {
+    const up = !!WORM_UP[B.state], F = DIR.fr, seen = up && d25Frame(B, F), st = B.state;
+    if (seen) { dirSee(B.ex, B.ey, 0, 130); dirSee(F.x, F.y, F.top, 130); }
+    if (B.dead) return seen ? DIR_K.boss : 1;
+    if (st === 'arc') { if (!seen) { dirSee(B.ex, B.ey, 380, 110); dirLane(B, B.d.lane, 60, 60); } return DIR_K.boss; }
+    if (st === 'rear') { if (!seen) dirSee(B.ex, B.ey, 2000, 130); return DIR_K.boss; }
+    if (st === 'song') { dirSee(B.ex, B.ey, seen ? 0 : 2000, 340); return DIR_K.boss; } // and the ground its rings cross
+    if (st === 'maw') { dirSee(B.ex, B.ey, seen ? 0 : 520, 280); return DIR_K.boss; } // the whole sink it pulls you into
+    if (st === 'slam') { const f = clamp(B.fall || 0, 0, 1); if (!seen) dirSee(B.ex, B.ey, 2000 * Math.cos(f * Math.PI / 2) + 120, 130); dirLane(B, WORM_LIE, 60, 90); return DIR_K.boss; } // the lane it falls along, before it falls
+    if (st === 'down') { dirSee(B.ex, B.ey, 60, 90); dirLane(B, WORM_LIE, 120, 90); return DIR_K.lane; }
+    if (st === 'tell') { // where it is about to come up, before it does
+      dirSee(B.ex, B.ey, 120, 110); if (B.mode === 'arc') { dirLane(B, B.d.lane, 60, 60); return DIR_K.lane; }
+      if (B.mode === 'maw') { dirSee(B.ex, B.ey, 420, 280); return DIR_K.lane; }
+      dirSee(B.ex, B.ey, 2000, 110); return DIR_K.boss;
+    }
+    dirSee(B.x, B.y, 60, 90); return DIR_K.hunt;
+  }
+  if (B.kind === 'foundry') return e25Shot(B); // 09b-escheat25
+  dirSee(B.x, B.y, 260, 170); return DIR_K.lane;
+}
 /* what to frame this step: fills DIR.box, returns the zoom floor (1 = nothing to frame) and sets DIR.why */
 function dirShot(dt) {
   const p = G.player, b = DIR.box, w = G.world; b.x0 = -60; b.x1 = 60; b.v0 = -70; b.v1 = 60; DIR.why = '';
@@ -35,15 +68,11 @@ function dirShot(dt) {
   if (!B) for (const c of G.colossi || []) if (c.dead && c.deadT < 2.6 && Math.hypot(c.x - p.x, c.y - p.y) < 1300) B = c; // watch it fall
   if (B) {
     DIR.why = 'boss';
-    if (B.kind === 'worm') {
-      if (d25Frame(B, DIR.fr)) { dirSee(B.ex, B.ey, 0, 130); dirSee(DIR.fr.x, DIR.fr.y, DIR.fr.top, 130); return DIR_K.boss; }
-      if (B.dead) return 1;
-      if (B.state === 'tell') { dirSee(B.ex, B.ey, 120, 110); if (B.mode === 'arc') dirSee(B.ex + B.ux * B.d.lane, B.ey + B.uy * B.d.lane, 60, 60); else dirSee(B.ex, B.ey, B.mode === 'maw' ? 420 : 2000, B.mode === 'maw' ? 260 : 110); return B.mode === 'arc' ? DIR_K.lane : DIR_K.boss; } // where it is about to come up, before it does
-      dirSee(B.x, B.y, 60, 90); return DIR_K.hunt;
-    }
-    if (B.kind === 'foundry') return e25Shot(B); // 09b-escheat25
-    dirSee(B.x, B.y, 260, 170); return DIR_K.lane;
+    const f = dirBossBox(B); if (f >= 1) { b.x0 = -60; b.x1 = 60; b.v0 = -70; b.v1 = 60; return 1; }
+    b.x0 = Math.min(b.x0, -60); b.x1 = Math.max(b.x1, 60); b.v0 = Math.min(b.v0, -70); b.v1 = Math.max(b.v1, 60); return f;
   }
+  const m = G.miniBoss; // a mini-boss (04o) gets the headroom a titan gets
+  if (m && !m.dead && m.awake !== false && Math.hypot(m.x - p.x, m.y - p.y) < 700) { DIR.why = 'boss'; dirSee(m.x, m.y, m.top || 220, 110); return DIR_K.big; }
   const h = G.shuttle; // the Heron on its way in: look up at it, then down with it
   if (h && w.extract && Math.hypot(w.extract.x - p.x, w.extract.y - p.y) < 700) { DIR.why = 'heron'; heronAt(h); dirSee(w.extract.x, w.extract.y, Math.min(620, FP.h + 60), 170); return DIR_K.heron; }
   if ((DIR.scanT -= dt) <= 0) { // a titan (or the Tithe's Assessor Prime) close by gets headroom
@@ -83,7 +112,6 @@ function dirZoom(target, dt) {
 /* the follow camera: the soldier, an 18% lead toward the cursor (measured on screen, so the framing offset doesn't feed back into it)
    and the framing offset, taken up the screen as height so that sound and spawning still use the ground around the soldier */
 function dirFollow(k) {
-  const eng = !!coloEngaged(); if (eng !== DIR.eng) { DIR.eng = eng; const m = document.getElementById('msg'); if (m) m.style.marginTop = eng ? '34px' : ''; } // messages start under the boss's health bar
   const p = G.player, c = G.cam, mx = VW * 0.4 / SCALE, my = VH * 0.38 / SCALE; // the soldier never leaves this part of the screen, also while zoom and offset are still moving
   const lx = (mouse.sx - VW / 2) * 0.22 / SCALE, ly = (mouse.sy - VH / 2) * 0.22 / SCALE; // 0.22 = 0.18 / 0.82: what the top-down follow settles at
   const ox = clamp(lx + DIR.ox, -mx, mx), ov = clamp(ly + DIR.ov, -my, my) - ly;
