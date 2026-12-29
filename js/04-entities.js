@@ -38,7 +38,7 @@ for (let i = 0; i < 1000; i++) PARTS.push({ life: 0, max: 1, x: 0, y: 0, vx: 0, 
 let partIdx = 0;
 function part(x, y, vx, vy, life, size, color, drag, grow) {
   const p = PARTS[partIdx]; partIdx = (partIdx + 1) % PARTS.length;
-  p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = p.max = life; p.size = size; p.color = color; p.drag = drag == null ? 0.9 : drag; p.grow = grow || 0;
+  p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = p.max = life; p.size = size; p.color = color; p.drag = drag == null ? 0.9 : drag; p.grow = grow || 0; p.gy = V25.on && G.world && G.world.h25 ? v25Flat(x, y) : 0; // gy: how far the ground's height moves it on the tilted screen (0 for a caller that already lifted y)
   p.kind = 0; p.h = 0; p.vh = 0; p.bounced = false; p.ang = 0; p.sp = 0; p.add = -1; // add: additive blend, looked up lazily when drawn
   return p;
 }
@@ -63,10 +63,10 @@ function corpseKick(cd, a, kx, ky) {
   const v = Math.min(k * 0.4, 380) * Math.pow(11 / Math.max(11, a.r), (a.d && a.d.hvy) || a.r > 24 ? 1.1 : 0.7);
   cd.vx = kx / k * v; cd.vy = ky / k * v; cd.spin = rand(-1, 1) * v / 120;
 }
-function burst(x, y, n, color, speed, life, size) {
+function burst(x, y, n, color, speed, life, size, lifted) { // lifted: y already includes the height
   for (let i = 0; i < n; i++) {
     const a = Math.random() * TAU, s = speed * (0.3 + Math.random());
-    part(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.6 + Math.random() * 0.6), size * (0.6 + Math.random() * 0.8), color, 0.88);
+    const q = part(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.6 + Math.random() * 0.6), size * (0.6 + Math.random() * 0.8), color, 0.88); if (lifted) q.gy = 0;
   }
 }
 
@@ -393,7 +393,7 @@ function updatePlayer(dt) {
   if (p.jumpT > 0) { // jump pack: flies over bugs and rocks, lands where it can
     if (G.world.h25) jumpStep25(p, dt); // 2.5D: up onto ledges and down again (04k)
     else { p.jumpT -= dt; p.x += p.jvx * dt; p.y += p.jvy * dt; p.vx = p.jvx * 0.2; p.vy = p.jvy * 0.2; }
-    if (Math.random() < dt * 40) part(p.x - p.jvx * 0.02, p.y - p.jvy * 0.02 + 6, rand(-30, 30), rand(10, 60), 0.3, rand(3, 5), Math.random() < 0.5 ? '#ffb04a' : '#ffe08a', 0.9);
+    if (Math.random() < dt * 40) { const q = part(p.x - p.jvx * 0.02, p.y - p.jvy * 0.02 + 6, rand(-30, 30), rand(10, 60), 0.3, rand(3, 5), Math.random() < 0.5 ? '#ffb04a' : '#ffe08a', 0.9); if (V25.on) q.gy = v25Lift(groundZ(p.x, p.y) + sol25Z(p) + 14); } // 2.5D: from the nozzles, up where he is
     if (p.jumpT <= 0) { pushOut(p, p.r, 380); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } AU.play('jumpland'); jumpStomp(p); }
     return;
   }

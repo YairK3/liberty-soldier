@@ -125,7 +125,7 @@ pl25Shadows('drawRoost', 'drawTower', 'drawHeart', 'drawEgg25');
 
 /* ---------- light, smoke ---------- */
 function brood25Light(k, o, L) { // true = done; the glow itself comes from the atlases' glow layer
-  if (!brood25On()) return false; const nk = 0.25 + 0.75 * DN.dark, t = G.t, at = (z, r, c, a, dy) => L(o.x, o.y + (dy || 0) + v25Lift(groundZ(o.x, o.y) + z), r, c, a * nk); // weak by day: the light map is near white then
+  if (!brood25On()) return false; const nk = 0.25 + 0.75 * DN.dark, t = G.t, at = (z, r, c, a, dy) => lightDisc(o.x, o.y + (dy || 0) + v25Lift(groundZ(o.x, o.y) + z), r, c, a * nk); // weak by day: the light map is near white then
   if (k === 'roost') { const pu = 0.75 + 0.25 * Math.sin(t * 2.6 + o.ph); at(158, 170, '255,140,70', 0.55 * pu); at(40, 170, '255,130,60', 0.45 * pu, 14); at(0, 130, '255,120,60', 0.35 * pu, 30); }
   else if (k === 'tower') { const pu = 0.7 + 0.3 * Math.sin(t * 3 + o.ph); at(92, 150, '255,150,60', 0.55 * pu); at(4, 130, '255,140,60', 0.4 * pu, 16); }
   else if (k === 'heart') { const b = brood25Beat(o); at(40, 170, '255,80,70', 0.3 + 0.45 * b); at(0, 210, '255,80,70', 0.25 + 0.4 * b, 26); }

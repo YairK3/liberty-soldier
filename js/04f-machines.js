@@ -565,13 +565,14 @@ function drawMachWorld(vis) {
   if (!G.machDrops.length && !G.machRockets.length && !isMach()) return;
   for (const d of G.machDrops) {
     if (!vis(d.x, d.y, 120) || d.spawned >= d.n) continue;
-    const pu = 0.5 + 0.5 * Math.sin(G.t * 10), f = Math.min(1, d.t / DROP_ARRIVE);
+    const pu = 0.5 + 0.5 * Math.sin(G.t * 10), f = Math.min(1, d.t / DROP_ARRIVE), up = v25Flat(d.x, d.y); if (up) ctx.translate(0, up);
     ctx.strokeStyle = 'rgba(255,60,40,' + (0.45 + 0.35 * pu) + ')'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]); ctx.lineDashOffset = -G.t * 40;
     ctx.beginPath(); ctx.arc(d.x, d.y, 70, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(255,50,30,' + (0.08 + 0.1 * f) + ')'; ctx.beginPath(); ctx.arc(d.x, d.y, 70 * f, 0, TAU); ctx.fill();
     for (let k = 0; k < 4; k++) { const an = k * Math.PI / 2 + G.t * 0.8, r0 = 84 + pu * 6; ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.moveTo(d.x + Math.cos(an) * r0, d.y + Math.sin(an) * r0); ctx.lineTo(d.x + Math.cos(an + 0.12) * (r0 + 14), d.y + Math.sin(an + 0.12) * (r0 + 14)); ctx.lineTo(d.x + Math.cos(an - 0.12) * (r0 + 14), d.y + Math.sin(an - 0.12) * (r0 + 14)); ctx.closePath(); ctx.fill(); }
+    if (up) ctx.translate(0, -up);
   }
-  const ring = (x, y, f) => { // a Levy target: closes in as the rocket nears
+  const ring = (x, y, f) => { y += v25Flat(x, y); // a Levy target: closes in as the rocket nears
     const r = 58 * (1.4 - 0.4 * f); ctx.strokeStyle = 'rgba(255,60,40,' + (0.5 + 0.4 * Math.sin(G.t * 24)) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
     ctx.fillStyle = 'rgba(255,40,20,' + (0.08 + 0.18 * f) + ')'; ctx.beginPath(); ctx.arc(x, y, 58 * f, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x - 12, y); ctx.lineTo(x + 12, y); ctx.moveTo(x, y - 12); ctx.lineTo(x, y + 12); ctx.stroke();

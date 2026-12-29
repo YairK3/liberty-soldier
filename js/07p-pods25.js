@@ -40,7 +40,7 @@ function drawFall25(q) {
 }
 /* where a falling pod is, as a flat-drawn point (sparks, lights) */
 function pl25FallPt(x, y, f) { const h = f * POD25.H, q = PL25_P; q.x = x - POD25.sx * h; q.y = y - POD25.sy * h + v25Lift(groundZ(x, y) + h + 14); return q; }
-function pl25FallSparks(x, y, f) { if (Math.random() > 0.7) return; const q = pl25FallPt(x, y, f); part(q.x, q.y, rand(-60, 60) - 80, rand(-60, 60) - 220, rand(0.2, 0.4), rand(1.5, 3), Math.random() < 0.5 ? '#ffd27a' : '#ff9a3a', 0.9); }
+function pl25FallSparks(x, y, f) { if (Math.random() > 0.7) return; const q = pl25FallPt(x, y, f); part(q.x, q.y, rand(-60, 60) - 80, rand(-60, 60) - 220, rand(0.2, 0.4), rand(1.5, 3), Math.random() < 0.5 ? '#ffd27a' : '#ff9a3a', 0.9).gy = 0; }
 
 /* ---------- planted pods ----------
    A petal pod remembers the pickup it brought (pr.p25), so it shows the crate, gun or tubes until they are taken. */
@@ -174,4 +174,4 @@ function pl25PodLights(L, E, w, vis) {
   for (const n of G.nades) if (n.fuse < 0.5 && Math.sin(t * 40) > 0) E(n.x, up(n.x, n.y, (n.h || 0) + 5), 10, '255,255,90', 1);
   for (const j of G.jets) { const d = jetDist25(j), ca = Math.cos(j.ang), sa = Math.sin(j.ang), x = j.x + ca * d, y = j.y + sa * d; E(x - ca * 50, up(x, y - sa * 50, POD25.JET), 30, '255,170,90', 1); L(x, y, 160, '255,200,150', 0.3); }
 }
-function pods25FallLight(L, E, q) { const f = pl25FallK(q), a = pl25FallPt(q.x, q.y, f), x = a.x, y = a.y; L(x, y, 90 + (1 - f) * 170, '255,170,80', 0.9); E(x, y, 40, '255,190,110', 0.9); }
+function pods25FallLight(L, E, q) { const f = pl25FallK(q), a = pl25FallPt(q.x, q.y, f), x = a.x, y = a.y; lightDisc(x, y, 90 + (1 - f) * 170, '255,170,80', 0.9); E(x, y, 40, '255,190,110', 0.9); }

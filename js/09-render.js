@@ -447,9 +447,9 @@ function draw(dt) {
   // strike warnings
   for (const s of G.strikes) {
     if (!s.warn) continue;
-    const f = clamp(1 - s.t / 1.2, 0, 1);
+    const f = clamp(1 - s.t / 1.2, 0, 1), sy = s.y + v25Flat(s.x, s.y);
     ctx.strokeStyle = 'rgba(255,60,40,' + (0.3 + f * 0.6) + ')'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (1.4 - f * 0.4), 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s.x, sy, s.r * (1.4 - f * 0.4), 0, TAU); ctx.stroke();
     if (s.meteor && s.t < 0.9 && is25d()) { if (!g25) fallMeteor(s); } // 09b-falls
     else if (s.meteor && s.t < 0.9) { // a burning rock streaks in from the upper left
       const k = s.t / 0.9, hx = s.x - 260 * k, hy = s.y - 420 * k;
@@ -563,7 +563,7 @@ function drawFootprint(c, x, y, ang, alpha, dashed) {
   const p = G.player, hostile = c.cat === 'strike' || c.kind === 'mines' || c.kind === 'nuke' || c.cat === 'bonus';
   const danger = hostile && c.kind !== 'stun' && !c.safe && !p.dead && inShape(sh, x, y, ang, p.x, p.y, p.r);
   const rgb = danger ? '255,60,40' : catRgb(c), pulse = 0.75 + 0.25 * Math.sin(G.t * (danger ? 14 : 8));
-  ctx.save(); ctx.translate(x, y);
+  ctx.save(); ctx.translate(x, y + v25Flat(x, y));
   if (sh.along) { ctx.rotate(ang); ctx.translate(sh.fwd, 0); } // a lane along the throw (05d Creeping Barrage)
   else if (!sh.r) ctx.rotate(ang + Math.PI / 2);
   ctx.beginPath();
@@ -603,9 +603,9 @@ function drawSmokes(vis) {
   if (air25On()) return; // 2.5D: 07p-air25
   for (const s of G.smokes) {
     if (!vis(s.x, s.y, s.R + 40)) continue;
-    const fade = Math.min(1, s.life / 2) * Math.min(1, (s.max - s.life) / 0.3);
+    const fade = Math.min(1, s.life / 2) * Math.min(1, (s.max - s.life) / 0.3), up = v25Flat(s.x, s.y);
     for (let i = 0; i < 9; i++) {
-      const a = i / 9 * TAU + G.t * 0.15 * (i % 2 ? 1 : -1), d = i ? s.r * 0.45 : 0, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d - (i ? 0 : 6), r = s.r * (i ? 0.6 : 0.8) + Math.sin(G.t * 0.8 + i) * 4;
+      const a = i / 9 * TAU + G.t * 0.15 * (i % 2 ? 1 : -1), d = i ? s.r * 0.45 : 0, x = s.x + Math.cos(a) * d, y = s.y + up + Math.sin(a) * d - (i ? 0 : 6), r = s.r * (i ? 0.6 : 0.8) + Math.sin(G.t * 0.8 + i) * 4;
       if (r < 2) continue;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, 'rgba(178,182,186,' + 0.6 * fade + ')'); g.addColorStop(0.6, 'rgba(150,155,160,' + 0.42 * fade + ')'); g.addColorStop(1, 'rgba(140,145,150,0)');
@@ -627,7 +627,7 @@ function soldierCape(p, ra, sp) {
 function drawPlayer(p) {
   if (p.dropT > 0) { // drop pod (mission start and reinforcements: a blue beam marks the spot first)
     if (PL25.shade) return;
-    if (p.reinforce && !g25On()) drawBeam(p.x, p.y, '90,170,255', 1);
+    if (p.reinforce && !g25On()) drawBeam(p.x, p.y + v25Flat(p.x, p.y), '90,170,255', 1);
     if (p.dropT < 1.1 && !g25On() && !(V25.on && pl25Hook(drawFall25, p))) drawPod(p.x, p.y, p.dropT / 1.1, p.reinforce ? '90,170,255' : '255,210,80');
     return;
   }
@@ -820,35 +820,36 @@ function drawPlayer(p) {
 }
 /* reload ring, stamina bar and the beacon throw preview */
 function drawPlayerMarks(p, w) {
+  const py = p.y + v25Flat(p.x, p.y);
   if (p.reloadT > 0) {
     const f = 1 - p.reloadT / (p.reloadMax || w.def.reload);
     ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(p.x, p.y, 22, -Math.PI / 2, -Math.PI / 2 + f * TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, py, 22, -Math.PI / 2, -Math.PI / 2 + f * TAU); ctx.stroke();
   }
-  if (p.stam < 1) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(p.x - 16, p.y + 20, 32, 3); ctx.fillStyle = '#9fe8ff'; ctx.fillRect(p.x - 16, p.y + 20, 32 * p.stam, 3); }
+  if (p.stam < 1) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(p.x - 16, py + 20, 32, 3); ctx.fillStyle = '#9fe8ff'; ctx.fillRect(p.x - 16, py + 20, 32 * p.stam, 3); }
   // beacon throw preview
   if (CM.ready) {
-    const t = beaconTarget(CM.ready);
-    if (!t.reason && drawFootprint(CM.ready, t.x, t.y, t.ang, 0.8, true)) { ctx.fillStyle = 'rgba(255,90,60,' + (0.6 + 0.4 * Math.sin(G.t * 14)) + ')'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y - 34); }
+    const t = beaconTarget(CM.ready), ty = t.y + v25Flat(t.x, t.y);
+    if (!t.reason && drawFootprint(CM.ready, t.x, t.y, t.ang, 0.8, true)) { ctx.fillStyle = 'rgba(255,90,60,' + (0.6 + 0.4 * Math.sin(G.t * 14)) + ')'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y + v25Flat(p.x, p.y) - 34); }
     ctx.strokeStyle = t.reason ? '#ff6847' : CM.ready.tint; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
-    ctx.beginPath(); ctx.moveTo(p.x, p.y);
-    ctx.quadraticCurveTo((p.x + t.x) / 2, (p.y + t.y) / 2 - 60, t.x, t.y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(' + catRgb(CM.ready) + ',.2)'; ctx.beginPath(); ctx.arc(t.x, t.y, 18, 0, TAU); ctx.fill(); ctx.stroke(); // landing circle
+    ctx.beginPath(); ctx.moveTo(p.x, py);
+    ctx.quadraticCurveTo((p.x + t.x) / 2, (py + ty) / 2 - 60, t.x, ty); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(' + catRgb(CM.ready) + ',.2)'; ctx.beginPath(); ctx.arc(t.x, ty, 18, 0, TAU); ctx.fill(); ctx.stroke(); // landing circle
     drawPlacement(CM.ready, t);
   }
 }
 
 /* the stratagem beacon: impact area, light column, countdown ring, a small blinking cylinder that bounces once */
 function drawBeacon(b) {
-  const rgb = catRgb(b.c);
+  const rgb = catRgb(b.c), gy = b.y + v25Flat(b.x, b.y); // where the ground under it is on screen
   if (b.landed) {
-    if (drawFootprint(b.c, b.x, b.y, b.ang, 1) && Math.sin(G.t * 14) > -0.3) { const p = G.player; ctx.fillStyle = '#ff5a3c'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y - 34); }
-    if (!g25On()) drawBeam(b.x, b.y, rgb, 1);
+    if (drawFootprint(b.c, b.x, b.y, b.ang, 1) && Math.sin(G.t * 14) > -0.3) { const p = G.player; ctx.fillStyle = '#ff5a3c'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y + v25Flat(p.x, p.y) - 34); }
+    if (!g25On()) drawBeam(b.x, gy, rgb, 1);
     const prog = b.delay > 0 ? clamp(1 - b.timer / b.delay, 0, 1) : 1;
-    ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, gy, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();
   }
   const lt = b.landed ? b.t - b.flight : 0, bounce = b.landed && lt < 0.3 ? Math.sin(lt / 0.3 * Math.PI) * 8 : 0, hy = b.h + bounce;
-  if (b.landed) { const pr = (G.t * 1.6) % 1; ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.6 * (1 - pr) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(b.x, b.y, 6 + pr * 22, (6 + pr * 22) * (V25.on ? 1 : 0.6), 0, 0, TAU); ctx.stroke(); } // signal pulse on the ground
+  if (b.landed) { const pr = (G.t * 1.6) % 1; ctx.strokeStyle = 'rgba(' + rgb + ',' + 0.6 * (1 - pr) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(b.x, gy, 6 + pr * 22, (6 + pr * 22) * (V25.on ? 1 : 0.6), 0, 0, TAU); ctx.stroke(); } // signal pulse on the ground
   if (V25.on && pl25Hook(pl25Beacon, b, hy)) return;
   if (!paintBeacon(b, hy, rgb)) {
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(b.x + 1, b.y + 1, 5, 3, 0, 0, TAU); ctx.fill();
