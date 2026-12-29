@@ -236,5 +236,5 @@ mxAdd({
   jam(w) { const e = EV.w === w && EV.live; return e && e.d.jam ? e.d.jam(e) : ''; },
   marks(w) { if (EV.w !== w) return; if (EV.live && EV.live.d.marks) EV.live.d.marks(EV.live); evtNote(); },
   lights(w, L, E) { if (EV.w !== w) return; if (EV.live && EV.live.d.lights) EV.live.d.lights(EV.live, L, E); },
-  sheets(w, L) { if (EV.w === w) for (const id of EV.order.slice(0, EV.slots + 1)) L.push(...(EV.def[id].sheets || [])); }, // what this mission will most likely show; the rest loads when it is drawn
+  sheets(w, L) { if (!w.limit) for (const id in EV.def) if (evtFits(EV.def[id], w)) L.push(...(EV.def[id].sheets || [])); }, // every event this map can get, so a retry with another order loads nothing new
 });
