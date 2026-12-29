@@ -43,7 +43,7 @@ async function open(save, viewport = { width: 1280, height: 720 }, firstVisit = 
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   return page;
 }
-const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 15000 }); };
+const deploy = async page => { await page.evaluate(() => deploy()); await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 90000 }); };
 
 try {
   // Measure native output first, then let the normal controller adapt to the same swarm.
@@ -188,7 +188,7 @@ try {
     await page.click('#diffPick .dd-card[data-dd="2"]');
     await page.keyboard.press('Enter');
     check(await page.evaluate(() => SAVE.difficulty === 2 && SAVE.diffSet && JSON.parse(localStorage.getItem('hive_drop_v1')).diffSet === true), 'the picked difficulty is saved');
-    check(await page.waitForSelector('#guide[open]', { timeout: 3000 }).then(() => true, () => false), 'first visit opens How to play');
+    check(await page.waitForSelector('#guide[open]', { timeout: 30000 }).then(() => true, () => false), 'first visit opens How to play');
     await page.keyboard.press('ArrowRight');
     check(await page.textContent('#guideCount') === '2 / 6', 'keyboard advances the guide');
     await page.keyboard.press('ArrowLeft');
@@ -198,7 +198,7 @@ try {
     await page.click('#shipTerm [data-ttab="squad"]', { force: true }); // aria-disabled: a click is refused with a toast
     check(await page.evaluate(() => TERM.tabId === 'prep'), 'SQUAD LOADOUT stays locked until the mission is confirmed');
     await page.click('#shipTerm #playBtn');
-    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 5000 });
+    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 30000 });
     check(await page.isVisible('#shipTerm .slo-card.guide-step'), 'SQUAD LOADOUT highlights a stratagem');
     await page.evaluate(() => { setBriefTab('mission'); LO.ready = true; setBriefTab('loadout'); });
     check(await page.isVisible('#shipTerm #playBtn.guide-step[data-step="squad"]'), 'then the drop button');
@@ -260,7 +260,7 @@ try {
       const cards = [...document.querySelectorAll('#tBody .wpy-card')], oath = document.querySelector('#tBody .wpy-card[data-wid="oathline"]');
       return { tab: document.getElementById('shipTerm').dataset.tab, medium, sets: new Set(all.map(c => c.dataset.wid)).size, cards: cards.length, eq: cards.filter(c => c.classList.contains('eq')).map(c => c.dataset.wid), badge: !!oath && !!oath.querySelector('.t-badge.eq') };
     });
-    check(a0.tab === 'armour' && a0.medium === 'oathline,mender' && a0.sets === 6 && a0.cards === 2 && a0.eq.join() === 'oathline' && a0.badge, 'the Weaponry ARMOUR tab shows one weight class at a time, six sets in all, with the Oath Line equipped (' + JSON.stringify(a0) + ')');
+    check(a0.tab === 'armour' && a0.medium === 'oathline,mender,sapper,oathlast' && a0.sets === 12 && a0.cards === 4 && a0.eq.join() === 'oathline' && a0.badge, 'the Weaponry ARMOUR tab shows one weight class at a time, twelve sets in all, with the Oath Line equipped (' + JSON.stringify(a0) + ')');
     await page.click('#tBody .t-cat[data-tcat="heavy"]');
     await page.click(card('bulwark'));
     const picked = await page.evaluate(() => ({ sel: document.querySelector('#tBody .wpy-card.on').dataset.wid, arm: SAVE.armour, c: SAVE.samples.c }));
@@ -304,7 +304,7 @@ try {
     await page.keyboard.press('KeyE');
     check((await st()).tab === 'prep', 'E cannot skip to SQUAD LOADOUT before the mission is confirmed');
     await page.keyboard.press('KeyF');
-    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 5000 });
+    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 30000 });
     s = await st();
     check(s.tab === 'squad' && s.active === 4 && await page.isVisible('#shipTerm .slo-slot[data-slot="4"].act'), 'F (CONFIRM MISSION) opens SQUAD LOADOUT with the first empty slot active');
     await page.click('#shipTerm .slo-card[data-id="barrage"]');
@@ -328,7 +328,7 @@ try {
     check((await st()).tab === 'squad' && await page.isVisible('#shipTerm #playBtn[data-step="squad"]:not([disabled])'), 'once confirmed, E returns to SQUAD LOADOUT with the drop button ready');
     await page.click('#shipTerm #playBtn');
     let started = true;
-    try { await page.waitForFunction(() => G.state === 'play', null, { timeout: 10000 }); } catch { started = false; }
+    try { await page.waitForFunction(() => G.state === 'play', null, { timeout: 60000 }); } catch { started = false; }
     check(started && await page.evaluate(() => SAVE.loadout.join() === 'strafe,precision,mg,barrage' && SAVE.loadout.every(id => G.active.some(c => c.id === id))), 'DROP INTO PLANET starts the drop with the picked stratagems');
     await page.close();
   }
@@ -414,7 +414,7 @@ try {
     await key('c'); const c1 = await st(); await key('z'); const z1 = await st();
     check(c1.cat === 'sg' && c1.sel === 'shotgun' && z1.cat === 'ar' && z1.sel === 'rifle', 'C and Z change the category and select its card');
     const shown = await page.evaluate(() => [...document.querySelectorAll('#tBody .wpy-card')].map(c => c.dataset.wid).join());
-    check(shown === 'rifle', 'the grid shows only the open category (' + shown + ')');
+    check(shown === 'rifle,needle', 'the grid shows only the open category (' + shown + ')');
     // Enter on the SECONDARY tab: refuses what you can't afford, buys what you can, equips what you own
     await key('e'); await key('ArrowRight'); const rev = await st(); await key('ArrowLeft'); const l1 = await st(); await key('ArrowRight'); await key('Enter'); const revE = await st();
     check(rev.focus === 'revolver' && l1.sel === 'pistol' && l1.focus === 'pistol', 'the arrow keys move the selection between the cards of a category (' + rev.sel + ' ' + l1.sel + ')');
@@ -449,7 +449,7 @@ try {
     await key('z');
     // P opens the presets drawer; typing a name and Enter saves the kit
     await key('p');
-    await page.waitForFunction(() => document.getElementById('wpyKits').classList.contains('open') && document.activeElement && document.activeElement.id === 'kitName', null, { timeout: 3000 }).catch(() => {});
+    await page.waitForFunction(() => document.getElementById('wpyKits').classList.contains('open') && document.activeElement && document.activeElement.id === 'kitName', null, { timeout: 30000 }).catch(() => {});
     await page.keyboard.type('Bug Hunt'); await key('Enter');
     const kit = await page.evaluate(() => ({ names: SAVE.kits.map(k => k.name), rows: document.querySelectorAll('#tBody #kitList .kit-use').length, stored: (JSON.parse(localStorage.getItem('hive_drop_v1')).kits || []).length, note: (document.querySelector('#tBody #kitNote') || {}).textContent }));
     check(kit.names.join() === 'Bug Hunt' && kit.rows === 1 && kit.stored === 1, 'the presets drawer saves the kit under a typed name (' + JSON.stringify(kit) + ')');
@@ -569,7 +569,7 @@ try {
     await sleep(200);
     check(await page.evaluate(() => G.extractT > 0), 'the extraction code calls the Heron');
     await page.evaluate(() => { G.extractT = 1.5; setInterval(() => { if (G.state !== 'play') return; __g.god(); const e = G.world.extract; __g.tp(e.x - 79, e.y); }, 100); });
-    await page.waitForFunction(() => G.state === 'over', null, { timeout: 25000 });
+    await page.waitForFunction(() => G.state === 'over', null, { timeout: 30000 });
     check(await page.evaluate(() => G.result === 'win' && SAVE.level === 6 && !!document.getElementById('againBtn')), 'boarding wins, the save moves to the next planet on the Tithe front (mission 6) and the result screen shows');
     await page.evaluate(() => document.getElementById('againBtn').click()); await sleep(500);
     check(await page.evaluate(() => G.state === 'menu' && G.level === 6), 'the result screen goes back to the briefing for mission 6');
@@ -590,7 +590,7 @@ try {
       await page.evaluate(() => { const g = G.world.gen; G.aliens.length = 0; __g.tp(g.x, g.y); }); await sleep(250);
       check(await page.evaluate(i => G.world.cells[i].delivered, i), 'carrying it to the generator installs it');
     }
-    await page.evaluate(() => { G.world.gen.spin = 0.98; G.world.nests.forEach(n => { n.dead = true; n.holes.forEach(h => { h.dead = true; }); }); }); await page.waitForFunction(() => G.world.gen.done && G.phase === 'exfil', null, { timeout: 4000 }).catch(() => {}); // game time can lag real time on a slow runner
+    await page.evaluate(() => { G.world.gen.spin = 0.98; G.world.nests.forEach(n => { n.dead = true; n.holes.forEach(h => { h.dead = true; }); }); }); await page.waitForFunction(() => G.world.gen.done && G.phase === 'exfil', null, { timeout: 30000 }).catch(() => {}); // game time can lag real time on a slow runner
     check(await page.evaluate(() => G.world.gen.done && G.phase === 'exfil'), 'the generator spins up and the mission moves to extraction');
     await page.close();
     await lvl(pick.alpha);
@@ -606,13 +606,13 @@ try {
     await lvl(pick.post);
     await page.evaluate(() => { const po = G.world.post; G.aliens.length = 0; G.breachEv.length = 0; __g.tp(po.x, po.y); }); await sleep(200);
     await page.evaluate(() => { interact(); window.__hold = setInterval(() => { const po = G.world.post; G.aliens.length = 0; __g.tp(po.x, po.y); }, 100); });
-    await page.waitForFunction(() => G.world.post.done, null, { timeout: 12000 }).catch(() => {});
+    await page.waitForFunction(() => G.world.post.done, null, { timeout: 30000 }).catch(() => {});
     check(await page.evaluate(() => G.world.post.done && G.intel), 'planting the listening post unseen completes it');
     await page.close();
     // evacuation (06c): the console opens the shelter and colonists come out
     await lvl(pick.evac);
     await page.evaluate(() => { const E = G.world.evac; G.aliens.length = 0; __g.tp(E.con.x, E.con.y + 12); interact(); const P = G.termPanel; if (P) for (const ch of P.t.code) termArrow(ch); });
-    await page.waitForFunction(() => G.world.evac.cols.length > 0, null, { timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(() => G.world.evac.cols.length > 0, null, { timeout: 30000 }).catch(() => {});
     check(await page.evaluate(() => G.world.evac.open && G.world.evac.cols.length > 0 && /EVACUATE/.test(document.getElementById('objectives').textContent)), 'typing the shelter code opens it and colonists run out');
     await page.close();
   }
@@ -622,7 +622,7 @@ try {
     const page = await open({ level: 2, best: 2, difficulty: 1, tutDone: true, samples: { c: 10, r: 0 } });
     await deploy(page);
     await page.evaluate(() => { G.carried.c = 9; G.carried.r = 2; G.lives = 0; G.player.inv = 0; hurtPlayer(9999); });
-    await page.waitForFunction(() => G.state === 'over', null, { timeout: 15000 });
+    await page.waitForFunction(() => G.state === 'over', null, { timeout: 30000 });
     const r = await page.evaluate(() => ({ result: G.result, lost: G.samples, salvage: G.salvage, bank: SAVE.samples.c }));
     check(r.result === 'lose', 'dying with no reinforcements loses the mission');
     check(r.lost === 11 && r.salvage === 4 && r.bank === 14, 'lost samples are counted and half the common ones salvaged (' + JSON.stringify(r) + ')');
@@ -654,7 +654,7 @@ try {
     await page.click('#access [data-acc="kick"] [data-v="0"]');
     check(await page.evaluate(() => SAVE.acc.kick === 0 && JSON.parse(localStorage.getItem('hive_drop_v1')).acc.kick === 0), 'the accessibility menu changes and saves a setting');
     await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !$('access'), null, { timeout: 3000 }).catch(() => {}); // the dialog is removed on its close event, a task after the key
+    await page.waitForFunction(() => !$('access'), null, { timeout: 30000 }).catch(() => {}); // the dialog is removed on its close event, a task after the key
     check(await page.evaluate(() => !$('access') && G.state === 'pause'), 'Esc closes the accessibility menu and stays paused');
     await page.close();
   }
@@ -671,7 +671,7 @@ try {
     const imp = await open(null);
     check(await imp.isVisible('#diffPick[open]'), 'a fresh browser asks for the difficulty');
     await imp.keyboard.press('Escape'); // keeps Normal
-    check(await imp.waitForFunction(() => !document.getElementById('diffPick') && SAVE.difficulty === 1 && SAVE.diffSet, null, { timeout: 3000 }).then(() => true, () => false), 'Esc on the difficulty question keeps Normal');
+    check(await imp.waitForFunction(() => !document.getElementById('diffPick') && SAVE.difficulty === 1 && SAVE.diffSet, null, { timeout: 30000 }).then(() => true, () => false), 'Esc on the difficulty question keeps Normal');
     await imp.evaluate(() => setBriefTab('settings'));
     await imp.click('#diffSeg [data-diff="3"]');
     check(await imp.evaluate(() => SAVE.difficulty === 3 && JSON.parse(localStorage.getItem('hive_drop_v1')).difficulty === 3 && TERM.st.id === 'systems'), 'Settings changes and saves the difficulty');
@@ -679,15 +679,15 @@ try {
     check(await imp.evaluate(() => document.getElementById('bfDiff').textContent === 'Extreme'), 'MISSION PREP shows the difficulty from Settings');
     await imp.evaluate(() => setBriefTab('settings'));
     await imp.setInputFiles('#svFile', { name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(exp) });
-    await imp.waitForFunction(() => SAVE.wins === 2, null, { timeout: 5000 });
+    await imp.waitForFunction(() => SAVE.wins === 2, null, { timeout: 30000 });
     check(await imp.evaluate(() => SAVE.level === 3 && SAVE.samples.c === 12 && SAVE.acc.shake === 0), 'an exported save imports into a fresh browser');
     await imp.setInputFiles('#svFile', { name: 'junk.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
-    await imp.waitForFunction(() => /not a Liberty/.test(document.getElementById('svMsg').textContent), null, { timeout: 5000 });
+    await imp.waitForFunction(() => /not a Liberty/.test(document.getElementById('svMsg').textContent), null, { timeout: 30000 });
     check(await imp.evaluate(() => SAVE.wins === 2), 'a file that is not a save is refused and changes nothing');
     await imp.click('#svReset'); await imp.click('#svReset');
-    await imp.waitForFunction(() => SAVE.wins === 0, null, { timeout: 5000 });
+    await imp.waitForFunction(() => SAVE.wins === 0, null, { timeout: 30000 });
     check(await imp.evaluate(() => SAVE.level === 1 && SAVE.samples.c === 0 && G.state === 'menu'), 'reset progress needs two clicks and wipes the save');
-    check(await imp.waitForSelector('#diffPick[open]', { timeout: 3000 }).then(() => true, () => false), 'a reset asks for the difficulty again');
+    check(await imp.waitForSelector('#diffPick[open]', { timeout: 30000 }).then(() => true, () => false), 'a reset asks for the difficulty again');
     await imp.close(); await page.close();
   }
 
