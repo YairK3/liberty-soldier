@@ -25,6 +25,7 @@ function art25Use(w) { // the sheets of this mission, and only those
 /* startMission also runs while you leaf through the missions in the briefing, so the change waits until you stay on one */
 function art25Start(w) { if (!V25.on || !w) return; clearTimeout(ART25.timer); ART25.timer = setTimeout(() => { if (G.world === w) art25Use(w); }, 1500); }
 function art25Left() { let k = 0; for (const n of ART25.names || []) { const im = PAINT.img[n]; if (im ? !im.ok && !im.bad : true) k++; } return k; }
+const art25Loading = w => V25.on && paintOn() && (ART25.w !== w || art25Left() > 0); // the menu draws no backdrop until then: it would load the flat art instead
 function art25Waiting(w, dt) { // frame(): true while the drop has to wait
   if (!V25.on || !w || !paintOn()) return false; art25Use(w);
   const g = t25Waiting(w, dt); if (ART25.waitW !== w) { ART25.waitW = w; ART25.wait = 0; }

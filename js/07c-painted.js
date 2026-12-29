@@ -2,7 +2,7 @@
    Everything here is optional: an image that hasn't loaded (or failed) returns null and the procedural art in 07-art / 09-render
    draws instead. All painted art is lit from the top-left in SCREEN space, so turning things never rotates a baked image by more
    than half an angle step: 32-angle atlases are picked by facing and drawn with only the small remainder of rotation. */
-const PAINT = { img: {}, base: 'assets/painted/', tint: {}, sil: new Map(), silPixels: 0, biome: null, groundPat: null, groundFor: null };
+const PAINT = { img: {}, base: 'assets/painted/', tint: {}, sil: new Map(), silPixels: 0, biome: null, groundPat: null, groundFor: null, none25: {} };
 const PB = { // atlas layouts (see tools/bake/*.js and the json manifests next to the images)
   bugs: { skitter: [288, 3.4, 1], hunter: [240, 3.4, 1], spitter: [384, 3.4, 1], burrower: [448, 3.4, 0], spewer: [544, 3.4, 1], brute: [704, 3.4, 1], charger: [768, 3.4, 1], titan: [1536, 3.4, 1] }, // type: [cell px, world per R, glow]; full layout in PBT (07e-paint-bugs)
   bugGlow: { skitter: '130,255,90', hunter: '130,255,90', brute: '130,255,90', charger: '130,255,90', spitter: '210,255,90', spewer: '210,255,90', titan: '255,200,80' },
@@ -133,6 +133,7 @@ function paintPreload(b) { // ask for everything a biome needs, and the shared s
     delete PT2.shadow[name];
     delete PT2.pat[name];
   }
+  if (V25.on) { pimg('scorch'); return; } // the tilted view has its own sheets (08i-art25). What it still draws flat comes on first use: 2 GB decoded stay out
   for (const n of ['pebbles-' + b, 'rocks-' + b, 'nest-' + b, 'nestweb-' + b, 'scorch', 'nestglow', 'nestwebglow']) pimg(n);
   for (let v = 0; v < 3; v++) { pimg('crater2-' + b + '-' + v); }
   if (b === 'ash') pimg('rocksglow-ash');
@@ -188,7 +189,7 @@ function paintLoadAll(b, prog, maxMs) { // resolves when every file has loaded o
   if (!paintOn()) return Promise.resolve();
   PAINT.biome = b; paintPreload(b);
   for (const set of window.PAINT_SETS) {
-    if (set.name === 'props' || set.name === 'objectives' || set.name === 'vehicles' || (V25.on && /25/.test(set.name))) { // 2.5D sets carry 25 in their name
+    if (V25.on ? /25/.test(set.name) : set.name === 'props' || set.name === 'objectives' || set.name === 'vehicles') { // 2.5D sets carry 25 in their name
       for (const name of set.files(b, G.world)) pimg(name);
     }
   }
@@ -222,6 +223,7 @@ function pTint(name, rgb) {
 function paintGround(w) { // the painted ground pattern for this world, or null
   if (!paintOn()) return null;
   const b = paintBiomeOf(w); if (PAINT.biome !== b || PAINT.faction !== G.faction) { PAINT.biome = b; paintPreload(b); }
+  if (V25.on && t25World(w) && !T25R.bad) { if (t25Ready(w)) return PAINT.none25[b] || (PAINT.none25[b] = { b }); if (G.state === 'menu') return null; } // the ground is 07o-terrain25's: painted, without the flat materials
   return gkGround(b); // layered materials (07k-ground): { b, pat, source }
 }
 function paintPebble(g, PT, x, y, size, seed) { const im = pimg('pebbles-' + PT.b); if (!im) return; const P = PB.peb; pCell(g, im, P.cell, P.cols, seed % P.n, x, y, size); }
