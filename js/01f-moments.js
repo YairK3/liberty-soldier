@@ -81,11 +81,11 @@
     } else { H.st = null; H.gone = 0; if (t > 10 && t < 21 && e) heron(e.x - 1500 - (t - 10) * 240, e.y - 500 - (t - 10) * 80, 600, .8, dt); else H.on = false; } // on its way before it is in sight
     pe = t;
   }
-  AU.def({ heron: (n, x, y) => G.shuttle && G.world && x === G.world.extract.x && y === G.world.extract.y && has('lp_rotor') ? undefined : false, // its engines run above
+  AU.def({ heron: (n, x, y) => G.shuttle && G.world && x === G.world.extract.x && y === G.world.extract.y && has('lp_rotor') ? undefined : smp('takeoff', .7, 1.1), // its engines run above; the evacuation lifter leaves with a load
     herongun: () => smp('hgun', .75, rnd(.96, 1.05)) || K.smp('gunRifle', .8, .78) || K.smp('bolt', .5, 1) });
   AU.loopDef({ mofall: { group: 'mo_lp_fall', vol: .85, rate: k => k }, moheronfar: { group: 'mo_lp_farheli', vol: 1.5, rate: k => k, range: 6200 }, moheron: { group: 'mo_lp_rotor', vol: 1.5, rate: k => k, range: 2600 },
     moturbine: { group: 'mo_lp_turb', vol: .5, rate: k => k, range: 1900 }, moquake: { group: 'mo_lp_di_quake', vol: 1.6, rate: k => k, range: 2900 }, modrone: { group: 'mo_lp_di_drone', vol: 1.3, rate: k => k, range: 3200 },
-    mogrind: { group: 'mo_lp_di_grind', vol: 1, rate: k => k, range: 2200 }, moengine: { group: 'mo_lp_es_engine', vol: 1.3, rate: k => k, range: 2600 }, mobelly: { group: 'mo_lp_es_belly', vol: 1.2, rate: k => k, range: 1800 } });
+    mogrind: { group: 'mo_lp_di_grind', vol: 1, rate: k => k, range: 2200 }, moengine: { group: 'mo_lp_es_engine', vol: 1.05, rate: k => k, range: 2600 }, mobelly: { group: 'mo_lp_es_belly', vol: 1.2, rate: k => k, range: 1800 } });
 
   /* ================= the destroyer's clock, the last life, low health ================= */
   let pw = 0, pdep = false, pl = null, pr = 0, beats = 0, low = 100;
@@ -114,7 +114,7 @@
     const p = G.player; if (B.gunDead || !B.awake || B.burst > 0 || !(B.gunT <= .5) || p.dead || p.dropT > 0) return false; const g = B.gun, d = hyp(p.x - g.x, p.y - g.y);
     return d < 760 && Math.abs(angDiff(B.gunA, Math.atan2(p.y - g.y, p.x - g.x))) < .35 && lineOfSight(g.x, g.y, p.x, p.y);
   }
-  const HEAVY = ['es_step', 1, .95, .04], LIGHT = ['es_step', .7, 1.08, .04]; // it limps: one diagonal pair of legs lands harder, so the walk has a beat
+  const HEAVY = ['es_step', 1, .95, .04], LIGHT = ['es_step', .62, 1.08, .04]; // it limps: one diagonal pair of legs lands harder, so the walk has a beat
   const BOSS = {
     worm: { kit: 'di', voice: mouth,
       wake: ['di_wake', 1.1], idle: B => B.state === 'rear' ? null : up(B) ? null : ['di_groan', .75, rage(B) ? 1.12 : 1, .05], hurt: ['di_hurt', .85, 1, .05], crack: ['di_crack', 1], rage: ['di_roar', 1.1, .92], hit: ['di_plate', .5, 1, .06], weak: ['di_weak', .8, 1, .04],

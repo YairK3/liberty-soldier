@@ -21,7 +21,8 @@ def echo(x, t=.32, g=.4, n=5, f=1400): # a far valley: darker with every return
     o = np.r_[x, np.zeros(int(t * n * SR * 1.1))]; y = x
     for i in range(1, n): y = lp(y, f, 1); k = int(t * i * (1 + .07 * i) * SR); o[k:k + len(y)] += y * g ** i
     return o
-boom = lambda i=0, r=.7: sat(thud(i, r), 3) # a giant's stomp
+hoof = [2.46, 5.25, 8.9, 15.33, 18.12, 21.77]
+boom = lambda i=0, r=.7: sat(cut('622737', hoof[i % 6], .9, r, at=.001, rel=.5), 3) # a giant's stomp
 def crash(i, r=1): return cut(['703247', '703248', '587443', '587443'][i % 4], [0, 0, 2.45, 10.8][i % 4], [2.2, 2.4, 1.5, 2.7][i % 4], r, rel=.6)
 ghit = lambda i, r=1, d=1.1: cut('870786', [.05, 6.82, 13.15, 22.5, 27.85, 32.15, 36.98][i % 7], d, r, rel=.5) # a steel cage struck with a hammer
 wind = lambda s, d, r=1: cut('527431', s, d, r, at=.3, rel=.3)
