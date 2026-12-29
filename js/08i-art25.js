@@ -29,7 +29,8 @@ function art25Waiting(w, dt) { // frame(): true while the drop has to wait
   if (!V25.on || !w || !paintOn()) return false; art25Use(w);
   const g = t25Waiting(w, dt); if (ART25.waitW !== w) { ART25.waitW = w; ART25.wait = 0; }
   if ((ART25.wait += dt) > ART25.MAX) return false; // a slow line: play with what is there
+  if (typeof GLX !== 'undefined' && GLX.packWait && GLX.packWait() > 0) return true; // sheets are being packed: quicker in the dark than in play
   return g || art25Left() > 0;
 }
 function art25Mem() { const mb = v => Math.round(v / 1048576); // for tests and the console: textures in use, MB
-  let t = 0; if (T25R.gl && T25R.kit) t = (2048 * 2048 + 1024 * 1024) * 4 * 1.34 * T25R.kit.mats.length; return { glx: mb(GLX.texBytes || 0), ground: mb(t), total: mb((GLX.texBytes || 0) + t), sheets: ART25.names ? ART25.names.size : 0 }; }
+  let t = 0; if (T25R.gl && T25R.kit) t = (2048 * 2048 * (T25R.pk ? 1 : 4) + 1024 * 1024 * 4) * 1.34 * T25R.kit.mats.length; return { glx: mb(GLX.texBytes || 0), ground: mb(t), total: mb((GLX.texBytes || 0) + t), sheets: ART25.names ? ART25.names.size : 0 }; }

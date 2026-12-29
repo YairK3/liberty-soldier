@@ -288,6 +288,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   walkerLights(L, E);
   roverLights(L, E, lg);
   w2Lights(L, E);
+  gearRun('lights', L, E, vis); // gear packs (02c)
   machLights(L, E, vis);
   codaLights(L, E, vis);
   dnLights(L, E, lg, gg, amb, w, vis); // night extras and flares (08b-daynight)
