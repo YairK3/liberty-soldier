@@ -492,6 +492,7 @@ function draw(dt) {
     G.ca = 0;
     if (FX.weather) drawAtmosphere(sx, sy, dt);
   }
+  if (V25.on) e25Over(sx, sy); // 09b-escheat25: the Escheat's beam, fire and glow
   drawEnvOverlay(dt, hi); // night (low gfx), fog, snow, storms, flares (08b-daynight)
   if (typeof drawHazardScreen === 'function') drawHazardScreen(dt, hi); // acid rain streaks and warning banner (06e)
   if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.9, G.flash) * SAVE.acc.flash + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
