@@ -57,7 +57,7 @@ const TACT_FAR = 760;      // farther than this units just come
 const TACT = {
   t: 0, on: false, squads: [], pool: [], P: { bugs: {}, tithe: {} }, planT: 0, planI: 0, id: 0,
   occ: new Float32Array(TACT_N), open: new Uint8Array(TACT_N), openT: 0, n: { melee: 0, fire: 0, heavy: 0 }, cap: { melee: 0, fire: 0, heavy: 0 },
-  jobs: [], jobN: 0, los: 0, losMax: 0, back: 0, ms: 0, tokT: 0,
+  dt: 1 / 60, jobs: [], jobN: 0, los: 0, losMax: 0, back: 0, ms: 0, tokT: 0,
 };
 function tactPolicy(fac, P) { TACT.P[fac] = P; return P; }
 function tactP() { return TACT.P[G.faction === MACH_ID ? 'tithe' : 'bugs'] || TACT.P.bugs; }
@@ -77,7 +77,7 @@ function tactSquad(a) {
   TACT.squads.push(s); return s;
 }
 function tactUnit(a) {
-  return a.tc = { sq: null, role: 'press', roleT: 0, side: 0, ang: NaN, arr: false, arrT: 0, tok: false, tokT: 0, shotT: 0, cov: null, covS: { x: 0, y: 0, px: 0, py: 0, t: 0 }, covT: 0, out: false,
+  return a.tc = { sq: null, role: 'press', roleT: 0, side: 0, ang: NaN, arr: false, arrT: 0, tok: false, tokT: 0, shotT: 0, ask: 0, askT: -9, cov: null, covS: { x: 0, y: 0, px: 0, py: 0, t: 0 }, covT: 0, covPX: 0, covPY: 0, covR: 0, covA: 0, out: false, outT: 0, tokW: 0, lastF: -9, turned: false,
     hx: NaN, hy: NaN, spd: 1, R: 0, kind: tactKindOf(a), gx: a.x, gy: a.y, gT: 0, ok: false, dir: 0, chkT: 0, chkA: 0, chkX: 0, chkY: 0, failT: 0, backT: 0, bx: 0, by: 0, job: false, u: null };
 }
 function tactKindOf(a) { const P = tactP(); return (P.kind && P.kind(a)) || (a.d.sp && typeof a.d.sp.tact === 'string' && a.d.sp.tact) || TACT_KIND[a.type] || 'melee'; }
@@ -124,10 +124,10 @@ function tactRegroup() { // every 0.4 s: drop the dead and the strays, take in n
 /* ---------- the clock ---------- */
 function tactTick(dt) {
   TACT.on = false; const p = G.player; if (G.tut || !G.world || !p) return;
-  TACT.on = true; TACT.t += dt; TACT.los = TACT_LOS;
+  TACT.on = true; TACT.t += dt; TACT.dt = dt; TACT.los = TACT_LOS;
   const t = TACT.t, L = TACT.squads;
   if (t >= TACT.planT) { TACT.planT = t + 0.4; tactRegroup(); }
-  if (!L.length) { TACT.jobN = 0; return; }
+  if (!L.length) { while (TACT.jobN) tactJobEnd(TACT.jobs[TACT.jobN - 1], TACT.jobN - 1); return; }
   if (t >= TACT.openT) { TACT.openT = t + 0.25; tactSectors(p); }
   if (t >= TACT.tokT) { TACT.tokT = t + 0.1; tactTokens(p); }
   // what one member sees the whole squad knows; one squad is planned per frame at most
@@ -147,6 +147,9 @@ function tactTick(dt) {
 }
 /* is the squad still on him? (then a member that can't see him keeps its role instead of walking to where it saw him last) */
 function tactLink(a) { const c = a.tc; return !!(TACT.on && c && c.sq && TACT.t - c.sq.seen < 3); }
+
+/* does the squad send it to a place other than the soldier? (route finder, 04m: a unit that can shoot doesn't stop on its way then) */
+function tactTo(a, x, y) { return !!(TACT.on && a.tc && a.tc.sq) && d2(x, y, G.player.x, G.player.y) > 60 * 60; }
 
 /* ---------- sectors: who stands where round the soldier ---------- */
 function tactSectors(p) {
@@ -184,7 +187,7 @@ function tactAngle(a, c, role, side) {
 
 /* ---------- roles ---------- */
 function tactRole(a, role, side, secs) {
-  const c = a.tc; if (!c || c.role === 'retreat' || (c.role === 'regroup' && c.roleT > TACT.t && c.backT > TACT.t)) return false; // falling back: let it
+  const c = a.tc; if (!c || (c.role === 'retreat' && c.roleT > TACT.t) || (c.role === 'regroup' && c.roleT > TACT.t && c.backT > TACT.t)) return false; // falling back: let it
   if (role === 'flank' && c.failT > TACT.t) role = 'press';
   if (c.role === role && (side || 0) === c.side) { c.roleT = Math.max(c.roleT, TACT.t + (secs || (role === 'flank' ? 0 : 1.2))); return true; }
   c.role = role; c.side = side || 0; c.roleT = TACT.t + (secs || (role === 'flank' ? 8 : 1.2)); c.arr = c.out = false; c.gT = 0; c.dir = 0; c.R = 0; c.chkT = 0;
@@ -197,6 +200,7 @@ function tactPlan(s, D) {
   const t = TACT.t; let light = 0, round = 0, cov = 0, fire = 0;
   if (D.retreat && tactShaken(s) && !s.mem.broke) { s.mem.broke = true; for (let i = 0; i < s.n; i++) if (tactKind(s.m[i]) !== 'heavy') tactRetreat(s.m[i]); }
   for (let i = 0; i < s.n; i++) { const c = s.m[i].tc; if (c.kind === 'melee') { light++; if (c.role === 'flank') round++; } else if (c.kind === 'fire') { fire++; if (c.role === 'cover') cov++; } }
+  if (s.mem.broke && s.n >= 6 && !tactShaken(s)) { s.mem.broke = false; s.peak = s.n; } // friends joined: it counts anew
   const want = s.n >= 3 && s.dist < 620 ? Math.round(light * D.flank) : 0, wantC = Math.round(fire * D.cover);
   if (D.high && fire && tactSoldierHigh(s)) tactHighFor(s);
   for (let i = 0; i < s.n; i++) {
@@ -205,9 +209,9 @@ function tactPlan(s, D) {
     if (D.retreat && tactHurt(a) && s.n > 1 && tactRetreat(a)) continue;
     if (c.kind === 'melee') {
       if (c.role === 'flank') continue;
-      if (round < want && t - (c.lastF || -9) > 6 && c.failT < t) { c.lastF = t; round++; tactRole(a, 'flank', round & 1 ? 1 : -1); } else tactRole(a, 'press');
+      if (round < want && t - c.lastF > 6 && c.failT < t) { c.lastF = t; round++; tactRole(a, 'flank', round & 1 ? 1 : -1); } else tactRole(a, 'press');
     } else if (c.kind === 'fire') {
-      if (s.high && c.role !== 'cover' && i % 2 === 0) tactRole(a, 'high', 0, 3);
+      if (s.high && c.role !== 'cover' && i % 2 === 0 && c.failT < t) tactRole(a, 'high', 0, 3);
       else if (c.role === 'cover') tactRole(a, 'cover');
       else if (cov < wantC) { cov++; tactRole(a, 'cover'); } else tactRole(a, 'support');
     } else tactRole(a, 'press');
@@ -215,7 +219,10 @@ function tactPlan(s, D) {
 }
 function tactShaken(s) { return s.peak >= 5 && s.n <= s.peak * 0.4; }
 function tactHurt(a) { return !tdHeavy(a) && a.hp < a.max * 0.35; }
-function tactSee(a) { return !!a.los; }
+/* a.los of a hunting unit only reaches 420 (awareness, 04i); machines look farther (mlos), and lobbed shots need no view */
+function tactSee(a) { return !!(a.los || (a.mlos && a.aggro)); }
+function tactLobs(a) { return a.type === 'spewer' || a.type === 'levy'; }
+function tactReach(a) { return clamp((a.d.keep || 0) + 40, 400, 520); } // cover farther out than this is no use: he'd be shot at from off the screen
 function tactSoldierHigh(s) { return !!G.world.h25 && h25Above(G.player.x, G.player.y, s.x, s.y) >= S25.HIGH; }
 function tactStrike(s) { s.goT = TACT.t; }
 /* falling back: to the nearest friends away from the soldier, else straight away from him */
@@ -242,16 +249,26 @@ function tactTokens(p) {
   for (const s of TACT.squads) for (let k = 0; k < s.n; k++) {
     const a = s.m[k], c = a.tc; if (!c.tok) continue;
     const far = d2(a.x, a.y, p.x, p.y) > 300 * 300;
-    if (a.stun > 0 || (!a.state && (c.kind === 'fire' ? (c.shotT ? t > c.shotT + 0.45 : t > c.tokT + 2) : c.kind === 'melee' ? far || t > c.tokT + 5 : t > c.tokT + 5))) { c.tok = false; c.tokW = t + (c.kind === 'fire' ? 0.2 : 0.8); } else N[c.kind]++;
+    if (a.stun > 0 || (!a.state && (c.kind === 'fire' ? (c.shotT ? t > c.shotT + 0.45 : t > c.tokT + 2) : c.kind === 'melee' ? far || t > c.tokT + 5 : t > c.tokT + 5))) { c.tok = false; c.tokW = t + (c.kind === 'fire' ? 0.2 : 0.8); }
+    else if (N[c.kind] >= C[c.kind] && !a.state && !(a.bite > 0)) c.tok = false; // the cap went down (he left his vehicle, the crowd thinned)
+    else N[c.kind]++;
   }
   for (let q = 0; q < 6 && N.melee < C.melee; q++) { // the nearest ones first
     let best = null, bd = 260 * 260;
     for (const s of TACT.squads) for (let k = 0; k < s.n; k++) {
-      const a = s.m[k], c = a.tc; if (c.tok || c.kind !== 'melee' || a.stun > 0 || (c.tokW || 0) > t || c.role === 'retreat' || c.role === 'regroup' || c.role === 'hold') continue;
+      const a = s.m[k], c = a.tc; if (c.tok || c.kind !== 'melee' || a.stun > 0 || c.tokW > t || c.role === 'retreat' || c.role === 'regroup' || c.role === 'hold') continue;
       if (c.role === 'flank' && !c.arr) continue;
       const d = d2(a.x, a.y, p.x, p.y); if (d < bd) { bd = d; best = a; }
     }
     if (!best) break; best.tc.tok = true; best.tc.tokT = t; N.melee++;
+  }
+  for (let q = 0; q < 6; q++) { // ranged and heavy ones: whoever has been ready the longest, so nobody is left out
+    let best = null, bt = 1e9;
+    for (const s of TACT.squads) for (let k = 0; k < s.n; k++) {
+      const a = s.m[k], c = a.tc; if (c.tok || c.kind === 'melee' || t - c.askT > 0.15 || a.stun > 0 || N[c.kind] >= C[c.kind] || c.role === 'retreat' || c.role === 'hold') continue;
+      if (c.ask < bt) { bt = c.ask; best = a; }
+    }
+    if (!best) break; const c = best.tc; c.tok = true; c.tokT = t; c.shotT = 0; N[c.kind]++;
   }
 }
 /* ranged and heavy units ask when they are ready; held = the attack may not start yet */
@@ -259,9 +276,10 @@ function tactGate(a, c, dist) {
   const t = TACT.t;
   if (c.kind === 'melee') { if (!c.tok && dist > a.r + G.player.r + 30) { if (a.stT < 0.1) a.stT = 0.1; } else if (!c.tok) { if (a.atkT < 0.1) a.atkT = 0.1; if (a.stT < 0.1) a.stT = 0.1; } return; }
   const heavy = c.kind === 'heavy', v = heavy ? a.stT : a.atkT;
-  if (c.tok) { if (v > 0.4 && !c.shotT) c.shotT = t; return; }
+  const see = heavy || tactSee(a) || tactLobs(a);
+  if (c.tok) { if (v > 0.4 && !c.shotT) c.shotT = t; if (!see && v < 0.05) a.atkT = 0.05; return; } // on its way out of cover: no shot into the rock
   if (v > 0.12) return;
-  if ((c.tokW || 0) < t && TACT.n[c.kind] < TACT.cap[c.kind] && (a.los || heavy)) { c.tok = true; c.tokT = t; c.shotT = 0; TACT.n[c.kind]++; return; }
+  if (c.tokW < t && (see || (c.role === 'cover' && c.cov && d2(a.x, a.y, c.cov.x, c.cov.y) < 40 * 40))) { if (t - c.askT > 0.15) c.ask = t; c.askT = t; } // stands in line; tactTokens serves whoever waits longest
   if (heavy) a.stT = 0.12; else a.atkT = 0.12;
 }
 
@@ -285,13 +303,15 @@ function tactArc(a, g, R, s) {
       if (f > 0 && f < l && l > 1.9 && d < 520) c.dir = -c.dir;
     }
     let left = df * c.dir; if (left < -0.5) left += TAU; if (Math.abs(left) < 0.3) { left = 0; }
-    const st = Math.min(Math.max(left, 0), clamp(130 / Math.max(d, 90), 0.28, 0.7)), wide = left > 0.5 ? clamp(d, R + 40, 480) : R;
+    const st = Math.min(Math.max(left, 0), clamp(130 / Math.max(d, 90), 0.28, 0.7)), inAim = Math.abs(angDiff(p.ang, b + c.dir * st)) < 0.5 && !p.dead,
+      wide = left > 0.5 ? clamp(d + (inAim ? 70 : 0), R + 40, 520) : R; // swings wider while it crosses his aim
     c.ok = false;
     for (let k = 0; k < 5 && !c.ok; k++) {
       const q = b + c.dir * st * (k === 4 ? 1.6 : 1) + (left ? 0 : df), r = Math.max(60, wide + (k === 1 ? 70 : k === 2 ? -60 : k === 3 ? 140 : 0));
       c.gx = p.x + Math.cos(q) * r; c.gy = p.y + Math.sin(q) * r;
       c.ok = tactOpen(c.gx, c.gy, a.r) && (!G.world.h25 || h25Walk(a.x, a.y, c.gx, c.gy, h25Need(a.r)));
     }
+    if (!c.ok && left && c.role === 'flank') { c.gx = p.x + Math.cos(g) * R; c.gy = p.y + Math.sin(g) * R; c.ok = tactOpen(c.gx, c.gy, a.r); } // no way along the arc: the route finder leads it to the slot
   }
   return c.ok ? tactGo(a, c.gx, c.gy, s) : false;
 }
@@ -337,8 +357,10 @@ function tactSteer(a, dt, p, dx, dy, dist, wx, wy, spd) {
     }
     case 'cover': return tactUseCover(a, c, p, dist, sp);
     case 'high': {
-      if (c.hx !== c.hx) return false;
-      if (d2(a.x, a.y, c.hx, c.hy) > 30 * 30) return tactStuck(a, c) ? (c.hx = NaN, false) : tactGo(a, c.hx, c.hy, sp * 1.1);
+      if (s.high && c.failT < t) { c.hx = s.high.x; c.hy = s.high.y; }
+      if (c.hx !== c.hx || c.failT > t) return false;
+      const d = d2(a.x, a.y, c.hx, c.hy); // several share the spot: close to it with a clear view is good enough
+      if (d > 30 * 30 && !(d < 95 * 95 && tactSee(a) && G.world.h25 && h25Above(a.x, a.y, p.x, p.y) >= S25.HIGH)) { if (!tactStuck(a, c)) return tactGo(a, c.hx, c.hy, sp * 1.1); c.failT = t + 5; return false; }
       return tactHold(a);
     }
     case 'hold': return tactHold(a);
@@ -354,13 +376,13 @@ function tactPress(a, c, p, dist, sp) {
   if (c.tok || c.kind !== 'melee') return false;
   const R = tactRing(a);
   if (dist > R + 200) return false;
-  if (c.ang !== c.ang || t0Far(a, p, c)) tactAngle(a, c, 'press', 0);
+  if (c.ang !== c.ang || tactOff(a, p, c)) tactAngle(a, c, 'press', 0);
   return tactCircle(a, c, p, dist, sp, R);
 }
-function t0Far(a, p, c) { return Math.abs(angDiff(Math.atan2(a.y - p.y, a.x - p.x), c.ang)) > 1.2; }
+function tactOff(a, p, c) { return Math.abs(angDiff(Math.atan2(a.y - p.y, a.x - p.x), c.ang)) > 1.2; }
 /* hold a slot at distance R and drift round him with it, breathing in and out a little so a waiting pack never looks frozen */
 function tactCircle(a, c, p, dist, sp, R) {
-  c.ang += a.side * TACT_DRIFT * (0.6 + 0.4 * Math.sin(a.leg * 1.3)) / 60;
+  c.ang += a.side * TACT_DRIFT * (0.6 + 0.4 * Math.sin(a.leg * 1.3)) * TACT.dt;
   const r = R + Math.sin(a.leg * 1.7 + a.side) * 14, close = Math.abs(dist - r) < 40 && Math.abs(angDiff(Math.atan2(a.y - p.y, a.x - p.x), c.ang)) < 0.35;
   if (!TACT.open[tactSec(c.ang)]) a.side = -a.side, c.ang += a.side * 0.4;
   c.dir = 0; return tactArc(a, c.ang, r, close ? sp * 0.45 : sp) || (dist < R - 20 ? tactHold(a) : false);
@@ -373,15 +395,17 @@ function tactUseCover(a, c, p, dist, sp) {
   if (!v || t > c.covT) tactCover(a); // none yet, or time to check it again
   if (!v) { if (c.ang !== c.ang) tactAngle(a, c, 'support', 0); return false; }
   if (dist < 120) return false; // he is on top of it: fight
-  const ready = a.atkT <= 0.35 && !(c.tokW > t);
+  if (d2(v.x, v.y, p.x, p.y) > (tactReach(a) + 25) ** 2) { c.cov = null; c.covT = t + 0.8; return false; } // he has moved off: after him
+  if (t - Math.max(c.tokT, c.covA) > 6) { c.cov = null; c.covT = t + 4; return false; } // no attack in 6 s: this is no good, go and find him
+  const ready = a.atkT <= 0.35 && !(c.tokW > t) && (c.tok || TACT.n[c.kind] < TACT.cap[c.kind]); // no use standing in the open without a turn to shoot
   if (c.out) { if (a.atkT > 0.6 || t > c.outT) { c.out = false; } }
   else if (ready && d2(a.x, a.y, v.x, v.y) < 40 * 40) { c.out = true; c.outT = t + 2.6; }
   if (tactStuck(a, c) && !c.out && d2(a.x, a.y, v.x, v.y) > 40 * 40) { c.cov = null; c.covT = t + 1.5; return false; }
-  if (c.out && a.los && d2(a.x, a.y, v.px, v.py) < 30 * 30) return tactHold(a);
+  if (c.out && tactSee(a) && d2(a.x, a.y, v.px, v.py) < 30 * 30) return tactHold(a);
   return c.out ? tactGo(a, v.px, v.py, sp) : tactGo(a, v.x, v.y, sp);
 }
 /* jobs: one sight line at a time, TACT_LOS a frame for everybody. A job tests its candidates in order and stops at the first good one. */
-function tactJob() { const J = TACT.jobs; return J[TACT.jobN++] || (J[TACT.jobN - 1] = { a: null, sq: null, high: false, n: 0, i: 0, ph: 0, x: new Float32Array(8), y: new Float32Array(8), s: new Float32Array(8), ox: new Float32Array(8), oy: new Float32Array(8) }); }
+function tactJob() { const J = TACT.jobs; return J[TACT.jobN++] || (J[TACT.jobN - 1] = { a: null, sq: null, high: false, n: 0, i: 0, ph: 0, x: new Float32Array(8), y: new Float32Array(8), s: new Float32Array(8), ox: new Float32Array(8), oy: new Float32Array(8) /* ox: 1 = the spot it has, oy: size of what it hides behind */ }); }
 function tactCand(j, x, y, s, ox, oy) { // keep the best 6, sorted
   let k = Math.min(j.n, 5); if (j.n >= 6 && s >= j.s[5]) return;
   while (k > 0 && j.s[k - 1] > s) { j.x[k] = j.x[k - 1]; j.y[k] = j.y[k - 1]; j.s[k] = j.s[k - 1]; j.ox[k] = j.ox[k - 1]; j.oy[k] = j.oy[k - 1]; k--; }
@@ -390,22 +414,22 @@ function tactCand(j, x, y, s, ox, oy) { // keep the best 6, sorted
 function tactTaken(a, x, y) { const s = a.tc.sq; for (const q of TACT.squads) if (q === s || d2(q.x, q.y, x, y) < 500 * 500) for (let i = 0; i < q.n; i++) { const b = q.m[i]; if (b !== a && b.tc.cov && d2(b.tc.cov.x, b.tc.cov.y, x, y) < 34 * 34) return true; } return false; }
 function tactCover(a) {
   const c = a.tc; if (!c || c.job || TACT.jobN >= 12) return;
-  c.job = true; const j = tactJob(), p = G.player, w = G.world, R = 260, keep = a.d.keep || 300; j.a = a; j.sq = c.sq; j.high = false; j.n = j.i = j.ph = 0;
-  if (c.cov) tactCand(j, c.cov.x, c.cov.y, -500, c.cov.px, c.cov.py); // still good?
-  const add = (x, y, rr, hx, hy) => { // behind a round thing at hx, hy
-    const dx = hx - p.x, dy = hy - p.y, d = Math.hypot(dx, dy) || 1; if (d < 130 || d > 560) return;
-    const ux = dx / d, uy = dy / d, o = rr + a.r + 7; x = hx + ux * o; y = hy + uy * o;
-    if (!tactOpen(x, y, a.r) || tactTaken(a, x, y)) return;
-    tactCand(j, x, y, Math.hypot(x - a.x, y - a.y) + Math.abs(d - keep) * 0.6, NaN, rr);
+  c.job = true; const j = tactJob(), p = G.player, w = G.world, R = 260, keep = a.d.keep || 300; j.a = a; j.sq = c.sq; j.high = false; j.n = j.i = j.ph = 0; const far = tactReach(a);
+  if (c.cov) tactCand(j, c.cov.x, c.cov.y, -500, 1, c.covR); // still good?
+  const add = (hx, hy, rr) => { // behind a round thing at hx, hy
+    const dx = hx - p.x, dy = hy - p.y, d = Math.hypot(dx, dy) || 1; if (d < 130 || d > far) return;
+    const ux = dx / d, uy = dy / d, o = rr + a.r + 7, x = hx + ux * o, y = hy + uy * o;
+    if (!tactOpen(x, y, a.r) || tactTaken(a, x, y) || (w.h25 && !h25Walk(a.x, a.y, x, y, h25Need(a.r)))) return; // (only places it can walk to directly: a route per unit would cost too much)
+    tactCand(j, x, y, Math.hypot(x - a.x, y - a.y) + Math.abs(d - keep) * 0.6, 0, rr);
   };
   const g0 = clamp((a.x - R) / ROCK_CELL | 0, 0, w.gw - 1), g1 = clamp((a.x + R) / ROCK_CELL | 0, 0, w.gw - 1), h0 = clamp((a.y - R) / ROCK_CELL | 0, 0, w.gh - 1), h1 = clamp((a.y + R) / ROCK_CELL | 0, 0, w.gh - 1);
-  for (let gy = h0; gy <= h1; gy++) for (let gx = g0; gx <= g1; gx++) for (const rk of w.grid[gx + gy * w.gw]) if (rk.r > a.r + 8 && d2(rk.x, rk.y, a.x, a.y) < R * R) add(0, 0, rk.r * 0.95, rk.x, rk.y);
-  for (const q of w.props) if (d2(q.x, q.y, a.x, a.y) < R * R) add(0, 0, 26, q.x, q.y);
+  for (let gy = h0; gy <= h1; gy++) for (let gx = g0; gx <= g1; gx++) for (const rk of w.grid[gx + gy * w.gw]) if (rk.r > a.r + 8 && d2(rk.x, rk.y, a.x, a.y) < R * R) add(rk.x, rk.y, rk.r * 0.95);
+  for (const q of w.props) if (d2(q.x, q.y, a.x, a.y) < R * R) add(q.x, q.y, 26);
   if (w.h25) for (let k = 0; k < 24; k++) { // ledges, trenches, crater rims: ground lower than a point nearer to him
     const g = k / 12 * TAU, l = k < 12 ? 90 : 190, x = a.x + Math.cos(g) * l, y = a.y + Math.sin(g) * l, dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
-    if (d < 140 || d > 560) continue; let up = 0; const h = h25At(x, y); for (let q = 24; q <= 72; q += 24) up = Math.max(up, h25At(x + dx / d * q, y + dy / d * q) - h);
-    if (up < 14 || !tactOpen(x, y, a.r) || tactTaken(a, x, y)) continue;
-    tactCand(j, x, y, l + Math.abs(d - keep) * 0.6, NaN, 40);
+    if (d < 140 || d > far) continue; let up = 0; const h = h25At(x, y); for (let q = 24; q <= 72; q += 24) up = Math.max(up, h25At(x + dx / d * q, y + dy / d * q) - h);
+    if (up < 14 || !tactOpen(x, y, a.r) || tactTaken(a, x, y) || !h25Walk(a.x, a.y, x, y, h25Need(a.r))) continue;
+    tactCand(j, x, y, l + Math.abs(d - keep) * 0.6, 0, 40);
   }
 }
 function tactHighFor(s) {
@@ -416,14 +440,18 @@ function tactHighFor(s) {
     if (cl.h < hp + S25.HIGH || d2(cl.x, cl.y, s.x, s.y) > 800 * 800) continue;
     for (let k = 0; k < cl.pts.length; k += 2) {
       const q = cl.pts[k], l = Math.hypot(q[0] - cl.x, q[1] - cl.y) || 1, f = Math.max(0.2, 1 - 34 / l), x = lerp(cl.x, q[0], f), y = lerp(cl.y, q[1], f), d = Math.hypot(x - p.x, y - p.y);
-      if (d < 170 || d > 540 || h25At(x, y) < hp + S25.HIGH || !tactOpen(x, y, 14)) continue;
-      tactCand(j, x, y, Math.hypot(x - s.x, y - s.y) + Math.abs(d - 340) * 0.5, NaN, 0);
+      if (d < 170 || d > 400 || h25At(x, y) < hp + S25.HIGH || !tactOpen(x, y, 14)) continue;
+      tactCand(j, x, y, Math.hypot(x - s.x, y - s.y) + Math.abs(d - 340) * 0.5, 0, 0);
     }
   }
   return s.high;
 }
 /* a sight line from a spot to the soldier, with nobody's eyes in particular */
 function tactClear(x, y) { TACT.los--; S25.who = null; return lineOfSight(x, y, G.player.x, G.player.y); }
+function tactJobEnd(j, i) { // the job object goes back behind the queue
+  if (!j.high && j.a && j.a.tc) j.a.tc.job = false;
+  j.a = j.sq = null; const J = TACT.jobs, n = --TACT.jobN; for (let k = i; k < n; k++) J[k] = J[k + 1]; J[n] = j;
+}
 function tactJobs(p) {
   const J = TACT.jobs;
   while (TACT.jobN && TACT.los > 0) {
@@ -433,15 +461,15 @@ function tactJobs(p) {
     else if (j.high) { if (tactClear(j.x[j.i], j.y[j.i])) { const h = j.sq.high = j.sq.highP; h.x = j.x[j.i]; h.y = j.y[j.i]; end = true; } else j.i++; }
     else {
       const x = j.x[j.i], y = j.y[j.i];
-      if (j.ph === 0) { if (tactClear(x, y)) j.i++; else if (j.ox[j.i] === j.ox[j.i] && d2(p.x, p.y, c.covPX, c.covPY) < 70 * 70) end = true; else j.ph = 1; } // the old spot still hides it and he hasn't moved
+      if (j.ph === 0) { if (tactClear(x, y)) j.i++; else if (j.ox[j.i] && d2(p.x, p.y, c.covPX, c.covPY) < 70 * 70) end = true; else j.ph = 1; } // the old spot still hides it and he hasn't moved
       else { // the place to shoot from: a step to the side (nearer side first), then a longer one
-        const d = Math.hypot(p.x - x, p.y - y) || 1, ux = (p.x - x) / d, uy = (p.y - y) / d, rr = j.ox[j.i] === j.ox[j.i] ? 30 : j.oy[j.i], k = j.ph - 1, sd = (k & 1 ? -1 : 1) * a.side, o = rr + a.r + (k < 2 ? 8 : 30), f = k < 2 ? 10 : 34;
+        const d = Math.hypot(p.x - x, p.y - y) || 1, ux = (p.x - x) / d, uy = (p.y - y) / d, rr = j.oy[j.i], k = j.ph - 1, sd = (k & 1 ? -1 : 1) * a.side, o = rr + a.r + (k < 2 ? 8 : 30), f = k < 2 ? 10 : 34;
         const px = x - uy * sd * o + ux * f, py = y + ux * sd * o + uy * f;
-        if (tactOpen(px, py, a.r) && tactClear(px, py)) { const v = c.covS; v.x = x; v.y = y; v.px = px; v.py = py; c.cov = v; c.covPX = p.x; c.covPY = p.y; end = true; }
+        if (tactOpen(px, py, a.r) && tactClear(px, py)) { const v = c.covS; v.x = x; v.y = y; v.px = px; v.py = py; if (!c.cov) c.covA = TACT.t; c.cov = v; c.covPX = p.x; c.covPY = p.y; c.covR = rr; end = true; }
         else if (++j.ph > 4) { j.ph = 0; j.i++; }
       }
     }
-    if (end) { if (!j.high && c) { c.job = false; if (c.cov) c.covT = TACT.t + 0.7; } j.a = j.sq = null; const n = --TACT.jobN; for (let k = 0; k < n; k++) J[k] = J[k + 1]; J[n] = j; }
+    if (end) { if (!j.high && c && c.cov) c.covT = TACT.t + 0.7; tactJobEnd(j, 0); }
   }
 }
 

@@ -21,7 +21,7 @@ function swGait(a, T, R) {
   a.gx = a.x; a.gy = a.y; a.ga = a.ang;
 }
 /* six legs, two bones each, into SWP (hip, knee, foot per leg) in the bug's own frame; mode 1 = tucked (flying), 2 = trailing (a leap) */
-function swPose(T, R, cyc, swayY, mode) {
+function swPose(T, R, cyc, swayY, mode, curl) { // curl 0..1: the legs of something dying draw in (04n-kills)
   const P = SWP, LM = T.lm;
   for (let i = 0; i < 6; i++) {
     const k = i >> 1, side = i & 1 ? 1 : -1;
@@ -34,6 +34,7 @@ function swPose(T, R, cyc, swayY, mode) {
     let fx = (T.fx[k] + off * T.A) * R, fy = side * T.fy[k] * R * (1 - 0.16 * lift);
     if (mode === 1) { fx = (T.hx[k] - 0.45 - k * 0.12) * R; fy = side * (T.hy + 0.34) * R; lift = 0.5; }
     else if (mode === 2) { fx = (T.fx[k] - 0.75 - k * 0.15) * R; fy = side * T.fy[k] * R * 0.62; lift = 1; }
+    if (curl > 0) { fx = lerp(fx, hx + (0.1 - k * 0.1) * R, curl * 0.75); fy = lerp(fy, hy + side * 0.3 * R, curl * 0.75); }
     let dx = fx - hx, dy = fy - hy, d = Math.hypot(dx, dy) || 1;
     if (d > dm) { fx = hx + dx / d * dm; fy = hy + dy / d * dm; dx = fx - hx; dy = fy - hy; d = dm; }
     const along = clamp((L1 * L1 + d * d - L2 * L2) / (2 * d), -L1, L1), across = Math.sqrt(Math.max(0, L1 * L1 - along * along)) * (k === 2 ? side : -side);
