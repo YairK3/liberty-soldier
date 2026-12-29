@@ -17,3 +17,5 @@ Rules: animals are blue, white, cream or grey, never red or green-yellow, and sm
 Art, all baked by us: `node tools/bake/p25-run.mjs life ss=2 ppu=0.8 [only=hare]` (about 5 min; flying poses are modelled `lift` units up, since the baker cuts at the ground) and `python3 tools/bake/life25.py` (20 s: tracks, bits, jelly, great shadow). The runtime uses colour, shadow and glow only: delete `-n` and `-h` files and take `n` and `h` out of `layers` in `life.json` (`python3 tools/bake/life25.py trim`).
 
 A film of it: `node tools/shots/life25.mjs <out> <name> level=3 walk=west shoot=4 secs=8`. Test: `node tests/life25.mjs`.
+
+Boss missions have tracks, dust and wind but no animals: the boss needs the room in graphics memory (mission 11 sits just under the limits in tests/art25.mjs).

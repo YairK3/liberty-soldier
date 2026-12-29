@@ -30,6 +30,7 @@ for (let i = 0; i < 8; i++) LF25.S.push({ x: 0, y: 0, r: 0 });
 
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'life25', files: (b, w) => {
   if (!V25.on || !LF25.SET[b]) return []; const L = ['p25/life-prints-' + b, 'p25/life-bits-' + b, 'p25/life-shadow'];
+  if (w && w.main === 'boss') return L; // the animals have fled from a boss, and its sheets need the room (tests/art25.mjs, mission 11)
   for (const n of LF25.SET[b].map(k => LF25.KIND[k].n).concat(LF25.BIRD[b])) { const A = PL25.at[n]; if (A) for (const l in A.f) L.push(A.f[l]); }
   if (b === 'frost') L.push('p25/life-jelly', 'p25/life-jelly-g'); { const A = PL25.at['life-whale']; if (A) for (const l in A.f) L.push(A.f[l]); } return L; } });
 if (V25.on) pl25Shadows('life25Crit');
@@ -100,7 +101,7 @@ function life25Update(w) {
   L.sn = 0; if (p) { const g = p.weapons && p.weapons[p.cur], am = g ? g.ammo + p.cur * 1e4 : -1; if (am < L.ammo && L.ammo - am < 50) life25Fright(p.x, p.y, gunSuppressed(g.def) ? 130 : 430); L.ammo = am;
     if (L.z > 6 && !(p.z > 1)) { for (let i = 0; i < 7; i++) life25Puff(p.x + life25R(-8, 8), p.y + life25R(-6, 6), 46, 7, 22, 0.55); life25Fright(p.x, p.y, 220); } L.z = p.z || 0; }
   for (const b of G.booms) if (b.t < 0.16 && inView(b.x, b.y, 500)) life25Fright(b.x, b.y, 200 + b.r * 2);
-  life25Herds(w, dt, p); life25Birds(w, dt, p); if (L.biome === 'frost') life25Jellies(w, dt); life25Loose(w, dt); life25Great(w, dt);
+  if (w.main !== 'boss') { life25Herds(w, dt, p); life25Birds(w, dt, p); if (L.biome === 'frost') life25Jellies(w, dt); life25Great(w, dt); } life25Loose(w, dt); // no sheets for animals on a boss mission, see files() above
   if (L.big) { L.big.t += dt; L.big.x += L.big.vx * dt; L.big.y += L.big.vy * dt; if (L.big.t > L.big.life) L.big = null; }
   else if ((L.nextG -= dt) < 0) { L.nextG = life25R(70, 120); const a = life25R(-0.5, 0.5) + (L.rnd() < 0.5 ? 0 : Math.PI), v = 330, D = 1150; L.big = { t: 0, life: 2 * D / v, a, vx: Math.cos(a) * v, vy: Math.sin(a) * v, x: G.cam.x - Math.cos(a) * D + life25R(-120, 120), y: G.cam.y - Math.sin(a) * D + life25R(-120, 120) }; }
 }

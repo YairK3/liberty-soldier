@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """What lies far below the edge of the map in the 2.5D view (js/07w-edge25.js): one seamless tilted landscape per planet.
    python3 tools/bake/edge25.py [ash|frost|hive] [n=2048] [out=assets/painted/t25]  ->  edge-<planet>.webp
+   The ash one is kept at 1536 (n=1536): it is the softest, and mission 11 has no room for more.
 RGB = lit ground, alpha = where there is ground (the holes are the lava sea, the dark sea or the river: the shader draws those live).
 A periodic height field seen by the game's camera (55 degrees), lit with V25.SUN, textured with the planet's own ground sheets
 (t25/m-*, sources in assets/credits/ground.md, frost25.md). Deterministic. About a minute a planet."""
