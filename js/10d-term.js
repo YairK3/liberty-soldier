@@ -243,11 +243,13 @@ const TERM = (() => {
   function fit() {
     const head = document.querySelector('#shipTerm .t-head'); if (!head || !head.offsetWidth) return;
     // every title part and tab must end 12px before the telemetry (the title block itself may shrink, so check its children)
-    fitBar(head, 8, h => {
+    head.classList.remove('xs');
+    const ok = h => {
       if (!fits(h)) return false;
       const tele = h.lastElementChild, lim = tele.offsetWidth ? tele.getBoundingClientRect().left - 12 : h.getBoundingClientRect().right;
       return [...h.querySelectorAll('.t-title > *, .t-tab')].every(e => !e.offsetWidth || e.getBoundingClientRect().right <= lim + 0.5);
-    });
+    };
+    fitBar(head, 8, ok); if (!ok(head)) head.classList.add('xs');
     const foot = $('tFoot');
     fitBar(foot, 4, f => fits(f) && [...f.children].every(fits) && (f.children.length < 2 || f.children[0].getBoundingClientRect().right <= f.children[1].getBoundingClientRect().left - 12));
   }
