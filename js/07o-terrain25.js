@@ -2,7 +2,7 @@
    never calls into it. Loaded after 07n and before the 08 files.
 
    T25_KITS holds one kit per biome (pal.deco): its materials, the material part of the ground shader, its sprite sheets and its hooks.
-   The ash kit is at the end of this file; hive and frost live in 07o-hive25.js and 07o-frost25.js. Only the current planet's kit is
+   The ash kit is at the end of this file, its ground shader in 07o-ash25.js; hive and frost live in 07o-hive25.js and 07o-frost25.js. Only the current planet's kit is
    in memory (t25GL; sheets: 08i-art25).
 
    The ground is still drawn as cached 256-unit tiles by drawGround (07-art), with its scheduling. What changes is how a tile is made:
@@ -28,6 +28,9 @@ const T25R = {
      glsl       the material part of the shader; reads and sets the variables listed at T25_FS_A                         (required)
      fns        GLSL functions placed before main();  post: GLSL run on the lit colour `col` (sh, ao, nd, hv, N, alb, p, z in scope)
      lit        { sun: [r, g, b], sunK, sky: [r, g, b], skyK, bounce: [r, g, b], bounceK } light on the ground
+     region(w)            the lie of the land: { cell, off, dir: [x, y], nx, ny, layers: [Uint8Array RGBA, Uint8Array RGBA] }, seen in the shader as rg, rg2 (smooth) or
+                          reg(p, layer). Decide there what covers 500 to 1500 units, and use it in field() too, so shape and material agree
+     steep      [from, to, from, to]: the slope where ground turns into wall, over 12 and over 3 units (default 2.2, 4.5, 1.2, 2.6)
      masks(w, m, near)    draws what steers the materials: r, g, b of mk (additive, 'lighter'); masks2(w, m, near) = r, g, b of mk2
      decals(w, g, near)   flat things on the ground, after the nest floor and under the shadows; shadows(w, g, near) after the shared shadows
      emits(w, near)       true when the tile has light of its own (em);  emK: its strength (default 1)
@@ -66,6 +69,11 @@ function t25Waiting(w, dt) {
 /* ---------- the fine height field ---------- */
 const t25Hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function t25Noise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = t25Hash(xi, yi), b = t25Hash(xi + 1, yi), c = t25Hash(xi, yi + 1), d = t25Hash(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+/* the shader's own noise, to the bit (hash, vn, fb of T25_FS_A): what field() raises, the shader can find again */
+const t25GHash = (x, y) => { let h = Math.imul(x + 32768, 374761393) + Math.imul(y + 32768, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) & 0xffffff) / 16777215; };
+function t25GVn(x, y) { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = t25GHash(xi, yi), b = t25GHash(xi + 1, yi), c = t25GHash(xi, yi + 1), d = t25GHash(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+function t25GFb(x, y) { let a = 0.8 * x - 0.6 * y, b = 0.6 * x + 0.8 * y, v = 0, t; const w0 = t25GVn(a * 1.3 + 71, b * 1.3 + 71), w1 = t25GVn(a * 1.3 + 13, b * 1.3 + 13); a += (w0 - 0.5) * 0.9; b += (w1 - 0.5) * 0.9; v = t25GVn(a, b) * 0.5;
+  for (const [m, o, k] of [[2.03, 17, 0.27], [2.02, 5, 0.15], [2.02, 31, 0.08]]) { t = (0.8 * a - 0.6 * b) * m + o; b = (0.6 * a + 0.8 * b) * m + o; a = t; v += t25GVn(a, b) * k; } return v; }
 const t25Sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 function t25Seg(x, y, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - ax - dx * t, y - ay - dy * t); }
 function t25Poly(x, y, p, closed) { // distance to an outline; for a closed one negative outside, positive inside
@@ -128,15 +136,16 @@ function t25GL(kit) { // the context, with this kit's shader and materials in it
   if (T25R.gl && T25R.gl.isContextLost()) { T25R.gl = null; T25R.w = null; T25R.tex = {}; T25R.fbo = null; T25R.kit = null; }
   if (T25R.gl && T25R.kit === kit) return true;
   try {
-    if (T25R.kit) { const o = T25R.gl; for (const n in T25R.tex) o.deleteTexture(T25R.tex[n]); o.deleteProgram(T25R.prog); T25R.kit = null; T25R.w = null; T25R.floor = null; T25R.bare = null; } // the last planet's
+    if (T25R.kit) { const o = T25R.gl; for (const n in T25R.tex) o.deleteTexture(T25R.tex[n]); o.deleteProgram(T25R.prog); o.deleteProgram(T25R.fin); T25R.kit = null; T25R.w = null; T25R.floor = null; T25R.bare = null; } // the last planet's
     if (T25R.gl) T25R.gl = null;
     const cv = T25R.cv = T25R.cv && T25R.cv.getContext('webgl2') && !T25R.cv.getContext('webgl2').isContextLost() ? T25R.cv : document.createElement('canvas'), gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('no WebGL2');
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, t25FS(kit))); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const link = fs => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
+    const p = link(t25FS(kit)), q = T25R.fin = link(edge25Fin(T25_FS_FIN)); gl.useProgram(q); ['uA', 'uB', 'uC'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(q, n), 8 + i)); T25R.uq = { uP: gl.getUniformLocation(q, 'uP'), uSun: gl.getUniformLocation(q, 'uSun') };
     T25R.prog = p; T25R.u = {}; T25R.w = null; T25R.tex = {};
-    gl.useProgram(p); for (const n of ['uTile', 'uK', 'uZ', 'uSun', 'uFS', 'uWH', 'uMR']) T25R.u[n] = gl.getUniformLocation(p, n);
+    gl.useProgram(p); for (const n of ['uTile', 'uK', 'uZ', 'uSun', 'uFS', 'uWH', 'uMR', 'uRG', 'uRD']) T25R.u[n] = gl.getUniformLocation(p, n);
     const an = gl.getExtension('EXT_texture_filter_anisotropic');
     const up = (unit, name, srgb) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); return T25R.tex[name] = t; };
     // the material sheets as two texture arrays (colour in sRGB, normal + relief), colour at 2048 px, normals at 1024 to save video memory
@@ -150,6 +159,8 @@ function t25GL(kit) { // the context, with this kit's shader and materials in it
     const t2 = (unit, n, rep) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); const w = rep ? gl.REPEAT : gl.CLAMP_TO_EDGE; for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, q, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.uniform1i(gl.getUniformLocation(p, n), unit); return t; };
     T25R.tex.heat = t2(2, 'uHeat', true); if (kit.heat) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pimg(kit.heat)); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     T25R.tex.h = t2(3, 'uH'); T25R.tex.dec = t2(4, 'uDec'); T25R.tex.mask = t2(5, 'uMask'); if (kit.masks2) T25R.tex.mask2 = t2(6, 'uMask2');
+    T25R.tex.reg = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, T25R.tex.reg); gl.uniform1i(gl.getUniformLocation(p, 'uReg'), 7); gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 1, 1, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(8));
+    for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, a, b);
     T25R.scr = T25R.scr || [0, 1, 2].map(() => document.createElement('canvas'));
     T25R.gl = gl; T25R.kit = kit; return true;
   } catch (e) { console.warn('2.5D terrain off:', e.message); T25R.bad = true; T25R.gl = null; return false; }
@@ -159,28 +170,41 @@ function t25Upload(w, r) { // the height field (or the texel rectangle r of it) 
   gl.pixelStorei(gl.UNPACK_ROW_LENGTH, f.nx);
   if (!r) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, f.nx, f.ny, 0, gl.RED, gl.FLOAT, f.H);
   else { gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, r[0]); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, r[1]); gl.texSubImage2D(gl.TEXTURE_2D, 0, r[0], r[1], r[2] - r[0] + 1, r[3] - r[1] + 1, gl.RED, gl.FLOAT, f.H); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); }
-  gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); T25R.w = w;
+  gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); if (T25R.w === w) return; T25R.w = w;
+  const kit = t25KitOf(w), M = T25R.reg = kit.region ? kit.region(w) : null; if (!M) return; // the lie of the land, once per world
+  gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, T25R.tex.reg); gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, M.nx, M.ny, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  M.layers.forEach((d, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, M.nx, M.ny, 1, gl.RGBA, gl.UNSIGNED_BYTE, d));
 }
 function t25Targets(px) {
   const gl = T25R.gl; if (T25R.fbo && T25R.px === px) return;
-  if (T25R.fbo) { gl.deleteFramebuffer(T25R.fbo); T25R.rb.forEach(b => gl.deleteRenderbuffer(b)); T25R.rd.forEach(b => gl.deleteFramebuffer(b)); }
+  if (T25R.fbo) { gl.deleteFramebuffer(T25R.fb1); T25R.t1.forEach(t => gl.deleteTexture(t)); gl.deleteFramebuffer(T25R.fbo); T25R.rb.forEach(b => gl.deleteRenderbuffer(b)); T25R.rd.forEach(b => gl.deleteFramebuffer(b)); }
   T25R.px = px; T25R.cv.width = T25R.cv.height = px; T25R.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, T25R.fbo); T25R.rb = []; T25R.rd = [];
   for (let i = 0; i < 4; i++) { const b = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, b); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, px, px); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.RENDERBUFFER, b); T25R.rb.push(b); }
   gl.drawBuffers([0, 1, 2, 3].map(i => gl.COLOR_ATTACHMENT0 + i));
+  const n1 = T25R.px1 = px + T25R.ap * 2; T25R.fb1 = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, T25R.fb1); // the first pass: colour + share of direct sun, normal + height + fine relief, own light + what hides ground
+  T25R.t1 = [0, 1, 2].map(i => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, n1, n1); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); return t; });
+  gl.drawBuffers([0, 1, 2].map(i => gl.COLOR_ATTACHMENT0 + i));
   for (let i = 0; i < 4; i++) { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, T25R.rb[i]); T25R.rd.push(f); }
 }
 /* The ground shader: T25_FS_A walks the view ray and prepares, the kit's glsl picks the material, T25_FS_B lights it.
    In scope for a kit: p (ground point), z (height), g1/g2 (slope, fine and broad), s1, steep (0..1 cliff face), N0 (relief normal), sw (swells),
    mk / mk2 (its masks), n1 n2 n3 (noise, features of about 330, 120, 46 units), slope, foot, crest, helpers H vn fb mat mixm ground wall uHeat.
-   It sets alb (linear), N (world normal), rel (0..1 relief, for occlusion), gl (gloss) and em (light it gives off). */
+   It sets alb (linear), N (world normal), rel (0..1 relief, for occlusion), gl (gloss) and em (light it gives off).
+   Also open to every kit (leave them alone and nothing changes):
+     mh      fine relief in world units (0..8): stones, slabs, folds. The second pass (T25_FS_FIN) lets it throw small shadows, darkens its
+             gaps and pales its edges. Not set: taken from rel
+     glass   0..1: how much sky and sun the surface mirrors (wet stone, ice, glassy lava), by its own normal
+     rg, rg2 the kit's region map at p (reg(p, layer) elsewhere), px1 = world units per pixel, for fading out detail that is too small
+     cellv(p, jitter) = nearest and second centre of a wandering honeycomb: { c, id, e (distance to the border), g (its direction) } */
 const T25_FS_A = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray uAlb, uNor; uniform sampler2D uHeat, uH, uDec, uMask, uMask2;
 uniform vec4 uTile;  // x0, y0 (ground frame), px per unit, px size
 uniform vec2 uZ;     // lowest and highest ground that can show in this tile
 uniform vec4 uMR;    // ground rectangle of the decal and mask canvases: x0, y0, w, h
+uniform sampler2DArray uReg; uniform vec4 uRG; uniform vec2 uRD; // the region map; its cell size (0: none), columns, rows, first column's x and y; a direction of the kit's own
 uniform vec3 uSun; uniform float uK, uFS; uniform vec2 uWH;
-layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oN; layout(location = 2) out vec4 oE; layout(location = 3) out vec4 oO;
+layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oN; layout(location = 2) out vec4 oE;
 const float KY = 0.8191520, KZ = 0.5735764;
 float H(vec2 p) { return textureLod(uH, (p / uFS + 0.5) / uWH, 0.0).r; }
 float hash(vec2 p) { uvec2 q = uvec2(ivec2(p) + 32768); uint h = q.x * 374761393u + q.y * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return float((h ^ (h >> 16)) & 0xffffffu) / 16777215.0; }
@@ -190,8 +214,18 @@ float fb(vec2 p) { p = RT * p + (vec2(vn(p * 1.3 + 71.0), vn(p * 1.3 + 13.0)) - 
 struct Mat { vec3 c; vec3 n; float h; }; // colour (linear), tangent normal (x right, y down), relief
 Mat mat(int i, vec2 uv, float lod) { vec4 a = texture(uAlb, vec3(uv, float(i)), lod), b = texture(uNor, vec3(uv, float(i)), lod); vec2 n = b.rg * 2.0 - 1.0; return Mat(a.rgb, vec3(n, sqrt(max(0.0, 1.0 - dot(n, n)))), b.b); }
 Mat mixm(Mat a, Mat b, float t) { return Mat(mix(a.c, b.c, t), mix(a.n, b.n, t), mix(a.h, b.h, t)); }
+// the same at a fixed level of detail: for ground seen from above, and safe inside an if()
+Mat matL(int i, vec2 uv, float units) { float l = log2(2048.0 / (units * uTile.z)); vec4 a = textureLod(uAlb, vec3(uv, float(i)), max(l, 0.0)), b = textureLod(uNor, vec3(uv, float(i)), max(l - 1.0, 0.0)); vec2 n = b.rg * 2.0 - 1.0; return Mat(a.rgb, vec3(n, sqrt(max(0.0, 1.0 - dot(n, n)))), b.b); }
+vec4 reg(vec2 p, float l) { return uRG.x > 0.0 ? textureLod(uReg, vec3(((p - uRG.w) / uRG.x + 0.5) / uRG.yz, l), 0.0) : vec4(0); }
+struct Cell { vec2 c; float id; float e; vec2 g; };
+vec2 hash2(vec2 i) { return vec2(hash(i), hash(i + vec2(57, 113))); }
+Cell cellv(vec2 p, float jit) { // honeycomb: every other row shifted by half, rows 0.866 apart
+  float rw = floor(p.y / 0.8660254 + 0.5); vec2 bi = vec2(0), bc = vec2(0); float bd = 1e9; vec2 cs[9]; int k = 0;
+  for (int j = -1; j <= 1; j++) { float r = rw + float(j), sh = mod(r, 2.0) * 0.5, x0 = floor(p.x - sh + 0.5); for (int i = -1; i <= 1; i++) { vec2 id = vec2(x0 + float(i), r), c = vec2(id.x + sh, r * 0.8660254) + (hash2(id) - 0.5) * jit; cs[k++] = c; float d = dot(c - p, c - p); if (d < bd) { bd = d; bc = c; bi = id; } } }
+  float e = 1e9; vec2 g = vec2(0); for (int i = 0; i < 9; i++) { vec2 d = cs[i] - bc; float l = length(d); if (l > 0.01) { float q = dot((cs[i] + bc) * 0.5 - p, d) / l; if (q < e) { e = q; g = d / l; } } }
+  return Cell(bc, hash(bi + 911.0), max(e, 0.0), g); }
 // a ground sheet seen twice (turned and shifted), swapped by broad noise along the relief, so its repeat never shows
-Mat ground(int i, vec2 p, float units) { Mat a = mat(i, p / units, 0.0); vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * p; Mat b = mat(i, q / units + 0.37, 0.0); b.n.xy = b.n.xy * mat2(0.8, 0.6, -0.6, 0.8);
+Mat ground(int i, vec2 p, float units) { Mat a = matL(i, p / units, units); vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * p; Mat b = matL(i, q / units + 0.37, units); b.n.xy = b.n.xy * mat2(0.8, 0.6, -0.6, 0.8);
   float t = smoothstep(0.42, 0.58, vn(p / 90.0 + float(i) * 7.0) + (b.h - a.h) * 0.25); return mixm(a, b, t); }
 // a cliff face: a wall sheet seen from the side, by the way the face looks. n = world normal
 Mat wall(int i, vec3 q, vec2 g2, vec3 N0, float units) {
@@ -216,7 +250,7 @@ void main() {
   vec2 p = vec2(x, y);
   vec2 g1 = vec2(H(p + vec2(1.5, 0)) - H(p - vec2(1.5, 0)), H(p + vec2(0, 1.5)) - H(p - vec2(0, 1.5))) / 3.0;
   vec2 g2 = vec2(H(p + vec2(6, 0)) - H(p - vec2(6, 0)), H(p + vec2(0, 6)) - H(p - vec2(0, 6))) / 12.0;
-  float s1 = length(g1), steep = smoothstep(2.2, 4.5, max(s1, length(g2) * 1.15)) * smoothstep(1.2, 2.6, s1);
+  float s1 = length(g1), steep = smoothstep(STEEP.x, STEEP.y, max(s1, length(g2) * 1.15)) * smoothstep(STEEP.z, STEEP.w, s1);
   // gentle swells that are only shaded, never displaced
   vec2 sw = vec2(fb((p + vec2(4, 0)) / 95.0) - fb((p - vec2(4, 0)) / 95.0), fb((p + vec2(0, 4)) / 95.0) - fb((p - vec2(0, 4)) / 95.0)) * 2.2;
   vec3 N0 = normalize(vec3(-mix(g1, g2, 0.35) - sw * (1.0 - steep), 1.0));
@@ -226,7 +260,8 @@ void main() {
   // broad noise fields, slope and what stands near: foot = just below higher ground, crest = just above lower ground
   float n1 = fb(p / 330.0), n2 = fb(p / 120.0 + 40.0), n3 = fb(p / 46.0 + 9.0), slope = length(mix(g1, g2, 0.6));
   float foot = 0.0, crest = 0.0; for (int i = 0; i < 8; i++) { float a = float(i) * 0.7853982; vec2 d = vec2(cos(a), sin(a)); float h1 = H(p + d * 13.0) - z, h2 = H(p + d * 28.0) - z; foot = max(foot, max(smoothstep(9.0, 26.0, h1), smoothstep(16.0, 44.0, h2) * 0.7)); crest = max(crest, smoothstep(12.0, 30.0, -h1)); }
-  vec3 alb = vec3(0.1), tn = vec3(0, 0, 1), N = N0, em = vec3(0); float rel = 0.5, gl = 0.0;
+  vec4 rg = reg(p, 0.0), rg2 = reg(p, 1.0); float px1 = 1.0 / uTile.z;
+  vec3 alb = vec3(0.1), tn = vec3(0, 0, 1), N = N0, em = vec3(0); float rel = 0.5, gl = 0.0, mh = -1.0, glass = 0.0;
 `;
 const T25_FS_B = `  // sun shadow from the terrain, and how much sky the point sees
   float Lxy = length(uSun.xy), rise = uSun.z / Lxy; vec2 ld = uSun.xy / Lxy; float sh = 1.0, occ = 0.0;
@@ -239,17 +274,39 @@ const T25_FS_B = `  // sun shadow from the terrain, and how much sky the point s
   vec3 V = vec3(0, KZ, KY), hv = normalize(uSun + V); float sp = pow(max(0.0, dot(N, hv)), 38.0) * gl * 0.5 * sh;
   vec3 col = alb * (SUNC * nd * SUNK + SKYC * (SKYK * ao * (0.5 + 0.5 * max(N.z, 0.0))) + BNCC * BNCK * ao * (1.0 - max(N.z, 0.0))) + sp * vec3(1.0, 0.95, 0.88);
 POST
+  if (glass > 0.0) { vec3 R = reflect(-V, N); float hz = smoothstep(-0.25, 0.9, R.z), fr = 0.25 + 0.75 * pow(1.0 - max(0.0, dot(N, V)), 3.0); // what it mirrors: a sky brightest round the sun
+    vec3 ev = SKYC * (0.10 + 0.34 * hz) + SUNC * (0.55 * pow(max(0.0, dot(R, uSun)), 5.0) + 2.2 * pow(max(0.0, dot(R, uSun)), 40.0)) * sh; col += ev * glass * fr * ao; }
   col = mix(col, pow(dc.rgb / max(dc.a, 0.004), vec3(2.2)) * (0.32 + 0.68 * sh), dc.a * (1.0 - steep * 0.85)); // decals: shadows, scorch, tracks, the nest floor
+  float lum1 = dot(col, vec3(0.3, 0.6, 0.1)), dir = clamp(dot(alb * SUNC * nd * SUNK, vec3(0.3, 0.6, 0.1)) / max(lum1, 1e-3), 0.0, 1.0) * (1.0 - dc.a * 0.6);
+  if (mh < 0.0) mh = rel * 2.0; mh *= 1.0 - steep;
+  oC = vec4(sqrt(clamp(col * 0.4, 0.0, 1.0)), dir);
+  oN = vec4(N.x * 0.5 + 0.5, (-N.y * KY + N.z * KZ) * 0.5 + 0.5, clamp(z / 512.0, 0.0, 1.0), clamp(mh / 8.0, 0.0, 1.0));
+  oE = vec4(sqrt(clamp(em * 0.25, 0.0, 1.0)), hide);
+}`;
+/* The second pass, the same for every planet: small shadows and gaps from the fine relief, then the tone curve and the four pictures.
+   It reads the first pass with a margin of T25_AP units round the tile, so nothing changes at a seam. */
+const T25_AP = 6;
+const T25_FS_FIN = `#version 300 es
+precision highp float; uniform sampler2D uA, uB, uC; uniform vec4 uP; uniform vec3 uSun; // uP: margin in pixels, px per unit
+layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oN; layout(location = 2) out vec4 oE; layout(location = 3) out vec4 oO;
+float hs(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec2 iS; float R(vec2 q) { return textureLod(uB, q * iS, 0.0).a * 8.0; }
+void main() {
+  iS = 1.0 / vec2(textureSize(uA, 0)); vec2 q = gl_FragCoord.xy + uP.x; float k = uP.y; vec4 a = texelFetch(uA, ivec2(q), 0), b = texelFetch(uB, ivec2(q), 0), c = texelFetch(uC, ivec2(q), 0);
+  vec3 col = a.rgb * a.rgb * 2.5, em = c.rgb * c.rgb * 4.0; float h = b.a * 8.0, hide = c.a;
+  vec2 ld = normalize(uSun.xy) * vec2(k, -k); float rise = uSun.z / length(uSun.xy) * 0.62, sh = 0.0; // a lower sun than the real one, so even gravel throws a shadow
+  float st = max(0.3, 0.8 / k), t = st; for (int i = 0; i < 11; i++) { sh = max(sh, (R(q + ld * t) - h - rise * t) / (0.12 + 0.10 * t)); t += st * (1.0 + 0.16 * float(i)); if (t > 5.5) break; }
+  sh = 1.0 - clamp(sh, 0.0, 1.0);
+  float o1 = 0.0, o2 = 0.0, r1 = max(0.8, 1.2 / k); for (int i = 0; i < 8; i++) { float w = float(i) * 0.7853982 + 0.3; vec2 d = vec2(cos(w), sin(w)) * k; o1 += R(q + d * r1) - h; o2 += R(q + d * 3.2) - h; }
+  o1 *= 0.125 / r1; o2 *= 0.125 / 3.2; float gap = clamp(max(o1, 0.0) * 0.8 + max(o2, 0.0) * 1.3, 0.0, 0.75), edge = clamp(-o1 * 0.45 - o2 * 0.35, 0.0, 0.3);
+  col *= mix(1.0, sh, a.a * 0.85) * (1.0 - gap) * (1.0 + edge);
   col += em; col = mix(col, 0.7 + (col - 0.7) / (1.0 + (col - 0.7) * 1.1), step(0.7, col)); col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)); col = mix(col, col * col * (3.0 - 2.0 * col), 0.45); col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 1.12);
-  oC = vec4(col, 1.0);
-  oN = vec4(N.x * 0.5 + 0.5, (-N.y * KY + N.z * KZ) * 0.5 + 0.5, clamp(z / 512.0, 0.0, 1.0), 1.0);
-  oE = vec4(pow(clamp(em, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
-  oO = vec4(col * hide, hide);
+  col += (hs(q) - 0.5) / 255.0; oC = vec4(col, 1.0); oN = vec4(b.rgb, 1.0); oE = vec4(pow(clamp(em, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0); oO = vec4(col * hide, hide);
 }`;
 function t25FS(kit) {
   const L = Object.assign({ sun: [1, 0.95, 0.86], sunK: 2.2, sky: [0.56, 0.68, 0.92], skyK: 0.4, bounce: [0.5, 0.42, 0.36], bounceK: 0.2 }, kit.lit), f = v => Number(v).toFixed(4), v3 = a => 'vec3(' + a.map(f).join(', ') + ')';
-  const c = `const vec3 SUNC = ${v3(L.sun)}, SKYC = ${v3(L.sky)}, BNCC = ${v3(L.bounce)}; const float SUNK = ${f(L.sunK)}, SKYK = ${f(L.skyK)}, BNCK = ${f(L.bounceK)};\n`;
-  return T25_FS_A.replace('FNS\n', () => c + (kit.fns || '')).replace('MASK2', kit.masks2 ? 'texture(uMask2, (p - uMR.xy) / uMR.zw)' : 'vec4(0)') + kit.glsl + T25_FS_B.replace('POST\n', () => kit.post || '');
+  const c = `const vec4 STEEP = vec4(${(kit.steep || [2.2, 4.5, 1.2, 2.6]).map(f).join(', ')});\nconst vec3 SUNC = ${v3(L.sun)}, SKYC = ${v3(L.sky)}, BNCC = ${v3(L.bounce)}; const float SUNK = ${f(L.sunK)}, SKYK = ${f(L.skyK)}, BNCK = ${f(L.bounceK)};\n`;
+  return edge25Splice(T25_FS_A.replace('FNS\n', () => c + (kit.fns || '')).replace('MASK2', kit.masks2 ? 'texture(uMask2, (p - uMR.xy) / uMR.zw)' : 'vec4(0)') + kit.glsl + T25_FS_B.replace('POST\n', () => kit.post || ''), kit); // edge25Splice: where the ground ends (07w-edge25)
 }
 
 /* ---------- one tile ---------- */
@@ -294,10 +351,11 @@ function t25TileJob(w, tx, ty, cv, old) { return { w, tx, ty, k: GT.k, cv, g: cv
 const T25_BANDS = 2;
 function t25TileStep(J) {
   if (J.ph) return t25TileMore(J);
-  const { w, tx, ty, k } = J, gl = T25R.gl, S = GT.S, P = GT.P, px = J.cv.width, x0 = tx * S - P, y0 = ty * S - P, SZ = S + P * 2, K = T25R.K, f = t25Field(w), F = T25R.F;
+  const { w, tx, ty, k } = J, gl = T25R.gl, S = GT.S, P = GT.P, px = J.cv.width, ap = T25R.ap = Math.ceil(T25_AP * k), x0 = tx * S - P - ap / k, y0 = ty * S - P - ap / k, SZ = (px + ap * 2) / k, K = T25R.K, f = t25Field(w), F = T25R.F; // with the margin the second pass looks into
   if (T25R.w !== w) t25Upload(w);
   // the lowest and highest ground this tile can show (its own columns, with room for shadows and occlusion)
   let lo = 0, hi = 0; if (f.src) { const a = Math.max(0, Math.floor((x0 - 70) / F)), b = Math.min(f.nx - 1, Math.ceil((x0 + SZ + 10) / F)), c = Math.max(0, Math.floor((y0 - 72 * K - 8) / F)), d = Math.min(f.ny - 1, Math.ceil((y0 + SZ + 110 * K + 44) / F)); for (let y = c; y <= d; y += 2) for (let x = a; x <= b; x += 2) { const h = f.H[x + y * f.nx]; if (h < lo) lo = h; if (h > hi) hi = h; } if (hi - lo > 0.5) { hi += 3; lo -= 3; } }
+  if (edge25Reach(w, x0, y0, SZ)) lo = Math.min(lo, -EDGE25.D - 4); // 07w-edge25: past the border the ground breaks off
   // decals and masks, in ground coordinates over everything the tile can see
   const gy0 = y0 + lo * K - 2, gy1 = y0 + SZ + hi * K + 2, gh = gy1 - gy0, dk = Math.min(k, 3), mkk = 1.25;
   const kit = t25KitOf(w), cx = (kit.masks2 ? [0, 1, 2] : [0, 1]).map(i => { const c = T25R.scr[i], q = i ? mkk : dk, W = Math.ceil(SZ * q), Hh = Math.ceil(gh * q); if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; } const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, Hh); g.setTransform(W / SZ, 0, 0, Hh / gh, -x0 * W / SZ, -gy0 * Hh / gh); return g; });
@@ -308,18 +366,19 @@ function t25TileStep(J) {
 }
 function t25TileMore(J) {
   const { w, tx, ty, k, lo, hi, gy0, gh, lava } = J, gl = T25R.gl, S = GT.S, P = GT.P, px = J.cv.width, x0 = tx * S - P, y0 = ty * S - P, SZ = S + P * 2, K = T25R.K, f = t25Field(w), F = T25R.F;
-  if (J.ph <= T25_BANDS) {
+  if (J.ph <= T25_BANDS) { const ap = T25R.ap, n1 = px + ap * 2, m0 = ap / k;
   if (J.ph === 1) {
-  t25Targets(px);
+  t25Targets(px); gl.useProgram(T25R.prog);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   [['dec', 4], ['mask', 5], ['mask2', 6]].forEach(([n, u], i) => { if (!T25R.tex[n]) return; gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, T25R.tex[n]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, T25R.scr[i]); });
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  const U = T25R.u; gl.uniform4f(U.uTile, x0, y0, k, px); gl.uniform1f(U.uK, K); gl.uniform2f(U.uZ, lo, hi); gl.uniform3f(U.uSun, ...V25.SUN); gl.uniform1f(U.uFS, F); gl.uniform2f(U.uWH, f.nx, f.ny); gl.uniform4f(U.uMR, x0, gy0, SZ, gh);
+  const U = T25R.u; gl.uniform4f(U.uTile, x0 - m0, y0 - m0, k, n1); { const M = T25R.reg; gl.uniform4f(U.uRG, M ? M.cell : 0, M ? M.nx : 1, M ? M.ny : 1, M && M.off || 0); gl.uniform2f(U.uRD, ...(M && M.dir || [1, 0])); } gl.uniform1f(U.uK, K); gl.uniform2f(U.uZ, lo, hi); gl.uniform3f(U.uSun, ...V25.SUN); gl.uniform1f(U.uFS, F); gl.uniform2f(U.uWH, f.nx, f.ny); gl.uniform4f(U.uMR, x0 - m0, gy0, n1 / k, gh); edge25Uniform(gl, w, lo);
   }
-  const b0 = Math.floor(px * (J.ph - 1) / T25_BANDS), b1 = Math.floor(px * J.ph / T25_BANDS);
-  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T25R.fbo); gl.viewport(0, 0, px, px); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, b0, px, b1 - b0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
+  const b0 = Math.floor(n1 * (J.ph - 1) / T25_BANDS), b1 = Math.floor(n1 * J.ph / T25_BANDS); gl.useProgram(T25R.prog);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T25R.fb1); gl.viewport(0, 0, n1, n1); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, b0, n1, b1 - b0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
+  if (J.ph === T25_BANDS) { gl.useProgram(T25R.fin); gl.uniform4f(T25R.uq.uP, ap, k, 0, 0); gl.uniform3f(T25R.uq.uSun, ...V25.SUN); T25R.t1.forEach((t, i) => { gl.activeTexture(gl.TEXTURE8 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T25R.fbo); gl.viewport(0, 0, px, px); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   J.ph++; return false; }
-  const X = J.x25 = J.x25 || { strips: hi > lo ? t25Strips(w, x0 + P, y0 + P, S, lo, hi) : [], lava, em: null, oc: null, nh: null }, O = J.old25 || {};
+  const X = J.x25 = J.x25 || { strips: hi > lo ? t25Strips(w, x0 + P, y0 + P, S, Math.max(lo, -76), hi) : [], lava, em: null, oc: null, nh: null }, O = J.old25 || {};
   const out = (i, c, s) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T25R.rd[i]); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, px, px, 0, 0, px, px, gl.COLOR_BUFFER_BIT, gl.NEAREST); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'copy'; g.drawImage(T25R.cv, 0, 0, s, s); g.globalCompositeOperation = 'source-over'; return c; };
   if (J.ph === T25_BANDS + 1) { J.ph++; if (lit25Enabled()) { X.nh = out(1, t25Cv(O, 'nh', px >> 1), px >> 1); } if (lava) X.em = out(2, t25Cv(O, 'em', px >> 1), px >> 1); if (X.nh || X.em) return false; }
   if (J.ph === T25_BANDS + 2) { J.ph++; if (X.strips.length) { X.oc = out(3, t25Cv(O, 'oc', px), px); return false; } }
@@ -381,12 +440,12 @@ function t25Bare() {
 /* what still moves on the relief (drawGround, after the tiles): sinkhole maws, at the height of their ground */
 function t25Live(w, vis) {
   for (const m of w.maws) if (vis(m.x, m.y, m.r * 3) && !t25Maw(m)) { ctx.save(); ctx.translate(0, v25Lift(t25At(w, m.x, m.y))); drawMaw(m); ctx.restore(); }
-  const kit = t25KitOf(w); if (kit.live) kit.live(w, vis);
+  const kit = t25KitOf(w); liq25Draw(w); if (kit.live) kit.live(w, vis); // liq25Draw: 07w-liquid25, everything that flows
 }
 /* the molten light in the glow map (renderLighting), in place of the flat crack and pool glows */
-function t25Glow(g) { const w = G.world; if (!t25World(w) || GT.w !== w) return false; const emK = t25KitOf(w).emK ?? 1; let any = false; g.save(); g.globalCompositeOperation = 'lighter';
+function t25Glow(g) { const w = G.world; if (!t25World(w) || GT.w !== w) return false; const emK = (t25KitOf(w).emK ?? 1) * liq25EmK(); let any = false; g.save(); g.globalCompositeOperation = 'lighter';
   for (const [key, t] of GT.map) if (t.x25) { any = true; if (t.x25.em && t.used === GT.frame) { const tx = Math.round(key / 100003), ty = key - tx * 100003; g.globalAlpha = emK * (0.5 + 0.12 * Math.sin(G.t * 1.3 + tx)); t25Em(g, t.x25, tx, ty); } }
-  g.restore(); return any; }
+  g.restore(); liq25Glow(g); edge25Glow(g, w); return any; }
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'terrain25', files: (b, w) => V25.on && T25_KITS[b] ? t25Files(T25_KITS[b], w) : [] });
 
 /* ---------- the ash kit ---------- */
@@ -403,32 +462,5 @@ T25_KITS.ash = {
       if (dcEmber(w)) for (const e of w.deco.embers) if (near(e.x, e.y, 3)) { m.fillStyle = 'rgba(255,0,0,.8)'; m.beginPath(); m.arc(e.x, e.y, 1.1, 0, TAU); m.fill(); }
   },
   emits: (w, near) => w.cracks.some(c => near(c.x, c.y, c.r + 20)) || w.pools.some(p => near(p.x, p.y, p.r * 1.5)) || (dcEmber(w) && w.deco.embers.some(e => near(e.x, e.y, 3))),
-  glsl: `  float up = smoothstep(18.0, 34.0, z);
-  float wAsh = smoothstep(0.5, 0.64, n1 + (n2 - 0.5) * 0.5 + 0.05 * up) * (1.0 - smoothstep(0.25, 0.6, slope)) + smoothstep(-8.0, -22.0, z) * smoothstep(0.35, 0.15, slope) * 0.55;
-  float wSlab = smoothstep(0.52, 0.62, fb(p / 210.0 + 91.0) + 0.1 * up + 0.12 * crest) * 0.95;
-  float wScr = clamp(max(mk.g, foot * (0.55 + n3 * 0.9)) + smoothstep(0.6, 0.72, fb(p / 150.0 + 200.0)) * 0.7, 0.0, 1.1);
-  float wDirt = smoothstep(0.32, 0.75, slope) * 1.5;
-  Mat G0 = ground(0, p, 512.0), G1 = ground(1, p, 512.0), G2 = ground(2, p, 512.0), G3 = ground(3, p, 380.0), G5 = ground(5, p, 150.0);
-  float b0 = 0.5 + G0.h * 0.4, b1 = wAsh * 1.25 + G1.h * 0.25 * step(0.01, wAsh), b2 = wSlab + G2.h * 0.4 * step(0.01, wSlab), b3 = wScr * 1.05 + G3.h * 0.5 * step(0.01, wScr), b5 = wDirt + G5.h * 0.4 * step(0.01, wDirt);
-  float m = max(max(max(b0, b1), max(b2, b3)), b5) - 0.22; b0 = max(b0 - m, 0.0); b1 = max(b1 - m, 0.0); b2 = max(b2 - m, 0.0); b3 = max(b3 - m, 0.0); b5 = max(b5 - m, 0.0); float bs = 1.0 / (b0 + b1 + b2 + b3 + b5);
-  alb = (G0.c * b0 + G1.c * vec3(0.4, 0.415, 0.44) * b1 + G2.c * b2 + G3.c * b3 + G5.c * b5) * bs; tn = (G0.n * b0 + G1.n * b1 + G2.n * b2 + G3.n * b3 + G5.n * b5) * bs; rel = (G0.h * b0 + G1.h * b1 + G2.h * b2 + G3.h * b3 + G5.h * b5) * bs; gl = b2 * bs * 0.5;
-  alb *= 0.74 + 0.56 * n2; alb = mix(alb, alb * vec3(1.16, 0.96, 0.84), smoothstep(0.5, 0.75, fb(p / 260.0 + 300.0)) * 0.6); // rusty stretches
-  N = normalize(N0 + vec3(tn.xy * 0.95, 0.0));
-  // cliff faces: the wall sheet from the side, by the way the face looks
-  if (steep > 0.01) {
-    Mat W = wall(4, vec3(p, z), g2, N0, 256.0); vec3 wc = W.c, wn = W.n; float wh = W.h;
-    wc *= 1.12 * (0.72 + 0.6 * vn(vec2(p.x + p.y, z * 0.7) / 70.0)); wc = mix(wc, wc * vec3(1.35, 0.95, 0.72), smoothstep(0.55, 0.8, vn(vec2((p.x - p.y) / 38.0, z / 90.0))) * 0.55); // rust runs down it
-    float ledge = smoothstep(0.35, 0.75, wn.z) * smoothstep(0.35, 0.7, wh); wc = mix(wc, vec3(0.23, 0.22, 0.215), ledge * 0.55); // ash settled on the ledges
-    alb = mix(alb, wc, steep); N = normalize(mix(N, wn, steep)); rel = mix(rel, wh, steep); gl *= 1.0 - steep; }
-  alb *= 1.0 + 0.35 * crest * (1.0 - steep) * smoothstep(0.3, 0.7, n3); // wind-scoured pale rims
-  float mud = smoothstep(0.3, 0.62, mk.b + (n3 - 0.5) * 0.9 * step(0.02, mk.b)); alb *= 1.0 - 0.52 * mud; N = normalize(mix(N, N0, mud * 0.6)); gl = max(gl, mud * 1.4 * smoothstep(0.65, 0.35, rel));
-  // lava: charred banks, a skin of plates, open melt in the middle
-  float lv = mk.r + (n3 - 0.5) * 0.2 * step(0.02, mk.r) + (vn(p / 5.0) - 0.5) * 0.08 * step(0.02, mk.r), lava = smoothstep(0.44, 0.52, lv), bank = smoothstep(0.1, 0.44, lv);
-  if (lv > 0.03) { alb *= 1.0 - 0.68 * bank * (1.0 - lava);
-    Mat C = mat(6, p / 256.0, 0.0); vec3 M = texture(uAlb, vec3(p / 256.0 + 0.13, 7.0)).rgb; float heat = texture(uHeat, p / 256.0).r, open = smoothstep(0.7, 0.9, lv + (C.h - 0.5) * -0.25 + (n2 - 0.5) * 0.3);
-    alb = mix(alb, C.c * 0.9, lava); N = normalize(mix(N, normalize(N0 + vec3(C.n.xy, 0.0)), lava));
-    heat = clamp(heat * (0.5 + 0.9 * smoothstep(0.45, 0.8, lv)), 0.0, 1.0); vec3 hc = pow(vec3(heat), vec3(1.0, 1.9, 4.0)) * vec3(1.9, 0.62, 0.16);
-    em = mix(hc, M * vec3(3.2, 2.2, 1.3), open) * lava; alb = mix(alb, vec3(0.02), open * lava);
-    em += vec3(0.5, 0.11, 0.015) * bank * bank * (1.0 - lava) * alb * 2.4; }
-`,
+  // region, field, fns and glsl: 07o-ash25.js, next to the land they paint
 };

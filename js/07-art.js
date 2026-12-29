@@ -689,6 +689,7 @@ function drawGround(w, vis, L, T, R, B) {
   const ty0 = Math.floor((Math.min(T, T + ay) - margin) / S), ty1 = Math.floor((Math.max(B, B + ay) + margin) / S);
   const left = Math.floor((L - 1) / S), right = Math.floor((R + 1) / S);
   const top = Math.floor((T - 1) / S), bottom = Math.floor((B + 1) / S);
+  if (rel) edge25Under(w, L, T, R, B); // 2.5D: the land far below the border (07w-edge25); no tiles where there is only air
   // The first view is baked at once (under the drop intro); after that tiles are baked as jobs a step at a time (bakeTileStep),
   // so a tile never costs more than one masked material layer per step. A tile still in the oven shows the bare base material.
   const first = GT.map.size === 0;
@@ -697,11 +698,12 @@ function drawGround(w, vis, L, T, R, B) {
   if (first && rel && G.intro) { // 2.5D: the drop starts high and wide, so the ground it lands on is baked with the first view, under the black
     const p = G.player, wide = Math.max(1, G.zoom / 0.52), hw = (R - L) / 2 * wide, hh = (B - T) / 2 * wide, py = p.y - t25At(w, p.x, p.y) * T25R.K;
     for (let ty = Math.floor((py - hh) / S); ty <= Math.floor((py + hh) / S); ty++) for (let tx = Math.floor((p.x - hw) / S); tx <= Math.floor((p.x + hw) / S); tx++) {
-      if (tx >= left && tx <= right && ty >= top && ty <= bottom) continue; // the loop below bakes these
+      if ((tx >= left && tx <= right && ty >= top && ty <= bottom) || edge25Void(w, tx, ty)) continue; // the loop below bakes these
       const J0 = bakeTileJob(w, tx, ty); while (!bakeTileStep(J0)); GT.map.set(tx * 100003 + ty, { cv: J0.cv, k, used: GT.frame, tx, ty, x25: J0.x25 });
     }
   }
   for (let ty = top; ty <= bottom; ty++) for (let tx = left; tx <= right; tx++) {
+    if (rel && edge25Void(w, tx, ty)) continue;
     const key = tx * 100003 + ty;
     let tile = GT.map.get(key);
     if (!tile && first) { const J0 = bakeTileJob(w, tx, ty); while (!bakeTileStep(J0)); tile = { cv: J0.cv, k, used: GT.frame, tx, ty, x25: J0.x25 }; GT.map.set(key, tile); }
@@ -735,7 +737,7 @@ function drawGround(w, vis, L, T, R, B) {
   let ahead = null, ad = Infinity;
   const hx = mx + ax, hy = my + ay;
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-    if (tx >= left && tx <= right && ty >= top && ty <= bottom) continue;
+    if ((tx >= left && tx <= right && ty >= top && ty <= bottom) || (rel && edge25Void(w, tx, ty))) continue;
     const key = tx * 100003 + ty, tile = GT.map.get(key);
     if (tile) { tile.used = GT.frame; continue; }
     if (GT.job && GT.job.key === key) continue;
@@ -1932,6 +1934,7 @@ function strokeBoundary(w, L, T, R, B, inset) {
 }
 /* outside the mission area: darkened ground fading into fog */
 function drawOutside(w, L, T, R, B) {
+  if (V25.on && edge25Line(w, L, T, R, B)) return; // 2.5D: the border's own look (07w-edge25)
   // The fog sprites extend 260 units from centres 90 units outside the map.
   if (L >= 170 && T >= 170 && R <= w.W - 170 && B <= w.H - 170) return;
   const F = 160, D = 240, IN = 0.35, OUT = 0.72; // darkening ramps up to the edge, keeps ramping past it, then holds: no hard step at the boundary
