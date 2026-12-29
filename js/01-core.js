@@ -86,7 +86,7 @@ function readControls(raw) {
     alerts: c.alerts !== false, compass: c.compass !== false, barks: c.barks !== false, streak: c.streak !== false,
     orders: c.orders !== false, icons: c.icons !== false };
 }
-const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, controls: readControls(), level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, kits: [], gfx: 'high', graphics: graphicsPreset('Auto'), difficulty: 1, melee: 'knife', tutDone: false, hints: { on: true, vet: 0, seen: {} }, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null , op: null, diffSet: false });
+const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, controls: readControls(), level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, kits: [], gfx: 'high', graphics: graphicsPreset('Auto'), difficulty: 1, melee: 'knife', tutDone: false, hints: { on: true, vet: 0, seen: {} }, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null , op: null, diffSet: false, goal: null });
 /* Turns anything (a damaged, hand-edited, imported or old save) into a save the game can run on: every field the code
    relies on gets the right type and range, unknown fields are dropped. Never throws. */
 function sanitizeSave(s) {
@@ -115,6 +115,7 @@ function sanitizeSave(s) {
     def.hints = { on: !h || h.on !== false, vet: h ? int(h.vet, 0, 0, 9999) : def.wins >= 3 ? def.best : 0, seen: {} };
     if (h && h.seen && typeof h.seen === 'object') for (const k of Object.keys(h.seen).slice(0, 120)) if (/^[a-z0-9-]{1,24}$/.test(k) && h.seen[k]) def.hints.seen[k] = 1;
   }
+  def.goal = typeof s.goal === 'string' && /^[a-z0-9]{1,20}(:[1-3])?$/.test(s.goal) ? s.goal : null; // the pinned purchase (10g-goal.js); an unknown or owned id is ignored there
   def.wpn = {}; // weapon XP and attachments (04g-attachments.js): { id: { k: kills, a: { slot: attachment id }, cf, ci } }; ids are checked when used
   // cf = three saved slot maps and ci = the active one (0..3, 3 = stock) of the Weaponry screen (10e-weaponry.js); only kept with a valid cf
   const slots = o => { const a = {}; if (o && typeof o === 'object') for (const k of ['optic', 'muzzle', 'mag', 'under']) if (typeof o[k] === 'string' && o[k].length < 20) a[k] = o[k]; return a; };
@@ -144,6 +145,8 @@ function sanitizeSave(s) {
     for (const k of Object.keys(s.elite)) if (/^[1-9]\d{1,3}$/.test(k) && +k > 10 && Number.isInteger(s.elite[k]) && s.elite[k] > 0)
       def.elite[k] = Math.min(1e6, s.elite[k]);
   def.trim = trimAllowed(def, s.trim) ? s.trim : 'issued';
+  def.pb = {}; // personal bests of one mission (10g-stats): 0 = none yet
+  for (const k of ['streak', 'blast', 'quiet', 'kills', 'clutch', 'quick']) def.pb[k] = int(s.pb && s.pb[k], 0, 0, 1e6);
   const op = s.op; // a running operation (06e-ops.js): old saves have none; a broken one is dropped
   if (op && typeof op === 'object' && Array.isArray(op.steps) && op.steps.length >= 2 && op.steps.length <= 3 && op.steps.every(x => typeof x === 'string' && x.length < 12)) {
     const n = op.steps.length, res = (Array.isArray(op.res) ? op.res : []).slice(0, n).map(v => (v ? 1 : 0)), i = int(op.i, res.length, 0, n - 1);

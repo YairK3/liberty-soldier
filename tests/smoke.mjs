@@ -264,13 +264,15 @@ try {
     await page.click('#tBody .t-cat[data-tcat="heavy"]');
     await page.click(card('bulwark'));
     const picked = await page.evaluate(() => ({ sel: document.querySelector('#tBody .wpy-card.on').dataset.wid, arm: SAVE.armour, c: SAVE.samples.c }));
+    await page.click('#wpyEquip'); // UNLOCK, then the same button is EQUIP NOW
+    const own1 = await page.evaluate(() => ({ arm: SAVE.armour, own: SAVE.unlocked.includes('bulwark'), mo: !!document.querySelector('.gl-mo'), btn: document.querySelector('#wpyEquip').textContent }));
     await page.click('#wpyEquip');
     const bought = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="bulwark"]'); return { arm: SAVE.armour, c: SAVE.samples.c, eq: b.classList.contains('eq') && !b.classList.contains('locked') && !!b.querySelector('.t-badge.eq'), oath: !!document.querySelector('#tBody .wpy-card[data-wid="oathline"]')?.classList.contains('eq') }; });
     await page.click(card('anvil'));
     await page.click('#wpyEquip'); // 4 samples can't buy the Anvil (8 + 1 rare)
     const poor = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="anvil"]'); return { arm: SAVE.armour, c: SAVE.samples.c, locked: b.classList.contains('locked') && !b.classList.contains('eq') && !SAVE.unlocked.includes('anvil') }; });
     check(picked.sel === 'bulwark' && picked.arm === 'oathline' && picked.c === 10, 'clicking an armour card only selects it');
-    check(bought.arm === 'bulwark' && bought.c === 4 && bought.eq && !bought.oath, 'EQUIP on a locked set buys and wears it (' + JSON.stringify(bought) + ')');
+    check(own1.arm === 'oathline' && own1.own && own1.mo && /EQUIP NOW/.test(own1.btn) && bought.arm === 'bulwark' && bought.c === 4 && bought.eq && !bought.oath, 'UNLOCK buys the set, EQUIP NOW wears it (' + JSON.stringify(bought) + ')');
     check(poor.arm === 'bulwark' && poor.c === 4 && poor.locked, 'a set you cannot afford stays locked (' + JSON.stringify(poor) + ')');
     const d = await page.evaluate(() => {
       const o = { samples: document.querySelectorAll('#screen .t-cur').length + document.querySelectorAll('#screen .lo-samples').length, hzChip: !!document.querySelector('.br-chips .chip.hz'), moWhy: !!document.querySelector('.mo-why') };
@@ -419,8 +421,8 @@ try {
     await key('e'); await key('ArrowRight'); const rev = await st(); await key('ArrowLeft'); const l1 = await st(); await key('ArrowRight'); await key('Enter'); const revE = await st();
     check(rev.focus === 'revolver' && l1.sel === 'pistol' && l1.focus === 'pistol', 'the arrow keys move the selection between the cards of a category (' + rev.sel + ' ' + l1.sel + ')');
     check(rev.sel === 'revolver' && !revE.rev && revE.side === 'pistol' && revE.c === 20, 'Enter on a sidearm you cannot afford changes nothing');
-    await key('c'); const mp = await st(); await key('Enter'); const mpE = await st();
-    check(mp.sel === 'mpistol' && mpE.mp && mpE.side === 'mpistol' && mpE.c === 15 && await page.isVisible('#tBody .wpy-card.eq[data-wid="mpistol"] .t-badge.eq'), 'Enter buys a locked sidearm with samples and equips it (' + JSON.stringify({ side: mpE.side, c: mpE.c }) + ')');
+    await key('c'); const mp = await st(); await key('Enter'); const mpB = await st(); await key('Enter'); const mpE = await st();
+    check(mp.sel === 'mpistol' && mpB.mp && mpB.side === 'pistol' && mpE.mp && mpE.side === 'mpistol' && mpE.c === 15 && await page.isVisible('#tBody .wpy-card.eq[data-wid="mpistol"] .t-badge.eq'), 'Enter buys a locked sidearm with samples, Enter again equips it (' + JSON.stringify({ side: mpE.side, c: mpE.c }) + ')');
     await key('z'); await key('Enter'); const pE = await st();
     check(pE.sel === 'pistol' && pE.side === 'pistol' && pE.c === 15, 'Enter equips an owned sidearm');
     // R cycles the rifle's configs: 1 → 2 (empty), F customises config 2 by keyboard, Esc closes the editor first

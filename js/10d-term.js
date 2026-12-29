@@ -169,7 +169,7 @@ const TERM = (() => {
     const s = SAVE.samples || { c: 0, r: 0 }, medals = Object.keys(SAVE.medals || {}).length;
     const r = typeof rankOf === 'function' ? rankOf(SAVE.xp || 0) : { rank: 1, into: 0, need: 1 };
     const max = typeof VET_MAX !== 'undefined' && r.rank >= VET_MAX, xp = max ? 1 : r.into / Math.max(1, r.need);
-    return '<div class="t-cur" data-tip="Samples buy stratagems, gear and ship upgrades. Medals: best result per mission.">' +
+    return (typeof goalTrackHtml === 'function' ? goalTrackHtml() : '') + '<div class="t-cur" data-tip="Samples buy stratagems, gear and ship upgrades. Medals: best result per mission.">' +
       '<span class="tc-c"><span class="t-cur-k">CMN</span>' + glyph('sample-c') + '<b>' + s.c + '</b></span><span class="tc-r"><span class="t-cur-k">RARE</span>' + glyph('sample-r') + '<b>' + s.r + '</b></span>' +
       '<span class="tc-m"><span class="t-cur-k">MEDALS</span>' + glyph('medal') + '<b>' + medals + '</b></span><span class="tc-s"><span class="t-cur-k">SECTOR ' + (SAVE.sector || 1) + '</span><b>' + (SAVE.lib || 0) + '%</b></span></div>' +
       '<div class="t-rank" data-tip="Veteran rank · ' + (max ? 'max' : r.into + ' / ' + r.need + ' XP') + '"><b>' + (SAVE.prestige ? 'P' + SAVE.prestige + ' · ' : '') + 'Rank ' + r.rank + '</b><small>' + (max ? 'MAX RANK' : Math.round(xp * 100) + '% to next') + '</small><i><u style="width:' + Math.round(xp * 100) + '%"></u></i></div>';
@@ -189,6 +189,7 @@ const TERM = (() => {
     tele.innerHTML = teleHtml();
     if (pop) { const c = tele.querySelector('.t-cur'); c.classList.add('pop'); }
     for (const d of list()) { const b = $('tBadge-' + d.id); if (b && d.badge) { const v = d.badge(); b.textContent = v || ''; b.className = /^(\d+)\/\1$/.test(v || '') ? 'full' : ''; } }
+    if (typeof goalChrome === 'function') goalChrome();
     fit();
   }
   /* (re)draws the active terminal: title, tabs, rail, footer and the body */
@@ -218,6 +219,7 @@ const TERM = (() => {
     G.briefTab = legacyId();
     if (typeof GUIDE !== 'undefined') { GUIDE.bind(); GUIDE.step(G.briefTab); } // #howBtn opens the guide
     MTIP.prepare();
+    if (typeof goalChrome === 'function') goalChrome();
     fit();
     restoreFocus(fk);
   }
@@ -468,7 +470,7 @@ const TERM = (() => {
     const d = def(); if (!d) return false;
     if (d.onKey && d.onKey(e, st.tab, curCat())) return true;
     const k = e.code, a = document.activeElement, inRange = a && a.type === 'range';
-    if (e.repeat && !REPEATS.test(k)) return /^(Key[QETZCHO]|Digit\d|Tab|Escape|Enter|NumpadEnter|Space)$/.test(k); // a held Q, T, Esc or Enter fires once (no repeat buys)
+    if (e.repeat && !REPEATS.test(k)) return /^(Key[QETZCHOB]|Digit\d|Tab|Escape|Enter|NumpadEnter|Space)$/.test(k); // a held Q, T, Esc or Enter fires once (no repeat buys)
     if (k === 'KeyQ') return tab(-1);
     if (k === 'KeyE') return tab(1);
     if (/^Digit[1-9]$/.test(k)) { const ts = tabsOf(d), i = +k.slice(5) - 1; if (!ts[i] || ts.length < 2) return false; if (ts[i][0] !== st.tab) tabTo(ts[i][0]); return true; }
@@ -477,6 +479,7 @@ const TERM = (() => {
     if (k === 'KeyT') { term(e.shiftKey ? -1 : 1); return true; }
     if (k === 'Tab') return setCompare(); // without compare, Tab keeps the browser's focus order
     if (k === 'Escape') return back();
+    if (k === 'KeyB' && typeof goalOpen === 'function') { goalOpen(); return true; } // the header's goal tracker
     if (k === 'KeyH') { $('howBtn')?.click(); return true; }
     if (k === 'KeyO') { if (typeof openOperations === 'function') openOperations(); return true; } // no footer hint any more
     if (inRange && (k === 'ArrowLeft' || k === 'ArrowRight')) return false; // the slider steps itself (menuPad steps it for the pad)
