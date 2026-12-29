@@ -182,7 +182,7 @@ function drawHeld() { // a black screen with the planet's name, while the drop i
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
   ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(clamp(VW / 15, 30, 72)) + 'px "Barlow Condensed", sans-serif';
   ctx.fillText(G.world.name.toUpperCase(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72));
-  { const n = ART25.names ? ART25.names.size : 0, f = n ? 1 - art25Left() / n : 0, W = Math.min(280, VW * 0.4); if (f < 1) { ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect((VW - W) / 2, VH * 0.6, W, 2); ctx.fillStyle = '#ffb000'; ctx.fillRect((VW - W) / 2, VH * 0.6, W * f, 2); } } // how much of the planet's art is in
+  { const f = art25Done(), W = Math.min(280, VW * 0.4); if (f < 1) { ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect((VW - W) / 2, VH * 0.6, W, 2); ctx.fillStyle = '#ffb000'; ctx.fillRect((VW - W) / 2, VH * 0.6, W * f, 2); } } // how much of the planet's art is in
   if (GPU) GLX.present();
 }
 function frame(now) {
@@ -192,7 +192,7 @@ function frame(now) {
   let dt = camDt(rawDt); // 09c, at most 50 ms
   if (dt <= 0) return;
   if (G.state === 'pause') dt = 0;
-  if (V25.on && G.state === 'play' && G.intro && G.intro.t < 0.02 && dropWaiting(G.world, rawDt)) { drawHeld(); return; } // the drop waits in the dark until the planet's art is in
+  if ((GLX.dark = V25.on && G.state === 'play' && !!G.intro && G.intro.t < 0.02 && dropWaiting(G.world, rawDt))) { drawHeld(); return; } // the drop waits in the dark until the planet's art is in
   dt = camTime(dt); const real = CAM.real; // hitstop and slow beats (09c); the camera runs on real time
   if (G.state === 'play') {
     // Keep the existing 50 ms catch-up ceiling. Hitstop scales game time,
@@ -221,7 +221,7 @@ function frame(now) {
   if (paintingWorld) { camBack(); CAM.real = -1; return; }
   AQ.deadline = fT0 + 1000 / 30 - 10; // reserve raster time before optional tile and material work
   autoQuality(rawDt, lastWork); // before the drawing: a new resolution clears the canvas
-  if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
+  if (G.state === 'play' || ((G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0 && !(G.state === 'menu' && art25Loading(G.world)))) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
   camBack(); CAM.real = -1;
   lastWork = performance.now() - fT0;
   syncGlass();

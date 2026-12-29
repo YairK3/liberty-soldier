@@ -6,7 +6,7 @@ function pl25Bait(cl) { if (!pl25Ok('fld-bait')) return false; const o = cl.bait
 function drawBait25(o) { pl25Begin(o.x, o.y, 0); pl25Cell('fld-bait', 0); pl25End(); }
 
 /* ---------- spent Gavel tubes: tumbling through the air, then on the ground until they fade ---------- */
-function pl25Tubes() { if (!pl25Ok('fld-tube')) return false; for (const t of W2.tubes) if (inView(t.x, t.y, 60)) V25Q.add(v25Key(t.y, t.h), drawTube25, t); }
+function pl25Tubes() { if (!W2.tubes.length) return true; if (!pl25Ok('fld-tube')) return false; for (const t of W2.tubes) if (inView(t.x, t.y, 60)) V25Q.add(v25Key(t.y, t.h), drawTube25, t); }
 function drawTube25(t) { pl25Begin(t.x, t.y, Math.max(0, t.h)); PL25.a = Math.min(1, t.life / 3) * (PL25.shade ? 0.9 : 1); pl25Cell('fld-tube', pl25Yaw(t.rot, 32)); pl25End(); }
 
 /* ---------- dropped magazine (decal kind 6): lies flat, so it is drawn with the ground ---------- */

@@ -41,7 +41,7 @@ function fallSil(im, k) { let c = FSPR[k]; if (!c) { c = FSPR[k] = fxCanvas(im.w
    materials, or the first tiles are baked without them and the wide opening view shows a patchwork. 20 s at most */
 const DROPW = { w: null, t: 0 };
 function dropWaiting(w, dt) {
-  if (art25Waiting(w, dt)) return true; if (!w || !w.pal || t25World(w) || !paintOn()) return false;
+  if (art25Waiting(w, dt)) return true; if (!w || !w.pal || (t25World(w) && !T25R.bad) || !paintOn()) return false;
   const b = w.pal.deco; let miss = false;
   for (let i = 0; i <= (GK_N[b] || 0); i++) for (const n of i ? ['gm-' + b + '-' + i, 'gm-' + b + '-' + i + 'm'] : ['gm-' + b + '-0']) if (!pimg(n) && !PAINT.img[n].bad) miss = true;
   if (!miss) return false; if (DROPW.w !== w) { DROPW.w = w; DROPW.t = 0; } return (DROPW.t += dt) < 20;

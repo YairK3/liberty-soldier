@@ -69,12 +69,12 @@ void main() {
     t += vec4(n.x * 0.5 + 0.5, (-n.y * u_sy + n.z * u_hz) * 0.5 + 0.5, textureLod(u_hh, p, 0.0).r * u_hk, 1.0) * a; }
   o = clamp(t * 0.25, 0.0, 1.0);
 }`;
-function lit25Atlas(col, n, h, hMax) {
+function lit25Atlas(col, n, h, hMax, keep) { // keep: n and h are needed once more
   if (!LIT25.on) return null; let s = LIT25_AT.get(col); if (s && s.ep === LIT25.ep) return s;
   for (const i of [col, n, h]) if (!i || (i.complete === false) || !(i.naturalWidth || i.width)) return null;
   const w = (col.naturalWidth || col.width) >> 1, hh = (col.naturalHeight || col.height) >> 1; if (s) s.destroy(); s = GLX.surface(w, hh); s.ep = LIT25.ep;
   if (!GLX.pass(s, LIT25_CONV, [['u_c', col], ['u_n', n], ['u_hh', h]], (gl, U) => { gl.uniform2f(U.u('u_px'), 1 / w, 1 / hh); gl.uniform1f(U.u('u_sy'), V25.KY); gl.uniform1f(U.u('u_hz'), V25.KZ); gl.uniform1f(U.u('u_hk'), (hMax || 255) / LIT25.HMAX); })) { s.destroy(); return null; }
-  for (const i of [n, h]) { GLX.free(i); if (i.__pn && typeof GLWARM !== 'undefined' && GLWARM.names) GLWARM.names.delete(i.__pn); } // both live on in s: no need to keep them on the card
+  if (!keep) for (const i of [n, h]) { GLX.free(i); if (i.__pn && typeof GLWARM !== 'undefined' && GLWARM.names) GLWARM.names.delete(i.__pn); } // both live on in s: no need to keep them on the card
   LIT25_AT.set(col, s); return s;
 }
 if (typeof GLX !== 'undefined') GLX.onRestore(() => { LIT25.ep++; }); // a lost context empties them

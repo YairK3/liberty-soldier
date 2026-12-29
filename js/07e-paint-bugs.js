@@ -14,7 +14,7 @@ function swFiles(biome) {
 const PBX = { wing: 256, wingW: 1.1, wingRoot: [0.3364, 0.0455], shield: 192, shieldW: 3.6, mound: 256, moundW: 3, moundG: 128, bile: 256 };
 const SWNM = {}; // names per type: asked for every bug, every frame
 function swOk(t) { const L = SWL.types[t]; if (!(L && SWT[t] && paintOn())) return false; const n = SWNM[t] || (SWNM[t] = ['sw-' + t + '-f', 'sw-' + t + '-x', L.r ? 'sw-' + t + '-r' : null, 'sw-legs-' + SWT[t].legs]); return !!(pimg(n[0]) && pimg(n[1]) && (!n[2] || pimg(n[2])) && pimg(n[3])); }
-function pBugOk(t) { return swOk(t); } // 08-fx: painted bugs carry their own glow
+function pBugOk(t) { return (P25.on && (t === 'flyer' ? pimg('sw25-flyer25') : sw25Ok(t))) || swOk(t); } // 08-fx: painted bugs carry their own glow
 function pSilCell(key, im, sx, sy, c, h) { // white silhouette of one atlas cell, for the hurt flash (cached, bounded)
   if (!h) h = c; const cache = PAINT.sil;
   let s = cache.get(key);

@@ -302,7 +302,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
   function dropRec(rec) { dropJob(rec); if (rec.tex && gl && rec.ep === ctxEpoch) gl.deleteTexture(rec.tex); if (rec.tex) X.texBytes -= rec.bytes; rec.tex = null; TEXLIST.delete(rec); }
   let ctxEpoch = 1; // bumps when the GL context is rebuilt: every texture is gone
   function isCanvas(s) { return s instanceof HTMLCanvasElement || (typeof OffscreenCanvas === 'function' && s instanceof OffscreenCanvas); }
-  function texOf(src) {
+  function texOf(src, px) { // px: the same picture already decoded (an ImageBitmap)
     if (src instanceof Surface) { if (src === bTarget) flush(); else if (src.pk) detour(drawPark, src); else if (src.dq.length || src.clr) detour(drawLate, src); if (src.msaa) resolve(src); if (src.mipD) { src.mipD = false; src.bu |= 1; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.generateMipmap(gl.TEXTURE_2D); } return src; }
     if (src === mainCv) return texOf(MAIN);
     let rec = TEX.get(src);
@@ -320,8 +320,8 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     const pack = canPack(rec, src, w, h), tw = pack ? (w + 3) & ~3 : w, th = pack ? (h + 3) & ~3 : h, fresh = !rec.tex || rec.w !== w || rec.h !== h;
     if (fresh) { if (rec.tex) { gl.deleteTexture(rec.tex); X.texBytes -= rec.bytes; } rec.tex = gl.createTexture(); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, rec.tex);
-    try { if (tw !== w || th !== h) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); } // BC7 wants multiples of 4: a clear edge
-      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch (e) { return null; } // a closed bitmap or a broken image
+    try { if (tw !== w || th !== h) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, px || src); } // BC7 wants multiples of 4: a clear edge
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, px || src); } catch (e) { return null; } // a closed bitmap or a broken image
     rec.ups++; rec.mips = !rec.cv || rec.ups < 3; // a canvas that keeps changing is not worth a mip chain each time
     if (rec.mips) gl.generateMipmap(gl.TEXTURE_2D);
     X.texBytes += (rec.mips ? 1.34 : 1) * tw * th * 4 - (fresh ? 0 : rec.bytes); rec.bytes = (rec.mips ? 1.34 : 1) * tw * th * 4;
@@ -336,7 +336,8 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
   function canPack(rec, src, w, h) { return !rec.raw && !rec.cv && !!src.__pn && w * h >= 65536 && !PACK.off && typeof V25 !== 'undefined' && V25.on && X.texpack && !X.packSkip.test(src.__pn); }
   function queuePack(rec) { rec.job = { l: 0, x: 0, y: 0, ny: 0, dst: null, bytes: 0 }; PACK.q.push(rec); PACK.wait += rec.bytes; if (!PACK.timer) PACK.timer = setInterval(packIdle, 12); }
   function dropJob(rec) { const j = rec.job; if (!j) return; rec.job = null; PACK.wait -= rec.bytes; const i = PACK.q.indexOf(rec); if (i >= 0) PACK.q.splice(i, 1); if (j.dst) { if (rec.ep === ctxEpoch) gl.deleteTexture(j.dst); X.texBytes -= j.bytes; } }
-  function packIdle() { if (!PACK.q.length) { clearInterval(PACK.timer); PACK.timer = 0; } else if (performance.now() - PACK.at > 100) packStep(0); } // no frames are being drawn: a menu, or loading
+  function packIdle() { if (!PACK.q.length) { clearInterval(PACK.timer); PACK.timer = 0; } else if (packFree() || performance.now() - PACK.at > 100) packStep(0); } // no frames are being drawn, or none that matter
+  function packFree() { return X.dark || (typeof G !== 'undefined' && G.state !== 'play'); } // X.dark: the drop is held on a black screen (frame() in 11-main)
   function packStep(blocks) { // encode about that many 4x4 blocks; 0: as many as this card does in about 25 ms (PACK.n, learned as it goes)
     if (!PACK.q.length || lost) return;
     if (PACK.ep !== ctxEpoch) { PACK.ep = ctxEpoch; PACK.E = TexPack(gl); curProg = null; }
@@ -1129,7 +1130,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     if (!X.on || lost) return; X.frame++;
     if (MAIN._w !== mainCv.width || MAIN._h !== mainCv.height) { MAIN._w = mainCv.width; MAIN._h = mainCv.height; MAIN._realloc(); }
     const now = performance.now(), gap = now - PACK.at; PACK.at = now;
-    if (PACK.q.length) packStep(typeof G !== 'undefined' && G.state !== 'play' ? 16384 : gap < 20 ? 4096 : 1024); // in play a sliver, less while frames run late
+    if (PACK.q.length && !packFree()) packStep(gap < 20 ? 4096 : 1024); // in play a sliver, less while frames run late
     if (MAIN.ss) leaveSingle(MAIN); if (bTarget !== MAIN) switchTo(MAIN); nv = ni = nslot = 0; fresh(MAIN); MAIN.msDirty = true; // every frame paints the whole buffer
     X.last = X.stats; X.stats = { draws: 0, verts: 0, stencil: 0, uploads: 0, adv: 0, text: 0, parks: 0, passes: 0 };
     if ((X.frame & 63) === 0) trimTextures();
@@ -1208,7 +1209,7 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     });
   };
   X.touch = s => { if (!X.on || lost) return; if (s === bTarget) flush(); else if (s.pk) detour(drawPark, s); settleAny(s); s.mipD = s.mips; };
-  X.warm = src => { if (X.on && !lost) texOf(src); }; // upload ahead of time (loading screens)
+  X.warm = (src, px) => { if (X.on && !lost) texOf(src, px); }; // upload ahead of time (loading screens); px: src decoded elsewhere, not needed afterwards
   X.free = src => { const r = TEX.get(src); if (r) { if (r.tex) settleAny(r); TEX.delete(src); dropRec(r); } }; // let go of its texture now; drawing it again uploads it again
   X.packWait = () => PACK.q.length ? PACK.wait : (PACK.wait = 0); // bytes of RGBA8 uploads still to be encoded (loading code can hold back while this is high)
   X.isPacked = src => { const r = TEX.get(src); return !!(r && r.packed && r.tex); };
