@@ -19,7 +19,7 @@ const url = await page.evaluate(async cell => {
     return c;
   };
   for (let i = 0; i < PREP_ART.length; i++) {
-    const type = PREP_ART[i].split('+')[0], big = type !== PREP_ART[i], k = 120 / ALIENS[type].r;
+    const type = PREP_ART[i].split('+')[0], big = type !== PREP_ART[i], k = (type === 'auditor' ? 70 : 120) / ALIENS[type].r; // the Auditor stands tall for its size
     window.__specials = ALIENS[type].sp ? type : ''; startMission(ALIENS[type].mach ? 4 : 5); if (typeof art25Use === 'function') art25Use(G.world);
     let best = null; for (let t = 0; t < 60; t++) { best = shot(type, !!big, 900, k * (big ? 0.7 : 1)); await sleep(250); if (t > 6 && !art25Left()) break; }
     best = shot(type, !!big, 900, k * (big ? 0.7 : 1));

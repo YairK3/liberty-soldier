@@ -9,7 +9,7 @@ const LEG = { sn: null, sh: null, imm: 0, pt: [], fall: [], scanT: 0, tip: { x: 
 special('legato', { name: 'Legato', r: 16, hp: 130, speed: 105, dmg: 12, atk: 5, color: '#c08a3a', dark: '#40301c', keep: 260, armor: 0, climb: true }, {
   fac: 'bugs', ready: true, max: 4, weight: () => 6,
   init(a) { a.pose = 0; a.resT = rand(1, 2.5); a.pickT = 0; a.rushT = 0; a.atkT = rand(1.2, 3); a.spot = { x: a.x, y: a.y, sc: -1e9 }; a.goto = null; a.pose25 = { x: 0, y: 0, z: 0 }; a.art25 = null; },
-  step: legStep, face: legFace,
+  step: legStep, face: legFace, marked: a => a.state !== 0,
   die(a) { if (LEG.sn && LEG.sn.a === a) legBreak('dead'); },
   start: legStart, tick: legTick, draw: legDraw,
   ground: legGround, air: legAir, lights: legLights, marks: legMarks,

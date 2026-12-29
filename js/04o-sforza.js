@@ -30,7 +30,7 @@ special('sforza', { name: 'Sforzando', r: 13, hp: 60, speed: 168, dmg: SF.dmg, a
     const k = (pen === 0 ? 0.5 : 1) * (!a.aggro && !quiet && !G.ally && !a.tut && pen != null ? STEALTH.ambush : 1); // what damageAlien still does to the number
     if (a.hp > dmg * k) return dmg;
     if (G.tdQuiet || (a.stun > 0 && !a.air)) { a.limp = true; return dmg; }
-    const hand = !quiet && !!MEL.blow;
+    const hand = !quiet && !!MEL.now;
     a.doom = a.doomMax = hand ? SF.melee : SF.chain ? SF.link + rand(0, 0.07) : SF.fuse;
     a.mine = SF.chain ? SF.mine : !G.ally && !(quiet && !(a.burn > 0)); a.att = !!G.attB; a.dkx = kx || 0; a.dky = ky || 0; a.state = 0; a.sw0 = a.sw;
     if (hand) AU.play('screech', 0, a.x, a.y); else AU.play('acid', 0, a.x, a.y);

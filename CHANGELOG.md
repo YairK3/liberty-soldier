@@ -1,12 +1,34 @@
 # Changelog
 
-## 2026-12-29 · Smarter enemies, and three new ones
+## 2026-12-29 · Smarter enemies, and six new ones
 - Enemies now hunt in groups. Some press you while others go round your side, some wait their turn instead of all biting at once, shooters use rocks for cover and climb to high ground, and a beaten group falls back to its friends and returns. How well they do it depends on the difficulty.
 - New Swarm enemy, the Sforzando (from mission 3): a swollen runner that digs in next to you, swells up and bursts. The burst throws you and hurts other bugs too, so shoot it while it is still in its own pack. Stunning it stops the burst, and killed by hand it gives you half a second to get away.
 - New Swarm enemy, the Refrain (from mission 5): its song mends the bugs around it and drives them on. Kill it and they falter.
 - New Tithe enemy, the Surety (from mission 4): a heavy with a wall-sized shield that others walk behind. Go round it, break the shield, or bait its slam and shoot the opening.
+- The Swarm: skitters close a ring round you and then rush in together, sooner if you reload or are badly hurt. A growl and snapping yellow jaws warn you. Hunters stay out of your aim and leap one after another. Spitters move after a few shots, a second heavy comes round your side, and Spewers shell you if you sit behind a rock too long.
+- The Tithe: Bailiffs take turns, one team shooting while the other runs, and fire at the place they last saw you. Shears attack from both sides at once and then pull back. Drones that see you tell the other squads. Smoke makes them spread out and hold their fire.
+- New Swarm enemy, the Legato (from mission 7): a long-legged spinner that climbs cliffs and throws sticky strands. A hit slows you and drags you toward it. Dive, use your melee or a stim to break free. Its resin burns.
+- New Tithe enemy, the Auditor (from mission 6): a marksman on three legs. A red beam follows you, locks and fires. Break its line of sight, use smoke, or dive when it locks. Its lens is the weak spot.
+- New Tithe enemy, the Notary (from mission 8): an engineer that hammers automatic guns into the ground and welds damaged machines. Kill it and its guns shut down.
+- Fixed: the strike that punishes leaving the map could stop with an error in the 2.5D view.
 - On planets with cliffs, spitters and other shooters no longer stop at the far end of their range, out of your sight. They come closer first.
 
+## 2026-12-29 · Smoother running, part 1
+- Big fights take less than half the processor time for enemies and shots.
+- Motion is more even: a frame that arrives a hair early or late no longer makes the game skip or repeat a step, and on displays faster than 60 Hz everything moves between steps instead of only the camera.
+- One slow moment no longer lowers the picture quality, quality no longer swings back and forth, and when it does drop the ground isn't redrawn.
+- 2.5D: the Diapason's art takes about half the graphics memory, with the same look.
+- Speed test: open the game with `?perf=run` in the address. It plays a set of busy fights by itself in both views and ends on a page with a COPY button. `?perf` shows a small speed readout while you play. Neither touches your save.
+
+## 2026-12-29 · The arsenal
+- Three new primaries: the Tally sticks darts in a target and R sets them all off, the Quietus is a silent crossbow whose bolts pin small enemies and can be picked up again, and the Ember has no magazines but heats up, hits harder when hot and vents fire on R.
+- Two new sidearms: the Candle fires a flare that lights the night and marks what is near it, the Docket is a two-shell sawn-off. Two new melee weapons: hold V with the Breach Maul for a ground shock that cracks armour, or with the Throwing Hatchet to throw it.
+- Four new throwables: the Sinkhole drags small enemies together, the Limpet burns through a heavy's armour or a bug hole, the Choirboy sings to lure enemies away, and Pinions are silent throwing knives.
+- Six new armour sets that change how you play: Magpie Rig, Whisper Shroud, Sapper Harness, Last Oath, Rampart Shell and Cinder Plate. Each shows on the soldier. Three new boosters: Opening Move, Hard Landing and Cornered.
+- Fifteen new stratagems. Support weapons: Tether (a harpoon on a cable), Skipjack (saw discs that bounce and come back to be caught) and Hoarfrost (freezes enemies so they shatter). Backpacks: Mantle Cloak, Hornet Rack and Heron Wing. Strikes: Orbital Undertow, Orbital Sweepline (you steer the beam), Falcon Deepkey (seals a whole nest) and Falcon Lookout (a gunship that circles). Defences: Brazier Sentry, Tripline Fence and Effigy Beacon. Vehicles: the Kite Skiff and the Hearthguard Walker, which has a flamethrower and a shield.
+- The Oathkeeper Walker can carry a rotary gun and the Dustjack Rover a grenade launcher. Pick them under the vehicle on the Loadout terminal.
+- Weak gear is worth taking now. Among others, the Oathkeeper is tougher, carries more rounds and comes back sooner. All numbers, before and after, are in docs/balance-2026-12-28.md.
+- Everything you already own stays unlocked.
 ## 2026-12-29 · Sound and music
 - The soldier: footsteps change with the ground, armour rustles by weight, breath and heartbeat follow the fight. Guns keep their shots and gain an echo by place, a deeper punch, falling brass and a click when the magazine is empty; bullets sound different in rock, snow, metal and flesh, and enemy shots crack past your head.
 - Menus and stratagem codes click like real switches, keys and relays.
