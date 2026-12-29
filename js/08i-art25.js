@@ -56,7 +56,7 @@ async function art25Pixels(im) { // decoded by a worker thread of the browser; n
   try { return await createImageBitmap(await (await fetch(im.src, { cache: 'force-cache' })).blob()); } catch (e) { return null; }
 }
 async function art25Pump(run) {
-  const rest = ms => new Promise(r => setTimeout(r, ms)), held = () => G.state !== 'play' || (G.intro && G.intro.t < 0.02), here = () => ART25.run === run;
+  const rest = ms => new Promise(r => setTimeout(r, ms)), here = () => ART25.run === run;
   while (here() && ART25.q.length) {
     if (GLX.lost) { await rest(200); continue; }
     if (GLX.packWait() > 200 * 1048576) { await rest(20); continue; } // let the encoder catch up, so loading never holds all sheets unpacked at once
@@ -68,7 +68,7 @@ async function art25Pump(run) {
       if (here() && !ims.some(im => im.retired)) try { art25Up(J, ims, bm); } catch (e) { console.warn('art25', J[0], e); }
       for (const b of bm) if (b) b.close();
     }
-    if (!here()) return; ART25.left--; await rest(held() ? 0 : 80); // in play (a slow line, a lost context): one now and then
+    if (!here()) return; ART25.left--; await rest(G.state !== 'play' ? 25 : G.intro && G.intro.t < 0.02 ? 0 : 80); // flat out in the dark; in play (a slow line, a lost context) one now and then
   }
 }
 function art25Up(J, ims, bm) {
