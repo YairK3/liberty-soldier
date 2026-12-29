@@ -17,6 +17,7 @@
 #wAlt { flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; }
 #wAlt > span { flex-shrink: 0; }
 #hpNum { mix-blend-mode: normal; filter: none; background: #10151bd1; color: #fff; padding-inline: 4px; }
+#hud #compass { width: min(calc(420px * var(--unit)), 46vw); height: auto; aspect-ratio: 420 / 46; }
 #strat { transform-origin: top left; scale: var(--unit); }
 #bark, #streak, #center { zoom: var(--unit); } /* centred texts: zoom keeps left: 50% where it is */
 #controlDesk button[hidden] { display: none; }

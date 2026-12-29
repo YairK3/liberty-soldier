@@ -21,7 +21,7 @@ function wtPlanetHtml(w, P, i) {
     '<div class="wt-facts">' + fact('Mission', wtPad2(pl.level)) + fact('Enemy', warFactionName(f), f !== 'bugs' ? 'tithe' : 'swarm') +
       fact('Objective', pl.boss ? 'Kill the ' + (inf.boss || 'Colossus') : WT_MAIN[inf.main] || 'Uplinks', pl.boss ? 'warn' : '') + fact('Conditions', (tod ? tod.name : 'Day') + (wx ? ' · ' + wx.name : '')) +
       fact('Hazard', hz ? '<i style="color:' + hz.col + '">▲</i> ' + hz.name : 'None', hz ? '' : 'dim') +
-      fact('Your best', medal ? '<i class="wt-md ' + medal + '"></i>' + medal + (best ? ' · ' + fmtTime(best) : '') : st === 'liberated' ? 'No medal' : 'Not won yet', medal ? 'medal ' + medal : 'dim') + '</div>' +
+      fact('Your best', medal ? '<i class="wt-md ' + medal + '"></i>' + medal + (best ? ' · ' + fmtTime(best) : '') : st === 'liberated' ? 'No medal' : 'Not won yet', medal ? 'md ' + medal : 'dim') + '</div>' +
     '<p class="wt-gain">' + warStepText(w, P, i) + '</p>' +
     (!here ? '' : sel ? '<div class="wt-target">' + TERM.CHECK + 'Deploy target</div>' : st === 'locked' ? '<div class="wt-target off">' + TERM.LOCK + 'Locked</div>'
       : '<button class="wm-go t-btn amber wide" data-lvl="' + pl.level + '" data-nav><b>Set as deploy target</b></button>') + '</div>';
@@ -87,7 +87,7 @@ TERM.add('war', {
     return true;
   },
   select: () => 'Pick planet',
-  badge: () => { const w = warState(); if (warFxLive(w) && WARFX.pending) return 'NEW'; return w ? w.p.filter(v => v >= 100).length + '/' + w.p.length : ''; },
+  badge: () => { const w = warState(); if (TERM.st.id !== 'war' && warFxLive(w) && WARFX.pending) return 'NEW'; return w ? w.p.filter(v => v >= 100).length + '/' + w.p.length : ''; },
 });
 
 /* ---------- SYSTEMS ---------- */

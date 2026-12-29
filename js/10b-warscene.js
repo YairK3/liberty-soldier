@@ -89,7 +89,7 @@ function warCardGlobe(cv, pl, ours, t, calm) {
 }
 
 /* ---------- which war to show: the real one, or its state before the win while the animation runs ---------- */
-function warFxLive(w) { const f = WARFX.run || WARFX.pending; return f && (f.freed ? f.s === w.s - 1 : f.s === w.s && w.p[f.i] >= 100) ? f : null; }
+function warFxLive(w) { const f = WARFX.pending || WARFX.run; return f && (f.freed ? f.s === w.s - 1 : f.s === w.s && w.p[f.i] >= 100) ? f : null; }
 /* the sector the table shows: the one you just freed stays up until you dismiss it */
 function warShown() {
   const w = warState(), f = warFxLive(w);
@@ -176,7 +176,7 @@ function warStill(q, v, V, w, P, looks, stage) {
     const hr = R * (boss ? 2.5 : st === 'locked' ? 1.35 : 2.1), gl = g.createRadialGradient(x, y, R * 0.8, x, y, hr); gl.addColorStop(0, 'rgba(' + col + ',' + (boss ? 0.42 : st === 'locked' ? 0.12 : 0.3) + ')'); gl.addColorStop(1, 'rgba(' + col + ',0)'); g.fillStyle = gl; g.fillRect(x - hr, y - hr, hr * 2, hr * 2);
     g.strokeStyle = 'rgba(' + col + ',' + (st === 'locked' && !boss ? 0.45 : 0.95) + ')'; g.lineWidth = st === 'locked' && !boss ? 1.3 : 2.2; if (st === 'locked') g.setLineDash([3, 4]); g.beginPath(); g.arc(x, y, R + 5, 0, TAU); g.stroke(); g.setLineDash([]);
     if (boss) { g.lineWidth = 2; for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, e = k % 6 ? 5 : 11; g.beginPath(); g.moveTo(x + Math.cos(a) * (R + 9), y + Math.sin(a) * (R + 9)); g.lineTo(x + Math.cos(a) * (R + 9 + e), y + Math.sin(a) * (R + 9 + e)); g.stroke(); } }
-    const up = pl.path === 0, gap = boss ? 22 : 13, ny = up ? y - R - gap - small - 1 : y + R + gap + fs * 0.8, name = inf.name.toUpperCase();
+    const up = pl.path === 0, gap = boss ? 22 : pl.level === SAVE.level ? 23 : 13, /* clear of the turning reticle */ ny = up ? y - R - gap - small - 1 : y + R + gap + fs * 0.8, name = inf.name.toUpperCase();
     g.font = '700 ' + (pl.boss ? fs + 2 : fs) + 'px ' + font; g.strokeStyle = 'rgba(4,7,12,.85)'; g.lineWidth = 4; g.fillStyle = st === 'locked' && !boss ? '#a3adbf' : '#f4f7fb'; g.strokeText(name, x, ny); g.fillText(name, x, ny);
     g.font = '700 ' + small + 'px ' + font; const sub = boss ? 'BOSS · ' + (inf.boss || 'COLOSSUS').toUpperCase() : st === 'locked' ? 'LOCKED' : st === 'liberated' ? 'LIBERATED' : 'MISSION ' + pl.level;
     g.fillStyle = boss ? '#ff8a72' : st === 'locked' ? '#8d98ad' : st === 'liberated' ? '#7fd4ff' : '#ffd23c'; g.strokeText(sub, x, ny + small + 1); g.fillText(sub, x, ny + small + 1);

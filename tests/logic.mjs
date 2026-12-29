@@ -2040,6 +2040,28 @@ try {
     check(r.loss && r.retry, 'a loss names the killer, shows only what happened and retries the same planet without touching the war or XP');
     check(r.win && r.next, 'a win names the next planet and its button goes there');
   }
+  // ===== Menu and HUD size, the war table's animation (10a-scale, 10b-warscene) =====
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), was = hudSize();
+      o.menu = uiFit(1440, 900) === 1 && uiFit(1280, 720) === 1 && uiFit(1920, 1080) > 1.1 && uiFit(2560, 1440) > 1.4 && uiFit(3440, 1440) === uiFit(2560, 1440);
+      o.hud = hudFit('auto', 1440, 900) === 1 && hudFit('small', 1440, 900) < 1 && hudFit('large', 1440, 900) === 1.3 && hudFit('large', 2560, 1440) > hudFit('auto', 2560, 1440) && hudFit('auto', 2560, 1440) > 1.4;
+      // both left panels fit one above the other, in every window
+      o.fit = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440], [3840, 2160]].every(([w, h]) => ['small', 'normal', 'large', 'auto'].every(s => hudFit(s, w, h) * 650 <= Math.max(h, 650)));
+      hudSet('large'); o.set = localStorage.getItem('liberty.hud') === 'large' && getComputedStyle(document.documentElement).getPropertyValue('--hud-k').trim() === String(hudK()); hudSet('bogus'); o.set = o.set && hudSize() === 'large'; hudSet(was);
+      // a win queues the animation; an unfinished one never hides the next, and a freed sector stays up until dismissed
+      replaceSave({ level: 1, best: 1, diffSet: true, war: { v: 2, s: 1, p: Array(12).fill(0), n: 0 } });
+      warAfterMission(1, true, 1, false); o.win = WARFX.pending && WARFX.pending.i === 0 && WARFX.pending.opened.length === 2 && !WARFX.pending.freed;
+      warSceneView(warState(), warPlanets(1)); o.win = o.win && WARFX.run && !WARFX.pending;
+      SAVE.war.p = SAVE.war.p.map((v, i) => (i === 11 ? 0 : 100)); warAfterMission(12, true, 1, false);
+      const s = warShown(); o.free = SAVE.sector === 2 && s.freed && s.w.s === 1 && s.P[0].level === 1;
+      WARFX.pending = WARFX.run = null; o.free = o.free && !warShown().freed && warShown().w.s === 2;
+      replaceSave(JSON.parse(keep)); startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.menu && r.hud && r.fit && r.set, 'menus and HUD follow the window, every HUD size fits and is kept on this device (' + JSON.stringify(r) + ')');
+    check(r.win && r.free, 'the war table plays each liberation once and shows a freed sector until you move on');
+  }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {
   failures.push('crashed: ' + (e && e.message || e));

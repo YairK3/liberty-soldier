@@ -37,7 +37,7 @@ body:has(#screen.pz-bg:not(.hidden)) #hud { visibility: hidden; }
 .pz-tm .t-g { width: 11px; height: 11px; margin-left: 2px; }
 #pauseTerm .pz-clock { min-width: 150px; height: 44px; padding: 0 22px 0 24px; cursor: default; }
 #pauseTerm .pz-clock b { font: 700 21px/1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-#pauseTerm .pz-clock small { margin-top: 3px; }
+#pauseTerm .pz-clock small { margin: 2px 0 7px; }
 #pauseTerm .pz-clock.late b { color: #f87171; }
 #pauseTerm .pz-clock.late i u { background: var(--accent-danger); box-shadow: 0 0 6px rgba(239,68,68,.5); }
 #pauseTerm .pz-clock.late::before { border-color: rgba(239,68,68,.6); }
@@ -47,7 +47,8 @@ body:has(#screen.pz-bg:not(.hidden)) #hud { visibility: hidden; }
 .pz-body > .t-view { max-width: 1240px; margin: 0 auto; }
 .pz-body .t-cols { --l: minmax(0, 1fr); gap: 32px; }
 .pz-body .t-scroll { display: flex; flex-direction: column; gap: 10px; padding-top: 0; }
-.pz-body .t-div { margin: 6px 0 0; }
+.pz-body .t-div { margin: 6px 0 0; color: #c3cddf; text-shadow: 0 1px 3px #000; }
+.pz-body .t-div > em { color: #b4bfd4; } /* over the dimmed mission, not a panel: brighter than on the terminals */
 .pz-h { display: flex; align-items: center; gap: 12px; margin: 0 0 2px; padding: 0 0 8px 12px; border-bottom: 1px solid var(--border-hairline); position: relative;
   font: 700 18px/1 var(--font-head); letter-spacing: .14em; text-transform: uppercase; color: #fff; }
 .pz-h::before { content: ''; position: absolute; left: 0; top: 1px; width: 3px; height: 16px; background: var(--accent-amber); }

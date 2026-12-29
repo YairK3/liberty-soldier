@@ -31,7 +31,7 @@ function hudSize() {
 function hudFit(size, w, h) {
   const auto = clamp(1 + (h / 900 - 1) * 0.8, 1, 2.2);
   const k = size === 'small' ? 0.85 : size === 'normal' ? 1 : size === 'large' ? Math.max(1.3, auto * 1.15) : auto;
-  return Math.round(Math.min(k, Math.max(1, h / 600), Math.max(1, w / 1060)) * 100) / 100;
+  return Math.round(Math.min(k, Math.max(1, h / 650), Math.max(1, w / 1060)) * 100) / 100;
 }
 let hudKNow = 1;
 function hudK() { return hudKNow; }
@@ -40,6 +40,7 @@ function scaleApply() {
   hudKNow = hudFit(hudSize(), innerWidth, innerHeight);
   r.setProperty('--ui-k', uiK()); r.setProperty('--hud-k', hudKNow);
   if (hud) hud.style.setProperty('--hud-scale', hudKNow);
+  hudDpr(); // the compass and minimap keep sharp pixels at their new size
 }
 function hudSet(size) {
   if (!HUD_SIZES.some(s => s[0] === size)) return;

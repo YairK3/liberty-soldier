@@ -66,7 +66,7 @@ function panelWeapon(p, dt) {
   if (p.car) { roverPanel(p, dt); return; }
   const w = curWeapon(), d = w.def, hp = clamp(p.hp, 0, 100);
   pnGun('W' + (p.cur + 1), d.name, '<svg viewBox="0 0 64 20">' + WSIL[w.id] + '</svg>' + attHudTag());
-  if (d.w2) w2Panel(p, w, d); else {
+  if (d.hud) d.hud(p, w, d); else if (d.w2) w2Panel(p, w, d); else { // d.hud: gear kit weapons that draw their own count
     const rel = p.reloadT > 0, low = w.ammo <= d.mag * 0.25, none = !d.inf && w.mags <= 0;
     const mags = d.inf ? '<em>' + SMALL.mag + '∞</em>' : '<em class="' + (none ? 'z' : '') + '">' + SMALL.mag + '×' + w.mags + '</em>' + (d.maxMags <= 10 ? pnPips(w.mags, d.maxMags) : '');
     if (rel) pnAmmo('<b class="rt">' + p.reloadT.toFixed(1) + '</b><small>s</small>', pnNote('RELOADING', 'y') + (d.inf ? '' : '<em>' + SMALL.mag + '×' + w.mags + '</em>'), 1 - p.reloadT / (p.reloadMax || d.reload), 'rel');
@@ -97,7 +97,8 @@ const pnBleed = p => p.bleed > 0 ? pnNote('BLEEDING ' + Math.ceil(p.bleed) + 's'
 function packTile(k) {
   if (!k) { pnTileSet('wPack', ''); return; }
   const g = '<svg class="sm" viewBox="0 0 48 48">' + ICON[k.id] + '</svg>';
-  if (k.id === 'jump') { const cd = k.cd > 0; pnTileSet('wPack', pnTile('X', g, cd ? Math.ceil(k.cd) + 's' : '', 'JUMP', cd ? pnBar(1 - k.cd / k.def.cd) : pnNote('READY')), cd ? 'wait' : 'pk rdy'); }
+  if (k.def.txt) pnTileSet('wPack', pnTile(k.def.key || '', g, '', '', k.def.txt(k)), 'pk'); // gear kit packs
+  else if (k.id === 'jump') { const cd = k.cd > 0; pnTileSet('wPack', pnTile('X', g, cd ? Math.ceil(k.cd) + 's' : '', 'JUMP', cd ? pnBar(1 - k.cd / k.def.cd) : pnNote('READY')), cd ? 'wait' : 'pk rdy'); }
   else if (k.id === 'supplypack') pnTileSet('wPack', pnTile('X', g, k.charges, 'SUPPLY', k.charges ? pnPips(k.charges, Math.max(k.charges, k.def.charges + (hasModule('engineering', 2) ? 1 : 0))) : pnNote('NONE LEFT')), k.charges ? 'pk' : 'none');
   else if (k.id === 'dog') pnTileSet('wPack', pnTile('', g, k.ammo, 'DOG', k.ammo ? pnBar(k.ammo / (k.maxAmmo || 1)) : pnNote('EMPTY')), k.ammo ? 'pk' : 'none');
   else { const f = k.sh / k.maxSh; pnTileSet('wPack', pnTile('', g, Math.round(f * 100) + '%', k.id === 'pavise' ? 'PAVISE' : 'SHIELD', f > 0 ? pnBar(f) : pnNote('DOWN')), f > 0 ? 'pk' : 'none warn'); }

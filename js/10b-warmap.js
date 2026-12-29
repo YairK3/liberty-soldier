@@ -210,7 +210,7 @@ function bindWar() {
   });
   if (!cv) return;
   ({ w, P } = warShown()); // a sector you just freed stays on the table until you move on
-  let hi = Math.max(0, warIndexOf(SAVE.level)), hov = -1, raf = 0;
+  let hi = w.s !== (SAVE.sector || 1) && (WARFX.pending || WARFX.run) ? (WARFX.pending || WARFX.run).i : Math.max(0, warIndexOf(SAVE.level)), hov = -1, raf = 0;
   const info = $('wmInfo');
   const showInfo = i => {
     if (info) info.innerHTML = warInfoHtml(w, P, i); const g = info && info.querySelector('.wm-go:not(.wm-op)'); if (g) g.onclick = () => pick(+g.dataset.lvl);
@@ -226,8 +226,9 @@ function bindWar() {
   const at = (mx, my) => { const v = view(); let best = -1, bd = 1e9; for (const pl of P) { const d = Math.hypot(v.x(pl) - mx, v.y(pl) - my); if (d < bd) { bd = d; best = pl.i; } } return best >= 0 && bd < v.r(P[best]) + 14 ? best : -1; };
   const showTip = (i, r) => {
     tip.textContent = warTipText(w, P, i); tip.style.borderLeftColor = WAR_COL[warStateOf(w, P, i)]; tip.classList.remove('hidden');
-    const v = view(), k = uiK(), px = uiVis(r.left) + v.x(P[i]) * k, py = uiVis(r.top) + v.y(P[i]) * k, tw = tip.offsetWidth, th = tip.offsetHeight;
-    tip.style.left = clamp(px + (v.r(P[i]) + 16) * k, 8, innerWidth - tw - 8) + 'px'; tip.style.top = clamp(py - th / 2, 8, innerHeight - th - 8) + 'px';
+    // under a Swarm planet, over a Tithe one: clear of its name and inside the map. The tip is zoomed like the menus, so all in their px
+    const v = view(), pl = P[i], x0 = uiLocal(r.left), y0 = uiLocal(r.top), tw = tip.offsetWidth, th = tip.offsetHeight, e = v.r(pl) + (pl.boss ? 26 : 18);
+    tip.style.left = clamp(x0 + v.x(pl) - tw / 2, x0 + 8, Math.max(x0 + 8, x0 + v.cw - tw - 8)) + 'px'; tip.style.top = clamp(y0 + v.y(pl) + (pl.path ? -e - th : e), 8, Math.max(8, uiLocal(innerHeight, true) - th - 8)) + 'px';
   };
   cv.onfocus = () => showTip(hi, cv.getBoundingClientRect());
   cv.onblur = () => tip.classList.add('hidden');
@@ -260,7 +261,7 @@ function bindWar() {
     if (calm && key === still) return; // reduced motion: a still map, redrawn only when something changed
     last = now; still = key;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    drawWarScene(cv.getContext('2d'), q, view(), seen, P, now / 1000, h, foc, calm);
+    drawWarScene(cv.getContext('2d'), q, view(), seen, w, P, now / 1000, h, foc, calm);
     const c = card(); if (c) warCardGlobe(c, P[+c.dataset.i], seen.p[+c.dataset.i] >= 100, now / 1000, calm);
   };
   raf = requestAnimationFrame(loop);
