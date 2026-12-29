@@ -29,7 +29,7 @@ function musicStep(st, s, dt) {
 const musicRest = calm => calm > 70 && (calm - 70) % 110 < 50; // after a long calm the score rests for 50 s, then returns for a minute
 
 const MUSIC = (() => {
-  const CAP = 130e6, GAIN = .55, HIT_GAP = 40, LEAD = .05;
+  const CAP = 130e6, GAIN = .85, HIT_GAP = 40, LEAD = .05;
   /* the level a set uses for a state: the first of these it has */
   const LV = { rest: ['rest', 'calm', 'tense', 'call'], calm: ['calm', 'tense', 'call'], tense: ['tense', 'calm', 'call', 'fight'], fight: ['fight', 'hold', 'heavy', 'tense'], heavy: ['heavy', 'last', 'fight', 'hold'],
     call: ['call', 'tense', 'calm', 'fight'], hold: ['hold', 'fight', 'heavy'], last: ['last', 'heavy', 'fight'] };

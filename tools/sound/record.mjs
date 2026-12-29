@@ -14,7 +14,7 @@ const g = await game({ init: () => { // tap the master before it reaches the (ab
   for (const C of [AudioBufferSourceNode, OscillatorNode]) { const s = C.prototype.start; C.prototype.start = function (...a) { n++; window.__peakVoices = Math.max(window.__peakVoices, n); this.addEventListener('ended', () => n--); return s.apply(this, a); }; }
 } });
 try {
-  const page = g.page; if (o.q) await page.goto(g.url + o.q), await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
+  const page = g.page; if (o.log) page.on('console', m => console.log(m.text())); if (o.q) await page.goto(g.url + o.q), await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   await page.mouse.click(5, 5);
   const code = scene ? await readFile(scene, 'utf8') : '';
   const pcm = await page.evaluate(async ({ code, sec, level }) => {
