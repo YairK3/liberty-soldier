@@ -161,8 +161,8 @@ try {
     });
     check(r.dead && r.st === 'rear' && r.fell && !r.bad, `${await page.evaluate(() => V25.on ? '2.5D' : 'flat')}: ${r.frames} frames over every state, high and low graphics, then killed while rearing (it topples)`);
   }
-  // the hitboxes do not change with the view: same parts, same positions
-  const pos = async page => page.evaluate(() => { const p = G.player; G.t = 100; p.x = G.world.W / 2; p.y = G.world.H / 2; p.vx = p.vy = p.ragT = p.diveT = 0; G.fires.length = 0; G.nades && (G.nades.length = 0); BOSS_Z.length = 0; G.aliens.length = 0; G.colossi.length = 0; Math.random = mulberry32(3);
+  // the hitboxes do not change with the view: same parts, same positions (on a fresh map: in 2.5D the scenes above have broken rocks)
+  const pos = async page => page.evaluate(() => { Math.random = mulberry32(3); startMission(11); G.state = 'play'; G.intro = null; const p = G.player; p.dropT = p.climbT = 0; G.t = 100; p.x = G.world.W / 2; p.y = G.world.H / 2; p.vx = p.vy = p.ragT = p.diveT = 0; G.fires.length = 0; G.nades && (G.nades.length = 0); BOSS_Z.length = 0; G.aliens.length = 0; G.colossi.length = 0; Math.random = mulberry32(3);
     const B = __g.spawnColossus('worm', p.x, p.y - 300); B.n = 0; B.state = 'hunt'; B.stT = 0; for (let i = 0; i < 160; i++) { __step(1); G.player.hp = 1e9; }
     return B.parts.map(a => [Math.round(a.x), Math.round(a.y), Math.round(a.h), a.r, a.under ? 1 : 0]).join(';'); });
   const rs = page => page.evaluate(() => { const B = G.colossi[0]; let n = 0; const r = mulberry32(5); Math.random = () => { n++; return r(); }; for (let i = 0; i < 60; i++) { const t = Math.random; if (V25.on) d25Tick(B, 1 / 60); if (Math.random !== t) return -1; } return n; });

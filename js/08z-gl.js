@@ -1194,7 +1194,33 @@ precision highp float; uniform sampler2D u_dst; out vec4 o; void main() { o = te
     cover(P, t, d); if (o && o.rect) gl.disable(gl.SCISSOR_TEST);
     return true;
   };
-  X.onRestore(() => { PASS.clear(); depOn = false; });
+  /* Triangles with a fragment shader of their own, drawn in place over target c (moving liquids and the land beyond the border, js/07w-*).
+     M = { v: Float32Array of 8 per vertex (x, y in c's current frame, then vec2 v_uv, vec4 v_dat), i: Uint16Array, n: indices to draw,
+     ver: bump when v or i changed }: kept on the card, so a mesh that stands still costs one draw call. fs, inputs and set as in X.pass
+     ('rep' = repeating with mips; no u_dst). add = lighter, else source-over; o is premultiplied. Needs a frame without rotation. */
+  const VSM = `#version 300 es
+in vec2 a_pos; in vec2 a_uv; in vec4 a_dat; uniform vec2 u_res; uniform vec4 u_xf; out vec2 v_uv; out vec4 v_dat;
+void main() { vec2 p = a_pos * u_xf.xy + u_xf.zw; v_uv = a_uv; v_dat = a_dat; gl_Position = vec4(p.x * u_res.x - 1.0, 1.0 - p.y * u_res.y, 0.0, 1.0); }`;
+  const MESH = new Map();
+  X.mesh = function (c, M, fs, inputs, set, add) {
+    if (!X.on || lost || !M.n) return false;
+    const t = c._t; if (bTarget !== t) switchTo(t); flush();
+    let P = PASS.get(fs);
+    if (!P) { P = compile(VSM, fs); const L = new Map(); P.u = n => { let v = L.get(n); if (v === undefined) { v = gl.getUniformLocation(P.p, n); L.set(n, v); } return v; }; const p = P.p; P.at = ['a_pos', 'a_uv', 'a_dat'].map(n => gl.getAttribLocation(p, n)); PASS.set(fs, P); curProg = null; }
+    for (let i = 0; i < inputs.length; i++) { const r = rawOf(inputs[i][1]); if (!r) return false; inputs[i][3] = r; }
+    if (bTarget !== t) switchTo(t);
+    let B = MESH.get(M);
+    if (!B) { if (MESH.size > 8) { const [k, b] = MESH.entries().next().value; gl.deleteBuffer(b.vb); gl.deleteBuffer(b.ib); gl.deleteVertexArray(b.vao); MESH.delete(k); } B = { vao: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer(), ver: -1, at: null }; MESH.set(M, B); }
+    gl.bindVertexArray(B.vao); gl.bindBuffer(gl.ARRAY_BUFFER, B.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, B.ib);
+    if (B.ver !== M.ver) { B.ver = M.ver; gl.bufferData(gl.ARRAY_BUFFER, M.v, gl.DYNAMIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, M.i, gl.DYNAMIC_DRAW); }
+    if (B.at !== P) { B.at = P; for (let k = 0; k < 8; k++) gl.disableVertexAttribArray(k); P.at.forEach((a, k) => { if (a < 0) return; gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, k === 2 ? 4 : 2, gl.FLOAT, false, 32, k * 8); }); }
+    bindFbo(t); useProg(P, t); setBlend(add ? 1 : 0); bBlend = -1; gl.disable(gl.STENCIL_TEST);
+    for (let i = 0; i < inputs.length; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, inputs[i][3].tex); inputs[i][3].bu |= 1 << i; gl.bindSampler(i, inputs[i][2] === 'rep' ? SMP.repMip : inputs[i][2] === 'near' ? SMP.near : SMP.lin); gl.uniform1i(P.u(inputs[i][0]), i); inputs[i][3] = null; }
+    gl.uniform4f(P.u('u_xf'), c.a, c.d, c.e, c.f); if (set) set(gl, P);
+    gl.drawElements(gl.TRIANGLES, M.n, gl.UNSIGNED_SHORT, 0); X.stats.draws++; X.stats.verts += M.n; counted(t); t.msDirty = !!t.msaa; t.mipD = t.mips; tDirty = true; nv = ni = 0; nslot = 0;
+    return true;
+  };
+  X.onRestore(() => { PASS.clear(); MESH.clear(); depOn = false; });
   X.flush = () => { flush(); if (PARK.length) detour(drawParked); drawAllLate(); };
   X.scene = src => { if (X.on && !lost && bTarget && bTarget !== src) { if (src.pk) detour(drawPark, src); } else flush(); if (src && src.hasStencil) dropStencil(src); }; // draw all that waits for src now, while its render pass is still open
   /* Raw WebGL in the middle of a frame: fn(gl) runs with the open batch set aside, blending, stencil, scissor and samplers off and no

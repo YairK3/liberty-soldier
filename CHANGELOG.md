@@ -13,6 +13,17 @@
 - Enemies come in waves with real rests between them, announced by sound and direction. How plain a trail you leave decides whether anyone is sent after you.
 - Evacuations: E tells the group to hold or run, colonists behave better under fire, and fewer enemies come at them on Swarm worlds.
 
+## 2026-12-29 · The planets
+- 2.5D view: new ground on all three planets. Ash has black folded lava flows, pale dunes, cracked basalt pavement and red cinder fields; frost has sunlit dunes, dark see-through ice lakes and deep blue crevasses; the hive has dust plains, dried red lake beds, sandstone pavements, moss basins and flowers.
+- 2.5D view: every hour has its own light. Low warm sun with long shadows at dawn and dusk, bright clean snow at noon, moonlit nights with coloured light from lava and nests, and a warmer, softer lamp.
+- 2.5D view: lava flows and cracks its crust, water glints and ripples, acid seethes and frost ponds steam. Blasts throw up a column of whatever they hit.
+- 2.5D view: the map no longer ends in black. Ash drops off to a lake of lava, frost breaks off above a sea of drift ice, and the hive ends at a canyon with forest and rivers far below.
+- 2.5D view: every planet has giant landmarks. Ash has a colossus of basalt with a burning heart, a lava fall, a small volcano, crystal blades, an arch and a wrecked hull. Frost has a glacier wall, a frozen waterfall, a beast locked in ice, an ice arch and a destroyer's bow in the ice. The hive has a glowing mushroom as tall as a ship, a skeleton you can walk through, a horned skull, a clay city with lit windows, a stone window and an overgrown colony ship. They fade when they would hide you or an enemy near you.
+- 2.5D view: rocks crack and break under grenades, rockets and strikes, trees fall and burn, plants are crushed, and the ground keeps the scars. A broken rock no longer gives cover.
+- 2.5D view: mist lies in the hollows, cloud shadows cross the land, storms arrive as a wall, volcanoes throw lightning, and the frost planet has an aurora deep in the night.
+- 2.5D view: the planets are alive. Hoppers, hares, beetles, birds, moths and dragonflies flee from you, wind bends the plants, and everyone leaves tracks. None of it can be shot or shows on the map.
+- Missions start faster in 2.5D on computers without a graphics card.
+
 ## 2026-12-29 · Boss fights
 - The Diapason is now a three-phase fight: it drags you into a sinking pit, sings rings you dive through, and falls its full length on you. Throw a grenade down its open jaws, and crack its plates for good. It also has a new top-down look.
 - The Escheat is now a three-phase fight: it stomps, sweeps a furnace beam you can hide from behind cover, and walks mortar shells toward you. Blow off its legs to bring it to its knees. In its last phase it overheats, speeds up and leaves fire behind.

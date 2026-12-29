@@ -19,10 +19,10 @@ function g25Spark(x, y, vx, vy, n, kind) { if (!fx25On()) return false; fx25Impa
 function g25Stain(x, y, r, col) { // blood, oil and bile puddles left on the ground: col = 'rgba(r,g,b,a)'
   const m = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(col); if (!m || !g25On()) return false; const s = fx25Splat(x, y, r * 1.5, +m[1], +m[2], +m[3], 20); s.a = Math.min(0.9, m[4] * 1.7); s.fout = 0.85; return true;
 }
-function g25Clear() { if (typeof FX25 === 'undefined') return; if (lit25Enabled() && FX2.loaded === FX2_TEX.length) fx25Ready(); fx25Clear(); sky25Clear(); air25Clear(); G25.fires = new WeakMap(); G25.lasers = new WeakMap(); }
+function g25Clear() { if (typeof FX25 === 'undefined') return; if (lit25Enabled() && FX2.loaded === FX2_TEX.length) fx25Ready(); fx25Clear(); sky25Clear(); wx25Clear(); air25Clear(); G25.fires = new WeakMap(); G25.lasers = new WeakMap(); }
 
 function g25Update(dt) {
-  if (!fx25On()) return; haz25Update(dt); air25Update(dt); fx25Update(dt); sky25Update(dt);
+  if (!fx25On()) return; haz25Update(dt); air25Update(dt); fx25Update(dt); sky25Update(dt); wx25Update(dt);
   for (const f of G.fires) { // burning ground: a handful of separate fires inside the patch, once, for as long as it burns
     if (G25.fires.has(f)) continue; G25.fires.set(f, 1);
     const n = Math.max(1, Math.min(6, Math.round(f.r / 16))), s = clamp(f.r * 0.3, 10, 24);
@@ -39,6 +39,7 @@ function g25Frame(fn) { const m = ctx.getTransform(), c = G25.cam; ctx.setTransf
 /* what is in the air this frame, read from the game's own state */
 function g25Queue() {
   if (fx25On()) air25Queue(); // 07p-air25
+  if (fx25On()) wx25Queue(); // 08l-air25: mist, shafts, aurora, fronts, lightning, meteor showers
   const gun = G25.GUN, C = LIT25.cam, W = LIT25.nh.width / C.k, H = LIT25.nh.height / C.k, near = (x, y, m) => x > C.ox - m && x < C.ox + W + m && y * V25.KY > C.oy - m && y * V25.KY < C.oy + H + m * 2;
   for (const b of BULLETS) { if (!b.on || !g25Tracer(b) || !near(b.x, b.y, 60)) continue;
     const fl = Math.min(1, (b.max - b.life) * 40), k = b.pierce ? 0.03 : 0.026 * fl, h = pl25ShotAbs(b); sky25Tracer(b.x - b.vx * k, b.y - b.vy * k, h, b.x, b.y, h, b.pierce ? '120,220,255' : g25Col(b.color), b.pierce ? 3.4 : 2); }
@@ -57,7 +58,7 @@ function g25Queue() {
     const k = w.weather; if ((k === 'fog' || k === 'blizzard' || k === 'ashstorm' || k === 'duststorm') && WX.dens > 0.02) sky25Weather(k, WX.dens, V);
     if (TERR.rainK > 0.02) sky25Weather('acidrain', TERR.rainK, V);
     SKY25.eye = SKY25.eye || {}; SKY25.eye.x = p.x; SKY25.eye.y = p.y; const bz = k === 'blizzard'; // a blizzard never lets up, so it stays thin over the whole fight round the soldier
-    SKY25.eye.r = WEATHER[k] ? WEATHER[k].clear * (bz ? 1.8 : 1) : 230; SKY25.eye.k = bz ? 0.12 : 0.35;
+    SKY25.eye.r = WEATHER[k] ? WEATHER[k].clear * (bz ? 1.8 : 1) : 230; SKY25.eye.k = bz || isStorm(k) ? 0.08 : 0.35; // the soldier himself never drowns in dust
   }
 }
 /* the parts of the moving air drawn above; 08-fx, 08b and 08c skip theirs */
@@ -80,10 +81,12 @@ function g25TorchBake(wide, edge, near, far) { // light from (0, H/2) to the rig
   g.putImageData(I, 0, 0); return c;
 }
 function g25Torch(lg, p, a, len, al, narrow = 1) {
+  if (l25Torch(lg, p, a, len, al, narrow)) return; // 08k
   const T = G25T.cone || (G25T.cone = g25TorchBake(0.54, 0.62, 0.95, 0.5)), h = len * 1.25 * narrow;
   lg.save(); lg.translate(p.x, p.y); lg.rotate(p.ang); lg.globalAlpha = Math.min(1, a * g25Snow() * (al > 1 ? 1.2 : 1)); lg.drawImage(T, 0, -h / 2, len, h); lg.restore();
 }
 function g25TorchAir(gg, p, a, len) { // dust in the beam, for the glow map
+  if (l25TorchAir(gg, p, a, len)) return; // 08k
   const T = G25T.air || (G25T.air = g25TorchBake(0.5, 0.9, 0.8, 0.12)), h = len * 1.25;
   gg.save(); gg.translate(p.x, p.y); gg.rotate(p.ang); gg.globalAlpha = Math.min(1, a * g25Snow()); gg.drawImage(T, 4, -h / 2, len, h); gg.restore();
 }
@@ -91,15 +94,16 @@ function g25TorchAir(gg, p, a, len) { // dust in the beam, for the glow map
 function g25Ground() { if (g25On()) g25Frame(() => { fx25DrawGround(); sky25DrawGround(); }); }
 /* the lights of the frame, then the relit scene. lm = the game's light map (FX.light). False = not handled, multiply as before */
 function g25Light(lm) {
-  if (!LIT25.on) return false;
-  lit25FromEvents(); if (fx25On()) { fx25Lights(); haz25Lights(); sky25Lights(); }
+  if (!LIT25.on) return false; SKY25.lm = lm;
+  lit25FromEvents(); marks25Lit(); if (fx25On()) { fx25Lights(); haz25Lights(); sky25Lights(); }
   const p = G.player, t = ATM.torch; // the soldier's lamp gives shape to what stands around him; its cone is in the light map
-  if (!p.dead && p.dropT <= 0 && t > 0.05) lit25Light(p.x + Math.cos(p.ang) * 14, p.y + Math.sin(p.ang) * 14, d25G(p.x, p.y) + (p.z || 0) + 30, 260, '255,228,196', 0.4 * t * g25Snow(), true);
+  if (!p.dead && p.dropT <= 0 && t > 0.05) lit25Light(p.x + Math.cos(p.ang) * 14, p.y + Math.sin(p.ang) * 14, d25G(p.x, p.y) + (p.z || 0) + 30, 260, '255,214,164', 0.4 * t * g25Snow(), true);
+  l25Scene(); // lava, plants and nests light what stands beside them (08k)
   LIT25.sunK = clamp(1 - DN.dark * 1.05, 0, 1);
   const ok = lit25Pass(lm); if (ok && fx25On()) sky25March(); return ok;
 }
-function g25Over() { if (g25On()) g25Frame(() => { air25Back(); fx25Draw(); sky25Draw(); air25Over(); }); }
+function g25Over() { if (g25On()) g25Frame(() => { air25Back(); fx25Draw(); sky25Draw(); wx25Draw(); air25Over(); }); }
 /* gg = the glow map's context, in the world transform: these effects give screen-world coordinates, so the ground squash comes off meanwhile */
 function g25Glow(gg) { if (!g25On()) return; const C = LIT25.cam, W = LIT25.nh.width / C.k, H = LIT25.nh.height / C.k;
   const E = (x, y, r, rgb, a) => { if (x + r < C.ox || y + r < C.oy || x - r > C.ox + W || y - r > C.oy + H) return; gg.globalAlpha = Math.min(1, a); gg.drawImage(lightSprite(rgb), x - r, y - r, r * 2, r * 2); };
-  const m = gg.getTransform(); gg.setTransform(m.a, 0, 0, m.a, m.e, m.f); fx25Glow(E); sky25Glow(E); air25Glow(E); gg.setTransform(m); }
+  const m = gg.getTransform(); gg.setTransform(m.a, 0, 0, m.a, m.e, m.f); fx25Glow(E); sky25Glow(E); wx25Glow(E); air25Glow(E); gg.setTransform(m); }

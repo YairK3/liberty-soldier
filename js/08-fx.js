@@ -36,7 +36,7 @@ function castShadows(lg, w, lx, ly, R, alpha, amb, vis, bugs, ca, sa, cosHalf, c
     const sp = Math.min(unit ? 1.5 : soft ? 2.6 : 1e9, 1 + ext / d); // the shadow widens with distance from the light
     lg.moveTo(bx + nx * 0.85, by + ny * 0.85); lg.lineTo(bx + ux * ext + nx * sp, by + uy * ext + ny * sp); lg.lineTo(bx + ux * ext - nx * sp, by + uy * ext - ny * sp); lg.lineTo(bx - nx * 0.85, by - ny * 0.85); lg.closePath();
   };
-  if (SHK !== G.t) { SHK = G.t; SHROCKS.length = 0; for (const rk of w.rocks) if (vis(rk.x, rk.y, 700 + rk.r)) SHROCKS.push(rk); if (w.arena) for (const rk of w.arena.stones) if (!rk.down) SHROCKS.push(rk); } // rocks near the screen, gathered once per frame for every light
+  if (SHK !== G.t) { SHK = G.t; SHROCKS.length = 0; for (const rk of w.rocks) if (!rk.mk25 && vis(rk.x, rk.y, 700 + rk.r)) SHROCKS.push(rk); if (w.arena) for (const rk of w.arena.stones) if (!rk.down) SHROCKS.push(rk); } // rocks near the screen, gathered once per frame for every light (not 2.5D landmarks: the edge would cut across their tall picture)
   const pl = G.player;
   for (let pass = 0, np = soft ? 3 : 1; pass < np; pass++) {
     wk = soft ? [1.18, 0.92, 0.66][pass] : 1; lg.globalAlpha = soft ? alpha * 0.5 : alpha;
@@ -178,7 +178,7 @@ function updateLighting(w, sx, sy, vis, dt) {
 }
 
 function lightDisc(x, y, r, rgb, a) {
-  if (!inView(x, y, r)) return;
+  if (!inView(x, y, r)) return; if (LIT25.on) a *= l25Note(x, y, r, rgb, a); // 08k
   FX.lctx.globalAlpha = Math.min(1, a);
   FX.lctx.drawImage(lightSprite(rgb), x - r, y - r, r * 2, r * 2);
 }
@@ -205,6 +205,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   setT(lg, FX.lk); setT(gg, FX.gk);
   lg.globalCompositeOperation = 'lighter'; gg.globalCompositeOperation = 'lighter';
   const L = V25.on && w.h25 ? groundLight : lightDisc, E = glowDisc, EG = V25.on && w.h25 ? groundGlow : glowDisc; // L, EG: a pool on the ground at (x, y); lightDisc and E: where it is on screen
+  if (LIT25.on) l25Begin();
   const t = G.t;
 
   // the soldier: flashlight cone + a warm fill around them
@@ -433,7 +434,7 @@ function postProcess(dt) {
   if (ctx.gl) { // WebGL renderer: the same steps as below, as one shader pass (GLX.grade in 08z-gl)
     const p = G.player, grain = AQ.level < 2;
     if (grain && !FX.grainTile) fxGrainTile();
-    GLX.grade(ctx, { curve: AQ.level < 3, toe: ATM.toe, sho: ATM.sho, sat: ATM.sat > 0.01 ? ATM.sat : 0, lift: ATM.lift, drain: p && !p.dead && p.hp < 35 ? 0.15 + 0.35 * (1 - p.hp / 35) : 0,
+    GLX.grade(ctx, { curve: AQ.level < 3, toe: ATM.toe, sho: ATM.sho, sat: Math.abs(ATM.sat) > 0.01 ? ATM.sat : 0, lift: ATM.lift, drain: p && !p.dead && p.hp < 35 ? 0.15 + 0.35 * (1 - p.hp / 35) : 0,
       grain: grain ? FX.grainTile : null, ga: 0.085, gx: Math.round(((Math.random() * 128) | 0) * DPR), gy: Math.round(((Math.random() * 128) | 0) * DPR) });
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; return;
   }

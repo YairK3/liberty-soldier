@@ -143,6 +143,7 @@ function atmSky(pal) {
   for (let c = 0; c < 3; c++) { const bc = base[c] / 255; lit[c] = lerp(a[c], b[c], f) * bc; shd[c] = lerp(a[c + 3], b[c + 3], f) * (0.35 + 0.65 * bc); S.sun[c] = lerp(a[c], b[c], f) * 255; }
   { const gy = shd[0] * 0.3 + shd[1] * 0.55 + shd[2] * 0.15; for (let c = 0; c < 3; c++) shd[c] = lerp(gy, shd[c], B.cool); }
   S.stretch = lerp(a[6], b[6], f); S.shaft = lerp(a[7], b[7], f); S.mist = lerp(a[8], b[8], f) * B.mist;
+  if (V25.on) l25Sky(pal, h, lit, shd, S); // 2.5D: a look per planet and hour (08k)
   let cloudK = 1;
   const k = G.tut ? null : G.world && G.world.weather, dens = WX.dens, l = (lit[0] * 0.3 + lit[1] * 0.55 + lit[2] * 0.15);
   if (k === 'fog') { const gy = (lit[0] + lit[1] + lit[2]) / 3 * 0.86; for (let c = 0; c < 3; c++) lit[c] = lerp(lit[c], gy, 0.4 * dens); cloudK = 1 - 0.8 * dens; } // flat, soft grey light
@@ -168,14 +169,14 @@ function atmReset() { ATM.dx = ATM.dy = ATM.wt = 0; ATM.key = ''; ATM.bolt.t = 9
 
 /* ---------- light map: cloud shadows, shafts, lightning, vignette ---------- */
 function atmSkyLight(lg) { // right after the light map is filled with the sunlit colour
-  const K = ATM.cloudK; if (K < 0.04 || FX.reducedWeather) return;
+  const K = ATM.cloudK; if (K < 0.04 || FX.reducedWeather) return; if (wx25Clouds(lg)) return; // 2.5D: 08l-air25
   const pat = atmPat('cs', 'cloud', ATM.shdS), st = ATM.sky.stretch, U = 3.4, go = lg.globalCompositeOperation;
   lg.save(); lg.globalCompositeOperation = 'source-over';
   atmLayerC(lg, 'L1', pat, FX.lk, 1, SUN_TH, U * st, U, ATM.dx * 15, ATM.dy * 15, 0.9 * K);           // high, slow deck
   atmLayerC(lg, 'L2', pat, FX.lk, 1, SUN_TH, U * 0.52 * st, U * 0.52, ATM.dx * 27 + 370, ATM.dy * 27 + 140, 0.34 * K); // lower, faster scud
   lg.restore(); lg.globalAlpha = 1; lg.globalCompositeOperation = go;
 }
-function atmGlow(gg) { // from dnLights (after the flashlight beam): light shafts hanging in the air where the sun gets through
+function atmGlow(gg) { if (g25On()) return; // (2.5D: 08l-air25) from dnLights (after the flashlight beam): light shafts hanging in the air where the sun gets through
   const S = ATM.sky, w = G.world, fogK = w.weather && !G.tut ? WX.dens : 0;
   const a = S.shaft * ATM.cloudK * (0.1 + 0.12 * S.mist) + S.shaft * fogK * 0.05, f = ATM.cloudK * (1 - DN.dark) * (0.45 + 0.55 * S.shaft); if (FX.reducedWeather) return;
   const st = S.stretch, U = 3.4, go = gg.globalCompositeOperation;
@@ -199,7 +200,7 @@ function atmLightPost(lg, w, vis) { // from updateLighting, after every light is
   const B = ATM.bolt, ion = G.hz && G.hz.k === 'ion' && G.hz.on > 0;
   if (ion && G.flash > ATM.pf + 0.04 && B.t > 0.3) { const a = Math.random() * TAU; B.t = 0; B.dx = Math.cos(a); B.dy = Math.sin(a); B.k = 0.7 + Math.random() * 0.3; } // a strike somewhere off-screen
   ATM.pf = G.flash || 0;
-  if (B.t < 0.5) { // two quick pulses, then the afterglow; the world is lit from the strike's side and rocks throw hard shadows away from it
+  if (B.t < 0.5 && !g25On()) { // two quick pulses, then the afterglow; the world is lit from the strike's side and rocks throw hard shadows away from it
     const t = B.t, I = (t < 0.07 ? 1 : t < 0.12 ? 0.25 : t < 0.2 ? 0.75 : 0.75 * Math.max(0, 1 - (t - 0.2) / 0.3)) * B.k * SAVE.acc.flash;
     if (I > 0.01) {
       lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 1;
@@ -402,5 +403,5 @@ function atmGrade(pal) {
   const key = ATM.key; if (ATM.gradeKey === key) return; ATM.gradeKey = key;
   const L = BIOME_LOOK[pal.weather] || BIOME_LOOK.ash, n = DN.dark, gd = ATM.sky.shaft * (1 - n) * ATM.cloudK;
   const mix = (f) => 'rgb(' + clamp(Math.round(L[f][0] + LOOK_NIGHT[f][0] * n + LOOK_GOLD[f][0] * gd), 0, 255) + ',' + clamp(Math.round(L[f][1] + LOOK_NIGHT[f][1] * n + LOOK_GOLD[f][1] * gd), 0, 255) + ',' + clamp(Math.round(L[f][2] + LOOK_NIGHT[f][2] * n + LOOK_GOLD[f][2] * gd), 0, 255) + ')';
-  ATM.toe = mix('toe'); ATM.sho = mix('sho'); ATM.lift = mix('lift'); ATM.sat = L.sat * (1 + 0.4 * n);
+  ATM.toe = mix('toe'); ATM.sho = mix('sho'); ATM.lift = mix('lift'); ATM.sat = L.sat * (1 + 0.4 * n); if (V25.on) l25Grade();
 }

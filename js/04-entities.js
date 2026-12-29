@@ -1325,7 +1325,7 @@ function hexRgb(h) { const n = parseInt(h.slice(1), 16); return ((n >> 16) & 255
 function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale on the damage to the player (mortar shells 0.5)
   const h25 = G.world.h25, bz = S25.z; S25.z = null; // 2.5D: height of the blast (04l)
   const blastCause = G.blastSrc, statN = STATS.n; // a secondary explosion may replace the global source
-  if (V25.on) dirBlast(x, y, r); // director camera lean (09b-director, 2.5D only)
+  if (V25.on) { dirBlast(x, y, r); liq25Blast(x, y, r); } // director camera lean (09b-director, 2.5D only)
   blastFx(x, y, r); // fireball, sparks, embers, debris, dust ring, smoke, flash lights, camera shove (08-fx)
   if (r > 100) { G.flash = Math.max(G.flash || 0, 0.15); AU.muffle(0.6, x, y); }
   decal(x, y, r * 0.9, '', 4); // scorch crater stamp
@@ -1379,11 +1379,14 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   }
   blaNear(p, x, y, r); // near misses rock him, close ones ring in his ears (04n-blast)
   if (h25) s25Dig(x, y, r, bk, bz); // 2.5D: the hole it leaves (04l)
+  if (V25.on) brk25Blast(x, y, r, dmg, bk, bz); // 2.5D: rocks, trees and plants (07u-break25)
 }
 
 /* ---------- small effects ---------- */
 function updateEffects(dt) {
   if (!camFxOwn()) { if (FX2.P.length) fx2Update(dt); g25Update(dt); } // textured and 2.5D effects (08e, 08h); per frame during hitstop and slow beats (09c)
+  if (V25.on) brk25Tick(dt); // breaking rocks, falling trees (07u-break25)
+  if (V25.on) updateLiq25(dt); // bubbles, smoke and rings on liquids (07w)
   for (let i = 0; i < PARTS.length; i++) {
     const p = PARTS[i];
     if (p.life <= 0) continue;

@@ -190,6 +190,7 @@ function genWorld(level) {
   if (typeof genHeight25 === 'function') genHeight25(w, level); // 2.5D heightfield (04j), own RNG, null unless the 2.5D switch is on
   if (typeof genDress25 === 'function') genDress25(w, level); // 2.5D: debris of old battles (07p-field25), own RNG, nothing in the flat view
   genMarshal(w, level); // the Distrainer and his strongbox (04o), own RNG, moves nothing
+  if (typeof genMarks25 === 'function') genMarks25(w, level); // 2.5D landmarks (07t-marks25), own RNG, looks only
   return w;
 }
 

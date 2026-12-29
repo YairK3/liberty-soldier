@@ -305,7 +305,7 @@ function bakeReeds(g, t, rr) { // short reeds standing in the shallows along a p
   }
 }
 function drawTerrainUnder(vis) { // world space, under the bugs: ripples and the geyser warning rings
-  if (TERR.ripples.length) {
+  if (TERR.ripples.length && !liq25On()) { // 2.5D: the water itself carries them (07w-liquid25)
     ctx.lineWidth = 1.3;
     for (const q of TERR.ripples) {
       if (!vis(q.x, q.y, 30)) continue;
