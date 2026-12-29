@@ -24,6 +24,7 @@ const THR = {
   P: new Float32Array(3 * 200), n: 0, touch: 0, wall: -1, x: 0, y: 0, hole: null, r: 0, sim: {}
 };
 const THR_HURTS = { frag: 1, contact: 1, firebrand: 1 };
+function thrTouch(k) { return k === 'contact' || !!THROWABLES[k].touch; } // goes off on the first thing it meets
 function thrRadius(k) { return (WPY_NADE[k] || WPY_NADE.frag).r * (hasModule('armory', 3) ? 1.3 : 1); }
 
 /* ---------- input ---------- */
@@ -35,7 +36,7 @@ function thrPress() {
 function thrRelease() {
   if (!THR.on) return; const p = G.player, held = THR.t, quick = held < THR.tap, air = THR.air; thrEnd();
   if (p.dead || p.dropT > 0 || p.mech || p.car || p.emp) return;
-  if (quick && air && p.diveT > 0 && nadeId() !== 'contact') { if (p.nades > 0) { p.nades--; thrGo(p, p.x + p.dvx * 0.06, p.y + p.dvy * 0.06, 0); } return; } // let go of in a dive
+  if (quick && air && p.diveT > 0 && !thrTouch(nadeId()) && !THROWABLES[nadeId()].throw) { if (p.nades > 0) { p.nades--; thrGo(p, p.x + p.dvx * 0.06, p.y + p.dvy * 0.06, 0); } return; } // let go of in a dive
   const n = G.nades.length; throwGrenade();
   if (quick && G.nades.length > n) G.nades[n].skip = held;
 }
@@ -80,11 +81,11 @@ function thrHand() { const q = THR.q, a = Math.max(0, q), b = Math.max(0, -q), H
 
 /* ---------- the throw ---------- */
 function thrTarget(p) { // the cursor, or as far toward it as he can throw: running that way adds a little
-  return aimPoint(THR.range + clamp((p.vx * Math.cos(p.ang) + p.vy * Math.sin(p.ang)) * THR.run, 0, THR.runMax));
+  return aimPoint(THR.range * gearMul('throw', p) + clamp((p.vx * Math.cos(p.ang) + p.vy * Math.sin(p.ang)) * THR.run, 0, THR.runMax));
 }
 function thrInit(n, x, y, tx, ty, k) {
   const d = Math.hypot(tx - x, ty - y);
-  n.x = n.sx = x; n.y = n.sy = y; n.tx = tx; n.ty = ty; n.t = 0; n.flight = 0.25 + d / 700; n.fuse = k === 'contact' ? 9 : k === 'frag' ? 1.6 : 1.1; n.k = k;
+  n.x = n.sx = x; n.y = n.sy = y; n.tx = tx; n.ty = ty; n.t = 0; n.flight = 0.25 + d / 700; n.fuse = THROWABLES[k].fuse || (thrTouch(k) ? 9 : k === 'frag' ? 1.6 : 1.1); n.k = k;
   n.h = 0; n.landed = false; n.hole = null; n.az = undefined; n.gr = false; n.arc = undefined; n.low = false;
   if (G.world.h25) nadeThrow(n); // a real arc over the terrain (04k)
   else thrArc(n, d);
@@ -112,7 +113,7 @@ function thrFly(n, dt) { // one step of flight or rolling (n.t has already moved
   let rk = null; if (f < 1) { rk = n.low && n.t > 0.03 && b25Rock(n.x, n.y, 2); if (!rk || n.h > b25RockTop(rk)) return; n.x = ox; n.y = oy; } // the side of a boulder
   const T = n.flight; n.vx = (n.tx - n.sx) / T; n.vy = (n.ty - n.sy) / T; n.vz = ((n.z1 || 0) - B25.hand + 4 * (n.arc || 40) * (1 - 2 * f)) / T; n.gr = false; n.az = n.h; // from here on nadeStep
   if (rk || n.z1 > 0) { nadeStep(n, dt); return; }
-  if (n.k === 'contact') { n.landed = true; n.fuse = 0; return; }
+  if (thrTouch(n.k)) { n.landed = true; n.fuse = 0; return; }
   if (nadeSeal(n)) return;
   if (!n.sim) AU.play('metalhit', 0, n.x, n.y);
   n.landed = true; n.az = n.h = 0; n.vx *= THR.flat.keep; n.vy *= THR.flat.keep; n.vz = Math.min(130, -n.vz * THR.flat.e); if (n.vz < 45) { n.vz = 0; n.gr = true; }
@@ -128,15 +129,15 @@ function thrStep(n, dt) {
   }
   if (n.landed && !n.hole && G.t - THR.kickT < 0.02) thrKick(n);
   if (n.hole && !n.sunk) { n.sunk = 1; AU.play('tubedrop', 0, n.x, n.y); for (let i = 0; i < 6; i++) part(n.x, n.y, rand(-50, 50), rand(-50, 50), 0.4, 4, 'rgba(150,130,110,.5)', 0.9, 8).kind = 3; }
-  if (n.k !== 'contact' && n.fuse < 1 && !n.hole) { n.bt = (n.bt || 0) - dt; n.blink = Math.max(0, (n.blink || 0) - dt); if (n.bt <= 0) { n.bt = clamp(n.fuse * 0.28, 0.06, 0.25); n.blink = Math.min(0.07, n.bt * 0.6); AU.play('tick', 0, n.x, n.y); } } // beeps and blinks faster and faster
+  if (!thrTouch(n.k) && n.fuse < 1 && !n.hole) { n.bt = (n.bt || 0) - dt; n.blink = Math.max(0, (n.blink || 0) - dt); if (n.bt <= 0) { n.bt = clamp(n.fuse * 0.28, 0.06, 0.25); n.blink = Math.min(0.07, n.bt * 0.6); AU.play('tick', 0, n.x, n.y); } } // beeps and blinks faster and faster
   return false;
 }
 function thrStep1(n, dt) {
   n.t += dt; thrFly(n, dt);
   const q = 0.35; if (n.lx === undefined) { n.lx = n.x; n.ly = n.y; n.lh = n.h || 0; } n.lx = lerp(n.lx, n.x, q); n.ly = lerp(n.ly, n.y, q); n.lh = lerp(n.lh, n.h || 0, q); // the tail of the streak
   n.spin = (n.spin || 0) + (n.gr ? Math.hypot(n.vx, n.vy) / 5 : 13) * dt;
-  if (n.k === 'contact' && !n.landed && n.t > 0.08) { queryAliens(n.x, n.y, 12 + ALIEN_REACH); for (let q = 0; q < nearN; q++) { const a = G.aliens[NEAR[q]]; if (a.hp > 0 && a.emerge <= 0 && d2(a.x, a.y, n.x, n.y) < (a.r + 6) ** 2 && nadeTouch(n, a)) { n.fuse = 0; break; } } } // goes off on the first bug it touches
-  n.fuse -= dt; return n.fuse <= 0;
+  if (thrTouch(n.k) && !n.landed && n.t > 0.08) { queryAliens(n.x, n.y, 12 + ALIEN_REACH); for (let q = 0; q < nearN; q++) { const a = G.aliens[NEAR[q]]; if (a.hp > 0 && a.emerge <= 0 && d2(a.x, a.y, n.x, n.y) < (a.r + 6) ** 2 && nadeTouch(n, a)) { n.fuse = 0; n.hitA = a; break; } } } // goes off on the first bug it touches
+  n.fuse -= dt; if (THROWABLES[n.k].step) THROWABLES[n.k].step(n, dt); /* gear packs (02c) */ return n.fuse <= 0;
 }
 function thrLit(n) { return n.blink > 0; }
 function thrKick(n) {
@@ -182,7 +183,7 @@ function thrDrawAim(p) {
 function thrDrawGround() { // the warning: you stand inside the blast of one of your own
   const p = G.player; if (p.dead) return;
   for (const n of G.nades) {
-    if (!THR_HURTS[n.k] || n.hole || n.k === 'contact') continue; const x = n.landed ? n.x : n.rx === undefined ? n.tx : n.rx, y = n.landed ? n.y : n.ry === undefined ? n.ty : n.ry, r = thrRadius(n.k), d = Math.hypot(p.x - x, p.y - y);
+    if (!THR_HURTS[n.k] || n.hole || thrTouch(n.k)) continue; const x = n.landed ? n.x : n.rx === undefined ? n.tx : n.rx, y = n.landed ? n.y : n.ry === undefined ? n.ty : n.ry, r = thrRadius(n.k), d = Math.hypot(p.x - x, p.y - y);
     const k = clamp((r + 12 - d) / 24, 0, 1) * Math.min(1, n.t / 0.15); if (k <= 0) continue;
     const Y = y + v25Lift(groundZ(x, y)), f = clamp(n.fuse / 1.6, 0, 1), hot = thrLit(n) ? 1 : 0.6;
     ctx.fillStyle = 'rgba(255,60,40,' + 0.08 * k + ')'; ctx.strokeStyle = 'rgba(255,80,50,' + 0.8 * hot * k + ')'; ctx.lineWidth = 2.2 / SCALE;

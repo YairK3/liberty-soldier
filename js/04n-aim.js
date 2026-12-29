@@ -51,7 +51,7 @@ function aimWalk() { return 1 + (AIMK.walk - 1) * AIM.k; }
 /* the whole angle shots of this gun scatter over right now. Every shot on foot asks aimOff, the crosshair draws aimCone: they can't disagree.
    gunMul = the cone opening in a burst (04n-gun), diveSteady = firing from a dive or lying down (04n-dive) */
 function aimCone(d) {
-  const w = curWeapon(); return (d.spread || 0) * (injured('arm') ? INJ.armSpread : 1) * aimSpread() *
+  const w = curWeapon(); return (d.spread || 0) * (injured('arm') ? INJ.armSpread : 1) * aimSpread() * gearMul('spread', G.player, w) *
     (typeof gunMul === 'function' && w.def === d ? gunMul(w) : 1) * (typeof diveSteady === 'function' ? diveSteady(G.player) : 1);
 }
 function aimOff(d) { return (Math.random() - 0.5) * aimCone(d); }

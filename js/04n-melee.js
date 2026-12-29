@@ -26,13 +26,14 @@ const MEL_ANIM = {
   td: { w: 0.02, s: 0.07, t: MEL_K.tdT, a0: 0.9, a1: -0.15, z0: 44, z1: 30, r0: 20, r1: 34, f: 10, turn: 0.45, life: 0.06 },
 };
 const MEL = {
-  p: null, t: 9, last: -9, an: MEL_ANIM.cut, fist: false, kind: 'cut', ang: 0, n: 0, linkT: -9, buf: -9, pend: null, pendT: 0, hits: [], hit: false, done: true, rise: 0,
+  p: null, t: 9, last: -9, an: MEL_ANIM.cut, id: 'knife', fist: false, kind: 'cut', ang: 0, n: 0, linkT: -9, buf: -9, pend: null, pendT: 0, hits: [], hit: false, done: true, rise: 0,
   vic: null, w: null, cd: null, cdT: 0, vx: 0, vy: 0, vang: 0, hp: 0, // the takedown's victim and its corpse decal
   b: { q: 0, z: 0, u: 0, r: 0 }, nh: 0, N: 72, tr: new Float32Array(72 * 7), i: 0, k: 0, // blade now; ribbon samples: hand x y z, tip x y z, time
 };
 for (let i = 0; i < 8; i++) MEL.hits.push({ x: 0, y: 0, dx: 0, dy: 0, r: 0, mach: false, dead: false, kind: '' });
 const MEL_LIST = []; // the enemies one blow reaches
 
+function melHeavy(id) { const m = MELEE[id]; return MEL_HEAVY[id] || (MEL_HEAVY[id] = { dmg: m.dmg * 2, cd: m.cd * 2, arc: m.arc }); } // gear packs bring only the plain blow
 function melLight(a) { return !tdHeavy(a) && !a.colo && a.r <= 17; }
 function melBusy(p) { return p.ragT > 0; }
 function melFresh(p) { // a new soldier, or time passed without him (dead, in a machine): nothing carries over
@@ -43,12 +44,13 @@ function meleeAttack() {
   const p = G.player;
   if (p.dead || p.dropT > 0 || G.menu.open) return;
   melFresh(p);
+  if (p.meleeT <= 0 && MELEE[SAVE.melee]?.attack && MELEE[SAVE.melee].attack(p, MELEE[SAVE.melee])) return; // gear packs (02c)
   if (p.meleeT > 0 || melBusy(p) || MEL.pend) { MEL.buf = G.t; return; } // too early: it goes off the moment he can
   melSwing(p);
 }
 function melSwing(p) {
   MEL.buf = -9;
-  const id = SAVE.melee === 'fists' ? 'fists' : 'knife', m = MELEE[id], fist = id === 'fists', H = MEL_HEAVY[id];
+  const id = MELEE[SAVE.melee] ? SAVE.melee : 'knife', m = MELEE[id], fist = id === 'fists', H = melHeavy(id); MEL.id = id;
   const up = !(p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0), run = up && p.sprint && Math.hypot(p.vx, p.vy) > 190 && p.stam >= MEL_K.runStam;
   MEL.n = !run && G.t < MEL.linkT ? (MEL.n + 1) % 3 : 0;
   const heavy = !run && MEL.n === 2;
@@ -102,7 +104,7 @@ function melClear(p, a, m) {
 }
 /* the blow itself */
 function melStrike(p) {
-  const m = MELEE[MEL.fist ? 'fists' : 'knife'], H = MEL_HEAVY[MEL.fist ? 'fists' : 'knife'], heavy = MEL.kind === 'heavy', run = MEL.kind === 'run', side = p.swingSide;
+  const m = MELEE[MEL.id], H = melHeavy(MEL.id), heavy = MEL.kind === 'heavy', run = MEL.kind === 'run', side = p.swingSide;
   MEL.pend = null; MEL.ang = p.ang;
   const nh = melReach(p, m, run ? 2.3 : heavy ? H.arc : m.arc), ax = Math.cos(p.ang), ay = Math.sin(p.ang);
   if (G.tut && MEL_LIST.some(a => a.tut)) G.tut.melee = (G.tut.melee || 0) + 1; // the tutorial's melee step wants a hit on its target
@@ -119,6 +121,7 @@ function melStrike(p) {
       const v = MEL.fist ? kn * 0.4 : kn * 0.8; a.vx = ux * v; a.vy = uy * v;
     } else if (a.hp > 0 && m.stun && mk !== 'bounce' && !a.colo) { a.stun = Math.max(a.stun || 0, m.stun); a.vx = dx / d * m.knock * 0.4; a.vy = dy / d * m.knock * 0.4; }
     if (a.hp > 0 && !light && mk !== 'crit') back = 1; // like punching a wall
+    if (m.hit) m.hit(a, p, mk); // gear packs (02c)
     if (MEL.nh < 8) { const h = MEL.hits[MEL.nh++]; h.x = a.x - dx / d * a.r * 0.7; h.y = a.y - dy / d * a.r * 0.7; h.dx = dx / d * 0.6 + sx; h.dy = dy / d * 0.6 + sy; h.r = a.r; h.mach = !!a.d.mach; h.dead = a.hp <= 0; h.kind = mk || ''; }
   }
   if (two) { p.meleeT = m.cd * 2; MEL.linkT = -9; MEL.kind = 'heavy'; MEL.an = MEL_ANIM[MEL.fist ? 'hook' : 'heavy']; p.swing = MEL.an.t; }
@@ -126,7 +129,7 @@ function melStrike(p) {
   if (back && p.diveT <= 0 && p.jumpT <= 0) { p.vx -= ax * 240; p.vy -= ay * 240; } // about 15 units, through the normal movement (rocks and cliffs stop it)
   melCrowd(p, heavy || run);
   MEL.hit = nh > 0;
-  AU.play(nh ? (MEL.fist ? 'punch' : 'slash') : 'swing'); if (nh && (heavy || run)) AU.play('swing');
+  AU.play(nh ? m.sound || (MEL.fist ? 'punch' : 'slash') : 'swing'); if (nh && (heavy || run)) AU.play('swing');
 }
 /* swarmed: elbows and shoulders. Light enemies around him are pushed off a step and lose a beat; costs stamina */
 function melCrowd(p, all) {
@@ -150,7 +153,7 @@ function melStep(p, dt) {
   p.meleeT = Math.max(0, p.meleeT - dt);
   const down = p.diveT > 0 || p.jumpT > 0 || p.ragT > 0;
   if (MEL.pend) { // lunging: his own legs carry him, so walls, slopes and footprints work as always
-    const a = MEL.pend, m = MELEE[MEL.fist ? 'fists' : 'knife'], dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1; MEL.pendT -= dt;
+    const a = MEL.pend, m = MELEE[MEL.id], dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1; MEL.pendT -= dt;
     if (down) { MEL.pend = null; MEL.t = 9; p.swing = 0; }
     else if (d <= m.range + a.r + p.r - 4 || MEL.pendT <= 0 || a.hp <= 0 || !melClear(p, a, m)) melStrike(p);
     else { p.vx = dx / d * MEL_K.lungeV; p.vy = dy / d * MEL_K.lungeV; }

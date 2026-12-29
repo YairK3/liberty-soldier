@@ -93,13 +93,13 @@ function nadeArc(from, to) {
 function nadeThrow(n) { // from throwGrenade
   const A = nadeArc({ x: n.x, y: n.y, z: B25.hand + (G.player.z || 0) }, { x: n.tx, y: n.ty });
   n.az = A.z0; n.vx = A.vx; n.vy = A.vy; n.vz = A.vz; n.gr = false; n.flight = A.T; n.h = n.z = A.z0 - h25At(n.x, n.y);
-  if (n.k !== 'contact') n.fuse = Math.max(n.fuse, A.T + 0.35); // a high lob isn't cut short in the air
+  if (n.k !== 'contact' && !THROWABLES[n.k || 'frag'].touch) n.fuse = Math.max(n.fuse, A.T + 0.35); // a high lob isn't cut short in the air
 }
 function nadeStep(n, dt) { // flight, bounces and rolling, from updateEffects
   if (n.hole) return;
   const v0 = Math.hypot(n.vx, n.vy), hit = b25Step(n, dt, G.world.h25 ? B25.nade : THR.flat), first = !n.landed; // top-down uses this from the first touch on (04n-throw)
   n.h = n.z = Math.max(0, n.az - h25At(n.x, n.y));
-  if (hit && n.k === 'contact') { n.fuse = 0; n.landed = true; return; }
+  if (hit && (n.k === 'contact' || THROWABLES[n.k || 'frag'].touch)) { n.fuse = 0; n.landed = true; return; }
   if (hit && v0 > 60 && !n.sim && ((hit & 2) || first)) AU.play((hit & 2) ? 'stonehit' : 'metalhit', 0, n.x, n.y);
   if ((hit & 1) && n.h < 3) { // on the ground: drops into an open hole if one is close enough
     n.landed = true;
