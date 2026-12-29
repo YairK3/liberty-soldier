@@ -48,7 +48,7 @@ function exitWalker(p, eject) {
   p.x = pos.x; p.y = pos.y;
   if (wk.ammo === 0 && wk.rockets === 0) wk.spent = 5;
   if (eject) { p.inv = Math.max(p.inv, 0.6); for (let i = 0; i < 8; i++) { const q = part(p.x, p.y, rand(-90, 90), rand(-90, 90), 0.9, 8, 'rgba(150,130,110,.4)', 0.92, 14); q.kind = 3; } }
-  AU.play('equip'); return true;
+  AU.play('hatch'); return true;
 }
 /* keys while piloting: E climbs out; kit keys do nothing (RMB or F fires rockets, read in walkerGuns) */
 function walkerKey(code) {
@@ -63,8 +63,8 @@ function walkerHurt(wk, dmg, quiet, sx, sy) {
   wk.hp -= dmg; wk.hitT = 0.12;
   if (wk.pilot) {
     const p = G.player; p.calmT = 0; G.lastHit = G.hitBy || 'the bugs';
-    if (!quiet) { G.shake = Math.max(G.shake, clamp(2 + dmg * 0.12, 2, 8)); AU.play('ping'); }
-    if (sx != null) { const h = HITDIR[hitIdx]; hitIdx = (hitIdx + 1) % HITDIR.length; h.ang = Math.atan2(sy - p.y, sx - p.x); h.t = 0.8; }
+    if (!quiet) { G.shake = Math.max(G.shake, clamp(2 + dmg * 0.12, 2, 8)); AU.play('dent'); }
+    if (sx != null) aimHurt(sx, sy, dmg);
   }
   if (!quiet && sx != null) { const a = Math.atan2(sy - wk.y, sx - wk.x); burst(wk.x + Math.cos(a) * WALKER.r, wk.y + Math.sin(a) * WALKER.r, 4, '#ffd27a', 110, 0.25, 2); }
   if (wk.hp > 0 && wk.hp <= wk.maxHp * .55 && !wk.driveHit) {
@@ -75,13 +75,13 @@ function walkerHurt(wk, dmg, quiet, sx, sy) {
     wk.feedHit = true;
     if (wk.pilot) msg('Feed damaged · slower cannon cycle', '#ffbd65');
   }
-  if (!wk.lowWarn && wk.hp < wk.maxHp * 0.3 && wk.hp > 0) { wk.lowWarn = true; if (wk.pilot) { msg('Walker armour critical', '#ff9a3a'); AU.play('beep', 1); } }
+  if (!wk.lowWarn && wk.hp < wk.maxHp * 0.3 && wk.hp > 0) { wk.lowWarn = true; if (wk.pilot) { msg('Walker armour critical', '#ff9a3a'); AU.play('vwarn', 1); } }
   if (wk.hp <= 0) walkerDown(wk);
 }
 function walkerDown(wk) {
   wk.hp = 0; wk.doom = WALKER.doom;
   if (G.player.mech === wk) exitWalker(G.player, true);
-  msg('Walker breached. Get clear!', '#ff5a3c'); AU.play('alarm', 0, wk.x, wk.y);
+  msg('Walker breached. Get clear!', '#ff5a3c'); AU.play('wbreach', 0, wk.x, wk.y);
 }
 function walkerBlast(x, y, r, dmg) { // explode() hook: parked walkers take blast damage like a soldier would
   if (!G.walkers) return;
@@ -189,7 +189,7 @@ function walkerGuns(p, wk, dt) {
       G.shots++;
       muzzleFx(m.x, m.y, a, true, null, 'b'); addLight(m.x, m.y, 230, '255,200,120', 0.06, V25.on ? 0.4 : 1.3);
       { const c = at(10, -24), ea = wk.torsoA - Math.PI / 2 + rand(-0.4, 0.4); brass(c.x, c.y, ea, 3.36); }
-      G.shake = Math.max(G.shake, 2); G.kick.x -= ca * 1.4; G.kick.y -= sa * 1.4; G.bloom = Math.min(14, G.bloom + 1.1);
+      gunMount(wk.torsoA, 1.5, 2); G.bloom = Math.min(14, G.bloom + 1.1);
       AU.play('mechgun');
       recordNoise(520 * (hasModule('scramblers', 3) ? 0.7 : 1), wk);
     } else { AU.play('empty'); wk.fireT = 0.4; }
@@ -209,7 +209,7 @@ function walkerGuns(p, wk, dt) {
     G.shots++;
     for (let i = 0; i < 4; i++) { const q = part(m.x - ca * 26, m.y - sa * 26, -ca * rand(60, 140) + rand(-30, 30), -sa * rand(60, 140) + rand(-30, 30), 0.6, 8, 'rgba(200,200,200,.45)', 0.9, 14); q.kind = 3; }
     addLight(m.x, m.y, 200, '255,170,90', 0.1, V25.on ? 0.4 : 1.2);
-    G.shake = Math.max(G.shake, 4); G.kick.x -= ca * 2.5; G.kick.y -= sa * 2.5;
+    gunMount(wk.torsoA, 3, 4, -0.004);
     AU.play('rocket');
     recordNoise(520, wk);
     if (wk.salvoN <= 0) wk.salvoCd = WALKER.salvoCd;
@@ -229,7 +229,7 @@ function updateWalkers(dt) {
     wk.smokeT -= dt;
     if (wk.doom > 0) { // breached: sparks, smoke and a fast beep, then it goes up
       wk.doom -= dt; wk.beepT -= dt;
-      if (wk.beepT <= 0) { wk.beepT = wk.doom < 0.8 ? 0.12 : 0.3; AU.play('beep', 1, wk.x, wk.y); }
+      if (wk.beepT <= 0) { wk.beepT = wk.doom < 0.8 ? 0.12 : 0.3; AU.play('vwarn', 1, wk.x, wk.y); }
       if (Math.random() < dt * 30) part(wk.x + rand(-16, 16), wk.y + rand(-16, 16), rand(-120, 120), rand(-120, 120), 0.3, 2, Math.random() < 0.5 ? '#ffd27a' : '#fff', 0.85);
       if (wk.smokeT <= 0) { wk.smokeT = 0.05; const q = part(wk.x + rand(-10, 10), wk.y + rand(-10, 10), G.wind.x * 2 + rand(-10, 10), -rand(30, 60), 1.4, 10, 'rgba(30,26,24,.5)', 0.97, 22); q.kind = 3; }
       if (wk.doom <= 0) {
@@ -242,7 +242,7 @@ function updateWalkers(dt) {
     }
     if (wk.spent > 0) { // out of ammo: powers down and is lifted away (smoke puff)
       wk.spent -= dt;
-      if (wk.spent <= 0) { G.walkers.splice(i, 1); for (let k = 0; k < 12; k++) { const q = part(wk.x + rand(-18, 18), wk.y + rand(-18, 18), rand(-60, 60), rand(-60, 60), 1.2, 12, 'rgba(160,150,140,.4)', 0.94, 18); q.kind = 3; } AU.play('equip', 0, wk.x, wk.y); }
+      if (wk.spent <= 0) { G.walkers.splice(i, 1); for (let k = 0; k < 12; k++) { const q = part(wk.x + rand(-18, 18), wk.y + rand(-18, 18), rand(-60, 60), rand(-60, 60), 1.2, 12, 'rgba(160,150,140,.4)', 0.94, 18); q.kind = 3; } AU.play('motordie', 0, wk.x, wk.y); }
       continue;
     }
     if (wk.hp < wk.maxHp * 0.4 && wk.smokeT <= 0) { wk.smokeT = wk.hp < wk.maxHp * 0.2 ? 0.08 : 0.18; const q = part(wk.x - Math.cos(wk.torsoA) * 14 + rand(-6, 6), wk.y - Math.sin(wk.torsoA) * 14 + rand(-6, 6), G.wind.x * 2 + rand(-8, 8), -rand(20, 40), 1.6, 7, 'rgba(40,36,34,.4)', 0.97, 16); q.kind = 3; }
@@ -332,7 +332,7 @@ function drawWalker(wk) {
       bar(wk.x, wk.y - 56, 44, wk.hp / wk.maxHp, wk.hp < wk.maxHp * 0.3 ? '#ff5a3c' : '#4fc3ff');
       ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(wk.x - 22, wk.y - 50, 44, 3); ctx.fillStyle = '#ffd27a'; ctx.fillRect(wk.x - 21, wk.y - 49.5, 42 * clamp(wk.ammo / WALKER.ammo, 0, 1), 2);
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      const lb = 'OATHKEEPER' + (wk.near ? ' ' + usePrompt() + ' BOARD' : ''); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineJoin = 'round'; ctx.strokeText(lb, wk.x, wk.y - 62); ctx.fillText(lb, wk.x, wk.y - 62);
+      const lb = 'OATHKEEPER' + (wk.near ? ' ' + usePrompt() + ' BOARD' : ''); wLabel(lb, wk.x, wk.y - 62, '#bfe8ff');
     }
   }
 }

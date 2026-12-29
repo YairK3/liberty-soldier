@@ -57,16 +57,16 @@ try {
   // drawing between two steps gives every position back
   assert.deepEqual(await t.page.evaluate(() => {
     startMission(2); G.state = 'play'; G.intro = null; const p = G.player, all = () => JSON.stringify([p, ...G.aliens].map(o => [o.x, o.y, o.z]));
-    SMOOTH.on = true; p.x += 3; const a = spawnAlien('hunter', p.x + 200, p.y, true, true); a.emerge = 0; smoothMark(); p.x += 4; a.x -= 8; stepDebt = STEP / 2;
-    const before = all(); smoothPut(); const mid = [p.x - G.player.x, a.x]; const drawn = [p.x, a.x]; smoothBack(); const same = all() === before; SMOOTH.on = false; SMOOTH.n = 0; G.state = 'menu';
-    return [Math.round((p.x - drawn[0]) * 100) / 100, Math.round((drawn[1] - a.x) * 100) / 100, same];
+    const a = spawnAlien('hunter', p.x + 200, p.y, true, true); a.emerge = 0; camMark(); p.x += 4; a.x -= 8;
+    const before = all(), x = p.x, ax = a.x; camAhead(0.5); const drawn = [p.x - x, ax - a.x]; camBack(); const same = all() === before; G.state = 'menu';
+    return [Math.round(drawn[0] * 100) / 100, Math.round(drawn[1] * 100) / 100, same];
   }), [2, 4, true], 'positions between steps');
   // the real loop, fed with frame times of different displays: how far the soldier and the camera move from one picture to the next
   const motion = await t.page.evaluate(() => {
     const raf = window.requestAnimationFrame, draw0 = draw, out = {}; window.requestAnimationFrame = () => 0;
     const drive = (times, stop) => {
       startMission(1); hideScreen(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true; G.stop = 0; const p = G.player; p.dropT = p.climbT = 0; p.hp = 1e9; G.patrols = []; G.world.grid = G.world.grid.map(() => []); TERR.whirls = []; terrSpeed = () => 1; clearKeys(); input.active = true;
-      const seen = []; let now = lastT = performance.now(), n = 0; SMOOTH.score = 0; SMOOTH.on = false; stepDebt = 0;
+      const seen = []; let now = lastT = performance.now(), n = 0; stepDebt = 0;
       draw = () => { seen.push([p.x, G.t]); };
       for (const ms of times) { G.aliens.length = 0; keys.KeyD = true; p.stam = 1; p.inj = null; if (stop && ++n === 200) G.stop = 0.06; now += ms; frame(now); }
       clearKeys(); return seen;

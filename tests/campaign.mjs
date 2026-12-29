@@ -46,9 +46,9 @@ try {
     G.result='win'; G.overT=3; pauseGame();
     if(G.state!=='over'||!G.settled) throw Error('pause bypassed pending settlement');
     const first=exportSave(); endMission();showResult(true);
-    return [first===exportSave(),SAVE.samples, SAVE.war.p[0], SAVE.wpn.rifle.k,G.xpGain,G.receipt.total,CommunityWar.stats().current.length];
+    return [first===exportSave(),SAVE.samples, SAVE.war.p[0], SAVE.wpn.rifle.k,G.xpGain,G.receipt.total,CommunityWar.stats().current.length,G.awards.map(a=>a.id).join()]; // the first gold pays 1 sample as a commendation, once, on top of the receipt
   });
-  assert.deepEqual(rewards,[true,{c:5,r:1},100,20,290,6,1]);
+  assert.deepEqual(rewards,[true,{c:6,r:1},100,20,290,6,1,'gold1']);
   if(dir) await page.waitForSelector('#medal .medal');
   await shot('results');
   await page.click('#againBtn');
@@ -137,7 +137,7 @@ try {
     }
     return {r,cost,gear};
   });
-  assert.equal(profile.r[1][6],'SMG'); // no planet-order bonus any more: the SMG comes one drop later
+  assert.equal(profile.r[0][6],'SMG'); // the first gold's commendation sample pays for it after the first drop
   assert.equal(profile.r[9][9],5);
   console.log('G14 · scripted first ten deployments',JSON.stringify(profile));
   const styles=await page.evaluate(()=>{
@@ -171,7 +171,7 @@ try {
     const x=JSON.parse(saved);
     return [p,G.frontDelivery,CommunityWar.stats().wins,localStorage.getItem(SAVE_KEY)===saved,x.wins,x.samples.c,x.samples.r];
   });
-  assert.deepEqual(outage,[1,'pending',1,true,1,3,1]);
+  assert.deepEqual(outage,[1,'pending',1,true,1,4,1]); // 3 carried + 1 for the first gold
   const delivery=await page.evaluate(()=>{
     const before=exportSave(), now=Date.UTC(2026,0,5), week=7*86400000;
     const event={id:'a'.repeat(32),week:0,level:2,result:'win',diff:2,faction:'tithe'};

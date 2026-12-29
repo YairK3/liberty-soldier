@@ -5,17 +5,17 @@ const GUIDE = (() => {
   try { firstRun = !localStorage.getItem(key); } catch { /* storage unavailable */ }
 
   const cards = [
-    ['Mission', 'Complete your objectives, then extract at the landing pad.',
+    ['Mission', 'Do the objectives, close every nest, then call the Heron at the landing pad.',
       'M32 4 56 13V30Q56 48 32 60Q8 48 8 30V13Z M20 31 29 40 45 23'],
-    ['War map', 'Win missions on a planet to open new routes at 100%.',
+    ['War map', 'One win frees a planet and opens the next. The last on each front is a boss.',
       'M17 40 27 21M38 20 48 33M21 48 43 42 M20 47a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M40 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M60 40a8 8 0 1 1-16 0 8 8 0 1 1 16 0'],
-    ['Loadout', 'Click a filled slot, then choose a new stratagem.',
+    ['Loadout', 'Pick a slot, then a stratagem. Samples unlock the ones with a padlock.',
       'M6 19H58V53H6Z M22 19V10H42V19M6 32H58M18 28V37M46 28V37'],
     ['Controls', '<kbd>WASD</kbd> Move · Mouse Aim · Click Shoot · <kbd>R</kbd> Reload · <kbd>E</kbd> Enter/exit vehicles',
       'M54 32a22 22 0 1 1-44 0 22 22 0 1 1 44 0M32 3V19M32 45V61M3 32H19M45 32H61M31 32H33'],
     ['Stratagems', () => (SAVE.acc.sticky ? 'Tap' : 'Hold') + ' <kbd>Space</kbd>, enter the arrow code, then click to throw.',
       'M32 58V8M13 27 32 8 51 27M13 43 32 24 51 43'],
-    ['Results', 'XP raises your rank and samples unlock gear.',
+    ['Results', 'Samples buy gear and ship upgrades. XP raises your rank.',
       'M24 28 12 5H26L35 21M38 5H52L40 28M49 41a17 17 0 1 1-34 0 17 17 0 1 1 34 0M32 34V48M25 41H39']
   ];
 
@@ -86,10 +86,11 @@ const GUIDE = (() => {
     observer.observe(document.body, { childList: true });
   }
   function start() {
-    if (typeof diffFirst === 'function') diffFirst(open); else open(); // the difficulty question comes first
+    if (typeof diffFirst === 'function') diffFirst(); // the only question before the first drop; this guide stays on H
     try { localStorage.setItem(key, '1'); } catch { /* this session only */ }
   }
   function step(id) {
+    if (typeof coachStep === 'function') coachStep(id); // first-visit pointers (10g-hints)
     if (!firstRun) return;
     // MISSION PREP: CONFIRM MISSION; SQUAD LOADOUT: a stratagem first, then DROP INTO PLANET
     const deploy = $('playBtn');

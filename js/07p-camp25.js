@@ -37,7 +37,7 @@ function drawCampCrate25(C) {
 }
 function drawCampLabels25(C) {
   const k = C.crate, p = G.player; if (p.dead) return;
-  if (pl25Near(k, 160)) pl25Label(C.crateT > 0 ? 'RESTOCKING ' + Math.ceil(C.crateT) + ' s' : pl25Near(k, 42) ? '[E] RESUPPLY' : 'CAMP CRATE', k.x, k.y, C.crateT > 0 ? 62 : 94, '#e0c84a');
-  if (C.st === 'idle' && pl25Near(C, 600)) pl25Label('STEP IN TO START THE DEFENCE', C.x, C.y - C.r - 12, 0, '#ffd23c', 15);
+  if (pl25Near(k, 160)) pl25Label(C.crateT > 0 ? 'RESTOCKING ' + Math.ceil(C.crateT) + ' s' : pl25Near(k, 42) ? usePrompt() + ' RESUPPLY' : 'CAMP CRATE', k.x, k.y, C.crateT > 0 ? 62 : 94, '#e0c84a');
+  if (C.st === 'idle' && pl25Near(C, 600)) pl25Label('STEP IN TO START THE DEFENCE', C.x, C.y - C.r - 12, 0, '#ffd23c');
 }
 pl25Shadows('drawTent25', 'drawFlag25', 'drawRadio25', 'drawCampCrate25');

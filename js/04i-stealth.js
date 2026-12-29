@@ -157,7 +157,7 @@ function tdHeavy(a) { return a.d.hvy || a.type === 'brute' || a.type === 'charge
 function canTakedown(a) {
   return a.hp > 0 && !a.aggro && !a.calling && !a.d.fly && !a.under && !a.emerge && a.type !== 'titan' && !a.big && !a.alpha && (a.sus || 0) < STEALTH.tdSus;
 }
-/* called from meleeAttack for each bug the swing reaches; returns true when it handled the hit */
+/* called from melStrike (04n-melee) for each bug the swing reaches; returns true when it handled the hit */
 function tryTakedown(a, p) {
   if (!canTakedown(a) || G.tut && !a.tut) return false;
   const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1;
@@ -168,8 +168,8 @@ function tryTakedown(a, p) {
     G.tdQuiet = true; damageAlien(a, a.hp + 1, dx / d * 20, dy / d * 20, true); G.tdQuiet = false; // quiet: no kill tick, no death shriek
   }
   burst(a.x, a.y, 5, a.d.mach ? '#9aa4ae' : a.d.color, 70, 0.3, 2);
-  AU.play('slash', 0); if (a.hp <= 0 && !G.tut) G.takedowns++;
-  STL.pops.push({ x: a.x, y: a.y - a.r - 6, t: 0, heavy: tdHeavy(a) && a.hp > 0 });
+  AU.play('slash', 0); if (a.hp <= 0 && !G.tut) G.takedowns++; melTakedown(a, p); // the grab, stab and lowering (04n-melee)
+  STL.pops.push({ x: a.x, y: a.y - a.r - (V25.on ? 48 : 24), /* clear of the hands */ t: 0, heavy: tdHeavy(a) && a.hp > 0 });
   // anyone close that can see the body gets suspicious and looks over (never an instant alarm)
   const vx = a.x, vy = a.y;
   queryAliens(vx, vy, STEALTH.witness);
@@ -238,8 +238,8 @@ function drawStealthMeter() {
   else if (STL.sus > 0.12) { word = STL.susA.inspectT > 0 ? 'INVESTIGATING' : 'SUSPICIOUS'; col = '#ffd23c'; }
   else { word = sneakOn(p) ? 'SNEAKING' : p.proneT > 0 ? 'HIDDEN' : 'UNSEEN'; col = '#9fd8ff'; }
   const vis = clamp(STL.sight / 380, 0.3, 1.2); // how open the eye is: your visibility right now
-  const cx = VW / 2, cy = VH - 24; // bottom centre, below the edge-marker frame
-  ctx.save();
+  const cx = 0, cy = -24, K = typeof hudK === 'function' ? hudK() : 1; // bottom centre, at the HUD size
+  ctx.save(); ctx.translate(VW / 2, VH); ctx.scale(K, K);
   ctx.globalAlpha = STL.hunt > 0 || STL.sus > 0.12 || sneakOn(p) ? 0.95 : 0.55;
   ctx.fillStyle = 'rgba(10,12,16,.62)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - 97, cy - 13, 194, 30, 5) : ctx.rect(cx - 97, cy - 13, 194, 30); ctx.fill();
   // eye

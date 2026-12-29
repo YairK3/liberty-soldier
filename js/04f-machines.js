@@ -233,14 +233,13 @@ function machHitFx(a, kx, ky) {
   sparkHit(x, y, -kx, -ky, 4, 'a');
   if (Math.random() < 0.4) ichor(x, y, kx, ky, 2, '#1c1a18', 120); // oil
 }
-function machDeath(a, kx, ky) {
+function machDeath(a, kx, ky, dmg, quiet, pen, kind) {
   const big = a.d.hvy;
   for (let i = 0; i < (big ? 18 : 8); i++) { const an = Math.random() * TAU, sp = rand(60, 220); const q = part(a.x, a.y, Math.cos(an) * sp, Math.sin(an) * sp, rand(0.8, 1.4), rand(1.4, 2.6), i % 3 ? '#4f565d' : '#9aa4ae', 0.97); q.kind = 1; q.h = 2; q.vh = rand(120, 300); } // scrap
   for (let i = 0; i < (big ? 14 : 7); i++) { const an = Math.random() * TAU, sp = rand(150, 420); const q = part(a.x, a.y, Math.cos(an) * sp, Math.sin(an) * sp, rand(0.2, 0.45), rand(1, 1.6), i % 2 ? '#ffd890' : '#ff6a40', 0.88); q.kind = 5; } // sparks
   ichor(a.x, a.y, kx || 1, ky, big ? 10 : 5, '#151311', 200);
   decal(a.x, a.y, a.r * 1.3, 'rgba(14,12,10,.45)', 1); // oil
-  const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; cd.big = !!a.big; corpseKick(cd, a, kx, ky); // wreck, stays 20 s
-  if (big) blastFx(a.x, a.y, a.big ? 90 : 46);
+  killBody(a, dmg, kx, ky, quiet, pen, kind); // how it goes down, the wreck (stays 20 s) and a heavy's core going up when it lands: 04n-kills
   if (a.big) { G.shake = Math.max(G.shake, 16); msg('Assessor Prime down!', '#ff5a48'); }
   AU.play('mdie', big ? 1 : 0, a.x, a.y);
 }
@@ -487,15 +486,16 @@ function drawMachine(a) {
     const g = ctx.createLinearGradient(a.x, a.y - h, a.x, a.y - h - 70); g.addColorStop(0, 'rgba(255,120,60,.8)'); g.addColorStop(1, 'rgba(255,60,40,0)');
     ctx.fillStyle = g; ctx.fillRect(a.x - R * 0.35, a.y - h - 70, R * 0.7, 70); ctx.globalCompositeOperation = go;
   }
-  const la = Math.atan2(LIGHT_Y, LIGHT_X) - a.ang, lx = Math.cos(la), ly = Math.sin(la), sc = s * vs * (1 + h / 600);
-  ctx.save(); ctx.translate(a.x, a.y - h); ctx.rotate(a.ang); ctx.scale(sc, sc); ctx.lineJoin = 'round';
-  const pm = paintMachBody(a, R, vs); // painted art (07g-paint-tithe)
+  const la = Math.atan2(LIGHT_Y, LIGHT_X) - a.ang, lx = Math.cos(la), ly = Math.sin(la), sc = s * vs * (1 + h / 600), J = bugJolt(a, R); // hit springs (04n-hits): the legs take a third, paintMachBody moves the hull on
+  ctx.save(); ctx.translate(a.x + J.x * 0.35, a.y + J.y * 0.35 - h - (a.d.fly ? J.z * 0.6 : 0)); ctx.rotate(a.ang); ctx.scale(sc, sc); ctx.lineJoin = 'round';
+  const pm = paintMachBody(a, R, vs, J, sc); // painted art (07g-paint-tithe)
   if (!pm) (MACH_BODY[t] || drawBailiffBody)(a, R, MP, lx, ly);
   const go = ctx.globalCompositeOperation;
   if (a.flash > 0 && !pm) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.7, a.flash * 9) + ')'; bE(ctx, 0, 0, R * 1.05, R * 0.85); ctx.fill(); ctx.globalCompositeOperation = go; }
   if (a.burn > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,30,' + (0.22 + 0.12 * Math.sin(G.t * 25 + a.leg * 7)) + ')'; bE(ctx, 0, 0, R * 1.05, R * 0.8); ctx.fill(); ctx.globalCompositeOperation = go; }
   else if (a.slow > 0) { ctx.fillStyle = 'rgba(140,220,80,.2)'; bE(ctx, 0, 0, R, R * 0.75); ctx.fill(); }
   ctx.restore();
+  if (a.dk) return; // dying: no bars or signs (04n-kills)
   if (a.calling > 0) { // signalling a drop: a red flare beam and a countdown bar
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,40,' + (0.25 + 0.2 * Math.sin(G.t * 20)) + ')'; ctx.fillRect(a.x - 2, a.y - 120, 4, 120); ctx.globalCompositeOperation = go;
     bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff5a48'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff5a48' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26);

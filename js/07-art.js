@@ -1288,15 +1288,16 @@ function bugJaws(a, R, open, dark) { // animated mandibles (and antennae on the 
 }
 /* sprite offsets from hitReact / the skitter bite (04-entities): a jolt back along the hit, a wobble while staggered, a
    rear-back and snap forward for the bite. Shared object, read at once. */
-const JOLT = { x: 0, y: 0, r: 0, sx: 1, sy: 1 };
+const JOLT = { x: 0, y: 0, z: 0, r: 0, sx: 1, sy: 1, f: 0, s: 0 }; // z up; f, s: the shove in the body's own frame, as a share of R (hitPose, 04n-hits)
 function bugJolt(a, R) {
-  const J = JOLT; J.x = J.y = J.r = 0; J.sx = J.sy = 1;
-  const big = (a.d && a.d.hvy) || a.type === 'brute' || a.type === 'charger' || a.type === 'titan';
-  if (a.jolt > 0) { const k = a.jolt / 0.09, m = R * (big ? 0.07 : 0.26) * k; J.x += a.jx * m; J.y += a.jy * m; J.sx = 1 - 0.08 * k; J.sy = 1 + 0.06 * k; }
-  if (a.stag > 0) J.r = Math.sin(G.t * 40) * 0.12;
+  if (a.dk) return a.dk; // dying: posed by killPose (04n-kills)
+  const J = JOLT; J.x = J.y = J.z = J.r = J.f = J.s = 0; J.sx = J.sy = 1;
+  hitPose(a, R, J);
+  if (a.stag > 0) J.r += Math.sin(G.t * 40) * 0.12 * Math.min(1, a.stag / 0.12);
   const c = Math.cos(a.ang), sn = Math.sin(a.ang);
   if (a.bite > 0) { const m = -R * 0.22 * (1 - a.bite / 0.16); J.x += c * m; J.y += sn * m; J.sy *= 1.06; }
   else if (a.lunge > 0) { const m = R * 0.45 * (a.lunge / 0.12); J.x += c * m; J.y += sn * m; J.sx *= 1.1; }
+  blaJolt(a, J, R); // ducking, rocking, scrambling up (04n-blast)
   return J;
 }
 function drawAlien(a) {
@@ -1367,7 +1368,7 @@ function drawAlienMarks(a, jo) {
     ctx.strokeStyle = 'rgba(110,150,190,.55)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, R * 1.4, -1, 1); ctx.stroke();
     ctx.strokeStyle = '#d6dee8'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
   }
-  if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
+  if (a.stun > 0 && !blaDown(a)) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
   if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max) bar(a.x, a.y - a.r - 14, 44, a.hp / a.max, '#ff6b4a');
   if (t === 'titan') {
     bar(a.x, a.y - a.r - 24, 140, a.hp / a.max, '#ffb21e');
@@ -1409,7 +1410,8 @@ function drawFlyer(a) {
   bugCheck();
   const ga0 = ctx.globalAlpha, t = 'flyer', R = a.r, h = a.h || 0, vs = BUG_VS[t], dive = a.state === 2;
   const s = (a.emerge > 0 ? clamp(1 - a.emerge / 0.5, 0.05, 1) : 1) * (1 + h / 260); // a little bigger the higher (closer) it is
-  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang); ctx.scale(s * vs, s * vs); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const jo = bugJolt(a, R);
+  ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y - jo.z * 0.6); ctx.rotate(a.ang + jo.r); ctx.scale(s * vs * jo.sx, s * vs * jo.sy); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const lf = bugLegFrame(t, R, 0); ctx.drawImage(lf, -lf.e * R * 0.7, -lf.e * R * 0.7, lf.e * 1.4 * R, lf.e * 1.4 * R); // legs tucked in flight
   const ph = G.t * (dive ? 14 : a.state === 1 ? 40 : 30) + a.leg * 7, fl = dive ? 0.45 : 0.3 + 0.7 * Math.abs(Math.cos(ph)); // diving: wings swept back
   for (let ghost = 1; ghost >= 0; ghost--) { // a faint motion ghost of the last wingbeat, then the wings
@@ -1433,7 +1435,7 @@ function drawFlyer(a) {
   if (a.state === 1 && Math.sin(G.t * 40) > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,110,50,.35)'; bE(ctx, -R * 0.4, 0, R * 1.3, R * 0.6); ctx.fill(); ctx.globalCompositeOperation = go; } // screeching
   if (a.burn > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,30,' + (0.25 + 0.15 * Math.sin(G.t * 25 + a.leg * 7)) + ')'; bE(ctx, -R * 0.5, 0, R * 1.2, R * 0.6); ctx.fill(); ctx.globalCompositeOperation = go; }
   ctx.restore();
-  if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
+  if (a.stun > 0 && !blaDown(a)) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
   ctx.globalAlpha = ga0;
 }
 /* Undertone underground: a dirt mound that ripples along; swelling (about to burst) it grows, cracks and glows */
@@ -1490,11 +1492,12 @@ function bugCorpse(type, R) {
 }
 /* a corpse slides along its killing blow (corpseKick in 04-entities) and settles: pure in age, so nothing to update */
 function drawCorpse(d) {
+  if (killDraw(d)) return; // still going down (04n-kills)
   if (P25.on && sw25Hook(sw25Corpse, d, v25Z(d))) return; // 2.5D view (07q-swarm25)
   if (V25.on && ti25WreckHook(d)) return; // Tithe wrecks (07s-tithe25)
   if (d.body) { drawBody25(d); return; } // thrown bodies on maps with heights (04k)
   if (!d.vx && !d.vy) { drawCorpse0(d); return; }
-  const f = (1 - Math.exp(-9 * Math.min(G.t - d.t0, 1))) / 9, r0 = d.rot;
+  const f = killSlide(d), r0 = d.rot;
   d.rot = r0 + d.spin * f; ctx.save(); ctx.translate(d.vx * f, d.vy * f);
   drawCorpse0(d);
   ctx.restore(); d.rot = r0;
@@ -1852,7 +1855,7 @@ function drawTerminal(t) {
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.font = 'bold 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(t.label, x - 10, y + 37);
   ctx.fillStyle = '#e8ecf1'; ctx.fillText(t.label, x - 11, y + 36);
   if (t.done) drawBeam(x + 12, y - 10, '120,255,170', 0.35); // data beam
-  else if (t.inside && !t.unlocked && !G.termPanel) { ctx.fillStyle = '#ffd23c'; ctx.font = 'bold 14px "Barlow Condensed", sans-serif'; ctx.fillText(usePrompt() + ' ACTIVATE UPLINK', x, y - P - 12); }
+  else if (t.inside && !t.unlocked && !G.termPanel) { wLabel(usePrompt() + ' ACTIVATE UPLINK', x, y - P - 12, '#ffd23c'); }
 }
 /* extraction: hexagonal landing pad with hazard edges, 4 floodlights and a terminal at the edge */
 function drawExtractPad(e, on) {
@@ -1871,7 +1874,7 @@ function drawExtractPad(e, on) {
   ctx.fillStyle = '#0c0f12'; ctx.fillRect(tm.x - 9, tm.y - 7, 18, 10);
   ctx.fillStyle = on ? (Math.sin(G.t * 4) > 0 ? '#ffd23c' : '#9a7a20') : '#3a3a30'; ctx.fillRect(tm.x - 8, tm.y - 6, 16, 8);
   ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(tm.x - 8, tm.y - 6, 16, 1);
-  if (on && G.extractT < 0 && !G.shuttle) { ctx.fillStyle = '#ffd23c'; ctx.font = 'bold 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('CALL EXTRACTION HERE', tm.x, tm.y - 16); }
+  if (on && G.extractT < 0 && !G.shuttle) { wLabel('CALL EXTRACTION HERE', tm.x, tm.y - 16, '#ffd23c'); }
 }
 /* the Heron dropship: shadow sweeps in, then the ship with engine glows; the ramp drops when it has landed */
 function drawHeron(s) {
@@ -1987,7 +1990,7 @@ function drawTower(t) {
   ctx.fillStyle = 'rgba(255,230,160,.8)'; ctx.beginPath(); ctx.arc(t.x + 10, t.y - 46, 3.5, 0, TAU); ctx.fill();
   if (t.flash > 0) t.flash -= 1 / 60;
   if (t.hp < t.max) bar(t.x, t.y - 66, 70, t.hp / t.max, '#ff9a3a');
-  ctx.fillStyle = '#ff9a3a'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SPORE TOWER', t.x, t.y - 74);
+  wLabel('SPORE TOWER', t.x, t.y - 74, '#ff9a3a');
 }
 function drawSamples(w, vis) {
   for (const sm of w.samples) {
@@ -2003,7 +2006,7 @@ function drawSamples(w, vis) {
     paintSampleDrop(sd);
     const pu = 0.5 + 0.5 * Math.sin(G.t * 6);
     ctx.strokeStyle = 'rgba(125,255,138,' + (0.4 + 0.5 * pu) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sd.x, sd.y, 18 + pu * 4, 0, TAU); ctx.stroke();
-    ctx.fillStyle = '#7dff8a'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('SAMPLES', sd.x, sd.y - 26);
+    wLabel('SAMPLES', sd.x, sd.y - 26, '#7dff8a');
   }
   const p = G.player;
   for (const c of w.caches) { // supply caches: olive crate with a yellow stripe; E opens it
@@ -2028,7 +2031,7 @@ function drawSamples(w, vis) {
     if (!paintObj('blackbox', bb.x, bb.y, 28, 22)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bb.x - 8, bb.y - 4, 20, 14);
     ctx.fillStyle = '#16181b'; ctx.fillRect(bb.x - 10, bb.y - 7, 20, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(bb.x - 10, bb.y - 1, 20, 2); }
     ctx.fillStyle = Math.sin(G.t * 5) > 0 ? '#ff3a2a' : '#5a1410'; ctx.beginPath(); ctx.arc(bb.x + 6, bb.y - 4, 1.8, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ffd23c'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BLACK BOX', bb.x, bb.y - 14);
+    wLabel('BLACK BOX', bb.x, bb.y - 14, '#ffd23c');
   }
 }
 function drawBreaches(vis) {

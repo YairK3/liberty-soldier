@@ -103,18 +103,17 @@ function lockFire(p, w, d, dt, held) {
     if (p.reloadT <= 0) { w.ammo = d.mag; w.mags--; p.reloadT = 0; }
     return;
   }
-  const trig = mouse.down && !mouse.consumed && !(held && !d.oneHand);
+  const trig = gunTrig() && !(held && !d.oneHand);
   if (!trig || G.menu.ready || G.menu.open || p.sprint || p.fireT > 0) return;
   if (w.ammo > 0) {
     w.ammo--; p.fireT = d.rate;
     launchMissile(p, d, locked ? L.t : null);
     L.t = null; L.k = 0;
-    G.shake = Math.max(G.shake, 5); G.kick.x -= Math.cos(p.ang) * d.recoil; G.kick.y -= Math.sin(p.ang) * d.recoil; G.bloom = Math.min(14, G.bloom + d.recoil * 0.9);
-    p.vx -= Math.cos(p.ang) * 120; p.vy -= Math.sin(p.ang) * 120;
+    gunKick(p, w); // 04n-gun
     G.noise = Math.max(G.noise || 0, 520 * (hasModule('scramblers', 3) ? 0.7 : 1));
     if (w.ammo === 0 && w.mags > 0) startReload();
   } else if (w.mags > 0) startReload();
-  else { AU.play('empty'); p.fireT = 0.3; const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(pw.ammo + pw.mags > 0 ? 0 : 2); }
+  else { AU.play('empty'); gunDry(); p.fireT = 0.3; const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(pw.ammo + pw.mags > 0 ? 0 : 2); }
 }
 function launchMissile(p, d, tgt) {
   const mx = p.x + Math.cos(p.ang) * 20, my = p.y + Math.sin(p.ang) * 20, blast = { r: d.blast.r, dmg: d.blast.dmg };
@@ -182,7 +181,7 @@ function fireLance(b) {
 function arsHeavyHit(a, dmg, kx, ky) {
   if (a.shp > 0) { damageAlien(a, dmg, kx, ky, false, 6); if (a.shp > 0) return; dmg *= 0.8; }
   const hk = damageAlien(a, dmg, kx, ky, false, 6);
-  if (!G.ally) { G.hitMark.t = 0.18; G.hitMark.kill = a.hp <= 0; G.hitMark.kind = hk || 'hit'; }
+  if (!G.ally) aimHit(a, hk || 'hit');
 }
 
 /* ---------- the Stormrod pylon ---------- */
@@ -238,7 +237,7 @@ function updateArsenal(dt) {
     t.life -= dt; t.zapT = Math.max(0, t.zapT - dt);
     if (t.deploy > 0) { t.deploy -= dt; continue; }
     if (t.life <= 0) { G.blastSrc = 'your arc tower'; explode(t.x, t.y, 40, 60, false, true); G.blastSrc = null; msg('Stormrod offline', '#9fb6c8'); ARS.towers.splice(i, 1); continue; }
-    if (!t.warned && t.life < 5) { t.warned = true; AU.play('beep', 1, t.x, t.y); }
+    if (!t.warned && t.life < 5) { t.warned = true; AU.play('turretlow', 1, t.x, t.y); }
     if (Math.random() < dt * 6) part(t.x + rand(-4, 4), t.y - 26 + rand(-4, 4), rand(-40, 40), rand(-40, 40), 0.15, 1.5, '#cff4ff', 0.85);
     t.fireT -= dt;
     if (t.fireT <= 0) { const r = towerZap(t); t.fireT = r ? D.rate * (hasModule('robotics', 3) ? 0.77 : 1) : 0.2; if (r) t.zapT = 0.18; }
