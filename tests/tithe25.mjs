@@ -7,7 +7,8 @@ const run = async renderer => {
   await page.goto(fx.url + '?' + renderer + '&view=25d'); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
   const r = await page.evaluate(async () => {
     Math.random = mulberry32(5); SAVE.difficulty = 1; SAVE.tutDone = SAVE.diffSet = true; G.wantTut = false; window.__faction = 'tithe'; window.__colossus = 'off'; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
-    startMission(2); G.started = true; G.state = 'play'; G.intro = null; G.tut = null; AQ.auto = false; await paintLoadAll(paintBiomeOf(G.world), null, 110000);
+    startMission(4); // from mission 3 on the Tithe send all five units
+    G.started = true; G.state = 'play'; G.intro = null; G.tut = null; AQ.auto = false; await paintLoadAll(paintBiomeOf(G.world), null, 110000);
     const p = G.player, w = G.world, out = { fails: [], files: PAINT_SETS.find(s => s.name === 'tithe').files() }, ok = (c, m) => { if (!c) out.fails.push(m); };
     Object.assign(p, { x: w.start.x, y: w.start.y, dropT: 0, climbT: 0, reinforce: 0, hp: 1e9 });
     let cells = null; const cell = pl25Cell; pl25Cell = (n, i, ...q) => { const r = cell(n, i, ...q); if (cells) { cells.add((PL25.shade ? 's:' : '') + n); const A = PL25.at[n]; if (!A || !A.cells[i]) out.fails.push('no cell ' + i + ' in ' + n); } return r; };

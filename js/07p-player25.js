@@ -34,7 +34,7 @@ function pl25Add(set, man) { // one set's layouts
    objectives and places on this map. Anything missed here still loads the first time it is drawn (pl25Ok), with the old art until then. */
 function pl25Files(biome, w) {
   if (!PL25.on) return []; const lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, wt = PL25_WT[armour().wt] || 'm', use = pl25Use(w || G.world, wt), out = [];
-  for (const name in PL25.at) { const A = PL25.at[name]; if (A.cut || (SPECIALS[A.set] && !specialOn(w || G.world, A.set)) || (PL25.only[A.set] ? PL25.only[A.set] !== (w || G.world).faction : !use(name))) continue;
+  for (const name in PL25.at) { const A = PL25.at[name]; if (A.cut || (SPECIALS[A.set] && !specialOn(w || G.world, A.set)) || (PL25.only[A.set] ? PL25.only[A.set] !== (w || G.world).faction : !use(name)) || ((w || G.world).level < 3 && /^ti-(levy|lien)/.test(name))) continue; // machType: from mission 3
     for (const l in A.f) if (lit || (l !== 'n' && l !== 'h')) out.push(A.f[l]); }
   return out;
 }

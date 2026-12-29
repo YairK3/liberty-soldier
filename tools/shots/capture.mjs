@@ -3,13 +3,16 @@
 // real-time loop stopped, so the same scene gives the same picture before and after a change.
 // `root=` points at another checkout (for example a baseline worktree). The pictures come from the WebGL renderer; `renderer=2d`
 // takes them with the Canvas 2D one. `view=25d` turns the tilted camera on (docs/25d.md).
+// `pack=1` packs the painted sheets to BC7 (js/08y-texpack.js; off by default on a software renderer) and waits for that before the last frame.
 // `scenes=file.json` adds or overrides scenes ({ "name": { level, hour, at, pack, ... } }); `list=1` prints the names.
+// `passes=1` also prints the render passes, fill and target memory of one more frame (tools/perf/passes.mjs); w=1440 h=900 dsf=2 is a MacBook.
 // Scene fields: level, hour, weather (fog|blizzard|ashstorm|duststorm), gust, faction ('tithe'), at (start|nest|uplink|extract),
-// pack (mixed|heavy|guards|few|tithe), fight (seconds of simulated firefight), lineup ([unit types]), vehicles, zoom,
+// blast (an explosion every so many steps of the fight), pack (mixed|heavy|guards|few|tithe), fight (seconds of simulated firefight), lineup ([unit types]), vehicles, zoom,
 // x/y (camera offset in world units from the `at` spot).
 import { mkdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { game } from '../../tests/harness.mjs';
+import { passesInit, passesFrame } from '../perf/passes.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(s => s.startsWith(k + '=')); return a ? a.slice(k.length + 1) : d; };
@@ -17,7 +20,7 @@ const plain = args.filter(s => !s.includes('='));
 const out = resolve(plain[0] || '/tmp/shots');
 const only = plain[1] ? plain[1].split(',') : null;
 const W = +opt('w', 1600), H = +opt('h', 900), DSF = +opt('dsf', 1), HUD = opt('hud', '0') === '1';
-const root = opt('root', null);
+const root = opt('root', null), PASSES = opt('passes', '0') === '1';
 
 /* level -> biome: 1 hive, 2 ash, 3 frost, then it repeats. `at` picks the camera spot. */
 const SCENES = {
@@ -31,6 +34,7 @@ const SCENES = {
   'ash-storm':      { level: 2, hour: 16, weather: 'ashstorm', gust: 1, at: 'start', pack: 'mixed', fight: 0.5 },
   'ash-nest':       { level: 2, hour: 20, at: 'nest', pack: 'guards' },
   'ash5-day':       { level: 5, hour: 14, at: 'start', pack: 'heavy', fight: 0.6 },   // the 2.5D planet: ash, Swarm
+  'ash5-blasts':    { level: 5, hour: 18.6, at: 'start', pack: 'heavy', fight: 0.9, blast: 9 },
   'ash5-nest':      { level: 5, hour: 11, at: 'nest', pack: 'guards' },
   'ash5-units':     { level: 5, hour: 12, at: 'start', lineup: ['titan', 'brute', 'charger', 'skitter'], zoom: 1.25 },
   'frost-day':      { level: 3, hour: 12, at: 'start', pack: 'mixed', fight: 0.6 },
@@ -53,11 +57,11 @@ if (opt('scenes')) Object.assign(SCENES, JSON.parse(await readFile(resolve(opt('
 if (opt('list')) { console.log(Object.keys(SCENES).join('\n')); process.exit(0); }
 await mkdir(out, { recursive: true });
 const fx = await game({ freeze: true, seed: 47, viewport: { width: W, height: H }, ...(root ? { root: resolve(root) } : {}),
-  init: () => { localStorage.setItem('liberty.guide.seen', '1'); } });
+  init: PASSES ? `localStorage.setItem('liberty.guide.seen', '1'); (${passesInit})();` : () => { localStorage.setItem('liberty.guide.seen', '1'); } });
 const page = fx.page;
 // a second context only if a device scale factor other than 1 is asked for
 let shotPage = page;
-const QUERY = (opt('renderer', 'gl') === '2d' ? '?canvas2d' : '?webgl') + '&view=' + opt('view', 'top');
+const QUERY = (opt('renderer', 'gl') === '2d' ? '?canvas2d' : '?webgl') + '&view=' + opt('view', 'top') + (opt('pack') ? '&texpack' : '');
 if (DSF === 1) { await page.goto(fx.url + QUERY); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 }); }
 if (DSF !== 1) {
   const ctx2 = await fx.browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DSF });
@@ -68,6 +72,7 @@ if (DSF !== 1) {
     const raf = requestAnimationFrame.bind(window);
     window.requestAnimationFrame = fn => fn.name === 'frame' || fn.name === 'capped' || (typeof nextFrame !== 'undefined' && fn === nextFrame) ? 0 : raf(fn);
   });
+  if (PASSES) await ctx2.addInitScript(passesInit);
   shotPage = await ctx2.newPage();
   shotPage.on('pageerror', e => { fx.errors.push(e.stack || e.message); console.error(e); });
   await shotPage.goto(fx.url + QUERY);
@@ -130,7 +135,7 @@ for (const [name, sc] of Object.entries(SCENES)) {
     G.cam.x = p.x; G.cam.y = p.y;
     buildAlienGrid();
     const steps = Math.round((sc.fight || 0) / STEP);
-    for (let i = 0; i < steps; i++) { p.hp = 1e9; if (i > steps - 14) mouse.down = true; simulationStep(); G.cam.x = lerp(G.cam.x, p.x + 40, 0.1); G.cam.y = lerp(G.cam.y, p.y - 10, 0.1); if (G.state !== 'play') break; }
+    for (let i = 0; i < steps; i++) { p.hp = 1e9; if (i > steps - 14) mouse.down = true; if (sc.blast && i % sc.blast === 0) { const a = Math.random() * 6.28, r = 120 + Math.random() * 200; explode(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 80, 0, true); p.ragT = 0; } simulationStep(); G.cam.x = lerp(G.cam.x, p.x + 40, 0.1); G.cam.y = lerp(G.cam.y, p.y - 10, 0.1); if (G.state !== 'play') break; }
     mouse.down = false;
     if (!sc.fight) { for (let i = 0; i < 20; i++) { updateEffects(STEP); G.t += STEP; if (typeof updateEnv === 'function') updateEnv(STEP); } }
     G.shake = 0; G.kick.x = G.kick.y = 0; G.stop = 0; p.hurtT = 0;
@@ -138,6 +143,7 @@ for (const [name, sc] of Object.entries(SCENES)) {
     if (sc.lineup && sc.lineup.length) { const tot = sc.lineup.reduce((s, t) => s + (ALIENS[t] ? ALIENS[t].r : 14) * 3.4 + 26, 0); z = Math.min(z, VW / BASE_SCALE / (tot + 60)); }
     const frames = 14;
     for (let i = 0; i < frames; i++) {
+      if (i === frames - 1 && typeof GLX !== 'undefined' && GLX.packWait) while (GLX.packWait()) await new Promise(r => setTimeout(r, 50));
       G.zoom = z; SCALE = BASE_SCALE * G.zoom;
       if (sc.lineup || sc.vehicles) { G.cam.x = p.x; G.cam.y = p.y - (sc.zoom > 3 ? 0 : 55); }
       AQ.deadline = performance.now() + 1e7;
@@ -148,8 +154,9 @@ for (const [name, sc] of Object.entries(SCENES)) {
     return { p: [p.x | 0, p.y | 0], cam: [G.cam.x | 0, G.cam.y | 0], scale: SCALE, state: G.state, map: [w.W, w.H], bugs: G.aliens.length, hp: p.hp, dead: p.dead };
   }, { sc, hud: HUD });
   if (opt('debug')) console.log(dbg);
-  await shotPage.screenshot({ path: join(out, name + '.png') });
+  await shotPage.screenshot({ path: join(out, name + '.png'), timeout: 180000 });
   console.log(name, ((Date.now() - t0) / 1000).toFixed(1) + 's');
+  if (PASSES) { const r = await shotPage.evaluate(passesFrame); console.log('  ' + r.rows.join('\n  ') + '\n  ' + JSON.stringify(r.sum) + '\n  targets MB: ' + r.mem); }
 }
 if (fx.errors.length) console.error('PAGE ERRORS:\n' + fx.errors.join('\n'));
 await fx.browser.close();
