@@ -110,6 +110,7 @@ function melStrike(p) {
   if (G.tut && MEL_LIST.some(a => a.tut)) G.tut.melee = (G.tut.melee || 0) + 1; // the tutorial's melee step wants a hit on its target
   let dmg = heavy ? H.dmg : run ? m.dmg * 1.25 : m.dmg, two = null, tdN = 0, back = 0;
   if (!heavy && !run) for (const a of MEL_LIST) if (a.aggro && melLight(a) && (a.stag > 0 || a.stun > 0) && a.hp > dmg && a.hp <= dmg * 2 && !(a.shp > 0)) { two = a; break; } // reeling and one blow short: both blows in one
+  STATS.by = 'melee';
   for (const a of MEL_LIST) { // act after the NEAR loop
     if (tryTakedown(a, p)) { tdN++; continue; } // an unaware bug: silent takedown (04i-stealth)
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1, light = melLight(a), plate = a.front != null || a.d.front != null || a.d.back != null;
@@ -124,6 +125,7 @@ function melStrike(p) {
     if (m.hit) m.hit(a, p, mk); // gear packs (02c)
     if (MEL.nh < 8) { const h = MEL.hits[MEL.nh++]; h.x = a.x - dx / d * a.r * 0.7; h.y = a.y - dy / d * a.r * 0.7; h.dx = dx / d * 0.6 + sx; h.dy = dy / d * 0.6 + sy; h.r = a.r; h.mach = !!a.d.mach; h.dead = a.hp <= 0; h.kind = mk || ''; }
   }
+  STATS.by = null;
   if (two) { p.meleeT = m.cd * 2; MEL.linkT = -9; MEL.kind = 'heavy'; MEL.an = MEL_ANIM[MEL.fist ? 'hook' : 'heavy']; p.swing = MEL.an.t; }
   if (tdN && tdN === nh) { MEL.linkT = -9; return; } // a clean takedown makes no other sound
   if (back && p.diveT <= 0 && p.jumpT <= 0) { p.vx -= ax * 240; p.vy -= ay * 240; } // about 15 units, through the normal movement (rocks and cliffs stop it)

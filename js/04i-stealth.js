@@ -238,8 +238,8 @@ function drawStealthMeter() {
   else if (STL.sus > 0.12) { word = STL.susA.inspectT > 0 ? 'INVESTIGATING' : 'SUSPICIOUS'; col = '#ffd23c'; }
   else { word = sneakOn(p) ? 'SNEAKING' : p.proneT > 0 ? 'HIDDEN' : 'UNSEEN'; col = '#9fd8ff'; }
   const vis = clamp(STL.sight / 380, 0.3, 1.2); // how open the eye is: your visibility right now
-  const cx = VW / 2, cy = VH - 24; // bottom centre, below the edge-marker frame
-  ctx.save();
+  const cx = 0, cy = -24, K = typeof hudK === 'function' ? hudK() : 1; // bottom centre, at the HUD size
+  ctx.save(); ctx.translate(VW / 2, VH); ctx.scale(K, K);
   ctx.globalAlpha = STL.hunt > 0 || STL.sus > 0.12 || sneakOn(p) ? 0.95 : 0.55;
   ctx.fillStyle = 'rgba(10,12,16,.62)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - 97, cy - 13, 194, 30, 5) : ctx.rect(cx - 97, cy - 13, 194, 30); ctx.fill();
   // eye
