@@ -61,6 +61,7 @@ function genPoi(w, level) {
     for (let i = 0; i < 1200; i++) {
       const x = 320 + rnd() * (W - 640), y = 320 + rnd() * (H - 640), f = i < 300 ? 1 : i < 600 ? 0.75 : i < 900 ? 0.55 : 0.4; // late tries relax the spacing
       const ds = d2(x, y, w.start.x, w.start.y);
+      if (arenaIn(w, x, y, 190)) continue; // 06f: the boss arena
       if (k === 'mast' ? ds < (RADAR_NEAR[0] * f) ** 2 || ds > (RADAR_NEAR[1] / f) ** 2 : ds < (950 * f) ** 2) continue;
       if (keys.some(q => d2(x, y, q.x, q.y) < (460 * f) ** 2) || w.caches.some(c => d2(x, y, c.x, c.y) < 220 * 220)) continue;
       if (w.pois.some(q => d2(x, y, q.x, q.y) < (1150 * f) ** 2) || !clear(x, y, f < 0.5 ? 75 : 95)) continue;
