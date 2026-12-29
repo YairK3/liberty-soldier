@@ -350,9 +350,13 @@ function mapPlan() {
   const w = G.world, p = G.player, L = MAPS.list, need = []; let relay = null, run = null;
   for (let i = 0; i < MAPS.n; i++) { const m = L[i]; if (m.st !== 'open' || !m.req || G.phase !== 'obj') continue; if (m.go) run = m; if (m.kd === 'gen' && m.icon === 'relay' && w.gen && !w.gen.active) { relay = m; continue; } need.push(m); }
   const pad = L.slice(0, MAPS.n).find(m => m.sh === 'ring'), held = carrying(), at = p.dead && p.deadX != null ? { x: p.dropT > 0 ? p.x : p.deadX, y: p.dropT > 0 ? p.y : p.deadY } : p;
-  let o = mapOrder(at, pad, run ? need.filter(m => m !== run) : need, MAPS.order[0]);
-  if (relay) { if (held && w.cells && w.cells.includes(held)) o.unshift(relay); else { let i = -1; o.forEach((m, j) => { if (m.kd === 'cell') i = j; }); o.splice(i + 1, 0, relay); } } // cores first, then the relay
-  if (run) o.unshift(run); // finish what is under way
+  const T = MRK.w === w && MRK.prim && MRK.prim.live ? MRK.prim : null; let first = null, fd = 90 * 90; // the target the edge marker and compass show now: the map starts with the same one
+  if (T && T.kind === 'wp') { for (let i = 0; i < MAPS.n; i++) if (L[i].sh === 'wp') first = L[i]; }
+  else if (T) for (const m of need.concat(relay || [])) { const d = d2(m.x, m.y, T.tx, T.ty); if (d < fd) { fd = d; first = m; } }
+  if (first === relay) first = null; if (first) run = first;
+  let o = mapOrder(run || at, pad, run ? need.filter(m => m !== run) : need, MAPS.order[0]);
+  if (relay) { if (held && w.cells && w.cells.includes(held)) { o.unshift(relay); if (run && run.sh !== 'wp') { o.splice(1, 0, run); run = null; } } else { let i = -1; o.forEach((m, j) => { if (m.kd === 'cell') i = j; }); o.splice(i + 1, 0, relay); } } // cores first, then the relay
+  if (run) o.unshift(run); // finish what is under way, or go where the marker points
   if (held && held === w.blackbox) o.unshift(pad); else o.push(pad);
   MAPS.order = o.map((m, i) => ({ x: m.x, y: m.y, name: m.name, col: m.col, sh: m.sh, st: m.st, icon: m.icon, req: m.req, tag: m.tag, sub: m.sub, go: m.go, n: i + 1, pad: m === pad }));
   const F = MAPS.field = mapField(w, at.x, at.y); MAPS.path = mapWalk(F, MAPS.order[0].x, MAPS.order[0].y); MAPS.planT = 1.2;
@@ -371,7 +375,7 @@ const mapM = d => Math.round(d / 10) + ' m';
 function mapLayout() {
   let K = clamp(typeof hudK === 'function' ? hudK() : SAVE.controls.hud / 100, 0.9, 1.35); K = Math.max(0.86, Math.min(K * clamp(Math.min(VW / 1440, VH / 900), 0.92, 1.3), VH / 640));
   const col = VW > VH + 200 ? 264 * K : 0; MAPS.K = K; MAPS.colW = col;
-  MAPS.M = Math.floor(Math.min(VW - 70 - (col ? col + 20 * K : 0), VH - 92 * K)); MAPS.ox = Math.round((VW - MAPS.M - (col ? col + 20 * K : 0)) / 2) + 6; MAPS.oy = Math.round((VH - MAPS.M) / 2 + 12 * K); MAPS.k = MAPS.M / G.world.W;
+  MAPS.M = Math.floor(Math.min(VW - (col ? 104 : 70) - (col ? col + 20 * K : 0), VH - 92 * K)); MAPS.ox = Math.max(col ? 94 : 0, Math.round((VW - MAPS.M - (col ? col + 20 * K : 0)) / 2) + 6); /* clear of the stratagem strip */ MAPS.oy = Math.round((VH - MAPS.M) / 2 + 12 * K); MAPS.k = MAPS.M / G.world.W;
 }
 function mapOverlay() {
   const w = G.world, p = G.player, d = Math.min(2, DPR || 1), W = Math.round(VW * d), H = Math.round(VH * d);
@@ -447,21 +451,21 @@ function mapColumn(c, x, y, W, H, K, live) {
     c.textAlign = 'right'; c.font = mapFont(14 * K, 600); c.fillStyle = '#e8edf2'; if (right) c.fillText(right, x1, my + 5 * K); yy += row;
   };
   const left = Math.max(0, missionLimit() - (G.clock || 0)), dist = m => mapM(Math.hypot(m.x - p.x, m.y - p.y));
+  const fake = MAPS.leg || (MAPS.leg = { st: 'open' }), icon = m => { if (m.sh !== 'wp') return m; fake.sh = 'gem'; fake.col = m.col; fake.icon = 'order'; fake.req = true; return fake; };
   // legend first in the reckoning: it keeps its room at the bottom
   const seen = new Map(), add = (key, m, t) => { if (!seen.has(key)) seen.set(key, [m, t]); };
   for (let i = 0; i < MAPS.n; i++) { const m = MAPS.list[i];
     if (m.st === 'unk') { const e = m.sh === 'tri'; add(e ? 'ue' : 'u', m, e ? 'Enemy site?' : 'Unknown site'); } else if (m.st === 'done') add('d', m, 'Done');
     else if (m.sh === 'dot') add(m.name, m, m.name); else if (m.sh === 'chev') add('lz', m, 'Landing zone'); else if (m.sh === 'tri') add('s', m, 'Enemy site'); }
-  const fake = MAPS.leg || (MAPS.leg = { st: 'open' });
   const L = [...seen.values()]; if (MAPS.list.slice(0, MAPS.n).some(m => m.warn)) L.push([null, 'No jets inside', 'aa']);
   if (w.h25 && w.h25.ramps.length) L.push([null, 'Ramp up', 'ramp']); if (w.h25 && w.h25.trenches.length) L.push([null, 'Trench', 'trench']); if (w.nests.some(n => !n.dead)) L.push([null, 'Enemy ground', 'hot']); L.push([null, 'Hunting you', 'red']); if (MAPB.n) L.push([null, 'Unaware', 'pale']);
   const lr = 19 * K, rows = Math.ceil(L.length / 2), legH = rows * lr + 36 * K + 26 * K, stop = bot - legH;
   head(G.phase === 'obj' ? 'SUGGESTED ORDER' : 'GET OUT', G.departed ? 'DESTROYER GONE' : fmtTime(Math.ceil(left)) + ' LEFT');
-  if (live) { const O = MAPS.order, room = Math.max(2, Math.floor((stop - yy - 30 * K) / row)); O.forEach((q, i) => { if (O.length > room && i >= room - 1 && !q.pad) return; line(q, (q.pad ? '' : q.n + '  ') + q.name, q.go ? 'UNDER WAY' : '', i === 0 && MAPS.path ? mapM(MAPS.path.len) : dist(q), i === 0 ? '#ffe9a8' : '#e8edf2'); if (i === 0) { c.fillStyle = 'rgba(255,224,122,.13)'; c.fillRect(x + 1, yy - row, W - 2, row); c.fillStyle = '#ffe07a'; c.fillRect(x, yy - row, 2.5, row); } }); }
+  if (live) { const O = MAPS.order, room = Math.max(2, Math.floor((stop - yy - 30 * K) / row)); O.forEach((q, i) => { if (O.length > room && i >= room - 1 && !q.pad) return; line(icon(q), (q.pad ? '' : q.n + '  ') + q.name, q.go && !q.pad ? 'UNDER WAY' : '', i === 0 && MAPS.path ? mapM(Math.max(MAPS.path.len, Math.hypot(q.x - p.x, q.y - p.y))) : dist(q), i === 0 ? '#ffe9a8' : '#e8edf2'); if (i === 0) { c.fillStyle = 'rgba(255,224,122,.13)'; c.fillRect(x + 1, yy - row, W - 2, row); c.fillStyle = '#ffe07a'; c.fillRect(x, yy - row, 2.5, row); } }); }
   // extras: things found that are worth a detour, nearest first
-  const ex = []; for (let i = 0; i < MAPS.n; i++) { const m = MAPS.list[i]; if (m.st === 'open' && (m.sh === 'gem' || m.sh === 'wp' || !m.req && (m.sh === 'circle' || m.sh === 'tri' || m.sh === 'diamond'))) ex.push(m); }
+  const ex = []; for (let i = 0; i < MAPS.n; i++) { const m = MAPS.list[i]; if (m.st === 'open' && (m.sh === 'gem' || m.sh === 'wp' && !(MAPS.order[0] && MAPS.order[0].sh === 'wp') || !m.req && (m.sh === 'circle' || m.sh === 'tri' || m.sh === 'diamond'))) ex.push(m); }
   ex.sort((a, b) => (b.sh === 'gem') - (a.sh === 'gem') || d2(a.x, a.y, p.x, p.y) - d2(b.x, b.y, p.x, p.y));
-  if (ex.length && stop - yy > 30 * K + row) { head('ON THE WAY'); for (const m of ex) { if (yy + row > stop) break; if (m.sh === 'wp') { fake.sh = 'gem'; fake.col = m.col; fake.icon = 'order'; fake.req = true; } line(m.sh === 'wp' ? fake : m, m.name, m.go && m.sh !== 'gem' ? 'UNDER WAY' : m.sub, dist(m), '#d5dde5'); } }
+  if (ex.length && stop - yy > 30 * K + row) { head('ON THE WAY'); for (const m of ex) { if (yy + row > stop) break; line(icon(m), m.name, m.go && m.sh !== 'gem' ? 'UNDER WAY' : m.sub, dist(m), '#d5dde5'); } }
   yy = stop; head('LEGEND');
   L.forEach(([m, t, kd], i) => {
     const lx = x0 + (i % 2) * (x1 - x0) / 2, ly = yy + ((i / 2) | 0) * lr + lr / 2, gx = lx + 8 * K;

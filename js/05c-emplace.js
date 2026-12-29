@@ -428,7 +428,7 @@ function drawPings() {
     ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#ff5a3c'; ctx.stroke();
     ctx.restore();
     ctx.globalAlpha = al; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.fillStyle = '#ffb4a0';
-    const lbl = Math.round(Math.hypot(a.x - p.x, a.y - p.y) / 10) + 'm'; ctx.strokeText(lbl, x, y - R - 6); ctx.fillText(lbl, x, y - R - 6);
+    const lbl = Math.round(Math.hypot(a.x - p.x, a.y - p.y) / 10) + ' m'; ctx.strokeText(lbl, x, y - R - 6); ctx.fillText(lbl, x, y - R - 6);
     ctx.globalAlpha = 1;
   }
   const wp = PING.wp;
@@ -441,7 +441,7 @@ function drawPings() {
       ctx.fillStyle = g; ctx.fillRect(x - 1.5, y - 70, 3, 70);
       ctx.save(); ctx.translate(x, y - 46); ctx.fillStyle = '#5affd2'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 2; miniDiamond(ctx, 0, 0, 7 + pop * 5); ctx.stroke(); ctx.fill(); ctx.restore();
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.fillStyle = '#c8fff0';
-      const lbl = Math.round(Math.hypot(wp.x - p.x, wp.y - p.y) / 10) + 'm'; ctx.strokeText(lbl, x, y - 58); ctx.fillText(lbl, x, y - 58);
+      if (!navWalled(x - 8, y - 60, x + 8, y - 50)) { const lbl = Math.round(Math.hypot(wp.x - p.x, wp.y - p.y) / 10) + ' m'; ctx.strokeText(lbl, x, y - 58); ctx.fillText(lbl, x, y - 58); } // under a panel the edge marker says it
       ctx.globalAlpha = 1;
     }
   }

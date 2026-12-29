@@ -2040,6 +2040,22 @@ try {
     check(r.loss && r.retry, 'a loss names the killer, shows only what happened and retries the same planet without touching the war or XP');
     check(r.win && r.next, 'a win names the next planet and its button goes there');
   }
+  { // maps (09c-maps): one plan with the markers, everything required in it, a way there that crosses nothing solid
+    const r = await page.evaluate(() => {
+      const o = {}, bad = []; let same = 0, n = 0;
+      for (const l of [1, 3, 4, 5, 8]) {
+        startMission(l); G.state = 'play'; G.intro = null; const p = G.player, w = G.world; p.dropT = 0; MRK.w = null; navRefresh(performance.now()); MAPS.a = 1; mapReady(); mapMarks(); mapPlan();
+        const O = MAPS.order, T = MRK.prim, need = MAPS.list.slice(0, MAPS.n).filter(m => m.req && m.st === 'open').length; n++;
+        if (T && Math.hypot(T.tx - O[0].x, T.ty - O[0].y) < 90) same++; else bad.push(l + ' ' + (T && T.name) + '/' + O[0].name);
+        if (O.length !== need + 1 || !O[O.length - 1].pad) bad.push(l + ' stops ' + O.length + '/' + need);
+        if (!MAPS.path) bad.push(l + ' no path'); else for (let i = 1; i < MAPS.path.length; i++) for (let k = 0; k <= 10; k++) { const x = lerp(MAPS.path[i - 1][0], MAPS.path[i][0], k / 10), y = lerp(MAPS.path[i - 1][1], MAPS.path[i][1], k / 10); if (w.rocks.some(q => d2(q.x, q.y, x, y) < (q.r * 0.8) ** 2)) { bad.push(l + ' through a rock'); k = 99; } }
+        if (!w.sabotage) { pingAt(w.extract.x, w.extract.y, null); navRefresh(performance.now()); mapMarks(); mapPlan(); if (MAPS.order[0].sh !== 'wp') bad.push(l + ' ping not first'); PING.wp = null; }
+      }
+      G.sampleDrops.push({ x: 900, y: 900, c: 3, r: 1 }); mapMarks(); o.drop = MAPS.list.slice(0, MAPS.n).some(m => m.sh === 'gem' && m.x === 900);
+      MAPS.a = 0; o.bad = bad; o.same = same === n; startMission(SAVE.level); G.state = 'menu'; return o;
+    });
+    check(r.same && !r.bad.length && r.drop, 'the tactical map starts with the target the markers show, lists every required stop, ends at the pad and walks round rocks ' + r.bad.join(' | '));
+  }
   { // markers (09c): what to go to, where the marker sits, what a label says
     const r = await page.evaluate(() => {
       const t = (kind, tier, dist) => ({ live: true, kind, tier, dist }), o = {};

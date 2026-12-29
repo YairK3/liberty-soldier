@@ -73,7 +73,7 @@ function navGather() {
   if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) navAdd('box', 'blackbox', w.blackbox.x, w.blackbox.y, '#ffd23c', 'BLACK BOX', w.blackbox.dropped ? 1 : 0, -1);
   for (const q of objPoints()) {
     const k = q[5]; let tier = k === 'wp' ? 2 : k === 'tag' ? 1 : q[4] > 2 || NAV_BUSY[k] ? 3 : q[4] > 1 ? 2 : 0, prog = -1, name = q[3];
-    if (k === 'gen') { name += ' ' + w.gen.cells + '/3'; if (c && w.cells.includes(c)) tier = 3; }
+    if (k === 'gen') { name += ' ' + w.gen.cells + '/3'; if (c && w.cells.includes(c)) tier = 3; else if (tier < 3 && w.cells.some(q => !q.delivered)) tier = 1; } // no core in hand: a core first
     else if (k === 'cell' && c) tier = 1;
     else if (k === 'camp' && w.camp.st === 'on') { tier = 3; prog = clamp(w.camp.kills / w.camp.need, 0, 1); }
     else if (k === 'circuit' && w.sabotage.active) prog = w.sabotage.hub.progress;
@@ -132,14 +132,14 @@ function navRockH(w, rk) {
 }
 
 /* ---------- where a marker goes ---------- */
-const NAV_PANELS = ['strat', 'wpn', 'mini', 'mission', 'objectives', 'compass', 'threatNote', 'msg', 'tut', 'term'];
+const NAV_PANELS = ['strat', 'wpn', 'mini', 'mission', 'objectives', 'compass', 'threatNote', 'center', 'banner', 'msg', 'tut', 'term'];
 function navRects(now) { // the HUD panels as walls, read a few times a second
   const R = MRK.rects; if (now < MRK.rectAt) return R; MRK.rectAt = now + 200; R.length = 0; MRK.top = 12;
   R.push({ left: VW / 2 - 97, right: VW / 2 + 97, top: VH - 37, bottom: VH + 50 }); // the stealth meter (04i, canvas)
   for (const id of NAV_PANELS) {
     const el = $(id), r = el && el.getBoundingClientRect(); if (!r || r.width < 4 || r.height < 4 || r.top > VH || r.left > VW) continue;
     if (id === 'compass') { MRK.top = r.bottom; R.push({ left: r.left, right: r.right, top: -50, bottom: r.bottom + (MRK.boss ? 48 : 34), mid: 1 }); } // with room for the alert line or the boss bar
-    else if (id === 'msg' || id === 'threatNote') R.push({ left: VW / 2 - Math.min(r.width / 2, 235), right: VW / 2 + Math.min(r.width / 2, 235), top: -50, bottom: r.bottom, mid: 1 });
+    else if (id === 'msg' || id === 'center' || id === 'banner') R.push({ left: VW / 2 - Math.min(r.width / 2, 235), right: VW / 2 + Math.min(r.width / 2, 235), top: -50, bottom: r.bottom, mid: 1 });
     else R.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
   }
   return R;
@@ -287,6 +287,8 @@ function drawWorldLabels(dt, k) {
     const act = !use && P.pre ? P.pre : P.act, wa = navWidth(act, f), wp = use && P.pre ? navWidth(P.pre, fs) + 9 * k : 0, wk = use ? Math.max(20 * k, navWidth(key, f) + 10 * k) + 7 * k : 0, w = wp + wk + wa + (use ? 16 : 14) * k, h = (use ? 28 : 20) * k, fr = q.f >= 0 ? q.f : P.f;
     let x = q.sx, y = q.sy - h * 0.6; if (use) { x = clamp(x, w / 2 + 10, VW - w / 2 - 10); y = clamp(y, MRK.top + h, VH - 60); }
     for (const r of MRK.rects) if (r.mid && x - w / 2 < r.right && x + w / 2 > r.left && y - h / 2 < r.bottom) y = r.bottom + h / 2 + 3; // below the compass and the messages
+      else if (!r.mid && x - w / 2 < r.right && x + w / 2 > r.left && y - h / 2 < r.bottom && y + h / 2 > r.top) x = r.left < VW / 2 ? r.right + w / 2 + 4 : r.left - w / 2 - 4; // beside a side panel, never cut off under it
+    if (!use && Math.abs(x - q.sx) > w / 2 + 12) continue; // the thing itself is under the panel
     let ok = false; for (let j = 0; j < 4 && !ok; j++) { ok = navHit(x - w / 2 - 3, y - h / 2 - 2, x + w / 2 + 3, y + h / 2 + 2) < 0; if (!ok) y -= h * 0.75; } if (!ok && !use) continue;
     navBox(x - w / 2 - 3, y - h / 2 - 2, x + w / 2 + 3, y + h / 2 + 2);
     ctx.globalAlpha = use || q.d < 260 ? 1 : 0.86; let L = x - w / 2; navPlate(L, y - h / 2, w, h, use ? '#ffb21e' : q.col, use ? 0.9 : 0.8); L += 8 * k; ctx.textAlign = 'left';
