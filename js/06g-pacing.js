@@ -28,7 +28,7 @@ const PACES = {
     say: 'Varga: "Small pack ahead. Take your time and pick them off."' },
   hunted:  { n: 3.4, lv: 0.15, rest: [26, 40], first: 35, waves: 1, tell: 3, nest: 0.7, call: 0.75, from: 'behind', how: 'walk', mix: ['hunter', 'hunter', 'skitter'], label: 'ON YOUR TRAIL',
     say: 'Varga: "They have your scent. Keep looking behind you."' },
-  swarm:   { n: 13, lv: 0.35, rest: [100, 130], first: 55, waves: 2, gap: 9, tell: 9, nest: 0.65, call: 0.7, from: 'any', how: 'drop', th: ['swarm', 'blades', 'choir'], mix: ['skitter'], label: 'SWARM', loud: true,
+  swarm:   { n: 16, lv: 0.35, rest: [100, 130], first: 55, waves: 2, gap: 9, tell: 9, nest: 0.65, call: 0.7, from: 'any', how: 'drop', th: ['swarm', 'blades', 'choir'], mix: ['skitter'], label: 'SWARM', loud: true,
     say: 'Varga: "Hear that? The whole colony is moving. Find a good spot, now!"' },
   ambush:  { n: 5.4, lv: 0.2, rest: [62, 92], first: 45, waves: 1, tell: 3.5, nest: 0.75, call: 0.8, from: 'ahead', how: 'lie', mix: ['hunter', 'spitter', 'skitter', 'hunter', 'skitter', 'spitter'], label: 'SOMETHING LIES AHEAD', soft: true,
     say: 'Varga: "Too quiet. If I wanted to jump you, I\'d do it up ahead."' },
@@ -145,7 +145,7 @@ function paceRest(k) {
 }
 
 /* ---------- where from ---------- */
-const paceView = () => Math.max(viewRight - viewLeft, viewBottom - viewTop) / 2;
+const paceView = () => Math.max(VW / 2 / SCALE, v25ViewY(VH / 2 / SCALE)) + 24; // half the longer side of the screen, in world units
 function paceDir(k) {
   const S = PACE, P = S.P, p = G.player, w = S.w, go = Math.hypot(S.hx, S.hy) > 60 ? Math.atan2(S.hy, S.hx) : p.ang;
   if (P.from === 'behind') return go + Math.PI + rand(-0.5, 0.5);
@@ -199,15 +199,15 @@ function paceSend(k) {
   }
   const dir = S.dirs[0];
   if (P.how === 'lie') {
-    const L = evtWave(p.x, p.y, n, { types: mix, dir, arc: 0.45, far: Math.max(640, paceView() + 120) }); if (!L.length) return false;
-    for (const a of L) { a.rally = null; a.wx = a.x; a.wy = a.y; a.ang = Math.atan2(p.y - a.y, p.x - a.x); a.lieT = 60; S.lie.push(a); } S.out.push(...L); return true;
+    const L = evtWave(p.x, p.y, n, { types: mix, dir, arc: 0.3, far: Math.max(640, paceView() + 120) }); if (!L.length) return false;
+    for (const a of L) { a.rally = null; a.wx = a.x; a.wy = a.y; a.ang = Math.atan2(p.y - a.y, p.x - a.x); a.lieT = 28; S.lie.push(a); } S.out.push(...L); return true;
   }
   const L = evtWave(p.x, p.y, n, { types: mix, dir, arc: 0.4, aggro: G.detected, far: Math.max(580, paceView() + 60) }); S.out.push(...L);
   if (!G.detected) for (const a of L) a.rally = { x: p.x, y: p.y }; // each its own copy: they come to look, not to kill
   if (k && L.length) S.tells.push({ a: dir, t: 2.5, at: 0, label: P.label, col: '#ff9a3a' });
   return L.length > 0;
 }
-/* the ambush: they lie still until one of them notices him; then all of them are on him. Missed or slipped past = they give up. */
+/* the ambush: they lie still until one of them notices him; then all of them are on him. He takes another way: they come looking; he sneaks off: they give up. */
 function paceLie(dt) {
   const L = PACE.lie; if (!L.length) return; const p = G.player;
   let hot = false, live = false, gone = true;
@@ -215,7 +215,8 @@ function paceLie(dt) {
   if (hot && live) {
     let n = 0; for (const a of L) if (a.hp > 0) { if (!a.aggro) { a.aggro = a.spotted = true; a.lastX = p.x; a.lastY = p.y; a.alertT = 0.8; a.unseen = 0; } n++; }
     if (n > 1) { msg('Ambush!', '#ff5a3c'); AU.play('alarm'); } L.length = 0;
-  } else if (!live || gone) L.length = 0;
+  } else if (!live) L.length = 0;
+  else if (gone) { if (!paceHidden()) for (const a of L) if (a.hp > 0) a.rally = { x: p.x, y: p.y }; L.length = 0; } // he took another way: they get up and come looking
 }
 /* leftovers: somebody the director sent who lost him and stands about far out of sight goes away again (no kill, no corpse) */
 function paceTidy() {
