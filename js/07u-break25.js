@@ -99,7 +99,7 @@ function brk25Break(w, B, rk, bx, by) {
   const sh = brk25Near(rk.x, rk.y, 260) && brk25Shards(q); if (sh) brk25Throw(w, B, rk, q, sh, sh.list.filter(s => !(s.lost <= q.st)), dx, dy, bt);
   brk25Spray(w, B, rk, 5 + ((rk.r / 5) | 0), dx, dy, bt, 1.2);
   const z = h25At(rk.x, rk.y), ice = q.n === 'fr-ice'; // the heap that is left where it stood, low enough to see over
-  for (let i = 0, n = 5 + ((rk.r / 7) | 0); i < n; i++) { const a = i * 2.4 + B.rnd(), e = Math.sqrt((i + 0.4) / n) * rk.r * 0.85, s = clamp(rk.r * brk25R(B, 0.13, 0.27), 3, 12) * (1.1 - 0.4 * i / n);
+  for (let i = 0, n = 8 + ((rk.r / 5) | 0); i < n; i++) { const a = i * 2.4 + B.rnd(), e = Math.sqrt((i + 0.4) / n) * rk.r * 0.85, s = clamp(rk.r * brk25R(B, 0.13, 0.27), 3, 12) * (1.1 - 0.4 * i / n);
     brk25Settle(w, B, { ...brk25Stone(w, B, s, ice), x: rk.x + Math.cos(a) * e, y: rk.y + Math.sin(a) * e, bt }); }
   void z; brk25Puff(w, B, rk.x, rk.y, rk.r, 9 + ((rk.r / 8) | 0));
   AU.play('meteorhit', 0, rk.x, rk.y); if (brk25Near(rk.x, rk.y, 0)) G.shake = Math.max(G.shake, Math.min(5, rk.r / 12));
@@ -252,7 +252,7 @@ function brk25Burst(w, B, o, n, z) { // a toadstool or a lump of resin goes to p
   const S = T25S[n], V = S.v[o.i], I = brk25Info(n, o.i), c = I ? I.col : [170, 150, 90], res = /resin/.test(n), q = o.k / S.u, lift = 1.5, H = o.h * o.k, near = fx25On() && brk25Near(o.x, o.y, 100);
   if (near) { if (!res) for (let i = 0; i < 9; i++) { const a = i * 2.4, v = brk25R(B, 10, 55), s = brk25R(B, 7, 13) * o.k, p = fx25Puff(o.x, o.y, H * brk25R(B, 0.5, 1), Math.cos(a) * v, Math.sin(a) * v, brk25R(B, 5, 40), brk25R(B, 1.6, 3.4), s, s * 2.6, Math.min(255, c[0] * lift + 30), Math.min(255, c[1] * lift + 30), Math.min(255, c[2] * lift + 20), 0.5); p.drag = 2; p.wind = 1; p.fin = 0.05; p.fout = 0.2; }
     for (let i = 0; i < 12; i++) { const a = B.rnd() * TAU, v = brk25R(B, 30, 130), p = fx25P(FX25_DROP, o.x, o.y, H * brk25R(B, 0.3, 0.9), Math.cos(a) * v, Math.sin(a) * v, brk25R(B, 40, 200), 2, brk25R(B, 1.4, 3), 1.2); p.r = c[0] * 1.1; p.g = c[1] * 1.1; p.b = c[2]; p.grav = 700; if (i < 4) p.splat = brk25R(B, 4, 8); } }
-  if (!res) brk25Add(w, B, { kind: 1, n, i: o.i, q, x: o.x, y: o.y, z, y0: Math.round(V[1] - H * 0.3 / q * V25.KZ), y1: S.c[1], ch: 0 });
+  if (!res) brk25Scar(B, 'spore', o.x, o.y, H * 0.75 + 14); void V; void q;
   brk25StaleTree(w, o, n);
 }
 function brk25Fall(w, B, f) { if (B.falls.length >= BRK25.FALLS) { f.th = 1.5; brk25Lay(w, B, f); return; } f.th = 0.03; f.nb = 0; const zt = h25At(f.x + f.dx * f.len, f.y + f.dy * f.len); f.end = clamp(Math.PI / 2 - Math.atan2(zt - f.z, f.len) - 0.05, 0.7, 2); B.falls.push(f); }
@@ -268,12 +268,14 @@ function brk25Tip(g, f) { // the frame of a sprite that leans by th along (dx, d
   g.transform(1 - x * x + x * x * c, (-x * y + x * y * c) * Y + x * s * Z, -s * x / Z, -(s * y * Y - c * Z) / Z, 0, 0);
 }
 function brk25Pic(g, o, a) { // one cut sprite in an upright frame at its foot
-  const S = T25S[o.n], V = S.v[o.i], cw = S.c[0], ch = S.c[1], sx = (o.i % S.cols) * cw, sy = ((o.i / S.cols) | 0) * ch, q = o.q, h = o.y1 - o.y0, dx = -V[0] * q, dy = (o.y0 - V[1]) * q; if (h <= 0) return;
-  if (a < 1) g.globalAlpha = a;
+  const S = T25S[o.n], V = S.v[o.i], cw = S.c[0], ch = S.c[1], sx = (o.i % S.cols) * cw, sy = ((o.i / S.cols) | 0) * ch, q = o.q, dx = -V[0] * q; if (o.y1 <= o.y0) return;
   const im = pimg(t25Im(o.n).c), ch1 = o.ch || 0; if (!im) return;
-  if (ch1 < 1) g.drawImage(im, sx, sy + o.y0, cw, h, dx, dy, cw * q, h * q);
-  if (ch1 > 0) { const c = brk25Charred(o.n, o.i); if (c) { const e = c.width / cw; g.globalAlpha = a * ch1; g.drawImage(c, 0, o.y0 * e, cw * e, h * e, dx, dy, cw * q, h * q); } }
-  g.globalAlpha = 1;
+  const cut = o.y0 > 0 || o.y1 < ch, y = o.y0 > 0 ? o.y0 : o.y1; // splintered where it broke, the same teeth on both halves
+  if (cut) { g.save(); g.beginPath(); const far = o.y0 > 0 ? ch + 9 : -9, N = 30, b = 7 / q; g.moveTo(-V[0] * q, (far - V[1]) * q); for (let i = 0; i <= N; i++) { const x = V[0] + (i - N / 2) / N * cw * 0.5, t = (t25Hash(i + o.i * 31, 5) - 0.5) * (i & 1 ? 2 : 0.7) * b * 0.8; if (!i) g.lineTo(-V[0] * q, (y - V[1]) * q); g.lineTo((x - V[0]) * q, (y + t - V[1]) * q); } g.lineTo((cw - V[0]) * q, (y - V[1]) * q); g.lineTo((cw - V[0]) * q, (far - V[1]) * q); g.closePath(); g.clip(); const m = Math.ceil(b); o = { ...o, y0: Math.max(0, o.y0 - (o.y0 > 0 ? m : 0)), y1: Math.min(ch, o.y1 + (o.y1 < ch ? m : 0)) }; }
+  const hh = o.y1 - o.y0, dy1 = (o.y0 - V[1]) * q; if (a < 1) g.globalAlpha = a;
+  if (ch1 < 1) g.drawImage(im, sx, sy + o.y0, cw, hh, dx, dy1, cw * q, hh * q);
+  if (ch1 > 0) { const c = brk25Charred(o.n, o.i); if (c) { const e = c.width / cw; g.globalAlpha = a * ch1; g.drawImage(c, 0, o.y0 * e, cw * e, hh * e, dx, dy1, cw * q, hh * q); } }
+  g.globalAlpha = 1; if (cut) g.restore();
 }
 function brk25Small(n, i, W) { const S = T25S[n], im = pimg(t25Im(n).c); if (!im) return null; const c = document.createElement('canvas'); c.width = W; c.height = Math.round(W * S.c[1] / S.c[0]); const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, (i % S.cols) * S.c[0], ((i / S.cols) | 0) * S.c[1], S.c[0], S.c[1], 0, 0, c.width, c.height); return c; }
 function brk25Charred(n, i) { // burnt black, most leaves gone
@@ -354,14 +356,17 @@ function brk25Crush(w, B) {
 /* ---------- scars ---------- */
 function brk25Scar(B, k, x, y, r) { addScar({ k: 25, b25: k, x, y, r, rot: B.rnd() * TAU, v: (B.rnd() * 3) | 0 }); }
 function brk25Mark(g, s) { // t25Scar
-  const c = brk25Patch(s.b25, s.v), R = s.r * 1.3; g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.globalAlpha = s.b25 === 'earth' ? 0.9 : s.b25 === 'melt' ? 0.88 : 0.72; g.drawImage(c, -R, -R, R * 2, R * 2); g.restore(); g.globalAlpha = 1;
+  const c = brk25Patch(s.b25, s.v), R = s.r * 1.3; g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.globalAlpha = s.b25 === 'earth' ? 0.9 : s.b25 === 'melt' ? 0.88 : s.b25 === 'spore' ? 0.8 : 0.85; g.drawImage(c, -R, -R, R * 2, R * 2); g.restore(); g.globalAlpha = 1;
 }
 function brk25Patch(k, v) { // earth: dark soil thrown out in rays; melt: snow gone, wet ground; char: burnt moss
-  const key = k + v; let c = BRK25.marks.get(key); if (c) return c; const N = 256; c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), I = g.createImageData(N, N), D = I.data, o = v * 37 + (k === 'melt' ? 200 : k === 'char' ? 400 : 0), sm = t25Sm;
+  const key = k + v; let c = BRK25.marks.get(key); if (c) return c; const N = 256; c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), I = g.createImageData(N, N), D = I.data, o = v * 37 + (k === 'melt' ? 200 : k === 'char' ? 400 : k === 'spore' ? 600 : 0), sm = t25Sm;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = (x + y * N) * 4, u = (x + 0.5) / N * 2 - 1, w = (y + 0.5) / N * 2 - 1, d = Math.hypot(u, w), a = Math.atan2(w, u), fine = t25Noise(x / 3 + o, y / 3), mid = t25Noise(x / 11 + o, y / 11 + 9), big = t25Noise(x / 34 + o, y / 34 + 5); let al, r, gr, b;
     if (k === 'earth') { const ca = Math.cos(a), sa = Math.sin(a), ray = t25Noise(ca * 7 + o, sa * 7 + 20) * 0.65 + t25Noise(ca * 19 + o, sa * 19 + 50) * 0.35, len = 0.42 + ray * 0.62, body = 1 - sm(len * 0.62, len, d + (mid - 0.5) * 0.12), clod = sm(0.58, 0.7, fine * 0.6 + mid * 0.5) * (1 - sm(len * 0.9, len * 1.25, d)); al = Math.max(body * (0.55 + 0.45 * sm(0.25, 0.5, fine + mid * 0.5)), clod * 0.85) * (1 - sm(0.9, 1, d)); const q = 0.75 + fine * 0.5; r = 52 * q; gr = 45 * q; b = 40 * q; }
     else if (k === 'melt') { const e = 0.66 + (big - 0.5) * 0.7 + (mid - 0.5) * 0.25; al = (1 - sm(e - 0.05, e + 0.09, d)) * (0.9 - 0.25 * sm(0.55, 0.8, mid)); const q = 0.7 + fine * 0.45, wet = sm(0.45, 0.7, big); r = 44 * q * (1 - wet * 0.35); gr = 43 * q * (1 - wet * 0.25); b = 42 * q; al *= 1 - sm(0.9, 1, d); }
-    else { const e = 0.6 + (big - 0.5) * 0.75 + (mid - 0.5) * 0.4; al = (1 - sm(e - 0.25, e + 0.2, d)) * (0.65 + 0.35 * mid + 0.2 * fine) * (1 - sm(0.88, 1, d)); const ash = sm(0.62, 0.82, mid + (fine - 0.5) * 0.4) * 0.6; r = 17 + ash * 62; gr = 14 + ash * 58; b = 11 + ash * 54; }
+    else if (k === 'spore') { const ca = Math.cos(a), sa = Math.sin(a), len = 0.45 + 0.6 * t25Noise(ca * 6 + o, sa * 6 + 20); al = (sm(0.5, 0.75, fine * 0.7 + mid * 0.45) * 0.75 + 0.28) * (1 - sm(len * 0.35, len, d)) * (1 - sm(0.9, 1, d)); const q = 0.85 + fine * 0.3; r = 214 * q; gr = 176 * q; b = 92 * q; }
+    else { // burnt to the roots in patches, singed brown round them, pale ash in between
+      const e = 0.62 + (big - 0.5) * 0.7 + (mid - 0.5) * 0.45, burnt = 1 - sm(e - 0.3, e, d + (fine - 0.5) * 0.18), singe = 1 - sm(e, e + 0.2, d + (fine - 0.5) * 0.3), ash = sm(0.56, 0.8, mid + (fine - 0.5) * 0.5) * burnt; al = Math.max(burnt * (0.5 + 0.4 * sm(0.3, 0.6, fine * 0.6 + mid * 0.5)), singe * 0.55) * (1 - sm(0.88, 1, d));
+      r = 84 + (24 - 84) * burnt + ash * 92; gr = 56 + (19 - 56) * burnt + ash * 88; b = 26 + (15 - 26) * burnt + ash * 82; }
     D[p] = r; D[p + 1] = gr; D[p + 2] = b; D[p + 3] = Math.max(0, Math.min(1, al)) * 255; }
   g.putImageData(I, 0, 0); BRK25.marks.set(key, c); return c;
 }
