@@ -58,7 +58,7 @@ function pl25Soldier(p) {
   if (p.inv > 0 && Math.sin(G.t * 30) > 0) P.fl = 0.4;
   const kick = gunBody(p, w); // the shoulders' share of the recoil (04n-gun)
   if (lie) { // on his front, the gun ahead of him
-    const c = Math.cos(ra), s = Math.sin(ra); P.a = 1; pl25Cell(body, i, 0, 0, 0, col);
+    const c = Math.cos(ra), s = Math.sin(ra); P.a = 1; pl25Cell(body, i, 0, 0, 0, col); gearRun('body25', i + 32, 0, 0, 0); // gear packs (02c): plates over the body
     if (!P.shade && !(p.ragT > 0)) { const gi = (i + pgr + 64) % 32, g = gi / 32 * TAU; pl25Cell(gun, gi, c * 21.5 - Math.cos(g) * (8 + kick - pgf), s * 21.5 - Math.sin(g) * (8 + kick - pgf), -29); } // it turns about his shoulder, to where he aims
     pl25End(); if (!P.shade) sol25Pack(p, z); return true;
   }
@@ -71,11 +71,11 @@ function pl25Soldier(p) {
   const pack = () => { const cr = carrying(), id = cr === G.world.blackbox && cr ? 'blackbox' : p.pack ? p.pack.id : 'field', n = 'kit-pack-' + id; if (pl25Ok(n)) pl25Cell(n, i, bx, by, bob, col);
     if (cr && cr !== G.world.blackbox) { const o = cr.shell ? 'prop-shell' : 'obj-core'; if (pl25Ok(o)) pl25Cell(o, cr.shell ? pl25Yaw(a + Math.PI / 2, 16) : Math.floor(G.t * 6) % 8, bx - ca * 15, by - sa * 15, bob + (cr.shell ? 36 : 22), null, cr.shell ? 1 : 0.85); } };
   if (front) { cape(); pack(); } // facing the camera: what hangs on his back is behind him
-  pl25Cell(legs, li, mlx, mly, 0, col); pl25Cell(body, i, bx, by, bob, col);
+  pl25Cell(legs, li, mlx, mly, 0, col); pl25Cell(body, i, bx, by, bob, col); if (front) gearRun('body25', i, bx, by, bob);
   const drawGun = () => { // recoil slides it back into the shoulder, a reload dips it and swings the muzzle off line
-    if (swing) { melDrawBlade25(p, bob); return; } // 04n-melee
+    if (swing) { if (!gearAny('swing25', p, p.ang, bob)) melDrawBlade25(p, bob); return; } // 04n-melee
     gun25(p, w, gun, i, a, pgf, pgr, bob); };
-  if (!front) { drawGun(); cape(); pack(); } else drawGun();
+  if (!front) { drawGun(); cape(); gearRun('body25', i, bx, by, bob); pack(); } else drawGun();
   if (p.pack && p.pack.id === 'pavise' && pl25Ok('kit-pavise')) { P.fl = p.pack.hitT > 0 ? 0.6 : 0; if (p.pack.sh > 0) pl25Cell('kit-pavise', i, bx, by, bob, col); P.fl = 0; }
   if (p.pack && p.pack.id === 'jump' && p.jumpT > 0) sol25Flames(a, bob);
   thrHand25(p, a, bx, by, bob); // the throwing arm: grenade or beacon (04n-throw)
@@ -106,6 +106,6 @@ function sol25Pack(p, z) {
 }
 function pl25Dead(p) {
   const n = 'sol-dead-' + sol25Wt(); if (!pl25Ok(n)) return false; const k = Math.min(1, (G.t - p.deadT) / 0.25);
-  pl25Begin(p.deadX, p.deadY, 0); PL25.a = 0.4 + 0.6 * k; PL25.ga = 0.3; pl25Cell(n, pl25Yaw(p.deadAng, 16), 0, 0, 0, armourTrim()); pl25End();
+  pl25Begin(p.deadX, p.deadY, 0); PL25.a = 0.4 + 0.6 * k; PL25.ga = 0.3; pl25Cell(n, pl25Yaw(p.deadAng, 16), 0, 0, 0, armourTrim()); gearRun('body25', 64 + pl25Yaw(p.deadAng, 16), 0, 0, 0); pl25End();
 }
 pl25Shadows('drawPlayer');

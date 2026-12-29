@@ -1,11 +1,25 @@
 # Changelog
 
-## 2026-12-29 · The planets, part 1
+## 2026-12-29 · The planets
 - 2.5D view: new ground on all three planets. Ash has black folded lava flows, pale dunes, cracked basalt pavement and red cinder fields; frost has sunlit dunes, dark see-through ice lakes and deep blue crevasses; the hive has dust plains, dried red lake beds, sandstone pavements, moss basins and flowers.
 - 2.5D view: every hour has its own light. Low warm sun with long shadows at dawn and dusk, bright clean snow at noon, moonlit nights with coloured light from lava and nests, and a warmer, softer lamp.
 - 2.5D view: lava flows and cracks its crust, water glints and ripples, acid seethes and frost ponds steam. Blasts throw up a column of whatever they hit.
 - 2.5D view: the map no longer ends in black. Ash drops off to a lake of lava, frost breaks off above a sea of drift ice, and the hive ends at a canyon with forest and rivers far below.
+- 2.5D view: every planet has giant landmarks. Ash has a colossus of basalt with a burning heart, a lava fall, a small volcano, crystal blades, an arch and a wrecked hull. Frost has a glacier wall, a frozen waterfall, a beast locked in ice, an ice arch and a destroyer's bow in the ice. The hive has a glowing mushroom as tall as a ship, a skeleton you can walk through, a horned skull, a clay city with lit windows, a stone window and an overgrown colony ship. They fade when they would hide you or an enemy near you.
+- 2.5D view: rocks crack and break under grenades, rockets and strikes, trees fall and burn, plants are crushed, and the ground keeps the scars. A broken rock no longer gives cover.
+- 2.5D view: mist lies in the hollows, cloud shadows cross the land, storms arrive as a wall, volcanoes throw lightning, and the frost planet has an aurora deep in the night.
+- 2.5D view: the planets are alive. Hoppers, hares, beetles, birds, moths and dragonflies flee from you, wind bends the plants, and everyone leaves tracks. None of it can be shot or shows on the map.
+- Missions start faster in 2.5D on computers without a graphics card.
 
+## 2026-12-29 · The arsenal
+- Three new primaries: the Tally sticks darts in a target and R sets them all off, the Quietus is a silent crossbow whose bolts pin small enemies and can be picked up again, and the Ember has no magazines but heats up, hits harder when hot and vents fire on R.
+- Two new sidearms: the Candle fires a flare that lights the night and marks what is near it, the Docket is a two-shell sawn-off. Two new melee weapons: hold V with the Breach Maul for a ground shock that cracks armour, or with the Throwing Hatchet to throw it.
+- Four new throwables: the Sinkhole drags small enemies together, the Limpet burns through a heavy's armour or a bug hole, the Choirboy sings to lure enemies away, and Pinions are silent throwing knives.
+- Six new armour sets that change how you play: Magpie Rig, Whisper Shroud, Sapper Harness, Last Oath, Rampart Shell and Cinder Plate. Each shows on the soldier. Three new boosters: Opening Move, Hard Landing and Cornered.
+- Fifteen new stratagems. Support weapons: Tether (a harpoon on a cable), Skipjack (saw discs that bounce and come back to be caught) and Hoarfrost (freezes enemies so they shatter). Backpacks: Mantle Cloak, Hornet Rack and Heron Wing. Strikes: Orbital Undertow, Orbital Sweepline (you steer the beam), Falcon Deepkey (seals a whole nest) and Falcon Lookout (a gunship that circles). Defences: Brazier Sentry, Tripline Fence and Effigy Beacon. Vehicles: the Kite Skiff and the Hearthguard Walker, which has a flamethrower and a shield.
+- The Oathkeeper Walker can carry a rotary gun and the Dustjack Rover a grenade launcher. Pick them under the vehicle on the Loadout terminal.
+- Weak gear is worth taking now. Among others, the Oathkeeper is tougher, carries more rounds and comes back sooner. All numbers, before and after, are in docs/balance-2026-12-28.md.
+- Everything you already own stays unlocked.
 ## 2026-12-29 · Sound and music
 - The soldier: footsteps change with the ground, armour rustles by weight, breath and heartbeat follow the fight. Guns keep their shots and gain an echo by place, a deeper punch, falling brass and a click when the magazine is empty; bullets sound different in rock, snow, metal and flesh, and enemy shots crack past your head.
 - Menus and stratagem codes click like real switches, keys and relays.

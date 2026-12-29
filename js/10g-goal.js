@@ -26,7 +26,7 @@ function goalMod(id) {
 function goalKind(id) {
   if (goalMod(id)) return 'module';
   if (!Object.prototype.hasOwnProperty.call(UNLOCK_COST, id)) return null;
-  return ARMOUR_BY_ID[id] ? 'armour' : BOOSTERS[id] ? 'booster' : CALLIN_BY_ID[id] ? 'stratagem' : PRIMARIES.includes(id) || SIDEARMS.includes(id) || THROWABLES[id] ? 'weapon' : null;
+  return ARMOUR_BY_ID[id] ? 'armour' : BOOSTERS[id] ? 'booster' : CALLIN_BY_ID[id] ? 'stratagem' : PRIMARIES.includes(id) || SIDEARMS.includes(id) || THROWABLES[id] || Object.prototype.hasOwnProperty.call(MELEE, id) ? 'weapon' : null;
 }
 /* what is left to pay for an item, or null when it is owned or unknown */
 function goalCost(id) {
@@ -48,7 +48,7 @@ function goalSuggest(kind) {
 function goalName(id) {
   const k = goalKind(id);
   if (k === 'module') { const { m, t } = goalMod(id); return typeof smTierName === 'function' ? smTierName(m, t) : m.name + ' ' + t; }
-  return k === 'armour' ? ARMOUR_BY_ID[id].name : k === 'booster' ? BOOSTERS[id].name : k === 'stratagem' ? CALLIN_BY_ID[id].name : (WEAPONS[id] || THROWABLES[id] || { name: id }).name;
+  return k === 'armour' ? ARMOUR_BY_ID[id].name : k === 'booster' ? BOOSTERS[id].name : k === 'stratagem' ? CALLIN_BY_ID[id].name : (WEAPONS[id] || THROWABLES[id] || MELEE[id] || { name: id }).name;
 }
 function goalIcon(id, size) {
   const k = goalKind(id), s = size || 32;

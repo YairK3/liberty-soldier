@@ -14,6 +14,11 @@ const ROVER = {
   blast: { r: 95, dmg: 240 },
   board: 52, // E reach from the centre
 };
+ROVER.label = 'DUSTJACK'; ROVER.name = 'Rover'; ROVER.go = 'Dustjack: WASD drive (screen directions), Shift drift, E out';
+/* other vehicles you ride are rovers with their own stats (05g-vehicles.js): c.K. Extra fields: step(c, mx, my, shift, dt) instead of roverStep, fire(p, c, dt)
+   instead of roverGun, fixed = the guns point where the nose does, over = rocks up to this size pass under it, hover = no wheels, throwAt = a crash this fast
+   throws you off, draw/lights/hud, ramMul, ramSelf, vol, noise */
+function roverK(c) { return c.K || ROVER; }
 const ROVER_SWALLOW = ['KeyR', 'KeyG', 'KeyV', 'KeyC', 'ControlLeft', 'ControlRight', 'Digit1', 'Digit2', 'Digit3', 'KeyQ', 'KeyX']; // no reloads, grenades, melee, dives, swaps or packs at the wheel (stims and stratagems work)
 const RV_HITS = [];
 
@@ -27,9 +32,10 @@ const RV_HITS = [];
 }
 
 function roverReset() { G.rovers = []; roverIcons(); }
-function spawnRover(x, y) {
+function spawnRover(x, y, K) {
+  K = K || vehPick('rover', ROVER);
   const p = G.player, a = p && !p.dead ? Math.atan2(p.y - y, p.x - x) + Math.PI / 2 : -Math.PI / 2; // lands side-on to you
-  const c = { x, y, a, vx: 0, vy: 0, steer: 0, hp: ROVER.hp, maxHp: ROVER.hp, gunA: a, heat: 0, hot: 0, fireT: 0, rec: 0, roll: 0, deploy: 1, driver: false, near: false,
+  const c = { x, y, a, vx: 0, vy: 0, steer: 0, K, hp: K.hp, maxHp: K.hp, gunA: a, heat: 0, hot: 0, fireT: 0, rec: 0, roll: 0, deploy: 1, driver: false, near: false,
     hitT: 0, smokeT: 0, skidT: 0, crashT: 0, ramT: 0, thr: 0, slip: 0, rpm: 0, lowWarn: false, dead: false };
   G.rovers.push(c);
   return c;
@@ -45,16 +51,16 @@ function roverInteract(p) {
   let best = null, bd = ROVER.board ** 2;
   for (const c of G.rovers) if (c.deploy <= 0 && roverAlive(c) && roverSpeed(c) < 90) { const d = d2(p.x, p.y, c.x, c.y); if (d < bd) { bd = d; best = c; } }
   if (!best) return false;
-  if (!reachableSeat(p.x,p.y,best)) { msg('Boarding blocked. Approach the rover from another side.'); return true; }
+  if (!reachableSeat(p.x,p.y,best)) { msg('Boarding blocked. Approach the ' + roverK(best).name.toLowerCase() + ' from another side.'); return true; }
   boardRover(p, best);
   return true;
 }
 function boardRover(p, c) {
-  seatReset(p); p.car = c; c.driver = true; p.x = c.x; p.y = c.y; p.r = ROVER.r; p.vx = c.vx; p.vy = c.vy;
+  seatReset(p); p.car = c; c.driver = true; p.x = c.x; p.y = c.y; p.r = roverK(c).r; p.vx = c.vx; p.vy = c.vy;
   p.reloadT = 0; p.sprint = false; p.diveT = p.proneT = p.jumpT = 0; p.swing = 0;
   c.fireT = 0.3; c.gunA = p.ang;
-  msg('Dustjack: WASD drive (screen directions), Shift drift, E out', '#4fc3ff');
-  AU.play('roverstart', 0, c.x, c.y);
+  msg(roverK(c).go, '#4fc3ff');
+  AU.play(roverK(c).start || 'roverstart', 0, c.x, c.y);
 }
 /* climb out on the left (or wherever there is room); eject = thrown clear of a wreck */
 function exitRover(p, eject) {
@@ -80,23 +86,24 @@ function roverHurt(c, dmg, quiet, sx, sy) {
   if (!roverAlive(c)) return dmg;
   c.hp -= dmg; c.hitT = 0.12;
   if (!quiet && sx != null) { const a = Math.atan2(sy - c.y, sx - c.x); burst(c.x + Math.cos(a) * 18, c.y + Math.sin(a) * 18, 4, '#ffd27a', 110, 0.25, 2); if (c.driver) AU.play('dent'); }
-  if (!c.lowWarn && c.hp < c.maxHp * 0.3 && c.hp > 0) { c.lowWarn = true; if (c.driver) { msg('Rover badly damaged', '#ff9a3a'); AU.play('vwarn', 1); } }
+  if (!c.lowWarn && c.hp < c.maxHp * 0.3 && c.hp > 0) { c.lowWarn = true; if (c.driver) { msg(roverK(c).name + ' badly damaged', '#ff9a3a'); AU.play('vwarn', 1); } }
   if (c.hp <= 0) { roverDown(c); return 0; }
-  return dmg * ROVER.expose;
+  return dmg * roverK(c).expose;
 }
 /* wrecked: the driver is thrown out, then the fuel goes up (the blast still reaches him at the edge) */
 function roverDown(c) {
   if (c.dead) return;
   c.dead = true; c.hp = 0;
   const p = G.player;
-  if (p.car === c) exitRover(p, true);
-  msg('Rover destroyed!', '#ff5a3c');
+  if (p.car === c) { exitRover(p, true); if (roverK(c).throwAt) roverFling(p, c.vx, c.vy); }
+  msg(roverK(c).name + ' destroyed!', '#ff5a3c');
   c.boom = true; // the blast goes off in updateRovers (it may be wrecked mid-way through a NEAR loop)
 }
 function roverBoom(c) {
-  G.blastSrc = 'a rover blowing up'; fx2Kind('c'); explode(c.x, c.y, ROVER.blast.r, ROVER.blast.dmg, true); G.blastSrc = null;
-  G.fires.push({ x: c.x, y: c.y, r: 38, life: 6, max: 6 });
-  for (let k = 0; k < 4; k++) { const a = c.a + k * Math.PI / 2 + 0.6, s = rand(140, 240), q = part(c.x, c.y, Math.cos(a) * s, Math.sin(a) * s, 1.4, 5, '#1c1d20', 0.9); q.kind = 1; q.h = 4; q.vh = rand(120, 200); } // the wheels fly off
+  const K = roverK(c);
+  G.blastSrc = 'a ' + K.name.toLowerCase() + ' blowing up'; fx2Kind('c'); explode(c.x, c.y, K.blast.r, K.blast.dmg, true); G.blastSrc = null;
+  G.fires.push({ x: c.x, y: c.y, r: K.hover ? 24 : 38, life: K.hover ? 3 : 6, max: K.hover ? 3 : 6 });
+  if (!K.hover) for (let k = 0; k < 4; k++) { const a = c.a + k * Math.PI / 2 + 0.6, s = rand(140, 240), q = part(c.x, c.y, Math.cos(a) * s, Math.sin(a) * s, 1.4, 5, '#1c1d20', 0.9); q.kind = 1; q.h = 4; q.vh = rand(120, 200); } // the wheels fly off
   for (let k = 0; k < 8; k++) { const a = Math.random() * TAU, s = rand(100, 240), q = part(c.x, c.y, Math.cos(a) * s, Math.sin(a) * s, 1.2, rand(3, 5), '#8a7448', 0.9); q.kind = 1; q.h = 4; q.vh = rand(80, 160); }
   addScar({ x: c.x, y: c.y, r: 30, k: 2, t0: G.t });
 }
@@ -137,32 +144,44 @@ function roverStep(c, mx, my, hand, dt, gripMul) {
 }
 /* rocks: two circles along the body; a hard hit bounces the rover off and dents it. Returns the impact speed (0 = none) */
 function roverCollide(c) {
+  const K = roverK(c), over = K.over || 24;
   let hit = 0, nx = 0, ny = 0;
   const ca = Math.cos(c.a), sa = Math.sin(c.a);
   for (const s of [1, -1]) {
-    const cx = c.x + ca * ROVER.half * s, cy = c.y + sa * ROVER.half * s, list = rocksAt(cx, cy);
+    const cx = c.x + ca * K.half * s, cy = c.y + sa * K.half * s, list = rocksAt(cx, cy);
     for (let i = 0; i < list.length; i++) {
-      const rk = list[i], dx = cx - rk.x, dy = cy - rk.y, rr = rk.r * 0.95 + ROVER.r, dd = dx * dx + dy * dy;
+      const rk = list[i], dx = cx - rk.x, dy = cy - rk.y, rr = rk.r * 0.95 + K.r, dd = dx * dx + dy * dy;
       if (dd >= rr * rr) continue;
       // The two smallest rubble sizes fit under the chassis. Gates are always solid.
-      if (!rk.gate && !rk.dress && rk.r <= 24) { c.vx *= .994; c.vy *= .994; continue; }
+      if (!rk.gate && !rk.dress && rk.r <= over) { if (K.hover) c.lift = Math.max(c.lift || 0, Math.min(1, 1.6 * (1 - Math.sqrt(dd) / rr)) * rk.r); else { c.vx *= .994; c.vy *= .994; } continue; }
       const d = Math.sqrt(dd), ux = d ? dx / d : -ca * s, uy = d ? dy / d : -sa * s, push = rr - d;
       c.x += ux * push; c.y += uy * push;
       const vn = c.vx * ux + c.vy * uy;
       if (vn < 0) { hit = Math.max(hit, -vn); nx = ux; ny = uy; c.vx -= vn * ux * 1.35; c.vy -= vn * uy * 1.35; c.vx *= 0.8; c.vy *= 0.8; } // bounce off, lose speed
     }
-    if (G.world.h25) { const v = h25RoverHit(c, c.x + ca * ROVER.half * s, c.y + sa * ROVER.half * s); if (v > hit) { hit = v; nx = HIT25.nx; ny = HIT25.ny; } } // 2.5D cliffs (04m)
+    if (G.world.h25) { const v = h25RoverHit(c, c.x + ca * K.half * s, c.y + sa * K.half * s); if (v > hit) { hit = v; nx = HIT25.nx; ny = HIT25.ny; } } // 2.5D cliffs (04m)
   }
-  const W = G.world, m = 380; c.x = clamp(c.x, ROVER.r - m, W.W - ROVER.r + m); c.y = clamp(c.y, ROVER.r - m, W.H - ROVER.r + m);
+  const W = G.world, m = 380; c.x = clamp(c.x, K.r - m, W.W - K.r + m); c.y = clamp(c.y, K.r - m, W.H - K.r + m);
   if (hit > 60 && c.crashT <= 0) {
     c.crashT = 0.25;
     const k = clamp(hit / ROVER.maxSpd, 0, 1);
     AU.play('crash', k, c.x, c.y);
     burst(c.x - nx * 24, c.y - ny * 24, 6 + (k * 10 | 0), '#ffd27a', 160, 0.3, 2);
     if (c.driver) { G.shake = Math.max(G.shake, 3 + k * 10); G.kick.x += nx * 4 * k; G.kick.y += ny * 4 * k; }
-    if (hit > ROVER.crash) { const dmg = (hit - ROVER.crash) * 0.45; c.hp -= dmg; c.hitT = 0.12; if (c.driver) { const p = G.player; G.hitBy = 'a rover crash'; hurtPlayerRaw(dmg * 0.15); G.hitBy = null; } if (c.hp <= 0) roverDown(c); }
+    if (hit > K.crash) { const dmg = (hit - K.crash) * 0.45; c.hp -= dmg; c.hitT = 0.12; if (c.driver) { const p = G.player; G.hitBy = 'a ' + K.name.toLowerCase() + ' crash'; hurtPlayerRaw(dmg * 0.15); G.hitBy = null; } if (c.hp <= 0) roverDown(c); else if (K.throwAt && hit > K.throwAt) roverThrow(c, nx, ny, hit); }
   }
   return hit;
+}
+/* a light vehicle that stops dead throws its rider: flung on the way he was going, winded and hurt */
+function roverThrow(c, nx, ny, hit) {
+  const p = G.player; if (p.car !== c || p.dead) return;
+  G.hitBy = 'a ' + roverK(c).name.toLowerCase() + ' crash'; hurtPlayerRaw(8 + hit * 0.03); G.hitBy = null;
+  if (p.dead || p.car !== c || !exitRover(p, true)) return;
+  roverFling(p, nx * hit, ny * hit); msg('Thrown off!', '#ff9a3a');
+}
+function roverFling(p, vx, vy) { // the ragdoll of 04-entities
+  if (p.dead) return; const l = Math.hypot(vx, vy) || 1, s = Math.min(320, l);
+  p.ragT = 0.6; p.diveT = 0; p.proneT = 0; p.ragAng = p.ang; p.rvx = vx / l * s; p.rvy = vy / l * s; p.spin = (Math.random() < 0.5 ? -1 : 1) * rand(9, 16); p.ragLand = 1;
 }
 function hurtPlayerRaw(dmg) { const p = G.player, car = p.car; p.car = null; hurtPlayer(dmg, true); if (!car) return; if (p.dead) { car.driver = false; p.r = 13; } else if (!car.dead && !p.car) p.car = car; } // crash knocks on the driver without counting twice on the rover
 /* bugs in front of a moving rover: small ones are run over (damage grows with speed), heavy ones stop it and dent it */
@@ -181,15 +200,15 @@ function roverRam(c, dt) {
 }
 function roverSmall(a) { return a.r <= 16 && !a.d.hvy; }
 function roverHit(c, a, sp) {
-  const dx = a.x - c.x, dy = a.y - c.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+  const K = roverK(c), dx = a.x - c.x, dy = a.y - c.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
   const vn = c.vx * ux + c.vy * uy; // closing speed toward the bug
   if (vn <= 10) return;
   a.ramT = G.t + 0.35;
   if (roverSmall(a)) {
-    if (vn < ROVER.ram) { a.x += ux * 10; a.y += uy * 10; pushOut(a, a.r); a.stun = Math.max(a.stun || 0, 0.3); return; } // too slow: a shove
-    damageAlien(a, vn * 1.1, c.vx * 0.6, c.vy * 0.6, false); // run over (ignores armour)
+    if (vn < K.ram) { a.x += ux * 10; a.y += uy * 10; pushOut(a, a.r); a.stun = Math.max(a.stun || 0, 0.3); return; } // too slow: a shove
+    damageAlien(a, vn * (K.ramMul || 1.1), c.vx * 0.6, c.vy * 0.6, false); // run over (ignores armour)
     if (a.hp > 0) { a.x += ux * 18; a.y += uy * 18; pushOut(a, a.r); a.stun = Math.max(a.stun || 0, 0.8); }
-    c.vx *= 0.94; c.vy *= 0.94; c.hp -= 2;
+    c.vx *= 0.94; c.vy *= 0.94; c.hp -= K.ramSelf || 2; if (c.hp <= 0) { roverDown(c); return; }
     AU.play('ram', 0, a.x, a.y);
     if (c.driver) G.shake = Math.max(G.shake, 2.5);
   } else { // brute, charger, spewer, titan, Assessor, Levy: a wall with teeth
@@ -203,13 +222,13 @@ function roverHit(c, a, sp) {
     AU.play('ram', 1, a.x, a.y); AU.play('crash', clamp(vn / ROVER.maxSpd, 0.3, 1), c.x, c.y);
     burst(c.x + ux * 24, c.y + uy * 24, 8, '#ffd27a', 150, 0.3, 2);
     if (c.driver) { G.shake = Math.max(G.shake, 4 + vn / 40); if (vn > 200) { G.hitBy = 'ramming a ' + (a.d.name || 'bug').toLowerCase(); hurtPlayerRaw(vn * 0.03); G.hitBy = null; } }
-    if (c.hp <= 0) roverDown(c);
+    if (c.hp <= 0) roverDown(c); else if (K.throwAt && vn > K.throwAt) roverThrow(c, -ux, -uy, vn);
   }
 }
 
 /* driving: called from updatePlayer instead of the soldier's own movement and weapons */
 function driveRover(p, dt) {
-  const c = p.car;
+  const c = p.car, K = roverK(c);
   if (!roverAlive(c)) { p.car = null; p.r = 13; return false; }
   p.hurtT = Math.max(0, p.hurtT - dt); p.meleeT = Math.max(0, p.meleeT - dt); p.swing = 0; p.climbT = 0;
   if (p.healT > 0) { p.healT -= dt; p.hp = Math.min(100, p.hp + 100 * dt); }
@@ -227,8 +246,8 @@ function driveRover(p, dt) {
   }
   const grip = (G.world.pal.deco === 'frost' ? ROVER.ice : 1) * (G.hz && G.hz.quake > 0 ? 0.7 : 1);
   const x0 = c.x, y0 = c.y;
-  roverStep(c, mx, my, hand, dt, grip);
-  if (G.world.h25) h25Pull(c, dt); // 2.5D slopes (04m)
+  if (K.step) K.step(c, mx, my, hand, dt); else roverStep(c, mx, my, hand, dt, grip);
+  if (G.world.h25 && !K.hover) h25Pull(c, dt); // 2.5D slopes (04m)
   roverMove(c, dt);
   if (c.dead || p.car !== c || p.dead) return true; // a crash may have already ejected the driver
   c.stuckT = (mx || my) && d2(x0,y0,c.x,c.y) < (dt*9)**2 ? (c.stuckT || 0) + dt : 0;
@@ -237,25 +256,25 @@ function driveRover(p, dt) {
     // Back off or sidestep with a bounded impulse. Still use collision checks every step.
     for (const off of [Math.PI, -Math.PI/2, Math.PI/2]) {
       const ux = Math.cos(c.a+off), uy = Math.sin(c.a+off);
-      if (!terrainRoom(c.x+ux*24,c.y+uy*24,ROVER.r,null,true)) continue;
-      c.vx=ux*115; c.vy=uy*115; msg('Rover unsticking · steer clear'); break;
+      if (!terrainRoom(c.x+ux*24,c.y+uy*24,K.r,null,K.over||true)) continue;
+      c.vx=ux*115; c.vy=uy*115; msg(K.name + ' unsticking · steer clear'); break;
     }
   }
   p.x = c.x; p.y = c.y; p.vx = c.vx; p.vy = c.vy; // bugs lead their shots off this
   p.walk += roverSpeed(c) * dt * 0.02;
   // aim: the roof gun follows the mouse at a capped rate
-  { const m = screenToWorld(mouse.sx, mouse.sy), want = Math.atan2(m.y - c.y, m.x - c.x); c.gunA += clamp(angDiff(c.gunA, want), -ROVER.gun.turn * dt, ROVER.gun.turn * dt); }
+  if (K.fixed) c.gunA = c.a; else { const m = screenToWorld(mouse.sx, mouse.sy), want = Math.atan2(m.y - c.y, m.x - c.x); c.gunA += clamp(angDiff(c.gunA, want), -ROVER.gun.turn * dt, ROVER.gun.turn * dt); }
   p.ang = c.gunA;
-  roverGun(p, c, dt);
+  (K.fire || roverGun)(p, c, dt);
   // engine: pitch follows speed and throttle; loud enough to draw bugs
-  c.rpm = lerp(c.rpm, clamp(roverSpeed(c) / ROVER.maxSpd * 0.8 + Math.abs(c.thr) * 0.3, 0, 1.1), 1 - Math.exp(-dt * 4));
-  AU.loop('engine', 0.7 + c.rpm * 0.5, c.x, c.y); AU.tune('engine', c.rpm);
-  recordNoise(180 + c.rpm * 260, c);
+  c.rpm = lerp(c.rpm, clamp(roverSpeed(c) / K.maxSpd * 0.8 + Math.abs(c.thr) * 0.3, 0, 1.1), 1 - Math.exp(-dt * 4));
+  AU.loop('engine', (0.7 + c.rpm * 0.5) * (K.vol || 1), c.x, c.y); AU.tune('engine', c.rpm + (K.pitch || 0));
+  recordNoise((180 + c.rpm * 260) * (K.noise || 1), c);
   return true;
 }
 /* moves a rover by its velocity, then rocks, ramming, tyre marks and dust (driven or coasting) */
 function roverMove(c, dt) {
-  c.crashT -= dt;
+  const K = roverK(c); c.crashT -= dt; if (c.lift) c.lift = c.lift < 0.2 ? 0 : c.lift * Math.exp(-dt * 7);
   const steps = Math.max(1,Math.ceil(roverSpeed(c)*dt/5));
   for (let n=0;n<steps;n++) {
     const x = c.x, y = c.y;
@@ -263,20 +282,21 @@ function roverMove(c, dt) {
     roverCollide(c);
     if (c.dead || !c.driver && G.player.dead) break;
     for (const side of [-1,1]) {
-      const dx=Math.cos(c.a)*side*ROVER.half, dy=Math.sin(c.a)*side*ROVER.half;
+      const dx=Math.cos(c.a)*side*K.half, dy=Math.sin(c.a)*side*K.half;
       const q={x:c.x+dx,y:c.y+dy};
-      for (const e of EMP.list) if (e.hp>0 && empPushBody(q,e,ROVER.r)) {
+      for (const e of EMP.list) if (e.hp>0 && empPushBody(q,e,K.r)) {
         c.vx *= .5; c.vy *= .5;
         c.x=q.x-dx; c.y=q.y-dy;
       }
     }
-    if (!terrainRoom(c.x,c.y,ROVER.r-.02,null,true) && terrainRoom(x,y,ROVER.r-.02,null,true)) { c.x=x; c.y=y; }
+    if (!terrainRoom(c.x,c.y,K.r-.02,null,K.over||true) && terrainRoom(x,y,K.r-.02,null,K.over||true)) { c.x=x; c.y=y; }
   }
   if (c.dead) return;
   roverRam(c, dt);
   if (c.dead) return;
   const sp = roverSpeed(c); c.roll += sp * dt * (c.vx * Math.cos(c.a) + c.vy * Math.sin(c.a) < 0 ? -1 : 1);
   const ca = Math.cos(c.a), sa = Math.sin(c.a);
+  if (K.trail) { K.trail(c, dt, sp); return; }
   if (sp > 40) { // dust off the back wheels (thicker when sliding)
     c.smokeT -= dt;
     if (c.smokeT <= 0) {
@@ -328,7 +348,8 @@ function updateRovers(dt) {
     c.hitT = Math.max(0, c.hitT - dt);
     if (c.deploy > 0) { c.deploy -= dt; if (c.deploy <= 0) { AU.play('hatch', 0, c.x, c.y); G.shake = Math.max(G.shake, 1.5); } }
     if (!c.driver) { // nobody at the wheel: it rolls to a stop, still dangerous while it moves
-      if (roverSpeed(c) > 1) { roverStep(c, 0, 0, true, dt, 1); roverMove(c, dt); if (c.dead) continue; }
+      if (roverSpeed(c) > 1) { const K = roverK(c); if (K.step) K.step(c, 0, 0, false, dt); else roverStep(c, 0, 0, true, dt, 1); roverMove(c, dt); if (c.dead) continue; }
+      if (roverK(c).idle) roverK(c).idle(c, dt);
       c.rec = Math.max(0, c.rec - dt * 10); c.heat = Math.max(0, c.heat - ROVER.gun.cool * dt); c.hot = Math.max(0, c.hot - dt); c.rpm = 0;
     }
     c.near = !p.dead && !p.car && !p.mech && p.dropT <= 0 && c.deploy <= 0 && roverAlive(c) && d2(p.x, p.y, c.x, c.y) < ROVER.board ** 2;
@@ -341,6 +362,7 @@ function updateRovers(dt) {
 function drawRovers(vis) { if (G.rovers) for (const c of G.rovers) if (!c.driver && !c.dead && vis(c.x, c.y, 60)) v25Put(drawRover, c); }
 function drawRover(c) {
   if (V25.on && pl25Hook(pl25Rover, c)) return; // 2.5D (07p-machines25)
+  if (c.K && c.K.draw) { c.K.draw(c); return; }
   const t = G.t, dep = c.deploy > 0 ? 1 - c.deploy : 1, e = 1 - (1 - dep) * (1 - dep), sc = (0.8 + 0.2 * e) * 1.25, flash = c.hitT > 0 ? c.hitT / 0.12 : 0;
   const wreck = c.hp < c.maxHp * 0.3;
   if (!paintRover(c)) { // painted art (07j) or the procedural rover
@@ -415,7 +437,7 @@ function drawRover(c) {
     if (!p.dead && d2(p.x, p.y, c.x, c.y) < 220 * 220) {
       bar(c.x, c.y - 48, 40, c.hp / c.maxHp, c.hp < c.maxHp * 0.3 ? '#ff5a3c' : '#4fc3ff');
       ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      const lb = 'DUSTJACK' + (c.near ? ' ' + usePrompt() + ' DRIVE' : ''); wLabel(lb, c.x, c.y - 54, '#bfe8ff');
+      const lb = roverK(c).label + (c.near ? ' ' + usePrompt() + ' DRIVE' : ''); wLabel(lb, c.x, c.y - 54, '#bfe8ff');
     }
   }
 }
@@ -425,6 +447,7 @@ function roverLights(L, E, lg) {
   const leave = G.shuttle && G.shuttle.state === 'leave';
   for (const c of G.rovers) {
     if (c.driver && leave) continue;
+    if (c.K && c.K.lights) { c.K.lights(c, L, E, lg); continue; }
     const ca = Math.cos(c.a), sa = Math.sin(c.a);
     if (c.driver) {
       if (lg && FX.cone) { lg.save(); lg.translate(c.x + ca * 33, c.y + sa * 33); lg.rotate(c.a); lg.globalAlpha = 0.7; lg.drawImage(FX.cone, 0, -150, 360, 300); lg.restore(); }

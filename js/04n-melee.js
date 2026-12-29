@@ -26,7 +26,7 @@ const MEL_ANIM = {
   td: { w: 0.02, s: 0.07, t: MEL_K.tdT, a0: 0.9, a1: -0.15, z0: 44, z1: 30, r0: 20, r1: 34, f: 10, turn: 0.45, life: 0.06 },
 };
 const MEL = {
-  p: null, t: 9, last: -9, an: MEL_ANIM.cut, id: 'knife', fist: false, kind: 'cut', ang: 0, n: 0, linkT: -9, buf: -9, pend: null, pendT: 0, hits: [], hit: false, done: true, rise: 0,
+  p: null, m: null, own: false, now: false, t: 9, last: -9, an: MEL_ANIM.cut, id: 'knife', fist: false, kind: 'cut', ang: 0, n: 0, linkT: -9, buf: -9, pend: null, pendT: 0, hits: [], hit: false, done: true, rise: 0,
   vic: null, w: null, cd: null, cdT: 0, vx: 0, vy: 0, vang: 0, hp: 0, // the takedown's victim and its corpse decal
   b: { q: 0, z: 0, u: 0, r: 0 }, nh: 0, N: 72, tr: new Float32Array(72 * 7), i: 0, k: 0, // blade now; ribbon samples: hand x y z, tip x y z, time
 };
@@ -44,13 +44,21 @@ function meleeAttack() {
   const p = G.player;
   if (p.dead || p.dropT > 0 || G.menu.open) return;
   melFresh(p);
-  if (p.meleeT <= 0 && MELEE[SAVE.melee]?.attack && MELEE[SAVE.melee].attack(p, MELEE[SAVE.melee])) return; // gear packs (02c)
+  const id = meleeHand(), m = MELEE[id];
+  if (m.attack) { // gear packs (02c) keep their own rhythm and drawing: true = handled, an object = the numbers for this swing
+    if (p.meleeT > 0 || melBusy(p)) { MEL.buf = G.t; return; }
+    MEL.buf = -9; const own = m.attack(p, m); if (own !== true) melOwn(p, id, own || m); return;
+  }
   if (p.meleeT > 0 || melBusy(p) || MEL.pend) { MEL.buf = G.t; return; } // too early: it goes off the moment he can
   melSwing(p);
 }
+function melOwn(p, id, m) { // one blow of a gear pack's weapon: no lunge, no combo
+  MEL.id = id; MEL.m = m; MEL.own = true; MEL.fist = false; MEL.kind = 'plain'; MEL.n = 0; MEL.linkT = -9;
+  melPlay(p, 'cut'); p.meleeT = m.cd; melStrike(p);
+}
 function melSwing(p) {
   MEL.buf = -9;
-  const id = MELEE[SAVE.melee] ? SAVE.melee : 'knife', m = MELEE[id], fist = id === 'fists', H = melHeavy(id); MEL.id = id;
+  const id = meleeHand(), m = MELEE[id], fist = id === 'fists', H = melHeavy(id); MEL.id = id; MEL.m = m; MEL.own = false;
   const up = !(p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0), run = up && p.sprint && Math.hypot(p.vx, p.vy) > 190 && p.stam >= MEL_K.runStam;
   MEL.n = !run && G.t < MEL.linkT ? (MEL.n + 1) % 3 : 0;
   const heavy = !run && MEL.n === 2;
@@ -102,21 +110,22 @@ function melClear(p, a, m) {
   for (let s = 6; s < go + 6; s += 6) { const q = Math.min(s, go); if (!terrainRoom(p.x + dx / d * q, p.y + dy / d * q, p.r - 0.5)) return false; }
   return true;
 }
+function melHurt(a, dmg, kx, ky, pen) { MEL.now = true; const k = damageAlien(a, dmg, kx, ky, false, pen); MEL.now = false; return k; } // MEL.now: this damage is a melee blow
 /* the blow itself */
 function melStrike(p) {
-  const m = MELEE[MEL.id], H = melHeavy(MEL.id), heavy = MEL.kind === 'heavy', run = MEL.kind === 'run', side = p.swingSide;
+  const m = MEL.m, H = melHeavy(MEL.id), heavy = MEL.kind === 'heavy', run = MEL.kind === 'run', side = p.swingSide;
   MEL.pend = null; MEL.ang = p.ang;
   const nh = melReach(p, m, run ? 2.3 : heavy ? H.arc : m.arc), ax = Math.cos(p.ang), ay = Math.sin(p.ang);
   if (G.tut && MEL_LIST.some(a => a.tut)) G.tut.melee = (G.tut.melee || 0) + 1; // the tutorial's melee step wants a hit on its target
   let dmg = heavy ? H.dmg : run ? m.dmg * 1.25 : m.dmg, two = null, tdN = 0, back = 0;
-  if (!heavy && !run) for (const a of MEL_LIST) if (a.aggro && melLight(a) && (a.stag > 0 || a.stun > 0) && a.hp > dmg && a.hp <= dmg * 2 && !(a.shp > 0)) { two = a; break; } // reeling and one blow short: both blows in one
+  if (!heavy && !run && !MEL.own) for (const a of MEL_LIST) if (a.aggro && melLight(a) && (a.stag > 0 || a.stun > 0) && a.hp > dmg && a.hp <= dmg * 2 && !(a.shp > 0)) { two = a; break; } // reeling and one blow short: both blows in one
   STATS.by = 'melee';
   for (const a of MEL_LIST) { // act after the NEAR loop
     if (tryTakedown(a, p)) { tdN++; continue; } // an unaware bug: silent takedown (04i-stealth)
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy) || 1, light = melLight(a), plate = a.front != null || a.d.front != null || a.d.back != null;
     let ux = dx / d, uy = dy / d; const sx = uy * side, sy = -ux * side; // sx, sy: the way the blade travels (it starts on +side)
     if (light && !plate) { const c = MEL.fist ? 0.25 : 0.6, l = Math.hypot(1, c); ux = (ux + sx * c) / l; uy = (uy + sy * c) / l; } // armour asks where the hit came from, so plated ones keep the true direction
-    const kn = m.knock * (heavy ? (MEL.fist ? 1.5 : 2.2) : run ? 1.6 : 1), mk = damageAlien(a, a === two ? dmg * 2 : dmg, ux * kn, uy * kn, false, m.pen);
+    const kn = m.knock * (heavy ? (MEL.fist ? 1.5 : 2.2) : run ? 1.6 : 1), mk = melHurt(a, a === two ? dmg * 2 : dmg, ux * kn, uy * kn, m.pen);
     if (a.hp > 0 && !a.colo && light && mk !== 'bounce') {
       if (m.stun) a.stun = Math.max(a.stun || 0, m.stun * (heavy ? 1.3 : 1)); // a punch that bounces off armour doesn't daze
       const v = MEL.fist ? kn * 0.4 : kn * 0.8; a.vx = ux * v; a.vy = uy * v;
@@ -169,7 +178,7 @@ function melStep(p, dt) {
   if (p.swing > 0) { MEL.rise = 1; p.fireT = Math.max(p.fireT, 0.02); if (p.reloadT > 0 && !down && !(p.proneT > 0)) p.reloadT += dt; } // arms busy: no shot, and a reload waits where it was
   else MEL.rise = Math.max(0, MEL.rise - dt * (mouse.down ? 16 : 8)); // the gun comes back up, at once if you want to shoot
   melPose(p, dt);
-  if (p.meleeT <= 0 && !MEL.pend && G.t - MEL.buf < MEL_K.buffer && !G.menu.open) { if (melBusy(p)) MEL.buf = Math.max(MEL.buf, G.t - 0.1); else melSwing(p); } // flung: the press waits for the landing
+  if (p.meleeT <= 0 && !MEL.pend && G.t - MEL.buf < MEL_K.buffer && !G.menu.open) { if (melBusy(p)) MEL.buf = Math.max(MEL.buf, G.t - 0.1); else if (MELEE[meleeHand()].attack) meleeAttack(); else melSwing(p); } // flung: the press waits for the landing
 }
 /* where the blade is at time t of the swing: angle off the aim, height, share of the sweep done */
 function melBlade(t) {
@@ -178,7 +187,7 @@ function melBlade(t) {
   b.r = MEL.fist && MEL.kind !== 'run' ? A.r1 * (0.5 + 0.5 * Math.sin(Math.min(1, 0.25 + u * 0.75) * Math.PI / 2)) : A.r1; return b;
 }
 function melSample(p, t) { // the ribbon is laid in the world, six samples a step
-  const A = MEL.an, b = melBlade(t); if (b.u <= 0 || b.u >= 1) return;
+  const A = MEL.an, b = melBlade(t); if (MEL.own || b.u <= 0 || b.u >= 1) return;
   const q = MEL.ang + b.q * p.swingSide, c = Math.cos(q), s = Math.sin(q), o = MEL.i * 7, T = MEL.tr, h = p.z > 0 ? p.z : 0;
   T[o] = p.x + c * A.r0; T[o + 1] = p.y + s * A.r0; T[o + 2] = b.z + h + 2; T[o + 3] = p.x + c * b.r; T[o + 4] = p.y + s * b.r; T[o + 5] = b.z + h - 3; T[o + 6] = G.t;
   MEL.i = (MEL.i + 1) % MEL.N; MEL.k = Math.min(MEL.k + 1, MEL.N);
@@ -219,7 +228,7 @@ function melPose(p, dt) {
 function melTakedown(a, p) {
   if (MEL.p !== p || p.mech || p.car || p.emp || (MEL.kind === 'td' && MEL.t < 9 && MEL.vic)) return;
   melPlay(p, 'td'); p.swingSide = -p.swingSide; // the blow already picked a side
-  MEL.kind = 'td'; MEL.done = true; MEL.hp = p.hp; MEL.n = 0; MEL.fist = SAVE.melee === 'fists'; p.meleeT = Math.max(p.meleeT, MEL_K.tdT);
+  MEL.kind = 'td'; MEL.done = true; MEL.hp = p.hp; MEL.n = 0; MEL.fist = meleeHand() === 'fists'; p.meleeT = Math.max(p.meleeT, MEL_K.tdT);
   if (a.hp > 0) return;
   for (let i = 1; i <= 12; i++) { // its corpse waits until he has laid it down
     const d = DECALS[(decalIdx - i + DECALS.length) % DECALS.length];
