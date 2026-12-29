@@ -1114,7 +1114,7 @@ try {
       const o = { gen: [], free: true };
       for (let L = 1; L <= 40; L++) {
         const w = genWorld(L), w2 = genWorld(L), ks = w.pois.map(q => q.k); G.world = w;
-        if (!['battery', 'mast', 'vault'].every(k => ks.includes(k)) || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
+        if (['mast', ...sitePlan(L).old].sort().join() !== ks.slice().sort().join() || w.pois[0].k !== 'mast' || JSON.stringify(w.pois) !== JSON.stringify(w2.pois)) o.gen.push(L);
         { const m = w.pois.find(q => q.k === 'mast'), d = m && Math.hypot(m.x - w.start.x, m.y - w.start.y); if (!m || d > RADAR_NEAR[1] * 2.5) o.far = (o.far || []).concat(L + ':' + (d | 0)); }
         for (const q of w.pois) { if (!freeSpot(q.x, q.y, 40)) o.free = false; if (q.shells && (q.shells.length !== SHELLS || q.shells.some(s => !freeSpot(s.x, s.y, 12)))) o.free = false; }
       }
@@ -1148,11 +1148,11 @@ try {
       o.code6 = G.termPanel && G.termPanel.t === v2 && v2.code.length === 6;
       for (const d of v2.code) termArrow(d); updatePoi(0.016, true); o.codeOpen = v2.open;
       // Tithe maps get sites too
-      window.__faction = 'tithe'; startMission(5); o.tithe = G.faction === MACH_ID && G.world.pois.length >= 3; delete window.__faction;
+      window.__faction = 'tithe'; startMission(5); o.tithe = G.faction === MACH_ID && G.world.pois.length + G.world.sites.length >= 3; delete window.__faction;
       G.result = null; startMission(1); G.state = 'menu';
       return o;
     });
-    check(r.gen.length === 0 && r.free, 'every map has a gun battery, a radar tower and a strongbox on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
+    check(r.gen.length === 0 && r.free, 'every map has the radar tower and the older sites its plan names (06h sitePlan) on free ground, the same each time' + (r.gen.length ? ' ' + r.gen : ''));
     check(!r.far, 'the radar tower stands near the landing zone on every map' + (r.far ? ' ' + r.far : ''));
     check(r.code, 'the Battery Salvo code is unique and no other code is a prefix of it, or it of them');
     check(r.hidden && r.found, 'sites start hidden and are found by walking near them; the radar tower is marked from the start');
