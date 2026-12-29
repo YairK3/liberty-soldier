@@ -139,7 +139,7 @@ function qmInteract(p) {
 /* a kill near the camp while it is under attack (damageAlien) */
 function qmOnKill(a) {
   const w = G.world, C = w && w.camp;
-  if (!C || C.st !== 'on' || C.done || a.tut || G.phase !== 'obj') return;
+  if (!C || C.st !== 'on' || C.done || a.tut || a.type === 'writ' || G.phase !== 'obj') return; // a planted gun is no kill
   if (d2(a.x, a.y, C.x, C.y) > 1200 * 1200) return;
   C.kills++;
   if (C.kills >= C.need) { C.done = true; C.st = 'done'; G.carried.c += 2; msg('Camp held! +2 samples', '#7dff8a'); AU.play('sting'); storyLine('Oath Actual: "Ground is ours. Get to the pad."'); checkObjectives(); }

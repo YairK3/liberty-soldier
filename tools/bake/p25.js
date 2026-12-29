@@ -387,9 +387,11 @@ function p25pack(cells, maxW, al) { // al: cells start on multiples of al px wit
      layers: 'cnhgts',          // which layers to write (g and t are skipped automatically when empty)
      dust, dustC, sun, expo, misc, pitch,
      q, qn,                     // WebP quality of the colour (0.9) and normal (0.85) layers
-     small: 1,                  // normals and height at half size, glow at a quarter (saves graphics memory; the runtime copes)
+     small: 1,                  // normals and height at half size, glow at a quarter (saves graphics memory; the runtime copes);
+                                // or { al, n, h, g }: these divisors instead, al a common multiple of them. sd: divisor of the shadow (4)
      tilt: i => [rx,ry,rz,up],  // turn the whole model (tumbling bodies, wrecks) without a new shader; tiltAt: the point it turns about
      pad: 2,                    // world units of margin around the content
+     fit: 1,                    // try sheet widths up to maxW and keep the smallest sheet
    }
    Writes <name>.webp (colour), <name>-n.webp, <name>-h.webp, <name>-g.webp, <name>-t.webp, <name>-s.webp and returns the layout
    { cells: [[x, y, w, h, ox, oy], ...] (ox, oy = the model origin on the ground, in px from the cell's top-left), ppu, zmax, w, h, layers }.
@@ -419,18 +421,20 @@ async function p25atlas(spec, emit) {
     const raw = p25render(pr, W, H, view), L = {}; for (const k of P25_LAYERS) if (raw[k]) L[k] = p25down(raw[k], W, H, ss, true);
     cells.push(p25crop(L, ['c', 'n', 'h', 'g', 't'], 'c', pw, ph, -X0 * ppu, -Y0 * ppu, 2));
     if (want.includes('s')) { // the shadow is soft and reaches far: its own cells, at a quarter of the density
-      const sd = 4, sw = Math.ceil(pw / sd), shh = Math.ceil(ph / sd), sp = [sw * sd / ppu, shh * sd / ppu];
+      const sd = spec.sd || 4, sw = Math.ceil(pw / sd), shh = Math.ceil(ph / sd), sp = [sw * sd / ppu, shh * sd / ppu];
       const S = p25down(p25render(pr, sw * 2, shh * 2, Object.assign({}, view, { shadow: true, span: sp, off: [X0 + sp[0] / 2, Y0 + sp[1] / 2] })).s, sw * 2, shh * 2, 2, false);
       scells.push(p25crop({ s: S }, ['s'], 's', sw, shh, -X0 * ppu / sd, -Y0 * ppu / sd, 5)); }
     if (keyOf(i + 1 < n ? i + 1 : i) !== keyOf(i)) p25drop();
   }
-  const [AW, AH] = p25pack(cells, spec.maxW || 4096, spec.small ? 4 : 0), [SW, SH] = scells.length ? p25pack(scells, 2048) : [0, 0];
+  const al = spec.small ? spec.small.al || 4 : 0; let mw = spec.maxW || 4096;
+  if (spec.fit) { let bA = 1e12; for (let m = 1000, top = mw; m <= top; m += 24) { const [w, h] = p25pack(cells, m, al); if (h <= 4096 && w * h < bA) { bA = w * h; mw = m; } } } // the sheet width that wastes least
+  const [AW, AH] = p25pack(cells, mw, al), [SW, SH] = scells.length ? p25pack(scells, 2048) : [0, 0];
   const some = k => want.includes(k) && cells.some(c => c.d[k].some((v, j) => (j & 3) === 3 && v > 3)), has = { c: true, n: true, h: true, s: scells.length > 0, g: some('g'), t: some('t') };
   const files = {};
   for (const k of P25_LAYERS) { if (!has[k] || !want.includes(k)) continue; const cv = k === 's' ? p25canvas(SW, SH) : p25canvas(AW, AH), g = cv.getContext('2d'); for (const c of k === 's' ? scells : cells) g.putImageData(new ImageData(c.d[k], c.w, c.h), c.x, c.y);
-    const cut = spec.small ? { n: 2, h: 2, g: 4 }[k] || 1 : 1, cs = cut > 1 ? p25canvas(cv.width / cut, cv.height / cut) : cv; if (cut > 1) { const g2 = cs.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(cv, 0, 0, cs.width, cs.height); }
+    const cut = spec.small ? (spec.small.al ? spec.small : { n: 2, h: 2, g: 4 })[k] || 1 : 1, cs = cut > 1 ? p25canvas(cv.width / cut, cv.height / cut) : cv; if (cut > 1) { const g2 = cs.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(cv, 0, 0, cs.width, cs.height); }
     const file = spec.name + (k === 'c' ? '' : '-' + k) + '.webp'; files[k] = file; await emit(file, cs.toDataURL('image/webp', k === 'c' ? (spec.q || 0.9) : k === 'n' ? (spec.qn || 0.85) : 0.86)); }
-  const row = c => [c.x, c.y, c.w, c.h, c.ox, c.oy], lay = { cells: cells.map(row), scells: scells.map(row), sppu: ppu / 4, ppu, zmax, w: AW, h: AH, n, layers: Object.keys(files).join(''), pitch: spec.pitch || P25.pitch };
+  const row = c => [c.x, c.y, c.w, c.h, c.ox, c.oy], lay = { cells: cells.map(row), scells: scells.map(row), sppu: ppu / (spec.sd || 4), ppu, zmax, w: AW, h: AH, n, layers: Object.keys(files).join(''), pitch: spec.pitch || P25.pitch };
   console.log(spec.name, n, 'cells', AW + 'x' + AH, ((performance.now() - t0) / 1000).toFixed(1) + ' s');
   return lay;
 }
