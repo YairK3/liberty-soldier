@@ -148,6 +148,9 @@ function tactTick(dt) {
 /* is the squad still on him? (then a member that can't see him keeps its role instead of walking to where it saw him last) */
 function tactLink(a) { const c = a.tc; return !!(TACT.on && c && c.sq && TACT.t - c.sq.seen < 3); }
 
+/* does the squad send it to a place other than the soldier? (route finder, 04m: a unit that can shoot doesn't stop on its way then) */
+function tactTo(a, x, y) { return !!(TACT.on && a.tc && a.tc.sq) && d2(x, y, G.player.x, G.player.y) > 60 * 60; }
+
 /* ---------- sectors: who stands where round the soldier ---------- */
 function tactSectors(p) {
   const occ = TACT.occ; occ.fill(0);

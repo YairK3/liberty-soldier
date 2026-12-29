@@ -23,7 +23,7 @@ const lib = () => {
     step(n, f) {
       const P = G.player, d = 1 / 60;
       for (let i = 0; i < n; i++) {
-        G.t += d; P.hp = 100; P.dead = false; P.x = T.x; P.y = T.y; P.ang = T.aim; P.inj.leg = P.inj.arm = 0;
+        G.t += d; P.hp = 100; P.dead = false; P.x = T.x; P.y = T.y; P.ang = T.aim; P.inj = null; P.bleed = 0;
         buildAlienGrid(); updateAliens(d); buildAlienGrid(); updateBullets(d); updateEffects(d); updateMission(d); G.spawnT = 99;
         for (const k in TACT.n) if (TACT.n[k] > TACT.cap[k]) T.err.push(k + ' tokens ' + TACT.n[k] + '/' + TACT.cap[k]);
         if (f) f(i);
