@@ -15,7 +15,7 @@ Object.assign(MENU_ART.ICONS, {
   hoverpack: '<path d="M17 9L2 17L4 33L11 28L13 33L18 25ZM31 9L46 17L44 33L37 28L35 33L30 25Z" fill="B"/><path d="M15.500 13L5 19L6 27ZM32.500 13L43 19L42 27Z" fill="S"/><path d="M18 5H30L32 10V29L29 33H19L16 29V10Z" fill="S"/>' +
     '<rect x="21.500" y="9" width="5" height="15" rx="1.500" fill="H"/><circle cx="14" cy="35" r="4.200" fill="B"/><circle cx="34" cy="35" r="4.200" fill="B"/><path d="M11.500 38H16.500L14 47ZM31.500 38H36.500L34 47Z" fill="H"/><circle cx="14" cy="35" r="1.800" fill="W"/><circle cx="34" cy="35" r="1.800" fill="W"/>',
 });
-Object.assign(LO_TRAIT, { cloakpack: ['Invisibility', '6 s', 'Recharges'], rackpack: ['Guided missiles', 'Medium armour pen', '8 missiles'], hoverpack: ['Hover', '3 s', 'Recharges on the ground'] });
+Object.assign(LO_TRAIT, { cloakpack: ['Invisibility', '6 s charge', 'Recharges'], rackpack: ['Guided missiles', 'Heavy armour pen', '8 missiles'], hoverpack: ['Hover', '3 s fuel', 'Recharges on the ground'] });
 Object.assign(SM_TRAIT_X, { cloakpack: ['Invisibility'], rackpack: ['Guided'], hoverpack: ['Mobility'] });
 { const d = SM_DEPTS.find(q => q.id === 'log'); if (d) d.strat.push('cloakpack', 'rackpack', 'hoverpack'); }
 
