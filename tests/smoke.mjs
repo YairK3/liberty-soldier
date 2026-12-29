@@ -577,7 +577,7 @@ try {
     const pick = await page.evaluate(() => { const r = {}; for (let L = 2; L <= 30; L++) { const m = mainFor(L); if (!r[m]) r[m] = L; const o = genWorld(L).optional; if (!r[o]) r[o] = L; } return r; });
     await page.close();
     check(pick.cells && pick.alpha && pick.evac && pick.demo && pick.eggs && pick.post, 'missions 2-30 include every new objective (' + JSON.stringify(pick) + ')');
-    const lvl = async L => { page = await open({ level: L, best: L, difficulty: 1, tutDone: true }); await deploy(page); await page.evaluate(() => __g.god()); };
+    const lvl = async L => { page = await open({ level: L, best: L, sector: Math.floor((L - 1) / 12) + 1, difficulty: 1, tutDone: true }); await deploy(page); await page.evaluate(() => __g.god()); };
     await lvl(pick.cells);
     for (let i = 0; i < 3; i++) {
       await page.evaluate(i => { const c = G.world.cells[i]; G.aliens.length = 0; __g.tp(c.x, c.y); }, i); await sleep(250);
