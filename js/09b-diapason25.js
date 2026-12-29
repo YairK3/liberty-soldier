@@ -136,6 +136,7 @@ function d25Path(B) {
     for (let i = 0; i <= D25M; i++) np = d25Push(np, S.cur[i * 3], S.cur[i * 3 + 1], S.cur[i * 3 + 2]); o.headA = D25P[np - 1].a * (1 - k); return np;
   }
   if (S.top < 0 && B.s >= B.d.lane * 0.36 - 1) S.top = t;
+  if (fresh && S.vis > 60 && S.hold - B.hold > 0.3 && (B.state === 'rear' || B.state === 'song')) { S.from.set(S.cur); S.bt = t; S.bd = 0.55; } S.hold = B.hold; // told to leave while it still towers: bends down first
   np = d25Pose(B, B.state); if (!np) return 0; S.s = B.s; S.hx = B.ex; S.hy = B.ey; S.ux = B.ux; S.uy = B.uy;
   let a0 = Math.max(0, o.headA - o.len), a1 = Math.min(D25P[np - 1].a, o.headA); if (a1 <= a0) { S.vis = 0; return np; }
   d25At(np, a1, (D25O.j = np - 1, D25O)); // one that would jump anyway (cut short in the middle of an attack)
@@ -255,7 +256,7 @@ function d25Frame(B, out) {
    04-entities; the loop there skips the worm's parts, which carry a.wide). What it touches first decides that it hit; what it hit is
    - the head or an open joint, when the line of the shot passes through that one's hitbox (the brackets of d25Marks) within the body, or it met the head;
    - else the plate of the nearest joint, or "trunk" (B.d25.tr, armour of a plate): the tower above the hitboxes.
-   From in front, touching means on screen; a soldier behind the body only hits the part that stands on the ground before him.
+   From in front, touching means on screen; a soldier behind the body, or under a part that hangs over him, only hits what stands on the ground before him.
    a.wide is also the radius blasts and beams use (explode, w2Beam). a.r stays what it was: that is what coloSmash crushes with. */
 const D25_WIDE = { head: 46, seg: 56 };
 function d25Weak(B, a) { return coloArmour(a, 1, 0)[2] === 'crit'; }
@@ -265,8 +266,8 @@ function d25Bullet(b, x, y) {
     let hit = null, node = null, bd = 1; const z0 = groundZ(x, y) + V25.AIM_Z;
     for (const a of B.parts) { if (a.under || a.hp <= 0) continue; const e = Math.sqrt(d2(x, y, a.x, a.y)) / (a.r + 3); if (e < bd) { bd = e; hit = a; } }
     const N = d25Ready() ? d25Spine(B) : null, bb = D25.C.bb, sy = d25SY(y, z0);
-    if (N && N.length && x > bb[0] && x < bb[1] && sy > bb[2] && sy < bb[3]) { const p = G.player, mine = b.from === 0; bd = 0.92;
-      for (const n of N) { const lo = n.h - z0 < n.r * 1.5, behind = mine && p.y < n.y - n.r * 0.3; if (mine ? behind && !lo : !(n.k > 0)) continue;
+    if (N && N.length && x > bb[0] && x < bb[1] && sy > bb[2] && sy < bb[3]) { const p = G.player, mine = b.from === 0, py = d25SY(p.y, z0); bd = 0.92;
+      for (const n of N) { const lo = n.h - z0 < n.r * 1.5, behind = mine && p.y < n.y - n.r * 0.3; if (mine ? !lo && (behind || Math.hypot(p.x - n.x, py - d25SY(n.y, n.h)) < n.r + 30) : !(n.k > 0)) continue; // (not on a part high above that hangs over the gun itself)
         const e = (behind ? Math.hypot(x - n.x, y - n.y) : Math.hypot(x - n.x, sy - d25SY(n.y, n.h))) / n.r; if (e < bd) { bd = e; node = n; } } }
     if (!hit && !node) continue;
     const v = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / v, uy = b.vy / v, reach = node ? node.r * 2 : 30; let weak = null, wt = reach;
@@ -275,7 +276,7 @@ function d25Bullet(b, x, y) {
     if (!a && node.k > 0) { a = B.parts[node.k]; if (a.under || (d25Weak(B, a) && !node.br)) a = null; }
     if (!a && (B.state === 'down' || B.stag > 0)) { let e = 1e9; for (const q of B.parts) { if (q.under || q.hp <= 0) continue; const f = d2(q.gx, q.gy, node.x, node.y); if (f < e) { e = f; a = q; } } } // it lies open from end to end: no plate stops a shot
     if (!a) { const S = d25Mem(B); a = S.tr || (S.tr = { type: 'colo_seg', role: 'trunk', d: COLO_PD.seg, colo: B, r: 40, hp: 1e9, max: 1e9, ang: 0, flash: 0, emerge: 0, k: 0, x, y, gx: x, gy: y, h: 0, ni: 0 }); a.br = !!node.br; a.lit = !!B.sing; a.x = a.gx = x + ux * 24; a.y = a.gy = y + uy * 24; a.ni = node.i; }
-    if (!b.pierce) return a;
+    if (!b.pierce) { if (b.blast && node) { b.x = x + ux * node.r * 0.7; b.y = y + uy * node.r * 0.7; } return a; } // a rocket goes off inside the body, not in the soldier's face
     if (!b.hits.includes(a)) { b.hits.push(a); const hk = damageAlien(a, b.dmg, b.vx * 0.3, b.vy * 0.3, false, b.pen); if (b.from === 0) { if (b.hits.length === 1) G.hits++; G.hitMark.t = 0.18; G.hitMark.kill = B.dead; G.hitMark.kind = hk; } }
   }
   return null;
