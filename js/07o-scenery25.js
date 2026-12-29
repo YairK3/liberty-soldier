@@ -72,7 +72,7 @@ function t25Skin(w, rk) { // which look a rock gets: fixed by its seed, its size
 }
 const t25Z = (w, o) => o.t25z !== undefined && o.t25q === (w.h25 ? w.h25.craters.length : 0) ? o.t25z : (o.t25q = w.h25 ? w.h25.craters.length : 0, o.t25z = t25At(w, o.x, o.y)); // a standing thing sinks when the ground under it is dug away
 function t25Rock(rk) {
-  const w = G.world; if (!t25Ready(w)) return false; const v = t25Skin(w, rk), z = t25Z(w, rk);
+  const w = G.world; if (!t25Ready(w)) return false; if (marks25Rock(rk)) return true; const v = t25Skin(w, rk), z = t25Z(w, rk);
   if (rk.b25 && brk25Rock(rk, v, z)) return true; // cracked (07u-break25)
   return t25Sprite(v.n, v.i, rk.x, rk.y, z, v.k, v25Fade(rk, rk.x, rk.y - z * T25R.K, rk.r, v.h), v.glow * (0.8 + 0.2 * Math.sin(G.t * 1.7 + rk.x)));
 }
@@ -95,6 +95,7 @@ function t25Queue(vis) { // draw(): what the old layers don't know about
   for (const m of w.maws) if (vis(m.x, m.y, m.r * 3)) for (const o of t25MawParts(m).tent) v25Put(t25Tentacle, o);
   const kit = t25KitOf(w); if (kit.queue) kit.queue(w, vis);
   brk25Queue(w, vis); // flying stones, falling trees (07u-break25)
+  marks25Queue(); // 07t-marks25
 }
 /* ---------- sinkhole mouths and carcasses (looks only, neither has a collision) ----------
    The mouth lies on the ground and is drawn before everything that stands (t25Live), so nothing vanishes behind its throat; its
@@ -167,7 +168,8 @@ function t25Shadows(w, g, near) {
   for (const n of w.nests) { if (n.fab || n.spire || !near(n.x, n.y, n.creepR + 90)) continue; const P = t25NestParts(n);
     for (const q of P.holes) t25ShadowOf(g, t25NestSheet(w, 'hole'), q.i, q.x, q.y, 1, 0.85); for (const q of P.stalks) t25ShadowOf(g, t25NestSheet(w, 'stalk'), q.i, q.x, q.y, 1, 0.8);
     for (const q of P.sacs) t25ShadowOf(g, t25NestSheet(w, 'sac'), q.i, q.x, q.y, q.k, 0.8); for (const q of P.eggs) t25ShadowOf(g, t25NestSheet(w, 'egg'), q.i, q.x, q.y, q.k, 0.8); }
-  for (const rk of w.rocks) if (near(rk.x, rk.y, rk.r * 6) && !brk25Shade(g, rk)) { const v = t25Skin(w, rk); t25ShadowOf(g, v.n, v.i, rk.x, rk.y, v.k, 0.88); }
+  marks25Shadows(w, g, near); // 07t-marks25
+  for (const rk of w.rocks) if (near(rk.x, rk.y, rk.r * 6) && !marks25Rock(rk) && !brk25Shade(g, rk)) { const v = t25Skin(w, rk); t25ShadowOf(g, v.n, v.i, rk.x, rk.y, v.k, 0.88); }
   for (const m of w.maws) if (near(m.x, m.y, m.r * 5)) { const P = t25MawParts(m); t25ShadowOf(g, t25NestSheet(w, 'maw'), P.i, m.x, m.y, P.k, 0.8); for (const o of P.tent) t25ShadowOf(g, t25NestSheet(w, 'tentacle'), o.i, o.x, o.y, o.k, 0.6); }
   for (const b of w.bones) if (near(b.x, b.y, b.len * 1.3)) { const s = t25BoneSkin(b); t25ShadowOf(g, t25NestSheet(w, 'p25-bones'), s.i, b.x, b.y, s.k, 0.8); }
   const D = t25Deco(w); for (const o of D.trees) if (near(o.x, o.y, 170)) t25ShadowOf(g, o.n || 'p25-tree', o.i, o.x, o.y, o.k, 0.75);
@@ -183,8 +185,9 @@ function t25Lights(L0, gg, w, vis) {
   else for (const c of w.cracks) if (vis(c.x, c.y, c.r + 60)) { const p = 0.2 + 0.05 * Math.sin(t * 2 + c.ph); for (const l of c.lines) for (let k = 2; k < l.length; k += 2) L((l[k] + l[k - 2]) / 2, (l[k + 1] + l[k - 1]) / 2 - t25At(w, l[k], l[k + 1]) * K, 85, '255,120,45', p); }
   if (!kit.lights) for (const o of w.pools) if (vis(o.x, o.y, o.r * 3)) L(o.x, up(o, 0), o.r * 3.2, '255,120,45', 0.4);
   for (const m of w.maws) if (vis(m.x, m.y, m.r * 3)) { const p = 0.5 + 0.5 * Math.sin(t * 1.9 + m.ph), P = t25MawParts(m); t25GlowSprite(gg, t25NestSheet(w, 'maw'), P.i, m.x, m.y, t25Z(w, m), P.k, 0.28 + 0.25 * p); L(m.x, up(m, 0), m.r * 3, '255,50,60', 0.25 + 0.15 * p); }
-  for (const rk of w.rocks) { if (!vis(rk.x, rk.y, rk.r * 1.2)) continue; const v = t25Skin(w, rk); if (!v.glow) continue; const f = 0.75 + 0.25 * Math.sin(t * 1.7 + rk.x);
+  for (const rk of w.rocks) { if (!vis(rk.x, rk.y, rk.r * 1.2) || marks25Rock(rk)) continue; const v = t25Skin(w, rk); if (!v.glow) continue; const f = 0.75 + 0.25 * Math.sin(t * 1.7 + rk.x);
     t25GlowSprite(gg, v.n, v.i, rk.x, rk.y, t25Z(w, rk), v.k, 0.6 * f); L(rk.x, up(rk, 8), rk.r * 2, RL, 0.14 * f); }
+  marks25Glow(L, gg); // 07t-marks25
   for (const o of t25Deco(w).trees) if (vis(o.x, o.y, 60)) t25GlowSprite(gg, o.n || 'p25-tree', o.i, o.x, o.y, t25Z(w, o), o.k, 0.5);
   for (const n of w.nests) { if (n.fab || n.spire || n.dead || !vis(n.x, n.y, 340)) continue; const P = t25NestParts(n);
     for (const q of P.holes) if (!q.o.dead) { const p = 0.6 + 0.4 * Math.sin(t * 2 + q.o.rot); t25GlowSprite(gg, t25NestSheet(w, 'hole'), q.i, q.x, q.y, t25Z(w, q), 1, 0.7 * p); L(q.x, up(q, 40), 90, NL || '255,150,50', 0.35 * p); }
