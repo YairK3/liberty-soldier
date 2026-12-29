@@ -90,7 +90,7 @@ const SCENE = async (page, kind) => page.evaluate(async kind => {
 try {
   if (SHOTS) {
     await mkdir(SHOTS, { recursive: true }); const pg = await open('25d');
-    for (const kind of ONLY) { const a = await SCENE(pg, kind); const ms = await pg.evaluate(async n => { const f = e25Over; let t = 0; window.e25Over = (a, b) => { const q = performance.now(); f(a, b); t += performance.now() - q; }; for (let i = 0; i < n; i++) { if (typeof AQ !== 'undefined') AQ.deadline = -1; draw(0); await new Promise(r => setTimeout(r)); } window.e25Over = f; return t / n; }, process.env.E25_GL ? 14 : 40); // let the ground tiles catch up
+    for (const kind of ONLY) { const a = await SCENE(pg, kind); const ms = await pg.evaluate(async n => { const f = e25Over; let t = 0; window.e25Over = (a, b) => { const q = performance.now(); f(a, b); t += performance.now() - q; }; for (let i = 0; i < n; i++) { if (typeof AQ !== 'undefined') AQ.deadline = -1; draw(0); await new Promise(r => setTimeout(r)); } window.e25Over = f; return t / n; }, +(process.env.E25_DRAWS || (process.env.E25_GL ? 14 : 40))); // let the ground tiles catch up
       await pg.screenshot({ path: join(SHOTS, kind + '.jpg'), type: 'jpeg', quality: 88, timeout: 240000 }); console.log(kind, JSON.stringify(a), 'e25Over ' + ms.toFixed(2) + ' ms'); }
     for (const e of new Set(errors)) console.log('  FAIL ' + e); await browser.close(); server.close(); process.exit(errors.length ? 1 : 0);
   }
