@@ -374,7 +374,7 @@ function drawHazardScreen(dt, hi) { // screen space: acid rain streaks, tint and
     ctx.stroke();
   }
   // the warning banner before it starts, then EXPOSED / SHELTERED while it falls
-  const warn = h.on <= 0 && h.t <= 8, cxp = VW / 2, y = Math.max(150, VH * 0.27); // below the message lines
+  const warn = h.on <= 0 && h.t <= 8, cxp = VW / 2, y = Math.max(150, VH * 0.27) + (G.msgs && G.msgs.length > 3 ? 28 : 0); // below the message lines
   if (!warn && !(h.on > 0)) return;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (warn) {
