@@ -117,18 +117,18 @@ try {
     window.__fair = () => { const B = G.colossi[0], N = d25Spine(B).slice(), p = G.player, r = { n: N.length, miss: 0, air: 0, tried: 0, bad: 0, wide: 0, crush: 0, part: 0, trunk: 0 }, px = p.x, py = p.y, b = { on: true, from: 0, vx: 0, vy: -900, pierce: false, hits: null, pen: 2, dmg: 1 };
       for (const n of N) if (![n.x, n.y, n.h, n.yaw, n.pit, n.r].every(Number.isFinite)) r.bad++;
       p.y = Math.max(...N.map(n => n.y)) + 400; // he stands in front of it
-      const at = (x, sy) => { let y = sy / V25.KY; for (let i = 0; i < 12; i++) y = (sy + (groundZ(x, y) + V25.AIM_Z) * V25.KZ) / V25.KY; b.x = x; b.y = y; return d25Bullet(b, b.x, b.y); }; // the ground spot whose shot is drawn at this place on screen
+      const at = (x, sy) => { let y = sy / V25.KY; for (let i = 0; i < 12; i++) y = (sy + (groundZ(x, y) + V25.AIM_Z) * V25.KZ) / V25.KY; b.x = x; b.y = y; if (Math.abs(y * V25.KY - (groundZ(x, y) + V25.AIM_Z) * V25.KZ - sy) > 4) return -1; /* at a cliff edge no ground is drawn there: nobody can aim at it */ return d25Bullet(b, b.x, b.y); }; // the ground spot whose shot is drawn at this place on screen
       for (const n of N) { const sy = d25SY(n.y, n.h); if (n.h < n.r * 0.3 && Math.hypot(n.x - B.ex, n.y - B.ey) < D25.HOLE) continue; // still in its hole
-        for (const [ox, oy] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.75]]) { r.tried++; const a = at(n.x + ox * n.r, sy + oy * n.r); if (!a) r.miss++; else if (a.role === 'trunk') r.trunk++; else r.part++; } }
+        for (const [ox, oy] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.75]]) { const a = at(n.x + ox * n.r, sy + oy * n.r); if (a === -1) { r.cliff = (r.cliff || 0) + 1; continue; } r.tried++; if (!a) r.miss++; else if (a.role === 'trunk') r.trunk++; else r.part++; } }
       const free = (x, sy) => N.every(n => Math.hypot(x - n.x, sy - d25SY(n.y, n.h)) > n.r * 0.92 + 4) && B.parts.every(a => a.under || Math.hypot(x - a.x, sy - (a.y * V25.KY)) > a.r + 14);
-      for (const n of N) for (const k of [1.25, -1.25, 1.6, -1.6]) { const x = n.x + k * n.r, sy = d25SY(n.y, n.h); if (free(x, sy) && at(x, sy)) r.air++; }
+      for (const n of N) for (const k of [1.25, -1.25, 1.6, -1.6]) { const x = n.x + k * n.r, sy = d25SY(n.y, n.h); if (free(x, sy)) { const a = at(x, sy); if (a && a !== -1) r.air++; } }
       for (const a of B.parts) { if (a.under) continue; if (a.wide > 60) r.wide++; if (a.r > a.r0 * 1.46) r.crush++; }
       p.x = px; p.y = py; return r; };
   });
   const STATES = ['jaws', 'maw', 'song', 'spent', 'rear', 'loom', 'erupt', 'arc', 'dive', 'wind', 'fall', 'down', 'slide', 'stagger', 'cracked'];
   for (const kind of STATES) {
     const a = await SCENE(p25, kind), f = await p25.evaluate(() => __fair()), hit = (f.part + f.trunk) / Math.max(1, f.tried);
-    check(a.ready && f.n > 1 && !f.bad && hit > 0.97 && f.air <= f.n * 0.1 && !f.crush, `${kind}: ${f.n} sprites, ${Math.round(hit * 100)}% of the shots at the drawn body hit (${f.part} parts, ${f.trunk} trunk), ${f.air} of the shots beside it, crush radius unchanged`);
+    check(a.ready && f.n > 1 && !f.bad && hit > 0.97 && (f.cliff || 0) <= f.tried * 0.1 && f.air <= f.n * 0.1 && !f.crush, `${kind}: ${f.n} sprites, ${Math.round(hit * 100)}% of the shots at the drawn body hit (${f.part} parts, ${f.trunk} trunk), ${f.air} of the shots beside it, crush radius unchanged`);
     if (kind === 'maw') check(await p25.evaluate(() => { const B = G.colossi[0], n = d25Spine(B)[0], o = D25G.hu * 0.72, h = B.head; return B.gape && B.d25j > 0.7 && Math.hypot(n.x + n.tx * o - h.gx, n.y + n.ty * o - h.gy, n.h + n.tz * o - groundZ(B.ex, B.ey) - d25Hit(h.h)) < 40; }), 'maw: the open mouth is drawn on the hitbox a grenade has to find');
     if (kind === 'down' || kind === 'stagger') check(f.trunk === 0 && await p25.evaluate(() => { const B = G.colossi[0], N = d25Spine(B); return B.parts.every(a => a.under || N.some(n => Math.hypot(n.x - a.gx, (n.y - a.gy) * V25.KY - (n.h - groundZ(a.gx, a.gy) - d25Hit(a.h)) * V25.KZ) < n.r)); }), kind + ': every hitbox lies inside the drawn body');
     if (kind === 'cracked') check(await p25.evaluate(() => { const B = G.colossi[0], N = d25Spine(B), w = N.filter(n => n.br), up = w.find(n => n.k < 0); return w.length >= 4 && w.every(n => n.v === 2 && n.hal > 0.3) && !!up && coloArmour({ colo: B, role: 'trunk', br: true, k: 0 }, 1, 0)[2] === 'crit'; }), 'cracked: every broken plate shows a glowing wound, and a shot into one counts');

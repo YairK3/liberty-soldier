@@ -140,7 +140,8 @@ function evtSpill(x, y, c, r) { // samples on the ground
   for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.6, d = n > 1 ? 26 : 0; let sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d; if (!freeSpot(sx, sy, 8)) { sx = x; sy = y; } S.push({ x: sx, y: sy, rare: i < r, taken: false }); }
 }
 function evtPay(c, r) { G.carried.c += c; G.carried.r += r || 0; AU.play('pickup'); }
-function evtSay(e, line, pay) { EV.note = { e, line, pay, t: 6.5, max: 6.5 }; AU.play('pingmark'); AU.play('alarm'); }
+function evtSay(e, line, pay) { // the announcement is one of the HUD's banners (10h), so it never covers a message
+  EV.note = { e, line, pay, t: 6.5 }; moment({ k: 'event', rank: 2.8, icon: objIcon(e.d.icon), label: 'Surprise', title: e.d.name, sub: line, gains: [pay], life: 6, min: 3 }); AU.play('pingmark'); AU.play('alarm'); }
 function evtStory(t) { (G.storyQ = G.storyQ || []).push({ t, at: (G.time || 0) + 6.5 }); } // the radio line follows once the plate is read
 function evtNear(e, r) { return e.alive && d2(G.player.x, G.player.y, e.x, e.y) < r * r; }
 function evtSmoke(x, y, dt, rate, col, z) { // a tall column, only while somebody could see it
@@ -201,20 +202,6 @@ function evDrawLifter(E) { // the colonist lifter without its pad
   ctx.save(); ctx.globalAlpha = Math.max(0.2, 0.6 - h / 400); pobAng(ctx, sh, POBJ.liftersh, E.ang, x + 6 + h * 0.3, y + 8 + h * 0.2, 100); ctx.restore();
   pobAng(ctx, im, POBJ.lifter, E.ang, x, y - h, 100 * (1 + h / 400));
 }
-/* the announcement: a slim plate under the compass and the messages, in screen space */
-function evtNote() {
-  const N = EV.note; if (!N || (typeof MAP !== 'undefined' && keys.Tab)) return;
-  const k = Math.min(1, (N.max - N.t) * 5, N.t * 2), W = Math.min(430, VW - 40), x = VW / 2, y = 158 - (1 - k) * 14, col = N.e.d.col;
-  ctx.save(); ctx.globalAlpha = k; ctx.textAlign = 'center';
-  const g = ctx.createLinearGradient(x - W / 2, 0, x + W / 2, 0); g.addColorStop(0, 'rgba(10,14,20,0)'); g.addColorStop(0.2, 'rgba(10,14,20,.82)'); g.addColorStop(0.8, 'rgba(10,14,20,.82)'); g.addColorStop(1, 'rgba(10,14,20,0)');
-  ctx.fillStyle = g; ctx.fillRect(x - W / 2, y, W, 66);
-  ctx.fillStyle = col; ctx.globalAlpha = k * (0.65 + 0.35 * Math.sin(G.t * 7)); ctx.fillRect(x - 74, y, 148, 2); ctx.globalAlpha = k;
-  ctx.font = '800 21px "Barlow Condensed", sans-serif'; ctx.fillText(N.e.d.name, x, y + 24);
-  ctx.fillStyle = '#e8ecf1'; ctx.font = '600 15px "Barlow Condensed", sans-serif'; ctx.fillText(N.line, x, y + 42);
-  ctx.fillStyle = '#ffd98a'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.fillText(N.pay, x, y + 59);
-  ctx.restore();
-}
-
 /* ---------- the module ---------- */
 mxAdd({
   id: 'events', kind: 'core', start: evtStart, update: evtUpdate,
@@ -234,7 +221,7 @@ mxAdd({
   bullet(w, b) { const e = EV.w === w && EV.live; return !!(e && e.d.bullet && e.d.bullet(e, b)); },
   blast(w, x, y, r, dmg) { const e = EV.w === w && EV.live; if (e && e.d.blast) e.d.blast(e, x, y, r, dmg); },
   jam(w) { const e = EV.w === w && EV.live; return e && e.d.jam ? e.d.jam(e) : ''; },
-  marks(w) { if (EV.w !== w) return; if (EV.live && EV.live.d.marks) EV.live.d.marks(EV.live); evtNote(); },
+  marks(w) { if (EV.w !== w) return; if (EV.live && EV.live.d.marks) EV.live.d.marks(EV.live); },
   lights(w, L, E) { if (EV.w !== w) return; if (EV.live && EV.live.d.lights) EV.live.d.lights(EV.live, L, E); },
   sheets(w, L) { if (!w.limit) for (const id in EV.def) if (evtFits(EV.def[id], w)) L.push(...(EV.def[id].sheets || [])); }, // every event this map can get, so a retry with another order loads nothing new
 });

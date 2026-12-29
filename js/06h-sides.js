@@ -5,7 +5,7 @@
                                        runs to save the fuel and goes up with it. After it: smaller waves for the rest of the mission.
    hoard     Sinkhole hoard    Swarm   loot on a crust that breaks under your weight. Out in time and the hole takes the nearest nest along.
    bounty    The bounty        both    a named killer hunts YOU, breaks off when hurt and comes back twice. Dead: nobody calls for help any more.
-   triangle  Lightning masts   both    tune masts 1, 2, 3 in order before the current dies. After it: a killing field, faster call-ins.
+   triangle  Storm masts       both    tune masts 1, 2, 3 in order before the current dies. After it: a killing field, faster call-ins.
    captives  The chain gang    Tithe   prisoners on their way to a ship: kill the guards on the road. Each one is a reinforcement, and they
                                        leave guns at the pad.
    choir     The singer        Swarm   record a song from close by without being seen by a singer that keeps turning its head. Played at the
@@ -14,7 +14,7 @@
 const SD = {
   DEPOT_R: 330, HEAT: 4.5, FIRE: 170, HOARD_R: 118, TRI_R: 285, TRI_T: 42, TUNE: 2, MARCH: 27, RUSH: 46, LOAD: 5, HEAR: 235, GAZE: 350, HALF: 0.4, SONG: 20,
   col: { depot: '#ff9a4a', hoard: '#ffd76a', bounty: '#ff5a48', triangle: '#8fdcff', captives: '#ffc27a', choir: '#c890ff' },
-  name: { depot: 'FUEL DEPOT', hoard: 'SINKHOLE HOARD', bounty: 'THE BOUNTY', triangle: 'LIGHTNING MASTS', captives: 'CHAIN GANG', choir: 'THE SINGER' }
+  name: { depot: 'FUEL DEPOT', hoard: 'SINKHOLE HOARD', bounty: 'THE BOUNTY', triangle: 'STORM MASTS', captives: 'CHAIN GANG', choir: 'THE SINGER' }
 };
 const sdNear = (o, r) => { const p = G.player; return !p.dead && p.dropT <= 0 && d2(p.x, p.y, o.x, o.y) < r * r; };
 const sdLive = q => q.st !== 'won' && q.st !== 'lost';
@@ -205,7 +205,7 @@ mxAdd({
   sheets: () => {}
 });
 
-/* ---------- lightning masts ---------- */
+/* ---------- storm masts ---------- */
 function triGen(w, level, c) {
   let q = null, m = null;
   for (let k = 0; k < 14 && !m; k++) { q = c.spot(850, 60); const a0 = c.rnd() * TAU, R = SD.TRI_R - Math.min(70, k * 8);

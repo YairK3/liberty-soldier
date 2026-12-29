@@ -14,8 +14,9 @@ try {
       await paintLoadAll(paintBiomeOf(w), null, 90000); GT.w = null; AQ.auto = false; G.msgs && (G.msgs.length = 0);
       const cam = (x, y) => { G.cam.x = x; G.cam.y = y; G.cam.z = groundZ(x, y); G.zoom = 1.15; SCALE = BASE_SCALE * 1.15; viewLeft = x - VW / 2 / SCALE; viewRight = x + VW / 2 / SCALE; viewTop = y - VH / 2 / SCALE / V25.KY; viewBottom = y + VH / 2 / SCALE / V25.KY; };
       const step = (n, cb) => { for (let i = 0; i < n; i++) { p.hp = 100; if (cb) cb(i); simulationStep(); cam(p.x, p.y); } };
+      let e = null; for (let t = 0; t < 12 && !e; t++) {
       for (let i = 0; i < 900; i++) { const x = rand(700, w.W - 700), y = rand(700, w.H - 700); if (evtOpen(x, y, 90) && !evtTaken(x, y, 460)) { p.x = x; p.y = y; break; } } cam(p.x, p.y); step(20);
-      const e = evtForce(id); if (!e) throw Error('no place for ' + name); const to = (x, y) => { p.x = x; p.y = y; pushOut(p, p.r); cam(p.x, p.y); }; let cx = 0, cy = 0;
+      e = evtForce(id); } if (!e) throw Error('no place for ' + name); const to = (x, y) => { p.x = x; p.y = y; pushOut(p, p.r); cam(p.x, p.y); }; let cx = 0, cy = 0;
       if (id === 'pilot') { to(e.x + 60, e.y + 90); step(960); while (e.st !== 'load') step(1); step(20); cx = e.x + 20; cy = e.y; }
       if (name === 'satfall') { to(e.x - 180, e.y + 90); step(470); cx = e.x; cy = e.y; }
       if (name === 'sat') { to(e.x - 260, e.y + 90); step(600); to(e.x - 85, e.y + 40); step(200); cx = e.x; cy = e.y; }
@@ -25,7 +26,6 @@ try {
       if (id === 'herd') { while (e.left > 0) step(1); const a = e.out[(e.out.length / 2) | 0]; to(a.x - Math.sin(e.L.ang) * 250, a.y + Math.cos(e.L.ang) * 250); step(40); cx = a.x; cy = a.y; }
       if (id === 'giant') { to(e.x - 190, e.y + 80); step(90); cx = e.x; cy = e.y; }
       if (id === 'jammer') { to(e.x - 170, e.y + 70); step(260); cx = e.x; cy = e.y; }
-      if (name === 'cargo' || name === 'satfall') { EV.note = EV.note || { e, line: 'A crate lands in 13 s', pay: 'Yours if you get there. They heard it too', max: 6.5 }; EV.note.t = 4; }
       window.__shot = () => { G.shake = 0; G.stop = 0; mouse.sx = w2sx(cx); mouse.sy = w2sy(cy, groundZ(cx, cy)); updateHUD(1 / 60); for (let i = 0; i < 12; i++) { cam((cx + p.x) / 2, (cy + p.y) / 2); draw(1 / 60); } }; __shot();
     }, name);
     await page.waitForTimeout(1500); await page.evaluate(() => __shot()); await page.screenshot({ path: out + '/' + name + '.jpg', type: 'jpeg', quality: 86, timeout: 90000 }); console.log(name);
