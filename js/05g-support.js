@@ -149,7 +149,7 @@ function supRopeTick(dt) {
   if (R.st === 'rock' && D <= stop + 2 && R.held > 0.16) supRopeBack(true); // arrived: pull it out
 }
 function supRopePull(R, a, p, ux, uy, D, dt) { // a small enemy comes along on its back
-  const near = p.r + a.r + 9; a.aggro = true;
+  const near = p.r + a.r + 14; a.aggro = true;
   if (D <= near) { a.stun = Math.max(a.stun || 0, SUP_ROPE.lay); a.vx = a.vy = 0; AU.play('punch', 0, a.x, a.y); G.shake = Math.max(G.shake, 2); supRopeBack(false); return; }
   const v = Math.min(SUP_ROPE.pull, (D - near) / dt); a.stun = Math.max(a.stun || 0, 0.14); a.vx = -ux * v / 0.85; a.vy = -uy * v / 0.85; a.ang += angDiff(a.ang, Math.atan2(-uy, -ux)) * Math.min(1, dt * 12);
   if (R.last != null) R.stuck = R.last - D < v * dt * 0.25 ? R.stuck + dt : 0; R.last = D;
@@ -408,6 +408,9 @@ function supIced25(a) {
   if (!pl25Ok('sup-ice')) return false; const full = a.supIce > 0, k = a.r / 14 * (full ? 1.12 : 1.05); pl25Begin(a.x, a.y, (a.z || 0) + (a.d.fly ? a.h || 0 : 0) - (full ? 1 : 0));
   PL25.a = full ? (a.supIce < 0.7 && Math.sin(G.t * 40) > 0 ? 0.45 : 0.68) : clamp(a.supF * 1.2, 0, 1); pl25Cell('sup-ice', full ? a.supSd || 0 : 3 + (a.r > 20 ? 1 : 0), 0, 0, 0, null, k); pl25End();
 }
+function supFilm(a) { // 2.5D: rime spreading over the back of a cold enemy that isn't frozen
+  if (!pl25Ok('sup-ice')) return false; pl25Begin(a.x, a.y, (a.z || 0) + a.r * 0.35); PL25.a = clamp(a.supF, 0, 1) * 0.3; pl25Cell('sup-ice', a.supSd || 0, 0, 0, 0, null, a.r / 14 * 0.92); pl25End();
+}
 function supShardOne(s) { const c = Math.cos(s.a), n = Math.sin(s.a), y = s.y + v25Lift(groundZ(s.x, s.y) + s.h) - (V25.on ? 0 : s.h * 0.5), r = s.r; ctx.globalAlpha = Math.min(1, s.t * 3); ctx.fillStyle = s.c === 0 ? '#eefaff' : s.c === 1 ? '#a9dcf3' : '#7cbbdc'; ctx.beginPath(); ctx.moveTo(s.x + c * r * 1.5, y + n * r * 1.5); ctx.lineTo(s.x - n * r * 0.7, y + c * r * 0.7); ctx.lineTo(s.x - c * r, y - n * r); ctx.lineTo(s.x + n * r * 0.6, y - c * r * 0.6); ctx.fill(); ctx.globalAlpha = 1; }
 gearOn('ground', vis => {
   if (SPK.ice.length) { const A = supArt(); for (let i = 0; i < SPK.ice.length; i++) { const q = SPK.ice[i]; if (!vis(q.x, q.y, q.r + 10)) continue; ctx.save(); ctx.translate(q.x, q.y + v25Lift(groundZ(q.x, q.y))); ctx.rotate(q.a); ctx.globalAlpha = Math.min(1, q.t / 1.5); const s = q.r * 2.2; ctx.drawImage(A.ice[i & 1], -s / 2, -s / 2, s, s); ctx.restore(); } }
@@ -417,7 +420,7 @@ gearOn('ground', vis => {
   if (!V25.on) return;
   if (R) { const P = SUP_PT; for (let i = 0; i < SUP_N; i += 2) V25Q.add(v25Key(P.y[i + 1] + (i ? 1 : 3), P.z[i + 1] - P.g[i + 1]), supRopeSeg, i, R); V25Q.add(v25Key(R.y + (R.a ? R.a.r * 0.5 : 6), 8), supDart, R); }
   for (const b of SPK.out) if (b.on && vis(b.x, b.y, 20)) { V25Q.add(v25Key(b.y - 2, 20), supTrail, b); V25Q.add(v25Key(b.y + 3, 20), supDiscOne, b); }
-  for (const a of SPK.cold) if (a.hp > 0 && a.supF > 0.12 && !a.under && vis(a.x, a.y, a.r * 3)) V25Q.add(v25Key(a.y + (a.supIce > 0 ? a.r * 0.55 : 0.5), a.z), supIced, a);
+  for (const a of SPK.cold) if (a.hp > 0 && a.supF > 0.12 && !a.under && vis(a.x, a.y, a.r * 3)) { if (a.supIce > 0) V25Q.add(v25Key(a.y + a.r * 0.55, a.z), supIced, a); else { V25Q.add(v25Key(a.y - 2, a.z), supIced, a); V25Q.add(v25Key(a.y + a.r * 0.55, a.z), supFilm, a); } }
   for (const s of SPK.shards) V25Q.add(v25Key(s.y, s.h), supShardOne, s);
 });
 gearOn('air', vis => {

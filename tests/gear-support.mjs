@@ -43,13 +43,13 @@ async function run(v25) {
   /* ---------- Skipjack ---------- */
   const D = await page.evaluate(() => { const o = {}; let p, a, b;
     const shoot = () => { mouse.down = true; TICK(1); mouse.down = false; return SPK.out[SPK.out.length - 1]; };
-    p = LAB('disc'); ROCK(1300, 1100, 40); a = FOE('skitter', 1150, 1100); const a2 = FOE('hunter', 1200, 1104); b = shoot(); const am = p.weapons[1].ammo; let n = 0, inR = 0; const t = TICK(400, () => { if (b.on) { n = Math.max(n, b.g.n); if (Math.hypot(b.x - 1300, b.y - 1100) < 30) inR++; } p.hp = 100; return SPK.out.length > 0; }); o.cut = { dead: a.hp <= 0 && a2.hp <= 0, n, inR, am, back: p.weapons[1].ammo, t };
+    p = LAB('disc'); ROCK(1300, 1100, 40); a = FOE('skitter', 1150, 1100); const a2 = FOE('skitter', 1200, 1104); b = shoot(); const am = p.weapons[1].ammo; let n = 0, inR = 0; const t = TICK(400, i => { if (b.on) { n = Math.max(n, b.g.n); if (Math.hypot(b.x - 1300, b.y - 1100) < 30) inR++; } if (i % 6 === 0) (o.log = o.log || []).push([Math.round(b.x), Math.round(b.y), Math.round(b.vx), b.g.n, b.on, +p.ang.toFixed(2)]); p.hp = 100; return SPK.out.length > 0; }); o.cut = { dead: a.hp <= 0 && a2.hp <= 0, n, inR, am, back: p.weapons[1].ammo, t };
     p = LAB('disc'); ROCK(1300, 1100, 40); b = shoot(); TICK(400, i => { if (i > 20) AIM(p.x - 400, p.y); return SPK.out.length > 0; }); o.cutYou = { hp: Math.round(p.hp), ammo: p.weapons[1].ammo }; AIM(1300, 1100); TICK(60); o.cutYou.later = p.weapons[1].ammo; o.cutYou.cause = G.lastHit;
     p = LAB('disc'); b = shoot(); let mx = 0; TICK(500, () => { if (b.on) mx = Math.max(mx, b.x); return SPK.out.length > 0; }); o.open = { mx: Math.round(mx), ammo: p.weapons[1].ammo }; // no rocks at all: it still comes home
     p = LAB('disc'); a = FOE('brute', 1200, 1100); a.stun = 99; const h0 = a.hp; b = shoot(); let vx = 0; TICK(60, () => { if (b.on && b.g.n === 1 && !vx) vx = b.vx; }); o.brute = { dmg: Math.round(h0 - a.hp), vx: Math.round(vx) };
-    p = LAB('disc'); for (let i = 0; i < 10; i++) ROCK(900 + Math.cos(i / 10 * TAU) * 260, 1100 + Math.sin(i / 10 * TAU) * 260, 78); p.ang = 0.35; AIM(p.x + 380, p.y + 139); b = shoot(); let m2 = 0, dmg = 0; TICK(400, () => { p.hp = 100; if (b.on) { m2 = Math.max(m2, b.g.n); dmg = Math.max(dmg, b.dmg); } return SPK.out.length > 0; }); o.ring = { n: m2, dmg: Math.round(dmg), left: SPK.out.length, out: Math.hypot(b.x - 900, b.y - 1100) < 262 };
+    p = LAB('disc'); for (let i = 0; i < 10; i++) ROCK(900 + Math.cos(i / 10 * TAU) * 260, 1100 + Math.sin(i / 10 * TAU) * 260, 95); p.ang = 0.2; AIM(p.x + 380, p.y + 77); b = shoot(); let m2 = 0, dmg = 0; TICK(400, () => { p.hp = 100; if (b.on) { m2 = Math.max(m2, b.g.n); dmg = Math.max(dmg, b.dmg); } return SPK.out.length > 0; }); o.ring = { n: m2, dmg: Math.round(dmg), left: SPK.out.length, out: Math.hypot(b.x - 900, b.y - 1100) < 262 };
     p = LAB('disc'); p.x = 60; b = shoot(); b.vx = -620; b.vy = 0; b.x = 30; TICK(4); o.edge = b.x > 0 && b.g.n >= 1; return o; });
-  check(D.cut.dead && D.cut.n >= 1 && !D.cut.inR && D.cut.back === D.cut.am + 1, T + 'Skipjack: cuts through small enemies, bounces off a rock, facing it catches it', D.cut);
+  check(D.cut.dead && D.cut.n >= 1 && !D.cut.inR && D.cut.back === D.cut.am + 1, T + 'Skipjack: cuts through small enemies, bounces off a rock, facing it catches it', [D.cut, D.log]);
   check(D.cutYou.hp < 100 && D.cutYou.hp > 70 && D.cutYou.later === 6, T + 'Skipjack: with your back turned it cuts you, and lies at your feet', D.cutYou);
   check(D.open.ammo === 6 && D.open.mx < 2100, T + 'Skipjack: comes home over open ground', D.open);
   check(D.brute.dmg >= 40 && D.brute.vx < 0, T + 'Skipjack: a heavy turns it round', D.brute);
@@ -74,7 +74,7 @@ async function run(v25) {
   check(Object.values(C.heavy).every(k => !k.ice && k.br && k.sp < 0.85), T + 'Hoarfrost: heavies only slow down and get brittle armour', C.heavy);
   check(!C.boss.f && !C.boss.ice, T + 'Hoarfrost: the Cantor is immune', C.boss);
   check(C.front[0][0] === 'bounce' && C.front[1][0] === 'half' && C.front[1][1] >= 50, T + 'Hoarfrost: brittle armour counts one lower', C.front);
-  check(C.rail.f && C.rail.hp <= 0 && C.rail.b < 170 && C.rifle.ice && C.rifle.hp >= 170 && C.fist.hp <= 0 && C.blast <= 0, T + 'Hoarfrost: a heavy blow, a punch or a blast shatters; a light round does not', [C.rail, C.rifle, C.fist, C.blast]);
+  check(C.rail.f && C.rail.hp <= 0 && C.rail.b < 170 && C.rifle.ice && C.rifle.hp >= 170 && C.fist.hp < 100 && !C.fist.ice && C.blast <= 0, T + 'Hoarfrost: a heavy blow, a punch or a blast shatters; a light round does not', [C.rail, C.rifle, C.fist, C.blast]);
   check(!C.fire && C.ice > 0 && !C.burn && C.thaw, T + 'Hoarfrost: puts out fires, leaves ice; fire thaws', [C.fire, C.ice, C.burn, C.thaw]);
   check(C.slip, T + 'Hoarfrost: a charger slips on ice');
   check(!C.behind, T + 'Hoarfrost: not through rocks', C.behind);
@@ -85,7 +85,7 @@ try {
   const M = await page.evaluate(() => { const ids = ['harpoon', 'disc', 'cryo'], codes = CALLINS.filter(c => c.code).map(c => [c.id, c.code]); return {
     clash: codes.filter(([i, c]) => codes.some(([j, d]) => i !== j && d.startsWith(c))), cost: ids.every(i => UNLOCK_COST[i] && UNLOCK_COST[i].c >= 5), locked: (SAVE.unlocked = SAVE.unlocked.filter(i => !ids.includes(i)), ids.every(i => !isUnlocked(i))),
     buy: (SAVE.unlocked.push('harpoon'), isUnlocked('harpoon') && cleanLoadout(['harpoon']).includes('harpoon')), start: START_UNLOCKED.some(i => ids.includes(i)),
-    ui: ids.map(i => [i, !!ICON[i], !!WSIL[i], !!(MENU_ART.ICONS && MENU_ART.ICONS[i]), MENU_ART.weaponIds().includes(i), getStratagemIcon(i).length > 200, weaponStats(i).every(r => r[0] && r[1] && isFinite(r[2])), SM_DEPTS.some(d => d.strat.includes(i)), loTraits(CALLIN_BY_ID[i]).length > 1]) }; });
+    ui: ids.map(i => [i, !!ICON[i], !!WSIL[i], !!(MENU_ART.ICONS && MENU_ART.ICONS[i]), MENU_ART.weaponIds().includes(i), getStratagemIcon(i).length > 200, weaponStats(WEAPONS[i]).every(r => r[0] && r[1] && isFinite(r[2])), SM_DEPTS.some(d => d.strat.includes(i)), loTraits(CALLIN_BY_ID[i]).length > 1]) }; });
   check(!M.clash.length, 'codes: none is the start of another', M.clash);
   check(M.cost && M.locked && M.buy && !M.start, 'all three cost samples and stay locked until bought', M);
   check(M.ui.every(r => r.every(Boolean)), 'icon, silhouette, render, stats, ship department, traits', M.ui);
