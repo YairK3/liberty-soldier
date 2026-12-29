@@ -313,10 +313,8 @@ function warFactionIcon(g, x, y, r, f) {
 function warResHtml() {
   const r = G.warRes; if (!r) return '';
   const ev = [], front = WAR_PATHS[r.path] ? WAR_PATHS[r.path].front : 'Front';
-  if (r.freed) ev.push('<small class="up">✔ Both fronts liberated · Sector ' + (SAVE.sector - 1) + ' is free' + (SAVE.sector === 2 ? ' · Pearl trim unlocked' : '') + '</small>');
-  else if (r.pathDone) ev.push('<small class="up">✔ ' + front + ' liberated · the boss is down</small>');
-  else if (r.from < 100 && r.to >= 100) ev.push('<small class="up">✔ Planet liberated' + (r.opened.length ? ' · ' + r.opened.join(', ') + ' open' : '') + '</small>');
-  else if (r.from < 100) ev.push('<small class="down">✕ Not liberated · try again</small>');
+  if (r.from < 100 && r.to >= 100) ev.push('<small class="up">✔ ' + (r.opened.length && !r.freed ? (r.opened.length > 1 ? r.opened.length + ' planets' : r.opened[0]) + ' open' : r.pathDone ? front + ' free' : 'Liberated') + '</small>');
+  else if (r.to < 100) ev.push('<small class="down">Still held by the enemy</small>');
   return resLibBar({ id: 'warFill', cls: 'wm-res', k: r.name, sub: r.boss ? front + ' · boss world' : front + ' planet', from: r.from, to: r.to, gain: r.gain, ev });
 }
 function warResAnim(ms) { setTimeout(() => { const f = $('warFill'); if (!f) return; f.style.width = f.dataset.to + '%'; if (typeof resLibCount === 'function') resLibCount(f); }, ms); }

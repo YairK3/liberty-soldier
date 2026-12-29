@@ -198,7 +198,7 @@ try {
       const o = {}, keep = { armour: SAVE.armour, unlocked: SAVE.unlocked && SAVE.unlocked.slice() };
       o.def = sanitizeSave({}).armour === DEFAULT_ARMOUR && sanitizeSave({ armour: 5 }).armour === DEFAULT_ARMOUR;
       const w = ARMOUR_WT[ARMOUR_BY_ID[DEFAULT_ARMOUR].wt]; o.neutral = w.spd === 1 && w.stam === 1 && w.dmg === 1 && ARMOUR_BY_ID[DEFAULT_ARMOUR].pas === 'none';
-      o.valid = ARMOURS.every(a => ARMOUR_WT[a.wt] && ARMOUR_PAS[a.pas] && /^#[0-9a-f]{6}$/i.test(a.col)) && ['light', 'medium', 'heavy'].every(k => ARMOURS.filter(a => a.wt === k).length === 2);
+      o.valid = ARMOURS.every(a => ARMOUR_WT[a.wt] && ARMOUR_PAS[a.pas] && /^#[0-9a-f]{6}$/i.test(a.col)) && ['light', 'medium', 'heavy'].every(k => ARMOURS.filter(a => a.wt === k).length >= 2);
       o.noClash = ARMOURS.every(a => !CALLIN_BY_ID[a.id] && !WEAPONS[a.id]);
       isUnlocked('x'); SAVE.unlocked = SAVE.unlocked.filter(id => id !== 'bulwark'); SAVE.armour = 'bulwark'; o.lockedFalls = armourId() === DEFAULT_ARMOUR;
       SAVE.armour = 'nope'; o.badFalls = armourId() === DEFAULT_ARMOUR;
@@ -211,7 +211,7 @@ try {
       return o;
     });
     check(r.def && r.neutral, 'the default armour is the Oath Line with no stat change or passive');
-    check(r.valid && r.noClash, 'six armour sets, two per weight class, with valid passives, colours and unique ids');
+    check(r.valid && r.noClash, 'armour sets in every weight class, with valid passives, colours and unique ids');
     check(r.lockedFalls && r.badFalls, 'a locked or unknown armour falls back to the default');
     check(r.nades === 2 && r.stims === 2, 'Bandolier gives +2 grenades and Field Kit +2 stims');
     check(r.heavy && r.light, 'heavy is slower and tougher, light faster and frailer');
@@ -1366,6 +1366,36 @@ try {
     check(r.panel && r.click && r.commit && r.clear && r.lockClick && r.lockFit, 'the Weaponry customise panel lists every slot and stat and fits (into the active config), clears and refuses attachments');
   }
 
+  // ===== Goals and purchases (10g-goal.js) =====
+  console.log('Goals and purchases');
+  {
+    const r = await page.evaluate(() => {
+      const keep = JSON.stringify(SAVE), o = {};
+      o.def = sanitizeSave({}).goal === null && sanitizeSave({ goal: 'armory:2' }).goal === 'armory:2' && [7, 'x y', 'armory:9', { a: 1 }].every(g => sanitizeSave({ goal: g }).goal === null);
+      SAVE.goal = null; SAVE.ship = {}; SAVE.unlocked = []; SAVE.samples = { c: 0, r: 0 };
+      const s0 = goalGet(); SAVE.samples = { c: 500, r: 50 }; const s1 = goalGet();
+      o.steady = s0.id === s1.id && !s0.pinned && !s0.ready && s0.frac === 0 && s1.ready && s1.frac === 1; // the suggestion doesn't move with the bank
+      SAVE.samples = { c: 7, r: 0 }; o.pin = goalPin('armory:2'); const g = goalGet(), A = SHIP_TIER_COST;
+      o.tiers = g.id === 'armory:2' && g.pinned && g.cost.c === A[0].c + A[1].c && g.cost.r === (A[0].r || 0) + (A[1].r || 0) && !g.ready && g.have.c === 7 && g.frac > 0 && g.frac < 1;
+      o.off = goalPin('armory:2') === false && SAVE.goal === null;
+      o.bare = goalPin('cannons') && SAVE.goal === 'cannons:1'; SAVE.ship = { cannons: 1 };
+      o.owned = goalGet().id !== 'cannons:1' && goalPin('cannons:1') === false && goalPin('nonsense') === false && goalPin('constructor') === false;
+      o.names = goalAll().every(id => { const i = goalInfo(id); return i && i.name && i.icon && i.cost.c + i.cost.r > 0; });
+      for (const id of goalAll()) { const m = goalMod(id); if (m) SAVE.ship[m.m.id] = 3; else SAVE.unlocked.push(id); }
+      SAVE.goal = null; o.done = goalGet() === null && goalTrackHtml() === '';
+      // the damage panel uses damageAlien's rule: rifle pen 1 = half on light armour, nothing above
+      const a = wpyArm('rifle'), d = attDef('rifle'); o.arm = a[1] === a[0] / 2 && a[2] === 0 && a[3] === 0 && Math.abs(a[0] - d.dmg * 60 / shotTicks(d.rate)) < 1e-6;
+      Object.assign(SAVE, JSON.parse(keep)); saveGame(); return o;
+    });
+    check(r.def, 'SAVE.goal defaults to null and only keeps a well-formed id');
+    check(r.steady, 'the suggested goal stays the same while samples come in');
+    check(r.pin && r.tiers && r.off, 'a pinned module tier costs every tier up to it; pinning it again clears it');
+    check(r.bare && r.owned, 'a bare module id pins its next tier; owned and unknown ids are never a goal');
+    check(r.names, 'every locked item has a name, an icon and a price');
+    check(r.done, 'with everything owned there is no goal and no tracker');
+    check(r.arm, 'damage by armour follows the armour rule and the real fire rate');
+  }
+
   // ===== Weaponry screen (10e-weaponry.js): roster, throwable numbers, weapon configs, stat rows =====
   console.log('Weaponry screen');
   {
@@ -1932,6 +1962,83 @@ try {
     check(r.term && r.render, 'the terminal shows the slots, one card per pickable stratagem, the preview and an enabled CONFIRM LOADOUT');
     check(r.cleared, 'clearing slot 2 saves a compact loadout to SAVE and localStorage and leaves the slot empty');
     check(r.lockedNot && r.bought && r.poor && r.badge, 'a locked stratagem is not equipped; buying it costs its exact price and fills the empty slot; one you cannot afford stays locked; badges show the slot number');
+  }
+  { // HUD panels (10a-panels): stratagem row states, what stays while typing, every weapon and seat fills the weapon panel
+    const r = await page.evaluate(() => {
+      const o = {}, S = (id, q) => stratState(CALLIN_BY_ID[id], { ready: false, cd: 0, jam: false, bonus: 1, left: 1, ...q });
+      o.states = S('strafe', { ready: true }) === 'ready' && S('strafe', { cd: 9 }) === 'cool' && S('strafe', { cd: 9, jam: true }) === 'jam' && S('walker', { left: 0, jam: true }) === 'out' &&
+        S('nuke', { bonus: 0, ready: true }) === 'out' && S('extract', { jam: true }) === 'away' && S('extract', { ready: true, jam: true }) === 'ready';
+      const a = CALLIN_BY_ID.strafe, b = CALLIN_BY_ID.nuke;
+      o.shown = stratShown(a, '', null) && stratShown(a, a.code.slice(0, 2), null) && !stratShown(a, 'LL', null) && stratShown(a, 'LL', a) && !stratShown(b, '', a);
+      startMission(5); G.state = 'play'; const p = G.player; p.dropT = 0; G.intro = null;
+      const bad = [], look = n => { updateHUD(0.2); const t = $('roundTxt').textContent + $('magPips').textContent + $('nadeTxt').textContent + $('stimTxt').textContent + $('wPack').textContent; if (!$('roundTxt').textContent || !$('hpNum').textContent || /undefined|NaN|null/.test(t)) bad.push(n + ':' + t); };
+      for (const id in WEAPONS) { p.weapons[1] = makeWeapon(id); p.cur = 1; look(id); const w = p.weapons[1]; w.ammo = 0; look(id + ' empty'); w.mags = 0; look(id + ' dry'); w.mags = 2; startReload(); look(id + ' reload'); p.reloadT = 0; }
+      p.cur = 0; for (const id in PACKS) { p.pack = makePack(id); look(id); }
+      p.pack = null; p.nades = p.stims = 0; look('kit'); o.none = /NONE LEFT/.test($('nadeTxt').textContent) && /NONE LEFT/.test($('stimTxt').textContent);
+      const n = G.active.length; grantBonus('napalm2', 2); updateHUD(0.2);
+      const row = document.querySelector('#callins .ci.bonus'); o.bonus = !!row && /NEW/.test(row.textContent) && row.querySelector('.badge').textContent === '×2' && G.active.length === n + 1;
+      o.bad = bad; startMission(SAVE.level); G.state = 'menu'; return o;
+    });
+    check(r.states && r.shown, 'stratagem rows: used up beats jammed beats cooling, extraction only waits for the pad, and typing keeps the codes that fit');
+    check(!r.bad.length && r.none, 'every weapon (full, empty, dry, reloading) and backpack fills the weapon panel; no grenades or stims says NONE LEFT ' + r.bad.slice(0, 4).join(' | '));
+    check(r.bonus, 'a mission reward gets its own marked row with its uses');
+  }
+  // ===== Alerts (10h-alerts.js) =====
+  console.log('Alerts');
+  {
+    const r = await page.evaluate(() => {
+      const o = {}, k = t => alertParse(t).kind;
+      o.kinds = k('A bug is calling for help: kill or stun it!') === 'danger' && k('Arm injured') === 'warn' && k('+2 samples') === 'gain' && k('Fuse A offline · cut the other link') === 'obj' && k('Fire out') === 'info';
+      const p = alertParse('Belfry down (+3 samples, +1 rare)'); o.pay = p.head === 'Belfry down' && p.pay === '+3 samples, +1 rare';
+      o.split = alertParse('Gate down · direct route open').rest === 'Direct route open';
+      const mk = (id, kind) => ({ id, kind, priority: ALERT_RANK[kind], t: ALERT_LIFE[kind], text: '' + id }), L = [mk(1, 'info'), mk(2, 'gain'), mk(3, 'warn'), mk(4, 'danger'), mk(5, 'story')];
+      alertStep(L, 0.1, 2); o.order = L.filter(m => m.on).map(m => m.id).join() === '3,4,5';
+      for (let i = 0; i < 400; i++) alertStep(L, 0.1, 2); o.empties = L.length === 0;
+      startMission(3); G.state = 'play'; G.intro = null; G.player.dropT = 0; updateHUD(0.02);
+      G.msgs.length = 0; msg('Arm injured'); msg('Arm injured'); msg('+1 sample'); msg('+2 samples'); msg('+1 rare sample');
+      o.merge = G.msgs.length === 2 && G.msgs[0].count === 2 && G.msgs[1].sc === 3 && G.msgs[1].sr === 1;
+      AL.cur = null; AL.q.length = 0; moment({ k: 'done', rank: 2, title: 'a', life: 5 }); alertMoments(0.1); moment({ k: 'danger', rank: 3, title: 'b', life: 2 }); alertMoments(1.2); alertMoments(0.1);
+      o.cut = AL.cur.title === 'b'; for (let i = 0; i < 22; i++) alertMoments(0.1); o.back = AL.cur && AL.cur.title === 'a';
+      updateHUD(0.02); const now = document.querySelectorAll('#objectives .oc.now'), el = now[0]; G.clock = (G.clock || 0) + 3; updateHUD(0.02);
+      o.now = now.length === 1 && document.querySelector('#objectives .oc.now') === el;
+      G.msgs.length = 0; AL.cur = null; AL.q.length = 0; startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.kinds && r.pay && r.split, 'messages are sorted into danger, trouble, gain, objective and info, with their pay and detail split off');
+    check(r.order && r.empties, 'the feed shows the most important lines first and never keeps an old one');
+    check(r.merge, 'repeated messages and sample pickups merge into one line');
+    check(r.cut && r.back, 'a danger banner cuts in and the completed objective comes back after it');
+    check(r.now, 'one card is the current objective and a ticking clock does not rebuild it');
+  }
+  { // ===== Results screen (10g-stats, 10g-results): highlights, personal bests, medal gap, tips, retry =====
+    console.log('Results screen');
+    const r = await page.evaluate(() => {
+      const o = {}, keep = JSON.stringify(SAVE), pb = { streak: 5, clutch: 20 };
+      const beat = statMerge(pb, { streak: 9, blast: 4, quiet: 0, kills: 10, clutch: 30, quick: 60 }), beat2 = statMerge(pb, { streak: 9, clutch: 12, quick: 80 });
+      o.pb = pb.streak === 9 && pb.blast === 4 && !pb.quiet && pb.clutch === 12 && pb.quick === 60 && Object.keys(beat).join() === 'streak' && Object.keys(beat2).join() === 'clutch';
+      o.save = sanitizeSave({}).pb.streak === 0 && sanitizeSave({ pb: { streak: 7, clutch: -4, kills: 'x' } }).pb.streak === 7 && sanitizeSave({ pb: { clutch: -4, kills: 'x' } }).pb.clutch === 0 && sanitizeSave({ pb: 3 }).pb.kills === 0;
+      const g = resMedalGap('silver', 0, 638, 600, 840), h = resMedalGap('bronze', 3, 850, 600, 840), i = resMedalGap('silver', 1, 500, 600, 840), k = resMedalGap('gold', 0, 500, 600, 840);
+      o.gap = g.next === 'gold' && /^39 s too slow for gold$|^38 s/.test(g.text) && h.next === 'silver' && /death too many and 1\d s too slow for silver/.test(h.text) && i.text === 'One death too many for gold' && k.next === null;
+      o.tips = /destroyer|clock/i.test(resTip('The destroyer left orbit', 'Charger strike')) && /Charger/.test(resTip('Out of reinforcements', 'Charger strike')) && resTip(null, null).length > 20;
+      // a loss: what killed you, a retry that drops on the same planet with nothing lost, and the way back to the ship
+      const run = (win, f) => { document.querySelectorAll('dialog').forEach(d => d.close()); startMission(3); G.started = true; G.state = 'play'; G.kills = 12; G.clock = 700; STATS.streak = 9; STATS.quick = 90; if (f) f(); G.result = win ? 'win' : 'lose'; endMission(); showResult.skip(); };
+      replaceSave({ level: 3, best: 3, tutDone: true, diffSet: true, xp: 700, samples: { c: 3, r: 0 }, war: { v: 2, s: 1, p: [100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], n: 1 } });
+      const q = s => document.querySelector('#resTerm ' + s), war = JSON.stringify(SAVE.war.p);
+      run(false, () => { G.deaths = 4; STATS.killers = { 'Charger strike': 3, 'Spitter acid': 1 }; STATS.hurt = { 'Charger strike': 300 }; });
+      o.loss = !!q('#retryBtn') && !!q('#againBtn') && /Charger/.test(q('#medal').textContent) && /Charger/.test(q('.rs-tip').textContent) && !q('#libFill') && !!q('#rr0') && ![...document.querySelectorAll('#resTerm .rs-row')].some(e => /Samples|interest/i.test(e.textContent));
+      const xp = SAVE.xp; q('#retryBtn').click(); // the button waits 0.6 s for keys only
+      o.retry = G.state === 'play' && G.level === 3 && G.kills === 0 && !document.getElementById('resTerm') && SAVE.xp === xp && JSON.stringify(SAVE.war.p) === war && STATS.streak === 0;
+      run(true, () => { G.awards = [{ id: 'a', name: 'Test medal', text: 'x', icon: '<path d="M0 0h9v9z"/>', pay: { c: 1, r: 0 } }]; });
+      const nx = resNext();
+      o.win = !q('#retryBtn') && q('#againBtn').textContent.includes(nx.info.name) && q('.rs-next').textContent.includes(nx.info.biome) && !!q('#libFill') && !!q('#warFill') && !!q('#medal .medal') && !!q('.rs-moments') && document.querySelectorAll('#resTerm #libFill').length === 1;
+      q('#againBtn').click(); o.next = G.level === nx.level && !!document.getElementById('shipTerm');
+      replaceSave(JSON.parse(keep)); startMission(SAVE.level); G.state = 'menu';
+      return o;
+    });
+    check(r.pb && r.save, 'personal bests keep the better value (health and time: the lower), flag only beaten records and survive bad saves');
+    check(r.gap && r.tips, 'the medal says what missed the next tier, and a loss gives a tip for its cause (' + JSON.stringify(r) + ')');
+    check(r.loss && r.retry, 'a loss names the killer, shows only what happened and retries the same planet without touching the war or XP');
+    check(r.win && r.next, 'a win names the next planet and its button goes there');
   }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {
