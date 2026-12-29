@@ -246,7 +246,7 @@ function carryHands(p) {
 function alphaDown(a) {
   const w = G.world;
   if (w.alphaDead || w.main !== 'alpha') return;
-  w.alphaDead = true;
+  w.alphaDead = true; awTick('cantor');
   G.radarT = Math.max(G.radarT, 45);
   const x = a ? a.x : w.den.x, y = a ? a.y : w.den.y;
   w.samples.push({ x: x + 14, y, rare: true, taken: false }, { x: x - 14, y: y + 8, rare: false, taken: false }, { x, y: y - 16, rare: false, taken: false });
@@ -360,45 +360,15 @@ function objPoints() {
     }
   }
   m2Points(out); // 06c
-  for (const q of w.pois || []) if (q.k === 'mast' && !q.done) out.push([q.x, q.y, POI_DEF.mast.col, 'RADAR TOWER', 1, 'radar']); // 06d: on the compass and the screen edge until it's online (poiMini/poiTactical draw its glyph)
+  for (const q of w.pois || []) if (q.k === 'mast' && !q.done) out.push([q.x, q.y, POI_DEF.mast.col, 'RADAR TOWER', 1, 'radar']); // 06d: on the compass and the screen edge until it's online (09c draws its glyph)
   qmPoints(out); // 06e: the field camp
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
   const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
   coloPoints(out); // 04i
   arenaPoints(out); // 06f
-  outPoints(out); // 06e: found enemy sites (glyphs drawn by outMini / outTactical)
+  outPoints(out); // 06e: found enemy sites (09c draws their glyphs)
   return out;
-}
-function objMini(c, k, pulse) {
-  const pg = G.alphaPing;
-  if (G.world.main === 'alpha' && !G.world.alphaDead && (!G.alphaSeen || G.alphaLost) && pg) { const f = clamp(pg.t / (G.alphaLost ? 4 : 12), 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 1.2; c.beginPath(); c.arc(pg.x * k, pg.y * k, Math.max(3, pg.r * k), 0, TAU); c.stroke(); }
-  m2Mini(c, k, pulse); // 06c: colonists, the evac route, the blast zone
-  poiMini(c, k, pulse); // 06d: sites (? until found), scanned caches and samples
-  outMini(c, k, pulse); // 06e
-  arenaMini(c, k, pulse); // 06f
-  for (const q of objPoints()) {
-    if (q[5] === 'ping' || q[5] === 'radar' || q[5] === 'out') continue;
-    const x = q[0] * k, y = q[1] * k; c.fillStyle = q[2];
-    if (q[5] === 'gen') { c.fillRect(x - 4.5, y - 4.5, 9, 9); c.strokeStyle = 'rgba(79,195,255,' + (0.25 + 0.5 * pulse) + ')'; c.lineWidth = 1; c.strokeRect(x - 6 - pulse * 2, y - 6 - pulse * 2, 12 + pulse * 4, 12 + pulse * 4); }
-    else if (q[5] === 'alpha' || (q[5] === 'colo' && q[4] > 1)) { c.beginPath(); c.arc(x, y, 3.5 + pulse, 0, TAU); c.fill(); }
-    else { c.beginPath(); c.arc(x, y, 2.6, 0, TAU); c.fill(); }
-  }
-}
-function objTactical(c, ox, oy, k, label, pulse) {
-  const pg = G.alphaPing;
-  if (G.world.main === 'alpha' && !G.world.alphaDead && (!G.alphaSeen || G.alphaLost) && pg) { const f = clamp(pg.t / (G.alphaLost ? 4 : 12), 0, 1); c.strokeStyle = 'rgba(255,106,58,' + (0.9 - f * 0.6) + ')'; c.lineWidth = 2; c.setLineDash([6, 5]); c.beginPath(); c.arc(ox + pg.x * k, oy + pg.y * k, Math.max(6, pg.r * k), 0, TAU); c.stroke(); c.setLineDash([]); }
-  for (const q of objPoints()) {
-    if (q[5] === 'radar' || q[5] === 'out') continue; // poiTactical and 06e draw their own
-    const x = ox + q[0] * k, y = oy + q[1] * k;
-    c.fillStyle = q[2];
-    if (q[5] === 'gen') c.fillRect(x - 6, y - 6, 12, 12);
-    else if (q[5] !== 'ping') { c.beginPath(); c.arc(x, y, q[5] === 'alpha' ? 7 : 5, 0, TAU); c.fill(); }
-    label(q[3] + (q[5] === 'gen' ? ' ' + G.world.gen.cells + '/3' : ''), x, y - 12, q[2]);
-  }
-  poiTactical(c, ox, oy, k, label, pulse); // 06d
-  outTactical(c, ox, oy, k, label, pulse); // 06e
-  arenaTactical(c, ox, oy, k, label); // 06f
 }
 
 /* ---------- world drawing (under the bugs) ---------- */
@@ -411,7 +381,7 @@ function drawObjectives(vis) {
     if (V25.on) { v25Put(drawCore25, c); continue; } // 07p-mission25
     if (!paintCell(c.x, c.y, 1)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(c.x + 3, c.y + 7, 10, 5, 0, 0, TAU); ctx.fill();
     drawCell(c.x, c.y, 1); }
-    ctx.fillStyle = '#5affc8'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText(c.dropped ? 'RECOVER CORE' : 'WARDEN CORE', c.x, c.y - 18);
+    wLabel(c.dropped ? 'RECOVER CORE' : 'WARDEN CORE', c.x, c.y - 18, '#5affc8');
   }
   if (G.alpha && G.alpha.hp > 0 && !G.alpha.boss && vis(G.alpha.x, G.alpha.y, 80)) { // a red ring marks the alpha
     const a = G.alpha; ctx.strokeStyle = 'rgba(255,60,30,' + (0.45 + 0.25 * Math.sin(t * 4)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 12, 0, TAU); ctx.stroke();
@@ -431,7 +401,7 @@ function drawObjectives(vis) {
       ctx.fillStyle = 'rgba(170,230,80,' + (0.35 + 0.25 * Math.sin(t * 4 + e.ph)) + ')'; ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r * 0.45 * s, e.r * 0.6 * s, e.ph, 0, TAU); ctx.fill();
       if (e.flash > 0) e.flash -= 1 / 60;
     }
-    if (!b25 && !cl.done && !cl.hatched && d2(p.x, p.y, cl.x, cl.y) < 300 * 300) { ctx.fillStyle = '#c8ff6a'; ctx.fillText('TOLLMEN BROOD FARM', cl.x, cl.y - 62); }
+    if (!b25 && !cl.done && !cl.hatched && d2(p.x, p.y, cl.x, cl.y) < 300 * 300) { wLabel('TOLLMEN BROOD FARM', cl.x, cl.y - 62, '#c8ff6a'); }
   }
   const po = w.post;
   if (V25.on && po && vis(po.x, po.y, 60)) v25Put(drawPost25, po); // 07p-mission25
@@ -444,7 +414,7 @@ function drawObjectives(vis) {
       if (!pp) { ctx.fillStyle = '#2c3238'; ctx.fillRect(po.x - 11, po.y - 6, 22, 12); ctx.fillStyle = '#9fd0ff'; ctx.fillRect(po.x - 11, po.y - 1, 22, 2); }
       if (po.planting) { ctx.strokeStyle = '#9fd0ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(po.x, po.y, 26, -Math.PI / 2, -Math.PI / 2 + po.prog * TAU); ctx.stroke(); }
       const dd = d2(p.x, p.y, po.x, po.y);
-      if (dd < 120 * 120) { ctx.fillStyle = '#9fd0ff'; ctx.fillText(po.planting ? 'PLANTING… STAY HIDDEN' : dd < 40 * 40 ? usePrompt() + ' PLANT LISTENING POST' : 'LISTENING POST', po.x, po.y - 16); }
+      if (dd < 120 * 120) { wLabel(po.planting ? 'PLANTING… STAY HIDDEN' : dd < 40 * 40 ? usePrompt() + ' PLANT LISTENING POST' : 'LISTENING POST', po.x, po.y - 16, '#9fd0ff'); }
     }
   }
   if (w.roost && vis(w.roost.x, w.roost.y - 60, 160)) v25Put(drawRoost, w.roost);
@@ -480,7 +450,7 @@ function drawGenerator(g) {
     ctx.fillStyle = '#15191d'; ctx.fillRect(sx - 5, sy - 4, 10, 8);
     if (k < g.cells) { ctx.fillStyle = '#5affc8'; ctx.fillRect(sx - 3, sy - 2, 6, 4); }
   }
-  if (d2(G.player.x, G.player.y, g.x, g.y) < 260 * 260) { ctx.fillStyle = 'rgb(' + col + ')'; ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y - 40); }
+  if (d2(G.player.x, G.player.y, g.x, g.y) < 260 * 260) { wLabel(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y - 40, 'rgb(' + col + ')'); }
 }
 /* lights for renderLighting (08-fx): L = light map, E = glow map */
 function objLights(L, E) {
@@ -545,7 +515,7 @@ function roostHitAt(x, y, pad) {
 function bulletRoost(b) { // true if the bullet stops here
   if (!roostHitAt(b.x, b.y, 0)) return false;
   if (b.pen >= 3) damageRoost(b.dmg);
-  else { sparkHit(b.x, b.y, b.vx, b.vy, 3, 'c'); if (b.from === 0) { AU.play('ping', 0, b.x, b.y); G.hitMark.t = 0.18; G.hitMark.kill = false; G.hitMark.kind = 'bounce'; } }
+  else { sparkHit(b.x, b.y, b.vx, b.vy, 3, 'c'); if (b.from === 0) { AU.play('ping', 0, b.x, b.y); aimHit(null, 'bounce'); } }
   return true;
 }
 function roostBlast(x, y, r, dmg) {
@@ -604,5 +574,5 @@ function drawRoost(ro) {
   for (let k = 0; k < 6; k++) { const a = t * (0.8 + k * 0.07) + k * 1.05 + ro.ph, rr = 70 + (k % 3) * 22, x = cx + Math.cos(a) * rr, y = cy - 30 + Math.sin(a) * rr * 0.45, w = 5 + Math.abs(Math.sin(t * 14 + k)) * 3;
     ctx.beginPath(); ctx.moveTo(x - w, y - 2); ctx.quadraticCurveTo(x - w * 0.4, y - 3, x, y + 1); ctx.quadraticCurveTo(x + w * 0.4, y - 3, x + w, y - 2); ctx.quadraticCurveTo(x, y + 0.5, x - w, y - 2); ctx.fill(); }
   if (ro.hp < ro.max) bar(ro.x, ro.y - H - 30, 70, ro.hp / ro.max, '#ff8a5a');
-  if (d2(G.player.x, G.player.y, ro.x, ro.y) < 700 * 700) { ctx.fillStyle = '#ff8a5a'; ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BELFRY', ro.x, ro.y - H - 38); }
+  if (d2(G.player.x, G.player.y, ro.x, ro.y) < 700 * 700) { wLabel('BELFRY', ro.x, ro.y - H - 38, '#ff8a5a'); }
 }

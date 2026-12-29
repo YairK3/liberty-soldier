@@ -153,7 +153,8 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
   if (pen < arm) { f *= 0.08; kind = 'bounce'; } // small arms barely scratch it
   else if (pen === arm) { f *= 0.5; if (kind !== 'crit') kind = 'half'; }
   const dealt = dmg * f;
-  a.flash = 0.08; B.flash = 0.08; bossShowHit(B, kind);
+  if (kind === 'bounce') { a.flash = Math.max(a.flash, 0.02); if (!quiet) hitDeflect(a, kx, ky); } else { hitFlash(a, kind, dealt); B.flash = Math.max(B.flash, a.flash); if (!quiet) { const l = Math.hypot(kx, ky); if (l) hitJolt(a, dealt, kx / l, ky / l, kind); } } HITAT.a = null; // the part gives on its springs (04n-hits)
+  bossShowHit(B, kind); // 09c
   if (!B.awake) coloWake(B);
   if (!quiet) {
     const kl = Math.hypot(kx, ky) || 1, hx = a.x - kx / kl * a.r * 0.7, hy = a.y - ky / kl * a.r * 0.7;
@@ -183,9 +184,9 @@ function coloDown(B, kx, ky) {
   for (const a of B.parts) if (a.hp > 0) { a.hp = 0; }
   G.coloN = 0; for (const o of G.colossi) if (!o.dead) for (const a of o.parts) if (a.hp > 0) G.coloN++;
   if (B.lair) B.lair.dead = true;
-  G.kills++; orderTick('colossus', 1);
+  G.kills++; orderTick('colossus', 1); awTick(B.kind === 'worm' ? 'worm' : B.kind === 'foundry' ? 'esch' : 'ferm');
   const x = B.kind === 'worm' ? B.head.x : B.x, y = B.kind === 'worm' ? B.head.y : B.y;
-  if (SAVE.acc.stop) G.stop = Math.max(G.stop || 0, 0.32); // a long beat of hitstop
+  feelStop(0.32); feelSlow(1.3, 0.35, true); // a long beat of hitstop, then a slow one
   G.shake = Math.max(G.shake, 24); G.flash = Math.max(G.flash || 0, 0.3); AU.muffle(1.2);
   blastFx(x, y, 120); AU.play('bigboom', 0, x, y); AU.play('heavy', 0, x, y);
   B.fx = []; // a chain of blasts down the body over the next 1.4 s (visual only)

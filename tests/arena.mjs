@@ -13,7 +13,7 @@ const t = await game({ freeze: true, viewport: shots ? { width: 1600, height: 90
 await t.page.close();
 
 async function mission(view, L) {
-  const p = await t.open('?' + [view === '25d' ? 'view=25d' : '', gl ? 'webgl' : ''].filter(Boolean).join('&'));
+  const p = await t.open('?' + [view === '25d' ? 'view=25d' : 'view=top', gl ? 'webgl' : ''].filter(Boolean).join('&'));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) cons.push(view + L + ': ' + m.text()); });
   await p.evaluate(L => {
     Math.random = mulberry32(25); G.wantTut = false; SAVE.gfx = 'high'; SAVE.level = L; startMission(L); showStart(true); deploy(); G.intro = null; G.player.dropT = 0; __g.god();

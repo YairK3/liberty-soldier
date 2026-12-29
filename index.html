@@ -7,44 +7,53 @@
 <title>Liberty Soldier</title>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link href="assets/fonts/local.css" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-26q">
-<link rel="stylesheet" href="menu-details.css?v=2026-12-16g1">
-<link rel="stylesheet" href="guide.css?v=2026-12-16g1">
-<link rel="stylesheet" href="controls.css?v=2026-12-16g1">
-<link rel="stylesheet" href="gear.css?v=2026-12-16g1">
-<link rel="stylesheet" href="campaign.css?v=2026-12-16g1">
-<link rel="stylesheet" href="operations.css?v=2026-12-16g1">
-<link rel="stylesheet" href="term.css?v=2026-12-16w2">
-<link rel="stylesheet" href="menu-art.css?v=2026-12-16g1">
-<link rel="stylesheet" href="loadout.css?v=2026-12-16g1">
-<link rel="stylesheet" href="weaponry.css?v=2026-12-16w2">
-<link rel="stylesheet" href="ship.css?v=2026-12-16g1">
-<link rel="stylesheet" href="pause.css?v=2026-12-18a">
-<link rel="stylesheet" href="result.css?v=2026-12-16g1">
-<link rel="stylesheet" href="dialogs.css?v=2026-12-16g1">
+<link rel="stylesheet" href="style.css?v=2026-12-29e">
+<link rel="stylesheet" href="menu-details.css?v=2026-12-29e">
+<link rel="stylesheet" href="guide.css?v=2026-12-29e">
+<link rel="stylesheet" href="controls.css?v=2026-12-29e">
+<link rel="stylesheet" href="gear.css?v=2026-12-29e">
+<link rel="stylesheet" href="campaign.css?v=2026-12-29e">
+<link rel="stylesheet" href="operations.css?v=2026-12-29e">
+<link rel="stylesheet" href="alerts.css?v=2026-12-29e">
+<link rel="stylesheet" href="term.css?v=2026-12-29e">
+<link rel="stylesheet" href="menu-art.css?v=2026-12-29e">
+<link rel="stylesheet" href="loadout.css?v=2026-12-29e">
+<link rel="stylesheet" href="prep.css?v=2026-12-29e">
+<link rel="stylesheet" href="weaponry.css?v=2026-12-29e">
+<link rel="stylesheet" href="ship.css?v=2026-12-29e">
+<link rel="stylesheet" href="goal.css?v=2026-12-29e">
+<link rel="stylesheet" href="pause.css?v=2026-12-29e">
+<link rel="stylesheet" href="result.css?v=2026-12-29e">
+<link rel="stylesheet" href="awards.css?v=2026-12-29e">
+<link rel="stylesheet" href="dialogs.css?v=2026-12-29e">
+<link rel="stylesheet" href="hints.css?v=2026-12-29e">
+<link rel="stylesheet" href="panels.css?v=2026-12-29e">
 </head>
 <body>
 <canvas id="cv"></canvas>
 <div id="hud" class="hidden">
   <div id="strat">
-    <div class="sh"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="2.6"/></svg><span class="sh-t">STRATAGEMS</span></div>
+    <div class="sh"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="2.6"/></svg><span class="sh-t" id="stratT">STRATAGEMS</span></div>
     <div id="callins"></div>
     <div id="callHint"></div>
   </div>
   <div id="wpn">
-    <div class="w-top"><span id="callsign">LIBERTY-1</span><span id="slot">W1</span><span id="wPack"></span></div>
+    <div id="wState"></div>
+    <div class="w-vit">
+      <span id="hpNum"></span>
+      <div class="w-bars">
+        <div class="hpb2" id="hpBar"><i id="shFill"></i><i id="hpTrail"></i><i id="hpFill"></i><b id="hpDelta"></b></div>
+        <div id="stBar" class="w-stam"><i id="stFill"></i></div>
+      </div>
+      <svg id="doll" class="doll" viewBox="0 0 20 30"><circle class="d-h" cx="10" cy="3.6" r="2.9"/><path class="d-t" d="M6.3 7.6h7.4l.6 9.6H5.7z"/><path class="d-a" d="M5.6 7.8l-2.4 1-1.6 8.4 2 .4 1.7-6.4zM14.4 7.8l2.4 1 1.6 8.4-2 .4-1.7-6.4z"/><path class="d-l" d="M5.8 17.8h3.8l-.5 11.2H6zM10.4 17.8h3.8l-.2 11.2h-3.1z"/></svg>
+    </div>
     <div class="w-main">
-      <div class="w-gun"><div id="wName"></div><span id="wSil"></span></div>
+      <div class="w-gun"><div class="w-top"><span id="slot">W1</span><span id="wName"></span></div><span id="wSil"></span></div>
       <div class="w-ammo"><div id="roundTxt"></div><div id="magPips"></div></div>
     </div>
     <div class="w-bar" id="ammoBar"><i id="ammoFill"></i></div>
-    <div class="w-vit">
-      <svg class="vi" viewBox="0 0 16 16"><path d="M6 1.5h4v4.5h4.5v4H10v4.5H6V10H1.5V6H6z"/></svg>
-      <div class="hpb2" id="hpBar"><i id="shFill"></i><i id="hpTrail"></i><i id="hpFill"></i><span id="hpNum"></span></div>
-      <svg id="doll" class="doll" viewBox="0 0 20 30"><circle class="d-h" cx="10" cy="3.6" r="2.9"/><path class="d-t" d="M6.3 7.6h7.4l.6 9.6H5.7z"/><path class="d-a" d="M5.6 7.8l-2.4 1-1.6 8.4 2 .4 1.7-6.4zM14.4 7.8l2.4 1 1.6 8.4-2 .4-1.7-6.4z"/><path class="d-l" d="M5.8 17.8h3.8l-.5 11.2H6zM10.4 17.8h3.8l-.2 11.2h-3.1z"/></svg>
-    </div>
-    <div class="w-stam"><i id="stFill"></i></div>
-    <div class="w-kit"><span id="nadeTxt" class="it"></span><span id="stimTxt" class="it"></span><span id="wAlt"></span></div>
+    <div class="w-kit"><span id="nadeTxt" class="it"></span><span id="stimTxt" class="it"></span><span id="wPack" class="it"></span></div>
+    <div id="wAlt"></div>
   </div>
   <canvas id="compass" width="420" height="46"></canvas>
   <canvas id="mini" width="150" height="150"></canvas>
@@ -59,7 +68,7 @@
   <div id="bark"></div>
 </div>
 <div id="screen" class="hidden"></div>
-<div id="loading"><div class="ld-box"><img class="ld-em" src="logo.svg" alt=""><b class="ld-logo">LIBERTY <span>SOLDIER</span></b><small class="ld-sub">Liberty Command · terminal boot</small><i class="ld-bar"><u id="loadBar"></u></i><span class="ld-row"><span id="loadTxt">Loading…</span><span id="loadPct">0%</span></span></div></div>
+<div id="loading"><div class="ld-box"><img class="ld-em" src="logo.svg" alt=""><b class="ld-logo">LIBERTY <span>SOLDIER</span></b><small class="ld-sub">Liberty Command · terminal boot</small><i class="ld-bar"><u id="loadBar"></u></i><span class="ld-row"><span id="loadTxt">Loading…</span><span id="loadPct">0%</span></span><p class="ld-tip" id="loadTip" hidden></p></div></div>
 <div id="pcOnly" style="display:none">
   <div class="ld-box"><img class="ld-em" width="80" height="80" src="logo.svg" alt=""><b class="ld-logo">LIBERTY <span>SOLDIER</span></b><small class="ld-sub">Liberty Command · input check</small>
   <span class="pc-msg">This game needs a keyboard and mouse.<br>Open this page on a computer to play.</span>
@@ -75,16 +84,21 @@ else document.getElementById('pcOnly').remove();
 <script>
 const $=id=>document.getElementById(id);
 let failed=false;
+document.documentElement.style.setProperty('--ui-k',Math.max(1,Math.min(1.51,1+(Math.min(innerWidth/1440,innerHeight/900)-1)*.85)));/* first guess until 10a-scale.js takes over */
+/* one bar for the whole load: the code is the first fifth, the art the rest; it never runs backwards */
+window.loadStep=(k,txt)=>{const b=$('loadBar'),t=$('loadTxt');if(!b)return;b.style.width=Math.max(parseFloat(b.style.width)||0,Math.min(1,k)*100)+'%';if(txt&&t)t.textContent=txt;};
+{const T=['Hold Space and type arrows to call in support.','Alt sneaks. V from behind is a silent kill.','Brutes and chargers glow on the back. Aim there.','Dive with C: blasts do half damage while you are down.','Grenades seal bug holes. Bullets do not.','A patrol calls for help. Kill the caller first.','Blue supply caches hold ammo, stims or samples.','Hold Tab for the tactical map.','Your own strikes hurt you too. Watch the red circle.','Unsuppressed shots give you away. So does the flash.','Lost your weapon? Walk back to where you fell.','Z marks a target or a spot on the map.'];
+ let i=Math.floor(Math.random()*T.length);const next=()=>{const e=$('loadTip');if(!e){clearInterval(h);return;}e.hidden=false;const c=e.cloneNode(false);c.textContent=T[i++%T.length];e.replaceWith(c);};const h=setInterval(next,5000);next();}
 window.addEventListener('error',e=>{failed=true;const l=$('loading');if(l&&l.isConnected)l.textContent='Something went wrong: '+e.message;});
 new MutationObserver(()=>{const p=$('loadPct'),b=$('loadBar');if(p&&b)p.textContent=Math.round(parseFloat(b.style.width)||0)+'%';}).observe($('loadBar'),{attributes:true,attributeFilter:['style']});
 (async function(){
- const BASE='js/',VER='2026-12-29b1';window.__VER=VER;/* bump VER (and the style.css tag) whenever any js/ or css file changes */
- const FILES=[['01-core.js'],['01a-audio.js'],['01c-boss-audio.js'],['01b-view25d.js'],['02-data.js'],['02b-story.js'],['02c-gear.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['04b-navigation.js'],['04c-injury.js'],['04e-weapons2.js'],['04f-machines.js'],['04g-attachments.js'],['04h-coda.js'],['04i-stealth.js'],['04i-bosskit.js'],['04i-colossi.js'],['04i-worm.js'],['04i-foundry.js'],['04j-height.js'],['04k-bodies.js'],['04l-shots25.js'],['04m-movers25.js'],['04o-cantor.js'],['04o-marshal.js'],['05-callins.js'],['05b-walker.js'],['05c-rover.js'],['05c-emplace.js'],['05d-arsenal.js'],['05g-primaries.js'],['05g-sidearms.js'],['05g-throwables.js'],['05g-armour.js'],['05g-support.js'],['05g-packs.js'],['05g-strikes.js'],['05g-defences.js'],['05g-vehicles.js'],['06-mission.js'],['06b-objectives.js'],['06c-missions2.js'],['06d-poi.js'],['06e-ops.js'],['06e-outposts.js'],['06e-terrain.js'],['06f-arena.js'],['07-art.js'],['07b-materials.js'],['07c-painted.js'],['07d-paint-terrain.js'],['07e-paint-bugs.js'],['07f-paint-soldier.js'],['07g-paint-tithe.js'],['07h-paint-objectives.js'],['07i-paint-props.js'],['07j-paint-vehicles.js'],['07k-ground.js'],['07l-scenery.js'],['07m-swarm.js'],['07n-units.js'],['07o-terrain25.js'],['07o-scenery25.js'],['07o-hive25.js'],['07o-frost25.js'],['07q-swarm25pack.js'],['07q-swarm25.js'],['07q-swarm25legs.js'],['07q-swarm25air.js'],['07p-player25.js'],['07p-soldier25.js'],['07p-machines25.js'],['07p-pods25.js'],['07p-mission25.js'],['07p-camp25.js'],['07p-air25.js'],['07p-field25.js'],['07r-sites25.js'],['07r-brood25.js'],['07s-tithe-bases25.js'],['07s-tithe25.js'],['07t-arena-art.js'],['08-fx.js'],['08b-daynight.js'],['08c-atmos.js'],['08z-gl.js'],['08y-lit25.js'],['08e-fx2.js'],['08f-fx25.js'],['08g-sky25.js'],['08h-game25.js'],['08i-art25.js'],['08j-hazard25.js'],['09-render.js'],['09b-director.js'],['09b-falls.js'],['09b-diapason25.js'],['09b-escheat25.js'],['09c-boss-marks.js'],['09c-boss-show.js'],['10-hud.js'],['10b-warmap.js'],['10c-graphics.js'],['10c-guide.js'],['12-controls.js'],['12-balance.js'],['12-mission.js'],['12-gear.js'],['12-campaign.js'],['12-combat.js'],['12-operations.js'],['10d-menu-art.js'],['10d-term.js'],['10e-loadout.js'],['10e-weaponry.js'],['10e-ship.js'],['10f-bridge.js'],['13-primaries.js'],['13-sidearms.js'],['13-throwables.js'],['13-armour.js'],['13-support.js'],['13-packs.js'],['13-strikes.js'],['13-defences.js'],['13-vehicles.js'],['11-main.js','Preparing drop…']];
+ const BASE='js/',VER='2026-12-29e';window.__VER=VER;/* bump VER (and the style.css tag) whenever any js/ or css file changes */
+ const FILES=[['01-core.js'],['01a-audio.js'],['01c-boss-audio.js'],['01b-view25d.js'],['02-data.js'],['02b-story.js'],['02c-gear.js'],['03-world.js','Scanning planet…'],['04-entities.js'],['04b-navigation.js'],['04c-injury.js'],['04e-weapons2.js'],['04f-machines.js'],['04g-attachments.js'],['04h-coda.js'],['04i-stealth.js'],['04i-bosskit.js'],['04i-colossi.js'],['04i-worm.js'],['04i-foundry.js'],['04j-height.js'],['04k-bodies.js'],['04l-shots25.js'],['04m-movers25.js'],['04o-cantor.js'],['04o-marshal.js'],['04n-feel.js'],['04n-move.js'],['04n-dive.js'],['04n-aim.js'],['04n-gun.js'],['04n-hits.js'],['04n-kills.js'],['04n-melee.js'],['04n-throw.js'],['04n-blast.js'],['05-callins.js'],['05b-walker.js'],['05c-rover.js'],['05c-emplace.js'],['05d-arsenal.js'],['05g-primaries.js'],['05g-sidearms.js'],['05g-throwables.js'],['05g-armour.js'],['05g-support.js'],['05g-packs.js'],['05g-strikes.js'],['05g-defences.js'],['05g-vehicles.js'],['06-mission.js'],['06b-objectives.js'],['06c-missions2.js'],['06d-poi.js'],['06e-ops.js'],['06e-outposts.js'],['06e-terrain.js'],['06f-arena.js'],['06f-training.js'],['07-art.js'],['07b-materials.js'],['07c-painted.js'],['07d-paint-terrain.js'],['07e-paint-bugs.js'],['07f-paint-soldier.js'],['07g-paint-tithe.js'],['07h-paint-objectives.js'],['07i-paint-props.js'],['07j-paint-vehicles.js'],['07k-ground.js'],['07l-scenery.js'],['07m-swarm.js'],['07n-units.js'],['07o-terrain25.js'],['07o-scenery25.js'],['07o-hive25.js'],['07o-frost25.js'],['07q-swarm25pack.js'],['07q-swarm25.js'],['07q-swarm25legs.js'],['07q-swarm25air.js'],['07p-player25.js'],['07p-soldier25.js'],['07p-machines25.js'],['07p-pods25.js'],['07p-mission25.js'],['07p-camp25.js'],['07p-air25.js'],['07p-field25.js'],['07r-sites25.js'],['07r-brood25.js'],['07s-tithe-bases25.js'],['07s-tithe25.js'],['07t-arena-art.js'],['08-fx.js'],['08b-daynight.js'],['08c-atmos.js'],['08z-gl.js'],['08y-lit25.js'],['08e-fx2.js'],['08f-fx25.js'],['08g-sky25.js'],['08h-game25.js'],['08i-art25.js'],['08j-hazard25.js'],['09-render.js'],['09c-markers.js'],['09c-maps.js'],['09b-director.js'],['09c-camfeel.js'],['09b-falls.js'],['09b-diapason25.js'],['09b-escheat25.js'],['09c-boss-marks.js'],['09c-boss-show.js'],['10a-scale.js'],['10-hud.js'],['10a-panels.js'],['10b-warmap.js'],['10b-warscene.js'],['10g-stats.js'],['10g-results.js'],['10c-graphics.js'],['10c-guide.js'],['10g-hints.js'],['12-controls.js'],['12-balance.js'],['12-mission.js'],['12-gear.js'],['12-campaign.js'],['12-combat.js'],['12-operations.js'],['10h-alerts.js'],['10d-menu-art.js'],['10d-term.js'],['10h-prep.js'],['10e-loadout.js'],['10e-weaponry.js'],['10e-ship.js'],['10f-bridge.js'],['10g-goal.js'],['10g-awards.js'],['13-primaries.js'],['13-sidearms.js'],['13-throwables.js'],['13-armour.js'],['13-support.js'],['13-packs.js'],['13-strikes.js'],['13-defences.js'],['13-vehicles.js'],['11-main.js','Preparing drop…']];
  for(const[f]of FILES){const l=document.createElement('link');l.rel='preload';l.as='script';l.href=BASE+f+'?v='+VER;document.head.appendChild(l);}
  let n=0;
  for(const[f,msg]of FILES){
-  $('loadBar').style.width=(++n/FILES.length*100)+'%';
-  if(msg){$('loadTxt').textContent=msg;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}
+  loadStep(++n/FILES.length*.2,'Loading '+n+' / '+FILES.length);
+  if(msg){loadStep(0,msg);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}
   await new Promise((ok,bad)=>{const s=document.createElement('script');s.src=BASE+f+'?v='+VER;s.async=false;s.onload=ok;s.onerror=()=>bad(new Error('Could not load '+f));document.body.appendChild(s);})
    .catch(e=>{failed=true;$('loading').textContent=e.message;});
   if(failed)return;

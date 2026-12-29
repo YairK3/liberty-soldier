@@ -111,7 +111,7 @@ function loAfford(cost) { return !cost || (SAVE.samples.c >= cost.c && SAVE.samp
 function loBuy(id) {
   const cost = loCost(id); if (!cost) return true;
   if (!loAfford(cost)) return false;
-  SAVE.samples.c -= cost.c; SAVE.samples.r -= cost.r || 0; SAVE.unlocked.push(id);
+  SAVE.samples.c -= cost.c; SAVE.samples.r -= cost.r || 0; SAVE.unlocked.push(id); (SAVE.loSeen || (SAVE.loSeen = [])).push(id); // you are looking at it: no NEW mark
   if (!LO.slots[LO.active] && !LO.slots.includes(id)) LO.slots = loAssign(LO.slots, LO.active, id).slots, LO.active = loFirstEmpty(LO.slots), LO.flash = LO.slots.indexOf(id);
   loCommit();
   return true;
@@ -158,13 +158,13 @@ function loCardInner(c) {
     '<span class="slo-cn">' + c.name.toUpperCase() + '</span>' +
     (cost ? '<span class="slo-cost">' + LO_LOCK + cost.c + '<i class="t-g c"></i>' + (cost.r ? cost.r + '<i class="t-g r"></i>' : '') + '</span>' // a locked card shows its price where the code goes
       : '<span class="slo-code">' + loArrows(c.code, 10) + '</span>') +
-    (j >= 0 ? '<i class="slo-badge" title="Slot ' + (j + 1) + '">' + (j + 1) + '</i>' : '');
+    (j >= 0 ? '<i class="slo-badge" title="Slot ' + (j + 1) + '">' + (j + 1) + '</i>' : '') + prepCardExtra(c.id, cost); // NEW, goal pin, saving bar, gap dot (10h-prep)
 }
 function loCardHtml(c) { return '<button class="' + loCardCls(c) + '" data-id="' + c.id + '" data-nav aria-label="' + loCardLabel(c) + '">' + loCardInner(c) + '</button>'; }
 function loSecCount(s) { return s.list.filter(c => LO.slots.includes(c.id)).length + '/' + s.list.length; }
 function loGridHtml() {
   return loSections().map((s, i) => '<section class="slo-sec" data-sec="' + i + '" data-k="' + s.k + '"><h4 class="slo-h"><span>' + s.name.toUpperCase() + '</span><em>' + loSecCount(s) + '</em></h4>' +
-    '<div class="slo-grid">' + s.list.map(loCardHtml).join('') + '</div></section>').join('') + loBoostSecHtml(loSections().length);
+    '<div class="slo-grid">' + prepOrder(s.list).map(loCardHtml).join('') + '</div></section>').join('') + loBoostSecHtml(loSections().length);
 }
 /* [Z] FAMILY ••••••• [C]: the keycaps and dots go through the frame's category keys (cats / onCat) */
 function loCatBarHtml() {
@@ -188,7 +188,7 @@ function loInfoHtml(c) {
   const vs = loCmp() && CALLIN_BY_ID[LO.slots[LO.active]] && LO.slots[LO.active] !== c.id ? CALLIN_BY_ID[LO.slots[LO.active]] : null, b = vs && loStats(vs);
   const desc = typeof promptText === 'function' ? promptText(c.desc) : c.desc;
   let act;
-  if (cost) act = '<div class="slo-buy">' + TERM.cost(cost, { need: true }) + TERM.btn('UNLOCK STRATAGEM', { kind: 'amber', id: 'loBuy', attrs: ' data-buy="' + c.id + '"' + (loAfford(cost) ? '' : ' data-poor') }) + '</div>';
+  if (cost) act = '<div class="slo-buy">' + TERM.cost(cost, { need: true }) + TERM.btn('UNLOCK STRATAGEM', { kind: 'amber', id: 'loBuy', attrs: ' data-buy="' + c.id + '"' + (loAfford(cost) ? '' : ' data-poor') }) + prepPinHtml(c.id) + '</div>';
   else if (j >= 0) act = TERM.owned('EQUIPPED · SLOT ' + (j + 1));
   else act = '<div class="slo-avail">' + (LO.slots[LO.active] ? 'REPLACES SLOT ' : 'ASSIGN TO SLOT ') + (LO.active + 1) + TERM.kc('Enter') + '</div>';
   return TERM.titleBlock(s.fam.toUpperCase() + ' STRATAGEM' + (vs ? ' <i>VS ' + vs.name.toUpperCase() + '</i>' : ''), loTitle(c), desc) +
@@ -197,7 +197,7 @@ function loInfoHtml(c) {
       TERM.kv(st.rearm ? 'REARM' : 'COOLDOWN', st.cd + ' SEC' + loDelta(st.cd, b && b.cd, true)) +
       TERM.kv('USES', st.usesTxt + loDelta(st.uses, b && b.uses, false)) +
     '</div></div>' +
-    '<div class="t-panel flat slo-box">' + TERM.div('STRATAGEM TRAITS') + TERM.traits(loTraits(c)) + '</div>' +
+    '<div class="t-panel flat slo-box">' + TERM.div('STRATAGEM TRAITS', prepLifts(c.id).length ? 'FILLS: ' + prepLifts(c.id).map(prepLabel).join(', ') : '') + TERM.traits(loTraits(c)) + '</div>' +
     '<div class="t-panel flat slo-box slo-call">' + TERM.div('CALL-IN CODE', c.code.length + ' INPUTS') +
       '<div class="slo-pad"><span class="slo-hold">HOLD ' + TERM.kc('Space') + '</span><span class="slo-keys">' + [...c.code].map(k => '<i class="slo-k">' + loArrows(k, 16) + '</i>').join('') + '</span></div></div>' + act;
 }
@@ -223,10 +223,11 @@ function loConfirmHtml(tab) {
 }
 function loPlanetName() { try { return String(G.world.name || '').toUpperCase(); } catch (e) { return ''; } }
 function loadoutSquadHtml() {
-  loSync();
+  loSync(); prepSeenInit();
   return '<div class="t-view slo" id="loScreen">' +
     '<div class="slo-l">' +
       '<div class="slo-slots slo-b6">' + LO.slots.map((_, i) => loSlotHtml(i)).join('') + loBoostSlotHtml() + '</div>' +
+      prepReadyHtml() +
       '<div class="slo-cat" id="loCat">' + loCatBarHtml() + '</div>' +
       '<div class="t-scroll slo-scroll" id="loGrid">' + loGridHtml() + '</div>' +
     '</div>' +
@@ -246,6 +247,7 @@ function loRefresh() {
   const secs = loSections();
   for (const h of root.querySelectorAll('.slo-sec')) { const s = secs[+h.dataset.sec]; if (s) h.querySelector('.slo-h em').textContent = loSecCount(s); }
   loBoostRefresh(root);
+  prepReadySync();
   loConfirmSync();
   if (LO.flash >= 0) { TERM.flash(root.querySelector('.slo-slot[data-slot="' + LO.flash + '"]')); LO.flash = -1; }
   loInfo();
@@ -260,6 +262,7 @@ let loInfoId = null;
 function loInfo(force) {
   if (loBoostInfo(force)) return; // a hovered or focused booster has its own info
   const c = loShown(), box = $('loInfo'); if (!box || !c) return;
+  if (LO.hover || LO.focus) prepSaw(c.id);
   const key = c.id + '|' + loCmp() + '|' + LO.slots.join() + '|' + LO.active + '|' + SAVE.samples.c + '|' + SAVE.samples.r;
   if (!force && key === loInfoId) return;
   loInfoId = key; box.innerHTML = loInfoHtml(c);
@@ -315,19 +318,19 @@ function loPick(id) {
   const c = CALLIN_BY_ID[id]; if (!loPickable(c)) return;
   if (loCost(id)) { LO.focus = id; LO.hover = null; loInfo(true); AU.play('beep', 1); TERM.flash($('loBuy')); return; } // the info column shows this card's UNLOCK, not a card the mouse rests on
   const r = loAssign(LO.slots, LO.active, id);
-  LO.slots = r.slots; LO.active = r.active; LO.focus = id;
+  LO.slots = r.slots; LO.active = r.active; LO.focus = id; PREP.undo = null; // your own pick: R suggests again
   if (r.op !== 'remove') LO.flash = r.at;
   AU.play(r.op === 'remove' ? 'beep' : 'lock', 1);
   loCommit(); loRefresh();
 }
 function loSlot(i) {
   AU.init();
-  if (i === LO.active && LO.slots[i]) { LO.slots[i] = null; AU.play('beep', 1); loCommit(); }
+  if (i === LO.active && LO.slots[i]) { LO.slots[i] = null; PREP.undo = null; AU.play('beep', 1); loCommit(); }
   else { LO.active = i; AU.play('beep', 2); }
   LO.focus = LO.slots[i] || LO.focus;
   loRefresh();
 }
-function loClear(i) { if (!LO.slots[i]) return; LO.slots[i] = null; LO.active = i; AU.init(); AU.play('beep', 1); loCommit(); loRefresh(); }
+function loClear(i) { if (!LO.slots[i]) return; LO.slots[i] = null; LO.active = i; PREP.undo = null; AU.init(); AU.play('beep', 1); loCommit(); loRefresh(); }
 function loTryBuy(id) {
   AU.init();
   const card = LO.root && LO.root.querySelector('.slo-card[data-id="' + id + '"]'), cost = loCost(id);
@@ -335,8 +338,7 @@ function loTryBuy(id) {
   if (!loAfford(cost)) { AU.play('err'); TERM.shake($('loBuy')); TERM.shake(card); TERM.toast('Not enough samples', true); return false; }
   const onBtn = document.activeElement && document.activeElement.id === 'loBuy'; // the info column is redrawn: keyboard focus goes back to the card
   loBuy(id); AU.play('pickup'); LO.focus = id;
-  TERM.chrome(true); TERM.toast(CALLIN_BY_ID[id].name + ' unlocked');
-  loRefresh(); TERM.flash(card, true);
+  loRefresh(); buyMoment({ stage: $('loPrev').parentElement, id, name: CALLIN_BY_ID[id].name, stamp: 'UNLOCKED', cost }); TERM.flash(card, true);
   if (onBtn && card) card.focus({ preventScroll: true });
   return true;
 }
@@ -381,13 +383,15 @@ function bindConfirm(root) {
   b.addEventListener('pointerdown', e => { if (!e.isTrusted) loConfirm(); }); // a pad's Enter (12-controls menuPad) presses it this way
 }
 function bindLoadoutSquad(root) {
-  LO.root = root.querySelector('#loScreen') || root; LO.hover = null; loInfoId = null; LO.ready = true; // reached the loadout: the step stays open
+  LO.root = root.querySelector('#loScreen') || root; LO.hover = null; loInfoId = null; PREP.undo = null; LO.ready = true; // reached the loadout: the step stays open
   const el = LO.root;
   el.onclick = e => { // the family bar's dots and Z/C keycaps are the frame's (data-tcat / data-key)
     const slot = e.target.closest('.slo-slot'), card = !slot && e.target.closest('.slo-card'), buy = !slot && !card && e.target.closest('[data-buy]');
     if (slot) loSlot(+slot.dataset.slot);
     else if (card) loPick(card.dataset.id);
     else if (buy) loTryBuy(buy.dataset.buy);
+    else if (e.target.closest('#loSuggest')) prepSuggestToggle();
+    else if (e.target.closest('#loPresets')) prepPresets();
     else if (e.target.closest('#playBtn')) loConfirm();
   };
   el.oncontextmenu = e => { const slot = e.target.closest('.slo-slot'); if (slot) { e.preventDefault(); loClear(+slot.dataset.slot); } }; // loClear skips an empty slot
@@ -461,7 +465,7 @@ function loBoostCardInner(id) {
   return '<span class="slo-cic">' + loBoostIcon(id, 32) + '</span><span class="slo-cn">' + BOOSTERS[id].name.toUpperCase() + '</span>' +
     (cost ? '<span class="slo-cost">' + LO_LOCK + cost.c + '<i class="t-g c"></i>' + (cost.r ? cost.r + '<i class="t-g r"></i>' : '') + '</span>'
       : '<span class="slo-btag">' + (m ? m.tag : 'PASSIVE') + '</span>') +
-    (id === loBoostId() ? '<i class="slo-badge slo-bchk" title="Equipped">' + TERM.CHECK + '</i>' : '');
+    (id === loBoostId() ? '<i class="slo-badge slo-bchk" title="Equipped">' + TERM.CHECK + '</i>' : '') + prepCardExtra(id, cost);
 }
 function loBoostCardHtml(id) { return '<button class="' + loBoostCardCls(id) + '" data-boost="' + id + '" data-nav aria-label="' + loBoostCardLabel(id) + '">' + loBoostCardInner(id) + '</button>'; }
 function loBoostSecHtml(i) {
@@ -502,7 +506,7 @@ function loBoostTraits(id) { return ['Booster', 'Passive'].concat((LO_BOOST[id] 
 function loBoostInfoHtml(id) {
   const b = BOOSTERS[id], m = LO_BOOST[id] || {}, cost = loBoostCost(id), eq = loBoostId(), vs = loCmp() && eq !== id ? BOOSTERS[eq] : null;
   let act;
-  if (cost) act = '<div class="slo-buy">' + TERM.cost(cost, { need: true }) + TERM.btn('UNLOCK BOOSTER', { kind: 'amber', id: 'loBuy', attrs: ' data-bbuy="' + id + '"' + (loAfford(cost) ? '' : ' data-poor') }) + '</div>';
+  if (cost) act = '<div class="slo-buy">' + TERM.cost(cost, { need: true }) + TERM.btn('UNLOCK BOOSTER', { kind: 'amber', id: 'loBuy', attrs: ' data-bbuy="' + id + '"' + (loAfford(cost) ? '' : ' data-poor') }) + prepPinHtml(id) + '</div>';
   else if (eq === id) act = TERM.owned('EQUIPPED · BOOSTER');
   else act = '<div class="slo-avail">EQUIP BOOSTER' + TERM.kc('Enter') + '</div>';
   return TERM.titleBlock('BOOSTER · ' + (m.fam || 'PASSIVE') + (vs ? ' <i>VS ' + vs.name.toUpperCase() + '</i>' : ''), b.name.toUpperCase(), b.desc) +
@@ -531,10 +535,9 @@ function loBoostBuy(id) {
   if (!loAfford(cost)) { AU.play('err'); TERM.shake($('loBuy')); TERM.shake(card); TERM.toast('Not enough samples', true); return false; }
   const refocus = document.activeElement && document.activeElement.id === 'loBuy'; // the button is redrawn: keyboard focus goes back to the card
   SAVE.samples.c -= cost.c || 0; SAVE.samples.r -= cost.r || 0;
-  if (!SAVE.unlocked.includes(id)) SAVE.unlocked.push(id);
+  if (!SAVE.unlocked.includes(id)) { SAVE.unlocked.push(id); (SAVE.loSeen || (SAVE.loSeen = [])).push(id); }
   SAVE.booster = id; saveGame(); AU.play('pickup'); LO.focus = 'b:' + id;
-  TERM.chrome(true); TERM.toast(BOOSTERS[id].name + ' unlocked and equipped');
-  loRefresh(); loBoostLegacySync(); TERM.flash(card, true); TERM.flash(LO.root.querySelector('.slo-bslot'));
+  loRefresh(); buyMoment({ stage: $('loPrev').parentElement, id, name: BOOSTERS[id].name, stamp: 'UNLOCKED', cost }); loBoostLegacySync(); TERM.flash(card, true); TERM.flash(LO.root.querySelector('.slo-bslot'));
   if (refocus && card) card.focus({ preventScroll: true });
   return true;
 }
@@ -611,14 +614,6 @@ function loDepSync() { // a mission switch or a Settings change keeps the DEPLOY
   if (py) { py.textContent = '×' + s.pay.toFixed(2); py.className = s.pay > 1 ? 'up' : ''; }
   loConfirmSync();
 }
-/* the two steps to the drop: where you are now, and what comes next */
-function loStepsHtml() {
-  const row = (n, t, d, cls) => '<li class="' + cls + '"><i>' + n + '</i><span><b>' + t + '</b><small>' + d + '</small></span></li>';
-  return '<div class="t-panel slo-kit slo-steps">' + TERM.div('Drop sequence') + '<ol>' +
-    row(1, 'MISSION PREP', 'Pick the planet and read the objectives', 'on') +
-    row(2, 'SQUAD LOADOUT', 'Stratagems and booster', '') +
-    row(3, 'DROP', 'Hellpod straight to the surface', '') + '</ol></div>';
-}
 function loadoutPrepHtml() {
   loSync();
   // the frame calls this before it replaces the body: keep the running globe for bindLoadoutPrep
@@ -626,16 +621,17 @@ function loadoutPrepHtml() {
   LO.keepPl = old && old._planetSet ? old : null;
   const s = loDeploy();
   return '<div class="t-view slo-prep brief" id="loScreen">' +
-    '<div class="slo-pl war-l" id="loPl">' + planetColHtml() + '</div>' +
-    '<div class="slo-ms t-scroll" id="loMs">' + TERM.div('Mission briefing', G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + missionBriefHtml(isRookie()) + '</div>' +
+    '<div class="slo-pl war-l" id="loPl">' + planetColHtml() + prepStoryHtml() + '</div>' +
+    '<div class="slo-ms t-scroll" id="loMs">' + TERM.div('Objectives', G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + prepMissionHtml() + '</div>' +
     '<div class="slo-dk">' +
       '<div class="t-panel slo-kit slo-dep">' + TERM.div('Deployment', G.daily ? 'HARD · FIXED' : '') +
         '<button class="slo-kv slo-dkv" data-goterm="systems" data-nav data-tip="Difficulty is set in Systems · Settings">' + TERM.kv('DIFFICULTY', '<span class="bf-diff" id="bfDiff" data-d="' + s.di + '">' + DIFFS[s.di].name + '</span>') + '</button>' +
         TERM.kv('REINFORCEMENTS', '<span id="loDepLives">' + s.lives + '</span>') +
         TERM.kv('SAMPLE PAY', '<span id="loDepPay"' + (s.pay > 1 ? ' class="up"' : '') + '>×' + s.pay.toFixed(2) + '</span>') +
-        TERM.kv('TIME LIMIT', Math.round(missionLimit() / 60) + ' MIN') +
+        '<div data-tip="When time runs out the destroyer leaves: no stratagems, no reinforcements">' + TERM.kv('TIME LIMIT', Math.round(missionLimit() / 60) + ' MIN') + '</div>' +
+        '<div data-tip="' + (/data-tip="([^"]*)"/.exec(supplyBrief(G.world)) || ['', ''])[1] + '">' + TERM.kv('SUPPLY CACHES', G.world.caches.length + (G.world.hazard === 'heat' ? ' · HALF' : '')) + '</div>' +
       '</div>' +
-      loStepsHtml() +
+      prepStakeHtml() +
       loConfirmHtml('prep') +
     '</div>' +
   '</div>';
@@ -660,6 +656,7 @@ function bindLoadoutPrep(body) {
     if (t) { TERM.go(t.dataset.goterm); return; }
     if (e.target.closest('#playBtn')) loConfirm();
   });
+  bindPrepMission(el);
   bindConfirm(el);
   loDepSync();
   if (typeof diffFirst === 'function' && !$('loading')) diffFirst(); // a wiped save asks for the difficulty again
@@ -677,7 +674,7 @@ TERM.add('loadout', {
   onCat: k => loJumpTo(k),
   render: tab => tab === 'prep' ? loadoutPrepHtml() : loadoutSquadHtml(),
   bind: (body, tab) => tab === 'prep' ? bindLoadoutPrep(body) : bindLoadoutSquad(body),
-  leave: () => { loStopPreview(); LO.root = null; },
+  leave: () => { prepSaw(null); loStopPreview(); LO.root = null; },
   compare: tab => tab === 'squad',
   onCompare: () => loInfo(true),
   hints: tab => tab === 'squad' ? [['Delete', 'Clear slot'], ['F', 'Drop']] : [['F', 'Confirm mission']],
@@ -689,6 +686,9 @@ TERM.add('loadout', {
     const k = e.code;
     if (k === 'KeyF') { loConfirm(); return true; }
     if (tab !== 'squad' || !LO.root) return false;
+    if (k === 'KeyR') { if (!e.repeat) prepSuggestToggle(); return true; }
+    if (k === 'KeyP') { prepPresets(); return true; }
+    if (k === 'KeyX') return !e.repeat && prepPin();
     if (k === 'Enter' && e.repeat) return true; // a held Enter would toggle the focused card on every repeat
     const nav = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }[k];
     if (nav) return loNav(nav[0], nav[1]);

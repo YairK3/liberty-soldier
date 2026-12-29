@@ -64,7 +64,7 @@ function e25LeanM(lx, ly, z, ox, oy) { const KY = V25.KY, KZ = V25.KZ, y = -z * 
 /* leg i: hip on the hull, ankle over the foot, knee bent up and outward. A broken one lies stretched out where it is dragged */
 function e25Leg(B, i) {
   const S = e25St(B), L = E25L[i], f = B.feet[i], sx = i < 2 ? 1 : -1, sy = i % 2 ? 1 : -1, ca = Math.cos(S.a), sa = Math.sin(S.a);
-  const lx = sx * E25.HIP[0], ly = sy * E25.HIP[1], h0 = e25Pt(B, lx, ly, E25.HIP[2]); L.hx = h0.x; L.hy = h0.y; L.hz = h0.z;
+  const lx = sx * E25.HIP[0], ly = sy * E25.HIP[1], hj = hitOff(B.body), h0 = e25Pt(B, lx, ly, E25.HIP[2]); L.hx = h0.x + hj.x; L.hy = h0.y + hj.y; L.hz = h0.z;
   const sq = B.dead ? clamp(-S.dz / 190, 0, 1) : 0, ox = ca * sx * 0.55 - sa * sy, oy = sa * sx * 0.55 + ca * sy, ol = Math.hypot(ox, oy), nx = ox / ol, ny = oy / ol; // the way this leg points
   const D = S.bk[i] > 0 && S.drag[i], ru = sx > 0 ? S.ru : 0; let fx = f.x + nx * 70 * sq, fy = f.y + ny * 70 * sq; // the feet skid out as it goes down
   if (D) { const q = e25Ease(S.bk[i]); fx = lerp(f.x, D.x, q); fy = lerp(f.y, D.y, q); }
@@ -125,7 +125,7 @@ function e25DrawBody(B) {
   const run = B.dead ? e25Ease(B.deadT / E25.FALL) * clamp((E25.HIT - B.deadT) / 0.8, 0, 1) : 0, furn = B.dead ? 0.3 + 0.7 * run * (0.6 + 0.4 * Math.sin(G.t * 47)) : clamp(0.72 + 0.14 * Math.sin(G.t * 5) + 0.08 * Math.sin(G.t * 13.7) + 0.4 * S.hot + 0.5 * S.surge, 0, 1.3), tl = B.tell > 0 ? 0.5 + 0.5 * Math.sin(G.t * 20) : 0, fl = B.flash > 0 && !B.dead ? 0.22 : 0; e25Leans(S);
   const gun = () => { if (B.dead) return; const q = e25Pt(B, 72, 0, 100), i = pl25Yaw(B.gunA, 32), r = S.kick * 9, z = PL25.z, x = q.x - B.x - S.sx, y = q.y - B.y - S.sy; PL25.a = Math.max(low, 0.75); PL25.ga = 0.9;
     if (B.gunDead) return; PL25.fl = B.gun.flash > 0 ? 0.8 : 0; PL25.z = 0; pl25Cell('e25-gun', i, x - Math.cos(B.gunA) * r, y - Math.sin(B.gunA) * r, Math.max(-6, S.dz * 0.4 + S.ru * 70), null, E25.K); PL25.z = z; };
-  pl25Begin(B.x + S.sx, B.y + S.sy, S.dz); PL25.ga = furn; const dz = S.dz, hz = Math.max(dz, -22); // on its knees the hull comes down over the belly, which can't sink into the ground
+  const hj = hitOff(B.body); pl25Begin(B.x + S.sx + hj.x, B.y + S.sy + hj.y, S.dz); PL25.ga = furn; /* big hits rock it on its legs (04n-hits) */ const dz = S.dz, hz = Math.max(dz, -22); // on its knees the hull comes down over the belly, which can't sink into the ground
   if (sa <= 0) gun(); PL25.fl = fl; PL25.ga = furn;
   if (low > 0.01) { if (!B.dead) PL25.z = hz; PL25.ga = furn * (1 - 0.75 * S.fr); e25Leant('e25-hopper', S, S.op > 0.5 ? PL25.meta['e25-hopper'].yaws : 0, low, E25LN[0]); PL25.z = dz; }
   if (!PL25.shade && !B.dead && (tl > 0 || S.op > 0)) { PL25.a = 1; pl25Lamp(S.a, [30, 0, 60 - S.dz], '255,90,40', 90 + 40 * S.kn, (0.25 + 0.35 * tl + 0.3 * S.op + 0.3 * S.kn) * (1 - 0.7 * S.fr) * low); }

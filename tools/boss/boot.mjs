@@ -41,7 +41,7 @@ export async function boot(root = ROOT) {
       const raf = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = cb => window.__manual && (cb.name === 'nextFrame' || cb.name === 'frame') ? 0 : raf(cb);
     }, Object.assign({ level: 11, best: 12, wins: 10, tutDone: true, diffSet: true, difficulty: 1 }, save));
-    await page.goto(base + (view === '25d' ? '?view=25d' : ''));
+    await page.goto(base + (view === '25d' ? '?view=25d' : '?view=top'));
     await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
     await page.addScriptTag({ path: join(HERE, 'player.js') });
     return page;

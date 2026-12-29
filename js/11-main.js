@@ -19,9 +19,9 @@ input.onDown = (code, e) => {
   if (roverKey(code)) return; // driving: E gets out (05c-rover)
   if (gearAny('key', code)) return; // gear packs (02c)
   if (empKey(code)) return; // manning a gun: E leaves, kit keys do nothing (05c)
-  if (code === 'KeyE' && (p.dropT > 0 || p.ragT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0)) return;
+  if (code === 'KeyE' && (p.dropT > 0 || p.ragT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0)) { p.useBuf = 0.4; return; } // kept until he can (04n-dive)
   if (code === 'KeyR') startReload();
-  else if (code === 'KeyG') throwGrenade();
+  else if (code === 'KeyG') thrPress(); // tap = quick throw, hold = aim (04n-throw)
   else if (code === 'KeyF') useStim();
   else if (code === 'KeyE') interact();
   else if (code === 'KeyV') meleeAttack();
@@ -36,7 +36,7 @@ input.onDown = (code, e) => {
   else if (code === 'KeyM') { SAVE.sound = !SAVE.sound; saveGame(); msg('Sound ' + (SAVE.sound ? 'on' : 'off')); }
   if (p.dead) return;
 };
-input.onUp = code => { if (code === 'Space' && CM.open && !SAVE.acc.sticky) closeMenu(); };
+input.onUp = code => { if (code === 'KeyG') thrRelease(); if (code === 'Space' && CM.open && !SAVE.acc.sticky) closeMenu(); };
 input.onClear = () => { BIND.down.clear(); CM.mute = {}; if (CM.open) closeMenu(); };
 // Ctrl+W (Ctrl is the dive key, W walks) or a stray close would end a mission silently: ask first while one is running
 addEventListener('beforeunload', e => { if (G.state === 'play' || G.state === 'pause') { e.preventDefault(); e.returnValue = ''; } });
@@ -146,20 +146,12 @@ function musicMood() {
   if (G.world) for (const n of G.world.nests) if (!n.dead) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (nest == null || d < nest) nest = d; }
   return { tension: (G.aggroN || 0) > 3 ? 0 : Math.min(1, ten), boss, final: G.extractT >= 0 && G.extractT <= 10, left: G.extractT, biome: G.world ? { spores: 'hive', ash: 'ash', snow: 'frost' }[G.world.pal.weather] : null, live: true, nest };
 }
-/* footfalls while you walk or sprint: one every 44 units walking, 34 sprinting; none while diving, jumping, prone or in the drop */
-let stepD = 0;
-function footsteps(dt) {
-  const p = G.player; if (!p || p.dead || p.dropT > 0 || p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0 || p.mech || p.car) return; // the walker has its own footfalls
-  const sp = Math.hypot(p.vx || 0, p.vy || 0); if (sp < 40) { stepD = 0; return; }
-  stepD += sp * dt;
-  if (stepD > (p.sprint ? 34 : p.sneak ? 30 : 44)) { stepD = 0; AU.play('step', p.sprint ? 1.5 : p.sneak ? 0.45 : 1); }
-}
 const STEP = 1 / 60;
 let stepDebt = 0, lastT = performance.now();
 // Single simulation authority for both solo and local team operations.
 function simulationStep() {
-  G.t += STEP;
-  updateZoom(STEP);
+  G.t += STEP; camMark();
+  if (CAM.real < 0) updateZoom(STEP); // in frame() the zoom follows the camera's clock, once per drawn frame
   buildAlienGrid();
   updatePlayer(STEP);
   if (G.arcade) Arcade.step(STEP);
@@ -169,14 +161,6 @@ function simulationStep() {
   updateCallins(STEP);
   updateEffects(STEP);
   updateMission(STEP);
-}
-function camFollow(dt) { bossCamOff(); camFollowSoldier(dt); bossCamOn(); } // a boss's entrance and death borrow the picture (09c-boss-show)
-function camFollowSoldier(dt) { // the soldier, leading a little toward the cursor
-  const p = G.player, k = 1 - Math.exp(-dt * 6);
-  if (V25.on) { dirFollow(k); return; } // director camera (09b)
-  const m = screenToWorld(mouse.sx, mouse.sy);
-  const tx = p.x + (m.x - p.x) * 0.18, ty = p.y + (m.y - p.y) * 0.18;
-  G.cam.x = lerp(G.cam.x, tx, k); G.cam.y = lerp(G.cam.y, ty, k);
 }
 function drawHeld() { // a black screen with the planet's name, while the drop is held
   if (GPU) GLX.begin();
@@ -190,20 +174,22 @@ function frame(now) {
   requestAnimationFrame(nextFrame); const fT0 = performance.now();
   const rawDt = (now - lastT) / 1000; lastT = now;
   if (G.state === 'wing') return; // second window paints the host snapshots only
-  let dt = rawDt > 0.05 ? 0.05 : rawDt;
+  let dt = camDt(rawDt); // 09c, at most 50 ms
   if (dt <= 0) return;
   if (G.state === 'pause') dt = 0;
   if (V25.on && G.state === 'play' && G.intro && G.intro.t < 0.02 && dropWaiting(G.world, rawDt)) { drawHeld(); return; } // the drop waits in the dark until the planet's art is in
-  const real = dt; if (G.stop > 0) { G.stop -= dt; if (SAVE.acc.stop) dt *= 0.15; } // hitstop (can be switched off in the settings)
+  dt = camTime(dt); const real = CAM.real; // hitstop and slow beats (09c); the camera runs on real time
   dt = bossShowTime(real, dt); // slow motion of a boss's entrance, phases and death (09c-boss-show)
   if (G.state === 'play') {
     // Keep the existing 50 ms catch-up ceiling. Hitstop scales game time,
     // while rendering and input remain responsive between simulation ticks.
     stepDebt += dt;
-    while (stepDebt >= STEP && G.state === 'play') {
+    while (stepDebt >= STEP - 1e-7 && G.state === 'play') {
       stepDebt -= STEP;
       simulationStep();
     }
+    if (stepDebt < 0) stepDebt = 0;
+    updateZoom(real);
     if (G.state === 'play') updateHUD(dt);
   } else if (G.state !== 'pause') {
     G.t += dt;
@@ -213,17 +199,16 @@ function frame(now) {
     // slow pan over the landing zone behind the menu
     G.cam.x = G.world.start.x + Math.cos(G.t * 0.1) * 200; G.cam.y = G.world.start.y + Math.sin(G.t * 0.1) * 120;
   }
-  if (G.state === 'play' || G.state === 'over') {
-    camFollow(dt);
-  }
-  if (G.state === 'play') footsteps(dt);
-  G.shake = Math.max(0, G.shake - dt * 30);
+  camAhead(stepDebt / STEP); // until camBack: bodies where this moment, between two steps, finds them
+  if (G.state === 'play' || G.state === 'over') camFollow(real);
+  G.shake = Math.max(0, G.shake - real * 30);
   G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
   { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35, play ? musicMood() : G.state === 'pause' || G.state === 'over' ? { live: false } : null); }
   // Terrain images invalidate the tile cache as they arrive. Wait for the opaque loader to leave.
-  if (paintingWorld) return;
+  if (paintingWorld) { camBack(); CAM.real = -1; return; }
   AQ.deadline = fT0 + 1000 / 30 - 10; // reserve raster time before optional tile and material work
   if (G.state === 'play' || (G.menuDrawT = (G.menuDrawT || 0) - rawDt) <= 0) { draw(dt); if (G.state !== 'play') G.menuDrawT = 0.1; } // behind the near-opaque menus ~10 fps is plenty
+  camBack(); CAM.real = -1;
   autoQuality(rawDt, performance.now() - fT0);
   syncGlass();
 }
@@ -235,9 +220,7 @@ mouse.sx = VW / 2; mouse.sy = VH / 2;
 startMission(SAVE.level);
 showStart();
 { // painted art: load what this biome needs before showing the game (it keeps loading in the background after the cap)
-  const lt = $('loadTxt'), lb = $('loadBar');
-  if (lt) lt.textContent = 'Painting the world…';
-  paintLoadAll(paintBiomeOf(G.world), (d, n) => { if (lb) lb.style.width = (n ? d / n * 100 : 100) + '%'; }, 120000) // #loadPct follows the bar width (observer in index.html)
+  paintLoadAll(paintBiomeOf(G.world), (d, n) => loadStep(n ? .2 + .8 * d / n : 1, n ? 'Painting the world ' + d + ' / ' + n : ''), 120000) // #loadPct follows the bar width (observer in index.html)
     .then(() => { paintingWorld = false; const l = $('loading'); if (l) l.remove(); GT.w = null; });
 }
 requestAnimationFrame(nextFrame);

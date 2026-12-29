@@ -34,7 +34,8 @@ try {
   const ready = () => page.waitForFunction(() => !$('loading'), null, { timeout: 90000 });
   await page.goto(URL_GAME);
   await ready();
-  if (await page.$('#diffPick')) await key('Escape'); // first launch asks for a difficulty before the guide; Esc keeps Normal
+  if (await page.$('#diffPick')) await key('Escape'); // first launch asks for a difficulty and nothing else; Esc keeps Normal and shows the ship
+  await page.click('#howBtn');
   await page.click('#guideSkip');
   await key('Shift+T'); // the ship terminal: Shift+T steps back from the loadout terminal to Systems, 1 = its Settings tab
   await key('1');

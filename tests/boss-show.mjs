@@ -27,7 +27,7 @@ async function open(view, lv) {
     localStorage.setItem('liberty.guide.seen', '1'); localStorage.setItem('hive_drop_v1', JSON.stringify({ level: lv, best: 12, tutDone: true, diffSet: true }));
     const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => window.__manual && (typeof nextFrame !== 'undefined' && f === nextFrame || f.name === 'frame') ? 0 : raf(f);
   }, lv);
-  await page.goto(`http://127.0.0.1:${server.address().port}/?${view === '25d' ? 'view=25d&' : ''}${gl ? 'webgl' : ''}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?${view === '25d' ? 'view=25d&' : 'view=top&'}${gl ? 'webgl' : ''}`);
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   await page.evaluate(() => {
     window.__manual = true; window.realDraw = draw; window.NOW = performance.now();
@@ -40,7 +40,7 @@ async function open(view, lv) {
     };
     window.run = (sec, each, keep = true) => { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { NOW += 1000 / 60; frame(NOW); for (const a of G.aliens) if (!a.colo) a.hp = 0; if (keep && G.player.hp < 60 && !G.player.dead) G.player.hp = 100; if (each && each(i) === false) break; } };
     window.calm = () => ({ k: SHOW.k, mul: SHOW.mul, cam: SHOW.cam, cine: $('hud').classList.contains('cine'), s: showScale(), z: +(SCALE / showBaseScale()).toFixed(4) });
-    window.isCalm = () => { const c = calm(); return !c.k && c.mul === 1 && !c.cam && !c.cine && c.s === 1 && c.z === 1; };
+    window.isCalm = () => { const c = calm(); return !c.k && c.mul === 1 && !c.cam && !c.cine && c.s === 1 && Math.abs(c.z - 1) < 0.05; } // dying pushes in a little (09c-camfeel);
     window.noDraw = () => { draw = () => { drawBossShowState(); }; }; window.drawBossShowState = () => { const c = SHOW.w === G.world && bossShowCine() && (G.state === 'play' || G.state === 'pause'); SHOW.cine = c; $('hud').classList.toggle('cine', c); };
     window.dist = () => Math.hypot(w2sx(G.player.x) - VW / 2, w2sy(G.player.y, groundZ(G.player.x, G.player.y)) - VH / 2);
   });

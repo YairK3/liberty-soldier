@@ -43,7 +43,7 @@ function startMission(level) {
   opApplyMods(); // 06e: operation-wide modifiers
   { const h = document.getElementById('hud'); if (h) h.classList.toggle('noMap', G.mods.includes('blackout')); }
   G.shots = 0; G.hits = 0; G.stratUsed = 0;
-  G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
+  statStart(); G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
   G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
   envStart(); // day/night and weather (08b-daynight)
@@ -94,7 +94,7 @@ function startMission(level) {
       break;
     }
   }
-  campaignStart();
+  campaignStart(); awardsStart();
   objStart(); machStart(); codaStart();
   buildMinimapBase();
 }
@@ -206,9 +206,6 @@ function codeStr(c) { return c.split('').map(k => ARW[k]).join(''); }
 function recoverSampleDrops(p) {
   for (let i = G.sampleDrops.length - 1; i >= 0; i--) { const sd = G.sampleDrops[i]; if (d2(p.x, p.y, sd.x, sd.y) < 28 * 28) { G.carried.c += sd.c; G.carried.r += sd.r; G.sampleDrops.splice(i, 1); msg('Samples recovered', '#7dff8a'); AU.play('pickup'); } }
 }
-function expireMessages(dt) {
-  if (G.msgs) for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) { G.msgs.splice(i, 1); G.msgDirty = true; } }
-}
 function updateMission(dt) {
   if (G.range) return rangeTick(dt);
   const w = G.world, p = G.player;
@@ -217,8 +214,8 @@ function updateMission(dt) {
   updateEnv(dt); // weather gusts, wind, flares (08b-daynight)
   if (typeof updateTerrain === 'function') updateTerrain(dt); // terrain patches, burning, chill, boosters (06e)
   if (G.tut) { expireMessages(dt); updateTutorial(dt); return; }
+  statTick(p); // 10g-stats
   if (!G.intro && G.result == null) { updateClock(dt); if (G.hz) updateHazard(dt); updateReinforce(dt); }
-  if (keys.Tab && G.phase === 'obj' && !w.routes && !G.tut && !G.arcade) w.routes = planRecon(w);
   // terminals
   for (const t of w.terminals) {
     if (t.done) continue;
@@ -304,7 +301,7 @@ function updateMission(dt) {
   else G.oobT = 10;
   if (G.overT > 0) { G.overT -= dt; if (G.overT <= 0) endMission(); }
   // story lines (queued 1.8 s after progress, on the game clock so a pause doesn't lose them)
-  if (G.storyQ && G.storyQ.length && G.storyQ[0].at <= G.time) msg(G.storyQ.shift().t, '#9ad8ff');
+  if (G.storyQ && G.storyQ.length && G.storyQ[0].at <= G.time) msg(G.storyQ.shift().t, '#9ad8ff', 'story');
   campaignReserve();
   if (G.optDone && !G.detected && !G.tut) G.quietOptional = true;
   // messages expire
@@ -466,85 +463,12 @@ function endMission() {
   SAVE.lib = (SAVE.lib || 0) + G.libGain; G.libDone = false;
   if (SAVE.lib >= 100) { SAVE.lib = 0; SAVE.sector = (SAVE.sector || 1) + 1; G.libDone = true; }
   }
+  statBank(win); // personal bests (10g-stats)
+  awardsAfterMission(win); // 10g: commendations and personal bests → G.awards
   opAfterMission(win); // 06e: operation progress and its end bonus (after the war map, which may move SAVE.level)
   saveGame();
   if (!G.daily && !G.range && !G.arcade) communityRecord(win ? 'win' : 'lose');
   AU.play(win ? 'victory' : 'lose');
   showResult(win);
 }
-
-/* ---------- tutorial ----------
-   Runs at the start of a mission (first play, or when ticked on the briefing screen). While it runs no waves
-   come, nests don't spawn and aliens don't notice you; training targets are frozen aliens. */
-function tutTarget(dist, side) {
-  const p = G.player;
-  for (let k = 0; k < 20; k++) {
-    const a0 = p.ang + side * 0.35 + (k ? rand(-0.6, 0.6) : 0);
-    const x = p.x + Math.cos(a0) * dist, y = p.y + Math.sin(a0) * dist;
-    if (!freeSpot(x, y, 16)) continue;
-    const a = spawnAlien('skitter', x, y, false);
-    if (a) { a.emerge = 0; a.stun = 1e9; a.tut = true; a.ang = Math.atan2(p.y - y, p.x - x); }
-    return a;
-  }
-  return null;
-}
-function tutCallin() { // the stratagem the tutorial teaches: Resupply if picked, otherwise the first one
-  return G.active.find(c => c.id === 'resupply') || G.active.find(c => c.kind !== 'extract');
-}
-const TUT_STEPS = [
-  { text: () => 'Move: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>', done: t => t.moved > 220 },
-  { text: () => 'Sprint: ' + (SAVE.controls.sprint ? 'tap' : 'hold') + ' <kbd>Shift</kbd>', done: t => t.sprint > 0.8 },
-  { text: () => 'Dive: <kbd>C</kbd> while moving. Dodges bites and blasts', done: () => G.player.diveT > 0 },
-  { text: () => 'Aim with the mouse, <b>click</b> to shoot the 3 frozen aliens', start: t => { t.targets = [tutTarget(210, -1), tutTarget(240, 0), tutTarget(210, 1)].filter(Boolean); },
-    done: t => t.targets.every(a => a.hp <= 0) },
-  { text: () => 'Melee: <kbd>V</kbd> the alien next to you', start: t => { t.melee = 0; t.targets = [tutTarget(48, 0)].filter(Boolean); },
-    done: t => { // it has to be a melee kill: shooting it brings a new one
-      if (!t.targets.every(a => a.hp <= 0)) return false;
-      if (t.melee > 0) return true;
-      t.targets = [tutTarget(48, 0)].filter(Boolean); msg('Press V to melee it', '#ffd23c'); return !t.targets.length;
-    } },
-  { text: () => 'Reload: <kbd>R</kbd>', done: t => G.player.reloadT > 0 || t.reloaded || curWeapon().ammo === curWeapon().def.mag },
-  { text: () => 'Grenade: <kbd>G</kbd>', done: t => G.player.nades < t.nades0 },
-  { text: () => { const c = tutCallin(); return 'Stratagem: ' + (SAVE.acc.sticky ? 'tap' : 'hold') + ' <kbd>Space</kbd>, type <span class="code">' + arrowsHtml(c.code) + '</span> (' + c.name + ')'; },
-    start: () => { // loan a fresh non-offensive code even on a strike-only loadout
-      G.active = [CALLIN_BY_ID.resupply, ...G.active.filter(c => c.id !== 'resupply')];
-      G.cd.resupply = 0;
-    }, done: () => !!G.menu.ready || G.beacons.length > 0 },
-  { text: () => '<b>Click</b> to throw the beacon. Strikes hurt you too! If blocked, aim at open ground.', done: () => G.beacons.length > 0 || G.pods.length > 0 },
-  { text: () => 'Supply cache: walk to the crate and press <kbd>E</kbd>', start: t => { const p = G.player; for (let k = 0; k < 12; k++) { const a = p.ang + k * 0.5, x = p.x + Math.cos(a) * 150, y = p.y + Math.sin(a) * 150; if (freeSpot(x, y, 24)) { t.cache = { x, y, open: false, rot: 0.2 }; G.world.caches.push(t.cache); break; } } },
-    done: t => !t.cache || t.cache.open },
-  { info: true, text: () => 'Stealth: bugs see far ahead but little behind, and not through rocks. Use <kbd>Alt</kbd> to sneak. A yellow <b>?</b> means one is getting suspicious; a red <b>!</b> means it saw you. Press <kbd>V</kbd> on a bug that has not noticed you for a silent takedown. Sprinting and gunfire give you away.' },
-  { text: () => 'Stim: <kbd>F</kbd> heals and fixes hurt limbs &nbsp;·&nbsp; Switch weapon: <kbd>Q</kbd> &nbsp;·&nbsp; Backpack: <kbd>X</kbd> &nbsp;·&nbsp; Pause: <kbd>Esc</kbd><br><small>Backpacks (jump pack, guard dog, supply, shield) are stratagems too. Spend samples on ship modules between missions.</small>', info: true },
-  { big: true, info: true, text: () => '<div class="tut-obj">' +
-      tutorialObjectives(G.world) +
-      '<div class="o y"><i>3</i><b>EXTRACT</b><span>Call the Heron at the landing pad terminal, survive, board the ramp.</span></div>' +
-      '<div class="o r"><i>!</i><b>WATCH THE CLOCK</b><span>After 25 minutes the destroyer leaves: no more stratagems or reinforcements. Some planets have a hazard; its card sits under the objectives.</span></div></div>' },
-];
-function startTutorial() {
-  const p = G.player;
-  G.tut = { i: 0, moved: 0, lx: p.x, ly: p.y, sprint: 0, nades0: p.nades, targets: [], next: false };
-  if (TUT_STEPS[0].start) TUT_STEPS[0].start(G.tut);
-}
-function endTutorial(skipped) {
-  const t = G.tut; if (!t) return;
-  // Neither practice kills nor a late airstrike can spill into the live drop.
-  clearKeys();
-  startMission(G.level); HUD.reset();
-  G.intro = null; G.player.dropT = 0.65; G.player.inv = 2;
-  SAVE.tutDone = true; saveGame();
-  if (!skipped) msg('Tutorial complete', '#7dff8a');
-  if (!skipped) AU.play('done');
-}
-function updateTutorial(dt) {
-  const t = G.tut, p = G.player;
-  if (!t || p.dropT > 0) return;
-  t.moved += Math.hypot(p.x - t.lx, p.y - t.ly); t.lx = p.x; t.ly = p.y;
-  if (p.sprint) t.sprint += dt;
-  const step = TUT_STEPS[t.i];
-  if (step.info ? t.next : step.done(t)) {
-    t.next = false; t.i++;
-    AU.play('ready');
-    if (t.i >= TUT_STEPS.length) { endTutorial(false); return; }
-    if (TUT_STEPS[t.i].start) TUT_STEPS[t.i].start(t);
-  }
-}
+/* the tutorial is in 06f-training.js */

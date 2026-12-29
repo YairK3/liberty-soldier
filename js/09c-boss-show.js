@@ -249,6 +249,9 @@ function drawShowRings() { // shock rings running out over the ground
   g.globalCompositeOperation = 'source-over';
 }
 
+/* the camera of both views: 09c-camfeel follows the soldier, and a boss's entrance and death borrow the picture */
+function camFollow(dt) { bossCamOff(); camFollowSoldier(dt); bossCamOn(); }
+
 /* ---------- the health bar, under the compass ---------- */
 function bossBarOf() { // whose bar shows: an awake colossus within 1600 (coloEngaged), else the mission's mini-boss
   const B = coloEngaged(); if (B) return B; const m = G.miniBoss, p = G.player;
@@ -260,7 +263,7 @@ function showMsgRoom(on) { // the bar hangs under the compass, and the messages 
   const mg = has ? Math.max(0, S.y0 + 50 - S.msgY) + 'px' : ''; if (mg !== S.mg) { S.mg = mg; m.style.marginTop = mg; }
 }
 function bossBar() {
-  const B = bossBarOf(), S = SHOW, b = S.bar, g = ctx; if (!B) { b.B = null; return; }
+  const B = bossBarOf(), S = SHOW, b = S.bar, g = ctx; bossHud(!!B); if (!B) { b.B = null; return; }
   S.barOn = 3; const f = clamp(B.hp / B.max, 0, 1), dt = b.B === B ? clamp(G.t - b.t, 0, 0.05) : 0; b.t = G.t;
   if (b.B !== B) { b.B = B; b.tr = b.last = f; b.arm = b.weak = b.hit = b.hold = 0; b.fade = 0; b.leg.length = 0; if (!S.seen[B.kind] || B.hp < B.max) b.fill = 1; }
   if (f < b.last - 0.0004) b.hold = 0.5; b.last = f; b.hold -= dt; if (b.hold <= 0) b.tr = Math.max(f, b.tr - 0.4 * dt); if (b.tr < f) b.tr = f; // the chunk just lost hangs on, then drains

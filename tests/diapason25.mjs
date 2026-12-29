@@ -39,7 +39,7 @@ async function open(view) {
     window.requestAnimationFrame = cb => window.__manual && (cb.name === 'nextFrame' || cb.name === 'frame') ? 0 : raf(cb);
   });
   const gl = process.env.D25_GL ? 'webgl' : ''; // D25_GL=1: run on the game's WebGL renderer (GLX) instead of Canvas 2D
-  await page.goto(BASE + (view === '25d' ? '?view=25d' + (gl ? '&' + gl : '') : gl ? '?' + gl : ''));
+  await page.goto(BASE + (view === '25d' ? '?view=25d' + (gl ? '&' + gl : '') : '?view=top' + (gl ? '&' + gl : '')));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 40000 });
   await page.evaluate(() => {
     window.__faction = 'bugs'; window.__colossus = 'off';
@@ -99,7 +99,7 @@ try {
   }
   const p25 = await open('25d'), p2d = await open('2d');
   const asked = []; p2d.on('request', r => { if (/d25-/.test(r.url())) asked.push(r.url()); });
-  check(await p25.evaluate(() => is25d()) && !(await p2d.evaluate(() => is25d())), 'the switch: ?view=25d turns the 2.5D view on, off by default');
+  check(await p25.evaluate(() => is25d()) && !(await p2d.evaluate(() => is25d())), 'the switch: ?view=25d is the 2.5D view, ?view=top the flat one');
   check(await p25.evaluate(() => !Object.keys(PAINT.img).some(k => /^d25-/.test(k))), 'the 2.5D sheets are not loaded before a worm spawns');
   for (const kind of ['rear', 'arc', 'loom', 'mound']) {
     const a = await SCENE(p25, kind), b = await SCENE(p2d, kind);

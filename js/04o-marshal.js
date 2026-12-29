@@ -263,7 +263,7 @@ function marshalBrief(objRow) {
 }
 function marshalPoints(out) {
   const B = marshalOf(), q = G.world.marshal; if (!q || !q.found || !B) return;
-  if (!q.dead) out.push([B.x, B.y, MARSHAL.col, 'DISTRAINER', B.awake ? 2 : 1, 'colo']); else if (!q.box.open) out.push([q.box.x, q.box.y, '#ffd34a', 'STRONGBOX', 1, 'box']);
+  if (!q.dead) out.push([B.x, B.y, MARSHAL.col, 'DISTRAINER', B.awake ? 2 : 1, 'marshal']); else if (!q.box.open) out.push([q.box.x, q.box.y, '#ffd34a', 'STRONGBOX', 1, 'box']);
 }
 function marshalLights(L, E) {
   const B = marshalOf(), q = G.world.marshal; if (!B) return;

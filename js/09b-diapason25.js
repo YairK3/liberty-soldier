@@ -127,7 +127,7 @@ function d25Mix(np, a0, a1, Q, w) {
 function d25Path(B) {
   const S = d25Mem(B), up = coloSurfaced(B), o = D25G, t = G.t, fresh = t - S.ct < 0.3 && t >= S.ct; let np;
   if (S.st !== B.state) { const was = S.st; S.st = B.state; S.top = -1; if (B.state !== 'down') S.stood = B.state === 'slam' ? 1 : 0;
-    if (up) { S.ex = null; S.bt = -9; if (WORM_UP[was] && fresh && S.vis > 60 && !(was === 'slam' && B.state === 'down')) { S.from.set(S.cur); S.bt = t; S.bd = B.state === 'down' ? 0.34 : 0.5; } }
+    if (up) { S.ex = null; S.bt = -9; if (B.state === 'down' && !(fresh && S.vis > 60 && WORM_UP[was])) { for (let i = 0; i <= D25M; i++) { S.from[i * 3] = B.ex; S.from[i * 3 + 1] = B.ey; S.from[i * 3 + 2] = i / D25M * 20; } S.bt = t; S.bd = 0.34; } else if (WORM_UP[was] && fresh && S.vis > 60 && !(was === 'slam' && B.state === 'down')) { S.from.set(S.cur); S.bt = t; S.bd = B.state === 'down' ? 0.34 : 0.5; } }
     else if (WORM_UP[was] && fresh && !B.dead && S.vis > 60) S.ex = { t, arc: was === 'arc', s: S.s, was, ex: S.hx, ey: S.hy, ux: S.ux, uy: S.uy }; }
   if (!up) { // gameplay has it under the ground already: the rest of the body follows it in
     const E = S.ex; if (!E || t < E.t) return 0; const f = (t - E.t) / 0.6, k = f * f * 0.6 + f * 0.4; if (f >= 1) { S.ex = null; return 0; }
@@ -175,6 +175,7 @@ function d25Spine(B) {
   // plates carry the state of the hitboxes beside them
   if (up) for (const p of B.parts) { if (p.under && !B.dead) continue; const hh = base + d25Hit(p.h); let best = null, bd = 1e9; for (const n of N) { const e = Math.hypot(n.x - p.gx, n.y - p.gy, n.h - hh) - n.r; if (e < bd) { bd = e; best = n; } if (p.flash > 0 && e < 40) n.fl = Math.max(n.fl, p.flash / 0.08); }
     if (best && p.flash > 0) best.fl = Math.max(best.fl, p.flash / 0.08);
+    if (best && p.hs && !B.dead) { const o = hitOff(p); best.x += o.x; best.y += o.y; } // the plate that was hit gives (04n-hits)
     if (best && p.role === 'seg' && bd < best.kd) { best.kd = bd; best.k = p.k; }
     if (best && p.role === 'head' && best.part === 'seg' && R && R.l < 0.5 && R.k >= 1 && !B.dead) { best.v = 2; best.gl = 1; } // the wound where the mouth's hitbox is
     if (p.role === 'seg' && B.broke && B.broke[p.k]) { let q = null, qd = 1e9; for (const n of N) if (n.part === 'seg') { const e = Math.hypot(n.x - p.gx, n.y - p.gy, n.h - hh) - (S.br[p.k] === n.i ? 26 : 0); if (e < qd) { qd = e; q = n; } } if (q) { S.br[p.k] = q.i; q.br = true; q.v = 2; } } }

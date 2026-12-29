@@ -117,9 +117,8 @@ function drawSiteMound25(q) {
 }
 function site25Hit(q) { if (q.flash > 0) pods25Ring(q.x, q.y, OUT_DEF[q.k].solid + 12, 'rgba(255,230,180,' + Math.min(1, q.flash * 4) + ')', 3); }
 function drawSiteLabel25(q) { // over everything, above the site's top
-  const z = groundZ(q.x, q.y), dd = d2(G.player.x, G.player.y, q.x, q.y), fort = q.k === 'fort', y = q.y + v25Lift(z + (fort ? 48 : q.k === 'aa' ? 102 : 84)), D = OUT_DEF[q.k];
-  const [txt, col] = outText(q, dd); ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(txt, q.x, y); ctx.fillStyle = col; ctx.fillText(txt, q.x, y);
-  if (!fort && q.hp < q.max) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(q.x - 24, y + 6, 48, 5); ctx.fillStyle = D.col; ctx.fillRect(q.x - 24, y + 6, 48 * clamp(q.hp / q.max, 0, 1), 5); }
+  const z = groundZ(q.x, q.y), dd = d2(G.player.x, G.player.y, q.x, q.y), fort = q.k === 'fort', y = q.y + v25Lift(z + (fort ? 48 : q.k === 'aa' ? 102 : 84));
+  const [txt, col] = outText(q, dd); wLabel(txt, q.x, y, col, !fort && q.hp < q.max ? q.hp / q.max : undefined);
 }
 /* a demolition charge (either faction's site): the small brother of the Sunder charge */
 function drawSiteCharge25(c) {

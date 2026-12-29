@@ -14,8 +14,8 @@
               (A.clouds): a boss within REACH is staggered and B.brittle runs (coloArmour: front armour gone), small enemies freeze,
               the soldier is chilled.
               { k: 'rack' } supply rack: E refills magazines, grenades and a stim, then restocks.
-   Runtime    arenaStart (coloStart), updateArena (updateColossi), arenaInteract (objInteract). Markers arenaPoints, arenaMini,
-              arenaTactical, card line arenaHint. Drawing and ground dressing are in 07t-arena-art.js. */
+   Runtime    arenaStart (coloStart), updateArena (updateColossi), arenaInteract (objInteract). Markers arenaPoints, arenaMarks,
+              card line arenaHint. Drawing and ground dressing are in 07t-arena-art.js. */
 const ARENA = { R: 660, EDGE: 800, REACH: 200, LURED: 330, THUMP_ON: 12, THUMP_CD: 75, THUMP_SKIP: 20, THUMP_USES: 2, STAG: 5, BRITTLE: 10, TANK_HP: 260, CLOUD_R: 190, CLOUD_T: 6, RACK_CD: 60 };
 
 /* ---------- world ---------- */
@@ -239,23 +239,7 @@ function arenaPoints(out) { // one edge marker: the nearest machine that is read
   for (const q of A.items) { if (q.k === 'rack' || !(q.on > 0 || arenaReady(q))) continue; const d = q.on > 0 ? 0 : d2(p.x, p.y, q.x, q.y); if (d < bd) { bd = d; best = q; } }
   if (best) out.push([best.x, best.y, ARENA_COL[best.k], best.k === 'thumper' ? 'THUMPER' : 'COOLANT TANK', 1, 'out']);
 }
-function arenaGlyph(c, q, x, y, s) {
-  c.globalAlpha = q.dead ? 0.35 : q.cd > 0 ? 0.55 : 1; c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(x, y, s * 1.75, 0, TAU); c.fill(); c.fillStyle = c.strokeStyle = ARENA_COL[q.k];
-  if (q.k === 'thumper') { c.fillRect(x - s * 0.35, y - s, s * 0.7, s * 1.3); c.fillRect(x - s, y + s * 0.5, s * 2, s * 0.45); }
-  else if (q.k === 'tank') { c.fillRect(x - s * 0.6, y - s * 0.6, s * 1.2, s * 1.6); c.fillRect(x - s * 0.25, y - s * 1.05, s * 0.5, s * 0.4); }
-  else { c.fillRect(x - s * 0.9, y - s * 0.6, s * 1.8, s * 1.2); }
-  c.globalAlpha = 1;
-}
-function arenaMini(c, k, pulse) {
+function arenaMarks() { // both maps (09c-maps): the machines, faded once they are spent
   const A = G.world.arena; if (!A || !A.clouds) return;
-  c.strokeStyle = 'rgba(235,225,200,.28)'; c.lineWidth = 1; c.beginPath(); c.arc(A.x * k, A.y * k, 300 * k, 0, TAU); c.stroke();
-  c.fillStyle = 'rgba(225,220,205,.75)'; for (const q of A.stones) if (!q.down) c.fillRect(q.x * k - 1, q.y * k - 1, 2, 2);
-  for (const q of A.items) { arenaGlyph(c, q, q.x * k, q.y * k, 2.2); if (q.on > 0) { c.strokeStyle = 'rgba(127,232,255,' + (0.3 + 0.6 * pulse) + ')'; c.beginPath(); c.arc(q.x * k, q.y * k, 5 + pulse * 3, 0, TAU); c.stroke(); } }
-}
-function arenaTactical(c, ox, oy, k, label) {
-  const A = G.world.arena; if (!A || !A.clouds) return;
-  c.strokeStyle = 'rgba(235,225,200,.35)'; c.lineWidth = 1.5; c.setLineDash([4, 6]); c.beginPath(); c.arc(ox + A.x * k, oy + A.y * k, A.R * k, 0, TAU); c.stroke(); c.setLineDash([]);
-  c.fillStyle = 'rgba(225,220,205,.85)'; for (const q of A.stones) if (!q.down) { c.beginPath(); c.arc(ox + q.x * k, oy + q.y * k, 3, 0, TAU); c.fill(); }
-  c.font = '700 12px "Barlow Condensed", sans-serif';
-  for (const q of A.items) { const x = ox + q.x * k, y = oy + q.y * k; arenaGlyph(c, q, x, y, 5); label((q.k === 'thumper' ? 'THUMPER' : q.k === 'tank' ? 'COOLANT' : 'SUPPLIES') + (q.dead ? ' ✕' : q.cd > 0 ? ' ' + Math.ceil(q.cd) + ' s' : ''), x, y - 13, ARENA_COL[q.k]); }
+  for (const q of A.items) if (!q.dead) { const m = mapDot(q, q.k === 'rack' ? 'cross' : 'box', ARENA_COL[q.k], q.k === 'thumper' ? 'Thumper' : q.k === 'tank' ? 'Coolant tank' : 'Supply rack'); m.go = q.on > 0; }
 }

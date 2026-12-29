@@ -221,7 +221,7 @@ async function play(level, run) {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.addInitScript(([s, f, d25, seed, why]) => { if (d25) window.__25d = true; if (why) window.__why = true; if (seed != null) { let n = seed | 0; Math.random = () => { n = (Math.imul(n, 1664525) + 1013904223) | 0; return (n >>> 0) / 4294967296; }; } localStorage.clear(); localStorage.setItem('hive_drop_v1', JSON.stringify(s)); if (f) window.__faction = f; }, [{ level, best: level, wins: level - 1, difficulty: DIFF, tutDone: true, primary: LOAD.primary, sidearm: LOAD.sidearm, armour: LOAD.armour, ship: LOAD.ship, loadout: LOAD.loadout, unlocked: opt('load') ? [...new Set([...LOAD.loadout, LOAD.primary, LOAD.sidearm, LOAD.armour || 'oathline', 'strafe', 'barrage', 'sentry', 'mg', 'resupply', 'precision', 'cluster', 'mines'])] : undefined }, FACTION, D25, SEED == null ? null : +SEED + run * 7919 + level, args.includes('--why')]);
-  await page.goto(URL_GAME + (opt('view') ? '?view=' + opt('view') : ''));
+  await page.goto(URL_GAME + '?view=' + (opt('view') || 'top'));
   await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
   await page.addScriptTag({ content: await cantorPlayer() }); await page.evaluate(k => { window.__skill = k; }, SKILL);
   await page.evaluate(installBot);

@@ -141,7 +141,7 @@ function empFire(p, e, dt, trig) {
       G.shots++; e.rec = 1;
       muzzleFx(mx, my, e.gun, false, null, 'b'); addLight(mx, my, 230, '255,200,120', 0.06, V25.on ? 0.4 : 1.3);
       { const ea = e.gun + Math.PI / 2 + rand(-0.3, 0.3); brass(e.x + ca * 4, e.y + sa * 4, ea, 2.8); }
-      G.shake = Math.max(G.shake, 1.8); G.kick.x -= ca * 1.3; G.kick.y -= sa * 1.3; G.bloom = Math.min(10, G.bloom + 1.2);
+      gunMount(e.gun, 1.4, 1.8); G.bloom = Math.min(10, G.bloom + 1.2);
       AU.play(d.sound); recordNoise(450 * (hasModule('scramblers', 3) ? 0.7 : 1), e);
     }
     if (!was && e.over) { msg('HMG overheated', '#ff9a3a'); AU.play('overheat', 0, e.x, e.y); }
@@ -153,7 +153,7 @@ function empFire(p, e, dt, trig) {
       G.shots++; e.rec = 1;
       muzzleFx(mx, my, e.gun, true, null, 'b'); addLight(mx, my, 320, '255,190,110', 0.1, V25.on ? 0.4 : 1.5);
       for (let i = 0; i < 8; i++) { const q = part(mx, my, Math.cos(e.gun + rand(-1.2, 1.2)) * rand(40, 120), Math.sin(e.gun + rand(-1.2, 1.2)) * rand(40, 120), 0.7, 8, 'rgba(200,195,185,.45)', 0.9, 16); q.kind = 3; }
-      G.shake = Math.max(G.shake, 6); G.kick.x -= ca * 7; G.kick.y -= sa * 7;
+      gunMount(e.gun, 6.5, 6, -0.016);
       AU.play(d.sound); recordNoise(600, e);
       if (e.ammo === 0) { msg('Cannon dry. E: leave', '#9fb6c8'); e.life = Math.min(e.life, 8); }
     } else if (trig && e.ammo <= 0 && e.sndT <= 0) { e.sndT = 0.5; AU.play('empty'); }
@@ -287,6 +287,7 @@ function pingAt(x, y, a) {
 }
 function ping() {
   const p = G.player; if (!G.world || !p || p.dead) return null;
+  if (mapOpen()) return mapPing(); // on the tactical map: the waypoint goes where the cursor points (09c)
   const m = screenToWorld(mouse.sx, mouse.sy);
   return pingAt(m.x, m.y, pingTarget(m.x, m.y));
 }
@@ -294,22 +295,15 @@ function pingStep(dt) {
   if (PING.wp && (PING.wp.t -= dt) <= 0) PING.wp = null;
   for (let i = PING.tags.length - 1; i >= 0; i--) { const t = PING.tags[i]; t.t -= dt; if (t.t <= 0 || t.a.hp <= 0) PING.tags.splice(i, 1); }
 }
-/* markers for the minimap, tactical map, compass and edge arrows: wrap 06b's objPoints and objMini (06b loads after this file, so empReset installs it) */
+/* markers for the minimap, tactical map, compass and edge arrows: wrap 06b's objPoints (06b loads after this file, so empReset installs it) */
 function empMarkers() {
   if (objPoints.emp) return;
-  const basePoints = objPoints, baseMini = objMini;
+  const basePoints = objPoints;
   objPoints = function () {
     const out = basePoints();
     if (PING.wp) out.push([PING.wp.x, PING.wp.y, '#5affd2', 'WAYPOINT', 2, 'wp']);
     for (const t of PING.tags) out.push([t.a.x, t.a.y, '#ff5a3c', t.a.d.name.toUpperCase(), 1, 'tag']);
     return out;
-  };
-  objMini = function (c, k, pulse) {
-    baseMini(c, k, pulse);
-    for (const e of EMP.list) { c.fillStyle = '#7dff6a'; if (e.d.kind === 'wall') { c.strokeStyle = '#7dff6a'; c.lineWidth = 2; c.beginPath(); c.moveTo(e.x1 * k, e.y1 * k); c.lineTo(e.x2 * k, e.y2 * k); c.stroke(); } else c.fillRect(e.x * k - 2.5, e.y * k - 2.5, 5, 5); }
-    c.lineWidth = 1.3;
-    for (const t of PING.tags) { c.strokeStyle = '#ff5a3c'; c.beginPath(); c.arc(t.a.x * k, t.a.y * k, 4 + pulse * 1.5, 0, TAU); c.stroke(); }
-    if (PING.wp) { c.strokeStyle = '#5affd2'; miniDiamond(c, PING.wp.x * k, PING.wp.y * k, 4.5 + pulse); c.stroke(); }
   };
   objPoints.emp = true;
 }
@@ -416,7 +410,7 @@ function drawGunNest(e) {
   }
   // labels and bars (not rotated)
   ctx.textAlign = 'center'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif';
-  if (e.near) { ctx.fillStyle = '#c8ffb8'; ctx.fillText((at ? 'CANNON' : 'HMG') + ' ' + usePrompt(), e.x, e.y - R * EMP_VS - 22); }
+  if (e.near) wLabel((at ? 'CANNON ' : 'HMG ') + usePrompt() + ' MAN IT', e.x, e.y - R * EMP_VS - 22, '#c8ffb8');
   if (e.hp < e.maxHp) empBar(e.x, e.y - R * EMP_VS - 16, e.hp / e.maxHp, 34);
 }
 
@@ -434,7 +428,7 @@ function drawPings() {
     ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#ff5a3c'; ctx.stroke();
     ctx.restore();
     ctx.globalAlpha = al; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.fillStyle = '#ffb4a0';
-    const lbl = Math.round(Math.hypot(a.x - p.x, a.y - p.y) / 10) + 'm'; ctx.strokeText(lbl, x, y - R - 6); ctx.fillText(lbl, x, y - R - 6);
+    const lbl = Math.round(Math.hypot(a.x - p.x, a.y - p.y) / 10) + ' m'; ctx.strokeText(lbl, x, y - R - 6); ctx.fillText(lbl, x, y - R - 6);
     ctx.globalAlpha = 1;
   }
   const wp = PING.wp;
@@ -447,7 +441,7 @@ function drawPings() {
       ctx.fillStyle = g; ctx.fillRect(x - 1.5, y - 70, 3, 70);
       ctx.save(); ctx.translate(x, y - 46); ctx.fillStyle = '#5affd2'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 2; miniDiamond(ctx, 0, 0, 7 + pop * 5); ctx.stroke(); ctx.fill(); ctx.restore();
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.fillStyle = '#c8fff0';
-      const lbl = Math.round(Math.hypot(wp.x - p.x, wp.y - p.y) / 10) + 'm'; ctx.strokeText(lbl, x, y - 58); ctx.fillText(lbl, x, y - 58);
+      if (!navWalled(x - 8, y - 60, x + 8, y - 50)) { const lbl = Math.round(Math.hypot(wp.x - p.x, wp.y - p.y) / 10) + ' m'; ctx.strokeText(lbl, x, y - 58); ctx.fillText(lbl, x, y - 58); } // under a panel the edge marker says it
       ctx.globalAlpha = 1;
     }
   }
