@@ -992,3 +992,7 @@ body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc
 
 /* ?dev (01-core.js): a tag on the right edge, clear of the HUD and the menus */
 #devTag { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 1000; pointer-events: none; writing-mode: vertical-rl; padding: 8px 2px; background: #ffd23c; color: #14171c; font: 700 11px/1 'Barlow Condensed', sans-serif; letter-spacing: 2px; }
+
+/* a boss's entrance and death (09c-boss-show): the HUD steps aside for the letterbox */
+:where(#hud) > * { transition: opacity .22s; }
+#hud.cine > * { opacity: 0 !important; }

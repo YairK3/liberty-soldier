@@ -90,7 +90,7 @@ function camAxis(a, k, vk, t0, t1, w, dt, cut) { // a[k] follows a target that w
   const vt = cut ? 0 : (t1 - t0) / dt, y = a[k] - (cut ? t1 : t0), u = a[vk] - vt, e = Math.exp(-w * dt), q = u + w * y;
   a[k] = t1 + (y + q * dt) * e; a[vk] = vt + (u - w * q * dt) * e; return vt;
 }
-function camFollow(dt) {
+function camFollowSoldier(dt) { // camFollow (09c-boss-show) wraps it
   const p = G.player, c = G.cam; if (!p || !(dt > 0)) return;
   const S = CAM, K = CAM_K, a = S.a, down = p.dead && p.deadX != null, x = down ? p.deadX : p.x, y = down ? p.deadY : p.y, z = groundZ(x, y);
   const zs = BASE_SCALE * (G.zoom || 1), ox = V25.on ? DIR.ox : 0, ov = V25.on ? DIR.ov : 0; // zs without the zoom pops, or every hit would tug at the cursor's lead

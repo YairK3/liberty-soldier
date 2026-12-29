@@ -53,7 +53,7 @@ try {
       j.t = s.t - T; jetAt(j); const jx = FP.x, jy = FP.y; s.t = T; strikeHeadAt(s); if (Math.hypot(FP.x - jx, FP.y - jy) > 2) ok = false; s.t = 0; strikeHeadAt(s); if (Math.hypot(FP.x - s.x, FP.y - s.y) > 1e-6) ok = false; }
     G.jets = []; if (strikeJet({ x: 0, y: 0, r: 85, t: 0.4 })) ok = false; G.jets = j0; G.strikes = s0; return ok;
   }), 'bombs start at the jet and land on their targets; orbital shells have no jet');
-  await page.evaluate(() => deploy());
+  await page.evaluate(() => deploy()); // the drop alone takes about 37 s without a graphics chip
   await page.waitForFunction(() => G.state === 'play' && G.player.dropT > 0 && G.player.dropT < 1.1, null, { timeout: 60000 }).catch(() => {});
   await page.waitForFunction(() => G.state === 'play' && G.player.dropT <= 0 && !G.intro, null, { timeout: 60000 });
   check(true, 'the opening drop pod lands');

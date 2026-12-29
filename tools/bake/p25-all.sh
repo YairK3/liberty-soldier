@@ -19,6 +19,7 @@ jobs() {
   for m in camp-tent camp-flag camp-crate,camp-radio; do echo "camp only=$m"; done
   echo field
   for m in ti-assessor,ti-assessor-legs,ti-assessor-dead ti-bailiff,ti-bailiff-legs,ti-bailiff-dead,ti-bailiff-tum ti-shear,ti-shear-legs,ti-shear-dead,ti-shear-tum ti-levy,ti-levy-pod,ti-levy-dead ti-ship,ti-ship-dead ti-lien,ti-lien-dead,ti-rocket; do echo "tithe with=_tithe,_tihelp only=$m"; done
+  for m in md- mdt-; do echo "marshal with=_tithe,_tihelp only=$m"; done
   for m in tb-pad tb-vent tb-flak,tb-tube tb-lamp,tb-fence tb-deck,tb-wall,tb-tower,tb-gate,tb-yard tb-fab,tb-base,tb-wreck,tb-con,tb-fpost; do echo "tbase with=_tithe only=$m"; done
 }
 jobs | while read -r set rest; do [ $# -eq 0 ] || case " $* " in *" $set "*) ;; *) continue ;; esac; echo "$set $rest"; done |

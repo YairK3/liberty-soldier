@@ -307,7 +307,7 @@ function missionHud(dt) {
     if (w.optional === 'tower') card('o opt' + (G.optDone ? ' ok' : ''), 'SPORE TOWER', '', G.optDone ? '' : 'Jams stratagems nearby');
     else if (w.blackbox) card('y opt' + (G.optDone ? ' ok' : w.blackbox.carried ? ' act' : ''), 'BLACK BOX', '', G.optDone ? '' : w.blackbox.carried ? 'Carry it to the landing pad' : 'Find it and carry it to the pad');
     else extraOptCard(card);
-    roostCard(card); coloCard(card); // 04i
+    roostCard(card); coloCard(card); marshalCard(card); // 04i, 04o
     grp = 'poi'; poiCard(card); // 06d: shell carry, mast, wreck
   } else if (G.result === 'win') card('y ok', 'EXTRACTED', '');
   else if (G.shuttle && G.shuttle.state === 'wait') card('y', 'BOARD THE HERON', '', 'Stay on the ramp for 1 s');
@@ -364,7 +364,7 @@ function alertsHud(dt) {
   alertMoments(dt);
   missionHud(dt);
   drawFeed();
-  const camp = G.world.camp, low = coloEngaged() || (camp && camp.st === 'on'); // a boss or kill bar sits under the compass
+  const camp = G.world.camp, low = bossBarOf() || (camp && camp.st === 'on'); // a boss or kill bar sits under the compass
   HUD.set('alertLane', 'cls', (low ? 'low' : '') + (G.intro ? ' intro' : ''));
   HUD.set('bark', 'text', G.bark && G.bark.t > 0 && !HUD_RADIO() ? '\u201C' + G.bark.text + '\u201D' : '');
 }

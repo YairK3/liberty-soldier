@@ -301,6 +301,7 @@ function t25Decals(w, g, near) { // what lies on the ground, in plain ground coo
   if (typeof site25Ground === 'function') site25Ground(w, g, near); // 07r-sites25: floor and wall shadows of the Swarm's sites
   if (typeof brood25Ground === 'function') brood25Ground(w, g, near); // 07r-brood25: the floor under the Belfry, spore tower, heart and eggs
   if (kit.decals) kit.decals(w, g, near);
+  if (w.arena) arenaGround(w, g, near); // the boss arena's floor (07t)
   haz25Ground(w, g, near); // 08j-hazard25: the mouths of the ice geysers
   if (typeof t25Shadows === 'function') t25Shadows(w, g, near); // 07o-scenery25: rocks, spires, trees
   if (typeof t25FlatShadows === 'function') t25FlatShadows(w, g, near);

@@ -259,7 +259,7 @@ function drawStealthMeter() {
 }
 // Keep one focus marker and a separate countdown when another unit calls.
 function drawStealthFocus(a, calling) {
-  if (!a || a.hp <= 0 || a.tut || G.player.dead || G.tut) return;
+  if (!a || a.hp <= 0 || a.tut || G.player.dead || G.tut || (a.boss && a.aggro)) return;
   if (!calling && a.d.sp && a.d.sp.marked && a.d.sp.marked(a)) return; // it shows a warning of its own (04n-specials)
   let [x, y] = stealthScr(a.x, a.y);
   const color = calling ? a.d.mach ? '#ff807b' : a.d.coda ? '#c08cff' : '#ffb14a' : a.aggro ? '#ff6752' : '#ffd23c';

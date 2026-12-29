@@ -32,6 +32,7 @@ function h25FlowReset() { F25.hf = null; H25.flow = null; F25.reach[0] = F25.rea
 /* changes when something solid of the map itself comes or goes: a blown gate, fort walls set up at mission start, the brood heart */
 function h25GatesDown() {
   const w = G.world, g = w.gates, o = w.outposts; let n = w.heart && w.heart.dead ? 1 : 0;
+  if (w.arena) n += w.arena.downN * 100000; // a stone or tank of the boss arena went down (06f)
   if (g) for (let i = 0; i < g.length; i++) if (g[i].broken) n += 2;
   if (o) for (let i = 0; i < o.length; i++) if (o[i].walls) n += 1000;
   return n;

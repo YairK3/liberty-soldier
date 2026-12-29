@@ -84,7 +84,7 @@ function melReach(p, m, arc) {
     const a = G.aliens[NEAR[n]];
     if (a.hp <= 0 || a.emerge > 0 || a.under) continue;
     const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
-    if (d > m.range + a.r + p.r || (G.world.h25 && !s25Reach(a))) continue; // 2.5D: not up or down a cliff (04l)
+    if (d > m.range + (a.wide || a.r) + p.r || (G.world.h25 && !s25Reach(a))) continue; // 2.5D: not up or down a cliff (04l)
     if (d > a.r + 6 && Math.abs(angDiff(p.ang, Math.atan2(dy, dx))) > arc / 2) continue;
     MEL_LIST.push(a);
   }

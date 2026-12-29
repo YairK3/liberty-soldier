@@ -96,7 +96,7 @@ function updateZoom(dt) {
   }
   if (V25.on) target = dirZoom(target, dt); // director camera (09b): frames pods, bosses and the Heron
   G.zoom = lerp(G.zoom || 1, target, 1 - Math.exp(-dt * 3.5));
-  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1) * feelZoom(dt); // feelZoom: hit and recoil pops (04n-feel)
+  SCALE = BASE_SCALE * G.zoom * (V25.on ? DIR.punch : 1) * feelZoom(dt) * SHOW.mul; // feelZoom: hit and recoil pops (04n-feel)
 }
 
 /* minimap: drawn by 09c-maps.js, which also sizes its canvas */
@@ -427,6 +427,7 @@ function draw(dt) {
     G.ca = 0; melDrawTrail(sx, sy);
     if (FX.weather) drawAtmosphere(sx, sy, dt);
   }
+  if (V25.on) e25Over(sx, sy); // 09b-escheat25: the Escheat's beam, fire and glow
   if (V25.on) v25TextFlush(); // labels over sites and prompts, lit or not
   drawEnvOverlay(dt, hi); // night (low gfx), fog, snow, storms, flares (08b-daynight)
   if (typeof drawHazardScreen === 'function') drawHazardScreen(dt, hi); // acid rain streaks and warning banner (06e)
@@ -449,10 +450,11 @@ function draw(dt) {
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
   if (G.state === 'play') {
     if (p.dead) COMBAT.recap(p);
-    else { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); gearRun('screen', p); trainMarks() || drawMarkers(); drawCrosshair(); if (window.__tactDebug) tactDraw(); }
-    drawTacticalMap(dt);
+    else if (!bossShowCine()) { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); gearRun('screen', p); trainMarks() || drawMarkers(); drawCrosshair(); if (window.__tactDebug) tactDraw(); }
+    if (!bossShowCine()) drawTacticalMap(dt);
   }
   WL.n = 0; // world labels nobody drew this frame (09c-markers)
+  drawBossShow(); // 09c
   if (GPU) GLX.present();
 }
 
