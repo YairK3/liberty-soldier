@@ -291,11 +291,11 @@ void main() {
     if (gu > 0.01) { q.y += (nz(vec2((q.x - u_roll * 0.6) / 1300.0, q.y / 700.0)).r - 0.5) * 120.0; float a = nz(vec2((q.x - u_roll * 1.75) / 2300.0, q.y / 330.0)).g, b = nz(vec2((q.x - u_roll * 2.3) / 1500.0, q.y / 190.0 + 0.4)).g;
       float k = (smoothstep(0.5, 0.8, a) * 0.75 + smoothstep(0.55, 0.85, b) * 0.5) * gu * u_snk.a * (0.55 + 0.45 * eye); k = min(k, 0.7); acc = u_snk.rgb * amb * k; tr = 1.0 - k; } }
   if (P.z < zt) {
-    float S = (zt - P.z) / u_sy; const int NS = 10; float u0 = 0.0; vec3 Ld = vec3(u_sun.xy * 46.0, 30.0);
-    for (int i = 0; i < NS; i++) {
+    float S = (zt - P.z) / u_sy; int NS = u_st.a > 0.0 || u_fog.a > 0.4 ? 10 : 6; float u0 = 0.0; vec3 Ld = vec3(u_sun.xy * 46.0, 30.0);
+    for (int i = 0; i < 10; i++) { if (i >= NS) break; // calm air is thin: six steps do
       float u1 = (float(i) + 1.0) / float(NS), s0 = S * pow(u0, 1.6), s1 = S * pow(u1, 1.6), s = mix(s0, s1, jit), ds = s1 - s0; u0 = u1; vec3 Q = P + C * s; float lift = clamp(Q.z / zt, 0.0, 1.0);
       if (Q.z < zf) { vec3 g = gm(Q.xy); float up = Q.z - g.x; if (up > -3.0) {
-        if (u_mist.a > 0.0 && g.y > 0.02) { // mist lies in low ground like water, up to a level of its own, with a torn top
+        if (u_mist.a > 0.0 && g.y > 0.02 && up < g.y * 55.0) { // mist lies in low ground like water, up to a level of its own, with a torn top
           vec2 p = Q.xy + vec2(-u_wd.y, u_wd.x) * g.x * 0.7 - u_drift * 0.8; float n = nz(p / 330.0 + vec2(0.0, Q.z * 0.002)).g * 0.35 + nz(p / 900.0 - u_t * 0.002).r * 0.25 + nz((p - u_drift * 0.5) / 145.0 + vec2(Q.z * 0.004, u_t * 0.006)).g * 0.4;
           float lv = g.y * (15.0 + 40.0 * n), d = smoothstep(lv, lv * 0.35, up) * smoothstep(0.02, 0.3, g.y) * (0.03 + 1.6 * smoothstep(0.38, 0.66, n)), k = 1.0 - exp(-d * u_mist.a * (0.12 + 0.88 * eye) * ds * 0.07);
           acc = mix(acc, u_mist.rgb * (min(amb, u_amb * 0.55 + 0.36) * (0.62 + 0.7 * clamp(up / max(lv, 1.0), 0.0, 1.0) + 0.35 * (n - 0.5)) + u_flash * vec3(0.55, 0.6, 0.7)), k); tr *= 1.0 - k; }
@@ -312,7 +312,7 @@ void main() {
   }
   if (u_sft.a > 0.0) { // sun through the gaps: a tall column of haze, each point lit or not by the cloud between it and the sun (u_sun)
     vec2 sl = C.xy / C.z - u_sun.xy / max(u_sun.z, 0.3) * 1.35; float T = 0.0, W = 0.0;
-    for (int i = 0; i < 7; i++) { float z = (float(i) + jit) / 7.0 * 620.0, w = exp(-z / 420.0), n = nz((P.xy + sl * z - u_cd) / 1900.0).r; T += w * (1.0 - smoothstep(0.45, 0.6, n)); W += w; }
+    for (int i = 0; i < 5; i++) { float z = (float(i) + jit) / 5.0 * 620.0, w = exp(-z / 420.0), n = nz((P.xy + sl * z - u_cd) / 1900.0).r; T += w * (1.0 - smoothstep(0.45, 0.6, n)); W += w; }
     T /= W; acc += u_sft.rgb * u_sft.a * T * T * (0.4 + 0.6 * eye);
   }
   o = clamp(vec4(acc, 1.0 - tr) + (fract(jit * 7.31) - 0.5) / 255.0, 0.0, 1.0);
