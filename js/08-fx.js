@@ -319,13 +319,13 @@ function renderLighting(w, sx, sy, vis, dt) {
   }
   // projectiles
   for (const b of BULLETS) {
-    if (!b.on || !vis(b.x, b.y, 60)) continue; const by = b.y + v25Shot(b); // the glow sits on the shot, its light on the ground
+    if (!b.on || (b.g && b.g.dark) || !vis(b.x, b.y, 60)) continue; const by = b.y + v25Shot(b); // the glow sits on the shot, its light on the ground
     if (b.from === 1 && isBolt(b)) { L(b.x, b.y, 60, '255,70,40', 0.55); E(b.x, by, 16, '255,110,70', 1); }
     else if (b.from === 1 && !isOrb(b)) { L(b.x, b.y, 55, '190,255,60', 0.5); E(b.x, by, 16, '200,255,80', 0.9); }
     else if (b.flame) { L(b.x, b.y, 70, '255,130,40', 0.22); E(b.x, by, 22, '255,150,60', 0.3); }
     else if (b.blast) { L(b.x, b.y, 90, '255,160,70', 0.6); E(b.x, by, 24, '255,180,90', 1); }
     else if (b.pierce) { L(b.x, b.y, 110, '140,220,255', 0.7); E(b.x, by, 30, '180,240,255', 1); }
-    else E(b.x, by, 9, '255,220,140', 0.7);
+    else if (!(b.g && b.g.dark)) E(b.x, by, 9, '255,220,140', 0.7);
   }
   // stratagem effects
   for (const g of G.gas) { const f = Math.min(1, g.life / 1.5); L(g.x, g.y, g.r * 1.5, '130,220,90', 0.16 * f); EG(g.x, g.y, g.r * 0.9, '140,230,90', 0.18 * f); } // toxic glow on the ground

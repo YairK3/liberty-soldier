@@ -23,7 +23,7 @@ const GUN = { p: null, world: null, w: null, // the gun in hand last step
 const GUN_SWAP = 0.42;                               // share of a swap spent lowering the old gun
 const GUN_SIDE = [0.7, -1, 0.85, -0.6, 1, -0.9, 0.55, -0.75]; // which way each shot of a burst climbs: left and right, never the same twice
 /* hand-tuned characters, on top of what the numbers give (at the gun's stock recoil) */
-const GUN_TUNE = {
+const GUN_TUNE = { // gear packs add theirs with Object.assign (brass: false = no spent case)
   rifle: { back: 2.8, turn: 0.045 },
   smg: { back: 2, turn: 0.055, cside: 0.5, w: 36 },                          // buzzy, wanders sideways
   mg: { back: 3.1, turn: 0.04, share: 0.5, cside: 0.3 },                     // chugs into the shoulder
@@ -53,7 +53,7 @@ function gunProf(w) {
     cam: pick('cam', r), cside: T.cside || (auto ? 0.36 : 0.16), punch: r >= 5 && rate >= 0.35 ? -0.0014 * r : 0, // camera: px back, share sideways, zoom
     shake: T.shake || (hard ? 5 : d.flame ? 0.5 : d.pellets ? 2.5 : 1.5), pump: T.pump || 0,
     n: 1, q: 1, s0: 1, s1: 1, beats: gunBeats(w.id, d), hot: rate * (auto ? 0.3 : 0.12),
-    brass: !d.flame && !d.blast && !d.arc && !d.pierce && !d.w2 && !(d.side && d.mag <= 6), // revolvers drop their cases at the reload, pump guns when pumped
+    brass: T.brass !== false && !d.flame && !d.blast && !d.arc && !d.pierce && !d.w2 && !(d.side && d.mag <= 6), // revolvers drop their cases at the reload, pump guns when pumped
   };
   if (d.spread > 0 && !d.pellets && !d.flame && !d.blast && rate < 0.5) { // cone multiplier of shot i of a burst: s0 + (s1 - s0)(1 - q^i); s1 solved for a mean of 1 over n shots (a magazine, 15 at most)
     g.n = clamp(d.mag, 3, 15); g.q = T.q || 0.65; g.s0 = 0.5; g.s1 = g.s0 + (1 - g.s0) / (1 - (1 - Math.pow(g.q, g.n)) / (g.n * (1 - g.q)));

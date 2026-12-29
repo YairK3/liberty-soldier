@@ -112,7 +112,7 @@ function flareI(f) { // 0..1 brightness of a flare (no flicker; drawing adds it)
 function flareLit(x, y) { // how strongly flares light a point, 0..1
   let best = 0;
   for (const f of FLARES) { const I = flareI(f); if (I <= 0) continue; const d = Math.hypot(x - f.x, y - f.y); if (d < FLARE_R) best = Math.max(best, I * Math.min(1, (1 - d / FLARE_R) * 2.5)); }
-  return best;
+  return gearVal('flareLit', best, x, y); // gear packs (02c)
 }
 /* bug sight multiplier where the soldier stands: night hides you (not inside a flare's light), weather blinds both sides */
 const DN_S = {};

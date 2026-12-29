@@ -7,7 +7,6 @@
 - The walker and the rover no longer drive through buildings and fort walls.
 - Bile Titans no longer get wedged between boulders.
 - Supply caches no longer stand in acid pools, and drops no longer land inside enemy sites.
-- The tutorial plays on your first drop again.
 - Damaged or edited saves no longer break the menus. If the browser can't store your save, the results screen now says so.
 - Picking a view or renderer in Graphics now also works when the address had asked for another one.
 - Screen shake, lights and boss debris no longer carry over into the next mission.
@@ -19,8 +18,21 @@
 - 2.5D: acid rain lightning no longer whites out the screen by day and follows the flash setting.
 - 2.5D: oil and blood look wet and lie under the wreck, bullet chips have the planet's colour, bodies on the pad no longer show through the Heron, and plants no longer grow through the fuse stations.
 - Listening posts are never placed next to a nest or fabricator.
-- Tutorial: the practice targets are always in your line of fire.
 - The acid rain warning no longer overlaps messages.
+- Titans, chargers and packs no longer get stuck at fort corners, gates and buildings, and hunters no longer leap into dead ends.
+- The kill streak no longer covers your health.
+- Overlapping fire, gas and bile patches show one outline instead of a chain of rings.
+- Menus stay readable in a narrow window.
+
+## 2026-12-29 · The arsenal
+- Three new primaries: the Tally sticks darts in a target and R sets them all off, the Quietus is a silent crossbow whose bolts pin small enemies and can be picked up again, and the Ember has no magazines but heats up, hits harder when hot and vents fire on R.
+- Two new sidearms: the Candle fires a flare that lights the night and marks what is near it, the Docket is a two-shell sawn-off. Two new melee weapons: hold V with the Breach Maul for a ground shock that cracks armour, or with the Throwing Hatchet to throw it.
+- Four new throwables: the Sinkhole drags small enemies together, the Limpet burns through a heavy's armour or a bug hole, the Choirboy sings to lure enemies away, and Pinions are silent throwing knives.
+- Six new armour sets that change how you play: Magpie Rig, Whisper Shroud, Sapper Harness, Last Oath, Rampart Shell and Cinder Plate. Each shows on the soldier. Three new boosters: Opening Move, Hard Landing and Cornered.
+- Fifteen new stratagems. Support weapons: Tether (a harpoon on a cable), Skipjack (saw discs that bounce and come back to be caught) and Hoarfrost (freezes enemies so they shatter). Backpacks: Mantle Cloak, Hornet Rack and Heron Wing. Strikes: Orbital Undertow, Orbital Sweepline (you steer the beam), Falcon Deepkey (seals a whole nest) and Falcon Lookout (a gunship that circles). Defences: Brazier Sentry, Tripline Fence and Effigy Beacon. Vehicles: the Kite Skiff and the Hearthguard Walker, which has a flamethrower and a shield.
+- The Oathkeeper Walker can carry a rotary gun and the Dustjack Rover a grenade launcher. Pick them under the vehicle on the Loadout terminal.
+- Weak gear is worth taking now. Among others, the Oathkeeper is tougher, carries more rounds and comes back sooner. All numbers, before and after, are in docs/balance-2026-12-28.md.
+- Everything you already own stays unlocked.
 ## 2026-12-29 · Sound and music
 - The soldier: footsteps change with the ground, armour rustles by weight, breath and heartbeat follow the fight. Guns keep their shots and gain an echo by place, a deeper punch, falling brass and a click when the magazine is empty; bullets sound different in rock, snow, metal and flesh, and enemy shots crack past your head.
 - Menus and stratagem codes click like real switches, keys and relays.

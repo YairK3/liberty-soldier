@@ -191,7 +191,7 @@ function s25OnHigh() { const p = G.player; return !!(G.world && G.world.h25 && p
 /* are the soldier and this enemy close enough in height to touch? A walkable slope between them is fine, a cliff isn't. */
 function s25Reach(a) {
   if (a.colo || a.d.fly) return true;
-  const p = G.player, za = a.z || 0, zp = p.z || 0, r = S25.REACH + Math.max(0, a.r - 20) * 0.6;
+  const p = G.player, za = a.z || 0, zp = gpkTall(a) ? za : p.z || 0, r = S25.REACH + Math.max(0, a.r - 20) * 0.6;
   if (Math.abs(h25At(a.x, a.y) + za - h25At(p.x, p.y) - zp) <= r) return true;
   return Math.abs(za - zp) <= S25.REACH && !h25LineBlocked(a.x, a.y, p.x, p.y);
 }

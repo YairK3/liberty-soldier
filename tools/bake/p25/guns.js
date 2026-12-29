@@ -316,7 +316,7 @@
   /* ================= registry ================= */
   const list = {}; for (const id in G) list[id] = { pose: G[id].pose, muzzle: G[id].muzzle, eject: G[id].eject || null, over: G[id].over || 0 };
   const anchor = id => (id === 'knife' ? [0, 0, 36] : RIG25.pose[G[id].pose].gun);
-  window.P25GUN = {
+  window.P25GUN = { kit, // kit(M): the shorthand above, for gear packs
     list,
     at(id, key) { const p = G[id][key], a = anchor(id); return p ? p.map((v, i) => +(v + a[i]).toFixed(2)) : null; },
     add(M, id, o = {}) { const prev = M.cur, g = G[id]; if (!g) throw new Error('no gun ' + id); M.L(o.layer || 'gun'); const run = () => { const k = kit(M); k.raw = !!o.raw; g.build(M, k); }; if (o.raw) run(); else M.move(anchor(id), run); M.L(prev); return M; },

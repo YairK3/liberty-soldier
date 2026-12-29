@@ -172,6 +172,7 @@ function mapMarks() {
   for (const q of w.pois || []) if (q.k === 'battery' && q.found && !q.done) for (const s of q.shells) if (!s.carried && !s.loaded) mapDot(s, 'man', POI_DEF.battery.col, 'Shell');
   for (const t of G.turrets) mapDot(t, 'box', '#7dff6a', 'Your turrets');
   for (const e of EMP.list) mapDot(e, 'box', '#7dff6a', 'Your turrets');
+  gearRun('mapMarks', mapDot);
   for (const c of G.rovers || []) if (!c.driver) mapDot(c, 'car', MAP_COL.main, 'Vehicle');
   for (const c of G.walkers || []) if (c !== p.mech && walkerAlive(c)) mapDot(c, 'car', MAP_COL.main, 'Vehicle');
   for (const q of G.pods) if (q.landed && !q.used && (q.kind === 'weapon' || q.kind === 'pack' || q.kind === 'supply')) {
@@ -219,7 +220,7 @@ const MAPB = { g: 150, n: 0, x: new Float32Array(600), y: new Float32Array(600),
 function mapBunch() {
   const B = MAPB, p = G.player, all = G.intel || G.radarT > 0; B.at.fill(-1); B.n = 0;
   for (const a of G.aliens) {
-    if (a.colo || a.hp <= 0 || !(all || a.aggro || d2(a.x, a.y, p.x, p.y) < 700 * 700)) continue;
+    if (a.colo || a.hp <= 0 || !(all || a.aggro || sdaMarked(a) || d2(a.x, a.y, p.x, p.y) < 700 * 700)) continue;
     const gx = clamp((a.x / B.g) | 0, 0, 25), gy = clamp((a.y / B.g) | 0, 0, 25), at = (gx + gy * 26) * 2 + (a.aggro ? 1 : 0);
     let i = B.at[at]; if (i < 0) { if (B.n >= 600) return; i = B.at[at] = B.n++; B.x[i] = B.y[i] = B.c[i] = 0; B.big[i] = a.aggro ? 1 : 0; }
     B.x[i] += a.x; B.y[i] += a.y; B.c[i]++;

@@ -206,7 +206,7 @@ function aimRing(bad, block) {
 }
 /* magazine or reload arc on the right of the crosshair, filling bottom to top */
 function aimAmmo(x, y, R, p, wp) {
-  const d = wp.def, bl = R - 22; if (d.w2 && w2Cross(x, y, bl, p, wp)) return; // charge, heat or clip ring (04e-weapons2)
+  const d = wp.def, bl = R - 22; if (d.w2 && w2Cross(x, y, bl, p, wp) || d.cross && d.cross(x, y, bl, p, wp)) return; // charge, heat or clip ring (04e-weapons2)
   if (!(d.mag > 1 || p.reloadT > 0)) return;
   const a0 = Math.PI * 0.38, span = Math.PI * 0.76, rel = p.reloadT > 0, f = rel ? 1 - p.reloadT / (p.reloadMax || d.reload) : wp.ammo / d.mag;
   ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, a0 - span, a0); ctx.stroke();

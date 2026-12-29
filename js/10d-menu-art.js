@@ -46,7 +46,7 @@
     const c = CB()[id] || null;
     let key = 'none';
     if (id === 'reinforce') key = 'supply';
-    else if (c) key = c.cat === 'strike' ? (AIR.has(id) || c.falcon ? 'air' : 'orbital') : c.cat === 'weapon' ? (id === 'walker' || id === 'rover' ? 'vehicle' : 'weapon')
+    else if (c) key = c.cat === 'strike' ? (AIR.has(id) || c.falcon ? 'air' : 'orbital') : c.cat === 'weapon' ? (LO_VEHICLE.has(id) ? 'vehicle' : 'weapon')
       : c.cat === 'pack' ? 'pack' : c.cat === 'defense' ? 'defense' : c.cat === 'supply' ? 'supply' : c.cat === 'bonus' ? 'bonus' : c.cat === 'extract' ? 'extract' : 'none';
     else if (ICONS[id]) key = ICON_FAM[id] || 'none';
     const f = FAM[key];
@@ -4985,7 +4985,7 @@
   function studioName(id) {
     const d = stuWpn(id) || (typeof THROWABLES !== 'undefined' && THROWABLES[id]) || (typeof MELEE !== 'undefined' && MELEE[id]) || {};
     const cat = typeof PRIMARIES !== 'undefined' && PRIMARIES.includes(id) ? 'PRIMARY' : typeof SIDEARMS !== 'undefined' && SIDEARMS.includes(id) ? 'SIDEARM'
-      : STUDIO_THROW[id] ? 'THROWABLE' : STUDIO_MELEE[id] ? 'MELEE' : 'SUPPORT';
+      : studioKind(id) === 'throw' ? 'THROWABLE' : STUDIO_MELEE[id] || (typeof MELEE !== 'undefined' && MELEE[id]) ? 'MELEE' : 'SUPPORT';
     return { name: String(d.name || id).toUpperCase(), cat };
   }
   /* the card render (level, muzzle right), its pixel bounds, muzzle and back end, read once from its pixels */

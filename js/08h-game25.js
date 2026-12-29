@@ -63,7 +63,7 @@ function g25Queue() {
 /* the parts of the moving air drawn above; 08-fx, 08b and 08c skip theirs */
 function g25Air(k) { return g25On() && (k === 'ash' || k === 'snow' || k === 'fog' || k === 'blizzard' || k === 'ashstorm' || k === 'duststorm' || k === 'acidrain'); }
 /* bullets drawn here as tracers (the rest, bolts, orbs, acid, rockets and flames, keep their own drawing) */
-function g25Tracer(b) { return b.from !== 1 && !b.blast && !b.flame; }
+function g25Tracer(b) { return !(b.g && b.g.dark) && b.from !== 1 && !b.blast && !b.flame; }
 const G25C = new Map();
 function g25Col(c) { let r = G25C.get(c); if (r === undefined) { const m = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(c || ''); if (m) { const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]; r = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).join(','); } else r = '255,190,90'; G25C.set(c, r); } return r; }
 

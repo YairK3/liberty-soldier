@@ -1,7 +1,7 @@
 /* Per-life feedback. G.time advances on simulation steps, including through the
    reinforcement countdown. No event state is advanced by rendering. */
 const COMBAT = (() => {
-  const own = src => !!src && /^(your |a mine$|a gas explosion$|a (rover|walker) (crash|blowing up)$|ramming |the Sunder Charge$)/.test(src);
+  const own = src => !!src && /^(your |a mine$|a gas explosion$|a (rover|walker|skiff) (crash|blowing up)$|ramming |the Sunder Charge$)/.test(src);
   function damage(p, src, hp, shield = 0) {
     if (!(hp > 0 || shield > 0)) return;
     statHurt(src, hp);
@@ -282,7 +282,7 @@ const COMBAT = (() => {
       ctx.beginPath();
       let nearest, min = Infinity;
       for (const q of list) {
-        if (!(q.r > 0) || !inView(q.x, q.y, q.r + 12)) continue;
+        if (!(q.r > 0) || q.plain || !inView(q.x, q.y, q.r + 12)) continue;
         const x = q.x * z + ox, y = Y(q.x, q.y), r = q.r * z;
         for (const [a0, a1] of openArcs(list, q)) { const c = Math.cos(a0) * r, n = Math.sin(a0) * r; ctx.moveTo(x + c, y + n * V25.KY); groundArc(ctx, x, y, r, a0, a1); }
         const d = d2(q.x, q.y, p.x, p.y);

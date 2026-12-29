@@ -11,7 +11,7 @@
 const WPY_TABS = [['primary', 'PRIMARY'], ['secondary', 'SECONDARY'], ['melee', 'MELEE'], ['throwable', 'THROWABLE'], ['armour', 'ARMOUR']];
 /* the categories of each tab: [id, label, items]; items that aren't listed land in SPECIAL. The grid only shows the open category. */
 const WPY_GROUPS = {
-  primary: [['ar', 'ASSAULT RIFLES', ['rifle']], ['sg', 'SHOTGUNS', ['shotgun']], ['smg', 'SUBMACHINE GUNS', ['smg']], ['mk', 'MARKSMAN', ['dmr']]],
+  primary: [['ar', 'ASSAULT RIFLES', ['rifle']], ['sg', 'SHOTGUNS', ['shotgun']], ['smg', 'SMGS', ['smg']], ['mk', 'MARKSMAN', ['dmr']]],
   secondary: [['pistol', 'PISTOLS', ['pistol', 'revolver']], ['mp', 'MACHINE PISTOLS', ['mpistol']]],
   melee: [['blade', 'BLADES', ['knife']], ['unarmed', 'UNARMED', ['fists']]],
   throwable: [['ex', 'EXPLOSIVE', ['frag', 'contact']], ['fire', 'INCENDIARY', ['firebrand']], ['tac', 'TACTICAL', ['stunnade', 'smokecan']]],
@@ -29,9 +29,9 @@ const WPY_BLURB = {
   knife: 'A fast slash for 75. On a bug that hasn\'t seen you, it is a silent takedown.',
   fists: 'Knock bugs back and stun them for 0.9 s. Buys space rather than kills.',
   frag: 'Timed 1.6 s fuse and a large blast. Drops into bug holes and seals them.',
-  contact: 'Bursts on the first bug or surface it touches. A smaller blast with no wait.',
+  contact: 'Bursts on the first bug or surface it touches. A smaller blast with no wait, and two more in the pouch.',
   firebrand: 'Leaves an 8 s fire patch that burns through armour. Seals bug holes.',
-  stunnade: 'Stuns small bugs for 4 s and heavies for 2 s. It cannot seal holes.',
+  stunnade: 'Stuns small bugs for 4 s and heavies for 2 s. Held enemies take 30% more damage. It cannot seal holes.',
   smokecan: 'A 12 s cloud that blocks sight lines, your own turrets included. Carry one extra.',
   skein: 'Light plates that keep you fast and hard to spot. Bugs notice you a quarter later.',
   courier: 'Light kit with quick-release pouches: every reload is a quarter faster.',
@@ -64,7 +64,7 @@ const wpyItems = tab => wpyRoster(tab).flatMap(c => c.ids);
 function wpyKind(id) { return PRIMARIES.includes(id) ? 'primary' : SIDEARMS.includes(id) ? 'sidearm' : MELEE[id] ? 'melee' : ARMOUR_BY_ID[id] ? 'armour' : 'nade'; }
 function wpyTabOf(id) { const k = wpyKind(id); return k === 'primary' || k === 'armour' || k === 'melee' ? k : k === 'nade' ? 'throwable' : 'secondary'; }
 function wpyOn(kind) { // what you carry in that slot right now
-  return kind === 'primary' ? primaryId() : kind === 'sidearm' ? sidearmId() : kind === 'melee' ? (MELEE[SAVE.melee] ? SAVE.melee : 'knife') : kind === 'armour' ? armourId() : nadeId();
+  return kind === 'primary' ? primaryId() : kind === 'sidearm' ? sidearmId() : kind === 'melee' ? meleeId() : kind === 'armour' ? armourId() : nadeId();
 }
 const wpyEquipped = id => wpyOn(wpyKind(id)) === id;
 const wpyDef = id => WEAPONS[id] || MELEE[id] || THROWABLES[id] || ARMOUR_BY_ID[id];
@@ -141,7 +141,7 @@ function wpyStats(id) {
   const d = attDef(id), shot = d.dmg * (d.pellets || 1), rpm = shotRate(d), rel = kitReload(id, d);
   return [
     { k: 'dmg', n: 'DAMAGE', v: shot, t: wpyPad(shot), f: Math.sqrt(shot / 200), up: 1, tip: d.pellets ? d.pellets + ' pellets × ' + d.dmg : shot + ' per shot' },
-    { k: 'cap', n: 'CAPACITY', v: d.mag, t: wpyPad(d.mag), f: d.mag / 50, up: 1, tip: d.mag + ' rounds · ' + (d.inf ? 'endless spare mags' : d.mags + ' spare') },
+    { k: 'cap', n: 'CAPACITY', v: d.mag, t: wpyPad(d.mag), f: d.mag / 50, up: 1, tip: d.mag + ' rounds · ' + (d.heat ? 'then it overheats' : d.inf ? 'endless spare mags' : d.mags + ' spare') },
     { k: 'rate', n: 'FIRE RATE', v: rpm, t: wpyPad(rpm), f: rpm / 1200, up: 1, tip: rpm + ' rounds a minute' + (d.burst ? ' in a burst' : '') },
     { k: 'rec', n: 'RECOIL', v: d.recoil * 10, t: wpyPad(d.recoil * 10), f: d.recoil / 10, up: -1, tip: 'Kick ' + d.recoil.toFixed(1) },
     { k: 'rng', n: 'RANGE', v: d.range / 10, t: wpyPad(d.range / 10), f: d.range / 1000, up: 1, tip: Math.round(d.range / 10) + ' m' },
@@ -161,7 +161,7 @@ function wpyTraits(id) {
     const T = THROWABLES[id], N = WPY_NADE[id] || {};
     if (N.dmg && id !== 'firebrand') t.push('EXPLOSIVE');
     if (id === 'firebrand') t.push('INCENDIARY', 'FIRE IGNORES ARMOUR');
-    if (id === 'stunnade') t.push('STUN');
+    if (id === 'stunnade') t.push('STUN', 'HELD ENEMIES TAKE +30%');
     if (id === 'smokecan') t.push('BLOCKS LINE OF SIGHT');
     t.push(N.fuse === 0 ? 'IMPACT FUSE' : 'TIMED FUSE');
     t.push(T.seal ? 'SEALS BUG HOLES' : ['CANNOT SEAL HOLES', 'dim']);
@@ -173,6 +173,7 @@ function wpyTraits(id) {
     t.push(WPY_PEN[m.pen] || WPY_PEN[0], 'SILENT TAKEDOWN');
     if (m.knock > 400) t.push('HEAVY KNOCKBACK');
     if (m.stun) t.push('STUN');
+    if (m.traits) t.push(...m.traits); // gear packs (02c)
     return t;
   }
   const d = attDef(id);
@@ -181,7 +182,7 @@ function wpyTraits(id) {
   if (d.pellets) t.push(d.pellets + '-PELLET SPREAD');
   if (d.incendiary) t.push('INCENDIARY');
   if (d.oneHand) t.push('ONE-HANDED');
-  if (d.inf) t.push('ENDLESS SPARE MAGS');
+  if (d.inf && !d.heat) t.push('ENDLESS SPARE MAGS'); if (d.traits) t.push(...d.traits); // gear packs: a gun's own rules
   if (d.spread <= 0.02) t.push('PRECISION');
   if ((d.noise || baseNoise(d)) < 300) t.push('QUIET');
   if (d.heavy) t.push('HEAVY');
@@ -343,7 +344,7 @@ function wpyDetailHtml(id) {
     '<div class="t-panel wpy-traits"><div class="t-div"><span>' + (cmp && gun ? 'TIME TO KILL' : arm ? (gun || kind === 'melee' ? 'DAMAGE / S BY ARMOUR' : 'BLAST DAMAGE BY ARMOUR') : kind === 'armour' ? 'ARMOUR TRAITS' : 'WEAPON TRAITS') + '</span><em>' + all + '</em></div>' +
     (cmp && gun ? wpyTtkHtml(id) + '<p class="wpy-note">Normal difficulty, every shot landing.</p>' : arm ? arm + wpyChips(id) : TERM.traits(wpyTraits(id))) + '</div>';
 }
-function wpyAttOpts(slot) { return ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === slot)); }
+function wpyAttOpts(slot) { return ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === slot && attFits(wpySel(WPY.tab), k))); }
 /* the attachment editor; keeps 04g's #attPanel contract (.att-b with data-slot/data-att, eight .att-stats rows) */
 function wpyCustHtml(id, hover) {
   const rec = (SAVE.wpn && SAVE.wpn[id]) || { k: 0 }, s = cfgState(id), lv = wpnLevel(id), nx = ATT_XP[lv], pv = ATT_XP[lv - 1], f = nx == null ? 1 : (rec.k - pv) / (nx - pv);
@@ -490,7 +491,7 @@ function wpySolDraw() {
   g.save(); g.translate(w / 2, h * 0.5); g.scale(k, k); g.rotate((f - fi) / 32 * TAU);
   wpySolCell(g, 'cape2-2', frame); sol2TrimDraw(g, 'cape2-2', frame, col);
   { const L = sol2A('legs-walk'); if (L && pimg('legs-walk')) { const nA = L.angles || 16, ai = Math.round(frame * nA / 32) % nA; g.save(); g.rotate((frame / 32 - ai / nA) * TAU); wpySolCell(g, 'legs-walk', ai); g.restore(); } } // standing legs (frame 0 of the walk cycle)
-  wpySolCell(g, name, frame); sol2TrimDraw(g, name, frame, col);
+  wpySolCell(g, name, frame); sol2TrimDraw(g, name, frame, col); gearRun('body2d', g, frame, col, id); // gear packs (02c)
   wpySolCell(g, 'gun-' + gun, frame); // the gun is depth-tested against the body in the bake and goes on top
   g.restore();
   cv.classList.add('on'); cv.parentNode.querySelector('.wpy-solfb')?.classList.add('off');

@@ -67,8 +67,8 @@ function pl25Pickup(pod) {
 }
 function drawPickup25(pod) {
   const pr = pods25Prop(pod), p = G.player, sh = PL25.shade; let top = 86;
-  if (pod.kind === 'pack') { const i = Math.max(0, POD25_PACKS.indexOf(pod.pack.id)); // on the pod's shelf, or on the ground
-    pl25Begin(pod.x, pod.y, 0); if (pr) { PL25.a = pr.fa === undefined || sh ? 1 : pr.fa; if (!sh) pl25Cell('kit-packdrop', i, 0, 8, 30, POD25.YEL); } else { top = 44; pl25Cell('kit-packdrop', i, 0, 0, 0, POD25.YEL); } pl25End(); }
+  if (pod.kind === 'pack') { const D = pod.pack.def.drop25, n = D && pl25Ok(D[0]) ? D[0] : 'kit-packdrop', i = n === 'kit-packdrop' ? Math.max(0, POD25_PACKS.indexOf(pod.pack.id)) : D[1]; // on the pod's shelf, or on the ground
+    pl25Begin(pod.x, pod.y, 0); if (pr) { PL25.a = pr.fa === undefined || sh ? 1 : pr.fa; if (!sh) pl25Cell(n, i, 0, 8, 30, POD25.YEL); } else { top = 44; pl25Cell(n, i, 0, 0, 0, POD25.YEL); } pl25End(); }
   else if (!pr) { pl25Begin(pod.x, pod.y, 0);
     if (pod.kind !== 'weapon') pl25Cell('kit-resupply', pod.used ? 1 : 0); else { top = pod.near ? 40 : 30; const id = pod.weap.id; pl25Cell('kit-case', (id === 'rocket' || id === 'tube' ? 2 : 0) + (pod.near ? 1 : 0)); }
     pl25End(); }

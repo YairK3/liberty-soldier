@@ -93,6 +93,8 @@ function bark(kind) {
 /* ---------- player ---------- */
 function primaryId() { const id = SAVE.primary; return PRIMARIES.includes(id) && isUnlocked(id) ? id : 'rifle'; }
 function sidearmId() { const id = SAVE.sidearm; return SIDEARMS.includes(id) && isUnlocked(id) ? id : 'pistol'; }
+function meleeId() { const id = SAVE.melee; return Object.hasOwn(MELEE, id) && isUnlocked(id) ? id : 'knife'; }
+function meleeHand() { return gearVal('melee', meleeId()); } // what is in his hand now: gear packs may answer 'fists' while a weapon is thrown (02c)
 function nadeId() { if (G.range?.nade) return G.range.nade; const id = SAVE.nade; return THROWABLES[id] && isUnlocked(id) ? id : 'frag'; }
 function hasBooster(id) { return SAVE.booster === id && (!UNLOCK_COST[id] || isUnlocked(id)); } // a locked booster in an edited save does nothing
 function armourId() { const id = SAVE.armour; return ARMOUR_BY_ID[id] && isUnlocked(id) ? id : DEFAULT_ARMOUR; }
@@ -211,7 +213,7 @@ function hurtPlayer(dmg, quiet, sx, sy, cause) {
   if (k && k.id === 'shieldpack' && k.sh > 0) { // the shield bubble soaks damage first
     const ab = Math.min(k.sh, dmg); k.sh -= ab; dmg -= ab; k.shT = k.def.delay; k.hitT = 0.15;
     COMBAT.damage(p, src, 0, ab);
-    if (k.sh <= 0) { p.shieldLostT = G.time + 1.25; msg('Shield down!', '#4fc3ff'); AU.play('shieldbreak'); }
+    if (k.sh <= 0) { k.burst = true; p.shieldLostT = G.time + 1.25; msg('Shield down!', '#4fc3ff'); AU.play('shieldbreak'); }
     if (dmg <= 0) { if (!quiet) { AU.play('shieldhit'); blaHit(p, ab, sx, sy, src, true); } return; }
   }
   const hpBefore = p.hp;
@@ -299,7 +301,7 @@ function updatePlayer(dt) {
     if (p.reinforce) COMBAT.descend(p);
     if (p.dropT < 1.1 && p.dropT + dt >= 1.1) AU.play('podfall');
     if (p.dropT < 1.1) podSparks(p.x, p.y, p.dropT / 1.1);
-    if (p.dropT <= 0) { landImpact(p.x, p.y, false, 'hatch'); p.inv = 1.5; p.climbT = 0.4; p.reinforce = false; }
+    if (p.dropT <= 0) { landImpact(p.x, p.y, false, 'hatch'); p.inv = hasModule('hellpod', 3) ? 5 : 1.5; p.climbT = 0.4; p.reinforce = false; }
     return;
   }
   p.inv = Math.max(0, p.inv - dt);
@@ -420,7 +422,7 @@ function nadeBlast(n) {
   else if (k === 'contact') explode(n.x, n.y, 78 * wide, 210, true);
   else if (k === 'firebrand') { fx2Kind('c'); explode(n.x, n.y, 55 * wide, 70, true, true); G.fires.push({ x: n.x, y: n.y, r: 85 * wide, life: 8, max: 8 }); AU.play('napalm', 0, n.x, n.y); }
   else if (k === 'stunnade') {
-    const R = 150 * wide; stunArea(n.x, n.y, R, 4, 2, 0.8);
+    const R = 150 * wide; stunArea(n.x, n.y, R, 4, 2, 0.8, true);
     G.booms.push({ x: n.x, y: n.y, r: R, t: 0, max: 0.6, color: '120,200,255', stun: 1 }); addLight(n.x, n.y, R * 1.6, '150,215,255', 0.25, 1.6);
     for (let i = 0; i < 28; i++) { const a = Math.random() * TAU, r = Math.random() * R; part(n.x + Math.cos(a) * r, n.y + Math.sin(a) * r, 0, 0, rand(0.3, 0.8), 3, '#9fe8ff', 0.9); }
     AU.play('stun', 0, n.x, n.y); recordNoise(200, n);
@@ -479,10 +481,18 @@ function fireArc(p, d, x0, y0) {
 }
 
 /* backpack upkeep: jump recharge, shield regen, guard dog orbit and fire */
+/* a shield pack that breaks throws small enemies back (run from updatePack: it queries aliens) */
+function shieldBurst(p) {
+  stunArea(p.x, p.y, 120, 1.6, 0, 0); const hit = [];
+  for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && a.r <= 15 && !a.under && d2(a.x, a.y, p.x, p.y) < (120 + a.r) ** 2) hit.push(a); }
+  for (const a of hit) { const dx = a.x - p.x, dy = a.y - p.y, l = Math.hypot(dx, dy) || 1; a.x += dx / l * 45; a.y += dy / l * 45; pushOut(a, a.r); }
+  G.booms.push({ x: p.x, y: p.y, r: 120, t: 0, max: 0.4, color: '110,200,255', stun: 1 }); addLight(p.x, p.y, 200, '120,205,255', 0.2, 1.2);
+}
 function updatePack(p, dt) {
   const k = p.pack;
   k.cd = Math.max(0, k.cd - dt); k.hitT = Math.max(0, k.hitT - dt);
   if (k.def.tick) { k.def.tick(p, k, dt); return; } // gear packs (02c)
+  if (k.burst) { k.burst = false; shieldBurst(p); }
   if (k.id === 'shieldpack') { k.shT -= dt; if (k.shT <= 0 && k.sh < k.maxSh) k.sh = Math.min(k.maxSh, k.sh + k.def.regen * dt); }
   if (k.id !== 'dog' || k.ammo <= 0) return;
   k.dogA += dt * 1.6; k.fireT -= dt; k.retarget -= dt;
@@ -507,10 +517,11 @@ const POD_HITS = [];
 const POD_DANGER = 30;
 function landImpact(x, y, friendly, propKind) {
   POD_HITS.length = 0;
-  const cr = friendly ? 40 : hasModule('hellpod', 2) ? 80 : 52; // the soldier's own pod is bigger and kills anything it lands on
+  const nose = hasModule('hellpod', 2), cr = (friendly ? 40 : 52) * (nose ? 1.54 : 1); // the soldier's own pod is bigger and kills anything it lands on
   queryAliens(x, y, cr + 70);
   for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && d2(x, y, a.x, a.y) < (cr + a.r) ** 2) POD_HITS.push(a); }
   for (const a of POD_HITS) { const d = Math.hypot(a.x - x, a.y - y) || 1; damageAlien(a, friendly ? 200 : a.hp + 1, (a.x - x) / d * 600, (a.y - y) / d * 600); } // pods crush bugs
+  if (nose) stunArea(x, y, 130, 2, 1, 0);
   const p = G.player;
   if (friendly && !p.dead && d2(x, y, p.x, p.y) < POD_DANGER ** 2) hurtPlayer(80, false, x, y, 'your supply pod');
   { const pd = Math.hypot(p.x - x, p.y - y); G.shake = Math.max(G.shake, 14 * clamp(1.2 - pd / 700, 0.2, 1)); }
@@ -701,7 +712,7 @@ function updateBreaches(dt) {
 /* brutes and chargers turn slowly (rad/s), so you can get round to their unarmoured back */
 const HEAVY_TURN = 1.1;
 function heavyTurn(a, dx, dy, dt, rate) { const d = angDiff(a.ang, Math.atan2(dy, dx)); a.ang += clamp(d, -rate * dt, rate * dt); }
-function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || p.jumpT > 0) return; if (G.world.h25 && !(a.alpha && a.state === CANTOR.pulse) && !s25Reach(a)) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return;
+function bugHit(dmg, a) { const p = G.player; if (p.diveT > 0.2 || (p.jumpT > 0 && !gpkTall(a))) return; if (G.world.h25 && !(a.alpha && a.state === CANTOR.pulse) && !s25Reach(a)) return; for (const sh of G.shields) if (d2(p.x, p.y, sh.x, sh.y) < sh.r * sh.r && d2(a.x, a.y, sh.x, sh.y) >= sh.r * sh.r) return;
   const hp0 = p.hp; BLA.by = a; hurtPlayer(dmg, false, a.x, a.y, a.alpha ? (a.state === CANTOR.pulse ? 'Cantor resonance' : 'Cantor charge') : a.d.name + ' strike'); BLA.by = null;
   if (!p.dead) injHit(hp0 - p.hp, a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 'heavy' : Math.abs(angDiff(p.ang, Math.atan2(a.y - p.y, a.x - p.x))) < 1 ? 'front' : 'side'); } // heavy hits can injure a limb
 /* Descant (flyer): ignores rocks, circles you, then screeches, hovers 0.6 s (its dive spot shows as a growing shadow) and dives
@@ -790,10 +801,12 @@ function hitReact(a, dmg, kx, ky, kind, soft) {
     if (a.type === 'hunter' && a.state >= 1) { a.state = 0; a.stT = 1.2; } // knocked out of the crouch or leap
   }
 }
+const FRAIL = 1.3; // damage taken while stunned by a Stun Field or stun grenade (stunArea sets a.frail)
 function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.hp <= 0) return;
   if (a.colo) return coloHit(a, dmg, kx, ky, quiet, pen); // a colossus part: its own armour, damage goes to the boss (04i-colossi)
-  if (GEAR.on.dealt) dmg *= gearMul('dealt', a, pen, quiet); // gear packs (02c)
+  if (GEAR.on.dealt) dmg *= gearMul('dealt', a, pen, quiet, dmg); // gear packs (02c)
+  if (a.frail > G.t) dmg *= FRAIL; // held by a Stun Field or stun grenade
   if (a.under) dmg *= 0.5; // a tunnelling Undertone: only blasts reach it, at half
   if (a.shp > 0) {
     const hit = codaShieldHit(a, dmg, kx, ky, quiet, pen);
@@ -811,6 +824,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     }
     if (a.d.rear && off > Math.PI * 0.75) { arm = 0; dmg *= 1.5; kind = 'crit'; } // the glowing weak spot on the back
     if (a.type === 'titan' && a.state >= 1 && off < 0.6) { arm = 3; kind = 'crit'; } // open mouth while it charges and fires the beam
+    if (GEAR.on.foeArmour) arm = gearVal('foeArmour', arm, a); // gear packs (02c)
     if (a.open) { arm = 0; dmg *= 2; kind = 'crit'; } // a venting Requiem's open heart (04h-coda)
     if (pen < arm) { // ricochet
       a.aggro = true; if (!quiet) hitDeflect(a, kx, ky);
@@ -924,7 +938,7 @@ function updateAliens(dt) {
     if (pAlive) stealthTally(a, dist);
     if (dist < 400) nearN2++;
     if (a.glure && !(a.calling > 0) && gearLure(a, dt)) { // a decoy or bait (02c-gear)
-      wantX = GLURE.x; wantY = GLURE.y; spd = GLURE.s;
+      wantX = GLURE.x; wantY = GLURE.y; spd = GLURE.s; tx = a.wx = a.glure.x; ty = a.wy = a.glure.y; dx = tx - a.x; dy = ty - a.y; // faces and paths to the lure, not the soldier
     } else if (a.calling > 0) { // calling for help: stands still in an orange spore plume
       a.calling -= dt; spd = 0;
       if (Math.random() < dt * 20) { const q = part(a.x + rand(-8, 8), a.y + rand(-8, 8), rand(-15, 15), -rand(30, 60), rand(1, 1.6), rand(6, 10), a.d.mach ? 'rgba(255,70,50,.4)' : 'rgba(255,140,40,.45)', 0.96, 14); q.kind = 3; }
@@ -1078,6 +1092,7 @@ function updateAliens(dt) {
       }
     }
     if (a.slow > 0) { a.slow -= dt; spd *= 0.4; } // choking in gas
+    if (GEAR.on.foeSpeed) spd *= gearMul('foeSpeed', a); // gear packs (02c)
     if (a.stag > 0) { a.stag -= dt; spd *= 0.12; } // staggered by a heavy hit (hitReact)
     if (a.hs) spd *= hitPace(a, spd, dt); // flinch and limp (04n-hits)
     if (TERR.grid && a.r < 16 && !a.d.fly) spd *= terrBugMul(a); // small bugs wade through mud, water and snow (06e)
@@ -1278,7 +1293,7 @@ function explode(x, y, r, dmg, friendly, quiet, ffMul) { // ffMul: extra scale o
   for (let n = 0; n < nearN; n++) {
     const a = A[NEAR[n]];
     const d = Math.sqrt(d2(x, y, a.x, a.y));
-    if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, r < 60 ? 3 : r < 100 ? 4 : 5); } // blast pen 3-5 by size
+    if (d < r + a.r) { const f = (1 - 0.5 * d / (r + a.r)) * (h25 && !a.colo ? s25Cover(x, y, a.x, a.y, s25BugMid(a), bz) : 1); damageAlien(a, dmg * f, (a.x - x) / (d || 1) * 900, (a.y - y) / (d || 1) * 900, false, G.blastPen || (r < 60 ? 3 : r < 100 ? 4 : 5)); } // blast pen 3-5 by size (G.blastPen: a caller's own, 05g-strikes)
   }
   statBlast(statN, blastCause); // 10g-stats
   blaBodies(x, y, r, bz); // everybody still standing is pushed, thrown or flinches (04n-blast)
