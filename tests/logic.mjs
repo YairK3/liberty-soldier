@@ -1631,6 +1631,22 @@ try {
       check(r.reached === 8 && !r.clips && r.searches <= 2 && (!['gap', 'open'].includes(kind) || r.through), kind + ' ' + JSON.stringify(r));
   }
   {
+    const left = await page.evaluate(() => { // a Bile Titan (r 60) between boulders spaced the way genWorld spaces them
+      const random = Math.random, faction = window.__faction;
+      try {
+        Math.random = mulberry32(4703); window.__faction = 'bugs';
+        startMission(3); G.tut = G.intro = null; G.aliens.length = 0;
+        const p = G.player, w = G.world;
+        w.grid.fill([{ x: 1090, y: 1040, r: 59 }, { x: 1247, y: 870, r: 83 }, { x: 1259, y: 1148, r: 35 }]); w.props = []; w.pois = []; w.evac = w.heart = null;
+        Object.assign(p, { x: 700, y: 1060, dropT: 0, hp: 1e9 });
+        const a = spawnAlien('titan', 1200, 1001, true, true); a.emerge = 0;
+        for (let i = 0; i < 900; i++) { Object.assign(p, { x: 700, y: 1060 }); buildAlienGrid(); updateAliens(STEP); }
+        return a.x;
+      } finally { Math.random = random; window.__faction = faction; }
+    });
+    check(left < 1000, 'a Bile Titan gets out from between boulders (x ' + Math.round(left) + ')');
+  }
+  {
     const pursuit = await page.evaluate(() => {
       const random = Math.random, faction = window.__faction;
       try {

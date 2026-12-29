@@ -25,7 +25,7 @@ function navBegin() {
 function navBlocked(x, y, r, avoid) {
   if (x < r || y < r || x > G.world.W - r || y > G.world.H - r) return true;
   if (G.world.h25 && !H25.climb && h25Solid(x, y, r - 3)) return true; // 2.5D cliffs (04j)
-  for (const b of rocksAt(x, y)) if (d2(x, y, b.x, b.y) < (b.r * .95 + r) ** 2) return true;
+  for (const b of rocksAt(x, y)) if (d2(x, y, b.x, b.y) < (b.r * .95 + Math.min(r, ROCK_FEET)) ** 2) return true;
   for (const b of NAV.solids) if (d2(x, y, b.x, b.y) < (b.r + r) ** 2) return true;
   for (const e of EMP.list) if (e.hp > 0 && empDist2(e, x, y) < (r + (e.d.kind === 'wall' ? e.d.th : e.d.r)) ** 2) return true;
   if (avoid) for (const f of NAV.danger) if (d2(x, y, f.x, f.y) < (r + f.r) ** 2) return true;
