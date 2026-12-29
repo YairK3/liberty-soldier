@@ -249,7 +249,7 @@ function armourTrim(ar = armour(), id = SAVE.trim) {
   return SUIT_TRIMS[id]?.col || ar.col;
 }
 function campaignPaint() {
-  const ar = armour(), gun = primaryId(), id = SAVE.trim;
+  const ar = armour(), gun = sol2Gun({ id: primaryId(), def: WEAPONS[primaryId()] }), id = SAVE.trim;
   const name = 'sol2-' + sol2Pose(gun) + '-' + SOL2_WT[ar.wt];
   const dlg = campaignDialog('Quartermaster / ' + ar.name, 'Armour trim',
     '<div class="campaign-fit"><div class="campaign-rig"><canvas width="600" height="420" aria-label="Armour preview"></canvas>' +

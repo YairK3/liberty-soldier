@@ -123,7 +123,7 @@ function pl25Pad(e, on) {
 function pods25Down() { const s = G.shuttle; return !!s && s.h < 45; }
 function drawPadTerm25(tm, on) {
   pl25Begin(tm.x, tm.y, 0); PL25.ga = on ? (Math.sin(G.t * 4) > 0 ? 0.9 : 0.35) : 0.4; pl25Cell('ship-padterm', on ? 1 : 0); pl25End();
-  if (!PL25.shade && on && G.extractT < 0 && !G.shuttle) pods25Text('CALL EXTRACTION HERE', tm.x, tm.y, 50, '#ffd23c');
+  if (!PL25.shade && on && G.extractT < 0 && !G.shuttle && !G.arcade) pods25Text('CALL EXTRACTION HERE', tm.x, tm.y, 50, '#ffd23c');
 }
 /* ---------- what flies: the Heron and the strike jets, queued before the flush so their shadows lie under every body ---------- */
 function pl25Air() {

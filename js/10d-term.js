@@ -247,7 +247,7 @@ const TERM = (() => {
     const ok = h => {
       if (!fits(h)) return false;
       const tele = h.lastElementChild, lim = tele.offsetWidth ? tele.getBoundingClientRect().left - 12 : h.getBoundingClientRect().right;
-      return [...h.querySelectorAll('.t-title > *, .t-tab')].every(e => !e.offsetWidth || e.getBoundingClientRect().right <= lim + 0.5);
+      return [...h.querySelectorAll('.t-title > *, .t-tab, .t-tabs > .kc')].every(e => !e.offsetWidth || e.getBoundingClientRect().right <= lim + 0.5);
     };
     fitBar(head, 8, ok); if (!ok(head)) head.classList.add('xs');
     const foot = $('tFoot');
