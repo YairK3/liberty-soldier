@@ -47,5 +47,5 @@ async function view(query, on) {
   } else check(r.swarm + r.seven + r.tithe + r.grid + r.asked === 0 && !r.ready && !r.fab && !r.fort && r.fence.join('') === '', 'top-down loads and draws none of it');
   check(!fx.errors.length, 'no page errors' + (fx.errors.length ? ': ' + fx.errors.slice(0, 3).join(' | ') : '')); await fx.browser.close();
 }
-await Promise.all([view(R + '&view=25d', true), view(R, false)]);
+await Promise.all([view(R + '&view=25d', true), view(R + '&view=top', false)]);
 if (failures.length) { console.error('\n' + failures.length + ' failed'); process.exit(1); } console.log('\nall good'); process.exit(0);

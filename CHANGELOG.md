@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-28 · 2.5D is the normal view
+- The game now opens in the 2.5D view on every mission. The classic view straight from above is still there: Graphics, View, Top-down. Your save and progress stay as they are; if you had switched the 2.5D preview off before, pick Top-down once more.
+- 2.5D: switching planets in the briefing no longer freezes the game while the ground of each one is prepared.
+
 ## 2026-12-26 · 2.5D Tithe
 - 2.5D preview: the Tithe's troops and machines have new art made for the tilted camera. Bailiffs, Shears and Assessors walk on planted feet and aim apart from their legs, the Levy raises its rocket tubes, Liens hover over their shadow, bolts leave the real muzzles, and wrecks tumble and smoke. The Collector flies in overhead, drops troops out of its bay and leaves a burning wreck when shot down. The normal game is unchanged.
 
