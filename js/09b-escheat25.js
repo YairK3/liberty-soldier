@@ -93,9 +93,10 @@ function e25Limb(name, x, y, h, yaw, pit) {
   ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.atan2(by, bx)); ctx.scale(k, 1); ctx.rotate(-Math.atan2(by, bx) + rot); ctx.translate(-sx, -sy);
   pl25Cell(name, r * n + c, dx, dy, dz - J, null, E25.K); ctx.restore();
 }
+function e25See(o, x, y, r, h) { const a = v25Fade(o, x, y, r, h), m = V25.FADE_A; return clamp(0.13 + (a - m) / (1 - m) * 0.87, 0.13, 1); } // fainter than a rock would get: up to four parts of it stand in front of one another
 function e25DrawLeg(i, B) {
   const S = e25St(B), L = e25Leg(B, i), f = S.legs[i];
-  pl25Begin(L.ax, L.ay, 0); PL25.a = B.dead ? S.al : v25Fade(f, L.ax, L.ay, 42, 300); if (PL25.shade) PL25.a = S.al; const fl = B.legs[i].flash > 0 && !B.dead ? 0.35 : 0;
+  pl25Begin(L.ax, L.ay, 0); PL25.a = B.dead ? S.al : S.bk[i] > 0 ? e25See(f, (L.ax + L.hx) / 2, Math.max(L.ay, L.hy), Math.abs(L.ax - L.hx) / 2 + 40, 250) : e25See(f, L.ax, L.ay, 42, 300); if (PL25.shade) PL25.a = S.al; const fl = B.legs[i].flash > 0 && !B.dead ? 0.35 : 0;
   PL25.fl = fl; pl25Cell('e25-foot', pl25Yaw(L.fy, 16), 0, 0, L.up, null, E25.K);
   e25Limb('e25-shin', L.kx, L.ky, L.kz, L.ys, L.ps); e25Limb('e25-thigh', L.hx, L.hy, L.hz, L.yt, L.pt); pl25End(); PL25.fl = 0;
 }
@@ -120,7 +121,7 @@ function e25Frost(name, S, off, a) {
 }
 function e25Leant(name, S, off, a, l) { ctx.save(); const n = PL25.gn; e25Lean(...l); e25Part(name, S, off, a); if (S.fr > 0.01 && !PL25.shade && name !== 'e25-tower' && a > 0.01) e25Frost(name, S, off, a); ctx.restore(); if (!PL25.shade) e25Glow1(n, l); }
 function e25DrawBody(B) {
-  const S = e25St(B), ca = Math.cos(S.a), sa = Math.sin(S.a), low = B.dead ? S.al * (1 - e25Ease((B.deadT - 0.5) / 0.5)) : v25Fade(S.hop, B.x, B.y, 85, 330), top = B.dead ? S.al : v25Fade(S.top, B.x, B.y, 100, E25.TOP); S.lowA = low; S.topA = top;
+  const S = e25St(B), ca = Math.cos(S.a), sa = Math.sin(S.a), low = B.dead ? S.al * (1 - e25Ease((B.deadT - 0.5) / 0.5)) : e25See(S.hop, B.x, B.y, 85, 330), top = B.dead ? S.al : e25See(S.top, B.x, B.y, 100, E25.TOP); S.lowA = low; S.topA = top;
   const run = B.dead ? e25Ease(B.deadT / E25.FALL) * clamp((E25.HIT - B.deadT) / 0.8, 0, 1) : 0, furn = B.dead ? 0.3 + 0.7 * run * (0.6 + 0.4 * Math.sin(G.t * 47)) : clamp(0.72 + 0.14 * Math.sin(G.t * 5) + 0.08 * Math.sin(G.t * 13.7) + 0.4 * S.hot + 0.5 * S.surge, 0, 1.3), tl = B.tell > 0 ? 0.5 + 0.5 * Math.sin(G.t * 20) : 0, fl = B.flash > 0 && !B.dead ? 0.22 : 0; e25Leans(S);
   const gun = () => { if (B.dead) return; const q = e25Pt(B, 72, 0, 100), i = pl25Yaw(B.gunA, 32), r = S.kick * 9, z = PL25.z, x = q.x - B.x - S.sx, y = q.y - B.y - S.sy; PL25.a = Math.max(low, 0.75); PL25.ga = 0.9;
     if (B.gunDead) return; PL25.fl = B.gun.flash > 0 ? 0.8 : 0; PL25.z = 0; pl25Cell('e25-gun', i, x - Math.cos(B.gunA) * r, y - Math.sin(B.gunA) * r, Math.max(-6, S.dz * 0.4 + S.ru * 70), null, E25.K); PL25.z = z; };
@@ -130,7 +131,7 @@ function e25DrawBody(B) {
   if (!PL25.shade && !B.dead && (tl > 0 || S.op > 0)) { PL25.a = 1; pl25Lamp(S.a, [30, 0, 60 - S.dz], '255,90,40', 90 + 40 * S.kn, (0.25 + 0.35 * tl + 0.3 * S.op + 0.3 * S.kn) * (1 - 0.7 * S.fr) * low); }
   if (sa > 0) gun(); PL25.fl = fl; PL25.ga = furn;
   if (B.dead && B.deadT >= E25.HIT) { pl25End(); PL25.fl = 0; return; }
-  e25Leant('e25-hull', S, 0, B.dead ? S.al : S.hop.fa, E25LN[1]);
+  e25Leant('e25-hull', S, 0, B.dead ? S.al : low, E25LN[1]);
   if (B.dead && B.deadT > E25.FALL) e25Topple(B, S); else e25Leant('e25-tower', S, 0, top, E25LN[2]);
   pl25End(); PL25.fl = 0;
 }
