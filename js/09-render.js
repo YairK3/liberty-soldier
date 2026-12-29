@@ -241,6 +241,7 @@ function draw(dt) {
     gndTop = vy - vh; gndBottom = vy + vh; viewTop = vy - vh - 24; viewBottom = vy + vh + 24 + (V25.on ? V25.TALL * V25.KZ / V25.KY : 0); }
   const vis = inView, g25 = g25Begin(sx, sy) && g25On(); // 2.5D light and effects (08h); g25 = they draw the flat versions skipped below
   ctx.save();
+  if (V25.on) { V25T.on = true; V25T.n = 0; }
   worldMul(ctx, sx, sy); // 01b-view25d: the old top-down transform, or the tilted 2.5D one
 
   // ground layer: texture, haze, craters, lava cracks, bones, acid, maws, hive creep
@@ -489,6 +490,7 @@ function draw(dt) {
     G.ca = 0;
     if (FX.weather) drawAtmosphere(sx, sy, dt);
   }
+  if (V25.on) v25TextFlush(); // labels over sites and prompts, lit or not
   drawEnvOverlay(dt, hi); // night (low gfx), fog, snow, storms, flares (08b-daynight)
   if (typeof drawHazardScreen === 'function') drawHazardScreen(dt, hi); // acid rain streaks and warning banner (06e)
   if (G.flash > 0) { ctx.fillStyle = 'rgba(255,238,215,' + Math.min(0.9, G.flash) * SAVE.acc.flash + ')'; ctx.fillRect(0, 0, VW, VH); G.flash = Math.max(0, G.flash - dt * 2.2); }
