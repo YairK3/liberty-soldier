@@ -56,7 +56,7 @@ function wx25Update(dt) {
   const st = isStorm(w.weather);
   // the front: seen coming 2.5 s before the storm counts, over the soldier 2.5 s into it, off the screen soon after
   if (st) { if (!X.front && ((WX.warned && WX.next <= 2.5) || (WX.on > 0 && WX.gust < 0.04))) { X.front = true; X.rel = -640; } if (X.front) { X.rel += 130 * dt; if (X.rel > 900) X.front = false; } } else X.front = false;
-  const want = st ? (WX.on > 0 ? 1 : clamp(1 - WX.next / 28, 0, 1)) : TERR.rainK > 0.02 ? 1 : w.weather === 'blizzard' ? 1 : 0; X.build += clamp(want - X.build, -dt / 8, dt / 4); // clouds close up before a storm
+  const want = st ? (WX.on > 0 ? 1 : clamp(1 - WX.next / 28, 0, 1)) : TERR.rainK > 0.02 ? 1 : w.weather === 'blizzard' ? 1 : 0; X.build = X.t < 0.1 ? want : X.build + clamp(want - X.build, -dt / 8, dt / 4); // clouds close up before a storm
   // lightning: with every flash of an ion storm, and now and then in the ash clouds at night or in a storm
   if (ATM.bolt.t < X.ion) wx25Bolt(1); X.ion = ATM.bolt.t;
   if (deco === 'ash' && !(G.hz && G.hz.k === 'ion' && G.hz.on > 0) && (DN.dark > 0.3 || (st && WX.gust > 0.4) || X.build > 0.75)) { X.next -= dt; if (X.next <= 0) { X.next = wx25Rnd() < 0.3 ? wx25Rnd(0.5, 1.1) : wx25Rnd(6, 14); wx25Bolt(0); } }
@@ -109,7 +109,7 @@ function wx25Queue() {
   const ac = SAVE.acc.flash; for (const b of X.bolts) { const I = wx25BoltI(b.t) * b.k; if (I < 0.01) continue; s.fl2 = Math.max(s.fl2, 0.75 * I * ac * (b.ion ? 1 : 0.8)); lit25Light(b.x + b.side * 130, b.y - 30, b.z + 330, 1900, b.ion ? WX25_C.ion : WX25_C.volc, 3.1 * I * ac, true); lit25Light(b.x, b.y, b.z + 40, 300, WX25_C.ion, 2 * I * ac, false); }
   for (let i = 0; i < X.shoot.length && i < 3; i++) { const m = X.shoot[i], f = wx25ShootK(m); lit25Light(m.x, m.y, d25G(m.x, m.y) + 210, 560, WX25_C.met, (deco === 'frost' ? 0.5 : 1.3) * f * (0.4 + 0.6 * ac), i === 0); }
 }
-const WX25_C = { ion: [176, 200, 255], volc: [214, 176, 255], met: [190, 255, 225] };
+const WX25_C = { ion: [176, 200, 255], volc: [214, 176, 255], met: [200, 218, 255] };
 const wx25ShootK = m => { const u = m.t / m.life; return m.k * Math.min(1, u * 6) * Math.pow(1 - u, 0.6) * (0.85 + 0.15 * Math.sin(m.t * 90)); };
 
 /* ---------- quads over the lit scene ---------- */
@@ -157,8 +157,8 @@ function wx25Bloom(V) {
 function wx25Shooters() {
   const S = SKY25.S; for (const m of WX25.shoot) { const f = wx25ShootK(m), x = m.x, y = d25Y(m.y, m.z), v = 0.3 * (0.5 + 0.5 * Math.min(1, m.t * 5)), dx = m.vx * v, dy = m.vy * v * V25.KY, l = Math.hypot(dx, dy) || 1, c = dx / l, n = dy / l;
     const st = (w, L, r, g, b, a) => wx25Q(S.streak, x - c * l * L / 2, y - n * l * L / 2, l * L, w, c, n, r, g, b, a);
-    st(26, 1.15, 60, 190, 150, 0.34 * f); st(8, 1, 120, 255, 205, 0.8 * f); st(3.4, 0.7, 240, 255, 250, f); wx25Q(S.halo, x, y, 58, 58, 1, 0, 130, 255, 210, 0.5 * f); wx25Q(S.halo, x, y, 15, 15, 1, 0, 255, 255, 255, f);
-    for (let i = 0; i < 9; i++) { const u = (m.t * 2.2 + s25r(i + m.s, 331)) % 1, o = (s25r(i + m.s, 332) - 0.5) * 24 * u; wx25Q(S.core, x - c * l * u * 1.2 - n * o, y - n * l * u * 1.2 + c * o + 22 * u * u, 2.2, 2.2, 1, 0, 190, 255, 220, 0.8 * f * (1 - u)); } } // crumbs that fall behind
+    st(30, 1.2, 120, 150, 215, 0.2 * f); st(5, 1, 190, 210, 255, 0.3 * f); wx25Q(S.halo, x, y, 64, 64, 1, 0, 170, 195, 255, 0.3 * f); wx25Q(S.halo, x, y, 12, 12, 1, 0, 245, 248, 255, 0.6 * f); // pale and faint, or it reads as a shot
+    for (let i = 0; i < 9; i++) { const u = (m.t * 2.2 + s25r(i + m.s, 331)) % 1, o = (s25r(i + m.s, 332) - 0.5) * 24 * u; wx25Q(S.core, x - c * l * u * 1.2 - n * o, y - n * l * u * 1.2 + c * o + 22 * u * u, 2.2, 2.2, 1, 0, 215, 225, 255, 0.5 * f * (1 - u)); } } // crumbs that fall behind
 }
 function wx25Bolts(V) {
   const S = SKY25.S, ac = SAVE.acc.flash; if (ac <= 0) return;
@@ -168,6 +168,6 @@ function wx25Bolts(V) {
     const y = d25Y(b.y, b.z); wx25Q(S.halo, b.x, y, 260, 260 * V25.KY, 1, 0, c[0], c[1] * 0.85, c[2], 0.7 * I); wx25Q(S.halo, b.x, y - 6, 60, 46, 1, 0, 255, 250, 255, I); }
 }
 function wx25Glow(E) {
-  if (!wx25Live() || WX25.w !== G.world) return; for (const m of WX25.shoot) E(m.x, d25Y(m.y, m.z), 60, '120,255,205', 0.6 * wx25ShootK(m));
+  if (!wx25Live() || WX25.w !== G.world) return; for (const m of WX25.shoot) E(m.x, d25Y(m.y, m.z), 60, '170,195,255', 0.22 * wx25ShootK(m));
   const ac = SAVE.acc.flash; if (ac > 0) for (const b of WX25.bolts) { const I = wx25BoltI(b.t) * b.k * ac; if (I < 0.03) continue; for (let i = 0; i < b.P.length; i += 9) E(b.P[i], d25Y(b.y, b.P[i + 1]), 58, b.ion ? '150,180,255' : '190,150,255', 0.45 * I); }
 }
