@@ -93,9 +93,9 @@ jobs:
           failed=""
           for t in \
             gear \
-             combat \
-             missions \
-             controls \
+            combat \
+            missions \
+            controls \
             graphics \
             operations \
             campaign \

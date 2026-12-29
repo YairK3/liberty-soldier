@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-29 · Playtest fixes
+- Mission 12: killing the Escheat (and mission 11: the Diapason) now opens extraction at once. Before, the mission could hang with the boss dead.
+- The Escheat stays away from the edge of the map, so you can get behind it to its weak core without leaving the mission area. The Diapason no longer dives outside the map.
+- Enemies find their way through a fort's gate and round its walls instead of trembling at the nearest wall, and nobody charges or leaps through a wall.
+- The walker and the rover no longer drive through buildings and fort walls.
+- Bile Titans no longer get wedged between boulders.
+- Supply caches no longer stand in acid pools, and drops no longer land inside enemy sites.
+- The tutorial plays on your first drop again.
+- Damaged or edited saves no longer break the menus. If the browser can't store your save, the results screen now says so.
+- Picking a view or renderer in Graphics now also works when the address had asked for another one.
+- Screen shake, lights and boss debris no longer carry over into the next mission.
+
 ## 2026-12-26 · 2.5D Tithe
 - 2.5D preview: the Tithe's troops and machines have new art made for the tilted camera. Bailiffs, Shears and Assessors walk on planted feet and aim apart from their legs, the Levy raises its rocket tubes, Liens hover over their shadow, bolts leave the real muzzles, and wrecks tumble and smoke. The Collector flies in overhead, drops troops out of its bay and leaves a burning wreck when shot down. The normal game is unchanged.
 

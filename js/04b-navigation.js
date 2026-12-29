@@ -93,13 +93,42 @@ function navSearch(a, tx, ty, avoid) {
 }
 
 /* A fort has one gate, often on the far side and outside the search window: whoever stands on one side of its walls with a goal on
-   the other heads for the near end of the gate, then through it. null = no wall in between. */
+   the other heads for the near end of the gate, then through it; with both outside and the fort between them, round its corners
+   (the plain search would walk back into the yard, which is closer to the goal). null = no wall in between. */
 const FORT_VIA = { x: 0, y: 0 };
+function boxCrossed(x0, y0, x1, y1, h) { // does the line pass through the square of half size h round 0, 0?
+  let lo = 0, hi = 1;
+  for (const [p, d] of [[x0, x1 - x0], [y0, y1 - y0]]) {
+    if (Math.abs(d) < 1e-6) { if (Math.abs(p) >= h) return false; continue; }
+    const t0 = (-h - p) / d, t1 = (h - p) / d; lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
+  }
+  return lo < hi;
+}
+function fortRound(a, q, tx, ty) {
+  const ax = a.x - q.x, ay = a.y - q.y, gx = tx - q.x, gy = ty - q.y, h = q.R + 5 + a.r * .8, c = q.R + 14 + a.r;
+  if (!boxCrossed(ax, ay, gx, gy, h)) return null;
+  const X = i => (i === 0 || i === 3 ? -c : c), Y = i => (i < 2 ? -c : c), ends = i => !boxCrossed(X(i), Y(i), gx, gy, h); // corners in turn
+  const left = i => ends(i) ? Math.hypot(gx - X(i), gy - Y(i)) : 1e6;
+  let best = -1, cost = 1e9;
+  for (let i = 0; i < 4; i++) {
+    const d = Math.hypot(X(i) - ax, Y(i) - ay);
+    if (d < 14 && !ends(i) || boxCrossed(ax, ay, X(i), Y(i), h)) continue; // already at this one, or it is behind the fort
+    const k = d + Math.min(left(i), 2 * c + Math.min(left((i + 1) % 4), left((i + 3) % 4))) - (X(i) * ay - Y(i) * ax > 0 ? a.side : -a.side) * 8; // a pack splits round both sides
+    if (k < cost) { cost = k; best = i; }
+  }
+  if (best < 0) { // still in the mouth of the gate: step clear of the walls first
+    const nx = [0, 1, 0, -1][q.gap], ny = [-1, 0, 1, 0][q.gap];
+    if (ax * nx + ay * ny < q.R || Math.abs(ax * ny - ay * nx) > 60) return null;
+    FORT_VIA.x = q.x + nx * c; FORT_VIA.y = q.y + ny * c; return FORT_VIA;
+  }
+  FORT_VIA.x = q.x + X(best); FORT_VIA.y = q.y + Y(best); return FORT_VIA;
+}
 function navFort(a, tx, ty) {
   for (const q of G.world.outposts || []) {
     if (q.k !== 'fort' || !q.walls || (Math.abs(a.x - q.x) > q.R + 700 || Math.abs(a.y - q.y) > q.R + 700)) continue;
     const inA = Math.max(Math.abs(a.x - q.x), Math.abs(a.y - q.y)) < q.R, inT = Math.max(Math.abs(tx - q.x), Math.abs(ty - q.y)) < q.R;
-    if (inA === inT) continue;
+    if (inA && inT) continue;
+    if (!inA && !inT) { const c = fortRound(a, q, tx, ty); if (c) return c; continue; }
     const nx = [0, 1, 0, -1][q.gap], ny = [-1, 0, 1, 0][q.gap], off = a.r + 12; // the gate's direction from the middle
     const along = (a.x - q.x) * nx + (a.y - q.y) * ny, side = Math.abs((a.x - q.x) * ny - (a.y - q.y) * nx);
     const lane = side < Math.max(6, 37 - a.r) && Math.abs(along - q.R) < off + 14; // in front of the opening
