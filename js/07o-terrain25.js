@@ -440,12 +440,12 @@ function t25Bare() {
 /* what still moves on the relief (drawGround, after the tiles): sinkhole maws, at the height of their ground */
 function t25Live(w, vis) {
   for (const m of w.maws) if (vis(m.x, m.y, m.r * 3) && !t25Maw(m)) { ctx.save(); ctx.translate(0, v25Lift(t25At(w, m.x, m.y))); drawMaw(m); ctx.restore(); }
-  const kit = t25KitOf(w); liq25Draw(w); if (kit.live) kit.live(w, vis); // liq25Draw: 07w-liquid25, everything that flows
+  const kit = t25KitOf(w); liq25Draw(w); if (kit.live) kit.live(w, vis); life25Ground(w); // liq25Draw: 07w-liquid25, everything that flows
 }
 /* the molten light in the glow map (renderLighting), in place of the flat crack and pool glows */
 function t25Glow(g) { const w = G.world; if (!t25World(w) || GT.w !== w) return false; const emK = (t25KitOf(w).emK ?? 1) * liq25EmK(); let any = false; g.save(); g.globalCompositeOperation = 'lighter';
   for (const [key, t] of GT.map) if (t.x25) { any = true; if (t.x25.em && t.used === GT.frame) { const tx = Math.round(key / 100003), ty = key - tx * 100003; g.globalAlpha = emK * (0.5 + 0.12 * Math.sin(G.t * 1.3 + tx)); t25Em(g, t.x25, tx, ty); } }
-  g.restore(); liq25Glow(g); edge25Glow(g, w); return any; }
+  g.restore(); liq25Glow(g); life25Glow(g); edge25Glow(g, w); return any; }
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'terrain25', files: (b, w) => V25.on && T25_KITS[b] ? t25Files(T25_KITS[b], w) : [] });
 
 /* ---------- the ash kit ---------- */

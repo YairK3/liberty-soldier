@@ -65,6 +65,7 @@ function hv25Grow(w) { // { groves, plants (sway, drawn by hv25Plant), trees, li
 
 /* ---------- plants: they lean in the wind and away from whoever walks through ---------- */
 function hv25Lean(o) {
+  if (life25On()) return life25Lean(o); // travelling gusts, and enemies and vehicles push too (07v-life25)
   const p = G.player, g = WX.gust || 0; let s = (0.035 + 0.05 * g) * Math.sin(G.t * (1.3 + 1.6 * g) + o.ph + o.x * 0.012) + 0.014 * Math.sin(G.t * 3.1 + o.ph * 3) + 0.12 * g * Math.cos(WX.ang || 0), to = 0;
   if (p && !p.dead) { const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy), R = 15 + o.r; if (d < R && !(p.z > 12)) to = (dx < 0 ? -1 : 1) * 0.55 * (1 - d / R); }
   o.sw += (to - o.sw) * 0.14; return -(s + o.sw);

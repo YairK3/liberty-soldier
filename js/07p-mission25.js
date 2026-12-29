@@ -153,7 +153,7 @@ const PROP25 = { wreckpod: ['prop-pod', 16], brokensentry: ['prop-sentry', 16], 
 function pl25Prop(pr) {
   const P = PL25, d = PROP25[pr.kind], n = d ? d[0] : 'prop-fallen'; if (!pl25Ok(n) || (!d && !pl25Ok('prop-flag'))) return false;
   pl25Begin(pr.x, pr.y); if (pr.kind === 'bunker') pl25Fade(pr, pr.x, pr.y, 30, 34); P.ga = 0.5 + 0.25 * Math.sin(G.t * 2.3 + pr.x); // embers breathe
-  pl25Cell(n, pl25Yaw(pr.rot, d ? d[1] : 8), 0, 0, 0, d ? null : '#e8b830'); if (!d) pl25Cell('prop-flag', Math.floor(G.t * 6 + pr.x) & 3); pl25End();
+  pl25Cell(n, pl25Yaw(pr.rot, d ? d[1] : 8), 0, 0, 0, d ? null : '#e8b830'); if (!d) pl25Cell('prop-flag', Math.floor((life25On() ? LF25.fp : G.t * 6) + pr.x) & 3); pl25End();
 }
 
 /* ---------- points of interest ---------- */

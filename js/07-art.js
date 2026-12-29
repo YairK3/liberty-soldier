@@ -645,7 +645,7 @@ function stampScar(g, s, PT) {
   g.globalAlpha = 1;
 }
 function addScar(s) { // remember it (so re-baked tiles get it) and stamp it into every loaded tile it touches
-  const w = G.world;
+  const w = G.world; if (V25.on && life25Track(s)) return; // 2.5D: prints lie on the tiles and fill in (07v-life25)
   s.n25 = GT.frame; w.scars.push(s); if (w.scars.length > 4000) w.scars.splice(0, 1000);
   if (GT.w !== w) return;
   const lift = V25.on && t25Ready(w) ? t25At(w, s.x, s.y) * T25R.K : 0; // 2.5D: where that ground shows in a tile
