@@ -40,3 +40,15 @@
 **Difficulty** is `TACT_DIFF` (tokens per kind, share of flankers, cover, high ground, retreats, waiting). Easy has few tokens and no cover, height or retreats. Ranged and heavy units stand in line for a token: whoever has been ready the longest gets the next one.
 
 **Debug:** `window.__tactDebug = true` draws squads, roles, slots, cover and tokens in both views. **Test:** `node tests/enemies/tactics.mjs [flat|25d]` tests the core with the factions' policies switched off, and prints the cost of 60 units.
+
+### The Tithe in a group
+`js/04n-tithe.js` (header first; `TITHE` holds the timings per difficulty, `TM` the walking modes in `a.tc.u.mode`). A squad fights as one collection team:
+- **Bailiffs** work in two teams that take turns (`M.turn`, `titheBound`): one runs to its next place on an arc in front of the soldier, the other shoots from cover, from high ground, or from behind a Surety (`suretyCover`) or an Assessor. Runners never shoot. If he is out of sight, one or two fire at the spot where he was last seen (`titheSuppress`, `a.sup`; the aim laser points at that spot, `machAim` in 04f). Never on Easy.
+- **Shears** hold behind the line until at least two shooters have him in view (or he reloads, or stands behind an Assessor), go in together from both sides (`M.wave`), and pull back. `TITHE.REST` is the gap to push in.
+- **Assessors** as a pair take a corner each, so each sees the other's back. **Levies** shell his last known place and back away from a rush.
+- **Liens** that see him tell every squad within 640 (`titheTick`): red light on him, a tone from the drone, one message per mission. Shoot the drone down and they lose him.
+- **Hurt light units** hide behind a heavy. A **broken squad** (60% lost) falls back behind a fabricator, else to friends. Not on Easy.
+- **Smoke** between them: they spread out and hold fire for up to 7 s (`c.linkT` keeps them from searching on their own meanwhile), then look for a way round.
+
+**Test:** `node tests/enemies/tithe-ai.mjs [flat|25d] [part of a name]`, about 20 s for both views.
+
