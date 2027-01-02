@@ -35,7 +35,7 @@ try {
       SAVE.graphics=graphicsPreset(preset);
       SAVE.acc.flash=SAVE.acc.shake=0;
       applyGraphics();
-      const real=window.__statHurt||(window.__statHurt=statHurt); window.HURT=[]; statHurt=(src,hp)=>{HURT.push({src,hp}); real(src,hp);};
+      window.HURT=[]; COMBAT.damage=(p,src,hp,shield=0)=>{ if(hp>0||shield>0) HURT.push({src,hp}); };
       window.__faction='bugs'; startMission(1); G.state='play'; G.intro=null;
       G.aliens.length=0; G.patrols.length=0; G.t=G.time=20;
       const p=G.player, x=p.x, y=p.y, o={};
