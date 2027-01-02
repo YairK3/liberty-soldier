@@ -100,7 +100,7 @@ function sdaHatHit(b, a, kind) {
   if (a.hp <= 0 || kind === 'bounce' || a.colo) { sdaHatLand(b.x - b.vx * 0.02, b.y - b.vy * 0.02); return; }
   h.st = 'stuck'; h.a = a; h.off = angDiff(a.ang, Math.atan2(b.y - a.y, b.x - a.x)); AU.play('slash', 0, a.x, a.y);
 }
-function sdaHatBack(how) { SDA.hat = null; AU.play(how ? 'pickup' : 'equip'); if (!how) msg('Spare hatchet drawn', '#9fd8ff'); }
+function sdaHatBack(how) { SDA.hat = null; AU.play(how ? 'pickup' : 'equip'); }
 
 /* ---------- the Candle's flares: SDA.flares = { x, y, t, a (the enemy it stuck to), off } ---------- */
 const SDA_FLARE_G = { end: sdaFlareEnd, hit: sdaFlareHit, draw: sdaFlareFly, step: sdaFlareStep };
@@ -185,7 +185,7 @@ gearOn('tick', dt => {
   }
   sdaFlares(dt);
   for (let i = SDA.rings.length - 1; i >= 0; i--) if ((SDA.rings[i].t += dt) > 0.7) SDA.rings.splice(i, 1);
-  const cw = !!(carrying() && curWeapon().def.both); if (cw && !SDA.cw) msg('The Docket needs both hands. Drop the load to fire', '#ffd23c'); SDA.cw = cw;
+  const cw = !!(carrying() && curWeapon().def.both); if (cw && !SDA.cw) msg('Needs both hands', '#ffd23c', 'warn'); SDA.cw = cw;
 });
 gearOn('flareLit', (v, x, y) => { for (const f of SDA.flares) { const d = Math.hypot(x - f.x, y - f.y); if (d < SDA_C.flareR) v = Math.max(v, sdaFlareI(f) * Math.min(1, (1 - d / SDA_C.flareR) * 2.5)); } return v; });
 gearOn('lights', (L, E, vis) => {
@@ -301,7 +301,6 @@ gearOn('screen', p => {
   const H = SDA.hold; if (!H || H.t < 0.12) return;
   const c = Math.min(1, H.t / (H.id === 'maul' ? SDA_C.charge : SDA_C.aim)), x = mouse.sx, y = mouse.sy, r = 22; ctx.lineCap = 'round';
   ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(8,12,18,.7)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = c >= 1 ? '#fff4d0' : '#ffb03c'; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * c); ctx.stroke(); ctx.lineCap = 'butt';
-  if (c >= 1) { const t = H.id === 'maul' ? 'RELEASE' : 'THROW'; ctx.font = '800 14px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,12,18,.85)'; ctx.strokeText(t, x, y + r + 13); ctx.fillStyle = '#ffe9b0'; ctx.fillText(t, x, y + r + 13); ctx.textBaseline = 'alphabetic'; }
 });
 GEAR.sets.push('g-sidearms');
 GEAR.sheets.push(() => ['maul', 'hatchet'].includes(meleeId()) || sidearmId() === 'flarepistol' ? ['sda-kit!'] : []);

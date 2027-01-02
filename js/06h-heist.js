@@ -15,7 +15,7 @@
    Nothing here can be lost for good: a plate or the ledger lies where it fell, with a marker, and no squad is sent while you are in the pod. */
 const HEIST = { R: 190, GAP: 44, TURN: 10, TURN_LOUD: 13, RAISE: [9, 7, 5.5, 4.5], COOL: 24, AGAIN: 36, LEAD: 5, MAX: 7, GOLD: '#ffcf5a' };
 const HS_N = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // outward normal of side 0 N, 1 E, 2 S, 3 W
-const HS_COL = ['#7dff8a', '#ffd23c', '#ff9a3a', '#ff4a32'], HS_RGB = ['110,255,140', '255,210,70', '255,150,50', '255,60,40'], HS_WORD = ['QUIET', 'SUSPICIOUS', 'RAISING', 'ALARM'];
+const HS_COL = ['#7dff8a', '#ffd23c', '#ff9a3a', '#ff4a32'], HS_RGB = ['110,255,140', '255,210,70', '255,150,50', '255,60,40'];
 const hsAt = (H, s, u, out = 0) => ({ x: H.x + HS_N[s][0] * (H.R + out) - HS_N[s][1] * u, y: H.y + HS_N[s][1] * (H.R + out) + HS_N[s][0] * u });
 const hsIn = (H, o, m = 0) => Math.max(Math.abs(o.x - H.x), Math.abs(o.y - H.y)) < H.R + m;
 const hsNear = (o, p, r) => d2(o.x, o.y, p.x, p.y) < r * r;
@@ -115,7 +115,7 @@ function hsSet(g, open) {
 /* ---------- mission start ---------- */
 function hsStart(w) {
   hsIcons(); const H = w.heist; if (!HSA.reg) { HSA.reg = true; pl25Shadows('hsFence', 'hsFpost', 'hsCon', 'hsPot', 'hsVault25'); } // 07p loads after this file
-  Object.assign(H, { st: 'plates', got: 0, need: Math.min(G.diffIdx ? 3 : 2, H.routes.length), turned: 0, seenAt: -99, clearT: 0, al: { s: 0, raise: 0, cool: 0, ever: false, n: 0 }, scan: 0, sus: 0, aware: 0, sq: [], next: 0, sent: 0, job: null, seen: false, turnT: 0, siren: 0, warned: false, rover: null, roverT: 0, hints: {}, guards: [], bear: [], posts: [], code: mxCode(4), unlocked: false, head: 'SIDE HATCH', t: 0, endT: 0, flash: 0 });
+  Object.assign(H, { st: 'plates', got: 0, need: Math.min(G.diffIdx ? 3 : 2, H.routes.length), turned: 0, seenAt: -99, clearT: 0, al: { s: 0, raise: 0, cool: 0, ever: false, n: 0 }, scan: 0, sus: 0, aware: 0, sq: [], next: 0, sent: 0, job: null, turnT: 0, siren: 0, warned: false, rover: null, roverT: 0, guards: [], bear: [], posts: [], code: mxCode(4), unlocked: false, head: 'SIDE HATCH', t: 0, endT: 0, flash: 0 });
   Object.assign(H.vault, { open: false, openT: 0, flash: 0, hp: VAULT_HP }); for (const q of H.pots) q.used = false;
   H.L = { x: H.pad.x, y: H.pad.y, out: false, carried: false, cool: 0, car: null, dropped: false, mxName: 'Ledger', held: hsHeld };
   if (G.arcade || G.range) return;
@@ -161,9 +161,8 @@ function hsUpdate(w, dt, alive) {
   }
   // the guard post answers with its own alarm, not with the map's drop calls
   if (hsNear(H, p, 760) && !G.calls.caller) G.calls.ready = Math.max(G.calls.ready, G.time + 0.5);
-  if (!H.seen && alive && hsNear(H, p, 700)) { H.seen = true; msg('Vault compound: gate, side hatch or the patched wall', HEIST.GOLD); storyLine('Varga: "Three ways in. One of them is a door, so nobody will expect it from us."'); }
   if (G.termPanel && G.termPanel.t === H && (!alive || !hsNear(H.con, p, 62))) G.termPanel = null;
-  if (H.unlocked && !H.hatchG.broken) { hsSet(H.hatchG, true); msg('Side hatch open', '#7dff8a'); }
+  if (H.unlocked && !H.hatchG.broken) hsSet(H.hatchG, true);
   hsAlert(H, dt, p, alive);
   hsJob(H, dt, p, alive);
   if (H.vault.open) H.vault.openT = Math.min(1, H.vault.openT + dt * 0.7);
@@ -177,9 +176,8 @@ function hsUpdate(w, dt, alive) {
 }
 function hsTake(H, b) {
   b.plate.got = true; H.got++; AU.play('pickup'); AU.play('ready');
-  if (H.got < H.need) { msg('Key plate ' + H.got + ' of ' + H.need, HEIST.GOLD); if (H.got === 1) grantBonus('napalm2', 2); }
-  else if (H.got === H.need) { msg('All key plates · open the vault', HEIST.GOLD); storyLine('Oath Actual: "That is every plate they carry. Go and turn the locks."'); H.sub = true; }
-  else { G.carried.c += 2; msg('Spare plate: +2 samples', '#7dff8a'); }
+  if (H.got === 1 && H.got < H.need) grantBonus('napalm2', 2);
+  if (H.got > H.need) G.carried.c += 2; // a spare
 }
 /* where the compound stands. Every 0.12 s: how much do its guards know? */
 function hsAlert(H, dt, p, alive) {
@@ -192,74 +190,71 @@ function hsAlert(H, dt, p, alive) {
   if (A.s === 3) {
     if (STL.see > 0 && alive && hsNear(H, p, 1100)) A.cool = HEIST.COOL; else A.cool -= dt;
     if (alive && hsNear(H, p, 900) && (H.next -= dt) <= 0 && A.n < 3 && G.aggroN < 12) { H.next = HEIST.AGAIN * G.diff.wave; A.n++; hsSquad(H, p, Math.atan2(H.y - p.y, H.x - p.x) + (Math.random() < 0.5 ? 1.7 : -1.7), 3); }
-    if (A.cool <= 0) { A.s = 1; H.next = 0; msg('Alarm called off', '#9fd8ff'); AU.play('ready'); for (const a of H.guards) if (a.hp > 0 && a.aggro && !a.los) { a.aggro = a.spotted = false; a.sus = 0; } }
+    if (A.cool <= 0) { A.s = 1; H.next = 0; AU.play('ready'); for (const a of H.guards) if (a.hp > 0 && a.aggro && !a.los) { a.aggro = a.spotted = false; a.sus = 0; } }
     return;
   }
   if (H.aware) {
     const T = HEIST.RAISE[clamp(G.diffIdx, 0, 3)];
-    H.clearT = 0; if (A.s < 2) { A.s = 2; if (A.raise <= 0) A.raise = T; if (H.t - H.seenAt > 8) { msg('You were seen: stop them before the alarm', '#ff9a3a'); AU.play('machinecall'); } H.seenAt = H.t; }
+    H.clearT = 0; if (A.s < 2) { A.s = 2; if (A.raise <= 0) A.raise = T; if (H.t - H.seenAt > 8) AU.play('machinecall'); H.seenAt = H.t; }
     const b = A.raise; A.raise -= dt; if (Math.ceil(b) !== Math.ceil(A.raise)) AU.play('beep', 1);
-    if (A.raise <= 0) { A.s = 3; A.cool = HEIST.COOL; A.ever = true; H.next = 0; msg('ALARM: squads on the way', '#ff4a32'); AU.play('alarm'); G.shake = Math.max(G.shake, 4);
+    if (A.raise <= 0) { A.s = 3; A.cool = HEIST.COOL; A.ever = true; H.next = 0; AU.play('alarm'); G.shake = Math.max(G.shake, 4);
       for (const a of H.guards) if (a.hp > 0) { a.aggro = a.spotted = true; a.alertT = 0.8; a.lastX = p.x; a.lastY = p.y; a.unseen = 0; } }
     return;
   }
-  if (A.s === 2) { if ((H.clearT += dt) < 1.5) return; msg('Nobody left to raise it', '#7dff8a'); A.s = 1; }
+  if (A.s === 2) { if ((H.clearT += dt) < 1.5) return; A.s = 1; }
   A.raise = Math.min(HEIST.RAISE[clamp(G.diffIdx, 0, 3)], A.raise + dt * 0.4);
   A.s = H.sus > 0.3 ? 1 : 0;
 }
 function hsSquad(H, p, ang, n, push = 1) {
   const a = wrapAng(ang), N = Math.max(3, Math.round((n + Math.min(3, lvlScale(G.level) * 0.25)) * (0.55 + 0.6 * G.diff.group)));
-  H.sq.push({ a, t: HEIST.LEAD, n: N, push, T: HEIST.LEAD }); msg('Hunters from the ' + exDirName(a), '#ff9a3a'); AU.play('beep', 1);
+  H.sq.push({ a, t: HEIST.LEAD, n: N, push, T: HEIST.LEAD }); AU.play('beep', 1);
 }
 /* what E does here, for the prompt, the key and the test bot */
 function hsUse(H, p) {
   if (!hsFoot(p) || G.termPanel || G.result != null || H.job || H.st === 'done' || !H.al) return null;
-  if (H.st === 'run' && (H.L.carried || !H.L.car)) for (const q of H.pots) if (!q.used && hsNear(q, p, 48)) return { k: 'smoke', o: q, label: 'POP THE SMOKE' };
-  if (H.L.carried && H.rover && roverAlive(H.rover) && H.rover.deploy <= 0 && hsNear(H.rover, p, ROVER.board)) return { k: 'car', o: H.rover, label: 'LOAD UP AND DRIVE' };
-  if (hsNear(H.winch, p, 52)) return H.frontG.broken ? { k: 'drop', o: H.winch, label: 'DROP THE GATE' } : { k: 'lift', o: H.winch, label: 'CRANK THE GATE UP' };
+  if (H.st === 'run' && (H.L.carried || !H.L.car)) for (const q of H.pots) if (!q.used && hsNear(q, p, 48)) return { k: 'smoke', o: q };
+  if (H.L.carried && H.rover && roverAlive(H.rover) && H.rover.deploy <= 0 && hsNear(H.rover, p, ROVER.board)) return { k: 'car', o: H.rover };
+  if (hsNear(H.winch, p, 52)) return H.frontG.broken ? { k: 'drop', o: H.winch } : { k: 'lift', o: H.winch };
   if (!H.hatchG.broken) {
-    if (hsIn(H, p)) { if (hsNear(H.hatchG, p, 74)) return { k: 'lever', o: H.hatchG, label: 'PULL THE HATCH LEVER' }; }
-    else if (hsNear(H.con, p, 48)) return { k: 'code', o: H.con, label: 'HATCH CODE' };
+    if (hsIn(H, p)) { if (hsNear(H.hatchG, p, 74)) return { k: 'lever', o: H.hatchG }; }
+    else if (hsNear(H.con, p, 48)) return { k: 'code', o: H.con };
   }
-  if (H.st === 'grab' && hsNear(H.L, p, 46) && !carrying()) return { k: 'take', o: H.L, label: 'LIFT THE LEDGER' };
-  if (H.st === 'plates' && hsNear(H.pad, p, 46)) return H.got >= H.need ? { k: 'turn', o: H.pad, label: 'TURN THE LOCKS' } : { k: 'no', o: H.pad, label: 'NEEDS ' + (H.need - H.got) + ' KEY PLATE' + (H.need - H.got > 1 ? 'S' : '') };
+  if (H.st === 'grab' && hsNear(H.L, p, 46) && !carrying()) return { k: 'take', o: H.L };
+  if (H.st === 'plates' && hsNear(H.pad, p, 46)) return H.got >= H.need ? { k: 'turn', o: H.pad } : { k: 'no', o: H.pad };
   return null;
 }
 function hsInteract(w, p) {
   const H = w.heist, u = hsUse(H, p); if (!u) return false;
-  if (u.k === 'no') { msg('Locked: ' + H.got + ' of ' + H.need + ' key plates', HEIST.GOLD); AU.play('err'); }
+  if (u.k === 'no') { msg(H.need - H.got > 1 ? 'Needs ' + (H.need - H.got) + ' more keys' : 'Needs 1 more key', HEIST.GOLD, 'warn'); AU.play('err'); }
   else if (u.k === 'code') return mxPanel(H);
-  else if (u.k === 'lever') { hsSet(H.hatchG, true); msg('Side hatch open', '#7dff8a'); }
-  else if (u.k === 'drop') { hsSet(H.frontG, false); const n = H.guards.concat(G.aliens).filter((a, i, l) => a.hp > 0 && a.aggro && hsIn(H, a) && l.indexOf(a) === i).length; msg(!hsIn(H, p, 12) && n ? 'Gate down: ' + n + ' shut in behind you' : 'Gate down', '#7dff8a'); }
-  else if (u.k === 'lift') { H.job = { k: 'lift', o: H.winch, t: 0, T: 4.5, name: 'CRANKING' }; AU.play('empmount', 0, p.x, p.y); }
-  else if (u.k === 'turn') { H.job = { k: 'turn', o: H.pad, t: H.turned, T: HEIST.TURN * H.need, name: 'TURNING THE LOCKS' }; AU.play('empmount', 0, p.x, p.y); msg('Stay close while the locks turn', HEIST.GOLD); }
+  else if (u.k === 'lever') hsSet(H.hatchG, true);
+  else if (u.k === 'drop') hsSet(H.frontG, false);
+  else if (u.k === 'lift') { H.job = { k: 'lift', o: H.winch, t: 0, T: 4.5 }; AU.play('empmount', 0, p.x, p.y); }
+  else if (u.k === 'turn') { H.job = { k: 'turn', o: H.pad, t: H.turned, T: HEIST.TURN * H.need }; AU.play('empmount', 0, p.x, p.y); }
   else if (u.k === 'take') { H.L.carried = true; AU.play('pickup'); hsGrab(w, H, p); }
   else if (u.k === 'smoke') hsSmoke(H, u.o);
-  else if (u.k === 'car') { const c = u.o; if (!reachableSeat(p.x, p.y, c)) { msg('Boarding blocked. Approach the rover from another side.'); return true; } H.L.carried = false; H.L.car = c; boardRover(p, c); }
+  else if (u.k === 'car') { const c = u.o; if (!reachableSeat(p.x, p.y, c)) { msg('Board from another side', '#ffb21e', 'warn'); return true; } H.L.carried = false; H.L.car = c; boardRover(p, c); }
   return true;
 }
 function hsJob(H, dt, p, alive) {
   const J = H.job; if (!J) return;
-  if (!alive || !hsFoot(p) || !hsNear(J.o, p, J.k === 'turn' ? 135 : 66)) { H.job = null; if (alive) msg(J.k === 'turn' ? 'Too far from the vault: the locks wait' : 'Too far away: work stopped', '#ff9a6a'); return; }
+  if (!alive || !hsFoot(p) || !hsNear(J.o, p, J.k === 'turn' ? 135 : 66)) { H.job = null; return; }
   const k = J.k === 'turn' && H.al.s === 3 ? HEIST.TURN / HEIST.TURN_LOUD : 1, b = J.t; J.t += dt * k;
-  if (J.k === 'turn') { H.turned = J.t; if (Math.floor(b / HEIST.TURN) !== Math.floor(J.t / HEIST.TURN) && J.t < J.T) hsClank(H, Math.floor(J.t / HEIST.TURN)); }
+  if (J.k === 'turn') { H.turned = J.t; if (Math.floor(b / HEIST.TURN) !== Math.floor(J.t / HEIST.TURN) && J.t < J.T) hsClank(H); }
   if ((b * 1.5 | 0) !== (J.t * 1.5 | 0)) AU.play('acclip', 0, J.o.x, J.o.y);
   if (J.t < J.T) return; H.job = null;
-  if (J.k === 'lift') { hsSet(H.frontG, true); msg('Gate up', '#7dff8a'); return; }
-  H.st = 'grab'; H.vault.open = true; H.L.out = true; H.sub = false; AU.play('doors', 0, H.x, H.y); AU.play('podopen', 0, H.x, H.y); addLight(H.pad.x, H.pad.y, 260, '255,207,90', 0.8, 1);
-  msg('Vault open. Lifting the ledger drops the front gate', HEIST.GOLD); grantBonus('napalm2', 2);
-  if (!H.al.ever) { G.carried.c += 3; H.ghost = true; msg('Not one alarm: +3 samples', '#7dff8a'); }
-  storyLine(H.hatchG.broken || H.weak.broken ? 'Varga: "Gate goes down the second you touch it. You have another hole. Use it."' : 'Varga: "Gate goes down the second you touch it. Make yourself a second way out first."');
+  if (J.k === 'lift') { hsSet(H.frontG, true); return; }
+  H.st = 'grab'; H.vault.open = true; H.L.out = true; AU.play('doors', 0, H.x, H.y); AU.play('podopen', 0, H.x, H.y); addLight(H.pad.x, H.pad.y, 260, '255,207,90', 0.8, 1);
+  grantBonus('napalm2', 2);
+  if (!H.al.ever) { G.carried.c += 3; H.ghost = true; }
 }
-function hsClank(H, n) { // a lock gives: whoever walks the yard comes for a look
-  AU.play('ram', 1, H.pad.x, H.pad.y); G.shake = Math.max(G.shake, 3); burst(H.pad.x, H.pad.y, 8, HEIST.GOLD, 90, 0.4, 2); let heard = 0;
-  for (const a of H.guards) if (a.hp > 0 && !a.aggro && hsNear(a, H.pad, 250)) { investigate(a, H.pad.x, H.pad.y); a.sus = Math.max(a.sus || 0, 0.45); heard++; }
-  msg('Lock ' + n + ' of ' + H.need + (heard ? ' · they heard that, step out of sight' : ' open'), heard ? '#ffd23c' : '#7dff8a');
+function hsClank(H) { // a lock gives: whoever walks the yard comes for a look
+  AU.play('ram', 1, H.pad.x, H.pad.y); G.shake = Math.max(G.shake, 3); burst(H.pad.x, H.pad.y, 8, HEIST.GOLD, 90, 0.4, 2);
+  for (const a of H.guards) if (a.hp > 0 && !a.aggro && hsNear(a, H.pad, 250)) { investigate(a, H.pad.x, H.pad.y); a.sus = Math.max(a.sus || 0, 0.45); }
 }
 function hsSmoke(H, q) {
   q.used = true; G.smokes.push({ x: q.x, y: q.y, r: 0, R: 210, life: 17, max: 17 }); AU.play('smoke', 0, q.x, q.y); AU.play('gas', 0, q.x, q.y); burst(q.x, q.y, 16, '#ff8a5a', 150, 0.5, 3);
-  let n = 0; for (const a of G.aliens) if (a.hp > 0 && a.aggro && hsNear(a, q, 800) && !a.big) { a.los = false; a.losT = 0.5; a.spotted = true; a.unseen = Math.max(a.unseen || 0, 4.2); a.lastX = q.x; a.lastY = q.y; n++; }
-  msg(n ? 'Smoke up: get out of their sight' : 'Smoke up', '#dfe8f0');
+  for (const a of G.aliens) if (a.hp > 0 && a.aggro && hsNear(a, q, 800) && !a.big) { a.los = false; a.losT = 0.5; a.spotted = true; a.unseen = Math.max(a.unseen || 0, 4.2); a.lastX = q.x; a.lastY = q.y; }
 }
 function hsLedger(w, H, dt, p, alive) {
   const L = H.L; if (!L.out) return; if (L.cool) L.cool = Math.max(0, L.cool - dt);
@@ -268,14 +263,13 @@ function hsLedger(w, H, dt, p, alive) {
     if (p.car !== L.car) { L.car = null; if (alive && hsFoot(p)) { L.carried = true; L.x = p.x; L.y = p.y; } else Object.assign(L, missionSpot(w, L.x, L.y), { dropped: true }); }
   } else if (L.carried) { L.x = p.x; L.y = p.y; if (!alive) { L.carried = false; L.dropped = true; Object.assign(L, missionSpot(w, p.x, p.y)); } }
   else if (H.st === 'run' && alive && hsFoot(p) && p.diveT <= 0 && p.ragT <= 0 && !L.cool && hsNear(L, p, 28) && !carrying()) {
-    L.carried = true; L.dropped = false; AU.play('pickup'); msg('Ledger recovered', HEIST.GOLD);
+    L.carried = true; L.dropped = false; AU.play('pickup');
   }
   if ((L.carried || L.car) && H.st === 'run' && alive && hsNear(L, w.extract, 105)) hsFinish(w, H);
 }
 function hsGrab(w, H, p) {
   H.st = 'run'; H.runT = 0; H.sent = 0; H.next = 4; H.al.s = 3; H.flash = 1.2; G.shake = Math.max(G.shake, 9); G.stop = Math.max(G.stop, 0.05);
   AU.play('alarm'); AU.play('bigboom', 0, H.x, H.y); hsSet(H.frontG, false);
-  msg('LOCKDOWN: carry the ledger to the pad', '#ff4a32'); storyLine('Oath Actual: "Every engine they own just turned to face you. Dustjack dropping outside the wall. Go."');
   for (const a of H.guards) if (a.hp > 0) { a.aggro = a.spotted = true; a.alertT = 0.8; a.lastX = p.x; a.lastY = p.y; a.unseen = 0; }
   H.roverT = 2.5;
 }
@@ -289,42 +283,50 @@ function hsRun(w, H, dt, p, alive) {
 }
 function hsFinish(w, H) {
   const L = H.L; L.carried = false; L.car = null; L.gone = true; H.st = 'done'; H.sq.length = 0; H.job = null; H.al.s = 0;
-  grantBonus('nuke', 1); msg('Ledger aboard the pad locker', '#7dff8a'); AU.play('sting'); burst(L.x, L.y, 24, HEIST.GOLD, 180, 0.8, 3);
-  storyLine('Varga: "Nine hundred worlds and what each one owed. Now we know who they think they own."'); checkObjectives();
+  grantBonus('nuke', 1); AU.play('sting'); burst(L.x, L.y, 24, HEIST.GOLD, 180, 0.8, 3);
+  checkObjectives();
 }
 
 /* ---------- text ---------- */
 function hsIcons() {
   if (typeof OBJ_ICON === 'undefined' || OBJ_ICON.heist) return;
   OBJ_ICON.heist = '<path d="M9 5h28a3 3 0 0 1 3 3v32a3 3 0 0 1-3 3H9z"/><path class="h" d="M15 12h18v4H15zM15 20h12v3H15z"/><path class="h" d="M29 26a5 5 0 1 1-1 9v5h-3v-6a5 5 0 0 1 4-8z"/>';
-  OBJ_ICON.heistal = '<path d="M4 44V16h8v5h6v-5h12v5h6v-5h8v28H30V32a6 6 0 0 0-12 0v12z"/><path class="h" d="M20 4h8l2 9H18z"/>';
 }
-function hsNow(H) {
-  if (H.st === 'plates') return H.job ? (H.al.s === 3 ? 'Locks turning, slowed by the alarm' : 'Locks turning · stay close') : H.got >= H.need ? (hsIn(H, G.player) ? 'Turn the plates at the vault · E' : 'Get into the compound') : 'Take plates from the bearers';
-  if (H.st === 'grab') return H.hatchG.broken || H.weak.broken ? 'Lift the ledger · E, then run' : 'Open a second way out, or crank the gate after';
-  if (H.L.car) return 'Drive it to the pad'; if (!H.L.carried) return 'Pick the ledger up again';
-  return hsIn(H, G.player, 6) ? (H.hatchG.broken || H.weak.broken ? 'Out by the ' + (H.hatchG.broken ? 'hatch' : 'broken wall') : 'Crank the gate or pull the hatch lever · E') : 'Carry it to the pad';
+/* the one thing to do now: [order, count, where]; the objective row and the marker both read it */
+function hsStep(w, H) {
+  const p = G.player, L = H.L, J = H.job, inn = hsIn(H, p, 4), turn = J && J.k === 'turn', lift = J && J.k === 'lift';
+  const doors = [[H.frontG, H.gap, 0], [H.hatchG, H.hatch, 0], [H.weak, H.crack, H.cu]].filter(q => q[0].broken).map(q => hsAt(H, q[1], q[2], inn ? 60 : -50)), door = alertNearest(doors); // the ways through the walls: the spot past each one, so nobody is led to stand in a gateway
+  const gate = ['OPEN THE GATE', lift ? dkSec(J.T - J.t) : '', H.winch], enter = () => door ? ['ENTER THE COMPOUND', '', door, doors] : gate;
+  if (H.st === 'plates' || H.st === 'grab') {
+    if (H.al.s === 2) { const b = H.guards.filter(a => a.hp > 0 && a.aggro); if (b.length) return ['KILL THE GUARDS', dkSec(H.al.raise), alertNearest(b), b]; } // before they raise the alarm
+    if (H.st === 'grab') return inn ? ['TAKE THE LEDGER', '', L] : enter();
+    if (H.got < H.need) { const left = H.bear.map(q => q.plate).filter(q => !q.got), out = left.filter(q => q.out), go = out.length ? out : left; return [out.length ? 'PICK UP THE KEY' : 'KILL THE KEY CARRIER', H.got + '/' + H.need, alertNearest(go), go]; } // a dropped key first
+    if (turn) return ['STAY AT THE VAULT', dkSec(J.T - J.t), H.pad];
+    return inn ? ['OPEN THE VAULT', '', H.pad] : enter();
+  }
+  if (L.car) return ['DRIVE TO EXTRACTION', '', w.extract];
+  if (L.carried) return !inn ? ['RUN TO EXTRACTION', '', w.extract] : door ? ['GET OUT', '', door, doors] : lift ? gate : ['OPEN THE HATCH', '', H.hatchG];
+  return hsIn(H, L, 4) && !inn ? enter() : ['PICK UP THE LEDGER', '', L];
 }
 function hsCards(w, card) {
-  const H = w.heist; if (!H.al) return ''; if (H.st === 'done') return card('o ok', 'BLACK LEDGER', '✔');
-  let h = card('o' + (H.st === 'run' ? ' act' : ''), 'BLACK LEDGER', H.st === 'plates' && !H.job ? Math.min(H.got, H.need) + '/' + H.need + ' plates' : H.job && H.job.k === 'turn' ? Math.ceil(H.job.T - H.job.t) + ' s' : H.st === 'run' ? Math.round(Math.hypot(H.L.x - w.extract.x, H.L.y - w.extract.y) / 10) + ' m' : 'OPEN', hsNow(H), H.job && H.job.k === 'turn' ? H.job.t / H.job.T : null);
-  const A = H.al; if (H.st !== 'run' && (A.s > 0 || hsNear(H, G.player, 800)))
-    h += card('o sub' + (A.s >= 2 ? ' act' : ''), 'VAULT GUARD', A.s === 2 ? 'ALARM IN ' + Math.ceil(A.raise) : HS_WORD[A.s], ['They have not noticed you', 'Somebody is looking', H.aware + ' saw you · drop them first', 'Out of sight: off in ' + Math.ceil(Math.max(0, A.cool)) + ' s'][A.s], A.s === 0 ? null : A.s === 1 ? clamp(H.sus, 0, 1) : A.s === 2 ? A.raise / HEIST.RAISE[clamp(G.diffIdx, 0, 3)] : A.cool / HEIST.COOL);
-  return h;
+  const H = w.heist; if (!H.al) return ''; if (H.st === 'done') return card('o ok', H.row = 'STEAL THE LEDGER', '✔');
+  const [t, n] = hsStep(w, H); return card(H.al.s > 1 || H.job || H.st === 'run' ? 'o act' : 'o', H.row = t, n);
 }
-function hsPoints(w, out) {
-  const H = w.heist; if (!H.al || G.phase !== 'obj' || H.st === 'done') return; const L = H.L;
-  for (const b of H.bear) if (!b.plate.got && (H.got < H.need || b.plate.out)) out.push([b.plate.x, b.plate.y, HEIST.GOLD, b.plate.out ? 'KEY PLATE' : 'BEARER ' + b.id, H.got < H.need ? 1 : 3, 'heistkey']);
-  if (H.st !== 'run') out.push([H.x, H.y, HS_COL[H.al.s], 'VAULT', H.got >= H.need ? 1 : 2, 'heist']);
-  else { if (!L.carried && !L.car) out.push([L.x, L.y, HEIST.GOLD, 'LEDGER', 1, 'heist']);
-    if (H.rover && roverAlive(H.rover) && G.player.car !== H.rover) out.push([H.rover.x, H.rover.y, '#4fc3ff', 'DUSTJACK', 2, 'heistcar']); else if (!H.rover) out.push([H.lz.x, H.lz.y, '#4fc3ff', 'DUSTJACK', 2, 'heistcar']);
-    for (const q of H.pots) if (!q.used) out.push([q.x, q.y, '#dfe8f0', 'SMOKE', 3, 'heistpot']); }
+function hsPoints(w, out) { // 3 = go here now
+  const H = w.heist; if (!H.al || G.phase !== 'obj' || H.st === 'done') return; const L = H.L, at = hsStep(w, H)[2]; let shown = false;
+  const put = (o, x, y, col, name, pr, tag) => { if (o === at) shown = true; out.push([x, y, col, name, o === at ? 3 : pr, tag]); };
+  for (const b of H.bear) if (!b.plate.got && (H.got < H.need || b.plate.out)) put(b.plate, b.plate.x, b.plate.y, HEIST.GOLD, b.plate.out ? 'KEY' : 'KEY CARRIER', 1, 'heistkey');
+  if (H.st !== 'run') put(H.pad, H.pad.x, H.pad.y, HS_COL[H.al.s], 'VAULT', 2, 'heist');
+  else if (!L.carried && !L.car) put(L, L.x, L.y, HEIST.GOLD, 'LEDGER', 2, 'heist');
+  if (H.st === 'run') { const c = H.rover ? roverAlive(H.rover) && G.player.car !== H.rover ? H.rover : null : H.lz; if (c) out.push([c.x, c.y, '#4fc3ff', 'ROVER', 2, 'heistcar']); }
+  if (at && !shown) out.push([at.x, at.y, HEIST.GOLD, at === w.extract ? 'EXTRACTION' : H.guards.includes(at) ? 'GUARD' : at === L ? 'LEDGER' : 'WAY IN', 3, 'heistway']);
 }
-function hsMini(w, c, k, pulse, ox = 0, oy = 0) {
+function hsNext(w) { const H = w.heist; if (!H.al || H.st === 'done') return null; const q = hsStep(w, H); return mxGo(q, q[2] === H.pad ? 'vault' : 'heist', q[2] === w.extract ? 'extract' : 'heist'); }
+function hsMini(w, c, k, pulse, ox = 0, oy = 0, big) {
   const H = w.heist; if (!H.al) return; c.save(); const P = o => [ox + o.x * k, oy + o.y * k], col = HS_COL[H.st === 'done' ? 0 : H.al.s];
   const [x, y] = P(H), r = H.R * k; c.fillStyle = 'rgba(20,22,26,.55)'; c.fillRect(x - r, y - r, r * 2, r * 2); c.lineWidth = 1.6; c.strokeStyle = col;
   for (const g of H.gates) { if (g.broken) continue; c.strokeStyle = g.k === 'wall' ? col : g.k === 'crack' ? '#c8a878' : '#f4f0e4'; const a = P(g.blocks[0]), b = P(g.blocks[g.blocks.length - 1]); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
-  if (H.st === 'plates' && H.got < H.need) for (const b of H.bear) if (!b.plate.out) { c.strokeStyle = 'rgba(255,207,90,.35)'; c.lineWidth = 1; c.setLineDash([2, 3]); c.beginPath(); for (const q of b.pt.route) c.lineTo(...P(q)); c.stroke(); c.setLineDash([]); }
+  if (big && H.st === 'plates' && H.got < H.need) for (const b of H.bear) if (!b.plate.out) { c.strokeStyle = 'rgba(255,207,90,.35)'; c.lineWidth = 1; c.setLineDash([2, 3]); c.beginPath(); for (const q of b.pt.route) c.lineTo(...P(q)); c.stroke(); c.setLineDash([]); }
   for (const q of H.sq) { const p = G.player, X = ox + (p.x + Math.cos(q.a) * 520) * k, Y = oy + (p.y + Math.sin(q.a) * 520) * k; if (pulse < 0.3) continue; c.save(); c.translate(X, Y); c.rotate(q.a + Math.PI); c.fillStyle = '#ff9a3a'; c.beginPath(); c.moveTo(9, 0); c.lineTo(-4, -5); c.lineTo(-4, 5); c.fill(); c.restore(); }
   c.restore();
 }
@@ -441,32 +443,21 @@ function hsLights(w, L, E) {
   if (H.flash > 0) L(H.x, H.y, 700, '255,90,60', H.flash * 0.6);
   if (H.L.out && !H.L.gone) L(H.L.x, H.L.y, 110, '255,207,90', 0.5);
 }
-/* labels and warnings, readable at night and in fog */
+/* the key over its carrier, the E key, progress bars, arrows toward a coming squad: readable at night and in fog. What to do stands in the objective row */
 function hsMarks(w) {
   const H = w.heist, p = G.player, t = G.t; if (!H.al || G.result != null || H.st === 'done' && !H.sq.length) return;
-  const at = (o, h) => [w2sx(o.x), V25.on ? w2sy(o.y, groundZ(o.x, o.y) + h) : w2sy(o.y, 0) - h * DK.LZ * SCALE], say = (o, h, txt, col, px = 13) => { const [x, y] = at(o, h); dkText(txt, x, y, px, col); };
+  const at = (o, h) => [w2sx(o.x), V25.on ? w2sy(o.y, groundZ(o.x, o.y) + h) : w2sy(o.y, 0) - h * DK.LZ * SCALE];
   ctx.save();
   for (const b of H.bear) if (!b.plate.out && b.a && b.a.hp > 0 && hsNear(b.a, p, 900)) { // the plate shows over whoever carries it
-    const [x, y] = at(b.a, 74), k = SCALE * 1.15; ctx.save(); ctx.translate(x, y + Math.sin(t * 3) * 2); ctx.scale(k, k); dkLamp(0, 0, 20, '255,207,90', 0.5); ctx.translate(0, 3); dkPut(hsBake(w.pal).plate); ctx.restore(); if (hsNear(b.a, p, 420)) say(b.a, 92, 'LEDGER BEARER', HEIST.GOLD, 12);
+    const [x, y] = at(b.a, 74), k = SCALE * 1.15; ctx.save(); ctx.translate(x, y + Math.sin(t * 3) * 2); ctx.scale(k, k); dkLamp(0, 0, 20, '255,207,90', 0.5); ctx.translate(0, 3); dkPut(hsBake(w.pal).plate); ctx.restore();
   }
-  for (const b of H.bear) if (b.plate.out && !b.plate.got && hsNear(b.plate, p, 500)) say(b.plate, 30, 'KEY PLATE', HEIST.GOLD);
   const u = hsUse(H, p), alive = !p.dead && p.dropT <= 0;
-  if (alive && !G.termPanel && H.st !== 'done') {
-    const lab = (o, h, k, txt, col) => { if (u && u.k && k.includes(u.k)) say(o, h, usePrompt() + ' ' + u.label, '#fff', 15); else if (txt && hsNear(o, p, 260)) say(o, h, txt, col, 12); };
-    lab(H.pad, 88, ['turn', 'no'], H.st === 'plates' ? 'VAULT' : null, HEIST.GOLD); lab(H.winch, 96, ['drop', 'lift'], 'GATE WINCH', '#d8dde2');
-    if (!H.hatchG.broken) lab(hsIn(H, p) ? H.hatchG : H.con, 74, ['code', 'lever'], 'SIDE HATCH', '#d8dde2');
-    if (!H.weak.broken && hsNear(H.weak, p, 260)) say(H.weak, 66, 'PATCHED WALL · BLAST IT', '#ffb070', 12);
-    if (H.st === 'run') for (const q of H.pots) if (!q.used) lab(q, 44, u && u.o === q ? ['smoke'] : [], 'SMOKE BARRELS', '#dfe8f0');
-    if (u && u.k === 'car') say(u.o, 70, usePrompt() + ' ' + u.label, '#fff', 15); if (H.L.out && !H.L.carried && !H.L.car && hsNear(H.L, p, 400)) say(H.L, 34, 'THE LEDGER', HEIST.GOLD);
-  }
-  if (H.job) { const [x, y] = at(H.job.o, 104); dkText(H.job.name, x, y, 14, '#fff'); dkBar(x, y + 8, 92, H.job.t / H.job.T, HEIST.GOLD); }
-  if (H.al.s === 2 && H.st !== 'run') { const k = 0.75 + 0.25 * Math.sin(t * 12); ctx.globalAlpha = k; dkText('ALARM IN ' + H.al.raise.toFixed(1), VW / 2, 128, 24, '#ff9a3a'); ctx.globalAlpha = 1; }
-  if (H.L.car && p.car) say(p, 60, 'LEDGER ABOARD', HEIST.GOLD, 12);
+  if (u && u.k !== 'car' && !G.termPanel) { const [x, y] = at(u.o, u.k === 'smoke' ? 44 : u.k === 'take' ? 34 : 88); dkText(usePrompt(), x, y, 18, '#ffd23c'); } // the rover has its own prompt
+  if (H.job) { const [x, y] = at(H.job.o, 104); dkBar(x, y + 8, 92, H.job.t / H.job.T, HEIST.GOLD); }
   if (alive) for (const q of H.sq) { // chevrons on the ground where a squad comes from
     const ca = Math.cos(q.a), sa = Math.sin(q.a);
     for (let i = 0; i < 3; i++) { const f = (t * 1.1 + i / 3) % 1, r = 235 - f * 90, al = Math.sin(f * Math.PI), pt = (rr, o) => { const x = p.x + ca * rr - sa * o, y = p.y + sa * rr + ca * o; return [w2sx(x), w2sy(y, groundZ(p.x, p.y))]; }, a = pt(r + 18, -22), b = pt(r, 0), c = pt(r + 18, 22);
       for (const [col, lw] of [['rgba(12,10,8,' + 0.7 * al + ')', 10], ['rgba(255,150,60,' + al + ')', 5]]) { ctx.strokeStyle = col; ctx.lineWidth = lw * Math.max(0.8, SCALE); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.stroke(); } }
-    dkText('HUNTERS · ' + Math.max(1, Math.ceil(q.t)), w2sx(p.x + ca * 255), w2sy(p.y + sa * 255, groundZ(p.x, p.y)), 14, '#ff9a3a');
   }
   ctx.restore();
 }
@@ -506,11 +497,11 @@ mxAdd({
   busy: w => !!w.heist.al && (w.heist.st === 'run' || w.heist.st === 'grab' || w.heist.al.s > 1 || !!w.heist.job || hsNear(w.heist, G.player, 420)),
   done: w => w.heist.st === 'done', done3: w => Math.min(1, w.heist.got / (w.heist.need || 3)) + (w.heist.st === 'run' || w.heist.st === 'grab' ? 1 : 0),
   win: w => { const H = w.heist; H.st = 'done'; H.got = H.need; Object.assign(H.L, { carried: false, car: null, gone: true, out: true }); H.job = null; H.sq.length = 0; H.al.s = 0; H.vault.open = true; for (const b of H.bear) b.plate.got = true; },
-  cards: hsCards, points: hsPoints, draw: hsDraw, marks: hsMarks, lights: hsLights, bot: hsBot,
+  cards: hsCards, points: hsPoints, next: hsNext, draw: hsDraw, marks: hsMarks, lights: hsLights, bot: hsBot,
   sheets: (w, L) => L.push('prop-vault', 'mech-rover', 'mech-rgun', 'mech-driver', 'mech-wheel'),
   short: w => { const H = w.heist; return 'LEDGER ' + (H.st === 'done' ? '✓' : H.st === 'plates' ? Math.min(H.got, H.need) + '/' + H.need + ' PLATES' : H.st === 'run' ? 'TO THE PAD' : 'VAULT OPEN'); },
   stat: w => ['Key plates', (w.heist.got || 0) + ' / ' + (w.heist.need || 3)],
   brief: (w, objRow) => { hsIcons(); return objRow('o', 'heist', 'Rob the vault', 'Take the key plates from the ledger bearers · Rob the vault, quietly or not · Outrun the hunters to the pad'); },
-  icon: (cls, text) => /BLACK LEDGER/.test(text) ? 'heist' : /VAULT GUARD/.test(text) ? 'heistal' : null,
-  mini: (w, c, k, pulse) => hsMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, label, pulse) => hsMini(w, c, k, pulse, ox, oy),
+  icon: (cls, text) => text === G.world.heist.row ? 'heist' : null,
+  mini: (w, c, k, pulse) => hsMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, pulse) => hsMini(w, c, k, pulse, ox, oy, true),
 });

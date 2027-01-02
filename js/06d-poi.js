@@ -1,12 +1,12 @@
 /* ===================== points of interest (added 2026-12-10) =====================
    Side sites (which mission has which: SITE_PLAN in 06h-sites.js; only the radar tower is on every map) (w.pois, placed by genPoi at the end of genWorld with its own RNG, so the seeded layout never
    shifts). Each is a faint "?" on the minimap and tactical map until you come within POI_SEE (or the radar tower is online),
-   then it gets its own glyph there and a compass mark until it is cleared.
+   then it gets its own glyph there until it is cleared.
    'battery'  Old gun battery: 3 shells lie around it; carry them to the gun one at a time (like the black box, carrying()).
               Fully loaded, it grants the Battery Salvo stratagem (bonus, SALVO): throw the beacon and the gun itself turns and
               shells the spot.
    'mast'     Radar tower: on every map, placed first RADAR_NEAR from the landing zone and known from the drop (map glyph with a pulse,
-              compass and edge marker via objPoints kind 'radar', briefing tile radarBrief). E starts it, then stay within MAST_HOLD
+              mark via objPoints kind 'radar', briefing tile radarBrief). E starts it, then stay within MAST_HOLD
               while it spins up (bugs come). Online: every bug shows on the maps for RADAR_SWEEP s (G.radarT), and every site, cache and
               sample shows on the maps (G.poiScan), and it decodes the strongbox lock.
    'vault'    Warden strongbox: sealed. A blast (grenade, strike) breaks the door, or type its code at the door once a mast is
@@ -15,7 +15,7 @@
    Hooks: genWorld (genPoi), objStart (poiStart), carrying (poiCarried), objInteract (poiInteract), updateObjectives (updatePoi),
    drawObjectives (drawPoi), objLights (poiLights), mapMarks in 09c; explode (poiBlast) in
    04-entities; triggerCallinRaw / strikeShape (kind 'battery') and the drop message in 05-callins; drawPlayer (held shell) in
-   09-render; found sites on the compass (navGather, 09c-markers), ocIcon (poiIconKey), HUD cards (poiCard) and the result rows (poiRows) in 10-hud. */
+   09-render; found sites on the maps (mapMarks, 09c-maps), ocIcon (poiIconKey), the objective row (poiCard) and the result rows (poiRows) in 10-hud. */
 const RADAR_NEAR = [520, 1000], RADAR_SWEEP = 30; // the radar tower stands this far from the landing zone; online, it shows every bug for RADAR_SWEEP s
 const POI_SEE = 520, MAST_T = 14, MAST_HOLD = 190, WRECK_T = 5, VAULT_HP = 220, SHELLS = 3;
 const POI_DEF = {
@@ -89,16 +89,16 @@ function poiStart(w) {
     Object.assign(q, { found: q.k === 'mast', done: false, flash: 0 }); // the radar tower is on the map from the drop
     if (q.k === 'battery') { q.loaded = 0; q.touched = false; q.aim = q.ang; q.aimTo = q.ang; q.kick = 0; q.salvo = []; }
     if (q.k === 'mast') { q.on = false; q.prog = 0; q.wave = 0; }
-    if (q.k === 'vault') { q.hp = VAULT_HP; q.open = false; q.unlocked = false; q.openT = 0; q.head = 'STRONGBOX LOCK'; q.poi = true; q.code = ''; for (let i = 0; i < 6; i++) q.code += 'UDLR'[(Math.random() * 4) | 0]; }
+    if (q.k === 'vault') { q.hp = VAULT_HP; q.open = false; q.unlocked = false; q.openT = 0; q.poi = true; q.code = ''; for (let i = 0; i < 6; i++) q.code += 'UDLR'[(Math.random() * 4) | 0]; }
     if (q.k === 'wreck') { q.on = false; q.prog = 0; }
   }
 }
 function poiLeft(w) { return (w.pois || []).filter(q => !q.done).length; }
 function poiFind(q, near) {
   if (q.found) return; q.found = true;
-  if (near) { msg('Site found: ' + POI_DEF[q.k].name, POI_DEF[q.k].col); AU.play('sitefound'); }
+  if (near) AU.play('sitefound');
 }
-function poiClear(q, text) { q.done = true; G.poiDone = (G.poiDone || 0) + 1; msg(text, POI_DEF[q.k].col); AU.play('sting'); }
+function poiClear(q) { q.done = true; G.poiDone = (G.poiDone || 0) + 1; AU.play('sting'); }
 /* the shell the soldier is carrying, or null (06b carrying()) */
 function poiCarried() {
   const P = G.world.pois; if (!P) return null;
@@ -110,11 +110,11 @@ function poiInteract(p) {
   const P = G.world.pois; if (!P) return false;
   for (const q of P) {
     const dd = d2(p.x, p.y, q.x, q.y);
-    if (q.k === 'mast' && !q.done && !q.on && dd < 64 * 64) { q.on = true; poiFind(q); msg('Radar tower spinning up: stay close', POI_DEF.mast.col); AU.play('mastup', 0, q.x, q.y); poiWave(q, 1); return true; }
-    if (q.k === 'wreck' && !q.done && !q.on && dd < 70 * 70) { q.on = true; poiFind(q); msg('Searching the wreck: stay close', POI_DEF.wreck.col); AU.play('search', 0); poiWave(q, 0.6); return true; }
+    if (q.k === 'mast' && !q.done && !q.on && dd < 64 * 64) { q.on = true; poiFind(q); AU.play('mastup', 0, q.x, q.y); poiWave(q, 1); return true; }
+    if (q.k === 'wreck' && !q.done && !q.on && dd < 70 * 70) { q.on = true; poiFind(q); AU.play('search', 0); poiWave(q, 0.6); return true; }
     if (q.k === 'vault' && !q.open && dd < 82 * 82) {
       if (G.poiScan) { G.termPanel = { t: q, input: '', err: 0 }; AU.play('keyin', 0); }
-      else { msg('Sealed. Blast it open, or get the code from the radar tower', POI_DEF.vault.col); AU.play('err'); }
+      else { msg('Locked: use explosives', POI_DEF.vault.col, 'warn'); AU.play('err'); }
       return true;
     }
   }
@@ -140,7 +140,7 @@ function updatePoi(dt, alive) {
         if (b < 0.5 && q.prog >= 0.5) poiWave(q, 0.8);
         if (q.prog >= 1) {
           q.on = false; G.poiScan = true; G.radarT = RADAR_SWEEP; for (const o of P) poiFind(o);
-          poiClear(q, 'Radar online: sites, caches and samples marked, bugs shown for ' + RADAR_SWEEP + ' s');
+          poiClear(q);
         }
       }
     } else if (q.k === 'wreck' && q.on && !q.done) {
@@ -150,7 +150,7 @@ function updatePoi(dt, alive) {
           q.on = false; G.carried.c += 2;
           replenish(p, 0.75);
           p.stims = Math.min(maxStims(), p.stims + 1);
-          AU.play('supply'); poiClear(q, 'Courier salvaged · ammo, medical kit, +2 samples');
+          AU.play('supply'); poiClear(q);
         }
       }
     } else if (q.k === 'vault' && !q.open) {
@@ -180,12 +180,11 @@ function poiBattery(q, dt, p, alive) {
       if (d2(p.x, p.y, q.x, q.y) < 74 * 74) {
         s.carried = false; s.loaded = true; s.x = q.x; s.y = q.y; q.loaded++; q.flash = 0.3;
         AU.play('breech', 0, q.x, q.y);
-        if (q.loaded >= SHELLS) { poiClear(q, 'Battery loaded: Battery Salvo ready'); grantBonus('salvo', 2); }
-        else msg('Shell loaded (' + q.loaded + '/' + SHELLS + ')', POI_DEF.battery.col);
+        if (q.loaded >= SHELLS) { poiClear(q); grantBonus('salvo', 2); }
       }
     } else if (alive && !p.mech && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !s.cool && d2(p.x, p.y, s.x, s.y) < 26 * 26) {
       s.carried = true; poiFind(q);
-      msg('Shell: carry it to the gun (E drops)', POI_DEF.battery.col); AU.play('corelift');
+      AU.play('corelift');
       if (!q.touched) { q.touched = true; poiWave(q, 0.7); }
     }
   }
@@ -197,7 +196,7 @@ function poiOpenVault(q, blast) {
   G.world.samples.push({ x: fx - sa * 14, y: fy + ca * 14, rare: true, taken: false }, { x: fx + sa * 14, y: fy - ca * 14, rare: false, taken: false }, { x: fx + ca * 14, y: fy + sa * 14, rare: false, taken: false });
   const p = G.player; p.nades = Math.max(p.nades, maxNades()); p.stims = Math.max(p.stims, maxStims());
   burst(fx, fy, 18, '#e0b8ff', 150, 0.7, 3); AU.play(blast ? 'podopen' : 'doors', 0, q.x, q.y);
-  poiClear(q, 'Strongbox open: samples, grenades and stims');
+  poiClear(q);
 }
 /* blasts break the strongbox door (from explode) */
 function poiBlast(x, y, r, dmg) {
@@ -218,17 +217,16 @@ function poiSalvo(b) {
     G.strikes.push({ x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r, r: SALVO_R, dmg: SALVO_DMG, t: ft + fl, warn: true });
     if (bat) bat.salvo.push(ft);
   }
-  msg('Battery firing!', POI_DEF.battery.col);
 }
 
 /* ---------- HUD ---------- */
 function poiCard(card) {
   const P = G.world.pois; if (!P) return '';
   let h = '';
-  const s = poiCarried(); if (s) { const q = P.find(o => o.shells && o.shells.includes(s)); h += card('y poi act', 'GUN BATTERY', q.loaded + '/' + SHELLS, 'Carry the shell to the gun'); }
+  const s = poiCarried(); if (s) { const q = P.find(o => o.shells && o.shells.includes(s)); h += card('y poi act', 'LOAD THE BATTERY GUN', q.loaded + '/' + SHELLS); }
   for (const q of P) {
-    if (q.k === 'mast' && q.on && !q.done) h += card('b poi act', 'RADAR TOWER', Math.floor(q.prog * 100) + '%', d2(G.player.x, G.player.y, q.x, q.y) < MAST_HOLD * MAST_HOLD ? 'Stay near the tower' : 'Get back to the tower', q.prog);
-    if (q.k === 'wreck' && q.on && !q.done) h += card('g poi act', 'DOWNED COURIER', Math.floor(q.prog * 100) + '%', 'Stay near the wreck', q.prog);
+    if (q.k === 'mast' && q.on && !q.done) h += card('b poi act', d2(G.player.x, G.player.y, q.x, q.y) < MAST_HOLD * MAST_HOLD ? 'HOLD THE RADAR' : 'RETURN TO THE RADAR', Math.floor(q.prog * 100) + '%', '', q.prog);
+    if (q.k === 'wreck' && q.on && !q.done) h += card('g poi act', 'STAY AT THE WRECK', Math.floor(q.prog * 100) + '%', '', q.prog);
   }
   return h;
 }

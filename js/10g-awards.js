@@ -5,7 +5,7 @@
    (sanitised in 01-core; null = a save from before this file: awardsInit fills the counters from what the save proves and marks
    the tiers they reach as earned WITHOUT pay).
    During a mission the hooks add to AW.run (awTick / awKill, one line each at the event); awardsAfterMission (endMission) and
-   awardsQuit (quitPenalty) bank it. A tier reached mid-mission shows a banner; its pay arrives when the mission is banked.
+   awardsQuit (quitPenalty) bank it. Nothing shows during play: tiers and their pay come with the results.
    A counter is either a key of SAVE.aw.n or a function in AW_FN that reads another part of the save.
    For other screens: awardsAfterMission(win) → G.awards, awardsNext(n), awTierCount(), awTitle(), rankInsignia(rank, prestige, size),
    rankBand(rank), vetStars(xp). View: Systems → COMMENDATIONS (awardsHtml / awardsBind); rank panel: awRankHtml. Styles: awards.css. */
@@ -134,7 +134,7 @@ const AW_LIST = [
 ].map(a => ({ id: a[0], cat: a[1], name: a[2], key: a[3], goals: a[4], text: a[5], title: a[6] || null, r: a[7] || 0, icon: a[8] || a[0], nopay: !!a[9] }));
 const AW_BY = Object.fromEntries(AW_LIST.map(d => [d.id, d]));
 const AW_TIERS = AW_LIST.length * 3;
-const AW = { run: {}, at: {}, told: {}, toastT: 0, toasts: 0, cur: null }; // run = this mission's counts, at = the run count at which a counter's next tier lands
+const AW = { run: {}, cur: null }; // run = this mission's counts, cur = the commendation picked on the ship
 
 const awFresh = () => ({ n: {}, t: {}, s: [], title: '', rec: {} });
 /* a save without SAVE.aw: fill in what it can prove. Everything already reached counts as earned but pays nothing. */
@@ -163,22 +163,12 @@ const awTier = id => (SAVE.aw && SAVE.aw.t[id]) || 0;
 function awTierCount() { let n = 0; for (const d of AW_LIST) n += awTier(d.id); return n; }
 /* from startMission: a new mission starts counting at zero */
 function awardsStart() {
-  awardsInit(); AW.run = {}; AW.at = {}; AW.told = {}; AW.toasts = 0; AW.toastT = -99; G.awards = null;
-  for (const d of AW_LIST) { const t = awTier(d.id); if (t < 3 && !AW_FN[d.key]) AW.at[d.key] = Math.max(1, d.goals[t] - awRaw(d.key)); }
+  awardsInit(); AW.run = {}; G.awards = null;
 }
 /* one event: called from the game code at the moment it happens */
 function awTick(key, n = 1) {
   if (!awOn()) return;
-  const v = AW.run[key] = (AW.run[key] || 0) + n;
-  if (v >= AW.at[key]) awToast(key);
-}
-function awToast(key) { // rare on purpose: two per mission at most, a tier once; the rest wait for the results
-  AW.at[key] = Infinity;
-  if (AW.toasts >= 2 || G.time - AW.toastT < 20 || G.state !== 'play') return;
-  const d = AW_LIST.find(x => x.key === key); if (!d) return;
-  AW.toasts++; AW.toastT = G.time;
-  const t = awTier(d.id), w = awPay(d, t); // paid when the mission is banked; anything about the mission itself outranks it (10h-alerts)
-  moment({ k: 'award', rank: 1.5, icon: awIcon(d, t + 1), label: 'Commendation earned', title: d.name + ' ' + AW_NUM[t], sub: awText(d, t), life: 3.4, gains: w.c ? ['+' + w.c + ' sample' + (w.c > 1 ? 's' : '') + (w.r ? ' · +' + w.r + ' rare' : '')] : null }); AU.play('sting');
+  AW.run[key] = (AW.run[key] || 0) + n;
 }
 /* every enemy that dies (from damageAlien, before the primary's own bookkeeping clears G.attB) */
 function awKill(a, kind, weak, quiet) {

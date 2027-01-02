@@ -49,7 +49,7 @@ function sdDrumCv(g) { // one drum lying on its side, leaking
 function sdDrawDrum(o, D) {
   if (PL25.shade) return; const p = G.player;
   if (o.carried) { ctx.save(); const x = p.x - Math.cos(p.ang) * 15, y = p.y - Math.sin(p.ang) * 15; if (V25.on) { v25Up(ctx, x, y, groundZ(x, y)); ctx.translate(0, -26 * V25.KZ); } else { ctx.translate(x, y); ctx.rotate(p.ang + Math.PI / 2); } ctx.drawImage(siteCv('drum', 48, sdDrumCv), -22, -22, 44, 44); ctx.restore(); return; }
-  sdUp('drum', 48, sdDrumCv, o.x, o.y, 1.15); if (o.set || !sdLive(D)) return; const pu = 0.5 + 0.5 * Math.sin(G.t * 4); siteRing(o.x, o.y, 24 + pu * 4, 'rgba(255,170,90,' + (0.4 + 0.4 * pu) + ')', 2); if (siteSee(o, 360)) siteText(siteSee(o, 46) ? usePrompt() + ' PICK UP' : 'LEAKING DRUM', o.x, o.y, 24, 34, SD.col.depot);
+  sdUp('drum', 48, sdDrumCv, o.x, o.y, 1.15); if (o.set || !sdLive(D)) return; const pu = 0.5 + 0.5 * Math.sin(G.t * 4); siteRing(o.x, o.y, 24 + pu * 4, 'rgba(255,170,90,' + (0.4 + 0.4 * pu) + ')', 2); if (siteSee(o, 46)) siteText(usePrompt() + ' PICK UP', o.x, o.y, 24, 34, SD.col.depot);
 }
 function depotDraw(w, vis) {
   sdReg(); const D = w.depot, T = D.trail, o = D.drum;
@@ -65,7 +65,6 @@ function depotAir(w, vis) { // black smoke over the ruin for the rest of the mis
 function depotMarks(w) {
   const D = w.depot; if (!sdLive(D) || !D.lit && D.heat < 0 || D.st === 'won') return; const x = w2sx(D.x), y = w2sy(D.y, groundZ(D.x, D.y)), R = SD.DEPOT_R * SCALE, hot = D.heat >= 0, a = hot ? 0.55 + 0.35 * Math.sin(G.t * 14) : 0.4;
   ctx.save(); ctx.strokeStyle = 'rgba(255,80,50,' + a + ')'; ctx.fillStyle = 'rgba(255,60,40,' + a * 0.16 + ')'; ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.ellipse(x, y, R, R * V25.KY, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
-  if (hot) evLabel('BLAST IN ' + Math.ceil(D.heat), D.x, D.y, 110, '#ff8a5a');
 }
 function depotLights(w, L, E) { const D = w.depot; if (D.lit && !D.blown) for (const i of [D.lo, D.hi]) { const q = D.trail[i]; if (q) { L(q.x, q.y, 150, '255,150,60', 0.7); E(q.x, siteUp(q.x, q.y, 10), 22, '255,160,70', 1); } } if (D.heat >= 0 && !D.blown) L(D.x, D.y, 340, '255,110,40', 0.7); else if (D.st === 'won') L(D.x, D.y, 260, '255,120,50', 0.35 + 0.08 * Math.sin(G.t * 9)); else L(D.x, D.y, 150, '255,190,110', 0.25); }
 
@@ -101,7 +100,6 @@ function hoardDraw(w, vis) {
   ctx.restore(); evRing(H.x, H.y, SD.HOARD_R, H.took && H.s < 35 ? '#ff5a3a' : SD.col.hoard, H.took ? 0.5 : 0.3, H.took ? Math.max(0, H.s) / 100 : null);
   for (const q of H.loot) if (!q.taken) v25Put(sdDrawLoot, q, H);
 }
-function hoardMarks(w) { const H = w.hoard; if (sdLive(H) && sdSee(H.x, H.y, 100)) { if (H.took && H.s < 35 && Math.sin(G.t * 16) > -0.3) evLabel('GET OUT', H.x, H.y - SD.HOARD_R, 30, '#ff6a4a'); else if (!H.took) evLabel('HOARD', H.x, H.y - SD.HOARD_R, 24, SD.col.hoard); } }
 function hoardLights(w, L, E) { const H = w.hoard; if (sdLive(H)) { L(H.x, H.y, 210, '255,205,110', 0.4); for (const q of H.loot) if (!q.taken) E(q.x, siteUp(q.x, q.y, 9), 8, q.k === 'r' ? '255,120,230' : '255,205,110', 0.6); } }
 
 /* ---------- bounty ---------- */
@@ -112,7 +110,7 @@ function bountyDraw(w, vis) {
 }
 function bountyMarks(w) {
   const B = w.bounty, a = B.a; if (B.st !== 'here' || !a || a.hp <= 0) return; const h = 40 + a.r * 2, x = w2sx(a.x), y = w2sy(a.y, V25.on ? groundZ(a.x, a.y) + h : 0) - (V25.on ? 0 : h * 0.55 * SCALE); if (x < 0 || y < 0 || x > VW || y > VH) return; const W = 92, f = clamp(a.hp / a.max, 0, 1);
-  ctx.save(); ctx.textAlign = 'center'; ctx.font = '800 15px "Barlow Condensed", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,8,10,.8)'; ctx.fillStyle = '#ffd0c8'; ctx.strokeText(B.who.toUpperCase(), x, y - 7); ctx.fillText(B.who.toUpperCase(), x, y - 7);
+  ctx.save();
   ctx.fillStyle = 'rgba(8,8,10,.75)'; ctx.fillRect(x - W / 2 - 1, y - 1, W + 2, 7); const g = ctx.createLinearGradient(x - W / 2, 0, x + W / 2, 0); g.addColorStop(0, '#ff3b2a'); g.addColorStop(1, '#ff9a5a'); ctx.fillStyle = g; ctx.fillRect(x - W / 2, y, W * f, 5);
   ctx.fillStyle = '#fff'; for (let i = B.round; i < 2; i++) ctx.fillRect(x - W / 2 + W * (i ? 0.3 : 0.64), y - 2, 2, 9); ctx.restore(); // where it will break off
 }
@@ -126,7 +124,7 @@ function sdDrawMast(o, T) {
   const ty = sdMastTop(o), rgb = live ? '120,255,160' : o.flash > 0 ? '255,90,60' : cur ? '255,240,160' : '143,220,255', beat = (G.t * 1.7) % 4; // the lamps blink one after the other: count them
   for (let i = 0; i < o.n; i++) { const x = o.x + (i - (o.n - 1) / 2) * 15, y = ty - 22, on = live || cur || (beat > i * 0.55 && beat < 2.9); ctx.fillStyle = 'rgba(8,12,16,.85)'; ctx.beginPath(); ctx.arc(x, y, 5.6, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(' + rgb + ',' + (on ? 1 : 0.22) + ')'; ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill(); if (on) siteLampAt(x, y, rgb, 14, 0.7); }
   if (live) siteLampAt(o.x, ty, '143,220,255', 26 + 6 * Math.sin(G.t * 17 + o.n), 0.8);
-  if (!live && siteSee(o, 330)) siteText(cur ? 'TUNING' : siteSee(o, 58) ? usePrompt() + ' TUNE' : 'MAST ' + o.n, o.x, o.y, 44, 140, SD.col.triangle);
+  if (!live && !cur && siteSee(o, 58)) siteText(usePrompt() + ' TUNE', o.x, o.y, 44, 140, SD.col.triangle);
 }
 function triDraw(w, vis) {
   sdReg(); const T = w.triangle, m = T.m; if (!vis(T.x, T.y, 420)) return;
@@ -153,7 +151,7 @@ function capDraw(w, vis) {
 function capSky(w, vis) { const K = w.captives, d = K.ship; if (!d || !vis(K.sx, K.sy, 1500)) return; if (V25.on && pl25Ok('ti-ship')) { pl25Hook(ti25Ship, d); return; } const s = dropShip(d); paintShip(d, s, Math.atan2(d.dy, d.dx), 1); }
 function capMarks(w) {
   const K = w.captives; if (!sdLive(K) || !K.men) return; const c = K.men.find(q => !q.out); if (!c || !sdSee(c.x, c.y, 40)) return; const n = capGuards(K);
-  evLabel(n ? 'PRISONERS' : K.st === 'march' ? (K.men.some(q => !q.out && sdNear(q, 60)) ? usePrompt() + ' CUT THE CHAIN' : 'CUT THE CHAIN') : 'PRISONERS', c.x, c.y, 66, SD.col.captives);
+  if (!n && K.st === 'march' && K.men.some(q => !q.out && sdNear(q, 60))) evLabel(usePrompt() + ' CUT THE CHAIN', c.x, c.y, 66, SD.col.captives);
   if (n && K.st === 'march') for (const a of K.pt.members) if (a.hp > 0) { const x = w2sx(a.x), y = w2sy(a.y, V25.on ? groundZ(a.x, a.y) + 62 : 0) - (V25.on ? 0 : 26 * SCALE); ctx.fillStyle = 'rgba(8,8,10,.7)'; ctx.beginPath(); ctx.moveTo(x - 7, y - 11); ctx.lineTo(x + 7, y - 11); ctx.lineTo(x, y); ctx.fill(); ctx.fillStyle = '#ff6a4a'; ctx.beginPath(); ctx.moveTo(x - 5, y - 10); ctx.lineTo(x + 5, y - 10); ctx.lineTo(x, y - 2); ctx.fill(); }
 }
 function capLights(w, L, E) { const K = w.captives; if (!K.men || !sdLive(K)) return; const h = capAt(K, K.s - 40); L(h.x, h.y, 170, '255,190,130', 0.4); if (K.ship) L(K.sx, K.sy, 230, '255,90,60', 0.5); }
@@ -168,10 +166,8 @@ function choirDraw(w, vis) {
   evRing(C.x, C.y, SD.HEAR, C.hear ? '#9dff9a' : SD.col.choir, C.hear ? 0.85 : 0.75, C.rec);
 }
 function choirAir(w, vis) { const C = w.choir; if (!C.wave || !vis(C.wx, C.wy, 950)) return; const k = C.wave / 1.6; ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) siteRing(C.wx, C.wy, Math.max(1, k * 950 - i * 40), 'rgba(190,120,255,' + 0.6 * (1 - k) / (i + 1) + ')', 7 - i * 2); ctx.restore(); }
-function choirMarks(w) {
-  const C = w.choir, p = G.player; if (C.st !== 'sing' || !C.a) return; if (sdSee(C.x, C.y, 60)) evLabel('SINGER', C.x, C.y, 96, SD.col.choir);
-  if (p.dead || p.dropT > 0 || !(C.hear || C.see > 0.02)) return; const x = w2sx(p.x), y = w2sy(p.y, V25.on ? groundZ(p.x, p.y) + 74 : 0) - (V25.on ? 0 : 34 * SCALE), s = C.see;
-  if (s > 0.02) { ctx.fillStyle = 'rgba(8,10,14,.75)'; ctx.fillRect(x - 27, y - 3, 54, 8); ctx.fillStyle = s > 0.35 ? '#ff5a3a' : '#ffc85a'; ctx.fillRect(x - 26, y - 2, 52 * s, 6); sdLabelAt(s > 0.35 ? 'HIDE' : 'SEEN', x, y - 9, '#ffc0a8'); }
-  else { ctx.fillStyle = '#ff4a3a'; if (Math.sin(G.t * 6) > 0) { ctx.beginPath(); ctx.arc(x - 25, y - 4, 4, 0, TAU); ctx.fill(); } sdLabelAt('REC ' + Math.floor(C.rec * 100) + '%', x + 6, y, '#e9d8ff'); }
+function choirMarks(w) { // a bar over him: how close it is to noticing
+  const C = w.choir, p = G.player; if (C.st !== 'sing' || !C.a) return;
+  if (p.dead || p.dropT > 0 || C.see <= 0.02) return; const x = w2sx(p.x), y = w2sy(p.y, V25.on ? groundZ(p.x, p.y) + 74 : 0) - (V25.on ? 0 : 34 * SCALE), s = C.see;
+  ctx.fillStyle = 'rgba(8,10,14,.75)'; ctx.fillRect(x - 27, y - 3, 54, 8); ctx.fillStyle = s > 0.35 ? '#ff5a3a' : '#ffc85a'; ctx.fillRect(x - 26, y - 2, 52 * s, 6);
 }
-function sdLabelAt(t, x, y, col) { ctx.save(); ctx.textAlign = 'center'; ctx.font = '800 14px "Barlow Condensed", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,10,14,.8)'; ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y); ctx.restore(); }

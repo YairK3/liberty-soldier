@@ -251,8 +251,7 @@ function wormWound(B, a, dealt) {
   B.brk[k] = (B.brk[k] || 0) + dealt; if (B.brk[k] < B.max * WORM.plate) return;
   B.broke[k] = true; B.brkN++; a.flash = 0.2;
   burst(a.x, a.y, 14, '#6a4026', 260, 0.8, 4); ichor(a.x, a.y, 0, -1, 10, '#d8901e', 260); addLight(a.x, a.y, 160, '255,150,60', 0.25, 0.8); AU.play('fracture', 0, a.x, a.y); AU.play('crit', 0, a.x, a.y); G.shake = Math.max(G.shake, 5);
-  const m = B.brkN % WORM.plateN; msg('Plate cracked · ' + (m || WORM.plateN) + '/' + WORM.plateN, '#ffb45a');
-  if (!m) B.brkOwed = true;
+  if (!(B.brkN % WORM.plateN)) B.brkOwed = true;
 }
 /* how open a joint is, 0..1 (coloGlow): a wave of light runs down the body; over 0.55 is a weak spot */
 function wormGlow(B, k) {

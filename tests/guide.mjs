@@ -1,4 +1,4 @@
-// First-time guidance, played with real key presses: first launch -> training -> mission 1, field tips, menu pointers.
+// First-time guidance, played with real key presses: first launch -> training -> mission 1, menu pointers.
 //   node tests/guide.mjs [pictures-dir]
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -18,13 +18,19 @@ async function train(page, view) {
   await page.evaluate(async () => { for (let i = 0; i < 400 && typeof dropWaiting === 'function' && dropWaiting(G.world, 0.05); i++) await new Promise(r => setTimeout(r, 50)); });
   for (let i = 0; i < 20 && await page.evaluate(() => G.player.dropT > 0 || !!G.intro); i++) await step(page, 30);
   assert.equal(await step(page, 30), 'move');
+  const words = await page.evaluate(() => { // one short line per thing to do: no titles, notes or pages
+    const q = G.tut, keep = { i: q.i, got: q.got, crate: q.crate }, out = [], el = document.createElement('div');
+    TUT_STEPS.forEach((s, i) => s.parts.forEach((_, j) => { q.i = i; q.got = s.parts.map((_, k) => k < j); el.innerHTML = tutHtml(); const l = el.querySelector('.tut-l'); l.querySelectorAll('kbd, .code').forEach(e => e.remove()); out.push(l.textContent.replace('+', '').trim()); }));
+    Object.assign(q, keep); return out;
+  });
+  assert.ok(words.length >= 12 && words.every(t => t && t.split(/\s+/).length <= 4), view + ': short lines only: ' + words.join(' | '));
   await k.down('d'); await k.down('Shift'); await step(page, 70); await k.up('Shift'); await step(page, 5); await k.press('c'); await k.up('d');
   assert.ok(await until(page, 'move', () => step(page, 15)), view + ': move');
   assert.ok(await until(page, 'shoot', async i => {
     if (await page.evaluate(() => G.tut.got[0])) { if (!(i % 3)) await k.press('r'); await step(page, 30); return; }
     await aim(page, () => G.tut.targets.find(a => a.hp > 0)); await step(page, 6); await page.mouse.down(); await step(page, 40); await page.mouse.up();
   }), view + ': shoot');
-  assert.ok(await until(page, 'nade', async () => { await aim(page, () => G.tut.targets.find(a => a.hp > 0)); await step(page, 6); await k.press('g'); await step(page, 130); }), view + ': grenade');
+  assert.ok(await until(page, 'nade', async () => { await aim(page, () => G.tut.hole); await step(page, 6); await k.press('g'); await step(page, 130); }), view + ': a grenade seals the practice hole');
   await shot(page, view + '-strat');
   assert.ok(await until(page, 'strat', async () => {
     await k.down(' '); await step(page, 3);
@@ -32,24 +38,23 @@ async function train(page, view) {
     await k.up(' '); await aim(page, () => G.tut.mark); await step(page, 6); await page.mouse.down(); await step(page, 3); await page.mouse.up(); await step(page, 200);
   }), view + ': stratagem');
   await k.press('f'); await step(page, 20);
+  await shot(page, view + '-marker');
   assert.ok(await until(page, 'patch', async () => { // walk to the crate
     const d = await page.evaluate(() => ({ x: G.tut.crate.x - G.player.x, y: G.tut.crate.y - G.player.y })), hold = [];
     if (Math.abs(d.x) > 14) hold.push(d.x > 0 ? 'd' : 'a'); if (Math.abs(d.y) > 14) hold.push(d.y > 0 ? 's' : 'w');
     for (const q of hold) await k.down(q); await step(page, 12); for (const q of hold) await k.up(q); await k.press('e');
-  }, 60), view + ': stim and crate');
-  await k.down('Alt');
-  assert.ok(await until(page, 'sneak', async () => {
+  }, 60), view + ': stim, marker and crate');
+  assert.ok(await until(page, 'melee', async () => {
     const d = await page.evaluate(() => { const a = G.tut.targets[0]; return a ? { x: a.x - G.player.x, y: a.y - G.player.y } : { x: 0, y: 0 }; }), hold = [];
     if (Math.abs(d.x) > 10) hold.push(d.x > 0 ? 'd' : 'a'); if (Math.abs(d.y) > 10) hold.push(d.y > 0 ? 's' : 'w');
     await aim(page, () => G.tut.targets[0]); for (const q of hold) await k.down(q); await step(page, 12); for (const q of hold) await k.up(q);
     if (Math.hypot(d.x, d.y) < 46) await k.press('v');
-  }, 80), view + ': silent kill');
-  await k.up('Alt');
-  await shot(page, view + '-brief');
-  await k.press('Enter');
-  assert.equal(await step(page, 3), 'none', view + ': the last page starts the mission');
-  const o = await page.evaluate(() => ({ s: G.state, k: G.kills, c: G.clock < 1, d: SAVE.tutDone, t: Object.keys(SAVE.hints.seen).sort().join() }));
-  assert.deepEqual(o, { s: 'play', k: 0, c: true, d: true, t: 'knife,stim,strat' }, view + ': a fresh mission, and what was practised is not explained again');
+  }, 80), view + ': melee');
+  await shot(page, view + '-map');
+  await k.down('Tab'); assert.equal(await step(page, 40), 'map', view + ': the map stays up while Tab is held'); await k.up('Tab');
+  assert.equal(await step(page, 45), 'none', view + ': the map is the last step, then the mission starts');
+  const o = await page.evaluate(() => ({ s: G.state, k: G.kills, c: G.clock < 1, d: SAVE.tutDone, n: !G.world.nests.some(n => n.tut || n.dead) }));
+  assert.deepEqual(o, { s: 'play', k: 0, c: true, d: true, n: true }, view + ': a fresh mission, nothing left over from practice');
 }
 
 try {
@@ -57,21 +62,7 @@ try {
     const page = await fx.open(q); await page.evaluate(() => { localStorage.clear(); }); await page.reload();
     await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
     await train(page, view); console.log('Training played through, ' + view);
-    if (view === 'top') { // tips in the live mission: shown once, gone when you do it, quiet in a fight
-      await page.evaluate(() => { G.hz = null; G.player.inv = 1e9; });
-      const r = await page.evaluate(() => {
-        const o = {}, run = n => { for (let i = 0; i < n; i++) { hintTick(1 / 30); } }, p = G.player, cur = () => HT.cur && HT.cur.id;
-        G.intro = null; p.dropT = 0; G.clock = 5; HT.gap = 0; run(60); o.start = cur();
-        keys.Tab = true; run(40); keys.Tab = false; o.gone = !HT.cur && !!SAVE.hints.seen.start; run(30); o.quiet = !HT.cur;
-        p.hp = 100; p.weapons[0].ammo = p.weapons[0].mags = 0; G.aggroN = 12; run(90); o.empty = cur(); o.text = document.getElementById('hint').textContent;
-        p.cur = 2; run(40); o.okEmpty = !HT.cur; p.cur = 0; p.weapons[0].ammo = 30; p.weapons[0].mags = 5;
-        G.aggroN = 9; G.carried.c = 2; run(400); o.busy = !HT.cur || HT.cur.save === 1; G.aggroN = 0; HT.cur && hintHide(true); HT.gap = 0; run(30); o.calm = cur();
-        hintHide(true); SAVE.hints.on = false; const c = spawnAlien('hunter', p.x + 90, p.y, false, true); c.emerge = 0; run(400); o.off = !HT.cur; SAVE.hints.on = true; run(30); o.foe = cur();
-        return o;
-      });
-      assert.equal(r.start, 'start'); assert.ok(r.gone && r.quiet, 'doing it clears the tip and leaves a pause'); assert.equal(r.empty, 'empty'); assert.match(r.text, /3 draws your sidearm/); assert.ok(r.okEmpty);
-      assert.ok(r.busy, 'a calm tip waits for the fight to end'); assert.equal(r.calm, 'samples'); assert.ok(r.off, 'the switch'); assert.equal(r.foe, 'e-hunter');
-      await shot(page, 'tip');
+    if (view === 'top') {
       // pointers in the ship's terminals: after the first win, once each, never for a veteran
       const m = await page.evaluate(() => {
         const o = {}; G.state = 'menu'; document.getElementById('hud').classList.add('hidden'); Object.assign(SAVE, { wins: 1, best: 3, level: 3, samples: { c: 9, r: 1 } }); warState().p[0] = 100; startMission(3); G.state = 'menu'; showStart(); setBriefTab('mission');
@@ -84,18 +75,19 @@ try {
       });
       assert.deepEqual([m.a, m.b, m.tab, m.c, m.loadout, m.weaponry, m.war], ['m-won', 'm-bank', 'ship', 'm-ship', 'm-squad', 'm-armory', 'm-war']);
       assert.ok(m.av && m.cv && m.loadoutv && m.weaponryv && m.warv, 'pointers stay on screen ' + JSON.stringify(m)); assert.ok(m.none && m.vet, 'once each, and not for veterans');
-      console.log('Field tips and menu pointers');
+      console.log('Menu pointers');
     }
     else { // practice can't kill you, targets come back when you wander off, and a skip starts a clean mission
       const r = await page.evaluate(() => {
         const o = {}, run = n => { for (let i = 0; i < n; i++) simulationStep(); };
         G.state = 'menu'; G.wantTut = true; deploy(); G.intro = null; G.player.dropT = 0; run(60); killPlayer(); o.alive = !G.player.dead && G.clock === 0;
         tutGo(1); run(5); const a = G.tut.targets[0]; a.x += 2000; for (const q of G.tut.targets.slice(1)) q.hp = 0; run(5); o.back = G.tut.targets.length === 3 && G.tut.targets.every(q => q.hp > 0 && Math.hypot(q.x - G.player.x, q.y - G.player.y) < 400);
-        G.kills = 6; G.uses.walker = 2; G.cd.sentry = 60; G.strikes.push({ t: 3 }); updateHUD(1 / 60); document.getElementById('tutSkip').click();
+        G.kills = 6; G.uses.walker = 2; G.cd.sentry = 60; G.strikes.push({ t: 3 });
+        o.steps = 0; while (G.tut && o.steps < 20) { o.steps++; input.onDown('Enter', {}); simulationStep(); }
         o.skip = !G.tut && G.kills === 0 && !G.uses.walker && !G.cd.sentry && !G.strikes.length && G.state === 'play' && SAVE.tutDone;
         return o;
       });
-      assert.deepEqual(r, { alive: true, back: true, skip: true }); console.log('Practice is safe, targets come back, skip starts clean');
+      assert.deepEqual(r, { alive: true, back: true, steps: 6, skip: true }); console.log('Practice is safe, targets come back, Enter skips through, and the mission starts clean');
     }
     await page.close();
   }

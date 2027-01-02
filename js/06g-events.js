@@ -8,12 +8,12 @@
      CAMP_PLAN[n].events   optional ids in order of taste; the director leans on them but may still pick another one
      a mission module may have a hook busy(w): true during its own active defence, so no event starts then and a running one waits
 
-   An event: evtAdd({ id, name, col, icon, fac?, min?, can?(w), pick(e, w), begin(e, w), step(e, dt, w), over?(e, how, w), sheets?: [p25 sheets],
-     sub(e), prog?(e), points?(e, out), use?(e, p), kill?(e, a), solid?(e), draw?(e, vis), air?(e, vis), tail?(e, dt) after the end, bullet?, blast?, jam?, marks?(e), mini?(e, c, k, pulse), lights?(e, L, E) }).
+   An event: evtAdd({ id, col, icon, fac?, min?, can?(w), pick(e, w), begin(e, w), step(e, dt, w), over?(e, how, w), sheets?: [p25 sheets],
+     card(e) -> [order in capitals, count or seconds left (left out = e.t)] for the TAB list, prog?(e), points?(e, out), use?(e, p), kill?(e, a), solid?(e), draw?(e, vis), air?(e, vis), tail?(e, dt) after the end, bullet?, blast?, jam?, marks?(e), mini?(e, c, k, pulse), lights?(e, L, E) }).
    pick() finds free ground at run time and fills e; false = not here, try another event. e.t counts down (the time limit) and calls
    over(e, 'late') at 0. evtEnd('won' | 'lost' | 'late' | 'off') closes it: 'off' = the mission moved on (extraction, the end). Everything an event
-   left standing is dropped once nobody can see it. Nothing is saved. */
-const EV = { def: {}, w: null, live: null, order: [], slots: 0, done: 0, wait: 0, tick: 0, rest: [], hist: [], hold: false, note: null, reg: false };
+   left standing is dropped once nobody can see it. Nothing is saved. No event says its name or explains itself: you hear it (evtCall), see it, and its marker shows where. */
+const EV = { def: {}, w: null, live: null, order: [], slots: 0, done: 0, wait: 0, tick: 0, rest: [], hist: [], hold: false, reg: false };
 const EVT_FIRST = [75, 170], EVT_GAP = [110, 200], EVT_SPARE = 210; // seconds before the first, between two, and that must be left on the mission clock
 function evtAdd(d) { EV.def[d.id] = d; }
 function evtBusy() { return !!EV.live; }
@@ -64,13 +64,12 @@ function evtForce(id) {
 
 /* ---------- running ---------- */
 function evtStart(w) {
-  Object.assign(EV, { w, live: null, done: 0, wait: rand(...EVT_FIRST), tick: 0, hold: false, note: null }); EV.rest.length = 0;
+  Object.assign(EV, { w, live: null, done: 0, wait: rand(...EVT_FIRST), tick: 0, hold: false }); EV.rest.length = 0;
   evtIcons(); evtPlan(w);
   if (!EV.reg && typeof pl25Shadows === 'function') { EV.reg = true; pl25Shadows('evDrawWreck', 'evDrawVault', 'evDrawPost'); }
 }
 function evtUpdate(w, dt, alive) {
   if (EV.w !== w || G.tut || G.arcade || G.range) return;
-  if (EV.note && (EV.note.t -= dt) <= 0) EV.note = null;
   for (let i = EV.rest.length - 1; i >= 0; i--) { const q = EV.rest[i]; q.gone += dt; if (q.gone > 6 && !inView(q.x, q.y, 160)) EV.rest.splice(i, 1); }
   const e = EV.live, p = G.player;
   for (const q of EV.rest) if (q.d.tail) q.d.tail(q, dt);
@@ -87,11 +86,10 @@ function evtUpdate(w, dt, alive) {
   EV.wait = 2; if (!evtCalm(w, p) || evtDefence(w)) return; // not now: look again in 2 s
   for (const id of EV.order) if (evtTry(id, w)) { EV.order = EV.order.filter(q => q !== id); return; }
 }
-function evtEnd(how, text) {
+function evtEnd(how) {
   const e = EV.live; if (!e) return;
   EV.live = null; EV.hold = false; EV.done++; EV.wait = rand(...EVT_GAP); EV.last = { id: e.id, how };
   if (e.d.over) e.d.over(e, how, G.world);
-  if (text && how !== 'off') msg(text, how === 'won' ? '#7dff8a' : '#ffb27a');
   if (how === 'won') AU.play('sting');
   for (const T of e.own) T.dead = true; // siege targets let go of their attackers
   if (e.d.draw) { e.gone = 0; EV.rest.push(e); }
@@ -140,9 +138,7 @@ function evtSpill(x, y, c, r) { // samples on the ground
   for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.6, d = n > 1 ? 26 : 0; let sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d; if (!freeSpot(sx, sy, 8)) { sx = x; sy = y; } S.push({ x: sx, y: sy, rare: i < r, taken: false }); }
 }
 function evtPay(c, r) { G.carried.c += c; G.carried.r += r || 0; AU.play('pickup'); }
-function evtSay(e, line, pay) { // the announcement is one of the HUD's banners (10h), so it never covers a message
-  EV.note = { e, line, pay, t: 6.5 }; moment({ k: 'event', rank: 2.8, icon: objIcon(e.d.icon), label: 'Surprise', title: e.d.name, sub: line, gains: [pay], life: 6, min: 3 }); AU.play('pingmark'); AU.play('alarm'); }
-function evtStory(t) { (G.storyQ = G.storyQ || []).push({ t, at: (G.time || 0) + 6.5 }); } // the radio line follows once the plate is read
+function evtCall() { AU.play('pingmark'); AU.play('alarm'); } // something has begun
 function evtNear(e, r) { return e.alive && d2(G.player.x, G.player.y, e.x, e.y) < r * r; }
 function evtSmoke(x, y, dt, rate, col, z) { // a tall column, only while somebody could see it
   if (d2(x, y, G.player.x, G.player.y) > 1300 * 1300 || Math.random() > dt * rate) return;
@@ -211,7 +207,8 @@ mxAdd({
   kill(w, a) { const e = EV.w === w && EV.live; if (e && e.d.kill && !a.tut) e.d.kill(e, a); },
   cards(w, card) {
     const e = EV.w === w && EV.live; if (!e) return '';
-    return card('y opt ev' + (e.t < 15 && !EV.hold ? ' act' : ''), e.d.card || e.d.name, EV.hold ? 'WAITS' : fmtTime(Math.max(0, e.t) + 0.99), e.d.sub(e), e.d.prog ? e.d.prog(e) : null);
+    const [text, n = Math.max(0, e.t)] = e.d.card(e);
+    return card('y opt ev' + (e.hot && !EV.hold ? ' act' : ''), text, typeof n === 'number' ? fmtTime(n + 0.99) : n, '', e.d.prog ? e.d.prog(e) : null);
   },
   icon(cls) { return EV.live && /\bev\b/.test(cls) ? EV.live.d.icon : null; },
   points(w, out) { const e = EV.w === w && EV.live; if (e && e.d.points) e.d.points(e, out); },

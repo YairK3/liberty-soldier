@@ -24,20 +24,18 @@
 #kitList .kit-use { flex:1; text-align:left; }
 #kitList .kit-use:disabled { opacity:.6; cursor:default; }
 @media(max-width:900px){.kit-tools button{padding:5px 7px;font-size:12px}}
-#hud.in-range :is(#mission,#objectives,#mini,#miniFrame,#compass,#bark,#streak) { display:none; }
-#rangeBox { position:absolute; top:12px; left:50%; transform:translateX(-50%); width:min(750px,75vw); padding:9px 14px; text-align:center; pointer-events:auto; background:linear-gradient(#18212bf7,#0b121be6); border:1px solid #485563; border-top:3px solid #ffd23c; }
-#rangeBox .range-label { font-size:13px; letter-spacing:.11em; color:#ffdb61; margin-bottom:6px; text-transform:uppercase; }
+#hud.in-range :is(#mission,#objectives,#mini,#bark,#streak) { display:none; }
+#rangeBox { position:absolute; top:12px; left:50%; transform:translateX(-50%); width:max-content; max-width:75vw; padding:8px 10px; text-align:center; pointer-events:auto; background:linear-gradient(#18212bf7,#0b121be6); border:1px solid #485563; }
 #rangeBox .range-options { display:flex; flex-wrap:wrap; justify-content:center; align-items:stretch; gap:6px; }
 #rangeBox select { max-width:185px; }
-#rangeHint { color:#f2f4f8; font-size:16px; line-height:1.25; margin-top:7px; letter-spacing:.015em; }
-#rangeBox[data-status="pass"] { border-top-color:#92e6ae; }
+#rangeHint { color:#fff; font-size:20px; font-weight:700; line-height:1.25; margin-top:7px; }
+#rangeHint:empty { display:none; } #rangeHint .code { padding:0; } #rangeHint .code .ar { width:16px; height:16px; fill:#ffd23c; vertical-align:-2px; } #rangeHint .code .ar.hit { fill:#7dff8a; }
 #rangeBox[data-status="pass"] #rangeHint { color:#a3f5b5; }
 #rangeBox[data-status="pass"] #rangeNext { background:#ffda53; color:#121721; }
 #rangeBox[data-status="retry"] #rangeHint { color:#ffb393; }
 @media(max-width:1000px),(max-height:630px){
-  #rangeBox{ width:calc(100vw - 126px); left:auto; right:10px; transform:none; padding:6px; top:4px; }
+  #rangeBox{ max-width:calc(100vw - 126px); left:auto; right:10px; transform:none; padding:6px; top:4px; }
   #rangeBox button,#rangeBox select { font-size:12px; padding:4px; max-width:150px; }
-  #rangeBox .range-label { display:none; }
   #rangeHint { font-size:14px; }
 }
 .kit-dialog summary { cursor:pointer; color:#ffd23c; padding:12px 0 0; font-weight:600; }
@@ -46,5 +44,5 @@
 #rangeBox #rangeGun { max-width:112px; }
 @media(max-width:1090px){#rangeBox .range-options { gap:4px; } #rangeBox :is(button,select){ font-size:13px; padding:5px; }}
 @media(min-width:1001px) and (max-width:1340px){
-  #rangeBox{ left:auto; right:calc((100vw - 830px) * .4); transform:none; width:min(750px,72vw); }
+  #rangeBox{ left:auto; right:calc((100vw - 830px) * .4); transform:none; max-width:72vw; }
 }

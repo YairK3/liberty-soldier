@@ -67,7 +67,7 @@ function refreshControlsHelp() {
 function quickCall(slot) {
   if (!SAVE.controls.quick || !CM.open) return false;
   const c = G.active.filter(callinVisible)[slot];
-  if (!c) { msg('No stratagem in that slot'); return true; }
+  if (!c) return true;
   CM.input = '';
   for (const d of c.code) menuArrow(d, 'ArrowUp');
   return true;
@@ -366,44 +366,7 @@ function menuPad(key) {
   el.focus(); el.scrollIntoView({block:'nearest'});
 }
 
-/* Alerts use the existing HUD value cache. Status labels are evaluated at 10 Hz,
-   independently of particle, audio and lighting settings. */
-for (const id of ['threatNote', 'conditionNote']) {
-  const el = document.createElement('div');
-  el.id = id; $('hud').appendChild(el);
-}
-function statusHud(p, dt) {
-  p.noteT = (p.noteT || 0) - dt;
-  if (p.noteT > 0 && !p.dead && G.result == null) return;
-  p.noteT = 0.1;
-  let top = '', state = '';
-  if (!p.dead && G.result == null) {
-    const threats = [], labels = [];
-    if (p.hp < 35) threats.push(p.stims ? 'LOW HP · ' + controlLabel('KeyF') + ' HEAL' : 'LOW HP · NO STIMS');
-    if (SAVE.controls.alerts) {
-      const a = G.calls?.caller;
-      if (a && a.hp > 0 && a.calling > 0) threats.push('CALL ' + a.calling.toFixed(1) + 's');
-      if (TERR.exposed && G.hz?.on > 0 && G.extractT >= 0) threats.push('ACID RAIN · COVER'); // no strip for it during extraction
-      if (G.stat.fire > 0 || G.stat.bile > 0 || G.stat.gas > 0) threats.push((G.stat.fire > 0 ? 'FIRE' : G.stat.gas > 0 ? 'GAS' : 'BILE') + ' · MOVE');
-      else for (const a of G.aliens) {
-        if (a.hp <= 0 || a.stun > 0) continue;
-        const dd = d2(a.x,a.y,p.x,p.y);
-        if (a.bite > 0 && dd < 70*70) { threats.push('BITE · DODGE'); break; }
-        if (a.state === 1 && dd < 450*450 && ['hunter','charger','brute','titan'].includes(a.type)) {
-          const h = a.type === 'titan' ? a.beamA : Math.atan2(a.chy || 0, a.chx || 1);
-          if (Math.abs(angDiff(h, Math.atan2(p.y-a.y, p.x-a.x))) < 0.42) { threats.push(a.type==='titan'?'BEAM · MOVE':'RUSH · DODGE'); break; }
-        }
-      }
-    }
-    if (p.mech) {
-      if (p.mech.hp < p.mech.maxHp * 0.3) threats.unshift('HULL CRITICAL');
-    } else if (p.car?.hp < p.car?.maxHp * 0.3) threats.unshift(roverK(p.car).name.toUpperCase() + ' CRITICAL');
-    else if (mouse.focus) labels.push('Focus');
-    top = threats.slice(0, 3).map(t => '<b' + (/^LOW HP/.test(t) ? ' class="hp"' : '') + '>' + t + '</b>').join(''); state = labels.join('  •  ');
-  }
-  HUD.set('threatNote', 'html', top);
-  HUD.set('conditionNote','text',state);
-}
+function statusHud() {} // gone: updateHUD (10-hud) still calls it
 /* Local clearance. Terrain uses the same contact radii as pushOut. The extra
    passenger checks only run on seat changes, never once per enemy. */
 function terrainRoom(x, y, r, except, rover = false) {
@@ -446,7 +409,7 @@ function findSeatExit(from, facing, distance, eject) {
     }
   }
   if (eject) return G.world.start;
-  msg('Exit blocked. Make room or clear the hazard.', '#ffb351');
+  msg('Exit blocked', '#ffb351', 'warn');
   return null;
 }
 function seatReset(p) {

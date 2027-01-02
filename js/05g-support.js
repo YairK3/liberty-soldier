@@ -61,7 +61,7 @@ function supReloading(p, w, d, dt) {
   p.reloadT -= dt; if (p.reloadT <= 0) { w.ammo = d.mag; w.mags--; p.reloadT = 0; }
   return true;
 }
-function supEmpty(p, w) { if (w.mags > 0) { startReload(); return; } AU.play('empty'); p.fireT = 0.3; const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(pw.ammo + pw.mags > 0 ? 0 : 2); }
+function supEmpty(p, w) { if (w.mags > 0) { startReload(); return; } AU.play('empty'); p.fireT = 0.3; const pw = p.weapons[0]; swapWeapon(pw.ammo + pw.mags > 0 ? 0 : 2); }
 function supMark(a, k) { G.hits++; aimHit(a, k); }
 function supPuff(x, y, h, vx, vy, vh, life, s0, s1, r, g, b, a) { // smoke that works in every view
   if (air25On()) { const q = fx25Puff(x, y, h, vx, vy, vh, life, s0, s1, r, g, b, a); q.drag = 2.4; q.wind = 0.5; q.fout = 0.15; return q; }
@@ -129,7 +129,7 @@ function supRopeTick(dt) {
   const free = supClear(p.x, p.y, groundZ(p.x, p.y) + (p.z || 0) + 28, R.x - ux * 6, R.y - uy * 6, R.z + 8);
   R.block = free ? 0 : R.block + dt;
   if (R.block > 0.3 || D > SUP_ROPE.max || curWeapon() !== R.w || p.ragT > 0) { // something in the way, too far, gun put away
-    if (R.block > 0.3 || D > SUP_ROPE.max) { AU.play('acbolt'); msg('Cable let go'); } if (R.st === 'small') a.stun = Math.max(a.stun || 0, 0.4); supRopeBack(R.st === 'rock'); return;
+    if (R.block > 0.3 || D > SUP_ROPE.max) AU.play('acbolt'); if (R.st === 'small') a.stun = Math.max(a.stun || 0, 0.4); supRopeBack(R.st === 'rock'); return;
   }
   if (R.st === 'small') { supRopePull(R, a, p, ux, uy, D, dt); return; }
   if (R.st === 'heavy') {
@@ -160,13 +160,10 @@ function supRopePull(R, a, p, ux, uy, D, dt) { // a small enemy comes along on i
   for (let n = 0; n < nearN; n++) { const o = G.aliens[NEAR[n]]; if (o === a || !supLive(o) || o.colo || supHeavy(o) || o.d.fly || o.stun > 0.2 || o.tut || d2(o.x, o.y, a.x, a.y) > (o.r + a.r + 5) ** 2) continue; o.stun = 0.6; o.aggro = true; supCalm(o); o.vx = -ux * 160 + uy * 120; o.vy = -uy * 160 - ux * 120; }
   if (Math.random() < dt * 40) supPuff(a.x, a.y, 3, rand(-25, 25), rand(-25, 25), 8, 0.7, 5, 14, 150, 138, 122, 0.35);
 }
-function supRopeHud(p, w, d) { // the pn* helpers: 10a-panels
-  const R = SPK.rope, rel = p.reloadT > 0, spare = '<em class="' + (w.mags ? '' : 'z') + '">' + SMALL.mag + '×' + w.mags + '</em>', go = pnNote(pnKey('R') + ' LETS GO');
-  if (R && R.st === 'heavy') { const l = Math.max(0, R.hold - R.t); pnAmmo('<b class="' + (l < 1.5 ? 'empty' : '') + '">' + l.toFixed(1) + '</b><small>s</small>', pnNote('HOLDING', 'c') + go, l / R.hold, l < 1.5 ? 'low' : ''); }
-  else if (R && R.st === 'rock') pnAmmo(pnWord('ANCHORED', 'ok'), go, 1, '');
-  else if (R) pnAmmo(pnWord(R.st === 'fly' ? 'CABLE OUT' : 'WINCH', 'ok'), spare, 1, '');
-  else if (rel) pnAmmo('<b class="rt">' + p.reloadT.toFixed(1) + '</b><small>s</small>', pnNote('LOADING', 'y') + spare, 1 - p.reloadT / (p.reloadMax || d.reload), 'rel');
-  else pnAmmo(pnRound(w.ammo, '/1', w.ammo ? '' : 'empty'), w.ammo || w.mags ? spare : pnNote('NO HARPOONS', 'r'), w.ammo, w.ammo ? '' : 'low');
+function supRopeHud(p, w, d) { // the pn* helpers: 10a-panels; a caught heavy: seconds the rope still holds
+  const R = SPK.rope, rel = p.reloadT > 0, l = R && R.st === 'heavy' ? Math.max(0, R.hold - R.t) : 0;
+  if (l) pnAmmo(pnNum(l.toFixed(1), l < 1.5 ? 'empty' : 'chg'), pnMags(w.mags), l / R.hold, l < 1.5 ? 'w2ov' : 'w2chg');
+  else pnAmmo(pnNum(w.ammo, pnCount(w.ammo, 0)), pnMags(w.mags), rel ? pnReload(p, d) : 0, rel ? 'rel' : '');
 }
 
 /* ================= RD-7 Skipjack ================= */
@@ -229,7 +226,7 @@ function supDiscStep(b, dt) {
     if (p.diveT > 0 || p.proneT > 0 || p.jumpT > 0 || p.ragT > 0 || p.mech || p.car || p.emp) return; // over his head, or off the hull
     b.on = false; b.life = -1;
     const own = p.weapons.includes(g.w);
-    if (own && Math.abs(angDiff(p.ang, Math.atan2(-dy, -dx))) < SUP_DISC.arc) { supDiscGain(g.w); feelKick(b.vx / 1000, b.vy / 1000, 6); SPK.caught = G.t; AU.play('pickup'); AU.play('equip'); return; }
+    if (own && Math.abs(angDiff(p.ang, Math.atan2(-dy, -dx))) < SUP_DISC.arc) { supDiscGain(g.w); feelKick(b.vx / 1000, b.vy / 1000, 6); AU.play('pickup'); AU.play('equip'); return; }
     hurtPlayer(SUP_DISC.self, false, b.x, b.y, 'your own disc'); AU.play('slash'); supDiscLie(p.x + dx * 0.5, p.y + dy * 0.5, g.w);
   }
 }
@@ -438,7 +435,6 @@ gearOn('lights', (L, E, vis) => {
 });
 
 /* what the weapon can do right now, next to the crosshair (screen space) */
-function supLabel(t, col, x, y) { ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y); }
 function supRopeSpot(p, d) { // what a shot would hook: { a } an enemy, { x, y } a rock, or null
   const ca = Math.cos(p.ang), sa = Math.sin(p.ang), z = groundZ(p.x, p.y) + (p.z || 0) + 20, w = G.world; let best = d.range + 20, a0 = null;
   for (const a of G.aliens) { if (!supLive(a)) continue; const dx = a.x - p.x, dy = a.y - p.y, t = dx * ca + dy * sa; if (t < 0 || t > best || Math.abs(dx * sa - dy * ca) > a.r + 3) continue; best = t; a0 = a; }
@@ -447,27 +443,21 @@ function supRopeSpot(p, d) { // what a shot would hook: { a } an enemy, { x, y }
 }
 function supScreen(p) {
   if (p.dead || p.dropT > 0 || p.mech || p.car || p.emp || G.state !== 'play') return;
-  const w = curWeapon(), d = w.def, x = mouse.sx, y = mouse.sy + 58; ctx.save();
+  const w = curWeapon(), d = w.def; ctx.save();
   if (w.id === 'harpoon' && !G.menu.open && !G.menu.ready) {
     const R = SPK.rope;
-    if (R && (R.st === 'heavy' || R.st === 'rock')) {
-      if (R.st === 'heavy') { const f = clamp(1 - R.t / R.hold, 0, 1); ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(mouse.sx, mouse.sy, 24, 0, TAU); ctx.stroke(); ctx.strokeStyle = f < 0.25 ? '#ff5a4a' : '#ffb35a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mouse.sx, mouse.sy, 24, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke(); }
-      supLabel(R.reel ? 'WINCH' : 'HOLD FIRE: PULL YOURSELF IN', '#ffd08a', x, y);
+    if (R && R.st === 'heavy') { const f = clamp(1 - R.t / R.hold, 0, 1); ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(mouse.sx, mouse.sy, 24, 0, TAU); ctx.stroke(); ctx.strokeStyle = f < 0.25 ? '#ff5a4a' : '#ffb35a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mouse.sx, mouse.sy, 24, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke();
     } else if (!R && w.ammo > 0 && !(p.reloadT > 0)) { const s = supRopeSpot(p, d);
-      if (s) { const sx = w2sx(s.x), sy = w2sy(s.y, V25.on ? groundZ(s.x, s.y) + 14 : 0), r = Math.max(9, (s.a ? s.a.r + 6 : 9) * SCALE), big = s.a && supHeavy(s.a), c = !s.a ? '#9fd8ff' : big ? '#ffb35a' : '#fff3c9'; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; for (let k = 0; k < 2; k++) { ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + Math.PI / 6; ctx.moveTo(sx + Math.cos(a - 0.45) * r, sy + Math.sin(a - 0.45) * r); ctx.arc(sx, sy, r, a - 0.45, a + 0.45); } ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 2; } supLabel(!s.a ? 'GRAPPLE' : big ? 'HOLD' : 'REEL IN', c, sx, sy + r + 15); }
-    } else if (!w.ammo && !w.mags && !R) supLabel('NO HARPOONS', '#ff5a4a', x, y);
+      if (s) { const sx = w2sx(s.x), sy = w2sy(s.y, V25.on ? groundZ(s.x, s.y) + 14 : 0), r = Math.max(9, (s.a ? s.a.r + 6 : 9) * SCALE), big = s.a && supHeavy(s.a), c = !s.a ? '#9fd8ff' : big ? '#ffb35a' : '#fff3c9'; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; for (let k = 0; k < 2; k++) { ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + Math.PI / 6; ctx.moveTo(sx + Math.cos(a - 0.45) * r, sy + Math.sin(a - 0.45) * r); ctx.arc(sx, sy, r, a - 0.45, a + 0.45); } ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 2; } }
+    }
   }
   for (const b of SPK.out) { if (!b.on || !(b.g.back || b.g.n)) continue; const dx = b.x - p.x, dy = b.y - p.y, D = Math.hypot(dx, dy); if (D > 420 || b.vx * dx + b.vy * dy > 0) continue; // coming back: where from, and are you facing it?
     const a = Math.atan2(dy, dx), ok = Math.abs(angDiff(p.ang, a)) < SUP_DISC.arc, px = w2sx(p.x), py = w2sy(p.y, V25.on ? groundZ(p.x, p.y) + 16 : 0), r = 40 * SCALE, k = V25.on ? V25.KY : 1, c = ok ? '#9dff8a' : '#ff6a4a';
-    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.45)'; for (let j = 0; j < 2; j++) { ctx.beginPath(); for (let i = 0; i <= 8; i++) { const t = a + (i / 8 - 0.5) * 0.9; ctx[i ? 'lineTo' : 'moveTo'](px + Math.cos(t) * r, py + Math.sin(t) * r * k); } ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = c; }
-    if (D < 300) supLabel(ok ? 'CATCH' : 'TURN TO CATCH', c, px + Math.cos(a) * (r + 22), py + Math.sin(a) * (r + 22) * k + 4); }
-  if (SPK.caught > G.t - 0.5) supLabel('CAUGHT +1', '#9dff8a', x, y);
-  if (SPK.cold.length) for (const a of SPK.cold) if (a.supIce > 0 && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < (a.r + p.r + 44) ** 2) { supLabel('V SHATTER', '#c9efff', w2sx(a.x), w2sy(a.y, V25.on ? groundZ(a.x, a.y) + supLiftOf(a) + a.r : a.r + 8)); break; }
+    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.45)'; for (let j = 0; j < 2; j++) { ctx.beginPath(); for (let i = 0; i <= 8; i++) { const t = a + (i / 8 - 0.5) * 0.9; ctx[i ? 'lineTo' : 'moveTo'](px + Math.cos(t) * r, py + Math.sin(t) * r * k); } ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = c; } }
   ctx.restore();
 }
 gearOn('screen', supScreen);
 function supCryoHud(p, w, d) {
-  const rel = p.reloadT > 0, f = w.ammo / d.mag, low = f <= 0.25, tanks = '<em class="' + (w.mags ? '' : 'z') + '">TANKS ×' + w.mags + '</em>' + pnPips(w.mags, d.maxMags, 'sk');
-  if (rel) pnAmmo('<b class="rt">' + p.reloadT.toFixed(1) + '</b><small>s</small>', pnNote('NEW TANK', 'y') + tanks, 1 - p.reloadT / (p.reloadMax || d.reload), 'rel');
-  else pnAmmo('<b class="' + (w.ammo === 0 ? 'empty' : low ? 'lowa' : '') + '">' + Math.ceil(f * 100) + '</b><small>% COLD</small>', w.mags ? tanks : pnNote(low ? 'NO SPARE TANKS' : 'LAST TANK', low ? 'r' : 'o'), f, low ? 'low' : '');
+  const rel = p.reloadT > 0, f = w.ammo / d.mag;
+  pnAmmo(pnPct(f, pnCount(f, 0.25)), pnMags(w.mags), rel ? pnReload(p, d) : 0, rel ? 'rel' : '');
 }

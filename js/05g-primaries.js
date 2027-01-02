@@ -76,10 +76,9 @@ gearOn('tick', dt => {
   }
   for (let i = 0; i < GPR.q.length; i++) { const o = GPR.q[i]; if ((o.t -= dt) <= 0) { GPR.q.splice(i--, 1); gprPop(o); } }
 });
-function gprNeedleHud(p, w, d) { // the pn* helpers: 10a-panels
-  const rel = p.reloadT > 0, n = gprTagged(), low = w.ammo <= d.mag * 0.25, mags = '<em class="' + (w.mags ? '' : 'z') + '">' + SMALL.mag + '×' + w.mags + '</em>';
-  const line = n ? pnNote(pnKey('R') + ' SET OFF ' + n, 'r') + mags : rel ? pnNote('RELOADING', 'y') + mags : !w.mags ? pnNote(w.ammo ? low ? 'LAST ROUNDS' : 'LAST MAG' : 'OUT OF AMMO', low ? 'r' : 'o') : mags + pnPips(w.mags, d.maxMags);
-  pnAmmo(rel ? '<b class="rt">' + p.reloadT.toFixed(1) + '</b><small>s</small>' : pnRound(w.ammo, '/' + d.mag, w.ammo === 0 ? 'empty' : low ? 'lowa' : ''), line, rel ? 1 - p.reloadT / p.reloadMax : w.ammo / d.mag, rel ? 'rel' : low ? 'low' : '', d.mag);
+function gprNeedleHud(p, w, d) { // the pn* helpers: 10a-panels; red burst = darts R sets off
+  const rel = p.reloadT > 0, n = gprTagged();
+  pnAmmo(pnNum(w.ammo, pnCount(w.ammo, d.mag * 0.25)), pnMags(w.mags) + (n ? '<em class="z">' + P_BURST + n + '</em>' : ''), rel ? pnReload(p, d) : 0, rel ? 'rel' : '');
 }
 
 /* ---------- Quietus: bolts ---------- */
@@ -102,7 +101,7 @@ function gprBolt(p, w, d, dt, held) {
     if (b) { b.loud = false; b.g = GPR_BOLT; }
     AU.play('acclip'); recordNoise(d.noise, p); // heard close by only, no flash (04i)
   } else if (w.mags > 0) startReload();
-  else if (gprTrig(p, d, held)) { AU.play('empty'); p.fireT = 0.3; msg('Out of bolts: pick some up'); swapWeapon(p.weapons[1] && p.weapons[1].ammo + p.weapons[1].mags > 0 ? 1 : 2); }
+  else if (gprTrig(p, d, held)) { AU.play('empty'); p.fireT = 0.3; swapWeapon(p.weapons[1] && p.weapons[1].ammo + p.weapons[1].mags > 0 ? 1 : 2); }
 }
 const GPR_BOLT = {
   dark: true, // no tracer, no glow
@@ -135,9 +134,9 @@ gearOn('tick', () => { // walk over a bolt to take it back, whatever is in hand
   const p = G.player, L = GPR.bolts, w = p.weapons[0]; if (!L.length || p.dead || p.dropT > 0 || p.mech || p.car || w.id !== 'boltgun') return;
   for (let i = L.length - 1; i >= 0 && w.mags < w.def.maxMags; i--) if (G.t - L[i].t > 0.25 && d2(L[i].x, L[i].y, p.x, p.y) < GPR.PICK * GPR.PICK) { L.splice(i, 1); w.mags++; AU.play('pickup'); }
 });
-function gprBoltHud(p, w, d) {
-  const n = w.ammo + w.mags, rel = p.reloadT > 0, g = GPR.bolts.length;
-  pnAmmo(pnRound(n, ' BOLTS', n === 0 ? 'empty' : n <= 3 ? 'lowa' : ''), (rel ? pnNote('DRAWING', 'y') : n === 0 ? pnNote('NO BOLTS LEFT', 'r') : pnNote('LOADED', 'c')) + (g ? pnNote(g + ' TO PICK UP') : ''), rel ? 1 - p.reloadT / p.reloadMax : w.ammo, rel ? 'rel' : n <= 3 ? 'low' : '');
+function gprBoltHud(p, w, d) { // every bolt you carry
+  const n = w.ammo + w.mags, rel = p.reloadT > 0;
+  pnAmmo(pnNum(n, pnCount(n, 3)), '', rel ? pnReload(p, d) : 0, rel ? 'rel' : '');
 }
 
 /* ---------- Ember: heat ---------- */
@@ -175,18 +174,15 @@ gearOn('tick', dt => { // heat runs on in the holster too
   } else if (w.over > 0) { w.over -= dt; w.heat = Math.max(0, w.over / d.lock); if (w.over <= 0) { w.over = w.heat = 0; AU.play('ready'); } if (held && Math.random() < dt * 14) gprSmoke(p, 0.8); }
   else if (w.heat > 0) { w.calm = (w.calm || 0) + dt; if (w.calm > GPR.REST) w.heat = Math.max(0, w.heat - d.cool * dt); if (held && w.heat > 0.6 && Math.random() < dt * 8 * w.heat) gprSmoke(p, 0.4); }
 });
-function gprHeatState(p, w) { const h = w.heat || 0; return w.over > 0 ? ['OVERHEATED ' + Math.ceil(w.over) + 's', '#ff5a4a'] : w.vent ? ['VENTING', '#ffd23c'] : h >= GPR.FLARE ? ['R: FIRE VENT', '#ff5a4a'] : h >= GPR.HOT ? ['HOT', '#ff8a4a'] : null; }
-function gprEmberHud(p, w, d) {
+function gprEmberHud(p, w, d) { // heat: red from the point where the gun hurts most
   const h = w.heat || 0;
-  pnAmmo(w.over > 0 ? '<b class="empty">' + Math.ceil(w.over) + '</b><small>s</small>' : '<b class="' + (h >= GPR.HOT ? 'empty' : h > 0.45 ? 'lowa' : '') + '">' + Math.round(h * 100) + '</b><small>% HEAT</small>',
-    w.over > 0 ? pnNote('OVERHEATED', 'r') : w.vent ? pnNote('VENTING', 'y') : (h >= GPR.FLARE ? pnNote(pnKey('R') + ' FIRE VENT', 'r') : '') + pnNote('DAMAGE ' + Math.round(gprHeatDmg(d, h))), h, w.over > 0 ? 'w2ov' : w.vent ? 'rel' : 'w2heat');
+  pnAmmo(pnPct(h, w.over > 0 || h >= GPR.HOT ? 'empty' : h > 0.45 ? 'lowa' : ''), '', h, w.over > 0 ? 'w2ov' : w.vent ? 'rel' : 'w2heat');
 }
 function gprEmberCross(x, y, bl, p, w) { // heat arc round the crosshair, a tick where the vent starts to burn
-  const R = 22 + bl, a0 = Math.PI * 0.38, span = Math.PI * 0.76, h = w.heat || 0, s = gprHeatState(p, w), t = a0 - span * GPR.FLARE;
+  const R = 22 + bl, a0 = Math.PI * 0.38, span = Math.PI * 0.76, h = w.heat || 0, t = a0 - span * GPR.FLARE;
   ctx.lineCap = 'butt'; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, a0 - span, a0); ctx.stroke();
   if (h > 0) { ctx.strokeStyle = w.vent ? '#ffd23c' : h >= GPR.HOT ? '#ff5a4a' : h > 0.45 ? '#ffb04a' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, R, a0, a0 - span * h, true); ctx.stroke(); }
   ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + Math.cos(t) * (R - 4), y + Math.sin(t) * (R - 4)); ctx.lineTo(x + Math.cos(t) * (R + 4), y + Math.sin(t) * (R + 4)); ctx.stroke();
-  if (s) { ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(s[0], x, y + 40 + bl); ctx.fillStyle = s[1]; ctx.fillText(s[0], x, y + 40 + bl); }
   return true;
 }
 

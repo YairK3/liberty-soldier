@@ -5,7 +5,7 @@
    a.state is never 0 while it hunts: that keeps the shared code (search, tactics, losing your trail) off it, and it finds its own way (rfGo).
    A bug under its song carries rfS (which Refrain), rfM (seconds of mending left), rfD (driven until), rfN (no stagger until), rfC (deaf to other
    songs until), rfF (seconds of faltering left). Two songs never add up: a bug listens to one Refrain at a time. */
-const RFR = { R: 260, wind: 0.7, song: 3, beat: 1, mend: 0.34, mendH: 0.08, fast: 0.18, linger: 2, keep: 400, near: 200, stun: 1.2, falter: 1.2, alone: 9, reach: 30, pops: [], cuts: [] };
+const RFR = { R: 260, wind: 0.7, song: 3, beat: 1, mend: 0.34, mendH: 0.08, fast: 0.18, linger: 2, keep: 400, near: 200, stun: 1.2, falter: 1.2, alone: 9, reach: 30, cuts: [] };
 const RFS = { lead: 1, wind: 3, sing: 4, back: 5, cower: 6, hide: 7, lash: 8, last: 9 }; // not 2: the shared code reads 2 as a charge
 special('refrain', { name: 'Refrain', r: 18, hp: 190, speed: 96, dmg: 12, atk: 2, color: '#b0506a', dark: '#4a2030', keep: 420, armor: 0 }, {
   fac: 'bugs', ready: true, max: 3, weight: L => L >= 9 ? 6 : 5,
@@ -20,7 +20,7 @@ special('refrain', { name: 'Refrain', r: 18, hp: 190, speed: 96, dmg: 12, atk: 2
   },
   hurt(a, dmg, kx, ky, quiet) { if (!quiet && dmg >= 5 && (a.state === RFS.wind || a.state === RFS.sing)) refrainCut(a, true); return dmg; },
   die(a) { refrainFall(a); },
-  start() { RFR.pops.length = 0; RFR.cuts.length = 0; refrainLoad(); },
+  start() { RFR.cuts.length = 0; refrainLoad(); },
   tick: refrainTick,
   ground: refrainGround, air: refrainAir, lights: refrainLights, marks: refrainMarks,
   draw: a => refrainTop(a), // 07t-refrain25
@@ -85,15 +85,14 @@ function refrainEars(a) { for (const b of G.aliens) if (refrainHears(b, a) && G.
 /* the song is cut: by a hit or a stun (shot = tell the player it worked) */
 function refrainCut(a, shot) {
   if (a.state !== RFS.wind && a.state !== RFS.sing) return; a.state = RFS.lead; a.sgT = rand(5, 7); a.stT = 0; refrainHush(a);
-  if (shot) { a.stun = Math.max(a.stun || 0, RFR.stun); RFR.pops.push({ x: a.x, y: a.y, t: 0, s: 'SONG BROKEN' }); AU.play('cpop', 0, a.x, a.y); }
+  if (shot) { a.stun = Math.max(a.stun || 0, RFR.stun); AU.play('cpop', 0, a.x, a.y); }
   for (const b of G.aliens) if (b.rfS === a && b.rfM > 0) { b.rfM = 0; refrainSnap(a, b); }
 }
 /* it is dead: the bugs it was driving lose the beat */
 function refrainFall(a) {
-  refrainHush(a); let n = 0;
-  for (const b of G.aliens) { if (b.rfS !== a || b.hp <= 0) continue; const led = b.rfM > 0 || b.rfD > G.t; b.rfM = 0; b.rfD = b.rfN = 0; b.rfS = null; if (!led) continue; n++; refrainSnap(a, b);
+  refrainHush(a);
+  for (const b of G.aliens) { if (b.rfS !== a || b.hp <= 0) continue; const led = b.rfM > 0 || b.rfD > G.t; b.rfM = 0; b.rfD = b.rfN = 0; b.rfS = null; if (!led) continue; refrainSnap(a, b);
     b.rfF = RFR.falter; b.atkT = Math.max(b.atkT, 0.7); if (!tdHeavy(b) && b.type !== 'spewer' && !b.d.fly) { b.stag = Math.max(b.stag || 0, 0.3); b.bite = 0; } }
-  if (n) RFR.pops.push({ x: a.x, y: a.y, t: 0, s: n > 1 ? n + ' BUGS FALTER' : 'BUG FALTERS' });
 }
 function refrainSnap(a, b) { if (RFR.cuts.length < 24) RFR.cuts.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y, t: 0 }); } // the thread between them flies apart
 /* every frame, after the bugs moved: songs, and what they do to each bug */
@@ -118,7 +117,7 @@ function refrainTick(dt) {
     if (t < b.rfN) b.stagCd = Math.max(b.stagCd || 0, t + 0.05);
     if (t < b.rfD && !(b.stun > 0) && !(b.stag > 0) && !(b.emerge > 0) && !b.air && !b.state) { b.x += b.vx * RFR.fast * dt; b.y += b.vy * RFR.fast * dt; } // driven on: not in a leap or a charge, those must stay as they are read
   }
-  for (const L of [RFR.pops, RFR.cuts]) for (let i = L.length - 1; i >= 0; i--) if ((L[i].t += dt) > (L === RFR.pops ? 1.3 : 0.4)) L.splice(i, 1);
+  for (let L = RFR.cuts, i = L.length - 1; i >= 0; i--) if ((L[i].t += dt) > 0.4) L.splice(i, 1);
 }
 
 /* ---------- its voice ----------
@@ -174,14 +173,13 @@ function refrainLights(L, E, vis) {
       L(a.x, a.y, 70 + 150 * f * pu, '255,90,150', 0.25 + 0.25 * f * pu); if (f > 0.05) E(a.x, y, 24 + 26 * f * pu, '255,60,140', 0.24 * f * pu); } // low, so the plates themselves stay the brightest thing
     else if (a.rfM > 0 && vis(a.x, a.y, 60)) E(a.x, a.y + v25Lift(v25Z(a)), a.r * 1.5, '255,90,160', 0.2); }
 }
-/* over everything: its sign and health bar, so it always reads as the one to shoot first, and the words when a song breaks */
+/* over everything: its sign and health bar, so it always reads as the one to shoot first */
 function refrainMarks() {
-  ctx.save(); ctx.textAlign = 'center';
+  ctx.save();
   for (const a of G.aliens) { if (a.type !== 'refrain' || a.hp <= 0 || a.emerge > 0 || !(a.aggro || a.hp < a.max)) continue; const x = w2sx(a.x), y = w2sy(a.y, v25Z(a) + (V25.on ? a.r * 3.5 : 0)) - (V25.on ? 8 : a.r * 2.1 * SCALE + 6); if (x < -40 || y < -20 || x > VW + 40 || y > VH + 60) continue;
     const sing = a.state === RFS.wind || a.state === RFS.sing, w = 46, s = sing ? 1.15 + 0.12 * Math.sin(G.t * 18) : 1;
     ctx.fillStyle = 'rgba(8,12,18,.85)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 7); ctx.fillStyle = '#ff6ea8'; ctx.fillRect(x - w / 2, y, w * clamp(a.hp / a.max, 0, 1), 5);
     ctx.save(); ctx.translate(x, y - 13); ctx.scale(s, s); ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(10, 0); ctx.lineTo(0, 11); ctx.lineTo(-10, 0); ctx.closePath(); ctx.fillStyle = sing ? '#ff6ea8' : 'rgba(14,16,24,.92)'; ctx.fill(); ctx.strokeStyle = sing ? '#fff' : '#ff6ea8'; ctx.lineWidth = 1.8; ctx.stroke(); // a diamond with its fan in it
     ctx.strokeStyle = sing ? '#2a0a1a' : '#ff9cc4'; ctx.lineWidth = 1.6; ctx.beginPath(); for (let i = -1; i <= 1; i++) { ctx.moveTo(0, 5); ctx.lineTo(i * 4, i ? -3 : -5.5); } ctx.stroke(); ctx.restore(); }
-  for (const q of RFR.pops) { const f = q.t / 1.3, x = w2sx(q.x), y = w2sy(q.y, groundZ(q.x, q.y) + 60) - 26 - f * 22; ctx.globalAlpha = Math.min(1, (1 - f) * 3); ctx.font = '700 17px "Barlow Condensed", sans-serif'; ctx.strokeStyle = 'rgba(8,12,18,.9)'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeText(q.s, x, y); ctx.fillStyle = '#ffb0d0'; ctx.fillText(q.s, x, y); }
   ctx.restore();
 }

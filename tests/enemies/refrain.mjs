@@ -10,7 +10,7 @@ for (const view of ['flat', '25d']) {
     const step = (n, f) => { for (let i = 0; i < n; i++) { G.t += DT; G.time += DT; buildAlienGrid(); updatePlayer(DT); updateAliens(DT); buildAlienGrid(); updateBullets(DT); updateEffects(DT); specialsTick(DT); P.hp = 100; P.dead = false; if (f && f(i) === true) return i; } return -1; };
     // an open spot, so rocks don't decide the test
     const open = () => { let b = null, bn = 1e9; for (let i = 0; i < 400; i++) { const x = rand(700, G.world.W - 700), y = rand(700, G.world.H - 700); let n = 0; for (const k of G.world.rocks) if (d2(k.x, k.y, x, y) < 480 * 480) n++; for (const k of G.world.nests) if (d2(k.x, k.y, x, y) < 700 * 700) n += 5; if (n < bn && !navBlocked(x, y, 30, false)) { bn = n; b = { x, y }; } } return b; };
-    const S0 = open(), clear = () => { G.aliens.length = 0; G.patrols = []; P.x = S0.x; P.y = S0.y; P.vx = P.vy = 0; P.hp = 100; P.dead = false; G.strikes.length = 0; RFR.pops.length = 0; };
+    const S0 = open(), clear = () => { G.aliens.length = 0; G.patrols = []; P.x = S0.x; P.y = S0.y; P.vx = P.vy = 0; P.hp = 100; P.dead = false; G.strikes.length = 0; };
     const put = (t, dx, dy) => { const a = spawnAlien(t, P.x + dx, P.y + dy, true, true); a.emerge = 0; a.shield = a.stalk = false; a.front = undefined; a.max = a.hp = a.d.hp; return a; };
     const hold = b => { b.stun = 0; b.atkT = 9; b.d === ALIENS.brute && (b.stT = 9); };
     // 1. it leads: keeps its distance, then sings; the bugs near it mend, the brute less, the titan not at all
@@ -24,7 +24,7 @@ for (const view of ['flat', '25d']) {
     clear(); a = put('refrain', 380, 30); let a2 = put('refrain', 380, -30), v = put('spitter', 340, 0); v.hp = 1; v.max = 1000; for (const q of [a, a2]) { q.state = RFS.sing; q.stT = 3; q.beatT = 0; }
     step(60, () => { v.atkT = 9; }); out.twoRate = (v.hp - 1) / v.max;
     // 3. a hit cuts the song and stuns it; the mending stops
-    clear(); a = put('refrain', 380, 0); v = put('brute', 330, 0); v.stT = 99; v.hp = 100; a.state = RFS.sing; a.stT = 3; a.beatT = 0; step(20); out.ledBefore = v.rfM > 0; damageAlien(a, 20, 1, 0, false, 1); out.cut = [a.state === RFS.lead, a.stun > 0.5, v.rfM]; const h1 = v.hp; step(30); out.mendAfter = v.hp - h1; out.pop = RFR.pops.length;
+    clear(); a = put('refrain', 380, 0); v = put('brute', 330, 0); v.stT = 99; v.hp = 100; a.state = RFS.sing; a.stT = 3; a.beatT = 0; step(20); out.ledBefore = v.rfM > 0; damageAlien(a, 20, 1, 0, false, 1); out.cut = [a.state === RFS.lead, a.stun > 0.5, v.rfM]; const h1 = v.hp; step(30); out.mendAfter = v.hp - h1;
     // 4. its death makes them falter
     clear(); a = put('refrain', 380, 0); const pack = [put('skitter', 330, 0), put('skitter', 340, 60), put('spitter', 330, -60)]; a.state = RFS.sing; a.stT = 3; a.beatT = 0; step(10); damageAlien(a, a.hp + 5, 1, 0, false, 1); out.falter = pack.map(b => [b.rfF > 0, b.stag > 0, b.rfS === null]); out.corpse = DECALS.some(d => d.on && d.kind === 3 && d.type === 'refrain');
     G.cam.x = P.x + 330; G.cam.y = P.y; step(5); draw(DT); G.t += 0.4; draw(DT);
@@ -49,7 +49,7 @@ for (const view of ['flat', '25d']) {
   console.log(view, JSON.stringify(r));
   assert.ok(r.wind >= 0 && r.sing >= 0, 'it never sang'); assert.ok(r.windTime > 0.6 && r.windTime < 0.85, 'wind-up ' + r.windTime); assert.ok(r.linked >= 3 && !r.titanLed, 'links');
   assert.ok(r.mend[0] > 0.2 && r.mend[1] > 0.04 && r.mend[1] < 0.12, 'mending ' + r.mend); assert.ok(r.fan > 0.95);
-  assert.ok(r.twoRate > 0.08 && r.twoRate < 0.13, 'two songs add up: ' + r.twoRate); assert.ok(r.ledBefore); assert.ok(r.cut[0] && r.cut[1] && !(r.cut[2] > 0), 'cut'); assert.ok(r.mendAfter < 0.01); assert.equal(r.pop, 1);
+  assert.ok(r.twoRate > 0.08 && r.twoRate < 0.13, 'two songs add up: ' + r.twoRate); assert.ok(r.ledBefore); assert.ok(r.cut[0] && r.cut[1] && !(r.cut[2] > 0), 'cut'); assert.ok(r.mendAfter < 0.01);
   assert.ok(r.falter.every(f => f.every(Boolean)), 'falter ' + JSON.stringify(r.falter)); assert.ok(r.corpse); assert.ok(r.back, 'retreat'); assert.ok(r.lash[0] >= 0.4 && r.lash[1] > 0, 'lash ' + r.lash);
   assert.ok(r.alone[0] || r.alone[1], 'alone'); assert.ok(r.comes >= 0 && r.comes < 35, 'comes ' + r.comes); assert.ok(r.stunCuts && r.alive); assert.equal(r.tut, 0);
   assert.ok(r.art && r.loaded, 'art'); assert.ok(r.drawn >= 5, 'drawn ' + r.drawn); assert.equal(r.elsewhere, 0);

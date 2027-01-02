@@ -87,7 +87,6 @@ const Arcade = (() => {
     G.started=true; G.state='play'; input.active=true;
     G.arcade.drone={x:e.x+54,y:e.y-10,ang:0,cd:0,hp:100,rebuild:0,guard:1.5,heat:0,lock:0};
     buildMinimapBase();buildAlienGrid();
-    msg(duo?'Hold the link circle together. The Heron will launch automatically.':'Set your defenses. The Heron will launch in 12 seconds.','#ffd23c');
     if (duo) Wing.publish();
   }
   function step(dt) {
@@ -105,9 +104,9 @@ const Arcade = (() => {
   }
   function cards(card) {
     const a=G.arcade;
-    let s=a.duo?card('b','WING '+Wing.code(), Wing.online() ? (a.drone.hp ? Math.ceil(a.drone.hp)+' HP' : 'Rebooting') : 'Offline',
-        'I J K L · move &nbsp; O · assist'): '';
-    if (a.prep>0) s+=card('y act',a.duo?'HOLD LINK CIRCLE':'PREPARE PAD',Math.ceil(a.prep)+'s','Automatic call · 3 waves',1-a.prep/(a.duo?10:12));
+    // The room code is on the map so a lost wing pilot can join again.
+    let s=a.duo?card('b sub','WING '+Wing.code(), Wing.online() && a.drone.hp>0 ? Math.ceil(a.drone.hp)+'%' : ''): '';
+    if (a.prep>0) s+=card('y',a.duo?'HOLD THE PAD':'PREPARE THE PAD',Math.ceil(a.prep)+' s','',1-a.prep/(a.duo?10:12));
     return s;
   }
   function draw() {
@@ -308,7 +307,7 @@ const Wing = (() => {
       const close=nearestAlien(d.x,d.y,-.01,36);
       if(close||G.fires.some(f=>d2(d.x,d.y,f.x,f.y)<f.r*f.r)){
         d.hp=Math.max(0,d.hp-20);d.guard=.55;
-        if(!d.hp){d.rebuild=6;msg('Wing offline · reboot in 6 s','#82dfff');return;}
+        if(!d.hp){d.rebuild=6;return;}
       }
     }
     if((mask&16)&&d.cd<=0&&d.lock<=0){
@@ -325,10 +324,9 @@ const Wing = (() => {
     ctx.save();ctx.translate(d.x,d.y);
     ctx.lineWidth=2;ctx.strokeStyle=d.hp>0?'#71f5ff':'#ff785e';ctx.beginPath();ctx.arc(0,0,21,0,TAU);ctx.stroke();
     if(d.hp>0 && pvOk('v-dog'))pvRot(ctx,'v-dog',0,0,d.ang,0,0,1.2);
-    ctx.fillStyle='#0a1822';ctx.fillRect(-22,-39,44,15);ctx.font='bold 12px "Barlow Condensed",sans-serif';
-    ctx.fillStyle=d.lock>0?'#ffad62':'#95f5ff';ctx.textAlign='center';
-    ctx.fillText(!d.hp?Math.ceil(d.rebuild)+' s':d.lock>0?'COOL':'02  WING',0,-28);
-    ctx.fillRect(-19,-24,38*Math.min(1,d.heat),2);
+    ctx.fillStyle=d.lock>0?'#ffad62':'#95f5ff';
+    if(!d.hp){ctx.font='bold 12px "Barlow Condensed",sans-serif';ctx.textAlign='center';ctx.fillText(Math.ceil(d.rebuild),0,-28);}
+    else if(d.heat>0)ctx.fillRect(-19,-28,38*Math.min(1,d.heat),2);
     ctx.restore();
   }
   function enterViewer(){
@@ -337,7 +335,7 @@ const Wing = (() => {
     G.state='wing';startMission(1);G.state='wing';
     G.world.nests.length=0;G.aliens.length=0;
     bar=document.createElement('div');bar.className='wing-bar';
-    bar.innerHTML='<b>02 / WING</b><span></span><button>Leave · Esc</button>';
+    bar.innerHTML='<span></span><button>Leave</button>';
     bar.querySelector('button').onclick=leave;
     document.body.appendChild(bar);
   }
@@ -371,7 +369,7 @@ const Wing = (() => {
     drawDrone(d);
     const text=m.final?(m.final.win?'Extracted':'Pad lost')+' · '+m.final.score+' PTS':m.paused?'Host paused':
       m.prep>0?'Hold the circle · '+Math.ceil(m.prep)+' s':m.extract>=0?'Hold the pad · '+Math.ceil(m.extract)+' s':m.result==='win'?'Extracted':'Cover boarding';
-    bar.querySelector('span').textContent=text+'   /   Wing '+d.hp+'   /   Soldier '+Math.max(0,Math.ceil(m.pilot.hp))+'   /   Reserve '+m.lives+'   /   Kills '+m.kills;
+    bar.querySelector('span').textContent=text+'   /   You '+d.hp+'%   /   Soldier '+Math.max(0,Math.ceil(m.pilot.hp))+'%';
   }
   return {open,stop,publish,code,online,drawDrone,step,clearHost,get snapshot(){return current;},get input(){return inbox;}};
 })();

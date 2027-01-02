@@ -141,7 +141,7 @@ try {
           if(!terrainRoom(p.x,p.y,p.r,v))clear=false;
         }
         o[type+'Rotation']=v.gun-a>6.24&&clear;
-        updateHUD(step);o[type+'HUD']=$('slot').textContent==='MOUNT'&&$('hpNum').textContent===String(v.hp);
+        updateHUD(step);o[type+'HUD']=$('wpn').className.includes('mech')&&$('hpNum').textContent===String(v.hp);
       }
       rocksAt=()=>[{x,y,r:62}];exit();
       o[type+'Blocked']=seated()&&G.msgs.some(m=>m.text.startsWith('Exit blocked'));
@@ -214,17 +214,17 @@ try {
     msg('Extraction deadline · hold the pad');msg('Arm injured');msg('Arm injured');msg('Shield down!');msg('Spare ammo');msg('No reinforcements left.');
     updateHUD(.11);
   });
-  assert.ok(await run(()=>$('threatNote').textContent.includes('CALL')&&$('threatNote').textContent.includes('LOW HP')&&G.msgs.some(m=>m.count===2)));
+  assert.ok(await run(()=>G.msgs.length===1 && G.msgs[0].text.startsWith('No reinforcements')));
   for(const [width,height] of [[840,510],[1920,810]]) {
     await page.setViewportSize({width,height});
     await page.waitForFunction(()=>VW===innerWidth && VH===innerHeight);
     await run(()=>{resize();G.player.noteT=0;updateHUD(.12);draw(1/60);});
     await page.waitForTimeout(360);
-    const rect=await run(()=>['wpn','mini','mission','objectives','threatNote','conditionNote','center'].map(id=>{
+    const rect=await run(()=>['wpn','mini','objectives','msg'].map(id=>{
       const r=$(id).getBoundingClientRect();return [id,r.x,r.y,r.right,r.bottom];}));
     assert.ok(rect.every(([,x,y,right,bottom])=>x>=0&&y>=0&&right<=width+.1&&bottom<=height+.1),JSON.stringify(rect));
     assert.ok(await run(()=>{
-      const panel=$('wpn').getBoundingClientRect(),box=$('wAlt').getBoundingClientRect();
+      const panel=$('wpn').getBoundingClientRect(),box=$('nadeTxt').parentElement.getBoundingClientRect();
       const world=ctx.getImageData(Math.floor(cv.width/2),Math.floor(cv.height/2),4,4).data;
       return world.some((x,i)=>i%4!==3 && x>0) && box.right<=panel.right && box.bottom<=panel.bottom;
     }));

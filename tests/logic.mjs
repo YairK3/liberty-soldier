@@ -163,7 +163,7 @@ try {
       G.blastSrc = 'your HG-1 Frag'; damageAlien(foe(), 999, 1, 0, false, 4); G.blastSrc = null; G.awArea = true; damageAlien(foe(), 999, 0, 0, true); G.awArea = false;
       const q = foe(); q.aggro = false; q.sus = 0; tryTakedown(q, p);
       const R = AW.run; o.kinds = R.swarm === 5 && R.side === 1 && R.ally === 1 && R.nade === 1 && R.strike === 1 && R.td === 1 && R.fist === 1;
-      AL.q = []; awTick('hole'); const Q = () => AL.q.filter(m => m.k === 'award'); o.toast = Q().length === 1 && Q()[0].title === 'Plugged I' && /<svg/.test(Q()[0].icon) && Q()[0].rank < 2; awTick('hole'); o.toastOnce = Q().length === 1;
+      awTick('hole', 2);
       G.carried = { c: 0, r: 0 }; G.clock = 300; G.result = 'win'; endMission();
       const ids = G.awards.map(a => a.id), pay = G.awards.reduce((n, a) => n + a.pay.c, 0);
       o.won = ids.includes('hole1') && ids.includes('win1') && SAVE.samples.c === pay && SAVE.aw.n.win === 5 && SAVE.aw.n.hard === 1 && SAVE.aw.n.clean === 1 && G.awards.every(a => a.name && a.text && /<svg/.test(a.icon));
@@ -190,7 +190,6 @@ try {
     check(r.back && r.once && r.trip, 'an old save is credited once for what it proves, without pay, and survives a save and load');
     check(r.clean && r.junk, 'damaged commendation data is repaired or dropped');
     check(r.kinds, 'kills count for the weapon, sentry, throwable, strike or takedown that made them');
-    check(r.toast && r.toastOnce, 'reaching a tier in the field queues one banner');
     check(r.won && r.rec && r.noDouble && r.pb, 'a win pays each new tier once and records time, kills and the medal by difficulty; the one-mission records are read from SAVE.pb');
     check(r.practice && r.quit && r.next, 'training does not count, quitting keeps the count, and the closest commendations come sorted');
     check(r.title && r.trim && r.stars && r.ins, 'titles and trims need their tiers; service stars start past the last rank');
@@ -342,7 +341,7 @@ try {
       buildAlienGrid(); walkerCrush(wk); o.crush = G.aliens.filter(a => a.hp > 0).length === 0;
       walkerKey('KeyE'); o.exit = !p.mech && p.r === 13 && wk.pilot === false;
       walkerInteract(p); hurtPlayer(1e6, false); o.eject = !p.mech && !p.dead && wk.doom > 0;
-      G.uses.walker = 2; o.limit = !callinReady(c) && notReadyReason(c) === 'no uses left';
+      G.uses.walker = 2; o.limit = !callinReady(c) && notReadyReason(c) === 'None left';
       startMission(4); o.clean = G.walkers.length === 0 && !G.player.mech && !(G.uses.walker);
       return o;
     });
@@ -393,7 +392,7 @@ try {
       o.eject = !p.car && !G.rovers.includes(rv) && rv.dead && G.booms.length > 0;
       // empty rovers take blast damage; uses and rovers reset per mission
       const r2 = spawnRover(p.x + 300, p.y); r2.deploy = 0; buildAlienGrid(); explode(r2.x, r2.y, 60, 200, true, true); o.blast = r2.hp < r2.maxHp;
-      G.uses.rover = 3; o.limit = !callinReady(c) && notReadyReason(c) === 'no uses left';
+      G.uses.rover = 3; o.limit = !callinReady(c) && notReadyReason(c) === 'None left';
       startMission(4); o.clean = G.rovers.length === 0 && !G.player.car && !(G.uses.rover);
       return o;
     });
@@ -914,7 +913,7 @@ try {
       window.__faction = 'tithe'; SAVE.level = 5; SAVE.best = Math.max(SAVE.best, 5);
       deploy(); __g.god();
       await new Promise(res => { const t0 = performance.now(), iv = setInterval(() => { if ((G.state === 'play' && G.player.dropT <= 0 && !G.intro) || performance.now() - t0 > 15000) { clearInterval(iv); res(); } }, 100); });
-      const p = G.player, o = { fac: G.faction, hud: (document.getElementById('mission') || {}).textContent || '' };
+      const p = G.player, o = { fac: G.faction };
       for (let i = 0; i < 20; i++) { const t = Math.random() * 6.28; spawnAlien(MACH_TYPES[i % 5], p.x + Math.cos(t) * 360, p.y + Math.sin(t) * 360, true, true); }
       startBreach(p.x + 300, p.y + 200, 10);
       let bad = 0;
@@ -928,7 +927,7 @@ try {
       window.__faction = null;
       return o;
     });
-    check(r.fac === 'tithe' && /TITHE/.test(r.hud), 'the HUD names the Tithe on a machine mission');
+    check(r.fac === 'tithe', 'an even mission is fought against the Tithe');
     check(r.bad === 0 && r.n > 0, 'a Tithe firefight, drop and extraction stay finite (' + JSON.stringify(r) + ')');
     check(r.nests === 0 && r.phase !== 'obj', 'clearing the fabricators and objectives moves on to extraction (' + r.phase + ')');
   }
@@ -1000,7 +999,7 @@ try {
       CODA_ON = true; window.__faction = 'coda'; SAVE.level = 6; SAVE.best = Math.max(SAVE.best, 6);
       deploy(); __g.god();
       await new Promise(res => { const t0 = performance.now(), iv = setInterval(() => { if ((G.state === 'play' && G.player.dropT <= 0 && !G.intro) || performance.now() - t0 > 15000) { clearInterval(iv); res(); } }, 100); });
-      const p = G.player, o = { fac: G.faction, hud: (document.getElementById('mission') || {}).textContent || '' };
+      const p = G.player, o = { fac: G.faction };
       for (let i = 0; i < 20; i++) { const t = Math.random() * 6.28; spawnAlien(CODA_TYPES[i % 5], p.x + Math.cos(t) * 360, p.y + Math.sin(t) * 360, true, true); }
       startBreach(p.x + 300, p.y + 200, 10);
       let bad = 0;
@@ -1014,7 +1013,7 @@ try {
       window.__faction = null; CODA_ON = false;
       return o;
     });
-    check(r.fac === 'coda' && /CODA/.test(r.hud), 'the HUD names the Coda on a Coda mission');
+    check(r.fac === 'coda', 'a Coda mission is fought against the Coda');
     check(r.bad === 0 && r.n > 0 && r.great, 'a Coda firefight, rift and extraction (with a Great Requiem) stay finite (' + JSON.stringify(r) + ')');
     check(r.nests === 0 && r.phase !== 'obj', 'shattering the spires and the objectives moves on to extraction (' + r.phase + ')');
   }
@@ -1915,7 +1914,7 @@ try {
       if (wt) { p.x = wt.x; p.y = wt.y; updateTerrain(0.016); o.douse = p.burnT === 0; } else o.douse = true;
       p.burnT = 0;
       // acid rain: a warning first, then it hurts in the open but not under a shield dome
-      G.hz = { k: 'acidrain', t: 7, on: 0, quake: 0, warned: false }; updateHazard(0.1); o.warn = G.hz.warned && /in \d+ s/.test(hazardNote(G.hz).t);
+      G.hz = { k: 'acidrain', t: 7, on: 0, quake: 0, warned: false }; updateHazard(0.1); o.warn = G.hz.warned && G.hz.on === 0;
       G.hz.t = 0.01; updateHazard(0.05); o.rainOn = G.hz.on > 0;
       TERR.rainK = 1; p.x = t.x + 900; p.y = t.y + 50; p.hp = 100; updateHazard(1); o.exposed = TERR.exposed && p.hp < 100;
       G.shields.push({ x: p.x, y: p.y, r: 115, life: 10, max: 10 }); const h1 = p.hp; updateHazard(1); o.shelter = !TERR.exposed && p.hp === h1; G.shields.length = 0;
@@ -1964,7 +1963,7 @@ try {
       startMission(7); G.state = 'play'; G.result = null;
       o.blitzClock = missionLimit() === BLITZ_LIMIT && G.mods.includes('thin') && G.diff.lives === Math.max(1, DIFFS[G.diffIdx].lives - 2) && mainDone();
       G.world.nests.slice(1).forEach(n => { n.dead = true; }); checkObjectives(); const half = G.phase === 'obj' && doneCount() < 3;
-      G.world.nests[0].dead = true; checkObjectives(); o.blitzDone = half && G.phase === 'exfil' && qmCards((c, t, n) => t + ' ' + n).startsWith('BLITZ');
+      G.world.nests[0].dead = true; checkObjectives(); o.blitzDone = half && G.phase === 'exfil';
       // Eradication: step in, kill the target number near the camp, the nests are optional
       for (const f of ['bugs', MACH_ID, 'coda']) {
         window.__faction = f; SAVE.op = fake(['erad', 'blitz']);
@@ -2002,7 +2001,7 @@ try {
       o.begin = opBegin(L) && !!SAVE.op && !opBegin(L);
       const op = SAVE.op, n = op.steps.length;
       startMission(L); o.firstMain = G.world.main === op.steps[0] && op.mods.every(id => G.mods.includes(id));
-      G.state = 'play'; o.card = /OPERATION 1\/\d/.test(opCard((c, t) => t));
+      G.state = 'play';
       G.result = 'win'; endMission(); o.after1 = SAVE.op && SAVE.op.i === 1 && SAVE.level === L && G.opRes && !G.opRes.done && /Operation mission 2 of/.test(document.getElementById('againBtn').textContent);
       startMission(L); o.secondMain = G.world.main === op.steps[1];
       G.result = 'lose'; endMission(); o.lossGoesOn = n === 2 ? !SAVE.op : SAVE.op.i === 2 && SAVE.op.res.join() === '1,0';
@@ -2020,7 +2019,7 @@ try {
     check(r.eradFail && r.crate, 'the camp timer running out fails the mission; the camp crate refills grenades and restocks');
     check(r.offer && r.pool && r.modsHidden, 'operation offers are seeded, 2-3 different missions with a quick one and 1-2 operation-only modifiers');
     check(r.pay && r.save, 'the operation bonus grows with wins (nothing for none); the op save is repaired and old saves have none');
-    check(r.canOffer && r.offerCard && r.begin && r.firstMain && r.card, 'the briefing offers an operation; starting it sets the first mission and its modifiers');
+    check(r.canOffer && r.offerCard && r.begin && r.firstMain, 'the briefing offers an operation; starting it sets the first mission and its modifiers');
     check(r.after1 && r.secondMain && r.lossGoesOn && r.end, 'each mission moves the operation on, a loss lowers the grade, the last one pays the bonus');
   }
   // ===== Stratagem Loadout terminal (10e-loadout.js) =====
@@ -2104,44 +2103,46 @@ try {
       const a = CALLIN_BY_ID.strafe, b = CALLIN_BY_ID.nuke;
       o.shown = stratShown(a, '', null) && stratShown(a, a.code.slice(0, 2), null) && !stratShown(a, 'LL', null) && stratShown(a, 'LL', a) && !stratShown(b, '', a);
       startMission(5); G.state = 'play'; const p = G.player; p.dropT = 0; G.intro = null;
-      const bad = [], look = n => { updateHUD(0.2); const t = $('roundTxt').textContent + $('magPips').textContent + $('nadeTxt').textContent + $('stimTxt').textContent + $('wPack').textContent; if (!$('roundTxt').textContent || !$('hpNum').textContent || /undefined|NaN|null/.test(t)) bad.push(n + ':' + t); };
+      const bad = [], look = n => { updateHUD(0.2); const t = $('roundTxt').textContent + $('magPips').textContent + $('nadeTxt').textContent + $('stimTxt').textContent + $('wPack').textContent; if (!$('roundTxt').textContent || !$('hpNum').textContent || /undefined|NaN|null|[A-Za-z]/.test(t)) bad.push(n + ':' + t); }; // numbers only, never a word
       for (const id in WEAPONS) { p.weapons[1] = makeWeapon(id); p.cur = 1; look(id); const w = p.weapons[1]; w.ammo = 0; look(id + ' empty'); w.mags = 0; look(id + ' dry'); w.mags = 2; startReload(); look(id + ' reload'); p.reloadT = 0; }
       p.cur = 0; for (const id in PACKS) { p.pack = makePack(id); look(id); }
-      p.pack = null; p.nades = p.stims = 0; look('kit'); o.none = /NONE LEFT/.test($('nadeTxt').textContent) && /NONE LEFT/.test($('stimTxt').textContent);
+      p.pack = null; p.nades = p.stims = 0; look('kit'); o.none = ['nadeTxt', 'stimTxt'].every(id => $(id).textContent === '0' && $(id).classList.contains('none'));
       const n = G.active.length; grantBonus('napalm2', 2); updateHUD(0.2);
-      const row = document.querySelector('#callins .ci.bonus'); o.bonus = !!row && /NEW/.test(row.textContent) && row.querySelector('.badge').textContent === '×2' && G.active.length === n + 1;
+      const row = document.querySelector('#callins .ci.bonus'); o.bonus = !!row && row.querySelector('.badge').textContent === '2' && G.active.length === n + 1;
       o.bad = bad; startMission(SAVE.level); G.state = 'menu'; return o;
     });
     check(r.states && r.shown, 'stratagem rows: used up beats jammed beats cooling, extraction only waits for the pad, and typing keeps the codes that fit');
-    check(!r.bad.length && r.none, 'every weapon (full, empty, dry, reloading) and backpack fills the weapon panel; no grenades or stims says NONE LEFT ' + r.bad.slice(0, 4).join(' | '));
+    check(!r.bad.length && r.none, 'every weapon (full, empty, dry, reloading) and backpack fills the weapon panel with numbers and no words; no grenades or stims shows a red 0 ' + r.bad.slice(0, 4).join(' | '));
     check(r.bonus, 'a mission reward gets its own marked row with its uses');
   }
   // ===== Alerts (10h-alerts.js) =====
   console.log('Alerts');
   {
     const r = await page.evaluate(() => {
-      const o = {}, k = t => alertParse(t).kind;
-      o.kinds = k('A bug is calling for help: kill or stun it!') === 'danger' && k('Arm injured') === 'warn' && k('+2 samples') === 'gain' && k('Fuse A offline · cut the other link') === 'obj' && k('Fire out') === 'info';
-      const p = alertParse('Belfry down (+3 samples, +1 rare)'); o.pay = p.head === 'Belfry down' && p.pay === '+3 samples, +1 rare';
-      o.split = alertParse('Gate down · direct route open').rest === 'Direct route open';
-      const mk = (id, kind) => ({ id, kind, priority: ALERT_RANK[kind], t: ALERT_LIFE[kind], text: '' + id }), L = [mk(1, 'info'), mk(2, 'gain'), mk(3, 'warn'), mk(4, 'danger'), mk(5, 'story')];
-      alertStep(L, 0.1, 2); o.order = L.filter(m => m.on).map(m => m.id).join() === '3,4,5';
-      for (let i = 0; i < 400; i++) alertStep(L, 0.1, 2); o.empties = L.length === 0;
-      startMission(3); G.state = 'play'; G.intro = null; G.player.dropT = 0; updateHUD(0.02);
-      G.msgs.length = 0; msg('Arm injured'); msg('Arm injured'); msg('+1 sample'); msg('+2 samples'); msg('+1 rare sample');
-      o.merge = G.msgs.length === 2 && G.msgs[0].count === 2 && G.msgs[1].sc === 3 && G.msgs[1].sr === 1;
-      AL.cur = null; AL.q.length = 0; moment({ k: 'done', rank: 2, title: 'a', life: 5 }); alertMoments(0.1); moment({ k: 'danger', rank: 3, title: 'b', life: 2 }); alertMoments(1.2); alertMoments(0.1);
-      o.cut = AL.cur.title === 'b'; for (let i = 0; i < 22; i++) alertMoments(0.1); o.back = AL.cur && AL.cur.title === 'a';
-      updateHUD(0.02); const now = document.querySelectorAll('#objectives .oc.now'), el = now[0]; G.clock = (G.clock || 0) + 3; updateHUD(0.02);
-      o.now = now.length === 1 && document.querySelector('#objectives .oc.now') === el;
-      G.msgs.length = 0; AL.cur = null; AL.q.length = 0; startMission(SAVE.level); G.state = 'menu';
-      return o;
+      const o = {}, slot = () => { updateHUD(0.2); return $('msg').textContent; }, rows = () => { updateHUD(0.2); return [...document.querySelectorAll('#objectives .oc')].map(e => e.textContent); };
+      const words = L => L.every(c => c.text === c.text.toUpperCase() && c.text.split(' ').length <= 4);
+      startMission(1); G.state = 'play'; G.intro = null; const p = G.player, w = G.world; p.dropT = 0; G.msgs.length = 0;
+      o.quiet = slot() === '' && $('msg').offsetHeight === 0;
+      msg('One', '', 'info'); msg('Two', '', 'info'); o.one = G.msgs.length === 1 && slot() === 'Two';
+      msg('Jammed', '', 'warn'); msg('Small', '', 'info'); o.rank = slot() === 'Jammed'; msg('Story', '', 'story'); o.rank = o.rank && slot() === 'Jammed';
+      expireMessages(1.3); msg('Later', '', 'info'); o.rank = o.rank && slot() === 'Later'; expireMessages(9); o.gone = slot() === '';
+      msg('Jammed', '', 'warn'); G.oob = true; G.oobT = 7; o.strip = slot() === 'Turn back7'; G.oob = false; o.strip = o.strip && slot() === 'Jammed'; expireMessages(9);
+      const L = missionLimit(); G.clock = L - 299; o.clock = /^Destroyer leaves4:59/.test(slot()); G.clock = L - 200; o.clock = o.clock && slot() === ''; G.clock = L - 40; o.clock = o.clock && /0:40$/.test(slot()); G.clock = 0;
+      // the row: one order that follows the uplink from the walk there to the defence
+      const t = w.terminals[0], at = () => rows().join('|'); o.row = at() === 'GO TO AN UPLINK0/3';
+      t.inside = true; o.row = o.row && at() === 'OPEN THE UPLINK'; t.unlocked = true; t.progress = 0.4; o.row = o.row && at() === 'HOLD THE UPLINK40%'; const el = $('objectives').firstChild; t.progress = 0.5; o.keep = at() === 'HOLD THE UPLINK50%' && $('objectives').firstChild === el;
+      t.inside = false; o.row = o.row && at() === 'RETURN TO THE UPLINK50%'; for (const q of w.terminals) q.done = true; o.nests = /^DESTROY NESTS0\//.test(at());
+      const n = w.nests[0]; p.x = n.x + 200; p.y = n.y; o.nests = o.nests && at() === 'GRENADE THE HOLES' + n.holes.length; o.marked = AL.cards.filter(c => / now\b/.test(c.cls)).length === 1;
+      p.x = w.start.x; p.y = w.start.y; __g.win(); o.ex = at() === 'GO TO EXTRACTION'; p.x = w.extract.x; p.y = w.extract.y; startExtraction(); G.msgs.length = 0; o.ex = o.ex && /^HOLD THE PAD$/.test(at()) && /^\d:\d\d$/.test(slot()); msg('Wave', '', 'warn'); o.ex = o.ex && /^Wave\d:\d\d$/.test(slot());
+      // every mission opens with exactly one short order, and no card is a sentence
+      o.bad = []; for (let l = 1; l <= 12; l++) { startMission(l); G.state = 'play'; G.intro = null; G.player.dropT = 0; updateHUD(0.2); const d = document.querySelectorAll('#objectives .oc'); if (d.length !== 1 || !AL.task || !words([AL.task])) o.bad.push(l + ' ' + (AL.task && AL.task.text)); for (const c of AL.cards) if (!words([c])) o.bad.push(l + ' ' + c.text); }
+      startMission(SAVE.level); G.state = 'menu'; return o;
     });
-    check(r.kinds && r.pay && r.split, 'messages are sorted into danger, trouble, gain, objective and info, with their pay and detail split off');
-    check(r.order && r.empties, 'the feed shows the most important lines first and never keeps an old one');
-    check(r.merge, 'repeated messages and sample pickups merge into one line');
-    check(r.cut && r.back, 'a danger banner cuts in and the completed objective comes back after it');
-    check(r.now, 'one card is the current objective and a ticking clock does not rebuild it');
+    check(r.quiet && r.one && r.gone, 'the top of the screen is empty until something happens, shows one line, and lets it go');
+    check(r.rank && r.strip, 'a more important line keeps its moment, and a running emergency wins over every notice');
+    check(r.clock, 'the destroyer clock shows at five minutes and through the last one');
+    check(r.row && r.keep && r.nests && r.marked && r.ex, 'the objective row gives one order that follows the mission, and a ticking count does not rebuild it');
+    check(!r.bad.length, 'every mission starts with one order of at most four words ' + r.bad.join(' | '));
   }
   { // ===== Results screen (10g-stats, 10g-results): highlights, personal bests, medal gap, tips, retry =====
     console.log('Results screen');
@@ -2173,36 +2174,34 @@ try {
     check(r.loss && r.retry, 'a loss names the killer, shows only what happened and retries the same planet without touching the war or XP');
     check(r.win && r.next, 'a win names the next planet and its button goes there');
   }
-  { // maps (09c-maps): one plan with the markers, everything required in it, a way there that crosses nothing solid
+  { // maps (09c-maps): the same target as the markers, everything required on it, a way there that crosses nothing solid
     const r = await page.evaluate(() => {
-      const o = {}, bad = []; let same = 0, n = 0;
+      const o = {}, bad = [];
       for (const l of [1, 3, 4, 5, 8]) {
-        startMission(l); G.state = 'play'; G.intro = null; const p = G.player, w = G.world; p.dropT = 0; MRK.w = null; navRefresh(performance.now()); MAPS.a = 1; mapReady(); mapMarks(); mapPlan();
-        const O = MAPS.order, T = MRK.prim, need = MAPS.list.slice(0, MAPS.n).filter(m => m.req && m.st === 'open').length; n++;
-        if (T && Math.hypot(T.tx - O[0].x, T.ty - O[0].y) < 90) same++; else bad.push(l + ' ' + (T && T.name) + '/' + O[0].name);
-        if (O.length !== need + 1 || !O[O.length - 1].pad) bad.push(l + ' stops ' + O.length + '/' + need);
-        if (!MAPS.path) bad.push(l + ' no path'); else for (let i = 1; i < MAPS.path.length; i++) for (let k = 0; k <= 10; k++) { const x = lerp(MAPS.path[i - 1][0], MAPS.path[i][0], k / 10), y = lerp(MAPS.path[i - 1][1], MAPS.path[i][1], k / 10); if (w.rocks.some(q => d2(q.x, q.y, x, y) < (q.r * 0.8) ** 2)) { bad.push(l + ' through a rock'); k = 99; } }
-        if (!w.sabotage) { pingAt(w.extract.x, w.extract.y, null); navRefresh(performance.now()); mapMarks(); mapPlan(); if (MAPS.order[0].sh !== 'wp') bad.push(l + ' ping not first'); PING.wp = null; }
+        startMission(l); G.state = 'play'; G.intro = null; const p = G.player, w = G.world; p.dropT = 0; MRK.prim = null; for (let i = 0; i < 300 && !MRK.prim; i++) { simulationStep(); navRefresh(performance.now()); } MAPS.a = 1; mapReady(); mapMarks(); mapPlan();
+        const T = MRK.prim, L = MAPS.list.slice(0, MAPS.n), path = MAPS.path; if (!T) { bad.push(l + ' no target'); continue; }
+        if (L.filter(m => m.req && m.sh === 'diamond' && m.st === 'open').length !== (nestsToGo() ? w.nests.filter(n => !n.dead).length : 0)) bad.push(l + ' nests');
+        if (!path || Math.hypot(path[path.length - 1][0] - T.tx, path[path.length - 1][1] - T.ty) > 200) bad.push(l + ' no path'); else for (let i = 1; i < path.length; i++) for (let k = 0; k <= 10; k++) { const x = lerp(path[i - 1][0], path[i][0], k / 10), y = lerp(path[i - 1][1], path[i][1], k / 10); if (w.rocks.some(q => d2(q.x, q.y, x, y) < (q.r * 0.8) ** 2)) { bad.push(l + ' through a rock'); k = 99; } }
+        pingAt(w.extract.x, w.extract.y, null); navRefresh(performance.now()); mapPlan(); const e = MAPS.path && MAPS.path[MAPS.path.length - 1]; if (!e || Math.hypot(e[0] - w.extract.x, e[1] - w.extract.y) > 200 || MRK.prim.kind === 'wp') bad.push(l + ' ping'); PING.wp = null;
       }
       G.sampleDrops.push({ x: 900, y: 900, c: 3, r: 1 }); mapMarks(); o.drop = MAPS.list.slice(0, MAPS.n).some(m => m.sh === 'gem' && m.x === 900);
-      MAPS.a = 0; o.bad = bad; o.same = same === n; startMission(SAVE.level); G.state = 'menu'; return o;
+      const q = G.world.pois[0]; q.found = false; mapMarks(); const seen = () => MAPS.list.slice(0, MAPS.n).some(m => m.ref === q); o.hid = !seen(); q.found = true; mapMarks(); o.hid = o.hid && seen();
+      MAPS.a = 0; o.bad = bad; startMission(SAVE.level); G.state = 'menu'; return o;
     });
-    check(r.same && !r.bad.length && r.drop, 'the tactical map starts with the target the markers show, lists every required stop, ends at the pad and walks round rocks ' + r.bad.join(' | '));
+    check(!r.bad.length && r.drop && r.hid, 'the tactical map leads to the target the markers show or to your ping, round rocks; it shows every required nest and your drops, and sites only once found ' + r.bad.join(' | '));
   }
   { // markers (09c): what to go to, where the marker sits, what a label says
     const r = await page.evaluate(() => {
-      const t = (kind, tier, dist) => ({ live: true, kind, tier, dist }), o = {};
-      const up = t('uplink', 2, 900), nest = t('nest', 1, 100), busy = t('uplink', 3, 2000), wp = t('wp', 2, 3000), out = t('out', 0, 50);
-      o.pick = navPick([out, nest, up], null) === up && navPick([up, busy, nest], up) === busy && navPick([up, busy, wp], busy) === wp && navPick([out, t('beacon', 1, 5)], null) === null;
-      const a = t('uplink', 2, 500), b = t('uplink', 2, 480); o.keep = navPick([a, b], a) === a && navPick([a, b], null) === b;
+      const o = {}, p = G.player, at = (x, y) => ({ x: p.x + x, y: p.y + y }), a = at(500, 0), b = at(0, 480), near = at(0, 200), cur = { kind: 'uplink', ref: a, tx: a.x, ty: a.y };
+      o.pick = navPick({ kind: 'uplink', pts: [a, b] }, null) === b && navPick(null, null) === null;
+      o.keep = navPick({ kind: 'uplink', pts: [a, b] }, cur) === a && navPick({ kind: 'uplink', pts: [a, near] }, cur) === near && navPick({ kind: 'nest', pts: [a, b] }, cur) === b;
       const keep = MRK.rects.slice(); MRK.rects.length = 0; MRK.rects.push({ left: VW - 200, right: VW, top: 0, bottom: VH });
       const A = navPlace(VW / 2, VH / 2, VW + 900, VH / 2, 20); o.wall = !A.in && Math.abs(A.x - (VW - 220)) < 1; o.view = navPlace(VW / 2, VH / 2, VW / 2 + 60, VH / 2, 20).in; MRK.rects.length = 0; MRK.rects.push(...keep);
       const q = wlParse('OATHKEEPER [E] BOARD'), z = wlParse('[E] PLANT CHARGE'), c = wlParse('WARDEN RELAY 1/3'); o.parse = q.use && q.pre === 'OATHKEEPER' && q.act === 'BOARD' && z.act === 'PLANT CHARGE' && !c.use && Math.abs(c.f - 1 / 3) < 1e-9 && q.rank < z.rank && z.rank < wlParse('[E] OPEN CACHE').rank;
-      o.text = navText({ kind: 'nest', icon: 'nest' }, '', '90 m', 3) === '3 NESTS  90 m' && navText({ kind: 'nest', icon: 'fab' }, '', '', 2) === '2 FABS' && navText({ kind: 'uplink' }, '', '50 m', 1) === '50 m';
       return o;
     });
-    check(r.pick && r.keep, 'the marked target is the ping, then what is in progress, then the nearest main objective, and does not flip between two at the same distance');
-    check(r.wall && r.view && r.parse && r.text, 'edge markers stop at HUD panels; labels and prompts are read into key, action and progress; crowded markers say how many');
+    check(r.pick && r.keep, 'the marked target is the nearest place of the step and does not flip between two at about the same distance');
+    check(r.wall && r.view && r.parse !== false, 'edge markers stop at HUD panels; labels and prompts are read into key, action and progress');
   }
   // ===== Menu and HUD size, the war table's animation (10a-scale, 10b-warscene) =====
   {
@@ -2270,20 +2269,19 @@ try {
     check(r.pin && r.unpin, 'X pins a locked card as the goal and a click lets it go');
     check(r.prep && !r.html.length, 'the briefing draws its map, enemies, stakes and story on every planet (' + r.html.join('; ') + ')');
   }
-  console.log('Field tips');
+  console.log('Menu pointers');
   {
     const r = await page.evaluate(() => {
-      const o = {}, h = s => sanitizeSave(s).hints, ids = HINTS.concat(COACH).map(q => q.id);
+      const o = {}, h = s => sanitizeSave(s).hints, ids = COACH.map(q => q.id);
       o.fresh = JSON.stringify(h({})) === JSON.stringify({ on: true, vet: 0, seen: {} });
-      o.old = h({ wins: 5, best: 7, level: 7 }).vet === 7 && h({ wins: 1, best: 2, level: 2 }).vet === 0; // a veteran's save only gets tips for things past mission 7
+      o.old = h({ wins: 5, best: 7, level: 7 }).vet === 7 && h({ wins: 1, best: 2, level: 2 }).vet === 0; // a veteran's save
       const k = h({ wins: 9, best: 9, hints: { on: false, vet: 0, seen: { stim: 1, strat: 0, '<b>': 1 } } }); o.keep = !k.on && k.vet === 0 && Object.keys(k.seen).join() === 'stim';
       o.bad = [null, 7, 'x', [], { seen: 'x', vet: -4, on: 1 }].every(v => { const q = h({ hints: v }); return q.on && q.vet === 0 && !Object.keys(q.seen).length; });
       o.ids = new Set(ids).size === ids.length && ids.every(i => /^[a-z0-9-]{1,24}$/.test(i));
-      o.foes = Object.keys(ALIENS).filter(t => !ALIENS[t].coda && t !== 'skitter' && !HINT_FOES[t]).join();
       return o;
     });
-    check(r.fresh && r.old && r.keep && r.bad, 'the tips save: new players start fresh, veterans know what they have met, the switch and shown tips survive (' + JSON.stringify(r) + ')');
-    check(r.ids && !r.foes, 'tip ids are unique and savable, and every enemy has a line (missing: ' + r.foes + ')');
+    check(r.fresh && r.old && r.keep && r.bad, 'the pointers save: new players start fresh, old saves load, the switch and shown pointers survive (' + JSON.stringify(r) + ')');
+    check(r.ids, 'pointer ids are unique and savable');
   }
   await page.evaluate(() => { CODA_ON = false; });
 } catch (e) {

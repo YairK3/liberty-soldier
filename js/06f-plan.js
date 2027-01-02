@@ -24,8 +24,9 @@
      jam(w, p)                  why call-ins are down for the soldier now (a short sentence), or nothing
      busy(w)                    true during an active defence of yours: no surprise event starts or runs down its clock (06g-events)
      cards(w, card, pips), short(w), stat(w), brief(w, objRow), icon(cls, text)   HUD cards, map header, pause tile [label, value], briefing tile, OBJ_ICON key
-     points(w, out)             markers: out.push([x, y, colour, label, priority 1-3, tag])
-     mini(w, c, k, pulse), tactical(w, c, ox, oy, k, label, pulse)   extra drawing on the two maps
+     points(w, out)             map marks: out.push([x, y, colour, name, priority 1-3, tag]); 2 and up = part of the main objective, unless the tag is 'opt' or 'event'
+     next(w, p)                 'main': the one place to go now: navStep(kind, icon, [places that would do]) (09c-markers), or null for nowhere
+     mini(w, c, k, pulse), tactical(w, c, ox, oy, k, pulse)   extra drawing on the two maps, no words
      draw(w, vis), air(w, vis), marks(w), lights(w, L, E)   world under units (use v25Put for anything standing), over units, screen space, light and glow map
      sky(w, vis)                high in the air: over the rocks too
      sheets(w, L)               2.5D: push the p25 sheet names it needs

@@ -17,7 +17,6 @@ const MARSHAL = {
   name: 'The Distrainer', col: '#ff6a3a', rgb: '255,96,48', level: 8, r: 31, k: 1.45, hp: 30000, shield: 5000, arc: 1.05, wake: 430, leash: 1050,
   speed: [80, 122], run: 210, turn: [1.5, 2.3], reach: 620, wait: [1.35, 0.75],
   dmg: { hook: 12, slam: 36, bash: 28, whirl: 26, toss: 32 },
-  show: { sub: 'Bailiff Captain', ph: ['Seizure', 'Contempt'], down: 'Repossessed', line: { 2: 'Varga: "He dropped the shield. He is faster now, and he has a second hook."' } },
 };
 const MARSHAL_PD = { name: MARSHAL.name, fac: 'tithe', col: MARSHAL.col, r: MARSHAL.r, hp: 1, speed: 0, dmg: 0, atk: 1, color: '#46525f', dark: '#1c2228', armor: 1, hvy: 1, mach: 1, colo: 1 };
 COLO_PD.marshal = MARSHAL_PD;
@@ -49,7 +48,7 @@ function marshalStart(w) { // from coloStart: a new mission
   spawnMarshal(q.x, q.y, q.ang);
 }
 function spawnMarshal(x, y, ang) {
-  const df = G.diff ? G.diff.hp : 1, hp = MARSHAL.hp * df, B = { kind: 'marshal', type: 'marshal', w: G.world, d: Object.assign({}, MARSHAL_PD, { hp }), name: MARSHAL.name, col: MARSHAL.col, show: MARSHAL.show, phases: BOSS_PH.marshal, x, y, r: MARSHAL.r, ang: ang == null ? Math.random() * TAU : ang, hp, max: hp, ghost: hp,
+  const df = G.diff ? G.diff.hp : 1, hp = MARSHAL.hp * df, B = { kind: 'marshal', type: 'marshal', w: G.world, d: Object.assign({}, MARSHAL_PD, { hp }), name: MARSHAL.name, col: MARSHAL.col, phases: BOSS_PH.marshal, x, y, r: MARSHAL.r, ang: ang == null ? Math.random() * TAU : ang, hp, max: hp, ghost: hp,
     shield: MARSHAL.shield * df, shMax: MARSHAL.shield * df, shT: 0, awake: false, dead: false, aggro: true, phase: 1, phaseT: 0, stag: 0, stagCd: 0, stagWhy: '', atk: null, atkT: 0, last: null, parts: [], t: 0, flash: 0, hitP: 0, n: 0, deadT: 0, top: 180,
     home: { x, y }, wait: 1, still: 0, lostT: 0, jam: 0, gait: 0, legA: 0, mv: 0, pose: 'rest', poseL: 'rest', kneel: 0, lean: 0, claws: [null, null], pull: null, toss: null, lie: null, spin: 0, nav: null };
   B.legA = B.ang; const a = coloPart(B, 'marshal', MARSHAL.r); a.big = true; B.a = a; G.coloN = Math.max(0, G.coloN); G.miniBoss = B; return B;
@@ -57,11 +56,10 @@ function spawnMarshal(x, y, ang) {
 function marshalSync(B) { const a = B.a; a.x = a.gx = B.x; a.y = a.gy = B.y; a.ang = B.ang; a.aggro = B.awake; a.state = 0; }
 function marshalWake(B) {
   B.awake = true; B.w.marshal && (B.w.marshal.found = true); B.wait = 1.5; bossShowWake(B);
-  msg('The Distrainer has seen you. Get behind him!', B.col); AU.play('dropalarm', 0, B.x, B.y); AU.play('horn', 0, B.x, B.y);
-  storyLine('Oath Actual: "A bailiff captain. That shield eats bullets. Hit the core on his back."');
+  AU.play('dropalarm', 0, B.x, B.y); AU.play('horn', 0, B.x, B.y);
 }
 function marshalSleep(B) { // you left: he goes back to his box
-  B.awake = false; B.lostT = 0; bossStop(B); msg('The Distrainer went back to his box', B.col);
+  B.awake = false; B.lostT = 0; bossStop(B);
 }
 
 /* ---------- damage ---------- */
@@ -93,7 +91,7 @@ function mdChip(x, y, a) { const b = a + rand(-1.4, 1.4), s = rand(80, 300), q =
 function marshalDown(B) { // from coloDown
   B.dead = true; B.hp = 0; B.deadT = 0; B.stag = 0; B.pull = null; B.claws[0] = B.claws[1] = null; B.toss = null; bossStop(B); bossShowDown(B); B.a.hp = 0; B.w.marshal && (B.w.marshal.dead = true);
   G.kills++; if (SAVE.acc.stop) G.stop = Math.max(G.stop || 0, 0.22); G.shake = Math.max(G.shake, 14); AU.play('heavy', 0, B.x, B.y); AU.play('mdie', 0, B.x, B.y);
-  B.fx = [0.35, 0.75, 1.1]; msg('The Distrainer is down! His strongbox is open', '#7dff8a'); AU.play('sting'); storyLine('Oath Actual: "Captain down. Whatever he was holding, it is ours now."');
+  B.fx = [0.35, 0.75, 1.1]; AU.play('sting');
 }
 
 /* ---------- attacks ---------- */
@@ -120,7 +118,7 @@ function marshalHook(B, p, side, tell) { // one shot of the harpoon: the lane fo
       AU.play('harpoon', 0, B.x, B.y); G.shake = Math.max(G.shake, 3); if (p.diveT > 0) z.got = true; // under the cable
       const D = Math.hypot(p.x - B.x, p.y - B.y); if (z.rock && !p.dead && D > z.len - 16 && Math.abs(angDiff(z.ang, Math.atan2(p.y - B.y, p.x - B.x))) < 0.4) S.caught = true; // you were behind that rock
     },
-    hit() { S.hit = true; S.len = Math.max(40, Math.hypot(p.x - B.x, p.y - B.y)); const c = B.claws[side > 0 ? 0 : 1]; if (c) c.to = S.len; if (!p.dead && !p.mech && !p.car) { if (p.emp) leaveEmplace(p, true); p.sprint = false; B.pull = { t: 0, side }; AU.play('crit', 0, p.x, p.y); if (!B.told) { B.told = true; msg('Hooked! Dive away when he lifts his fist', B.col); } } } });
+    hit() { S.hit = true; S.len = Math.max(40, Math.hypot(p.x - B.x, p.y - B.y)); const c = B.claws[side > 0 ? 0 : 1]; if (c) c.to = S.len; if (!p.dead && !p.mech && !p.car) { if (p.emp) leaveEmplace(p, true); p.sprint = false; B.pull = { t: 0, side }; AU.play('crit', 0, p.x, p.y); } } });
 }
 function marshalSlam(B, tell, quick) {
   const c = Math.cos(B.ang), s = Math.sin(B.ang); B.pose = 'raise'; B.claws[0] = null;
@@ -213,7 +211,7 @@ function updateMarshal(dt) {
   if (B.dead) { B.deadT += dt; if (B.fx) for (let i = B.fx.length - 1; i >= 0; i--) if (B.deadT > B.fx[i]) { blastFx(B.x + rand(-14, 14), B.y + rand(-14, 14), 34); AU.play('boom', 0, B.x, B.y); B.fx.splice(i, 1); } if (B.deadT > 1.45 && !B.fell) { B.fell = true; blastFx(B.x, B.y, 95); AU.play('bigboom', 0, B.x, B.y); G.shake = Math.max(G.shake, 14); decal(B.x, B.y, 60, '', 4); for (let i = 0; i < 24; i++) mdChip(B.x, B.y, Math.random() * TAU); } return; }
   if (G.aliens.indexOf(B.a) < 0) { G.miniBoss = null; return; } // a test cleared the aliens
   B.t += dt; B.flash = Math.max(0, B.flash - dt); B.shT = Math.max(0, B.shT - dt); B.hitP = Math.max(0, B.hitP - dt); B.ghost = B.ghost > B.hp ? Math.max(B.hp, B.ghost - B.max * 0.25 * dt) : B.hp;
-  if (q && !q.found && alive && (D < 640 || G.poiScan) && !G.tut) { q.found = true; msg('Tithe strongbox found. Its guard has a shield', B.col); }
+  if (q && !q.found && alive && (D < 640 || G.poiScan) && !G.tut) q.found = true;
   if (!B.awake && alive && D < MARSHAL.wake && lineOfSight(p.x, p.y, B.x, B.y)) coloWake(B);
   bossTick(B, dt); const x0 = B.x, y0 = B.y; B.still = Math.max(0, B.still - dt);
   if (B.awake) {
@@ -253,9 +251,9 @@ const MARSHAL_ICON = '<path d="M6 8h16v28l-8 7-8-7z"/><path class="h" d="M9 15h1
 function marshalIcons() { if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.marshal) OBJ_ICON.marshal = MARSHAL_ICON; }
 function marshalCard(card) { // while he fights, and until the box is open
   const B = marshalOf(), q = G.world.marshal; if (!B || !q) return '';
-  if (q.dead) return q.box.open ? '' : card('o opt marshal act', 'STRONGBOX', '', 'Walk up to it');
+  if (q.dead) return q.box.open ? '' : card('o opt marshal act', 'OPEN THE STRONGBOX', '');
   if (!B.awake) return '';
-  return card('o opt marshal act', 'THE DISTRAINER', Math.ceil(B.hp / B.max * 100) + '%', B.stag > 0 ? 'He is down. Hit him!' : B.shield > 0 ? 'Shield ' + Math.ceil(B.shield / B.shMax * 100) + '% · hit his back' : 'Hit the core on his back', B.hp / B.max);
+  return card('o opt marshal act', B.stag > 0 ? 'SHOOT HIM NOW' : 'GET BEHIND HIM', '', '', B.hp / B.max);
 }
 function marshalBrief(objRow) {
   if (!G.world.marshal) return ''; marshalIcons();
@@ -263,7 +261,7 @@ function marshalBrief(objRow) {
 }
 function marshalPoints(out) {
   const B = marshalOf(), q = G.world.marshal; if (!q || !q.found || !B) return;
-  if (!q.dead) out.push([B.x, B.y, MARSHAL.col, 'DISTRAINER', B.awake ? 2 : 1, 'marshal']); else if (!q.box.open) out.push([q.box.x, q.box.y, '#ffd34a', 'STRONGBOX', 1, 'box']);
+  if (!q.dead) out.push([B.x, B.y, MARSHAL.col, 'STRONGBOX GUARD', B.awake ? 2 : 1, 'marshal']); else if (!q.box.open) out.push([q.box.x, q.box.y, '#ffd34a', 'STRONGBOX', 1, 'box']);
 }
 function marshalLights(L, E) {
   const B = marshalOf(), q = G.world.marshal; if (!B) return;

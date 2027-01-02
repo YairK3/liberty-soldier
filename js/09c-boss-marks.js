@@ -14,8 +14,8 @@
    drawBossZones(): screen space after the lighting (from coloMarks). Points go through mkX/mkY; on 2.5D maps with heights outlines follow the ground.
    mkDisc / mkLane / mkCone / mkCall can be used by a boss for a warning that isn't a zone (coloMarks does for the Diapason's burst and arc).
    bossMarksTick(dt): once per step before the zones move (from updateBossZones): warning sounds, and dirt, cracks, sparks and light when one goes off.
-     zone options for it: fx 'dirt' | 'spark' | 'fire' | 'light' | false (default: by its boss), scar false (no mark left), snd false (silent), hint false. */
-const MK = { rnd: mulberry32(90210), hatch: null, H: false, cracks: [], ci: 0, seen: 0, seenT: -99, col: Object.create(null), t: 0 };
+     zone options for it: fx 'dirt' | 'spark' | 'fire' | 'light' | false (default: by its boss), scar false (no mark left), snd false (silent). */
+const MK = { rnd: mulberry32(90210), hatch: null, H: false, cracks: [], ci: 0, col: Object.create(null), t: 0 };
 function mkX(x) { return w2sx(x); }
 function mkY(x, y) { return w2sy(y, MK.H ? MK.near ? groundZ(x, y) : mkZ(x, y) : 0); }
 /* the ground's height, softened on a coarse grid, so an outline runs over a cliff edge as a ramp and not as a spike; filled where it is needed, forgotten every 2 s (craters) */
@@ -237,14 +237,6 @@ function mkSide(z, f) { // a zone that will reach him from off the screen: a wed
   for (let i = 0; i < 3; i++) { const d = i * 13 + ((G.t * 26) % 13), al = (1 - d / 42) * w; ctx.beginPath(); ctx.moveTo(d - 8, -20 + i * 3); ctx.lineTo(d + 4, 0); ctx.lineTo(d - 8, 20 - i * 3); ctx.lineJoin = 'miter'; ctx.strokeStyle = 'rgba(8,4,6,' + 0.7 * al + ')'; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = 'rgba(' + mkCol(z.col, 0.25) + ',' + al + ')'; ctx.lineWidth = 4.5; ctx.stroke(); }
   ctx.restore();
 }
-function mkDiveHint(z) { // the first two times: when to dive
-  const p = G.player, d = Math.hypot(p.x - z.x, p.y - z.y) - z.R; if (z.hint === false || p.mech || p.car || d < 0 || d / z.spd > 0.75) return;
-  if (MK.seenK == null) { try { MK.seenK = +localStorage.getItem('liberty.hint.dive') || 0; } catch (e) { MK.seenK = 0; } }
-  if (G.t - MK.seenT > 5 || G.t < MK.seenT) { if (MK.seenK >= 2) return; MK.seenK++; try { localStorage.setItem('liberty.hint.dive', MK.seenK); } catch (e) { /* private mode */ } } // waves that follow each other are one lesson
-  MK.seenT = G.t;
-  const x = mkX(p.x), y = mkY(p.x, p.y) - (V25.on ? 74 : 46) * SCALE, now = d / z.spd < 0.3, s = 'DIVE  [' + controlLabel('KeyC') + ']';
-  ctx.textAlign = 'center'; ctx.font = '700 ' + (now ? 24 : 20) + 'px "Barlow Condensed", sans-serif'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(8,4,6,.85)'; ctx.strokeText(s, x, y); ctx.fillStyle = now ? '#fff' : '#ffd23c'; ctx.fillText(s, x, y); ctx.textAlign = 'left';
-}
 
 /* ---------- all of it ---------- */
 function mkOn(z, pad) { // on screen?
@@ -257,7 +249,7 @@ function drawBossZones() {
     if (z.hide) continue; const live = z.t >= z.tell, f = clamp(z.t / Math.max(0.01, z.tell), 0, 1);
     if (mkOn(z)) { if (z.k === 'wave') { if (live) mkWave(z); else mkWaveTell(z, f); } else if (live) { if (z.hold > 0) mkHold(z); } else if (z.k === 'lane') mkLaneZ(z, f, 1); else if (z.k === 'cone') mkConeZ(z, f, 1); else mkBase(z, f, 1); }
     if (!up) continue;
-    if (z.k === 'wave') { const d = Math.hypot(p.x - z.x, p.y - z.y); if (d < z.r1 && d > z.R) mkSide(z, live ? clamp(1 - (d - z.R) / z.spd, 0, 1) : 0); if (live) mkDiveHint(z); continue; }
+    if (z.k === 'wave') { const d = Math.hypot(p.x - z.x, p.y - z.y); if (d < z.r1 && d > z.R) mkSide(z, live ? clamp(1 - (d - z.R) / z.spd, 0, 1) : 0); continue; }
     if (bossZoneIn(z, p.x, p.y, 40)) { mkSide(z, f); if (bossZoneIn(z, p.x, p.y, p.r * 0.7)) { const l = Math.max(0, z.tell - z.t); if (l < wl && !(live && !z.hold)) { wl = l; worst = z; } } }
   }
   if (worst) { MK.near = true; mkFeet(worst); MK.near = false; }

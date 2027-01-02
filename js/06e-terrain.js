@@ -8,12 +8,12 @@
   Boosters: surefoot, lastwind (lastWind), muffle (alertPatrol), sense (terrLights, mapMarks), pilot (startExtraction), rush (useStim).
 */
 const TERR_KIND = {
-  mud: { name: 'Mud', slow: 0.68, bug: 0.75, foot: { r: 8, c: 'rgba(20,11,4,.7)' }, tip: 'Mud: slow going' },
-  water: { name: 'Shallows', slow: 0.74, bug: 0.7, foot: false, tip: 'Shallow water: slow going, but it puts out fire' },
-  snow: { name: 'Deep snow', slow: 0.62, bug: 0.72, foot: { r: 10, c: 'rgba(58,84,128,.75)' }, tip: 'Deep snow: slow going' },
+  mud: { name: 'Mud', slow: 0.68, bug: 0.75, foot: { r: 8, c: 'rgba(20,11,4,.7)' } },
+  water: { name: 'Shallows', slow: 0.74, bug: 0.7, foot: false },
+  snow: { name: 'Deep snow', slow: 0.62, bug: 0.72, foot: { r: 10, c: 'rgba(58,84,128,.75)' } },
 };
 const TERR_BY_BIOME = { spores: ['mud', 'water', 'water'], ash: ['mud'], snow: ['snow'] };
-const TERR = { grid: null, gw: 0, gh: 0, cell: 400, here: null, ft: 0, ripples: [], whirls: [], gey: [], exposed: false, rainK: 0, drops: [], burnMsg: 0, told: {} };
+const TERR = { grid: null, gw: 0, gh: 0, cell: 400, here: null, ft: 0, ripples: [], whirls: [], gey: [], exposed: false, rainK: 0, drops: [], burnMsg: 0 };
 const GEY_R = 95, WHIRL_R = 30;
 
 /* ---------- world generation (own RNG) ---------- */
@@ -98,7 +98,6 @@ function updateTerrain(dt) {
   const air = (p.jumpT || 0) > 0 || p.mech || p.car;
   const on = air ? null : terrAt(p.x, p.y);
   TERR.here = on;
-  if (on && !TERR.told[on.k] && !G.tut) { TERR.told[on.k] = 1; msg(TERR_KIND[on.k].tip + (hasBooster('surefoot') ? ' (Sure Footing: not for you)' : ''), '#cfd8e0'); }
   if (on && Math.hypot(p.vx, p.vy) > 30 && !(G.t - p.mvStepT < 0.5)) { // ripples in water, splashes in mud, puffs in snow (on foot they come with each footfall: moveSplash, 04n-move)
     TERR.ft -= dt;
     if (TERR.ft <= 0) {
@@ -109,7 +108,7 @@ function updateTerrain(dt) {
     }
   }
   if (p.burnT > 0) {
-    if (on && (on.k === 'water' || on.k === 'snow')) { p.burnT = 0; msg('Fire out', '#9fd8ff'); for (let k = 0; k < 8; k++) { const q = part(p.x + rand(-8, 8), p.y, rand(-20, 20), -rand(30, 60), 1, 6, 'rgba(220,220,220,.45)', 0.95, 10); q.kind = 3; } AU.play('hiss', 0, p.x, p.y); }
+    if (on && (on.k === 'water' || on.k === 'snow')) { p.burnT = 0; for (let k = 0; k < 8; k++) { const q = part(p.x + rand(-8, 8), p.y, rand(-20, 20), -rand(30, 60), 1, 6, 'rgba(220,220,220,.45)', 0.95, 10); q.kind = 3; } AU.play('hiss', 0, p.x, p.y); }
     else {
       p.burnT -= dt * (p.diveT > 0 || p.proneT > 0 ? 5 : 1); // dive to roll it out
       G.hitBy = 'a fire whirl'; hurtPlayer(12 * dt, true); G.hitBy = null;
@@ -174,7 +173,7 @@ function updateWhirls(dt) {
     if (alive && d2(wh.x, wh.y, p.x, p.y) < (wh.r + p.r) ** 2) {
       G.hitBy = 'a fire whirl'; hurtPlayer(18 * dt, true, wh.x, wh.y); G.hitBy = null;
       if (!p.mech && !p.car) {
-        if (p.burnT <= 0 && G.t > TERR.burnMsg) { TERR.burnMsg = G.t + 6; msg('You\'re on fire! Dive, or find water or snow', '#ff8a3a'); AU.play('flameon', 0, p.x, p.y); }
+        if (p.burnT <= 0 && G.t > TERR.burnMsg) { TERR.burnMsg = G.t + 6; msg('Dive to stop burning', '#ff8a3a', 'danger'); AU.play('flameon', 0, p.x, p.y); }
         p.burnT = 3.5;
       }
     }
@@ -193,7 +192,7 @@ function rainShelter(p) { // big rocks, a shield dome, a bunker or the walker's 
   return false;
 }
 function updateRain(h, dt) {
-  const p = G.player, alive = !p.dead && p.dropT <= 0, col = HAZARDS.acidrain.col;
+  const p = G.player, alive = !p.dead && p.dropT <= 0;
   TERR.rainK = clamp(TERR.rainK + (h.on > 0 ? dt / 2.5 : -dt / 3), 0, 1);
   if (h.on > 0) {
     h.on -= dt;
@@ -204,11 +203,11 @@ function updateRain(h, dt) {
     }
     AU.loop('gas', 0.35 * TERR.rainK);
     if (Math.random() < dt * (SAVE.gfx === 'low' ? 12 : 30) * TERR.rainK) { const hw = VW / 2 / SCALE, hh = VH / 2 / SCALE / V25.KY; ripple(G.cam.x + rand(-hw, hw), G.cam.y + rand(-hh, hh), 2.5, '190,240,90', 0.45); }
-    if (h.on <= 0) { h.t = rand(55, 85); h.warned = false; TERR.exposed = false; msg('Acid rain passed', col); }
+    if (h.on <= 0) { h.t = rand(55, 85); h.warned = false; TERR.exposed = false; }
   } else {
     h.t -= dt; TERR.exposed = false;
-    if (h.t <= 0) { h.on = 22; msg('Acid rain! Get under cover', col); AU.play('alarm'); }
-    else if (h.t <= 8 && !h.warned) { h.warned = true; msg('Acid rain in 8 s: find cover by big rocks or a shield dome', col); AU.play('beep'); }
+    if (h.t <= 0) { h.on = 22; AU.play('alarm'); }
+    else if (h.t <= 8 && !h.warned) { h.warned = true; AU.play('beep'); }
   }
 }
 function updateGeysers(dt) {
@@ -228,19 +227,12 @@ function updateGeysers(dt) {
       }
     } else {
       if (alive && !p.mech && d2(g.x, g.y, p.x, p.y) < (GEY_R + p.r) ** 2) {
-        if (!g.hitP) { g.hitP = true; G.hitBy = 'a cryo geyser'; hurtPlayer(10, true, g.x, g.y); G.hitBy = null; if (p.chillT <= 0) msg('Frozen! You\'re slowed', '#8fe0ff'); }
+        if (!g.hitP) { g.hitP = true; G.hitBy = 'a cryo geyser'; hurtPlayer(10, true, g.x, g.y); G.hitBy = null; }
         p.chillT = 4; p.burnT = 0;
       }
       if (g.t <= 0) { g.st = 0; g.t = rand(7, 13); }
     }
   }
-}
-function hazardNote(h) { // the hazard card line under the objectives
-  const p = G.player;
-  if (h.k === 'acidrain') return h.on > 0 ? { t: 'Rain ' + Math.ceil(h.on) + ' s · ' + (TERR.exposed ? 'EXPOSED' : 'sheltered'), act: true } : h.t <= 8 ? { t: 'Rain in ' + Math.ceil(h.t) + ' s', act: true } : { t: '', act: false };
-  if (h.k === 'firewhirl') return { t: p.burnT > 0 ? 'On fire!' : '', act: p.burnT > 0 };
-  if (h.k === 'cryo') return { t: p.chillT > 0 ? 'Frozen!' : '', act: p.chillT > 0 };
-  return null;
 }
 
 /* ---------- drawing ---------- */
@@ -354,7 +346,7 @@ function terrLights(L, E) {
   if (!g25On()) for (const g of TERR.gey) if (g.st) L(g.x, g.y, g.st === 2 ? 200 : 110, '150,220,255', g.st === 2 ? 0.7 : 0.35);
   if (hasBooster('sense')) { const p = G.player; for (const sm of G.world.samples) if (!sm.taken && d2(sm.x, sm.y, p.x, p.y) < 900 * 900) E(sm.x, sm.y, 26, sm.rare ? '255,150,50' : '120,255,140', 0.6 + 0.3 * Math.sin(G.t * 4)); }
 }
-function drawHazardScreen(dt, hi) { // screen space: acid rain streaks, tint and the HUD warning
+function drawHazardScreen(dt, hi) { // screen space: acid rain streaks and tint
   const h = G.hz;
   if (!h || h.k !== 'acidrain' || G.tut || G.state !== 'play') return;
   const k = TERR.rainK;

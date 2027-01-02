@@ -267,11 +267,10 @@ function legMarks() {
   const w = legHint(x, y, dive, false); ctx.fillStyle = 'rgba(10,12,16,.72)'; ctx.fillRect(x - w / 2 - 10, y - 14, w + 20, 31); ctx.fillStyle = '#ffb347'; ctx.fillRect(x - w / 2 - 10, y + 15, (w + 20) * clamp(n.t / n.max, 0, 1), 2); legHint(x, y, dive, true); ctx.restore();
 }
 const LEGH = [];
-function legHint(x, y, dive, put) { // "SNARED [C] dive or [V] melee": returns its width, draws it when put
-  const L = LEGH; L.length = 0; L.push(0, 'SNARED'); if (dive) L.push(1, controlLabel('KeyC'), 0, 'dive or'); L.push(1, controlLabel('KeyV'), 0, 'melee to break free');
-  let w = 0; for (let k = 0; k < 2; k++) { let u = x - w / 2; w = 0;
-    for (let i = 0; i < L.length; i += 2) { const key = L[i]; ctx.font = (i ? '700 14px ' : '800 17px ') + '"Barlow Condensed", sans-serif'; const tw = ctx.measureText(L[i + 1]).width, q = key ? Math.max(20, tw + 10) : tw;
-      if (k && put) { const cx = u + q / 2; if (key) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(cx - q / 2, y - 9, q, 19); } ctx.fillStyle = i ? '#fff' : '#ffb347'; ctx.fillText(L[i + 1], cx, y + 1); } u += q + 7; w += q + 7; } w -= 7; if (!put) return w; }
+function legHint(x, y, dive, put) { // the keys that break the thread, as key caps, no words: returns their width, draws them when put
+  const L = LEGH; L.length = 0; if (dive) L.push(controlLabel('KeyC')); L.push(controlLabel('KeyV')); ctx.font = '700 14px "Barlow Condensed", sans-serif';
+  let w = -7, u = 0; for (const t of L) w += Math.max(20, ctx.measureText(t).width + 10) + 7; if (!put) return w;
+  u = x - w / 2; ctx.strokeStyle = ctx.fillStyle = '#fff'; ctx.lineWidth = 1.5; for (const t of L) { const q = Math.max(20, ctx.measureText(t).width + 10); ctx.strokeRect(u, y - 9, q, 19); ctx.fillText(t, u + q / 2, y + 1); u += q + 7; }
   return w;
 }
 /* top-down body: the pose sheets are types of their own (07t) */

@@ -244,7 +244,7 @@ function machDeath(a, kx, ky, dmg, quiet, pen, kind) {
   ichor(a.x, a.y, kx || 1, ky, big ? 10 : 5, '#151311', 200);
   decal(a.x, a.y, a.r * 1.3, 'rgba(14,12,10,.45)', 1); // oil
   killBody(a, dmg, kx, ky, quiet, pen, kind); // how it goes down, the wreck (stays 20 s) and a heavy's core going up when it lands: 04n-kills
-  if (a.big) { G.shake = Math.max(G.shake, 16); msg('Assessor Prime down!', '#ff5a48'); }
+  if (a.big) { G.shake = Math.max(G.shake, 16); }
   AU.play('mdie', big ? 1 : 0, a.x, a.y);
 }
 
@@ -258,7 +258,7 @@ function machDrop(x, y, n, th0) {
   const mul = th === 'blades' ? 1.3 : th === 'heavy' ? 0.55 : 1, a = Math.random() * TAU;
   G.machDrops.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th, dx: Math.cos(a), dy: Math.sin(a), end: 0, hp: SHIP_HP * (G.diff && G.diff.hp || 1), maxHp: SHIP_HP * (G.diff && G.diff.hp || 1), flash: 0, down: 0 });
   G.breachName = th ? { squad: 'SQUAD DROP', heavy: 'HEAVY DROP', artillery: 'ARTILLERY DROP', blades: 'SHEAR DROP' }[th] : 'TITHE DROP';
-  msg(G.breachName, '#ff5a48'); AU.play('dropalarm'); AU.play('dropship', 0, x, y); G.breachBanner = 2.5;
+  AU.play('dropalarm'); AU.play('dropship', 0, x, y); G.breachBanner = 2.5;
 }
 function machDropType(d) {
   const k = d.spawned, L = G.level;
@@ -294,7 +294,6 @@ function shipDown(d) {
   const q = shipPos(d), s = dropShip(d);
   d.down = 1; d.downT = d.t; d.fx = s.x; d.fy = s.y; d.fh = Math.max(40, s.h); d.n = d.spawned; // the troops still aboard go down with it
   blastFx(q.x, q.y, 60); AU.play('bigboom', 0, q.x, q.y); G.shake = Math.max(G.shake, 8);
-  msg('DROPSHIP SHOT DOWN', '#ffd34a'); bark('fab');
 }
 function shipCrash(d) {
   const s = dropShip(d); // h is 0 now: x, y is the crash site
@@ -506,7 +505,7 @@ function drawMachine(a) {
     bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff5a48'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff5a48' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26);
   }
   if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y - h, a.r + 5, 0, TAU); ctx.stroke(); }
-  if (a.big) { bar(a.x, a.y - a.r - 24, 120, a.hp / a.max, '#ff5a48'); ctx.fillStyle = '#ff5a48'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ASSESSOR PRIME', a.x, a.y - a.r - 30); }
+  if (a.big) { bar(a.x, a.y - a.r - 24, 120, a.hp / a.max, '#ff5a48'); }
   else if (a.d.hvy && a.hp < a.max) bar(a.x, a.y - a.r - 14 - h, 44, a.hp / a.max, '#ff6b4a');
 }
 const WRECK_STUB = { state: 0, ph: 0.6, leg: 0, fireT: 0, burstN: 0 };

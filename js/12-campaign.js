@@ -1,9 +1,9 @@
 /* Campaign desk. Campaign objectives never gate boarding. Only an explicit elite drop
    changes mission rules. Community events are stored outside the personal save. */
 const FRONT_TASK = [
-  { name: 'First cut', short: 'Cut production first', goal: 'Destroy one nest or factory before finishing the primary objective', c: 2, r: 0 },
-  { name: 'Fieldwork', short: 'Finish the side objective', goal: 'Complete the marked optional objective', c: 3, r: 0 },
-  { name: 'Holdfast', short: 'Keep everyone alive', goal: 'Extract without a death', c: 0, r: 1 }
+  { name: 'First cut', goal: 'Destroy one nest or factory before finishing the primary objective', c: 2, r: 0 },
+  { name: 'Fieldwork', goal: 'Complete the marked optional objective', c: 3, r: 0 },
+  { name: 'Holdfast', goal: 'Extract without a death', c: 0, r: 1 }
 ];
 function frontTask(w, i) {
   return i < 0 ? null : FRONT_TASK[w.tasks[i] || 0] || null;
@@ -45,26 +45,14 @@ function frontCheck() {
   const t = G.front;
   if (t && !t.stage && !t.first && !G.tut && G.world.nests.some(n => n.dead) && !mainDone()) {
     t.first = true;
-    msg('First cut secured · Extract for +2 common', '#7dff8a');
   }
 }
 function campaignReserve() {
   if (!G.elite || G.eliteReserve || !G.optDone || G.departed || G.player.dead || G.result || G.tut) return;
   G.lives = G.maxLives = 1;
   G.eliteReserve = true;
-  msg('Last Light · Reserve pod secured', '#7dff8a');
 }
 function frontMet(t) { return t.stage === 0 ? t.first : t.stage === 1 ? G.optDone : t.stage === 2 && !G.deaths; }
-function frontCard(card) {
-  if (G.daily || G.arcade || G.range || G.tut || G.result) return '';
-  if (G.elite) return card('y opt', 'LAST LIGHT', G.lives ? '1 POD' : 'FINAL LIFE',
-    G.departed ? 'Destroyer departed' : G.eliteReserve ? 'No recharge' : 'Side objective grants one pod');
-  const t = G.front, task = t && FRONT_TASK[t.stage];
-  if (!task || G.phase !== 'obj') return '';
-  const failed = t.stage === 0 && !t.first && mainDone() || t.stage === 2 && G.deaths > 0;
-  return card('g opt' + (frontMet(t) && t.stage !== 2 ? ' ok' : ''), task.name.toUpperCase(),
-    failed ? 'MISSED' : frontMet(t) && t.stage !== 2 ? '✓' : frontReward(task), failed ? 'Retry next visit' : task.short);
-}
 function campaignBank(win, lostC, lostR, xp) {
   const id = G.player.weapons[0]?.id || primaryId();
   const rec = wpnRec(id);

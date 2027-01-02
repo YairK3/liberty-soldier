@@ -85,9 +85,9 @@ function armDrop(x, y, k) {
 }
 /* does he have room for it? A magazine goes to the primary first, then to the support weapon's bag */
 function armTake(p, q) {
-  if (q.k === 'nade') { if (p.nades >= maxNades()) return false; p.nades++; msg('+1 grenade', '#cbb0ff'); return true; }
+  if (q.k === 'nade') { if (p.nades >= maxNades()) return false; p.nades++; return true; }
   const w = [p.weapons[0], p.weapons[1]].find(w => w && !w.def.inf && w.def.maxMags && w.mags < w.def.maxMags); if (!w) return false;
-  w.mags++; msg('+1 magazine · ' + (w.def.short || w.def.name), '#cbb0ff'); return true;
+  w.mags++; return true;
 }
 function armDropsTick(dt, p) {
   const on = !p.dead && p.dropT <= 0 && !p.mech && !p.car, D = ARM.drop;
@@ -126,7 +126,7 @@ throwRange = function (c) { return armRange0(c) * (armourHas('reach') ? ARM.reac
 gearOn('lethal', p => {
   if (!ARMS.oath || !armourHas('oath') || G.range || G.tut || G.lastHit === 'leaving the mission area') return false;
   ARMS.oath = false; p.hp = ARM.oathHp; p.inv = ARM.oathT; p.bleed = 0;
-  msg('LAST OATH · not yet', '#ff6a5a'); AU.play('shieldbreak'); AU.play('heart'); feelShake(10); feelStop(0.06);
+  AU.play('shieldbreak'); AU.play('heart'); feelShake(10); feelStop(0.06);
   G.booms.push({ x: p.x, y: p.y, r: 90, t: 0, max: 0.6, color: '255,90,70', stun: 1 }); addLight(p.x, p.y, 260, '255,110,80', 0.5, 1.2);
   for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; part(p.x, p.y, Math.cos(a) * 170, Math.sin(a) * 170, 0.5, 3, '#ff7a5a', 0.9); }
   return true;
@@ -169,7 +169,6 @@ throwBeacon = function () {
   ARMS.fresh = false; ARMS.openId = c.id;
   if (c.falcon) { G.falcon.uses[c.id] = Math.min(falconMax(c), (G.falcon.uses[c.id] || 0) + 1); delete G.falcon.re[c.id]; }
   else G.cd[c.id] = Math.min(G.cd[c.id], ARM.openCd);
-  msg(c.falcon ? 'Opening Move · charge kept' : 'Opening Move · ready again in ' + ARM.openCd + ' s', '#cbb0ff');
 };
 const armLand0 = landImpact;
 landImpact = function (x, y, friendly, kind) {
@@ -230,19 +229,3 @@ function armDrop2d(q) {
 }
 gearOn('lights', (L, E, vis) => { for (const q of ARMS.drops) if (vis(q.x, q.y, 30)) { L(q.x, q.y, 46, '180,140,255', 0.35); E(q.x, q.y, 12, '180,140,255', 0.35); }
   const p = G.player; if (armourHas('oath') && ARMS.oath && !p.dead) L(p.x, p.y, 70, '255,190,110', 0.14); if (armourHas('reactive') && ARMS.cd <= 0 && !p.dead) L(p.x, p.y, 80, '255,130,50', 0.2); }); // reliquary, ember bed
-
-/* a chip above the visibility meter, only while a passive is doing something: [text, colour, 0..1] */
-function armChip(p) {
-  if (ARMS.ghost > 0) return ['GHOST', '#a9c0f0', ARMS.ghost / ARM.ghost];
-  if (armourHas('oath') && !ARMS.oath && p.inv > 0) return ['LAST OATH', '#ff6a5a', p.inv / ARM.oathT];
-  if (armBraced()) return ['BRACED', '#7fe0cc', 1];
-  if (ARMS.cd > 0 && armourHas('reactive')) return ['REACTIVE ' + Math.ceil(ARMS.cd) + 's', '#ff9a5a', 1 - ARMS.cd / ARM.shock.cd];
-  if (hasBooster('cornered') && p.hp < ARM.low) return ['CORNERED', '#ff8a6a', p.hp / ARM.low];
-  return null;
-}
-gearOn('screen', p => {
-  if (!p || p.dead || p.dropT > 0 || p.mech || p.car || G.intro > 0) return; const c = armChip(p); if (!c) return;
-  const w = 104, x = VW / 2 - w / 2, y = VH - 64; ctx.save();
-  ctx.fillStyle = 'rgba(10,12,16,.66)'; ctx.fillRect(x, y, w, 20); ctx.fillStyle = c[1]; ctx.fillRect(x, y, 3, 20); ctx.fillRect(x + 3, y + 18, (w - 3) * clamp(c[2], 0, 1), 2);
-  ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c[0], x + w / 2 + 1, y + 10); ctx.restore();
-});

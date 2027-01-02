@@ -200,14 +200,13 @@ function checkObjectives() {
   }
   if (mainDone() && nestsToGo() === 0) { // nestFree: Eradication (06e), nests are optional
     G.phase = 'exfil';
-    msg('Objectives complete. Go to extraction!', '#ffd23c');
     AU.play('done');
   }
 }
 function codeStr(c) { return c.split('').map(k => ARW[k]).join(''); }
 
 function recoverSampleDrops(p) {
-  for (let i = G.sampleDrops.length - 1; i >= 0; i--) { const sd = G.sampleDrops[i]; if (d2(p.x, p.y, sd.x, sd.y) < 28 * 28) { G.carried.c += sd.c; G.carried.r += sd.r; G.sampleDrops.splice(i, 1); msg('Samples recovered', '#7dff8a'); AU.play('samplepick'); } }
+  for (let i = G.sampleDrops.length - 1; i >= 0; i--) { const sd = G.sampleDrops[i]; if (d2(p.x, p.y, sd.x, sd.y) < 28 * 28) { G.carried.c += sd.c; G.carried.r += sd.r; G.sampleDrops.splice(i, 1); AU.play('samplepick'); } }
 }
 function updateMission(dt) {
   if (G.range) return rangeTick(dt);
@@ -228,7 +227,6 @@ function updateMission(dt) {
     if (!t.unlocked) continue; // press E and type the code first
     if (!t.active) {
       t.active = true;
-      msg('Uplink ' + t.label + ': uploading…', '#4fc3ff');
       spawnGroup(t.x, t.y, (3 + lvlScale(G.level) * 1.5) * hiveFactor(), 14);
       AU.play('linkup');
     }
@@ -238,10 +236,7 @@ function updateMission(dt) {
     if (before < 0.5 && t.progress >= 0.5) spawnGroup(t.x, t.y, (3 + lvlScale(G.level)) * hiveFactor(), 7);
     if (t.progress >= 1) {
       t.done = true;
-      const left = w.terminals.length - doneCount();
-      msg(left ? 'Uplink ' + t.label + ' done' : 'All uplinks done', '#4fc3ff');
       if (doneCount() < 3) grantBonus('napalm2', 2); else grantBonus('nuke', 1); // uplink rewards
-      storyLine(storyUplink(doneCount() - 1));
       AU.play('linkdone');
       checkObjectives();
     }
@@ -282,12 +277,12 @@ function updateMission(dt) {
   }
   // samples: walk over them; they're lost on death unless you recover the drop
   if (alive) {
-    for (const sm of w.samples) if (!sm.taken && d2(p.x, p.y, sm.x, sm.y) < 24 * 24) { sm.taken = true; if (sm.rare) G.carried.r++; else G.carried.c++; msg(sm.rare ? '+1 rare sample' : '+1 sample', sm.rare ? '#ff9a3a' : '#7dff8a'); AU.play('samplepick'); }
+    for (const sm of w.samples) if (!sm.taken && d2(p.x, p.y, sm.x, sm.y) < 24 * 24) { sm.taken = true; if (sm.rare) G.carried.r++; else G.carried.c++; AU.play('samplepick'); }
     recoverSampleDrops(p);
     const bb = w.blackbox; // optional: carry the black box to the landing pad
     if (bb && !bb.delivered) {
-      if (bb.carried) { bb.x = p.x; bb.y = p.y; if (d2(p.x, p.y, w.extract.x, w.extract.y) < 96 * 96) { bb.carried = false; bb.delivered = true; G.optDone = true; G.carried.c += 3; G.carried.r += 1; msg('Black box delivered (+3 samples, +1 rare)', '#7dff8a'); AU.play('sting'); } }
-      else if (!p.mech && !p.car && p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool && !carrying()) { bb.carried = true; msg('Black box picked up: carry it to the landing pad (E to drop)', '#ffd23c'); AU.play('corelift'); }
+      if (bb.carried) { bb.x = p.x; bb.y = p.y; if (d2(p.x, p.y, w.extract.x, w.extract.y) < 96 * 96) { bb.carried = false; bb.delivered = true; G.optDone = true; G.carried.c += 3; G.carried.r += 1; AU.play('sting'); } }
+      else if (!p.mech && !p.car && p.diveT <= 0 && p.ragT <= 0 && d2(p.x, p.y, bb.x, bb.y) < 26 * 26 && !bb.cool && !carrying()) { bb.carried = true; AU.play('corelift'); }
       if (bb.cool) bb.cool = Math.max(0, bb.cool - dt);
     }
   }
@@ -296,8 +291,6 @@ function updateMission(dt) {
   if (G.oob) { G.oobT -= dt; if (G.oobT <= 0) { G.strikes.push({ x: p.x, y: p.y, r: 75, dmg: 1100, t: 0.05, warn: false, src: 'leaving the mission area' }); G.beams.push({ x: p.x, y: p.y, t: 0, max: 0.35, w: 22 }); G.oobT = 10; } }
   else G.oobT = 10;
   if (G.overT > 0) { G.overT -= dt; if (G.overT <= 0) endMission(); }
-  // story lines (queued 1.8 s after progress, on the game clock so a pause doesn't lose them)
-  if (G.storyQ && G.storyQ.length && G.storyQ[0].at <= G.time) msg(G.storyQ.shift().t, '#9ad8ff', 'story');
   campaignReserve();
   if (G.optDone && !G.detected && !G.tut) G.quietOptional = true;
   // messages expire
@@ -310,7 +303,7 @@ function updateReinforce(dt) {
   if (G.arcade || G.elite || G.departed || G.lives >= G.maxLives) { G.reinfT = 0; return; }
   if (G.player.dead) return; // paused while you wait for the pod
   G.reinfT += dt;
-  if (G.reinfT >= reinforceTime()) { G.reinfT = 0; G.lives++; msg('Reinforcement budget +1', '#4fc3ff'); AU.play('ready'); }
+  if (G.reinfT >= reinforceTime()) { G.reinfT = 0; G.lives++; AU.play('ready'); }
 }
 /* Major Orders: one campaign goal at a time; progress counts in G.ord during a mission and is banked when it ends */
 function newOrder(prev) {
@@ -327,13 +320,13 @@ function bankOrder() {
   o.prog = Math.min(o.goal, o.prog + G.ord);
   if (o.prog >= o.goal) { SAVE.samples.c += o.reward.c; SAVE.samples.r += o.reward.r; G.orderDone = { text: orderText(o), reward: o.reward }; SAVE.order = newOrder(o); }
 }
-/* mission timer: warnings at 5 and 1 minutes, then the destroyer leaves: no stratagems (extraction still works) and no reinforcements */
+/* mission timer: a sound at 5 and 1 minutes (the countdown itself is the top strip, 10h-alerts), then the destroyer leaves: no stratagems (extraction still works) and no reinforcements */
 function updateClock(dt) {
   G.clock += dt;
   const left = missionLimit() - G.clock; // 06e: Blitz and Eradication run shorter
-  if (left <= 300 && G.warned < 1) { G.warned = 1; msg('5 min to departure · stock up on supplies', '#ffd23c'); AU.play('moclock', 1); }
-  if (left <= 60 && G.warned < 2) { G.warned = 2; msg(G.world.heart && !G.world.heart.dead && !G.charge ? '60 s left · deploy Sunder before departure!' : '60 s to departure · final resupply and reinforcement window', '#ff6b5a'); AU.play('moclock', 2); }
-  if (left <= 0 && !G.departed) { G.departed = true; CM.ready = null; closeMenu(); msg('Destroyer gone · no call-ins or lives. Caches and extraction still work.', '#ff6b5a'); AU.play('moclock', 3); }
+  if (left <= 300 && G.warned < 1) { G.warned = 1; AU.play('moclock', 1); }
+  if (left <= 60 && G.warned < 2) { G.warned = 2; AU.play('moclock', 2); }
+  if (left <= 0 && !G.departed) { G.departed = true; CM.ready = null; closeMenu(); AU.play('moclock', 3); }
 }
 /* planet hazards (G.hz.k): ion storms, meteor showers, tremors. Heat only changes stamina (updatePlayer). */
 function updateHazard(dt) {
@@ -346,9 +339,9 @@ function updateHazard(dt) {
       h.on -= dt;
       if (Math.random() < dt * 1.2) { G.flash = Math.max(G.flash || 0, 0.12); AU.play('zap'); } // lightning
       if (Math.random() < dt * 20) part(p.x + rand(-300, 300), p.y + rand(-220, 220), 0, 0, 0.2, 2, '#9fd0ff', 0.9);
-      if (h.on <= 0) { h.t = rand(60, 90); msg('Ion storm passed. Stratagems online.', '#7ab8ff'); }
-    } else if (h.t <= 0) { const lost = CM.ready; h.on = 15; h.warned = false; CM.ready = null; closeMenu(); msg('Ion storm! Stratagems offline for 15 s', '#7ab8ff'); if (lost) msg('Beacon lost to the storm', '#ff9a6a'); AU.play('alarm'); }
-    else if (h.t <= 6 && !h.warned) { h.warned = true; msg('Ion storm in 5 s: call stratagems now!', '#7ab8ff'); AU.play('beep'); }
+      if (h.on <= 0) h.t = rand(60, 90);
+    } else if (h.t <= 0) { h.on = 15; h.warned = false; CM.ready = null; closeMenu(); AU.play('alarm'); } // the warning and the countdown: alertStrip (10h-alerts)
+    else if (h.t <= 6 && !h.warned) { h.warned = true; AU.play('beep'); }
   } else if (h.k === 'meteor') {
     if (h.t <= 0 && alive) {
       h.t = rand(2.5, 5);
@@ -363,7 +356,7 @@ function updateHazard(dt) {
     if (h.quake > 0) { h.quake -= dt; G.shake = Math.max(G.shake, 6); }
     else if (h.t <= 0 && alive) {
       h.t = rand(45, 70); h.quake = 2.5;
-      msg('Tremor!', '#c8a070'); AU.play('bigboom'); AU.muffle(0.8);
+      AU.play('bigboom'); AU.muffle(0.8);
     }
   }
 }
@@ -398,7 +391,7 @@ function updateHeron(dt) {
     s.h = 0; s.ramp = s.shut ? 0 : Math.min(1, s.ramp + dt / 0.6);
     const rx = e.x - 62 - 17, ry = e.y; // ramp centre
     const on = !s.shut && !p.dead && p.dropT <= 0 && !G.result && Math.abs(p.x - rx) < 24 && Math.abs(p.y - ry) < 20;
-    if (on) { s.board += dt; if (s.board >= 1) { s.state = 'leave'; s.t = 0; G.result = 'win'; G.overT = 3; msg('Extracted!', '#7dff8a'); AU.play('done'); } }
+    if (on) { s.board += dt; if (s.board >= 1) { s.state = 'leave'; s.t = 0; G.result = 'win'; G.overT = 3; AU.play('done'); } }
     else s.board = 0;
   } else if (s.state === 'leave') { s.ramp = Math.max(0, s.ramp - dt * 2); s.h = s.t * s.t * 160; s.x = e.x + s.t * s.t * 220; }
 }

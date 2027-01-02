@@ -109,14 +109,11 @@ function coloMove(B, x, y) {
   if (B.kind === 'foundry') for (const f of B.feet) { f.x += dx; f.y += dy; f.fx += dx; f.fy += dy; f.tx += dx; f.ty += dy; }
   coloPlace(B);
 }
-function coloWake(B, why) {
+function coloWake(B) {
   if (B.awake || B.dead) return; if (B.kind === 'marshal') return marshalWake(B); // 04o
   B.awake = true; B.seenT = 0; bossShowWake(B);
   if (B.kind === 'worm') { B.state = 'hunt'; B.stT = 1.2; }
-  const d = B.d;
-  msg(why || (B.kind === 'worm' ? 'The ground is moving. The Diapason is awake!' : B.kind === 'foundry' ? 'The Escheat has seen you!' : 'The Fermata is conducting. Bring it down!'), d.col);
   AU.play(B.kind === 'foundry' ? 'dropalarm' : B.kind === 'worm' ? 'rumble' : 'riftopen', 0, B.x, B.y); AU.play('roar', 0, B.x, B.y);
-  storyLine(B.kind === 'worm' ? 'Varga: "That is not a tremor. That is one animal. Heavy weapons, now."' : B.kind === 'foundry' ? 'Oath Actual: "A walking factory. Kill the gun, then go for the core."' : 'Oath Actual: "The big one is holding their shields up. Silence it."');
 }
 
 /* ---------- damage (from damageAlien) ---------- */
@@ -168,7 +165,7 @@ function coloHit(a, dmg, kx, ky, quiet, pen) {
     if (B.gunHp <= 0) {
       a.hp = 0; G.coloN = Math.max(0, G.coloN - 1); B.gunDead = true;
       blastFx(a.x, a.y, 50); burst(a.x, a.y, 16, '#8a949e', 200, 0.8, 3);
-      msg('Chin gun down!', B.d.col); AU.play('mdie', 0, a.x, a.y); G.shake = Math.max(G.shake, 6);
+      AU.play('mdie', 0, a.x, a.y); G.shake = Math.max(G.shake, 6);
     }
     return kind;
   }
@@ -194,8 +191,7 @@ function coloDown(B, kx, ky) {
   for (const a of B.parts) B.fx.push({ x: a.x, y: a.y, t: rand(0.1, 1.4) });
   const w = G.world; // samples spill out where it fell
   w.samples.push({ x: x + 22, y, rare: true, taken: false }, { x: x - 22, y: y + 10, rare: false, taken: false }, { x, y: y - 24, rare: false, taken: false }, { x: x + 6, y: y + 28, rare: false, taken: false });
-  msg(B.d.name + ' down! It dropped samples', '#7dff8a'); AU.play('sting');
-  storyLine(B.kind === 'worm' ? 'Varga: "It stopped singing. Grab what spilled out of it."' : B.kind === 'foundry' ? 'Oath Actual: "Factory is scrap. Good work."' : 'Varga: "The conductor is down. Hear that? Nothing."');
+  AU.play('sting');
   if (B.kind === 'worm') for (const a of B.parts) { a.dh = a.h; } // the surfaced body slumps to the ground
   checkObjectives(); // a boss world: extraction opens
 }
@@ -302,10 +298,10 @@ function coloPoints(out) {
   const w = G.world;
   for (const B of G.colossi || []) {
     if (B.dead) continue;
-    if (B.awake && coloSurfaced(B)) { const a = B.kind === 'worm' ? B.head : B; out.push([a.x, a.kind === 'worm' ? a.gy : a.y, B.d.col, B.d.name.toUpperCase(), 2, 'colo']); }
-    else if (!B.awake && B.lair) out.push([B.lair.x, B.lair.y, B.d.col, B.d.name.toUpperCase(), 1, 'colo']);
+    if (B.awake && coloSurfaced(B)) { const a = B.kind === 'worm' ? B.head : B; out.push([a.x, a.kind === 'worm' ? a.gy : a.y, B.d.col, 'BOSS', 2, 'colo']); }
+    else if (!B.awake && B.lair) out.push([B.lair.x, B.lair.y, B.d.col, 'BOSS', 1, 'colo']);
   }
-  if (w.colo && !w.colo.dead && !(G.colossi || []).length && !G.tut && G.state !== 'play') out.push([w.colo.x, w.colo.y, COLO[w.colo.kind].col, COLO[w.colo.kind].name.toUpperCase(), 1, 'colo']);
+  if (w.colo && !w.colo.dead && !(G.colossi || []).length && !G.tut && G.state !== 'play') out.push([w.colo.x, w.colo.y, COLO[w.colo.kind].col, 'BOSS', 1, 'colo']);
 }
 const COLO_ICON = {
   worm: '<path d="M3 41a5 5 0 1 0 10 0a5 5 0 1 0-10 0z"/><path d="M9 33a6 6 0 1 0 12 0a6 6 0 1 0-12 0z"/><path d="M17 26a7 7 0 1 0 14 0a7 7 0 1 0-14 0z"/><path d="M26 17a10 10 0 1 0 20 0a10 10 0 1 0-20 0z"/><path class="h" d="M33 14a3 3 0 1 0 6 0a3 3 0 1 0-6 0z"/><path d="M38 3l3 6-4 1zM46 9l-6 3 0-4z"/>',
@@ -316,8 +312,8 @@ function coloIcons() { if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.worm) Ob
 function coloIconKey() { coloIcons(); const c = G.world && G.world.colo; return c ? c.kind : 'worm'; }
 function coloCard(card) {
   const c = G.world.colo; if (!c || c.boss) return ''; // a boss shows as the main objective (bossCard)
-  const B = (G.colossi || [])[0], d = COLO[c.kind];
-  return card('o opt colo' + (c.dead ? ' ok' : B && B.awake ? ' act' : ''), d.name.toUpperCase(), c.dead ? '✔' : '', c.dead ? '' : B && B.awake ? 'Heavy weapons' : 'Optional giant', B && !c.dead && B.hp < B.max ? B.hp / B.max : null);
+  const B = (G.colossi || [])[0];
+  return card('o opt colo' + (c.dead ? ' ok' : B && B.awake ? ' act' : ''), 'KILL THE GIANT', c.dead ? '✔' : '', '', B && !c.dead && B.hp < B.max ? B.hp / B.max : null);
 }
 function coloBrief(objRow) {
   const c = G.world.colo; if (!c || c.boss) return '';
@@ -332,11 +328,11 @@ const BOSS_TIP = {
   fermata: 'Final boss. The Fermata keeps Coda shields full: hit its shell while it is open.',
 };
 function bossName(w) { return w.colo ? COLO[w.colo.kind].name : 'Colossus'; }
+function bossOrder() { const B = (G.colossi || [])[0]; return B && (B.awake || B.dead) ? !B.dead && arenaOrder(B) || 'KILL THE BOSS' : 'FIND THE BOSS'; } // what to do now, for the objective row and the card
 function bossCard(card) {
   const w = G.world, c = w.colo; if (!c) return '';
-  const B = (G.colossi || [])[0], name = 'KILL THE ' + bossName(w).toUpperCase();
-  if (c.dead) return card('o ok colo', name, '✔');
-  return card('o colo' + (B && B.awake ? ' act' : ''), name, '', arenaHint(B) || B && B.awake ? arenaHint(B) || 'Final boss · heavy weapons' : 'Final boss · its lair is marked', B && B.hp < B.max ? B.hp / B.max : null);
+  const B = (G.colossi || [])[0];
+  return c.dead ? card('o ok colo', 'KILL THE BOSS', '✔') : card('o colo' + (B && B.awake ? ' act' : ''), bossOrder(), '', '', B && B.hp < B.max ? B.hp / B.max : null);
 }
 function bossBrief(objRow) {
   const c = G.world.colo; if (!c) return '';

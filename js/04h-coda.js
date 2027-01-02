@@ -239,7 +239,7 @@ function codaDeath(a, kx, ky) {
   decal(a.x, a.y, a.r * 1.3, 'rgba(150,90,230,.3)', 1);
   const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; corpseKick(cd, a, kx, ky); // husk, stays 20 s
   if (big) blastFx(a.x, a.y, a.big ? 90 : 50);
-  if (a.big) { G.shake = Math.max(G.shake, 16); msg('Great Requiem down!', CODA_COL); }
+  if (a.big) { G.shake = Math.max(G.shake, 16); }
   AU.play('cdie', big ? 1 : 0, a.x, a.y);
 }
 
@@ -251,7 +251,7 @@ function codaRift(x, y, n, th0) {
   const mul = th === 'choir' ? 1.4 : th === 'heavy' ? 0.5 : th === 'wardens' ? 0.6 : 1;
   G.codaRifts.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th, end: 0 });
   G.breachName = th ? { choir: 'CHOIR RIFT', wardens: 'VIGIL RIFT', blink: 'FLICKER RIFT', heavy: 'REQUIEM RIFT' }[th] : 'CODA RIFT';
-  msg(G.breachName, CODA_COL); AU.play('riftopen', 0, x, y); G.breachBanner = 2.5;
+  AU.play('riftopen', 0, x, y); G.breachBanner = 2.5;
 }
 function riftType(d) {
   const k = d.spawned, L = G.level;
@@ -445,7 +445,7 @@ function drawCoda(a) {
     bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, CODA_COL); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? CODA_COL : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26);
   }
   if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
-  if (a.big) { bar(a.x, a.y - a.r * 1.6 - 18, 120, a.hp / a.max, CODA_COL); if (a.shp > 0) bar(a.x, a.y - a.r * 1.6 - 11, 120, a.shp / a.shMax, '#e2c8ff'); ctx.fillStyle = CODA_COL; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('GREAT REQUIEM', a.x, a.y - a.r * 1.6 - 24); }
+  if (a.big) { bar(a.x, a.y - a.r * 1.6 - 18, 120, a.hp / a.max, CODA_COL); if (a.shp > 0) bar(a.x, a.y - a.r * 1.6 - 11, 120, a.shp / a.shMax, '#e2c8ff'); }
   else if (a.d.hvy && (a.hp < a.max || a.shp < a.shMax)) { bar(a.x, a.y - a.r * 1.6 - 10, 44, a.hp / a.max, '#b68cff'); if (a.shp > 0) bar(a.x, a.y - a.r * 1.6 - 4, 44, a.shp / a.shMax, '#e2c8ff'); }
 }
 const HUSK_STUB = { state: 0, ph: 0.6, leg: 0, fireT: 0, chg: 0, stT: 0 };

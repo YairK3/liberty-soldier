@@ -12,7 +12,7 @@
    Hooks: 06b (mainFor → quickFor, genObjectives → opMainFor/genQuick, objStart → qmStart, mainDone, mainCards, mainShort, mainStat,
    mainBrief, objPoints, drawObjectives, objLights, objInteract, updateObjectives), 06-mission (startMission → opApplyMods, patrols ×
    d.patrol, doneCount, checkObjectives nestFree, updateClock missionLimit, endMission → opAfterMission), 04-entities (damageAlien kill →
-   qmOnKill), 09-render (drawTelegraphs → qmMarks), 10-hud (op card, nest card, briefing card, results, ocIcon), 10b-warmap (info card,
+   qmOnKill), 10-hud (nest card, briefing card, results, ocIcon), 10b-warmap (info card,
    planet tag), 11-main (__g.win → qmWin), 01-core (SAVE.op), 02-data (MODIFIERS, missionLimit). */
 const QUICK = ['blitz', 'erad'];
 const BLITZ_LIMIT = 12 * 60, ERAD_LIMIT = 15 * 60, ERAD_TIME = 300;
@@ -92,16 +92,17 @@ function qmIcons() {
 }
 function qmIconKey(cls, text) {
   const t = String(text).toUpperCase();
-  if (/OPERATION/.test(t)) return 'op';
   if (/ERADICAT|CAMP/.test(t)) return 'camp';
-  if (/BLITZ/.test(t)) return 'blitz';
+  if (G.world && G.world.heart && OBJ_ICON.sunder && /CHARGE|CLEAR$/.test(t)) return 'sunder'; // the stratagem's own icon
+  if (/UPLINK/.test(t)) return 'uplink';
+  if (/SHELTER|THE ROAD/.test(t)) return 'evac';
+  if (/THROAT/.test(t)) return 'cantor';
   return null;
 }
-/* from objStart: the camp's walls, gun and crate; a message for a Blitz */
+/* from objStart: the camp's walls, gun and crate */
 function qmStart(w) {
   qmIcons();
   if (w.limit && w.clutch) w.clutch.hatchAt = Math.min(w.clutch.hatchAt, w.limit * 0.6); // the brood farm hatches before a short clock runs out
-  if (w.main === 'blitz' && !G.tut) msg('Blitz: destroy every ' + nestWord(w, 1).toLowerCase() + ' in ' + Math.round(BLITZ_LIMIT / 60) + ' minutes', '#ff9a3a');
   const C = w.camp; if (!C) return;
   Object.assign(C, { st: 'idle', kills: 0, need: eradNeed(G.diffIdx, G.level), t: ERAD_TIME, waveT: 2, wave: 0, crateT: 0, warned: 0, done: false });
   C.crate = { x: C.x + Math.cos(C.ang + Math.PI) * 52, y: C.y + Math.sin(C.ang + Math.PI) * 52 };
@@ -129,11 +130,11 @@ function qmWin(w) { const C = w.camp; if (C) { C.done = true; C.st = 'done'; C.k
 /* E at the camp crate: a full refill of ammo and grenades, then it restocks for 45 s */
 function qmInteract(p) {
   const C = G.world.camp; if (!C || !C.crate || d2(p.x, p.y, C.crate.x, C.crate.y) > 42 * 42) return false;
-  if (C.crateT > 0) { msg('Crate restocking: ' + Math.ceil(C.crateT) + ' s', '#9fb6c8'); AU.play('err'); return true; }
+  if (C.crateT > 0) { msg('Restocking: ' + Math.ceil(C.crateT) + ' s', '#9fb6c8', 'info'); AU.play('err'); return true; }
   for (const wp of p.weapons) if (wp) wp.mags = wp.def.maxMags;
   if (p.pack && p.pack.maxAmmo) p.pack.ammo = p.pack.maxAmmo;
   p.nades = maxNades(); C.crateT = 45;
-  msg('Camp crate: ammo and grenades refilled', '#e0c84a'); AU.play('supply'); burst(C.crate.x, C.crate.y, 10, '#e0c84a', 90, 0.5, 3);
+  AU.play('supply'); burst(C.crate.x, C.crate.y, 10, '#e0c84a', 90, 0.5, 3);
   return true;
 }
 /* a kill near the camp while it is under attack (damageAlien) */
@@ -142,14 +143,14 @@ function qmOnKill(a) {
   if (!C || C.st !== 'on' || C.done || a.tut || a.type === 'writ' || G.phase !== 'obj') return; // a planted gun is no kill
   if (d2(a.x, a.y, C.x, C.y) > 1200 * 1200) return;
   C.kills++;
-  if (C.kills >= C.need) { C.done = true; C.st = 'done'; G.carried.c += 2; msg('Camp held! +2 samples', '#7dff8a'); AU.play('sting'); storyLine('Oath Actual: "Ground is ours. Get to the pad."'); checkObjectives(); }
+  if (C.kills >= C.need) { C.done = true; C.st = 'done'; G.carried.c += 2; AU.play('sting'); checkObjectives(); }
 }
 function updateQuick(dt, alive) {
   const w = G.world, C = w.camp, p = G.player;
   if (!C || C.done || G.phase !== 'obj' || G.tut || C.st === 'failed') return;
   C.crateT = Math.max(0, C.crateT - dt);
   if (C.st === 'idle') {
-    if (alive && d2(p.x, p.y, C.x, C.y) < C.r * C.r) { C.st = 'on'; C.waveT = 2.5; msg('Hold the camp: kill ' + C.need + ' enemies', '#ff6a4a'); AU.play('alarm'); }
+    if (alive && d2(p.x, p.y, C.x, C.y) < C.r * C.r) { C.st = 'on'; C.waveT = 2.5; AU.play('alarm'); }
     return;
   }
   const L = lvlScale(G.level);
@@ -161,8 +162,8 @@ function updateQuick(dt, alive) {
       for (let k = 0; k < sides; k++) { const a = base + k * TAU / sides + rand(-0.3, 0.3); qmSpawn(C.x + Math.cos(a) * 650, C.y + Math.sin(a) * 650, 2 + L * 0.45, 0, 140); }
     }
   }
-  if (C.t <= 60 && C.warned < 1) { C.warned = 1; msg('1 minute left to hold the camp', '#ff6b5a'); AU.play('alarm'); }
-  if (C.t <= 0 && G.result == null) { C.st = 'failed'; G.result = 'lose'; G.failWhy = 'The camp timer ran out'; G.overT = 3.5; msg('Out of time. Mission failed', '#ff6b5a'); AU.play('alarm'); }
+  if (C.t <= 60 && C.warned < 1) { C.warned = 1; AU.play('alarm'); }
+  if (C.t <= 0 && G.result == null) { C.st = 'failed'; G.result = 'lose'; G.failWhy = 'The camp timer ran out'; G.overT = 3.5; AU.play('alarm'); }
 }
 
 /* Eradication waves dig out (or drop in, or warp in) at a point near the camp. spawnGroup (06-mission) only rallies
@@ -189,13 +190,13 @@ function qmSpawn(cx, cy, n, minR, maxR) {
 /* ---------- HUD, briefing and markers ---------- */
 function qmCards(card) {
   const w = G.world;
-  if (w.main === 'blitz') { const left = Math.max(0, missionLimit() - (G.clock || 0)); return card('o' + (nestsLeft() === 0 ? ' ok' : ''), 'BLITZ', fmtTime(Math.ceil(left)), 'No main objective · clear them all'); }
   if (w.main === 'erad') {
     const C = w.camp;
-    if (C.done) return card('r ok', 'ERADICATE', '✔');
-    return card('r' + (C.st === 'on' && C.t < 60 ? ' act' : ''), 'ERADICATE', C.kills + '/' + C.need, C.st === 'idle' ? 'Reach the field camp' : fmtTime(Math.max(0, Math.ceil(C.t))) + ' left · waves from all sides', C.kills / C.need);
+    if (C.done) return card('r ok', 'HOLD THE CAMP', '');
+    if (C.st === 'idle') return card('r', 'GO TO THE CAMP', '');
+    return card('r', 'HOLD THE CAMP', C.kills + '/' + C.need, '', C.kills / C.need) + card('r sub', 'CAMP TIME LEFT', fmtTime(Math.max(0, Math.ceil(C.t))));
   }
-  return '';
+  return ''; // a Blitz has no main objective: the nests are the job
 }
 function qmShort() { const w = G.world; return w.main === 'blitz' ? 'BLITZ' : w.main === 'erad' ? 'KILLS ' + w.camp.kills + '/' + w.camp.need : ''; }
 function qmStat() { const w = G.world; return w.main === 'blitz' ? ['Blitz', nestsLeft() + ' left'] : w.main === 'erad' ? ['Kills', w.camp.kills + '/' + w.camp.need] : null; }
@@ -245,21 +246,7 @@ function qmLights(L, E) {
   L(C.x, C.y, 210, C.st === 'on' ? '255,150,110' : '255,220,170', 0.35);
   if (C.crate) E(C.crate.x, C.crate.y - 3, 8, C.crateT > 0 ? '160,140,90' : '255,220,90', 0.6);
 }
-/* screen-space kill bar under the compass while the camp is under attack (drawTelegraphs) */
-function qmMarks() {
-  const C = G.world && G.world.camp;
-  if (!C || (C.st !== 'on' && !(C.done && C.st === 'done' && G.phase === 'exfil' && (G.clock || 0) - (C.doneAt || (C.doneAt = G.clock || 0)) < 4))) return;
-  const W = Math.min(420, VW * 0.4), H = 14, x = (VW - W) / 2, y = 82, f = clamp(C.kills / C.need, 0, 1);
-  ctx.save();
-  ctx.fillStyle = 'rgba(8,10,14,.78)'; ctx.fillRect(x - 6, y - 20, W + 12, H + 28);
-  ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(x, y, W, H);
-  ctx.fillStyle = C.done ? '#7dff8a' : '#ff5a4a'; ctx.fillRect(x, y, W * f, H);
-  ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1; for (let i = 1; i < 10; i++) { ctx.beginPath(); ctx.moveTo(x + W * i / 10, y); ctx.lineTo(x + W * i / 10, y + H); ctx.stroke(); }
-  ctx.font = '800 14px "Barlow Condensed", sans-serif'; ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left'; ctx.fillStyle = '#ffd0c8'; ctx.fillText('ERADICATE · ' + C.kills + ' / ' + C.need, x, y - 5);
-  ctx.textAlign = 'right'; ctx.fillStyle = C.t < 60 && !C.done ? '#ff6b5a' : '#e8edf2'; ctx.fillText(C.done ? 'CAMP HELD' : fmtTime(Math.max(0, Math.ceil(C.t))), x + W, y - 5);
-  ctx.restore();
-}
+function qmMarks() {} // the kill bar is gone: the objective row counts the kills
 
 /* ---------- operations ---------- */
 function opPool(level) {
@@ -386,13 +373,6 @@ function opWarMark(g, pl, x, y, R, fs) {
   g.fillStyle = 'rgba(20,16,4,.85)'; g.fillRect(x - tw / 2, y - R - 30 - fs, tw, fs + 4);
   g.strokeStyle = '#ffd23c'; g.lineWidth = 1; g.strokeRect(x - tw / 2, y - R - 30 - fs, tw, fs + 4);
   g.fillStyle = '#ffd23c'; g.fillText(txt, x, y - R - 30);
-}
-/* HUD card at the top of the objectives while an operation mission runs */
-function opCard(card) {
-  if (!opLive()) return '';
-  const o = SAVE.op, w = o.res.filter(Boolean).length;
-  let pips = '<span class="opips">'; for (let i = 0; i < o.steps.length; i++) pips += '<i class="' + (i < o.res.length ? (o.res[i] ? 'on' : 'off') : i === o.i ? 'cur' : '') + '"></i>'; pips += '</span>';
-  return card('op', 'OPERATION ' + (o.i + 1) + '/' + o.steps.length, '', o.name.toUpperCase() + ' · ' + w + ' won · ' + o.mods.map(id => modById(id) ? modById(id).name : '').join(', ') + pips);
 }
 /* results: the operation's progress, or its summary when it ends (a terminal card; the class keeps "op-res end" for tests) */
 function opResHtml() {

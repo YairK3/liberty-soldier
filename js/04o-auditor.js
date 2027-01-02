@@ -123,7 +123,7 @@ function auCalm(a, t) { auHush(a); a.state = AU_ST.WATCH; a.stT = 0; a.atkT = Ma
 special('auditor', { name: 'Auditor', r: 12, hp: 95, speed: 104, dmg: 42, atk: 1.5, color: '#8a949e', dark: '#262b31', keep: 620, armor: 0, mach: 1 }, {
   fac: 'tithe', ready: true, max: 4, weight: () => 6,
   init(a) { a.aimA = a.ang; a.aimS = 0; a.beamL = 0; a.beamT = 0; a.auNo = 0; a.auX = null; a.auDep = 0; },
-  start() { AUD.next = 0; AUD.told = false; AUD.n = 0; for (const T of AUD.tr) T.t = 9; },
+  start() { AUD.next = 0; AUD.n = 0; for (const T of AUD.tr) T.t = 9; },
   tick(dt) {
     AUD.n = 0; for (const T of AUD.tr) T.t += dt;
     for (const a of G.aliens) if (a.d.sp === this) {
@@ -161,7 +161,6 @@ special('auditor', { name: 'Auditor', r: 12, hp: 95, speed: 104, dmg: 42, atk: 1
       if (a.mlos && a.atkT <= 0 && !(a.stag > 0) && AUD.n < (G.diffIdx >= 2 ? 2 : 1) && G.t >= AUD.next) {
         a.state = S.AIM; a.stT = AUD.AIM; a.auHurt = 0; a.beamT = 0; AUD.n++; AUD.next = G.t + 0.7; a.aimA = Math.atan2(ry, rx) + (Math.random() < 0.5 ? -1 : 1) * rand(0.38, 0.55); // the beam comes in from one side
         auWhine(a); AU.play('spinup', 0, a.x, a.y); a.auTick = 0.3;
-        if (!AUD.told) { AUD.told = true; msg('Auditor taking aim: cross its beam or break its sight', '#ff5a48'); }
       }
     } else if (a.state === S.AIM) {
       if (!pAlive || a.auBlind > 0.45) { auCalm(a, 0.9); return; }

@@ -7,8 +7,7 @@
 
 /* ---------- vehicle options ---------- */
 const VEH_ROTARY = Object.assign({}, WALKER, { // same total damage as the cannon belt, faster but only medium armour and a spin-up
-  opt: 'vo_rotary', ammo: 600, rate: 0.05, dmg: 20, pen: 2, spin: 0.6, spread: 0.055, range: 600, lowN: 60, sound: 'rovergun',
-  online: 'Oathkeeper online. Hold LMB to spin up. RMB: rockets. E: climb out', feedMsg: 'Feed damaged · slower rotary gun',
+  opt: 'vo_rotary', ammo: 600, rate: 0.05, dmg: 20, pen: 2, spin: 0.6, spread: 0.055, range: 600, sound: 'rovergun',
   tick(wk) { const s = wk.spin || 0; if (s > 0 && !(wk.spin0 > 0)) AU.play('spinup', 0, wk.x, wk.y); wk.spin0 = s; wk.brl = (wk.brl || 0) + s * 0.55; },
   top: vehTopRotary, paint: 'v-rotary',
 });
@@ -45,7 +44,7 @@ function vehHot(c, dt) { // locked until cool, like the roof gun
   c.hot -= dt; c.heat = Math.max(0, c.hot / ROVER.gun.lock);
   if (Math.random() < dt * 20) { const q = part(c.x, c.y, rand(-15, 15), -rand(20, 50), 0.8, 5, 'rgba(230,230,230,.35)', 0.95, 10); q.kind = 3; }
 }
-function vehOverheat(c) { c.heat = 1; c.hot = ROVER.gun.lock; msg('Gun overheated', '#ff9a3a'); AU.play('roverhot', 0, c.x, c.y); }
+function vehOverheat(c) { c.heat = 1; c.hot = ROVER.gun.lock; AU.play('roverhot', 0, c.x, c.y); }
 
 /* ---------- Kite Skiff ---------- */
 const SKIFF = Object.assign({}, ROVER, {
@@ -54,7 +53,7 @@ const SKIFF = Object.assign({}, ROVER, {
   gun: { rate: 0.075, dmg: 17, pen: 2, speed: 1150, range: 560, heat: 4.5, cool: 0.5, bend: 0.12 }, // twin guns: straight ahead, a slight pull to the crosshair
   crash: 110, blast: { r: 62, dmg: 110 }, expose: 0.4, ram: 190, ramMul: 0.7, ramSelf: 14, over: 32, throwAt: 300,
   fixed: true, hover: true, vol: 0.55, pitch: 0.55, noise: 0.5, sil: 'skiff', shift: 'BOOST',
-  label: 'KITE SKIFF', name: 'Skiff', go: 'Kite Skiff: WASD ride, LMB fires ahead, Shift boost, E off',
+  label: 'KITE SKIFF', name: 'Skiff',
   step: skiffStep, fire: skiffFire, trail: skiffTrail, draw: skiffDraw, lights: skiffLights, hud: skiffHud,
   idle(c, dt) { skiffRest(c, dt); },
 });
@@ -106,10 +105,9 @@ function skiffTrail(c, dt, sp) { // blown dust, snow or spray under the ducts; a
   const q = part(c.x - ca * 20 - sa * s * 17, c.y - sa * 20 + ca * s * 17, -c.vx * 0.12 - sa * s * 40 + rand(-15, 15), -c.vy * 0.12 + ca * s * 40 + rand(-15, 15), wet ? 0.45 : 0.7, wet ? 5 : 6, wet ? 'rgba(190,220,235,.4)' : G.world.pal.deco === 'frost' ? 'rgba(220,230,240,.32)' : 'rgba(150,128,100,.28)', 0.93, 18); q.kind = 3;
   if (c.boosting) part(c.x - ca * 34, c.y - sa * 34, c.vx * 0.3 - ca * 160 + rand(-30, 30), c.vy * 0.3 - sa * 160 + rand(-30, 30), 0.22, 4, Math.random() < 0.5 ? '#9fe8ff' : '#e8fbff', 0.9);
 }
-function skiffHud(c) {
+function skiffHud(c) { // boost where the backpack goes
   const b = c.bst == null ? 1 : c.bst;
-  if (!(c.hot > 0)) HUD.set('magPips', 'html', pnNote('GUN ' + Math.round(c.heat * 100) + '%', c.heat > 0.7 ? 'o' : '') + (c.bstLock || b < SKIFF.boost.min && !c.boosting ? pnNote('BOOST LOW', 'r') : pnNote('BOOST ' + Math.round(b * 100) + '%', 'c')));
-  HUD.set('shFill', 'width', (b * 100).toFixed(1) + '%');
+  pnTileSet('wPack', pnTile(P_BOOST, pnBar(b, c.bstLock || b < SKIFF.boost.min && !c.boosting ? 'wait' : '')), 'pk');
 }
 function skiffLights(c, L, E, lg) {
   const ca = Math.cos(c.a), sa = Math.sin(c.a), z = V25.on ? skiffZ(c) : 0, at = (o, y, h) => [c.x + ca * o - sa * y, c.y + sa * o + ca * y + mc25Up(c.x, c.y, h + z)];
@@ -171,14 +169,14 @@ const HEARTH = Object.assign({}, WALKER, {
   sh: { hp: 700, up: 0.22, arc: 1.05, delay: 4, regen: 90, broke: 8, slow: 0.6 },
   shove: { r: 96, arc: 0.9, dmg: 60, cd: 1.5, small: 1.2, heavy: 0.4 },
   label: 'HEARTHGUARD', online: 'Hearthguard online. LMB: flames. Hold RMB: shield, LMB then shoves. E: climb out',
-  feedMsg: 'Fuel line damaged · weaker flame', guns: hearthGuns, block: hearthBlock, tick: hearthTick, top: vehTopHearth, paint: 'v-hearth', hud: hearthHud,
+  guns: hearthGuns, block: hearthBlock, tick: hearthTick, top: vehTopHearth, paint: 'v-hearth', hud: hearthHud,
   mul(wk) { return 1 - (1 - HEARTH.sh.slow) * (wk.sh || 0); },
 });
 function hearthShield(wk) { return (wk.sh || 0) > 0.7 && wk.shHp > 0; }
 function hearthTick(wk, dt) {
   const S = HEARTH.sh; if (wk.shHp == null) { wk.shHp = S.hp; wk.shT = wk.shOut = wk.shHit = wk.shvT = 0; wk.sh = 0; }
   wk.shHit = Math.max(0, wk.shHit - dt); wk.shvT = Math.max(0, wk.shvT - dt); wk.shT = Math.max(0, wk.shT - dt);
-  if (wk.shOut > 0) { wk.shOut -= dt; if (wk.shOut <= 0) { wk.shHp = S.hp * 0.5; if (wk.pilot) { msg('Shield back up', '#4fc3ff'); AU.play('ready'); } } }
+  if (wk.shOut > 0) { wk.shOut -= dt; if (wk.shOut <= 0) { wk.shHp = S.hp * 0.5; if (wk.pilot) AU.play('ready'); } }
   else if (wk.shT <= 0) wk.shHp = Math.min(S.hp, wk.shHp + S.regen * dt);
   const want = wk.pilot && wk.wantSh && wk.shOut <= 0 && !wk.doom;
   if (want && wk.sh === 0) AU.play('servo', 2, wk.x, wk.y);
@@ -190,14 +188,14 @@ function hearthBlock(wk, dmg, quiet, sx, sy) {
   const a = Math.atan2(sy - wk.y, sx - wk.x); if (Math.abs(angDiff(wk.torsoA, a)) > HEARTH.sh.arc) return dmg;
   const ab = Math.min(wk.shHp, dmg); wk.shHp -= ab; wk.shT = HEARTH.sh.delay; wk.shHit = 0.15;
   if (!quiet) { const x = wk.x + Math.cos(a) * 46, y = wk.y + Math.sin(a) * 46; for (let i = 0; i < 5; i++) part(x, y, Math.cos(a + rand(-1, 1)) * rand(80, 200), Math.sin(a + rand(-1, 1)) * rand(80, 200), 0.25, 2, '#fff2b0', 0.85); AU.play('pavise', 0, x, y); feelShake(2); }
-  if (wk.shHp <= 0) { wk.shHp = 0; wk.shOut = HEARTH.sh.broke; msg('Shield buckled! Back in ' + HEARTH.sh.broke + ' s', '#ff9a3a'); AU.play('pavbreak', 0, wk.x, wk.y); }
+  if (wk.shHp <= 0) { wk.shHp = 0; wk.shOut = HEARTH.sh.broke; AU.play('pavbreak', 0, wk.x, wk.y); }
   return dmg - ab;
 }
 function hearthGuns(p, wk, dt) {
   const K = HEARTH, busy = G.menu.ready || G.menu.open || G.termPanel, ca = Math.cos(wk.torsoA), sa = Math.sin(wk.torsoA), trig = mouse.down && !mouse.consumed && !busy;
   wk.fireT -= dt; wk.recC = Math.max(0, wk.recC - dt * 9); wk.recR = Math.max(0, wk.recR - dt * 5);
   wk.wantSh = (mouse.rdown || keys.KeyF) && !busy;
-  if (wk.wantSh && wk.shOut > 0 && !(wk.dryT > G.t)) { wk.dryT = G.t + 1.2; msg('Shield out · ' + Math.ceil(wk.shOut) + ' s', '#ffb351'); AU.play('empty'); }
+  if (wk.wantSh && wk.shOut > 0 && !(wk.dryT > G.t)) { wk.dryT = G.t + 1.2; AU.play('empty'); }
   wk.firing = false;
   if (wk.sh > 0.15) { if (trig && hearthShield(wk) && wk.shvT <= 0) hearthShove(wk); return; }
   if (!trig) return;
@@ -207,7 +205,7 @@ function hearthGuns(p, wk, dt) {
   AU.loop('flame', 1.1, mx, my); recordNoise(260, wk);
   wk.fireT = Math.max(wk.fireT, -dt);
   while (wk.fireT <= 0 && wk.ammo > 0) {
-    wk.ammo--; wk.fireT += K.rate * (wk.feedHit ? 1.25 : 1); if (wk.ammo === 180) msg('Fuel low', '#ffb351');
+    wk.ammo--; wk.fireT += K.rate * (wk.feedHit ? 1.25 : 1);
     const b = fireBullet(mx, my, base + rand(-0.11, 0.11), 430 * rand(0.8, 1.1), K.dmg, 0, K.range / 430, null, '#ff9a3a');
     if (b) { b.flame = true; b.pen = null; b.pb = 40; }
   }
@@ -230,11 +228,10 @@ function hearthShove(wk) {
   feelShake(HEARTH_HITS.length ? 5 : 2.5); feelKick(ca, sa, HEARTH_HITS.length ? 5 : 3); if (HEARTH_HITS.length) feelStop(0.05);
   AU.play(HEARTH_HITS.length ? 'ram' : 'swing', 1, wk.x, wk.y); recordNoise(300, wk);
 }
-function hearthHud(wk) {
-  const S = HEARTH.sh, f = wk.shHp == null ? 1 : wk.shHp / S.hp, fuel = wk.ammo / HEARTH.ammo, low = fuel < 0.2;
-  pnAmmo('<b class="' + (wk.ammo === 0 ? 'empty' : low ? 'lowa' : '') + '">' + Math.ceil(fuel * 100) + '</b><small>% FUEL</small>', wk.ammo === 0 ? pnNote('OUT OF FUEL', 'r') : pnNote('FLAMETHROWER'), fuel, low ? 'low' : '');
-  pnTileSet('stimTxt', pnTile('RMB', '', wk.shOut > 0 ? Math.ceil(wk.shOut) + 's' : Math.ceil(f * 100) + '%', 'SHIELD', wk.shOut > 0 ? pnNote('DOWN') : pnBar(f)), wk.shOut > 0 ? 'none warn' : 'rkt');
-  HUD.set('shFill', 'width', (f * 100).toFixed(1) + '%');
+function hearthHud(wk) { // fuel, and the arm shield where the rockets go
+  const f = wk.shHp == null ? 1 : wk.shHp / HEARTH.sh.hp, fuel = wk.ammo / HEARTH.ammo;
+  pnAmmo(pnPct(fuel, pnCount(fuel, 0.2)), '', 0, '');
+  pnTileSet('stimTxt', pnTile(P_SHIELD, wk.shOut > 0 ? Math.ceil(wk.shOut) : pnBar(f)), wk.shOut > 0 ? 'none' : 'pk');
 }
 
 /* ---------- top-down arms, drawn in the torso's frame (x forward, light from the top left) by drawWalker and paintWalker ---------- */

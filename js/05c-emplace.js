@@ -2,8 +2,8 @@
    hmgnest  Holdfast HMG Nest     a heavy machine gun you man with E; 360° traverse, overheats, front gun shield, exposed from behind
    atnest   Anchor AT Cannon      a slow-turning anti-armour cannon you man with E; 360° traverse, 14 shells, one loads every 1.5 s
    barrier  Breakwater Wall       a row of armoured panels: blocks bugs, machines and enemy shots until its HP runs out
-   Ping (Z): on a bug it tags it (outline through fog and night, minimap, compass, edge marker), on the ground it sets one
-   waypoint (compass, minimap, edge marker with distance). Ping the same thing again to clear it; both expire on their own.
+   Ping (Z): on a bug it tags it (outline through fog and night, maps), on the ground it sets one
+   waypoint (maps and screen edge, with the distance). Ping the same thing again to clear it; both expire on their own.
    Loaded after 05b-walker. Hooks: 04-entities (updatePlayer → manEmplace, hurtPlayer → empShield, killPlayer, explode → empBlast,
    updateAliens → empPush, updateBullets → empBullet), 04f machBlast → empBlast, 05-callins (pod landing, updateCallins, interact),
    06-mission startMission → empReset, 09-render (drawEmplace ×2, drawPings, zoom), 10-hud (ICON, controls), 11-main (keys). */
@@ -90,13 +90,12 @@ function empInteract(p) {
     const dd = d2(p.x, p.y, e.x, e.y); if (dd < (e.d.r + 30) ** 2 && dd < bd) { bd = dd; best = e; }
   }
   if (!best) return false;
-  if (!reachableSeat(p.x,p.y,best)) { msg('Mount blocked. Approach from another side.'); return true; }
+  if (!reachableSeat(p.x,p.y,best)) { msg('Blocked. Try another side', '#ffb351', 'warn'); return true; }
   manOn(p, best); return true;
 }
 function manOn(p, e) {
   seatReset(p); p.emp = e; e.man = true; p.vx = p.vy = 0; p.reloadT = 0; p.sprint = false; p.swing = 0; p.burstN = 0;
   const s = empSeat(e); if (seatRoom(s.x,s.y,e)) { p.x = s.x; p.y = s.y; }
-  msg(e.d.kind === 'gun' ? 'HMG manned. E: leave' : 'Cannon manned. E: leave', '#7dd65a');
   AU.play('empmount', 1);
 }
 function leaveEmplace(p, forced = false) {
@@ -144,7 +143,7 @@ function empFire(p, e, dt, trig) {
       gunMount(e.gun, 1.4, 1.8); G.bloom = Math.min(10, G.bloom + 1.2);
       AU.play(d.sound); recordNoise(450 * (hasModule('scramblers', 3) ? 0.7 : 1), e);
     }
-    if (!was && e.over) { msg('HMG overheated', '#ff9a3a'); AU.play('overheat', 0, e.x, e.y); }
+    if (!was && e.over) AU.play('overheat', 0, e.x, e.y);
     if (!trig && mouse.down && e.over && e.sndT <= 0) { e.sndT = 0.5; AU.play('empty'); }
   } else {
     if (shellStep(e, d, dt, trig)) {
@@ -155,7 +154,7 @@ function empFire(p, e, dt, trig) {
       for (let i = 0; i < 8; i++) { const q = part(mx, my, Math.cos(e.gun + rand(-1.2, 1.2)) * rand(40, 120), Math.sin(e.gun + rand(-1.2, 1.2)) * rand(40, 120), 0.7, 8, 'rgba(200,195,185,.45)', 0.9, 16); q.kind = 3; }
       gunMount(e.gun, 6.5, 6, -0.016);
       AU.play(d.sound); recordNoise(600, e);
-      if (e.ammo === 0) { msg('Cannon dry. E: leave', '#9fb6c8'); e.life = Math.min(e.life, 8); }
+      if (e.ammo === 0) e.life = Math.min(e.life, 8);
     } else if (trig && e.ammo <= 0 && e.sndT <= 0) { e.sndT = 0.5; AU.play('empty'); }
   }
   e.sndT -= dt;
@@ -167,7 +166,6 @@ function empHurt(e, dmg, sx, sy, quiet) {
   e.hp -= dmg; e.hitT = 0.12;
   if (!quiet && sx != null) { const a = Math.atan2(sy - e.y, sx - e.x), R = e.d.kind === 'wall' ? 8 : e.d.r; burst(sx + (e.x - sx) * 0.2 - Math.cos(a) * 2, sy + (e.y - sy) * 0.2, 3, '#ffd27a', 90, 0.25, 2); if (e.sndT <= 0 && e.d.kind === 'wall') { e.sndT = 0.12; AU.play('wallhit', 0, sx, sy); } }
   if (e.man && !quiet) G.shake = Math.max(G.shake, 2);
-  if (!e.warn && e.hp < e.maxHp * 0.3 && e.hp > 0) { e.warn = true; msg(e.d.kind === 'wall' ? 'Wall is buckling' : e.d.name + ' badly damaged', '#ff9a3a'); }
 }
 /* hurtPlayer: hits from the front land on the gun shield while you man a gun; from the side or behind you are exposed */
 function empShield(p, dmg, quiet, sx, sy) {
@@ -257,7 +255,6 @@ function empRemove(e, i, broke) {
       const t = e.d.kind === 'wall' ? rand(-0.5, 0.5) * e.d.len : 0, ox = e.d.kind === 'wall' ? e.ux * t : 0, oy = e.d.kind === 'wall' ? e.uy * t : 0;
       const a = Math.random() * TAU, s = rand(100, 240), q = part(e.x + ox, e.y + oy, Math.cos(a) * s, Math.sin(a) * s, 1.1, rand(2.5, 4.5), '#4a4e54', 0.9); q.kind = 1; q.h = 4; q.vh = rand(80, 160);
     }
-    msg(e.d.kind === 'wall' ? 'Wall down' : e.d.name + ' destroyed', '#ff6b5a');
   } else {
     for (let k = 0; k < 10; k++) { const q = part(e.x + rand(-18, 18), e.y + rand(-18, 18), rand(-50, 50), rand(-50, 50), 1.2, 11, 'rgba(160,150,140,.4)', 0.94, 18); q.kind = 3; }
     AU.play('mountfold', 0, e.x, e.y);
@@ -295,7 +292,7 @@ function pingStep(dt) {
   if (PING.wp && (PING.wp.t -= dt) <= 0) PING.wp = null;
   for (let i = PING.tags.length - 1; i >= 0; i--) { const t = PING.tags[i]; t.t -= dt; if (t.t <= 0 || t.a.hp <= 0) PING.tags.splice(i, 1); }
 }
-/* markers for the minimap, tactical map, compass and edge arrows: wrap 06b's objPoints (06b loads after this file, so empReset installs it) */
+/* markers for the maps and edge marker: wrap 06b's objPoints (06b loads after this file, so empReset installs it) */
 function empMarkers() {
   if (objPoints.emp) return;
   const basePoints = objPoints;
@@ -445,20 +442,13 @@ function drawPings() {
       ctx.globalAlpha = 1;
     }
   }
-  // manned gun: heat or shells under the crosshair
+  // manned gun: a heat or loading bar under the crosshair
   const e = p.emp; if (!e || p.dead) return;
   const cx = mouse.sx, cy = mouse.sy + 30, w = 64;
   ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(cx - w / 2 - 2, cy - 2, w + 4, 8);
-  ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)';
-  let txt;
   if (e.d.kind === 'gun') {
     ctx.fillStyle = e.over ? (Math.sin(G.t * 14) > 0 ? '#ff4a32' : '#ff9a3a') : e.heat > 0.7 ? '#ffb23c' : '#ffe08a'; ctx.fillRect(cx - w / 2, cy, w * e.heat, 4);
-    txt = e.over ? 'OVERHEATED' : 'HEAT';
-  } else {
-    ctx.fillStyle = '#ffc85a'; ctx.fillRect(cx - w / 2, cy, w * (e.load > 0 ? 1 - e.load / e.d.rate : 1), 4);
-    txt = e.ammo > 0 ? 'SHELLS ' + e.ammo : 'DRY';
-  }
-  ctx.fillStyle = e.over || (e.d.kind === 'cannon' && e.ammo <= 0) ? '#ff6a4a' : '#e8f0e0'; ctx.strokeText(txt, cx, cy + 17); ctx.fillText(txt, cx, cy + 17);
+  } else { ctx.fillStyle = e.ammo > 0 ? '#ffc85a' : '#ff6a4a'; ctx.fillRect(cx - w / 2, cy, w * (e.load > 0 ? 1 - e.load / e.d.rate : 1), 4); }
 }
 
 /* stratagem icons (48×48, cream class h highlights), merged into ICON by 10-hud */

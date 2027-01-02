@@ -85,8 +85,6 @@ function genObjectives(w, level) {
   genColossus(w, level, clear); // 04i: an optional giant from mission 6 (own RNG)
 }
 
-/* story lines for the new objectives (the Chorus campaign, 02b-story), shown like the uplink lines */
-const RELAY_LINES = ['Oath Actual: "Warden script on the relay: it was built to answer the Chorus."', 'Varga: "Whoever built this heard the tone long before we did."', 'Oath Actual: "Last core. The relay is listening. I recommend we let it."'];
 function storyLine(t) { if (t) (G.storyQ = G.storyQ || []).push({ t, at: (G.time || 0) + 1.8 }); } // shown by updateMission on the game clock
 
 /* runtime setup, called at the end of startMission */
@@ -148,7 +146,7 @@ function objInteract(p) {
   if (arenaInteract(p)) return true; // 06f: thumpers, supply rack
   if (outInteract(p)) return true; // 06e: tower console, supply crate, demolition charge
   const po = G.world.post;
-  if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; msg('Planting the listening post: stay unseen', '#9fd0ff'); AU.play('keyin', 0); return true; }
+  if (po && !po.done && !po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) { po.planting = true; po.prog = 0; AU.play('keyin', 0); return true; }
   return false;
 }
 
@@ -168,24 +166,24 @@ function updateObjectives(dt) {
         c.x = p.x; c.y = p.y;
         if (d2(p.x, p.y, g.x, g.y) < g.r * g.r) {
           c.carried = false; c.delivered = true; c.x = g.x; c.y = g.y; g.cells++;
-          msg(g.cells < 3 ? 'Warden core installed (' + g.cells + '/3)' : 'All Warden cores installed', '#4fc3ff'); AU.play('corein'); storyLine(RELAY_LINES[g.cells - 1]);
+          AU.play('corein');
           if (g.cells < 3) { grantBonus('napalm2', 2); spawnGroup(g.x, g.y, (2 + L * 0.6) * hiveFactor()); }
         }
       } else if (alive && !p.mech && !p.car && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !c.cool && d2(p.x, p.y, c.x, c.y) < 28 * 28) {
-        c.carried = true; msg('Warden core picked up: carry it to the relay (E to drop)', '#ffd23c'); AU.play('corelift');
+        c.carried = true; AU.play('corelift');
         if (!c.touched) { c.touched = true; spawnGroup(c.x, c.y, (2 + L * 0.8) * hiveFactor()); } // the bugs feel it move
       }
     }
     if (g.cells >= 3 && !g.done) {
       const inside = alive && d2(p.x, p.y, g.x, g.y) < 150 * 150;
       g.inside = inside;
-      if (!g.active) { g.active = true; msg('The relay is waking: hold the area', '#4fc3ff'); AU.play('genwake'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 17); }
+      if (!g.active) { g.active = true; AU.play('genwake'); spawnGroup(g.x, g.y, (3 + L * 1.5) * hiveFactor(), 17); }
       if (inside) {
         const before = g.spin; g.spin = Math.min(1, g.spin + dt / 20);
         if (((before * 20) | 0) !== ((g.spin * 20) | 0)) AU.play('upload');
         if (before < 0.5 && g.spin >= 0.5) spawnGroup(g.x, g.y, (3 + L) * hiveFactor(), 9);
       }
-      if (g.spin >= 1) { g.done = true; msg('Warden relay online', '#4fc3ff'); storyLine('Oath Actual: "The relay is answering the Chorus. In a voice I do not know."'); grantBonus('nuke', 1); AU.play('online'); checkObjectives(); }
+      if (g.spin >= 1) { g.done = true; grantBonus('nuke', 1); AU.play('online'); checkObjectives(); }
     }
   }
   if (w.main === 'alpha') cantorTick(dt); // 04o: its clocks, phases and staggers
@@ -195,7 +193,7 @@ function updateObjectives(dt) {
     if (!a || a.hp <= 0) alphaDown(a);
     else {
       const d = Math.hypot(a.x - p.x, a.y - p.y);
-      if (!G.alphaSeen && alive && d < 600) { G.alphaSeen = true; msg('Cantor located: kill it!', '#ff6a3a'); AU.play('roar'); grantBonus('napalm2', 2); }
+      if (!G.alphaSeen && alive && d < 600) { G.alphaSeen = true; AU.play('roar'); grantBonus('napalm2', 2); }
       const contact = alive && d < 600 && lineOfSight(p.x, p.y, a.x, a.y);
       if (G.alphaSeen && !G.alphaLost && !contact) {
         G.alphaLost = true; G.alphaPingT = 0;
@@ -217,25 +215,22 @@ function updateObjectives(dt) {
   if (cl && !cl.done && !cl.hatched && !G.tut) {
     for (const f of G.fires) if (d2(f.x, f.y, cl.x, cl.y) < (f.r + 60) ** 2) damageEggs(f.x, f.y, f.r, 60 * dt, true);
     const left = cl.hatchAt - (G.clock || 0);
-    if (left <= 120 && cl.warned < 1) { cl.warned = 1; msg('The brood farm hatches in 2 minutes', '#c8ff6a'); }
-    if (left <= 30 && cl.warned < 2) { cl.warned = 2; msg('The brood farm is about to hatch!', '#c8ff6a'); AU.play('alarm'); }
+    if (left <= 120 && cl.warned < 1) cl.warned = 1;
+    if (left <= 30 && cl.warned < 2) { cl.warned = 2; AU.play('alarm'); }
     if (left <= 0 && !cl.done) {
       cl.hatched = true;
       for (const e of cl.eggs) if (!e.dead) { e.dead = true; spawnAlien('skitter', e.x, e.y, false); burst(e.x, e.y, 10, '#b8e05a', 120, 0.6, 3); }
-      msg('The brood farm hatched', '#ff9a3a');
     }
   }
   // listening post: plant it (6 s) without a hunting bug close by
   const po = w.post;
   if (po && po.planting && !po.done) {
-    let why = null;
-    if (!alive || d2(p.x, p.y, po.x, po.y) > 50 * 50) why = 'Planting interrupted';
-    else for (const a of G.aliens) if (a.aggro && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 450 * 450) { why = 'Spotted: planting interrupted'; break; }
-    if (why) { po.planting = false; po.prog = 0; msg(why, '#ff9a6a'); }
+    const left = !alive || d2(p.x, p.y, po.x, po.y) > 50 * 50, seen = !left && G.aliens.some(a => a.aggro && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 450 * 450);
+    if (left || seen) { po.planting = false; po.prog = 0; if (seen) msg('Lose the enemies first', '#ff9a6a', 'warn'); }
     else {
       const before = po.prog; po.prog = Math.min(1, po.prog + dt / 6);
       if (((before * 10) | 0) !== ((po.prog * 10) | 0)) AU.play('upload');
-      if (po.prog >= 1) { po.done = true; po.planting = false; G.optDone = true; G.intel = true; G.carried.c += 2; msg('Listening post online: Oath Actual tracks every bug (+2 samples)', '#7dff8a'); AU.play('sting'); storyLine('Oath Actual: "I can hear all of them now. I wish I could not."'); }
+      if (po.prog >= 1) { po.done = true; po.planting = false; G.optDone = true; G.intel = true; G.carried.c += 2; AU.play('sting'); }
     }
   }
   updateMissions2(dt, alive); // 06c
@@ -253,7 +248,7 @@ function carryHands(p) {
   if (p.dead) p.carrySwap = null;
   if (held && !G.carryWas) {
     const w = curWeapon();
-    if (w && !w.def.oneHand && p.weapons[2]?.def.oneHand) { p.carrySwap = p.cur; swapWeapon(2); msg('Sidearm drawn: it fires one-handed', '#ffd23c'); }
+    if (w && !w.def.oneHand && p.weapons[2]?.def.oneHand) { p.carrySwap = p.cur; swapWeapon(2); }
   } else if (!held && G.carryWas && p.carrySwap != null) {
     if (p.cur === 2 && p.weapons[p.carrySwap]) swapWeapon(p.carrySwap);
     p.carrySwap = null;
@@ -268,7 +263,7 @@ function alphaDown(a) {
   const x = a ? a.x : w.den.x, y = a ? a.y : w.den.y;
   w.samples.push({ x: x + 14, y, rare: true, taken: false }, { x: x - 14, y: y + 8, rare: false, taken: false }, { x, y: y - 16, rare: false, taken: false });
   G.booms.push({ x, y, r: 110, t: 0, max: 0.8 }); burst(x, y, 40, '#ff6a3a', 220, 1, 5); G.shake = Math.max(G.shake, 12);
-  msg('Cantor down · samples dropped · Echo sweep 45 s', '#ff6a3a'); AU.play('sting'); storyLine('Varga: "One voice fewer. The Chorus will notice the gap."');
+  AU.play('sting');
   if (G.phase === 'obj') grantBonus('nuke', 1);
   checkObjectives();
 }
@@ -282,7 +277,7 @@ function damageEggs(x, y, r, dmg, quiet) {
     if (e.hp <= 0) { e.dead = true; burst(e.x, e.y, 14, '#b8e05a', 140, 0.6, 3); decal(e.x, e.y, 16, 'rgba(150,200,60,.45)', 1); AU.play('die', 0, e.x, e.y); }
   }
   if (hit && !cl.touched) { cl.touched = true; spawnGroup(cl.x, cl.y, (2 + lvlScale(G.level) * 0.6) * hiveFactor()); }
-  if (hit && cl.eggs.every(e => e.dead)) { cl.done = true; G.optDone = true; G.carried.c += 2; G.carried.r += 1; msg('Brood farm destroyed (+2 samples, +1 rare)', '#7dff8a'); AU.play('sting'); storyLine('Varga: "Tollmen bait, burned. Put it on their invoice."'); }
+  if (hit && cl.eggs.every(e => e.dead)) { cl.done = true; G.optDone = true; G.carried.c += 2; G.carried.r += 1; AU.play('sting'); }
   return hit && !quiet;
 }
 function bulletEgg(b) {
@@ -291,38 +286,39 @@ function bulletEgg(b) {
   return false;
 }
 
-/* ---------- HUD text ---------- */
+/* ---------- HUD text ----------
+   mainCards: the main objective's current step as an order of 1-4 words (the row under the minimap, 10h-alerts), plus 'sub' cards
+   that only the map and the pause screen list. */
 function mainCards(card, pips) {
   const w = G.world;
-  const op = opCard(card); // 06e: operation progress on top
-  { const m = mxMain(w); if (m) return op + m.cards(w, card, pips); }
-  if (w.sabotage) return op + circuitCards(w.sabotage, card);
-  if (w.main === 'blitz' || w.main === 'erad') return op + qmCards(card);
-  if (w.main === 'evac' || w.main === 'demo') return op + m2Cards(card, pips);
+  { const m = mxMain(w); if (m) return m.cards(w, card, pips); }
+  if (w.sabotage) return circuitCards(w.sabotage, card);
+  if (w.main === 'blitz' || w.main === 'erad') return qmCards(card);
+  if (w.main === 'evac' || w.main === 'demo') return m2Cards(card);
   if (w.main === 'cells') {
     const g = w.gen, c = carrying(), held = c && c !== w.blackbox && !c.shell;
-    let h = op + card('b' + (g.done ? ' ok' : ''), 'WAKE THE RELAY', g.cells + '/3', held ? 'Carry the core to the relay' : pips(g.cells, 3));
-    if (g.active && !g.done) h += card('b sub up', 'RELAY WAKING', Math.floor(g.spin * 100) + '%', g.inside ? 'Hold the perimeter' : 'Paused · return to resume', g.spin);
-    return h;
+    if (g.done) return card('b ok', 'WAKE THE RELAY', '3/3');
+    if (g.cells < 3) return card('b', held ? 'CARRY CORE TO RELAY' : 'FETCH A CORE', g.cells + '/3');
+    return card('b', g.inside ? 'HOLD THE RELAY' : 'RETURN TO THE RELAY', Math.floor(g.spin * 100) + '%', '', g.spin);
   }
   if (w.main === 'alpha') {
     const a = G.alpha;
-    if (w.alphaDead) return op + card('o ok', 'KILL THE CANTOR', '✔');
-    return op + card('o', 'KILL THE CANTOR', '', G.alphaLost ? 'Contact lost · follow the 4 s pulse' : G.alphaSeen ? a.boss.chant > 0 ? 'Singing · shoot its throat' : a.open ? 'Open · every hit counts double' : a.roared ? 'Its shell is broken' : 'Weak spot on its back' : 'Follow its song on the map', G.alphaSeen && a ? a.hp / a.max : null);
+    if (w.alphaDead) return card('o ok', 'KILL THE CANTOR', '');
+    if (!G.alphaSeen || G.alphaLost || !a) return card('o', 'FIND THE CANTOR', '');
+    return card('o', a.boss.chant > 0 ? 'SHOOT ITS THROAT' : 'KILL THE CANTOR', '', '', a.hp / a.max);
   }
-  if (w.main === 'boss') return op + bossCard(card);
-  const done = doneCount();
-  let h = op + card('b' + (done === 3 ? ' ok' : ''), 'UPLOAD DATA', done + '/3', pips(done, 3));
-  for (const t of w.terminals) if (t.inside && !t.done && t.unlocked) h += card('b sub up', 'UPLOADING ' + t.label, Math.floor(t.progress * 100) + '%', '', t.progress);
-  const paused = w.terminals.filter(o => !o.done && !o.inside && o.progress > 0);
-  if (paused.length) h += card('b sub', 'PAUSED · RETURN TO RESUME', '', paused.map(t => t.label + ' ' + Math.floor(t.progress * 100) + '%').join(' · '));
-  return h;
+  if (w.main === 'boss') return bossCard(card);
+  const T = w.terminals, done = doneCount(), t = T.find(o => o.inside && !o.done) || T.find(o => !o.done && o.progress > 0);
+  if (done === 3) return card('b ok', 'UPLOAD DATA', '3/3');
+  if (!t) return card('b', 'GO TO AN UPLINK', done + '/3');
+  if (!t.unlocked) return card('b', 'OPEN THE UPLINK', done + '/3');
+  return card('b', t.inside ? 'HOLD THE UPLINK' : 'RETURN TO THE UPLINK', Math.floor(t.progress * 100) + '%', '', t.progress);
 }
 function extraOptCard(card) {
   const w = G.world;
   { const m = MX.by[w.optional]; if (m && m.kind === 'opt') return m.cards ? m.cards(w, card) : ''; }
-  if (w.clutch) { const cl = w.clutch, left = cl.hatchAt - (G.clock || 0); return card('g opt' + (cl.done ? ' ok' : ''), 'BROOD FARM', cl.done ? '✔' : cl.hatched ? '✖' : fmtTime(Math.max(0, Math.ceil(left))), cl.hatched ? 'Hatched' : ''); }
-  if (w.post) { const po = w.post; return card('b opt' + (po.done ? ' ok' : ''), 'LISTENING POST', po.done ? '✔' : po.planting ? Math.floor(po.prog * 100) + '%' : '', po.planting ? '' : 'Plant it unseen · E', po.planting ? po.prog : null); }
+  if (w.clutch && !w.clutch.hatched) { const cl = w.clutch; return card('g opt' + (cl.done ? ' ok' : ''), 'BURN THE BROOD FARM', cl.done ? '' : fmtTime(Math.max(0, Math.ceil(cl.hatchAt - (G.clock || 0))))); }
+  if (w.post) { const po = w.post; return card('b opt' + (po.done ? ' ok' : po.planting ? ' act' : ''), 'PLANT THE LISTENING POST', po.planting && !po.done ? Math.floor(po.prog * 100) + '%' : '', '', po.planting ? po.prog : null); }
   return '';
 }
 function mainShort() { // tactical map header
@@ -367,7 +363,7 @@ function optBrief(objRow) {
   return objRow('y opt', 'blackbox', 'Black box', 'Carry to the landing pad', 'Optional');
 }
 
-/* ---------- markers: [x, y, colour, label, compass priority] for the minimap, tactical map, edge markers and compass ---------- */
+/* ---------- markers: [x, y, colour, name, priority, kind] for the maps and markers (09c) ---------- */
 function objPoints() {
   const w = G.world, out = [];
   if (G.phase === 'obj') {
@@ -383,7 +379,7 @@ function objPoints() {
     }
   }
   m2Points(out); // 06c
-  for (const q of w.pois || []) if (q.k === 'mast' && !q.done) out.push([q.x, q.y, POI_DEF.mast.col, 'RADAR TOWER', 1, 'radar']); // 06d: on the compass and the screen edge until it's online (09c draws its glyph)
+  for (const q of w.pois || []) if (q.k === 'mast' && !q.done) out.push([q.x, q.y, POI_DEF.mast.col, 'RADAR TOWER', 1, 'radar']); // 06d: on the maps until it's online (09c draws its glyph)
   qmPoints(out); // 06e: the field camp
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
@@ -507,7 +503,7 @@ function genRoost(w, level, clear) {
     const x = 300 + rnd() * (w.W - 600), y = 300 + rnd() * (w.H - 600);
     if (d2(x, y, w.start.x, w.start.y) < 1200 * 1200 || d2(x, y, w.extract.x, w.extract.y) < 700 * 700) continue;
     if (keys.some(k => d2(x, y, k.x, k.y) < 450 * 450) || !clear(x, y, 70)) continue;
-    w.roost = { x, y, r: 30, hp: 1600, max: 1600, dead: false, ph: rnd() * TAU, spawnT: 2, seen: false, flash: 0 };
+    w.roost = { x, y, r: 30, hp: 1600, max: 1600, dead: false, ph: rnd() * TAU, spawnT: 2, flash: 0 };
     return;
   }
 }
@@ -522,7 +518,6 @@ function updateRoost(dt, alive) {
   if (alive && dd < (ro.r + p.r) ** 2) { const d = Math.sqrt(dd) || 1; p.x = ro.x + (p.x - ro.x) / d * (ro.r + p.r); p.y = ro.y + (p.y - ro.y) / d * (ro.r + p.r); } // solid
   if (Math.random() < dt * 4) { const q = part(ro.x + 4 + rand(-8, 8), ro.y + brood25Y(ro, 164, -96), rand(-15, 15), -rand(20, 40), rand(1.5, 2.5), rand(4, 8), 'rgba(255,140,90,.3)', 0.97, 12); q.kind = 3; if (V25.on && brood25On()) q.gy = 0; }
   if (!alive || G.tut || dd > ROOST_R * ROOST_R) return;
-  if (!ro.seen) { ro.seen = true; msg('Belfry: it keeps loosing Descants. Blast it', '#ff8a5a'); storyLine('Oath Actual: "That spire is singing the high part. The flyers answer it."'); }
   ro.spawnT -= dt;
   if (ro.spawnT > 0) return;
   ro.spawnT = Math.max(3.5, 7 - lvlScale(G.level) * 0.25) * G.diff.wave;
@@ -557,12 +552,11 @@ function damageRoost(dmg) {
   for (let i = 0; i < 14; i++) { const q = part(ro.x + rand(-14, 14), ro.y - rand(10, 80), rand(-160, 160), rand(-160, 160), rand(0.9, 1.5), rand(2.5, 4), '#5a3a22', 0.97); q.kind = 1; q.h = 3; q.vh = rand(200, 420); } // chitin shards
   for (const a of G.aliens) if (a.home === ro && a.hp > 0) { a.home = null; a.aggro = true; } // the flock scatters onto you
   G.carried.c += 3; G.carried.r += 1;
-  msg('Belfry down (+3 samples, +1 rare)', '#7dff8a'); AU.play('sting'); AU.play('bigboom', 0, ro.x, ro.y);
-  storyLine('Varga: "Belfry is rubble. Enjoy the quiet while it lasts."');
+  AU.play('sting'); AU.play('bigboom', 0, ro.x, ro.y);
 }
 function roostCard(card) {
   const ro = G.world.roost; if (!ro) return '';
-  return card('o opt' + (ro.dead ? ' ok' : ''), 'BELFRY', ro.dead ? '✔' : '', '', !ro.dead && ro.hp < ro.max ? ro.hp / ro.max : null);
+  return card('o opt' + (ro.dead ? ' ok' : ''), 'DESTROY THE BELFRY', '', '', !ro.dead && ro.hp < ro.max ? ro.hp / ro.max : null);
 }
 function roostBrief(objRow) {
   if (!G.world.roost) return '';

@@ -19,51 +19,41 @@
 
    It also gives every nest a character (NEST_KIN: who guards it and how fast it sends more) and pays for nests beyond the number needed. */
 const PACE = { on: false, w: null, id: 'calm', P: null, st: 'rest', t: 0, heat: 0, hurt: 0, hp: 100, n: 0, wave: 0, gap: 0, hold: 0, tick: 0, sneak: 9, trace: 0, shots: 0, busy: false, hx: 0, hy: 0, hT: 0, lx: 0, ly: 0, ang: 0,
-  tells: [], out: [], lie: [], skill: 1, ease: 0, cost: 0, sealed: 0, side: 0, said: false, late: 0 };
+  tells: [], out: [], lie: [], skill: 1, ease: 0, cost: 0, sealed: 0, side: 0, late: 0 };
 
 /* n + lv * level = how many (times G.diff.group), rest = seconds, waves = per peak, gap between them, tell = seconds of warning, nest = how fast nests send guards, call = size of the breach a caller brings.
    from: 'behind' 'ahead' 'any' 'giant' 'side'. how: 'walk' | 'lie' (waits for him) | 'drop' (breach or Collector) | 'search' (goes where he was last seen) */
 const PACES = {
-  calm:    { n: 2.6, lv: 0.1, rest: [80, 105], first: 60, waves: 1, tell: 4, nest: 0.9, call: 0.9, from: 'ahead', how: 'walk', mix: ['skitter', 'skitter', 'skitter', 'spitter'], label: 'SMALL PACK',
-    say: 'Varga: "Small pack ahead. Take your time and pick them off."' },
-  hunted:  { n: 3.4, lv: 0.15, rest: [26, 40], first: 35, waves: 1, tell: 3, nest: 0.7, call: 0.75, from: 'behind', how: 'walk', mix: ['hunter', 'hunter', 'skitter'], label: 'ON YOUR TRAIL',
-    say: 'Varga: "They have your scent. Keep looking behind you."' },
-  swarm:   { n: 16, lv: 0.35, rest: [100, 130], first: 55, waves: 2, gap: 9, tell: 9, nest: 0.65, call: 0.7, from: 'any', how: 'drop', th: ['swarm', 'blades', 'choir'], mix: ['skitter'], label: 'SWARM', loud: true,
-    say: 'Varga: "Hear that? The whole colony is moving. Find a good spot, now!"' },
-  ambush:  { n: 5.4, lv: 0.2, rest: [62, 92], first: 45, waves: 1, tell: 3.5, nest: 0.75, call: 0.8, from: 'ahead', how: 'lie', mix: ['hunter', 'spitter', 'skitter', 'hunter', 'skitter', 'spitter'], label: 'SOMETHING LIES AHEAD', soft: true,
-    say: 'Varga: "Too quiet. If I wanted to jump you, I\'d do it up ahead."' },
-  hunt:    { n: 4, lv: 0.15, rest: [50, 70], first: 45, waves: 1, tell: 4, nest: 0.75, call: 0.75, from: 'giant', how: 'walk', mix: ['skitter', 'hunter', 'skitter', 'spitter', 'hunter'], label: 'FROM THE CANTOR',
-    say: 'Varga: "These come straight from the big one. Follow their tracks back."' },
-  stealth: { n: 4, lv: 0.15, rest: [40, 55], first: 5, waves: 1, tell: 9, nest: 0.7, call: 0.75, from: 'any', how: 'search', mix: ['spitter', 'hunter', 'skitter', 'spitter'], label: 'SEARCH PARTY',
-    say: 'Varga: "Somebody raised the alarm. Shut them up, or get out of there."' },
-  siege:   { n: 3.2, lv: 0.12, rest: [44, 60], first: 45, waves: 2, gap: 12, tell: 4, nest: 0.7, call: 0.7, from: 'side', how: 'walk', mix: ['skitter', 'spitter', 'skitter', 'hunter'], heavy: 3, label: 'PUSH',
-    say: 'Varga: "They push one side at a time. When it goes quiet, watch the other one."' },
-  war:     { n: 4.4, lv: 0.1, rest: [58, 80], first: 40, waves: 1, tell: 4, nest: 0.7, call: 0.7, from: 'any', how: 'drop', drops: 2, th: ['pack', 'squad', 'wardens'], mix: ['hunter', 'spitter'], label: 'LANDING', loud: true,
-    say: 'Varga: "Multiple landings round you! Pick one side and break through it."' },
-  boss:    { n: 2.2, lv: 0.08, rest: [70, 95], first: 40, waves: 1, tell: 4, nest: 0.7, call: 0.7, from: 'giant', how: 'walk', mix: ['brute', 'skitter', 'skitter', 'hunter'], label: 'ESCORT',
-    say: 'Varga: "Its escort knows you\'re here. It will be bigger. Much bigger."' },
+  calm:    { n: 2.6, lv: 0.1, rest: [80, 105], first: 60, waves: 1, tell: 4, nest: 0.9, call: 0.9, from: 'ahead', how: 'walk', mix: ['skitter', 'skitter', 'skitter', 'spitter'] },
+  hunted:  { n: 3.4, lv: 0.15, rest: [26, 40], first: 35, waves: 1, tell: 3, nest: 0.7, call: 0.75, from: 'behind', how: 'walk', mix: ['hunter', 'hunter', 'skitter'] },
+  swarm:   { n: 16, lv: 0.35, rest: [100, 130], first: 55, waves: 2, gap: 9, tell: 9, nest: 0.65, call: 0.7, from: 'any', how: 'drop', th: ['swarm', 'blades', 'choir'], mix: ['skitter'], loud: true },
+  ambush:  { n: 5.4, lv: 0.2, rest: [62, 92], first: 45, waves: 1, tell: 3.5, nest: 0.75, call: 0.8, from: 'ahead', how: 'lie', mix: ['hunter', 'spitter', 'skitter', 'hunter', 'skitter', 'spitter'], soft: true },
+  hunt:    { n: 4, lv: 0.15, rest: [50, 70], first: 45, waves: 1, tell: 4, nest: 0.75, call: 0.75, from: 'giant', how: 'walk', mix: ['skitter', 'hunter', 'skitter', 'spitter', 'hunter'] },
+  stealth: { n: 4, lv: 0.15, rest: [40, 55], first: 5, waves: 1, tell: 9, nest: 0.7, call: 0.75, from: 'any', how: 'search', mix: ['spitter', 'hunter', 'skitter', 'spitter'] },
+  siege:   { n: 3.2, lv: 0.12, rest: [44, 60], first: 45, waves: 2, gap: 12, tell: 4, nest: 0.7, call: 0.7, from: 'side', how: 'walk', mix: ['skitter', 'spitter', 'skitter', 'hunter'], heavy: 3 },
+  war:     { n: 4.4, lv: 0.1, rest: [58, 80], first: 40, waves: 1, tell: 4, nest: 0.7, call: 0.7, from: 'any', how: 'drop', drops: 2, th: ['pack', 'squad', 'wardens'], mix: ['hunter', 'spitter'], loud: true },
+  boss:    { n: 2.2, lv: 0.08, rest: [70, 95], first: 40, waves: 1, tell: 4, nest: 0.7, call: 0.7, from: 'giant', how: 'walk', mix: ['brute', 'skitter', 'skitter', 'hunter'] },
 };
 
 /* ---------- nests with a character ---------- */
 /* add = extra guards at the start, rate = how fast it sends more, mix = who comes out ([type, share], the rest are skitters) */
 const NEST_KIN = {
-  pit:   { bugs: 'Skitter pit', tithe: 'Assembly press', note: 'many small ones', add: ['skitter', 'skitter', 'skitter'], rate: 1.25, mix: [['spitter', 0.06]] },
-  den:   { bugs: 'Hunter den', tithe: 'Shear press', note: 'fast ones', add: ['hunter', 'hunter'], rate: 0.8, mix: [['hunter', 0.5]] },
-  bed:   { bugs: 'Spitter bed', tithe: 'Rifle press', note: 'they shoot', add: ['spitter', 'spitter'], rate: 0.75, mix: [['spitter', 0.55]] },
-  court: { bugs: 'Brood court', tithe: 'Heavy press', note: 'a heavy on guard', add: ['brute'], rate: 0.6, mix: [['brute', 0.05], ['spitter', 0.15]], min: 3 },
+  pit:   { add: ['skitter', 'skitter', 'skitter'], rate: 1.25, mix: [['spitter', 0.06]] },
+  den:   { add: ['hunter', 'hunter'], rate: 0.8, mix: [['hunter', 0.5]] },
+  bed:   { add: ['spitter', 'spitter'], rate: 0.75, mix: [['spitter', 0.55]] },
+  court: { add: ['brute'], rate: 0.6, mix: [['brute', 0.05], ['spitter', 0.15]], min: 3 },
 };
 function paceNests(w, level) {
   const rnd = mulberry32((level * 7919) ^ 0x5ac3), list = w.nests.slice().sort((a, b) => d2(a.x, a.y, w.start.x, w.start.y) - d2(b.x, b.y, w.start.x, w.start.y));
   const bag = []; const fill = () => { const k = Object.keys(NEST_KIN).filter(q => level >= (NEST_KIN[q].min || 1)); while (k.length) bag.push(k.splice((rnd() * k.length) | 0, 1)[0]); };
   list.forEach((n, i) => {
     if (!bag.length) fill();
-    n.kin = i ? bag.shift() : 'pit'; n.kinSeen = false; if (!i && bag.includes('pit')) bag.splice(bag.indexOf('pit'), 1); // the first one he meets is the plain one
+    n.kin = i ? bag.shift() : 'pit'; if (!i && bag.includes('pit')) bag.splice(bag.indexOf('pit'), 1); // the first one he meets is the plain one
     if (G.aliens.length > G.maxAliens * 0.66) return;
     const add = NEST_KIN[n.kin].add, few = Math.max(1, Math.round(add.length * Math.min(1, G.diff.group)));
     for (let k = 0; k < few; k++) { const a = spawnAlien(add[k], n.x + rand(-100, 100), n.y + rand(-100, 100), false); if (a) { a.guard = n; a.emerge = 0; pushOut(a, a.r); } }
   });
 }
-function paceNestName(n) { const k = NEST_KIN[n.kin]; return n.fab ? k.tithe : k.bugs; }
 /* how fast nest n sends guards: slower while the director gives him a rest, slower with every extra nest sealed */
 function paceTrickle(n) { return !PACE.on || !n.kin ? 1 : PACE.P.nest * NEST_KIN[n.kin].rate * (PACE.st === 'rest' && PACE.heat < 0.35 ? 0.6 : 1) / (1 + PACE.ease * 0.5); }
 function paceGuardType(n) {
@@ -85,7 +75,7 @@ function paceNow() { PACE.t = 0; PACE.hold = 0; }
 /* ---------- the loop ---------- */
 function paceStart(w) {
   const plan = planFor(G.level) || {}, id = PACES[plan.pace] ? plan.pace : 'calm', P = PACES[id], p = G.player;
-  Object.assign(PACE, { w, id, P, st: 'rest', t: P.first, heat: 0, hurt: 0, hp: 100, n: 0, wave: 0, gap: 0, hold: 0, tick: 0, sneak: 9, trace: 0, shots: 0, busy: false, hx: 0, hy: 0, hT: 0, lx: p.x, ly: p.y, ang: 0, skill: 1, ease: 0, cost: 0, sealed: 0, side: Math.random() * TAU, said: false, late: 0, chase: 0, noteT: 0,
+  Object.assign(PACE, { w, id, P, st: 'rest', t: P.first, heat: 0, hurt: 0, hp: 100, n: 0, wave: 0, gap: 0, hold: 0, tick: 0, sneak: 9, trace: 0, shots: 0, busy: false, hx: 0, hy: 0, hT: 0, lx: p.x, ly: p.y, ang: 0, skill: 1, ease: 0, cost: 0, sealed: 0, side: Math.random() * TAU, late: 0, chase: 0,
     on: !(window.__nopace || w.limit || G.range || G.arcade || G.elite || G.daily || G.tut || w.main === 'blitz' || w.main === 'erad') });
   PACE.tells.length = PACE.out.length = PACE.lie.length = 0;
   for (const n of w.nests) n.kin = null;
@@ -112,7 +102,7 @@ function paceUpdate(w, dt, alive) {
   const S = PACE, P = S.P, p = G.player; if (!S.on || S.w !== w || G.intro || G.tut) return;
   for (let i = S.tells.length - 1; i >= 0; i--) if ((S.tells[i].t -= dt) <= 0) S.tells.splice(i, 1);
   paceSense(dt, p, alive);
-  paceLie(dt); paceRewards(w, p, alive);
+  paceLie(dt); paceRewards(w);
   if (G.phase !== 'obj' || G.extractT >= 0 || G.shuttle || G.departed || G.result != null) { S.st = 'rest'; S.t = 99; S.tells.length = 0; return; }
   S.hold = Math.max(0, S.hold - dt);
   if (!alive) { S.hold = Math.max(S.hold, 22); if (S.st !== 'rest') paceRest(1.3); S.tells.length = 0; return; } // back from the pod: time to look round first
@@ -125,7 +115,7 @@ function paceUpdate(w, dt, alive) {
   } else if (S.st === 'tell') {
     S.t -= dt;
     if (S.busy) { S.st = 'rest'; S.t = 10; S.tells.length = 0; return; } // something bigger started
-    if (P.how === 'search' && !G.aliens.some(a => a.hp > 0 && a.aggro && !a.colo && d2(a.x, a.y, p.x, p.y) < 1100 * 1100)) { if (S.t < P.tell - 1.5) msg('Alarm silenced: no search party', '#7dff8a'); S.tells.length = 0; paceRest(0.6); return; }
+    if (P.how === 'search' && !G.aliens.some(a => a.hp > 0 && a.aggro && !a.colo && d2(a.x, a.y, p.x, p.y) < 1100 * 1100)) { S.tells.length = 0; paceRest(0.6); return; }
     if (S.t <= 0) { S.st = 'peak'; S.gap = 0; }
   } else if (S.st === 'peak') {
     S.gap -= dt; if (S.gap > 0) return;
@@ -176,13 +166,10 @@ function pacePlan() { // where this peak comes from, decided before the warning 
 }
 function paceWarn() {
   const S = PACE, P = S.P, col = P.soft ? '#ffd23c' : P.loud ? '#ff5a3c' : '#ff9a3a';
-  for (const a of S.dirs) S.tells.push({ a, t: P.tell + 2.5, at: P.loud || P.how === 'search' ? P.tell : 0, label: P.label, col, loud: !!P.loud });
+  for (const a of S.dirs) S.tells.push({ a, t: P.tell + 2.5, col, loud: !!P.loud });
   AU.play(P.loud ? 'alarm' : P.soft ? 'pingmark' : 'beep', 1);
-  if (P.loud) { G.shake = Math.max(G.shake, 5); AU.play('rumble', 0, G.player.x, G.player.y); msg((S.id === 'swarm' ? 'The ground is humming: a swarm from the ' : 'Landings from the ') + S.dirs.map(paceSide).join(' and the '), col); }
-  else if (P.how === 'search') msg('Alarm raised: silence them or a search party comes', col);
-  if (!S.said) { S.said = true; storyLine(P.say); }
+  if (P.loud) { G.shake = Math.max(G.shake, 5); AU.play('rumble', 0, G.player.x, G.player.y); }
 }
-const paceSide = a => ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'][(Math.round(a * 8 / TAU) + 16) % 8];
 
 /* ---------- what comes ---------- */
 function paceSend(k) {
@@ -195,7 +182,7 @@ function paceSend(k) {
   }
   const mix = P.mix.slice(); if (P.heavy && k === P.waves - 1 && S.n % P.heavy === P.heavy - 1 && G.level >= 3) mix[0] = 'brute';
   if (P.how === 'search') { // they go where he was last seen, eyes open, and find him or don't
-    const a0 = STL.detector || {}, x = a0.lastX || p.x, y = a0.lastY || p.y, L = evtWave(x, y, n, { types: mix, dir: S.dirs[0], arc: 0.8, far: Math.max(620, paceView() + 80) }); S.out.push(...L); if (L.length) msg('Search party: they check where you were seen', '#ff9a3a'); return L.length > 0;
+    const a0 = STL.detector || {}, x = a0.lastX || p.x, y = a0.lastY || p.y, L = evtWave(x, y, n, { types: mix, dir: S.dirs[0], arc: 0.8, far: Math.max(620, paceView() + 80) }); S.out.push(...L); return L.length > 0;
   }
   const dir = S.dirs[0];
   if (P.how === 'lie') {
@@ -204,7 +191,7 @@ function paceSend(k) {
   }
   const L = evtWave(p.x, p.y, n, { types: mix, dir, arc: 0.4, aggro: G.detected, far: Math.max(580, paceView() + 60) }); S.out.push(...L);
   if (!G.detected) for (const a of L) a.rally = { x: p.x, y: p.y }; // each its own copy: they come to look, not to kill
-  if (k && L.length) S.tells.push({ a: dir, t: 2.5, at: 0, label: P.label, col: '#ff9a3a' });
+  if (k && L.length) S.tells.push({ a: dir, t: 2.5, col: '#ff9a3a' });
   return L.length > 0;
 }
 /* the ambush: they lie still until one of them notices him; then all of them are on him. He takes another way: they come looking; he sneaks off: they give up. */
@@ -214,7 +201,7 @@ function paceLie(dt) {
   for (const a of L) { if (a.hp <= 0) { hot = hot || !a.aggroOff && a.aggro; continue; } live = true; a.wx = a.x; a.wy = a.y; a.wanderT = 1; a.lieT -= dt; if (a.aggro) hot = true; if (a.lieT > 0) gone = false; }
   if (hot && live) {
     let n = 0; for (const a of L) if (a.hp > 0) { if (!a.aggro) { a.aggro = a.spotted = true; a.lastX = p.x; a.lastY = p.y; a.alertT = 0.8; a.unseen = 0; } n++; }
-    if (n > 1) { msg('Ambush!', '#ff5a3c'); AU.play('alarm'); } L.length = 0;
+    if (n > 1) AU.play('alarm'); L.length = 0;
   } else if (!live) L.length = 0;
   else if (gone) { if (!paceHidden()) for (const a of L) if (a.hp > 0) a.rally = { x: p.x, y: p.y }; L.length = 0; } // he took another way: they get up and come looking
 }
@@ -228,14 +215,12 @@ function paceTidy() {
   }
 }
 /* nests beyond the number needed: a few samples, and the enemy has less to send */
-function paceRewards(w, p, alive) {
+function paceRewards(w) {
   const dead = w.nests.length - nestsLeft(), need = nestNeed(w);
   if (dead > PACE.sealed) {
     PACE.sealed = dead;
-    if (dead > need && G.result == null) { const last = dead === w.nests.length; PACE.ease += 0.3; evtPay(2, last ? 1 : 0); msg('Extra ' + nestWord(w, 1).toLowerCase() + ' down: +2 samples' + (last ? ', +1 rare' : '') + '. Fewer attacks from now on', '#7dff8a'); AU.play('sting'); }
+    if (dead > need && G.result == null) { const last = dead === w.nests.length; PACE.ease += 0.3; evtPay(2, last ? 1 : 0); AU.play('sting'); }
   }
-  PACE.noteT = Math.max(0, (PACE.noteT || 0) - (PACE.tick === 0.3 ? 0.3 : 0));
-  if (alive && PACE.tick === 0.3 && G.phase === 'obj') for (const n of w.nests) if (n.kin && !n.kinSeen && !n.dead && d2(n.x, n.y, p.x, p.y) < 700 * 700) { n.kinSeen = true; if (PACE.noteT <= 0) { PACE.noteT = 30; msg(paceNestName(n) + ' ahead: ' + NEST_KIN[n.kin].note, '#ffb27a'); } }
 }
 
 /* ---------- the warning: chevrons on the ground round the soldier, running in from where they come ---------- */
@@ -249,8 +234,7 @@ function paceMarks() {
       const f = (G.t * (q.loud ? 1.5 : 0.9) + i / 3) % 1, r = R - f * 70, al = Math.sin(f * Math.PI) * fade * (q.loud ? 1 : 0.85), h = q.loud ? 30 : 20, a = pt(r + h * 0.6, -h), b = pt(r, 0), c = pt(r + h * 0.6, h);
       for (const [col, lw] of [['rgba(12,10,8,' + 0.65 * al + ')', q.loud ? 9 : 7], ['rgba(' + rgb + ',' + al + ')', q.loud ? 5 : 3.5]]) { ctx.strokeStyle = col; ctx.lineWidth = lw * z; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); }
     }
-    const l = pt(R + 38, 0), left = q.at ? q.t - 2.5 : 0;
-    ctx.globalAlpha = fade; deckLabel(q.label + (left > 0.2 ? ' · ' + Math.ceil(left) + ' s' : ''), clamp(l[0], 80, VW - 80), clamp(l[1], 100, VH - 90), q.col); ctx.restore();
+    ctx.restore();
   }
 }
 mxAdd({ id: 'pacing', kind: 'core', room: w => Math.min(11, Math.round(w.nests.length * 2.2)), start: paceStart, update: paceUpdate, marks: paceMarks,

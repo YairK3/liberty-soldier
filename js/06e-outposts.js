@@ -1,7 +1,7 @@
 /* ===================== enemy installations (added 2026-12-10, round 6) =====================
    Enemy sites that change how you play, placed by genOutposts at the end of genWorld with their own RNG (the seeded layout and
    the points of interest never shift). Each shows as a faint "?" on the maps until you come within OUT_SEE (or a sounding mast is
-   online, or it gives itself away), then gets its own glyph on the minimap and tactical map, a compass mark and an edge marker.
+   online, or it gives itself away), then gets its own glyph on the minimap and tactical map.
    'aa'      Flak Array (Tithe) / Burst-Pod Bed (Brood): a jet strike (any Falcon stratagem, Napalm Barrage) whose beacon lands
              within AA_R is shot down (outAirBlock, from triggerCallin). The red ring shows on the ground and the maps.
    'mortar'  Mortar Pit (Tithe) / Bile Mound (Brood): while you are MORT_MIN-MORT_MAX away and something has eyes on you (any
@@ -14,7 +14,7 @@
    Hooks: genWorld (genOutposts) in 03; objStart (outStart), objInteract (outInteract), updateObjectives (updateOutposts),
    drawObjectives (drawOutposts), objLights (outLights), objPoints (outPoints), mapMarks (09c)
    in 06b; explode (outBlast) and player bullets (outBullet) in 04-entities; triggerCallin (outAirBlock) in 05-callins;
-   drawOutAir in 09-render (after drawCodaAir); compass and edge markers (via objPoints), briefing (outBrief) and result rows (outRows) in
+   drawOutAir in 09-render (after drawCodaAir); map marks (via objPoints), briefing (outBrief) and result rows (outRows) in
    10-hud; endMission XP (outXp) in 06-mission. */
 const OUT_SEE = 560, AA_R = 650, MORT_MAX = 1000, MORT_MIN = 220, WATCH_R = 540, WATCH_HALF = 0.42, OUT_FUSE = 5;
 const OUT_HK = V25.on ? V25.KZ / V25.KY : 1; // flak heights are drawn as world y: what a unit of height is worth in the 2.5D view
@@ -96,12 +96,11 @@ function outStart(w) {
     const D = OUT_DEF[q.k];
     Object.assign(q, { found: false, done: false, dead: false, flash: 0, hp: D.hp, max: D.hp, charge: null, ph: Math.random() * TAU });
     if (q.k === 'aa') { q.rot = q.ang; q.fireT = 0; q.tgt = null; }
-    if (q.k === 'mortar') { q.cd = 3; q.kick = 0; q.aim = q.ang; q.warned = false; }
+    if (q.k === 'mortar') { q.cd = 3; q.kick = 0; q.aim = q.ang; }
     if (q.k === 'watch') {
       q.sweep = q.ang; q.meter = 0; q.lock = 0; q.cd = 0; q.off = false; q.unlocked = false; q.losT = 0; q.seen = false;
       q.con = { x: q.x + Math.cos(q.ang + Math.PI) * 46, y: q.y + Math.sin(q.ang + Math.PI) * 46 };
       q.code = ''; for (let i = 0; i < 5; i++) q.code += 'UDLR'[(Math.random() * 4) | 0];
-      q.head = outName(q).toUpperCase() + ' OVERRIDE';
     }
     if (q.k === 'fort') { q.open = false; q.openT = 0; q.walls = fortWalls(q); fortGuards(q); }
   }
@@ -133,11 +132,11 @@ function fortGuards(q) {
 function outLeft(w) { return (w.outposts || []).filter(q => !q.done).length; }
 function outFind(q, near) {
   if (q.found) return; q.found = true;
-  if (near) { msg('Enemy site: ' + outName(q), OUT_DEF[q.k].col); AU.play('sitefound'); }
+  if (near) AU.play('sitefound');
 }
-function outClear(q, text) {
+function outClear(q) {
   q.done = true; G.outDone = (G.outDone || 0) + 1; G.outXp = (G.outXp || 0) + (q.k === 'fort' ? 40 : 30);
-  msg(text, OUT_DEF[q.k].col); AU.play('sting');
+  AU.play('sting');
 }
 function outKill(q) {
   if (q.dead) return;
@@ -148,7 +147,7 @@ function outKill(q) {
   blastFx(q.x, q.y, 80); burst(q.x, q.y, 26, q.fac === 'bugs' ? '#ffb21e' : '#ffcf8a', 220, 0.8, 4); decal(q.x, q.y, 60, '', 4);
   addLight(q.x, q.y, 420, '255,190,120', 0.6, 1.2); AU.play('bigboom', 0, q.x, q.y); G.shake = Math.max(G.shake, 6);
   tb25Kill(q); // 2.5D (07s)
-  if (!q.done) { G.carried.c += 1; outClear(q, outName(q) + ' destroyed (+1 sample)'); }
+  if (!q.done) { G.carried.c += 1; outClear(q); }
 }
 /* the living AA site covering a point, or null */
 function outAAAt(x, y) {
@@ -168,7 +167,7 @@ function outAirBlock(b) {
     G.outFlak.push({ x: b.x + ca * o - sa * side, y: b.y + sa * o + ca * side, h: rand(170, 260) * OUT_HK, t: -rand(0, 0.7), max: 0.7, big: false });
   }
   G.outFlak.push({ x: b.x + ca * 60, y: b.y + sa * 60, h: 210 * OUT_HK, t: -0.42, max: 1.3, big: true, cx: b.x + ca * 380, cy: b.y + sa * 380 });
-  msg(b.c.name + ' shot down: ' + outName(q) + ' covers that area', '#ff6a4a'); AU.play('err');
+  msg('Flak shot the jet down', '#ff6a4a', 'warn'); AU.play('err');
   return true;
 }
 
@@ -186,7 +185,7 @@ function outInteract(p) {
       const a = Math.atan2(p.y - q.y, p.x - q.x), s = OUT_DEF[q.k].solid + 4;
       q.charge = { x: q.x + Math.cos(a) * s, y: q.y + Math.sin(a) * s, t: OUT_FUSE, q, beep: 0 };
       G.outCharges.push(q.charge); outFind(q);
-      msg('Charge set: ' + OUT_FUSE + ' s, get clear', '#ffd23c'); AU.play('armed', 0, q.x, q.y);
+      AU.play('armed', 0, q.x, q.y);
       return true;
     }
   }
@@ -198,7 +197,7 @@ function fortLoot(q, p) {
   p.nades = Math.max(p.nades, maxNades()); p.stims = Math.max(p.stims, maxStims());
   for (const wp of p.weapons) if (wp) wp.mags = Math.min(wp.def.maxMags, wp.mags + Math.ceil(wp.def.maxMags / 2));
   burst(q.x, q.y, 18, '#ffe08a', 140, 0.6, 3); AU.play('crateopen', 0, q.x, q.y); AU.play('pickup');
-  outClear(q, outName(q) + ' looted: +' + c + ' samples' + (q.big ? ', +1 rare' : '') + ', grenades, stims, ammo');
+  outClear(q);
 }
 
 /* ---------- per frame (from updateObjectives) ---------- */
@@ -282,7 +281,6 @@ function outMortar(q, dt, p, alive, dd) {
   const mx = q.x + Math.cos(q.aim) * 22, my = q.y + Math.sin(q.aim) * 22;
   if (q.fac === 'bugs') { if (!site25Spit(q)) burst(mx, my, 10, '#ffb21e', 120, 0.5, 3); AU.play('acid', 0, q.x, q.y); }
   else { if (!tb25Fire(q)) { G.booms.push({ x: mx, y: my, r: 26, t: 0, max: 0.22 }); burst(mx, my, 8, '#c8bca8', 120, 0.6, 3); addLight(mx, my, 200, '255,200,130', 0.2, 1); } AU.play('mortar', 0, q.x, q.y); }
-  if (!q.warned) { q.warned = true; msg(outName(q) + ' is shelling you: break line of sight or destroy it', OUT_DEF.mortar.col); }
 }
 function outBileHit(s) {
   const pl = G.player;
@@ -293,7 +291,7 @@ function outBileHit(s) {
 function outWatch(q, dt, p, alive, dd) {
   if (q.unlocked && !q.off) { // hacked: lights out
     q.off = true; q.lock = 0; q.meter = 0; if (G.termPanel && G.termPanel.t === q) G.termPanel = null;
-    G.carried.c += 1; outClear(q, outName(q) + ' shut down (+1 sample)'); return;
+    G.carried.c += 1; outClear(q); return;
   }
   if (G.termPanel && G.termPanel.t === q && (!alive || d2(p.x, p.y, q.con.x, q.con.y) > 90 * 90)) G.termPanel = null;
   const toP = Math.atan2(p.y - q.y, p.x - q.x);
@@ -314,7 +312,7 @@ function outWatch(q, dt, p, alive, dd) {
       q.cd = 30;
       const a = Math.atan2(q.y - p.y, q.x - p.x) + rand(-0.6, 0.6), bx = p.x + Math.cos(a) * 260, by = p.y + Math.sin(a) * 260;
       startBreach(bx, by, Math.round((8 + lvlScale(G.level) * 1.2) * G.diff.group));
-      msg(outName(q) + ' spotted you: reinforcements inbound', OUT_DEF.watch.col); AU.play('alarm', 0, q.x, q.y);
+      AU.play('alarm', 0, q.x, q.y);
       queryAliens(p.x, p.y, 520);
       for (let i = 0; i < nearN; i++) { const b = G.aliens[NEAR[i]]; if (b.hp > 0 && !b.tut && !b.colo) { b.aggro = true; b.spotted = true; b.alertT = 0.8; b.unseen = 0; } }
     } else AU.play('lockon', 0, q.x, q.y);
@@ -597,13 +595,13 @@ function drawOutAir(vis) {
       if (k < 0.25) { ctx.fillStyle = 'rgba(255,200,110,' + (1 - k * 4) + ')'; ctx.beginPath(); ctx.arc(f.x, f.y - f.h, r * 0.6, 0, TAU); ctx.fill(); }
     }
   }
-  // aiming a jet strike into flak cover: say so before the throw
+  // aiming a jet strike into flak cover: a cross over the spot before the throw
   const c = G.menu.ready, p = G.player;
   if (outAirKind(c) && !p.dead) {
     const a = aimPoint(throwRange(c)), q = outAAAt(a.x, a.y);
     if (q && q.found) {
-      ctx.textAlign = 'center'; ctx.font = '800 14px "Barlow Condensed", sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.7)';
-      const txt = 'FLAK COVER: THE JET WILL BE SHOT DOWN'; ctx.strokeText(txt, a.x, a.y - 36); ctx.fillStyle = Math.sin(t * 10) > 0 ? '#ff5a3a' : '#ffb0a0'; ctx.fillText(txt, a.x, a.y - 36);
+      const y = a.y + v25Flat(a.x, a.y), s = 15; ctx.beginPath(); ctx.moveTo(a.x - s, y - s); ctx.lineTo(a.x + s, y + s); ctx.moveTo(a.x + s, y - s); ctx.lineTo(a.x - s, y + s);
+      ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.stroke(); ctx.lineWidth = 5; ctx.strokeStyle = Math.sin(t * 10) > 0 ? '#ff5a3a' : '#ffb0a0'; ctx.stroke();
     }
   }
 }

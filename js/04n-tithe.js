@@ -196,7 +196,7 @@ function titheTick(dt) {
   }
   if (TACT.t - T.spotT < 0.5 && T.spotT >= 0) { // you can see that you are marked: a red light on you, a tone from the drone. Shoot it down and they lose you
     const p = G.player; T.beepT -= dt;
-    if (T.beepT <= 0) { T.beepT = 0.9; AU.play('lockon', 0, T.by.x, T.by.y); addLight(p.x, p.y, 95, '255,60,40', 0.6, 0.7); addLight(T.by.x, T.by.y, 60, '255,60,40', 0.6, 0.7); if (T.told !== G.world) { T.told = G.world; msg('A Lien is marking you · shoot it down', '#ff9a8a'); } }
+    if (T.beepT <= 0) { T.beepT = 0.9; AU.play('lockon', 0, T.by.x, T.by.y); addLight(p.x, p.y, 95, '255,60,40', 0.6, 0.7); addLight(T.by.x, T.by.y, 60, '255,60,40', 0.6, 0.7); }
   }
 }
 

@@ -5,7 +5,7 @@ const WALKER = {
   rockets: 12, salvo: 4, gap: 0.14, salvoCd: 1.5, blast: { r: 62, dmg: 220 }, impact: 450, // rocket pod: 3 salvos of 4, pen 4 blast / 5 direct
   doom: 1.8, // seconds from breach to blast
 };
-WALKER.label = 'OATHKEEPER'; WALKER.online = 'Oathkeeper online. RMB: rockets. E: climb out';
+WALKER.label = 'OATHKEEPER';
 /* other walkers and the rotary arm are WALKER with changed fields (05g-vehicles.js): wk.K. Extra fields: spin (s to full speed), guns(p, wk, dt) instead of
    walkerGuns, block(wk, dmg, quiet, sx, sy) = damage left for the hull, mul(wk) = speed, tick(wk, dt), top(wk) = arms of the top-down art, hud(wk) */
 function walkerK(wk) { return wk.K || WALKER; }
@@ -31,7 +31,7 @@ function walkerInteract(p) {
   let best = null, bd = (WALKER.r + 36) ** 2;
   for (const wk of G.walkers) if (wk.deploy <= 0 && walkerAlive(wk)) { const d = d2(p.x, p.y, wk.x, wk.y); if (d < bd) { bd = d; best = wk; } }
   if (!best) return false;
-  if (!reachableSeat(p.x,p.y,best)) { msg('Boarding blocked. Approach the walker from another side.'); return true; }
+  if (!reachableSeat(p.x,p.y,best)) { msg('Blocked. Try another side', '#ffb351', 'warn'); return true; }
   boardWalker(p, best);
   return true;
 }
@@ -39,7 +39,6 @@ function boardWalker(p, wk) {
   seatReset(p); p.mech = wk; wk.pilot = true; p.x = wk.x; p.y = wk.y; p.r = WALKER.r; p.vx = p.vy = 0;
   p.reloadT = 0; p.sprint = false; p.diveT = p.proneT = p.jumpT = 0; p.swing = 0;
   wk.vx = wk.vy = 0; wk.fireT = 0.3;
-  msg(walkerK(wk).online, '#4fc3ff');
   AU.play('mechboot');
   for (let i = 0; i < 6; i++) { const q = part(wk.x + rand(-14, 14), wk.y + rand(-14, 14), rand(-40, 40), rand(-40, 40), 0.8, 8, 'rgba(160,150,140,.35)', 0.92, 12); q.kind = 3; }
 }
@@ -73,21 +72,15 @@ function walkerHurt(wk, dmg, quiet, sx, sy) {
     if (sx != null) aimHurt(sx, sy, dmg);
   }
   if (!quiet && sx != null) { const a = Math.atan2(sy - wk.y, sx - wk.x); burst(wk.x + Math.cos(a) * WALKER.r, wk.y + Math.sin(a) * WALKER.r, 4, '#ffd27a', 110, 0.25, 2); }
-  if (wk.hp > 0 && wk.hp <= wk.maxHp * .55 && !wk.driveHit) {
-    wk.driveHit = true;
-    if (wk.pilot) msg('Leg actuator damaged · movement −15%', '#ffbd65');
-  }
-  if (wk.hp > 0 && wk.hp <= wk.maxHp * .3 && !wk.feedHit) {
-    wk.feedHit = true;
-    if (wk.pilot) msg(walkerK(wk).feedMsg || 'Feed damaged · slower cannon cycle', '#ffbd65');
-  }
-  if (!wk.lowWarn && wk.hp < wk.maxHp * 0.3 && wk.hp > 0) { wk.lowWarn = true; if (wk.pilot) { msg('Walker armour critical', '#ff9a3a'); AU.play('vwarn', 1); } }
+  if (wk.hp > 0 && wk.hp <= wk.maxHp * .55) wk.driveHit = true; // leg actuator: 15% slower
+  if (wk.hp > 0 && wk.hp <= wk.maxHp * .3) wk.feedHit = true; // cannon feed: slower cycle
+  if (!wk.lowWarn && wk.hp < wk.maxHp * 0.3 && wk.hp > 0) { wk.lowWarn = true; if (wk.pilot) AU.play('vwarn', 1); }
   if (wk.hp <= 0) walkerDown(wk);
 }
 function walkerDown(wk) {
   wk.hp = 0; wk.doom = WALKER.doom;
   if (G.player.mech === wk) exitWalker(G.player, true);
-  msg('Walker breached. Get clear!', '#ff5a3c'); AU.play('wbreach', 0, wk.x, wk.y);
+  msg('Get clear!', '#ff5a3c', 'danger'); AU.play('wbreach', 0, wk.x, wk.y);
 }
 function walkerBlast(x, y, r, dmg) { // explode() hook: parked walkers take blast damage like a soldier would
   if (!G.walkers) return;
@@ -143,7 +136,7 @@ function pilotWalker(p, dt) {
   if (moved > 0.3) walkerCrush(wk);
   (K.guns || walkerGuns)(p, wk, dt);
   if (K.rockets && wk.ammo <= 0 && wk.rockets <= 0 && wk.salvoN <= 0 && !wk.dry) {
-    wk.dry = true; if (exitWalker(p, false)) msg('Walker dry. Climbing out', '#9fb6c8');
+    wk.dry = true; exitWalker(p, false);
   }
   return true;
 }
@@ -195,7 +188,7 @@ function walkerGuns(p, wk, dt) {
   if (K.spin) wk.spin = clamp((wk.spin || 0) + (trig && wk.ammo > 0 ? dt : -dt) / K.spin, 0, 1); // rotary arm: runs up before the first round
   if (trig && wk.fireT <= 0 && (!K.spin || wk.spin >= 1 || wk.ammo <= 0)) {
     if (wk.ammo > 0) {
-      wk.ammo--; if (wk.ammo === (K.lowN || 20)) msg('Walker · ' + wk.ammo + ' rounds left', '#ffb351'); wk.fireT = (K.spin ? Math.max(wk.fireT, -dt) : 0) + K.rate * (wk.feedHit ? 1.25 : 1); wk.recC = 1;
+      wk.ammo--; wk.fireT = (K.spin ? Math.max(wk.fireT, -dt) : 0) + K.rate * (wk.feedHit ? 1.25 : 1); wk.recC = 1;
       const m = at(58, -24), a = aimFrom(m, 700, K.spread || 0.03);
       const b = fireBullet(m.x, m.y, a, 1150, K.dmg, 0, K.range / 1150, null, '#ffd27a');
       if (b) { b.pen = K.pen || 3; b.pb = 40; }
@@ -214,7 +207,7 @@ function walkerGuns(p, wk, dt) {
     else if (!wk.dryT || G.t > wk.dryT) { wk.dryT = G.t + 1; AU.play('empty'); }
   }
   if (wk.salvoN > 0 && (wk.salvoT -= dt) <= 0) {
-    wk.salvoT = WALKER.gap; wk.salvoN--; wk.rockets--; if (wk.rockets === 0) msg('Walker · rockets empty', '#ffb351'); wk.tube = (wk.tube + 1) % 4; wk.recR = 1;
+    wk.salvoT = WALKER.gap; wk.salvoN--; wk.rockets--; wk.tube = (wk.tube + 1) % 4; wk.recR = 1;
     const m = at(28, wk.tube % 2 ? 30 : 20), a = aimFrom(m, 650, 0.06);
     const b = fireBullet(m.x, m.y, a, 640, 0, 0, 1.05, WALKER.blast, '#ff8a3a');
     armAt(b, m.x, m.y, WALKER.blast.r + 40, 650); // the salvo bursts round the crosshair (04-entities)

@@ -103,11 +103,8 @@ function updateZoom(dt) {
 /* minimap: drawn by 09c-maps.js, which also sizes its canvas */
 const mini = $('mini'), mctx = mini.getContext('2d');
 let miniT = 0, HUD_DPR = 0;
-function hudDpr() { // the compass canvas is drawn at device resolution so its text stays sharp
-  const d = Math.min(3, Math.min(2, window.devicePixelRatio || 1) * Math.max(1, hudK())); // and at the HUD size (10a-scale)
-  if (d === HUD_DPR) return;
-  HUD_DPR = d;
-  try { compassCv.width = Math.round(420 * d); compassCv.height = Math.round(46 * d); } catch (e) { /* compass not created yet */ }
+function hudDpr() { // the minimap is drawn at device resolution (mapSize, 09c-maps)
+  HUD_DPR = Math.min(3, Math.min(2, window.devicePixelRatio || 1) * Math.max(1, hudK())); // and at the HUD size (10a-scale)
 }
 /* ---------- world ---------- */
 const TRACE = [];
@@ -453,8 +450,7 @@ function draw(dt) {
   drawIntro(dt);
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
   if (G.state === 'play') {
-    if (p.dead) COMBAT.recap(p);
-    else if (!bossShowCine()) { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); gearRun('screen', p); trainMarks() || drawMarkers(); drawCrosshair(); if (window.__tactDebug) tactDraw(); }
+    if (!p.dead && !bossShowCine()) { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawBugAlerts(); drawStealthMarkers(); drawPings(); drawLockOn(); gearRun('screen', p); trainMarks() || drawMarkers(); drawCrosshair(); if (window.__tactDebug) tactDraw(); }
     if (!bossShowCine()) drawTacticalMap(dt);
   }
   WL.n = 0; // world labels nobody drew this frame (09c-markers)
@@ -764,7 +760,7 @@ function drawPlayerMarks(p, w) {
   // beacon throw preview
   if (CM.ready) {
     const t = beaconTarget(CM.ready), ty = t.y + v25Flat(t.x, t.y);
-    if (!t.reason && drawFootprint(CM.ready, t.x, t.y, t.ang, 0.8, true)) { ctx.fillStyle = 'rgba(255,90,60,' + (0.6 + 0.4 * Math.sin(G.t * 14)) + ')'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y + v25Flat(p.x, p.y) - 34); }
+    if (!t.reason) drawFootprint(CM.ready, t.x, t.y, t.ang, 0.8, true);
     ctx.strokeStyle = t.reason ? '#ff6847' : CM.ready.tint; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
     thrBeaconPath(THR_B, t); ctx.stroke(); ctx.setLineDash([]); // the real flight (04n-throw)
     ctx.fillStyle = 'rgba(' + catRgb(CM.ready) + ',.2)'; ctx.beginPath(); ctx.arc(t.x, ty, 18, 0, TAU); ctx.fill(); ctx.stroke(); // landing circle
@@ -776,7 +772,7 @@ function drawPlayerMarks(p, w) {
 function drawBeacon(b) {
   const rgb = catRgb(b.c), gy = b.y + v25Flat(b.x, b.y); // where the ground under it is on screen
   if (b.landed) {
-    if (drawFootprint(b.c, b.x, b.y, b.ang, 1) && Math.sin(G.t * 14) > -0.3) { const p = G.player; ctx.fillStyle = '#ff5a3c'; ctx.font = '700 ' + (13 / SCALE * BASE_SCALE) + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DANGER CLOSE', p.x, p.y + v25Flat(p.x, p.y) - 34); }
+    drawFootprint(b.c, b.x, b.y, b.ang, 1);
     if (!g25On()) drawBeam(b.x, gy, rgb, 1);
     const prog = b.delay > 0 ? clamp(1 - b.timer / b.delay, 0, 1) : 1;
     ctx.strokeStyle = 'rgba(' + rgb + ',.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, gy, 16, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke();

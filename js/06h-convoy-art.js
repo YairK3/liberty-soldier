@@ -204,25 +204,13 @@ function cvLights(w, L, E) {
     if (C.st === 'done') for (const o of [0, Math.PI]) { const a = t * 0.55 + o; for (const r of [170, 330, 500]) L(T.x + Math.cos(a) * r, T.y + Math.sin(a) * r, 80 + r * 0.24, '170,230,255', 0.4); }
   }
 }
-/* labels in screen space: name and state, the one key that helps here, what is coming */
+/* screen space: the hauler's armour or its fire, the blast of a set charge, the key that helps here. What to do stands in the objective row */
 function cvMarks(w) {
-  const C = w.convoy, p = G.player, t = G.t; if (!C.T) return; const at = (o, h) => [w2sx(o.x), V25.on ? w2sy(o.y, groundZ(o.x, o.y) + h) : w2sy(o.y, 0) - h * DK.LZ * SCALE]; ctx.save();
-  if (C.st === 'done') { ctx.restore(); return; }
-  const u = cvUse(C, p), J = C.job;
-  if (cvNear(C, p, 620)) {
-    const [x, y0] = at(C, V25.on ? 96 : 110), y = clamp(y0, 130, VH - 120), hot = C.burn > 0, txt = C.st === 'idle' ? 'HAULER' : C.st === 'dock' ? 'DOCKED' : hot ? 'ON FIRE ' + Math.ceil(C.burn) : { far: 'WAITING FOR YOU', block: 'ROADBLOCK', part: (cvNext(C) || C).fit > 0 ? 'FITTING THE WHEEL ' + Math.ceil(cvNext(C).fit) : 'TRACK BROKEN', ambush: 'UNDER ATTACK', gate: 'TOLL GATE', leak: 'FUEL LEAK' }[C.why] || (C.hp < C.max * 0.35 ? 'NEEDS REPAIR' : 'HAULER');
-    if (txt !== 'HAULER') /* the marker already names it (objPoints) */ dkText(txt, x, y, hot ? 23 : 18, hot || C.why ? (Math.sin(t * 8) > 0 ? '#ff7a4a' : '#ffd0b0') : '#ffe2a0'); if (C.st === 'roll') dkBar(x, y + 7, 92, hot ? C.burn / C.burnMax : C.hp / C.max, hot || C.hp < C.max * 0.35 ? '#ff4a2a' : '#ffb21e');
-  }
-  for (const q of C.stops) {
-    if (q.done || C.st !== 'roll') continue;
-    if (q.k === 'block' && (q.seen || q.here)) { const b = cvBlockAt(C, q); if (cvNear(b, p, 520)) { const [x, y] = at(b, 58); if (q.armed) dkText(Math.max(0, q.armed).toFixed(1), x, y, 26, '#ff5a3c', 900); else if (!(u && u.q === q)) dkText('BLOW IT UP', x, y, 16, '#ffb070'); if (q.armed) { const [gx, gy] = at(b, 0); ctx.strokeStyle = 'rgba(255,90,50,.8)'; ctx.lineWidth = 2.5; ctx.beginPath(); groundArc(ctx, gx, gy, 105 * SCALE, 0, TAU); ctx.stroke(); } } }
-    if (q.k === 'ambush' && q.foes && !q.sprung && cvNear(q, p, 620)) { const [x, y] = at(q, 26); dkText('MINES · ' + q.left + ' ENEMIES IN WAIT', x, y, 15, '#ffb070'); }
-    if (q.k === 'gate' && q.seen && cvNear(q.con, p, 620) && !(u && u.q === q)) { const [x, y] = at(q.con, 60); dkText('GATE CONSOLE', x, y, 15, '#ffb070'); }
-    if (q.part && !q.part.carried && cvNear(q.part, p, 520)) { const [x, y] = at(q.part, 34); dkText('SPARE WHEEL', x, y, 16, '#ffd23c'); }
-  }
-  if (J) { const [x, y] = at(p, 66), f = J.k === 'fix' ? C.hp / C.max : J.t / J.T; dkText(CV_JOB[J.k][1], x, y - 5, 15, '#ffd23c'); dkBar(x, y, 88, f, '#ffd23c'); }
-  else if (u) { const [x, y] = at(p, 66); dkText(usePrompt() + ' ' + u.label, x, y - 4, 18, '#ffd23c'); }
-  else if (C.cart && C.cart.near && C.st === 'roll') { const [x, y] = at(C.cart, 62); dkText(usePrompt() + ' MAN THE GUN', x, y, 16, '#ffd23c'); }
-  if (C.st === 'roll' && C.why === 'far' && !p.dead && p.dropT <= 0) { const [x, y] = at(p, 86); if (Math.sin(t * 5) > -0.4) dkText('TOO FAR FROM THE HAULER', x, y, 15, '#ffb070'); }
+  const C = w.convoy, p = G.player; if (!C.T || C.st === 'done') return; const at = (o, h) => [w2sx(o.x), V25.on ? w2sy(o.y, groundZ(o.x, o.y) + h) : w2sy(o.y, 0) - h * DK.LZ * SCALE]; ctx.save();
+  const u = cvUse(C, p), J = C.job, hot = C.burn > 0;
+  if (C.st === 'roll' && (hot || C.hp < C.max * 0.98) && cvNear(C, p, 620)) { const [x, y] = at(C, V25.on ? 96 : 110); dkBar(x, clamp(y, 130, VH - 120) + 7, 92, hot ? C.burn / C.burnMax : C.hp / C.max, hot || C.hp < C.max * 0.35 ? '#ff4a2a' : '#ffb21e'); }
+  for (const q of C.stops) if (q.k === 'block' && !q.done && q.armed > 0) { const b = cvBlockAt(C, q); if (cvNear(b, p, 520)) { const [gx, gy] = at(b, 0); ctx.strokeStyle = 'rgba(255,90,50,.8)'; ctx.lineWidth = 2.5; ctx.beginPath(); groundArc(ctx, gx, gy, 105 * SCALE, 0, TAU); ctx.stroke(); } }
+  if (J) { const [x, y] = at(p, 66); dkBar(x, y, 88, J.k === 'fix' ? C.hp / C.max : J.t / J.T, '#ffd23c'); }
+  else if (u) { const [x, y] = at(p, 66); dkText(usePrompt(), x, y - 4, 18, '#ffd23c'); } // the gun on the cart has its own prompt
   ctx.restore();
 }

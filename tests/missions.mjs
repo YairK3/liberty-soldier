@@ -30,7 +30,7 @@ try {
     let w=loadMap(1), p=G.player, t=w.terminals[0];
     moveToPoint(t); updateMission(STEP); enterCode(t); updateMission(STEP);
     const progress=t.progress; moveToPoint(w.start); updateMission(STEP);
-    checkpoint(t.progress===progress && !G.termPanel && mainCards((...x)=>x.join(' '),()=> '').includes('PAUSED'),'uplink pauses');
+    checkpoint(t.progress===progress && !G.termPanel && mainCards((...x)=>x.join(' '),()=> '').includes('RETURN TO THE UPLINK'),'uplink pauses');
     moveToPoint(t); updateMission(STEP); checkpoint(t.progress>progress,'uplink resumes');
     w=loadMap(8); p=G.player;
     const cell=w.cells[0]; moveToPoint(cell); updateObjectives(STEP);

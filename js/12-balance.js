@@ -70,5 +70,5 @@ function drawReconTrack(t,x,y) {
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(sx,sy);ctx.stroke();ctx.setLineDash([]);
   ctx.save();ctx.translate(sx,sy);ctx.rotate(Math.atan2(sy-y,sx-x));ctx.beginPath();
   ctx.moveTo(-9,-6);ctx.lineTo(1,0);ctx.lineTo(-9,6);ctx.stroke();ctx.restore();
-  fieldLabel('PATROL  ×'+q.count,sx,sy+18,'#95ffed');ctx.restore();
+  ctx.restore();
 }

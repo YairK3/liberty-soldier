@@ -17,11 +17,11 @@ const GPK = {
 };
 Object.assign(PACKS, {
   cloakpack: { name: 'Mantle Cloak', short: 'CLOAK', col: '#3c3950', use: gpkCloakUse, tick: gpkCloakTick, draw: gpkDrawCloak, drop: gpkDrop, drop25: ['gpk-drop', 0],
-    txt: k => k.on ? '<b>CLOAKED</b> ' + k.left.toFixed(1) : gpkCloakReady(k) ? '<kbd>X</kbd> CLOAK' + (k.left < gpkCloakMax() - 0.05 ? ' ' + Math.round(k.left / gpkCloakMax() * 100) + '%' : '') : '<u>' + Math.round((k.left || 0) / gpkCloakMax() * 100) + '%</u>' },
+    txt: k => pnBar(k.left == null ? 1 : k.left / gpkCloakMax(), k.on || gpkCloakReady(k) ? '' : 'wait') },
   rackpack: { name: 'Hornet Rack', short: 'RACK', charges: 4, col: '#4f5a3c', use: gpkRackUse, tick: gpkRackTick, draw: gpkDrawRack, drop: gpkDrop, drop25: ['gpk-drop', 1],
-    txt: k => k.charges > 0 ? '<kbd>X</kbd> RACK ' + k.charges * 2 : '<u>RACK 0</u>' },
+    txt: k => k.charges * 2 },
   hoverpack: { name: 'Heron Wing', short: 'WING', col: '#8d979b', use: gpkHoverUse, tick: gpkHoverTick, draw: gpkDrawWing, drop: gpkDrop, drop25: ['gpk-drop', 2],
-    txt: k => { const f = Math.round((k.fuel == null ? 1 : k.fuel / gpkFuelMax()) * 100); return k.on || k.fuel == null || k.fuel >= GPK.hover.min ? '<kbd>X</kbd> HOLD ' + f + '%' : '<u>FUEL ' + f + '%</u>'; } },
+    txt: k => pnBar(k.fuel == null ? 1 : k.fuel / gpkFuelMax(), k.on || k.fuel == null || k.fuel >= GPK.hover.min ? '' : 'wait') },
 });
 gearCallins([
   { id: 'cloakpack', name: 'Mantle Cloak', code: 'DUDLR', cd: 120, delay: 1.5, kind: 'pod', pod: 'cloakpack', icon: 'cloakpack', cat: 'pack', tint: '#4fc3ff', desc: 'X: nearly invisible for 6 s. Hunters lose you. Attacking ends it, and the first hit is an ambush.' },
@@ -44,7 +44,7 @@ function gpkCloakUse(p, k) {
   if (k.on) { gpkCloakEnd(p, k); return; }
   if (gpkSeat(p)) return;
   if (k.left == null) k.left = gpkCloakMax();
-  if (!gpkCloakReady(k)) { AU.play('err'); msg('Cloak recharging', '#b9a4ff'); return; }
+  if (!gpkCloakReady(k)) { AU.play('err'); return; }
   k.on = true; k.vid = ++GPK.vid; k.x = p.x; k.y = p.y; gpkCloakWatch(p, k);
   AU.play('blink', 0, p.x, p.y); burst(p.x, p.y, 10, '#a88cff', 110, 0.4, 2); addLight(p.x, p.y, 130, '150,110,255', 0.2, 0.8);
 }
@@ -65,7 +65,7 @@ function gpkCloakTick(p, k, dt) {
   if (gpkSeat(p) || p.ragT > 0) { gpkCloakEnd(p, k); return; }
   gpkCloakWatch(p, k);
   k.left -= dt * (p.sprint ? C.sprint : 1);
-  if (k.left <= 0) { k.left = 0; gpkCloakEnd(p, k); msg('Cloak spent', '#b9a4ff'); return; }
+  if (k.left <= 0) { k.left = 0; gpkCloakEnd(p, k); return; }
   gpkCloakBlind(p, k, dt);
   if (Math.random() < dt * 7) part(p.x + rand(-9, 9), p.y + rand(-14, 6), rand(-8, 8), rand(-26, -8), 0.45, 1.5, '#a88cff', 0.95);
 }
@@ -105,14 +105,13 @@ function gpkRackPick(p, out) {
 }
 function gpkRackUse(p, k) {
   if (gpkSeat(p) || k.cd > 0) return;
-  if (k.charges <= 0) { msg('Hornet Rack empty: call a Resupply', '#ff9a3a'); AU.play('err'); return; }
+  if (k.charges <= 0) { AU.play('err'); return; }
   const T = gpkRackPick(p, []);
-  if (!T.length) { msg('No target near the cursor', '#ff9a3a'); AU.play('err'); return; }
+  if (!T.length) { msg('No target', '#ff9a3a', 'warn'); AU.play('err'); return; }
   k.charges--; k.cd = GPK.rack.cd;
   gpkMissile(p, T[0], -1); const t2 = T[1] || T[0];
   ARS.later.push({ t: 0.12, fn: () => { if (!p.dead) gpkMissile(p, t2, 1); } });
   recordNoise(GPK.rack.noise * (hasModule('scramblers', 3) ? 0.7 : 1), p);
-  if (!k.charges) msg('Hornet Rack: last missiles away', '#ff9a3a');
 }
 function gpkMissile(p, tgt, side) {
   const R = GPK.rack, ca = Math.cos(p.ang), sa = Math.sin(p.ang), x = p.x - sa * side * 12 + ca * 6, y = p.y + ca * side * 12 + sa * 6;
@@ -141,7 +140,7 @@ function gpkTall(a) {
 function gpkHoverUse(p, k) {
   const H = GPK.hover; if (gpkSeat(p)) return;
   if (k.fuel == null) k.fuel = gpkFuelMax();
-  if (k.fuel < H.min) { AU.play('err'); msg('Heron Wing: refuelling', '#ff9a3a'); return; }
+  if (k.fuel < H.min) { AU.play('err'); return; }
   const g = G.world.h25 ? h25At(p.x, p.y) : 0;
   k.on = true; k.out = false; k.seen = G.time; k.z = G.world.h25 ? p.z || 0 : 0; k.az = g + k.z; k.g0 = g; k.dt = 0; p.diveT = p.proneT = 0; p.over25 = false; p.vz = 0; p.jz = null;
   AU.play('jump'); gpkDust(p, 10); addLight(p.x, p.y, 160, '110,220,255', 0.2, 1);
@@ -200,7 +199,7 @@ function gpkHoverLand(p, k) {
 /* C or Ctrl in the air: cuts the wing and dives down. V needs the ground */
 gearOn('key', code => {
   const p = G.player, k = gpkHover(p); if (!k || p.dead) return false;
-  if (code === 'KeyV') { AU.play('err'); msg('Land to use melee'); return true; }
+  if (code === 'KeyV') { AU.play('err'); return true; }
   if (code !== 'KeyC' && code !== 'ControlLeft' && code !== 'ControlRight') return false;
   if (p.stam < 0.25) return true;
   k.on = k.out = false; k.wait = GPK.hover.wait; p.jumpT = 0;

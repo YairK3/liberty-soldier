@@ -24,14 +24,11 @@ function injure(limb, chance) {
   if (p.inj[limb]) return false;
   p.inj[limb] = true; p.injT = 0.6; G.injN = (G.injN || 0) + 1;
   AU.play('injury');
-  G.barkCD = 0; bark(limb === 'leg' ? 'leg' : 'arm'); // always say it, even right after another bark
-  if (!G.injTold) { G.injTold = true; msg((limb === 'leg' ? 'Leg' : 'Arm') + ' injured. A stim fixes it.', '#ff8a6a'); }
   return true;
 }
 function startBleed(dealt) {
   const p = G.player;
   if (dealt < 28 || Math.random() >= 0.35 * injScale()) return;
-  if (!(p.bleed > 0)) msg('Bleeding. Stim it.', '#ff6b5a');
   p.bleed = INJ.bleedT;
 }
 /* a hit that took `dealt` HP: roll the limbs. kind: 'heavy' (brute/charger/titan melee), 'front', 'blast' (near = at your feet), 'bile' */
@@ -65,7 +62,7 @@ function updateInjury(p, dt) {
   if (p.ragLand && p.ragT <= 0) { p.ragLand = 0; injure('leg', 0.3 * injScale()); } // landed hard after being flung
 }
 /* the stim: cures every injury and stops bleeding */
-function injStim(p) { if (p.inj && (p.inj.leg || p.inj.arm)) msg('Patched up.', '#7dff8a'); injClear(p); }
+function injStim(p) { injClear(p); }
 function injNeedsStim(p) { return !!(p.bleed > 0 || (p.inj && (p.inj.leg || p.inj.arm))); }
 /* HUD doll classes for #doll */
 function injDollCls(p) {

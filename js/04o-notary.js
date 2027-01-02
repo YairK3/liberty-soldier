@@ -10,7 +10,7 @@ const NT = {
   LIFE: 40, OPEN: 0.8, AIM: 0.5, REST: 2.3, TURN: 1.5, SHUT: 0.9, // a Writ: seconds of life, unfolding, aim warning, pause; turn rate; how fast it dies with its Notary
   HEAL: 12, WELD: 420, CLEAR: 210,       // welding: HP a second, how far it goes for it, how far the soldier has to be from the patient
   FLEE: 180, FLAME: 50, WIND: 0.4, BURN: 0.45, // torch: reach past its body, warning, length
-  writs: [], scan: 0, said: -99, q: { x: 0, y: 0, z: 0 },
+  writs: [], scan: 0, q: { x: 0, y: 0, z: 0 },
 };
 const ntBusy = a => a.state === 1 || a.state === 3 || a.state === 4;
 function ntStop(a, wait) { a.state = 0; a.spot = a.job = null; a.plantT = Math.max(a.plantT || 0, wait); }
@@ -84,7 +84,7 @@ function ntSpark(x, y, z, n) { // bright drops from the hammer or the arc: heigh
 special('notary', { name: 'Notary', r: 14, hp: 150, speed: 84, dmg: 9, atk: 1.6, color: '#7c858e', dark: '#262b31', keep: 430, reach: 520, armor: 0, mach: 1 }, {
   fac: 'tithe', ready: true, max: 2, weight: L => Math.min(7, 3 + L * 0.4), tex: ['nt-'],
   init(a) { a.plantT = rand(1.2, 2.6); a.spot = a.job = a.ally = null; a.thinkT = Math.random() * 0.4; },
-  start() { NT.writs.length = 0; NT.scan = 0; NT.said = -99; },
+  start() { NT.writs.length = 0; NT.scan = 0; },
   step(a, dt, p, dx, dy, dist, pAlive, searching) {
     const st = a.state, ux = dx / dist, uy = dy / dist; let spd = a.d.speed * G.diff.speed; FLY.x = FLY.y = 0; a.stT -= dt; a.fireT = 0;
     if (st && a.stag > 0 && st !== 4) { if (st === 1) { AU.play('stagger', 0, a.x, a.y); ntStop(a, NT.FAIL); } else if (st === 3) ntStop(a, 1); } // knocked off its work
@@ -124,7 +124,7 @@ special('notary', { name: 'Notary', r: 14, hp: 150, speed: 84, dmg: 9, atk: 1.6,
     const t = o ? Math.atan2(o.y - a.y, o.x - a.x) : (a.state === 5 || a.state === 6) && sp > 200 ? Math.atan2(a.vy, a.vx) : Math.atan2(dy, dx), r = a.state === 4 && a.stT < NT.BURN ? 0.9 : 5;
     const d = angDiff(a.ang, t); a.ang += clamp(d, -r * dt, r * dt);
   },
-  die(a) { let n = 0; for (const o of NT.writs) if (o.own === a && o.hp > 0 && !o.off) { o.off = rand(0.45, NT.SHUT); n++; } if (n) { msg(n > 1 ? 'Notary down · Writs shut off' : 'Notary down · Writ shut off', '#9fd8ff'); } a.spot = a.job = null; },
+  die(a) { for (const o of NT.writs) if (o.own === a && o.hp > 0 && !o.off) o.off = rand(0.45, NT.SHUT); a.spot = a.job = null; },
   tick(dt) { // also when it is stunned, thrown or searching: the step hook doesn't run then
     const p = G.player, ok = !p.dead && p.dropT <= 0 && !G.tut; NT.scan -= dt; let free = NT.scan <= 0;
     for (const a of G.aliens) {
@@ -143,7 +143,7 @@ function ntArc(a, o) { const q = NT.q, an = Math.atan2(a.y - o.y, a.x - o.x) + M
 function ntPlant(a, s) {
   const w = spawnAlien('writ', s.x, s.y, true, true); if (!w) return null;
   w.x = w.ax = s.x; w.y = w.ay = s.y; w.ang = w.home = s.ang; w.own = a; w.emerge = 0; w.state = 1; w.stT = NT.OPEN; w.life = NT.LIFE; w.off = 0; w.beam = 0; w.beamT = 0; NT.writs.push(w);
-  AU.play('deploy', 0, s.x, s.y); const p = G.player; if (G.t - NT.said > 8 && d2(s.x, s.y, p.x, p.y) < 900 * 900) { NT.said = G.t; msg('Writ planted', '#ff5a48'); }
+  AU.play('deploy', 0, s.x, s.y);
   return w;
 }
 /* it runs out, or its Notary is gone: slumps where it stands. Not a kill */

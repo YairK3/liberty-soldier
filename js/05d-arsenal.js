@@ -69,7 +69,7 @@ function pavBlock(p, dmg, quiet, sx, sy) {
     for (let i = 0; i < 5; i++) part(hx, hy, Math.cos(a + rand(-1, 1)) * rand(80, 200), Math.sin(a + rand(-1, 1)) * rand(80, 200), 0.25, 1.8, '#fff2b0', 0.85);
     AU.play('pavise'); G.shake = Math.max(G.shake, 2);
   }
-  if (k.sh <= 0) { msg('Pavise buckled!', '#4fc3ff'); AU.play('pavbreak'); }
+  if (k.sh <= 0) AU.play('pavbreak');
   return dmg - ab;
 }
 
@@ -113,7 +113,7 @@ function lockFire(p, w, d, dt, held) {
     G.noise = Math.max(G.noise || 0, 520 * (hasModule('scramblers', 3) ? 0.7 : 1));
     if (w.ammo === 0 && w.mags > 0) startReload();
   } else if (w.mags > 0) startReload();
-  else { AU.play('empty'); gunDry(); p.fireT = 0.3; const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(pw.ammo + pw.mags > 0 ? 0 : 2); }
+  else { AU.play('empty'); gunDry(); p.fireT = 0.3; const pw = p.weapons[0]; swapWeapon(pw.ammo + pw.mags > 0 ? 0 : 2); }
 }
 function launchMissile(p, d, tgt) {
   const mx = p.x + Math.cos(p.ang) * 20, my = p.y + Math.sin(p.ang) * 20, blast = { r: d.blast.r, dmg: d.blast.dmg };
@@ -151,7 +151,7 @@ function arsTrigger(b) {
       const u = i * 60 + rand(-12, 12), v = j * 65 + rand(-15, 15);
       G.strikes.push({ x: x + ca * u - sa * v, y: y + sa * u + ca * v, r: 75, dmg: 300, t: 0.5 + i * 0.9 + rand(0, 0.25), warn: true });
     }
-    msg('Creeping barrage incoming!', '#ff8a6a'); AU.play('creep', 0, x, y);
+    AU.play('creep', 0, x, y);
   } else if (c.kind === 'veil') {
     const k = tgtMul();
     crossLine(b, 5, 420 * k, (px, py, i) => ARS.later.push({ t: 0.15 + i * 0.09, fn: () => {
@@ -241,7 +241,7 @@ function updateArsenal(dt) {
     const t = ARS.towers[i], D = TOWER_DEF[t.kind];
     t.life -= dt; t.zapT = Math.max(0, t.zapT - dt);
     if (t.deploy > 0) { t.deploy -= dt; continue; }
-    if (t.life <= 0) { G.blastSrc = 'your arc tower'; explode(t.x, t.y, 40, 60, false, true); G.blastSrc = null; msg('Stormrod offline', '#9fb6c8'); ARS.towers.splice(i, 1); continue; }
+    if (t.life <= 0) { G.blastSrc = 'your arc tower'; explode(t.x, t.y, 40, 60, false, true); G.blastSrc = null; ARS.towers.splice(i, 1); continue; }
     if (!t.warned && t.life < 5) { t.warned = true; AU.play('turretlow', 1, t.x, t.y); }
     if (Math.random() < dt * 6) part(t.x + rand(-4, 4), t.y - 26 + rand(-4, 4), rand(-40, 40), rand(-40, 40), 0.15, 1.5, '#cff4ff', 0.85);
     t.fireT -= dt;
@@ -302,8 +302,6 @@ function drawLockOn() {
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(0, 0, R * 0.6, 0, TAU); ctx.stroke();
   ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(0, 0, R * 0.6, -Math.PI / 2, -Math.PI / 2 + TAU * L.k); ctx.stroke();
   ctx.restore();
-  ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.fillStyle = col;
-  const txt = on ? 'LOCKED' : 'LOCKING'; ctx.strokeText(txt, x, y - R * s - 8); ctx.fillText(txt, x, y - R * s - 8);
 }
 /* drawPlayer (local frame, facing +x): the Kestrel's tube and seeker head */
 function drawLockGun(p, w, bx, long, gh) {
