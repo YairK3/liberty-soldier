@@ -1465,7 +1465,7 @@ try {
       // stat bars: finite numbers and fills, no row twice
       replaceSave({ tutDone: true }); o.rows = [];
       for (const id of Object.values(want).flat()) { const rs = wpyStats(id); if (!rs.length || new Set(rs.map(q => q.k)).size !== rs.length || rs.some(q => !q.n || !Number.isFinite(q.v) || !Number.isFinite(q.f))) o.rows.push(id + ' ' + J(rs)); }
-      const v = (id, k) => wpyStats(id).find(q => q.k === k).v;
+      const v = (id, k) => wpyStats(id).find(q => q.k === k).f; // the length of the bar
       o.armour = v('skein', 'spd') > v('oathline', 'spd') && v('oathline', 'spd') > v('anvil', 'spd') && v('skein', 'arm') < v('oathline', 'arm') && v('oathline', 'arm') < v('anvil', 'arm');
       replaceSave(JSON.parse(keep)); startMission(1); G.state = 'menu';
       return o;
@@ -1959,8 +1959,8 @@ try {
       o.pickable = pick.length > 20 && pick.every(c => !c.bonus && c.kind !== 'extract') && CALLINS.filter(c => c.bonus || c.kind === 'extract').every(c => !loPickable(c));
       o.cover = seen.length === pick.length && new Set(seen).size === seen.length && pick.every(c => seen.includes(c.id)) && !CALLINS.some(c => !loPickable(c) && seen.includes(c.id));
       o.round6 = ['kestrel', 'stormrod', 'lance', 'creep', 'veil', 'pavise', 'hmgnest', 'atnest', 'barrier', 'walker', 'rover'].every(id => seen.includes(id) && secs.filter(s => s.list.some(c => c.id === id)).length === 1);
-      o.families = loSection(CALLIN_BY_ID.strafe).k === 'falcon' && loSection(CALLIN_BY_ID.precision).k === 'orbital' && loSection(CALLIN_BY_ID.walker).k === 'vehicle' && loSection(CALLIN_BY_ID.rover).k === 'vehicle' &&
-        loSection(CALLIN_BY_ID.mg).k === 'weapon' && loSection(CALLIN_BY_ID.kestrel).k === 'weapon' && loSection(CALLIN_BY_ID.hmgnest).k === 'defense' && loSection(CALLIN_BY_ID.pavise).k === 'pack' && secs.every(s => s.list.length && s.name);
+      o.families = loSection(CALLIN_BY_ID.strafe).k === 'strike' && loSection(CALLIN_BY_ID.precision).k === 'strike' && loSection(CALLIN_BY_ID.walker).k === 'vehicle' && loSection(CALLIN_BY_ID.rover).k === 'vehicle' &&
+        loSection(CALLIN_BY_ID.mg).k === 'weapon' && loSection(CALLIN_BY_ID.kestrel).k === 'weapon' && loSection(CALLIN_BY_ID.hmgnest).k === 'defense' && loSection(CALLIN_BY_ID.pavise).k === 'gear' && secs.every(s => s.list.length && s.name);
       o.data = pick.every(c => { const st = loStats(c); return Number.isFinite(st.cd) && st.cd >= 0 && Number.isFinite(st.uses); }) && loStats(CALLIN_BY_ID.walker).uses === 2 && loStats(CALLIN_BY_ID.mg).uses === 0;
       // one pick: fill and move on, replace, remove from the active slot, swap, unequip from another slot while the active one is empty
       const a = loAssign(['strafe', null, null, null, null], 1, 'mg');
