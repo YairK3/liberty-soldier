@@ -19,7 +19,8 @@ try {
       ok(o.length === 1, id + ': ' + o.length + ' rows with the Heron ' + (s ? s.state : 'away')); if (!o.length) return;
       ok(t === t.toUpperCase() && t.split(' ').length <= 5 && !o[0][2], id + ': not an order: ' + t);
       const want = s && s.state === 'wait' ? (EX.phase === 'fix' ? 'PATCH THE ENGINES' : 'BOARD THE HERON') : id === 'flak' && exFlak().length ? 'DESTROY THE FLAK' : id === 'waveoff' && EX.phase === 'run' && d > 260 ? 'RUN TO THE NEW PAD' : id === 'burn' && EX.phase === 'run' ? 'RUN TO THE PAD' : G.extractT < 0 ? 'CALL THE HERON' : d > 260 ? 'GET TO THE PAD' : id === 'laststand' && t === 'MAN THE GUNS' && !EX.plan[0].sent ? t : 'HOLD THE PAD';
-      ok(t === want, id + ': the row says ' + t + ', not ' + want); if (/PAD$|GUNS$/.test(t) && G.extractT >= 0 && !(id === 'burn' && EX.phase === 'run' && EX.warn <= 0)) ok(/\d/.test(o[0][1]), id + ': no time on ' + t);
+      ok(t === want, id + ': the row says ' + t + ', not ' + want); if (/PAD$|GUNS$/.test(t) && G.extractT >= 0 && !(id === 'burn' && EX.phase === 'run')) ok(/\d/.test(o[0][1]), id + ': no time on ' + t);
+      if (id === 'burn' && EX.phase === 'run' && EX.warn > 0) ok(alertStrip().n === Math.ceil(EX.warn), 'burn: no seconds at the top');
     };
     const step = (sec, f, kill = true) => { for (let i = 0; i < sec * 20; i++) { const dt = 1 / 20; G.t += dt; if (f && f() === true) return true; if (kill && i % 10 === 0) calm(); buildAlienGrid(); updatePlayer(dt); updateAliens(dt); buildAlienGrid(); updateBullets(dt); updateCallins(dt); updateEffects(dt); updateMission(dt); if (G.result) return true; row(); } return false; };
     const at = (x, y) => { p().x = x; p().y = y; G.cam.x = x; G.cam.y = y; G.cam.z = groundZ(x, y); };

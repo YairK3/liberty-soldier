@@ -2040,7 +2040,7 @@ try {
       const t = w.terminals[0], at = () => rows().join('|'); o.row = at() === 'GO TO AN UPLINK0/3';
       t.inside = true; o.row = o.row && at() === 'OPEN THE UPLINK'; t.unlocked = true; t.progress = 0.4; o.row = o.row && at() === 'HOLD THE UPLINK40%'; const el = $('objectives').firstChild; t.progress = 0.5; o.keep = at() === 'HOLD THE UPLINK50%' && $('objectives').firstChild === el;
       t.inside = false; o.row = o.row && at() === 'RETURN TO THE UPLINK50%'; for (const q of w.terminals) q.done = true; o.nests = /^DESTROY NESTS0\//.test(at());
-      const n = w.nests[0]; p.x = n.x + 200; p.y = n.y; o.nests = o.nests && at() === 'GRENADE THE HOLES' + n.holes.length; o.marked = AL.cards.filter(c => / now\b/.test(c.cls)).length === 1;
+      const n = w.nests[0]; p.x = n.x + 200; p.y = n.y; o.nests = o.nests && at() === 'GRENADE THE HOLES0/' + n.holes.length; o.marked = AL.cards.filter(c => / now\b/.test(c.cls)).length === 1;
       p.x = w.start.x; p.y = w.start.y; __g.win(); o.ex = at() === 'GO TO EXTRACTION'; p.x = w.extract.x; p.y = w.extract.y; startExtraction(); G.msgs.length = 0; o.ex = o.ex && /^HOLD THE PAD$/.test(at()) && /^\d:\d\d$/.test(slot()); msg('Wave', '', 'warn'); o.ex = o.ex && /^Wave\d:\d\d$/.test(slot());
       // every mission opens with exactly one short order, and no card is a sentence
       o.bad = []; for (let l = 1; l <= 12; l++) { startMission(l); G.state = 'play'; G.intro = null; G.player.dropT = 0; updateHUD(0.2); const d = document.querySelectorAll('#objectives .oc'); if (d.length !== 1 || !AL.task || !words([AL.task])) o.bad.push(l + ' ' + (AL.task && AL.task.text)); for (const c of AL.cards) if (!words([c])) o.bad.push(l + ' ' + c.text); }
