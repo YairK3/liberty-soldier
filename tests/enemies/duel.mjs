@@ -64,7 +64,6 @@ const fight = ({ type, level, spots, sec, n }) => {
   } finally { if (G.world && H) G.world.h25 = H; Object.assign(window, { hurtPlayer: hurt, fireBullet: fire, lobBile: lob, damageAlien: kill }); }
 };
 try {
-  await page.evaluate(() => { GUIDE.end && GUIDE.end(); });
   console.log('per minute, flat -> heights (same spots). off = share of shots from outside the screen, no = shots that reach him from where he can\'t hit back, held = fired standing still across a cliff');
   for (const type of TYPES) {
     const all = { high: [], low: [] };

@@ -10,7 +10,7 @@ const fx = await game({ ...(root ? { root } : {}), freeze: true, seed: 47, viewp
 try {
   await fx.page.close(); const page = await fx.open('?dev&webgl&view=25d'); page.on('console', m => { if (m.type() !== 'log') console.log('  >', m.text().slice(0, 1500)); });
   console.log(await page.evaluate(async lv => {
-    window.__colossus = 'off'; SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; GUIDE.end(); hideScreen(); document.getElementById('diffPick')?.remove(); $('hud').classList.remove('hidden');
+    window.__colossus = 'off'; SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; hideScreen(); document.getElementById('diffPick')?.remove(); $('hud').classList.remove('hidden');
     startMission(lv); G.started = true; buildActive(); G.state = 'play'; G.tut = null; const w = G.world, p = G.player, t0 = performance.now();
     while (art25Waiting(w, 0.05) && performance.now() - t0 < 60000) await new Promise(r => setTimeout(r, 100));
     await paintLoadAll(paintBiomeOf(w), null, 60000); G.intro = null; p.dropT = 0; p.climbT = 0; $('hud').style.visibility = 'hidden'; G.hz = null;

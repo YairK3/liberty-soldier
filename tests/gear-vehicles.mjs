@@ -31,13 +31,13 @@ check(await page.evaluate(() => {
 
 console.log('the option picker');
 check(await page.evaluate(async () => {
-  const o = {}; SAVE.unlocked = START_UNLOCKED.concat('rover', 'walker'); SAVE.samples = { c: 8, r: 1 }; SAVE.vopt = {}; showStart(); setBriefTab('loadout'); LO.focus = 'walker'; LO.hover = null; loInfo(true);
-  const b = i => document.querySelector('[data-vopt="walker:' + i + '"]'); o.shown = !!b(1) && !!b(1).querySelector('.t-cost');
-  b(1).click(); o.bought = SAVE.samples.c === 0 && SAVE.samples.r === 0 && isUnlocked('vo_rotary') && SAVE.vopt.walker === 'vo_rotary' && b(1).getAttribute('aria-pressed') === 'true'; o.trait = loTraits(CALLIN_BY_ID.walker).some(t => /rotary/i.test(t));
+  const o = {}; SAVE.unlocked = START_UNLOCKED.concat('rover', 'walker'); SAVE.samples = { c: 8, r: 1 }; SAVE.vopt = {}; showStart(); setBriefTab('loadout'); LO.pick = 'walker'; LO.hover = null; loInfo(true);
+  const b = i => document.querySelector('[data-vopt="walker:' + i + '"]'); o.shown = !!b(1) && !!b(1).querySelector('.slo-price');
+  b(1).click(); o.bought = SAVE.samples.c === 0 && SAVE.samples.r === 0 && isUnlocked('vo_rotary') && SAVE.vopt.walker === 'vo_rotary' && b(1).getAttribute('aria-pressed') === 'true';
   b(0).click(); o.back = !SAVE.vopt.walker && vehPick('walker', WALKER) === WALKER; b(1).click(); o.free = SAVE.vopt.walker === 'vo_rotary' && SAVE.samples.c === 0;
-  LO.focus = 'rover'; loInfo(true); document.querySelector('[data-vopt="rover:1"]').click(); o.poor = !SAVE.vopt.rover && !isUnlocked('vo_launcher');
-  LO.focus = 'skiff'; loInfo(true); o.none = !document.querySelector('[data-vopt]'); return o;
-}), { shown: 'the walker shows its options with the price', bought: 'a click pays once and fits it', trait: 'traits follow the fitted gun', back: 'the old gun is one click away', free: 'an owned option costs nothing to refit', poor: 'too few samples buys nothing', none: 'other stratagems have no picker' });
+  LO.pick = 'rover'; loInfo(true); document.querySelector('[data-vopt="rover:1"]').click(); o.poor = !SAVE.vopt.rover && !isUnlocked('vo_launcher');
+  LO.pick = 'skiff'; loInfo(true); o.none = !document.querySelector('[data-vopt]'); return o;
+}), { shown: 'the walker shows its options with the price', bought: 'a click pays once and fits it', back: 'the old gun is one click away', free: 'an owned option costs nothing to refit', poor: 'too few samples buys nothing', none: 'other stratagems have no picker' });
 
 console.log('Kite Skiff');
 check(await page.evaluate(() => {

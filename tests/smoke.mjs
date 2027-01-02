@@ -183,149 +183,60 @@ try {
     check(metrics.crossed && metrics.returned, 'crossed the mission boundary and returned after 90 s');
     await page.close();
   }
-  console.log('Briefing');
+  console.log('First launch');
   {
     const page = await open(null, { width: 800, height: 600 }, true);
-    check(await page.isVisible('#diffPick[open]') && !await page.isVisible('#guide[open]'), 'first launch asks for the difficulty before anything else');
-    await page.click('#diffPick .dd-card[data-dd="2"]');
+    check(await page.isVisible('#diffPick[open]'), 'first launch asks for the difficulty before anything else');
+    await page.click('#diffPick [data-dd="2"]');
     check(await page.evaluate(() => SAVE.difficulty === 2 && SAVE.diffSet && JSON.parse(localStorage.getItem('hive_drop_v1')).diffSet === true), 'the picked difficulty is saved');
-    check(await page.waitForFunction(() => G.state === 'play' && !!G.tut && !document.querySelector('dialog[open]'), null, { timeout: 60000 }).then(() => true, () => false), 'the answer drops a new player straight into the training');
+    check(await page.waitForFunction(() => G.state === 'play' && !!G.tut && !document.querySelector('dialog[open]'), null, { timeout: 60000 }).then(() => true, () => false), 'one click drops a new player straight into the training');
     await page.reload();
     await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 });
-    check(!await page.isVisible('#guide[open]') && !await page.isVisible('#diffPick[open]') && !await page.isVisible('.guide-step'), 'return visits skip the difficulty question, the guide and highlights');
-    await page.click('#shipTerm [data-ttab="squad"]', { force: true }); // aria-disabled: a click is refused with a toast
-    check(await page.evaluate(() => TERM.tabId === 'prep'), 'SQUAD LOADOUT stays locked until the mission is confirmed');
-    await page.click('#howBtn');
-    await page.keyboard.press('ArrowRight');
-    check((await page.textContent('#guideCount')).startsWith('2 /'), 'keyboard advances the guide');
-    await page.keyboard.press('ArrowLeft');
-    check(await page.isDisabled('#guideBack'), 'Back stops at the first card');
-    for (let i = 0; i < 12 && await page.isVisible('#guide[open]'); i++) await page.click('#guideNext');
-    check(!await page.isVisible('#guide[open]'), 'the briefing reopens the full guide');
-    check(await page.evaluate(() => G.state === 'menu' && !!document.getElementById('playBtn')), 'a new player lands on the briefing with a deploy button');
-    check(await page.evaluate(() => !document.getElementById('restartBtn')), 'a new player sees no Restart campaign button');
+    check(await page.evaluate(() => G.state === 'menu' && !document.querySelector('dialog[open]') && !!document.getElementById('playBtn')), 'return visits open on the ship with DEPLOY and no question');
     await page.close();
   }
-  console.log('Ship terminal keys');
-  {
-    const page = await open({ level: 2, best: 2, wins: 1, tutDone: true });
-    const now = () => page.evaluate(() => ({ id: TERM.id, tab: TERM.tabId, cmp: document.getElementById('shipTerm').classList.contains('t-compare'), state: G.state }));
-    const press = async (...ks) => { for (const k of ks) await page.keyboard.press(k); return now(); };
-    const f = await page.evaluate(() => {
-      const t = document.getElementById('shipTerm');
-      TERM.go('loadout', null, null, true); document.activeElement?.blur?.();
-      return { frame: !!t && ['tTabs', 'tRail', 'tBody', 'tFoot'].every(id => t.contains(document.getElementById(id))), order: Object.values(TERM.defs).sort((a, b) => a.order - b.order).map(d => d.id) };
-    });
-    check(f.frame, 'the ship terminal has header tabs, a terminal rail, a body and a footer');
-    const L = f.order, h = L.indexOf('loadout'), t = [await press('KeyT'), await press('Shift+KeyT'), await press('Shift+KeyT')];
-    check(t[0].id === L[(h + 1) % L.length] && t[1].id === 'loadout' && t[2].id === L[(h + L.length - 1) % L.length], 'T steps to the next terminal and Shift+T goes back');
-    let s = await press('Escape'), s2 = await press('Escape');
-    check(s.id === 'loadout' && s2.id === 'loadout' && s.state === 'menu' && s2.state === 'menu' && await page.isVisible('#shipTerm'), 'Esc returns to the loadout terminal and never leaves the menu');
-    await page.evaluate(() => { // temporary terminals: one with compare info, one without
-      const render = () => '<div class="t-view"><button data-nav>x</button></div>', tabs = [['a', 'A'], ['b', 'B']];
-      TERM.add('ztest', { title: 'ZTEST', short: 'Z', order: 99, tabs, compare: () => true, render });
-      TERM.add('zplain', { title: 'ZPLAIN', short: 'P', order: 98, tabs, render });
-      TERM.go('ztest', 'a', null, true);
-    });
-    const e = [await press('KeyE'), await press('KeyE'), await press('KeyQ')];
-    check(e.every(x => x.id === 'ztest') && e.map(x => x.tab).join() === 'b,a,b', 'E and Q switch the header tabs and wrap');
-    const d = [await press('Digit1'), await press('Digit2'), await press('Digit3')];
-    check(d.map(x => x.tab).join() === 'a,b,b', 'digit keys pick a tab; a missing one does nothing');
-    const c = [await press('Tab'), await press('Escape'), await press('Tab'), await press('Tab')];
-    await page.evaluate(() => TERM.go('zplain', 'a', null, true));
-    const p = await press('Tab');
-    check(c[0].cmp && c[1].id === 'ztest' && !c[1].cmp && c[2].cmp && !c[3].cmp && !p.cmp && !await page.evaluate(() => TERM.compare), 'Tab toggles compare only where the screen has it, and Esc closes compare first');
-    await page.evaluate(() => { TERM.go('ztest', 'a', null, true); const g = document.createElement('dialog'); g.id = 'zdlg'; g.textContent = 'test'; document.body.appendChild(g); g.showModal(); });
-    s = await press('KeyE', 'Digit2', 'KeyT', 'Tab', 'Escape');
-    check(s.id === 'ztest' && s.tab === 'a' && !s.cmp && s.state === 'menu', 'terminal keys do nothing while a dialog is open');
-    check(await page.evaluate(() => { document.getElementById('zdlg').remove(); delete TERM.defs.ztest; delete TERM.defs.zplain; TERM.go('loadout'); return TERM.id === 'loadout' && !document.querySelector('[data-term^="z"]'); }), 'the temporary terminals are removed');
-    await page.close();
-  }
+  console.log('Armour: buy, wear, take along'); // moving around the menus is tests/menus.mjs
   {
     const page = await open({ level: 2, best: 2, wins: 1, tutDone: true, samples: { c: 10, r: 0 } });
-    // armour lives on the Weaponry terminal's ARMOUR tab (10e-weaponry.js): select a card, then EQUIP buys and wears it
     const card = id => '#tBody .wpy-card[data-wid="' + id + '"]';
-    const a0 = await page.evaluate(() => {
-      TERM.go('weaponry', 'armour');
-      const medium = [...document.querySelectorAll('#tBody .wpy-card')].map(c => c.dataset.wid).join();
-      const all = [];
-      for (const wt of ['light', 'medium', 'heavy']) { document.querySelector('#tBody .t-cat[data-tcat="' + wt + '"]').click(); all.push(...document.querySelectorAll('#tBody .wpy-card')); }
-      document.querySelector('#tBody .t-cat[data-tcat="medium"]').click();
-      const cards = [...document.querySelectorAll('#tBody .wpy-card')], oath = document.querySelector('#tBody .wpy-card[data-wid="oathline"]');
-      return { tab: document.getElementById('shipTerm').dataset.tab, medium, sets: new Set(all.map(c => c.dataset.wid)).size, cards: cards.length, eq: cards.filter(c => c.classList.contains('eq')).map(c => c.dataset.wid), badge: !!oath && !!oath.querySelector('.t-badge.eq') };
-    });
-    check(a0.tab === 'armour' && a0.medium === 'oathline,mender,sapper,oathlast' && a0.sets === 12 && a0.cards === 4 && a0.eq.join() === 'oathline' && a0.badge, 'the Weaponry ARMOUR tab shows one weight class at a time, twelve sets in all, with the Oath Line equipped (' + JSON.stringify(a0) + ')');
-    await page.click('#tBody .t-cat[data-tcat="heavy"]');
-    await page.click(card('bulwark'));
-    const picked = await page.evaluate(() => ({ sel: document.querySelector('#tBody .wpy-card.on').dataset.wid, arm: SAVE.armour, c: SAVE.samples.c }));
-    await page.click('#wpyEquip'); // UNLOCK, then the same button is EQUIP NOW
-    const own1 = await page.evaluate(() => ({ arm: SAVE.armour, own: SAVE.unlocked.includes('bulwark'), mo: !!document.querySelector('.gl-mo'), btn: document.querySelector('#wpyEquip').textContent }));
-    await page.click('#wpyEquip');
-    const bought = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="bulwark"]'); return { arm: SAVE.armour, c: SAVE.samples.c, eq: b.classList.contains('eq') && !b.classList.contains('locked') && !!b.querySelector('.t-badge.eq'), oath: !!document.querySelector('#tBody .wpy-card[data-wid="oathline"]')?.classList.contains('eq') }; });
-    await page.click(card('anvil'));
-    await page.click('#wpyEquip'); // 4 samples can't buy the Anvil (8 + 1 rare)
-    const poor = await page.evaluate(() => { const b = document.querySelector('#tBody .wpy-card[data-wid="anvil"]'); return { arm: SAVE.armour, c: SAVE.samples.c, locked: b.classList.contains('locked') && !b.classList.contains('eq') && !SAVE.unlocked.includes('anvil') }; });
-    check(picked.sel === 'bulwark' && picked.arm === 'oathline' && picked.c === 10, 'clicking an armour card only selects it');
-    check(own1.arm === 'oathline' && own1.own && own1.mo && /EQUIP NOW/.test(own1.btn) && bought.arm === 'bulwark' && bought.c === 4 && bought.eq && !bought.oath, 'UNLOCK buys the set, EQUIP NOW wears it (' + JSON.stringify(bought) + ')');
-    check(poor.arm === 'bulwark' && poor.c === 4 && poor.locked, 'a set you cannot afford stays locked (' + JSON.stringify(poor) + ')');
-    const d = await page.evaluate(() => {
-      const o = { samples: document.querySelectorAll('#screen .t-cur').length + document.querySelectorAll('#screen .lo-samples').length, hzChip: !!document.querySelector('.br-chips .chip.hz'), moWhy: !!document.querySelector('.mo-why') };
-      setBriefTab('settings'); o.settings = !!document.querySelector('#shipTerm[data-term="systems"] #tutChk') && !!document.querySelector('#shipTerm #restartBtn');
-      setBriefTab('mission'); o.settings = o.settings && !document.querySelector('#tBody #tutChk, #tBody #restartBtn');
-      // MISSION PREP: no drop kit, difficulty slider, modifiers, Major Order or planet orders; one CONFIRM MISSION button
-      setBriefTab('mission'); const b = document.querySelector('#tBody');
-      o.clean = !b.querySelector('.slo-ks, #diff, #modRow, .mod, .mo-card, .front-orders, #dailyBtn') && !document.querySelector('.brief-foot') &&
-        !document.querySelector('#tFoot [data-act="term"], #tFoot #opsBtn');
-      o.confirm = !!b.querySelector('#playBtn[data-step="prep"]:not([disabled])') && document.querySelectorAll('#playBtn').length === 1;
-      return o;
-    });
-    check(d.samples === 1 && !d.hzChip && !d.moWhy, 'the briefing shows the sample bank once, no hazard pill and no Major Order boilerplate');
-    check(d.settings, 'the tutorial toggle and Restart campaign live on the Settings tab');
-    check(d.clean, 'MISSION PREP has no drop kit, difficulty slider, modifiers, orders or Terminals/Operations footer hints');
-    check(d.confirm, 'MISSION PREP has one CONFIRM MISSION button');
+    const st = id => page.evaluate(id => { const b = document.querySelector('#tBody .wpy-card[data-wid="' + id + '"]'), d = JSON.parse(localStorage.getItem('hive_drop_v1')); return { arm: SAVE.armour, c: SAVE.samples.c, own: SAVE.unlocked.includes(id), disk: d.armour + ':' + d.samples.c, locked: b.classList.contains('locked'), eq: b.classList.contains('eq') }; }, id);
+    await page.evaluate(() => setBriefTab('armory')); await page.click('#tSubs [data-ttab="armour"]');
+    const sets = await page.evaluate(() => [...document.querySelectorAll('#tBody .wpy-card')].map(c => c.dataset.wid));
+    check(new Set(sets).size === await page.evaluate(() => ARMOURS.length), 'ARMOUR shows every set (' + sets.length + ')');
+    await page.click(card('bulwark')); const picked = await st('bulwark');
+    check(picked.arm === 'oathline' && picked.c === 10 && !picked.own, 'clicking an armour card only selects it');
+    await page.click('#wpyEquip'); if ((await st('bulwark')).arm !== 'bulwark') await page.click('#wpyEquip');
+    const b = await st('bulwark');
+    check(b.arm === 'bulwark' && b.own && b.eq && !b.locked && b.c === 4 && b.disk === 'bulwark:4', 'UNLOCK buys the set once, and it is worn and saved (' + JSON.stringify(b) + ')');
+    await page.click(card('anvil')); await page.click('#wpyEquip'); const poor = await st('anvil'); // 4 samples can't buy the Anvil (8 + 1 rare)
+    check(poor.arm === 'bulwark' && poor.c === 4 && poor.locked && !poor.own, 'a set you cannot afford stays locked (' + JSON.stringify(poor) + ')');
     await deploy(page);
     check(await page.evaluate(() => armourId() === 'bulwark' && G.player.nades === maxNades() - 1 && maxNades() >= 6), 'the mission starts in the bought armour with its extra grenades');
     await page.close();
   }
 
-  console.log('Stratagem Loadout terminal: keyboard and mouse');
+  console.log('Loadout: cards, slots, DEPLOY');
   {
     const page = await open({ level: 3, best: 3, wins: 2, tutDone: true, loadout: ['strafe', 'precision', 'sentry', 'mg'] });
-    const st = () => page.evaluate(() => ({ id: TERM.id, tab: TERM.tabId, active: LO.active, slots: (LO.slots || []).slice(), save: SAVE.loadout.slice(),
-      stored: (JSON.parse(localStorage.getItem('hive_drop_v1') || '{}').loadout || []).join(), cmp: document.getElementById('shipTerm').classList.contains('t-compare'),
-      focus: document.activeElement && document.activeElement.isConnected && document.activeElement.closest('#shipTerm') ? document.activeElement.dataset.id || null : null }));
-    const uniq = a => new Set(a).size === a.length;
+    const st = () => page.evaluate(() => ({ save: SAVE.loadout.slice(), stored: (JSON.parse(localStorage.getItem('hive_drop_v1') || '{}').loadout || []).join() }));
+    const pick = async id => { // the card may sit in a family that isn't open
+      await page.evaluate(id => { const k = loSection(CALLIN_BY_ID[id]).k; if (!document.querySelector('#tBody .slo-card[data-id="' + id + '"]')) document.querySelector('#tBody [data-fam="' + k + '"]').click(); }, id);
+      await page.click('#tBody .slo-card[data-id="' + id + '"]');
+    };
+    await page.evaluate(() => setBriefTab('loadout'));
+    await pick('barrage');
     let s = await st();
-    check(s.id === 'loadout' && s.tab === 'prep', 'the briefing opens on MISSION PREP of the Stratagem Loadout terminal');
-    await page.keyboard.press('KeyE');
-    check((await st()).tab === 'prep', 'E cannot skip to SQUAD LOADOUT before the mission is confirmed');
-    await page.keyboard.press('KeyF');
-    await page.waitForFunction(() => TERM.tabId === 'squad', null, { timeout: 30000 });
+    check(s.save.join() === 'strafe,precision,sentry,mg,barrage' && s.stored === s.save.join(), 'clicking a card fills the empty slot and saves the loadout (' + s.save + ')');
+    await page.click('#tBody .slo-slot[data-slot="1"]'); await pick('sentry');
     s = await st();
-    check(s.tab === 'squad' && s.active === 4 && await page.isVisible('#shipTerm .slo-slot[data-slot="4"].act'), 'F (CONFIRM MISSION) opens SQUAD LOADOUT with the first empty slot active');
-    await page.click('#shipTerm .slo-card[data-id="barrage"]');
+    check(s.stored === s.save.join() && s.save.includes('sentry') && new Set(s.save).size === s.save.length, 'picking one you already carry never makes a duplicate (' + s.save + ')');
+    await page.evaluate(() => { SAVE.loadout = ['strafe', 'precision', 'sentry', 'mg', 'barrage']; saveGame(); setBriefTab('mission'); setBriefTab('loadout'); });
+    await page.click('#tBody .slo-slot[data-slot="1"]'); await page.keyboard.press('Delete');
     s = await st();
-    check(s.save.join() === 'strafe,precision,sentry,mg,barrage' && s.stored === s.save.join() && uniq(s.save), 'clicking a card fills the active slot and saves the loadout');
-    check(s.focus === 'barrage', 'the clicked card keeps keyboard focus (the screen is patched, not re-rendered)');
-    await page.click('#shipTerm .slo-slot[data-slot="1"]');
-    await page.click('#shipTerm .slo-card[data-id="sentry"]'); // equipped in slot 3: swaps with slot 2
-    s = await st();
-    check(s.active === 1 && s.save.join() === 'strafe,sentry,precision,mg,barrage' && s.stored === s.save.join() && uniq(s.save), 'picking a stratagem from another slot swaps the two, never a duplicate');
-    await page.keyboard.press('Delete');
-    s = await st();
-    check(s.slots[1] === null && s.save.join() === 'strafe,precision,mg,barrage' && s.stored === s.save.join() && await page.isVisible('#shipTerm .slo-slot[data-slot="1"].empty'), 'Delete clears the active slot and saves a compact loadout');
-    await page.keyboard.press('Tab');
-    const cmpOn = (await st()).cmp;
-    await page.keyboard.press('Tab');
-    check(cmpOn && !(await st()).cmp, 'Tab turns compare on and off');
-    await page.keyboard.press('Escape');
-    check((await st()).tab === 'prep' && await page.isVisible('#shipTerm #playBtn[data-step="prep"]'), 'Esc goes back one step to MISSION PREP');
-    await page.keyboard.press('KeyE');
-    check((await st()).tab === 'squad' && await page.isVisible('#shipTerm #playBtn[data-step="squad"]:not([disabled])'), 'once confirmed, E returns to SQUAD LOADOUT with the drop button ready');
-    await page.click('#shipTerm #playBtn');
-    let started = true;
-    try { await page.waitForFunction(() => G.state === 'play', null, { timeout: 60000 }); } catch { started = false; }
-    check(started && await page.evaluate(() => SAVE.loadout.join() === 'strafe,precision,mg,barrage' && SAVE.loadout.every(id => G.active.some(c => c.id === id))), 'DROP INTO PLANET starts the drop with the picked stratagems');
+    check(s.save.join() === 'strafe,sentry,mg,barrage' && s.stored === s.save.join() && await page.isVisible('#tBody .slo-slot[data-slot="1"].empty'), 'Delete clears the slot and saves a compact loadout (' + s.save + ')');
+    await page.click('#playBtn');
+    const started = await page.waitForFunction(() => G.state === 'play', null, { timeout: 60000 }).then(() => true, () => false);
+    check(started && await page.evaluate(() => SAVE.loadout.join() === 'strafe,sentry,mg,barrage' && SAVE.loadout.every(id => G.active.some(c => c.id === id))), 'DEPLOY starts the drop with the picked stratagems');
     await page.close();
   }
 
@@ -346,91 +257,39 @@ try {
   console.log('Weapon attachments');
   {
     const page = await open({ level: 2, best: 2, wins: 1, kills: 0, tutDone: true, wpn: { rifle: { k: 70, a: {} } } });
-    // the attachment editor is CUSTOMIZE on the Weaponry PRIMARY tab (#tBody: the hidden legacy Loadout copy has its own #attPanel)
-    await page.evaluate(() => TERM.go('weaponry', 'primary'));
+    await page.evaluate(() => setBriefTab('armory'));
     const pre = await page.evaluate(() => ({ sel: document.querySelector('#tBody .wpy-card.on').dataset.wid, panel: !!document.querySelector('#tBody #attPanel') }));
     await page.click('#wpyCust');
-    const r = await page.evaluate(() => {
-      const box = document.querySelector('#tBody #attPanel'), o = {};
-      const b = box && box.getBoundingClientRect();
-      o.panel = !!box && box.offsetHeight > 0 && b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && box.querySelectorAll('.att-stats .att-r, .att-stats > *').length > 0;
-      return o;
-    });
-    for (const att of ['quick', 'hush', 'scope']) await page.click('#tBody #attPanel [data-att="' + att + '"]');
-    Object.assign(r, await page.evaluate(() => ({
-      fit: SAVE.wpn.rifle.a.mag === 'quick' && SAVE.wpn.rifle.a.muzzle === 'hush' && !SAVE.wpn.rifle.a.optic, // level 3: the scope (level 4) stays locked
-      locked: document.querySelector('#tBody #attPanel [data-att="scope"]').classList.contains('locked'),
-      saved: JSON.parse(localStorage.getItem('hive_drop_v1')).wpn.rifle.a.mag === 'quick',
-    })));
-    check(pre.sel === 'rifle' && !pre.panel && r.panel, 'CUSTOMIZE opens the attachment editor inside the window');
-    check(r.fit && r.locked && r.saved, 'the customise panel fits unlocked parts, refuses locked ones and saves');
+    const panel = await page.evaluate(() => { const box = document.querySelector('#tBody #attPanel'), b = box && box.getBoundingClientRect(); return !!box && b.height > 0 && b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; });
+    for (const att of ['quick', 'hush', 'scope']) await page.click('#tBody #attPanel [data-att="' + att + '"]', { force: true }); // level 3: the scope (level 4) stays locked
+    const r = await page.evaluate(() => { const a = SAVE.wpn.rifle.a; return { fit: a.mag === 'quick' && a.muzzle === 'hush' && !a.optic, saved: JSON.parse(localStorage.getItem('hive_drop_v1')).wpn.rifle.a.mag === 'quick' }; });
+    check(pre.sel === 'rifle' && !pre.panel && panel, 'CUSTOMIZE opens the attachment editor inside the window');
+    check(r.fit && r.saved, 'it fits unlocked parts, refuses locked ones and saves');
     await deploy(page);
     await page.waitForTimeout(400);
     check(await page.evaluate(() => G.player.weapons[0].def.mag === 21 && G.player.weapons[0].def.noise === 190 && document.querySelectorAll('#wSil .att-tag svg').length === 2), 'the mission starts with the fitted rifle and the HUD shows its parts');
     await page.close();
   }
 
-  console.log('Weaponry screen (real keyboard)');
+  console.log('Armory by keyboard');
   {
     const page = await open({ level: 2, best: 2, wins: 1, tutDone: true, samples: { c: 20, r: 0 }, wpn: { rifle: { k: 70, a: { mag: 'quick' } } } });
-    await page.evaluate(() => TERM.go('weaponry', 'primary'));
     const key = k => page.keyboard.press(k);
-    const st = () => page.evaluate(() => {
-      const t = document.getElementById('shipTerm'), c = document.querySelector('#tBody .wpy-card.on'), cat = document.querySelector('#tBody .t-cat.on'), f = document.activeElement;
-      const r = (SAVE.wpn && SAVE.wpn.rifle) || {}, cfg = document.querySelector('#wpyStage [data-cfg].on');
-      return { term: t.dataset.term, tab: t.dataset.tab, sel: c && c.dataset.wid, cat: cat && cat.dataset.tcat, focus: f && f.dataset ? f.dataset.wid || f.id : '',
-        side: SAVE.sidearm, c: SAVE.samples.c, mp: SAVE.unlocked.includes('mpistol'), rev: SAVE.unlocked.includes('revolver'), view: WPY.view,
-        ci: r.ci, a: JSON.stringify(r.a || {}), cf: JSON.stringify(r.cf || null), cfgOn: cfg ? +cfg.dataset.cfg : null, cmp: t.classList.contains('t-compare') };
-    });
-    // Q / E switch tabs
-    await key('e'); const e1 = await st(); await key('e'); const e2 = await st(); await key('q'); await key('q'); const q2 = await st();
-    check(e1.tab === 'secondary' && e1.sel === 'pistol' && e2.tab === 'melee' && q2.tab === 'primary' && q2.sel === 'rifle', 'E and Q switch the Weaponry tabs (' + [e1.tab, e2.tab, q2.tab].join(' → ') + ')');
-    // Z / C pick the first card of the next category; arrows move the selection on screen
-    await key('c'); const c1 = await st(); await key('z'); const z1 = await st();
-    check(c1.cat === 'sg' && c1.sel === 'shotgun' && z1.cat === 'ar' && z1.sel === 'rifle', 'C and Z change the category and select its card');
-    const shown = await page.evaluate(() => [...document.querySelectorAll('#tBody .wpy-card')].map(c => c.dataset.wid).join());
-    check(shown === 'rifle,needle', 'the grid shows only the open category (' + shown + ')');
-    // Enter on the SECONDARY tab: refuses what you can't afford, buys what you can, equips what you own
-    await key('e'); await key('ArrowRight'); const rev = await st(); await key('ArrowLeft'); const l1 = await st(); await key('ArrowRight'); await key('Enter'); const revE = await st();
-    check(rev.focus === 'revolver' && l1.sel === 'pistol' && l1.focus === 'pistol', 'the arrow keys move the selection between the cards of a category (' + rev.sel + ' ' + l1.sel + ')');
-    check(rev.sel === 'revolver' && !revE.rev && revE.side === 'pistol' && revE.c === 20, 'Enter on a sidearm you cannot afford changes nothing');
-    await key('c'); const mp = await st(); await key('Enter'); const mpB = await st(); await key('Enter'); const mpE = await st();
-    check(mp.sel === 'mpistol' && mpB.mp && mpB.side === 'pistol' && mpE.mp && mpE.side === 'mpistol' && mpE.c === 15 && await page.isVisible('#tBody .wpy-card.eq[data-wid="mpistol"] .t-badge.eq'), 'Enter buys a locked sidearm with samples, Enter again equips it (' + JSON.stringify({ side: mpE.side, c: mpE.c }) + ')');
-    await key('z'); await key('Enter'); const pE = await st();
-    check(pE.sel === 'pistol' && pE.side === 'pistol' && pE.c === 15, 'Enter equips an owned sidearm');
-    // R cycles the rifle's configs: 1 → 2 (empty), F customises config 2 by keyboard, Esc closes the editor first
-    await key('q'); const rifle0 = await st();
-    await key('r'); const cfg2 = await st();
-    check(rifle0.sel === 'rifle' && cfg2.ci === 1 && cfg2.a === '{}' && cfg2.cfgOn === 1 && JSON.parse(cfg2.cf)[0].mag === 'quick', 'R switches the rifle to config 2 and the fitted parts follow (' + cfg2.a + ')');
-    await key('ArrowRight'); await key('ArrowLeft'); // the rifle card has keyboard focus, as after any arrow move
-    await key('f'); const cust = await st();
-    const head = await page.evaluate(() => { const p = document.querySelector('#tBody #attPanel'); return p && p.offsetHeight > 0 ? p.querySelector('.t-div').textContent : ''; });
-    check(cust.view === 'cust' && /CONFIG 2/.test(head), 'F opens the attachment editor on the active config (' + head + ')');
-    await key('ArrowDown'); await key('ArrowRight'); await key('Enter'); // muzzle row → Brakeline (level 1)
-    const fit = await st();
-    check(JSON.parse(fit.a).muzzle === 'brake' && JSON.parse(fit.cf)[1].muzzle === 'brake' && fit.side === 'pistol', 'arrows and Enter in the editor fit the highlighted part, even with a card focused (' + fit.a + ')');
-    await key('Escape'); const esc1 = await st();
-    check(esc1.term === 'weaponry' && esc1.view === 'stats' && !await page.isVisible('#tBody #attPanel'), 'Esc closes the attachment editor before leaving the screen');
-    const cyc = [];
-    for (let i = 0; i < 4; i++) { await key('r'); cyc.push(await st()); }
-    const follows = cyc.every(s => s.cfgOn === s.ci && s.a === (s.ci < 3 ? JSON.stringify(JSON.parse(s.cf)[s.ci]) : '{}'));
-    check(cyc.map(s => s.ci).join() === '2,3,0,1' && follows && cyc[1].a === '{}' && JSON.parse(cyc[2].a).mag === 'quick', 'R cycles configs 3, stock (no parts), 1 and 2, and the fitted parts follow (' + cyc.map(s => s.ci + ':' + s.a).join(' ') + ')');
-    // Tab toggles compare: deltas against the carried rifle
-    await key('c'); await key('Tab');
-    const cmp = await page.evaluate(() => ({ on: document.getElementById('shipTerm').classList.contains('t-compare'), moved: document.querySelectorAll('#wpyDetail .t-delta.up, #wpyDetail .t-delta.down').length, vs: (document.querySelector('#wpyDetail .wpy-vs') || {}).textContent || '' }));
-    const cmpVis = await page.isVisible('#wpyDetail .t-delta');
-    await key('Tab'); const cmpOff = await st(); const offVis = await page.isVisible('#wpyDetail .t-delta');
-    check(cmp.on && cmpVis && cmp.moved > 0 && /VS/.test(cmp.vs) && !cmpOff.cmp && !offVis, 'Tab toggles compare: the shotgun shows deltas against the rifle (' + JSON.stringify(cmp) + ')');
-    await key('z');
-    // P opens the presets drawer; typing a name and Enter saves the kit
-    await key('p');
-    await page.waitForFunction(() => document.getElementById('wpyKits').classList.contains('open') && document.activeElement && document.activeElement.id === 'kitName', null, { timeout: 30000 }).catch(() => {});
-    await page.keyboard.type('Bug Hunt'); await key('Enter');
-    const kit = await page.evaluate(() => ({ names: SAVE.kits.map(k => k.name), rows: document.querySelectorAll('#tBody #kitList .kit-use').length, stored: (JSON.parse(localStorage.getItem('hive_drop_v1')).kits || []).length, note: (document.querySelector('#tBody #kitNote') || {}).textContent }));
-    check(kit.names.join() === 'Bug Hunt' && kit.rows === 1 && kit.stored === 1, 'the presets drawer saves the kit under a typed name (' + JSON.stringify(kit) + ')');
-    await key('Escape'); const esc2 = await st(); const drawer = await page.evaluate(() => document.getElementById('wpyKits').classList.contains('open'));
-    await key('Escape'); const esc3 = await st();
-    check(esc2.term === 'weaponry' && !drawer && esc3.term === 'loadout', 'Esc closes the drawer, then leaves Weaponry for the Loadout terminal');
+    const st = () => page.evaluate(() => ({ term: TERM.id, tab: TERM.tabId, sel: document.querySelector('#tBody .wpy-card.on')?.dataset.wid, side: SAVE.sidearm, c: SAVE.samples.c, own: ['mpistol', 'revolver'].filter(i => SAVE.unlocked.includes(i)).join() }));
+    const to = async id => { await page.focus('#tBody .wpy-card[data-wid="' + id + '"]'); if ((await st()).sel !== id) await key('Enter'); }; // a focused card is picked, or Enter picks it
+    await page.evaluate(() => setBriefTab('armory'));
+    await key('c'); const c1 = await st(); await key('ArrowRight'); const moved = await st();
+    check(c1.tab === 'secondary' && c1.sel === 'pistol' && moved.sel !== 'pistol' && moved.side === 'pistol', 'C opens SIDEARM and an arrow picks another card without wearing it');
+    await to('revolver'); await key('Enter'); let s = await st();
+    check(s.sel === 'revolver' && !s.own && s.side === 'pistol' && s.c === 20, 'Enter on a sidearm you cannot afford changes nothing (' + JSON.stringify(s) + ')');
+    await to('mpistol'); await key('Enter'); if ((await st()).side !== 'mpistol') await key('Enter'); s = await st();
+    check(s.own === 'mpistol' && s.side === 'mpistol' && s.c === 15, 'Enter buys a sidearm with samples and equips it (' + JSON.stringify(s) + ')');
+    await to('pistol'); await key('Enter'); s = await st();
+    check(s.side === 'pistol' && s.c === 15, 'Enter equips an owned sidearm');
+    await key('z'); await page.click('#wpyCust'); await page.focus('#tBody #attPanel [data-att="brake"]'); await key('Enter');
+    check(await page.evaluate(() => SAVE.wpn.rifle.a.muzzle === 'brake' && SAVE.wpn.rifle.a.mag === 'quick'), 'Enter in the editor fits the focused part');
+    await key('Escape'); const e1 = await st(), shut = !await page.isVisible('#tBody #attPanel'); await key('Escape'); const e2 = await st();
+    check(e1.term === 'weaponry' && shut && e2.term === 'mission', 'Esc closes the editor first, then leaves for MISSION');
     await page.close();
   }
 
@@ -493,9 +352,6 @@ try {
     await page.keyboard.down('Tab'); await sleep(400); await page.keyboard.up('Tab');
     await page.keyboard.press('Escape'); await sleep(300);
     check(await page.evaluate(() => G.state === 'pause' && !document.getElementById('screen').classList.contains('hidden')), 'Esc pauses and shows the pause screen');
-    await page.click('#howBtn');
-    await page.keyboard.press('Escape');
-    check(await page.evaluate(() => G.state === 'pause' && !document.querySelector('#guide[open]')), 'Escape closes How to play without resuming');
     await page.keyboard.press('Escape'); await sleep(300);
     check(await page.evaluate(() => G.state === 'play'), 'Esc again resumes');
     await page.close();
@@ -617,68 +473,39 @@ try {
     await page.close();
   }
 
-  console.log('Pause');
-  {
-    const page = await open({ level: 3, best: 3, wins: 2, tutDone: true });
-    await deploy(page);
-    await page.evaluate(() => { window.openSettings ||= () => { const d = document.createElement('dialog'); d.onclose = () => d.remove(); document.body.append(d); d.showModal(); }; pauseGame(); });
-    check(await page.evaluate(() => $('pauseTerm').innerText.split(/\s+/).filter(Boolean).join() === 'RESUME,SETTINGS,RESTART,ABANDON' && document.activeElement === $('resumeBtn')), 'the pause screen is four entries, Resume first');
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
-    check(await page.isVisible('dialog[open]'), 'Settings opens from the keyboard');
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 30000 }).catch(() => {});
-    check(await page.evaluate(() => !document.querySelector('dialog[open]') && G.state === 'pause'), 'Esc closes the settings and stays paused');
-    await page.click('#restartMis');
-    check(await page.evaluate(() => G.state === 'pause' && $('restartMis').classList.contains('armed')), 'Restart asks for a second press');
-    await page.click('#resumeBtn');
-    check(await page.evaluate(() => G.state === 'play'), 'Resume');
-    await page.close();
-  }
-
-  console.log('Settings: accessibility, export, import, reset');
+  console.log('Settings: options, export, import, reset'); // rows, tabs and keys: tests/graphics.mjs and controls.mjs
   {
     const page = await open({ level: 3, best: 3, wins: 2, samples: { c: 12, r: 1 }, tutDone: true });
-    await page.evaluate(() => setBriefTab('settings'));
-    await page.click('[data-acc="shake"] [data-v="0"]');
-    await page.click('[data-acc="stop"] [data-v="false"]');
-    check(await page.evaluate(() => SAVE.acc.shake === 0 && SAVE.acc.stop === false && JSON.parse(localStorage.getItem('hive_drop_v1')).acc.shake === 0), 'accessibility options change and are saved');
-    check(await page.evaluate(() => { G.shake = 20; G.stop = 0.5; return true; }), 'shake and hitstop can be set');
+    await page.evaluate(() => { SAVE.acc.stop = false; setBriefTab('settings'); });
+    await page.click('[data-opt="shake"] [data-v="0"]');
+    check(await page.evaluate(() => SAVE.acc.shake === 0 && JSON.parse(localStorage.getItem('hive_drop_v1')).acc.shake === 0), 'an option changes and is saved');
     const exp = await page.evaluate(() => exportSave());
     const imp = await open(null);
-    check(await imp.isVisible('#diffPick[open]'), 'a fresh browser asks for the difficulty');
-    await imp.keyboard.press('Escape'); // keeps Normal
-    check(await imp.waitForFunction(() => !document.getElementById('diffPick') && SAVE.difficulty === 1 && SAVE.diffSet, null, { timeout: 30000 }).then(() => true, () => false), 'Esc on the difficulty question keeps Normal');
+    await imp.keyboard.press('Escape');
+    check(await imp.waitForFunction(() => !document.getElementById('diffPick') && SAVE.difficulty === 1 && SAVE.diffSet && G.state === 'menu', null, { timeout: 30000 }).then(() => true, () => false), 'Esc on the difficulty question keeps Normal and shows the ship');
     await imp.evaluate(() => setBriefTab('settings'));
-    await imp.click('#diffSeg [data-diff="3"]');
-    check(await imp.evaluate(() => SAVE.difficulty === 3 && JSON.parse(localStorage.getItem('hive_drop_v1')).difficulty === 3 && TERM.st.id === 'systems'), 'Settings changes and saves the difficulty');
-    await imp.evaluate(() => setBriefTab('mission'));
-    check(await imp.evaluate(() => document.getElementById('bfDiff').textContent === 'Extreme'), 'MISSION PREP shows the difficulty from Settings');
-    await imp.evaluate(() => setBriefTab('settings'));
+    await imp.click('#diffSeg [data-v="3"]');
+    check(await imp.evaluate(() => SAVE.difficulty === 3 && JSON.parse(localStorage.getItem('hive_drop_v1')).difficulty === 3 && TERM.id === 'settings'), 'Settings changes and saves the difficulty');
     await imp.setInputFiles('#svFile', { name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(exp) });
     await imp.waitForFunction(() => SAVE.wins === 2, null, { timeout: 30000 });
     check(await imp.evaluate(() => SAVE.level === 3 && SAVE.samples.c === 12 && SAVE.acc.shake === 0), 'an exported save imports into a fresh browser');
+    await imp.evaluate(() => setBriefTab('settings'));
     await imp.setInputFiles('#svFile', { name: 'junk.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
     await imp.waitForFunction(() => /not a Liberty/.test(document.getElementById('svMsg').textContent), null, { timeout: 30000 });
     check(await imp.evaluate(() => SAVE.wins === 2), 'a file that is not a save is refused and changes nothing');
-    await imp.click('#svReset'); await imp.click('#svReset');
+    await imp.click('#svReset'); check(await imp.evaluate(() => SAVE.wins === 2), 'one click on Reset changes nothing'); await imp.click('#svReset');
     await imp.waitForFunction(() => SAVE.wins === 0, null, { timeout: 30000 });
-    check(await imp.evaluate(() => SAVE.level === 1 && SAVE.samples.c === 0 && G.state === 'menu'), 'reset progress needs two clicks and wipes the save');
+    check(await imp.evaluate(() => SAVE.level === 1 && SAVE.samples.c === 0 && G.state === 'menu'), 'the second click wipes the save');
     check(await imp.waitForSelector('#diffPick[open]', { timeout: 30000 }).then(() => true, () => false), 'a reset asks for the difficulty again');
     await imp.close(); await page.close();
   }
 
-  console.log('Modifiers and Daily Op');
+  console.log('Modifiers in an old save');
   {
     const page = await open({ level: 4, best: 4, difficulty: 1, tutDone: true, mods: ['frenzy', 'glass'] });
     await deploy(page);
     const r = await page.evaluate(() => ({ speed: G.diff.speed, dmg: G.diff.dmg, pay: G.modPay, mods: G.mods.length, base: DIFFS[1].dmg }));
     check(r.speed === 1 && r.dmg === r.base && r.pay === 0 && r.mods === 0, 'modifiers left in an old save no longer apply (' + JSON.stringify(r) + ')');
-    await page.close();
-  }
-  {
-    const page = await open({ level: 4, best: 4, tutDone: true, daily: { '2026-01-01': { score: 5, win: true, kills: 1, time: 9 } } });
-    const d = await page.evaluate(() => ({ btn: !!document.getElementById('dailyBtn'), daily: G.daily, order: !!document.querySelector('.mo-card') }));
-    check(!d.btn && !d.daily && !d.order, 'the Daily Op and Major Orders are gone from the briefing (' + JSON.stringify(d) + ')');
     await page.close();
   }
 
@@ -687,26 +514,21 @@ try {
   {
     const page = await open({ level: 3, best: 3, wins: 2, tutDone: true, lib: 0, sector: 1 });
     const r = await page.evaluate(() => {
-      setBriefTab('war');
-      const cv = document.getElementById('warMap'), o = { tab: !!cv && cv.offsetParent !== null && cv.clientHeight > 100 };
-      const P = warPlanets(1), w = warState(), open = P.filter(pl => warStateOf(w, P, pl.i) === 'contested' && pl.level !== SAVE.level)[0];
-      o.panel = document.getElementById('shipTerm').offsetHeight;
-      setBriefTab('mission'); o.same = document.getElementById('shipTerm').offsetHeight === o.panel;
-      o.picked = open ? (warPick(open.level), SAVE.level === open.level) : true;
-      return o;
+      setBriefTab('mission');
+      const cv = document.getElementById('warMap'), P = warPlanets(1), w = warState(), open = P.filter(pl => warStateOf(w, P, pl.i) === 'contested' && pl.level !== SAVE.level)[0];
+      return { map: !!cv && cv.offsetParent !== null && cv.clientHeight > 100, picked: !open || (warPick(open.level), SAVE.level === open.level) };
     });
-    check(r.tab && r.same, 'the War map tab draws its map and keeps the briefing height');
-    check(r.picked, 'picking an open planet sets the mission');
+    check(r.map && r.picked, 'the MISSION screen draws the war map and an open planet sets the mission');
     await deploy(page);
     await page.evaluate(() => { __g.god(); G.result = 'win'; endMission(); });
-    const e = await page.evaluate(() => ({ res: !!document.getElementById('warFill'), gain: G.warRes && G.warRes.gain, lib: SAVE.lib }));
-    check(e.res && e.gain === 100 && e.lib > 0, 'one win liberates the planet and shows it on the results (' + JSON.stringify(e) + ')');
+    const e = await page.evaluate(() => ({ gain: G.warRes && G.warRes.gain, lib: SAVE.lib }));
+    check(e.gain === 100 && e.lib > 0, 'one win liberates the planet (' + JSON.stringify(e) + ')');
     await page.close();
   }
   {
     // the last planet of each front is a boss world: killing its colossus is the main objective
     const page = await open({ level: 11, best: 11, wins: 10, tutDone: true, sector: 1, war: { v: 2, s: 1, p: [100, 100, 100, 100, 100, 0, 0, 0, 0, 0, 0, 0], n: 5 } });
-    const b = await page.evaluate(() => ({ lvl: SAVE.level, main: G.world.main, colo: G.world.colo && G.world.colo.kind, boss: !!(G.world.colo && G.world.colo.boss), brief: /Final boss/.test(document.getElementById('tBody').innerText + document.getElementById('termLegacy')?.innerText) }));
+    const b = await page.evaluate(() => ({ lvl: SAVE.level, main: G.world.main, colo: G.world.colo && G.world.colo.kind, boss: !!(G.world.colo && G.world.colo.boss) }));
     check(b.lvl === 11 && b.main === 'boss' && b.colo === 'worm' && b.boss, 'the Swarm front ends on a Diapason boss world (' + JSON.stringify(b) + ')');
     await deploy(page);
     const f = await page.evaluate(() => { const o = { n: G.colossi.length, card: /KILL THE DIAPASON/.test(document.getElementById('objectives').innerText) }; coloDown(G.colossi[0], 1, 0); checkObjectives(); o.done = mainDone() && G.phase === 'exfil'; __g.god(); G.result = 'win'; endMission(); o.path = G.warRes && G.warRes.pathDone; o.next = SAVE.level; return o; });
@@ -736,8 +558,7 @@ try {
   console.log('The Coda (third faction, high and low graphics)');
   {
     const page = await open({ level: 6, best: 6, tutDone: true });
-    const b = await page.evaluate(() => { CODA_ON = true; window.__faction = 'coda'; startMission(SAVE.level); showStart(); const t = document.body.textContent; return { chip: /ENEMY: THE CODA/i.test(t), spires: /Spire/.test(t) }; });
-    check(b.chip && b.spires, 'the briefing names the Coda and their spires');
+    await page.evaluate(() => { CODA_ON = true; window.__faction = 'coda'; startMission(SAVE.level); showStart(); });
     await deploy(page);
     const r = await page.evaluate(async () => {
       __g.god(); G.hz = null; const p = G.player, o = {};

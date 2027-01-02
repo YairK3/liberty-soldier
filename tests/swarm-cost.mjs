@@ -6,7 +6,7 @@ import {game} from './harness.mjs';
 const {page,close}=await game({root:process.env.GAME_ROOT,freeze:true,seed:47});
 try{
   const stats=await page.evaluate(()=>{
-    GUIDE.end(); G.wantTut=false;deploy();G.intro=null;G.player.dropT=0;
+    G.wantTut=false;deploy();G.intro=null;G.player.dropT=0;
     Math.random=mulberry32(47);
     G.zoom=VIEW_ZOOM;SCALE=BASE_SCALE*G.zoom;
     G.world.hour=12;envStart();G.aliens.length=0;G.maxAliens=100;

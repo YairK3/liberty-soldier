@@ -11,7 +11,7 @@ const scene = async (page, sc) => page.evaluate(async (sc) => {
   Math.random = mulberry32(47); FX2.off = !sc.fx2; fx2Clear(); // the GPU-only effects (08e-fx2) are meant to look different, so the picture comparison runs without them
   SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0;
   SAVE.difficulty = 1; SAVE.mods = []; G.wantTut = false; SAVE.tutDone = true; SAVE.diffSet = true; document.getElementById('diffPick')?.remove();
-  window.__faction = 'bugs'; window.__colossus = 'off'; GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
+  window.__faction = 'bugs'; window.__colossus = 'off'; hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
   startMission(sc.level); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
   const p = G.player, w = G.world; p.dropT = 0; p.climbT = 0; p.reinforce = 0; p.hp = 1e9;
   w.hour = sc.hour; w.tod = todAt(sc.hour); w.weather = sc.weather || null; G.hz = null; envStart(); WX.dens = w.weather ? 1 : 0; G.clock = 0;

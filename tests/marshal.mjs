@@ -23,7 +23,7 @@ function inPage() {
   let B = go(), p = p0();
   ok(B && B.kind === 'marshal' && B.name === 'The Distrainer' && B.phases[0] === 0.5 && B.hp === B.max && B.ghost === B.max && !B.dead && B.col, 'G.miniBoss follows the contract');
   ok(h25Free(), 'you can walk up to him and to his box'); function h25Free() { const q = G.world.marshal; return terrainRoom(B.x, B.y, B.r) && terrainRoom(q.box.x, q.box.y, 14) && (!G.world.h25 || h25Home(q.x, q.y, 1)); }
-  const brief = marshalBrief((c, i, t) => t); ok(brief === 'The Distrainer', 'a row in the briefing'); const pts = () => { const o = []; marshalPoints(o); return o.length; }; ok(pts() === 0, 'not on the map until found');
+  const pts = () => { const o = []; marshalPoints(o); return o.length; }; ok(pts() === 0, 'not on the map until found');
   // ---- he notices you
   step(60 * 3); ok(!B.awake, 'he stays on guard while you are far away'); const w = G.world; stand(B, 380); step(20); ok(B.awake && w.marshal.found && pts() === 1, 'he wakes when you come close, and goes on the map'); ok(/DISTRAINER/.test(marshalCard((c, t, n, s) => t + s)), 'a card while he fights');
   // ---- shield and core

@@ -4,7 +4,7 @@ import { game } from './harness.mjs';
 const fx = await game({ freeze: true }), page = fx.page; let bad = 0;
 const check = (ok, name, info) => { console.log((ok ? '  ok   ' : '  FAIL ') + name + (ok || info === undefined ? '' : '  ' + JSON.stringify(info))); if (!ok) bad++; };
 await page.evaluate(() => {
-  document.getElementById('diffPick')?.remove(); GUIDE.end();
+  document.getElementById('diffPick')?.remove(); 
   window.LAB = (d25, fac = 'bugs') => { window.__25d = d25; window.__faction = fac; window.__colossus = 'off'; startMission(2); G.state = 'play'; G.intro = null; G.tut = null; const w = G.world; w.rocks.length = 0; for (const c of w.grid) c.length = 0;
     G.patrols.length = 0; G.aliens.length = 0; w.nests.length = 0; G.hz = null; if (w.h25) { w.h25.H.fill(0); h25Mask(w.h25, 0, 0, w.h25.nx - 1, w.h25.ny - 1); }
     const p = G.player; Object.assign(p, { x: 700, y: 900, vx: 0, vy: 0, dropT: 0, climbT: 0, inv: 0, hp: 100, stam: 1, ang: 0 }); for (const k in keys) keys[k] = false; mouse.sx = VW - 5; mouse.sy = VH / 2; };

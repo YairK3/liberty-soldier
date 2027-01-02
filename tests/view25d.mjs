@@ -15,7 +15,7 @@ async function view(query, on) {
   const r = await page.evaluate(async () => {
     const out = { on: V25.on, ky: V25.KY, kz: V25.KZ };
     SAVE.difficulty = 1; SAVE.diffSet = true; G.wantTut = false; SAVE.tutDone = true; window.__faction = 'bugs';
-    document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
+    document.getElementById('diffPick')?.remove(); hideScreen(); HUD.reset();
     startMission(5); await paintLoadAll(paintBiomeOf(G.world), null, 60000); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
     const p = G.player; p.dropT = p.climbT = p.reinforce = 0; p.hp = 1e9;
     G.zoom = 1.2; SCALE = BASE_SCALE * G.zoom; G.cam.x = p.x + 30; G.cam.y = p.y - 20;

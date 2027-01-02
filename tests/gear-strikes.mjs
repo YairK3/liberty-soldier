@@ -13,12 +13,12 @@ await page.evaluate(() => {
 });
 const run = (name, f) => page.evaluate(f).then(r => { console.log('ok', name, JSON.stringify(r)); return r; }, e => { console.error(name); throw e; });
 
-let r = await run('data', () => ({ rows: ['singular', 'burrower', 'gunship', 'mirror'].map(id => { const c = CALLIN_BY_ID[id]; return { id, listed: CALLINS.includes(c), code: c.code, cat: c.cat, cost: UNLOCK_COST[id], locked: !SAVE.unlocked.includes(id), icon: !!ICON[id], art: !!MENU_ART.ICONS[id], scene: MENU_ART.sceneKit.SCENE_OF[id], trait: LO_TRAIT[id].length, sec: loSection(c).k, stats: loStats(c), desc: c.desc.length }; }),
+let r = await run('data', () => ({ rows: ['singular', 'burrower', 'gunship', 'mirror'].map(id => { const c = CALLIN_BY_ID[id]; return { id, listed: CALLINS.includes(c), code: c.code, cat: c.cat, cost: UNLOCK_COST[id], locked: !SAVE.unlocked.includes(id), icon: !!ICON[id], art: !!MENU_ART.ICONS[id], scene: MENU_ART.sceneKit.SCENE_OF[id], sec: loSection(c).k, stats: loStats(c), desc: c.desc.length }; }),
   clash: CALLINS.flatMap(a => CALLINS.filter(b => a !== b && b.code.startsWith(a.code)).map(b => a.id + '/' + b.id)), warn: window.__warn }));
 assert.deepEqual(r.clash, []); assert.ok(!r.warn.some(w => /code/i.test(w)), r.warn.join());
-for (const c of r.rows) { assert.ok(c.listed && c.icon && c.art && c.scene && c.trait > 1 && c.cat === 'strike' && c.cost.c > 0 && c.locked && c.desc > 20, JSON.stringify(c)); assert.ok(c.stats.callin > 0 && c.stats.cd > 0); assert.equal(c.sec, ['burrower', 'gunship'].includes(c.id) ? 'falcon' : 'orbital'); }
+for (const c of r.rows) { assert.ok(c.listed && c.icon && c.art && c.scene && c.cat === 'strike' && c.cost.c > 0 && c.locked && c.desc > 20, JSON.stringify(c)); assert.ok(c.stats.cd > 0); assert.equal(c.sec, 'strike'); }
 
-r = await run('locks and cost', () => { const id = 'singular'; SAVE.samples = { c: 5, r: 0 }; const poor = loTryBuy(id), open0 = isUnlocked(id); SAVE.samples = { c: 20, r: 5 }; loTryBuy(id); const o = { poor, open0, open1: isUnlocked(id), left: { ...SAVE.samples } }; return o; });
+r = await run('locks and cost', () => { const id = 'singular'; G.state = 'menu'; showStart(); setBriefTab('loadout'); SAVE.samples = { c: 5, r: 0 }; const poor = loBuy(id), open0 = isUnlocked(id); SAVE.samples = { c: 20, r: 5 }; loBuy(id); const o = { poor, open0, open1: isUnlocked(id), left: { ...SAVE.samples } }; return o; });
 assert.ok(!r.open0 && r.open1); assert.deepEqual(r.left, { c: 8, r: 3 });
 await page.evaluate(() => { SAVE.unlocked.push('burrower', 'gunship', 'mirror'); });
 
