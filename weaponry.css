@@ -39,7 +39,7 @@
 .wpy-model > .wpy-arm { width: 70%; height: 70%; }
 .wpy[data-tab="throwable"] .wpy-model, .wpy[data-tab="secondary"] .wpy-model { inset: 0 12%; }
 .wpy[data-tab="armour"] .wpy-model { inset: 0 0 42px; }
-.wpy-sol { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 200ms ease-out; } .wpy-sol.on { opacity: 1; }
+.wpy-sol { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wpy-stage.swap .wpy-model { animation: wpyIn 200ms ease-out; }
 @keyframes wpyIn { from { opacity: 0; translate: 18px 0; } }
 .wpy-trims { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); display: flex; gap: 6px; }

@@ -149,7 +149,7 @@ function wpySolDraw() {
   wpySolCell(g, name, frame); sol2TrimDraw(g, name, frame, col); gearRun('body2d', g, frame, col, id); // gear packs (02c)
   wpySolCell(g, 'gun-' + gun, frame); // the gun is depth-tested against the body in the bake and goes on top
   g.restore();
-  cv.classList.add('on'); cv.nextElementSibling?.remove(); // the emblem that stood in while the images loaded
+  cv.nextElementSibling?.remove(); // the emblem that stood in while the images loaded
   return true;
 }
 function wpySolCell(g, name, i) { // one atlas cell from the full-size image (sol2Cell would pick the half-size mip by the game's zoom)
