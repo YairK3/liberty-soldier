@@ -194,39 +194,8 @@ function cantorLift(a) { return a.boss.kind === 'cantor' ? a.boss.lift * 0.34 : 
 function cantorLights(L, E) { // from objLights
   const a = G.alpha, B = a && a.boss; if (!B || a.hp <= 0) return; const s = Math.sin(G.t * 5) * 0.08, c = Math.cos(a.ang), n = Math.sin(a.ang), z = a.r;
   L(a.x, a.y, B.chant > 0 ? 260 : 150, '255,150,60', (B.chant > 0 ? 0.2 : B.phase > 1 ? 0.05 : 0.07) * (1 + s * 2));
-  if (B.chant > 0) E(a.x + c * z * 1.2, a.y + n * z * 1.2, 30, '255,170,60', 0.3 + s);
+  if (B.chant > 0) E(a.x + c * z * 1.2, a.y + n * z * 1.2, 38, '255,170,60', 0.55 + s * 2); // its throat lies open
+  else if (a.open) { E(a.x, a.y, a.vr * 1.1, '255,150,60', 0.3 + s * 2); L(a.x, a.y, 170, '255,150,60', 0.2); } // winded: all of it does
+  for (const q of G.aliens) if (q.song > 0 && q.hp > 0) E(q.x, q.y, q.r * 1.5, '255,190,90', 0.3 + s); // its choir: hard to hurt while they shine
 }
 function cantorGlow(a) { const B = a.boss; return B.chant > 0 || a.open || B.phaseT > 0 ? 0.85 : B.phase > 1 ? 0.5 : 0.6; } // its glow mask, how bright
-/* the danger marks leave a hole where a mini-boss stands, so you see it wind up (from coloMarks; true: restore the context after) */
-function miniMask() {
-  const B = G.miniBoss, a = B && B.a; if (!a || B.dead || !(a.hp > 0) || !BOSS_Z.some(z => z.own === B)) return false;
-  const r = (a.vr || a.r) * SCALE, [x, y] = stealthScr(a.x, a.y); if (x < -r * 2 || y < -r * 2 || x > VW + r * 2 || y > VH + r * 2) return false;
-  ctx.save(); ctx.beginPath(); ctx.rect(-4, -4, VW + 8, VH + 8); if (V25.on) ctx.ellipse(x, y - r * 0.62, r * 1.5, r * 1.35, 0, 0, TAU); else ctx.arc(x, y, r * 1.6, 0, TAU); ctx.clip('evenodd'); return true;
-}
-function cantorSpot(a, f, h) { return [w2sx(a.x + Math.cos(a.ang) * a.r * f), w2sy(a.y + Math.sin(a.ang) * a.r * f, groundZ(a.x, a.y) + (V25.on ? a.r * h : 0))]; }
-/* over the picture, under the HUD (from drawTelegraphs): the song and who follows it, where to shoot, how long it stays open */
-function drawCantor() {
-  const a = G.alpha, B = a && a.boss, z = SCALE; if (!B || a.hp <= 0) return;
-  const [x, y] = stealthScr(a.x, a.y), on = x > -700 * z && x < VW + 700 * z && y > -700 * z && y < VH + 700 * z; if (!on) return;
-  ctx.save(); ctx.lineCap = 'round';
-  if (B.chant > 0) { // rings of sound over the ground out to where it is heard
-    for (let i = 0; i < 4; i++) { const f = (B.t * 0.42 + i / 4) % 1, r = (0.12 + f * 0.88) * CANTOR.songR * z, k = Math.sin(f * Math.PI); ctx.beginPath(); groundArc(ctx, x, y, r, 0, TAU); ctx.strokeStyle = 'rgba(' + CANTOR_COL + ',' + 0.1 * k + ')'; ctx.lineWidth = 12 * z; ctx.stroke(); ctx.strokeStyle = 'rgba(255,214,140,' + 0.4 * k + ')'; ctx.lineWidth = 1.6 * z; ctx.stroke(); }
-    ctx.beginPath(); groundArc(ctx, x, y, CANTOR.songR * z, 0, TAU); ctx.strokeStyle = 'rgba(' + CANTOR_COL + ',.35)'; ctx.lineWidth = 1.5; ctx.stroke();
-  }
-  let n = 0; for (const q of G.aliens) if (q.song > 0 && q.hp > 0 && n < 24) { n++; // its choir: a thread of song and a bright shell
-    const [qx, qy] = stealthScr(q.x, q.y); if (qx < -40 || qy < -40 || qx > VW + 40 || qy > VH + 40) continue; const h = V25.on ? q.r * 0.5 * z : 0, r = (q.r + 6) * z, t = B.t * 3 + n;
-    if (B.chant > 0) { const m = 26 * z * Math.sin(t * 0.7), dx = qx - x, dy = qy - y, l = Math.hypot(dx, dy) || 1; ctx.beginPath(); ctx.moveTo(x, y - (V25.on ? a.r * z : 0)); ctx.quadraticCurveTo((x + qx) / 2 - dy / l * m, (y + qy) / 2 + dx / l * m, qx, qy - h); ctx.strokeStyle = 'rgba(' + CANTOR_COL + ',' + (0.2 + 0.1 * Math.sin(t)) + ')'; ctx.lineWidth = 2 * z; ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(255,205,120,' + (0.6 + 0.25 * Math.sin(t * 2)) + ')'; ctx.lineWidth = 1.8 * z; for (let i = 0; i < 3; i++) { const b = t * 0.5 + i * TAU / 3; ctx.beginPath(); ctx.arc(qx, qy - h, r, b, b + 1.25); ctx.stroke(); } }
-  if (!G.player.dead) {
-    if (B.chant > 0) { const [tx, ty] = cantorSpot(a, 1.2, 0.35), r = a.r * 0.62 * z; cantorTarget(tx, ty, r, '#ffd070', B.need ? B.broke / B.need : 0); ctx.fillStyle = '#191b20'; ctx.fillRect(tx - 60, ty + r + 12, 120, 4); ctx.fillStyle = '#ff7a3a'; ctx.fillRect(tx - 60, ty + r + 12, 120 * B.chant, 4); } // brackets fill = how nearly it breaks; bar = how far the song is
-    else if (a.open) { const f = clamp(B.openT / B.openMax, 0, 1), r = a.vr * 1.35 * z, cy = y - (V25.on ? a.r * 0.6 * z : 0); ctx.strokeStyle = 'rgba(10,20,16,.55)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, cy, r, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke(); ctx.strokeStyle = '#91ffcf'; ctx.lineWidth = 3; ctx.stroke(); }
-    else if (a.aggro && B.phaseT <= 0) { const [gx, gy] = cantorSpot(a, -1.15, 0.45); if (cantorBehind(a)) cantorTarget(gx, gy, a.r * 0.4 * z, '#8dff7a', 0); }
-  }
-  ctx.restore();
-}
-function cantorBehind(a) { const p = G.player; return Math.abs(angDiff(a.ang, Math.atan2(p.y - a.y, p.x - a.x))) > Math.PI * 0.75; } // you are where the gland can be hit
-function cantorTarget(x, y, r, col, f) { // four corner brackets and, inside, how far along it is
-  const q = r * (1 + 0.06 * Math.sin(G.t * 9)), l = q * 0.45;
-  for (const w of [5, 2.2]) { ctx.strokeStyle = w > 3 ? 'rgba(8,6,4,.6)' : col; ctx.lineWidth = w; ctx.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(x + sx * q, y + sy * (q - l)); ctx.lineTo(x + sx * q, y + sy * q); ctx.lineTo(x + sx * (q - l), y + sy * q); } ctx.stroke(); }
-  if (f > 0) { ctx.beginPath(); ctx.arc(x, y, q * 0.72, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, f)); ctx.strokeStyle = '#fff2c8'; ctx.lineWidth = 4; ctx.stroke(); }
-}

@@ -32,7 +32,7 @@ const RES_TIPS = [
   [/colonist/i, 'Clear the path before you call a group. Colonists only leave when you stand near the door, so you choose the moment.'],
   [/camp timer/i, 'Drop sentries and mines before the first wave, then fight from inside the camp. Only kills near it count.'],
   [/override/i, 'Clear the area before you start the override, and stay close. Smoke buys time when they push in.'],
-  [/sunder/i, 'Once the Sunder Charge is armed you have ten seconds. Drop your aim and sprint clear of the marked circle.'],
+  [/sunder/i, 'Once the Sunder Charge is armed you have ten seconds. Drop your aim and sprint clear of the red.'],
   [/^your .*(sentry|rocket sentry|arc|Stormrod)/i, 'Sentries and pylons don’t check for you. Place them ahead, then stay behind their line of fire.'],
   [/^your .*(laser|fire|gas)|gas explosion/i, 'Fire, gas and lasers hurt you as much as them. Throw long, then back away while they burn.'],
   [/^your |mine$|blowing|crash|ramming/i, 'Watch the footprint before you throw: red means you’re inside it. Dive just before a blast to halve the damage.'],
@@ -49,9 +49,9 @@ const RES_TIPS = [
   [/bailiff/i, 'Bailiffs aim before they fire. Cross the red line, or break it with a rock or smoke.'],
   [/shear/i, 'Shears commit to their lunge. Dive to the side and shoot while they recover.'],
   [/assessor/i, 'An Assessor’s front shrugs off light rounds. Flank it: the core on its back takes every hit.'],
-  [/levy|rocket/i, 'Leave the ring on the ground before the rocket lands, then close in: a Levy is weak up close.'],
+  [/levy|rocket/i, 'Leave the red glow before the rocket lands, then close in: a Levy is weak up close.'],
   [/lien/i, 'Shoot Liens as soon as they hover. One burst drops them.'],
-  [/sforzando/i, 'A Sforzando digs in before it bursts. Shoot it far off, or run out of the ring while it swells.'],
+  [/sforzando/i, 'A Sforzando digs in before it bursts. Shoot it far off, or run out of the red while it swells.'],
   [/refrain/i, 'Kill the Refrain first: its song keeps healing the bugs around it.'],
   [/legato/i, 'Dive to break out of a Legato’s strand, then rush it: it is weak up close.'],
   [/surety/i, 'Go round a Surety or bait its slam. While the shield is down, its back is open.'],
@@ -63,7 +63,7 @@ const RES_TIPS = [
   [/acid rain/i, 'When the rain warning sounds, get beside a big rock, into a bunker or under a shield dome.'],
   [/geyser/i, 'Geysers hiss before they burst. Step off the vent when you hear it.'],
   [/fall/i, 'Look for a slope before you step off a cliff. A long drop costs more health than the way round costs time.'],
-  [/meteor/i, 'Meteors mark the ground first. Keep an eye on the red circles and keep moving.'],
+  [/meteor/i, 'Meteors mark the ground first. Keep an eye on the red glow and keep moving.'],
 ];
 function resTip(why, killer) {
   for (const s of [why, killer]) if (s && s !== 'Out of reinforcements') for (const [re, t] of RES_TIPS) if (re.test(s)) return t;

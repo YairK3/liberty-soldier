@@ -42,14 +42,14 @@ try {
       p.dropT=0; p.inv=0;
       const place=(type,dx,dy,ang)=>Object.assign(spawnAlien(type,x+dx,y+dy,true,true), {ang,emerge:0});
       const brute=place('brute',145,-33,Math.PI);
-      o.blocked=damageAlien(brute,22,100,0,false,1)==='bounce' && !brute.plateDamage && brute.cue==='bounce' && brute.hp===brute.max;
+      o.blocked=damageAlien(brute,22,100,0,false,1)==='bounce' && !brute.plateDamage && brute.hp===brute.max;
       const charger=place('charger',-172,55,0);
-      o.plate=damageAlien(charger,charger.max*.46,-100,0,false,4)==='hit' && charger.broken && charger.cue==='broken';
+      o.plate=damageAlien(charger,charger.max*.46,-100,0,false,4)==='hit' && charger.broken;
       o.local=damageAlien(charger,22,-100,0,false,1)==='half' && ALIENS.charger.front===3;
       const rear=place('brute',140,105,0);
-      o.weak=damageAlien(rear,14,100,0,false,1)==='crit' && rear.cue==='weak';
+      o.weak=damageAlien(rear,14,100,0,false,1)==='crit';
       const spitter=place('spitter',-40,-90,0);
-      o.stagger=damageAlien(spitter,STAG.dmg+1,-100,0,false,2)==='hit' && spitter.stag>0 && spitter.cue==='stagger';
+      o.stagger=damageAlien(spitter,STAG.dmg+1,-100,0,false,2)==='hit' && spitter.stag>0;
       const threat=place('hunter',-125,-65,0); threat.state=1; threat.chx=.94; threat.chy=.34;
       G.gas.push({x:x-220,y:y-55,r:55,life:7,max:10});
       G.fires.push({x:x+28,y:y+120,r:52,life:7,max:10});

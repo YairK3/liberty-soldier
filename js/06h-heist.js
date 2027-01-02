@@ -198,7 +198,7 @@ function hsAlert(H, dt, p, alive) {
     H.clearT = 0; if (A.s < 2) { A.s = 2; if (A.raise <= 0) A.raise = T; if (H.t - H.seenAt > 8) AU.play('machinecall'); H.seenAt = H.t; }
     const b = A.raise; A.raise -= dt; if (Math.ceil(b) !== Math.ceil(A.raise)) AU.play('beep', 1);
     if (A.raise <= 0) { A.s = 3; A.cool = HEIST.COOL; A.ever = true; H.next = 0; AU.play('alarm'); G.shake = Math.max(G.shake, 4);
-      for (const a of H.guards) if (a.hp > 0) { a.aggro = a.spotted = true; a.alertT = 0.8; a.lastX = p.x; a.lastY = p.y; a.unseen = 0; } }
+      for (const a of H.guards) if (a.hp > 0) { a.aggro = a.spotted = true; a.lastX = p.x; a.lastY = p.y; a.unseen = 0; } }
     return;
   }
   if (A.s === 2) { if ((H.clearT += dt) < 1.5) return; A.s = 1; }
@@ -270,7 +270,7 @@ function hsLedger(w, H, dt, p, alive) {
 function hsGrab(w, H, p) {
   H.st = 'run'; H.runT = 0; H.sent = 0; H.next = 4; H.al.s = 3; H.flash = 1.2; G.shake = Math.max(G.shake, 9); G.stop = Math.max(G.stop, 0.05);
   AU.play('alarm'); AU.play('bigboom', 0, H.x, H.y); hsSet(H.frontG, false);
-  for (const a of H.guards) if (a.hp > 0) { a.aggro = a.spotted = true; a.alertT = 0.8; a.lastX = p.x; a.lastY = p.y; a.unseen = 0; }
+  for (const a of H.guards) if (a.hp > 0) { a.aggro = a.spotted = true; a.lastX = p.x; a.lastY = p.y; a.unseen = 0; }
   H.roverT = 2.5;
 }
 function hsRun(w, H, dt, p, alive) {
@@ -399,7 +399,7 @@ function hsVaultTop(q) { // painted strongbox of 07h, seen from above, its door 
 function hsLedgerAt(L) { hsPut(hsBake(G.world.pal).ledger, L); dkUp(L); dkLamp(0, -6, 26 + 4 * Math.sin(G.t * 4), '255,207,90', 0.55); ctx.restore(); }
 function hsPlateAt(q) { const z = 5 + Math.sin(G.t * 3 + q.x) * 2; hsPut(hsBake(G.world.pal).plate, q, 1, z); dkUp(q); dkLamp(0, -z * DK.LZ, 26, '255,207,90', 0.6); ctx.restore(); }
 function hsHeld(x, y) { const c = hsBake(G.world.pal).ledger; ctx.save(); ctx.translate(x || 0, y || 0); ctx.scale(0.8, 0.8); dkPut(c); dkLamp(0, -4, 18, '255,207,90', 0.45); ctx.restore(); }
-function hsBeam(o) { dkUp(o); const h = 90, g = ctx.createLinearGradient(0, -h, 0, 0); g.addColorStop(0, 'rgba(255,207,90,0)'); g.addColorStop(1, 'rgba(255,214,120,' + (0.28 + 0.08 * Math.sin(G.t * 4)) + ')'); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(-11, -h); ctx.lineTo(11, -h); ctx.lineTo(7, 0); ctx.fill(); ctx.restore(); }
+function hsAir(w, vis) { const H = w.heist; if (H.al) for (const b of H.bear) if (!b.plate.out && b.a && b.a.hp > 0 && vis(b.a.x, b.a.y, 60)) { const a = b.a, z = a.r * 1.7; hsPut(hsBake(w.pal).plate, a, 1, z); dkUp(a); dkLamp(0, -z * DK.LZ, 15, '255,207,90', 0.45); ctx.restore(); } } // a bearer wears its plate
 function hsTop(e) { // one standing piece of the top-down compound
   const A = hsBake(G.world.pal), H = G.world.heist, s = H.st === 'done' ? 0 : H.al ? H.al.s : 0;
   if (e.n === 'tb-wall') return hsPut(e.i & 1 ? A.v : A.h, e);
@@ -425,8 +425,8 @@ function hsDraw(w, vis) {
       for (const o of S) o.f(o.e);
     }
   }
-  for (const b of H.bear) if (b.plate.out && !b.plate.got && vis(b.plate.x, b.plate.y, 120)) { v25Put(hsBeam, b.plate); v25Put(hsPlateAt, b.plate); }
-  if (L.out && !L.carried && !L.car && !L.gone && vis(L.x, L.y, 120)) { v25Put(hsBeam, L); v25Put(hsLedgerAt, L); }
+  for (const b of H.bear) if (b.plate.out && !b.plate.got && vis(b.plate.x, b.plate.y, 120)) v25Put(hsPlateAt, b.plate);
+  if (L.out && !L.carried && !L.car && !L.gone && vis(L.x, L.y, 120)) v25Put(hsLedgerAt, L);
   if (H.st !== 'done') for (const q of H.pots) if (vis(q.x, q.y, 60) && !q.used) { if (up) v25Put(hsPot, q); else if (!V25.on) { ctx.drawImage(hsBake(w.pal).sh, q.x - 20, q.y - 16, 46, 44); hsPut(hsBake(w.pal).barrel, q); } }
 }
 function hsBar(b) { // top-down: a plate of a fence
@@ -443,23 +443,10 @@ function hsLights(w, L, E) {
   if (H.flash > 0) L(H.x, H.y, 700, '255,90,60', H.flash * 0.6);
   if (H.L.out && !H.L.gone) L(H.L.x, H.L.y, 110, '255,207,90', 0.5);
 }
-/* the key over its carrier, the E key, progress bars, arrows toward a coming squad: readable at night and in fog. What to do stands in the objective row */
+/* the key over what it works on; rank -1 = it works with the ledger in his arms (carryUse) */
 function hsMarks(w) {
-  const H = w.heist, p = G.player, t = G.t; if (!H.al || G.result != null || H.st === 'done' && !H.sq.length) return;
-  const at = (o, h) => [w2sx(o.x), V25.on ? w2sy(o.y, groundZ(o.x, o.y) + h) : w2sy(o.y, 0) - h * DK.LZ * SCALE];
-  ctx.save();
-  for (const b of H.bear) if (!b.plate.out && b.a && b.a.hp > 0 && hsNear(b.a, p, 900)) { // the plate shows over whoever carries it
-    const [x, y] = at(b.a, 74), k = SCALE * 1.15; ctx.save(); ctx.translate(x, y + Math.sin(t * 3) * 2); ctx.scale(k, k); dkLamp(0, 0, 20, '255,207,90', 0.5); ctx.translate(0, 3); dkPut(hsBake(w.pal).plate); ctx.restore();
-  }
-  const u = hsUse(H, p), alive = !p.dead && p.dropT <= 0;
-  if (u && u.k !== 'car' && !G.termPanel) { const [x, y] = at(u.o, u.k === 'smoke' ? 44 : u.k === 'take' ? 34 : 88); dkText(usePrompt(), x, y, 18, '#ffd23c'); } // the rover has its own prompt
-  if (H.job) { const [x, y] = at(H.job.o, 104); dkBar(x, y + 8, 92, H.job.t / H.job.T, HEIST.GOLD); }
-  if (alive) for (const q of H.sq) { // chevrons on the ground where a squad comes from
-    const ca = Math.cos(q.a), sa = Math.sin(q.a);
-    for (let i = 0; i < 3; i++) { const f = (t * 1.1 + i / 3) % 1, r = 235 - f * 90, al = Math.sin(f * Math.PI), pt = (rr, o) => { const x = p.x + ca * rr - sa * o, y = p.y + sa * rr + ca * o; return [w2sx(x), w2sy(y, groundZ(p.x, p.y))]; }, a = pt(r + 18, -22), b = pt(r, 0), c = pt(r + 18, 22);
-      for (const [col, lw] of [['rgba(12,10,8,' + 0.7 * al + ')', 10], ['rgba(255,150,60,' + al + ')', 5]]) { ctx.strokeStyle = col; ctx.lineWidth = lw * Math.max(0.8, SCALE); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.stroke(); } }
-  }
-  ctx.restore();
+  const H = w.heist, p = G.player, u = H.al && G.result == null && hsUse(H, p); if (!u || u.k === 'no') return;
+  wPrompt(u.o.x, u.o.y + dkLift(u.o, { turn: 88, drop: 96, lift: 96, take: 34, smoke: 44 }[u.k] || 72), carrying() ? -1 : 3);
 }
 
 /* ---------- the test bot: the loud way, straight through the front ---------- */
@@ -497,7 +484,7 @@ mxAdd({
   busy: w => !!w.heist.al && (w.heist.st === 'run' || w.heist.st === 'grab' || w.heist.al.s > 1 || !!w.heist.job || hsNear(w.heist, G.player, 420)),
   done: w => w.heist.st === 'done', done3: w => Math.min(1, w.heist.got / (w.heist.need || 3)) + (w.heist.st === 'run' || w.heist.st === 'grab' ? 1 : 0),
   win: w => { const H = w.heist; H.st = 'done'; H.got = H.need; Object.assign(H.L, { carried: false, car: null, gone: true, out: true }); H.job = null; H.sq.length = 0; H.al.s = 0; H.vault.open = true; for (const b of H.bear) b.plate.got = true; },
-  cards: hsCards, points: hsPoints, next: hsNext, draw: hsDraw, marks: hsMarks, lights: hsLights, bot: hsBot,
+  cards: hsCards, points: hsPoints, next: hsNext, draw: hsDraw, air: hsAir, marks: hsMarks, lights: hsLights, bot: hsBot,
   sheets: (w, L) => L.push('prop-vault', 'mech-rover', 'mech-rgun', 'mech-driver', 'mech-wheel'),
   short: w => { const H = w.heist; return 'LEDGER ' + (H.st === 'done' ? '✓' : H.st === 'plates' ? Math.min(H.got, H.need) + '/' + H.need + ' PLATES' : H.st === 'run' ? 'TO THE PAD' : 'VAULT OPEN'); },
   stat: w => ['Key plates', (w.heist.got || 0) + ' / ' + (w.heist.need || 3)],

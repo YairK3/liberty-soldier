@@ -217,8 +217,6 @@ function drawQuick(vis) {
   const t = G.t, p = G.player;
   ctx.save();
   ctx.fillStyle = 'rgba(60,46,30,.32)'; ctx.beginPath(); ctx.arc(C.x, C.y, 140, 0, TAU); ctx.fill(); // trampled ground
-  ctx.strokeStyle = C.st === 'on' ? 'rgba(255,90,70,' + (0.35 + 0.25 * Math.sin(t * 4)) + ')' : C.done ? 'rgba(125,255,138,.35)' : 'rgba(255,210,60,.5)';
-  ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 10; ctx.beginPath(); ctx.arc(C.x, C.y, C.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   // tent
   const ta = C.ang + Math.PI * 0.62, tx = C.x + Math.cos(ta) * 62, ty = C.y + Math.sin(ta) * 62;
   ctx.translate(tx, ty); ctx.rotate(ta);
@@ -236,9 +234,8 @@ function drawQuick(vis) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(k.x - 13, k.y - 9, 30, 22);
     ctx.fillStyle = C.crateT > 0 ? '#6a5a3a' : '#9a7a3a'; ctx.fillRect(k.x - 15, k.y - 12, 30, 22);
     ctx.fillStyle = '#e0c84a'; ctx.fillRect(k.x - 15, k.y - 3, 30, 4); ctx.strokeStyle = '#3a2a12'; ctx.lineWidth = 1.5; ctx.strokeRect(k.x - 15, k.y - 12, 30, 22);
-    if (!p.dead && d2(p.x, p.y, k.x, k.y) < 160 * 160) { wLabel(C.crateT > 0 ? 'RESTOCKING ' + Math.ceil(C.crateT) + ' s' : d2(p.x, p.y, k.x, k.y) < 42 * 42 ? usePrompt() + ' RESUPPLY' : 'CAMP CRATE', k.x, k.y - 18, '#e0c84a'); }
+    if (!p.dead && !(C.crateT > 0) && d2(p.x, p.y, k.x, k.y) < 42 * 42) wPrompt(k.x, k.y - 22);
   }
-  if (C.st === 'idle' && !p.dead && d2(p.x, p.y, C.x, C.y) < 600 * 600) { wLabel('STEP IN TO START THE DEFENCE', C.x, C.y - C.r - 12, '#ffd23c'); }
   ctx.restore();
 }
 function qmLights(L, E) {
@@ -246,7 +243,6 @@ function qmLights(L, E) {
   L(C.x, C.y, 210, C.st === 'on' ? '255,150,110' : '255,220,170', 0.35);
   if (C.crate) E(C.crate.x, C.crate.y - 3, 8, C.crateT > 0 ? '160,140,90' : '255,220,90', 0.6);
 }
-function qmMarks() {} // the kill bar is gone: the objective row counts the kills
 
 /* ---------- operations ---------- */
 function opPool(level) {

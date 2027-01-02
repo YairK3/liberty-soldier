@@ -65,7 +65,7 @@ function ti25Unit(a) {
     if (t === 'shear' && st === 4) ti25Slash(an, clamp(a.stT / 0.22, 0, 1), k);
     if (a.burn > 0 || a.slow > 0) { const w = a.r * 2.1, y = -(z + U.mid * k) * V25.KZ, go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a.burn > 0 ? 0.5 + 0.2 * Math.sin(G.t * 25 + a.leg * 7) : 0.28; ctx.drawImage(lightSprite(a.burn > 0 ? '255,120,30' : '120,220,70'), -w, y - w, w * 2, w * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; }
   }
-  pl25End(); if (P.shade || a.dk) return; ti25Marks(a, z, U.top * k0);
+  pl25End(); if (P.shade || a.dk) return; ti25Flare(a, z, U.top * k0);
 }
 function ti25Slash(an, f, k) { // the cut: a hot arc at blade height
   const q = pl25At(an, [6, 0, 26], k), go = ctx.globalCompositeOperation, r = 30 * k, a0 = an - 1.2 + (1 - f) * 0.6; ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
@@ -76,15 +76,9 @@ function ti25Jet(x, y, R) { // the braking thruster of a unit falling out of the
   const go = ctx.globalCompositeOperation, g = ctx.createLinearGradient(x, y - 20, x, y - 105); g.addColorStop(0, 'rgba(255,120,60,.75)'); g.addColorStop(1, 'rgba(255,60,40,0)');
   ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(x - R * 0.35, y - 105, R * 0.7, 85); ctx.globalCompositeOperation = go;
 }
-function ti25Marks(a, z, top) { // bars and signs over the head, the stun ring at its feet
-  const x = a.x, y = a.y + mc25Up(a.x, a.y, z + top) - 6;
-  if (a.calling > 0) {
-    const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,40,' + (0.25 + 0.2 * Math.sin(G.t * 20)) + ')'; ctx.fillRect(x - 2, y - 110, 4, 110); ctx.globalCompositeOperation = go;
-    bar(x, y - 12, 44, 1 - a.calling / a.callMax, '#ff5a48'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff5a48' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', x, y - 16);
-  }
-  if (a.stun > 0 && !blaDown(a)) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, a.y + mc25Up(a.x, a.y, a.d.fly ? z : a.z || 0), a.r + 5, 0, TAU); ctx.stroke(); }
-  if (a.big) { bar(x, y - 10, 120, a.hp / a.max, '#ff5a48'); ctx.fillStyle = '#ff5a48'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText('ASSESSOR PRIME', x, y - 16); ctx.fillText('ASSESSOR PRIME', x, y - 16); }
-  else if (a.d.hvy && a.hp < a.max) bar(x, y, 44, a.hp / a.max, '#ff6b4a');
+function ti25Flare(a, z, top) { // signalling a drop: a red flare over its head
+  if (!(a.calling > 0)) return; const y = a.y + mc25Up(a.x, a.y, z + top) - 6, go = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,40,' + (0.25 + 0.2 * Math.sin(G.t * 20)) + ')'; ctx.fillRect(a.x - 2, y - 110, 4, 110); ctx.globalCompositeOperation = go;
 }
 function drawTi25Unit(a) { if (!pl25Hook(ti25Unit, a)) (a.air ? drawAir25 : drawAlien)(a); }
 
@@ -124,7 +118,6 @@ function ti25Ship(d) {
   }
   pl25End(); if (P.shade) return;
   if (d.down && G.state === 'play') { ti25Smoke(s.x + rand(-26, 26), s.y + rand(-20, 20), z + 40, 13, 0.5); return; }
-  if (d.hp < d.maxHp && d.t > 0.5 && d.t < (d.end || 1e9) + 1.5) { const f = Math.max(0, d.hp / d.maxHp), y = s.y + mc25Up(s.x, s.y, z + 74) - 40; ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(s.x - 32, y, 64, 6); ctx.fillStyle = f > 0.5 ? '#ffd34a' : '#ff5a48'; ctx.fillRect(s.x - 31, y + 1, 62 * f, 4); }
 }
 function drawTi25Ship(d) { pl25Hook(ti25Ship, d); }
 function ti25ShipDown(d, s) { if (V25.on) TI25.wrecks.push({ x: s.x, y: s.y, a: Math.atan2(d.dy, d.dx) + s.spin, t0: G.t, w: G.world }); if (TI25.wrecks.length > 4) TI25.wrecks.shift(); }
@@ -159,10 +152,10 @@ function ti25Air(vis) {
   const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (const a of G.aliens) {
     if (a.hp <= 0 || a.state !== 1 || (a.type !== 'bailiff' && a.type !== 'assessor') || !vis(a.x, a.y, 600)) continue; const p = machAim(a), as = a.type === 'assessor';
-    for (const sd of as ? [-1, 1] : [1]) { const m = ti25Muzzle(a, sd), D = Math.hypot(p.x - m.x, p.y - m.y), an = as ? a.ang : Math.atan2(p.y - m.y, p.x - m.x), L = as ? 640 : Math.min(640, D + 40), tx = m.x + Math.cos(an) * L, ty = m.y + Math.sin(an) * L;
-      const z0 = groundZ(a.x, a.y) + m.z, zp = groundZ(p.x, p.y) + 30 + (p.z || 0), z1 = z0 + (zp - z0) * Math.min(1.1, L / Math.max(40, D)), al = 0.35 + 0.3 * Math.sin(G.t * 40);
-      const x0 = m.x, y0 = m.y + v25Lift(z0), y1 = ty + v25Lift(z1), g = ctx.createLinearGradient(x0, y0, tx, y1); g.addColorStop(0, 'rgba(255,50,30,' + al + ')'); g.addColorStop(0.8, 'rgba(255,50,30,' + al * 0.8 + ')'); g.addColorStop(1, 'rgba(255,50,30,0)');
-      ctx.strokeStyle = g; ctx.lineWidth = as ? 2.6 : 1.4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(tx, y1); ctx.stroke(); }
+    const m = ti25Muzzle(a, 1); if (as) { const x = m.x, y = m.y; ti25Muzzle(a, -1); m.x = (m.x + x) / 2; m.y = (m.y + y) / 2; } // between its two cannons
+    const D = Math.hypot(p.x - m.x, p.y - m.y), an = as ? a.ang : Math.atan2(p.y - m.y, p.x - m.x), L = as ? 640 : Math.min(640, D + 40), tx = m.x + Math.cos(an) * L, ty = m.y + Math.sin(an) * L;
+    const z0 = groundZ(a.x, a.y) + m.z, zp = groundZ(p.x, p.y) + 30 + (p.z || 0), z1 = z0 + (zp - z0) * Math.min(1.1, L / Math.max(40, D));
+    ctx.strokeStyle = aimRay(machWind(a)); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(m.x, m.y + v25Lift(z0)); ctx.lineTo(tx, ty + v25Lift(z1)); ctx.stroke();
   }
   ctx.globalCompositeOperation = go; ctx.lineCap = 'butt'; return true;
 }
@@ -187,7 +180,7 @@ function ti25Light(a, L, E) { // light thrown on the ground; the glow itself is 
 function ti25AirLights(L, E, vis) {
   if (!ti25On() || !pl25Ok('ti-ship', 'ti-rocket')) return false;
   for (const d of G.machDrops) { if (d.spawned < d.n) L(d.x, d.y, 130, '255,50,30', 0.3 + 0.15 * Math.sin(G.t * 10)); const s = dropShip(d); if (vis(s.x, s.y, 200)) L(s.x, s.y, 170, '255,120,60', 0.3); }
-  for (const r of G.machRockets) { L(r.x, r.y, 90, '255,140,60', 0.4); E(r.x, r.y + mc25Up(r.x, r.y, ti25RocketZ(r)), 14, '255,180,90', 1); L(r.tx, r.ty, 70, '255,40,20', 0.3); }
+  for (const r of G.machRockets) { L(r.x, r.y, 90, '255,140,60', 0.4); E(r.x, r.y + mc25Up(r.x, r.y, ti25RocketZ(r)), 14, '255,180,90', 1); }
   for (const q of TI25.wrecks) if (q.w === G.world && G.t - q.t0 < 25) L(q.x, q.y, 130, '255,120,50', 0.4 * (1 - (G.t - q.t0) / 25) * (0.85 + 0.15 * Math.sin(G.t * 17)));
   return true;
 }

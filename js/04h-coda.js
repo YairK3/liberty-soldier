@@ -67,7 +67,7 @@ function codaShieldHit(a, dmg, kx, ky, quiet, pen) {
     for (let i = 0; i < 3; i++) { const q = part(x, y, rand(-90, 90), rand(-90, 90), 0.25, 1.6, '#e2c8ff', 0.85); q.kind = 5; }
     AU.play('cshield', 0, a.x, a.y);
   }
-  if (a.shp <= 0) { a.shp = 0; a.shDown = 0.4; codaShatter(a.x, a.y, a.r * 1.45, 18); AU.play('cpop', 0, a.x, a.y); }
+  if (a.shp <= 0) { a.shp = 0; codaShatter(a.x, a.y, a.r * 1.45, 18); AU.play('cpop', 0, a.x, a.y); }
   return strong ? 'hit' : 'half';
 }
 function codaShatter(x, y, R, n) { // a ring of glass and light flying apart
@@ -104,7 +104,6 @@ function bakeSpirePad(n, pal) {
     while (d < R - 20) { d += 14 + rr() * 16; a += (rr() - 0.5) * 0.35; g.lineTo(c + Math.cos(a) * d, c + Math.sin(a) * d); }
     g.strokeStyle = 'rgba(190,140,255,.28)'; g.lineWidth = 2.2; g.stroke(); g.strokeStyle = 'rgba(240,225,255,.22)'; g.lineWidth = 0.8; g.stroke();
   }
-  g.strokeStyle = 'rgba(200,160,255,.22)'; g.lineWidth = 1.2; g.setLineDash([6, 8]); g.beginPath(); g.arc(c, c, SPIRE_PRONG, 0, TAU); g.stroke(); g.setLineDash([]); // the prong circle
   for (let i = 0; i < 70; i++) { g.fillStyle = rr() < 0.5 ? 'rgba(235,220,255,.2)' : 'rgba(0,0,0,.2)'; g.fillRect(c + (rr() - 0.5) * R * 1.6, c + (rr() - 0.5) * R * 1.6, 1.2, 1.2); }
   n.creepCv = cv; n.creepS = S;
 }
@@ -244,7 +243,7 @@ function codaDeath(a, kx, ky) {
 }
 
 /* ---------- rifts: warp-in portals bring the reinforcements ---------- */
-/* replaces startBreach on Coda maps: a violet ring tears open (1.6 s), units step through one by one, it closes */
+/* replaces startBreach on Coda maps: a violet hole tears open (1.6 s), units step through one by one, it closes */
 const RIFT_OPEN = 1.6;
 function codaRift(x, y, n, th0) {
   const th = th0 || G.level >= 4 && !G.tut && Math.random() < 0.6 ? th0 || ['choir', 'wardens', 'blink', 'heavy'][(Math.random() * 4) | 0] : null;
@@ -280,7 +279,7 @@ function updateCodas(dt) {
   // shields: regenerate after a quiet spell
   for (const a of G.aliens) {
     if (!a.shMax || a.hp <= 0) continue;
-    a.shHit = Math.max(0, a.shHit - dt); if (a.shDown > 0) a.shDown -= dt;
+    a.shHit = Math.max(0, a.shHit - dt);
     if (a.shT > 0) { a.shT -= dt; continue; }
     if (a.shp < a.shMax) { const was = a.shp; a.shp = Math.min(a.shMax, a.shp + a.shMax * CODA_SH.regen * dt); if (was <= 0) AU.play('cshup', 0, a.x, a.y); }
   }
@@ -406,20 +405,12 @@ function drawRequiemBody(a, R, P, lx, ly) {
 }
 const CODA_BODY = { murmur: drawMurmurBody, lyre: drawLyreBody, vigil: drawVigilBody, flicker: drawFlickerBody, requiem: drawRequiemBody };
 const CODA_VS = { murmur: 1.45, lyre: 1.45, vigil: 1.35, flicker: 1.5, requiem: 1.25 };
-/* the hexagonal energy shield: brighter when struck, flickers when low */
+/* the energy shield: a soft shell, brighter when struck, flickers when low */
 function drawWard(a) {
-  if (!(a.shp > 0) && !(a.shDown > 0)) return;
-  const R = a.r * 1.5, f = a.shp / a.shMax, go = ctx.globalCompositeOperation;
-  ctx.globalCompositeOperation = 'lighter';
-  if (a.shDown > 0 && !(a.shp > 0)) { ctx.strokeStyle = 'rgba(230,200,255,' + a.shDown * 2 + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y, R * (1.4 - a.shDown), 0, TAU); ctx.stroke(); ctx.globalCompositeOperation = go; return; }
-  const fl = f < 0.3 && Math.sin(G.t * 40) > 0 ? 0.4 : 1, k = (0.35 + 0.65 * f) * fl + a.shHit * 3;
-  const g = ctx.createRadialGradient(a.x, a.y, R * 0.55, a.x, a.y, R); g.addColorStop(0, 'rgba(170,110,255,0)'); g.addColorStop(0.85, 'rgba(180,120,255,' + 0.18 * k + ')'); g.addColorStop(1, 'rgba(225,190,255,' + 0.45 * k + ')');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a.x, a.y, R, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(220,180,255,' + 0.5 * k + ')'; ctx.lineWidth = 1.2; ctx.beginPath(); // hex lattice on the rim
-  const n = a.big ? 16 : a.d.hvy ? 12 : 9, rot = G.t * 0.4;
-  for (let i = 0; i <= n; i++) { const an = rot + i / n * TAU, rr = R * (i % 2 ? 0.92 : 1); if (i) ctx.lineTo(a.x + Math.cos(an) * rr, a.y + Math.sin(an) * rr); else ctx.moveTo(a.x + Math.cos(an) * rr, a.y + Math.sin(an) * rr); }
-  ctx.stroke();
-  ctx.globalCompositeOperation = go;
+  if (!(a.shp > 0)) return;
+  const R = a.r * 1.5, f = a.shp / a.shMax, go = ctx.globalCompositeOperation, k = (0.35 + 0.65 * f) * (f < 0.3 && Math.sin(G.t * 40) > 0 ? 0.4 : 1) + a.shHit * 3;
+  const g = ctx.createRadialGradient(a.x, a.y, R * 0.3, a.x, a.y, R); g.addColorStop(0, 'rgba(170,110,255,0)'); g.addColorStop(0.75, 'rgba(190,130,255,' + 0.22 * k + ')'); g.addColorStop(1, 'rgba(190,130,255,0)');
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a.x, a.y, R, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go;
 }
 function drawCoda(a) {
   const R = a.r, t = a.type, vs = CODA_VS[t] || 1.4, warp = a.emerge > 0 ? clamp(1 - a.emerge / 0.45, 0, 1) : 1;
@@ -440,13 +431,7 @@ function drawCoda(a) {
     ctx.fillStyle = g; ctx.fillRect(a.x - R * 0.6, a.y - 110, R * 1.2, 110); ctx.globalCompositeOperation = go;
   }
   if (a.shMax) drawWard(a);
-  if (a.calling > 0) { // opening a rift: a violet beam and a countdown bar
-    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(200,130,255,' + (0.25 + 0.2 * Math.sin(G.t * 20)) + ')'; ctx.fillRect(a.x - 2, a.y - 120, 4, 120); ctx.globalCompositeOperation = go;
-    bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, CODA_COL); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? CODA_COL : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26);
-  }
-  if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
-  if (a.big) { bar(a.x, a.y - a.r * 1.6 - 18, 120, a.hp / a.max, CODA_COL); if (a.shp > 0) bar(a.x, a.y - a.r * 1.6 - 11, 120, a.shp / a.shMax, '#e2c8ff'); }
-  else if (a.d.hvy && (a.hp < a.max || a.shp < a.shMax)) { bar(a.x, a.y - a.r * 1.6 - 10, 44, a.hp / a.max, '#b68cff'); if (a.shp > 0) bar(a.x, a.y - a.r * 1.6 - 4, 44, a.shp / a.shMax, '#e2c8ff'); }
+  if (a.calling > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(200,130,255,' + (0.25 + 0.2 * Math.sin(G.t * 20)) + ')'; ctx.fillRect(a.x - 2, a.y - 120, 4, 120); ctx.globalCompositeOperation = go; } // opening a rift: a violet beam
 }
 const HUSK_STUB = { state: 0, ph: 0.6, leg: 0, fireT: 0, chg: 0, stT: 0 };
 function drawCodaHusk(d) {
@@ -465,7 +450,6 @@ function drawSpire(n) {
     if (!h.dead && !dead) { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(200,140,255,' + (0.18 + 0.15 * pu + (h.open || 0)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx, hy - hh * 0.8); ctx.lineTo(x, y - H * 0.55); ctx.stroke(); ctx.globalCompositeOperation = go; }
     cSpike(hx, hy, 9, hh, h.dead, h.flash > 0);
     if (h.flash > 0) h.flash -= 1 / 60;
-    if (!h.dead && h.hp < h.max) bar(hx, hy - hh - 10, 34, h.hp / h.max, '#d59cff');
   }
   ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.moveTo(x - 22, y + 4); ctx.lineTo(x + 22, y + 4); ctx.lineTo(x + 22 + H * 0.5, y + H * 0.55); ctx.closePath(); ctx.fill(); // long shadow away from the light
   cSpike(x - 14, y + 4, 12, H * 0.45, dead); cSpike(x + 15, y + 2, 11, H * 0.55, dead); // side shards
@@ -494,16 +478,10 @@ function drawCodaWorld(vis) {
     const o = riftOpen(d), R = 64 * o, sp = G.t * 2.2;
     ctx.fillStyle = 'rgba(14,6,30,' + 0.85 * o + ')'; bE(ctx, d.x, d.y, R, R * 0.62); ctx.fill(); // the void
     ctx.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < 3; k++) { ctx.strokeStyle = 'rgba(' + (k ? '190,130,255' : '240,220,255') + ',' + (0.75 - k * 0.2) * o + ')'; ctx.lineWidth = 4 - k; ctx.beginPath(); ctx.ellipse(d.x, d.y, R * (1 + k * 0.12), R * 0.62 * (1 + k * 0.12), 0, sp * (k % 2 ? -1 : 1), sp * (k % 2 ? -1 : 1) + TAU * 0.8); ctx.stroke(); }
     for (let k = 0; k < 6; k++) { const an = k / 6 * TAU + sp * 0.6, r0 = R * 0.25, r1 = R * 0.95; ctx.strokeStyle = 'rgba(210,160,255,' + 0.35 * o + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(d.x + Math.cos(an) * r0, d.y + Math.sin(an) * r0 * 0.62); ctx.quadraticCurveTo(d.x + Math.cos(an + 0.6) * R * 0.7, d.y + Math.sin(an + 0.6) * R * 0.45, d.x + Math.cos(an + 1) * r1, d.y + Math.sin(an + 1) * r1 * 0.62); ctx.stroke(); }
     ctx.globalCompositeOperation = go;
-    if (d.t < RIFT_OPEN) { ctx.strokeStyle = 'rgba(200,140,255,.7)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -G.t * 40; ctx.beginPath(); ctx.arc(d.x, d.y, 80, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } // incoming
   }
-  for (const a of G.aliens) if (a.type === 'flicker' && a.state === 1 && a.hp > 0 && vis(a.tx, a.ty, 40)) { // where a Flicker will appear
-    const f = 1 - a.stT / 0.5; ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = 'rgba(230,190,255,' + (0.4 + 0.5 * f) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.tx, a.ty, 22 - f * 10, 0, TAU); ctx.stroke();
-    ctx.fillStyle = 'rgba(200,140,255,' + 0.3 * f + ')'; ctx.beginPath(); ctx.arc(a.tx, a.ty, 12 * f, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = go;
-  }
+  for (const a of G.aliens) if (a.type === 'flicker' && a.state === 1 && a.hp > 0 && vis(a.tx, a.ty, 40)) dangerSpot(a.tx, a.ty, 34, 1 - a.stT / 0.5); // where a Flicker will appear and strike
 }
 /* above the ground: Requiem aim lines and beams (drawn after the flyers) */
 function drawCodaAir(vis) {
@@ -513,7 +491,7 @@ function drawCodaAir(vis) {
   for (const a of G.aliens) {
     if (a.type !== 'requiem' || a.hp <= 0 || (a.state !== 1 && a.state !== 2) || !vis(a.x, a.y, 600)) continue;
     const ca = Math.cos(a.beamA), sa = Math.sin(a.beamA), x0 = a.x + ca * a.r * 1.1, y0 = a.y + sa * a.r * 1.1;
-    if (a.state === 1) { const L = a.big ? 520 : 420; ctx.strokeStyle = 'rgba(230,140,255,' + (0.3 + 0.3 * Math.sin(G.t * 40)) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + ca * L, y0 + sa * L); ctx.stroke(); continue; }
+    if (a.state === 1) { const L = a.big ? 520 : 420; ctx.strokeStyle = 'rgba(230,140,255,' + (0.14 + 0.3 * clamp(1 - a.stT / 1.2, 0, 1)) + ')'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + ca * L, y0 + sa * L); ctx.stroke(); continue; }
     const L = a.beamL || 0, jit = Math.random() * 4;
     ctx.strokeStyle = 'rgba(190,100,255,.35)'; ctx.lineWidth = 26 + jit; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + ca * L, y0 + sa * L); ctx.stroke();
     ctx.strokeStyle = 'rgba(235,170,255,.7)'; ctx.lineWidth = 10; ctx.stroke();

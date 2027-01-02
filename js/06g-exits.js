@@ -13,7 +13,7 @@
      s.state 'pass'  a pass over the flak
      s.shut          landed, ramp up: no boarding yet (wounded)
      s.hurt          0..2 burning engines
-   Waves: EX.plan = [{ t, push, mul, dirs }]: sent when G.extractT falls to t. exTell shows the arrows on the ground and the maps.
+   Waves: EX.plan = [{ t, push, mul, dirs }]: sent when G.extractT falls to t. EX.tell puts the arrows on the maps.
    Hooks in shared files: startExtraction (05), exTick from updateMission and updateHeron (06), exCards (the current step as an order) / exBrief (10-hud),
    exSafe (12-combat landing), w.pads (ground shadows in 07-art, 07o-terrain25). Death: nothing here is lost while you are in the pod. */
 const EX = { id: 'heron', plan: [], tell: [], patch: [] };
@@ -156,7 +156,7 @@ function exBrief(objRow) { const X = EXITS[G.world.exit] || EXITS.heron; return 
 
 /* ---------- the plain one ---------- */
 EXITS.heron = {
-  name: 'Extract', tip: 'Call the Heron at the pad and hold for 60 s. Arrows show where each wave comes from',
+  name: 'Extract', tip: 'Call the Heron at the pad and hold for 60 s. The minimap shows where each wave comes from',
   call() {
     const T = 60 - (hasBooster('pilot') ? 15 : 0);
     exPlan(T, [[35, 2, 1, 1], [10, 3, 1, 2]]);
@@ -397,10 +397,7 @@ mxAdd({
   },
   air(w, vis) {
     if (EX.id === 'burn' && EX.u && !(EX.warn > 0)) exDrawFlames(w, vis);
-    const e = w.extract, d = exDist(G.player, e);
-    if (G.phase === 'exfil' && (EX.id === 'waveoff' && EX.phase === 'run' || EX.id === 'burn') && !G.result && d > 200) drawBeam(e.x, e.y, '255,210,90', 0.45);
   },
-  marks: exMarks,
   lights(w, L, E) {
     if (EX.id === 'burn' && EX.u && !(EX.warn > 0)) { // the glow of the front on the ground ahead of it
       const e = w.extract, u = EX.u, p = G.player, side = (p.x - e.x) * -u.y + (p.y - e.y) * u.x;
@@ -464,35 +461,10 @@ function exDrawFlames(w, vis) {
   }
   ctx.globalCompositeOperation = op; ctx.globalAlpha = al;
 }
-/* the two patch spots: a ring on the ground that fills, and the hull bar */
+/* the two patch spots: the key, then a pool of light while he works (the burning engine shows where) */
 function exDrawFix() {
-  const p = G.player;
-  for (const f of EX.patch) {
-    const y = f.y + (V25.on ? v25Lift(groundZ(f.x, f.y)) : 0), near = d2(p.x, p.y, f.x, f.y) < 36 * 36, done = f.f >= 1, pu = 0.5 + 0.5 * Math.sin(G.t * 5);
-    const g = ctx.createRadialGradient(f.x, y, 6, f.x, y, 34); g.addColorStop(0, done ? 'rgba(90,255,150,.04)' : 'rgba(255,210,60,.05)'); g.addColorStop(1, done ? 'rgba(90,255,150,.18)' : 'rgba(255,190,60,' + (0.16 + 0.14 * pu) + ')');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, y, 34, 0, TAU); ctx.fill();
-    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10,12,14,.65)'; ctx.beginPath(); ctx.arc(f.x, y, 34, 0, TAU); ctx.stroke();
-    ctx.lineWidth = 3; ctx.strokeStyle = done ? '#7dff8a' : near ? '#fff0b0' : 'rgba(255,210,60,.55)'; ctx.beginPath(); ctx.arc(f.x, y, 34, 0, TAU); ctx.stroke();
-    if (!done && f.f > 0) { ctx.lineWidth = 6; ctx.strokeStyle = '#7dff8a'; ctx.beginPath(); ctx.arc(f.x, y, 34, -Math.PI / 2, -Math.PI / 2 + f.f * TAU); ctx.stroke(); }
-  }
-}
-/* screen space: arrows on the ground where a wave comes in, the key at an engine */
-function exMarks(w) {
-  if (G.phase !== 'exfil' || G.result) return;
-  const z = SCALE, sx = x => w2sx(x), sy = (x, y) => w2sy(y, groundZ(x, y));
-  for (const q of EX.tell) {
-    if (!inView(q.pad.x, q.pad.y, 420)) continue;
-    const ca = Math.cos(q.a), sa = Math.sin(q.a), heavy = q.push === 3, rgb = heavy ? '255,74,42' : '255,160,60', fade = Math.min(1, q.t / (q.sent ? 1.5 : 0.3));
-    for (let i = 0; i < 4; i++) { // chevrons running in toward the pad
-      const f = (G.t * 1.1 + i / 4) % 1, r = 250 - f * 105, al = Math.sin(f * Math.PI) * fade, h = heavy ? 34 : 26, d = 20;
-      const pt = (rr, o) => { const x = q.pad.x + ca * rr - sa * o, y = q.pad.y + sa * rr + ca * o; return [sx(x), sy(x, y)]; };
-      const a = pt(r + d, -h), b = pt(r, 0), c = pt(r + d, h);
-      ctx.lineJoin = 'miter'; ctx.lineCap = 'butt'; for (const [col, lw] of [['rgba(12,10,8,' + 0.7 * al + ')', 11], ['rgba(' + rgb + ',' + al + ')', 6]]) { ctx.strokeStyle = col; ctx.lineWidth = lw * Math.max(0.8, z); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); }
-    }
-  }
-  if (EX.phase === 'fix') for (const f of EX.patch) { // the ring round it shows how far along it is
-    if (f.f < 1 && EX.hold !== f && inView(f.x, f.y, 60) && d2(G.player.x, G.player.y, f.x, f.y) < 36 * 36) deckLabel('HOLD ' + usePrompt(), sx(f.x), sy(f.x, f.y) + (f.dy > 0 ? 34 * z + 18 : -34 * z * V25.KY - 10), EX_YEL);
-  }
+  const p = G.player, f = EX.hold; if (f && f.f < 1) return groundGlow(f.x, f.y, 34, '125,255,138', 0.16);
+  if (!p.dead) for (const q of EX.patch) if (q.f < 1 && d2(p.x, p.y, q.x, q.y) < 36 * 36) wPrompt(q.x, q.y + v25Flat(q.x, q.y) - 34);
 }
 
 /* ---------- tests/playtest.mjs ---------- */

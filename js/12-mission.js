@@ -251,30 +251,16 @@ function makeDeck() {
   }
   return art;
 }
-function deckLabel(text, x, y, col) { // screen space; labels in the world frame use wLabel (09c-markers)
-  const f = navFont(700, Math.round(14 * navK())); ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  const w = navWidth(text, f); navPlate(x - w / 2 - 9, y - 15, w + 18, 21, col);
-  ctx.font = f; ctx.fillStyle = col; ctx.fillText(text, x, y); ctx.restore();
-}
 function drawCircuit(s, vis) {
   ctx.save();
   for (const o of s.nodes) {
     if (!vis(o.x, o.y, 160)) continue;
-    const col = o.done ? '#97a1a4' : o.hub ? '#ffb21e' : '#5affc8';
     ctx.save(); ctx.translate(0, v25Lift(groundZ(o.x, o.y)));
     if (!tb25Deck(o)) ctx.drawImage(deckArt || (deckArt = makeDeck()), o.x - 128, o.y - 128, 256, 256); // 2.5D: 07s-tithe-bases25
-    ctx.strokeStyle = col; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(o.x, o.y, o.hub && s.active ? DECK_RADIUS : 58, 0, TAU); ctx.stroke();
-    if (o.hub && s.active && !o.done) {
-      ctx.strokeStyle = '#f3f6ff'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(o.x, o.y, 51, -Math.PI / 2, -Math.PI / 2 + TAU * o.progress); ctx.stroke();
-    }
     ctx.restore();
-    v25Put(drawTerminal, {x:o.x, y:o.y, label:o.label, unlocked:o.unlocked, done:false});
-    const near = d2(o.x, o.y, G.player.x, G.player.y) < 58 ** 2 && !G.termPanel;
-    const title = o.done ? 'OFFLINE' : s.active ? (o.hub ? 'HOLD THE DECK' : 'BYPASSED') :
-      (near ? '[' + controlLabel('KeyE') + '] ' : '') + (o.hub ? 'OVERRIDE · 90 s LIMIT' : o.head + ' · UNSEEN');
-    if (!tb25Words(o, title, o.x, o.y + v25Lift(groundZ(o.x, o.y) + 150), col)) wLabel(title, o.x, o.y - 62, col);
+    if (o.hub && s.active && !o.done) groundGlow(o.x, o.y, DECK_RADIUS, '255,178,30', o.inside ? .16 : .1); // the deck to hold
+    v25Put(drawTerminal, {x:o.x, y:o.y, progress:o.progress, unlocked:o.unlocked, done:o.done});
+    if (!s.done && !s.active && !o.done && !G.termPanel && d2(o.x, o.y, G.player.x, G.player.y) < 58 ** 2) wPrompt(o.x, o.y + (V25.on ? v25Lift(groundZ(o.x, o.y) + 138) : -62), 5);
   }
   for (const g of G.world.gates) {
     if (!vis(g.x, g.y, 130)) continue;
@@ -297,12 +283,6 @@ function drawCircuit(s, vis) {
       ctx.fillStyle = '#ff7641'; ctx.fillRect(-7, -85, 14, 3); ctx.fillRect(-7, 82, 14, 3);
     }
     ctx.restore();
-    const s = G.world.sabotage; // gate i guards node i: nothing left to go in for once that fuse is cut or the job is done
-    if (!g.broken && !s.done && !s.nodes[G.world.gates.indexOf(g)].done && d2(g.x, g.y, G.player.x, G.player.y) < 320 ** 2) {
-      const labelY = g.y + (up ? v25Lift(groundZ(g.x, g.y) + 74) : g.sa < -.55 ? -26 : 31);
-      if (tb25Words(g, 'BREAK GATE  /  FLANK', g.x, labelY, '#ffd23c', g.hp / g.max)) continue;
-      wLabel('BREAK GATE  /  FLANK', g.x, labelY, '#ffd23c', g.hp < g.max ? g.hp / g.max : undefined);
-    }
   }
   ctx.restore();
 }
@@ -356,43 +336,4 @@ function footRoutes(w) {
     if (best >= 0) steps.push(pos(start));
     return steps;
   };
-}
-// Post-lighting indicators must remain legible on dark maps and low settings.
-function missionMarks() {
-  const p = G.player, w = G.world, z = SCALE;
-  if (G.tut || G.range || G.arcade?.prep > 0 || G.result != null) return;
-  const sx = x => w2sx(x), sy = (x, y) => w2sy(y, groundZ(x, y));
-  if (G.phase === 'obj') {
-    for (const n of w.nests) {
-      if (n.dead || d2(p.x, p.y, n.x, n.y) > 365 ** 2) continue;
-      ctx.save();
-      const col = n.fab ? '#ffb16d' : '#ffce7a';
-      for (const h of n.holes) if (!h.dead) {
-        const x = sx(h.x), y = sy(h.x, h.y), r = (h.r + 3) * z;
-        ctx.beginPath();
-        for (let k = 0; k < 4; k++) {
-          const a = (k + .5) * TAU / 4;
-          ctx.moveTo(x + r * Math.cos(a - .28), y + r * V25.KY * Math.sin(a - .28));
-          groundArc(ctx, x, y, r, a - .28, a + .28);
-        }
-        ctx.strokeStyle = '#181013'; ctx.lineWidth = 4; ctx.stroke();
-        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
-      }
-      ctx.restore();
-    }
-    return;
-  }
-  const pad = w.extract;
-  if (!inView(pad.x, pad.y, 180)) return;
-  ctx.save();
-  const boarding = G.shuttle?.state === 'wait' && !G.shuttle.shut, waiting = G.extractT < 0 && !G.shuttle;
-  const x = sx(waiting ? pad.term.x : boarding ? pad.x - 79 : pad.x), y = waiting ? sy(pad.term.x, pad.term.y) : sy(pad.x, pad.y);
-  ctx.beginPath();
-  if (boarding) ctx.rect(x - 24 * z, y - 20 * z, 48 * z, 40 * z);
-  else groundArc(ctx, x, y, (waiting ? 50 : 111) * z, 0, TAU);
-  ctx.strokeStyle = '#141414a8'; ctx.lineWidth = 5; ctx.stroke();
-  ctx.strokeStyle = boarding ? '#83ffb6' : '#ffd23c'; ctx.lineWidth = 2; ctx.stroke();
-  if (boarding) bar(x, y + 26 * z + 4, 60, G.shuttle.board, '#83ffb6');
-  else if (waiting && inExtractZone()) deckLabel(controlLabel('Space') + '  ' + codeStr(CALLIN_BY_ID.extract.code), x, y + 40 * z, '#ffd23c');
-  ctx.restore();
 }

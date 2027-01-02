@@ -23,7 +23,7 @@ const DEF = { braz: [], fences: [], effs: [], holo: new Map() };
 /* ---------- Brazier Sentry ---------- */
 function defBrazierAt(x, y, ang) {
   const D = TURRET_DEF.brazier, am = Math.round(D.ammo * (hasModule('robotics', 2) ? 1.5 : 1) * (hasModule('robotics', 3) ? 1.3 : 1)), lf = D.life * (hasModule('robotics') ? 1.5 : 1);
-  const t = { type: 'brazier', x, y, ang: ang || 0, ammo: am, maxAmmo: am, life: lf, maxLife: lf, fireT: 1, target: null, tScore: 0, retarget: 0, losT: 0, ringT: 3, warned: false, on: 0, patchT: 0.5, hot: 0 };
+  const t = { type: 'brazier', x, y, ang: ang || 0, ammo: am, maxAmmo: am, life: lf, maxLife: lf, fireT: 1, target: null, tScore: 0, retarget: 0, losT: 0, warned: false, on: 0, patchT: 0.5, hot: 0 };
   t.g = { ang: 0, jet: { x, y, z: 40, ang: 0 }, hit: (b, a) => { if (a.hp > 0 && !a.colo) a.burn = Math.max(a.burn || 0, DEF_BZ.burn); } }; // carried by its flames; ang steers how they are drawn (07p-air25)
   DEF.braz.push(t); AU.play('deploy', 0, x, y); return t;
 }
@@ -34,7 +34,7 @@ function defInCone(t, x, y, pad) {
 }
 function defBrazierStep(t, dt) {
   const D = TURRET_DEF.brazier, p = G.player;
-  t.life -= dt; t.fireT -= dt; t.retarget -= dt; t.losT -= dt; t.ringT -= dt; t.on -= dt;
+  t.life -= dt; t.fireT -= dt; t.retarget -= dt; t.losT -= dt; t.on -= dt;
   if (t.life <= 0 || t.ammo <= 0) { explode(t.x, t.y, 40, 60, false, true); return false; }
   if (!t.warned && (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1))) { t.warned = true; AU.play('beep', 1, t.x, t.y); }
   if (t.target && (t.target.hp <= 0 || t.target.under || d2(t.x, t.y, t.target.x, t.target.y) > (D.range + t.target.r + 10) ** 2)) t.target = null;
@@ -179,12 +179,11 @@ gearOn('ground', vis => {
   for (const F of DEF.fences) { if (!vis(F.x, F.y, 180)) continue;
     for (const q of F.posts) v25Put(drawDefPost, q);
     for (const s of F.spans) if (defGlowK(s) > 0) { if (V25.on) for (let i = 0; i < 4; i++) V25Q.add(v25Key(lerp(s.a.y, s.b.y, (i + 0.5) / 4), 0), drawDefStrand, s, i); else for (let i = 0; i < 4; i++) drawDefStrand(s, i); } }
-  for (const q of DEF.effs) if (vis(q.x, q.y, 80)) v25Put(drawDefEffigy, q);
-});
-gearOn('screen', p => { // E sets it off: the key, over the effigy
-  const q = defArmed(); if (!q || p.mech || p.car || p.emp) return;
-  const x = w2sx(q.x), y = w2sy(q.y, v25Z(q)) + (V25.on ? -84 * SCALE * V25.KZ : -46 * SCALE), near = d2(p.x, p.y, q.x, q.y) < (DEF_EF.blast + p.r) ** 2, txt = usePrompt(); // red: you are in the blast
-  ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.fillStyle = near ? '#ff7a4a' : '#a8dcff'; ctx.strokeText(txt, x, y); ctx.fillText(txt, x, y);
+  const E = defArmed(), p = G.player;
+  for (const q of DEF.effs) if (vis(q.x, q.y, 80)) {
+    if (!p.dead && q.hp < q.max * 0.35 && d2(p.x, p.y, q.x, q.y) < (DEF_EF.blast + p.r) ** 2) dangerSpot(q.x, q.y, DEF_EF.blast, 1 - q.hp / (q.max * 0.35)); // about to break, and you stand in its blast
+    v25Put(drawDefEffigy, q); if (q === E && vis(q.x, q.y, 0)) wPrompt(q.x, q.y + (V25.on ? v25Lift(v25Z(q) + 84) : -46), 7);
+  }
 });
 GEAR.sheets.push(() => { const L = []; for (const id of SAVE.loadout || []) { if (id === 'brazier') L.push('tur-base', 'def-brazier'); if (id === 'tripfence') L.push('def-post'); if (id === 'effigy') L.push('def-puck'); } return L; });
 
@@ -194,26 +193,17 @@ function defGlowK(s) { // how bright a strand is: it dims as its energy goes, fl
   const f = s.e / s.max, low = f < 0.25 || s.F.life < 5; return (0.28 + 0.72 * f) * (low && Math.sin(G.t * 23 + s.a.i) > 0.55 ? 0.35 : 1);
 }
 function defFlick(q) { const w = Math.sin(G.t * 9 + q.seed) * Math.sin(G.t * 23.7 + q.seed * 3), low = Math.min(1, q.hp / q.max * 2, q.life / 3); return clamp(0.84 + 0.12 * w - (Math.sin(G.t * 41 + q.seed) > 0.5 + low * 0.45 ? 0.4 : 0), 0.2, 1); }
-function defBars(t, y) {
-  const low = (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1)) && Math.sin(G.t * 14) > 0; bar(t.x, y - 6, 34, t.ammo / t.maxAmmo, low ? '#ff5a3c' : '#ff8a2a');
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(t.x - 18, y, 36, 3); ctx.fillStyle = low ? '#ff9a7a' : '#aab4c0'; ctx.fillRect(t.x - 17, y + 0.5, 34 * clamp(t.life / t.maxLife, 0, 1), 2);
-}
-function defRing(t) { // reach, for a few seconds after landing and while you stand near; the cone it is burning now, red when you are in it
-  const p = G.player, dd = p.dead ? 1e9 : d2(p.x, p.y, t.x, t.y), y = t.y + mc25Up(t.x, t.y, 0);
-  if (t.ringT > 0 || dd < 60 * 60) { ctx.setLineDash([8, 10]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,150,70,' + 0.45 * (t.ringT > 0 ? Math.min(1, t.ringT) : 0.7) + ')'; ctx.beginPath(); ctx.arc(t.x, y, DEF_BZ.range, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
-  if (dd < (DEF_BZ.range + 40) ** 2 && t.target) { const inn = defInCone(t, p.x, p.y, p.r); ctx.fillStyle = 'rgba(255,80,40,' + (inn ? 0.16 + 0.08 * Math.sin(G.t * 14) : 0.06) + ')'; ctx.beginPath(); ctx.moveTo(t.x, y); ctx.arc(t.x, y, DEF_BZ.range * 0.95, t.ang - DEF_BZ.half, t.ang + DEF_BZ.half); ctx.closePath(); ctx.fill();
-    if (inn) { ctx.strokeStyle = 'rgba(255,90,50,.7)'; ctx.lineWidth = 2; ctx.stroke(); } }
-}
+function defPilot(t) { return t.warned && Math.sin(G.t * 14) > 0 ? 0.1 : 0.75 + 0.25 * Math.sin(G.t * 19 + t.x); } // the pilot flame sputters when the fuel or the time runs out
 function pl25DefBrazier(t) {
   if (!pl25Ok('tur-base', 'def-brazier')) return false;
-  const P = PL25, M = P.meta['def-brazier'], i = pl25Yaw(t.ang, 32), a = i / 32 * TAU, sh = t.on > 0 ? 0.7 + Math.sin(G.t * 47) * 0.35 : 0; if (!P.shade) defRing(t);
+  const P = PL25, M = P.meta['def-brazier'], i = pl25Yaw(t.ang, 32), a = i / 32 * TAU, sh = t.on > 0 ? 0.7 + Math.sin(G.t * 47) * 0.35 : 0;
   pl25Begin(t.x, t.y, 0); pl25Fade(t, t.x, t.y, 20, 48); pl25Cell('tur-base', 0, 0, 0, 0); P.ga = 0.6 + 0.4 * t.hot; pl25Cell('def-brazier', i, -Math.cos(a) * sh, -Math.sin(a) * sh, 0);
-  if (!P.shade) { const f = 0.75 + 0.25 * Math.sin(G.t * 19 + t.x); pl25Lamp(a, M.pilot, '255,150,60', 7 + 2 * f, 0.8 * f); if (t.hot > 0.05) pl25Lamp(a, M.muzzle[0], '255,120,40', 16, 0.75 * t.hot); if (t.on > 0) pl25Lamp(a, M.muzzle[0], '255,210,130', 11 + 4 * f, 0.9); }
-  pl25End(); if (!P.shade) defBars(t, t.y + mc25Up(t.x, t.y, 74));
+  if (!P.shade) { const f = defPilot(t); pl25Lamp(a, M.pilot, '255,150,60', 7 + 2 * f, 0.8 * f); if (t.hot > 0.05) pl25Lamp(a, M.muzzle[0], '255,120,40', 16, 0.75 * t.hot); if (t.on > 0) pl25Lamp(a, M.muzzle[0], '255,210,130', 11 + 4 * f, 0.9); }
+  pl25End();
 }
 function drawDefBrazier(t) {
   if (V25.on && pl25Hook(pl25DefBrazier, t)) return;
-  defRing(t); const sh = t.on > 0 ? Math.sin(G.t * 47) * 0.6 : 0, f = 0.75 + 0.25 * Math.sin(G.t * 19 + t.x);
+  const sh = t.on > 0 ? Math.sin(G.t * 47) * 0.6 : 0, f = defPilot(t);
   if (!(paintOn() && pimg('v-tbase') && (pvCell(ctx, 'v-tbase', 0, t.x, t.y, PV['v-tbase'][1]), true))) { ctx.strokeStyle = '#22262b'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.5; ctx.moveTo(t.x, t.y); ctx.lineTo(t.x + Math.cos(a) * 22, t.y + Math.sin(a) * 22); } ctx.stroke(); }
   ctx.save(); ctx.translate(t.x + 5, t.y + 6); ctx.rotate(t.ang); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(1, 0, 25, 14, 0, 0, TAU); ctx.fill(); ctx.restore();
   ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.ang); ctx.translate(-1 - sh, 0); ctx.scale(1.12, 1.12);
@@ -228,7 +218,7 @@ function drawDefBrazier(t) {
   ctx.fillStyle = '#0d0a08'; ctx.beginPath(); ctx.ellipse(26, 0, 1.8, 7.6, 0, 0, TAU); ctx.fill();
   for (const s of [-1, 1]) { ctx.fillStyle = G1(0, ly * 3 + s * 11, 0, -ly * 3 + s * 11, '#9aa078', '#69704e', '#3a3f28'); ctx.beginPath(); ctx.moveTo(9, s * 7.6); ctx.lineTo(21, s * 11.4); ctx.lineTo(20, s * 13.6); ctx.lineTo(9.6, s * 10); ctx.closePath(); ctx.fill(); }
   const go = ctx.globalCompositeOperation, ga = ctx.globalAlpha; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * (0.35 + 0.6 * t.hot); ctx.drawImage(lightSprite('255,120,40'), 14, -12, 24, 24); ctx.globalAlpha = ga * 0.85 * f; ctx.drawImage(lightSprite('255,170,80'), 22, 3 - 5, 10, 10); ctx.globalAlpha = ga; ctx.globalCompositeOperation = go;
-  ctx.restore(); defBars(t, t.y - 28);
+  ctx.restore();
 }
 function pl25DefPost(q) {
   if (!pl25Ok('def-post')) return false; const F = q.F, P = PL25, a = ((F.ang % Math.PI) + Math.PI) % Math.PI, i = Math.round(a / Math.PI * 16) % 16, up = F.deploy > 0 ? 1 - F.deploy / 0.6 : 1, on = F.deploy <= 0 && F.spans.some(s => s.on && (s.a === q || s.b === q));
@@ -279,9 +269,8 @@ function pl25DefEffigy(q) {
     }
     pl25Lamp(0, P.meta['def-puck'].lens, '90,170,255', 11, 0.6 * k);
   }
-  pl25End(); if (!P.shade) defEffBar(q, q.y + mc25Up(q.x, q.y, 78));
+  pl25End();
 }
-function defEffBar(q, y) { bar(q.x, y, 32, q.hp / q.max, q.hp < q.max * 0.35 ? '#ff5a3c' : '#6fc0ff'); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(q.x - 17, y + 6, 34, 3); ctx.fillStyle = '#aab4c0'; ctx.fillRect(q.x - 16, y + 6.5, 32 * clamp(q.life / q.maxLife, 0, 1), 2); }
 function defHolo2(name, i) { const A = sol2A(name), im = A && pimg(name), c = im && A.cells[i]; if (!c) return; const s = A.s, cv = defHoloCell(im, c, name + '|' + i); ctx.drawImage(cv, c[4] / s, c[5] / s, c[2] / s, c[3] / s); }
 function drawDefEffigy(q) {
   if (V25.on && pl25Hook(pl25DefEffigy, q)) return;
@@ -295,5 +284,5 @@ function drawDefEffigy(q) {
   ctx.translate(gl, 0); ctx.rotate(q.face - i / 32 * TAU + Math.sin(q.ph * TAU) * 0.05);
   if (paintOn() && sol2A(body) && pimg(body)) { ctx.scale(SOL2.k, SOL2.k); for (let n = 0; n < 2; n++) { ctx.globalAlpha = (n ? 0.45 + (q.hitT > 0 ? 0.4 : 0) : 0.8) * k; ctx.globalCompositeOperation = n ? 'lighter' : go; defHolo2('cape2-' + (q.moving ? 2 : 0), i); defHolo2(body, i); defHolo2('gun-' + gid, i); } }
   else { ctx.rotate(i / 32 * TAU); ctx.globalAlpha = 0.7 * k; ctx.fillStyle = '#3f9dff'; ctx.beginPath(); ctx.ellipse(-3, 0, 11, 15, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#bfe4ff'; ctx.beginPath(); ctx.arc(2, 0, 7, 0, TAU); ctx.fill(); ctx.fillRect(4, 6, 24, 3); }
-  ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; defEffBar(q, q.y - 36);
+  ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go;
 }

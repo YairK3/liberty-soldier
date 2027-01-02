@@ -1,5 +1,12 @@
 # Changelog
 
+## 2027-01-02 · A clean battlefield
+- No more rings, names, descriptions, health bars, countdowns, brackets or dashed lines on or around your soldier, enemies and objects.
+- Something you can use shows one small key, nothing else.
+- Ground that is about to be hit glows soft red. That is the only warning mark, for every enemy, strike and boss.
+- Devices show their state in their own lamps and screens: an uplink's screen fills up, a turret that is nearly empty blinks red.
+- Gone as well: enemy sight cones and the ? and ! marks, the reload ring and stamina bar under the soldier, throw paths, and the dashed map border.
+
 ## 2026-12-29 · The missions
 - Each of the 12 missions now has its own name, objective, pace and ending. Only as many nests have to go as the mission says; the rest are optional.
 - New mission 4, The Long Haul: escort a crawling hauler through roadblocks, ambushes and a toll gate, man its gun cart, and light up a dead lighthouse that burns everything around it.

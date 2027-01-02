@@ -178,7 +178,7 @@ function poiBattery(q, dt, p, alive) {
     if (s.carried) {
       s.x = p.x; s.y = p.y;
       if (d2(p.x, p.y, q.x, q.y) < 74 * 74) {
-        s.carried = false; s.loaded = true; s.x = q.x; s.y = q.y; q.loaded++; q.flash = 0.3;
+        s.carried = false; s.loaded = true; s.x = q.x; s.y = q.y; q.loaded++;
         AU.play('breech', 0, q.x, q.y);
         if (q.loaded >= SHELLS) { poiClear(q); grantBonus('salvo', 2); }
       }
@@ -245,9 +245,6 @@ function drawPoi(vis) {
     else if (q.k === 'wreck' && vis(q.x, q.y, 80)) v25Put(drawWreck, q);
   }
 }
-function poiLabel(q, txt, dy, col) {
-  pobLabel(txt, q.x, q.y + dy, col || POI_DEF[q.k].col);
-}
 function shellShape(len) { // a brass shell along +x with a grey nose
   ctx.fillStyle = '#b98a3a'; ctx.beginPath(); ctx.roundRect(-len / 2, -3.2, len * 0.72, 6.4, 1.5); ctx.fill();
   ctx.fillStyle = '#e8c070'; ctx.fillRect(-len / 2, -3.2, len * 0.72, 1.6);
@@ -257,9 +254,6 @@ function shellShape(len) { // a brass shell along +x with a grey nose
 function drawShell(s) {
   if (!paintShell(s)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(s.x + 2, s.y + 4, 11, 4.5, s.rot, 0, TAU); ctx.fill();
   ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); shellShape(22); ctx.restore(); }
-  const p = G.player, pu = 0.5 + 0.5 * Math.sin(G.t * 4 + s.rot);
-  ctx.strokeStyle = 'rgba(255,178,74,' + (0.25 + 0.35 * pu) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.x, s.y, 16 + pu * 2, 0, TAU); ctx.stroke();
-  if (!carrying() && d2(p.x, p.y, s.x, s.y) < 200 * 200) { wLabel('SHELL', s.x, s.y - 20, '#ffb24a'); }
 }
 function drawShellHeld() { if (paintShellHeld()) return; ctx.save(); ctx.translate(-13, 0); ctx.rotate(Math.PI / 2); shellShape(18); ctx.restore(); } // in drawPlayer's frame
 function drawBattery(q) {
@@ -279,7 +273,7 @@ function drawBattery(q) {
     const o = (k - 1) * 13, rx = q.x + Math.cos(ra) * 34 - Math.sin(ra) * o, ry = q.y + Math.sin(ra) * 34 + Math.cos(ra) * o;
     ctx.save(); ctx.translate(rx, ry); ctx.rotate(ra + Math.PI / 2);
     ctx.fillStyle = '#26282a'; ctx.fillRect(-4.5, -9, 9, 18);
-    if (k < q.loaded) { ctx.rotate(-Math.PI / 2); shellShape(16); } else { ctx.strokeStyle = 'rgba(255,178,74,' + (0.3 + 0.3 * Math.sin(t * 4 + k)) + ')'; ctx.lineWidth = 1; ctx.strokeRect(-3.5, -8, 7, 16); }
+    if (k < q.loaded) { ctx.rotate(-Math.PI / 2); shellShape(16); }
     ctx.restore();
   }
   // the gun: turret ring, shield and a long barrel that recoils
@@ -295,19 +289,13 @@ function drawBattery(q) {
   ctx.fillStyle = '#4c5440'; ctx.beginPath(); ctx.roundRect(-16, -11, 22, 22, 4); ctx.fill(); // breech
   ctx.fillStyle = q.done ? '#ffb24a' : '#4a2a1a'; ctx.beginPath(); ctx.arc(-10, 0, 3, 0, TAU); ctx.fill();
   ctx.restore();
-  if (q.flash > 0) { ctx.strokeStyle = 'rgba(255,200,120,' + q.flash * 3 + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(q.x, q.y, 30, 0, TAU); ctx.stroke(); }
-  const dd = d2(p.x, p.y, q.x, q.y);
-  if (dd < 340 * 340) poiLabel(q, q.done ? (G.bonus.salvo > 0 ? 'BATTERY READY · SALVO ' + G.bonus.salvo : 'GUN BATTERY') : 'GUN BATTERY ' + q.loaded + '/' + SHELLS + (poiCarried() ? ' · LOAD IT' : ' · FIND SHELLS'), -66);
 }
 function drawMast(q) {
   if (V25.on && pl25Hook(pl25Mast, q)) return; // 2.5D (07p-mission25)
   if (paintMast(q)) return;
   const t = G.t, p = G.player, live = q.on || q.done, spin = q.done ? t * 1.6 : q.on ? t * (0.5 + q.prog * 3) : 0.6;
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(q.x + 10, q.y + 10, 44, 36, 0, 0, TAU); ctx.fill();
-  if (q.on && !q.done) { // hold zone and progress
-    ctx.strokeStyle = 'rgba(127,224,255,.3)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 20; ctx.beginPath(); ctx.arc(q.x, q.y, MAST_HOLD, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle = '#7fe0ff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(q.x, q.y, 44, -Math.PI / 2, -Math.PI / 2 + q.prog * TAU); ctx.stroke();
-  }
+  if (q.on && !q.done) groundGlow(q.x, q.y, MAST_HOLD, '127,224,255', 0.12); // stay inside while it scans
   ctx.fillStyle = '#6a6c66'; ctx.fillRect(q.x - 30, q.y - 30, 60, 60); ctx.strokeStyle = '#2c2e2a'; ctx.lineWidth = 2; ctx.strokeRect(q.x - 30, q.y - 30, 60, 60); // footing
   for (let k = -24; k <= 24; k += 12) { ctx.fillStyle = (k / 12) % 2 ? '#e0b030' : '#1c1c1c'; ctx.fillRect(q.x + k - 3, q.y + 26, 6, 4); }
   ctx.strokeStyle = '#3a3e42'; ctx.lineWidth = 3; // lattice legs to the mast head
@@ -319,10 +307,7 @@ function drawMast(q) {
   ctx.fillStyle = live ? '#7fe0ff' : '#33454e'; ctx.beginPath(); ctx.arc(0, -18, 3, 0, TAU); ctx.fill();
   ctx.restore();
   ctx.fillStyle = '#3a4048'; ctx.fillRect(q.x + 32, q.y - 4, 14, 16); ctx.fillStyle = q.done ? '#5aff8a' : q.on ? '#7fe0ff' : (Math.sin(t * 5) > 0 ? '#ffd23c' : '#6a5a1a'); ctx.fillRect(q.x + 35, q.y - 1, 8, 5); // power box
-  if (q.done && live) { const r = ((t * 120) % 420); ctx.strokeStyle = 'rgba(127,224,255,' + (0.6 * (1 - r / 420)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.stroke(); } // sweep rings
-  const dd = d2(p.x, p.y, q.x, q.y);
-  if (!q.on && !q.done && dd < 300 * 300) poiLabel(q, dd < 64 * 64 ? usePrompt() + ' POWER THE MAST' : 'SOUNDING MAST', -44);
-  else if (q.done && dd < 300 * 300) poiLabel(q, 'MAST ONLINE', -44);
+  if (!q.on && !q.done && d2(p.x, p.y, q.x, q.y) < 64 * 64) wPrompt(q.x, q.y - 44);
 }
 function drawVault(q) {
   if (V25.on && pl25Hook(pl25Vault, q)) return; // 2.5D (07p-mission25)
@@ -352,11 +337,7 @@ function drawVault(q) {
   ctx.restore();
   ctx.fillStyle = q.open ? '#5aff8a' : G.poiScan ? (Math.sin(t * 5) > 0 ? '#e0b8ff' : '#5a3a6a') : '#ff4a3a'; ctx.beginPath(); ctx.arc(36, -24, 3, 0, TAU); ctx.fill(); // lock light
   ctx.restore();
-  const dd = d2(p.x, p.y, q.x, q.y);
-  if (dd < 320 * 320 && !G.termPanel) {
-    if (q.open) poiLabel(q, 'STRONGBOX · OPEN', -56);
-    else poiLabel(q, dd < 82 * 82 ? (G.poiScan ? usePrompt() + ' ENTER THE CODE' : 'SEALED · USE EXPLOSIVES') : 'WARDEN STRONGBOX', -56);
-  }
+  if (!q.open && G.poiScan && !G.termPanel && d2(p.x, p.y, q.x, q.y) < 82 * 82) wPrompt(q.x, q.y - 56);
 }
 function drawWreck(q) {
   if (V25.on && pl25Hook(pl25Wreck, q)) return; // 2.5D (07p-mission25)
@@ -375,9 +356,7 @@ function drawWreck(q) {
   ctx.fillStyle = '#5c6440'; ctx.fillRect(-6, 18, 18, 12); ctx.fillStyle = q.done ? '#3a3f2e' : '#d8c048'; ctx.fillRect(-6, 23, 18, 2); // cargo crate thrown clear
   ctx.restore();
   if (!q.done && Math.sin(t * 9 + q.ang) > 0.3) { ctx.fillStyle = '#ffb04a'; ctx.beginPath(); ctx.arc(q.x - Math.cos(q.ang) * 28, q.y - Math.sin(q.ang) * 28, 2, 0, TAU); ctx.fill(); } // sparks
-  if (q.on && !q.done) { ctx.strokeStyle = '#b8e08a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(q.x, q.y, 48, -Math.PI / 2, -Math.PI / 2 + q.prog * TAU); ctx.stroke(); }
-  const dd = d2(p.x, p.y, q.x, q.y);
-  if (dd < 300 * 300) poiLabel(q, q.done ? 'COURIER · EMPTY' : q.on ? 'SEARCHING…' : dd < 70 * 70 ? usePrompt() + ' SEARCH THE WRECK' : 'DOWNED COURIER', -48);
+  if (!q.on && !q.done && d2(p.x, p.y, q.x, q.y) < 70 * 70) wPrompt(q.x, q.y - 48);
 }
 /* lights for renderLighting (from objLights) */
 function poiLights(L, E) {

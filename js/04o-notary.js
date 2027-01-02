@@ -1,7 +1,7 @@
 /* Notary: the Tithe's field engineer, and the Writs it plants (registry: 04n-specials.js, docs/enemies.md, docs/aaa/enemy-notary.md).
    Rules, sounds and the top-down stand-in art; sheets for both views are drawn by 07t-notary25.js.
-   A Notary keeps behind the others, hammers automatic stake guns into spots that cover the soldier's way (state 1, 1.6 s, red outline on
-   the ground; a hard hit or a stun stops it), welds hurt heavies (3) and spits a short torch flame at anyone in arm's reach (4).
+   A Notary keeps behind the others, hammers automatic stake guns into spots that cover the soldier's way (state 1, 1.6 s; a hard hit
+   or a stun stops it), welds hurt heavies (3) and spits a short torch flame at anyone in arm's reach (4).
    A Writ is an enemy of its own (type writ), so everything that hits a unit hits it. It never moves, calls or searches: ntPin holds it. */
 const NT = {
   PLANT: 1.6, BLOWS: 4, ARM: 28,         // seconds of hammering, blows, how far in front of it the stake goes in
@@ -133,7 +133,7 @@ special('notary', { name: 'Notary', r: 14, hp: 150, speed: 84, dmg: 9, atk: 1.6,
       a.thinkT -= dt; if (free && ok && a.thinkT <= 0 && a.aggro && !a.state && !a.air && !(a.stun > 0) && !(a.emerge > 0) && !(a.calling > 0)) { a.thinkT = rand(0.35, 0.5); NT.scan = 0.08; free = false; ntThink(a, p); }
     }
   },
-  ground(vis) { if (typeof ntGround === 'function') ntGround(vis); }, air(vis) { ntAir(vis); }, lights(L, E, vis) { ntLights(L, E, vis); },
+  air(vis) { ntAir(vis); }, lights(L, E, vis) { ntLights(L, E, vis); },
   draw: a => !V25.on && ntDraw(a), corpse: d => !V25.on && ntCorpse(d), pick25: () => V25.on && ntOn25() ? drawNotary25 : null,
 });
 /* a point on the near side of the patient's hull, a little different every moment, where the arc lands */
@@ -172,7 +172,7 @@ special('writ', { name: 'Writ', r: 10, hp: 110, speed: 0, dmg: 6, atk: 2.3, colo
       a.x = a.ax; a.y = a.ay; a.vx = a.vy = 0; a.air = false; a.z = 0; a.prey = a.lure = a.rally = null; a.patrol = null; a.calling = 0; a.spotted = false; a.aggro = true; a.inspectT = 0;
       if (!W.includes(a)) W.push(a); if (!a.state) { a.state = 3; a.burstN = 0; } a.life -= dt;
       if (a.off) { a.off -= dt; if (a.off <= 0) { ntSlump(a); continue; } if (Math.random() < dt * 14) ntSpark(a.x, a.y, 26, 1); } else if (a.own && a.own.hp <= 0) a.off = rand(0.45, NT.SHUT); else if (a.life <= 0) { ntSlump(a); continue; }
-      a.beamT -= dt; if (a.beamT <= 0) { a.beamT = 0.12; ntReach(a); }
+      a.beamT -= dt; if (a.beamT <= 0 && a.state >= 4) { a.beamT = 0.12; ntReach(a); }
     }
     for (const a of W) if (a.hp > 0) W[j++] = a; W.length = j;
   },

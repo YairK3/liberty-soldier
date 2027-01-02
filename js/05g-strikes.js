@@ -1,7 +1,7 @@
 'use strict';
 /* Gear pack: strikes (rules and drawing). See docs/gear-kit.md. Menus and icons: 13-strikes.js.
    singular  Orbital Undertow   a gravity well drags enemies into a clump for 4 s, then collapses in a strong small blast. Heavies come slowly, titans
-                                and bosses not at all; the soldier only feels it inside the core (= the blast, the red circle)
+                                and bosses not at all; the soldier only feels it inside the core (= the blast, the marked spot)
    burrower  Falcon Deepkey     a bomb that dives in and bursts from below a second later: huge in a small circle, armour 5, and every opening of the
                                 nest it lands in is sealed one after the other
    gunship   Falcon Lookout     Falcon-1 stays and circles for 14 s; its door cannon picks off the most dangerous enemy in the area, never one near you
@@ -171,7 +171,7 @@ function gsBeamStep(q, dt) {
   if (!CM.ready && !CM.open) mouse.consumed = true; // both hands on the controls: no shooting (a beacon can still be thrown)
   const m = gsCursor(); let tx = m.x, ty = m.y; const far = Math.hypot(tx - p.x, ty - p.y); if (far > N.reach) { tx = p.x + (tx - p.x) / far * N.reach; ty = p.y + (ty - p.y) / far * N.reach; }
   tx = clamp(tx, 10, w.W - 10); ty = clamp(ty, 10, w.H - 10);
-  const dx = tx - q.x, dy = ty - q.y, d = Math.hypot(dx, dy) || 1, s = Math.min(d, N.speed * dt); q.x += dx / d * s; q.y += dy / d * s; q.tx = tx; q.ty = ty;
+  const dx = tx - q.x, dy = ty - q.y, d = Math.hypot(dx, dy) || 1, s = Math.min(d, N.speed * dt); q.x += dx / d * s; q.y += dy / d * s;
   GS_L.length = 0; queryAliens(q.x, q.y, r + ALIEN_REACH);
   for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && a.emerge <= 0 && !a.under && d2(a.x, a.y, q.x, q.y) < (r + a.r) ** 2 && !(a.colo && GS_L.some(o => o.colo === a.colo))) GS_L.push(a); } // a colossus burns once, not once per part
   for (const a of GS_L) { damageAlien(a, dps * dt, 0, 0, true); if (a.hp > 0 && !a.colo) a.burn = Math.max(a.burn || 0, 1); }
@@ -192,11 +192,9 @@ gearOn('tick', dt => {
 });
 
 /* ---------- drawing ---------- */
-function gsRing(x, y, r, rgb, a, dash) { ctx.save(); ctx.strokeStyle = 'rgba(' + rgb + ',' + a + ')'; ctx.lineWidth = 2 / Math.max(0.6, G.zoom || 1); if (dash) ctx.setLineDash([12, 10]); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); ctx.restore(); }
 function gsWellGround(q) {
-  const N = GSN.well, R = N.R * q.k, f = Math.min(1, q.t / 0.5), T = q.t / N.T, sp = q.t * (2 + 2.2 * T) + q.ph; gsRing(q.x, q.y, R, '190,175,255', 0.3 * f, true);
+  const R = GSN.well.R * q.k, f = Math.min(1, q.t / 0.5), T = q.t / GSN.well.T, sp = q.t * (2 + 2.2 * T) + q.ph;
   const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, R * 0.75); g.addColorStop(0, 'rgba(4,3,12,' + 0.92 * f + ')'); g.addColorStop(0.3, 'rgba(12,8,30,' + 0.62 * f + ')'); g.addColorStop(1, 'rgba(20,14,44,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, R * 0.75, 0, TAU); ctx.fill();
-  gsRing(q.x, q.y, N.core * q.k, '255,86,60', (0.35 + 0.5 * T) * f); // the blast's edge, brighter as it nears
   const go = ctx.globalCompositeOperation; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
   for (let pass = 0; pass < 2; pass++) { // arms that wind into the core: a dark furrow, then a lit thread beside it
     const c = pass ? '178,156,255' : '14,8,34', A = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, R); A.addColorStop(0, `rgba(${c},${(pass ? 0.75 : 0.5) * f})`); A.addColorStop(0.45, `rgba(${c},${(pass ? 0.34 : 0.22) * f})`); A.addColorStop(1, `rgba(${c},0)`);
@@ -249,14 +247,11 @@ function gsBeamFlat(q) { // the Canvas 2D beam: a pale gold column from the sky 
   const g = ctx.createRadialGradient(q.x, y, 0, q.x, y, R * 2.1); g.addColorStop(0, 'rgba(255,255,240,' + fl + ')'); g.addColorStop(0.3, 'rgba(255,214,120,' + 0.85 * fl + ')'); g.addColorStop(0.55, 'rgba(255,140,40,' + 0.4 * fl + ')'); g.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, y, R * 2.1, 0, TAU); ctx.fill(); ctx.restore();
 }
 gearOn('ground', vis => {
-  const c = CM.ready; if (c && c.id === 'singular') { const t = beaconTarget(c); if (!t.reason) gsRing(t.x, t.y, GSN.well.R * tgtMul(), '190,175,255', 0.55, true); } // how far it reaches; the red circle is what hurts
-  for (const b of G.beacons) if (b.landed && b.c.id === 'singular') gsRing(b.x, b.y, GSN.well.R * tgtMul(), '190,175,255', 0.55, true);
   for (const q of GS.wells) if (vis(q.x, q.y, 320)) gsWellGround(q);
   for (const q of GS.keys) if (vis(q.x, q.y, 120)) gsKeyGround(q);
-  for (const q of GS.ships) { if (!q.out) gsRing(q.x, q.y, GSN.ship.R * q.k, '255,150,110', 0.25, true); if (!GS_FLAT() && P25.on) { const P = gsShipAt(q, q.t); if (inView(P.x, P.y, 420)) V25Q.add(POD25.TOP + 1, gsPlane25, q); } }
+  if (!GS_FLAT() && P25.on) for (const q of GS.ships) { const P = gsShipAt(q, q.t); if (inView(P.x, P.y, 420)) V25Q.add(POD25.TOP + 1, gsPlane25, q); }
   const lit = g25On();
-  for (const q of GS.beams) { const near = gsAlive() && d2(q.x, q.y, G.player.x, G.player.y) < (GSN.beam.r * q.k + 60) ** 2; gsRing(q.x, q.y, GSN.beam.r * q.k, near ? '255,70,40' : '255,190,90', near ? 0.95 : 0.6);
-    if (lit) { const on = Math.min(1, q.t * 4, (GSN.beam.T - q.t) * 4); sky25Laser(q.x, q.y, q.t, 10 * q.k * Math.max(0.1, on)); for (const o of [-5, 0, 5]) sky25Column(q.x + o, q.y, '255,214,120', on); } }
+  if (lit) for (const q of GS.beams) { const on = Math.min(1, q.t * 4, (GSN.beam.T - q.t) * 4); sky25Laser(q.x, q.y, q.t, 10 * q.k * Math.max(0.1, on)); for (const o of [-5, 0, 5]) sky25Column(q.x + o, q.y, '255,214,120', on); }
   if (lit) for (const s of GS.shells) { const f = s.t / GSN.ship.fly, g = Math.max(0, f - 0.4), z0 = s.z0 + groundZ(s.x0, s.y0), z1 = groundZ(s.x, s.y) + 12; sky25Tracer(lerp(s.x0, s.x, g), lerp(s.y0, s.y, g), lerp(z0, z1, g), lerp(s.x0, s.x, f), lerp(s.y0, s.y, f), lerp(z0, z1, f), '255,190,90', 3.6); }
 });
 gearOn('air', vis => {
@@ -273,8 +268,4 @@ gearOn('lights', (L, E, vis) => {
   for (const q of GS.beams) { const k = g25On() ? 1 : 0.6; L(q.x, q.y, 340, '255,190,100', k); L(q.x, q.y, 110, '255,248,225', k); if (k < 1) E(q.x, q.y, 55, '255,200,110', 0.7); }
   for (const s of GS.shells) L(s.x, s.y, 70, '255,190,110', 0.4 * s.t / GSN.ship.fly);
   for (const q of GS.ships) { const P = gsShipAt(q, q.t); E(P.x - Math.cos(P.h) * 50, P.y - Math.sin(P.h) * 50 + v25Lift(V25.on ? groundZ(P.x, P.y) + POD25.JET : 0), 24, '255,160,80', 0.9); }
-});
-gearOn('screen', () => { // the pilot's readout: a line from the beam to the cursor and a ring of the time left
-  for (const q of GS.beams) { if (q.tx === undefined) continue; const x = w2sx(q.x), y = w2sy(q.y, groundZ(q.x, q.y)), mx = mouse.sx, my = mouse.sy, left = Math.max(0, GSN.beam.T - q.t); ctx.save(); ctx.setLineDash([5, 7]); ctx.strokeStyle = 'rgba(255,214,130,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(mx, my); ctx.stroke(); ctx.setLineDash([]);
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(mx, my, 24, 0, TAU); ctx.stroke(); ctx.strokeStyle = left < 1.5 ? '#ff6a4a' : '#ffd67a'; ctx.beginPath(); ctx.arc(mx, my, 24, -Math.PI / 2, -Math.PI / 2 + TAU * left / GSN.beam.T); ctx.stroke(); ctx.restore(); }
 });

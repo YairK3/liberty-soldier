@@ -13,7 +13,7 @@ const BROOD25 = {
   'brood25-tower': {ppu: 5,sppu: 2,zmax: 130,w: 1604,h: 950,meta: [{head: [7,3,87],spouts: [[11.5,3,123.2],[19.4,18.6,109.2],[-5.7,20.5,109.2],[-12.1,-8.9,110.7],[17,-15.9,110.7]],r: 18.5},{head: [-8,2,92],spouts: [[-6,5.9,127.2],[-16,19.5,113.4],[-28.7,-1.3,113.5],[-6.1,-19.7,115],[12.7,2.3,115]],r: 17.5},{head: [3,5,84],spouts: [[0.3,8.8,121.2],[-17.6,5.9,106.9],[-3.9,-16.3,106.9],[24.5,-3.7,108.4],[12.7,24.8,108.5]],r: 19.5},{},{}],cells: [[0,0,392,560,192,390],[394,0,366,568,180,414],[762,0,378,530,188,378],[1142,0,460,376,206,194],[0,570,474,378,254,188]],scells: [[0,0,408,320,120,192],[408,0,408,320,120,192],[816,0,408,320,120,192],[1224,0,408,320,120,192],[0,320,408,320,120,192]],r: [40,37,38,42,46],top: [124,128,122,48,44]},
 };
 /* end BROOD25 */
-const BR25 = { ok: false, miss: null, top: 1e6 - 1, fly: [] };
+const BR25 = { ok: false, miss: null, fly: [] };
 if (V25.on) for (const n in BROOD25) { const A = PL25.at[n] = BROOD25[n]; A.name = n; A.set = 'brood'; A.cut = true; A.sh = false; A.f = { c: n, n: n + '-n', h: n + '-h', g: n + '-g', s: n + '-s' }; PL25.meta[n] = A.meta; } // cut: not in the player side's file list; the shadows are ours
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'brood25', files: (b, w) => { // the nest floor under them comes with sites25
   if (!V25.on || (w && w.faction && w.faction !== 'bugs')) return []; const lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, out = [];
@@ -52,17 +52,10 @@ function brood25Gore(o, hs, col) { // it comes apart along its height
 function brood25Lamp(m, rgb, r, al) { pl25Lamp(0, m, rgb, r, al * PL25.a); }
 function brood25Smoke(o, f) { return o.hp < o.max * 0.5 && !(Math.sin(G.t * 23 + o.ph) + Math.sin(G.t * 37) > 0.9 * (o.hp / o.max) * 2) ? f * 0.45 : f; } // badly hurt: its light stutters
 
-/* ---------- labels and bars, over everything ---------- */
-const BR25_L = { // height above the ground, label, colour, reach, size
-  roost: [240, 'BELFRY', '#ff8a5a', 700, 12], tower: [158, 'SPORE TOWER', '#ff9a3a', 1e4, 12], heart: [158, 'BROOD HEART', '#ff9a6a', 600, 13], clutch: [108, 'TOLLMEN BROOD FARM', '#c8ff6a', 300, 11] };
-function drawBrood25Label(o, k) {
-  const L = BR25_L[k], y = o.y + v25Lift(groundZ(o.x, o.y) + L[0]); const f = o.max && o.hp < o.max ? o.hp / o.max : undefined; if (f !== undefined || pl25Near(o, L[3])) pobLabel(L[1], o.x, y, L[2], f);
-}
-
 /* ---------- Belfry ---------- */
 function brood25Roost(ro) {
   const P = PL25, t = G.t, n = 'brood25-belfry', v = brood25Pick(ro, 4), d = brood25Fall(ro), f = d < 0 ? 0 : clamp(d / 0.85, 0, 1), side = v % 2 ? -1 : 1;
-  if (P.shade) { brood25Under(ro, 'roost'); if (f > 0) brood25Cast(n, 4, ro.x, ro.y, f); if (f < 1) brood25Cast(n, v, ro.x, ro.y, 1 - f); if (!ro.dead) { brood25Flock(ro, true); V25Q.add(BR25.top, drawBrood25Label, ro, 'roost'); } return; }
+  if (P.shade) { brood25Under(ro, 'roost'); if (f > 0) brood25Cast(n, 4, ro.x, ro.y, f); if (f < 1) brood25Cast(n, v, ro.x, ro.y, 1 - f); if (!ro.dead) brood25Flock(ro, true); return; }
   if (!ro.dead) brood25Flock(ro, false, -1);
   pl25Begin(ro.x, ro.y); pl25Fade(ro, ro.x, ro.y, 34, ro.dead ? 60 : 190);
   if (ro.dead) { brood25Gore(ro, [20, 60, 100, 145], '#96562a'); P.ga = 0; pl25Cell(n, 4); if (f < 1) brood25Topple(n, v, f, side); pl25End(); return; }
@@ -85,8 +78,8 @@ function brood25Flock(ro, shade, half) {
 function brood25Tower(o) {
   const P = PL25, t = G.t, n = 'brood25-tower', v = brood25Pick(o, 3), dv = 3 + (v & 1), d = brood25Fall(o), f = d < 0 ? 0 : clamp(d / 0.7, 0, 1);
   if (P.shade) {
-    brood25Under(o, 'tower'); if (!o.dead && pl25Near(o, 800)) site25Ring(o.x, o.y, 500, 'rgba(255,90,40,.32)', 2.5); // jamming range, laid over the ground
-    if (f > 0) brood25Cast(n, dv, o.x, o.y, f); if (f < 1) brood25Cast(n, v, o.x, o.y, 1 - f); if (!o.dead) V25Q.add(BR25.top, drawBrood25Label, o, 'tower'); return; }
+    brood25Under(o, 'tower');
+    if (f > 0) brood25Cast(n, dv, o.x, o.y, f); if (f < 1) brood25Cast(n, v, o.x, o.y, 1 - f); return; }
   pl25Begin(o.x, o.y); pl25Fade(o, o.x, o.y, 28, o.dead ? 40 : 118);
   if (o.dead) { brood25Gore(o, [30, 88], '#96602a'); P.ga = 0; pl25Cell(n, dv); if (f < 1) brood25Topple(n, v, f, dv === 3 ? 1 : -1); pl25End(); return; }
   const br = Math.sin(t * 3 + o.ph), pu = 0.5 + 0.5 * br, M = BROOD25[n].meta[v]; P.fl = Math.min(0.55, Math.max(0, o.flash || 0) * 6); if (o.flash > 0) o.flash -= 1 / 60;
@@ -98,7 +91,7 @@ function brood25Tower(o) {
 const brood25Beat = H => Math.pow(Math.max(0, Math.sin(G.t * 3.2 + H.ph)), 6);
 function brood25Heart(H) {
   const P = PL25, n = 'brood25-heart', b = brood25Beat(H) * 3, i = Math.min(2, b | 0), u = b - i;
-  if (P.shade) { brood25Under(H, 'heart'); brood25Cast(n, H.dead ? 4 : 0, H.x, H.y, 1); if (!H.dead) V25Q.add(BR25.top, drawBrood25Label, H, 'heart'); return; }
+  if (P.shade) { brood25Under(H, 'heart'); brood25Cast(n, H.dead ? 4 : 0, H.x, H.y, 1); return; }
   pl25Begin(H.x, H.y); pl25Fade(H, H.x, H.y, 58, H.dead ? 60 : 92);
   if (H.dead) { P.ga = 0; pl25Cell(n, 4); pl25End(); return; }
   P.fl = Math.min(0.5, (H.flash || 0) * 6); P.ga = 0.3 + 0.22 * b; pl25Cell(n, i); // the cage and the roots are the same in all four frames, so mixing two of them moves only the organ
@@ -107,8 +100,8 @@ function brood25Heart(H) {
 }
 
 /* ---------- brood farm ---------- */
-function brood25Nest(cl) { // drawObjectives, before the eggs: true = the ground and the label are ours
-  if (!brood25On()) return false; brood25Under(cl, 'clutch'); if (!cl.done && !cl.hatched) V25Q.add(BR25.top, drawBrood25Label, cl, 'clutch'); return true;
+function brood25Nest(cl) { // drawObjectives, before the eggs: true = the ground is ours
+  if (!brood25On()) return false; brood25Under(cl, 'clutch'); return true;
 }
 function brood25Egg(e, cl) { if (!brood25On()) return false; V25Q.add(v25Key(e.y), drawEgg25, e, cl); return true; }
 function drawEgg25(e, cl) {

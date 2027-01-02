@@ -17,7 +17,7 @@ const SITE25 = {
   'site25-wally': {ppu: 5,sppu: 2,zmax: 76,w: 1264,h: 354,meta: {},cells: [[0,0,210,316,110,198],[212,0,208,312,108,196],[422,0,210,352,108,236],[634,0,210,312,102,196],[846,0,204,312,96,196],[1052,0,210,320,102,204]],scells: [[0,0,216,176,64,92],[216,0,216,176,64,92],[432,0,216,176,64,92],[648,0,216,176,64,92],[0,176,216,176,64,92],[216,176,216,176,64,92]],r: [22,22,22,21,22,21],top: [60,63,62,60,63,62]},
 };
 /* end SITE25 */
-const SI25 = { ok: false, miss: null, lab: [], top: 1e6 - 1, pt: { x: 0, y: 0 } };
+const SI25 = { ok: false, miss: null, top: 1e6 - 1, pt: { x: 0, y: 0 } };
 if (V25.on) for (const n in SITE25) { const A = PL25.at[n] = SITE25[n]; A.name = n; A.set = 'site'; A.cut = true; A.sh = false; A.f = { c: n, n: n + '-n', h: n + '-h', g: n + '-g', s: n + '-s' }; PL25.meta[n] = A.meta; } // cut: not in the player side's file list; the shadows are ours
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'sites25', files: (b, w) => {
   if (!V25.on || (w && w.faction && w.faction !== 'bugs')) return []; const lit = typeof lit25Enabled === 'function' && typeof GLX !== 'undefined' && GLX.on, out = T25_KITS[b] ? [] : ['t25/floor', 't25/floor-n']; // a planet with 2.5D ground has the floor in its set
@@ -66,21 +66,15 @@ function site25Ground(w, g, near) { // t25Decals
 }
 
 /* ---------- drawing (drawOutposts): true = this site is done ---------- */
-function site25Draw(q, dd, vis) {
+function site25Draw(q, vis) {
   if (!V25.on || q.fac !== 'bugs' || q.k === 'watch' || !site25On()) return false;
   const w = G.world, fort = q.k === 'fort', near = vis(q.x, q.y, fort ? q.R + 110 : 130);
   if (SI25.miss === w) { SI25.miss = null; gtStaleAll(); } // tiles baked before the art was in
-  if (q.k === 'aa' && !q.dead && q.found && dd < (AA_R + 500) ** 2) site25Ring(q.x, q.y, AA_R, 'rgba(255,80,60,' + (0.3 + 0.12 * Math.sin(G.t * 2)) + ')', 3);
   if (!near) return true;
   if (!t25Ready(w)) { ctx.save(); ctx.translate(0, v25Lift(groundZ(q.x, q.y))); site25Floor(q, ctx); ctx.restore(); }
-  if (fort) { for (const p of site25Parts(q)) if (vis(p.x, p.y, 50)) V25Q.add(v25Key(p.y + p.key), drawSitePart25, p); v25Put(drawSiteCrate25, q); if (dd < 360 * 360 && !G.termPanel) V25Q.add(SI25.top, drawSiteLabel25, q); return true; }
+  if (fort) { for (const p of site25Parts(q)) if (vis(p.x, p.y, 50)) V25Q.add(v25Key(p.y + p.key), drawSitePart25, p); v25Put(drawSiteCrate25, q); return true; }
   v25Put(q.k === 'aa' ? drawSitePods25 : drawSiteMound25, q);
-  if (!q.dead && dd < 330 * 330 && !G.termPanel) V25Q.add(SI25.top, drawSiteLabel25, q);
   return true;
-}
-function site25Ring(x, y, r, col, lw) { // a wide dashed ring that follows the ground up and down
-  ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash([22, 14]); ctx.lineDashOffset = -G.t * 12; ctx.beginPath();
-  for (let k = 0; k <= 96; k++) { const a = k / 96 * TAU, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, Z = Y + v25Lift(groundZ(X, Y)); if (k) ctx.lineTo(X, Z); else ctx.moveTo(X, Z); } ctx.stroke(); ctx.setLineDash([]);
 }
 function site25Cast(n, i, x, y) { // a cell's own shadow, on the ground (shadow pass)
   const S = SITE25[n], im = pimg(n + '-s'), c = S.scells[i], u = 1 / S.sppu; ctx.globalAlpha = 0.85; ctx.drawImage(im, c[0], c[1], c[2], c[3], x - c[4] * u, y - c[5] * u + v25Lift(groundZ(x, y)), c[2] * u, c[3] * u); ctx.globalAlpha = 1;
@@ -93,14 +87,13 @@ function drawSitePart25(p) {
 /* the supply crate: the soldiers' own, a size up */
 function drawSiteCrate25(q) {
   const P = PL25, op = q.open ? q.openT : 0, k = q.big ? 1.45 : 1.3, i = 1 + (q.gap & 1) * 13; if (!pl25Ok('kit-crate0', 'kit-crate1')) return;
-  if (P.shade && !q.open) { const pu = 0.5 + 0.5 * Math.sin(G.t * 4); pods25Ring(q.x, q.y, 32 + pu * 3, 'rgba(255,224,138,' + (0.25 + 0.35 * pu) + ')', 1.5); }
   pl25Begin(q.x, q.y); if (op < 1) pl25Cell('kit-crate0', i, 0, 0, 0, null, k); if (op > 0) { P.a = op; pl25Cell('kit-crate1', i, 0, 0, 0, null, k); P.a = 1; }
   if (op > 0) pl25Lamp(0, [0, 0, 14], '255,224,138', 26, 0.3 * op); else if (Math.sin(G.t * 4) > 0) { const m = P.meta['kit-crate0'].lamp; pl25Lamp(i / 16 * TAU, [m[0] * k, m[1] * k, m[2] * k], '255,206,90', 8, 1); }
   pl25End();
 }
 function drawSitePods25(q) {
   const P = PL25, t = G.t, fire = !q.dead && q.fireT > 0, st = Math.floor(t * 7) & 1, i = q.dead ? 3 : fire ? 1 + st : 0;
-  if (P.shade) { site25Cast('site25-pods', i, q.x, q.y); site25Hit(q); return; }
+  if (P.shade) { site25Cast('site25-pods', i, q.x, q.y); return; }
   pl25Begin(q.x, q.y); pl25Fade(q, q.x, q.y, 34, 52); P.fl = q.flash > 0 ? Math.min(0.6, q.flash * 4) : 0;
   P.ga = q.dead ? 0 : fire ? 0.9 : 0.24 + 0.12 * Math.sin(t * 2.6 + q.ph); const b = q.dead ? 0 : 0.012 * Math.sin(t * 2.6 + q.ph); ctx.scale(1 - b * 0.6, 1 + b + (fire ? 0.02 * Math.sin(t * 44) : 0)); pl25Cell('site25-pods', i); P.fl = 0;
   if (!q.dead) { pl25Lamp(0, [0, 0, 66], '255,150,60', 13, 0.22 + 0.14 * Math.sin(t * 5)); if (fire) P.meta['site25-pods'].pods.forEach((m, k) => { if ((k & 1) === st) pl25Lamp(0, [m[0], m[1], m[2] + 4], '255,190,90', 24, 0.75); }); }
@@ -110,20 +103,15 @@ function drawSitePods25(q) {
 }
 function drawSiteMound25(q) {
   const P = PL25, t = G.t, k = q.kick || 0, n = 'site25-mound', i = q.dead ? 12 : pl25Yaw(q.aim, 12);
-  if (P.shade) { site25Cast(n, i, q.x, q.y); site25Hit(q); return; }
+  if (P.shade) { site25Cast(n, i, q.x, q.y); return; }
   pl25Begin(q.x, q.y); pl25Fade(q, q.x, q.y, 36, 34); P.fl = q.flash > 0 ? Math.min(0.6, q.flash * 4) : 0;
   if (q.dead) { P.ga = 0; pl25Cell(n, 12); P.fl = 0; pl25End(); return; }
   const br = Math.sin(t * 2.2 + q.ph); P.ga = 0.3 + 0.1 * br + 0.5 * k; ctx.scale(1 + 0.012 * br + 0.05 * k, 1 + 0.02 * br - 0.09 * k); // it breathes, and heaves as it spits
   pl25Turn(n, q.aim, 12); P.fl = 0; pl25Lamp(q.aim, P.meta[n].vent, '255,170,50', 13 + 16 * k, 0.25 + 0.08 * br + 0.6 * k); pl25End();
 }
-function site25Hit(q) { if (q.flash > 0) pods25Ring(q.x, q.y, OUT_DEF[q.k].solid + 12, 'rgba(255,230,180,' + Math.min(1, q.flash * 4) + ')', 3); }
-function drawSiteLabel25(q) { // over everything, above the site's top
-  const z = groundZ(q.x, q.y), dd = d2(G.player.x, G.player.y, q.x, q.y), fort = q.k === 'fort', y = q.y + v25Lift(z + (fort ? 48 : q.k === 'aa' ? 102 : 84));
-  const [txt, col] = outText(q, dd); wLabel(txt, q.x, y, col, !fort && q.hp < q.max ? q.hp / q.max : undefined);
-}
 /* a demolition charge (either faction's site): the small brother of the Sunder charge */
 function drawSiteCharge25(c) {
-  const on = Math.sin(G.t * (c.t < 1.5 ? 40 : 14)) > 0; if (PL25.shade) pods25Ring(c.x, c.y, 100, 'rgba(255,90,60,' + (0.3 + (on ? 0.3 : 0)) + ')', 2);
+  const on = Math.sin(G.t * (c.t < 1.5 ? 40 : 14)) > 0;
   if (!pl25Ok('obj-charge')) return; pl25Begin(c.x, c.y); pl25Cell('obj-charge', on ? 1 : 2, 0, 0, 0, null, 0.36); if (on) pl25Lamp(0, [0, 0, 18], '255,60,40', 13, 0.9); pl25End();
 }
 pl25Shadows('drawSiteCrate25', 'drawSitePods25', 'drawSiteMound25', 'drawSiteCharge25');

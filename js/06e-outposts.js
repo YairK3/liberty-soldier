@@ -3,9 +3,9 @@
    the points of interest never shift). Each shows as a faint "?" on the maps until you come within OUT_SEE (or a sounding mast is
    online, or it gives itself away), then gets its own glyph on the minimap and tactical map.
    'aa'      Flak Array (Tithe) / Burst-Pod Bed (Brood): a jet strike (any Falcon stratagem, Napalm Barrage) whose beacon lands
-             within AA_R is shot down (outAirBlock, from triggerCallin). The red ring shows on the ground and the maps.
+             within AA_R is shot down (outAirBlock, from triggerCallin). The maps show that ground as a red ring.
    'mortar'  Mortar Pit (Tithe) / Bile Mound (Brood): while you are MORT_MIN-MORT_MAX away and something has eyes on you (any
-             hunting enemy with line of sight, or a watch tower tracking you: G.outSpot), lobs shells with a red ring telegraph.
+             hunting enemy with line of sight, or a watch tower tracking you: G.outSpot), lobs shells; the ground glows red where one will land.
    'watch'   Watch Pylon (Tithe) / Seer Lens (Coda): a sweeping light. If it holds you for ~1 s it calls a drop/rift on you at
              once (30 s cooldown) and keeps tracking you. Shoot the lamp out, or type the code at its console (E) to shut it off.
    'fort'    Redoubt (Tithe) / Brood Warren (Brood) / Glass Bastion (Coda): a walled camp (walls block walking, not shots;
@@ -25,8 +25,8 @@ const OUT_DEF = {
   fort: { hp: 0, solid: 0, col: '#e8d8a8', names: { tithe: 'Redoubt', bugs: 'Brood Warren', coda: 'Glass Bastion' } }
 };
 const OUT_BRIEF = {
-  aa: 'Shoots down jet strikes thrown inside its red ring. Explosives or a charge (E) destroy it.',
-  mortar: 'Shells you from far off while any enemy can see you. Dodge the red rings; explosives or a charge (E).',
+  aa: 'Shoots down jet strikes thrown near it: the red ring on the map. Explosives or a charge (E) destroy it.',
+  mortar: 'Shells you from far off while any enemy can see you. Leave the ground that glows red; explosives or a charge (E).',
   watch: 'Calls reinforcements the moment its light holds you. Shoot the lamp or hack its console (E).',
   fort: 'Walled camp with guards round a supply crate: samples, grenades, stims and ammo.'
 };
@@ -314,7 +314,7 @@ function outWatch(q, dt, p, alive, dd) {
       startBreach(bx, by, Math.round((8 + lvlScale(G.level) * 1.2) * G.diff.group));
       AU.play('alarm', 0, q.x, q.y);
       queryAliens(p.x, p.y, 520);
-      for (let i = 0; i < nearN; i++) { const b = G.aliens[NEAR[i]]; if (b.hp > 0 && !b.tut && !b.colo) { b.aggro = true; b.spotted = true; b.alertT = 0.8; b.unseen = 0; } }
+      for (let i = 0; i < nearN; i++) { const b = G.aliens[NEAR[i]]; if (b.hp > 0 && !b.tut && !b.colo) { b.aggro = true; b.spotted = true; b.unseen = 0; } }
     } else AU.play('lockon', 0, q.x, q.y);
   }
 }
@@ -361,58 +361,40 @@ function outBrief(objRow) {
 
 
 /* ---------- world drawing (from drawObjectives, under the bugs) ---------- */
-function outLabel(q, txt, dy, col) {
-  wLabel(txt, q.x, q.y + dy, col || OUT_DEF[q.k].col);
-}
-function outText(q, dd) { // a site's label and its colour; dd = squared distance to the soldier
-  const p = G.player, nm = outName(q).toUpperCase(), near = dd < (OUT_DEF[q.k].solid + 42) ** 2;
-  if (q.k === 'fort') return [q.open ? nm + ' · LOOTED' : dd < 46 * 46 ? usePrompt() + ' OPEN THE CRATE' : nm + ' · SUPPLY CRATE', q.open ? '#9aa2aa' : '#ffe08a'];
-  if (q.k === 'watch') return [q.off ? nm + ' · OFF' : d2(p.x, p.y, q.con.x, q.con.y) < 44 * 44 ? usePrompt() + ' HACK THE CONSOLE' : near && !q.charge ? usePrompt() + ' PLANT CHARGE' : nm + ' · SHOOT THE LAMP', OUT_DEF[q.k].col];
-  return [q.charge ? 'CHARGE SET · GET CLEAR' : near ? usePrompt() + ' PLANT CHARGE' : nm + (q.k === 'aa' ? ' · NO JETS NEARBY' : ' · EXPLOSIVES'), OUT_DEF[q.k].col];
+const OUT_TOP = { aa: 102, mortar: 84, watch: 140, fort: 48 }; // how high a site stands in the 2.5D view
+function outPrompt(q, dd) { // the use key, where outInteract would take it
+  if (G.termPanel || q.dead) return; const p = G.player, top = V25.on ? v25Lift(groundZ(q.x, q.y) + OUT_TOP[q.k]) : q.k === 'fort' ? -26 : -54;
+  if (q.k === 'fort') { if (!q.open && dd < 46 * 46) wPrompt(q.x, q.y + top); return; }
+  if (q.off) return;
+  if (q.k === 'watch' && q.con && d2(p.x, p.y, q.con.x, q.con.y) < 44 * 44) return wPrompt(q.con.x, q.con.y + (V25.on ? v25Lift(groundZ(q.con.x, q.con.y) + 40) : -18));
+  if (!q.charge && dd < (OUT_DEF[q.k].solid + 42) ** 2) wPrompt(q.x, q.y + top);
 }
 function drawOutposts(vis) {
   const S = G.world.outposts; if (!S) return;
   const p = G.player, t = G.t;
   for (const q of S) {
-    const dd = d2(p.x, p.y, q.x, q.y);
-    if (site25Draw(q, dd, vis) || tb25Site(q, dd, vis)) continue; // 2.5D: the Swarm's sites (07r), the Tithe's (07s)
-    if (q.k === 'aa' && !q.dead && q.found && dd < (AA_R + 500) ** 2) { // the flak cover ring
-      ctx.strokeStyle = 'rgba(255,80,60,' + (0.3 + 0.12 * Math.sin(t * 2)) + ')'; ctx.lineWidth = 3; ctx.setLineDash([22, 14]); ctx.lineDashOffset = -t * 12;
-      ctx.beginPath(); ctx.arc(q.x, q.y, AA_R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    }
-    if (q.k === 'watch' && !q.dead && !q.off && vis(q.x, q.y, WATCH_R + 20)) drawWatchCone(q);
-    if (q.k === 'fort') { if (vis(q.x, q.y, q.R + 60)) drawFort(q, dd); continue; }
+    outPrompt(q, d2(p.x, p.y, q.x, q.y));
+    if (site25Draw(q, vis) || tb25Site(q, vis)) continue; // 2.5D: the Swarm's sites (07r), the Tithe's (07s)
+    if (q.k === 'watch' && !q.dead && !q.off && vis(q.x, q.y, WATCH_R + 20)) drawWatchLight(q);
+    if (q.k === 'fort') { if (vis(q.x, q.y, q.R + 60)) drawFort(q); continue; }
     if (!vis(q.x, q.y, 90)) continue;
     v25Put(q.k === 'aa' ? drawAA : q.k === 'mortar' ? drawMortarSite : drawWatch, q);
-    if (q.flash > 0) { ctx.strokeStyle = 'rgba(255,230,180,' + q.flash * 4 + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, OUT_DEF[q.k].solid + 4, 0, TAU); ctx.stroke(); }
-    if (!q.dead && dd < 330 * 330 && !G.termPanel) {
-      const txt = outText(q, dd)[0];
-      if (!q.off || q.k !== 'watch' || dd < 200 * 200) outLabel(q, txt, -54);
-      if (q.hp < q.max && q.k !== 'watch' || (q.k === 'watch' && q.hp < q.max && !q.off)) { const f = clamp(q.hp / q.max, 0, 1); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(q.x - 24, q.y - 48, 48, 4); ctx.fillStyle = OUT_DEF[q.k].col; ctx.fillRect(q.x - 24, q.y - 48, 48 * f, 4); }
-    }
   }
   for (const c of G.outCharges) { // demolition charges: a blinking block
+    dangerSpot(c.x, c.y, 100, 1 - c.t / OUT_FUSE);
     if (V25.on) { v25Put(drawSiteCharge25, c); continue; } // 07r-sites25
     const on = Math.sin(t * (c.t < 1.5 ? 40 : 14)) > 0;
     ctx.fillStyle = '#3a3226'; ctx.fillRect(c.x - 6, c.y - 4, 12, 8); ctx.fillStyle = on ? '#ff4a2a' : '#5a1a10'; ctx.fillRect(c.x - 2, c.y - 2, 4, 4);
-    ctx.strokeStyle = 'rgba(255,90,60,' + (0.3 + 0.3 * (on ? 1 : 0)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c.x, c.y, 100, 0, TAU); ctx.stroke();
   }
-  for (const s of G.outShells) { // mortar telegraphs: a red ring that fills as the shell comes down
-    if (s.t < 0 || !vis(s.tx, s.ty, 90)) continue;
-    const f = clamp(s.t / s.flight, 0, 1), R = s.bug ? 66 : 74, col = s.bug ? '255,170,40' : '255,60,40';
-    if (V25.on) { ctx.save(); ctx.translate(0, v25Lift(groundZ(s.tx, s.ty))); }
-    ctx.fillStyle = 'rgba(' + col + ',' + (0.1 + 0.22 * f) + ')'; ctx.beginPath(); ctx.arc(s.tx, s.ty, R * f, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(' + col + ',' + (0.55 + 0.4 * Math.sin(t * (8 + f * 20))) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(s.tx, s.ty, R, 0, TAU); ctx.stroke();
-    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.tx - 10, s.ty); ctx.lineTo(s.tx + 10, s.ty); ctx.moveTo(s.tx, s.ty - 10); ctx.lineTo(s.tx, s.ty + 10); ctx.stroke();
-    if (V25.on) ctx.restore();
-  }
+  for (const s of G.outShells) if (s.t >= 0 && vis(s.tx, s.ty, 90)) dangerSpot(s.tx, s.ty, s.bug ? 66 : 74, s.t / s.flight);
 }
-function drawWatchCone(q) {
-  const a = q.sweep, alert = q.lock > 0, m = q.meter || 0, col = q.fac === 'coda' ? (alert ? '255,90,160' : '200,150,255') : alert ? '255,70,50' : '255,230,140';
-  const g = ctx.createRadialGradient(q.x, q.y, 10, q.x, q.y, WATCH_R);
-  g.addColorStop(0, 'rgba(' + col + ',' + (0.28 + m * 0.2) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)');
+function watchRgb(q) { // the lamp's own colour says how close it is to having you: pale, amber, red
+  return q.lock > 0 ? (q.fac === 'coda' ? '255,90,160' : '255,80,60') : q.meter > 0.5 ? '255,140,60' : q.meter > 0.02 ? '255,200,90' : q.fac === 'coda' ? '200,150,255' : '255,232,170';
+}
+function drawWatchLight(q) { // light from the lamp, fading out with distance
+  const a = q.sweep, col = watchRgb(q), g = ctx.createRadialGradient(q.x, q.y, 10, q.x, q.y, WATCH_R);
+  g.addColorStop(0, 'rgba(' + col + ',' + (0.28 + (q.meter || 0) * 0.2) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.arc(q.x, q.y, WATCH_R, a - WATCH_HALF, a + WATCH_HALF); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(' + col + ',' + (0.25 + m * 0.5) + ')'; ctx.lineWidth = 1.5; ctx.stroke();
 }
 function drawAA(q) {
   const t = G.t, dead = q.dead;
@@ -502,19 +484,12 @@ function drawWatch(q) {
     if (dead) { ctx.strokeStyle = '#1a1816'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x + Math.cos(q.ang) * 40, q.y + Math.sin(q.ang) * 40); ctx.stroke(); return; }
     ctx.save(); ctx.translate(q.x, q.y - 4); ctx.rotate(q.sweep);
     ctx.fillStyle = '#3c4248'; ctx.fillRect(-10, -9, 20, 18); ctx.strokeStyle = '#141618'; ctx.lineWidth = 1.5; ctx.strokeRect(-10, -9, 20, 18);
-    ctx.fillStyle = live ? (q.lock > 0 ? '#ff5a3a' : '#fff0b0') : '#3a3a3a'; ctx.fillRect(8, -7, 5, 14);
+    ctx.fillStyle = live ? 'rgb(' + watchRgb(q) + ')' : '#3a3a3a'; ctx.fillRect(8, -7, 5, 14);
     ctx.restore();
     ctx.fillStyle = live && Math.sin(t * 6 + q.ph) > 0 ? '#ff3b2e' : '#4a1612'; ctx.beginPath(); ctx.arc(q.x - 12, q.y - 12, 2.5, 0, TAU); ctx.fill();
   }
-  if (live && q.meter > 0.02) { // the spotting meter: an eye that fills
-    const f = clamp(q.meter, 0, 1), y = q.y - 40;
-    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.ellipse(q.x, y, 15, 8, 0, 0, TAU); ctx.fill();
-    ctx.save(); ctx.beginPath(); ctx.ellipse(q.x, y, 15, 8, 0, 0, TAU); ctx.clip();
-    ctx.fillStyle = f > 0.7 ? '#ff4a3a' : '#ffd84a'; ctx.fillRect(q.x - 15, y - 8, 30 * f, 16); ctx.restore();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(q.x, y, 15, 8, 0, 0, TAU); ctx.stroke();
-  }
 }
-function drawFort(q, dd) {
+function drawFort(q) {
   const t = G.t, fac = q.fac, R = q.R;
   // the trampled yard
   ctx.fillStyle = fac === 'bugs' ? 'rgba(70,40,50,.28)' : fac === 'coda' ? 'rgba(80,60,120,.22)' : 'rgba(40,40,44,.3)';
@@ -535,8 +510,7 @@ function drawFort(q, dd) {
   ctx.fillStyle = '#4c5a3e'; ctx.fillRect(q.x - 18, q.y - 12, 36, 24); ctx.strokeStyle = '#1e2418'; ctx.lineWidth = 2; ctx.strokeRect(q.x - 18, q.y - 12, 36, 24);
   ctx.fillStyle = '#d8b040'; ctx.fillRect(q.x - 18, q.y - 2, 36, 4);
   if (q.open) { ctx.save(); ctx.translate(q.x + 22 * q.openT, q.y - 16 * q.openT); ctx.rotate(0.5 * q.openT); ctx.fillStyle = '#5a6a48'; ctx.fillRect(-18, -12, 36, 10); ctx.restore(); ctx.fillStyle = 'rgba(255,224,138,.35)'; ctx.fillRect(q.x - 14, q.y - 8, 28, 16); }
-  else { ctx.fillStyle = '#5a6a48'; ctx.fillRect(q.x - 18, q.y - 12, 36, 9); const pu = 0.5 + 0.5 * Math.sin(t * 4); ctx.strokeStyle = 'rgba(255,224,138,' + (0.25 + 0.35 * pu) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 30 + pu * 3, 0, TAU); ctx.stroke(); }
-  if (dd < 360 * 360 && !G.termPanel) { const [txt, col] = outText(q, dd); outLabel(q, txt, -26, col); }
+  else { ctx.fillStyle = '#5a6a48'; ctx.fillRect(q.x - 18, q.y - 12, 36, 9); }
 }
 function drawFortWall(s, fac) {
   const dx = s.x1 - s.x0, dy = s.y1 - s.y0, L = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
@@ -559,7 +533,7 @@ function drawFortWall(s, fac) {
   ctx.restore();
 }
 
-/* ---------- drawn over the bugs (09-render): shells in flight, flak, the aim warning ---------- */
+/* ---------- drawn over the bugs (09-render): shells in flight, flak ---------- */
 function drawOutAir(vis) {
   const S = G.world && G.world.outposts; if (!S || !S.length) return;
   const t = G.t;
@@ -595,15 +569,6 @@ function drawOutAir(vis) {
       if (k < 0.25) { ctx.fillStyle = 'rgba(255,200,110,' + (1 - k * 4) + ')'; ctx.beginPath(); ctx.arc(f.x, f.y - f.h, r * 0.6, 0, TAU); ctx.fill(); }
     }
   }
-  // aiming a jet strike into flak cover: a cross over the spot before the throw
-  const c = G.menu.ready, p = G.player;
-  if (outAirKind(c) && !p.dead) {
-    const a = aimPoint(throwRange(c)), q = outAAAt(a.x, a.y);
-    if (q && q.found) {
-      const y = a.y + v25Flat(a.x, a.y), s = 15; ctx.beginPath(); ctx.moveTo(a.x - s, y - s); ctx.lineTo(a.x + s, y + s); ctx.moveTo(a.x + s, y - s); ctx.lineTo(a.x - s, y + s);
-      ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.stroke(); ctx.lineWidth = 5; ctx.strokeStyle = Math.sin(t * 10) > 0 ? '#ff5a3a' : '#ffb0a0'; ctx.stroke();
-    }
-  }
 }
 
 /* ---------- lights (from objLights): L = light map, E = glow map ---------- */
@@ -626,11 +591,10 @@ function outLights(L, E) {
       const col = q.fac === 'bugs' ? '255,170,40' : '255,200,130';
       L(q.x, q.y, 110, col, 0.2 + q.kick * 0.5); if (q.fac === 'bugs') E(q.x, q.y, 12, col, 0.5 + q.kick * 0.5);
     } else if (q.k === 'watch' && !q.off) {
-      const col = q.fac === 'coda' ? (q.lock > 0 ? '255,110,180' : '200,150,255') : q.lock > 0 ? '255,80,60' : '255,236,170';
+      const col = watchRgb(q);
       for (const d of [120, 260, 400]) L(q.x + Math.cos(q.sweep) * d, q.y + Math.sin(q.sweep) * d, 70 + d * 0.35, col, 0.4 - d / 1600);
       E(q.x + Math.cos(q.sweep) * 10, q.y - 4 + Math.sin(q.sweep) * 10, 8, col, 1);
     }
   }
-  for (const s of G.outShells) if (s.t > 0) { const f = clamp(s.t / s.flight, 0, 1); L(s.tx, s.ty, 100, s.bug ? '255,170,40' : '255,60,40', 0.15 + 0.3 * f); }
   for (const c of G.outCharges) E(c.x, c.y, 6, '255,70,40', Math.sin(t * (c.t < 1.5 ? 40 : 14)) > 0 ? 1 : 0.2);
 }

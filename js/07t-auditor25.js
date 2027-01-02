@@ -98,7 +98,7 @@ function au25Unit(a) {
     if (aim && auAiming(a)) { const f = a.state === AU_ST.LOCK ? 1 : 1 - clamp(a.stT / AUD.AIM, 0, 1); for (let j = 0; j < 4; j++) if (f > j / 4) pl25Lamp(an, [(21 + j * 14) * k, 7.2 * k, 62 * k + dz], '255,110,60', (5 + 4 * f) * k, 0.35 + 0.4 * f); } // the coils charge one after another
     if (a.burn > 0 || a.slow > 0) { const w = 34 * k, y = -(z + 50 * k) * V25.KZ, go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a.burn > 0 ? 0.5 + 0.2 * Math.sin(G.t * 25 + a.leg * 7) : 0.28; ctx.drawImage(lightSprite(a.burn > 0 ? '255,120,30' : '120,220,70'), -w, y - w, w * 2, w * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; }
   }
-  pl25End(); if (!P.shade) ti25Marks(a, z, 92 * k);
+  pl25End(); if (!P.shade) ti25Flare(a, z, 92 * k);
 }
 
 /* ---------- top-down ---------- */
@@ -117,7 +117,7 @@ function auDraw(a) {
   if (a.burn > 0 || a.slow > 0) { ctx.globalAlpha = a.burn > 0 ? 0.5 + 0.2 * Math.sin(G.t * 25 + a.leg * 7) : 0.28; ctx.drawImage(lightSprite(a.burn > 0 ? '255,120,30' : '120,220,70'), -26, -26, 52, 52); ctx.globalAlpha = 1; }
   { const s = (auAiming(a) ? 12 : 6) * k; ctx.globalAlpha = auAiming(a) ? 0.9 : 0.55; ctx.drawImage(lightSprite('255,60,36'), bx + Math.cos(an) * 15 * k - s, by + Math.sin(an) * 15 * k - s, s * 2, s * 2); ctx.globalAlpha = 1; }
   ctx.globalCompositeOperation = go; ctx.restore();
-  ti25Marks(a, 0, 26); return true;
+  ti25Flare(a, 0, 26); return true;
 }
 function auCorpse(d) {
   if (V25.on || !auTopOk('aut-dead')) return false; const age = G.t - d.t0, k = d.r / 12 * AU25.k, i = pl25Yaw(d.rot + 0.25, AU25.top['aut-dead'].meta.yaws);
@@ -133,7 +133,6 @@ function auLights(L, E, vis) {
   for (const a of G.aliens) {
     if (a.type !== 'auditor' || a.hp <= 0) continue; const on = auAiming(a), c = Math.cos(a.ang) * 15, s = Math.sin(a.ang) * 15, z = v25Lift(groundZ(a.x, a.y) + (a.auL ? a.auL.hz : 40) + 28);
     if (vis(a.x, a.y, 120)) { E(a.x + c, a.y + s + z, on ? 16 : 9, '255,60,36', on ? 1 : 0.6); if (on) L(a.x + c * 2, a.y + s * 2, 80, '255,60,40', 0.4); if (a.fireT > 0) { const m = auMuzzle(a); L(m.x, m.y, 170, '255,130,80', 1); } }
-    if (on && a.beamL) { const x = a.x + Math.cos(a.aimA) * a.beamL, y = a.y + Math.sin(a.aimA) * a.beamL; if (vis(x, y, 60)) { L(x, y, a.state === AU_ST.LOCK ? 70 : 40, '255,50,34', 0.5); } }
   }
   for (const T of AUD.tr) if (T.t < 0.16) for (let i = 0; i <= 8; i++) { const f = i / 8, x = lerp(T.x0, T.x1, f), y = lerp(T.y0, T.y1, f); if (vis(x, y, 120)) L(x, y, 110, '255,130,80', 0.7 * (1 - T.t / 0.16)); }
 }
@@ -142,33 +141,22 @@ function auGlint(x, y, r, al) { // a four-pointed star on the lens
   const s = lightSprite('255,90,60'); ctx.globalAlpha = al * 0.8; ctx.drawImage(s, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = al; ctx.drawImage(s, x - r * 2.6, y - r * 0.12, r * 5.2, r * 0.24); ctx.drawImage(s, x - r * 0.12, y - r * 1.7, r * 0.24, r * 3.4); const c = lightSprite('255,235,220'), q = r * 0.42; ctx.drawImage(c, x - q, y - q, q * 2, q * 2); ctx.globalAlpha = 1;
 }
 function auMarks() {
-  const Z = SCALE; let any = false; for (const T of AUD.tr) if (T.t < 0.5) any = true; if (!any) { for (const a of G.aliens) if (a.type === 'auditor') { any = true; break; } if (!any) return; }
+  const Z = SCALE; let any = false; for (const T of AUD.tr) if (T.t < 0.5) any = true; if (!any) { for (const a of G.aliens) if (a.type === 'auditor' && auAiming(a)) { any = true; break; } if (!any) return; }
   ctx.save(); const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (const T of AUD.tr) { // the slug's trace: white for a blink, then a fading ember line
     if (T.t > 0.5) continue; const x0 = w2sx(T.x0), y0 = w2sy(T.y0, V25.on ? T.z0 : 0), x1 = w2sx(T.x1), y1 = w2sy(T.y1, V25.on ? auEndZ(T.x1, T.y1, T.z1) : 0), f = 1 - T.t / 0.5, h = Math.max(0, 1 - T.t / 0.1);
     auLine(x0, y0, x1, y1, (5 + 16 * h) * Z, 'rgba(255,70,40,' + 0.22 * f * f + ')'); auLine(x0, y0, x1, y1, (1.4 + 4.6 * h) * Z, 'rgba(255,150,110,' + 0.6 * f * f + ')'); if (h > 0) auLine(x0, y0, x1, y1, 3 * h * Z, 'rgba(255,246,236,' + h + ')');
   }
   for (const a of G.aliens) {
-    if (a.type !== 'auditor' || a.hp <= 0 || a.emerge > 0) continue; const on = auAiming(a), lock = a.state === AU_ST.LOCK, k = a.r / 12, hz = a.auL ? a.auL.hz : AU25.H[0];
-    const lx = w2sx(a.x + Math.cos(a.ang) * 15 * k), ly = w2sy(a.y + Math.sin(a.ang) * 15 * k, V25.on ? v25Z(a) + (hz + 29) * k : 0), seen = lx > 12 && ly > 12 && lx < VW - 12 && ly < VH - 12, f = lock ? 1 : on ? 1 - clamp(a.stT / AUD.AIM, 0, 1) : 0;
-    if (on && a.beamL) {
-      const m = auMuzzle(a), x0 = w2sx(m.x), y0 = w2sy(m.y, m.z), ex = a.x + Math.cos(a.aimA) * a.beamL, ey = a.y + Math.sin(a.aimA) * a.beamL, x1 = w2sx(ex), y1 = w2sy(ey, V25.on ? auEndZ(ex, ey, a.beamZ) : 0), fl = lock ? 0.8 + 0.2 * Math.sin(G.t * 90) : 0.5 + 0.12 * Math.sin(G.t * 31), al = lock ? 1 : 0.35 + 0.4 * f;
-      auLine(x0, y0, x1, y1, (lock ? 11 : 5) * Z, 'rgba(255,40,26,' + 0.13 * al + ')'); auLine(x0, y0, x1, y1, (lock ? 3.4 : 1.5) * Z, 'rgba(255,58,38,' + al * fl + ')'); if (lock) auLine(x0, y0, x1, y1, 1.2 * Z, 'rgba(255,214,196,' + fl + ')');
-      const r = (lock ? 15 : 8) * Z, s = lightSprite('255,60,40'); ctx.globalAlpha = al; ctx.drawImage(s, x1 - r, y1 - r, r * 2, r * 2); ctx.globalAlpha = 1;
+    if (a.type !== 'auditor' || !auAiming(a) || a.hp <= 0 || a.emerge > 0) continue; const lock = a.state === AU_ST.LOCK, k = a.r / 12, f = lock ? 1 : 1 - clamp(a.stT / AUD.AIM, 0, 1);
+    if (a.beamL) { // one thin line, bright once the direction is locked
+      const m = auMuzzle(a), ex = a.x + Math.cos(a.aimA) * a.beamL, ey = a.y + Math.sin(a.aimA) * a.beamL;
+      auLine(w2sx(m.x), w2sy(m.y, m.z), w2sx(ex), w2sy(ey, V25.on ? auEndZ(ex, ey, a.beamZ) : 0), (lock ? 2 : 1.3) * Z, 'rgba(255,58,38,' + (lock ? 0.85 : 0.18 + 0.27 * f) + ')');
     }
-    if (seen) { if (auDeployed(a) && a.state !== AU_ST.DEPLOY) { const fc = Math.max(0, Math.cos(a.ang - Math.atan2(G.player.y - a.y, G.player.x - a.x))); auGlint(lx, ly, (on ? 9 + 8 * f + (lock ? 5 : 0) : 6) * Z * (0.9 + 0.1 * Math.sin(G.t * 23)), (on ? 0.95 : 0.4) * fc); } }
-    else if (on) auEdge(a, lx, ly, f, lock, go);
+    const fc = Math.max(0, Math.cos(a.ang - Math.atan2(G.player.y - a.y, G.player.x - a.x))); // its lens, through fog and night
+    auGlint(w2sx(a.x + Math.cos(a.ang) * 15 * k), w2sy(a.y + Math.sin(a.ang) * 15 * k, V25.on ? v25Z(a) + ((a.auL ? a.auL.hz : AU25.H[0]) + 29) * k : 0), (9 + 8 * f + (lock ? 5 : 0)) * Z * (0.9 + 0.1 * Math.sin(G.t * 23)), 0.95 * fc);
   }
   ctx.globalCompositeOperation = go; ctx.restore();
 }
 function auEndZ(x, y, z) { return G.world.h25 ? z : groundZ(x, y) + z; } // flat maps: z is above the ground
-/* it aims from off the screen: a red wedge at the edge where it stands, filling as the shot gets near */
-function auEdge(a, lx, ly, f, lock, go) {
-  const cx = VW / 2, cy = VH / 2, dx = lx - cx, dy = ly - cy, mx = VW / 2 - 34, my = VH / 2 - 60, t = Math.min(mx / Math.max(1, Math.abs(dx)), my / Math.max(1, Math.abs(dy))), x = cx + dx * t, y = cy + dy * t, an = Math.atan2(dy, dx), pu = 0.5 + 0.5 * Math.sin(G.t * (lock ? 60 : 12 + 14 * f)), s = 15 + 13 * f;
-  auGlint(x, y, 26 + 30 * f + 10 * pu, 0.35 + 0.5 * f); ctx.globalCompositeOperation = go; ctx.save(); ctx.translate(x, y); ctx.save(); ctx.rotate(an);
-  ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * 0.7, -s * 1.25); ctx.lineTo(-s * 0.25, 0); ctx.lineTo(-s * 0.7, s * 1.25); ctx.closePath(); ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(8,4,4,.75)'; ctx.stroke(); ctx.fillStyle = lock && pu > 0.5 ? '#fff0ea' : 'rgba(255,58,38,' + (0.7 + 0.3 * pu) + ')'; ctx.fill(); ctx.restore();
-  const lbl = 'AUDITOR ' + Math.round(Math.hypot(a.x - G.player.x, a.y - G.player.y) / 10) + 'm', ty = y > cy + my * 0.6 ? -s - 14 : s + 22, tx = clamp(0, 52 - x, VW - 52 - x);
-  ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(8,4,4,.8)'; ctx.strokeText(lbl, tx, ty); ctx.fillStyle = '#ff8a76'; ctx.fillText(lbl, tx, ty);
-  ctx.restore(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-}
 pl25Shadows('drawAu25');

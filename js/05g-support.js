@@ -308,7 +308,7 @@ function supColdTick(dt) {
     queryAliens(q.x, q.y, q.r + 20);
     for (let n = 0; n < nearN; n++) {
       const a = G.aliens[NEAR[n]]; if (!supLive(a) || a.colo || a.d.fly || a.air || a.stun > 0 || d2(a.x, a.y, q.x, q.y) > q.r * q.r) continue;
-      if ((a.type === 'brute' || a.type === 'charger') && !a.alpha) { if (a.state === 2) { a.state = 0; a.stT = 2.5; a.stun = 1.3; q.t = 1; AU.play('skid', 0, a.x, a.y); supShards(a.x, a.y, 6, 8, 120, 0.6); COMBAT.event(a, 'stagger'); break; } continue; } // a charge ends on its back, and the ice is gone
+      if ((a.type === 'brute' || a.type === 'charger') && !a.alpha) { if (a.state === 2) { a.state = 0; a.stT = 2.5; a.stun = 1.3; q.t = 1; AU.play('skid', 0, a.x, a.y); supShards(a.x, a.y, 6, 8, 120, 0.6); break; } continue; } // a charge ends on its back, and the ice is gone
       if (a.d.hvy || supBoss(a) || supBig(a) || a.state === 2) continue;
       if (a.supT === G.t) continue; const k = Math.exp(-dt * 7); if (a.supT > G.t - 0.1) { a.vx = lerp(a.vx, a.supVx, k); a.vy = lerp(a.vy, a.supVy, k); } a.supT = G.t; a.supVx = a.vx; a.supVy = a.vy; // no grip: it keeps sliding the way it was going
     }
@@ -392,7 +392,6 @@ function supDisc25(b) { if (!pl25Ok('sup-disc')) return false; const gz = ground
 function supLost25(q) { if (!pl25Ok('sup-disc')) return false; pl25Begin(q.x, q.y, 2); pl25Cell('sup-disc', Math.floor(q.a * 8) & 7, 0, 0, 0, null, 1.25); pl25End(); }
 function supLostOne(q) {
   if (!(q.t > SUP_DISC.lie - 4 && Math.sin(G.t * 14) > 0.3) && !(V25.on && pl25Hook(supLost25, q))) { ctx.save(); ctx.translate(q.x, q.y + v25Lift(groundZ(q.x, q.y) + 2)); ctx.rotate(q.a); ctx.drawImage(supArt().disc, -9, -9, 18, 18); ctx.restore(); }
-  if (PL25.shade) return; const k = 0.5 + 0.5 * Math.sin(G.t * 5); ctx.strokeStyle = 'rgba(255,194,90,' + (0.35 + 0.35 * k) + ')'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(q.x, q.y + v25Lift(groundZ(q.x, q.y)), 14 + k * 3, 0, TAU); ctx.stroke();
 }
 function supTrail(b) { // the arc it cut through the air
   const t = b.g.tr, n = t.length / 3; if (n < 2) return; const hot = b.g.n / SUP_DISC.bounces; ctx.lineCap = 'round';
@@ -431,32 +430,10 @@ gearOn('air', vis => {
 });
 gearOn('lights', (L, E, vis) => {
   for (const b of SPK.out) if (b.on && vis(b.x, b.y, 60)) { L(b.x, b.y, 60, '255,180,90', 0.5); E(b.x, b.y + v25Lift(V25.on ? pl25ShotAbs(b) : 0), 9, '255,170,70', 0.55); }
+  for (const q of SPK.lost) if (vis(q.x, q.y, 50)) { const f = 0.5 + 0.5 * Math.sin(G.t * 5); L(q.x, q.y, 46, '255,194,90', 0.25 + 0.3 * f); E(q.x, q.y + v25Lift(groundZ(q.x, q.y) + 4), 8, '255,190,90', 0.25 + 0.35 * f); } // a disc on the ground glints
   for (const a of SPK.cold) if (a.supIce > 0 && a.hp > 0 && vis(a.x, a.y, 60)) L(a.x, a.y, a.r * 3.4, '150,215,255', 0.35);
 });
 
-/* what the weapon can do right now, next to the crosshair (screen space) */
-function supRopeSpot(p, d) { // what a shot would hook: { a } an enemy, { x, y } a rock, or null
-  const ca = Math.cos(p.ang), sa = Math.sin(p.ang), z = groundZ(p.x, p.y) + (p.z || 0) + 20, w = G.world; let best = d.range + 20, a0 = null;
-  for (const a of G.aliens) { if (!supLive(a)) continue; const dx = a.x - p.x, dy = a.y - p.y, t = dx * ca + dy * sa; if (t < 0 || t > best || Math.abs(dx * sa - dy * ca) > a.r + 3) continue; best = t; a0 = a; }
-  for (let s = 24; s < best; s += 9) { const x = p.x + ca * s, y = p.y + sa * s; if (x < 5 || y < 5 || x > w.W - 5 || y > w.H - 5) return null; if (rockHit(x, y, 0) || (w.h25 && h25At(x, y) > z)) return { x, y, a: null }; }
-  return a0 ? { x: a0.x, y: a0.y, a: a0 } : null;
-}
-function supScreen(p) {
-  if (p.dead || p.dropT > 0 || p.mech || p.car || p.emp || G.state !== 'play') return;
-  const w = curWeapon(), d = w.def; ctx.save();
-  if (w.id === 'harpoon' && !G.menu.open && !G.menu.ready) {
-    const R = SPK.rope;
-    if (R && R.st === 'heavy') { const f = clamp(1 - R.t / R.hold, 0, 1); ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(mouse.sx, mouse.sy, 24, 0, TAU); ctx.stroke(); ctx.strokeStyle = f < 0.25 ? '#ff5a4a' : '#ffb35a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mouse.sx, mouse.sy, 24, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke();
-    } else if (!R && w.ammo > 0 && !(p.reloadT > 0)) { const s = supRopeSpot(p, d);
-      if (s) { const sx = w2sx(s.x), sy = w2sy(s.y, V25.on ? groundZ(s.x, s.y) + 14 : 0), r = Math.max(9, (s.a ? s.a.r + 6 : 9) * SCALE), big = s.a && supHeavy(s.a), c = !s.a ? '#9fd8ff' : big ? '#ffb35a' : '#fff3c9'; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; for (let k = 0; k < 2; k++) { ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + Math.PI / 6; ctx.moveTo(sx + Math.cos(a - 0.45) * r, sy + Math.sin(a - 0.45) * r); ctx.arc(sx, sy, r, a - 0.45, a + 0.45); } ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 2; } }
-    }
-  }
-  for (const b of SPK.out) { if (!b.on || !(b.g.back || b.g.n)) continue; const dx = b.x - p.x, dy = b.y - p.y, D = Math.hypot(dx, dy); if (D > 420 || b.vx * dx + b.vy * dy > 0) continue; // coming back: where from, and are you facing it?
-    const a = Math.atan2(dy, dx), ok = Math.abs(angDiff(p.ang, a)) < SUP_DISC.arc, px = w2sx(p.x), py = w2sy(p.y, V25.on ? groundZ(p.x, p.y) + 16 : 0), r = 40 * SCALE, k = V25.on ? V25.KY : 1, c = ok ? '#9dff8a' : '#ff6a4a';
-    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.45)'; for (let j = 0; j < 2; j++) { ctx.beginPath(); for (let i = 0; i <= 8; i++) { const t = a + (i / 8 - 0.5) * 0.9; ctx[i ? 'lineTo' : 'moveTo'](px + Math.cos(t) * r, py + Math.sin(t) * r * k); } ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = c; } }
-  ctx.restore();
-}
-gearOn('screen', supScreen);
 function supCryoHud(p, w, d) {
   const rel = p.reloadT > 0, f = w.ammo / d.mag;
   pnAmmo(pnPct(f, pnCount(f, 0.25)), pnMags(w.mags), rel ? pnReload(p, d) : 0, rel ? 'rel' : '');

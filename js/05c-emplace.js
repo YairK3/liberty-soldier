@@ -2,8 +2,8 @@
    hmgnest  Holdfast HMG Nest     a heavy machine gun you man with E; 360° traverse, overheats, front gun shield, exposed from behind
    atnest   Anchor AT Cannon      a slow-turning anti-armour cannon you man with E; 360° traverse, 14 shells, one loads every 1.5 s
    barrier  Breakwater Wall       a row of armoured panels: blocks bugs, machines and enemy shots until its HP runs out
-   Ping (Z): on a bug it tags it (outline through fog and night, maps), on the ground it sets one
-   waypoint (maps and screen edge, with the distance). Ping the same thing again to clear it; both expire on their own.
+   Ping (Z): on a bug it tags it (a glow under it, maps), on the ground it sets one
+   waypoint (a thin beam of light, maps, edge marker). Ping the same thing again to clear it; both expire on their own.
    Loaded after 05b-walker. Hooks: 04-entities (updatePlayer → manEmplace, hurtPlayer → empShield, killPlayer, explode → empBlast,
    updateAliens → empPush, updateBullets → empBullet), 04f machBlast → empBlast, 05-callins (pod landing, updateCallins, interact),
    06-mission startMission → empReset, 09-render (drawEmplace ×2, drawPings, zoom), 10-hud (ICON, controls), 11-main (keys). */
@@ -275,12 +275,12 @@ function pingAt(x, y, a) {
   if (a) {
     const i = PING.tags.findIndex(t => t.a === a);
     if (i >= 0) { PING.tags.splice(i, 1); AU.play('pingmark', 1); return 'untag'; }
-    PING.tags.push({ a, t: PING_TAG, t0: G.t }); if (PING.tags.length > PING_MAX) PING.tags.shift();
+    PING.tags.push({ a, t: PING_TAG }); if (PING.tags.length > PING_MAX) PING.tags.shift();
     AU.play('pingtag'); return 'tag';
   }
   if (PING.wp && Math.hypot(PING.wp.x - x, PING.wp.y - y) < PING_CLEAR) { PING.wp = null; AU.play('pingmark', 1); return 'clear'; }
   const W = G.world ? G.world.W : 1e9, H = G.world ? G.world.H : 1e9;
-  PING.wp = { x: clamp(x, 20, W - 20), y: clamp(y, 20, H - 20), t: PING_WP, t0: G.t }; AU.play('pingmark'); return 'mark';
+  PING.wp = { x: clamp(x, 20, W - 20), y: clamp(y, 20, H - 20), t: PING_WP }; AU.play('pingmark'); return 'mark';
 }
 function ping() {
   const p = G.player; if (!G.world || !p || p.dead) return null;
@@ -308,6 +308,7 @@ function empMarkers() {
 /* ---------- drawing (world space) ---------- */
 /* top = false: walls and unmanned guns (under the soldier); true: the manned gun (over him, so his hands sit behind the breech) */
 function drawEmplace(vis, top) {
+  if (!top) drawTagGlow(vis);
   for (const e of EMP.list) {
     if (!!top !== e.man || !vis(e.x, e.y, e.d.kind === 'wall' ? e.d.len : 80)) continue;
     if (V25.on && pl25WallQ(e)) continue; // 2.5D: panel by panel (07p-machines25)
@@ -348,11 +349,6 @@ function drawWall(e) {
   }
   ctx.restore();
   }
-  if (e.hp < e.maxHp) empBar(e.x, Math.min(e.y1, e.y2) - 18 - H, e.hp / e.maxHp, 40); // above the top end
-}
-function empBar(x, y, f, w) {
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 5);
-  ctx.fillStyle = f < 0.3 ? '#ff5a3c' : f < 0.6 ? '#ffc23c' : '#7dff6a'; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3);
 }
 function drawGunNest(e) {
   if (V25.on && pl25Hook(pl25Nest, e)) return; // 2.5D (07p-machines25)
@@ -405,50 +401,16 @@ function drawGunNest(e) {
   ctx.fillStyle = '#e0b030'; ctx.fillRect(sx0 - 1, -sh, 3, 3); ctx.fillRect(sx0 - 1, sh - 3, 3, 3);
   ctx.restore();
   }
-  // labels and bars (not rotated)
-  ctx.textAlign = 'center'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif';
-  if (e.near) wLabel((at ? 'CANNON ' : 'HMG ') + usePrompt() + ' MAN IT', e.x, e.y - R * EMP_VS - 22, '#c8ffb8');
-  if (e.hp < e.maxHp) empBar(e.x, e.y - R * EMP_VS - 16, e.hp / e.maxHp, 34);
+  if (e.near) wPrompt(e.x, e.y - R * EMP_VS - 16, 2);
 }
 
-/* ---------- screen space (after the lighting, fog and night, so tags show through them) ---------- */
+/* ---------- pings: a tagged enemy stands in a soft glow (under the bodies, from drawEmplace), the waypoint is a thin beam (screen space, after the fog and night) ---------- */
+function drawTagGlow(vis) { for (const { a, t } of PING.tags) if (vis(a.x, a.y, a.r * 3)) groundGlow(a.x, a.y, a.r * 1.7 + 8, '90,255,210', 0.24 * Math.min(1, t)); }
 function drawPings() {
-  const p = G.player, Z = SCALE, sx = x => w2sx(x), sy = (x, y) => w2sy(y, groundZ(x, y));
-  ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif';
-  for (const t of PING.tags) {
-    const a = t.a, x = sx(a.x), y = sy(a.x, a.y); if (x < -60 || y < -60 || x > VW + 60 || y > VH + 60) continue;
-    drawReconTrack(t,x,y);
-    const pop = Math.max(0, 1 - (G.t - t.t0) * 4), R = (a.r * 1.5 + 6) * Z * (1 + pop * 0.6), al = Math.min(1, t.t), c = R * 0.45;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(G.t * 1.5) * 0.25); ctx.globalAlpha = al;
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.beginPath();
-    for (const [ux, uy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { const cx = ux * R * 0.8, cy = uy * R * 0.8; ctx.moveTo(cx - ux * c, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy - uy * c); } // corner brackets
-    ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#ff5a3c'; ctx.stroke();
-    ctx.restore();
-    ctx.globalAlpha = al; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.fillStyle = '#ffb4a0';
-    const lbl = Math.round(Math.hypot(a.x - p.x, a.y - p.y) / 10) + ' m'; ctx.strokeText(lbl, x, y - R - 6); ctx.fillText(lbl, x, y - R - 6);
-    ctx.globalAlpha = 1;
-  }
-  const wp = PING.wp;
-  if (wp) {
-    const x = sx(wp.x), y = sy(wp.x, wp.y), pulse = 0.5 + 0.5 * Math.sin(G.t * 4), pop = Math.max(0, 1 - (G.t - wp.t0) * 3), al = Math.min(1, wp.t / 2);
-    if (x > -40 && y > -40 && x < VW + 40 && y < VH + 80) {
-      ctx.globalAlpha = al;
-      ctx.strokeStyle = 'rgba(90,255,210,' + (0.35 + 0.4 * pulse) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, (14 + pulse * 6 + pop * 30) * Z, (7 + pulse * 3 + pop * 15) * Z, 0, 0, TAU); ctx.stroke();
-      const g = ctx.createLinearGradient(0, y, 0, y - 70); g.addColorStop(0, 'rgba(90,255,210,.75)'); g.addColorStop(1, 'rgba(90,255,210,0)');
-      ctx.fillStyle = g; ctx.fillRect(x - 1.5, y - 70, 3, 70);
-      ctx.save(); ctx.translate(x, y - 46); ctx.fillStyle = '#5affd2'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 2; miniDiamond(ctx, 0, 0, 7 + pop * 5); ctx.stroke(); ctx.fill(); ctx.restore();
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.fillStyle = '#c8fff0';
-      if (!navCovered(x - 8, y - 60, x + 8, y - 50)) { const lbl = Math.round(Math.hypot(wp.x - p.x, wp.y - p.y) / 10) + ' m'; ctx.strokeText(lbl, x, y - 58); ctx.fillText(lbl, x, y - 58); } // under a panel the edge marker says it
-      ctx.globalAlpha = 1;
-    }
-  }
-  // manned gun: a heat or loading bar under the crosshair
-  const e = p.emp; if (!e || p.dead) return;
-  const cx = mouse.sx, cy = mouse.sy + 30, w = 64;
-  ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(cx - w / 2 - 2, cy - 2, w + 4, 8);
-  if (e.d.kind === 'gun') {
-    ctx.fillStyle = e.over ? (Math.sin(G.t * 14) > 0 ? '#ff4a32' : '#ff9a3a') : e.heat > 0.7 ? '#ffb23c' : '#ffe08a'; ctx.fillRect(cx - w / 2, cy, w * e.heat, 4);
-  } else { ctx.fillStyle = e.ammo > 0 ? '#ffc85a' : '#ff6a4a'; ctx.fillRect(cx - w / 2, cy, w * (e.load > 0 ? 1 - e.load / e.d.rate : 1), 4); }
+  const wp = PING.wp; if (!wp) return;
+  const x = w2sx(wp.x), y = w2sy(wp.y, groundZ(wp.x, wp.y)); if (x < -4 || y < 0 || x > VW + 4 || y > VH + 70) return;
+  const g = ctx.createLinearGradient(0, y, 0, y - 70); g.addColorStop(0, 'rgba(90,255,210,.75)'); g.addColorStop(1, 'rgba(90,255,210,0)');
+  ctx.globalAlpha = Math.min(1, wp.t / 2); ctx.fillStyle = g; ctx.fillRect(x - 1.5, y - 70, 3, 70); ctx.globalAlpha = 1;
 }
 
 /* stratagem icons (48×48, cream class h highlights), merged into ICON by 10-hud */

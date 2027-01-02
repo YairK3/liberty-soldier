@@ -102,7 +102,7 @@ mxAdd({
   carried: w => (w.depot.drum && w.depot.drum.carried ? w.depot.drum : null), busy: w => w.depot.lit && sdLive(w.depot), kill(w, a) { const D = w.depot; if (D.blown && D.st !== 'won' && d2(a.x, a.y, D.x, D.y) < 420 * 420) D.got++; },
   cards(w, card) { const D = w.depot, o = D.drum; return sdCard(card, w, 'depot', D.heat >= 0 ? Math.ceil(D.heat) + ' s' : '', D.heat >= 0 || D.lit ? 'GET CLEAR' : o.set ? 'SHOOT THE FUEL LINE' : o.carried ? 'DRUM TO THE TANKS' : 'FETCH THE FUEL DRUM', D.lit || D.heat >= 0); },
   points(w, out) { const D = w.depot, o = D.drum; if (!sdLive(D)) return; if (o.carried || o.set) out.push([D.x, D.y, SD.col.depot, 'DEPOT', 2, 'opt']); else out.push([o.x, o.y, SD.col.depot, 'DRUM', 2, 'opt']); },
-  ...sdUi('depot', 'Fuel depot', 'Draw a line of fuel to the tanks and light it. Fewer enemies afterwards'), draw: (w, vis) => depotDraw(w, vis), air: (w, vis) => depotAir(w, vis), marks: w => depotMarks(w), lights: (w, L, E) => depotLights(w, L, E), sheets: (w, L) => L.push('prop-barrels', 'prop-bags', 'camp-crate')
+  ...sdUi('depot', 'Fuel depot', 'Draw a line of fuel to the tanks and light it. Fewer enemies afterwards'), draw: (w, vis) => depotDraw(w, vis), air: (w, vis) => depotAir(w, vis), lights: (w, L, E) => depotLights(w, L, E), sheets: (w, L) => L.push('prop-barrels', 'prop-bags', 'camp-crate')
 });
 
 /* ---------- sinkhole hoard ---------- */
@@ -196,7 +196,7 @@ mxAdd({
   id: 'bounty', kind: 'opt', gen: bountyGen, start: bountyStart, update: bountyUpdate, kill: bountyKill, busy: w => w.bounty.st === 'here',
   cards(w, card) { const B = w.bounty, f = B.st === 'here' && B.a ? B.a.hp / B.a.max : B.hp; return sdCard(card, w, 'bounty', B.round || B.st === 'here' ? Math.ceil(f * 100) + '%' : '', SD.task.bounty, B.st === 'here' || B.warned, B.round || B.st === 'here' ? f : null); },
   points(w, out) { const B = w.bounty; if (B.st === 'here') out.push([B.x, B.y, SD.col.bounty, B.who.toUpperCase(), 3, 'opt']); },
-  ...sdUi('bounty', 'The bounty', 'A named killer hunts you. Kill it and nobody calls for help any more'), draw: (w, vis) => bountyDraw(w, vis), marks: w => bountyMarks(w), lights: (w, L, E) => { const B = w.bounty; if (B.st === 'here') { L(B.x, B.y, 150, '255,80,60', 0.4); } },
+  ...sdUi('bounty', 'The bounty', 'A named killer hunts you. Kill it and nobody calls for help any more'), draw: (w, vis) => bountyDraw(w, vis), lights: (w, L, E) => { const B = w.bounty; if (B.st === 'here') { L(B.x, B.y, 150, '255,80,60', 0.4); } },
   sheets: () => {}
 });
 
@@ -294,14 +294,14 @@ function capRun(w, c, dt) { if (c.out) return; c.free += dt; const v = c.free < 
 function capShip(K, dt) { if (K.ship) { K.ship.t += dt; if (K.ship.end && K.ship.t > K.ship.end + 3) K.ship = null; } }
 function capGuns(w, K) {
   K.guns = true; const e = w.extract; AU.play('empmount', 0, e.x, e.y);
-  for (const s of [-1, 1]) { const q = missionSpot(w, e.x + s * 150, e.y + 60, 14); G.turrets.push({ type: 'sentry', x: q.x, y: q.y, ang: s > 0 ? 0 : Math.PI, ammo: 420, maxAmmo: 420, life: 200, maxLife: 200, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false }); }
+  for (const s of [-1, 1]) { const q = missionSpot(w, e.x + s * 150, e.y + 60, 14); G.turrets.push({ type: 'sentry', x: q.x, y: q.y, ang: s > 0 ? 0 : Math.PI, ammo: 420, maxAmmo: 420, life: 200, maxLife: 200, fireT: 1, target: null, retarget: 0, losT: 0, warned: false }); }
 }
 mxAdd({
   id: 'captives', kind: 'opt', fac: ['tithe'], room: () => 4, gen: capGen, start: capStart, update: capUpdate, interact: capUse, busy: w => w.captives.st === 'march',
   keep(w) { const K = w.captives, out = [[K.sx, K.sy, 75]]; for (let s = 0; s <= K.L; s += 75) { const q = capAt(K, s); out.push([q.x, q.y, 62]); } return out; },
   cards(w, card) { const K = w.captives, n = K.pt ? capGuards(K) : 0, eta = Math.max(0, (K.L - K.s) / (K.loud ? SD.RUSH : SD.MARCH)); return sdCard(card, w, 'captives', K.st === 'march' ? (n ? (eta > 0 ? fmtTime(eta + 0.99) : 4 - K.gone + '/4') : '') : '', K.st === 'march' && n ? 'KILL THE GUARDS' : SD.task.captives, K.st === 'march' && n && eta < 12, K.st === 'march' && n ? 1 - K.s / K.L : null); },
   points(w, out) { const K = w.captives; if (sdLive(K)) { const h = capAt(K, K.s || 0); out.push([h.x, h.y, SD.col.captives, 'PRISONERS', 2, 'opt']); } },
-  ...sdUi('captives', 'Chain gang', 'Prisoners are walked to a ship. Free them on the way: each is a reinforcement'), draw: (w, vis) => capDraw(w, vis), sky: (w, vis) => capSky(w, vis), marks: w => capMarks(w), lights: (w, L, E) => capLights(w, L, E), sheets: (w, L) => L.push('obj-colonist', 'ti-ship', 'tur-base', 'tur-sentry', 'tb-lamp')
+  ...sdUi('captives', 'Chain gang', 'Prisoners are walked to a ship. Free them on the way: each is a reinforcement'), draw: (w, vis) => capDraw(w, vis), sky: (w, vis) => capSky(w, vis), lights: (w, L, E) => capLights(w, L, E), sheets: (w, L) => L.push('obj-colonist', 'ti-ship', 'tur-base', 'tur-sentry', 'tb-lamp')
 });
 
 /* ---------- the singer ---------- */
@@ -311,7 +311,7 @@ function choirPlace(w, C) {
   const q = C.p[C.i]; C.x = q.x; C.y = q.y; C.see = 0; C.g = Math.random() * TAU; const p = G.player; if (p && Math.abs(angDiff(C.g, Math.atan2(p.y - q.y, p.x - q.x))) < 1) C.g += Math.PI;
   const a = C.a = spawnAlien('spewer', q.x, q.y, false, true); if (a) { a.emerge = 0; a.asleep = { noise: 0 }; a.r *= 1.35; a.hp = a.max = a.hp * 3; a.singer = true; a.ang = C.g; } C.hp = a ? a.hp : 0; C.st = 'sing';
 }
-function choirWake(C, hunt) { for (const a of C.kids) if (a.hp > 0) { a.asleep = null; if (hunt) Object.assign(a, { aggro: true, spotted: true, alertT: 0.8, lastX: G.player.x, lastY: G.player.y }); } C.kids = []; }
+function choirWake(C, hunt) { for (const a of C.kids) if (a.hp > 0) { a.asleep = null; if (hunt) Object.assign(a, { aggro: true, spotted: true, lastX: G.player.x, lastY: G.player.y }); } C.kids = []; }
 function choirSink(C) { if (C.a && C.a.hp > 0) { C.a.hp = 0; sdDirt(C.x, C.y, 26, 30); AU.play('rumble', 0, C.x, C.y); } C.a = null; }
 function choirScream(w, C) {
   AU.play('roar', 0, C.x, C.y); G.shake = Math.max(G.shake, 7); C.wave = 0.01; C.wx = C.x; C.wy = C.y; choirWake(C, true); choirSink(C); C.see = 0; C.i++;
@@ -346,7 +346,7 @@ mxAdd({
   keep: w => w.choir.p.map(q => [q.x, q.y, 100]),
   cards(w, card) { const C = w.choir, r = Math.floor(Math.min(1, C.rec || 0) * 100); return sdCard(card, w, 'choir', C.rec ? r + '%' : '', C.see > 0.35 ? 'GET OUT OF SIGHT' : SD.task.choir, C.see > 0.35, C.rec || null); },
   points(w, out) { const C = w.choir; if (C.st === 'sing') out.push([C.x, C.y, SD.col.choir, 'SINGER', 2, 'opt']); },
-  ...sdUi('choir', 'The singer', 'Record its song from close by, unseen. Played at the pad it stops them all'), draw: (w, vis) => choirDraw(w, vis), air: (w, vis) => choirAir(w, vis), marks: w => choirMarks(w), lights: (w, L, E) => { const C = w.choir; if (C.st === 'sing') L(C.x, C.y, 200, '217,168,255', 0.4); }
+  ...sdUi('choir', 'The singer', 'Record its song from close by, unseen. Played at the pad it stops them all'), draw: (w, vis) => choirDraw(w, vis), air: (w, vis) => choirAir(w, vis), lights: (w, L, E) => { const C = w.choir; if (C.st === 'sing') L(C.x, C.y, 200, '217,168,255', 0.4); }
 });
 
 /* ---------- shared HUD, briefing and maps ---------- */

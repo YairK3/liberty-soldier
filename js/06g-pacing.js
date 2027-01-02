@@ -166,7 +166,7 @@ function pacePlan() { // where this peak comes from, decided before the warning 
 }
 function paceWarn() {
   const S = PACE, P = S.P, col = P.soft ? '#ffd23c' : P.loud ? '#ff5a3c' : '#ff9a3a';
-  for (const a of S.dirs) S.tells.push({ a, t: P.tell + 2.5, col, loud: !!P.loud });
+  for (const a of S.dirs) S.tells.push({ a, t: P.tell + 2.5, col });
   AU.play(P.loud ? 'alarm' : P.soft ? 'pingmark' : 'beep', 1);
   if (P.loud) { G.shake = Math.max(G.shake, 5); AU.play('rumble', 0, G.player.x, G.player.y); }
 }
@@ -200,7 +200,7 @@ function paceLie(dt) {
   let hot = false, live = false, gone = true;
   for (const a of L) { if (a.hp <= 0) { hot = hot || !a.aggroOff && a.aggro; continue; } live = true; a.wx = a.x; a.wy = a.y; a.wanderT = 1; a.lieT -= dt; if (a.aggro) hot = true; if (a.lieT > 0) gone = false; }
   if (hot && live) {
-    let n = 0; for (const a of L) if (a.hp > 0) { if (!a.aggro) { a.aggro = a.spotted = true; a.lastX = p.x; a.lastY = p.y; a.alertT = 0.8; a.unseen = 0; } n++; }
+    let n = 0; for (const a of L) if (a.hp > 0) { if (!a.aggro) { a.aggro = a.spotted = true; a.lastX = p.x; a.lastY = p.y; a.unseen = 0; } n++; }
     if (n > 1) AU.play('alarm'); L.length = 0;
   } else if (!live) L.length = 0;
   else if (gone) { if (!paceHidden()) for (const a of L) if (a.hp > 0) a.rally = { x: p.x, y: p.y }; L.length = 0; } // he took another way: they get up and come looking
@@ -223,22 +223,8 @@ function paceRewards(w) {
   }
 }
 
-/* ---------- the warning: chevrons on the ground round the soldier, running in from where they come ---------- */
-function paceMarks() {
-  const p = G.player; if (!PACE.on || !PACE.tells.length || p.dead || G.result != null) return;
-  const X = (x, y) => w2sx(x), Y = (x, y) => w2sy(y, groundZ(x, y)), z = Math.max(0.8, SCALE), R = Math.min(250, Math.min(VW, VH) * 0.36 / SCALE);
-  for (const q of PACE.tells) {
-    const ca = Math.cos(q.a), sa = Math.sin(q.a), rgb = hexRgb(q.col), fade = Math.min(1, q.t / 1.2), pt = (r, o) => { const x = p.x + ca * r - sa * o, y = p.y + sa * r + ca * o; return [X(x, y), Y(x, y)]; };
-    ctx.save(); ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
-    for (let i = 0; i < 3; i++) {
-      const f = (G.t * (q.loud ? 1.5 : 0.9) + i / 3) % 1, r = R - f * 70, al = Math.sin(f * Math.PI) * fade * (q.loud ? 1 : 0.85), h = q.loud ? 30 : 20, a = pt(r + h * 0.6, -h), b = pt(r, 0), c = pt(r + h * 0.6, h);
-      for (const [col, lw] of [['rgba(12,10,8,' + 0.65 * al + ')', q.loud ? 9 : 7], ['rgba(' + rgb + ',' + al + ')', q.loud ? 5 : 3.5]]) { ctx.strokeStyle = col; ctx.lineWidth = lw * z; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); }
-    }
-    ctx.restore();
-  }
-}
-mxAdd({ id: 'pacing', kind: 'core', room: w => Math.min(11, Math.round(w.nests.length * 2.2)), start: paceStart, update: paceUpdate, marks: paceMarks,
-  mini(w, c, k, pulse) { // the bearing on the minimap too
+mxAdd({ id: 'pacing', kind: 'core', room: w => Math.min(11, Math.round(w.nests.length * 2.2)), start: paceStart, update: paceUpdate,
+  mini(w, c, k, pulse) { // the warning: where a wave comes from
     if (PACE.w !== w || !PACE.tells.length) return; const p = G.player;
     for (const q of PACE.tells) { c.save(); c.translate(p.x * k, p.y * k); c.rotate(q.a); c.fillStyle = q.col; c.globalAlpha = 0.6 + 0.4 * Math.sin(G.t * 9); c.beginPath(); c.moveTo(20, 0); c.lineTo(28, -5); c.lineTo(28, 5); c.closePath(); c.fill(); c.restore(); }
   } });

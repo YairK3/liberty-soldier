@@ -7,7 +7,7 @@
      live  parts are read afresh every tick instead of latching (a code you cancel has to be typed again)
    G.tut: { i, got: [] part flags, okT = pause after the last part, stepT = time on this step, targets, ... }.
    HUD: updateHUD draws tutHtml() into #tut; trainHud() sets #hud[data-tut] so hints.css can hide the panels a step
-   doesn't need. trainMarks() (09-render overlay) points at the one thing to do. */
+   doesn't need. trainMarks() (09-render overlay) lights the one thing to do. */
 const TUT_UP = -Math.PI / 2; // targets stand up-screen
 /* a free spot about `dist` from the soldier in direction `ang`, in sight if there is one */
 function tutSpot(dist, ang, r) {

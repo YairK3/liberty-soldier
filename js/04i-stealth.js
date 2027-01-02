@@ -1,4 +1,4 @@
-/* ===================== stealth: vision cones, sneaking, silent takedowns =====================
+/* ===================== stealth: vision, sneaking, silent takedowns =====================
    Loaded after 04h-coda. Hooks: sightRange / updatePlayer (sneak speed) / damageAlien (ambush) / meleeAttack (takedowns) /
    updateAliens (cones, footsteps, idle look-around) in 04-entities; drawStealth() in the 09-render overlay line;
    Alt is the sneak key (11-main controls, 01-core GAME_KEYS). */
@@ -142,9 +142,9 @@ function stealthTally(a, dist) {
     const k = Math.max(a.sus || 0, a.inspectT > 0 ? 0.15 : 0);
     if (k > STL.sus) { STL.sus = k; STL.susA = a; }
   }
-  else if (dist < 750) { STL.hunt++; if (a.los) { STL.see++; if (a.spotted && (!STL.target || a === STL.detector)) STL.target = a; } }
+  else if (dist < 750) { STL.hunt++; if (a.los) STL.see++; }
 }
-function stealthReset() { STL.target = null; STL.sus = 0; STL.susA = null; STL.hunt = 0; STL.see = 0; }
+function stealthReset() { STL.sus = 0; STL.susA = null; STL.hunt = 0; STL.see = 0; }
 
 /* ---------- silent takedowns ---------- */
 function tdHeavy(a) { return a.d.hvy || a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.big || a.alpha; }
@@ -163,7 +163,6 @@ function tryTakedown(a, p) {
   }
   burst(a.x, a.y, 5, a.d.mach ? '#9aa4ae' : a.d.color, 70, 0.3, 2);
   AU.play('slash', 0); if (a.hp <= 0 && !G.tut) G.takedowns++; melTakedown(a, p); // the grab, stab and lowering (04n-melee)
-  STL.pops.push({ x: a.x, y: a.y - a.r - (V25.on ? 48 : 24), /* clear of the hands */ t: 0, heavy: tdHeavy(a) && a.hp > 0 });
   // anyone close that can see the body gets suspicious and looks over (never an instant alarm)
   const vx = a.x, vy = a.y;
   queryAliens(vx, vy, STEALTH.witness);
@@ -194,97 +193,12 @@ function takedownTarget() {
 }
 
 /* ---------- drawing (screen space, after the lighting) ---------- */
-function stealthScr(x, y) { return [w2sx(x), w2sy(y, groundZ(x, y))]; }
-/* the vision cones of unaware bugs near you: always for bugs that are getting suspicious, all of them while you sneak or lie prone */
-function drawCones() {
-  const p = G.player; if (!p || p.dead || G.tut) return;
-  const show = sneakOn(p) || p.proneT > 0, S = STL.sight;
-  for (const a of G.aliens) {
-    if (a.hp <= 0 || a.colo || a.aggro || a.tut || a.d.fly || a.d.under || a.emerge > 0 || a.asleep) continue;
-    const sus = a.sus || 0;
-    if (!show && sus < 0.12) continue;
-    const dd = d2(a.x, a.y, p.x, p.y); if (dd > 700 * 700) continue;
-    const [sx, sy] = stealthScr(a.x, a.y), R = S * SCALE;
-    if (sx < -R || sy < -R || sx > VW + R || sy > VH + R) continue;
-    const fade = (a === STL.susA ? 1 : STL.susA ? 0.16 : 0.43) * clamp((700 - Math.sqrt(dd)) / 200, 0, 1) * (show ? 1 : clamp(sus * 2, 0, 1));
-    const col = sus > 0.12 ? '255,200,60' : '255,255,255';
-    ctx.save(); ctx.translate(sx, sy); ctx.scale(1, V25.KY); ctx.rotate(a.ang || 0);
-    ctx.beginPath(); ctx.moveTo(0, 0);
-    const N = 28;
-    for (let i = 0; i <= N; i++) { const t = -Math.PI + (i / N) * Math.PI * 2, r = R * coneMulAt(Math.abs(t)); ctx.lineTo(Math.cos(t) * r, Math.sin(t) * r); }
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(' + col + ',' + (0.05 * fade) + ')'; ctx.fill(); // all-round awareness, faint
-    ctx.strokeStyle = 'rgba(' + col + ',' + (0.22 * fade) + ')'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.stroke(); ctx.setLineDash([]);
-    const F = STEALTH.full, g = ctx.createRadialGradient(0, 0, 0, 0, 0, R); // the main view: a bright wedge ahead
-    g.addColorStop(0, 'rgba(' + col + ',' + (0.2 * fade) + ')'); g.addColorStop(1, 'rgba(' + col + ',' + (0.06 * fade) + ')');
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, -F, F); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = 'rgba(' + col + ',' + (0.55 * fade) + ')'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.restore();
-  }
+/* the melee key over the enemy you would finish silently now */
+function drawTakedown() {
+  const a = STL.td = takedownTarget();
+  if (a) wPrompt(a.x, a.y + (V25.on ? v25Lift(v25Z(a) + a.r * 1.6) : -a.r - 10), 3, 'KeyV');
 }
-function coneMulAt(off) { return off <= STEALTH.full ? 1 : off <= STEALTH.side ? lerp(1, STEALTH.sideMul, (off - STEALTH.full) / (STEALTH.side - STEALTH.full)) : lerp(STEALTH.sideMul, STEALTH.backMul, Math.min(1, (off - STEALTH.side) / 0.6)); }
-
-// Keep one focus marker and a separate countdown when another unit calls.
-function drawStealthFocus(a, calling) {
-  if (!a || a.hp <= 0 || a.tut || G.player.dead || G.tut || (a.boss && a.aggro)) return;
-  if (!calling && a.d.sp && a.d.sp.marked && a.d.sp.marked(a)) return; // it shows a warning of its own (04n-specials)
-  let [x, y] = stealthScr(a.x, a.y);
-  const color = calling ? a.d.mach ? '#ff807b' : a.d.coda ? '#c08cff' : '#ffb14a' : a.aggro ? '#ff6752' : '#ffd23c';
-  const label = calling ? (a.d.mach ? 'DROP ' : a.d.coda ? 'RIFT ' : 'BREACH ') + a.calling.toFixed(1) + 's' : a.aggro ? 'SPOTTER' : a.inspectT > 0 ? 'INVESTIGATING' : 'SUSPICIOUS';
-  const off = x < 65 || x > VW - 65 || y < 95 || y > VH - 55;
-  ctx.save();
-  if (off) {
-    const angle = Math.atan2(y - VH / 2, x - VW / 2);
-    [x, y] = walkFrame(Math.cos(angle), Math.sin(angle), [70, 70, 95, 65]);
-    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
-    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -8); ctx.lineTo(-6, 8); ctx.fill(); ctx.restore();
-    y -= 20;
-  } else {
-    const r = a.r * SCALE + 6;
-    ctx.strokeStyle = color; ctx.lineWidth = 2;
-    ctx.beginPath(); groundArc(ctx, x, y, r, 0, TAU); ctx.stroke();
-    y -= r + (calling ? 39 : 22);
-  }
-  ctx.font = '800 13px "Barlow Condensed", sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const width = ctx.measureText(label).width + 14;
-  ctx.fillStyle = 'rgba(10,12,16,.92)'; ctx.fillRect(x - width / 2, y - 10, width, 20);
-  ctx.fillStyle = color; ctx.fillText(label, x, y + 1);
-  ctx.restore();
-}
-/* "V TAKEDOWN" over the bug you'd finish, and the pop-up after one */
-function drawTakedown(dt) {
-  const a = takedownTarget(); STL.td = a;
-  if (a) {
-    const [sx, sy] = stealthScr(a.x, a.y - a.r - 14), pulse = 0.75 + 0.25 * Math.sin(G.t * 9);
-    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.globalAlpha = pulse;
-    ctx.fillStyle = 'rgba(10,12,16,.8)'; ctx.fillRect(sx - 17, sy - 9, 34, 18);
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.strokeRect(sx - 17, sy - 9, 34, 18);
-    ctx.font = '800 13px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(controlLabel('KeyV'), sx, sy + 1, 31);
-    ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)';
-    const t = tdHeavy(a) ? 'BACKSTAB' : 'TAKEDOWN';
-    ctx.strokeText(t, sx, sy - 17); ctx.fillStyle = '#e8f4ff'; ctx.fillText(t, sx, sy - 17);
-    ctx.restore();
-  }
-  for (let i = STL.pops.length - 1; i >= 0; i--) {
-    const q = STL.pops[i]; q.t += dt; if (q.t > 1.1) { STL.pops.splice(i, 1); continue; }
-    const [sx, sy] = stealthScr(q.x, q.y);
-    ctx.save(); ctx.globalAlpha = clamp(1.1 - q.t, 0, 1); ctx.textAlign = 'center';
-    ctx.font = '800 15px "Barlow Condensed", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)';
-    const t = q.heavy ? 'BACKSTAB' : 'SILENT KILL';
-    ctx.strokeText(t, sx, sy - q.t * 22); ctx.fillStyle = '#bfe6ff'; ctx.fillText(t, sx, sy - q.t * 22);
-    ctx.restore();
-  }
-}
-let stealthLastT = 0;
 function drawStealth() {
-  const dt = Math.min(0.05, Math.max(0, G.t - stealthLastT)); stealthLastT = G.t;
   if (G.state !== 'play') return;
-  drawCones(); drawTakedown(dt);
-}
-function drawStealthMarkers() {
-  const focus = STL.target || (STL.sus > 0.12 ? STL.susA : null);
-  if (focus !== G.calls.caller && focus !== STL.td) drawStealthFocus(focus, false);
-  drawStealthFocus(G.calls.caller, true);
+  drawTakedown();
 }

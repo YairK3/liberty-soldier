@@ -9,7 +9,7 @@
      a mission module may have a hook busy(w): true during its own active defence, so no event starts then and a running one waits
 
    An event: evtAdd({ id, col, icon, fac?, min?, can?(w), pick(e, w), begin(e, w), step(e, dt, w), over?(e, how, w), sheets?: [p25 sheets],
-     card(e) -> [order in capitals, count or seconds left (left out = e.t)] for the TAB list, prog?(e), points?(e, out), use?(e, p), kill?(e, a), solid?(e), draw?(e, vis), air?(e, vis), tail?(e, dt) after the end, bullet?, blast?, jam?, marks?(e), mini?(e, c, k, pulse), lights?(e, L, E) }).
+     card(e) -> [order in capitals, count or seconds left (left out = e.t)] for the TAB list, prog?(e), points?(e, out), use?(e, p), kill?(e, a), solid?(e), draw?(e, vis), air?(e, vis), tail?(e, dt) after the end, bullet?, blast?, jam?, mini?(e, c, k, pulse), lights?(e, L, E) }).
    pick() finds free ground at run time and fills e; false = not here, try another event. e.t counts down (the time limit) and calls
    over(e, 'late') at 0. evtEnd('won' | 'lost' | 'late' | 'off') closes it: 'off' = the mission moved on (extraction, the end). Everything an event
    left standing is dropped once nobody can see it. Nothing is saved. No event says its name or explains itself: you hear it (evtCall), see it, and its marker shows where. */
@@ -76,7 +76,7 @@ function evtUpdate(w, dt, alive) {
   if (e) {
     if (G.result != null || G.extractT >= 0 || G.shuttle || G.departed) return evtEnd('off');
     EV.tick -= dt; if (EV.tick <= 0) { EV.tick = 0.3; EV.hold = !e.hot && evtDefence(w); } // e.hot = the event is itself the fight
-    e.age += dt; if (!EV.hold) e.t -= dt; if (e.hitT > 0) e.hitT -= dt;
+    e.age += dt; if (!EV.hold) e.t -= dt; 
     e.alive = alive; e.d.step(e, dt, w);
     if (EV.live === e && e.t <= 0) evtEnd('late');
     return;
@@ -161,13 +161,6 @@ function evtIcons() {
 }
 
 /* ---------- drawing shared by the events ---------- */
-function evLabel(txt, x, y, h, col) { pobLabel(txt, w2sx(x), w2sy(y, V25.on ? groundZ(x, y) + h : 0) - (V25.on ? 8 : h * 0.55 * SCALE + 8), col, 13); } // screen space, over something h tall
-function evRing(x, y, r, col, a, f) { // a ground ring; f = share that is filled in
-  const gy = y + v25Lift(groundZ(x, y)); ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([12, 9]); ctx.lineDashOffset = -G.t * 16;
-  ctx.beginPath(); ctx.arc(x, gy, r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-  if (f != null) { ctx.globalAlpha = Math.min(1, a * 2); ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, gy, r, -Math.PI / 2, -Math.PI / 2 + clamp(f, 0, 1) * TAU); ctx.stroke(); }
-  ctx.restore();
-}
 function evWreck25(q) { if (!pl25Ok('prop-wreck')) return false; pl25Begin(q.x, q.y); pl25Fade(q, q.x, q.y, 34, 44); pl25Cell('prop-wreck', pl25Yaw(q.ang, 16)); pl25End(); }
 function evDrawWreck(q) {
   if (V25.on && pl25Hook(evWreck25, q)) return;
@@ -218,7 +211,6 @@ mxAdd({
   bullet(w, b) { const e = EV.w === w && EV.live; return !!(e && e.d.bullet && e.d.bullet(e, b)); },
   blast(w, x, y, r, dmg) { const e = EV.w === w && EV.live; if (e && e.d.blast) e.d.blast(e, x, y, r, dmg); },
   jam(w) { const e = EV.w === w && EV.live; return e && e.d.jam ? e.d.jam(e) : ''; },
-  marks(w) { if (EV.w !== w) return; if (EV.live && EV.live.d.marks) EV.live.d.marks(EV.live); },
   lights(w, L, E) { if (EV.w !== w) return; if (EV.live && EV.live.d.lights) EV.live.d.lights(EV.live, L, E); },
   sheets(w, L) { if (!w.limit) for (const id in EV.def) if (evtFits(EV.def[id], w)) L.push(...(EV.def[id].sheets || [])); }, // every event this map can get, so a retry with another order loads nothing new
 });

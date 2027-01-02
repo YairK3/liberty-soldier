@@ -66,37 +66,6 @@ function refundPod(c, reason) {
   msg(reason, '#ffd23c', 'warn');
   AU.play('err');
 }
-// This ring is separate from a shield dome's protective footprint. Both
-// supply and support capsules inflict landing damage at the same radius.
-function podDanger(x, y, alpha) {
-  const close = !G.player.dead && d2(G.player.x, G.player.y, x, y) < POD_DANGER ** 2;
-  ctx.save(); ctx.globalAlpha *= alpha; y += v25Flat(x, y);
-  ctx.beginPath(); ctx.arc(x, y, POD_DANGER, 0, TAU);
-  ctx.fillStyle = close ? '#ff562942' : '#ff562913'; ctx.fill();
-  ctx.lineWidth = (close ? 2.5 : 1.5) / SCALE;
-  ctx.strokeStyle = close ? '#ff7952' : '#ff9961a8'; ctx.stroke();
-  ctx.restore();
-  return close;
-}
-function drawPlacement(c, t) {
-  const invalid = !!t.reason, col = invalid ? '#ff916a' : '#ffffff';
-  const text = invalid ? '× ' + t.reason : (t.moved ? 'Adjusted · ' : '') + '≈ ' + t.eta.toFixed(1) + ' s' +
-    (c.kind === 'laser' ? ' · Tracks' : c.kind !== 'pod' && !['nuke', 'barrage'].includes(c.kind) ? ' · Sticky' : '');
-  ctx.save(); ctx.translate(t.x, t.y + v25Flat(t.x, t.y));
-  if (c.pod === 'barrier') {
-    ctx.save(); ctx.rotate(t.ang + Math.PI / 2);
-    ctx.fillStyle = invalid ? '#ff684788' : '#b3ffa966';
-    const d = EMP_DEF.barrier;
-    ctx.fillRect(-d.len / 2, -d.th, d.len, 2 * d.th);
-    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(-d.len / 2, -d.th, d.len, 2 * d.th); ctx.restore();
-  }
-  const px = clamp(13 / SCALE, 12, 24), h = Math.max(28, px * 1.7);
-  ctx.font = 'bold ' + px + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-  const width = ctx.measureText(text).width + px;
-  ctx.fillStyle = '#111a24e8'; ctx.fillRect(-width / 2, h - px, width, px * 1.4);
-  ctx.fillStyle = col; ctx.fillText(text, 0, h);
-  ctx.restore();
-}
 // Recheck before firing. A chosen target can move behind cover, turn armour
 // toward a gun or enter the player's safety radius between target scans.
 function safeSentryShot(t) {
@@ -489,19 +458,7 @@ function leaveRange() {
   $('rangeBox')?.remove(); $('hud').classList.remove('in-range'); $('hud').classList.add('hidden');
   startMission(missionLevel()); showStart();
 }
-function drawRange(r) { // a pointer at the thing to do, and the damage done to each dummy
-  ctx.save(); ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-  if (r.mark && !r.ended) {
-    const { x, y } = r.mark, by = y - 50;
-    ctx.beginPath(); ctx.moveTo(x, by + 12); ctx.lineTo(x - 11, by - 8); ctx.lineTo(x, by - 3); ctx.lineTo(x + 11, by - 8); ctx.closePath();
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,10,14,.85)'; ctx.stroke(); ctx.fillStyle = '#ffd23c'; ctx.fill();
-  }
-  if (r.lane === 0) {
-    ctx.font = '700 ' + clamp(16 / SCALE, 13, 22) + 'px "Barlow Condensed",sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,10,14,.85)'; ctx.fillStyle = '#ffd23c';
-    for (const a of r.targets) { const d = Math.round(a.max - Math.max(0, a.hp)); if (d) { ctx.strokeText('−' + d, a.x, a.y + a.r + 22); ctx.fillText('−' + d, a.x, a.y + a.r + 22); } }
-  }
-  ctx.restore();
-}
+function drawRange(r) { if (r.mark && !r.ended) groundGlow(r.mark.x, r.mark.y, 30, '255,223,105', 0.16); } // where this drill wants you
 OPS_ACTIONS.push(
   { id: 'range', title: 'Training range', caption: () => 'Try unlocked equipment on targets or a live group.', icon: 'range', run: () => startRange(0) },
   { id: 'lessons', title: 'Field drills', caption: () => 'Ten short drills from stealth to boarding. Skip or retry any step.', icon: 'lessons', run: () => startRange(1) }

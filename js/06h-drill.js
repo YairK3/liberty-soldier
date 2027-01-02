@@ -25,7 +25,7 @@ const DRILL = {
     { to: 900, dur: 82, col: '#ff8a5a', type: ['skitter', 'hunter', 'skitter', 'spitter', 'hunter'], n: 5, heavy: 'charger', plan: [[0.05, 'wave2'], [0.22, 'dark'], [0.4, 'wave2'], [0.55, 'pump'], [0.66, 'jam'], [0.72, 'wave2'], [0.9, 'wave']] },
   ],
   UP: {
-    plate: { name: 'PLATING', col: '#9ac4e8' },
+    plate: { name: 'PLATING', col: '#ff8a3c' },
     gun: { name: 'SENTRY', col: '#7dff8a' },
     cool: { name: 'COOLANT', col: '#5ae0ff' },
     ring: { name: 'STEAM RING', col: '#f0f4f8' },
@@ -56,7 +56,7 @@ function dkStart(w) {
   dkIcons();
   const D = w.drill;
   Object.assign(D, { st: 'idle', m: 0, ph: 0, step: 0, k: 0, why: '', heat: 0, hot: false, press: 0, jam: false, dark: true, brk: false, vent: 0, used: 0, spare: dkSpare(), safe: 0,
-    job: null, fis: [], ups: [], offer: null, stopT: 0, waveT: 0, stall: 0, t: 0, spin: 0, pullT: 0, soundT: 0, thud: 0, flash: 0, wait: '', away: false, fall: 0, blastT: -1, rings: [], pay: null, low: 0, scars: null, warnP: false, left: 0, breakT: 0, sentAt: 0 });
+    job: null, fis: [], ups: [], offer: null, stopT: 0, waveT: 0, stall: 0, t: 0, spin: 0, pullT: 0, soundT: 0, thud: 0, flash: 0, wait: '', away: false, fall: 0, blastT: -1, pay: null, low: 0, scars: null, warnP: false, left: 0, breakT: 0, sentAt: 0 });
   D.T = dkTarget(D, DRILL.R - 2, DRILL.HP, () => dkBreak(D)); D.T.dead = true; // nobody bothers with it before it runs
   for (const s of D.sats) { s.down = false; s.flash = 0; s.T = dkTarget(D, s.r + 2, 260, () => dkFail(D, s), s); s.T.dead = true; s.path = null; }
 }
@@ -95,7 +95,7 @@ function dkBreak(D) {
 }
 function dkVent(D, burstOut) { // steam out of the deck: scalds what stands close, and the drill stands still a while
   const ring = D.ups.includes('ring'), R = burstOut ? 130 : ring ? 290 : 205, dmg = burstOut ? 10 : ring ? 95 : 60;
-  D.vent = burstOut ? 7 : 3.2; D.press = 0; D.warnP = false; D.rings.push({ r: R, t: 0 });
+  D.vent = burstOut ? 7 : 3.2; D.press = 0; D.warnP = false;
   AU.play('vent', 0, D.x, D.y); AU.play('gas', 0, D.x, D.y); G.shake = Math.max(G.shake, burstOut ? 10 : 5);
   const hit = []; queryAliens(D.x, D.y, R + 30); for (let i = 0; i < nearN; i++) { const a = G.aliens[NEAR[i]]; if (a.hp > 0 && !a.under && dkNear(a, D, R + a.r)) hit.push(a); }
   for (const a of hit) { const l = Math.hypot(a.x - D.x, a.y - D.y) || 1; if (!tdHeavy(a)) a.stun = Math.max(a.stun || 0, burstOut ? 0.6 : 1.8); damageAlien(a, dmg, (a.x - D.x) / l * 420, (a.y - D.y) / l * 420, false); }
@@ -166,7 +166,7 @@ function dkPick(D, id) {
   D.ups.push(id); D.offer = null; D.st = 'run'; D.ph++; D.step = 0; D.safe = 2; D.pullT = 1.4; AU.play('deploy', 0, D.x, D.y); AU.play('spinup', 0, D.x, D.y);
   if (id === 'plate') { D.T.max *= 1.5; }
   D.T.hp = Math.min(D.T.max, Math.max(D.T.hp + D.T.max * 0.35, D.T.max * 0.6)); // the crew patches her up on the way
-  if (id === 'gun') { const q = missionSpot(G.world, D.x - 66, D.y + 52, 14); G.turrets.push({ type: 'sentry', x: q.x, y: q.y, ang: 0, ammo: 460, maxAmmo: 460, life: 400, maxLife: 400, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false }); }
+  if (id === 'gun') { const q = missionSpot(G.world, D.x - 66, D.y + 52, 14); G.turrets.push({ type: 'sentry', x: q.x, y: q.y, ang: 0, ammo: 460, maxAmmo: 460, life: 400, maxLife: 400, fireT: 1, target: null, retarget: 0, losT: 0, warned: false }); }
   const p = G.player; if (!p.dead) { replenish(p, 1); p.nades = Math.max(p.nades, Math.min(maxNades(), p.nades + 3)); p.stims = Math.max(p.stims, Math.min(maxStims(), p.stims + 2)); p.hp = Math.max(p.hp, 100); } // the rig's locker
   G.lives++;
 }
@@ -220,7 +220,6 @@ function dkBlastAt(w, x, y, r) { // any explosion
 function dkUpdate(w, dt, alive) {
   const D = w.drill, p = G.player; if (G.tut || !D.T) return;
   D.t += dt; D.flash = Math.max(0, D.flash - dt); for (const s of D.sats) s.flash = Math.max(0, s.flash - dt);
-  for (let i = D.rings.length - 1; i >= 0; i--) { D.rings[i].t += dt; if (D.rings[i].t > 0.9) D.rings.splice(i, 1); }
   if (D.st === 'done') { if (D.blastT >= 0) dkAfter(D, dt); return; }
   if (D.st === 'idle') return;
   if (G.hz && G.hz.k === 'tremor' && G.phase === 'obj') { G.hz.t = Math.max(G.hz.t, 20); } // the drill's own tremors are enough
@@ -303,7 +302,7 @@ function dkRush(D) {
   AU.play('siren');
 }
 function dkBoom(D) {
-  const p = G.player, B = DRILL.BLAST; D.st = 'done'; D.blastT = 0; D.fis.length = 0; D.rings.push({ r: B * 1.5, t: 0 });
+  const p = G.player, B = DRILL.BLAST; D.st = 'done'; D.blastT = 0; D.fis.length = 0;
   G.blastSrc = 'the Deep Bore payload'; fx2Kind('b'); explode(D.x, D.y, B, 6000, true); G.blastSrc = null;
   if (!p.dead && p.dropT <= 0 && G.result == null && dkNear(D, p, B + p.r)) { G.lastHit = 'the Deep Bore payload'; killPlayer(); }
   for (const a of G.aliens) { a.siege = null; if (a.hp > 0 && dkNear(a, D, 800) && !a.colo && a.type !== 'titan') a.stun = Math.max(a.stun || 0, 3); } // whatever is left reels
@@ -570,7 +569,7 @@ function dkHose(D, s) {
   line(0, 0); ctx.strokeStyle = '#17191c'; ctx.lineWidth = w; ctx.stroke(); line(-0.6, -0.8); ctx.strokeStyle = s.pump ? '#46545c' : '#4c4636'; ctx.lineWidth = w * 0.55; ctx.stroke(); line(-1, -1.5); ctx.strokeStyle = 'rgba(226,238,246,.4)'; ctx.lineWidth = w * 0.14; ctx.stroke();
   if (D.st === 'done' || D.st === 'idle') { ctx.lineCap = 'butt'; return; }
   if (bad) { line(-0.6, -0.8); ctx.strokeStyle = 'rgba(255,80,50,' + (0.35 + 0.3 * Math.sin(G.t * 8)) + ')'; ctx.lineWidth = w * 0.3; ctx.stroke(); }
-  else { ctx.setLineDash([9, 17]); ctx.lineDashOffset = run ? -G.t * (s.pump ? 70 : 150) : 0; line(-0.6, -0.8); ctx.strokeStyle = s.pump ? 'rgba(120,226,255,.75)' : 'rgba(255,214,90,.75)'; ctx.lineWidth = w * 0.26; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
+  else { line(-0.6, -0.8); ctx.strokeStyle = (s.pump ? 'rgba(120,226,255,' : 'rgba(255,214,90,') + (run ? 0.5 + 0.1 * Math.sin(G.t * 5) : 0.25) + ')'; ctx.lineWidth = w * 0.2; ctx.stroke(); }
   ctx.lineCap = 'butt';
 }
 function dkCrack(x, y, L, f, w, hot) { // jagged splits in the ground, thinning toward the tip: lit far lip, dark gap, glow deep inside
@@ -604,10 +603,19 @@ function dkFallen(D) { // the derrick toppling to the east, then lying across th
   } else dkBeams(ctx, dkFallen.B, P, 0.5 * (1 - D.fall));
   ctx.restore();
 }
+/* what lies on the pallet says which upgrade it is: armour plates, a gun, coolant bottles, a steam ring, a battery */
+const DK_KIT = {
+  plate: g => { for (let i = 0; i < 4; i++) dkBox(g, -12 + i, -6 + i % 2, 22 + i * 3, 11 + i % 2, 6 + i % 2, 24 + i * 3, i % 2 ? [150, 156, 160] : [190, 104, 52]); },
+  gun: g => { dkCyl(g, 0, 0, 6, 22, 27, [60, 66, 70], {}); dkBox(g, -8, -4, 27, 6, 4, 36, [72, 124, 78]); dkBeams(g, [[6, -1.6, 33, 21, -1.6, 33, 2.6, [90, 96, 100]], [6, 1.6, 31, 21, 1.6, 31, 2.6, [90, 96, 100]]]); },
+  cool: g => { for (const x of [-7, 0, 7]) { dkCyl(g, x, 0, 3.6, 22, 37, [66, 170, 196], { bands: [26, 33] }); dkCyl(g, x, 0, 1.4, 37, 40, [150, 156, 160], {}); } },
+  ring: g => { dkCyl(g, 0, 0, 13, 22, 28, [206, 212, 216], { hole: 1 }); for (let i = 0; i < 5; i++) { const a = 0.2 + i / 4 * 2.7; dkCyl(g, Math.cos(a) * 13, Math.sin(a) * 13, 1.8, 24, 31, [150, 156, 160], {}); } },
+  power: g => { dkBox(g, -10, -5, 22, 10, 5, 35, [206, 166, 44]); for (const x of [-6, 6]) dkCyl(g, x, 0, 2, 35, 39, [60, 62, 64], {}); const b = [[1, 34], [-4, 28], [-0.6, 28], [-2, 23], [4, 29.4], [0.8, 29.4], [3, 34]].map(q => dkP(q[0], 5.1, q[1])); g.fillStyle = '#1a1b1b'; g.beginPath(); for (const q of b) g.lineTo(q[0], q[1]); g.fill(); },
+};
 function dkKit(q) { // an upgrade waiting on its pallet
   const U = DRILL.UP[q.id], c = U.col, rgb = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), near = dkNear(q, G.player, 46), b = 1 + Math.sin(G.t * 4 + q.x) * 1;
-  if (!q.cv) q.cv = dkCanvas(48, 50, 24, 34, g => { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(4, 3, 19, 11, 0, 0, TAU); g.fill(); dkBox(g, -15, -10, 0, 15, 10, 4, [112, 84, 52], { panel: 5 }); dkBox(g, -12, -8, 4, 12, 8, 19, [74, 82, 88], { panel: 8 }); dkBox(g, -12.4, -3, 4, 12.4, 8.3, 10, rgb.map(v => v * 0.6)); dkBox(g, -9, -5, 19, 9, 5, 22, rgb.map(v => v * 0.75)); dkGrime(g, { w: 48, h: 50, ax: 24, ay: 34 }, mulberry32(q.x | 0), 70); });
-  dkUp(q); dkPut(q.cv); dkLamp(0, dkP(0, 0, 22)[1], 22 + b * 2 + (near ? 8 : 0), rgb.join(), near ? 0.9 : 0.55); ctx.restore();
+  if (!q.cv) q.cv = dkCanvas(48, 64, 24, 48, g => { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(4, 3, 19, 11, 0, 0, TAU); g.fill(); dkBox(g, -15, -10, 0, 15, 10, 4, [112, 84, 52], { panel: 5 }); dkBox(g, -12, -8, 4, 12, 8, 19, [74, 82, 88], { panel: 8 }); dkBox(g, -12.4, -3, 4, 12.4, 8.3, 10, rgb.map(v => v * 0.6)); dkBox(g, -9, -5, 19, 9, 5, 22, rgb.map(v => v * 0.75));
+    DK_KIT[q.id](g); dkGrime(g, { w: 48, h: 64, ax: 24, ay: 48 }, mulberry32(q.x | 0), 70); });
+  dkUp(q); dkPut(q.cv); dkLamp(0, dkP(0, 0, 22)[1], 22 + b * 2 + (near ? 8 : 0), rgb.join(), near ? 0.5 : 0.28); ctx.restore();
 }
 function dkDraw(w, vis) {
   const D = w.drill, A = dkBake(w.pal); if (!D.T || !vis(D.x, D.y, 520)) return;
@@ -618,8 +626,7 @@ function dkDraw(w, vis) {
   for (const s of D.sats) { dkHose(D, s); flat(A.pumpSh, s, 0.4); }
   flat(A.sh, D, 0.4);
   for (const f of D.fis) dkDrawFis(f);
-  for (const r of D.rings) { const k = r.t / 0.9; ctx.strokeStyle = 'rgba(230,240,246,' + 0.55 * (1 - k) + ')'; ctx.lineWidth = 16 * (1 - k) + 2; ctx.beginPath(); ctx.arc(D.x, D.y + gz(D), 40 + (r.r - 40) * Math.min(1, k * 1.8), 0, TAU); ctx.stroke(); }
-  if (D.st === 'run' && D.ph === 2 && D.press >= 0.3 && dkNear(D, G.player, 420)) { ctx.strokeStyle = 'rgba(230,240,246,' + (0.18 + 0.16 * Math.sin(G.t * 5)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([10, 12]); ctx.beginPath(); ctx.arc(D.x, D.y + gz(D), D.ups.includes('ring') ? 290 : 205, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } // how far the steam reaches
+  if (D.st === 'armed') dangerSpot(D.x, D.y, DRILL.BLAST + G.player.r, 1 - D.stopT / DRILL.FUSE); else if (D.st === 'payload' && D.low && D.held) groundGlow(D.x, D.y, DRILL.HOLD, '255,210,60', 0.12); // the blast to run from; where the winch wants him
   for (const s of D.sats) if (vis(s.x, s.y, 60)) v25Put(dkDrawSat, s);
   if (D.offer) for (const q of D.offer) v25Put(dkKit, q);
   v25Put(dkDrawRig, D);
@@ -643,29 +650,9 @@ function dkLights(w, L, E) {
   for (const f of D.fis) { const k = clamp(f.t / f.warn, 0, 1); L(f.x, f.y, 70 + 130 * k, '255,110,40', 0.25 + 0.5 * k); E(f.x, f.y, 10 + 22 * k, '255,110,40', 0.35 * k); }
   if (D.offer) for (const q of D.offer) { const c = DRILL.UP[q.id].col, rgb = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join(); L(q.x, q.y, 80, rgb, 0.45); }
 }
-/* bars and prompts in screen space: readable at night and in fog. What to do stands in the objective row, never here */
-function dkText(txt, x, y, px, col, w = 800) { ctx.font = w + ' ' + px + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, px * 0.24); ctx.strokeStyle = 'rgba(6,10,14,.82)'; ctx.strokeText(txt, x, y); ctx.fillStyle = col; ctx.fillText(txt, x, y); }
-function dkBar(x, y, w, f, col) { ctx.fillStyle = 'rgba(6,10,14,.78)'; ctx.fillRect(x - w / 2 - 2, y - 2, w + 4, 9); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x - w / 2, y, w, 5); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 5); }
-function dkMarks(w) {
-  const D = w.drill, p = G.player, t = G.t; if (!D.T || D.st === 'done') return;
-  const z = SCALE, at = (o, h) => [w2sx(o.x), V25.on ? w2sy(o.y, groundZ(o.x, o.y) + h) : w2sy(o.y, 0) - h * DK.LZ * z]; ctx.save();
-  for (const f of D.fis) if (f.t < f.warn) { // where, and how long until
-    const [x, y] = at(f, 0), k = f.t / f.warn, R = 56 * z; ctx.strokeStyle = 'rgba(255,122,42,' + (0.5 + 0.4 * Math.sin(t * 12)) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); groundArc(ctx, x, y, R, 0, TAU); ctx.stroke(); ctx.fillStyle = 'rgba(255,90,30,.13)'; ctx.beginPath(); groundArc(ctx, x, y, R * k, 0, TAU); ctx.fill();
-  }
-  if (D.st === 'armed') {
-    const [x, y] = at(D, 0), R = (DRILL.BLAST + p.r) * z, u = 1 - D.stopT / DRILL.FUSE, pu = 0.5 + 0.5 * Math.sin(t * (6 + u * 18));
-    ctx.fillStyle = 'rgba(255,40,20,' + (0.05 + 0.08 * pu * (0.4 + u)) + ')'; ctx.beginPath(); groundArc(ctx, x, y, R, 0, TAU); ctx.fill(); ctx.lineWidth = Math.max(4, 5 * z);
-    for (let k = 0; k < 48; k++) { ctx.strokeStyle = (k + (t * 6 | 0)) % 2 ? 'rgba(255,200,40,.85)' : 'rgba(20,10,8,.8)'; ctx.beginPath(); groundArc(ctx, x, y, R, k / 48 * TAU, (k + 1) / 48 * TAU); ctx.stroke(); }
-    ctx.restore(); return;
-  }
-  const u = dkUse(D, p), J = D.job;
-  if (D.st === 'run' && D.T.hp < D.T.max * 0.98 && dkNear(D, p, 520)) { const [x, y] = at(D, V25.on ? 226 : 222); dkBar(x, clamp(y, 150, VH - 120), 74, D.T.hp / D.T.max, D.T.hp > D.T.max * 0.35 ? '#ffb21e' : '#ff4a2a'); }
-  if (D.st === 'run') for (const s of D.sats) if (!(s.pump ? s.down : D.dark) && s.T.hp < s.T.max * 0.98 && dkNear(s, p, 600) && !(J && J.o === s)) { const [x, y] = at(s, 58); dkBar(x, y, 40, s.T.hp / s.T.max, '#7fe0ff'); }
-  if (D.offer) for (const q of D.offer) { const U = DRILL.UP[q.id], [x, y] = at(q, 38), nr = u && u.o === q; dkText((nr ? usePrompt() + ' ' : '') + U.name, x, y - 4, nr ? 19 : 16, nr ? '#ffd23c' : U.col); } // a choice needs its names
-  if (J) { const [x, y] = J.o === D ? at(p, 66) : at(J.o, 62); dkBar(x, y, 84, J.k === 'repair' ? D.T.hp / D.T.max : J.t / J.T, '#ffd23c'); }
-  else if (u && u.k !== 'pick') { const [x, y] = u.o === D ? at(p, 66) : at(u.o, 58); dkText(usePrompt(), x, y - 4, 18, '#ffd23c'); }
-  ctx.restore();
-}
+/* the key over what it works on now; f = how far from the middle of a big thing toward the soldier, so it hangs over the side he stands at */
+function dkPrompt(o, h, f = 0) { const p = G.player; wPrompt(o.x + (p.x - o.x) * f, o.y + (p.y - o.y) * f + dkLift(o, h)); }
+function dkMarks(w) { const D = w.drill, u = D.T && dkUse(D, G.player); if (u) dkPrompt(u.o, u.o === D ? 50 : 52, u.o === D ? 0.6 : 0); }
 
 /* ---------- the test bot: what a sensible player would do next ---------- */
 function dkBot(w, p) {

@@ -194,6 +194,7 @@ gearOn('lights', (L, E, vis) => {
     L(f.x, f.y, SDA_C.flareR, '255,170,120', 0.6 * I * dk); L(f.x, f.y, 90, '255,200,160', 0.28 * I); E(f.x, f.y + v25Lift(f.z + 8), 15, '255,130,75', 0.6 * I);
   }
   for (const b of BULLETS) if (b.on && b.g === SDA_FLARE_G) { L(b.x, b.y, 150, '255,170,120', 0.7); E(b.x, b.y + v25Shot(b), 12, '255,170,120', 0.9); }
+  const h = SDA.hat; if (h && h.st === 'ground' && vis(h.x, h.y, 60)) { const f = 0.5 + 0.5 * Math.sin(G.t * 4); L(h.x, h.y, 46, '255,220,150', 0.25 + 0.3 * f); E(h.x, h.y + v25Lift(groundZ(h.x, h.y) + 6), 7, '255,225,170', 0.3 + 0.4 * f); } // it glints where it lies
   const H = SDA.hold; if (H && H.id === 'maul') L(G.player.x, G.player.y, 60, '255,190,110', 0.4 * Math.min(1, H.t / SDA_C.charge));
 });
 
@@ -269,11 +270,11 @@ function sdaHatDraw(h) {
   if (V25.on) { if (!pl25Ok('sda-kit')) return; pl25Begin(h.x, h.y, h.a ? h.z - 3 : 0); pl25Cell('sda-kit', SDA25.stuck + pl25Yaw(h.a ? h.a.ang + h.off + Math.PI : h.ang, 16), 0, 0, 0); pl25End(); return; }
   ctx.save(); ctx.translate(h.x, h.y); ctx.rotate((h.a ? h.a.ang + h.off : h.ang) + Math.PI); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(3, 3, 13, 5, 0, 0, TAU); ctx.fill(); ctx.scale(1.25, 1.25); sdaHatShape(ctx); ctx.restore();
 }
-function sdaRing(r) { // the shock running out over the ground, and the cracks it leaves
-  const k = r.t / 0.7, e = sdaEase(Math.min(1, k * 1.7)), kc = 1 - k; ctx.save(); ctx.translate(r.x, r.y);
-  ctx.globalAlpha = kc * 0.8; ctx.strokeStyle = 'rgba(14,10,8,.9)'; ctx.lineWidth = 2.4; ctx.beginPath();
+function sdaRing(r) { // the cracks a full Maul blow leaves for a moment
+  const k = r.t / 0.7, e = sdaEase(Math.min(1, k * 1.7)); ctx.save(); ctx.translate(r.x, r.y);
+  ctx.globalAlpha = (1 - k) * 0.8; ctx.strokeStyle = 'rgba(14,10,8,.9)'; ctx.lineWidth = 2.4; ctx.beginPath();
   for (let i = 0; i < 9; i++) { const a = r.rot + i * 0.7, l = Math.min(e * r.r * 0.75, 26 + (i * 37 % 31)); ctx.moveTo(Math.cos(a) * 6, Math.sin(a) * 6); ctx.lineTo(Math.cos(a + 0.2) * l * 0.55, Math.sin(a + 0.2) * l * 0.55); ctx.lineTo(Math.cos(a) * l, Math.sin(a) * l); } ctx.stroke();
-  ctx.globalAlpha = Math.max(0, 1 - k * 1.7); ctx.strokeStyle = 'rgba(255,226,180,.75)'; ctx.lineWidth = 4 * (1 - e) + 1; ctx.beginPath(); ctx.arc(0, 0, r.r * e, 0, TAU); ctx.stroke(); ctx.restore();
+  ctx.restore();
 }
 gearOn('ground', vis => {
   for (const r of SDA.rings) if (vis(r.x, r.y, r.r)) sdaRing(r);
@@ -285,22 +286,5 @@ gearOn('air', vis => { // what sticks out of an enemy goes over it
   const h = SDA.hat; if (h && h.st === 'stuck' && vis(h.x, h.y, 60)) sdaHatDraw(h);
 });
 if (typeof pl25Shadows === 'function') pl25Shadows('sdaFlareDraw', 'sdaHatDraw');
-/* screen space: enemies a flare has marked, the hatchet on the ground, the charge round the crosshair */
-gearOn('screen', p => {
-  for (const a of G.aliens) {
-    if (!sdaMarked(a) || a.hp <= 0 || a.under) continue;
-    const x = w2sx(a.x), y = w2sy(a.y, groundZ(a.x, a.y)) - (a.r * 1.5 + (a.h || 0)) * SCALE - 8; if (x < 0 || y < 0 || x > VW || y > VH) continue;
-    ctx.globalAlpha = 0.9 * Math.min(1, a.sdaMark - G.t); ctx.beginPath(); ctx.moveTo(x - 5, y - 6); ctx.lineTo(x + 5, y - 6); ctx.lineTo(x, y); ctx.closePath(); ctx.strokeStyle = 'rgba(12,8,6,.85)'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = '#ff9a5a'; ctx.fill();
-  }
-  ctx.globalAlpha = 1; const h = SDA.hat;
-  if (h && h.st === 'ground' && !p.dead) {
-    const x = clamp(w2sx(h.x), 26, VW - 26), y = clamp(w2sy(h.y, groundZ(h.x, h.y)) - 34 * SCALE - 6 - Math.sin(G.t * 5) * 3, 90, VH - 60), k = 1 - h.t / SDA_C.back;
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,12,18,.85)'; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#ffd23c'; ctx.beginPath(); ctx.arc(x, y, 9, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); // how long until the spare
-    ctx.fillStyle = '#ffd23c'; ctx.beginPath(); ctx.moveTo(x - 4, y - 2.5); ctx.lineTo(x + 4, y - 2.5); ctx.lineTo(x, y + 4); ctx.closePath(); ctx.fill();
-  }
-  const H = SDA.hold; if (!H || H.t < 0.12) return;
-  const c = Math.min(1, H.t / (H.id === 'maul' ? SDA_C.charge : SDA_C.aim)), x = mouse.sx, y = mouse.sy, r = 22; ctx.lineCap = 'round';
-  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(8,12,18,.7)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = c >= 1 ? '#fff4d0' : '#ffb03c'; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * c); ctx.stroke(); ctx.lineCap = 'butt';
-});
 GEAR.sets.push('g-sidearms');
 GEAR.sheets.push(() => ['maul', 'hatchet'].includes(meleeId()) || sidearmId() === 'flarepistol' ? ['sda-kit!'] : []);

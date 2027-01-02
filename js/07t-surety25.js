@@ -46,7 +46,7 @@ function surety25(a) {
     if (a.suB && a.state === 4) suretySwipe(a.ang, k, true, clamp(a.stT / SURETY.BAT_SWING, 0, 1));
     if (a.burn > 0 || a.slow > 0) { const w = a.r * 2.1, y = -(z + SU_U.mid * k) * V25.KZ, go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a.burn > 0 ? 0.5 + 0.2 * Math.sin(G.t * 25 + a.leg * 7) : 0.28; ctx.drawImage(lightSprite(a.burn > 0 ? '255,120,30' : '120,220,70'), -w, y - w, w * 2, w * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; }
   }
-  pl25End(); if (!P.shade) ti25Marks(a, z, SU_U.top * k0);
+  pl25End(); if (!P.shade) ti25Flare(a, z, SU_U.top * k0);
 }
 function drawSurety25(a) { if (!pl25Hook(surety25, a)) (a.air ? drawAir25 : drawAlien)(a); }
 pl25Shadows('drawSurety25');
@@ -76,9 +76,7 @@ function surety2D(a) {
   ctx.globalAlpha = ga; const y = a.y - h;
   if (a.suB && a.state === 4) { ctx.save(); ctx.translate(a.x, y); suretySwipe(a.ang, k, false, clamp(a.stT / SURETY.BAT_SWING, 0, 1)); ctx.restore(); }
   if (a.burn > 0 || a.slow > 0) { const go = ctx.globalCompositeOperation, w = a.r * 2; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a.burn > 0 ? 0.5 + 0.2 * Math.sin(G.t * 25 + a.leg * 7) : 0.28; ctx.drawImage(lightSprite(a.burn > 0 ? '255,120,30' : '120,220,70'), a.x - w, y - w, w * 2, w * 2); ctx.globalAlpha = ga; ctx.globalCompositeOperation = go; }
-  if (a.calling > 0) { bar(a.x, a.y - 56, 44, 1 - a.calling / a.callMax, '#ff5a48'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff5a48' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - 62); }
-  if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, y, a.r + 8, 0, TAU); ctx.stroke(); }
-  if (a.hp < a.max) bar(a.x, y - 46, 44, a.hp / a.max, '#ff6b4a');
+  ti25Flare(a, h, 42);
   return true;
 }
 function suretyWreck(d) { // top-down; the tilted wreck goes through ti25Wreck
@@ -111,8 +109,4 @@ function suretyLights(L, E, vis) {
     if (!a.suB) { const st = suretyStage(a), x = a.x + c * 27 * k, y = a.y + s * 27 * k; L(x + c * 14, y + s * 14, 54, st === 2 ? '255,110,40' : '255,60,40', st === 2 ? 0.45 : a.state === 1 ? 0.5 : tilt ? 0.2 : 0.12); if (!tilt) for (const e of [-12, 0, 12]) E(x - s * e, y + c * e, st === 2 ? 9 : 6, st === 2 ? '255,120,50' : '255,70,45', 0.55); }
     else if (a.state === 3 || a.state === 4) { const x = a.x + c * 24 - s * 20, y = a.y + s * 24 + c * 20; L(x, y, 70, '255,130,60', 0.5); if (!tilt) E(x, y, 12, '255,150,80', 0.8); }
   }
-}
-function suretyMarks() { // screen space: a mark over its head while it winds up, for a slam seen past other machines
-  if (!SPECIALS.surety.n) return;
-  for (const a of G.aliens) if (a.type === 'surety' && a.hp > 0 && a.state === 1) { const x = w2sx(a.x), y = V25.on ? w2sy(a.y, v25Z(a) + SU_U.top + 14) : w2sy(a.y - 58); ctx.fillStyle = Math.sin(G.t * 30) > 0 ? '#ffd34a' : '#ff5a48'; ctx.font = '700 22px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText('!', x, y); ctx.fillText('!', x, y); }
 }

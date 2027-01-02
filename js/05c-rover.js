@@ -370,7 +370,6 @@ function drawRover(c) {
   const wreck = c.hp < c.maxHp * 0.3;
   if (!paintRover(c)) { // painted art (07j) or the procedural rover
   ctx.save(); ctx.translate(c.x, c.y);
-  if (c.driver) { ctx.strokeStyle = 'rgba(255,210,60,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 3, 46, 40, 0, 0, TAU); ctx.stroke(); } // you are here
   ctx.rotate(c.a); ctx.scale(sc, sc); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const ra = c.a, lx = LIGHT_X * Math.cos(ra) + LIGHT_Y * Math.sin(ra), ly = LIGHT_Y * Math.cos(ra) - LIGHT_X * Math.sin(ra); // light in the rover's frame
   ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.roundRect(-27 + 4 * ly, -19 - 4 * lx + 3, 58, 40, 9); ctx.fill(); // shadow
@@ -435,14 +434,7 @@ function drawRover(c) {
     const gr = ctx.createLinearGradient(bx, by, tp.x, tp.y); gr.addColorStop(0, 'rgba(255,60,40,.35)'); gr.addColorStop(0.7, 'rgba(255,60,40,.3)'); gr.addColorStop(1, 'rgba(255,60,40,0)');
     ctx.strokeStyle = gr; ctx.lineWidth = 1.2 / SCALE; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tp.x, tp.y); ctx.stroke();
     ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.arc(tp.x, tp.y, 3.6 / SCALE, 0, TAU); ctx.fill();
-  } else if (c.deploy <= 0) { // parked: health bar and a prompt when you are close
-    const p = G.player;
-    if (!p.dead && d2(p.x, p.y, c.x, c.y) < 220 * 220) {
-      bar(c.x, c.y - 48, 40, c.hp / c.maxHp, c.hp < c.maxHp * 0.3 ? '#ff5a3c' : '#4fc3ff');
-      ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      const lb = roverK(c).label + (c.near ? ' ' + usePrompt() + ' DRIVE' : ''); wLabel(lb, c.x, c.y - 54, '#bfe8ff');
-    }
-  }
+  } else if (c.near) wPrompt(c.x, c.y - 48, 1);
 }
 /* headlights (cones in the light map), tail lights and the hot barrel (from renderLighting) */
 function roverLights(L, E, lg) {

@@ -222,7 +222,6 @@ function paintFlyer(a) {
   ctx.save(); ctx.translate(pv, 0); ctx.rotate(curl); ctx.translate(Ly.r.x * R - pv, 0); swCell(pimg('sw-' + t + '-r'), Ly.r, R, a.ang + curl, t + 'r', fla, add); ctx.restore();
   ctx.save(); ctx.translate(Ly.f.x * R, 0); swCell(pimg('sw-' + t + '-f'), Ly.f, R, a.ang, t + 'f', fla, add); ctx.restore();
   ctx.restore();
-  if (a.stun > 0 && !blaDown(a)) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
   ctx.globalAlpha = ga0; return true;
 }
 /* ---------- Undertone mound ---------- */

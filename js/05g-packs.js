@@ -13,12 +13,12 @@ const GPK = {
   cloak: { t: 6, eng: 2, back: 20, min: 2, sprint: 1.8, sight: 0.14, touch: 16, ambush: 1.5, ambT: 1.4 },
   rack: { near: 190, range: 720, cd: 1.1, speed: 420, noise: 420, blast: { r: 46, dmg: 130 }, impact: 340, ipen: 4 },
   hover: { t: 3, eng: 1, back: 7, wait: 0.6, min: 0.4, z: 45, up: 95, rise: 150, sink: 75, fall: 115, speed: 0.85, spread: 1.8, low: 46, noise: 170 },
-  vid: 0, marks: [], markT: 0,
+  vid: 0,
 };
 Object.assign(PACKS, {
   cloakpack: { name: 'Mantle Cloak', short: 'CLOAK', col: '#3c3950', use: gpkCloakUse, tick: gpkCloakTick, draw: gpkDrawCloak, drop: gpkDrop, drop25: ['gpk-drop', 0],
     txt: k => pnBar(k.left == null ? 1 : k.left / gpkCloakMax(), k.on || gpkCloakReady(k) ? '' : 'wait') },
-  rackpack: { name: 'Hornet Rack', short: 'RACK', charges: 4, col: '#4f5a3c', use: gpkRackUse, tick: gpkRackTick, draw: gpkDrawRack, drop: gpkDrop, drop25: ['gpk-drop', 1],
+  rackpack: { name: 'Hornet Rack', short: 'RACK', charges: 4, col: '#4f5a3c', use: gpkRackUse, draw: gpkDrawRack, drop: gpkDrop, drop25: ['gpk-drop', 1],
     txt: k => k.charges * 2 },
   hoverpack: { name: 'Heron Wing', short: 'WING', col: '#8d979b', use: gpkHoverUse, tick: gpkHoverTick, draw: gpkDrawWing, drop: gpkDrop, drop25: ['gpk-drop', 2],
     txt: k => pnBar(k.fuel == null ? 1 : k.fuel / gpkFuelMax(), k.on || k.fuel == null || k.fuel >= GPK.hover.min ? '' : 'wait') },
@@ -83,9 +83,9 @@ function gpkCloakBlind(p, k, dt) {
 gearOn('sight', () => gpkCloaked() ? GPK.cloak.sight : 1);
 gearOn('dealt', (a, pen, quiet) => { // the shot that broke the cloak
   const k = gpkWorn('cloakpack'); if (!k || (!k.ambT && !k.on) || quiet || pen == null || G.ally || !a.aggro || a.colo) return 1;
-  if (k.on) { if (!gpkCloakActed(G.player, k)) return 1; k.hitAt = G.time; COMBAT.event(a, 'ambush'); return GPK.cloak.ambush; } // point blank: hit before the tick saw the shot
+  if (k.on) { if (!gpkCloakActed(G.player, k)) return 1; k.hitAt = G.time; return GPK.cloak.ambush; } // point blank: hit before the tick saw the shot
   if (G.time > k.ambT) { k.ambT = 0; return 1; }
-  k.ambT = Math.min(k.ambT, G.time + 0.02); COMBAT.event(a, 'ambush'); return GPK.cloak.ambush; // every pellet and blast hit of that moment counts
+  k.ambT = Math.min(k.ambT, G.time + 0.02); return GPK.cloak.ambush; // every pellet and blast hit of that moment counts
 });
 
 /* ---------- Hornet Rack ---------- */
@@ -122,10 +122,6 @@ function gpkMissile(p, tgt, side) {
   for (let i = 0; i < 5; i++) { const q = part(x - ca * 14, y - sa * 14, -Math.cos(p.ang + rand(-0.5, 0.5)) * 90, -Math.sin(p.ang + rand(-0.5, 0.5)) * 90, 0.5, 5, 'rgba(200,200,200,.5)', 0.9, 12); q.kind = 3; }
   muzzleFx(x, y, a0 + off, false, null, 'c'); addLight(x, y, 150, '255,190,110', 0.08, 1.1); feelShake(2.5); feelKick(-ca, -sa, 3);
   AU.play('rlaunch', 0, x, y); return b;
-}
-function gpkRackTick(p, k, dt) { // the marks on what the next volley would take
-  GPK.markT -= dt; if (GPK.markT > 0) return; GPK.markT = 0.15;
-  if (k.charges > 0 && k.cd <= 0.2 && !gpkSeat(p) && !G.menu.open && !G.menu.ready) gpkRackPick(p, GPK.marks); else GPK.marks.length = 0;
 }
 
 /* ---------- Heron Wing ---------- */
@@ -208,7 +204,6 @@ gearOn('key', code => {
 });
 gearOn('speed', p => { if (!gpkHover(p)) return 1; let m = GPK.hover.speed * (p.sprint ? 1 / 1.55 : 1); if (G.hz && G.hz.quake > 0 && !hasBooster('surefoot')) m /= 0.55; return m; });
 gearOn('spread', p => gpkHover(p) ? GPK.hover.spread : 1);
-gearOn('reset', () => { GPK.marks.length = 0; });
 
 /* ---------- drawing: top-down packs in the soldier's own frame (facing +x, his back at -x) ---------- */
 function gpkPlate(x, y, w, h, r, col, lit) { ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); ctx.fillStyle = lit || 'rgba(215,225,240,.16)'; ctx.fillRect(x + 0.8, y + 0.6, w - 1.6, 1); ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.fillRect(x + 0.8, y + h - 1.6, w - 1.6, 1); }
@@ -234,19 +229,6 @@ function gpkDrop(pod) {
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(pod.x + 4, pod.y + 5, 19, 14, 0, 0, TAU); ctx.fill();
   ctx.save(); ctx.translate(pod.x, pod.y); ctx.rotate(-Math.PI / 2); ctx.scale(1.15, 1.15); ctx.translate(12, 0); pod.pack.def.draw({ pack: pod.pack }, 0); ctx.restore(); return true;
 }
-/* screen space: a small gauge under him while it matters, and marks on the next volley's targets */
-function gpkGauge(p, f, col, warn) {
-  const x = w2sx(p.x), y = w2sy(p.y, G.world.h25 ? groundZ(p.x, p.y) + (p.z || 0) : v25Z(p)) + (V25.on ? 30 : 38) * SCALE, W = 46;
-  ctx.fillStyle = 'rgba(8,10,14,.72)'; ctx.fillRect(x - W / 2 - 1, y - 1, W + 2, 6); ctx.fillStyle = warn && Math.sin(G.t * 22) > 0 ? '#ff6b4a' : col; ctx.fillRect(x - W / 2, y, W * clamp(f, 0, 1), 4);
-}
-gearOn('screen', p => {
-  const k = p.pack; if (!k || p.dead || p.dropT > 0) return;
-  if (k.id === 'cloakpack' && k.on) gpkGauge(p, k.left / gpkCloakMax(), '#a88cff', k.left < 1.5);
-  else if (k.id === 'hoverpack' && k.on) gpkGauge(p, k.fuel / gpkFuelMax(), '#56dcff', k.fuel < 1);
-  else if (k.id === 'rackpack') for (const a of GPK.marks) { if (a.hp <= 0 || k.cd > 0.2) continue;
-    const x = w2sx(a.x), y = w2sy(a.y, v25Z(a) + (V25.on ? a.r * 0.8 : 0)), s = Math.max(9, (a.r + 5) * SCALE), q = 4 + s * 0.22; ctx.lineWidth = 3.5;
-    for (const c of ['rgba(0,0,0,.55)', '#ff9a4a']) { ctx.strokeStyle = c; ctx.beginPath(); for (const u of [-1, 1]) { ctx.moveTo(x + u * s, y - q); ctx.lineTo(x + u * (s + q * 0.8), y); ctx.lineTo(x + u * s, y + q); } ctx.stroke(); ctx.lineWidth = 1.6; } }
-});
 gearOn('lights', (L, E) => {
   const p = G.player, k = gpkHover(p); if (!k || p.dead) return;
   L(p.x, p.y, 130, '90,210,255', 0.5); if (!V25.on) E(p.x - Math.cos(p.ang) * 20, p.y - k.z * 0.55 - Math.sin(p.ang) * 20, 16, '90,215,255', 0.5);

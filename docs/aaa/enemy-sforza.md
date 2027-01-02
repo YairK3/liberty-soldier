@@ -1,6 +1,6 @@
 # Sforzando (Swarm, `sforza`)
 
-Swollen runner that bursts. Rules, sounds, blast and warning ring: `js/04o-sforza.js` (numbers in `SF`). Art tables and drawing, both views: `js/07t-sforza25.js`.
+Swollen runner that bursts. Rules, sounds, blast and the red ground before it: `js/04o-sforza.js` (numbers in `SF`). Art tables and drawing, both views: `js/07t-sforza25.js`.
 Model: `tools/bake/swarm-sforza.js`. Test: `node tests/enemies/sforza.mjs [only=flat|25d]`.
 
 ## Behaviour

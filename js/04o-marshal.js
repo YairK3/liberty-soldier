@@ -77,7 +77,7 @@ function marshalBlock(B, a, dmg, kx, ky, quiet, pen) { // the shield takes a hit
   const w = pen == null ? 0.5 : pen <= 1 ? 0.4 : pen === 2 ? 0.7 : 1, one = bossBlast(B, Math.min(dmg, 1200) * w); B.shT = 0.12; a.flash = 0;
   if (!quiet) {
     const s = Math.atan2(-ky, -kx), hx = B.x + Math.cos(s) * 42, hy = B.y + Math.sin(s) * 42; for (let i = 0; i < 3; i++) { const ra = s + rand(-1, 1), q = part(hx, hy, Math.cos(ra) * rand(140, 280), Math.sin(ra) * rand(140, 280), 0.24, 1.8, '#ffe0a0', 0.86); q.kind = 5; }
-    COMBAT.event(a, 'bounce'); AU.play('shieldhit', 1, B.x, B.y);
+    AU.play('shieldhit', 1, B.x, B.y);
   }
   if (B.phaseT > 0) return true;
   B.shield -= one;

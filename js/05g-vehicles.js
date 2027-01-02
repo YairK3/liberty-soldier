@@ -119,8 +119,7 @@ function skiffLights(c, L, E, lg) {
 /* top-down art: four ducts under an orange kite-shaped cowl, twin guns in the nose, the rider astride */
 function vehTopUse(id) { return !V25.on && (id === 'vo_rotary' ? vehOpt('walker').id === id : id === 'vo_launcher' ? vehOpt('rover').id === id : (SAVE.loadout || []).includes(id)); } // top-down sheets a mission needs (07j)
 function skiffDraw(c) {
-  const t = G.t, p = G.player, dep = c.deploy > 0 ? 1 - c.deploy : 1, k = (0.8 + 0.2 * dep) * 1.12, flash = c.hitT > 0 ? c.hitT / 0.12 : 0, low = c.hp < c.maxHp * 0.3, z = skiffZ(c), ca = Math.cos(c.a), sa = Math.sin(c.a), lx = LIGHT_X * ca + LIGHT_Y * sa, ly = LIGHT_Y * ca - LIGHT_X * sa;
-  if (c.driver) { ctx.strokeStyle = 'rgba(255,210,60,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(c.x, c.y + 3, 42, 36, 0, 0, TAU); ctx.stroke(); }
+  const t = G.t, dep = c.deploy > 0 ? 1 - c.deploy : 1, k = (0.8 + 0.2 * dep) * 1.12, flash = c.hitT > 0 ? c.hitT / 0.12 : 0, low = c.hp < c.maxHp * 0.3, z = skiffZ(c), ca = Math.cos(c.a), sa = Math.sin(c.a), lx = LIGHT_X * ca + LIGHT_Y * sa, ly = LIGHT_Y * ca - LIGHT_X * sa;
   const sh = 5 + z * 0.9, body = () => { ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(27, -6); ctx.lineTo(8, -8); ctx.lineTo(-10, -10); ctx.lineTo(-32, -4); ctx.lineTo(-29, 0); ctx.lineTo(-32, 4); ctx.lineTo(-10, 10); ctx.lineTo(8, 8); ctx.lineTo(27, 6); ctx.closePath(); };
   const D = [[17, -16.5, 9.5], [17, 16.5, 9.5], [-18, -18.5, 10], [-18, 18.5, 10]];
   const art = pvOk('v-skiff', 'v-rider'), ks = 0.8 + 0.2 * dep, bank = c.steer * 4, X = c.x - sa * bank, Y = c.y + ca * bank;
@@ -154,7 +153,7 @@ function skiffDraw(c) {
   ctx.restore();
   }
   if (c.driver) skiffSight(c, 0);
-  else if (c.deploy <= 0 && !p.dead && d2(p.x, p.y, c.x, c.y) < 220 * 220) { bar(c.x, c.y - 42, 36, c.hp / c.maxHp, low ? '#ff5a3c' : '#4fc3ff'); mc25Label(SKIFF.label + (c.near ? ' ' + usePrompt() + ' RIDE' : ''), c.x, c.y - 48); }
+  else if (c.near) wPrompt(c.x, c.y - 42, 1);
 }
 /* a short faint line straight ahead: the guns only point where the nose does. dy = screen lift of the muzzles in world units */
 function skiffSight(c, dy) {

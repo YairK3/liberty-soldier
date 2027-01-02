@@ -5,7 +5,7 @@
                       puffs (air25Own) and places them every step, so they sort, light and go to the half-size buffer like all smoke.
      air25Queue()     once a frame before the light pass: their lights
      air25Back()      after the light pass, before the smoke: the far side of the domes
-     air25Over()      after the smoke: near side of the domes, beams, bolts, arcs, the charge ring
+     air25Over()      after the smoke: near side of the domes, beams, bolts, arcs, the charge orb
      air25Glow(E)     bloom; air25Clear() on a new mission
    The dome is one baked picture (the camera never turns): its far and its near shell, cut into upright strips. Each strip carries the ground
    line of the dome's rim there, so whoever stands nearer the camera than the rim hides it, pixel by pixel. */
@@ -47,17 +47,13 @@ function air25Shell(side, x, y, gz, r, a) {
     fx25Q(AIR25.tn, side * W + i * sw, 0, sw, H, x + c * r, cy, u * r / 2, hh * r, 0, 1, 255, 255, 255, a * (0.9 + 0.1 * Math.sin(t * 1.7 + c * 3.4))); }
 }
 
-/* ---------- lines in the air and rings on the ground, from the sky atlas (SKY25): one batch with everything else there ---------- */
+/* ---------- lines and dots in the air, from the sky atlas (SKY25): one batch with everything else there ---------- */
 function air25Line(id, x0, y0, z0, x1, y1, z1, hw, r, g, b, a, near) { // z absolute; near = how much nearer the camera than its ground line it counts
   const s = SKY25.S[id], Y0 = d25Y(y0, z0), Y1 = d25Y(y1, z1), dx = x1 - x0, dy = Y1 - Y0, L = Math.hypot(dx, dy); if (L < 0.01) return; const rot = Math.atan2(dy, dx) - Math.PI / 2;
   const n = Math.min(24, Math.ceil(Math.abs(y1 - y0) / 26) || 1); // pieces, each hidden by what stands in front of it
   for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; lit25Line(lerp(y0, y1, f) + (near || 6)); fx25Q(SKY25.tn, s[0], s[1], s[2], s[3], x0 + dx * f, Y0 + dy * f, hw, L / n / 2, rot, 1, r, g, b, a); }
 }
 function air25Dot(id, x, y, z, w, h, r, g, b, a, near) { const s = SKY25.S[id]; lit25Line(y + (near || 6)); fx25Q(SKY25.tn, s[0], s[1], s[2], s[3], x, d25Y(y, z), w, h, 0, 1, r, g, b, a); }
-function air25Ring(x, y, z, r, a0, a1, hw, cr, cg, cb, a) { // part of a level circle at height z
-  const n = Math.ceil(clamp(Math.abs(a1 - a0) * Math.sqrt(r) * 0.75, 2, 60)), da = (a1 - a0) / n, s = SKY25.S.bcore, L = Math.abs(da) * r / 2 + 0.15;
-  for (let i = 0; i < n; i++) { const t = a0 + (i + 0.5) * da, X = x + Math.cos(t) * r, Y = y + Math.sin(t) * r; lit25Line(Y); fx25Q(SKY25.tn, s[0], s[1], s[2], s[3], X, d25Y(Y, z), hw, L, t, V25.KY, cr, cg, cb, a); }
-}
 
 /* ---------- puffs with an owner ---------- */
 function air25Own(o, n, make) { // n particles that live as long as o does; a restarted mission or a pool that ran over drops them
@@ -136,7 +132,7 @@ function air25Queue() { // lights with a height, besides what the flat light map
   for (const m of ARS.missiles) if (m.b.on && m.b.blast === m.blast) lit25Light(m.b.x, m.b.y, pl25ShotAbs(m.b), 130, '255,170,90', 1.1 * fl, false);
 }
 function air25Dome(s) { // size and strength: it snaps up when the emitter starts, blinks before it dies
-  const e = AIR25.ef, u = clamp((s.max - s.life) / 0.32, 0, 1); e.r = s.r * (1 - 0.45 * Math.pow(1 - u, 3)); e.a = (0.35 + 0.65 * u) * (s.life < 3 && Math.sin(G.t * 20) > 0 ? 0.4 : 1); e.pop = 1 - u; e.gz = d25G(s.x, s.y); return e;
+  const e = AIR25.ef, u = clamp((s.max - s.life) / 0.32, 0, 1); e.r = s.r * (1 - 0.45 * Math.pow(1 - u, 3)); e.a = (0.35 + 0.65 * u) * (s.life < 3 && Math.sin(G.t * 20) > 0 ? 0.4 : 1); e.gz = d25G(s.x, s.y); return e;
 }
 function air25Back() {
   if (!FX25.A || !G.shields.length) return; air25Bake(); s25build(); fx25Start(); lit25Depth(true); ctx.globalCompositeOperation = 'source-over';
@@ -147,9 +143,7 @@ function air25Over() {
   const w = air25Charge(), bm = W2.beam; if (!FX25.A || !(G.shields.length || w || bm || W2.bolts.length || G.arcs.length || ARS.missiles.length || AIR25.jets.length)) return;
   s25build(); fx25Start(); lit25Depth(true); const t = G.t, p = G.player, rnd = Math.random;
   for (const s of G.shields) { if (!fx25Seen(s.x, s.y, s.r * 1.2)) continue; const e = air25Dome(s), r = e.r, a = e.a, x = s.x, y = s.y, z = e.gz; ctx.globalCompositeOperation = 'source-over'; air25Shell(1, x, y, z, r, a);
-    ctx.globalCompositeOperation = 'lighter'; const u = (t * 0.38) % 1.4; if (u < 1) { const k = u * 1.45; air25Ring(x, y, z + Math.sin(k) * r, Math.cos(k) * r, 0, TAU, 1.5, 110, 205, 255, 0.2 * a * Math.sin(u * Math.PI)); } // a pulse runs up from the rim
-    if (e.pop > 0) air25Ring(x, y, z, r, 0, TAU, 5, 170, 230, 255, 0.8 * e.pop);
-    ctx.globalCompositeOperation = 'source-over'; air25Ring(x, y, z, s.r + 6, 0, TAU, 1.8, 20, 44, 58, 0.36 * a); air25Ring(x, y, z, s.r + 6, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(s.life / s.max, 0, 1), 2.6, 132, 226, 255, 0.95 * a); ctx.globalCompositeOperation = 'lighter'; // time left
+    ctx.globalCompositeOperation = 'lighter';
     for (const b of G.aliens) { const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy), g = d - s.r - b.r; if (g > 5 || g < -b.r || b.hp <= 0 || b.under || b.d.fly) continue; const q = s.r / (d || 1), h = b.r * 0.8, k = Math.sqrt(1 - (h / s.r) ** 2); air25Dot('halo', x + dx * q * k, y + dy * q * k, z + h, 26, 24, 120, 215, 255, (0.4 + 0.25 * Math.sin(t * 23 + b.x)) * a, dy > 0 ? 40 : 6); } } // where something leans on it
   ctx.globalCompositeOperation = 'lighter';
   if (AIR25.jets.length) for (const src of new Set(AIR25.jets.map(j => j.b.g && j.b.g.jet || null))) { let b = null; for (const j of AIR25.jets) if ((j.b.g && j.b.g.jet || null) === src && (!b || j.b.max - j.b.life < b.max - b.life)) b = j.b; // the pressurised jet at each nozzle (src: a machine's, else the soldier's), before the fire billows
@@ -163,11 +157,10 @@ function air25Over() {
     air25Line('bhalo', X, Y, z0, bm.x1, bm.y1, z1, 10 + 6 * k, 255, 62, 24, 0.55 * fl); air25Line('bhalo', X, Y, z0, bm.x1, bm.y1, z1, 4 + 2.5 * k, 255, 130 + 50 * k, 50 + 70 * k, fl); air25Line('bcore', X, Y, z0, bm.x1, bm.y1, z1, 0.9 + 1 * k, 255, 226 + 24 * k, 170 + 70 * k, 1);
     for (let d = (t * 900) % 70; d < L; d += 70) { const a = d / L, b = Math.min(1, (d + 26) / L); air25Line('bhalo', lerp(X, bm.x1, a), lerp(Y, bm.y1, a), lerp(z0, z1, a), lerp(X, bm.x1, b), lerp(Y, bm.y1, b), lerp(z0, z1, b), 6 + 2 * k, 255, 170, 90, 0.5); } // pulses running down it
     air25Dot('halo', X, Y, z0, 11, 10, 255, 150, 80, 0.8 * fl, 14); air25Dot('halo', bm.x1, bm.y1, z1, 24 + 18 * k, 21 + 16 * k, 255, 116, 48, 0.85 * fl, 18); air25Dot('core', bm.x1, bm.y1, z1, 3.4 + 3 * k, 3 + 2.6 * k, 255, 240, 214, fl, 18); }
-  if (w) { const gz = d25G(p.x, p.y), ov = w.over > 0, c0 = ov ? 255 : 140, c1 = ov ? 90 + 80 * rnd() : 230, c2 = ov ? 70 : 255; // the ring lies round his feet
-    if (w.charge > 0) { ctx.globalCompositeOperation = 'source-over'; air25Ring(p.x, p.y, gz, 27, 0, TAU, 2.4, 20, 44, 58, 0.45); air25Ring(p.x, p.y, gz, 27, -Math.PI / 2, -Math.PI / 2 + TAU * w.charge, 2.4, ov ? 255 : 96, c1 * 0.94, c2, 1); ctx.globalCompositeOperation = 'lighter'; air25Ring(p.x, p.y, gz, 27, -Math.PI / 2, -Math.PI / 2 + TAU * w.charge, 5, c0, c1, c2, 0.16);
-      const m = pl25Muzzle(p), z = gz + m.z, k = w.charge, r = 2 + 5 * k + (ov ? rnd() * 2.5 : 0); air25Dot('halo', m.x, m.y, z, r * 4.4, r * 4.4, c0 * 0.8, c1, c2, 0.9, 16); air25Dot('core', m.x, m.y, z, r, r, 240, 252, 255, 1, 16);
-      for (let i = 0; i < 6; i++) { const u = (t * 2.6 + i / 6) % 1, a = i * 2.4 + Math.floor(t * 2.6 + i / 6) * 1.7, R = (1 - u) * (12 + 12 * k), x = m.x + Math.cos(a) * R, y = m.y + Math.sin(a * 1.7) * R * 0.6, q = z + Math.sin(a) * R; air25Line('bhalo', x, y, q, lerp(x, m.x, 0.35), lerp(y, m.y, 0.35), lerp(q, z, 0.35), 1.7, c0, c1, c2, k * Math.sin(u * Math.PI), 16); } } // sparks drawn into the orb
-    else air25Ring(p.x, p.y, gz, 27, -Math.PI / 2, -Math.PI / 2 + TAU * (w.cool / (w.coolMax || w.def.cool)), 1.6, 255, 140, 70, 0.6); }
+  if (w && w.charge > 0) { const gz = d25G(p.x, p.y), ov = w.over > 0, c0 = ov ? 255 : 140, c1 = ov ? 90 + 80 * rnd() : 230, c2 = ov ? 70 : 255; // light gathers at the muzzle
+    const m = pl25Muzzle(p), z = gz + m.z, k = w.charge, r = 2 + 5 * k + (ov ? rnd() * 2.5 : 0); air25Dot('halo', m.x, m.y, z, r * 4.4, r * 4.4, c0 * 0.8, c1, c2, 0.9, 16); air25Dot('core', m.x, m.y, z, r, r, 240, 252, 255, 1, 16);
+      for (let i = 0; i < 6; i++) { const u = (t * 2.6 + i / 6) % 1, a = i * 2.4 + Math.floor(t * 2.6 + i / 6) * 1.7, R = (1 - u) * (12 + 12 * k), x = m.x + Math.cos(a) * R, y = m.y + Math.sin(a * 1.7) * R * 0.6, q = z + Math.sin(a) * R; air25Line('bhalo', x, y, q, lerp(x, m.x, 0.35), lerp(y, m.y, 0.35), lerp(q, z, 0.35), 1.7, c0, c1, c2, k * Math.sin(u * Math.PI), 16); } // sparks drawn into the orb
+  }
   for (const ar of G.arcs) { if (!ar.z25) air25Arc(ar); const P = ar.pts, Z = ar.z25, f = Math.min(1, ar.t / 0.14);
     for (let i = 1; i < Z.length; i++) { const x0 = P[i * 2 - 2], y0 = P[i * 2 - 1], z0 = Z[i - 1], x1 = P[i * 2], y1 = P[i * 2 + 1], z1 = Z[i], L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L, n = clamp(Math.round(L / 17), 4, 12);
       for (let s = 0; s < 2; s++) { const J = s ? 15 : 10; let px = x0, py = y0, pz = z0; for (let k = 1; k <= n; k++) { const h = k / n, b = k === n ? 0 : Math.min(1, 4 * h * (1 - h) + 0.35), o = (rnd() - 0.5) * 2 * J * b, v = (rnd() - 0.5) * 1.7 * J * b, x = lerp(x0, x1, h) + nx * o, y = lerp(y0, y1, h) + ny * o, z = lerp(z0, z1, h) + v;
