@@ -32,7 +32,7 @@ const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); 
 }
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-page.on('pageerror', e => errors.push('page error: ' + e.message));
+page.on('pageerror', e => errors.push('page error: ' + (e.stack || e.message)));
 page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|fonts\.g/.test(m.text())) errors.push('console error: ' + m.text()); });
 await page.addInitScript(() => localStorage.clear());
 await page.goto(URL_GAME);

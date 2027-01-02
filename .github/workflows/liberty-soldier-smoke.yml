@@ -151,6 +151,7 @@ jobs:
           failed=""
           for t in \
             markers \
+            clean \
             enemies/tactics \
             enemies/swarm-ai \
             enemies/tithe-ai \

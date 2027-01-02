@@ -612,7 +612,6 @@ function drawLiftPad(E) {
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(P.x + 4, P.y + 5, 62, 0, TAU); ctx.fill();
   ctx.fillStyle = '#4a4c4e'; ctx.beginPath(); ctx.arc(P.x, P.y, 60, 0, TAU); ctx.fill();
   ctx.strokeStyle = '#e0c040'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(P.x, P.y, 50, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = 'rgba(224,192,64,.5)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(P.x, P.y, 34, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, on = ((t * 4) | 0) % 8 === k; ctx.fillStyle = on ? '#fff2a0' : '#7a6a2a'; ctx.beginPath(); ctx.arc(P.x + Math.cos(a) * 57, P.y + Math.sin(a) * 57, 2.6, 0, TAU); ctx.fill(); }
   for (const c of E.cols) if (c.st === 'board') drawColonist(c); // waiting by the ramp
   // the lifter: a stubby shuttle; flies off with each load and comes back

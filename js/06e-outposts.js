@@ -368,7 +368,7 @@ function outPrompt(q, dd) { // the use key, where outInteract would take it
   if (G.termPanel || q.dead) return; const p = G.player, top = V25.on ? v25Lift(groundZ(q.x, q.y) + OUT_TOP[q.k]) : q.k === 'fort' ? -26 : -54;
   if (q.k === 'fort') { if (!q.open && dd < 46 * 46) wPrompt(q.x, q.y + top); return; }
   if (q.off) return;
-  if (q.k === 'watch' && d2(p.x, p.y, q.con.x, q.con.y) < 44 * 44) return wPrompt(q.con.x, q.con.y + (V25.on ? v25Lift(groundZ(q.con.x, q.con.y) + 40) : -18));
+  if (q.k === 'watch' && q.con && d2(p.x, p.y, q.con.x, q.con.y) < 44 * 44) return wPrompt(q.con.x, q.con.y + (V25.on ? v25Lift(groundZ(q.con.x, q.con.y) + 40) : -18));
   if (!q.charge && dd < (OUT_DEF[q.k].solid + 42) ** 2) wPrompt(q.x, q.y + top);
 }
 function drawOutposts(vis) {

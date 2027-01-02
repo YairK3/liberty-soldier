@@ -34,6 +34,6 @@ function groundLane(x, y, ang, len, half, rgb, a, scr) {
   ctx.rotate(ang); ctx.drawImage(cleanLane(rgb), 0, -half, len, half * 2); ctx.restore(); ctx.globalCompositeOperation = op;
 }
 /* ground about to be hit: k = 0 (just announced) .. 1 (hits now) */
-const dangerK = k => 0.2 + 0.32 * Math.max(0, Math.min(1, k));
-function dangerSpot(x, y, r, k, scr) { groundGlow(x, y, r, DANGER_RGB, dangerK(k), scr); }
+const dangerK = (k, r) => (0.17 + 0.28 * Math.max(0, Math.min(1, k))) * (r > 130 ? Math.max(0.5, 130 / r) : 1); // a big area is fainter, or it would tint the whole screen
+function dangerSpot(x, y, r, k, scr) { groundGlow(x, y, r, DANGER_RGB, dangerK(k, r), scr); }
 function dangerLane(x, y, ang, len, half, k, scr) { groundLane(x, y, ang, len, half, DANGER_RGB, dangerK(k), scr); }

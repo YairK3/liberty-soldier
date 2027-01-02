@@ -28,7 +28,7 @@ const CASES = [
   ['evac', 'shelter', () => { const c = G.world.evac.con; at(c.x, c.y + 26); }, 1],
   ['demo', 'heart', () => { const h = G.world.heart; at(h.x, h.y + h.r + 150); }],
   ['demo', 'charge', () => { const p = G.player; at(p.x, p.y); chargeLand(p.x + 20, p.y); }, 1],
-  ['erad', 'crate', () => { const k = G.world.camp.crate; at(k.x, k.y + 30); }],
+  ['erad', 'crate', () => { const k = G.world.camp.crate; at(k.x, k.y + 30); }, 1],
   ['sabotage', 'fuse', () => { const o = G.world.sabotage.nodes[1]; at(o.x, o.y + 40); }, 1],
   [1, 'pad', () => { __g.win(); const e = G.world.extract; at(e.term.x + 10, e.term.y + 30); }],
 ];
