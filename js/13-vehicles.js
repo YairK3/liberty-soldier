@@ -3,8 +3,9 @@
 
 /* ---------- lists the terminals read ---------- */
 LO_VEHICLE.add('skiff'); LO_VEHICLE.add('bulwarkmech');
-SM_DEPTS.find(d => d.id === 'rob').strat.push('skiff', 'bulwarkmech');
-Object.assign(SM_TRAIT_X, { skiff: ['Vehicle'], bulwarkmech: ['Vehicle'] });
+Object.assign(LO_TRAIT, { skiff: ['Fast', 'Fragile', 'Crosses small rocks'], bulwarkmech: ['Flames', 'Front shield', 'No rockets'] });
+for (const [id, own, was] of [['walker', ['Armoured', 'Rotary gun and rockets'], LO_TRAIT.walker], ['rover', ['Fast', 'Grenade launcher'], LO_TRAIT.rover]])
+  Object.defineProperty(LO_TRAIT, id, { get: () => vehOpt(id).id ? own : was, enumerable: true });
 
 /* ---------- icons ---------- */
 ICON.skiff = '<path d="M3 27l9-3 15-6 9 3 9 5-9 4H14z"/><path class="h" d="M12 23l12-6 3 6-10 3z"/><path d="M6 12l5 1 3 10H9z"/><path d="M28 14l6-4 2 2-5 6z"/><path d="M8 33h13v4H8zM27 33h13v4H27z"/><path class="h" d="M11 40h7v2h-7zM30 40h7v2h-7z"/>';
