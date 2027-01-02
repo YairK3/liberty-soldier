@@ -7,7 +7,7 @@
 .wing-bar button:hover {border-color:var(--y);background:#3b3527;outline:none}
 .wing-bar {position:fixed;z-index:7;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:12px;
   padding:10px 15px;border-left:4px solid #82e3ff;background:rgba(8,14,20,.91);font-size:18px;font-weight:600;letter-spacing:.04em}
-.wing-bar b {color:#82e3ff}.wing-bar span{flex:auto}.wing-bar button{flex:none}
-@media(max-width:720px){ .wing-bar{font-size:15px} }
+.wing-bar b {color:#82e3ff}.wing-bar span {flex:auto}.wing-bar button {flex:none}
+@media(max-width:720px){ .wing-bar {font-size:15px} }
 
 #profileConflict {position:fixed;z-index:999;bottom:6px;left:50%;transform:translateX(-50%);max-width:90vw;width:max-content;box-sizing:border-box;padding:8px 14px;color:#fff4bc;background:#311f0b;border:1px solid #f8ba45;font:600 16px/1.25 'Barlow Condensed',sans-serif;pointer-events:none}

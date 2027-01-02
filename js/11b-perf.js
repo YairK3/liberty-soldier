@@ -215,7 +215,7 @@ async function perfRun() {
   const q = new URLSearchParams(location.search), KEY = 'liberty.perfrun', stage = q.get('perfstage'), secs = clamp(+q.get('secs') || 8, 0.2, 60), names = (q.get('scenes') || '').split(',').filter(n => PERF_SCENES[n]);
   let d = { head: '', rows: [], hid: 0, w: 1e9, h: 1e9, hz: 0 }; if (stage === '2') try { d = JSON.parse(sessionStorage.getItem(KEY)) || d; } catch (e) { /* only this view then */ }
   while (paintingWorld) await new Promise(r => setTimeout(r, 100));
-  GUIDE.end(); $('diffPick')?.remove(); SAVE.diffSet = SAVE.tutDone = true;
+  $('diffPick')?.remove(); SAVE.diffSet = SAVE.tutDone = true;
   SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); // the same picture every time, without auto quality
   input.onHide = null; $('perfBox').hidden = true;
   const R = PERFR; let running = true;

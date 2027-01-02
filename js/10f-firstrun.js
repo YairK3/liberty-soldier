@@ -1,20 +1,4 @@
-/* ---------- difficulty: asked once on the first launch, then only in Settings ----------
-   SAVE.diffSet says the question was answered (sanitizeSave counts a save from before it as answered). diffFirst(next)
-   opens the picker when it hasn't been, else runs next at once; calls while it is open queue their next. One press on a card
-   picks it, and on a save nobody has played it drops straight into the training. Esc keeps Normal and shows the ship. */
-const diffCur = () => clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1);
-function diffSegHtml() {
-  return '<span class="seg" id="diffSeg" role="radiogroup" aria-label="Difficulty">' + DIFFS.map((d, i) => '<button data-diff="' + i + '" role="radio" aria-checked="' + (i === diffCur()) + '" class="' + (i === diffCur() ? 'on' : '') + '">' + d.name + '</button>').join('') + '</span>';
-}
 function diffSet(i) { SAVE.difficulty = clamp(i | 0, 0, DIFFS.length - 1); SAVE.diffSet = true; saveGame(); }
-function bindDiffSeg(body) {
-  const seg = body.querySelector('#diffSeg'); if (!seg) return;
-  seg.onclick = e => {
-    const b = e.target.closest('[data-diff]'); if (!b) return;
-    diffSet(+b.dataset.diff); AU.init(); AU.play('beep', 3);
-    for (const x of seg.children) { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }
-  };
-}
 const DIFF_Q = [];
 function diffFirst(next) {
   if (next) DIFF_Q.push(next);

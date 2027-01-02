@@ -75,7 +75,7 @@ TERM.add('ship', {
   onKey(e) {
     const k = e.code, a = document.activeElement, up = $('smBuy'), dx = k === 'ArrowRight' || k === 'KeyD' ? 1 : k === 'ArrowLeft' || k === 'KeyA' ? -1 : 0;
     if (dx) { const on = a !== up; smSelect(SM_IDS[clamp(SM_IDS.indexOf(smPick) + dx, 0, SM_IDS.length - 1)]); if (on || !smCost(smPick)) smFocus(); return true; }
-    if (k === 'ArrowUp' || k === 'KeyW') { if (smCost(smPick)) TERM.focusItem(up); return true; }
+    if (k === 'ArrowUp' || k === 'KeyW') { if (a === up || !smCost(smPick)) return false; TERM.focusItem(up); return true; }
     if (k === 'ArrowDown' || k === 'KeyS') { smFocus(); return true; }
     if (k === 'Enter' || k === 'NumpadEnter' || k === 'Space') {
       const b = a && a.closest && a.closest('.sm-mod');

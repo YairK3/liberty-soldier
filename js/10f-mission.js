@@ -34,7 +34,7 @@ function bindMission() {
     AU.init(); if (!warPick(P[i].level)) { AU.play('err'); return; }
     sel = i; AU.play('beep', 1); show(); msWorld();
   };
-  MS.step = code => { const i = warNav(w, P, sel, code); if (i != null) pick(i); };
+  MS.step = code => { const i = warNav(w, P, sel, code); if (i == null) return false; pick(i); return true; };
   if (nx) nx.onclick = () => { WARFX.run = WARFX.pending = null; AU.init(); AU.play('lock'); TERM.render(); }; // the freed sector makes way for the next one
   const view = () => warView(cv.clientWidth || 600, cv.clientHeight || 300, panel ? panel.offsetWidth : 0);
   // the pointer: the menu may be zoomed on big screens (uiK), the canvas works in its own px
@@ -72,7 +72,7 @@ TERM.add('mission', {
   onKey(e) { // arrows and WASD go from world to world, Enter drops
     const a = document.activeElement; if ($('msNext') || a && a.closest('.t-head')) return false;
     const k = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' }[e.code] || e.code;
-    if (/^Arrow/.test(k)) { $('warMap').focus({ preventScroll: true }); MS.step(k); return true; }
+    if (/^Arrow/.test(k)) { $('warMap').focus({ preventScroll: true }); return MS.step(k); }
     if (/^(Enter|NumpadEnter|Space)$/.test(k)) { if (k !== 'Space' && !e.repeat) TERM.drop(); return true; }
     return false;
   },

@@ -57,7 +57,6 @@ function warGoals(w) {
   return out;
 }
 function warFaction(level) { return typeof factionFor === 'function' ? factionFor(level) : 'bugs'; }
-function warFactionName(f) { return f === 'bugs' ? 'The Swarm' : f === 'coda' ? 'The Coda' : String(f).charAt(0).toUpperCase() + String(f).slice(1); }
 
 /* the war of the current sector, created or migrated when missing */
 function warState() {
@@ -152,8 +151,6 @@ function warNav(w, P, i, code) {
   return other ? other.i : null;
 }
 
-/* ---------- map marks ---------- */
-function warRgba(hex, a) { const n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
 function warCheck(g, x, y, r) { g.strokeStyle = 'rgba(220,240,255,.9)'; g.lineWidth = Math.max(2, r * 0.32); g.lineCap = 'round'; g.beginPath(); g.moveTo(x - r * 0.7, y); g.lineTo(x - r * 0.15, y + r * 0.55); g.lineTo(x + r * 0.75, y - r * 0.5); g.stroke(); g.lineCap = 'butt'; }
 function warSkull(g, x, y, r, col) { // a horned skull: the boss mark
   g.save(); g.translate(x, y); g.fillStyle = col;
@@ -186,12 +183,3 @@ function warFactionIcon(g, x, y, r, f) {
   g.restore();
 }
 
-/* ---------- results: the planet's liberation ---------- */
-function warResHtml() {
-  const r = G.warRes; if (!r) return '';
-  const ev = [], front = WAR_PATHS[r.path] ? WAR_PATHS[r.path].front : 'Front';
-  if (r.from < 100 && r.to >= 100) ev.push('<small class="up">✔ ' + (r.opened.length && !r.freed ? (r.opened.length > 1 ? r.opened.length + ' planets' : r.opened[0]) + ' open' : r.pathDone ? front + ' free' : 'Liberated') + '</small>');
-  else if (r.to < 100) ev.push('<small class="down">Still held by the enemy</small>');
-  return resLibBar({ id: 'warFill', cls: 'wm-res', k: r.name, sub: r.boss ? front + ' · boss world' : front + ' planet', from: r.from, to: r.to, gain: r.gain, ev });
-}
-function warResAnim(ms) { setTimeout(() => { const f = $('warFill'); if (!f) return; f.style.width = f.dataset.to + '%'; if (typeof resLibCount === 'function') resLibCount(f); }, ms); }

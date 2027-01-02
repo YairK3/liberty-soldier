@@ -122,9 +122,6 @@ const DLG = {
     return true;
   }
 };
-const DLG_GLYPH = {
-  ops: '<path d="M12 2l3 3h-2v4.1A5 5 0 0 1 16.9 13H21v-2l3 3-3 3v-2h-4.1A5 5 0 0 1 13 18.9V21h2l-3 3-3-3h2v-2.1A5 5 0 0 1 7.1 15H3v2l-3-3 3-3v2h4.1A5 5 0 0 1 11 9.1V5H9zm0 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>'
-};
 /* a ?view= / ?canvas2d / ?webgl in the address beats the stored setting: once the player picks one in Settings, it goes */
 function dropParams(...names) {
   const u = new URL(location.href), had = names.filter(n => u.searchParams.has(n));

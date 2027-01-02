@@ -117,7 +117,7 @@ function settingsBind(root) {
   setTwice(q('#vetPrestige'), () => { SAVE.xp = 0; SAVE.prestige = Math.min(99, SAVE.prestige + 1); saveGame(); AU.play('done'); G.briefTab = 'game'; showStart(); });
   setTwice(q('#svReset'), () => { // a new campaign; sound, graphics, controls and comfort settings stay as they are
     const keep = {}; for (const k of ['sound', 'vol', 'sfxVol', 'musVol', 'graphics', 'gfx', 'controls', 'acc']) keep[k] = SAVE[k];
-    replaceSave(keep); G.daily = false; G.wantTut = null; G.briefTab = 'mission'; startMission(1); showStart();
+    replaceSave(keep); G.daily = false; G.wantTut = null; G.briefTab = 'mission'; startMission(1); showStart(); diffFirst();
   });
   if (!q('#svFile')) return;
   const bad = t => { q('#svMsg').textContent = t; AU.init(); AU.play('err'); };

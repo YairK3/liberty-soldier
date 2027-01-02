@@ -329,7 +329,6 @@ function opAfterMission(win) {
   }
   res.pay = pay; G.opRes = res; SAVE.op = null;
 }
-function opAgainText() { const r = G.opRes; return r && !r.done ? 'Operation mission ' + (r.at + 1) + ' of ' + r.steps.length : ''; }
 /* HUD card at the top of the objectives while an operation mission runs */
 function opCard(card) {
   if (!opLive()) return '';
