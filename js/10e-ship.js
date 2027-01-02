@@ -364,11 +364,10 @@ function smEquip(id) {
 
 /* ---------- registration ---------- */
 TERM.add('ship', {
-  title: 'SHIP MANAGEMENT', short: 'SHIP', order: 30,
+  title: 'SHIP', order: 40,
   glyph: '<path d="M1 14.5l4.2-3.6h5.4l2.3-3.4h4.4l1.2 3.4H23l-2.6 5.6H3.2z"/><path d="M6 18.8h13v1.7H6z"/>',
-  tabs: () => goalTabs('ship', SM_TABS),
+  tabs: () => SM_TABS,
   alias: { ship: null },
-  sub: () => SHIP_NAME,
   cats: () => SM_DEPTS.map(d => [d.id, d.name]),
   render: smRender,
   bind(body) {

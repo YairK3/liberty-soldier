@@ -122,7 +122,7 @@ function loOpen(slot) {
   LO.slots = loPadSlots(SAVE.loadout);
   LO.active = slot == null ? loFirstEmpty(LO.slots) : clamp(slot | 0, 0, MAX_LOADOUT - 1);
   LO.focus = LO.slots[LO.active] || null;
-  TERM.go('loadout', 'squad');
+  TERM.go('loadout');
   LO.root?.querySelector('.slo-slot[data-slot="' + LO.active + '"]')?.focus({ preventScroll: true }); // keyboard / pad users carry on from that slot
 }
 
@@ -235,7 +235,6 @@ function loadoutSquadHtml() {
     '<div class="slo-r">' +
       TERM.stage('<canvas id="loPrev" width="560" height="200"></canvas><div class="slo-bprev" id="loBPrev" aria-hidden="true"></div>', 'grid slo-prev', 'LIVE FEED · ' + SHIP_NAME.toUpperCase()) +
       '<div class="slo-info" id="loInfo">' + loInfoHtml(loShown()) + '</div>' +
-      loConfirmHtml('squad') +
     '</div>' +
   '</div>';
 }
@@ -350,7 +349,7 @@ function loConfirm() {
   if (!btn || btn.classList.contains('go')) return;
   AU.init(); AU.play('lock');
   btn.classList.add('go'); // the amber fill sweeps across, then the next step
-  if (prep) { LO.ready = true; setTimeout(() => { if (btn.isConnected && G.state === 'menu') TERM.go('loadout', 'squad'); }, 300); return; }
+  if (prep) { LO.ready = true; setTimeout(() => { if (btn.isConnected && G.state === 'menu') TERM.go('loadout'); }, 300); return; }
   setTimeout(() => { if (btn.isConnected && G.state === 'menu') deploy(); }, 380);
 }
 /* arrows / WASD on SQUAD LOADOUT: the frame's navMove scoring, but cards scrolled out of the matrix only count when
@@ -596,100 +595,15 @@ function loFallbackPreview(cv, id) {
 }
 
 
-/* ---------- MISSION PREP: planet column | mission briefing | deployment and CONFIRM MISSION ----------
-   Built from 10-hud's blocks (planetColHtml, missionBriefHtml, startPlanet) plus bindWar (10b) and bindOp (06e).
-   A mission switch (◀ ▶, war alert) runs startMission + showStart(true), which re-renders this tab in place: the
-   running planet canvas is carried over so the globe fades to the new world. */
-/* the drop as startMission will set it up: difficulty from Settings (Hard on a Daily Op), an operation's modifiers, booster and rank pay */
-function loDeploy() {
-  const di = G.daily ? 2 : clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1), d = Object.assign({ speed: 1 }, DIFFS[di]);
-  const mods = playerMods().filter(id => modById(id)), o = SAVE.op;
-  if (o && !G.daily && o.lvl === SAVE.level) for (const id of o.mods) if (modById(id) && !mods.includes(id)) mods.push(id);
-  let pay = 0; for (const id of mods) { const m = modById(id); m.apply(d); pay += m.pay; }
-  return { di, lives: d.lives + (hasBooster('budget') ? 2 : 0), pay: Math.round((d.pay || 1) * (1 + pay + (typeof vetPay === 'function' ? vetPay() : 0)) * 100) / 100, mods: mods.length };
-}
-function loDepSync() { // a mission switch or a Settings change keeps the DEPLOYMENT panel current
-  const s = loDeploy(), bd = $('bfDiff'), lv = $('loDepLives'), py = $('loDepPay');
-  if (bd) { bd.textContent = DIFFS[s.di].name; bd.dataset.d = s.di; }
-  if (lv) lv.textContent = s.lives;
-  if (py) { py.textContent = '×' + s.pay.toFixed(2); py.className = s.pay > 1 ? 'up' : ''; }
-  loConfirmSync();
-}
-function loadoutPrepHtml() {
-  loSync();
-  // the frame calls this before it replaces the body: keep the running globe for bindLoadoutPrep
-  const old = document.querySelector('#loScreen.slo-prep #planet');
-  LO.keepPl = old && old._planetSet ? old : null;
-  const s = loDeploy();
-  return '<div class="t-view slo-prep brief" id="loScreen">' +
-    '<div class="slo-pl war-l" id="loPl">' + planetColHtml() + prepStoryHtml() + '</div>' +
-    '<div class="slo-ms t-scroll" id="loMs">' + planTitleHtml() + TERM.div('Objectives', G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + prepMissionHtml() + '</div>' +
-    '<div class="slo-dk">' +
-      '<div class="t-panel slo-kit slo-dep">' + TERM.div('Deployment', G.daily ? 'HARD · FIXED' : '') +
-        '<button class="slo-kv slo-dkv" data-goterm="systems" data-nav data-tip="Difficulty is set in Systems · Settings">' + TERM.kv('DIFFICULTY', '<span class="bf-diff" id="bfDiff" data-d="' + s.di + '">' + DIFFS[s.di].name + '</span>') + '</button>' +
-        TERM.kv('REINFORCEMENTS', '<span id="loDepLives">' + s.lives + '</span>') +
-        TERM.kv('SAMPLE PAY', '<span id="loDepPay"' + (s.pay > 1 ? ' class="up"' : '') + '>×' + s.pay.toFixed(2) + '</span>') +
-        '<div data-tip="When time runs out the destroyer leaves: no stratagems, no reinforcements">' + TERM.kv('TIME LIMIT', Math.round(missionLimit() / 60) + ' MIN') + '</div>' +
-        '<div data-tip="' + (/data-tip="([^"]*)"/.exec(supplyBrief(G.world)) || ['', ''])[1] + '">' + TERM.kv('SUPPLY CACHES', G.world.caches.length + (G.world.hazard === 'heat' ? ' · HALF' : '')) + '</div>' +
-      '</div>' +
-      prepStakeHtml() +
-      loConfirmHtml('prep') +
-    '</div>' +
-  '</div>';
-}
-function bindLoadoutPrep(body) {
-  const el = body.querySelector('#loScreen'); LO.root = el; if (!el) return;
-  // planet globe: reuse the canvas that was running (its loop survives being moved) so a mission switch fades the surface
-  const cv = $('planet'), keep = LO.keepPl; LO.keepPl = null;
-  if (keep && cv && keep !== cv) { cv.replaceWith(keep); if (LO.plWorld !== G.world) startPlanet(); } else startPlanet();
-  if (LO.plWorld !== G.world) LO.ready = false; // another mission: confirm it again before the loadout
-  LO.plWorld = G.world;
-  // ◀ ▶ step through missions; bindWar (when the war map is loaded) makes them browse the sector's open planets
-  const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
-  $('mPrev').onclick = () => goMission(SAVE.level - 1);
-  $('mNext').onclick = () => goMission(SAVE.level + 1);
-  bindMissionSetup(); // tutorial box, Daily Op (each guarded by its element)
-  if (typeof bindWar === 'function') bindWar(); // defence alerts
-  if (typeof bindOp === 'function') bindOp(); // operation start / resume / abandon
-  for (const b of el.querySelectorAll('.msel, #dailyBtn, .wm-alert, .op-btn')) b.setAttribute('data-nav', ''); // arrows / WASD reach them
-  el.addEventListener('click', e => {
-    const t = e.target.closest('[data-goterm]');
-    if (t) { TERM.go(t.dataset.goterm); return; }
-    if (e.target.closest('#playBtn')) loConfirm();
-  });
-  bindPrepMission(el);
-  bindConfirm(el);
-  loDepSync();
-  if (typeof diffFirst === 'function' && !$('loading')) diffFirst(); // a wiped save asks for the difficulty again
-}
-
-/* ---------- the terminal ---------- */
 TERM.add('loadout', {
-  title: 'STRATAGEM LOADOUT', short: 'LOADOUT', order: 10,
-  glyph: '<path d="M12 1.5l3.6 6.2h-2.4v5.6h-2.4V7.7H8.4z"/><path d="M6 15h12l3 7.5H3z"/>',
-  tabs: [['prep', 'MISSION PREP'], ['squad', 'SQUAD LOADOUT']], // the order you walk them in
-  alias: { loadout: 'squad', mission: 'prep' },
-  lockTab: tab => tab === 'squad' && !LO.ready && TERM.tabId !== 'squad' ? 'Confirm the mission first' : null, // open while you are on it (reached by code)
-  sub: tab => tab === 'squad' ? loPlanetName() + ' · ' + (G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) : '',
-  cats: tab => tab === 'squad' ? loFams().map(s => [s.k, s.name.toUpperCase()]) : null, // the stratagem families, then BOOSTERS
-  onCat: k => loJumpTo(k),
-  render: tab => tab === 'prep' ? loadoutPrepHtml() : loadoutSquadHtml(),
-  bind: (body, tab) => tab === 'prep' ? bindLoadoutPrep(body) : bindLoadoutSquad(body),
-  leave: () => { prepSaw(null); loStopPreview(); LO.root = null; },
-  compare: tab => tab === 'squad',
-  onCompare: () => loInfo(true),
-  hints: tab => tab === 'squad' ? [['Delete', 'Clear slot'], ['F', 'Drop']] : [['F', 'Confirm mission']],
-  back: tab => { if (tab !== 'squad') return false; TERM.go('loadout', 'prep'); return true; }, // Esc: one step back
-  canBack: tab => tab === 'squad',
-  select: tab => tab === 'squad' ? 'Equip' : 'Select',
-  badge: () => SAVE.loadout.length + '/' + MAX_LOADOUT,
+  title: 'LOADOUT', order: 20,
+  alias: { loadout: null, squad: null },
+  render: () => loadoutSquadHtml(),
+  bind: body => bindLoadoutSquad(body),
+  leave: () => { loStopPreview(); LO.root = null; },
   onKey: (e, tab) => {
     const k = e.code;
-    if (k === 'KeyF') { loConfirm(); return true; }
-    if (tab !== 'squad' || !LO.root) return false;
-    if (k === 'KeyR') { if (!e.repeat) prepSuggestToggle(); return true; }
-    if (k === 'KeyP') { prepPresets(); return true; }
-    if (k === 'KeyX') return !e.repeat && prepPin();
+    if (!LO.root) return false;
     if (k === 'Enter' && e.repeat) return true; // a held Enter would toggle the focused card on every repeat
     const nav = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }[k];
     if (nav) return loNav(nav[0], nav[1]);

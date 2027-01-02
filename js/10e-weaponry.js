@@ -850,9 +850,9 @@ function wpyBind() {
 }
 
 TERM.add('weaponry', {
-  title: 'WEAPONRY', short: 'ARMORY', order: 20, glyph: WPY_GLYPH,
-  tabs: () => goalTabs('weaponry', WPY_TABS),
-  sub: tab => wpySub(tab),
+  title: 'ARMORY', order: 30,
+  alias: { armory: null },
+  tabs: () => WPY_TABS,
   cats: tab => wpyRoster(tab).map(c => [c.id, c.name]),
   render: tab => weaponryHtml(tab),
   bind: () => { wpyBind(); goalLook('weaponry', WPY.tab); },
