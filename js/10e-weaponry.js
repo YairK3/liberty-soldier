@@ -139,11 +139,10 @@ function wpySolDraw() {
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   // continuous turn: the nearest of the 32 baked angles, turned by the rest of the angle (as the game draws it, so the light
   // only drifts by under 6° before the next cell takes over)
-  const f = WPY.solF, fi = Math.round(f), frame = ((fi % 32) + 32) % 32, k = h / 60;
+  const f = WPY.solF, fi = Math.round(f), frame = ((fi % 32) + 32) % 32, k = h / 74; // gun tip and cape hem stay inside all the way round
   const g = cv.getContext('2d');
   g.clearRect(0, 0, w, h);
-  const a0 = f / 32 * TAU; // turns about the middle of body and cape together
-  g.save(); g.translate(w / 2 + Math.cos(a0) * 9 * k, h / 2 + Math.sin(a0) * 9 * k); g.scale(k, k); g.rotate((f - fi) / 32 * TAU);
+  g.save(); g.translate(w / 2, h / 2); g.scale(k, k); g.rotate((f - fi) / 32 * TAU);
   wpySolCell(g, 'cape2-2', frame); sol2TrimDraw(g, 'cape2-2', frame, col);
   { const L = sol2A('legs-walk'); if (L && pimg('legs-walk')) { const nA = L.angles || 16, ai = Math.round(frame * nA / 32) % nA; g.save(); g.rotate((frame / 32 - ai / nA) * TAU); wpySolCell(g, 'legs-walk', ai); g.restore(); } } // standing legs (frame 0 of the walk cycle)
   wpySolCell(g, name, frame); sol2TrimDraw(g, name, frame, col); gearRun('body2d', g, frame, col, id); // gear packs (02c)
