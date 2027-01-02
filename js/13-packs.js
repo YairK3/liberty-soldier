@@ -16,8 +16,6 @@ Object.assign(MENU_ART.ICONS, {
     '<rect x="21.500" y="9" width="5" height="15" rx="1.500" fill="H"/><circle cx="14" cy="35" r="4.200" fill="B"/><circle cx="34" cy="35" r="4.200" fill="B"/><path d="M11.500 38H16.500L14 47ZM31.500 38H36.500L34 47Z" fill="H"/><circle cx="14" cy="35" r="1.800" fill="W"/><circle cx="34" cy="35" r="1.800" fill="W"/>',
 });
 Object.assign(LO_TRAIT, { cloakpack: ['Invisibility', '6 s charge', 'Recharges'], rackpack: ['Guided missiles', 'Heavy armour pen', '8 missiles'], hoverpack: ['Hover', '3 s fuel', 'Recharges on the ground'] });
-Object.assign(SM_TRAIT_X, { cloakpack: ['Invisibility'], rackpack: ['Guided'], hoverpack: ['Mobility'] });
-{ const d = SM_DEPTS.find(q => q.id === 'log'); if (d) d.strat.push('cloakpack', 'rackpack', 'hoverpack'); }
 
 /* ---------- previews: the soldier from the side, the pack on his back (240 units high, h.w wide) ---------- */
 function gpkSceneMan(g, K, x, y, s, a, pack) { const ga = g.globalAlpha; g.globalAlpha = ga * a; K.soldier(g, x, y, s, 0, 'rgba(170,215,255,.9)'); g.save(); g.translate(x, y); g.scale(s, s); pack(g); g.restore(); g.globalAlpha = ga; }

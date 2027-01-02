@@ -6,8 +6,6 @@ Object.assign(ICON, {
   effigy: '<path d="M8 38h32l4 8H4z"/><path class="h" d="M17 40h14v3H17z"/><path d="M24 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM15 17h18l3 13h-5l-1.500-6-1 11h-9l-1-11-1.500 6h-5z"/><path class="h" d="M20.500 7h7v2.500h-7zM15 20.500h18v2H15zM17 26.500h14v2H17z"/><path class="h" d="M6 9l3 1.500a17 17 0 0 0 0 14L6 26A21 21 0 0 1 6 9zM42 9l-3 1.500a17 17 0 0 1 0 14l3 1.500a21 21 0 0 0 0-17z"/>',
 });
 Object.assign(LO_TRAIT, { brazier: ['Automated', 'Incendiary', 'Danger close'], tripfence: ['Slows enemies', 'Tears on heavies'], effigy: ['Decoy', 'Explosive', 'Danger close'] });
-Object.assign(SM_TRAIT_X, { brazier: ['Automated', 'Incendiary', 'Ignores armour'], tripfence: ['Barrier', 'Slows enemies'], effigy: ['Decoy', 'Explosive'] });
-{ const at = (id, after, ...ids) => { const s = SM_DEPTS.find(d => d.id === id).strat, i = s.indexOf(after); s.splice(i < 0 ? s.length : i + 1, 0, ...ids); }; at('rob', 'rsentry', 'brazier'); at('rob', 'stormrod', 'tripfence', 'effigy'); }
 
 (() => {
   const A = MENU_ART, K = A.sceneKit, { spr, sprGlow, rng, cl, sm, bug, soldier, blast, smokePuff } = K, TAU = Math.PI * 2;

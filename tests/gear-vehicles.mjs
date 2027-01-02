@@ -21,14 +21,13 @@ check(await page.evaluate(() => {
   o.there = ids.every(i => CALLIN_BY_ID[i] && CALLINS.includes(CALLIN_BY_ID[i]) && loPickable(CALLIN_BY_ID[i]) && loSection(CALLIN_BY_ID[i]).k === 'vehicle' && stratagemFamily(i).key === 'vehicle');
   o.codes = CALLIN_BY_ID.skiff.code === 'LDRRU' && CALLIN_BY_ID.bulwarkmech.code === 'LDURL' && codes.every(a => codes.every(b => a === b || !a.code.startsWith(b.code)));
   o.icons = ids.every(i => ICON[i] && WSIL[i] && MENU_ART.ICONS[i] && MENU_ART.sceneKit.SCENE_OF[i]);
-  o.ship = ids.every(i => SM_DEPTS.some(d => d.strat.includes(i)));
   o.costs = [...ids, 'vo_rotary', 'vo_launcher'].every(i => UNLOCK_COST[i] && !isUnlocked(i)) && UNLOCK_COST.walker.c === 10;
   const s = sanitizeSave({ level: 3, vopt: { walker: 'vo_rotary', rover: 7, evil: 'x' } }), old = sanitizeSave({ level: 5, best: 5 });
   o.save = s.vopt.walker === 'vo_rotary' && !('rover' in s.vopt) && !('evil' in s.vopt) && JSON.stringify(old.vopt) === '{}';
   SAVE.vopt = { walker: 'vo_rotary' }; o.locked = vehPick('walker', WALKER) === WALKER; SAVE.vopt = { walker: 'nonsense' }; o.bad = vehPick('walker', WALKER) === WALKER; SAVE.vopt = {};
   o.def = vehPick('walker', WALKER) === WALKER && vehPick('rover', ROVER) === ROVER;
   return o;
-}), { there: 'both stratagems are pickable vehicles', codes: 'codes are right and none is a prefix of another', icons: 'icons, silhouettes and previews', ship: 'listed in Ship Management', costs: 'new gear is locked, the walker keeps its price', save: 'vopt is sanitised and old saves load', locked: 'an option you do not own is not used', bad: 'unknown options fall back', def: 'default options are the old vehicles' });
+}), { there: 'both stratagems are pickable vehicles', codes: 'codes are right and none is a prefix of another', icons: 'icons, silhouettes and previews', costs: 'new gear is locked, the walker keeps its price', save: 'vopt is sanitised and old saves load', locked: 'an option you do not own is not used', bad: 'unknown options fall back', def: 'default options are the old vehicles' });
 
 console.log('the option picker');
 check(await page.evaluate(async () => {
