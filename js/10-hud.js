@@ -660,172 +660,18 @@ function quitPenalty() {
   SAVE.kills += G.kills; SAVE.deaths += G.deaths;
   saveGame();
 }
-/* ---------- pause: a ship-terminal overlay over the dimmed mission (styles in pause.css) ----------
-   Header (PAUSED, planet / mission / difficulty, destroyer clock, samples, reinforcements), OPERATION STATUS
-   (the HUD's objective cards, equipped stratagems with codes and readiness, combat record) and RESUME /
-   RESTART / ABANDON on the left, SETTINGS on the right, key hints in the footer. Esc resumes (11-main), the
-   gamepad goes through menuPad (12-controls); the keydown listener below adds H, G, K, M and arrow / WASD
-   focus moves (pauseNav). Columns that scroll fade at the foot (pauseFade). */
-const PZ_CAT = { strike: 'Strike', defense: 'Defense', weapon: 'Support weapon', pack: 'Backpack', supply: 'Supply', extract: 'Extraction', bonus: 'Uplink reward' };
-/* the HUD objective cards (#objectives .oc) as terminal rows, so the pause lists exactly what the HUD shows;
-   the Major Order, hazard and time of day go in a strip of tiles under them */
-function pauseObjHtml() {
-  if (G.range) return '<div class="t-empty">Training range · nothing here counts</div>';
-  let h = '', c = '', cur = 0;
-  // the objective at hand leads; optional ones and finished ones follow (a sub row stays with the card above it)
-  const rows = [], rank = el => /\bok\b/.test(el.className) ? 3 : /\bact\b/.test(el.className) ? 0 : /\bopt\b/.test(el.className) ? 2 : 1;
-  for (const el of $('objectives')?.children || []) { const sub = /\bsub\b/.test(el.className) && rows.length; rows.push({ el, k: sub ? rows[rows.length - 1].k : rank(el) }); }
-  rows.sort((a, b) => a.k - b.k);
-  for (const { el, k } of rows) {
-    const q = s => el.querySelector(':scope > ' + s), cls = el.className.replace(/\boc\b/, '').trim(), cnt = q('b'), sub = q('small'), bar = el.querySelector(':scope > q > u');
-    if (!sub && q('span')?.textContent === 'SAMPLES') continue; // carried samples are in the header and the combat record
-    const lead = k < 3 && !cur && !/\b(mo|hz|env)\b/.test(cls); if (lead) cur = 1;
-    const row = '<div class="t-kv pz-o ' + cls + (lead ? ' cur' : '') + '"><i class="pz-oi">' + (q('svg')?.outerHTML || '') + '</i>' +
-      '<span>' + TERM.esc(q('span')?.textContent || '') + (/\bopt\b/.test(cls) ? '<em class="t-badge">OPT</em>' : '') + (sub ? '<small>' + sub.innerHTML + '</small>' : '') + '</span>' +
-      '<b>' + (cnt ? cnt.innerHTML : '') + '</b>' + (bar ? '<q><u style="width:' + bar.style.width + '"></u></q>' : '') + '</div>';
-    if (/\b(mo|hz|env)\b/.test(cls)) c += row; else h += row;
-  }
-  return (h || '<div class="t-empty">No active objectives</div>') + (c ? '<div class="pz-conds">' + c + '</div>' : '');
+/* volume sliders (pause screen): master, effects, music; saved when you let go */
+const VOL_ROWS = [['vol', 'Volume', 1], ['sfxVol', 'Effects', 1], ['musVol', 'Music', 0.8]];
+function volHtml() {
+  return '<div class="vols">' + VOL_ROWS.map(([k, label, def]) => { const v = Math.round((SAVE[k] == null ? def : SAVE[k]) * 100);
+    return '<label class="vol">' + label + '<input type="range" min="0" max="100" step="5" data-vol="' + k + '" value="' + v + '"><b>' + v + '%</b></label>'; }).join('') + '</div>';
 }
-/* one equipped stratagem: icon, name over its code, READY / cooldown / JAMMED / SPENT over the uses left */
-function pauseStratRow(c) {
-  const cd = (G.cd && G.cd[c.id]) || 0, col = (CAT[c.cat] || CAT.supply)[0];
-  const n = c.falcon ? (G.falcon?.uses?.[c.id] || 0) : c.bonus ? ((G.bonus || {})[c.id] || 0) : c.uses ? usesLeft(c) : null;
-  const ready = callinReady(c);
-  let st = 'READY', k = 'ok';
-  if (c.kind === 'extract') { st = G.phase !== 'exfil' ? 'STANDBY' : ready ? 'READY' : 'AT THE PAD'; k = ready ? 'ok' : 'off'; }
-  else if (jammed()) { st = 'JAMMED'; k = 'bad'; }
-  else if (cd > 0) { st = fmtTime(cd + 0.99); k = 'cd'; }
-  else if (n === 0) { st = 'SPENT'; k = 'off'; }
-  else if (!ready) { st = 'WAIT'; k = 'off'; }
-  const left = n != null ? n + (c.falcon ? '/' + falconMax(c) : '') + ' left' : PZ_CAT[c.cat] || c.cat;
-  return '<div class="t-row pz-sr ' + k + '" style="--c:' + col + '"><span class="t-ico"><svg viewBox="0 0 48 48">' + (ICON[c.icon] || '') + '</svg></span>' +
-    '<b class="pz-sn">' + c.name + '</b>' + TERM.code(c.code) + '<span class="pz-ss">' + st + '<small>' + left + '</small></span></div>';
-}
-function pauseHtml() {
-  const lim = missionLimit(), left = Math.max(0, lim - (G.clock || 0)), late = G.departed || left < 180;
-  const range = !!G.range;
-  const lives = G.departed ? 'OFF' : G.lives == null ? '—' : String(G.lives).padStart(2, '0');
-  const next = !G.elite && !G.arcade && !G.departed && !G.tut && G.lives != null && G.lives < G.maxLives ? '+1 in ' + fmtTime(Math.ceil(reinforceTime() - (G.reinfT || 0))) : '';
-  const smp = TERM.glyph('sample-c') + G.carried.c + (G.carried.r ? ' ' + TERM.glyph('sample-r') + G.carried.r : '');
-  const ready = G.active.filter(c => callinReady(c)).length;
-  const hint = (k, label, attrs, cls) => '<button class="t-hint' + (cls ? ' ' + cls : '') + '" ' + attrs + '>' + TERM.kc(k) + '<span>' + label + '</span></button>';
-  return '<div id="pauseTerm" role="dialog" aria-modal="true" aria-labelledby="pzTitle">' +
-    '<main class="t-body pz-body"><div class="t-view">' +
-      // first in the DOM so Tab reaches Resume first; CSS puts the bar at the bottom centre with Resume in the middle
-      '<div class="pz-cmd">' + TERM.btn('Resume', { kind: 'amber pz-go', id: 'resumeBtn', key: 'Escape' }) + // not .big: style.css's button.big would restyle it
-        TERM.btn(range ? 'Reset practice' : 'Restart mission', { kind: 'slate', id: 'restartMis' }) + TERM.btn(range ? 'Return to briefing' : 'Abandon mission', { kind: 'red', id: 'quitBtn' }) + '</div>' +
-      '<div class="t-cols">' +
-      '<section class="t-col pz-ops"><div class="t-scroll">' +
-        '<h2 class="pz-h">Objectives</h2>' +
-        '<div class="t-panel pz-objs">' + pauseObjHtml() + '</div>' +
-        TERM.div('Stratagems', ready + ' / ' + G.active.length + ' ready') + '<div class="pz-strats">' + G.active.map(pauseStratRow).join('') + '</div>' +
-      '</div></section>' +
-      '<section class="t-col pz-set"><div class="t-scroll">' +
-        TERM.btn('Settings', { id: 'settingsBtn', wide: true }) +
-      '</div></section>' +
-    '</div></div></main>' +
-    // the header comes after the body in the DOM (grid areas place it on top) so Tab reaches Resume first
-    '<header class="t-head pz-head"><div class="t-id">' +
-      '<div class="t-title"><span class="t-emb">' + TERM.emblem() + '</span><h1 id="pzTitle">Paused</h1><span class="pz-hold"><i></i>Mission clock held</span></div>' +
-    '</div><div class="t-tele pz-tele">' +
-      '<div class="pz-tm" data-tip="Samples you carry. Extract to bank them."><small>Samples</small><b>' + smp + '</b></div>' +
-      '<div class="pz-tm" data-tip="Reinforcements left' + (next ? ' · ' + next : '') + '"><small>Reinforcements</small><b>' + lives + '</b></div>' +
-      '<div class="t-rank pz-clock' + (late ? ' late' : '') + '" data-tip="The destroyer leaves orbit when this runs out: no more stratagems, and a death ends the mission."><b>' + (G.departed ? 'GONE' : fmtTime(Math.ceil(left))) + '</b><small>' + (G.departed ? 'Destroyer left orbit' : 'Destroyer in orbit') + '</small><i><u style="width:' + (G.departed ? 0 : left / lim * 100).toFixed(1) + '%"></u></i></div>' +
-    '</div></header>' +
-    '<footer class="t-foot pz-foot"><div>' + hint('Escape', 'Resume', 'data-pk="Escape"') + hint('H', 'How to play', 'id="howBtn"') + hint('M', SAVE.sound ? 'Mute' : 'Unmute', 'data-pk="KeyM" id="pzMute"') + '</div>' +
-      '<div class="pz-x"><button class="t-hint" data-pk="ArrowDown">' + TERM.kc('ArrowUp') + TERM.kc('ArrowDown') + '<span>Move</span></button>' + hint('Enter', 'Select', 'data-pk="Enter"') + '</div></footer>' +
-  '</div>';
-}
-function pauseSound(on) {
-  SAVE.sound = on; saveGame(); AU.init(); if (on) AU.play('beep', 3);
-  settingsSync();
-  const m = $('pzMute')?.querySelector('span'); if (m) m.textContent = on ? 'Mute' : 'Unmute';
-}
-/* arrows move focus to the nearest control in that direction (sliders keep ◀ ▶), like the ship terminal */
-function pauseNav(dx, dy) {
-  const items = [...document.querySelectorAll('#pauseTerm .t-body [data-nav]:not([disabled])')].filter(e => e.getClientRects().length);
-  const cur = items.includes(document.activeElement) ? document.activeElement : null, go = e => { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); };
-  if (!cur) { if (items.length) go($('resumeBtn') || items[0]); return; }
-  const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-  let best = null, bs = Infinity;
-  for (const e of items) {
-    if (e === cur) continue;
-    const r = e.getBoundingClientRect(), along = dx ? (r.left + r.width / 2 - ax) * dx : (r.top + r.height / 2 - ay) * dy;
-    if (along <= 2) continue;
-    const across = dx ? Math.abs(r.top + r.height / 2 - ay) : Math.abs(r.left + r.width / 2 - ax);
-    const overlap = dx ? r.bottom > a.top + 2 && r.top < a.bottom - 2 : r.right > a.left + 2 && r.left < a.right - 2;
-    const s = along + across * (overlap ? 0.3 : 2.5);
-    if (s < bs) { bs = s; best = e; }
-  }
-  if (best) { go(best); AU.init(); AU.play('beep', 0); }
-}
-const PAUSE_KEYS = {
-  Escape: () => resumeGame(), KeyH: () => $('howBtn')?.click(), KeyM: () => pauseSound(!SAVE.sound),
-  ArrowUp: () => pauseNav(0, -1), ArrowDown: () => pauseNav(0, 1), ArrowLeft: () => pauseNav(-1, 0), ArrowRight: () => pauseNav(1, 0),
-  KeyW: () => pauseNav(0, -1), KeyS: () => pauseNav(0, 1), KeyA: () => pauseNav(-1, 0), KeyD: () => pauseNav(1, 0), // WASD like the ship terminal
-  Enter: () => { const f = document.activeElement; if (f && f.matches('#pauseTerm .t-body [data-nav]')) f.click(); else pauseNav(0, 1); },
-};
-/* pause keys (Esc itself resumes through 11-main): never while a dialog is open or a text field has focus */
-addEventListener('keydown', e => {
-  if (G.state !== 'pause' || !$('pauseTerm') || e.code === 'Escape' || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-  const t = e.target, k = e.code;
-  if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox'))) return;
-  if (t && t.type === 'range' && (k === 'ArrowLeft' || k === 'ArrowRight')) return; // the slider steps itself
-  if ((k === 'Enter' || k === 'Space') && t && /^(BUTTON|SUMMARY|INPUT|A)$/.test(t.tagName)) return; // the browser presses it
-  if (!PAUSE_KEYS[k] || e.repeat && !/^(Arrow|Key[WASD]$)/.test(k)) return;
-  e.preventDefault(); PAUSE_KEYS[k]();
-});
-/* a column that scrolls fades out at its foot while more is below (short windows) */
-function pauseFade(root) {
-  for (const s of root.querySelectorAll('.t-scroll')) {
-    const f = () => s.classList.toggle('more', s.scrollTop + s.clientHeight < s.scrollHeight - 4);
-    s.onscroll = f; f();
+function bindVol() {
+  for (const el of document.querySelectorAll('[data-vol]')) {
+    el.oninput = () => { SAVE[el.dataset.vol] = el.value / 100; el.nextElementSibling.textContent = el.value + '%'; AU.applyVol(); };
+    el.onchange = () => { saveGame(); AU.init(); AU.play(el.dataset.vol === 'musVol' ? 'beep' : 'shot'); };
   }
 }
-addEventListener('resize', () => { if (G.state === 'pause' && $('pauseTerm')) pauseFade($('pauseTerm')); });
-function pauseGame() {
-  if (G.state !== 'play') return;
-  // A decided result must settle even if focus changes during the outro.
-  if (G.result && !G.tut && !G.range) return endMission();
-  if (G.arcade?.duo) Wing.clearHost();
-  G.state = 'pause'; input.active = false; clearKeys(); closeMenu();
-  MTIP.hide();
-  const s = $('screen'); s.className = 'pz-bg'; s.innerHTML = pauseHtml(); s.scrollTop = 0;
-  MTIP.prepare();
-  const root = $('pauseTerm');
-  for (const el of root.querySelectorAll('.seg button, .vol input, summary')) el.setAttribute('data-nav', '');
-  root.onclick = e => { const t = e.target.closest('[data-pk]'); if (t) { AU.init(); PAUSE_KEYS[t.dataset.pk](); } };
-  GUIDE.bind();
-  $('resumeBtn').onclick = resumeGame;
-  $('settingsBtn').onclick = () => openSettings();
-  pauseFade(root);
-  if (G.range) {
-    $('restartMis').onclick = () => startRange(G.range.lane);
-    $('quitBtn').onclick = leaveRange;
-    return;
-  }
-  // restarting and abandoning need a second click within 3 s; after 2 minutes they count as a loss (quitCounts)
-  const arm = (b, idle, sure) => {
-    if (b.armT) { clearTimeout(b.armT); b.armT = 0; return true; }
-    const lab = b.querySelector('b');
-    b.armT = setTimeout(() => { b.armT = 0; lab.textContent = idle; b.classList.remove('armed'); b.querySelector('small')?.remove(); }, 3000);
-    lab.textContent = sure; b.classList.add('armed');
-    if (quitCounts()) b.insertAdjacentHTML('beforeend', '<small>Counts as a loss</small>');
-    AU.play('err'); return false;
-  };
-  $('restartMis').onclick = e => {
-    AU.init(); if (!arm(e.currentTarget, 'Restart mission', 'Confirm restart')) return;
-    if (G.arcade) return Arcade.restart(); quitPenalty(); eliteNext = !!G.elite; G.state = 'menu'; deploy(); // same planet, fresh drop, same loadout
-  };
-  $('quitBtn').onclick = e => {
-    AU.init(); if (!arm(e.currentTarget, 'Abandon mission', 'Confirm abandon')) return;
-    if (G.arcade) return Arcade.exit(); quitPenalty();
-    G.state = 'menu'; startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart();
-  };
-}
-pauseGame.refresh = () => { G.state = 'play'; pauseGame(); };
-function resumeGame() { hideScreen(); G.state = 'play'; input.active = true; AU.init(); aqReset(false); }
 /* results: showResult lives in 10g-results.js */
 /* ---------- war-table artwork (Dec 2026): metallic primary renders, armour plates, ship blueprints ---------- */
 /* shared gradients for the weapon renders; ids are prefixed wa- and identical in every copy */

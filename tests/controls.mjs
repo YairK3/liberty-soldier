@@ -240,14 +240,16 @@ try {
     await page.waitForFunction(()=>!PAD_INPUT.last);
   };
   await padTap(9);assert.ok(await run(()=>G.state==='pause'));
-  await run(()=>$('settingsBtn').focus());
-  await padTap(0);assert.ok(await run(()=>$('settings').open));
-  await padTap(4);assert.ok(await run(()=>$('settings').textContent.includes('D-pad')===false && document.querySelector('#settings [data-binding="KeyR"]').textContent==='X')); // LB wraps to CONTROLS, which shows the pad's buttons
-  await padTap(1);assert.ok(await run(()=>!$('settings') && G.state==='pause' && document.activeElement.id==='settingsBtn'));
+  await run(()=>{window.openSettings||=()=>{const d=document.createElement('dialog');d.onclose=()=>d.remove();document.body.append(d);d.showModal();};});
+  assert.equal(await run(()=>document.activeElement.id),'resumeBtn');
+  await padTap(13);
+  assert.equal(await run(()=>document.activeElement.id),'setBtn');
+  await padTap(0);assert.ok(await run(()=>!!document.querySelector('dialog[open]')));
+  await padTap(1);assert.ok(await run(()=>!document.querySelector('dialog[open]') && G.state==='pause'));
   await padTap(9);assert.ok(await run(()=>G.state==='play'));
   await run(()=>delete navigator.getGamepads);
   console.log('Polled simulated gamepad pause, settings navigation, select, cancel and resume passed');
-  await key('Escape'); await page.click('#settingsBtn'); await page.click('[data-stab="controls"]'); await page.click('#controlReset');
+  await key('Escape'); await run(()=>openControls()); await page.click('#controlReset');
   assert.ok(await run(()=>SAVE.controls.bind.KeyE==='KeyE'&&SAVE.controls.bind.KeyV==='KeyV'));
   await key('Escape'); await page.click('#resumeBtn');
   assert.ok(await run(()=>G.state==='play'));

@@ -8,8 +8,4 @@ const goalTabs = (t, l) => l, goalLook = () => {}, goalMod = () => null, goalCos
 const prepSeenInit = () => {}, prepReadyHtml = () => '', prepReadySync = () => {}, prepSaw = () => {}, prepOrder = l => l, prepCardExtra = () => '', prepPinHtml = () => '', prepLifts = () => [], prepLabel = k => k;
 Object.assign(TERM, { foot() {}, fit() {}, compare: false, setCompare() {}, catTabs: () => '', catBar: () => '', catId: null });
 TERM.st.cats = {};
-/* names of the removed briefing (10-hud), tooltips, campaign dialogs and operation cards that older screen code still calls */
-const MTIP = { prepare() {}, hide() {} };
-function bindLoadout() { TERM.chrome(); const b = $('playBtn'); if (b) b.disabled = !SAVE.loadout.length; }
-const bindSetup = () => {}, legacyBriefParts = () => ({ loadout: '' }), showPrimaryPreview = () => {}, shipBpHtml = () => '';
-const frontLastHtml = () => '', frontGain = () => '', opResHtml = () => '';
+const pauseFade = () => {}; // faded long pause / result columns; 10g-results still calls it

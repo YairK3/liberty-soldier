@@ -130,43 +130,34 @@ function kitReload(id, d) {
 
 /* G16 / G27. These lanes borrow the combat simulation, without a campaign
    tick. A new world on each reset also discards spent pods and sticky effects. */
-const RANGE_LESSONS = [
-  'Target range', 'Slip past a patrol', 'Silent takedown', 'Stop the call', 'Break contact',
-  'Find the weak point', 'Seal a nest', 'Use a cache', 'Recover samples', 'Terminal code', 'Board the Heron', 'Live group'
-];
-function rangeHint(r) {
-  const key = controlLabel;
+const RANGE_LESSONS = ['Targets', 'Sneak', 'Takedown', 'Stop the call', 'Escape', 'Weak point', 'Seal a nest', 'Cache', 'Samples', 'Uplink', 'Extraction', 'Live fight'];
+function rangeHint(r) { // the keys and the goal in a few words; '' when the drill shows it by itself
+  const key = k => '[' + controlLabel(k) + ']', code = c => key('Space') + ' ' + c.split('').map(d => ARW[d]).join(' ');
   if (r.trial) {
     const c = CALLIN_BY_ID[r.trial];
-    if (CM.ready === c) return 'Aim with the reticle, press ' + key('Mouse0') + ' to deploy or cancel with ' + key('Escape') + '.';
-    if (r.deployed && c.kind === 'pod' && (G.beacons.some(b => b.c === c) || G.pods.some(p => p.source === c && !p.landed)))
-      return 'Pod inbound. Stay outside the orange landing ring.';
-    if (r.deployed && (c.uses || EMP_DEF[c.pod]?.seat)) return 'Move next to the deployed unit and use ' + key('KeyE') + ' to board or exit. Reset to repeat.';
-    if (r.deployed) return 'Reset to restore practice charges or try another code.';
-    return c.name + ' · ' + (SAVE.acc.sticky ? 'Tap ' : 'Hold ') + key('Space') + ' and enter ' + c.code.split('').map(d => ARW[d]).join(' ');
+    if (CM.ready === c) return key('Mouse0') + ' throw';
+    if (!r.deployed) return code(c.code);
+    return (c.uses || EMP_DEF[c.pod]?.seat) && !G.beacons.some(b => b.c === c) && !G.pods.some(p => p.source === c && !p.landed) ? key('KeyE') + ' board' : '';
   }
   switch (r.lane) {
-    case 0: return 'Compare hits and armour. Choose a weapon or rehearse a stratagem code.';
-    case 1: return 'Sneak with ' + key('AltLeft') + '. Move right to the circle, above their cones. Stay quiet.';
-    case 2: return 'Approach from behind using ' + key('AltLeft') + '. Face the guard, then press ' + key('KeyV') + ' before it spots you.';
-    case 3: return r.alerted ? 'Shoot the orange caller before the signal finishes.' : 'Watch the guard. It will start calling in a moment.';
-    case 4: return 'Throw a loaned smoke at your feet with ' + key('KeyG') + '. Move left and stay unseen for six seconds.';
-    case 5: return 'The Brute faces you. Circle to its glowing back and land a direct hit there.';
-    case 6: return 'Aim at the open hole and press ' + key('KeyG') + ' to throw a frag. Keep clear of the blast.';
-    case 7: return 'Stand by the crate and press ' + key('KeyE') + ' for a refill.';
-    case 8: return 'Walk over the marked sample case. Recovered samples travel with you until extraction.';
-    case 9: return 'Stand in the blue ring and press ' + key('KeyE') + '. Match the arrows, then stay inside to upload.';
-    case 10: return G.shuttle ? 'Stand on the ramp left of the shuttle for one second.' :
-      'At the pad console, ' + (SAVE.acc.sticky ? 'tap ' : 'hold ') + key('Space') + ' and enter ↑ ← ↓ → ↑. A mission takes 60 s. Here the shuttle is ready.';
-    case 11: return 'Use your equipped stratagems with ' + key('Space') + '. Reset for another group, full ammo and fresh charges.';
+    case 1: return key('AltLeft') + ' sneak to the circle';
+    case 2: return key('AltLeft') + ' sneak behind it, ' + key('KeyV') + ' strike';
+    case 3: return r.alerted ? 'Shoot the caller' : 'Wait for the call';
+    case 4: return key('KeyG') + ' smoke, then run left';
+    case 5: return 'Shoot its glowing back';
+    case 6: return key('KeyG') + ' into the hole';
+    case 7: return key('KeyE') + ' at the crate';
+    case 8: return 'Walk over the samples';
+    case 9: return key('KeyE') + ' in the ring, enter the arrows, stay';
+    case 10: return G.shuttle ? 'Stand on the ramp' : 'At the console: ' + code('ULDRU');
   }
+  return '';
 }
 function rangeGive(r) {
   const p = G.player, id = r.weapon;
   if (r.lane !== 0 && r.lane !== 11) return;
   const slot = PRIMARIES.includes(id) ? 0 : SIDEARMS.includes(id) ? 2 : 1;
   const w = makeWeapon(id);
-  if (!r.fitted && !slot) { w.def = WEAPONS[id]; w.ammo = w.def.mag; w.mags = w.def.mags; }
   p.weapons[slot] = w;
   p.cur = slot; p.lastMain = slot === 2 ? 0 : slot; p.fireT = p.reloadT = p.burstN = 0;
 }
@@ -178,20 +169,16 @@ function rangeBox(r) {
   const kit = r.lane === 0 || r.lane === 11;
   const trials = CALLINS.filter(c => !c.bonus && c.kind !== 'extract' && isUnlocked(c.id)).map(c => [c.id, c.name]);
   const guns = Object.keys(WEAPONS).filter(id => isUnlocked(id)).map(id => [id, WEAPONS[id].short]);
-  panel.innerHTML = '<div class="range-label">TRAINING &nbsp; / &nbsp; No campaign rewards</div><div class="range-options">' +
-    select('rangeLane', 'Drill', RANGE_LESSONS.map((v, i) => [i, i && i <= 10 ? i + ' · ' + v : v]), r.lane) +
-    (kit ? select('rangeGun', 'Practice weapon', guns, r.weapon) +
-      select('rangeCode', 'Practice stratagem', [['','Try a code'], ...trials], r.trial) +
-      (PRIMARIES.includes(r.weapon) && attEquipped(r.weapon).length ? '<button id="rangeFit" title="Compare against the unmodified primary">' + (r.fitted ? 'Fitted ✓' : 'Stock') + '</button>' : '') :
-      '<button id="rangeNext">' + (r.lane === 10 ? 'Finish' : 'Skip') + '</button>') +
-    '<button id="rangeReset">Reset</button><button id="rangeExit">Briefing</button></div>' +
-    '<div id="rangeHint" role="status"></div>';
+  const icon = (id, label, d) => '<button id="' + id + '" class="ri" aria-label="' + label + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + d + '"/></svg></button>';
+  panel.innerHTML = '<div class="range-options">' + select('rangeLane', 'Drill', RANGE_LESSONS.map((v, i) => [i, v]), r.lane) +
+    (kit ? select('rangeGun', 'Weapon', guns, r.weapon) + select('rangeCode', 'Stratagem', [['', 'Stratagem'], ...trials], r.trial) :
+      '<button id="rangeNext">' + (r.lane === 10 ? 'Done' : 'Next') + '</button>') +
+    icon('rangeReset', 'Reset', 'M15.5 6A7 7 0 1 0 17 10M16 2v4.5h-4.5') + icon('rangeExit', 'Leave', 'M4 4l12 12M16 4L4 16') + '</div><div id="rangeHint" role="status"></div>';
   if (!panel.isConnected) $('hud').appendChild(panel);
   $('rangeLane').onchange = e => startRange(+e.target.value);
   if (kit) {
     $('rangeGun').onchange = e => { r.weapon = e.target.value; r.trial = ''; startRange(r.lane); };
     $('rangeCode').onchange = e => { r.trial = e.target.value; startRange(r.lane); };
-    if ($('rangeFit')) $('rangeFit').onclick = () => { r.fitted = !r.fitted; startRange(r.lane); };
   } else $('rangeNext').onclick = () => r.lane === 10 ? leaveRange() : startRange(r.lane + 1);
   $('rangeReset').onclick = () => startRange(r.lane);
   $('rangeExit').onclick = leaveRange;
@@ -201,14 +188,13 @@ function rangeBox(r) {
 function rangeStatus() {
   const r = G.range;
   if (!r || !$('rangeHint')) return;
-  const s = r.ended ? (r.win ? '✓ ' : 'Retry · ') + r.ended : rangeHint(r);
+  const s = r.ended || rangeHint(r);
   if (r.lastText === s) return;
   r.lastText = s;
   $('rangeHint').textContent = s;
   $('rangeBox').dataset.status = r.win ? 'pass' : r.ended ? 'retry' : '';
-  if ($('rangeNext') && r.win) $('rangeNext').textContent = r.lane === 10 ? 'Finish' : 'Next drill';
 }
-function rangeEnd(pass, reason) {
+function rangeEnd(pass, reason = '✓') { // a failed drill says why in a word or two
   const r = G.range; if (!r || r.ended) return;
   r.ended = reason; r.win = pass;
   for (const a of G.aliens) { a.rangeDummy = true; a.calling = 0; }
@@ -219,7 +205,7 @@ function startRange(lane) {
   if (!RANGE_LESSONS[lane] || !G.range && G.state !== 'menu') return;
   const prev = G.range;
   const r = G.range = { lane, campaign: prev?.campaign || JSON.parse(JSON.stringify(SAVE)), daily: prev ? prev.daily : G.daily, weapon: prev?.weapon || primaryId(),
-    fitted: prev?.fitted ?? true, trial: prev?.lane === lane ? prev.trial : '', targets: [], nade: lane === 4 ? 'smokecan' : lane === 6 ? 'frag' : null };
+    trial: prev?.lane === lane ? prev.trial : '', targets: [], nade: lane === 4 ? 'smokecan' : lane === 6 ? 'frag' : null };
   G.daily = false;
   AU.init(); hideScreen(); clearKeys(); HUD.reset();
   const faction = window.__faction;
@@ -229,20 +215,20 @@ function startRange(lane) {
   G.intro = null; G.started = true; G.state = 'play'; input.active = true;
   G.aliens.length = G.patrols.length = 0;
   Object.assign(w, { name: 'Proving ground', hour: 12, weather: null, blackbox: null, tower: null,
-    optional: null, props: [], rocks: [], pools: [], maws: [], pois: [], caches: [], samples: [], terminals: [], nests: [] });
+    optional: null, sites: [], props: [], rocks: [], pools: [], maws: [], pois: [], caches: [], samples: [], terminals: [], nests: [] });
   for (const cell of w.grid) cell.length = 0;
   envStart(); G.hz = null; G.zoom = 1; SCALE = BASE_SCALE;
   Object.assign(p, { x, y, dropT: 0, ang: 0 });
   G.cam.x = x; G.cam.y = y; G.stat = { fire: 0, gas: 0, bile: 0, stim: 0 };
   $('hud').classList.remove('hidden','noMap');
   $('hud').classList.add('in-range');
-  const target = (type, dx, dy, ang, label) => {
-    const a = spawnAlien(type, x + dx, y + dy, !!label);
-    Object.assign(a, { ang, emerge: 0, rangeDummy: !!label, rangeName: label,
+  const target = (type, dx, dy, ang, dummy) => {
+    const a = spawnAlien(type, x + dx, y + dy, !!dummy);
+    Object.assign(a, { ang, emerge: 0, rangeDummy: !!dummy,
       wanderT: 1e5, lookT: 1e5, homeX: a.x, homeY: a.y });
     r.targets.push(a); return a;
   };
-  const mark = (dx, dy, label) => { r.mark = { x: x + dx, y: y + dy, label }; };
+  const mark = (dx, dy) => { r.mark = { x: x + dx, y: y + dy }; };
   rangeGive(r);
   if (r.trial) {
     const demo = CALLIN_BY_ID[r.trial];
@@ -250,15 +236,15 @@ function startRange(lane) {
   }
   switch (lane) {
     case 0:
-      target('spitter', 185, -115, Math.PI, 'Unarmoured');
-      target('brute', 225, 0, Math.PI, 'Front');
-      target('brute', 185, 128, 0, 'Rear');
+      target('spitter', 185, -115, Math.PI, true);
+      target('brute', 225, 0, Math.PI, true);
+      target('brute', 185, 128, 0, true);
       break;
     case 1: {
       const patrol = { wx: x - 85, wy: y + 225, members: [target('skitter', 185, 225, Math.PI), target('skitter', 233, 225, Math.PI)] };
       G.patrols.push(patrol);
       patrol.members.forEach((a, i) => Object.assign(a, { patrol, offX: 48 * i, offY: 0 }));
-      mark(300, 0, 'Bypass'); break;
+      mark(300, 0); break;
     }
     case 2: target('skitter', 132, 0, 0); break;
     case 3: {
@@ -270,22 +256,22 @@ function startRange(lane) {
     }
     case 5:
       p.weapons[0] = makeWeapon('rifle');
-      target('brute', 132, 0, Math.PI, 'Flank me'); break;
+      target('brute', 132, 0, Math.PI, true); break;
     case 6:
       nest.holes = [nest.holes[0]]; nest.stalks = [];
       for (const pt of [nest, nest.holes[0]]) { pt.x = x + 190; pt.y = y; }
-      w.nests.push(nest); mark(190, 0, 'Open hole'); break;
+      w.nests.push(nest); mark(190, 0); break;
     case 7:
       w.caches.push({ x: x + 150, y, open: false, rot: 0 });
-      p.stims = 0; p.weapons[0].mags = 0; mark(150, 0, 'Cache'); break;
+      p.stims = 0; p.weapons[0].mags = 0; mark(150, 0); break;
     case 8:
-      G.sampleDrops.push({ x: x + 175, y, c: 2, r: 1 }); mark(175, 0, 'Samples'); break;
+      G.sampleDrops.push({ x: x + 175, y, c: 2, r: 1 }); mark(175, 0); break;
     case 9:
       w.terminals.push({ x: x + 182, y, r: 85, progress: 0, active: false, done: false, label: 'A', code: 'URLD', unlocked: false });
       break;
     case 10:
       G.phase = 'exfil'; Object.assign(w.extract, { x: x + 45, y, term: { x: x + 157, y: y + 14 } });
-      mark(157, 14, 'Pad terminal'); break;
+      mark(157, 14); break;
     case 11:
       for (let i = 0; i < 6; i++) {
         const a = target(i === 5 ? 'brute' : 'skitter', 285 + i * 42, (i % 3 - 1) * 70, Math.PI);
@@ -298,13 +284,13 @@ function rangeBoarding() {
   if (G.range.lane !== 10) return;
   const e = G.world.extract;
   G.shuttle = { x: e.x, y: e.y, t: 0, h: 0, ramp: 0, state: 'wait', board: 0 };
-  G.range.mark = { x: e.x - 79, y: e.y, label: 'Ramp' };
+  G.range.mark = { x: e.x - 79, y: e.y };
 }
 function rangeTick(dt) {
   const r = G.range, w = G.world, p = G.player, a = r.targets[0];
   G.time += dt; updateEnv(dt); expireMessages(dt);
   if (Math.hypot(p.x - 1800, p.y - 1800) > 720 && !p.car && !p.mech && !p.emp) {
-    p.x = p.y = 1800; p.vx = p.vy = 0; msg('Back on the range');
+    p.x = p.y = 1800; p.vx = p.vy = 0;
   }
   if (r.ended) return;
   switch (r.lane) {
@@ -312,49 +298,49 @@ function rangeTick(dt) {
       // Keep the patrol in view while a new player reads the hint.
       if (a.x < 1730) a.patrol.wx = 1985;
       if (a.x > 1970) a.patrol.wx = 1715;
-      if (G.detected || G.kills || G.shots) rangeEnd(false, 'The patrol noticed you. Stay above its route and avoid firing.');
+      if (G.detected || G.kills || G.shots) rangeEnd(false, 'Seen');
       else if (d2(p.x, p.y, r.mark.x, r.mark.y) < 30 ** 2 && p.x > r.targets[1].x)
-        rangeEnd(true, 'Patrol bypassed. Their cones are shorter behind them.');
+        rangeEnd(true);
       break;
     case 2:
-      if (G.takedowns > 0) rangeEnd(true, 'Clean takedown. Nearby witnesses can still investigate.');
-      else if (G.detected || a.hp <= 0) rangeEnd(false, 'Keep behind the guard. Use melee before it detects you.');
+      if (G.takedowns > 0) rangeEnd(true);
+      else if (G.detected || a.hp <= 0) rangeEnd(false, 'Seen');
       break;
     case 3:
       if (!r.alerted && G.time >= 1.8 && a.hp > 0) { r.alerted = true; a.rangeDummy = false; spotted(a); }
-      if (G.interruptions) rangeEnd(true, 'Call stopped. No reinforcements arrived.');
-      else if (G.calls.used) rangeEnd(false, 'The signal went out. Fire as soon as the warning appears.');
-      else if (a.hp <= 0 && !G.calls.caller) rangeEnd(false, 'Wait for the orange warning before firing.');
+      if (G.interruptions) rangeEnd(true);
+      else if (G.calls.used) rangeEnd(false, 'Too late');
+      else if (a.hp <= 0 && !G.calls.caller) rangeEnd(false, 'Too early');
       break;
     case 4:
-      if (a.hp <= 0) rangeEnd(false, 'Leave the pursuer alive this time.');
-      else if (!a.aggro) rangeEnd(true, 'Contact broken. A patrol will return to its route.'); break;
+      if (a.hp <= 0) rangeEnd(false, 'Don’t kill it');
+      else if (!a.aggro) rangeEnd(true); break;
     case 5:
-      if (r.weak) rangeEnd(true, 'A rear hit bypassed the plate and dealt bonus damage.');
-      else if (a.hp <= 0) rangeEnd(false, 'Try a direct shot from the glowing side.'); break;
+      if (r.weak) rangeEnd(true);
+      else if (a.hp <= 0) rangeEnd(false, 'Not in the back'); break;
     case 6:
-      if (w.nests[0].dead) rangeEnd(true, 'Nest sealed. Close every hole on a real drop.');
-      else if (!p.nades && !G.nades.length) rangeEnd(false, 'Aim directly at the orange opening.'); break;
+      if (w.nests[0].dead) rangeEnd(true);
+      else if (!p.nades && !G.nades.length) rangeEnd(false, 'Missed'); break;
     case 7:
-      if (w.caches[0].open) rangeEnd(true, 'Cache opened. Supply drops also refill missing items.'); break;
+      if (w.caches[0].open) rangeEnd(true); break;
     case 8:
       recoverSampleDrops(p);
-      if (!G.sampleDrops.length) rangeEnd(true, 'Recovered. In a campaign, board to bank the full amount.'); break;
+      if (!G.sampleDrops.length) rangeEnd(true); break;
     case 9: {
       const t = w.terminals[0]; t.inside = d2(p.x, p.y, t.x, t.y) < t.r ** 2;
       if (!t.inside) G.termPanel = null;
       if (t.unlocked && t.inside) { t.active = true; t.progress = Math.min(1, t.progress + dt / 3); }
-      if (t.progress === 1) { t.done = true; rangeEnd(true, 'Upload complete. Real uplinks take longer and draw nearby guards.'); }
+      if (t.progress === 1) { t.done = true; rangeEnd(true); }
       break;
     }
     case 10:
       if (G.shuttle) {
         updateHeron(dt);
-        if (G.result === 'win') { G.result = null; G.overT = -1; rangeEnd(true, 'Boarded. You are ready for deployment.'); }
+        if (G.result === 'win') { G.result = null; G.overT = -1; rangeEnd(true); }
       }
       break;
     case 11:
-      if (r.targets.every(t => t.hp <= 0)) rangeEnd(true, 'Group cleared. Reset to try another loadout.');
+      if (r.targets.every(t => t.hp <= 0)) rangeEnd(true);
   }
 }
 function leaveRange() {
@@ -364,32 +350,21 @@ function leaveRange() {
   $('rangeBox')?.remove(); $('hud').classList.remove('in-range'); $('hud').classList.add('hidden');
   startMission(missionLevel()); showStart();
 }
-function drawRange(r) {
-  ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold ' + clamp(14 / SCALE, 12, 20) + 'px "Barlow Condensed",sans-serif';
-  const label = (x, y, text, color) => {
-    const width = ctx.measureText(text).width + 16;
-    ctx.fillStyle = '#101722df'; ctx.fillRect(x - width / 2, y - 16, width, 23);
-    ctx.fillStyle = color; ctx.fillText(text, x, y);
-  };
+function drawRange(r) { // where to go, and the damage dealt to each target
+  ctx.save();
   if (r.mark && !r.ended) {
-    const { x, y, label: name } = r.mark;
     ctx.lineWidth = 2; ctx.strokeStyle = '#ffdf69'; ctx.setLineDash([8, 5]);
-    ctx.beginPath(); ctx.arc(x, y, 30, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    label(x, y - 45, name, '#ffdf69');
+    ctx.beginPath(); ctx.arc(r.mark.x, r.mark.y, 30, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   }
-  for (const a of r.targets) if (a.rangeName) {
-    const hp = Math.ceil(Math.max(0, a.hp));
-    const armour = armorFrom(a, G.player.x, G.player.y);
-    const hit = a.type !== 'brute' ? a.rangeName : (armour === 3 ? 'Front' : armour === 0 ? 'Rear' : 'Flank') + ' · ' + armour;
-    label(a.x, a.y - a.r - 21, hit + ' · ' + hp + ' HP', hp ? '#ffffff' : '#92e6ae');
-    const damage = Math.round(a.max - Math.max(0, a.hp));
-    if (damage) label(a.x, a.y + a.r + 20, '−' + damage + ' HP', '#ffd23c');
+  if (!r.lane) {
+    ctx.textAlign = 'center'; ctx.font = 'bold ' + clamp(20 / SCALE, 14, 26) + 'px "Barlow Condensed",sans-serif'; ctx.fillStyle = '#ffd23c';
+    for (const a of r.targets) { const damage = Math.round(a.max - Math.max(0, a.hp)); if (damage) ctx.fillText(damage, a.x, a.y - a.r - 21); }
   }
   ctx.restore();
 }
 OPS_ACTIONS.push(
-  { id: 'range', title: 'Training range', caption: () => 'Try unlocked equipment on targets or a live group.', icon: 'range', run: () => startRange(0) },
-  { id: 'lessons', title: 'Field drills', caption: () => 'Ten short drills from stealth to boarding. Skip or retry any step.', icon: 'lessons', run: () => startRange(1) }
+  { id: 'range', title: 'Training range', icon: 'range', run: () => startRange(0) },
+  { id: 'lessons', title: 'Field drills', icon: 'lessons', run: () => startRange(1) }
 );
 
 function tutorialObjectives(w) {
