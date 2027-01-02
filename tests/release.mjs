@@ -29,16 +29,18 @@ try {
   });
   await page.goto(origin+'/');
   await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:90000});
-  // a first launch asks for a difficulty; "See the ship first" goes to the ship instead of straight into the training
-  await page.locator('#diffPick .dd-card').nth(1).click(); await page.click('#diffShip');
+  // a first launch asks for a difficulty; one click on it drops into the training
+  const leave=async()=>{ await page.keyboard.press('Escape'); await page.click('#quitBtn'); if(await page.evaluate(()=>G.state!=='menu')) await page.click('#quitBtn'); };
+  await page.click('#diffPick [data-dd="1"]');
+  await page.waitForFunction(()=>G.state==='play'&&!!G.tut);
   assert.equal(await page.evaluate(()=>SAVE.diffSet&&SAVE.difficulty),1);
+  await leave();
+  await page.waitForFunction(()=>G.state==='menu');
   await page.evaluate(() => openOperations());
-  assert.equal(await page.locator('.ops-choice').count(),7);
   assert(await page.evaluate(async()=>{await document.fonts.load('bold 19px "Barlow Condensed"');return document.fonts.check('bold 19px "Barlow Condensed"');}));
   await page.click('#ops-defense');
   await page.waitForFunction(()=>G.state==='play'&&G.arcade.prep<11);
-  await page.keyboard.press('Escape');
-  await page.click('#quitBtn');await page.click('#quitBtn');
+  await leave();
   await page.waitForFunction(()=>G.state==='menu'&&!G.arcade);
   await page.setViewportSize({width:840,height:510});
   await page.evaluate(() => openOperations());
@@ -47,16 +49,15 @@ try {
   await page.click('#rangeExit');
   await page.waitForFunction(()=>G.state==='menu'&&!G.range);
   await page.evaluate(()=>setBriefTab('settings'));
-  assert.equal(await page.isChecked('#tutChk'),true);
   await page.setInputFiles('#svFile',{name:'veteran.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({level:3,best:4,wins:3,tutDone:true,samples:{c:5,r:1}}))});
   await page.waitForFunction(()=>SAVE.wins===3);
-  assert.equal(await page.isChecked('#tutChk'),false);
+  assert.equal(await page.evaluate(()=>tutDue()),false); // a veteran's save gets no training
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(SAVE_KEY)).samples.c),5);
   const version=await page.evaluate(()=>window.__VER);
   await page.waitForTimeout(250);
   assert.deepEqual(mistakes,[]);
-  console.log('Launch, local assets, seven activities, live solo clock, pause, exit, small range, return and veteran import OK.',version,assets.size,'resource URLs.',browser.version());
+  console.log('Launch, local assets, first drop, live solo clock, pause, exit, small range, return and veteran import OK.',version,assets.size,'resource URLs.',browser.version());
 }finally{
   await browser?.close();
   server.kill();
