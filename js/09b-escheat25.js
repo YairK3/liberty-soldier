@@ -170,16 +170,11 @@ function e25Air(B, vis) { // smoke above everything, then the marks
   const p = G.player, px = p.dead ? null : w2sx(p.x), py = p.dead ? 0 : w2sy(p.y, groundZ(p.x, p.y) + 30); // puffs that would hide the soldier thin out
   for (const q of E25.SM) { const k = q.t / q.life, s = q.s * (0.5 + 1.3 * Math.sqrt(k)), x = w2sx(q.x), y = w2sy(q.y, q.h); if (x < -s * SCALE || x > VW + s * SCALE || y < -s * SCALE || y > VH + s * SCALE) continue;
     g.save(); v25Up(g, q.x, q.y, q.h); g.rotate(q.a + k * q.w); g.globalAlpha = q.al * Math.min(1, k * 7) * Math.pow(1 - k, 1.2) * (px == null ? 1 : lerp(0.12, 1, clamp((Math.hypot(x - px, y - py) / SCALE - s * 0.55) / (s * 0.5 + 20), 0, 1))); g.drawImage(smokeSprite(q.c, q.v % FX.smokeMask.length), -s, -s, s * 2, s * 2); g.restore(); }
-  g.globalAlpha = 1; if (!B.dead) e25Marks(B); return true;
+  g.globalAlpha = 1; if (!B.dead) e25WeakGlow(B); return true;
 }
-/* brackets on what is worth shooting right now: the chin gun, the legs that can still be broken, the open belly, the furnace core while you
+/* what is worth shooting right now: the chin gun, the legs that can still be broken, the open belly, the furnace core while you
    stand behind it (from the sides too once it overheats), and all of it while it is down on its knees */
-function e25Mark(x, y, z, r, w, col, a) {
-  const g = ctx; g.save(); v25Up(g, x, y, z); g.globalAlpha = a; g.lineCap = 'round';
-  for (let p = 0; p < 2; p++) { g.strokeStyle = p ? col : 'rgba(20,6,2,.75)'; g.lineWidth = p ? 2.6 : 5.4; g.beginPath(); for (let i = 0; i < 4; i++) { const a0 = w + i / 4 * TAU; g.moveTo(Math.cos(a0 - 0.42) * r, Math.sin(a0 - 0.42) * r); g.arc(0, 0, r, a0 - 0.42, a0 + 0.42); } g.stroke(); }
-  g.restore();
-}
-function e25Weak(B, out) { // what the marks show: [what, x, y, height above the ground, radius, strength 0..1, hot 0/1]
+function e25Weak(B, out) { // [what, x, y, height above the ground, radius, strength 0..1, hot 0/1]
   out.length = 0; if (!B.awake || B.dead) return out; const p = G.player, ca = Math.cos(B.ang), sa = Math.sin(B.ang), down = B.stag > 0 || B.kneel > 0;
   if (!B.gunDead) out.push(['gun', B.x + ca * 72, B.y + sa * 72, 24, 25, 0.85, 0]);
   for (let i = 0; i < 4; i++) if (B.legHp && B.legHp[i] > 0 && !(B.legBroke && B.legBroke[i])) { const L = B.legs[i]; out.push(['leg', L.x, L.y, 26, 20, down ? 1 : B.legs[i].flash > 0 ? 1 : 0.55, down ? 1 : 0]); }
@@ -189,8 +184,10 @@ function e25Weak(B, out) { // what the marks show: [what, x, y, height above the
   return out;
 }
 const E25WK = [];
-function e25Marks(B) {
-  const w = B.t * 0.7, pu = 1 + 0.06 * Math.sin(B.t * 6); for (const [k, x, y, z, r, a, hot] of e25Weak(B, E25WK)) e25Mark(x, y, groundZ(x, y) + z, r * pu, k === 'belly' ? -w : w, hot === 2 ? '#a8ecff' : hot ? '#ffe2a8' : '#ffb45a', a);
+function e25WeakGlow(B) { // the heat of those spots, faint on the gun and the legs, bright where a hit counts for more
+  const g = ctx, pu = 0.85 + 0.15 * Math.sin(B.t * 6); g.save(); g.globalCompositeOperation = 'lighter';
+  for (const [, x, y, z, r, a, hot] of e25Weak(B, E25WK)) { g.save(); v25Up(g, x, y, groundZ(x, y) + z); g.globalAlpha = a * (hot ? 0.5 * pu : 0.24); const q = r * 1.7; g.drawImage(lightSprite(hot === 2 ? '150,225,255' : '255,120,40'), -q, -q, q * 2, q * 2); g.restore(); }
+  g.restore();
 }
 function e25Lights(B, L, E) { // replaces the factory's lights in coloLights
   if (!e25Ready()) return false; const S = e25St(B), ca = Math.cos(S.a), sa = Math.sin(S.a), fk = 0.85 + 0.15 * Math.sin(G.t * 7.3), g = groundZ(B.x, B.y), pt = typeof lit25Light === 'function';
@@ -262,12 +259,11 @@ function e25BeamEnd(B) { const o = E25BE; o.x = B.beamX == null ? B.x + Math.cos
 function e25Beam(g, B, S) {
   const Sp = e25Sprites(), m = e25Pt(B, ...E25.MASK), mx = m.x, my = m.y, mz = m.z, g0 = groundZ(B.x, B.y), t = G.t, vis = clamp(Math.sin(S.a) * 3 + 1.2, 0, 1) * S.topA; // the mask looks away when it faces north
   const MY = d25Y(my, mz), n = LIT25.on ? 14 : 1;
-  if (S.btl > 0.01 && S.bon < 0.5) { // it draws breath: light gathers on the mask, sparks run in, a red thread shows where it is going to start
-    const k = S.btl, j = 0.85 + 0.15 * Math.sin(t * 53), e = e25BeamEnd(B); g.globalCompositeOperation = 'lighter'; e25Line(my + 20, mz, g0);
+  if (S.btl > 0.01 && S.bon < 0.5) { // it draws breath: light gathers on the mask, sparks run in
+    const k = S.btl, j = 0.85 + 0.15 * Math.sin(t * 53); g.globalCompositeOperation = 'lighter'; e25Line(my + 20, mz, g0);
     e25Halo(g, '255,80,30', mx, MY, 90 + 230 * k, 0.75 * k * vis * j); e25Halo(g, '255,190,110', mx, MY, 40 + 90 * k * k, k * vis * j); e25Halo(g, '255,250,235', mx, MY, 14 + 46 * k * k * k, k * vis);
     e25Strip(g, Sp.wht, mx - 250 * k, MY, mx + 250 * k, MY, 7 * k, 0.8 * k * k * vis, 1); // a flare across the slits
-    for (let i = 0; i < 18; i++) { const u = (t * (1.1 + (i % 5) * 0.17) + i * 0.377) % 1, a = i * 2.4 + Math.floor(t * 1.1 + i * 0.377), r = 260 * (1 - u) + 14, l = 46 * (1 - u) + 10, c = Math.cos(a), s = Math.sin(a) * 0.8; e25Strip(g, Sp.yel, mx + c * (r + l), MY + s * (r + l), mx + c * r, MY + s * r, 5, u * k * vis, 1); }
-    const f = t => e25Line(lerp(my, e.y, t), lerp(mz, e.z, t), g0); e25Strip(g, Sp.red, mx, MY, e.x, d25Y(e.y, e.z), 9, 0.65 * k * (0.6 + 0.4 * Math.sin(t * 30)), n, f); e25Line(e.y + 10, e.z, g0); e25Halo(g, '255,60,30', e.x, d25Y(e.y, e.z), 60 + 14 * Math.sin(t * 20), 0.8 * k, V25.KY); }
+    for (let i = 0; i < 18; i++) { const u = (t * (1.1 + (i % 5) * 0.17) + i * 0.377) % 1, a = i * 2.4 + Math.floor(t * 1.1 + i * 0.377), r = 260 * (1 - u) + 14, l = 46 * (1 - u) + 10, c = Math.cos(a), s = Math.sin(a) * 0.8; e25Strip(g, Sp.yel, mx + c * (r + l), MY + s * (r + l), mx + c * r, MY + s * r, 5, u * k * vis, 1); } }
   if (S.bon > 0.01) {
     const k = S.bon, e = e25BeamEnd(B), EY = d25Y(e.y, e.z), fl = 0.9 + 0.1 * Math.sin(t * 61) * Math.sin(t * 37), L = Math.hypot(e.x - mx, EY - MY); g.globalCompositeOperation = 'lighter';
     { const u = clamp(120 / (B.beamL || 600), 0, 0.9), gx = lerp(B.x, e.x, u), gy = lerp(B.y, e.y, u), f = q => e25Line(lerp(gy, e.y, q), 0, 0); e25Strip(g, Sp.red, gx, d25Y(gy, groundZ(gx, gy)), e.x, EY, 120 * V25.KY, 0.55 * k * fl, LIT25.on ? 6 : 1, f); e25Strip(g, Sp.org, gx, d25Y(gy, groundZ(gx, gy)), e.x, EY, 34 * V25.KY, 0.6 * k, LIT25.on ? 6 : 1, f); }
@@ -281,7 +277,6 @@ function e25Beam(g, B, S) {
     e25Line(e.y + 26, 0, 0); e25Halo(g, '255,90,30', e.x, EY, 330 * fl, 0.75 * k * (0.3 + 0.7 * bv), V25.KY); e25Halo(g, '255,190,110', e.x, EY - 10, 150 * fl, 0.95 * k * bv, 0.8); e25Halo(g, '255,250,238', e.x, EY - 6, 62, k * (0.4 + 0.6 * bv), 0.85);
     for (let q = 0; q < 2; q++) { const u = (t * 2.6 + q * 0.5) % 1; e25Halo(g, '255,120,50', e.x, EY, 60 + 190 * u, 0.5 * k * (1 - u), V25.KY); }
     const im = e25Fl(); g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 6; i++) { const a = i * 2.4 + Math.floor(t * 9 + i * 0.4), r = 16 + (i * 13) % 34, y = e.y + Math.sin(a) * r; e25Line(y + 20, 0, 0); e25Flame(g, im, e.x + Math.cos(a) * r, d25Y(y, e.z), (24 + (i * 7) % 18) * (0.55 + 0.45 * bv), i * 3.1, 0.9 * k * bv); }
-    if (bv < 0.8 && !G.player.dead) { const p = G.player, Y = d25Y(p.y, groundZ(p.x, p.y)); e25Line(p.y + 90, 0, 0); g.globalAlpha = (0.8 - bv) * 1.3; for (let i = 0; i < 2; i++) { g.strokeStyle = i ? '#fff4c8' : 'rgba(20,8,2,.8)'; g.lineWidth = i ? 2 : 5; g.beginPath(); g.ellipse(p.x, Y, 21, 21 * V25.KY, 0, 0, TAU); g.stroke(); } g.globalAlpha = 1; } // where he stands, through the glare
   }
 }
 /* a mortar shell: one arc from the chimney's mouth to the middle of its mark. u = share of the flight; shared result (x, y ground plan, z absolute) */

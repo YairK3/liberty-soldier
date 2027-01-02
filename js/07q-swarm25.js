@@ -252,26 +252,18 @@ function sw25Alien(g, a) {
   const ga0 = g.globalAlpha, sd = a.shield && typeof sw25Shield === 'function';
   if (a.stalk) { const want = stalkerSeen(a) ? 1 : 0.09; a.cl = a.cl == null ? want : a.cl + (want - a.cl) * 0.15; g.globalAlpha = ga0 * a.cl; }
   if (a.type === 'titan') g.globalAlpha = ga0 * v25Fade(a, a.x, a.y, a.r * 1.6, a.r * SWL25.types.titan.zmax); // see-through while the soldier stands behind it
-  if (a.type === 'burrower' && typeof sw25Breach === 'function' && sw25Breach(g, a)) { sw25Marks(g, a); return true; } // breaking out of the ground or digging in
+  if (a.type === 'burrower' && typeof sw25Breach === 'function' && sw25Breach(g, a)) return true; // breaking out of the ground or digging in
   if (sd) sw25Shield(g, a, true);
   if (a.type === 'titan' && a.state === 2 && Math.sin(a.beamA) < -0.3) sw25Beam(g, a);
   sw25Draw(g, a, bugJolt(a, a.r));
   if (sd) sw25Shield(g, a, false);
-  sw25Marks(g, a); g.globalAlpha = ga0; return true;
+  if (a.type === 'titan' && a.state === 2 && Math.sin(a.beamA) >= -0.3) sw25Beam(g, a);
+  g.globalAlpha = ga0; return true;
 }
 function sw25Beam(g, a) { // the bile beam runs from the maw down to the ground (drawn before the body when it points away from the camera)
   const T = sw25Rig(a.type), R = a.r, ca = Math.cos(a.beamA), sa = Math.sin(a.beamA), m = (T.mouth || 1.1) * R, bl = a.r + (a.beamL == null ? 380 : a.beamL), x0 = a.x + ca * m, yy = p25y(a.y + sa * m, (T.mouthZ != null ? T.mouthZ : 0.42) * R), x1 = a.x + ca * bl, y1 = p25y(a.y + sa * bl, 0);
   const go = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, yy); g.lineTo(x1, y1);
   g.strokeStyle = 'rgba(255,160,30,.3)'; g.lineWidth = 30 + Math.sin(G.t * 40) * 4; g.stroke(); g.strokeStyle = 'rgba(255,210,90,.8)'; g.lineWidth = 11; g.stroke(); g.strokeStyle = 'rgba(255,255,220,.9)'; g.lineWidth = 3; g.stroke(); g.globalCompositeOperation = go;
-}
-function sw25Marks(g, a) { // the marks of drawAlienMarks (07-art), standing over the projected body
-  const R = a.r, t = a.type, L = SWL25.types[a.boss ? cantorSkin(a) : t], y0 = p25y(a.y, 0), top = p25y(a.y, (L.zmax || 0.6) * R) - R * 0.95;
-  if (a.calling > 0) { bar(a.x, top - 14, 44, 1 - a.calling / a.callMax, '#ff9a3a'); g.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; g.font = '700 16px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('!', a.x, top - 18); }
-  if (a.stun > 0 && !blaDown(a)) { g.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(a.x, y0, R + 5, (R + 5) * P25.sp, 0, 0, TAU); g.stroke(); }
-  if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max && !a.boss) bar(a.x, top - 6, 44, a.hp / a.max, '#ff6b4a');
-  if (t === 'titan') { bar(a.x, top - 14, 140, a.hp / a.max, '#ffb21e'); g.fillStyle = '#ffb21e'; g.font = '700 13px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('BILE TITAN', a.x, top - 20);
-    if (a.state === 2 && Math.sin(a.beamA) >= -0.3) sw25Beam(g, a);
-  }
 }
 /* corpse d (decal kind 3; hook: first line of drawCorpse, so the slide of corpseKick is applied here): 16 yaws, its shadow is baked in */
 function sw25Corpse(g, d) {

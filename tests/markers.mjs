@@ -1,39 +1,39 @@
-// Every [E] prompt and name plate shows up in both views, markers stay off the HUD panels and glide. node tests/markers.mjs [out-dir for stills] [case,...]
+// The use keycap is over every thing E works on and over nothing else, in both views; markers stay off the HUD panels and glide. node tests/markers.mjs [out-dir for stills] [case,...] [view]
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { game } from './harness.mjs';
 const out = process.argv[2]; if (out) await mkdir(out, { recursive: true });
 const fx = await game({ freeze: true, seed: 47, viewport: { width: 1280, height: 720 }, init: `localStorage.setItem('hive_drop_v1', JSON.stringify({ level: 8, best: 14, diffSet: true, tutDone: true, difficulty: 1 })); localStorage.setItem('liberty.guide.seen', '1');` });
 await fx.page.close();
-// [mission: level or main objective, name, setup in the page, what must be on screen]
+// [mission: level or main objective, name, setup in the page, 1 = the key must be there, else it must not]
 const CASES = [
-  [1, 'uplink', () => { const t = G.world.terminals[0]; at(t.x + 10, t.y + 40); }, 'ACTIVATE UPLINK', 1],
-  [1, 'cache', () => { const c = G.world.caches[0]; at(c.x + 10, c.y + 26); }, 'OPEN CACHE', 1],
-  [1, 'pod', () => { const p = G.player; p.weapons[1] = makeWeapon('mg'); at(p.x, p.y); G.pods.push({ kind: 'weapon', weap: makeWeapon('gl'), x: p.x + 14, y: p.y + 10, fall: 0, landed: true, used: false, life: 0 }); }, 'SWAP', 1],
-  [1, 'gear', () => { const p = G.player; p.pack = makePack('jump'); at(p.x, p.y); G.pods.push({ kind: 'pack', pack: makePack('dog'), recovery: true, x: p.x + 14, y: p.y + 10, fall: 0, landed: true, used: false, life: 0 }); }, 'GUARD DOG|DOG', 1],
-  [1, 'walker', () => { const p = G.player; spawnWalker(p.x + 40, p.y); at(p.x, p.y); }, 'BOARD', 1],
-  [1, 'rover', () => { const p = G.player; spawnRover(p.x + 40, p.y); at(p.x, p.y); }, 'DRIVE', 1],
-  [1, 'gun', () => { const p = G.player; spawnEmplace('hmgnest', p.x + 40, p.y, 0); at(p.x, p.y); }, 'MAN IT', 1],
-  [8, 'mast', () => { const q = poi('mast'); at(q.x + 10, q.y + 50); }, 'POWER THE MAST', 1],
-  [8, 'vault', () => { const q = poi('vault'); G.poiScan = true; at(q.x, q.y + 74); }, 'ENTER THE CODE', 1],
-  [8, 'sealed', () => { const q = poi('vault'); G.poiScan = false; at(q.x, q.y + 74); }, 'USE EXPLOSIVES'],
-  [9, 'battery', () => { const q = poi('battery'); at(q.x, q.y + 90); }, 'GUN BATTERY 0/3'],
-  [8, 'fort', () => { const q = site('fort'); at(q.x, q.y + 34); }, 'OPEN THE CRATE', 1],
-  [8, 'mortar', () => { const q = site('mortar'); at(q.x, q.y + OUT_DEF.mortar.solid + 26); }, 'PLANT CHARGE', 1],
-  [8, 'watch', () => { const q = site('watch'); at(q.con.x, q.con.y + 14); }, 'HACK THE CONSOLE', 1],
-  ['wreck', 'wreck', () => { const q = poi('wreck'); at(q.x, q.y + 60); }, 'SEARCH THE WRECK', 1],
-  ['post', 'post', () => { const q = G.world.post; at(q.x, q.y + 24); }, 'PLANT LISTENING POST', 1],
-  ['cells', 'relay', () => { const g = G.world.gen; at(g.x, g.y + 90); }, 'WARDEN RELAY 0/3'],
-  ['cells', 'core', () => { const c = G.world.cells[0]; at(c.x + 150, c.y); }, 'WARDEN CORE'],
-  ['evac', 'shelter', () => { const c = G.world.evac.con; at(c.x, c.y + 26); }, 'OPEN THE SHELTER', 1],
-  ['demo', 'heart', () => { const h = G.world.heart; at(h.x, h.y + h.r + 150); }, 'BROOD HEART'],
-  ['demo', 'charge', () => { const p = G.player; at(p.x, p.y); chargeLand(p.x + 20, p.y); }, 'ARM THE CHARGE', 1],
-  ['erad', 'crate', () => { const k = G.world.camp.crate; at(k.x, k.y + 30); }, 'RESUPPLY|CAMP CRATE'],
-  ['sabotage', 'fuse', () => { const o = G.world.sabotage.nodes[1]; at(o.x, o.y + 40); }, 'UNSEEN', 1],
-  [1, 'pad', () => { __g.win(); const e = G.world.extract; at(e.term.x + 10, e.term.y + 30); }, 'CALL EXTRACTION'],
+  [1, 'uplink', () => { const t = G.world.terminals[0]; at(t.x + 10, t.y + 40); }, 1],
+  [1, 'cache', () => { const c = G.world.caches[0]; at(c.x + 10, c.y + 26); }, 1],
+  [1, 'pod', () => { const p = G.player; p.weapons[1] = makeWeapon('mg'); at(p.x, p.y); G.pods.push({ kind: 'weapon', weap: makeWeapon('gl'), x: p.x + 14, y: p.y + 10, fall: 0, landed: true, used: false, life: 0 }); }, 1],
+  [1, 'gear', () => { const p = G.player; p.pack = makePack('jump'); at(p.x, p.y); G.pods.push({ kind: 'pack', pack: makePack('dog'), recovery: true, x: p.x + 14, y: p.y + 10, fall: 0, landed: true, used: false, life: 0 }); }, 1],
+  [1, 'walker', () => { const p = G.player; spawnWalker(p.x + 40, p.y); at(p.x, p.y); }, 1],
+  [1, 'rover', () => { const p = G.player; spawnRover(p.x + 40, p.y); at(p.x, p.y); }, 1],
+  [1, 'gun', () => { const p = G.player; spawnEmplace('hmgnest', p.x + 40, p.y, 0); at(p.x, p.y); }, 1],
+  [8, 'mast', () => { const q = poi('mast'); at(q.x + 10, q.y + 50); }, 1],
+  [8, 'vault', () => { const q = poi('vault'); G.poiScan = true; at(q.x, q.y + 74); }, 1],
+  [8, 'sealed', () => { const q = poi('vault'); G.poiScan = false; at(q.x, q.y + 74); }],
+  [9, 'battery', () => { const q = poi('battery'); at(q.x, q.y + 90); }],
+  [8, 'fort', () => { const q = site('fort'); at(q.x, q.y + 34); }, 1],
+  [8, 'mortar', () => { const q = site('mortar'); at(q.x, q.y + OUT_DEF.mortar.solid + 26); }, 1],
+  [8, 'watch', () => { const q = site('watch'); at(q.con.x, q.con.y + 14); }, 1],
+  ['wreck', 'wreck', () => { const q = poi('wreck'); at(q.x, q.y + 60); }, 1],
+  ['post', 'post', () => { const q = G.world.post; at(q.x, q.y + 24); }, 1],
+  ['cells', 'relay', () => { const g = G.world.gen; at(g.x, g.y + 90); }],
+  ['cells', 'core', () => { const c = G.world.cells[0]; at(c.x + 150, c.y); }],
+  ['evac', 'shelter', () => { const c = G.world.evac.con; at(c.x, c.y + 26); }, 1],
+  ['demo', 'heart', () => { const h = G.world.heart; at(h.x, h.y + h.r + 150); }],
+  ['demo', 'charge', () => { const p = G.player; at(p.x, p.y); chargeLand(p.x + 20, p.y); }, 1],
+  ['erad', 'crate', () => { const k = G.world.camp.crate; at(k.x, k.y + 30); }, 1],
+  ['sabotage', 'fuse', () => { const o = G.world.sabotage.nodes[1]; at(o.x, o.y + 40); }, 1],
+  [1, 'pad', () => { __g.win(); const e = G.world.extract; at(e.term.x + 10, e.term.y + 30); }],
 ];
-const only = process.argv[3] && process.argv[3].split(','), bad = [];
-for (const view of ['25d', 'top']) {
+const only = process.argv[3] && process.argv[3] !== 'all' && process.argv[3].split(','), bad = [];
+for (const view of process.argv[4] ? [process.argv[4]] : ['25d', 'top']) {
   const page = await fx.open(view === '25d' ? '?view=25d&canvas2d' : '?canvas2d');
   await page.evaluate(() => {
     window.poi = k => G.world.pois.find(q => q.k === k); window.site = k => G.world.outposts.find(q => q.k === k);
@@ -43,7 +43,7 @@ for (const view of ['25d', 'top']) {
     window.shots = async n => { for (let i = 0; i < n; i++) { MRK.at = performance.now() - 40; updateHUD(1 / 60); draw(1 / 60); await new Promise(r => setTimeout(r, 30)); } };
   });
   let cur = null;
-  for (const [mission, name, fn, want, use] of CASES) {
+  for (const [mission, name, fn, use] of CASES) {
     if (only && !only.includes(name)) continue;
     if (mission !== cur) {
       cur = mission;
@@ -57,11 +57,11 @@ for (const view of ['25d', 'top']) {
     const r = await page.evaluate(async src => {
       try { (0, eval)('(' + src + ')')(); } catch (e) { return { err: e.message }; }
       settle(90); await shots(4); settle(4); await shots(10);
-      return { txt: WL.near.map(q => q.txt), panels: MRK.list.filter(t => t.mode === 1 && t.a > 0.9 && t !== MRK.prim && navCovered(t.px - t.R, t.py - t.R, t.px + t.R, t.py + t.R)).map(t => t.kind), prim: MRK.prim && MRK.prim.name };
+      return { key: WL.on, panels: MRK.list.filter(t => t.mode === 1 && t.a > 0.9 && t !== MRK.prim && navCovered(t.px - t.R, t.py - t.R, t.px + t.R, t.py + t.R)).map(t => t.kind), prim: MRK.prim && MRK.prim.name };
     }, fn.toString());
     if (out) await writeFile(out + '/' + view + '-' + name + '.jpg', await page.screenshot({ type: 'jpeg', quality: 80 }));
-    const hit = !r.err && r.txt.find(t => new RegExp(want).test(t) && (!use || t.includes('[')));
-    console.log(view, name, hit ? 'ok' : 'MISSING ' + JSON.stringify(r), r.prim || ''); if (!hit) bad.push(view + ' ' + name);
+    const hit = !r.err && r.key === !!use;
+    console.log(view, name, hit ? 'ok' : 'WRONG ' + JSON.stringify(r), r.prim || ''); if (!hit) bad.push(view + ' ' + name);
     if (r.panels && r.panels.length) { bad.push(view + ' ' + name + ': under a panel: ' + r.panels); console.log('  under a panel', r.panels); }
   }
   // walking a long curve: no marker may jump

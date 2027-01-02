@@ -90,16 +90,11 @@ const Arcade = (() => {
   }
   function draw() {
     const a=G.arcade;
-    if (a.prep>0) drawLink(G.world.extract,a.prep,a.duo);
+    if (a.prep>0&&a.duo) drawLink(G.world.extract,G.player,Wing.online()&&a.drone);
     if (a.duo && Wing.online()) Wing.drawDrone(a.drone);
   }
-  function drawLink(p,t,duo) {
-    ctx.save();
-    ctx.beginPath();ctx.arc(p.x,p.y,115,0,TAU);
-    ctx.strokeStyle='rgba(255,240,145,.5)';ctx.lineWidth=2;ctx.setLineDash([7,7]);ctx.stroke();
-    ctx.setLineDash([]);ctx.beginPath();ctx.arc(p.x,p.y,115,-Math.PI/2,TAU*(1-t/(duo?10:12))-Math.PI/2);
-    ctx.lineWidth=5;ctx.strokeStyle='#ffd23c';ctx.stroke();
-    ctx.restore();
+  function drawLink(p,...who) { // the pad lights up while somebody holds it
+    if(who.some(o=>o&&!o.dead&&o.hp>0&&d2(o.x,o.y,p.x,p.y)<115*115))groundGlow(p.x,p.y,115,'255,210,60',.14);
   }
   function finish() {
     const a=G.arcade;
@@ -296,14 +291,9 @@ const Wing = (() => {
     }else if(x||y)d.ang=Math.atan2(y,x);
   }
   function drawDrone(d) {
-    ctx.save();ctx.translate(d.x,d.y);
-    if(d.hp<=0)ctx.globalAlpha=.35;
-    if(pvOk('v-dog'))pvRot(ctx,'v-dog',0,0,d.ang,0,0,1.2);
-    else { // a plain dart while the drone's art is not loaded
-      ctx.save();ctx.rotate(d.ang);ctx.fillStyle='#71f5ff';ctx.beginPath();ctx.moveTo(15,0);ctx.lineTo(-11,10);ctx.lineTo(-5,0);ctx.lineTo(-11,-10);ctx.fill();ctx.restore();
-    }
-    if(d.heat>0){ctx.fillStyle=d.lock>0?'#ffad62':'#95f5ff';ctx.fillRect(-19,-26,38*Math.min(1,d.heat),3);}
-    ctx.restore();
+    if(d.hp<=0)return;
+    if(!siteP25('kit-dog',pl25Yaw(d.ang,32),d.x,d.y,{z:8,k:1.2})&&pvOk('v-dog')){ctx.save();ctx.translate(d.x,d.y);pvRot(ctx,'v-dog',0,0,d.ang,0,0,1.2);ctx.restore();}
+    if(d.lock>0||d.heat>.6)siteLamp(d.x,d.y,10,'255,90,40',16,d.lock>0?.9:d.heat-.3); // the gun glows when it runs hot
   }
   function enterViewer(){
     lobby?.close();lobby=null;
@@ -330,11 +320,9 @@ const Wing = (() => {
     AQ.deadline=stamp()+10;drawGround(w,vis,l,t,r,b);
     drawOutside(w,l,t,r,b);drawExtractPad(e,true);
     for(const q of w.rocks)if(vis(q.x,q.y,q.r+30))drawRock(q);
-    if(m.prep>0)Arcade.drawLink(e,m.prep,true);
-    for(const [arr,col] of [[m.areas,'#fc7757'],[m.stations,'#70ef9b']]){
-      ctx.strokeStyle=col;ctx.lineWidth=3;
-      for(const [x,y,radius] of arr){ctx.beginPath();ctx.arc(x,y,radius,0,TAU);ctx.stroke();}
-    }
+    if(m.prep>0)Arcade.drawLink(e,m.pilot,d);
+    for(const [x,y,radius] of m.areas)dangerSpot(x,y,radius,.5);
+    for(const [x,y,radius] of m.stations)groundGlow(x,y,radius,'112,239,155',.3); // this window draws no turrets or domes of its own
     P25.on=false;for(const a of G.aliens)if(vis(a.x,a.y,a.r*3))drawAlien(a);P25.on=V25.on;
     for(const [x,y,vx,vy,from] of m.shots){
       ctx.strokeStyle=from===1?'#ff6543':'#fff6c6';ctx.lineWidth=3;
@@ -344,7 +332,7 @@ const Wing = (() => {
     if(m.shuttle)drawHeron(m.shuttle);
     drawDrone(d);
     bar.querySelector('span').textContent=m.final?(m.final.win?'EXTRACTED ':'PAD LOST ')+m.final.score:m.paused?'PAUSED':
-      m.prep>0?'HOLD CIRCLE '+Math.ceil(m.prep):m.extract>=0?'HOLD PAD '+Math.ceil(m.extract):m.result==='win'?'EXTRACTED':'COVER BOARDING';
+      m.prep>0?'HOLD PAD '+Math.ceil(m.prep):m.extract>=0?'HOLD PAD '+Math.ceil(m.extract):m.result==='win'?'EXTRACTED':'COVER BOARDING';
   }
   return {open,stop,publish,code,online,drawDrone,step,clearHost,get snapshot(){return current;},get input(){return inbox;}};
 })();

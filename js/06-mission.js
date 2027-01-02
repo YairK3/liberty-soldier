@@ -15,7 +15,7 @@ function startMission(level) {
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
   G.smokes.length = 0; // smoke grenade clouds
   G.lobs.length = 0; G.puddles.length = 0; G.patrols.length = 0; G.breachEv.length = 0; G.sampleDrops.length = 0;
-  stealthReset(); STL.detector = STL.td = null; STL.pops.length = 0; STL.lostT = -99;
+  stealthReset(); STL.detector = STL.td = null; STL.lostT = -99;
   G.detected = G.quietOptional = false;
   G.quietObjectives = G.takedowns = G.interruptions = G.stealthXP = 0;
   G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = G.shake = G.ca = 0; for (const l of LIGHTS) l.life = 0; D25.CR.length = D25.DEB.length = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one

@@ -72,7 +72,7 @@ function sgStart(w) {
   if (w.pois) w.pois = w.pois.filter(q => q.k !== 'battery'); // one gun that wants shells is enough on a map
   Object.assign(D, { st: 'prep', hits: 0, taken: false, brk: false, flash: 0, kick: 0, aim: -Math.PI / 2, man: false, lock: 0, loaded: false, job: null, atk: null, shot: null, t: 0, rest: 14, grace: 10, seen: false, told: {}, pullT: 0, fallT: 0, sky: [], gunK: 0, botAim: false, down: false, prev: false, lootT: 0 });
   Object.assign(D.pw, { on: false, left: 0 }); for (const b of D.pw.br) b.up = false;
-  Object.assign(D.tg, { on: false, run: false, prog: 0, unlocked: false, done: false, id: 'T', letter: 'T', label: 'T' });
+  Object.assign(D.tg, { on: false, run: false, prog: 0, unlocked: false, done: false, id: 'T', letter: 'T' });
   D.shells = [0, 1, 2].map(k => ({ x: D.mag.x + (k - 1) * 30, y: D.mag.y + 42, k, carried: false, used: false, cool: 0 }));
   const a = Math.atan2(w.start.y - D.y, w.start.x - D.x) + Math.PI;
   D.sh = { x: clamp(D.x + Math.cos(a) * 500, 0, w.W), y: D.y + Math.sin(a) * 400, z: SKY.Z[0], mode: 'patrol', t: 0, vx: 0, vy: 0, fa: 1, roll: 0 };
@@ -100,22 +100,22 @@ const sgHid = p => { // nothing up there can see him
 };
 
 /* ---------- E ---------- */
-const SG_JOB = { take: [2.6, 'STARTING THE GUN'], fix: [3.6, 'REPAIRING THE GUN'], br: [0.7, 'THROWING THE BREAKER'], loot: [1, ''] };
+const SG_JOB = { take: 2.6, fix: 3.6, br: 0.7 }; // seconds
 function sgUse(D, p) {
   if (p.dead || p.dropT > 0 || p.mech || p.car || p.emp || G.termPanel || G.result != null || D.job) return null;
   const at = sgNear(D, p, SKY.R + 48);
-  if (D.man) return { k: 'leave', o: D, label: 'LEAVE THE GUN' };
+  if (D.man) return { k: 'leave', o: D };
   if (D.st === 'prep') {
-    if (at && !D.taken) return sgHeld(D) > 0 ? null : { k: 'take', o: D, label: 'START THE GUN UP' };
-    if (!D.tg.on && !D.tg.run && sgNear(D.tg, p, 82)) return { k: 'dish', o: D.tg, label: 'TRACK THE SHIP' };
-    if (!D.pw.on) for (const b of D.pw.br) if (!b.up && sgNear(b, p, 42)) return { k: 'br', o: b, label: 'THROW THE BREAKER' };
+    if (at && !D.taken) return sgHeld(D) > 0 ? null : { k: 'take', o: D };
+    if (!D.tg.on && !D.tg.run && sgNear(D.tg, p, 82)) return { k: 'dish', o: D.tg };
+    if (!D.pw.on) for (const b of D.pw.br) if (!b.up && sgNear(b, p, 42)) return { k: 'br', o: b };
   }
   if (D.st === 'war' && at) {
-    if (D.brk) return { k: 'fix', o: D, label: 'REPAIR THE GUN' };
-    if (D.loaded && !D.shot) return { k: 'man', o: D, label: 'MAN THE GUN' };
-    if (D.T.hp < D.T.max * 0.75 && !carrying()) return { k: 'fix', o: D, label: 'PATCH THE GUN UP' };
+    if (D.brk) return { k: 'fix', o: D };
+    if (D.loaded && !D.shot) return { k: 'man', o: D };
+    if (D.T.hp < D.T.max * 0.75 && !carrying()) return { k: 'fix', o: D };
   }
-  if (sgReady(D) && !D.loaded && !D.shot && !carrying()) for (const c of D.shells) if (!c.used && !c.carried && sgNear(c, p, 34)) return { k: 'shell', o: c, label: 'TAKE A SHELL' };
+  if (sgReady(D) && !D.loaded && !D.shot && !carrying()) for (const c of D.shells) if (!c.used && !c.carried && sgNear(c, p, 34)) return { k: 'shell', o: c };
   return null;
 }
 function sgInteract(w, p) {
@@ -125,8 +125,8 @@ function sgInteract(w, p) {
   else if (u.k === 'shell') { u.o.carried = true; AU.play('pickup'); msg('Shell: carry it to the gun', '#ffb24a'); }
   else if (u.k === 'dish') {
     D.tg.run = D.tg.unlocked = true; D.tg.prog = Math.max(D.tg.prog, 0); AU.play('beep'); AU.play('spinup', 0, D.tg.x, D.tg.y); D.lt[0].tx = D.tg.x; D.lt[0].ty = D.tg.y;
-    msg('Tracking her. She has noticed: stay inside the ring', '#ffd23c'); if (!D.told.dishDrop) { D.told.dishDrop = 1; sgDrop(D.tg, 330, 4); }
-  } else { D.job = { k: u.k, o: u.o, t: 0, T: SG_JOB[u.k][0] }; AU.play('empmount', 0, u.o.x, u.o.y); }
+    msg('Tracking her. She has noticed: stay by the dish', '#ffd23c'); if (!D.told.dishDrop) { D.told.dishDrop = 1; sgDrop(D.tg, 330, 4); }
+  } else { D.job = { k: u.k, o: u.o, t: 0, T: SG_JOB[u.k] }; AU.play('empmount', 0, u.o.x, u.o.y); }
   return true;
 }
 function sgJob(D, dt, p, alive) {
@@ -148,13 +148,13 @@ function sgCheck(D) {
   D.st = 'war'; D.T.dead = false; G.lives++; sgSentry(D); AU.play('siren'); msg('Sky gun and its sentries online. Load it: shells are at the magazine', '#7fe0ff');
   storyLine('Oath Actual: "Three shells, three lift engines. She will come for the gun the moment it is loaded. Let her."');
 }
-function sgDrop(o, r, n) { // a Collector lands troops r away from something, on the far side from him, with its usual ring and siren
+function sgDrop(o, r, n) { // a Collector lands troops r away from something, on the far side from him, with its usual warning and siren
   const p = G.player, a = Math.atan2(o.y - p.y, o.x - p.x) + rand(-0.9, 0.9), q = missionSpot(G.world, o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, 40);
   machDrop(q.x, q.y, Math.max(4, n * 1.55 * G.diff.group)); G.machDrops[G.machDrops.length - 1].sky = true;
 }
 const sgFew = n => { let k = 0; for (const a of G.aliens) if (a.hp > 0 && (a.aggro || a.siege) && sgNear(a, G.world.skygun, 800)) k++; return k > 14 ? 2.6 : k > 7 ? n * 0.6 : n; }; // still busy with the last ones
 function sgSentry(D) { // the gun's own close defence comes back with the power
-  G.turrets = G.turrets.filter(q => !q.sky); for (const s of [-1, 1]) { const q = missionSpot(G.world, D.x + s * 118, D.y + 44, 14); G.turrets.push({ type: 'sentry', x: q.x, y: q.y, ang: s > 0 ? 0 : Math.PI, ammo: 380, maxAmmo: 380, life: 150, maxLife: 150, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false, sky: true }); }
+  G.turrets = G.turrets.filter(q => !q.sky); for (const s of [-1, 1]) { const q = missionSpot(G.world, D.x + s * 118, D.y + 44, 14); G.turrets.push({ type: 'sentry', x: q.x, y: q.y, ang: s > 0 ? 0 : Math.PI, ammo: 380, maxAmmo: 380, life: 150, maxLife: 150, fireT: 1, target: null, retarget: 0, losT: 0, warned: false, sky: true }); }
 }
 function sgBreak(D) {
   D.brk = true; D.T.dead = true; D.T.hp = 0; D.man = false; D.lock = 0; D.job = null; fx2Kind('b'); blastFx(D.x, D.y, 90); AU.play('bigboom', 0, D.x, D.y); AU.play('alarm'); G.shake = Math.max(G.shake, 12);
@@ -274,7 +274,7 @@ function sgHit(D) {
 /* ---------- the end ---------- */
 function sgFall(D) {
   const S = D.sh; D.st = 'fall'; D.fallT = 0; D.T.dead = true; S.mode = 'fall'; S.x0 = S.x; S.y0 = S.y; S.z0 = S.z; S.vx0 = S.vx; D.lt.forEach(l => { l.on = false; l.c = 0; }); D.stage = 0;
-  msg('THIRD ENGINE GONE. She is coming down: get off the red path!', '#ff5a3c'); AU.play('siren'); AU.play('dropalarm'); storyLine('Varga: "TIMBER!"');
+  msg('THIRD ENGINE GONE. She is coming down: get out of the red!', '#ff5a3c'); AU.play('siren'); AU.play('dropalarm'); storyLine('Varga: "TIMBER!"');
 }
 function sgFallStep(w, D, dt, p, alive) {
   const S = D.sh, C = D.cr, b = D.fallT; D.fallT += dt; const t = D.fallT, gz = groundZ(C.x, C.y), s = D.s;
@@ -343,7 +343,7 @@ function sgIcons() { if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.skygun) OB
 function sgNow(D) {
   const L = [];
   if (D.st === 'prep') { if (!D.taken) return sgNear(D, G.player, 420) ? (sgHeld(D) ? 'Clear the crew off the gun' : 'Start the gun up · E') : 'Take the gun back'; if (!D.pw.on) L.push('power'); if (!D.tg.on) L.push('a fix on the ship'); return 'The gun needs ' + L.join(' and '); }
-  if (D.st === 'fall') return 'Get off the red path';
+  if (D.st === 'fall') return 'Get out of the red';
   if (D.brk) return 'Knocked out · repair it, E'; if (D.shot) return 'Shell away…';
   if (D.man) return D.lock >= 1 ? 'Locked · FIRE' : D.sh.mode === 'pass' ? 'Hold the sight on the marked engine' : 'She is on her way';
   if (D.loaded) return 'Loaded · man the gun, E'; if (carrying() && D.shells.includes(carrying())) return 'Carry the shell to the gun';
@@ -354,7 +354,7 @@ function sgCards(w, card, pips) {
   let h = card('o', 'SKY HAMMER', D.st === 'prep' ? sgDone3(D) + '/3' : pips ? pips(D.hits, 3) : D.hits + '/3', sgNow(D));
   if (D.st === 'prep') {
     const P = D.pw, T = D.tg; if (P.left > 0) h += card('o sub act', 'BREAKERS', P.br.filter(q => q.up).length + '/3', 'They trip in ' + Math.ceil(P.left) + ' s', P.left / SKY.TRIP[sgDi()]);
-    if (T.run) h += card('o sub' + (T.held ? '' : ' act'), 'TRACKING', Math.floor(T.prog * 100) + '%', T.held ? 'Stay in the ring' : 'Paused · get back in the ring', T.prog);
+    if (T.run) h += card('o sub' + (T.held ? '' : ' act'), 'TRACKING', Math.floor(T.prog * 100) + '%', T.held ? 'Stay by the dish' : 'Paused · get back to the dish', T.prog);
   } else if (D.st === 'war') h += card('o sub' + (D.brk || D.T.hp < D.T.max * 0.35 ? ' act' : ''), 'GUN ARMOUR', D.brk ? 'DOWN' : Math.ceil(D.T.hp / D.T.max * 100) + '%', D.brk ? 'E beside it' : D.sh.mode === 'pass' ? 'She is firing at it' : '', D.T.hp / D.T.max);
   return h;
 }
@@ -464,25 +464,20 @@ function sgBake(w) {
     g.strokeStyle = 'rgba(20,22,14,.3)'; g.lineWidth = 0.5; for (let x = -130; x < 130; x += 6) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x + 40, y1); g.moveTo(x + 40, y0); g.lineTo(x, y1); g.stroke(); } g.restore();
     g.strokeStyle = 'rgba(222,220,176,.5)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(...hs[7]); g.lineTo(...hs[0]); g.lineTo(...hs[1]); g.lineTo(...hs[2]); g.stroke(); for (let i = 0; i < 26; i++) { const a = hs[4], b = hs[6], f = rnd(), x = lerp(a[0], b[0], f), y = lerp(a[1], b[1], f) + (0.25 - (f - 0.5) ** 2) * -8; g.strokeStyle = 'rgba(70,80,48,.9)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y - 1); g.lineTo(x + rnd() * 4 - 2, y + 4 + rnd() * 8); g.stroke(); }
   });
-  { const E = 128, c = document.createElement('canvas'); c.width = c.height = E * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(E, E, 0, E, E, E); gr.addColorStop(0, 'rgba(255,250,226,.62)'); gr.addColorStop(0.6, 'rgba(255,244,206,.44)'); gr.addColorStop(0.9, 'rgba(255,240,190,.34)'); gr.addColorStop(0.97, 'rgba(255,248,220,.6)'); gr.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = gr; g.fillRect(0, 0, E * 2, E * 2); A.pool = c; }
+  { const E = 128, c = document.createElement('canvas'); c.width = c.height = E * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(E, E, 0, E, E, E); gr.addColorStop(0, 'rgba(255,250,226,.62)'); gr.addColorStop(0.6, 'rgba(255,244,206,.44)'); gr.addColorStop(0.88, 'rgba(255,240,190,.34)'); gr.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = gr; g.fillRect(0, 0, E * 2, E * 2); A.pool = c; }
   return A;
 }
 /* ---------- on the ground ---------- */
 function sgDraw(w, vis) {
   const D = w.skygun; if (!D.T) return; const A = sgBake(w), S = D.sh, t = G.t, gz = o => v25Lift(groundZ(o.x, o.y)), flat = (c, x, y, a, k = 1) => { const q = c.dk; ctx.globalAlpha = a; ctx.drawImage(c, x - q.ax * k, y - q.ay * k + v25Lift(groundZ(x, y)), q.w * k, q.h * k); ctx.globalAlpha = 1; };
-  if (D.st === 'fall' && D.fallT < SKY.FALL + SKY.SLIDE) { // the red path
-    const C = D.cr, s = D.s, x0 = Math.min(C.x - s * 330, C.x1 + s * 335), x1 = Math.max(C.x - s * 330, C.x1 + s * 335), y = C.y + gz(C), pu = 0.5 + 0.5 * Math.sin(t * (6 + D.fallT)), H = 112;
-    if (vis(C.x1, C.y, 700)) { ctx.save(); ctx.fillStyle = 'rgba(255,40,20,' + (0.13 + 0.1 * pu) + ')'; ctx.fillRect(x0, y - H, x1 - x0, H * 2); ctx.strokeStyle = 'rgba(255,80,50,' + (0.6 + 0.35 * pu) + ')'; ctx.lineWidth = 4; ctx.setLineDash([26, 14]); ctx.lineDashOffset = -s * t * 120; ctx.strokeRect(x0, y - H, x1 - x0, H * 2); ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(255,90,50,' + (0.25 + 0.3 * pu) + ')'; const n = Math.floor((x1 - x0) / 90); for (let i = 0; i < n; i++) { const X = x0 + 45 + i * 90, f = s * 22; ctx.beginPath(); ctx.moveTo(X - f, y - 60); ctx.lineTo(X, y - 60); ctx.lineTo(X + f, y); ctx.lineTo(X, y + 60); ctx.lineTo(X - f, y + 60); ctx.lineTo(X, y); ctx.fill(); } ctx.restore(); }
-  }
+  if (D.st === 'fall' && D.fallT < SKY.FALL + SKY.SLIDE) { const C = D.cr, s = D.s, x0 = Math.min(C.x - s * 330, C.x1 + s * 335); if (vis(C.x1, C.y, 700)) dangerLane(x0, C.y, 0, Math.max(C.x - s * 330, C.x1 + s * 335) - x0, 112, D.fallT / SKY.FALL); } // where she comes down
   if (S.mode === 'wreck' || D.st === 'fall' && D.fallT > SKY.FALL) { // the furrow it ploughed
     const C = D.cr, s = D.s, X = S.x; if (vis((C.x + X) / 2, C.y, 760)) { const y = C.y + gz(C), a = C.x - s * 240, b = X + s * 300, g = ctx.createLinearGradient(0, y - 120, 0, y + 130); const cl = hexRgb(w.pal.ground), C2 = (v, al) => 'rgba(' + cl.map(q => q * v | 0) + ',' + al + ')'; g.addColorStop(0, C2(1.2, 0)); g.addColorStop(0.14, C2(1.15, 0.85)); g.addColorStop(0.24, C2(0.55, 0.85)); g.addColorStop(0.5, C2(0.4, 0.8)); g.addColorStop(0.76, C2(0.6, 0.85)); g.addColorStop(0.88, C2(1.3, 0.85)); g.addColorStop(1, C2(1.2, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(a - s * 90, y); ctx.quadraticCurveTo(a, y - 112, a + s * 90, y - 118); ctx.lineTo(b, y - 122); ctx.quadraticCurveTo(b + s * 70, y, b, y + 130); ctx.lineTo(a + s * 90, y + 122); ctx.quadraticCurveTo(a, y + 112, a - s * 90, y); ctx.fill(); }
     if (S.mode === 'wreck' && vis(S.x, S.y, 520)) { flat(A.sh, S.x + 16, S.y + (V25.on ? -10 : 14), 0.6); v25Put(sgDrawWreck, { x: S.x, y: S.y + 60, S }); }
   } else if (vis(S.x, S.y, 560)) { const z = Math.max(0, S.z - groundZ(S.x, S.y)), n = typeof DN !== 'undefined' ? DN.dark : 0, k = V25.on ? 1 : 0.6; flat(A.sh, S.x + z * 0.5 * k * (V25.on ? 1 : 0.7), S.y - z * 0.16 * (V25.on ? 1 : -1.4), (0.5 - 0.22 * n) * clamp(1.15 - z / 700, 0.4, 1)); } // her shadow
-  for (const l of D.lt) if (l.on && vis(l.x, l.y, 170)) { const r = SKY.LR, y = l.y + gz(l), lock = D.atk && D.atk.i === D.lt.indexOf(l); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; ctx.drawImage(A.pool, l.x - r, y - r, r * 2, r * 2); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.lineWidth = 3; ctx.strokeStyle = lock ? 'rgba(255,60,36,.95)' : l.c > 0.02 ? 'rgba(255,170,50,.9)' : 'rgba(255,246,214,.6)'; ctx.setLineDash([16, 10]); ctx.lineDashOffset = t * 22; ctx.beginPath(); ctx.arc(l.x, y, r - 3, 0, TAU); ctx.stroke(); if (l.c > 0.02 && !lock) { ctx.setLineDash([]); ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(255,90,40,.95)'; ctx.beginPath(); ctx.arc(l.x, y, r - 8, -Math.PI / 2, -Math.PI / 2 + TAU * l.c); ctx.stroke(); } ctx.restore(); }
-  const K = D.atk; if (K && K.k !== 'shells' && K.t < K.end) { // the marked line
-    const f = clamp(K.t / K.warn, 0, 1), c = Math.cos(K.a), s = Math.sin(K.a), a0 = K.k === 'line' ? -K.L / 2 : 0, wd = K.k === 'line' ? 54 : 32, y = K.y + gz(K); ctx.save(); ctx.translate(K.x, y); ctx.rotate(K.a); ctx.fillStyle = 'rgba(255,50,25,' + (0.14 + 0.1 * Math.sin(t * 14)) + ')'; ctx.fillRect(a0, -wd, K.L, wd * 2); ctx.fillStyle = 'rgba(255,110,50,.3)'; ctx.fillRect(a0, -wd, K.L * f, wd * 2); ctx.strokeStyle = 'rgba(255,90,55,.95)'; ctx.lineWidth = 3; ctx.setLineDash([18, 10]); ctx.lineDashOffset = -t * 60; ctx.strokeRect(a0, -wd, K.L, wd * 2); ctx.restore(); }
-  if (D.tg.run && vis(D.tg.x, D.tg.y, 220)) { const T = D.tg, y = T.y + gz(T); ctx.save(); ctx.strokeStyle = T.held ? 'rgba(127,224,255,.75)' : 'rgba(255,150,70,.85)'; ctx.lineWidth = 3; ctx.setLineDash([12, 9]); ctx.lineDashOffset = -t * 22; ctx.beginPath(); ctx.arc(T.x, y, SKY.HOLD, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(127,224,255,.9)'; ctx.beginPath(); ctx.arc(T.x, y, 60, -Math.PI / 2, -Math.PI / 2 + TAU * T.prog); ctx.stroke(); ctx.restore(); }
+  for (const l of D.lt) if (l.on && vis(l.x, l.y, 170)) { const r = SKY.LR, y = l.y + gz(l), k = sgHeat(D, l); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; ctx.drawImage(A.pool, l.x - r, y - r, r * 2, r * 2); ctx.restore(); groundGlow(l.x, l.y, r, '255,90,40', 0.4 * k); }
+  const K = D.atk; if (K && K.k !== 'shells' && K.t < K.end) { const a = K.k === 'line' ? -K.L / 2 : 0; dangerLane(K.x + Math.cos(K.a) * a, K.y + Math.sin(K.a) * a, K.a, K.L, K.k === 'line' ? 54 : 32, K.t / K.warn); } // the line she fires along
+  if (D.tg.run && D.tg.held && vis(D.tg.x, D.tg.y, 220)) groundGlow(D.tg.x, D.tg.y, SKY.HOLD, '127,224,255', 0.13);
   if (vis(D.pw.x, D.pw.y, 320)) { for (const b of D.pw.br) { sgCable(D.pw, b, b.up || D.pw.on); v25Put(sgDrawBreaker, b); } { const q = D.pw, y = q.y + gz(q); ctx.globalAlpha = 0.7; ctx.drawImage(ART.hazeDark, q.x - 100, y - 90, 200, 180); ctx.globalAlpha = 1; sgCast(q, 60, 80, 0.4); } v25Put(sgDrawReactor, D.pw); }
   if (vis(D.tg.x, D.tg.y, 200)) { if (V25.on) { ctx.save(); drawTerminal(D.tg); ctx.restore(); if (PL25.ready && P25.on) V25Q.add(v25Key(D.tg.y), drawTerminal, D.tg); } else drawTerminal(D.tg); }
   for (const n of D.nets) if (vis(n.x, n.y, 110)) { sgCast(n, 52, 40, 0.34); v25Put(sgDrawNet, n, 1); }
@@ -503,8 +498,6 @@ function sgDrawMag(m) {
 }
 function sgMag25(m) { pl25Begin(m.x, m.y); pl25Fade(m, m.x, m.y, 40, 60); pl25Cell('prop-bunker', pl25Yaw(Math.PI / 2, 8), 0, 0, 0, null, 1.25); pl25Cell('prop-crates', 2, 58, 6, 0, null, 1.1); pl25End(); }
 function sgDrawShell(c) {
-  const pu = 0.5 + 0.5 * Math.sin(G.t * 4 + c.k), want = sgReady(G.world.skygun) && !carrying();
-  if (!PL25.shade && want) { const y = c.y + v25Lift(groundZ(c.x, c.y)); ctx.strokeStyle = 'rgba(255,178,74,' + (0.35 + 0.4 * pu) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c.x, y, 17 + pu * 2, 0, TAU); ctx.stroke(); }
   if (V25.on && PL25.ready && pl25Ok('prop-shell')) { pl25Hook(q => { pl25Begin(q.x, q.y); pl25Cell('prop-shell', 4, 0, 0, 0, null, 1.7); pl25End(); }, c); return; }
   const im = pob('shell'); if (im && !PL25.shade) pobAng(ctx, im, POBJ.shell, Math.PI / 2, c.x, c.y, 52);
 }
@@ -542,7 +535,8 @@ function sgDrawShip(D) {
   for (const y of [-34, 0, 34]) { const q = dkP(-316 * s, y, 44); dkLamp(q[0] - s * 10, q[1], 46, '255,130,60', 0.7 + 0.2 * Math.sin(t * 27 + y)); }
   if (D.hits < 1) sgCollector(-42 * s, 0, 66, 0.62); if (D.hits < 2) sgCollector(70 * s, 0, 66, 0.62);
   for (let k = 0; k < 3; k++) { const e = SKY.ENG[k], q = dkP(e[0] * s, e[1], 62); // fans turning, or burnt out
-    if (k >= D.hits) { const a0 = t * 9 + k; ctx.globalAlpha = fa * 0.5; ctx.strokeStyle = '#8a9094'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = a0 + i / 3 * TAU; ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] + Math.cos(a) * 34, q[1] + Math.sin(a) * 34 * DK.KY); } ctx.stroke(); ctx.globalAlpha = fa; const tgt = k === D.hits && D.st === 'war'; dkLamp(q[0], q[1], tgt ? 60 : 30, tgt ? '255,70,40' : '255,150,80', tgt ? 0.6 + 0.35 * Math.sin(t * 8) : 0.35); }
+    if (k >= D.hits) { const a0 = t * 9 + k; ctx.globalAlpha = fa * 0.5; ctx.strokeStyle = '#8a9094'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = a0 + i / 3 * TAU; ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] + Math.cos(a) * 34, q[1] + Math.sin(a) * 34 * DK.KY); } ctx.stroke(); ctx.globalAlpha = fa; const tgt = k === D.hits && D.st === 'war'; if (!tgt) dkLamp(q[0], q[1], 30, '255,150,80', 0.35); else { // the engine to hit: blinks red, burns steady under the sight, white once it is locked
+      const lk = D.man ? D.lock : 0, full = lk >= 1, on = D.man && D.on; dkLamp(q[0], q[1], 60 + 46 * lk, full ? '255,250,236' : '255,' + Math.round(70 + 14 * Math.round(lk * 8)) + ',' + Math.round(40 + 8 * Math.round(lk * 8)), full ? 0.75 + 0.25 * Math.sin(t * 24) : on ? 0.95 : 0.6 + 0.35 * Math.sin(t * 8)); } }
     else { const g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], 66); g.addColorStop(0, 'rgba(14,10,8,.95)'); g.addColorStop(0.6, 'rgba(18,14,12,.75)'); g.addColorStop(1, 'rgba(18,14,12,0)'); ctx.fillStyle = g; ctx.fillRect(q[0] - 66, q[1] - 60, 132, 120); dkLamp(q[0], q[1], 60, '255,110,40', 0.7 + 0.3 * Math.sin(t * 17 + k * 2)); dkLamp(q[0], q[1], 26, '255,220,150', 0.6); } }
   if (Math.sin(t * 3) > 0.3) { sgLamp(-216 * s, -4, 234, '255,60,40', 22, 1); sgLamp(318 * s, 0, 60, '255,60,40', 18, 1); }
   { const q = dkP(196 * s, 60, 4); dkLamp(q[0], q[1], 34, D.atk ? '255,90,50' : '255,246,214', D.lt[0].on ? 1 : 0.2); } // the searchlight's housing
@@ -554,10 +548,13 @@ function sgAir(w, vis) {
   const D = w.skygun; if (!D.T) return;
   const c = D.shells.find(q => q.carried); if (c) { const p = G.player, a = p.ang; if (V25.on && pl25Ok('prop-shell')) { pl25Begin(p.x, p.y); pl25Cell('prop-shell', pl25Yaw(a + 1.57, 16), Math.cos(a) * 4, Math.sin(a) * 4, 26, null, 1.35); pl25End(); } else { const im = pob('shell'); if (im) pobAng(ctx, im, POBJ.shell, a + 1.57, p.x + Math.cos(a) * 8, p.y + Math.sin(a) * 8, 44); } }
 }
+/* how close a searchlight is to firing at him: its light goes from white to red. 1 while it fires */
+const sgHeat = (D, l) => D.atk && D.atk.i === D.lt.indexOf(l) ? 1 : Math.round(clamp(l.c, 0, 1) * 8) / 8;
+const sgBeam = (D, l) => { const k = sgHeat(D, l); return '255,' + Math.round(244 - 154 * k) + ',' + Math.round(206 - 156 * k); };
 function sgSky(w, vis) {
   const D = w.skygun; if (!D.T || D.st === 'done') return; const S = D.sh, t = G.t;
   if (S.mode !== 'fall') for (const l of D.lt) if (l.on && (vis(l.x, l.y, 200) || vis(S.x, S.y + sgLift(S.z), 460))) { // the beam from her belly to the ground
-    const a = sgLampAt(D), y = l.y + v25Lift(groundZ(l.x, l.y)), r = SKY.LR, dx = l.x - a.x, dy = y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, lock = D.atk && D.atk.i === D.lt.indexOf(l), rgb = lock ? '255,120,80' : '255,244,206', g = ctx.createLinearGradient(a.x, a.y, l.x, y); g.addColorStop(0, 'rgba(' + rgb + ',.36)'); g.addColorStop(0.5, 'rgba(' + rgb + ',.13)'); g.addColorStop(1, 'rgba(' + rgb + ',.05)');
+    const a = sgLampAt(D), y = l.y + v25Lift(groundZ(l.x, l.y)), r = SKY.LR, dx = l.x - a.x, dy = y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, rgb = sgBeam(D, l), g = ctx.createLinearGradient(a.x, a.y, l.x, y); g.addColorStop(0, 'rgba(' + rgb + ',.36)'); g.addColorStop(0.5, 'rgba(' + rgb + ',.13)'); g.addColorStop(1, 'rgba(' + rgb + ',.05)');
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + 0.5 * S.fa; ctx.fillStyle = g; for (const k of [1, 0.6]) { ctx.beginPath(); ctx.moveTo(a.x + nx * 7, a.y + ny * 7); ctx.lineTo(l.x + nx * r * k, y + ny * r * k); ctx.lineTo(l.x - nx * r * k, y - ny * r * k); ctx.lineTo(a.x - nx * 7, a.y - ny * 7); ctx.fill(); } ctx.restore();
   }
   const K = D.atk; if (K && K.k === 'beam' && K.t > K.warn && K.bx) { const a = sgLampAt(D), y = K.by + v25Lift(groundZ(K.bx, K.by)); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; for (const [wd, col] of [[44, 'rgba(255,50,20,.16)'], [22, 'rgba(255,90,40,.4)'], [10, 'rgba(255,190,120,.85)'], [4, '#fff6e0']]) { ctx.strokeStyle = col; ctx.lineWidth = wd * (1 + 0.12 * Math.sin(t * 50)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(K.bx, y); ctx.stroke(); } ctx.drawImage(lightSprite('255,150,80'), K.bx - 80, y - 66, 160, 132); ctx.restore(); }
@@ -567,7 +564,7 @@ function sgSky(w, vis) {
 }
 function sgLights(w, L, E) {
   const D = w.skygun; if (!D.T) return; const S = D.sh, t = G.t;
-  for (const l of D.lt) if (l.on && inView(l.x, l.y, 220)) { const lock = D.atk && D.atk.i === D.lt.indexOf(l); L(l.x, l.y, SKY.LR * 1.7, lock ? '255,150,110' : '255,246,220', 0.95); L(l.x, l.y, SKY.LR * 1.1, '255,250,230', 0.6); }
+  for (const l of D.lt) if (l.on && inView(l.x, l.y, 220)) { L(l.x, l.y, SKY.LR * 1.7, sgBeam(D, l), 0.95); L(l.x, l.y, SKY.LR * 1.1, '255,250,230', 0.6 * (1 - sgHeat(D, l))); }
   if (S.mode !== 'wreck' && inView(S.x, S.y + sgLift(S.z), 460)) { const y = S.y + sgLift(S.z); for (const x of [-230, -115, 0, 115, 230]) { L(S.x + x, y - 14, 200, '240,234,226', 0.85); } for (let k = 0; k < 3; k++) { const e = sgSpot(D, k), v = e.y + sgLift(e.z); L(e.x, v, 130, '255,150,90', k < D.hits ? 0.9 : 0.4); E(e.x, v, k < D.hits ? 46 : 24, '255,120,50', k < D.hits ? 0.8 : 0.4); } if (sgLit(D)) { const a = sgLampAt(D); E(a.x, a.y, 30, '255,246,214', 1); } }
   if (D.st === 'fall' && D.fallT < SKY.FALL) L(D.cr.x1, D.cr.y1, 420, '255,60,30', 0.35 + 0.2 * Math.sin(t * 9));
   if (S.mode === 'wreck' && inView(S.x, S.y, 460)) { const k = 0.6 + 0.2 * Math.sin(t * 6); L(S.x - 76 * D.s, S.y - 10, 330, '255,120,50', k); L(S.x + 190 * D.s, S.y + 40, 230, '255,130,70', 0.5); L(S.x - 210 * D.s, S.y + 40, 230, '255,130,70', 0.5); E(S.x - 76 * D.s, S.y + sgUp(S, 24), 50, '255,110,40', k); }
@@ -579,32 +576,8 @@ function sgLights(w, L, E) {
   if (D.shot) { const f = D.shot.t / D.shot.T, e = sgSpot(D, D.shot.k); E(lerp(D.shot.x, e.x, f), lerp(D.shot.y + sgLift(D.shot.z), e.y + sgLift(e.z), f), 34, '255,220,160', 1); }
 }
 const sgLit = D => D.lt[0].on;
-/* ---------- screen space ---------- */
-function sgMarks(w) {
-  const D = w.skygun, p = G.player, t = G.t; if (!D.T || D.st === 'done') return; const at = (o, h) => sgScr(o.x, o.y, (V25.on ? groundZ(o.x, o.y) : 0) + h), S = D.sh; ctx.save();
-  const u = sgUse(D, p), J = D.job, hot = D.lt.reduce((m, l) => Math.max(m, l.c), 0), ins = D.lt.some(l => l.on && l.inside);
-  if (D.st === 'fall') { const s = Math.max(0, SKY.FALL - D.fallT), C = D.cr; if (s > 0) { const a = sgScr((C.x + C.x1) / 2, C.y, V25.on ? groundZ(C.x, C.y) : 0), inn = Math.abs(p.y - C.y) < 125 && p.x > Math.min(C.x, C.x1) - 350 && p.x < Math.max(C.x, C.x1) + 350; dkText('IMPACT ' + s.toFixed(1), a[0], a[1], 30, '#ff6a4a'); if (inn && !p.dead) { const q = at(p, 78); dkText('GET OFF THE PATH', q[0], q[1], 24, Math.sin(t * 14) > 0 ? '#ff5a3c' : '#ffe0c0'); } } }
-  else if (!p.dead && p.dropT <= 0 && !D.man) {
-    if (hot > 0.04) { const [x, y] = at(p, 80); dkText('IN THE LIGHT', x, y - 6, 19, Math.sin(t * 18) > 0 ? '#ff6a3c' : '#fff0c8'); dkBar(x, y, 74, hot, '#ff5a3c'); }
-    else if (sgHid(p) && D.lt.some(l => l.on && sgNear(l, p, 420))) { const [x, y] = at(p, 74); dkText('UNDER COVER', x, y, 14, '#8affb0'); }
-  }
-  if (J) { const [x, y] = at(p, 66); dkText(SG_JOB[J.k][1], x, y - 5, 15, '#ffd23c'); dkBar(x, y, 84, J.t / J.T, '#ffd23c'); }
-  else if (u && !D.man) { const [x, y] = u.o === D ? at(p, 66) : at(u.o, u.o === D.tg ? 132 : u.k === 'br' ? 62 : 40); if (hot <= 0.04) dkText(usePrompt() + ' ' + u.label, x, y - 4, 18, '#ffd23c'); }
-  if (!u && !J && D.st === 'prep' && !D.taken && sgNear(D, p, 300)) { const n = sgHeld(D), [x, y] = at(D, 170); if (n) dkText('GUN CREW ' + n, x, y, 17, '#ff9a6a'); }
-  if (D.pw.left > 0) { const [x, y] = at(D.pw, 124); dkText('TRIPS IN ' + Math.ceil(D.pw.left), x, y - 6, 18, D.pw.left < 6 ? '#ff6a3c' : '#ffd23c'); dkBar(x, y, 90, D.pw.left / SKY.TRIP[sgDi()], '#ffd23c'); }
-  if (D.st === 'war' && !D.man && (D.brk || D.T.hp < D.T.max * 0.98) && sgNear(D, p, 620)) { const [x, y] = at(D, 176); dkText(D.brk ? 'KNOCKED OUT' : 'SKY GUN', x, y - 5, 15, D.brk ? '#ff6a3c' : '#9adcf0'); dkBar(x, y, 110, D.T.hp / D.T.max, D.T.hp < D.T.max * 0.35 ? '#ff5a3c' : '#7fe0ff'); }
-  if (D.man && !D.shot) { // the gun sight
-    const q = sgSpot(D, Math.min(2, D.hits)), [x, y] = sgScr(q.x, q.y, q.z), R = SKY.AIM * SCALE, up = S.mode === 'pass', k = D.lock, col = k >= 1 ? '#ff5a3c' : D.on ? '#7fe0ff' : '#ffd23c', X = clamp(x, 70, VW - 70), Y = clamp(y, 100, VH - 150);
-    if (up) {
-      ctx.strokeStyle = 'rgba(6,10,14,.6)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(X, Y, R, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
-      ctx.lineWidth = 2.5; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + t * 0.5, r = R + 10 + (1 - k) * 26; ctx.beginPath(); ctx.arc(X, Y, r, a - 0.3, a + 0.3); ctx.stroke(); }
-      dkText(k >= 1 ? 'LOCKED · FIRE' : D.on ? 'HOLD IT THERE' : 'AIM HERE', X, Y - R - 22, k >= 1 ? 26 : 18, k >= 1 && Math.sin(t * 20) > 0 ? '#ffffff' : col);
-      if (!D.on && k < 1) { ctx.setLineDash([6, 7]); ctx.strokeStyle = 'rgba(255,210,60,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(mouse.sx, mouse.sy); ctx.lineTo(X, Y); ctx.stroke(); ctx.setLineDash([]); }
-    }
-    const [px, py] = at(p, 60); dkText(up ? usePrompt() + ' LEAVE THE GUN' : 'SHE IS ON HER WAY', px, py + 118, 13, '#b8c8d4', 700);
-  }
-  ctx.restore();
-}
+/* the key over what it works on now (at the gun he only needs it to get off: the HUD card covers the rest) */
+function sgMarks(w) { const D = w.skygun, u = D.T && D.st !== 'done' && !D.man && sgUse(D, G.player); if (u) dkPrompt(u.o, u.o === D ? 50 : u.o === D.tg ? 120 : u.k === 'br' ? 62 : 40, u.o === D ? 0.6 : 0); }
 /* framing (both views): the smallest zoom allowed, 2.5D also says what to keep in the picture */
 function sgShot(w) {
   const D = w.skygun, p = G.player, S = D.sh; if (!D.T || p.dead) return 1; const see = (x, y, z, r) => { if (V25.on) dirSee(x, y, z, r); };

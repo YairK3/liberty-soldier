@@ -128,7 +128,7 @@ const HAZARDS = {
   tremor: { name: 'Tremors', desc: 'Quakes slow you down and shake bugs out of the ground.', col: '#c8a070' },
   firewhirl: { name: 'Fire Whirls', desc: 'Pillars of fire wander the land. They set you and bugs alight and leave the ground burning. Dive or find water to put yourself out.', col: '#ff7a2a', only: ['ash', 'spores'], x2: ['ash'] },
   acidrain: { name: 'Acid Rain', desc: 'Corrosive downpours eat at you in the open. Shelter by big rocks or under a shield dome. A warning comes first.', col: '#b6e04a', only: ['spores'], x2: ['spores'] },
-  cryo: { name: 'Cryo Geysers', desc: 'Vents burst with freezing mist. Caught in one, you crawl for a few seconds. Watch for the hiss and the ring.', col: '#8fe0ff', only: ['snow'], x2: ['snow'] },
+  cryo: { name: 'Cryo Geysers', desc: 'Vents burst with freezing mist. Caught in one, you crawl for a few seconds. Watch for the hiss and the red glow.', col: '#8fe0ff', only: ['snow'], x2: ['snow'] },
 };
 function hazardKeys(biome) { // biome = pal.weather ('spores' hive, 'ash', 'snow' frost); home hazards count twice
   const out = [];

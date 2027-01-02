@@ -152,7 +152,6 @@ function t25HoleDraw(q) { const w = G.world, h = q.o, z = t25Z(w, q), p = 0.6 + 
   if (h.dead) { t25Sprite(t25NestSheet(w, 'hole-dead'), q.d, q.x, q.y, z, 1, 1, 0); return; }
   t25Sprite(t25NestSheet(w, 'hole'), q.i, q.x, q.y, z, 1, 1, 0.25 + 0.4 * p);
   if (h.flash > 0) { h.flash -= 1 / 60; ctx.save(); v25Up(ctx, q.x, q.y, z + 30); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; ctx.drawImage(lightSprite('255,240,210'), -46, -40, 92, 80); ctx.restore(); }
-  if (h.hp < h.max) bar(q.x, q.y + v25Lift(z + T25S[t25NestSheet(w, 'hole')].v[q.i][3] + 10), 34, h.hp / h.max, '#d59cff');
 }
 function t25StalkDraw(q, n) { const w = G.world, z = t25Z(w, q), a = v25Fade(q, q.x, q.y - z * T25R.K, q.r, q.h); if (n.dead) t25Sprite(t25NestSheet(w, 'stalk-dead'), q.i % 2, q.x, q.y, z, 1, a, 0); else t25Sprite(t25NestSheet(w, 'stalk'), q.i, q.x, q.y, z, 1, a, 0.3 + 0.25 * Math.sin(G.t * 3 + q.o.ph)); }
 function t25SacDraw(q) { const w = G.world, p = Math.sin(G.t * 2.4 + q.ph); t25Sprite(t25NestSheet(w, 'sac'), q.i, q.x, q.y, t25Z(G.world, q), q.k * (1 + p * 0.03), 1, 0.35 + 0.2 * p); }

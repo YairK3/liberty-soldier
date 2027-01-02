@@ -930,7 +930,6 @@ function drawNest(n) {
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.33 * gl; ctx.drawImage(lightSprite('134,244,62'), h.x + 1 - gs / 2, h.y + 2 - gs / 2, gs, gs); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; // something glows down in the throat (the painted mouth carries its own)
     }
     if (h.flash > 0) { h.flash -= 1 / 60; ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill(); }
-    if (h.hp < h.max) bar(h.x, h.y - h.r - 10, 34, h.hp / h.max, '#d59cff');
   }
 }
 
@@ -1371,28 +1370,21 @@ function drawAlienProc(a, jo) {
   }
   ctx.restore();
 }
-/* bars, labels, shield plate, stun ring and the Titan's bile beam: shared by the painted and the procedural bug */
+/* the shield plate and the Titan's bile beam: shared by the painted and the procedural bug */
 function drawAlienMarks(a, jo) {
   const R = a.r, t = a.type;
-  if (a.calling > 0) { bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff9a3a'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff9a3a' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26); }
   if (a.shield && !paintShield(a, jo)) { // Shield Skitter: a plate across its front (shots from the front bounce; flank it or use a blast)
     ctx.save(); ctx.translate(a.x + jo.x, a.y + jo.y); ctx.rotate(a.ang); ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(110,150,190,.55)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, R * 1.4, -1, 1); ctx.stroke();
     ctx.strokeStyle = '#d6dee8'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
   }
-  if (a.stun > 0 && !blaDown(a)) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
-  if ((t === 'brute' || t === 'charger' || t === 'spewer') && a.hp < a.max && !a.boss) bar(a.x, a.y - a.r - 14, 44, a.hp / a.max, '#ff6b4a');
-  if (t === 'titan') {
-    bar(a.x, a.y - a.r - 24, 140, a.hp / a.max, '#ffb21e');
-    ctx.fillStyle = '#ffb21e'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BILE TITAN', a.x, a.y - a.r - 30);
-    if (a.state === 2) { // bile beam
-      const ca = Math.cos(a.beamA), sa2 = Math.sin(a.beamA), x0 = a.x + ca * a.r, y0 = a.y + sa2 * a.r, bl = a.beamL == null ? 380 : a.beamL, x1 = x0 + ca * bl, y1 = y0 + sa2 * bl;
-      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(255,160,30,.3)'; ctx.lineWidth = 30 + Math.sin(G.t * 40) * 4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,210,90,.8)'; ctx.lineWidth = 11; ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,220,.9)'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
-    }
+  if (t === 'titan' && a.state === 2) { // bile beam
+    const ca = Math.cos(a.beamA), sa2 = Math.sin(a.beamA), x0 = a.x + ca * a.r, y0 = a.y + sa2 * a.r, bl = a.beamL == null ? 380 : a.beamL, x1 = x0 + ca * bl, y1 = y0 + sa2 * bl;
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,160,30,.3)'; ctx.lineWidth = 30 + Math.sin(G.t * 40) * 4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,210,90,.8)'; ctx.lineWidth = 11; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,220,.9)'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
   }
 }
 /* Descant: the body is drawn at (x, y) (that is where you shoot it); its shadow falls on the ground away from the light, farther and
@@ -1447,7 +1439,6 @@ function drawFlyer(a) {
   if (a.state === 1 && Math.sin(G.t * 40) > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,110,50,.35)'; bE(ctx, -R * 0.4, 0, R * 1.3, R * 0.6); ctx.fill(); ctx.globalCompositeOperation = go; } // screeching
   if (a.burn > 0) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,30,' + (0.25 + 0.15 * Math.sin(G.t * 25 + a.leg * 7)) + ')'; bE(ctx, -R * 0.5, 0, R * 1.2, R * 0.6); ctx.fill(); ctx.globalCompositeOperation = go; }
   ctx.restore();
-  if (a.stun > 0 && !blaDown(a)) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); }
   ctx.globalAlpha = ga0;
 }
 /* Undertone underground: a dirt mound that ripples along; swelling (about to burst) it grows, cracks and glows */
@@ -1470,22 +1461,13 @@ function drawMound(a) {
   if (sw > 0) { ctx.strokeStyle = 'rgba(255,150,50,' + (0.4 + 0.5 * sw) + ')'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 6; k++) { const an = k * 1.05 + 0.3; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(an) * rx * 0.85, Math.sin(an) * ry * 0.85); } ctx.stroke(); }
   ctx.restore();
 }
-/* screen-space warnings (from drawTelegraphs, above the lighting): a Descant's dive spot as a growing dark shadow with a red ring,
-   an Undertone's burst ring while its mound swells */
-function drawFlyerMarks() {
-  const z = SCALE;
+/* ground about to be hit (from drawTelegraphs, above the lighting): a Descant's dive spot, where a swelling Undertone mound bursts and where a bile glob lands */
+function drawSwarmDanger() {
+  for (const l of G.lobs) dangerSpot(l.tx, l.ty, 60, l.t / l.flight, true);
   for (const a of G.aliens) {
     if (a.hp <= 0) continue;
-    let x, y, f, R;
-    if (a.type === 'flyer' && (a.state === 1 || a.state === 2)) { x = a.tx; y = a.ty; f = a.state === 1 ? 1 - clamp(a.stT / 0.6, 0, 1) * 0.6 : 1; R = 26; }
-    else if (a.type === 'burrower' && a.state === 1) { x = a.x; y = a.y; f = 1 - clamp(a.stT / 0.7, 0, 1); R = 50; }
-    else continue;
-    const sx = w2sx(x), sy = w2sy(y, groundZ(x, y));
-    if (sx < -100 || sy < -100 || sx > VW + 100 || sy > VH + 100) continue;
-    const pulse = 0.5 + 0.5 * Math.sin(G.t * 26), r = R * z * (0.45 + 0.55 * f);
-    ctx.fillStyle = 'rgba(10,4,2,' + (0.12 + 0.18 * f) + ')'; ctx.beginPath(); ctx.ellipse(sx, sy, r, r * 0.7, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,80,40,' + (0.6 + 0.4 * pulse) + ')'; ctx.lineWidth = 3; ctx.setLineDash([7, 5]);
-    ctx.beginPath(); ctx.ellipse(sx, sy, R * z, R * z * 0.7, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    if (a.type === 'flyer' && (a.state === 1 || a.state === 2)) dangerSpot(a.tx, a.ty, 26, a.state === 1 ? 1 - clamp(a.stT / 0.6, 0, 1) * 0.6 : 1, true);
+    else if (a.type === 'burrower' && a.state === 1) dangerSpot(a.x, a.y, 50, 1 - clamp(a.stT / 0.7, 0, 1), true);
   }
 }
 /* corpse decal: the bug flipped on its back with its legs curled, charred; baked once per type; fades after 20 s */
@@ -1532,16 +1514,10 @@ function drawCorpse0(d) {
 /* ---------- sentries ---------- */
 const TURRET_PER = { sentry: 0.085, mortar: 2.2, rsentry: 1.6 }; // fire periods, only used for the recoil look
 function metalFill(x0, y0, x1, y1, c0, c1, c2) { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, c0); g.addColorStop(0.5, c1); g.addColorStop(1, c2); return g; }
+const turretLow = t => t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1); // nearly out of time or rounds: its lamp flashes red
+const turretDim = t => turretLow(t) && Math.sin(G.t * 14) < 0;
 function drawTurret(t) {
   if (V25.on && pl25Hook(pl25Turret, t)) return; // 2.5D (07p-machines25)
-  const p = G.player, D = TURRET_DEF[t.type], showRing = t.ringT > 0 || (!p.dead && d2(p.x, p.y, t.x, t.y) < 60 * 60);
-  if (showRing) { // range: shown for a few seconds after landing, and while you stand next to it
-    const a = t.ringT > 0 ? Math.min(1, t.ringT) : 0.7;
-    ctx.setLineDash([8, 10]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(120,255,110,' + 0.35 * a + ')';
-    ctx.beginPath(); ctx.arc(t.x, t.y, D.range, 0, TAU); ctx.stroke();
-    if (D.minR) { ctx.strokeStyle = 'rgba(255,120,80,' + 0.3 * a + ')'; ctx.beginPath(); ctx.arc(t.x, t.y, D.minR, 0, TAU); ctx.stroke(); }
-    ctx.setLineDash([]);
-  }
   if (!paintTurret(t)) { // painted art (07j) or the procedural turret
   bugCheck(); ctx.drawImage(BUG_SPR.shadow, t.x - 22, t.y - 18, 52, 44); // soft contact shadow
   ctx.lineCap = 'round';
@@ -1588,9 +1564,6 @@ function drawTurret(t) {
   }
   ctx.restore();
   }
-  const low = (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1)) && Math.sin(G.t * 14) > 0; // ammo bar (colour) over time bar (grey); blinks near the end
-  bar(t.x, t.y - 31, 34, t.ammo / t.maxAmmo, low ? '#ff5a3c' : t.type === 'mortar' ? '#7dff5a' : t.type === 'rsentry' ? '#ff9a3a' : '#4fc3ff');
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(t.x - 18, t.y - 25, 36, 3); ctx.fillStyle = low ? '#ff9a7a' : '#aab4c0'; ctx.fillRect(t.x - 17, t.y - 24.5, 34 * clamp(t.life / t.maxLife, 0, 1), 2);
 }
 
 /* ---------- stratagem area effects ---------- */
@@ -1643,12 +1616,6 @@ function drawBile(vis) {
     const bt = (G.t * 1.3 + sd) % 1; // a bubble swells and pops
     ctx.strokeStyle = 'rgba(255,230,140,' + 0.6 * f * (1 - bt) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(pu.x + Math.cos(sd * 3) * r * 0.4, pu.y + Math.sin(sd * 3) * r * 0.3, 1.5 + bt * 3, 0, TAU); ctx.stroke();
   }
-  for (const l of G.lobs) { // ground marker where the glob will land
-    const f = l.t / l.flight, ty = l.ty + v25Flat(l.tx, l.ty);
-    ctx.fillStyle = 'rgba(255,140,20,' + 0.12 * f + ')'; ctx.beginPath(); ctx.arc(l.tx, ty, 60 * (1.3 - 0.3 * f), 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,160,30,' + (0.4 + 0.5 * f) + ')'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
-    ctx.beginPath(); ctx.arc(l.tx, ty, 60 * (1.3 - 0.3 * f), 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-  }
 }
 function drawLobs(vis) {
   for (const l of G.lobs) {
@@ -1681,7 +1648,6 @@ function drawOrbitalLaser(L) {
   const pr = 70 * fl, pg = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, pr); // impact pool
   pg.addColorStop(0, 'rgba(255,255,245,1)'); pg.addColorStop(0.18, 'rgba(255,220,170,.9)'); pg.addColorStop(0.4, 'rgba(255,110,50,.55)'); pg.addColorStop(0.7, 'rgba(220,40,20,.18)'); pg.addColorStop(1, 'rgba(200,30,10,0)');
   ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(L.x, L.y, pr, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,160,90,' + (0.25 + 0.15 * Math.sin(G.t * 20)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(L.x, L.y, 52 + ((G.t * 60) % 24), 0, TAU); ctx.stroke(); // heat shimmer ring
   ctx.globalCompositeOperation = go;
 }
 function drawAreaOver(vis) { // drawn over the aliens
@@ -1690,10 +1656,7 @@ function drawAreaOver(vis) { // drawn over the aliens
     const blink = s.life < 3 && Math.sin(G.t * 20) > 0 ? 0.4 : 1, up = v25Flat(s.x, s.y); if (up) ctx.translate(0, up);
     ctx.fillStyle = 'rgba(120,210,255,' + 0.1 * blink + ')'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(160,230,255,' + 0.7 * blink + ')'; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.strokeStyle = 'rgba(160,230,255,' + 0.25 * blink + ')'; ctx.lineWidth = 1; ctx.setLineDash([12, 10]); ctx.lineDashOffset = G.t * 20;
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 0.8, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(255,255,255,' + 0.12 * blink + ')'; ctx.beginPath(); ctx.ellipse(s.x - s.r * 0.35, s.y - s.r * 0.4, s.r * 0.35, s.r * 0.15, -0.6, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(200,245,255,' + 0.8 * blink + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(s.x, s.y, s.r + 5, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(s.life / s.max, 0, 1)); ctx.stroke(); // time left
     if (up) ctx.translate(0, -up);
   }
   if (g25On()) return; // 2.5D: 08g-sky25 draws the beams
@@ -1854,7 +1817,8 @@ function drawTerminal(t) {
   const x = t.x, y = t.y, P = 38;
   ctx.drawImage(ART.term, x - 50, y - 50, 100, 100);
   const scr = t.done ? '#50dc8c' : t.unlocked ? '#4fc3ff' : (Math.sin(G.t * 4) > 0 ? '#ffd23c' : '#7a6a20');
-  ctx.fillStyle = scr; ctx.fillRect(x - 19, y + 11, 16, 8);
+  const run = t.unlocked && !t.done; if (run) { ctx.fillStyle = '#123246'; ctx.fillRect(x - 19, y + 11, 16, 8); } // the screen fills as the upload runs
+  ctx.fillStyle = scr; ctx.fillRect(x - 19, y + 11, run ? 16 * t.progress : 16, 8);
   ctx.fillStyle = 'rgba(0,0,0,.35)'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 19, y + 11.5 + k * 2, 16, 0.6); // scanlines
   ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x - 19, y + 11, 16, 1.2);
   // dish: turns to face the sky while the upload runs, locks when done
@@ -1867,10 +1831,8 @@ function drawTerminal(t) {
   ctx.fillStyle = t.done ? '#5aff9a' : on ? '#ff3a2a' : '#5a1410';
   ctx.beginPath(); ctx.arc(x + P - 5, y - P + 10, 2.4, 0, TAU); ctx.arc(x - P + 10, y + P - 5, 2.4, 0, TAU); ctx.fill();
   if (on) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(x + P - 5.7, y - P + 9.3, 0.8, 0, TAU); ctx.arc(x - P + 9.3, y + P - 5.7, 0.8, 0, TAU); ctx.fill(); }
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.font = 'bold 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(t.label, x - 10, y + 37);
-  ctx.fillStyle = '#e8ecf1'; ctx.fillText(t.label, x - 11, y + 36);
   if (t.done) drawBeam(x + 12, y - 10, '120,255,170', 0.35); // data beam
-  else if (t.inside && !t.unlocked && !G.termPanel) { wLabel(usePrompt() + ' ACTIVATE UPLINK', x, y - P - 12, '#ffd23c'); }
+  else if (t.inside && !t.unlocked && !G.termPanel) wPrompt(x, y - P - 12, 5);
 }
 /* extraction: hexagonal landing pad with hazard edges, 4 floodlights and a terminal at the edge */
 function drawExtractPad(e, on) {
@@ -1889,7 +1851,6 @@ function drawExtractPad(e, on) {
   ctx.fillStyle = '#0c0f12'; ctx.fillRect(tm.x - 9, tm.y - 7, 18, 10);
   ctx.fillStyle = on ? (Math.sin(G.t * 4) > 0 ? '#ffd23c' : '#9a7a20') : '#3a3a30'; ctx.fillRect(tm.x - 8, tm.y - 6, 16, 8);
   ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(tm.x - 8, tm.y - 6, 16, 1);
-  if (on && G.extractT < 0 && !G.shuttle && !G.arcade) { wLabel('CALL EXTRACTION HERE', tm.x, tm.y - 16, '#ffd23c'); }
 }
 /* the Heron dropship: shadow sweeps in, then the ship with engine glows; the ramp drops when it has landed */
 function drawHeron(s) {
@@ -1929,29 +1890,9 @@ function drawProp(pr) {
   } else if (pr.kind === 'wreckpod') { ctx.rotate(-pr.rot); glint(-4, -6, 3, 0.5 + 0.5 * Math.sin(G.t * 1.1 + pr.y)); }
   ctx.restore();
 }
-// Keep the clockwise dash phase of strokeRect but skip the unseen perimeter.
-function strokeBoundary(w, L, T, R, B, inset) {
-  const width = w.W - inset * 2, height = w.H - inset * 2;
-  const x = w.W - inset, y = w.H - inset;
-  let skipped = 0;
-  ctx.beginPath();
-  if (L > inset && R < x && (T < 0) !== (B > w.H)) {
-    if (T < 0) { ctx.moveTo(L, inset); ctx.lineTo(R, inset); skipped = L - inset; }
-    else { ctx.moveTo(R, y); ctx.lineTo(L, y); skipped = width + height + x - R; }
-  } else if (T > inset && B < y && (L < 0) !== (R > w.W)) {
-    if (R > w.W) { ctx.moveTo(x, T); ctx.lineTo(x, B); skipped = width + T - inset; }
-    else { ctx.moveTo(inset, B); ctx.lineTo(inset, T); skipped = width * 2 + height + y - B; }
-  } else { // corners need the original joins
-    ctx.lineDashOffset = -G.t * 14;
-    ctx.strokeRect(inset, inset, width, height);
-    return;
-  }
-  ctx.lineDashOffset = skipped - G.t * 14;
-  ctx.stroke();
-}
 /* outside the mission area: darkened ground fading into fog */
 function drawOutside(w, L, T, R, B) {
-  if (V25.on && edge25Line(w, L, T, R, B)) return; // 2.5D: the border's own look (07w-edge25)
+  if (edge25Own(w)) return; // 2.5D: the land beyond has its own look (07w-edge25)
   // The fog sprites extend 260 units from centres 90 units outside the map.
   if (L >= 170 && T >= 170 && R <= w.W - 170 && B <= w.H - 170) return;
   const F = 160, D = 240, IN = 0.35, OUT = 0.72; // darkening ramps up to the edge, keeps ramping past it, then holds: no hard step at the boundary
@@ -1970,12 +1911,6 @@ function drawOutside(w, L, T, R, B) {
   if (R > w.W - F) band(w.W - F, 0, w.W, 0, 0, IN, w.W - F, T, F, B - T);
   if (T < F) band(0, F, 0, 0, 0, IN, x0, 0, x1 - x0, F);
   if (B > w.H - F) band(0, w.H - F, 0, w.H, 0, IN, x0, w.H - F, x1 - x0, F);
-  if (L < 0 || T < 0 || R > w.W || B > w.H) { // the mission-area boundary itself: a faint marching hazard line
-    ctx.save(); ctx.lineWidth = 3; ctx.setLineDash([26, 18]);
-    ctx.strokeStyle = 'rgba(0,0,0,.35)'; strokeBoundary(w, L, T, R, B, 2);
-    ctx.strokeStyle = 'rgba(255,196,70,' + (0.26 + 0.08 * Math.sin(G.t * 2.4)).toFixed(3) + ')'; strokeBoundary(w, L, T, R, B, 0);
-    ctx.restore();
-  }
   ctx.globalAlpha = 0.09;
   for (let k = 0; k < 14; k++) { // fog banks hugging the edge
     const s = 260, t = (k / 14) * (w.W + w.H) * 2 + G.t * 12;
@@ -1991,8 +1926,6 @@ function drawOutside(w, L, T, R, B) {
 function drawTower(t) {
   if (V25.on && brood25Hook(brood25Tower, t)) return; // 2.5D (07r-brood25)
   const pu = 0.6 + 0.4 * Math.sin(G.t * 3 + t.ph);
-  const p = G.player;
-  if (!t.dead && d2(p.x, p.y, t.x, t.y) < 800 * 800) { ctx.strokeStyle = 'rgba(255,90,40,.25)'; ctx.lineWidth = 2; ctx.setLineDash([14, 12]); ctx.beginPath(); ctx.arc(t.x, t.y, 500, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } // jamming range
   if (paintTower(t)) return;
   ctx.drawImage(ART.mound, t.x - 50, t.y - 50, 100, 100);
   if (t.dead) { ctx.fillStyle = 'rgba(20,10,4,.7)'; ctx.beginPath(); ctx.arc(t.x, t.y, 22, 0, TAU); ctx.fill(); return; }
@@ -2005,8 +1938,6 @@ function drawTower(t) {
   ctx.fillStyle = t.flash > 0 ? '#fff' : 'rgba(255,140,40,' + (0.7 + 0.3 * pu) + ')'; ctx.beginPath(); ctx.arc(t.x + 12, t.y - 44, 9 + pu * 2, 0, TAU); ctx.fill();
   ctx.fillStyle = 'rgba(255,230,160,.8)'; ctx.beginPath(); ctx.arc(t.x + 10, t.y - 46, 3.5, 0, TAU); ctx.fill();
   if (t.flash > 0) t.flash -= 1 / 60;
-  if (t.hp < t.max) bar(t.x, t.y - 66, 70, t.hp / t.max, '#ff9a3a');
-  wLabel('SPORE TOWER', t.x, t.y - 74, '#ff9a3a');
 }
 function drawSamples(w, vis) {
   for (const sm of w.samples) {
@@ -2018,11 +1949,8 @@ function drawSamples(w, vis) {
     ctx.fillStyle = col; ctx.globalAlpha = pu; ctx.fillRect(sm.x - 2.5, sm.y - 4.5, 5, 7); ctx.globalAlpha = 1;
   }
   for (const sd of G.sampleDrops) {
-    if (V25.on && pl25Hook(pl25SampleDrop, sd)) continue;
-    paintSampleDrop(sd);
-    const pu = 0.5 + 0.5 * Math.sin(G.t * 6);
-    ctx.strokeStyle = 'rgba(125,255,138,' + (0.4 + 0.5 * pu) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sd.x, sd.y, 18 + pu * 4, 0, TAU); ctx.stroke();
-    wLabel('SAMPLES', sd.x, sd.y - 26, '#7dff8a');
+    if ((V25.on && pl25Hook(pl25SampleDrop, sd)) || paintSampleDrop(sd)) continue;
+    ctx.fillStyle = '#2a2d33'; ctx.fillRect(sd.x - 7, sd.y - 6, 14, 12); ctx.fillStyle = '#7dff8a'; ctx.fillRect(sd.x - 5, sd.y - 4, 10, 5);
   }
   const p = G.player;
   for (const c of w.caches) { // supply caches: olive crate with a yellow stripe; E opens it
@@ -2040,14 +1968,12 @@ function drawSamples(w, vis) {
     if (!c.open) { ctx.fillStyle = Math.sin(G.t * 4 + c.x) > 0 ? '#9dff6a' : '#2e4a1e'; ctx.fillRect(7, -7, 4, 3); }
     ctx.restore();
     if (!c.open) glint(c.x - 10, c.y - 8, 2.4, 0.4 + 0.4 * Math.sin(G.t * 1.5 + c.y));
-    // The cache preview is drawn in screen space after the lighting pass.
   }
   const bb = w.blackbox;
   if (bb && !bb.delivered && !bb.carried && vis(bb.x, bb.y, 20) && !(V25.on && pl25Hook(pl25Blackbox, bb))) {
     if (!paintObj('blackbox', bb.x, bb.y, 28, 22)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(bb.x - 8, bb.y - 4, 20, 14);
     ctx.fillStyle = '#16181b'; ctx.fillRect(bb.x - 10, bb.y - 7, 20, 14); ctx.fillStyle = '#f2c230'; ctx.fillRect(bb.x - 10, bb.y - 1, 20, 2); }
     ctx.fillStyle = Math.sin(G.t * 5) > 0 ? '#ff3a2a' : '#5a1410'; ctx.beginPath(); ctx.arc(bb.x + 6, bb.y - 4, 1.8, 0, TAU); ctx.fill();
-    wLabel('BLACK BOX', bb.x, bb.y - 14, '#ffd23c');
   }
 }
 function drawBreaches(vis) {

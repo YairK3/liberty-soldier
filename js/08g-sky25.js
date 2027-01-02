@@ -387,7 +387,7 @@ function sky25Draw() {
   lit25Line(null);
   g.globalCompositeOperation = 'lighter';
   if (ash || as) s25embers(Math.max(ash, as), as > 0); if (rain) s25rain(rain, false);
-  for (let i = 0; i < n.co; i++) { lit25Line(Q.co[i].y); s25column(Q.co[i], i); } if (n.tr) s25tracers();
+  for (let i = 0; i < n.co; i++) { lit25Line(Q.co[i].y); s25column(Q.co[i]); } if (n.tr) s25tracers();
   lit25Depth(false);
   s25close();
 }
@@ -410,7 +410,6 @@ function s25laser(o) {
   dust(true);
   // the burning pool, flat on the ground
   s25q(S.halo, x, y, W * 25, W * 25 * sy, 1, 0, 255, 60, 22, 0.6 * on * fl); { const a = t * 0.13, r = W * 9.5; g.setTransform(1, 0, 0, 1, 0, 0); s25q(S.molten, x, y, r, r * sy, 1, 0, 255, 120, 40, 0.95 * on); s25q(S.molten, x, y, r * 0.62, r * 0.62 * sy, -1, 0, 255, 200, 120, (0.65 + 0.25 * Math.sin(t * 13)) * on); }
-  for (let i = 0; i < 2; i++) { const u = (t * 1.5 + i * 0.5) % 1, r = W * (4 + 11 * u); s25q(S.ring, x, y, r * 2, r * 2 * sy, 1, 0, 255, 120, 60, 0.38 * (1 - u) * (1 - u) * on); }
   spark(true);
   // the column: wide halo, red body, two sheets of energy running down at different speeds, white core
   s25beam('halo', x, y, top, w * 13, 255, 38, 18, 0.5); s25beam('halo', x, y, top, w * 5.4, 255, 74, 30, 0.95);
@@ -421,15 +420,14 @@ function s25laser(o) {
   s25q(S.halo, x, y - W * 0.4, W * 10, W * 7.6, 1, 0, 255, 150, 80, 0.9 * on * fl); s25q(S.halo, x, y - W * 0.2, W * 4.6, W * 3.4, 1, 0, 255, 245, 225, on);
   spark(false); dust(false); g.globalCompositeOperation = 'source-over';
 }
-function s25column(o, i) {
+function s25column(o) { // o.up: a beacon's signal, one thin soft beam; else a weapon's or the drop pod's
   let y = d25Y(o.y, o.gz); const s = SKY25, S = s.S, t = s.t, c = o.c, x = o.x, L = o.h * V25.KZ, sy = V25.KY, p = 1 + 0.12 * Math.sin(t * 6 * TAU), a = o.a; if (a <= 0) return;
   const bm = (k, w, r, g, b, al) => { s25q(S['f' + k], x, y - L / 2, w, L, 1, 0, r, g, b, al); s25q(S[k], x, y + w * sy / 4, w, w * sy / 2, 1, 0, r, g, b, al, 0.5, 1); };
+  if (o.up) { y -= o.up; bm('halo', 15, c[0], c[1], c[2], 0.5 * a); bm('core', 2.4, c[0], c[1], c[2], 0.7 * a); return; }
   s25q(S.halo, x, y, 130, 130 * sy, 1, 0, c[0], c[1], c[2], 0.5 * a * p);
-  for (let q = 0; q < 2; q++) { const u = (t * 0.9 + q * 0.5 + i * 0.3) % 1, r = 8 + 46 * u; s25q(S.ring, x, y, r * 2, r * 2 * sy, 1, 0, c[0], c[1], c[2], 0.75 * a * (1 - u) * Math.min(1, u * 6)); }
-  y -= o.up;
   bm('halo', 78 * p, c[0], c[1], c[2], 0.34 * a); bm('halo', 26 * p, c[0], c[1], c[2], 0.8 * a); bm('core', 6.5, c[0], c[1], c[2], 0.9 * a); bm('core', 2.8, 255, 255, 255, 0.95 * a);
   for (let q = 0; q < 14; q++) { const T = 1.2 + 1.4 * s25r(q, 131), u = (t / T + s25r(q, 132)) % 1, an = s25r(q, 133) * TAU + t * 2.2, R = 9 + 7 * s25r(q, 134), h = u * L * 0.55, k = Math.sin(an) * 0.35 + 0.65; s25q(S.core, x + Math.cos(an) * R, y + Math.sin(an) * R * sy - h, 1.8, 5 + 6 * s25r(q, 135), 1, 0, c[0] * 0.6 + 100, c[1] * 0.6 + 100, c[2] * 0.6 + 100, 0.85 * a * k * (1 - u) * Math.min(1, u * 9)); } // sparks of the signal climbing round it
-  if (o.up) s25q(S.halo, x, y, 16, 13, 1, 0, 255, 255, 255, 0.75 * a); else s25q(S.halo, x, y - 2, 30, 24, 1, 0, 255, 255, 255, 0.75 * a);
+  s25q(S.halo, x, y - 2, 30, 24, 1, 0, 255, 255, 255, 0.75 * a);
 }
 function s25shell(o, i) {
   const s = SKY25, S = s.S, g = s.g, t = s.t, d = o.d, k = o.k, hz = V25.KZ, h = d.H * (1 - k), vx = d.sx, vy = d.sy * V25.KY + hz, vl = Math.hypot(vx, vy), cx = vx / vl, cy = vy / vl; // unit fall direction on screen

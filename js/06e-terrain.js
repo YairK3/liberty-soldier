@@ -219,7 +219,7 @@ function updateGeysers(dt) {
     if (g.st === 0) {
       if (puffs && Math.random() < dt * 1.5) { const q = part(g.x + rand(-6, 6), g.y, rand(-6, 6), -rand(10, 25), 1.6, 6, 'rgba(220,240,255,.25)', 0.97, 10); q.kind = 3; }
       if (g.t <= 0) { g.st = 1; g.t = 1.6; if (near) AU.play('hiss', 0, g.x, g.y); }
-    } else if (g.st === 1) { // hissing: the warning ring fills
+    } else if (g.st === 1) { // hissing: the danger glow rises (drawTerrainUnder)
       if (puffs && Math.random() < dt * 14) { const q = part(g.x + rand(-10, 10), g.y, rand(-20, 20), -rand(20, 50), 1, 7, 'rgba(225,245,255,.4)', 0.95, 10); q.kind = 3; }
       if (g.t <= 0) { g.st = 2; g.t = 1.1; g.hitP = false; if (near) { AU.play('vent', 0, g.x, g.y); if (puffs) for (let k = 0; k < 14; k++) { const a = Math.random() * TAU, q = part(g.x, g.y, Math.cos(a) * rand(80, 200), Math.sin(a) * rand(80, 200) - 40, rand(0.8, 1.4), rand(8, 14), 'rgba(225,245,255,.5)', 0.9, 16); q.kind = 3; } }
         queryAliens(g.x, g.y, GEY_R + ALIEN_REACH); G.ally = true;
@@ -304,22 +304,8 @@ function bakeReeds(g, t, rr) { // short reeds standing in the shallows along a p
       g.strokeStyle = rr() < 0.5 ? 'rgba(104,108,62,.9)' : 'rgba(78,88,52,.9)'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(bx + ox, by + oy); g.lineTo(bx + ox + lean, by + oy - l); g.stroke(); }
   }
 }
-function drawTerrainUnder(vis) { // world space, under the bugs: ripples and the geyser warning rings
-  if (TERR.ripples.length && !liq25On()) { // 2.5D: the water itself carries them (07w-liquid25)
-    ctx.lineWidth = 1.3;
-    for (const q of TERR.ripples) {
-      if (!vis(q.x, q.y, 30)) continue;
-      const f = q.t / q.max, r = q.r + f * 22;
-      ctx.strokeStyle = 'rgba(' + q.col + ',' + (0.55 * (1 - f)) + ')'; ctx.beginPath(); ctx.ellipse(q.x, q.y, r, r * 0.55, 0, 0, TAU); ctx.stroke();
-    }
-  }
-  for (const g of TERR.gey) {
-    if (g.st === 0 || !vis(g.x, g.y, GEY_R + 10)) continue;
-    const f = g.st === 1 ? 1 - g.t / 1.6 : 1, up = v25Lift(groundZ(g.x, g.y)); if (up) { ctx.save(); ctx.translate(0, up); }
-    ctx.strokeStyle = 'rgba(150,225,255,' + (g.st === 1 ? 0.35 + 0.4 * Math.abs(Math.sin(G.t * 10)) : 0.25) + ')'; ctx.lineWidth = 2;
-    ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(g.x, g.y, GEY_R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(170,230,255,' + (g.st === 2 ? 0.22 : 0.12) + ')'; ctx.beginPath(); ctx.arc(g.x, g.y, GEY_R * f, 0, TAU); ctx.fill(); if (up) ctx.restore();
-  }
+function drawTerrainUnder(vis) { // world space, under the bugs: where a geyser is about to burst (ripples are only drawn by the water itself, 07w-liquid25)
+  for (const g of TERR.gey) if (g.st === 1 && vis(g.x, g.y, GEY_R + 10)) dangerSpot(g.x, g.y, GEY_R, 1 - g.t / 1.6);
 }
 function drawWhirl(wh) {
   const x = wh.x, y = wh.y, t = wh.ph, H = 160, N = 16;

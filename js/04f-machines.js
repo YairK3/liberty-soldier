@@ -36,6 +36,7 @@ Object.assign(ALIENS, {
   levy: { name: 'Levy', r: 17, hp: 260, speed: 54, dmg: 34, atk: 5.5, color: '#727b84', dark: '#262b31', keep: 470, armor: 1, back: 0, mach: 1, hvy: 1 },
   lien: { name: 'Lien', r: 9, hp: 36, speed: 205, dmg: 6, atk: 1.9, color: '#8a949e', dark: '#2a3036', armor: 0, fly: 1, mach: 1 },
 });
+const LEVY_R = 58; // blast of a Levy rocket
 const MACH_TYPES = ['bailiff', 'shear', 'assessor', 'levy', 'lien'];
 const BOLT_COL = '#ff4a3a', HBOLT_COL = '#ff7a2a';
 const isBolt = b => b.color === BOLT_COL || b.color === HBOLT_COL;
@@ -174,7 +175,7 @@ function updateMachine(a, dt, p, dx, dy, dist, pAlive, searching) {
     if (dist < a.r + p.r + 8 && a.atkT2 <= 0 && face < 1.1 && pAlive) { a.atkT2 = 1.4; bugHit(a.d.dmg, a); p.vx += ux * 480; p.vy += uy * 480; } // a stamp at point-blank
     a.stepT -= dt * Math.hypot(a.vx, a.vy) / 40;
     if (a.stepT <= 0) { a.stepT = 1; AU.play('mstep', 1.4, a.x, a.y); if (d2(a.x, a.y, p.x, p.y) < 300 * 300) G.shake = Math.max(G.shake, 1.5); }
-  } else if (t === 'levy') { // rocket carrier: keeps far back, marks a spot (red ring, beeps) for 1.1 s, then a rocket arcs in
+  } else if (t === 'levy') { // rocket carrier: keeps far back, marks a spot (red ground, beeps) for 1.1 s, then a rocket arcs in
     if (a.state === 0) {
       keepAt(a.d.keep);
       if (a.atkT <= 0 && pAlive && dist < 760 && !G.tut) { a.state = 1; a.stT = 1.1; a.tx = p.x + p.vx * 0.5; a.ty = p.y + p.vy * 0.5; a.beepT = 0; }
@@ -249,7 +250,7 @@ function machDeath(a, kx, ky, dmg, quiet, pen, kind) {
 }
 
 /* ---------- drops: a Collector dropship brings the reinforcements ---------- */
-/* replaces startBreach on machine maps: red landing ring and alarm, the dropship sweeps in (2.2 s), units fall one by one, it leaves */
+/* replaces startBreach on machine maps: red light on the ground and an alarm, the dropship sweeps in (2.2 s), units fall one by one, it leaves */
 const DROP_ARRIVE = 3, DROP_GAP = 0.5, DROP_LINGER = 3.5, SHIP_HP = 1600, SHIP_R = 54, SHIP_FALL = 1.5;
 /* the dropship can be shot down: armoured (hits scale with the weapon's pen), so rockets, the railgun and big blasts bring it down while a rifle only scratches it.
    Down, it spirals out of the sky, crashes in a blast that kills what it carried and anyone under it. */
@@ -360,7 +361,7 @@ function updateMachines(dt) {
     if (f >= 1) {
       G.machRockets.splice(i, 1);
       if (shieldBlocks(r.tx, r.ty) && !shieldBlocks(r.sx, r.sy)) { burst(r.tx, r.ty, 12, '#9fe8ff', 120, 0.4, 3); AU.play('shieldhit', 0, r.tx, r.ty); continue; }
-      machBlast(r.tx, r.ty, 58, r.dmg);
+      machBlast(r.tx, r.ty, LEVY_R, r.dmg);
     }
   }
 }
@@ -500,14 +501,7 @@ function drawMachine(a) {
   if (a.burn > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,30,' + (0.22 + 0.12 * Math.sin(G.t * 25 + a.leg * 7)) + ')'; bE(ctx, 0, 0, R * 1.05, R * 0.8); ctx.fill(); ctx.globalCompositeOperation = go; }
   else if (a.slow > 0) { ctx.fillStyle = 'rgba(140,220,80,.2)'; bE(ctx, 0, 0, R, R * 0.75); ctx.fill(); }
   ctx.restore();
-  if (a.dk) return; // dying: no bars or signs (04n-kills)
-  if (a.calling > 0) { // signalling a drop: a red flare beam and a countdown bar
-    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,40,' + (0.25 + 0.2 * Math.sin(G.t * 20)) + ')'; ctx.fillRect(a.x - 2, a.y - 120, 4, 120); ctx.globalCompositeOperation = go;
-    bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff5a48'); ctx.fillStyle = Math.sin(G.t * 16) > 0 ? '#ff5a48' : '#fff'; ctx.font = '700 16px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', a.x, a.y - a.r - 26);
-  }
-  if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y - h, a.r + 5, 0, TAU); ctx.stroke(); }
-  if (a.big) { bar(a.x, a.y - a.r - 24, 120, a.hp / a.max, '#ff5a48'); ctx.fillStyle = '#ff5a48'; ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ASSESSOR PRIME', a.x, a.y - a.r - 30); }
-  else if (a.d.hvy && a.hp < a.max) bar(a.x, a.y - a.r - 14 - h, 44, a.hp / a.max, '#ff6b4a');
+  if (a.calling > 0 && !a.dk) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,60,40,' + (0.25 + 0.2 * Math.sin(G.t * 20)) + ')'; ctx.fillRect(a.x - 2, a.y - 120, 4, 120); ctx.globalCompositeOperation = go; } // signalling a drop: its red flare
 }
 const WRECK_STUB = { state: 0, ph: 0.6, leg: 0, fireT: 0, burstN: 0 };
 function drawMachWreck(d) {
@@ -561,30 +555,17 @@ function drawFab(n) {
     ctx.fillStyle = '#c9a227'; ctx.fillRect(4, -15, 2, 30);
     ctx.restore();
     if (h.flash > 0) { h.flash -= 1 / 60; ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill(); }
-    if (h.hp < h.max) bar(h.x, h.y - h.r - 12, 34, h.hp / h.max, '#d59cff');
   }
   if (dead) { ctx.fillStyle = 'rgba(10,8,6,.5)'; ctx.beginPath(); ctx.moveTo(x - 30, y - H - 10); ctx.lineTo(x + 5, y - H + 6); ctx.lineTo(x + 26, y - H - 20); ctx.lineTo(x + 10, y - H + 26); ctx.lineTo(x - 20, y - H + 18); ctx.closePath(); ctx.fill(); } // caved-in roof
 }
-/* ground-level warnings (drawn after the breaches): drop zones and Levy target rings */
+/* the ground a Levy rocket is about to hit (drawn after the breaches) */
 function drawMachWorld(vis) {
-  if (!G.machDrops.length && !G.machRockets.length && !isMach()) return;
-  for (const d of G.machDrops) {
-    if (!vis(d.x, d.y, 120) || d.spawned >= d.n) continue;
-    const pu = 0.5 + 0.5 * Math.sin(G.t * 10), f = Math.min(1, d.t / DROP_ARRIVE), up = v25Flat(d.x, d.y); if (up) ctx.translate(0, up);
-    ctx.strokeStyle = 'rgba(255,60,40,' + (0.45 + 0.35 * pu) + ')'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]); ctx.lineDashOffset = -G.t * 40;
-    ctx.beginPath(); ctx.arc(d.x, d.y, 70, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(255,50,30,' + (0.08 + 0.1 * f) + ')'; ctx.beginPath(); ctx.arc(d.x, d.y, 70 * f, 0, TAU); ctx.fill();
-    for (let k = 0; k < 4; k++) { const an = k * Math.PI / 2 + G.t * 0.8, r0 = 84 + pu * 6; ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.moveTo(d.x + Math.cos(an) * r0, d.y + Math.sin(an) * r0); ctx.lineTo(d.x + Math.cos(an + 0.12) * (r0 + 14), d.y + Math.sin(an + 0.12) * (r0 + 14)); ctx.lineTo(d.x + Math.cos(an - 0.12) * (r0 + 14), d.y + Math.sin(an - 0.12) * (r0 + 14)); ctx.closePath(); ctx.fill(); }
-    if (up) ctx.translate(0, -up);
-  }
-  const ring = (x, y, f) => { y += v25Flat(x, y); // a Levy target: closes in as the rocket nears
-    const r = 58 * (1.4 - 0.4 * f); ctx.strokeStyle = 'rgba(255,60,40,' + (0.5 + 0.4 * Math.sin(G.t * 24)) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,40,20,' + (0.08 + 0.18 * f) + ')'; ctx.beginPath(); ctx.arc(x, y, 58 * f, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x - 12, y); ctx.lineTo(x + 12, y); ctx.moveTo(x, y - 12); ctx.lineTo(x, y + 12); ctx.stroke();
-  };
-  for (const a of G.aliens) if (a.type === 'levy' && a.state === 1 && a.hp > 0 && vis(a.tx, a.ty, 80)) ring(a.tx, a.ty, 0.5 * (1 - a.stT / 1.1));
-  for (const r of G.machRockets) if (vis(r.tx, r.ty, 80)) ring(r.tx, r.ty, 0.5 + 0.5 * r.t / r.flight);
+  for (const r of G.machRockets) if (vis(r.tx, r.ty, 80)) dangerSpot(r.tx, r.ty, LEVY_R, 0.5 + 0.5 * r.t / r.flight);
+  if (isMach()) for (const a of G.aliens) if (a.type === 'levy' && a.state === 1 && a.hp > 0 && vis(a.tx, a.ty, 80)) dangerSpot(a.tx, a.ty, LEVY_R, 0.5 * (1 - a.stT / 1.1));
 }
+/* one thin line, firmer as the shot comes closer: the only warning of a burst */
+const aimRay = k => 'rgba(255,50,30,' + (0.14 + 0.3 * clamp(k, 0, 1)) + ')';
+const machWind = a => 1 - a.stT / (a.type === 'assessor' ? 0.75 : a.sup ? 0.65 : 0.45);
 /* things above the ground: aim lasers, rockets in flight, Collector dropships (drawn after the flyers) */
 function drawMachAir(vis) {
   if (V25.on && ti25Air(vis)) return; // 07s-tithe25
@@ -594,8 +575,7 @@ function drawMachAir(vis) {
   for (const a of G.aliens) { // red aim lasers before a burst
     if (a.hp <= 0 || a.state !== 1 || (a.type !== 'bailiff' && a.type !== 'assessor') || !vis(a.x, a.y, 600)) continue;
     const p = machAim(a), an = a.type === 'assessor' ? a.ang : Math.atan2(p.y - a.y, p.x - a.x), L = a.type === 'assessor' ? 640 : Math.min(640, Math.hypot(p.x - a.x, p.y - a.y) + 40);
-    ctx.strokeStyle = 'rgba(255,50,30,' + (0.35 + 0.3 * Math.sin(G.t * 40)) + ')'; ctx.lineWidth = a.type === 'assessor' ? 3 : 1.4;
-    for (const sd of a.type === 'assessor' ? [-1, 1] : [0]) { const ox = -Math.sin(a.ang) * sd * a.r * 0.95 * 1.3, oy = Math.cos(a.ang) * sd * a.r * 0.95 * 1.3; ctx.beginPath(); ctx.moveTo(a.x + ox, a.y + oy); ctx.lineTo(a.x + ox + Math.cos(an) * L, a.y + oy + Math.sin(an) * L); ctx.stroke(); }
+    ctx.strokeStyle = aimRay(machWind(a)); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + Math.cos(an) * L, a.y + Math.sin(an) * L); ctx.stroke();
   }
   ctx.globalCompositeOperation = go;
   for (const r of G.machRockets) { // rockets: body high in the air, a hot tail
@@ -625,16 +605,12 @@ function drawMachAir(vis) {
     if (d.flash > 0) { collectorShape(1); ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.7, d.flash * 7) + ')'; ctx.fill(); }
     ctx.restore();
     }
-    if (!d.down && d.hp < d.maxHp && d.t > 0.5 && d.t < (d.end || 1e9) + 1.5) { // hull bar
-      const bx = s.x, by = s.y - s.h * 0.35 - 62 * k, f = Math.max(0, d.hp / d.maxHp);
-      ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(bx - 32, by, 64, 6); ctx.fillStyle = f > 0.5 ? '#ffd34a' : '#ff5a48'; ctx.fillRect(bx - 31, by + 1, 62 * f, 4);
-    }
   }
 }
 function collectorShape() { // top view: a blunt arrowhead hull with swept stub wings
   mPoly([66, 0, 40, -16, 14, -22, 8, -54, -10, -58, -30, -26, -60, -40, -72, -38, -62, -14, -66, 0, -62, 14, -72, 38, -60, 40, -30, 26, -10, 58, 8, 54, 14, 22, 40, 16]);
 }
-/* lights and glow (renderLighting): eyes, cores, bolts' sources, drop rings, dropship engines, fabricator forges */
+/* lights and glow (renderLighting): eyes, cores, bolts' sources, drop zones, dropship engines, fabricator forges */
 function machLight(a, L, E) {
   if (V25.on && ti25Light(a, L, E)) return;
   const hx = a.x + Math.cos(a.ang) * a.r * 0.8, hy = a.y + Math.sin(a.ang) * a.r * 0.8 - (a.d.fly ? a.h || 0 : 0);
@@ -656,7 +632,7 @@ function machLights(L, E, vis) {
   }
   if (V25.on && ti25AirLights(L, E, vis)) return;
   for (const d of G.machDrops) { if (d.spawned < d.n) L(d.x, d.y, 120, '255,50,30', 0.25 + 0.15 * Math.sin(G.t * 10)); const s = dropShip(d); if (vis(s.x, s.y, 200)) { L(s.x, s.y, 160, '255,120,60', 0.35); E(s.x, s.y - s.h * 0.35, 30, '255,130,70', 0.6); } }
-  for (const r of G.machRockets) { L(r.x, r.y - r.h, 80, '255,140,60', 0.5); E(r.x, r.y - r.h, 14, '255,180,90', 1); L(r.tx, r.ty, 70, '255,40,20', 0.3); }
+  for (const r of G.machRockets) { L(r.x, r.y - r.h, 80, '255,140,60', 0.5); E(r.x, r.y - r.h, 14, '255,180,90', 1); }
 }
 /* HUD words */
 const nestWord = (w, n) => w && w.faction === MACH_ID ? (n === 1 ? 'Fabricator' : 'Fabricators') : w && w.faction === 'coda' ? (n === 1 ? 'Spire' : 'Spires') : (n === 1 ? 'Nest' : 'Nests');

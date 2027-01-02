@@ -52,7 +52,6 @@ function sw25Flyer(g, a) {
   if (a.burn > 0 || a.slow > 0 || a.state === 1) { const go = g.globalCompositeOperation, w = a.r * 1.6; g.globalCompositeOperation = 'lighter'; g.globalAlpha = ga * (a.state === 1 ? 0.16 + 0.12 * Math.sin(G.t * 40) : 0.45 + 0.2 * Math.sin(G.t * 25 + (a.leg || 0) * 7));
     g.drawImage(swDisc(a.slow > 0 && !(a.burn > 0) ? '120,220,70' : '255,120,30'), -w, -w, w * 2, w * 2); g.globalCompositeOperation = go; }
   g.restore(); g.globalAlpha = ga;
-  if (a.stun > 0) { g.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, a.r + 5, (a.r + 5) * P25.sp, 0, 0, TAU); g.stroke(); }
   return true;
 }
 

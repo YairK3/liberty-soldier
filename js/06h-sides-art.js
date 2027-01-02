@@ -49,10 +49,10 @@ function sdDrumCv(g) { // one drum lying on its side, leaking
 function sdDrawDrum(o, D) {
   if (PL25.shade) return; const p = G.player;
   if (o.carried) { ctx.save(); const x = p.x - Math.cos(p.ang) * 15, y = p.y - Math.sin(p.ang) * 15; if (V25.on) { v25Up(ctx, x, y, groundZ(x, y)); ctx.translate(0, -26 * V25.KZ); } else { ctx.translate(x, y); ctx.rotate(p.ang + Math.PI / 2); } ctx.drawImage(siteCv('drum', 48, sdDrumCv), -22, -22, 44, 44); ctx.restore(); return; }
-  sdUp('drum', 48, sdDrumCv, o.x, o.y, 1.15); if (o.set || !sdLive(D)) return; const pu = 0.5 + 0.5 * Math.sin(G.t * 4); siteRing(o.x, o.y, 24 + pu * 4, 'rgba(255,170,90,' + (0.4 + 0.4 * pu) + ')', 2); if (siteSee(o, 360)) siteText(siteSee(o, 46) ? usePrompt() + ' PICK UP' : 'LEAKING DRUM', o.x, o.y, 24, 34, SD.col.depot);
+  sdUp('drum', 48, sdDrumCv, o.x, o.y, 1.15); if (o.set || !sdLive(D)) return; if (siteSee(o, 46)) wPrompt(o.x, V25.on ? siteUp(o.x, o.y, 34) : o.y - 24);
 }
 function depotDraw(w, vis) {
-  sdReg(); const D = w.depot, T = D.trail, o = D.drum;
+  sdReg(); const D = w.depot, T = D.trail, o = D.drum; if (sdLive(D) && D.heat >= 0) dangerSpot(D.x, D.y, SD.DEPOT_R, 1 - D.heat / SD.HEAT);
   if (T.length > 1 && (vis(D.x, D.y, 1200) || !D.lit)) { ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
     for (const [c, l, off] of [['rgba(10,7,5,.55)', 13, 0], ['rgba(24,15,9,.9)', 8, 0], ['rgba(255,190,120,.5)', 1.6, -2]]) { ctx.strokeStyle = c; for (let i = 1; i < T.length; i++) { const a = T[i - 1], b = T[i]; if (!vis(b.x, b.y, 40) || off && D.lit && i > D.lo && i < D.hi) continue; ctx.lineWidth = l * (0.75 + b.s * 0.5); ctx.beginPath(); ctx.moveTo(a.x, siteUp(a.x, a.y, 0) + off); ctx.lineTo(b.x, siteUp(b.x, b.y, 0) + off); ctx.stroke(); } }
     ctx.restore(); if (D.st === 'set' && !D.lit) { const u = (G.t * 9) % T.length, i = T.length - 1 - (u | 0), q = T[i]; if (vis(q.x, q.y, 30)) siteLamp(q.x, q.y, 4, '255,180,90', 20, 0.8); } }
@@ -61,11 +61,6 @@ function depotDraw(w, vis) {
 }
 function depotAir(w, vis) { // black smoke over the ruin for the rest of the mission
   const D = w.depot; if (D.st !== 'won' || !vis(D.x + 110, D.y - 120, 420)) return; siteSmokeAt({ k: 'hold', x: D.x, y: D.y, bits: [D] }, ['rgba(18,16,16,.85)', 17]);
-}
-function depotMarks(w) {
-  const D = w.depot; if (!sdLive(D) || !D.lit && D.heat < 0 || D.st === 'won') return; const x = w2sx(D.x), y = w2sy(D.y, groundZ(D.x, D.y)), R = SD.DEPOT_R * SCALE, hot = D.heat >= 0, a = hot ? 0.55 + 0.35 * Math.sin(G.t * 14) : 0.4;
-  ctx.save(); ctx.strokeStyle = 'rgba(255,80,50,' + a + ')'; ctx.fillStyle = 'rgba(255,60,40,' + a * 0.16 + ')'; ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.ellipse(x, y, R, R * V25.KY, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
-  if (hot) evLabel('BLAST IN ' + Math.ceil(D.heat), D.x, D.y, 110, '#ff8a5a');
 }
 function depotLights(w, L, E) { const D = w.depot; if (D.lit && !D.blown) for (const i of [D.lo, D.hi]) { const q = D.trail[i]; if (q) { L(q.x, q.y, 150, '255,150,60', 0.7); E(q.x, siteUp(q.x, q.y, 10), 22, '255,160,70', 1); } } if (D.heat >= 0 && !D.blown) L(D.x, D.y, 340, '255,110,40', 0.7); else if (D.st === 'won') L(D.x, D.y, 260, '255,120,50', 0.35 + 0.08 * Math.sin(G.t * 9)); else L(D.x, D.y, 150, '255,190,110', 0.25); }
 
@@ -98,23 +93,15 @@ function hoardDraw(w, vis) {
   const sh = H.warn > 0 ? rand(-2, 2) : 0; sdFlat(siteCv('crust-' + n, 260, g => sdCrustCv(g, w.pal)), H.x + sh, H.y, 260);
   const f = 1 - Math.max(0, H.s) / 100, y0 = siteUp(H.x, H.y, 0); ctx.save(); ctx.translate(H.x + sh, y0); ctx.lineJoin = ctx.lineCap = 'round';
   for (const [c, l] of [['rgba(8,5,3,.8)', 1.2 + f * 6], ['rgba(255,130,50,' + (0.1 + f * 0.7) + ')', 0.3 + f * 1.8]]) { ctx.strokeStyle = c; ctx.lineWidth = l; ctx.beginPath(); SD_CRACKS.forEach((P, i) => { if (i / SD_CRACKS.length > 0.3 + f) return; const m = Math.max(2, Math.ceil(P.length * Math.min(1, 0.45 + f))); P.slice(0, m).forEach((q, j) => (j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); }); ctx.stroke(); }
-  ctx.restore(); evRing(H.x, H.y, SD.HOARD_R, H.took && H.s < 35 ? '#ff5a3a' : SD.col.hoard, H.took ? 0.5 : 0.3, H.took ? Math.max(0, H.s) / 100 : null);
+  ctx.restore(); if (H.took && H.s < 35) dangerSpot(H.x, H.y, SD.HOARD_R, 1 - Math.max(0, H.s) / 35); // about to go
   for (const q of H.loot) if (!q.taken) v25Put(sdDrawLoot, q, H);
 }
-function hoardMarks(w) { const H = w.hoard; if (sdLive(H) && sdSee(H.x, H.y, 100)) { if (H.took && H.s < 35 && Math.sin(G.t * 16) > -0.3) evLabel('GET OUT', H.x, H.y - SD.HOARD_R, 30, '#ff6a4a'); else if (!H.took) evLabel('HOARD', H.x, H.y - SD.HOARD_R, 24, SD.col.hoard); } }
 function hoardLights(w, L, E) { const H = w.hoard; if (sdLive(H)) { L(H.x, H.y, 210, '255,205,110', 0.4); for (const q of H.loot) if (!q.taken) E(q.x, siteUp(q.x, q.y, 9), 8, q.k === 'r' ? '255,120,230' : '255,205,110', 0.6); } }
 
 /* ---------- bounty ---------- */
-function bountyDraw(w, vis) {
-  const B = w.bounty, a = B.a; if (B.st !== 'here' || !a || !vis(a.x, a.y, 90)) return; const y = siteUp(a.x, a.y, 0), R = a.r * 1.9;
-  ctx.save(); ctx.translate(a.x, y); ctx.rotate(G.t * 0.9); ctx.strokeStyle = 'rgba(255,70,50,.75)'; ctx.lineWidth = 2.4; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, R, i * Math.PI / 2 + 0.25, i * Math.PI / 2 + 1.2); ctx.stroke(); } ctx.restore();
+function bountyDraw(w, vis) { // its size, its red light and a dark haze tell it from the others
+  const B = w.bounty, a = B.a; if (B.st !== 'here' || !a || !vis(a.x, a.y, 90)) return;
   if (Math.random() < 0.05) { const q = part(a.x + rand(-6, 6), a.y + rand(-6, 6), rand(-10, 10), -rand(8, 24), rand(0.6, 1), rand(5, 8), 'rgba(30,8,8,.45)', 0.96, 10); q.kind = 3; }
-}
-function bountyMarks(w) {
-  const B = w.bounty, a = B.a; if (B.st !== 'here' || !a || a.hp <= 0) return; const h = 40 + a.r * 2, x = w2sx(a.x), y = w2sy(a.y, V25.on ? groundZ(a.x, a.y) + h : 0) - (V25.on ? 0 : h * 0.55 * SCALE); if (x < 0 || y < 0 || x > VW || y > VH) return; const W = 92, f = clamp(a.hp / a.max, 0, 1);
-  ctx.save(); ctx.textAlign = 'center'; ctx.font = '800 15px "Barlow Condensed", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,8,10,.8)'; ctx.fillStyle = '#ffd0c8'; ctx.strokeText(B.who.toUpperCase(), x, y - 7); ctx.fillText(B.who.toUpperCase(), x, y - 7);
-  ctx.fillStyle = 'rgba(8,8,10,.75)'; ctx.fillRect(x - W / 2 - 1, y - 1, W + 2, 7); const g = ctx.createLinearGradient(x - W / 2, 0, x + W / 2, 0); g.addColorStop(0, '#ff3b2a'); g.addColorStop(1, '#ff9a5a'); ctx.fillStyle = g; ctx.fillRect(x - W / 2, y, W * f, 5);
-  ctx.fillStyle = '#fff'; for (let i = B.round; i < 2; i++) ctx.fillRect(x - W / 2 + W * (i ? 0.3 : 0.64), y - 2, 2, 9); ctx.restore(); // where it will break off
 }
 
 /* ---------- masts ---------- */
@@ -126,12 +113,11 @@ function sdDrawMast(o, T) {
   const ty = sdMastTop(o), rgb = live ? '120,255,160' : o.flash > 0 ? '255,90,60' : cur ? '255,240,160' : '143,220,255', beat = (G.t * 1.7) % 4; // the lamps blink one after the other: count them
   for (let i = 0; i < o.n; i++) { const x = o.x + (i - (o.n - 1) / 2) * 15, y = ty - 22, on = live || cur || (beat > i * 0.55 && beat < 2.9); ctx.fillStyle = 'rgba(8,12,16,.85)'; ctx.beginPath(); ctx.arc(x, y, 5.6, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(' + rgb + ',' + (on ? 1 : 0.22) + ')'; ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill(); if (on) siteLampAt(x, y, rgb, 14, 0.7); }
   if (live) siteLampAt(o.x, ty, '143,220,255', 26 + 6 * Math.sin(G.t * 17 + o.n), 0.8);
-  if (!live && siteSee(o, 330)) siteText(cur ? 'TUNING' : siteSee(o, 58) ? usePrompt() + ' TUNE' : 'MAST ' + o.n, o.x, o.y, 44, 140, SD.col.triangle);
+  if (!live && !cur && siteSee(o, 58)) wPrompt(o.x, V25.on ? siteUp(o.x, o.y, 140) : o.y - 44);
 }
 function triDraw(w, vis) {
   sdReg(); const T = w.triangle, m = T.m; if (!vis(T.x, T.y, 420)) return;
-  if (T.st === 'won') { ctx.save(); ctx.beginPath(); for (const o of m) ctx.lineTo(o.x, siteUp(o.x, o.y, 0)); ctx.closePath(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(90,180,255,' + (0.05 + 0.07 * T.beam) + ')'; ctx.fill(); ctx.strokeStyle = 'rgba(140,215,255,.5)'; ctx.lineWidth = 2; ctx.setLineDash([16, 10]); ctx.lineDashOffset = -G.t * 40; ctx.stroke(); ctx.restore(); }
-  for (const o of m) { if (T.cur === o) pl25Prog(o.x, o.y, 30, o.prog, SD.col.triangle, 5); else if (!o.on && T.st !== 'won' && T.k + 1 === o.n && T.seen) evRing(o.x, o.y, 34 + 4 * Math.sin(G.t * 5), SD.col.triangle, 0.6); v25Put(sdDrawMast, o, T); }
+  for (const o of m) v25Put(sdDrawMast, o, T);
 }
 function sdBolt(x0, y0, x1, y1, amp, w, a) { ctx.beginPath(); ctx.moveTo(x0, y0); const n = 14, dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1; for (let i = 1; i < n; i++) { const o = rand(-amp, amp); ctx.lineTo(x0 + dx * i / n - dy / l * o, y0 + dy * i / n + dx / l * o); } ctx.lineTo(x1, y1); ctx.strokeStyle = 'rgba(90,170,255,' + a * 0.4 + ')'; ctx.lineWidth = w * 4; ctx.stroke(); ctx.strokeStyle = 'rgba(225,245,255,' + a + ')'; ctx.lineWidth = w; ctx.stroke(); }
 function triAir(w, vis) {
@@ -145,33 +131,17 @@ function triLights(w, L, E) { const T = w.triangle; for (const o of T.m) { L(o.x
 function sdDrawMan(c) { drawColonist(c); }
 function capDraw(w, vis) {
   sdReg(); const K = w.captives; if (!K.men) return; const see = K.men.filter(c => !c.out && vis(c.x, c.y, 60));
-  if (K.st === 'march') evtArrows({ x0: K.x, y0: K.y, ang: K.ang, len: K.L + 40, half: 40 }, K.s, SD.col.captives, 0.35);
-  if (sdLive(K) && vis(K.sx, K.sy, 140)) { evRing(K.sx, K.sy, 70, '#ff7a4a', 0.55); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.78, x = K.sx + Math.cos(a) * 70, y = K.sy + Math.sin(a) * 70, on = Math.sin(G.t * 6 - i) > 0; const c = siteCv('capstud', 24, g => { siteShade(g, 2, 3, 9, 8, 0.6); const d = g.createLinearGradient(-6, -6, 6, 6); d.addColorStop(0, '#a4acb4'); d.addColorStop(1, '#23272c'); g.fillStyle = d; g.beginPath(); g.arc(0, 0, 6, 0, TAU); g.fill(); g.fillStyle = '#ff7a4a'; g.beginPath(); g.arc(0, 0, 2.6, 0, TAU); g.fill(); }); sdFlat(c, x, y, 24); if (on) siteLamp(x, y, 2, '255,110,60', 18, 0.9); } }
+  if (K.st === 'march' && !capGuards(K)) { const c = K.men.find(q => !q.out && sdNear(q, 60)); if (c) wPrompt(c.x, V25.on ? siteUp(c.x, c.y, 66) : c.y - 36); }
+  if (sdLive(K) && vis(K.sx, K.sy, 140)) { for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.78, x = K.sx + Math.cos(a) * 70, y = K.sy + Math.sin(a) * 70, on = Math.sin(G.t * 6 - i) > 0; const c = siteCv('capstud', 24, g => { siteShade(g, 2, 3, 9, 8, 0.6); const d = g.createLinearGradient(-6, -6, 6, 6); d.addColorStop(0, '#a4acb4'); d.addColorStop(1, '#23272c'); g.fillStyle = d; g.beginPath(); g.arc(0, 0, 6, 0, TAU); g.fill(); g.fillStyle = '#ff7a4a'; g.beginPath(); g.arc(0, 0, 2.6, 0, TAU); g.fill(); }); sdFlat(c, x, y, 24); if (on) siteLamp(x, y, 2, '255,110,60', 18, 0.9); } }
   if (sdLive(K)) for (let i = 1; i < K.men.length; i++) { const a = K.men[i - 1], b = K.men[i]; if (a.out || b.out || !vis(a.x, a.y, 60)) continue; const z = V25.on ? 24 : 0, y0 = siteUp(a.x, a.y, z), y1 = siteUp(b.x, b.y, z); ctx.lineCap = 'round'; for (const [c, l, o] of [['rgba(8,8,8,.6)', 3.4, 1], ['#8d949c', 1.8, 0], ['rgba(255,170,90,.8)', 0.7, -0.5]]) { ctx.strokeStyle = c; ctx.lineWidth = l; if (l < 3) ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.moveTo(a.x, y0 + o); ctx.quadraticCurveTo((a.x + b.x) / 2, (y0 + y1) / 2 + 7 + o, b.x, y1 + o); ctx.stroke(); ctx.setLineDash([]); } }
   for (const c of see) v25Put(sdDrawMan, c);
 }
 function capSky(w, vis) { const K = w.captives, d = K.ship; if (!d || !vis(K.sx, K.sy, 1500)) return; if (V25.on && pl25Ok('ti-ship')) { pl25Hook(ti25Ship, d); return; } const s = dropShip(d); paintShip(d, s, Math.atan2(d.dy, d.dx), 1); }
-function capMarks(w) {
-  const K = w.captives; if (!sdLive(K) || !K.men) return; const c = K.men.find(q => !q.out); if (!c || !sdSee(c.x, c.y, 40)) return; const n = capGuards(K);
-  evLabel(n ? 'PRISONERS' : K.st === 'march' ? (K.men.some(q => !q.out && sdNear(q, 60)) ? usePrompt() + ' CUT THE CHAIN' : 'CUT THE CHAIN') : 'PRISONERS', c.x, c.y, 66, SD.col.captives);
-  if (n && K.st === 'march') for (const a of K.pt.members) if (a.hp > 0) { const x = w2sx(a.x), y = w2sy(a.y, V25.on ? groundZ(a.x, a.y) + 62 : 0) - (V25.on ? 0 : 26 * SCALE); ctx.fillStyle = 'rgba(8,8,10,.7)'; ctx.beginPath(); ctx.moveTo(x - 7, y - 11); ctx.lineTo(x + 7, y - 11); ctx.lineTo(x, y); ctx.fill(); ctx.fillStyle = '#ff6a4a'; ctx.beginPath(); ctx.moveTo(x - 5, y - 10); ctx.lineTo(x + 5, y - 10); ctx.lineTo(x, y - 2); ctx.fill(); }
-}
 function capLights(w, L, E) { const K = w.captives; if (!K.men || !sdLive(K)) return; const h = capAt(K, K.s - 40); L(h.x, h.y, 170, '255,190,130', 0.4); if (K.ship) L(K.sx, K.sy, 230, '255,90,60', 0.5); }
 
 /* ---------- the singer ---------- */
-function choirDraw(w, vis) {
-  const C = w.choir; if (C.st !== 'sing' || !C.a) return; if (!vis(C.x, C.y, SD.GAZE + 20)) return; const y = siteUp(C.x, C.y, 0), hot = C.see > 0.05, rgb = C.see > 0.35 ? '255,90,60' : hot ? '255,190,90' : '190,120,255', R = SD.GAZE;
-  ctx.save(); ctx.translate(C.x, y); const g = ctx.createRadialGradient(0, 0, 20, 0, 0, R); g.addColorStop(0, 'rgba(' + rgb + ',.55)'); g.addColorStop(0.75, 'rgba(' + rgb + ',.34)'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, C.g - SD.HALF, C.g + SD.HALF); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(' + rgb + ',.95)'; ctx.lineWidth = 2.4; ctx.beginPath(); for (const s of [-1, 1]) { ctx.moveTo(Math.cos(C.g + s * SD.HALF) * 24, Math.sin(C.g + s * SD.HALF) * 24); ctx.lineTo(Math.cos(C.g + s * SD.HALF) * R * 0.8, Math.sin(C.g + s * SD.HALF) * R * 0.8); } ctx.stroke();
-  if (!C.hold) { const a = C.g + C.dir * (SD.HALF + 0.16), r = 150; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, r, a - C.dir * 0.1, a + C.dir * 0.12, C.dir < 0); ctx.stroke(); const e = a + C.dir * 0.17, x = Math.cos(e) * r, yy = Math.sin(e) * r, t = e + C.dir * Math.PI / 2; ctx.beginPath(); ctx.moveTo(x - Math.cos(t - 0.6) * 9, yy - Math.sin(t - 0.6) * 9); ctx.lineTo(x, yy); ctx.lineTo(x - Math.cos(t + 0.6) * 9, yy - Math.sin(t + 0.6) * 9); ctx.stroke(); } // which way it is turning
-  ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { const k = (G.t * 0.35 + i / 3) % 1; ctx.strokeStyle = 'rgba(190,120,255,' + 0.35 * (1 - k) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 30 + k * (SD.HEAR - 30), 0, TAU); ctx.stroke(); } ctx.restore();
-  evRing(C.x, C.y, SD.HEAR, C.hear ? '#9dff9a' : SD.col.choir, C.hear ? 0.85 : 0.75, C.rec);
+function choirDraw(w, vis) { // where it looks is its own light: violet, amber while it has you in view, red just before it screams
+  const C = w.choir; if (C.st !== 'sing' || !C.a || !vis(C.x, C.y, SD.GAZE + 20)) return; if (C.hear) groundGlow(C.x, C.y, SD.HEAR, '190,120,255', 0.14);
+  const rgb = C.see > 0.35 ? '255,90,60' : C.see > 0.05 ? '255,190,90' : '190,120,255'; for (const [d, r, a] of [[40, 34, 0.75], [110, 60, 0.42], [200, 90, 0.26], [295, 105, 0.14]]) siteLamp(C.x + Math.cos(C.g) * d, C.y + Math.sin(C.g) * d, d < 50 ? 22 : 0, rgb, r, a * 0.7 * (1 + C.see * 0.5));
 }
-function choirAir(w, vis) { const C = w.choir; if (!C.wave || !vis(C.wx, C.wy, 950)) return; const k = C.wave / 1.6; ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) siteRing(C.wx, C.wy, Math.max(1, k * 950 - i * 40), 'rgba(190,120,255,' + 0.6 * (1 - k) / (i + 1) + ')', 7 - i * 2); ctx.restore(); }
-function choirMarks(w) {
-  const C = w.choir, p = G.player; if (C.st !== 'sing' || !C.a) return; if (sdSee(C.x, C.y, 60)) evLabel('SINGER', C.x, C.y, 96, SD.col.choir);
-  if (p.dead || p.dropT > 0 || !(C.hear || C.see > 0.02)) return; const x = w2sx(p.x), y = w2sy(p.y, V25.on ? groundZ(p.x, p.y) + 74 : 0) - (V25.on ? 0 : 34 * SCALE), s = C.see;
-  if (s > 0.02) { ctx.fillStyle = 'rgba(8,10,14,.75)'; ctx.fillRect(x - 27, y - 3, 54, 8); ctx.fillStyle = s > 0.35 ? '#ff5a3a' : '#ffc85a'; ctx.fillRect(x - 26, y - 2, 52 * s, 6); sdLabelAt(s > 0.35 ? 'HIDE' : 'SEEN', x, y - 9, '#ffc0a8'); }
-  else { ctx.fillStyle = '#ff4a3a'; if (Math.sin(G.t * 6) > 0) { ctx.beginPath(); ctx.arc(x - 25, y - 4, 4, 0, TAU); ctx.fill(); } sdLabelAt('REC ' + Math.floor(C.rec * 100) + '%', x + 6, y, '#e9d8ff'); }
-}
-function sdLabelAt(t, x, y, col) { ctx.save(); ctx.textAlign = 'center'; ctx.font = '800 14px "Barlow Condensed", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,10,14,.8)'; ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y); ctx.restore(); }
+function choirAir(w, vis) { const C = w.choir; if (!C.wave || !vis(C.wx, C.wy, 950)) return; const k = C.wave / 1.6; groundGlow(C.wx, C.wy, Math.max(1, k * 950), '190,120,255', 0.3 * (1 - k)); } // the song runs out over the ground

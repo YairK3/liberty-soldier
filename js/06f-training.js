@@ -8,7 +8,7 @@
      info  a page to read: Enter moves on
    G.tut: { i, got: [] part flags, okT = pause after the last part, stepT = time on this step, targets, ... }.
    HUD: updateHUD draws tutHtml() into #tut; trainHud() sets #hud[data-tut] so hints.css can hide the panels a step
-   doesn't need. trainMarks() (09-render overlay) points at the targets. */
+   doesn't need. trainMarks() (09-render overlay) lights the crate to walk to. */
 const TUT_UP = -Math.PI / 2; // targets stand up-screen, clear of the tutorial box
 /* a free spot about `dist` from the soldier in direction `ang`, in sight if there is one */
 function tutSpot(dist, ang, r) {
@@ -65,7 +65,7 @@ const TUT_STEPS = [
     start(t) { tutGroup(t, 190, 5); },
     tick() { const p = G.player; if (p.nades < 1 && !G.nades.length) p.nades = 2; },
     parts: [{ text: t => 'Aim at the group, <kbd>G</kbd> to throw' + (BIND.pad ? ' ' : ', or hold it to see the arc ') + tutCount(t), done: t => !!t.n && !tutLeft(t) }] },
-  { id: 'strat', title: 'Call in a strike', note: 'Stay out of the red circle. Your own strikes hurt you too.', live: true,
+  { id: 'strat', title: 'Call in a strike', note: 'Stay out of the red glow. Your own strikes hurt you too.', live: true,
     start(t) { // on loan, whatever the loadout: fresh, and safe to throw again if it was cancelled
       G.active = [CALLIN_BY_ID.precision, ...G.active.filter(c => c.id !== 'precision')];
       tutGroup(t, 250, 5, 'brute'); t.sent = false;
@@ -180,34 +180,10 @@ function trainHud() {
   const s = G.tut ? TUT_STEPS[G.tut.i].id : ''; if (s === trainShown) return;
   trainShown = s; const h = $('hud'); if (s) h.dataset.tut = s; else delete h.dataset.tut;
 }
-/* screen-space pointers at what the step is about; true while the mission's own markers should stay hidden */
+/* one soft pool of light under the crate to walk to; true while the mission's own markers should stay hidden */
 function trainMarks() {
   const t = G.tut; if (!t || G.player.dropT > 0) return !!t;
   const s = TUT_STEPS[t.i]; if (s.info) return false;
-  const bob = SAVE.acc.shake < 1 ? 0 : Math.sin(G.t * 5) * 3;
-  ctx.save(); ctx.lineJoin = 'round';
-  if (s.id === 'sneak' && t.targets[0] && t.targets[0].hp > 0) { // what it can see
-    const a = t.targets[0], R = 170 * SCALE;
-    ctx.save(); ctx.translate(w2sx(a.x), w2sy(a.y, groundZ(a.x, a.y))); ctx.scale(1, V25.KY); ctx.rotate(a.ang);
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, -0.85, 0.85); ctx.closePath();
-    ctx.fillStyle = 'rgba(255,200,60,.16)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,210,60,.6)'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.restore();
-  }
-  if (t.mark && tutLeft(t)) { // one mark for a group
-    const x = w2sx(t.mark.x), y = w2sy(t.mark.y, groundZ(t.mark.x, t.mark.y)), r = (s.id === 'strat' ? 72 : 46) * SCALE;
-    ctx.setLineDash([9, 7]); ctx.lineDashOffset = -G.t * 14; ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,210,60,.85)';
-    ctx.beginPath(); groundArc(ctx, x, y, r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    tutArrow(x, y - r * V25.KY - 14 + bob);
-  } else for (const a of t.targets || []) if (a.hp > 0) tutArrow(w2sx(a.x), w2sy(a.y, groundZ(a.x, a.y)) - (a.r + 14) * SCALE * (V25.on ? 1.35 : 1) - 8 + bob);
-  if (s.id === 'patch' && t.crate && !t.crate.open && t.got[0]) tutArrow(w2sx(t.crate.x), w2sy(t.crate.y, groundZ(t.crate.x, t.crate.y)) - 60 * SCALE + bob);
-  ctx.restore();
+  if (s.id === 'patch' && t.crate && !t.crate.open && t.got[0]) groundGlow(t.crate.x, t.crate.y, 60, '255,210,60', 0.16, true);
   return true;
-}
-function tutArrow(x, y) { // a chevron over the target, or at the edge of the view pointing toward it
-  const L = 60, B = VH - 270; let a = Math.PI / 2;
-  if (x < L || x > VW - L || y < 70 || y > B) { const cx = clamp(x, L, VW - L), cy = clamp(y, 70, B); a = Math.atan2(y - cy, x - cx); x = cx; y = cy; }
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-  ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-7, -10); ctx.lineTo(-3, 0); ctx.lineTo(-7, 10); ctx.closePath();
-  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,10,14,.85)'; ctx.stroke(); ctx.fillStyle = '#ffd23c'; ctx.fill();
-  ctx.restore();
 }

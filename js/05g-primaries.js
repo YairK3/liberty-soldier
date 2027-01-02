@@ -110,7 +110,7 @@ const GPR_BOLT = {
     const an = Math.atan2(b.vy, b.vx);
     if (kind === 'bounce' || a.colo || a.hp <= 0) { const o = a.hp <= 0 ? 0 : a.r + 8; gprStick(a.x - Math.cos(an) * o, a.y - Math.sin(an) * o, an); return; }
     (a.gpB || (a.gpB = [])).push(an - a.ang);
-    if (gprPins(a)) { a.stun = Math.max(a.stun || 0, GPR.PIN); a.vx = a.vy = 0; a.gpPin = G.t + GPR.PIN; AU.play('stagger', 0, a.x, a.y); }
+    if (gprPins(a)) { a.stun = Math.max(a.stun || 0, GPR.PIN); a.vx = a.vy = 0; AU.play('stagger', 0, a.x, a.y); }
   },
   draw(b) {
     const l = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / l, uy = b.vy / l, x = b.x, y = b.y, tr = Math.min(60, (b.max - b.life) * l);
@@ -174,18 +174,15 @@ gearOn('tick', dt => { // heat runs on in the holster too
   } else if (w.over > 0) { w.over -= dt; w.heat = Math.max(0, w.over / d.lock); if (w.over <= 0) { w.over = w.heat = 0; AU.play('ready'); } if (held && Math.random() < dt * 14) gprSmoke(p, 0.8); }
   else if (w.heat > 0) { w.calm = (w.calm || 0) + dt; if (w.calm > GPR.REST) w.heat = Math.max(0, w.heat - d.cool * dt); if (held && w.heat > 0.6 && Math.random() < dt * 8 * w.heat) gprSmoke(p, 0.4); }
 });
-function gprHeatState(p, w) { const h = w.heat || 0; return w.over > 0 ? ['OVERHEATED ' + Math.ceil(w.over) + 's', '#ff5a4a'] : w.vent ? ['VENTING', '#ffd23c'] : h >= GPR.FLARE ? ['R: FIRE VENT', '#ff5a4a'] : h >= GPR.HOT ? ['HOT', '#ff8a4a'] : null; }
 function gprEmberHud(p, w, d) {
   const h = w.heat || 0;
   pnAmmo(w.over > 0 ? '<b class="empty">' + Math.ceil(w.over) + '</b><small>s</small>' : '<b class="' + (h >= GPR.HOT ? 'empty' : h > 0.45 ? 'lowa' : '') + '">' + Math.round(h * 100) + '</b><small>% HEAT</small>',
     w.over > 0 ? pnNote('OVERHEATED', 'r') : w.vent ? pnNote('VENTING', 'y') : (h >= GPR.FLARE ? pnNote(pnKey('R') + ' FIRE VENT', 'r') : '') + pnNote('DAMAGE ' + Math.round(gprHeatDmg(d, h))), h, w.over > 0 ? 'w2ov' : w.vent ? 'rel' : 'w2heat');
 }
-function gprEmberCross(x, y, bl, p, w) { // heat arc round the crosshair, a tick where the vent starts to burn
-  const R = 22 + bl, a0 = Math.PI * 0.38, span = Math.PI * 0.76, h = w.heat || 0, s = gprHeatState(p, w), t = a0 - span * GPR.FLARE;
+function gprEmberCross(x, y, bl, p, w) { // heat arc at the crosshair
+  const R = 22 + bl, a0 = Math.PI * 0.38, span = Math.PI * 0.76, h = w.heat || 0;
   ctx.lineCap = 'butt'; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, a0 - span, a0); ctx.stroke();
   if (h > 0) { ctx.strokeStyle = w.vent ? '#ffd23c' : h >= GPR.HOT ? '#ff5a4a' : h > 0.45 ? '#ffb04a' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, R, a0, a0 - span * h, true); ctx.stroke(); }
-  ctx.strokeStyle = '#ffd23c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + Math.cos(t) * (R - 4), y + Math.sin(t) * (R - 4)); ctx.lineTo(x + Math.cos(t) * (R + 4), y + Math.sin(t) * (R + 4)); ctx.stroke();
-  if (s) { ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(s[0], x, y + 40 + bl); ctx.fillStyle = s[1]; ctx.fillText(s[0], x, y + 40 + bl); }
   return true;
 }
 
@@ -215,10 +212,9 @@ gearOn('air', vis => {
       ctx.fillStyle = D.q ? '#fff' : on ? '#ff5a3a' : '#ffb02a'; ctx.beginPath(); ctx.arc(x1, y1, D.q ? 3 : 2.1, 0, TAU); ctx.fill();
     }
   }
-  if (p.weapons[0] && p.weapons[0].id === 'boltgun') for (const a of G.aliens) { // bolts in living enemies, a ring while pinned
+  if (p.weapons[0] && p.weapons[0].id === 'boltgun') for (const a of G.aliens) { // bolts in living enemies
     if (!a.gpB || a.hp <= 0 || a.under || !vis(a.x, a.y, a.r + 30)) continue; const lz = gprBodyZ(a);
     for (const u of a.gpB) { const v = u + a.ang, c = Math.cos(v), s = Math.sin(v); gprShaft(a.x - c * (a.r * 0.6 + 14), a.y - s * (a.r * 0.6 + 14) + lz, a.x - c * a.r * 0.5, a.y - s * a.r * 0.5 + lz, 1); }
-    if (a.gpPin > G.t) { ctx.strokeStyle = 'rgba(255,210,60,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y + v25Lift(groundZ(a.x, a.y)), a.r + 6, -Math.PI / 2, -Math.PI / 2 + TAU * (a.gpPin - G.t) / GPR.PIN); ctx.stroke(); }
   }
   const w = gprHeld('ember'), h = w ? w.heat || 0 : 0;
   if (h > 0.25 && p.dropT <= 0) { // the barrel glows

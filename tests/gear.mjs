@@ -204,7 +204,6 @@ try {
     throwBeacon();
     step(Math.floor(t.eta*60)-2);must(!G.booms.length,'no early impact');
     step(5);must(G.booms.some(b=>b.x===t.x && b.y===t.y),'terrain-adjusted impact and delay');
-    must(podDanger(1800,1800,0) && !podDanger(1831,1800,0),'pod safety radius');
     for(const power of [0,3]) {
       SAVE.ship.targeting=power;
       for(const kind of ['strafe','precision','cluster','heavy','napalm','barrage','napalm2','salvo']){

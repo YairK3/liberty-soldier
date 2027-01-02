@@ -352,7 +352,7 @@ function updatePods(dt) {
         if (pod.source && pod.source.land) { pod.source.land(pod); G.pods.splice(i, 1); } else // gear packs (02c): land(pod) spawns the thing
         if (pod.kind === 'sentry' || pod.kind === 'mortar' || pod.kind === 'rsentry') {
           const base = TURRET_DEF[pod.kind], am = Math.round(base.ammo * (hasModule('robotics', 2) ? 1.5 : hasModule('robotics') ? 1.25 : 1) * (hasModule('robotics', 3) ? 1.3 : 1)), lf = base.life * (hasModule('robotics') ? 1.5 : 1);
-          G.turrets.push({ type: pod.kind, x: pod.x, y: pod.y, ang: 0, ammo: am, maxAmmo: am, life: lf, maxLife: lf, fireT: 1, target: null, retarget: 0, losT: 0, ringT: 3, warned: false });
+          G.turrets.push({ type: pod.kind, x: pod.x, y: pod.y, ang: 0, ammo: am, maxAmmo: am, life: lf, maxLife: lf, fireT: 1, target: null, retarget: 0, losT: 0, warned: false });
           G.pods.splice(i, 1);
         } else if (pod.kind === 'walker') {
           spawnWalker(pod.x, pod.y); G.pods.splice(i, 1);
@@ -439,7 +439,6 @@ function interact() {
   gearAny('interactLast', p); // gear packs (02c): E with nothing else in reach
 }
 
-/* Cache contents are visible in drawCacheQuote before E is pressed. */
 function openCache(c) {
   if (c.open) return;
   const p=G.player, q=cacheContents(p,G.world);
@@ -506,7 +505,7 @@ function pickTurretTarget(t) {
 function updateTurrets(dt) {
   for (let i = G.turrets.length - 1; i >= 0; i--) {
     const t = G.turrets[i];
-    t.life -= dt; t.fireT -= dt; t.retarget -= dt; t.losT -= dt; t.ringT -= dt;
+    t.life -= dt; t.fireT -= dt; t.retarget -= dt; t.losT -= dt;
     if (t.life <= 0 || t.ammo <= 0) {
       explode(t.x, t.y, 40, 60, false, true);
       msg((t.type === 'mortar' ? 'Mortar sentry' : t.type === 'rsentry' ? 'Rocket sentry' : 'Sentry') + (t.ammo <= 0 ? ' out of ammo' : ' offline'), '#9fb6c8');

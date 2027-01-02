@@ -10,7 +10,7 @@
      the trunk carries a molten wound plate: that is the "mouth" while the real head is 1900 units up.
    - rear, looming (the last 1.6 s of the hold and while it sinks): the head comes down so its mouth is on the head hitbox.
    - arc: the arch is kept low enough that the hitboxes lie on its belly line, and the head is always over the hitbox.
-   - d25Marks draws small brackets on what gameplay takes as weak right now (the mouth, joints with coloGlow > 0.55), always.
+   - d25WeakGlow: what gameplay takes as weak right now glows (the mouth, joints with coloGlow > 0.55).
    Hits flash the plates next to the hitbox that was hit.
 
    Hooks: 04i drawColoGround → d25Ground (mound, cracks, shadow; queues the body in V25Q), drawColoAir → d25Air (loose rock, marks),
@@ -257,7 +257,7 @@ function d25Frame(B, out) {
 /* ---------- shots ---------- */
 /* The body on screen is much wider and taller than the hitboxes of 04i, so in 2.5D a bullet is tested against what is drawn (from bulletAlienAt,
    04-entities; the loop there skips the worm's parts, which carry a.wide). What it touches first decides that it hit; what it hit is
-   - the head or an open joint, when the line of the shot passes through that one's hitbox (the brackets of d25Marks) within the body, or it met the head;
+   - the head or an open joint, when the line of the shot passes through that one's hitbox (the glow of d25WeakGlow) within the body, or it met the head;
    - else the plate of the nearest joint, or "trunk" (B.d25.tr, armour of a plate): the tower above the hitboxes.
    From in front, touching means on screen; a soldier behind the body, or under a part that hangs over him, only hits what stands on the ground before him.
    a.wide is also the radius blasts and beams use (explode, w2Beam). a.r stays what it was: that is what coloSmash crushes with. */
@@ -470,7 +470,7 @@ function d25Mound(B) {
 function d25Air(B, vis) {
   if (!is25d()) return false;
   if (!d25Ready()) return false; // (d25Ground fell back to the old art too)
-  d25DrawDebris(); d25Marks(B); return true;
+  d25DrawDebris(); d25WeakGlow(B); return true;
 }
 function d25DebrisShade(vis) {
   for (const q of D25.DEB) if (!q.e && q.s > 8) { const h = q.h - groundZ(q.x, q.y), x = q.x + h * D25.SX, y = q.y + h * D25.SY; if (!vis(x, y, 40)) continue; ctx.fillStyle = 'rgba(0,0,0,' + (0.3 * clamp(1 - h / 500, 0.15, 1) * clamp(q.life * 2, 0, 1)).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(x, y, q.s, q.s * 0.7, 0, 0, TAU); ctx.fill(); }
@@ -484,15 +484,11 @@ function d25DrawDebris() {
     q.al = clamp(q.life * 2, 0, 1); d25Chunk(q); }
   if (em.length) { g.save(); g.globalCompositeOperation = 'lighter'; const sp = lightSprite('255,150,50'); for (const q of em) { g.save(); v25Up(g, q.x, q.y, q.h); g.globalAlpha = clamp(q.life * 2, 0, 1); g.drawImage(sp, -q.s, -q.s, q.s * 2, q.s * 2); g.restore(); } g.restore(); }
 }
-/* what gameplay takes as weak right now, marked where a shot at it has to go: the head's hitbox always, the joints while they glow (coloArmour) */
-function d25Marks(B) {
-  if (B.dead || !coloSurfaced(B)) return; const g = ctx; g.save(); g.lineCap = 'round';
-  const all = B.state === 'down' || B.stag > 0;
-  for (const a of B.parts) { if (a.under) continue; const head = a.role === 'head'; if (all && !head) continue; const gl = head ? 1 : clamp((coloGlow(B, a.k) - 0.55) / 0.25, 0, 1); if (gl <= 0) continue;
-    g.save(); v25Up(g, a.gx, a.gy, d25HitZ(a)); const r = head ? a.r + 5 + 2.5 * Math.sin(B.t * 6) : a.r * 0.62, n = head ? 4 : 2, w = head ? B.t * 0.7 : 0.6 + a.k;
-    g.globalCompositeOperation = 'lighter'; g.globalAlpha = (head ? 0.2 : 0.26) * gl; g.drawImage(lightSprite('255,120,40'), -r * 1.5, -r * 1.5, r * 3, r * 3); g.globalCompositeOperation = 'source-over'; g.globalAlpha = gl;
-    for (let p = 0; p < 2; p++) { g.strokeStyle = p ? (head ? '#ffe2a8' : '#ffb45a') : 'rgba(20,8,2,.75)'; g.lineWidth = p ? (head ? 3 : 1.8) : (head ? 6 : 4); g.beginPath(); for (let i = 0; i < n; i++) { const a0 = w + i / n * TAU, e = head ? 0.46 : 0.8; g.moveTo(Math.cos(a0 - e) * r, Math.sin(a0 - e) * r); g.arc(0, 0, r, a0 - e, a0 + e); } g.stroke(); }
-    g.restore(); }
+/* what gameplay takes as weak right now glows where a shot at it has to go: the head's hitbox always, the joints while they are lit (coloArmour) */
+function d25WeakGlow(B) {
+  if (B.dead || !coloSurfaced(B)) return; const g = ctx, all = B.state === 'down' || B.stag > 0; g.save(); g.globalCompositeOperation = 'lighter';
+  for (const a of B.parts) { if (a.under) continue; const head = a.role === 'head'; if (all && !head) continue; const gl = head ? 0.85 + 0.15 * Math.sin(B.t * 6) : clamp((coloGlow(B, a.k) - 0.55) / 0.25, 0, 1); if (gl <= 0) continue;
+    g.save(); v25Up(g, a.gx, a.gy, d25HitZ(a)); const r = a.r * (head ? 1.8 : 1.2); g.globalAlpha = 0.4 * gl; g.drawImage(lightSprite('255,120,40'), -r, -r, r * 2, r * 2); g.restore(); }
   g.restore();
 }
 
