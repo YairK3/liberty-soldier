@@ -289,23 +289,17 @@ function watchGraphicsPad() {
     const key = held(9) ? 'Start' : held(1) ? 'Escape' : held(0) ? 'Enter'
       : held(12) || pad.axes[1] < -0.6 ? 'ArrowUp' : held(13) || pad.axes[1] > 0.6 ? 'ArrowDown'
       : held(14) || pad.axes[0] < -0.6 ? 'ArrowLeft' : held(15) || pad.axes[0] > 0.6 ? 'ArrowRight'
-      : held(4) ? 'LB' : held(5) ? 'RB' : held(6) ? 'LT' : held(7) ? 'RT' : held(3) ? 'Y' : held(2) ? 'X' : ''; // bumpers, triggers, Y and X drive the ship terminal (TERM.pad)
+      : held(4) ? 'LB' : held(5) ? 'RB' : held(6) ? 'LT' : held(7) ? 'RT' : held(2) ? 'X' : ''; // bumpers, triggers and X drive the menu frame (TERM.pad)
     const changed = previous !== key;
     previous = key;
     if (controlPad(pad, held)) return;
     if (!changed || !key) return;
-    if ($('guide')?.open) {
-      // Consume the same button edge once, even when closing over Pause.
-      if (key === 'Start') { $('guideSkip').click(); if (G.state === 'pause') $('graphicsBtn')?.focus(); }
-      else if (key === 'Escape' || key === 'ArrowLeft') $('guideBack').click();
-      else if (key === 'Enter' || key === 'ArrowRight') $('guideNext').click();
-    } else if ($('graphics')?.open) {
+    if ($('graphics')?.open) {
       if (key === 'Enter') {
         if (document.activeElement.tagName === 'BUTTON') document.activeElement.click();
         else graphicsKey('ArrowRight');
       } else graphicsKey(key === 'Start' ? 'Escape' : key);
     } else menuPad(key);
   }, 16);
-
 }
 addEventListener('gamepadconnected', watchGraphicsPad);
