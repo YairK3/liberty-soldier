@@ -8,8 +8,8 @@
            the HUD panels, compass and messages (navRects) are walls to that line. A target in view gets no edge marker; the primary one gets a plate
            over it, others only when something hides them (navHidden: rocks, cliffs, darkness, fog).
    motion  the drawn point is the exact point plus an offset (t.ox, t.oy) that soaks up every jump and fades out.
-   WL      wLabel(text, x, y, colour, fraction): a label or [E] prompt over a thing, called from the world drawing at world-frame coordinates.
-           Collected and drawn after the lighting, so night, fog and the ground colour never swallow it.
+   WL      wPrompt(x, y, rank): the use key over the one thing it works on, called from the world drawing at world-frame coordinates and drawn after
+           the lighting. Nothing in the world carries a name.
    bossHud  the HUD makes room for a boss's health bar (bossBar, 09c-boss-show). */
 const MRK = { list: [], src: [], n: 0, w: null, at: 0, next: 0, prim: null, rects: [], rectAt: 0, boxes: [], nb: 0, cmp: [], boss: false, calm: false, k: 1, top: 60, ph: '' };
 const NAV_H = { uplink: 130, gen: 130, circuit: 130, shelter: 110, evacpad: 50, heart: 150, tower: 150, roost: 200, nest: 70, camp: 60, radar: 180, colo: 120, cell: 40, extract: 50, term: 50, out: 90 }; // how tall it stands in 2.5D
@@ -261,44 +261,27 @@ function navArrow(x, y, a, R, s, col) { // the pointer, riding round the disc to
 }
 function navTail(x, y, s) { ctx.fillStyle = 'rgba(10,14,20,.86)'; ctx.beginPath(); ctx.moveTo(x - s, y); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.closePath(); ctx.fill(); }
 
-/* ---------- labels and prompts over things ---------- */
-const WL = { n: 0, q: [], near: [], nn: 0, parse: new Map() };
-function wLabel(txt, x, y, col, f) { // x, y in the world drawing frame (lift already in y); f = 0..1 draws a bar under the text
-  if (V25.on && PL25.shade) return;
-  for (let i = 0; i < WL.n; i++) if (WL.q[i].txt === txt && Math.abs(WL.q[i].x - x) < 4) return;
-  if (WL.n >= 40) return;
-  const q = WL.q[WL.n] || (WL.q[WL.n] = {}); WL.n++; q.txt = txt; q.x = x; q.y = y; q.col = col; q.f = f === undefined ? -1 : f;
+/* ---------- the key over the thing you can use ---------- */
+/* wPrompt(x, y, rank): "the use key works on this now". x, y in the world drawing frame (lift already in y). The one the key would act on wears a small
+   keycap, nothing else: no name, no verb. rank = the order interact() tries things in: 0 walker, 1 rover, 2 mounted gun, 3 the rest, 4 cache, 5 uplink, 6 swap. */
+const WL = { n: 0, q: [], x: 0, y: 0, on: false };
+function wPrompt(x, y, rank = 3, code = 'KeyE') {
+  if (V25.on && PL25.shade || WL.n >= 20) return;
+  const q = WL.q[WL.n] || (WL.q[WL.n] = {}); WL.n++; q.x = x; q.y = y; q.rank = rank; q.code = code;
 }
-function wlNear(x, y, r) { for (let i = 0; i < WL.nn; i++) { const q = WL.near[i]; if (Math.abs(q.sx - x) < r && Math.abs(q.sy - y) < r) return true; } return false; }
-function wlParse(txt) { // 'NAME [E] ACTION' in parts, 'NAME 1/3' with its fraction
-  let q = WL.parse.get(txt); if (q) return q; if (WL.parse.size > 300) WL.parse.clear();
-  const m = /^(.*?)\s*\[([^\]]+)\]\s*(.*)$/.exec(txt), c = /(\d+)\/(\d+)/.exec(txt);
-  q = m ? { pre: m[3] ? m[1] : '', key: m[2] === 'E' ? '' : m[2], act: m[3] || m[1], use: true } : { pre: '', key: '', act: txt, use: false };
-  q.f = c && +c[2] > 0 ? +c[1] / +c[2] : -1; const o = WL_USE.indexOf(q.act); q.rank = o < 0 ? 3 : o > 2 ? o + 1 : o; WL.parse.set(txt, q); return q;
-}
-/* only the thing E would act on now wears the key; everything else in reach is a plain name */
-const WL_USE = ['BOARD', 'DRIVE', 'MAN IT', 'OPEN CACHE', 'ACTIVATE UPLINK', 'SWAP']; // the order interact() tries things in; everything else comes after MAN IT
-const WL_ORDER = (a, b) => b.pr - a.pr || a.p.rank - b.p.rank || a.d - b.d;
+function wLabel() {} // gone: nothing in the world has a name (removed once no caller is left)
+function wlNear(x, y, r) { return WL.on && Math.abs(WL.x - x) < r && Math.abs(WL.y - y) < r; }
 function drawWorldLabels(dt, k) {
-  const p = G.player, N = WL.near, busy = !!(p.mech || p.car || p.emp || carrying()); N.length = 0; // [E] means something else then
-  for (let i = 0; i < WL.n; i++) { const q = WL.q[i]; q.sx = w2sx(q.x); q.sy = w2sy(q.y, 0); q.p = wlParse(q.txt); q.pr = q.p.use && !busy ? 1 : 0; q.d = Math.hypot(q.x - p.x, q.y - p.y); if (q.sx > -60 && q.sx < VW + 60 && q.sy > -20 && q.sy < VH + 40) N.push(q); }
-  WL.n = 0; WL.nn = N.length; if (!N.length) return; N.sort(WL_ORDER);
-  for (let i = 0; i < N.length; i++) {
-    const q = N[i], P = q.p, use = q.pr > 0 && i === 0, px = Math.round((use ? 16 : 13) * k), f = navFont(700, px), fs = navFont(600, Math.round(13 * k)), key = use ? P.key || controlLabel('KeyE') : '';
-    const act = !use && P.pre ? P.pre : P.act, wa = navWidth(act, f), wp = use && P.pre ? navWidth(P.pre, fs) + 9 * k : 0, wk = use ? Math.max(20 * k, navWidth(key, f) + 10 * k) + 7 * k : 0, w = wp + wk + wa + (use ? 16 : 14) * k, h = (use ? 28 : 20) * k, fr = q.f >= 0 ? q.f : P.f;
-    let x = q.sx, y = q.sy - h * 0.6; if (use) { x = clamp(x, w / 2 + 10, VW - w / 2 - 10); y = clamp(y, MRK.top + h, VH - 60); }
-    for (const r of MRK.rects) if (r.mid && x - w / 2 < r.right && x + w / 2 > r.left && y - h / 2 < r.bottom) y = r.bottom + h / 2 + 3; // below the compass and the messages
-      else if (!r.mid && x - w / 2 < r.right && x + w / 2 > r.left && y - h / 2 < r.bottom && y + h / 2 > r.top) x = r.left < VW / 2 ? r.right + w / 2 + 4 : r.left - w / 2 - 4; // beside a side panel, never cut off under it
-    if (!use && Math.abs(x - q.sx) > w / 2 + 12) continue; // the thing itself is under the panel
-    let ok = false; for (let j = 0; j < 4 && !ok; j++) { ok = navHit(x - w / 2 - 3, y - h / 2 - 2, x + w / 2 + 3, y + h / 2 + 2) < 0; if (!ok) y -= h * 0.75; } if (!ok && !use) continue;
-    navBox(x - w / 2 - 3, y - h / 2 - 2, x + w / 2 + 3, y + h / 2 + 2);
-    ctx.globalAlpha = use || q.d < 260 ? 1 : 0.86; let L = x - w / 2; navPlate(L, y - h / 2, w, h, use ? '#ffb21e' : q.col, use ? 0.9 : 0.8); L += 8 * k; ctx.textAlign = 'left';
-    if (wp) { ctx.font = fs; ctx.fillStyle = '#c3ccd6'; ctx.fillText(P.pre, L, y + 4.6 * k); L += wp; }
-    if (use) { const kw = wk - 7 * k, kh = 20 * k; ctx.fillStyle = '#ffb21e'; ctx.fillRect(L, y - kh / 2, kw, kh); ctx.fillStyle = '#a8700a'; ctx.fillRect(L, y + kh / 2 - 2, kw, 2); ctx.font = f; ctx.fillStyle = '#14181e'; ctx.textAlign = 'center'; ctx.fillText(key, L + kw / 2, y + 5.4 * k); ctx.textAlign = 'left'; L += wk; }
-    ctx.font = f; ctx.fillStyle = use ? '#fff' : q.col; ctx.fillText(act, L, y + (use ? 5.6 : 4.6) * k);
-    if (fr >= 0) { const bw = w - 2; ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(x - w / 2 + 2, y + h / 2 - 3, bw, 3); ctx.fillStyle = q.col; ctx.fillRect(x - w / 2 + 2, y + h / 2 - 3, bw * clamp(fr, 0, 1), 3); }
-    ctx.globalAlpha = 1;
-  }
+  const p = G.player; let best = null, bd = 0; WL.on = false;
+  if (!(p.mech || p.car || p.emp || carrying())) for (let i = 0; i < WL.n; i++) { const q = WL.q[i], d = Math.hypot(q.x - p.x, q.y - p.y); if (!best || q.rank < best.rank || q.rank === best.rank && d < bd) { best = q; bd = d; } } // the key means something else with full hands
+  WL.n = 0; if (!best) return;
+  const key = controlLabel(best.code), h = 20 * k, f = navFont(700, Math.round(15 * k)), w = Math.max(h, navWidth(key, f) + 10 * k);
+  let x = clamp(w2sx(best.x), w / 2 + 10, VW - w / 2 - 10), y = clamp(w2sy(best.y, 0) - h * 0.6, MRK.top + h, VH - 60);
+  for (const r of MRK.rects) if (r.mid && x - w / 2 < r.right && x + w / 2 > r.left && y - h / 2 < r.bottom) y = r.bottom + h / 2 + 3;
+    else if (!r.mid && x - w / 2 < r.right && x + w / 2 > r.left && y - h / 2 < r.bottom && y + h / 2 > r.top) x = r.left < VW / 2 ? r.right + w / 2 + 4 : r.left - w / 2 - 4;
+  navBox(x - w / 2 - 3, y - h / 2 - 2, x + w / 2 + 3, y + h / 2 + 2); WL.on = true; WL.x = x; WL.y = y;
+  ctx.fillStyle = 'rgba(12,16,22,.82)'; ctx.fillRect(x - w / 2, y - h / 2, w, h); ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(x - w / 2, y + h / 2 - 2, w, 2);
+  ctx.font = f; ctx.textAlign = 'center'; ctx.fillStyle = '#f4f6f8'; ctx.fillText(key, x, y + 5.2 * k);
 }
 
 /* ---------- compass: the primary target as its badge with the distance, the rest as marks; same kinds side by side share one ---------- */
