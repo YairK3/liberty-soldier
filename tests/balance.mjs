@@ -18,7 +18,7 @@ try {
       window.__faction=faction;
       Object.assign(SAVE,sanitizeSave({level,best:level,difficulty:1,sound:false,tutDone:true}));
       startMission(level); G.state='play'; G.intro=null; G.player.dropT=0; G.player.inv=0;
-      G.t=1; G.shake=0; GUIDE.end(); HUD.reset(); hideScreen(); $('hud').classList.remove('hidden');
+      G.t=1; G.shake=0; HUD.reset(); hideScreen(); $('hud').classList.remove('hidden');
       G.aliens.length=0;G.patrols.length=0;buildAlienGrid();
       mouse.sx=VW*.7;mouse.sy=VH*.57;
       return G.player;

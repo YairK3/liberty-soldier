@@ -13,7 +13,7 @@ for (const lv of levels) {
     await fx.page.close(); const page = await fx.open('?dev&webgl' + (view === '25d' ? '&view=25d' : '')), errs = [];
     page.on('pageerror', e => errs.push(e.message)); page.on('response', r => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url().replace(/^.*?\/\/[^/]*/, '')); });
     const info = await page.evaluate(async lv => {
-      SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; GUIDE.end(); hideScreen(); document.getElementById('diffPick')?.remove(); $('hud').classList.remove('hidden');
+      SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; hideScreen(); document.getElementById('diffPick')?.remove(); $('hud').classList.remove('hidden');
       startMission(lv); G.started = true; buildActive(); G.state = 'play'; G.tut = null; const w = G.world, p = G.player;
       const t0 = performance.now(); if (V25.on) while (art25Waiting(w, 0.05) && performance.now() - t0 < 60000) await new Promise(r => setTimeout(r, 100));
       await paintLoadAll(paintBiomeOf(w), null, 60000); G.intro = null; p.dropT = 0; p.climbT = 0; $('hud').style.visibility = 'hidden';

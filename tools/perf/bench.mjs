@@ -70,7 +70,7 @@ for (const rend of renderers) {
       AQ.auto = false; AQ.level = 0;
       SAVE.difficulty = 1; SAVE.mods = []; G.wantTut = false; SAVE.tutDone = true; SAVE.diffSet = true; document.getElementById('diffPick')?.remove();
       window.__faction = sc.faction || 'bugs'; window.__colossus = 'off';
-      GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
+      hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
       startMission(sc.level); G.started = true; buildActive();
       G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
       const p = G.player, w = G.world;

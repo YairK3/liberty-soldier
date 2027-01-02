@@ -17,7 +17,6 @@ const shot=async name=>{
   }
 };
 try {
-  await page.evaluate(()=>GUIDE.end());
   assert.equal(await page.locator('#frontForecast').count(),0); // no planet orders or liberation forecast: one win liberates a planet
   await page.evaluate(() => openOperations());
   assert.equal(await page.isDisabled('#ops-elite'),true);

@@ -3,7 +3,7 @@ import { game } from './harness.mjs';
 const fx = await game({ freeze: true, init: () => localStorage.setItem('liberty.guide.seen', '1') }); let fail = 0;
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) fail++; };
 const prep = () => {
-  const ids = ['sinkhole', 'thermite', 'choir', 'knives']; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); SAVE.tutDone = true; SAVE.diffSet = true; SAVE.difficulty = 1; SAVE.ship = {}; SAVE.xp = 0; SAVE.armour = 'oathline'; G.wantTut = false; window.__colossus = 'off'; window.__faction = 'bugs';
+  const ids = ['sinkhole', 'thermite', 'choir', 'knives']; document.getElementById('diffPick')?.remove(); hideScreen(); SAVE.tutDone = true; SAVE.diffSet = true; SAVE.difficulty = 1; SAVE.ship = {}; SAVE.xp = 0; SAVE.armour = 'oathline'; G.wantTut = false; window.__colossus = 'off'; window.__faction = 'bugs';
   window.TICK = (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) { G.t += dt; buildAlienGrid(); updatePlayer(dt); updateAliens(dt); buildAlienGrid(); updateBullets(dt); updateCallins(dt); updateEffects(dt); } };
   window.FRESH = k => { SAVE.unlocked = START_UNLOCKED.concat(ids); SAVE.nade = k; startMission(2); G.state = 'play'; G.intro = null; G.started = true; G.tut = null; G.hz = null; G.aliens.length = 0; G.patrols = []; G.world.nests.forEach(n => { n.spawnT = 1e9; });
     const p = G.player, w = G.world; w.rocks.length = 0; w.grid && Object.values(w.grid).forEach(c => { if (Array.isArray(c)) c.length = 0; }); w.props.length = 0; for (const b of BULLETS) b.on = false; input.active = false; clearKeys(); mouse.down = false; G.maxAliens = 200;

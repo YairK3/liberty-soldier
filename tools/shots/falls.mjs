@@ -38,7 +38,7 @@ await page.waitForFunction(() => !document.getElementById('loading'), null, { ti
 await page.evaluate(async level => {
   SAVE.difficulty = 1; SAVE.tutDone = true; SAVE.diffSet = true; document.getElementById('diffPick')?.remove();
   window.__faction = 'bugs'; window.__colossus = 'off';
-  GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
+  hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
   startMission(level); G.started = true; buildActive();
   G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
   const w = G.world; w.hour = 13; w.tod = todAt(13); w.weather = null; G.hz = null; envStart(); WX.dens = 0;

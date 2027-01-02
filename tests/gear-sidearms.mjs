@@ -4,7 +4,7 @@ import { game } from './harness.mjs';
 const { page, open, close } = await game({ freeze: true, seed: 5150, init: () => localStorage.setItem('liberty.guide.seen', '1') });
 const check = (name, r) => { for (const [k, v] of Object.entries(r)) { assert.equal(v, true, name + ': ' + k + ' = ' + JSON.stringify(v)); console.log('  ok  ' + name + ': ' + k); } };
 const setup = () => {
-  document.getElementById('diffPick')?.remove(); GUIDE.end();
+  document.getElementById('diffPick')?.remove(); 
   window.step = n => { for (let i = 0; i < n; i++) simulationStep(); };
   window.look = () => { updateHUD(STEP); draw(STEP); };
   window.fresh = (o = {}) => { // a clean spot, no enemies

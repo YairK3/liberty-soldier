@@ -6,7 +6,7 @@ const run = async renderer => {
   const fx = await game({ freeze: true, seed: 47, viewport: { width: 640, height: 400 }, init: () => localStorage.setItem('liberty.guide.seen', '1') }), page = fx.page;
   await page.goto(fx.url + '?' + renderer + '&view=25d'); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
   const r = await page.evaluate(async () => {
-    Math.random = mulberry32(5); SAVE.difficulty = 1; SAVE.tutDone = SAVE.diffSet = true; G.wantTut = false; window.__faction = 'tithe'; window.__colossus = 'off'; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
+    Math.random = mulberry32(5); SAVE.difficulty = 1; SAVE.tutDone = SAVE.diffSet = true; G.wantTut = false; window.__faction = 'tithe'; window.__colossus = 'off'; document.getElementById('diffPick')?.remove(); hideScreen(); HUD.reset();
     startMission(4); // from mission 3 on the Tithe send all five units
     G.started = true; G.state = 'play'; G.intro = null; G.tut = null; AQ.auto = false; await paintLoadAll(paintBiomeOf(G.world), null, 110000);
     const p = G.player, w = G.world, out = { fails: [], files: PAINT_SETS.find(s => s.name === 'tithe').files() }, ok = (c, m) => { if (!c) out.fails.push(m); };

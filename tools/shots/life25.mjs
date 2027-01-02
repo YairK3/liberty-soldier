@@ -10,7 +10,7 @@ const sc = { level: +opt('level', 3), hour: +opt('hour', 11), weather: opt('weat
 const fx = await game({ freeze: true, seed: 47, viewport: { width: +opt('w', 1280), height: +opt('h', 720) }, init: () => localStorage.setItem('liberty.guide.seen', '1') }), errs = [];
 await fx.page.close(); const page = await fx.open('?dev&view=25d&' + (sc.cvs === '2d' ? 'canvas2d' : 'webgl')); page.on('pageerror', e => errs.push(e.message));
 await page.evaluate(async sc => {
-  Math.random = mulberry32(47); SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; GUIDE.end(); hideScreen(); document.getElementById('diffPick')?.remove(); window.__colossus = 'off';
+  Math.random = mulberry32(47); SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; hideScreen(); document.getElementById('diffPick')?.remove(); window.__colossus = 'off';
   startMission(sc.level); G.started = true; buildActive(); G.state = 'play'; G.tut = null; const w = G.world, p = G.player, t0 = performance.now(); while (art25Waiting(w, 0.05) && performance.now() - t0 < 60000) await new Promise(r => setTimeout(r, 100));
   await paintLoadAll(paintBiomeOf(w), null, 60000); G.intro = null; p.dropT = p.climbT = p.reinforce = 0; $('hud').style.visibility = 'hidden'; w.hour = sc.hour; w.tod = todAt(sc.hour); w.weather = sc.weather; G.hz = null; envStart(); G.clock = 0;
   let x = w.start.x, y = w.start.y; if (sc.at === 'edge') { x = 60; y = w.H * 0.5; } if (sc.at === 'water') { const t = (w.terr || []).find(t => t.k === 'water'); x = t.x - t.R - 60; y = t.y; } p.x = x; p.y = y; pushOut(p, p.r, 2);

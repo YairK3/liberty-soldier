@@ -9,7 +9,7 @@ try {
   for (const name of (A.ids || 'pilot,sat,cargo,barrage,scent,herd,giant,jammer').split(',')) {
     await page.evaluate(async name => {
       const L = name === 'jammer' ? 4 : name === 'sat' || name === 'satfall' ? 9 : 5, id = name === 'satfall' ? 'sat' : name; let sd = 77; Math.random = () => { sd = (Math.imul(sd, 1664525) + 1013904223) | 0; return (sd >>> 0) / 4294967296; };
-      SAVE.tutDone = SAVE.diffSet = true; SAVE.level = L; document.getElementById('diffPick')?.remove(); if (typeof GUIDE !== 'undefined') GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
+      SAVE.tutDone = SAVE.diffSet = true; SAVE.level = L; document.getElementById('diffPick')?.remove(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
       startMission(L); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; const p = G.player, w = G.world; p.dropT = p.climbT = 0; p.reinforce = 0; w.hour = 13; w.tod = todAt(13); w.weather = null; G.hz = null; envStart(); EV.slots = 0;
       await paintLoadAll(paintBiomeOf(w), null, 90000); GT.w = null; AQ.auto = false; G.msgs && (G.msgs.length = 0);
       const cam = (x, y) => { G.cam.x = x; G.cam.y = y; G.cam.z = groundZ(x, y); G.zoom = 1.15; SCALE = BASE_SCALE * 1.15; viewLeft = x - VW / 2 / SCALE; viewRight = x + VW / 2 / SCALE; viewTop = y - VH / 2 / SCALE / V25.KY; viewBottom = y + VH / 2 / SCALE / V25.KY; };
