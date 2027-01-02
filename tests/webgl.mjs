@@ -70,12 +70,13 @@ try {
   if (lost.skip) console.log('skip context loss (no WEBGL_lose_context)');
   else { assert.equal(lost.during, true); assert.equal(lost.back, true); assert.ok(Math.abs(lost.after - lost.before) < 12, 'picture returns after a lost context: ' + JSON.stringify(lost)); console.log('ok   context loss and restore'); }
 
-  // Graphics settings offer the renderer; changed in a mission it waits for the next start
-  const row = await gl.evaluate(() => { G.state = 'pause'; openGraphics(); const el = document.getElementById('graphics-renderer'); const v0 = el.value;
-    el.value = 'Compatibility'; el.dispatchEvent(new Event('input', { bubbles: true }));
-    const r = { v0, stored: localStorage.getItem('liberty.renderer'), label: el.closest('.gfx-row').querySelector('.gfx-k').textContent, still: GLX.on };
-    el.value = 'GPU'; el.dispatchEvent(new Event('input', { bubbles: true })); r.back = localStorage.getItem('liberty.renderer'); document.getElementById('graphics').close(); return r; });
-  assert.deepEqual([row.v0, row.stored, row.still, row.back], ['GPU', 'canvas', true, 'gpu']); assert.match(row.label, /restart/i);
+  // Settings offer the renderer on the ship only: picking one reloads the page with it
+  const set = await fx.open('?webgl'); quiet(set);
+  await set.evaluate(() => { document.getElementById('diffPick')?.remove(); setBriefTab('graphics'); });
+  assert.equal(await set.textContent('[data-opt="renderer"] .on'), 'GPU');
+  await Promise.all([set.waitForNavigation(), set.click('[data-opt="renderer"] [data-v="1"]')]); await set.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
+  assert.deepEqual(await set.evaluate(() => [localStorage.getItem('liberty.renderer'), GPU]), ['canvas', false]);
+  await set.evaluate(() => localStorage.removeItem('liberty.renderer')); await set.close();
   console.log('ok   Renderer setting');
   // painted sheets as BC7 (js/08y-texpack.js): on a software renderer only with ?texpack
   assert.equal(await gl.evaluate(() => GLX.texpack), false, 'no packing on a software renderer');

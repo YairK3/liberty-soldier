@@ -1,5 +1,4 @@
 /* Remappable controls and independent field instruments. */
-/* The Controls & HUD dialog (#controlDesk) is styled in dialogs.css. */
 #screen :focus-visible { outline: 2px solid #ffe375; outline-offset: 2px; }
 #hud { --hud-scale: 1; --mini-scale: 1; --mini-size: calc(176px * var(--hud-k, 1)); --unit: var(--hud-scale); --top-zone: calc(22px + var(--mini-size) * var(--mini-scale)); }
 #hud.noMap { --top-zone: 12px; }
@@ -19,7 +18,6 @@
 #hud #compass { width: min(calc(420px * var(--unit)), 46vw); height: auto; aspect-ratio: 420 / 46; }
 #strat { transform-origin: top left; scale: var(--unit); }
 #bark, #streak, #center { zoom: var(--unit); } /* centred texts: zoom keeps left: 50% where it is */
-#controlDesk button[hidden] { display: none; }
 #msg { display: flex; flex-direction: column; align-items: center; top: 91px; width: min(470px, 44vw); font-size: calc(16px * var(--unit)); }
 #msg div { padding-inline: 14px; max-width: 100%; overflow-wrap: anywhere; }
 #msg .urgent { background: #10151bec; border-left: 3px solid currentColor; font-weight: 700; }

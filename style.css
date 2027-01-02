@@ -118,7 +118,8 @@ button.big { display: block; margin: 14px auto 4px; padding: 10px 40px; border: 
 button.big:hover { background: #ffe27a; }
 button.big.alt { background: #3a424e; color: #e8ecf1; font-size: 16px; padding: 8px 24px; }
 .code { display: inline-flex; gap: 2px; vertical-align: middle; }
-.ctrls { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin-top: 14px; text-align: left; font-size: 14px; color: #c8d0da; }
+.codes span:nth-child(2) { flex: 1; }
+.row { margin: 12px 0; font-size: 16px; }
 .panel.wide { width: min(940px, 100%); }
 button.big:disabled { opacity: .4; cursor: not-allowed; }
 .seg button { margin-left: 6px; padding: 4px 14px; border: 1px solid #4a5462; background: #232830; color: #e8ecf1; font: 600 14px 'Barlow Condensed', sans-serif; cursor: pointer; }
@@ -199,7 +200,28 @@ h1, h2, h3, .panel, button { letter-spacing: .06em; }
 .medal { animation: fadein .3s; }
 .medal i { width: 60px; height: 60px; animation: medalIn .5s cubic-bezier(.3,1.4,.5,1) both, medalRing .9s .4s ease-out; position: relative; }
 .medal i::after { content: '★'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 28px; color: rgba(0,0,0,.45); text-shadow: 0 1px 0 rgba(255,255,255,.4); }
-button.big { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.war h1 { font-style: italic; transform: skewX(-6deg); transform-origin: left; text-shadow: 0 3px 0 #000, 0 0 24px rgba(255,210,60,.25); position: relative; padding-bottom: 8px; }
+.war h1::after { content: ''; position: absolute; left: 0; bottom: 0; width: 220px; height: 4px; background: repeating-linear-gradient(45deg, #ffd23c 0 8px, transparent 8px 16px); }
+#screen.war-bg { background: repeating-linear-gradient(0deg, rgba(120,170,255,.045) 0 1px, transparent 1px 40px), repeating-linear-gradient(90deg, rgba(120,170,255,.045) 0 1px, transparent 1px 40px), radial-gradient(ellipse at 30% 30%, rgba(20,34,60,.92), rgba(6,10,20,.97)); }
+button.big, .ship-card { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+
+/* briefing: folded sections and a deploy bar that stays on screen */
+.fold { margin: 12px 0 0; border: 1px solid var(--edge); background: rgba(10,13,18,.35); text-align: left; }
+.fold > summary { cursor: pointer; list-style: none; padding: 8px 12px; font-weight: 700; font-size: 15px; letter-spacing: 2px; color: #cfd6de; display: flex; align-items: center; gap: 8px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: ''; border: 5px solid transparent; border-left-color: var(--y); transition: transform .15s; transform-origin: 25% 50%; }
+.fold[open] > summary::before { transform: rotate(90deg); }
+.fold > summary:hover { color: #fff; background: rgba(255,255,255,.03); }
+.fold > summary b { color: var(--y); font-size: 13px; letter-spacing: 1px; }
+.fold > #ship { padding: 0 12px 12px; margin-top: 0; }
+.fold #ship .lo-head h3 { display: none; }
+.brief-foot { position: sticky; bottom: -22px; z-index: 2; display: flex; align-items: center; gap: 14px; margin: 14px -26px -22px; padding: 12px 26px 14px; background: linear-gradient(rgba(16,19,25,.0), rgb(18,21,27) 26%); border-top: 1px solid rgba(255,210,60,.18); }
+.brief-foot .bf-slots { display: flex; gap: 6px; flex: 1; min-width: 0; }
+.brief-foot .bf-slots .ib { width: 32px; height: 32px; border-width: 2px; } .brief-foot .bf-slots .ib svg { width: 23px; height: 23px; }
+.brief-foot .bf-slots small { color: #ff6b5a; font-size: 13px; align-self: center; }
+.brief-foot .lo-samples { white-space: nowrap; }
+.brief-foot button.deploy { margin: 0; flex: none; }
+@media (max-width: 620px) { .brief-foot { flex-wrap: wrap; justify-content: center; } .brief-foot .bf-slots { flex-basis: 100%; justify-content: center; } }
 
 /* stratagem panel: unavailable and jammed icons read as such even when collapsed */
 #callins .ci.na .ib, #callins .ci.jam .ib { filter: grayscale(.85) brightness(.55); }
@@ -381,24 +403,48 @@ button.big.alt.armed { background: #8a2a20; color: #fff; }
 /* mission clock: kills and reinforcements as clear counters */
 #mission em { gap: 10px; margin-top: 2px; font-size: 15px; }
 #mission em svg { width: 15px; height: 15px; margin: 0 2px 0 0; vertical-align: -2px; }
-.ctrls { grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 15px; align-items: start; }
-.ctl-g { padding: 10px 12px 8px; background: rgba(255,255,255,.035); border-top: 2px solid #ffd23c; }
-.ctl-g h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: #ffd23c; }
-.ctl-g div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
-.ctl-g div:last-child { border-bottom: 0; }
-.ctl-g span { white-space: nowrap; }
-.ctl-g em { font-style: normal; color: #c8d0da; text-align: right; }
-.ctl-g kbd { min-width: 22px; font-size: 13px; line-height: 20px; }
-@media (max-width: 900px) { .ctrls { grid-template-columns: 1fr; } }
+/* controls: three key cards */
+
 #mission em { display: flex; justify-content: flex-end; }
-.ctrls { grid-template-columns: 1fr 1fr 1.25fr; }
-@media (max-width: 900px) { .ctrls { grid-template-columns: 1fr; } }
+.mo-h { display: flex; align-items: center; gap: 6px; }
+.mo-h svg { width: 14px; height: 14px; fill: #ffd23c; }
 /* objective cards stay solid and readable over bright ground (lava, snow): darker plate, no faded rows */
 #objectives .oc { background: rgba(10,13,18,.86); }
 #objectives .oc.mo, #objectives .oc.hz { opacity: 1; }
 #objectives .oc.ok { opacity: .8; }
 
+/* mission modifiers, Daily Op, settings tab */
+.modrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.mod, .daily { padding: 3px 9px; border: 1px solid #4a5462; background: #232830; color: #e8ecf1; font: 600 14px 'Barlow Condensed', sans-serif; cursor: pointer; }
+.mod.on, .daily.on { background: #ffd23c; color: #14171c; border-color: #ffd23c; }
+.mod:disabled { cursor: default; opacity: .85; }
+.daily { display: block; width: 100%; margin-top: 8px; text-align: center; font-size: 13px; letter-spacing: 1px; }
+.war-l .dbest { text-align: center; }
+.dbest { display: block; margin-top: 4px; color: #9aa4b2; font-size: 13px; }
+.dbest b { color: #ffd23c; }
+.foldin { padding: 4px 12px 10px; }
 #hud.noMap #mini, #hud.noMap #miniFrame { display: none; }
+.foldin .pz-opt { font-size: 14px; gap: 6px; } .foldin .seg { white-space: nowrap; } .foldin .seg button { padding: 3px 8px; margin-left: 3px; font-size: 13px; }
+.mod, .daily { color: #e8ecf1; } .set-col { align-self: start; }
+.vet { color: #ffd23c; }
+.restart.off { opacity: .45; cursor: default; }
+/* armour picker (Loadout tab) */
+.arm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.arm-grid .arm { position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 1px 6px; padding: 5px 8px 5px 11px; text-align: left; border: 1px solid #3a4452; background: #1c2128; color: #e8ecf1; font: 600 14px 'Barlow Condensed', sans-serif; cursor: pointer; min-width: 0; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); }
+.arm-grid .arm::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--ac); opacity: .55; }
+.arm-grid .arm b { grid-column: 1 / -1; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+.arm-grid .arm em { font-style: normal; font-size: 12px; color: var(--ac); white-space: nowrap; } .arm-grid .arm em .smp { margin: 0 2px 1px 3px; width: 6px; height: 6px; }
+.arm-w { grid-row: 2; grid-column: 2; font-size: 11px; color: #8a96a4; letter-spacing: .1em; text-transform: uppercase; display: flex; align-items: center; gap: 4px; }
+.arm-grid .arm .pips { display: inline-flex; gap: 2px; } .arm-grid .arm .pips i { width: 4px; height: 9px; background: #3a4452; } .arm-grid .arm .pips i.on { background: #c9d2dc; }
+.arm-w { grid-row: 2; } .arm-grid .arm em { grid-row: 2; grid-column: 1; }
+.arm-grid .arm:hover { border-color: #6a7686; }
+.arm-grid .arm.on { border-color: var(--ac); background: linear-gradient(90deg, color-mix(in srgb, var(--ac) 22%, #1c2128), #1c2128 80%); box-shadow: 0 0 10px color-mix(in srgb, var(--ac) 30%, transparent); }
+.arm-grid .arm.on::before { opacity: 1; } .arm-grid .arm.on .pips i.on { background: var(--ac); }
+.arm-grid .arm.locked { opacity: .6; } .arm-grid .arm.locked em { color: #8a96a4; }
+.arm-grid .arm.shake { animation: shake .3s; }
+.bf-arm { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #c9d2dc; }
+.bf-arm i { width: 8px; height: 8px; transform: rotate(45deg); }
+/* sidearms and throwables */
 #nadeTxt .nk { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: #ffd23c; margin-left: 4px; }
 
 /* limb injury doll beside the HP bar (04c-injury, 10-hud) */
@@ -454,12 +500,151 @@ button.big.alt.armed { background: #8a2a20; color: #fff; }
 #wSil .att-tag { display: flex; gap: 2px; opacity: .75; }
 #wSil .att-tag svg { width: 14px; height: 14px; fill: #ffd23c; color: #ffd23c; filter: none; }
 @media (max-width: 1100px) { .att-body { flex-direction: column; } .att-stats { width: auto; max-width: 320px; align-self: stretch; } }
+/* ================= Super Destroyer bridge war table (Dec 2026 overhaul) =================
+   gunmetal frame, holographic planet projector, orbital bridge backdrop; one sample readout (header),
+   one hazard readout (planet column); the stratagem tray docks above the deploy bar */
+:root { --gm0: #0c0f13; --gm1: #161a20; --gm2: #1f252d; --gm3: #2b323b; --gm4: #4a535e; --gmhi: rgba(255,255,255,.07); --holo: 255,196,90; }
+/* backdrop: the Super Destroyer bridge (assets/bridge-bg.webp, .jpg fallback), darkened so the table text stays crisp */
+#screen.war-bg { background: linear-gradient(rgba(7,10,15,.45), rgba(7,10,15,.65)), url('assets/bridge-bg.jpg') center/cover no-repeat #05080d; }
+@supports (background-image: image-set(url('a.webp') type('image/webp'))) {
+  #screen.war-bg { background: linear-gradient(rgba(7,10,15,.45), rgba(7,10,15,.65)), image-set(url('assets/bridge-bg.webp') type('image/webp'), url('assets/bridge-bg.jpg') type('image/jpeg')) center/cover no-repeat #05080d; }
+}
+/* the gunmetal war-table frame */
+.panel.brief {
+  position: relative; border: 3px solid var(--gm4); padding: 16px 26px 20px;
+  --rv: radial-gradient(circle, #9aa4ae 0 1.6px, #3a424b 2.2px, #07090c 3px, transparent 3.6px);
+  background: var(--rv) 12px 12px / 8px 8px no-repeat, var(--rv) calc(100% - 12px) 12px / 8px 8px no-repeat, var(--rv) 12px calc(100% - 12px) / 8px 8px no-repeat, var(--rv) calc(100% - 12px) calc(100% - 12px) / 8px 8px no-repeat,
+    repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(30,36,44,.80), rgba(15,19,24,.74) 18%, rgba(12,15,20,.80));
+  backdrop-filter: blur(12px) saturate(1.1); -webkit-backdrop-filter: blur(12px) saturate(1.1);
+  border-image: linear-gradient(135deg, #8a949f, #3a424b 30%, #5d6772 55%, #2b323b 80%, #7a848f) 3;
+  box-shadow: inset 0 0 0 2px #07090c, inset 0 0 0 6px rgba(34,40,47,.85), inset 0 0 0 7px #07090c, 0 30px 80px rgba(0,0,0,.7);
+  outline: 1px solid #000;
+}
+.panel.brief::before, .panel.brief::after { content: ''; position: absolute; top: 22%; bottom: 22%; width: 4px; pointer-events: none; background: repeating-linear-gradient(180deg, rgba(255,210,60,.55) 0 10px, transparent 10px 22px); }
+.panel.brief::before { left: 7px; } .panel.brief::after { right: 7px; }
+.brief .br-head { margin: -16px -26px 12px; padding: 14px 26px 12px; background: linear-gradient(100deg, rgba(255,200,70,.16), rgba(255,200,70,.04) 38%, rgba(0,0,0,0) 60%), linear-gradient(#232931, #171b21); border-bottom: 1px solid #000; box-shadow: inset 0 -1px 0 var(--gmhi), 0 2px 0 rgba(0,0,0,.35); }
+.br-bank .lo-samples { font-size: 24px; }
+/* planet column: the projector pedestal is drawn into the planet canvas (startPlanet) */
+.brief .war-l { padding-top: 0; }
+.brief .war-l > canvas#planet { width: 240px; height: 300px; margin: -6px 0 -2px; }
+.brief .pl-name { margin-top: 0; font-size: 30px; letter-spacing: .14em; text-shadow: 0 2px 0 #000; }
+.brief .msel-row { padding: 2px; background: var(--gm1); border: 1px solid var(--gm3); }
+.brief .daily { background: linear-gradient(#232931, #191d23); border-color: var(--gm4); }
+/* tabs: steel keys, the active one lit */
+.brief .br-tabs { gap: 6px; border-bottom: 1px solid var(--gm3); padding-bottom: 10px; margin-bottom: 14px; }
+.brief .br-tabs button { background: linear-gradient(#262c34, #1a1e24); border: 1px solid var(--gm4); box-shadow: inset 0 1px 0 var(--gmhi); clip-path: none; color: #c6ced8; padding: 8px 6px 7px; }
+.brief .br-tabs button:hover { background: linear-gradient(#2e353e, #20252c); color: #fff; }
+.brief .br-tabs button.on { background: linear-gradient(#ffe27a, #ffd23c 40%, #e0a91e); border-color: #fff0a8; color: #14171c; box-shadow: 0 0 0 1px #8a6a10, 0 0 16px rgba(255,210,60,.45); }
+.brief .br-tabs b { color: #ffd23c; background: none; } .brief .br-tabs button.on b { color: #14171c; }
+/* plates: every box on the table shares one gunmetal look */
+.brief .set { background: linear-gradient(#1b2027, #14181d); border: 1px solid var(--gm3); box-shadow: inset 0 1px 0 var(--gmhi); }
+.brief .br-obj { background: linear-gradient(#1c2128, #14181d); box-shadow: inset 0 0 0 1px var(--gm3), inset 0 1px 0 var(--gmhi); }
+.brief .chip { background: linear-gradient(#20252c, #171b21); border-color: var(--gm4); }
+.brief .br-h { display: flex; align-items: center; gap: 10px; } .brief .br-h::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gm3), transparent); }
+/* MISSION tab: three clear blocks with room between them */
+.brief .br-tab[data-tab="mission"] .br-chips { margin: 12px 0 0; }
+.brief .br-tab[data-tab="mission"] .setup { margin: 22px 0 0; }
+.brief .br-tab[data-tab="mission"] .intel { margin: 22px 0 0; }
+.brief .br-tab[data-tab="mission"] .mo-card { margin: 14px 0 6px; padding: 10px 14px 10px; background: linear-gradient(90deg, rgba(255,210,60,.10), rgba(255,210,60,.03)); border: 1px solid rgba(255,210,60,.28); border-left: 3px solid #ffd23c; }
+.brief .mo-card .mo-t { margin: 3px 0 8px; font-size: 18px; }
+.brief .mo-card .lib-bar { height: 6px; } .brief .mo-card .lib-bar i { background: linear-gradient(90deg, #e0a91e, #ffd23c); }
+/* SETTINGS tab: training toggle, campaign tools */
+
+/* LOADOUT tab: tighter weapon and armour blocks */
+.brief .lo-setup { gap: 8px; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.brief .lo-setup .set { padding: 6px 10px 6px; }
+.brief .lo-setup .set-col { gap: 6px; }
+.brief .lo-setup .set-h { margin-bottom: 4px; }
+.brief .lo-setup .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.brief .lo-setup .seg button { margin: 0; padding: 3px 9px; font-size: 13px; line-height: 1.15; }
+.brief .lo-setup .seg button small { display: inline; margin-left: 4px; }
+.brief .lo-setup .set-col + .set-col .seg button { white-space: nowrap; padding: 3px 7px; }
+.brief #primPrev .wp-name { font-size: 15px; margin-top: 2px; }
+.brief #primPrev .wp-cv { height: 32px; }
+.brief #primPrev .wp-top { padding: 2px 6px; }
+.brief #primPrev .wp-stats { gap: 1px; margin-top: 4px; }
+.brief #primPrev .wp-stats div { grid-template-columns: 74px 1fr 92px; font-size: 11px; line-height: 13px; }
+.brief #primPrev .wp-tag { margin-top: 2px; }
+.brief #attPanel { margin-top: 3px; padding-top: 3px; }
+.brief .att-h { margin-bottom: 3px; }
+.brief .att-slots { gap: 2px; }
+.brief .att-row > span { width: 66px; font-size: 10px; }
+.brief .att-b { flex-direction: row; justify-content: center; gap: 3px; width: 62px; height: 22px; padding: 0 2px; }
+.brief .att-b .att-i { width: 14px; height: 12px; flex: none; }
+.brief .att-body { flex-direction: column; gap: 4px; }
+.brief .att-stats { width: auto; align-self: stretch; grid-template-columns: repeat(3, 1fr); column-gap: 14px; padding: 3px 8px; gap: 0 14px; }
+.brief .arm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.brief .arm-grid .arm { padding: 3px 6px 3px 10px; font-size: 13px; }
+/* the docked stratagem tray */
+.lo-tray { position: sticky; bottom: 0; z-index: 3; margin: 8px 0 0; padding: 4px 10px 6px; background: linear-gradient(#1e242b, #15191e); border: 1px solid var(--gm4); border-top: 2px solid rgba(255,210,60,.6); box-shadow: 0 -10px 18px rgba(8,10,13,.85), inset 0 1px 0 var(--gmhi); }
+.lo-tray .lo-head h3 { font-size: 13px !important; letter-spacing: .2em; text-transform: uppercase; color: #aab4c0 !important; }
+.lo-tray .lo-count { font-size: 16px; }
+.lo-tray .lo-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 3px 0 0; }
+.lo-tray .lo-head h3 { font-size: 12px !important; }
+.lo-tray .lo-slot { display: flex; align-items: center; gap: 7px; width: auto; height: 34px; padding: 0 8px 0 3px; background: linear-gradient(#252b33, #1b2026); border: 1px solid var(--gm4); outline: 0; box-shadow: none; color: #e8ecf1; font: 600 14px 'Barlow Condensed', sans-serif; letter-spacing: .03em; text-align: left; min-width: 0; }
+.lo-tray .lo-slot .ib { width: 28px; height: 28px; flex: none; border-width: 2px; } .lo-tray .lo-slot .ib svg { width: 21px; height: 21px; }
+.lo-tray .lo-slot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lo-tray .lo-slot:not(.empty):hover { border-color: #ff6b5a; }
+.lo-tray .lo-slot.empty { border: 1px dashed #3c4450; background: none; justify-content: center; color: #5d6672; font-size: 12px; text-transform: uppercase; letter-spacing: .15em; }
+.brief #loadout { padding-top: 4px; margin-top: 4px; }
+/* SHIP tab: title / description / tier + cost, each on its own line */
+.brief .ship-grid { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin-top: 10px; }
+.brief .ship-card { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 124px; padding: 12px 14px 10px; background: linear-gradient(#1d2229, #14181d); border: 1px solid var(--gm3); box-shadow: inset 0 1px 0 var(--gmhi); }
+.brief .ship-card b { display: block; font-size: 16px; letter-spacing: .06em; color: #f0f3f6; }
+.brief .ship-card small { font-size: 13px; line-height: 1.3; }
+.brief .ship-card .sc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.07); }
+.brief .ship-card .sc-tier { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .1em; color: #aab4c0; white-space: nowrap; }
+.brief .ship-card .tp i { width: 11px; height: 5px; }
+.brief .ship-card .sc-foot { padding-right: 6px; }
+.brief .ship-card .sc-cost { margin: 0; padding: 2px 7px; font-size: 12px; letter-spacing: .04em; color: #ffd23c; border: 1px solid rgba(255,210,60,.45); background: rgba(255,210,60,.08); white-space: nowrap; }
+.brief .ship-card.can .sc-cost { background: #ffd23c; color: #14171c; border-color: #ffd23c; } .brief .ship-card.can .sc-cost .smp { filter: brightness(.35); }
+.brief .ship-card.own { border-color: rgba(125,255,138,.55); background: linear-gradient(rgba(125,255,138,.10), rgba(125,255,138,.03)); }
+.brief .ship-card.own .sc-tier { color: #7dff8a; }
+/* deploy bar */
+.brief .brief-foot { margin: 8px -26px -20px; padding: 12px 26px 14px; background: linear-gradient(#1b2027, #101318); border-top: 1px solid #000; box-shadow: inset 0 1px 0 var(--gmhi); }
+@media (max-width: 760px) { .lo-tray .lo-slots { grid-template-columns: repeat(5, 1fr); } .lo-tray .lo-slot span { display: none; } .lo-tray .lo-slot { justify-content: center; padding: 0; } }
 /* in-mission HUD: the same gunmetal plates with a bevelled top edge */
 #wpn, #strat, #objectives .oc { box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 -1px 0 rgba(0,0,0,.5); }
 #wpn { background: linear-gradient(100deg, rgba(24,29,36,.9), rgba(13,16,21,.72)); }
 #strat { background: linear-gradient(180deg, rgba(24,29,36,.82), rgba(13,16,21,.62)); }
 #objectives .oc { background: linear-gradient(90deg, rgba(24,29,36,.9), rgba(12,15,20,.86)); }
 
+/* ---------- war-table artwork (Dec 2026, pass 2) ---------- */
+/* translucent plates so the frosted frame reads through */
+.brief .set { background: linear-gradient(rgba(27,32,39,.82), rgba(20,24,29,.82)); }
+.brief .ship-card { background: linear-gradient(rgba(29,34,41,.84), rgba(20,24,29,.84)); }
+/* HOLD TO DEPLOY: bold yellow/black hazard frame */
+.brief button.deploy { border-width: 7px; border-image: repeating-linear-gradient(-45deg, #ffd23c 0 11px, #0d0f12 11px 22px) 7; background: linear-gradient(#20252c, #12151a); padding: 10px 46px; box-shadow: 0 0 0 1px #000, 0 0 22px rgba(255,210,60,.28); }
+.brief button.deploy:not(:disabled):hover { box-shadow: 0 0 0 1px #000, 0 0 30px rgba(255,210,60,.5); }
+/* MISSION objectives: corner-bracketed tactical frames around an emblem */
+.brief .br-obj { --bk: color-mix(in srgb, var(--oc) 75%, transparent);
+  background: linear-gradient(var(--bk), var(--bk)) left 0 top 0 / 12px 2px, linear-gradient(var(--bk), var(--bk)) left 0 top 0 / 2px 12px, linear-gradient(var(--bk), var(--bk)) right 0 top 0 / 12px 2px, linear-gradient(var(--bk), var(--bk)) right 0 top 0 / 2px 12px,
+    linear-gradient(var(--bk), var(--bk)) left 0 bottom 0 / 12px 2px, linear-gradient(var(--bk), var(--bk)) left 0 bottom 0 / 2px 12px, linear-gradient(var(--bk), var(--bk)) right 0 bottom 0 / 12px 2px, linear-gradient(var(--bk), var(--bk)) right 0 bottom 0 / 2px 12px,
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--oc) 5%, transparent) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--oc) 16%, transparent), transparent 62%), linear-gradient(rgba(28,33,40,.85), rgba(18,22,27,.85));
+  background-repeat: no-repeat; border-left-width: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.brief .br-obj.opt { border-left: 0; --bk: color-mix(in srgb, var(--oc) 45%, transparent); }
+.brief .br-obj i { position: relative; width: 52px; height: 52px; border: 2px solid var(--oc); outline: 1px solid color-mix(in srgb, var(--oc) 35%, transparent); outline-offset: 3px; clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  background: radial-gradient(circle, color-mix(in srgb, var(--oc) 22%, #0d0f12) 0 45%, #0d0f12 75%); box-shadow: inset 0 0 10px color-mix(in srgb, var(--oc) 40%, transparent); }
+.brief .br-obj i::before { content: ''; position: absolute; inset: 4px; border: 1px dashed color-mix(in srgb, var(--oc) 40%, transparent); border-radius: 50%; }
+.brief .br-obj i svg { position: relative; width: 32px; height: 32px; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--oc) 55%, transparent)); }
+/* LOADOUT: metallic weapon render and armour plates */
+.wp-art { width: 136px; height: 42px; flex: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+.brief #primPrev .wp-top { background: linear-gradient(rgba(79,195,255,.05), rgba(0,0,0,.3)), repeating-linear-gradient(90deg, rgba(79,195,255,.06) 0 1px, transparent 1px 12px); }
+.brief #primPrev .wp-cv { height: 32px; }
+#lo-tip .wp-art { width: 120px; height: 38px; }
+.brief .arm-grid .arm { grid-template-columns: 26px 1fr auto; padding-left: 8px; }
+.brief .arm-grid .arm .arm-art { grid-row: 1 / 3; grid-column: 1; width: 26px; height: 26px; align-self: center; filter: drop-shadow(0 1px 1px rgba(0,0,0,.7)); }
+.brief .arm-grid .arm b { grid-column: 2 / -1; } .brief .arm-grid .arm em { grid-column: 2; } .brief .arm-grid .arm .arm-w { grid-column: 3; }
+.brief .arm-grid .arm.locked .arm-art { filter: grayscale(1) brightness(.7); }
+/* SHIP: cyan holographic blueprints on a technical grid */
+.brief .ship-card { overflow: hidden; background-image: linear-gradient(rgba(56,189,248,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,.05) 1px, transparent 1px), linear-gradient(rgba(29,34,41,.84), rgba(20,24,29,.84)); background-size: 12px 12px, 12px 12px, auto; }
+.brief .ship-card .ship-bp { position: absolute; right: 8px; top: 30px; width: 74px; height: 56px; fill: none; stroke: #38bdf8; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: .45; filter: drop-shadow(0 0 3px rgba(56,189,248,.6)); pointer-events: none; }
+.brief .ship-card.own .ship-bp { opacity: .32; }
+.brief .ship-card:hover .ship-bp { opacity: .7; }
+.brief .ship-card small { max-width: calc(100% - 70px); position: relative; }
+.brief .ship-card b, .brief .ship-card .sc-foot { position: relative; }
 /* mission block: a soft plate fading to the left so the planet line and clock read on snow and fog (no layout change) */
 #mission { isolation: isolate; }
 #mission::before { content: ''; position: absolute; z-index: -1; inset: -4px -6px -3px -24px; pointer-events: none; background: linear-gradient(270deg, rgba(12,15,20,.8), rgba(12,15,20,.6) 55%, rgba(12,15,20,0)); -webkit-mask-image: linear-gradient(transparent, #000 7px, #000 calc(100% - 7px), transparent); mask-image: linear-gradient(transparent, #000 7px, #000 calc(100% - 7px), transparent); }
@@ -478,8 +663,7 @@ button.big.alt.armed { background: #8a2a20; color: #fff; }
 #hud #objectives .oc { box-shadow: inset 2px 0 var(--oc, #94a3b8); }
 body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc, body.fx-low #hud #compass, body.fx-low #hud #mini { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
-/* the graphics dialog (#graphics) is styled in dialogs.css */
-#graphicsBtn:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
+
 #fpsCounter { position: fixed; right: 8px; top: 6px; background: #000b; color: #fff; font: bold 12px monospace; padding: 3px 6px; pointer-events: none; z-index: 9999; }
 
 /* operations, Blitz and Eradication (06e-ops.js) */

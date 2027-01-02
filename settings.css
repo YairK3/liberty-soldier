@@ -1,0 +1,59 @@
+/* SETTINGS (js/10f-settings.js): rows with the label left and the control right, on the menu screen and in the
+   full-window dialog #settings that the pause screen opens. */
+.opt-view { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(148,163,184,.4) transparent; }
+.opt-list { width: min(880px, 100%); margin: clamp(0px, 3vh, 32px) auto 0; }
+.opt-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 0 14px 0 18px; border-bottom: 1px solid rgba(148,163,184,.1); transition: background var(--t-ease); }
+.opt-row:last-child { border-bottom: 0; }
+.opt-row > span:first-child { flex: 1; min-width: 0; font: 600 20px/1.15 var(--font-head); letter-spacing: .02em; color: var(--text-primary); }
+label.opt-row { cursor: pointer; }
+.opt-row:hover { background: rgba(255,255,255,.035); }
+.opt-row:has(:focus-visible) { background: rgba(245,184,46,.09); box-shadow: inset 3px 0 0 var(--accent-amber); }
+.opt-row em { display: block; margin-top: 4px; font: 600 15px/1.2 var(--font-head); font-style: normal; color: #fca5a5; }
+.opt-row em:empty { display: none; }
+
+/* one of a few */
+.opt-seg { display: inline-flex; flex: none; padding: 3px; background: rgba(148,163,184,.1); }
+.opt-view .opt-seg button { min-width: 84px; height: 36px; margin: 0; padding: 0 16px; border: 0; background: none; color: var(--text-muted); font: 600 17px/1 var(--font-head); letter-spacing: .03em; cursor: pointer; transition: background var(--t-ease), color var(--t-ease); }
+.opt-view .opt-seg button:hover { color: #fff; background: rgba(148,163,184,.14); }
+.opt-view .opt-seg button.on { color: #0b0e13; background: var(--accent-amber); }
+/* buttons and keycaps */
+.opt-btn { flex: none; min-width: 124px; height: 42px; padding: 0 20px; border: 0; background: rgba(148,163,184,.16); color: var(--text-primary); font: 600 17px/1 var(--font-head); letter-spacing: .03em; cursor: pointer; transition: background var(--t-ease), color var(--t-ease); }
+.opt-btn:hover { background: rgba(148,163,184,.3); color: #fff; }
+.opt-btn.armed, .opt-btn.armed:hover { background: #c62f2f; color: #fff; }
+.opt-key { flex: none; width: 124px; height: 38px; padding: 0; border: 0; background: rgba(148,163,184,.16); cursor: pointer; transition: background var(--t-ease); }
+.opt-key kbd { padding: 0; border: 0; background: none; box-shadow: none; font: 700 16px/1 var(--font-head); letter-spacing: .04em; color: #fff; }
+.opt-key:hover { background: rgba(148,163,184,.3); }
+.opt-key.waiting { background: var(--accent-amber); } .opt-key.waiting kbd { color: #0b0e13; }
+.opt-key.hit { animation: optHit .7s ease-out; }
+@keyframes optHit { from { background: var(--accent-amber); } }
+/* switch */
+.opt-row input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; width: 60px; height: 32px; margin: 0; cursor: pointer; background: linear-gradient(#cbd5e1, #cbd5e1) 4px 50% / 24px 24px no-repeat, rgba(148,163,184,.2); transition: background-position var(--t-ease), background-color var(--t-ease); }
+.opt-row input[type=checkbox]:checked { background: linear-gradient(#0b0e13, #0b0e13) calc(100% - 4px) 50% / 24px 24px no-repeat, var(--accent-amber); }
+/* volume */
+.opt-vol { flex: none; display: flex; align-items: center; gap: 18px; width: min(460px, 58%); }
+.opt-vol b { width: 40px; text-align: right; font: 600 19px/1 var(--font-head); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.opt-view .opt-vol input { appearance: none; -webkit-appearance: none; flex: 1; min-width: 0; height: 32px; margin: 0; background: none; cursor: pointer; --bar: linear-gradient(90deg, var(--accent-amber) var(--v), rgba(148,163,184,.24) var(--v)); }
+.opt-vol input::-webkit-slider-runnable-track { height: 6px; background: var(--bar); }
+.opt-vol input::-moz-range-track { height: 6px; background: var(--bar); }
+.opt-vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 24px; margin-top: -9px; background: #fff; }
+.opt-vol input::-moz-range-thumb { width: 14px; height: 24px; border: 0; border-radius: 0; background: #fff; }
+/* keyboard focus: the row lights up, and the control gets a clear outline */
+#shipTerm .opt-view [data-nav]:focus-visible, #settings [data-nav]:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: none !important; }
+#shipTerm .opt-view input[type=range]:focus-visible, #settings input[type=range]:focus-visible { outline: none; filter: none; border: 0; box-shadow: none !important; }
+.opt-vol input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
+
+/* key bindings: two columns */
+.opt-binds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; max-width: 1240px; margin: 0 auto; }
+.opt-binds .opt-row { min-height: 52px; }
+.opt-binds .opt-row:last-child { border-bottom: 1px solid rgba(148,163,184,.1); }
+.opt-binds .opt-seg button { min-width: 74px; height: 32px; }
+
+/* ---------- the dialog: the whole window ---------- */
+dialog#settings.t-dlg { inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border: 0; box-shadow: none; background: #0b0e13; outline: none; }
+#settings .opt-head { flex: none; display: flex; align-items: center; gap: 24px; height: var(--t-head); padding: 0 28px 0 8px; border-bottom: 1px solid var(--border-hairline); background: linear-gradient(180deg, rgba(23,28,36,.92), rgba(12,15,20,.6)); }
+#settings main { flex: 1; min-height: 0; padding: 18px 28px 14px; }
+#settings .opt-view { height: 100%; }
+
+@media (max-height: 800px) { .opt-row { min-height: 54px; } .opt-binds .opt-row { min-height: 44px; } .opt-key { height: 34px; } .opt-binds .opt-seg button { height: 28px; } .opt-binds .opt-btn { height: 36px; } }
+@media (max-width: 1100px) { .opt-binds { gap: 0 20px; } .opt-binds .opt-row { padding: 0 6px 0 10px; gap: 8px; } .opt-row > span:first-child { font-size: 18px; } .opt-binds .opt-seg button { min-width: 0; padding: 0 9px; font-size: 15px; } .opt-binds .opt-key { width: 104px; } }
+@media (prefers-reduced-motion: reduce) { .opt-key.hit { animation: none; } }

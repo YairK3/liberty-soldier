@@ -187,14 +187,19 @@ function briefCdMul() {
   for (const id of playerMods()) modById(id)?.apply(diff);
   return diff.cd / (G.diff?.cd || 1);
 }
-function controlsHtml() {
-  const k = (...keys) => promptText(keys.map(x => '<kbd>' + x + '</kbd>').join(''));
-  const grp = (t, rows) => '<div class="ctl-g"><h4>' + t + '</h4>' + rows.map(([keys, what]) => '<div><span>' + keys + '</span><em>' + what + '</em></div>').join('') + '</div>';
-  return '<div class="ctrls">' +
-    grp('Movement', [[BIND.pad ? k('WASD') : k('W', 'A', 'S', 'D'), 'Move'], [k('Shift'), SAVE.controls.sprint ? 'Sprint (toggle)' : 'Sprint (hold)'], [k('Alt'), SAVE.controls.sneak ? 'Sneak (toggle)' : 'Sneak (hold)'], [k('C'), 'Dive'], [k('Tab'), 'Map (hold)']]) +
-    grp('Fight', [[k('Mouse'), 'Aim'], [k('RMB'), SAVE.controls.focus ? 'Focus (toggle)' : 'Focus (hold)'], [k('Click'), 'Shoot'], [k('R'), 'Reload'], [k('G'), 'Grenade'], [k('V'), 'Melee / takedown'], [BIND.pad ? k('Q') : k('1', '2') + ' ' + k('Q'), 'Switch weapon'], [k('3'), 'Sidearm']]) +
-    grp('Actions', [[k('Space') + ' + ' + k('Arrows'), 'Stratagem'], [k('E'), 'Use / board / exit'], [k('F'), 'Heal'], [k('X'), 'Backpack'], [k('Z'), 'Ping'], [k('Esc'), 'Pause']]) +
-  '</div>';
+function bindLoadout() {
+  if (typeof TERM !== 'undefined') TERM.chrome(); // the terminal header shows the sample bank, the rail the stratagem count
+  const tray = $('loTray'); if (tray) tray.innerHTML = loadoutTrayHtml();
+  if ($('playBtn')) $('playBtn').disabled = SAVE.loadout.length === 0;
+  { const bs = $('bfSlots'); // the deploy bar mirrors your picks; the sample count lives only in the header
+    if (bs) bs.innerHTML = SAVE.loadout.map(id => { const c = CALLIN_BY_ID[id]; return c ? iconBox(c.icon, c.cat) : ''; }).join('') || '<small>Pick a stratagem</small>';
+    const bk = $('bankSamples'); if (bk) bk.innerHTML = '<i class="smp"></i>' + SAVE.samples.c + ' <i class="smp r"></i>' + SAVE.samples.r;
+    const lc = $('loCount'); if (lc) { lc.textContent = SAVE.loadout.length + '/' + MAX_LOADOUT; lc.className = SAVE.loadout.length === MAX_LOADOUT ? 'full' : ''; } }
+  if (tray) tray.onclick = e => {
+    const s = e.target.closest('[data-slot]');
+    if (!s && !e.target.closest('#loOpen')) return;
+    loOpen(s ? +s.dataset.slot : undefined);
+  };
 }
 /* Keep tooltips outside the scrolling panel and inside the viewport. */
 const MTIP = (() => {
@@ -243,18 +248,186 @@ const missionLevel = () => (G.daily ? dailyLevel(dayKey()) : SAVE.level); // the
 function isRookie() { return !SAVE.wins && (SAVE.best || 1) <= 1 && !(SAVE.samples && (SAVE.samples.c || SAVE.samples.r)); }
 /* the menus live in the frame (10d-term.js) */
 function showStart(partial) { TERM.open(partial); }
-/* Restart campaign: needs a second click within 4 s */
-function bindRestart() {
-  let armed = 0;
-  if ($('restartBtn')) $('restartBtn').onclick = e => {
-    const b = e.currentTarget;
-    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Restart campaign'; b.classList.remove('armed'); }, 4000); b.textContent = 'Confirm reset · lose missions, samples and unlocks'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
-    clearTimeout(armed);
-    Object.assign(SAVE, { level: 1, best: 1, wins: 0, kills: 0, deaths: 0, samples: { c: 0, r: 0 }, unlocked: null, loadout: DEFAULT_LOADOUT.slice(), primary: 'rifle', lib: 0, sector: 1, ship: {}, order: null, medals: {}, war: null, trim: 'issued', elite: {}, lastFront: null, op: null });
-    saveGame(); G.briefTab = 'mission'; startMission(1); showStart();
+const objRow = (cls, icon, title, tip, tag) => '<div class="br-obj ' + cls + '" data-tip="' + tip + '"><i>' + objIcon(icon) + '</i><b>' + title + '</b>' + (tag ? '<em>' + tag + '</em>' : '') + '</div>';
+/* the planet column: projector globe, planet name, hazard, mission picker, Daily Op, medal, war state, sector bar */
+function planetColHtml() {
+  const w = G.world, med = !G.daily && SAVE.medals && SAVE.medals[SAVE.level];
+  return '<canvas id="planet" width="240" height="300"></canvas>' +
+    '<div class="pl-name">' + w.name.toUpperCase() + '</div>' +
+    '<div class="pl-biome">' + w.pal.name + (w.hazard ? ' · <b style="color:' + HAZARDS[w.hazard].col + '" data-tip="' + HAZARDS[w.hazard].desc + '">⚠ ' + HAZARDS[w.hazard].name + '</b>' : '') + '</div>' +
+    '<div class="msel-row"><button class="msel" id="mPrev" title="Previous mission"' + (!G.daily && SAVE.level > 1 ? '' : ' disabled') + '>◀</button><span>' + (G.daily ? 'DAILY OP' : 'MISSION ' + SAVE.level) + '</span>' +
+      '<button class="msel" id="mNext" title="Next mission"' + (!G.daily && SAVE.level < SAVE.best ? '' : ' disabled') + '>▶</button></div>' +
+    (med ? '<div><span class="mmed ' + med + '" title="Best medal on this mission">' + med.toUpperCase() + ' MEDAL</span></div>' : '') +
+    (typeof warColHtml === 'function' ? warColHtml() : '') +
+    '<div class="lib"><span>Sector ' + (SAVE.sector || 1) + '</span><div class="lib-bar"><i style="width:' + (SAVE.lib || 0) + '%"></i></div><b>' + (SAVE.lib || 0) + '%</b></div>';
+}
+/* the mission briefing: defence alerts, operation, objectives, chips, difficulty and modifiers, Major Order */
+function missionBriefHtml(rookie) {
+  const w = G.world;
+  return (typeof warAlertHtml === 'function' ? warAlertHtml() : '') + opBriefHtml() + // 06e: operation offer or progress
+    '<h3 class="br-h">Objectives</h3><div class="br-objs">' +
+      mainBrief(objRow) +
+      (!nestNeed(w) ? qmNestRow(objRow, w) : w.faction === CODA_ID ? objRow('o', 'spire', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Blast the prongs and shatter each spire') : w.faction === MACH_ID ? objRow('o', 'fab', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' ' + nestWord(w, w.nests.length), 'Grenade the vents or use heavy explosives') : objRow('o', 'nest', nestNeed(w) + (nestNeed(w) < w.nests.length ? ' of ' + w.nests.length : '') + ' Nests', 'Seal every hole of a nest with explosives')) +
+      exBrief(objRow) +
+    '</div><div class="br-objs optional">' + optBrief(objRow) + roostBrief(objRow) + radarBrief(objRow) + coloBrief(objRow) + marshalBrief(objRow) + outBrief(objRow) + mxText('brief', w, objRow, null, ['poi', 'event', 'exit', 'core']) +
+    '</div>' +
+    '<div class="br-chips"><span class="chip" data-tip="Time up ends stratagems and reinforcements">⏱ ' + (missionLimit() / 60) + ' MIN</span>' +
+      enemyChip(w) + envChips(w) + (w.sabotage ? '<span class="chip" data-tip="Sprint on metal and patrols hear you. Sneak around the gates or blast a shortcut. Unseen fuse overrides grant a rare sample.">INDUSTRIAL DECKS</span>' : '') + supplyBrief(w) + '</div>';
+}
+/* old briefing sections by key (data-lg), for terminals that still show them */
+function legacyBriefParts(rookie) {
+  return {
+    planet: '<div class="war-l" data-lg="planet">' + planetColHtml() + '</div>',
+    mission: '<section class="br-tab" data-tab="mission" data-lg="mission">' + missionBriefHtml(rookie) + '</section>',
+    war: '<section class="br-tab" data-tab="war" data-lg="war">' + (typeof warTabHtml === 'function' ? warTabHtml() : '') + '</section>',
+    loadout: '<section class="br-tab" data-tab="loadout" data-lg="loadout">' + setupLoadoutHtml() + '<div id="loTray" class="lo-tray"></div></section>',
+    foot: '<div class="brief-foot" data-lg="foot"><div class="bf-slots" id="bfSlots"></div><span class="bf-kit" id="bfKit"></span><span class="bf-arm" id="bfArm"></span><span class="bf-diff" id="bfDiff"></span><button class="deploy" id="playBtn"><span class="fill"></span><b>HOLD TO DEPLOY</b></button></div>',
   };
 }
-/* the numbers of a weapon, [label, value, 0..1] */
+/* the old binders for whichever sections are built (need: a Set of keys); patch: a mission switch on the open terminal */
+function legacyBind(need, patch) {
+  const goMission = n => { G.daily = false; SAVE.level = clamp(n, 1, SAVE.best); saveGame(); AU.init(); AU.play('beep', 1); startMission(SAVE.level); showStart(true); };
+  if (!patch) {
+    if (need.has('loadout')) bindLoadout();
+    bindSetup();
+    if (need.has('foot')) bindHoldDeploy();
+  } else if (need.has('mission')) bindMissionSetup();
+  if (need.has('planet')) {
+    startPlanet();
+    $('mPrev').onclick = () => goMission(SAVE.level - 1);
+    $('mNext').onclick = () => goMission(SAVE.level + 1);
+  }
+  if (typeof bindWar === 'function') bindWar(); // war map tab, mission-tab alerts; the ◀ ▶ picker browses open planets
+  bindOp(); // 06e: operation buttons
+}
+function orderHtml() {
+  if (!ORDERS_ON) return ''; // Major Orders are switched off (06-mission)
+  ensureOrder(); const o = SAVE.order;
+  return '<div class="mo-card"><div class="mo-h">' + objIcon('order') + 'MAJOR ORDER #' + o.n + '</div><div class="mo-t">' + orderText(o) + '</div><div class="lib-bar"><i style="width:' + Math.round(o.prog / o.goal * 100) + '%"></i></div><small>' + o.prog + '/' + o.goal + ' · Reward ' + o.reward.c + '<i class="smp"></i>' + o.reward.r + '<i class="smp r"></i></small></div>';
+}
+/* hold the button (or Enter) for 1 s to deploy */
+function bindHoldDeploy() {
+  const btn = $('playBtn'), fill = btn.querySelector('.fill');
+  let t0 = 0, raf = 0;
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; t0 = 0; fill.style.width = '0%'; };
+  const tick = now => {
+    if (!t0) t0 = now;
+    const f = Math.min(1, (now - t0) / 1000); fill.style.width = (f * 100) + '%';
+    if (f >= 1) { stop(); deploy(); return; }
+    raf = requestAnimationFrame(tick);
+  };
+  const start = e => { if (btn.disabled || raf) return; if (e) e.preventDefault(); AU.init(); AU.play('beep', 2); raf = requestAnimationFrame(tick); };
+  btn.addEventListener('pointerdown', start);
+  btn.addEventListener('pointerup', stop); btn.addEventListener('pointerleave', stop);
+  btn.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'Space') start(e); });
+  btn.addEventListener('keyup', e => { if (e.code === 'Enter' || e.code === 'Space') stop(); });
+}
+/* slowly rotating planet in the biome's colours, lit from the left */
+function startPlanet() {
+  const cv2 = $('planet'); if (!cv2) return;
+  if (cv2._planetSet) { cv2._planetSet(); return; } // already running (mission/planet switch): swap the surface, keep the loop and canvas
+  const g = cv2.getContext('2d');
+  let pal = G.world.pal, tex2 = null, prevTex = null, fade = 0, lastNow = 0;
+  const buildTex = () => {
+    pal = G.world.pal; const r = mulberry32(G.level * 97 + 3);
+    const tex = makeCanvas(512, 240), tg = tex.getContext('2d');
+    tg.fillStyle = pal.ground; tg.fillRect(0, 0, 512, 240);
+    for (let i = 0; i < 260; i++) { tg.fillStyle = pal.speck[(r() * pal.speck.length) | 0]; tg.globalAlpha = 0.5 + r() * 0.5; tg.beginPath(); tg.arc(r() * 512, r() * 240, 2 + r() * r() * 22, 0, TAU); tg.fill(); }
+    tg.globalAlpha = 0.5; tg.fillStyle = 'rgb(' + pal.haze + ')'; for (let i = 0; i < 10; i++) { tg.beginPath(); tg.ellipse(r() * 512, r() * 240, 30 + r() * 50, 8 + r() * 12, 0, 0, TAU); tg.fill(); }
+    tg.globalAlpha = 0.8; tg.strokeStyle = 'rgb(' + pal.crack + ')'; tg.lineWidth = 1.2;
+    for (let i = 0; i < 12; i++) { let x = r() * 512, y = r() * 240; tg.beginPath(); tg.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 20; tg.lineTo(x, y); } tg.stroke(); }
+    tg.globalAlpha = 1;
+    const t2c = makeCanvas(1024, 240), t2 = t2c.getContext('2d'); t2.drawImage(tex, 0, 0); t2.drawImage(tex, 512, 0); // two copies so a strip never wraps
+    return { t2c, r };
+  };
+  const first = buildTex(); tex2 = first.t2c; const r = first.r;
+  cv2._planetSet = () => { prevTex = tex2; tex2 = buildTex().t2c; fade = 1; }; // old surface fades out over ~0.4 s
+  const H = 300, dpr = Math.min(2, window.devicePixelRatio || 1); cv2.width = Math.round(240 * dpr); cv2.height = Math.round(H * dpr);
+  const stars = []; for (let i = 0; i < 70; i++) stars.push([r() * 240, r() * 200, 0.4 + r() * 1.1, r() * TAU]);
+  const rays = []; for (let i = 0; i < 9; i++) rays.push([r() * 2 - 1, r() * TAU, 0.6 + r() * 0.8]);
+  const HOLO = '255,196,90';
+  /* the emitter pedestal: stacked gunmetal rings, a glowing lens and running lights (drawn every frame for the lights) */
+  const pedestal = t => {
+    const px = 120, py = 252;
+    const ring = (y, rx, ry, top, bot, edge) => { const gr = g.createLinearGradient(0, y - ry, 0, y + ry); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.beginPath(); g.ellipse(px, y, rx, ry, 0, 0, TAU); g.fill(); if (edge) { g.strokeStyle = edge; g.lineWidth = 1; g.beginPath(); g.ellipse(px, y, rx, ry, 0, Math.PI * 1.02, Math.PI * 1.98); g.stroke(); } };
+    // base plate and its side wall
+    g.fillStyle = '#0b0d10'; g.beginPath(); g.ellipse(px, py + 26, 92, 15, 0, 0, TAU); g.fill();
+    const wall = g.createLinearGradient(px - 88, 0, px + 88, 0); wall.addColorStop(0, '#15191e'); wall.addColorStop(0.35, '#4a535e'); wall.addColorStop(0.55, '#2b323b'); wall.addColorStop(1, '#101317');
+    g.fillStyle = wall; g.fillRect(px - 88, py + 12, 176, 12); g.beginPath(); g.ellipse(px, py + 24, 88, 13, 0, 0, Math.PI); g.fill();
+    ring(py + 12, 88, 13, '#59636f', '#262c34', 'rgba(255,255,255,.25)');
+    // running lights round the base rim
+    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + t * 0.6, sx = Math.cos(a), sy = Math.sin(a); if (sy < -0.15) continue; const on = (i + Math.floor(t * 4)) % 4 === 0; g.fillStyle = on ? 'rgba(' + HOLO + ',1)' : 'rgba(' + HOLO + ',.35)'; g.fillRect(px + sx * 80 - 2, py + 14 + sy * 9, 4, 2); }
+    // mid collar
+    const wall2 = g.createLinearGradient(px - 64, 0, px + 64, 0); wall2.addColorStop(0, '#1a1e24'); wall2.addColorStop(0.4, '#5d6772'); wall2.addColorStop(1, '#14181d');
+    g.fillStyle = wall2; g.fillRect(px - 64, py, 128, 10); g.beginPath(); g.ellipse(px, py + 10, 64, 10, 0, 0, Math.PI); g.fill();
+    ring(py, 64, 10, '#6a7480', '#2b323b', 'rgba(255,255,255,.3)');
+    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; if (Math.sin(a) < 0) continue; g.strokeStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.moveTo(px + Math.cos(a) * 64, py + Math.sin(a) * 10); g.lineTo(px + Math.cos(a) * 64, py + Math.sin(a) * 10 + 9); g.stroke(); }
+    // emitter well and lens
+    ring(py - 2, 40, 6.5, '#0d1014', '#262c34');
+    const lens = g.createRadialGradient(px, py - 2, 1, px, py - 2, 30); lens.addColorStop(0, 'rgba(255,250,230,1)'); lens.addColorStop(0.3, 'rgba(' + HOLO + ',.95)'); lens.addColorStop(1, 'rgba(' + HOLO + ',0)');
+    g.fillStyle = lens; g.beginPath(); g.ellipse(px, py - 2, 30, 5, 0, 0, TAU); g.fill();
+  };
+  /* volumetric projection: a soft cone from the lens to the globe plus a few drifting rays */
+  const beam = (t, cx, cy, R) => {
+    const top = cy + R * 0.35, bot = 250;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const cone = g.createLinearGradient(0, bot, 0, top - 30); cone.addColorStop(0, 'rgba(' + HOLO + ',.42)'); cone.addColorStop(0.6, 'rgba(' + HOLO + ',.12)'); cone.addColorStop(1, 'rgba(' + HOLO + ',0)');
+    g.fillStyle = cone; g.beginPath(); g.moveTo(120 - 26, bot); g.lineTo(120 - R * 0.95, top - 30); g.lineTo(120 + R * 0.95, top - 30); g.lineTo(120 + 26, bot); g.closePath(); g.fill();
+    for (const [o, ph, w] of rays) { const a = 0.08 + 0.1 * (0.5 + 0.5 * Math.sin(t * w * 2 + ph)), x0 = 120 + o * 20, x1 = 120 + o * R * 0.9; const rg = g.createLinearGradient(0, bot, 0, top - 20); rg.addColorStop(0, 'rgba(' + HOLO + ',' + a * 2 + ')'); rg.addColorStop(1, 'rgba(' + HOLO + ',0)'); g.strokeStyle = rg; g.lineWidth = w * 1.4; g.beginPath(); g.moveTo(x0, bot); g.lineTo(x1, top - 20); g.stroke(); }
+    g.restore();
+  };
+  const N = 72;
+  const loop = now => {
+    if (!cv2.isConnected) return;
+    const R = 92, cx = 120, cy = 116, t = now / 1000;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, 240, H);
+    for (const s of stars) { g.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.5 + s[3]); g.fillStyle = '#dfe8ff'; g.fillRect(s[0], s[1], s[2], s[2]); }
+    g.globalAlpha = 1;
+    const glow = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.22); glow.addColorStop(0, 'rgba(' + pal.haze + ',.32)'); glow.addColorStop(1, 'rgba(' + pal.haze + ',0)');
+    g.fillStyle = glow; g.fillRect(0, 0, 240, 240);
+    const orbit = (front) => { g.save(); g.translate(cx, cy); g.rotate(-0.28); g.setLineDash([3, 5]); g.strokeStyle = 'rgba(200,220,255,' + (front ? 0.45 : 0.18) + ')'; g.lineWidth = 1; g.beginPath(); g.ellipse(0, 0, R * 1.24, R * 0.3, 0, front ? 0 : Math.PI, front ? Math.PI : TAU); g.stroke(); g.setLineDash([]); g.restore(); };
+    const sa = t * 0.35, shipFront = Math.sin(sa) > 0, ship = () => { const ex = Math.cos(sa) * R * 1.24, ey = Math.sin(sa) * R * 0.3, c = Math.cos(-0.28), s = Math.sin(-0.28); g.fillStyle = '#ffd23c'; g.beginPath(); g.arc(cx + ex * c - ey * s, cy + ex * s + ey * c, 2.2, 0, TAU); g.fill(); };
+    beam(t, cx, cy, R);
+    const tilt = 0.42, oring = (front) => { // the angled orbital ring: a solid band with tick marks
+      g.save(); g.translate(cx, cy); g.rotate(tilt); g.strokeStyle = 'rgba(' + HOLO + ',' + (front ? 0.55 : 0.2) + ')'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(0, 0, R * 1.16, R * 0.22, 0, front ? 0 : Math.PI, front ? Math.PI : TAU); g.stroke();
+      g.lineWidth = 1; for (let i = 0; i < 36; i++) { const a = i / 36 * TAU + t * 0.25; if ((Math.sin(a) > 0) !== front) continue; const x = Math.cos(a) * R * 1.16, y = Math.sin(a) * R * 0.22; g.beginPath(); g.moveTo(x, y); g.lineTo(x * 1.04, y * 1.04 + (i % 3 ? 0 : 2)); g.stroke(); }
+      g.restore(); };
+    orbit(false); oring(false); if (!shipFront) ship();
+    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip();
+    const off = (now * 0.012) % 512, sw = (2 * R) / N;
+    const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0; lastNow = now; if (fade > 0) { fade = Math.max(0, fade - dt / 0.4); if (!fade) prevTex = null; }
+    for (let pass = 0; pass < 2; pass++) { // pass 0: the surface; pass 1: the previous surface fading out on top (only while switching)
+      const tex = pass ? prevTex : tex2; if (!tex) continue; g.globalAlpha = pass ? fade : 1;
+      for (let k = 0; k < N; k++) { // each vertical strip samples the texture at its longitude: the surface bends round the sphere
+        const x0 = -R + k * sw, l0 = Math.asin(clamp(x0 / R, -1, 1)), l1 = Math.asin(clamp((x0 + sw) / R, -1, 1));
+        const u0 = off + (l0 / Math.PI + 0.5) * 256, u1 = off + (l1 / Math.PI + 0.5) * 256;
+        g.drawImage(tex, u0, 0, Math.max(0.5, u1 - u0), 240, cx + x0, cy - R, sw + 0.6, R * 2);
+      }
+    }
+    g.globalAlpha = 1;
+    const sh = g.createRadialGradient(cx - 42, cy - 34, R * 0.15, cx - 10, cy, R * 1.22); sh.addColorStop(0, 'rgba(255,255,255,.16)'); sh.addColorStop(0.5, 'rgba(0,0,10,0)'); sh.addColorStop(1, 'rgba(0,0,10,.9)');
+    g.fillStyle = sh; g.fillRect(0, 0, 240, 240);
+    const dz = 0.5 + 0.5 * Math.sin(t * 5); // drop zone
+    g.strokeStyle = 'rgba(255,210,60,' + (0.5 + 0.5 * dz) + ')'; g.lineWidth = 1.5; const zx = cx - 22, zy = cy - 14;
+    g.beginPath(); g.arc(zx, zy, 6 + dz * 2, 0, TAU); g.stroke(); g.beginPath(); g.moveTo(zx - 12, zy); g.lineTo(zx - 5, zy); g.moveTo(zx + 5, zy); g.lineTo(zx + 12, zy); g.moveTo(zx, zy - 12); g.lineTo(zx, zy - 5); g.moveTo(zx, zy + 5); g.lineTo(zx, zy + 12); g.stroke();
+    // holographic graticule: latitude rings, meridians that turn with the globe, a scan band sweeping down
+    g.strokeStyle = 'rgba(' + HOLO + ',.16)'; g.lineWidth = 0.8;
+    for (let k = -2; k <= 2; k++) { const la = k * 0.5, y = cy + Math.sin(la) * R, w = Math.cos(la) * R; g.beginPath(); g.ellipse(cx, y, w, w * 0.08, 0, 0, TAU); g.stroke(); }
+    const rot = (now * 0.012) % 512 / 256 * Math.PI;
+    for (let k = 0; k < 6; k++) { const lo = rot + k * Math.PI / 6, w = Math.abs(Math.sin(lo)) * R; g.beginPath(); g.ellipse(cx, cy, w, R, 0, Math.cos(lo) > 0 ? -Math.PI / 2 : Math.PI / 2, Math.cos(lo) > 0 ? Math.PI / 2 : Math.PI * 1.5); g.stroke(); }
+    const sy = cy - R + ((t * 40) % (R * 2.6)); const sb = g.createLinearGradient(0, sy - 14, 0, sy + 2); sb.addColorStop(0, 'rgba(' + HOLO + ',0)'); sb.addColorStop(1, 'rgba(' + HOLO + ',.28)');
+    g.fillStyle = sb; g.fillRect(cx - R, sy - 14, R * 2, 16);
+    g.globalAlpha = 0.07; g.fillStyle = '#000'; for (let y = cy - R; y < cy + R; y += 3) g.fillRect(cx - R, y, R * 2, 1); g.globalAlpha = 1; // fine scanlines
+    g.restore();
+    g.save(); g.shadowColor = 'rgba(' + pal.haze + ',.9)'; g.shadowBlur = 12; g.strokeStyle = 'rgba(' + pal.haze + ',.55)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, R, Math.PI * 0.55, Math.PI * 1.6); g.stroke(); g.restore(); // lit atmosphere rim
+    g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
+    orbit(true); oring(true); if (shipFront) ship();
+    pedestal(t);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+/* weapon preview: silhouette, a small firing demo and stat bars (primary picker and support-weapon tooltips) */
 const PEN_NAME = ['None', 'Light', 'Medium', 'Heavy', 'Anti-tank'];
 function weaponStats(d) {
   if (d.w2) return w2Stats(d);
@@ -267,94 +440,199 @@ function weaponStats(d) {
     ['Armour pen', d.pen == null ? 'Ignores armour' : d.impact ? 'Anti-tank (direct hit)' : PEN_NAME[d.blast ? (d.blast.r < 60 ? 3 : d.blast.r < 100 ? 4 : 5) : d.pen], d.pen == null || d.impact ? 1 : (d.blast ? (d.blast.r < 60 ? 3 : 4) : d.pen) / 4],
   ];
 }
-/* accessibility options (screen shake, flashes, camera kick, hitstop): shared by the briefing Settings tab and the pause screen */
-const ACC_ROWS = [['shake', 'Screen shake', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['flash', 'Flashes', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['kick', 'Camera kick', [['Off', 0], ['Half', 0.5], ['Full', 1]]], ['stop', 'Hitstop', [['Off', false], ['On', true]]], ['sticky', 'Stratagems', [['Hold', false], ['Toggle', true]]]];
-function accessHtml() {
-  return ACC_ROWS.map(([k, label, opts]) => '<div class="pz-opt"><span>' + label + (k === 'sticky' ? ' <kbd data-binding="Space">' + controlLabel('Space') + '</kbd>' : '') + '</span><span class="seg" data-acc="' + k + '">' + opts.map(([n, v]) => '<button data-v="' + v + '" class="' + (SAVE.acc[k] === v ? 'on' : '') + '">' + n + '</button>').join('') + '</span></div>').join('');
+function weaponPreviewHtml(id, demo) {
+  const d = attDef(id);
+  return '<div class="wp">' + (demo ? '<div class="wp-top">' + (weaponArtHtml(id) || '<svg class="wp-sil" viewBox="0 0 64 20">' + WSIL[id] + '</svg>') + '<canvas class="wp-cv" width="440" height="80"></canvas></div>' : '<svg class="wp-sil sm" viewBox="0 0 64 20">' + WSIL[id] + '</svg>') +
+    '<div class="wp-stats">' + weaponStats(d).filter(s => !demo || ['Damage', 'Magazine', 'Armour pen'].includes(s[0])).map(s => '<div><span>' + s[0] + '</span><i><u style="width:' + Math.round(s[2] * 100) + '%"></u></i><em>' + s[1] + '</em></div>').join('') + '</div>' +
+    (d.flags ? '<small class="wp-tag">' + d.flags + '</small>' : '') + '</div>';
 }
-function bindAccess() {
-  if ($('graphicsBtn')) $('graphicsBtn').onclick = openGraphics;
-  if ($('controlsBtn')) $('controlsBtn').onclick = openControls;
-  if ($('accessBtn')) $('accessBtn').onclick = openAccess;
-  for (const seg of document.querySelectorAll('[data-acc]')) seg.onclick = e => {
-    const b = e.target.closest('[data-v]'); if (!b) return; const k = seg.dataset.acc, v = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : +b.dataset.v;
-    SAVE.acc[k] = v;
-    if (k === 'shake' || k === 'flash') { SAVE.graphics.preset = 'Custom'; applyGraphics(); }
-    saveGame(); AU.init(); AU.play('beep', 3);
-    for (const x of seg.children) x.classList.toggle('on', x === b);
+/* the demo: the weapon fires at three dummy bugs at its own rate, spread and effect */
+let WP_DEMO = 0;
+function startWeaponDemo(cv, id) {
+  if (WEAPONS[id].w2) { startW2Demo(cv, id, ++WP_DEMO); return; } // their own demo loops (04e-weapons2)
+  const g = cv.getContext('2d'), d = attDef(id), W = cv.width, H = cv.height, my = H / 2, tgt = [[W * 0.62, my - 14], [W * 0.78, my + 12], [W * 0.92, my - 4]];
+  const shots = [], fx = []; let fireT = 0.3, last = 0; const run = ++WP_DEMO;
+  const bugs = tgt.map((p, i) => ({ x: p[0], y: p[1], hx: p[0], r: 10, ang: Math.PI, type: ['skitter', 'spitter', 'hunter'][i], emerge: 0, flash: 0, burn: 0, slow: 0, leg: i, state: 0, kx: 0 }));
+  const hitBug = (x, y, burn) => { const b = bugs.find(q => Math.abs(q.x - x) < 14 && Math.abs(q.y - y) < 12); if (b) { b.flash = 0.07; b.kx = Math.min(10, b.kx + (d.blast ? 9 : 3)); if (burn) b.burn = 0.8; } };
+  const loop = now => {
+    if (!cv.isConnected || run !== WP_DEMO) return;
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0); last = now;
+    fireT -= dt;
+    if (fireT <= 0) {
+      fireT = Math.max(d.rate, 0.06) * (d.mag <= 1 ? 1.6 : 1);
+      if (d.arc) fx.push({ arc: true, t: 0.16 });
+      else for (let i = 0; i < (d.pellets || 1); i++) { const a = (Math.random() - 0.5) * d.spread; shots.push({ x: 8, y: my, vx: Math.cos(a), vy: Math.sin(a), sp: d.flame ? 260 : d.pierce ? 2400 : d.blast ? 420 : 1100, life: (d.range / 1000) * W / (d.flame ? 260 : 1) * (d.flame ? 1 : 0.001), flame: d.flame, inc: d.incendiary, maxX: d.range / 1000 * W }); }
+      fx.push({ flash: true, t: 0.06 });
+    }
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(0, my - 1, W, 2);
+    for (const b of bugs) { b.flash -= dt; b.burn -= dt; b.kx *= Math.pow(0.02, dt); b.leg += dt * 0.35; b.x = b.hx + b.kx; }
+    withCtx(g, () => { for (const b of bugs) drawAlien(b); });
+    g.globalCompositeOperation = 'lighter';
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i]; s.x += s.vx * s.sp * dt; s.y += s.vy * s.sp * dt;
+      const hit = tgt.find(([tx, ty]) => Math.abs(s.x - tx) < 9 && Math.abs(s.y - ty) < 8);
+      if ((hit && !d.pierce) || s.x > Math.min(W, s.maxX) || s.y < 0 || s.y > H) {
+        if (d.blast) { fx.push({ boom: true, x: s.x, y: s.y, t: 0.35 }); for (const b of bugs) if (Math.abs(b.x - s.x) < 40) hitBug(b.x, b.y); }
+        else if (hit) { hitBug(hit[0], hit[1], s.inc || s.flame); if (s.inc || s.flame) fx.push({ burn: true, x: hit[0], y: hit[1], t: 0.8 }); }
+        shots.splice(i, 1); continue;
+      }
+      if (s.flame) { g.fillStyle = 'rgba(255,' + (120 + Math.random() * 80 | 0) + ',40,.5)'; g.beginPath(); g.arc(s.x, s.y, 3 + s.x / W * 9, 0, TAU); g.fill(); }
+      else { g.strokeStyle = d.color; g.lineWidth = d.pierce ? 3 : 2; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x - s.vx * (d.pierce ? 60 : 14), s.y - s.vy * (d.pierce ? 60 : 14)); g.stroke(); }
+    }
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const f = fx[i]; f.t -= dt; if (f.t <= 0) { fx.splice(i, 1); continue; }
+      if (f.flash) { g.fillStyle = 'rgba(255,220,140,.8)'; g.beginPath(); g.arc(10, my, 6, 0, TAU); g.fill(); }
+      else if (f.boom) { g.fillStyle = 'rgba(255,150,60,' + f.t * 2 + ')'; g.beginPath(); g.arc(f.x, f.y, 26 * (1 - f.t), 0, TAU); g.fill(); }
+      else if (f.burn) { for (let k = 0; k < 3; k++) { g.fillStyle = 'rgba(255,' + (110 + Math.random() * 90 | 0) + ',30,.6)'; g.beginPath(); g.arc(f.x + (Math.random() - 0.5) * 12, f.y - Math.random() * 12, 3, 0, TAU); g.fill(); } }
+      else if (f.arc) {
+        g.strokeStyle = 'rgba(160,225,255,' + f.t * 6 + ')'; g.lineWidth = 2; g.beginPath(); g.moveTo(10, my);
+        for (const [tx, ty] of tgt) { for (let k = 1; k < 5; k++) g.lineTo(tx - (5 - k) * 14 + (Math.random() - 0.5) * 6, ty + (Math.random() - 0.5) * 14); g.lineTo(tx, ty); }
+        if (f.t > 0.13) for (const b of bugs) hitBug(b.x, b.y);
+        g.stroke();
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+function primPrevHtml(id) {
+  return '<b class="wp-name">' + WEAPONS[id].name + '</b>' + weaponPreviewHtml(id, true);
+}
+function primaryTip(id) {
+  const d = attDef(id);
+  const desc = id === 'rifle' ? d.mag + ' rounds' : PRIMARY_DESC[id];
+  return d.name + ' · ' + desc + ' · ' + shotRate(d) + '/min · ' + Math.round(d.range / 10) + ' m';
+}
+function showPrimaryPreview(id) {
+  const button = document.querySelector('[data-prim="' + id + '"]');
+  if (button) button.dataset.tip = primaryTip(id);
+  const box = $('primPrev'); if (!box) return;
+  box.innerHTML = primPrevHtml(id); box.dataset.id = id;
+  if (G.briefTab === 'loadout') startWeaponDemo(box.querySelector('.wp-cv'), id);
+}
+function dailyHtml() { // the Daily Op is gone (one campaign: two fronts); kept as a no-op for the planet column
+  return '';
+}
+function bindMods() {
+  if (!$('modRow')) return;
+  $('modRow').onclick = e => {
+    const b = e.target.closest('[data-mod]'); if (!b || G.daily) return; const id = b.dataset.mod;
+    SAVE.mods = SAVE.mods.includes(id) ? SAVE.mods.filter(x => x !== id) : SAVE.mods.concat(id); saveGame(); AU.init(); AU.play('beep', 3);
+    b.classList.toggle('on', SAVE.mods.includes(id));
+    const pay = SAVE.mods.reduce((n, x) => n + (modById(x) ? modById(x).pay : 0), 0); $('modPay').textContent = pay ? '+' + Math.round(pay * 100) + '% samples' : '';
   };
 }
-/* Accessibility as its own dialog (the pause screen opens it, like Graphics and Controls) */
-function openAccess() {
-  const old = $('access');
-  if (old?.open) return;
-  old?.remove();
-  const dialog = document.createElement('dialog');
-  dialog.id = 'access'; dialog.className = 't-dlg t-brk dlg-acc'; dialog.setAttribute('aria-labelledby', 'accessTitle');
-  dialog.innerHTML = DLG.head({ id: 'accessTitle', title: 'Accessibility', glyph: DLG_GLYPH.access, close: 'Back', closeAria: 'Back' }) +
-    '<div class="dlg-body"><div class="t-panel pz-acc">' + hudOptHtml() + accessHtml() + '</div></div>' +
-    DLG.foot(DLG.hint(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], 'Move', 'ArrowDown') + DLG.hint('Enter', 'Select', 'Enter'), '<button class="t-btn amber">Done</button>');
-  document.body.append(dialog);
-  const items = [...dialog.querySelectorAll('.seg button')];
-  dialog.addEventListener('keydown', e => { if (DLG.grid(dialog, items, e)) { e.preventDefault(); AU.init(); AU.play('beep', 0); } });
-  dialog.querySelector('.dlg-acts button').onclick = dialog.querySelector('.dlg-x').onclick = () => dialog.close();
-  DLG.wire(dialog);
-  dialog.onclose = () => dialog.remove();
-  bindAccess();
-  dialog.showModal();
-  (dialog.querySelector('.seg button.on') || items[0]).focus();
+function setupLoadoutHtml() {
+  return '<div class="kit-tools"><button id="compareKit">Compare weapons</button><button id="presetKit">Loadout presets</button><button id="practiceKit">Training range</button></div><div class="setup lo-setup">' +
+    '<div class="set-col">' +
+    '<div class="set set-prim"><div class="set-h">Primary</div><span class="seg" id="primSeg">' +
+    PRIMARIES.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-prim="' + k + '" data-tip="' + primaryTip(k) + '"' + (lk ? ' class="locked"' : '') + '>' + WEAPONS[k].short + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('') +
+    '</span><small id="primDesc" class="err"></small><div id="primPrev"></div><div id="attPanel"></div></div>' +
+    armourSetHtml() + '</div>' +
+    '<div class="set-col">' +
+    '<div class="set"><div class="set-h">Melee <kbd data-binding="KeyV">' + controlLabel('KeyV') + '</kbd></div><span class="seg" id="meleeSeg">' +
+    lockSeg(Object.keys(MELEE), 'melee', k => MELEE[k].name, k => MELEE[k].desc) + '</span></div>' +
+    '<div class="set"><div class="set-h">Sidearm <kbd data-binding="Digit3">' + controlLabel('Digit3') + '</kbd></div><span class="seg" id="sideSeg">' + lockSeg(SIDEARMS, 'side', k => WEAPONS[k].short, k => WEAPONS[k].name + ' · ' + SIDEARM_DESC[k]) + '</span></div>' +
+    '<div class="set"><div class="set-h">Throwable <kbd data-binding="KeyG">' + controlLabel('KeyG') + '</kbd></div><span class="seg" id="nadeSeg">' + lockSeg(Object.keys(THROWABLES), 'nade', k => THROWABLES[k].short, k => { const T = THROWABLES[k]; return T.desc + (T.seal ? ' · seals holes' : ' · cannot seal holes') + ' · carry ' + (4 + T.extra); }) + '</span></div>' +
+    '<div class="set"><div class="set-h">Booster</div><span class="seg" id="boostSeg">' + lockSeg(Object.keys(BOOSTERS), 'boost', k => BOOSTERS[k].name, k => BOOSTERS[k].name + ': ' + BOOSTERS[k].desc) + '</span></div>' +
+    '</div></div>';
 }
-/* Settings tab: accessibility, volume, save tools (export, import, reset) */
-function settingsHtml(rookie) {
-  if (G.wantTut == null) G.wantTut = tutDue();
-  return '<div class="setcols"><div><button class="big alt" id="graphicsBtn">Graphics</button><button class="big alt" id="controlsBtn">Controls &amp; HUD</button><h3 class="br-h">Training</h3><label class="chk set-tut"><input type="checkbox" id="tutChk"' + (G.wantTut ? ' checked' : '') + '> Tutorial on next drop</label>' +
-    '<h3 class="br-h" data-tip="Reduced motion starts with half shake and flashes, no hitstop">Accessibility</h3>' + accessHtml() +
-    '<h3 class="br-h">Sound</h3>' + volHtml() + '</div>' +
-    '<div>' + vetHtml() + '<h3 class="br-h">Save data</h3>' +
-    '<div class="savebtns"><button class="big alt" id="svExport" data-tip="Back up your browser save">Export save</button><button class="big alt" id="svImport" data-tip="Replace your progress with a saved file">Import save</button><input type="file" id="svFile" accept=".json,application/json" hidden></div>' +
-    '<div class="savebtns danger">' + (rookie ? '' : '<button class="restart" id="restartBtn">Restart campaign</button>') + '<button class="restart" id="svReset">Reset all progress</button></div><p class="note" id="svMsg"></p></div></div>';
+/* armour picker (Loadout tab): two sets per weight class, locked ones bought with samples like primaries */
+function armourCardHtml(a) {
+  const w = ARMOUR_WT[a.wt], lk = !isUnlocked(a.id), c = UNLOCK_COST[a.id];
+  let pips = ''; for (let i = 0; i < 3; i++) pips += '<i' + (i < w.pips ? ' class="on"' : '') + '></i>';
+  return '<button class="arm' + (lk ? ' locked' : '') + '" data-arm="' + a.id + '" style="--ac:' + armourTrim(a) + '" data-tip="' + armourTip(a) + '">' +
+    armourArtHtml(a) + '<b>' + a.name.replace(/^\S+ /, '') + '</b><span class="arm-w"><span class="pips">' + pips + '</span></span>' +
+    '<em>' + (lk ? '🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') : ARMOUR_PAS[a.pas].name) + '</em></button>';
 }
-/* veteran rank panel (Settings tab) */
-function vetHtml() {
-  const r = rankOf(SAVE.xp), max = r.rank >= VET_MAX;
-  return '<h3 class="br-h">Veteran rank</h3><div class="vetbox"><div class="vet-top"><b>' + (SAVE.prestige ? 'PRESTIGE ' + SAVE.prestige + ' · ' : '') + 'RANK ' + r.rank + '</b><span>' + (max ? 'MAX' : r.into + ' / ' + r.need + ' XP') + '</span></div>' +
-    '<div class="lib-bar"><i style="width:' + (max ? 100 : Math.round(r.into / r.need * 100)) + '%"></i></div>' +
-    '<details class="fold"><summary>Rank perks</summary><ul class="perks">' + VET_PERKS.map(p => '<li class="' + (r.rank >= p.r ? 'on' : '') + '"><em>R' + p.r + '</em>' + p.text + '</li>').join('') + (SAVE.prestige ? '<li class="on"><em>★</em>+' + SAVE.prestige * 5 + '% samples from prestige</li>' : '') + '</ul></details>' +
-    '<button class="restart' + (max ? '' : ' off') + '" id="vetPrestige"' + (max ? '' : ' disabled') + '>' + (max ? 'Prestige · rank 1, +5% samples' : 'Prestige · rank ' + VET_MAX) + '</button></div>';
+function armourSetHtml() { return '<div class="set set-arm"><div class="set-h">Armour</div><div class="arm-grid" id="armGrid">' + ARMOURS.map(armourCardHtml).join('') + '</div></div>'; }
+function bindArmour() {
+  const grid = $('armGrid'); if (!grid) return;
+  const show = () => { const id = armourId(), a = ARMOUR_BY_ID[id];
+    for (const b of grid.children) b.classList.toggle('on', b.dataset.arm === id);
+    const bf = $('bfArm'); if (bf) { bf.innerHTML = '<i style="background:' + a.col + '"></i>' + a.name.replace(/^\S+ /, ''); bf.dataset.tip = armourTip(a); } };
+  grid.onclick = e => {
+    const b = e.target.closest('[data-arm]'); if (!b) return; const id = b.dataset.arm; AU.init();
+    if (!isUnlocked(id)) {
+      const c = UNLOCK_COST[id];
+      if (SAVE.samples.c < c.c || SAVE.samples.r < c.r) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); return; }
+      SAVE.samples.c -= c.c; SAVE.samples.r -= c.r; SAVE.unlocked.push(id); AU.play('pickup');
+      b.outerHTML = armourCardHtml(ARMOUR_BY_ID[id]); bindLoadout(); // refresh the sample counts
+    } else AU.play('reload');
+    SAVE.armour = id; saveGame(); show();
+  };
+  show();
 }
-function bindSettings() {
-  bindAccess(); bindVol();
-  { let pa = 0; const pb = $('vetPrestige'); if (pb) pb.onclick = () => {
-    if (vetRank() < VET_MAX) return;
-    if (!pa) { pa = setTimeout(() => { pa = 0; pb.textContent = 'Prestige · rank 1, +5% samples'; pb.classList.remove('armed'); }, 4000); pb.textContent = 'Confirm rank and XP reset'; pb.classList.add('armed'); AU.init(); AU.play('err'); return; }
-    clearTimeout(pa); SAVE.xp = 0; SAVE.prestige = Math.min(99, SAVE.prestige + 1); saveGame(); AU.play('done'); G.briefTab = 'settings'; showStart();
-  }; }
-  const msg = (t, bad) => { const m = $('svMsg'); m.textContent = t; m.className = 'note' + (bad ? ' err' : ''); };
-  if (saveFailed && $('svMsg')) msg('Save failed · export to keep progress', true);
-  if (!$('svExport')) return;
-  $('svExport').onclick = () => {
-    const url = URL.createObjectURL(new Blob([exportSave()], { type: 'application/json' })), a = document.createElement('a');
-    a.href = url; a.download = 'liberty-soldier-save-' + dayKey() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    msg('Save exported.');
+/* a segmented picker whose locked entries show their sample cost (sidearms, throwables) */
+function lockSeg(ids, attr, label, tip) {
+  return ids.map(k => { const c = UNLOCK_COST[k], lk = !isUnlocked(k); return '<button data-' + attr + '="' + k + '" data-tip="' + tip(k) + '"' + (lk ? ' class="locked"' : '') + '>' + label(k) + (lk ? ' <small>🔒 ' + c.c + '<i class="smp"></i>' + (c.r ? c.r + '<i class="smp r"></i>' : '') + '</small>' : '') + '</button>'; }).join('');
+}
+/* click handler for lockSeg: buys a locked entry with samples, then sets SAVE[key] */
+function bindLockSeg(el, attr, key, label, done) {
+  el.onclick = e => {
+    const b = e.target.closest('[data-' + attr + ']'); if (!b) return; const id = b.dataset[attr]; AU.init();
+    if (!isUnlocked(id)) {
+      const c = UNLOCK_COST[id];
+      if (SAVE.samples.c >= c.c && SAVE.samples.r >= c.r) { SAVE.samples.c -= c.c; SAVE.samples.r -= c.r; SAVE.unlocked.push(id); AU.play('pickup'); b.classList.remove('locked'); b.textContent = label(id); bindLoadout(); }
+      else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); $('primDesc').textContent = 'Not enough samples'; return; }
+    } else AU.play(attr === 'side' ? 'equip' : attr === 'boost' ? 'beep' : 'nade', attr === 'boost' ? 3 : undefined);
+    SAVE[key] = id; saveGame(); done();
   };
-  $('svImport').onclick = () => $('svFile').click();
-  $('svFile').onchange = e => {
-    const f = e.target.files[0]; if (!f) return;
-    if (f.size > 1e6) { msg('That file is too large to be a save.', true); return; }
-    const r = new FileReader();
-    r.onload = () => {
-      let o = null; try { o = JSON.parse(r.result); } catch (x) { /* handled below */ }
-      if (!o || typeof o !== 'object' || Array.isArray(o) || !('level' in o || 'samples' in o)) { msg('That file is not a Liberty Soldier save.', true); return; }
-      replaceSave(o); G.wantTut = null; G.daily = false; G.briefTab = 'settings'; AU.applyVol(); startMission(SAVE.level); showStart(); const m = $('svMsg'); if (m) m.textContent = saveFailed ? 'Imported for this session only · the browser did not store it' : 'Save imported.';
-    };
-    r.readAsText(f);
+}
+function bindMissionSetup() { // the Mission tab's own controls (difficulty, tutorial, modifiers, Daily Op)
+  const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
+  if (!$('diff')) { bindMods(); return; }
+  $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc;
+  $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); const dd = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)]; $('diffName').textContent = dd.name; $('diff').dataset.tip = dd.desc; $('diffName').dataset.tip = dd.desc; const bd = $('bfDiff'); if (bd) { bd.textContent = dd.name; bd.dataset.d = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); } };
+  bindMods();
+}
+/* old Loadout and Mission tab controls; each part only runs when its section is built (see legacyBind) */
+function bindSetup() {
+  if (!$('primSeg')) { bindMissionSetup(); return; }
+  $('compareKit').onclick = compareGear;
+  $('presetKit').onclick = presetMenu;
+  $('practiceKit').onclick = () => startRange(0);
+  const show = () => {
+    const d = DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)];
+    if ($('diff')) { $('diffName').textContent = d.name; $('diff').dataset.tip = d.desc; $('diffName').dataset.tip = d.desc; }
+    { const bd = $('bfDiff'); if (bd) { bd.textContent = d.name; bd.dataset.d = clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1); } }
+    for (const b of $('meleeSeg').children) b.classList.toggle('on', b.dataset.melee === meleeId());
+    const pid = primaryId();
+    for (const b of $('primSeg').children) b.classList.toggle('on', b.dataset.prim === pid);
+    $('primDesc').textContent = '';
+    showPrimaryPreview(pid); attBind(); // customise panel (04g)
+    if (!BOOSTERS[SAVE.booster] || !isUnlocked(SAVE.booster)) SAVE.booster = 'vitals';
+    for (const b of $('boostSeg').children) b.classList.toggle('on', b.dataset.boost === SAVE.booster);
+    const sid = sidearmId(), nid = nadeId();
+    for (const b of $('sideSeg').children) b.classList.toggle('on', b.dataset.side === sid);
+    for (const b of $('nadeSeg').children) b.classList.toggle('on', b.dataset.nade === nid);
+    const bk = $('bfKit'); if (bk) bk.innerHTML = '<svg viewBox="0 0 64 20">' + WSIL[sid] + '</svg>' + WEAPONS[sid].short + ' · ' + SMALL.nade + THROWABLES[nid].short;
   };
-  let armed = 0;
-  $('svReset').onclick = e => {
-    const b = e.currentTarget;
-    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Reset all progress'; b.classList.remove('armed'); }, 4000); b.textContent = 'Confirm reset of progress and settings'; b.classList.add('armed'); AU.init(); AU.play('err'); return; }
-    clearTimeout(armed); replaceSave(null); G.daily = false; G.briefTab = 'mission'; G.wantTut = null; AU.applyVol(); startMission(1); showStart();
+  bindLockSeg($('sideSeg'), 'side', 'sidearm', k => WEAPONS[k].short, () => show());
+  bindLockSeg($('nadeSeg'), 'nade', 'nade', k => THROWABLES[k].short, () => show());
+  $('primSeg').onclick = e => {
+    const b = e.target.closest('[data-prim]'); if (!b) return; const id = b.dataset.prim; AU.init();
+    if (!isUnlocked(id)) { // requisition with samples, like stratagems
+      const c = UNLOCK_COST[id];
+      if (SAVE.samples.c >= c.c && SAVE.samples.r >= c.r) { SAVE.samples.c -= c.c; SAVE.samples.r -= c.r; SAVE.unlocked.push(id); AU.play('pickup'); }
+      else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); $('primDesc').textContent = 'Not enough samples'; return; }
+      b.classList.remove('locked'); b.textContent = WEAPONS[id].short; bindLoadout();
+    } else AU.play('reload');
+    SAVE.primary = id; saveGame(); show();
   };
+  const preview = e => { const b = e.target.closest('[data-prim]'); if (b) showPrimaryPreview(b.dataset.prim); };
+  const restore = () => showPrimaryPreview(primaryId());
+  $('primSeg').onmouseover = preview;
+  $('primSeg').onmouseleave = restore;
+  for (const b of $('primSeg').children) { b.onfocus = preview; b.onblur = restore; }
+  bindLockSeg($('boostSeg'), 'boost', 'booster', k => BOOSTERS[k].name, () => show()); // new boosters are bought with samples
+  if ($('diff')) $('diff').oninput = e => { SAVE.difficulty = +e.target.value; saveGame(); show(); };
+  bindLockSeg($('meleeSeg'), 'melee', 'melee', k => MELEE[k].name, () => show());
+  bindArmour();
+  bindMods();
+  show();
 }
 function tutDue() { return !SAVE.tutDone && !SAVE.wins && !DEV; } // the tutorial plays by itself on the first drop only
 function deploy() {
@@ -444,10 +722,7 @@ function pauseHtml() {
         TERM.div('Stratagems', ready + ' / ' + G.active.length + ' ready') + '<div class="pz-strats">' + G.active.map(pauseStratRow).join('') + '</div>' +
       '</div></section>' +
       '<section class="t-col pz-set"><div class="t-scroll">' +
-        '<h2 class="pz-h">Settings</h2>' +
-        '<div class="t-panel pz-audio"><div class="pz-opt"><span>Sound</span><span class="seg"><button id="sOn" class="' + (SAVE.sound ? 'on' : '') + '">On</button><button id="sOff" class="' + (SAVE.sound ? '' : 'on') + '">Off</button></span></div>' + volHtml() + '</div>' +
-        '<div class="pz-sys">' + TERM.btn('Graphics', { kind: 'slate', id: 'graphicsBtn' }) + TERM.btn('Controls', { kind: 'slate', id: 'controlsBtn' }) + TERM.btn('Accessibility', { kind: 'slate', id: 'accessBtn' }) + '</div>' +
-        '<details class="pz-fold"><summary>Field controls</summary>' + controlsHtml() + '</details>' +
+        TERM.btn('Settings', { id: 'settingsBtn', wide: true }) +
       '</div></section>' +
     '</div></div></main>' +
     // the header comes after the body in the DOM (grid areas place it on top) so Tab reaches Resume first
@@ -458,13 +733,13 @@ function pauseHtml() {
       '<div class="pz-tm" data-tip="Reinforcements left' + (next ? ' · ' + next : '') + '"><small>Reinforcements</small><b>' + lives + '</b></div>' +
       '<div class="t-rank pz-clock' + (late ? ' late' : '') + '" data-tip="The destroyer leaves orbit when this runs out: no more stratagems, and a death ends the mission."><b>' + (G.departed ? 'GONE' : fmtTime(Math.ceil(left))) + '</b><small>' + (G.departed ? 'Destroyer left orbit' : 'Destroyer in orbit') + '</small><i><u style="width:' + (G.departed ? 0 : left / lim * 100).toFixed(1) + '%"></u></i></div>' +
     '</div></header>' +
-    '<footer class="t-foot pz-foot"><div>' + hint('Escape', 'Resume', 'data-pk="Escape"') + hint('H', 'How to play', 'id="howBtn"') + hint('G', 'Graphics', 'data-pk="KeyG"') + hint('K', 'Controls', 'data-pk="KeyK"') + hint('M', SAVE.sound ? 'Mute' : 'Unmute', 'data-pk="KeyM" id="pzMute"') + '</div>' +
+    '<footer class="t-foot pz-foot"><div>' + hint('Escape', 'Resume', 'data-pk="Escape"') + hint('H', 'How to play', 'id="howBtn"') + hint('M', SAVE.sound ? 'Mute' : 'Unmute', 'data-pk="KeyM" id="pzMute"') + '</div>' +
       '<div class="pz-x"><button class="t-hint" data-pk="ArrowDown">' + TERM.kc('ArrowUp') + TERM.kc('ArrowDown') + '<span>Move</span></button>' + hint('Enter', 'Select', 'data-pk="Enter"') + '</div></footer>' +
   '</div>';
 }
 function pauseSound(on) {
   SAVE.sound = on; saveGame(); AU.init(); if (on) AU.play('beep', 3);
-  $('sOn')?.classList.toggle('on', on); $('sOff')?.classList.toggle('on', !on);
+  settingsSync();
   const m = $('pzMute')?.querySelector('span'); if (m) m.textContent = on ? 'Mute' : 'Unmute';
 }
 /* arrows move focus to the nearest control in that direction (sliders keep ◀ ▶), like the ship terminal */
@@ -486,7 +761,7 @@ function pauseNav(dx, dy) {
   if (best) { go(best); AU.init(); AU.play('beep', 0); }
 }
 const PAUSE_KEYS = {
-  Escape: () => resumeGame(), KeyH: () => $('howBtn')?.click(), KeyG: () => $('graphicsBtn')?.click(), KeyK: () => $('controlsBtn')?.click(), KeyM: () => pauseSound(!SAVE.sound),
+  Escape: () => resumeGame(), KeyH: () => $('howBtn')?.click(), KeyM: () => pauseSound(!SAVE.sound),
   ArrowUp: () => pauseNav(0, -1), ArrowDown: () => pauseNav(0, 1), ArrowLeft: () => pauseNav(-1, 0), ArrowRight: () => pauseNav(1, 0),
   KeyW: () => pauseNav(0, -1), KeyS: () => pauseNav(0, 1), KeyA: () => pauseNav(-1, 0), KeyD: () => pauseNav(1, 0), // WASD like the ship terminal
   Enter: () => { const f = document.activeElement; if (f && f.matches('#pauseTerm .t-body [data-nav]')) f.click(); else pauseNav(0, 1); },
@@ -523,10 +798,7 @@ function pauseGame() {
   root.onclick = e => { const t = e.target.closest('[data-pk]'); if (t) { AU.init(); PAUSE_KEYS[t.dataset.pk](); } };
   GUIDE.bind();
   $('resumeBtn').onclick = resumeGame;
-  $('sOn').onclick = () => pauseSound(true);
-  $('sOff').onclick = () => pauseSound(false);
-  bindVol(); bindAccess();
-  root.querySelector('.pz-fold').ontoggle = () => pauseFade(root);
+  $('settingsBtn').onclick = () => openSettings();
   pauseFade(root);
   if (G.range) {
     $('restartMis').onclick = () => startRange(G.range.lane);
@@ -551,18 +823,6 @@ function pauseGame() {
     if (G.arcade) return Arcade.exit(); quitPenalty();
     G.state = 'menu'; startMission(missionLevel()); G.started = false; $('hud').classList.add('hidden'); showStart();
   };
-}
-/* volume sliders (pause screen): master, effects, music; saved when you let go */
-const VOL_ROWS = [['vol', 'Volume', 1], ['sfxVol', 'Effects', 1], ['musVol', 'Music', 0.8]];
-function volHtml() {
-  return '<div class="vols">' + VOL_ROWS.map(([k, label, def]) => { const v = Math.round((SAVE[k] == null ? def : SAVE[k]) * 100);
-    return '<label class="vol">' + label + '<input type="range" min="0" max="100" step="5" data-vol="' + k + '" value="' + v + '"><b>' + v + '%</b></label>'; }).join('') + '</div>';
-}
-function bindVol() {
-  for (const el of document.querySelectorAll('[data-vol]')) {
-    el.oninput = () => { SAVE[el.dataset.vol] = el.value / 100; el.nextElementSibling.textContent = el.value + '%'; AU.applyVol(); };
-    el.onchange = () => { saveGame(); AU.init(); AU.play(el.dataset.vol === 'musVol' ? 'beep' : 'shot'); };
-  }
 }
 pauseGame.refresh = () => { G.state = 'play'; pauseGame(); };
 function resumeGame() { hideScreen(); G.state = 'play'; input.active = true; AU.init(); aqReset(false); }

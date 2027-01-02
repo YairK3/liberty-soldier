@@ -35,20 +35,22 @@ try {
   await page.goto(URL_GAME);
   await ready();
   if (await page.$('#diffPick')) await key('Escape'); // first launch asks for a difficulty and nothing else; Esc keeps Normal and shows the ship
-  await page.click('#howBtn');
-  await page.click('#guideSkip');
-  await key('Shift+T'); // the ship terminal: Shift+T steps back from the loadout terminal to Systems, 1 = its Settings tab
-  await key('1');
-  assert.equal(await page.evaluate(() => TERM.id + ':' + TERM.tabId), 'systems:settings');
+  await key('5'); // the fifth screen of the bar; C = its next tab
+  assert.equal(await page.evaluate(() => TERM.id + ':' + TERM.tabId), 'settings:game');
   await capture('menu');
-  await page.click('#graphicsBtn');
+  await key('c');
   await capture('settings');
   await key('ArrowRight');
   assert.equal(await page.evaluate(() => SAVE.graphics.preset), 'Low');
   await key('ArrowDown');
-  await key('ArrowRight');
-  assert.equal(await page.evaluate(() => SAVE.graphics.preset), 'Custom');
-  await page.selectOption('#graphics-fps', 'On');
+  await key('ArrowRight'); // the frame rate has its own row and leaves the quality alone
+  assert.deepEqual(await page.evaluate(() => [SAVE.graphics.preset, SAVE.graphics.cap, FX.reducedWeather, FX.weather]), ['Low', '60', false, false]);
+  await page.click('[data-opt="fps"]');
+  await page.reload();
+  await ready();
+  assert.deepEqual(await page.evaluate(() => [SAVE.graphics.preset, SAVE.graphics.cap, QUALITY, !!$('fpsCounter')]), ['Low', '60', 0.5, true]);
+  // a mix of details from an older save is kept until a quality is picked
+  await page.evaluate(() => { SAVE.graphics = { ...graphicsPreset('Low'), preset: 'Custom', lighting: 'Low', fps: 'On' }; saveGame(); });
   await page.reload();
   await ready();
   assert.deepEqual(await page.evaluate(() => [SAVE.graphics.preset, FX.halfRate, QUALITY, !!$('fpsCounter')]), ['Custom', true, 0.5, true]);
@@ -77,31 +79,30 @@ try {
   });
   const press = async index => {
     await page.evaluate(i => { window.pad.buttons[i] = { pressed: true }; }, index);
-    await page.waitForTimeout(150);
+    await page.waitForFunction(i => !!(PAD_INPUT.last & (1 << i)), index);
     await page.evaluate(() => { window.pad.buttons = []; });
-    await page.waitForTimeout(150);
+    await page.waitForFunction(() => !PAD_INPUT.last);
   };
-  await page.click('#howBtn');
-  await press(0);
-  assert.equal(await page.textContent('#guideCount'), '2 / 6');
-  await press(1);
-  assert.equal(await page.textContent('#guideCount'), '1 / 6');
-  await press(9);
-  assert.equal(await page.isVisible('#guide[open]'), false);
-  assert.equal(await page.evaluate(() => G.state), 'pause');
-  await press(0);
+  await page.evaluate(() => { $('resumeBtn').focus(); openSettings(); });
+  assert.equal(await page.$('#settings [data-opt="diff"], #settings #svReset, #settings #tutChk'), null); // ship only
+  await press(5); // RB: the next tab
+  assert.equal(await page.getAttribute('#settings .t-tab.on', 'data-stab'), 'graphics');
+  assert.equal(await page.$('#settings [data-opt="view"], #settings [data-opt="renderer"]'), null); // they need a reload
+  await press(15); // no quality matches the old mix: the first one
+  assert.equal(await page.evaluate(() => SAVE.graphics.preset + SAVE.graphics.lighting), 'AutoHigh');
   await press(13);
-  await press(15);
-  assert.equal(await page.evaluate(() => SAVE.graphics.lighting), 'High');
-  await press(1);
-  assert.equal(await page.evaluate(() => G.state), 'pause');
-  await page.click('#graphicsBtn');
-  await page.click('#graphics footer button:first-child');
+  await press(13);
+  await press(14);
   assert.equal(await page.evaluate(() => AQ.auto && !$('fpsCounter')), true);
-  await page.selectOption('#graphics-preset', 'High');
+  await press(1);
+  assert.deepEqual(await page.evaluate(() => [G.state, !!$('settings'), document.activeElement.id]), ['pause', false, 'resumeBtn']);
+  const quality = (i) => page.click('#settings [data-opt="quality"] [data-v="' + i + '"]');
+  await page.evaluate(() => openSettings('graphics'));
+  await quality(3);
+  assert.equal(await page.evaluate(() => SAVE.graphics.preset), 'High');
   await capture('pause');
   for (const preset of ['Low', 'Ultra']) {
-    await page.selectOption('#graphics-preset', preset);
+    await quality({ Low: 1, Ultra: 4 }[preset]);
     assert.equal(await page.evaluate(() => {
       const scale = QUALITY;
       G.state = 'play';
@@ -110,14 +111,14 @@ try {
       return scale === QUALITY && AQ.level === 0;
     }), true);
     await page.evaluate(() => {
-      $('graphics').close();
+      $('settings').close();
       $('screen').classList.add('hidden');
       GT.w = null;
       draw(0);
     });
     await capture(preset.toLowerCase());
     await page.evaluate(() => $('screen').classList.remove('hidden'));
-    await page.click('#graphicsBtn');
+    await page.evaluate(() => openSettings('graphics'));
   }
   await key('Escape');
   assert.deepEqual(await page.evaluate(() => [G.state, G.t]), ['pause', clock]);
