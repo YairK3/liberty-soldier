@@ -342,7 +342,7 @@ function menuPad(key) {
   const cur = document.activeElement;
   const i = options.indexOf(cur);
   const direction = /Up|Left/.test(key) ? -1 : 1;
-  const first = G.state === 'pause' && !modal ? $('graphicsBtn') : !modal && $('playBtn') && !$('playBtn').disabled ? $('playBtn') : options[0];
+  const first = G.state === 'pause' && !modal ? $('resumeBtn') : !modal && $('playBtn') && !$('playBtn').disabled ? $('playBtn') : options[0];
   if (key === 'Enter') {
     if (i < 0 && !modal && G.state === 'menu' && $('shipTerm')) { // nothing focused in the ship terminal: focus the picked item first; only a focused deploy button deploys
       const items = TERM.navItems(), el = items.find(e => e.classList.contains('on')) || items[0] || options.find(o => o.closest('#tBody')) || first;

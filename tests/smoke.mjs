@@ -188,7 +188,6 @@ try {
     const page = await open(null, { width: 800, height: 600 }, true);
     check(await page.isVisible('#diffPick[open]') && !await page.isVisible('#guide[open]'), 'first launch asks for the difficulty before anything else');
     await page.click('#diffPick .dd-card[data-dd="2"]');
-    await page.keyboard.press('Enter');
     check(await page.evaluate(() => SAVE.difficulty === 2 && SAVE.diffSet && JSON.parse(localStorage.getItem('hive_drop_v1')).diffSet === true), 'the picked difficulty is saved');
     check(await page.waitForFunction(() => G.state === 'play' && !!G.tut && !document.querySelector('dialog[open]'), null, { timeout: 60000 }).then(() => true, () => false), 'the answer drops a new player straight into the training');
     await page.reload();
@@ -639,20 +638,21 @@ try {
     await page.close();
   }
 
-  console.log('Pause: accessibility has its own menu');
+  console.log('Pause');
   {
     const page = await open({ level: 3, best: 3, wins: 2, tutDone: true });
     await deploy(page);
-    await page.evaluate(() => pauseGame());
-    check(await page.evaluate(() => !document.querySelector('#pauseTerm [data-acc]') && !document.querySelector('.pz-rec, .pz-sub')), 'the pause screen has no accessibility rows, combat record or mission line');
-    const box = await page.evaluate(() => { const r = $('resumeBtn').getBoundingClientRect(); return [r.left + r.width / 2, innerWidth / 2, r.top, innerHeight / 2]; });
-    check(Math.abs(box[0] - box[1]) < 4 && box[2] > box[3], 'Resume sits at the bottom centre');
-    await page.click('#accessBtn');
-    await page.click('#access [data-acc="kick"] [data-v="0"]');
-    check(await page.evaluate(() => SAVE.acc.kick === 0 && JSON.parse(localStorage.getItem('hive_drop_v1')).acc.kick === 0), 'the accessibility menu changes and saves a setting');
+    await page.evaluate(() => { window.openSettings ||= () => { const d = document.createElement('dialog'); d.onclose = () => d.remove(); document.body.append(d); d.showModal(); }; pauseGame(); });
+    check(await page.evaluate(() => $('pauseTerm').innerText.split(/\s+/).filter(Boolean).join() === 'RESUME,SETTINGS,RESTART,ABANDON' && document.activeElement === $('resumeBtn')), 'the pause screen is four entries, Resume first');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    check(await page.isVisible('dialog[open]'), 'Settings opens from the keyboard');
     await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !$('access'), null, { timeout: 30000 }).catch(() => {}); // the dialog is removed on its close event, a task after the key
-    check(await page.evaluate(() => !$('access') && G.state === 'pause'), 'Esc closes the accessibility menu and stays paused');
+    await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 30000 }).catch(() => {});
+    check(await page.evaluate(() => !document.querySelector('dialog[open]') && G.state === 'pause'), 'Esc closes the settings and stays paused');
+    await page.click('#restartMis');
+    check(await page.evaluate(() => G.state === 'pause' && $('restartMis').classList.contains('armed')), 'Restart asks for a second press');
+    await page.click('#resumeBtn');
+    check(await page.evaluate(() => G.state === 'play'), 'Resume');
     await page.close();
   }
 

@@ -109,15 +109,6 @@
 .setcols .perks { columns: 1; font-size: 15px; padding: 0 10px 8px; color: #aab4c0; }
 .pz-opt { gap: 5px; flex-wrap: wrap; }
 .pz-opt .seg { white-space: nowrap; }
-.pause .pz-l h2 { font-size: 34px; letter-spacing: .1em; margin: 0; }
-.pause #resumeBtn { padding-inline: 12px; }
-.pz-l button.big.alt { margin: 0; font-size: 17px; padding: 9px; }
-.pz-l .pz-sub { font-size: 17px; color: #c8d0da; letter-spacing: .04em; }
-.pz-mission { color: #9aa4b2; font-size: 14px; }
-.pause .pz-stats { grid-template-columns: repeat(auto-fit,minmax(156px,1fr)); }
-.pause .pz-st small { font-size: 13px; letter-spacing: .08em; }
-.pause .codes { grid-template-columns: repeat(auto-fit,minmax(min(225px,100%),1fr)); gap: 6px; font-size: 16px; }
-.pause .codes div { padding: 6px; }
 @media (max-width: 960px) {
   .brief .lo-setup { grid-template-columns: minmax(0,1fr); }
   .lo-tray .lo-slot span { display: none; }

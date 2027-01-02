@@ -337,7 +337,7 @@ function missionHud(dt) {
   setCards(L);
 }
 /* cards are kept as elements, matched by title, and only the parts that changed are touched: a ticking timer never restarts a card's
-   entry animation and bars can glide. The pause screen reads these elements (pauseObjHtml): direct children svg, span, b, small, q > u. */
+   entry animation and bars can glide. */
 function setCards(L) {
   const sig = L.map(o => o.cls + '|' + o.text + '|' + o.cnt + '|' + o.sub + '|' + o.pips + '|' + (o.f == null ? '' : o.f.toFixed(3))).join('\n');
   if (sig === cardsHtml) return;

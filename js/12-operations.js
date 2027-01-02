@@ -1,5 +1,4 @@
-/* Optional activities live behind one briefing button. Scripts register actions
-   before boot. The modal goes away before a drill creates a new session. */
+/* Optional activities, opened with O. Scripts register actions before boot; the dialog closes before a drill creates a new session. */
 const OPS_ART = {
   range:'M22 3v10m0 18v10M3 22h10m18 0h10M6 22a16 16 0 1 0 32 0 16 16 0 1 0-32 0m11 0a5 5 0 1 0 10 0 5 5 0 1 0-10 0',
   lessons:'M22 12Q16 6 4 8v25q11-2 18 4 7-6 18-4V8q-12-2-18 4v25m-12-22 6 1m-6 6 6 1m12-7 6-1m-6 8 6-1',
@@ -9,52 +8,35 @@ const OPS_ART = {
   war:'M5 22a17 17 0 1 0 34 0 17 17 0 1 0-34 0M22 5q-17 17 0 34 17-17 0-34M6 18h32M6 26h32',
   cape:'M14 6l8 4 8-4 7 30-15 4-15-4ZM14 6l-4 7 12 5 12-5-4-7m-13 11-2 12m12-12 2 12'
 };
-const OPS_HINTS = { grid: () => DLG.hint(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], 'Move', 'ArrowDown') + DLG.hint('1–9', 'Quick launch') + DLG.hint('Enter', 'Launch', 'Enter'), lobby: () => DLG.hint('Tab', 'Next field') + DLG.hint('Enter', 'Confirm', 'Enter') };
-const OPS_GLYPH_DUO = '<path d="M2 9h7l3 3.5L15 9h7l-3.5 5.5L12 18l-6.5-3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 2v5M7 4l1.5 3M17 4l-1.5 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
-function opsDialog(title, content, o = {}) {
+function opsDialog(title, content, onKey) {
   const dlg = document.createElement('dialog');
-  dlg.className = 'ops-panel t-dlg t-brk' + (o.cls ? ' ' + o.cls : '');
+  dlg.tabIndex = -1;
+  dlg.className = 'ops-panel t-dlg';
   dlg.setAttribute('aria-labelledby','ops-title');
-  dlg.innerHTML = DLG.head({ id: 'ops-title', title, sub: o.sub || 'Liberty Command', glyph: o.glyph || DLG_GLYPH.ops, close: 'Back', closeCls: 'ops-close', closeAria: 'Back to briefing' }) +
-    '<div class="dlg-body">' + content + '</div>' + DLG.foot((o.hints || OPS_HINTS.lobby)(), o.actions);
+  dlg.innerHTML = '<header class="ops-head"><h2 id="ops-title">' + title + '</h2><button class="ops-close" aria-label="Close">✕</button></header>' + content;
   document.body.append(dlg);
   dlg.querySelector('.ops-close').onclick = () => dlg.close();
-  DLG.wire(dlg);
-  dlg.onkeydown = e => {
-    e.stopPropagation();
-    if (o.onKey) o.onKey(e);
-    else if (e.code === 'Enter' && e.target === dlg) dlg.querySelector('.dlg-body button:enabled')?.click(); // a footer hint click
-  };
+  dlg.onkeydown = e => { e.stopPropagation(); if (onKey) onKey(e); };
   dlg.onclose = () => dlg.remove();
   dlg.showModal();
+  (dlg.querySelector('header ~ * :is(button,input):enabled') || dlg).focus(); // never the close button
   return dlg;
 }
 function openOperations() {
-  GUIDE.end();
   AU.init(); AU.play('beep');
-  let grid;
-  const choices = () => [...grid.querySelectorAll('.ops-choice:enabled')];
-  const dlg = opsDialog('Operations','<div class="ops-grid"></div>', { sub: 'Liberty Command · optional activities', cls: 'ops-menu', hints: OPS_HINTS.grid,
-    onKey: e => {
-      const n = /^Digit[1-9]$/.test(e.code) && grid.children[+e.code.slice(5) - 1];
-      if (n) { e.preventDefault(); if (!e.repeat && !n.disabled) n.click(); }
-      else if (DLG.grid(dlg, choices(), e)) { e.preventDefault(); AU.play('beep', 0); }
-      else if (e.code === 'Enter' && e.target === dlg) (grid.querySelector('.ops-choice:focus') || choices()[0])?.click();
-    } });
-  const order = Object.keys(OPS_ART);
-  grid = dlg.querySelector('.ops-grid');
-  const items = OPS_ACTIONS.slice().sort((a,b)=>order.indexOf(a.icon)-order.indexOf(b.icon));
-  items.forEach((item, i) => {
+  const dlg = opsDialog('OPERATIONS', '<div class="ops-grid"></div>', e => {
+    if (DLG.grid(dlg, [...grid.querySelectorAll('.ops-choice:enabled')], e)) { e.preventDefault(); AU.play('beep', 0); }
+  });
+  const grid = dlg.querySelector('.ops-grid'), order = Object.keys(OPS_ART);
+  for (const item of OPS_ACTIONS.slice().sort((a,b)=>order.indexOf(a.icon)-order.indexOf(b.icon))) {
     const b = document.createElement('button');
     b.className='ops-choice'; b.id='ops-'+item.id;
-    b.innerHTML='<span class="ops-ico"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="'+OPS_ART[item.icon]+'"/></svg></span><span class="ops-txt"><b></b><small></small></span><i class="ops-n"></i>';
+    b.innerHTML='<svg viewBox="0 0 44 44" aria-hidden="true"><path d="'+OPS_ART[item.icon]+'"/></svg><b></b>';
     b.querySelector('b').textContent = item.title;
-    b.querySelector('small').textContent = typeof item.caption === 'function' ? item.caption() : item.caption;
     b.disabled=typeof item.disabled === 'function' ? item.disabled() : !!item.disabled;
-    b.querySelector('.ops-n').innerHTML = b.disabled ? (typeof TERM !== 'undefined' ? TERM.LOCK : '') + 'Locked' : i < 9 ? DLG.kc(String(i + 1)) : '';
     b.onclick=()=>{dlg.close();dlg.remove();clearKeys();item.run();};
     grid.appendChild(b);
-  });
+  }
   grid.querySelector('button:enabled')?.focus();
 }
 
@@ -71,7 +53,7 @@ const Arcade = (() => {
     if (!previous) previous={daily:G.daily, tut:G.wantTut };
     // Modifiers belong to the campaign. Keep the chosen kit, difficulty and ship.
     G.daily=false; G.wantTut=false; G.arcade={duo,prep:duo?10:12,final:null};
-    GUIDE.end(); AU.init(); hideScreen(); clearKeys(); HUD.reset();
+    AU.init(); hideScreen(); clearKeys(); HUD.reset();
     $('hud').classList.remove('hidden');
     const mods=SAVE.mods; SAVE.mods=[];
     try { startMission(1); } finally { SAVE.mods=mods; }
@@ -87,7 +69,6 @@ const Arcade = (() => {
     G.started=true; G.state='play'; input.active=true;
     G.arcade.drone={x:e.x+54,y:e.y-10,ang:0,cd:0,hp:100,rebuild:0,guard:1.5,heat:0,lock:0};
     buildMinimapBase();buildAlienGrid();
-    msg(duo?'Hold the link circle together. The Heron will launch automatically.':'Set your defenses. The Heron will launch in 12 seconds.','#ffd23c');
     if (duo) Wing.publish();
   }
   function step(dt) {
@@ -105,9 +86,8 @@ const Arcade = (() => {
   }
   function cards(card) {
     const a=G.arcade;
-    let s=a.duo?card('b','WING '+Wing.code(), Wing.online() ? (a.drone.hp ? Math.ceil(a.drone.hp)+' HP' : 'Rebooting') : 'Offline',
-        'I J K L · move &nbsp; O · assist'): '';
-    if (a.prep>0) s+=card('y act',a.duo?'HOLD LINK CIRCLE':'PREPARE PAD',Math.ceil(a.prep)+'s','Automatic call · 3 waves',1-a.prep/(a.duo?10:12));
+    let s=a.duo?card('b','WING '+Wing.code(), Wing.online() ? Math.ceil(a.drone.hp) : '–'): '';
+    if (a.prep>0) s+=card('y act',a.duo?'HOLD CIRCLE':'PREPARE',Math.ceil(a.prep)+'s','',1-a.prep/(a.duo?10:12));
     return s;
   }
   function draw() {
@@ -129,19 +109,16 @@ const Arcade = (() => {
     const win=G.result==='win', time=Math.ceil(G.clock);
     // No bonus for waiting or respawning. Scores can only post on a win.
     const score=win?Math.round((1000+10*G.kills+100*G.lives+Math.max(0,120-time)*5)*(1+G.diffIdx*.25)):0;
-    let high=best(a.duo), stored=true;
+    let high=best(a.duo);
     if (score>high) {
-      try { localStorage.setItem(recordKey(a.duo),String(score)); high=score; } catch {stored=false;}
+      high=score; try { localStorage.setItem(recordKey(a.duo),String(score)); } catch { /* private mode: the score still shows */ }
     }
     a.final={score,win,high,time}; G.state='over'; G.overT=-1;
     input.active=false; clearKeys(); $('hud').classList.add('hidden');
     if (a.duo) Wing.publish();
-    showScreen('<div class="ops-result"><small>'+ (a.duo?'WING PAIR':'SOLO DEFENSE')+' · '+DIFFS[G.diffIdx].name+'</small>'+
-        '<h2>'+(win?'Extracted':'Pad lost')+'</h2><strong>'+score+' PTS</strong>'+
-        '<p>'+G.kills+' kills &nbsp; · &nbsp; '+G.deaths+' deaths &nbsp; · &nbsp; '+fmtTime(time)+'</p>'+
-        '<p>'+(stored?'Personal best '+high:'Record storage unavailable')+' · Campaign unchanged</p>'+
-        '<button class="big" id="padAgain">Retry defense</button><button class="big alt" id="padExit">Back to briefing</button></div>','ops-end');
-    $('padAgain').onclick=restart; $('padExit').onclick=exit;
+    showScreen('<div class="ops-result"><h2 class="'+(win?'':'lost')+'">'+(win?'EXTRACTED':'PAD LOST')+'</h2><strong>'+score+'</strong><p>BEST '+high+'</p>'+
+        '<button id="padAgain">RETRY</button><button id="padExit">LEAVE</button></div>','ops-end');
+    $('padAgain').onclick=restart; $('padExit').onclick=exit; $('padAgain').focus();
   }
   function restart() { launch(G.arcade.duo); }
   function exit() {
@@ -152,8 +129,7 @@ const Arcade = (() => {
   }
   return {launch,cards,step,finish,draw,drawLink,restart,exit,best};
 })();
-OPS_ACTIONS.push({id:'defense',title:'Extraction defense',icon:'defense',
-  caption:()=> '12 seconds to prepare. Hold for 60, then board. Best on '+DIFFS[SAVE.difficulty].name+' · '+Arcade.best(false),run:()=>Arcade.launch()});
+OPS_ACTIONS.push({id:'defense',title:'Extraction defense',icon:'defense',run:()=>Arcade.launch()});
 
 // G28. Same-browser co-op lab. Only the host advances the simulation. Clients send
 // a bit mask, never coordinates, damage, rewards or arbitrary game actions.
@@ -209,7 +185,7 @@ const Wing = (() => {
         if(m.data) {
           if(G.state!=='wing')enterViewer();
           current=m.data;render(current);
-        } else if(lobby) lobby.querySelector('[role=status]').textContent='Linked. Waiting for the host to launch.';
+        } else if(lobby) lobby.querySelector('[role=status]').textContent='Linked';
       }
     };
     timer=setInterval(authority?publish:inputPacket,50);
@@ -217,14 +193,15 @@ const Wing = (() => {
   }
   function inputPacket() {
     send({type:'keys',id:guestId,seq:++sequence,mask:held});
-    if(bar&&stamp()-lastSeen>2400)bar.querySelector('span').textContent='Connection interrupted. Trying to reconnect…';
+    if(bar&&stamp()-lastSeen>2400)bar.querySelector('span').textContent='Reconnecting';
   }
   function publish(){
     if(!host||!channel)return;
     const live=online();
     if(lobby){
-      lobby.querySelector('[role=status]').textContent=live?'Wing linked. Ready to drop.':'Waiting for the wing pilot to join…';
-      lobby.querySelector('#wingLaunch').disabled=!live;
+      lobby.querySelector('[role=status]').textContent=live?'Linked':'Waiting for pilot';
+      const b=lobby.querySelector('#wingLaunch');
+      if(live&&b.disabled){b.disabled=false;b.focus();}else b.disabled=!live;
     }
     if(!live)return;
     const a=G.arcade;
@@ -244,9 +221,10 @@ const Wing = (() => {
     }});
   }
   function pair(isHost){
-    const body=isHost?'<p>Keep this window visible. In another window of the same browser profile, open Operations → Local co-op → Join and enter this code.</p><div class="wing-room"><output></output><button class="wing-primary" id="wingLaunch" disabled>Launch defense</button></div>':
-      '<p>Use the seven characters shown on the host screen. Keep both windows visible. To reconnect, join the same room again.</p><div class="wing-room"><input aria-label="Room code" id="wingCode" maxlength="7" autocomplete="off" placeholder="CODE"><button class="wing-primary" id="wingConnect">Connect</button></div>';
-    const dlg=lobby=opsDialog(isHost?'Host defense':'Join defense','<div class="wing-pair">'+body+'<div role="status"></div></div>',{sub:'Local co-op · '+(isHost?'room host':'wing pilot'),glyph:OPS_GLYPH_DUO});
+    stop();
+    const dlg=lobby=opsDialog(isHost?'HOST':'JOIN','<div class="wing-pair"><div class="wing-room">'+(isHost?
+      '<output aria-label="Room code"></output><button id="wingLaunch" disabled>LAUNCH</button>':
+      '<input aria-label="Room code" id="wingCode" maxlength="7" autocomplete="off" placeholder="CODE"><button id="wingConnect">CONNECT</button>')+'</div><div role="status"></div></div>');
     dlg.onclose=()=>{if(lobby===dlg){lobby=null;stop();}dlg.remove();};
     if(isHost){
       listen(random(),true);
@@ -257,18 +235,17 @@ const Wing = (() => {
       field.addEventListener('keydown',e=>{if(e.key==='Enter')$('wingConnect').click();});
       $('wingConnect').onclick=()=>{
         const k=field.value.trim().toUpperCase(),status=dlg.querySelector('[role=status]');
-        if(!/^[A-Z0-9]{7}$/.test(k)){status.textContent='Enter the full seven-character code.';return;}
+        if(!/^[A-Z0-9]{7}$/.test(k)){status.textContent='Seven characters';return;}
         if(channel){send({type:'bye',id:guestId});channel.close();clearInterval(timer);}
         guestId=random();received=0;listen(k,false);
-        status.textContent='Searching locally. Check the code if the link stays offline.';
+        status.textContent='Searching';
       };
     }
   }
   function open() {
-    const dlg=opsDialog('Local co-op','<div class="wing-pair"><p>Defend one landing zone in two windows on this computer. The host plays the soldier. A second pilot flies a support drone.</p>'+
-      '<p>Use <kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> to fly and hold <kbd>O</kbd> to engage nearby targets. Both pilots can use the host keyboard. In the wing window, WASD and Space also work.</p>'+
-      '<p>Hold the gold circle for 10 seconds. Cover the soldier until they board the Heron. Team records are separate from campaign progress.</p>'+
-      '<div class="wing-room"><button id="wingHost" class="wing-primary">Host</button><button id="wingJoin">Join</button></div></div>',{sub:'Operations · two windows, one computer',glyph:OPS_GLYPH_DUO});
+    const k=t=>'<kbd>'+t+'</kbd>'; // the pilot's keys are shown nowhere else
+    const dlg=opsDialog('LOCAL CO-OP','<div class="wing-pair"><p>Two windows, one computer. Pilot: '+'IJKL'.split('').map(k).join(' ')+' fly, '+k('O')+' fire.</p>'+
+      '<div class="wing-room"><button id="wingHost">HOST</button><button id="wingJoin">JOIN</button></div></div>');
     $('wingHost').onclick=()=>{dlg.close();dlg.remove();pair(true);};
     $('wingJoin').onclick=()=>{dlg.close();dlg.remove();pair(false);};
   }
@@ -308,7 +285,7 @@ const Wing = (() => {
       const close=nearestAlien(d.x,d.y,-.01,36);
       if(close||G.fires.some(f=>d2(d.x,d.y,f.x,f.y)<f.r*f.r)){
         d.hp=Math.max(0,d.hp-20);d.guard=.55;
-        if(!d.hp){d.rebuild=6;msg('Wing offline · reboot in 6 s','#82dfff');return;}
+        if(!d.hp){d.rebuild=6;return;}
       }
     }
     if((mask&16)&&d.cd<=0&&d.lock<=0){
@@ -323,21 +300,21 @@ const Wing = (() => {
   }
   function drawDrone(d) {
     ctx.save();ctx.translate(d.x,d.y);
-    ctx.lineWidth=2;ctx.strokeStyle=d.hp>0?'#71f5ff':'#ff785e';ctx.beginPath();ctx.arc(0,0,21,0,TAU);ctx.stroke();
-    if(d.hp>0 && pvOk('v-dog'))pvRot(ctx,'v-dog',0,0,d.ang,0,0,1.2);
-    ctx.fillStyle='#0a1822';ctx.fillRect(-22,-39,44,15);ctx.font='bold 12px "Barlow Condensed",sans-serif';
-    ctx.fillStyle=d.lock>0?'#ffad62':'#95f5ff';ctx.textAlign='center';
-    ctx.fillText(!d.hp?Math.ceil(d.rebuild)+' s':d.lock>0?'COOL':'02  WING',0,-28);
-    ctx.fillRect(-19,-24,38*Math.min(1,d.heat),2);
+    if(d.hp<=0)ctx.globalAlpha=.35;
+    if(pvOk('v-dog'))pvRot(ctx,'v-dog',0,0,d.ang,0,0,1.2);
+    else { // a plain dart while the drone's art is not loaded
+      ctx.save();ctx.rotate(d.ang);ctx.fillStyle='#71f5ff';ctx.beginPath();ctx.moveTo(15,0);ctx.lineTo(-11,10);ctx.lineTo(-5,0);ctx.lineTo(-11,-10);ctx.fill();ctx.restore();
+    }
+    if(d.heat>0){ctx.fillStyle=d.lock>0?'#ffad62':'#95f5ff';ctx.fillRect(-19,-26,38*Math.min(1,d.heat),3);}
     ctx.restore();
   }
   function enterViewer(){
     lobby?.close();lobby=null;
-    GUIDE.end();hideScreen();clearKeys();input.active=false;
+    hideScreen();clearKeys();input.active=false;
     G.state='wing';startMission(1);G.state='wing';
     G.world.nests.length=0;G.aliens.length=0;
     bar=document.createElement('div');bar.className='wing-bar';
-    bar.innerHTML='<b>02 / WING</b><span></span><button>Leave · Esc</button>';
+    bar.innerHTML='<span></span><button>LEAVE</button>';
     bar.querySelector('button').onclick=leave;
     document.body.appendChild(bar);
   }
@@ -369,12 +346,10 @@ const Wing = (() => {
     if(!m.pilot.dead && m.shuttle?.state!=='leave')drawPlayer(G.player);
     if(m.shuttle)drawHeron(m.shuttle);
     drawDrone(d);
-    const text=m.final?(m.final.win?'Extracted':'Pad lost')+' · '+m.final.score+' PTS':m.paused?'Host paused':
-      m.prep>0?'Hold the circle · '+Math.ceil(m.prep)+' s':m.extract>=0?'Hold the pad · '+Math.ceil(m.extract)+' s':m.result==='win'?'Extracted':'Cover boarding';
-    bar.querySelector('span').textContent=text+'   /   Wing '+d.hp+'   /   Soldier '+Math.max(0,Math.ceil(m.pilot.hp))+'   /   Reserve '+m.lives+'   /   Kills '+m.kills;
+    bar.querySelector('span').textContent=m.final?(m.final.win?'EXTRACTED ':'PAD LOST ')+m.final.score:m.paused?'PAUSED':
+      m.prep>0?'HOLD CIRCLE '+Math.ceil(m.prep):m.extract>=0?'HOLD PAD '+Math.ceil(m.extract):m.result==='win'?'EXTRACTED':'COVER BOARDING';
   }
   return {open,stop,publish,code,online,drawDrone,step,clearHost,get snapshot(){return current;},get input(){return inbox;}};
 })();
-OPS_ACTIONS.push({id:'duo',title:'Local co-op',icon:'duo',caption:()=>typeof BroadcastChannel==='undefined'||location.protocol==='file:'?
-  'Run the local server for two-window play.':'Soldier and drone pilot. Two windows on one computer. Team best · '+Arcade.best(true),
+OPS_ACTIONS.push({id:'duo',title:'Local co-op',icon:'duo',
   run:Wing.open,disabled:()=>typeof BroadcastChannel==='undefined'||location.protocol==='file:'});

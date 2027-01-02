@@ -8,3 +8,4 @@ const goalTabs = (t, l) => l, goalLook = () => {}, goalMod = () => null, goalCos
 const prepSeenInit = () => {}, prepReadyHtml = () => '', prepReadySync = () => {}, prepSaw = () => {}, prepOrder = l => l, prepCardExtra = () => '', prepPinHtml = () => '', prepLifts = () => [], prepLabel = k => k;
 Object.assign(TERM, { foot() {}, fit() {}, compare: false, setCompare() {}, catTabs: () => '', catBar: () => '', catId: null });
 TERM.st.cats = {};
+const pauseFade = () => {}; // faded long pause / result columns; 10g-results still calls it

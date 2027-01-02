@@ -577,64 +577,30 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 
 /* ---------- UI pass: emblem, loading screen, objective glyphs, key cards, result tiles ---------- */
 .emblem { display: inline-block; flex: none; filter: drop-shadow(0 3px 0 #000) drop-shadow(0 0 14px rgba(255,210,60,.25)); }
-/* ---------- Loading screen and phone note (ship-terminal identity; colours are the term.css token values, written out) ---------- */
-/* z-index 50: above the menu's tooltips (#mtip 40) and focus brackets (#tFocus 30) that can appear under it while the painted art loads */
-#loading, #pcOnly { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center;
-  background: repeating-linear-gradient(0deg, rgba(241,245,249,.035) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%),
-    radial-gradient(ellipse 70% 60% at 50% 46%, #141a22 0%, #090b0f 72%) #090b0f;
-  color: #f1f5f9; font: 500 14px/1.5 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
+/* ---------- Loading screen and phone note: logo, name, bar (colours are the term.css token values, written out) ---------- */
+/* z-index 50: above the menu's focus brackets (#tFocus 30) that can appear under it while the painted art loads */
+#loading, #pcOnly { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px; text-align: center;
+  background: radial-gradient(ellipse 70% 60% at 50% 46%, #141a22 0%, #090b0f 72%) #090b0f; color: #f1f5f9; }
 #pcOnly { z-index: 100; }
-.ld-box { position: relative; display: flex; flex-direction: column; align-items: center; width: min(440px, 100%); padding: 30px 40px 24px;
-  background: linear-gradient(180deg, rgba(24,29,38,.75), rgba(17,21,28,.82)); border: 1px solid rgba(148,163,184,.18); box-shadow: 0 24px 60px rgba(0,0,0,.55); }
-.ld-box { zoom: var(--ui-k, 1); }
-.ld-tip { width: 100%; min-height: 40px; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid rgba(148,163,184,.18); font: 500 16px/1.3 'Rajdhani', 'Barlow Condensed', sans-serif; letter-spacing: .02em; color: #cbd5e1; }
-.ld-tip[hidden] { display: none; }
-.ld-box::before { content: ''; position: absolute; left: -1px; top: -1px; width: 96px; height: 2px; background: #f5b82e; }
-.ld-box::after { content: ''; position: absolute; inset: -4px; pointer-events: none; --bc: #f5b82e; --bl: 14px;
-  background:
-    linear-gradient(var(--bc), var(--bc)) 0 0 / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 0 0 / 2px var(--bl),
-    linear-gradient(var(--bc), var(--bc)) 100% 0 / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 100% 0 / 2px var(--bl),
-    linear-gradient(var(--bc), var(--bc)) 0 100% / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 0 100% / 2px var(--bl),
-    linear-gradient(var(--bc), var(--bc)) 100% 100% / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 100% 100% / 2px var(--bl);
-  background-repeat: no-repeat; }
-.ld-em { width: 92px; height: 92px; filter: drop-shadow(0 4px 0 #000) drop-shadow(0 0 22px rgba(245,184,46,.18)); }
-.ld-logo { margin-top: 12px; font: 700 40px/1 'Rajdhani', 'Barlow Condensed', 'Arial Narrow', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #f1f5f9; white-space: nowrap; }
+.ld-box { display: flex; flex-direction: column; align-items: center; width: min(420px, 100%); zoom: var(--ui-k, 1); }
+.ld-em { width: 168px; height: 168px; }
+.ld-logo { margin-top: 20px; font: 700 42px/1 'Rajdhani', 'Barlow Condensed', 'Arial Narrow', sans-serif; letter-spacing: .1em; white-space: nowrap; }
 .ld-logo span { color: #f5b82e; }
-.ld-sub { margin-top: 6px; font: 500 11px/1.4 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .18em; text-transform: uppercase; color: #a3aecb; }
-.ld-bar { position: relative; display: block; width: 100%; height: 6px; margin-top: 24px; background: repeating-linear-gradient(90deg, rgba(245,184,46,.14) 0 6px, transparent 6px 8px); }
-.ld-bar u { display: block; width: 0; height: 100%; text-decoration: none; background: repeating-linear-gradient(90deg, #f5b82e 0 6px, transparent 6px 8px); filter: drop-shadow(0 0 4px rgba(245,184,46,.45)); transition: width .15s ease-out; }
-.ld-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; width: 100%; margin-top: 10px; font: 500 12px/1.4 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
-#loadTxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a3aecb; text-align: left; }
-#loadTxt::before { content: '> '; color: #f5b82e; }
-#loadPct { flex: none; color: #f5b82e; font-weight: 700; font-variant-numeric: tabular-nums; }
-/* the error path replaces everything inside #loading with plain text: a fault header and a reload hint frame it */
-#loading:not(:has(.ld-box)) { padding: 24px max(24px, 12vw); color: #fca5a5; font: 500 14px/1.6 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; white-space: pre-line; overflow-wrap: anywhere; }
-#loading:not(:has(.ld-box))::before { content: 'Boot fault'; display: block; width: min(560px, 100%); margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(239,68,68,.45);
-  font: 700 24px/1 'Rajdhani', 'Barlow Condensed', 'Arial Narrow', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #ef4444; }
-#loading:not(:has(.ld-box))::after { content: '> Reload the page to try again'; display: block; margin-top: 16px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #8892b0; }
-@media (prefers-reduced-motion: no-preference) {
-  .ld-tip { animation: ldTip .35s ease-out; }
-  @keyframes ldTip { from { opacity: 0; transform: translateY(4px); } }
-  .ld-em { animation: ldPulse 1.6s ease-in-out infinite alternate; }
-  #loadTxt::after { content: '_'; color: #f5b82e; animation: ldCaret 1s steps(1) infinite; }
-}
-@keyframes ldPulse { to { filter: drop-shadow(0 4px 0 #000) drop-shadow(0 0 34px rgba(245,184,46,.32)); } }
-@keyframes ldCaret { 50% { opacity: 0; } }
-/* phone note (#pcOnly; its show/hide script sets display inline) */
-#pcOnly .ld-box { width: min(420px, 100%); padding: 26px 24px 22px; }
-#pcOnly .ld-em { width: 80px; height: 80px; }
-#pcOnly .ld-logo { font-size: 34px; }
-.pc-msg { margin-top: 18px; font: 600 20px/1.35 'Barlow Condensed', sans-serif; letter-spacing: .02em; color: #f1f5f9; }
-.pc-tag { margin-top: 14px; padding: 5px 10px; border: 1px solid rgba(239,68,68,.45); background: rgba(239,68,68,.08); color: #ef4444; font: 700 11px/1.3 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
-.pc-acts { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; margin-top: 20px; }
-.pc-acts a, .pc-acts button { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 1px solid rgba(148,163,184,.18); border-radius: 0; background: rgba(24,29,38,.75);
-  font: 700 15px/1 'Rajdhani', 'Barlow Condensed', sans-serif; letter-spacing: .14em; text-transform: uppercase; text-decoration: none; color: #8892b0; cursor: pointer; }
-.pc-acts a { border-color: #f5b82e; background: #f5b82e; color: #090b0f; }
-.pc-acts a:focus-visible, .pc-acts button:focus-visible { outline: 2px solid #f5b82e; outline-offset: 2px; }
+.ld-bar { display: block; width: 100%; height: 4px; margin-top: 36px; background: rgba(148,163,184,.18); }
+.ld-bar u { display: block; width: 0; height: 100%; background: #f5b82e; transition: width .15s ease-out; }
+/* an error replaces everything inside #loading with its message */
+#loading:not(:has(.ld-box)) { padding: 28px max(28px, 12vw); font: 600 20px/1.5 'Rajdhani', 'Barlow Condensed', 'Arial Narrow', sans-serif; white-space: pre-line; overflow-wrap: anywhere; }
+#loading:not(:has(.ld-box))::after { content: 'Reload the page'; margin-top: 16px; color: #f5b82e; }
+/* phone note (its show/hide script sets display inline) */
+#pcOnly .ld-em { width: 150px; height: 150px; }
+.pc-msg { margin-top: 20px; font: 600 20px/1.35 'Rajdhani', 'Barlow Condensed', sans-serif; }
+.pc-acts { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 32px; }
+.pc-acts a, .pc-acts button { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 16px; border: 0; background: #181d26;
+  font: 700 18px/1 'Rajdhani', 'Barlow Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: #f1f5f9; cursor: pointer; }
+.pc-acts a { background: #f5b82e; color: #090b0f; }
+.pc-acts a:focus-visible, .pc-acts button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .br-logo { display: flex; align-items: center; gap: 14px; }
 .br-logo .emblem { width: 76px; height: 76px; }
-.pz-l h2 { display: flex; align-items: center; gap: 12px; }
-.pz-l h2 .emblem { width: 44px; height: 44px; }
 /* objective glyphs (OBJ_ICON) in briefing tiles and HUD cards */
 .br-obj.g { --oc: #7dff8a; }
 .br-obj i { width: 46px; height: 46px; border-width: 3px; background: color-mix(in srgb, var(--oc) 6%, #0d0908); --ink: color-mix(in srgb, var(--oc) 6%, #0d0908); }

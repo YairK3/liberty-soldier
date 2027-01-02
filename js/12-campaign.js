@@ -379,7 +379,7 @@ function campaignCommunity() {
   CommunityWar.retry(); refresh();
 }
 OPS_ACTIONS.push(
-  { id: 'elite', icon: 'elite', title: 'Last Light', caption: () => eliteAvailable() ? 'Elite drop · one life until the side objective' : 'Elite operation · campaign mission 11+', disabled: () => !eliteAvailable(), run: campaignElite },
-  { id: 'cape', icon: 'cape', title: 'Armour trim', caption: () => SUIT_TRIMS[SAVE.trim].label + ' · preview colours', run: campaignPaint },
-  { id: 'war', icon: 'war', title: 'Joint front', caption: () => 'Community war · combine local logs', run: campaignCommunity }
+  { id: 'elite', icon: 'elite', title: 'Last Light', disabled: () => !eliteAvailable(), run: campaignElite },
+  { id: 'cape', icon: 'cape', title: 'Armour trim', run: campaignPaint },
+  { id: 'war', icon: 'war', title: 'Joint front', run: campaignCommunity }
 );
