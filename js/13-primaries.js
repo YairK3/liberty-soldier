@@ -1,23 +1,6 @@
 'use strict';
 /* Gear pack: primaries (menu entries, icons, renders). Rules are in 05g-primaries.js. See docs/gear-kit.md. */
 (() => {
-  WPY_GROUPS.primary.find(g => g[0] === 'ar')[2].push('needle');
-  WPY_GROUPS.primary.find(g => g[0] === 'mk')[2].push('boltgun');
-  WPY_GROUPS.primary.push(['heat', 'HEAT', ['ember']]);
-  Object.assign(WPY_CLASS, { needle: 'NEEDLE RIFLE', boltgun: 'CROSSBOW', ember: 'HEAT CARBINE' });
-  Object.assign(WPY_BLURB, {
-    needle: 'Darts stick where they hit. R sets them all off, and eight in one target go off alone. More darts hit far harder.',
-    boltgun: 'One silent bolt at a time. Pins small enemies for 1.5 s. Walk over a spent bolt to take it back.',
-    ember: 'No magazines. It hits harder as it heats up and locks when it overheats. R vents, and a hot vent throws fire.',
-  });
-  Object.assign(KIT_ROLE, {
-    needle: 'Tag, then pop. Strong on one big target, slow to finish crowds.',
-    boltgun: 'Quiet work from a distance. Too slow for a swarm at your feet.',
-    ember: 'Never needs supply. The rifle is steadier when you must keep firing.',
-  });
-  WEAPONS.needle.traits = ['STICKING DARTS', 'R SETS THEM OFF', 'BLASTS PIERCE HEAVY ARMOUR'];
-  WEAPONS.boltgun.traits = ['NO FLASH', 'PINS SMALL ENEMIES', 'REUSABLE BOLTS'];
-  WEAPONS.ember.traits = ['NO MAGAZINES', 'DAMAGE RISES WITH HEAT', 'HOT VENT BURNS'];
 
   Object.assign(WSIL, { // 64x20
     needle: '<path d="M1 8h9v5l-2 3H1zM10 8h28v5H10zM12 2h22v2H12zM13 5h2v2h-2zM16.5 5h2v2h-2zM20 5h2v2h-2zM23.5 5h2v2h-2zM27 5h2v2h-2zM30.5 5h2v2h-2zM38 8h22v1.6H38zM38 11h22v1.6H38zM42 7h2v7h-2zM49 7h2v7h-2zM56 6.5h7v7.5h-7zM15 13h5l-2 6h-4z"/>',

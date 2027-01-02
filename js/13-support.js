@@ -102,8 +102,3 @@ Object.assign(WSIL, { // 64x20
 Object.assign(LO_TRAIT, { harpoon: ['Pulls enemies in', 'Holds heavies', 'Grapple'], disc: ['Ricochets', 'Returns', 'Can cut you'], cryo: ['Freezes', 'Brittle armour', 'Puts out fires'] });
 Object.assign(SM_TRAIT_X, { harpoon: ['Cable', 'Grapple'], disc: ['Ricochets', 'Pierces'], cryo: ['Freezes', 'Brittle armour'] });
 { const eng = SM_DEPTS.find(d => d.id === 'eng'); if (eng) eng.strat.push('harpoon', 'disc', 'cryo'); }
-Object.assign(KIT_ROLE, {
-  harpoon: 'Control and movement, little damage. Bring a rifle that finishes what it drags in.',
-  disc: 'Clears groups between rocks. In the open it only passes twice, and you must face it to get it back.',
-  cryo: 'Stops a crowd and softens heavies. Something else has to break the ice.',
-});

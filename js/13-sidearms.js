@@ -36,21 +36,3 @@ Object.assign(WSIL, { // 64x20
   ], det: () => fl('M24 26.5L62 31V45.5L24 43Z', '#b23c1e', 0.95) + [31, 38, 45, 52, 59].map(x => ln(x, 27.5 + (x - 24) * 0.1, x - 3, 43.5, '#5a160a', 1.3, 0.85)).join('') + fl(rr(147, 54, 18, 14, 2), '#b23c1e', 0.95) + txt(156, 63.5, 'TH', 7.5, '#ffe6d8', 0.9, 'middle') +
     pth('M105 93.200H188', '#ffffff', 1.6, 0.95) + ln(118, 77, 181, 77, '#0b0d10', 0.8, 0.5) + bolt(146, 25) + bolt(168, 25) + bolt(146, 42) + bolt(168, 42) + shine(142, 20.8, 172, 0.5) + shine(66, 32, 138, 0.35) + `<circle cx="15" cy="33.500" r="2.600" fill="${DK}"/>` };
 })();
-{ const S = WPY_GROUPS.secondary; S.splice(S.findIndex(g => g[0] === 'mp') + 1, 0, ['sawn', 'SHOTGUNS', ['sawnoff']], ['signal', 'SIGNAL', ['flarepistol']]);
-  const M = WPY_GROUPS.melee; M.find(g => g[0] === 'blade')[2].push('hatchet'); M.splice(1, 0, ['heavy', 'HEAVY', ['maul']]); }
-Object.assign(WPY_CLASS, { flarepistol: 'SIGNAL PISTOL', sawnoff: 'SAWN-OFF SHOTGUN', maul: 'BREACHING HAMMER', hatchet: 'THROWING AXE' });
-Object.assign(WPY_BLURB, {
-  flarepistol: 'One flare that sticks to a bug or the ground. It burns 6 s, lights the night and marks everything near it on the map.',
-  sawnoff: 'Two shells, 286 each at arm\'s length, and a kick that shoves you back. Useless at range. Needs both hands.',
-  maul: 'Hold V for 0.8 s, then let go: 240 damage, a shock that throws small bugs back, and front plates start to crack.',
-  hatchet: 'Quick chops. Hold V and let go to throw it at the cursor for 115. Pick it up, or draw a spare after 8 s.',
-});
-Object.assign(WPY_MELEE_ART, {
-  maul: '<path d="M2 19h28v4H2z"/><path d="M28 9h14v22H28zM26 4h18v5H26zM30 31h10l-4 7h-2z"/>',
-  hatchet: '<path d="M2 11q18 4 40 1v5q-22 2-40-1z" opacity=".75"/><path d="M30 8h9v11l6 15H22l8-14z"/>',
-});
-Object.assign(KIT_ROLE, { flarepistol: 'Sticks a flare that burns, lights and marks', sawnoff: 'Two huge close blasts; needs both hands' });
-WEAPONS.flarepistol.traits = ['BURNS, LIGHTS AND MARKS'];
-WEAPONS.sawnoff.traits = ['NEEDS BOTH HANDS'];
-MELEE.maul.traits = ['HOLD TO CHARGE', 'GROUND SHOCK', 'CRACKS PLATES'];
-MELEE.hatchet.traits = ['HOLD TO THROW'];

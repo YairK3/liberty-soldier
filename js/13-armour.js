@@ -18,15 +18,6 @@ drawPlayer = function (p) { // Ghost: drawn see-through
   ctx.save(); ctx.globalAlpha *= 0.3 + 0.7 * clamp(1 - ARMS.ghost / 0.5, 0, 1) + 0.06 * Math.sin(G.t * 9); armPlayer0(p); ctx.restore();
 };
 
-/* ---------- Weaponry terminal ---------- */
-Object.assign(WPY_BLURB, {
-  magpie: 'Light scavenger\'s kit, all hooks and bags. Your kills sometimes drop a magazine or a grenade, and supply caches hold more.',
-  whisper: 'A hooded shroud over light plates. After a silent takedown you are almost unseen for 3 s, until you shoot. Hunters give up sooner.',
-  sapper: 'A powered harness for heavy lifting. Grenades and beacons fly a third farther, and support weapons no longer slow you.',
-  oathlast: 'Sealed with an oath. The first hit that should kill you, each life, leaves you standing with 25 HP and 3 s of grace.',
-  rampart: 'A walking wall. Stand still to brace: steadier aim, less damage from the front and nothing knocks you down.',
-  cinder: 'Plates over a burning bed. A big hit sets it off, scorching and shoving whatever is close. Fire only does half damage.',
-});
 
 /* ---------- emblems (64x64, the style of AS_BODY in 10-hud) ---------- */
 Object.assign(AS_BADGE, {
