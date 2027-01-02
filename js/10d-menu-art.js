@@ -3481,24 +3481,6 @@
     cv.bb = [x0 / cv.width, y0 / cv.height, x1 / cv.width, y1 / cv.height];
     h.podSil = { art, rgb, cv }; return cv;
   }
-  const podName = id => { const c = typeof CALLIN_BY_ID !== 'undefined' && CALLIN_BY_ID[id]; return String((c && c.name) || (typeof WEAPONS !== 'undefined' && WEAPONS[id] && WEAPONS[id].name) || id).toUpperCase(); };
-  /* corner brackets and a caption round a box, in the category colour */
-  function podFrame(g, x0, y0, bw, bh, rgb, a, cap, sub) {
-    if (a <= 0.01) return;
-    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = (g.globalAlpha || 1) * a; g.strokeStyle = `rgba(${rgb},.85)`; g.lineWidth = 1.1; const L = 10;
-    for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x0 + bw, y0, -1, 1], [x0, y0 + bh, 1, -1], [x0 + bw, y0 + bh, -1, -1]]) { g.beginPath(); g.moveTo(cx, cy + sy * L); g.lineTo(cx, cy); g.lineTo(cx + sx * L, cy); g.stroke(); }
-    if (cap) { // the caption, set once into a sprite (text is slow to draw every frame)
-      const cy = Math.min(BH - 14, y0 + bh + 14), hh = g.canvas.__maPrev;
-      const put = cg => { cg.font = "700 12px 'Barlow Condensed', 'Arial Narrow', sans-serif"; cg.textBaseline = 'alphabetic'; cg.fillStyle = `rgba(${rgb},1)`; cg.fillText(cap, 0, 0);
-        const tw = cg.measureText(cap).width; cg.fillStyle = `rgba(${rgb},.45)`; cg.fillRect(0, 3, Math.max(tw, bw - 4), 0.8);
-        if (sub) { cg.font = "600 8.5px 'Barlow Condensed', 'Arial Narrow', sans-serif"; cg.fillStyle = `rgba(${rgb},.75)`; cg.fillText(sub, 0, 12); } };
-      const F1 = "700 12px 'Barlow Condensed'", F2 = "600 8.5px 'Barlow Condensed'", fs = document.fonts; // bake only once both weights are in
-      let ok = !!(fs && fs.check(F1) && fs.check(F2)); if (fs && !ok && !podFrame.req) { podFrame.req = 1; fs.load(F1).catch(() => {}); fs.load(F2).catch(() => {}); }
-      if (hh && hh.k && ok) podCache(g, hh, 'T' + cap + sub + rgb + bw, x0 + 2, cy, -2, -12, Math.max(300, bw + 4), 16, put);
-      else { g.save(); g.translate(x0 + 2, cy); put(g); g.restore(); }
-    }
-    g.restore();
-  }
   /* a support weapon as a hologram over the open pod: a projector cone, the render building from the bottom, an outline glow and a scan band.
      The gun's own pixel bounds (podSil) place it: bw wide at most, centred on (cx, cy) */
   /* the hologram's outline glow (four offset silhouettes) and the render itself, pre-scaled to their drawn size once */
@@ -3531,7 +3513,6 @@
     { const p = (T * 0.42) % 1, by = gy - 4 + p * (gh + 8), bh = 6; g.globalAlpha = SA * 0.6 * k * Math.sin(p * Math.PI); g.drawImage(sil, bb[0] * sw, (by - y0) / ah * shh, (bb[2] - bb[0]) * sw, bh / ah * shh, gx, by, gw, bh); }
     g.restore();
     if (rv < 1) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(${rgb},.95)`; g.fillRect(gx - 16, cut - 0.7, gw + 32, 1.4); g.translate(cx, cut); g.scale(1, 0.06); spr(g, sprGlow(rgb), 0, 0, gw * 0.6, 0.9); g.restore(); }
-    podFrame(g, gx - 12, gy - 10, gw + 24, gh + 20, rgb, sm((k - 0.6) / 0.4), podName(h.spec.id), 'SUPPORT WEAPON  //  PICK UP FROM THE POD');
   }
   const podLimb = (g, x0, y0, x1, y1, w0, w1, fill) => { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
     g.fillStyle = fill; g.beginPath(); g.moveTo(x0 + nx * w0, y0 + ny * w0); g.lineTo(x1 + nx * w1, y1 + ny * w1); g.lineTo(x1 - nx * w1, y1 - ny * w1); g.lineTo(x0 - nx * w0, y0 - ny * w0); g.closePath(); g.fill(); };
@@ -3919,7 +3900,6 @@
       podMound(g, h, px, GY, s);
       if (open > 0 && open < 1) { g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow(rgb), px, yc - 10 * s, 60 * s, 0.5 * Math.sin(open * Math.PI)); g.restore(); }
       podSteam(g, h, px, GY - 8, age - 0.4, s);
-      const fr = sm((Tk - 0.5) / 0.5) * 0.85, cap = podName(id), fb = GY + 4; // the caption frame runs down to the ground, the caption sits under it
       g.save(); g.globalAlpha = kind === 'weapon' ? 1 : sm((age - 0.55) / 0.45);
       if (kind !== 'weapon' && age > 0.45 && age < 1.4) { g.save(); g.globalCompositeOperation = 'lighter'; spr(g, sprGlow(rgb), px, GY - 40, 120, 0.5 * Math.sin(cl((age - 0.45) / 0.95) * Math.PI)); g.restore(); }
       if (kind === 'weapon') podHolo(g, h, px, 84, T, cl(Tk / 0.8), rgb, yc + 10 * s);
@@ -3927,29 +3907,24 @@
         const ws = 1.15, up = sm(Tk / 0.9), B = [{ x0: w + 20, z: 0.1, v: 46, t0: ti + 0.9, td: HT - 0.8 }, { x0: w + 60, z: 0.5, v: 44, t0: ti + 1.0, td: HT + 0.05 }];
         const fire = Tk > 0 ? podTargets(g, h, T, B, px + 87 * ws, GY - (60 + 15) * ws, '255,210,140', false) : 0;
         podWalker(g, px, GY, ws * (0.85 + 0.15 * up), { up, T, aim: -0.04 + 0.03 * Math.sin(T * 0.9), fire });
-        podFrame(g, px - 56, GY - 178, 180, fb - GY + 178, rgb, fr, cap, 'VEHICLE  //  E TO BOARD  //  CANNON AND ROCKETS');
       } else if (kind === 'rover') {
         const rs = 1.3, dq = sm((Tk - 0.2) / 1.1), rx = px + 150 * dq, roll = (rx - px) / 16, st = Tk - 1.3, pitch = st > 0 ? -Math.sin(st * 9) * Math.exp(-st * 4) * 0.06 : dq > 0 && dq < 0.95 ? 0.02 : 0;
         if (dq > 0 && dq < 1) for (let i = 0; i < 6; i++) { const q = (T * 2.2 + i / 6) % 1; smokePuff(g, rx - 56 - q * 50, GY - 6 - q * 16, 6 + q * 16, 0.4 * (1 - q), podDust(h)); }
         const B = [{ x0: w + 20, z: 0.3, v: 44, t0: ti + 1.4, td: HT + 0.05 }];
         const fire = podTargets(g, h, T, B, rx + (-14 + 37) * rs, GY - 81 * rs, '255,210,140', false);
         podRover(g, rx, GY, rs, { roll, pitch, aim: -0.06 + 0.04 * Math.sin(T * 1.3), T, fire });
-        podFrame(g, rx - 96, GY - 122, 192, fb - GY + 122, rgb, fr, cap, 'VEHICLE  //  E TO DRIVE  //  ROOF GUN');
       } else if (kind === 'jump') {
         const js = 1.55, rise = sm(Tk / 0.8), burst = 0.5 + 0.5 * Math.sin(T * 3.1), cy = GY - 40 - rise * 44 - burst * 5 + Math.sin(T * 1.7) * 1.5;
         podJumpPack(g, px, cy, js, T, rise * (0.55 + 0.45 * burst), rgb);
-        podFrame(g, px - 62, GY - 186, 124, fb - GY + 186, rgb, fr, cap, 'BACKPACK  //  X TO LEAP');
       } else if (kind === 'dog') {
         const ds = 2.3, fly = sm(Tk / 1.1), dx = px - 14 + fly * 6 + Math.sin(T * 0.9) * 5, dy = GY - 28 - fly * 82 + Math.sin(T * 2.3) * 3;
         const B = [{ x0: w + 20, z: 0.25, v: 46, t0: ti + 0.9, td: HT - 0.85 }, { x0: w + 60, z: 0.6, v: 44, t0: ti + 1.0, td: HT + 0.05 }];
         const fire = fly > 0.9 ? podTargets(g, h, T, B, dx + 31 * ds, dy + 6.3 * ds, '255,210,140', false) : 0;
         podDog(g, dx, dy, ds, T, { fire, tilt: 0.05 + 0.03 * Math.sin(T * 1.3), scan: fire > 0 ? null : 0.5 + 0.22 * Math.sin(T * 1.6) }, rgb);
-        podFrame(g, px - 96, GY - 160, 176, fb - GY + 160, rgb, fr, cap, 'BACKPACK  //  GUARDS YOU');
       } else if (kind === 'spack') {
         const ss = 1.85, rise = sm(Tk / 0.8), cy = GY - 28 - rise * 44 + Math.sin(T * 1.6) * 2;
         podSupplyPack(g, px, cy, ss, T, sm((Tk - 0.9) / 0.6), rgb);
         podChips(g, px + 92, GY - 120, T, cl((Tk - 1.2) / 1.2), rgb);
-        podFrame(g, px - 60, GY - 178, 120, fb - GY + 178, rgb, fr, cap, 'BACKPACK  //  X TO RESUPPLY  //  4 USES');
       } else if (kind === 'shield') {
         const ps = 1.8, rise = sm(Tk / 0.8), cy = GY - 30 - rise * 34 + Math.sin(T * 1.6) * 1.5, bk = sm((Tk - 0.7) / 0.6), R = 108, hits = [];
         for (let i = 0; i < 4; i++) { const tt = HT + 0.08 - (2 - i) * 0.95, th = 0.45 + podR(i, 2) * 0.6, hx = px + Math.cos(th) * R, hy = GY - Math.sin(th) * R; if (tt < ti + 2) continue;
@@ -3957,7 +3932,6 @@
         podBug(g, h, w - 30, GY + 6, 1.5, T * 3, -1, '#120c08', 'rgba(170,240,90,.95)');
         podShieldPack(g, px, cy, ps, T, bk, rgb);
         podBubble(g, px, GY, R, bk, T, rgb, hits);
-        podFrame(g, px - R - 4, GY - R - 10, R * 2 + 8, fb - GY + R + 10, rgb, fr * 0.7, cap, 'BACKPACK  //  RECHARGING SHIELD');
       } else if (kind === 'pavise') {
         const vs = 1.5, rise = sm(Tk / 0.7), fk = sm((Tk - 0.5) / 0.5); let flash = 0;
         for (let i = 0; i < 5; i++) { const tt = HT + 0.08 - (3 - i) * 0.7, hy = GY - (50 + podR(i, 5) * 36) * vs, hx = px + 21 * vs; if (tt < ti + 1.9) continue;
@@ -3965,16 +3939,13 @@
             for (let j = 0; j < 7; j++) { const an = Math.PI * 0.55 + podR(j, i) * Math.PI * 0.9, r1 = 4 + hA * 60 * (0.5 + podR(j, i + 3)); g.beginPath(); g.moveTo(hx + Math.cos(an) * r1 * 0.6, hy + Math.sin(an) * r1 * 0.6 + hA * hA * 60); g.lineTo(hx + Math.cos(an) * r1, hy + Math.sin(an) * r1 + hA * hA * 80); g.stroke(); } g.restore(); } }
         podBug(g, h, w - 30, GY + 6, 1.5, T * 3, -1, '#120c08', 'rgba(170,240,90,.95)');
         podPavise(g, px, GY - (1 - rise) * 30, vs, T, fk, rgb, cl(flash));
-        podFrame(g, px - 56, GY - 166, 112, fb - GY + 166, rgb, fr, cap, 'BACKPACK  //  STOPS HITS FROM THE FRONT');
       } else if (kind === 'crate') {
         podCrate(g, px - 8, GY - 2, 1.7, T, sm((Tk - 0.5) / 0.7), rgb);
         podChips(g, px + 4, GY - 132, T, cl((Tk - 1.0) / 1.2), rgb);
-        podFrame(g, px - 82, GY - 150, 176, fb - GY + 150, rgb, fr, cap, 'AMMO  ·  GRENADES  ·  STIMS');
       } else if (kind === 'charge') {
         const arm = cl((Tk - 0.6) / 1.4), cd = 10 - Math.max(0, Tk - 2.1);
         podCharge(g, px, GY - 2, 1.6, T, arm, cd, rgb);
         podCode(g, px, GY - 166, 'LULLDRD', arm, T, rgb);
-        podFrame(g, px - 64, GY - 154, 128, fb - GY + 154, rgb, fr, cap, arm >= 1 ? 'ARMED  //  CLEAR THE BLAST' : 'TYPE THE ARMING CODE');
       }
       g.restore();
       podImpact(g, h, px, GY, age, s, rgb, 41);
