@@ -1,4 +1,4 @@
-/* The training line (06f-training.js) and first-visit menu pointers (#coach, 10g-hints.js). */
+/* The training line (06f-training.js). */
 
 /* ---------- training: one line at the top centre ---------- */
 #tut { position: absolute; left: 50%; top: calc(22px * var(--unit)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(7px * var(--unit)); font-size: calc(17px * var(--unit)); white-space: nowrap; pointer-events: none; }
@@ -15,21 +15,10 @@
 #tut .tut-f u { width: 6px; height: 6px; border-radius: 50%; background: rgba(200,210,220,.35); } #tut .tut-f u.on { background: #ffd23c; } #tut .tut-f u.cur { background: #fff; }
 #tut .tut-f kbd { font-size: .92em; }
 /* only what the step needs: the map and objectives arrive with the last step */
-#hud[data-tut] :is(#strat, #wpn, #mini, #mission, #objectives) { transition: opacity .3s; }
-#hud[data-tut]:not([data-tut="map"]) :is(#mini, #mission, #objectives) { opacity: 0; }
+#hud[data-tut] :is(#strat, #wpn, #mini, #objectives) { transition: opacity .3s; }
+#hud[data-tut]:not([data-tut="map"]) :is(#mini, #objectives) { opacity: 0; }
 #hud[data-tut]:is([data-tut="move"], [data-tut="shoot"], [data-tut="nade"], [data-tut="patch"], [data-tut="melee"]) #strat { opacity: 0; }
-#hud[data-tut="move"] #wpn, #hud[data-tut] :is(#alertLane, #soldierLane) { opacity: 0; } /* nothing else speaks during training */
+#hud[data-tut="move"] #wpn { opacity: 0; } /* nothing else speaks during training */
 
 /* ---------- first-visit pointers in the terminals ---------- */
-#coach { position: fixed; z-index: 30; width: 330px; max-width: calc(100vw - 16px); padding: 13px 15px 14px; background: #131820; border: 1px solid var(--accent-amber); box-shadow: 0 10px 34px rgba(0,0,0,.65); color: var(--text-primary); animation: coachIn .18s ease-out both; }
-#coach > b { display: block; font: 700 17px/1.1 var(--font-head); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-amber); }
-#coach p { margin: 7px 0 12px; font: 500 15px/1.4 var(--font-head); color: #dbe3ec; } #coach p b { color: #fff; }
-#coach div { display: flex; gap: 8px; } #coach .t-btn { height: 34px; padding: 0 13px; }
-#coach::before { content: ''; position: absolute; width: 11px; height: 11px; background: #131820; border: solid var(--accent-amber); border-width: 0 0 1px 1px; }
-#coach.s-right::before { left: -6px; top: 24px; transform: rotate(45deg); }
-#coach.s-below::before { left: 26px; top: -6px; transform: rotate(135deg); }
-#coach.s-above::before { right: 26px; bottom: -6px; transform: rotate(-45deg); }
-#coach.s-inside::before { display: none; }
-#shipTerm .coach-at:not(canvas) { outline: 1px solid var(--accent-amber); outline-offset: 3px; }
-@keyframes coachIn { from { opacity: 0; transform: translateY(6px); } }
-@media (prefers-reduced-motion: reduce) { #coach { animation: none; } #hud[data-tut] * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { #hud[data-tut] * { transition: none !important; } }

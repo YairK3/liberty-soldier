@@ -91,43 +91,11 @@ function attKill() {
 
 /* ---------- HUD: equipped glyphs after the weapon silhouette ---------- */
 
-/* ---------- briefing: customise panel under the primary preview (Loadout tab) ---------- */
-function attRows(b, m) {
-  const sh = d => d.dmg * (d.pellets || 1);
-  const r = [['Range m', b.range / 10, m.range / 10, 1, 1], ['RPM', shotRate(b), shotRate(m), 0, 1], ['Damage', sh(b), sh(m), 0, 1], ['Magazine', b.mag, m.mag, 0, 1], ['Reload', kitReload(primaryId(), b), kitReload(primaryId(), m), 2, -1], ['Recoil', b.recoil, m.recoil, 1, -1], ['Arc °', b.spread * 180 / Math.PI, m.spread * 180 / Math.PI, 2, -1], ['Noise', baseNoise(b), m.noise || baseNoise(m), 0, -1]];
-  return r.map(([n, x, y, dp, good]) => {
-    const dl = Math.round((y - x) * 10 ** dp) / 10 ** dp, c = dl === 0 ? '' : (dl > 0) === (good > 0) ? 'up' : 'dn';
-    return '<div><span>' + n + '</span><b>' + (+y).toFixed(dp) + (n === 'Reload' ? 's' : n === 'Noise' ? 'u' : '') + '</b><em class="' + c + '">' + (dl ? (dl > 0 ? '+' : '') + dl.toFixed(dp) : '') + '</em></div>';
-  }).join('');
-}
-function attPanelHtml(wid, hover) {
-  const rec = wpnRec(wid), lv = wpnLevel(wid), nx = ATT_XP[lv], pv = ATT_XP[lv - 1];
-  const f = nx == null ? 1 : (rec.k - pv) / (nx - pv);
-  const eq = attEquipped(wid), sel = {}; for (const id of eq) sel[ATTACH[id].slot] = id;
-  const pre = Object.assign({}, sel); if (hover) { if (hover[1] === 'none') delete pre[hover[0]]; else pre[hover[0]] = hover[1]; }
-  let h = '<div class="att-h" data-tip="1 proficiency per primary kill · 20 per successful campaign extraction"><span class="set-h">Attachments</span><b>LV ' + lv + '</b><i class="att-xp"><u style="width:' + Math.round(f * 100) + '%"></u></i><small>' + (nx == null ? 'MAX' : rec.k + '/' + nx + ' pts') + '</small></div><div class="att-body"><div class="att-slots">';
-  for (const [s, nm] of ATT_SLOTS) {
-    h += '<div class="att-row"><span>' + nm + '</span>';
-    const ids = ['none'].concat(Object.keys(ATTACH).filter(k => ATTACH[k].slot === s && attFits(wid, k)));
-    for (const id of ids) {
-      const a = ATTACH[id], lk = a && lv < a.lvl, on = id === 'none' ? !sel[s] : sel[s] === id;
-      h += '<button class="att-b' + (on ? ' on' : '') + (lk ? ' locked' : '') + '" data-slot="' + s + '" data-att="' + id + '" data-tip="' + (a ? a.name + ' · ' + a.tip + (lk ? ' · ' + ATT_XP[a.lvl - 1] + ' points' : '') : 'Remove attachment') + '">' + attSvg(id) + '<small>' + (lk ? 'LV ' + a.lvl : a ? a.short : 'NONE') + '</small></button>';
-    }
-    h += '</div>';
-  }
-  const ids = ATT_SLOTS.map(([s]) => pre[s]).filter(Boolean);
-  return h + '</div><div class="att-stats">' + attRows(WEAPONS[wid], attApply(WEAPONS[wid], ids)) + '</div></div>';
-}
-function attBind() {
-  const box = $('attPanel'); if (!box) return;
-  const wid = primaryId();
-  const draw = hv => { box.innerHTML = attPanelHtml(wid, hv); };
-  draw();
-  box.onclick = e => {
-    const b = e.target.closest('[data-att]'); if (!b) return; AU.init();
-    if (b.classList.contains('locked')) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); AU.play('err'); return; }
-    attSet(wid, b.dataset.slot, b.dataset.att); saveGame(); AU.play('equip'); draw([b.dataset.slot, b.dataset.att]); showPrimaryPreview(wid);
-  };
-  box.onmouseover = e => { const b = e.target.closest('[data-att]'); if (!b || b.classList.contains('hov')) return; draw([b.dataset.slot, b.dataset.att]); const nb = box.querySelector('[data-slot="' + b.dataset.slot + '"][data-att="' + b.dataset.att + '"]'); if (nb) nb.classList.add('hov'); };
-  box.onmouseleave = () => draw();
+/* ---------- armory: the parts, one column per slot (10e-weaponry draws the bars and handles the clicks) ---------- */
+function attPanelHtml(wid) {
+  const on = attEquipped(wid);
+  return '<div class="att-cols" id="attPanel">' + ATT_SLOTS.map(([s, name]) => '<div><h3>' + name.toUpperCase() + '</h3>' + Object.keys(ATTACH).filter(k => ATTACH[k].slot === s && attFits(wid, k)).map(k => {
+    const a = ATTACH[k], lk = !attUnlocked(wid, k), fit = on.includes(k), label = a.name.replace(/^\S+ /, '').toUpperCase(); // the plain half of the name
+    return '<button class="att-p' + (fit ? ' on' : '') + (lk ? ' locked' : '') + '" data-att="' + k + '" data-slot="' + s + '" data-nav data-ring="off" aria-pressed="' + fit + '">' + attSvg(k) + '<b>' + label + '</b>' + (lk ? '<em>LV ' + a.lvl + '</em>' : '') + '</button>';
+  }).join('') + '</div>').join('') + '</div>';
 }

@@ -81,9 +81,7 @@ function safeSentryShot(t) {
   return true;
 }
 
-/* G10. Timing uses the exact cooldown subtraction in updatePlayer. The
-   comparison measures direct hits on aware, stationary targets, so fire,
-   chain damage, misses, aim and bullet travel belong in the live range. */
+/* G10. Timing uses the exact cooldown subtraction in updatePlayer. */
 function shotTicks(sec) {
   let n = 0;
   while (sec > 0) { n++; sec -= 1 / 60; }
@@ -98,160 +96,29 @@ function kitReload(id, d) {
   const support = !PRIMARIES.includes(id) && !d.side;
   return d.reload * (support && hasModule('engineering', 3) ? 0.75 : 1) * (armourHas('hands') ? 0.75 : 1);
 }
-function kitTime(id, d, type, rear) {
-  const a = ALIENS[type];
-  const armour = rear && a.rear ? 0 : (a.front ?? a.armor ?? 0);
-  if (d.pen < armour) return 'Block';
-  const hit = d.dmg * (d.pellets || 1) * (d.pen === armour ? 0.5 : 1) * (rear && a.rear ? 1.5 : 1);
-  let hits = Math.ceil(a.hp * DIFFS[1].hp / hit), ticks = 0;
-  if (d.boom) { // darts that go off together (05g Tally): every boom[0]th hit adds boom[1] at penetration 3
-    const blast = d.boom[1] * (3 < armour ? 0 : 3 === armour ? 0.5 : 1) * (rear && a.rear ? 1.5 : 1);
-    for (let i = 1, hp = a.hp * DIFFS[1].hp; i <= hits; i++) if ((hp -= hit + (i % d.boom[0] ? 0 : blast)) <= 0) hits = i;
-  }
-  if (!Number.isFinite(hits) || hits < 1 || hits > 500) return '—';
-  for (let i = 1; i < hits; i++) {
-    const delay = d.burst && i % d.burst === 0 ? d.gap : d.rate;
-    ticks += d.serial ? shotTicks(delay) + 1 + shotTicks(kitReload(id, d)) : Math.max(shotTicks(delay), i % d.mag === 0 ? 1 + shotTicks(kitReload(id, d)) : 0); // serial: the reload waits for the shot to finish (Quietus)
-  }
-  return hits === 1 ? '1 hit' : (ticks / 60).toFixed(2) + ' s';
-}
-const KIT_ROLE = {
-  rifle: 'Flexible at medium range. Pick the marksman for light armour.',
-  smg: 'Mobile while carrying cargo. The rifle reaches farther.',
-  shotgun: 'Incendiary spread in a crowd. Close the gap or use a rifle.',
-  dmr: 'Precise first hit. The SMG has more rounds between reloads.',
-  mg: 'A sustained stream against groups. Heavy to carry and slow to reload.',
-  pistol: 'Quiet fallback. The Magistrate hits harder through armour.',
-  revolver: 'Hard hits and reach. The Steward reloads faster.',
-  mpistol: 'Fast bursts at short range. Choose the Steward for quiet shots.',
-};
-function kitDialog(title, body) {
-  const d = document.createElement('dialog');
-  d.className = 'kit-dialog'; d.setAttribute('aria-labelledby', 'kitHeading');
-  d.innerHTML = '<header><h2 id="kitHeading">' + title + '</h2><form method="dialog"><button>Close</button></form></header>' + body;
-  d.addEventListener('close', () => { d.remove(); clearKeys(); }, { once: true });
-  d.addEventListener('keydown', e => e.stopPropagation());
-  document.body.appendChild(d); d.showModal();
-  return d;
-}
-function compareGear() {
-  const rows = [...PRIMARIES, 'mg', ...SIDEARMS].map(id => {
-    const d = attDef(id);
-    const selected = [primaryId(), sidearmId(), ...SAVE.loadout].includes(id);
-    const name = d.short + (!isUnlocked(id) ? ' · locked' : selected ? ' ✓' : '') +
-      (d.att ? '<small>' + d.att.map(x => ATTACH[x].short).join(' · ') + '</small>' : '');
-    const nums = [d.pellets ? d.pellets + '×' + d.dmg : d.dmg, d.pen, (d.spread * 180 / Math.PI).toFixed(2) + '°',
-      d.recoil.toFixed(2), d.mag, kitReload(id, d).toFixed(2) + ' s', Math.round(d.range / 10) + ' m',
-      kitTime(id, d, 'spitter'), kitTime(id, d, 'spewer'), kitTime(id, d, 'brute', true)];
-    return '<tr' + (selected ? ' class="picked"' : '') + '><th scope="row">' + name + '</th><td>' + nums.join('</td><td>') + '</td></tr>';
-  }).join('');
-  const special = {
-    rocket: 'Splash can hit you. Carry more shots than the Gavel.',
-    flame: 'Burn through armour at close range. Short reach leaves you exposed.',
-    rail: 'Pierces a line. Budget a reload between shots.',
-    gl: 'Clear grouped threats at midrange. Keep away from the blast.',
-    arc: 'Chain through a group. Isolated distant enemies are out of reach.',
-    ccannon: 'No ammo cost. Wait for the charge, then for cooldown.',
-    tube: 'Heavy impact. Each tube is single-use and splash can hit you.',
-    acannon: 'Reload early to avoid the empty-gun delay. Flak can hit you.',
-    beam: 'Sustained hits ramp up damage. Cool off before spending a sink.'
-  };
-  const details = Object.entries(special).map(([id, role]) => {
-    const d = WEAPONS[id], s = weaponStats(d);
-    return '<tr><th scope="row">' + d.short + (!isUnlocked(id) ? ' · locked' : '') + '</th><td>' + s[0][1] +
-      '</td><td>' + s[4][1] + '</td><td>' + s[3][1] + '</td><td>' + s[2][1] + '</td><td>' + role + '</td></tr>';
-  }).join('');
-  kitDialog('Compare equipment', '<p>Fitted stats · Healthy soldier · Normal, mission 1</p>' +
-    '<div class="kit-scroll"><table><thead><tr><th>Weapon</th><th>Hit</th><th>Pen.</th><th>Spread</th><th>Kick</th><th>Mag</th><th>Reload</th><th>Range</th><th>Spitter</th><th>Spewer<br>front</th><th>Brute<br>rear</th></tr></thead><tbody>' +
-    rows + '</tbody></table></div><p>Last three columns show time from first to last hit. Assumes every pellet lands, immediate follow-up bursts and no burn or ambush bonus. Equal penetration deals half damage. Lower penetration bounces.</p>' +
-    '<div class="kit-roles">' + Object.entries(KIT_ROLE).map(([id, role]) => '<div><b>' + WEAPONS[id].short + '</b> ' + role + '</div>').join('') +
-    '</div><details><summary>Specialist weapons · heat, blast and supply</summary><p>Base values before upgrades. Combined blast numbers assume a direct hit. Try these in the range for area and burn effects.</p>' +
-    '<div class="kit-scroll"><table><thead><tr><th>Weapon</th><th>Hit</th><th>Penetration</th><th>Range</th><th>Reserve</th><th>Role</th></tr></thead><tbody>' +
-    details + '</tbody></table></div></details>');
-}
-
-/* Six named presets, applied as a transaction. An imported preset with a
-   missing item never changes the active kit or buys replacement equipment. */
-function currentKit(name) {
-  return { name, loadout: SAVE.loadout.slice(), primary: primaryId(), sidearm: sidearmId(),
-    nade: nadeId(), armour: armourId(), melee: meleeId(), booster: SAVE.booster, att: attEquipped(primaryId()) };
-}
-function kitProblem(k) {
-  if (!k || !k.name || !Array.isArray(k.loadout) || !k.loadout.length) return 'Choose at least one stratagem';
-  if (cleanLoadout(k.loadout).length !== k.loadout.length ||
-      !PRIMARIES.includes(k.primary) || !SIDEARMS.includes(k.sidearm) ||
-      !Object.hasOwn(THROWABLES, k.nade) || !Object.hasOwn(ARMOUR_BY_ID, k.armour) ||
-      !Object.hasOwn(MELEE, k.melee) || !Object.hasOwn(BOOSTERS, k.booster)) return 'Unavailable equipment';
-  if ([...k.loadout, k.primary, k.sidearm, k.nade, k.armour, k.melee].some(id => !isUnlocked(id))) return 'Locked equipment';
-  if (!Array.isArray(k.att) || k.att.some(a => !Object.hasOwn(ATTACH, a) || !attUnlocked(k.primary, a)) ||
-      new Set(k.att.map(a => ATTACH[a].slot)).size !== k.att.length) return 'Unavailable attachment';
-  return '';
-}
-function applyKit(k) {
-  if (kitProblem(k)) return false;
-  for (const field of ['primary', 'sidearm', 'nade', 'armour', 'melee', 'booster']) SAVE[field] = k[field];
-  SAVE.loadout = k.loadout.slice();
-  wpnRec(k.primary).a = Object.fromEntries(k.att.map(a => [ATTACH[a].slot, a]));
-  ATT_CACHE.clear(); buildActive(); saveGame(); return true;
-}
-function presetMenu() {
-  const dlg = kitDialog('Loadout presets', '<p>Save the entire kit, including attachments and stratagems. Use the same name to update a preset.</p>' +
-    '<form id="kitStore"><input maxlength="24" id="kitName" required placeholder="Preset name" aria-label="Preset name"><button>Save current</button></form>' +
-    '<div id="kitNote" role="status"></div><div id="kitList"></div>');
-  const draw = () => {
-    const list = $('kitList'); list.replaceChildren();
-    for (const [i, k] of SAVE.kits.entries()) {
-      const row = document.createElement('div'), reason = kitProblem(k);
-      row.innerHTML = '<button class="kit-use"><b></b><small></small></button><button>Delete</button>';
-      row.querySelector('b').textContent = k.name;
-      row.querySelector('small').textContent = reason || WEAPONS[k.primary].short + ' · ' + k.loadout.map(id => CALLIN_BY_ID[id].name).join(' / ');
-      row.firstChild.disabled = !!reason;
-      row.firstChild.onclick = () => {
-        if (!applyKit(k)) return;
-        dlg.close(); AU.play('equip'); showStart();
-      };
-      row.lastChild.onclick = () => { SAVE.kits.splice(i, 1); saveGame(); $('kitNote').textContent = 'Preset removed'; draw(); };
-      list.appendChild(row);
-    }
-  };
-  $('kitStore').onsubmit = e => {
-    e.preventDefault();
-    const name = $('kitName').value.trim(), k = currentKit(name);
-    const idx = SAVE.kits.findIndex(v => v.name.toLowerCase() === name.toLowerCase());
-    const error = !name ? 'Enter a name' : kitProblem(k) || (idx < 0 && SAVE.kits.length >= 6 ? 'Six presets saved. Delete one first.' : '');
-    if (error) { $('kitNote').textContent = error; return; }
-    SAVE.kits[idx < 0 ? SAVE.kits.length : idx] = k;
-    saveGame(); $('kitNote').textContent = saveFailed ? 'Session only · storage unavailable' : 'Saved ' + name;
-    $('kitName').value = ''; draw();
-  };
-  draw(); $('kitName').focus();
-}
 
 /* G16 / G27. These lanes borrow the combat simulation, without a campaign
    tick. A new world on each reset also discards spent pods and sticky effects. */
-const RANGE_LESSONS = [
-  'Target range', 'Slip past a patrol', 'Silent takedown', 'Stop the call', 'Break contact',
-  'Find the weak point', 'Seal a nest', 'Use a cache', 'Recover samples', 'Terminal code', 'Board the Heron', 'Live group'
-];
-function rangeHint(r) { // key caps and a few words; '' when there is nothing to say
-  const strat = c => '<kbd>Space</kbd>' + (SAVE.acc.sticky ? '' : ' +') + ' <span class="code">' + arrowsHtml(c.code, CM.open ? CM.input : '') + '</span>';
+const RANGE_LESSONS = ['Targets', 'Sneak', 'Takedown', 'Stop the call', 'Escape', 'Weak point', 'Seal a nest', 'Cache', 'Samples', 'Uplink', 'Extraction', 'Live fight'];
+function rangeHint(r) { // the keys and the goal in a few words; '' when the drill shows it by itself
+  const key = k => '[' + controlLabel(k) + ']', code = c => key('Space') + ' ' + c.split('').map(d => ARW[d]).join(' ');
   if (r.trial) {
     const c = CALLIN_BY_ID[r.trial];
-    if (CM.ready === c) return '<kbd>LMB</kbd> Throw';
-    if (!r.deployed) return strat(c);
-    return (c.uses || EMP_DEF[c.pod]?.seat) && !G.player.mech && !G.player.car && !G.player.emp && !G.beacons.length && G.pods.every(q => q.landed) ? '<kbd>E</kbd> Board' : '';
+    if (CM.ready === c) return key('Mouse0') + ' throw';
+    if (!r.deployed) return code(c.code);
+    return (c.uses || EMP_DEF[c.pod]?.seat) && !G.beacons.some(b => b.c === c) && !G.pods.some(p => p.source === c && !p.landed) ? key('KeyE') + ' board' : '';
   }
   switch (r.lane) {
-    case 1: return '<kbd>Alt</kbd> Sneak past';
-    case 2: return '<kbd>Alt</kbd> Sneak up, <kbd>V</kbd> stab';
-    case 3: return r.alerted ? 'Kill the caller' : 'Wait';
-    case 4: return '<kbd>G</kbd> Smoke, then hide';
-    case 5: return 'Shoot its back';
-    case 6: return '<kbd>G</kbd> Blow up the hole';
-    case 7: return '<kbd>E</kbd> Use';
-    case 8: return 'Pick up the samples';
-    case 9: return G.world.terminals[0]?.unlocked ? 'Stay close' : '<kbd>E</kbd> Enter the code';
-    case 10: return G.shuttle ? 'Stand on the ramp' : strat(CALLIN_BY_ID.extract) + ' at the pad';
+    case 1: return key('AltLeft') + ' sneak to the circle';
+    case 2: return key('AltLeft') + ' sneak behind it, ' + key('KeyV') + ' strike';
+    case 3: return r.alerted ? 'Shoot the caller' : 'Wait for the call';
+    case 4: return key('KeyG') + ' smoke, then run left';
+    case 5: return 'Shoot its glowing back';
+    case 6: return key('KeyG') + ' into the hole';
+    case 7: return key('KeyE') + ' at the crate';
+    case 8: return 'Walk over the samples';
+    case 9: return key('KeyE') + ' in the ring, enter the arrows, stay';
+    case 10: return G.shuttle ? 'Stand on the ramp' : 'At the console: ' + code('ULDRU');
   }
   return '';
 }
@@ -260,7 +127,6 @@ function rangeGive(r) {
   if (r.lane !== 0 && r.lane !== 11) return;
   const slot = PRIMARIES.includes(id) ? 0 : SIDEARMS.includes(id) ? 2 : 1;
   const w = makeWeapon(id);
-  if (!r.fitted && !slot) { w.def = WEAPONS[id]; w.ammo = w.def.mag; w.mags = w.def.mags; }
   p.weapons[slot] = w;
   p.cur = slot; p.lastMain = slot === 2 ? 0 : slot; p.fireT = p.reloadT = p.burstN = 0;
 }
@@ -272,20 +138,16 @@ function rangeBox(r) {
   const kit = r.lane === 0 || r.lane === 11;
   const trials = CALLINS.filter(c => !c.bonus && c.kind !== 'extract' && isUnlocked(c.id)).map(c => [c.id, c.name]);
   const guns = Object.keys(WEAPONS).filter(id => isUnlocked(id)).map(id => [id, WEAPONS[id].short]);
-  panel.innerHTML = '<div class="range-options">' +
-    select('rangeLane', 'Drill', RANGE_LESSONS.map((v, i) => [i, i && i <= 10 ? i + ' · ' + v : v]), r.lane) +
-    (kit ? select('rangeGun', 'Practice weapon', guns, r.weapon) +
-      select('rangeCode', 'Practice stratagem', [['','Stratagem'], ...trials], r.trial) +
-      (PRIMARIES.includes(r.weapon) && attEquipped(r.weapon).length ? '<button id="rangeFit">' + (r.fitted ? 'Fitted' : 'Stock') + '</button>' : '') :
-      '<button id="rangeNext">' + (r.lane === 10 ? 'Finish' : 'Skip') + '</button>') +
-    '<button id="rangeReset">Reset</button><button id="rangeExit">Exit</button></div>' +
-    '<div id="rangeHint" role="status"></div>';
+  const icon = (id, label, d) => '<button id="' + id + '" class="ri" aria-label="' + label + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + d + '"/></svg></button>';
+  panel.innerHTML = '<div class="range-options">' + select('rangeLane', 'Drill', RANGE_LESSONS.map((v, i) => [i, v]), r.lane) +
+    (kit ? select('rangeGun', 'Weapon', guns, r.weapon) + select('rangeCode', 'Stratagem', [['', 'Stratagem'], ...trials], r.trial) :
+      '<button id="rangeNext">' + (r.lane === 10 ? 'Done' : 'Next') + '</button>') +
+    icon('rangeReset', 'Reset', 'M15.5 6A7 7 0 1 0 17 10M16 2v4.5h-4.5') + icon('rangeExit', 'Leave', 'M4 4l12 12M16 4L4 16') + '</div><div id="rangeHint" role="status"></div>';
   if (!panel.isConnected) $('hud').appendChild(panel);
   $('rangeLane').onchange = e => startRange(+e.target.value);
   if (kit) {
     $('rangeGun').onchange = e => { r.weapon = e.target.value; r.trial = ''; startRange(r.lane); };
     $('rangeCode').onchange = e => { r.trial = e.target.value; startRange(r.lane); };
-    if ($('rangeFit')) $('rangeFit').onclick = () => { r.fitted = !r.fitted; startRange(r.lane); };
   } else $('rangeNext').onclick = () => r.lane === 10 ? leaveRange() : startRange(r.lane + 1);
   $('rangeReset').onclick = () => startRange(r.lane);
   $('rangeExit').onclick = leaveRange;
@@ -300,9 +162,8 @@ function rangeStatus() {
   r.lastText = s;
   $('rangeHint').innerHTML = promptText(s);
   $('rangeBox').dataset.status = r.win ? 'pass' : r.ended ? 'retry' : '';
-  if ($('rangeNext') && r.win) $('rangeNext').textContent = r.lane === 10 ? 'Finish' : 'Next';
 }
-function rangeEnd(pass, reason) {
+function rangeEnd(pass, reason = '✓') { // a failed drill says why in a word or two
   const r = G.range; if (!r || r.ended) return;
   r.ended = pass ? '✓' : reason; r.win = pass;
   for (const a of G.aliens) { a.rangeDummy = true; a.calling = 0; }
@@ -313,9 +174,9 @@ function startRange(lane) {
   if (!RANGE_LESSONS[lane] || !G.range && G.state !== 'menu') return;
   const prev = G.range;
   const r = G.range = { lane, campaign: prev?.campaign || JSON.parse(JSON.stringify(SAVE)), daily: prev ? prev.daily : G.daily, weapon: prev?.weapon || primaryId(),
-    fitted: prev?.fitted ?? true, trial: prev?.lane === lane ? prev.trial : '', targets: [], nade: lane === 4 ? 'smokecan' : lane === 6 ? 'frag' : null };
+    trial: prev?.lane === lane ? prev.trial : '', targets: [], nade: lane === 4 ? 'smokecan' : lane === 6 ? 'frag' : null };
   G.daily = false;
-  GUIDE.end(); AU.init(); hideScreen(); clearKeys(); HUD.reset();
+  AU.init(); hideScreen(); clearKeys(); HUD.reset();
   const faction = window.__faction;
   try { window.__faction = 'bugs'; startMission(1); } finally { window.__faction = faction; }
   const w = G.world, p = G.player, x = 1800, y = 1800, nest = w.nests[0];
@@ -323,7 +184,7 @@ function startRange(lane) {
   G.intro = null; G.started = true; G.state = 'play'; input.active = true;
   G.aliens.length = G.patrols.length = 0;
   Object.assign(w, { name: 'Proving ground', hour: 12, weather: null, blackbox: null, tower: null,
-    optional: null, props: [], rocks: [], pools: [], maws: [], pois: [], caches: [], samples: [], sites: [], terminals: [], nests: [] });
+    optional: null, sites: [], props: [], rocks: [], pools: [], maws: [], pois: [], caches: [], samples: [], terminals: [], nests: [] });
   for (const cell of w.grid) cell.length = 0;
   envStart(); G.hz = null; G.zoom = 1; SCALE = BASE_SCALE;
   Object.assign(p, { x, y, dropT: 0, ang: 0 });
@@ -412,20 +273,20 @@ function rangeTick(dt) {
       break;
     case 2:
       if (G.takedowns > 0) rangeEnd(true);
-      else if (G.detected || a.hp <= 0) rangeEnd(false, 'Stab it unseen');
+      else if (G.detected || a.hp <= 0) rangeEnd(false, 'Seen');
       break;
     case 3:
       if (!r.alerted && G.time >= 1.8 && a.hp > 0) { r.alerted = true; a.rangeDummy = false; spotted(a); }
       if (G.interruptions) rangeEnd(true);
-      else if (G.calls.used) rangeEnd(false, 'Too slow');
+      else if (G.calls.used) rangeEnd(false, 'Too late');
       else if (a.hp <= 0 && !G.calls.caller) rangeEnd(false, 'Too early');
       break;
     case 4:
-      if (a.hp <= 0) rangeEnd(false, 'Hide, don’t kill');
+      if (a.hp <= 0) rangeEnd(false, 'Don’t kill it');
       else if (!a.aggro) rangeEnd(true); break;
     case 5:
       if (r.weak) rangeEnd(true);
-      else if (a.hp <= 0) rangeEnd(false, 'Shoot its back'); break;
+      else if (a.hp <= 0) rangeEnd(false, 'Not in the back'); break;
     case 6:
       if (w.nests[0].dead) rangeEnd(true);
       else if (!p.nades && !G.nades.length) rangeEnd(false, 'Missed'); break;
@@ -460,6 +321,6 @@ function leaveRange() {
 }
 function drawRange(r) { if (r.mark && !r.ended) groundGlow(r.mark.x, r.mark.y, 30, '255,223,105', 0.16); } // where this drill wants you
 OPS_ACTIONS.push(
-  { id: 'range', title: 'Training range', caption: () => 'Try unlocked equipment on targets or a live group.', icon: 'range', run: () => startRange(0) },
-  { id: 'lessons', title: 'Field drills', caption: () => 'Ten short drills from stealth to boarding. Skip or retry any step.', icon: 'lessons', run: () => startRange(1) }
+  { id: 'range', title: 'Training range', icon: 'range', run: () => startRange(0) },
+  { id: 'lessons', title: 'Field drills', icon: 'lessons', run: () => startRange(1) }
 );

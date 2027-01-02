@@ -14,7 +14,7 @@ async function view(query, on) {
   await page.goto(fx.url + query); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
   const r = await page.evaluate(async on => {
     const out = {}, files = w => PAINT_SETS.find(s => s.name === 'tithebases25').files('ash', w).length;
-    SAVE.difficulty = 1; SAVE.diffSet = true; G.wantTut = false; SAVE.tutDone = true; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
+    SAVE.difficulty = 1; SAVE.diffSet = true; G.wantTut = false; SAVE.tutDone = true; document.getElementById('diffPick')?.remove(); hideScreen(); HUD.reset();
     startMission(5); out.swarm = files(G.world); out.off5 = tb25On(); startMission(7); out.seven = files(G.world); out.swarm7 = G.world.faction !== MACH_ID && !!G.world.sabotage;
     startMission(8); out.tithe = files(G.world); const w = G.world, p = G.player; await paintLoadAll(paintBiomeOf(w), null, 60000);
     out.grid = files(Object.assign(Object.create(w), { sabotage: {} })); out.ready = tb25On();

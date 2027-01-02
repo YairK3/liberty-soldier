@@ -59,7 +59,7 @@ try {
         hurtPlayer(10, false, 0, 0); q.hurts = p.hp < 100;
         B.awake = false; coloWake(B); q.once = !SHOW.k; // a second time in the same mission
         // phase: a shove, a short slow motion, no cinematic, and the soldier can be hurt
-        run(3); bossPhase(B, 2); q.phase = !SHOW.k && SHOW.rings.length > 1 && showScale() < 0.6 && !bossShowSafe(); run(3); q.phaseEnd = isCalm(); bossPhase(B, 3); run(3);
+        run(3); bossPhase(B, 2); q.phase = !SHOW.k && showScale() < 0.6 && !bossShowSafe(); run(3); q.phaseEnd = isCalm(); bossPhase(B, 3); run(3);
         B.stagCd = 0; B.phaseT = 0; q.stag = bossStagger(B, 2, 'Test') && showScale() < 0.6; run(1); q.stagEnd = isCalm(); run(3);
         // death
         const best = SAVE.bossBest; for (const k in best) delete best[k]; let white = 0, foes = p.hp; coloDown(B, 1, 0); q.downK = SHOW.k; n = 0;
@@ -102,7 +102,7 @@ try {
       ok(q.moved > 150 && q.onB > 1.5 && q.up, N + 'the camera goes to the boss, above ground (' + q.moved.toFixed(0) + ' px, on it for ' + q.onB.toFixed(1) + ' s)');
       ok(q.hp && q.grace && q.graceEnd && q.hurts, N + 'the soldier is safe during it and a second after, not longer');
       ok(q.calm && q.back < 0.45, N + 'then time, zoom and camera are his again (' + q.back.toFixed(2) + ' ' + q.why + ')'); ok(q.once, N + 'it plays once a mission');
-      ok(q.phase && q.phaseEnd, N + 'phase changes: shock rings, slow motion, no cinematic'); ok(q.stag && q.stagEnd, N + 'stagger');
+      ok(q.phase && q.phaseEnd, N + 'phase changes: slow motion, no cinematic'); ok(q.stag && q.stagEnd, N + 'stagger');
       ok(q.downK === 'down' && q.down > 3.4 && q.down < 7.5 && q.white > 1.4 && q.alive && q.downCalm, N + 'death: ' + q.down.toFixed(1) + ' s, white at ' + q.white.toFixed(1) + ' s, best ' + q.best); ok(!q.said, N + 'not a word in the feed ' + q.said);
       ok(q.early && q.esc && q.skip && q.click, N + 'Esc or Space skips it without pausing or opening the menu; walking and shooting do not'); ok(!q.two.length, N + 'two giants at once ' + q.two.join('; ')); ok(q.still, N + 'with camera kick off the camera stays on the soldier'); ok(!q.cut.length, N + 'dying, winning, quitting, restarting or pausing in the middle leaves nothing stuck ' + q.cut.join('; '));
       ok(q.steps && q.noSlow, N + 'ends when only the simulation is stepped; no slow motion with hitstop off'); }

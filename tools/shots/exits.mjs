@@ -8,7 +8,7 @@ const g = await game({ freeze: true, viewport: { width: W, height: Math.round(W 
 const page = await g.open('?webgl' + (A.view ? '&view=' + A.view : ''));
 for (const id of (A.ids || 'burn,flak,laststand,wounded,drill').split(',')) {
   const info = await page.evaluate(async ([id, L, sec]) => {
-    Math.random = mulberry32(47); SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; SAVE.difficulty = 1; SAVE.tutDone = SAVE.diffSet = true; G.wantTut = false; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
+    Math.random = mulberry32(47); SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; SAVE.difficulty = 1; SAVE.tutDone = SAVE.diffSet = true; G.wantTut = false; document.getElementById('diffPick')?.remove(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
     if (id !== 'drill') CAMP_PLAN[L - 1].exit = id; SAVE.level = L; startMission(L); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true; EV.slots = 0;
     const p = G.player, w = G.world, D = w.drill; p.dropT = p.climbT = p.reinforce = 0; await paintLoadAll(paintBiomeOf(w), null, 90000); GT.w = null;
     let look = w.extract; const at = (x, y) => { p.x = x; p.y = y; p.h25x = null; pushOut(p, p.r, 4); };

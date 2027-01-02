@@ -23,7 +23,7 @@
      kill(w, a)                 an enemy died
      jam(w, p)                  why call-ins are down for the soldier now (a short sentence), or nothing
      busy(w)                    true during an active defence of yours: no surprise event starts or runs down its clock (06g-events)
-     cards(w, card, pips), short(w), stat(w), brief(w, objRow), icon(cls, text)   HUD cards, map header, pause tile [label, value], briefing tile, OBJ_ICON key
+     cards(w, card), stat(w), icon(cls, text)   steps of the order, [label, value] for alerts, OBJ_ICON key
      points(w, out)             map marks: out.push([x, y, colour, name, priority 1-3, tag]); 2 and up = part of the main objective, unless the tag is 'opt' or 'event'
      next(w, p)                 'main': the one place to go now: navStep(kind, icon, [places that would do]) (09c-markers), or null for nowhere
      mini(w, c, k, pulse), tactical(w, c, ox, oy, k, pulse)   extra drawing on the two maps, no words
@@ -74,23 +74,23 @@ function mxRoom(w) { let n = 0; for (const m of MX.all) if (m.room && m.on(w)) n
 function mxIcon(cls, text) { for (const m of MX.all) if (m.icon && m.on(G.world)) { const k = m.icon(cls, text); if (k) return k; } return null; }
 
 /* ---------- the twelve missions ---------- */
-/* title = the name on the briefing; hook = one line on what makes it different; main / opt = objective ids; nests = how many must be
+/* title = the mission's name; main / opt = objective ids; nests = how many must be
    destroyed (99 = all, 0 = none, they are optional); exit = extraction id (MX kind 'exit'; 'heron' = the plain one);
    pace = pacing profile (06g-pacing); events = ids the event director may pick, in order of taste (06g-events).
    An id with no module yet falls back to the old rotation, so a plan line can land before its objective does. */
 const CAMP_PLAN = [
-  { title: 'First Signal', hook: 'Wake three uplinks and get out alive', main: 'uplink', opt: 'blackbox', nests: 99, exit: 'heron', pace: 'calm' },
-  { title: 'Night Lifters', hook: 'Walk twenty colonists out under meteor fire', main: 'evac', opt: 'bounty', nests: 2, exit: 'waveoff', pace: 'hunted' },
-  { title: 'Cold Heart', hook: 'Put a charge on the brood heart and run', main: 'demo', opt: 'choir', nests: 3, exit: 'burn', pace: 'swarm' },
-  { title: 'The Long Haul', hook: 'Bring a crawling hauler across the map', main: 'convoy', opt: 'triangle', nests: 2, exit: 'flak', pace: 'ambush' },
-  { title: 'The Cantor', hook: 'Track a giant by its song and kill it', main: 'alpha', opt: 'hoard', nests: 3, exit: 'wounded', pace: 'hunt' },
-  { title: 'Black Ledger', hook: 'Rob the Tithe, then outrun everything it owns', main: 'heist', opt: 'depot', nests: 0, exit: 'heron', pace: 'stealth' },
-  { title: 'Dead Circuit', hook: 'Cut the grid unseen, or hold the hub loud', main: 'sabotage', opt: 'bounty', nests: 2, exit: 'waveoff', pace: 'stealth' },
-  { title: 'The Old Voice', hook: 'Carry three Warden cores through a war', main: 'cells', opt: 'captives', nests: 2, exit: 'flak', pace: 'swarm' },
-  { title: 'Deep Bore', hook: 'Keep a drill alive all the way down', main: 'drill', opt: 'triangle', nests: 2, exit: 'laststand', pace: 'siege' },
-  { title: 'Sky Hammer', hook: 'Take a cannon and shoot a ship out of the sky', main: 'skygun', opt: 'depot', nests: 2, exit: 'wounded', pace: 'war' },
-  { title: 'Diapason', hook: 'Kill what sings under the ground', main: 'boss', opt: null, nests: 0, exit: 'burn', pace: 'boss' },
-  { title: 'Escheat', hook: 'Bring down the walking foundry', main: 'boss', opt: null, nests: 0, exit: 'heron', pace: 'boss' },
+  { title: 'First Signal', main: 'uplink', opt: 'blackbox', nests: 99, exit: 'heron', pace: 'calm' },
+  { title: 'Night Lifters', main: 'evac', opt: 'bounty', nests: 2, exit: 'waveoff', pace: 'hunted' },
+  { title: 'Cold Heart', main: 'demo', opt: 'choir', nests: 3, exit: 'burn', pace: 'swarm' },
+  { title: 'The Long Haul', main: 'convoy', opt: 'triangle', nests: 2, exit: 'flak', pace: 'ambush' },
+  { title: 'The Cantor', main: 'alpha', opt: 'hoard', nests: 3, exit: 'wounded', pace: 'hunt' },
+  { title: 'Black Ledger', main: 'heist', opt: 'depot', nests: 0, exit: 'heron', pace: 'stealth' },
+  { title: 'Dead Circuit', main: 'sabotage', opt: 'bounty', nests: 2, exit: 'waveoff', pace: 'stealth' },
+  { title: 'The Old Voice', main: 'cells', opt: 'captives', nests: 2, exit: 'flak', pace: 'swarm' },
+  { title: 'Deep Bore', main: 'drill', opt: 'triangle', nests: 2, exit: 'laststand', pace: 'siege' },
+  { title: 'Sky Hammer', main: 'skygun', opt: 'depot', nests: 2, exit: 'wounded', pace: 'war' },
+  { title: 'Diapason', main: 'boss', opt: null, nests: 0, exit: 'burn', pace: 'boss' },
+  { title: 'Escheat', main: 'boss', opt: null, nests: 0, exit: 'heron', pace: 'boss' },
 ];
 const NEW_MAINS = { bugs: ['drill', 'convoy'], tithe: ['convoy', 'heist', 'skygun'], coda: [] };
 /* the plan line of a level: sector 1 follows it exactly; later sectors keep the old rotation (with the newer objectives mixed in)
@@ -111,70 +111,3 @@ function planMain(level) {
   const id = pick(level); return level % 7 && id !== pick(level - 1) ? id : null;
 }
 /* the plan's own words for a mission, only in the first sector (later ones have no names) */
-function planName(level) { return !G.daily && !G.elite && !G.arcade && CAMP_PLAN[level - 1] || null; }
-function planTitleHtml() { const q = planName(G.level); return q ? '<div class="br-title"><b>' + q.title + '</b><span>' + q.hook + '</span></div>' : ''; }
-/* how many nests still have to go before extraction opens */
-function nestNeed(w) { return w.nestFree ? 0 : Math.min(w.nests.length, w.nestNeed == null ? 99 : w.nestNeed); }
-function nestsToGo() { const w = G.world; return Math.max(0, nestNeed(w) - (w.nests.length - nestsLeft())); }
-
-/* ---------- sieges: enemies that go for a thing instead of the soldier ----------
-   target T = { x, y, r, hp, max, dead, hurt(dmg, a) }. siegeSend(T, enemies) or siegePull(T, R, n) hand it attackers. They turn on the
-   soldier when he gets in their face and go back to T when he leaves. Flyers and tunnellers never siege. */
-const SIEGE = { x: 0, y: 0, s: 0 };
-function siegeSend(T, list) { let n = 0; for (const a of list) if (a && a.hp > 0 && !a.d.fly && !a.d.under && !a.d.sp && !a.colo && !a.alpha && !a.tut && !a.big) { a.siege = T; a.rally = a.prey = null; n++; } return n; }
-function siegePull(T, R, max) { // idle, rallied and hunting enemies within R of T, nearest first, until `max` are on it
-  let on = 0; const free = [];
-  for (const a of G.aliens) {
-    if (a.hp <= 0 || a.emerge > 0) continue;
-    if (a.siege === T) { on++; continue; }
-    if (a.siege || a.prey || a.lure || a.calling > 0 || (a.state | 0) || (!a.aggro && !a.rally)) continue;
-    const d = d2(a.x, a.y, T.x, T.y); if (d < R * R && d < d2(a.x, a.y, G.player.x, G.player.y)) free.push([d, a]);
-  }
-  free.sort((p, q) => p[0] - q[0]);
-  return on + siegeSend(T, free.slice(0, Math.max(0, max - on)).map(q => q[1]));
-}
-const siegeRange = a => ({ spitter: 300, bailiff: 300, spewer: 420, levy: 440, assessor: 260 })[a.type] || 0;
-/* from updateAliens: writes SIEGE and returns true while the unit is busy with its target */
-function siegeMove(a, dt) {
-  const T = a.siege, p = G.player;
-  if (!T || T.dead || T.hp <= 0 || G.result != null) { a.siege = null; return false; }
-  a.siegeRest = Math.max(0, (a.siegeRest || 0) - dt);
-  if (a.siegeRest > 0) return false;
-  if (!p.dead && p.dropT <= 0 && d2(a.x, a.y, p.x, p.y) < (a.r + 85) ** 2) { a.siegeRest = 3; a.aggro = true; return false; }
-  const dx = T.x - a.x, dy = T.y - a.y, d = Math.hypot(dx, dy) || 1, keep = siegeRange(a), heavy = tdHeavy(a);
-  a.state = 0;
-  if (heavy) heavyTurn(a, dx, dy, dt, HEAVY_TURN * 1.5); else a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 8);
-  SIEGE.x = dx / d; SIEGE.y = dy / d; SIEGE.s = a.d.speed * G.diff.speed;
-  if (keep && d < keep + T.r && lineOfSight(a.x, a.y, T.x, T.y)) {
-    SIEGE.s = 0;
-    if (a.atkT <= 0) {
-      a.atkT = Math.max(1.4, a.d.atk) * rand(0.85, 1.15);
-      const an = Math.atan2(dy, dx), mach = a.d.mach;
-      fireBullet(a.x + Math.cos(an) * a.r * 1.3, a.y + Math.sin(an) * a.r * 1.3, an, mach ? 560 : 380, a.d.dmg, 1, 1.8, null, mach ? BOLT_COL : '#c8ff3a');
-      AU.play(mach ? 'bolt' : 'acid', 0, a.x, a.y);
-    }
-  } else if (!keep && d < a.r + T.r + 8) {
-    SIEGE.s = 0;
-    if (a.atkT <= 0) { a.atkT = a.d.atk; T.hurt(a.d.dmg * G.diff.dmg, a); burst(a.x + dx / d * a.r, a.y + dy / d * a.r, 4, '#ffb060', 70, 0.3, 2); }
-  }
-  return true;
-}
-/* an enemy round that flies into a siege target hurts it (updateBullets) */
-function siegeBullet(b) {
-  for (const T of MX.siege) if (!T.dead && T.hp > 0 && d2(b.x, b.y, T.x, T.y) < T.r * T.r) { T.hurt(b.dmg, null); burst(b.x, b.y, 5, '#ffb060', 80, 0.3, 2); return true; }
-  return false;
-}
-
-/* ---------- runtime glue (called from the shared files) ---------- */
-function mxStart(w) {
-  MX.siege.length = 0; // a module pushes its siege target here in start()
-  mxRun('start', w);
-}
-function mxUpdate(w, dt, alive) {
-  mxRun('update', w, dt, alive);
-  for (const q of mxSolid(w)) if (d2(q[0], q[1], G.player.x, G.player.y) < 1400 * 1400) solidRing(q[0], q[1], q[2]);
-}
-function mxNear(o, p, r) { return d2(o.x, o.y, p.x, p.y) < r * r; }
-/* the arrow-code panel for any object: give it .code, .head and .unlocked first */
-function mxCode(n) { let s = ''; for (let i = 0; i < n; i++) s += 'UDLR'[(Math.random() * 4) | 0]; return s; }
-function mxPanel(t) { G.termPanel = { t, input: '', err: 0 }; AU.play('beep', 0); return true; }

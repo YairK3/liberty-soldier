@@ -46,7 +46,7 @@ for (const name of opt('scenes', 'ashblasts,ashswarm,tithe').split(',')) {
   await page.evaluate(async ({ sc, glass }) => {
     Math.random = mulberry32(47); SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0;
     SAVE.difficulty = 1; SAVE.mods = []; G.wantTut = false; SAVE.tutDone = true; SAVE.diffSet = true; document.getElementById('diffPick')?.remove();
-    window.__faction = sc.faction || 'bugs'; window.__colossus = 'off'; GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
+    window.__faction = sc.faction || 'bugs'; window.__colossus = 'off'; hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
     startMission(sc.level); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
     const p = G.player, w = G.world; p.dropT = 0; p.climbT = 0; p.reinforce = 0; p.hp = 1e9; w.hour = sc.hour; w.tod = todAt(sc.hour); w.weather = null; G.hz = null; envStart(); WX.dens = 0; G.clock = 0;
     await paintLoadAll(paintBiomeOf(w), null, 180000);

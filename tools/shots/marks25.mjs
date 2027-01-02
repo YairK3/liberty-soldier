@@ -11,7 +11,7 @@ for (const lv of opt('levels', '5').split(',').map(Number)) {
     await fx.page.close(); const page = await fx.open('?dev&webgl&view=25d'), errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.text().slice(0, 200)); });
     if (pre) await page.addScriptTag({ content: readFileSync(pre, 'utf8') });
     const list = await page.evaluate(async ({ lv, hour }) => {
-      SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; GUIDE.end(); hideScreen(); document.getElementById('diffPick')?.remove(); $('hud').classList.remove('hidden');
+      SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; hideScreen(); document.getElementById('diffPick')?.remove(); $('hud').classList.remove('hidden');
       startMission(lv); G.started = true; buildActive(); G.state = 'play'; G.tut = null; const w = G.world, p = G.player; if (hour) { w.hour = +hour; }
       const t0 = performance.now(); while (art25Waiting(w, 0.05) && performance.now() - t0 < 60000) await new Promise(r => setTimeout(r, 100));
       await paintLoadAll(paintBiomeOf(w), null, 60000); G.intro = null; p.dropT = 0; p.climbT = 0; $('hud').style.visibility = 'hidden'; G.patrols = []; return marks25List();

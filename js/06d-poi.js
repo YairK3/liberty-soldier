@@ -6,7 +6,7 @@
               Fully loaded, it grants the Battery Salvo stratagem (bonus, SALVO): throw the beacon and the gun itself turns and
               shells the spot.
    'mast'     Radar tower: on every map, placed first RADAR_NEAR from the landing zone and known from the drop (map glyph with a pulse,
-              mark via objPoints kind 'radar', briefing tile radarBrief). E starts it, then stay within MAST_HOLD
+              mark via objPoints kind 'radar'). E starts it, then stay within MAST_HOLD
               while it spins up (bugs come). Online: every bug shows on the maps for RADAR_SWEEP s (G.radarT), and every site, cache and
               sample shows on the maps (G.poiScan), and it decodes the strongbox lock.
    'vault'    Warden strongbox: sealed. A blast (grenade, strike) breaks the door, or type its code at the door once a mast is
@@ -41,7 +41,6 @@ function poiIcons() {
     OBJ_ICON.poiwreck = '<path d="M6 30l26-18 10 6-8 14-20 8z"/><path class="h" d="M30 6l4 6-4 2zM12 40l-6 4 2-8z"/>';
   }
 }
-const POI_ICON_KEY = { battery: 'poibat', mast: 'poimast', vault: 'poivault', wreck: 'poiwreck' };
 function poiIconKey(text) { const t = text.toUpperCase(), k = siteIconKey(t); if (k) return k; return /BATTERY|SHELL/.test(t) ? 'poibat' : /MAST|RADAR/.test(t) ? 'poimast' : /STRONGBOX/.test(t) ? 'poivault' : 'poiwreck'; }
 
 /* ---------- generation (end of genWorld, own RNG) ---------- */
@@ -93,7 +92,6 @@ function poiStart(w) {
     if (q.k === 'wreck') { q.on = false; q.prog = 0; }
   }
 }
-function poiLeft(w) { return (w.pois || []).filter(q => !q.done).length; }
 function poiFind(q, near) {
   if (q.found) return; q.found = true;
   if (near) AU.play('sitefound');
@@ -230,8 +228,6 @@ function poiCard(card) {
   }
   return h;
 }
-/* briefing tile: the radar tower is on every map, close to the drop */
-function radarBrief(objRow) { poiIcons(); return objRow('b opt', 'poimast', 'Radar tower', 'E + hold ' + MAST_T + ' s to reveal sites, samples and enemies (' + RADAR_SWEEP + ' s)', 'Optional'); }
 function poiRows() { const P = G.world && G.world.pois; return P && P.length ? [['Sites cleared', G.poiDone || 0, '']] : []; }
 
 

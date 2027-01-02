@@ -20,7 +20,7 @@ for (const name of only) {
     Math.random = mulberry32(47); const S = 1 / 60, [what, state] = name.split('-');
     SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0;
     SAVE.difficulty = 1; SAVE.tutDone = SAVE.diffSet = true; G.wantTut = false; document.getElementById('diffPick')?.remove();
-    GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
+    hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
     let level = 5; if (biome !== 'ash') for (level = 3; level < 40; level += 2) if (paintBiomeOf(genWorld(level)) === biome) break;
     startMission(level); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
     const p = G.player, w = G.world; p.dropT = p.climbT = 0; p.reinforce = 0; w.hour = hour; w.tod = todAt(hour); w.weather = null; G.hz = null; envStart();

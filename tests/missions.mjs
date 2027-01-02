@@ -12,7 +12,7 @@ try {
     console.log('Paths',faction||'natural',r.checks,r.types); assert.deepEqual(r.bad,[]);
   }
   await page.evaluate(()=>{
-    GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden');
+    hideScreen(); $('hud').classList.remove('hidden');
     SAVE.graphics=graphicsPreset('Low');applyGraphics();SAVE.difficulty=1; SAVE.mods=[]; SAVE.sound=false; G.daily=false; G.wantTut=false;
     window.loadMap=(level,faction=null,clear=true)=>{
       Math.random=mulberry32(level*71+73);

@@ -11,7 +11,7 @@ const d25 = args.includes('--d25'), whistle = !args.includes('--no-whistle'), qu
 const g = await game({ freeze: true, init: d25 ? () => { window.__25d = true; } : undefined });
 try {
   await g.page.evaluate(() => {
-    GUIDE.end(); hideScreen(); SAVE.sound = false; SAVE.graphics = graphicsPreset('Low'); applyGraphics();
+    hideScreen(); SAVE.sound = false; SAVE.graphics = graphicsPreset('Low'); applyGraphics();
     window.updateHUD = () => {}; window.buildMinimapBase = () => {};
     const SK = { decent: { err: 0.045, react: 0.25, hurt: 0.35, guard: true, call: true, keep: 26 }, mediocre: { err: 0.1, react: 0.5, hurt: 0.55, guard: false, call: false, keep: 13 } };
     const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;

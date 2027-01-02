@@ -1,5 +1,5 @@
 /* ===================== the Coda: a third enemy faction (glass-shelled psions) =====================
-   Lore (02b-story CODA_INTEL): the Chorus was a distress call, and the Coda are what answered it. Glass-shelled minds from deeper
+   Lore: the Chorus was a distress call, and the Coda are what answered it. Glass-shelled minds from deeper
    space that sing in light; they came to end the song, and everyone listening to it.
    Same pipeline as the Tithe (04f-machines): units are ALIENS entries flagged `coda` (grid, damageAlien, armour, kills, stratagems,
    sentries, the walker all work) with their own AI in updateCoda(). Nests become spires (n.spire: the nest's holes are its prongs),
@@ -535,5 +535,3 @@ function codaLights(L, E, vis) {
   for (const d of G.codaRifts) { const o = riftOpen(d); L(d.x, d.y, 200 * o, '190,120,255', 0.7 * o); E(d.x, d.y, 50 * o, '220,170,255', 0.8 * o); }
   for (const b of BULLETS) if (b.on && b.from === 1 && isOrb(b) && vis(b.x, b.y, 60)) { L(b.x, b.y, 90, '230,140,255', 0.6); E(b.x, b.y, 20, '240,170,255', 1); }
 }
-/* the briefing intel line on Coda missions (CODA_INTEL in 02b-story) */
-function codaIntel(level) { return storyPick(CODA_INTEL, level - 1); }

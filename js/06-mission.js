@@ -191,7 +191,6 @@ function nestsLeft() { return G.world.nests.filter(n => !n.dead).length; }
 function checkObjectives() {
   if (G.range || G.tut) return;
   if (G.phase !== 'obj') return;
-  frontCheck();
   // Count completed sites only, never partial progress or repeat checks.
   if (!G.detected && !G.tut) {
     const w = G.world;
@@ -456,7 +455,6 @@ function endMission() {
   awardsAfterMission(win); // 10g: commendations and personal bests → G.awards
   opAfterMission(win); // 06e: operation progress and its end bonus (after the war map, which may move SAVE.level)
   saveGame();
-  if (!G.daily && !G.range && !G.arcade) communityRecord(win ? 'win' : 'lose');
   AU.play(win ? 'victory' : 'lose');
   showResult(win);
 }

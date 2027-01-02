@@ -14,7 +14,7 @@
      s.shut          landed, ramp up: no boarding yet (wounded)
      s.hurt          0..2 burning engines
    Waves: EX.plan = [{ t, push, mul, dirs }]: sent when G.extractT falls to t. EX.tell puts the arrows on the maps.
-   Hooks in shared files: startExtraction (05), exTick from updateMission and updateHeron (06), exCards (the current step as an order) / exBrief (10-hud),
+   Hooks in shared files: startExtraction (05), exTick from updateMission and updateHeron (06), exCards (the current step as an order, 10-hud),
    exSafe (12-combat landing), w.pads (ground shadows in 07-art, 07o-terrain25). Death: nothing here is lost while you are in the pod. */
 const EX = { id: 'heron', plan: [], tell: [], patch: [] };
 const EX_LEAD = 6, EX_YEL = '#ffd23c';
@@ -152,11 +152,9 @@ function exCards(card) {
   if (T >= 0) return card('y act', exDist(G.player, G.world.extract) > EX_FAR ? 'GET TO THE PAD' : 'HOLD THE PAD', fmtTime(T + 0.99), '', 1 - T / (G.extractMax || 60));
   return s ? '' : card('y', 'CALL THE HERON', '');
 }
-function exBrief(objRow) { const X = EXITS[G.world.exit] || EXITS.heron; return objRow('y', 'extract', X.name, X.tip); }
 
 /* ---------- the plain one ---------- */
 EXITS.heron = {
-  name: 'Extract', tip: 'Call the Heron at the pad and hold for 60 s. The minimap shows where each wave comes from',
   call() {
     const T = 60 - (hasBooster('pilot') ? 15 : 0);
     exPlan(T, [[35, 2, 1, 1], [10, 3, 1, 2]]);
@@ -167,7 +165,6 @@ EXITS.heron = {
 
 /* ---------- wave-off: a second pad ---------- */
 EXITS.waveoff = {
-  name: 'Extract: two pads', tip: 'The first pad may get too hot to land on. Be ready to run for the second one',
   gen(w, level, c) {
     const A = w.extract, far = q => exDist(q, w.start) > 500 && w.nests.every(n => exDist(q, n) > (n.creepR || 250) + 190) && w.terminals.concat(w.pois || [], [w.gen, w.den, w.camp, w.evac, w.evac && w.evac.pad, w.heart, w.tower, w.clutch, w.post, w.roost], mxKeep(w).map(k => ({ x: k[0], y: k[1] }))).every(k => !k || exDist(q, k) > 330);
     let q = null;
@@ -216,7 +213,6 @@ function h25OrFree(x, y) { return missionSpot(G.world, x, y, 30); }
 
 /* ---------- flak over the pad ---------- */
 EXITS.flak = {
-  name: 'Extract under flak', tip: 'Flak covers the pad. Blow it up (grenades, strikes or a charge with E), before or after you call',
   gen(w, level, c) {
     const e = w.extract, out = [];
     for (let k = 0; k < 1600 && out.length < 2; k++) {
@@ -259,7 +255,6 @@ function exGuard(q) { // a few defenders walk up to each flak site from out of s
 
 /* ---------- last stand ---------- */
 EXITS.laststand = {
-  name: 'Extract: last stand', tip: 'The Heron is 2:30 out. Guns, walls and supplies drop first, then three big waves',
   late: true,
   call() {
     const k = exPilot(), e = G.world.extract, T = Math.round(150 * k);
@@ -284,7 +279,6 @@ EXITS.laststand = {
 const EXB = { end: 235, v0: 70, v1: 290, gap: 330, k: 0.6, warn: 5, back: 600 };
 const exDepth = (x, y) => { const e = G.world.extract; return (x - e.x) * EX.u.x + (y - e.y) * EX.u.y; }; // distance from the pad on the side you come from
 EXITS.burn = {
-  name: 'Extract ahead of the fire', tip: 'Once the job is done the destroyer burns the zone behind you. Keep ahead of the red line on the map; the Heron comes by itself',
   begin() {
     if (G.departed) { EX.id = 'heron'; return; }
     const w = G.world, e = w.extract, p = G.player, far = exDist(p, e) > 450, tx = far ? p.x : w.W / 2, ty = far ? p.y : w.H / 2, l = Math.hypot(tx - e.x, ty - e.y) || 1;
@@ -339,7 +333,6 @@ function exBurn(dt, alive, gap, p) {
 /* ---------- a damaged Heron ---------- */
 const EX_FIX = 8; // seconds of holding E per engine
 EXITS.wounded = {
-  name: 'Extract: damaged Heron', tip: 'It lands early with two engines hit. Hold E at each engine while enemies go for the hull',
   call() {
     const e = G.world.extract; EX.patch = [{ x: e.x - 32, y: e.y - 88, dx: -32, dy: -62, f: 0 }, { x: e.x - 32, y: e.y + 88, dx: -32, dy: 62, f: 0 }];
     exPlan(16, []); exWave(1, [exDir(e)], 0.8); EX.lastDirs = [EX.tell[0].a]; EX.phase = 'in';

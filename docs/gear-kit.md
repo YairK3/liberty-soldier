@@ -3,7 +3,7 @@
 New weapons, grenades, packs, stratagems, armour and vehicles are added as packs. A pack is two files that nobody else edits:
 
 - `js/05g-<pack>.js`: rules, numbers and in-game drawing. Loaded after `05d-arsenal.js` and before `06-mission.js`.
-- `js/13-<pack>.js`: menu entries, icons, renders and previews. Loaded after `10f-bridge.js` and before `11-main.js`.
+- `js/13-<pack>.js`: menu entries, icons, renders and previews. Loaded after `10f-pause.js` and before `11-main.js`.
 
 `js/02c-gear.js` is the glue: hook lists (`gearOn`, `gearRun`, `gearAny`, `gearMul`, `gearSum`, `gearVal`), `gearCallins(list, cost)` and the lure helpers.
 All js files share one global scope, so give every top-level name a pack prefix. `tests/logic.mjs` fails on a function defined twice.
@@ -67,11 +67,10 @@ Same rules as above: `gearRun` calls everybody, `gearAny` stops at the first tru
 - Icon: `ICON[id]` (48x48, fills with the category colour, class `h` = highlight) and `MENU_ART.ICONS[id]` (see the header of 10d-menu-art). Silhouette `WSIL[id]` (64x20).
 - Weapon render: `MENU_ART.wpnKit.W[id] = { box, parts, det, det2, anchor }` with the helpers in `wpnKit`.
 - Preview: `MENU_ART.scene(id, { pal, P, hero }, draw)`; drawing helpers in `MENU_ART.sceneKit`.
-- Weaponry terminal: `WPY_GROUPS`, `WPY_CLASS`, `WPY_BLURB`, `WPY_NADE`. Loadout: `LO_TRAIT`, `LO_BOOST`, `LO_VEHICLE`. Ship: `SM_DEPTS`, `SM_TRAIT_X`. Compare table: `KIT_ROLE` in 12-gear.
+- Menus: armory `WPY_NADE` and, only if the name and picture do not explain it, 3-4 words in `WPY_SAY`; loadout `LO_SECTIONS`, `LO_VEHICLE`, and the same kind of line in `LO_LINE`. No descriptions (CLAUDE.md, Menus).
 - Cost: `UNLOCK_COST[id] = { c, r }`. Never add a cost to something players already have.
 
 - In a mission: a gun's `d.hud` and a vehicle's `K.hud` draw the ammo block with the helpers of `10a-panels.js` (`pnAmmo`, `pnNote`, `pnBar`, `pnPips`, `pnTileSet`); a pack sets `def.txt`.
-- Gear check before the drop: add a stratagem's strengths to `PREP_STRIKE` in `10h-prep.js`.
 - Maps: `gearOn('mapMarks', (dot) => dot(obj, 'box', colour, 'Name'))` marks things you placed.
 
 ## Codes in use by the gear packs

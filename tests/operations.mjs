@@ -32,7 +32,7 @@ try{
     const fixed=G.lives===0; G.lives=old;return fixed;
   }));
   const first=await ticks(220);assert(first.n>0);await shot(h,'defense');
-  await h.keyboard.press('Escape');await btn(h,'restartMis');await btn(h,'restartMis');
+  await h.keyboard.press('Escape');await btn(h,'restartMis');if(await h.evaluate(()=>G.state==='pause'))await btn(h,'restartMis');
   assert(await h.evaluate(()=>G.arcade.prep===12&&G.clock===0));
   await h.evaluate(()=>{G.lives=0;G.player.inv=0;hurtPlayer(1e4);});
   const lost=await ticks(300);assert.equal(lost.win,false);assert.equal(lost.score,0);
@@ -41,7 +41,7 @@ try{
   const high=await h.evaluate(()=>{endMission();return Arcade.best(false);});assert.equal(high,won.score);
   await btn(h,'padExit');assert.equal(await personal(),profile);
   await h.evaluate(()=>openOperations());await btn(h,'ops-defense');
-  await h.keyboard.press('Escape');await btn(h,'quitBtn');await btn(h,'quitBtn');
+  await h.keyboard.press('Escape');await btn(h,'quitBtn');if(await h.evaluate(()=>G.state!=='menu'))await btn(h,'quitBtn');
   assert.equal(await personal(),profile);
   console.log('Solo · real wave timer, restart, forced loss, protected full countdown + assisted boarding, score, exit and save isolation OK',won);
   const g=await open();

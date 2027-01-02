@@ -6,7 +6,7 @@
    'demo' (Brood heart): a living hive organ that only the Sunder Charge (objective stratagem, given on these maps only) can
    break. The pod lands, you type its arming code at the pod (you can't move while typing), then SUNDER_T seconds count down to
    a SUNDER_R blast that kills everything inside, you included. Bugs swarm the pod when it lands.
-   Hooks: genObjectives / objStart / mainDone / mainCards / mainBrief / mainShort / mainStat / objPoints /
+   Hooks: genObjectives / objStart / mainDone / mainCards / objPoints /
    drawObjectives / objLights / objInteract / updateObjectives (06b), doneCount (06-mission), updateAliens (preyMove) /
    updateBullets (m2Bullet) / explode (m2Blast) (04-entities), buildActive (bonus list), drawTelegraphs (m2Marks, 09-render),
    ocIcon (10-hud), __g.win (11-main), sounds doors/rescue/yelp/armed/chargetick (01a-audio). */
@@ -24,7 +24,7 @@ if (!CALLIN_BY_ID.sunder) { CALLINS.push(SUNDER); CALLIN_BY_ID.sunder = SUNDER; 
 const COL_SUIT = ['#c86b2a', '#3f8f8a', '#d4a92e', '#7a6fae', '#a24a5a', '#5f8a3a'];
 const COL_SKIN = ['#e8c09a', '#c89670', '#9a6a48', '#6e4a32', '#f0d0b0'];
 
-/* glyphs for the briefing tiles, the objective row and the stratagem bar (ICON and OBJ_ICON live in 10-hud, which loads later) */
+/* glyphs for the objective row and the stratagem bar (ICON and OBJ_ICON live in 10-hud, which loads later) */
 function m2Icons() {
   if (typeof ICON !== 'undefined' && !ICON.sunder) ICON.sunder = '<path d="M21 2h6v7h-6z"/><path d="M15 9h18l5 7v20l-5 7H15l-5-7V16z"/><path class="h" d="M10 21h28v5H10zM10 31h28v3H10z"/><path class="h" d="M22 13h4v4h-4z"/>';
   if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.evac) {
@@ -496,7 +496,7 @@ function m2Blast(x, y, r, dmg) {
 }
 function updateMissions2(dt, alive) { updateEvac(dt, alive); updateDemo(dt, alive); }
 
-/* ---------- HUD and briefing text ---------- */
+/* ---------- HUD text ---------- */
 function m2Cards(card) {
   const w = G.world;
   if (w.main === 'evac') {
@@ -513,24 +513,6 @@ function m2Cards(card) {
     if (d2(p.x, p.y, H.x, H.y) > 600 * 600) return card('o', 'GO TO THE HEART', '');
     return card('o', 'CALL IN THE CHARGE', G.cd.sunder > 0 ? Math.ceil(G.cd.sunder) + ' s' : '');
   }
-  return '';
-}
-function m2Short() {
-  const w = G.world;
-  if (w.main === 'evac') return 'COLONISTS ' + w.evac.saved + '/' + w.evac.need;
-  if (w.main === 'demo') return 'BROOD HEART ' + (w.heart.dead ? '✓' : 'ALIVE');
-  return '';
-}
-function m2Stat() {
-  const w = G.world;
-  if (w.main === 'evac') return ['Colonists', w.evac.saved + '/' + w.evac.need];
-  if (w.main === 'demo') return ['Brood heart', w.heart.dead ? 'DOWN' : 'ALIVE'];
-  return null;
-}
-function m2Brief(objRow) {
-  const w = G.world; m2Icons();
-  if (w.main === 'evac') { const n = evacNeed(SAVE.difficulty); return objRow('b', 'evac', 'Evacuate ' + n + ' colonists', 'Open shelter · Escort 4 at a time · Friendly fire · Max losses ' + (EVAC_TOTAL - n)); }
-  if (w.main === 'demo') return objRow('o', 'heart', 'Brood heart', 'Call and arm a Sunder Charge at the heart · Clear the blast in 10 s');
   return '';
 }
 function m2Points(out) {

@@ -8,35 +8,32 @@ const key = k => page.keyboard.press(k);
 const bind = async (code, k) => { await page.click('[data-action="'+code+'"]'); await key(k); };
 const shot = name=>page.screenshot({path:'docs/controls/'+name+'.jpg',quality:85});
 try {
-  await run(()=>setBriefTab('controls')); await page.click('#shipTerm #controlsBtn');
+  await run(()=>setBriefTab('controls')); 
   await shot('bindings');
   await bind('KeyW','i'); await bind('KeyS','k'); await bind('KeyD','l'); await bind('KeyA','j');
   await bind('KeyE','u'); await bind('Space','h');
-  await bind('KeyR','g'); assert.equal(await page.isVisible('#controlSwap'),true);
-  await page.click('#controlSwap');
+  await bind('KeyR','Enter'); assert.ok(await run(()=>BIND.waiting==='KeyR'&&SAVE.controls.bind.KeyR==='KeyR')); // reserved: still listening
+  await key('Escape'); assert.ok(await run(()=>!BIND.waiting&&TERM.id==='settings'));
+  await page.click('[data-action="KeyR"]'); await page.click('.opt-row:has([data-action="KeyX"]) > span'); // a click elsewhere gives up, and a double click binds nothing
+  assert.ok(await run(()=>!BIND.waiting&&SAVE.controls.bind.Mouse0==='Mouse0'));
+  await page.dblclick('[data-action="KeyX"]'); assert.ok(await run(()=>SAVE.controls.bind.KeyX==='KeyX')); await key('Escape');
+  await bind('KeyR','g'); // taken: the two swap
   assert.ok(await run(()=>SAVE.controls.bind.KeyR==='KeyG'&&SAVE.controls.bind.KeyG==='KeyR'));
   await page.click('[data-action="KeyV"]'); await page.mouse.click(410,500,{button:'right'});
-  assert.equal(await page.isVisible('#controlSwap'),true); await page.click('#controlSwap');
   assert.ok(await run(()=>SAVE.controls.bind.KeyV==='Mouse2'&&SAVE.controls.bind.Mouse2==='KeyV'));
-  await page.click('[data-page="assist"]');
-  for (const [k,v] of Object.entries({focus:true,quick:true,sprint:true,sneak:true,blast:.3,map:115})) {
-    await page.selectOption('[data-pref="'+k+'"]',String(v));
-  }
-  await page.selectOption('[data-hudsel]','large');
+  for (const k of ['focus','sprint','sneak']) await page.click('[data-opt="'+k+'"] [data-v="1"]');
+  await run(()=>{SAVE.controls.quick=true;SAVE.controls.map=115;saveGame();setBriefTab('settings');}); // options of older saves without a row still count
+  await page.click('[data-opt="flash"] [data-v="0"]'); assert.ok(await run(()=>SAVE.acc.flash===0&&SAVE.controls.blast===.3)); await page.click('[data-opt="flash"] [data-v="2"]');
+  await page.click('[data-opt="shake"] [data-v="0"]'); assert.ok(await run(()=>SAVE.acc.shake===0&&SAVE.acc.kick===0&&!SAVE.acc.stop)); await page.click('[data-opt="shake"] [data-v="2"]');
+  await page.click('[data-opt="hud"] [data-v="2"]');
   assert.ok(await run(()=>localStorage.getItem('liberty.hud')==='large' && hudK()>1 && getComputedStyle($('hud')).getPropertyValue('--hud-scale').trim()===String(hudK()) && SAVE.controls.hud===130));
   await shot('assist');
-  await page.click('#controlsClose');
   assert.ok(await run(()=>sanitizeSave({controls:{bind:{KeyW:'Enter'}}}).controls.bind.KeyW==='KeyW' &&
     sanitizeSave({controls:{bind:{KeyE:'KeyR'}}}).controls.bind.KeyE==='KeyE' &&
     sanitizeSave({controls:{hud:Infinity,map:-1}}).controls.map===100));
   await page.reload(); await page.waitForFunction(()=>!$('loading'));
   assert.ok(await run(()=>SAVE.controls.bind.KeyE==='KeyU' && SAVE.controls.focus && SAVE.controls.map===115 &&
     controlLabel('KeyE')==='U' && promptText('<kbd>WASD</kbd> <kbd>Space</kbd> <b>V</b>')==='<kbd>I J K L</kbd> <kbd>H</kbd> <b>RMB</b>'));
-  await page.click('#howBtn');
-  for (let i=0;i<3;i++) await page.click('#guideNext');
-  assert.ok(await run(()=>$('guide').textContent.includes('I J K L') && $('guide').textContent.includes('U Enter/exit')));
-  await page.click('#guideNext');assert.ok(await run(()=>$('guide').textContent.includes('H, enter')));
-  await page.click('#guideSkip');
   await run(()=>{G.wantTut=false;deploy(); G.player.dropT=0; G.intro=null; G.aliens.length=0; G.hz=null;});
   await page.mouse.click(530,270,{button:'right'});
   assert.ok(await run(()=>G.player.meleeT>0));
@@ -243,16 +240,17 @@ try {
     await page.waitForFunction(()=>!PAD_INPUT.last);
   };
   await padTap(9);assert.ok(await run(()=>G.state==='pause'));
-  await padTap(13); await padTap(13);
-  assert.equal(await run(()=>document.activeElement.id),'controlsBtn');
-  await padTap(0);assert.ok(await run(()=>$('controlDesk').open));
-  await padTap(1);assert.ok(await run(()=>!$('controlDesk')?.open && G.state==='pause'));
+  assert.equal(await run(()=>document.activeElement.id),'resumeBtn');
+  await padTap(13);
+  assert.equal(await run(()=>document.activeElement.id),'setBtn');
+  await padTap(0);assert.ok(await run(()=>!!document.querySelector('dialog[open]')));
+  await padTap(1);assert.ok(await run(()=>!document.querySelector('dialog[open]') && G.state==='pause'));
   await padTap(9);assert.ok(await run(()=>G.state==='play'));
   await run(()=>delete navigator.getGamepads);
   console.log('Polled simulated gamepad pause, settings navigation, select, cancel and resume passed');
-  await key('Escape'); await page.click('#controlsBtn'); await page.click('#controlReset');
+  await key('Escape'); await run(()=>openSettings('controls')); await page.click('#controlReset');
   assert.ok(await run(()=>SAVE.controls.bind.KeyE==='KeyE'&&SAVE.controls.bind.KeyV==='KeyV'));
-  await page.click('#controlsClose'); await page.click('#resumeBtn');
+  await key('Escape'); await page.click('#resumeBtn');
   assert.ok(await run(()=>G.state==='play'));
   console.log('Multisize alerts, priority, grouping, pause, reset and resume passed');
 } finally { await close(); }

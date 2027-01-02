@@ -4,7 +4,7 @@ import { game } from './harness.mjs';
 const { page, open, close } = await game({ freeze: true, seed: 5150, init: () => localStorage.setItem('liberty.guide.seen', '1') });
 const check = (name, r) => { for (const [k, v] of Object.entries(r)) { assert.equal(v, true, name + ': ' + k + ' = ' + JSON.stringify(v)); console.log('  ok  ' + name + ': ' + k); } };
 const setup = () => {
-  document.getElementById('diffPick')?.remove(); GUIDE.end();
+  document.getElementById('diffPick')?.remove(); 
   window.step = n => { for (let i = 0; i < n; i++) simulationStep(); };
   window.look = () => { updateHUD(STEP); draw(STEP); };
   window.fresh = (o = {}) => { // a clean spot, no enemies
@@ -61,12 +61,11 @@ try {
   check('locks and menus', await page.evaluate(() => {
     const o = {}; fresh({ unlocked: [], sidearm: 'sawnoff', melee: 'maul' });
     o.lockedFallsBack = meleeId() === 'knife' && sidearmId() === 'pistol'; SAVE.melee = 'nonsense'; o.unknownFallsBack = meleeId() === 'knife'; SAVE.melee = 'fists'; o.fistsFree = meleeId() === 'fists' && !UNLOCK_COST.knife && !UNLOCK_COST.fists; SAVE.melee = '__proto__'; o.protoSafe = meleeId() === 'knife';
-    o.presetLocked = kitProblem(Object.assign(currentKit('x'), { melee: 'hatchet' })) === 'Locked equipment';
     SAVE.melee = 'knife'; SAVE.samples = { c: 40, r: 4 }; G.state = 'menu'; showStart();
     for (const [tab, id, kind] of [['secondary', 'flarepistol', 'sidearm'], ['secondary', 'sawnoff', 'sidearm'], ['melee', 'maul', 'melee'], ['melee', 'hatchet', 'melee']]) {
-      TERM.go('weaponry', tab, null, true); WPY.sel[tab] = id; weaponryRefresh(true); const c = document.querySelector('.wpy-card[data-wid="' + id + '"]'); const c0 = SAVE.samples.c; o[id + 'Card'] = !!c && !!c.querySelector('.wpy-cost') && !!UNLOCK_COST[id];
+      TERM.go('weaponry', tab, null, true); WPY.sel[tab] = id; weaponryRefresh(); const c = document.querySelector('.wpy-card[data-wid="' + id + '"]'); const c0 = SAVE.samples.c; o[id + 'Card'] = !!c && c.classList.contains('locked') && !!UNLOCK_COST[id];
       $('wpyEquip').click(); if (SAVE[kind] !== id) $('wpyEquip').click(); o[id + 'Bought'] = isUnlocked(id) && SAVE[kind] === id && SAVE.samples.c === c0 - UNLOCK_COST[id].c;
-      o[id + 'Stats'] = wpyStats(id).length >= 5 && !!MENU_ART.wpnKit.W[id] && (!WEAPONS[id] || !!WSIL[id]) && !!WPY_BLURB[id] && !!WPY_CLASS[id];
+      o[id + 'Stats'] = wpyStats(id).length > 1 && !!MENU_ART.wpnKit.W[id] && (!WEAPONS[id] || !!WSIL[id]);
     } return o;
   }));
   const p2 = await open('?view=25d'); await rules(p2, '2.5D ');

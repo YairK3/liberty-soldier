@@ -53,12 +53,6 @@ const CALLINS = [
   { id: 'nuke', name: 'Tactical Nuke', code: 'UUDDRL', cd: 4, delay: 2.5, kind: 'nuke', icon: 'nuke', cat: 'bonus', tint: '#ff9a1e', bonus: true, desc: 'Uplink reward. Wipes out everything in a huge radius, nests included.' },
   { id: 'extract', name: 'Call Extraction', code: 'ULDRU', cd: 0, delay: 0, kind: 'extract', icon: 'extract', cat: 'extract', tint: '#ffd23c', desc: 'Always available once objectives are done.' },
 ];
-const SLOGANS = [ // our own lines for the briefing and results
-  'Liberty doesn\'t extract itself.', 'Your sacrifice is pre-approved.', 'Every bug hole sealed is a hole in tyranny.',
-  'Courage is mandatory. Helmets are recommended.', 'Reinforcements are a privilege, not a plan.', 'Aim small. Liberate big.',
-  'Friendly fire is still technically fire.', 'Read the brief. Then forget it. Then improvise.', 'Liberty Command thanks you in advance.',
-  'If it bleeds bile, it can be liberated.', 'A clean extraction is a patriotic extraction.', 'The ship is proud of you. Statistically.',
-];
 const SHIP_NAME = 'SDV Unbroken Oath'; // our own destroyer, not a name from the inspiration
 const DEFAULT_LOADOUT = ['strafe', 'precision', 'sentry', 'mg', 'resupply'];
 const FALCON_REARM = 45; // seconds, once a jet strike's uses are spent (each strike rearms on its own)
@@ -124,8 +118,6 @@ const ARMOURS = [
 const ARMOUR_BY_ID = Object.fromEntries(ARMOURS.map(a => [a.id, a]));
 const DEFAULT_ARMOUR = 'oathline';
 Object.assign(UNLOCK_COST, { skein: { c: 5, r: 0 }, courier: { c: 5, r: 0 }, bulwark: { c: 6, r: 0 }, anvil: { c: 8, r: 1 }, mender: { c: 4, r: 0 } }); // the Oath Line is free
-function armourTip(a) { const w = ARMOUR_WT[a.wt], pc = v => (v > 1 ? '+' : '') + Math.round((v - 1) * 100) + '%';
-  return w.name + (a.wt === 'medium' ? '' : ' · Speed ' + pc(w.spd) + ' · Regen ' + pc(w.stam) + ' · Damage taken ' + pc(w.dmg)) + ' · ' + ARMOUR_PAS[a.pas].name + ' · ' + ARMOUR_PAS[a.pas].desc; }
 
 /* planet hazards: one per mission from mission 2, picked by hazardKeys(biome) in genWorld. `only`: biomes it can appear on,
    `no`: biomes it never appears on, `x2`: biomes where it is twice as likely (its home). The round-6 ones run in 06e-terrain.js. */

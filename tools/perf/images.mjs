@@ -37,7 +37,7 @@ for (let run = 1; run <= +opt('runs', 2); run++) {
   await mem('briefing');
   const held = await page.evaluate(async level => {
     __up.tag = 'drop'; Math.random = mulberry32(47); SAVE.difficulty = 1; SAVE.tutDone = true; SAVE.diffSet = true; document.getElementById('diffPick')?.remove(); window.__colossus = 'off';
-    SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
+    SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
     startMission(level); G.started = true; buildActive(); G.state = 'play'; input.active = true; G.intro = { t: 0 }; if (typeof ART25 !== 'undefined') ART25.room = 1e6; /* sheets aren't packed here: leave out the limit */ const t0 = performance.now(); let worst = 0, last = t0;
     while (performance.now() - t0 < 170000 && (V25.on ? dropWaiting(G.world, 0.02) : typeof sheetsWaiting === 'function' && sheetsWaiting(G.world, 0.02))) { await new Promise(r => setTimeout(r, 20)); const n = performance.now(); worst = Math.max(worst, n - last); last = n; }
     G.intro = null; return { s: ((performance.now() - t0) / 1000).toFixed(1), worst: Math.round(worst) }; }, level);

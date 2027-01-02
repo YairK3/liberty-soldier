@@ -45,7 +45,7 @@ async function run(level, seed, d25) {
   const g = await game({ freeze: true, seed: seed * 7919 + level * 13 + 5, init: `window.__25d=${d25};${opt('faction') ? `window.__faction='${opt('faction')}';` : ''}localStorage.setItem('hive_drop_v1', JSON.stringify({level:${level},best:${level},wins:${level - 1},difficulty:${+opt('diff', 1)},diffSet:true,tutDone:true}))` });
   try {
     await g.page.evaluate('(() => {' + bot + ';installBot(); })()'); await g.page.evaluate(book);
-    await g.page.evaluate(() => { GUIDE.end && GUIDE.end(); deploy(); G.intro = null; });
+    await g.page.evaluate(() => { deploy(); G.intro = null; });
     let r; const t0 = Date.now(), max = +opt('min', 6) * 60;
     for (let i = 0; i < max / 10; i++) { r = await g.page.evaluate(() => simRun(10)); if (r.state !== 'play') break; }
     const D = await g.page.evaluate(() => DMG); D.level = level; D.seed = seed; D.d25 = d25; D.real = (Date.now() - t0) / 1000;

@@ -31,7 +31,7 @@ if (OFF) await page.evaluate(() => { WX25.off = true; });
 for (const [name, sc] of Object.entries(S)) {
   if (only && !only.includes(name)) continue; const t0 = Date.now();
   await page.evaluate(async sc => {
-    Math.random = mulberry32(47); window.__colossus = 'off'; SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; GUIDE.end(); hideScreen(); document.getElementById('diffPick')?.remove(); $('hud').classList.remove('hidden');
+    Math.random = mulberry32(47); window.__colossus = 'off'; SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; hideScreen(); document.getElementById('diffPick')?.remove(); $('hud').classList.remove('hidden');
     startMission(sc.level); G.started = true; buildActive(); G.state = 'play'; G.tut = null; const w = G.world, p = G.player;
     const t0 = performance.now(); while (art25Waiting(w, 0.05) && performance.now() - t0 < 60000) await new Promise(r => setTimeout(r, 100));
     await paintLoadAll(paintBiomeOf(w), null, 60000); G.intro = null; p.dropT = 0; p.climbT = 0; $('hud').style.visibility = 'hidden';
