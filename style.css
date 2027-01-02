@@ -744,37 +744,6 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .chip.env { border-color: rgba(168,188,216,.5); color: #c8d6ea; }
 #mission { text-shadow: 0 1px 3px rgba(0,0,0,.85); } /* stays readable over fog and snow */
 
-/* sector war map (10b-warmap.js) */
-.wm-wrap { margin: 8px 0 6px; border: 1px solid #2c3644; background: #05080f; position: relative; }
-.wm-wrap::before, .wm-wrap::after { content: ''; position: absolute; width: 14px; height: 14px; border: 2px solid var(--y); pointer-events: none; }
-.wm-wrap::before { left: -2px; top: -2px; border-right: 0; border-bottom: 0; } .wm-wrap::after { right: -2px; bottom: -2px; border-left: 0; border-top: 0; }
-#warMap { display: block; width: 100%; height: clamp(240px, 40vh, 380px); outline: none; }
-#warMap:focus-visible { box-shadow: inset 0 0 0 2px rgba(255,210,60,.6); }
-.wm-count { font-size: 14px; letter-spacing: .1em; text-transform: uppercase; color: #4fc3ff; font-weight: 700; }
-.wm-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #aab4c0; }
-.wm-key i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid; margin-right: 5px; vertical-align: -1px; }
-.wm-key.k-lib i { border-color: #4fc3ff; background: rgba(79,195,255,.35); } .wm-key.k-con i { border-color: #ffd23c; } .wm-key.k-atk i { border-color: #ff4a3a; box-shadow: 0 0 6px #ff4a3a; }
-.wm-key.k-lock i { border-color: #59606b; border-style: dashed; } .wm-key.k-sup i { width: 18px; height: 0; border-radius: 0; border-width: 2px 0 0; border-color: #4fc3ff; vertical-align: 3px; }
-.wm-hint { margin-left: auto; color: #6c7888; text-transform: none; letter-spacing: .03em; }
-.wm-info { min-height: 64px; margin-top: 8px; }
-.wm-card { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 12px; background: rgba(255,255,255,.04); border-left: 3px solid var(--wc); }
-.wm-card > b { font-size: 18px; letter-spacing: .12em; color: #eef2f6; }
-.wm-card .wm-st { color: var(--wc); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 13px; }
-.wm-card > span:nth-of-type(2) { grid-column: 1 / 3; color: #9aa6b4; font-size: 13px; } .wm-card i { font-style: normal; }
-.wm-card .lib-bar { grid-column: 1 / 3; } .wm-card .lib-bar i { background: var(--wc); }
-.wm-card .wm-pct { color: var(--wc); font-weight: 700; } .wm-card .wm-note { grid-column: 1 / 3; color: #8a96a4; font-size: 13px; } .wm-card .wm-note.r { color: #ff7a6a; }
-.wm-card .wm-sel, .wm-card .wm-go { grid-column: 3; grid-row: 1 / span 2; font-style: normal; color: var(--y); font-weight: 700; letter-spacing: .08em; }
-.wm-go { background: rgba(255,210,60,.12); border: 1px solid var(--y); font: inherit; font-size: 14px; padding: 6px 12px; cursor: pointer; }
-.wm-go:hover { background: rgba(255,210,60,.25); } .wm-go kbd { font-size: 11px; margin-left: 4px; }
-.wm-alert { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 10px; padding: 8px 12px; background: rgba(255,60,40,.12); border: 1px solid rgba(255,74,58,.6); border-left: 4px solid #ff4a3a; color: #ffd0c8; font: inherit; font-size: 14px; letter-spacing: .06em; cursor: pointer; text-align: left; animation: wmPulse 1.6s ease-in-out infinite; }
-.wm-alert b { color: #fff; letter-spacing: .1em; } .wm-alert span { color: #ff9a8a; } .wm-alert em { margin-left: auto; font-style: normal; font-weight: 700; color: #ff4a3a; text-transform: uppercase; }
-.wm-alert.here { animation: none; } .wm-alert.here em { color: #ffd0c8; }
-@keyframes wmPulse { 50% { background: rgba(255,60,40,.22); } }
-.war-l .lib.wp { margin-top: 6px; } .war-l .lib.wp b { color: #eef2f6; }
-.wm-due { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #ff7a6a; font-weight: 700; }
-#wmtip { position: fixed; z-index: 40; max-width: 280px; padding: 7px 10px; background: #0e1218; border: 1px solid #3a4452; border-left: 3px solid var(--y); color: #dfe4ea; font: 600 13px/1.35 'Barlow Condensed', sans-serif; letter-spacing: .03em; white-space: pre-line; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.55); }
-#wmtip::first-line { font-size: 15px; color: #fff; }
-@media (prefers-reduced-motion: reduce) { .wm-alert { animation: none; } }
 /* weapon attachments (04g-attachments.js): customise panel on the Loadout tab, glyphs in the weapon panel */
 #attPanel { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; }
 .att-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
@@ -988,7 +957,6 @@ body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc
 .chip.op-mod { border-color: rgba(255,106,74,.6); color: #ffb3a0; font-size: 12px; padding: 1px 8px; }
 .op-btn { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); color: #e8ecf1; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em; padding: 4px 12px; cursor: pointer; }
 .op-btn:hover { background: rgba(255,255,255,.14); } .op-btn.go { border-color: #ffd23c; color: #ffd23c; background: rgba(255,210,60,.14); } .op-btn.x { color: #ff9a8a; border-color: rgba(255,122,106,.5); }
-.wm-card .wm-note.op { color: #ffd23c; } .wm-card .wm-go.wm-op { grid-column: 3; grid-row: auto; }
 
 /* ?dev (01-core.js): a tag on the right edge, clear of the HUD and the menus */
 #devTag { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 1000; pointer-events: none; writing-mode: vertical-rl; padding: 8px 2px; background: #ffd23c; color: #14171c; font: 700 11px/1 'Barlow Condensed', sans-serif; letter-spacing: 2px; }

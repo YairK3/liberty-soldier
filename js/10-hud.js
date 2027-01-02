@@ -251,7 +251,7 @@ const MTIP = (() => {
   addEventListener('scroll', hide, true); addEventListener('mousedown', hide, true);
   const hideAll = () => {
     hide();
-    for (const id of ['lo-tip', 'wmtip']) $(id)?.classList.add('hidden');
+    for (const id of ['lo-tip']) $(id)?.classList.add('hidden');
   };
   addEventListener('resize', hideAll);
   function prepare() {
