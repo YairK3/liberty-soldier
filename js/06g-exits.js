@@ -14,7 +14,7 @@
      s.shut          landed, ramp up: no boarding yet (wounded)
      s.hurt          0..2 burning engines
    Waves: EX.plan = [{ t, push, mul, dirs }]: sent when G.extractT falls to t. exTell shows the arrows on the ground and the maps.
-   Hooks in shared files: startExtraction (05), exTick from updateMission and updateHeron (06), exCards / exBanner / exBrief (10-hud),
+   Hooks in shared files: startExtraction (05), exTick from updateMission and updateHeron (06), exCards / exBanner (10-hud),
    exSafe (12-combat landing), w.pads (ground shadows in 07-art, 07o-terrain25). Death: nothing here is lost while you are in the pod. */
 const EX = { id: 'heron', plan: [], tell: [], patch: [] };
 const EX_LEAD = 6, EX_YEL = '#ffd23c', EX_RED = '#ff6b4a';
@@ -37,7 +37,6 @@ function exStart(w) {
   }
 }
 const exFlak = () => (G.world.outposts || []).filter(q => q.exit && !q.dead);
-function exMsg(t, col = EX_YEL, snd) { msg(t, col); if (snd) AU.play(snd); }
 
 /* ---------- waves ---------- */
 /* a bearing off the pad with open ground to come in on, away from the ones in `avoid`; ok(x, y) can rule ground out */
@@ -161,11 +160,10 @@ function exCards(card) {
   return card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml(CALLIN_BY_ID.extract.code) + '</span> · ' + (X.hint ? X.hint() : '3 waves'));
 }
 function exBanner() { const X = EXITS[EX.id]; return X.banner ? X.banner() : 'HERON INBOUND ' + fmtTime(G.extractT + 0.99); }
-function exBrief(objRow) { const X = EXITS[G.world.exit] || EXITS.heron; return objRow('y', 'extract', X.name, X.tip); }
 
 /* ---------- the plain one ---------- */
 EXITS.heron = {
-  name: 'Extract', tip: 'Call the Heron at the pad and hold for 60 s. Arrows show where each wave comes from',
+  name: 'Extract',
   call() {
     const T = 60 - (hasBooster('pilot') ? 15 : 0);
     exPlan(T, [[35, 2, 1, 1], [10, 3, 1, 2]]); EX.first = 1;
@@ -176,7 +174,7 @@ EXITS.heron = {
 
 /* ---------- wave-off: a second pad ---------- */
 EXITS.waveoff = {
-  name: 'Extract: two pads', tip: 'The first pad may get too hot to land on. Be ready to run for the second one',
+  name: 'Extract: two pads',
   hint: () => '2 waves',
   gen(w, level, c) {
     const A = w.extract, far = q => exDist(q, w.start) > 500 && w.nests.every(n => exDist(q, n) > (n.creepR || 250) + 190) && w.terminals.concat(w.pois || [], [w.gen, w.den, w.camp, w.evac, w.evac && w.evac.pad, w.heart, w.tower, w.clutch, w.post, w.roost], mxKeep(w).map(k => ({ x: k[0], y: k[1] }))).every(k => !k || exDist(q, k) > 330);
@@ -229,7 +227,7 @@ function h25OrFree(x, y) { return missionSpot(G.world, x, y, 30); }
 
 /* ---------- flak over the pad ---------- */
 EXITS.flak = {
-  name: 'Extract under flak', tip: 'Flak covers the pad. Blow it up (grenades, strikes or a charge with E), before or after you call',
+  name: 'Extract under flak',
   hint: () => { const n = exFlak().length; return n ? n + ' flak site' + (n > 1 ? 's' : '') + ' first' : 'Flak gone · fast pickup'; },
   gen(w, level, c) {
     const e = w.extract, out = [];
@@ -275,7 +273,7 @@ function exGuard(q) { // a few defenders walk up to each flak site from out of s
 
 /* ---------- last stand ---------- */
 EXITS.laststand = {
-  name: 'Extract: last stand', tip: 'The Heron is 2:30 out. Guns, walls and supplies drop first, then three big waves',
+  name: 'Extract: last stand',
   hint: () => 'guns and supplies first', late: true,
   call() {
     const k = exPilot(), e = G.world.extract, T = Math.round(150 * k); EX.first = 0;
@@ -301,7 +299,7 @@ EXITS.laststand = {
 const EXB = { end: 235, v0: 70, v1: 290, gap: 330, k: 0.6, warn: 5, back: 600 };
 const exDepth = (x, y) => { const e = G.world.extract; return (x - e.x) * EX.u.x + (y - e.y) * EX.u.y; }; // distance from the pad on the side you come from
 EXITS.burn = {
-  name: 'Extract ahead of the fire', tip: 'Once the job is done the destroyer burns the zone behind you. Keep ahead of the red line on the map; the Heron comes by itself',
+  name: 'Extract ahead of the fire',
   hint: () => 'the Heron is on its way',
   begin() {
     if (G.departed) { EX.id = 'heron'; return; }
@@ -363,7 +361,7 @@ function exBurn(dt, alive, gap, p) {
 /* ---------- a damaged Heron ---------- */
 const EX_FIX = 8; // seconds of holding E per engine
 EXITS.wounded = {
-  name: 'Extract: damaged Heron', tip: 'It lands early with two engines hit. Hold E at each engine while enemies go for the hull',
+  name: 'Extract: damaged Heron',
   hint: () => 'it comes in damaged',
   call() {
     const e = G.world.extract; EX.first = 1; EX.patch = [{ x: e.x - 32, y: e.y - 88, dx: -32, dy: -62, f: 0, name: 'NORTH ENGINE' }, { x: e.x - 32, y: e.y + 88, dx: -32, dy: 62, f: 0, name: 'SOUTH ENGINE' }];

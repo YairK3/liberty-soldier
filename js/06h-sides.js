@@ -105,7 +105,7 @@ mxAdd({
   carried: w => (w.depot.drum && w.depot.drum.carried ? w.depot.drum : null), busy: w => w.depot.lit && sdLive(w.depot), kill(w, a) { const D = w.depot; if (D.blown && D.st !== 'won' && d2(a.x, a.y, D.x, D.y) < 420 * 420) D.got++; },
   cards(w, card) { const D = w.depot, o = D.drum; return sdCard(card, w, 'depot', D.heat >= 0 ? 'RUN · ' + Math.ceil(D.heat) : '', D.heat >= 0 ? 'It is about to blow' : D.lit ? 'Get clear of the tanks' : o.set ? 'Shoot the fuel line from far away' : o.carried ? 'Carry the drum to the tanks' : D.trail.length ? 'Pick the drum up again' : 'Find the leaking drum', D.lit); },
   points(w, out) { const D = w.depot, o = D.drum; if (!sdLive(D)) return; if (o.carried || o.set) out.push([D.x, D.y, SD.col.depot, 'DEPOT', 2, 'opt']); else out.push([o.x, o.y, SD.col.depot, 'DRUM', 2, 'opt']); },
-  ...sdUi('depot', 'Fuel depot', 'Draw a line of fuel to the tanks and light it. Fewer enemies afterwards'), draw: (w, vis) => depotDraw(w, vis), air: (w, vis) => depotAir(w, vis), marks: w => depotMarks(w), lights: (w, L, E) => depotLights(w, L, E), sheets: (w, L) => L.push('prop-barrels', 'prop-bags', 'camp-crate')
+  ...sdUi('depot', 'Fuel depot'), draw: (w, vis) => depotDraw(w, vis), air: (w, vis) => depotAir(w, vis), marks: w => depotMarks(w), lights: (w, L, E) => depotLights(w, L, E), sheets: (w, L) => L.push('prop-barrels', 'prop-bags', 'camp-crate')
 });
 
 /* ---------- sinkhole hoard ---------- */
@@ -159,7 +159,7 @@ mxAdd({
   busy: w => w.hoard.took > 0 && sdLive(w.hoard),
   cards(w, card) { const H = w.hoard; return sdCard(card, w, 'hoard', H.took ? H.took + '/' + H.loot.length : '', H.took ? (H.took < 3 ? 'Take at least 3' : H.s < 35 ? 'Get out now' : 'Leave whenever you like') : 'Walk in and take what you dare', H.took && H.s < 35, H.took ? Math.max(0, H.s) / 100 : null); },
   points(w, out) { const H = w.hoard; if (sdLive(H)) out.push([H.x, H.y, SD.col.hoard, 'HOARD', 2, 'opt']); else if (H.nest) out.push([H.nest.x, H.nest.y, SD.col.hoard, 'CAVING IN', 2, 'opt']); },
-  ...sdUi('hoard', 'Sinkhole hoard', 'Loot on breaking ground: stay as long as you dare. The collapse takes a nest with it'), draw: (w, vis) => hoardDraw(w, vis), marks: w => hoardMarks(w), lights: (w, L, E) => hoardLights(w, L, E)
+  ...sdUi('hoard', 'Sinkhole hoard'), draw: (w, vis) => hoardDraw(w, vis), marks: w => hoardMarks(w), lights: (w, L, E) => hoardLights(w, L, E)
 });
 
 /* ---------- the bounty ---------- */
@@ -201,7 +201,7 @@ mxAdd({
   id: 'bounty', kind: 'opt', gen: bountyGen, start: bountyStart, update: bountyUpdate, kill: bountyKill, busy: w => w.bounty.st === 'here',
   cards(w, card) { const B = w.bounty, f = B.st === 'here' && B.a ? B.a.hp / B.a.max : B.hp; return sdCard(card, w, 'bounty', B.st === 'here' ? Math.ceil(f * 100) + '%' : '', B.st === 'here' ? B.who + ' is on you' : B.round ? 'Wounded. It will come back' : B.warned ? 'Something follows you' : B.who + ' is hunting you', B.st === 'here' || B.warned, B.round || B.st === 'here' ? f : null); },
   points(w, out) { const B = w.bounty; if (B.st === 'here') out.push([B.x, B.y, SD.col.bounty, B.who.toUpperCase(), 3, 'opt']); },
-  ...sdUi('bounty', 'The bounty', 'A named killer hunts you. Kill it and nobody calls for help any more'), draw: (w, vis) => bountyDraw(w, vis), marks: w => bountyMarks(w), lights: (w, L, E) => { const B = w.bounty; if (B.st === 'here') { L(B.x, B.y, 150, '255,80,60', 0.4); } },
+  ...sdUi('bounty', 'The bounty'), draw: (w, vis) => bountyDraw(w, vis), marks: w => bountyMarks(w), lights: (w, L, E) => { const B = w.bounty; if (B.st === 'here') { L(B.x, B.y, 150, '255,80,60', 0.4); } },
   sheets: () => {}
 });
 
@@ -251,7 +251,7 @@ mxAdd({
   keep: w => w.triangle.m.map(o => [o.x, o.y, 55]), solid: w => w.triangle.m.map(o => [o.x, o.y, 17]),
   cards(w, card) { const T = w.triangle, on = T.st === 'run'; return sdCard(card, w, 'triangle', on ? fmtTime(Math.max(0, T.t) + 0.99) : '', T.cur ? 'Tuning, stay close' : on ? 'Now mast ' + (T.k + 1) : 'Tune mast 1, then 2, then 3', on && T.t < 12, T.cur ? T.cur.prog : on ? T.k / 3 : null); },
   points(w, out) { const T = w.triangle; if (T.st === 'won') return; if (!T.seen) out.push([T.x, T.y, SD.col.triangle, 'MASTS', 2, 'opt']); else for (const o of T.m) if (!o.on) out.push([o.x, o.y, SD.col.triangle, 'MAST ' + o.n, o.n === T.k + 1 ? 2 : 1, 'opt']); },
-  ...sdUi('triangle', 'Storm masts', 'Tune three masts in order, fast. Call-ins recharge twice as fast afterwards'), draw: (w, vis) => triDraw(w, vis), air: (w, vis) => triAir(w, vis), lights: (w, L, E) => triLights(w, L, E), sheets: (w, L) => L.push('prop-mast', 'prop-dish')
+  ...sdUi('triangle', 'Storm masts'), draw: (w, vis) => triDraw(w, vis), air: (w, vis) => triAir(w, vis), lights: (w, L, E) => triLights(w, L, E), sheets: (w, L) => L.push('prop-mast', 'prop-dish')
 });
 
 /* ---------- the chain gang ---------- */
@@ -307,7 +307,7 @@ mxAdd({
   keep(w) { const K = w.captives, out = [[K.sx, K.sy, 75]]; for (let s = 0; s <= K.L; s += 75) { const q = capAt(K, s); out.push([q.x, q.y, 62]); } return out; },
   cards(w, card) { const K = w.captives, n = K.pt ? capGuards(K) : 0, eta = Math.max(0, (K.L - K.s) / (K.loud ? SD.RUSH : SD.MARCH)); return sdCard(card, w, 'captives', K.st === 'march' ? (n ? (eta > 0 ? 'SHIP ' + fmtTime(eta + 0.99) : 4 - K.gone + ' LEFT') : '') : '', K.st !== 'march' ? 'Prisoners under guard' : n ? n + ' guard' + (n > 1 ? 's' : '') + ' left' : 'Free them · E', K.st === 'march' && n && eta < 12, K.st === 'march' && n ? 1 - K.s / K.L : null); },
   points(w, out) { const K = w.captives; if (sdLive(K)) { const h = capAt(K, K.s || 0); out.push([h.x, h.y, SD.col.captives, 'PRISONERS', 2, 'opt']); } },
-  ...sdUi('captives', 'Chain gang', 'Prisoners are walked to a ship. Free them on the way: each is a reinforcement'), draw: (w, vis) => capDraw(w, vis), sky: (w, vis) => capSky(w, vis), marks: w => capMarks(w), lights: (w, L, E) => capLights(w, L, E), sheets: (w, L) => L.push('obj-colonist', 'ti-ship', 'tur-base', 'tur-sentry', 'tb-lamp')
+  ...sdUi('captives', 'Chain gang'), draw: (w, vis) => capDraw(w, vis), sky: (w, vis) => capSky(w, vis), marks: w => capMarks(w), lights: (w, L, E) => capLights(w, L, E), sheets: (w, L) => L.push('obj-colonist', 'ti-ship', 'tur-base', 'tur-sentry', 'tb-lamp')
 });
 
 /* ---------- the singer ---------- */
@@ -353,14 +353,14 @@ mxAdd({
   keep: w => w.choir.p.map(q => [q.x, q.y, 100]),
   cards(w, card) { const C = w.choir, r = Math.floor(Math.min(1, C.rec || 0) * 100); return sdCard(card, w, 'choir', C.rec ? r + '%' : '', C.st === 'move' ? 'It is moving' : C.hear ? (C.see > 0.35 ? 'It is looking at you!' : 'Recording, stay out of its sight') : C.rec ? 'Get back in the ring' : 'Get close without being seen', C.see > 0.35, C.rec || null); },
   points(w, out) { const C = w.choir; if (C.st === 'sing') out.push([C.x, C.y, SD.col.choir, 'SINGER', 2, 'opt']); },
-  ...sdUi('choir', 'The singer', 'Record its song from close by, unseen. Played at the pad it stops them all'), draw: (w, vis) => choirDraw(w, vis), air: (w, vis) => choirAir(w, vis), marks: w => choirMarks(w), lights: (w, L, E) => { const C = w.choir; if (C.st === 'sing') L(C.x, C.y, 200, '217,168,255', 0.4); }
+  ...sdUi('choir', 'The singer'), draw: (w, vis) => choirDraw(w, vis), air: (w, vis) => choirAir(w, vis), marks: w => choirMarks(w), lights: (w, L, E) => { const C = w.choir; if (C.st === 'sing') L(C.x, C.y, 200, '217,168,255', 0.4); }
 });
 
-/* ---------- shared HUD, briefing and maps ---------- */
+/* ---------- shared HUD and maps ---------- */
 function sdCard(card, w, id, cnt, sub, hot, f) { const q = w[id], ok = q.st === 'won', no = q.st === 'lost'; return card('y opt side' + (ok ? ' ok' : hot ? ' act' : ''), SD.name[id], ok ? '✔' : no ? '✖' : cnt, ok || no ? '' : sub, ok || no ? null : f); }
-function sdUi(id, title, tip) { // the hooks that look the same for all six
-  const short = title; return {
-    label: title.toLowerCase(), brief: (w, objRow) => { sdIcons(); return objRow('y opt', 'side_' + id, short, tip, 'Optional'); }, icon: (cls, text) => (text === SD.name[id] ? (sdIcons(), 'side_' + id) : null),
+function sdUi(id, title) { // the hooks that look the same for all six
+  return {
+    label: title.toLowerCase(), icon: (cls, text) => (text === SD.name[id] ? (sdIcons(), 'side_' + id) : null),
     mini(w, c, k, pulse) { const q = w[id]; c.save(); c.strokeStyle = c.fillStyle = SD.col[id];
       if (id === 'captives' && sdLive(q)) { const a = capAt(q, q.s || 0); c.globalAlpha = 0.7; c.lineWidth = 1; c.setLineDash([2, 2]); c.beginPath(); c.moveTo(a.x * k, a.y * k); c.lineTo(q.sx * k, q.sy * k); c.stroke(); c.setLineDash([]); c.strokeRect(q.sx * k - 2.5, q.sy * k - 2.5, 5, 5); }
       if (id === 'triangle' && (q.seen || q.st === 'won')) { c.globalAlpha = q.st === 'won' ? 0.8 : 0.4; c.lineWidth = 1; c.beginPath(); for (const o of q.m) c.lineTo(o.x * k, o.y * k); c.closePath(); c.stroke(); if (q.st === 'won') { c.globalAlpha = 0.18; c.fill(); } }

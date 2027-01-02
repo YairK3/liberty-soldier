@@ -6,7 +6,7 @@
               Fully loaded, it grants the Battery Salvo stratagem (bonus, SALVO): throw the beacon and the gun itself turns and
               shells the spot.
    'mast'     Radar tower: on every map, placed first RADAR_NEAR from the landing zone and known from the drop (map glyph with a pulse,
-              compass and edge marker via objPoints kind 'radar', briefing tile radarBrief). E starts it, then stay within MAST_HOLD
+              compass and edge marker via objPoints kind 'radar'). E starts it, then stay within MAST_HOLD
               while it spins up (bugs come). Online: every bug shows on the maps for RADAR_SWEEP s (G.radarT), and every site, cache and
               sample shows on the maps (G.poiScan), and it decodes the strongbox lock.
    'vault'    Warden strongbox: sealed. A blast (grenade, strike) breaks the door, or type its code at the door once a mast is
@@ -232,8 +232,6 @@ function poiCard(card) {
   }
   return h;
 }
-/* briefing tile: the radar tower is on every map, close to the drop */
-function radarBrief(objRow) { poiIcons(); return objRow('b opt', 'poimast', 'Radar tower', 'E + hold ' + MAST_T + ' s to reveal sites, samples and enemies (' + RADAR_SWEEP + ' s)', 'Optional'); }
 function poiRows() { const P = G.world && G.world.pois; return P && P.length ? [['Sites cleared', G.poiDone || 0, '']] : []; }
 
 

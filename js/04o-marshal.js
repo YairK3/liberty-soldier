@@ -248,7 +248,7 @@ function marshalLoot(q) { // his strongbox, once he is down
   grantBonus('nuke', 1);
 }
 
-/* ---------- card, briefing, markers, lights ---------- */
+/* ---------- card, markers, lights ---------- */
 const MARSHAL_ICON = '<path d="M6 8h16v28l-8 7-8-7z"/><path class="h" d="M9 15h10v4H9zM12 24h4v8h-4z"/><path d="M30 6h9v5h-9zM28 11h13v3H28zM30 16h9v8h-9zM27 26h15l3 17h-8l-2-9-2 9h-8z"/>';
 function marshalIcons() { if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.marshal) OBJ_ICON.marshal = MARSHAL_ICON; }
 function marshalCard(card) { // while he fights, and until the box is open
@@ -256,10 +256,6 @@ function marshalCard(card) { // while he fights, and until the box is open
   if (q.dead) return q.box.open ? '' : card('o opt marshal act', 'STRONGBOX', '', 'Walk up to it');
   if (!B.awake) return '';
   return card('o opt marshal act', 'THE DISTRAINER', Math.ceil(B.hp / B.max * 100) + '%', B.stag > 0 ? 'He is down. Hit him!' : B.shield > 0 ? 'Shield ' + Math.ceil(B.shield / B.shMax * 100) + '% · hit his back' : 'Hit the core on his back', B.hp / B.max);
-}
-function marshalBrief(objRow) {
-  if (!G.world.marshal) return ''; marshalIcons();
-  return objRow('o opt', 'marshal', 'The Distrainer', 'A bailiff captain guards a strongbox: samples and a Tactical Nuke. His shield stops shots from the front. Dive under the harpoon or hide behind a rock, then shoot the core on his back.', 'Optional');
 }
 function marshalPoints(out) {
   const B = marshalOf(), q = G.world.marshal; if (!q || !q.found || !B) return;

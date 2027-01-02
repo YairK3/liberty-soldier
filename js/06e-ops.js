@@ -9,10 +9,10 @@
    `op` in MODIFIERS so they stay out of the briefing toggles and the Daily Op pool). SAVE.op = { lvl, name, steps, mods, i, res }.
    While SAVE.level is the operation's planet (and it isn't a Daily Op) the mission main comes from op.steps[op.i] (opMainFor).
    A loss still moves the operation on but lowers its grade; the last mission pays opPay() (samples, rare, XP, liberation).
-   Hooks: 06b (mainFor → quickFor, genObjectives → opMainFor/genQuick, objStart → qmStart, mainDone, mainCards, mainShort, mainStat,
-   mainBrief, objPoints, drawObjectives, objLights, objInteract, updateObjectives), 06-mission (startMission → opApplyMods, patrols ×
+   Hooks: 06b (mainFor → quickFor, genObjectives → opMainFor/genQuick, objStart → qmStart, mainDone, mainCards,
+   objPoints, drawObjectives, objLights, objInteract, updateObjectives), 06-mission (startMission → opApplyMods, patrols ×
    d.patrol, doneCount, checkObjectives nestFree, updateClock missionLimit, endMission → opAfterMission), 04-entities (damageAlien kill →
-   qmOnKill), 09-render (drawTelegraphs → qmMarks), 10-hud (op card, nest card, briefing card, results, ocIcon), 10b-warmap (info card,
+   qmOnKill), 09-render (drawTelegraphs → qmMarks), 10-hud (op card, nest card, results, ocIcon), 10b-warmap (info card,
    planet tag), 11-main (__g.win → qmWin), 01-core (SAVE.op), 02-data (MODIFIERS, missionLimit). */
 const QUICK = ['blitz', 'erad'];
 const BLITZ_LIMIT = 12 * 60, ERAD_LIMIT = 15 * 60, ERAD_TIME = 300;
@@ -186,7 +186,7 @@ function qmSpawn(cx, cy, n, minR, maxR) {
   return spawned;
 }
 
-/* ---------- HUD, briefing and markers ---------- */
+/* ---------- HUD and markers ---------- */
 function qmCards(card) {
   const w = G.world;
   if (w.main === 'blitz') { const left = Math.max(0, missionLimit() - (G.clock || 0)); return card('o' + (nestsLeft() === 0 ? ' ok' : ''), 'BLITZ', fmtTime(Math.ceil(left)), 'No main objective · clear them all'); }
@@ -197,15 +197,6 @@ function qmCards(card) {
   }
   return '';
 }
-function qmShort() { const w = G.world; return w.main === 'blitz' ? 'BLITZ' : w.main === 'erad' ? 'KILLS ' + w.camp.kills + '/' + w.camp.need : ''; }
-function qmStat() { const w = G.world; return w.main === 'blitz' ? ['Blitz', nestsLeft() + ' left'] : w.main === 'erad' ? ['Kills', w.camp.kills + '/' + w.camp.need] : null; }
-function qmBrief(objRow) {
-  const w = G.world; qmIcons();
-  if (w.main === 'blitz') return objRow('o', 'blitz', 'Blitz', 'No main objective. ' + w.nests.length + ' ' + nestWord(w, 2).toLowerCase() + ', close together: destroy them all within ' + Math.round(BLITZ_LIMIT / 60) + ' minutes, then extract.');
-  if (w.main === 'erad') { const n = eradNeed(SAVE.difficulty, w.level); return objRow('r', 'camp', 'Eradication: kill ' + n, 'Reach the field camp, then kill ' + n + ' enemies in ' + Math.round(ERAD_TIME / 60) + ' minutes while waves come from several sides. The camp has walls, a heavy gun and a resupply crate. Run out of time and the mission fails.'); }
-  return '';
-}
-function qmNestRow(objRow, w) { return objRow('o opt', w.faction === CODA_ID ? 'spire' : w.faction === MACH_ID ? 'fab' : 'nest', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Optional on this mission. They still send out enemies.', 'Optional'); }
 function qmPoints(out) {
   const C = G.world.camp;
   if (C && !C.done && G.phase === 'obj') out.push([C.x, C.y, '#ff6a4a', C.st === 'on' ? 'CAMP ' + C.kills + '/' + C.need : 'FIELD CAMP', 2, 'camp']);

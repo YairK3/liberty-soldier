@@ -338,7 +338,7 @@ function sgUpdate(w, dt, alive) {
   }
 }
 
-/* ---------- text: cards, maps, briefing ---------- */
+/* ---------- text: cards, maps ---------- */
 function sgIcons() { if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.skygun) OBJ_ICON.skygun = '<path d="M27 5l7 4-13 23-7-4zM9 34h26l5 9H4zM30 15l8-3 6 3-8 4z"/><path class="h" d="M14 28l7 4-2 4h-8z"/>'; }
 function sgNow(D) {
   const L = [];
@@ -639,8 +639,7 @@ mxAdd({
   win: w => { const D = w.skygun; D.st = 'done'; D.hits = 3; D.doneT = 99; D.T.dead = true; D.man = false; D.atk = D.job = D.shot = null; D.taken = D.pw.on = D.tg.on = D.tg.done = true; D.sh.mode = 'wreck'; D.sh.x = D.cr.x1; D.sh.y = D.cr.y1; D.lt.forEach(l => { l.on = false; }); for (const c of D.shells) { c.used = true; c.carried = false; } },
   busy: w => { const D = w.skygun; return D.st === 'war' || D.st === 'fall' || D.tg.run || D.pw.left > 0; },
   cards: sgCards, points: sgPoints, draw: sgDraw, air: sgAir, sky: sgSky, marks: sgMarks, lights: sgLights, shot: sgShot, bot: sgBot,
-  short: w => w.skygun.st === 'prep' ? 'GUN ' + sgDone3(w.skygun) + '/3' : w.skygun.st === 'done' ? 'SHIP ✓' : 'HITS ' + w.skygun.hits + '/3', stat: w => ['Hits', w.skygun.hits + '/3'],
-  brief: (w, objRow) => { sgIcons(); return objRow('o', 'skygun', 'Down the warship', 'Take the sky gun · Give it power and a fix · Put three shells into the warship'); },
+  stat: w => ['Hits', w.skygun.hits + '/3'],
   icon: (cls, text) => /SKY HAMMER|GUN ARMOUR|BREAKERS|TRACKING/.test(text) ? 'skygun' : null,
   mini: (w, c, k, pulse) => sgMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, label, pulse) => sgMini(w, c, k, pulse, ox, oy),
   sheets: (w, L) => L.push('prop-batbase', 'prop-batgun', 'prop-shell', 'prop-bunker', 'prop-crates', 'obj-uplink', 'obj-dish'),

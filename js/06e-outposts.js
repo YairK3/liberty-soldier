@@ -14,7 +14,7 @@
    Hooks: genWorld (genOutposts) in 03; objStart (outStart), objInteract (outInteract), updateObjectives (updateOutposts),
    drawObjectives (drawOutposts), objLights (outLights), objPoints (outPoints), mapMarks (09c)
    in 06b; explode (outBlast) and player bullets (outBullet) in 04-entities; triggerCallin (outAirBlock) in 05-callins;
-   drawOutAir in 09-render (after drawCodaAir); compass and edge markers (via objPoints), briefing (outBrief) and result rows (outRows) in
+   drawOutAir in 09-render (after drawCodaAir); compass and edge markers (via objPoints) and result rows (outRows) in
    10-hud; endMission XP (outXp) in 06-mission. */
 const OUT_SEE = 560, AA_R = 650, MORT_MAX = 1000, MORT_MIN = 220, WATCH_R = 540, WATCH_HALF = 0.42, OUT_FUSE = 5;
 const OUT_HK = V25.on ? V25.KZ / V25.KY : 1; // flak heights are drawn as world y: what a unit of height is worth in the 2.5D view
@@ -23,12 +23,6 @@ const OUT_DEF = {
   mortar: { hp: 520, solid: 30, col: '#ffb04a', names: { tithe: 'Mortar Pit', bugs: 'Bile Mound' } },
   watch: { hp: 260, solid: 20, col: '#ffd84a', names: { tithe: 'Watch Pylon', coda: 'Seer Lens' } },
   fort: { hp: 0, solid: 0, col: '#e8d8a8', names: { tithe: 'Redoubt', bugs: 'Brood Warren', coda: 'Glass Bastion' } }
-};
-const OUT_BRIEF = {
-  aa: 'Shoots down jet strikes thrown inside its red ring. Explosives or a charge (E) destroy it.',
-  mortar: 'Shells you from far off while any enemy can see you. Dodge the red rings; explosives or a charge (E).',
-  watch: 'Calls reinforcements the moment its light holds you. Shoot the lamp or hack its console (E).',
-  fort: 'Walled camp with guards round a supply crate: samples, grenades, stims and ammo.'
 };
 const outFac = w => w && w.faction === MACH_ID ? 'tithe' : w && w.faction === CODA_ID ? 'coda' : 'bugs';
 const outName = q => OUT_DEF[q.k].names[q.fac] || OUT_DEF[q.k].names.tithe;
@@ -130,7 +124,6 @@ function fortGuards(q) {
   }
   q.guards = pt;
 }
-function outLeft(w) { return (w.outposts || []).filter(q => !q.done).length; }
 function outFind(q, near) {
   if (q.found) return; q.found = true;
   if (near) { msg('Enemy site: ' + outName(q), OUT_DEF[q.k].col); AU.play('sitefound'); }
@@ -346,20 +339,10 @@ function outBullet(b) {
   return false;
 }
 
-/* ---------- HUD, results, briefing ---------- */
+/* ---------- HUD, results ---------- */
 function outPoints(out) { for (const q of G.world.outposts || []) if (q.found && !q.done) out.push([q.x, q.y, OUT_DEF[q.k].col, outName(q).toUpperCase(), 0, 'out', 'o' + q.k]); }
 function outRows() { const S = G.world && G.world.outposts; return S && S.length ? [['Enemy sites cleared', G.outDone || 0, '']] : []; }
 function outXp() { return G.outXp || 0; }
-function outBrief(objRow) {
-  const S = G.world && G.world.outposts; if (!S || !S.length) return '';
-  outIcons();
-  let h = '';
-  for (const k of ['aa', 'mortar', 'watch', 'fort']) {
-    const L = S.filter(q => q.k === k); if (!L.length) continue;
-    h += objRow('o opt', OUT_ICON_KEY[k], (L.length > 1 ? L.length + ' × ' : '') + outName(L[0]), OUT_BRIEF[k], 'Site');
-  }
-  return h;
-}
 
 
 /* ---------- world drawing (from drawObjectives, under the bugs) ---------- */

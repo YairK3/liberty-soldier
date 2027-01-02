@@ -658,10 +658,9 @@ function machLights(L, E, vis) {
   for (const d of G.machDrops) { if (d.spawned < d.n) L(d.x, d.y, 120, '255,50,30', 0.25 + 0.15 * Math.sin(G.t * 10)); const s = dropShip(d); if (vis(s.x, s.y, 200)) { L(s.x, s.y, 160, '255,120,60', 0.35); E(s.x, s.y - s.h * 0.35, 30, '255,130,70', 0.6); } }
   for (const r of G.machRockets) { L(r.x, r.y - r.h, 80, '255,140,60', 0.5); E(r.x, r.y - r.h, 14, '255,180,90', 1); L(r.tx, r.ty, 70, '255,40,20', 0.3); }
 }
-/* briefing / HUD words */
+/* HUD words */
 const nestWord = (w, n) => w && w.faction === MACH_ID ? (n === 1 ? 'Fabricator' : 'Fabricators') : w && w.faction === 'coda' ? (n === 1 ? 'Spire' : 'Spires') : (n === 1 ? 'Nest' : 'Nests');
 const nestTag = () => G.world && G.world.faction === MACH_ID ? 'FAB' : G.world && G.world.faction === 'coda' ? 'SPIRE' : 'NEST';
-function enemyChip(w) { const f = facInfo(w && w.faction); return '<span class="chip fac" style="--hz:' + f.col + '" data-tip="' + f.tip + ' Sneak and tag a patrol (' + controlLabel('KeyZ') + ') to track its heading.">◆ ENEMY: ' + f.name.toUpperCase() + '</span>'; }
 /* a Tithe bolt: a hot red slug with a short streak (09-render bullet pass) */
 function drawBolt(b) {
   const big = b.color === HBOLT_COL, go = ctx.globalCompositeOperation, l = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / l, uy = b.vy / l, L = big ? 26 : 20;

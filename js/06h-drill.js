@@ -350,7 +350,7 @@ function dkSmoke(D, dt) {
   for (const s of D.sats) if ((s.pump ? s.down : D.dark) && Math.random() < dt * 5 * hi) { const q = part(s.x + rand(-6, 6), s.y + dkLift(s, 22), rand(-6, 6), -rand(16, 30), rand(1.2, 2), rand(5, 8), 'rgba(60,60,64,.45)', 0.98, 14); q.kind = 3; }
 }
 
-/* ---------- text: cards, maps, briefing ---------- */
+/* ---------- text: cards, maps ---------- */
 function dkIcons() {
   if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.drill) OBJ_ICON.drill = '<path d="M20 3h8l2 5h-3l9 26h-5l-1.500-5h-11L17 34h-5l9-26h-3zM24 13l-4 11h8z"/><path class="h" d="M8 34h32v4H8zM19 38h10l-5 9z"/>';
 }
@@ -721,8 +721,7 @@ mxAdd({
   done: w => w.drill.st === 'done', done3: w => w.drill.ph + (w.drill.st === 'payload' || w.drill.st === 'armed' ? 1 : 0),
   win: w => { const D = w.drill; D.st = 'done'; D.m = dkTotal; D.fis.length = 0; D.job = D.offer = null; D.T.dead = true; for (const s of D.sats) s.T.dead = true; D.fall = 1; },
   blast: dkBlastAt, cards: dkCards, points: dkPoints, draw: dkDraw, air: dkAir, marks: dkMarks, lights: dkLights, bot: dkBot,
-  short: w => 'BORE ' + (w.drill.st === 'done' ? '✓' : Math.floor(w.drill.m) + '/900 M'), stat: w => ['Depth', Math.floor(w.drill.m) + ' m'],
-  brief: (w, objRow) => { dkIcons(); return objRow('o', 'drill', 'Guard the drill', 'Start the drill · Keep pumps, power and rig alive for 900 m · Send a payload down and run'); },
+  stat: w => ['Depth', Math.floor(w.drill.m) + ' m'],
   icon: (cls, text) => /DEEP BORE|RIG ARMOUR|^HEAT|PRESSURE|POWER OUT|PAYLOAD/.test(text) ? 'drill' : null,
   mini: (w, c, k, pulse) => dkMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, label, pulse) => dkMini(w, c, k, pulse, ox, oy),
 });

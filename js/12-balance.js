@@ -1,12 +1,4 @@
 /* Field logistics (the Cantor is in 04o-cantor). No new save fields. */
-function supplyBrief(w) {
-  const dry = w.hazard === 'heat';
-  const hint = (dry ? 'Heat halves cache refills. Each item rounds up. ' : '') +
-    'Gold squares restore missing supplies. A full kit gets samples. ' +
-    'After departure only ground stores, dropped pods and packs remain. ' +
-    'The courier wreck restores reserve ammo and one stim.';
-  return '<span class="chip" data-tip="' + hint + '">' + w.caches.length + ' CACHES' + (dry ? ' · HALF STOCK' : '') + '</span>';
-}
 /* A refill can never throw away the bonus magazine from Engineering, or
    consume a reserve magazine a second time. Infinite weapons need nothing. */
 function reserveGain(w, fraction) {
