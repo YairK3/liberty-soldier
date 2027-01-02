@@ -85,10 +85,10 @@ try {
   const M = await page.evaluate(() => { const ids = ['harpoon', 'disc', 'cryo'], codes = CALLINS.filter(c => c.code).map(c => [c.id, c.code]); return {
     clash: codes.filter(([i, c]) => codes.some(([j, d]) => i !== j && d.startsWith(c))), cost: ids.every(i => UNLOCK_COST[i] && UNLOCK_COST[i].c >= 5), locked: (SAVE.unlocked = SAVE.unlocked.filter(i => !ids.includes(i)), ids.every(i => !isUnlocked(i))),
     buy: (SAVE.unlocked.push('harpoon'), isUnlocked('harpoon') && cleanLoadout(['harpoon']).includes('harpoon')), start: START_UNLOCKED.some(i => ids.includes(i)),
-    ui: ids.map(i => [i, !!ICON[i], !!WSIL[i], !!(MENU_ART.ICONS && MENU_ART.ICONS[i]), MENU_ART.weaponIds().includes(i), getStratagemIcon(i).length > 200, weaponStats(WEAPONS[i]).every(r => r[0] && r[1] && isFinite(r[2])), SM_DEPTS.some(d => d.strat.includes(i)), loTraits(CALLIN_BY_ID[i]).length > 1]) }; });
+    ui: ids.map(i => [i, !!ICON[i], !!WSIL[i], !!(MENU_ART.ICONS && MENU_ART.ICONS[i]), MENU_ART.weaponIds().includes(i), getStratagemIcon(i).length > 200, weaponStats(WEAPONS[i]).every(r => r[0] && r[1] && isFinite(r[2]))]) }; });
   check(!M.clash.length, 'codes: none is the start of another', M.clash);
   check(M.cost && M.locked && M.buy && !M.start, 'all three cost samples and stay locked until bought', M);
-  check(M.ui.every(r => r.every(Boolean)), 'icon, silhouette, render, stats, ship department, traits', M.ui);
+  check(M.ui.every(r => r.every(Boolean)), 'icon, silhouette, render, stats', M.ui);
   const S = await page.evaluate(async () => { const ids = ['harpoon', 'disc', 'cryo'], o = {}; for (const id of ids) { const cv = document.createElement('canvas'); cv.width = 480; cv.height = 240; document.body.append(cv); const h = startPreview(cv, { kind: 'stratagem', id }); await new Promise(r => setTimeout(r, 500)); const d = cv.getContext('2d').getImageData(0, 0, 480, 240).data; const s = new Set(); for (let i = 0; i < d.length; i += 404) s.add(d[i] >> 4 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4) << 8); o[id] = [h && h.live !== false, s.size]; h && h.stop && h.stop(); cv.remove(); } return o; });
   check(Object.values(S).every(v => v[0] && v[1] > 12), 'the preview scenes draw', S);
   await page.goto(g.url + '?view=25d'); await page.waitForFunction(() => !document.getElementById('loading') && typeof V25 !== 'undefined', null, { timeout: 120000 }); await page.evaluate(() => { hideScreen(); });

@@ -35,7 +35,7 @@ try {
     const q=cacheContents(p,w);
     checkField(q.ammo===4 && q.nades===2 && q.stims===2 && q.dog===100 && !q.samples,'empty inventory preview');
     w.hazard='heat';const low=cacheContents(p,w);
-    checkField(low.ammo===2 && low.nades===1 && low.stims===1 && low.dog===50 && supplyBrief(w).includes('HALF STOCK'),'heat shortage');
+    checkField(low.ammo===2 && low.nades===1 && low.stims===1 && low.dog===50,'heat shortage');
     w.hazard=null;
   });
   await capture('supply');

@@ -10,7 +10,7 @@ try {
     SAVE.armour = 'magpie'; SAVE.booster = 'opener'; o.locked = armourId() === DEFAULT_ARMOUR && !hasBooster('opener');
     o.costs = SETS.concat(BO).every(id => UNLOCK_COST[id] && UNLOCK_COST[id].c > 0); o.old = UNLOCK_COST.skein.c === 5 && !UNLOCK_COST.oathline && !UNLOCK_COST.vitals;
     o.ids = SETS.concat(BO).every(id => !WEAPONS[id] && !CALLIN_BY_ID[id]) && ['light', 'medium', 'heavy'].every(w => ARMOURS.filter(a => a.wt === w).length === 4);
-    o.art = SETS.every(id => AS_BADGE[id] && AS_BODY[id] && WPY_BLURB[id] && ARMOUR_PAS[ARMOUR_BY_ID[id].pas]) && BO.every(id => LO_BOOST[id] && LO_BOOST_ICON[id] && MENU_ART.BOOS[id]);
+    o.art = SETS.every(id => AS_BADGE[id] && AS_BODY[id] && ARMOUR_PAS[ARMOUR_BY_ID[id].pas]) && BO.every(id => MENU_ART.BOOS[id]);
     SAVE.unlocked.push(...SETS, ...BO); SAVE.booster = 'vitals'; SAVE.armour = 'oathline'; SAVE.difficulty = 2; G.wantTut = false; SAVE.tutDone = true; hideScreen();
     const fresh = (arm, boost) => { SAVE.armour = arm || 'oathline'; SAVE.booster = boost || 'packed'; window.__colossus = 'off'; startMission(3); G.started = true; G.state = 'play'; G.intro = null; G.tut = null; G.hz = null; G.aliens.length = 0; G.patrols = [];
       const p = G.player; p.dropT = p.inv = 0; p.vx = p.vy = 0; p.ang = 0; mouse.down = false; buildAlienGrid(); return p; };

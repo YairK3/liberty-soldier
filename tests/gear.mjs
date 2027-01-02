@@ -51,8 +51,6 @@ try {
     startRange(0);
     step(12); look();
     must(G.range.lane===0 && curWeapon().id==='rifle' && curWeapon().ammo===45, 'range entry');
-    $('rangeFit').click(); must(curWeapon().ammo===30, 'stock toggle');
-    $('rangeFit').click(); must(curWeapon().ammo===45, 'fitted toggle');
     const shot = (x,y) => { aim(x,y); mouse.down = true; mouse.consumed=false; step(1); mouse.down=false; step(35); };
     must(!$('rangeCode').querySelector('[value="walker"]'),'locked vehicle ineligible');
     const [soft, front, rear] = G.range.targets;

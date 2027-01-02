@@ -7,7 +7,7 @@ import { game } from './harness.mjs';
 
 /* Visible words allowed on a screen at 1440x900, the top bar included (a word = anything with a letter or a digit).
    Over the budget? Delete words first; raise a number only when the player can't choose or act without the new ones. */
-const WORDS = { mission: 45, loadout: 110, armory: 50, ship: 50, settings: 90, pause: 6, win: 20, loss: 20, loading: 6, first: 30 };
+const WORDS = { mission: 35, loadout: 95, armory: 50, 'armory / armour': 60, ship: 35, settings: 85, pause: 6, win: 20, loss: 20, loading: 6, first: 10 }; // armour: twelve names and their prices
 const MIN_PX = 14; // the smallest type
 const SIZES = [[1280, 720], [1440, 900], [1920, 1080], [1000, 600]];
 const SCREENS = ['mission', 'loadout', 'armory', 'ship', 'settings']; // the bar, left to right = keys 1-5
@@ -31,7 +31,7 @@ const lens = () => {
     const out = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), range = document.createRange();
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const text = n.nodeValue.replace(/\s+/g, ' ').trim(), el = n.parentElement;
-      if (!text || !/[\p{L}\p{N}]/u.test(text) || el.closest('script, style, option, noscript') || !shown(el)) continue;
+      if (!text || !/[\p{L}\p{N}]/u.test(text) || el.closest('script, style, option, noscript, svg') || !shown(el)) continue; // svg: the markings engraved on the weapon art
       range.selectNodeContents(n); const rs = [...range.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5); if (!rs.length) continue;
       const b = { l: Math.min(...rs.map(r => r.left)), r: Math.max(...rs.map(r => r.right)), t: Math.min(...rs.map(r => r.top)), b: Math.max(...rs.map(r => r.bottom)) };
       const v = { ...b }, slack = rs[0].height * 0.3; let cut = '', x = true, y = true, tiny = false; // x, y: still unscrolled in that direction
@@ -50,7 +50,7 @@ const lens = () => {
       if (x && (b.l < -2 || b.r > innerWidth + 2) || y && (b.t < -slack || b.b > innerHeight + slack)) cut = cut || 'outside the window';
       v.l = Math.max(v.l, 0); v.t = Math.max(v.t, 0); v.r = Math.min(v.r, innerWidth); v.b = Math.min(v.b, innerHeight);
       const seen = v.r - v.l > 2 && v.b - v.t > (b.b - b.t) * 0.4;
-      out.push({ text, el: name(el), seen, cut, px: parseFloat(getComputedStyle(el).fontSize) * (el.ownerSVGElement ? Math.abs(el.getScreenCTM()?.d || 1) : el.currentCSSZoom || 1), words: text.split(' ').filter(w => /[\p{L}\p{N}]/u.test(w)).length });
+      out.push({ text, el: name(el), seen, cut, px: parseFloat(getComputedStyle(el).fontSize) * (el.currentCSSZoom || 1), words: text.split(' ').filter(w => /[\p{L}\p{N}]/u.test(w)).length });
     }
     return out;
   };
@@ -85,8 +85,8 @@ const waitState = (s, ms = 15000) => page.waitForFunction(s => G.state === s, s,
 /* a part of the test that breaks says so and the rest still runs */
 const part = async (title, fn) => { console.log(title); try { await fn(); } catch (e) { check(false, title + ' stopped: ' + String(e && e.message || e).split('\n').slice(0, 2).join(' ')); await page.evaluate(() => { document.querySelectorAll('dialog').forEach(d => d.close()); }).catch(() => {}); } };
 async function budget(key, what, pageKey = key) {
-  const w = await page.evaluate(() => __ui.words()); counts.push([what, w.n, WORDS[key], w.all]);
-  if (!check(w.n <= WORDS[key], what + ': ' + w.n + ' words in view, at most ' + WORDS[key]) && process.env.VERBOSE) console.log('         ' + w.text);
+  const max = WORDS[what] || WORDS[key], w = await page.evaluate(() => __ui.words()); counts.push([what, w.n, max, w.all]);
+  if (!check(w.n <= max, what + ': ' + w.n + ' words in view, at most ' + max) && process.env.VERBOSE) console.log('         ' + w.text);
   await shot(pageKey);
 }
 async function tidy(what) {
@@ -148,11 +148,11 @@ try {
   await part('Picking a mission', async () => {
     await open('mission');
     const o = await page.evaluate(() => { const w = warState(), P = warPlanets(w.s), st = pl => warStateOf(w, P, pl.i); return { lvl: SAVE.level, open: P.filter(pl => st(pl) === 'contested' && pl.level !== SAVE.level).map(pl => pl.level), locked: P.filter(pl => st(pl) === 'locked').map(pl => pl.level) }; });
-    const at = l => page.evaluate(l => { const cv = document.getElementById('warMap'), r = cv.getBoundingClientRect(), v = warView(cv.clientWidth, cv.clientHeight), pl = warPlanets(warState().s).find(p => p.level === l); return { x: r.left + v.x(pl) * r.width / cv.clientWidth, y: r.top + v.y(pl) * r.height / cv.clientHeight }; }, l);
+    const at = l => page.evaluate(l => { const cv = document.getElementById('warMap'), r = cv.getBoundingClientRect(), v = warView(cv.clientWidth, cv.clientHeight, document.querySelector('.ms-panel')?.offsetWidth || 0), pl = warPlanets(warState().s).find(p => p.level === l); return { x: r.left + v.x(pl) * r.width / cv.clientWidth, y: r.top + v.y(pl) * r.height / cv.clientHeight }; }, l);
     const state = () => page.evaluate(() => ({ s: SAVE.level, g: G.level, t: __ui.open() }));
     let p = await at(o.locked[0]); await page.mouse.click(p.x, p.y); let s = await state();
     check(s.s === o.lvl && s.g === o.lvl, 'a locked planet can\'t be picked');
-    p = await at(o.open[0]); await page.mouse.click(p.x, p.y); s = await state();
+    p = await at(o.open[0]); await page.mouse.click(p.x, p.y); await page.waitForFunction(l => G.level === l, o.open[0], { timeout: 3000 }).catch(() => {}); s = await state(); // the world is built once the browsing stops
     check(s.s === o.open[0] && s.g === o.open[0] && s.t === 'mission', 'one click on an open planet picks its mission (' + o.lvl + ' -> ' + JSON.stringify(s) + ')');
     await page.focus('#warMap'); let keys = 0; // and by keyboard: any arrow, then Enter
     for (const k of ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']) { await page.keyboard.press(k); await page.keyboard.press('Enter'); keys = (await state()).s; if (keys !== o.open[0]) break; await page.focus('#warMap'); }
@@ -162,8 +162,9 @@ try {
 
   await part('DEPLOY', async () => {
     await page.evaluate(() => { deploy = () => { __deploys++; G.state = 'play'; }; }); // the real drop is played below; here only that one press reaches it
-    const press = async (how, id) => { await page.evaluate(() => { __ui.back(); __deploys = 0; }); await open(id); await how(); await page.waitForFunction(() => __deploys > 0, null, { timeout: 2500 }).catch(() => {}); return page.evaluate(() => __deploys); };
+    const press = async (how, id) => { await page.evaluate(() => { __deploys = 0; G.state = 'menu'; document.getElementById('shipTerm').classList.remove('launch'); }); await open(id); await how(); await page.waitForFunction(() => __deploys > 0, null, { timeout: 2500 }).catch(() => {}); return page.evaluate(() => __deploys); };
     for (const [name, how] of [['a click on DEPLOY', () => page.click('#playBtn', { timeout: 2000 })], ['F', () => page.keyboard.press('f')], ['X on the gamepad', () => page.evaluate(() => menuPad('X'))]]) {
+      await page.evaluate(() => __ui.back()); await page.waitForTimeout(700); // right after a mission the keys don't drop yet
       const n = []; for (const id of SCREENS) n.push(await press(how, id));
       check(n.every(x => x === 1), name + ' deploys from every screen in one press (' + SCREENS.map((id, i) => id + ' ' + n[i]).join(', ') + ')');
     }
@@ -174,12 +175,13 @@ try {
 
   await part('Size, type and words', async () => {
     const views = []; for (const id of SCREENS) { const tabs = await page.evaluate(i => { TERM.go(TERM.defs[i] ? i : 'weaponry'); return [...document.querySelectorAll('#tSubs [data-ttab]')].map(b => b.dataset.ttab); }, id); views.push(...(tabs.length ? tabs : [null]).map(t => [id, t])); }
+    const told = new Set(); // a fault of the bar shows on every screen: say it once
     for (const [id, tab] of views) {
       const name = id + (tab ? ' / ' + tab : ''), bad = new Map();
       for (const [w, h] of SIZES) {
         await page.setViewportSize({ width: w, height: h });
         await page.evaluate(([i, t]) => TERM.go(TERM.defs[i] ? i : 'weaponry', t, true), [id, tab]); await settle(); await page.waitForTimeout(120);
-        for (const f of await page.evaluate(min => __ui.faults(min), MIN_PX)) { const k = f.split(':')[0]; if (!bad.has(k)) bad.set(k, [f, []]); bad.get(k)[1].push(w + 'x' + h); }
+        for (const f of await page.evaluate(min => __ui.faults(min), MIN_PX)) { const k = f.split(':')[0], same = f.replaceAll('.t-tab.on', '.t-tab'); if (!bad.has(k) && told.has(same)) continue; told.add(same); if (!bad.has(k)) bad.set(k, [f, []]); bad.get(k)[1].push(w + 'x' + h); }
       }
       check(!bad.size, name + ' fits every window' + [...bad.values()].map(([f, at]) => '\n         - ' + f + ' (' + (at.length === SIZES.length ? 'every size' : at.join(', ')) + ')').join(''));
       await page.setViewportSize({ width: 1440, height: 900 }); await settle(); await budget(id, name, (id + '-' + (tab || '')).replace(/-$/, ''));
@@ -201,7 +203,7 @@ try {
     check(['resumeBtn', 'restartMis', 'quitBtn'].every(id => L.some(x => x.startsWith(id + ' '))), 'among them Resume, Restart and Leave');
     await budget('pause', 'pause', 'pause'); await tidy('the pause screen');
     const other = await page.evaluate(() => { const b = [...document.querySelectorAll('#screen button')].find(b => b.getClientRects().length && /settings/i.test(b.textContent)); if (b) b.click(); return !!b; }); await settle();
-    check(other && await page.evaluate(() => G.state === 'pause' && [...document.querySelectorAll('input[type=range]')].some(e => e.getClientRects().length)), 'Settings opens from the pause screen');
+    check(other && await page.evaluate(() => G.state === 'pause' && !!document.querySelector('dialog[open] [data-opt]')), 'Settings opens from the pause screen');
     if (other) { await page.keyboard.press('Escape'); await settle(); check(await page.evaluate(() => G.state === 'pause' && !document.querySelector('dialog[open]') && !!document.getElementById('resumeBtn')?.getClientRects().length), 'and Esc comes back to it'); }
     await page.click('#resumeBtn', { timeout: 3000 }); check(await waitState('play', 3000), 'Resume resumes');
   });
@@ -209,7 +211,7 @@ try {
   await part('Results', async () => {
     const end = async win => {
       await page.evaluate(win => { document.querySelectorAll('dialog').forEach(d => d.close()); SAVE.level = 3; startMission(3); G.started = true; G.state = 'play'; G.kills = 64; G.shots = 500; G.hits = 310; G.clock = 640; G.carried = { c: 9, r: 1 }; if (!win) G.deaths = 5; G.result = win ? 'win' : 'lose'; endMission(); }, win);
-      await page.waitForTimeout(700); await page.evaluate(() => { if (typeof showResult.skip === 'function') showResult.skip(); }); await page.waitForTimeout(250);
+      await page.waitForSelector('#resTerm.done.ready', { timeout: 4000 }); await settle();
     };
     await end(true);
     check(await page.evaluate(() => G.state === 'over' && !!document.getElementById('againBtn')), 'a win shows its result');

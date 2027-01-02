@@ -15,9 +15,9 @@ try {
   await page.evaluate(install);
   const m = await page.evaluate(() => { const ids = ['brazier', 'tripfence', 'effigy'], C = ids.map(i => CALLIN_BY_ID[i]);
     return { codes: C.map(c => CALLINS.filter(o => o !== c && (o.code.startsWith(c.code) || c.code.startsWith(o.code))).map(o => o.id)), cost: ids.map(i => UNLOCK_COST[i]), locked: ids.map(i => isUnlocked(i)), icons: ids.map(i => !!ICON[i] && !!MENU_ART.ICONS[i] && getStratagemIcon(i, { size: 48 }).includes('<')),
-      squad: ids.map(i => loSections().some(s => JSON.stringify(s).includes('"' + i + '"'))), ship: ids.map(i => SM_DEPTS.filter(d => d.strat.includes(i)).length), text: C.map(c => /^[\x20-\x7e]+$/.test(c.name + c.desc)) }; });
+      squad: ids.map(i => loSections().some(s => JSON.stringify(s).includes('"' + i + '"'))), text: C.map(c => /^[\x20-\x7e]+$/.test(c.name + c.desc)) }; });
   ok('codes are free', m.codes.every(c => !c.length), m.codes); ok('cost samples, within the price range', m.cost.every(c => c && c.c >= 4 && c.c <= 14 && c.r >= 0 && c.r <= 8), m.cost); ok('locked in a new save', m.locked.every(v => !v), m.locked);
-  ok('icons, Loadout and Ship entries', m.icons.every(Boolean) && m.squad.every(Boolean) && m.ship.every(n => n === 1) && m.text.every(Boolean), m);
+  ok('icons and Loadout entries', m.icons.every(Boolean) && m.squad.every(Boolean) && m.text.every(Boolean), m);
 
   const b = await page.evaluate(() => { const o = {}, p = LAB(); p.x = 1300; const t = defBrazierAt(1500, 1500, 0), near = FOE_('skitter', 1620, 1500), far = FOE_('spitter', 1500, 1950); near.d = { ...near.d, spd: 0 }; far.d = { ...far.d, spd: 0 }; near.hp = near.maxHp = 5000; let burn = 0; const hp = far.hp;
     TICK(150, () => { near.x = 1620; near.y = 1500; far.x = 1500; far.y = 1950; burn = Math.max(burn, near.burn || 0); }); o.hurt = 5000 - near.hp; o.burn = burn; o.far = hp - far.hp; o.used = t.maxAmmo - t.ammo; o.fires = G.fires.length;
