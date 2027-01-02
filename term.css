@@ -52,6 +52,7 @@
 #shipTerm h1, #shipTerm h2, #shipTerm h3, #shipTerm h4 { font-family: var(--font-head); }
 /* one focus look everywhere (style.css, menu-details.css and controls.css draw their own on #screen) */
 #shipTerm :focus-visible, #shipTerm button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#shipTerm #tBody [data-nav]:focus-visible:not(canvas) { outline: 2px solid #fff; outline-offset: 2px; } /* wins over a screen's own, so a picked item and a focused one never look alike */
 
 /* ---------- the bar: logo, five screens, samples, DEPLOY in the corner ---------- */
 .t-head { grid-area: head; display: flex; align-items: center; gap: 32px; padding: 0 0 0 var(--t-pad); border-bottom: 1px solid var(--border-hairline); background: linear-gradient(180deg, rgba(23,28,36,.92), rgba(12,15,20,.6)); }
