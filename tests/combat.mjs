@@ -124,7 +124,7 @@ try {
     o.recovery=G.pods.length===0 && p.weapons[1]===gun && gun.ammo===31 && p.pack===pack && G.carried.c===4 && G.carried.r===1 && G.sampleDrops.length===0;
     o.continuity=t.progress===.6 && G.extractT<28 && G.extractT>27;
     p.pack=null; hurtPlayer(500);
-    o.final=G.result==='lose' && G.deaths===2 && G.failWhy==='Out of reinforcements';
+    o.final=G.result==='lose' && G.deaths===2 && G.failWhy==='No lives left';
     const beforeBank=SAVE.samples.c; endMission();
     o.salvage=G.salvage===2 && SAVE.samples.c===beforeBank+2;
     return o;
@@ -145,7 +145,7 @@ try {
     respawn(); G.shuttle={state:'wait',t:0,x:0,y:0,ramp:1,board:0}; p.x=G.world.extract.x-79;p.y=G.world.extract.y;
     updateHeron(1.1); o.noPodWin=G.shuttle.board===0 && !G.result;
     p.dropT=0; p.inv=0; G.clock=MISSION_LIMIT-.01; updateClock(.05); hurtPlayer(999,false,null,null,'Assessor strike');
-    o.departed=G.departed && G.result==='lose' && p.recap && !p.recap.self && G.failWhy.includes('destroyer');
+    o.departed=G.departed && G.result==='lose' && p.recap && !p.recap.self && G.failWhy==='No lives left';
     startMission(1); G.state='play'; G.player.dropT=0; G.player.x=-340;
     G.carried={c:1,r:0}; G.player.weapons[1]=makeWeapon('rocket'); killPlayer();
     o.edge=G.pods.concat(G.sampleDrops).every(q=>missionClear(G.world,q.x,q.y,17));

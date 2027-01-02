@@ -239,7 +239,7 @@ function killPlayer() {
   COMBAT.dropGear(p);
   if (G.departed) { p.respawnT = 999; G.overT = 2.5; G.result = 'lose'; G.failWhy = 'No lives left'; }
   else if (G.lives > 0) { G.lives--; p.respawnT = hasModule('hellpod', 3) ? 2 : 4; }
-  else { p.respawnT = 999; G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Out of reinforcements'; }
+  else { p.respawnT = 999; G.overT = 2.5; G.result = 'lose'; G.failWhy = 'No lives left'; }
 }
 function respawn() {
   const p = G.player;

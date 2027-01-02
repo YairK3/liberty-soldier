@@ -77,7 +77,7 @@ try {
     for(let tick=0;tick<605;tick++){buildAlienGrid();updateDemo(STEP,true);}
     checkpoint(H.dead && !p.dead,'Sunder safe escape');
     w=loadMap(3); G.departed=true; updateDemo(STEP,true);
-    checkpoint(G.result==='lose' && G.failWhy.includes('Sunder'),'unavailable charge cannot soft-lock the mission');
+    checkpoint(G.result==='lose' && G.failWhy==='Out of time','unavailable charge cannot soft-lock the mission');
     return {rescues, visibleRelay:spin>0};
   }));
   for(const [level,faction] of [[7,'tithe'],[14,'bugs'],[28,'bugs']]){

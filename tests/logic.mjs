@@ -2059,7 +2059,7 @@ try {
       const run = win => { document.querySelectorAll('dialog').forEach(d => d.close()); startMission(3); G.started = true; G.state = 'play'; G.kills = 12; G.clock = 700; if (!win) { G.deaths = 4; STATS.killers = { 'Charger strike': 3, 'Spitter acid': 1 }; } G.result = win ? 'win' : 'lose'; endMission(); };
       replaceSave({ level: 3, best: 3, tutDone: true, diffSet: true, xp: 700, samples: { c: 3, r: 0 }, war: { v: 2, s: 1, p: [100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], n: 1 } });
       o.cause = resCause('The destroyer left orbit', 'Charger strike') === 'Out of time' && resCause(null, 'your HG-1 Frag') === 'Your own HG-1 Frag' && resCause(null, null) === '';
-      o.short = Object.values(ALIENS).every(d => { const t = resCause('Out of reinforcements', d.name + ' strike'); return t && t.split(' ').length <= 5 && !/undefined/.test(t); });
+      o.short = Object.values(ALIENS).every(d => { const t = resCause('No lives left', d.name + ' strike'); return t && t.split(' ').length <= 5 && !/undefined/.test(t); });
       const war = JSON.stringify(SAVE.war.p); run(false);
       o.loss = /Charger/.test(q('').textContent) && !!q('#againBtn'); const xp = SAVE.xp; q('#retryBtn').click();
       o.retry = G.state === 'play' && G.level === 3 && G.kills === 0 && !document.getElementById('resTerm') && SAVE.xp === xp && JSON.stringify(SAVE.war.p) === war;

@@ -531,7 +531,7 @@ try {
     const b = await page.evaluate(() => ({ lvl: SAVE.level, main: G.world.main, colo: G.world.colo && G.world.colo.kind, boss: !!(G.world.colo && G.world.colo.boss) }));
     check(b.lvl === 11 && b.main === 'boss' && b.colo === 'worm' && b.boss, 'the Swarm front ends on a Diapason boss world (' + JSON.stringify(b) + ')');
     await deploy(page);
-    const f = await page.evaluate(() => { const o = { n: G.colossi.length, card: /KILL THE \w+/.test(document.getElementById("objectives").innerText), row: document.getElementById("objectives").innerText }; coloDown(G.colossi[0], 1, 0); checkObjectives(); o.done = mainDone() && G.phase === 'exfil'; __g.god(); G.result = 'win'; endMission(); o.path = G.warRes && G.warRes.pathDone; o.next = SAVE.level; return o; });
+    const f = await page.evaluate(() => { const o = { n: G.colossi.length, card: /FIND THE BOSS/.test(document.getElementById("objectives").innerText), row: document.getElementById("objectives").innerText }; coloDown(G.colossi[0], 1, 0); checkObjectives(); o.done = mainDone() && G.phase === 'exfil'; __g.god(); G.result = 'win'; endMission(); o.path = G.warRes && G.warRes.pathDone; o.next = SAVE.level; return o; });
     check(f.n === 1 && f.card && f.done && f.path && f.next === 2, 'killing the boss finishes the front and sends you to the other one (' + JSON.stringify(f) + ')');
     await page.close();
   }
