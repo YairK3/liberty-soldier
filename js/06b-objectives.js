@@ -310,7 +310,7 @@ function mainCards(card, pips) {
   const T = w.terminals, done = doneCount(), t = T.find(o => o.inside && !o.done) || T.find(o => !o.done && o.progress > 0);
   if (done === 3) return card('b ok', 'UPLOAD DATA', '3/3');
   if (!t) return card('b', 'GO TO AN UPLINK', done + '/3');
-  if (!t.unlocked) return card('b', 'OPEN THE UPLINK', done + '/3');
+  if (!t.unlocked) return card('b', 'OPEN THE UPLINK', '');
   return card('b', t.inside ? 'HOLD THE UPLINK' : 'RETURN TO THE UPLINK', Math.floor(t.progress * 100) + '%', '', t.progress);
 }
 function extraOptCard(card) {
