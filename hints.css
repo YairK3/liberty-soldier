@@ -1,4 +1,4 @@
-/* The tutorial box (06f-training.js), field tips (#hint) and first-visit menu pointers (#coach), 10g-hints.js. */
+/* The tutorial box (06f-training.js) and field tips (#hint, 10g-hints.js). */
 
 /* ---------- tutorial ---------- */
 #tut { bottom: 54px; width: max-content; min-width: min(480px, 90vw); max-width: min(860px, 94vw); padding: 10px 16px 11px; background: rgba(10,14,20,.92); border: 1px solid rgba(148,163,184,.28); border-top: 2px solid #ffd23c; }
@@ -46,15 +46,4 @@
 @media (max-width: 1180px) { #tut { bottom: 190px; } }
 
 /* ---------- first-visit pointers in the terminals ---------- */
-#coach { position: fixed; z-index: 30; width: 330px; max-width: calc(100vw - 16px); padding: 13px 15px 14px; background: #131820; border: 1px solid var(--accent-amber); box-shadow: 0 10px 34px rgba(0,0,0,.65); color: var(--text-primary); animation: coachIn .18s ease-out both; }
-#coach > b { display: block; font: 700 17px/1.1 var(--font-head); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-amber); }
-#coach p { margin: 7px 0 12px; font: 500 15px/1.4 var(--font-head); color: #dbe3ec; } #coach p b { color: #fff; }
-#coach div { display: flex; gap: 8px; } #coach .t-btn { height: 34px; padding: 0 13px; }
-#coach::before { content: ''; position: absolute; width: 11px; height: 11px; background: #131820; border: solid var(--accent-amber); border-width: 0 0 1px 1px; }
-#coach.s-right::before { left: -6px; top: 24px; transform: rotate(45deg); }
-#coach.s-below::before { left: 26px; top: -6px; transform: rotate(135deg); }
-#coach.s-above::before { right: 26px; bottom: -6px; transform: rotate(-45deg); }
-#coach.s-inside::before { display: none; }
-#shipTerm .coach-at:not(canvas) { outline: 1px solid var(--accent-amber); outline-offset: 3px; }
-@keyframes coachIn { from { opacity: 0; transform: translateY(6px); } }
-@media (prefers-reduced-motion: reduce) { #coach, #hint.on { animation: none; } #hud[data-tut] * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { #hint.on { animation: none; } #hud[data-tut] * { transition: none !important; } }

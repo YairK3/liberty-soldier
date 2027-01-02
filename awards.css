@@ -36,8 +36,6 @@
 .aw-sum > em { display: inline-flex; align-items: center; gap: 7px; font: 600 13px/1 var(--font-head); font-style: normal; letter-spacing: .04em; color: #a9b4c8; white-space: nowrap; }
 .aw-sum > em i { width: 11px; height: 11px; }
 .aw-cats { flex: none; padding-bottom: 6px; border-bottom: 1px solid var(--border-hairline); }
-.aw-cats .t-cats { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
-.aw-cats .t-cat { padding-left: 5px; padding-right: 5px; font-size: 13px; white-space: nowrap; color: #a3aec2; } .aw-cats .t-cat.on { color: #fff; } .aw-cats .t-cat::after { left: 5px; right: 5px; bottom: -7px; } .aw-cats .t-cat.on::after { background: var(--accent-amber); }
 .aw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #shipTerm .aw-card { position: relative; display: flex; align-items: center; gap: 12px; min-height: 84px; margin: 0; padding: 9px 12px 9px 10px; border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); text-align: left; cursor: pointer; letter-spacing: .02em; transition: background var(--t-ease), border-color var(--t-ease); }
 #shipTerm .aw-card:hover, #shipTerm .aw-card.on { background: var(--bg-card-hover); border-color: var(--border-bright); }
@@ -84,7 +82,7 @@
 .aw-md i { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin-left: 3px; border: 1px solid rgba(148,163,184,.3); font: 700 11px/1 var(--font-mono); font-style: normal; color: #7d899d; }
 .aw-md i.any { width: auto; padding: 0 5px; text-transform: capitalize; }
 .aw-md i.gold { background: #f5c542; border-color: #f5c542; color: #1a1305; } .aw-md i.silver { background: #cbd5e1; border-color: #cbd5e1; color: #14181f; } .aw-md i.bronze { background: #d08a4e; border-color: #d08a4e; color: #1a0f06; }
-@media (max-width: 1100px) { .aw-grid { grid-template-columns: minmax(0, 1fr); } .aw-sum > em { display: none; } .aw-cats .t-cats { flex-wrap: wrap; justify-content: flex-start; row-gap: 6px; } .rk-road { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 8px; } }
+@media (max-width: 1100px) { .aw-grid { grid-template-columns: minmax(0, 1fr); } .aw-sum > em { display: none; } .rk-road { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 8px; } }
 @media (max-height: 760px) { #shipTerm .aw-card { min-height: 74px; padding-top: 6px; padding-bottom: 6px; } .aw-cb { gap: 4px; } }
 @media (max-width: 720px) { .aw-view > .t-cols { grid-template-columns: minmax(0, 1fr); } }
 .aw-tot.aw-pbs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .aw-pbs .t-kv:nth-child(n+4) { border-top: 1px solid var(--border-hairline); } .aw-pbs .t-kv:nth-child(5) { border-left: 1px solid var(--border-hairline); } .aw-pbs .t-kv:nth-child(4) { border-left: 0; }
