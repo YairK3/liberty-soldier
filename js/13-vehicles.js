@@ -3,9 +3,6 @@
 
 /* ---------- lists the terminals read ---------- */
 LO_VEHICLE.add('skiff'); LO_VEHICLE.add('bulwarkmech');
-Object.assign(LO_TRAIT, { skiff: ['Fast', 'Fragile', 'Crosses small rocks'], bulwarkmech: ['Flames', 'Front shield', 'No rockets'] });
-for (const [id, own, was] of [['walker', ['Armoured', 'Rotary gun and rockets'], LO_TRAIT.walker], ['rover', ['Fast', 'Grenade launcher'], LO_TRAIT.rover]])
-  Object.defineProperty(LO_TRAIT, id, { get: () => vehOpt(id).id ? own : was, enumerable: true });
 SM_DEPTS.find(d => d.id === 'rob').strat.push('skiff', 'bulwarkmech');
 Object.assign(SM_TRAIT_X, { skiff: ['Vehicle'], bulwarkmech: ['Vehicle'] });
 
@@ -75,19 +72,19 @@ WSIL.bulwarkmech = '<path d="M1 4h20v12H1zM21 7h12v5H21zM33 6l6-1v8l-6-1zM4 16h6
   });
 }
 
-/* ---------- the option picker in the Loadout terminal's info column (loInfoHtml) ---------- */
+/* ---------- the weapon choice in the LOADOUT screen's panel (loInfoHtml; styles in loadout.css) ---------- */
 function vehOptHtml(id) {
   const L = VEH_OPT[id]; if (!L || !isUnlocked(id)) return '';
   const on = vehOpt(id);
-  return '<div class="t-panel flat slo-box veh-opt">' + TERM.div(id === 'walker' ? 'ARM WEAPON' : 'ROOF WEAPON') + '<div style="display:flex;gap:6px">' + L.map((o, i) => { const lk = o.id && !isUnlocked(o.id), sel = o === on;
-    return '<button class="t-btn' + (sel ? ' amber' : '') + '" style="flex:1;min-width:0;padding:0 6px;height:34px;gap:6px;white-space:nowrap" data-nav data-vopt="' + id + ':' + i + '" data-tip="' + o.tip + '" aria-pressed="' + sel + '"><b>' + o.name.toUpperCase() + '</b>' + (lk ? TERM.cost(UNLOCK_COST[o.id], { sm: true }) : '') + '</button>'; }).join('') + '</div></div>';
+  return '<div class="veh-opt">' + L.map((o, i) => '<button data-nav data-ring="off" data-vopt="' + id + ':' + i + '" aria-pressed="' + (o === on) + '">' + o.name + (o.id && !isUnlocked(o.id) ? loPrice(UNLOCK_COST[o.id]) : '') + '</button>').join('') + '</div>';
 }
 function vehOptPick(key) { // a click: buy it first if it is locked, then fit it
   const [id, n] = key.split(':'), o = VEH_OPT[id] && VEH_OPT[id][n]; if (!o) return;
-  const q = '[data-vopt="' + key + '"]', el = document.querySelector(q), had = el === document.activeElement;
-  if (o.id && !isUnlocked(o.id)) { if (!TERM.spend(UNLOCK_COST[o.id], el)) return; SAVE.unlocked.push(o.id); AU.play('pickup'); TERM.toast(o.name + ' unlocked and fitted'); }
+  const q = '[data-vopt="' + key + '"]', el = document.querySelector(q), had = el === document.activeElement, buy = o.id && !isUnlocked(o.id);
+  if (buy) { if (!TERM.spend(UNLOCK_COST[o.id], el)) return; SAVE.unlocked.push(o.id); AU.play('pickup'); }
   else { AU.init(); AU.play('equip'); }
   SAVE.vopt = SAVE.vopt || {}; if (o.id) SAVE.vopt[id] = o.id; else delete SAVE.vopt[id];
-  saveGame(); if (typeof loInfo === 'function') loInfo(true); if (had) document.querySelector(q)?.focus({ preventScroll: true });
+  saveGame(); loInfo(true);
+  const now = document.querySelector(q); if (now && had) now.focus({ preventScroll: true }); if (buy) TERM.flash(now);
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-vopt]'); if (b) vehOptPick(b.dataset.vopt); });

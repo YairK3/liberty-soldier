@@ -23,7 +23,6 @@ if (window.MENU_ART && MENU_ART.ICONS) (() => {
 })();
 
 /* ---- words in the menus ---- */
-Object.assign(LO_TRAIT, { singular: ['Pulls enemies in', 'Explosive', 'Danger close'], burrower: ['Anti-tank', 'Seals whole nests', 'Small area'], gunship: ['Automated', 'Picks off threats'], mirror: ['You steer it', 'Ignores armour', 'Danger close'] });
 Object.assign(SM_TRAIT_X, { singular: ['Explosive', 'Pulls enemies in'], burrower: ['Explosive', 'Seals whole nests'], gunship: ['Automated', 'Picks off threats'], mirror: ['You steer it', 'Ignores armour'] });
 SM_DEPTS.find(d => d.id === 'orb').strat.push('singular', 'mirror');
 SM_DEPTS.find(d => d.id === 'hgr').strat.push('burrower', 'gunship');
